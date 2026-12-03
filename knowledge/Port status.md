@@ -43,4 +43,5 @@ startup initializer. Restoring the original initializer enabled real motion and
 trick progression, exposing additional Replay dependencies. This is why a service
 must be followed through startup, callers, consumers and retirement before testing.
 
-See the [development plan](Development%20plan.md) and [evidence](Evidence.md).
+See the [work checklist](Work%20checklist.md), [backlog](Port%20backlog.md),
+[development plan](Development%20plan.md) and [evidence](Evidence.md).

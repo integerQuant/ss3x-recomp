@@ -1,0 +1,52 @@
+# Port backlog
+
+Foreseen work beyond the current [work checklist](Work%20checklist.md).
+**Partial** means existing native work needs completion; **Blocked** names an
+unresolved input/backing requirement; **Open** means queued. No parent service is
+accepted from a narrow component result. Item IDs remain stable.
+
+## Native dependencies and content
+
+These can become immediate dependencies of Replay, normal title entry or the
+full event loop. Follow the complete native contract when that happens.
+
+- [ ] D1 — **Partial:** Script channel/task ownership, blending, interruption/skip, scenarios, builtins, seeks, reset and animation consumers.
+- [ ] D2 — **Partial:** active World Script, nonempty missions, authored triggers, transport streaming and dependent Sound behavior.
+- [ ] D3 — **Blocked:** establish the authentic remaining class 3 camera input producer and complete its consumers/lifetimes; preserve existing bounded camera evidence.
+- [ ] D4 — **Blocked:** genuine initialized first-use capture pixels, original capture order, GPU ownership and playback-dependent consumers.
+- [ ] D5 — **Blocked:** establish the unresolved original allocation/read and adjacent backing from historical scope 2.1.3.45; retain settled evidence and guards.
+- [ ] D6 — **Partial:** renderer/World lighting, geometry/category/stream publication, materials, pose/skinning, raster/numeric branches and queued-reader retirement.
+- [ ] D7 — **Partial:** remaining Player initial/submode producers, trail/wake/shadow and other effects, spatial consumers and full construction/reset/destruction.
+- [ ] D8 — **Partial:** remaining World objects, actor/controller families, Mission runtime maps and course/resource ownership through production callers.
+- [ ] D9 — **Partial:** complete spatial/player/camera audio, speech, pause, sends, pitch, music, real output timing and retirement beyond accepted components.
+- [ ] D10 — **Partial:** movie/playback scene, controller, file and bitstream producers; natural completion, skip, clock and audio/video synchronization.
+- [ ] D11 — **Partial:** remaining file/provider/async operations, device mappings/configuration and input ownership through actual game consumers.
+- [ ] D12 — **Partial:** native tasks, timers and callbacks with original synchronization, cancellation and per-thread FP setup.
+
+Concrete defects stay in the relevant system note. Keep raw source analysis,
+receipt filenames and machine paths in ignored local context.
+
+## Whole-port qualification
+
+All of these remain open. Review implementation first; verify substantial complete
+components afterward. Coverage must include required modes, courses, characters,
+actor families and one/two-player paths supported by the target game.
+
+- [ ] Q1 — **Open:** complete mode/course/frontend coverage through actual title entry, gameplay, transitions, failures and reuse.
+- [ ] Q2 — **Open:** native calls and ABI with no software Xbox register/stack/dispatch execution layer.
+- [ ] Q3 — **Open:** native pointers/layouts with packed references decoded only at I/O boundaries; no runtime address arena or facade.
+- [ ] Q4 — **Open:** direct native ownership, correct bounds and complete lifetime/cancellation behavior across services.
+- [ ] Q5 — **Open:** one native FP policy per thread, preserving required arithmetic widths/order/rounding without a guest FP machine.
+- [ ] Q6 — **Open:** every required typed service and caller preserves actual effects, errors and retirement.
+- [ ] Q7 — **Open:** retire compatibility/guards only after their complete native backing and consumers exist.
+- [ ] Q8 — **Open:** sustained stability and measured rendering, audio and movie timing against original behavior.
+
+## Release preparation
+
+- [ ] L1 — **Open:** reproducible candidate builds and local setup documentation, with original assets/dependencies supplied externally.
+- [ ] L2 — **Open:** controlled candidate install/update and save preservation after the complete title is qualified.
+- [ ] L3 — **Open:** dependency notices, supported configuration/known limitations and an accurately scoped release checkpoint.
+- [ ] L4 — **Deferred:** higher-refresh presentation and performance work after native correctness and original timing are established.
+
+This is a maintained backlog, not a claim that all missing work is already known.
+Add discoveries here or to the active checklist, link dependencies and commit updates.

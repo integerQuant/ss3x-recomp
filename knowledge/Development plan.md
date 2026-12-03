@@ -1,8 +1,9 @@
 # Production development plan
 
 These are production restart points. Current work authorization is in the
-[handoff](../docs/next-agent-handoff.md). The owner retired checklist completion
-on 2026-12-03. Planning alone does not authorize stopped implementation to resume.
+[handoff](../docs/next-agent-handoff.md). The [work checklist](Work%20checklist.md)
+tracks completed/current work; the [backlog](Port%20backlog.md) records foreseen work.
+Planning alone does not authorize stopped implementation to resume.
 
 ## Pick up work
 
@@ -65,5 +66,6 @@ Measure sustained behavior and performance. No fixture count establishes complet
 
 For each substantial component record: responsibility, production entry, native
 dependencies, implementation/review status, planned verification and exact limits.
-Keep this in its system note and current handoff. Commit coherent source and
-knowledge changes locally. A preservation commit does not mark a checkpoint ready.
+Keep technical detail in its system note, current responsibility in the handoff and
+work status in the checklist. Commit coherent source and knowledge changes locally.
+A preservation commit does not mark a checkpoint ready.

@@ -12,7 +12,9 @@ Port implementation remains stopped during repository cleanup.
 Pick up work → implement → missing dependency → build it natively → repeat.
 Verify only substantial components reviewed as production-ready, then commit.
 See the [workflow](docs/active-workflow.md) and
-[production checkpoints](knowledge/Development%20plan.md).
+[production checkpoints](knowledge/Development%20plan.md). Track completed/current
+work in the [checklist](knowledge/Work%20checklist.md), and foreseeable work in the
+[backlog](knowledge/Port%20backlog.md).
 
 ## Build reference
 

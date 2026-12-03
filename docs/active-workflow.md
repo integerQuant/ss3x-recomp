@@ -1,6 +1,7 @@
 # Production development workflow
 
-Owner directive: 2026-12-03. Checklist completion is retired.
+Owner directive: 2026-12-03. Maintain checklists for completed and upcoming work.
+Implement full native dependencies; verification follows production readiness.
 A documentation/planning task does not resume stopped port implementation.
 
 ## The loop
@@ -9,8 +10,10 @@ Pick up work → implement → missing dependency → build that dependency nati
 repeat → review production readiness → minimal verification → commit.
 
 Start from the [handoff](next-agent-handoff.md) and
-[development plan](../knowledge/Development%20plan.md). Choose a real runtime
-responsibility, not a checklist row or a fixture result.
+[work checklist](../knowledge/Work%20checklist.md) and
+[development plan](../knowledge/Development%20plan.md). Choose a complete production
+responsibility and record its dependencies. Use the
+[backlog](../knowledge/Port%20backlog.md) for foreseen work outside the active checkpoint.
 
 ## Before implementation
 
@@ -18,6 +21,8 @@ Define the original responsibility and its native owner. Identify entry points,
 initialization, data producers, all required variants, consumers and shutdown.
 Trace dependencies into the actual game path. Use existing code and original
 analysis to resolve uncertainty. Keep one owner for each responsibility.
+Add missing dependencies to the tracker and implement them through their full
+native contracts. Update partial/blocked status without marking the parent done.
 
 ## While implementing
 
@@ -43,6 +48,8 @@ Then build once and run the smallest meaningful integrated check. A source-only
 review is not runtime evidence; a component pass is not parent completion. A failed
 run sends the connected cause back through implementation and review, not an
 incremental test loop. Reuse unchanged evidence.
+Check off the named deliverable only after its implementation/review and appropriate
+verification are complete. Existing scoped component evidence keeps its limits.
 
 When ready, use `ports/xbox/scripts/validate_native.py` to serialize integration,
 build and execution and retain the actual binary hash. Use optimized Debug,
@@ -60,7 +67,8 @@ component as production-ready. Keep credentials, assets, builds, saves and logs 
 
 Use a branch or isolated worktree for independent work. Shared integration and
 runtime still have one owner and one validation lock. Store host-specific settings
-and evidence/recovery locations in ignored `.local/context/`. No push is authorized.
+and evidence/recovery locations in ignored `.local/context/`. Push only when the
+owner requests publishing.
 
 ## Documentation
 

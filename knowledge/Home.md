@@ -15,6 +15,9 @@ The port is incomplete. The current handoff defines work authorization.
 
 ## Work on it
 
+- [Component history](Component%20history.md): previously accepted native scopes and limits.
+- [Work checklist](Work%20checklist.md): completed work, next responsibility and open checkpoints.
+- [Port backlog](Port%20backlog.md): foreseen engine, content, qualification and release work.
 - [Development plan](Development%20plan.md): where to resume and production checkpoints.
 - [Evidence](Evidence.md): source references, useful receipts and historical limits.
 - [Documentation rules](Documentation%20rules.md): how this vault stays useful.

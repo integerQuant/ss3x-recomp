@@ -1,22 +1,24 @@
 # SSX3 agent instructions
 
-Owner directive: 2026-12-03. This replaces checklist-driven development and all
-older workflow instructions. This reset authorizes cleanup, documentation and
-planning. Read the handoff for current work authorization; documentation work
-does not resume stopped port implementation.
+Owner directive: 2026-12-03. Maintain a checklist of completed, current and foreseen
+work. Build complete native production responsibilities and their dependencies;
+verification follows substantial implementation and readiness review. Read the
+handoff for authorization; documentation work does not resume stopped implementation.
 
-Read this file, [handoff](docs/next-agent-handoff.md), then the
-[development plan](knowledge/Development%20plan.md). Open only relevant system
-notes and source afterward. Historical checklists are evidence, never a work queue.
+Read this file, [handoff](docs/next-agent-handoff.md), [workflow](docs/active-workflow.md)
+and [work checklist](knowledge/Work%20checklist.md). The
+[development plan](knowledge/Development%20plan.md) defines production checkpoints.
+Open only relevant system notes/source afterward. Historical checklists retain
+their evidence and original acceptance limits; use the maintained tracker for work.
 
 ## Work loop
 
-1. Pick a substantial production responsibility from the current handoff and plan.
+1. Pick a substantial production responsibility from the handoff and work checklist.
 2. Work on the real native implementation.
 3. When a dependency is missing, implement that dependency's full native contract.
 4. Follow its dependencies recursively, then return to the original responsibility.
 5. Review the complete component for production readiness before any testing.
-6. Run minimal, planned verification of the integrated component, then commit it.
+6. Run minimal, planned verification, commit it and update the checklist/system note.
 
 A full dependency includes original initialization, real producers, required
 variants and consumers, ownership, failures, cancellation, shutdown and reuse.
@@ -100,6 +102,9 @@ Use plain language, system names and code links. Describe behavior and ownership
 Keep raw addresses, hashes and disassembly in evidence references, not narrative.
 No chronological run diaries, checkpoint-ID prose, duplicated status or percentages
 based on checkboxes. Each fact has one home. Keep notes short and link them.
+Maintain the work checklist and future backlog as responsibilities change. Record
+partial integration honestly, add discovered dependencies and preserve historical
+component acceptance. Stable checklist IDs are navigation, not completion evidence.
 Machine names, absolute host paths and local receipt filenames belong in ignored
 `.local/context/`, never maintained portable documentation or dependency pins.
 Update the handoff with the current responsibility, exact open issue and next

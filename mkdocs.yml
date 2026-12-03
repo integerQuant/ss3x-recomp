@@ -11,6 +11,9 @@ nav:
   - Home: Home.md
   - Port status: Port status.md
   - Architecture: Architecture.md
+  - Component history: Component history.md
+  - Work checklist: Work checklist.md
+  - Port backlog: Port backlog.md
   - Development plan: Development plan.md
   - Systems:
       - Runtime and startup: Runtime and startup.md
