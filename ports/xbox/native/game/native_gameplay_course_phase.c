@@ -1,0 +1,471 @@
+#include "native_gameplay_course_phase.h"
+#include "native_gameplay_owner.h"
+#include "native_gameplay_course.h"
+#include "native_game_process_context.h"
+#include "native_first_state_owner.h"
+#include "native_game_services.h"
+#include "native_game_services_data.h"
+#include "native_character_process.h"
+#include "native_player_manager.h"
+#include "native_replay_owner.h"
+#include "native_script_runtime.h"
+#include "native_script_archive_slots.h"
+#include "native_rider_award_career.h"
+#include "native_gameplay_actor_registry.h"
+#include "native_wscript_process.h"
+#include "native_sound_process.h"
+#include "native_frontend_sequence.h"
+#include "native_gameplay_world.h"
+#include "native_game_view_layout.h"
+#include "native_game_view.h"
+#include <stdatomic.h>
+#include <errno.h>
+#include <string.h>
+
+static int state10_script_special(struct ssx3_native_script_runtime *r,int *special)
+{
+ if(!r||!special||!r->course.channels_constructed)return EINVAL;
+ *special=0;if(atomic_load(&r->execution_phase)!=1)return 0;
+ struct ssx3_script_channel *ch=&r->course.channels[1];
+ if(ch->owner!=r||ch->queue_read>=5||ch->queue_write>=5)return EINVAL;
+ int32_t group=(ch->queue_read==ch->queue_write&&!ch->queue_full)?28:ch->queue[ch->queue_read].filter_group;
+ *special=(group>=12&&group<=14)||(group>=18&&group<=20);return 0;
+}
+static int state10_script_play(struct ssx3_native_gameplay_state *g,struct ssx3_gameplay_course_phase *p,unsigned index,int fade,int dispatch)
+{
+ if(!g->world||!g->world->render||!g->process->frontend->services)return ENODATA;
+ struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
+ int e=ssx3_game_services_player_state_borrow_marshaled(g->process->frontend->services,&characters,&data);if(e)return e;
+ struct ssx3_native_game_audio *audio=g->process->frontend->audio;
+ struct ssx3_script_selection_services selection={.players=g->players,.characters=characters,.service_data=data,.render=g->world->render,.sound=audio?audio->owner:NULL};
+ struct ssx3_script_channel *ch=&p->script->course.channels[index];
+ int idle=ch->state!=3;int32_t phase=atomic_load(&p->script->execution_phase);
+ e=ssx3_script_course_play(p->script,index,fade,dispatch,&selection);
+ if(phase!=(int32_t)index&&atomic_load(&p->script->execution_phase)==(int32_t)index)p->state10_script_phase_owned=index+1;
+ if(idle&&ch->state==3)p->state10_script_touched|=1u<<index;
+ if(e){if((e==EBUSY||e==EAGAIN)&&!ch->start_error)p->state10_script_play_pending=index+1;else p->state10_entry_error=e;return e;}
+ p->state10_script_play_pending=0;return 0;
+}
+void ssx3_gameplay_course_phase_construct(struct ssx3_gameplay_course_phase *p)
+{memset(p,0,sizeof *p);p->state=5;p->state10_mode=4;}
+int ssx3_gameplay_course_phase_acquire(struct ssx3_native_gameplay_state *g,struct ssx3_gameplay_course_phase *p)
+{
+ if(!g||!g->process||!p||p->script)return EINVAL;
+ struct ssx3_native_game_process_context *process=g->process;
+ int e=pthread_mutex_lock(&process->script_lock);if(e)return e;
+ if(process->script_retiring)e=EBUSY;
+ else if(!process->script_runtime)e=ENODATA;
+ else if(!process->script_runtime->course.channels_constructed||!process->script_runtime->archives||!process->script_runtime->archives->channel)e=ENODATA;
+ else if(process->script_runtime->phase_borrowers==UINT32_MAX)e=EOVERFLOW;
+ else {p->script=process->script_runtime;++p->script->phase_borrowers;}
+ int unlock=pthread_mutex_unlock(&process->script_lock);return e?e:unlock;
+}
+int ssx3_gameplay_course_phase_ready(const struct ssx3_gameplay_course_phase *p,int *out)
+{if(!p||!out)return EINVAL;*out=p->state==5;return 0;}
+int ssx3_gameplay_course_phase_update(struct ssx3_native_gameplay_state *g,struct ssx3_gameplay_course_phase *p)
+{
+ if(!g||!p||!p->script||!g->course||p->entry_stage!=6||p->leaving)return EINVAL;
+ if(p->state<0||p->state>5)return ENOTSUP;
+ if(!p->update_stage){++p->ticks;p->update_stage=1;}
+ int e=0,native=0;struct ssx3_native_file_result result={0};
+ if(p->state==0){
+  if(p->update_stage==1){
+   int ready=0;if(!ssx3_script_course_ready(p->script,&ready,&result,&native))return native?native:EIO;
+   if(!ready){p->update_stage=0;return 0;}
+   struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
+   if(!g->world||!g->world->render||!g->process||!g->process->frontend)return ENODATA;
+   e=ssx3_game_services_player_state_borrow_marshaled(g->process->frontend->services,&characters,&data);if(e)return e;
+   struct ssx3_script_selection_services selection={.players=g->players,.characters=characters,
+    .service_data=data,.render=g->world->render};
+   e=ssx3_script_course_activate(p->script,0,&selection);if(e)return e;
+   p->update_stage=2;
+  }
+  /* Source+1C4 is the D5C6E/D5FC8 caller flag, distinct from native
+   * queue-retry cursors. Only its extra group16/17 producer needs backing. */
+  int32_t course=g->course->mapping.selection;
+  if(p->special||((course==14||course==15||course==16)&&g->course->requests.transition_caller_active))return ENOTSUP;
+  p->state=1;p->update_stage=0;return 0;
+ }
+ if(p->state==1&&p->update_stage==1){
+  int32_t state;if(!ssx3_script_course_channel_state(p->script,0,&state,&result,&native))return native?native:EIO;
+  if(state==1){p->update_stage=0;return 0;}
+  p->update_stage=3;
+ }
+ if(p->state==1&&p->update_stage==3){
+  int32_t state;if(!ssx3_script_course_channel_state(p->script,1,&state,&result,&native))return native?native:EIO;
+  if(state==1){p->update_stage=0;return 0;}
+  p->state=2;p->update_stage=0;return 0;
+ }
+ if(p->state==2){
+  struct ssx3_game_services_owner *services=g->process->frontend->services;
+  struct ssx3_game_mode_process *mode=&g->process->game_mode;
+  if(p->update_stage==1){
+   int ready=0;e=ssx3_player_manager_frame_gate_ready(g->players,0,&ready);if(e)return e;
+   if(!ready){p->update_stage=0;return 0;}
+   e=ssx3_player_manager_frame_gate_ready(g->players,1,&ready);if(e)return e;
+   if(!ready){p->update_stage=0;return 0;}
+   p->update_stage=4;
+  }
+  if(p->update_stage==4){int present=0;e=ssx3_game_services_kind_access(services,0,&present);if(e)return e;if(!present)return ENODATA;p->update_stage=5;}
+  if(p->update_stage==5){int present=0;e=ssx3_game_services_kind_access(services,1,&present);if(e)return e;if(!present)return ENODATA;p->update_stage=6;}
+  if(p->update_stage==6){
+   int32_t event=mode->selection.event;
+   /* D501A skips CD870 for events 6 through 11, retaining the
+    * selected owner and its participant limits. */
+   if(event<6||event>11){
+    struct ssx3_character_process *characters;struct ssx3_game_services_data *data;
+    e=ssx3_game_services_player_state_borrow_marshaled(services,&characters,&data);if(e)return e;
+    e=(event==4||event==5)?ssx3_game_mode_select_challenge(mode,services,characters,data):event==12&&(mode->selection.session==0||mode->selection.session==1)?ssx3_game_mode_select_handler2(mode,services,characters,data):event==0?ssx3_game_mode_select_race(mode,event,g->players,services,characters,data):ssx3_game_mode_select_handler0(mode,event,g->players,services,characters,data);if(e)return e;
+   }
+   e=ssx3_game_mode_transition_delta(mode,&p->participant_delta);if(e)return e;
+   p->participant_index=g->players->human_count;p->assignment_remaining=p->participant_delta; /* actual +7C */
+   p->update_stage=7;
+  }
+  if(p->update_stage==7){
+   int game_result=0;
+   if(!ssx3_game_services_mode_variant(services,p->participant_delta,&game_result,&native))return native?native:EIO;
+   /* Source ignores 4FE80's original range result, retaining its writes. */
+   p->update_stage=8;
+  }
+  if(p->update_stage==8){if(!ssx3_game_services_restore_active_selection_snapshot(services,&native))return native?native:EIO;p->update_stage=9;}
+  if(p->update_stage==9){
+   while(p->assignment_remaining>0){
+    int32_t character,variant;e=ssx3_game_mode_transition_assignment(mode,(unsigned)p->participant_index,&character,&variant);if(e)return e;
+    e=ssx3_game_services_transition_selection(services,(unsigned)p->participant_index,character,variant);if(e)return e;
+    ++p->participant_index;--p->assignment_remaining;
+   }
+   p->update_stage=10;
+  }
+  if(p->update_stage==10){if(!ssx3_game_services_commit_current_selection(services,&native))return native?native:EIO;p->update_stage=11;}
+  if(p->update_stage==11){e=ssx3_player_manager_retire_computers_for_phase(g->players,0);if(e)return e;p->update_stage=12;}
+  if(p->update_stage==12){e=ssx3_player_manager_retire_computers_for_phase(g->players,1);if(e)return e;p->update_stage=13;}
+  if(p->update_stage==13){p->append_after_rebuild=!mode->selection.category&&!mode->selection.session;p->update_stage=14;}
+  if(p->update_stage==14){e=ssx3_player_manager_rebuild_computers(g->players,services);if(e)return e;p->update_stage=15;}
+  if(p->update_stage==15){
+   if(!p->participant_delta&&p->append_after_rebuild){
+    e=ssx3_player_manager_append_actors(g->players,services,mode->selection.category?2:0);if(e)return e;
+   }
+   p->state=3;p->update_stage=0;return 0;
+  }
+ }
+ if(p->state==3){
+  if(p->update_stage==1){
+   int ready=0;e=ssx3_player_manager_players_loaded(g->players,&ready);if(e)return e;
+   if(!ready){e=ssx3_player_manager_load_first_pending(g->players);if(e)return e;p->update_stage=0;return 0;}
+   int present=0;e=ssx3_game_services_kind_access(g->process->frontend->services,0,&present);if(e)return e;
+   struct ssx3_game_mode_selection *mode=&g->process->game_mode.selection;
+   p->course_reset_kind=!mode->category?1u:(mode->category==5&&!mode->session)?2u:0u;
+   p->update_stage=2;
+  }
+  if(p->course_reset_kind){
+   e=ssx3_player_manager_reset_for_course(g->players,g->process->frontend->services,p->course_reset_kind==2);if(e)return e;
+   if(p->course_reset_kind==1){
+    if(g->players->computer_count>0)g->players->state_flag_15=1;
+    if(g->players->computer_actor_count>0)g->players->state_flag_8c=1;
+   }
+  }
+  p->state=4;p->update_stage=p->course_reset_kind=0;return 0;
+ }
+ if(p->state==4){
+  int32_t ticks;memcpy(&ticks,&p->ticks,sizeof ticks);
+  if(!p->special||ticks>=180)p->state=5;
+  p->update_stage=0;return 0;
+ }
+ if(p->state==5){p->update_stage=0;return 0;}
+ return EINVAL;
+}
+int ssx3_gameplay_course_phase_enter(struct ssx3_native_gameplay_state *g,struct ssx3_gameplay_course_phase *p)
+{
+ if(!g||!p||!g->process||!g->process->frontend||!g->replay||!g->players||!p->script)return EINVAL;
+ struct ssx3_native_game_process_context *process=g->process;
+ struct ssx3_native_first_state_process *frontend=process->frontend;
+ if(!frontend->services)return ENODATA;
+ if(p->leaving||p->entry_stage>=7)return EBUSY;
+ int e=0,present=0,native=0;struct ssx3_native_file_result result={0};
+ if(!p->entry_stage){
+  if(p->state10_exit_stage==7){p->state10_select_stage=p->state10_entry_stage=p->state10_exit_stage=0;p->state10_entry_error=0;}
+  /* D4CF0 stores +18 before EE890. Idle Replay branches are bare returns. */
+  p->ticks=0;
+  e=ssx3_native_replay_reset_recording(g->replay,g->players->human_count);if(e)return e;
+  p->entry_stage=1;
+ }
+ if(p->entry_stage==1){
+  int32_t course=process->game_mode.selection.course;
+  if(course<0||course>=22)return ERANGE;
+  const char *section=process->game_mode.map_catalog.course_section[course];
+  /* The selected phase loan prevents retirement. Do not hold script_lock
+   * across real file/Source callbacks, which may query the Script phase. */
+  if(!ssx3_script_course_entry(p->script,section,&result,&native))return native?native:EIO;
+  p->entry_stage=2;
+ }
+ if(p->entry_stage==2){
+  e=ssx3_game_services_kind_access(frontend->services,0,&present);if(e)return e;
+  p->special=0;p->entry_session=process->game_mode.selection.session;p->entry_stage=3;
+ }
+ if(p->entry_stage==3){e=ssx3_player_manager_clear_frame_gate(g->players,0);if(e)return e;p->entry_stage=4;}
+ if(p->entry_stage==4){e=ssx3_player_manager_clear_frame_gate(g->players,1);if(e)return e;p->entry_stage=5;}
+ if(p->entry_stage==5){
+  if(p->entry_session==0){
+   int32_t course=process->game_mode.selection.course;
+   if(course==14||course==15||course==16)return ENOTSUP;
+  }else{
+   if(p->entry_session!=1&&p->entry_session!=2)return ENOTSUP;
+   e=ssx3_script_course_enqueue_session(p->script,p->entry_session);if(e)return e;
+  }
+  p->state=0;p->entry_stage=6;
+ }
+ return 0;
+}
+
+/* CC684 -> FB0B0 -> FACD0/FAD10 cancels the four real channels.
+ * This is shutdown, not D4090: F8C30 runs later at CC96D/FB530.
+ * Drop the scheduler's native phase loan only after cancellation; the
+ * GameModule's script_channels owner retains the archive through World. */
+int ssx3_gameplay_course_phase_shutdown_channels(struct ssx3_native_gameplay_state *g,struct ssx3_gameplay_course_phase *p)
+{
+ if(!g||!p||!g->process)return EINVAL;
+ if(!p->script)return 0;
+ if(g->state_service.current_present&&(!g->module_stop_active||
+    (g->state_service.current!=10&&g->state_service.current!=1&&
+     !(p->transport_loan&&(g->state_service.current==11||g->state_service.current==14)))))return EBUSY;
+ if(g->state_service.entry_incomplete||g->state_service.state_one_stage||g->state_service.state_one_update_stage||
+    g->state_service.state_one_source_owner||g->state_service.state_one_update_error)return EBUSY;
+ struct ssx3_native_script_runtime *r=p->script;
+ if(g->script_channels!=r)return EINVAL;
+ int e=ssx3_player_manager_cancel_course_reset(g->players);
+ if(g->players->course_reset_stage)return e?e:EBUSY;
+ if(e&&!p->retirement_error)p->retirement_error=e;
+ e=ssx3_player_manager_cancel_phase_construction(g->players);
+ if(g->players->phase_construct.kind)return e?e:EBUSY;
+ if(e&&!p->retirement_error)p->retirement_error=e;
+ for(unsigned i=0;i<4;i++){e=ssx3_script_course_cancel_channel(r,i);if(e)return e;}
+ e=pthread_mutex_lock(&g->process->script_lock);if(e)return e;
+ if(g->process->script_runtime!=r||!r->phase_borrowers)e=EINVAL;
+ else {--r->phase_borrowers;p->script=NULL;}
+ int unlock=pthread_mutex_unlock(&g->process->script_lock);
+ if(e)return e;if(unlock)return unlock;
+ p->entry_stage=p->leaving=p->update_stage=p->course_reset_kind=0;p->transport_loan=0;memset(&p->course_caller_advance,0,sizeof p->course_caller_advance);
+ /* Source scheduler slots and phase state remain until GameModule destruction. */
+ int result=p->retirement_error;p->retirement_error=0;return result;
+}
+
+/* D4090: F8C30, FAC90(1), then state5. Entry-stage records the native
+ * continuation if cleanup or cancellation reports a real failure. */
+int ssx3_gameplay_course_phase_leave(struct ssx3_native_gameplay_state *g,struct ssx3_gameplay_course_phase *p)
+{
+ if(!g||!p||!g->process)return EINVAL;
+ if(!p->script||p->entry_stage>7)return EBUSY;
+ p->leaving=1;
+ struct ssx3_native_game_process_context *process=g->process;
+ struct ssx3_native_script_runtime *r=p->script;int e=0;
+ /* Native partial construction belongs to this interrupted phase. Consume its
+  * real children before releasing the Script/World parents it borrowed. */
+ e=ssx3_player_manager_cancel_course_reset(g->players);
+ if(g->players->course_reset_stage)return e?e:EBUSY;
+ if(e&&!p->retirement_error)p->retirement_error=e;
+ e=ssx3_player_manager_cancel_phase_construction(g->players);
+ if(g->players->phase_construct.kind)return e?e:EBUSY;
+ if(e&&!p->retirement_error)p->retirement_error=e;
+ if(p->entry_stage<=6){
+  int native=0;struct ssx3_native_file_result result={0};
+  if(!ssx3_script_course_close(r,&result,&native))return native?native:EIO;
+  p->entry_stage=7;
+ }
+ e=ssx3_script_course_cancel_channel(r,1);if(e)return e;
+ e=pthread_mutex_lock(&process->script_lock);if(e)return e;
+ if(process->script_runtime!=r||!r->phase_borrowers)e=EINVAL;
+ else {p->state=5;p->entry_stage=p->leaving=p->update_stage=p->course_reset_kind=0;p->transport_loan=0;memset(&p->course_caller_advance,0,sizeof p->course_caller_advance);--r->phase_borrowers;p->script=NULL;}
+ int unlock=pthread_mutex_unlock(&process->script_lock);
+ if(e)return e;if(unlock)return unlock;
+ int diagnostic=p->retirement_error;p->retirement_error=0;return diagnostic;
+}
+
+/* D5230 on the same embedded object, with ordered real owners. */
+int ssx3_gameplay_course_state10_enter(struct ssx3_native_gameplay_state *g,struct ssx3_gameplay_course_phase *p)
+{
+ if(!g||!p||!g->process||!g->process->frontend||!g->course||!g->players||!p->script)return EINVAL;
+ struct ssx3_native_game_process_context *process=g->process;
+ struct ssx3_game_services_owner *services=process->frontend->services;
+ if(!services)return ENODATA;
+ if(p->state10_entry_error)return p->state10_entry_error;
+ int e=0,present=0,native=0;
+ if(!p->state10_entry_stage){
+  p->flag_1c=0;
+  int special=0;e=state10_script_special(p->script,&special);if(e)return e;p->flag_1c=(uint8_t)special;
+  p->state10_entry_stage=1;
+ }
+ if(p->state10_entry_stage==1){e=ssx3_game_services_kind_access(services,0,&present);if(e)return e;if(!present)return ENODATA;p->state10_entry_stage=2;}
+ if(p->state10_entry_stage==2){e=ssx3_game_services_kind_access(services,13,&present);if(e)return e;if(!present)return ENODATA;p->state10_entry_stage=3;}
+ if(p->state10_entry_stage==3){
+  /* 52EC0 can partially write real award owners before native failure: never
+   * restart it and duplicate those effects on a subsequent caller. */
+  e=ssx3_rider_award_career_initialize(process,services);
+  if(e){p->state10_entry_error=e;return e;}p->state10_entry_stage=4;
+ }
+ if(p->state10_entry_stage==4){
+  p->state10_category=process->game_mode.selection.category;
+  p->state10_session=process->game_mode.selection.session;
+  int32_t course=g->course->mapping.selection;
+  if(!p->state10_session&&course!=14&&course!=15&&course!=16){p->state10_mode=4;p->state10_argument=0;}
+  else {p->state10_mode=1;p->state10_argument=!p->state10_session;}
+  p->state10_entry_stage=5;
+ }
+ if(p->state10_entry_stage==5){
+  if(p->state10_category==4)ssx3_player_manager_set_state(g->players,3);
+  p->state10_entry_stage=6;
+ }
+ if(p->state10_entry_stage==6){
+  if(!ssx3_game_services_select_provider(services,0,&native))return native?native:EIO;
+  p->state10_entry_stage=7;
+ }
+ if(p->state10_entry_stage==7){
+  if(!g->actor_registry||!g->actor_registry->script_loan)return ENODATA;
+  e=ssx3_wscript_course_initialize(g->actor_registry->script_loan,process);if(e)return e;
+  p->state10_entry_stage=8;
+ }
+ if(p->state10_entry_stage==8){
+  int32_t course=process->game_mode.selection.course;
+  if(course<0||course>=22)return ERANGE;
+  p->state10_entry_stage=process->game_mode.map_catalog.course_peak[course]==1?9:12;
+ }
+ if(p->state10_entry_stage==9){e=ssx3_game_services_kind_access(services,1,&present);if(e)return e;if(!present)return ENODATA;p->state10_entry_stage=10;}
+ if(p->state10_entry_stage==10){
+  /* 51AB0(0, course): use live kind1 selection and its mapped profile. */
+  struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
+  e=ssx3_game_services_player_state_borrow_marshaled(services,&characters,&data);if(e)return e;
+  if(!characters||!data||characters->active_selections[0]>=6)return ENODATA;
+  int32_t profile;if(!ssx3_character_selected_category(characters,0,&profile)||profile<0||profile>=3)return ERANGE;
+  int32_t character=data->current_selections[characters->active_selections[0]].character;
+  if(character<0||character>=10)return ERANGE;
+  characters->profiles[profile][character].selection_count=(uint32_t)process->game_mode.selection.course;
+  p->state10_entry_stage=11;
+ }
+ if(p->state10_entry_stage==11){
+  if(!ssx3_game_services_commit_current_selection(services,&native))return native?native:EIO;
+  p->state10_entry_stage=12;
+ }
+ if(p->state10_entry_stage==12){g->players->state_flag_15=(p->state10_category!=4);p->state10_entry_stage=13;}
+ if(p->state10_entry_stage==13){
+  /* A6890(0): timer only resets when the resulting mask is zero. */
+  if(!g->timer)return ENODATA;
+  g->timer->flags&=~1u;if(!g->timer->flags)g->timer->elapsed=0.0f;
+  p->state10_entry_stage=14;
+ }
+ if(p->state10_entry_stage==14){
+  if(p->state10_session){
+   p->state10_mode=1;p->state10_argument=0;
+   if(atomic_load(&p->script->execution_phase)==2||p->state10_script_play_pending==2){
+    e=state10_script_play(g,p,1,0,1);if(e)return e;
+   }
+  }else if(p->special){e=state10_script_play(g,p,1,1,0);if(e)return e;}
+  p->state10_entry_stage=15;
+ }
+ if(p->state10_entry_stage==15){
+  if(p->state10_session&&(atomic_load(&p->script->execution_phase)==2||p->state10_script_play_pending==1)){
+   e=state10_script_play(g,p,0,0,1);if(e)return e;
+  }
+  p->state10_entry_stage=16;
+ }
+ if(p->state10_entry_stage==16){
+  struct ssx3_native_game_audio *audio=process->frontend->audio;
+  if(!audio||!audio->owner)return ENODATA;
+  struct ssx3_sound_sequence *sequence=audio->owner->music.current_sequence;
+  if(sequence&&!ssx3_frontend_sequence_pause(sequence,0,&native)){p->state10_entry_error=native?native:EIO;return p->state10_entry_error;}
+  p->state10_entry_stage=17;
+ }
+ if(p->state10_entry_stage==17){
+  struct ssx3_native_game_audio *audio=process->frontend->audio;
+  if(!audio||!audio->owner)return ENODATA;
+  struct ssx3_sound_sequence *sequence=audio->owner->music.current_sequence;
+  /* 104C00 returns -1 without an enabled current sequence. 116A60 only
+   * invokes its separate 106FC0 child for the live +54 value401. */
+  if(audio->owner->music.playlist_enabled&&sequence&&sequence->last_value==401)return ENOTSUP;
+  p->state10_script_touched=p->state10_script_phase_owned=p->state10_script_play_pending=0;
+  p->state10_entry_stage=18;
+ }
+ return 0;
+}
+
+/* D53F0, with F8120's state!=3 return; state3 needs its active task. */
+int ssx3_gameplay_course_state10_update(struct ssx3_native_gameplay_state *g,struct ssx3_gameplay_course_phase *p)
+{
+ if(!g||!p||!g->course||!p->script||p->state10_entry_stage!=18||p->state10_exit_stage)return EINVAL;
+ if(p->flag_1c){
+  int special=0;int e=state10_script_special(p->script,&special);if(e)return e;
+  if(!special){e=ssx3_course_requests_allow_sky(&g->course->requests);if(e)return e;p->flag_1c=0;}
+ }
+ int32_t status=0;int e=ssx3_script_course_source_state(p->script,1,&status);if(e)return e;
+ if(!status&&p->state10_mode){g->state_service.pending=p->state10_mode;g->state_service.pending_argument=p->state10_argument;}
+ return 0;
+}
+/* D5440 as a component callback. CAC90's subsequent selection/entry of the
+ * pending state remains a separate owner operation. */
+int ssx3_gameplay_course_state10_exit(struct ssx3_native_gameplay_state *g,struct ssx3_gameplay_course_phase *p)
+{
+ if(!g||!p||!g->process||!g->process->frontend||!g->replay||!g->views||!g->world)return EINVAL;
+ if(p->state10_exit_stage==7)return 0;
+ if(!p->script)return EINVAL;
+ if(p->state10_entry_stage!=18||!g->actor_registry||!g->actor_registry->script_loan)return EBUSY;
+ struct ssx3_wscript_process *script=g->actor_registry->script_loan;
+ struct ssx3_game_services_owner *services=g->process->frontend->services;
+ if(!services)return ENODATA;
+ int e=0,present=0;
+ if(!p->state10_exit_stage){e=ssx3_wscript_course_destroy_missions(script);if(e)return e;p->state10_exit_stage=1;}
+ if(p->state10_exit_stage==1){e=ssx3_native_gameplay_course_input_reset(g);if(e)return e;p->state10_exit_stage=2;}
+ if(p->state10_exit_stage==2){e=ssx3_game_services_kind_access(services,0,&present);if(e)return e;if(!present)return ENODATA;p->state10_exit_stage=3;}
+ if(p->state10_exit_stage==3){
+  /* 167E30: actual category4 single-Human challenge construction and
+   * ED960 on the retained CourseInput owner precede 1667A0 programs. */
+  struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
+  e=ssx3_game_services_player_state_borrow(services,&characters,&data);if(e)return e;
+  int8_t saved_category=(int8_t)(uint8_t)characters->active_selections[18];
+  if(saved_category==4&&g->players->human_count==1){
+   e=ssx3_wscript_course_enter_challenges(script,g);if(e)return e;
+  }
+  e=ssx3_wscript_course_exit_programs(script);if(e)return e;
+  e=ssx3_wscript_course_finish_exit(script);if(e)return e;p->state10_exit_stage=4;
+ }
+ if(p->state10_exit_stage==4){
+  e=ssx3_game_services_kind_access(services,0,&present);if(e)return e;
+  e=ssx3_native_replay_reset_recording(g->replay,g->players->human_count);if(e)return e;
+  /* reset_recording has admitted the same constructed owner; start_recording
+   * cannot fail once that owner is held and its inputs are unchanged. */
+  e=ssx3_native_replay_start_recording(g->replay);if(e)return e;
+  p->special=0;p->state10_exit_stage=5;
+ }
+ if(p->state10_exit_stage==5){
+  int category=g->process->game_mode.selection.category,session=g->process->game_mode.selection.session;
+  if(!p->state10_exit_step){
+   if(!session){
+    e=ssx3_game_services_kind_access(services,1,&present);if(e)return e;
+    int course=g->process->game_mode.selection.course;if(course<0||course>=23)return ERANGE;
+    e=ssx3_game_services_state10_visit(services,g->process->game_mode.map_catalog.course_id[course]);if(e)return e;
+   }
+   p->state10_exit_step=1;
+  }
+  if(p->state10_exit_step==1){
+   if(category==5||category==6){int accepted;
+    e=ssx3_game_mode_threshold_award(&g->process->game_mode,g->players,0,0,&accepted);if(e)return e;
+   }
+   p->state10_exit_step=2;
+  }
+  if(g->views->camera_count==1){
+   struct ssx3_game_view *view=g->views->owned_views[0];if(!view)return ENODATA;
+   /* D54F9: GameView+B0 is the configured view index; zero selects World
+    * view1, every nonzero value selects World view0. */
+   unsigned index=view->view_index==0?1u:0u;
+   g->world->parent.grid.sections.views[index].enabled=0;
+  }
+  p->state10_exit_stage=6;
+ }
+ if(p->state10_exit_stage==6){
+  struct ssx3_native_game_process_context *process=g->process;
+  int lock=pthread_mutex_lock(&process->script_lock);if(lock)return lock;
+  if(process->script_runtime!=p->script||!p->script->phase_borrowers)e=EINVAL;
+  else {--p->script->phase_borrowers;p->script=NULL;}
+  int unlock=pthread_mutex_unlock(&process->script_lock);if(e)return e;if(unlock)return unlock;
+  p->entry_stage=p->update_stage=p->leaving=0;
+  p->state10_exit_stage=7;p->state10_exit_step=0;
+ }
+ return 0;
+}

@@ -1,0 +1,50 @@
+#include "native_grid_class5_owner.h"
+#include "native_grid_object.h"
+#include "native_grid_record12.h"
+#include "native_player_world_query.h"
+#include "native_player_placement_shape.h"
+#include "native_world_mesh_contact.h"
+#include "native_renderer_matrix.h"
+#include "native_renderer_numeric.h"
+#include <errno.h>
+#include <string.h>
+#include <xmmintrin.h>
+/* 1E1B00: bit 2 only; the Source mesh's partition pointer is unwritten.
+ * Its real <=10-triangle branch uses the same 1FB320 callbacks as World. */
+int ssx3_grid_class5_collect(struct ssx3_grid_class5_actor *a,struct ssx3_player_world_query *q)
+{
+ if(!a||!q||!a->object||!a->object->material||!a->geometry.vertices||!a->geometry.planes||!a->geometry.indices)return EINVAL;
+ if(a->retiring)return EBUSY;if(a->failure)return a->failure;
+ if(!(q->object_filter&2u))return 0;
+ uint16_t triangles=(uint16_t)a->geometry.triangles;if(triangles>10)return ENOTSUP;
+ if(!triangles)return 0;
+ struct ssx3_grid_object *o=a->object;
+ if(!o->model||o->model->model.part_count<=0||(size_t)o->model->model.part_count>o->material->part_count)return ENODATA;
+ struct ssx3_grid_record12_entry entry={0};entry.count=triangles;
+ entry.mesh.triangles=a->geometry.indices;entry.mesh.vertices=a->geometry.vertices;
+ entry.mesh.planes=a->geometry.planes;entry.mesh.vertex_count=(uint16_t)(a->geometry.points*2);
+ float inverse[16];memcpy(inverse,o->draw.lighting_subject.transform,sizeof inverse);
+ ssx3_native_matrix_rigid_inverse(inverse,q->zero);
+ float reciprocal=ssx3_native_original_div_f32(1.0f,o->draw.scale);
+ struct ssx3_world_contact hits[64];size_t n=0;int e;
+ if(q->placement){struct ssx3_player_placement_shape shape=*q->placement;float projected[4];
+  __m128 factor=_mm_set_ps(1.0f,reciprocal,reciprocal,reciprocal);
+  ssx3_native_project_vector(projected,shape.original_start,inverse);_mm_storeu_ps(shape.start,_mm_mul_ps(_mm_loadu_ps(projected),factor));
+  ssx3_native_project_vector(projected,shape.original_delta,inverse);_mm_storeu_ps(shape.delta,_mm_mul_ps(_mm_loadu_ps(projected),factor));
+  e=ssx3_world_mesh_placement(&entry,&shape,1,q->zero,hits,64,&n);
+ }else{struct ssx3_player_collision_body body;ssx3_player_world_transform_body(&body,q->body,inverse,reciprocal);
+  e=ssx3_world_mesh_contacts_gated(&entry,&body,1,q->zero_direction,q->direction_gate,hits,64,&n);}
+ if(e)return e;if(q->count>q->capacity||n>q->capacity-q->count)return ENOSPC;
+ int32_t part=o->model->model.part_count-1;
+ int32_t surface=ssx3_grid_material_surface(&o->material->parts[part]);
+ __m128 scale=_mm_set_ps(1.0f,o->draw.scale,o->draw.scale,o->draw.scale);
+ for(size_t i=0;i<n;i++){
+  struct ssx3_world_contact *hit=&q->records[q->count++];*hit=hits[i];float point[4],normal[4];
+  _mm_storeu_ps(point,_mm_mul_ps(_mm_loadu_ps(hit->point),scale));
+  ssx3_native_project_vector(hit->point,point,o->draw.lighting_subject.transform);
+  ssx3_native_project_vector(normal,hit->normal,o->draw.lighting_subject.transform);memcpy(hit->normal,normal,sizeof normal);
+  memcpy(hit->auxiliary0,q->zero,16);memcpy(hit->auxiliary1,q->zero,16);
+  hit->kind=1;hit->object=o;hit->patch=NULL;hit->part=part;hit->material=surface;
+ }
+ return 0;
+}

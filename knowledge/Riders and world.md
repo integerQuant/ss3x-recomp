@@ -1,0 +1,36 @@
+# Riders and world
+
+Riders consume real input, animation, surface/actor contacts and course geometry.
+Their state feeds scoring, effects, cameras, Sound and Replay. PlayerManager owns
+the full phase order and advances its tick only after a complete frame.
+
+## Current implementation facts
+
+- Production rider speed limits are now initialized by the original startup work.
+- Secondary course paths use remaining distance; primary trick paths use forward
+  distance. Their original conversion methods must remain distinct.
+- Human jumping does not require the AI-only jump-region marker. The authenticated
+  Junction primary paths do not contain that marker.
+- Course changes retain real Script, World, Player and renderer ownership across
+  streaming, entry, cancellation and retirement.
+
+## Open integration
+
+Moving-rider course changes currently wait in Replay reset while a statistics
+frame is retained. Rendering continues; the observed wait was not a GPU deadlock.
+An earlier four-lifetime map result remains useful lifecycle evidence for its
+previous inputs. It does not qualify the later moving-rider integration.
+
+A genuine trick now reaches air, active method and positive in-progress metrics.
+Complete visible output, successful landing/banked score and full reuse are not
+established by that intermediate result. Replay actor handling remains required.
+
+## Preserve
+
+Real motion, FP order, surface behavior, input response and clocks. Do not clamp
+invalid physics values or inject momentum, poses or contact results to pass a test.
+Implement missing original producers and callers instead.
+
+Code: [rider initialization](../ports/xbox/native/game/native_player_process.c), [path regions](../ports/xbox/native/game/native_player_track_regions.c),
+[course progress](../ports/xbox/native/game/native_player_manager_state3_course_progress.c), [course transitions](../ports/xbox/native/game/native_gameplay_state_transition.c).
+See [Replay](Replay.md), [HUD/frontend](HUD%20and%20frontend.md) and [evidence](Evidence.md).

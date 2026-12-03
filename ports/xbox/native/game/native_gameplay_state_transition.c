@@ -1,0 +1,1682 @@
+#include "native_gameplay_state_five.h"
+#include "native_gameplay_screen9.h"
+#include "native_game_services_data.h"
+#include "native_sound_script_music.h"
+#include "native_gameplay_lodge_prompt.h"
+#include "native_gameplay_world_map.h"
+#include "native_game_view_process.h"
+#include "native_movie_owner.h"
+#include "native_player_owner.h"
+#include "native_ui_update.h"
+#include "native_gameplay_state_transition.h"
+#include "native_gameplay_owner.h"
+#include "native_game_process_context.h"
+#include "native_first_state_owner.h"
+#include "native_game_music.h"
+#include "native_gameplay_world.h"
+#include "native_gameplay_course.h"
+#include "native_game_view_layout.h"
+#include "native_game_view.h"
+#include "native_game_services.h"
+#include "native_player_manager.h"
+#include "native_player_owner.h"
+#include "native_replay_owner.h"
+#include "native_player_lifecycle.h"
+#include "native_grid_sections.h"
+#include "native_transition_manager.h"
+#include "native_renderer_numeric.h"
+#include "native_process_callbacks.h"
+#include "native_game_loop.h"
+#include "native_script_runtime.h"
+#include "native_script_course.h"
+#include "native_wscript_process.h"
+#include "native_wscript_missions.h"
+#include "native_gameplay_actor_registry.h"
+#include "native_gameplay_course_input.h"
+#include "native_game_effect_buckets.h"
+#include "native_avalanche_owner.h"
+#include "native_player_process.h"
+#include "native_player_course_trigger.h"
+#include "native_game_view_controller.h"
+#include "native_grid_crowd2d.h"
+#include "native_grid_crowd3d.h"
+#include "native_grid_effect_groups.h"
+#include "native_ui_context_lookup.h"
+#include "native_sound_player_queue.h"
+#include "native_sound_player_special.h"
+#include "native_sound_process.h"
+#include "native_movie_owner.h"
+#include "native_character_process.h"
+#include <stdatomic.h>
+#include <limits.h>
+#include "native_fe_ui_context.h"
+#include <string.h>
+#include <errno.h>
+
+int ssx3_gameplay_state_request_deferred(struct ssx3_native_gameplay_state *g,int32_t state,int32_t argument)
+{
+ if(!g||!g->state_service.initialized)return EINVAL;
+ if((g->replay_restore_active||g->state_service.module_snapshot_active)||(g->replay_restore_damaged||g->state_service.module_snapshot_damaged))return EBUSY;
+ if(g->state_service.entry_incomplete||g->state_service.hud_closing||g->state_service.course_transition_stage||g->state_service.state_one_stage||g->state_service.state_one_update_stage||g->state_three_update.stage||g->state_service.state_four_stage||g->state_service.state_six_stage)return EBUSY;
+ g->state_service.pending=state;g->state_service.pending_argument=argument;return 0;
+}
+
+/* State4's derived vtable enters D4C50; CA020/CA030 are bare returns. */
+static int request_four_from_two(struct ssx3_native_gameplay_state *,int32_t);
+static int select_four_from_three(struct ssx3_native_gameplay_state *);
+int ssx3_gameplay_state_request_four(struct ssx3_native_gameplay_state *g,int32_t argument)
+{
+ if(!g||!g->state_service.initialized||!g->process||!g->process->frontend)return EINVAL;
+ if(g->state_service.state_four_stage>=100){
+  if(g->state_service.state_four_argument!=argument)return EBUSY;return select_four_from_three(g);
+ }
+ if(g->state_service.state_four_stage||(g->state_service.current_present&&g->state_service.current==2))return request_four_from_two(g,argument);
+ if(g->state_service.current_present&&g->state_service.current==3){
+  int e=ssx3_gameplay_state_request_deferred(g,4,argument);if(e)return e;
+  return ssx3_gameplay_state_step_course_transition(g);
+ }
+ if(g->state_service.entry_incomplete||g->state_service.hud_closing||g->state_service.course_transition_stage||g->state_service.state_one_stage||g->state_service.state_one_update_stage)return EBUSY;
+ if(g->state_service.phase_pending||g->state_service.phase_present||
+    (g->state_service.current_present&&g->state_service.current!=4))return ENOTSUP;
+ struct ssx3_native_first_state_process *f=g->process->frontend;
+ if(!f->services||!g->players||!g->views||!g->replay||!g->ui)return ENODATA;
+ /* CB080 writes pending and argument before invoking CAC90. */
+ int e=ssx3_gameplay_state_request_deferred(g,4,argument);if(e)return e;
+ int present=0;e=ssx3_game_services_kind_existing(f->services,7,&present);if(e)return e;
+ /* CAC90 4BB70's kind-7 result is deliberately discarded. */
+ if(!g->process->game_mode.replay_active&&g->state_service.state_block_214)return 0;
+ /* The selected previous state-4 callback at +18 is the CA030 bare return. */
+ g->state_service.previous=g->state_service.current;
+ g->state_service.previous_present=g->state_service.current_present;
+ g->state_service.current=4;g->state_service.current_present=1;g->state_service.entry_incomplete=1;
+ g->state_service.pending=g->state_service.pending_argument=0;
+ /* CA600 uses the actual renderer and World grid owned by GameModule. */
+ struct ssx3_grid_sections *sections=g->world?&g->world->parent.grid.sections:NULL;
+ unsigned second=0;
+ if(g->views->camera_count==2){if(!g->views->owned_views[1])return ENODATA;
+  if(g->views->owned_views[1]->view_index<0)return ERANGE;
+  second=(unsigned)g->views->owned_views[1]->view_index;}
+ e=ssx3_native_game_view_layout_update(g->views,f->renderer,sections,4,g->replay->state,second);if(e)return e;
+ /* D4C50 entry, in original order; 155A0 is the existing state switch. */
+ ssx3_player_manager_set_state(g->players,5);
+ e=ssx3_game_services_kind_access(f->services,0,&present);if(e)return e;
+ if(g->process->game_mode.selection.category!=4){g->players->state_flag_15=1;g->players->state_flag_8c=0;}
+ int error=0;if(!ssx3_game_services_select_provider(f->services,1,&error))return error?error:EIO;
+ if(g->replay->state==0||g->replay->state>=10){e=ssx3_native_ui_mark_primary_for_state(g->ui);if(e)return e;}
+ g->state_service.entry_incomplete=0;return 0;
+}
+
+
+/* CB080/CAC90: update state2 before selecting the requested state4. */
+static int request_four_from_two(struct ssx3_native_gameplay_state *g,int32_t argument)
+{
+ struct ssx3_native_first_state_process *f=g->process->frontend;
+ if(!g->players||!g->views||!g->world||!g->replay||!g->ui||!f->services)return ENODATA;
+ int e=0,present=0,native=0;
+ if(g->state_service.state_four_stage&&g->state_service.state_four_argument!=argument)return EBUSY;
+ if(!g->state_service.state_four_stage){
+  if(!g->state_two.active||g->state_two.stage!=25||g->state_service.entry_incomplete||g->state_service.hud_closing)return EBUSY;
+  g->state_service.pending=4;g->state_service.pending_argument=argument;
+  e=ssx3_game_services_kind_existing(f->services,7,&present);if(e)return e;
+  if(!g->process->game_mode.replay_active&&g->state_service.state_block_214)return 0;
+  e=ssx3_gameplay_state_update_two(g);if(e)return e;
+  if(g->state_service.pending!=4)return ENOTSUP; /* real ready requests state3 */
+  g->state_service.state_four_argument=argument;g->state_service.state_four_stage=1;
+ }
+ if(g->state_service.state_four_stage==1){e=ssx3_gameplay_state_exit_two(g);if(e)return e;g->state_service.state_four_stage=2;}
+ if(g->state_service.state_four_stage==2){
+  g->state_service.previous=g->state_service.current;g->state_service.previous_present=g->state_service.current_present;
+  g->state_service.current=4;g->state_service.current_present=1;g->state_service.pending=g->state_service.pending_argument=0;
+  g->state_service.entry_incomplete=1;g->state_service.state_four_stage=3;
+ }
+ if(g->state_service.state_four_stage==3){unsigned second=0;
+  if(g->views->camera_count==2){if(!g->views->owned_views[1]||g->views->owned_views[1]->view_index<0)return ENODATA;second=(unsigned)g->views->owned_views[1]->view_index;}
+  e=ssx3_native_game_view_layout_update(g->views,f->renderer,&g->world->parent.grid.sections,4,g->replay->state,second);if(e)return e;
+  g->state_service.state_four_stage=4;
+ }
+ if(g->state_service.state_four_stage==4){ssx3_player_manager_set_state(g->players,5);g->state_service.state_four_stage=5;}
+ if(g->state_service.state_four_stage==5){e=ssx3_game_services_kind_access(f->services,0,&present);if(e)return e;
+  if(g->process->game_mode.selection.category!=4){g->players->state_flag_15=1;g->players->state_flag_8c=0;}g->state_service.state_four_stage=6;}
+ if(g->state_service.state_four_stage==6){if(!ssx3_game_services_select_provider(f->services,1,&native))return native?native:EIO;g->state_service.state_four_stage=7;}
+ if(g->state_service.state_four_stage==7){if(g->replay->state==0||g->replay->state>=10){e=ssx3_native_ui_mark_primary_for_state(g->ui);if(e)return e;}
+  g->state_service.entry_incomplete=0;g->state_service.state_four_stage=0;}
+ return 0;
+}
+
+/* CAC90's selected State3 -> State4 branch. Admission/gate and D4B50, when
+ * Source calls it, have already completed. CACC4 skips that update when a
+ * pending target was present on entry. Values >=100 distinguish this native
+ * continuation from the existing State2 -> State4 implementation. */
+static int select_four_from_three(struct ssx3_native_gameplay_state *g)
+{
+ if(!g||!g->process||!g->process->frontend)return EINVAL;
+ struct ssx3_native_first_state_process *f=g->process->frontend;
+ if(!g->views||!g->world||!g->replay||!f->renderer)return ENODATA;
+ if(!g->state_service.state_four_stage){
+  if(!g->state_service.current_present||(g->state_service.current!=3&&g->state_service.current!=14&&g->state_service.current!=10)||
+     (g->state_service.current==14&&!g->state_fourteen.active)||g->state_service.pending!=4||g->state_service.phase_present||g->state_service.phase_pending)return ENOTSUP;
+  g->state_service.state_four_argument=g->state_service.pending_argument;
+  g->state_service.state_four_stage=100;
+ }
+ if(g->state_service.state_four_stage==100){
+  if(g->state_service.current==14){int e=ssx3_gameplay_state_exit_fourteen(g);if(e)return e;}
+  if(g->state_service.current==10){int e=ssx3_gameplay_state_exit_ten(g);if(e)return e;}
+  /* CA030 is the actual State3 exit: RET with no writes. */
+  g->state_service.previous=g->state_service.current;g->state_service.previous_present=g->state_service.current_present;
+  g->state_service.current=4;g->state_service.current_present=1;
+  g->state_service.pending=g->state_service.pending_argument=0;
+  g->state_service.entry_incomplete=1;g->state_service.state_four_stage=101;
+ }
+ if(g->state_service.state_four_stage==101){
+  unsigned second=0;
+  if(g->views->camera_count==2){if(!g->views->owned_views[1]||g->views->owned_views[1]->view_index<0)return ENODATA;
+   second=(unsigned)g->views->owned_views[1]->view_index;}
+  /* CA600's native layout validates before its first write and has no
+   * failure after committing previous_mode; retry keeps the real cursor. */
+  int e=ssx3_native_game_view_layout_update(g->views,f->renderer,&g->world->parent.grid.sections,4,g->replay->state,second);
+  if(e)return e;g->state_service.state_four_stage=102;
+ }
+ if(g->state_service.state_four_stage==102){
+  if(!g->players)return ENODATA;ssx3_player_manager_set_state(g->players,5);g->state_service.state_four_stage=103;
+ }
+ if(g->state_service.state_four_stage==103){
+  if(!f->services)return ENODATA;int present=0;int e=ssx3_game_services_kind_access(f->services,0,&present);if(e)return e;
+  if(g->process->game_mode.selection.category!=4){g->players->state_flag_15=1;g->players->state_flag_8c=0;}
+  g->state_service.state_four_stage=104;
+ }
+ if(g->state_service.state_four_stage==104){int native=0;
+  if(!ssx3_game_services_select_provider(f->services,1,&native))return native?native:EIO;
+  g->state_service.state_four_stage=105;
+ }
+ if(g->state_service.state_four_stage==105){
+  if(g->replay->state==0||g->replay->state>=10){int e=ssx3_native_ui_mark_primary_for_state(g->ui);if(e)return e;}
+  g->state_service.entry_incomplete=0;g->state_service.state_four_stage=0;
+  g->state_service.state_four_argument=0;return 0;
+ }
+ return EINVAL;
+}
+/* Fatal native unwind releases only this continuation. It does not undo
+ * Source stores or claim that a failed layout/entry completed. */
+int ssx3_gameplay_state_abort_four_from_three(struct ssx3_native_gameplay_state *g)
+{
+ if(!g||g->state_service.state_four_stage<100||g->state_service.state_four_stage>105)return EINVAL;
+ g->state_service.state_four_stage=0;g->state_service.state_four_argument=0;return 0;
+}
+
+/* CAC90's state-11 arm and D5E70. Phase callbacks and previous state-11
+ * updates are separate methods, so they remain admitted only with backing. */
+static int state14_course_transport_ready(const struct ssx3_native_gameplay_state *g)
+{
+ if(!g||!g->course||!g->state_service.current_present||g->state_service.current!=14||
+    !g->state_fourteen.active||g->state_fourteen.argument!=1||g->state_fourteen.phase!=3||
+    !g->state_fourteen.preload_owned||g->state_fourteen.preload_started||!g->state_fourteen.script||
+    !g->course->requests.transition_caller_active||g->course->requests.transition_state!=1||
+    g->state_fourteen.target!=g->course->mapping.selection||g->state_service.course_transition_stage!=1)return 0;
+ int32_t course=g->process->game_mode.selection.course;
+ return course>=0&&course<23&&g->state_fourteen.target!=g->process->game_mode.map_catalog.course_id[course];
+}
+static int request_eleven(struct ssx3_native_gameplay_state *g)
+{
+ struct ssx3_native_first_state_process *f=g->process->frontend;
+ int e=0,present=0;
+ if(!g->state_service.course_entry_stage){
+  if(g->state_service.entry_incomplete||g->state_service.hud_closing)return EBUSY;
+  if(g->state_service.phase_pending||g->state_service.phase_present||
+     (g->state_service.current_present&&g->state_service.current!=4&&!state14_course_transport_ready(g)))return ENOTSUP;
+  g->state_service.pending=11;g->state_service.pending_argument=0;
+  g->state_service.course_entry_stage=1;
+ }
+ if(g->state_service.course_entry_stage==1){
+  e=ssx3_game_services_kind_existing(f->services,7,&present);if(e)return e;
+  if(!g->process->game_mode.replay_active&&g->state_service.state_block_214){
+   g->state_service.course_entry_stage=0;return 0;
+  }
+  if(g->state_service.current_present&&g->state_service.current==14){
+   if(!state14_course_transport_ready(g))return ENOTSUP;
+   if(!g->course_phase.transport_loan){if(g->course_phase.script)return EBUSY;
+    e=ssx3_gameplay_course_phase_acquire(g,&g->course_phase);if(e)return e;g->course_phase.transport_loan=1;}
+   if(g->course_phase.script!=g->state_fourteen.script)return EINVAL;
+   e=ssx3_gameplay_state_exit_fourteen(g);if(e)return e;
+  }
+  g->state_service.previous=g->state_service.current;
+  g->state_service.previous_present=g->state_service.current_present;
+  g->state_service.current=11;g->state_service.current_present=1;
+  g->state_service.pending=g->state_service.pending_argument=0;
+  g->state_service.entry_incomplete=1;g->state_service.course_entry_stage=2;
+ }
+ if(g->state_service.course_entry_stage==2){
+  struct ssx3_grid_sections *sections=g->world?&g->world->parent.grid.sections:NULL;
+  unsigned second=0;
+  if(g->views->camera_count==2){
+   if(!g->views->owned_views[1])return ENODATA;
+   if(g->views->owned_views[1]->view_index<0)return ERANGE;
+   second=(unsigned)g->views->owned_views[1]->view_index;
+  }
+  e=ssx3_native_game_view_layout_update(g->views,f->renderer,sections,11,g->replay->state,second);if(e)return e;
+  g->state_service.course_entry_stage=3;
+ }
+ if(g->state_service.course_entry_stage==3){
+  int native=0;if(!ssx3_game_services_select_provider(f->services,0,&native))return native?native:EIO;
+  g->state_service.course_entry_stage=4;
+ }
+ if(g->state_service.course_entry_stage==4){
+  if(!g->players)return ENODATA;
+  e=ssx3_native_replay_reset_recording(g->replay,g->players->human_count);if(e)return e;
+  g->state_service.course_entry_stage=5;
+ }
+ if(g->state_service.course_entry_stage==5){
+  /* D5E93 discards the kind0 return; it does not invoke virtual-zero. */
+  e=ssx3_game_services_kind_access(f->services,0,&present);if(e)return e;
+  g->state_service.course_profile_index=0;g->state_service.course_entry_stage=6;
+ }
+ if(g->state_service.course_entry_stage==6){
+  if(!g->process->game_mode.selection.session){
+   e=ssx3_game_services_kind_access(f->services,1,&present);if(e)return e;
+   if(!present)return ENODATA;
+   g->state_service.course_entry_stage=7;
+  }else g->state_service.course_entry_stage=8;
+ }
+ if(g->state_service.course_entry_stage==7){
+  while((int32_t)g->state_service.course_profile_index<g->process->game_mode.selection.total){
+   int native=0;
+   if(!ssx3_game_services_profile_set_enabled(f->services,g->state_service.course_profile_index,0,&native))return native?native:EIO;
+   ++g->state_service.course_profile_index;
+  }
+  g->state_service.course_entry_stage=8;
+ }
+ if(g->state_service.course_entry_stage==8){
+  g->state_service.course_state=0;g->state_service.course_caller_error=0;g->state_service.entry_incomplete=0;
+  g->state_service.course_entry_stage=0;
+ }
+ return 0;
+}
+
+/* C9DD0(10): the real pending-phase producer. */
+int ssx3_gameplay_state_request_course_phase(struct ssx3_native_gameplay_state *g)
+{
+ if(!g||!g->state_service.initialized)return EINVAL;
+ if((g->course_phase.script&&!g->course_phase.transport_loan)||g->state_service.phase_present)return EBUSY;
+ if(g->course_phase.transport_loan&&(!g->course_phase.script||!g->state_service.current_present||g->state_service.current!=11))return EBUSY;
+ g->state_service.phase_pending=10;return 0;
+}
+
+int ssx3_native_gameplay_course_transition_entry(struct ssx3_native_gameplay_state *g,int32_t course)
+{
+ if(!g||!g->state_service.initialized||!g->process||!g->process->frontend||course<0||course>=23)return EINVAL;
+ struct ssx3_native_first_state_process *f=g->process->frontend;
+ if(!f->services||!g->views||!g->players||!g->replay||!g->ui)return ENODATA;
+ if(g->state_service.hud_closing)return EBUSY;
+ if(g->state_service.course_transition_stage){
+  if(g->state_service.course_transition_target!=course)return EBUSY;
+ }else{g->state_service.course_transition_target=course;g->state_service.course_transition_stage=1;}
+ int e=0,present=0;
+ if(g->state_service.course_transition_stage==1){e=request_eleven(g);if(e)return e;g->state_service.course_transition_stage=2;}
+ if(g->state_service.course_transition_stage==2){
+  e=ssx3_game_services_kind_access(f->services,0,&present);if(e)return e;if(!present)return ENODATA;
+  g->state_service.course_transition_stage=3;
+ }
+ if(g->state_service.course_transition_stage==3){
+  /* DFD78 writes the real339228 selection before kind0 virtual-zero. */
+  g->process->game_mode.selection.course=course;
+  g->process->game_mode.event_selected=1;g->state_service.course_transition_stage=4;
+ }
+ if(g->state_service.course_transition_stage==4){
+  int native=0;if(!ssx3_game_services_restore_active_selection_snapshot(f->services,&native))return native?native:EIO;
+  g->state_service.course_transition_stage=5;
+ }
+ if(g->state_service.course_transition_stage==5){
+  /* C9DD0 only writes +1F8. CAC90 owns selection and the phase callbacks. */
+  e=ssx3_gameplay_state_request_course_phase(g);if(e)return e;g->state_service.course_transition_stage=0;
+ }
+ return 0;
+}
+int ssx3_gameplay_state_abort_course_transport(struct ssx3_native_gameplay_state *g,int *completed)
+{
+ if(!g||!completed||!g->process||!g->process->callbacks||!g->course)return EINVAL;
+ *completed=0;if(!ssx3_process_callbacks_is_actor(g->process->callbacks))return EPERM;
+ if(!g->module_stop_active)return EBUSY;
+ int owned=g->course_phase.transport_loan||
+  (g->state_service.current_present&&g->state_service.current==14&&g->state_fourteen.active&&
+   g->state_fourteen.argument==1&&g->state_fourteen.preload_owned);
+ if(!owned){*completed=1;return 0;}
+ struct ssx3_course_requests *r=&g->course->requests;
+ if(g->state_service.course_caller_stage==2){
+  struct ssx3_native_script_runtime *runtime=g->script_channels;if(!runtime)return ENODATA;
+  struct ssx3_script_channel *ch=&runtime->course.channels[1];int first=g->course_phase.course_caller_advance.error;
+  int e=ssx3_script_course_cancel_channel(runtime,1);
+  if(ch->state||ch->cancel_stage||ch->queue_full||ch->queue_read!=ch->queue_write)return e?e:EBUSY;
+  if(first&&!g->course_phase.retirement_error)g->course_phase.retirement_error=first;
+  if(e&&!g->course_phase.retirement_error)g->course_phase.retirement_error=e;
+  memset(&g->course_phase.course_caller_advance,0,sizeof g->course_phase.course_caller_advance);
+  g->state_service.course_caller_stage=0;
+ }
+ if(g->state_service.course_caller_stage){
+  if(g->state_service.course_caller_stage!=1)return EBUSY;
+  if(r->select_phase){
+   int e=ssx3_course_requests_select(r,(unsigned)g->state_service.course_caller_target,1,7);if(e)return e;
+   if(r->select_phase)return EBUSY;
+   g->state_service.course_state=2;
+  }
+  g->state_service.course_caller_stage=0;
+ }
+ if(g->state_service.course_transition_stage||g->state_service.course_entry_stage){
+  if(g->state_service.course_transition_stage>5||g->state_service.course_entry_stage>8)return EINVAL;
+  if(g->state_service.current_present&&g->state_service.current==11){
+   if(!g->course_phase.transport_loan||!g->course_phase.script)return EBUSY;
+   g->state_service.entry_incomplete=0;
+  }else if(!g->state_service.current_present||g->state_service.current!=14)return EBUSY;
+  g->state_service.course_transition_stage=0;g->state_service.course_entry_stage=0;
+ }
+ if(r->active_pass||r->budget_pending){int e=ssx3_course_requests_cancel_completed_pass(r);if(e)return e;}
+ *completed=1;return 0;
+}
+int ssx3_native_gameplay_course_transition_ready(struct ssx3_native_gameplay_state *g,int *ready)
+{
+ if(!g||!g->state_service.initialized||!ready)return EINVAL;
+ *ready=0;
+ if(g->state_service.phase_pending)return 0;
+ if(!g->state_service.phase_present){*ready=1;return 0;}
+ if(g->state_service.phase!=10)return ENOTSUP;
+ /* A native failed entry cannot publish constructor-state5 as readiness. */
+ if(g->course_phase.entry_stage!=6)return EBUSY;
+ return ssx3_gameplay_course_phase_ready(&g->course_phase,ready);
+}
+int ssx3_native_gameplay_course_transition_finish(struct ssx3_native_gameplay_state *g,int notify)
+{
+ if(!g||!g->state_service.initialized)return EINVAL;
+ /* E0860's notification calls PlayerManager virtual+10(3). Its producer and
+  * effects remain distinct from the D5C6E/D5FC8 course transition. */
+ if(notify)return ENOTSUP;
+ return ssx3_gameplay_state_request_deferred(g,10,0);
+}
+
+/* CAC90's pending-phase arm only. Keep the actual callback child selected
+ * across native entry failures; no state-update or phase-update is skipped
+ * and reported completed by this bounded operation. */
+int ssx3_gameplay_state_enter_course_phase(struct ssx3_native_gameplay_state *g)
+{
+ if(!g||!g->state_service.initialized||!g->constructed||!g->course)return EINVAL;
+ if(g->state_service.course_transition_stage||g->state_service.entry_incomplete||g->state_service.hud_closing)return EBUSY;
+ if(g->state_service.current_present&&g->state_service.current!=11)return ENOTSUP;
+ if(g->state_service.phase_present){if(g->state_service.phase!=10)return ENOTSUP;}
+ else{
+  if(g->state_service.phase_pending!=10)return EINVAL;
+  int e=0;if(!g->course_phase.script)e=ssx3_gameplay_course_phase_acquire(g,&g->course_phase);if(e)return e;
+  g->state_service.phase=10;g->state_service.phase_present=1;g->state_service.phase_pending=0;
+ }
+ return ssx3_gameplay_course_phase_enter(g,&g->course_phase);
+}
+int ssx3_gameplay_state_cancel_course_phase(struct ssx3_native_gameplay_state *g)
+{
+ if(g&&g->activation.stage)return EBUSY;
+ if(!g||!g->state_service.initialized)return EINVAL;
+ if(g->state_service.phase_pending)g->state_service.phase_pending=0;
+ if(!g->state_service.phase_present)return 0;
+ if(g->state_service.phase!=10)return ENOTSUP;
+ int e=ssx3_gameplay_course_phase_leave(g,&g->course_phase);
+ if(!g->course_phase.script)g->state_service.phase=g->state_service.phase_present=0;
+ return e;
+}
+
+/* CAC90's selected phase and pending main state can both point at D4CC0.
+ * The equality branch clears only the phase slot, without D4090. The retained
+ * Script loan therefore belongs to the selected state until its real exit. */
+int ssx3_gameplay_state_enter_ten(struct ssx3_native_gameplay_state *g)
+{
+ if(g&&g->activation.stage)return EBUSY;
+ if(!g||!g->state_service.initialized||!g->constructed||!g->process||!g->process->frontend||!g->course||!g->views||!g->replay)return EINVAL;
+ struct ssx3_gameplay_course_phase *p=&g->course_phase;
+ if(g->state_service.course_transition_stage||g->state_service.hud_closing)return EBUSY;
+ int from_six=g->state_service.current_present&&g->state_service.current==6&&g->state_service.pending==10;
+ if(from_six){
+  if(g->state_service.phase_present||g->state_service.phase_pending||p->script||
+     (p->state10_exit_stage&&p->state10_exit_stage!=7)||p->state10_script_touched||p->state10_script_phase_owned||p->state10_script_play_pending)return ENOTSUP;
+  int e=ssx3_gameplay_course_phase_acquire(g,p);if(e)return e;
+  p->state10_select_stage=p->state10_entry_stage=p->state10_exit_stage=p->state10_exit_step=0;p->state10_entry_error=0;
+ }
+ if(!p->state10_select_stage){
+  if(!from_six&&((g->state_service.current_present&&g->state_service.current!=11)||g->state_service.pending!=10||
+     !g->state_service.phase_present||g->state_service.phase!=10||!p->script||p->entry_stage!=6||p->state!=5))return ENOTSUP;
+  /* When current is state11, D4290 virtual+18 is a bare return.
+   * A null current skips that callback at CADFF. */
+  g->state_service.previous=g->state_service.current;
+  g->state_service.previous_present=g->state_service.current_present;
+  g->state_service.current=10;g->state_service.current_present=1;
+  g->state_service.pending=g->state_service.pending_argument=0;
+  g->state_service.phase=g->state_service.phase_present=0;
+  g->state_service.entry_incomplete=1;p->state10_select_stage=1;p->transport_loan=0;
+ }
+ if(g->state_service.current!=10||!g->state_service.entry_incomplete||!p->script)return EINVAL;
+ if(p->state10_select_stage==1){
+  struct ssx3_native_first_state_process *f=g->process->frontend;
+  struct ssx3_grid_sections *sections=g->world?&g->world->parent.grid.sections:NULL;
+  unsigned second=0;
+  if(g->views->camera_count==2){if(!g->views->owned_views[1])return ENODATA;
+   if(g->views->owned_views[1]->view_index<0)return ERANGE;
+   second=(unsigned)g->views->owned_views[1]->view_index;}
+  int e=ssx3_native_game_view_layout_update(g->views,f->renderer,sections,10,g->replay->state,second);if(e)return e;
+  p->state10_select_stage=2;
+ }
+ int e=ssx3_gameplay_course_state10_enter(g,p);if(e)return e;
+ g->state_service.entry_incomplete=0;p->state10_select_stage=3;return 0;
+}
+
+int ssx3_gameplay_state_update_ten(struct ssx3_native_gameplay_state *g)
+{
+ if(!g||!g->state_service.current_present||g->state_service.current!=10||g->state_service.entry_incomplete)return EINVAL;
+ return ssx3_gameplay_course_state10_update(g,&g->course_phase);
+}
+int ssx3_gameplay_state_exit_ten(struct ssx3_native_gameplay_state *g)
+{
+ if(!g||!g->state_service.current_present||g->state_service.current!=10||g->state_service.entry_incomplete)return EINVAL;
+ if(g->state_service.pending!=1&&(g->state_service.pending!=4||g->state_service.pending_argument))return ENOTSUP;
+ return ssx3_gameplay_course_state10_exit(g,&g->course_phase);
+}
+
+/* CAC90: the current D4CC0 update precedes its D5440 exit. A separately
+ * completed D5440 component is accepted without replaying its effects. */
+static int state_one_script_acquire(struct ssx3_native_gameplay_state *g)
+{
+ if(g->state_service.state_one_script)return 0;struct ssx3_native_game_process_context *p=g->process;
+ int e=pthread_mutex_lock(&p->script_lock);if(e)return e;struct ssx3_native_script_runtime *r=p->script_runtime;
+ if(p->script_retiring)e=EBUSY;else if(!r||r!=g->script_channels||r->channel_owner!=g||!r->course.channels_constructed)e=ENODATA;
+ else if(r->phase_borrowers==UINT32_MAX)e=EOVERFLOW;else {++r->phase_borrowers;g->state_service.state_one_script=r;}
+ int unlock=pthread_mutex_unlock(&p->script_lock);return e?e:unlock;
+}
+static int state_one_script_release(struct ssx3_native_gameplay_state *g)
+{
+ struct ssx3_native_script_runtime *r=g->state_service.state_one_script;if(!r)return 0;
+ struct ssx3_native_game_process_context *p=g->process;int e=pthread_mutex_lock(&p->script_lock);if(e)return e;
+ if(p->script_runtime!=r||!r->phase_borrowers)e=EINVAL;else {--r->phase_borrowers;g->state_service.state_one_script=NULL;}
+ int unlock=pthread_mutex_unlock(&p->script_lock);return e?e:unlock;
+}
+static int state_thirteen_script_release(struct ssx3_native_gameplay_state *g);
+static void state_thirteen_release_fields(struct ssx3_native_gameplay_state *g);
+int ssx3_gameplay_state_enter_one(struct ssx3_native_gameplay_state *g)
+{
+ if(!g||!g->state_service.initialized||!g->process||!g->process->frontend||!g->players||!g->views||!g->replay)return EINVAL;
+ struct ssx3_gameplay_course_phase *p=&g->course_phase;
+ struct ssx3_native_first_state_process *f=g->process->frontend;
+ struct ssx3_game_services_owner *services=f->services;
+ struct ssx3_game_mode_process *mode=&g->process->game_mode;
+ if(!services)return ENODATA;
+ int e=0,present=0,native=0;
+ if(!g->state_service.state_one_stage){
+  if(g->state_service.entry_incomplete||g->state_service.course_transition_stage||g->state_service.hud_closing)return EBUSY;
+  int from_fifteen=g->state_service.current_present&&g->state_service.current==15&&g->state_service.pending==1&&!g->state_service.pending_argument&&g->state_fifteen.active;
+  int from_four=g->state_service.current_present&&g->state_service.current==4&&
+   g->state_service.pending==1&&g->state_service.pending_argument==1;
+  int from_game=g->state_service.current_present&&(g->state_service.current==2||g->state_service.current==3)&&
+   g->state_service.pending==1&&(g->state_service.pending_argument==1||g->state_service.pending_argument==2);
+  int from_thirteen=g->state_service.current_present&&g->state_service.current==13&&
+   g->state_service.pending==1&&g->state_service.pending_argument==3&&g->state_thirteen.active&&g->state_thirteen.phase==3;
+  if(!from_four&&!from_game&&!from_thirteen&&!from_fifteen&&(!g->state_service.current_present||g->state_service.current!=10||
+   (g->state_service.pending&&g->state_service.pending!=1)||g->state_service.pending_argument))return ENOTSUP;
+  if(g->state_service.phase_present||g->state_service.phase_pending)return ENOTSUP;
+  e=ssx3_game_services_kind_existing(services,7,&present);if(e)return e;
+  if(!mode->replay_active&&g->state_service.state_block_214)return 0;
+  if(!from_four&&!from_game&&!from_thirteen&&!from_fifteen&&!p->state10_exit_stage){e=ssx3_gameplay_state_update_ten(g);if(e)return e;
+   if(!g->state_service.pending)return 0;
+   if(g->state_service.pending==4&&!g->state_service.pending_argument)return select_four_from_three(g);
+   if(g->state_service.pending!=1||g->state_service.pending_argument)return ENOTSUP;}
+  g->state_service.state_one_entry_argument=from_thirteen?3:from_game?g->state_service.pending_argument:from_four?1:0;g->state_service.state_one_stage=1;
+ }
+ if(g->state_service.state_one_stage==1){
+  if(g->state_service.current==10){e=ssx3_gameplay_state_exit_ten(g);if(e)return e;}
+  else if(g->state_service.current==2){e=ssx3_gameplay_state_exit_two(g);if(e)return e;}
+  else if(g->state_service.current==13){if(!g->timer)return ENODATA;e=state_thirteen_script_release(g);if(e)return e;g->timer->flags&=~8u;if(!g->timer->flags)g->timer->elapsed=0.0f;state_thirteen_release_fields(g);}
+  else if(g->state_service.current==15){e=ssx3_gameplay_state_exit_fifteen(g);if(e)return e;}
+  else if(g->state_service.current!=4&&g->state_service.current!=3)return ENOTSUP;
+  g->state_service.previous=g->state_service.current;g->state_service.previous_present=g->state_service.current_present;
+  g->state_service.current=1;g->state_service.current_present=1;
+  g->state_service.pending=g->state_service.pending_argument=0;g->state_service.entry_incomplete=1;
+  g->state_service.state_one_stage=2;
+ }
+ if(g->state_service.state_one_stage==2){
+  struct ssx3_grid_sections *sections=g->world?&g->world->parent.grid.sections:NULL;
+  unsigned second=0;if(g->views->camera_count==2){if(!g->views->owned_views[1])return ENODATA;
+   if(g->views->owned_views[1]->view_index<0)return ERANGE;second=(unsigned)g->views->owned_views[1]->view_index;}
+  e=ssx3_native_game_view_layout_update(g->views,f->renderer,sections,1,g->replay->state,second);if(e)return e;
+  g->state_service.state_one_stage=3;
+ }
+ /* D47E0 acquires kind0 and kind1, selects PlayerManager state3, resets
+  * A6890(0), selects provider0 and performs EE890 before the assignments. */
+ if(g->state_service.state_one_stage==3){e=ssx3_game_services_kind_access(services,0,&present);if(e)return e;if(!present)return ENODATA;g->state_service.state_one_stage=4;}
+ if(g->state_service.state_one_stage==4){e=ssx3_game_services_kind_access(services,1,&present);if(e)return e;if(!present)return ENODATA;g->state_service.state_one_stage=5;}
+ if(g->state_service.state_one_stage==5){ssx3_player_manager_set_state(g->players,3);g->state_service.state_one_stage=6;}
+ if(g->state_service.state_one_stage==6){if(!g->timer)return ENODATA;g->timer->flags&=~1u;if(!g->timer->flags)g->timer->elapsed=0.0f;g->state_service.state_one_stage=7;}
+ if(g->state_service.state_one_stage==7){if(!ssx3_game_services_select_provider(services,0,&native))return native?native:EIO;g->state_service.state_one_stage=8;}
+ if(g->state_service.state_one_stage==8){e=ssx3_native_replay_reset_recording(g->replay,g->players->human_count);if(e)return e;g->state_service.state_one_stage=9;}
+ if(g->state_service.state_one_stage==9){
+  e=ssx3_game_mode_transition_delta(mode,&g->state_service.state_one_remaining);if(e)return e;
+  g->state_service.state_one_index=g->players->human_count;
+  int game_result=0;if(!ssx3_game_services_mode_variant(services,g->state_service.state_one_remaining,&game_result,&native))return native?native:EIO;
+  g->state_service.state_one_stage=10;
+ }
+ if(g->state_service.state_one_stage==10){if(!ssx3_game_services_restore_active_selection_snapshot(services,&native))return native?native:EIO;g->state_service.state_one_stage=11;}
+ if(g->state_service.state_one_stage==11){
+  while(g->state_service.state_one_remaining>0){int32_t character,variant;
+   e=ssx3_game_mode_transition_assignment(mode,(unsigned)g->state_service.state_one_index,&character,&variant);if(e)return e;
+   e=ssx3_game_services_transition_selection(services,(unsigned)g->state_service.state_one_index,character,variant);if(e)return e;
+   ++g->state_service.state_one_index;--g->state_service.state_one_remaining;
+  }g->state_service.state_one_stage=12;
+ }
+ if(g->state_service.state_one_stage==12){if(!ssx3_game_services_commit_current_selection(services,&native))return native?native:EIO;g->state_service.state_one_stage=13;}
+ if(g->state_service.state_one_stage==13){
+  if(g->state_service.state_one_entry_argument==2||(g->state_service.state_one_entry_argument==1&&mode->selection.category!=4)){
+   e=state_one_script_acquire(g);if(e)return e;g->state_service.state_one_script_touched=1;
+   e=ssx3_script_course_cancel_channel(g->state_service.state_one_script,0);if(e)return e;
+   g->state_service.state_one_stage=14;
+  }else g->state_service.state_one_stage=17;
+ }
+ if(g->state_service.state_one_stage==14){e=g->state_service.state_one_entry_argument==2?ssx3_script_course_enqueue_restart(g->state_service.state_one_script,0):ssx3_script_course_enqueue_session(g->state_service.state_one_script,mode->selection.session);if(e)return e;g->state_service.state_one_stage=15;}
+ if(g->state_service.state_one_stage==15){
+  if(!g->world||!g->world->render)return ENODATA;
+  struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
+  e=ssx3_game_services_player_state_borrow_marshaled(services,&characters,&data);if(e)return e;
+  struct ssx3_script_selection_services selection={.players=g->players,.characters=characters,.service_data=data,.render=g->world->render,.sound=g->process->frontend->audio?g->process->frontend->audio->owner:NULL};
+  e=ssx3_script_course_activate(g->state_service.state_one_script,0,&selection);if(e)return e;g->state_service.state_one_stage=16;
+ }
+ if(g->state_service.state_one_stage==16){e=state_one_script_release(g);if(e)return e;g->state_service.state_one_script_touched=0;g->state_service.state_one_stage=17;
+ }
+ if(g->state_service.state_one_stage!=17)return EINVAL;
+ g->state_service.state_one_mode=0;g->state_service.entry_incomplete=0;g->state_service.state_one_stage=0;g->state_service.state_one_entry_argument=0;return 0;
+}
+
+static int state_one_session0(struct ssx3_native_gameplay_state *g,struct ssx3_native_script_runtime *r)
+{
+ struct ssx3_game_services_owner *services=g->process->frontend->services;
+ struct ssx3_game_mode_selection *selection=&g->process->game_mode.selection;
+ unsigned *stage=&g->state_service.state_one_update_stage;int32_t mode=g->state_service.state_one_mode;
+ int e=0,present=0,native=0;int32_t status=0;struct ssx3_native_file_result result={0};
+ int special=selection->category==4||(selection->category==5&&selection->event!=4)||(selection->category==6&&selection->event!=5);
+ if(selection->category<0||selection->category>6)return ENOTSUP;
+ if(!r||!r->course.channels_constructed||!g->timer||!g->players||!services)return ENODATA;
+ if(!*stage){
+  if(mode<3)g->timer->flags|=4u;
+  e=ssx3_script_course_source_state(r,0,&status);if(e)return e;
+  g->state_service.state_one_preamble=mode<3?(status==4?1u:0u):(status==3?2u:0u);*stage=20;
+ }
+ if(*stage==20){if(g->state_service.state_one_preamble){
+   e=ssx3_script_course_pause(r,0,g->state_service.state_one_preamble==1,0);if(e)return e;}
+  if(mode>=3){g->timer->flags&=~4u;if(!g->timer->flags)g->timer->elapsed=0.0f;}
+  g->state_service.state_one_preamble=0;*stage=1;
+ }
+ if(mode<0||mode>3){*stage=0;return 0;}
+ if(mode==0){int busy=0;e=ssx3_script_course_transition_busy(r,&busy);if(e)return e;
+  if(!busy)g->state_service.state_one_mode=1;*stage=0;return 0;}
+ if(mode==1){
+  if(*stage==1){e=ssx3_game_services_kind_access(services,0,&present);if(e)return e;*stage=2;}
+  if(*stage==2){if(atomic_load(&r->execution_phase)==2||(g->state_service.state_one_touched&2u)||g->state_service.state_one_play_pending==2){
+    struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
+    e=ssx3_game_services_player_state_borrow_marshaled(services,&characters,&data);if(e)return e;
+    if(!g->world||!g->world->render)return ENODATA;
+    struct ssx3_script_selection_services ss={.players=g->players,.characters=characters,.service_data=data,.render=g->world->render,.sound=g->process->frontend->audio?g->process->frontend->audio->owner:NULL};
+    int was_idle=r->course.channels[1].state!=3;int32_t old_phase=atomic_load(&r->execution_phase);
+    e=ssx3_script_course_play(r,1,1,1,&ss);if(old_phase!=1&&atomic_load(&r->execution_phase)==1)g->state_service.state_one_phase_owned=2;
+    if(was_idle&&r->course.channels[1].state==3)g->state_service.state_one_touched|=2u;
+    if(e){if((e==EBUSY||e==EAGAIN)&&!r->course.channels[1].start_error)g->state_service.state_one_play_pending=2;return e;}g->state_service.state_one_play_pending=0;}*stage=3;}
+  if(*stage==3){if(atomic_load(&r->execution_phase)==2||(g->state_service.state_one_touched&1u)||g->state_service.state_one_play_pending==1){
+    struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
+    e=ssx3_game_services_player_state_borrow_marshaled(services,&characters,&data);if(e)return e;
+    if(!g->world||!g->world->render)return ENODATA;
+    struct ssx3_script_selection_services ss={.players=g->players,.characters=characters,.service_data=data,.render=g->world->render,.sound=g->process->frontend->audio?g->process->frontend->audio->owner:NULL};
+    int was_idle=r->course.channels[0].state!=3;int32_t old_phase=atomic_load(&r->execution_phase);
+    e=ssx3_script_course_play(r,0,1,1,&ss);if(old_phase!=0&&atomic_load(&r->execution_phase)==0)g->state_service.state_one_phase_owned=1;
+    if(was_idle&&r->course.channels[0].state==3)g->state_service.state_one_touched|=1u;
+    if(e){if((e==EBUSY||e==EAGAIN)&&!r->course.channels[0].start_error)g->state_service.state_one_play_pending=1;return e;}g->state_service.state_one_play_pending=0;}*stage=4;}
+  if(*stage==4){g->state_service.state_one_script_flag=atomic_load(&r->execution_phase)==1;*stage=5;}
+  if(*stage==5){if(special)e=ssx3_player_manager_clear_frame_gate(g->players,0);else if(!selection->session)e=ssx3_player_manager_rebuild_computers(g->players,services);if(e)return e;*stage=6;}
+  if(*stage==6){if(special){e=ssx3_player_manager_clear_frame_gate(g->players,1);if(e)return e;}
+   else if(!selection->session&&!g->players->computer_count){e=ssx3_player_manager_append_actors(g->players,services,selection->category==0?0:2);if(e)return e;}*stage=7;}
+  if(*stage==7){if(special)g->state_service.state_one_wait_gate=1;else if(!selection->session)g->players->state_flag_8c=0;*stage=8;}
+  if(*stage==8){e=ssx3_player_manager_set_ranking(g->players,0);if(e)return e;*stage=9;}
+  if(*stage==9){if(selection->category!=4){e=ssx3_player_manager_set_ranking(g->players,(selection->category==0||selection->category==5)?1:2);if(e)return e;}*stage=10;}
+  g->state_service.state_one_mode=2;*stage=0;return 0;
+ }
+ if(mode==2){int ready=0;e=ssx3_player_manager_players_loaded(g->players,&ready);if(e)return e;
+  if(!ready){e=ssx3_player_manager_load_first_pending(g->players);if(e)return e;*stage=0;return 0;}
+  g->state_service.state_one_mode=3;*stage=0;return 0;}
+ if(mode==3){
+  if(*stage==1){e=ssx3_script_course_source_state(r,1,&status);if(e)return e;if(status){*stage=0;return 0;}
+   if(g->players->computer_actor_count>0)g->players->state_flag_8c=1;
+   if(g->players->computer_count>0)g->players->state_flag_15=1;*stage=2;}
+  if(*stage==2){if(!ssx3_script_course_channel_state(r,0,&status,&result,&native))return native?native:EIO;
+   if(status==2||(g->state_service.state_one_touched&1u)||g->state_service.state_one_play_pending==1){struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
+    e=ssx3_game_services_player_state_borrow_marshaled(services,&characters,&data);if(e)return e;
+    if(!g->world||!g->world->render)return ENODATA;
+    struct ssx3_script_selection_services ss={.players=g->players,.characters=characters,.service_data=data,.render=g->world->render,.sound=g->process->frontend->audio?g->process->frontend->audio->owner:NULL};
+    int was_idle=r->course.channels[0].state!=3;int32_t old_phase=atomic_load(&r->execution_phase);
+    e=ssx3_script_course_play(r,0,!g->state_service.state_one_script_flag,1,&ss);if(old_phase!=0&&atomic_load(&r->execution_phase)==0)g->state_service.state_one_phase_owned=1;
+    if(was_idle&&r->course.channels[0].state==3)g->state_service.state_one_touched|=1u;
+    if(e){if((e==EBUSY||e==EAGAIN)&&!r->course.channels[0].start_error)g->state_service.state_one_play_pending=1;return e;}g->state_service.state_one_play_pending=0;*stage=0;return 0;}*stage=3;}
+  if(*stage==3){e=ssx3_script_course_source_state(r,0,&status);if(e)return e;
+   struct ssx3_script_channel *ch=&r->course.channels[0];if(ch->queue_read>=5)return ERANGE;
+   int32_t group=(ch->queue_read==ch->queue_write&&!ch->queue_full)?28:ch->queue[ch->queue_read].filter_group;
+   if(status&&group!=5){*stage=0;return 0;}*stage=4;}
+  if(*stage==4){e=ssx3_game_services_kind_access(services,0,&present);if(e)return e;*stage=5;}
+  if(*stage==5){if(selection->category!=4){e=ssx3_player_manager_reset_for_course(g->players,services,0);if(e)return e;
+    if(g->players->computer_count>0)g->players->state_flag_15=1;}*stage=6;}
+  if(*stage==6&&g->state_service.state_one_wait_gate){int a=0,b=0;
+   e=ssx3_player_manager_frame_gate_ready(g->players,0,&a);if(e)return e;
+   if(!a){*stage=0;return 0;}
+   e=ssx3_player_manager_frame_gate_ready(g->players,1,&b);if(e)return e;
+   if(!b){*stage=0;return 0;}
+   g->state_service.state_one_retire_call=1;e=ssx3_player_manager_retire_computers_for_phase(g->players,0);g->state_service.state_one_retire_call=0;if(e)return e;*stage=7;
+  }else if(*stage==6)*stage=8;
+  if(*stage==7){g->state_service.state_one_retire_call=1;e=ssx3_player_manager_retire_computers_for_phase(g->players,1);g->state_service.state_one_retire_call=0;if(e)return e;g->state_service.state_one_wait_gate=0;*stage=8;}
+  g->state_service.state_one_mode=4;
+  if(g->state_service.state_one_target){g->state_service.pending=g->state_service.state_one_target;g->state_service.pending_argument=g->state_service.state_one_argument;}
+  *stage=0;return 0;
+ }
+ return ENOTSUP;
+}
+int ssx3_gameplay_state_update_one(struct ssx3_native_gameplay_state *g)
+{
+ if(!g||!g->state_service.initialized||!g->process||!g->process->frontend||!g->state_service.current_present||g->state_service.current!=1||g->state_service.entry_incomplete)return EINVAL;
+ struct ssx3_native_game_process_context *p=g->process;struct ssx3_native_script_runtime *r=NULL;
+ if(!p->callbacks||!ssx3_process_callbacks_is_actor(p->callbacks))return EPERM;
+ if(g->state_service.state_one_update_error)return g->state_service.state_one_update_error;
+ int e=pthread_mutex_lock(&p->script_lock);if(e)return e;
+ if(p->script_retiring)e=EBUSY;
+ else if(!p->script_runtime)e=ENODATA;
+ else if(p->script_runtime->phase_borrowers==UINT32_MAX)e=EOVERFLOW;
+ else {r=p->script_runtime;++r->phase_borrowers;}
+ int unlock=pthread_mutex_unlock(&p->script_lock);if(e)return e;if(unlock)return unlock;
+ g->state_service.state_one_source_owner=1;
+ e=state_one_session0(g,r);
+ /* No runtime pointer survives this call. Only stages still needing Script
+  * block its channel retirement/unpublication until the callback resumes. */
+ int lock=pthread_mutex_lock(&p->script_lock);if(lock)return lock;
+ if(p->script_runtime!=r||!r->phase_borrowers){if(!e)e=EINVAL;}else --r->phase_borrowers;
+ unlock=pthread_mutex_unlock(&p->script_lock);
+ {
+  if(!e&&!g->state_service.state_one_update_stage){g->state_service.state_one_source_owner=0;g->state_service.state_one_touched=0;g->state_service.state_one_phase_owned=0;}
+  if(e){int pending=(e==EBUSY||e==EAGAIN)&&
+    ((g->state_service.state_one_play_pending||r->course.channels[0].pause_stage||r->course.channels[1].pause_stage||g->players->phase_retire_kind||
+      g->players->phase_construct.kind||g->players->phase_rebuild_stage||g->players->phase_append_stage||g->players->course_reset_stage)&&
+     !r->course.channels[0].start_error&&!r->course.channels[1].start_error);
+   if(!pending)g->state_service.state_one_update_error=e;}
+ }
+ return e?e:unlock;
+}
+
+/* D5EF0. The Course owner holds +1B8 and +1C4. A partial E02C0
+ * retains a native cursor after its real flag-clear, not another Source state. */
+static int course_caller_continue(struct ssx3_native_gameplay_state *g)
+{
+ struct ssx3_course_requests *r=&g->course->requests;
+ if(g->state_service.course_caller_stage==2){
+  if(!g->course_phase.transport_loan||g->course_phase.script!=g->script_channels)return ENODATA;
+  struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
+  int e=ssx3_game_services_player_state_borrow_marshaled(g->process->frontend->services,&characters,&data);if(e)return e;
+  struct ssx3_script_selection_services selection={.players=g->players,.characters=characters,.service_data=data,
+   .render=g->world->render,.sound=g->process->frontend->audio?g->process->frontend->audio->owner:NULL};
+  e=ssx3_script_course_transition_advance(g->script_channels,&selection,&g->course_phase.course_caller_advance);if(e)return e;
+  g->state_service.course_caller_target=g->course->mapping.selection;r->transition_caller_active=0;
+  g->state_service.course_caller_stage=1;
+ }
+ if(g->state_service.course_caller_stage!=1)return EINVAL;
+ int e=ssx3_course_requests_select(r,(unsigned)g->state_service.course_caller_target,1,7);if(e)return e;
+ g->state_service.course_state=2;g->state_service.course_caller_stage=0;return 0;
+}
+static int course_caller_update(struct ssx3_native_gameplay_state *g)
+{
+ struct ssx3_course_requests *r=&g->course->requests;
+ struct ssx3_grid_sections *sections=&g->world->parent.grid.sections;
+ if(g->state_service.course_caller_error)return g->state_service.course_caller_error;
+ if(g->state_service.course_caller_stage)return course_caller_continue(g);
+ if(!r->transition_caller_active)return 0;
+ if(!g->views||!g->views->owned_views[0]||!g->views->owned_views[0]->constructed||
+    !g->players||!g->process->frontend->game_loop||!g->process->callbacks)return ENODATA;
+ unsigned view=g->views->owned_views[0]->view_index==0?1u:0u;
+ if(g->state_service.course_state==0){
+  int ready=0;int32_t target=g->course->mapping.selection;
+  if(target<0||target>=23)return EINVAL;
+  int e=ssx3_course_requests_ready(r,(unsigned)target,&ready);if(e||!ready)return e;
+  if(g->players->human_count<1||!g->players->humans[0])return ENODATA;
+  float position[4];e=ssx3_player_course_stream_position(g->players->humans[0],position);if(e)return e;
+  sections->views[view].enabled=1;
+  e=ssx3_grid_sections_set_view(sections,view,position,45000.0f);if(e)return e;
+  g->state_service.course_state=1;return 0;
+ }
+ if(g->state_service.course_state!=1)return 0;
+ uint32_t ticks=atomic_load_explicit(&g->process->frontend->game_loop->game_updates,memory_order_relaxed);
+ uint32_t elapsed=atomic_load_explicit(&g->process->callbacks->elapsed_ticks,memory_order_relaxed);
+ int32_t tick_signed,elapsed_signed;memcpy(&tick_signed,&ticks,4);memcpy(&elapsed_signed,&elapsed,4);
+ float distance;int written=0;
+ int e=ssx3_grid_sections_query_view(sections,view,tick_signed,elapsed_signed,&distance,&written);
+ if(e){g->state_service.course_caller_error=e;return e;}
+ /* Original reads an unwritten stack output if the view was disabled. */
+ if(!written)return ENOTSUP;
+ if(ssx3_native_original_compare_f32(distance,20000.0f)!=SSX3_NUM_LESS)return 0;
+ struct ssx3_transition_manager *transition=g->transition[0];
+ if(!transition)return ENODATA;
+ /* virtual+1C -> 14F480 reads both +5C/+5D; +40 is active. */
+ if((transition->show_capture&&transition->capture_pending_draw)||transition->active)return 0;
+ if(!g->script_channels||g->script_channels->channel_owner!=g)return ENODATA;
+ int busy=0;e=ssx3_script_course_transition_busy(g->script_channels,&busy);if(e||busy)return e;
+ if(g->course_phase.transport_loan){g->state_service.course_caller_stage=2;return course_caller_continue(g);}
+ e=ssx3_script_course_transition_advance_empty(g->script_channels);if(e)return e;
+ g->state_service.course_caller_target=g->course->mapping.selection;
+ r->transition_caller_active=0;g->state_service.course_caller_stage=1;
+ e=ssx3_course_requests_select(r,(unsigned)g->state_service.course_caller_target,1,7);if(e)return e;
+ g->state_service.course_state=2;g->state_service.course_caller_stage=0;return 0;
+}
+
+static int select_six(struct ssx3_native_gameplay_state *g)
+{
+ struct ssx3_native_first_state_process *f=g->process->frontend;
+ if(!g->views||!g->world||!g->replay||!f->renderer)return ENODATA;
+ if(!g->state_service.state_six_stage){
+  if(!g->state_service.current_present||(g->state_service.current!=2&&g->state_service.current!=3&&g->state_service.current!=4&&g->state_service.current!=14)||
+     (g->state_service.current==14&&!g->state_fourteen.active)||g->state_service.pending!=6||
+     g->state_service.phase_present||g->state_service.phase_pending||g->state_service.entry_incomplete||g->state_service.hud_closing)return ENOTSUP;
+  if(g->state_service.current==2){if(!g->state_two.active||g->state_two.stage!=25)return EBUSY;g->state_service.state_six_stage=10;}
+  else g->state_service.state_six_stage=11;
+ }
+ if(g->state_service.state_six_stage==10){int e=ssx3_gameplay_state_exit_two(g);if(e)return e;g->state_service.state_six_stage=11;}
+ if(g->state_service.state_six_stage==11){
+  if(g->state_service.current==14){int e=ssx3_gameplay_state_exit_fourteen(g);if(e)return e;}
+  g->state_service.previous=g->state_service.current;g->state_service.previous_present=1;
+  g->state_service.current=6;g->state_service.pending=g->state_service.pending_argument=0;
+  g->state_service.entry_incomplete=1;g->state_service.state_six_stage=1;
+ }
+ if(g->state_service.state_six_stage==1){unsigned second=0;
+  if(g->views->camera_count==2){if(!g->views->owned_views[1]||g->views->owned_views[1]->view_index<0)return ENODATA;
+   second=(unsigned)g->views->owned_views[1]->view_index;}
+  int e=ssx3_native_game_view_layout_update(g->views,f->renderer,&g->world->parent.grid.sections,6,g->replay->state,second);if(e)return e;
+  g->state_service.state_six_stage=2;
+ }
+ if(g->state_service.state_six_stage==2){g->state_service.pending=10;g->state_service.pending_argument=0;
+  g->state_service.entry_incomplete=0;g->state_service.state_six_stage=0;}
+ return 0;
+}
+
+int ssx3_gameplay_state_abort_six(struct ssx3_native_gameplay_state *g)
+{
+ if(!g||!g->state_service.state_six_stage)return EINVAL;
+ if(g->state_service.state_six_stage==10&&g->state_two.active)return EBUSY;
+ if(g->state_service.state_six_stage<10&&(g->state_service.current!=6||!g->state_service.entry_incomplete))return EINVAL;
+ g->state_service.state_six_stage=0;g->state_service.entry_incomplete=0;return 0;
+}
+
+static int course_restart_script_acquire(struct ssx3_native_gameplay_state *g)
+{
+ if(g->course_restart.script)return 0;struct ssx3_native_game_process_context *p=g->process;
+ int e=pthread_mutex_lock(&p->script_lock);if(e)return e;struct ssx3_native_script_runtime *r=p->script_runtime;
+ if(p->script_retiring)e=EBUSY;else if(!r||r!=g->script_channels||r->channel_owner!=g||!r->course.channels_constructed)e=ENODATA;
+ else if(r->phase_borrowers==UINT32_MAX)e=EOVERFLOW;else {++r->phase_borrowers;g->course_restart.script=r;}
+ int unlock=pthread_mutex_unlock(&p->script_lock);return e?e:unlock;
+}
+static int course_restart_script_release(struct ssx3_native_gameplay_state *g)
+{
+ struct ssx3_native_script_runtime *r=g->course_restart.script;if(!r)return 0;struct ssx3_native_game_process_context *p=g->process;
+ int e=pthread_mutex_lock(&p->script_lock);if(e)return e;
+ if(p->script_runtime!=r||!r->phase_borrowers)e=EINVAL;else {--r->phase_borrowers;g->course_restart.script=NULL;}
+ int unlock=pthread_mutex_unlock(&p->script_lock);return e?e:unlock;
+}
+int ssx3_gameplay_course_restart(struct ssx3_native_gameplay_state *g)
+{
+ if(!g||!g->process||!g->process->frontend||!g->process->frontend->services||!g->players||
+    !g->actor_registry||!g->actor_registry->script_loan)return ENODATA;
+ struct ssx3_wscript_process *script=g->actor_registry->script_loan;int e=0;
+ if(g->course_restart.error)return g->course_restart.error;
+ if(!g->course_restart.stage){if(script->course_reset_stage)return EBUSY;
+  e=ssx3_native_gameplay_course_input_restart(g);if(e)return e;g->course_restart.stage=1;}
+ if(g->course_restart.stage==1){e=ssx3_wscript_course_initialize_lists(script,g->process);if(e)return e;g->course_restart.stage=2;}
+ if(g->course_restart.stage==2){e=ssx3_game_effect_bucket_merge(&g->process->effect_buckets,1);if(e)return e;g->course_restart.stage=3;}
+ if(g->course_restart.stage==3){e=ssx3_game_effect_bucket_clear(&g->process->effect_buckets,1);if(e)return e;g->course_restart.stage=4;}
+ if(g->course_restart.stage==4){e=ssx3_game_effect_bucket_clear(&g->process->effect_buckets,8);if(e)return e;g->course_restart.stage=5;}
+ if(g->course_restart.stage==5){ssx3_player_manager_set_state(g->players,3);g->course_restart.stage=6;}
+ if(g->course_restart.stage==6){e=ssx3_avalanche_clear_definitions(&g->process->avalanche);if(e)return e;g->course_restart.stage=7;}
+ if(g->course_restart.stage==7){if(!g->views||g->views->active_count>2||g->views->active_count>g->views->camera_count)return ENODATA;
+  g->course_restart.tick=ssx3_player_manager_tick(g->players);g->course_restart.view=0;g->course_restart.stage=8;}
+ if(g->course_restart.stage==8){while(g->course_restart.view<g->views->active_count){
+  struct ssx3_game_view *view=g->views->owned_views[g->course_restart.view];if(!view)return ENODATA;
+  e=ssx3_game_view_reset_active(view,g->course_restart.tick,&g->course_restart.view_stage);
+  if(e){g->course_restart.error=e;return e;}g->course_restart.view_stage=0;++g->course_restart.view;}
+  g->course_restart.stage=9;}
+ if(g->course_restart.stage==9){if(!g->world)return ENODATA;e=ssx3_native_grid_actor_activate_objects(&g->world->parent.grid);if(e)return e;g->course_restart.stage=10;}
+ if(g->course_restart.stage==10){if(!g->replay)return ENODATA;e=ssx3_native_replay_reset_recording(g->replay,g->players->human_count);if(e)return e;g->course_restart.view=0;g->course_restart.stage=11;}
+ if(g->course_restart.stage==11){e=course_restart_script_acquire(g);if(e)return e;while(g->course_restart.view<2){
+  e=ssx3_script_course_cancel_channel(g->course_restart.script,g->course_restart.view);if(e)return e;++g->course_restart.view;}
+  g->course_restart.view=0;g->course_restart.stage=12;}
+ if(g->course_restart.stage==12){while(g->course_restart.view<2){
+  e=ssx3_script_course_reset_gameplay_channel(g->course_restart.script,g->course_restart.view+2);if(e)return e;++g->course_restart.view;}
+  e=course_restart_script_release(g);if(e)return e;g->course_restart.view=0;g->course_restart.stage=13;}
+ if(g->course_restart.stage==13){e=ssx3_player_course_trigger_restart(&g->process->player.course_triggers,&g->course_restart.trigger_stage,&g->course_restart.trigger_index);if(e)return e;
+  g->course_restart.view=0;g->course_restart.view_stage=0;g->course_restart.stage=14;}
+ if(g->course_restart.stage==14){while(g->course_restart.view<g->views->camera_count){struct ssx3_game_view *v=g->views->owned_views[g->course_restart.view];
+  if(!v||!v->controller)return ENODATA;
+  if(!g->course_restart.view_stage){e=ssx3_game_view_controller_restart(v->controller,g->course_restart.tick);if(e){g->course_restart.error=e;return e;}g->course_restart.view_stage=1;}
+  if(g->course_restart.view_stage==1){e=ssx3_game_view_controller_reset(v->controller,g->course_restart.tick);if(e){g->course_restart.error=e;return e;}g->course_restart.view_stage=2;}
+  v->field_44c=0;if(!g->course_restart.view)v->flag_481=1;g->course_restart.view_stage=0;++g->course_restart.view;}
+  g->course_restart.stage=15;}
+ if(g->course_restart.stage==15){if(!g->crowd2d)return ENODATA;e=ssx3_grid_crowd2d_restart(g->crowd2d);if(e)return e;g->course_restart.stage=16;}
+ if(g->course_restart.stage==16){if(!g->crowd3d)return ENODATA;e=ssx3_grid_crowd3d_restart(g->crowd3d);if(e)return e;g->course_restart.stage=17;}
+ if(g->course_restart.stage==17){if(!g->effect_groups)return ENODATA;e=ssx3_grid_effect_groups_restart(g->effect_groups);if(e)return e;g->course_restart.stage=18;}
+ if(g->course_restart.stage==18){if(!g->ui)return ENODATA;struct ssx3_ui_context *h=ssx3_ui_context_find_identity(g->ui,(int32_t)ssx3_ui_name_id("hud"));
+  if(h){int32_t result=0,native=0;if(!h->ops||!h->ops->context_event)return ENOTSUP;if(!h->ops->context_event(h,7,0,&result,&native))return native?native:EIO;}
+  g->course_restart.stage=19;}
+ if(g->course_restart.stage==19){e=ssx3_wscript_course_initialize_finish(script,g->process);if(e)return e;g->course_restart.stage=20;}
+ if(g->course_restart.stage==20){e=ssx3_native_gameplay_course_input_reset(g);if(e)return e;g->course_restart.stage=21;}
+ if(g->course_restart.stage==21){int present=0;e=ssx3_game_services_kind_access(g->process->frontend->services,0,&present);if(e)return e;if(!present)return ENODATA;g->course_restart.stage=22;}
+ if(g->course_restart.stage==22){if(g->process->game_mode.selection.category==4&&g->players->human_count==1){e=ssx3_wscript_course_enter_challenges(script,g);if(e)return e;}g->course_restart.stage=23;}
+ if(g->course_restart.stage==23){e=ssx3_wscript_course_restart_programs(script);if(e)return e;g->course_restart.stage=24;}
+ if(g->course_restart.stage==24){e=ssx3_wscript_course_finish_exit(script);if(e)return e;g->course_restart.stage=25;}
+ if(g->course_restart.stage==25){struct ssx3_native_game_audio *a=g->process->frontend->audio;
+  if(!a||!a->owner||!a->owner->process||!a->owner->inherited.clock.actor)return ENODATA;struct ssx3_native_sound_context *sound=a->owner;
+  e=ssx3_native_audio_actor_lock(sound->inherited.clock.actor);if(e)return e;
+  if(sound->process->published!=sound||sound->process->retiring||sound->process->closing)e=EBUSY;
+  else if(sound->process->module_borrowers==UINT_MAX)e=EOVERFLOW;else{++sound->process->module_borrowers;g->course_restart.sound=sound;g->course_restart.stage=26;}
+  int unlock=ssx3_native_audio_actor_unlock(sound->inherited.clock.actor);if(e||unlock)return e?e:unlock;}
+ if(g->course_restart.stage==26){int done=0;e=ssx3_native_sound_context_start_gameplay(g->course_restart.sound,g->players,&done);
+  if(done)g->course_restart.stage=27;if(e){if(done||(e!=EBUSY&&e!=EAGAIN))g->course_restart.error=e;return e;}if(!done)return EBUSY;}
+ if(g->course_restart.stage==27){int event=g->process->game_mode.selection.event,category=g->process->game_mode.selection.category;
+  if(((event>=8&&event<=13)||category==2||category==3)&&category!=4){int32_t next=0,previous=0;
+   e=ssx3_game_mode_round_phases(&g->process->game_mode,&next,&previous);if(e)return e;
+   if(next<=g->course_restart.sound->startgate_previous_mode){int found=0;e=ssx3_sound_player_queue_contains(g->course_restart.sound,0,0,&found);if(e)return e;
+    if(!found){if(g->course_restart.sound->player_queue_evict.active)return EBUSY;
+     e=ssx3_sound_player_queue_add(g->course_restart.sound,0,0,-1,0,0);if(g->course_restart.sound->player_queue_evict.active)g->course_restart.queue_owned=1;if(e){g->course_restart.error=e;return e;}}}}g->course_restart.stage=28;}
+ if(g->course_restart.stage==28){struct ssx3_native_sound_context *sound=g->course_restart.sound;e=ssx3_native_audio_actor_lock(sound->inherited.clock.actor);if(e)return e;
+  if(!sound->process||!sound->process->module_borrowers)e=EINVAL;else{--sound->process->module_borrowers;g->course_restart.sound=NULL;g->course_restart.stage=29;}
+  int unlock=ssx3_native_audio_actor_unlock(sound->inherited.clock.actor);if(e||unlock)return e?e:unlock;}
+ return 0;
+}
+int ssx3_gameplay_course_restart_abort(struct ssx3_native_gameplay_state *g)
+{
+ if(!g||!g->course_restart.stage||!g->actor_registry||!g->actor_registry->script_loan)return EINVAL;
+ struct ssx3_wscript_process *script=g->actor_registry->script_loan;int e=0;
+ if(g->course_restart.error&&!g->course_restart.abort_error)g->course_restart.abort_error=g->course_restart.error;
+ if(g->course_restart.script){while(g->course_restart.script_abort_index<4){
+  e=ssx3_script_course_cancel_channel(g->course_restart.script,g->course_restart.script_abort_index);if(e){if(e!=EBUSY&&e!=EAGAIN&&!g->course_restart.abort_error)g->course_restart.abort_error=e;return e;}++g->course_restart.script_abort_index;}
+  e=course_restart_script_release(g);if(e)return e;}
+ if(g->course_restart.sound){struct ssx3_native_sound_context *sound=g->course_restart.sound;
+  if(sound->gameplay_start.stage){if(sound->gameplay_start.manager!=g->players)return EBUSY;
+   if(sound->player_special.pending_stop){if(sound->gameplay_start.stage!=7)return EBUSY;int consumed=0;
+    e=ssx3_sound_player_special_reset_attempt(sound,&sound->player_special,&consumed);if(!consumed)return e?e:EBUSY;if(e&&!g->course_restart.abort_error)g->course_restart.abort_error=e;}
+   e=ssx3_native_sound_context_cancel_gameplay_start(sound);if(e)return e;}
+  if(g->course_restart.queue_owned){int done=0;e=ssx3_sound_player_queue_abort_eviction(sound,&done);if(!done)return e?e:EBUSY;g->course_restart.queue_owned=0;if(e&&!g->course_restart.abort_error)g->course_restart.abort_error=e;}
+  e=ssx3_native_audio_actor_lock(sound->inherited.clock.actor);if(e)return e;
+  if(!sound->process||!sound->process->module_borrowers)e=EINVAL;else{--sound->process->module_borrowers;g->course_restart.sound=NULL;}
+  int unlock=ssx3_native_audio_actor_unlock(sound->inherited.clock.actor);if(e||unlock)return e?e:unlock;}
+ if(script->course_reset_stage||script->course_exit_stage||script->challenge_enter_stage){e=ssx3_wscript_course_restart_abort(script,g);
+  if(script->course_reset_stage||script->course_exit_stage||script->challenge_enter_stage)return e?e:EBUSY;if(e&&!g->course_restart.abort_error)g->course_restart.abort_error=e;}
+ int first=g->course_restart.error?g->course_restart.error:g->course_restart.abort_error;memset(&g->course_restart,0,sizeof g->course_restart);return first?first:e;
+}
+
+int ssx3_gameplay_course_restart_finish_sound(struct ssx3_native_gameplay_state *g)
+{
+ if(!g||!g->process||!g->process->frontend||!g->players||g->course_restart.stage<29)return EINVAL;int e=0;
+ if(g->course_restart.stage==29){struct ssx3_native_game_audio *a=g->process->frontend->audio;
+  if(!a||!a->owner||!a->owner->process||!a->owner->inherited.clock.actor)return ENODATA;struct ssx3_native_sound_context *sound=a->owner;
+  e=ssx3_native_audio_actor_lock(sound->inherited.clock.actor);if(e)return e;
+  if(sound->process->published!=sound||sound->process->retiring||sound->process->closing)e=EBUSY;
+  else if(sound->process->module_borrowers==UINT_MAX)e=EOVERFLOW;else{++sound->process->module_borrowers;g->course_restart.sound=sound;g->course_restart.stage=30;}
+  int unlock=ssx3_native_audio_actor_unlock(sound->inherited.clock.actor);if(e||unlock)return e?e:unlock;}
+ if(g->course_restart.stage==30){int done=0;e=ssx3_native_sound_context_start_gameplay(g->course_restart.sound,g->players,&done);
+  if(done)g->course_restart.stage=31;if(e){if(done||(e!=EBUSY&&e!=EAGAIN))g->course_restart.error=e;return e;}if(!done)return EBUSY;}
+ if(g->course_restart.stage==31){if(g->process->game_mode.selection.category!=4){int found=0;
+  e=ssx3_sound_player_queue_contains(g->course_restart.sound,0,0,&found);if(e)return e;
+  if(!found){if(g->course_restart.sound->player_queue_evict.active)return EBUSY;
+   e=ssx3_sound_player_queue_add(g->course_restart.sound,0,0,-1,0,0);if(g->course_restart.sound->player_queue_evict.active)g->course_restart.queue_owned=1;if(e){g->course_restart.error=e;return e;}}}
+  g->course_restart.stage=32;}
+ if(g->course_restart.stage==32){struct ssx3_native_sound_context *sound=g->course_restart.sound;e=ssx3_native_audio_actor_lock(sound->inherited.clock.actor);if(e)return e;
+  if(!sound->process||!sound->process->module_borrowers)e=EINVAL;else{--sound->process->module_borrowers;g->course_restart.sound=NULL;g->course_restart.stage=33;}
+  int unlock=ssx3_native_audio_actor_unlock(sound->inherited.clock.actor);if(e||unlock)return e?e:unlock;}
+ if(g->course_restart.stage!=33)return EINVAL;memset(&g->course_restart,0,sizeof g->course_restart);return 0;
+}
+
+static void state_thirteen_release_fields(struct ssx3_native_gameplay_state *g)
+{
+ unsigned phase=g->state_thirteen.phase;uint32_t ticks=g->state_thirteen.ticks;uint8_t special=g->state_thirteen.special;
+ memset(&g->state_thirteen,0,sizeof g->state_thirteen);g->state_thirteen.phase=phase;g->state_thirteen.ticks=ticks;g->state_thirteen.special=special;
+}
+static void state_fourteen_release_fields(struct ssx3_native_gameplay_state *g)
+{
+ unsigned phase=g->state_fourteen.phase,select_stage=g->state_fourteen.select_stage;int32_t argument=g->state_fourteen.argument,target=g->state_fourteen.target,select_argument=g->state_fourteen.select_argument;uint8_t ready=g->state_fourteen.ready,stack_owned=g->state_fourteen.stack_owned;
+ struct ssx3_ui_context *menu=g->state_fourteen.menu;
+ memset(&g->state_fourteen,0,sizeof g->state_fourteen);g->state_fourteen.phase=phase;g->state_fourteen.argument=argument;g->state_fourteen.target=target;g->state_fourteen.ready=ready;g->state_fourteen.stack_owned=stack_owned;g->state_fourteen.menu=menu;g->state_fourteen.select_stage=select_stage;g->state_fourteen.select_argument=select_argument;
+}
+static int state_thirteen_script_acquire(struct ssx3_native_gameplay_state *g)
+{
+ if(g->state_thirteen.script)return 0;
+ struct ssx3_native_game_process_context *p=g->process;int e=pthread_mutex_lock(&p->script_lock);if(e)return e;
+ struct ssx3_native_script_runtime *r=p->script_runtime;
+ if(p->script_retiring)e=EBUSY;
+ else if(!r||r!=g->script_channels||r->channel_owner!=g||!r->course.channels_constructed)e=ENODATA;
+ else if(r->phase_borrowers==UINT32_MAX)e=EOVERFLOW;
+ else {++r->phase_borrowers;g->state_thirteen.script=r;}
+ int unlock=pthread_mutex_unlock(&p->script_lock);return e?e:unlock;
+}
+static int state_thirteen_script_release(struct ssx3_native_gameplay_state *g)
+{
+ struct ssx3_native_script_runtime *r=g->state_thirteen.script;if(!r)return 0;
+ struct ssx3_native_game_process_context *p=g->process;int e=pthread_mutex_lock(&p->script_lock);if(e)return e;
+ if(p->script_runtime!=r||!r->phase_borrowers)e=EINVAL;else {--r->phase_borrowers;g->state_thirteen.script=NULL;}
+ int unlock=pthread_mutex_unlock(&p->script_lock);return e?e:unlock;
+}
+static int state_fourteen_script_acquire(struct ssx3_native_gameplay_state *g)
+{
+ if(g->state_fourteen.script)return 0;
+ struct ssx3_native_game_process_context *p=g->process;int e=pthread_mutex_lock(&p->script_lock);if(e)return e;
+ struct ssx3_native_script_runtime *r=p->script_runtime;
+ if(p->script_retiring)e=EBUSY;
+ else if(!r||r!=g->script_channels||r->channel_owner!=g||!r->course.channels_constructed)e=ENODATA;
+ else if(r->phase_borrowers==UINT32_MAX)e=EOVERFLOW;
+ else {++r->phase_borrowers;g->state_fourteen.script=r;}
+ int unlock=pthread_mutex_unlock(&p->script_lock);return e?e:unlock;
+}
+static int state_fourteen_script_release(struct ssx3_native_gameplay_state *g)
+{
+ struct ssx3_native_script_runtime *r=g->state_fourteen.script;if(!r)return 0;
+ struct ssx3_native_game_process_context *p=g->process;int e=pthread_mutex_lock(&p->script_lock);if(e)return e;
+ if(p->script_runtime!=r||!r->phase_borrowers)e=EINVAL;else {--r->phase_borrowers;g->state_fourteen.script=NULL;}
+ int unlock=pthread_mutex_unlock(&p->script_lock);return e?e:unlock;
+}
+int ssx3_gameplay_state_enter_fourteen(struct ssx3_native_gameplay_state *g,int32_t argument,int *completed)
+{
+ if(!g||!completed||!g->process||!g->process->frontend||!g->players||!g->actor_registry||!g->actor_registry->script_loan)return EINVAL;
+ *completed=0;if(argument<0||argument>3)return ENOTSUP;if(!g->state_service.current_present||g->state_service.current!=14||!g->state_service.entry_incomplete)return EINVAL;
+ struct ssx3_native_first_state_process *f=g->process->frontend;struct ssx3_game_services_owner *services=f->services;
+ if(!services)return ENODATA;int e=0,present=0;
+ if(g->state_fourteen.error)return g->state_fourteen.error;
+ if(!g->state_fourteen.stage){g->state_fourteen.argument=argument;g->state_fourteen.stage=1;}
+ else if(g->state_fourteen.argument!=argument)return EBUSY;
+ if(g->state_fourteen.stage==1){e=ssx3_wscript_missions_reset_selection(g->actor_registry->script_loan);if(e)return e;g->state_fourteen.stage=2;}
+ if(g->state_fourteen.stage==2){e=ssx3_game_services_kind_access(services,0,&present);if(e)return e;if(!present)return ENODATA;g->state_fourteen.stage=3;}
+ if(g->state_fourteen.stage==3){if(!g->players->humans[0])return ENODATA;ssx3_player_manager_set_state(g->players,3);g->players->humans[0]->effect_scalar_364=0.0f;
+  g->state_fourteen.phase=0;g->state_fourteen.ready=(argument==1);g->state_fourteen.menu_open=0;
+  g->state_fourteen.target=argument==1?g->process->game_mode.selected_event:23;g->state_fourteen.stage=4;}
+ if(g->state_fourteen.stage==4){int32_t course=g->process->game_mode.selection.course;if(course<0||course>=23||!g->process->game_mode.prepared)return ENODATA;
+  if(g->state_fourteen.target==g->process->game_mode.map_catalog.course_id[course]){e=ssx3_gameplay_course_restart(g);if(e)return e;memset(&g->course_restart,0,sizeof g->course_restart);}g->state_fourteen.stage=5;}
+ if(g->state_fourteen.stage==5){e=state_fourteen_script_acquire(g);if(e)return e;g->state_fourteen.stage=6;}
+ if(g->state_fourteen.stage==6){int done=0;g->state_fourteen.channels_touched=2;e=ssx3_script_course_transport_queue(g,g->state_fourteen.script,&g->state_fourteen.queue,argument,&done);if(e)return e;if(!done)return EBUSY;g->state_fourteen.stage=7;}
+ if(g->state_fourteen.stage==7){struct ssx3_character_process *c=NULL;struct ssx3_game_services_data *data=NULL;
+  if(!g->world||!g->world->render)return ENODATA;e=ssx3_game_services_player_state_borrow_marshaled(services,&c,&data);if(e)return e;
+  struct ssx3_script_selection_services selection={.players=g->players,.characters=c,.service_data=data,.render=g->world->render,.sound=f->audio?f->audio->owner:NULL};
+  e=ssx3_script_course_activate_live(g->state_fourteen.script,1,&selection);if(e){struct ssx3_script_course *course=&g->state_fourteen.script->course;
+   int pending=(e==EBUSY||e==EAGAIN)&&course->movie_prepare_active&&!course->movie_prepare_error&&g->process->movie_overlay.movie&&!g->process->movie_overlay.movie->failure;
+   if(!pending)g->state_fourteen.error=e;return e;}g->state_fourteen.stage=8;}
+ if(g->state_fourteen.stage==8){if(argument!=0){struct ssx3_player_reset_services reset;int done=0;
+  e=ssx3_player_manager_course_reset_inputs(g->players,&reset);if(e)return e;e=ssx3_player_reset_attempt(g->players->humans[0],&reset,&done);
+  if(e){if(done)g->state_fourteen.error=e;return e;}if(!done)return EBUSY;}g->state_fourteen.stage=9;}
+ if(g->state_fourteen.stage==9){struct ssx3_character_process *c=NULL;struct ssx3_game_services_data *data=NULL;
+  if(!g->world||!g->world->render)return ENODATA;e=ssx3_game_services_player_state_borrow_marshaled(services,&c,&data);if(e)return e;
+  struct ssx3_script_selection_services selection={.players=g->players,.characters=c,.service_data=data,.render=g->world->render,.sound=f->audio?f->audio->owner:NULL};
+  e=ssx3_script_course_play(g->state_fourteen.script,1,argument==0?1:argument==2,0,&selection);if(e){struct ssx3_native_sound_context *sound=f->audio?f->audio->owner:NULL;
+   int pending=(e==EBUSY||e==EAGAIN)&&g->process->movie_overlay.start_stage&&sound&&sound->low_pause_stage&&!sound->low_pause_error;
+   if(!pending)g->state_fourteen.error=e;return e;}g->state_fourteen.stage=10;}
+ if(g->state_fourteen.stage==10){g->state_fourteen.active=1;g->state_fourteen.stage=0;g->state_service.entry_incomplete=0;}
+ *completed=1;return 0;
+}
+static int state_fourteen_pop_stack(struct ssx3_native_gameplay_state *g)
+{
+ struct ssx3_game_view_process *camera=&g->process->camera;if(camera->frame_stack_index<=0||camera->frame_stack_index>=8)return ERANGE;
+ int32_t prior=camera->frame_stack[camera->frame_stack_index-1];if(prior<0||prior>=13)return ERANGE;
+ if(g->state_fourteen.stack_owned&&camera->frame_stack[camera->frame_stack_index]!=2)return EBUSY;
+ if(g->pause_frame.stack_owned&&camera->frame_stack[camera->frame_stack_index]==2)g->pause_frame.stack_owned=0;
+ --camera->frame_stack_index;camera->frame_flags=camera->frame_flag_table[prior];g->state_fourteen.stack_owned=0;return 0;
+}
+int ssx3_gameplay_state_update_fourteen(struct ssx3_native_gameplay_state *g)
+{
+ if(!g||!g->process||!g->process->frontend||!g->state_fourteen.active||!g->state_fourteen.script)return EINVAL;
+ if(!g->state_service.current_present||g->state_service.current!=14||g->state_service.entry_incomplete)return EBUSY;
+ if(g->state_fourteen.error)return g->state_fourteen.error;
+ struct ssx3_game_services_owner *services=g->process->frontend->services;if(!services)return ENODATA;int e=0;
+ if(g->state_fourteen.phase==0){
+  if(!g->state_fourteen.update_stage){int32_t state=0;e=ssx3_script_course_source_state(g->state_fourteen.script,1,&state);if(e)return e;
+   if(state!=0&&state!=4&&state!=5)return 0;
+   if(g->state_fourteen.argument==1||g->state_fourteen.argument==3){g->state_fourteen.phase=1;return 0;}
+   if(g->state_fourteen.menu)return EBUSY;
+   if(g->state_fourteen.argument==0)e=ssx3_gameplay_lodge_prompt_open(g,&g->state_fourteen.menu);
+   else if(g->state_fourteen.argument==2)e=ssx3_gameplay_world_map_open_state14(g,&g->state_fourteen.menu);
+   else return ENOTSUP;if(e)return e;g->state_fourteen.update_stage=1;}
+  if(g->state_fourteen.update_stage==1){struct ssx3_game_view_process *camera=&g->process->camera;
+   if(camera->frame_stack_index<0||camera->frame_stack_index>=7)return ERANGE;
+   camera->frame_stack[++camera->frame_stack_index]=2;camera->frame_flags=camera->frame_flag_table[2];g->state_fourteen.stack_owned=1;
+   g->state_fourteen.ready=0;g->state_fourteen.phase=1;g->state_fourteen.update_stage=0;}return 0;
+ }
+ if(g->state_fourteen.phase==1){if(!g->state_fourteen.ready&&!g->state_fourteen.update_stage)return 0;
+  if(!g->state_fourteen.update_stage){e=ssx3_script_course_set_input_gate(g->state_fourteen.script,30);if(e)return e;g->state_fourteen.update_stage=1;}
+  if(g->state_fourteen.update_stage==1&&g->state_fourteen.argument!=1){e=state_fourteen_pop_stack(g);if(e)return e;g->state_fourteen.update_stage=5;}
+  if(g->state_fourteen.update_stage==5&&g->state_fourteen.argument==0){g->state_fourteen.phase=2;g->state_fourteen.update_stage=0;return 0;}
+  if(g->state_fourteen.update_stage==1||g->state_fourteen.update_stage==5){int present=0;e=ssx3_game_services_kind_access(services,0,&present);if(e)return e;if(!present)return ENODATA;
+   int32_t course=g->process->game_mode.selection.course;if(course<0||course>=23||!g->process->game_mode.prepared)return ENODATA;
+   int32_t current=g->process->game_mode.map_catalog.course_id[course],target=g->state_fourteen.target;
+   int target_special=target>=14&&target<=16,current_special=current>=14&&current<=16;
+   if(current==target&&!target_special)g->state_fourteen.update_stage=2;
+   else {if(target_special&&!g->process->game_mode.selection.session)g->state_fourteen.ready=0;
+    g->state_fourteen.fade=!target_special&&!current_special;g->state_fourteen.update_stage=4;}}
+  if(g->state_fourteen.update_stage==2){e=ssx3_game_services_kind10_set_flag8(services,1);if(e)return e;g->state_fourteen.update_stage=3;}
+  if(g->state_fourteen.update_stage==3){e=ssx3_gameplay_state_request_deferred(g,15,0);if(e)return e;g->state_fourteen.phase=3;g->state_fourteen.update_stage=0;}
+  if(g->state_fourteen.update_stage==4){int done=0;e=ssx3_script_course_transition_begin(g,g->state_fourteen.script,&g->state_fourteen.transition,g->state_fourteen.fade,1,&done);
+   if(e)return e;if(!done)return EBUSY;g->state_fourteen.phase=2;g->state_fourteen.update_stage=0;}
+  return 0;
+ }
+ if(g->state_fourteen.phase==2){if(g->state_fourteen.argument==0){if(g->state_service.state_fourteen_target){e=ssx3_gameplay_state_request_deferred(g,g->state_service.state_fourteen_target,0);if(e)return e;}g->state_fourteen.phase=3;return 0;}
+  int32_t group=0;e=ssx3_script_course_queued_group(g->state_fourteen.script,1,0,&group);if(e)return e;
+  if(group==13||group==19){if(!g->timer)return ENODATA;g->timer->flags|=1u;return 0;}
+  if(group!=14&&group!=20)return 0;
+  if(!g->state_fourteen.ready){if(!g->state_fourteen.menu_open){g->state_fourteen.menu_open=1;g->state_fourteen.ready=1;}return 0;}
+  if(g->state_fourteen.target<0)return ERANGE;g->state_fourteen.menu_open=0;
+  if(!g->course)return ENODATA;if(!g->state_fourteen.preload_owned&&g->course->requests.transition_caller_active)return EBUSY;
+  e=ssx3_native_gameplay_preload_transition_course(g,(unsigned)g->state_fourteen.target);
+  if(g->course->requests.transition_caller_active){g->state_fourteen.preload_owned=1;g->state_fourteen.preload_started=g->course->requests.select_phase!=0;}
+  if(e)return e;g->state_fourteen.preload_started=0;g->state_fourteen.phase=3;return 0;
+ }
+ if(g->state_fourteen.phase==3)return 0;
+ return ENOTSUP;
+}
+int ssx3_gameplay_state_exit_fourteen(struct ssx3_native_gameplay_state *g)
+{
+ if(!g||!g->process||!g->state_fourteen.active)return EINVAL;
+ if(g->state_fourteen.stage||g->state_fourteen.update_stage||g->state_fourteen.queue.stage||g->state_fourteen.transition.stage||g->state_fourteen.preload_started)return EBUSY;
+ int e=state_fourteen_script_release(g);if(e)return e;state_fourteen_release_fields(g);return 0;
+}
+int ssx3_gameplay_state_abort_fourteen(struct ssx3_native_gameplay_state *g)
+{
+ if(!g||!g->process)return EINVAL;int e=0,first=g->state_fourteen.error?g->state_fourteen.error:g->state_fourteen.abort_error;
+ if(first&&!g->state_fourteen.abort_error)g->state_fourteen.abort_error=first;
+ if(g->state_fourteen.menu){struct ssx3_ui_context *menu=g->state_fourteen.menu;
+  int consumed=0;e=ssx3_gameplay_world_map_is_context(menu)?ssx3_gameplay_world_map_abort(menu,&consumed):ssx3_gameplay_lodge_prompt_abort(menu,&consumed);
+  if(!consumed)return e?e:EBUSY;
+  if(e&&e!=EBUSY&&e!=EAGAIN&&!first){first=e;g->state_fourteen.abort_error=e;}
+  if(g->state_fourteen.menu)return e?e:EBUSY;if(e&&!first)first=e;if(first&&!g->state_fourteen.abort_error)g->state_fourteen.abort_error=first;}
+ if(g->state_fourteen.select_stage==1&&g->state_two.active)return EBUSY;
+ if(g->state_fourteen.stack_owned){e=state_fourteen_pop_stack(g);if(e)return e;}
+ if(g->course_restart.stage){e=ssx3_gameplay_course_restart_abort(g);if(e&&e!=EBUSY&&e!=EAGAIN&&!first){first=e;g->state_fourteen.abort_error=e;}if(g->course_restart.stage)return e?e:EBUSY;if(e&&!first)first=e;if(first&&!g->state_fourteen.abort_error)g->state_fourteen.abort_error=first;}
+ if(g->state_fourteen.queue.stage){int done=0;e=ssx3_script_course_transition_abort(&g->state_fourteen.queue,&done);if(!done)return e?e:EBUSY;if(e&&!first)first=e;if(first&&!g->state_fourteen.abort_error)g->state_fourteen.abort_error=first;g->state_fourteen.channels_touched=0;}
+ if(g->state_fourteen.transition.stage){int done=0;e=ssx3_script_course_transition_abort(&g->state_fourteen.transition,&done);if(!done)return e?e:EBUSY;if(e&&!first)first=e;if(first&&!g->state_fourteen.abort_error)g->state_fourteen.abort_error=first;}
+ if(g->state_fourteen.preload_started){e=ssx3_native_gameplay_preload_transition_course(g,(unsigned)g->state_fourteen.target);if(e)return e;g->state_fourteen.preload_started=0;}
+ if(g->state_fourteen.preload_owned){if(!g->course)return ENODATA;if(g->course->requests.select_phase)return EBUSY;g->course->requests.transition_caller_active=0;g->state_fourteen.preload_owned=0;}
+ if(g->state_fourteen.stage==8&&g->players&&g->players->humans[0]&&(g->players->humans[0]->reset.failure||g->players->humans[0]->reset.running)){struct ssx3_player_reset_services reset;int done=0;
+  e=ssx3_player_manager_course_reset_inputs(g->players,&reset);if(e)return e;e=ssx3_player_reset_attempt(g->players->humans[0],&reset,&done);if(!done)return e?e:EBUSY;if(e&&!first)first=e;if(first&&!g->state_fourteen.abort_error)g->state_fourteen.abort_error=first;}
+ if(g->state_fourteen.channels_touched){e=ssx3_script_course_cancel_channel(g->state_fourteen.script,1);if(e){if(e!=EBUSY&&e!=EAGAIN&&!first)first=e;g->state_fourteen.abort_error=first;return e;}g->state_fourteen.channels_touched=0;}
+ e=state_fourteen_script_release(g);if(e)return e;if(g->state_service.current_present&&g->state_service.current==14)g->state_service.entry_incomplete=0;g->state_fourteen.select_stage=0;g->state_fourteen.select_argument=0;state_fourteen_release_fields(g);return first;
+}
+static int select_fourteen(struct ssx3_native_gameplay_state *);
+int ssx3_gameplay_state_request_thirteen_immediate(struct ssx3_native_gameplay_state *g,int *completed)
+{
+ if(!g||!completed||!g->process||!g->process->frontend||!g->players||!g->views||!g->world||!g->replay)return EINVAL;
+ *completed=0;struct ssx3_native_first_state_process *f=g->process->frontend;struct ssx3_game_services_owner *services=f->services;
+ if(!services||!g->actor_registry||!g->actor_registry->script_loan)return ENODATA;int e=0,native=0,present=0;
+ if(g->state_thirteen.error)return g->state_thirteen.error;
+ if(!g->state_thirteen.stage){int32_t handler=0;e=ssx3_game_mode_selected_handler(&g->process->game_mode,&handler);if(e)return e;
+  if(handler!=0&&handler!=1&&handler!=2&&handler!=4&&handler!=5&&handler!=6&&handler!=7&&handler!=8&&handler!=9)return ENOTSUP;
+  if(!g->state_service.current_present||(g->state_service.current!=2&&g->state_service.current!=3&&g->state_service.current!=7)||
+     (g->state_service.current==7&&!g->state_seven.active)||g->state_service.entry_incomplete||g->state_service.phase_present||g->state_service.phase_pending)return ENOTSUP;
+  if(g->state_service.pending&&g->state_service.pending!=13)return EBUSY;
+  if(!g->state_service.pending){e=ssx3_gameplay_state_request_deferred(g,13,0);if(e)return e;}
+  e=ssx3_game_services_kind_existing(services,7,&present);if(e)return e;
+  if(!g->process->game_mode.replay_active&&g->state_service.state_block_214)return 0;
+  if(g->state_service.current==7&&g->state_seven.ready){e=ssx3_gameplay_state_request_deferred(g,14,2);if(e)return e;
+   e=select_fourteen(g);if(!e&&!g->state_fourteen.select_stage)*completed=1;return e;}
+  if(g->state_service.current==2){e=ssx3_gameplay_state_update_two(g);if(e)return e;if(g->state_service.pending!=13)return EBUSY;g->state_thirteen.stage=10;}
+  else if(g->state_service.current==7)g->state_thirteen.stage=12;else g->state_thirteen.stage=11;
+ }
+ if(g->state_thirteen.stage==12){e=ssx3_native_ui_mark_primary_for_state(g->ui);if(e)return e;g->state_seven.active=0;g->state_thirteen.stage=11;}
+ if(g->state_thirteen.stage==10){e=ssx3_gameplay_state_exit_two(g);if(e)return e;g->state_thirteen.stage=11;}
+ if(g->state_thirteen.stage==11){g->state_service.previous=g->state_service.current;g->state_service.previous_present=1;g->state_service.current=13;
+  g->state_service.pending=g->state_service.pending_argument=0;g->state_service.entry_incomplete=1;g->state_thirteen.stage=1;}
+ if(g->state_thirteen.stage==1){unsigned second=0;if(g->views->camera_count==2){if(!g->views->owned_views[1]||g->views->owned_views[1]->view_index<0)return ENODATA;second=(unsigned)g->views->owned_views[1]->view_index;}
+  e=ssx3_native_game_view_layout_update(g->views,f->renderer,&g->world->parent.grid.sections,13,g->replay->state,second);if(e)return e;g->state_thirteen.stage=2;}
+ if(g->state_thirteen.stage==2){if(!ssx3_game_services_select_provider(services,0,&native))return native?native:EIO;g->state_thirteen.stage=3;}
+ if(g->state_thirteen.stage==3){e=ssx3_wscript_missions_reset_selection(g->actor_registry->script_loan);if(e)return e;g->state_thirteen.stage=4;}
+ if(g->state_thirteen.stage==4){e=ssx3_game_services_kind_access(services,0,&present);if(e)return e;g->state_thirteen.stage=5;}
+ if(g->state_thirteen.stage==5){e=ssx3_game_services_kind_access(services,1,&present);if(e)return e;g->state_thirteen.stage=6;}
+ if(g->state_thirteen.stage==6){int32_t handler=0;struct ssx3_character_process *c=NULL;struct ssx3_game_services_data *data=NULL;
+  e=ssx3_game_services_player_state_borrow(services,&c,&data);if(e)return e;e=ssx3_game_mode_selected_handler(&g->process->game_mode,&handler);if(e)return e;
+  e=ssx3_game_mode_start_selected(&g->process->game_mode,g->players,services,c,data);
+  if(e){g->state_thirteen.error=e;return e;}g->state_thirteen.stage=7;}
+ if(g->state_thirteen.stage==7){e=ssx3_gameplay_course_restart(g);if(e)return e;memset(&g->course_restart,0,sizeof g->course_restart);g->state_thirteen.stage=8;}
+ if(g->state_thirteen.stage==8){struct ssx3_game_mode_selection *sel=&g->process->game_mode.selection;
+  if(sel->category==5||sel->category==6||sel->session){g->state_thirteen.active=1;g->state_thirteen.phase=3;g->state_thirteen.stage=0;g->state_service.entry_incomplete=0;}
+  else g->state_thirteen.stage=20;}
+ if(g->state_thirteen.stage==20){e=ssx3_game_mode_transition_delta(&g->process->game_mode,&g->state_thirteen.remaining);if(e)return e;
+  g->state_thirteen.index=g->players->human_count;int result=0;
+  if(!ssx3_game_services_mode_variant(services,g->state_thirteen.remaining,&result,&native))return native?native:EIO;g->state_thirteen.stage=31;}
+ if(g->state_thirteen.stage==31){if(!ssx3_game_services_restore_active_selection_snapshot(services,&native))return native?native:EIO;g->state_thirteen.stage=21;}
+ if(g->state_thirteen.stage==21){while(g->state_thirteen.remaining>0){int32_t character,variant;
+  e=ssx3_game_mode_transition_assignment(&g->process->game_mode,(unsigned)g->state_thirteen.index,&character,&variant);if(e)return e;
+  e=ssx3_game_services_transition_selection(services,(unsigned)g->state_thirteen.index,character,variant);if(e)return e;
+  ++g->state_thirteen.index;--g->state_thirteen.remaining;}g->state_thirteen.stage=22;}
+ if(g->state_thirteen.stage==22){if(!ssx3_game_services_commit_current_selection(services,&native))return native?native:EIO;g->state_thirteen.stage=23;}
+ if(g->state_thirteen.stage==23){e=ssx3_player_manager_clear_frame_gate(g->players,0);if(e)return e;g->state_thirteen.stage=24;}
+ if(g->state_thirteen.stage==24){int32_t delta=0;e=ssx3_game_mode_transition_delta(&g->process->game_mode,&delta);if(e)return e;
+  if(delta>1){e=ssx3_player_manager_clear_frame_gate(g->players,1);if(e)return e;}g->state_thirteen.stage=25;}
+ if(g->state_thirteen.stage==25){e=state_thirteen_script_acquire(g);if(e)return e;
+  g->state_thirteen.special=g->process->game_mode.selection.category==0;g->state_thirteen.stage=26;}
+ if(g->state_thirteen.stage==26){if(g->state_thirteen.special){int done=0;
+  e=ssx3_script_course_transition_begin(g,g->state_thirteen.script,&g->state_thirteen.transition,1,0,&done);
+  if(e)return e;if(!done)return EBUSY;g->state_thirteen.channels_touched|=2u;}g->state_thirteen.stage=27;}
+ if(g->state_thirteen.stage==27){g->state_thirteen.channels_touched|=1u;e=ssx3_script_course_cancel_channel(g->state_thirteen.script,0);if(e)return e;g->state_thirteen.stage=28;}
+ if(g->state_thirteen.stage==28){uint8_t flag=0,dirty=0;e=ssx3_game_mode_script_gates(&g->process->game_mode,&flag,&dirty);if(e)return e;
+  e=ssx3_script_course_enqueue_restart(g->state_thirteen.script,flag!=0);if(e)return e;g->state_thirteen.stage=29;}
+ if(g->state_thirteen.stage==29){struct ssx3_character_process *c=NULL;struct ssx3_game_services_data *data=NULL;
+  if(!g->world->render)return ENODATA;e=ssx3_game_services_player_state_borrow_marshaled(services,&c,&data);if(e)return e;
+  struct ssx3_script_selection_services selection={.players=g->players,.characters=c,.service_data=data,.render=g->world->render,.sound=f->audio?f->audio->owner:NULL};
+  e=ssx3_script_course_activate(g->state_thirteen.script,0,&selection);if(e)return e;g->state_thirteen.stage=30;}
+ if(g->state_thirteen.stage==30){if(!g->timer)return ENODATA;g->timer->flags|=8u;g->state_thirteen.active=1;g->state_thirteen.phase=0;g->state_thirteen.ticks=0;
+  g->state_thirteen.stage=0;g->state_service.entry_incomplete=0;}
+ *completed=1;return 0;
+}
+static int state_thirteen_update(struct ssx3_native_gameplay_state *g)
+{
+ struct ssx3_native_script_runtime *r=g->state_thirteen.script;
+ struct ssx3_game_services_owner *services=g->process->frontend->services;
+ unsigned *stage=&g->state_thirteen.update_stage;int e=0;
+ if(!r||!services||!g->views||!g->views->owned_views[0]||!g->world||!g->players)return ENODATA;
+ if(g->state_thirteen.error)return g->state_thirteen.error;
+ if(!*stage){++g->state_thirteen.ticks;*stage=9;}
+ if(*stage==9){int present=0;e=ssx3_game_services_kind_access(services,0,&present);if(e)return e;if(!present)return ENODATA;*stage=1;}
+ if(g->state_thirteen.phase==0){
+  if(*stage==1){int ready=0;e=ssx3_player_manager_frame_gate_ready(g->players,0,&ready);if(e)return e;if(!ready){*stage=0;return 0;}*stage=2;}
+  if(*stage==2){e=ssx3_player_manager_retire_computers_for_phase(g->players,0);if(e)return e;*stage=3;}
+  if(*stage==3){if(g->players->human_count>1){e=ssx3_player_manager_retire_computers_for_phase(g->players,1);if(e)return e;}*stage=4;}
+  if(*stage==4){e=ssx3_player_manager_rebuild_computers(g->players,services);if(e)return e;g->state_thirteen.phase=1;*stage=0;return 0;}
+ }
+ if(g->state_thirteen.phase==1){
+  if(*stage==1){int ready=0;e=ssx3_player_manager_players_loaded(g->players,&ready);if(e)return e;
+   if(!ready){e=ssx3_player_manager_load_first_pending(g->players);if(e)return e;*stage=0;return 0;}*stage=2;}
+  if(*stage==2){e=ssx3_player_manager_reset_for_course(g->players,services,0);if(e)return e;*stage=3;}
+  if(*stage==3){if(!g->players->humans[0])return ENODATA;int32_t first=g->views->owned_views[0]->view_index;
+   unsigned view=first==0?1u:0u;float position[4];e=ssx3_player_course_stream_position(g->players->humans[0],position);if(e)return e;
+   g->players->state_flag_15=1;g->world->parent.grid.sections.views[view].enabled=1;
+   e=ssx3_grid_sections_set_view(&g->world->parent.grid.sections,view,position,45000.0f);if(e)return e;
+   g->state_thirteen.phase=2;*stage=0;return 0;}
+ }
+ if(g->state_thirteen.phase==2){
+  if(!g->state_thirteen.special){g->state_thirteen.phase=3;*stage=0;return 0;}
+  if(!g->process->frontend->game_loop||!g->process->callbacks)return ENODATA;
+  int32_t first=g->views->owned_views[0]->view_index;unsigned view=first==0?1u:0u;
+  if(*stage==1){uint32_t ticks=atomic_load_explicit(&g->process->frontend->game_loop->game_updates,memory_order_relaxed);
+   uint32_t elapsed=atomic_load_explicit(&g->process->callbacks->elapsed_ticks,memory_order_relaxed);int32_t tick_signed,elapsed_signed;
+   memcpy(&tick_signed,&ticks,4);memcpy(&elapsed_signed,&elapsed,4);float distance=0;int written=0;
+   e=ssx3_grid_sections_query_view(&g->world->parent.grid.sections,view,tick_signed,elapsed_signed,&distance,&written);if(e)return e;
+   if(!written)return ENOTSUP;if(ssx3_native_original_compare_f32(distance,20000.0f)!=SSX3_NUM_LESS||g->state_thirteen.ticks<120){*stage=0;return 0;}*stage=2;}
+  if(*stage==2){int32_t status=0;struct ssx3_native_file_result result={0};int native=0;
+   if(!ssx3_script_course_channel_state(r,0,&status,&result,&native))return native?native:EIO;if(status==1){*stage=0;return 0;}*stage=3;}
+  if(*stage==3){int busy=0;e=ssx3_script_course_transition_busy(r,&busy);if(e)return e;
+   struct ssx3_transition_manager *transition=g->transition[0];if(!transition)return ENODATA;
+   if(busy||(transition->show_capture&&transition->capture_pending_draw)||transition->active){*stage=0;return 0;}*stage=4;}
+  if(*stage==4){struct ssx3_character_process *c=NULL;struct ssx3_game_services_data *data=NULL;
+   if(!g->world->render)return ENODATA;e=ssx3_game_services_player_state_borrow_marshaled(services,&c,&data);if(e)return e;
+   struct ssx3_script_selection_services selection={.players=g->players,.characters=c,.service_data=data,.render=g->world->render,
+    .sound=g->process->frontend->audio?g->process->frontend->audio->owner:NULL};
+   e=ssx3_script_course_transition_advance(r,&selection,&g->state_thirteen.advance);if(e){g->state_thirteen.error=e;return e;}
+   g->state_thirteen.phase=3;*stage=0;return 0;}
+ }
+ return EINVAL;
+}
+int ssx3_gameplay_state_abort_thirteen(struct ssx3_native_gameplay_state *g)
+{
+ if(!g||(!g->state_thirteen.stage&&!g->state_thirteen.active))return EINVAL;int first=g->state_thirteen.error?g->state_thirteen.error:g->state_thirteen.abort_error,e=0;
+ if(g->course_restart.stage){e=ssx3_gameplay_course_restart_abort(g);if(g->course_restart.stage)return e?e:EBUSY;if(!first)first=e;if(first&&!g->state_thirteen.abort_error)g->state_thirteen.abort_error=first;}
+ if(g->state_thirteen.stage==10&&g->state_two.active)return EBUSY;
+ if(g->state_thirteen.transition.stage){int done=0;e=ssx3_script_course_transition_abort(&g->state_thirteen.transition,&done);if(!done)return e?e:EBUSY;if(e&&!first)first=e;if(first&&!g->state_thirteen.abort_error)g->state_thirteen.abort_error=first;}
+ e=ssx3_player_manager_cancel_course_reset(g->players);if(g->players->course_reset_stage)return e?e:EBUSY;if(e&&!first)first=e;if(first&&!g->state_thirteen.abort_error)g->state_thirteen.abort_error=first;
+ e=ssx3_player_manager_cancel_phase_construction(g->players);if(g->players->phase_construct.kind)return e?e:EBUSY;if(e&&!first)first=e;if(first&&!g->state_thirteen.abort_error)g->state_thirteen.abort_error=first;
+ if(g->players->phase_retire_kind){e=ssx3_player_manager_retire_computers_for_phase(g->players,(int)g->players->phase_retire_kind-1);
+  if(g->players->phase_retire_kind)return e?e:EBUSY;if(e&&!first)first=e;if(first&&!g->state_thirteen.abort_error)g->state_thirteen.abort_error=first;}
+ while(g->state_thirteen.abort_stage<2){unsigned index=g->state_thirteen.abort_stage;
+  if(g->state_thirteen.channels_touched&(1u<<index)){e=ssx3_script_course_cancel_channel(g->state_thirteen.script,index);if(e){if(e!=EBUSY&&e!=EAGAIN&&!g->state_thirteen.abort_error)g->state_thirteen.abort_error=e;return e;}g->state_thirteen.channels_touched&=~(1u<<index);}
+  ++g->state_thirteen.abort_stage;}
+ e=state_thirteen_script_release(g);if(e)return e;
+ if(g->state_thirteen.active&&g->state_service.current==13){if(!g->timer)return ENODATA;g->timer->flags&=~8u;if(!g->timer->flags)g->timer->elapsed=0.0f;}
+ g->state_service.entry_incomplete=0;state_thirteen_release_fields(g);return first;
+}
+
+int ssx3_gameplay_state_abort_pause_transition(struct ssx3_native_gameplay_state *g)
+{
+ if(!g)return EINVAL;int first=g->pause_frame.abort_error,e=0;
+ if(g->state_service.state_one_stage){if(g->state_service.state_one_stage==1&&(g->state_service.current==2||g->state_service.current==3)){
+   if(g->state_service.current==2&&g->state_two.active){e=ssx3_gameplay_state_exit_two(g);if(e)return e;}
+   g->state_service.state_one_stage=0;g->state_service.state_one_entry_argument=0;
+  }else{int done=0;e=ssx3_gameplay_state_entry_abort(g,&done);if(!done)return e?e:EBUSY;if(e&&!first)first=e;if(first&&!g->pause_frame.abort_error)g->pause_frame.abort_error=first;}}
+ if(g->state_thirteen.stage||g->state_thirteen.active){
+  if(g->state_thirteen.stage==10&&g->state_two.active){e=ssx3_gameplay_state_exit_two(g);if(e)return e;}
+  e=ssx3_gameplay_state_abort_thirteen(g);if(g->state_thirteen.stage||g->state_thirteen.active)return e?e:EBUSY;if(e&&!first)first=e;if(first&&!g->pause_frame.abort_error)g->pause_frame.abort_error=first;}
+ if(g->course_restart.stage){e=ssx3_gameplay_course_restart_abort(g);if(g->course_restart.stage)return e?e:EBUSY;if(e&&!first)first=e;if(first&&!g->pause_frame.abort_error)g->pause_frame.abort_error=first;}
+ return first;
+}
+
+int ssx3_gameplay_state_request_one_immediate(struct ssx3_native_gameplay_state *g,int32_t argument,int *completed)
+{
+ if(!g||!completed||(argument!=1&&argument!=2))return EINVAL;*completed=0;if(!g->state_service.initialized)return EINVAL;
+ if(!g->state_service.state_one_stage){if(!g->process||!g->process->frontend||!g->process->frontend->services)return ENODATA;
+  if(!g->state_service.current_present||(g->state_service.current!=2&&g->state_service.current!=3))return ENOTSUP;
+  if(g->state_service.pending&&g->state_service.pending!=1)return EBUSY;
+  if(!g->state_service.pending){int e=ssx3_gameplay_state_request_deferred(g,1,argument);if(e)return e;}
+  int present=0,e=ssx3_game_services_kind_existing(g->process->frontend->services,7,&present);if(e)return e;
+  if(!g->process->game_mode.replay_active&&g->state_service.state_block_214)return 0;
+  if(g->state_service.current==2){e=ssx3_gameplay_state_update_two(g);if(e)return e;if(g->state_service.pending!=1||g->state_service.pending_argument!=argument)return EBUSY;}}
+ int e=ssx3_gameplay_state_enter_one(g);if(e)return e;
+ *completed=g->state_service.current_present&&g->state_service.current==1&&!g->state_service.entry_incomplete&&!g->state_service.state_one_stage;return 0;
+}
+
+static int select_fourteen(struct ssx3_native_gameplay_state *g)
+{
+ if(!g||!g->process||!g->process->frontend||!g->views||!g->world||!g->replay||!g->process->frontend->renderer)return ENODATA;
+ if(!g->state_fourteen.select_stage){if(!g->state_service.current_present||g->state_service.pending!=14||g->state_service.entry_incomplete)return EINVAL;
+  int32_t current=g->state_service.current;if(current!=1&&current!=2&&current!=3&&current!=4&&current!=7&&current!=11&&current!=14&&current!=15)return ENOTSUP;
+  g->state_fourteen.select_argument=g->state_service.pending_argument;g->state_fourteen.select_stage=1;}
+ if(g->state_fourteen.select_stage==1){int e=0;int32_t current=g->state_service.current;
+  if(current==1)e=ssx3_gameplay_state_exit_one_for_target(g,14);
+  else if(current==2)e=ssx3_gameplay_state_exit_two(g);
+  else if(current==7){e=ssx3_native_ui_mark_primary_for_state(g->ui);if(!e)g->state_seven.active=0;}
+  else if(current==14)e=ssx3_gameplay_state_exit_fourteen(g);
+  else if(current==15)e=ssx3_gameplay_state_exit_fifteen(g);
+  if(e)return e;g->state_fourteen.select_stage=2;}
+ if(g->state_fourteen.select_stage==2){g->state_service.previous=g->state_service.current;g->state_service.previous_present=1;
+  g->state_service.current=14;g->state_service.current_present=1;g->state_service.pending=g->state_service.pending_argument=0;
+  g->state_service.entry_incomplete=1;g->state_fourteen.select_stage=3;}
+ if(g->state_fourteen.select_stage==3){unsigned second=0;if(g->views->camera_count==2){
+   if(!g->views->owned_views[1]||g->views->owned_views[1]->view_index<0)return ENODATA;second=(unsigned)g->views->owned_views[1]->view_index;}
+  int e=ssx3_native_game_view_layout_update(g->views,g->process->frontend->renderer,&g->world->parent.grid.sections,14,g->replay->state,second);
+  if(e)return e;g->state_fourteen.select_stage=4;}
+ if(g->state_fourteen.select_stage==4){int done=0;int e=ssx3_gameplay_state_enter_fourteen(g,g->state_fourteen.select_argument,&done);if(e)return e;if(!done)return EBUSY;
+  g->state_fourteen.select_stage=0;g->state_fourteen.select_argument=0;return 0;}
+ return EINVAL;
+}
+static int select_five(struct ssx3_native_gameplay_state *g)
+{
+ if(!g||!g->process||!g->process->frontend||!g->views||!g->world||!g->replay||!g->process->frontend->renderer)return ENODATA;
+ if(!g->state_five.select_stage){
+  if(!g->state_service.current_present||(g->state_service.current!=3&&g->state_service.current!=4)||g->state_service.pending!=5||g->state_service.entry_incomplete||g->state_service.phase_present||g->state_service.phase_pending)return ENOTSUP;
+  g->state_five.select_stage=1;
+ }
+ if(g->state_five.select_stage==1){g->state_service.previous=g->state_service.current;g->state_service.previous_present=1;
+  g->state_service.current=5;g->state_service.current_present=1;g->state_service.pending=g->state_service.pending_argument=0;
+  g->state_service.entry_incomplete=1;g->state_five.select_stage=2;}
+ if(g->state_five.select_stage==2){unsigned second=0;
+  if(g->views->camera_count==2){if(!g->views->owned_views[1]||g->views->owned_views[1]->view_index<0)return ENODATA;second=(unsigned)g->views->owned_views[1]->view_index;}
+  int e=ssx3_native_game_view_layout_update(g->views,g->process->frontend->renderer,&g->world->parent.grid.sections,5,g->replay->state,second);if(e)return e;g->state_five.select_stage=3;}
+ if(g->state_five.select_stage==3){int e=ssx3_gameplay_state_five_enter(g);if(e)return e;g->state_five.select_stage=0;return 0;}
+ return EINVAL;
+}
+static int select_twelve(struct ssx3_native_gameplay_state *g)
+{
+ if(!g||!g->process||!g->process->frontend||!g->views||!g->world||!g->replay||!g->players)return ENODATA;
+ struct ssx3_native_first_state_process *f=g->process->frontend;
+ if(!f->renderer||!f->audio||!f->audio->owner)return ENODATA;
+ if(!g->state_twelve.select_stage){
+  if(!g->state_service.current_present||g->state_service.current!=5||!g->state_five.active||g->state_service.pending!=12||g->state_service.entry_incomplete)return ENOTSUP;
+  int e=ssx3_native_sound_context_acquire_player(f->audio->owner);if(e)return e;
+  g->state_twelve.sound=f->audio->owner;g->state_twelve.select_stage=1;
+ }
+ if(g->state_twelve.sound!=f->audio->owner)return EBUSY;
+ if(g->state_twelve.select_stage==1){int e=ssx3_gameplay_state_five_exit(g);if(e)return e;g->state_twelve.select_stage=2;}
+ if(g->state_twelve.select_stage==2){g->state_service.previous=g->state_service.current;g->state_service.previous_present=1;
+  g->state_service.current=12;g->state_service.current_present=1;g->state_service.pending=g->state_service.pending_argument=0;
+  g->state_service.entry_incomplete=1;g->state_twelve.select_stage=3;}
+ if(g->state_twelve.select_stage==3){unsigned second=0;
+  if(g->views->camera_count==2){if(!g->views->owned_views[1]||g->views->owned_views[1]->view_index<0)return ENODATA;second=(unsigned)g->views->owned_views[1]->view_index;}
+  int e=ssx3_native_game_view_layout_update(g->views,f->renderer,&g->world->parent.grid.sections,12,g->replay->state,second);if(e)return e;g->state_twelve.select_stage=4;}
+ if(g->state_twelve.select_stage==4){int done=0;if(!g->state_twelve.entry_stage&&g->state_twelve.sound->chartune.stage)return EBUSY;
+  int e=ssx3_sound_chartune_start(g->state_twelve.sound,&done);
+  if(g->state_twelve.sound->chartune.stage&&g->state_twelve.sound->chartune.method==1)g->state_twelve.entry_stage=1;
+  if(e){if(e!=EBUSY&&e!=EAGAIN)g->state_twelve.error=e;return e;}if(!done)return EBUSY;g->state_twelve.entry_stage=0;g->state_twelve.select_stage=5;}
+ if(g->state_twelve.select_stage==5){g->players->state_flag_8c=1;int e=ssx3_native_sound_context_release_player(g->state_twelve.sound);if(e)return e;
+  g->state_twelve.sound=NULL;g->state_twelve.select_stage=g->state_twelve.entry_stage=0;g->state_service.entry_incomplete=0;return 0;}
+ return EINVAL;
+}
+static int select_seven_result10(struct ssx3_native_gameplay_state *g)
+{
+ struct ssx3_game_services_owner *services=g->process->frontend->services;
+ struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
+ int e=ssx3_game_services_player_state_borrow(services,&characters,&data);if(e)return e;(void)characters;
+ struct ssx3_mode_award_words *award=NULL;e=ssx3_game_services_award_words_borrow(services,&award);if(e)return e;
+ if(!award||!award->initialized)return ENODATA;
+ if(data->results.leaderboard_rank[0]>=0||data->results.leaderboard_rank[1]>=0)return ENOTSUP;
+ int total=0;for(unsigned i=0;i<32;i++)for(unsigned j=0;j<10;j++)total+=(int8_t)g->process->rider_awards.counts[i][j];
+ if(total>0||award->amount)return ENOTSUP;
+ struct ssx3_game_mode_process *m=&g->process->game_mode;int32_t current,round,elapsed;uint8_t a,b;
+ e=ssx3_game_mode_hud_state(m,&current,&round,&a,&elapsed,&b);if(e)return e;
+ int32_t event=m->selection.event;if((event>=6&&event<=11)||event==0||event==4||event==5||current==3)return ENOTSUP;
+ if(m->selection.category<1||m->selection.category>3)return ENOTSUP;
+ return 0;
+}
+static int select_seven(struct ssx3_native_gameplay_state *g)
+{
+ if(!g||!g->process||!g->process->frontend||!g->views||!g->world||!g->replay||!g->players||!g->script_channels)return ENODATA;
+ struct ssx3_native_first_state_process *f=g->process->frontend;if(!f->renderer||!f->services)return ENODATA;
+ if(!g->state_seven.select_stage){
+  if(!g->state_service.current_present||(g->state_service.current!=5&&g->state_service.current!=12)||g->state_service.pending!=7||g->state_service.entry_incomplete)return ENOTSUP;
+  if(g->process->game_mode.selection.category!=4&&(g->replay->state==0||g->replay->state>=10)){
+   int e=select_seven_result10(g);if(e)return e;g->state_seven.result_kind=10;}
+  g->state_seven.select_stage=1;
+ }
+ if(g->state_seven.select_stage==1){if(g->state_service.current==5){int e=ssx3_gameplay_state_five_exit(g);if(e)return e;}
+  else g->players->state_flag_8c=0;g->state_seven.select_stage=2;}
+ if(g->state_seven.select_stage==2){g->state_service.previous=g->state_service.current;g->state_service.previous_present=1;
+  g->state_service.current=7;g->state_service.current_present=1;g->state_service.pending=g->state_service.pending_argument=0;
+  g->state_service.entry_incomplete=1;g->state_seven.active=1;g->state_seven.select_stage=3;}
+ if(g->state_seven.select_stage==3){unsigned second=0;
+  if(g->views->camera_count==2){if(!g->views->owned_views[1]||g->views->owned_views[1]->view_index<0)return ENODATA;second=(unsigned)g->views->owned_views[1]->view_index;}
+  int e=ssx3_native_game_view_layout_update(g->views,f->renderer,&g->world->parent.grid.sections,7,g->replay->state,second);if(e)return e;g->state_seven.select_stage=4;}
+ if(g->state_seven.select_stage==4){int present=0,e=ssx3_game_services_kind_access(f->services,0,&present);if(e)return e;g->state_seven.select_stage=5;}
+ if(g->state_seven.select_stage==5){if(!g->process->game_mode.selection.session){int present=0,e=ssx3_game_services_kind_access(f->services,1,&present);if(e)return e;g->state_seven.select_stage=51;}
+  else g->state_seven.select_stage=6;}
+ if(g->state_seven.select_stage==51){int32_t count=g->process->game_mode.selection.total;if(count<0||count>19)return ERANGE;
+  while(g->state_seven.index<(unsigned)count){int native=0;if(!ssx3_game_services_profile_set_enabled(f->services,g->state_seven.index,0,&native))return native?native:EIO;++g->state_seven.index;}
+  g->state_seven.select_stage=6;}
+ if(g->state_seven.select_stage==6){int e=ssx3_script_course_cancel_channel(g->script_channels,0);if(e)return e;g->state_seven.select_stage=7;}
+ if(g->state_seven.select_stage==7){g->state_seven.ready=0;
+  if(g->replay->state==0||g->replay->state>=10){int present=0,e=ssx3_game_services_kind_access(f->services,0,&present);if(e)return e;
+   if(g->process->game_mode.selection.category==4)g->process->hud.screen_selection=4;else {g->process->hud.screen_selection=0;g->state_seven.select_stage=71;}}
+  if(g->state_seven.select_stage==7)g->state_seven.select_stage=75;}
+ if(g->state_seven.select_stage==71){int present=0,e=ssx3_game_services_kind_access(f->services,8,&present);if(e)return e;g->state_seven.select_stage=72;}
+ if(g->state_seven.select_stage==72){int present=0,e=ssx3_game_services_kind_access(f->services,13,&present);if(e)return e;g->state_seven.select_stage=73;}
+ if(g->state_seven.select_stage==73){if(!g->replay->statistics_gate_60c&&g->replay->state!=9)g->replay->state=9;g->state_seven.select_stage=74;}
+ if(g->state_seven.select_stage==74){if(g->state_seven.result_kind!=10)return ENOTSUP;struct ssx3_ui_context *created=NULL;
+  int e=ssx3_gameplay_screen10_register_context(g,&created);if(e)return e;g->state_seven.select_stage=75;}
+ if(g->state_seven.select_stage==75){g->state_seven.result_kind=0;g->state_service.entry_incomplete=0;g->state_seven.select_stage=0;return 0;}
+ return EINVAL;
+}
+static int select_fifteen(struct ssx3_native_gameplay_state *g)
+{
+ if(!g||!g->process||!g->process->frontend||!g->views||!g->world||!g->replay||!g->process->frontend->renderer)return ENODATA;
+ if(!g->state_fifteen.select_stage){if(!g->state_service.current_present||g->state_service.pending!=15||g->state_service.entry_incomplete)return EINVAL;
+  int32_t current=g->state_service.current;if(current!=1&&current!=2&&current!=3&&current!=4&&current!=14)return ENOTSUP;
+  g->state_fifteen.select_stage=1;}
+ if(g->state_fifteen.select_stage==1){int e=0;int32_t current=g->state_service.current;
+  if(current==1)e=ssx3_gameplay_state_exit_one_for_target(g,15);
+  else if(current==2)e=ssx3_gameplay_state_exit_two(g);
+  else if(current==14)e=ssx3_gameplay_state_exit_fourteen(g);
+  if(e)return e;g->state_fifteen.select_stage=2;}
+ if(g->state_fifteen.select_stage==2){g->state_service.previous=g->state_service.current;g->state_service.previous_present=1;
+  g->state_service.current=15;g->state_service.current_present=1;g->state_service.pending=g->state_service.pending_argument=0;
+  g->state_service.entry_incomplete=1;g->state_fifteen.select_stage=3;}
+ if(g->state_fifteen.select_stage==3){unsigned second=0;if(g->views->camera_count==2){
+   if(!g->views->owned_views[1]||g->views->owned_views[1]->view_index<0)return ENODATA;second=(unsigned)g->views->owned_views[1]->view_index;}
+  int e=ssx3_native_game_view_layout_update(g->views,g->process->frontend->renderer,&g->world->parent.grid.sections,15,g->replay->state,second);
+  if(e)return e;g->state_fifteen.select_stage=4;}
+ if(g->state_fifteen.select_stage==4){int e=ssx3_gameplay_state_enter_fifteen(g);if(e)return e;
+  g->state_fifteen.select_stage=0;return 0;}
+ return EINVAL;
+}
+int ssx3_gameplay_state_step_course_transition(struct ssx3_native_gameplay_state *g)
+{
+ if(g&&((g->replay_restore_active||g->state_service.module_snapshot_active)||(g->replay_restore_damaged||g->state_service.module_snapshot_damaged)))return EBUSY;
+ if(g&&g->activation.stage)return EBUSY;
+ if(g&&g->pause_restart_inflight)return 0;
+ if(!g||!g->state_service.initialized||!g->process||!g->process->frontend||!g->course||!g->world||!g->replay)return EINVAL;
+ if(g->state_seven.select_stage)return select_seven(g);
+ if(g->state_twelve.select_stage)return select_twelve(g);
+ if(g->state_five.select_stage)return select_five(g);
+ if(g->state_fifteen.select_stage)return select_fifteen(g);
+ if(g->state_fourteen.select_stage)return select_fourteen(g);
+ if(g->state_service.state_six_stage)return select_six(g);
+ if(g->state_thirteen.stage){int done=0;return ssx3_gameplay_state_request_thirteen_immediate(g,&done);}
+ if(g->state_service.current_present&&g->state_service.current==13&&g->state_service.state_one_stage)return ssx3_gameplay_state_enter_one(g);
+ if(g->state_service.current_present&&g->state_service.current==13&&g->state_thirteen.active&&g->state_thirteen.phase<3){
+  if(!g->state_thirteen.update_stage){int present=0,e=ssx3_game_services_kind_existing(g->process->frontend->services,7,&present);if(e)return e;
+   if(!g->process->game_mode.replay_active&&g->state_service.state_block_214)return 0;}
+  return state_thirteen_update(g);}
+ if(g->state_service.current_present&&g->state_service.current==13&&g->state_thirteen.active&&g->state_thirteen.phase==3){
+  int present=0,e=0;if(!g->state_thirteen.update_stage){
+   e=ssx3_game_services_kind_existing(g->process->frontend->services,7,&present);if(e)return e;
+   if(!g->process->game_mode.replay_active&&g->state_service.state_block_214)return 0;
+   ++g->state_thirteen.ticks;g->state_thirteen.update_stage=9;}
+  if(g->state_thirteen.update_stage==9){e=ssx3_game_services_kind_access(g->process->frontend->services,0,&present);if(e)return e;if(!present)return ENODATA;g->state_thirteen.update_stage=1;}
+  if(g->state_thirteen.update_stage==1){e=ssx3_gameplay_state_request_deferred(g,1,3);if(e)return e;g->state_thirteen.update_stage=0;}
+  return ssx3_gameplay_state_enter_one(g);
+ }
+ if(g->state_service.state_four_stage>=100)return select_four_from_three(g);
+ if(g->state_three_update.stage){
+  int e=ssx3_gameplay_state_update_three(g);if(e||g->state_three_update.stage)return e;
+  if(g->state_service.pending==4)return select_four_from_three(g);
+  if(g->state_service.pending==6)return select_six(g);
+  if(g->state_service.pending==14)return select_fourteen(g);
+  if(g->state_service.pending==15)return select_fifteen(g);
+  return g->state_service.pending?ENOTSUP:0;
+ }
+ if(g->state_three.stage)return ssx3_gameplay_state_enter_three(g);
+ if(g->state_service.state_four_stage)return request_four_from_two(g,g->state_service.state_four_argument);
+ if(g->state_service.entry_incomplete&&g->state_service.current==10&&g->course_phase.state10_select_stage)return ssx3_gameplay_state_enter_ten(g);
+ if(g->state_service.state_one_stage)return ssx3_gameplay_state_enter_one(g);
+ if(g->state_service.current_present&&g->state_service.current==14&&g->state_fourteen.active){
+  int present=0,e=ssx3_game_services_kind_existing(g->process->frontend->services,7,&present);if(e)return e;
+  if(!g->process->game_mode.replay_active&&g->state_service.state_block_214)return 0;
+  e=ssx3_gameplay_state_update_fourteen(g);if(e)return e;
+  if(g->state_service.pending==4)return select_four_from_three(g);
+  if(g->state_service.pending==6)return select_six(g);
+  if(g->state_service.pending==14)return select_fourteen(g);
+  if(g->state_service.pending==15)return select_fifteen(g);
+  return g->state_service.pending?ENOTSUP:0;
+ }
+ if(g->state_service.current_present&&g->state_service.current==5&&g->state_five.active){
+  int present=0,e=ssx3_game_services_kind_existing(g->process->frontend->services,7,&present);if(e)return e;
+  if(!g->process->game_mode.replay_active&&g->state_service.state_block_214)return 0;
+  e=ssx3_gameplay_state_five_update(g);if(e)return e;
+  if(g->state_service.pending==12)return select_twelve(g);
+  if(g->state_service.pending==7)return select_seven(g);
+  return g->state_service.pending?ENOTSUP:0;
+ }
+ if(g->state_service.current_present&&g->state_service.current==12){
+  int present=0,e=ssx3_game_services_kind_existing(g->process->frontend->services,7,&present);if(e)return e;
+  if(!g->process->game_mode.replay_active&&g->state_service.state_block_214)return 0;
+  if(!g->script_channels)return ENODATA;int32_t state=0;e=ssx3_script_course_source_state(g->script_channels,0,&state);if(e)return e;
+  if((state==0||state==5)&&g->state_service.state_twelve_target){e=ssx3_gameplay_state_request_deferred(g,g->state_service.state_twelve_target,0);if(e)return e;}
+  if(g->state_service.pending==7)return select_seven(g);
+  return g->state_service.pending?ENOTSUP:0;
+ }
+ if(g->state_service.current_present&&g->state_service.current==7&&g->state_seven.active){
+  int present=0,e=ssx3_game_services_kind_existing(g->process->frontend->services,7,&present);if(e)return e;
+  if(!g->process->game_mode.replay_active&&g->state_service.state_block_214)return 0;
+  if(g->state_seven.ready){e=ssx3_gameplay_state_request_deferred(g,14,2);if(e)return e;}
+  if(g->state_service.pending==13){int done=0;return ssx3_gameplay_state_request_thirteen_immediate(g,&done);}
+  if(g->state_service.pending==14)return select_fourteen(g);
+  return g->state_service.pending?ENOTSUP:0;
+ }
+ if(g->state_service.current_present&&g->state_service.current==6){
+  if(g->state_service.pending!=10||g->state_service.entry_incomplete)return ENOTSUP;
+  int present=0,e=ssx3_game_services_kind_existing(g->process->frontend->services,7,&present);if(e)return e;
+  if(!g->process->game_mode.replay_active&&g->state_service.state_block_214)return 0;
+  return ssx3_gameplay_state_enter_ten(g);
+ }
+ if(g->state_service.current_present&&g->state_service.current==10){
+  if(g->state_service.pending==4&&!g->state_service.pending_argument){
+   int present=0,e=ssx3_game_services_kind_existing(g->process->frontend->services,7,&present);if(e)return e;
+   if(!g->process->game_mode.replay_active&&g->state_service.state_block_214)return 0;
+   e=ssx3_gameplay_state_update_ten(g);if(e)return e;
+   if(g->state_service.pending!=4||g->state_service.pending_argument)return ENOTSUP;
+   return select_four_from_three(g);
+  }
+  return ssx3_gameplay_state_enter_one(g);
+ }
+ if(g->state_service.current_present&&g->state_service.current==4&&g->state_service.pending==1&&g->state_service.pending_argument==1)return ssx3_gameplay_state_enter_one(g);
+ if(g->state_service.current_present&&g->state_service.current==4){
+  if(g->state_service.entry_incomplete||g->state_service.hud_closing)return EBUSY;
+  if(g->state_service.phase_present||g->state_service.phase_pending)return ENOTSUP;
+  int present=0,e=ssx3_game_services_kind_existing(g->process->frontend->services,7,&present);if(e)return e;
+  if(!g->process->game_mode.replay_active&&g->state_service.state_block_214)return 0;
+  if(g->state_service.pending==14)return select_fourteen(g);
+  if(g->state_service.pending==15)return select_fifteen(g);
+  if(g->state_service.pending==6)return select_six(g);
+  if(g->state_service.pending==5)return select_five(g);
+  return g->state_service.pending?ENOTSUP:0;
+ }
+ if(g->state_service.current_present&&g->state_service.current==1){
+  if(g->state_two.active)return ssx3_gameplay_state_enter_two(g);
+  if(g->state_service.entry_incomplete||g->state_service.hud_closing)return EBUSY;
+  if((g->state_service.pending&&g->state_service.pending!=2&&g->state_service.pending!=14&&g->state_service.pending!=15)||g->state_service.phase_present||g->state_service.phase_pending)return ENOTSUP;
+  int present=0,e=ssx3_game_services_kind_existing(g->process->frontend->services,7,&present);if(e)return e;
+  if(!g->process->game_mode.replay_active&&g->state_service.state_block_214)return 0;
+  e=ssx3_gameplay_state_update_one(g);if(e)return e;
+  if(g->state_service.pending==2)return ssx3_gameplay_state_enter_two(g);
+  if(g->state_service.pending==14)return select_fourteen(g);
+  if(g->state_service.pending==15)return select_fifteen(g);
+  return g->state_service.pending?ENOTSUP:0;
+ }
+ if(g->state_service.current_present&&g->state_service.current==2){
+  if(g->state_two.stage<25)return ssx3_gameplay_state_enter_two(g);
+  if(g->state_service.pending==13){int done=0;return ssx3_gameplay_state_request_thirteen_immediate(g,&done);}
+  int present=0,e=ssx3_game_services_kind_existing(g->process->frontend->services,7,&present);if(e)return e;
+  if(!g->process->game_mode.replay_active&&g->state_service.state_block_214)return 0;
+  e=ssx3_gameplay_state_update_two(g);if(e)return e;
+  if(g->state_service.pending==1)return ssx3_gameplay_state_enter_one(g);
+  if(g->state_service.pending==14)return select_fourteen(g);
+  if(g->state_service.pending==15)return select_fifteen(g);
+  if(g->state_service.pending==4)return request_four_from_two(g,g->state_service.pending_argument);
+  if(g->state_service.pending==6)return select_six(g);
+  if(g->state_service.pending==3)return ssx3_gameplay_state_enter_three(g);
+  return g->state_service.pending?ENOTSUP:0;
+ }
+ if(g->state_service.current_present&&g->state_service.current==3){
+  if(g->state_service.pending==13){int done=0;return ssx3_gameplay_state_request_thirteen_immediate(g,&done);}
+  if(g->state_service.entry_incomplete||g->state_service.hud_closing)return EBUSY;
+  if(g->state_service.phase_present||g->state_service.phase_pending)return ENOTSUP;
+  int present=0,e=ssx3_game_services_kind_existing(g->process->frontend->services,7,&present);if(e)return e;
+  if(!g->process->game_mode.replay_active&&g->state_service.state_block_214)return 0;
+  /* CACC4-CACD3 skip D4B50 precisely when state3 already has a pending target. */
+  if(!g->state_service.pending){e=ssx3_gameplay_state_update_three(g);if(e)return e;}
+  if(g->state_service.pending==1)return ssx3_gameplay_state_enter_one(g);
+  if(g->state_service.pending==14)return select_fourteen(g);
+  if(g->state_service.pending==15)return select_fifteen(g);
+  if(g->state_service.pending==4)return select_four_from_three(g);
+  if(g->state_service.pending==6)return select_six(g);
+  if(g->state_service.pending==5)return select_five(g);
+  return g->state_service.pending?ENOTSUP:0;
+ }
+ if(g->state_service.current_present&&g->state_service.current==15&&g->state_fifteen.active){
+  int present=0,e=ssx3_game_services_kind_existing(g->process->frontend->services,7,&present);if(e)return e;
+  if(!g->process->game_mode.replay_active&&g->state_service.state_block_214)return 0;
+  e=ssx3_gameplay_state_update_fifteen(g);if(e)return e;if(g->state_service.pending==1)return ssx3_gameplay_state_enter_one(g);return g->state_service.pending?ENOTSUP:0;
+ }
+ if(g->state_service.current_present&&g->state_service.current==11&&g->state_service.pending==14){
+  int present=0,e=ssx3_game_services_kind_existing(g->process->frontend->services,7,&present);if(e)return e;
+  if(!g->process->game_mode.replay_active&&g->state_service.state_block_214)return 0;
+  e=course_caller_update(g);if(e)return e;if(g->state_service.pending==14)return select_fourteen(g);return 0;
+ }
+ if(g->state_service.course_transition_stage||g->state_service.entry_incomplete||g->state_service.hud_closing)return EBUSY;
+ if((g->state_service.current_present&&g->state_service.current!=11)||(g->state_service.pending&&g->state_service.pending!=10))return ENOTSUP;
+ /* D5EF0 is an actual bare-return path when Course+1C4 is clear. Its
+  * view/stream/Player/script branches need their other native owners. */
+ int present=0,e=ssx3_game_services_kind_existing(g->process->frontend->services,7,&present);if(e)return e;
+ if(!g->process->game_mode.replay_active&&g->state_service.state_block_214)return 0;
+ if(g->state_service.current_present){
+  int caller_error=course_caller_update(g);if(caller_error)return caller_error;
+ }
+ if(g->state_service.phase_pending){
+  if(g->state_service.phase_pending!=10)return ENOTSUP;
+  e=ssx3_gameplay_state_enter_course_phase(g);if(e)return e;
+ }else if(g->state_service.phase_present&&g->course_phase.entry_stage!=6){
+  e=ssx3_gameplay_state_enter_course_phase(g);if(e)return e;
+ }
+ if(!g->state_service.phase_present)return 0;
+ if(g->state_service.phase!=10)return ENOTSUP;
+ e=ssx3_gameplay_course_phase_update(g,&g->course_phase);if(e)return e;
+ if(g->state_service.pending==10)return ssx3_gameplay_state_enter_ten(g);
+ return 0;
+}
+
+int ssx3_gameplay_state_scheduler_frame(struct ssx3_native_gameplay_state *g)
+{
+ if(!g||!g->constructed||!g->process||!g->process->frontend||!g->process->frontend->services||!g->state_service.initialized)return EINVAL;
+ if(g->module_stop_active||g->module_runtime_unpublished)return EBUSY;
+ if(!g->process->callbacks||!ssx3_process_callbacks_is_actor(g->process->callbacks))return EPERM;
+ if(!g->state_service.current_present&&!(g->state_service.pending==10&&(g->state_service.phase_present||g->state_service.phase_pending)))return ENOTSUP;
+ if(g->state_service.current_present&&g->state_service.current==4&&!g->state_service.pending&&!g->state_service.phase_present&&!g->state_service.phase_pending&&
+    !g->state_service.entry_incomplete&&!g->state_service.state_four_stage&&!g->state_service.course_transition_stage){
+  int present=0,e=ssx3_game_services_kind_existing(g->process->frontend->services,7,&present);if(e)return e;return 0;}
+
+ return ssx3_gameplay_state_step_course_transition(g);
+}
+
+int ssx3_gameplay_input_gate_ready(struct ssx3_native_gameplay_state *g,int *ready)
+{
+ if(!g||!g->constructed||!ready||!g->process||!g->process->callbacks)return EINVAL;
+ if(!ssx3_process_callbacks_is_actor(g->process->callbacks))return EPERM;
+ if(g->input_gate)return ENOTSUP;*ready=1;return 0;
+}
+int ssx3_gameplay_input_gate_consume(struct ssx3_native_gameplay_state *g,int *ready)
+{
+ if(!g||!g->constructed||!ready||!g->process||!g->process->callbacks)return EINVAL;
+ if(!ssx3_process_callbacks_is_actor(g->process->callbacks))return EPERM;
+ if(g->input_gate)return ENOTSUP;*ready=1;return 0;
+}
+
+int ssx3_gameplay_state_one_abort(struct ssx3_native_gameplay_state *g,int *completed)
+{
+ if(!g||!completed||!g->constructed||!g->process||!g->players||!g->process->callbacks)return EINVAL;*completed=0;
+ if(!ssx3_process_callbacks_is_actor(g->process->callbacks))return EPERM;
+ if(!g->state_service.state_one_source_owner&&!g->state_service.state_one_update_error)return EINVAL;
+ struct ssx3_native_script_runtime *r=g->script_channels;if(!r)return ENODATA;
+ int e=0;g->state_service.state_one_abort_call=1;
+ if(!g->state_service.state_one_abort_stage){g->state_service.state_one_abort_error=g->state_service.state_one_update_error;g->state_service.state_one_abort_stage=1;}
+ if(g->state_service.state_one_abort_stage==1){
+  if(g->state_service.state_one_preamble&&r->course.channels[0].pause_stage){
+   e=ssx3_script_course_pause(r,0,g->state_service.state_one_preamble==1,0);if(e)goto pending;
+  }g->state_service.state_one_abort_stage=2;
+ }
+ if(g->state_service.state_one_abort_stage==2){e=ssx3_player_manager_cancel_course_reset(g->players);
+  if(g->players->course_reset_stage)goto pending;if(e&&!g->state_service.state_one_abort_error)g->state_service.state_one_abort_error=e;
+  g->state_service.state_one_abort_stage=3;}
+ if(g->state_service.state_one_abort_stage==3){e=ssx3_player_manager_cancel_phase_construction(g->players);
+  if(g->players->phase_construct.kind||g->players->phase_rebuild_stage||g->players->phase_append_stage)goto pending;
+  if(e&&!g->state_service.state_one_abort_error)g->state_service.state_one_abort_error=e;g->state_service.state_one_abort_stage=4;}
+ if(g->state_service.state_one_abort_stage==4){if(g->players->phase_retire_kind){
+   g->state_service.state_one_retire_call=1;e=ssx3_player_manager_retire_computers_for_phase(g->players,(int)g->players->phase_retire_kind-1);g->state_service.state_one_retire_call=0;
+   if(g->players->phase_retire_kind)goto pending;if(e&&!g->state_service.state_one_abort_error)g->state_service.state_one_abort_error=e;}
+  g->state_service.state_one_abort_stage=5;}
+ while(g->state_service.state_one_abort_stage<=6){unsigned i=g->state_service.state_one_abort_stage-5;
+  if(g->state_service.state_one_touched&(1u<<i)){e=ssx3_script_course_cancel_channel(r,i);
+   if(e)goto pending;g->state_service.state_one_touched&=~(1u<<i);}
+  ++g->state_service.state_one_abort_stage;
+ }
+ if(g->state_service.state_one_phase_owned){e=ssx3_script_course_end_phase(r);if(e)goto pending;g->state_service.state_one_phase_owned=0;}
+ e=g->state_service.state_one_abort_error;g->state_service.state_one_abort_stage=0;g->state_service.state_one_abort_error=0;
+ g->state_service.state_one_update_error=0;g->state_service.state_one_update_stage=0;g->state_service.state_one_preamble=0;g->state_service.state_one_play_pending=0;
+ g->state_service.state_one_source_owner=0;g->state_service.state_one_abort_call=0;*completed=1;return e;
+pending:g->state_service.state_one_abort_call=0;return e?e:EBUSY;
+}
+
+int ssx3_gameplay_state_entry_abort(struct ssx3_native_gameplay_state *g,int *completed)
+{
+ if(!g||!completed||!g->process||!g->process->callbacks||!g->players||!g->actor_registry)return EINVAL;
+ *completed=0;if(!ssx3_process_callbacks_is_actor(g->process->callbacks))return EPERM;
+ if(!g->state_service.current_present||(g->state_service.current!=10&&g->state_service.current!=1))return ENOTSUP;
+ if(!g->state_service.entry_incomplete&&!g->state_service.state_one_stage)return EINVAL;
+ if(g->state_two.active||g->state_three.stage||g->state_three_update.stage||g->state_service.state_four_stage||
+    g->state_service.state_one_source_owner||g->state_service.state_one_update_stage||g->state_service.state_one_update_error||
+    g->state_service.course_transition_stage||g->state_service.course_entry_stage||g->state_service.course_caller_stage)return EBUSY;
+ g->module_stop_active=1;int e=0,first=g->course_phase.state10_entry_error;
+ e=ssx3_player_manager_cancel_course_reset(g->players);if(g->players->course_reset_stage)return e?e:EBUSY;
+ if(e&&!first)first=e;
+ e=ssx3_player_manager_cancel_phase_construction(g->players);
+ if(g->players->phase_construct.kind||g->players->phase_rebuild_stage||g->players->phase_append_stage)return e?e:EBUSY;
+ if(e&&!first)first=e;
+ if(g->players->phase_retire_kind){e=ssx3_player_manager_retire_computers_for_phase(g->players,(int)g->players->phase_retire_kind-1);
+  if(g->players->phase_retire_kind)return e?e:EBUSY;if(e&&!first)first=e;}
+ if(g->state_service.state_one_script){if(g->state_service.state_one_script_touched){
+   e=ssx3_script_course_cancel_channel(g->state_service.state_one_script,0);if(e){if(e!=EBUSY&&e!=EAGAIN&&!g->pause_frame.abort_error)g->pause_frame.abort_error=e;return e;}g->state_service.state_one_script_touched=0;}
+  e=state_one_script_release(g);if(e)return e;}
+ struct ssx3_gameplay_course_phase *phase=&g->course_phase;
+ struct ssx3_native_script_runtime *runtime=phase->script;
+ struct ssx3_wscript_process *script=g->actor_registry->script_loan;if(!script)return ENODATA;
+ if(runtime&&script->course_reset_error&&script->course_reset_stage&&script->course_reset_stage!=6){
+  for(unsigned i=0;i<4;i++){
+   unsigned pairs=script->paired_scope_borrowers;e=ssx3_script_course_cancel_channel(runtime,i);
+   if(e&&e==script->course_reset_error&&pairs&&!script->paired_scope_borrowers){
+    if(!first)first=e;
+    e=ssx3_script_course_cancel_channel(runtime,i);
+   }
+   if(e)return e;
+  }
+ }
+ if(runtime){
+  for(unsigned i=0;i<2;i++)if(phase->state10_script_touched&(1u<<i)){
+   e=ssx3_script_course_cancel_channel(runtime,i);if(e)return e;phase->state10_script_touched&=~(1u<<i);
+  }
+  if(phase->state10_script_phase_owned){e=ssx3_script_course_end_phase(runtime);if(e)return e;phase->state10_script_phase_owned=0;}
+  phase->state10_script_play_pending=0;
+ }
+ if(script->course_reset_stage&&script->course_reset_stage!=6){
+  e=ssx3_wscript_course_initialize_abort(script);if(script->course_reset_stage)return e?e:EBUSY;if(e&&!first)first=e;
+ }
+ g->state_service.state_one_stage=0;g->state_service.entry_incomplete=0;
+ *completed=1;return first;
+}

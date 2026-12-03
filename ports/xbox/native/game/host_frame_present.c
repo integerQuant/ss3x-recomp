@@ -1,0 +1,918 @@
+#include "host_frame_present.h"
+#include <SDL.h>
+#include <SDL_vulkan.h>
+#include "gpu_vulkan_present.h"
+#include "native_render_frame_version.h"
+#include "native_render_frame_replay.h"
+#include <pthread.h>
+#include <stdatomic.h>
+#include <stdlib.h>
+#include <string.h>
+struct device {SDL_Window *window;ssx3_vk_present *vulkan;uint32_t id;uint64_t diagnostic_epoch;};
+struct frame {
+    struct ssx3_native_render_frame_version *render_version;
+    ssx3_gpu_gl_surface *source;
+    ssx3_host_graphics_service *service;
+    ssx3_graphics_job_ticket job_ticket;
+    struct ssx3_graphics_service_readback job;
+    struct ssx3_gpu_present_loan *image;
+    unsigned char *job_rgba;size_t job_bytes;unsigned job_copied;
+    struct ssx3_gpu_gl_view transfer;
+    struct ssx3_gpu_gl_draw_view draw;
+    struct ssx3_gpu_gl_sequence_view sequence;
+    struct ssx3_gpu_gl_draw_record records[8];
+    ssx3_frame_clock_frame clock,display_clock;
+    struct ssx3_frame_present_receipt receipt,*slot;
+    unsigned char *rgba,*staged,*gamma_rgba;size_t staged_bytes,gamma_bytes;
+    unsigned acknowledged,abandoned,present_accepted;
+};
+struct reader {struct ssx3_frame_present_view *slot;struct ssx3_frame_present_view exact;};
+struct ssx3_host_frame_present {
+    ssx3_host_frame_present **owner;
+    pthread_mutex_t lock;pthread_t thread;
+    struct ssx3_frame_present_options options;
+    struct device *device,*next_device;
+    struct ssx3_vk_context shared;
+    ssx3_host_frame_clock *clock,*display_clock;
+    ssx3_frame_clock_frame display_receipt;
+    struct ssx3_native_render_frame_replay *display_replay;
+    struct ssx3_vk_runtime_pipeline_cache *display_pipeline_cache;
+    struct ssx3_vk_image *display_image;
+    unsigned display_phase,gamma_pending,gamma_applied,gamma_committed,gamma_stopped;
+    enum ssx3_frame_present_code gamma_stop_code;struct ssx3_frame_present_error gamma_stop_error;
+    unsigned char pending_gamma[768];
+    unsigned char *gamma_pending_rgba,*gamma_pending_readback;size_t gamma_pending_bytes;
+    struct frame *current,*candidate;
+    struct ssx3_native_render_frame_version *retired_version;
+    struct reader readers[16];
+    struct ssx3_frame_present_error error;
+    struct ssx3_vk_present_terminal terminal;
+    uint64_t generation,publication,next_lease,discarded;
+    unsigned video,paused,closing;
+    unsigned char gamma_bytes768[768];
+    struct ssx3_frame_gamma_receipt gamma_exact,*gamma_slot;
+    uint64_t gamma_generation,gamma_lease;uint32_t gamma_window_id;unsigned gamma_runtime_active;
+};
+static atomic_uint_fast64_t generations=1;
+static enum ssx3_frame_present_code fail(ssx3_host_frame_present *p,enum ssx3_frame_present_code code,enum ssx3_frame_present_stage stage){
+    struct ssx3_vk_error first=p->error.native_error;
+    memset(&p->error,0,sizeof p->error);p->error.code=code;p->error.stage=stage;
+    p->error.native_error=first;
+    p->error.terminal=p->terminal;
+    if(code==SSX3_FRAME_PRESENT_SDL)SDL_strlcpy(p->error.sdk_error,SDL_GetError(),sizeof p->error.sdk_error);
+    return code;
+}
+static enum ssx3_frame_present_code enter(ssx3_host_frame_present *p){
+    if(!p)return SSX3_FRAME_PRESENT_ARGUMENT;
+    if(!pthread_equal(pthread_self(),p->thread))return SSX3_FRAME_PRESENT_THREAD;
+    return pthread_mutex_trylock(&p->lock)?SSX3_FRAME_PRESENT_BUSY:SSX3_FRAME_PRESENT_OK;
+}
+static enum ssx3_frame_present_code leave(ssx3_host_frame_present *p,enum ssx3_frame_present_code c){pthread_mutex_unlock(&p->lock);return c;}
+static unsigned readers(ssx3_host_frame_present *p){unsigned n=0;for(unsigned i=0;i<16;i++)n+=p->readers[i].slot!=NULL;return n;}
+static int overlap(const void *a,size_t n,const void *b,size_t m){return m&&(uintptr_t)a<(uintptr_t)b+m&&(uintptr_t)b<(uintptr_t)a+n;}
+static int frame_destination(const struct frame *f,const void *out,size_t n){
+    if(!f)return 1;
+    return !overlap(out,n,f->gamma_rgba,f->gamma_bytes)&&!overlap(out,n,f->job_rgba,f->job_bytes)&&!overlap(out,n,f->staged,f->staged_bytes)&&!overlap(out,n,f,sizeof *f)&&!overlap(out,n,f->slot,f->slot?sizeof *f->slot:0)&&
+        !overlap(out,n,f->rgba,(size_t)f->receipt.width*f->receipt.height*4)&&
+        !overlap(out,n,f->transfer.rgba,f->transfer.bytes)&&!overlap(out,n,f->draw.rgba,f->draw.rgba_bytes)&&
+        !overlap(out,n,f->draw.depth,f->draw.depth_bytes)&&
+        !overlap(out,n,f->sequence.rgba,f->sequence.rgba_bytes)&&!overlap(out,n,f->sequence.depth,f->sequence.depth_bytes)&&
+        !overlap(out,n,f->sequence.records,(size_t)f->sequence.draw_count*sizeof *f->sequence.records);
+}
+static int destination(ssx3_host_frame_present *p,const void *out,size_t n){
+    if(!out||n>UINTPTR_MAX-(uintptr_t)out||overlap(out,n,p,sizeof *p)||overlap(out,n,p->owner,sizeof *p->owner)||
+        overlap(out,n,p->device,p->device?sizeof *p->device:0)||overlap(out,n,p->next_device,p->next_device?sizeof *p->next_device:0)||
+        !frame_destination(p->current,out,n)||!frame_destination(p->candidate,out,n)||
+        (p->gamma_slot&&overlap(out,n,p->gamma_slot,sizeof *p->gamma_slot)))return 0;
+    for(unsigned i=0;i<16;i++)if(p->readers[i].slot&&overlap(out,n,p->readers[i].slot,sizeof *p->readers[i].slot))return 0;
+    return 1;
+}
+/* Explicit native fit grid, not a claim about console/SDL filter rules.
+ * Valid axes <=2048 bound every uint64 product below 2^24. A zero minor
+ * viewport is unsupported; never silently stretch/clamp a missing axis. */
+static int fit_viewport(const struct ssx3_frame_present_options *o,uint32_t w,uint32_t h,
+ uint32_t *x,uint32_t *y,uint32_t *vw,uint32_t *vh){
+    if(!o->source_width||!o->source_height||o->source_width>2048||o->source_height>2048)return 0;
+    if((uint64_t)w*o->source_height<=(uint64_t)h*o->source_width){
+        *vw=w;*vh=(uint32_t)((uint64_t)w*o->source_height/o->source_width);
+    }else{*vh=h;*vw=(uint32_t)((uint64_t)h*o->source_width/o->source_height);}
+    if(!*vw||!*vh)return 0;
+    *x=(w-*vw)/2;*y=(h-*vh)/2;return 1;
+}
+static int size_ok(const struct ssx3_frame_present_options *o,uint32_t w,uint32_t h){
+    if(!(w&&h&&w<=2048&&h<=2048&&(size_t)w*h*4<=o->maximum_readback_bytes))return 0;
+    if(o->flags&SSX3_FRAME_PRESENT_FIT_NEAREST_OPAQUE){
+        uint32_t x,y,vw,vh;
+        if((size_t)w*h*4>o->maximum_staging_bytes||!fit_viewport(o,w,h,&x,&y,&vw,&vh))return 0;
+    }
+    return 1;
+}
+static int live(const struct device *d){return d&&d->window&&d->vulkan&&SDL_GetWindowFromID(d->id)==d->window;}
+static enum ssx3_frame_present_stage vk_stage(enum ssx3_vk_present_stage stage){
+ switch(stage){case SSX3_VK_PRESENT_OPEN:case SSX3_VK_PRESENT_ACQUIRE:return SSX3_FRAME_PRESENT_CREATE;
+ case SSX3_VK_PRESENT_UPLOAD:return SSX3_FRAME_PRESENT_UPLOAD;case SSX3_VK_PRESENT_READBACK:return SSX3_FRAME_PRESENT_READBACK;
+ case SSX3_VK_PRESENT_RELEASE:case SSX3_VK_PRESENT_RETIRE:return SSX3_FRAME_PRESENT_RELEASE;default:return SSX3_FRAME_PRESENT_COPY;}}
+static void sync_terminal(ssx3_host_frame_present *p,struct device *d){
+ if(!d||!d->vulkan)return;
+ const struct ssx3_vk_present_terminal *t=ssx3_vk_present_terminal(d->vulkan);
+ if(t&&t->kind!=SSX3_VK_PRESENT_TERMINAL_NONE){
+  if(p->terminal.kind==SSX3_VK_PRESENT_TERMINAL_NONE||
+   (p->terminal.kind!=SSX3_VK_PRESENT_TERMINAL_DEVICE_LOST&&t->kind==SSX3_VK_PRESENT_TERMINAL_DEVICE_LOST))p->terminal=*t;
+  p->closing=1;
+ }
+ const struct ssx3_vk_error *e=ssx3_vk_present_error(d->vulkan);
+ if(e&&e->status&&!p->error.native_error.status)p->error.native_error=*e;
+ const struct ssx3_vk_error *cleanup=ssx3_vk_present_cleanup_error(d->vulkan);
+ p->error.has_cleanup_error=cleanup!=NULL;memset(&p->error.cleanup_error,0,sizeof p->error.cleanup_error);
+ if(cleanup)p->error.cleanup_error=*cleanup;
+ p->error.terminal=p->terminal;
+}
+static enum ssx3_frame_present_code vk_error(ssx3_host_frame_present *p,struct device *d,enum ssx3_vk_status s,enum ssx3_frame_present_stage stage){
+ enum ssx3_frame_present_code c=s==SSX3_VK_PIXELS?SSX3_FRAME_PRESENT_PIXELS:SSX3_FRAME_PRESENT_VULKAN;
+ fail(p,c,stage);const struct ssx3_vk_error *e=d?ssx3_vk_present_error(d->vulkan):NULL;
+ if(e&&!p->error.native_error.status)p->error.native_error=*e;
+ else if(!e&&!p->error.native_error.status)p->error.native_error.status=s;
+ const struct ssx3_vk_error *cleanup=d?ssx3_vk_present_cleanup_error(d->vulkan):NULL;
+ if(cleanup){p->error.cleanup_error=*cleanup;p->error.has_cleanup_error=1;}
+ sync_terminal(p,d);return c;}
+static enum ssx3_frame_present_code dispose_device(ssx3_host_frame_present *p,struct device *d){
+ if(!d||!d->vulkan)return SSX3_FRAME_PRESENT_OK;
+ enum ssx3_vk_present_disposal_kind kind=SSX3_VK_PRESENT_DISPOSAL_NONE;
+ enum ssx3_vk_status v=ssx3_vk_present_dispose(d->vulkan,&kind);
+ sync_terminal(p,d);
+ if(v==SSX3_VK_TIMEOUT)return SSX3_FRAME_PRESENT_BUSY;
+ if(v)return vk_error(p,d,v,SSX3_FRAME_PRESENT_RELEASE);
+ if(kind==SSX3_VK_PRESENT_DISPOSAL_NONE)return fail(p,SSX3_FRAME_PRESENT_STATE,SSX3_FRAME_PRESENT_RELEASE);
+ return SSX3_FRAME_PRESENT_OK;
+}
+static enum ssx3_frame_present_code drop(ssx3_host_frame_present *p,struct device **slot){
+ struct device *d=*slot;if(!d)return SSX3_FRAME_PRESENT_OK;
+ if(d->vulkan){
+  enum ssx3_frame_present_code c=dispose_device(p,d);if(c)return c;
+  /* Snapshot terminal before positive helper close can free it. Qualified
+   * disposal leaves no native-result work in the idempotent close prefix. */
+  enum ssx3_vk_status v=ssx3_vk_present_close(&d->vulkan);if(v)return vk_error(p,d,v,SSX3_FRAME_PRESENT_RELEASE);
+ }
+ if(d->window&&SDL_GetWindowFromID(d->id)==d->window)SDL_DestroyWindow(d->window);
+ free(d);*slot=NULL;return SSX3_FRAME_PRESENT_OK;
+}
+static enum ssx3_frame_present_code make_device(ssx3_host_frame_present *p,uint32_t w,uint32_t h,struct device **slot){
+ if(*slot)return fail(p,SSX3_FRAME_PRESENT_BUSY,SSX3_FRAME_PRESENT_CREATE);
+ struct device *d=calloc(1,sizeof *d);if(!d)return fail(p,SSX3_FRAME_PRESENT_RESOURCES,SSX3_FRAME_PRESENT_CREATE);*slot=d;
+ const char *driver=SDL_GetCurrentVideoDriver();
+ if(!driver||(strcmp(driver,"x11")&&strcmp(driver,"wayland")))return fail(p,SSX3_FRAME_PRESENT_DISPLAY,SSX3_FRAME_PRESENT_CREATE);
+ memset(&p->error.native_error,0,sizeof p->error.native_error);
+ d->window=SDL_CreateWindow("Native Vulkan paced output",SDL_WINDOWPOS_UNDEFINED,SDL_WINDOWPOS_UNDEFINED,(int)w,(int)h,
+  SDL_WINDOW_VULKAN|(p->options.flags&SSX3_FRAME_PRESENT_WINDOWED?SDL_WINDOW_SHOWN|SDL_WINDOW_RESIZABLE:SDL_WINDOW_HIDDEN));
+ if(!d->window)return fail(p,SSX3_FRAME_PRESENT_SDL,SSX3_FRAME_PRESENT_CREATE);
+ d->id=SDL_GetWindowID(d->window);int x=0,y=0;SDL_GetWindowSize(d->window,&x,&y);
+ if(!d->id||x!=(int)w||y!=(int)h)return fail(p,SSX3_FRAME_PRESENT_DISPLAY,SSX3_FRAME_PRESENT_CREATE);
+ if(p->options.flags&SSX3_FRAME_PRESENT_WINDOWED){Uint32 f=SDL_GetWindowFlags(d->window);
+  if(!(f&SDL_WINDOW_SHOWN)||(f&SDL_WINDOW_HIDDEN)||!(f&SDL_WINDOW_RESIZABLE))return fail(p,SSX3_FRAME_PRESENT_DISPLAY,SSX3_FRAME_PRESENT_CREATE);}
+ enum ssx3_vk_status s=ssx3_vk_present_open(&d->vulkan,&p->shared,d->window,w,h);
+ sync_terminal(p,d);
+ return s?vk_error(p,d,s,SSX3_FRAME_PRESENT_CREATE):SSX3_FRAME_PRESENT_OK;
+}
+static enum ssx3_frame_present_code source_error(ssx3_host_frame_present *p,enum ssx3_gpu_gl_status status,enum ssx3_frame_present_stage stage){
+    fail(p,SSX3_FRAME_PRESENT_SOURCE,stage);p->error.source=status;return p->error.code;
+}
+static enum ssx3_frame_present_code job_error(ssx3_host_frame_present *p,
+ struct ssx3_graphics_service_outcome status,enum ssx3_frame_present_stage stage){
+    fail(p,SSX3_FRAME_PRESENT_SOURCE,stage);p->error.job=status;return p->error.code;
+}
+static enum ssx3_frame_present_code clock_error(ssx3_host_frame_present *p,ssx3_frame_clock_outcome status,enum ssx3_frame_present_stage stage){
+    fail(p,status.code==SSX3_FRAME_CLOCK_BUSY?SSX3_FRAME_PRESENT_BUSY:SSX3_FRAME_PRESENT_CLOCK,stage);p->error.clock=status;return p->error.code;
+}
+static enum ssx3_frame_present_code release_source(ssx3_host_frame_present *p,struct frame *f){
+    if(f->image){struct ssx3_graphics_service_outcome j=ssx3_host_graphics_service_present_release(f->service,&f->job_ticket);if(j.code)return job_error(p,j,SSX3_FRAME_PRESENT_RELEASE);f->image=NULL;f->service=NULL;}
+    if(f->job.lease_generation){
+        struct ssx3_graphics_service_outcome j=ssx3_host_graphics_service_readback_release(f->service,&f->job);
+        if(j.code)return job_error(p,j,SSX3_FRAME_PRESENT_RELEASE);
+        f->service=NULL;
+    }
+    enum ssx3_gpu_gl_status s=SSX3_GPU_GL_OK;
+    if(f->sequence.lease_id)s=ssx3_gpu_gl_surface_release_sequence(f->source,&f->sequence);
+    else if(f->draw.lease_id)s=ssx3_gpu_gl_surface_release_vertices(f->source,&f->draw);
+    else if(f->transfer.lease_id)s=ssx3_gpu_gl_surface_release(f->source,&f->transfer);
+    if(s)return source_error(p,s,SSX3_FRAME_PRESENT_RELEASE);
+    f->source=NULL;return SSX3_FRAME_PRESENT_OK;
+}
+/* Each positive lower release clears only its own exact slot. A refusal leaves
+ * this heap frame reachable and retryable, including a remaining clock ticket. */
+static enum ssx3_frame_present_code settle(ssx3_host_frame_present *p,struct frame *f,unsigned abandoning){
+    enum ssx3_frame_present_code c;
+    if(abandoning){c=dispose_device(p,p->device);if(c)return c;}
+    else {
+        if(p->terminal.kind!=SSX3_VK_PRESENT_TERMINAL_NONE)return fail(p,SSX3_FRAME_PRESENT_VULKAN,SSX3_FRAME_PRESENT_ACK);
+        if(p->device&&p->device->vulkan){enum ssx3_vk_status v=ssx3_vk_present_settle(p->device->vulkan);
+            sync_terminal(p,p->device);if(v)return vk_error(p,p->device,v,SSX3_FRAME_PRESENT_RELEASE);}
+    }
+    c=release_source(p,f);if(c)return c;
+    if(f->display_clock.receipt_id){ssx3_frame_clock_outcome v=ssx3_host_frame_clock_acknowledge(p->display_clock,&f->display_clock);
+        if(v.code)return clock_error(p,v,SSX3_FRAME_PRESENT_ACK);}
+    /* Same real pacing-ticket consumption; abandoning is not a frame ACK.
+     * Lower successes clear only their own slots, so retry releases once. */
+    if(f->clock.receipt_id){ssx3_frame_clock_outcome v=ssx3_host_frame_clock_acknowledge(p->clock,&f->clock);
+        if(v.code)return clock_error(p,v,SSX3_FRAME_PRESENT_ACK);}
+    return SSX3_FRAME_PRESENT_OK;
+}
+static void free_frame(struct frame **slot){if(*slot){if((*slot)->gamma_rgba)free((*slot)->gamma_rgba);if((*slot)->staged)free((*slot)->staged);free((*slot)->job_rgba);free((*slot)->rgba);free(*slot);*slot=NULL;}}
+static enum ssx3_frame_present_code replay_error(ssx3_host_frame_present *p,enum ssx3_vk_status v,enum ssx3_frame_present_stage stage){
+ if(v==SSX3_VK_BUSY||v==SSX3_VK_TIMEOUT)return SSX3_FRAME_PRESENT_BUSY;
+ enum ssx3_frame_present_code c=fail(p,SSX3_FRAME_PRESENT_VULKAN,stage);
+ if(!p->error.native_error.status){if(p->shared.error.status)p->error.native_error=p->shared.error;else p->error.native_error.status=v;}
+ return c;
+}
+static enum ssx3_frame_present_code replay_execution_error(ssx3_host_frame_present *p,enum ssx3_vk_status v){
+ if(v==SSX3_VK_BUSY&&ssx3_native_render_frame_replay_failed(p->display_replay)){
+  enum ssx3_frame_present_code c=fail(p,SSX3_FRAME_PRESENT_VULKAN,SSX3_FRAME_PRESENT_COPY);
+  if(!p->error.native_error.status){if(p->shared.error.status)p->error.native_error=p->shared.error;else p->error.native_error.status=v;}
+  return c;
+ }
+ return replay_error(p,v,SSX3_FRAME_PRESENT_COPY);
+}
+static enum ssx3_frame_present_code retire_display(ssx3_host_frame_present *p,unsigned final){
+ if(p->display_phase&&!final)return SSX3_FRAME_PRESENT_BUSY;
+ if((p->display_phase==3||p->display_phase==5)&&p->device&&p->device->vulkan){
+  enum ssx3_vk_status v=ssx3_vk_present_settle(p->device->vulkan);
+  if(v){sync_terminal(p,p->device);if(p->terminal.kind!=SSX3_VK_PRESENT_TERMINAL_NONE){enum ssx3_frame_present_code c=dispose_device(p,p->device);if(c)return c;}
+   else return (v==SSX3_VK_BUSY||v==SSX3_VK_TIMEOUT)?SSX3_FRAME_PRESENT_BUSY:vk_error(p,p->device,v,SSX3_FRAME_PRESENT_RELEASE); }
+ }
+ free(p->gamma_pending_rgba);free(p->gamma_pending_readback);p->gamma_pending_rgba=p->gamma_pending_readback=NULL;p->gamma_pending_bytes=0;
+ if(p->display_image){ssx3_native_render_frame_replay_output_release(p->display_replay,p->display_image);p->display_image=NULL;}
+ if(p->display_replay){enum ssx3_vk_status v=ssx3_native_render_frame_replay_close(&p->display_replay);if(v)return replay_error(p,v,SSX3_FRAME_PRESENT_RELEASE);}
+ if(p->display_receipt.receipt_id){ssx3_frame_clock_outcome t=ssx3_host_frame_clock_acknowledge(p->display_clock,&p->display_receipt);if(t.code)return clock_error(p,t,SSX3_FRAME_PRESENT_ACK);}
+ p->display_phase=0;return SSX3_FRAME_PRESENT_OK;
+}
+static enum ssx3_frame_present_code retire_version(ssx3_host_frame_present *p,struct ssx3_native_render_frame_version **slot){
+ if(!*slot)return SSX3_FRAME_PRESENT_OK;enum ssx3_vk_status s=ssx3_native_render_frame_version_close(slot);
+ return s?vk_error(p,p->device,s,SSX3_FRAME_PRESENT_RELEASE):SSX3_FRAME_PRESENT_OK;
+}
+enum ssx3_frame_present_code ssx3_host_frame_present_create(ssx3_host_frame_present **out,
+ const struct ssx3_frame_present_options *o,struct ssx3_frame_present_error *error){
+    if(!out||*out||!o)return SSX3_FRAME_PRESENT_ARGUMENT;
+    if(o->version!=SSX3_FRAME_PRESENT_VULKAN_V1||(o->flags&~(SSX3_FRAME_PRESENT_WINDOWED|SSX3_FRAME_PRESENT_FIT_NEAREST_OPAQUE))||
+        ((o->flags&SSX3_FRAME_PRESENT_FIT_NEAREST_OPAQUE)&&!(o->flags&SSX3_FRAME_PRESENT_WINDOWED)))return SSX3_FRAME_PRESENT_PROFILE;
+    if(o->flags&SSX3_FRAME_PRESENT_FIT_NEAREST_OPAQUE){
+        if(!o->source_width||!o->source_height||o->source_width>2048||o->source_height>2048||
+            !o->maximum_source_bytes||o->maximum_source_bytes>16u*1024u*1024u||
+            (size_t)o->source_width*o->source_height*4>o->maximum_source_bytes||
+            !o->maximum_staging_bytes||o->maximum_staging_bytes>16u*1024u*1024u)return SSX3_FRAME_PRESENT_LIMIT;
+    }else if(o->source_width||o->source_height||o->maximum_source_bytes||o->maximum_staging_bytes)return SSX3_FRAME_PRESENT_PROFILE;
+    if(!o->maximum_readback_bytes||o->maximum_readback_bytes>16u*1024u*1024u||!size_ok(o,o->width,o->height))return SSX3_FRAME_PRESENT_LIMIT;
+    ssx3_host_frame_present *p=calloc(1,sizeof *p);if(!p)return SSX3_FRAME_PRESENT_RESOURCES;
+    uint_fast64_t gen=atomic_load(&generations);
+    do{if(gen==UINT64_MAX){free(p);return SSX3_FRAME_PRESENT_LIMIT;}}while(!atomic_compare_exchange_weak(&generations,&gen,gen+1));
+    if(pthread_mutex_init(&p->lock,NULL)){free(p);return SSX3_FRAME_PRESENT_RESOURCES;}
+    p->owner=out;p->thread=pthread_self();p->options=*o;p->generation=gen;p->next_lease=1;*out=p;
+    ssx3_frame_clock_outcome clock=ssx3_host_frame_clock_create(&p->clock,&o->pacing);
+    enum ssx3_frame_present_code c=SSX3_FRAME_PRESENT_OK;
+    if(clock.code)c=clock_error(p,clock,SSX3_FRAME_PRESENT_CREATE);
+    else if(SDL_InitSubSystem(SDL_INIT_VIDEO))c=fail(p,SSX3_FRAME_PRESENT_SDL,SSX3_FRAME_PRESENT_CREATE);
+    else{p->video=1;c=make_device(p,o->width,o->height,&p->device);}
+    if(c)p->closing=1;
+    if(error)*error=p->error;
+    return c;
+}
+static enum ssx3_frame_present_code stage_fit(ssx3_host_frame_present *p,struct frame *f,const unsigned char *source){
+    if(f->staged)return SSX3_FRAME_PRESENT_OK;
+    const struct ssx3_frame_present_options *o=&p->options;uint32_t x,y,vw,vh;
+    if(!fit_viewport(o,o->width,o->height,&x,&y,&vw,&vh))return fail(p,SSX3_FRAME_PRESENT_LIMIT,SSX3_FRAME_PRESENT_UPLOAD);
+    size_t bytes=(size_t)o->width*o->height*4;
+    if(bytes>o->maximum_staging_bytes)return fail(p,SSX3_FRAME_PRESENT_LIMIT,SSX3_FRAME_PRESENT_UPLOAD);
+    f->staged=malloc(bytes);if(!f->staged)return fail(p,SSX3_FRAME_PRESENT_RESOURCES,SSX3_FRAME_PRESENT_UPLOAD);
+    f->staged_bytes=bytes;
+    for(size_t i=0;i<bytes;i+=4){memset(f->staged+i,0,3);f->staged[i+3]=255;}
+    for(uint32_t dy=0;dy<vh;dy++){
+        uint32_t sy=(uint32_t)(((2*(uint64_t)dy+1)*o->source_height)/(2*(uint64_t)vh));
+        for(uint32_t dx=0;dx<vw;dx++){
+            uint32_t sx=(uint32_t)(((2*(uint64_t)dx+1)*o->source_width)/(2*(uint64_t)vw));
+            size_t src=((size_t)sy*o->source_width+sx)*4,dst=((size_t)(y+dy)*o->width+x+dx)*4;
+            memcpy(f->staged+dst,source+src,3); /* Explicit opaque native output, not blending. */
+        }
+    }
+    f->receipt.output_policy=f->receipt.alpha_policy=1;f->receipt.source_width=o->source_width;f->receipt.source_height=o->source_height;
+    f->receipt.viewport_x=x;f->receipt.viewport_y=y;f->receipt.viewport_width=vw;f->receipt.viewport_height=vh;
+    return SSX3_FRAME_PRESENT_OK;
+}
+/* Shared exact CPU operation, applied only to bounded private output stage. */
+static void gamma_transform(const unsigned char table[768],const unsigned char *source,
+ unsigned char *output,size_t bytes){
+    for(size_t i=0;i<bytes;i+=4){
+        output[i]=table[source[i]];
+        output[i+1]=table[256u+source[i+1]];
+        output[i+2]=table[512u+source[i+2]];
+        output[i+3]=source[i+3];
+    }
+}
+static enum ssx3_frame_present_code attempt_image(ssx3_host_frame_present *p){
+ struct frame *f=p->candidate;
+ if(f->receipt.attempts==UINT32_MAX)return fail(p,SSX3_FRAME_PRESENT_LIMIT,SSX3_FRAME_PRESENT_NONE);
+ f->receipt.attempts++;
+ if(!f->image){struct ssx3_graphics_service_outcome j=ssx3_host_graphics_service_present_image(f->service,&f->job_ticket,&f->image);if(j.code)return job_error(p,j,SSX3_FRAME_PRESENT_RETAIN);}
+ uint32_t x=0,y=0,w=p->options.width,h=p->options.height;
+ if(p->options.flags&SSX3_FRAME_PRESENT_FIT_NEAREST_OPAQUE){
+  if(f->image->width!=p->options.source_width||f->image->height!=p->options.source_height||!fit_viewport(&p->options,w,h,&x,&y,&w,&h))return source_error(p,SSX3_GPU_GL_PROFILE,SSX3_FRAME_PRESENT_RETAIN);
+ }else if(f->image->width!=w||f->image->height!=h)return source_error(p,SSX3_GPU_GL_PROFILE,SSX3_FRAME_PRESENT_RETAIN);
+ if(!live(p->device))return fail(p,SSX3_FRAME_PRESENT_SDL,SSX3_FRAME_PRESENT_CREATE);
+ if(p->gamma_window_id&&p->gamma_window_id!=p->device->id)return fail(p,SSX3_FRAME_PRESENT_STALE,SSX3_FRAME_PRESENT_UPLOAD);
+ if(!f->clock.receipt_id){ssx3_frame_clock_outcome c=p->display_clock?ssx3_host_frame_clock_poll(p->clock,&f->clock):ssx3_host_frame_clock_wait(p->clock,&f->clock);if(c.code==SSX3_FRAME_CLOCK_BUSY)return SSX3_FRAME_PRESENT_BUSY;if(c.code)return clock_error(p,c,SSX3_FRAME_PRESENT_WAIT);}
+ {enum ssx3_frame_present_code c=retire_display(p,0);if(c)return c;}
+ if(p->display_clock&&!f->display_clock.receipt_id){ssx3_frame_clock_outcome t=ssx3_host_frame_clock_poll(p->display_clock,&f->display_clock);if(t.code==SSX3_FRAME_CLOCK_BUSY)return SSX3_FRAME_PRESENT_BUSY;if(t.code)return clock_error(p,t,SSX3_FRAME_PRESENT_WAIT);}
+ const uint32_t vp[4]={x,y,w,h};struct ssx3_vk_present_effect effect={0};
+ enum ssx3_vk_status native=ssx3_vk_present_execute_image(p->device->vulkan,f->image,vp,(p->options.flags&SSX3_FRAME_PRESENT_FIT_NEAREST_OPAQUE)!=0,p->gamma_window_id?p->gamma_bytes768:NULL,&effect);
+ if(effect.present_accepted)f->present_accepted=1;
+ if(effect.diagnostic_epoch>p->device->diagnostic_epoch){p->device->diagnostic_epoch=effect.diagnostic_epoch;memset(&p->error.native_error,0,sizeof p->error.native_error);}
+ sync_terminal(p,p->device);if(native==SSX3_VK_TIMEOUT)return SSX3_FRAME_PRESENT_BUSY;if(native)return vk_error(p,p->device,native,vk_stage(effect.stage));
+ f->receipt.present_content_policy=effect.content_defined?SSX3_LOADING_DEFINED_CONTENT:SSX3_LOADING_FIRST_UNDEFINED_CONTENT;
+ f->receipt.pixel_defined=effect.content_defined;f->receipt.vulkan_acquired=effect.acquired;f->receipt.vulkan_submitted=effect.submitted;
+ f->receipt.vulkan_transfer_completed=effect.transfer_completed;f->receipt.vulkan_present_accepted=effect.present_accepted;f->receipt.vulkan_present_retired=effect.present_retired;f->receipt.vulkan_suboptimal=effect.suboptimal;
+ f->receipt.owner_generation=p->generation;f->receipt.publication_id=++p->publication;f->receipt.width=p->options.width;f->receipt.height=p->options.height;
+ f->receipt.window_id=p->device->id;f->receipt.present_invoked=effect.present_invoked;f->receipt.job_source.ticket=f->job_ticket;
+ if(p->options.flags&SSX3_FRAME_PRESENT_FIT_NEAREST_OPAQUE)f->receipt.output_policy=f->receipt.alpha_policy=1;
+ f->receipt.viewport_x=x;f->receipt.viewport_y=y;f->receipt.viewport_width=w;f->receipt.viewport_height=h;f->receipt.source_width=f->image->width;f->receipt.source_height=f->image->height;
+ f->receipt.software_gamma_installation=p->gamma_window_id?p->gamma_generation:0;memcpy(&f->receipt.pacing,&f->clock,sizeof f->clock);
+ if(p->options.flags&SSX3_FRAME_PRESENT_WINDOWED){f->receipt.observed_window_flags=SDL_GetWindowFlags(p->device->window);SDL_strlcpy(f->receipt.driver,SDL_GetCurrentVideoDriver(),sizeof f->receipt.driver);}
+ if(f->image->captured_slot){ssx3_native_render_frame_version_swap(&f->render_version,f->image->captured_slot);f->image->captured_slot=NULL;}
+ if(p->current&&p->current->render_version)ssx3_native_render_frame_version_swap(&p->retired_version,&p->current->render_version);
+ memcpy(f->slot,&f->receipt,sizeof f->receipt);free_frame(&p->current);p->current=f;p->candidate=NULL;return fail(p,SSX3_FRAME_PRESENT_OK,SSX3_FRAME_PRESENT_NONE);
+}
+static enum ssx3_frame_present_code attempt(ssx3_host_frame_present *p){
+    struct frame *f=p->candidate;
+    if(f->receipt.source.kind==SSX3_FRAME_PRESENT_JOB_IMAGE)return attempt_image(p);
+    unsigned undefined=0;
+    if(f->receipt.attempts==UINT32_MAX)return fail(p,SSX3_FRAME_PRESENT_LIMIT,SSX3_FRAME_PRESENT_NONE);
+    f->receipt.attempts++;
+    if(f->receipt.source.kind!=SSX3_FRAME_PRESENT_JOB_READBACK&&!f->sequence.lease_id&&!f->draw.lease_id&&!f->transfer.lease_id){
+        enum ssx3_gpu_gl_status s=f->receipt.source.kind==SSX3_FRAME_PRESENT_SEQUENCE?
+            ssx3_gpu_gl_surface_retain_sequence(f->source,&f->sequence):f->receipt.source.kind==SSX3_FRAME_PRESENT_DRAW?
+            ssx3_gpu_gl_surface_retain_vertices(f->source,&f->draw):ssx3_gpu_gl_surface_retain(f->source,&f->transfer);
+        if(s)return source_error(p,s,SSX3_FRAME_PRESENT_RETAIN);
+    }
+    const unsigned char *data=f->draw.lease_id?f->draw.rgba:f->transfer.rgba;
+    uint32_t w=f->draw.lease_id?f->draw.width:f->transfer.width,h=f->draw.lease_id?f->draw.height:f->transfer.height;
+    size_t bytes=f->draw.lease_id?f->draw.rgba_bytes:f->transfer.bytes;
+    size_t stride=f->draw.lease_id?f->draw.row_stride:f->transfer.row_stride;
+    uint64_t owner=f->draw.lease_id?f->draw.owner_generation:f->transfer.owner_generation;
+    uint64_t publication=f->draw.lease_id?f->draw.publication_id:f->transfer.publication_id;
+    if(f->sequence.lease_id){
+        data=f->sequence.rgba;w=f->sequence.width;h=f->sequence.height;bytes=f->sequence.rgba_bytes;stride=f->sequence.row_stride;
+        owner=f->sequence.owner_generation;publication=f->sequence.publication_id;
+        if(!f->sequence.records||!f->sequence.draw_count||f->sequence.draw_count>8)
+            return source_error(p,SSX3_GPU_GL_PROFILE,SSX3_FRAME_PRESENT_RETAIN);
+    }
+    if(f->receipt.source.kind==SSX3_FRAME_PRESENT_JOB_READBACK){
+        if(!f->job.lease_generation){
+            struct ssx3_graphics_service_outcome j=ssx3_host_graphics_service_readback_acquire(f->service,&f->job_ticket,&f->job);
+            if(j.code)return job_error(p,j,SSX3_FRAME_PRESENT_RETAIN);
+        }
+        const struct ssx3_graphics_service_readback *j=&f->job;
+        if(!j->service_generation||!j->factory_generation||!j->resource_generation||!j->subresource_generation||
+            !j->publication||j->color_index>1||!j->width||!j->height||j->width>2048||j->height>2048||
+            j->row_stride!=(uint64_t)j->width*4||j->bytes!=(uint64_t)j->width*j->height*4||
+            j->bytes>16u*1024u*1024u)
+            return source_error(p,SSX3_GPU_GL_PROFILE,SSX3_FRAME_PRESENT_RETAIN);
+        undefined=j->present_content_policy==SSX3_LOADING_FIRST_UNDEFINED_CONTENT;
+        if(undefined){
+            const struct ssx3_loading_content *content=&j->content;
+            /* Genuine acquired original service lease, never caller request
+             * fields or clear_generation0 alone, authenticates this exception. */
+            if(j->source_operation!=SSX3_GRAPHICS_SERVICE_SOURCE_OPCODE_FRAME||
+                j->source_opcode!=SSX3_LOADING_PRESENT_PREVIOUS||j->frame_epoch!=1||
+                !j->source_bank_history_generation||j->pixel_defined||j->pixel_oracle_checked||
+                j->source_transport_completed!=1||j->clear_generation||
+                content->resource_generation!=j->resource_generation||
+                !content->color_generation[0]||!content->color_generation[1]||!content->depth_generation||
+                content->content_epoch||content->color_epoch[0]||content->color_epoch[1]||content->depth_epoch||
+                content->clear_generation||content->draw_generation||content->color_initialized[0]||
+                content->color_initialized[1]||content->depth_initialized||content->uncertain)
+                return source_error(p,SSX3_GPU_GL_PROFILE,SSX3_FRAME_PRESENT_RETAIN);
+        }else {
+            if((j->present_content_policy!=SSX3_LOADING_NOT_PRESENT&&
+                j->present_content_policy!=SSX3_LOADING_DEFINED_CONTENT))
+                return source_error(p,SSX3_GPU_GL_PROFILE,SSX3_FRAME_PRESENT_RETAIN);
+            if(j->source_operation==SSX3_GRAPHICS_SERVICE_SOURCE_OPCODE_FRAME){
+                const struct ssx3_loading_content *content=&j->content;
+                if(!j->clear_generation||j->source_opcode!=SSX3_LOADING_PRESENT_PREVIOUS||
+                    j->present_content_policy!=SSX3_LOADING_DEFINED_CONTENT||
+                    j->pixel_defined!=1||j->pixel_oracle_checked>1||
+                    content->resource_generation!=j->resource_generation||!content->content_epoch||
+                    !content->color_epoch[j->color_index]||!content->depth_epoch||
+                    content->color_initialized[j->color_index]!=1||content->depth_initialized!=1||content->uncertain)
+                    return source_error(p,SSX3_GPU_GL_PROFILE,SSX3_FRAME_PRESENT_RETAIN);
+            }
+        }
+        w=j->width;h=j->height;bytes=(size_t)j->bytes;stride=j->row_stride;
+        owner=j->service_generation;publication=j->publication;
+        if(w!=((p->options.flags&SSX3_FRAME_PRESENT_FIT_NEAREST_OPAQUE)?p->options.source_width:p->options.width)||
+            h!=((p->options.flags&SSX3_FRAME_PRESENT_FIT_NEAREST_OPAQUE)?p->options.source_height:p->options.height)||
+            ((p->options.flags&SSX3_FRAME_PRESENT_FIT_NEAREST_OPAQUE)&&bytes>p->options.maximum_source_bytes))
+            return source_error(p,SSX3_GPU_GL_LIMIT,SSX3_FRAME_PRESENT_RETAIN);
+        if(!f->job_rgba){f->job_rgba=malloc(bytes);if(!f->job_rgba)return fail(p,SSX3_FRAME_PRESENT_RESOURCES,SSX3_FRAME_PRESENT_RETAIN);f->job_bytes=bytes;}
+        if(!f->job_copied){
+            struct ssx3_graphics_service_outcome copied=ssx3_host_graphics_service_readback_copy(f->service,&f->job,0,f->job_rgba,bytes);
+            if(copied.code)return job_error(p,copied,SSX3_FRAME_PRESENT_RETAIN);
+            f->job_copied=1;
+        }
+        data=f->job_rgba;f->receipt.source.source_owner_generation=owner;
+        f->receipt.source.source_publication_id=publication;f->receipt.job_source=f->job;
+    }
+    if(!data||owner!=f->receipt.source.source_owner_generation||publication!=f->receipt.source.source_publication_id||
+        w!=((p->options.flags&SSX3_FRAME_PRESENT_FIT_NEAREST_OPAQUE)?p->options.source_width:p->options.width)||
+        h!=((p->options.flags&SSX3_FRAME_PRESENT_FIT_NEAREST_OPAQUE)?p->options.source_height:p->options.height)||bytes!=(size_t)w*h*4||stride!=(size_t)w*4)
+        return source_error(p,SSX3_GPU_GL_STALE,SSX3_FRAME_PRESENT_RETAIN);
+    if(p->options.flags&SSX3_FRAME_PRESENT_FIT_NEAREST_OPAQUE){
+        if(bytes>p->options.maximum_source_bytes)return source_error(p,SSX3_GPU_GL_LIMIT,SSX3_FRAME_PRESENT_RETAIN);
+        enum ssx3_frame_present_code c=stage_fit(p,f,data);if(c)return c;
+        data=f->staged;w=p->options.width;h=p->options.height;bytes=f->staged_bytes;stride=(size_t)w*4;
+    }
+    if(!live(p->device))return fail(p,SSX3_FRAME_PRESENT_SDL,SSX3_FRAME_PRESENT_CREATE);
+    if(p->gamma_window_id){
+        if(p->gamma_window_id!=p->device->id)return fail(p,SSX3_FRAME_PRESENT_STALE,SSX3_FRAME_PRESENT_UPLOAD);
+        if(!f->gamma_rgba){
+            f->gamma_rgba=malloc(bytes);
+            if(!f->gamma_rgba)return fail(p,SSX3_FRAME_PRESENT_RESOURCES,SSX3_FRAME_PRESENT_UPLOAD);
+            f->gamma_bytes=bytes;
+        }
+        /* Operates on owned packed CPU staging only. No source mutation. */
+        gamma_transform(p->gamma_bytes768,data,f->gamma_rgba,bytes);
+        data=f->gamma_rgba;
+    }
+    if(!f->clock.receipt_id){ssx3_frame_clock_outcome c=p->display_clock?ssx3_host_frame_clock_poll(p->clock,&f->clock):ssx3_host_frame_clock_wait(p->clock,&f->clock);
+        if(c.code==SSX3_FRAME_CLOCK_BUSY)return SSX3_FRAME_PRESENT_BUSY;
+        if(c.code)return clock_error(p,c,SSX3_FRAME_PRESENT_WAIT);}
+    {enum ssx3_frame_present_code c=retire_display(p,0);if(c)return c;}
+    if(p->display_clock&&!f->display_clock.receipt_id){ssx3_frame_clock_outcome t=ssx3_host_frame_clock_poll(p->display_clock,&f->display_clock);if(t.code==SSX3_FRAME_CLOCK_BUSY)return SSX3_FRAME_PRESENT_BUSY;if(t.code)return clock_error(p,t,SSX3_FRAME_PRESENT_WAIT);}
+    if(!undefined&&!f->rgba){f->rgba=malloc(bytes);if(!f->rgba)return fail(p,SSX3_FRAME_PRESENT_RESOURCES,SSX3_FRAME_PRESENT_READBACK);}
+    struct ssx3_vk_present_effect effect={0};
+    enum ssx3_vk_status native=undefined?
+        ssx3_vk_present_execute_undefined(p->device->vulkan,data,bytes,&effect):
+        ssx3_vk_present_execute(p->device->vulkan,data,bytes,f->rgba,&effect);
+    if(effect.present_accepted)f->present_accepted=1;
+    if(effect.diagnostic_epoch>p->device->diagnostic_epoch){
+        p->device->diagnostic_epoch=effect.diagnostic_epoch;
+        memset(&p->error.native_error,0,sizeof p->error.native_error);
+    }
+    sync_terminal(p,p->device);
+    if(native==SSX3_VK_TIMEOUT)return SSX3_FRAME_PRESENT_BUSY;
+    if(native)return vk_error(p,p->device,native,vk_stage(effect.stage));
+    /* Job input and any fit/gamma buffers are privately owned under the
+     * presenter lock; the Vulkan call already compared this exact pair. */
+    if(!undefined&&f->receipt.source.kind!=SSX3_FRAME_PRESENT_JOB_READBACK&&memcmp(data,f->rgba,bytes))return fail(p,SSX3_FRAME_PRESENT_PIXELS,SSX3_FRAME_PRESENT_READBACK);
+    f->receipt.present_content_policy=undefined?SSX3_LOADING_FIRST_UNDEFINED_CONTENT:SSX3_LOADING_DEFINED_CONTENT;
+    f->receipt.pixel_defined=effect.content_defined;f->receipt.pixel_oracle_checked=effect.pixel_oracle_checked;
+    f->receipt.vulkan_acquired=effect.acquired;f->receipt.vulkan_submitted=effect.submitted;
+    f->receipt.vulkan_transfer_completed=effect.transfer_completed;f->receipt.vulkan_present_accepted=effect.present_accepted;
+    f->receipt.vulkan_present_retired=effect.present_retired;f->receipt.vulkan_suboptimal=effect.suboptimal;
+    f->receipt.owner_generation=p->generation;f->receipt.publication_id=++p->publication;
+    f->receipt.software_gamma_installation=p->gamma_window_id?p->gamma_generation:0;
+    memcpy(&f->receipt.pacing,&f->clock,sizeof f->clock);
+    f->receipt.width=w;f->receipt.height=h;f->receipt.window_id=p->device->id;f->receipt.present_invoked=effect.present_invoked;
+    if(p->options.flags&SSX3_FRAME_PRESENT_WINDOWED){
+        f->receipt.observed_window_flags=SDL_GetWindowFlags(p->device->window);
+        SDL_strlcpy(f->receipt.driver,SDL_GetCurrentVideoDriver(),sizeof f->receipt.driver);
+    }
+    if(f->sequence.lease_id){
+        f->receipt.source_draw_count=f->sequence.draw_count;
+        memcpy(f->records,f->sequence.records,(size_t)f->sequence.draw_count*sizeof *f->records);
+    }
+    if(p->current&&p->current->render_version)ssx3_native_render_frame_version_swap(&p->retired_version,&p->current->render_version);
+    memcpy(f->slot,&f->receipt,sizeof f->receipt);
+    free_frame(&p->current);p->current=f;p->candidate=NULL;
+    return fail(p,SSX3_FRAME_PRESENT_OK,SSX3_FRAME_PRESENT_NONE);
+}
+enum ssx3_frame_present_code ssx3_host_frame_present_submit(ssx3_host_frame_present *p,
+ ssx3_gpu_gl_surface *source,const struct ssx3_frame_present_request *request,struct ssx3_frame_present_receipt *out){
+    enum ssx3_frame_present_code c=enter(p);if(c)return c;
+    if(p->closing)return leave(p,SSX3_FRAME_PRESENT_CLOSING);
+    if(p->paused)return leave(p,SSX3_FRAME_PRESENT_PAUSED);
+    if(p->candidate||(p->current&&!p->current->acknowledged&&!p->current->abandoned)||readers(p))return leave(p,SSX3_FRAME_PRESENT_BUSY);
+    c=retire_version(p,&p->retired_version);if(c)return leave(p,c);
+    if(!source||!request||!request->source_owner_generation||!request->source_publication_id||
+        (request->kind!=SSX3_FRAME_PRESENT_DRAW&&request->kind!=SSX3_FRAME_PRESENT_TRANSFER&&request->kind!=SSX3_FRAME_PRESENT_SEQUENCE)||!destination(p,out,sizeof *out))
+        return leave(p,fail(p,SSX3_FRAME_PRESENT_ARGUMENT,SSX3_FRAME_PRESENT_NONE));
+    struct ssx3_frame_present_receipt zero;memset(&zero,0,sizeof zero);
+    if(memcmp(out,&zero,sizeof zero))return leave(p,fail(p,SSX3_FRAME_PRESENT_ARGUMENT,SSX3_FRAME_PRESENT_NONE));
+    if(p->publication==UINT64_MAX)return leave(p,fail(p,SSX3_FRAME_PRESENT_LIMIT,SSX3_FRAME_PRESENT_NONE));
+    struct frame *f=calloc(1,sizeof *f);if(!f)return leave(p,fail(p,SSX3_FRAME_PRESENT_RESOURCES,SSX3_FRAME_PRESENT_NONE));
+    f->source=source;f->slot=out;f->receipt.source=*request;p->candidate=f;
+    return leave(p,attempt(p));
+}
+enum ssx3_frame_present_code ssx3_host_frame_present_submit_image(ssx3_host_frame_present *p,ssx3_host_graphics_service *service,const ssx3_graphics_job_ticket *ticket,struct ssx3_frame_present_receipt *out){
+ enum ssx3_frame_present_code c=enter(p);if(c)return c;
+ if(p->closing)return leave(p,SSX3_FRAME_PRESENT_CLOSING);if(p->paused)return leave(p,SSX3_FRAME_PRESENT_PAUSED);
+ if(p->candidate||(p->current&&!p->current->acknowledged&&!p->current->abandoned)||readers(p))return leave(p,SSX3_FRAME_PRESENT_BUSY);
+ c=retire_version(p,&p->retired_version);if(c)return leave(p,c);
+ if(!service||!ticket||!destination(p,out,sizeof *out))return leave(p,SSX3_FRAME_PRESENT_ARGUMENT);
+ struct ssx3_frame_present_receipt zero={0};if(memcmp(out,&zero,sizeof zero))return leave(p,SSX3_FRAME_PRESENT_ARGUMENT);
+ if(p->publication==UINT64_MAX)return leave(p,SSX3_FRAME_PRESENT_LIMIT);
+ struct frame *f=calloc(1,sizeof *f);if(!f)return leave(p,SSX3_FRAME_PRESENT_RESOURCES);
+ f->service=service;f->job_ticket=*ticket;f->slot=out;f->receipt.source.kind=SSX3_FRAME_PRESENT_JOB_IMAGE;p->candidate=f;
+ return leave(p,attempt(p));
+}
+enum ssx3_frame_present_code ssx3_host_frame_present_submit_readback(ssx3_host_frame_present *p,
+ ssx3_host_graphics_service *service,const ssx3_graphics_job_ticket *ticket,struct ssx3_frame_present_receipt *out){
+    enum ssx3_frame_present_code c=enter(p);if(c)return c;
+    if(p->closing)return leave(p,SSX3_FRAME_PRESENT_CLOSING);
+    if(p->paused)return leave(p,SSX3_FRAME_PRESENT_PAUSED);
+    if(p->candidate||(p->current&&!p->current->acknowledged&&!p->current->abandoned)||readers(p))return leave(p,SSX3_FRAME_PRESENT_BUSY);
+    c=retire_version(p,&p->retired_version);if(c)return leave(p,c);
+    if(!service||!ticket||!destination(p,out,sizeof *out))return leave(p,fail(p,SSX3_FRAME_PRESENT_ARGUMENT,SSX3_FRAME_PRESENT_NONE));
+    struct ssx3_frame_present_receipt zero;memset(&zero,0,sizeof zero);
+    if(memcmp(out,&zero,sizeof zero))return leave(p,fail(p,SSX3_FRAME_PRESENT_ARGUMENT,SSX3_FRAME_PRESENT_NONE));
+    if(p->publication==UINT64_MAX)return leave(p,fail(p,SSX3_FRAME_PRESENT_LIMIT,SSX3_FRAME_PRESENT_NONE));
+    struct frame *f=calloc(1,sizeof *f);if(!f)return leave(p,fail(p,SSX3_FRAME_PRESENT_RESOURCES,SSX3_FRAME_PRESENT_NONE));
+    f->service=service;f->job_ticket=*ticket;f->slot=out;f->receipt.source.kind=SSX3_FRAME_PRESENT_JOB_READBACK;p->candidate=f;
+    return leave(p,attempt(p));
+}
+enum ssx3_frame_present_code ssx3_host_frame_present_retry(ssx3_host_frame_present *p){
+    enum ssx3_frame_present_code c=enter(p);if(c)return c;
+    if(p->closing)return leave(p,SSX3_FRAME_PRESENT_CLOSING);
+    if(!p->candidate)return leave(p,SSX3_FRAME_PRESENT_STATE);
+    if(readers(p))return leave(p,SSX3_FRAME_PRESENT_BUSY);
+    return leave(p,attempt(p));
+}
+enum ssx3_frame_present_code ssx3_host_frame_present_discard(ssx3_host_frame_present *p){
+    enum ssx3_frame_present_code c=enter(p);if(c)return c;
+    if(readers(p))return leave(p,SSX3_FRAME_PRESENT_BUSY);
+    if(p->discarded==UINT64_MAX)return leave(p,SSX3_FRAME_PRESENT_LIMIT);
+    if(p->candidate){
+        c=settle(p,p->candidate,1);if(!c){free_frame(&p->candidate);p->discarded++;}
+        return leave(p,c);
+    }
+    struct frame *f=p->current;
+    if(!f||f->acknowledged||f->abandoned||p->terminal.kind==SSX3_VK_PRESENT_TERMINAL_NONE)return leave(p,SSX3_FRAME_PRESENT_STATE);
+    if(!f->slot||memcmp(f->slot,&f->receipt,sizeof f->receipt))return leave(p,SSX3_FRAME_PRESENT_STALE);
+    struct ssx3_frame_present_receipt *original=f->slot;
+    c=settle(p,f,1);
+    if(!c){f->abandoned=1;f->slot=NULL;memset(original,0,sizeof *original);p->discarded++;}
+    return leave(p,c);
+}
+enum ssx3_frame_present_code ssx3_host_frame_present_acknowledge(ssx3_host_frame_present *p,struct ssx3_frame_present_receipt *receipt){
+    enum ssx3_frame_present_code c=enter(p);if(c)return c;
+    struct frame *f=p->current;
+    if(!receipt||!f||f->acknowledged||f->abandoned||f->slot!=receipt||memcmp(receipt,&f->receipt,sizeof *receipt))return leave(p,SSX3_FRAME_PRESENT_STALE);
+    if(readers(p))return leave(p,SSX3_FRAME_PRESENT_BUSY);
+    c=settle(p,f,0);if(!c){f->acknowledged=1;f->slot=NULL;memset(receipt,0,sizeof *receipt);}
+    return leave(p,c);
+}
+enum ssx3_frame_present_code ssx3_host_frame_present_retain(ssx3_host_frame_present *p,struct ssx3_frame_present_view *out){
+    enum ssx3_frame_present_code c=enter(p);if(c)return c;
+    if(p->display_phase)return leave(p,SSX3_FRAME_PRESENT_BUSY);
+    if(p->closing)return leave(p,SSX3_FRAME_PRESENT_CLOSING);
+    if(!p->current)return leave(p,SSX3_FRAME_PRESENT_STATE);
+    if(!destination(p,out,sizeof *out))return leave(p,SSX3_FRAME_PRESENT_ARGUMENT);
+    struct ssx3_frame_present_view zero;memset(&zero,0,sizeof zero);
+    if(memcmp(out,&zero,sizeof zero))return leave(p,SSX3_FRAME_PRESENT_ARGUMENT);
+    unsigned i=0;while(i<16&&p->readers[i].slot)i++;
+    if(i==16||p->next_lease==UINT64_MAX)return leave(p,SSX3_FRAME_PRESENT_LIMIT);
+    struct reader *v=&p->readers[i];memset(&v->exact,0,sizeof v->exact);
+    v->exact.receipt=&p->current->receipt;v->exact.pixel_defined=p->current->receipt.pixel_defined;
+    if(v->exact.pixel_defined&&p->current->receipt.source.kind==SSX3_FRAME_PRESENT_JOB_IMAGE&&!p->current->rgba){
+        size_t bytes=(size_t)p->options.width*p->options.height*4;p->current->rgba=malloc(bytes);if(!p->current->rgba)return leave(p,SSX3_FRAME_PRESENT_RESOURCES);
+        enum ssx3_vk_status native=ssx3_vk_present_capture_image(p->device->vulkan,p->current->rgba,bytes);if(native){free(p->current->rgba);p->current->rgba=NULL;if(native==SSX3_VK_BUSY)return leave(p,SSX3_FRAME_PRESENT_BUSY);return leave(p,vk_error(p,p->device,native,SSX3_FRAME_PRESENT_READBACK));}
+    }
+    if(v->exact.pixel_defined){
+        v->exact.rgba=p->current->rgba;
+        v->exact.bytes=(size_t)p->options.width*p->options.height*4;v->exact.row_stride=(size_t)p->options.width*4;
+    }
+    v->exact.owner_generation=p->generation;v->exact.publication_id=p->publication;v->exact.lease_id=p->next_lease++;
+    v->exact.source_draw_count=p->current->receipt.source_draw_count;
+    if(v->exact.source_draw_count)v->exact.source_records=p->current->records;
+    v->slot=out;memcpy(out,&v->exact,sizeof *out);return leave(p,SSX3_FRAME_PRESENT_OK);
+}
+enum ssx3_frame_present_code ssx3_host_frame_present_release(ssx3_host_frame_present *p,struct ssx3_frame_present_view *view){
+    enum ssx3_frame_present_code c=enter(p);if(c)return c;
+    if(!view)return leave(p,SSX3_FRAME_PRESENT_ARGUMENT);
+    for(unsigned i=0;i<16;i++)if(p->readers[i].slot==view&&!memcmp(view,&p->readers[i].exact,sizeof *view)){
+        memset(view,0,sizeof *view);memset(&p->readers[i],0,sizeof p->readers[i]);return leave(p,SSX3_FRAME_PRESENT_OK);}
+    return leave(p,SSX3_FRAME_PRESENT_STALE);
+}
+static int pending(ssx3_host_frame_present *p){return p->candidate||(p->current&&!p->current->acknowledged&&!p->current->abandoned);}
+enum ssx3_frame_present_code ssx3_host_frame_present_pause(ssx3_host_frame_present *p,unsigned paused){
+    enum ssx3_frame_present_code c=enter(p);if(c)return c;
+    if(p->closing)return leave(p,SSX3_FRAME_PRESENT_CLOSING);
+    if(paused>1)return leave(p,SSX3_FRAME_PRESENT_ARGUMENT);
+    if(pending(p)||p->display_phase||p->gamma_pending||p->gamma_applied)return leave(p,SSX3_FRAME_PRESENT_BUSY);
+    if(paused==p->paused)return leave(p,SSX3_FRAME_PRESENT_OK);
+    if(p->display_clock){ssx3_frame_clock_outcome d=paused?ssx3_host_frame_clock_pause(p->display_clock):ssx3_host_frame_clock_resume(p->display_clock);if(d.code)return leave(p,clock_error(p,d,SSX3_FRAME_PRESENT_WAIT));}
+    ssx3_frame_clock_outcome r=paused?ssx3_host_frame_clock_pause(p->clock):ssx3_host_frame_clock_resume(p->clock);
+    if(r.code){if(p->display_clock){ssx3_frame_clock_outcome undo=paused?ssx3_host_frame_clock_resume(p->display_clock):ssx3_host_frame_clock_pause(p->display_clock);if(undo.code)return leave(p,clock_error(p,undo,SSX3_FRAME_PRESENT_WAIT));}return leave(p,clock_error(p,r,SSX3_FRAME_PRESENT_WAIT));}
+    p->paused=paused;return leave(p,SSX3_FRAME_PRESENT_OK);
+}
+enum ssx3_frame_present_code ssx3_host_frame_present_resize(ssx3_host_frame_present *p,uint32_t w,uint32_t h){
+    enum ssx3_frame_present_code c=enter(p);if(c)return c;
+    if(p->closing)return leave(p,SSX3_FRAME_PRESENT_CLOSING);
+    if(pending(p)||readers(p)||p->gamma_slot||p->gamma_pending||p->gamma_applied)return leave(p,SSX3_FRAME_PRESENT_BUSY);
+    c=retire_display(p,0);if(c)return leave(p,c);
+    if(!size_ok(&p->options,w,h))return leave(p,SSX3_FRAME_PRESENT_LIMIT);
+    c=retire_version(p,&p->retired_version);if(c)return leave(p,c);
+    c=drop(p,&p->next_device);if(c)return leave(p,c);
+    c=make_device(p,w,h,&p->next_device);if(c)return leave(p,c);
+    c=drop(p,&p->device);if(c)return leave(p,c);
+    p->device=p->next_device;p->next_device=NULL;p->options.width=w;p->options.height=h;
+    if(p->current&&p->current->render_version)ssx3_native_render_frame_version_swap(&p->retired_version,&p->current->render_version);
+    free_frame(&p->current);
+    /* No installed claim crosses native window replacement. */
+    if(p->gamma_runtime_active)p->gamma_window_id=p->device->id;
+    else{p->gamma_window_id=0;memset(p->gamma_bytes768,0,sizeof p->gamma_bytes768);}
+    return leave(p,SSX3_FRAME_PRESENT_OK);
+}
+enum ssx3_frame_present_code ssx3_host_frame_present_reset_clock(ssx3_host_frame_present *p,const ssx3_frame_clock_prepared *prepared){
+    enum ssx3_frame_present_code c=enter(p);if(c)return c;
+    if(p->closing)return leave(p,SSX3_FRAME_PRESENT_CLOSING);
+    if(pending(p)||p->display_phase||p->gamma_pending||p->gamma_applied)return leave(p,SSX3_FRAME_PRESENT_BUSY);
+    ssx3_frame_clock_outcome r=ssx3_host_frame_clock_reset(p->clock,prepared);
+    if(r.code)return leave(p,clock_error(p,r,SSX3_FRAME_PRESENT_WAIT));
+    p->options.pacing=*prepared;p->paused=0;return leave(p,SSX3_FRAME_PRESENT_OK);
+}
+enum ssx3_frame_present_code ssx3_host_frame_present_get_state(ssx3_host_frame_present *p,struct ssx3_frame_present_state *out){
+    enum ssx3_frame_present_code c=enter(p);if(c)return c;
+    if(!destination(p,out,sizeof *out))return leave(p,SSX3_FRAME_PRESENT_ARGUMENT);
+    struct ssx3_frame_present_state s;memset(&s,0,sizeof s);s.owner_generation=p->generation;s.publication_id=p->publication;
+    s.discarded_attempts=p->discarded;s.width=p->options.width;s.height=p->options.height;s.window_id=p->device?p->device->id:0;
+    s.active_gamma=p->gamma_slot!=NULL;s.active_views=readers(p);s.paused=p->paused;s.closing=p->closing;s.candidate=p->candidate!=NULL;
+    s.candidate_present_accepted=p->candidate&&p->candidate->present_accepted;
+    s.pending_ack=p->current&&!p->current->acknowledged&&!p->current->abandoned;
+    if(p->clock){ssx3_frame_clock_state clock={0};ssx3_frame_clock_outcome r=ssx3_host_frame_clock_get_state(p->clock,&clock);
+        if(r.code)return leave(p,clock_error(p,r,SSX3_FRAME_PRESENT_WAIT));
+        s.active_alarms=clock.active_alarms;}
+    if((p->options.flags&SSX3_FRAME_PRESENT_WINDOWED)&&p->device&&p->device->window){
+        s.observed_window_flags=SDL_GetWindowFlags(p->device->window);
+        const char *driver=SDL_GetCurrentVideoDriver();if(driver)SDL_strlcpy(s.driver,driver,sizeof s.driver);
+    }
+    if(p->options.flags&SSX3_FRAME_PRESENT_FIT_NEAREST_OPAQUE){
+        s.output_policy=1;s.source_width=p->options.source_width;s.source_height=p->options.source_height;
+    }
+    memcpy(out,&s,sizeof s);return leave(p,SSX3_FRAME_PRESENT_OK);
+}
+enum ssx3_frame_present_code ssx3_host_frame_present_last_error(ssx3_host_frame_present *p,struct ssx3_frame_present_error *out){
+    enum ssx3_frame_present_code c=enter(p);if(c)return c;
+    if(!destination(p,out,sizeof *out))return leave(p,SSX3_FRAME_PRESENT_ARGUMENT);
+    memcpy(out,&p->error,sizeof *out);out->terminal=p->terminal;return leave(p,SSX3_FRAME_PRESENT_OK);
+}
+enum ssx3_frame_present_code ssx3_host_frame_present_destroy(ssx3_host_frame_present **owner){
+    if(!owner||!*owner)return SSX3_FRAME_PRESENT_ARGUMENT;
+    ssx3_host_frame_present *p=*owner;enum ssx3_frame_present_code c=enter(p);if(c)return c;
+    if(p->owner!=owner)return leave(p,SSX3_FRAME_PRESENT_STALE);
+    if(p->gamma_slot||readers(p)||(p->current&&!p->current->acknowledged&&!p->current->abandoned))return leave(p,SSX3_FRAME_PRESENT_BUSY);
+    if(p->clock){ssx3_frame_clock_state clock={0};ssx3_frame_clock_outcome r=ssx3_host_frame_clock_get_state(p->clock,&clock);
+        if(r.code)return leave(p,clock_error(p,r,SSX3_FRAME_PRESENT_ACK));
+        if(clock.active_alarms)return leave(p,SSX3_FRAME_PRESENT_BUSY);}
+    p->closing=1;
+    if(p->candidate){c=settle(p,p->candidate,1);if(c)return leave(p,c);free_frame(&p->candidate);}
+    c=retire_display(p,1);if(c)return leave(p,c);
+    if(p->display_pipeline_cache){enum ssx3_vk_status v=ssx3_vk_runtime_pipeline_cache_close(&p->shared,&p->display_pipeline_cache);if(v)return leave(p,replay_error(p,v,SSX3_FRAME_PRESENT_RELEASE));}
+    c=retire_version(p,&p->retired_version);if(c)return leave(p,c);
+    if(p->current){c=retire_version(p,&p->current->render_version);if(c)return leave(p,c);}
+    if(p->display_clock){ssx3_frame_clock_outcome r=ssx3_host_frame_clock_destroy(&p->display_clock);if(r.code)return leave(p,clock_error(p,r,SSX3_FRAME_PRESENT_ACK));}
+    if(p->clock){ssx3_frame_clock_outcome r=ssx3_host_frame_clock_destroy(&p->clock);
+        if(r.code)return leave(p,clock_error(p,r,SSX3_FRAME_PRESENT_ACK));}
+    c=drop(p,&p->next_device);if(c)return leave(p,c);
+    c=drop(p,&p->device);if(c)return leave(p,c);
+    enum ssx3_vk_status vk=ssx3_vk_device_close(&p->shared);
+    if(vk){if(!p->error.native_error.status)p->error.native_error=p->shared.error;return leave(p,fail(p,SSX3_FRAME_PRESENT_VULKAN,SSX3_FRAME_PRESENT_RELEASE));}
+    vk=ssx3_vk_instance_close(&p->shared);
+    if(vk){if(!p->error.native_error.status)p->error.native_error=p->shared.error;return leave(p,fail(p,SSX3_FRAME_PRESENT_VULKAN,SSX3_FRAME_PRESENT_RELEASE));}
+    free_frame(&p->current);if(p->video)SDL_QuitSubSystem(SDL_INIT_VIDEO);
+    pthread_mutex_unlock(&p->lock);pthread_mutex_destroy(&p->lock);free(p);*owner=NULL;return SSX3_FRAME_PRESENT_OK;
+}
+
+ssx3_frame_clock_outcome ssx3_host_frame_present_alarm_open(ssx3_host_frame_present *p,ssx3_host_clock_alarm **out){
+ enum ssx3_frame_present_code c=enter(p);ssx3_frame_clock_outcome r={0};
+ if(c){r.code=c==SSX3_FRAME_PRESENT_THREAD?SSX3_FRAME_CLOCK_THREAD:c==SSX3_FRAME_PRESENT_BUSY?SSX3_FRAME_CLOCK_BUSY:SSX3_FRAME_CLOCK_ARGUMENT;return r;}
+ if(p->closing||!p->clock)r.code=SSX3_FRAME_CLOCK_STATE;
+ else if(!destination(p,out,sizeof *out))r.code=SSX3_FRAME_CLOCK_ARGUMENT;
+ else r=ssx3_host_frame_clock_alarm_open(p->clock,out);
+ pthread_mutex_unlock(&p->lock);return r;
+}
+
+int ssx3_host_frame_present_gamma_current(const ssx3_host_frame_present *p,
+ const struct ssx3_frame_gamma_receipt *r){
+    return p&&r&&p->owner&&*p->owner==p&&p->gamma_slot==r&&
+        !memcmp(r,&p->gamma_exact,sizeof *r)&&r->owner==p&&
+        r->original_slot==r&&r->owner_generation==p->generation&&
+        p->device&&r->window_native==p->device->window&&r->window_id==p->device->id&&
+        p->gamma_window_id==p->device->id&&r->software_lut_committed==1&&
+        r->installation_generation==p->gamma_generation&&r->lease_generation==p->gamma_lease&&
+        !memcmp(r->bytes768,p->gamma_bytes768,768);
+}
+enum ssx3_frame_present_code ssx3_host_frame_present_gamma_install(
+ ssx3_host_frame_present *p,const unsigned char bytes[768],struct ssx3_frame_gamma_receipt *out){
+    enum ssx3_frame_present_code c=enter(p);if(c)return c;
+    if(!bytes||768u>UINTPTR_MAX-(uintptr_t)bytes||!destination(p,out,sizeof *out)||
+        overlap(bytes,768,out,sizeof *out))return leave(p,SSX3_FRAME_PRESENT_ARGUMENT);
+    const struct ssx3_frame_gamma_receipt empty={0};
+    if(memcmp(out,&empty,sizeof *out))return leave(p,SSX3_FRAME_PRESENT_ARGUMENT);
+    if(p->closing)return leave(p,SSX3_FRAME_PRESENT_CLOSING);
+    if(p->gamma_slot||p->gamma_runtime_active||pending(p)||readers(p)||p->display_phase||p->gamma_pending||p->gamma_applied)return leave(p,SSX3_FRAME_PRESENT_BUSY);
+    if(!(p->options.flags&SSX3_FRAME_PRESENT_WINDOWED)||!live(p->device)||
+        !(SDL_GetWindowFlags(p->device->window)&SDL_WINDOW_SHOWN))
+        return leave(p,SSX3_FRAME_PRESENT_DISPLAY);
+    if(p->gamma_generation==UINT64_MAX||p->gamma_lease==UINT64_MAX)return leave(p,SSX3_FRAME_PRESENT_LIMIT);
+    unsigned cached=p->gamma_window_id==p->device->id&&!memcmp(bytes,p->gamma_bytes768,768);
+    if(!cached){memcpy(p->gamma_bytes768,bytes,768);p->gamma_generation++;}
+    p->gamma_window_id=p->device->id;
+    memset(&p->gamma_exact,0,sizeof p->gamma_exact);
+    p->gamma_exact.owner=p;p->gamma_exact.original_slot=out;
+    p->gamma_exact.owner_generation=p->generation;
+    p->gamma_exact.installation_generation=p->gamma_generation;p->gamma_exact.lease_generation=++p->gamma_lease;
+    p->gamma_exact.window_native=p->device->window;p->gamma_exact.window_id=p->device->id;
+    p->gamma_exact.software_lut_committed=1;p->gamma_exact.cache_reused=cached;
+    memcpy(p->gamma_exact.bytes768,p->gamma_bytes768,768);
+    p->gamma_slot=out;*out=p->gamma_exact;return leave(p,SSX3_FRAME_PRESENT_OK);
+}
+enum ssx3_frame_present_code ssx3_host_frame_present_gamma_release(
+ ssx3_host_frame_present *p,struct ssx3_frame_gamma_receipt *r){
+    enum ssx3_frame_present_code c=enter(p);if(c)return c;
+    if(!ssx3_host_frame_present_gamma_current(p,r))return leave(p,SSX3_FRAME_PRESENT_STALE);
+    p->gamma_slot=NULL;memset(r,0,sizeof *r);memset(&p->gamma_exact,0,sizeof p->gamma_exact);
+    return leave(p,SSX3_FRAME_PRESENT_OK);
+}
+
+
+static enum ssx3_frame_present_code consume_stopped_gamma(ssx3_host_frame_present *p,const unsigned char bytes[768],unsigned *matches){
+ if(!p->gamma_stopped)return SSX3_FRAME_PRESENT_STATE;
+ if(memcmp(bytes,p->pending_gamma,768))return SSX3_FRAME_PRESENT_BUSY;
+ enum ssx3_frame_present_code code=p->gamma_stop_code;
+ if(code==SSX3_FRAME_PRESENT_OK)*matches=1;else p->error=p->gamma_stop_error;
+ p->gamma_pending=p->gamma_applied=p->gamma_committed=p->gamma_stopped=0;
+ p->gamma_stop_code=SSX3_FRAME_PRESENT_OK;memset(&p->gamma_stop_error,0,sizeof p->gamma_stop_error);memset(p->pending_gamma,0,sizeof p->pending_gamma);
+ return code;
+}
+enum ssx3_frame_present_code ssx3_host_frame_present_gamma_finish_stopped(ssx3_host_frame_present *p,const unsigned char bytes[768],unsigned *matches){
+ enum ssx3_frame_present_code c=enter(p);if(c)return c;
+ if(!bytes||!matches||!destination(p,matches,sizeof *matches)||(uintptr_t)bytes>UINTPTR_MAX-768u||overlap(bytes,768,matches,sizeof *matches))return leave(p,SSX3_FRAME_PRESENT_ARGUMENT);
+ return leave(p,consume_stopped_gamma(p,bytes,matches));
+}
+
+/* Real per-window presentation LUT. Runtime ownership is the window itself;
+ * neither a diagnostic receipt nor an epoch counter grants this operation. */
+enum ssx3_frame_present_code ssx3_host_frame_present_gamma_runtime(
+ ssx3_host_frame_present *p,const unsigned char bytes[768],unsigned apply,unsigned *matches){
+ enum ssx3_frame_present_code c=enter(p);if(c)return c;
+ if(!bytes||!matches||apply>1||!destination(p,matches,sizeof *matches)||
+    (uintptr_t)bytes>UINTPTR_MAX-768u||overlap(bytes,768,matches,sizeof *matches))
+  return leave(p,SSX3_FRAME_PRESENT_ARGUMENT);
+ if(apply&&p->gamma_stopped)return leave(p,consume_stopped_gamma(p,bytes,matches));
+ if(p->closing||!live(p->device))return leave(p,SSX3_FRAME_PRESENT_DISPLAY);
+ if(p->gamma_slot)return leave(p,SSX3_FRAME_PRESENT_BUSY);
+ unsigned same=1;
+ if(p->gamma_window_id){
+  if(p->gamma_window_id!=p->device->id)return leave(p,SSX3_FRAME_PRESENT_STALE);
+  same=!memcmp(bytes,p->gamma_bytes768,768);
+ }else for(unsigned i=0;i<768;i++)if(bytes[i]!=(unsigned char)i){same=0;break;}
+ if(apply){
+  if(p->display_clock&&p->current){
+   if(p->gamma_applied){if(memcmp(bytes,p->pending_gamma,768))return leave(p,SSX3_FRAME_PRESENT_BUSY);p->gamma_applied=0;*matches=1;return leave(p,SSX3_FRAME_PRESENT_OK);}
+   if(p->gamma_pending){if(memcmp(bytes,p->pending_gamma,768))return leave(p,SSX3_FRAME_PRESENT_BUSY);return leave(p,SSX3_FRAME_PRESENT_BUSY);}
+   if(pending(p)||readers(p)||p->display_phase)return leave(p,SSX3_FRAME_PRESENT_BUSY);
+   if(!p->current->acknowledged||!p->current->receipt.pixel_defined)return leave(p,SSX3_FRAME_PRESENT_STATE);
+   if(p->current->receipt.source.kind!=SSX3_FRAME_PRESENT_JOB_IMAGE){size_t n=(size_t)p->options.width*p->options.height*4u;struct frame *f=p->current;
+    if(!f->rgba)return leave(p,SSX3_FRAME_PRESENT_STATE);
+    if(!((f->staged&&f->staged_bytes==n)||(f->job_rgba&&f->job_bytes==n)))return leave(p,SSX3_FRAME_PRESENT_STATE);}
+   if(p->gamma_generation==UINT64_MAX)return leave(p,SSX3_FRAME_PRESENT_LIMIT);
+   memcpy(p->pending_gamma,bytes,768);p->gamma_pending=1;return leave(p,SSX3_FRAME_PRESENT_BUSY);
+  }
+  if(pending(p)||readers(p)||p->display_phase)return leave(p,SSX3_FRAME_PRESENT_BUSY);
+  struct frame *f=p->current;size_t n=(size_t)p->options.width*p->options.height*4u;
+  if(!f){
+   /* Renderer startup establishes its real per-window LUT before the first
+    * game presentation. There is no retained image to repaint; the existing
+    * upload path consumes this LUT when an actual frame arrives. Leave the
+    * current frame, pixels, clock and presentation ownership untouched. */
+   memcpy(p->gamma_bytes768,bytes,768);p->gamma_window_id=p->device->id;
+   p->gamma_runtime_active=1;
+   if(p->gamma_generation<UINT64_MAX)++p->gamma_generation;
+   *matches=1;return leave(p,SSX3_FRAME_PRESENT_OK);
+  }
+  if(f->receipt.source.kind==SSX3_FRAME_PRESENT_JOB_IMAGE){
+   if(!f->acknowledged||f->abandoned||!f->receipt.pixel_defined)return leave(p,SSX3_FRAME_PRESENT_STATE);
+   const uint32_t viewport[4]={f->receipt.viewport_x,f->receipt.viewport_y,f->receipt.viewport_width,f->receipt.viewport_height};
+   struct ssx3_vk_present_effect effect={0};
+   enum ssx3_vk_status v=ssx3_vk_present_repaint_gamma(p->device->vulkan,viewport,(p->options.flags&SSX3_FRAME_PRESENT_FIT_NEAREST_OPAQUE)!=0,bytes,&effect);
+   sync_terminal(p,p->device);
+   if(!v||effect.present_accepted){
+    memcpy(p->gamma_bytes768,bytes,768);p->gamma_window_id=p->device->id;p->gamma_runtime_active=1;
+    if(p->gamma_generation<UINT64_MAX)++p->gamma_generation;
+    f->receipt.software_gamma_installation=p->gamma_generation;free(f->rgba);f->rgba=NULL;
+    f->receipt.pixel_oracle_checked=0;if(v)f->receipt.pixel_defined=0;
+   }
+   if(v)return leave(p,vk_error(p,p->device,v,vk_stage(effect.stage)));
+   v=ssx3_vk_present_settle(p->device->vulkan);sync_terminal(p,p->device);
+   if(v)return leave(p,vk_error(p,p->device,v,SSX3_FRAME_PRESENT_RELEASE));
+   *matches=1;return leave(p,SSX3_FRAME_PRESENT_OK);
+  }
+  /* A DAC update changes the already displayed image as well. Only replay
+   * an actual retained pre-LUT frame; unknown scanout is not invented. */
+  const unsigned char *raw=f&&f->staged&&f->staged_bytes==n?f->staged:
+   f&&f->job_rgba&&f->job_bytes==n?f->job_rgba:NULL;
+  if(!f||!f->acknowledged||f->abandoned||!f->receipt.pixel_defined||!f->rgba||!raw)
+   return leave(p,SSX3_FRAME_PRESENT_STATE);
+  unsigned char *transformed=malloc(n),*readback=malloc(n);
+  if(!transformed||!readback){free(transformed);free(readback);return leave(p,SSX3_FRAME_PRESENT_RESOURCES);}
+  gamma_transform(bytes,raw,transformed,n);
+  struct ssx3_vk_present_effect effect={0};
+  enum ssx3_vk_status v=ssx3_vk_present_execute(p->device->vulkan,transformed,n,readback,&effect);
+  sync_terminal(p,p->device);
+  if(!v||effect.present_accepted){
+   /* If Vulkan accepted the new image, preserve that real side effect even
+    * when a later native stage reports failure. */
+   memcpy(p->gamma_bytes768,bytes,768);p->gamma_window_id=p->device->id;p->gamma_runtime_active=1;
+   if(p->gamma_generation<UINT64_MAX)++p->gamma_generation;
+   f->receipt.software_gamma_installation=p->gamma_generation;
+   if(!v)memcpy(f->rgba,readback,n);else{f->receipt.pixel_defined=0;f->receipt.pixel_oracle_checked=0;}
+  }
+  if(v){free(transformed);free(readback);return leave(p,vk_error(p,p->device,v,vk_stage(effect.stage)));}
+  unsigned mismatch=memcmp(transformed,readback,n)!=0;
+  free(transformed);free(readback);
+  v=ssx3_vk_present_settle(p->device->vulkan);sync_terminal(p,p->device);
+  if(v)return leave(p,vk_error(p,p->device,v,SSX3_FRAME_PRESENT_RELEASE));
+  if(mismatch)return leave(p,fail(p,SSX3_FRAME_PRESENT_PIXELS,SSX3_FRAME_PRESENT_READBACK));
+  same=1;
+ }
+ *matches=same;return leave(p,SSX3_FRAME_PRESENT_OK);
+}
+
+struct ssx3_vk_context *ssx3_host_frame_present_shared_context(ssx3_host_frame_present *p)
+{
+ if(!p||!pthread_equal(p->thread,pthread_self())||p->closing||!p->shared.device)return NULL;
+ return &p->shared;
+}
+/* MAIN-only cooperative display cadence; does not touch Source clock or game. */
+enum ssx3_frame_present_code ssx3_host_frame_present_display_enable(ssx3_host_frame_present *p){
+ enum ssx3_frame_present_code c=enter(p);if(c)return c;
+ if(p->closing||p->paused||p->display_clock)return leave(p,SSX3_FRAME_PRESENT_STATE);
+ ssx3_frame_clock_prepared rate={1,SSX3_FRAME_CLOCK_MONOTONIC_ABSOLUTE_V1,SSX3_FRAME_CLOCK_RATE,144,1};
+ ssx3_frame_clock_outcome r=ssx3_host_frame_clock_create(&p->display_clock,&rate);
+ return leave(p,r.code?clock_error(p,r,SSX3_FRAME_PRESENT_CREATE):SSX3_FRAME_PRESENT_OK);
+}
+enum ssx3_frame_present_code ssx3_host_frame_present_display_pump(ssx3_host_frame_present *p){
+ enum ssx3_frame_present_code c=enter(p);if(c)return c;
+ if(!p->display_clock||p->closing||p->paused)return leave(p,SSX3_FRAME_PRESENT_OK);
+ if(readers(p)||(!p->display_phase&&p->candidate&&p->candidate->clock.receipt_id))return leave(p,SSX3_FRAME_PRESENT_BUSY);
+ if(!p->display_phase&&p->gamma_pending){
+  if(p->shared.submission_in_use||p->shared.command_state!=SSX3_VK_IDLE)return leave(p,SSX3_FRAME_PRESENT_BUSY);
+  ssx3_frame_clock_outcome t=ssx3_host_frame_clock_poll(p->display_clock,&p->display_receipt);
+  if(t.code==SSX3_FRAME_CLOCK_BUSY)return leave(p,SSX3_FRAME_PRESENT_OK);
+  if(t.code)return leave(p,clock_error(p,t,SSX3_FRAME_PRESENT_WAIT));p->display_phase=5;
+ }
+ if(p->display_phase==5){
+  struct frame *f=p->current;if(!f||(!f->receipt.pixel_defined&&!p->gamma_committed))return leave(p,fail(p,SSX3_FRAME_PRESENT_STATE,SSX3_FRAME_PRESENT_COPY));
+  const uint32_t viewport[4]={f->receipt.viewport_x,f->receipt.viewport_y,f->receipt.viewport_width,f->receipt.viewport_height};struct ssx3_vk_present_effect effect={0};
+  unsigned gpu=f->receipt.source.kind==SSX3_FRAME_PRESENT_JOB_IMAGE;enum ssx3_vk_status v;
+  if(gpu)v=ssx3_vk_present_repaint_gamma(p->device->vulkan,viewport,(p->options.flags&SSX3_FRAME_PRESENT_FIT_NEAREST_OPAQUE)!=0,p->pending_gamma,&effect);
+  else {size_t n=(size_t)p->options.width*p->options.height*4u;const unsigned char *raw=f->staged&&f->staged_bytes==n?f->staged:f->job_rgba;
+   if(!p->gamma_pending_rgba){p->gamma_pending_rgba=malloc(n);p->gamma_pending_readback=malloc(n);if(!p->gamma_pending_rgba||!p->gamma_pending_readback)return leave(p,fail(p,SSX3_FRAME_PRESENT_RESOURCES,SSX3_FRAME_PRESENT_COPY));p->gamma_pending_bytes=n;gamma_transform(p->pending_gamma,raw,p->gamma_pending_rgba,n);}
+   v=ssx3_vk_present_execute(p->device->vulkan,p->gamma_pending_rgba,p->gamma_pending_bytes,p->gamma_pending_readback,&effect);}
+  sync_terminal(p,p->device);
+  if((!v||effect.present_accepted)&&!p->gamma_committed){p->gamma_committed=1;memcpy(p->gamma_bytes768,p->pending_gamma,768);p->gamma_window_id=p->device->id;p->gamma_runtime_active=1;if(p->gamma_generation<UINT64_MAX)++p->gamma_generation;f->receipt.software_gamma_installation=p->gamma_generation;if(gpu){free(f->rgba);f->rgba=NULL;}f->receipt.pixel_oracle_checked=0;if(v)f->receipt.pixel_defined=0;}
+  if(v)return leave(p,(v==SSX3_VK_BUSY||v==SSX3_VK_TIMEOUT)?SSX3_FRAME_PRESENT_BUSY:vk_error(p,p->device,v,vk_stage(effect.stage)));
+  if(!gpu){memcpy(f->rgba,p->gamma_pending_readback,p->gamma_pending_bytes);free(p->gamma_pending_rgba);free(p->gamma_pending_readback);p->gamma_pending_rgba=p->gamma_pending_readback=NULL;p->gamma_pending_bytes=0;}
+  f->receipt.pixel_defined=effect.content_defined;p->display_phase=6;
+ }
+ if(p->display_phase==6){ssx3_frame_clock_outcome t=ssx3_host_frame_clock_acknowledge(p->display_clock,&p->display_receipt);if(t.code)return leave(p,clock_error(p,t,SSX3_FRAME_PRESENT_ACK));p->gamma_pending=0;p->gamma_applied=1;p->gamma_committed=0;p->display_phase=0;return leave(p,SSX3_FRAME_PRESENT_OK);}
+ if(!p->display_phase){
+  if(p->shared.submission_in_use||p->shared.command_state!=SSX3_VK_IDLE)return leave(p,SSX3_FRAME_PRESENT_BUSY);
+  if(!p->current||!p->current->acknowledged||!p->current->receipt.pixel_defined||!p->current->render_version)return leave(p,SSX3_FRAME_PRESENT_OK);
+  if(!p->display_replay){enum ssx3_vk_status v=ssx3_native_render_frame_replay_create(&p->display_replay,&p->shared,p->current->render_version,&p->display_pipeline_cache);
+   if(v==SSX3_VK_BUSY&&p->display_replay){enum ssx3_vk_status cleanup=ssx3_native_render_frame_replay_close(&p->display_replay);if(cleanup)return leave(p,replay_error(p,cleanup,SSX3_FRAME_PRESENT_RELEASE));}
+   if(v)return leave(p,replay_error(p,v,SSX3_FRAME_PRESENT_CREATE));}
+  if(!ssx3_native_render_frame_replay_has_draw(p->display_replay))return leave(p,SSX3_FRAME_PRESENT_OK);
+  ssx3_frame_clock_outcome t=ssx3_host_frame_clock_poll(p->display_clock,&p->display_receipt);
+  if(t.code==SSX3_FRAME_CLOCK_BUSY)return leave(p,SSX3_FRAME_PRESENT_OK);
+  if(t.code)return leave(p,clock_error(p,t,SSX3_FRAME_PRESENT_WAIT));p->display_phase=1;
+  enum ssx3_vk_status v=ssx3_native_render_frame_replay_execute(p->display_replay);
+  if(v)return leave(p,replay_execution_error(p,v));p->display_phase=2;
+ }
+ if(p->display_phase==1){enum ssx3_vk_status v=ssx3_native_render_frame_replay_finish(p->display_replay);if(v)return leave(p,replay_execution_error(p,v));p->display_phase=2;}
+ if(p->display_phase==2){enum ssx3_vk_status v=ssx3_native_render_frame_replay_output_borrow(p->display_replay,&p->display_image);if(v)return leave(p,replay_error(p,v,SSX3_FRAME_PRESENT_RETAIN));p->display_phase=3;}
+ if(p->display_phase==3){uint32_t x=0,y=0,w=p->options.width,h=p->options.height;
+  if((p->options.flags&SSX3_FRAME_PRESENT_FIT_NEAREST_OPAQUE)&&!fit_viewport(&p->options,w,h,&x,&y,&w,&h))return leave(p,fail(p,SSX3_FRAME_PRESENT_LIMIT,SSX3_FRAME_PRESENT_COPY));
+  uint32_t vp[4]={x,y,w,h};struct ssx3_vk_present_effect effect={0};
+  enum ssx3_vk_status v=ssx3_vk_present_execute_native_image(p->device->vulkan,p->display_image,vp,(p->options.flags&SSX3_FRAME_PRESENT_FIT_NEAREST_OPAQUE)!=0,p->gamma_window_id?p->gamma_bytes768:NULL,&effect);
+  sync_terminal(p,p->device);if(v)return leave(p,(v==SSX3_VK_BUSY||v==SSX3_VK_TIMEOUT)?SSX3_FRAME_PRESENT_BUSY:vk_error(p,p->device,v,vk_stage(effect.stage)));
+  ssx3_native_render_frame_replay_output_release(p->display_replay,p->display_image);p->display_image=NULL;
+  free(p->current->rgba);p->current->rgba=NULL;p->display_phase=4;
+ }
+ if(p->display_phase==4){ssx3_frame_clock_outcome t=ssx3_host_frame_clock_acknowledge(p->display_clock,&p->display_receipt);if(t.code)return leave(p,clock_error(p,t,SSX3_FRAME_PRESENT_ACK));p->display_phase=0;}
+ return leave(p,SSX3_FRAME_PRESENT_OK);
+}
+
+enum ssx3_frame_present_code ssx3_host_frame_present_display_stop(ssx3_host_frame_present *p){
+ enum ssx3_frame_present_code c=enter(p);if(c)return c;
+ if(!p->display_clock)return leave(p,SSX3_FRAME_PRESENT_OK);
+ unsigned resolving=!p->gamma_stopped&&(p->gamma_pending||p->gamma_applied);
+ enum ssx3_frame_present_code prior=p->error.code;struct ssx3_frame_present_error prior_error=p->error;
+ c=retire_display(p,1);if(c)return leave(p,c);
+ if(resolving){p->gamma_stopped=1;p->gamma_stop_code=p->gamma_applied?SSX3_FRAME_PRESENT_OK:
+   (prior&&prior!=SSX3_FRAME_PRESENT_BUSY?prior:SSX3_FRAME_PRESENT_CLOSING);
+  p->gamma_stop_error=prior_error;if(p->gamma_stop_code!=SSX3_FRAME_PRESENT_OK&&p->gamma_stop_error.code!=p->gamma_stop_code)p->gamma_stop_error.code=p->gamma_stop_code;}
+ if(p->display_pipeline_cache){enum ssx3_vk_status v=ssx3_vk_runtime_pipeline_cache_close(&p->shared,&p->display_pipeline_cache);if(v)return leave(p,replay_error(p,v,SSX3_FRAME_PRESENT_RELEASE));}
+ ssx3_frame_clock_outcome t=ssx3_host_frame_clock_destroy(&p->display_clock);return leave(p,t.code?clock_error(p,t,SSX3_FRAME_PRESENT_RELEASE):SSX3_FRAME_PRESENT_OK);
+}
+
+enum ssx3_frame_present_code ssx3_host_frame_present_display_command_owned(ssx3_host_frame_present *p,unsigned *out){
+ enum ssx3_frame_present_code c=enter(p);if(c)return c;if(!out||!destination(p,out,sizeof *out))return leave(p,SSX3_FRAME_PRESENT_ARGUMENT);
+ *out=p->display_phase==1&&(p->shared.submission_in_use||p->shared.command_state!=SSX3_VK_IDLE);return leave(p,SSX3_FRAME_PRESENT_OK);
+}

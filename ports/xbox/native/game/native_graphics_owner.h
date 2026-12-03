@@ -1,0 +1,76 @@
+#ifndef SSX3_NATIVE_GRAPHICS_OWNER_H
+#define SSX3_NATIVE_GRAPHICS_OWNER_H
+#include "native_renderer_internal.h"
+#include "startup_native_graphics.h"
+#include "native_image_call.h"
+#include "native_renderer_clear.h"
+#include "native_fog.h"
+#include "native_frame_packet.h"
+
+/* One native graphics owner is created with the live producer endpoint. The
+ * renderer publishes semantic state here; each submitted draw snapshots it. */
+struct ssx3_graphics {
+    ssx3_startup_native_graphics_producer *producer;
+    struct ssx3_native_raster raster;
+    int32_t viewport[4];
+    uint32_t target_width, target_height;
+    float min_depth, max_depth;
+    uint8_t fog_rgba[4];
+    struct ssx3_native_fog_uniforms fog_state;
+    struct ssx3_native_texture *bound_texture[4], *pending_texture, *retired_texture;
+    struct ssx3_native_surface *color_target, *depth_target;
+    struct ssx3_native_surface *readback_surface,*copy_destination;
+    struct ssx3_vk_transfer readback_transfer;
+    struct ssx3_native_surface *clear_color_hold, *clear_depth_hold;
+    struct ssx3_native_surface *pending_color, *pending_depth, *retired_color, *retired_depth;
+    struct ssx3_native_surface *temporary_surface;
+    unsigned clear_active;
+    /* Outcome of the current real cleanup pass, not a gameplay reset. */
+    unsigned cleanup_active,cleanup_retryable;
+    struct ssx3_native_image_clear clear_work;
+    struct {
+        struct ssx3_native_grid_geometry *geometry;
+        struct ssx3_native_stream *stream;
+        uint32_t byte_offset;
+        enum ssx3_grid_material material;
+        float projected_uv_rows[2][4];
+    } grid_binding;
+    struct ssx3_native_surface *draw_color_hold, *draw_depth_hold;
+    struct ssx3_native_texture *draw_texture_hold[3];
+    unsigned draw_active;
+    struct ssx3_native_frame_packet *packets[SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT];
+    unsigned packet_count,packet_active,packet_flushing,frame_bound;
+    struct ssx3_native_render_frame_version *frame_candidate;
+    struct ssx3_native_surface *packet_color,*packet_depth;
+    struct ssx3_native_texture *packet_textures[3];
+    unsigned display_reset_active;
+    unsigned present_active;
+    unsigned visibility_available;
+    uint64_t visibility_samples;
+    struct ssx3_vk_error first_image_failure;
+    ssx3_native_graphics_outcome first_failure;
+    unsigned failed;
+
+};
+void ssx3_graphics_update_fog(struct ssx3_graphics *,const struct ssx3_native_fog_input *);
+int ssx3_graphics_retry_cleanup(struct ssx3_graphics *);
+int ssx3_renderer_bind_texture_target(struct ssx3_renderer *, struct ssx3_native_texture *);
+/* Each named input identifies an existing bound texture stage; unused inputs
+ * are omitted by count. The leases survive until actual draw close. */
+struct ssx3_graphics_material_inputs {
+    unsigned count;
+    unsigned stage[3]; /* base, lightmap, reflection */
+};
+int ssx3_renderer_grid_material_inputs(enum ssx3_grid_material, struct ssx3_graphics_material_inputs *);
+int ssx3_graphics_flush(struct ssx3_graphics *);
+int ssx3_graphics_readback_color(struct ssx3_graphics *,struct ssx3_native_surface *,void *,size_t);
+int ssx3_graphics_copy_color(struct ssx3_graphics *,struct ssx3_native_surface *,struct ssx3_native_surface *);
+int ssx3_graphics_frame_capture_begin(struct ssx3_graphics *);
+int ssx3_graphics_queue_draw(struct ssx3_graphics *,const struct ssx3_vk_runtime_draw_request *,const struct ssx3_graphics_material_inputs *);
+int ssx3_graphics_draw_begin_material(struct ssx3_graphics *, const struct ssx3_vk_runtime_draw_request *, const struct ssx3_graphics_material_inputs *);
+int ssx3_graphics_draw_begin(struct ssx3_graphics *, const struct ssx3_vk_runtime_draw_request *, unsigned);
+int ssx3_graphics_draw_resume(struct ssx3_graphics *);
+int ssx3_graphics_draw_close(struct ssx3_graphics *);
+int ssx3_graphics_clear_finish(struct ssx3_graphics *);
+int ssx3_graphics_clear_dispose(struct ssx3_graphics *);
+#endif

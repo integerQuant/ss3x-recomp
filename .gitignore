@@ -1,0 +1,50 @@
+# Build products and local tooling
+/build/
+/out/
+/.local/
+/.cache/
+/.venv/
+__pycache__/
+*.py[cod]
+compile_commands.json
+*.o
+*.a
+*.so
+*.spv
+*.log
+core
+core.*
+
+# Private original inputs, dependencies, evidence and unfinished candidates
+/private/
+/inputs/
+/work/
+/deps/
+/generated/
+/evidence/
+/drafts/
+*.[iI][sS][oO]
+*.xbe
+*.xiso
+*.bin
+*.elf
+*.dump
+*.dmp
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+
+# Documentation output and per-user vault state
+/site/
+**/.obsidian/workspace*.json
+**/.obsidian/cache/
+**/.obsidian/trash/
+
+# Local credentials and editor scratch files
+.env
+.env.*
+*.p12
+*.pfx
+*.orig
+*.rej

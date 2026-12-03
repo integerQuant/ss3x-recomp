@@ -1,0 +1,96 @@
+#include "native_gameplay_stream_frame.h"
+#include "native_gameplay_owner.h"
+#include "native_gameplay_world.h"
+#include "native_gameplay_course.h"
+#include "native_gameplay_state_transition.h"
+#include "native_game_process_context.h"
+#include "native_first_state_owner.h"
+#include "native_game_view_layout.h"
+#include "native_game_view.h"
+#include "native_grid_scheduler.h"
+#include "native_renderer_drain.h"
+#include "native_renderer_frame.h"
+#include "native_process_callbacks.h"
+#include "native_game_loop.h"
+#include <errno.h>
+#include <stdatomic.h>
+#include <string.h>
+
+static int stream_error(struct ssx3_native_gameplay_state *g,int error)
+{
+ if(error!=EBUSY&&error!=EAGAIN&&!g->stream_frame.error)g->stream_frame.error=error;
+ return error;
+}
+static void stream_time(struct ssx3_native_gameplay_state *g)
+{
+ uint32_t tick=atomic_load_explicit(&g->process->frontend->game_loop->game_updates,memory_order_relaxed);
+ uint32_t elapsed=atomic_load_explicit(&g->process->callbacks->elapsed_ticks,memory_order_relaxed);
+ memcpy(&g->stream_frame.tick,&tick,4);memcpy(&g->stream_frame.elapsed,&elapsed,4);
+}
+static int stream_complete(struct ssx3_native_gameplay_state *g,int *advance,int value)
+{
+ memset(&g->stream_frame,0,sizeof g->stream_frame);*advance=value;return 0;
+}
+int ssx3_gameplay_stream_frame(struct ssx3_native_gameplay_state *g,int *advance)
+{
+ if(!g||!advance||!g->constructed||!g->process||!g->process->callbacks)return EINVAL;
+ *advance=0;if(!ssx3_process_callbacks_is_actor(g->process->callbacks))return EPERM;
+ if(!g->views||!g->world||!g->course||!g->process->frontend||!g->process->frontend->game_loop||!g->process->frontend->renderer_owner||!g->process->frontend->renderer)return ENODATA;
+ if(g->process->gameplay!=g||g->views->game!=g||g->views->world!=g->world||g->course->world!=g->world)return EINVAL;
+ if(g->module_stop_active||g->module_runtime_unpublished||g->activation.stage)return EBUSY;
+ if(g->stream_frame.error)return g->stream_frame.error;
+ if(ssx3_renderer_has_error(g->process->frontend->renderer))return EIO;
+ int e=0,ready=0;
+ if(!g->stream_frame.stage){
+  e=ssx3_game_view_layout_stream_ready(g->views,&ready);if(e)return e;
+  if(ready&&g->course->requests.ready_for_frame){
+   e=ssx3_grid_world_set_stream_pacing(&g->world->parent.grid.world,1);if(e)return e;
+   g->field_9c=g->field_9d=0;g->stream_frame.stage=1;
+  }else{
+   e=ssx3_grid_world_set_stream_pacing(&g->world->parent.grid.world,0);if(e)return e;
+   g->stream_frame.stage=3;
+  }
+  stream_time(g);
+ }
+ if(g->stream_frame.stage==1){
+  e=ssx3_gameplay_world_tick(g->world,g->stream_frame.tick,g->stream_frame.elapsed);if(e)return stream_error(g,e);
+  g->stream_frame.stage=2;
+ }
+ if(g->stream_frame.stage==2){e=ssx3_course_requests_tick(&g->course->requests);if(e)return stream_error(g,e);return stream_complete(g,advance,1);}
+ if(g->stream_frame.stage==3){
+  e=ssx3_gameplay_world_tick(g->world,g->stream_frame.tick,g->stream_frame.elapsed);if(e)return stream_error(g,e);
+  g->stream_frame.view=0;g->stream_frame.stage=4;
+ }
+ if(g->stream_frame.stage==4){
+  while(g->stream_frame.view<g->views->active_count){
+   if(g->views->active_count>2||g->views->active_count>g->views->camera_count)return stream_error(g,ERANGE);
+   struct ssx3_game_view *view=g->views->owned_views[g->stream_frame.view];if(!view)return stream_error(g,ENODATA);
+   e=ssx3_game_view_update(view);if(e)return stream_error(g,e);++g->stream_frame.view;
+  }
+  g->stream_frame.stage=g->course->requests.ready_for_frame?7:5;
+ }
+ if(g->stream_frame.stage==5){e=ssx3_gameplay_state_scheduler_frame(g);if(e)return stream_error(g,e);g->stream_frame.stage=6;}
+ if(g->stream_frame.stage==6){e=ssx3_course_requests_tick(&g->course->requests);if(e)return stream_error(g,e);g->stream_frame.stage=7;}
+ if(g->stream_frame.stage==7){
+  if(!g->field_9c){e=ssx3_game_view_layout_stream_ready(g->views,&ready);if(e)return stream_error(g,e);if(!ready)g->field_9d=1;}
+  g->field_9c=1;g->stream_frame.stage=g->field_9d?8:11;
+ }
+ if(g->stream_frame.stage==8){
+  if(!ssx3_renderer_drain(g->process->frontend->renderer_owner))return stream_error(g,EIO);
+  g->stream_frame.stage=9;
+ }
+ if(g->stream_frame.stage==9){e=ssx3_game_view_layout_stream_update(g->views);if(e)return stream_error(g,e);stream_time(g);g->stream_frame.stage=10;}
+ if(g->stream_frame.stage==10){
+  e=ssx3_grid_scheduler_refresh(&g->world->parent.grid.scheduler,g->stream_frame.tick);if(e)return stream_error(g,e);
+  g->field_9d=0;g->stream_frame.stage=11;
+ }
+ if(g->stream_frame.stage==11)return stream_complete(g,advance,0);
+ return stream_error(g,EINVAL);
+}
+int ssx3_gameplay_stream_frame_abort(struct ssx3_native_gameplay_state *g)
+{
+ if(!g||!g->process||!g->process->callbacks)return EINVAL;
+ if(!ssx3_process_callbacks_is_actor(g->process->callbacks))return EPERM;
+ if(g->state_service.entry_incomplete||g->state_two.active||g->state_three.stage||g->state_three_update.stage||g->state_service.state_four_stage||g->state_service.state_one_stage||g->state_service.state_one_update_stage||g->state_service.course_entry_stage||g->state_service.course_transition_stage||g->state_service.course_caller_stage)return EBUSY;
+ int error=g->stream_frame.error;memset(&g->stream_frame,0,sizeof g->stream_frame);return error;
+}

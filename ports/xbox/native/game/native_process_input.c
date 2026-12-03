@@ -1,0 +1,173 @@
+#define _GNU_SOURCE
+#include "native_process_input.h"
+#include "native_input_engine.h"
+#include <errno.h>
+#include <pthread.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+struct ssx3_native_process_input {
+ pthread_t main_actor,source_actor;pthread_mutex_t lock,replay_lock;int replay_lock_live,main_actor_live,replay_ready,controls_prepared,controls_ready,session_owned,source_active,opening,closing,retired;
+ ssx3_startup_native_graphics *graphics;ssx3_host_input_sdl *backend;ssx3_host_input *host;
+ struct ssx3_native_controller *controllers[4];struct ssx3_native_input_calibration calibration[24];
+ struct ssx3_native_replay_cell cells[30][4];struct ssx3_native_replay_input replay,*current;
+ struct ssx3_native_game_controls controls[4];struct ssx3_native_input_consumer consumer;
+ struct ssx3_native_input_engine engine;struct ssx3_native_execution_manager *execution;
+ _Atomic unsigned player_borrowers;
+};
+static int on_main(const struct ssx3_native_process_input *p){return p&&p->main_actor_live&&pthread_equal(p->main_actor,pthread_self());}
+static int on_source(const struct ssx3_native_process_input *p){return p&&pthread_equal(p->source_actor,pthread_self());}
+int ssx3_native_process_input_source_create(struct ssx3_native_process_input **out,ssx3_startup_native_graphics *graphics,int *error)
+{
+ if(!out||*out||!graphics||!error)return 0;*error=0;if(syscall(SYS_gettid)==getpid()){*error=EPERM;return 0;}struct ssx3_native_process_input *p=calloc(1,sizeof *p);if(!p){*error=ENOMEM;return 0;}
+ int e=pthread_mutex_init(&p->lock,NULL);if(e){free(p);*error=e;return 0;}
+ e=pthread_mutex_init(&p->replay_lock,NULL);if(e){pthread_mutex_destroy(&p->lock);free(p);*error=e;return 0;}
+ p->replay_lock_live=1;p->source_actor=pthread_self();p->graphics=graphics;p->consumer.current_replay=&p->current;
+ ssx3_native_input_engine_init(&p->engine,&p->current,&p->replay_lock);*out=p;return 1;
+}
+int ssx3_native_process_input_open(struct ssx3_native_process_input **out,ssx3_startup_native_graphics *graphics,uint32_t focused,uint32_t refresh,uint32_t duration,struct ssx3_native_process_input_outcome *result)
+{
+ if(!out||!*out||!graphics||!result||focused>1||!refresh||duration<=refresh)return 0;memset(result,0,sizeof *result);
+ if(syscall(SYS_gettid)!=getpid()){result->native_error=EPERM;return 0;}
+ struct ssx3_native_process_input *p=*out;if(p->graphics!=graphics||p->main_actor_live||ssx3_startup_native_graphics_input_attached(graphics)){result->native_error=EBUSY;return 0;}
+ p->main_actor=pthread_self();p->main_actor_live=1;
+ ssx3_host_input_sdl_config config={SSX3_HOST_INPUT_SDL_CONTROLLER,duration};ssx3_host_input_callbacks callbacks;
+ result->host=ssx3_host_input_sdl_create(&p->backend,&config);if(result->host)return 0;
+ result->host=ssx3_host_input_sdl_callbacks(p->backend,&callbacks);if(result->host)return 0;
+ ssx3_host_input_config host_config={4,focused};result->host=ssx3_host_input_init(&p->host,&host_config,&callbacks);if(result->host)return 0;
+ result->window=ssx3_startup_native_graphics_input_open(graphics,p->host,p->backend,refresh,duration);
+ p->session_owned=ssx3_startup_native_graphics_input_attached(graphics);if(result->window.code)return 0;
+ for(unsigned i=0;i<4;i++){result->window=ssx3_startup_native_graphics_input_controller(graphics,i,&p->controllers[i]);if(result->window.code)return 0;}
+ ssx3_native_input_calibration_default(p->calibration);
+ if(!ssx3_native_replay_input_init(&p->replay,p->cells,p->controllers,4,p->calibration)){result->native_error=EINVAL;return 0;}
+ p->replay_ready=1;result->success=1;return 1;
+}
+int ssx3_native_process_input_source_start(struct ssx3_native_process_input *p,struct ssx3_native_timer_service *timers,int32_t frequency,int *error)
+{
+ if(!p||!error)return 0;*error=0;if(!on_source(p)){*error=EPERM;return 0;}if(!timers||frequency<=0){*error=EINVAL;return 0;}pthread_mutex_lock(&p->lock);
+ if(p->source_active||p->opening||p->closing||p->retired){pthread_mutex_unlock(&p->lock);*error=EBUSY;return 0;}p->opening=1;pthread_mutex_unlock(&p->lock);
+ int okay=ssx3_native_execution_manager_open(&p->execution,timers,&p->engine.engine,frequency,error);
+ pthread_mutex_lock(&p->lock);p->opening=0;p->source_active=p->execution!=NULL;pthread_mutex_unlock(&p->lock);return okay;
+}
+/* E1C30: construct the four owner-held states after early replay publication. */
+int ssx3_native_process_input_source_controls_prepare(struct ssx3_native_process_input *p,int *error)
+{
+ if(!p||!error)return 0;*error=0;if(!on_source(p)||!p->current||p->controls_prepared){*error=EINVAL;return 0;}
+ for(unsigned i=0;i<4;i++){ssx3_native_game_controls_init(&p->controls[i]);p->consumer.channels[i]=&p->controls[i];}
+ p->controls_prepared=1;return 1;
+}
+/* Consumer attachment remains after the real replay is published. */
+int ssx3_native_process_input_source_controls_init(struct ssx3_native_process_input *p,int *error)
+{
+ if(!p||!error)return 0;*error=0;if(!on_source(p)||!p->current||!p->controls_prepared||p->controls_ready){*error=EINVAL;return 0;}
+ for(unsigned i=0;i<4;i++)p->consumer.channels[i]=&p->controls[i];
+ p->controls_ready=1;return 1;
+}
+/* E22E2 executes on the actual successor load task. Preparation happened on
+ * Source; its existing consumer channels are already bound to these owners.
+ * The manager's task completion publishes this flag and later map attachment
+ * before Source starts the successor. */
+int ssx3_native_process_input_worker_controls_init(struct ssx3_native_process_input *p,struct ssx3_native_execution_task *task,int *error)
+{
+ if(!p||!task||!error)return 0;*error=0;
+ if(!ssx3_native_execution_manager_is_running_task(p->execution,task)){*error=EPERM;return 0;}
+ if(!p->current||!p->controls_prepared||p->controls_ready){*error=EINVAL;return 0;}
+ p->controls_ready=1;return 1;
+}
+int ssx3_native_process_input_source_controls_close(struct ssx3_native_process_input *p,int *error)
+{
+ if(!p||!error)return 0;*error=0;if(!on_source(p)||!p->controls_ready){*error=EINVAL;return 0;}
+ if(p->player_borrowers){*error=EBUSY;return 0;}
+ p->controls_ready=0;return 1;
+}
+int ssx3_native_process_input_acquire_player(struct ssx3_native_process_input *p)
+{
+ if(!on_source(p))return EPERM;
+ if(!p->controls_ready||!p->session_owned||p->closing||p->retired||p->player_borrowers==UINT32_MAX)return EBUSY;
+ ++p->player_borrowers;return 0;
+}
+int ssx3_native_process_input_release_player(struct ssx3_native_process_input *p)
+{
+ if(!on_source(p))return EPERM;
+ if(!p->player_borrowers)return EINVAL;--p->player_borrowers;return 0;
+}
+int ssx3_native_process_input_source_publish(struct ssx3_native_process_input *p,int *error)
+{
+ if(!p||!error)return 0;*error=0;if(!on_source(p)||!p->source_active||!p->replay_ready||p->retired||p->current){*error=EINVAL;return 0;}
+ int e=pthread_mutex_lock(&p->replay_lock);if(e){*error=e;return 0;}p->current=&p->replay;
+ e=pthread_mutex_unlock(&p->replay_lock);if(e){*error=e;return 0;}return 1;
+}
+int ssx3_native_process_input_source_retire(struct ssx3_native_process_input *p,int *error)
+{
+ if(!p||!error)return 0;*error=0;if(!on_source(p)){*error=EPERM;return 0;}if(!p->replay_lock_live||p->controls_ready){*error=EBUSY;return 0;}
+ /* The timer can already be behind after synchronous MAIN input requests.
+  * Refuse its next capture before waiting for the current one, rather than
+  * allowing repeated lock reacquisition to starve real replay retirement. */
+ ssx3_native_input_engine_retire_capture(&p->engine);
+ int e=pthread_mutex_lock(&p->replay_lock);if(e){*error=e;return 0;}p->current=NULL;p->retired=1;for(unsigned i=0;i<4;i++)p->consumer.channels[i]=NULL;
+ e=pthread_mutex_unlock(&p->replay_lock);if(e){*error=e;return 0;}return 1;
+}
+int ssx3_native_process_input_detach(struct ssx3_native_process_input *p,struct ssx3_native_process_input_outcome *result)
+{
+ if(!p||!result)return 0;memset(result,0,sizeof *result);
+ if(!p->main_actor_live&&syscall(SYS_gettid)==getpid()){p->main_actor=pthread_self();p->main_actor_live=1;}
+ if(!on_main(p)){result->native_error=EPERM;return 0;}
+ if(!p->retired){result->native_error=EBUSY;return 0;}
+ if(p->session_owned){result->window=ssx3_startup_native_graphics_input_close(p->graphics);if(result->window.code)return 0;p->session_owned=0;}
+ if(p->host){result->host=ssx3_host_input_destroy(&p->host);if(result->host)return 0;}
+ if(p->backend){result->host=ssx3_host_input_sdl_destroy(&p->backend);if(result->host)return 0;}
+ result->success=1;return 1;
+}
+int ssx3_native_process_input_source_stop(struct ssx3_native_process_input *p,int *error)
+{
+ if(!p||!error)return 0;*error=0;if(!on_source(p)){*error=EPERM;return 0;}pthread_mutex_lock(&p->lock);
+ if(!p->source_active||p->opening){pthread_mutex_unlock(&p->lock);*error=EBUSY;return 0;}p->opening=1;pthread_mutex_unlock(&p->lock);
+ int okay=ssx3_native_execution_manager_close(&p->execution,error);
+ pthread_mutex_lock(&p->lock);p->source_active=p->execution!=NULL;p->opening=0;pthread_mutex_unlock(&p->lock);return okay;
+}
+struct ssx3_native_execution_manager *ssx3_native_process_input_execution(struct ssx3_native_process_input *p){return p?p->execution:NULL;}
+uint32_t ssx3_native_process_input_latest(struct ssx3_native_process_input *p){return p&&p->current?ssx3_native_replay_input_select_latest(p->current):0;}
+int ssx3_native_process_input_consume(struct ssx3_native_process_input *p){return p&&p->current&&p->controls_prepared?ssx3_native_input_consume(&p->consumer):0;}
+struct ssx3_native_controller *ssx3_native_process_input_motor_controller(struct ssx3_native_process_input *owner,const struct ssx3_native_controller *device,int *error)
+{
+ if(!error)return NULL;*error=0;if(!owner||!device){*error=EINVAL;return NULL;}
+ if(!on_source(owner)){*error=EPERM;return NULL;}
+ if(!owner->session_owned){*error=ENODEV;return NULL;}
+ for(unsigned i=0;i<4;i++)if(owner->controllers[i]==device)return owner->controllers[i];
+ *error=ENODEV;return NULL;
+}
+int ssx3_native_process_input_reset_motors(struct ssx3_native_process_input *owner,unsigned *cursor)
+{
+ if(!owner||!cursor||*cursor>8)return EINVAL;if(!on_source(owner))return EPERM;if(!owner->session_owned)return ENODEV;
+ while(*cursor<8){unsigned port=*cursor/2,motor=*cursor%2;struct ssx3_native_controller *controller=owner->controllers[port];
+  if(!controller)return ENODEV;if(!ssx3_native_controller_set_motor_strength(controller,motor,0.0f))return EIO;++*cursor;}
+ return 0;
+}
+int ssx3_native_process_input_set_motors(struct ssx3_native_process_input *owner,unsigned port,float first,float second,int *error)
+{
+ if(!error)return 0;*error=0;if(!owner||port>=4){*error=EINVAL;return 0;}if(!on_source(owner)){*error=EPERM;return 0;}
+ if(!owner->session_owned||!owner->controllers[port]){*error=ENODEV;return 0;}
+ if(!ssx3_native_controller_set_motor_strength(owner->controllers[port],0,first)||!ssx3_native_controller_set_motor_strength(owner->controllers[port],1,second)){*error=EIO;return 0;}
+ return 1;
+}
+const struct ssx3_native_controller *ssx3_native_process_input_controller(const struct ssx3_native_process_input *owner,unsigned port)
+{return owner&&port<4&&owner->session_owned?owner->controllers[port]:NULL;}
+const struct ssx3_native_game_controls *ssx3_native_process_input_controls(const struct ssx3_native_process_input *p,unsigned index){return p&&p->controls_prepared&&index<4?&p->controls[index]:NULL;}
+struct ssx3_native_gpu_window_outcome ssx3_native_process_input_roster(struct ssx3_native_process_input *p,ssx3_host_input_sdl_device_info *items,uint32_t capacity,uint32_t *count)
+{if(!on_main(p))return(struct ssx3_native_gpu_window_outcome){.code=SSX3_NATIVE_GPU_WINDOW_THREAD};return ssx3_startup_native_graphics_input_roster(p->graphics,items,capacity,count);}
+
+struct ssx3_native_gpu_window_outcome ssx3_native_process_input_bind(struct ssx3_native_process_input *p,unsigned index,const ssx3_host_input_selection *selection,const ssx3_host_input_map_config *config,const struct ssx3_native_control_binding *bindings,size_t count,int shared,int clamp)
+{if(!on_main(p))return(struct ssx3_native_gpu_window_outcome){.code=SSX3_NATIVE_GPU_WINDOW_THREAD};pthread_mutex_lock(&p->lock);if(p->source_active||p->opening||p->closing){pthread_mutex_unlock(&p->lock);return(struct ssx3_native_gpu_window_outcome){.code=SSX3_NATIVE_GPU_WINDOW_BUSY};}struct ssx3_native_gpu_window_outcome r=ssx3_startup_native_graphics_input_bind(p->graphics,index,selection,config,bindings,count,shared,clamp);pthread_mutex_unlock(&p->lock);return r;}
+struct ssx3_native_gpu_window_outcome ssx3_native_process_input_unbind(struct ssx3_native_process_input *p,unsigned index)
+{if(!on_main(p))return(struct ssx3_native_gpu_window_outcome){.code=SSX3_NATIVE_GPU_WINDOW_THREAD};pthread_mutex_lock(&p->lock);if(p->source_active||p->opening||p->closing){pthread_mutex_unlock(&p->lock);return(struct ssx3_native_gpu_window_outcome){.code=SSX3_NATIVE_GPU_WINDOW_BUSY};}struct ssx3_native_gpu_window_outcome r=ssx3_startup_native_graphics_input_unbind(p->graphics,index);pthread_mutex_unlock(&p->lock);return r;}
+int ssx3_native_process_input_close(struct ssx3_native_process_input **owner,struct ssx3_native_process_input_outcome *result)
+{
+ if(!owner||!*owner||!result)return 0;struct ssx3_native_process_input *p=*owner;memset(result,0,sizeof *result);
+ if(!p->main_actor_live&&syscall(SYS_gettid)==getpid()){p->main_actor=pthread_self();p->main_actor_live=1;}
+ if(!on_main(p)){result->native_error=EPERM;return 0;}pthread_mutex_lock(&p->lock);if(p->source_active||p->opening||p->controls_ready||(p->replay_ready&&!p->retired)){pthread_mutex_unlock(&p->lock);result->native_error=EBUSY;return 0;}p->closing=1;pthread_mutex_unlock(&p->lock);
+ if(p->session_owned){result->window=ssx3_startup_native_graphics_input_close(p->graphics);if(result->window.code)return 0;p->session_owned=0;}
+ if(p->host){result->host=ssx3_host_input_destroy(&p->host);if(result->host)return 0;}
+ if(p->backend){result->host=ssx3_host_input_sdl_destroy(&p->backend);if(result->host)return 0;}
+ if(p->replay_lock_live)pthread_mutex_destroy(&p->replay_lock);pthread_mutex_destroy(&p->lock);free(p);*owner=NULL;result->success=1;return 1;
+}

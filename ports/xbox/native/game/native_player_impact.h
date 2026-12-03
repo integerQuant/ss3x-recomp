@@ -1,0 +1,29 @@
+#ifndef SSX3_NATIVE_PLAYER_IMPACT_H
+#define SSX3_NATIVE_PLAYER_IMPACT_H
+#include <stdint.h>
+#include "native_world_contact.h"
+struct ssx3_player;struct ssx3_player_reset_services;
+/* The real 2C1C0/29910 argument: contact point, relative velocity,
+ * collision normal and impact strength. Native fields are semantic rather
+ * than an executable Source layout; callers retain their real resources. */
+struct ssx3_player_impact {float point[4],origin[4],axis[4],strength;};
+struct ssx3_render_world;
+/* 2C36D..2C46B, after the caller's selected/projection-adjusted contact. */
+int ssx3_player_impact_construct(const struct ssx3_player *,const struct ssx3_render_world *,
+ const float zero_direction[4],const struct ssx3_world_contact *,struct ssx3_player_impact *);
+struct ssx3_player_impact_publication {
+ struct ssx3_world_contact contact;struct ssx3_player_impact impact;
+};
+/*2C1C0 publishes one real object loan;24C78/retirement releases it. */
+int ssx3_player_impact_publish(struct ssx3_player_impact_publication *,const struct ssx3_world_contact *,const struct ssx3_player_impact *);
+void ssx3_player_impact_clear(struct ssx3_player_impact_publication *);
+int ssx3_player_impact_reaction(struct ssx3_player *,const struct ssx3_player_reset_services *,
+ const struct ssx3_player_impact *,uint8_t sound);
+/* 2ACE0 entry through its zero-material-factor reaction; its remaining
+ * response still returns ENOTSUP at the real branch. */
+int ssx3_player_impact_object_response(struct ssx3_player *,const struct ssx3_player_reset_services *,
+ const struct ssx3_world_contact *,const struct ssx3_player_impact *,float);
+/* 29EF0 through the actual material-flag recovery branch. */
+int ssx3_player_impact_surface_response(struct ssx3_player *,const struct ssx3_player_reset_services *,
+ const struct ssx3_player_impact *,int32_t surface);
+#endif

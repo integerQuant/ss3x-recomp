@@ -1,0 +1,80 @@
+#include "native_replay_snapshot.h"
+#include "native_replay_frames.h"
+#include "native_gameplay_module_replay.h"
+#include "native_gameplay_owner.h"
+#include "native_gameplay_actor_registry.h"
+#include "native_gameplay_world.h"
+#include "native_game_process_context.h"
+#include "native_first_state_owner.h"
+#include "native_game_services.h"
+#include "native_player_manager.h"
+#include "native_player_focus.h"
+#include "native_player_manager_replay.h"
+#include "native_avalanche_snapshot.h"
+#include "native_grid_crowd2d.h"
+#include "native_grid_crowd3d.h"
+#include "native_grid_effect_groups.h"
+#include "native_grid_actor_snapshot.h"
+#include "native_player_focus_replay.h"
+#include <errno.h>
+#include <stdio.h>
+int ssx3_replay_snapshot_write(struct ssx3_native_gameplay_state *g,struct ssx3_replay_frame *f)
+{
+ if(!g||!g->constructed||!g->process||!g->process->frontend||!g->process->frontend->services||!g->world||!g->players||!g->actor_registry||!g->actor_registry->script_loan||!g->crowd2d||!g->crowd3d||!g->effect_groups||!g->players->focus||!f||f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1)return EINVAL;
+ struct ssx3_game_services_owner *services=g->process->frontend->services;struct ssx3_gameplay_actor_registry *a=g->actor_registry;
+ int e;const char *stage;
+#define SNAPSHOT_STEP(label,call) do {stage=label;e=(call);if(e)goto failed;} while(0)
+ SNAPSHOT_STEP("rewind",ssx3_replay_frame_rewind_write(f));
+ SNAPSHOT_STEP("process",ssx3_game_services_replay_process_write(services,f));
+ SNAPSHOT_STEP("services",ssx3_game_services_replay_write(services,f));
+ SNAPSHOT_STEP("module",ssx3_gameplay_module_replay_write(g,f));
+ SNAPSHOT_STEP("players",ssx3_player_manager_replay_write(g->players,f));
+ struct ssx3_avalanche_snapshot avalanche;SNAPSHOT_STEP("avalanche",ssx3_avalanche_snapshot_write(&g->process->avalanche,&avalanche));
+ SNAPSHOT_STEP("avalanche_bytes",ssx3_replay_frame_write(f,avalanche.bytes,sizeof avalanche.bytes));
+ SNAPSHOT_STEP("wscript",ssx3_game_services_wscript_replay_write(services,a->script_loan,f));
+ SNAPSHOT_STEP("crowd2d",ssx3_grid_crowd2d_snapshot_write(g->crowd2d,f));
+ SNAPSHOT_STEP("crowd3d",ssx3_grid_crowd3d_snapshot_write(g->crowd3d,f));
+ SNAPSHOT_STEP("effect_groups",ssx3_grid_effect_groups_snapshot_write(g->effect_groups,f));
+ uint32_t written=0;SNAPSHOT_STEP("bucket1",ssx3_grid_actor_snapshot_write(&a->actors,1,f,&written));
+ SNAPSHOT_STEP("bucket8",ssx3_grid_actor_snapshot_bucket8_write(&a->actors,f,&written));
+ SNAPSHOT_STEP("focus",ssx3_player_focus_replay_write(g->players->focus,&a->changes,f));
+#undef SNAPSHOT_STEP
+ return 0;
+failed:
+ fprintf(stderr,"REPLAY_SNAPSHOT_FAILURE stage=%s error=%d bytes=%u encoding=%d state=%d current=%d current_phase=%d players=%d human=%d computer=%d computer_actor=%d focus_count=%zu focus_objects=%u\n",stage,e,f->bytes,(int)f->encoding,g->state_service.current,g->players->state,g->players->current_phase,g->players->player_count,g->players->human_count,g->players->computer_count,g->players->computer_actor_count,g->players->focus->count,g->players->focus->state);
+ return e;
+}
+
+#include "native_player_owner.h"
+#include "native_player_nearby_query.h"
+#include "native_scene_spatial_query.h"
+#include "native_menu_scene_lifetime.h"
+#include "native_menu_mesh_scene.h"
+#include "native_game_view_layout.h"
+#include "native_game_view.h"
+#include <string.h>
+int ssx3_replay_snapshot_refresh(struct ssx3_replay_snapshot_refresh *o,struct ssx3_native_gameplay_state *g,int *done)
+{
+ if(!o||!g||!g->actor_registry||!g->players||!g->world||!g->views||!done)return EINVAL;*done=0;
+ if(o->stage&&o->game!=g)return EBUSY;if(o->error)return o->error;
+ if(!o->stage){o->game=g;o->stage=1;}
+ int e;
+ if(o->stage==1){e=ssx3_grid_actor_process_update_spatial(&g->actor_registry->actors,1);if(e)return o->error=e;o->stage=2;}
+ if(o->stage==2){if(g->players->player_count<0||g->players->player_count>6)return o->error=ERANGE;
+  while(o->index<(unsigned)g->players->player_count){struct ssx3_player *p=g->players->players[o->index];
+   if(!p||p->manager_owner!=g->players||p->nearby.scene!=&g->world->spatial)return o->error=ENODATA;
+   struct ssx3_menu_mesh_scene *scene=ssx3_menu_scene_lifetime_scene(p->scene_lifetime);int32_t hips=p->load_prefix.binding.hips;
+   if(!scene||!scene->bone_transforms||hips<0||(size_t)hips>=scene->pose_count)return o->error=ENODATA;
+   struct ssx3_scene_spatial_box bounds;memcpy(bounds.minimum,p->motion.pose_460,16);memcpy(bounds.maximum,p->motion.pose_470,16);
+   e=ssx3_player_nearby_refresh(&p->nearby,&bounds);if(e)return o->error=e;
+   e=ssx3_player_nearby_select_lights(&p->nearby,scene->bone_transforms[hips],p->load_prefix.lights);if(e)return o->error=e;++o->index;
+  }o->index=0;o->stage=3;
+ }
+ if(o->stage==3){if(g->views->active_count>2)return o->error=ERANGE;
+  while(o->index<g->views->active_count){struct ssx3_game_view *view=g->views->owned_views[o->index];if(!view)return o->error=ENODATA;
+   e=ssx3_game_view_update(view);if(e)return o->error=e;++o->index;}
+ }
+ memset(o,0,sizeof *o);*done=1;return 0;
+}
+int ssx3_replay_snapshot_refresh_abort(struct ssx3_replay_snapshot_refresh *o)
+{if(!o||!o->stage)return EINVAL;int e=o->error;memset(o,0,sizeof *o);return e;}

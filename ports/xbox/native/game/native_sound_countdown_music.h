@@ -1,0 +1,22 @@
+#ifndef SSX3_NATIVE_SOUND_COUNTDOWN_MUSIC_H
+#define SSX3_NATIVE_SOUND_COUNTDOWN_MUSIC_H
+#include <stdint.h>
+struct ssx3_native_sound_context;
+/* 10DE50 ends after selection; it does not load or replace a sequence. */
+struct ssx3_sound_song_choice {
+ unsigned stage,remaining;int32_t previous;int error;
+};
+int ssx3_sound_gameplay_choose_song(struct ssx3_native_sound_context *,struct ssx3_sound_song_choice *,int *completed);
+/* 10DE50 -> 10DBA0(0,0,-1,0) -> 104650 after the accepted 1145B0(1)
+ * cue. Resumable actual Sound/Manager/sequence ownership; completed is Source
+ * completion, while an error retains the real prefix for abort. */
+int ssx3_sound_countdown_music_one(struct ssx3_native_sound_context *,int *completed);
+/* 10C110: same genuine 10DE50/10DBA0 body, selection36 and no pause. */
+int ssx3_sound_gameplay_start_music(struct ssx3_native_sound_context *,int32_t selection,int *completed);
+int ssx3_sound_gameplay_load_current_music(struct ssx3_native_sound_context *,int32_t selection,int *completed);
+int ssx3_sound_gameplay_load_ambient(struct ssx3_native_sound_context *,unsigned,int *completed);
+int ssx3_sound_gameplay_load_peak(struct ssx3_native_sound_context *,unsigned,int *completed);
+int ssx3_sound_gameplay_load_program(struct ssx3_native_sound_context *,unsigned,int32_t,int *completed);
+int ssx3_sound_countdown_music_one_abort(struct ssx3_native_sound_context *,int *completed);
+int ssx3_sound_gameplay_load_chartune(struct ssx3_native_sound_context *,int32_t,int *);
+#endif

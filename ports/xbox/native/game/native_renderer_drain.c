@@ -1,0 +1,46 @@
+#include "native_renderer_drain.h"
+#include "native_renderer_owner.h"
+#include "native_renderer_frame.h"
+#include "native_graphics_owner.h"
+#include "native_renderer_process_lights.h"
+#include <stdatomic.h>
+
+int ssx3_renderer_frame_ready(struct ssx3_renderer_owner *owner,
+ unsigned char *ready)
+{
+ if(!owner||!ready)return 0;
+ struct ssx3_renderer *r=&owner->renderer;
+ if(ssx3_renderer_process_lights_reset_world(owner->world)!=SSX3_PROCESS_LIGHTS_OK){
+  ssx3_renderer_native_fail(r);return 0;
+ }
+ /* The concrete +1E4 method is the authenticated 1BB5B0→1B2DB0 return. */
+ int32_t index=r->frame_number%2;
+ if(index<0||!owner->commands.bank[index].records){ssx3_renderer_native_fail(r);return 0;}
+ *ready=owner->commands.bank[index].used==0;
+ return 1;
+}
+
+int ssx3_renderer_drain(struct ssx3_renderer_owner *owner)
+{
+ if(!owner)return 0;
+ if(owner->fatal_quiesced)return 1;
+ struct ssx3_renderer *r=&owner->renderer;
+ ssx3_native_renderer_frame(r,&owner->commands);
+ if(ssx3_renderer_has_error(r))return 0;
+
+ /* The native grid binding is the one live Source-side stream selection.
+  * Submitted Vulkan draws own their copied buffers through their real fences;
+  * removing this CPU selection neither waits for nor completes those draws. */
+ if(!ssx3_renderer_grid_unbind(r)){ssx3_renderer_native_fail(r);return 0;}
+ for(unsigned stage=0;stage<4;stage++)
+  if(!ssx3_renderer_bind_texture_selector(r,stage,-1)) {
+   ssx3_renderer_native_fail(r);return 0;
+  }
+
+ for(;;) {
+  unsigned char ready=0;
+  if(!ssx3_renderer_frame_ready(owner,&ready))return 0;
+  if(ready)return 1;
+  atomic_signal_fence(memory_order_seq_cst);
+ }
+}

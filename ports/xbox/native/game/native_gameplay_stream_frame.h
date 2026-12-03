@@ -1,0 +1,6 @@
+#ifndef SSX3_NATIVE_GAMEPLAY_STREAM_FRAME_H
+#define SSX3_NATIVE_GAMEPLAY_STREAM_FRAME_H
+struct ssx3_native_gameplay_state;
+int ssx3_gameplay_stream_frame(struct ssx3_native_gameplay_state *,int *);
+int ssx3_gameplay_stream_frame_abort(struct ssx3_native_gameplay_state *);
+#endif

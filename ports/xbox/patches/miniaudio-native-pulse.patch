@@ -1,0 +1,73 @@
+--- a/miniaudio.h
++++ b/miniaudio.h
+@@ -31892,6 +31892,12 @@
+     }
+ }
+ 
++/* SSX3 native host observes the actual Pulse submission result. */
++extern void ssx3_native_audio_pulse_submission(void* owner, ma_uint32 frames, int result);
++extern void ssx3_native_audio_pulse_discontinuity(void* owner);
++extern int ssx3_native_audio_pulse_cancel_write(void* owner, void* stream);
++extern void ssx3_native_audio_pulse_short_write(void* owner, int cancel_result);
++extern void ssx3_native_audio_pulse_backend_failure(void* owner);
+ static ma_result ma_device_write_to_stream__pulse(ma_device* pDevice, ma_pa_stream* pStream, ma_uint64* pFramesProcessed)
+ {
+     ma_result result = MA_SUCCESS;
+@@ -31910,12 +31916,24 @@
+ 
+     bytesMapped = ((ma_pa_stream_writable_size_proc)pDevice->pContext->pulse.pa_stream_writable_size)(pStream);
+     if (bytesMapped != (size_t)-1) {
++        /* The source engine owns one 256-frame transaction until this write
++         * finishes. Never request a second transaction inside one write. */
++        if (bytesMapped < 256u * bpf) goto done;
++        bytesMapped = 256u * bpf;
+         if (bytesMapped > 0) {
+             ma_uint64 framesMapped;
+             void* pMappedPCMFrames;
+             int pulseResult = ((ma_pa_stream_begin_write_proc)pDevice->pContext->pulse.pa_stream_begin_write)(pStream, &pMappedPCMFrames, &bytesMapped);
+             if (pulseResult < 0) {
++                ssx3_native_audio_pulse_submission(pDevice->pUserData, 0, pulseResult);
+                 result = ma_result_from_pulse(pulseResult);
++                goto done;
++            }
++
++            if (bytesMapped != 256u * bpf) {
++                int cancelResult = ssx3_native_audio_pulse_cancel_write(pDevice->pUserData, pStream);
++                ssx3_native_audio_pulse_short_write(pDevice->pUserData, cancelResult);
++                result = MA_ERROR;
+                 goto done;
+             }
+ 
+@@ -31929,6 +31947,7 @@
+             }
+ 
+             pulseResult = ((ma_pa_stream_write_proc)pDevice->pContext->pulse.pa_stream_write)(pStream, pMappedPCMFrames, bytesMapped, NULL, 0, MA_PA_SEEK_RELATIVE);
++            ssx3_native_audio_pulse_submission(pDevice->pUserData, (ma_uint32)framesMapped, pulseResult);
+             if (pulseResult < 0) {
+                 result = ma_result_from_pulse(pulseResult);
+                 goto done;  /* Failed to write data to stream. */
+@@ -31940,6 +31959,7 @@
+             goto done;
+         }
+     } else {
++        ssx3_native_audio_pulse_backend_failure(pDevice->pUserData);
+         result = MA_ERROR;  /* Failed to retrieve the writable size. Abort. */
+         goto done;
+     }
+@@ -32011,6 +32031,7 @@
+     }
+ 
+     if (suspended == 1) {
++        ssx3_native_audio_pulse_discontinuity(pDevice->pUserData);
+         ma_log_post(ma_device_get_log(pDevice), MA_LOG_LEVEL_DEBUG, "[Pulse] Device suspended state changed. Suspended.\n");
+         ma_device__on_notification_stopped(pDevice);
+     } else {
+@@ -32022,6 +32043,8 @@
+ static void ma_device_on_rerouted__pulse(ma_pa_stream* pStream, void* pUserData)
+ {
+     ma_device* pDevice = (ma_device*)pUserData;
++
++    ssx3_native_audio_pulse_discontinuity(pDevice->pUserData);
+ 
+     (void)pStream;
+     (void)pUserData;

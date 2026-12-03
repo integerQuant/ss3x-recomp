@@ -1,0 +1,5 @@
+#ifndef SSX3_NATIVE_PLAYER_SCRIPT_VISIBILITY_H
+#define SSX3_NATIVE_PLAYER_SCRIPT_VISIBILITY_H
+struct ssx3_player_script;
+int ssx3_player_script_consume_visibility(struct ssx3_player_script *);
+#endif

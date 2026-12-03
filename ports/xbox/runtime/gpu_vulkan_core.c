@@ -1,0 +1,400 @@
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
+#include "gpu_vulkan_core.h"
+#include <stdatomic.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+/* One creator MAIN thread serializes every handle and queue operation. These
+ * private handles never imply guest GPU completion or presentation retirement. */
+static atomic_uint_fast64_t cookies=1;
+static enum ssx3_vk_status refuse(struct ssx3_vk_context *c,enum ssx3_vk_status status,const char *op,const char *detail){
+ if(c&&c->error.status==SSX3_VK_OK){
+  memset(&c->error,0,sizeof c->error);c->error.status=status;
+  snprintf(c->error.operation,sizeof c->error.operation,"%s",op?op:"");
+  snprintf(c->error.detail,sizeof c->error.detail,"%s",detail?detail:"");
+ }
+ return status;
+}
+/* Admit the actual native MAIN role once at context construction. A context
+ * remains bound to that pthread for its entire owned device lifetime. */
+static _Thread_local unsigned native_main_admitted;
+static enum ssx3_vk_status authority(struct ssx3_vk_context *c){
+ if(!c||c->original_self!=c||!c->initialized||!c->owner_cookie)return SSX3_VK_ARGUMENT;
+ if(!native_main_admitted||!pthread_equal(c->creator,pthread_self()))return SSX3_VK_THREAD;
+ return SSX3_VK_OK;
+}
+static enum ssx3_vk_status usable(struct ssx3_vk_context *c){
+ enum ssx3_vk_status s=authority(c);if(s)return s;
+ if(c->device_lost)return SSX3_VK_DEVICE_LOST;
+ if(c->command_state==SSX3_VK_POISONED)return refuse(c,SSX3_VK_NATIVE,"core-state","Uncertain native execution is quarantined");
+ if(c->closing)return refuse(c,SSX3_VK_BUSY,"core-state","Owner is closing");
+ if(!c->device)return refuse(c,SSX3_VK_NOT_READY,"core-state","Required logical device is absent");
+ return SSX3_VK_OK;
+}
+static void accepted(struct ssx3_vk_context *c){memset(&c->error,0,sizeof c->error);}
+enum ssx3_vk_status ssx3_vk_native_error(struct ssx3_vk_context *c,VkResult r,const char *op,const char *detail){
+ enum ssx3_vk_status s=authority(c);if(s)return s;
+ if(r==VK_SUCCESS)return SSX3_VK_OK;
+ s=r==VK_ERROR_DEVICE_LOST?SSX3_VK_DEVICE_LOST:r==VK_TIMEOUT?SSX3_VK_TIMEOUT:r==VK_NOT_READY?SSX3_VK_NOT_READY:SSX3_VK_NATIVE;
+ if(r==VK_ERROR_DEVICE_LOST){c->device_lost=1;c->command_state=SSX3_VK_POISONED;}
+ if(r==VK_ERROR_UNKNOWN||r==VK_ERROR_VALIDATION_FAILED_EXT)c->command_state=SSX3_VK_POISONED;
+ if(c->error.status==SSX3_VK_OK){
+  refuse(c,s,op,detail);c->error.result=r;c->error.has_result=1;
+ }
+ return s;
+}
+static int extension(const VkExtensionProperties *p,uint32_t n,const char *name){
+ for(uint32_t i=0;i<n;i++)if(!strcmp(p[i].extensionName,name))return 1;
+ return 0;
+}
+static enum ssx3_vk_status instance_extensions(struct ssx3_vk_context *c,VkExtensionProperties **out,uint32_t *count){
+ for(unsigned retry=0;retry<4;retry++){
+  uint32_t n=0;VkResult r=vkEnumerateInstanceExtensionProperties(NULL,&n,NULL);
+  if(r!=VK_SUCCESS)return ssx3_vk_native_error(c,r,"vkEnumerateInstanceExtensionProperties/count",NULL);
+  if(n>1024)return refuse(c,SSX3_VK_LIMIT,"instance-extensions","Actual extension count exceeds required bound1024");
+  VkExtensionProperties *p=calloc(n?n:1,sizeof *p);if(!p)return refuse(c,SSX3_VK_NOMEM,"instance-extensions","Host extension roster allocation failed");
+  r=vkEnumerateInstanceExtensionProperties(NULL,&n,p);
+  if(r==VK_INCOMPLETE){free(p);continue;}
+  if(r!=VK_SUCCESS){free(p);return ssx3_vk_native_error(c,r,"vkEnumerateInstanceExtensionProperties/list",NULL);}
+  *out=p;*count=n;return SSX3_VK_OK;
+ }
+ return refuse(c,SSX3_VK_LIMIT,"instance-extensions","VK_INCOMPLETE persisted after4 bounded enumeration attempts");
+}
+static enum ssx3_vk_status device_extensions(struct ssx3_vk_context *c,VkPhysicalDevice physical,VkExtensionProperties **out,uint32_t *count){
+ for(unsigned retry=0;retry<4;retry++){
+  uint32_t n=0;VkResult r=vkEnumerateDeviceExtensionProperties(physical,NULL,&n,NULL);
+  if(r!=VK_SUCCESS)return ssx3_vk_native_error(c,r,"vkEnumerateDeviceExtensionProperties/count",NULL);
+  if(n>4096)return refuse(c,SSX3_VK_LIMIT,"device-extensions","Actual extension count exceeds required bound4096");
+  VkExtensionProperties *p=calloc(n?n:1,sizeof *p);if(!p)return refuse(c,SSX3_VK_NOMEM,"device-extensions","Host extension roster allocation failed");
+  r=vkEnumerateDeviceExtensionProperties(physical,NULL,&n,p);
+  if(r==VK_INCOMPLETE){free(p);continue;}
+  if(r!=VK_SUCCESS){free(p);return ssx3_vk_native_error(c,r,"vkEnumerateDeviceExtensionProperties/list",NULL);}
+  *out=p;*count=n;return SSX3_VK_OK;
+ }
+ return refuse(c,SSX3_VK_LIMIT,"device-extensions","VK_INCOMPLETE persisted after4 bounded enumeration attempts");
+}
+enum ssx3_vk_status ssx3_vk_instance_open(struct ssx3_vk_context *c,uint32_t n,const char *const *names){
+ if(!c||n>64||(n&&!names))return SSX3_VK_ARGUMENT;
+ if(getpid()!=gettid())return SSX3_VK_THREAD;
+ native_main_admitted=1;
+ if(c->original_self||c->owner_cookie||c->initialized||c->instance||c->physical||c->device||c->queue||c->command_pool||c->command||c->fence||c->child_count||c->memory_reserved_bytes||c->submission_in_use)return SSX3_VK_BUSY;
+ memset(c,0,sizeof *c);
+ uint_fast64_t cookie=atomic_load(&cookies);
+ do{if(!cookie||cookie>=UINTPTR_MAX)return refuse(c,SSX3_VK_LIMIT,"context-cookie","No fresh context identity remains");}
+ while(!atomic_compare_exchange_weak(&cookies,&cookie,cookie+1));
+ c->original_self=c;c->creator=pthread_self();c->initialized=1;c->memory_budget_bytes=SSX3_VK_MEMORY_BUDGET;c->owner_cookie=(uintptr_t)cookie;
+ uint32_t loader=0;VkResult r=vkEnumerateInstanceVersion(&loader);
+ if(r!=VK_SUCCESS)return ssx3_vk_native_error(c,r,"vkEnumerateInstanceVersion",NULL);
+ if(loader<VK_API_VERSION_1_1){char d[128];snprintf(d,sizeof d,"Required loader api>=%u actual=%u",VK_API_VERSION_1_1,loader);return refuse(c,SSX3_VK_VERSION,"loader-api",d);}
+ c->instance_api=loader>=VK_API_VERSION_1_2?VK_API_VERSION_1_2:VK_API_VERSION_1_1;
+ VkExtensionProperties *available=NULL;uint32_t available_count=0;
+ enum ssx3_vk_status s=instance_extensions(c,&available,&available_count);if(s)return s;
+ unsigned surface=0,capabilities=0,maintenance=0;
+ for(uint32_t i=0;i<n;i++){
+  if(!names[i]||!names[i][0]||strnlen(names[i],VK_MAX_EXTENSION_NAME_SIZE)==VK_MAX_EXTENSION_NAME_SIZE){free(available);return refuse(c,SSX3_VK_ARGUMENT,"instance-extension","Extension name must be a bounded nonempty string");}
+  for(uint32_t j=0;j<i;j++)if(!strcmp(names[i],names[j])){free(available);return refuse(c,SSX3_VK_ARGUMENT,"instance-extension","Duplicate extension requested");}
+  if(!extension(available,available_count,names[i])){
+   char d[256];snprintf(d,sizeof d,"Required instance extension absent: %s",names[i]);free(available);return refuse(c,SSX3_VK_EXTENSION,"instance-extension",d);
+  }
+  surface|=!strcmp(names[i],VK_KHR_SURFACE_EXTENSION_NAME);
+  capabilities|=!strcmp(names[i],VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME);
+  maintenance|=!strcmp(names[i],VK_EXT_SURFACE_MAINTENANCE_1_EXTENSION_NAME);
+ }
+ free(available);
+ if(maintenance&&(!surface||!capabilities))return refuse(c,SSX3_VK_EXTENSION,"surface-maintenance","EXTsurfaceMaintenance1 requires explicit KHRsurface and KHRgetSurfaceCapabilities2");
+ VkApplicationInfo app={.sType=VK_STRUCTURE_TYPE_APPLICATION_INFO,.pApplicationName="SSX3 Vulkan native",.apiVersion=c->instance_api};
+ VkInstanceCreateInfo info={.sType=VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,.pApplicationInfo=&app,.enabledExtensionCount=n,.ppEnabledExtensionNames=names};
+ VkInstance instance=VK_NULL_HANDLE;r=vkCreateInstance(&info,NULL,&instance);
+ if(r!=VK_SUCCESS)return ssx3_vk_native_error(c,r,"vkCreateInstance",NULL);
+ c->instance=instance;
+ c->surface_maintenance_ext=maintenance&&surface&&capabilities;
+ return SSX3_VK_OK;
+}
+enum ssx3_vk_status ssx3_vk_device_open(struct ssx3_vk_context *c,VkSurfaceKHR surface){
+ enum ssx3_vk_status s=authority(c);if(s)return s;
+ if(!c->instance)return refuse(c,SSX3_VK_NOT_READY,"device-open","Required instance is absent");
+ if(c->device||c->command_pool||c->fence||c->closing||c->device_lost||c->command_state==SSX3_VK_POISONED)return refuse(c,SSX3_VK_BUSY,"device-open","Owner already contains device effects or is closing/quarantined");
+ accepted(c);
+ if(surface&&!c->surface_maintenance_ext)return refuse(c,SSX3_VK_EXTENSION,"device-open","Surface requires enabled EXTsurfaceMaintenance1 with dependencies");
+ VkPhysicalDevice physicals[32];uint32_t count=0;VkResult r=VK_INCOMPLETE;
+ for(unsigned retry=0;retry<4;retry++){
+  count=0;r=vkEnumeratePhysicalDevices(c->instance,&count,NULL);
+  if(r!=VK_SUCCESS)return ssx3_vk_native_error(c,r,"vkEnumeratePhysicalDevices/count",NULL);
+  if(!count||count>32){char d[128];snprintf(d,sizeof d,"Required physical device count1..32 actual=%u",count);return refuse(c,SSX3_VK_ADAPTER,"physical-devices",d);}
+  r=vkEnumeratePhysicalDevices(c->instance,&count,physicals);if(r!=VK_INCOMPLETE)break;
+ }
+ if(r!=VK_SUCCESS)return ssx3_vk_native_error(c,r,"vkEnumeratePhysicalDevices/list",NULL);
+ unsigned exact=0,software=0;
+ for(uint32_t i=0;i<count;i++){
+  VkPhysicalDeviceProperties p;vkGetPhysicalDeviceProperties(physicals[i],&p);
+  if(!i)c->properties=p;
+  software|=p.deviceType==VK_PHYSICAL_DEVICE_TYPE_CPU||strstr(p.deviceName,"llvmpipe")!=NULL||strstr(p.deviceName,"lavapipe")!=NULL;
+  if(p.vendorID==0x1002&&p.deviceID==0x7590&&p.deviceType==VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU){c->physical=physicals[i];c->properties=p;exact++;}
+ }
+ if(exact!=1){char d[256];snprintf(d,sizeof d,"Required one discrete AMD1002:7590; actual matches=%u firstvendor=%04x device=%04x type=%u name=%.120s",exact,c->properties.vendorID,c->properties.deviceID,c->properties.deviceType,c->properties.deviceName);return refuse(c,!exact&&software?SSX3_VK_SOFTWARE:SSX3_VK_ADAPTER,"physical-device",d);}
+ if(c->properties.apiVersion<VK_API_VERSION_1_1){char d[128];snprintf(d,sizeof d,"Required device api>=%u actual=%u",VK_API_VERSION_1_1,c->properties.apiVersion);return refuse(c,SSX3_VK_VERSION,"device-api",d);}
+ VkExtensionProperties *extensions=NULL;uint32_t extension_count=0;
+ s=device_extensions(c,c->physical,&extensions,&extension_count);if(s)return s;
+ unsigned driver_extension=extension(extensions,extension_count,VK_KHR_DRIVER_PROPERTIES_EXTENSION_NAME);
+ unsigned driver_core=c->instance_api>=VK_API_VERSION_1_2&&c->properties.apiVersion>=VK_API_VERSION_1_2;
+ if(!driver_core&&!driver_extension){free(extensions);return refuse(c,SSX3_VK_EXTENSION,"driver-properties","Device1.1 requires KHRdriverProperties for authenticated driver identity");}
+ c->driver=(VkPhysicalDeviceDriverProperties){.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};
+ VkPhysicalDeviceProperties2 properties={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2,.pNext=&c->driver};
+ vkGetPhysicalDeviceProperties2(c->physical,&properties);c->properties=properties.properties;
+ if(c->driver.driverID!=VK_DRIVER_ID_MESA_RADV||strcmp(c->driver.driverName,"radv")||strcmp(c->properties.deviceName,"AMD Radeon RX 9060 XT (RADV GFX1200)")){
+  char d[256];snprintf(d,sizeof d,"Required RADV RX9060XT GFX1200; actual driverID=%u driver=%.40s device=%.120s",c->driver.driverID,c->driver.driverName,c->properties.deviceName);free(extensions);return refuse(c,SSX3_VK_ADAPTER,"driver-identity",d);
+ }
+ const char *enabled[3];uint32_t enabled_count=0;
+ if(!driver_core)enabled[enabled_count++]=VK_KHR_DRIVER_PROPERTIES_EXTENSION_NAME;
+ VkPhysicalDeviceSwapchainMaintenance1FeaturesEXT maintenance={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SWAPCHAIN_MAINTENANCE_1_FEATURES_EXT};
+ if(surface){
+  if(!extension(extensions,extension_count,VK_KHR_SWAPCHAIN_EXTENSION_NAME)||!extension(extensions,extension_count,VK_EXT_SWAPCHAIN_MAINTENANCE_1_EXTENSION_NAME)){
+   free(extensions);return refuse(c,SSX3_VK_EXTENSION,"swapchain-extensions","Required KHRswapchain and EXTswapchainMaintenance1 actual support");
+  }
+  VkPhysicalDeviceFeatures2 features={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,.pNext=&maintenance};
+  vkGetPhysicalDeviceFeatures2(c->physical,&features);
+  if(!maintenance.swapchainMaintenance1){free(extensions);return refuse(c,SSX3_VK_EXTENSION,"swapchain-feature","Required swapchainMaintenance1=true; actual=false");}
+  enabled[enabled_count++]=VK_KHR_SWAPCHAIN_EXTENSION_NAME;enabled[enabled_count++]=VK_EXT_SWAPCHAIN_MAINTENANCE_1_EXTENSION_NAME;
+ }
+ free(extensions);vkGetPhysicalDeviceMemoryProperties(c->physical,&c->memory);
+ uint32_t families=0;vkGetPhysicalDeviceQueueFamilyProperties(c->physical,&families,NULL);
+ if(!families||families>64)return refuse(c,SSX3_VK_LIMIT,"queue-families","Required1..64 queue families");
+ VkQueueFamilyProperties queues[64];vkGetPhysicalDeviceQueueFamilyProperties(c->physical,&families,queues);
+ unsigned found=0;
+ for(uint32_t i=0;i<families;i++){
+  if(!queues[i].queueCount||(queues[i].queueFlags&(VK_QUEUE_GRAPHICS_BIT|VK_QUEUE_TRANSFER_BIT))!=(VK_QUEUE_GRAPHICS_BIT|VK_QUEUE_TRANSFER_BIT))continue;
+  if(surface){VkBool32 present=VK_FALSE;r=vkGetPhysicalDeviceSurfaceSupportKHR(c->physical,i,surface,&present);if(r!=VK_SUCCESS)return ssx3_vk_native_error(c,r,"vkGetPhysicalDeviceSurfaceSupportKHR",NULL);if(!present)continue;}
+  c->queue_family=i;found=1;break;
+ }
+ if(!found)return refuse(c,SSX3_VK_PROFILE,"queue-family","Required same graphics+transfer queue with surface present support whenWSI");
+ memset(&c->enabled_features,0,sizeof c->enabled_features);
+ VkPhysicalDeviceFeatures available_features;vkGetPhysicalDeviceFeatures(c->physical,&available_features);
+ c->enabled_features.occlusionQueryPrecise=available_features.occlusionQueryPrecise;
+ c->enabled_features.largePoints=available_features.largePoints;
+ float priority=1.0f;VkDeviceQueueCreateInfo queue={.sType=VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,.queueFamilyIndex=c->queue_family,.queueCount=1,.pQueuePriorities=&priority};
+ VkDeviceCreateInfo info={.sType=VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,.pNext=surface?&maintenance:NULL,.queueCreateInfoCount=1,.pQueueCreateInfos=&queue,.enabledExtensionCount=enabled_count,.ppEnabledExtensionNames=enabled,.pEnabledFeatures=&c->enabled_features};
+ VkDevice device=VK_NULL_HANDLE;r=vkCreateDevice(c->physical,&info,NULL,&device);if(r!=VK_SUCCESS)return ssx3_vk_native_error(c,r,"vkCreateDevice",NULL);
+ c->device=device;
+ c->wsi=surface!=VK_NULL_HANDLE;c->swapchain_maintenance_ext=c->wsi;
+ vkGetDeviceQueue(c->device,c->queue_family,0,&c->queue);
+ if(!c->queue)return refuse(c,SSX3_VK_NATIVE,"vkGetDeviceQueue","Native queue handle absent after device creation");
+ VkCommandPoolCreateInfo pool={.sType=VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO,.flags=VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT,.queueFamilyIndex=c->queue_family};
+ VkCommandPool command_pool=VK_NULL_HANDLE;r=vkCreateCommandPool(c->device,&pool,NULL,&command_pool);if(r!=VK_SUCCESS)return ssx3_vk_native_error(c,r,"vkCreateCommandPool",NULL);
+ c->command_pool=command_pool;
+ VkCommandBufferAllocateInfo alloc={.sType=VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,.commandPool=c->command_pool,.level=VK_COMMAND_BUFFER_LEVEL_PRIMARY,.commandBufferCount=1};
+ VkCommandBuffer command=VK_NULL_HANDLE;r=vkAllocateCommandBuffers(c->device,&alloc,&command);if(r!=VK_SUCCESS)return ssx3_vk_native_error(c,r,"vkAllocateCommandBuffers",NULL);
+ c->command=command;
+ VkFenceCreateInfo fence={.sType=VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
+ VkFence actual_fence=VK_NULL_HANDLE;r=vkCreateFence(c->device,&fence,NULL,&actual_fence);if(r!=VK_SUCCESS)return ssx3_vk_native_error(c,r,"vkCreateFence",NULL);
+ c->fence=actual_fence;
+ return SSX3_VK_OK;
+}
+enum ssx3_vk_status ssx3_vk_child_open(struct ssx3_vk_context *c){
+ enum ssx3_vk_status s=usable(c);if(s)return s;
+ if(c->command_state==SSX3_VK_PENDING)return refuse(c,SSX3_VK_BUSY,"child-open","Pending command owns native resources");
+ if(c->child_count==UINT32_MAX)return refuse(c,SSX3_VK_LIMIT,"child-open","Child counter exhausted");
+ c->child_count++;return SSX3_VK_OK;
+}
+enum ssx3_vk_status ssx3_vk_child_close(struct ssx3_vk_context *c){
+ enum ssx3_vk_status s=authority(c);if(s)return s;
+ if(!c->child_count)return refuse(c,SSX3_VK_ARGUMENT,"child-close","Child counter underflow refused");
+ s=ssx3_vk_retire_for_cleanup(c);if(s)return s;
+ c->child_count--;return SSX3_VK_OK;
+}
+enum ssx3_vk_status ssx3_vk_memory_reserve(struct ssx3_vk_context *c,VkDeviceSize bytes){
+ enum ssx3_vk_status s=usable(c);if(s)return s;
+ if(c->command_state==SSX3_VK_PENDING)return refuse(c,SSX3_VK_BUSY,"memory-reserve","Pending command owns native allocations");
+ if(c->memory_budget_bytes!=SSX3_VK_MEMORY_BUDGET||!bytes||c->memory_reserved_bytes>c->memory_budget_bytes||bytes>c->memory_budget_bytes-c->memory_reserved_bytes){
+  char d[192];snprintf(d,sizeof d,"VkDeviceMemory reserve=%llu actualreserved=%llu requiredbudget=%llu",(unsigned long long)bytes,(unsigned long long)c->memory_reserved_bytes,(unsigned long long)c->memory_budget_bytes);return refuse(c,SSX3_VK_LIMIT,"memory-reserve",d);
+ }
+ c->memory_reserved_bytes+=bytes;return SSX3_VK_OK;
+}
+enum ssx3_vk_status ssx3_vk_memory_release(struct ssx3_vk_context *c,VkDeviceSize bytes){
+ enum ssx3_vk_status s=authority(c);if(s)return s;
+ if(c->submission_in_use)return refuse(c,SSX3_VK_BUSY,"memory-release","Unretired submission still owns native allocations");
+ if(!bytes||bytes>c->memory_reserved_bytes)return refuse(c,SSX3_VK_MEMORY,"memory-release","VkDeviceMemory reservation underflow refused");
+ c->memory_reserved_bytes-=bytes;return SSX3_VK_OK;
+}
+enum ssx3_vk_status ssx3_vk_memory_type(struct ssx3_vk_context *c,uint32_t bits,VkMemoryPropertyFlags required,VkMemoryPropertyFlags preferred,uint32_t *out){
+ enum ssx3_vk_status s=usable(c);if(s)return s;
+ if(!out||!bits)return refuse(c,SSX3_VK_ARGUMENT,"memory-type","Required nonempty memoryTypeBits and output");
+ uint32_t fallback=UINT32_MAX;
+ for(uint32_t i=0;i<c->memory.memoryTypeCount;i++)if((bits&(1u<<i))&&(c->memory.memoryTypes[i].propertyFlags&required)==required){
+  if((c->memory.memoryTypes[i].propertyFlags&preferred)==preferred){*out=i;return SSX3_VK_OK;}
+  if(fallback==UINT32_MAX)fallback=i;
+ }
+ if(fallback!=UINT32_MAX){*out=fallback;return SSX3_VK_OK;}
+ char d[192];snprintf(d,sizeof d,"No memory type: actualbits=%08x requiredflags=%08x preferred=%08x",bits,required,preferred);return refuse(c,SSX3_VK_MEMORY,"memory-type",d);
+}
+static enum ssx3_vk_status buffer_authority(struct ssx3_vk_context *c,struct ssx3_vk_buffer *b){
+ enum ssx3_vk_status s=authority(c);if(s)return s;
+ if(!b||b->original_self!=b||b->owner!=c||b->owner_cookie!=c->owner_cookie||!b->registered)return refuse(c,SSX3_VK_ARGUMENT,"buffer-authority","Required original buffer and matching live context cookie");
+ return SSX3_VK_OK;
+}
+enum ssx3_vk_status ssx3_vk_buffer_open(struct ssx3_vk_context *c,struct ssx3_vk_buffer *b,VkDeviceSize size,VkBufferUsageFlags usage,VkMemoryPropertyFlags required,VkMemoryPropertyFlags preferred){
+ enum ssx3_vk_status s=usable(c);if(s)return s;
+ if(!b||b->original_self||b->owner||b->buffer||b->memory||b->registered||!size||size>SSX3_VK_MEMORY_BUDGET||!usage)return refuse(c,SSX3_VK_ARGUMENT,"buffer-open","Required empty original buffer, usage and size1..256MiB");
+ s=ssx3_vk_child_open(c);if(s)return s;
+ memset(b,0,sizeof *b);b->original_self=b;b->owner=c;b->owner_cookie=c->owner_cookie;b->registered=1;b->size=size;accepted(c);
+ VkBufferCreateInfo info={.sType=VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,.size=size,.usage=usage,.sharingMode=VK_SHARING_MODE_EXCLUSIVE};
+ VkBuffer buffer=VK_NULL_HANDLE;VkResult r=vkCreateBuffer(c->device,&info,NULL,&buffer);if(r!=VK_SUCCESS)return ssx3_vk_native_error(c,r,"vkCreateBuffer",NULL);
+ b->buffer=buffer;
+ VkMemoryRequirements requirements;vkGetBufferMemoryRequirements(c->device,b->buffer,&requirements);
+ uint32_t type=0;s=ssx3_vk_memory_type(c,requirements.memoryTypeBits,required,preferred,&type);if(s)return s;
+ s=ssx3_vk_memory_reserve(c,requirements.size);if(s)return s;
+ VkMemoryAllocateInfo allocation={.sType=VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,.allocationSize=requirements.size,.memoryTypeIndex=type};
+ VkDeviceMemory memory=VK_NULL_HANDLE;r=vkAllocateMemory(c->device,&allocation,NULL,&memory);
+ if(r!=VK_SUCCESS){s=ssx3_vk_native_error(c,r,"vkAllocateMemory/buffer",NULL);(void)ssx3_vk_memory_release(c,requirements.size);return s;}
+ b->memory=memory;b->allocation_size=requirements.size;b->properties=c->memory.memoryTypes[type].propertyFlags;
+ r=vkBindBufferMemory(c->device,b->buffer,b->memory,0);if(r!=VK_SUCCESS)return ssx3_vk_native_error(c,r,"vkBindBufferMemory",NULL);
+ if(b->properties&VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT){void *mapped=NULL;r=vkMapMemory(c->device,b->memory,0,VK_WHOLE_SIZE,0,&mapped);if(r!=VK_SUCCESS)return ssx3_vk_native_error(c,r,"vkMapMemory/buffer",NULL);b->mapped=mapped;}
+ return SSX3_VK_OK;
+}
+static enum ssx3_vk_status buffer_access(struct ssx3_vk_context *c,struct ssx3_vk_buffer *b,VkDeviceSize offset,const void *p,VkDeviceSize bytes){
+ enum ssx3_vk_status s=buffer_authority(c,b);if(s)return s;
+ s=usable(c);if(s)return s;
+ if(c->command_state==SSX3_VK_PENDING)return refuse(c,SSX3_VK_BUSY,"buffer-access","Pending command still owns buffer");
+ if(!b->mapped||!(b->properties&VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT))return refuse(c,SSX3_VK_MEMORY,"buffer-access","Buffer is not actually host-visible and mapped");
+ if(offset>b->size||bytes>b->size-offset||offset>SIZE_MAX||bytes>SIZE_MAX||(!p&&bytes))return refuse(c,SSX3_VK_LIMIT,"buffer-access","Required valid bounded host span and buffer range");
+ return SSX3_VK_OK;
+}
+enum ssx3_vk_status ssx3_vk_buffer_write(struct ssx3_vk_context *c,struct ssx3_vk_buffer *b,VkDeviceSize offset,const void *p,VkDeviceSize bytes){
+ enum ssx3_vk_status s=buffer_access(c,b,offset,p,bytes);if(s)return s;accepted(c);
+ if(bytes)memcpy((unsigned char*)b->mapped+(size_t)offset,p,(size_t)bytes);
+ if(!(b->properties&VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)){
+  VkMappedMemoryRange range={.sType=VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE,.memory=b->memory,.offset=0,.size=VK_WHOLE_SIZE};
+  VkResult r=vkFlushMappedMemoryRanges(c->device,1,&range);if(r!=VK_SUCCESS)return ssx3_vk_native_error(c,r,"vkFlushMappedMemoryRanges",NULL);
+ }
+ return SSX3_VK_OK;
+}
+enum ssx3_vk_status ssx3_vk_buffer_read(struct ssx3_vk_context *c,struct ssx3_vk_buffer *b,VkDeviceSize offset,void *p,VkDeviceSize bytes){
+ enum ssx3_vk_status s=buffer_access(c,b,offset,p,bytes);if(s)return s;accepted(c);
+ if(!(b->properties&VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)){
+  VkMappedMemoryRange range={.sType=VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE,.memory=b->memory,.offset=0,.size=VK_WHOLE_SIZE};
+  VkResult r=vkInvalidateMappedMemoryRanges(c->device,1,&range);if(r!=VK_SUCCESS)return ssx3_vk_native_error(c,r,"vkInvalidateMappedMemoryRanges",NULL);
+ }
+ if(bytes)memcpy(p,(unsigned char*)b->mapped+(size_t)offset,(size_t)bytes);
+ return SSX3_VK_OK;
+}
+enum ssx3_vk_status ssx3_vk_buffer_close(struct ssx3_vk_context *c,struct ssx3_vk_buffer *b){
+ enum ssx3_vk_status s=authority(c);if(s)return s;
+ if(b){if(!b->original_self&&!b->owner&&!b->owner_cookie&&!b->buffer&&!b->memory&&!b->mapped&&!b->size&&!b->allocation_size&&!b->properties&&!b->registered)return SSX3_VK_OK;}
+ s=buffer_authority(c,b);if(s)return s;
+ if(!c->device)return refuse(c,SSX3_VK_NOT_READY,"buffer-close","Parent logical device absent");
+ s=ssx3_vk_retire_for_cleanup(c);if(s)return s;
+ if(b->mapped){vkUnmapMemory(c->device,b->memory);b->mapped=NULL;}
+ if(b->buffer){vkDestroyBuffer(c->device,b->buffer,NULL);b->buffer=VK_NULL_HANDLE;}
+ if(b->memory){vkFreeMemory(c->device,b->memory,NULL);b->memory=VK_NULL_HANDLE;s=ssx3_vk_memory_release(c,b->allocation_size);if(s)return s;b->allocation_size=0;}
+ s=ssx3_vk_child_close(c);if(s)return s;
+ memset(b,0,sizeof *b);return SSX3_VK_OK;
+}
+enum ssx3_vk_status ssx3_vk_command_begin(struct ssx3_vk_context *c){
+ enum ssx3_vk_status s=usable(c);if(s)return s;
+ if(c->submission_in_use||c->command_state!=SSX3_VK_IDLE)return refuse(c,SSX3_VK_BUSY,"command-begin","Required IDLE and no unretired submission");
+ if(!c->command_pool||!c->command||!c->fence)return refuse(c,SSX3_VK_NOT_READY,"command-begin","Required complete command-pool/buffer/fence lifecycle");
+ accepted(c);VkResult r=vkResetCommandPool(c->device,c->command_pool,0);
+ if(r!=VK_SUCCESS){c->command_state=SSX3_VK_POISONED;return ssx3_vk_native_error(c,r,"vkResetCommandPool/begin",NULL);}
+ VkCommandBufferBeginInfo info={.sType=VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,.flags=VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT};
+ r=vkBeginCommandBuffer(c->command,&info);
+ if(r!=VK_SUCCESS){c->command_state=SSX3_VK_EXECUTABLE;return ssx3_vk_native_error(c,r,"vkBeginCommandBuffer",NULL);}
+ c->command_state=SSX3_VK_RECORDING;return SSX3_VK_OK;
+}
+enum ssx3_vk_status ssx3_vk_command_submit(struct ssx3_vk_context *c,uint32_t waits,const VkSemaphore *wait_semaphores,const VkPipelineStageFlags *stages,uint32_t signals,const VkSemaphore *signal_semaphores){
+ enum ssx3_vk_status s=usable(c);if(s)return s;
+ if(c->command_state!=SSX3_VK_RECORDING)return refuse(c,SSX3_VK_BUSY,"command-submit","Required RECORDING command; submit retry is forbidden");
+ if(waits>4||signals>4||(waits&&(!wait_semaphores||!stages))||(signals&&!signal_semaphores)||c->submitted==UINT64_MAX||c->attempted==UINT64_MAX||c->submission_in_use)return refuse(c,SSX3_VK_ARGUMENT,"command-submit","Required bounded<=4 valid wait/signal arrays and fresh submission ID");
+ for(uint32_t i=0;i<waits;i++)if(!wait_semaphores[i]||!stages[i])return refuse(c,SSX3_VK_ARGUMENT,"command-submit","Required nonzero semaphore and destination stage mask");
+ for(uint32_t i=0;i<signals;i++)if(!signal_semaphores[i])return refuse(c,SSX3_VK_ARGUMENT,"command-submit","Required nonzero signal semaphore");
+ VkResult r=vkEndCommandBuffer(c->command);c->command_state=SSX3_VK_EXECUTABLE;
+ if(r!=VK_SUCCESS)return ssx3_vk_native_error(c,r,"vkEndCommandBuffer",NULL);
+ r=vkResetFences(c->device,1,&c->fence);if(r!=VK_SUCCESS)return ssx3_vk_native_error(c,r,"vkResetFences/submit",NULL);
+ VkSubmitInfo info={.sType=VK_STRUCTURE_TYPE_SUBMIT_INFO,.waitSemaphoreCount=waits,.pWaitSemaphores=wait_semaphores,.pWaitDstStageMask=stages,.commandBufferCount=1,.pCommandBuffers=&c->command,.signalSemaphoreCount=signals,.pSignalSemaphores=signal_semaphores};
+ /* Exact raw-attempt identity exists even when native submit reports loss.
+  * End/fence-reset failures above never create an attempt. */
+ c->attempted++;c->submission_in_use=1;c->has_retirement_result=0;
+ r=vkQueueSubmit(c->queue,1,&info,c->fence);
+ if(r!=VK_SUCCESS){
+  if(r==VK_ERROR_OUT_OF_HOST_MEMORY||r==VK_ERROR_OUT_OF_DEVICE_MEMORY)c->submission_in_use=0;
+  else c->command_state=SSX3_VK_POISONED;
+  return ssx3_vk_native_error(c,r,"vkQueueSubmit",r==VK_ERROR_OUT_OF_HOST_MEMORY||r==VK_ERROR_OUT_OF_DEVICE_MEMORY?"Guaranteed unsubmitted: resources/semaphores unaffected":"Execution uncertain; owner quarantined");
+ }
+ c->submitted++;c->command_state=SSX3_VK_PENDING;return SSX3_VK_OK;
+}
+/* A real fence return qualifies only this attempt. Global cached loss alone
+ * never means pending buffers/allocations may be freed. Cleanup callers obtain
+ * disposal permission, not output/known-layout/publication authority. */
+static enum ssx3_vk_status wait_attempt(struct ssx3_vk_context *c,uint64_t timeout_ns,unsigned cleanup){
+ if(!c->device||!c->fence||!c->submission_in_use)return refuse(c,SSX3_VK_NOT_READY,"retirement-wait","Required actual attempted submission and its live device/fence");
+ VkResult r=vkWaitForFences(c->device,1,&c->fence,VK_TRUE,timeout_ns);
+ c->retirement_result=r;c->has_retirement_result=1;
+ if(r==VK_SUCCESS||r==VK_ERROR_DEVICE_LOST){
+  c->submission_in_use=0;c->retired_attempt=c->attempted;
+  if(r==VK_ERROR_DEVICE_LOST)(void)ssx3_vk_native_error(c,r,cleanup?"vkWaitForFences/cleanup":"vkWaitForFences/command","Attempt retired for disposal only; output undefined");
+  if(c->device_lost){c->command_state=SSX3_VK_POISONED;return cleanup?SSX3_VK_OK:SSX3_VK_DEVICE_LOST;}
+  c->command_state=SSX3_VK_IDLE;
+  if(!cleanup)c->completed=c->submitted;
+  return SSX3_VK_OK;
+ }
+ /* First cause remains in error; this actual return is separately observable
+  * even when the first cause was DEVICE_LOST and this wait times out. */
+ return ssx3_vk_native_error(c,r,cleanup?"vkWaitForFences/cleanup":"vkWaitForFences/command",NULL);
+}
+enum ssx3_vk_status ssx3_vk_command_wait(struct ssx3_vk_context *c,uint64_t timeout_ns){
+ enum ssx3_vk_status s=authority(c);if(s)return s;
+ if(timeout_ns>SSX3_VK_WAIT_NS)return refuse(c,SSX3_VK_LIMIT,"command-wait","Required finite timeout<=5000000000ns");
+ if(c->command_state==SSX3_VK_POISONED&&!c->device_lost)return refuse(c,SSX3_VK_NATIVE,"command-wait","Uncertain nonlost execution remains quarantined");
+ if(!c->submission_in_use||(c->command_state!=SSX3_VK_PENDING&&!c->device_lost))return refuse(c,c->device_lost?SSX3_VK_DEVICE_LOST:SSX3_VK_BUSY,"command-wait","Required actual unretired submission; never wait a known unqueued OOM fence");
+ return wait_attempt(c,timeout_ns,0);
+}
+enum ssx3_vk_status ssx3_vk_command_discard(struct ssx3_vk_context *c){
+ enum ssx3_vk_status s=authority(c);if(s)return s;
+ if(c->device_lost)return SSX3_VK_DEVICE_LOST;
+ if(c->submission_in_use||c->command_state==SSX3_VK_PENDING||c->command_state==SSX3_VK_POISONED)return refuse(c,SSX3_VK_BUSY,"command-discard","Pending/uncertain native work cannot be discarded");
+ if(c->command_state==SSX3_VK_IDLE)return SSX3_VK_OK;
+ VkResult r=vkResetCommandPool(c->device,c->command_pool,0);
+ if(r!=VK_SUCCESS){c->command_state=SSX3_VK_POISONED;return ssx3_vk_native_error(c,r,"vkResetCommandPool/discard",NULL);}
+ c->command_state=SSX3_VK_IDLE;return SSX3_VK_OK;
+}
+enum ssx3_vk_status ssx3_vk_retire_for_cleanup(struct ssx3_vk_context *c){
+ enum ssx3_vk_status s=authority(c);if(s)return s;
+ if(c->command_state==SSX3_VK_POISONED&&!c->device_lost)return refuse(c,SSX3_VK_NATIVE,"retire-for-cleanup","Uncertain nonlost execution remains quarantined");
+ if(c->submission_in_use)return wait_attempt(c,SSX3_VK_WAIT_NS,1);
+ /* Lost creates/begin/end/reset have no queue attempt. Wait-loss may already
+  * have retired this attempt; never manufacture another wait or reset on loss. */
+ if(c->device_lost)return SSX3_VK_OK;
+ if(c->command_state==SSX3_VK_PENDING)return refuse(c,SSX3_VK_BUSY,"retire-for-cleanup","Pending state without tracked attempt is inconsistent");
+ s=ssx3_vk_command_discard(c);
+ if(s==SSX3_VK_DEVICE_LOST&&!c->submission_in_use)return SSX3_VK_OK;
+ return s;
+}
+enum ssx3_vk_status ssx3_vk_device_close(struct ssx3_vk_context *c){
+ if(c&&!c->original_self&&!c->owner_cookie&&!c->initialized&&!c->instance&&!c->physical&&!c->device&&!c->queue&&!c->command_pool&&!c->command&&!c->fence&&!c->child_count&&!c->memory_reserved_bytes&&!c->submission_in_use){
+  if(getpid()!=gettid())return SSX3_VK_THREAD;
+  return SSX3_VK_OK;
+ }
+ enum ssx3_vk_status s=authority(c);if(s)return s;
+ if(c->child_count||c->memory_reserved_bytes){char d[192];snprintf(d,sizeof d,"Required children=0 reserved=0; actual children=%u reserved=%llu",c->child_count,(unsigned long long)c->memory_reserved_bytes);return refuse(c,SSX3_VK_BUSY,"device-close",d);}
+ c->closing=1;
+ if(!c->device)return SSX3_VK_OK;
+ s=ssx3_vk_retire_for_cleanup(c);if(s)return s;
+ if(c->device){
+  if(c->fence){vkDestroyFence(c->device,c->fence,NULL);c->fence=VK_NULL_HANDLE;}
+  if(c->command_pool){vkDestroyCommandPool(c->device,c->command_pool,NULL);c->command_pool=VK_NULL_HANDLE;c->command=VK_NULL_HANDLE;}
+  vkDestroyDevice(c->device,NULL);c->device=VK_NULL_HANDLE;c->queue=VK_NULL_HANDLE;
+ }
+ c->wsi=0;c->swapchain_maintenance_ext=0;return SSX3_VK_OK;
+}
+enum ssx3_vk_status ssx3_vk_instance_close(struct ssx3_vk_context *c){
+ if(c&&!c->original_self&&!c->owner_cookie&&!c->initialized&&!c->instance&&!c->physical&&!c->device&&!c->queue&&!c->command_pool&&!c->command&&!c->fence&&!c->child_count&&!c->memory_reserved_bytes&&!c->submission_in_use){
+  if(getpid()!=gettid())return SSX3_VK_THREAD;
+  return SSX3_VK_OK;
+ }
+ enum ssx3_vk_status s=authority(c);if(s)return s;
+ if(c->device||c->child_count||c->memory_reserved_bytes||c->submission_in_use)return refuse(c,SSX3_VK_BUSY,"instance-close","Required actual device/children/memory closed; borrowed surface owner must close surface first");
+ if(c->instance)vkDestroyInstance(c->instance,NULL);
+ struct ssx3_vk_error error=c->error;memset(c,0,sizeof *c);c->error=error;return SSX3_VK_OK;
+}

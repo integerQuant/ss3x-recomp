@@ -1,0 +1,69 @@
+# Production development workflow
+
+Owner directive: 2026-12-03. Checklist completion is retired.
+A documentation/planning task does not resume stopped port implementation.
+
+## The loop
+
+Pick up work → implement → missing dependency → build that dependency natively →
+repeat → review production readiness → minimal verification → commit.
+
+Start from the [handoff](next-agent-handoff.md) and
+[development plan](../knowledge/Development%20plan.md). Choose a real runtime
+responsibility, not a checklist row or a fixture result.
+
+## Before implementation
+
+Define the original responsibility and its native owner. Identify entry points,
+initialization, data producers, all required variants, consumers and shutdown.
+Trace dependencies into the actual game path. Use existing code and original
+analysis to resolve uncertainty. Keep one owner for each responsibility.
+
+## While implementing
+
+Build missing services as real native services with their complete contracts.
+Connect their production initialization and every required caller. Include failures,
+cancellation and reuse. Keep unsupported behavior visibly unfinished.
+
+Do not add fixture-only state to compensate for missing production code. Do not
+run incomplete components to find the next missing join. Do not repeatedly build
+helpers or rerun title/fixture prefixes. Use static review and original evidence.
+
+## Production checkpoint
+
+The component is ready to verify only when:
+
+- Its original contract, native ownership and required variants are implemented.
+- Production startup and real producers reach its consumers.
+- Errors, partial work, shutdown and reuse are implemented and reviewed.
+- Changed interfaces and all callers have been reviewed together.
+- Remaining uncertainty and a small verification plan are written down.
+
+Then build once and run the smallest meaningful integrated check. A source-only
+review is not runtime evidence; a component pass is not parent completion. A failed
+run sends the connected cause back through implementation and review, not an
+incremental test loop. Reuse unchanged evidence.
+
+When ready, use `ports/xbox/scripts/validate_native.py` to serialize integration,
+build and execution and retain the actual binary hash. Use optimized Debug,
+parallel 4 and audits off. Do not configure, install or launch routinely.
+
+## Local Git
+
+Inspect the working tree before starting. Commit one coherent responsibility,
+including necessary production dependencies and concise knowledge updates.
+Checkpoint coherent unfinished work as WIP/unverified during implementation; no
+preemptive test is required for a preservation commit. Stage reviewed paths or
+hunks. Preserve other owners' changes. Record the real
+verification performed and any limits. Never describe a baseline or unfinished
+component as production-ready. Keep credentials, assets, builds, saves and logs out.
+
+Use a branch or isolated worktree for independent work. Shared integration and
+runtime still have one owner and one validation lock. Store host-specific settings
+and evidence/recovery locations in ignored `.local/context/`. No push is authorized.
+
+## Documentation
+
+Use the [vault rules](../knowledge/Documentation%20rules.md). Replace stale status
+instead of appending history. Keep raw evidence outside the maintained narrative.
+Documentation cleanup needs only static content/link review, not a port build.

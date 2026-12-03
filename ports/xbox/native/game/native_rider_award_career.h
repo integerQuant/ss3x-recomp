@@ -1,0 +1,5 @@
+#ifndef SSX3_NATIVE_RIDER_AWARD_CAREER_H
+#define SSX3_NATIVE_RIDER_AWARD_CAREER_H
+struct ssx3_native_game_process_context;struct ssx3_game_services_owner;
+int ssx3_rider_award_career_initialize(struct ssx3_native_game_process_context *,struct ssx3_game_services_owner *);
+#endif

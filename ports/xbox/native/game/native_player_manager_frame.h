@@ -1,0 +1,11 @@
+#ifndef SSX3_NATIVE_PLAYER_MANAGER_FRAME_H
+#define SSX3_NATIVE_PLAYER_MANAGER_FRAME_H
+struct ssx3_player_manager;struct ssx3_player;
+int ssx3_player_manager_frame(struct ssx3_player_manager *,int *completed);
+int ssx3_player_manager_frame_abort(struct ssx3_player_manager *);
+/* The enclosing frame snapshots Source's actual roster once. Standalone
+ * precursor checks retain their admitted two-Human roster. */
+unsigned ssx3_player_manager_frame_count(const struct ssx3_player_manager *);
+struct ssx3_player *ssx3_player_manager_frame_player(const struct ssx3_player_manager *,unsigned);
+int ssx3_player_manager_frame_owns(const struct ssx3_player_manager *,unsigned,const struct ssx3_player *);
+#endif

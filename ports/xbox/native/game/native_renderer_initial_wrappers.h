@@ -1,0 +1,5 @@
+#ifndef SSX3_NATIVE_RENDERER_INITIAL_WRAPPERS_H
+#define SSX3_NATIVE_RENDERER_INITIAL_WRAPPERS_H
+struct ssx3_renderer;
+void ssx3_renderer_initialize_resource_wrappers(struct ssx3_renderer *);
+#endif

@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "miniaudio": {
+    "version": "0.11.26",
+    "commit": "877ea4a7c2601c7b0f2a44e83dfac42e6470fea6",
+    "url": "https://github.com/mackron/miniaudio/tree/0.11.26",
+    "patch": "ports/xbox/patches/miniaudio-native-pulse.patch"
+  },
+  "vulkan": {
+    "minimum_api": "1.1.0",
+    "shader_target_env": "vulkan1.1"
+  }
+}

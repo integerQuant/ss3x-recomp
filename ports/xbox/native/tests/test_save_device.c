@@ -1,0 +1,288 @@
+/* Private helper for the renderer-process fixture. No game state is mocked. */
+#include "native_save_device.h"
+#include "native_save_creation.h"
+#include "native_file_channel.h"
+#include <openssl/sha.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <dirent.h>
+#include <openssl/hmac.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <unistd.h>
+
+#define CHECK(c) do { if(!(c)){error=__LINE__;goto cleanup;} } while(0)
+struct fixture_progress {
+ struct ssx3_native_save_device *device;
+ const unsigned char *expected;
+ size_t delivered,calls,total;
+ int bad,reentry;
+};
+static int profile_seen(void *opaque,const uint16_t *name,const char *directory)
+{
+ unsigned *count=opaque;
+ if(name[0]!='A'||name[1]!=0||!directory[0])return EILSEQ;
+ ++*count;return 0;
+}
+static int progress(void *opaque,size_t offset,const void *bytes,size_t count)
+{
+ struct fixture_progress *p=opaque;int accepted=0;
+ size_t expected=p->calls?0x4000:0xbb90;
+ if(expected>p->total-p->delivered)expected=p->total-p->delivered;
+ if(offset!=p->delivered||count!=expected||memcmp(bytes,p->expected+offset,count))p->bad=1;
+ if(!p->calls)p->reentry=ssx3_native_save_device_cancel(p->device,&accepted);
+ p->delivered+=count;p->calls++;return 0;
+}
+static void completed(void *opaque,const struct ssx3_native_save_result *result)
+{ unsigned *count=opaque;(void)result;++*count; }
+static int close_owned_fd(int *slot)
+{ int fd=*slot;*slot=-1;return close(fd); }
+static int wait_result(struct ssx3_native_save_device *device,struct ssx3_native_save_result *result)
+{
+ for(unsigned i=0;i<10000;i++){
+  int done=0,e=ssx3_native_save_device_poll(device,&done,result);if(e)return e;
+  if(done)return ssx3_native_save_device_retire(device,result);
+  struct timespec pause={0,1000000};nanosleep(&pause,NULL);
+ }
+ return ETIMEDOUT;
+}
+static int finish_write_stage(struct ssx3_native_save_device *device)
+{
+ for(unsigned i=0;i<10000;i++){
+  struct ssx3_native_save_result result={0};int ready=0,terminal=0;
+  int error=ssx3_native_save_device_poll_write_stage(device,&ready,&terminal,&result);
+  if(error)return error;if(terminal)return result.native_error?result.native_error:EIO;
+  if(ready){int done=0;error=ssx3_native_save_device_poll(device,&done,&result);
+   if(error||done)return error?error:EIO;
+   return ssx3_native_save_device_finish_write(device);}
+  struct timespec pause={0,1000000};nanosleep(&pause,NULL);
+ }
+ return ETIMEDOUT;
+}
+static int drive_read(struct ssx3_native_save_device *device,struct fixture_progress *state,
+ struct ssx3_native_save_result *result)
+{
+ while(state->delivered<state->total){
+  size_t requested=state->calls?0x4000:0xbb90;
+  if(requested>state->total-state->delivered)requested=state->total-state->delivered;
+  int error=ssx3_native_save_device_admit_read(device,requested);if(error)return error;
+  if(ssx3_native_save_device_admit_read(device,requested)!=EBUSY)return EINVAL;
+  size_t previous=state->calls;
+  for(unsigned i=0;i<10000&&state->calls==previous;i++){
+   int done=0;error=ssx3_native_save_device_poll(device,&done,result);
+   if(error)return error;if(done){if(state->delivered!=state->total)return EIO;
+    return ssx3_native_save_device_retire(device,result);}
+   if(state->calls==previous){struct timespec pause={0,1000000};nanosleep(&pause,NULL);}
+  }
+  if(state->calls!=previous+1)return ETIMEDOUT;
+ }
+ return wait_result(device,result);
+}
+int ssx3_test_save_device(struct ssx3_native_file_channel *files)
+{
+ static const uint16_t profile[]={'A',0};
+ static const unsigned char key[16]={0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15};
+ enum { DATA_BYTES=0x11023 };
+ char path[]="/tmp/ssx3-save-check-XXXXXX",directory[13]={0};
+ struct ssx3_native_save_device *device=NULL;
+ struct ssx3_native_save_creation creation={0};
+ struct ssx3_native_save_result result={0};
+ struct fixture_progress state={0};
+ unsigned char *input=NULL,*expected=NULL,*output=NULL;
+ unsigned char suffix[20],digest[EVP_MAX_MD_SIZE],actual[20];unsigned digest_size=0;
+ unsigned completions=0,count=0;int error=0,root=-1,fd=-1,child=-1,active=0,created=0;
+ ssx3_native_save_directory_name(profile,directory);
+ CHECK(mkdtemp(path));root=open(path,O_RDONLY|O_DIRECTORY|O_CLOEXEC);CHECK(root>=0);
+ CHECK(!ssx3_native_save_device_open(&device,root));CHECK(ssx3_native_save_device_mounted(device,0));
+ CHECK(!ssx3_native_save_device_mounted(device,1));
+ CHECK(!ssx3_native_save_device_set_signature_key(device,key));
+ CHECK(!ssx3_native_save_device_create_profile(device,profile,&created)&&created);
+ CHECK(!ssx3_native_save_device_enumerate(device,profile_seen,&count)&&count==1);
+ count=0;CHECK(!ssx3_native_save_device_enumerate(device,profile_seen,&count)&&count==1);
+ /* The source accepts a metadata Name line starting at UTF-16 unit zero. */
+ child=openat(root,directory,O_RDONLY|O_DIRECTORY|O_CLOEXEC);CHECK(child>=0);
+ fd=openat(child,"SaveMeta.xbx",O_WRONLY|O_TRUNC|O_CLOEXEC);CHECK(fd>=0);
+ static const unsigned char metadata[]={'N',0,'a',0,'m',0,'e',0,'=',0,'A',0,'\r',0,'\n',0};
+ CHECK(write(fd,metadata,sizeof metadata)==(ssize_t)sizeof metadata);CHECK(!close_owned_fd(&fd));
+ count=0;CHECK(!ssx3_native_save_device_enumerate(device,profile_seen,&count)&&count==1);
+ input=malloc(DATA_BYTES);expected=malloc(DATA_BYTES);output=malloc(DATA_BYTES);
+ CHECK(input&&expected&&output);
+ for(size_t i=0;i<DATA_BYTES;i++)input[i]=(unsigned char)(i*37u+(i>>8));
+ memcpy(expected,input,DATA_BYTES);
+ CHECK(!ssx3_native_save_device_begin_data(device,profile,SSX3_SAVE_STORE_DATA,suffix,input,DATA_BYTES,completed,&completions));active=1;
+ memset(input,0,DATA_BYTES);CHECK(!finish_write_stage(device));CHECK(!wait_result(device,&result));active=0;
+ CHECK(!result.native_error&&!result.short_io&&result.signature_checked&&result.signature_valid&&
+       result.payload_bytes==DATA_BYTES&&result.header_bytes==20&&completions==1);
+ CHECK(HMAC(EVP_sha1(),key,sizeof key,expected,DATA_BYTES,digest,&digest_size)&&digest_size==20);
+ CHECK(!memcmp(suffix,digest,20));
+ fd=openat(child,"Data.ssx",O_RDONLY|O_CLOEXEC);CHECK(fd>=0);
+ CHECK(pread(fd,actual,20,DATA_BYTES)==20&&!memcmp(actual,digest,20));CHECK(!close_owned_fd(&fd));
+ state=(struct fixture_progress){.device=device,.expected=expected,.total=DATA_BYTES};
+ CHECK(!ssx3_native_save_device_set_read_progress(device,progress,&state));
+ CHECK(!ssx3_native_save_device_begin_data(device,profile,SSX3_SAVE_LOAD_DATA,suffix,output,DATA_BYTES,completed,&completions));active=1;
+ CHECK(ssx3_native_save_device_retire(device,&result)==EBUSY);
+ CHECK(!drive_read(device,&state,&result));active=0;
+ CHECK(!state.bad&&state.reentry==EBUSY&&state.delivered==DATA_BYTES&&
+       !memcmp(output,expected,DATA_BYTES)&&!result.native_error&&!result.progress_error&&
+       result.signature_checked&&result.signature_valid&&completions==2);
+ /* A real corrupt suffix remains a signature decline after genuine progress,
+  * rather than an invented I/O failure or rolled-back callback delivery. */
+ fd=openat(child,"Data.ssx",O_WRONLY|O_CLOEXEC);CHECK(fd>=0);
+ memcpy(actual,digest,20);actual[0]^=1;
+ CHECK(pwrite(fd,actual,20,DATA_BYTES)==20);CHECK(!close_owned_fd(&fd));
+ state=(struct fixture_progress){.device=device,.expected=expected,.total=DATA_BYTES};
+ CHECK(!ssx3_native_save_device_begin_data(device,profile,SSX3_SAVE_LOAD_DATA,suffix,output,DATA_BYTES,completed,&completions));active=1;
+ CHECK(!drive_read(device,&state,&result));active=0;
+ CHECK(!state.bad&&state.delivered==DATA_BYTES&&!result.native_error&&!result.short_io&&
+       !result.progress_error&&result.signature_checked&&!result.signature_valid&&completions==3);
+ /* Cancellation while Source owns the first range must suppress later calls. */
+ state=(struct fixture_progress){.device=device,.expected=expected,.total=DATA_BYTES};
+ CHECK(!ssx3_native_save_device_begin_data(device,profile,SSX3_SAVE_LOAD_DATA,suffix,output,DATA_BYTES,completed,&completions));active=1;
+ CHECK(!ssx3_native_save_device_admit_read(device,0xbb90));
+ for(unsigned i=0;i<10000&&!state.calls;i++){
+  int done=0;CHECK(!ssx3_native_save_device_poll(device,&done,&result));CHECK(!done);
+  if(!state.calls){struct timespec pause={0,1000000};nanosleep(&pause,NULL);}
+ }
+ CHECK(state.calls==1);int accepted=0;CHECK(!ssx3_native_save_device_cancel(device,&accepted)&&accepted);
+ CHECK(!ssx3_native_save_device_retire(device,&result));active=0;
+ CHECK(state.calls==1&&completions==3&&result.consumer_cancelled&&!result.native_error&&result.payload_bytes>=state.delivered);
+ CHECK(!ssx3_native_save_device_set_read_progress(device,NULL,NULL));
+ /* A fatal owner can cancel a write while its real finalization is pending. */
+ CHECK(!ssx3_native_save_device_begin_data(device,profile,SSX3_SAVE_STORE_DATA,suffix,expected,DATA_BYTES,completed,&completions));active=1;
+ int staged=0,terminal=0;
+ for(unsigned i=0;i<10000&&!staged;i++){
+  CHECK(!ssx3_native_save_device_poll_write_stage(device,&staged,&terminal,&result));CHECK(!terminal);
+  if(!staged){struct timespec pause={0,1000000};nanosleep(&pause,NULL);}
+ }
+ CHECK(staged);accepted=0;CHECK(!ssx3_native_save_device_cancel(device,&accepted)&&accepted);
+ CHECK(!ssx3_native_save_device_retire(device,&result));active=0;
+ CHECK(result.consumer_cancelled&&!result.native_error&&completions==3);
+ CHECK(!ssx3_native_save_device_begin_image(device,profile,expected,23,completed,&completions));active=1;
+ CHECK(!wait_result(device,&result));active=0;CHECK(!result.native_error&&!result.short_io&&result.payload_bytes==23&&completions==4);
+ CHECK(!ssx3_native_save_device_delete_profile(device,profile));
+ count=0;CHECK(!ssx3_native_save_device_enumerate(device,profile_seen,&count)&&!count);
+ /* The creation owner loads the original mounted-image asset through the
+  * actual file channel, then publishes only the actual completed image write. */
+ CHECK(!ssx3_native_save_creation_begin(&creation,files,device,profile,2));
+ int creation_done=0;
+ for(unsigned i=0;i<10000&&!creation_done;i++){
+  int pump_error=0;CHECK(ssx3_native_file_pump_actor(files,&pump_error)&&!pump_error);
+  CHECK(!ssx3_native_save_creation_update(&creation,&creation_done));
+  if(!creation_done){struct timespec pause={0,1000000};nanosleep(&pause,NULL);}
+ }
+ CHECK(creation_done&&creation.created&&!creation.result.native_error&&
+  !creation.result.short_io&&!creation.result.consumer_cancelled&&creation.result.payload_bytes==4096);
+ CHECK(!ssx3_native_save_creation_close(&creation));
+ CHECK(!close_owned_fd(&child));child=openat(root,directory,O_RDONLY|O_DIRECTORY|O_CLOEXEC);CHECK(child>=0);
+ fd=openat(child,"SaveImage.xbx",O_RDONLY|O_CLOEXEC);CHECK(fd>=0);
+ unsigned char actual_image[4096],image_digest[SHA256_DIGEST_LENGTH];
+ CHECK(read(fd,actual_image,sizeof actual_image)==sizeof actual_image);
+ CHECK(read(fd,actual,1)==0);CHECK(!close_owned_fd(&fd));
+ static const unsigned char original_digest[32]={112,10,244,219,13,142,34,55,152,237,128,219,186,234,245,53,69,250,199,19,59,168,34,129,178,128,68,34,115,223,92,107};
+ CHECK(SHA256(actual_image,sizeof actual_image,image_digest)&&!memcmp(image_digest,original_digest,32));
+ CHECK(!ssx3_native_save_device_delete_profile(device,profile));
+cleanup:
+ if(creation.phase){
+  int creation_done=0;
+  int e=ssx3_native_save_creation_cancel(&creation);
+  if(!e)e=ssx3_native_save_creation_update(&creation,&creation_done);
+  if(e||!creation_done||ssx3_native_save_creation_close(&creation)){
+   fprintf(stderr,"save fixture retained real image owner: %d\n",e);_Exit(1);
+  }
+ }
+
+ if(fd>=0)close(fd);if(child>=0)close(child);
+ if(active&&device){int accepted=0;
+  int e=ssx3_native_save_device_cancel(device,&accepted);
+  if(e||ssx3_native_save_device_retire(device,&result)){
+   fprintf(stderr,"save fixture retained live worker: %d\n",e);_Exit(1);
+  }
+ }
+ if(device){int e=ssx3_native_save_device_close(&device);
+  if(e&&!error)error=__LINE__;
+  if(device){fprintf(stderr,"save fixture retained live device: %d\n",e);_Exit(1);}
+ }
+ if(root>=0){if(error) { /* Remove only the fixture's own known files. */
+   int dir=openat(root,directory,O_RDONLY|O_DIRECTORY|O_CLOEXEC);
+   if(dir>=0){unlinkat(dir,"Data.ssx",0);unlinkat(dir,"SaveImage.xbx",0);unlinkat(dir,"SaveMeta.xbx",0);close(dir);unlinkat(root,directory,AT_REMOVEDIR);}}
+  close(root);rmdir(path);}
+ free(input);free(expected);free(output);
+ if(error)fprintf(stderr,"save device fixture failed at line %d\n",error);
+ return error;
+}
+
+/* Actual concrete settings owner, real directory capability and title locale.
+ * This fixture key belongs only to its temporary save directory. */
+#include "native_save_settings_context.h"
+#include "native_save_context_base.h"
+#include "native_autoload_context.h"
+#include "native_save_manager.h"
+#include "native_first_state_owner.h"
+#include "native_ui_engine.h"
+#include "native_ui_locale.h"
+int ssx3_test_save_context(struct ssx3_native_file_channel *files,
+ struct ssx3_game_services_owner *services)
+{
+ int error=0,fd=-1,locale_live=0;char directory[]="/tmp/ssx3-save-context-XXXXXX";
+ struct ssx3_ui_engine engine;ssx3_ui_engine_construct(&engine);
+ struct ssx3_ui_locale locale;ssx3_ui_locale_construct(&locale);
+ const float initial[3]={0,0,0};const unsigned char key[16]={0x73,0x61,0x76,0x65,0x2d,0x66,0x69,0x78,0x74,0x75,0x72,0x65,0x2d,0x30,0x30,0x31};
+ int32_t priority=1;
+ struct ssx3_native_first_state_process process={.services=services,.files=files,
+  .file_priority=&priority,.ui_object_initial=initial,.save_signature_key=key,.save_signature_key_bytes=16};
+ struct ssx3_native_first_state frontend={.process=&process,.ui_engine=&engine};
+ CHECK(mkdtemp(directory));fd=open(directory,O_RDONLY|O_DIRECTORY|O_CLOEXEC);CHECK(fd>=0);process.save_dir_fd=fd;
+ /* A real constructor failure after device/manager admission must consume
+  * both allocations despite the retained error, and preserve its diagnostic. */
+ int native=0;
+ CHECK(!ssx3_save_settings_context_construct(&frontend.save_settings_context,&frontend,&native)&&native==EINVAL);
+ CHECK(frontend.save_settings_context&&process.save_context&&process.save_manager&&process.save_device);
+ CHECK(ssx3_save_settings_context_close(&frontend.save_settings_context,&native));
+ CHECK(!frontend.save_settings_context&&!process.save_context&&!process.save_manager&&!process.save_device&&process.save_close_error==EINVAL);
+ process.save_close_error=0;
+ locale_live=1;CHECK(ssx3_ui_locale_process_start(&locale,0,files,&priority,&native));
+ CHECK(ssx3_ui_locale_enter_frontend(&locale,files,&priority,&native));process.locale=&locale;
+ /* Real keyless directory/capacity admission, with refusal before signed
+  * read/replay/write preparation or create effects. */
+ process.save_signature_key=NULL;process.save_signature_key_bytes=0;
+ CHECK(ssx3_save_settings_context_construct(&frontend.save_settings_context,&frontend,&native));
+ struct ssx3_save_context_base *keyless=(struct ssx3_save_context_base *)ssx3_save_settings_context_ui(frontend.save_settings_context);
+ CHECK(!ssx3_native_save_manager_start(keyless->manager));
+ CHECK(keyless->manager->capacity_known[0]);
+ CHECK(!ssx3_autoload_context_begin_read(keyless,SSX3_SAVE_MANAGER_SETTINGS,keyless->manager->name,0,&native)&&native==ENOKEY);
+ CHECK(!keyless->record&&!keyless->io_active&&!ssx3_native_save_device_busy(process.save_device));
+ CHECK(!ssx3_autoload_context_begin_read(keyless,SSX3_SAVE_MANAGER_REPLAY,keyless->manager->name,0,&native)&&native==ENOKEY);
+ CHECK(!keyless->stream.branch_admitted&&!keyless->stream.bytes&&!keyless->replay_session);
+ CHECK(!ssx3_autoload_context_begin_write(keyless,SSX3_SAVE_MANAGER_SETTINGS,keyless->manager->name,0,&native)&&native==ENOKEY);
+ CHECK(!keyless->prepared_write&&!keyless->io_active);
+ struct ssx3_native_save_creation declined={0};
+ CHECK(ssx3_native_save_creation_begin(&declined,files,process.save_device,keyless->manager->name,2)==ENOKEY);
+ CHECK(!declined.phase);
+ DIR *entries=fdopendir(dup(fd));CHECK(entries);unsigned created=0;struct dirent *entry;
+ while((entry=readdir(entries)))if(strcmp(entry->d_name,".")&&strcmp(entry->d_name,".."))++created;
+ CHECK(!closedir(entries)&&!created);
+ CHECK(ssx3_save_settings_context_close(&frontend.save_settings_context,&native));
+ CHECK(!process.save_context&&!process.save_manager&&!process.save_device);
+ process.save_signature_key=key;process.save_signature_key_bytes=16;
+ CHECK(ssx3_save_settings_context_construct(&frontend.save_settings_context,&frontend,&native));
+ struct ssx3_save_context_base *base=(struct ssx3_save_context_base *)ssx3_save_settings_context_ui(frontend.save_settings_context);
+ CHECK(base&&base==process.save_context&&base->manager==process.save_manager&&base->record_kind==2&&base->admission_phase==5);
+ CHECK(base->manager->callbacks_installed&&base->manager->device==process.save_device);
+ CHECK(!ssx3_native_save_manager_start(base->manager));
+ CHECK(base->manager->capacity_known[0]&&base->manager->device_status[0]!=1);
+ CHECK(ssx3_save_context_base_close_screens(base,&native));
+ CHECK(!base->manager&&!process.save_manager&&!process.save_device);
+ /* E19C0 recreates exactly the original no-device/default-callback owner;
+  * it must not silently reinstall the constructor's device or callbacks. */
+ CHECK(ssx3_save_context_ensure_manager(base,&native));
+ CHECK(base->manager&&base->manager==process.save_manager&&!base->manager->device&&!base->manager->callbacks_installed);
+ CHECK(ssx3_save_settings_context_close(&frontend.save_settings_context,&native));
+ CHECK(!process.save_context&&!process.save_manager&&!process.save_device&&!process.save_close_error);
+cleanup:
+ if(frontend.save_settings_context){int ignored=0;ssx3_save_settings_context_close(&frontend.save_settings_context,&ignored);}
+ if(locale_live){int ignored=0;ssx3_ui_locale_close(&locale,files,&ignored);}
+ if(fd>=0)close(fd);rmdir(directory);return error;
+}

@@ -1,0 +1,367 @@
+#include "native_player_impact.h"
+#include "native_grid_actor_binding.h"
+#include "native_grid_class4_owner.h"
+#include "native_grid_class4_attachments.h"
+#include "native_player_contact_physics.h"
+#include "native_player_ground_contact.h"
+#include "native_player_landing.h"
+#include "native_menu_animation_owner.h"
+#include "native_player_owner.h"
+#include "native_player_reset.h"
+#include "native_player_transition.h"
+#include "native_player_initial_animation.h"
+#include "native_animation_process.h"
+#include "native_player_lifecycle.h"
+#include "native_sound_player_jump.h"
+#include "native_renderer_owner.h"
+#include "native_renderer_numeric.h"
+#include "native_game_random.h"
+#include "native_grid_object.h"
+#include "native_surface_properties.h"
+#include "native_player_recovery.h"
+#include "native_player_collision_response.h"
+#include "native_player_bailout.h"
+#include "native_gameplay_owner.h"
+#include "native_game_process_context.h"
+#include <errno.h>
+#include <string.h>
+#include <xmmintrin.h>
+static float magnitude(float x)
+{uint32_t b;memcpy(&b,&x,4);b&=0x7fffffffu;memcpy(&x,&b,4);return x;}
+static float dot(const float a[4],const float b[4])
+{
+ __m128 q=_mm_mul_ps(_mm_loadu_ps(a),_mm_loadu_ps(b));
+ q=_mm_add_ps(q,_mm_shuffle_ps(q,q,0xb1));q=_mm_add_ps(q,_mm_shuffle_ps(q,q,0x4e));
+ return _mm_cvtss_f32(q);
+}
+int ssx3_player_impact_construct(const struct ssx3_player *p,const struct ssx3_render_world *w,
+ const float zero_direction[4],const struct ssx3_world_contact *contact,struct ssx3_player_impact *out)
+{
+ if(!p||!w||!zero_direction||!contact||!out)return EINVAL;
+ __m128 velocity=_mm_loadu_ps(p->velocity),normal=_mm_loadu_ps(contact->normal);
+ __m128 opposite=_mm_sub_ps(_mm_loadu_ps(zero_direction),normal);
+ __m128 relative=_mm_sub_ps(velocity,_mm_loadu_ps(contact->auxiliary0));
+ __m128 product=_mm_mul_ps(opposite,relative);
+ product=_mm_add_ps(product,_mm_shuffle_ps(product,product,0xb1));
+ product=_mm_add_ps(product,_mm_shuffle_ps(product,product,0x4e));
+ float strength=_mm_cvtss_f32(product);
+ if(ssx3_native_original_compare_f32(strength,0.0f)==SSX3_NUM_LESS)strength=0.0f;
+ memcpy(out->point,contact->point,16);
+ __m128 square=_mm_mul_ps(velocity,velocity);
+ square=_mm_add_ps(square,_mm_shuffle_ps(square,square,0xb1));
+ square=_mm_add_ps(square,_mm_shuffle_ps(square,square,0x4e));
+ __m128 reciprocal=_mm_rsqrt_ps(square);
+ __m128 factor=_mm_sub_ps(_mm_loadu_ps(w->normalization_refinement),
+  _mm_mul_ps(_mm_mul_ps(square,reciprocal),reciprocal));
+ factor=_mm_mul_ps(_mm_mul_ps(factor,reciprocal),_mm_loadu_ps(w->normalization_half));
+ _mm_storeu_ps(out->origin,_mm_mul_ps(factor,velocity));
+ memcpy(out->axis,contact->normal,16);out->strength=strength;return 0;
+}
+/*29910: collision reaction after a real caller has produced its impact record. */
+int ssx3_player_impact_reaction(struct ssx3_player *p,const struct ssx3_player_reset_services *s,
+ const struct ssx3_player_impact *hit,uint8_t sound)
+{
+ if(!p||!s||!hit||!s->render_world||!s->animations||!s->catalog||!s->random||p->load_state!=7)return EINVAL;
+ if(p->reset.failure)return p->reset.failure;if(p->physics.input_failure)return p->physics.input_failure;
+ if(p->physics.mode!=0&&p->physics.mode!=4)return 0;
+ if(p->physics.submode==1){int e=ssx3_player_ground_lean_end(p,s);if(e)return e;}
+ else if(p->physics.submode!=0&&p->physics.submode!=2&&p->physics.submode!=7)return 0;
+ float side=dot(p->transform+4,hit->axis),forward;uint32_t selection;uint8_t voice=0;
+ if(ssx3_native_original_compare_f32(side,0x1.6a09e6p-1f)==SSX3_NUM_GREATER)selection=0x37u;
+ else if(ssx3_native_original_compare_f32(side,-0x1.6a09e6p-1f)==SSX3_NUM_LESS)selection=0x38u;
+ else{
+  forward=dot(p->transform,hit->axis);if(p->current_stance)forward=ssx3_native_original_negate_f32(forward);
+  __m128 velocity=_mm_loadu_ps(p->velocity),q=_mm_mul_ps(velocity,velocity);
+  q=_mm_add_ps(q,_mm_shuffle_ps(q,q,0xb1));q=_mm_add_ps(q,_mm_shuffle_ps(q,q,0x4e));
+  float speed=_mm_cvtss_f32(_mm_sqrt_ps(q));
+  if(ssx3_native_original_compare_f32(hit->strength,0x1.15c71cp+10f)==SSX3_NUM_LESS&&
+     ssx3_native_original_compare_f32(speed,0x1.5b38e4p+10f)==SSX3_NUM_GREATER&&p->physics.mode!=4){
+   if(ssx3_native_original_compare_f32(magnitude(p->rotation_348),0x1.921fb6p+2f)==SSX3_NUM_LESS){
+    enum ssx3_numeric_order order=ssx3_native_original_compare_f32(p->rotation_348,0.0f);
+    int32_t turns;
+    uint32_t random=ssx3_game_random_next(s->random);
+    if(order==SSX3_NUM_LESS)turns=-(int32_t)(random%3u);
+    else if(order==SSX3_NUM_GREATER)turns=(int32_t)(random%3u);
+    else turns=(int32_t)(random%5u)-2;
+    double step=ssx3_native_pc24_mul_pair_extended(ssx3_native_original_i32_f32(turns),0x1.921fb6p+1f);
+    p->rotation_348=ssx3_native_pc24_add_store(step,p->rotation_348);
+   }
+   selection=ssx3_native_original_compare_f32(forward,0.0f)==SSX3_NUM_LESS?0x3au:0x3cu;voice=1;
+  }else selection=ssx3_native_original_compare_f32(forward,0.0f)==SSX3_NUM_LESS?0x39u:0x3bu;
+ }
+ int e=ssx3_player_initial_animation_select(&p->load_prefix.animation,s->animations,s->catalog,s->random,
+  p->load_prefix.character_mask,selection,s->render_world->identity_transform);if(e)goto done;
+ if(sound){struct ssx3_native_sound_context *owner;e=ssx3_player_sound_binding(p,&owner);
+  if(!e)e=ssx3_sound_player_collision_reaction(owner,p,s,voice);if(e)goto done;
+ }
+ e=ssx3_player_physics_change_submode(p,s,3);
+done:if(e)p->physics.input_failure=e;return e;
+}
+
+int ssx3_player_impact_object_response(struct ssx3_player *p,const struct ssx3_player_reset_services *s,
+ const struct ssx3_world_contact *contact,const struct ssx3_player_impact *impact,float distance)
+{
+ if(!p||!s||!contact||!impact||!contact->object)return EINVAL;
+ if(p->physics.submode==9)return 0;
+ const struct ssx3_grid_material_state *material=contact->object->material;
+ if(!material||!material->parts||contact->part<0||(size_t)contact->part>=material->part_count)return ENODATA;
+ if(ssx3_native_float_equal(material->parts[contact->part].factor,0.0f))
+  return ssx3_player_impact_reaction(p,s,impact,1);
+ float response=material->parts[contact->part].response;
+ if(ssx3_native_original_compare_f32(response,0.0f)==SSX3_NUM_LESS)response=0.0f;
+ else if(ssx3_native_original_compare_f32(response,1.0f)==SSX3_NUM_GREATER)response=1.0f;
+ __m128 relative=_mm_sub_ps(_mm_loadu_ps(contact->auxiliary0),_mm_loadu_ps(p->velocity));
+ __m128 normal=_mm_loadu_ps(contact->normal),product=_mm_mul_ps(normal,relative);
+ product=_mm_add_ps(product,_mm_shuffle_ps(product,product,0xb1));
+ product=_mm_add_ps(product,_mm_shuffle_ps(product,product,0x4e));
+ float approach=_mm_cvtss_f32(product);
+ if(ssx3_native_original_compare_f32(approach,0.0f)==SSX3_NUM_LESS)approach=0.0f;
+ int skip=1;
+ if(contact->object->actor){
+  int e=ssx3_grid_actor_impact_skip(contact->object->actor,&skip);if(e)return e;
+ }
+ float adjustment;int e;
+ if(!skip){
+  /* 2AE14: the material factor is also the original divisor. Each named
+   * intermediate is an x87 F32 store; the divide's denominator stays PC24. */
+  float ratio=ssx3_native_original_div_f32(100.0f,material->parts[contact->part].factor);
+  double denominator=ssx3_native_pc24_add_memory_extended(ssx3_native_pc24_load_extended(ratio),1.0f);
+  float weight=ssx3_native_pc24_store_extended(ssx3_native_pc24_divide_registers(
+   ssx3_native_pc24_load_extended(1.0f),denominator));
+  float scaled=ssx3_native_original_mul_f32(weight,approach);
+  float term=ssx3_native_pc24_store_extended(ssx3_native_pc24_mul_extended(
+   ssx3_native_pc24_sub_extended(1.0f,response),weight));
+  float radicand=ssx3_native_pc24_store_extended(ssx3_native_pc24_sub_memory_extended(
+   ssx3_native_pc24_mul_pair_extended(scaled,scaled),term));
+  if(ssx3_native_original_compare_f32(radicand,0.0f)==SSX3_NUM_LESS)radicand=0.0f;
+  float root=ssx3_native_original_sqrt_f32(radicand);
+  adjustment=ssx3_native_original_sub_f32(root,scaled);
+ }else{
+  float scale=ssx3_native_original_mul_f32(distance,0x1.19999ap+0f),offset[4];
+  _mm_storeu_ps(offset,_mm_mul_ps(normal,_mm_set1_ps(scale)));
+  e=ssx3_player_motion_displace(&p->motion,offset);if(e)return e;
+  if(ssx3_native_original_compare_f32(approach,0.0f)==SSX3_NUM_LESS)approach=0.0f;
+  adjustment=ssx3_native_original_mul_f32(approach,response);
+  if(ssx3_native_original_compare_f32(adjustment,0x1.bc71c8p+5f)==SSX3_NUM_LESS)adjustment=0x1.bc71c8p+5f;
+  else if(ssx3_native_original_compare_f32(adjustment,0x1.5b38e4p+10f)==SSX3_NUM_GREATER)adjustment=0x1.5b38e4p+10f;
+  adjustment=ssx3_native_original_add_f32(adjustment,approach);
+  if(p->physics.mode==0){e=ssx3_player_collision_align(p,s->render_world,contact);if(e)return e;}
+  e=ssx3_player_update_transform(p,s->render_world->normalization_refinement,s->render_world->normalization_half);
+  if(e)return e;
+ }
+ float board_alignment=dot(p->board_transform+8,contact->normal);
+ if(p->physics.mode==1||(p->physics.mode==2&&p->physics.board.state==1)){
+  __m128 velocity=_mm_loadu_ps(p->velocity),square=_mm_mul_ps(velocity,velocity);
+  square=_mm_add_ps(square,_mm_shuffle_ps(square,square,0xb1));
+  square=_mm_add_ps(square,_mm_shuffle_ps(square,square,0x4e));
+  if(ssx3_native_original_compare_f32(_mm_cvtss_f32(_mm_sqrt_ps(square)),0x1.a0aaacp+9f)==SSX3_NUM_LESS){
+   float z=contact->normal[2];
+   if(ssx3_native_original_compare_f32(0.2f,z)==SSX3_NUM_GREATER)z=0.2f;
+   float accumulated=p->reset.value_454;
+   double value=ssx3_native_pc24_sub_extended(2.5f,board_alignment);
+   value=ssx3_native_pc24_mul_extended(value,z);
+   p->reset.value_454=ssx3_native_pc24_add_store(value,accumulated);
+  }
+ }
+ if(p->physics.mode>=0&&p->physics.mode<=5){
+  uint32_t category;
+  if(!s->animations||!p->load_prefix.animation.animation||
+     !ssx3_animation_process_category(s->animations,p->load_prefix.animation.animation,2,&category))return ENODATA;
+  if(p->physics.mode==1&&(category==9||category==2||category==11||category==1)&&
+     ssx3_native_original_compare_f32(board_alignment,0.3f)==SSX3_NUM_GREATER){
+   __m128 surface_velocity=_mm_loadu_ps(contact->auxiliary0);
+   __m128 tangent=_mm_add_ps(_mm_sub_ps(_mm_loadu_ps(p->velocity),surface_velocity),
+    _mm_mul_ps(_mm_loadu_ps(contact->normal),_mm_set1_ps(approach)));
+   __m128 square=_mm_mul_ps(tangent,tangent);square=_mm_add_ps(square,_mm_shuffle_ps(square,square,0xb1));
+   square=_mm_add_ps(square,_mm_shuffle_ps(square,square,0x4e));
+   float length=_mm_cvtss_f32(_mm_sqrt_ps(square));
+   float impulse=ssx3_native_original_sub_f32(adjustment,approach);
+   if(ssx3_native_original_compare_f32(impulse,0x1.15c71cp+8f)!=SSX3_NUM_GREATER)impulse=0x1.15c71cp+8f;
+   float divisor=ssx3_native_original_compare_f32(length,0x1.bc71c8p+4f)==SSX3_NUM_GREATER?length:0x1.bc71c8p+4f;
+   double factor=ssx3_native_pc24_add_memory_extended(ssx3_native_pc24_load_extended(length),0x1.15c71cp+9f);
+   factor=ssx3_native_pc24_mul_extended(factor,0.5f);
+   float scaled=ssx3_native_pc24_store_extended(ssx3_native_pc24_divide_memory(factor,divisor));
+   tangent=_mm_mul_ps(tangent,_mm_set1_ps(scaled));
+   _mm_storeu_ps(p->velocity,_mm_add_ps(tangent,_mm_mul_ps(_mm_loadu_ps(contact->normal),_mm_set1_ps(impulse))));
+   if(!p->player_class||!p->player_class->observe_maximum)return ENODATA;
+   p->player_class->observe_maximum(p,approach);
+   struct ssx3_menu_animation_owner *a=p->load_prefix.animation.animation;
+   if(!a||!a->lists||!a->lists[2].head)return ENODATA;
+   int land=a->current[2]!=0x10cu;
+   if(!land){
+    struct ssx3_menu_animation_node *node=a->lists[2].head;
+    double progress=ssx3_native_pc24_divide_memory(ssx3_native_pc24_load_extended(node->channel[0].time),node->channel[0].end_time);
+    land=ssx3_native_pc24_compare_registers(progress,ssx3_native_pc24_load_extended(0.2f))==SSX3_NUM_GREATER;
+   }
+   if(land){
+    struct ssx3_player_ground_contact ground={0};
+    memcpy(ground.point,contact->point,16);memcpy(ground.normal,contact->normal,16);
+    memcpy(ground.auxiliary0,contact->auxiliary0,16);memcpy(ground.auxiliary1,contact->auxiliary1,16);
+    ground.kind=contact->kind;ground.surface_index=contact->material;ground.object=contact->object;
+    ground.material_part=contact->part;ground.segment=contact->triangle;
+    p->surface_material_index=0;
+    e=ssx3_player_finish_landing(p,s,&s->module->process->player,0,0,0,&ground,length);if(e)return e;
+    float discarded;e=ssx3_player_finish_jump_score(p,p->current_stance!=p->spawn_stance,0,&discarded);if(e)return e;
+    e=ssx3_player_physics_change_submode(p,s,13);if(e)return e;
+    e=ssx3_player_physics_change_submode(p,s,5);if(e)return e;
+    e=ssx3_player_initial_animation_select_restart(&p->load_prefix.animation,s->animations,s->catalog,s->random,
+     p->load_prefix.character_mask,0x10cu,1,s->render_world->identity_transform);if(e)return e;
+   }
+   if(!p->contact_physics||!s->render_world)return ENODATA;
+   const struct ssx3_render_world *w=s->render_world;
+   ssx3_player_contact_physics_configure(p->contact_physics,p->motion.position,p->velocity,p->speed_limit_350,
+    w->zero_vector,w->unit_axes[2],w->contact_coordinates_default);
+   return 0;
+  }
+  __m128 push=_mm_mul_ps(_mm_loadu_ps(contact->normal),_mm_set1_ps(adjustment));
+  _mm_storeu_ps(p->velocity,_mm_add_ps(_mm_loadu_ps(p->velocity),push));
+  return ssx3_player_impact_surface_response(p,s,impact,contact->material);
+ }
+ return ENOTSUP; /* Other Physics modes retain their own response boundary. */
+}
+
+int ssx3_player_impact_surface_response(struct ssx3_player *p,const struct ssx3_player_reset_services *s,
+ const struct ssx3_player_impact *impact,int32_t surface)
+{
+ if(!p||!s||!impact)return EINVAL;
+ if(p->physics.submode==9)return 0;
+ float alignment=dot(impact->axis,p->reset.vector_440);
+ if(ssx3_native_original_compare_f32(alignment,0.0f)!=SSX3_NUM_GREATER)alignment=0.0f;
+ float accumulated=p->reset.value_450;
+ accumulated=ssx3_native_pc24_add_store(ssx3_native_pc24_sub_extended(1.0f,alignment),accumulated);
+ p->reset.value_450=accumulated;memcpy(p->reset.vector_440,impact->axis,16);
+ if(surface!=-1){
+  if(!s->surfaces||!s->surfaces->rows||surface<0||surface>=SSX3_SURFACE_PROPERTY_COUNT)return ENODATA;
+  if(s->surfaces->rows[surface].flag44){int taken;return ssx3_player_recovery_handoff(p,s,0,1,&taken);}
+ }
+ if(!p->player_class||!p->player_class->observe_maximum)return ENODATA;
+ p->player_class->observe_maximum(p,impact->strength);
+ /* 29EF0 mode 2: configure the existing trajectory only for Board state 1,
+  * then the inlined 28ED0 publishes the live Player velocity to bailout. */
+ if(p->physics.mode==2){
+  if(p->physics.board.state==1){
+   if(!p->contact_physics||!s->render_world)return ENODATA;
+   const struct ssx3_render_world *w=s->render_world;
+   ssx3_player_contact_physics_configure(p->contact_physics,p->motion.position,p->velocity,p->speed_limit_350,
+    w->zero_vector,w->unit_axes[2],w->contact_coordinates_default);
+  }
+  p->physics.bailout.flag_54=1;memcpy(p->physics.bailout.impact_velocity_60,p->velocity,4*sizeof(float));
+  return 0;
+ }
+ if(p->physics.mode==1){
+  if(!p->contact_physics||!s->render_world)return ENODATA;
+  const struct ssx3_render_world *w=s->render_world;
+  ssx3_player_contact_physics_configure(p->contact_physics,p->motion.position,p->velocity,p->speed_limit_350,
+   w->zero_vector,w->unit_axes[2],w->contact_coordinates_default);
+ }
+ float direction[3]={dot(p->board_transform,impact->axis),dot(p->board_transform+4,impact->axis),
+  dot(p->board_transform+8,impact->axis)};
+ float delta[4];_mm_storeu_ps(delta,_mm_sub_ps(_mm_loadu_ps(impact->point),_mm_loadu_ps(p->board_transform+12)));
+ float height=dot(delta,p->board_transform+8);
+ uint32_t category;
+ if(!s->animations||!p->load_prefix.animation.animation||
+    !ssx3_animation_process_category(s->animations,p->load_prefix.animation.animation,2,&category))return ENODATA;
+ if(p->physics.submode==11)return ssx3_player_impact_reaction(p,s,impact,1);
+ if(p->physics.mode<0||p->physics.mode>5)return ENOTSUP;
+ if(!s->module||!s->module->process||!s->random)return ENODATA;
+ const struct ssx3_player_process *t=&s->module->process->player;
+ if(p->physics.mode==1){
+  float ax=magnitude(direction[0]),ay=magnitude(direction[1]),az=magnitude(direction[2]);
+  uint32_t selected;
+  if(ssx3_native_original_compare_f32(impact->axis[2],0.8f)==SSX3_NUM_GREATER){
+   if(category==0x14u||category==0x15u)selected=0x169u;
+   else if(ssx3_native_original_compare_f32(ay,ax)==SSX3_NUM_GREATER&&ssx3_native_original_compare_f32(ay,az)==SSX3_NUM_GREATER)
+    selected=ssx3_native_original_compare_f32(direction[1],0.0f)==SSX3_NUM_LESS?0x162u:0x163u;
+   else if(ssx3_native_original_compare_f32(az,ax)==SSX3_NUM_GREATER&&ssx3_native_original_compare_f32(az,ay)==SSX3_NUM_GREATER){
+    if(ssx3_native_original_compare_f32(direction[2],0.0f)==SSX3_NUM_LESS)selected=0x15eu;
+    else if(category==0x12u||category==0x13u)selected=0x15fu;
+    else return ssx3_player_impact_reaction(p,s,impact,1);
+   }else selected=ssx3_native_original_compare_f32(direction[0],0.0f)==SSX3_NUM_LESS?0x165u:0x164u;
+  }else{
+   if(ssx3_native_original_compare_f32(ay,ax)==SSX3_NUM_GREATER&&ssx3_native_original_compare_f32(ay,az)==SSX3_NUM_GREATER){
+    double threshold=ssx3_native_pc24_mul_pair_extended(t->impact_mode1_side_limit,0x1.bc71c8p+4f);
+    if(ssx3_native_pc24_compare_registers(ssx3_native_pc24_load_extended(impact->strength),threshold)!=SSX3_NUM_GREATER)
+     return ssx3_player_impact_reaction(p,s,impact,1);
+    if(ssx3_native_original_compare_f32(direction[1],0.0f)!=SSX3_NUM_LESS)
+     selected=0x154u|(ssx3_game_random_next(s->random)&1u);
+    else{
+     __m128 v=_mm_loadu_ps(p->velocity),square=_mm_mul_ps(v,v);
+     square=_mm_add_ps(square,_mm_shuffle_ps(square,square,0xb1));square=_mm_add_ps(square,_mm_shuffle_ps(square,square,0x4e));
+     int fast=ssx3_native_original_compare_f32(_mm_cvtss_f32(_mm_sqrt_ps(square)),t->impact_speed_limit)==SSX3_NUM_GREATER;
+     if(ssx3_native_original_compare_f32(height,60.0f)==SSX3_NUM_LESS&&fast)selected=0x156u;
+     else{static const uint32_t table[6]={0x15bu,0x157u,0x158u,0x15au,0x159u,0x159u};
+      unsigned count=ssx3_native_original_compare_f32(height,60.0f)!=SSX3_NUM_LESS&&fast?6u:3u;
+      selected=table[ssx3_game_random_next(s->random)%count];}
+    }
+   }else if(ssx3_native_original_compare_f32(az,ax)==SSX3_NUM_GREATER&&ssx3_native_original_compare_f32(az,ay)==SSX3_NUM_GREATER){
+    if(ssx3_native_original_compare_f32(direction[2],0.0f)==SSX3_NUM_LESS)selected=0x15eu;
+    else if(category>=0x12u&&category<=0x15u)selected=0x15fu;
+    else return ssx3_player_impact_reaction(p,s,impact,1);
+   }else{
+    double threshold=ssx3_native_pc24_mul_pair_extended(t->impact_mode1_forward_limit,0x1.bc71c8p+4f);
+    if(ssx3_native_pc24_compare_registers(ssx3_native_pc24_load_extended(impact->strength),threshold)!=SSX3_NUM_GREATER)
+     return ssx3_player_impact_reaction(p,s,impact,1);
+    selected=ssx3_native_original_compare_f32(direction[0],0.0f)==SSX3_NUM_LESS?0x153u:0x152u;
+   }
+   if(category==0x14u||category==0x15u)selected=0x169u;
+  }
+  struct ssx3_player_bailout_contact bailout={.strength=impact->strength};
+  memcpy(bailout.point,impact->point,16);memcpy(bailout.normal,impact->axis,16);
+  return ssx3_player_bailout(p,s,selected,0,surface,&bailout);
+ }
+ double scale_work=ssx3_native_pc24_add_memory_extended(ssx3_native_pc24_load_extended(p->transform[10]),1.0f);
+ float scale=ssx3_native_pc24_store_extended(ssx3_native_pc24_sub_memory_extended(scale_work,magnitude(impact->axis[2])));
+ if(ssx3_native_original_compare_f32(scale,0.2f)==SSX3_NUM_LESS)scale=0.2f;
+ else if(ssx3_native_original_compare_f32(scale,1.4f)==SSX3_NUM_GREATER)scale=1.4f;
+ float ax=magnitude(direction[0]),ay=magnitude(direction[1]),az=magnitude(direction[2]);
+ uint32_t selection;
+ if(ssx3_native_original_compare_f32(ay,ax)==SSX3_NUM_GREATER&&
+    ssx3_native_original_compare_f32(ay,az)==SSX3_NUM_GREATER){
+  double limit=ssx3_native_pc24_mul_pair_extended(t->impact_side_limit,scale);
+  limit=ssx3_native_pc24_mul_extended(limit,0x1.bc71c8p+4f);
+  if(ssx3_native_pc24_compare_registers(limit,ssx3_native_pc24_load_extended(impact->strength))!=SSX3_NUM_LESS)
+   return ssx3_player_impact_reaction(p,s,impact,1);
+  if(ssx3_native_original_compare_f32(direction[1],0.0f)!=SSX3_NUM_LESS){
+   selection=0x14au|(ssx3_game_random_next(s->random)&1u);
+  }else{
+   __m128 velocity=_mm_loadu_ps(p->velocity),square=_mm_mul_ps(velocity,velocity);
+   square=_mm_add_ps(square,_mm_shuffle_ps(square,square,0xb1));square=_mm_add_ps(square,_mm_shuffle_ps(square,square,0x4e));
+   float speed=_mm_cvtss_f32(_mm_sqrt_ps(square));
+   int fast=ssx3_native_original_compare_f32(speed,t->impact_speed_limit)==SSX3_NUM_GREATER;
+   if(ssx3_native_original_compare_f32(height,60.0f)==SSX3_NUM_LESS&&fast)selection=0x14cu;
+   else{
+    uint32_t choices=(ssx3_native_original_compare_f32(height,60.0f)!=SSX3_NUM_LESS&&fast)?6u:3u;
+    static const uint32_t table[6]={0x14eu,0x14fu,0x151u,0x14du,0x150u,0x150u};
+    selection=table[ssx3_game_random_next(s->random)%choices];
+   }
+  }
+ }else{
+  if(ssx3_native_original_compare_f32(az,ax)==SSX3_NUM_GREATER&&
+     ssx3_native_original_compare_f32(az,ay)==SSX3_NUM_GREATER)
+   return ssx3_player_impact_reaction(p,s,impact,1);
+  double limit=ssx3_native_pc24_mul_pair_extended(t->impact_forward_limit,scale);
+  limit=ssx3_native_pc24_mul_extended(limit,0x1.bc71c8p+4f);
+  if(ssx3_native_pc24_compare_registers(limit,ssx3_native_pc24_load_extended(impact->strength))!=SSX3_NUM_LESS)
+   return ssx3_player_impact_reaction(p,s,impact,1);
+  selection=ssx3_native_original_compare_f32(direction[0],0.0f)==SSX3_NUM_LESS?0x149u:0x148u;
+ }
+ struct ssx3_player_bailout_contact bailout={.strength=impact->strength};
+ memcpy(bailout.point,impact->point,16);memcpy(bailout.normal,impact->axis,16);
+ return ssx3_player_bailout(p,s,selection,0,surface,&bailout);
+}
+
+int ssx3_player_impact_publish(struct ssx3_player_impact_publication *owner,
+ const struct ssx3_world_contact *contact,const struct ssx3_player_impact *impact)
+{
+ if(!owner||!contact||!impact||!contact->object)return EINVAL;
+ if(!ssx3_grid_object_query_retain(contact->object))return EBUSY;
+ struct ssx3_grid_object *old=owner->contact.object;
+ owner->contact=*contact;owner->impact=*impact;
+ if(old)ssx3_grid_object_query_release(old);return 0;
+}
+void ssx3_player_impact_clear(struct ssx3_player_impact_publication *owner)
+{
+ if(!owner)return;
+ struct ssx3_grid_object *old=owner->contact.object;owner->contact.object=NULL;
+ if(old)ssx3_grid_object_query_release(old);
+}

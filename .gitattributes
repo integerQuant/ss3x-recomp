@@ -1,0 +1,9 @@
+# Auto detect text files and perform LF normalization
+* text=auto
+*.sh text eol=lf
+
+# Preserve the actual checkpoint bytes, including existing mixed line endings.
+# Any later normalization must be an explicit source change, not an import filter.
+ports/xbox/native/** -text
+ports/xbox/runtime/** -text
+ports/xbox/patches/** -text

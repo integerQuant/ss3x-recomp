@@ -1,0 +1,151 @@
+#include "native_render_frame_version.h"
+#include "native_renderer_clear.h"
+#include "native_render_frame_replay.h"
+#include <assert.h>
+/* Real immutable GPU ownership, mutation and reuse. This is a component test,
+ * not a title startup or evidence of independent display redraw. */
+static void version_pixels(struct ssx3_vk_context *c,struct ssx3_vk_image *image,
+ const unsigned char expected[4])
+{
+ unsigned char pixels[4*4*4];struct ssx3_vk_transfer transfer={0};
+ assert(image);
+ assert(ssx3_vk_images_readback(c,&transfer,image,NULL,pixels,sizeof pixels,NULL,0)==SSX3_VK_OK);
+ assert(ssx3_vk_transfer_close(c,&transfer)==SSX3_VK_OK);
+ for(unsigned i=0;i<sizeof pixels;i++)assert(pixels[i]==expected[i%4]);
+}
+static void version_clear(struct ssx3_vk_context *c,
+ struct ssx3_native_render_frame_version *frame,struct ssx3_vk_image *image,
+ const unsigned char rgba[4])
+{
+ struct ssx3_vk_runtime_draw_target target={.color=image};
+ struct ssx3_native_render_frame_clear captured={.aspects=SSX3_CLEAR_COLOR};
+ memcpy(captured.rgba,rgba,4);
+ assert(ssx3_native_render_frame_capture_clear(frame,&target,&captured)==SSX3_VK_OK);
+ ssx3_native_graphics_clear clear={.aspects=SSX3_CLEAR_COLOR};memcpy(clear.rgba,rgba,4);
+ struct ssx3_native_image_clear work={0};
+ assert(ssx3_native_image_clear_begin(c,&work,image,0,NULL,&clear)==SSX3_VK_OK);
+ assert(ssx3_native_image_clear_finish(&work)==SSX3_VK_OK);
+ assert(ssx3_native_image_clear_close(&work)==SSX3_VK_OK);
+ assert(ssx3_native_render_frame_capture_commit(frame,0)==SSX3_VK_OK);
+}
+static void check_render_redraw(struct ssx3_vk_context *context)
+{
+ struct ssx3_vk_image color={0};
+ const unsigned char red[4]={255,0,0,255},blue[4]={0,0,255,255};
+ assert(ssx3_vk_image_open(context,&color,4,4,1,VK_FORMAT_R8G8B8A8_UNORM,
+  VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT|VK_IMAGE_USAGE_TRANSFER_SRC_BIT|VK_IMAGE_USAGE_TRANSFER_DST_BIT,
+  VK_IMAGE_ASPECT_COLOR_BIT,0)==SSX3_VK_OK);
+ struct ssx3_native_render_frame_version *frame=NULL;
+ assert(ssx3_native_render_frame_version_open(&frame,context)==SSX3_VK_OK);
+ version_clear(context,frame,&color,blue);
+ float vertices[3][16]={{-1,-1,0,1,1,0,0,1},{3,-1,0,1,1,0,0,1},{-1,3,0,1,1,0,0,1}};
+ struct ssx3_vk_runtime_draw_request q={.vertices=vertices,.vertex_count=3,
+  .width=4,.height=4,.scissor_width=4,.scissor_height=4,
+  .viewport={0,0,4,4,0,1},.topology=VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST,
+  .color_mask=15,.fragment_kind=SSX3_VK_FRAGMENT_COLOR_MATERIAL,
+  .defer_submit=1,.measure_visibility=1};
+ q.operands[SSX3_MAT_RGB_A]=(struct ssx3_material_operand){SSX3_MAT_PRIMARY,0,SSX3_MATERIAL_MAP_UNSIGNED};
+ q.operands[SSX3_MAT_RGB_B]=(struct ssx3_material_operand){SSX3_MAT_ZERO,0,SSX3_MATERIAL_MAP_INVERT};
+ q.operands[SSX3_MAT_ALPHA_A]=(struct ssx3_material_operand){SSX3_MAT_PRIMARY,1,SSX3_MATERIAL_MAP_UNSIGNED};
+ q.operands[SSX3_MAT_ALPHA_B]=(struct ssx3_material_operand){SSX3_MAT_ZERO,1,SSX3_MATERIAL_MAP_INVERT};
+ q.operands[SSX3_MAT_FINAL_C]=(struct ssx3_material_operand){SSX3_MAT_STAGE,0,SSX3_MATERIAL_MAP_UNSIGNED};
+ q.operands[SSX3_MAT_FINAL_ALPHA]=(struct ssx3_material_operand){SSX3_MAT_STAGE,1,SSX3_MATERIAL_MAP_UNSIGNED};
+ struct ssx3_vk_runtime_draw_target target={.color=&color};
+ const struct ssx3_vk_runtime_draw_request *request=&q;
+ assert(ssx3_native_render_frame_capture_draw(frame,&target,&request,1)==SSX3_VK_OK);
+ struct ssx3_vk_runtime_draw_batch *batch=NULL;struct ssx3_vk_runtime_pipeline_cache *cache=NULL;
+ assert(ssx3_vk_runtime_draw_batch_open(context,&cache,&batch,&target)==SSX3_VK_OK);
+ assert(ssx3_vk_runtime_draw_batch_append(context,batch,&q)==SSX3_VK_OK);
+ assert(ssx3_vk_runtime_draw_batch_submit(context,batch)==SSX3_VK_OK);
+ assert(ssx3_vk_runtime_draw_batch_wait(context,batch)==SSX3_VK_OK);
+ assert(ssx3_native_render_frame_capture_commit(frame,1)==SSX3_VK_OK);
+ assert(ssx3_vk_runtime_draw_batch_close(context,&batch)==SSX3_VK_OK);
+ assert(ssx3_native_render_frame_prepare_output(frame,&color)==SSX3_VK_OK);
+ assert(ssx3_native_render_frame_version_seal(frame));
+ memset(vertices,0,sizeof vertices);memset(&q,0,sizeof q);
+ assert(ssx3_vk_image_close(context,&color)==SSX3_VK_OK);
+ struct ssx3_native_render_frame_replay *replay=NULL;
+ assert(ssx3_native_render_frame_replay_create(&replay,context,frame,&cache)==SSX3_VK_OK);
+ assert(ssx3_native_render_frame_replay_has_draw(replay));
+ assert(ssx3_native_render_frame_version_close(&frame)==SSX3_VK_BUSY);
+ /* Both passes issue genuine clears/draws and a fresh samples-passed query.
+  * The second uses the completed GPU batch after actual output retirement. */
+ for(unsigned pass=0;pass<2;pass++){
+  assert(ssx3_native_render_frame_replay_execute(replay)==SSX3_VK_OK);
+  uint64_t samples=0;unsigned available=0;
+  assert(ssx3_native_render_frame_replay_visibility(replay,1,&samples,&available)==SSX3_VK_OK);
+  assert(available&&samples==16);
+  struct ssx3_vk_image *output=NULL;
+  assert(ssx3_native_render_frame_replay_output_borrow(replay,&output)==SSX3_VK_OK);
+  version_pixels(context,output,red);
+  assert(ssx3_native_render_frame_replay_execute(replay)==SSX3_VK_BUSY);
+  assert(ssx3_native_render_frame_replay_close(&replay)==SSX3_VK_BUSY);
+  ssx3_native_render_frame_replay_output_release(replay,output);
+ }
+ assert(ssx3_native_render_frame_replay_close(&replay)==SSX3_VK_OK);
+ assert(ssx3_native_render_frame_version_close(&frame)==SSX3_VK_OK);
+ assert(ssx3_vk_runtime_pipeline_cache_close(context,&cache)==SSX3_VK_OK);
+}
+static void check_render_versions(void)
+{
+ struct ssx3_vk_context context={0};
+ assert(ssx3_vk_instance_open(&context,0,NULL)==SSX3_VK_OK);
+ assert(ssx3_vk_device_open(&context,VK_NULL_HANDLE)==SSX3_VK_OK);
+ struct ssx3_vk_image image={0};struct ssx3_vk_transfer transfer={0};
+ const VkImageUsageFlags usage=VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT|
+  VK_IMAGE_USAGE_TRANSFER_SRC_BIT|VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+ const unsigned char red[4]={255,0,0,255},blue[4]={0,0,255,255},green[4]={0,255,0,255};
+ assert(ssx3_vk_image_open(&context,&image,4,4,1,VK_FORMAT_R8G8B8A8_UNORM,usage,VK_IMAGE_ASPECT_COLOR_BIT,0)==SSX3_VK_OK);
+ assert(ssx3_vk_images_clear(&context,&transfer,&image,NULL,red,0,0)==SSX3_VK_OK);
+ assert(ssx3_vk_transfer_close(&context,&transfer)==SSX3_VK_OK);
+ struct ssx3_native_render_frame_version *a=NULL,*b=NULL,*c=NULL,*d=NULL;
+ assert(ssx3_native_render_frame_version_open(&a,&context)==SSX3_VK_OK);
+ version_clear(&context,a,&image,blue);
+ assert(ssx3_native_render_frame_prepare_output(a,&image)==SSX3_VK_OK);
+ assert(ssx3_native_render_frame_version_seal(a));
+ const struct ssx3_native_render_frame_resource *ar=ssx3_native_render_frame_resource(ssx3_native_render_frame_first(a),0);
+ assert(ar==ssx3_native_render_frame_output(a));
+ assert(ssx3_native_render_frame_version_open(&b,&context)==SSX3_VK_OK);
+ version_clear(&context,b,&image,green);
+ assert(ssx3_native_render_frame_prepare_output(b,&image)==SSX3_VK_OK);
+ assert(ssx3_native_render_frame_version_seal(b));
+ const struct ssx3_native_render_frame_resource *br=ssx3_native_render_frame_resource(ssx3_native_render_frame_first(b),0);
+ assert(ar!=br);
+ /* Adjacent unchanged frames share the real snapshot. An external write
+  * and owner-address reuse must preserve both old immutable frame inputs. */
+ assert(ssx3_native_render_frame_version_open(&c,&context)==SSX3_VK_OK);
+ assert(ssx3_native_render_frame_prepare_output(c,&image)==SSX3_VK_OK);
+ assert(ssx3_native_render_frame_version_seal(c));
+ assert(ssx3_native_render_frame_version_open(&d,&context)==SSX3_VK_OK);
+ assert(ssx3_native_render_frame_prepare_output(d,&image)==SSX3_VK_OK);
+ assert(ssx3_native_render_frame_version_seal(d));
+ struct ssx3_vk_image *shared=ssx3_native_render_frame_resource_initial(ssx3_native_render_frame_output(c));
+ assert(shared==ssx3_native_render_frame_resource_initial(ssx3_native_render_frame_output(d)));
+ assert(ssx3_vk_images_clear(&context,&transfer,&image,NULL,red,0,0)==SSX3_VK_OK);
+ assert(ssx3_vk_transfer_close(&context,&transfer)==SSX3_VK_OK);
+ assert(ssx3_vk_image_close(&context,&image)==SSX3_VK_OK);
+ check_render_redraw(&context);
+ assert(ssx3_vk_image_open(&context,&image,4,4,1,VK_FORMAT_R8G8B8A8_UNORM,usage,VK_IMAGE_ASPECT_COLOR_BIT,0)==SSX3_VK_OK);
+ version_pixels(&context,ssx3_native_render_frame_resource_initial(ar),red);
+ version_pixels(&context,ssx3_native_render_frame_resource_initial(br),blue);
+ version_pixels(&context,shared,green);
+ assert(ssx3_native_render_frame_version_close(&d)==SSX3_VK_OK);
+ version_pixels(&context,shared,green);
+ assert(ssx3_native_render_frame_version_close(&c)==SSX3_VK_OK);
+ assert(ssx3_native_render_frame_version_close(&b)==SSX3_VK_OK);
+ assert(ssx3_native_render_frame_version_close(&a)==SSX3_VK_OK);
+ /* A genuinely undefined attachment has no fabricated initial snapshot;
+  * its actual initializing clear remains an ordered operation. */
+ assert(ssx3_native_render_frame_version_open(&a,&context)==SSX3_VK_OK);
+ version_clear(&context,a,&image,blue);
+ assert(ssx3_native_render_frame_prepare_output(a,&image)==SSX3_VK_OK);
+ assert(ssx3_native_render_frame_version_seal(a));
+ ar=ssx3_native_render_frame_output(a);struct ssx3_native_render_frame_image_info info={0};
+ assert(ssx3_native_render_frame_resource_info(ar,&info)&&info.undefined);
+ assert(!ssx3_native_render_frame_resource_initial(ar));version_pixels(&context,&image,blue);
+ assert(ssx3_native_render_frame_version_close(&a)==SSX3_VK_OK);
+ assert(ssx3_vk_image_close(&context,&image)==SSX3_VK_OK);
+ assert(!context.child_count&&!context.memory_reserved_bytes&&!context.submission_in_use);
+ assert(ssx3_vk_device_close(&context)==SSX3_VK_OK);
+ assert(ssx3_vk_instance_close(&context)==SSX3_VK_OK);
+}

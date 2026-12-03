@@ -1,0 +1,108 @@
+# SSX3 agent instructions
+
+Owner directive: 2026-12-03. This replaces checklist-driven development and all
+older workflow instructions. This reset authorizes cleanup, documentation and
+planning. Read the handoff for current work authorization; documentation work
+does not resume stopped port implementation.
+
+Read this file, [handoff](docs/next-agent-handoff.md), then the
+[development plan](knowledge/Development%20plan.md). Open only relevant system
+notes and source afterward. Historical checklists are evidence, never a work queue.
+
+## Work loop
+
+1. Pick a substantial production responsibility from the current handoff and plan.
+2. Work on the real native implementation.
+3. When a dependency is missing, implement that dependency's full native contract.
+4. Follow its dependencies recursively, then return to the original responsibility.
+5. Review the complete component for production readiness before any testing.
+6. Run minimal, planned verification of the integrated component, then commit it.
+
+A full dependency includes original initialization, real producers, required
+variants and consumers, ownership, failures, cancellation, shutdown and reuse.
+Do not narrow its contract to a chosen fixture, asset or observed happy path.
+Do not replace production initialization with fixture setters or prepared state.
+Unsupported guards stay until their backing is implemented; guarded paths remain
+unfinished. A component pass never establishes completion of its parent service.
+
+## Implementation and verification
+
+- Use original Xbox evidence and existing native owners before designing behavior.
+  Saved analysis first; targeted REA or authenticated mapped bytes when necessary.
+- Work through the whole connected responsibility before verification. No early
+  test, fixture, startup, per-helper build, repeated prefix run or diagnostic run
+  to discover the next missing implementation. Review incomplete code statically.
+- At a production-ready checkpoint, record what is implemented, the real entry
+  path, all dependencies, remaining uncertainty and the minimal verification plan.
+  If the component is still incomplete, keep implementing it.
+- After a failed verification, repair the connected cause and review the complete
+  affected component before another run. Do not create assertion-by-assertion loops.
+- Reuse relevant saved evidence. Do not rerun unchanged behavior or generate new
+  tests, reports or frameworks as a substitute for implementation.
+- Use the existing optimized Debug build, parallel 4, with runtime audits off.
+  Enable audits only for an explicit owner request or an identified checker defect.
+- Serialize canonical integration/build/runtime with the shared lock selected by
+  local configuration; use the existing validation wrapper when
+  the checkpoint is ready. Preserve the installed title until a replacement is
+  intentionally validated. No builds or game runs for this documentation task.
+- One owner per responsibility. Default to solo work. Delegate only independent
+  responsibilities; no duplicate investigations or delegation trees. Workers use
+  private candidates or isolated worktrees. Main reviews and integrates canonical
+  changes. Coordinate shared interfaces before editing them.
+
+## Native fidelity
+
+Reconstruct the USA Xbox game with native x64 calls, pointers, ownership and typed
+services. Preserve gameplay, control flow, arithmetic widths/order/rounding,
+thread synchronization, randomness, saves and original movie/audio timing.
+
+No emulated Xbox registers/stack/dispatch, runtime address arena, pointer facade,
+SDK execution facade or compatibility-only history in the finished port. Decode
+packed data at I/O boundaries. Keep real API failures and CPU/GPU synchronization.
+Use one native FP policy per thread, without result-changing fast math or FMA.
+Vulkan is the only rendering/presentation backend. No frame generation, altered
+clocks or artificial GPU completion. Native correctness precedes 144 Hz work.
+
+Never fabricate events, inputs, progress, scores, payloads, frames or completion
+to reach a path. Keep component-only test inputs clearly separated from game
+behavior. Unknown original state must be investigated, not filled with guesses.
+
+Proven original bugs may be corrected without separate approval only when the
+change has no gameplay effect. Preserve gameplay bugs and unresolved behavior.
+Existing explicit exceptions remain: initialize Replay checkpoint masks; correct
+the two Sky queue aliases and mission-list link corruption. The prior constructed
+audio-fixture exception applies only to its named audio cases, not other systems.
+See [known behavior](knowledge/Known%20behavior.md) for evidence and limits.
+
+## Repository and Git
+
+The repository root is the sole canonical source tree. Use the local environment
+when present. Keep machine setup, paths and the recovery/evidence index in ignored
+`.local/context/`. Keep original media read-only; private candidates and raw
+evidence stay outside Git at the locations recorded in local context.
+Tools, SDKs, builds, installed title and actual saves also stay outside Git.
+No PS2 work, other projects, global tool/configuration changes or permanent deletion.
+
+Local Git commits are now authorized and required. Preserve the recovery archive.
+Checkpoint coherent unfinished work as WIP/unverified on its work branch; do not
+stockpile unrelated changes or require a test merely to preserve work in Git.
+Commit coherent production work and documentation separately. Inspect exact staged
+paths and diffs; do not sweep other owners' edits into a commit. An unverified
+baseline must be labeled unverified. A commit does not mean production acceptance.
+Never commit game media, credentials, private keys, saves, generated output or logs.
+GitHub authentication, remote selection and publishing are separate from local
+tracking. Do not push without an explicit request.
+
+## Knowledge and communication
+
+The [knowledge vault](knowledge/Home.md) is the maintained port reference.
+Use plain language, system names and code links. Describe behavior and ownership.
+Keep raw addresses, hashes and disassembly in evidence references, not narrative.
+No chronological run diaries, checkpoint-ID prose, duplicated status or percentages
+based on checkboxes. Each fact has one home. Keep notes short and link them.
+Machine names, absolute host paths and local receipt filenames belong in ignored
+`.local/context/`, never maintained portable documentation or dependency pins.
+Update the handoff with the current responsibility, exact open issue and next
+production checkpoint. Do not reproduce the investigation history there.
+No comments or docstrings added to code. Do not do unrelated refactors or formatting.
+Report implementation honestly: private, integrated, reviewed, verified are distinct.

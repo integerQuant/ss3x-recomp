@@ -1,0 +1,142 @@
+import argparse
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import signal
+import subprocess
+import sys
+import time
+
+
+def interrupt(number, frame):
+    raise InterruptedError(number, signal.Signals(number).name)
+
+
+def stop_group(process):
+    previous = {number: signal.signal(number, signal.SIG_IGN)
+                for number in (signal.SIGINT, signal.SIGTERM)}
+    try:
+        try:
+            os.killpg(process.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            return
+        try:
+            process.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            pass
+        deadline = time.monotonic() + 3
+        while time.monotonic() < deadline:
+            try:
+                os.killpg(process.pid, 0)
+            except ProcessLookupError:
+                return
+            time.sleep(0.02)
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        process.wait()
+    finally:
+        for number, handler in previous.items():
+            signal.signal(number, handler)
+
+
+def run_stage(command, cwd, environment, output, lock_fd, timeout):
+    started = time.monotonic()
+    process = subprocess.Popen(command, cwd=cwd, env=environment, stdout=output,
+                               stderr=subprocess.STDOUT, start_new_session=True,
+                               pass_fds=(lock_fd,))
+    try:
+        code = process.wait(timeout=timeout)
+    except BaseException:
+        stop_group(process)
+        raise
+    stop_group(process)
+    return {'exit': code, 'elapsed_s': time.monotonic() - started}
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--name', required=True)
+    parser.add_argument('--prepare-json')
+    parser.add_argument('--no-build', action='store_true')
+    parser.add_argument('--audit', action='store_true')
+    parser.add_argument('--timeout', type=float, default=240)
+    parser.add_argument('command', nargs=argparse.REMAINDER)
+    args = parser.parse_args()
+    if not re.fullmatch(r'[a-z0-9][a-z0-9-]{0,95}', args.name):
+        parser.error('name must be a unique lowercase receipt name')
+    command = args.command[1:] if args.command[:1] == ['--'] else args.command
+    if not command or args.timeout <= 0:
+        parser.error('provide a positive timeout and a command after --')
+    try:
+        prepare = json.loads(args.prepare_json) if args.prepare_json else None
+    except json.JSONDecodeError as error:
+        parser.error(str(error))
+    if prepare is not None and (not isinstance(prepare, list) or not prepare or
+                                any(not isinstance(value, str) for value in prepare)):
+        parser.error('prepare-json must be a nonempty JSON array of arguments')
+    main_root = Path(__file__).resolve().parents[3]
+    local = main_root / '.local'
+    build = Path(os.environ.get('SSX3_NATIVE_BUILD_DIR', local / 'build/NativeDebug')).resolve()
+    reports = Path(os.environ.get('SSX3_NATIVE_REPORTS_DIR', local / 'reports')).resolve()
+    lock_path = Path(os.environ.get('SSX3_NATIVE_VALIDATION_LOCK', local / 'locks/native-validation.lock')).resolve()
+    reports.mkdir(parents=True, exist_ok=True)
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    paths = {stage: reports / f'{args.name}.{stage}.log'
+             for stage in ('prepare', 'build', 'run', 'result')}
+    result = {'name': args.name, 'audit': int(args.audit), 'command': command,
+              'prepare_command': prepare, 'build_requested': not args.no_build}
+    streams = {}
+    try:
+        for stage, path in paths.items():
+            streams[stage] = path.open('x')
+        for number in (signal.SIGINT, signal.SIGTERM):
+            signal.signal(number, interrupt)
+        environment = os.environ.copy()
+        environment['SSX3_RUNTIME_AUDIT'] = '1' if args.audit else '0'
+        waiting = time.monotonic()
+        with lock_path.open('a') as lock:
+            print(f'VALIDATION_WAIT name={args.name}', flush=True)
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            result['lock_wait_s'] = time.monotonic() - waiting
+            print(f'VALIDATION_START name={args.name}', flush=True)
+            if prepare:
+                result['prepare'] = run_stage(prepare, main_root, environment,
+                                              streams['prepare'], lock.fileno(), args.timeout)
+                if result['prepare']['exit']:
+                    return result['prepare']['exit']
+            if not args.no_build:
+                build_command = ['cmake', '--build', str(build), '--target',
+                                 'ssx3_native_lifecycle_test', '--parallel', '4']
+                result['build'] = run_stage(build_command, main_root, environment,
+                                            streams['build'], lock.fileno(), args.timeout)
+                if result['build']['exit']:
+                    return result['build']['exit']
+            binary = build / 'ports/xbox/ssx3_native_lifecycle_test'
+            with binary.open('rb') as source:
+                result['binary_sha256'] = hashlib.file_digest(source, 'sha256').hexdigest()
+            result['run'] = run_stage(command, main_root, environment,
+                                      streams['run'], lock.fileno(), args.timeout)
+            return result['run']['exit']
+    except FileExistsError as error:
+        print(f'receipt already exists: {error.filename}', file=sys.stderr)
+        result['error'] = str(error)
+        return 2
+    except (OSError, subprocess.TimeoutExpired) as error:
+        result['error'] = str(error)
+        print(str(error), file=sys.stderr)
+        return 1
+    finally:
+        if 'result' in streams:
+            json.dump(result, streams['result'], indent=2)
+            streams['result'].write('\n')
+        for stream in streams.values():
+            stream.close()
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

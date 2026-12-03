@@ -1,0 +1,89 @@
+#include "native_player_manager_frame.h"
+#include "native_player_manager_state3_input.h"
+#include "native_player_manager_preframe24.h"
+#include "native_player_manager.h"
+#include "native_player_owner.h"
+#include "native_player_human.h"
+#include "native_player_lifecycle.h"
+#include "native_player_start_input.h"
+#include "native_player_reset.h"
+#include "native_gameplay_owner.h"
+#include "native_game_process_context.h"
+#include <errno.h>
+#include <string.h>
+
+int ssx3_player_manager_state3_through_input(struct ssx3_player_manager *m,int *completed)
+{
+ if(!m||!completed||!m->constructed||!m->gameplay||!m->gameplay->process)return EINVAL;*completed=0;
+ if(m->populated_init.stage||m->mission_construct.stage)return EBUSY;
+ struct ssx3_native_gameplay_state *g=m->gameplay;
+ if(m->state3_input.error)return m->state3_input.error;
+ if(!m->frame.active&&(!g->state_service.current_present||g->state_service.current!=3||g->state_service.entry_incomplete||
+    g->process->game_mode.selection.session!=1||g->process->game_mode.selection.category!=3||g->process->game_mode.selection.event!=1))return ENOTSUP;
+ if(!m->state3_input.stage){
+  if(!m->frame.active&&(m->human_count!=2||m->player_count!=2||m->computer_count||m->computer_actor_count||m->mission_count))return ENOTSUP;
+  m->state3_input.stage=1;
+ }
+ if(m->state3_input.stage==1){int done=0;int e=ssx3_player_manager_state3_preframe24(m,&done);
+  if(done)m->state3_input.stage=2;if(e){m->state3_input.error=e;return e;}if(!done)return EBUSY;}
+ if(m->state3_input.stage==2){
+  while(m->state3_input.index<ssx3_player_manager_frame_count(m)){unsigned i=m->state3_input.index;
+   struct ssx3_player *player=ssx3_player_manager_frame_player(m,i);
+   if(!ssx3_player_manager_frame_owns(m,i,player)){m->state3_input.error=ENODATA;return ENODATA;}
+   struct ssx3_player_reset_services shared={0};int e=ssx3_player_manager_course_reset_inputs(m,&shared);
+   if(e){m->state3_input.error=e;return e;}
+   if(!m->frame.active){
+    struct ssx3_player_human *human=m->owned_humans[i];
+    if(!human||&human->player!=player){m->state3_input.error=ENODATA;return ENODATA;}
+    struct ssx3_native_file_channel *files=NULL;const struct ssx3_player_reset_services *own=NULL;
+    e=ssx3_player_human_load_inputs_borrow(human,&files,&own);
+    if(e||!own||!files||own->module!=g||own->players!=m||own->world!=shared.world||
+       own->characters!=shared.characters||own->service_data!=shared.service_data||own->scripts!=shared.scripts){
+     m->state3_input.error=e?e:ENODATA;return m->state3_input.error;
+    }
+   }
+   /* 1F360 obtains the real virtual packet and 30900 consumes it. The
+    * typed Player class supplies the packet to its actual submode consumer. */
+   e=ssx3_player_update_input(player,&shared,&g->process->player);
+   if(e){m->state3_input.error=e;return e;}
+   ++m->state3_input.index;
+  }
+  memset(&m->state3_input,0,sizeof m->state3_input);*completed=1;
+ }
+ return 0;
+}
+int ssx3_player_manager_state3_through_input_abort(struct ssx3_player_manager *m)
+{
+ if(!m||!m->state3_input.stage)return EINVAL;
+ int first=m->state3_input.error;
+ if(m->state3_preframe.stage){int e=ssx3_player_manager_state3_preframe24_abort(m);if(m->state3_preframe.stage)return e?e:EBUSY;if(e&&!first)first=e;}
+ memset(&m->state3_input,0,sizeof m->state3_input);return first;
+}
+
+#include "native_player_control22140.h"
+int ssx3_player_manager_state3_through_control(struct ssx3_player_manager *m,int *completed)
+{
+ if(!m||!completed||!m->constructed||!m->gameplay||!m->gameplay->process)return EINVAL;*completed=0;
+ if(m->populated_init.stage||m->mission_construct.stage)return EBUSY;
+ if(m->state3_control.error)return m->state3_control.error;
+ if(!m->state3_control.stage)m->state3_control.stage=1;
+ if(m->state3_control.stage==1){int done=0;int e=ssx3_player_manager_state3_through_input(m,&done);
+  if(done)m->state3_control.stage=2;if(e){m->state3_control.error=e;return e;}if(!done)return EBUSY;}
+ if(m->state3_control.stage==2){
+  while(m->state3_control.index<ssx3_player_manager_frame_count(m)){unsigned i=m->state3_control.index;
+   struct ssx3_player *p=ssx3_player_manager_frame_player(m,i);if(!ssx3_player_manager_frame_owns(m,i,p)){m->state3_control.error=ENODATA;return ENODATA;}
+   struct ssx3_player_reset_services s={0};int e=ssx3_player_manager_course_reset_inputs(m,&s);
+   if(!e)e=ssx3_player_control22140(p,&s);
+   if(e){m->state3_control.error=e;return e;}++m->state3_control.index;
+  }
+  memset(&m->state3_control,0,sizeof m->state3_control);*completed=1;
+ }
+ return 0;
+}
+int ssx3_player_manager_state3_through_control_abort(struct ssx3_player_manager *m)
+{
+ if(!m||!m->state3_control.stage)return EINVAL;
+ int first=m->state3_control.error;
+ if(m->state3_input.stage){int e=ssx3_player_manager_state3_through_input_abort(m);if(m->state3_input.stage)return e?e:EBUSY;if(e&&!first)first=e;}
+ memset(&m->state3_control,0,sizeof m->state3_control);return first;
+}

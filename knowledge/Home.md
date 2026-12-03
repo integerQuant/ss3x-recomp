@@ -1,0 +1,24 @@
+# SSX3 port knowledge
+
+Native x64 reconstruction of the USA Xbox game, with Vulkan rendering.
+The port is incomplete. The current handoff defines work authorization.
+
+## Understand the port
+
+- [Port status](Port%20status.md): what exists and what remains unproven.
+- [Architecture](Architecture.md): runtime responsibilities and ownership.
+- [Runtime and startup](Runtime%20and%20startup.md): native services and initialization.
+- [Riders and world](Riders%20and%20world.md): motion, contacts and course changes.
+- [Replay](Replay.md): recording, restoration, statistics and reset.
+- [HUD and frontend](HUD%20and%20frontend.md): real navigation, display and results.
+- [Known behavior](Known%20behavior.md): preservation decisions and corrections.
+
+## Work on it
+
+- [Development plan](Development%20plan.md): where to resume and production checkpoints.
+- [Evidence](Evidence.md): source references, useful receipts and historical limits.
+- [Documentation rules](Documentation%20rules.md): how this vault stays useful.
+- [Current handoff](../docs/next-agent-handoff.md) and [workflow](../docs/active-workflow.md).
+
+Open this directory as an Obsidian vault. Notes use portable Markdown links;
+no plugin, generated dashboard or documentation server is needed.

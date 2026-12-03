@@ -1,0 +1,39 @@
+#ifndef SSX3_NATIVE_SOUND_GAMEPLAY_EVENTS_H
+#define SSX3_NATIVE_SOUND_GAMEPLAY_EVENTS_H
+#include <stdint.h>
+#include "native_sound_countdown_music.h"
+struct ssx3_native_sound_context;struct ssx3_sound_clock_entry;
+struct ssx3_player_manager;
+struct ssx3_native_gameplay_state;
+struct ssx3_sound_gameplay_events {
+ struct ssx3_player_manager *manager;
+ struct ssx3_sound_song_choice choice;
+ unsigned stage,kind,callback_active,startup_phase,prepare_stage,prepare_loan,callback3_phase,callback3_retire_phase,callback3_group_reserved;
+ struct ssx3_sound_clock_entry *callback3_entry;uint32_t callback3_language;
+ int error,callback_error,prepare_error;uint8_t speech_error,music_first,guard_53f0;
+ int32_t course_5e38,prepare_target;
+ struct ssx3_sound_song_choice prepare_choice;
+ uint8_t enabled_5e34;
+ uint8_t course_snapshot[23],snapshot_ready;
+};
+int ssx3_sound_gameplay_career_speech(struct ssx3_native_sound_context *,int *consumed);
+int ssx3_sound_gameplay_prepare_course_abort(struct ssx3_native_sound_context *,int *);
+int ssx3_sound_gameplay_prepare_course(struct ssx3_native_sound_context *,int32_t,int *);
+int ssx3_sound_gameplay_events_suppress(struct ssx3_native_sound_context *,int *);
+int ssx3_sound_gameplay_events_guard(struct ssx3_native_sound_context *,int *);
+int ssx3_sound_gameplay_events_challenge_ready(struct ssx3_native_sound_context *,int *);
+int ssx3_sound_gameplay_events_challenge_cancel(struct ssx3_native_sound_context *,int *);
+int ssx3_sound_gameplay_scene11_timer(const struct ssx3_native_sound_context *,const struct ssx3_sound_clock_entry *);
+int ssx3_sound_gameplay_scene11_announcement(struct ssx3_native_sound_context *,int,int *);
+int ssx3_sound_gameplay_scene18_timer(const struct ssx3_native_sound_context *,const struct ssx3_sound_clock_entry *);
+int ssx3_sound_gameplay_scene18_announcement(struct ssx3_native_sound_context *,int32_t,int *);
+int ssx3_sound_gameplay_events_begin_tail(struct ssx3_native_sound_context *,int *);
+int ssx3_sound_gameplay_events_snapshot(struct ssx3_native_sound_context *,struct ssx3_native_gameplay_state *);
+void ssx3_sound_gameplay_events_initialize(struct ssx3_sound_gameplay_events *);
+int ssx3_sound_gameplay_event(struct ssx3_native_sound_context *,int32_t,int *);
+int ssx3_sound_gameplay_events_status(struct ssx3_native_sound_context *,int *);
+int ssx3_sound_gameplay_events_abort(struct ssx3_native_sound_context *,int *);
+int ssx3_sound_gameplay_events_cancel(struct ssx3_native_sound_context *,int *);
+int ssx3_sound_gameplay_transition_clock_cancel(struct ssx3_native_sound_context *,int *);
+int ssx3_sound_gameplay_transition_announcement(struct ssx3_native_sound_context *,int32_t,int *);
+#endif

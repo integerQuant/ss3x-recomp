@@ -1,0 +1,56 @@
+#ifndef SSX3_NATIVE_GRID_ACTOR_PROCESS_H
+#define SSX3_NATIVE_GRID_ACTOR_PROCESS_H
+#include "native_grid_actor_change_queue.h"
+#include <stdint.h>
+struct ssx3_game_effect_buckets;struct ssx3_grid_actor_counters;
+struct ssx3_grid_actor;struct ssx3_grid_world;struct ssx3_scene_spatial_owner;
+struct ssx3_player_rail_process;struct ssx3_render_world;struct ssx3_renderer;struct ssx3_patch_source_world;
+/* Source 37DD2C has nine buckets, each with an active and deferred list.
+ * The two identifiers are the shared 37DCC8/37DCCC counters, not caches. */
+struct ssx3_grid_actor_list {struct ssx3_grid_actor *first,*last;};
+struct ssx3_grid_actor_bucket {
+ struct ssx3_grid_actor_list active,pending;
+ /* Native cleanup can wait for actual spatial loans after Source has already
+  * selected the replacement. This owns the displaced actor until it retires. */
+ struct ssx3_grid_actor *retiring,*merge_next;
+ unsigned deferred,merge_active,merge_running;
+};
+struct ssx3_grid_actor_process {
+ struct ssx3_grid_actor_bucket buckets[9];
+ struct ssx3_game_effect_buckets *registry;
+ struct ssx3_grid_actor_counters *source_counters;
+ uint32_t next_id,next_class6_id,class_count[23];
+ unsigned danger_frame_borrowers;
+ struct ssx3_grid_actor_change_queue *changes; /* borrowed real GameModule owner */
+};
+/* CCaa6/CCab2: the real module constructs nine buckets then marks bucket1
+ * deferred. Process storage and the separately owned queue outlive actors. */
+int ssx3_grid_actor_process_initialize(struct ssx3_grid_actor_process *,struct ssx3_grid_actor_change_queue *);
+struct ssx3_game_effect_node;
+int ssx3_grid_actor_registry_admit(const struct ssx3_game_effect_node *);
+int ssx3_grid_actor_process_bind_counters(struct ssx3_grid_actor_process *,struct ssx3_grid_actor_counters *);
+int ssx3_grid_actor_process_bind_registry(struct ssx3_grid_actor_process *,struct ssx3_game_effect_buckets *);
+int ssx3_grid_actor_process_close(struct ssx3_grid_actor_process *);
+int ssx3_grid_actor_process_construct(struct ssx3_grid_actor_process *,struct ssx3_grid_actor *,unsigned bucket,unsigned source_class);
+int ssx3_grid_actor_process_restore(struct ssx3_grid_actor_process *,struct ssx3_grid_actor *,unsigned bucket,unsigned source_class,uint32_t source_id);
+void ssx3_grid_actor_process_detach(struct ssx3_grid_actor *);
+/* Caller brackets actual actor traversal with Source's deferred flag and then
+ * flushes; replacement destroys the real superseded actor owner. */
+int ssx3_grid_actor_process_defer(struct ssx3_grid_actor_process *,unsigned bucket);
+int ssx3_grid_actor_process_flush(struct ssx3_grid_actor_process *,unsigned bucket);
+/* 1D4380 saves the next active actor before invoking its real +4 update. */
+/* CAA30/1D4480: after pending flush, retire actors whose source object+78
+ * category matches; real query loans may keep the detached owner alive. */
+int ssx3_grid_actor_retire(struct ssx3_grid_actor *);
+/* A suspended merge retains its snapshotted next actor through resumption. */
+int ssx3_grid_actor_retire_admit(const struct ssx3_grid_actor *);
+int ssx3_grid_actor_process_retire_category(struct ssx3_grid_actor_process *,unsigned bucket,unsigned category);
+int ssx3_grid_actor_process_retire_all(struct ssx3_grid_actor_process *,unsigned bucket);
+/* 1D43C0: a separate traversal invokes each live actor virtual +8. */
+int ssx3_grid_actor_process_update_spatial(struct ssx3_grid_actor_process *,unsigned bucket);
+/* 1D4400: +0C traversal obtains the next active actor after the draw. */
+int ssx3_grid_actor_process_draw(struct ssx3_grid_actor_process *,unsigned bucket,struct ssx3_renderer *,struct ssx3_patch_source_world *);
+int ssx3_grid_actor_process_update(struct ssx3_grid_actor_process *,unsigned bucket,
+ struct ssx3_grid_world *,struct ssx3_scene_spatial_owner *,
+ const struct ssx3_player_rail_process *,const struct ssx3_render_world *,float frame_delta);
+#endif

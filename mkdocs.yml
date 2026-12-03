@@ -1,0 +1,22 @@
+site_name: SSX3 port knowledge
+docs_dir: knowledge
+site_dir: .local/site
+dev_addr: 127.0.0.1:8000
+theme:
+  name: material
+  font: false
+plugins:
+  - search
+nav:
+  - Home: Home.md
+  - Port status: Port status.md
+  - Architecture: Architecture.md
+  - Development plan: Development plan.md
+  - Systems:
+      - Runtime and startup: Runtime and startup.md
+      - Riders and world: Riders and world.md
+      - Replay: Replay.md
+      - HUD and frontend: HUD and frontend.md
+  - Known behavior: Known behavior.md
+  - Evidence: Evidence.md
+  - Documentation rules: Documentation rules.md
