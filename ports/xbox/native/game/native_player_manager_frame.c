@@ -58,7 +58,7 @@ static int paused_player(struct ssx3_player_manager *m,const struct ssx3_player_
 }
 static int fail(struct ssx3_player_manager *m,int e)
 {m->frame.error=e;return e;}
-int ssx3_player_manager_frame(struct ssx3_player_manager *m,int *completed)
+static int frame_continue(struct ssx3_player_manager *m,int *completed)
 {
  if(!m||!completed||!m->constructed||!m->gameplay||!m->gameplay->process)return EINVAL;*completed=0;
  if(m->mission_construct.stage||m->populated_init.stage||m->shutdown_stage||m->course_reset_stage||m->transition_reset_stage)return EBUSY;
@@ -101,9 +101,15 @@ int ssx3_player_manager_frame(struct ssx3_player_manager *m,int *completed)
  if(m->frame.stage!=7||m->tick!=m->frame.tick)return fail(m,EBUSY);
  ++m->tick;memset(&m->frame,0,sizeof m->frame);*completed=1;return 0;
 }
+int ssx3_player_manager_frame(struct ssx3_player_manager *m,int *completed)
+{
+ if(!m||!completed||!m->constructed||!m->gameplay||!m->gameplay->process)return EINVAL;*completed=0;
+ if(m->frame_executing)return EBUSY;
+ m->frame_executing=1;int e=frame_continue(m,completed);m->frame_executing=0;return e;
+}
 int ssx3_player_manager_frame_abort(struct ssx3_player_manager *m)
 {
- if(!m||!m->frame.active)return EINVAL;int first=m->frame.error,e;
+ if(!m||!m->frame.active)return EINVAL;if(m->frame_executing)return EBUSY;int first=m->frame.error,e;
  if(m->state3_through_physics_effects.stage){e=ssx3_player_manager_state3_through_physics_effects_abort(m);
   if(m->state3_through_physics_effects.stage)return e?e:EBUSY;if(e&&!first)first=e;}
  if(m->proximity_failure||m->proximity_rank_launch){int done=0;e=ssx3_player_manager_proximity_abort(m,&done);

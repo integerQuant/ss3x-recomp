@@ -30,6 +30,7 @@ struct ssx3_player_reset_services;struct ssx3_player_lifecycle_inputs;
 struct ssx3_native_game_action_owner;struct ssx3_native_file_channel;
 struct ssx3_course_input_controller;struct ssx3_native_ui_controller;
 struct ssx3_player_manager {
+ unsigned frame_executing;
  struct { unsigned active,stage,index,phase,count,prefix_done,paused; int error; uint32_t tick; struct ssx3_player *roster[6]; } frame;
  struct ssx3_player *players[6],*humans[2];
  struct ssx3_player_human *owned_humans[2];

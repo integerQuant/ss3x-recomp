@@ -102,16 +102,11 @@ int ssx3_native_replay_frame(struct ssx3_native_replay *r,struct ssx3_native_gam
 int ssx3_native_replay_reset_recording(struct ssx3_native_replay *r,int32_t human_count)
 {
  if(!r||!r->constructed)return EINVAL;
- if(r->saved_restore||r->recording_pending||r->recording_frame_error)return EBUSY;
  if(r->state==14||r->state==15)return 0;
+ if(r->timeline||r->saved_restore||r->recording_pending||r->recording_frame_error)return EBUSY;
  if(r->recording_load_error)return r->recording_load_error;
  if(!r->recording_initialized||r->frames.frame_count!=10)return ENODATA;
  if(human_count<0||human_count>2)return ERANGE;
- if(r->statistics[0].frame||r->statistics[1].frame)return EBUSY;
- if(r->frames.recorded.first||r->frames.recorded.last||r->frames.recorded.count){
-  if(r->state!=0&&r->state!=10&&r->state!=11&&r->state!=12&&r->state!=13)return ENOTSUP;
-  if(r->saved_frame||r->selected_frame)return EBUSY;
- }
  for(unsigned i=0;i<10;i++)if(!r->frames.frame[i].payload||r->frames.frame[i].capacity!=0x14000u)return ENODATA;
  int error=ssx3_replay_frames_can_close(&r->frames);if(error)return error;
  r->checkpoint_mask[0]=r->checkpoint_mask[1]=0;

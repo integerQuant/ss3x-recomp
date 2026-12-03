@@ -20,6 +20,7 @@
 #include "native_player_owner.h"
 #include "native_gameplay_ordering.h"
 #include "native_gameplay_actor_registry.h"
+#include "native_process_callbacks.h"
 #include <string.h>
 #include <errno.h>
 #include <stdlib.h>
@@ -38,7 +39,7 @@ int ssx3_player_manager_construct(struct ssx3_player_manager *manager,struct ssx
 {
  if(!manager||!gameplay||!gameplay->constructed)return EINVAL;
  if(manager->constructed)return EBUSY;
- manager->constructed=1;manager->construction_error=0;manager->gameplay=gameplay;manager->vibration_error=0;
+ manager->constructed=1;manager->construction_error=0;manager->gameplay=gameplay;manager->vibration_error=0;manager->frame_executing=0;
  manager->focus=malloc(sizeof *manager->focus);
  if(manager->focus)ssx3_player_focus_list_construct(manager->focus);
  else manager->construction_error=ENOMEM;
@@ -126,7 +127,11 @@ static int shutdown_result(struct ssx3_player_manager *m,int error)
 int ssx3_player_manager_commit_and_reset_metrics(struct ssx3_player_manager *m,struct ssx3_game_services_owner *services,unsigned *index,unsigned *phase)
 {
  if(!m||!m->constructed||!services||!index||!phase)return EINVAL;
- if(m->shutdown_stage||m->populated_init.stage||m->frame.active)return EBUSY;
+ if(m->shutdown_stage||m->populated_init.stage)return EBUSY;
+ if(m->frame.active){
+  if(!m->frame_executing||m->frame.error||!m->gameplay||!m->gameplay->process||
+     !m->gameplay->process->callbacks||!ssx3_process_callbacks_is_actor(m->gameplay->process->callbacks))return EBUSY;
+ }
  if(m->player_count<0||m->player_count>6||*index>(unsigned)m->player_count||*phase>2)return ERANGE;
  while(*index<(unsigned)m->player_count){
   int e=0;

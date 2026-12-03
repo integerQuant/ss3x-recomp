@@ -4,6 +4,7 @@
 #include "native_gameplay_world.h"
 #include "native_gameplay_actor_registry.h"
 #include "native_gameplay_course_input.h"
+#include "native_gameplay_course.h"
 #include "native_game_process_context.h"
 #include "native_first_state_owner.h"
 #include "native_game_music.h"
@@ -250,6 +251,10 @@ int ssx3_gameplay_simulation_frame_abort(struct ssx3_native_gameplay_state *g,in
  struct ssx3_wscript_process *p=g->actor_registry?g->actor_registry->script_loan:NULL;
  if(p&&(p->mission_frame.active||p->frame_transition||p->frame_transition_stage||p->frame_transition_error||p->challenge_failure.stage||p->cancel_sound.stage)){e=ssx3_wscript_process_frame_abort(p);
   if(p->mission_frame.active||p->frame_transition||p->frame_transition_stage||p->frame_transition_error||p->challenge_failure.stage||p->cancel_sound.stage)return e?e:EBUSY;if(e&&!first)first=e;}
+ if(g->course&&g->course->return_stage){
+  if(p&&(p->vm_depth||p->vm_continuation||p->current_object||p->current_contact||p->current_impact))return EBUSY;
+  e=ssx3_native_gameplay_return_from_challenge_abort(g);if(g->course->return_stage)return e?e:EBUSY;if(e&&!first)first=e;
+ }
  if(g->script_channels&&g->script_channels->course.frame_error){int phase=atomic_load(&g->script_channels->execution_phase);
   if(phase<0||phase>=2)return first?first:ENOTSUP;
   e=ssx3_script_course_cancel_channel(g->script_channels,(unsigned)phase);
