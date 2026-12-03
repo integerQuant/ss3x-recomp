@@ -9,7 +9,7 @@ The port is incomplete. The current handoff defines work authorization.
 - [Architecture](Architecture.md): runtime responsibilities and ownership.
 - [Runtime and startup](Runtime%20and%20startup.md): native services and initialization.
 - [Riders and world](Riders%20and%20world.md): motion, contacts and course changes.
-- [Replay](Replay.md): recording, restoration, statistics and reset.
+- [Replay](Replay.md): recording, restoration, statistics and reset; [native contract](Replay%20contract.md).
 - [HUD and frontend](HUD%20and%20frontend.md): real navigation, display and results.
 - [Known behavior](Known%20behavior.md): preservation decisions and corrections.
 

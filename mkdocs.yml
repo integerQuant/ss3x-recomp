@@ -19,6 +19,7 @@ nav:
       - Runtime and startup: Runtime and startup.md
       - Riders and world: Riders and world.md
       - Replay: Replay.md
+      - Replay contract: Replay contract.md
       - HUD and frontend: HUD and frontend.md
   - Known behavior: Known behavior.md
   - Evidence: Evidence.md

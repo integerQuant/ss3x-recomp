@@ -2,12 +2,13 @@
 
 Track work here; use the [development plan](Development%20plan.md) for checkpoint
 boundaries and the [handoff](../docs/next-agent-handoff.md) for current authorization.
-Implementation remains paused. **Next responsibility: complete native Replay.**
+Implementation resumed. **Active responsibility: complete native Replay** on
+`work/native-replay`, owned by Main.
 
 ## How to update
 
 `[x]` means the named deliverable is complete within its stated boundary.
-Unchecked items use **Next**, **Partial**, **Blocked**, **Open** or **Deferred**.
+Unchecked items use **Active**, **Next**, **Partial**, **Blocked**, **Open** or **Deferred**.
 Partial means native work exists and completion remains open. Open means queued,
 with no readiness claim. Keep IDs stable; add dependencies as they are discovered.
 Each component includes initialization, required variants, real callers, failures,
@@ -30,9 +31,9 @@ Their original acceptance limits remain in force; whole services remain incomple
 
 Details and current defects: [Replay](Replay.md).
 
-- [ ] R1 — **Next:** establish the full native contract and caller map; reconcile private proposals against canonical code and original evidence.
+- [ ] R1 — **Active:** establish the full native contract and caller map; reconcile private proposals against canonical code and original evidence.
 - [ ] R2 — **Partial:** recording/input history, frame capture and every required Player, actor and controller codec.
-- [ ] R3 — **Partial:** statistics/checkpoint ownership, reset and coordination with active PlayerManager frames.
+- [ ] R3 — **Partial:** statistics/checkpoint ownership, reset and active-frame coordination; reset/execution-scope changes are integrated on the work branch, unverified.
 - [ ] R4 — **Partial:** restoration, saved-frame return, interrupted recovery and full reference retirement.
 - [ ] R5 — **Partial:** timeline/highlights, real controls, music, counters, stop and dependent playback/file operations.
 - [ ] R6 — **Open:** complete-service readiness review, then planned integrated verification through real callers, cancellation and reuse.

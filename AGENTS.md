@@ -46,7 +46,7 @@ unfinished. A component pass never establishes completion of its parent service.
 - Serialize canonical integration/build/runtime with the shared lock selected by
   local configuration; use the existing validation wrapper when
   the checkpoint is ready. Preserve the installed title until a replacement is
-  intentionally validated. No builds or game runs for this documentation task.
+  intentionally validated. Build/run only after the active readiness checkpoint.
 - One owner per responsibility. Default to solo work. Delegate only independent
   responsibilities; no duplicate investigations or delegation trees. Workers use
   private candidates or isolated worktrees. Main reviews and integrates canonical

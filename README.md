@@ -5,7 +5,7 @@ The port is incomplete; a reliable complete game session has not been establishe
 
 Start with the [knowledge vault](knowledge/Home.md),
 [current handoff](docs/next-agent-handoff.md) and [AGENTS](AGENTS.md).
-Port implementation remains stopped during repository cleanup.
+Current implementation responsibility: complete native Replay and its production callers.
 
 ## Development
 
