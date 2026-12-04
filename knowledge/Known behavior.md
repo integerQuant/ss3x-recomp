@@ -371,7 +371,8 @@ records the original behavior, ownership corrections and remaining qualification
 
 UI allocation retirement now retains a context after an unconsumed destructor,
 blocks republication and keeps teardown attached to the actual owner. The normal
-constructor initializes native continuation metadata. [UI lifetime](UI%20lifetime.md)
+and transition constructors initialize native continuation metadata, including
+fields previously left indeterminate in transition allocations. [UI lifetime](UI%20lifetime.md)
 records the defect and retry/shutdown contract. [Replay UI](Replay%20UI.md) also
 restores the original saved-playback HUD variant, dispatches its concrete retirement,
 clears the weak HUD pointer and checks its actual owned popup-stack depth.

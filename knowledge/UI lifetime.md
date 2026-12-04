@@ -20,8 +20,11 @@ other contexts without invalidating a captured traversal pointer.
 Retirement marks the executing destructor and pins the engine through that call.
 Reentrant destruction and registration of a retiring allocation are refused.
 Direct concrete close removes any retirement entry before its owner disposes the
-allocation. The ordinary constructor initializes all native continuation metadata,
-including activation-pending state; no game event or original timer is invented.
+allocation. Both frontend and transition constructors initialize native continuation
+metadata, including activation-pending state. The independent transition constructor
+previously left those fields indeterminate in its allocated owner. Title construction
+zeros its full owner; other concrete contexts use the frontend constructor. No game
+event or original timer is invented.
 
 ## Teardown and reuse
 
