@@ -54,5 +54,6 @@ Add discoveries here or to the active checklist, link dependencies and commit up
 
 ## Observed frontend presentation
 
-- [ ] Correct overlapping Peak/Mode/Event panels through their real UI visibility
-  and activation events. Selection progresses, but presentation remains incomplete.
+- [x] Correct shared Peak/Mode/Event panel visibility through actual context-owned
+  screen lookup; normal title forward/back/reopen navigation renders separate panels.
+  Gameplay-map info/confirmation qualification stays with the gameplay checkpoint.

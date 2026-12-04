@@ -79,7 +79,8 @@ component as production-ready. Keep credentials, assets, builds, saves and logs 
 Use a branch or isolated worktree for independent work. Shared integration and
 runtime still have one owner and one validation lock. Store host-specific settings
 and evidence/recovery locations in ignored `.local/context/`. Push only when the
-owner requests publishing.
+owner authorizes publishing. The owner has authorized remote pushes for port work
+in this session.
 
 ## Documentation
 

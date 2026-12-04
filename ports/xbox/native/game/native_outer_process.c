@@ -241,7 +241,8 @@ int ssx3_native_outer_process_close(struct ssx3_native_outer_process *o)
        if(outcome.cleanup_error&&!o->retirement_error)o->retirement_error=outcome.cleanup_error;
       }
      }
-     if(!done)return error?error:EBUSY;
+     if(!done){fprintf(stderr,"sound music retirement pending: error=%d phase=%u resume=%u abort=%u owner=%u sequence=%u\n",
+       error,audio->stop_phase,audio->stop_resume_phase,audio->stop_abort_active,audio->stop_owner==o,audio->music->current_sequence!=NULL);return error?error:EBUSY;}
      if(error&&!o->retirement_error)o->retirement_error=error;o->music_retired=1;
     }
     error=ssx3_native_sound_context_stop_source(o->sound.published);if(error){

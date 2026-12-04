@@ -90,7 +90,7 @@ static int activate(struct ssx3_ui_context *base,int *error)
  if(o->phase==6){int e=ssx3_frontend_map_image_select(&o->image,o->map.textures,mode->map_stage,mode->map_peak);if(e){*error=e;return 0;}o->phase=7;}
  if(o->phase==7){if(!ssx3_frontend_map_refresh_confirmation(&o->map,error))return 0;o->phase=8;}
  if(o->phase==8){static const char *const names[]={"femaptab back","maptab","pdaart","PEAKno","pdaPEAKno back","fePEAKno back","SP_GameInfo","HelpText","peak1outline","peak2outline","peak3outline   ","P1you are here","P2you are here","P3you are here","SP_InfoDataTitle"};
-  for(unsigned i=0;i<sizeof names/sizeof *names;i++){struct ssx3_ui_object *v=ssx3_ui_graph_find(&o->map.background->graph,ssx3_ui_name_id(names[i]));if(v)ssx3_ui_object_set_visible(v,0);}o->phase=9;}
+  for(unsigned i=0;i<sizeof names/sizeof *names;i++){struct ssx3_ui_object *v=ssx3_ui_context_find(base,ssx3_ui_name_id(names[i]));if(v)ssx3_ui_object_set_visible(v,0);}o->phase=9;}
  if(o->phase==9){uint8_t mask=0,other=0;
   if(o->player>=0){if(!ssx3_fe_ui_delegate_player_controller(o->frontend->fe_delegate,(unsigned)o->player,&mask,error))return 0;}
   else {if(!ssx3_fe_ui_delegate_player_controller(o->frontend->fe_delegate,0,&mask,error)||

@@ -522,7 +522,7 @@ int ssx3_native_file_wait_continue(struct ssx3_native_file_channel *c,struct ssx
    if(!ssx3_native_file_pump_actor(c,&delay_error)){
     pthread_mutex_lock(&c->lock);out->cleanup_error=out->legacy_error=delay_error?delay_error:EIO;
     while(q->state==1||q->state==2){int wait=channel_wait(c,w);if(wait&&!out->cleanup_error)out->cleanup_error=wait;}
-    out->completed=q->state>=3;out->operation_error=w->error;
+    out->completed=q->state>=3;out->retired=q->state==0;out->operation_error=w->error;
     --w->waiters;pthread_mutex_unlock(&c->lock);return out->cleanup_error;
    }
    pthread_mutex_lock(&c->lock);continue;
@@ -531,7 +531,7 @@ int ssx3_native_file_wait_continue(struct ssx3_native_file_channel *c,struct ssx
   while(!c->completion_set&&c->completion_generation==generation){int wait=channel_wait(c,w);if(wait&&!out->cleanup_error)out->cleanup_error=wait;}
   c->completion_set=0;
  }
- out->completed=q->state>=3;out->operation_error=out->legacy_error=w->error;--w->waiters;pthread_mutex_unlock(&c->lock);return out->cleanup_error;
+ out->completed=q->state>=3;out->retired=q->state==0;out->operation_error=out->legacy_error=w->error;--w->waiters;pthread_mutex_unlock(&c->lock);return out->cleanup_error;
 }
 int ssx3_native_file_wait(struct ssx3_native_file_channel *c,struct ssx3_native_file_request *q,int *native_error)
 {

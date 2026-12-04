@@ -7,25 +7,23 @@ Follow [AGENTS](../AGENTS.md), the [workflow](active-workflow.md) and
 [checklist](../knowledge/Work%20checklist.md). A request is not an ownership transfer;
 the current owner must acknowledge it here before shared files change.
 
-## Main — native Replay
+## Main — native Replay and title frontier
 
-- Main completed Movie regression repair and passed the old character-selection
-  frontier through the actual production title. Other sessions remain stopped.
-- Movie close pumps real Source file callbacks; typed orphan retirement preserves
-  genuine request consumption and operation/cleanup diagnostics.
-- Frontend one-shot update/completion selects the original idle through real
-  catalog/mask/RNG. Sequence callbacks defer during actual registry continuations.
-- Actual optimized Debug4/audits-off title built. Virtual gamepads navigated normal
-  startup, Single Event, Zoe selection/setup, Peak, Mode and Event menus.
-- An unchanged-binary check again passed character selection and stayed on Setup.
-- Host window-close FAILED: renderer cancellation became a Source failure and
-  Sound/Outer cleanup remained retained. No clean shutdown or gameplay acceptance.
-- The earlier post-selection run ended on SIGTERM; no crash diagnosis follows.
-- Next scope: event confirmation/loading and real gameplay; overlapping peak/event
-  panels and host-close cleanup remain explicit open work.
-- Current implementation is canonical; evidence and recovery remain ignored.
-  This follow-up milestone is local; no new upstream publishing was requested.
-- Replay/row47 parents, Original qualification limits and physical E7 remain open.
+- Completed production frontend panel visibility and normal window-close cleanup.
+  Other sessions are stopped; their sections retain earlier packet checkpoints.
+- Map stages/info/confirmation/indicators resolve nodes across the real context's
+  attached screens, matching Original ownership instead of the decorative template.
+- Render commands preserve graphics host-close provenance and earlier errors.
+- File waits publish actual callback retirement during waits; music joins no longer
+  manufacture I/O failure after real request consumption.
+- Actual optimized Debug4/audits-off title passed startup, Zoe setup, clean
+  Peak/Mode/Event panels, Back/reopen, mode navigation and progression to My Rules.
+- Normal window close completed all owners and exited0. Software-controller input
+  uses actual uinput/SDL/UI delivery. Raw evidence/readiness remain ignored.
+- Next: My Rules confirmation → loading → activated gameplay → riding/return.
+  Gameplay-map variants, gameplay shutdown, Replay/row47 and physical E7 stay open.
+- Work is canonical production. Local milestone commits and remote pushes are
+  authorized. Installed title, original inputs, saves and recovery are preserved.
 
 ## Second main — frontend selection and confirmation
 

@@ -78,5 +78,10 @@ The actual title now passes normal startup and virtual-controller navigation thr
 Single Event, Zoe selection, Setup Character, Peak, Mode and Event menus. The setup
 one-shot animation runs and returns to its authored idle. This clears the old
 character-selection crash boundary; it does not qualify event launch or gameplay.
-Peak/event screens still draw overlapping panels. Window-close cleanup remains
-open under [runtime](Runtime%20and%20startup.md).
+Peak/Mode/Event panels now resolve visibility through their owning context across
+all attached screens. The decorative template no longer absorbs operations meant
+for the Map graph. Actual title checks passed forward selection, Back, reopening,
+mode navigation and progression to My Rules without stacked panels. Frontend info
+tabs retain their original disabled admission; gameplay info/confirmation callers
+share the corrected lookup but remain runtime-unqualified. Normal frontend window
+close passes under [runtime](Runtime%20and%20startup.md).

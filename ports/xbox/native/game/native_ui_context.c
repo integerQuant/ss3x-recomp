@@ -44,3 +44,13 @@ int ssx3_ui_context_text_event(struct ssx3_ui_context *context,uint32_t event,
  if(!context->ops->context_text_event(context,event,text,units,&result,&error))return error?error:EIO;
  return error;
 }
+
+struct ssx3_ui_object *ssx3_ui_context_find(const struct ssx3_ui_context *context,uint32_t identifier)
+{
+ if(!context)return NULL;
+ for(struct ssx3_ui_screen *screen=context->first_screen;screen;screen=screen->next_screen){
+  struct ssx3_ui_object *object=ssx3_ui_graph_find(&screen->graph,identifier);
+  if(object)return object;
+ }
+ return NULL;
+}

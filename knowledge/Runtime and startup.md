@@ -7,8 +7,11 @@ The title and its services retain original inputs for their actual lifetimes.
 The actual title now passes opening movies, normal character selection/setup and
 Peak/Mode/Event menus using virtual controllers; [frontend selection](Frontend%20selection.md)
 records the scoped acceptance. Normal event launch, loading and gameplay remain
-unqualified. Window close from Setup fails: renderer cancellation becomes a Source
-error and final Sound/Outer cleanup remains retained. Clean shutdown remains open.
+unqualified. Normal window close after frontend navigation now completes all
+retirement and exits successfully. Render commands preserve the actual graphics
+host-close outcome. File waits report requests consumed by callbacks during the
+wait, so music shutdown can join its real stream without a false I/O failure.
+Gameplay shutdown and other Replay branches retain their separate open acceptance.
 
 ## Production initialization
 

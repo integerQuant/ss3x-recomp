@@ -1,6 +1,7 @@
 #include "native_frontend_map_ui.h"
 #include "native_fe_ui_context.h"
 #include "native_ui_screen.h"
+#include "native_ui_context.h"
 #include "native_ui_graph.h"
 #include "native_ui_text.h"
 #include "native_ui_menu.h"
@@ -18,6 +19,8 @@
 #include <stdio.h>
 static struct ssx3_ui_object *node(struct ssx3_ui_screen *s,const char *name)
 {return ssx3_ui_graph_find(&s->graph,ssx3_ui_name_id(name));}
+static struct ssx3_ui_object *context_node(struct ssx3_ui_screen *s,const char *name)
+{return s?ssx3_ui_context_find(s->context,ssx3_ui_name_id(name)):NULL;}
 static int active(struct ssx3_ui_object *o,int yes,int *error)
 {return !o||ssx3_ui_node_set_active(o,yes,error);}
 static void visible(struct ssx3_ui_object *o,int yes)
@@ -228,8 +231,8 @@ int ssx3_frontend_map_refresh_group(struct ssx3_ui_screen *screen,struct ssx3_ui
  if(!screen||!background||!catalog||!services){*error=EINVAL;return 0;}
  if(context_kind!=0&&context_kind!=1){*error=ENOTSUP;return 0;}
  struct ssx3_ui_object *help=node(screen,"HelpText");
- for(int i=3;i>=0;i--){char name[32];snprintf(name,sizeof name,"peakgoal emptybox%d",i);visible(node(background,name),0);}
- visible(node(background,"PEAKno"),1);visible(node(background,context_kind==0?"fePEAKno back":"pdaPEAKno back"),1);
+ for(int i=3;i>=0;i--){char name[32];snprintf(name,sizeof name,"peakgoal emptybox%d",i);visible(context_node(background,name),0);}
+ visible(context_node(background,"PEAKno"),1);visible(context_node(background,context_kind==0?"fePEAKno back":"pdaPEAKno back"),1);
  const char *key=peak==0?"kT_Peak1name":peak==1?"kT_Peak2name":"kT_Peak3name";
  if(!text(node(screen,"PEAKno"),key,error))return 0;
  if(!ssx3_game_services_map_group_access(services,error))return 0;
@@ -238,7 +241,7 @@ int ssx3_frontend_map_refresh_group(struct ssx3_ui_screen *screen,struct ssx3_ui
  if(o){if(!o->definition||o->definition->node_kind!=3){*error=EINVAL;return 0;}selection=((struct ssx3_ui_menu *)o)->selected_index;}
  if(stage==1){char path[32];snprintf(path,sizeof path,"peak%d%s",peak+1,selection==0?"racegroup":selection==1?"fsgroup":"freeridegroup");
   if(!ssx3_frontend_map_paths(screen,catalog,peak,path,error))return 0;}
- for(int i=3;i>=0;i--){snprintf(name,sizeof name,"peakgoal check%d",i);visible(node(background,name),0);}
+ for(int i=3;i>=0;i--){snprintf(name,sizeof name,"peakgoal check%d",i);visible(context_node(background,name),0);}
  return text(help,"kT_FEChooseModeSelEvent",error);
 }
 
@@ -261,7 +264,7 @@ int ssx3_frontend_map_refresh_career(struct ssx3_ui_screen *screen,struct ssx3_u
  if(!error)return 0;*error=0;if(!screen||!background||!catalog||!mapped||!raw){*error=EINVAL;return 0;}
  struct ssx3_frontend_map_career_stats stats;int failure=ssx3_frontend_map_career_stats(catalog,mapped,raw,&stats);
  if(failure){*error=failure;return 0;}
- visible(node(background,"SP_GameInfo"),1);visible(node(background,"SP_Info"),0);
+ visible(context_node(background,"SP_GameInfo"),1);visible(context_node(background,"SP_Info"),0);
  if(!text(node(screen,"SP_GameStat1Label"),"kT_MAPGoldColon",error))return 0;
  static const char *const values[]={"SP_GameStat1","SP_GameStat2","SP_GameStat3","SP_GameStat4","SP_GameStat5"};
  static const char *const checks[]={"SP_GameStat1check","SP_GameStat2check","SP_GameStat3check","SP_GameStat4check","SP_GameStat5check"};
@@ -272,7 +275,7 @@ int ssx3_frontend_map_refresh_career(struct ssx3_ui_screen *screen,struct ssx3_u
   if(i==4&&!text(node(screen,"SP_GameStat5Label"),"kT_MAPCareerHighColon",error))return 0;
   char message[64];snprintf(message,sizeof message,"%d / %d",actual[i],total[i]);
   if(!map_literal(screen,values[i],message,error))return 0;
-  visible(node(background,checks[i]),actual[i]>=total[i]);
+  visible(context_node(background,checks[i]),actual[i]>=total[i]);
  }
  int32_t percent=ssx3_frontend_map_career_percent(&stats);char message[32];
  snprintf(message,sizeof message,"%d%%",percent);return map_literal(screen,"SP_GameComplete",message,error);
@@ -321,7 +324,7 @@ static int ssx3_frontend_map_world_events(struct ssx3_ui_screen *screen,struct s
  unsigned count=group?5:peak==2?3:4;
  if(!group)for(unsigned i=count;i<5;i++){
   static const char *const suffix[]={"check","box","","back"};char name[32];
-  for(unsigned j=0;j<4;j++){snprintf(name,sizeof name,"SPG_Event%u%s",i,suffix[j]);visible(node(background,name),0);}
+  for(unsigned j=0;j<4;j++){snprintf(name,sizeof name,"SPG_Event%u%s",i,suffix[j]);visible(context_node(background,name),0);}
  }
  unsigned completed=0;
  for(unsigned i=0;i<count;i++){
@@ -337,17 +340,17 @@ static int ssx3_frontend_map_world_events(struct ssx3_ui_screen *screen,struct s
    if(event->argument<6||event->argument>11){*error=ENODATA;return 0;}
    if(!map_wide_locale(value,511,&n,locale,keys[event->argument-6],error))return 0;
   }
-  if(e){*error=e;return 0;}char name[32];snprintf(name,sizeof name,"SPG_Event%ubox",i);visible(node(background,name),1);
-  snprintf(name,sizeof name,"SPG_Event%uback",i);visible(node(background,name),1);
+  if(e){*error=e;return 0;}char name[32];snprintf(name,sizeof name,"SPG_Event%ubox",i);visible(context_node(background,name),1);
+  snprintf(name,sizeof name,"SPG_Event%uback",i);visible(context_node(background,name),1);
   struct ssx3_character_score *score=ssx3_character_score_for_event(raw,event->id,event->argument);
-  snprintf(name,sizeof name,"SPG_Event%ucheck",i);visible(node(background,name),score&&score->selection!=-1);
+  snprintf(name,sizeof name,"SPG_Event%ucheck",i);visible(context_node(background,name),score&&score->selection!=-1);
   if(score&&score->selection!=-1){++completed;if(n>509){*error=EOVERFLOW;return 0;}value[n++]=' ';value[n++]='[';
    const char *key=score->selection==1?"kT_CMNGold":score->selection==2?"kT_CMNSilver":score->selection==3?"kT_CMNBronze":"kT_CMNPlatinum";
    if(!map_wide_locale(value,511,&n,locale,key,error))return 0;if(n>=511){*error=EOVERFLOW;return 0;}value[n++]=']';}
   snprintf(name,sizeof name,"SPG_Event%u",i);struct ssx3_ui_object *object=node(screen,name);
   if(!object||!object->definition||object->definition->node_kind!=7){*error=EINVAL;return 0;}
   value[n]=0;((struct ssx3_ui_text *)object)->text_key=0;if(!ssx3_ui_text_set_wide((struct ssx3_ui_text *)object,value,n,&ssx3_native_process_ui_text.separator,error))return 0;
-  if(group){snprintf(name,sizeof name,"SPG_Event%uCheckbox",i);visible(node(background,name),1);}
+  if(group){snprintf(name,sizeof name,"SPG_Event%uCheckbox",i);visible(context_node(background,name),1);}
  }
  snprintf(number,sizeof number,"%u",completed);char total[16];snprintf(total,sizeof total,"%u",count);
  return map_format_locale(screen,locale,"SPG_EventGoalComp","kT_CMNNumComplete",number,total,error);
@@ -362,7 +365,7 @@ static int map_world_threshold(struct ssx3_ui_screen *screen,struct ssx3_ui_scre
   static const char *const keys[]={"kT_CMNPlatinumAt","kT_CMNGoldAt","kT_CMNSilverAt","kT_CMNBronzeAt"};
   char number[32];snprintf(number,sizeof number,"%d",thresholds[index]);
   if(!map_format_locale(screen,locale,current,keys[index],number,NULL,error))return 0;}
- *done=value>=thresholds[3];visible(node(background,check),*done);return 1;
+ *done=value>=thresholds[3];visible(context_node(background,check),*done);return 1;
 }
 static int ssx3_frontend_map_world_freeride(struct ssx3_ui_screen *screen,struct ssx3_ui_screen *background,
  const struct ssx3_frontend_map_catalog *catalog,struct ssx3_character_settings *mapped,struct ssx3_character_settings *raw,
@@ -397,7 +400,7 @@ static int ssx3_frontend_map_world_earnings(struct ssx3_ui_screen *screen,struct
  if(!map_format_locale(screen,locale,"SPG_Earnings","kT_CMNYouEarnedNum",money,NULL,error))return 0;
  int32_t earned;memcpy(&earned,&raw->progress[1],sizeof earned);int complete=earned>=catalog->progress_thresholds[peak];snprintf(number,sizeof number,"%d",complete);
  if(!map_format_locale(screen,locale,"SPG_EarningsComp","kT_CMNNumComplete",number,"1",error))return 0;
- visible(node(background,"SPG_Earningscheck"),complete);return 1;
+ visible(context_node(background,"SPG_Earningscheck"),complete);return 1;
 }
 
 int ssx3_frontend_map_refresh_world_group(struct ssx3_ui_screen *screen,struct ssx3_ui_screen *background,
@@ -405,7 +408,7 @@ int ssx3_frontend_map_refresh_world_group(struct ssx3_ui_screen *screen,struct s
  struct ssx3_ui_locale *locale,int32_t peak,int32_t stage,int *error)
 {
  if(!error)return 0;*error=0;if(!screen||!background||!catalog||!services||!locale||peak<0||peak>=3){*error=EINVAL;return 0;}
- visible(node(background,"PEAKno"),1);visible(node(background,"pdaPEAKno back"),1);
+ visible(context_node(background,"PEAKno"),1);visible(context_node(background,"pdaPEAKno back"),1);
  if(!text(node(screen,"PEAKno"),peak==0?"kT_Peak1name":peak==1?"kT_Peak2name":"kT_Peak3name",error))return 0;
  struct ssx3_character_process *characters=NULL;struct ssx3_native_gameplay_state *gameplay=NULL;unsigned character=0;
  if(!ssx3_game_services_map_group_inputs(services,&characters,&character,&gameplay,error))return 0;
@@ -414,9 +417,9 @@ int ssx3_frontend_map_refresh_world_group(struct ssx3_ui_screen *screen,struct s
  if(menu){if(!menu->definition||menu->definition->node_kind!=3){*error=EINVAL;return 0;}selection=((struct ssx3_ui_menu *)menu)->selected_index;}
  if(stage==1){char path[32];snprintf(path,sizeof path,"peak%d%s",peak+1,selection==0?"racegroup":selection==1?"fsgroup":"freeridegroup");
   if(!ssx3_frontend_map_paths(screen,catalog,peak,path,error))return 0;}
- for(int i=3;i>=0;i--){snprintf(name,sizeof name,"peakgoal check%d",i);visible(node(background,name),0);}
+ for(int i=3;i>=0;i--){snprintf(name,sizeof name,"peakgoal check%d",i);visible(context_node(background,name),0);}
  for(unsigned kind=0;kind<4;kind++){int complete=0;if(!ssx3_frontend_map_score_complete(catalog,characters,gameplay,0,character,(unsigned)peak,kind,&complete,error))return 0;
-  if(complete){snprintf(name,sizeof name,"peakgoal check%u",3-kind);visible(node(background,name),1);}}
+  if(complete){snprintf(name,sizeof name,"peakgoal check%u",3-kind);visible(context_node(background,name),1);}}
  struct ssx3_character_settings *raw=&characters->profiles[0][character];
  if(selection<2)return ssx3_frontend_map_world_events(screen,background,catalog,raw,locale,(unsigned)peak,selection,error);
  if(selection==2){int32_t profile;if(!ssx3_character_selected_category(characters,0,&profile)||profile<0||profile>=3){*error=EINVAL;return 0;}
@@ -434,17 +437,17 @@ int ssx3_frontend_map_refresh_world_peak(struct ssx3_ui_screen *screen,struct ss
  struct ssx3_character_process *characters=NULL;struct ssx3_native_gameplay_state *gameplay=NULL;
  unsigned character=0;if(!ssx3_game_services_map_peak_inputs(services,&characters,&character,&gameplay,error))return 0;
  if(!gameplay){*error=ENODEV;return 0;}
- visible(node(background,"SP_PeakList Art"),!hidden);visible(node(background,"phl"),!hidden);visible(node(background,"Locks"),!hidden);
- visible(node(background,"peaklistcheck0"),0);visible(node(background,"peaklist emptybox0"),0);visible(node(background,"lock0"),0);
+ visible(context_node(background,"SP_PeakList Art"),!hidden);visible(context_node(background,"phl"),!hidden);visible(context_node(background,"Locks"),!hidden);
+ visible(context_node(background,"peaklistcheck0"),0);visible(context_node(background,"peaklist emptybox0"),0);visible(context_node(background,"lock0"),0);
  for(unsigned peak=0;peak<3;peak++){
   int complete=1;for(unsigned kind=0;kind<4&&complete;kind++)
    if(!ssx3_frontend_map_score_complete(catalog,characters,gameplay,0,character,peak,kind,&complete,error))return 0;
-  char name[32];snprintf(name,sizeof name,"peaklist check%u",peak+1);visible(node(background,name),complete);
+  char name[32];snprintf(name,sizeof name,"peaklist check%u",peak+1);visible(context_node(background,name),complete);
  }
- visible(node(background,"PEAKno"),0);visible(node(background,"pdaPEAKno back"),0);visible(node(background,"fePEAKno back"),0);
+ visible(context_node(background,"PEAKno"),0);visible(context_node(background,"pdaPEAKno back"),0);visible(context_node(background,"fePEAKno back"),0);
  for(unsigned peak=0;peak<3;peak++){
   char lock[16],empty[32];snprintf(lock,sizeof lock,"lock%u",peak+1);snprintf(empty,sizeof empty,"peaklist emptybox%u",peak+1);
-  if(stage==0&&!unavailable_peaks[peak])visible(node(background,empty),0);else visible(node(background,lock),0);
+  if(stage==0&&!unavailable_peaks[peak])visible(context_node(background,empty),0);else visible(context_node(background,lock),0);
  }
  struct ssx3_ui_object *help=node(screen,"HelpText");if(!help){*error=EINVAL;return 0;}visible(help,0);
  struct ssx3_ui_object *object=node(screen,"SP_PeakList");
@@ -454,7 +457,7 @@ int ssx3_frontend_map_refresh_world_peak(struct ssx3_ui_screen *screen,struct ss
  int32_t mapped_profile;if(!ssx3_character_selected_category(characters,0,&mapped_profile)||mapped_profile<0||mapped_profile>=3){*error=EINVAL;return 0;}
  struct ssx3_character_settings *mapped=&characters->profiles[mapped_profile][character],*raw=&characters->profiles[0][character];
  if(peak>=3)return ssx3_frontend_map_refresh_career(screen,background,catalog,mapped,raw,error);
- visible(node(background,"SP_GameInfo"),0);visible(help,1);
+ visible(context_node(background,"SP_GameInfo"),0);visible(help,1);
  if(!text(help,unavailable_peaks[peak]?"kT_MAPHELPOnPeak":peak==1?"kT_MAPHELPLockedPeak2":"kT_MAPHELPLockedPeak3",error))return 0;
  const uint16_t *format=NULL;if(!ssx3_ui_locale_lookup(locale,ssx3_ui_name_id("kT_CMNPeakNumGoals"),&format,error)||!format){if(!*error)*error=ENODATA;return 0;}
  struct ssx3_ui_object *title=node(screen,"SP_InfoLabelTitle");if(!title||!title->definition||title->definition->node_kind!=7){*error=EINVAL;return 0;}
@@ -476,7 +479,7 @@ int ssx3_frontend_map_refresh_world_peak(struct ssx3_ui_screen *screen,struct ss
  static const char *const names[]={"SP_RaceGoal","SP_FreestyleGoal","SP_FreerideGoal","SP_EarningsGoal"};
  static const char *const checks[]={"SP_Racecheck","SP_Freestylecheck","SP_Freeridecheck","SP_Earningscheck"};
  for(unsigned i=0;i<4;i++){char value[32];snprintf(value,sizeof value,"%d / %d",values[i],totals[i]);
-  if(!map_literal(screen,names[i],value,error))return 0;visible(node(background,checks[i]),values[i]>=totals[i]);}
+  if(!map_literal(screen,names[i],value,error))return 0;visible(context_node(background,checks[i]),values[i]>=totals[i]);}
  return 1;
 }
 
@@ -491,29 +494,29 @@ int ssx3_frontend_map_refresh_peak(struct ssx3_ui_screen *screen,struct ssx3_ui_
  if(context_kind!=0&&context_kind!=1){*error=ENOTSUP;return 0;}
  struct ssx3_character_process *characters=NULL;struct ssx3_native_gameplay_state *gameplay=NULL;
  unsigned character=0;if(!ssx3_game_services_map_peak_inputs(services,&characters,&character,&gameplay,error))return 0;
- visible(node(background,"SP_PeakList Art"),!hidden);visible(node(background,"phl"),!hidden);visible(node(background,"Locks"),!hidden);
- visible(node(background,"peaklistcheck0"),0);visible(node(background,"peaklist emptybox0"),0);visible(node(background,"lock0"),0);
+ visible(context_node(background,"SP_PeakList Art"),!hidden);visible(context_node(background,"phl"),!hidden);visible(context_node(background,"Locks"),!hidden);
+ visible(context_node(background,"peaklistcheck0"),0);visible(context_node(background,"peaklist emptybox0"),0);visible(context_node(background,"lock0"),0);
  for(unsigned peak=0;peak<3;peak++){
   int complete=1;
   for(unsigned kind=0;kind<4&&complete;kind++){
    if(!ssx3_frontend_map_score_complete(catalog,characters,gameplay,0,character,peak,kind,&complete,error))return 0;
   }
-  char name[32];snprintf(name,sizeof name,"peaklist check%u",peak+1);visible(node(background,name),complete);
+  char name[32];snprintf(name,sizeof name,"peaklist check%u",peak+1);visible(context_node(background,name),complete);
  }
  struct ssx3_ui_object *mountain=node(screen,"Mountain");
  if(!mountain){*error=EINVAL;return 0;}mountain->flags|=UINT32_C(0x20);visible(mountain,0);
- visible(node(background,"PEAKno"),0);visible(node(background,"pdaPEAKno back"),0);visible(node(background,"fePEAKno back"),0);
+ visible(context_node(background,"PEAKno"),0);visible(context_node(background,"pdaPEAKno back"),0);visible(context_node(background,"fePEAKno back"),0);
  for(unsigned peak=0;peak<3;peak++){
   char lock[16],empty[32];snprintf(lock,sizeof lock,"lock%u",peak+1);snprintf(empty,sizeof empty,"peaklist emptybox%u",peak+1);
-  if(stage==0&&!unavailable_peaks[peak])visible(node(background,empty),0);
-  else{visible(node(background,lock),0);visible(node(background,empty),0);}
+  if(stage==0&&!unavailable_peaks[peak])visible(context_node(background,empty),0);
+  else{visible(context_node(background,lock),0);visible(context_node(background,empty),0);}
  }
  struct ssx3_ui_object *help=node(screen,"HelpText");if(!help){*error=EINVAL;return 0;}visible(help,0);
  struct ssx3_ui_object *object=node(screen,"SP_PeakList");
  if(!object)return 1;if(!object->definition||object->definition->node_kind!=3){*error=EINVAL;return 0;}
  struct ssx3_ui_object *selected=((struct ssx3_ui_menu *)object)->selected;if(!selected)return 1;
  if(selected->command<3){
-  visible(node(background,"SP_GameInfo"),0);visible(help,1);
+  visible(context_node(background,"SP_GameInfo"),0);visible(help,1);
   const char *key=unavailable_peaks[selected->command]?"kT_FEChoosePeakSelMode":
    selected->command==1?"kT_10HELPUnlockPeak2":"kT_10HELPUnlockPeak3";
   return text(help,key,error);
@@ -546,7 +549,7 @@ int ssx3_frontend_map_refresh_location_detail(struct ssx3_ui_screen *screen,stru
   snprintf(value,sizeof value,"%d / %d",s->challenges,s->challenge_total);if(!map_literal(screen,"SE_Data2",value,error))return 0;
   return s->challenge_total!=0||map_literal(screen,"SE_Data2","N/A",error);
  }
- visible(node(background,"SE_Data1Label"),1);visible(node(background,"SE_Data1"),1);
+ visible(context_node(background,"SE_Data1Label"),1);visible(context_node(background,"SE_Data1"),1);
  if(!text(node(screen,"SE_Data1Label"),"kT_MAPMedal",error))return 0;
  if(s->rank==-1){if(!text(node(screen,"SE_Data1"),"kT_CMNNoMedal",error))return 0;}
  else {const char *key=s->rank==1?"kT_CMNGold":s->rank==2?"kT_CMNSilver":s->rank==3?"kT_CMNBronze":"kT_CMNPlatinum";
@@ -591,8 +594,8 @@ static int map_refresh_location(struct ssx3_ui_screen *screen,struct ssx3_ui_scr
  if(stage==2)visible(help,1);
  struct ssx3_character_settings *mapped=NULL,*raw=NULL;
  if(!ssx3_game_services_map_location_inputs(services,&mapped,&raw,error))return 0;
- visible(node(background,"Peak Locations Art"),!hidden);visible(node(background,"ehl"),!hidden);
- if(stage==2){visible(node(background,"PEAKno"),1);visible(node(background,context_kind==0?"fePEAKno back":"pdaPEAKno back"),1);}
+ visible(context_node(background,"Peak Locations Art"),!hidden);visible(context_node(background,"ehl"),!hidden);
+ if(stage==2){visible(context_node(background,"PEAKno"),1);visible(context_node(background,context_kind==0?"fePEAKno back":"pdaPEAKno back"),1);}
  static const char *const menu_names[3][3]={{"Peak1RaceLocations","Peak1FreestyleLocations","Peak1FreerideLocations"},
   {"Peak2RaceLocations","Peak2FreestyleLocations","Peak2FreerideLocations"},
   {"Peak3RaceLocations","Peak3FreestyleLocations","Peak3FreerideLocations"}};
@@ -603,10 +606,10 @@ static int map_refresh_location(struct ssx3_ui_screen *screen,struct ssx3_ui_scr
  const struct ssx3_frontend_map_event *event=group==0?&catalog->first[peak*4+(int)index]:
   group==1?&catalog->second[peak*5+(int)index]:&catalog->third[peak*8+(int)index];
  for(unsigned i=0;i<8;i++){char name[24];unsigned rows=group==0?(peak==2?3u:4u):group==1?5u:0u;
-  if(group==2){snprintf(name,sizeof name,"SE_check%u",i);visible(node(background,name),0);
-   snprintf(name,sizeof name,"SE_box%u",i);visible(node(background,name),0);}
-  else {snprintf(name,sizeof name,"SE_box%u",i);visible(node(background,name),context_kind==2&&i<rows);
-   snprintf(name,sizeof name,"SE_check%u",i);visible(node(background,name),context_kind==2&&i<rows&&completed[peak][group][i]);}}
+  if(group==2){snprintf(name,sizeof name,"SE_check%u",i);visible(context_node(background,name),0);
+   snprintf(name,sizeof name,"SE_box%u",i);visible(context_node(background,name),0);}
+  else {snprintf(name,sizeof name,"SE_box%u",i);visible(context_node(background,name),context_kind==2&&i<rows);
+   snprintf(name,sizeof name,"SE_check%u",i);visible(context_node(background,name),context_kind==2&&i<rows&&completed[peak][group][i]);}}
  if(event->id<0||event->id>=22){*error=EINVAL;return 0;}
  if(!map_literal(screen,"SE_Run",catalog->course_name[event->id],error))return 0;
  if(event->id>=17&&event->id<=21){if(stage==2&&!text(help,"kT_CMNHELPStations",error))return 0;}
@@ -652,51 +655,51 @@ static int map_refresh_stage(struct ssx3_frontend_map_ui_state *s,int world,int 
  if(stage<0||stage>2||(stage!=0&&(peak<0||peak>2))){*error=EINVAL;return 0;}
  const char *subtitle=stage==0?"kT_240SelectPeak":stage==1?"kT_FESelPeakGoal":
   group==0?"kT_FESelRaceEvent":group==1?"kT_FESelFSEvent":"kT_FESelFREvent";
- if(stage==2)visible(node(s->background,"Locks"),0);
+ if(stage==2)visible(context_node(s->background,"Locks"),0);
  if(!text(node(s->map,"SubTitle"),subtitle,error))return 0;
- visible(node(s->background,"SelectPeak"),stage==0);
- if(stage==0)visible(node(s->background,"SP_Info"),0);
- visible(node(s->background,"SelectPeakGoal"),stage==1);
- visible(node(s->background,"SelectEvent"),stage==2);
+ visible(context_node(s->background,"SelectPeak"),stage==0);
+ if(stage==0)visible(context_node(s->background,"SP_Info"),0);
+ visible(context_node(s->background,"SelectPeakGoal"),stage==1);
+ visible(context_node(s->background,"SelectEvent"),stage==2);
  if(stage==0){
-  if(!(world?s->confirming:s->hidden))visible(node(s->background,"Locks"),1);
-  visible(node(s->background,"Indicators"),0);visible(node(s->background,"SP_Info"),0);
+  if(!(world?s->confirming:s->hidden))visible(context_node(s->background,"Locks"),1);
+  visible(context_node(s->background,"Indicators"),0);visible(context_node(s->background,"SP_Info"),0);
   struct ssx3_ui_object *o=node(s->map,"SP_PeakList");unsigned index=0;
   if(o){if(!o->definition||o->definition->node_kind!=3){*error=EINVAL;return 0;}index=((struct ssx3_ui_menu *)o)->selected_index;}
-  if(s->tab&&index!=3)visible(node(s->background,"SP_Info"),1);
+  if(s->tab&&index!=3)visible(context_node(s->background,"SP_Info"),1);
   if(index==3)goto hide_tab;
   if(world)goto show_tabs;return 1;
  }
- if(stage==1)visible(node(s->background,"Locks"),0);
- visible(node(s->background,"Indicators"),1);
- for(unsigned i=0;i<3;i++){char n[32];snprintf(n,sizeof n,"peak%uindicators",i);visible(node(s->background,n),0);}
- char name[32];snprintf(name,sizeof name,"peak%dindicators",peak);visible(node(s->background,name),1);
+ if(stage==1)visible(context_node(s->background,"Locks"),0);
+ visible(context_node(s->background,"Indicators"),1);
+ for(unsigned i=0;i<3;i++){char n[32];snprintf(n,sizeof n,"peak%uindicators",i);visible(context_node(s->background,n),0);}
+ char name[32];snprintf(name,sizeof name,"peak%dindicators",peak);visible(context_node(s->background,name),1);
  if(stage==2){
-  visible(node(s->background,"SE_Info"),0);if(s->tab)visible(node(s->background,"SE_Info"),1);
+  visible(context_node(s->background,"SE_Info"),0);if(s->tab)visible(context_node(s->background,"SE_Info"),1);
   if(world){if(!ssx3_frontend_map_refresh_world_location(s->map,s->background,s->catalog,s->services,m,s->locale,
       peak,group,stage,s->confirming,s->unavailable,s->completed,error))return 0;}
   else if(!ssx3_frontend_map_refresh_location(s->map,s->background,s->catalog,s->services,m,s->locale,
       peak,group,stage,m->map_context_kind,s->hidden,s->unavailable,error))return 0;
-  for(unsigned i=0;i<3;i++){char n[32];snprintf(n,sizeof n,"peak%uindicators",i);visible(node(s->background,n),0);}
-  visible(node(s->background,name),1);if(world)visible(node(s->background,"maptab"),1);return 1;
+  for(unsigned i=0;i<3;i++){char n[32];snprintf(n,sizeof n,"peak%uindicators",i);visible(context_node(s->background,n),0);}
+  visible(context_node(s->background,name),1);if(world)visible(context_node(s->background,"maptab"),1);return 1;
  }
- visible(node(s->background,"SE_Info"),0);
- visible(node(s->background,"SPG_RaceFSEvents"),0);visible(node(s->background,"SPG_FreerideGoals"),0);
- visible(node(s->background,"SPG_EarningsGoals"),0);visible(node(s->background,"SPG_InfoBack"),0);
+ visible(context_node(s->background,"SE_Info"),0);
+ visible(context_node(s->background,"SPG_RaceFSEvents"),0);visible(context_node(s->background,"SPG_FreerideGoals"),0);
+ visible(context_node(s->background,"SPG_EarningsGoals"),0);visible(context_node(s->background,"SPG_InfoBack"),0);
  snprintf(name,sizeof name,"SPG_Peak%dGoals",peak+1);struct ssx3_ui_object *o=node(s->map,name);unsigned index=0;
  if(o){if(!o->definition||o->definition->node_kind!=3){*error=EINVAL;return 0;}index=((struct ssx3_ui_menu *)o)->selected_index;}
- if(s->tab||index==3){visible(node(s->background,"SPG_InfoBack"),1);
-  if(index<2)visible(node(s->background,"SPG_RaceFSEvents"),1);
-  else if(index==2)visible(node(s->background,"SPG_FreerideGoals"),1);
-  else if(index==3){visible(node(s->background,"SPG_EarningsGoals"),1);goto hide_tab;}}
+ if(s->tab||index==3){visible(context_node(s->background,"SPG_InfoBack"),1);
+  if(index<2)visible(context_node(s->background,"SPG_RaceFSEvents"),1);
+  else if(index==2)visible(context_node(s->background,"SPG_FreerideGoals"),1);
+  else if(index==3){visible(context_node(s->background,"SPG_EarningsGoals"),1);goto hide_tab;}}
  if(world)goto show_tabs;return 1;
 show_tabs:
  {static const char *const names[]={"maptab","pdamaptab back","pdabtext1","pdaps2x","pdaxba","pdangca"};
-  for(unsigned i=0;i<sizeof names/sizeof *names;i++)visible(node(s->background,names[i]),1);}
+  for(unsigned i=0;i<sizeof names/sizeof *names;i++)visible(context_node(s->background,names[i]),1);}
  return 1;
 hide_tab:
  {static const char *const names[]={"maptab","pdamaptab back","pdabtext1","pdaps2x","pdaxba","pdangca"};
-  for(unsigned i=0;i<sizeof names/sizeof *names;i++)visible(node(s->background,names[i]),0);}
+  for(unsigned i=0;i<sizeof names/sizeof *names;i++)visible(context_node(s->background,names[i]),0);}
  return 1;
 }
 
@@ -711,24 +714,24 @@ int ssx3_frontend_map_refresh_confirmation(struct ssx3_frontend_map_ui_state *s,
  if(!error)return 0;*error=0;
  if(!s||!s->background||!s->mode){*error=EINVAL;return 0;}
  if(s->confirming){*error=ENOTSUP;return 0;}
- visible(node(s->background,"ConfirmPopup"),0);
- visible(node(s->background,"maptab"),1);
+ visible(context_node(s->background,"ConfirmPopup"),0);
+ visible(context_node(s->background,"maptab"),1);
  return 1;
 }
 
 int ssx3_frontend_map_refresh_world_confirmation(struct ssx3_frontend_map_ui_state *s,int *error)
 {
  if(!error)return 0;*error=0;if(!s||!s->map||!s->background||!s->mode||(s->mode->map_context_kind!=2&&s->mode->map_context_kind!=3&&s->mode->map_context_kind!=4)){*error=EINVAL;return 0;}
- if(!s->confirming){visible(node(s->background,"ConfirmPopup"),0);visible(node(s->background,"maptab"),1);return 1;}
- visible(node(s->background,"ConfirmPopup"),1);struct ssx3_ui_object *menu=node(s->map,"ConfirmMenu");
+ if(!s->confirming){visible(context_node(s->background,"ConfirmPopup"),0);visible(context_node(s->background,"maptab"),1);return 1;}
+ visible(context_node(s->background,"ConfirmPopup"),1);struct ssx3_ui_object *menu=node(s->map,"ConfirmMenu");
  if(menu){if(!menu->definition||menu->definition->node_kind!=3){*error=EINVAL;return 0;}if(!ssx3_ui_menu_select_index((struct ssx3_ui_menu *)menu,0,error))return 0;}
- visible(node(s->background,"Popup1"),0);visible(node(s->background,"Popup2"),1);visible(node(s->background,"maptab"),0);
+ visible(context_node(s->background,"Popup1"),0);visible(context_node(s->background,"Popup2"),1);visible(context_node(s->background,"maptab"),0);
  if(!text(node(s->map,"P2_TransportNow"),s->mode->map_stage==0?"kT_OVRCMNGoPeakNow":"kT_MAPTransArea",error))return 0;
- visible(node(s->background,"ConfirmMenu_No_x"),0);
+ visible(context_node(s->background,"ConfirmMenu_No_x"),0);
  if(!text(node(s->map,"ConfirmMenu_Yes"),s->confirmation_kind==1?"kT_BTNOK":"kT_CMNYes",error))return 0;
  struct ssx3_ui_object *no=node(s->map,"ConfirmMenu_No");
  if(no){visible(no,s->confirmation_kind!=1);no->flags=(no->flags&~UINT32_C(0x20))|(s->confirmation_kind==1?UINT32_C(0x20):0);}
- visible(node(s->background,"ConfirmMenu_No"),s->confirmation_kind!=1);return 1;
+ visible(context_node(s->background,"ConfirmMenu_No"),s->confirmation_kind!=1);return 1;
 }
 
 int ssx3_frontend_map_set_stage(struct ssx3_frontend_map_ui_state *state,

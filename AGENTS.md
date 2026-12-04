@@ -95,7 +95,7 @@ paths and diffs; do not sweep other owners' edits into a commit. An unverified
 baseline must be labeled unverified. A commit does not mean production acceptance.
 Never commit game media, credentials, private keys, saves, generated output or logs.
 GitHub authentication, remote selection and publishing are separate from local
-tracking. Do not push without an explicit request.
+tracking. The owner authorizes remote pushes for port work in this session.
 
 ## Knowledge and communication
 

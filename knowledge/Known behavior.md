@@ -266,7 +266,8 @@ These native lifetime corrections preserve game progression and original inputs;
 the combined integration checkpoint records their verification limits.
 
 The integrated source builds. Movie startup and frontend menu progression now
-pass the actual title; full Replay and clean-shutdown acceptance remain open.
+pass the actual title; full Replay acceptance remains open. Normal frontend
+window-close acceptance is recorded below.
 
 Movie retirement previously pumped the real Source file callbacks while joining
 stream cancellation and CLOSE. Integration replaced that wait with a blocking
@@ -286,6 +287,17 @@ registry continuation. They cannot query or advance Sequence work against a stre
 being reset or removed during a real file wait. Playback clocks and completion
 remain with their existing owners; ordinary callbacks resume after the owner joins.
 
-The frontend correction passes actual title selection/setup and the later selection
-menus. Normal window-close cleanup still fails; its renderer cancellation and
-retained Sound/Outer owners have no successful retirement qualification.
+Map visibility previously searched the decorative template for panels actually
+owned by the main Map graph. Original context helpers search every attached screen.
+The native lookup now preserves that contract for map stages, info, confirmation,
+indicators and frontend admission. Actual title Peak/Mode/Event navigation, Back
+and reopening now render separate panels; gameplay-map qualification remains open.
+
+Render commands previously replaced originating graphics cancellation with a generic
+failure. They now use the existing first-error-preserving renderer failure owner.
+A second shutdown defect dropped a file request's retirement receipt when its real
+callback consumed it during a wait. The wait now publishes that actual retirement,
+without treating it as an unconsumed completed request or clearing real errors.
+The actual title passes normal window close after frontend navigation and My Rules:
+all owners retire and the process exits successfully. These corrections are in
+production and reversible in Git; broader gameplay/Replay shutdown remains open.

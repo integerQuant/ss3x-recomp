@@ -42,7 +42,7 @@ Details and current defects: [Replay](Replay.md).
 
 - [x] I1 — Current source snapshots collected from every stopped owner; exact baselines and recovery copies preserved.
 - [x] I2 — All current source consolidated into production, shared headers resolved and missing native child bodies implemented; both executables compile and link.
-- [ ] I3 — **Partial:** combined integration build passed; Movie regression repaired and normal actual-title menu progression verified. Full Replay UI/file lifecycle and host-close cleanup remain unqualified.
+- [ ] I3 — **Partial:** combined integration build passed; Movie regression repaired and normal actual-title menu progression verified. Full Replay UI/file lifecycle remains unqualified; normal frontend host-close retirement passes.
 - [x] I4 — Substantial production source/documentation Git checkpoint with exact build results, observed runtime failures and remaining work; public publishing authorized.
 
 ## 2. Normal title entry and rider runtime
@@ -50,7 +50,8 @@ Details and current defects: [Replay](Replay.md).
 Details: [runtime](Runtime%20and%20startup.md), [riders/world](Riders%20and%20world.md).
 
 Main now owns the [normal runtime frontier](../docs/runtime-frontier-handoff.md):
-repair the Movie regression, then pass character selection through actual title entry.
+normal event launch/loading/gameplay after the completed Movie, character-selection,
+frontend panel and normal window-close repairs.
 Other sessions are stopped; T3–T5/T7 acceptance remains open.
 
 - [ ] T1 — **Partial:** genuine frontend profile/rider/device selection and confirmation through normal title entry; selection ownership, profile continuation, first-use transfer, full career entry/Script filters and terminal confirmation are integrated, unverified. Remaining normal-path dependencies need readiness review and integrated verification. The separate unbacked circuit branch does not establish a normal-entry blocker. [Frontend selection](Frontend%20selection.md) tracks the boundaries.
@@ -61,8 +62,9 @@ Other sessions are stopped; T3–T5/T7 acceptance remains open.
 - [ ] T6 — **Partial:** moving-rider course streaming/transitions and complete module abort, return, shutdown and reentry.
 - [ ] T7 — **Active:** reviewed title checkpoint through normal character selection → event → sustained riding → return, explicitly establishing the old crash frontier's status.
 - [x] T7a — Normal actual title startup → Single Event → Zoe selection/setup → Peak/Mode/Event menus using real software-controller delivery; old character-selection crash cleared.
-- [ ] T7b — **Next:** normal event confirmation → loading → actual activated gameplay, then sustained riding and return.
-- [ ] T7c — **Open:** real window-close cancellation and complete final retirement; current check retains Sound/Outer cleanup after renderer cancellation.
+- [ ] T7b — **Next:** My Rules confirmation → loading → actual activated gameplay, then sustained riding and return; normal title reaches My Rules.
+- [x] T7c — Real frontend window-close cancellation completes final Sound/Outer/file/graphics retirement and exits successfully. Gameplay shutdown remains separately unqualified.
+- [x] T7d — Shared Peak/Mode/Event panel visibility and authored info admission corrected; actual title forward/Back/reopen navigation renders separate panels.
 
 ## 3. Complete event loop and presentation
 
