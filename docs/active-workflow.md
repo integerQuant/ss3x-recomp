@@ -55,8 +55,11 @@ Check off the named deliverable only after its implementation/review and appropr
 verification are complete. Existing scoped component evidence keeps its limits.
 
 When ready, use `ports/xbox/scripts/validate_native.py` to serialize integration,
-build and execution and retain the actual binary hash. Use optimized Debug,
-parallel 4 and audits off. Do not configure, install or launch routinely.
+build and execution and retain the actual binary hash. Production compilation uses
+`--target ssx3_native_title --build-only`; it hashes the resulting title and runs
+no preparation or execution command. The default target remains the lifecycle
+executable. Use optimized Debug, parallel 4 and audits off. Do not configure,
+install or launch routinely.
 
 ## Current integration boundary
 

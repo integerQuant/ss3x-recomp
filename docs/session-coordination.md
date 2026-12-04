@@ -14,7 +14,7 @@ the current owner must acknowledge it here before shared files change.
   Source development remains authorized. No title or virtual input host is running.
 - Normal Single Event → Zoe → Snow Jam loads and activates the native module.
   Agent captured the real pre-event scene; owner confirmed brief responsive play
-  with NPC models in the latest build. Geometry is broken.
+  with NPC models in the recorded gameplay build. Geometry is broken.
 - Current gameplay returned native `EINVAL`; retirement completed with that error.
   Exact failed owner remains unknown. Separate career roster `EBUSY` retained cleanup.
 - Integrated frame/rider ownership milestone: original gates, Script/Sound
@@ -48,7 +48,8 @@ the current owner must acknowledge it here before shared files change.
 - Shared Music declarations composed with the real Sound owners.
 - Main adopted actual typed Script/Sound shutdown in Outer and retained operation
   failure separately in TitleEntry. Foreign LowPause cancellation now refuses work.
-- No new loading/return/reentry acceptance: actual title stopped at opening movie.
+- Its component work did not qualify loading/return/reentry; Main owns the later
+  actual-title evidence in gameplay status.
 - Resume only with an explicit responsibility coordinated against production source.
 
 ## Third main — runtime frontier
@@ -56,6 +57,6 @@ the current owner must acknowledge it here before shared files change.
 - Stopped. Frozen Player/Manager/state/simulation/WScript/resource source integrated.
 - Shared cancellation fields and Main/Motion/Deform hunks are composed.
 - Missing external API bodies were implemented by Main; both targets built.
-- No runtime/title acceptance of these components: opening-movie retirement blocks
-  normal title before frontend entry. Main performed the separate title check.
+- Its frozen source had no runtime acceptance. Main owns subsequent actual-title
+  evidence and current production integration.
 - Resume only with an explicit responsibility coordinated against production source.

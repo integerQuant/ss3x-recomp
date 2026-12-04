@@ -48,8 +48,10 @@ Mission construction/scaling and update-roster source repairs are integrated;
 [rider loading](Rider%20loading.md) owns their contracts and missing playback producer.
 [Gameplay speech](Gameplay%20speech.md) now joins the conditional course-entry
 voice stop and complete reset/cue continuations across production callers.
-The optional module input gate still needs its real producer and lifetime contract.
-Neither gap is established as the cause of the recorded Single Event failure.
+Original `SyncedPad` factories back the optional module input gate's local/source
+and receiver-only variants. Its allocating/admitting producer remains unrecovered;
+the non-null branch stays guarded. Neither gap is established as the cause of the
+recorded Single Event failure.
 
 Original branch evidence and the connected continuation/cancellation review stay
 in ignored local context. The production title build passed; no runtime check has been performed for this

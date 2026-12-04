@@ -63,6 +63,9 @@ def main():
     parser.add_argument('--name', required=True)
     parser.add_argument('--prepare-json')
     parser.add_argument('--no-build', action='store_true')
+    parser.add_argument('--target', choices=('ssx3_native_lifecycle_test', 'ssx3_native_title'),
+                        default='ssx3_native_lifecycle_test')
+    parser.add_argument('--build-only', action='store_true')
     parser.add_argument('--audit', action='store_true')
     parser.add_argument('--timeout', type=float, default=240)
     parser.add_argument('command', nargs=argparse.REMAINDER)
@@ -70,8 +73,13 @@ def main():
     if not re.fullmatch(r'[a-z0-9][a-z0-9-]{0,95}', args.name):
         parser.error('name must be a unique lowercase receipt name')
     command = args.command[1:] if args.command[:1] == ['--'] else args.command
-    if not command or args.timeout <= 0:
-        parser.error('provide a positive timeout and a command after --')
+    if args.timeout <= 0:
+        parser.error('provide a positive timeout')
+    if args.build_only:
+        if command or args.no_build or args.prepare_json:
+            parser.error('--build-only cannot combine with a command, --no-build or --prepare-json')
+    elif not command:
+        parser.error('provide a command after -- or use --build-only')
     try:
         prepare = json.loads(args.prepare_json) if args.prepare_json else None
     except json.JSONDecodeError as error:
@@ -89,7 +97,8 @@ def main():
     paths = {stage: reports / f'{args.name}.{stage}.log'
              for stage in ('prepare', 'build', 'run', 'result')}
     result = {'name': args.name, 'audit': int(args.audit), 'command': command,
-              'prepare_command': prepare, 'build_requested': not args.no_build}
+              'prepare_command': prepare, 'build_requested': not args.no_build,
+              'target': args.target, 'build_only': args.build_only}
     streams = {}
     try:
         for stage, path in paths.items():
@@ -111,14 +120,17 @@ def main():
                     return result['prepare']['exit']
             if not args.no_build:
                 build_command = ['cmake', '--build', str(build), '--target',
-                                 'ssx3_native_lifecycle_test', '--parallel', '4']
+                                 args.target, '--parallel', '4']
                 result['build'] = run_stage(build_command, main_root, environment,
                                             streams['build'], lock.fileno(), args.timeout)
                 if result['build']['exit']:
                     return result['build']['exit']
-            binary = build / 'ports/xbox/ssx3_native_lifecycle_test'
+            binary = build / 'ports/xbox' / args.target
+            result['binary_path'] = str(binary)
             with binary.open('rb') as source:
                 result['binary_sha256'] = hashlib.file_digest(source, 'sha256').hexdigest()
+            if args.build_only:
+                return 0
             result['run'] = run_stage(command, main_root, environment,
                                       streams['run'], lock.fileno(), args.timeout)
             return result['run']['exit']

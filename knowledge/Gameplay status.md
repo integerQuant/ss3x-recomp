@@ -9,11 +9,11 @@ a complete event remain open. Runtime launches are stopped until the owner asks.
 
 | Path | Established behavior | Remaining failure |
 | --- | --- | --- |
-| Single Event → Zoe → Peak 1 → Race → Snow Jam | Agent observed normal loading, activation, course scene, Radio BIG and intro skip. | That executable rejected countdown entry; its original-backed correction is in the current build. |
-| Same selection in the current build | Owner saw recognizable but broken geometry, NPC models and brief gameplay; control responded. | Process returned `EINVAL` from the game loop. Exact failing owner was not logged. |
+| Single Event → Zoe → Peak 1 → Race → Snow Jam | Agent observed normal loading, activation, course scene, Radio BIG and intro skip. | That executable rejected countdown entry; its original-backed correction was integrated afterward. |
+| Same selection after the countdown correction | Owner saw recognizable but broken geometry, NPC models and brief gameplay; control responded. | Process returned `EINVAL` from the game loop. Exact failing owner was not logged. |
 | Conquer the Mountain | An earlier owner attempt completed course construction and entered rider loading. | Roster loading returned `EBUSY`; cleanup remained retained. |
 
-The current title exited with a handled native error, not a recorded segmentation
+That recorded title exited with a handled native error, not a recorded segmentation
 fault. Retirement completed while preserving that error. This does not establish
 successful normal gameplay shutdown. Overall process time and renderer frame
 counters include menus and loading; they do not measure gameplay duration.
@@ -28,9 +28,12 @@ conditions. Countdown entry/update follow original category dispatch and timer
 conversion. These changes are integrated into the launched production target;
 broader mode/course variants and complete lifecycles remain unqualified.
 
-The subsequent [gameplay frame repairs](Gameplay%20frames.md) are production source
-work: the production title compiles and links, but these repairs have not been
-run and do not establish resolution of the recorded error.
+Subsequent [frame repairs](Gameplay%20frames.md), [rider loading](Rider%20loading.md),
+[CourseInput](Course%20input.md), [terrain lifetime](Terrain%20rendering.md),
+[Speech](Gameplay%20speech.md) and [UI retirement](UI%20lifetime.md) are integrated
+production source. The latest title compiles and links; it has not been launched.
+The older recorded gameplay evidence does not qualify these source batches or
+establish resolution of the recorded failures.
 
 ## Development entry points
 

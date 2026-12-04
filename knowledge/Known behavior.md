@@ -24,8 +24,8 @@ still requires investigation before removing its guard.
   teardown before visiting the frame borrower that releases it. Real reset abort
   must not re-enter reset effects, and State2 native abort must not execute normal
   exit startup work. Successful production phase/tick order remains intact. The
-  expanded source snapshot is frozen for Main integration; shared backing and
-  connected review remain open.
+  expanded source snapshot is integrated; connected runtime qualification remains
+  open.
   Player resource and animation retirement now carry actual consumption separately
   from errors returned after release. Partial-batch cleanup retains its real
   Manager slot authority. Player close retires Script leave before marking the

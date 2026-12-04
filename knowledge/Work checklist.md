@@ -45,6 +45,7 @@ Details and current defects: [Replay](Replay.md).
 - [x] I2 — All current source consolidated into production, shared headers resolved and missing native child bodies implemented; both executables compile and link.
 - [ ] I3 — **Partial:** combined integration build passed; Movie regression repaired and normal actual-title menu progression verified. Full Replay UI/file lifecycle remains unqualified; normal frontend host-close retirement passes.
 - [x] I4 — Substantial production source/documentation Git checkpoint with exact build results, observed runtime failures and remaining work; public publishing authorized.
+- [x] I5 — Production-title build receipts select and hash the actual target after compilation. Build-only mode refuses preparation/execution; admission checks and title identity verification passed. Scope excludes runtime acceptance.
 
 ## 2. Normal title entry and rider runtime
 
@@ -78,7 +79,7 @@ Other sessions are stopped; T3–T5/T7 acceptance remains open.
 - [x] T7h2 — Production frame-failure reporting implemented and source-reviewed: update/draw boundaries, nested Player cursors, safe admission refusals and first-error retention through actor release/damaged restore. Production title compiles and links. Capturing and resolving the recorded runtime failure remains T7h4.
 - [ ] T7h3 — **Partial:** real Mission Scene scale delivery, original update selection, Focus and physics-effect consumers are integrated. Complete production entry depends on T7h8; loading, reset and retirement still need qualification.
 - [ ] T7h5 — **Partial:** resume real Script phase-end Sound work without replaying prior frame work; retain its first failure and cancel the child before releasing loans. Source integrated and reviewed, unverified.
-- [ ] T7h6 — **Open:** implement the optional module input-gate producer and its complete ready/consume/lifetime contract. Non-null admission stays guarded.
+- [ ] T7h6 — **Open:** implement the optional module input-gate producer and its complete ready/consume/lifetime contract. Original synchronized local/source and receiver-only pad factories are recovered; allocating/admitting production remains unknown. Non-null admission stays guarded.
 - [ ] T7h7 — **Partial:** empty selected rosters skip per-Player passes while still running Focus/Danger and publishing the real Manager tick. Production reset/frame services now use the actual GameModule roster context rather than requiring Human 0. Source matches original frame order, unverified.
 - [ ] T7h8 — **Partial:** [CourseInput](Course%20input.md) now has native packed-stream decoding/frame execution, independent snapshot restore, Mission replacement, camera loans and retained WScript/UI callers. Source reviewed and production title compiled/linked; runtime unverified. Alternate trigger recovery and complete production qualification remain open.
 - [ ] T7h9 — **Partial:** real Player reset is admitted under its exact executing Manager frame operation, including Script callbacks; foreign/reentrant reset remains refused. Source reviewed and compiled, runtime-unverified.
