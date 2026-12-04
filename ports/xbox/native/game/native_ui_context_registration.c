@@ -3,7 +3,7 @@
 enum ssx3_ui_engine_status ssx3_ui_engine_register_ordinary(
  struct ssx3_ui_engine *engine,struct ssx3_ui_context *context,int active,int transition)
 {
- if(!engine||!context||context->engine!=engine||context->registered||context->next||context->previous)
+ if(!engine||!context||context->engine!=engine||context->registered||context->retirement_owned||context->retirement_executing||context->next||context->previous)
   return SSX3_UI_ENGINE_INVALID;
  struct ssx3_ui_context *current=engine->first_primary_context;
  while(current&&!(current->state_flags&0x20u))current=current->next;
@@ -25,7 +25,7 @@ enum ssx3_ui_engine_status ssx3_ui_engine_register_ordinary(
 enum ssx3_ui_engine_status ssx3_ui_engine_replace_primary(
  struct ssx3_ui_engine *engine,struct ssx3_ui_context *context)
 {
- if(!engine||!context||context->engine!=engine||context->registered||context->next||context->previous)
+ if(!engine||!context||context->engine!=engine||context->registered||context->retirement_owned||context->retirement_executing||context->next||context->previous)
   return SSX3_UI_ENGINE_INVALID;
  struct ssx3_ui_context *current=engine->first_primary_context;
  if(current&&(current->state_flags&1u)){
@@ -48,7 +48,7 @@ enum ssx3_ui_engine_status ssx3_ui_engine_replace_primary(
 enum ssx3_ui_engine_status ssx3_ui_engine_register_modal(
  struct ssx3_ui_engine *engine,struct ssx3_ui_context *context)
 {
- if(!engine||!context||context->engine!=engine||context->registered||
+ if(!engine||!context||context->engine!=engine||context->registered||context->retirement_owned||context->retirement_executing||
     context->next||context->previous||
     (context->parent&&context->parent->engine!=engine))return SSX3_UI_ENGINE_INVALID;
  struct ssx3_ui_context *parent=context->parent?context->parent:engine->first_primary_context;
@@ -67,7 +67,7 @@ enum ssx3_ui_engine_status ssx3_ui_engine_register_modal(
 enum ssx3_ui_engine_status ssx3_ui_engine_register_primary(
  struct ssx3_ui_engine *engine,struct ssx3_ui_context *context)
 {
- if(!engine||!context||context->engine!=engine||context->registered||
+ if(!engine||!context||context->engine!=engine||context->registered||context->retirement_owned||context->retirement_executing||
     context->next||context->previous)return SSX3_UI_ENGINE_INVALID;
  /*1A8680 returns the actual head, regardless of its phase.1AAAB0 tests
   * only that head before changing either object's source transition bits. */

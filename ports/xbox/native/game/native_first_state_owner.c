@@ -413,6 +413,7 @@ int ssx3_native_first_state_ui_destroy(struct ssx3_native_first_state *s,int *er
  if(s->ui_teardown_phase==5){
   if(!ssx3_native_first_state_fe_contexts_release(s)){*error=ENOTSUP;return 0;}
   if(!ssx3_native_first_state_title_context_release(s)){*error=ENOTSUP;return 0;}
+  if(!ssx3_ui_engine_retire_pending(s->ui_engine)){*error=EBUSY;return 0;}
   if(!ssx3_ui_engine_close_animations(s->ui_engine)){*error=EBUSY;return 0;}
   s->ui_teardown_phase=6;
  }

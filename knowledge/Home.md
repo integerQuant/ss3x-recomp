@@ -16,6 +16,7 @@ The port is incomplete. The current handoff defines work authorization.
 - [Terrain rendering](Terrain%20rendering.md): patch publication, queued readers and streaming retirement.
 - [Replay](Replay.md): recording, restoration, statistics and reset; [native contract](Replay%20contract.md).
 - [HUD and frontend](HUD%20and%20frontend.md): real navigation, display and results.
+- [UI lifetime](UI%20lifetime.md): allocation retirement and teardown; [Replay UI](Replay%20UI.md).
 - [Known behavior](Known%20behavior.md): preservation decisions and corrections.
 
 ## Work on it

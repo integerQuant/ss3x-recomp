@@ -39,7 +39,7 @@ struct replay_context {
  struct ssx3_native_gameplay_state *game;
  struct ssx3_ui_screen *screen;
  struct ssx3_ui_context *save_child;
- int32_t panel,slide,lower,upper;
+ int32_t panel,slide,lower,upper,stack_depth;
  unsigned popup,timeline,from_file,viewport_resume,hud_inhibited,stack_owned;
  unsigned activation_stage,input_stage,pending_kind,tick_stage,exit_stage,close_stage,waiting;
  int error,retire_error;struct ssx3_sound_cancel_outcome cancellation;
@@ -60,15 +60,16 @@ static int replay_stack_pop(struct replay_context *s)
 {
  if(!s->stack_owned)return 0;
  struct ssx3_game_view_process *p=&s->game->process->camera;
- if(p->frame_stack_index<=0||p->frame_stack_index>=8||p->frame_stack[p->frame_stack_index]!=2)return EINVAL;
+ if(p->frame_stack_index<=0||p->frame_stack_index>=8)return EINVAL;
+ if(p->frame_stack_index!=s->stack_depth||p->frame_stack[p->frame_stack_index]!=2)return EBUSY;
  int32_t next=p->frame_stack[p->frame_stack_index-1];if(next<0||next>=13)return ERANGE;
- --p->frame_stack_index;p->frame_flags=p->frame_flag_table[next];s->stack_owned=0;return 0;
+ --p->frame_stack_index;p->frame_flags=p->frame_flag_table[next];s->stack_owned=0;s->stack_depth=0;return 0;
 }
 static int replay_stack_push(struct replay_context *s)
 {
  struct ssx3_game_view_process *p=&s->game->process->camera;
  if(s->stack_owned||p->frame_stack_index<0||p->frame_stack_index>=7)return EBUSY;
- ++p->frame_stack_index;p->frame_stack[p->frame_stack_index]=2;p->frame_flags=p->frame_flag_table[2];s->stack_owned=1;return 0;
+ ++p->frame_stack_index;p->frame_stack[p->frame_stack_index]=2;p->frame_flags=p->frame_flag_table[2];s->stack_depth=p->frame_stack_index;s->stack_owned=1;return 0;
 }
 static int replay_hud(struct replay_context *s,unsigned event,int *error)
 {
@@ -337,7 +338,8 @@ static int replay_destroy(struct ssx3_ui_context_owner *allocation,struct ssx3_u
 {
  struct replay_context *s=(void *)((char *)allocation - offsetof(struct replay_context,allocation));if(&s->base!=base)return 0;
  int error=0;if(!replay_close(base,&error))return 0;ssx3_ui_context_close(base);
- int e=ssx3_native_gameplay_viewport_release_child(s->game);if(e){if(!s->cancellation.cleanup_error)s->cancellation.cleanup_error=e;if(!s->retire_error)s->retire_error=e;return 0;}free(s);return 1;
+ int e=ssx3_native_gameplay_viewport_release_child(s->game);if(e){if(!s->cancellation.cleanup_error)s->cancellation.cleanup_error=e;if(!s->retire_error)s->retire_error=e;return 0;}
+ if(s->game->state_two.hud_child==base)s->game->state_two.hud_child=NULL;free(s);return 1;
 }
 static const struct ssx3_ui_context_ops replay_ops={
  .pause_allowed=ssx3_gameplay_context_pause_allowed,.activate=replay_activate,.transition=replay_transition,.apply_activation=replay_apply,

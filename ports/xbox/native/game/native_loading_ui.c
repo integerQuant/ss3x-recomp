@@ -59,6 +59,7 @@ int ssx3_native_loading_ui_close(struct ssx3_native_loading_ui *o,int *error)
  if(o->close_phase==2){
   while(o->engine.first_primary_context){if(!ssx3_ui_context_retire(o->engine.first_primary_context)){*error=EBUSY;return 0;}}
   while(o->engine.first_context){if(!ssx3_ui_context_retire(o->engine.first_context)){*error=EBUSY;return 0;}}
+  if(!ssx3_ui_engine_retire_pending(&o->engine)){*error=EBUSY;return 0;}
   if(!ssx3_ui_engine_close_animations(&o->engine)){*error=EBUSY;return 0;}o->close_phase=3;
  }
  int result=o->cleanup_error;memset(o,0,sizeof *o);*error=result;return !result;

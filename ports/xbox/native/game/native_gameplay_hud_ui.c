@@ -1,5 +1,7 @@
 #include "native_gameplay_hud_ui.h"
 #include "native_gameplay_screen9.h"
+#include "native_gameplay_replay_ui.h"
+#include "native_sound_cancel_outcome.h"
 #include "native_gameplay_message_center.h"
 #include "native_gameplay_choice.h"
 #include "native_gameplay_owner.h"
@@ -71,6 +73,7 @@ int ssx3_gameplay_hud_ui_close(struct ssx3_gameplay_hud_ui *o)
  int screen_error=ssx3_gameplay_screen9_close_all(o->game);if(screen_error)return screen_error;
  screen_error=ssx3_gameplay_pause_abort(o->game);if(screen_error)return screen_error;
  screen_error=ssx3_gameplay_pda_close(o->game);if(screen_error)return screen_error;
+ if(!ssx3_ui_engine_retire_pending(e))return EBUSY;
  o->game->state_service.hud_closing=1;
  if(o->textures.lui.file||o->textures.lui.bytes)
   if(!ssx3_ui_assets_release_lui(&o->textures,e,p->files,*p->file_priority))return EIO;
@@ -87,8 +90,6 @@ int ssx3_gameplay_hud_ui_close(struct ssx3_gameplay_hud_ui *o)
  free(e);o->game->ui=NULL;o->game->state_service.hud_closing=0;o->game=NULL;return 0;
 }
 
-/* C7E00(2): selected screen9 domain and category-4 no-screen path.
- * Other contexts refuse at C4BE0 after the preceding Source stores. */
 int ssx3_gameplay_hud_select_state2_context(struct ssx3_native_gameplay_state *g,struct ssx3_ui_context **created)
 {
  if(!created)return EINVAL;*created=NULL;
@@ -103,7 +104,7 @@ int ssx3_gameplay_hud_select_state2_context(struct ssx3_native_gameplay_state *g
  e=ssx3_game_services_player_state_borrow(p->frontend->services,&characters,&data);
  if(e)return e;if(!data||!characters)return ENODATA;
  p->hud.screen_selection_flag=0;
- if(data->save_status)return ENOTSUP; /* C4BE0(17) */
+ if(data->save_status)return ssx3_gameplay_replay_ui_register(g,created);
  struct ssx3_game_mode_selection *selection=&p->game_mode.selection;
  if(selection->category==4){p->hud.screen_selection=2;return 0;}
  p->hud.screen_selection=0;
@@ -118,3 +119,12 @@ int ssx3_gameplay_hud_select_state2_context(struct ssx3_native_gameplay_state *g
 
 int ssx3_gameplay_hud_select_state2(struct ssx3_native_gameplay_state *g)
 {struct ssx3_ui_context *created=NULL;return ssx3_gameplay_hud_select_state2_context(g,&created);}
+
+int ssx3_gameplay_hud_retire_selected_context_continue(struct ssx3_native_gameplay_state *g,
+ struct ssx3_ui_context *context,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!g||!g->ui)return EINVAL;
+ if(!context){out->completed=1;return 0;}
+ if(ssx3_gameplay_replay_ui_is_context(context))return ssx3_gameplay_replay_ui_retire_continue(g,context,out);
+ return ssx3_gameplay_screen9_retire_context_continue(g,context,out);
+}

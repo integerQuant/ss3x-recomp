@@ -369,3 +369,10 @@ announcements and deferred cues. Native waits retain the interrupted action and
 voice-update stage instead of failing busy or repeating dispatch. The original
 announcement priority chain replaces an extra native cue case. [Gameplay speech](Gameplay%20speech.md)
 records the original behavior, ownership corrections and remaining qualification.
+
+UI allocation retirement now retains a context after an unconsumed destructor,
+blocks republication and keeps teardown attached to the actual owner. The normal
+constructor initializes native continuation metadata. [UI lifetime](UI%20lifetime.md)
+records the defect and retry/shutdown contract. [Replay UI](Replay%20UI.md) also
+restores the original saved-playback HUD variant, dispatches its concrete retirement,
+clears the weak HUD pointer and checks its actual owned popup-stack depth.

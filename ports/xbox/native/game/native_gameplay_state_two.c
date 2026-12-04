@@ -197,7 +197,7 @@ static int state_two_abort_continue(struct ssx3_native_gameplay_state *g,struct 
    int e=ssx3_script_course_cancel_channel_continue(g->state_two.script,0,&child);ssx3_runtime_cancel_join(c,&child);
    if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);}c->cursor=1;}
  if(c->cursor==1){if(g->state_two.hud_child){struct ssx3_sound_cancel_outcome child={0};
-   int e=ssx3_gameplay_screen9_retire_context_continue(g,g->state_two.hud_child,&child);ssx3_runtime_cancel_join(c,&child);
+   int e=ssx3_gameplay_hud_retire_selected_context_continue(g,g->state_two.hud_child,&child);ssx3_runtime_cancel_join(c,&child);
    if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);g->state_two.hud_child=NULL;}c->cursor=2;}
  if(c->cursor==2){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_player_manager_cancel_course_reset_continue(g->players,&child);
   ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);c->cursor=3;}

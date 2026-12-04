@@ -74,7 +74,8 @@ struct ssx3_ui_context {
  uint16_t state_flags;
  uint8_t retirement_phase,retirement_deactivate_pending,input_pending,input_controller,activation_pending;
  uint8_t retirement_notify_pending,retirement_parented,retirement_found;
- struct ssx3_ui_context *retirement_next;
+ struct ssx3_ui_context *retirement_next,*retiring_next;
+ unsigned retirement_owned,retirement_executing;
  uint8_t current_controller,controller_mask,pause_allowed_49;
  /* Original +44: distinct signed live equipment/profile category. */
  int8_t equipment_category;
