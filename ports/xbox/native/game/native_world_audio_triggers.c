@@ -321,6 +321,19 @@ int ssx3_world_audio_select_object(struct ssx3_world_audio_process *process,stru
  }
  atomic_store_explicit(&process->operation_active,0,memory_order_release);return error;
 }
+int ssx3_world_audio_forget_object(struct ssx3_world_audio_process *process,struct ssx3_grid_object *object)
+{
+ if(!process||!object)return EINVAL;
+ if(atomic_exchange_explicit(&process->operation_active,1,memory_order_acquire))return EBUSY;
+ struct ssx3_world_audio_triggers *o=process->published;if(o){int changed=0;
+  for(int32_t i=0;i<o->selected_count;){if(o->selected[i]!=object){++i;continue;}
+   ssx3_grid_object_property_release(object);--o->selected_count;changed=1;
+   memmove(&o->selected[i],&o->selected[i+1],(size_t)(o->selected_count-i)*sizeof o->selected[0]);}
+  if(o->current==object){release_current(o);changed=1;}if(o->previous==object){o->previous=NULL;changed=1;}
+  if(changed)o->matched=o->selection_cached=0;
+ }
+ atomic_store_explicit(&process->operation_active,0,memory_order_release);return 0;
+}
 int ssx3_world_audio_clear_selected(struct ssx3_world_audio_process *process)
 {
  if(!process)return EINVAL;

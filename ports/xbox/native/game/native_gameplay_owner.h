@@ -111,6 +111,7 @@ struct ssx3_native_gameplay_state {
  struct {unsigned stage,view,prior_three;int error;struct ssx3_native_sound_context *sound;struct ssx3_native_script_runtime *script;} simulation_frame;
  struct {unsigned stage;int error;} update_frame;
  struct {unsigned stage,old_flag,abort_stage;int error,abort_error;struct ssx3_sound_cancel_outcome retirement;struct ssx3_ui_context *retire_context;} ui_frame;
+ struct {unsigned stage,pending,retained,aborting;int error;struct ssx3_sound_cancel_outcome retirement;} hud_stop;
  struct {unsigned stage,view;int error;int32_t tick,elapsed;} stream_frame;
  struct {struct ssx3_ui_context *context,*retire_child;struct ssx3_native_sound_context *sound;unsigned stage,motor_cursor,stack_owned,sound_pending,sound_paused,abort_stage,reset_owned,sound_abort_stage;int32_t stack_depth;int error,sound_error,abort_error;struct ssx3_sound_cancel_outcome cancel,sound_cancel;} pause_frame;
  struct {struct ssx3_native_sound_context *sound;struct ssx3_player_manager *manager;unsigned stage;int error;struct ssx3_sound_cancel_outcome retirement;} message_sound;
@@ -146,7 +147,8 @@ struct ssx3_native_gameplay_state {
   uint8_t state_one_wait_gate,state_one_script_flag,state_one_ready; unsigned state_one_update_stage,state_one_retire_call,state_one_preamble,state_one_source_owner,state_one_abort_call,state_one_touched,state_one_abort_stage,state_one_play_pending,state_one_phase_owned;int state_one_update_error,state_one_abort_error;
   int32_t course_transition_target; /* native partial DFD50 continuation */} state_service;
  /* Native retry cursor after a real CAA30 operation partially fails. */
- uint32_t category_retirement_category;unsigned category_retirement_stage,section_release_pending;
+ uint32_t category_retirement_category;unsigned category_retirement_stage,category_retirement_kind,section_release_pending;
+ struct ssx3_sound_cancel_outcome category_retirement;
  uint8_t *section_release_state; /* owning course continuation, NULL for direct wrapper */
  struct ssx3_replay_restore_scope *replay_restore_scope;
  struct ssx3_native_actor_operation *replay_update_operation,*replay_draw_operation,*replay_frame_operation;
@@ -194,14 +196,18 @@ int ssx3_native_gameplay_open_actor_registry(struct ssx3_native_gameplay_state *
 struct ssx3_wscript_process;
 int ssx3_native_gameplay_bind_actor_script(struct ssx3_native_gameplay_state *,struct ssx3_wscript_process *);
 int ssx3_native_gameplay_close_actor_registry(struct ssx3_native_gameplay_state *);
+int ssx3_native_gameplay_close_actor_registry_continue(struct ssx3_native_gameplay_state *,struct ssx3_sound_cancel_outcome *);
 int ssx3_native_gameplay_retire_effect_actor_category(struct ssx3_native_gameplay_state *,unsigned);
+int ssx3_native_gameplay_retire_effect_actor_category_continue(struct ssx3_native_gameplay_state *,unsigned,struct ssx3_sound_cancel_outcome *);
 /* CAA10: invalidate the real PlayerManager FocusMan after section readiness. */
 int ssx3_native_gameplay_section_loaded(struct ssx3_native_gameplay_state *,uint32_t);
 int ssx3_native_gameplay_retire_category(struct ssx3_native_gameplay_state *,uint32_t);
+int ssx3_native_gameplay_retire_category_continue(struct ssx3_native_gameplay_state *,uint32_t,struct ssx3_sound_cancel_outcome *);
 /* E04CA: after 1A2EE0 accepts the real section-release request. */
 int ssx3_native_gameplay_release_section(struct ssx3_native_gameplay_state *,uint32_t,int *);
 /* E04E2 stores state7 between accepted section release and CAA30. */
 int ssx3_native_gameplay_release_course_section(struct ssx3_native_gameplay_state *,uint32_t,int *,uint8_t *);
+int ssx3_native_gameplay_release_course_section_continue(struct ssx3_native_gameplay_state *,uint32_t,int *,uint8_t *,struct ssx3_sound_cancel_outcome *);
 /* CCAB7 -> 6BE40 and CC7C5 -> 6BF20 on the process-global trigger owner. */
 int ssx3_native_gameplay_open_course_triggers(struct ssx3_native_gameplay_state *);
 int ssx3_native_gameplay_close_course_triggers(struct ssx3_native_gameplay_state *);

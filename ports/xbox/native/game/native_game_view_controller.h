@@ -9,8 +9,9 @@ struct ssx3_game_view_chase_controller;
 struct ssx3_game_view_replay_operation {
  struct ssx3_game_view_chase_controller *controller;
  struct ssx3_game_view_algorithm *created;
+ struct ssx3_game_view *restart_view;
  uint32_t tick,old_flags;int32_t selection,target,old_active,old_last;
- unsigned stage,clear,old_list_touched,cancel_running,cancelling;int error;struct ssx3_sound_cancel_outcome cancel;
+ unsigned stage,clear,old_list_touched,cancel_running,cancelling;uint8_t old_restart_flag;int error;struct ssx3_sound_cancel_outcome cancel;
 };
 struct ssx3_game_view_chase_controller {
  struct ssx3_game_view_algorithm_list *algorithms;

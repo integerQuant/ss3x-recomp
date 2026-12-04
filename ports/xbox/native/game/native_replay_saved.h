@@ -16,6 +16,7 @@ struct ssx3_native_replay_saved_restore {
 };
 int ssx3_native_replay_save_frame(struct ssx3_native_replay *,struct ssx3_native_gameplay_state *);
 int ssx3_native_replay_restore_saved(struct ssx3_native_replay_saved_restore *,struct ssx3_native_replay *,struct ssx3_native_gameplay_state *,struct ssx3_renderer *,struct ssx3_native_sound_context *,int *);
+int ssx3_native_replay_restore_saved_pending(const struct ssx3_native_replay_saved_restore *);
 int ssx3_native_replay_restore_saved_abort(struct ssx3_native_replay_saved_restore *,int *);
 int ssx3_native_replay_restoring_saved(const struct ssx3_native_replay *,const struct ssx3_replay_frame *);
 int ssx3_native_replay_restore_saved_abort_continue(struct ssx3_native_replay_saved_restore *,struct ssx3_sound_cancel_outcome *);

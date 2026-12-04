@@ -2,39 +2,36 @@
 
 Main owns gameplay and native Replay on `work/native-replay`.
 Read [AGENTS](../AGENTS.md), [workflow](active-workflow.md), [checklist](../knowledge/Work%20checklist.md) and [gameplay status](../knowledge/Gameplay%20status.md).
-One owner-authorized qualification run with screenshots is complete. New runs stop.
-Heavy source work may use up to two Terra 6.1 medium workers.
+Owner requests substantial native work before another game run.
 
-## Current boundary
+## Proven boundary
 
-Normal Single Event → Zoe → Snow Jam reaches continued racing: captured timer
-40 seconds, course 21%, speed 46 MPH, score 430 and second place. Pause opens.
-Geometry remains corrupt. Quit selection and frontend return were not established.
-Later Player input processing returns `ENOTSUP`; input-pass index 1 differs from
-frame diagnostic index 0. Attribute the exact child before choosing a repair.
-World retirement waits with parent `EAGAIN`, then consumes its owners on retry.
-Physical feedback, disconnect/reconnect, complete event and career remain open.
-## Integrated production work
+Normal Single Event → Zoe → Snow Jam reaches timer 40 seconds, course 21% and Pause.
+T7l closes that finite checkpoint. Geometry, complete event, career and confirmed
+frontend return remain open. Later NPC input returns `ENOTSUP`; exact child unknown.
+Input/AI/shutdown repairs are committed and production-compiled, runtime-unqualified.
+World's recorded `EAGAIN` completed on retry; no World repair is established.
 
-Snapshot preparation retains its actual partial image loan and claimed queue job
-through its own fence timeout, gates readiness and serializes abort. Retired frames
-preserve pending cleanup and actual shared-context failure causes.
-Roster teardown consumes completed typed failures, includes Mission loans/scopes,
-joins Players before destruction and continues after synchronous record errors.
-The input batch fixes missing-motor uncertainty, typed poll/output consumption,
-cleanup, bridge notification and detach/reconnect races. Combined build passed;
-continued racing now passes the previous MAIN input/presentation stop.
-[Controller input](../knowledge/Controller%20input.md), [graphics presentation](../knowledge/Graphics%20presentation.md) and [rider loading](../knowledge/Rider%20loading.md) retain variant limits.
+## Current production checkpoint
 
-## Next checkpoint
+E4a–E4c: [Pause and return](../knowledge/Pause%20and%20return.md) source milestone is integrated,
+reviewed by Main and two independent workers, and production-title compiled/linked.
+It connects caller-owned Replay begin/stop to choice/profile/Lodge/results/Replay-save
+and HUD continuations, with actual stream I/O receipts and checked cancellation.
+Native clone retirement joins exact Script/Sound/WorldAudio/Focus borrowers.
+Typed errors survive actor merge/sweep, Avalanche, category/section streaming and
+registry shutdown. Module abort joins retained course passes. Camera cancellation
+restores its actual prior restart flag; terminal UI failure cannot become a wait.
+Source stayed immutable during the combined optimized Debug build, audits off.
+No fixture or game execution followed this batch. Workers are finished.
 
-T7k: explicit AI marker absence and Original packet-before-dispatch are integrated
-and independently reviewed. T7k1 typed module/execution/input/Outer/title retirement
-errors and retained mutex destruction are integrated. Combined production build passed;
-no new run. Exact failed runtime child remains unattributed; no prefix runs.
-The optional input-gate producer and alternate CourseInput triggers remain unresolved;
-neither is yet attributed as this failure. Preserve their guards.
-World shader/material/constant/transform review found no proved geometry repair;
-next evidence requires live values or authentic raster behavior. Do not guess.
-Replay, row 47 and enclosing gameplay acceptance remain open. PR #1 receives milestone
-pushes; no merge requested. Preserve installed title, originals and saves.
+## Next boundary
+
+E4a–E4c remain partial until actual quit/frontend return, failure/cancel and reentry
+qualification. No new game run is currently planned; prepare that scope from the
+reviewed production checkpoint when authorized. No per-helper prefix checks.
+T7k/T7k1 retain precise Player diagnostics and need actual qualification.
+Replay-active Pause, optional input-gate allocation and alternate CourseInput
+triggers remain guarded. Geometry remains unattributed; full Replay, row47 and
+enclosing event/title acceptance remain open. Preserve all original inputs/saves.
+Commit substantial milestones; remote pushes authorized, no PR merge requested.

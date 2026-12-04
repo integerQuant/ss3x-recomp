@@ -28,7 +28,7 @@
 struct replay_save_context {
  struct ssx3_save_context_base base;
  struct ssx3_native_gameplay_state *game;
- unsigned construction,activation,visual_hidden,stack_owned,retirement,aborting,notice_stage,resume_attempted,waiting;
+ unsigned construction,activation,visual_hidden,stack_owned,retirement,aborting,notice_stage,resume_retained,waiting;
  struct ssx3_ui_menu *pending_menu;struct ssx3_ui_object *pending_selected,*pending_item;unsigned pending_action,pending_index,pending_window;
  int error,retire_error;struct ssx3_sound_cancel_outcome cancellation;
 };
@@ -227,9 +227,9 @@ static int save_deactivate_operation(struct ssx3_ui_context *u,int argument,int 
 {
  (void)argument;struct replay_save_context *s=(void *)u;struct ssx3_save_context_base *b=&s->base;*done=0;*error=0;s->waiting=0;
  if(s->error&&!s->cancellation.operation_error)s->cancellation.operation_error=s->error;
- if(s->aborting&&s->resume_attempted&&s->game->replay_restore_scope){struct ssx3_sound_cancel_outcome child={0};
-  int e=ssx3_replay_restore_scope_cancel_continue(s->game->replay_restore_scope,&child);save_retire_child(s,child.operation_error,child.cleanup_error);
-  if(!child.completed){s->waiting=!e||e==EBUSY||e==EAGAIN;if(s->waiting)return 1;return save_retire_wait(s,error,e,0);}}
+ if(s->aborting&&s->resume_retained){struct ssx3_sound_cancel_outcome child={0};
+  int e=ssx3_native_replay_timeline_begin_abort_continue(s->game->replay,s->game,s,&child);save_retire_child(s,child.operation_error,child.cleanup_error);
+  if(!child.completed)return save_retire_wait(s,error,e,0);s->resume_retained=0;}
  if(!s->retirement)s->retirement=1;
  if(s->retirement==1){if(b->replay_session){struct ssx3_native_save_retirement child={0};
    int e=ssx3_autoload_context_replay_capture_retire_continue(b,&child);save_retire_child(s,child.operation_error,child.cleanup_error);
@@ -248,8 +248,9 @@ static int save_deactivate_operation(struct ssx3_ui_context *u,int argument,int 
   s->notice_stage=0;s->pending_menu=NULL;s->pending_item=s->pending_selected=NULL;
   if(u->engine->pending_primary==u)u->engine->pending_primary=NULL;u->input_pending=0;s->retirement=4;
  }
- if(s->retirement==4){if(!s->aborting){s->resume_attempted=1;int e=ssx3_native_replay_timeline_begin(s->game->replay,s->game,NULL,0,0,7);
-   if(e){if((e==EBUSY||e==EAGAIN)&&s->game->replay->timeline&&!s->game->replay->timeline->error){s->waiting=1;return 1;}
+ if(s->retirement==4){if(!s->aborting){int e=ssx3_native_replay_timeline_begin_owned(s->game->replay,s->game,s,NULL,0,0,7);
+   s->resume_retained=ssx3_native_replay_timeline_begin_retained(s->game->replay,s->game,s);
+   if(e){if((e==EBUSY||e==EAGAIN)&&ssx3_native_replay_timeline_begin_pending(s->game->replay,s->game,s)){s->waiting=1;return 1;}
     if(!s->error)s->error=e;save_retire_child(s,e,0);*error=e;return 0;}}s->retirement=5;}
  *done=1;*error=s->cancellation.operation_error?s->cancellation.operation_error:s->cancellation.cleanup_error;return !*error;
 }

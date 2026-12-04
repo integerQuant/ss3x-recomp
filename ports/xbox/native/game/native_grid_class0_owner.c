@@ -70,8 +70,10 @@ static struct ssx3_grid_class4_controller *previous_controller(struct ssx3_grid_
 }
 static int retire_previous(struct ssx3_grid_class0_actor *a)
 {
- if(!a->previous)return 0;int e=ssx3_grid_actor_retire(a->previous);if(e)return e;
- a->previous=NULL;ssx3_scene_spatial_lifetime_release(a->previous_lifetime);a->previous_lifetime=NULL;return 0;
+ if(!a->previous)return 0;int done=0,e=ssx3_grid_actor_retire_continue(a->previous,&done);
+ if(!a->actor.retire_operation_error)a->actor.retire_operation_error=a->previous->retire_operation_error;if(!a->actor.retire_cleanup_error)a->actor.retire_cleanup_error=a->previous->retire_cleanup_error;
+ if(!done){a->actor.retire_pending=a->previous->retire_pending;return e?e:EBUSY;}
+ if(e&&!a->retire_error)a->retire_error=e;a->previous=NULL;ssx3_scene_spatial_lifetime_release(a->previous_lifetime);a->previous_lifetime=NULL;return e;
 }
 int ssx3_grid_class0_open(struct ssx3_grid_class0_actor **out,const struct ssx3_grid_script_actor_services *s,
  struct ssx3_grid_object *object,const struct ssx3_grid_class0_parameters *p)
@@ -300,13 +302,14 @@ int ssx3_grid_class0_root(struct ssx3_grid_class0_actor *a,const float **root)
 /* 1DCD60 / 1DC2C0 retirement: keep the actual owners on partial failure. */
 int ssx3_grid_class0_close(struct ssx3_grid_class0_actor **slot)
 {
- if(!slot||!*slot)return EINVAL;struct ssx3_grid_class0_actor *a=*slot;int admission=ssx3_grid_actor_retire_admit(&a->actor);if(admission)return admission;a->retiring=1;
+ if(!slot||!*slot)return EINVAL;struct ssx3_grid_class0_actor *a=*slot;a->actor.retire_pending=0;int admission=ssx3_grid_actor_retire_admit(&a->actor);if(admission)return admission;a->retiring=1;
  if(a->attachments)ssx3_grid_attachment_close_extra(a->attachments);
- int e=retire_previous(a);if(e)return e;
- if(a->pending_controller){e=ssx3_grid_class4_controller_close(&a->pending_controller);if(e)return e;}
+ int e=retire_previous(a);if(e&&a->previous)return e;
+ if(a->pending_controller){if(!a->actor.retire_operation_error)a->actor.retire_operation_error=a->pending_controller->retire_operation_error;if(!a->actor.retire_cleanup_error)a->actor.retire_cleanup_error=a->pending_controller->retire_cleanup_error;e=ssx3_grid_class4_controller_close(&a->pending_controller);if(e){a->actor.retire_pending=a->pending_controller->retire_pending;if(!a->actor.retire_operation_error)a->actor.retire_operation_error=a->pending_controller->retire_operation_error;if(!a->actor.retire_cleanup_error)a->actor.retire_cleanup_error=a->pending_controller->retire_cleanup_error;return e;}}
  if(a->attachments){
   if(a->attachments->controller){if(!a->spatial_restored){e=ssx3_grid_controller_restore(&a->actor,a->attachments->controller);if(e)return e;a->spatial_restored=1;}
-   e=ssx3_grid_class4_controller_close(&a->attachments->controller);if(e)return e;}
+   if(!a->actor.retire_operation_error)a->actor.retire_operation_error=a->attachments->controller->retire_operation_error;if(!a->actor.retire_cleanup_error)a->actor.retire_cleanup_error=a->attachments->controller->retire_cleanup_error;
+   e=ssx3_grid_class4_controller_close(&a->attachments->controller);if(e){a->actor.retire_pending=a->attachments->controller->retire_pending;if(!a->actor.retire_operation_error)a->actor.retire_operation_error=a->attachments->controller->retire_operation_error;if(!a->actor.retire_cleanup_error)a->actor.retire_cleanup_error=a->attachments->controller->retire_cleanup_error;return e;}}
   ssx3_grid_particle_close(a->attachments);
   while(a->attachments->splines){struct ssx3_grid_spline_instance *cur=a->attachments->splines,*next=cur->next;
    e=ssx3_grid_spline_instance_close(&cur);if(e)return e;a->attachments->splines=next;}
@@ -314,7 +317,7 @@ int ssx3_grid_class0_close(struct ssx3_grid_class0_actor **slot)
  }
  ssx3_grid_actor_process_detach(&a->actor);ssx3_grid_actor_destroy_binding(&a->actor);
  struct ssx3_grid_object *object=a->object;a->object=NULL;ssx3_grid_object_query_release(object);
- *slot=NULL;ssx3_scene_spatial_lifetime_release(&a->lifetime);return 0;
+ int error=a->retire_error;*slot=NULL;ssx3_scene_spatial_lifetime_release(&a->lifetime);return error;
 }
 /* 1E37D0: actual Script exit may retain the actor; terminal modes create
  * the real class-6/class-19 owner after retirement. */

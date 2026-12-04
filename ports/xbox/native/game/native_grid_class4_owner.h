@@ -14,7 +14,7 @@ struct ssx3_grid_class4_actor {
  const struct ssx3_native_game_process_context *process;struct ssx3_wscript_process *script;
  const struct ssx3_render_world *render;
  struct ssx3_grid_class4_attachments *attachments;
- struct ssx3_grid_class4_controller *pending_controller;int controller_error,update_failure;
+ struct ssx3_grid_class4_controller *pending_controller,*retire_restored_controller;int controller_error,update_failure;
  struct ssx3_grid_class4_motion *motions;float (*part_world)[16];
  float (*part_velocity)[8];size_t part_count;
  float position_28,position_2c,previous_30,previous_34;

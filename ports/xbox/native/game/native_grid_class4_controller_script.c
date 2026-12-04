@@ -104,8 +104,8 @@ static int attach_controller(const struct ssx3_grid_script_actor_services *s,
  int e=(roller?ssx3_grid_controller_open_roller(&a->pending_controller,s,actor,roller,contact,impact):snapshot?ssx3_grid_controller_open_snapshot(&a->pending_controller,s,actor):position?ssx3_grid_controller_open_position(&a->pending_controller,s,actor,target,part,position):p1?ssx3_grid_controller_open_path1(&a->pending_controller,s,actor,p1):custom?ssx3_grid_controller_open_custom(&a->pending_controller,s,actor,custom):ssx3_grid_class4_controller_open(&a->pending_controller,s,a,p));
  if(e){a->controller_error=e;return e;}
  if(a->attachments&&a->attachments->controller){
-  e=ssx3_grid_class4_controller_before_retire(a);if(e){a->controller_error=e;return e;}
-  e=ssx3_grid_class4_controller_close(&a->attachments->controller);if(e){a->controller_error=e;return e;}
+  e=ssx3_grid_class4_controller_before_retire(a);if(e){a->controller_error=e;return e;}a->retire_restored_controller=a->attachments->controller;
+  e=ssx3_grid_class4_controller_close(&a->attachments->controller);if(e){a->controller_error=e;return e;}a->retire_restored_controller=NULL;
  }
  if(!a->attachments){a->attachments=calloc(1,sizeof *a->attachments);if(!a->attachments){a->controller_error=ENOMEM;return ENOMEM;}}
  a->attachments->controller=a->pending_controller;a->pending_controller=NULL;

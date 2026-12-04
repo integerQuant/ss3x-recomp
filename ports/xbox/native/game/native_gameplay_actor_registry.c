@@ -59,23 +59,29 @@ int ssx3_native_gameplay_bind_actor_script(struct ssx3_native_gameplay_state *g,
  if(e){o->services=(struct ssx3_grid_script_actor_services){0};
   int release=ssx3_wscript_actor_release(script);if(!release)o->script_loan=NULL;}return e;
 }
-int ssx3_native_gameplay_close_actor_registry(struct ssx3_native_gameplay_state *g)
+int ssx3_native_gameplay_close_actor_registry_continue(struct ssx3_native_gameplay_state *g,struct ssx3_sound_cancel_outcome *out)
 {
- if(g&&(g->simulation_frame.stage||g->stream_frame.stage))return EBUSY;
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};
  if(!g||!g->constructed)return EINVAL;
+ struct ssx3_gameplay_actor_registry *o=g->actor_registry;if(o)*out=o->retirement;
+ if(g->simulation_frame.stage||g->stream_frame.stage)return EBUSY;
  if(g->players&&(g->players->mission_construct.stage||g->players->frame.active))return EBUSY;
  if((g->state_two.active||g->state_three.stage||g->state_three_update.stage||g->state_service.state_four_stage)||g->category_retirement_stage||g->section_release_pending)return EBUSY;
- struct ssx3_gameplay_actor_registry *o=g->actor_registry;if(!o)return 0;
+ if(!o){out->completed=1;return 0;}
  if(o->changes.focus&&o->changes.focus->snapshot_active)return EBUSY;
  if(o->script_loan&&(o->script_loan->paired_scope_borrowers||o->script_loan->object_stop_borrowers||
     ssx3_wscript_continuation_busy(o->script_loan)))return EBUSY;
  if(o->actors_open){
-  int e=ssx3_grid_actor_process_retire_owned(&o->actors);
-  if(!ssx3_grid_actor_process_owned_retired(&o->actors))return e?e:EBUSY;if(e&&!o->retirement_error)o->retirement_error=e;
+  struct ssx3_sound_cancel_outcome child={0};int e=ssx3_grid_actor_process_retire_owned_continue(&o->actors,&child);
+  if(child.operation_error&&!o->retirement.operation_error)o->retirement.operation_error=child.operation_error;
+  if(child.cleanup_error&&!o->retirement.cleanup_error)o->retirement.cleanup_error=child.cleanup_error;
+  *out=o->retirement;if(!child.completed){out->pending=child.pending&&!out->operation_error&&!out->cleanup_error;return e?e:EBUSY;}
+  if(e&&!o->retirement.operation_error&&!o->retirement.cleanup_error)o->retirement.cleanup_error=e;*out=o->retirement;
   /* A real retirement callback may have registered new actors. Preserve the
    * service binding until the entire process can actually close. */
   for(unsigned i=0;i<9;i++){const struct ssx3_grid_actor_bucket *b=&o->actors.buckets[i];
-   if(b->active.first||b->pending.first||b->retiring||b->merge_active||b->merge_running)return EBUSY;}
+   if(b->active.first||b->pending.first||b->retiring||b->merge_active||b->merge_running||b->merge_owner||b->retirement_kind||b->cursors)return EBUSY;}
+  if(o->actors.danger_frame_borrowers||o->actors.retirement_owned_active||(o->actors.registry&&o->actors.registry->traversals))return EBUSY;
   for(unsigned i=0;i<23;i++)if(o->actors.class_count[i])return EBUSY;
  }
  /* Actual actors and controllers can still call the retained WScript
@@ -90,24 +96,23 @@ int ssx3_native_gameplay_close_actor_registry(struct ssx3_native_gameplay_state 
  if(o->script_loan){int e=ssx3_wscript_actor_release(o->script_loan);if(e)return e;o->script_loan=NULL;}
  if(o->queue_bound){ssx3_grid_actor_change_close(&o->changes);o->queue_bound=0;}
  --o->manager->actor_registry_borrowers;
- --o->world->actor_registry_borrowers;int first=o->retirement_error;free(o);g->actor_registry=NULL;return first;
+ --o->world->actor_registry_borrowers;*out=o->retirement;out->completed=1;free(o);g->actor_registry=NULL;return out->cleanup_error;
 }
+
+int ssx3_native_gameplay_close_actor_registry(struct ssx3_native_gameplay_state *g)
+{struct ssx3_sound_cancel_outcome out={0};int e=ssx3_native_gameplay_close_actor_registry_continue(g,&out);return out.completed&&out.operation_error?out.operation_error:e;}
 
 /* CAA59..CAA86: the 37DD34 removal precedes the real deferred bucket
  * merge and the two category retirements. The other CAA30 owners remain
  * separate, so this is the effect/actor component of that operation. */
-int ssx3_native_gameplay_retire_effect_actor_category(struct ssx3_native_gameplay_state *g,unsigned category)
+static int retire_category(struct ssx3_native_gameplay_state *,uint32_t,unsigned,struct ssx3_sound_cancel_outcome *);
+int ssx3_native_gameplay_retire_effect_actor_category_continue(struct ssx3_native_gameplay_state *g,unsigned category,struct ssx3_sound_cancel_outcome *out)
 {
- if(!g||!g->constructed||!g->actor_registry||!g->effect_groups||category>255)return EINVAL;
- if(g->actor_registry->changes.focus&&g->actor_registry->changes.focus->snapshot_active)return EBUSY;
- if(ssx3_wscript_continuation_busy(g->actor_registry->script_loan))return EBUSY;
- int e=g->crowd2d?ssx3_grid_crowd2d_remove_category(g->crowd2d,(uint8_t)category):0;if(e)return e;
- e=g->crowd3d?ssx3_grid_crowd3d_remove_category(g->crowd3d,(uint8_t)category):0;if(e)return e;
- e=ssx3_grid_effect_groups_remove_category(g->effect_groups,(uint8_t)category);if(e)return e;
- e=ssx3_game_effect_bucket_merge(&g->process->effect_buckets,1);if(e)return e;
- e=ssx3_grid_actor_process_retire_category(&g->actor_registry->actors,1,category);if(e)return e;
- return ssx3_grid_actor_process_retire_category(&g->actor_registry->actors,8,category);
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!g)return EINVAL;
+ if(g->section_release_pending)return EBUSY;return retire_category(g,category,2,out);
 }
+int ssx3_native_gameplay_retire_effect_actor_category(struct ssx3_native_gameplay_state *g,unsigned category)
+{struct ssx3_sound_cancel_outcome out={0};int e=ssx3_native_gameplay_retire_effect_actor_category_continue(g,category,&out);return out.completed&&out.operation_error?out.operation_error:e;}
 
 /* CAA30: each successful stage is retained across native errors; retry does
  * not repeat a preceding Source side effect or discard live loans. */
@@ -121,52 +126,64 @@ int ssx3_native_gameplay_section_loaded(struct ssx3_native_gameplay_state *g,uin
  if(g->players&&g->players->focus){if(g->players->focus->snapshot_active)return EBUSY;g->players->focus->current=-1;}
  return 0;
 }
-static int retire_category(struct ssx3_native_gameplay_state *g,uint32_t category)
+static void category_join(struct ssx3_native_gameplay_state *g,const struct ssx3_sound_cancel_outcome *child)
+{
+ if(child->operation_error&&!g->category_retirement.operation_error)g->category_retirement.operation_error=child->operation_error;
+ if(child->cleanup_error&&!g->category_retirement.cleanup_error)g->category_retirement.cleanup_error=child->cleanup_error;
+}
+static int retire_category(struct ssx3_native_gameplay_state *g,uint32_t category,unsigned kind,struct ssx3_sound_cancel_outcome *out)
 {
  if(!g||!g->constructed||!g->process||!g->world||!g->actor_registry||!g->effect_groups||!g->actor_registry->script_loan)return EINVAL;
+ if((g->category_retirement_stage||g->section_release_pending)&&g->category_retirement_category!=category)return EBUSY;
+ if(g->category_retirement_stage&&g->category_retirement_kind!=kind)return EBUSY;
+ if(g->category_retirement_stage)*out=g->category_retirement;
  if(g->actor_registry->changes.focus&&g->actor_registry->changes.focus->snapshot_active)return EBUSY;
  struct ssx3_wscript_process *script=g->actor_registry->script_loan;
- if(!script->map_process||script->map_process!=&g->world->maps||!script->map_process->parent)return EINVAL;
- if(category>=50||category>=script->map_process->parent->metadata.count)return ERANGE;
+ if(kind==1){if(!script->map_process||script->map_process!=&g->world->maps||!script->map_process->parent)return EINVAL;
+  if(category>=50||category>=script->map_process->parent->metadata.count)return ERANGE;}
+ else if(category>255)return ERANGE;
  if(ssx3_wscript_continuation_busy(script))return EBUSY;
- if((g->category_retirement_stage||g->section_release_pending)&&g->category_retirement_category!=category)return EBUSY;
- if(!g->category_retirement_stage){g->category_retirement_category=category;g->category_retirement_stage=1;}
- int e=0;
- while(g->category_retirement_stage){
+ if(!g->category_retirement_stage){g->category_retirement_category=category;g->category_retirement_kind=kind;
+  g->category_retirement_stage=kind==2?2:1;g->category_retirement=(struct ssx3_sound_cancel_outcome){0};}
+ while(g->category_retirement_stage){int e=0;struct ssx3_sound_cancel_outcome child={0};
   switch(g->category_retirement_stage){
   case 1:e=ssx3_grid_hidden_paths_retire_category(g->process->hidden_paths,category);break;
   case 2:e=g->crowd2d?ssx3_grid_crowd2d_remove_category(g->crowd2d,(uint8_t)category):0;break;
   case 3:e=g->crowd3d?ssx3_grid_crowd3d_remove_category(g->crowd3d,(uint8_t)category):0;break;
   case 4:e=ssx3_grid_effect_groups_remove_category(g->effect_groups,(uint8_t)category);break;
-  case 5:e=ssx3_game_effect_bucket_merge(&g->process->effect_buckets,1);break;
-  case 6:e=ssx3_grid_actor_process_retire_category(&g->actor_registry->actors,1,category);break;
-  case 7:e=ssx3_grid_actor_process_retire_category(&g->actor_registry->actors,8,category);break;
+  case 5:case 6:case 7:
+   e=g->category_retirement_stage==5?ssx3_game_effect_bucket_merge_continue(&g->process->effect_buckets,1,&child):
+    ssx3_grid_actor_process_retire_category_continue(&g->actor_registry->actors,g->category_retirement_stage==6?1:8,category,&child);
+   category_join(g,&child);*out=g->category_retirement;
+   if(!child.completed){out->pending=child.pending&&!out->operation_error&&!out->cleanup_error;return e?e:EBUSY;}
+   if(e&&!child.operation_error&&!child.cleanup_error&&!g->category_retirement.cleanup_error)g->category_retirement.cleanup_error=e;
+   ++g->category_retirement_stage;continue;
   case 8:
-   if(g->players&&g->actor_registry->queue_bound){
-    ssx3_grid_actor_change_remove_category(&g->actor_registry->changes,category);
-    ssx3_grid_actor_change_remove_category(&g->actor_registry->changes,0x80);
-   }break;
+   if(kind==2)goto complete;
+   if(g->players&&g->actor_registry->queue_bound){ssx3_grid_actor_change_remove_category(&g->actor_registry->changes,category);
+    ssx3_grid_actor_change_remove_category(&g->actor_registry->changes,0x80);}break;
   case 9:e=ssx3_wscript_retire_category(g->actor_registry->script_loan,category);break;
-  /* The caller which accepted section release owns the native continuation
-   * and acknowledges completion after this chain returns. */
-  default:g->category_retirement_stage=0;return 0;
+  default:goto complete;
   }
-  if(e)return e;++g->category_retirement_stage;
+  if(e){if(e!=EBUSY&&e!=EAGAIN&&!g->category_retirement.cleanup_error)g->category_retirement.cleanup_error=e;
+   *out=g->category_retirement;return e;}
+  ++g->category_retirement_stage;
  }
- return 0;
+complete:
+ *out=g->category_retirement;out->completed=1;g->category_retirement_stage=g->category_retirement_kind=0;
+ g->category_retirement=(struct ssx3_sound_cancel_outcome){0};return out->cleanup_error;
+}
+int ssx3_native_gameplay_retire_category_continue(struct ssx3_native_gameplay_state *g,uint32_t category,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!g)return EINVAL;
+ if(g->section_release_pending)return EBUSY;return retire_category(g,category,1,out);
 }
 int ssx3_native_gameplay_retire_category(struct ssx3_native_gameplay_state *g,uint32_t category)
-{
- if(!g)return EINVAL;
- /* A yielded section caller owns the accepted CAA30 continuation. Original
-  * Source execution is synchronous; native errors must not permit a second
-  * caller to consume that continuation and lose its acknowledgement. */
- if(g->section_release_pending)return EBUSY;
- return retire_category(g,category);
-}
-static int release_section(struct ssx3_native_gameplay_state *g,uint32_t category,int *accepted,uint8_t *course_state)
+{struct ssx3_sound_cancel_outcome out={0};int e=ssx3_native_gameplay_retire_category_continue(g,category,&out);return out.completed&&out.operation_error?out.operation_error:e;}
+static int release_section(struct ssx3_native_gameplay_state *g,uint32_t category,int *accepted,uint8_t *course_state,struct ssx3_sound_cancel_outcome *out)
 {
  if(!g||!g->world||!accepted||!g->constructed||!g->process||!g->actor_registry||!g->effect_groups||!g->actor_registry->script_loan)return EINVAL;
+ *accepted=0;
  if(g->actor_registry->changes.focus&&g->actor_registry->changes.focus->snapshot_active)return EBUSY;
  struct ssx3_wscript_process *script=g->actor_registry->script_loan;
  if(!script->map_process||script->map_process!=&g->world->maps||!script->map_process->parent)return EINVAL;
@@ -177,16 +194,17 @@ static int release_section(struct ssx3_native_gameplay_state *g,uint32_t categor
   *accepted=1;
  }else{
   if(g->category_retirement_stage)return EBUSY;
-  int e=ssx3_grid_sections_release(&g->world->parent.grid.sections,category,accepted);if(e||!*accepted)return e;
+  int e=ssx3_grid_sections_release(&g->world->parent.grid.sections,category,accepted);if(e||!*accepted){out->completed=!*accepted;return e;}
   g->category_retirement_category=category;g->section_release_pending=1;g->section_release_state=course_state;
-  /* E04E2 precedes the CAA30 call. This is the caller's real descriptor. */
   if(course_state)*course_state=7;
  }
- int e=retire_category(g,category);
- if(!e){g->section_release_pending=0;g->section_release_state=NULL;}
+ int e=retire_category(g,category,1,out);
+ if(out->completed){g->section_release_pending=0;g->section_release_state=NULL;}
  return e;
 }
 int ssx3_native_gameplay_release_section(struct ssx3_native_gameplay_state *g,uint32_t category,int *accepted)
-{return release_section(g,category,accepted,NULL);}
+{struct ssx3_sound_cancel_outcome out={0};int e=release_section(g,category,accepted,NULL,&out);return out.completed&&out.operation_error?out.operation_error:e;}
+int ssx3_native_gameplay_release_course_section_continue(struct ssx3_native_gameplay_state *g,uint32_t category,int *accepted,uint8_t *state,struct ssx3_sound_cancel_outcome *out)
+{if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!state)return EINVAL;return release_section(g,category,accepted,state,out);}
 int ssx3_native_gameplay_release_course_section(struct ssx3_native_gameplay_state *g,uint32_t category,int *accepted,uint8_t *state)
-{if(!state)return EINVAL;return release_section(g,category,accepted,state);}
+{struct ssx3_sound_cancel_outcome out={0};int e=ssx3_native_gameplay_release_course_section_continue(g,category,accepted,state,&out);return out.completed&&out.operation_error?out.operation_error:e;}

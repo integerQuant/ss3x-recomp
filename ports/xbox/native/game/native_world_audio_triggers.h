@@ -84,6 +84,7 @@ int ssx3_world_audio_property_submit(struct ssx3_world_audio_process *,struct ss
 int ssx3_world_audio_select_object(struct ssx3_world_audio_process *,struct ssx3_grid_object *);
 /* 11E460: resolve real object selection and collision event under the owner loan. */
 int ssx3_world_audio_collision_resolve(struct ssx3_world_audio_process *,struct ssx3_native_sound_process *,const struct ssx3_player_reset_services *,struct ssx3_grid_object *,int32_t,struct ssx3_game_random *,int32_t *,int32_t *,int *);
+int ssx3_world_audio_forget_object(struct ssx3_world_audio_process *,struct ssx3_grid_object *);
 int ssx3_world_audio_clear_selected(struct ssx3_world_audio_process *);
 int ssx3_world_audio_property_borrows(struct ssx3_world_audio_process *,struct ssx3_native_sound_process *,const struct ssx3_grid_property_caches *,size_t *);
 int ssx3_world_audio_triggers_close(struct ssx3_world_audio_process *process);

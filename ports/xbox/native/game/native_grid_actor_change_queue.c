@@ -30,6 +30,17 @@ int ssx3_grid_actor_change_enqueue(struct ssx3_grid_actor_change_queue *q,struct
  flags=q->focus->enabled?(flags&~0x200u):(flags|0x200u);
  set_flags(o,flags);q->objects[q->focus->state++]=o;return 0;
 }
+int ssx3_grid_actor_change_remove_object(struct ssx3_grid_actor_change_queue *q,struct ssx3_grid_object *object)
+{
+ if(!q||!q->focus||!object)return EINVAL;
+ if(q->focus->snapshot_active||q->focus->frame.stage)return EBUSY;
+ if(q->focus->state>q->capacity||(q->focus->state&&!q->objects))return ENODATA;
+ size_t matches=0;for(size_t i=0;i<q->focus->state;i++){if(!q->objects[i])return ENODATA;if(q->objects[i]==object)++matches;}
+ if(object->query_readers<matches)return EINVAL;
+ if(!matches)return 0;size_t n=0;
+ for(size_t i=0;i<q->focus->state;i++)if(q->objects[i]==object)ssx3_grid_object_query_release(object);else q->objects[n++]=q->objects[i];
+ q->focus->state=(uint32_t)n;q->focus->current=-1;return 0;
+}
 void ssx3_grid_actor_change_remove_category(struct ssx3_grid_actor_change_queue *q,uint32_t category)
 {
  if(!q||!q->focus)return;

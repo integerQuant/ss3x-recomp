@@ -18,7 +18,7 @@ struct ssx3_avalanche_active_instance {
  struct ssx3_avalanche_sound *sound;struct ssx3_native_sound_context *sound_context;struct ssx3_danger_manager *danger;
  struct ssx3_native_gameplay_state *game;
  const struct ssx3_render_world *render;float elapsed;size_t frame_cursor,threshold_cursor;
- int retire_error;
+ int retire_error,retire_operation_error,retire_cleanup_error;
  uint8_t sound_counted,danger_counted,retire_started,frame_active,frame_retire_node,owner_loans;
 };
 /* Actual 135A10 inputs, from the process-lifetime 64-node Avalanche pool.
@@ -29,7 +29,7 @@ struct ssx3_avalanche_node {
  struct ssx3_game_derived_particle effect; /* static embedded 1CAD00 */
  float position[4],matrix[16],scale;int32_t sample_index;uint8_t reset_pending,derived_color_active,seek_restore;
  float sound_position[4],sound_color[4],sound_matrix[16],sound_gain;struct ssx3_avalanche_node *next_active;
- int retire_error;
+ int retire_error,retire_operation_error,retire_cleanup_error;unsigned retire_pending;
 };
 struct ssx3_avalanche_node_definition {
  struct ssx3_avalanche_node_definition *next;
@@ -96,6 +96,8 @@ int ssx3_avalanche_script_particle(struct ssx3_wscript_process *,const struct ss
 struct ssx3_native_gameplay_state;struct ssx3_native_sound_context;
 int ssx3_avalanche_start_live(struct ssx3_avalanche_owner *,uint32_t,struct ssx3_native_gameplay_state *,struct ssx3_render_world *,struct ssx3_native_sound_context *,struct ssx3_avalanche_sound *,int32_t *);
 int ssx3_avalanche_retire_instance(struct ssx3_avalanche_owner *,size_t);
+struct ssx3_sound_cancel_outcome;
+int ssx3_avalanche_retire_instance_outcome(struct ssx3_avalanche_owner *,size_t,struct ssx3_sound_cancel_outcome *);
 int ssx3_avalanche_retire_instance_continue(struct ssx3_avalanche_owner *,size_t,int *);
 int ssx3_avalanche_instance_frame(struct ssx3_avalanche_owner *,size_t);
 int ssx3_avalanche_node_pose_at(struct ssx3_avalanche_active_instance *,struct ssx3_avalanche_node *,float,int,int,int *);

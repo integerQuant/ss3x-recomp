@@ -449,3 +449,42 @@ Input-owner close also retains failed mutex destruction; completed MAIN lifecycl
 work stays consumed across Source wait failure. Outer/title retain its real error.
 Legacy aggregate callers remain supported. Source-reviewed and compiled; runtime qualification
 of failure/cancel/reuse variants remains open.
+
+## Pause and return
+
+Unused Pause rows previously changed visibility without disabling selection. The
+Original applies both operations; native configuration now follows that contract.
+The additional authored Pause variant and unread-mail pulse use their real command
+table and live profile result flags. The observed hat input does not establish
+which defect affected that run.
+
+The Original profile constructor cumulatively shifts an already numeric controller
+slot, mapping the four slots to only two outputs. The authorized correction uses
+the actual slot to select the rider. Save-before-quit retains its real initiating
+slot across deferred callbacks, where the UI's temporary controller field is absent.
+
+Replay stop and begin previously lacked distinct caller identity and exact wait
+receipts. UI actions could fail on an actual child wait or cancel another retained
+timeline. [Pause and return](Pause%20and%20return.md) owns the new caller-bound
+continuations, checked cancellation, HUD ready receipt and dependency work.
+Source reviewed and production-title compiled; no runtime closure is claimed.
+
+Native cloned objects copy their source actor pointer and acquire real reader
+loans. Sound positions and WorldAudio collision selection could keep those loans
+while controller destruction waited for them, with ordinary updates suspended.
+Retirement now joins the exact Sound records and failed Script requests, removes
+only the retiring object's audio selection/cache references and clears its copied
+actor pointer before releasing the retained allocation. Unrelated live selections
+keep their order and state. This corrects a native lifetime cycle; it does not
+fabricate a completed sound or discard a live reader.
+Focus also releases only the retiring clone's queued references before destruction,
+instead of waiting for the later category-wide removal stage.
+
+Actor retirement previously returned only one error through several callers.
+Operation and cleanup errors now remain separate through actor sweeps, Avalanche,
+effect buckets, category/section release and registry shutdown. Completed children
+advance their caller even when carrying errors; cancellation retains unfinished
+children. Menu callback failure is terminal even if its input receipt remains
+held for cancellation. Camera restart cancellation also restores the prior view
+flag if the operation failed after changing it. Source reviewed and production
+title compiled; runtime qualification remains open.

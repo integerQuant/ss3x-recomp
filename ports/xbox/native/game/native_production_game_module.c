@@ -247,7 +247,7 @@ static int update_frame_abort(struct production_module *m,struct ssx3_sound_canc
   module_frame_abort_child(m,&child);if(!child.completed)return module_frame_abort_wait(m,out,e);}
  {struct ssx3_sound_cancel_outcome child={0};e=ssx3_gameplay_message_center_abort_continue(g,&child);
   module_frame_abort_child(m,&child);if(!child.completed)return module_frame_abort_wait(m,out,e);}
- if(g->stream_frame.stage||g->stream_frame.error){struct ssx3_sound_cancel_outcome child={0};e=ssx3_gameplay_stream_frame_abort_continue(g,&child);
+ if(g->stream_frame.stage||g->stream_frame.error||(g->course&&(g->course->requests.active_pass||g->course->requests.budget_pending||g->course->requests.release_pending||g->course->requests.retirement.operation_error||g->course->requests.retirement.cleanup_error))){struct ssx3_sound_cancel_outcome child={0};e=ssx3_gameplay_stream_frame_abort_continue(g,&child);
   module_frame_abort_child(m,&child);if(!child.completed)return module_frame_abort_wait(m,out,e);}
  g->update_frame.stage=0;g->update_frame.error=0;out->completed=1;
  out->operation_error=m->frame_abort_operation_error;out->cleanup_error=m->frame_abort_cleanup_error;

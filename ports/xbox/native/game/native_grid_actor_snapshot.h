@@ -23,7 +23,7 @@ struct ssx3_grid_actor_snapshot_restore {
  struct ssx3_grid_hidden_paths *partial_hidden_paths;
  struct ssx3_player_rail *partial_rail;
  int32_t count,restored;
- unsigned bucket,stage;
+ unsigned bucket,stage,flush_pending,flush_handed_off;
  int error;struct ssx3_sound_cancel_outcome cancel;unsigned cancel_running;
 };
 int ssx3_grid_actor_snapshot_bucket8_write(struct ssx3_grid_actor_process *,struct ssx3_replay_frame *,uint32_t *);

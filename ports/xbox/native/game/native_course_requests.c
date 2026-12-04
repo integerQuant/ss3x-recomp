@@ -218,11 +218,15 @@ static int update_sky(struct ssx3_course_requests *r,uint8_t n)
 }
 static int finish_release(struct ssx3_course_requests *r)
 {
- uint8_t n=r->scan;int accepted=0;
- int e=ssx3_native_gameplay_release_course_section(r->game,
-  (uint32_t)r->course->section_by_name[n],&accepted,&r->state[n]);
- if(e){if(accepted)r->release_pending=1;return e;}
- r->release_pending=0;return 0;
+ uint8_t n=r->scan;int accepted=0;struct ssx3_sound_cancel_outcome child={0};
+ int e=ssx3_native_gameplay_release_course_section_continue(r->game,
+  (uint32_t)r->course->section_by_name[n],&accepted,&r->state[n],&child);
+ if(child.operation_error&&!r->retirement.operation_error)r->retirement.operation_error=child.operation_error;
+ if(child.cleanup_error&&!r->retirement.cleanup_error)r->retirement.cleanup_error=child.cleanup_error;
+ r->release_pending=(r->release_pending||accepted)&&!child.completed;
+ r->retirement.pending=child.pending&&!r->retirement.operation_error&&!r->retirement.cleanup_error;
+ if(e&&!child.pending&&!child.operation_error&&!child.cleanup_error&&!r->retirement.operation_error)r->retirement.operation_error=e;
+ return r->retirement.operation_error?r->retirement.operation_error:r->retirement.cleanup_error?r->retirement.cleanup_error:e;
 }
 static int finish_loaded(struct ssx3_course_requests *r)
 {
@@ -234,6 +238,7 @@ static int finish_loaded(struct ssx3_course_requests *r)
 int ssx3_course_requests_tick(struct ssx3_course_requests *r)
 {
  if(!r||!r->game||!r->course)return EINVAL;
+ if(r->retirement.operation_error||r->retirement.cleanup_error)return r->retirement.operation_error?r->retirement.operation_error:r->retirement.cleanup_error;
  if(r->select_phase)return EBUSY;
  struct ssx3_grid_sections *s=sections(r);
  if(r->budget_pending==1)goto transition;
@@ -385,9 +390,10 @@ int ssx3_course_requests_cancel_selection_continue(struct ssx3_course_requests *
 int ssx3_course_requests_cancel_pass_continue(struct ssx3_course_requests *r,struct ssx3_sound_cancel_outcome *out)
 {
  if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!r||!r->game||!r->course)return EINVAL;
+ *out=r->retirement;out->pending=0;
  if(!r->game->module_stop_active||r->select_phase||r->transition_phase||r->game->state_service.course_transition_stage||r->game->state_service.course_entry_stage||r->game->state_service.course_caller_stage)return EBUSY;
- if(r->release_pending){int e=finish_release(r);if(e)return e;}
+ if(r->release_pending){int e=finish_release(r);*out=r->retirement;if(r->release_pending)return e?e:EBUSY;}
  r->completion_stage=r->completion_active=r->producer_pending=r->sky_call_state=0;
  r->active_pass=r->budget_pending=0;r->scan=r->previous=NIL;
- out->completed=1;return 0;
+ *out=r->retirement;out->completed=1;out->pending=0;r->retirement=(struct ssx3_sound_cancel_outcome){0};return out->cleanup_error;
 }

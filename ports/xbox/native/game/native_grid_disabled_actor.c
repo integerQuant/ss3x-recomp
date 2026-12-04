@@ -79,8 +79,8 @@ int ssx3_grid_disabled_actor_replay_open(struct ssx3_grid_disabled_actor **out,s
 {return disabled_actor_open(out,process,object,6,1);}
 int ssx3_grid_disabled_actor_close(struct ssx3_grid_disabled_actor **slot)
 {
- if(!slot||!*slot)return EINVAL;struct ssx3_grid_disabled_actor *a=*slot;int admission=ssx3_grid_actor_retire_admit(&a->actor);if(admission)return admission;
- int e=fade_previous_finish(a);if(e)return e;
+ if(!slot||!*slot)return EINVAL;struct ssx3_grid_disabled_actor *a=*slot;a->actor.retire_pending=0;int admission=ssx3_grid_actor_retire_admit(&a->actor);if(admission)return admission;
+ int e=fade_previous_finish(a);if(e&&a->fade_previous)return e;
  if(a->actor.source_class==10&&a->surface_manager){
   struct ssx3_surface_effect_manager *m=a->surface_manager;
   e=ssx3_surface_effect_cancel_partial(m,a->object);if(e)return e;
@@ -89,7 +89,7 @@ int ssx3_grid_disabled_actor_close(struct ssx3_grid_disabled_actor **slot)
  }
  ssx3_grid_actor_process_detach(&a->actor);ssx3_grid_actor_destroy_binding(&a->actor);
  struct ssx3_grid_object *object=a->object;a->object=NULL;ssx3_grid_object_query_release(object);
- *slot=NULL;ssx3_scene_spatial_lifetime_release(&a->lifetime);return 0;
+ int error=a->retire_error;*slot=NULL;ssx3_scene_spatial_lifetime_release(&a->lifetime);return error;
 }
 
 #include "native_grid_script_actor_ops.h"
@@ -222,8 +222,10 @@ int ssx3_grid_class4_part_transform(struct ssx3_grid_class4_actor *,int32_t,floa
 int ssx3_grid_class4_controller_transform(struct ssx3_grid_class4_controller *,const float **);
 static int fade_previous_finish(struct ssx3_grid_disabled_actor *a)
 {
- if(!a->fade_previous)return 0;int e=ssx3_grid_actor_retire(a->fade_previous);if(e)return e;
- a->fade_previous=NULL;ssx3_scene_spatial_lifetime_release(a->fade_previous_lifetime);a->fade_previous_lifetime=NULL;return 0;
+ if(!a->fade_previous)return 0;int done=0,e=ssx3_grid_actor_retire_continue(a->fade_previous,&done);
+ if(!a->actor.retire_operation_error)a->actor.retire_operation_error=a->fade_previous->retire_operation_error;if(!a->actor.retire_cleanup_error)a->actor.retire_cleanup_error=a->fade_previous->retire_cleanup_error;
+ if(!done){a->actor.retire_pending=a->fade_previous->retire_pending;return e?e:EBUSY;}
+ if(e&&!a->retire_error)a->retire_error=e;a->fade_previous=NULL;ssx3_scene_spatial_lifetime_release(a->fade_previous_lifetime);a->fade_previous_lifetime=NULL;return e;
 }
 /* 1D6FE0 samples the old actor before retiring it. +64 true consumes its
  * actual part array; the false branch composes the model under its +60 root. */

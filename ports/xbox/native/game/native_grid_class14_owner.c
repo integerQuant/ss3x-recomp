@@ -170,12 +170,13 @@ int ssx3_grid_class14_restore_spatial(struct ssx3_grid_class14_actor *a)
 }
 int ssx3_grid_class14_close(struct ssx3_grid_class14_actor **slot)
 {
- if(!slot||!*slot)return EINVAL;struct ssx3_grid_class14_actor *a=*slot;int admission=ssx3_grid_actor_retire_admit(&a->actor);if(admission)return admission;
+ if(!slot||!*slot)return EINVAL;struct ssx3_grid_class14_actor *a=*slot;a->actor.retire_pending=0;int admission=ssx3_grid_actor_retire_admit(&a->actor);if(admission)return admission;
  a->retiring=1;
  int e=ssx3_grid_class14_restore_spatial(a);if(e)return e;
  if(a->attachments)ssx3_grid_attachment_close_extra(a->attachments);
- if(a->pending_controller){e=ssx3_grid_class4_controller_close(&a->pending_controller);if(e)return e;}
- if(a->attachments){if(a->attachments->controller){e=ssx3_grid_class4_controller_close(&a->attachments->controller);if(e)return e;}
+ if(a->pending_controller){if(!a->actor.retire_operation_error)a->actor.retire_operation_error=a->pending_controller->retire_operation_error;if(!a->actor.retire_cleanup_error)a->actor.retire_cleanup_error=a->pending_controller->retire_cleanup_error;e=ssx3_grid_class4_controller_close(&a->pending_controller);if(e){a->actor.retire_pending=a->pending_controller->retire_pending;if(!a->actor.retire_operation_error)a->actor.retire_operation_error=a->pending_controller->retire_operation_error;if(!a->actor.retire_cleanup_error)a->actor.retire_cleanup_error=a->pending_controller->retire_cleanup_error;return e;}}
+ if(a->attachments){if(a->attachments->controller){if(!a->actor.retire_operation_error)a->actor.retire_operation_error=a->attachments->controller->retire_operation_error;if(!a->actor.retire_cleanup_error)a->actor.retire_cleanup_error=a->attachments->controller->retire_cleanup_error;
+   e=ssx3_grid_class4_controller_close(&a->attachments->controller);if(e){a->actor.retire_pending=a->attachments->controller->retire_pending;if(!a->actor.retire_operation_error)a->actor.retire_operation_error=a->attachments->controller->retire_operation_error;if(!a->actor.retire_cleanup_error)a->actor.retire_cleanup_error=a->attachments->controller->retire_cleanup_error;return e;}}
   ssx3_grid_particle_close(a->attachments);
   while(a->attachments->splines){struct ssx3_grid_spline_instance *current=a->attachments->splines,*next=current->next;
    int e=ssx3_grid_spline_instance_close(&current);if(e)return e;a->attachments->splines=next;}

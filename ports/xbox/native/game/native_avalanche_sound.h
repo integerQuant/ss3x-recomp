@@ -17,9 +17,9 @@ struct ssx3_avalanche_sound {
  struct ssx3_audio_event_retained launch_retained;
  struct ssx3_sound_bank_monitor *launch_monitor;
  int32_t frame,launch_handle;
- int launch_error,launch_cleanup_error,retirement_error;
+ int launch_error,launch_cleanup_error,retirement_error,retire_operation_error,retire_cleanup_error;
  struct ssx3_sound_callback_reset callback_reset;
- uint8_t launch_active,frame_active,launch_started,end_phase,start_committed;
+ uint8_t launch_active,frame_active,launch_started,end_phase,start_committed,pending_io;
 };
 int ssx3_avalanche_sound_begin(struct ssx3_avalanche_sound *,struct ssx3_native_sound_context *,struct ssx3_avalanche_owner *);
 int ssx3_avalanche_sound_end(struct ssx3_avalanche_sound *);

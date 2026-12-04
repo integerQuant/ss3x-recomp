@@ -43,6 +43,9 @@ struct ssx3_native_replay {
 };
 struct ssx3_player_manager;
 struct ssx3_native_gameplay_state;
+struct ssx3_native_replay_stop_outcome {unsigned consumed,pending,retained;};
+int ssx3_native_replay_stop_continue(struct ssx3_native_replay *,struct ssx3_native_gameplay_state *,const void *,struct ssx3_native_replay_stop_outcome *);
+int ssx3_native_replay_stop_abort_continue(struct ssx3_native_replay *,struct ssx3_native_gameplay_state *,const void *,struct ssx3_sound_cancel_outcome *);
 int ssx3_native_replay_stop(struct ssx3_native_replay *,struct ssx3_native_gameplay_state *,int *);
 /* CCD60 -> EF2A0: allocate the real ten recording frames, then EE890. */
 int ssx3_native_replay_initialize_recording(struct ssx3_native_replay *,int32_t human_count);

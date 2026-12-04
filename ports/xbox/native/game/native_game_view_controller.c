@@ -132,12 +132,12 @@ int ssx3_game_view_controller_replay_change(struct ssx3_game_view_replay_operati
   e=replay_target(o,selection,clear,&op->target);if(e)return e;
   op->controller=o;op->selection=selection;op->clear=(unsigned)clear;op->tick=tick;op->old_flags=o->flags;op->old_active=o->active_selection;op->old_last=o->last_added;
   o->replay_busy=1;op->stage=1;}
- if(op->stage==1){if(clear==1)o->flags&=~3u;else if(clear==3){o->flags&=~1u;o->outer_view->game->views->owned_views[0]->flag_481=1;}else if(!clear)o->flags|=2u;op->stage=2;}
+ if(op->stage==1){if(clear==1)o->flags&=~3u;else if(clear==3){o->flags&=~1u;op->restart_view=o->outer_view->game->views->owned_views[0];op->old_restart_flag=op->restart_view->flag_481;op->restart_view->flag_481=1;}else if(!clear)o->flags|=2u;op->stage=2;}
  if(op->stage==2){struct ssx3_game_view_chase *c=o->chase;int e;
   e=op->target==0x5b||op->target==0x5c?ssx3_game_view_algorithm_create_authored(c->calculation.target.player,c->process,c->world,c->refinement,c->half,&o->requested_event,op->target,&o->pending_algorithm):
    ssx3_game_view_algorithm_create_replay_selection(c->calculation.target.player,c->process,c->world,c->refinement,c->half,op->target,&o->pending_algorithm);
-  if(e){if(e!=EBUSY&&e!=EAGAIN)op->error=e;return e;}op->created=o->pending_algorithm;o->last_added=ssx3_game_view_algorithm_selection(op->created);op->stage=3;}
- if(op->stage==3){if(o->algorithms->count||o->algorithms->retiring){op->old_list_touched=1;int e=ssx3_game_view_algorithms_close(o->algorithms);if(e){if(e!=EBUSY&&e!=EAGAIN)op->error=e;return e;}}op->stage=4;}
+  if(e){op->error=e;return e;}op->created=o->pending_algorithm;o->last_added=ssx3_game_view_algorithm_selection(op->created);op->stage=3;}
+ if(op->stage==3){if(o->algorithms->count||o->algorithms->retiring){op->old_list_touched=1;int e=ssx3_game_view_algorithms_close(o->algorithms);if(e){op->error=e;return e;}}op->stage=4;}
  if(op->stage==4){int e=ssx3_game_view_algorithms_insert(o->algorithms,&o->pending_algorithm,1.0f,1,tick);if(e)return op->error=e;op->stage=5;}
  if(op->stage==5){int e=ssx3_game_view_algorithm_reset(op->created,tick);if(e)return op->error=e;
   if(clear==0)o->active_selection=selection==0x4c?op->target:selection;o->replay_busy=0;memset(op,0,sizeof *op);*done=1;return 0;}
@@ -160,6 +160,7 @@ int ssx3_game_view_controller_replay_abort_continue(struct ssx3_game_view_replay
  if(o->algorithms->retiring){error=ssx3_game_view_algorithms_close(o->algorithms);if(error)goto pending;}
  if(op->stage>=5&&op->created){error=ssx3_game_view_algorithms_remove_exact(o->algorithms,op->created);if(error)goto pending;op->created=NULL;}
  if(o->pending_algorithm){error=ssx3_game_view_algorithm_destroy(&o->pending_algorithm);if(error)goto pending;}
+ if(op->restart_view)op->restart_view->flag_481=op->old_restart_flag;
  o->flags=op->old_flags;o->active_selection=op->old_active;o->last_added=op->old_last;o->replay_busy=0;
  if(op->old_list_touched||op->stage>=5)o->update_error=op->error?op->error:ECANCELED;
  *out=op->cancel;out->completed=1;memset(op,0,sizeof *op);return out->cleanup_error;

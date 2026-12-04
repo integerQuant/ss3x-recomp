@@ -39,7 +39,7 @@ struct ssx3_native_game_audio {
  struct ssx3_sound_player_special music_loop_launch;
  struct ssx3_sound_sequence *music_select_constructing;
  unsigned music_select_active,music_loop_stop_phase,music_loop_reset_started;
- unsigned stop_phase,stop_reset_started,stop_resume_phase,stop_timer_cursor,stop_abort_active,stop_pause_checked;
+ unsigned stop_phase,stop_reset_started,stop_resume_phase,stop_timer_cursor,stop_abort_active,stop_pause_checked,stop_pending,loop_stop_pending;
  int stop_resume_error,stop_abort_error,stop_cleanup_error,loop_cleanup_error,stop_operation_error,loop_operation_error;
  int music_select_error,music_loop_start_error,stop_abort_operation_error;
  const void *stop_owner,*loop_stop_owner;

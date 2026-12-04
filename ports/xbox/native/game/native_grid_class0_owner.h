@@ -15,7 +15,7 @@ struct ssx3_grid_class0_actor {
  struct ssx3_wscript_process *script;struct ssx3_grid_class4_attachments *attachments;
  struct ssx3_grid_class4_controller *pending_controller;
  struct ssx3_grid_actor *previous;struct ssx3_scene_spatial_lifetime *previous_lifetime;
- int32_t countdown,timer,end_mode;int update_failure,controller_error,init_failure;unsigned retiring,spatial_restored;uint8_t source_suppress_draw;
+ int32_t countdown,timer,end_mode;int update_failure,controller_error,init_failure,retire_error;unsigned retiring,spatial_restored;uint8_t source_suppress_draw;
 };
 struct ssx3_grid_class0_parameters {int32_t target;float duration;int32_t end_mode,flag_mode,reserved;};
 int ssx3_grid_class0_open(struct ssx3_grid_class0_actor **,const struct ssx3_grid_script_actor_services *,struct ssx3_grid_object *,const struct ssx3_grid_class0_parameters *);

@@ -130,11 +130,11 @@ static int abort_launch_locked_continue(struct ssx3_native_sound_context *sound,
 {
  *out=(struct ssx3_sound_cancel_outcome){0};if(!owner->launch_active){out->completed=1;return 0;}
  if(!owner->launch_cancel.operation_error)owner->launch_cancel.operation_error=owner->launch_error;
- int error=0;
+ int error=0;unsigned child_pending=0;
  if(owner->launch_monitor&&owner->launch_monitor->mode==1&&owner->launch_monitor->handle==owner->launch_handle){
   struct ssx3_sound_monitor_outcome child={0};error=ssx3_sound_monitor_reset(&sound->inherited,owner->launch_monitor,&child);
   if(child.consumed_error&&!owner->launch_cancel.cleanup_error)owner->launch_cancel.cleanup_error=child.consumed_error;
-  if(!child.backend_completed)goto pending;
+  if(!child.backend_completed){child_pending=child.pending_io;goto pending;}
   if(error&&!owner->launch_cancel.cleanup_error)owner->launch_cancel.cleanup_error=error;
  }
  owner->launch_monitor=NULL;
@@ -155,12 +155,12 @@ static int abort_launch_locked_continue(struct ssx3_native_sound_context *sound,
  if(owner->launch_retained.count||owner->launch_retained.cleanup_error){struct ssx3_sound_cancel_outcome child={0};
   error=ssx3_audio_event_retained_abort_continue(sound->process->device.tick.pool,&owner->launch_retained,&child);
   if(child.cleanup_error&&!owner->launch_cancel.cleanup_error)owner->launch_cancel.cleanup_error=child.cleanup_error;
-  if(!child.completed)goto pending;
+  if(!child.completed){child_pending=child.pending;goto pending;}
  }
  *out=owner->launch_cancel;out->completed=1;owner->launch_cancel=(struct ssx3_sound_cancel_outcome){0};
  owner->launch_active=owner->launch_started=0;owner->launch_error=0;return out->cleanup_error;
 pending:
- *out=owner->launch_cancel;return error?error:EBUSY;
+ *out=owner->launch_cancel;if(!out->operation_error&&!out->cleanup_error)out->pending=child_pending;return error?error:EBUSY;
 }
 static int abort_launch_continue(struct ssx3_native_sound_context *sound,struct ssx3_sound_player_special *owner,
  struct ssx3_sound_cancel_outcome *out)
@@ -172,6 +172,7 @@ static int abort_launch_continue(struct ssx3_native_sound_context *sound,struct 
  error=abort_launch_locked_continue(sound,owner,out);
  int unlock=ssx3_native_audio_actor_unlock(sound->inherited.clock.actor);
  if(unlock&&!out->cleanup_error)out->cleanup_error=unlock;
+ if(out->operation_error||out->cleanup_error)out->pending=0;
  if(!out->completed&&out->cleanup_error&&!owner->launch_cancel.cleanup_error)owner->launch_cancel.cleanup_error=out->cleanup_error;
  return out->completed?out->cleanup_error:error?error:unlock?unlock:EBUSY;
 }
@@ -283,7 +284,7 @@ int ssx3_sound_player_special_reset_continue(struct ssx3_native_sound_context *s
   if(child.operation_error&&!owner->reset_cancel.operation_error)owner->reset_cancel.operation_error=child.operation_error;
   if(child.cleanup_error&&!owner->reset_cancel.cleanup_error)owner->reset_cancel.cleanup_error=child.cleanup_error;
   owner->retirement_error=owner->reset_cancel.cleanup_error;
-  if(!child.completed){*out=owner->reset_cancel;return error?error:EBUSY;}
+  if(!child.completed){*out=owner->reset_cancel;if(!out->operation_error&&!out->cleanup_error)out->pending=child.pending;return error?error:EBUSY;}
   if(owner==&sound->player_special)sound->countdown_cue_failed=0;
  }
  if(owner->count>0)owner->pending_stop=1;
@@ -291,7 +292,7 @@ int ssx3_sound_player_special_reset_continue(struct ssx3_native_sound_context *s
   if(child.consumed_error&&!owner->reset_cancel.cleanup_error)owner->reset_cancel.cleanup_error=child.consumed_error;
   if(child.backend_completed&&error&&!owner->reset_cancel.cleanup_error)owner->reset_cancel.cleanup_error=error;
   owner->retirement_error=owner->reset_cancel.cleanup_error;
-  if(!child.backend_completed){*out=owner->reset_cancel;return error?error:EBUSY;}
+  if(!child.backend_completed){*out=owner->reset_cancel;if(!out->operation_error&&!out->cleanup_error)out->pending=child.pending_io;return error?error:EBUSY;}
  }
  owner->count=0;owner->pending_end=0;*out=owner->reset_cancel;out->completed=1;
  owner->reset_cancel=(struct ssx3_sound_cancel_outcome){0};owner->reset_active=0;owner->retirement_error=0;return out->cleanup_error;
@@ -867,7 +868,7 @@ int ssx3_sound_challenge_object_cue_abort_continue(struct ssx3_native_sound_cont
  if(s->challenge_object_cue.launch_claimed){struct ssx3_sound_cancel_outcome child={0};int e=abort_launch_continue(s,&s->player_special,&child);
   if(child.operation_error&&!s->challenge_object_cue.cancel.operation_error)s->challenge_object_cue.cancel.operation_error=child.operation_error;
   if(child.cleanup_error&&!s->challenge_object_cue.cancel.cleanup_error)s->challenge_object_cue.cancel.cleanup_error=child.cleanup_error;
-  if(!child.completed){*out=s->challenge_object_cue.cancel;return e?e:EBUSY;}s->challenge_object_cue.launch_claimed=0;
+  if(!child.completed){*out=s->challenge_object_cue.cancel;if(!out->operation_error&&!out->cleanup_error)out->pending=child.pending;return e?e:EBUSY;}s->challenge_object_cue.launch_claimed=0;
  }
  if(s->challenge_object_cue.object)ssx3_grid_object_property_release(s->challenge_object_cue.object);
  *out=s->challenge_object_cue.cancel;out->completed=1;memset(&s->challenge_object_cue,0,sizeof s->challenge_object_cue);return out->cleanup_error;

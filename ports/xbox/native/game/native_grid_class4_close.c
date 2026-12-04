@@ -35,12 +35,13 @@ int ssx3_grid_class4_controller_close(struct ssx3_grid_class4_controller **);
 int ssx3_grid_class4_close(struct ssx3_grid_class4_actor **slot)
 {
  if(!slot||!*slot)return EINVAL;
- struct ssx3_grid_class4_actor *a=*slot;int admission=ssx3_grid_actor_retire_admit(&a->actor);if(admission)return admission;
+ struct ssx3_grid_class4_actor *a=*slot;a->actor.retire_pending=0;int admission=ssx3_grid_actor_retire_admit(&a->actor);if(admission)return admission;
  if(a->attachments)ssx3_grid_attachment_close_extra(a->attachments);
- if(a->pending_controller){int e=ssx3_grid_class4_controller_close(&a->pending_controller);if(e){class4_retire_failure(a,a->pending_controller,"pending",e);return e;}}
+ if(a->pending_controller){if(!a->actor.retire_operation_error)a->actor.retire_operation_error=a->pending_controller->retire_operation_error;if(!a->actor.retire_cleanup_error)a->actor.retire_cleanup_error=a->pending_controller->retire_cleanup_error;int e=ssx3_grid_class4_controller_close(&a->pending_controller);if(e){a->actor.retire_pending=a->pending_controller->retire_pending;if(!a->actor.retire_operation_error)a->actor.retire_operation_error=a->pending_controller->retire_operation_error;if(!a->actor.retire_cleanup_error)a->actor.retire_cleanup_error=a->pending_controller->retire_cleanup_error;class4_retire_failure(a,a->pending_controller,"pending",e);return e;}}
  if(a->attachments&&a->attachments->controller){
-  int e=ssx3_grid_class4_controller_before_retire(a);if(e){class4_retire_failure(a,a->attachments->controller,"restore",e);return e;}
-  e=ssx3_grid_class4_controller_close(&a->attachments->controller);if(e){class4_retire_failure(a,a->attachments->controller,"controller",e);return e;}
+  int e=0;if(a->retire_restored_controller!=a->attachments->controller){e=ssx3_grid_class4_controller_before_retire(a);if(e){class4_retire_failure(a,a->attachments->controller,"restore",e);return e;}a->retire_restored_controller=a->attachments->controller;}
+  if(!a->actor.retire_operation_error)a->actor.retire_operation_error=a->attachments->controller->retire_operation_error;if(!a->actor.retire_cleanup_error)a->actor.retire_cleanup_error=a->attachments->controller->retire_cleanup_error;
+   e=ssx3_grid_class4_controller_close(&a->attachments->controller);if(e){a->actor.retire_pending=a->attachments->controller->retire_pending;if(!a->actor.retire_operation_error)a->actor.retire_operation_error=a->attachments->controller->retire_operation_error;if(!a->actor.retire_cleanup_error)a->actor.retire_cleanup_error=a->attachments->controller->retire_cleanup_error;class4_retire_failure(a,a->attachments->controller,"controller",e);return e;}a->retire_restored_controller=NULL;
  }
  if(a->attachments){
   ssx3_grid_particle_close(a->attachments);

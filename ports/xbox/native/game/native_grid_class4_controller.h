@@ -41,7 +41,7 @@ struct ssx3_grid_class4_controller {
  int32_t path1_mode;float path1_acceleration,path1_duration;
  unsigned path1_finished;
  int32_t custom_player;float custom_elapsed;unsigned custom_arrived;
- unsigned original_object_detached;
+ unsigned original_object_detached,retire_pending,retire_error_reported;int retire_operation_error,retire_cleanup_error;
 };
 struct ssx3_replay_frame;struct ssx3_grid_script_actor_services;
 int ssx3_grid_controller_position_replay_write(const struct ssx3_grid_class4_controller *,struct ssx3_replay_frame *);

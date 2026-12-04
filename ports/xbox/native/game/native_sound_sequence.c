@@ -844,7 +844,7 @@ int ssx3_native_sound_sequence_player_close_continue(struct ssx3_native_sound_se
  struct ssx3_native_sequence_player *owner=*slot;*out=owner->close_out;
  int error=ssx3_native_audio_actor_lock(o->actor);if(error)return error;
  int current_error=0;int *native_error=&current_error;
- int selection_acquired=0;
+ int selection_acquired=0;unsigned child_pending=0;
  if(owner->pause_borrowers){*native_error=EBUSY;goto done;}
  if(o->dispatching||o->selected_mask){*native_error=EBUSY;goto done;}
  /* 18999D selects the global busy sentinel before 105A00; Source waits
@@ -860,7 +860,7 @@ int ssx3_native_sound_sequence_player_close_continue(struct ssx3_native_sound_se
   else {struct ssx3_sound_cancel_outcome child={0};error=ssx3_high_stream_remove_direct_continue(o->high,id,file,&child);
    if(child.operation_error&&!owner->close_out.operation_error)owner->close_out.operation_error=child.operation_error;
    if(child.cleanup_error&&!owner->close_out.cleanup_error)owner->close_out.cleanup_error=child.cleanup_error;
-   if(!child.completed){*native_error=error?error:EBUSY;goto done;}
+   if(!child.completed){child_pending=child.pending;*native_error=error?error:EBUSY;goto done;}
   }
  }
  if(owner->pending_event){struct ssx3_native_sound_event *event=owner->pending_event;
@@ -902,7 +902,8 @@ done: {if(selection_acquired){o->selected=NULL;o->selected_mask=0;}
  int release=ssx3_native_audio_actor_unlock(o->actor);
  if(release&&!out->cleanup_error)out->cleanup_error=release;
  if(!out->completed&&out->cleanup_error&&!owner->close_out.cleanup_error)owner->close_out.cleanup_error=out->cleanup_error;
- if(!*native_error)*native_error=release;}
+ if(!*native_error)*native_error=release;
+ if(!out->completed&&!out->operation_error&&!out->cleanup_error)out->pending=child_pending;}
  return out->completed?out->cleanup_error:current_error?current_error:EBUSY;
 }
 int ssx3_native_sound_sequence_player_close(struct ssx3_native_sound_sequence_owner *o,
@@ -1270,6 +1271,7 @@ int ssx3_native_sound_sequence_remove_mask_continue(struct ssx3_native_sound_seq
  if(*retained)e=ssx3_native_sound_sequence_player_close_continue(o,retained,file,out);else out->completed=1;
  int unlock=ssx3_native_audio_actor_unlock(o->actor);
  if(unlock&&!out->cleanup_error)out->cleanup_error=unlock;
+ if(out->operation_error||out->cleanup_error)out->pending=0;
  if(!out->completed&&*retained&&out->cleanup_error&&!(*retained)->close_out.cleanup_error)(*retained)->close_out.cleanup_error=out->cleanup_error;
  return out->completed?out->cleanup_error:e?e:unlock?unlock:EBUSY;
 }

@@ -14,16 +14,18 @@ required complete native dependency whenever the connected work reaches it.
 The owner stopped new game runs except specifically necessary evidence capture.
 Use saved evidence and complete native source responsibilities before checking.
 
-The current package follows the new Player input stop after continued Snow Jam
-racing and Pause. Complete the shared AI marker-query contract, Original packet
-producer/consumer dispatch and typed error provenance through module, execution
-manager and title retirement. Preserve genuine absent data and actual child waits.
+The current Pause/quit/profile/Lodge and result/Replay-save package is integrated,
+independently source-reviewed and production-title compiled. It includes actual
+Replay/stream continuations, exact clone borrowers, typed actor/category/registry
+retirement and retained course-pass cancellation. Actual return/reentry and failure
+qualification remain open, alongside the prior Player-input/shutdown batch.
 
-Main owns AI input and integration. Workers own independent Player-consumer review
-and shutdown provenance. Review the whole connected batch, then one production
-build. The controlled run is complete; no further game run is planned. Geometry,
-career, optional module input-gate production and full Replay remain separate open
-responsibilities; pursue one when the native dependency chain actually reaches it.
+Main owns Replay caller identity, camera/loader integration and shared readiness.
+Workers own UI continuation and the real restore/actor/audio child receipts. Chase
+dependencies through their full native ownership, errors, cancellation and reuse.
+The combined production compilation passed after whole-component review. No game
+run is planned. Replay-active Pause, geometry, career, optional input-gate production
+and whole Replay acceptance remain explicit separate limits.
 
 For each responsibility: implement → identify missing dependency → implement that
 dependency natively → return. Establish its full original contract, not only the

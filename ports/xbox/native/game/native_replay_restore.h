@@ -41,11 +41,12 @@ struct ssx3_replay_restore {
  struct ssx3_replay_restore_scope scope;
  struct ssx3_replay_restore_scope *scope_loan;
  struct ssx3_sound_cancel_outcome cancel;unsigned cancel_running;
- unsigned stage,frame_loan,aborting,crowd_started,crowd3d_started,effects_started,queries_retired,surface_retire,actor_domain;
+ unsigned pending,stage,frame_loan,aborting,crowd_started,crowd3d_started,effects_started,queries_retired,surface_retire,actor_domain;
  int error;
 };
 int ssx3_replay_restore_continue(struct ssx3_replay_restore *,struct ssx3_native_gameplay_state *,struct ssx3_replay_frame *,struct ssx3_renderer *,struct ssx3_native_sound_context *,int *);
 int ssx3_replay_restore_continue_scoped(struct ssx3_replay_restore *,struct ssx3_native_gameplay_state *,struct ssx3_replay_frame *,struct ssx3_renderer *,struct ssx3_native_sound_context *,struct ssx3_replay_restore_scope *,int *);
+int ssx3_replay_restore_pending(const struct ssx3_replay_restore *);
 int ssx3_replay_restore_abort(struct ssx3_replay_restore *,int *);
 int ssx3_replay_restore_scope_cancel_continue(struct ssx3_replay_restore_scope *,struct ssx3_sound_cancel_outcome *);
 int ssx3_replay_restore_abort_continue(struct ssx3_replay_restore *,struct ssx3_sound_cancel_outcome *);

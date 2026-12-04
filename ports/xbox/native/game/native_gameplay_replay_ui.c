@@ -41,7 +41,7 @@ struct replay_context {
  struct ssx3_ui_context *save_child;
  int32_t panel,slide,lower,upper,stack_depth;
  unsigned popup,timeline,from_file,viewport_resume,hud_inhibited,stack_owned;
- unsigned activation_stage,input_stage,pending_kind,tick_stage,exit_stage,close_stage,waiting;
+ unsigned activation_stage,input_stage,pending_kind,tick_stage,exit_stage,close_stage,waiting,stop_pending,stop_retained;
  int error,retire_error;struct ssx3_sound_cancel_outcome cancellation;
 };
 static const struct ssx3_ui_context_ops replay_ops;
@@ -155,6 +155,15 @@ static int replay_tick(struct replay_context *s,int *error)
  if(s->tick_stage==2){if(!replay_camera_label(s,error))return 0;int e=replay_progress(s);if(e){*error=e;return 0;}s->tick_stage=0;}
  return 1;
 }
+static int replay_stop_continue(struct replay_context *s,int timeline,int *done)
+{
+ struct ssx3_native_replay *r=s->game->replay;int e=0,pending=0;*done=0;
+ if(timeline){e=ssx3_native_replay_timeline_stop_continue(r,s->game,s,done,&pending);
+  s->stop_retained=ssx3_native_replay_timeline_stop_retained(r,s->game,s);s->stop_pending=pending;}
+ else {struct ssx3_native_replay_stop_outcome out={0};e=ssx3_native_replay_stop_continue(r,s->game,s,&out);
+  *done=out.consumed;s->stop_pending=out.pending;s->stop_retained=out.retained;}
+ return e?e:(!*done?(s->stop_pending?EBUSY:EIO):0);
+}
 static int replay_input_continue(struct replay_context *s,int *consumed,int *error)
 {
  struct ssx3_native_replay *r=s->game->replay;*consumed=1;
@@ -164,14 +173,14 @@ static int replay_input_continue(struct replay_context *s,int *consumed,int *err
   if(!s->exit_stage){if(ssx3_ui_engine_request_close_primary(s->base.engine,1)!=SSX3_UI_ENGINE_OK){*error=EINVAL;return 0;}s->exit_stage=1;}
   if(s->exit_stage==1){const struct ssx3_ui_action *action=ssx3_ui_action_by_id(&s->screen->actions,ssx3_ui_name_id("Map"));
    if(action&&action->number!=UINT16_MAX&&ssx3_ui_event_enqueue(&s->screen->events,action->number,1)!=SSX3_UI_ACTION_OK){*error=ENOMEM;return 0;}s->exit_stage=2;}
-  int done=0;int e=ssx3_native_replay_timeline_stop(r,s->game,&done);if(!done){*error=e?e:EBUSY;return 0;}if(e){*error=e;return 0;}s->input_stage=3;
+  int done=0;int e=replay_stop_continue(s,1,&done);if(!done){*error=e?e:EBUSY;return 0;}if(e){*error=e;return 0;}s->input_stage=3;
  }
  if(s->input_stage==3){
   if(!s->from_file){if(s->exit_stage==2){int e=ssx3_native_replay_request_loop(r);if(e){*error=e;return 0;}s->exit_stage=3;}}
   else {
    struct ssx3_native_first_state_process *f=s->game->process->frontend;
    if(!f||!f->game_loop||!s->game->process->startup){*error=ENODATA;return 0;}
-   if(s->exit_stage==2){int done=0;int e=ssx3_native_replay_stop(r,s->game,&done);if(e){*error=e;return 0;}if(!done){*error=EBUSY;return 0;}s->exit_stage=3;}
+   if(s->exit_stage==2){int done=0;int e=replay_stop_continue(s,0,&done);if(e){*error=e;return 0;}if(!done){*error=EBUSY;return 0;}s->exit_stage=3;}
    if(s->exit_stage==3){int e=ssx3_gameplay_state_request_deferred(s->game,6,0);if(e){*error=e;return 0;}s->exit_stage=4;}
    if(s->exit_stage==4){if(f->game_loop->next){*error=EBUSY;return 0;}
     struct ssx3_native_game_state *next=NULL;struct ssx3_native_startup_state_context context={s->game->process->startup,f,f->start_services};
@@ -180,7 +189,7 @@ static int replay_input_continue(struct replay_context *s,int *consumed,int *err
   }
   int e=replay_stack_pop(s);if(e){*error=e;return 0;}s->popup=0;s->input_stage=0;return 1;
  }
- if(s->input_stage==4){int done=0;int e=ssx3_native_replay_timeline_stop(r,s->game,&done);if(!done){*error=e?e:EBUSY;return 0;}if(e){*error=e;return 0;}s->input_stage=5;}
+ if(s->input_stage==4){int done=0;int e=replay_stop_continue(s,1,&done);if(!done){*error=e?e:EBUSY;return 0;}if(e){*error=e;return 0;}s->input_stage=5;}
  if(s->input_stage==5){int e=ssx3_gameplay_replay_save_open(s->game,&s->save_child);if(e){*error=e;return 0;}
   if(!s->save_child||!s->save_child->registered){*error=EIO;return 0;}s->save_child=NULL;s->input_stage=6;}
  if(s->input_stage==6){int e=replay_stack_pop(s);if(e){*error=e;return 0;}s->input_stage=0;return 1;}
@@ -189,8 +198,9 @@ static int replay_input_continue(struct replay_context *s,int *consumed,int *err
 static int replay_waiting_owner(struct replay_context *s)
 {
  if(s->save_child&&ssx3_gameplay_replay_save_pending(s->save_child))return 1;
+ if(s->input_stage==2||s->input_stage==4||(s->input_stage==3&&s->from_file&&s->exit_stage==2))return s->stop_pending;
  struct ssx3_native_replay_timeline *o=s->game->replay->timeline;if(!o||o->error||o->abort_stage)return 0;
- return (s->input_stage==1&&o->kind==5)||((s->input_stage==2||s->input_stage==4)&&o->kind==4)||(s->tick_stage&&o->kind==6);
+ return (s->input_stage==1&&o->kind==5)||(s->tick_stage&&o->kind==6);
 }
 static int replay_pre_input(struct ssx3_native_ui_input *input,struct ssx3_ui_context *base,int *consumed,int *error)
 {
@@ -298,11 +308,15 @@ static int replay_close_step(struct replay_context *s,int *done,int *error)
   s->close_stage=2;
  }
  if(s->close_stage==2){
-  if(s->pending_kind||s->input_stage||s->tick_stage){struct ssx3_sound_cancel_outcome child={0};
-   int e=s->game->replay->timeline?ssx3_native_replay_timeline_abort_continue(s->game->replay,&child):ssx3_native_replay_controls_abort_continue(s->game->replay,s->game,&child);
-   replay_close_child(s,&child);
+  if(s->stop_retained){struct ssx3_sound_cancel_outcome child={0};
+   int e=ssx3_native_replay_stop_abort_continue(s->game->replay,s->game,s,&child);replay_close_child(s,&child);
+   if(!child.completed)return replay_close_wait(s,error,e,0);s->stop_pending=s->stop_retained=0;
+  }
+  if(s->input_stage==1||s->tick_stage){struct ssx3_sound_cancel_outcome child={0};
+   int e=ssx3_native_replay_controls_abort_continue(s->game->replay,s->game,&child);replay_close_child(s,&child);
    if(!child.completed){s->waiting=(e==EBUSY||e==EAGAIN)&&s->game->replay->timeline&&!s->game->replay->timeline->error;return replay_close_wait(s,error,e,0);}
-   s->input_stage=s->pending_kind=s->tick_stage=0;
+  }
+  if(s->pending_kind||s->input_stage||s->tick_stage){s->input_stage=s->pending_kind=s->tick_stage=0;
    if(base->engine->pending_primary==base)base->engine->pending_primary=NULL;base->input_pending=0;
   }
   s->close_stage=3;

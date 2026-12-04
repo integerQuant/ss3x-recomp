@@ -128,10 +128,11 @@ static int avalanche_abort_launch(struct ssx3_avalanche_sound *s,int *done)
 int ssx3_avalanche_sound_end_continue(struct ssx3_avalanche_sound *s,int *done)
 {
  if(!done)return EINVAL;*done=0;
- if(!s||!s->sound)return EINVAL;
+ if(!s||!s->sound)return EINVAL;s->pending_io=0;
  struct ssx3_native_sound_context *sound=s->sound;
  if(!sound->process||!sound->process->callbacks||!ssx3_process_callbacks_is_actor(sound->process->callbacks))return EPERM;
- if(s->launch_active){int done=0;int error=avalanche_abort_launch(s,&done);
+ if(s->launch_active){int done=0;if(s->launch_error&&!s->retire_operation_error)s->retire_operation_error=s->launch_error;if(s->launch_error&&!s->retirement_error)s->retirement_error=s->launch_error;int error=avalanche_abort_launch(s,&done);
+  if(s->launch_cleanup_error&&!s->retire_cleanup_error)s->retire_cleanup_error=s->launch_cleanup_error;
   if(s->launch_cleanup_error&&!s->retirement_error)s->retirement_error=s->launch_cleanup_error;
   if(!done)return error?error:EBUSY;if(error&&!s->retirement_error)s->retirement_error=error;}
  if(!s->end_phase){
@@ -147,13 +148,13 @@ int ssx3_avalanche_sound_end_continue(struct ssx3_avalanche_sound *s,int *done)
  if(s->end_phase==1){struct ssx3_sound_monitor_outcome out={0};
   int error=ssx3_sound_inherited_stop_monitor(&sound->inherited,1,s->handle,2.0f,&out);
   if(out.consumed_error&&!s->retirement_error)s->retirement_error=out.consumed_error;
-  if(error&&!out.backend_completed)return error;if(error&&!s->retirement_error)s->retirement_error=error;s->end_phase=2;
+  if(error&&!out.backend_completed){s->pending_io=(out.pending_io||out.pending_audio)&&!out.consumed_error;return error;}if(error&&!s->retirement_error)s->retirement_error=error;s->end_phase=2;
  }
  if(s->end_phase==2){struct ssx3_sound_monitor_outcome out={0};
   int error=ssx3_sound_inherited_reset_callback_continue(&sound->inherited,ssx3_avalanche_sound_update,&s->callback_reset,&out);
   if(out.consumed_error&&!s->retirement_error)s->retirement_error=out.consumed_error;
   if(s->callback_reset.first_error&&!s->retirement_error)s->retirement_error=s->callback_reset.first_error;
-  if(!out.backend_completed)return error?error:EBUSY;
+  if(!out.backend_completed){s->pending_io=(out.pending_io||out.pending_audio)&&!out.consumed_error;return error?error:EBUSY;}
   if(error&&!s->retirement_error)s->retirement_error=error;
   s->last_slots[0]=s->last_slots[1]=s->last_slots[2]=-1;s->end_phase=0;
   s->sound=NULL;s->avalanche=NULL;s->attachment.vector=NULL;s->start_committed=0;

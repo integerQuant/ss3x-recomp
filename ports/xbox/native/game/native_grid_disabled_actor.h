@@ -13,7 +13,7 @@ struct ssx3_grid_disabled_actor {struct ssx3_grid_actor actor;struct ssx3_scene_
  float boost_direction[4],boost_speed,boost_strength;int32_t boost_duration,boost_remaining,boost_mode;int boost_failure;uint32_t boost_tail_44[3];
  struct ssx3_grid_actor *fade_previous;struct ssx3_scene_spatial_lifetime *fade_previous_lifetime;
  float (*fade_parts)[16];size_t fade_part_count;float fade_alpha,fade_delta,fade_phase,fade_angular_step;
- int32_t fade_target,fade_mode;int fade_failure;
+ int32_t fade_target,fade_mode;int fade_failure,retire_error;
  struct ssx3_render_world *debris_render;struct ssx3_grid_debris_part *debris_parts;size_t debris_count;
  float debris_remaining,debris_angular_step,debris_alpha_limit,debris_gravity,debris_random_range[4],debris_base_velocity[4];int32_t debris_finish_mode;int debris_failure;};
 int ssx3_grid_disabled_actor_open(struct ssx3_grid_disabled_actor **,struct ssx3_grid_actor_process *,struct ssx3_grid_object *,unsigned source_class);

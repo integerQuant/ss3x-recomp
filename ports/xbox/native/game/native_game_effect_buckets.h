@@ -49,7 +49,7 @@ struct ssx3_game_effect_buckets {
  int32_t count;
  struct ssx3_game_effect_node *merging,*merge_next,*merging_against,*retiring;
  int32_t merging_bucket;
- int first_error;
+ int first_error,retire_operation_error,retire_cleanup_error;
  unsigned opened,merge_active,merge_phase,traversals;
  unsigned char before_value,replace_value;
 };
@@ -70,6 +70,8 @@ struct ssx3_game_effect_node *ssx3_game_effect_bucket_previous(struct ssx3_game_
 int ssx3_game_effect_bucket_update(struct ssx3_game_effect_buckets *,int32_t,const struct ssx3_game_effect_frame_context *);
 int ssx3_game_effect_bucket_spatial(struct ssx3_game_effect_buckets *,int32_t);
 int ssx3_game_effect_bucket_draw(struct ssx3_game_effect_buckets *,int32_t,const struct ssx3_game_effect_draw_context *);
+struct ssx3_sound_cancel_outcome;
+int ssx3_game_effect_bucket_merge_continue(struct ssx3_game_effect_buckets *,int32_t,struct ssx3_sound_cancel_outcome *);
 int ssx3_game_effect_bucket_merge(struct ssx3_game_effect_buckets *,int32_t);
 int ssx3_game_effect_bucket_clear(struct ssx3_game_effect_buckets *,int32_t);
 /* Source 1D4B10 clears active lists. Pending ordered objects require the real

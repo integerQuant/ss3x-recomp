@@ -24,7 +24,7 @@ struct ssx3_sound_group_monitor_ops {
  int (*retain)(void *);void (*release)(void *);
 };
 struct ssx3_sound_group_monitor_binding {const struct ssx3_sound_group_monitor_ops *ops;void *receiver;struct ssx3_sound_midi_recipe recipe;};
-struct ssx3_sound_monitor_outcome {int matched,changed,backend_completed;int32_t game_result;int native_error,consumed_error;};
+struct ssx3_sound_monitor_outcome {int matched,changed,backend_completed,pending_io,pending_audio;int32_t game_result;int native_error,consumed_error;};
 /* FEDA0 owns these 64 bank-monitor instances. Only the fields initialized by
  * FE870 are admitted until their live playback methods are reconstructed. */
 struct ssx3_sound_bank_monitor {
@@ -48,7 +48,7 @@ struct ssx3_sound_bank_monitor {
  struct ssx3_sound_attachment_owner *attachment_owner;
  struct ssx3_sound_group_monitor_binding group;
  struct ssx3_sound_midi_recipe midi_recipe;
- uint8_t fade_forces_close,fade_pending,reset_pending,fade_close;
+ uint8_t fade_forces_close,fade_pending,reset_pending,fade_close,retire_pending_audio,retire_pending_io;
  int32_t fade_ticks,fade_target,fade_requested_target;
  uint32_t fade_seconds_bits;
  struct ssx3_sound_delay delay;

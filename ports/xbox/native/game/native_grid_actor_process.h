@@ -15,9 +15,9 @@ struct ssx3_grid_actor_bucket {
  /* Native cleanup can wait for actual spatial loans after Source has already
   * selected the replacement. This owns the displaced actor until it retires. */
  struct ssx3_grid_actor *retiring,*merge_next;
- struct ssx3_grid_actor_cursor *cursors;
+ struct ssx3_grid_actor_cursor *cursors;const void *merge_owner;
  unsigned deferred,merge_active,merge_running,retirement_kind,retirement_category,retirement_running,retirement_waiting;
- int retirement_error;
+ int retirement_error,retirement_operation_error,retirement_cleanup_error,merge_operation_error,merge_cleanup_error;
 };
 struct ssx3_grid_actor_process {
  struct ssx3_grid_actor_bucket buckets[9];
@@ -25,7 +25,7 @@ struct ssx3_grid_actor_process {
  struct ssx3_grid_actor_counters *source_counters;
  uint32_t next_id,next_class6_id,class_count[23];
  unsigned danger_frame_borrowers,retirement_owned_active,retirement_owned_waiting,retirement_owned_running;
- int retirement_owned_error;
+ int retirement_owned_error,retirement_owned_operation_error,retirement_owned_cleanup_error;
  struct ssx3_grid_actor_change_queue *changes; /* borrowed real GameModule owner */
 };
 /* CCaa6/CCab2: the real module constructs nine buckets then marks bucket1
@@ -43,6 +43,9 @@ void ssx3_grid_actor_process_detach(struct ssx3_grid_actor *);
 /* Caller brackets actual actor traversal with Source's deferred flag and then
  * flushes; replacement destroys the real superseded actor owner. */
 int ssx3_grid_actor_process_defer(struct ssx3_grid_actor_process *,unsigned bucket);
+int ssx3_grid_actor_process_flush_outcome(struct ssx3_grid_actor_process *,unsigned,const void *,struct ssx3_sound_cancel_outcome *);
+int ssx3_grid_actor_process_flush_continue(struct ssx3_grid_actor_process *,unsigned,const void *,int *);
+int ssx3_grid_actor_process_flush_handoff(struct ssx3_grid_actor_process *,unsigned,const void *);
 int ssx3_grid_actor_process_flush(struct ssx3_grid_actor_process *,unsigned bucket);
 /* 1D4380 saves the next active actor before invoking its real +4 update. */
 /* CAA30/1D4480: after pending flush, retire actors whose source object+78
@@ -51,6 +54,8 @@ int ssx3_grid_actor_retire(struct ssx3_grid_actor *);
 int ssx3_grid_actor_retire_continue(struct ssx3_grid_actor *,int *);
 /* A suspended merge retains its snapshotted next actor through resumption. */
 int ssx3_grid_actor_retire_admit(const struct ssx3_grid_actor *);
+int ssx3_grid_actor_process_retire_category_continue(struct ssx3_grid_actor_process *,unsigned,unsigned,struct ssx3_sound_cancel_outcome *);
+int ssx3_grid_actor_process_retire_all_continue(struct ssx3_grid_actor_process *,unsigned,struct ssx3_sound_cancel_outcome *);
 int ssx3_grid_actor_process_retire_category(struct ssx3_grid_actor_process *,unsigned bucket,unsigned category);
 int ssx3_grid_actor_process_retire_all(struct ssx3_grid_actor_process *,unsigned bucket);
 int ssx3_grid_actor_process_retirement_pending(const struct ssx3_grid_actor_process *,unsigned,int);

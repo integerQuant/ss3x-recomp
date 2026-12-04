@@ -679,13 +679,16 @@ static int close_prefix(struct ssx3_gameplay_cc990_prefix *o,struct ssx3_grid_re
     }
    }
    if(!o->bucket_retirement_stage){
-    e=ssx3_game_effect_bucket_merge(b,1);
-    if(e){if(!b->actor_owner[1]){if(b->merge_active&&b->merging_bucket==1)o->registry_merging=1;prefix_bucket_failure(o,"merge",e);return e;}
-     if(e!=EBUSY&&e!=EAGAIN&&!b->first_error)b->first_error=e;}
+    struct ssx3_sound_cancel_outcome child={0};e=ssx3_game_effect_bucket_merge_continue(b,1,&child);
+    if(child.operation_error&&!o->error)o->error=child.operation_error;if(child.cleanup_error&&!o->cleanup_error)o->cleanup_error=child.cleanup_error;
+    if(e||!child.completed){if(!b->actor_owner[1]){if(b->merge_active&&b->merging_bucket==1)o->registry_merging=1;prefix_bucket_failure(o,"merge",e?e:EBUSY);return e?e:EBUSY;}
+     if(e&&e!=EBUSY&&e!=EAGAIN&&!b->first_error)b->first_error=e;}
     o->registry_merging=0;o->bucket_retirement_stage=1;
    }
    if(o->bucket_retirement_stage==1){
     e=ssx3_game_effect_buckets_retire_nodes(b);
+    if(b->retire_operation_error&&!o->error)o->error=b->retire_operation_error;
+    if(b->retire_cleanup_error&&!o->cleanup_error)o->cleanup_error=b->retire_cleanup_error;
     if(e){
      int live=b->retiring!=NULL||b->merging!=NULL;
      for(int32_t i=0;i<b->count;i++)if(b->buckets[i].active.next!=&b->buckets[i].active||b->buckets[i].pending.next!=&b->buckets[i].pending)live=1;
@@ -700,9 +703,10 @@ static int close_prefix(struct ssx3_gameplay_cc990_prefix *o,struct ssx3_grid_re
    if(child.operation_error&&!o->error)o->error=child.operation_error;if(child.cleanup_error&&!o->cleanup_error)o->cleanup_error=child.cleanup_error;
    if(post->retire_stage<SSX3_POST_MENU_CHILDREN_RETIRED){prefix_bucket_failure(o,"post",e?e:EBUSY);return e?e:EBUSY;}
   }
-  if(g->actor_registry){e=ssx3_native_gameplay_close_actor_registry(g);
-   if(e){if(g->actor_registry){if(b->merge_active&&b->merging_bucket==1)o->registry_merging=1;prefix_bucket_failure(o,"actor_registry",e);return e;}
-    if(!o->cleanup_error)o->cleanup_error=e;}}
+  if(g->actor_registry){struct ssx3_sound_cancel_outcome child={0};e=ssx3_native_gameplay_close_actor_registry_continue(g,&child);
+   if(child.operation_error&&!o->error)o->error=child.operation_error;if(child.cleanup_error&&!o->cleanup_error)o->cleanup_error=child.cleanup_error;
+   if(!child.completed){if(b->merge_active&&b->merging_bucket==1)o->registry_merging=1;prefix_bucket_failure(o,"actor_registry",e?e:EBUSY);return e?e:EBUSY;}
+   if(e&&!child.operation_error&&!child.cleanup_error&&!o->cleanup_error)o->cleanup_error=e;}
   if(g->process_registry_owned){e=ssx3_native_gameplay_close_process_registry(g);
    if(e&&g->process_registry_owned){if(b->merge_active&&b->merging_bucket==1)o->registry_merging=1;return e;}
    if(e&&!o->cleanup_error)o->cleanup_error=e;}

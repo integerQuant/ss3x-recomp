@@ -20,6 +20,8 @@
 #include "native_replay_timeline.h"
 #include "native_game_process_context.h"
 #include "native_gameplay_choice.h"
+#include "native_gameplay_profile.h"
+#include "native_gameplay_lodge_prompt.h"
 #include "native_gameplay_session_map.h"
 #include "native_gameplay_world_map.h"
 #include "native_game_action_owner.h"
@@ -159,10 +161,11 @@ static int replay_pending_context(const struct ssx3_ui_context *context)
   if(ssx3_gameplay_replay_ui_pending(context)||ssx3_gameplay_replay_save_pending(context))return 1;
  return 0;
 }
-static int frame_ui_update(struct ssx3_native_gameplay_state *g)
+static int frame_ui_update(struct ssx3_native_gameplay_state *g,int *resumable)
 {
- if(!g->ui->input)return ENODATA;int error=0;
+ *resumable=0;if(!g->ui->input)return ENODATA;int error=0;
  enum ssx3_native_ui_update_status status=ssx3_native_ui_engine_update(g->ui,g->ui->input,&error);
+ *resumable=status==SSX3_NATIVE_UI_UPDATE_OK;
  if(status==SSX3_NATIVE_UI_UPDATE_OK&&g->pause_frame.sound_pending)return EBUSY;
  return status==SSX3_NATIVE_UI_UPDATE_OK?0:(error?error:EIO);
 }
@@ -212,7 +215,7 @@ static int ssx3_gameplay_frame_ui_run(struct ssx3_native_gameplay_state *g,int *
  int error=0,modal=0;
  if(!g->ui_frame.stage)g->ui_frame.stage=26;
  if(g->ui_frame.stage==26){
-  error=ssx3_gameplay_hud_ready_tick(g);if(error)return frame_ui_error(g,error,(error==EBUSY||error==EAGAIN)&&((g->replay->timeline&&!g->replay->timeline->error)||ssx3_gameplay_hud_ready_pending(g)));
+  error=ssx3_gameplay_hud_ready_tick(g);if(error)return frame_ui_error(g,error,(error==EBUSY||error==EAGAIN)&&ssx3_gameplay_hud_ready_pending(g));
   g->ui_frame.stage=1;
  }
  if(g->ui_frame.stage==1){
@@ -256,9 +259,9 @@ static int ssx3_gameplay_frame_ui_run(struct ssx3_native_gameplay_state *g,int *
  if(g->ui_frame.stage==9){error=frame_pause_start(g);if(error)return frame_ui_error(g,error,0);
   g->ui_frame.old_flag=g->process->camera.frame_flags&1u;g->ui_frame.stage=5;}
  if(g->ui_frame.stage==5){
-  error=frame_ui_update(g);struct ssx3_ui_context *pending=g->ui->pending_primary;
-  int input_pending=pending&&((pending->input_pending&&(ssx3_gameplay_choice_is_context(pending)||ssx3_gameplay_session_map_pending(pending)||ssx3_gameplay_world_map_pending(pending)))||replay_pending_context(pending));
-  if(error)return frame_ui_error(g,error,(error==EBUSY||error==EAGAIN)&&((g->pause_frame.sound_pending&&!g->pause_frame.sound_error)||input_pending));
+  int resumable=0;error=frame_ui_update(g,&resumable);struct ssx3_ui_context *pending=g->ui->pending_primary;
+  int input_pending=pending&&((pending->input_pending&&(ssx3_gameplay_choice_is_context(pending)||ssx3_gameplay_profile_owns_context(g,pending)||ssx3_gameplay_lodge_prompt_is_context(pending)||ssx3_gameplay_session_map_pending(pending)||ssx3_gameplay_world_map_pending(pending)))||replay_pending_context(pending));
+  if(error)return frame_ui_error(g,error,resumable&&(error==EBUSY||error==EAGAIN)&&((g->pause_frame.sound_pending&&!g->pause_frame.sound_error)||input_pending));
   if(input_pending)return EBUSY;
   g->ui_frame.stage=6;
  }
@@ -306,7 +309,7 @@ int ssx3_gameplay_frame_ui_abort_continue(struct ssx3_native_gameplay_state *g,s
  if(!ssx3_process_callbacks_is_actor(g->process->callbacks))return EPERM;
  if(!g->ui_frame.abort_stage){g->ui_frame.abort_stage=1;if(g->ui_frame.error&&!g->ui_frame.retirement.operation_error)g->ui_frame.retirement.operation_error=g->ui_frame.error;}
  if(g->ui_frame.abort_stage==1){
-  if(g->ui_frame.stage==26&&g->replay&&g->replay->timeline){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_native_replay_timeline_abort_continue(g->replay,&child);
+  if(g->ui_frame.stage==26||g->hud_stop.stage||g->hud_stop.retained||g->hud_stop.aborting){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_gameplay_hud_ready_abort_continue(g,&child);
    frame_ui_abort_child(g,&child);if(!child.completed)return frame_ui_abort_wait(g,out,e);}
   g->ui_frame.abort_stage=2;
  }

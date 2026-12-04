@@ -436,7 +436,7 @@ int ssx3_high_stream_remove_direct_continue(struct ssx3_high_stream_table *table
  struct ssx3_high_stream *stream=table->slots[slot];if(stream->manual||!stream->registry)return EINVAL;
  if(stream->retained_low_slot>=0){
   struct ssx3_audio_stream_remove_result child=ssx3_audio_stream_remove_join_io(stream->registry,stream->retained_low_slot,file_result);
-  out->operation_error=child.operation_error;out->cleanup_error=child.cleanup_error;
+  out->operation_error=child.operation_error;out->cleanup_error=child.cleanup_error;out->pending=child.pending_io;
   if(!child.retired&&!child.absent)return child.native_error?child.native_error:EBUSY;
   stream->retained_low_slot=-1;ssx3_high_stream_unpublish(table,stream);
  }else ssx3_high_stream_unpublish(table,stream);

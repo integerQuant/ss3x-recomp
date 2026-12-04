@@ -16,6 +16,8 @@ int ssx3_gameplay_screen9_retire_context(struct ssx3_native_gameplay_state *,str
 /* CBE60: one call per real GameModule frame after real UI work. */
 int ssx3_gameplay_hud_ready_tick(struct ssx3_native_gameplay_state *);
 int ssx3_gameplay_hud_ready_pending(struct ssx3_native_gameplay_state *);
+struct ssx3_sound_cancel_outcome;
+int ssx3_gameplay_hud_ready_abort_continue(struct ssx3_native_gameplay_state *,struct ssx3_sound_cancel_outcome *);
 int ssx3_gameplay_controller_request(struct ssx3_native_gameplay_state *,int force,int *requested);
 int ssx3_gameplay_hud_transition_tick(struct ssx3_native_gameplay_state *);
 /* C64C9: supplied by the real current state owner, not a HUD-owned flag. */

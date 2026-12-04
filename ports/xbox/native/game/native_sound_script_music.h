@@ -5,7 +5,7 @@
 struct ssx3_native_sound_context;struct ssx3_sound_clock_entry;
 struct ssx3_sound_chartune {
  unsigned stage,method;int error,valid;int32_t saved,selection;uint8_t active,deferred;
- unsigned cleanup_stage,stop_started;struct ssx3_sound_cancel_outcome cleanup,leave_out;
+ unsigned cleanup_stage,stop_started,leave_pending;struct ssx3_sound_cancel_outcome cleanup,leave_out;
 };
 struct ssx3_sound_transition_music {
  struct ssx3_sound_song_choice choice;unsigned stage,cleanup_stage,stop_started;int error,cleanup_error;
@@ -34,6 +34,7 @@ int ssx3_sound_script_music_schedule(struct ssx3_native_sound_context *,int32_t,
 int ssx3_sound_chartune_start(struct ssx3_native_sound_context *,int *);
 int ssx3_sound_chartune_enter(struct ssx3_native_sound_context *,int *);
 int ssx3_sound_chartune_leave(struct ssx3_native_sound_context *,int *);
+int ssx3_sound_chartune_leave_pending(const struct ssx3_native_sound_context *);
 int ssx3_sound_chartune_abort_continue(struct ssx3_native_sound_context *,struct ssx3_sound_cancel_outcome *);
 int ssx3_sound_chartune_abort(struct ssx3_native_sound_context *,int *);
 int ssx3_sound_gameplay_transition_music(struct ssx3_native_sound_context *,int *);

@@ -254,10 +254,14 @@ int ssx3_grid_actor_snapshot_restore_producers(struct ssx3_grid_actor_snapshot_r
 int ssx3_grid_actor_snapshot_restore(struct ssx3_grid_actor_snapshot_restore *o,const struct ssx3_grid_script_actor_services *s,
  unsigned bucket,struct ssx3_replay_frame *frame,int *completed)
 {
- if(!completed)return EINVAL;*completed=0;int e=restore_prepare(o,s,bucket,frame);if(e)return e;
+ if(!completed)return EINVAL;*completed=0;if(o&&s&&(!o->stage||(o->frame==frame&&o->services.actors==s->actors&&o->services.world==s->world&&o->bucket==bucket))&&!o->aborting&&!o->error)o->flush_pending=0;int e=restore_prepare(o,s,bucket,frame);if(e)return e;
  e=restore_producers(o);if(e)return e;e=restore_saved(o);if(e)return e;
  o->stage=3;
- e=ssx3_grid_actor_process_flush(o->services.actors,bucket);if(e)return e==EBUSY||e==EAGAIN?e:failed(o,e);
+ struct ssx3_sound_cancel_outcome child={0};e=ssx3_grid_actor_process_flush_outcome(o->services.actors,bucket,o,&child);o->flush_pending=child.pending;
+ if(child.operation_error&&!o->cancel.operation_error)o->cancel.operation_error=child.operation_error;
+ if(child.cleanup_error&&!o->cancel.cleanup_error)o->cancel.cleanup_error=child.cleanup_error;
+ if(!child.completed){if(child.pending)return e?e:EBUSY;return failed(o,child.operation_error?child.operation_error:child.cleanup_error?child.cleanup_error:e?e:EIO);}
+ if(e||child.operation_error||child.cleanup_error)return failed(o,child.operation_error?child.operation_error:child.cleanup_error?child.cleanup_error:e);
  if(o->plan_end>frame->bytes)return failed(o,ERANGE);
  e=ssx3_grid_actor_restore_plan_close(&o->plan);if(e)return failed(o,e);
  free(o->producers);frame->read_cursor=frame->payload+o->plan_end;memset(o,0,sizeof *o);*completed=1;return 0;
@@ -288,6 +292,7 @@ static int snapshot_abort_step(struct ssx3_grid_actor_snapshot_restore *o)
  if(!o||!o->stage)return EINVAL;
  int first=o->cancel.cleanup_error;
  if(o->bucket==1){
+  if(!o->flush_handed_off){int handoff=ssx3_grid_actor_process_flush_handoff(o->services.actors,o->bucket,o);if(handoff)return handoff;o->flush_pending=0;o->flush_handed_off=1;}
   for(;;){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_grid_actor_process_retire_owned_continue(o->services.actors,&child),released=0;
    if(child.cleanup_error&&!o->cancel.cleanup_error)o->cancel.cleanup_error=child.cleanup_error;first=o->cancel.cleanup_error;
    for(size_t i=0;i<o->producer_count;i++){struct ssx3_grid_actor_snapshot_producer *p=&o->producers[i];
@@ -330,7 +335,7 @@ int ssx3_grid_actor_snapshot_abort_continue(struct ssx3_grid_actor_snapshot_rest
 {
  if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!o||!o->stage)return EINVAL;
  if(o->cancel_running)return EBUSY;
- if(!o->aborting){o->aborting=1;o->cancel.operation_error=o->error;}
+ if(!o->aborting){o->aborting=1;if(!o->cancel.operation_error)o->cancel.operation_error=o->error;}
  o->cancel_running=1;int error=snapshot_abort_step(o);o->cancel_running=0;*out=o->cancel;
  if(out->completed){memset(o,0,sizeof *o);return out->cleanup_error;}
  return error?error:EBUSY;

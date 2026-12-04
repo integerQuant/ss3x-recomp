@@ -15,6 +15,7 @@ struct ssx3_grid_actor_change_queue {
  * slots, query tick, phase and Source +D8 object count. */
 int ssx3_grid_actor_change_bind_focus(struct ssx3_grid_actor_change_queue *,struct ssx3_player_focus_list *);
 int ssx3_grid_actor_change_enqueue(struct ssx3_grid_actor_change_queue *,struct ssx3_grid_object *);
+int ssx3_grid_actor_change_remove_object(struct ssx3_grid_actor_change_queue *,struct ssx3_grid_object *);
 void ssx3_grid_actor_change_remove_category(struct ssx3_grid_actor_change_queue *,uint32_t);
 void ssx3_grid_actor_change_reset(struct ssx3_grid_actor_change_queue *);
 void ssx3_grid_actor_change_close(struct ssx3_grid_actor_change_queue *);

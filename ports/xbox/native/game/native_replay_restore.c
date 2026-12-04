@@ -153,7 +153,7 @@ int ssx3_replay_restore_continue_scoped(struct ssx3_replay_restore *o,struct ssx
  if(o->stage&&(o->game!=g||o->frame!=f||o->renderer!=renderer||o->sound!=sound))return EBUSY;
  if(o->stage&&(scope!=o->scope_loan||!ssx3_replay_restore_scope_current(g)))return EBUSY;
  if(o->aborting)return EBUSY;
- if(o->error)return o->error;
+ if(o->error)return o->error;o->pending=0;
  if(!o->stage){
   if(f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1)return ENOTSUP;
   if(!g->process||!g->process->frontend||!g->process->frontend->services||!g->process->frontend->renderer_owner||!g->process->frontend->renderer_owner||!g->world||!g->players||!g->actor_registry||!g->actor_registry->script_loan||!g->crowd2d||!g->crowd3d||!g->effect_groups||!g->players->focus||!g->surface_effects)return ENODATA;
@@ -193,38 +193,50 @@ int ssx3_replay_restore_continue_scoped(struct ssx3_replay_restore *o,struct ssx
    for(uint32_t i=0;i<focus->state;i++)if(!a->changes.objects[i])return failed(o,ENODATA);
    ssx3_grid_actor_change_reset(&a->changes);o->queries_retired=1;
   }
-  e=ssx3_surface_effect_snapshot_retire_members(g->surface_effects,&o->surface_retire,&ready);if(e)return e==EBUSY||e==EAGAIN?e:failed(o,e);if(!ready)return EBUSY;
+  e=ssx3_surface_effect_snapshot_retire_members(g->surface_effects,&o->surface_retire,&ready);if(e)return failed(o,e);if(!ready)return failed(o,EIO);
   e=ssx3_grid_crowd2d_snapshot_clear(g->crowd2d);if(e)return failed(o,e);
   e=ssx3_grid_crowd3d_snapshot_abort(g->crowd3d);if(e)return failed(o,e);
   e=ssx3_grid_effect_groups_snapshot_abort(g->effect_groups);if(e)return failed(o,e);
   o->stage=2;
  }
- if(o->stage==2){e=ssx3_grid_actor_process_retire_owned(&a->actors);if(e)return ssx3_grid_actor_process_retirement_owned_pending(&a->actors,e)?e:failed(o,e);o->stage=3;}
+ if(o->stage==2){struct ssx3_sound_cancel_outcome child={0};e=ssx3_grid_actor_process_retire_owned_continue(&a->actors,&child);
+  if(child.operation_error&&!o->cancel.operation_error)o->cancel.operation_error=child.operation_error;
+  if(child.cleanup_error&&!o->cancel.cleanup_error)o->cancel.cleanup_error=child.cleanup_error;
+  if(!child.completed){if(ssx3_grid_actor_process_retirement_owned_pending(&a->actors,e)){o->pending=1;return e?e:EBUSY;}return failed(o,e?e:EIO);}
+  if(e||child.operation_error||child.cleanup_error)return failed(o,child.operation_error?child.operation_error:child.cleanup_error?child.cleanup_error:e);o->stage=3;}
  if(o->stage==3){o->actor_domain=1;o->stage=4;}
- if(o->stage==4){e=ssx3_native_grid_actor_activate_objects(&g->world->parent.grid);if(e)return e;ssx3_replay_frame_rewind_read(f);o->stage=5;}
+ if(o->stage==4){e=ssx3_native_grid_actor_activate_objects(&g->world->parent.grid);if(e)return failed(o,e);ssx3_replay_frame_rewind_read(f);o->stage=5;}
  if(o->stage==5){e=ssx3_game_services_replay_process_restore(services,f);if(e)return failed(o,e);ssx3_scene_setting_world_invalidate_queries(&g->process->scene_settings);o->stage=6;}
  if(o->stage==6){e=ssx3_game_services_replay_restore(services,f);if(e)return failed(o,e);o->stage=7;}
- if(o->stage==7){e=ssx3_gameplay_module_replay_prepare(&o->module,g,f,&ready);if(e){if(o->module.error)return failed(o,o->module.error);return e;}if(!ready)return EBUSY;o->stage=8;}
+ if(o->stage==7){e=ssx3_gameplay_module_replay_prepare(&o->module,g,f,&ready);if(e){if(o->module.error)return failed(o,o->module.error);return failed(o,e);}if(!ready)return failed(o,EIO);o->stage=8;}
  if(o->stage==8){e=ssx3_player_manager_replay_restore(g->players,f,renderer,&g->world->render->player_effects_tuning);if(e)return failed(o,e);o->stage=9;}
  if(o->stage==9){struct ssx3_avalanche_snapshot image;e=ssx3_replay_frame_read(f,image.bytes,sizeof image.bytes);if(e)return failed(o,e);
   e=ssx3_avalanche_restore_begin(&o->avalanche,&g->process->avalanche,g,g->world->render,sound,&image);if(e)return failed(o,e);o->stage=10;}
- if(o->stage==10){e=ssx3_avalanche_restore_continue(&o->avalanche,&ready);if(e){if(o->avalanche.error)return failed(o,o->avalanche.error);return e;}if(!ready)return EBUSY;o->stage=11;}
+ if(o->stage==10){e=ssx3_avalanche_restore_continue(&o->avalanche,&ready);
+  if(o->avalanche.cancel.operation_error&&!o->cancel.operation_error)o->cancel.operation_error=o->avalanche.cancel.operation_error;
+  if(o->avalanche.cancel.cleanup_error&&!o->cancel.cleanup_error)o->cancel.cleanup_error=o->avalanche.cancel.cleanup_error;
+  if(e){if(o->avalanche.error)return failed(o,o->avalanche.error);if(o->avalanche.pending_io){o->pending=1;return e;}return failed(o,e);}if(!ready)return failed(o,EIO);o->stage=11;}
  if(o->stage==11){e=ssx3_game_services_wscript_replay_restore(services,a->script_loan,f);if(e)return failed(o,e);o->stage=12;}
  if(o->stage==12){o->crowd_started=1;e=ssx3_grid_crowd2d_snapshot_prepare(&o->crowd,g->crowd2d,&g->world->parent.grid.world,&g->dynamic_objects,f);if(e)return failed(o,e);o->stage=13;}
  if(o->stage==13){o->crowd3d_started=1;e=ssx3_grid_crowd3d_snapshot_prepare(g->crowd3d,f);if(e)return failed(o,e);o->stage=14;}
  if(o->stage==14){o->effects_started=1;e=ssx3_grid_effect_groups_snapshot_prepare(g->effect_groups,f);if(e)return failed(o,e);o->stage=15;}
- if(o->stage==15){e=ssx3_grid_actor_snapshot_restore_producers(&o->actors,&a->services,1,f,&ready);if(e){if(o->actors.error)return failed(o,o->actors.error);return e;}if(!ready)return EBUSY;o->stage=16;}
- if(o->stage==16){e=ssx3_gameplay_module_replay_finish(&o->module,&ready);if(e){if(o->module.error)return failed(o,o->module.error);return e;}if(!ready)return EBUSY;o->stage=17;}
+ if(o->stage==15){e=ssx3_grid_actor_snapshot_restore_producers(&o->actors,&a->services,1,f,&ready);if(e){if(o->actors.error)return failed(o,o->actors.error);return failed(o,e);}if(!ready)return failed(o,EIO);o->stage=16;}
+ if(o->stage==16){e=ssx3_gameplay_module_replay_finish(&o->module,&ready);if(e){if(o->module.error)return failed(o,o->module.error);return failed(o,e);}if(!ready)return failed(o,EIO);o->stage=17;}
  if(o->stage==17){e=ssx3_grid_crowd2d_snapshot_finish(&o->crowd,&ready);if(e)return failed(o,e);if(!ready)return failed(o,EIO);o->stage=18;}
  if(o->stage==18){e=ssx3_grid_crowd3d_snapshot_finish(g->crowd3d);if(e)return failed(o,e);o->stage=19;}
  if(o->stage==19){e=ssx3_grid_effect_groups_snapshot_finish(g->effect_groups);if(e)return failed(o,e);o->stage=20;}
- if(o->stage==20){e=ssx3_grid_actor_snapshot_restore(&o->actors,&a->services,1,f,&ready);if(e){if(o->actors.error)return failed(o,o->actors.error);return e;}if(!ready)return EBUSY;o->stage=21;}
- if(o->stage==21){e=ssx3_grid_actor_snapshot_bucket8_restore(&o->actors,&a->services,f,&ready);if(e)return failed(o,e);if(!ready)return EBUSY;o->stage=22;}
- if(o->stage==22){e=ssx3_player_focus_replay_restore(&o->focus,g->players->focus,&a->changes,&a->services,f,&ready);if(e){if(o->focus.error)return failed(o,o->focus.error);return e;}if(!ready)return EBUSY;o->stage=23;}
- if(o->stage==23){e=ssx3_replay_snapshot_refresh(&o->refresh,g,&ready);if(e)return failed(o,e);if(!ready)return EBUSY;o->stage=24;}
+ if(o->stage==20){e=ssx3_grid_actor_snapshot_restore(&o->actors,&a->services,1,f,&ready);
+  if(o->actors.cancel.operation_error&&!o->cancel.operation_error)o->cancel.operation_error=o->actors.cancel.operation_error;
+  if(o->actors.cancel.cleanup_error&&!o->cancel.cleanup_error)o->cancel.cleanup_error=o->actors.cancel.cleanup_error;
+  if(e){if(o->actors.error)return failed(o,o->actors.error);if(o->actors.flush_pending){o->pending=1;return e;}return failed(o,e);}if(!ready)return failed(o,EIO);o->stage=21;}
+ if(o->stage==21){e=ssx3_grid_actor_snapshot_bucket8_restore(&o->actors,&a->services,f,&ready);if(e)return failed(o,e);if(!ready)return failed(o,EIO);o->stage=22;}
+ if(o->stage==22){e=ssx3_player_focus_replay_restore(&o->focus,g->players->focus,&a->changes,&a->services,f,&ready);if(e){if(o->focus.error)return failed(o,o->focus.error);return failed(o,e);}if(!ready)return failed(o,EIO);o->stage=23;}
+ if(o->stage==23){e=ssx3_replay_snapshot_refresh(&o->refresh,g,&ready);if(e)return failed(o,e);if(!ready)return failed(o,EIO);o->stage=24;}
 
- e=release(o);if(e)return e;g->replay_restore_damaged=0;*done=1;return 0;
+ e=release(o);if(e)return failed(o,e);g->replay_restore_damaged=0;*done=1;return 0;
 }
+int ssx3_replay_restore_pending(const struct ssx3_replay_restore *o)
+{return o&&o->pending&&!o->error&&!o->aborting&&!o->cancel_running;}
 static void restore_join(struct ssx3_replay_restore *o,const struct ssx3_sound_cancel_outcome *child)
 {
  if(child->operation_error&&!o->cancel.operation_error)o->cancel.operation_error=child->operation_error;
@@ -236,7 +248,7 @@ int ssx3_replay_restore_abort_continue(struct ssx3_replay_restore *o,struct ssx3
 {
  if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!o||!o->stage)return EINVAL;
  if(!ssx3_replay_restore_scope_current(o->game))return EBUSY;if(o->cancel_running)return EBUSY;o->cancel_running=1;
- if(!o->aborting){o->cancel.operation_error=o->error;
+ if(!o->aborting){if(!o->cancel.operation_error)o->cancel.operation_error=o->error;
   if(o->stage==2&&o->game->actor_registry->actors.retirement_owned_active){int diagnostic=0,e=ssx3_grid_actor_process_retirement_owned_handoff_error(&o->game->actor_registry->actors,&diagnostic);
    if(diagnostic&&!o->cancel.operation_error)o->cancel.operation_error=diagnostic;if(e)return restore_wait(o,out,e);}
   o->aborting=1;o->surface_retire=0;}

@@ -17,7 +17,7 @@ struct ssx3_avalanche_restore {
  struct ssx3_render_world *render;
  struct ssx3_native_sound_context *sound;
  struct ssx3_danger_manager *danger;
- size_t cursor,donation_cursor;int error;unsigned phase,loans,cancelling;struct ssx3_sound_cancel_outcome cancel;
+ size_t cursor,donation_cursor;int error;unsigned phase,loans,cancelling,pending_io;struct ssx3_sound_cancel_outcome cancel;
 };
 int ssx3_avalanche_snapshot_write(const struct ssx3_avalanche_owner *,struct ssx3_avalanche_snapshot *);
 int ssx3_avalanche_restore_begin(struct ssx3_avalanche_restore *,struct ssx3_avalanche_owner *,

@@ -14,6 +14,15 @@
 #include "native_renderer_numeric.h"
 #include "native_renderer_owner.h"
 #include "native_game_process_context.h"
+#include "native_gameplay_owner.h"
+#include "native_gameplay_actor_registry.h"
+#include "native_first_state_owner.h"
+#include "native_sound_process.h"
+#include "native_sound_object_records.h"
+#include "native_sound_player_special.h"
+#include "native_wscript_process.h"
+#include "native_world_audio_triggers.h"
+#include "native_sound_cancel_outcome.h"
 #include "native_game_random.h"
 #include "native_scene_light_region.h"
 #include <errno.h>
@@ -216,9 +225,41 @@ int ssx3_grid_class4_controller_open(struct ssx3_grid_class4_controller **out,
 {return a?ssx3_grid_controller_open_actor(out,s,&a->actor,p):EINVAL;}
 int ssx3_grid_class4_controller_close(struct ssx3_grid_class4_controller **slot)
 {
- if(!slot||!*slot)return EINVAL;struct ssx3_grid_class4_controller *c=*slot;
+ if(!slot||!*slot)return EINVAL;struct ssx3_grid_class4_controller *c=*slot;c->retire_pending=0;
  if(c->objects)for(size_t i=0;i<c->object_count;i++)if(c->objects[i]){
-  int e=ssx3_grid_dynamic_object_release(c->pool,&c->objects[i],c->scene);if(e)return e;
+  struct ssx3_native_sound_context *sound=c->process&&c->process->frontend&&c->process->frontend->audio?c->process->frontend->audio->owner:NULL;
+  if(sound&&sound->object_stop.object==c->objects[i]){
+   struct ssx3_wscript_process *script=sound->object_stop.script;if(!script)return ENODATA;
+   if(script->vm_depth||script->vm_continuation||script->current_contact||script->current_impact)return EBUSY;
+   struct ssx3_sound_cancel_outcome child={0};int e=ssx3_sound_object_stop_abort_continue(sound,&child);
+   if(child.operation_error&&!c->retire_operation_error)c->retire_operation_error=child.operation_error;
+   if(child.cleanup_error&&!c->retire_cleanup_error)c->retire_cleanup_error=child.cleanup_error;
+   if(!child.completed){if((c->retire_operation_error||c->retire_cleanup_error)&&!c->retire_error_reported){c->retire_error_reported=1;return c->retire_operation_error?c->retire_operation_error:c->retire_cleanup_error;}c->retire_pending=child.pending&&!c->retire_operation_error&&!c->retire_cleanup_error;return e?e:EBUSY;}
+   if(e&&!c->retire_operation_error&&!c->retire_cleanup_error)c->retire_cleanup_error=e;
+   if((c->retire_operation_error||c->retire_cleanup_error)&&!c->retire_error_reported){c->retire_error_reported=1;return c->retire_operation_error?c->retire_operation_error:c->retire_cleanup_error;}
+  }
+  if(sound&&sound->challenge_object_cue.active&&sound->challenge_object_cue.object==c->objects[i]){
+   struct ssx3_wscript_process *script=sound->challenge_object_cue.owner;if(!script)return ENODATA;
+   if(script->vm_depth||script->vm_continuation||script->current_contact||script->current_impact)return EBUSY;
+   struct ssx3_sound_cancel_outcome child={0};int e=ssx3_sound_challenge_object_cue_abort_continue(sound,script,&child);
+   if(child.operation_error&&!c->retire_operation_error)c->retire_operation_error=child.operation_error;
+   if(child.cleanup_error&&!c->retire_cleanup_error)c->retire_cleanup_error=child.cleanup_error;
+   if(!child.completed){if((c->retire_operation_error||c->retire_cleanup_error)&&!c->retire_error_reported){c->retire_error_reported=1;return c->retire_operation_error?c->retire_operation_error:c->retire_cleanup_error;}c->retire_pending=child.pending&&!c->retire_operation_error&&!c->retire_cleanup_error;return e?e:EBUSY;}
+   if(e&&!c->retire_operation_error&&!c->retire_cleanup_error)c->retire_cleanup_error=e;
+   if((c->retire_operation_error||c->retire_cleanup_error)&&!c->retire_error_reported){c->retire_error_reported=1;return c->retire_operation_error?c->retire_operation_error:c->retire_cleanup_error;}
+  }
+  if(sound&&(c->objects[i]->property_readers||c->objects[i]->query_readers)){
+   struct ssx3_sound_cancel_outcome child={0};int pending=0,e=ssx3_sound_object_retire_object_continue(sound,c->objects[i],c,&pending,&child);
+   if(child.operation_error&&!c->retire_operation_error)c->retire_operation_error=child.operation_error;
+   if(child.cleanup_error&&!c->retire_cleanup_error)c->retire_cleanup_error=child.cleanup_error;
+   if(!child.completed){if((c->retire_operation_error||c->retire_cleanup_error)&&!c->retire_error_reported){c->retire_error_reported=1;return c->retire_operation_error?c->retire_operation_error:c->retire_cleanup_error;}
+    c->retire_pending=pending&&!c->retire_operation_error&&!c->retire_cleanup_error;return e?e:EBUSY;}
+   if(e&&!c->retire_operation_error&&!c->retire_cleanup_error)c->retire_cleanup_error=e;
+   if((c->retire_operation_error||c->retire_cleanup_error)&&!c->retire_error_reported){c->retire_error_reported=1;return c->retire_operation_error?c->retire_operation_error:c->retire_cleanup_error;}}
+  if(sound&&sound->process&&sound->process->world_audio){int e=ssx3_world_audio_forget_object(sound->process->world_audio,c->objects[i]);if(e){if(e!=EBUSY&&e!=EAGAIN&&!c->retire_cleanup_error)c->retire_cleanup_error=e;return e;}}
+  struct ssx3_native_gameplay_state *game=c->process?c->process->gameplay:NULL;
+  if(game&&game->actor_registry&&game->actor_registry->queue_bound){int e=ssx3_grid_actor_change_remove_object(&game->actor_registry->changes,c->objects[i]);if(e){if(e!=EBUSY&&e!=EAGAIN&&!c->retire_cleanup_error)c->retire_cleanup_error=e;return e;}}
+  int pending=0,e=ssx3_grid_dynamic_object_release_continue(c->pool,&c->objects[i],c->scene,&pending);if(e){if(e!=EBUSY&&e!=EAGAIN&&!c->retire_cleanup_error)c->retire_cleanup_error=e;c->retire_pending=pending&&!c->retire_operation_error&&!c->retire_cleanup_error&&c->follow_object!=c->objects[i];return e;}
  }
  ssx3_grid_roller_close(&c->roller);
  if(c->follow_object)ssx3_grid_object_query_release(c->follow_object);

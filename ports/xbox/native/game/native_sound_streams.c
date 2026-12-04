@@ -169,7 +169,7 @@ int ssx3_sound_stream_reset_continue(struct ssx3_sound_stream *stream,struct ssx
  if(stream->retired||stream->retained_slot<0){out->completed=1;out->operation_error=stream->close_operation_error;out->cleanup_error=stream->close_error;return out->cleanup_error;}
  if(stream->game_handle<0){out->completed=1;return 0;}
  struct ssx3_audio_stream_reset_result result=ssx3_audio_stream_reset_attempt(stream->registry,stream->game_handle);
- out->completed=result.completed;out->operation_error=result.operation_error;out->cleanup_error=result.cleanup_error;
+ out->completed=result.completed;out->pending_io=result.pending_io;out->operation_error=result.operation_error;out->cleanup_error=result.cleanup_error;
  return out->completed?out->cleanup_error:result.native_error;
 }
 int ssx3_sound_stream_reset(struct ssx3_sound_stream *stream,int *completed)

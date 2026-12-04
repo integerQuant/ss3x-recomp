@@ -168,7 +168,7 @@ static int retire_owned(struct ssx3_game_effect_buckets *owner)
  * Comparison and replacement are actual derived native calls, not a sort key
  * guessed by the container. A replacement's original links clear before its
  * real destruction; failed native destruction retains that precise owner. */
-int ssx3_game_effect_bucket_merge(struct ssx3_game_effect_buckets *owner,int32_t index)
+static int effect_bucket_merge(struct ssx3_game_effect_buckets *owner,int32_t index)
 {
  struct ssx3_game_effect_bucket *b=bucket(owner,index);if(!b)return EINVAL;
  if(index<9&&owner->actor_owner[index]){
@@ -224,6 +224,18 @@ int ssx3_game_effect_bucket_merge(struct ssx3_game_effect_buckets *owner,int32_t
   if(owner->merging){insert_before(&b->active,node);owner->merging=NULL;owner->merging_against=NULL;owner->merge_phase=0;}
  }
 }
+int ssx3_game_effect_bucket_merge_continue(struct ssx3_game_effect_buckets *owner,int32_t index,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};struct ssx3_game_effect_bucket *b=bucket(owner,index);if(!b)return EINVAL;
+ if(index<9&&owner->actor_owner[index]){
+  if(owner->merge_active||owner->retiring)return EBUSY;
+  return ssx3_grid_actor_process_flush_outcome(owner->actor_owner[index],(unsigned)index,owner,out);
+ }
+ int e=effect_bucket_merge(owner,index);out->completed=!e&&!owner->merge_active&&!owner->retiring;
+ if(e&&owner->first_error)out->cleanup_error=owner->first_error;return e;
+}
+int ssx3_game_effect_bucket_merge(struct ssx3_game_effect_buckets *owner,int32_t index)
+{struct ssx3_sound_cancel_outcome out={0};int e=ssx3_game_effect_bucket_merge_continue(owner,index,&out);return out.completed?(out.operation_error?out.operation_error:out.cleanup_error):e?e:EBUSY;}
 /* 1D4440 snapshots the preceding active object before invoking its actual
  * destructor. The callback owns its unlink and must retain a failed owner. */
 int ssx3_game_effect_bucket_clear(struct ssx3_game_effect_buckets *owner,int32_t index)
@@ -233,9 +245,12 @@ int ssx3_game_effect_bucket_clear(struct ssx3_game_effect_buckets *owner,int32_t
  error=retire_owned(owner);if(error)return error;
  if(index<9&&owner->actor_owner[index]){
   if(owner->merge_active||owner->merging)return EBUSY;
-  error=ssx3_grid_actor_process_retire_all(owner->actor_owner[index],(unsigned)index);
-  if(error&&ssx3_grid_actor_process_retired(owner->actor_owner[index],(unsigned)index)&&!owner->first_error)owner->first_error=error;
-  return error;
+  int handoff=ssx3_grid_actor_process_flush_handoff(owner->actor_owner[index],(unsigned)index,owner);if(handoff)return handoff;
+  struct ssx3_sound_cancel_outcome child={0};error=ssx3_grid_actor_process_retire_all_continue(owner->actor_owner[index],(unsigned)index,&child);
+  if(child.operation_error&&!owner->retire_operation_error)owner->retire_operation_error=child.operation_error;
+  if(child.cleanup_error&&!owner->retire_cleanup_error)owner->retire_cleanup_error=child.cleanup_error;
+  if(child.completed&&!owner->first_error)owner->first_error=child.operation_error?child.operation_error:child.cleanup_error?child.cleanup_error:error;
+  return error?error:child.completed?(child.operation_error?child.operation_error:child.cleanup_error):EBUSY;
  }
  if(owner->merging&&owner->merging_bucket==index){
   struct ssx3_game_effect_node *node=owner->merging;
@@ -260,8 +275,10 @@ int ssx3_game_effect_buckets_retire_nodes(struct ssx3_game_effect_buckets *owner
  if(!owner)return EINVAL;if(!owner->opened)return 0;if(owner->traversals)return EBUSY;
  if(owner->merge_active||owner->merging)return EBUSY;
  for(int32_t i=0;i<owner->count;i++){
-  if(i==1&&owner->actor_owner[1]){int e=ssx3_grid_actor_process_retire_owned(owner->actor_owner[1]);
-   if(!ssx3_grid_actor_process_owned_retired(owner->actor_owner[1]))return e?e:EBUSY;if(e&&!owner->first_error)owner->first_error=e;}
+  if(i==1&&owner->actor_owner[1]){int handoff=ssx3_grid_actor_process_flush_handoff(owner->actor_owner[1],1,owner);if(handoff)return handoff;struct ssx3_sound_cancel_outcome child={0};int e=ssx3_grid_actor_process_retire_owned_continue(owner->actor_owner[1],&child);
+   if(child.operation_error&&!owner->retire_operation_error)owner->retire_operation_error=child.operation_error;
+   if(child.cleanup_error&&!owner->retire_cleanup_error)owner->retire_cleanup_error=child.cleanup_error;
+   if(!child.completed)return e?e:EBUSY;if(!owner->first_error)owner->first_error=child.operation_error?child.operation_error:child.cleanup_error?child.cleanup_error:e;}
   int e=ssx3_game_effect_bucket_clear(owner,i);
   if(e&&(owner->buckets[i].active.next!=&owner->buckets[i].active||owner->merging||owner->retiring))return e;
  }

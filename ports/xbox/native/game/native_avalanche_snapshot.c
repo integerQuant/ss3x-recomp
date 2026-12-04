@@ -65,15 +65,18 @@ static int restore_release(struct ssx3_avalanche_restore *op,int *done)
  * Native operations can suspend at a real owner failure; do not replay one. */
 int ssx3_avalanche_restore_continue(struct ssx3_avalanche_restore *op,int *done)
 {
- if(!op||!done||!op->phase||!op->owner)return EINVAL;*done=0;
+ if(!op||!done||!op->phase||!op->owner)return EINVAL;*done=0;op->pending_io=0;
  if(op->phase==3)return EBUSY;
  if(op->error)return op->error;
  if(op->phase==1){
-  while(op->cursor<16){int retired=0;op->owner->restore_internal=1;
-   int e=ssx3_avalanche_retire_instance_continue(op->owner,op->cursor,&retired);op->owner->restore_internal=0;
+  while(op->cursor<16){int retired=0;struct ssx3_avalanche_active_instance *before=op->owner->active_instances[op->cursor];
+   if(before&&before->sound)before->sound->pending_io=0;if(before&&before->nodes)before->nodes->retire_pending=0;op->owner->restore_internal=1;
+   struct ssx3_sound_cancel_outcome child={0};int e=ssx3_avalanche_retire_instance_outcome(op->owner,op->cursor,&child);retired=child.completed;op->owner->restore_internal=0;
+   if(child.operation_error&&!op->cancel.operation_error)op->cancel.operation_error=child.operation_error;
+   if(child.cleanup_error&&!op->cancel.cleanup_error)op->cancel.cleanup_error=child.cleanup_error;
    struct ssx3_avalanche_active_instance *a=op->owner->active_instances[op->cursor];
    if(a&&a->retire_error&&!op->error)op->error=a->retire_error;
-   if(!retired)return e?e:EBUSY;++op->cursor;if(e){op->error=e;return e;}}
+   if(!retired){op->pending_io=child.pending&&!op->cancel.operation_error&&!op->cancel.cleanup_error;return e?e:EBUSY;}++op->cursor;if(e||child.operation_error||child.cleanup_error){op->error=child.operation_error?child.operation_error:child.cleanup_error?child.cleanup_error:e;return op->error;}}
   op->cursor=0;op->phase=2;
  }
  while(op->cursor<16){int32_t key;memcpy(&key,op->image.bytes+op->cursor*4,4);
@@ -125,7 +128,9 @@ int ssx3_avalanche_restore_cancel_continue(struct ssx3_avalanche_restore *op,str
   while(op->donation_cursor<16){int e=avalanche_handoff(op,op->owner->active_instances[op->donation_cursor]);*out=op->cancel;if(e)return e;++op->donation_cursor;}
   op->cancelling=1;op->phase=3;op->cursor=0;}
  while(op->cursor<16){int retired=0;op->owner->restore_internal=1;
-  int e=ssx3_avalanche_retire_instance_continue(op->owner,op->cursor,&retired);op->owner->restore_internal=0;
+  struct ssx3_sound_cancel_outcome child={0};int e=ssx3_avalanche_retire_instance_outcome(op->owner,op->cursor,&child);retired=child.completed;op->owner->restore_internal=0;
+  if(child.operation_error&&!op->cancel.operation_error)op->cancel.operation_error=child.operation_error;
+  if(child.cleanup_error&&!op->cancel.cleanup_error)op->cancel.cleanup_error=child.cleanup_error;
   struct ssx3_avalanche_active_instance *a=op->owner->active_instances[op->cursor];
   if(a&&a->retire_error&&!op->cancel.cleanup_error)op->cancel.cleanup_error=a->retire_error;
   if(!retired){*out=op->cancel;return e?e:EBUSY;}

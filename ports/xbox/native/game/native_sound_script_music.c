@@ -203,17 +203,18 @@ int ssx3_sound_chartune_enter(struct ssx3_native_sound_context *s,int *completed
 }
 int ssx3_sound_chartune_leave_continue(struct ssx3_native_sound_context *s,struct ssx3_sound_cancel_outcome *out)
 {
- if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};int e=admit(s);if(e)return e;
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(s&&s->chartune.method==3&&s->process&&s->process->callbacks&&ssx3_process_callbacks_is_actor(s->process->callbacks))s->chartune.leave_pending=0;int e=admit(s);if(e)return e;
  struct ssx3_sound_chartune *op=&s->chartune;*out=op->leave_out;
  if(op->cleanup_stage)return EBUSY;
  if(op->error){out->operation_error=op->error;return op->error;}
  if(op->cleanup.cleanup_error){out->cleanup_error=op->cleanup.cleanup_error;return out->cleanup_error;}
  if(!op->stage){op->method=3;op->stage=1;op->leave_out=(struct ssx3_sound_cancel_outcome){0};}
  if(op->method!=3)return EBUSY;
+ op->leave_pending=0;
  if(op->stage==1){
   if(op->active){int admitted=0;struct ssx3_sound_cancel_outcome child={0};
    e=ssx3_native_game_audio_stop_music_owned_outcome_continue(&s->game_audio,op,&admitted,&child);
-   if(admitted&&!child.completed)op->stop_started=1;
+   if(admitted&&!child.completed){op->stop_started=1;if(!child.operation_error&&!child.cleanup_error)op->leave_pending=child.pending;}
    if(child.operation_error&&!op->leave_out.operation_error)op->leave_out.operation_error=child.operation_error;
    if(child.cleanup_error&&!op->leave_out.cleanup_error)op->leave_out.cleanup_error=child.cleanup_error;
    if(child.cleanup_error&&!op->cleanup.cleanup_error)op->cleanup.cleanup_error=child.cleanup_error;
@@ -229,6 +230,8 @@ int ssx3_sound_chartune_leave_continue(struct ssx3_native_sound_context *s,struc
  }
  *out=op->leave_out;out->completed=1;op->active=op->deferred=0;op->stage=op->method=0;op->leave_out=(struct ssx3_sound_cancel_outcome){0};return out->cleanup_error;
 }
+int ssx3_sound_chartune_leave_pending(const struct ssx3_native_sound_context *s)
+{return s&&s->chartune.method==3&&s->chartune.stage==1&&s->chartune.stop_started&&!s->chartune.error&&!s->chartune.cleanup_stage&&!s->chartune.cleanup.cleanup_error&&s->game_audio.stop_owner==&s->chartune&&!s->game_audio.stop_abort_active&&s->chartune.leave_pending;}
 int ssx3_sound_chartune_leave(struct ssx3_native_sound_context *s,int *completed)
 {if(!completed)return EINVAL;*completed=0;struct ssx3_sound_cancel_outcome out={0};int e=ssx3_sound_chartune_leave_continue(s,&out);*completed=out.completed;return out.operation_error?out.operation_error:e;}
 

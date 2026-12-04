@@ -75,10 +75,10 @@ struct ssx3_audio_stream_mutation_result ssx3_audio_stream_set_level(struct ssx3
 struct ssx3_audio_stream_mutation_result ssx3_audio_stream_set_send(struct ssx3_audio_stream_registry *,int32_t,int8_t index,int8_t value);
 int ssx3_audio_stream_start_voice(struct ssx3_audio_stream_registry *,int32_t,uint16_t,uint8_t,uint16_t);
 int ssx3_audio_stream_reset(struct ssx3_audio_stream_registry *,int32_t);
-struct ssx3_audio_stream_reset_result { int native_error,operation_error,cleanup_error; unsigned completed,admitted; };
+struct ssx3_audio_stream_reset_result { int native_error,operation_error,cleanup_error; unsigned completed,admitted,pending_io; };
 struct ssx3_audio_stream_reset_result ssx3_audio_stream_reset_attempt(struct ssx3_audio_stream_registry *,int32_t);
 struct ssx3_audio_stream_reset_result ssx3_audio_stream_reset_join_io(struct ssx3_audio_stream_registry *,int32_t);
-struct ssx3_audio_stream_remove_result { int native_error,operation_error,cleanup_error; int32_t game_result; unsigned retired,absent; };
+struct ssx3_audio_stream_remove_result { int native_error,operation_error,cleanup_error; int32_t game_result; unsigned retired,absent,pending_io; };
 struct ssx3_audio_stream_remove_result ssx3_audio_stream_remove(struct ssx3_audio_stream_registry *,int32_t,struct ssx3_native_file_result *);
 struct ssx3_audio_stream_remove_result ssx3_audio_stream_remove_join_io(struct ssx3_audio_stream_registry *,int32_t,struct ssx3_native_file_result *);
 /* 190340: retire each currently published stream in physical order. */

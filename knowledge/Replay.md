@@ -13,6 +13,13 @@ Serialized restore ownership joins the actual actor, scheduler, audio, Script an
 World borrowers. These connected changes are consolidated into the production source checkpoint;
 whole-service runtime acceptance remains open.
 
+[Pause and return](Pause%20and%20return.md) owns the current caller-identified
+begin/stop and restore dependency batch. Genuine stream I/O receipts propagate
+through music and restore; retained frames or mixer workspaces alone do not prove
+asynchronous progress. Actor cleanup joins exact object borrowers and carries
+independent operation/cleanup errors through its real callers. This batch is
+source-reviewed and production-title compiled, with no new runtime qualification.
+
 Reset preflights external frame loans, then clears Replay-owned associations and
 retires actual frame dictionaries. Suspended actor merges retain their operation.
 Restore releases collision/nearby-query loans only after live consumers end.

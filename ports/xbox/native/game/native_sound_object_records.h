@@ -14,6 +14,7 @@ int ssx3_sound_object_update(struct ssx3_native_sound_context *);
 int ssx3_sound_object_retire_slot(struct ssx3_native_sound_context *,unsigned,int *);
 /* 10FA00 scans all physical records; its third argument is unused by Source. */
 int ssx3_sound_object_stop_matching(struct ssx3_native_sound_context *,struct ssx3_wscript_process *,struct ssx3_grid_object *,int32_t,int32_t,int *);
+int ssx3_sound_object_retire_object_continue(struct ssx3_native_sound_context *,struct ssx3_grid_object *,const void *,int *,struct ssx3_sound_cancel_outcome *);
 int ssx3_sound_object_retire_slot_continue(struct ssx3_native_sound_context *,unsigned,struct ssx3_sound_cancel_outcome *);
 int ssx3_sound_object_abort_failed_continue(struct ssx3_native_sound_context *,struct ssx3_wscript_process *,struct ssx3_grid_object *,struct ssx3_sound_cancel_outcome *);
 int ssx3_sound_object_stop_abort_continue(struct ssx3_native_sound_context *,struct ssx3_sound_cancel_outcome *);
