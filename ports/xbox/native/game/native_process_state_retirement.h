@@ -10,7 +10,7 @@ struct ssx3_native_process_state_retirement {
  struct ssx3_native_execution_manager *execution;
  struct ssx3_native_game_state *current;
  unsigned stage,current_stopped,complete;
- int consumed_error;
+ int consumed_error,operation_error,cleanup_error;
 };
 int ssx3_native_process_state_retirement_continue(struct ssx3_native_process_state_retirement *,
  struct ssx3_native_game_process_input *,struct ssx3_native_first_state_process *,int *);

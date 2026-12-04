@@ -14,25 +14,16 @@ required complete native dependency whenever the connected work reaches it.
 The owner stopped new game runs except specifically necessary evidence capture.
 Use saved evidence and complete native source responsibilities before checking.
 
-The current package has four production checkpoints:
+The current package follows the new Player input stop after continued Snow Jam
+racing and Pause. Complete the shared AI marker-query contract, Original packet
+producer/consumer dispatch and typed error provenance through module, execution
+manager and title retirement. Preserve genuine absent data and actual child waits.
 
-1. Presentation: finish Source/MAIN candidate, retry, exact receipt, captured-frame
-   and Vulkan disposal ownership, retaining the original failure across cancellation.
-2. Roster lifetime: finish typed partial-load/Script/Mission quiescence, synchronous
-   failure handling, full shutdown and reuse without retrying completed failures.
-3. Controller input: complete absent-capability output, typed poll consumption,
-   failed retirement, bridge notification, detach/reconnect and shutdown/reuse.
-4. World rendering: compare all authored patch shader/combiner and transform/stream
-   variants; implement proved differences and preserve unresolved hardware behavior.
-
-Main owns presentation; workers own input/roster lifetime and static World patches.
-The one essential capture located MAIN input as primary; its connected lifetime
-now takes priority. No further game run is planned for this checkpoint. Once this source package is
-compiled/published, recover the optional module input-gate allocation/admission
-producer before composing its native synchronized-pad factories and full lifetime.
-Review complete connected components, then one combined production build. Do not
-launch gameplay for routine checking; an exceptional capture must identify evidence
-that saved data and static review cannot supply.
+Main owns AI input and integration. Workers own independent Player-consumer review
+and shutdown provenance. Review the whole connected batch, then one production
+build. The controlled run is complete; no further game run is planned. Geometry,
+career, optional module input-gate production and full Replay remain separate open
+responsibilities; pursue one when the native dependency chain actually reaches it.
 
 For each responsibility: implement → identify missing dependency → implement that
 dependency natively → return. Establish its full original contract, not only the

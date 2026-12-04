@@ -213,16 +213,18 @@ int ssx3_native_actor_delay_one_ms(struct ssx3_native_actor *a,int *error)
  }
  --a->waiting;pthread_mutex_unlock(&a->mutex);*error=e;return e?0:ssx3_native_actor_service_calls(a,error);
 }
-int ssx3_native_actor_close(struct ssx3_native_actor **owner,int *error)
+int ssx3_native_actor_close_continue(struct ssx3_native_actor **owner,int *error,struct ssx3_native_actor_close_outcome *out)
 {
- if(!owner||!*owner||!error)return 0;struct ssx3_native_actor *a=*owner;*error=0;
+ if(!owner||!*owner||!error||!out)return 0;*out=(struct ssx3_native_actor_close_outcome){0};struct ssx3_native_actor *a=*owner;*error=0;
  if(!ssx3_native_actor_is_current(a)){*error=EPERM;return 0;}
  int e;if(a->cond_destroyed)goto destroy_mutex;
- e=pthread_mutex_lock(&a->mutex);if(e){*error=e;return 0;}
- if(a->waiting||a->delivering||a->call_waiters||a->call_depth||a->calls||a->scope_owner||a->operation||a->transfers){pthread_mutex_unlock(&a->mutex);*error=EBUSY;return 0;}
+ e=pthread_mutex_lock(&a->mutex);if(e){*error=out->cleanup_error=e;return 0;}
+ if(a->waiting||a->delivering||a->call_waiters||a->call_depth||a->calls||a->scope_owner||a->operation||a->transfers){pthread_mutex_unlock(&a->mutex);*error=EBUSY;out->admission_blocked=1;return 0;}
  struct apc *pending=a->head;a->head=NULL;a->tail=&a->head;
- pthread_mutex_unlock(&a->mutex);while(pending){struct apc *next=pending->next;free(pending);pending=next;}e=pthread_cond_destroy(&a->changed);if(e){*error=e;return 0;}
+ pthread_mutex_unlock(&a->mutex);while(pending){struct apc *next=pending->next;free(pending);pending=next;}e=pthread_cond_destroy(&a->changed);if(e){*error=out->cleanup_error=e;return 0;}
  a->cond_destroyed=1;
-destroy_mutex: e=pthread_mutex_destroy(&a->mutex);if(e){*error=e;return 0;}struct ssx3_native_actor **link=&current_actor;while(*link&&*link!=a)link=&(*link)->next_current;
- if(*link)*link=a->next_current;free(a);*owner=NULL;return 1;
+destroy_mutex: e=pthread_mutex_destroy(&a->mutex);if(e){*error=out->cleanup_error=e;return 0;}struct ssx3_native_actor **link=&current_actor;while(*link&&*link!=a)link=&(*link)->next_current;
+ if(*link)*link=a->next_current;free(a);*owner=NULL;out->completed=1;return 1;
 }
+int ssx3_native_actor_close(struct ssx3_native_actor **owner,int *error)
+{struct ssx3_native_actor_close_outcome out={0};return ssx3_native_actor_close_continue(owner,error,&out);}

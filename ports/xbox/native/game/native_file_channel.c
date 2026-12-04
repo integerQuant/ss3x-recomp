@@ -502,14 +502,17 @@ int ssx3_native_file_set_completion(struct ssx3_native_file_channel *c,
 }
 int ssx3_native_file_is_designated_actor(struct ssx3_native_file_channel *c)
 {return c&&ssx3_process_callbacks_is_actor(c->callbacks);}
-int ssx3_native_file_pump_actor(struct ssx3_native_file_channel *c,int *error)
+int ssx3_native_file_pump_actor_continue(struct ssx3_native_file_channel *c,int *error,struct ssx3_native_file_pump_outcome *out)
 {
- if(!error)return 0;*error=0;if(!c||!ssx3_native_file_is_designated_actor(c)){*error=EINVAL;return 0;}
- if(!ssx3_native_actor_service_current(error))return 0;
+ if(!error||!out)return 0;*error=0;*out=(struct ssx3_native_file_pump_outcome){0};if(!c||!ssx3_native_file_is_designated_actor(c)){*error=EINVAL;return 0;}
+ if(!ssx3_native_actor_service_current(error)){out->cleanup_error=*error?*error:EIO;return 0;}
  int e=atomic_load(&c->callbacks->error);if(!e)e=ssx3_native_timer_service_status(c->callbacks->timers);
- if(e){*error=e;return 0;}ssx3_process_callbacks_dispatch(c->callbacks,0);
- return ssx3_native_actor_delay_one_ms(c->callbacks->actor,error);
+ if(e){*error=out->operation_error=e;return 0;}ssx3_process_callbacks_dispatch(c->callbacks,0);
+ if(!ssx3_native_actor_delay_one_ms(c->callbacks->actor,error)){out->cleanup_error=*error?*error:EIO;return 0;}
+ return 1;
 }
+int ssx3_native_file_pump_actor(struct ssx3_native_file_channel *c,int *error)
+{struct ssx3_native_file_pump_outcome out={0};return ssx3_native_file_pump_actor_continue(c,error,&out);}
 int ssx3_native_file_wait_continue(struct ssx3_native_file_channel *c,struct ssx3_native_file_request *q,struct ssx3_native_file_wait_outcome *out)
 {
  if(!out)return EINVAL;*out=(struct ssx3_native_file_wait_outcome){0};if(!c||!q)return EINVAL;

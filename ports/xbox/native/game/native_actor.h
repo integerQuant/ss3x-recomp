@@ -38,5 +38,7 @@ int ssx3_native_actor_delay_zero(struct ssx3_native_actor *,int *native_error);
 int ssx3_native_actor_delay_one_ms(struct ssx3_native_actor *,int *native_error);
 /* Called at actual thread exit after concurrent submitters and callbacks join;
  * undelivered APC nodes are discarded as part of that real termination. */
+struct ssx3_native_actor_close_outcome { int cleanup_error; unsigned completed,admission_blocked; };
+int ssx3_native_actor_close_continue(struct ssx3_native_actor **,int *native_error,struct ssx3_native_actor_close_outcome *);
 int ssx3_native_actor_close(struct ssx3_native_actor **,int *native_error);
 #endif

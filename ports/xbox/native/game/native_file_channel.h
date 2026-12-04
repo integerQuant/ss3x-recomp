@@ -116,6 +116,8 @@ struct ssx3_native_file_wait_outcome {int completed,retired,operation_error,clea
 int ssx3_native_file_wait_continue(struct ssx3_native_file_channel *,struct ssx3_native_file_request *,struct ssx3_native_file_wait_outcome *);
 int ssx3_native_file_wait(struct ssx3_native_file_channel *,struct ssx3_native_file_request *,int *native_error);
 int ssx3_native_file_is_designated_actor(struct ssx3_native_file_channel *);
+struct ssx3_native_file_pump_outcome { int operation_error,cleanup_error; };
+int ssx3_native_file_pump_actor_continue(struct ssx3_native_file_channel *,int *native_error,struct ssx3_native_file_pump_outcome *);
 int ssx3_native_file_pump_actor(struct ssx3_native_file_channel *,int *native_error);
 struct ssx3_native_file_retire_outcome {int completed,worker_error,cleanup_error;struct ssx3_native_file_result request_result;};
 int ssx3_native_file_retire_continue(struct ssx3_native_file_channel *,struct ssx3_native_file_request *,struct ssx3_native_file_retire_outcome *);

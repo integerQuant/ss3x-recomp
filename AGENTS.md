@@ -29,9 +29,10 @@ unfinished. A component pass never establishes completion of its parent service.
 
 ## Implementation and verification
 
-The owner resumed heavy source development after the racing capture on 2026-12-04.
-New game runs are stopped, except an extra run specifically needed to capture
-missing evidence. Main owns any such capture, software input and combined builds. Up to two Terra 6.1 medium workers may handle independent source
+The owner resumed native development after the controlled qualification run on
+2026-12-04. Main owns Player input and complete connected dependencies; new game
+runs remain stopped pending another ready checkpoint and owner direction. Main owns genuine software input and build/runtime integration.
+Up to two Terra 6.1 medium workers may handle independent source
 responsibilities. Keep canonical source immutable during qualification; workers
 prepare isolated changes until Main admits integration. Preserve prior evidence,
 original inputs, installed title and actual saves.

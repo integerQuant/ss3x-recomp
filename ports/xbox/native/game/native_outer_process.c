@@ -157,6 +157,7 @@ int ssx3_native_outer_process_retire_renderer(struct ssx3_native_outer_process *
    if(!in->engine->replay_retired||!in->engine->session_detached){
     if(!ssx3_native_game_process_input_release(in->engine,&result))return input_retirement_error(&result);
    }
+   if(in->engine->retirement_error&&!o->retirement_error)o->retirement_error=in->engine->retirement_error;
    o->prestart=NULL; /* Borrowed initial-state pointer; actual loop retired it. */
    break;
   case 3:

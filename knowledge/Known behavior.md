@@ -12,7 +12,7 @@ still requires investigation before removing its guard.
 | Script function-map keys ignore function index | Preserve original key equality/hash behavior |
 | Missing course timing produces unsigned/wrapped timeout behavior | Preserve; use the correct authored event/course in production |
 | Competition penalty lookup exceeds its five entries | Preserve backed reads; retain the guard beyond real backing |
-| AI missing-jump-marker output is unwritten | Retain explicit unsupported behavior; do not invent a value |
+| AI missing-jump-marker output is unwritten | Correct absence handling under the owner’s documented bug-fix authorization; see Player input below |
 | Stream monitor speech names overwrite adjacent fields | Preserve meaningful original effects within established native bounds |
 | Original landing normalization can receive zero velocity | Preserve arithmetic; fix missing native production causes, not physics by guess |
 
@@ -415,3 +415,37 @@ uncertain effect that kills MAIN input dispatch. Typed input retirement preserve
 actual token consumption and separate cleanup failures, including failed open,
 background quiescence and sampling/refresh races. [Controller input](Controller%20input.md)
 owns the full native contract and runtime qualification limits.
+
+## Player input
+
+The Original AI landing reader uses an unwritten marker flag when its actual
+path query finds no jump marker. The port previously returned `ENOTSUP` for that
+case. Under the owner's documented bug-fix authorization, an absent marker now
+clears only the marker-dependent special flag and takes the existing no-marker
+landing branch. It does not create a marker, jump action, speed or endpoint.
+The shared query returns explicit presence; all cruise, jump, avoid/chase and
+landing callers consume flags only from a completed hit. Authored hits retain
+their original packed fields, speed, positions and random-number order.
+This is a deliberate correction of undefined Original behavior, not reconstruction
+of a known stack byte. Source-reviewed and production title compiled; runtime qualification pending.
+
+The Original Player input dispatcher reads the actual virtual packet before
+selecting a consumer and returns without a consumer for submodes beyond its table.
+The port's earlier admission guard rejected those values before the read, including
+the constructor's initial submode. Native dispatch now preserves the read and
+decline order. Read failures remain errors; reporting distinguishes them from
+consumer failures and names the actual Player selection and physics submode.
+The latest captured NPC stop remains unattributed between its possible child paths.
+
+Shutdown previously folded GameModule and worker-manager operation errors into a
+single result, which title retirement could report as cleanup failure. Native
+retirement now preserves independent operation and cleanup outcomes before freeing
+their owners and through pending retries. Actual callback/timer failures remain
+operation errors; actor-service and timer/worker destruction failures remain separate.
+Actor-close refusal for live borrowers stays pending without becoming a permanent
+cleanup error. Actual pthread destruction failure retains the manager and its
+per-resource progress, allowing retry without destroying a consumed object twice.
+Input-owner close also retains failed mutex destruction; completed MAIN lifecycle
+work stays consumed across Source wait failure. Outer/title retain its real error.
+Legacy aggregate callers remain supported. Source-reviewed and compiled; runtime qualification
+of failure/cancel/reuse variants remains open.

@@ -108,9 +108,9 @@ static int seed_game_random(struct ssx3_native_title_entry *t)
 static int retire_failed_states(struct ssx3_native_title_entry *t)
 {
  int done=0,error=ssx3_native_process_state_retirement_continue(&t->state_retirement,&t->engine,&t->frontend,&done);
- if(t->state_retirement.consumed_error&&!t->consumed_cleanup_error)t->consumed_cleanup_error=t->state_retirement.consumed_error;
+ if(t->state_retirement.operation_error&&!t->consumed_operation_error)t->consumed_operation_error=t->state_retirement.operation_error;
+ if(t->state_retirement.cleanup_error&&!t->consumed_cleanup_error)t->consumed_cleanup_error=t->state_retirement.cleanup_error;
  if(!done)return error?error:EBUSY;
- if(error&&!t->consumed_cleanup_error)t->consumed_cleanup_error=error;
  return 0;
 }
 
@@ -125,14 +125,15 @@ static int source_cleanup(struct ssx3_native_title_entry *t)
  struct ssx3_native_file_result file={0};
  if(atomic_load(&t->source_error)&&t->engine.input&&
     ssx3_native_process_input_execution(t->engine.input)){
-  if(!ssx3_native_game_process_abort_workers(&t->engine,&input))
-   return input.native_error?input.native_error:EBUSY;
-  /* The manager remains alive for the real state/task borrowers. */
-  int expected_cancel=input.native_error==ECANCELED&&
+  int joined=ssx3_native_game_process_abort_workers(&t->engine,&input);
+  int operation=input.worker_retirement.operation_error;
+  int expected_cancel=operation==ECANCELED&&
    (atomic_load(&t->host_cancelled)||t->engine.loop.host_cancelled||
     (t->frontend.published_frontend&&t->frontend.published_frontend->worker_host_cancelled));
-  if(input.native_error&&!expected_cancel&&!t->consumed_cleanup_error)
-   t->consumed_cleanup_error=input.native_error;
+  if(operation&&!expected_cancel&&!t->consumed_operation_error)t->consumed_operation_error=operation;
+  if(input.worker_retirement.cleanup_error&&!t->consumed_cleanup_error)
+   t->consumed_cleanup_error=input.worker_retirement.cleanup_error;
+  if(!joined)return input.native_error?input.native_error:EBUSY;
  }
  /* The execution worker has joined before this Source-owned first failure
   * is read. A genuine unrelated graphics failure outranks window close. */
@@ -167,10 +168,23 @@ static int source_cleanup(struct ssx3_native_title_entry *t)
   return input.native_error?input.native_error:
    input.input.native_error?input.input.native_error:
    input.lifecycle.native_error?input.lifecycle.native_error:EIO;
- if(t->engine.input&&!ssx3_native_game_process_engine_close(&t->engine,&input)){
-  if(ssx3_native_process_input_execution(t->engine.input))return input.native_error?input.native_error:EBUSY;
-  if(input.native_error&&!t->consumed_cleanup_error)t->consumed_cleanup_error=input.native_error;
-  return EAGAIN;
+ if(t->engine.retirement_error&&!t->consumed_cleanup_error)t->consumed_cleanup_error=t->engine.retirement_error;
+ if(t->engine.input){
+  int closed=ssx3_native_game_process_engine_close(&t->engine,&input);
+  int operation=input.worker_retirement.operation_error;
+  int expected_cancel=operation==ECANCELED&&
+   (atomic_load(&t->host_cancelled)||t->engine.loop.host_cancelled||
+    (t->frontend.published_frontend&&t->frontend.published_frontend->worker_host_cancelled));
+  if(operation&&!expected_cancel&&!t->consumed_operation_error)t->consumed_operation_error=operation;
+  if(input.worker_retirement.cleanup_error&&!t->consumed_cleanup_error)t->consumed_cleanup_error=input.worker_retirement.cleanup_error;
+  if(t->engine.retirement_error&&!t->consumed_cleanup_error)t->consumed_cleanup_error=t->engine.retirement_error;
+  if(!closed){
+   if(t->engine.input&&ssx3_native_process_input_execution(t->engine.input))return input.native_error?input.native_error:EBUSY;
+   if(t->engine.input&&input.input.native_error)return input.input.native_error;
+   if(t->engine.input&&input.lifecycle.native_error)return input.lifecycle.native_error;
+   if(t->engine.input&&!input.worker_retirement.completed)return EIO;
+   return EAGAIN;
+  }
  }
  if(t->startup.constructed){error=ssx3_native_process_startup_close(&t->startup);if(error)return error;}
  if(t->process.bound){error=ssx3_native_game_process_context_release(&t->process);if(error)return error;}
@@ -340,6 +354,8 @@ done:
  if(t->frontend.save_close_error&&(!atomic_load(&t->source_error)||atomic_load(&t->host_cancelled))){
   atomic_store(&t->source_error,t->frontend.save_close_error);atomic_store(&t->host_cancelled,0);
  }
+ if(t->consumed_operation_error||t->consumed_cleanup_error)
+  fprintf(stderr,"native retirement outcomes: operation_error=%d cleanup_error=%d\n",t->consumed_operation_error,t->consumed_cleanup_error);
  if(t->consumed_cleanup_error){
   fprintf(stderr,"native retirement completed with error=%d\n",t->consumed_cleanup_error);
   if(!atomic_load(&t->source_error)||atomic_load(&t->host_cancelled)){atomic_store(&t->source_error,t->consumed_cleanup_error);atomic_store(&t->host_cancelled,0);}

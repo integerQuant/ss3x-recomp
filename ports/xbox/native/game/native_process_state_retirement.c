@@ -40,6 +40,17 @@ static int consume_result(struct ssx3_native_process_state_retirement *o,struct 
 {
  if(!r.consumed)return r.native_error?r.native_error:EIO;
  if(r.native_error&&!o->consumed_error)o->consumed_error=r.native_error;
+ if(r.native_error&&!o->cleanup_error)o->cleanup_error=r.native_error;
+ return 0;
+}
+static int retire_module(struct ssx3_native_process_state_retirement *o,struct ssx3_native_game_state *s)
+{
+ struct ssx3_native_module_retirement_outcome child={0};
+ struct ssx3_native_game_state_result r=ssx3_native_production_game_module_abort_continue(s,&child);
+ if(child.operation_error&&!o->operation_error)o->operation_error=child.operation_error;
+ if(child.cleanup_error&&!o->cleanup_error)o->cleanup_error=child.cleanup_error;
+ if(!child.completed)return r.native_error?r.native_error:EBUSY;
+ if(r.native_error&&!o->consumed_error)o->consumed_error=r.native_error;
  return 0;
 }
 static int retire_first(struct ssx3_native_process_state_retirement *o,struct ssx3_native_first_state *s)
@@ -58,14 +69,15 @@ static int retire_slot(struct ssx3_native_process_state_retirement *o,struct ssx
  int e;
  if(frontend->published_frontend&&s==&frontend->published_frontend->state)e=retire_first(o,frontend->published_frontend);
  else if(frontend->constructing_frontend&&s==&frontend->constructing_frontend->state)e=retire_first(o,frontend->constructing_frontend);
- else if(ssx3_native_production_game_module_is(s))e=consume_result(o,ssx3_native_production_game_module_abort(s));
+ else if(ssx3_native_production_game_module_is(s))e=retire_module(o,s);
  else if(ssx3_native_alt_frontend_is(s,frontend))e=consume_result(o,s->ops->destroy(s));
  else {
   if(!s->ops||!s->ops->destroy||(current&&!s->ops->stop))return ENOTSUP;
   if(s->source_actor!=o->engine->loop.callbacks->actor)return EPERM;
   if(current&&!o->current_stopped){struct ssx3_native_game_state_result r=s->ops->stop(s);
    if(!r.stopped)return r.native_error?r.native_error:EBUSY;
-   if(r.native_error&&!o->consumed_error)o->consumed_error=r.native_error;o->current_stopped=1;}
+   if(r.native_error&&!o->consumed_error)o->consumed_error=r.native_error;
+   if(r.native_error&&!o->cleanup_error)o->cleanup_error=r.native_error;o->current_stopped=1;}
   if(*slot!=s)return EBUSY;
   e=consume_result(o,s->ops->destroy(s));
  }
@@ -78,7 +90,7 @@ int ssx3_native_process_state_retirement_continue(struct ssx3_native_process_sta
 {
  if(!o||!engine||!frontend||!done)return EINVAL;*done=0;
  if(o->engine&&(o->engine!=engine||o->frontend!=frontend))return EBUSY;
- if(o->complete){if(has_owners(engine,frontend)||worker_pending(engine))return EBUSY;*done=1;return o->consumed_error;}
+ if(o->complete){if(has_owners(engine,frontend)||worker_pending(engine))return EBUSY;*done=1;return o->operation_error?o->operation_error:o->cleanup_error?o->cleanup_error:o->consumed_error;}
  if(!o->engine&&!has_owners(engine,frontend)){
   if(worker_pending(engine))return EBUSY;
   o->engine=engine;o->frontend=frontend;o->complete=1;*done=1;return 0;
@@ -104,10 +116,10 @@ int ssx3_native_process_state_retirement_continue(struct ssx3_native_process_sta
  if(o->stage==5){struct ssx3_native_game_state *s=frontend->process_context->module_owner;
   if(o->current&&o->current!=s)return EBUSY;
   if(s){if(!ssx3_native_production_game_module_is(s))return ENOTSUP;
-   o->current=s;e=consume_result(o,ssx3_native_production_game_module_abort(s));if(e)return e;
+   o->current=s;e=retire_module(o,s);if(e)return e;
    if(frontend->process_context->module_owner)return EBUSY;}o->current=NULL;o->stage=6;}
  if(has_owners(engine,frontend)||worker_pending(engine))return EBUSY;
- o->complete=1;*done=1;return o->consumed_error;
+ o->complete=1;*done=1;return o->operation_error?o->operation_error:o->cleanup_error?o->cleanup_error:o->consumed_error;
 }
 int ssx3_native_process_state_retirement_close(struct ssx3_native_process_state_retirement *o)
 {

@@ -4,7 +4,7 @@ Production frame ownership and the current source repair batch. Runtime evidence
 and the unresolved gameplay error belong in [gameplay status](Gameplay%20status.md).
 These changes are integrated into production source and source-reviewed. The
 production title compiles and links. Resumed real Single Event entry executes this
-batch through countdown; sustained riding and whole-frame qualification remain open.
+batch through continued racing and Pause; whole-frame qualification remains open.
 
 ## Ownership and order
 
@@ -47,8 +47,36 @@ caller omitted the initial offset borrowed by the original emitter. It now borro
 the World zero vector alongside real noise and rider color. Both local/remote ring
 layouts, reset, aging, emission, draw-copy lifetime and retirement were reviewed.
 The corrected join builds in the production title and the real route now reaches
-racing. Its next stop belongs to [graphics presentation](Graphics%20presentation.md);
-sustained riding, reset variants and whole-frame fidelity remain open.
+racing. The later MAIN input stop was repaired, and a controlled run reached
+40 seconds/21% progress and Pause. Its next stop is Player input processing;
+[gameplay status](Gameplay%20status.md) owns that evidence and its limits.
+
+## Player input and retirement
+
+The real Player packet is read before consumer selection. Values outside the
+original submode table decline only the consumer; genuine producer failures stay
+errors. Failure reporting identifies the selected rider, packet read or consumer,
+and physics mode/submode before and after the call.
+
+AI jump-region queries return explicit presence and completed hit fields to every
+cruise, jump, avoid/chase and landing caller. Landing without a marker clears its
+marker-dependent special flag and executes the existing no-marker branch. It
+creates no authored marker or jump action. [Known behavior](Known%20behavior.md#player-input)
+records the authorized correction to the Original unwritten-output defect.
+The live path graph belongs to AIPaths; synchronous Source streaming precedes
+Player simulation, retained update stages prevent overtaking, and the initial
+loader joins before activation. Replacement keeps old backing through roster
+rebinding and cancellation. Queries retain no pointers into temporary region rows.
+
+GameModule and execution-manager retirement now carry independent operation and
+cleanup receipts through process/state/title callers. Pending owners remain alive;
+completed receipts are captured before owner release. A prior task or frame failure
+must not be reported as a new cleanup failure. Actor closure distinguishes live-owner admission from real destruction failure;
+file pumps distinguish prior operation errors from current servicing failures.
+Worker-manager and input-owner close retain per-resource destruction progress.
+Completed MAIN detach/close stays consumed even if the Source wait fails, and that
+failure survives in Outer/title retirement. Main and independent source review passed;
+the complete production title compiles. Runtime failure/cancel/reuse remains open.
 
 ## Open boundaries
 
@@ -62,7 +90,9 @@ the non-null branch stays guarded. Neither gap is established as the cause of th
 recorded Single Event failure.
 
 Original branch evidence and the connected continuation/cancellation review stay
-in ignored local context. The production title build passed; countdown entry was observed in the actual title.
+in ignored local context. The previous production title passed its build and reached continued racing.
+The current Player input/retirement batch passed Main and independent review and
+the combined production build. No title run or fixture execution followed.
 Complete the affected dependency before its next integrated verification;
 Main owns the resumed title and genuine software-input qualification.
 See [checklist](Work%20checklist.md) for the maintained tasks and acceptance limits.

@@ -8,7 +8,7 @@
 #include <sys/syscall.h>
 #include <unistd.h>
 struct ssx3_native_process_input {
- pthread_t main_actor,source_actor;pthread_mutex_t lock,replay_lock;int replay_lock_live,main_actor_live,replay_ready,controls_prepared,controls_ready,session_owned,source_active,opening,closing,retired;
+ pthread_t main_actor,source_actor;pthread_mutex_t lock,replay_lock;int close_error,replay_lock_live,main_actor_live,replay_ready,controls_prepared,controls_ready,session_owned,source_active,opening,closing,retired;
  ssx3_startup_native_graphics *graphics;ssx3_host_input_sdl *backend;ssx3_host_input *host;
  struct ssx3_native_controller *controllers[4];struct ssx3_native_input_calibration calibration[24];
  struct ssx3_native_replay_cell cells[30][4];struct ssx3_native_replay_input replay,*current;
@@ -119,13 +119,15 @@ int ssx3_native_process_input_detach(struct ssx3_native_process_input *p,struct 
  if(p->backend){result->host=ssx3_host_input_sdl_destroy(&p->backend);if(result->host)return 0;}
  result->success=1;return 1;
 }
-int ssx3_native_process_input_source_stop(struct ssx3_native_process_input *p,int *error)
+int ssx3_native_process_input_source_stop_continue(struct ssx3_native_process_input *p,int *error,struct ssx3_native_execution_retirement *out)
 {
- if(!p||!error)return 0;*error=0;if(!on_source(p)){*error=EPERM;return 0;}pthread_mutex_lock(&p->lock);
+ if(!p||!error||!out)return 0;*out=(struct ssx3_native_execution_retirement){0};*error=0;if(!on_source(p)){*error=EPERM;return 0;}pthread_mutex_lock(&p->lock);
  if(!p->source_active||p->opening){pthread_mutex_unlock(&p->lock);*error=EBUSY;return 0;}p->opening=1;pthread_mutex_unlock(&p->lock);
- int okay=ssx3_native_execution_manager_close(&p->execution,error);
+ int okay=ssx3_native_execution_manager_close_continue(&p->execution,error,out);
  pthread_mutex_lock(&p->lock);p->source_active=p->execution!=NULL;p->opening=0;pthread_mutex_unlock(&p->lock);return okay;
 }
+int ssx3_native_process_input_source_stop(struct ssx3_native_process_input *p,int *error)
+{struct ssx3_native_execution_retirement out={0};return ssx3_native_process_input_source_stop_continue(p,error,&out);}
 struct ssx3_native_execution_manager *ssx3_native_process_input_execution(struct ssx3_native_process_input *p){return p?p->execution:NULL;}
 uint32_t ssx3_native_process_input_latest(struct ssx3_native_process_input *p){return p&&p->current?ssx3_native_replay_input_select_latest(p->current):0;}
 int ssx3_native_process_input_consume(struct ssx3_native_process_input *p){return p&&p->current&&p->controls_prepared?ssx3_native_input_consume(&p->consumer):0;}
@@ -169,5 +171,10 @@ int ssx3_native_process_input_close(struct ssx3_native_process_input **owner,str
  if(p->session_owned){result->window=ssx3_startup_native_graphics_input_close(p->graphics);if(result->window.code)return 0;p->session_owned=0;}
  if(p->host){result->host=ssx3_host_input_destroy(&p->host);if(result->host)return 0;}
  if(p->backend){result->host=ssx3_host_input_sdl_destroy(&p->backend);if(result->host)return 0;}
- if(p->replay_lock_live)pthread_mutex_destroy(&p->replay_lock);pthread_mutex_destroy(&p->lock);free(p);*owner=NULL;result->success=1;return 1;
+ int e=0;
+ if(p->replay_lock_live){e=pthread_mutex_destroy(&p->replay_lock);if(e)goto retained;p->replay_lock_live=0;}
+ e=pthread_mutex_destroy(&p->lock);if(e)goto retained;
+ result->cleanup_error=p->close_error;free(p);*owner=NULL;result->success=1;return 1;
+retained:
+ if(!p->close_error)p->close_error=e;result->cleanup_error=p->close_error;result->native_error=e;return 0;
 }

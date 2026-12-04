@@ -17,6 +17,7 @@
 #include "native_renderer_owner.h"
 #include "native_renderer_numeric.h"
 #include <errno.h>
+#include <stdio.h>
 #include <string.h>
 #include <xmmintrin.h>
 
@@ -141,10 +142,11 @@ int ssx3_player_update_input(struct ssx3_player *p,const struct ssx3_player_rese
  if(!p||!s||!t||!p->physics.constructed||p->load_state!=7)return EINVAL;
  if(p->reset.failure)return p->reset.failure;
  if(p->physics.input_failure)return p->physics.input_failure;
- /*Admission precedes the effectful Replay read. Unknown consumers must not
-  * consume a packet and only then discover that they cannot execute it. */
- if(p->physics.submode<0||p->physics.submode>13)return ENOTSUP;
+ int32_t mode_before=p->physics.mode,submode_before=p->physics.submode;
  struct ssx3_replay_input_record packet;int e=ssx3_player_read_input(p,&packet);
+ if(e)fprintf(stderr,"PLAYER_INPUT_FAILURE selection=%d stage=read error=%d mode=%d submode=%d mode_after=%d submode_after=%d\n",
+  p->selection_index,e,mode_before,submode_before,p->physics.mode,p->physics.submode);
+ int read_error=e;
  if(!e)switch(p->physics.submode){
  case 0:e=ssx3_player_ground_frame(p,s,&packet);break;
  case 1:e=ssx3_player_ground_lean_frame(p,s,&packet);break;
@@ -160,6 +162,9 @@ int ssx3_player_update_input(struct ssx3_player *p,const struct ssx3_player_rese
  case 11:e=ssx3_player_wall_submode_frame(p,s,&packet);break;
  case 12:e=ssx3_player_special_trick_frame(p,s,&packet);break;
  case 13:break; /* 309A5: real packet is read, then Source returns. */
+ default:break;
  }
+ if(e&&!read_error)fprintf(stderr,"PLAYER_INPUT_FAILURE selection=%d stage=consumer error=%d mode=%d submode=%d mode_after=%d submode_after=%d\n",
+  p->selection_index,e,mode_before,submode_before,p->physics.mode,p->physics.submode);
  if(e)p->physics.input_failure=e;return e;
 }

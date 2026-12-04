@@ -48,6 +48,8 @@ nonzero request on the motorless device was incorrectly marked as an uncertain
 effect despite no backend call, causing the next input pump to fail. That correction
 and its connected disconnect/output dependency are integrated and source-reviewed.
 
-No further game runs are planned. The combined production build passed after completed whole-contract readiness;
-capability, disconnect/reconnect, physical feedback and runtime
-failure/reuse remain unqualified. Saved screenshots establish brief race entry only.
+The combined production build passed after whole-contract readiness. The controlled
+Snow Jam run then reached 40 seconds/21% progress and opened Pause without the
+previous MAIN input failure. It later stopped in Player input processing, a separate
+consumer boundary. Physical feedback, disconnect/reconnect and runtime failure/reuse
+remain unqualified. No further game runs are planned; see [gameplay status](Gameplay%20status.md).

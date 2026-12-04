@@ -29,6 +29,11 @@ int ssx3_native_execution_manager_wait(struct ssx3_native_execution_manager *,in
 int ssx3_native_execution_manager_stop_timer(struct ssx3_native_execution_manager *,int *native_error);
 /* Join the actual worker and retain manager storage until task owners retire.
  * Returns success when joined; *native_error retains any worker failure. */
+struct ssx3_native_execution_pump_outcome { int operation_error,cleanup_error; };
+struct ssx3_native_execution_retirement { int operation_error,cleanup_error; unsigned completed; };
+int ssx3_native_execution_manager_quiesce_typed(struct ssx3_native_execution_manager *,int (*pump)(void *,int *,struct ssx3_native_execution_pump_outcome *),void *,int *native_error,struct ssx3_native_execution_retirement *);
+int ssx3_native_execution_manager_quiesce_continue(struct ssx3_native_execution_manager *,int (*pump)(void *,int *),void *,int *native_error,struct ssx3_native_execution_retirement *);
 int ssx3_native_execution_manager_quiesce(struct ssx3_native_execution_manager *,int (*pump)(void *,int *),void *,int *native_error);
+int ssx3_native_execution_manager_close_continue(struct ssx3_native_execution_manager **,int *native_error,struct ssx3_native_execution_retirement *);
 int ssx3_native_execution_manager_close(struct ssx3_native_execution_manager **,int *native_error);
 #endif
