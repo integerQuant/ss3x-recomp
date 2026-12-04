@@ -115,12 +115,15 @@ int ssx3_native_controller_sample_raw(struct ssx3_native_controller *c,struct ss
    if(!detach(c,&cleanup)){*result=cleanup;if(!result->native_error)result->native_error=first_error;return 1;}
    if(cleanup.native_error&&!first_error)first_error=cleanup.native_error;c->selection=selection;if(!present){result->native_error=first_error;return 1;}}
  }
+ if(!c->token&&c->mapper){if(!detach(c,result))return 1;first_error=result->native_error;}
  if(c->token&&!c->mapper&&!c->use_default){if(!detach(c,result))return 1;first_error=result->native_error;}
  if(!c->token){
-  uint64_t token=0;ssx3_host_input_sdl_profile actual;result->host=ssx3_native_input_owner_device_open(c->host,&c->selection,&token,&actual,&operation_error);
+  uint64_t token=0;ssx3_host_input_sdl_profile actual;ssx3_host_input_retirement open_retirement={0};result->host=ssx3_native_input_owner_device_open(c->host,&c->selection,&token,&actual,&open_retirement,&operation_error);
+  if(open_retirement.cleanup_attempted&&open_retirement.cleanup!=SSX3_HOST_INPUT_OK)result->cleanup=open_retirement.cleanup;
   if(operation_error&&!first_error)first_error=operation_error;
   if(token){atomic_store(&c->token,token);atomic_store(&c->desired[0],0);atomic_store(&c->desired[1],0);c->sent[0]=c->sent[1]=1;}
-  if(result->host!=SSX3_HOST_INPUT_OK&&token){struct ssx3_native_controller_result cleanup={0};if(!detach(c,&cleanup)){result->host=cleanup.host;result->map=cleanup.map;result->native_error=cleanup.native_error?cleanup.native_error:first_error;return 0;}if(cleanup.native_error&&!first_error)first_error=cleanup.native_error;}
+  if(result->host!=SSX3_HOST_INPUT_OK&&token){struct ssx3_native_controller_result cleanup={0};if(!detach(c,&cleanup)){if(!result->cleanup)result->cleanup=cleanup.host;result->map=cleanup.map;result->native_error=first_error?first_error:cleanup.native_error;return 0;}if(cleanup.native_error&&!first_error)first_error=cleanup.native_error;}
+  if(result->cleanup){result->native_error=first_error;return 1;}
   if(result->host==SSX3_HOST_INPUT_DISCONNECTED||result->host==SSX3_HOST_INPUT_UNAVAILABLE){result->absent_reason=result->host;result->host=SSX3_HOST_INPUT_OK;result->native_error=first_error;return 1;}
   if(result->host!=SSX3_HOST_INPUT_OK){result->native_error=first_error;return 1;}
   c->sdl_profile=actual;
@@ -130,7 +133,11 @@ int ssx3_native_controller_sample_raw(struct ssx3_native_controller *c,struct ss
   if(result->map!=SSX3_MAP_OK){operation_error=0;ssx3_host_input_code close=ssx3_native_input_owner_device_close(c->host,c->token,&operation_error);
    if(close==SSX3_HOST_INPUT_OK)c->token=0;else result->host=close;if(!first_error)first_error=operation_error;result->native_error=first_error;return 0;}}
  }
- ssx3_host_input_report report;operation_error=0;result->host=ssx3_native_input_owner_poll(c->host,c->token,&report,&operation_error);
+ ssx3_host_input_report report;ssx3_host_input_retirement retirement={0};
+ pthread_mutex_lock(&c->feedback_lock);while(c->feedback_busy){int e=pthread_cond_wait(&c->feedback_changed,&c->feedback_lock);if(e){pthread_mutex_unlock(&c->feedback_lock);result->native_error=e;return 0;}}uint64_t poll_token=atomic_load(&c->token);if(!poll_token){pthread_mutex_unlock(&c->feedback_lock);result->native_error=first_error;return 1;}c->feedback_busy=1;pthread_mutex_unlock(&c->feedback_lock);
+ operation_error=0;result->host=ssx3_native_input_owner_poll(c->host,poll_token,&report,&retirement,&operation_error);
+ pthread_mutex_lock(&c->feedback_lock);if(retirement.consumed){atomic_store(&c->token,0);c->effect_active=c->effect_uncertain=0;c->effect_failure=SSX3_HOST_INPUT_OK;}c->feedback_busy=0;pthread_cond_broadcast(&c->feedback_changed);pthread_mutex_unlock(&c->feedback_lock);
+ if(retirement.cleanup_attempted&&retirement.cleanup!=SSX3_HOST_INPUT_OK){result->cleanup=retirement.cleanup;result->native_error=first_error?first_error:operation_error;return 1;}
  if(operation_error&&!first_error)first_error=operation_error;
  if(result->host==SSX3_HOST_INPUT_UNFOCUSED){result->native_error=first_error;return 1;}
  if(result->host!=SSX3_HOST_INPUT_OK){ssx3_host_input_code poll_error=result->host;struct ssx3_native_controller_result cleanup={0};
@@ -143,18 +150,21 @@ int ssx3_native_controller_sample_raw(struct ssx3_native_controller *c,struct ss
  uint16_t desired0=atomic_load(&c->desired[0]),desired1=atomic_load(&c->desired[1]);
  if(atomic_load(&c->rumble_rearm)||desired0!=c->sent[0]||desired1!=c->sent[1]){
   ssx3_host_input_rumble rumble={{0}};int rumble_available=native_rumble_request(&c->sdl_profile,desired0,desired1,&rumble);
-  pthread_mutex_lock(&c->feedback_lock);while(c->feedback_busy){int e=pthread_cond_wait(&c->feedback_changed,&c->feedback_lock);if(e){pthread_mutex_unlock(&c->feedback_lock);result->native_error=e;return 0;}}atomic_exchange(&c->rumble_rearm,0);c->feedback_busy=1;pthread_mutex_unlock(&c->feedback_lock);
+  pthread_mutex_lock(&c->feedback_lock);while(c->feedback_busy){int e=pthread_cond_wait(&c->feedback_changed,&c->feedback_lock);if(e){pthread_mutex_unlock(&c->feedback_lock);result->native_error=e;return 0;}}uint64_t output_token=atomic_load(&c->token);if(!output_token){pthread_mutex_unlock(&c->feedback_lock);rumble_error=SSX3_HOST_INPUT_UNAVAILABLE;goto output_done;}atomic_exchange(&c->rumble_rearm,0);c->feedback_busy=1;pthread_mutex_unlock(&c->feedback_lock);
   c->sent[0]=desired0;c->sent[1]=desired1;
-  operation_error=0;rumble_error=rumble_available?ssx3_native_input_owner_rumble(c->host,atomic_load(&c->token),&rumble,&operation_error):SSX3_HOST_INPUT_UNAVAILABLE;
+  ssx3_host_input_retirement output_retirement={0};operation_error=0;rumble_error=rumble_available?ssx3_native_input_owner_rumble(c->host,output_token,&rumble,&output_retirement,&operation_error):SSX3_HOST_INPUT_UNAVAILABLE;
   if(operation_error&&!first_error)first_error=operation_error;
   pthread_mutex_lock(&c->feedback_lock);
-  if(rumble_error==SSX3_HOST_INPUT_OK){c->effect[0]=desired0;c->effect[1]=desired1;c->effect_active=desired0||desired1;c->effect_uncertain=0;c->effect_failure=SSX3_HOST_INPUT_OK;c->effect_ms=0;
+  if(output_retirement.consumed){atomic_store(&c->token,0);c->effect_active=c->effect_uncertain=0;c->effect_failure=SSX3_HOST_INPUT_OK;}
+  else if(output_retirement.cleanup_attempted&&output_retirement.cleanup!=SSX3_HOST_INPUT_OK){result->cleanup=output_retirement.cleanup;if(!c->effect_uncertain)c->effect_failure=rumble_error;c->effect_uncertain=1;}
+  else if(rumble_error==SSX3_HOST_INPUT_OK){c->effect[0]=desired0;c->effect[1]=desired1;c->effect_active=desired0||desired1;c->effect_uncertain=0;c->effect_failure=SSX3_HOST_INPUT_OK;c->effect_ms=0;
    int e=monotonic_ms(&c->effect_ms);if(e&&!first_error)first_error=e;
   }else if(rumble_error==SSX3_HOST_INPUT_UNFOCUSED&&!operation_error){atomic_store(&c->rumble_rearm,1);}
-  else if(rumble_error==SSX3_HOST_INPUT_UNAVAILABLE&&!desired0&&!desired1&&!c->effect_active){c->effect_uncertain=0;c->effect_failure=SSX3_HOST_INPUT_OK;}
-  else {c->effect_uncertain=1;c->effect_failure=rumble_error;}
+  else if((!rumble_available||(rumble_error==SSX3_HOST_INPUT_UNAVAILABLE&&!desired0&&!desired1&&!operation_error))&&!c->effect_active&&!c->effect_uncertain){c->effect_failure=SSX3_HOST_INPUT_OK;}
+  else {if(!c->effect_uncertain)c->effect_failure=rumble_error;c->effect_uncertain=1;}
   c->feedback_busy=0;pthread_cond_broadcast(&c->feedback_changed);pthread_mutex_unlock(&c->feedback_lock);
  }
+ output_done:
  result->rumble=rumble_error;result->native_error=first_error;
  if(c->use_default){default_controls(&c->sdl_profile,&report,out);result->sample_count=24;return 1;}
  ssx3_host_input_map_frame frame;result->map=ssx3_host_input_map_update(c->mapper,1,&report,&frame);
@@ -173,7 +183,7 @@ int ssx3_native_controller_sample_raw(struct ssx3_native_controller *c,struct ss
 }
 int ssx3_native_controller_sample(struct ssx3_native_controller *c,const struct ssx3_native_input_calibration calibration[24],struct ssx3_native_input_controls *out,struct ssx3_native_controller_result *result)
 {if(!calibration||!out)return 0;struct ssx3_native_controller_state state;int okay=ssx3_native_controller_sample_raw(c,&state,result);
- if(okay&&result->sample_count)ssx3_native_input_convert(&state,calibration,out);return okay;}
+ if(okay&&result->sample_count)ssx3_native_input_convert(&state,calibration,out);return okay&&result->cleanup==SSX3_HOST_INPUT_OK;}
 int ssx3_native_controller_pump_rumble(struct ssx3_native_controller *c,struct ssx3_native_controller_result *result)
 {
  if(!c||!result)return 0;memset(result,0,sizeof *result);pthread_mutex_lock(&c->feedback_lock);
@@ -185,9 +195,9 @@ int ssx3_native_controller_pump_rumble(struct ssx3_native_controller *c,struct s
  if(now-c->effect_ms<c->refresh_ms){pthread_mutex_unlock(&c->feedback_lock);return 1;}
  ssx3_host_input_rumble rumble={{0}};int rumble_available=native_rumble_request(&c->sdl_profile,c->effect[0],c->effect[1],&rumble);
  uint64_t token=atomic_load(&c->token);c->feedback_busy=1;pthread_mutex_unlock(&c->feedback_lock);
- result->host=rumble_available?ssx3_native_input_owner_rumble(c->host,token,&rumble,&result->native_error):SSX3_HOST_INPUT_UNAVAILABLE;
- pthread_mutex_lock(&c->feedback_lock);if(result->host==SSX3_HOST_INPUT_OK)c->effect_ms=now;else if(result->host==SSX3_HOST_INPUT_UNFOCUSED&&!result->native_error){atomic_store(&c->rumble_rearm,1);result->host=SSX3_HOST_INPUT_OK;}else {c->effect_uncertain=1;c->effect_failure=result->host;}c->feedback_busy=0;pthread_cond_broadcast(&c->feedback_changed);
- pthread_mutex_unlock(&c->feedback_lock);return result->host==SSX3_HOST_INPUT_OK&&!result->native_error;
+ ssx3_host_input_retirement retirement={0};result->host=rumble_available?ssx3_native_input_owner_rumble(c->host,token,&rumble,&retirement,&result->native_error):SSX3_HOST_INPUT_UNAVAILABLE;
+ pthread_mutex_lock(&c->feedback_lock);if(retirement.consumed){atomic_store(&c->token,0);c->effect_active=c->effect_uncertain=0;c->effect_failure=SSX3_HOST_INPUT_OK;result->absent_reason=result->host;result->host=SSX3_HOST_INPUT_OK;}else if(retirement.cleanup_attempted&&retirement.cleanup!=SSX3_HOST_INPUT_OK){result->rumble=result->host;result->cleanup=retirement.cleanup;if(!c->effect_uncertain)c->effect_failure=result->host;c->effect_uncertain=1;}else if(result->host==SSX3_HOST_INPUT_OK)c->effect_ms=now;else if(result->host==SSX3_HOST_INPUT_UNFOCUSED&&!result->native_error){atomic_store(&c->rumble_rearm,1);result->host=SSX3_HOST_INPUT_OK;}else {c->effect_uncertain=1;c->effect_failure=result->host;}c->feedback_busy=0;pthread_cond_broadcast(&c->feedback_changed);
+ pthread_mutex_unlock(&c->feedback_lock);return result->host==SSX3_HOST_INPUT_OK&&!result->native_error&&result->cleanup==SSX3_HOST_INPUT_OK;
 }
 int ssx3_native_controller_close(struct ssx3_native_controller **owner,struct ssx3_native_controller_result *result)
 {

@@ -61,9 +61,9 @@ int ssx3_native_sdl_input_bridge_pump(struct ssx3_native_sdl_input_bridge *b,str
  for(size_t i=0;i<count;i++){
   if(!controllers[i]){if(!result->native_error)result->native_error=EINVAL;continue;}
   struct ssx3_native_controller_result current={0};
-  if(!ssx3_native_controller_pump_rumble(controllers[i],&current)&&!result->native_error&&result->host==SSX3_HOST_INPUT_OK)*result=current;
+  if(!ssx3_native_controller_pump_rumble(controllers[i],&current)&&!result->native_error&&result->host==SSX3_HOST_INPUT_OK&&result->cleanup==SSX3_HOST_INPUT_OK)*result=current;
  }
- return result->host==SSX3_HOST_INPUT_OK&&!result->native_error;
+ return result->host==SSX3_HOST_INPUT_OK&&!result->native_error&&result->cleanup==SSX3_HOST_INPUT_OK;
 }
 int ssx3_native_sdl_input_bridge_close(struct ssx3_native_sdl_input_bridge **owner,int *error)
 {

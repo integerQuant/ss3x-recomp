@@ -10,8 +10,8 @@ and development entry points. Normal Single Event loading/activation and brief
 responsive gameplay are established within that scope. Geometry, a native gameplay
 error and separate career loading/retirement failures remain open.
 
-The owner resumed integrated qualification under Main ownership. Complete native
-dependencies and review readiness before combined verification. Main alone owns
-title launches and genuine software input; source stays immutable during runs.
+The owner stopped new game runs except specifically necessary evidence capture.
+The single MAIN-cause capture is complete; heavy source work owns native input,
+presentation and roster lifetimes. Review full contracts before combined builds.
 Keep inputs, saves, raw evidence and recovery external. Replay/row47 and physical
 controller qualification remain open; brief gameplay does not close parent services.

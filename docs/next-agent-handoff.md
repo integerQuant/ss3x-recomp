@@ -1,39 +1,40 @@
 # Current handoff
 
-Main owns production gameplay and native Replay on `work/native-replay`.
-Read [AGENTS](../AGENTS.md), [workflow](active-workflow.md),
-[checklist](../knowledge/Work%20checklist.md) and [gameplay status](../knowledge/Gameplay%20status.md).
-Owner resumed integrated qualification and allowed two Terra 6.1 medium workers.
-Main owns builds, title/input and integration; canonical source freezes during runs.
+Main owns gameplay and native Replay on `work/native-replay`.
+Read [AGENTS](../AGENTS.md), [workflow](active-workflow.md), [checklist](../knowledge/Work%20checklist.md) and [gameplay status](../knowledge/Gameplay%20status.md).
+Owner stopped new game runs except specifically necessary evidence capture.
+Heavy source work continues with up to two Terra 6.1 medium workers.
+## Current boundary
 
-## Established boundary
+Normal Single Event → Zoe → Snow Jam reaches brief racing. Geometry is corrupt;
+sustained riding, complete event, career and return/reentry remain unqualified.
+The single essential capture recovered the first failed owner: MAIN native-window
+INPUT. Source presentation STATE is a secondary abort; error retirement completes.
+No further run is planned. Controller input is the active connected dependency.
 
-Normal Single Event → Zoe → Snow Jam now reaches racing with six riders, timer
-advance and 34 MPH shown. The prior captured wake `EINVAL` is passed after its
-missing real zero-offset borrow was repaired. Frontend empty-Speech dispatch
-is also repaired and verified through actual title entry. Geometry remains corrupt.
-Genuine steering/jump packets were sent; this run does not prove their effects.
-The next stop is Source graphics presentation `STATE`; retirement completed.
-Its original MAIN graphics cause was retained but not printed, so exact attribution
-remains open. Career `EBUSY`, sustained riding and return/reentry remain unqualified.
+## Integrated production work
 
-## Integrated source
+Snapshot preparation now retains its actual partial image loan and claimed queue
+job through its own fence timeout, gates positive readiness and serializes abort.
+Retired frames preserve pending cleanup and actual shared-context failure causes.
+Roster teardown consumes completed typed failures, includes Mission loans/scopes,
+joins all Players before destruction, continues after synchronous record errors,
+and admits phase retirement only after preflight. Production build passed and the
+essential capture executes this batch; full variant qualification remains open.
 
-[Frames](../knowledge/Gameplay%20frames.md), [rider loading](../knowledge/Rider%20loading.md),
-[Speech](../knowledge/Gameplay%20speech.md), [CourseInput](../knowledge/Course%20input.md),
-[terrain](../knowledge/Terrain%20rendering.md) and [UI lifetime](../knowledge/UI%20lifetime.md)
-are in production. Typed roster/file retirement and special-reset/Script cancellation
-build and execute on the normal route; their career/failure variants remain open.
-Explicit reset-pending receipts and retained MAIN graphics failure reporting are
-integrated/reviewed and production-compiled, runtime-unverified. No presentation fix is claimed.
+[Controller input](../knowledge/Controller%20input.md) no longer marks a missing motor
+as an uncertain submitted effect. Typed poll consumption, cleanup, bridge notification
+and detach/reconnect are integrated/reviewed; combined production build passed.
+[Graphics presentation](../knowledge/Graphics%20presentation.md) owns snapshot details;
+[rider loading](../knowledge/Rider%20loading.md) owns the roster contract.
 
-## Next production checkpoint
+## Next checkpoint
 
-Resolve [graphics presentation](../knowledge/Graphics%20presentation.md) through
-actual candidate/retry/receipt/ticket, display replay and Vulkan disposal contracts.
-Then qualify sustained riding and abort/return/reentry, plus distinct career entry.
-Geometry review found no proved repair; next compare actual World transforms,
-scales, streams and shader/combiner/clipping. Keep evidence local and do not guess.
-Input-gate allocation and alternate CourseInput triggers remain unrecovered;
-keep their guards. Full Replay, row 47 and enclosing gameplay items remain open.
-PR #1 receives milestone pushes; no merge requested. Preserve originals and saves.
+Latest input/lifetime production build passed; runtime qualification is deferred.
+Next source entry is the unrecovered input-gate producer and its full native lifecycle.
+World shader/material/constant/transform review found no proved geometry repair;
+next evidence requires live values or authentic raster behavior. Do not guess.
+Recover Original allocation/admission before joining input-gate factories; keep guards.
+Alternate CourseInput triggers remain unrecovered.
+Replay, row 47 and enclosing gameplay acceptance remain open. PR #1 receives milestone pushes;
+no merge requested. Preserve installed title, originals and saves.

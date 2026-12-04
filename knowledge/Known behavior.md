@@ -398,3 +398,20 @@ parent cursor. [Rider loading](Rider%20loading.md) records ownership and limits.
 The title also reports its retained MAIN graphics cause before generic Source
 presentation-abort reporting can hide it; [graphics presentation](Graphics%20presentation.md)
 remains unresolved.
+
+Captured output preparation now retains its actual snapshot copy and partial image
+loan across a fence timeout. Native previously published that wait as a failure and
+blocked the required retry. [Graphics presentation](Graphics%20presentation.md) owns
+image/queue readiness, failed-copy retirement and abort/reuse; the recorded MAIN
+cause remains unattributed.
+
+Roster shutdown now consumes completed quiescence failures, accounts for Mission
+loans, joins all Player scopes before destruction and continues after synchronous
+record failures. Phase preflight no longer strands an unowned cancellation.
+[Rider loading](Rider%20loading.md) records the contract and qualification limits.
+
+Motorless gameplay rumble now reports unavailable without creating a nonexistent
+uncertain effect that kills MAIN input dispatch. Typed input retirement preserves
+actual token consumption and separate cleanup failures, including failed open,
+background quiescence and sampling/refresh races. [Controller input](Controller%20input.md)
+owns the full native contract and runtime qualification limits.

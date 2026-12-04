@@ -550,6 +550,14 @@ static void prefix_bucket_failure(struct ssx3_gameplay_cc990_prefix *o,const cha
   fprintf(stderr,"PREFIX_BUCKET_SURFACE node=%p borrowers=%zu objects=%zu unrestored=%u pending_add=%p pending_release=%p snapshot=%u retiring=%u\n",(void *)&m->node,m->actor_borrowers,objects,unrestored,(void *)m->pending_add,(void *)m->pending_release,m->snapshot_active,m->retiring);
  }
 }
+static int prefix_player_quiesce(struct ssx3_gameplay_cc990_prefix *o,struct ssx3_player *p)
+{
+ if(!o||!p)return EINVAL;
+ struct ssx3_sound_cancel_outcome child={0};int e=ssx3_player_quiesce_gameplay_continue(p,&child);
+ if(child.operation_error&&!o->error)o->error=child.operation_error;
+ if(child.cleanup_error&&!o->cleanup_error)o->cleanup_error=child.cleanup_error;
+ return child.completed?0:e?e:EBUSY;
+}
 static int close_prefix(struct ssx3_gameplay_cc990_prefix *o,struct ssx3_grid_retirement_outcome *out)
 {
  if(!o)return EINVAL;if(!o->game){out->completed=1;return 0;}
@@ -625,14 +633,17 @@ static int close_prefix(struct ssx3_gameplay_cc990_prefix *o,struct ssx3_grid_re
      if(m->owned_computer_actors[i]){struct ssx3_player *v=ssx3_player_computer_player(m->owned_computer_actors[i]);
       loans+=(unsigned)ssx3_player_gameplay_loan(v);}
     }
+    if(m->mission_riders[0]){struct ssx3_player *v=ssx3_player_mission_player(m->mission_riders[0]);
+     loans+=(unsigned)ssx3_player_gameplay_loan(v);}
    }
    if(loans!=g->player_borrowers){static unsigned reports;if(reports++<8)fprintf(stderr,"PLAYER_RETIRE_LOANS owned=%u borrowers=%u\n",loans,g->player_borrowers);return EBUSY;}
    if(m){
-    for(unsigned i=0;i<2;i++)if(m->owned_humans[i]){e=ssx3_player_quiesce_gameplay(&m->owned_humans[i]->player);if(e)return e;}
+    for(unsigned i=0;i<2;i++)if(m->owned_humans[i]){e=prefix_player_quiesce(o,&m->owned_humans[i]->player);if(e)return e;}
     for(unsigned i=0;i<5;i++){
-     if(m->owned_computers[i]){e=ssx3_player_quiesce_gameplay(ssx3_player_computer_player(m->owned_computers[i]));if(e)return e;}
-     if(m->owned_computer_actors[i]){e=ssx3_player_quiesce_gameplay(ssx3_player_computer_player(m->owned_computer_actors[i]));if(e)return e;}
+     if(m->owned_computers[i]){e=prefix_player_quiesce(o,ssx3_player_computer_player(m->owned_computers[i]));if(e)return e;}
+     if(m->owned_computer_actors[i]){e=prefix_player_quiesce(o,ssx3_player_computer_player(m->owned_computer_actors[i]));if(e)return e;}
     }
+    if(m->mission_riders[0]){e=prefix_player_quiesce(o,ssx3_player_mission_player(m->mission_riders[0]));if(e)return e;}
    }
    g->retirement_quiesced=1;o->early_stage=2;
   }

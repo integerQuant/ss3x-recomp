@@ -157,9 +157,10 @@ int main(int argc,char **argv)
    const ssx3_native_graphics_outcome *g=&status.graphics_error;
    const struct ssx3_frame_present_error *f=&g->window_cause.inner;
    const struct ssx3_vk_error *v=g->has_native_image_error?&g->native_image_error:&f->native_error;
-   fprintf(stderr,"NATIVE_TITLE_GRAPHICS_FAILURE code=%u native=%d cleanup=%d queue=%u result=%u window=%u window_cause=%u session=%u events=%u frame_code=%u frame_stage=%u frame_source=%u vk_status=%u vk_result=%d vk_has_result=%u vk_operation=%s vk_detail=\"%s\" sdk=\"%s\"\n",
+   fprintf(stderr,"NATIVE_TITLE_GRAPHICS_FAILURE code=%u native=%d cleanup=%d queue=%u result=%u window=%u window_cause=%u session=%u events=%u frame_code=%u frame_stage=%u frame_source=%u input_host=%u input_rumble=%u input_map=%u input_absent=%u input_cleanup=%u input_errno=%d input_samples=%u vk_status=%u vk_result=%d vk_has_result=%u vk_operation=%s vk_detail=\"%s\" sdk=\"%s\"\n",
     g->code,g->native_error,g->cleanup_error,g->queue.code,g->native_result.code,g->window.code,
     g->window_cause.code,g->window_cause.session,g->window_cause.events,f->code,f->stage,f->source,
+    g->window.input.host,g->window.input.rumble,g->window.input.map,g->window.input.absent_reason,g->window.input.cleanup,g->window.input.native_error,g->window.input.sample_count,
     v->status,v->result,v->has_result,v->operation,v->detail,f->sdk_error);
    graphics_failure_reported=1;
   }

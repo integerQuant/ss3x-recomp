@@ -4,7 +4,8 @@ Track work here; use the [development plan](Development%20plan.md) for checkpoin
 boundaries and the [handoff](../docs/next-agent-handoff.md) for current authorization.
 Implementation resumed. Main owns the **normal runtime frontier** on
 `work/native-replay`; complete native Replay remains open. The owner resumed
-integrated runtime qualification; Main owns execution and shared integration.
+heavy source work; new game runs are stopped except specifically necessary
+evidence capture. Main owns any capture and shared integration.
 
 ## How to update
 
@@ -89,8 +90,15 @@ Main owns two scoped worker reviews; T3–T5/T7 acceptance remains open.
 - [ ] T7h4 — **Active:** resumed actual-title Single Event entry now reaches racing after the wake repair. Sustained riding and return/reentry remain blocked by the separate presentation stop; complete frame qualification stays open.
 - [x] T7h11 — Production wake emission borrows the Original-backed World zero offset alongside real noise/color. The connected lifecycle was reviewed, production title built, and normal Single Event now reaches racing beyond the captured wake `EINVAL`. Scope excludes full effects/frame fidelity and sustained play.
 - [x] T7h10a — Empty deferred Speech dispatch declines before requiring a GameModule. Actual movie/frontend/event entry and racing pass the regression; complete Speech qualification remains T7h10.
-- [ ] T7i — **Active:** [graphics presentation](Graphics%20presentation.md) stops the resumed race with graphics `STATE`. Resolve actual MAIN presentation/candidate/ticket/captured-frame ownership; the Source abort report alone does not identify the cause.
-- [ ] T7i1 — **Partial:** report the retained MAIN queue/window/frame/Vulkan cause once before generic Source abort hides it. Source reviewed and production title compiled; actual failure-report qualification remains open.
+- [ ] T7i — **Partial:** [graphics presentation](Graphics%20presentation.md) has connected snapshot/retirement repairs and passes actual title entry. The essential capture identifies MAIN input as the primary failure behind Source `STATE`; full presentation lifecycle qualification remains open.
+- [ ] T7i2 — **Active:** complete presentation retry/candidate, captured-frame/display replay and native disposal contracts through real Source/MAIN callers; retained failure reporting alone does not fix the stop.
+- [ ] T7f4 — **Active:** prefix/Manager teardown must consume completed Player failures, include Mission loans/scopes, and continue destructors after synchronous record failures. Integrated repairs passed whole-roster review and production compilation; the essential capture completes error retirement. Career/variant/reentry qualification remains open.
+- [ ] T7i3 — **Partial:** real snapshot preparation keeps its exact partial image loan and claimed job across its own fence timeout, gates image/queue readiness, serializes abort and preserves failed-frame cleanup/reuse. Complete caller/ownership review and production build passed; normal title entry executes the batch. Timeout/failure/cancel/reuse qualification remains open.
+- [x] T7i1 — Report the retained MAIN cause before generic Source abort hides it. Production title compiles; the essential capture identifies native-window INPUT before Source presentation STATE. Detailed input fields extend the same report; no gameplay stability claim.
+
+- [ ] T7j — **Active:** [controller input](Controller%20input.md) capability/output, typed disconnect retirement, bridge notification and reuse through the actual SDL owner. The essential capture locates the primary input failure.
+- [ ] T7j1 — **Partial:** missing rumble motors report unavailable without inventing an uncertain submitted effect. Real backend failures remain retained; whole input-contract review passed, combined production build passed.
+- [ ] T7j2 — **Partial:** typed poll/output retirement, retained failed-open cleanup and reconnect mapping are integrated through native owner/controller/bridge. Feedback reservations cover both actor races; all consumers retain independent cleanup failures. Whole-contract review passed; production title compiled, runtime unqualified.
 
 ## 3. Complete event loop and presentation
 
