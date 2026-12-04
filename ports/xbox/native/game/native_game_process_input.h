@@ -1,6 +1,7 @@
 #ifndef SSX3_NATIVE_GAME_PROCESS_INPUT_H
 #define SSX3_NATIVE_GAME_PROCESS_INPUT_H
 #include "native_game_loop.h"
+#include "native_execution_manager.h"
 #include "native_process_services.h"
 #include "native_game_action_owner.h"
 /* The game process owns this object across the original engine/input phases.
@@ -14,9 +15,11 @@ struct ssx3_native_game_process_input {
  struct ssx3_native_game_loop loop;
  struct ssx3_native_game_action_owner actions;
  unsigned replay_published,controls_prepared,controls_open,replay_retired,session_detached,native_failure,run_completed;
+ int retirement_error;
 };
 struct ssx3_native_game_process_input_result {
  int native_error;
+ struct ssx3_native_execution_retirement worker_retirement;
  ssx3_native_graphics_outcome lifecycle;
  struct ssx3_native_process_input_outcome input;
  struct ssx3_native_file_result action_file;

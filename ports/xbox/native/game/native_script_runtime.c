@@ -1,4 +1,5 @@
 #include "native_script_runtime.h"
+#include "native_sound_cancel_outcome.h"
 #include "native_gameplay_owner.h"
 #include "native_script_archive_slots.h"
 #include "native_script_embedded.h"
@@ -65,7 +66,7 @@ int ssx3_native_script_task_acquire(struct ssx3_native_script_runtime *r,const s
  struct ssx3_native_script_task **out,int *error)
 {
  if(!r||!r->initialized||!program||(!program->scopes&&program->scope_count)||!out||*out||!error)return 0;
- *error=0;if(r->pending_task){*error=EBUSY;return 0;}
+ *error=0;if(r->closing||r->pending_task){*error=EBUSY;return 0;}
  struct ssx3_native_script_task *task=r->free_tasks;if(!task){*error=ENOSPC;return 0;}
  /* F0A80 unlinks before F2510; a native failure retains the real detached
   * task as pending so cleanup never loses an acquired owner. */
@@ -86,7 +87,7 @@ int ssx3_native_script_task_acquire(struct ssx3_native_script_runtime *r,const s
 int ssx3_native_script_task_acquire_object(struct ssx3_native_script_runtime *r,struct ssx3_native_script_object *object,struct ssx3_native_script_task **out,int *error)
 {
  if(!r||!r->initialized||!object||!out||*out||!error)return 0;*error=0;
- if(r->pending_task){*error=EBUSY;return 0;}
+ if(r->closing||r->pending_task){*error=EBUSY;return 0;}
  struct ssx3_native_script_task *task=r->free_tasks;if(!task){*error=ENOSPC;return 0;}
  if(object->asset.scope_count>UINT8_MAX||(!object->asset.scopes&&object->asset.scope_count)){*error=EINVAL;return 0;}
  for(size_t i=0;i<object->asset.scope_count;i++){
@@ -339,8 +340,11 @@ close:
    * loaded state. Keep task retirement admission closed across failures. */
   task->retiring=1;
   for(size_t i=0;i<task->scope_count;i++)if(task->scopes[i].values.arena){
-   if(!ssx3_native_script_scope_close_retiring(&task->scopes[i].values,error))return 0;
-   task->scopes[i].ready=0;
+   struct ssx3_sound_cancel_outcome child={0};*error=ssx3_native_script_scope_close_retiring_continue(&task->scopes[i].values,&child);
+   if(child.operation_error&&!task->retire_operation_error)task->retire_operation_error=child.operation_error;
+   if(child.cleanup_error&&!task->retire_cleanup_error)task->retire_cleanup_error=child.cleanup_error;
+   if(!child.completed)return 0;task->scopes[i].ready=0;
+   if(child.operation_error||child.cleanup_error){*error=child.operation_error?child.operation_error:child.cleanup_error;goto failed;}
   }
   task->retiring=0;task->scheduled_state=0;task->scheduled_time=0.0f;
   task->pause_count=0;task->control_a=task->control_b=-1;task->pending_steps=0;
@@ -374,8 +378,11 @@ static int scheduled_seek(struct ssx3_native_script_runtime *r,struct ssx3_nativ
    /* F2810 closes in order, then F2800 starts the retained task again. */
    task->retiring=1;
    for(size_t i=0;i<task->scope_count;i++)if(task->scopes[i].values.arena){
-    if(!ssx3_native_script_scope_close_retiring(&task->scopes[i].values,error))goto failed;
-    task->scopes[i].ready=0;
+    struct ssx3_sound_cancel_outcome child={0};*error=ssx3_native_script_scope_close_retiring_continue(&task->scopes[i].values,&child);
+    if(child.operation_error&&!task->retire_operation_error)task->retire_operation_error=child.operation_error;
+    if(child.cleanup_error&&!task->retire_cleanup_error)task->retire_cleanup_error=child.cleanup_error;
+    if(!child.completed)goto failed;task->scopes[i].ready=0;
+    if(child.operation_error||child.cleanup_error){*error=child.operation_error?child.operation_error:child.cleanup_error;goto failed;}
    }
    task->retiring=0;task->scheduled_state=0;task->scheduled_time=0.0f;
    task->pause_count=0;task->control_a=task->control_b=-1;task->pending_steps=0;
@@ -580,11 +587,15 @@ static int close_task_scopes(struct ssx3_native_script_task *task,int *error)
 {
  if(task->scope_count&&task->scopes)for(unsigned i=0;i<task->scope_count;i++){
   struct ssx3_native_script_scope *scope=&task->scopes[i].values;
-  if(scope->arena&&!ssx3_native_script_scope_close_retiring(scope,error))return 0;
+  if(scope->arena){struct ssx3_sound_cancel_outcome child={0};*error=ssx3_native_script_scope_close_retiring_continue(scope,&child);
+   if(child.operation_error&&!task->retire_operation_error)task->retire_operation_error=child.operation_error;
+   if(child.cleanup_error&&!task->retire_cleanup_error)task->retire_cleanup_error=child.cleanup_error;
+   if(!child.completed)return 0;task->scopes[i].ready=0;
+  }
  }
  return 1;
 }
-int ssx3_native_script_task_release(struct ssx3_native_script_runtime *r,struct ssx3_native_script_task *task,int *error)
+static int release_task(struct ssx3_native_script_runtime *r,struct ssx3_native_script_task *task,int *error,struct ssx3_sound_cancel_outcome *out)
 {
  if(!r||!task||!error)return 0;*error=0;
  /* F35xx clears the real context association before F0E00 releases the task. */
@@ -592,7 +603,7 @@ int ssx3_native_script_task_release(struct ssx3_native_script_runtime *r,struct 
  int owned=r->pending_task==task;
  for(struct ssx3_native_script_task *node=r->active_tasks;!owned&&node;node=node->next)owned=node==task;
  if(!owned){*error=EINVAL;return 0;}
- task->retiring=1;
+ task->retiring=1;if(task->scheduled_error&&!task->retire_operation_error)task->retire_operation_error=task->scheduled_error;
   /* F2BE0 invokes F2350 on each scope before releasing the scope array.
    * F2350 calls F20A0: close first detaches the real observer (retaining an
    * interrupted leave), then retires the actual and partially built values. */
@@ -605,11 +616,26 @@ int ssx3_native_script_task_release(struct ssx3_native_script_runtime *r,struct 
   if(task->previous)task->previous->next=task->next;else if(r->active_tasks==task)r->active_tasks=task->next;else {*error=EINVAL;return 0;}
   if(task->next)task->next->previous=task->previous;
  }
- task->scheduled_state=0;task->scheduled_time=0.0f;task->scheduled_error=0;task->pause_count=0;task->control_a=task->control_b=-1;task->pending_steps=0;task->updating=task->stop_requested=task->resetting=0;task->time_scale=1.0f;task->retiring=0;task->previous=NULL;task->next=r->free_tasks;if(r->free_tasks)r->free_tasks->previous=task;r->free_tasks=task;return 1;
+ task->scheduled_state=0;task->scheduled_time=0.0f;task->scheduled_error=0;task->pause_count=0;task->control_a=task->control_b=-1;task->pending_steps=0;task->updating=task->stop_requested=task->resetting=0;task->time_scale=1.0f;task->retiring=0;task->previous=NULL;task->next=r->free_tasks;if(r->free_tasks)r->free_tasks->previous=task;r->free_tasks=task;
+ *out=(struct ssx3_sound_cancel_outcome){1,task->retire_operation_error,task->retire_cleanup_error};task->retire_operation_error=task->retire_cleanup_error=0;return 1;
 }
-int ssx3_native_script_runtime_close(struct ssx3_native_script_runtime *r,int *error)
+int ssx3_native_script_task_release_continue(struct ssx3_native_script_runtime *r,struct ssx3_native_script_task *task,struct ssx3_sound_cancel_outcome *out)
 {
- if(!r||!error||!r->channel)return 0;*error=0;
+ if(!out)return EINVAL;memset(out,0,sizeof *out);if(!task)return EINVAL;
+ out->operation_error=task->retire_operation_error;out->cleanup_error=task->retire_cleanup_error;if(task->retire_running)return EBUSY;
+ task->retire_running=1;int e=0,done=release_task(r,task,&e,out);task->retire_running=0;
+ if(done)return out->cleanup_error;out->operation_error=task->retire_operation_error;out->cleanup_error=task->retire_cleanup_error;return e?e:EBUSY;
+}
+int ssx3_native_script_task_release(struct ssx3_native_script_runtime *r,struct ssx3_native_script_task *task,int *error)
+{
+ if(!error)return 0;struct ssx3_sound_cancel_outcome out={0};int e=ssx3_native_script_task_release_continue(r,task,&out);
+ *error=out.completed&&out.operation_error?out.operation_error:e;return out.completed&&!*error;
+}
+static int close_runtime(struct ssx3_native_script_runtime *r,int *error,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!r||!error)return 0;*error=0;
+ if(!r->channel){if(r->tasks||r->arena.backing||r->active_tasks||r->pending_task||r->initialized){*error=EINVAL;return 0;}
+  *out=(struct ssx3_sound_cancel_outcome){1,r->close_operation_error,r->close_cleanup_error};r->close_operation_error=r->close_cleanup_error=0;return 1;}
  if(r->frame_services){*error=EBUSY;return 0;}
  if(r->module_stage||r->descriptors||r->phase_borrowers||r->world_marker_borrowers||r->course.channels_constructed||r->channel_owner){*error=EBUSY;return 0;}
  if(r->course.filter_operation||r->course.filter_bytes||r->course.groups||r->course.entry_stage||r->course.archive_finishing||r->course.pump_active||r->course.retiring){*error=EBUSY;return 0;}
@@ -621,23 +647,49 @@ int ssx3_native_script_runtime_close(struct ssx3_native_script_runtime *r,int *e
  for(unsigned i=0;i<16;i++)if(r->contexts[i].active||r->contexts[i].cleanup_pending||r->contexts[i].task){*error=ENOTSUP;return 0;}
  /* F3950 calls F4160 before retiring the task pool. F4160 visits the live
   * twenty module slots in order and invokes each real removal. */
- for(size_t i=0;i<20;i++)if(r->observers.modules[i]){
-  unsigned char removed;
-  if(!ssx3_native_script_observer_module_remove(&r->observers,i,&removed,error))return 0;
+ r->closing=1;
+ for(size_t i=0;i<20;i++)if(r->observers.modules[i]){struct ssx3_sound_cancel_outcome child={0};
+  *error=ssx3_native_script_observer_module_remove_continue(&r->observers,i,&child);
+  if(child.operation_error&&!r->close_operation_error)r->close_operation_error=child.operation_error;
+  if(child.cleanup_error&&!r->close_cleanup_error)r->close_cleanup_error=child.cleanup_error;
+  if(!child.completed)return 0;
  }
- if(r->pending_task&&!ssx3_native_script_task_release(r,r->pending_task,error))return 0;
- while(r->active_tasks)if(!ssx3_native_script_task_release(r,r->active_tasks,error))return 0;
+ if(r->pending_task){struct ssx3_sound_cancel_outcome child={0};*error=ssx3_native_script_task_release_continue(r,r->pending_task,&child);
+  if(child.operation_error&&!r->close_operation_error)r->close_operation_error=child.operation_error;
+  if(child.cleanup_error&&!r->close_cleanup_error)r->close_cleanup_error=child.cleanup_error;
+  if(!child.completed)return 0;
+ }
+ while(r->active_tasks){struct ssx3_sound_cancel_outcome child={0};*error=ssx3_native_script_task_release_continue(r,r->active_tasks,&child);
+  if(child.operation_error&&!r->close_operation_error)r->close_operation_error=child.operation_error;
+  if(child.cleanup_error&&!r->close_cleanup_error)r->close_cleanup_error=child.cleanup_error;
+  if(!child.completed)return 0;
+ }
  if(r->slots_open){if(!ssx3_native_script_slots_close(&r->index)){*error=EBUSY;return 0;}r->slots_open=0;}
  if(r->task_pool_lease.chunk){if(!ssx3_native_script_arena_release(&r->arena,&r->task_pool_lease)){*error=EBUSY;return 0;}r->tasks=r->free_tasks=NULL;}
  if(r->arena.backing&&!ssx3_native_script_arena_close(&r->arena)){*error=EBUSY;return 0;}
  /* F3950 tail-calls F3020 after the table/pool are retired. */
  memset(r->contexts,0,sizeof r->contexts);
  for(unsigned i=0;i<16;i++){r->contexts[i].ordinal=i;r->contexts[i].source_slot=r->contexts[i].pending_source_slot=-1;}
- if(!ssx3_native_startup_script_index_close(&r->index,r->channel)){
-  *error=r->index.master.result.native_error?r->index.master.result.native_error:
-         r->index.debug.result.native_error?r->index.debug.result.native_error:EIO;return 0;
- }
- r->channel=NULL;r->initialized=0;return 1;
+ if(!r->close_operation_error){if(r->index.master.read_result.native_error)r->close_operation_error=r->index.master.read_result.native_error;
+  else if(r->index.debug.read_result.native_error)r->close_operation_error=r->index.debug.read_result.native_error;}
+ int closed=ssx3_native_startup_script_index_close(&r->index,r->channel);
+ if(r->index.master.cleanup_error&&!r->close_cleanup_error)r->close_cleanup_error=r->index.master.cleanup_error;
+ if(r->index.debug.cleanup_error&&!r->close_cleanup_error)r->close_cleanup_error=r->index.debug.cleanup_error;
+ if(!closed){*error=r->index.master.result.native_error?r->index.master.result.native_error:r->index.debug.result.native_error?r->index.debug.result.native_error:EBUSY;return 0;}
+ memset(&r->index.master,0,sizeof r->index.master);memset(&r->index.debug,0,sizeof r->index.debug);
+ r->channel=NULL;r->initialized=r->closing=0;
+ *out=(struct ssx3_sound_cancel_outcome){1,r->close_operation_error,r->close_cleanup_error};r->close_operation_error=r->close_cleanup_error=0;return 1;
+}
+
+int ssx3_native_script_runtime_close_continue(struct ssx3_native_script_runtime *r,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;memset(out,0,sizeof *out);int e=0,done=close_runtime(r,&e,out);
+ if(done)return out->cleanup_error;if(r){out->operation_error=r->close_operation_error;out->cleanup_error=r->close_cleanup_error;}return e?e:EBUSY;
+}
+int ssx3_native_script_runtime_close(struct ssx3_native_script_runtime *r,int *error)
+{
+ if(!error)return 0;struct ssx3_sound_cancel_outcome out={0};int e=ssx3_native_script_runtime_close_continue(r,&out);
+ *error=out.completed&&out.operation_error?out.operation_error:e;return out.completed&&!*error;
 }
 
 /* F7F70 returns the real descriptor before task release (F3590). */
@@ -806,7 +858,7 @@ int ssx3_native_script_start_loaded(struct ssx3_native_script_runtime *r,struct 
  if(!c->started){c->context_option=context_option;c->task_option=task_option;c->started=1;c->source_state=3;}
  return 1;
 }
-static int stop_loaded(struct ssx3_native_script_runtime *r,struct ssx3_native_script_context *c,int *error)
+static int stop_loaded(struct ssx3_native_script_runtime *r,struct ssx3_native_script_context *c,int *error,struct ssx3_script_close_outcome *out)
 {
  if(!c->retire_phase){
   /* F3590 owns this context across cancellation and the native join. The
@@ -824,13 +876,16 @@ static int stop_loaded(struct ssx3_native_script_runtime *r,struct ssx3_native_s
     if(a->number!=c->pending_source_slot||(!a->operation&&!a->archive&&!a->publication&&!a->unindexed&&!a->borrowed_backing))continue;
     if(!a->retiring&&r->index.slots[c->pending_source_slot].object)break;
     if(a->operation||a->retiring){struct ssx3_native_file_result result={0};
-     int closed=ssx3_native_script_archive_close(r->archives,a,&result,error);
+     struct ssx3_script_close_outcome child={0};*error=ssx3_native_script_archive_close_continue(r->archives,a,&result,&child);
+     if(child.operation_error&&!c->retire_operation_error)c->retire_operation_error=child.operation_error;
+     if(child.cleanup_error&&!c->retire_error)c->retire_error=child.cleanup_error;
+     int closed=child.completed;
      if(!a->operation&&!a->archive&&!a->publication&&!a->unindexed&&!a->borrowed_backing&&
         (r->course.archive_finishing&(1u<<i))){
       if(r->course.source_key)*r->course.source_key=10;
       r->course.archive_finishing&=(uint16_t)~(1u<<i);
      }
-     if(!closed)return 0;
+     if(!closed)return 0;*error=0;
     }
     break;
    }
@@ -839,7 +894,10 @@ static int stop_loaded(struct ssx3_native_script_runtime *r,struct ssx3_native_s
   /* F3460/F2810 closes live scopes before F8E90 returns the descriptor.
    * Keep the context and descriptor reachable if a native leave fails. */
   if(c->started&&c->task){
-   if(!close_task_scopes(c->task,error))return 0;
+   int closed=close_task_scopes(c->task,error);
+   if(c->task->retire_operation_error&&!c->retire_operation_error)c->retire_operation_error=c->task->retire_operation_error;
+   if(c->task->retire_cleanup_error&&!c->retire_error)c->retire_error=c->task->retire_cleanup_error;
+   if(!closed)return 0;
    *error=ssx3_script_course_task_callback(r,c->task,0);if(*error)return 0;
   }
   c->started=0;c->source_state=2;
@@ -849,7 +907,10 @@ static int stop_loaded(struct ssx3_native_script_runtime *r,struct ssx3_native_s
   c->retire_phase=1;
  }
  if(c->retire_phase==1){
-  if(c->retiring_task&&!ssx3_native_script_task_release(r,c->retiring_task,error))return 0;
+  if(c->retiring_task){struct ssx3_sound_cancel_outcome child={0};*error=ssx3_native_script_task_release_continue(r,c->retiring_task,&child);
+   if(child.operation_error&&!c->retire_operation_error)c->retire_operation_error=child.operation_error;
+   if(child.cleanup_error&&!c->retire_error)c->retire_error=child.cleanup_error;
+   if(!child.completed)return 0;*error=0;}
   c->retiring_task=NULL;c->retire_phase=2;
  }
  if(c->retire_phase==2){
@@ -864,18 +925,39 @@ static int stop_loaded(struct ssx3_native_script_runtime *r,struct ssx3_native_s
    struct ssx3_native_script_archive_slot *a=&r->archives->slots[i];
    if((a->operation||a->archive||a->publication||a->unindexed||a->borrowed_backing)&&a->number==c->source_slot){
     struct ssx3_native_file_result result;
-    if(!ssx3_native_script_archive_close(r->archives,a,&result,error))return 0;break;
+    struct ssx3_script_close_outcome child={0};*error=ssx3_native_script_archive_close_continue(r->archives,a,&result,&child);
+    if(child.operation_error&&!c->retire_operation_error)c->retire_operation_error=child.operation_error;
+    if(child.cleanup_error&&!c->retire_error)c->retire_error=child.cleanup_error;
+    if(!child.completed)return 0;*error=0;break;
    }
   }
  }
+ out->operation_error=c->prepare_error?c->prepare_error:c->retire_operation_error;out->cleanup_error=c->retire_error;out->completed=1;
+ c->retire_error=c->retire_operation_error=0;
  c->active=0;c->source_state=0;c->cleanup_pending=0;c->retire_phase=0;c->automatic_retirement=0;c->source_slot=c->pending_source_slot=-1;c->prepare_error=0;c->started=0;c->pending_time_scale=0.0f;c->context_option=c->task_option=0;return 1;
+}
+void ssx3_native_script_retain_close_result(struct ssx3_native_script_runtime *r,const struct ssx3_script_close_outcome *out)
+{
+ if(!r||!out)return;
+ if(out->operation_error&&!r->channel_close_operation_error)r->channel_close_operation_error=out->operation_error;
+ if(out->cleanup_error&&!r->channel_close_error)r->channel_close_error=out->cleanup_error;
+ int error=out->operation_error?out->operation_error:out->cleanup_error;
+ if(error&&!r->course.frame_error)r->course.frame_error=error;
+}
+int ssx3_native_script_stop_loaded_continue(struct ssx3_native_script_runtime *r,struct ssx3_native_script_context *c,
+ struct ssx3_script_close_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_script_close_outcome){0};
+ if(!r||!c)return EINVAL;
+ if(c<r->contexts||c>=r->contexts+16||!c->active)return EINVAL;
+ out->operation_error=c->prepare_error?c->prepare_error:c->retire_operation_error;out->cleanup_error=c->retire_error;
+ if(c->stopping)return EBUSY;c->stopping=1;int error=0;
+ int completed=stop_loaded(r,c,&error,out);c->stopping=0;
+ if(!completed){out->operation_error=c->prepare_error?c->prepare_error:c->retire_operation_error;out->cleanup_error=c->retire_error;ssx3_native_script_retain_close_result(r,out);return error?error:EBUSY;}
+ ssx3_native_script_retain_close_result(r,out);return out->cleanup_error;
 }
 int ssx3_native_script_stop_loaded(struct ssx3_native_script_runtime *r,struct ssx3_native_script_context *c,int *error)
 {
- if(!r||!c||!error)return 0;*error=0;
- if(c<r->contexts||c>=r->contexts+16||!c->active){*error=EINVAL;return 0;}
- if(c->stopping){*error=EBUSY;return 0;}
- c->stopping=1;
- int ok=stop_loaded(r,c,error);
- c->stopping=0;return ok;
+ if(!error)return 0;struct ssx3_script_close_outcome out={0};int current=ssx3_native_script_stop_loaded_continue(r,c,&out);
+ *error=out.operation_error?out.operation_error:current;return out.completed&&!*error;
 }

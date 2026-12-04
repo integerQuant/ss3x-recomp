@@ -1,5 +1,7 @@
 #include "native_sound_inherited.h"
+#include "native_sound_cancel_outcome.h"
 #include "native_sound_streams.h"
+#include "native_strm_owner.h"
 #include "native_sound_midi_tick.h"
 #include "native_audio_stream_registry.h"
 #include "native_audio_voice_pool.h"
@@ -10,6 +12,7 @@
 #include "native_gameplay_sound_view.h"
 #include "native_game_view_layout.h"
 #include <errno.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -38,7 +41,7 @@ int ssx3_sound_inherited_construct(struct ssx3_sound_inherited *o,struct ssx3_so
   struct ssx3_sound_bank_monitor *m=&o->monitors[i];
   m->mode=0;m->notification_state=0;m->enabled=0;m->sentinel_threshold=-1.0f;
   m->center_scale=0x8000;m->handle=-1;m->floor_value=-30000;m->last_volume=-1;
-  m->retirement_error=0;m->pending_volume_valid=0;m->stream=NULL;
+  m->retirement_error=0;m->reset_error=0;m->pending_volume_valid=0;m->stream=NULL;
   m->midi_recipe=(struct ssx3_sound_midi_recipe){0};
   m->attachment=NULL;m->attachment_owner=NULL;m->subject=(struct ssx3_sound_subject){0};m->group=(struct ssx3_sound_group_monitor_binding){0};m->fade_forces_close=0;m->fade_pending=0;m->reset_pending=0;
   m->frame_control=(struct ssx3_sound_monitor_callback){0};
@@ -61,7 +64,7 @@ static int release_monitor_backing(struct ssx3_sound_bank_monitor *m)
  if(group.ops)group.ops->release(group.receiver);
  return error;
 }
-static void reset_stream_monitor(struct ssx3_sound_bank_monitor *m)
+static int reset_stream_monitor(struct ssx3_sound_bank_monitor *m)
 {
  /* FE390 has no lower-device operation for mode three; FE8B0 resets the
   * actual monitor after marking it released. */
@@ -69,24 +72,26 @@ static void reset_stream_monitor(struct ssx3_sound_bank_monitor *m)
  m->mode=0;m->notification_state=0;
  m->center_scale=0x8000;m->floor_value=0xffff;
  m->last_volume=-1;m->retirement_error=0;m->pending_volume_valid=0;
- ssx3_sound_stream_release(m->stream);m->stream=NULL;release_monitor_backing(m);
+ ssx3_sound_stream_release(m->stream);m->stream=NULL;int error=release_monitor_backing(m);
+ int first=m->reset_error?m->reset_error:error;m->reset_error=0;return first;
 }
 static int fade_backend(struct ssx3_sound_inherited *,struct ssx3_sound_bank_monitor *,struct ssx3_sound_monitor_outcome *);
-static int finish_pending_fade(struct ssx3_sound_inherited *o,struct ssx3_sound_bank_monitor *m)
+static int finish_pending_fade(struct ssx3_sound_inherited *o,struct ssx3_sound_bank_monitor *m,int *pending_io,int *pending_audio)
 {
- if(!m->fade_pending)return 0;
+ if(pending_io)*pending_io=0;if(pending_audio)*pending_audio=0;if(!m->fade_pending)return 0;
  struct ssx3_sound_monitor_outcome outcome={.game_result=-1};
- int error=fade_backend(o,m,&outcome);
- if(outcome.backend_completed)m->fade_pending=0;
+ int error=fade_backend(o,m,&outcome);if(pending_io)*pending_io=outcome.pending_io;if(pending_audio)*pending_audio=outcome.pending_audio;
+ if(outcome.consumed_error&&!m->reset_error)m->reset_error=outcome.consumed_error;
+ if(outcome.backend_completed){m->fade_pending=0;if(error&&!m->reset_error)m->reset_error=error;}
  else if(error!=EBUSY&&error!=EAGAIN)m->retirement_error=error;
  return error;
 }
-static int cancel_spatial(struct ssx3_sound_inherited *,struct ssx3_sound_bank_monitor *);
+static int cancel_spatial(struct ssx3_sound_inherited *,struct ssx3_sound_bank_monitor *,int *);
 static int reset_effect_monitor(struct ssx3_sound_inherited *o,struct ssx3_sound_bank_monitor *m)
 {
- {int error=cancel_spatial(o,m);if(error)return error;}
+ m->retire_pending_audio=m->retire_pending_io=0;{int pending=0,error=cancel_spatial(o,m,&pending);if(error){m->retire_pending_audio=(uint8_t)pending;return error;}}
  if(m->retirement_error)return m->retirement_error;
- {int error=finish_pending_fade(o,m);if(error)return error;}
+ {int pending_io=0,pending_audio=0,error=finish_pending_fade(o,m,&pending_io,&pending_audio);if(error){m->retire_pending_io=(uint8_t)pending_io;m->retire_pending_audio=(uint8_t)pending_audio;return error;}}
  int result=0;
  if(!m->notification_state||m->reset_pending){
   m->enabled=0;m->notification_state=1;m->reset_pending=1;
@@ -95,13 +100,14 @@ static int reset_effect_monitor(struct ssx3_sound_inherited *o,struct ssx3_sound
   int error=ssx3_native_audio_actor_lock(pool->actor);if(error)return error;
   int32_t ignored;
   error=ssx3_audio_voice_pool_ramp_volume_locked(pool,(uint32_t)m->handle,25,-1,&ignored);
-  int unlock=ssx3_native_audio_actor_unlock(pool->actor);
+  int unlock=ssx3_native_audio_actor_unlock(pool->actor);if(unlock)m->retire_pending_audio=0;
   if(error){if(error!=EBUSY&&error!=EAGAIN)m->retirement_error=error;return error;}
   m->reset_pending=0;
-  result=unlock;
+  result=unlock;if(result&&!m->reset_error)m->reset_error=result;
  }
  m->mode=0;m->notification_state=0;m->center_scale=0x8000;
- m->last_volume=-1;m->floor_value=0xffff;m->pending_volume_valid=0;release_monitor_backing(m);return result;
+ m->last_volume=-1;m->floor_value=0xffff;m->pending_volume_valid=0;release_monitor_backing(m);
+ int first=m->reset_error?m->reset_error:result;m->reset_error=0;return first;
 }
 static int effect_monitor_live(struct ssx3_sound_inherited *o,struct ssx3_sound_bank_monitor *m,int *live)
 {
@@ -120,9 +126,9 @@ static int group_monitor_live(struct ssx3_sound_inherited *o,struct ssx3_sound_b
 }
 static int reset_group_monitor(struct ssx3_sound_inherited *o,struct ssx3_sound_bank_monitor *m)
 {
- {int error=cancel_spatial(o,m);if(error)return error;}
+ m->retire_pending_audio=m->retire_pending_io=0;{int pending=0,error=cancel_spatial(o,m,&pending);if(error){m->retire_pending_audio=(uint8_t)pending;return error;}}
  if(m->retirement_error)return m->retirement_error;
- {int error=finish_pending_fade(o,m);if(error)return error;}
+ {int pending_io=0,pending_audio=0,error=finish_pending_fade(o,m,&pending_io,&pending_audio);if(error){m->retire_pending_io=(uint8_t)pending_io;m->retire_pending_audio=(uint8_t)pending_audio;return error;}}
  int result=0;
  if(!m->notification_state||m->reset_pending){
   m->enabled=0;m->notification_state=1;m->reset_pending=1;
@@ -133,18 +139,18 @@ static int reset_group_monitor(struct ssx3_sound_inherited *o,struct ssx3_sound_
   int unlock=ssx3_native_audio_actor_unlock(pool->actor);
   if(e){if(e!=EBUSY&&e!=EAGAIN)m->retirement_error=e;return e;}
   m->reset_pending=0;
-  result=unlock;
+  result=unlock;if(result&&!m->reset_error)m->reset_error=result;
  }
  int release=release_monitor_backing(m);if(m->midi_recipe.source)return release?release:EBUSY;
  m->mode=0;m->notification_state=0;m->center_scale=0x8000;
  m->last_volume=-1;m->floor_value=0xffff;m->pending_volume_valid=0;
- return result?result:release;
+ int first=m->reset_error?m->reset_error:result?result:release;m->reset_error=0;return first;
 }
 /* FE8F0 is shared by allocation, lookup and update. In particular, a
  * stream allocation may encounter a still-live effect monitor first. */
 static int monitor_vacant_impl(struct ssx3_sound_inherited *o,struct ssx3_sound_bank_monitor *m,int *vacant)
 {
- *vacant=m->mode==0;if(*vacant)return 0;
+ m->retire_pending_audio=m->retire_pending_io=0;*vacant=m->mode==0;if(*vacant)return 0;
  if(m->fade_pending)return EBUSY;
  if(m->reset_pending){
   int e=m->mode==1?reset_effect_monitor(o,m):m->mode==2?reset_group_monitor(o,m):ENOTSUP;
@@ -162,7 +168,7 @@ static int monitor_vacant_impl(struct ssx3_sound_inherited *o,struct ssx3_sound_
  }else if(m->mode==3){
   struct ssx3_audio_track_query_result query;
   error=ssx3_sound_stream_track_query(m->stream,m->handle,&query);if(error)return error;
-  if(query.game_result<0||query.state==3){reset_stream_monitor(m);*vacant=1;}
+  if(query.game_result<0||query.state==3){error=reset_stream_monitor(m);if(error)return error;*vacant=1;}
  }else return ENOTSUP;
  return 0;
 }
@@ -227,13 +233,14 @@ static int fade_backend(struct ssx3_sound_inherited *o,struct ssx3_sound_bank_mo
 {
  out->backend_completed=0;
  if(m->mode==3){
-  int complete=0,e=m->fade_target==-1?ssx3_sound_stream_reset(m->stream,&complete):
-   ssx3_sound_stream_set_base_volume(m->stream,m->fade_target);
-  out->backend_completed=m->fade_target==-1?complete:!e;
-  if(out->backend_completed)out->changed=1;
-  out->game_result=m->fade_target==-1?complete:0;
-  if(!e&&m->fade_target==-1&&!complete)e=EBUSY;
-  return e;
+  if(m->fade_target==-1){struct ssx3_native_strm_retirement result={0};
+   int error=ssx3_sound_stream_reset_continue(m->stream,&result);
+   out->pending_io=result.pending_io&&!result.operation_error&&!result.cleanup_error;out->backend_completed=result.completed;out->consumed_error=result.operation_error?result.operation_error:result.cleanup_error;
+   out->game_result=result.completed;if(result.completed)out->changed=1;
+   return result.completed?result.cleanup_error:error?error:EBUSY;
+  }
+  int error=ssx3_sound_stream_set_base_volume(m->stream,m->fade_target);
+  out->backend_completed=!error;if(!error)out->changed=1;out->game_result=0;return error;
  }
  struct ssx3_audio_voice_pool *pool=o->effects.voices;
  if(!pool||!pool->actor)return ENODEV;
@@ -247,7 +254,7 @@ static int fade_backend(struct ssx3_sound_inherited *o,struct ssx3_sound_bank_mo
   m->group.ops->set_volume_locked(m->group.receiver,m->handle,m->fade_target,&out->game_result);
  else e=ENOTSUP;
  out->backend_completed=!e;if(!e)out->changed=1;
- int unlock=ssx3_native_audio_actor_unlock(pool->actor);return e?e:unlock;
+ int unlock=ssx3_native_audio_actor_unlock(pool->actor);if(unlock)out->pending_audio=0;return e?e:unlock;
 }
 /* FE3F0 operates on this physical cell. Keeping this separate from the
  * FF260 handle search lets FF320 preserve its physical scan and retries. */
@@ -255,14 +262,14 @@ static int fade_cell(struct ssx3_sound_inherited *o,struct ssx3_sound_bank_monit
  float seconds,int32_t target,int close_on_end,struct ssx3_sound_monitor_outcome *out)
 {
  uint32_t seconds_bits;memcpy(&seconds_bits,&seconds,4);
- out->matched=1;
+ out->matched=1;if(m->reset_error&&!out->consumed_error)out->consumed_error=m->reset_error;
   if(m->retirement_error)return out->native_error=m->retirement_error;
   if(m->fade_pending){
    if(m->fade_seconds_bits!=seconds_bits||m->fade_requested_target!=target||m->fade_close!=!!close_on_end)return out->native_error=EBUSY;
   }else{
    /* FE3F0 publishes sticky completion before its existing-notification test. */
    if(close_on_end){m->fade_forces_close=1;m->close_on_end=1;out->changed=1;}
-   if(m->notification_state)return 0;
+   if(m->notification_state){out->backend_completed=1;return 0;}
    m->fade_requested_target=target;m->fade_close=!!close_on_end;
    if(target==-1){m->notification_state=1;out->changed=1;}
    else if(target<0)target=0;else if(target>=127)target=127;
@@ -279,6 +286,7 @@ static int fade_cell(struct ssx3_sound_inherited *o,struct ssx3_sound_bank_monit
   int e=fade_backend(o,m,out);
   if(out->backend_completed)m->fade_pending=0;
   else if(e!=EAGAIN&&e!=EBUSY)m->retirement_error=e;
+ if(e&&out->backend_completed&&!out->consumed_error)out->consumed_error=e;
  return out->native_error=e;
 }
 int ssx3_sound_inherited_fade_monitor(struct ssx3_sound_inherited *o,int32_t mode,int32_t handle,
@@ -288,9 +296,11 @@ int ssx3_sound_inherited_fade_monitor(struct ssx3_sound_inherited *o,int32_t mod
  if(!o||!o->monitors||mode<1||mode>3)return out->native_error=EINVAL;
  for(unsigned i=0;i<64;i++){
   struct ssx3_sound_bank_monitor *m=&o->monitors[i];int vacant;int32_t before=m->mode;
-  int e=0;
+  int e=0,retained=m->reset_error;
   if(m->fade_pending&&m->mode==mode&&m->handle==handle)vacant=0;
   else e=monitor_vacant(o,m,&vacant);
+  if(!retained)retained=m->reset_error;if(e&&m->mode==0&&!retained)retained=e;
+  if(retained&&!out->consumed_error)out->consumed_error=retained;
   if(m->mode!=before)out->changed=1;
   if(before==mode&&m->handle==handle&&m->mode==0)out->backend_completed=1;
   if(e)return out->native_error=e;
@@ -320,6 +330,7 @@ int ssx3_sound_inherited_fade_bank(struct ssx3_sound_inherited *o,int32_t bank,
 int ssx3_sound_monitor_open_group(struct ssx3_sound_inherited *o,int32_t handle,
  const struct ssx3_sound_group_monitor_binding *binding,int32_t volume,struct ssx3_sound_bank_monitor **out)
 {
+ if(o&&o->close_active)return EBUSY;
  if(!o||!o->monitors||!binding||!binding->ops||!binding->ops->retain||!binding->ops->release||
     !binding->ops->live_locked||!binding->ops->ramp_volume_locked||!binding->ops->set_volume_locked||!binding->ops->stop_locked||
     !binding->ops->set_pan_locked||!binding->ops->set_factor_locked||
@@ -351,35 +362,77 @@ int ssx3_sound_monitor_open_group(struct ssx3_sound_inherited *o,int32_t handle,
 }
 /* FF320 with zero duration: retain the current physical cursor across a real
  * native failure, so a retry does not replay already completed stops. */
-int ssx3_sound_inherited_stop_bank(struct ssx3_sound_inherited *o,int32_t bank,unsigned *cursor)
+int ssx3_sound_inherited_stop_bank_continue(struct ssx3_sound_inherited *o,int32_t bank,
+ struct ssx3_sound_bank_stop *state,int *done)
 {
- if(!o||!o->monitors||!cursor||*cursor>64)return EINVAL;
- for(;*cursor<64;){struct ssx3_sound_bank_monitor *m=&o->monitors[*cursor];int vacant=0;
-  int e=monitor_vacant(o,m,&vacant);if(e)return e;
-  if(!vacant&&m->mode==1&&m->bank_slot==bank){e=reset_effect_monitor(o,m);if(e)return e;}
-  ++*cursor;
+ if(!done)return EINVAL;*done=0;
+ if(!o||!o->monitors||!state||state->cursor>64)return EINVAL;
+ if(state->running)return EBUSY;
+ if(state->active&&(state->owner!=o||state->bank!=bank))return EBUSY;
+ if(!state->active){
+  if(o->close_active)return EBUSY;if(o->monitor_scan_borrowers==UINT_MAX)return EOVERFLOW;
+  *state=(struct ssx3_sound_bank_stop){.owner=o,.bank=bank,.active=1};++o->monitor_scan_borrowers;
  }
- return 0;
+ state->running=1;
+ while(state->cursor<64){struct ssx3_sound_bank_monitor *m=&o->monitors[state->cursor];int vacant=0;
+  if(m->fade_pending){int error=finish_pending_fade(o,m,NULL,NULL);
+   if(m->reset_error&&!state->first_error)state->first_error=m->reset_error;
+   if(m->fade_pending){state->running=0;return error?error:EBUSY;}
+  }
+  int error=monitor_vacant(o,m,&vacant);
+  if(m->reset_error&&!state->first_error)state->first_error=m->reset_error;
+  if(error){
+   if(m->mode){state->running=0;return error;}
+   if(!state->first_error)state->first_error=error;
+  }
+  if(!vacant&&m->mode==1&&m->bank_slot==bank){
+   struct ssx3_sound_monitor_outcome cell={0};error=ssx3_sound_monitor_reset(o,m,&cell);
+   if(cell.consumed_error&&!state->first_error)state->first_error=cell.consumed_error;
+   if(!cell.backend_completed){state->running=0;return error?error:EBUSY;}
+   if(error&&!state->first_error)state->first_error=error;
+  }
+  ++state->cursor;
+ }
+ int first=state->first_error;--o->monitor_scan_borrowers;memset(state,0,sizeof *state);*done=1;return first;
 }
 int ssx3_sound_inherited_stop_monitor(struct ssx3_sound_inherited *o,int32_t mode,int32_t handle,
  float seconds,struct ssx3_sound_monitor_outcome *out)
 {
- if(!out)return EINVAL;
- if(!duration_is_zero(seconds))
-  return ssx3_sound_inherited_fade_monitor(o,mode,handle,seconds,-1,1,out);
- *out=(struct ssx3_sound_monitor_outcome){.game_result=-1};
+ if(!out)return EINVAL;*out=(struct ssx3_sound_monitor_outcome){.game_result=-1};
  if(!o||!o->monitors||mode<1||mode>3)return out->native_error=EINVAL;
+ int prefix_error=0;
+ for(unsigned i=0;i<64;i++){struct ssx3_sound_bank_monitor *m=&o->monitors[i];
+  int match=m->mode==mode&&m->handle==handle;
+  if(m->fade_pending){int error=finish_pending_fade(o,m,&out->pending_io,&out->pending_audio);
+   if(m->reset_error&&!prefix_error)prefix_error=m->reset_error;
+   if(m->fade_pending){out->consumed_error=prefix_error;if(prefix_error)out->pending_io=out->pending_audio=0;return out->native_error=error?error:EBUSY;}
+  }
+  if(match)break;
+ }
+ if(!duration_is_zero(seconds)){
+  int error=ssx3_sound_inherited_fade_monitor(o,mode,handle,seconds,-1,1,out);
+  if(prefix_error)out->consumed_error=prefix_error;
+  if(out->backend_completed&&out->consumed_error)error=out->consumed_error;
+  return out->native_error=error;
+ }
+ out->consumed_error=prefix_error;
  for(unsigned i=0;i<64;i++){
   struct ssx3_sound_bank_monitor *m=&o->monitors[i];int vacant;int32_t before=m->mode;
-  int e=monitor_vacant(o,m,&vacant);if(m->mode!=before)out->changed=1;
+  int retained=m->reset_error,e=monitor_vacant(o,m,&vacant);
+  if(e){out->pending_io=m->retire_pending_io;out->pending_audio=m->retire_pending_audio;}
+  if(!retained)retained=m->reset_error;if(e&&m->mode==0&&!retained)retained=e;
+  if(retained&&!out->consumed_error)out->consumed_error=retained;
+  if(m->mode!=before)out->changed=1;
   if(before==mode&&m->handle==handle&&m->mode==0)out->backend_completed=1;
   if(e)return out->native_error=e;
   if(vacant||m->mode!=mode||m->handle!=handle)continue;
   out->matched=1;out->changed=1;
-  if(mode==1)e=reset_effect_monitor(o,m);
-  else if(mode==2)e=reset_group_monitor(o,m);
-  else reset_stream_monitor(m);
-  out->backend_completed=m->mode==0;
+  if(mode==1){e=reset_effect_monitor(o,m);out->pending_audio=m->retire_pending_audio;out->pending_io=m->retire_pending_io;}
+  else if(mode==2){e=reset_group_monitor(o,m);out->pending_audio=m->retire_pending_audio;out->pending_io=m->retire_pending_io;}
+  else e=reset_stream_monitor(m);
+  out->backend_completed=m->mode==0&&!m->midi_recipe.source;
+  if(!out->consumed_error)out->consumed_error=m->reset_error;
+  if(e&&out->backend_completed&&!out->consumed_error)out->consumed_error=e;
   return out->native_error=e;
  }
  out->backend_completed=1;return 0;
@@ -388,6 +441,7 @@ int ssx3_sound_inherited_stop_monitor(struct ssx3_sound_inherited *o,int32_t mod
 int ssx3_sound_monitor_open_effect_context(struct ssx3_sound_inherited *o,struct ssx3_sound_context *context,int32_t handle,int32_t bank,int32_t instrument,int32_t volume,
  struct ssx3_sound_bank_monitor **out)
 {
+ if(o&&o->close_active)return EBUSY;
  if(!o||!o->monitors||!context||!out||context->depth<0||context->depth>=4)return EINVAL;
  *out=NULL;int32_t frame=context->depth;
  if(context->frame_flag[frame])return ENOTSUP;
@@ -420,10 +474,11 @@ int ssx3_sound_monitor_open_effect(struct ssx3_sound_inherited *o,int32_t handle
  struct ssx3_sound_bank_monitor **out)
 {return o?ssx3_sound_monitor_open_effect_context(o,&o->context,handle,bank,instrument,volume,out):EINVAL;}
 /* Cancel the native continuation before a monitor's backing is released. */
-static int cancel_spatial(struct ssx3_sound_inherited *o,struct ssx3_sound_bank_monitor *m)
+static int cancel_spatial(struct ssx3_sound_inherited *o,struct ssx3_sound_bank_monitor *m,int *pending)
 {
- if(o->spatial_monitor!=m)return 0;
- if(o->spatial_partial.count){int done=0;int e=ssx3_audio_event_retained_abort(o->effects.voices,&o->spatial_partial,&done);if(e||!done)return e?e:EBUSY;}
+ if(pending)*pending=0;if(o->spatial_monitor!=m)return 0;
+ if(o->spatial_partial.count){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_audio_event_retained_abort_continue(o->effects.voices,&o->spatial_partial,&child);
+  if(child.cleanup_error&&!m->reset_error)m->reset_error=child.cleanup_error;if(!child.completed){if(pending&&!child.operation_error&&!child.cleanup_error)*pending=child.pending;return e?e:EBUSY;}}
  if(o->spatial_context_active){int e=ssx3_sound_context_pop(&o->context);if(e)return e;o->spatial_context_active=0;}
  if(o->spatial_phase==4)m->notification_state=0;
  o->spatial_phase=0;o->spatial_error=0;o->spatial_monitor=NULL;return 0;
@@ -433,22 +488,29 @@ int ssx3_sound_monitor_reset(struct ssx3_sound_inherited *o,struct ssx3_sound_ba
 {
  if(!out)return EINVAL;*out=(struct ssx3_sound_monitor_outcome){.game_result=-1};
  if(!o||!m)return out->native_error=EINVAL;
- out->matched=1;int first_error=0,error=cancel_spatial(o,m);if(error)return out->native_error=error;
+ out->matched=1;out->consumed_error=m->reset_error;
+ int first_error=m->reset_error,error=cancel_spatial(o,m,&out->pending_audio);
+ if(m->reset_error&&!first_error)first_error=m->reset_error;out->consumed_error=first_error;
+ if(error)return out->native_error=error;
  if(m->fade_pending){
-  error=finish_pending_fade(o,m);
-  if(error){first_error=error;
-   if(m->fade_pending)return out->native_error=error;}
+  error=finish_pending_fade(o,m,&out->pending_io,&out->pending_audio);
+  if(m->reset_error&&!first_error)first_error=m->reset_error;
+  out->consumed_error=first_error;
+  if(m->fade_pending)return out->native_error=error?error:EBUSY;
  }
- if(m->mode==1)error=reset_effect_monitor(o,m);
- else if(m->mode==2)error=reset_group_monitor(o,m);
- else if(m->mode==3)reset_stream_monitor(m);
+ if(m->mode==1){error=reset_effect_monitor(o,m);out->pending_audio=m->retire_pending_audio;out->pending_io=m->retire_pending_io;}
+ else if(m->mode==2){error=reset_group_monitor(o,m);out->pending_audio=m->retire_pending_audio;out->pending_io=m->retire_pending_io;}
+ else if(m->mode==3)error=reset_stream_monitor(m);
  else if(m->mode==0){
   m->notification_state=0;m->center_scale=0x8000;m->last_volume=-1;m->floor_value=0xffff;
-  release_monitor_backing(m);
+  error=release_monitor_backing(m);
  }else error=ENOTSUP;
- out->backend_completed=m->mode==0;
+ out->backend_completed=m->mode==0&&!m->midi_recipe.source;
  out->changed=out->backend_completed||m->notification_state!=0;
- return out->native_error=first_error?first_error:error;
+ if(m->reset_error&&!first_error)first_error=m->reset_error;
+ if(out->backend_completed){if(error&&!first_error)first_error=error;m->reset_error=0;}
+ out->consumed_error=first_error;
+ return out->native_error=out->backend_completed?first_error:error;
 }
 int ssx3_sound_inherited_stop_player_subject(struct ssx3_sound_inherited *o,
  struct ssx3_player *player,unsigned *cursor,int *pending_error)
@@ -458,32 +520,67 @@ int ssx3_sound_inherited_stop_player_subject(struct ssx3_sound_inherited *o,
   struct ssx3_sound_bank_monitor *m=&o->monitors[*cursor];
   if(m->subject.kind==SSX3_SOUND_SUBJECT_PLAYER&&m->subject.value.player==player){
    struct ssx3_sound_monitor_outcome outcome={0};int error=ssx3_sound_monitor_reset(o,m,&outcome);
-   if(error&&!outcome.backend_completed)return error;
+   if(outcome.consumed_error&&!*pending_error)*pending_error=outcome.consumed_error;
+   if(!outcome.backend_completed)return error?error:EBUSY;
    m->subject=(struct ssx3_sound_subject){0};if(error&&!*pending_error)*pending_error=error;
   }
   ++*cursor;
  }
  return *pending_error;
 }
-int ssx3_sound_inherited_reset_callback(struct ssx3_sound_inherited *o,
- ssx3_sound_monitor_method invoke,struct ssx3_sound_monitor_outcome *out)
+int ssx3_sound_inherited_reset_callback_continue(struct ssx3_sound_inherited *o,
+ ssx3_sound_monitor_method invoke,struct ssx3_sound_callback_reset *state,struct ssx3_sound_monitor_outcome *out)
 {
  if(!out)return EINVAL;*out=(struct ssx3_sound_monitor_outcome){.game_result=-1};
- if(!o||!o->monitors)return out->native_error=EINVAL;
- int first_error=0;
- /* Unlike FF260, FF1C0 does not run vacancy/liveness before matching. */
- for(unsigned i=0;i<64;i++){
-  struct ssx3_sound_bank_monitor *m=&o->monitors[i];
-  if(m->frame_control.invoke!=invoke)continue;
-  ++out->matched;struct ssx3_sound_monitor_outcome cell={0};
-  int error=ssx3_sound_monitor_reset(o,m,&cell);
-  if(cell.changed)out->changed=1;
-  if(error){
-   if(!first_error)first_error=error;
-   if(m->mode!=0)return out->native_error=first_error;
-  }
+ if(!o||!o->monitors||!state||state->cursor>64)return out->native_error=EINVAL;
+ if(state->running)return out->native_error=EBUSY;
+ if(state->active&&(state->owner!=o||state->invoke!=invoke))return out->native_error=EBUSY;
+ if(!state->active){
+  if(o->close_active)return out->native_error=EBUSY;
+  if(o->monitor_scan_borrowers==UINT_MAX)return out->native_error=EOVERFLOW;
+  *state=(struct ssx3_sound_callback_reset){.owner=o,.invoke=invoke,.active=1};++o->monitor_scan_borrowers;
  }
- out->backend_completed=1;return out->native_error=first_error;
+ state->running=1;
+ while(state->cursor<64){struct ssx3_sound_bank_monitor *m=&o->monitors[state->cursor];
+  if(m->frame_control.invoke!=invoke){++state->cursor;continue;}
+  struct ssx3_sound_monitor_outcome cell={0};int error=ssx3_sound_monitor_reset(o,m,&cell);
+  if(cell.changed)state->changed=1;
+  if(cell.consumed_error&&!state->first_error)state->first_error=cell.consumed_error;
+  if(!cell.backend_completed){
+   out->pending_io=cell.pending_io;out->pending_audio=cell.pending_audio;out->matched=state->matched+1;out->changed=state->changed;out->consumed_error=state->first_error;
+   state->running=0;return out->native_error=error?error:EBUSY;
+  }
+  if(error&&!state->first_error)state->first_error=error;
+  ++state->cursor;++state->matched;
+ }
+ out->matched=state->matched;out->changed=state->changed;out->backend_completed=1;
+ out->consumed_error=state->first_error;out->native_error=state->first_error;
+ --o->monitor_scan_borrowers;memset(state,0,sizeof *state);return out->native_error;
+}
+int ssx3_sound_inherited_handoff_callback_error(struct ssx3_sound_inherited *o,
+ struct ssx3_sound_callback_reset *state,int *diagnostic)
+{
+ if(!diagnostic)return EINVAL;*diagnostic=0;
+ if(!o||!o->monitors||!state||state->cursor>64)return EINVAL;
+ if(o->close_running)return EBUSY;
+ if(state->running||(state->active&&state->owner!=o))return EBUSY;
+ if(!state->active)return 0;
+ int first=state->first_error;
+ if(state->cursor<64){struct ssx3_sound_bank_monitor *m=&o->monitors[state->cursor];
+  if(m->frame_control.invoke==state->invoke){if(!first)first=m->reset_error;m->reset_error=0;}
+ }
+ state->first_error=0;*diagnostic=first;return 0;
+}
+int ssx3_sound_inherited_handoff_stop_error(struct ssx3_sound_inherited *o,
+ int32_t mode,int32_t handle,int *diagnostic)
+{
+ if(!diagnostic)return EINVAL;*diagnostic=0;
+ if(!o||!o->monitors||mode<1||mode>3)return EINVAL;
+ if(o->close_running)return EBUSY;
+ for(unsigned i=0;i<64;i++){struct ssx3_sound_bank_monitor *m=&o->monitors[i];
+  if(m->mode==mode&&m->handle==handle){*diagnostic=m->reset_error;m->reset_error=0;break;}
+ }
+ return 0;
 }
 static int32_t difference32(int32_t left,int32_t right)
 {uint32_t bits=(uint32_t)left-(uint32_t)right;int32_t value;memcpy(&value,&bits,sizeof value);return value;}
@@ -530,8 +627,9 @@ int ssx3_sound_monitor_set_pan(struct ssx3_sound_inherited *o,struct ssx3_sound_
  else if(error!=EBUSY&&error!=EAGAIN)m->retirement_error=error;
  return error;
 }
-int ssx3_sound_monitor_set_factor(struct ssx3_sound_inherited *o,struct ssx3_sound_bank_monitor *m,int32_t factor)
+static int monitor_set_factor_continue(struct ssx3_sound_inherited *o,struct ssx3_sound_bank_monitor *m,int32_t factor,int *done)
 {
+ *done=0;
  if(!o||!m||m->mode<0||m->mode>3)return EINVAL;
  if(m->retirement_error)return m->retirement_error;
  if(factor<0)factor=0;else if(factor>=0x3fff)factor=0x3fff;
@@ -539,17 +637,19 @@ int ssx3_sound_monitor_set_factor(struct ssx3_sound_inherited *o,struct ssx3_sou
  else {
   int32_t previous;memcpy(&previous,&m->center_scale,sizeof previous);
   int32_t delta=difference32(factor,previous);
-  if(delta> -256&&delta<256)return 0;
+  if(delta> -256&&delta<256){*done=1;return 0;}
   m->center_scale=(uint32_t)factor;m->pending_factor=factor;m->factor_pending=1;
  }
  /* FE130 still updates its cached factor after a callback's FE8B0 cleared
   * this physical cell. Mode zero has no lower-device operation. */
  int completed=m->mode==0,error=0;
  if(!completed)error=monitor_control(o,m,1,factor,0,&completed);
- if(completed)m->factor_pending=0;
+ if(completed){m->factor_pending=0;*done=1;}
  else if(error!=EBUSY&&error!=EAGAIN)m->retirement_error=error;
  return error;
 }
+int ssx3_sound_monitor_set_factor(struct ssx3_sound_inherited *o,struct ssx3_sound_bank_monitor *m,int32_t factor)
+{int done=0;return monitor_set_factor_continue(o,m,factor,&done);}
 static int monitor_volume(struct ssx3_sound_inherited *o,struct ssx3_sound_bank_monitor *m)
 {
  if(m->mode==3){
@@ -578,57 +678,128 @@ static int monitor_volume(struct ssx3_sound_inherited *o,struct ssx3_sound_bank_
  else if(error!=EBUSY)m->retirement_error=error;
  return error?error:unlock;
 }
-int ssx3_sound_inherited_pause_scan(struct ssx3_sound_inherited *o,int pause,int *done)
+static int inherited_pause_scan(struct ssx3_sound_inherited *o,int pause,int *done)
 {
  if(!o||!done||!o->monitors||!o->effects.voices||!o->effects.voices->actor)return EINVAL;*done=0;
  if(o->pause_error)return o->pause_error;
  if(o->monitor_update_executing||o->monitor_update_active||o->spatial_phase)return EBUSY;
  if(!o->pause_active){o->pause_active=1;o->pause_direction=pause!=0;o->pause_scan=o->pause_step=0;if(pause)o->monitors_paused=1;}
- if(o->pause_direction!=(unsigned)(pause!=0))return EBUSY;
- int e=0;
- while(o->pause_scan<64){struct ssx3_sound_bank_monitor *m=&o->monitors[o->pause_scan];
-  if(!o->pause_step){int vacant=0;e=monitor_vacant(o,m,&vacant);if(e)goto out;
+ if(o->pause_direction!=(unsigned)(pause!=0))return EBUSY;o->pause_pending=0;
+ int e=0,committed=0;
+ while(o->pause_scan<64){committed=0;struct ssx3_sound_bank_monitor *m=&o->monitors[o->pause_scan];
+  if(!o->pause_step){int vacant=0;e=monitor_vacant(o,m,&vacant);if(e){o->pause_pending=m->retire_pending_io&&!m->retirement_error&&!m->reset_error;goto out;}
    if(vacant||(pause&&m->notification_state)){++o->pause_scan;continue;}o->pause_step=1;}
-  if(o->pause_step==1){e=ssx3_sound_monitor_set_factor(o,m,pause?0:4096);if(e)goto out;o->pause_step=pause?2:3;}
-  if(o->pause_step==2){if(m->pending_volume_valid&&m->pending_volume!=0){e=EBUSY;goto out;}if(!m->pending_volume_valid){if(m->last_volume<0||m->last_volume>=5){m->last_volume=0;m->pending_volume=0;m->pending_volume_valid=1;}}
-   if(m->pending_volume_valid){e=monitor_volume(o,m);if(e)goto out;}o->pause_step=3;}
-  if(o->pause_step==3&&m->mode==2){struct ssx3_audio_channel_actor *actor=o->effects.voices->actor;
-   if(!m->group.ops||!m->group.ops->pause_locked){e=ENOTSUP;goto out;}
-   e=ssx3_native_audio_actor_lock(actor);if(e)goto out;int32_t result=-8;
-   e=m->group.ops->pause_locked(m->group.receiver,m->handle,pause,&result);
-   int unlock=ssx3_native_audio_actor_unlock(actor);if(!e)e=unlock;if(e)goto out;o->pause_step=4;}
-  if(o->pause_step==4&&!pause&&m->mode==2){struct ssx3_audio_channel_actor *actor=o->effects.voices->actor;
-   e=ssx3_native_audio_actor_lock(actor);if(e)goto out;int32_t result=-8;
-   e=m->group.ops->set_factor_locked(m->group.receiver,m->handle,4096,&result);
-   int unlock=ssx3_native_audio_actor_unlock(actor);if(!e)e=unlock;if(e)goto out;}
+  if(o->pause_step==1){int consumed=0;e=monitor_set_factor_continue(o,m,pause?0:4096,&consumed);
+   if(consumed)o->pause_step=pause?2:3;committed=consumed;if(e)goto out;}
+  if(o->pause_step==2){if(m->pending_volume_valid&&m->pending_volume!=0){e=EBUSY;committed=0;goto out;}
+   if(!m->pending_volume_valid&& (m->last_volume<0||m->last_volume>=5)){m->last_volume=0;m->pending_volume=0;m->pending_volume_valid=1;}
+   if(m->pending_volume_valid){e=monitor_volume(o,m);committed=!m->pending_volume_valid;
+    if(committed)o->pause_step=3;if(e)goto out;}
+   o->pause_step=3;}
+  if(o->pause_step==3){committed=0;
+   if(m->mode==2){struct ssx3_audio_channel_actor *actor=o->effects.voices->actor;
+    if(!m->group.ops||!m->group.ops->pause_locked){e=ENOTSUP;goto out;}
+    e=ssx3_native_audio_actor_lock(actor);if(e)goto out;int32_t result=-8;
+    e=m->group.ops->pause_locked(m->group.receiver,m->handle,pause,&result);
+    if(!e){o->pause_step=4;committed=1;}
+    int unlock=ssx3_native_audio_actor_unlock(actor);if(!e)e=unlock;if(e)goto out;
+   }else o->pause_step=4;
+  }
+  if(o->pause_step==4){committed=0;
+   if(!pause&&m->mode==2){struct ssx3_audio_channel_actor *actor=o->effects.voices->actor;
+    e=ssx3_native_audio_actor_lock(actor);if(e)goto out;int32_t result=-8;
+    e=m->group.ops->set_factor_locked(m->group.receiver,m->handle,4096,&result);
+    if(!e){o->pause_step=5;committed=1;}
+    int unlock=ssx3_native_audio_actor_unlock(actor);if(!e)e=unlock;if(e)goto out;
+   }else o->pause_step=5;
+  }
   o->pause_step=0;++o->pause_scan;
  }
  if(!pause)o->monitors_paused=0;
  o->pause_active=o->pause_scan=o->pause_step=0;*done=1;return 0;
-out:if(e!=EBUSY&&e!=EAGAIN)o->pause_error=e;return e;
+out:if(committed||(!o->pause_pending&&e))o->pause_error=e;return e;
+}
+int ssx3_sound_inherited_pause_scan_continue(struct ssx3_sound_inherited *o,int pause,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(o&&o->pause_active&&o->pause_direction==(unsigned)(pause!=0)&&!o->pause_cancel_step)o->pause_pending=0;int done=0,e=ssx3_sound_inherited_pause_scan(o,pause,&done);
+ out->completed=done;if(o&&o->pause_active&&o->pause_direction==(unsigned)(pause!=0)){out->operation_error=o->pause_error;out->pending=o->pause_pending&&!o->pause_error;}
+ return e;
+}
+int ssx3_sound_inherited_pause_scan(struct ssx3_sound_inherited *o,int pause,int *done)
+{
+ if(!done)return EINVAL;*done=0;
+ if(o&&o->pause_cancel_step)return EBUSY;
+ return inherited_pause_scan(o,pause,done);
+}
+static int pause_cancel_cell(struct ssx3_sound_inherited *o,int prior,int *done)
+{
+ *done=0;o->pause_cancel_pending=0;
+ if(o->pause_scan>=64){*done=1;return 0;}
+ struct ssx3_sound_bank_monitor *m=&o->monitors[o->pause_scan];
+ if(!o->pause_cancel_cell_step){
+  int *error=prior?&o->pause_cancel_operation_error:&o->pause_cancel_error;
+  if(!*error)*error=m->retirement_error?m->retirement_error:m->reset_error;
+  m->retirement_error=m->reset_error=0;o->pause_cancel_cell_step=1;
+ }
+ if(o->pause_cancel_cell_step==1){
+  if(m->mode==2){
+   if(!o->effects.voices||!o->effects.voices->actor||!m->group.ops||!m->group.ops->stop_locked)return ENODEV;
+   struct ssx3_audio_channel_actor *actor=o->effects.voices->actor;
+   int e=ssx3_native_audio_actor_lock(actor);if(e){if(!o->pause_cancel_error)o->pause_cancel_error=e;return e;}int32_t result=-8;
+   e=m->group.ops->stop_locked(m->group.receiver,m->handle,&result);
+   if(!e)o->pause_cancel_cell_step=2;
+   int unlock=ssx3_native_audio_actor_unlock(actor);
+   if(e&&!o->pause_cancel_error)o->pause_cancel_error=e;
+   if(unlock&&!o->pause_cancel_error)o->pause_cancel_error=unlock;
+   if(e||unlock)return e?e:unlock;
+  }else o->pause_cancel_cell_step=2;
+ }
+ struct ssx3_sound_monitor_outcome result={0};int e=ssx3_sound_monitor_reset(o,m,&result);
+ if(result.consumed_error&&!o->pause_cancel_error)o->pause_cancel_error=result.consumed_error;
+ if(!result.backend_completed){o->pause_cancel_pending=(result.pending_io||result.pending_audio)&&!result.consumed_error;if(!o->pause_cancel_pending&&e&&!o->pause_cancel_error)o->pause_cancel_error=e;return e?e:EBUSY;}
+ m->factor_pending=0;m->pending_volume_valid=0;o->pause_cancel_cell_step=0;*done=1;
+ return result.consumed_error;
+}
+int ssx3_sound_inherited_pause_cancel_continue(struct ssx3_sound_inherited *o,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};
+ if(!o||!o->monitors)return EINVAL;
+ if(o->pause_cancel_running)return EBUSY;o->pause_cancel_running=1;o->pause_cancel_pending=0;o->pause_pending=0;
+ if(!o->pause_cancel_step)o->pause_cancel_step=1;
+ int e=0,complete=0;
+ if(o->pause_cancel_step==1){
+  if(o->pause_active&&!o->pause_error){e=inherited_pause_scan(o,o->pause_direction,&complete);
+   if(!complete&&!o->pause_error)goto pending;}
+  if(o->pause_error){
+   if(!o->pause_cancel_operation_error)o->pause_cancel_operation_error=o->pause_error;
+   e=pause_cancel_cell(o,1,&complete);if(!complete)goto pending;
+   o->pause_error=0;o->pause_active=o->pause_scan=o->pause_step=0;
+  }
+  o->pause_cancel_step=2;
+ }
+ for(;;){
+  if(o->pause_cancel_step==2){
+   e=inherited_pause_scan(o,0,&complete);
+   if(complete)break;
+   if(!o->pause_error)goto pending;
+   if(!o->pause_cancel_error)o->pause_cancel_error=o->pause_error;
+   o->pause_cancel_step=3;
+  }
+  e=pause_cancel_cell(o,0,&complete);if(!complete)goto pending;
+  o->pause_error=0;o->pause_active=o->pause_scan=o->pause_step=0;o->pause_cancel_step=2;
+ }
+ out->completed=1;out->operation_error=o->pause_cancel_operation_error;out->cleanup_error=o->pause_cancel_error;
+ o->pause_cancel_step=o->pause_cancel_cell_step=o->pause_cancel_running=0;
+ o->pause_cancel_error=o->pause_cancel_operation_error=0;return out->cleanup_error;
+pending:
+ out->operation_error=o->pause_cancel_operation_error;out->cleanup_error=o->pause_cancel_error;out->pending=(o->pause_cancel_pending||o->pause_pending)&&!out->operation_error&&!out->cleanup_error;
+ o->pause_cancel_running=0;return e?e:EBUSY;
 }
 int ssx3_sound_inherited_pause_cancel(struct ssx3_sound_inherited *o,int *done)
 {
- if(!o||!done||!o->monitors)return EINVAL;*done=0;int e=0,complete=0;
- if(!o->pause_cancel_step)o->pause_cancel_step=1;
- if(o->pause_active&&!o->pause_error){e=ssx3_sound_inherited_pause_scan(o,o->pause_direction,&complete);
-  if(e==EBUSY||e==EAGAIN||(!e&&!complete))return e?e:EBUSY;
-  if(e&&!o->pause_cancel_error)o->pause_cancel_error=e;}
- if(o->pause_error){if(!o->pause_cancel_error)o->pause_cancel_error=o->pause_error;
-  if(o->pause_step&&o->pause_scan<64){struct ssx3_sound_bank_monitor *m=&o->monitors[o->pause_scan];
-   if(m->mode==2&&m->group.ops&&m->group.ops->stop_locked){struct ssx3_audio_channel_actor *actor=o->effects.voices->actor;
-    e=ssx3_native_audio_actor_lock(actor);if(e)return e;int32_t result=-8;
-    e=m->group.ops->stop_locked(m->group.receiver,m->handle,&result);int unlock=ssx3_native_audio_actor_unlock(actor);if(!e)e=unlock;if(e)return e;}
-   m->retirement_error=0;struct ssx3_sound_monitor_outcome result={0};e=ssx3_sound_monitor_reset(o,m,&result);
-   if(!result.backend_completed)return e?e:EBUSY;
-   m->factor_pending=0;m->pending_volume_valid=0;if(e&&!o->pause_cancel_error)o->pause_cancel_error=e;
-  }
-  o->pause_error=0;o->pause_active=o->pause_scan=o->pause_step=0;
- }
- if(o->pause_cancel_step==1)o->pause_cancel_step=2;
- e=ssx3_sound_inherited_pause_scan(o,0,&complete);
- if(e||!complete){if(e!=EBUSY&&e!=EAGAIN&&e&&!o->pause_cancel_error)o->pause_cancel_error=e;return e?e:EBUSY;}
- int first=o->pause_cancel_error;o->pause_cancel_error=0;o->pause_cancel_step=0;*done=1;return first;
+ if(!done)return EINVAL;*done=0;struct ssx3_sound_cancel_outcome result={0};
+ int e=ssx3_sound_inherited_pause_cancel_continue(o,&result);*done=result.completed;
+ return result.completed?(result.operation_error?result.operation_error:result.cleanup_error):e;
 }
 /* FE390 and FE9D0 mutate the monitor before calling the lower actor. The
  * spatial phase owns continuations across lock/unlock and partial-voice errors. */
@@ -648,9 +819,10 @@ static int spatial_restart(struct ssx3_sound_inherited *o,struct ssx3_sound_bank
 {
  struct ssx3_sound_context *context=&o->context;
  if(o->spatial_phase==6){
-  int completed=0;int e=ssx3_audio_event_retained_abort(o->effects.voices,&o->spatial_partial,&completed);
-  if(!completed)return e?e:EBUSY;
-  o->spatial_phase=7;if(e)return e;return o->spatial_error;
+  struct ssx3_sound_cancel_outcome child={0};int e=ssx3_audio_event_retained_abort_continue(o->effects.voices,&o->spatial_partial,&child);
+  if(child.cleanup_error&&!m->reset_error)m->reset_error=child.cleanup_error;
+  if(!child.completed)return e?e:EBUSY;
+  o->spatial_phase=7;return o->spatial_error?o->spatial_error:child.cleanup_error;
  }
  if(o->spatial_phase==7)return o->spatial_error?o->spatial_error:EIO;
  if(!o->spatial_context_active){
@@ -839,6 +1011,7 @@ int ssx3_sound_inherited_update_monitors(struct ssx3_sound_inherited *o,float el
 }
 int ssx3_sound_monitor_open_stream(struct ssx3_sound_inherited *o,struct ssx3_sound_streams *streams,size_t stream_index,int32_t handle,const char *name,int32_t offset,struct ssx3_sound_bank_monitor **out)
 {
+ if(o&&o->close_active)return EBUSY;
  if(!o||!o->monitors||!streams||!name||!out||o->context.depth<0||o->context.depth>=4)return EINVAL;
  *out=NULL;size_t n=strlen(name);
  size_t notification_offset=sizeof o->monitors[0].sample_name+sizeof offset;
@@ -869,40 +1042,87 @@ int ssx3_sound_monitor_open_stream(struct ssx3_sound_inherited *o,struct ssx3_so
  }
  --o->monitor_depth;return error;
 }
+static int inherited_close_wait(struct ssx3_sound_inherited *o,struct ssx3_sound_cancel_outcome *out,int error)
+{out->operation_error=o->close_operation_error;out->cleanup_error=o->close_error;o->close_running=0;return error;}
+int ssx3_sound_inherited_close_continue(struct ssx3_sound_inherited *o,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};
+ if(!o||!o->publication)return EINVAL;
+ if(o->close_running||o->monitor_update_executing||o->pause_active||o->pause_cancel_step||o->monitors_paused||o->monitor_scan_borrowers)return EBUSY;
+ o->close_running=1;
+ if(!o->close_active){o->close_active=1;o->close_effect=o->effects.count;}
+ if(o->close_stage==0){
+  if(o->spatial_partial.count){struct ssx3_sound_cancel_outcome child={0};
+   int error=ssx3_audio_event_retained_abort_continue(o->effects.voices,&o->spatial_partial,&child);
+   if(child.operation_error&&!o->close_operation_error)o->close_operation_error=child.operation_error;
+   if(child.cleanup_error&&!o->close_error)o->close_error=child.cleanup_error;
+   if(!child.completed)return inherited_close_wait(o,out,error?error:EBUSY);
+  }
+  if(o->spatial_context_active){int error=ssx3_sound_context_pop(&o->context);if(error)return inherited_close_wait(o,out,error);o->spatial_context_active=0;}
+  o->close_stage=1;
+ }
+ if(o->close_stage==1){
+  if(o->clock_published){int error=ssx3_sound_clock_ready_to_retire(&o->clock);if(error)return inherited_close_wait(o,out,error);}
+  int ready=ssx3_sound_loader_ready_to_close(&o->loader);if(ready)return inherited_close_wait(o,out,ready);
+  if(o->effects_published){o->publication->effects_owner=NULL;o->effects_published=0;}
+  o->close_stage=2;
+ }
+ if(o->close_stage==2){
+  if(o->effects.banks){
+   while(o->close_effect){size_t index=o->close_effect-1;int consumed=0;
+    int error=ssx3_script_sound_effects_destroy_entry_continue(&o->effects,index,&consumed);
+    struct ssx3_script_sound_effect *entry=&o->effects.states[index];
+    int retained=entry->cleanup_error?entry->cleanup_error:entry->reset_error;
+    if(retained&&!o->close_error)o->close_error=retained;
+    if(!consumed)return inherited_close_wait(o,out,error?error:EBUSY);
+    if(error&&!o->close_error)o->close_error=error;--o->close_effect;
+   }
+   int error=0;if(!ssx3_script_sound_effects_close(&o->effects,&error))return inherited_close_wait(o,out,error?error:EIO);
+  }
+  o->close_stage=3;
+ }
+ if(o->close_stage==3){
+  while(o->monitors&&o->close_monitor<64){struct ssx3_sound_bank_monitor *m=&o->monitors[o->close_monitor];
+   if(m->reset_error&&!o->close_error)o->close_error=m->reset_error;
+   if(m->mode==3&&m->stream){ssx3_sound_stream_release(m->stream);m->stream=NULL;}
+   int error=release_monitor_backing(m);
+   if(m->midi_recipe.source)return inherited_close_wait(o,out,error?error:EBUSY);
+   if(error&&!o->close_error)o->close_error=error;
+   ++o->close_monitor;
+  }
+  free(o->monitors);o->monitors=NULL;o->close_stage=4;
+ }
+ if(o->close_stage==4){
+  if(o->clock_published){int error=ssx3_sound_clock_close(&o->clock);
+   if(o->clock.publication)return inherited_close_wait(o,out,error?error:EBUSY);
+   if(error&&!o->close_error)o->close_error=error;o->clock_published=0;
+  }
+  o->close_stage=5;
+ }
+ if(o->close_stage==5){
+  if(o->context_started){ssx3_sound_context_close(&o->context);o->context_started=0;}
+  o->close_stage=6;
+ }
+ if(o->close_stage==6){struct ssx3_sound_cancel_outcome child={0};
+  int error=ssx3_sound_loader_retire_continue(&o->loader,&child);
+  if(child.operation_error&&!o->close_operation_error)o->close_operation_error=child.operation_error;
+  if(o->loader.operation_error&&!o->close_operation_error)o->close_operation_error=o->loader.operation_error;
+  if(child.cleanup_error&&!o->close_error)o->close_error=child.cleanup_error;
+  if(o->loader.cleanup_error&&!o->close_error)o->close_error=o->loader.cleanup_error;
+  if(!child.completed)return inherited_close_wait(o,out,error?error:EBUSY);
+  if(error&&!o->close_error)o->close_error=error;o->close_stage=7;
+ }
+ if(o->close_stage==7){
+  int ready=ssx3_sound_loader_ready_to_close(&o->loader);if(ready)return inherited_close_wait(o,out,ready);
+  if(o->loader_published){o->publication->loader=NULL;o->loader_published=0;}
+  int error=ssx3_sound_loader_close(&o->loader);if(error)return inherited_close_wait(o,out,error);o->close_stage=8;
+ }
+ int first=o->close_error;o->publication=NULL;o->close_active=o->close_running=o->close_stage=o->close_monitor=0;
+ out->operation_error=o->close_operation_error;out->cleanup_error=first;out->completed=1;
+ o->close_effect=0;o->close_error=o->close_operation_error=0;return first;
+}
 int ssx3_sound_inherited_close(struct ssx3_sound_inherited *o)
 {
- if(!o||!o->publication)return EINVAL;
- if(o->monitor_update_executing||o->pause_active||o->monitors_paused)return EBUSY;
- if(o->spatial_partial.count){int completed=0;int error=ssx3_audio_event_retained_abort(o->effects.voices,&o->spatial_partial,&completed);if(error||!completed)return error?error:EBUSY;}
- if(o->spatial_context_active){int error=ssx3_sound_context_pop(&o->context);if(error)return error;o->spatial_context_active=0;}
- if(o->clock_published){
-  int error=ssx3_sound_clock_ready_to_retire(&o->clock);if(error)return error;
- }
- /*10A5F7/FCCD0 must have retired real pending requests before the
-  * inherited effect-table destruction. Keep callback targets alive if the
-  * actual higher caller has not yet done so. */
- {int ready=ssx3_sound_loader_ready_to_close(&o->loader);if(ready)return ready;}
- /* FDDD0 unpublishes first, then runs the source reverse effect destruction. */
- if(o->effects_published){o->publication->effects_owner=NULL;o->effects_published=0;}
- if(o->effects.banks){
-  for(size_t i=o->effects.count;i;i--){int error=0;
-   if(!ssx3_script_sound_effects_destroy_entry(&o->effects,i-1,&error))return error?error:EIO;
-  }
-  int error=0;if(!ssx3_script_sound_effects_close(&o->effects,&error))return error?error:EIO;
- }
- /* FEEA0 frees monitor cells without lower device calls. Retire their real
-  * native backing loans here, after effect destruction, before parent owners. */
- if(o->monitors)for(unsigned i=0;i<64;i++){
-  if(o->monitors[i].mode==3&&o->monitors[i].stream){ssx3_sound_stream_release(o->monitors[i].stream);o->monitors[i].stream=NULL;}
-  int error=release_monitor_backing(&o->monitors[i]);if(error)return error;
- }
- free(o->monitors);o->monitors=NULL;
- if(o->clock_published){int error=ssx3_sound_clock_close(&o->clock);if(error)return error;o->clock_published=0;}
- if(o->context_started){ssx3_sound_context_close(&o->context);o->context_started=0;}
- /* FD320 joins its pending loader work before clearing the publication. */
- int ready=ssx3_sound_loader_retire(&o->loader);if(ready)return ready;
- ready=ssx3_sound_loader_ready_to_close(&o->loader);if(ready)return ready;
- if(o->loader_published){o->publication->loader=NULL;o->loader_published=0;}
- int error=ssx3_sound_loader_close(&o->loader);if(error)return error;
- o->publication=NULL;return 0;
+ struct ssx3_sound_cancel_outcome out={0};int error=ssx3_sound_inherited_close_continue(o,&out);
+ return out.operation_error?out.operation_error:error;
 }

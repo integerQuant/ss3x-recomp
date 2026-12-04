@@ -152,12 +152,13 @@ ssx3_host_input_code ssx3_host_input_init(ssx3_host_input **out,
 }
 
 static ssx3_host_input_code open_selected(ssx3_host_input *m,
-    const ssx3_host_input_selection *selection, uint64_t *token, int unarmed) {
+    const ssx3_host_input_selection *selection, uint64_t *token, int unarmed, ssx3_host_input_retirement *retirement) {
     uint32_t i;
     input_slot *s = NULL;
     void *device = NULL;
     ssx3_host_input_sample sample = {0};
     ssx3_host_input_code result;
+    if (retirement) *retirement = (ssx3_host_input_retirement){0};
     if (!m || !token || !selection_valid(selection)) return SSX3_HOST_INPUT_INVALID;
     if (!enter(m)) return SSX3_HOST_INPUT_BUSY;
     if (m->phase != SSX3_HOST_INPUT_RUNNING) return leave(m, SSX3_HOST_INPUT_STOPPED);
@@ -179,7 +180,7 @@ static ssx3_host_input_code open_selected(ssx3_host_input *m,
     m->next_token = m->next_token == UINT64_MAX ? 0 : m->next_token + 1;
     /* Even a violating backend's failure-with-device cannot leak ownership. */
     /* Even before focus, establish real quiescence before publishing a token. */
-    if (result == SSX3_HOST_INPUT_OK && !m->focused) result = quiesce(m, s);
+    if (result == SSX3_HOST_INPUT_OK && !m->focused){result = quiesce(m, s);if(retirement){retirement->cleanup_attempted=1;retirement->cleanup=result;}}
     if (result == SSX3_HOST_INPUT_OK && m->focused) {
         result = m->callbacks.snapshot(m->callbacks.opaque, device, &sample);
         if (result == SSX3_HOST_INPUT_OK) result = validate_sample(m, s, &sample);
@@ -187,6 +188,7 @@ static ssx3_host_input_code open_selected(ssx3_host_input *m,
     }
     if (result != SSX3_HOST_INPUT_OK) {
         ssx3_host_input_code cleanup = retire(m, s);
+        if(retirement){retirement->attempted=1;retirement->consumed=cleanup==SSX3_HOST_INPUT_OK;if(!retirement->cleanup_attempted||retirement->cleanup==SSX3_HOST_INPUT_OK)retirement->cleanup=cleanup;retirement->cleanup_attempted=1;if(!retirement->consumed)*token=s->token;}
         /* A retained, unquiesced device must prevent focus rearming. */
         if (!m->focused && cleanup != SSX3_HOST_INPUT_OK) m->focus_clean = 0;
         return leave(m, result);
@@ -197,20 +199,26 @@ static ssx3_host_input_code open_selected(ssx3_host_input *m,
 
 ssx3_host_input_code ssx3_host_input_open(ssx3_host_input *m,
     const ssx3_host_input_selection *selection, uint64_t *token) {
-    return open_selected(m, selection, token, 0);
+    return open_selected(m, selection, token, 0, NULL);
 }
 
 /* Acquire the selected device without sampling until real focus exists. */
 ssx3_host_input_code ssx3_host_input_open_unarmed(ssx3_host_input *m,
     const ssx3_host_input_selection *selection, uint64_t *token) {
-    return open_selected(m, selection, token, 1);
+    return open_selected(m, selection, token, 1, NULL);
+}
+
+ssx3_host_input_code ssx3_host_input_open_unarmed_retirement(ssx3_host_input *m,const ssx3_host_input_selection *selection,uint64_t *token,ssx3_host_input_retirement *retirement){
+    if(!retirement)return SSX3_HOST_INPUT_INVALID;
+    return open_selected(m,selection,token,1,retirement);
 }
 
 static ssx3_host_input_code poll_actual(ssx3_host_input *m, uint64_t token,
-    ssx3_host_input_report *out, int background) {
+    ssx3_host_input_report *out, int background, ssx3_host_input_retirement *retirement) {
     input_slot *s;
     ssx3_host_input_sample sample = {0};
     ssx3_host_input_code result;
+    if (retirement) *retirement = (ssx3_host_input_retirement){0};
     if (!m || !token || !out) return SSX3_HOST_INPUT_INVALID;
     if (!enter(m)) return SSX3_HOST_INPUT_BUSY;
     s = lookup(m, token);
@@ -227,9 +235,11 @@ static ssx3_host_input_code poll_actual(ssx3_host_input *m, uint64_t token,
         s->cache_valid = 0;
         if (result == SSX3_HOST_INPUT_DISCONNECTED) {
             ssx3_host_input_code cleanup=retire(m,s);
+            if(retirement){retirement->attempted=1;retirement->cleanup_attempted=1;retirement->consumed=cleanup==SSX3_HOST_INPUT_OK;retirement->cleanup=cleanup;}
             if(background_active&&cleanup!=SSX3_HOST_INPUT_OK)m->focus_clean=0;
         } else if(background_active) {
             ssx3_host_input_code cleanup=quiesce(m,s);
+            if(retirement){retirement->cleanup_attempted=1;retirement->cleanup=cleanup;}
             m->last_cleanup_error=cleanup;m->focus_clean=cleanup==SSX3_HOST_INPUT_OK;
         }
         return leave(m, result);
@@ -239,13 +249,20 @@ static ssx3_host_input_code poll_actual(ssx3_host_input *m, uint64_t token,
 }
 
 ssx3_host_input_code ssx3_host_input_poll(ssx3_host_input *m,uint64_t token,ssx3_host_input_report *out){
-    return poll_actual(m,token,out,0);
+    return poll_actual(m,token,out,0,NULL);
 }
 /* Only the runtime SDL controller owner may opt into background snapshots.
  * This neither asserts focus nor enables actuators; the caller establishes
  * that SDL background events are genuinely enabled. */
 ssx3_host_input_code ssx3_host_input_poll_background_controller(ssx3_host_input *m,uint64_t token,ssx3_host_input_report *out){
-    return poll_actual(m,token,out,1);
+    return poll_actual(m,token,out,1,NULL);
+}
+
+ssx3_host_input_code ssx3_host_input_poll_retirement(ssx3_host_input *m,uint64_t token,ssx3_host_input_report *out,int background,ssx3_host_input_retirement *retirement){
+    if(!retirement)return SSX3_HOST_INPUT_INVALID;
+    *retirement=(ssx3_host_input_retirement){0};
+    if(background!=0&&background!=1)return SSX3_HOST_INPUT_INVALID;
+    return poll_actual(m,token,out,background,retirement);
 }
 
 ssx3_host_input_code ssx3_host_input_read(ssx3_host_input *m, uint64_t token,
@@ -291,10 +308,11 @@ ssx3_host_input_code ssx3_host_input_reset_motors(ssx3_host_input *m,uint64_t to
     return leave(m,result);
 }
 static ssx3_host_input_code rumble_actual(ssx3_host_input *m, uint64_t token,
-    const ssx3_host_input_rumble *request, int background) {
+    const ssx3_host_input_rumble *request, int background, ssx3_host_input_retirement *retirement) {
     input_slot *s;
     uint32_t i;
     ssx3_host_input_code result;
+    if (retirement) *retirement = (ssx3_host_input_retirement){0};
     if (!m || !token || !request) return SSX3_HOST_INPUT_INVALID;
     if (!enter(m)) return SSX3_HOST_INPUT_BUSY;
     s = lookup(m, token);
@@ -314,9 +332,11 @@ static ssx3_host_input_code rumble_actual(ssx3_host_input *m, uint64_t token,
         s->cache_valid = 0;
         if (result == SSX3_HOST_INPUT_DISCONNECTED) {
             ssx3_host_input_code cleanup=retire(m,s);
+            if(retirement){retirement->attempted=1;retirement->cleanup_attempted=1;retirement->consumed=cleanup==SSX3_HOST_INPUT_OK;retirement->cleanup=cleanup;}
             if(background_active&&cleanup!=SSX3_HOST_INPUT_OK)m->focus_clean=0;
         } else if(background_active) {
             ssx3_host_input_code cleanup=quiesce(m,s);
+            if(retirement){retirement->cleanup_attempted=1;retirement->cleanup=cleanup;}
             m->last_cleanup_error=cleanup;m->focus_clean=cleanup==SSX3_HOST_INPUT_OK;
         }
     }
@@ -324,14 +344,20 @@ static ssx3_host_input_code rumble_actual(ssx3_host_input *m, uint64_t token,
 }
 
 ssx3_host_input_code ssx3_host_input_set_rumble(ssx3_host_input *m,uint64_t token,const ssx3_host_input_rumble *request){
-    return rumble_actual(m,token,request,0);
+    return rumble_actual(m,token,request,0,NULL);
 }
 /* Runtime SDL controller owner only; this issues the real backend request.
  * Close or a subsequent focus-loss transition still quiesces the device. */
 ssx3_host_input_code ssx3_host_input_rumble_background_controller(ssx3_host_input *m,uint64_t token,const ssx3_host_input_rumble *request){
-    return rumble_actual(m,token,request,1);
+    return rumble_actual(m,token,request,1,NULL);
 }
 
+ssx3_host_input_code ssx3_host_input_rumble_retirement(ssx3_host_input *m,uint64_t token,const ssx3_host_input_rumble *request,int background,ssx3_host_input_retirement *retirement){
+    if(!retirement)return SSX3_HOST_INPUT_INVALID;
+    *retirement=(ssx3_host_input_retirement){0};
+    if(background!=0&&background!=1)return SSX3_HOST_INPUT_INVALID;
+    return rumble_actual(m,token,request,background,retirement);
+}
 ssx3_host_input_code ssx3_host_input_set_focus(ssx3_host_input *m, uint32_t focused) {
     uint32_t i;
     ssx3_host_input_code first = SSX3_HOST_INPUT_OK, result;

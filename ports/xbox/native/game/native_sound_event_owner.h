@@ -27,6 +27,7 @@ struct ssx3_sound_event_owner {
  struct ssx3_world_audio_group_owner *event_groups;
  int32_t event_group_count;
  int group_close_error;
+ unsigned closing,groups_closing;struct ssx3_sound_cancel_outcome close_out,group_close_out;
  unsigned base_published,midi_published,events_published;
 };
 int ssx3_sound_event_owner_construct(struct ssx3_sound_event_owner *,struct ssx3_sound_event_publication *,struct ssx3_audio_tick_owner *,struct ssx3_sound_clock *);
@@ -35,4 +36,6 @@ int ssx3_sound_event_owner_open_groups(struct ssx3_sound_event_owner *,struct ss
 int ssx3_sound_event_owner_close_groups(struct ssx3_sound_event_owner *,int *consumed);
 int ssx3_sound_event_owner_group_play(struct ssx3_sound_event_owner *,unsigned listener,unsigned profile,unsigned cue_kind);
 int ssx3_sound_event_owner_group_stop(struct ssx3_sound_event_owner *,unsigned listener);
+int ssx3_sound_event_owner_close_continue(struct ssx3_sound_event_owner *,struct ssx3_sound_cancel_outcome *);
+int ssx3_sound_event_owner_close_groups_continue(struct ssx3_sound_event_owner *,struct ssx3_sound_cancel_outcome *);
 #endif

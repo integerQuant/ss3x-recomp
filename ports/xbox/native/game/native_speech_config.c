@@ -58,7 +58,7 @@ static int add_standalone(struct ssx3_speech_config *owner,const char *name,cons
  if(!ssx3_ui_lui_file_load(&bank->file,owner->files,path,bank->priority))return bank->file.result.native_error?bank->file.result.native_error:EIO;
  if(!selector)return EINVAL;return ssx3_speech_banks_add_file_bytes(owner->banks,bank->file.bytes,bank->file.size,*selector,&bank->slot);
 }
-int ssx3_speech_config_load(struct ssx3_speech_config *owner,struct ssx3_native_file_channel *files,const int *priority,struct ssx3_sound_streams *streams,size_t stream,struct ssx3_speech_events *events,struct ssx3_speech_banks *banks,const uint32_t *selector,int32_t token,int language)
+static int config_load(struct ssx3_speech_config *owner,struct ssx3_native_file_channel *files,const int *priority,struct ssx3_sound_streams *streams,size_t stream,struct ssx3_speech_events *events,struct ssx3_speech_banks *banks,const uint32_t *selector,int32_t token,int language)
 {
  if(!owner||!files||!priority||!streams||!events||!banks||!selector||owner->input.channel)return EINVAL;
  owner->files=files;owner->banks=banks;
@@ -100,6 +100,14 @@ finished:
  ssx3_native_music_config_file_release_bytes(&owner->input);
  return 0;
 }
+int ssx3_speech_config_load(struct ssx3_speech_config *owner,struct ssx3_native_file_channel *files,const int *priority,struct ssx3_sound_streams *streams,size_t stream,struct ssx3_speech_events *events,struct ssx3_speech_banks *banks,const uint32_t *selector,int32_t token,int language)
+{
+ if(owner&&owner->close_stage)return EBUSY;
+ if(owner&&owner->files)return owner->operation_error?owner->operation_error:EBUSY;
+ int fresh=owner&&!owner->files;
+ int e=config_load(owner,files,priority,streams,stream,events,banks,selector,token,language);
+ if(e&&fresh&&owner->files&&!owner->operation_error)owner->operation_error=e;return e;
+}
 int ssx3_speech_config_retire_banks(struct ssx3_speech_config *owner)
 {
  if(!owner)return EINVAL;
@@ -112,23 +120,41 @@ int ssx3_speech_config_retire_banks(struct ssx3_speech_config *owner)
  }
  return 0;
 }
-int ssx3_speech_config_close(struct ssx3_speech_config *owner)
+int ssx3_speech_config_close_continue(struct ssx3_speech_config *owner,struct ssx3_sound_cancel_outcome *out)
 {
- if(!owner)return EINVAL;
- if(owner->input.channel&&!ssx3_native_music_config_file_close(&owner->input))return owner->input.result.native_error?owner->input.result.native_error:EIO;
- for(size_t i=0;i<owner->standalone_count;i++){
-  struct ssx3_speech_standalone_bank *bank=&owner->standalone[i];if(bank->slot>=0)return EBUSY;
-  if(!ssx3_ui_file_close(&bank->file,owner->files,bank->priority))return bank->file.result.native_error?bank->file.result.native_error:EIO;
-  free(bank->name);bank->name=NULL;
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!owner)return EINVAL;
+ if(!owner->close_stage){owner->close_stage=1;owner->close_index=0;owner->close_out.operation_error=owner->operation_error;}
+ *out=owner->close_out;int e=0;
+ if(owner->close_stage==1){struct ssx3_sound_cancel_outcome child={0};e=ssx3_native_music_config_file_close_continue(&owner->input,&child);
+  if(child.operation_error&&!owner->close_out.operation_error)owner->close_out.operation_error=child.operation_error;
+  if(child.cleanup_error&&!owner->close_out.cleanup_error)owner->close_out.cleanup_error=child.cleanup_error;
+  if(!child.completed)goto pending;owner->close_stage=2;
  }
- for(size_t i=0;i<4;i++)for(size_t j=0;j<2;j++){
-  int error=ssx3_speech_headers_close(&owner->headers[i][j]);if(error)return error;
+ if(owner->close_stage==2){while(owner->close_index<owner->standalone_count){
+   struct ssx3_speech_standalone_bank *bank=&owner->standalone[owner->close_index];if(bank->slot>=0){e=EBUSY;goto pending;}
+   int done=ssx3_ui_file_close(&bank->file,owner->files,bank->priority);
+   if(bank->file.cleanup_error&&!owner->close_out.cleanup_error)owner->close_out.cleanup_error=bank->file.cleanup_error;
+   if(!done){e=bank->file.result.native_error?bank->file.result.native_error:EIO;goto pending;}
+   free(bank->name);bank->name=NULL;++owner->close_index;
+  }owner->close_index=0;owner->close_stage=3;
  }
- free(owner->standalone);free(owner->retire);memset(owner,0,sizeof *owner);return 0;
+ if(owner->close_stage==3){while(owner->close_index<8){struct ssx3_sound_cancel_outcome child={0};size_t i=owner->close_index;
+   e=ssx3_speech_headers_close_continue(&owner->headers[i/2][i%2],&child);
+   if(child.operation_error&&!owner->close_out.operation_error)owner->close_out.operation_error=child.operation_error;
+   if(child.cleanup_error&&!owner->close_out.cleanup_error)owner->close_out.cleanup_error=child.cleanup_error;
+   if(!child.completed)goto pending;++owner->close_index;
+  }owner->close_stage=4;
+ }
+ if(owner->close_stage!=4){e=EINVAL;goto pending;}
+ *out=owner->close_out;out->completed=1;free(owner->standalone);free(owner->retire);memset(owner,0,sizeof *owner);return out->cleanup_error;
+pending:
+ *out=owner->close_out;return e?e:EBUSY;
 }
+int ssx3_speech_config_close(struct ssx3_speech_config *owner)
+{struct ssx3_sound_cancel_outcome out={0};return ssx3_speech_config_close_continue(owner,&out);}
 int ssx3_speech_config_find_bank(const struct ssx3_speech_config *owner,int32_t bank_id,const char **name)
 {
- if(!owner||!name||bank_id<0)return EINVAL;*name=NULL;
+ if(!owner||!name||bank_id<0)return EINVAL;*name=NULL;if(owner->close_stage)return EBUSY;
  size_t total=0;
  for(size_t i=0;i<owner->retire_count;i++){const struct ssx3_speech_retirement *entry=&owner->retire[i];
   size_t count=entry->kind==2?1:owner->headers[entry->index][entry->kind].binding_count;

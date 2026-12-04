@@ -17,6 +17,7 @@
 #include "native_ui_engine.h"
 #include "native_ui_input.h"
 #include "native_ui_graph.h"
+#include "native_ui_menu.h"
 #include <stddef.h>
 #include <stdlib.h>
 #include <errno.h>
@@ -27,7 +28,9 @@ struct lodge_prompt {
  struct ssx3_native_gameplay_state *game;
  struct ssx3_ui_screen *screen;
  unsigned stage,viewport_resume,hud_inhibited,pda_created,pda_close,aborting,action_stage;
- int action_error,failure,abort_error;
+ int action_error,failure,abort_error;struct ssx3_sound_cancel_outcome retirement;
+ struct ssx3_ui_menu *pending_menu;struct ssx3_ui_object *pending_item,*pending_selected;
+ unsigned pending_action,pending_index,pending_window,replay_pending,replay_retained;
 };
 static const struct ssx3_ui_context_ops ops;
 static int hud(struct lodge_prompt *s,uint32_t event,int *error)
@@ -40,7 +43,7 @@ static int destroy(struct ssx3_ui_context_owner *owner,struct ssx3_ui_context *b
 {
  struct lodge_prompt *s=(void *)((char *)owner - offsetof(struct lodge_prompt,allocation));
  if(&s->base!=base||!s->game)return 0;ssx3_ui_context_close(base);
- if(ssx3_native_gameplay_viewport_release_child(s->game))return 0;
+ int error=ssx3_native_gameplay_viewport_release_child(s->game);if(error){if(!s->retirement.cleanup_error)s->retirement.cleanup_error=error;return 0;}
  if(s->game->state_fourteen.menu==base)s->game->state_fourteen.menu=NULL;free(s);return 1;
 }
 static int activate_body(struct ssx3_ui_context *base,int *error)
@@ -86,7 +89,9 @@ static int notify_body(struct ssx3_ui_context *base,struct ssx3_ui_object *item,
   if(ssx3_ui_engine_request_close_primary(base->engine,1)!=SSX3_UI_ENGINE_OK){*error=EINVAL;return 0;}return 1;}
  if(item->command!=0)return 1;
  if(!s->action_stage){int e=ssx3_gameplay_state_signal_current_ready(g);if(e){*error=e;return 0;}g->process->frontend->frontend_selection=39;s->action_stage=1;}
- if(s->action_stage==1){int done=0,e=ssx3_native_replay_stop(g->replay,g,&done);if(done)s->action_stage=2;if(e){s->action_error=e;*error=e;return 0;}if(!done){*error=EBUSY;return 0;}}
+ if(s->action_stage==1){struct ssx3_native_replay_stop_outcome result={0};int e=ssx3_native_replay_stop_continue(g->replay,g,s,&result);
+  s->replay_pending=result.pending;s->replay_retained=result.retained;if(result.consumed)s->action_stage=2;
+  if(e){s->action_error=e;*error=e;return 0;}if(!result.consumed){*error=result.pending?EBUSY:EIO;return 0;}}
  if(s->action_stage==2){int e=ssx3_gameplay_state_request_deferred(g,6,0);if(e){*error=e;return 0;}s->action_stage=3;}
  if(s->action_stage==3){struct ssx3_native_first_state_process *f=g->process->frontend;if(!f->game_loop||!g->process->startup){*error=ENODATA;return 0;}
   if(f->game_loop->next){*error=EBUSY;return 0;}struct ssx3_native_game_state *next=NULL;int native=0;
@@ -99,12 +104,34 @@ static int activate(struct ssx3_ui_context *base,int *error)
 static int apply(struct ssx3_ui_context *base,int active,int *error)
 {struct lodge_prompt *s=(void *)base;int ok=apply_body(base,active,error);if(!ok&&*error&&!s->failure)s->failure=*error;return ok;}
 static int notify(struct ssx3_ui_context *base,struct ssx3_ui_object *item,uint32_t event,int *error)
-{struct lodge_prompt *s=(void *)base;int ok=notify_body(base,item,event,error);if(!ok&&*error&&!s->failure)s->failure=*error;return ok;}
+{struct lodge_prompt *s=(void *)base;int ok=notify_body(base,item,event,error);if(!ok&&*error&&!s->replay_pending&&!s->failure)s->failure=*error;return ok;}
 static int transition(struct ssx3_ui_context *base,int requested,int *done,int *error)
 {(void)base;(void)requested;*done=0;*error=0;return 1;}
+static int defer_menu(struct ssx3_ui_context *base,struct ssx3_ui_menu *menu,struct ssx3_ui_object *item,unsigned action,int *error)
+{
+ struct lodge_prompt *s=(void *)base;
+ if(action!=0||!s->replay_pending||base->input_pending||s->pending_menu||!menu||!menu->selected||!item)return 0;
+ s->pending_menu=menu;s->pending_item=item;s->pending_selected=menu->selected;s->pending_action=action;
+ s->pending_index=menu->selected_index;s->pending_window=menu->window_start;base->input_pending=1;*error=0;return 1;
+}
+static int resume_menu(struct ssx3_ui_context *base,int *completed,int *error)
+{
+ struct lodge_prompt *s=(void *)base;*completed=0;*error=0;
+ if(s->aborting){*error=EBUSY;return 0;}
+ if(!s->pending_menu||s->pending_menu->selected!=s->pending_selected||
+    s->pending_menu->selected_index!=s->pending_index||s->pending_menu->window_start!=s->pending_window||s->pending_index<s->pending_window){*error=EINVAL;return 0;}
+ struct ssx3_ui_object *item=s->pending_menu->group.first;
+ for(unsigned i=s->pending_index-s->pending_window;i&&item;i--)item=item->next;
+ if(item!=s->pending_item){*error=EINVAL;return 0;}
+ if(!ssx3_ui_menu_action(s->pending_menu,s->pending_action,error)){
+  if((*error==EBUSY||*error==EAGAIN)&&s->replay_pending){*error=0;return 1;}return 0;
+ }
+ s->pending_menu=NULL;s->pending_item=s->pending_selected=NULL;*completed=1;return 1;
+}
+int ssx3_gameplay_lodge_prompt_is_context(const struct ssx3_ui_context *base){return base&&base->ops==&ops;}
 static const struct ssx3_ui_context_ops ops={.pause_allowed=ssx3_gameplay_context_pause_allowed,.activate=activate,.transition=transition,.apply_activation=apply,
  .poll_deactivation=poll,.deactivate=deactivate,.close_screens=close_screens,.update_input=ssx3_native_ui_input_fe_update,
- .menu_query=query,.menu_notify=notify,.draw=ssx3_fe_ui_context_draw_screens};
+ .defer_menu_action=defer_menu,.resume_menu_action=resume_menu,.menu_query=query,.menu_notify=notify,.draw=ssx3_fe_ui_context_draw_screens};
 int ssx3_gameplay_lodge_prompt_open(struct ssx3_native_gameplay_state *g,struct ssx3_ui_context **slot)
 {
  if(!g||!g->constructed||!g->process||!g->process->frontend||!g->process->callbacks||!g->ui||!slot||*slot)return EINVAL;
@@ -116,21 +143,26 @@ int ssx3_gameplay_lodge_prompt_open(struct ssx3_native_gameplay_state *g,struct 
  if(status!=SSX3_UI_ENGINE_OK){ssx3_native_gameplay_viewport_release_child(g);free(s);return EIO;}*slot=&s->base;return 0;
 }
 int ssx3_gameplay_lodge_prompt_retire(struct ssx3_ui_context *base)
-{
- if(!base||base->ops!=&ops)return EINVAL;struct lodge_prompt *s=(void *)base;s->aborting=1;
- if(base->input_pending||base->activation_pending)return EBUSY;int error=0;if(!close_screens(base,&error))return error?error:EBUSY;
- if(!ssx3_ui_context_retire(base))return EBUSY;return 0;
-}
+{struct ssx3_sound_cancel_outcome out={0};int e=ssx3_gameplay_lodge_prompt_abort_continue(base,&out);return out.completed&&out.operation_error?out.operation_error:e;}
 
-int ssx3_gameplay_lodge_prompt_abort(struct ssx3_ui_context *base,int *consumed)
+int ssx3_gameplay_lodge_prompt_abort_continue(struct ssx3_ui_context *base,struct ssx3_sound_cancel_outcome *out)
 {
- if(!consumed)return EINVAL;*consumed=0;if(!base||base->ops!=&ops||!base->engine)return EINVAL;
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!base||base->ops!=&ops||!base->engine)return EINVAL;
  struct lodge_prompt *s=(void *)base;if(!s->game||!s->game->process||!s->game->process->callbacks)return EINVAL;
  if(!ssx3_process_callbacks_is_actor(s->game->process->callbacks))return EPERM;
- if(base->retirement_deactivate_pending||base->retirement_notify_pending)return EBUSY;
- if(base->input_pending||base->activation_pending||base->engine->pending_primary==base)return EBUSY;
- s->aborting=1;if(!s->abort_error)s->abort_error=s->failure?s->failure:s->action_error;
- int error=0;if(!close_screens(base,&error)){if(error&&error!=EBUSY&&error!=EAGAIN&&!s->abort_error)s->abort_error=error;return error?error:EBUSY;}
- if(error&&!s->abort_error)s->abort_error=error;int first=s->abort_error;
- if(!ssx3_ui_context_retire(base))return EBUSY;*consumed=1;return first;
+ if(!s->aborting){s->aborting=1;s->retirement.operation_error=s->failure?s->failure:s->action_error;}
+ if(s->replay_retained){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_native_replay_stop_abort_continue(s->game->replay,s->game,s,&child);
+  if(child.operation_error&&!s->retirement.operation_error)s->retirement.operation_error=child.operation_error;
+  if(child.cleanup_error&&!s->retirement.cleanup_error)s->retirement.cleanup_error=child.cleanup_error;
+  if(!child.completed){*out=s->retirement;return e?e:EBUSY;}s->replay_pending=s->replay_retained=0;}
+ if(s->pending_menu){if(!base->input_pending||base->engine->pending_primary!=base){*out=s->retirement;return EINVAL;}
+  s->pending_menu=NULL;s->pending_item=s->pending_selected=NULL;base->input_pending=0;base->engine->pending_primary=NULL;}
+ *out=s->retirement;
+ if(base->retirement_deactivate_pending||base->retirement_notify_pending||base->input_pending||base->activation_pending||base->engine->pending_primary==base)return EBUSY;
+ int error=0;if(!close_screens(base,&error)){if(error&&!s->retirement.cleanup_error)s->retirement.cleanup_error=error;*out=s->retirement;return error?error:EBUSY;}
+ struct ssx3_sound_cancel_outcome result=s->retirement;
+ if(!ssx3_ui_context_retire(base)){*out=s->retirement;return out->cleanup_error?out->cleanup_error:EBUSY;}
+ *out=result;out->completed=1;return out->cleanup_error;
 }
+int ssx3_gameplay_lodge_prompt_abort(struct ssx3_ui_context *base,int *consumed)
+{if(!consumed)return EINVAL;*consumed=0;struct ssx3_sound_cancel_outcome out={0};int e=ssx3_gameplay_lodge_prompt_abort_continue(base,&out);*consumed=out.completed;return out.operation_error?out.operation_error:e;}

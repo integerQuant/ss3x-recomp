@@ -6,11 +6,13 @@
 #include <string.h>
 /* 2055E0 uses the reconstructed native CRT exp and its real error effects.
  * Complete game-state/input callers remain required before activation. */
+static int dispatch(struct ssx3_native_game_loop *,int *);
 static int service(struct ssx3_native_game_loop *g,int *error)
 {
  if(!ssx3_native_actor_service_current(error))return 0;
  int ok=ssx3_native_execution_manager_service_callback(g->execution,error);
  if(!ok)fprintf(stderr,"game loop Source service: error=%d\n",*error);
+ if(ok&&ssx3_native_actor_scope_suspended(g->callbacks->actor))return dispatch(g,error);
  return ok;
 }
 /* Check already-published failures before classifying a real host close.
@@ -25,11 +27,15 @@ static int host_close_admission(struct ssx3_native_game_loop *g,int *error)
 }
 static int dispatch(struct ssx3_native_game_loop *g,int *error)
 {
- if(!ssx3_native_actor_service_current(error))return 0;
- int e=ssx3_native_execution_manager_status(g->execution);if(e){*error=e;fprintf(stderr,"game loop execution: error=%d\n",e);return 0;}
- e=atomic_load_explicit(&g->callbacks->error,memory_order_relaxed);if(e){*error=e;fprintf(stderr,"game loop callbacks: error=%d\n",e);return 0;}
- if(host_close_admission(g,error))return 0;
- ssx3_process_callbacks_dispatch(g->callbacks,0);e=atomic_load_explicit(&g->callbacks->error,memory_order_relaxed);if(e){*error=e;fprintf(stderr,"game loop callbacks dispatch: error=%d\n",e);return 0;}return 1;
+ for(;;){
+  if(!ssx3_native_actor_service_current(error))return 0;
+  int e=ssx3_native_execution_manager_status(g->execution);if(e){*error=e;fprintf(stderr,"game loop execution: error=%d\n",e);return 0;}
+  e=atomic_load_explicit(&g->callbacks->error,memory_order_relaxed);if(e){*error=e;fprintf(stderr,"game loop callbacks: error=%d\n",e);return 0;}
+  if(host_close_admission(g,error))return 0;
+  ssx3_process_callbacks_dispatch(g->callbacks,0);e=atomic_load_explicit(&g->callbacks->error,memory_order_relaxed);if(e){*error=e;fprintf(stderr,"game loop callbacks dispatch: error=%d\n",e);return 0;}
+  if(!ssx3_native_actor_scope_suspended(g->callbacks->actor))return 1;
+  if(!ssx3_native_actor_delay_one_ms(g->callbacks->actor,error))return 0;
+ }
 }
 static int pump_and_wait(struct ssx3_native_game_loop *g,int *error)
 {
@@ -98,7 +104,8 @@ int ssx3_native_game_loop_frame(struct ssx3_native_game_loop *g,int *running,int
    case 2:{
     struct ssx3_native_game_state_result ready=g->current->ops->ready(g->current);if(!state_result(ready,error))return 0;
     if(ready.value){
-     if(!service(g,error))return 0;if(!state_result(g->current->ops->stop(g->current),error))return 0;if(!service(g,error))return 0;
+     if(!service(g,error))return 0;struct ssx3_native_game_state_result stopped=g->current->ops->stop(g->current);
+     if(!state_result(stopped,error))return 0;if(!stopped.stopped){*error=EBUSY;return 0;}if(!service(g,error))return 0;
      if(!destroy_current(g,error))return 0;
      /* 205AE0(1,1) returns false and205AD0 returns: no state effects. */
      g->current=g->next;g->next=NULL;if(!state_result(g->current->ops->start(g->current),error))return 0;
@@ -109,7 +116,8 @@ int ssx3_native_game_loop_frame(struct ssx3_native_game_loop *g,int *running,int
    case 3:{
     struct ssx3_native_game_state_result ready=g->current->ops->ready(g->current);if(!state_result(ready,error))return 0;
     if(ready.value){
-     if(!service(g,error))return 0;if(!state_result(g->current->ops->stop(g->current),error))return 0;if(!service(g,error))return 0;
+     if(!service(g,error))return 0;struct ssx3_native_game_state_result stopped=g->current->ops->stop(g->current);
+     if(!state_result(stopped,error))return 0;if(!stopped.stopped){*error=EBUSY;return 0;}if(!service(g,error))return 0;
      if(!destroy_current(g,error))return 0;g->current=NULL;*running=0;return 1;
     }
     break;}
@@ -123,6 +131,7 @@ int ssx3_native_game_loop_frame(struct ssx3_native_game_loop *g,int *running,int
     if(!service(g,error))return 0;++iterations;
     if(signed_bits(iterations)>g->max_updates){iterations+=ssx3_native_process_input_latest(g->input);break;}
     if(g->input_sample_observer)g->input_sample_observer(g->input_sample_observer_context);
+    if(ssx3_native_actor_scope_suspended(g->callbacks->actor)&&!dispatch(g,error))return 0;
     uint32_t frame=atomic_load_explicit(&g->game_updates,memory_order_relaxed);atomic_store_explicit(&g->game_updates,frame+1u,memory_order_relaxed);if(!state_result(g->current->ops->update(g->current),error))return 0;
     if(g->input_observer)g->input_observer(g->input_observer_context);
     if(!service(g,error))return 0;

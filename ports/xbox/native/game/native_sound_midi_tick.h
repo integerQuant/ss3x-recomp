@@ -31,7 +31,8 @@ struct ssx3_sound_midi_tick {
  struct ssx3_sound_midi_player players[16];
  uint32_t *generation,*channel_cursor;
  size_t monitor_references;
- unsigned initialized,registered,retired;
+ unsigned initialized,registered,retired,closing;
+ struct ssx3_sound_cancel_outcome close_out;
 };
 int ssx3_sound_midi_tick_construct(struct ssx3_sound_midi_tick *,struct ssx3_audio_tick_owner *);
 int ssx3_sound_midi_tick_bind(struct ssx3_sound_midi_tick *,struct ssx3_sound_device *,uint32_t *generation,uint32_t *channel_cursor);
@@ -42,4 +43,5 @@ int ssx3_sound_midi_recipe_start(const struct ssx3_sound_group_monitor_binding *
 int ssx3_sound_midi_tick_close(struct ssx3_sound_midi_tick *);
 /* 18F190: actual retained cue and bank; native failures and game decline are separate. */
 int ssx3_sound_midi_start(struct ssx3_sound_midi_tick *,struct ssx3_world_crowd_config *,const struct ssx3_world_crowd_cue *,int16_t bank,int16_t drum_bank,const struct ssx3_audio_event_request *,int32_t *game_result);
+int ssx3_sound_midi_tick_close_continue(struct ssx3_sound_midi_tick *,struct ssx3_sound_cancel_outcome *);
 #endif

@@ -31,7 +31,7 @@ int ssx3_rider_metrics_finish(struct ssx3_rider_metrics *m,const struct ssx3_rid
  if(!m||!m->player||!s||!s->assets||!s->scripts||!s->manager||!s->mode_get_zero||!s->special_award||!s->selection||!result)return EINVAL;
  static const int kinds[]={1,2,4,28,29,30,31,32};int e,slot,ready;
  for(unsigned i=0;i<8;i++){e=ssx3_rider_metrics_clear_hud_kind(m,kinds[i]);if(e)return e;}
- e=ssx3_gameplay_ordering_competitors_ready(s->manager,&ready);if(e)return e;
+ e=ssx3_gameplay_ordering_competitors_ready_for_player(s->manager,m->player,&ready);if(e)return e;
  if(ready){*result=0;return 0;}
  struct ssx3_rider_trick_code code;int found,repeats=0;
  e=ssx3_rider_metrics_descriptor(m,s->assets,&code,a1,a2,a3,a4,&found);if(e)return e;

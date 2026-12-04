@@ -1,3 +1,4 @@
+#include "native_sound_cancel_outcome.h"
 #include "native_wscript_object_activation.h"
 #include "native_grid_object.h"
 #include "native_grid_actor_binding.h"
@@ -94,10 +95,15 @@ int ssx3_wscript_object_leave(struct ssx3_wscript_process *s,struct ssx3_grid_me
  return finish_actor(a);
 }
 
-int ssx3_wscript_object_abort_enter(struct ssx3_wscript_process *s,struct ssx3_grid_object *o,int *done)
+int ssx3_wscript_object_abort_enter_continue(struct ssx3_wscript_process *s,struct ssx3_grid_object *o,struct ssx3_sound_cancel_outcome *out)
 {
- if(!s||!o||!done)return EINVAL;
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!s||!o)return EINVAL;
  if(!s->actor_services||!s->actor_services->process||!s->actor_services->process->frontend||
     !s->actor_services->process->frontend->audio||!s->actor_services->process->frontend->audio->owner)return ENODATA;
- return ssx3_sound_object_abort_failed(s->actor_services->process->frontend->audio->owner,s,o,done);
+ return ssx3_sound_object_abort_failed_continue(s->actor_services->process->frontend->audio->owner,s,o,out);
+}
+int ssx3_wscript_object_abort_enter(struct ssx3_wscript_process *s,struct ssx3_grid_object *o,int *done)
+{
+ if(!done)return EINVAL;*done=0;struct ssx3_sound_cancel_outcome out={0};
+ int e=ssx3_wscript_object_abort_enter_continue(s,o,&out);*done=(int)out.completed;return out.operation_error?out.operation_error:e;
 }

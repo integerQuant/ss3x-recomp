@@ -11,6 +11,7 @@
 #include <stdatomic.h>
 struct ssx3_native_script_command;
 struct ssx3_native_script_context;
+struct ssx3_script_close_outcome;
 struct ssx3_native_script_archive_slots;
 struct ssx3_script_selection_services;
 /* Program loaders publish native command definitions; no serialized offsets
@@ -33,8 +34,8 @@ struct ssx3_native_script_task {
  int32_t pause_count; /* F2680/F2690 task+2c nesting. */
  uint32_t pending_steps; /* F2430 task+38, wrapping INC. */
  unsigned updating,stop_requested,resetting; /* F28E0 callback and F2810 stop. */
- int scheduled_error;
- unsigned retiring; /* Whole-task close has begun; only cleanup retry is admitted. */
+ int scheduled_error,retire_operation_error,retire_cleanup_error;
+ unsigned retiring,retire_running; /* Whole-task close has begun; only cleanup retry is admitted. */
  struct ssx3_native_script_task *next,*previous;
 };
 struct ssx3_native_script_descriptor {
@@ -49,6 +50,7 @@ struct ssx3_native_script_context {
  unsigned source_state; /* F3360 loaded 2, F3400 pending 3, F3790 running 4, paused 5. */
  uint8_t context_option,task_option;
  int32_t source_slot,pending_source_slot;
+ int retire_error,retire_operation_error;
  int prepare_error; /* native failure after F3360/F3070 committed state */
  float pending_time_scale; /* F3500 context+18; transferred by F3070. */
  struct ssx3_native_script_task *retiring_task;
@@ -63,6 +65,8 @@ struct ssx3_native_script_runtime {
  struct ssx3_native_script_task *tasks,*free_tasks,*active_tasks,*pending_task;
  struct ssx3_native_script_context contexts[16];
  struct ssx3_native_script_descriptor *descriptors,*free_descriptors;
+ int channel_close_error,channel_close_operation_error;
+ unsigned closing;int close_operation_error,close_cleanup_error;
  unsigned module_stage; /* F9DE0 partial construction; FB530 owns retirement. */
  unsigned module_key_active; /* F3D40 has not returned to F7AC0's sentinel store. */
  struct ssx3_native_script_observer_registry observers;
@@ -115,10 +119,13 @@ int ssx3_native_script_task_queue_seek(struct ssx3_native_script_task *,int32_t 
 /* F2430 queues one Source task single-step. */
 int ssx3_native_script_task_queue_step(struct ssx3_native_script_task *,int *native_error);
 /* F0E00/F2BE0: release admitted scope values in source order. */
+struct ssx3_sound_cancel_outcome;
+int ssx3_native_script_task_release_continue(struct ssx3_native_script_runtime *,struct ssx3_native_script_task *,struct ssx3_sound_cancel_outcome *);
 int ssx3_native_script_task_release(struct ssx3_native_script_runtime *,struct ssx3_native_script_task *,int *native_error);
 /* Empty and partially initialized real owners can close. Active task,
  * context or registered-object teardown remains explicitly unadmitted until
  * its concrete script object handlers have been converted. */
+int ssx3_native_script_runtime_close_continue(struct ssx3_native_script_runtime *,struct ssx3_sound_cancel_outcome *);
 int ssx3_native_script_runtime_close(struct ssx3_native_script_runtime *,int *native_error);
 /* F3360 loaded-program branch, followed by F35xx actual retirement. The
  * real F87E0 archive-slot owner remains live across this context. */
@@ -139,5 +146,7 @@ int ssx3_native_script_context_resume(struct ssx3_native_script_runtime *,unsign
 int ssx3_native_script_context_set_time_scale(struct ssx3_native_script_runtime *,unsigned ordinal,float rate,int *native_error);
 int ssx3_native_script_selection_masks(const struct ssx3_script_selection_services *,const struct ssx3_native_script_descriptor *,uint32_t masks[21],int *);
 int ssx3_native_script_start_loaded(struct ssx3_native_script_runtime *,struct ssx3_native_script_context *,int32_t view,uint8_t context_option,uint8_t task_option,int *);
+void ssx3_native_script_retain_close_result(struct ssx3_native_script_runtime *,const struct ssx3_script_close_outcome *);
+int ssx3_native_script_stop_loaded_continue(struct ssx3_native_script_runtime *,struct ssx3_native_script_context *,struct ssx3_script_close_outcome *);
 int ssx3_native_script_stop_loaded(struct ssx3_native_script_runtime *,struct ssx3_native_script_context *,int *);
 #endif

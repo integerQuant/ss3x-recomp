@@ -131,13 +131,14 @@ static struct ssx3_sound_clock_callback_result scene18_retry(void *target,struct
  struct scene18_clock_call c={.sound=s};int native=0;
  int ok=ssx3_native_audio_actor_call_source(s->settings.actor,s->process->callbacks->actor,scene18_clock_source,&c,&native);
  if(c.done&&c.result){if(!s->scene18_retry_timers)return (struct ssx3_sound_clock_callback_result){.native_error=EINVAL};--s->scene18_retry_timers;}
+ if(!ok&&native==EAGAIN)return (struct ssx3_sound_clock_callback_result){.native_pending=1};
  if(ok&&c.pending)return (struct ssx3_sound_clock_callback_result){.native_pending=1};
  return (struct ssx3_sound_clock_callback_result){.game_result=c.done?c.result:0,.native_error=c.error?c.error:(ok?0:(native?native:EIO))};
 }
 static int scene18_step(struct ssx3_native_sound_context *s,int retry,int *done,int *result)
 {
  if(!s||!done||!result||!s->process||!s->process->callbacks)return EINVAL;
- *done=0;*result=0;
+ *done=0;*result=0;if(s->scene_cancel_active){s->scene18.pending=1;return EBUSY;}
  if(!ssx3_process_callbacks_is_actor(s->process->callbacks))return EPERM;
  if(s->scene18_latched_error)return s->scene18_latched_error;
  if(s->scene18.error)return s->scene18.error;
@@ -216,22 +217,37 @@ static int scene11_step(struct ssx3_native_sound_context *s,struct ssx3_player *
  return EBUSY;
 fail:if(!s->scene11.error)s->scene11.error=e?e:EIO;if(!s->scene_music_error)s->scene_music_error=s->scene11.error;return s->scene11.error;
 }
+int ssx3_sound_scene18_cancel_continue(struct ssx3_native_sound_context *s,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!s)return EINVAL;
+ if(!s->process||!s->process->callbacks||!ssx3_process_callbacks_is_actor(s->process->callbacks))return EPERM;
+ if(!s->scene_cancel_active){s->scene_cancel_active=1;
+  s->scene_cancel.operation_error=s->scene18_latched_error?s->scene18_latched_error:s->scene18.error?s->scene18.error:s->scene11.error?s->scene11.error:s->scene_marker.error;}
+ *out=s->scene_cancel;
+ if(!s->inherited.clock.actor){
+  if(s->scene18_retry_timers||s->scene18.stage||s->scene11.stage||s->scene_marker.stage)return EINVAL;
+  out->completed=1;s->scene_cancel_active=0;s->scene_cancel=(struct ssx3_sound_cancel_outcome){0};return out->cleanup_error;
+ }
+ int e=ssx3_native_audio_actor_lock(s->inherited.clock.actor);if(e)return e;
+ if(s->inherited.clock.dispatch_depth){int unlock=ssx3_native_audio_actor_unlock(s->inherited.clock.actor);
+  if(unlock&&!s->scene_cancel.cleanup_error)s->scene_cancel.cleanup_error=unlock;*out=s->scene_cancel;return unlock?unlock:EBUSY;}
+ int canceled=1;if(s->scene18_retry_timers)e=ssx3_sound_clock_cancel_callback_attempt(&s->inherited.clock,scene18_retry,s,&canceled);
+ if(canceled){s->scene18_retry_timers=0;if(e&&!s->scene_cancel.cleanup_error)s->scene_cancel.cleanup_error=e;}
+ int unlock=ssx3_native_audio_actor_unlock(s->inherited.clock.actor);if(unlock&&!s->scene_cancel.cleanup_error)s->scene_cancel.cleanup_error=unlock;
+ *out=s->scene_cancel;if(!canceled)return e?e:unlock?unlock:EBUSY;
+ memset(&s->scene18,0,sizeof s->scene18);memset(&s->scene11,0,sizeof s->scene11);memset(&s->scene_marker,0,sizeof s->scene_marker);
+ out->completed=1;s->scene_cancel_active=0;s->scene_cancel=(struct ssx3_sound_cancel_outcome){0};return out->cleanup_error;
+}
 int ssx3_sound_scene18_cancel(struct ssx3_native_sound_context *s,int *done)
 {
- if(!s||!done)return EINVAL;*done=0;int first=s->scene18_latched_error?s->scene18_latched_error:s->scene18.error?s->scene18.error:s->scene11.error?s->scene11.error:s->scene_marker.error;
- if(!s->inherited.clock.actor){if(s->scene18_retry_timers||s->scene18.stage||s->scene11.stage||s->scene_marker.stage)return first?first:EINVAL;*done=1;return first;}
- int e=ssx3_native_audio_actor_lock(s->inherited.clock.actor);if(e)return first?first:e;
- if(s->inherited.clock.dispatch_depth){int unlock=ssx3_native_audio_actor_unlock(s->inherited.clock.actor);return first?first:(unlock?unlock:EBUSY);}
- int canceled=1;if(s->scene18_retry_timers)e=ssx3_sound_clock_cancel_callback_attempt(&s->inherited.clock,scene18_retry,s,&canceled);
- if(canceled)s->scene18_retry_timers=0;
- int unlock=ssx3_native_audio_actor_unlock(s->inherited.clock.actor);if(!e)e=unlock;
- if(!canceled)return first?first:(e?e:EBUSY);if(!first)first=e;
- memset(&s->scene18,0,sizeof s->scene18);memset(&s->scene11,0,sizeof s->scene11);memset(&s->scene_marker,0,sizeof s->scene_marker);*done=1;return first;
+ if(!done)return EINVAL;*done=0;struct ssx3_sound_cancel_outcome out={0};int e=ssx3_sound_scene18_cancel_continue(s,&out);
+ *done=out.completed;return out.completed&&out.operation_error?out.operation_error:e;
 }
-int ssx3_sound_scene_music(struct ssx3_native_sound_context *sound,struct ssx3_player *player,
- const struct ssx3_sound_spatial_value *value,int *completed)
+
+int ssx3_sound_scene_music_owned(struct ssx3_native_sound_context *sound,struct ssx3_player *player,
+ const struct ssx3_sound_spatial_value *value,const void *caller,int *retained,struct ssx3_sound_cancel_outcome *out,int *completed)
 {
- if(!sound||!player||!completed)return EINVAL;*completed=0;
+ if(!sound||!player||!caller||!retained||!out||!completed)return EINVAL;*retained=sound->countdown_one.stage&&sound->countdown_one.caller==caller;*out=(struct ssx3_sound_cancel_outcome){0};if(*retained){out->operation_error=sound->countdown_one.error;out->cleanup_error=sound->countdown_one.cancel.cleanup_error;}*completed=0;if(sound->scene_cancel_active)return EBUSY;
  if(!value){*completed=1;return 0;}
  if(sound->scene_music_error)return sound->scene_music_error;
  int32_t kind=value->first[0],v=value->second[0];
@@ -281,8 +297,8 @@ int ssx3_sound_scene_music(struct ssx3_native_sound_context *sound,struct ssx3_p
   }
 
   if(v==0&&!sound->music.playlist_enabled){
-   int child=0;e=ssx3_sound_gameplay_load_current_music(sound,0,&child);if(e)return e;
-   if(!child)return 0;
+   e=ssx3_sound_countdown_music_owned_continue(sound,2,0,0,caller,retained,out);if(e)return e;
+   if(!out->completed)return 0;
   }else if(v==0||(v!=11&&v!=13&&(v<14||v>18)&&v!=42)){
    /* +120 virtual +0C is 103010: genuine active playlist selection. */
    if(sound->music.playlist_enabled&&sound->music.active_playlist!=(uint32_t)v){
@@ -351,10 +367,10 @@ int ssx3_sound_scene_environment(struct ssx3_native_sound_context *sound,struct 
 
 /* 10C830, channel 2.  The 31/32 branches require the distinct 10DBA0
  * (0,0,1|2,0) named-song loader, not the random-selection operation. */
-int ssx3_sound_scene_alternate(struct ssx3_native_sound_context *sound,struct ssx3_player *player,
- const struct ssx3_sound_spatial_value *value,int *completed)
+int ssx3_sound_scene_alternate_owned(struct ssx3_native_sound_context *sound,struct ssx3_player *player,
+ const struct ssx3_sound_spatial_value *value,const void *caller,int *retained,struct ssx3_sound_cancel_outcome *out,int *completed)
 {
- if(!sound||!player||!completed)return EINVAL;*completed=0;
+ if(!sound||!player||!caller||!retained||!out||!completed)return EINVAL;*retained=sound->countdown_one.stage&&sound->countdown_one.caller==caller;*out=(struct ssx3_sound_cancel_outcome){0};if(*retained){out->operation_error=sound->countdown_one.error;out->cleanup_error=sound->countdown_one.cancel.cleanup_error;}*completed=0;if(sound->scene_cancel_active)return EBUSY;
  struct ssx3_player *selected=NULL;int e=selected_player(&selected);if(e)return e;
  if(player!=selected||!value){*completed=1;return 0;}
  int32_t v=value->first[0];
@@ -363,7 +379,7 @@ int ssx3_sound_scene_alternate(struct ssx3_native_sound_context *sound,struct ss
   int32_t current=sound->music.playlist_enabled&&sound->music.current_sequence?
    sound->music.current_sequence->last_value:-1;
   if(current==(v==31?101:102)){*completed=1;return 0;}
-  return ssx3_sound_gameplay_load_ambient(sound,v==31?1u:2u,completed);
+  if(sound->settings.output_mode!=2)return ENOTSUP;int e=ssx3_sound_countdown_music_owned_continue(sound,6,0,v==31?1u:2u,caller,retained,out);*completed=out->completed;return e;
  }
  /* 103010 calls 102FE0 then stores +424 even if Source's sequencer
   * declines the request. A partial native enqueue must not be replayed. */
@@ -376,3 +392,8 @@ int ssx3_sound_scene_alternate(struct ssx3_native_sound_context *sound,struct ss
  }
  sound->music.active_playlist=(uint32_t)v;*completed=1;return 0;
 }
+
+int ssx3_sound_scene_music(struct ssx3_native_sound_context *s,struct ssx3_player *p,const struct ssx3_sound_spatial_value *v,int *done)
+{int retained=0;struct ssx3_sound_cancel_outcome out={0};return ssx3_sound_scene_music_owned(s,p,v,s,&retained,&out,done);}
+int ssx3_sound_scene_alternate(struct ssx3_native_sound_context *s,struct ssx3_player *p,const struct ssx3_sound_spatial_value *v,int *done)
+{int retained=0;struct ssx3_sound_cancel_outcome out={0};return ssx3_sound_scene_alternate_owned(s,p,v,s,&retained,&out,done);}

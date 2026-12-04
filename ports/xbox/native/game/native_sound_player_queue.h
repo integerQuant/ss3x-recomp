@@ -1,5 +1,6 @@
 #ifndef SSX3_NATIVE_SOUND_PLAYER_QUEUE_H
 #define SSX3_NATIVE_SOUND_PLAYER_QUEUE_H
+#include "native_sound_cancel_outcome.h"
 #include <stdint.h>
 struct ssx3_native_sound_context;
 struct ssx3_grid_object;
@@ -13,6 +14,7 @@ int ssx3_sound_player_queue_add(struct ssx3_native_sound_context *,int32_t kind,
 int ssx3_sound_player_queue_contains_object(struct ssx3_native_sound_context *,struct ssx3_grid_object *,int32_t,int *);
 int ssx3_sound_player_queue_add_object(struct ssx3_native_sound_context *,struct ssx3_grid_object *,int32_t,int32_t,int32_t,int32_t);
 void ssx3_sound_player_queue_dispose(struct ssx3_native_sound_context *);
+int ssx3_sound_player_queue_abort_eviction_continue(struct ssx3_native_sound_context *,struct ssx3_sound_cancel_outcome *);
 int ssx3_sound_player_queue_abort_eviction(struct ssx3_native_sound_context *,int *completed);
 /*1115D0 uses the actual periodic Sound clock, never a fixture/game clock. */
 int ssx3_sound_player_queue_update(struct ssx3_native_sound_context *);

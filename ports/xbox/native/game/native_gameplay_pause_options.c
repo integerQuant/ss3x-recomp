@@ -1,4 +1,5 @@
 #include "native_gameplay_pause_options.h"
+#include "native_sound_cancel_outcome.h"
 #include "native_gameplay_profile.h"
 #include "native_gameplay_owner.h"
 #include "native_gameplay_viewport_effect.h"
@@ -33,7 +34,8 @@ struct pause_options {
  struct ssx3_ui_context_owner allocation;
  struct ssx3_native_gameplay_state *game;
  struct ssx3_ui_screen *screen;
- unsigned stage,setup,substage,viewport_resume,hud_inhibited;int sound_error;
+ unsigned stage,setup,substage,viewport_resume,hud_inhibited,retiring;int sound_error;
+ struct ssx3_sound_cancel_outcome retirement;
 };
 static const struct ssx3_ui_context_ops options_ops;
 static struct ssx3_ui_object *find(struct pause_options *o,const char *name)
@@ -68,7 +70,7 @@ static int selector(struct pause_options *o,const char *name,const char *const *
 }
 static int activate(struct ssx3_ui_context *base,int *error)
 {
- struct pause_options *o=(void *)base;struct ssx3_native_gameplay_state *g=o->game;*error=0;
+ struct pause_options *o=(void *)base;struct ssx3_native_gameplay_state *g=o->game;*error=0;if(o->retiring){*error=EBUSY;return 0;}
  if(!o->stage){const float *initial=g->process->frontend->ui_object_initial;if(!initial){*error=ENODATA;return 0;}
   enum ssx3_ui_engine_status st=ssx3_ui_engine_open_screen(base->engine,&o->screen,base,ssx3_ui_name_id("37beoptions"),initial);
   if(st!=SSX3_UI_ENGINE_OK){*error=st==SSX3_UI_ENGINE_NOMEM?ENOMEM:st==SSX3_UI_ENGINE_NOT_FOUND?ENODATA:EIO;return 0;}o->stage=1;}
@@ -121,11 +123,11 @@ static int close_screens(struct ssx3_ui_context *base,int *error)
 static int destroy(struct ssx3_ui_context_owner *owner,struct ssx3_ui_context *base)
 {
  struct pause_options *o=(void *)((char *)owner - offsetof(struct pause_options,allocation));if(&o->context.base!=base)return 0;
- ssx3_ui_context_close(base);if(ssx3_native_gameplay_viewport_release_child(o->game))return 0;free(o);return 1;
+ ssx3_ui_context_close(base);int e=ssx3_native_gameplay_viewport_release_child(o->game);if(e){if(!o->retirement.cleanup_error)o->retirement.cleanup_error=e;return 0;}free(o);return 1;
 }
 static int input(struct ssx3_native_ui_input *input,struct ssx3_ui_context *base)
 {
- struct pause_options *o=(void *)base;int requested=0;int e=ssx3_gameplay_controller_request(o->game,1,&requested);
+ struct pause_options *o=(void *)base;if(o->retiring){base->engine->native_error=EBUSY;return 0;}int requested=0;int e=ssx3_gameplay_controller_request(o->game,1,&requested);
  if(e){base->engine->native_error=e;return 0;}if(o->game->state_service.state_block_214)return 1;
  return ssx3_native_ui_input_fe_update(input,base);
 }
@@ -148,7 +150,7 @@ static int selector_query(struct ssx3_ui_context *b,struct ssx3_ui_object *v,uin
 {(void)b;(void)v;*error=0;*answer=event?0x101:0x100;return 1;}
 static int notice(struct ssx3_ui_context *base,struct ssx3_ui_object *v,uint32_t event,int *error)
 {
- struct pause_options *o=(void *)base;struct ssx3_native_gameplay_state *g=o->game;*error=0;if(!v)return 1;
+ struct pause_options *o=(void *)base;struct ssx3_native_gameplay_state *g=o->game;*error=0;if(o->retiring){*error=EBUSY;return 0;}if(!v)return 1;
  if(event==6){if(ssx3_ui_engine_request_close_primary(base->engine,1)!=SSX3_UI_ENGINE_OK){*error=EINVAL;return 0;}return 1;}
  if(event==5&&v->identifier==ssx3_ui_name_id("save")){struct ssx3_ui_context *child=NULL;int e=ssx3_gameplay_profile_open(g,base,&child);if(e){*error=e;return 0;}return 1;}
  if(event!=9)return 1;
@@ -181,8 +183,27 @@ int ssx3_gameplay_pause_options_open(struct ssx3_native_gameplay_state *g,struct
  if(ssx3_ui_engine_register_ordinary(g->ui,&o->context.base,0,0)!=SSX3_UI_ENGINE_OK){ssx3_native_gameplay_viewport_release_child(g);free(o);return EIO;}
  *out=&o->context.base;return 0;
 }
+int ssx3_gameplay_pause_options_retire_continue(struct ssx3_ui_context *base,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};
+ if(!ssx3_gameplay_pause_options_is_context(base))return EINVAL;
+ struct pause_options *o=(void *)base;
+ if(!o->game||!o->game->process||!o->game->process->callbacks||!ssx3_process_callbacks_is_actor(o->game->process->callbacks))return EPERM;
+ if(base->input_pending||base->activation_pending)return EBUSY;
+ o->retiring=1;
+ if(o->sound_error&&!o->retirement.operation_error)o->retirement.operation_error=o->sound_error;
+ int error=0;
+ if(!close_screens(base,&error)){
+  if(error!=EBUSY&&error!=EAGAIN&&error&&!o->retirement.cleanup_error)o->retirement.cleanup_error=error;
+  *out=o->retirement;return error?error:EBUSY;
+ }
+ if(error&&!o->retirement.cleanup_error)o->retirement.cleanup_error=error;
+ struct ssx3_sound_cancel_outcome result=o->retirement;
+ if(!ssx3_ui_context_retire(base)){*out=o->retirement;return out->cleanup_error?out->cleanup_error:EBUSY;}
+ *out=result;out->completed=1;return out->cleanup_error;
+}
 int ssx3_gameplay_pause_options_retire(struct ssx3_ui_context *base)
 {
- if(!ssx3_gameplay_pause_options_is_context(base))return EINVAL;if(base->input_pending||base->activation_pending)return EBUSY;
- int error=0;if(!close_screens(base,&error))return error?error:EIO;return ssx3_ui_context_retire(base)?0:EBUSY;
+ struct ssx3_sound_cancel_outcome result={0};int e=ssx3_gameplay_pause_options_retire_continue(base,&result);
+ return result.completed?(result.operation_error?result.operation_error:result.cleanup_error):e;
 }

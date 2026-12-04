@@ -1,15 +1,19 @@
 #ifndef SSX3_NATIVE_UI_FILE_H
 #define SSX3_NATIVE_UI_FILE_H
 #include "native_file_channel.h"
+#include "native_sound_cancel_outcome.h"
 #include <stddef.h>
 /* Owned output and any still-open file survive partial failure. */
 struct ssx3_ui_file {
  unsigned char *bytes;
  size_t size;
- int scope_priority;
+ int scope_priority,cleanup_error;
  struct ssx3_native_file *file;
  struct ssx3_native_file_result result,read_result;
- unsigned read_completed;
+ unsigned read_completed,close_stage;
+ struct ssx3_native_file_request close_request;
+ struct ssx3_native_file_channel *close_channel;
+ struct ssx3_sound_cancel_outcome retirement;
 };
 /* Original 176580/176B60: OPEN, SIZE, allocation, one READ, CLOSE, then
  * optionally expand RefPack. priority belongs to the actual provider scope. */
@@ -21,4 +25,5 @@ int ssx3_ui_lui_file_load(struct ssx3_ui_file *,struct ssx3_native_file_channel 
 int ssx3_ui_raw_file_load(struct ssx3_ui_file *,struct ssx3_native_file_channel *,const char *,int priority);
 int ssx3_ui_xsh_file_load(struct ssx3_ui_file *,struct ssx3_native_file_channel *,const char *,int priority);
 int ssx3_ui_file_close(struct ssx3_ui_file *,struct ssx3_native_file_channel *,int priority);
+int ssx3_ui_file_close_continue(struct ssx3_ui_file *,struct ssx3_native_file_channel *,int,struct ssx3_sound_cancel_outcome *);
 #endif

@@ -1,4 +1,5 @@
 #include "native_game_start_services.h"
+#include "native_sound_cancel_outcome.h"
 #include "native_sound_process.h"
 #include "native_world_audio_triggers.h"
 #include "native_game_configuration.h"
@@ -23,6 +24,7 @@
 #include <errno.h>
 #include <stdatomic.h>
 #include <stdlib.h>
+#include <string.h>
 struct ssx3_native_game_start_services {
  struct ssx3_native_game_process_input *input;
  struct ssx3_native_first_state_process *frontend;
@@ -41,6 +43,7 @@ struct ssx3_native_game_start_services {
  int32_t source_key;
  unsigned started,script_open_attempted,module_borrowers;
  unsigned retiring,script_retired,data_retired,audio_archives_retired,script_process_published;
+ int script_close_error,script_operation_error;
  atomic_uint script_constructed,factory_published;
 };
 static int file_error(const struct ssx3_native_file_result *result)
@@ -296,10 +299,11 @@ static int shutdown_actor(struct ssx3_native_game_start_services *owner,int *err
  if(manager&&ssx3_native_execution_manager_pending(manager)){*error=EBUSY;return 0;}
  return 1;
 }
-int ssx3_native_game_start_services_close_script(struct ssx3_native_game_start_services *owner,int *error)
+static int close_script_services(struct ssx3_native_game_start_services *owner,int *error)
 {
  if(!shutdown_actor(owner,error))return 0;
  if(owner->script_retired)return 1;
+ if(owner->script_archives.retire_error&&!owner->script_close_error)owner->script_close_error=owner->script_archives.retire_error;
  if(owner->script.phase_borrowers){*error=EBUSY;return 0;}
  if(!owner->input->replay_retired||!owner->input->session_detached||owner->frontend->fonts){*error=EBUSY;return 0;}
  /* Archive readers and real game state users must already have retired. */
@@ -318,10 +322,16 @@ int ssx3_native_game_start_services_close_script(struct ssx3_native_game_start_s
  }
  if(owner->script.observers.embedded==&owner->embedded)
   for(unsigned i=0;i<2;i++)if(owner->embedded.composite[i].transition||owner->embedded.composite[i].channel_targets[0]||owner->embedded.composite[i].channel_targets[1]){*error=EBUSY;return 0;}
- if(owner->script.channel&&!ssx3_native_script_runtime_close(&owner->script,error))return 0;
- if(owner->script.observers.embedded==&owner->embedded&&
-    !ssx3_native_script_embedded_remove(&owner->embedded,&owner->script,error))return 0;
- if(owner->sounds.sound&&!ssx3_script_sound_resources_close(&owner->sounds,error))return 0;
+ if(owner->script.channel){struct ssx3_sound_cancel_outcome child={0};*error=ssx3_native_script_runtime_close_continue(&owner->script,&child);
+  if(child.operation_error&&!owner->script_operation_error)owner->script_operation_error=child.operation_error;
+  if(child.cleanup_error&&!owner->script_close_error)owner->script_close_error=child.cleanup_error;if(!child.completed)return 0;}
+ if(owner->script.observers.embedded==&owner->embedded){struct ssx3_sound_cancel_outcome child={0};*error=ssx3_native_script_embedded_remove_continue(&owner->embedded,&owner->script,&child);
+  if(child.operation_error&&!owner->script_operation_error)owner->script_operation_error=child.operation_error;
+  if(child.cleanup_error&&!owner->script_close_error)owner->script_close_error=child.cleanup_error;if(!child.completed)return 0;}
+ if(owner->sounds.sound){int done=0,e=ssx3_script_sound_resources_close_continue(&owner->sounds,&done);
+  if(owner->sounds.close_error&&!owner->script_close_error)owner->script_close_error=owner->sounds.close_error;
+  if(!done){*error=e?e:EBUSY;return 0;}if(e&&!owner->script_close_error)owner->script_close_error=e;
+ }
  if(owner->animations.registry||owner->animations.entries){
   struct ssx3_animation_asset_shutdown shutdown;
   if(!ssx3_animation_assets_close(&owner->animations,&shutdown)){
@@ -333,16 +343,27 @@ int ssx3_native_game_start_services_close_script(struct ssx3_native_game_start_s
   * admitted until their real destructor and active handlers are converted. */
  for(size_t i=0;i<20;i++)if(owner->script.observers.modules[i]){
   if(owner->script.observers.modules[i]!=&owner->embedded.six.module){*error=ENOTSUP;return 0;}
-  unsigned char removed;
-  if(!ssx3_native_script_observer_module_remove(&owner->script.observers,i,&removed,error))return 0;
+  struct ssx3_sound_cancel_outcome child={0};*error=ssx3_native_script_observer_module_remove_continue(&owner->script.observers,i,&child);
+  if(child.operation_error&&!owner->script_operation_error)owner->script_operation_error=child.operation_error;
+  if(child.cleanup_error&&!owner->script_close_error)owner->script_close_error=child.cleanup_error;if(!child.completed)return 0;
  }
- if(owner->script_archives.channel&&!ssx3_native_script_archive_slots_close(&owner->script_archives,error))return 0;owner->script.archives=NULL;
+ if(owner->script_archives.channel){int closed=ssx3_native_script_archive_slots_close(&owner->script_archives,error);
+  if(owner->script_archives.retire_error&&!owner->script_close_error)owner->script_close_error=owner->script_archives.retire_error;
+  if(!closed)return 0;}owner->script.archives=NULL;
  if(owner->script_process_published){
   *error=ssx3_native_game_process_script_unpublish(owner->frontend->process_context,&owner->script);
   if(*error)return 0;owner->script_process_published=0;
  }
- owner->script_retired=1;return 1;
+ owner->script_retired=1;*error=owner->script_close_error;return !*error;
 }
+int ssx3_native_game_start_services_close_script_continue(struct ssx3_native_game_start_services *owner,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;memset(out,0,sizeof *out);if(!owner)return EINVAL;int e=0;(void)close_script_services(owner,&e);
+ out->operation_error=owner->script_operation_error;out->cleanup_error=owner->script_close_error;out->completed=owner->script_retired!=0;
+ if(out->completed)return out->cleanup_error;return e?e:EBUSY;
+}
+int ssx3_native_game_start_services_close_script(struct ssx3_native_game_start_services *owner,int *error)
+{return close_script_services(owner,error);}
 int ssx3_native_game_start_services_close_data(struct ssx3_native_game_start_services *owner,int *error)
 {
  if(!shutdown_actor(owner,error))return 0;
@@ -368,7 +389,7 @@ int ssx3_native_game_start_services_close_audio_archives(struct ssx3_native_game
  owner->audio_archives_retired=1;return 1;
 }
 int ssx3_native_game_start_services_retirement_error(const struct ssx3_native_game_start_services *owner)
-{return owner?owner->archives.close_error:0;}
+{return owner?owner->script_close_error?owner->script_close_error:owner->archives.close_error:0;}
 int ssx3_native_game_start_services_close(struct ssx3_native_game_start_services **slot,int *error)
 {
  if(!slot||!*slot||!error)return 0;

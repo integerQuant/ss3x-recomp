@@ -1,6 +1,8 @@
 #include "native_avalanche_owner.h"
 #include "native_grid_object.h"
 #include "native_grid_actor_process.h"
+#include "native_grid_actor_binding.h"
+#include "native_scene_spatial_query.h"
 #include "native_menu_particles.h"
 #include "native_renderer_numeric.h"
 #include "native_renderer_internal.h"
@@ -35,21 +37,28 @@ int ssx3_avalanche_node_start_particle(struct ssx3_avalanche_node *n,struct ssx3
 }
 /* 137900. Its node's embedded effect was constructed by 223670; reset the
  * actual three native track sets through the derived effect's virtual ops. */
-int ssx3_avalanche_node_retire(struct ssx3_avalanche_node *n,int force,const struct ssx3_render_world *render)
+int ssx3_avalanche_node_retire_continue(struct ssx3_avalanche_node *n,int force,const struct ssx3_render_world *render,int *done)
 {
- if(!n||!render)return EINVAL;
+ if(!done)return EINVAL;*done=0;if(!n||!render)return EINVAL;n->retire_pending=0;
  if(n->definition){
   struct ssx3_avalanche_node_definition *d=n->definition;
-  if(!force&&d->kind==2)return 0;
-  if(d->object&&d->object->actor){int e=ssx3_grid_actor_retire(d->object->actor);if(e)return e;}
+  if(!force&&d->kind==2){*done=1;return 0;}
+  if(d->object&&d->object->actor){struct ssx3_grid_actor *actor=d->object->actor;struct ssx3_scene_spatial_lifetime *life=actor->lifetime;
+   if(!life||!ssx3_scene_spatial_lifetime_retain(life))return EBUSY;int retired=0,e=ssx3_grid_actor_retire_continue(actor,&retired);
+   if(actor->retire_operation_error&&!n->retire_operation_error)n->retire_operation_error=actor->retire_operation_error;
+   if(actor->retire_cleanup_error&&!n->retire_cleanup_error)n->retire_cleanup_error=actor->retire_cleanup_error;
+   if(!retired)n->retire_pending=actor->retire_pending;ssx3_scene_spatial_lifetime_release(life);
+   if(!retired)return e?e:EBUSY;if(e&&!n->retire_error)n->retire_error=e;}
   d->active_node=NULL;n->definition=NULL;n->reset_pending=1;
  }
  if(n->reset_pending){
   if(!n->effect.base||!ssx3_menu_particle_effect_reset_tracks(n->effect.base,render->particle_zero_37e0a0))return EIO;
   n->reset_pending=0;
  }
- return 0;
+ int error=n->retire_error;n->retire_error=0;*done=1;return error;
 }
+int ssx3_avalanche_node_retire(struct ssx3_avalanche_node *n,int force,const struct ssx3_render_world *render)
+{int done=0;return ssx3_avalanche_node_retire_continue(n,force,render,&done);}
 
 /* 137830: Source multiplies seconds by 30 and spills before both fade
  * comparisons. B0 is geometric scale and B4 is the independent Sound gain. */

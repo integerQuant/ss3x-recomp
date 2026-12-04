@@ -98,7 +98,6 @@ int ssx3_native_audio_actor_lock(struct ssx3_audio_channel_actor *a)
  while(a->suspended&&!(a->callback_executing&&ssx3_native_actor_is_current(a->suspended_source)&&ssx3_native_actor_call_active(a->suspended_source))){
   if(ssx3_native_actor_is_current(a->suspended_source)){
    struct ssx3_native_actor *source=a->suspended_source;
-   if(ssx3_native_actor_call_active(source)){pthread_mutex_unlock(&a->lock);return EDEADLK;}
    e=pthread_mutex_unlock(&a->lock);if(e)return e;
    int native=0;int ok=ssx3_native_actor_service_calls(source,&native);
    e=pthread_mutex_lock(&a->lock);if(e)return e;
@@ -138,17 +137,22 @@ int ssx3_native_audio_actor_call_source(struct ssx3_audio_channel_actor *a,struc
 {
  if(!a||!source||!operation||!native_error)return 0;*native_error=0;
  if(!a->lock_depth||!pthread_equal(a->lock_owner,pthread_self())){*native_error=EPERM;return 0;}
- if(ssx3_native_actor_is_current(source)){operation(context);return 1;}
- if(a->suspended){*native_error=EBUSY;return 0;}
+ int on_source=ssx3_native_actor_is_current(source);
+ if(!on_source&&a->suspended){*native_error=EBUSY;return 0;}
+ struct ssx3_native_actor_transfer transfer={0};
+ *native_error=ssx3_native_actor_transfer_begin(source,&transfer);if(*native_error)return 0;
+ if(on_source){int ok=ssx3_native_actor_transfer_call(&transfer,operation,context,native_error);
+  int ended=ssx3_native_actor_transfer_end(&transfer);if(ended&&!*native_error)*native_error=ended;return ok&&!ended;}
  unsigned depth=a->lock_depth;
  a->suspended=1;a->suspended_source=source;a->lock_depth=0;
  for(unsigned i=0;i<depth;i++){int e=pthread_mutex_unlock(&a->lock);if(e)abort();}
  struct audio_source_call call={.actor=a,.operation=operation,.context=context};
- int ok=ssx3_native_actor_call(source,audio_source_run,&call,native_error);
+ int ok=ssx3_native_actor_transfer_call(&transfer,audio_source_run,&call,native_error);
  for(unsigned i=0;i<depth;i++){int e=pthread_mutex_lock(&a->lock);if(e)abort();}
  a->lock_owner=pthread_self();a->lock_depth=depth;a->suspended=0;a->suspended_source=NULL;
  int e=pthread_cond_broadcast(&a->gate_changed);if(e&&!*native_error)*native_error=e;
- return ok&&!e;
+ int ended=ssx3_native_actor_transfer_end(&transfer);if(ended&&!*native_error)*native_error=ended;
+ return ok&&!e&&!ended;
 }
 int ssx3_native_audio_actor_init_pan_five(struct ssx3_audio_channel_actor *a,const uint16_t positions[5])
 {
@@ -649,28 +653,38 @@ static int retire_physical(struct ssx3_native_music_voice *v)
  }
  return 0;
 }
-int ssx3_native_music_voice_stop(struct ssx3_native_music_voice **pointer,struct ssx3_native_music_stream **stream)
+int ssx3_native_music_voice_stop_continue(struct ssx3_native_music_voice **pointer,struct ssx3_native_music_stream **stream,struct ssx3_native_strm_retirement *out)
 {
+ if(!out)return EINVAL;*out=(struct ssx3_native_strm_retirement){0};
  if(!pointer||!*pointer||!stream||*stream)return EINVAL;
  struct ssx3_native_music_voice *v=*pointer;
  if(v->actor->mix_pending||v->actor->render_pending||v->pending)return EBUSY;
  for(unsigned i=0;i<v->count;i++)if(v->channel[i].pending_scratch)return EBUSY;
- v->playing=false;
- /* 194370 first stops its actual physical channels, then dispatches the
-  * retained chunk callbacks. A failed dispatch retains v for retry. */
- int error=retire_physical(v);if(error)return error;
- error=ssx3_native_music_stream_stop_playback(v->stream);if(error)return error;
- *stream=v->stream;free(v);*pointer=NULL;return 0;
+ v->playing=false;int error=retire_physical(v);if(error)return error;
+ error=ssx3_native_music_stream_stop_playback_continue(v->stream,out);
+ if(!out->completed)return error;
+ *stream=v->stream;free(v);*pointer=NULL;return out->cleanup_error;
 }
-int ssx3_native_music_voice_close(struct ssx3_native_music_voice **pointer,struct ssx3_native_file_result *result)
+int ssx3_native_music_voice_stop(struct ssx3_native_music_voice **pointer,struct ssx3_native_music_stream **stream)
 {
+ struct ssx3_native_strm_retirement out={0};int error=ssx3_native_music_voice_stop_continue(pointer,stream,&out);
+ return out.completed&&out.operation_error?out.operation_error:error;
+}
+int ssx3_native_music_voice_close_continue(struct ssx3_native_music_voice **pointer,struct ssx3_native_file_result *result,struct ssx3_native_strm_retirement *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_native_strm_retirement){0};
  if(!pointer||!*pointer||!result)return EINVAL;struct ssx3_native_music_voice *v=*pointer;
  if(v->actor->mix_pending||v->actor->render_pending)return EBUSY;
  v->playing=false;
  if(v->pending){for(unsigned i=0;i<v->count;i++)ssx3_native_music_rate_abandon_stopped(&v->channel[i]);v->pending=false;}
  int error=retire_physical(v);if(error)return error;
- error=ssx3_native_music_stream_close(&v->stream,result);if(v->stream)return error;
- free(v);*pointer=NULL;return error;
+ error=ssx3_native_music_stream_close_continue(&v->stream,result,out,false);if(!out->completed)return error;
+ free(v);*pointer=NULL;return out->cleanup_error;
+}
+int ssx3_native_music_voice_close(struct ssx3_native_music_voice **pointer,struct ssx3_native_file_result *result)
+{
+ struct ssx3_native_strm_retirement out={0};int error=ssx3_native_music_voice_close_continue(pointer,result,&out);
+ return out.completed&&out.operation_error?out.operation_error:error;
 }
 
 uint32_t ssx3_native_music_voice_handle(const struct ssx3_native_music_voice *voice)

@@ -28,9 +28,9 @@ int ssx3_gameplay_loader_step_roster(struct ssx3_gameplay_loader *,int *ready);
 int ssx3_gameplay_loader_join_roster_worker(struct ssx3_gameplay_loader *);
 /* Complete constructor join at CD2CE, after the exact task returns. */
 int ssx3_gameplay_loader_join_worker(struct ssx3_gameplay_loader *);
-/* ready only at CD2CE. The playback branch is explicitly unsupported. */
 int ssx3_gameplay_loader_step(struct ssx3_gameplay_loader *,int *ready);
 /* Source-order destruction; retry retained ownership. Returns cleanup status;
  * the caller retains any constructor error returned by step. */
+int ssx3_gameplay_loader_close_continue(struct ssx3_gameplay_loader *,struct ssx3_grid_retirement_outcome *);
 int ssx3_gameplay_loader_close(struct ssx3_gameplay_loader *);
 #endif

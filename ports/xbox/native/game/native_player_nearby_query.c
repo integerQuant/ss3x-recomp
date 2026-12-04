@@ -1,6 +1,7 @@
 #include "native_player_nearby_query.h"
 #include "native_scene_light_region.h"
 #include "native_grid_object.h"
+#include "native_grid_dynamic_object_pool.h"
 #include "native_grid_actor_binding.h"
 #include "native_grid_class4_owner.h"
 #include "native_grid_class14_owner.h"
@@ -130,12 +131,104 @@ static int partial(struct temporary *out,const struct ssx3_scene_spatial_node *n
 }
 static void release_owned(struct ssx3_player_nearby_query *q)
 {
- for(int32_t i=0;i<q->object_count;i++)ssx3_grid_object_query_release(q->objects[i]);
+ for(int32_t i=0;i<q->object_count;i++){
+  if(q->object_query_owned[i])ssx3_grid_object_query_release(q->objects[i]);
+  if(q->object_lifetimes[i])ssx3_scene_spatial_lifetime_release(q->object_lifetimes[i]);
+  if(q->actor_lifetimes[i])ssx3_scene_spatial_lifetime_release(q->actor_lifetimes[i]);
+  q->object_query_owned[i]=0;q->object_lifetimes[i]=q->actor_lifetimes[i]=NULL;
+ }
  for(int32_t i=0;i<q->patch_count;i++){
   struct ssx3_renderer_grid_patch *patch=q->patches[i];ssx3_renderer_grid_patch_release(&patch);
  }
  for(int32_t i=0;i<q->other_count;i++)ssx3_scene_spatial_lifetime_release(q->other[i]->lifetime);
  q->object_count=q->patch_count=q->other_count=0;
+}
+static int valid_counts(const struct ssx3_player_nearby_query *q)
+{
+ if(!q||!q->scene)return EINVAL;
+ if(q->object_count<0||q->patch_count<0||q->other_count<0)return ENODATA;
+ if(q->object_count>64||q->patch_count>64||q->other_count>512)return EOVERFLOW;
+ return 0;
+}
+int ssx3_player_nearby_functional(const struct ssx3_player_nearby_query *q)
+{
+ int e=valid_counts(q);if(e)return e;if(!q->functional_active)return EBUSY;
+ for(int32_t i=0;i<q->object_count;i++)if(!q->objects[i]||!q->object_query_owned[i])return ENODATA;
+ return 0;
+}
+int ssx3_player_nearby_functional_member(const struct ssx3_player_nearby_query *q,const struct ssx3_grid_object *object)
+{
+ if(!q||!object||!q->functional_active||q->object_count<0||q->object_count>64)return 0;
+ for(int32_t i=0;i<q->object_count;i++)if(q->object_query_owned[i]&&q->objects[i]==object)return 1;
+ return 0;
+}
+int ssx3_player_nearby_begin(struct ssx3_player_nearby_query *q,struct ssx3_grid_dynamic_object_pool *pool,const struct ssx3_scene_spatial_box *bounds,int *refreshed)
+{
+ if(!refreshed)return EINVAL;*refreshed=0;
+ int e=valid_counts(q);if(e)return e;if(q->functional_active)return ssx3_player_nearby_functional(q);
+ if(!bounds)return EINVAL;
+ int refresh=q->revision!=q->scene->revision;
+ for(int32_t i=0;!refresh&&i<q->object_count;i++){
+  struct ssx3_grid_object *object=q->objects[i];if(!object)return ENODATA;
+  if(!object->registered)refresh=1;
+  else if(!q->object_query_owned[i]){
+   if(!pool||!pool->slots)return ENODATA;
+   if(!q->object_lifetimes[i]||q->object_lifetimes[i]!=object->spatial.lifetime||
+      (object->actor&&q->actor_lifetimes[i]!=object->actor->lifetime)||
+      ssx3_grid_dynamic_object_find(pool,object->draw.lighting_subject.handle)!=object)refresh=1;
+  }
+ }
+ if(refresh){e=ssx3_player_nearby_refresh(q,bounds);if(e)return e;*refreshed=1;}
+ uint8_t acquired[64]={0};
+ for(int32_t i=0;i<q->object_count;i++){
+  struct ssx3_grid_object *object=q->objects[i];if(!object){e=ENODATA;goto fail;}
+  if(!object->registered){e=ESTALE;goto fail;}
+  if(q->object_query_owned[i])continue;
+  if(!pool||!pool->slots){e=ENODATA;goto fail;}
+  if(!q->object_lifetimes[i]||q->object_lifetimes[i]!=object->spatial.lifetime||
+     (object->actor&&q->actor_lifetimes[i]!=object->actor->lifetime)||
+     ssx3_grid_dynamic_object_find(pool,object->draw.lighting_subject.handle)!=object||!object->registered){e=ESTALE;goto fail;}
+  if(!ssx3_grid_object_query_retain(object)){e=EBUSY;goto fail;}acquired[i]=1;
+ }
+ for(int32_t i=0;i<q->object_count;i++)if(acquired[i]){
+  q->object_query_owned[i]=1;
+  struct ssx3_scene_spatial_lifetime *object=q->object_lifetimes[i],*actor=q->actor_lifetimes[i];
+  q->object_lifetimes[i]=q->actor_lifetimes[i]=NULL;
+  ssx3_scene_spatial_lifetime_release(object);if(actor)ssx3_scene_spatial_lifetime_release(actor);
+ }
+ q->functional_active=1;return 0;
+fail:
+ for(int32_t i=0;i<q->object_count;i++)if(acquired[i])ssx3_grid_object_query_release(q->objects[i]);
+ return e;
+}
+int ssx3_player_nearby_complete(struct ssx3_player_nearby_query *q,struct ssx3_grid_dynamic_object_pool *pool)
+{
+ int e=valid_counts(q);if(e)return e;
+ if(!pool||!pool->slots){
+  for(int32_t i=0;i<q->object_count;i++)if(!q->objects[i]||(!q->object_query_owned[i]&&!q->object_lifetimes[i]))return ENODATA;
+  q->functional_active=0;return 0;
+ }
+ struct ssx3_scene_spatial_lifetime *objects[64]={0},*actors[64]={0};
+ for(int32_t i=0;i<q->object_count;i++){
+  struct ssx3_grid_object *object=q->objects[i];if(!object){e=ENODATA;goto fail;}
+  if(!q->object_query_owned[i]||ssx3_grid_dynamic_object_find(pool,object->draw.lighting_subject.handle)!=object)continue;
+  struct ssx3_scene_spatial_lifetime *life=object->spatial.lifetime,*actor=object->actor?object->actor->lifetime:NULL;
+  if(!life||(object->actor&&!actor)){e=ENODATA;goto fail;}
+  if(!ssx3_scene_spatial_lifetime_retain(life)){e=EOVERFLOW;goto fail;}objects[i]=life;
+  if(actor){if(!ssx3_scene_spatial_lifetime_retain(actor)){e=EOVERFLOW;goto fail;}actors[i]=actor;}
+ }
+ for(int32_t i=0;i<q->object_count;i++)if(objects[i]){
+  struct ssx3_scene_spatial_lifetime *old_object=q->object_lifetimes[i],*old_actor=q->actor_lifetimes[i];
+  q->object_lifetimes[i]=objects[i];q->actor_lifetimes[i]=actors[i];q->object_query_owned[i]=0;
+  ssx3_grid_object_query_release(q->objects[i]);
+  if(old_object)ssx3_scene_spatial_lifetime_release(old_object);if(old_actor)ssx3_scene_spatial_lifetime_release(old_actor);
+ }
+ q->functional_active=0;return 0;
+fail:
+ for(int32_t i=0;i<q->object_count;i++){
+  if(objects[i])ssx3_scene_spatial_lifetime_release(objects[i]);if(actors[i])ssx3_scene_spatial_lifetime_release(actors[i]);
+ }
+ return e;
 }
 int ssx3_player_nearby_open(struct ssx3_player_nearby_query *q,struct ssx3_scene_spatial_owner *scene)
 {
@@ -149,7 +242,7 @@ int ssx3_player_nearby_open(struct ssx3_player_nearby_query *q,struct ssx3_scene
 void ssx3_player_nearby_close(struct ssx3_player_nearby_query *q)
 {
  if(!q||!q->scene)return;
- release_owned(q);--q->scene->query_owners;q->scene=NULL;
+ release_owned(q);--q->scene->query_owners;q->scene=NULL;q->functional_active=0;
 }
 int ssx3_player_nearby_refresh(struct ssx3_player_nearby_query *q,const struct ssx3_scene_spatial_box *bounds)
 {
@@ -177,7 +270,7 @@ int ssx3_player_nearby_refresh(struct ssx3_player_nearby_query *q,const struct s
  for(;!error&&held[2]<t.count[2];held[2]++)if(!ssx3_scene_spatial_lifetime_retain(t.other[held[2]]->lifetime)){error=EBUSY;break;}
  if(!error){
   release_owned(q);q->revision=revision;
-  if(t.count[0])memcpy(q->objects,t.objects,t.count[0]*sizeof *t.objects);
+  if(t.count[0]){memcpy(q->objects,t.objects,t.count[0]*sizeof *t.objects);memset(q->object_query_owned,1,t.count[0]);}
   if(t.count[1])memcpy(q->patches,t.patches,t.count[1]*sizeof *t.patches);
   if(t.count[2])memcpy(q->other,t.other,t.count[2]*sizeof *t.other);
   q->object_count=(int32_t)t.count[0];q->patch_count=(int32_t)t.count[1];q->other_count=(int32_t)t.count[2];

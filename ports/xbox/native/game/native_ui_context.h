@@ -74,7 +74,8 @@ struct ssx3_ui_context {
  uint16_t state_flags;
  uint8_t retirement_phase,retirement_deactivate_pending,input_pending,input_controller,activation_pending;
  uint8_t retirement_notify_pending,retirement_parented,retirement_found;
- struct ssx3_ui_context *retirement_next;
+ struct ssx3_ui_context *retirement_next,*retiring_next;
+ unsigned retirement_owned,retirement_executing;
  uint8_t current_controller,controller_mask,pause_allowed_49;
  /* Original +44: distinct signed live equipment/profile category. */
  int8_t equipment_category;
@@ -91,4 +92,5 @@ int ssx3_ui_context_tick_screens(struct ssx3_ui_context *);
 /* 1A8310 for the two FE context types, whose +34 method is 735A0. */
 void ssx3_fe_ui_context_draw_screens(struct ssx3_ui_context *,struct ssx3_renderer *,struct ssx3_command_banks *);
 int ssx3_ui_context_text_event(struct ssx3_ui_context *,uint32_t,const uint16_t *,size_t);
+struct ssx3_ui_object *ssx3_ui_context_find(const struct ssx3_ui_context *,uint32_t);
 #endif

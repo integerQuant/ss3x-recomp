@@ -155,50 +155,68 @@ int ssx3_player_position_sound_start_character(struct ssx3_native_sound_context 
  int32_t character,float range,int pan,int32_t side,struct ssx3_player_animation_sound_operation *op,int32_t *result)
 {return position_sound_start(sound,player,entity,effect,instrument,volume,gain,NULL,1,pan,side,&character,&range,0,op,result);}
 
-struct animation_sound_abort_call {struct ssx3_player_animation_sound_operation *operation;int *consumed;int error;};
+struct animation_sound_abort_call {struct ssx3_player_animation_sound_operation *operation;struct ssx3_sound_cancel_outcome *out;int error,called;};
 static void animation_sound_abort_on_source(void *context)
-{struct animation_sound_abort_call *c=context;c->error=ssx3_player_animation_sound_abort(c->operation,c->consumed);}
-int ssx3_player_animation_sound_abort(struct ssx3_player_animation_sound_operation *op,int *consumed)
+{struct animation_sound_abort_call *c=context;c->error=ssx3_player_animation_sound_abort_continue(c->operation,c->out);c->called=1;}
+int ssx3_player_animation_sound_abort_continue(struct ssx3_player_animation_sound_operation *op,struct ssx3_sound_cancel_outcome *out)
 {
- if(!op||!consumed)return EINVAL;*consumed=0;
- if(!op->active){int error=op->fault;memset(op,0,sizeof *op);*consumed=1;return error;}
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!op)return EINVAL;
+ out->operation_error=op->error?op->error:op->fault;
+ if(!op->active){memset(op,0,sizeof *op);out->completed=1;return 0;}
+ if(op->aborting)*out=op->cancel;
  struct ssx3_native_sound_context *sound=op->sound;
  if(!sound||!sound->process||!sound->process->callbacks)return EINVAL;
  if(!ssx3_process_callbacks_is_actor(sound->process->callbacks)){
   if(!sound->process->world||!sound->process->world->renderer)return EPERM;
-  struct animation_sound_abort_call call={op,consumed,0};int native=0;
-  if(!ssx3_renderer_source_call(sound->process->world->renderer,animation_sound_abort_on_source,&call,&native))return native?native:EIO;
+  struct animation_sound_abort_call call={.operation=op,.out=out};int native=0;
+  if(!ssx3_renderer_source_call(sound->process->world->renderer,animation_sound_abort_on_source,&call,&native)){
+   int e=native?native:EIO;
+   if(call.called){if(!out->cleanup_error)out->cleanup_error=e;if(!out->completed&&!op->cancel.cleanup_error)op->cancel.cleanup_error=e;}
+   return e;
+  }
   return call.error;
  }
+ if(!op->aborting){op->cancel.operation_error=out->operation_error;op->aborting=1;}
+ int error=0;
  if(op->monitor&&op->monitor->mode==1&&op->monitor->handle==op->handle){
-  struct ssx3_sound_monitor_outcome outcome={0};
-  int error=ssx3_sound_monitor_reset(&sound->inherited,op->monitor,&outcome);
-  if(error&&!outcome.backend_completed)return error;
-  if(error&&!op->error)op->error=error;
+  struct ssx3_sound_monitor_outcome child={0};error=ssx3_sound_monitor_reset(&sound->inherited,op->monitor,&child);
+  if(child.consumed_error&&!op->cancel.cleanup_error)op->cancel.cleanup_error=child.consumed_error;
+  if(!child.backend_completed)goto pending;
+  if(error&&!op->cancel.cleanup_error)op->cancel.cleanup_error=error;
  }
  op->monitor=NULL;
  if(op->started&&op->handle>=0){
   struct ssx3_audio_voice_pool *pool=sound->process->device.tick.pool;
-  if(!pool||!pool->actor)return EINVAL;
-  int error=ssx3_native_audio_actor_lock(pool->actor);if(error)return error;
+  if(!pool||!pool->actor){error=EINVAL;goto pending;}
+  error=ssx3_native_audio_actor_lock(pool->actor);if(error)goto pending;
   struct ssx3_audio_voice_group *voice=ssx3_audio_voice_pool_lookup(pool,(uint32_t)op->handle);
   if(voice)error=ssx3_audio_voice_pool_release_locked(pool,voice);
   if(!error)op->handle=-1;
-  int unlock=ssx3_native_audio_actor_unlock(pool->actor);if(error||unlock)return error?error:unlock;
+  int unlock=ssx3_native_audio_actor_unlock(pool->actor);
+  if(unlock&&!op->cancel.cleanup_error)op->cancel.cleanup_error=unlock;
+  if(error||unlock){if(!error)error=unlock;goto pending;}
  }
  if(op->frame_active){
-  if(sound->inherited.context.depth!=op->frame)return EBUSY;
-  int error=ssx3_sound_context_pop(&sound->inherited.context);if(error)return error;
-  op->frame_active=0;
+  if(sound->inherited.context.depth!=op->frame){error=EBUSY;goto pending;}
+  error=ssx3_sound_context_pop(&sound->inherited.context);if(error)goto pending;op->frame_active=0;
  }
  if(op->entity){ssx3_speech_player_entity_release(op->entity);op->entity=NULL;}
- if(op->retained.count){int finished=0;
-  int error=ssx3_audio_event_retained_abort(sound->process->device.tick.pool,&op->retained,&finished);
-  if(error&&!op->error)op->error=error;if(!finished)return error?error:EBUSY;
+ if(op->retained.count||op->retained.cleanup_error){struct ssx3_sound_cancel_outcome child={0};
+  error=ssx3_audio_event_retained_abort_continue(sound->process->device.tick.pool,&op->retained,&child);
+  if(child.cleanup_error&&!op->cancel.cleanup_error)op->cancel.cleanup_error=child.cleanup_error;
+  if(!child.completed)goto pending;
  }
- if(!sound->process->script_operations)return EINVAL;
+ if(!sound->process->script_operations){error=EINVAL;goto pending;}
  --sound->process->script_operations;
- int error=op->error?op->error:op->fault;memset(op,0,sizeof *op);*consumed=1;return error;
+ *out=op->cancel;out->completed=1;memset(op,0,sizeof *op);return out->cleanup_error;
+pending:
+ *out=op->cancel;return error?error:EBUSY;
+}
+int ssx3_player_animation_sound_abort(struct ssx3_player_animation_sound_operation *op,int *consumed)
+{
+ if(!consumed)return EINVAL;*consumed=0;struct ssx3_sound_cancel_outcome out={0};
+ int e=ssx3_player_animation_sound_abort_continue(op,&out);*consumed=(int)out.completed;
+ return out.completed&&out.operation_error?out.operation_error:e;
 }
 
 /*112630/112940: their 10F9D0/10F9E0 descriptors are authenticated RET8,

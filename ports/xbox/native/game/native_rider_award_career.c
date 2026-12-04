@@ -44,7 +44,7 @@ int ssx3_rider_award_career_initialize(struct ssx3_native_game_process_context *
  }
  /* 52F28 first touches the kind-13 words after all threshold stores. */
  struct ssx3_mode_award_words *words=NULL;
- e=ssx3_game_services_award_words_borrow(services,&words);if(e)return e;
+ e=ssx3_game_services_award_words_borrow_marshaled(services,&words);if(e)return e;
  if(!words)return ENODATA;
  words->amount=0;words->medal=-1;words->initialized=1;return 0;
 }

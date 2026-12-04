@@ -13,4 +13,6 @@ int ssx3_gameplay_message_center_maintenance(struct ssx3_native_gameplay_state *
 int ssx3_gameplay_message_center_open(struct ssx3_native_gameplay_state *,struct ssx3_ui_context **);
 int ssx3_gameplay_message_center_tick(struct ssx3_native_gameplay_state *,int *);
 int ssx3_gameplay_message_center_abort(struct ssx3_native_gameplay_state *);
+struct ssx3_sound_cancel_outcome;
+int ssx3_gameplay_message_center_abort_continue(struct ssx3_native_gameplay_state *,struct ssx3_sound_cancel_outcome *);
 #endif

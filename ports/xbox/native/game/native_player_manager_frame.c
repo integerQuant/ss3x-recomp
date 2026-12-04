@@ -11,35 +11,61 @@
 #include "native_player_danger.h"
 #include "native_gameplay_owner.h"
 #include "native_game_process_context.h"
+#include "native_actor.h"
+#include "native_process_callbacks.h"
 #include "native_gameplay_course_input.h"
 #include "native_renderer_owner.h"
 #include "native_menu_scene_lifetime.h"
 #include "native_menu_animation_update.h"
 #include <errno.h>
+#include <stdio.h>
 #include <string.h>
+static int cancellation_busy(const struct ssx3_player_manager *m,int roster)
+{
+ if(!m)return 0;const struct ssx3_player_manager_cancellations *c=&m->cancellations;
+ return c->frame.active||c->prefix.active||c->preframe.active||c->input.active||c->control.active||
+  c->animation.active||c->pose.active||c->course.active||c->effects.active||c->wake.active||c->spark.active||
+  c->physics.active||c->through_physics.active||c->proximity.active||c->course_reset.active||c->construction.active||c->retire_phase.active||
+  c->mission_construct.active||c->mission_retire.active||c->populated.active||(c->roster.active&&!roster)||c->retire_human.active||
+  m->state3_post_effects.aborting||(m->focus&&m->focus->frame.cancel.active)||(m->danger&&m->danger->frame_cancel.active);
+}
+int ssx3_player_manager_cancellation_busy(const struct ssx3_player_manager *m)
+{return cancellation_busy(m,0);}
+int ssx3_player_manager_roster_cancellation_conflict(const struct ssx3_player_manager *m)
+{return cancellation_busy(m,1);}
 unsigned ssx3_player_manager_frame_count(const struct ssx3_player_manager *m)
 {return m->frame.active?m->frame.count:2;}
 struct ssx3_player *ssx3_player_manager_frame_player(const struct ssx3_player_manager *m,unsigned i)
 {return m->frame.active?(i<m->frame.count?m->frame.roster[i]:NULL):(i<2?m->players[i]:NULL);}
 int ssx3_player_manager_frame_owns(const struct ssx3_player_manager *m,unsigned i,const struct ssx3_player *p)
 {return p&&p->manager_owner==m&&p==ssx3_player_manager_frame_player(m,i)&&(m->frame.active||(i<2&&m->humans[i]==p));}
-static int snapshot(struct ssx3_player_manager *m)
+int ssx3_player_manager_select_update_roster(const struct ssx3_player_manager *m,struct ssx3_player *out[6],unsigned *count)
 {
+ if(!m||!out||!count||!m->constructed||!m->gameplay)return EINVAL;*count=0;
  if(m->human_count<0||m->human_count>2||m->computer_count<0||m->computer_count>5||
     m->computer_actor_count<0||m->computer_actor_count>5||m->mission_count<0||m->mission_count>1)return ERANGE;
- /* The authentic127E0 Mission factory still stops at its missing Scene
-  * producer before publication. Keep selected Mission admission guarded until
-  * that caller, its load/reset and Focus publication actually complete. */
- if(m->mission_count)return ENOTSUP;
  unsigned n=0;
- for(int i=0;i<m->human_count;i++)m->frame.roster[n++]=m->humans[i];
- if(m->state_flag_15)for(int i=0;i<m->computer_count;i++){
-  if(n==6)return ERANGE;m->frame.roster[n++]=m->computers[i];
+ if(m->mission_count&&m->human_count){
+  int32_t mode=1;if(m->gameplay->course_input){int e=ssx3_native_gameplay_course_input_mode(m->gameplay,&mode);if(e)return e;}
+  out[n++]=m->humans[0];
+  if(mode)out[n++]=ssx3_player_mission_player(m->mission_riders[0]);
+ }else{
+  for(int i=0;i<m->human_count;i++)out[n++]=m->humans[i];
+  if(m->state_flag_15)for(int i=0;i<m->computer_count;i++){if(n==6)return ERANGE;out[n++]=m->computers[i];}
+  if(m->state_flag_8c)for(int i=0;i<m->computer_actor_count;i++){if(n==6)return ERANGE;out[n++]=m->computer_actors[i];}
  }
- if(m->state_flag_8c)for(int i=0;i<m->computer_actor_count;i++){
-  if(n==6)return ERANGE;m->frame.roster[n++]=m->computer_actors[i];
+ for(unsigned i=0;i<n;i++)if(!out[i])return ENODATA;
+ *count=n;return 0;
+}
+static int snapshot(struct ssx3_player_manager *m)
+{
+ unsigned n=0;int e=ssx3_player_manager_select_update_roster(m,m->frame.roster,&n);if(e)return e;
+ for(unsigned i=0;i<n;i++)if(m->frame.roster[i]->manager_owner!=m||m->frame.roster[i]->load_state!=7||
+    m->frame.roster[i]->load_reset_pending||m->frame.roster[i]->load_error)return ENODATA;
+ if(m->mission_count&&m->human_count){struct ssx3_player *p=n==1?ssx3_player_mission_player(m->mission_riders[0]):m->humans[0];
+  if(!p||p->manager_owner!=m||p->load_state!=7||p->load_reset_pending||p->load_error)return ENODATA;
+  ssx3_player_publish_focus(p);
  }
- for(unsigned i=0;i<n;i++)if(!m->frame.roster[i]||m->frame.roster[i]->manager_owner!=m||m->frame.roster[i]->load_state!=7)return ENODATA;
  m->frame.count=n;return 0;
 }
 /*24B70 updates one Player completely before visiting the next. It performs
@@ -57,12 +83,27 @@ static int paused_player(struct ssx3_player_manager *m,const struct ssx3_player_
  m->frame.phase=0;return 0;
 }
 static int fail(struct ssx3_player_manager *m,int e)
-{m->frame.error=e;return e;}
-int ssx3_player_manager_frame(struct ssx3_player_manager *m,int *completed)
+{
+ if(!m->frame.error){
+  m->frame.error=e?e:EIO;
+  fprintf(stderr,"native player frame failed: error=%d stage=%u index=%u count=%u phase=%u tick=%u state=%d through=%u preframe=%u/%u input=%u/%u control=%u/%u animation=%u/%u pose=%u/%u course=%u/%u effects=%u/%u post=%u/%u wake=%u/%u spark=%u/%u physics=%u/%u\n",
+   m->frame.error,m->frame.stage,m->frame.index,m->frame.count,m->frame.phase,m->tick,m->state,
+   m->state3_through_physics_effects.stage,m->state3_preframe.stage,m->state3_preframe.index,
+   m->state3_input.stage,m->state3_input.index,m->state3_control.stage,m->state3_control.index,
+   m->state3_animation.stage,m->state3_animation.index,m->state3_pose_frame.stage,m->state3_pose_frame.index,
+   m->state3_course_progress.stage,m->state3_course_progress.index,m->state3_effect_frame.stage,m->state3_effect_frame.index,
+   m->state3_post_effects.stage,m->state3_post_effects.index,m->state3_wake_frame.stage,m->state3_wake_frame.index,
+   m->state3_spark_frame.stage,m->state3_spark_frame.index,m->state3_physics_effects.phase,m->state3_physics_effects.index);
+ }
+ return m->frame.error;
+}
+static int frame_continue(struct ssx3_player_manager *m,int *completed)
 {
  if(!m||!completed||!m->constructed||!m->gameplay||!m->gameplay->process)return EINVAL;*completed=0;
  if(m->mission_construct.stage||m->populated_init.stage||m->shutdown_stage||m->course_reset_stage||m->transition_reset_stage)return EBUSY;
+ if(ssx3_player_manager_cancellation_busy(m)||m->phase_construct.kind||m->phase_retire_kind)return EBUSY;
  if(m->frame.error)return m->frame.error;
+ if(m->frame.active&&m->frame.stage==8)return EBUSY;
  if(!m->frame.active){
   if(m->state3_through_physics_effects.stage||m->state3_physics_effects.active||m->state3_spark_frame.stage||
      m->state3_wake_frame.stage||m->state3_post_effects.stage||m->state3_effect_frame.stage||m->state3_course_progress.stage||
@@ -81,7 +122,8 @@ int ssx3_player_manager_frame(struct ssx3_player_manager *m,int *completed)
   m->frame.prefix_done=1;m->frame.paused=(m->gameplay->process->camera.frame_flags&1u)!=0;m->frame.stage=3;
  }
  if(m->frame.stage==3){
-  if(m->frame.paused){
+  if(!m->frame.count)m->frame.stage=5;
+  else if(m->frame.paused){
    while(m->frame.index<m->frame.count){e=paused_player(m,&s);if(e)return fail(m,e);++m->frame.index;}
    m->frame.index=0;m->frame.stage=5;
   }else{int done=0;e=ssx3_player_manager_state3_through_physics_effects(m,&done);
@@ -101,14 +143,40 @@ int ssx3_player_manager_frame(struct ssx3_player_manager *m,int *completed)
  if(m->frame.stage!=7||m->tick!=m->frame.tick)return fail(m,EBUSY);
  ++m->tick;memset(&m->frame,0,sizeof m->frame);*completed=1;return 0;
 }
+int ssx3_player_manager_frame(struct ssx3_player_manager *m,int *completed)
+{
+ if(!m||!completed||!m->constructed||!m->gameplay||!m->gameplay->process)return EINVAL;*completed=0;
+ if(m->frame_executing||m->frame_operation)return EBUSY;
+ if(!m->gameplay->process->callbacks)return ENODATA;
+ struct ssx3_native_actor_operation operation={0};
+ int e=ssx3_native_actor_operation_begin(m->gameplay->process->callbacks->actor,&operation,NULL);if(e)return e;
+ m->frame_operation=&operation;m->frame_executing=1;e=frame_continue(m,completed);m->frame_executing=0;
+ int ended=ssx3_native_actor_operation_end(&operation);m->frame_operation=NULL;return e?e:ended;
+}
+int ssx3_player_manager_frame_abort_continue(struct ssx3_player_manager *m,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!m)return EINVAL;
+ if(m->frame_executing||m->frame_operation)return EBUSY;
+ struct ssx3_runtime_cancel *c=&m->cancellations.frame;ssx3_runtime_cancel_begin(c,m->frame.error);
+ if(m->frame.active)m->frame.stage=8;
+ {struct ssx3_sound_cancel_outcome child={0};
+  int e=ssx3_player_manager_state3_through_physics_effects_abort_continue(m,&child);ssx3_runtime_cancel_join(c,&child);
+  if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);
+ }
+ if(m->proximity_failure||m->proximity_rank_launch||m->proximity_queue_evict||m->cancellations.proximity.active){struct ssx3_sound_cancel_outcome child={0};
+  int e=ssx3_player_manager_proximity_abort_continue(m,&child);ssx3_runtime_cancel_join(c,&child);
+  if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);
+ }
+ if(m->focus){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_player_focus_frame_abort_continue(m->focus,&child);
+  ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);
+ }
+ if(m->danger){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_danger_frame_abort_continue(m->danger,&child);
+  ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);
+ }
+ memset(&m->frame,0,sizeof m->frame);return ssx3_runtime_cancel_complete(c,out);
+}
 int ssx3_player_manager_frame_abort(struct ssx3_player_manager *m)
 {
- if(!m||!m->frame.active)return EINVAL;int first=m->frame.error,e;
- if(m->state3_through_physics_effects.stage){e=ssx3_player_manager_state3_through_physics_effects_abort(m);
-  if(m->state3_through_physics_effects.stage)return e?e:EBUSY;if(e&&!first)first=e;}
- if(m->proximity_failure||m->proximity_rank_launch){int done=0;e=ssx3_player_manager_proximity_abort(m,&done);
-  if(!done)return e?e:EBUSY;if(e&&!first)first=e;}
- if(m->focus){e=ssx3_player_focus_frame_abort(m->focus);if(m->focus->frame.stage)return e?e:EBUSY;if(e&&!first)first=e;}
- if(m->danger){e=ssx3_danger_frame_abort(m->danger);if(e&&!first)first=e;}
- memset(&m->frame,0,sizeof m->frame);return first;
+ if(!m||!m->frame.active)return EINVAL;struct ssx3_sound_cancel_outcome out={0};
+ int e=ssx3_player_manager_frame_abort_continue(m,&out);return out.operation_error?out.operation_error:e;
 }

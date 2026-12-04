@@ -51,12 +51,15 @@ int ssx3_game_services_data_stream_open(struct ssx3_game_services_data *data,uin
  if(!data||!bytes)return 0;*bytes=NULL;data->save_status=1;
  if(!data->save_stream)data->save_stream=malloc(sizeof *data->save_stream);
  if(!data->save_stream)return 0;
- *bytes=data->save_stream->bytes;return 1;
+ data->save_stream_bytes=0;*bytes=data->save_stream->bytes;return 1;
 }
 void ssx3_game_services_data_stream_close(struct ssx3_game_services_data *data)
-{if(!data)return;free(data->save_stream);data->save_stream=NULL;data->save_status=0;}
+{if(!data)return;free(data->save_stream);data->save_stream=NULL;data->save_stream_bytes=0;data->save_status=0;}
 struct ssx3_game_save_stream *ssx3_game_services_data_stream_unpublish(struct ssx3_game_services_data *data)
 {
  if(!data)return NULL;struct ssx3_game_save_stream *stream=data->save_stream;
- data->save_stream=NULL;data->save_status=0;return stream;
+ data->save_stream=NULL;data->save_stream_bytes=0;data->save_status=0;return stream;
 }
+
+int ssx3_game_services_data_stream_view(struct ssx3_game_services_data *data,const void **bytes,size_t *size)
+{if(!data||!bytes||!size||!data->save_stream)return 0;*bytes=data->save_stream->bytes;*size=data->save_stream_bytes;return 1;}

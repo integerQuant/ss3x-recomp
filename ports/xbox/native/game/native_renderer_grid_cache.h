@@ -65,10 +65,12 @@ int ssx3_renderer_grid_cache_reset(struct ssx3_renderer_grid_cache *);
 /* Renderer +1AC's 1B9AC2 manager reset. Source's four empty SDK stream
  * wrappers have no native draw consumer; the real cache reset remains. */
 int ssx3_renderer_reset_grid_cache(struct ssx3_renderer *);
+int ssx3_renderer_grid_scene_release(struct ssx3_renderer *);
 int ssx3_renderer_grid_cache_close(struct ssx3_renderer_grid_cache *);
 /* 1B8220: count comes from the admitted live scene category metadata. */
 int ssx3_renderer_grid_category_open(struct ssx3_renderer_grid_cache *,unsigned category,size_t count,
  const float (*normal_table)[3],size_t normal_count);
+int ssx3_renderer_grid_category_has_readers(const struct ssx3_renderer_grid_cache *,unsigned);
 /* 1B8300: invalidate this category's cached associations before its release. */
 int ssx3_renderer_grid_category_close(struct ssx3_renderer_grid_cache *,unsigned category);
 /* 1B8B90 cache-hit path. Misses require the real 1B86C0/1B7F40 scene

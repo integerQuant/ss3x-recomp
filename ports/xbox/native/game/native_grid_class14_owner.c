@@ -12,6 +12,9 @@
 #include "native_wscript_process.h"
 #include "native_scene_light_region.h"
 #include "native_renderer_numeric.h"
+#include "native_replay_frames.h"
+#include "native_grid_replay_object.h"
+#include "native_grid_basic_replay.h"
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
@@ -104,11 +107,13 @@ int ssx3_grid_class14_frame(struct ssx3_grid_class14_actor *a)
  if(a->countdown>0)--a->countdown;
  int e=0;struct ssx3_grid_class4_controller *controller=a->attachments?a->attachments->controller:NULL;
  if(controller){int32_t count;memcpy(&count,&controller->activation_count,4);
-  if(controller->kind==SSX3_GRID_CLASS4_CONTROLLER_TYPE2&&count<=0){int handled=0;e=ssx3_wscript_object_exit(a->script,a->object,&handled);if(e)goto done;
+  if(controller->kind==SSX3_GRID_CLASS4_CONTROLLER_TYPE2&&count<=0){int handled=0;e=ssx3_wscript_object_exit(a->script,a->object,&handled);if(e||!a->actor.bound||!a->object)goto done;
    if(!handled){struct ssx3_grid_class14_actor *owner=a;e=ssx3_grid_class14_close(&owner);goto done;}}
-  int changed=0;e=ssx3_grid_class4_controller_update(controller,&changed);if(e)goto done;
-  if(changed)a->actor.source_flags|=1u;}
- e=ssx3_grid_attachment_preframe(a->attachments);if(e)goto done;
+  controller=a->attachments?a->attachments->controller:NULL;
+  if(controller){int changed=0;e=ssx3_grid_class4_controller_update(controller,&changed);if(e)goto done;
+   if(changed)a->actor.source_flags|=1u;}}
+ e=ssx3_grid_attachment_preframe(a->attachments);if(e||!a->actor.bound||!a->object)goto done;
+ controller=a->attachments?a->attachments->controller:NULL;
  int32_t frequency;e=ssx3_native_game_process_frequency(a->process,&frequency);if(e)goto done;
  ssx3_grid_class14_integrate(&a->motion,frequency);a->actor.source_flags|=1u;
  if(a->attachments){
@@ -165,18 +170,20 @@ int ssx3_grid_class14_restore_spatial(struct ssx3_grid_class14_actor *a)
 }
 int ssx3_grid_class14_close(struct ssx3_grid_class14_actor **slot)
 {
- if(!slot||!*slot)return EINVAL;struct ssx3_grid_class14_actor *a=*slot;int admission=ssx3_grid_actor_retire_admit(&a->actor);if(admission)return admission;
+ if(!slot||!*slot)return EINVAL;struct ssx3_grid_class14_actor *a=*slot;a->actor.retire_pending=0;int admission=ssx3_grid_actor_retire_admit(&a->actor);if(admission)return admission;
  a->retiring=1;
  int e=ssx3_grid_class14_restore_spatial(a);if(e)return e;
- if(a->pending_controller){e=ssx3_grid_class4_controller_close(&a->pending_controller);if(e)return e;}
- if(a->attachments){if(a->attachments->controller){e=ssx3_grid_class4_controller_close(&a->attachments->controller);if(e)return e;}
-  ssx3_grid_attachment_close_extra(a->attachments);
+ if(a->attachments)ssx3_grid_attachment_close_extra(a->attachments);
+ if(a->pending_controller){if(!a->actor.retire_operation_error)a->actor.retire_operation_error=a->pending_controller->retire_operation_error;if(!a->actor.retire_cleanup_error)a->actor.retire_cleanup_error=a->pending_controller->retire_cleanup_error;e=ssx3_grid_class4_controller_close(&a->pending_controller);if(e){a->actor.retire_pending=a->pending_controller->retire_pending;if(!a->actor.retire_operation_error)a->actor.retire_operation_error=a->pending_controller->retire_operation_error;if(!a->actor.retire_cleanup_error)a->actor.retire_cleanup_error=a->pending_controller->retire_cleanup_error;return e;}}
+ if(a->attachments){if(a->attachments->controller){if(!a->actor.retire_operation_error)a->actor.retire_operation_error=a->attachments->controller->retire_operation_error;if(!a->actor.retire_cleanup_error)a->actor.retire_cleanup_error=a->attachments->controller->retire_cleanup_error;
+   e=ssx3_grid_class4_controller_close(&a->attachments->controller);if(e){a->actor.retire_pending=a->attachments->controller->retire_pending;if(!a->actor.retire_operation_error)a->actor.retire_operation_error=a->attachments->controller->retire_operation_error;if(!a->actor.retire_cleanup_error)a->actor.retire_cleanup_error=a->attachments->controller->retire_cleanup_error;return e;}}
   ssx3_grid_particle_close(a->attachments);
   while(a->attachments->splines){struct ssx3_grid_spline_instance *current=a->attachments->splines,*next=current->next;
    int e=ssx3_grid_spline_instance_close(&current);if(e)return e;a->attachments->splines=next;}
   free(a->attachments);a->attachments=NULL;
  }
  ssx3_grid_actor_process_detach(&a->actor);ssx3_grid_actor_destroy_binding(&a->actor);
+ struct ssx3_grid_object *object=a->object;a->object=NULL;ssx3_grid_object_query_release(object);
  *slot=NULL;ssx3_scene_spatial_lifetime_release(&a->lifetime);return 0;
 }
 int ssx3_grid_script_create_class14(const struct ssx3_grid_script_actor_services *s,
@@ -193,4 +200,87 @@ int ssx3_grid_script_create_class14(const struct ssx3_grid_script_actor_services
   if(old->source_class==6||old->source_class==9||old->source_class==22||old->source_class==14)return 0;
   int e=ssx3_grid_actor_retire(old);if(e)return e;}
  struct ssx3_grid_class14_actor *a=NULL;return ssx3_grid_class14_open(&a,s,object,p);
+}
+
+static void class14_word(unsigned char *p,uint32_t value)
+{p[0]=(unsigned char)value;p[1]=(unsigned char)(value>>8);p[2]=(unsigned char)(value>>16);p[3]=(unsigned char)(value>>24);}
+static uint32_t class14_read_word(const unsigned char *p)
+{return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;}
+static void class14_scalar(unsigned char *p,const void *value)
+{uint32_t bits;memcpy(&bits,value,4);class14_word(p,bits);}
+static void class14_read_scalar(void *out,const unsigned char *p)
+{uint32_t bits=class14_read_word(p);memcpy(out,&bits,4);}
+int ssx3_grid_class14_replay_write(const struct ssx3_grid_class14_actor *a,const struct ssx3_grid_world *world,struct ssx3_replay_frame *f)
+{
+ if(!a||!world||!f||f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1||!a->actor.bound||a->actor.kind!=SSX3_GRID_ACTOR_CLASS14||a->actor.source_class!=14)return EINVAL;
+ if(a->retiring||a->detached||a->pending_controller)return EBUSY;
+ if(a->controller_error)return a->controller_error;if(a->update_failure)return a->update_failure;
+ if(!a->object||a->actor.object!=a->object||a->object->actor!=&a->actor||a->object->retired)return ENODATA;
+ unsigned char prefix[26],motion[72]={0},has_bounds=(unsigned char)(a->has_bounds!=0);
+ class14_word(prefix,14u|((uint32_t)a->actor.source_flags<<16));class14_word(prefix+4,a->actor.source_id);
+ class14_word(prefix+8,a->object->draw.lighting_subject.handle);class14_word(prefix+12,a->object->draw.lighting_subject.flags);
+ class14_scalar(prefix+16,&a->countdown);class14_scalar(prefix+20,&a->actor.draw_blend);prefix[24]=a->source_suppress_draw;prefix[25]=a->attachments!=NULL;
+ const struct ssx3_grid_class14_motion *m=&a->motion;
+ const void *fields[18]={&m->stiffness_28,&m->damping_2c,&m->force_scale_30,&m->angular_stiffness_34,&m->angular_damping_38,&m->torque_scale_3c,
+  &m->force_40,&m->velocity_44,&m->rest_48,&m->position_4c,&m->angle_50,NULL,&m->velocity_58,&m->torque_5c,&m->angle_60,NULL,&m->velocity_68,&m->torque_6c};
+ for(unsigned i=0;i<18;i++)if(fields[i])class14_scalar(motion+4*i,fields[i]);
+ int e=ssx3_replay_frame_write(f,prefix,sizeof prefix);if(e)return e;
+ if(a->attachments){e=ssx3_grid_replay_attachments_write(a->attachments,a->object,world,f);if(e)return e;}
+ e=ssx3_replay_frame_write(f,&has_bounds,1);if(e)return e;
+ return ssx3_replay_frame_write(f,motion,sizeof motion);
+}
+static int class14_replay_begin(struct ssx3_grid_class14_actor **out,const struct ssx3_grid_script_actor_services *s,unsigned bucket,struct ssx3_replay_frame *f,struct ssx3_grid_replay_actor_stage *stage)
+{
+ if(!out||*out||!s||!s->world||!s->scene||!s->actors||!s->actors->changes||!s->render||!s->process||!s->script||!f||f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1)return EINVAL;
+ if(s->world->closing||bucket!=1)return EBUSY;
+ unsigned char prefix[26];int e=ssx3_replay_frame_read(f,prefix,sizeof prefix);if(e)return e;
+ uint32_t type=class14_read_word(prefix);if((type&0xffffu)!=14)return EINVAL;
+ struct ssx3_grid_object *object=ssx3_grid_replay_object(s->world,s->object_pool,class14_read_word(prefix+8));
+ if(!object||!object->model)return ENODATA;if(object->retired||(object->actor&&object->actor->object==object))return EBUSY;
+ const struct ssx3_patch_model *model=&object->model->model;
+ if(model->part_count<0||(size_t)model->part_count>model->part_capacity||(!model->parts&&model->part_count))return EINVAL;
+ struct ssx3_grid_class14_actor *a=calloc(1,sizeof *a);if(!a)return ENOMEM;
+ a->lifetime.references=1;a->lifetime.destroy=destroy;a->lifetime.owner=a;a->scene=s->scene;a->process=s->process;a->render=s->render;
+ e=ssx3_wscript_actor_acquire(s->script);if(e){free(a);return e;}a->script=s->script;
+ if(!ssx3_grid_object_query_retain(object)){ssx3_wscript_actor_release(a->script);free(a);return EBUSY;}a->object=object;
+ e=ssx3_grid_actor_process_restore(s->actors,&a->actor,bucket,14,class14_read_word(prefix+4));if(e){ssx3_scene_spatial_lifetime_release(&a->lifetime);return e;}
+ a->actor.lifetime=&a->lifetime;a->actor.kind=SSX3_GRID_ACTOR_CLASS14;a->actor.class14=a;a->actor.object=object;a->actor.bound=1;
+ a->actor.source_flags=(unsigned short)(type>>16);class14_read_scalar(&a->countdown,prefix+16);class14_read_scalar(&a->actor.draw_blend,prefix+20);a->source_suppress_draw=prefix[24];
+ object->actor=&a->actor;uint32_t flags=class14_read_word(prefix+12),old=object->draw.lighting_subject.flags;
+ object->draw.lighting_subject.flags=old^((flags^old)&0xfcffu);object->spatial.kind=object->draw.lighting_subject.flags;*out=a;
+ stage->attached=prefix[25];
+ if(stage->attached){e=ssx3_grid_replay_attachments_restore_begin(&a->attachments,&a->pending_controller,&a->actor,object,s,f,&stage->attachments);if(e)return e;}
+ return 0;
+}
+static int class14_replay_finish(struct ssx3_grid_class14_actor *a,const struct ssx3_grid_script_actor_services *s,struct ssx3_replay_frame *f,struct ssx3_grid_replay_actor_stage *stage)
+{
+ unsigned char motion[72],has_bounds;int e;struct ssx3_grid_object *object=a->object;
+ const struct ssx3_patch_model *model=&object->model->model;
+ if(stage->attached){e=ssx3_grid_replay_attachments_restore_finish(a->attachments,a->object,s,f,&stage->attachments);if(e)return e;}
+ a->actor.source_flags|=1u;
+ e=ssx3_replay_frame_read(f,&has_bounds,1);if(e)return e;
+ if(has_bounds){a->bounds=object->box;a->bounds.minimum[3]=a->bounds.maximum[3]=1.0f;a->extent=ssx3_grid_object_extent(object);a->has_bounds=1;}
+ e=ssx3_replay_frame_read(f,motion,sizeof motion);if(e)return e;
+ struct ssx3_grid_class14_motion *m=&a->motion;
+ void *fields[18]={&m->stiffness_28,&m->damping_2c,&m->force_scale_30,&m->angular_stiffness_34,&m->angular_damping_38,&m->torque_scale_3c,
+  &m->force_40,&m->velocity_44,&m->rest_48,&m->position_4c,&m->angle_50,NULL,&m->velocity_58,&m->torque_5c,&m->angle_60,NULL,&m->velocity_68,&m->torque_6c};
+ for(unsigned i=0;i<18;i++)if(fields[i])class14_read_scalar(fields[i],motion+4*i);
+ a->part_count=(size_t)model->part_count;
+ if(a->part_count){if(a->part_count>SIZE_MAX/sizeof *a->parts)return EOVERFLOW;a->parts=calloc(a->part_count,sizeof *a->parts);if(!a->parts)return ENOMEM;}
+ a->actor.source_flags|=1u;return 0;
+}
+int ssx3_grid_class14_replay_restore_begin(struct ssx3_grid_class14_actor **out,const struct ssx3_grid_script_actor_services *s,unsigned bucket,struct ssx3_replay_frame *f,struct ssx3_grid_replay_actor_stage *stage)
+{
+ if(!stage)return EINVAL;if(stage->stage)return stage->error?stage->error:EBUSY;stage->stage=1;
+ int e=class14_replay_begin(out,s,bucket,f,stage);if(e)return stage->error=e;stage->stage=2;return 0;
+}
+int ssx3_grid_class14_replay_restore_finish(struct ssx3_grid_class14_actor *a,const struct ssx3_grid_script_actor_services *s,struct ssx3_replay_frame *f,struct ssx3_grid_replay_actor_stage *stage)
+{
+ if(!a||!a->object||!a->object->model||!s||!f||!stage)return EINVAL;if(stage->error)return stage->error;if(stage->stage!=2)return EINVAL;stage->stage=3;
+ int e=class14_replay_finish(a,s,f,stage);if(e)return stage->error=e;stage->stage=4;return 0;
+}
+int ssx3_grid_class14_replay_restore(struct ssx3_grid_class14_actor **out,const struct ssx3_grid_script_actor_services *s,unsigned bucket,struct ssx3_replay_frame *f)
+{
+ struct ssx3_grid_replay_actor_stage stage={0};int e=ssx3_grid_class14_replay_restore_begin(out,s,bucket,f,&stage);if(e)return e;
+ return ssx3_grid_class14_replay_restore_finish(*out,s,f,&stage);
 }

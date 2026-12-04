@@ -1,4 +1,5 @@
 #include "native_gameplay_challenge_ui.h"
+#include "native_sound_cancel_outcome.h"
 #include "native_gameplay_screen9.h"
 #include "native_gameplay_owner.h"
 #include "native_gameplay_actor_registry.h"
@@ -20,6 +21,7 @@
 #include "native_ui_context_registration.h"
 #include "native_ui_engine.h"
 #include "native_ui_input.h"
+#include "native_ui_menu.h"
 #include "native_ui_update.h"
 #include "native_fe_ui_context.h"
 #include "native_ui_graph.h"
@@ -39,6 +41,8 @@ struct challenge_screen {
  struct ssx3_ui_context base;struct ssx3_ui_context_owner allocation;
  struct ssx3_native_gameplay_state *game;struct ssx3_ui_screen *screen;
  int32_t id;unsigned viewport_resume,hud_inhibited,screen_stage,stack_owned,stack_kind,kind,action_stage;int action_error;uint32_t action;
+ struct ssx3_ui_menu *pending_menu;struct ssx3_ui_object *pending_item,*pending_selected;
+ unsigned pending_action;unsigned char pending_index,pending_window;
 };
 static const struct ssx3_ui_context_ops challenge_ops;
 static const struct ssx3_ui_context_ops failure_ops;
@@ -51,7 +55,7 @@ static int challenge_destroy(struct ssx3_ui_context_owner *owner,struct ssx3_ui_
 {
  struct challenge_screen *s=(void *)((char *)owner - offsetof(struct challenge_screen,allocation));
  if(&s->base!=base)return 0;ssx3_ui_context_close(base);
- if(ssx3_native_gameplay_viewport_release_child(s->game))return 0;free(s);return 1;
+ int e=ssx3_native_gameplay_viewport_release_child(s->game);if(e){struct ssx3_wscript_process *p=challenge_script(s->game);if(p&&!p->challenge_ui_abort_cleanup_error)p->challenge_ui_abort_cleanup_error=e;return 0;}free(s);return 1;
 }
 static int challenge_hud(struct challenge_screen *s,uint32_t action,int *error)
 {
@@ -120,6 +124,11 @@ static int challenge_close_screens(struct ssx3_ui_context *base,int *error)
  if(s->viewport_resume){int e=ssx3_native_gameplay_viewport_enable(s->game);if(e){*error=e;return 0;}s->viewport_resume=0;}
  if(s->hud_inhibited){if(!challenge_hud(s,4,error))return 0;s->hud_inhibited=0;}
  int e=challenge_release_stack(s);if(e){*error=e;return 0;}
+ if(s->pending_menu){
+  if(ssx3_native_gameplay_course_input_operation_active(s->game)){*error=EBUSY;return 0;}
+  s->pending_menu=NULL;s->pending_item=s->pending_selected=NULL;base->input_pending=0;
+  if(base->engine->pending_primary==base)base->engine->pending_primary=NULL;
+ }
  ssx3_ui_context_close_screens(base);s->screen=NULL;s->screen_stage=0;return 1;
 }
 static int challenge_query(struct ssx3_ui_context *b,struct ssx3_ui_object *item,uint32_t code,uint32_t index,uint32_t *answer,int *error)
@@ -157,7 +166,7 @@ static int challenge_notify(struct ssx3_ui_context *base,struct ssx3_ui_object *
    g->process->frontend->audio->owner->challenge_music_flag=1;
   }s->action_stage=0;}
  return 1;
-failed:s->action_error=e;*error=e;return 0;
+failed:if(e!=EBUSY||!ssx3_native_gameplay_course_input_operation_pending(g))s->action_error=e;*error=e;return 0;
 }
 static int challenge_command(struct ssx3_ui_context *b,struct ssx3_ui_screen *s,uint32_t c)
 {(void)b;(void)s;(void)c;return 0;}
@@ -243,15 +252,40 @@ static int failure_notify(struct ssx3_ui_context *base,struct ssx3_ui_object *it
    if(action&&ssx3_ui_event_enqueue(&s->screen->events,action->number,1)!=SSX3_UI_ACTION_OK){s->action_error=ENOMEM;*error=ENOMEM;return 0;}}
   s->action=retry?0:1;if(retry)p->mission_selector=s->id;s->action_stage=1;}
  else if(s->action!=(retry?0u:1u)){*error=EBUSY;return 0;}
- int e=failure_action(s,retry);if(e){s->action_error=e;*error=e;return 0;}return 1;
+ int e=failure_action(s,retry);if(e){if(e!=EBUSY||!ssx3_native_gameplay_course_input_operation_pending(s->game))s->action_error=e;*error=e;return 0;}return 1;
+}
+static int challenge_defer_menu(struct ssx3_ui_context *base,struct ssx3_ui_menu *menu,struct ssx3_ui_object *item,unsigned action,int *error)
+{
+ struct challenge_screen *s=(void *)base;
+ if(action>1||s->action_stage!=1||s->action_error||base->input_pending||s->pending_menu||!menu||!menu->selected||!item||
+    !ssx3_native_gameplay_course_input_operation_pending(s->game))return 0;
+ s->pending_menu=menu;s->pending_item=item;s->pending_selected=menu->selected;s->pending_action=action;
+ s->pending_index=menu->selected_index;s->pending_window=menu->window_start;base->input_pending=1;*error=0;return 1;
+}
+static int challenge_resume_menu(struct ssx3_ui_context *base,int *complete,int *error)
+{
+ struct challenge_screen *s=(void *)base;*complete=0;*error=0;
+ if(!s->pending_menu){*error=EINVAL;return 0;}
+ struct ssx3_ui_menu *menu=s->pending_menu;
+ if(menu->selected!=s->pending_selected||menu->selected_index!=s->pending_index||menu->window_start!=s->pending_window||s->pending_index<s->pending_window){*error=EBUSY;return 0;}
+ struct ssx3_ui_object *item=menu->group.first;
+ for(unsigned n=s->pending_index-s->pending_window;n&&item;n--)item=item->next;
+ if(item!=s->pending_item){*error=EBUSY;return 0;}
+ if(!ssx3_ui_menu_action(menu,s->pending_action,error)){
+  if(*error==EBUSY&&s->action_stage==1&&!s->action_error&&ssx3_native_gameplay_course_input_operation_pending(s->game)){*error=0;return 1;}
+  return 0;
+ }
+ s->pending_menu=NULL;s->pending_item=s->pending_selected=NULL;*complete=1;return 1;
 }
 static const struct ssx3_ui_context_ops failure_ops={.pause_allowed=ssx3_gameplay_context_pause_allowed,.activate=failure_activate,.transition=failure_transition,
  .apply_activation=challenge_apply,.poll_deactivation=challenge_poll,.deactivate=challenge_deactivate,
  .close_screens=challenge_close_screens,.update_input=ssx3_native_ui_input_fe_update,
+ .defer_menu_action=challenge_defer_menu,.resume_menu_action=challenge_resume_menu,
  .menu_query=challenge_query,.menu_notify=failure_notify,.configure_node=failure_configure,.handle_command=challenge_command,.draw=ssx3_fe_ui_context_draw_screens};
 static const struct ssx3_ui_context_ops challenge_ops={.pause_allowed=ssx3_gameplay_context_pause_allowed,.activate=challenge_activate,.transition=challenge_transition,
  .apply_activation=challenge_apply,.poll_deactivation=challenge_poll,.deactivate=challenge_deactivate,
  .close_screens=challenge_close_screens,.update_input=ssx3_native_ui_input_fe_update,
+ .defer_menu_action=challenge_defer_menu,.resume_menu_action=challenge_resume_menu,
  .menu_query=challenge_query,.menu_notify=challenge_notify,.handle_command=challenge_command,.draw=ssx3_fe_ui_context_draw_screens};
 /* CBE60's actual queued request8 selects C4BE0(29), whose constructor
  * BD7B0 consumes the first message. The real UI actor later opens the LUI. */
@@ -259,7 +293,7 @@ int ssx3_gameplay_challenge_ui_tick(struct ssx3_native_gameplay_state *g)
 {
  if(!g||!g->process||!g->ui||!g->players)return EINVAL;
  if(!g->process->callbacks||!ssx3_process_callbacks_is_actor(g->process->callbacks))return EPERM;
- struct ssx3_wscript_process *p=challenge_script(g);if(!p)return ENODATA;if(p->challenge_ui_error)return p->challenge_ui_error;
+ struct ssx3_wscript_process *p=challenge_script(g);if(!p)return ENODATA;if(p->challenge_ui_abort_active)return EBUSY;if(p->challenge_ui_error)return p->challenge_ui_error;
  if(!g->process->frontend||!g->process->frontend->audio||!g->process->frontend->audio->owner)return ENODATA;
  struct ssx3_native_sound_context *sound=g->process->frontend->audio->owner;
  if(p->challenge_ui_stage==1){
@@ -311,24 +345,54 @@ int ssx3_gameplay_challenge_ui_is_context(const struct ssx3_ui_context *c)
 
 /* Retire a retained prompt after a failed CBE60 continuation, joining the
  * actual UI child before releasing its original viewport and stack owners. */
+static int challenge_ui_abort_wait(struct ssx3_wscript_process *p,struct ssx3_sound_cancel_outcome *out,int error,int cleanup)
+{
+ if(cleanup&&error!=EBUSY&&error!=EAGAIN&&error&&!p->challenge_ui_abort_cleanup_error)p->challenge_ui_abort_cleanup_error=error;
+ out->operation_error=p->challenge_ui_abort_operation_error;out->cleanup_error=p->challenge_ui_abort_cleanup_error;
+ return error?error:EBUSY;
+}
+int ssx3_gameplay_challenge_ui_abort_continue(struct ssx3_native_gameplay_state *g,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};
+ if(!g||!g->ui||!g->process||!g->process->callbacks)return EINVAL;
+ if(!ssx3_process_callbacks_is_actor(g->process->callbacks))return EPERM;
+ struct ssx3_wscript_process *p=challenge_script(g);if(!p)return ENODATA;
+ if(!p->challenge_ui_abort_active&&!p->challenge_ui_error&&!p->challenge_ui_stage){int found=0;
+  for(struct ssx3_ui_context *c=g->ui->first_primary_context;c;c=c->next)if(ssx3_gameplay_challenge_ui_is_context(c)){found=1;break;}
+  if(!found){out->completed=1;return 0;}}
+ if(ssx3_native_gameplay_course_input_operation_active(g)){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_native_gameplay_course_input_abort_continue(g,&child);
+  if(!p->challenge_ui_abort_operation_error)p->challenge_ui_abort_operation_error=child.operation_error;
+  if(!p->challenge_ui_abort_cleanup_error)p->challenge_ui_abort_cleanup_error=child.cleanup_error;
+  if(!child.completed)return challenge_ui_abort_wait(p,out,e,0);}
+ p->challenge_ui_abort_active=1;
+ if(p->challenge_ui_error&&!p->challenge_ui_abort_operation_error)p->challenge_ui_abort_operation_error=p->challenge_ui_error;
+ if(p->frame_transition_stage||p->mission_frame.active||p->vm_continuation)return challenge_ui_abort_wait(p,out,EBUSY,0);
+ if(p->challenge_ui_stage==1){
+  if(!g->process->frontend||!g->process->frontend->audio||!g->process->frontend->audio->owner)return challenge_ui_abort_wait(p,out,ENODATA,1);
+  struct ssx3_sound_cancel_outcome child={0};int e=ssx3_sound_challenge_prompt_abort_continue(g->process->frontend->audio->owner,p,&child);
+  if(child.operation_error&&!p->challenge_ui_abort_operation_error)p->challenge_ui_abort_operation_error=child.operation_error;
+  if(child.cleanup_error&&!p->challenge_ui_abort_cleanup_error)p->challenge_ui_abort_cleanup_error=child.cleanup_error;
+  if(!child.completed)return challenge_ui_abort_wait(p,out,e,0);
+ }
+ if(p->challenge_failure.stage){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_wscript_challenge_failure_abort_continue(p,&child);
+  if(child.operation_error&&!p->challenge_ui_abort_operation_error)p->challenge_ui_abort_operation_error=child.operation_error;
+  if(child.cleanup_error&&!p->challenge_ui_abort_cleanup_error)p->challenge_ui_abort_cleanup_error=child.cleanup_error;
+  if(!child.completed)return challenge_ui_abort_wait(p,out,e,0);
+ }
+ p->challenge_ui_stage=0;
+ for(;;){struct ssx3_ui_context *c=p->challenge_ui_abort_context;
+  if(!c){c=g->ui->first_primary_context;while(c&&!ssx3_gameplay_challenge_ui_is_context(c))c=c->next;if(!c)break;p->challenge_ui_abort_context=c;}
+  int native=0;if(c->ops&&c->ops->close_screens&&!c->ops->close_screens(c,&native))return challenge_ui_abort_wait(p,out,native,1);
+  if(native&&!p->challenge_ui_abort_cleanup_error)p->challenge_ui_abort_cleanup_error=native;
+  if(!ssx3_ui_context_retire(c))return challenge_ui_abort_wait(p,out,p->challenge_ui_abort_cleanup_error?p->challenge_ui_abort_cleanup_error:EBUSY,0);p->challenge_ui_abort_context=NULL;
+ }
+ if(p->challenge_ui_stack_pending)return challenge_ui_abort_wait(p,out,EBUSY,0);
+ out->completed=1;out->operation_error=p->challenge_ui_abort_operation_error;out->cleanup_error=p->challenge_ui_abort_cleanup_error;
+ p->frame_transition=0;p->frame_transition_subject=-1;p->challenge_ui_error=0;
+ p->challenge_ui_abort_active=0;p->challenge_ui_abort_operation_error=p->challenge_ui_abort_cleanup_error=0;return out->cleanup_error;
+}
 int ssx3_gameplay_challenge_ui_abort(struct ssx3_native_gameplay_state *g)
 {
- if(!g||!g->ui||!g->process)return EINVAL;struct ssx3_wscript_process *p=challenge_script(g);if(!p)return ENODATA;
- if(!p->challenge_ui_error&&!p->challenge_ui_stage){int found=0;for(struct ssx3_ui_context *c=g->ui->first_primary_context;c;c=c->next)
-  if(ssx3_gameplay_challenge_ui_is_context(c)){found=1;break;}if(!found)return EINVAL;}int diagnostic=p->challenge_ui_error;
- if(p->frame_transition_stage||p->mission_frame.active||p->vm_continuation)return EBUSY;
- if(p->challenge_ui_stage==1){
-  if(!g->process->frontend||!g->process->frontend->audio||!g->process->frontend->audio->owner)return ENODATA;
-  int done=0,e=ssx3_sound_challenge_prompt_abort(g->process->frontend->audio->owner,p,&done);
-  if(!done)return e?e:EBUSY;if(e&&!diagnostic)diagnostic=e;
- }
- if(p->challenge_failure.stage){int e=ssx3_wscript_challenge_failure_abort(p);if(p->challenge_failure.stage)return e?e:EBUSY;if(e&&!diagnostic)diagnostic=e;}
- p->challenge_ui_stage=0;
- for(;;){struct ssx3_ui_context *c=g->ui->first_primary_context;
-  while(c&&!ssx3_gameplay_challenge_ui_is_context(c))c=c->next;if(!c)break;
-  int native=0;if(c->ops&&c->ops->close_screens&&!c->ops->close_screens(c,&native))return native?native:EBUSY;
-  if(!ssx3_ui_context_retire(c))return EBUSY;
- }
- if(p->challenge_ui_stack_pending)return EBUSY;
- p->frame_transition=0;p->frame_transition_subject=-1;p->challenge_ui_error=0;return diagnostic;
+ struct ssx3_sound_cancel_outcome result={0};int e=ssx3_gameplay_challenge_ui_abort_continue(g,&result);
+ return result.completed?(result.operation_error?result.operation_error:result.cleanup_error):e;
 }

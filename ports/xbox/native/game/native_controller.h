@@ -9,7 +9,7 @@ struct ssx3_native_controller;
  * 16–19 the axis enum. Action indices are resolved against the copied map at
  * admission; changes to that map require actual owner replacement. */
 struct ssx3_native_control_binding {uint32_t action_id,destination,threshold_q16;int sign;};
-struct ssx3_native_controller_result {ssx3_host_input_code host,rumble,absent_reason;ssx3_host_input_map_code map;int native_error;unsigned sample_count;};
+struct ssx3_native_controller_result {ssx3_host_input_code host,rumble,absent_reason,cleanup;ssx3_host_input_map_code map;int native_error;unsigned sample_count;};
 int ssx3_native_controller_open(struct ssx3_native_controller **,struct ssx3_native_input_owner *,const ssx3_host_input_selection *,const ssx3_host_input_map_config *,const struct ssx3_native_control_binding *,size_t,int allow_shared_actions,int clamp_range,uint32_t refresh_interval_ms,uint32_t actual_rumble_duration_ms,struct ssx3_native_controller_result *);
 /* Called by the actual native device-roster owner, serialized with sampling. */
 /* A source can be created unbound (selection/config/bindings all NULL).

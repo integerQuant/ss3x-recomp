@@ -130,7 +130,7 @@ int ssx3_grid_basic_class3_update(struct ssx3_grid_basic_class3 *a,int *alive)
  if(order==SSX3_NUM_EQUAL||order==SSX3_NUM_GREATER){a->progress=a->upper;
   if(a->stop_at_end)a->finished=1;a->active=0;}
  int e=ssx3_wscript_execute_object_lane5(b->base.script,b->base.object);if(e)return e;
- if(b->base.object->actor!=&b->base.actor){*alive=0;return 0;}
+ if(!b->base.actor.bound||!b->base.object||b->base.object->actor!=&b->base.actor){*alive=0;return 0;}
  b->base.actor.source_flags|=1u;return 0;
 }
 

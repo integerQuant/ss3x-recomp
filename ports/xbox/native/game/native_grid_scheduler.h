@@ -3,7 +3,7 @@
 #include "native_grid_descriptor.h"
 /* Source-owned mutable group state and the decoded descriptor, not a copy of
  * original serialized object layouts. The enclosing actor serializes updates. */
-struct ssx3_grid_group_state {uint32_t state;uint8_t pinned;float priority;
+struct ssx3_grid_group_state {uint32_t state;uint8_t pinned,reload_requested;float priority;
  int32_t last_request,retire_frame;};
 struct ssx3_grid_scheduler {
  struct ssx3_grid_world *world;

@@ -60,15 +60,11 @@ static float local_angle(float x,float scale,float phase)
  v=ssx3_native_pc24_mul_extended(v,0x1.921fb6p+2f);
  return ssx3_native_pc24_store_extended(ssx3_native_pc24_add_memory_extended(v,phase));
 }
-/* 1D8430 consumes the process sine table and live manager strength. It also
- * preserves the Source locked-first-row output cursor when flag2 is set. */
 int ssx3_surface_effect_geometry_animate(const struct ssx3_surface_effect_geometry *g,
  const struct ssx3_surface_effect_configuration *c,const float phase[4],float current,
  float wave,const float sine[640],float out[40][3])
 {
  if(!g||!c||!phase||!sine||!out||(g->rows!=2&&g->rows!=5))return EINVAL;
- /* Source leaves eight output positions unwritten when this flag locks row 0. */
- if(c->flags[2])return ENOTSUP;
  double weight=ssx3_native_pc24_sub_extended(1.0f,c->scalar);
  weight=ssx3_native_pc24_mul_extended(weight,current);
  float w=ssx3_native_pc24_store_extended(ssx3_native_pc24_add_memory_extended(weight,c->scalar));
@@ -107,7 +103,7 @@ int ssx3_surface_effect_geometry_animate(const struct ssx3_surface_effect_geomet
   if(both){if(ssx3_native_original_compare_f32(x,0.5f)==SSX3_NUM_GREATER)factor=ssx3_native_original_sub_f32(1.0f,x);}
   else if(c->flags[1]==1){x=ssx3_native_original_sub_f32(1.0f,x);factor=ssx3_native_original_sub_f32(1.0f,factor);}
   else if(neither)factor=1.0f;
-  if(c->flags[2]&&ssx3_native_original_compare_f32(y,0.0f)==SSX3_NUM_EQUAL){memcpy(out[cursor],g->positions[cursor],sizeof out[cursor]);continue;}
+  if(c->flags[2]&&ssx3_native_original_compare_f32(y,0.0f)==SSX3_NUM_EQUAL){memcpy(out[cursor],g->positions[cursor],sizeof out[cursor]);++cursor;continue;}
   out[cursor][0]=ssx3_native_original_add_f32(offsets[col][0],g->positions[cursor][0]);
   out[cursor][1]=ssx3_native_original_add_f32(g->positions[cursor][1],offsets[col][1]);
   out[cursor][2]=ssx3_native_original_add_f32(offsets[col][2],g->positions[cursor][2]);

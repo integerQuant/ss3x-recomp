@@ -11,12 +11,18 @@ nav:
   - Home: Home.md
   - Port status: Port status.md
   - Architecture: Architecture.md
+  - Component history: Component history.md
+  - Work checklist: Work checklist.md
+  - Port backlog: Port backlog.md
   - Development plan: Development plan.md
   - Systems:
       - Runtime and startup: Runtime and startup.md
       - Riders and world: Riders and world.md
       - Replay: Replay.md
+      - Replay contract: Replay contract.md
+      - Replay actors: Replay actors.md
       - HUD and frontend: HUD and frontend.md
+      - Frontend selection: Frontend selection.md
   - Known behavior: Known behavior.md
   - Evidence: Evidence.md
   - Documentation rules: Documentation rules.md

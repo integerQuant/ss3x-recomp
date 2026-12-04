@@ -3,12 +3,14 @@
 #include "native_world_contact.h"
 #include "native_scene_spatial_query.h"
 #include "native_player_collision.h"
+struct ssx3_grid_collision_actor;
 struct ssx3_player_placement_shape;
 struct ssx3_player_collision_body;
 struct ssx3_world_surface_cache;
 struct ssx3_grid_object;
 struct ssx3_player_world_query {
  struct ssx3_world_placement_hint *placement_hint;
+ struct ssx3_grid_collision_actor *collision_actor;
  const struct ssx3_player_collision_body *body;
  const struct ssx3_player_placement_shape *placement;
  struct ssx3_scene_spatial_box bounds;
@@ -24,6 +26,7 @@ struct ssx3_player_world_query {
  unsigned object_filter;
  size_t count;
 };
+int ssx3_player_world_actor_query_initialize(struct ssx3_player_world_query *,struct ssx3_grid_collision_actor *,struct ssx3_world_surface_cache *,const float[4]);
 int ssx3_world_object_collect(struct ssx3_player_world_query *,struct ssx3_grid_object *);
 int ssx3_player_collision_bounds(const struct ssx3_player_collision_body *,struct ssx3_scene_spatial_box *);
 int ssx3_player_world_query_initialize(struct ssx3_player_world_query *,const struct ssx3_player_collision_body *,struct ssx3_world_surface_cache *,const float[4],const float[4]);

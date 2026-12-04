@@ -30,8 +30,8 @@ static uint32_t process_tick(void *context,uint32_t argument,uint32_t lateness)
 static int process_exit(void *context)
 {
  struct ssx3_sound_device *device=context;
- int error=ssx3_sound_device_shutdown(device);
- if(!error)device->exit_installed=0;
+ struct ssx3_native_strm_retirement out={0};int error=ssx3_sound_device_shutdown_continue(device,&out);
+ if(out.completed)device->exit_installed=0;
  return error;
 }
 
@@ -40,6 +40,8 @@ int ssx3_sound_device_begin(struct ssx3_sound_device *device,struct ssx3_process
  if(!device||!callbacks||!exits||!files||!settings||!ssx3_process_callbacks_is_actor(callbacks))return EINVAL;
  if(device->initialized||device->thread||device->output||device->engine||device->buffers||device->stream_registry||device->effect_graph.graph)return EBUSY;
  if((device->callbacks&&device->callbacks!=callbacks)||(device->exit_callbacks&&device->exit_callbacks!=exits))return EBUSY;
+ if(device->shutdown_started&&!device->shutdown_completed)return EBUSY;
+ device->shutdown_started=device->shutdown_completed=0;device->shutdown_operation_error=device->shutdown_error=0;
  device->callbacks=callbacks;device->exit_callbacks=exits;
  /* 190F00 marks the process request even when registration finds no slot;
   * reuse retains that decision and the existing callback's actual owner. */
@@ -88,15 +90,24 @@ struct ssx3_script_sound_registry *ssx3_sound_device_banks(struct ssx3_sound_dev
 struct ssx3_audio_bank_notifications *ssx3_sound_device_notifications(struct ssx3_sound_device *d)
 {return d&&d->notifications.actor?&d->notifications:NULL;}
 
-int ssx3_sound_device_shutdown(struct ssx3_sound_device *device)
+static int retire_stream_registry(struct ssx3_sound_device *device)
+{
+ if(!device->stream_registry)return 0;struct ssx3_audio_stream_registry *streams=device->stream_registry;
+ struct ssx3_native_file_result result={0};struct ssx3_native_strm_retirement out={0};
+ int error=ssx3_audio_stream_registry_shutdown_continue(streams,&result,&out);
+ if(out.operation_error&&!device->shutdown_operation_error)device->shutdown_operation_error=out.operation_error;
+ if(out.cleanup_error&&!device->shutdown_error)device->shutdown_error=out.cleanup_error;
+ if(!out.completed)return error?error:EBUSY;
+ error=ssx3_audio_stream_registry_close(streams);if(error)return error;free(streams);return 0;
+}
+static int shutdown_step(struct ssx3_sound_device *device)
 {
  if(!device)return EINVAL;
  if(!device->construction_complete){
   /* Native allocation/setup failure before 192550 completed retains every
    * real partial owner. No successful audio service was published. */
   if(device->thread){int error=ssx3_audio_thread_stop(&device->thread,&device->thread_error);if(error)return error;}
-  if(device->stream_registry){struct ssx3_audio_stream_registry *streams=device->stream_registry;
-   int error=ssx3_audio_stream_registry_close(streams);if(error)return error;free(streams);}
+  {int error=retire_stream_registry(device);if(error)return error;}
   if(device->banks.actor){int error=0;device->bank_callback_installed=device->banks.removal_callback_installed;if(!ssx3_script_sound_registry_close(&device->banks,&error))return error?error:EBUSY;device->notifications.actor=NULL;}
   if(device->output){int error=ssx3_audio_output_owner_close(&device->output);if(error)return error;}
   if(device->engine){int error=ssx3_native_audio_engine_close(&device->engine);if(error)return error;}
@@ -111,16 +122,13 @@ int ssx3_sound_device_shutdown(struct ssx3_sound_device *device)
  }
  /* Valid 190A50 listener admission is four slots; the following three
   * source callback words remain empty within that admitted object. */
- if(device->shutdown_phase==0&&device->stream_registry){
-  struct ssx3_audio_stream_registry *streams=device->stream_registry;
-  struct ssx3_native_file_result result={0};
-  int error=ssx3_audio_stream_registry_shutdown(streams,&result);if(error)return error;
-  error=ssx3_audio_stream_registry_close(streams);if(error)return error;
-  free(streams);
- }
+ if(device->shutdown_phase==0){int error=retire_stream_registry(device);if(error)return error;}
  if(device->shutdown_phase==0)device->shutdown_phase=1;
  /* 375A78: actual MIDI owner, before the physical-channel pass. */
- if(device->shutdown_phase==1){if(device->tick_initialized){int error=ssx3_audio_tick_shutdown(&device->tick);if(error)return error;}device->shutdown_phase=2;}
+ if(device->shutdown_phase==1){if(device->tick_initialized){struct ssx3_native_strm_retirement child={0};int error=ssx3_audio_tick_shutdown_continue(&device->tick,&child);
+  if(child.operation_error&&!device->shutdown_operation_error)device->shutdown_operation_error=child.operation_error;
+  if(child.cleanup_error&&!device->shutdown_error)device->shutdown_error=child.cleanup_error;
+  if(!child.completed)return error?error:EBUSY;}device->shutdown_phase=2;}
  if(device->shutdown_phase==2&&device->output){
   struct ssx3_audio_channel_actor *actor=ssx3_audio_output_owner_prepared_actor(device->output);
   struct ssx3_audio_voice_pool *pool=ssx3_audio_output_owner_voice_pool(device->output);
@@ -145,8 +153,10 @@ int ssx3_sound_device_shutdown(struct ssx3_sound_device *device)
   struct ssx3_audio_voice_pool *pool=ssx3_audio_output_owner_voice_pool(device->output);
   while(device->shutdown_bank_slot<device->banks.capacity){
    struct ssx3_audio_bank_remove_result result=ssx3_audio_bank_remove(&device->banks,pool,&device->notifications,(int32_t)device->shutdown_bank_slot);
-   if(result.committed||result.absent||(!result.native_error&&result.game_result<0))++device->shutdown_bank_slot;
-   if(result.native_error)return result.native_error;
+   if(result.committed||result.absent||(!result.native_error&&result.game_result<0)){++device->shutdown_bank_slot;
+    if(result.native_error&&!device->shutdown_error)device->shutdown_error=result.native_error;}
+   else if(result.native_error)return result.native_error;
+   else return EBUSY;
   }
  }
  if(device->shutdown_phase==3)device->shutdown_phase=4;
@@ -167,6 +177,23 @@ int ssx3_sound_device_shutdown(struct ssx3_sound_device *device)
  {int error=ssx3_sound_effect_graph_close(&device->effect_graph,device->engine);if(error)return error;}
  if(device->buffers){int error=ssx3_audio_buffers_close(&device->buffers);if(error)return error;}
  return 0;
+}
+
+int ssx3_sound_device_shutdown_continue(struct ssx3_sound_device *device,struct ssx3_native_strm_retirement *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_native_strm_retirement){0};if(!device)return EINVAL;
+ if(device->shutdown_running)return EBUSY;
+ if(device->shutdown_completed){out->completed=1;return 0;}
+ device->shutdown_running=device->shutdown_started=1;int error=shutdown_step(device);device->shutdown_running=0;
+ if(!device->shutdown_operation_error&&device->thread_error)device->shutdown_operation_error=device->thread_error;
+ out->operation_error=device->shutdown_operation_error;out->cleanup_error=device->shutdown_error;
+ if(error)return error;
+ device->shutdown_completed=1;out->completed=1;device->shutdown_operation_error=device->shutdown_error=0;return out->cleanup_error;
+}
+int ssx3_sound_device_shutdown(struct ssx3_sound_device *device)
+{
+ struct ssx3_native_strm_retirement out={0};int error=ssx3_sound_device_shutdown_continue(device,&out);
+ return out.completed&&out.operation_error?out.operation_error:error;
 }
 
 int ssx3_sound_device_dispose(struct ssx3_sound_device *device)

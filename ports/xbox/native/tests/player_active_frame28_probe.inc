@@ -50,6 +50,7 @@ static int active28_patch_seed(struct player_speech_fixture *f,struct ssx3_playe
    e=ssx3_player_placement_shape_init(&shape,start,end,0.5f,2);if(e)break;
    struct ssx3_scene_spatial_box box;memcpy(box.minimum,shape.minimum,16);memcpy(box.maximum,shape.maximum,16);
    e=ssx3_player_nearby_refresh(&nearby,&box);if(e)break;
+   e=ssx3_player_nearby_begin(&nearby,f->game.dynamic_objects,&box,&(int){0});if(e)break;
    int selected=0;++queries;
    e=ssx3_player_nearby_select_placement(&nearby,&shape,f->reset.world,NULL,seed,&selected);if(e)break;
    if(selected&&seed->patch&&seed->distance>0.0f&&isfinite(seed->distance)&&
@@ -98,6 +99,7 @@ static int active28_hit_placement(struct player_speech_fixture *f,struct ssx3_pl
   e=ssx3_player_script_refresh_bounds(script);if(e)return e;
   struct ssx3_scene_spatial_box box;memcpy(box.minimum,p->motion.pose_460,16);memcpy(box.maximum,p->motion.pose_470,16);
   e=ssx3_player_nearby_refresh(&p->nearby,&box);if(e)return e;
+  e=ssx3_player_nearby_begin(&p->nearby,f->game.dynamic_objects,&box,&(int){0});if(e)return e;
   origin=p->effect_flag_aac?scene->bone_transforms[bone]:p->motion.position;
   double off=ssx3_native_pc24_mul_pair_extended(scene->scale[0],p->channels[SSX3_PLAYER_BEND_260].current);
   float side=ssx3_native_pc24_store_extended(ssx3_native_pc24_mul_extended(off,45.0f));
@@ -110,7 +112,7 @@ static int active28_hit_placement(struct player_speech_fixture *f,struct ssx3_pl
   found=0;e=ssx3_player_nearby_select_placement(&p->nearby,&shape,f->reset.world,NULL,expected,&found);if(e)return e;
   if(found&&expected->patch&&expected->distance>0.0f&&isfinite(expected->distance)&&
     player_dynamic_finite(expected->point,4)&&player_dynamic_finite(expected->normal,4)&&
-    expected->material>=-1&&expected->material<SSX3_SURFACE_PROPERTY_COUNT)return 0;
+    expected->material>=-1&&expected->material<SSX3_SURFACE_PROPERTY_COUNT)return ssx3_player_nearby_complete(&p->nearby,f->game.dynamic_objects);
  }
  fprintf(stderr,"ACTIVE_FRAME28_PLACEMENT_MISS position=%g/%g/%g seed=%g/%g/%g patches=%d objects=%d\n",
   (double)p->motion.position[0],(double)p->motion.position[1],(double)p->motion.position[2],
@@ -154,6 +156,7 @@ static int active28_warm_trail(struct player_speech_fixture *f,struct ssx3_playe
  ssx3_player_update_bounds(&p->motion,p->bounds_center,p->transform,p->transform+4,p->transform+8,NULL);
  struct ssx3_scene_spatial_box box;memcpy(box.minimum,p->motion.pose_460,16);memcpy(box.maximum,p->motion.pose_470,16);
  e=ssx3_player_nearby_refresh(&p->nearby,&box);if(e)return e;
+ e=ssx3_player_nearby_begin(&p->nearby,f->game.dynamic_objects,&box,&(int){0});if(e)return e;
  float tangent[4]={-ground.normal[1],ground.normal[0],0,0};
  float length=sqrtf(tangent[0]*tangent[0]+tangent[1]*tangent[1]);
  if(!(length>0.001f)){tangent[0]=0;tangent[1]=-ground.normal[2];tangent[2]=ground.normal[1];length=sqrtf(tangent[1]*tangent[1]+tangent[2]*tangent[2]);}
@@ -194,6 +197,7 @@ static int active28_miss_placement(struct player_speech_fixture *f,struct ssx3_p
   e=ssx3_player_script_refresh_bounds(script);if(e)return e;
   struct ssx3_scene_spatial_box box;memcpy(box.minimum,p->motion.pose_460,16);memcpy(box.maximum,p->motion.pose_470,16);
   e=ssx3_player_nearby_refresh(&p->nearby,&box);if(e)return e;
+  e=ssx3_player_nearby_begin(&p->nearby,f->game.dynamic_objects,&box,&(int){0});if(e)return e;
   const float *origin=p->effect_flag_aac?scene->bone_transforms[bone]:p->motion.position;
   double off=ssx3_native_pc24_mul_pair_extended(scene->scale[0],p->channels[SSX3_PLAYER_BEND_260].current);
   float side=ssx3_native_pc24_store_extended(ssx3_native_pc24_mul_extended(off,45.0f));
@@ -204,7 +208,7 @@ static int active28_miss_placement(struct player_speech_fixture *f,struct ssx3_p
   struct ssx3_player_placement_shape shape;
   e=ssx3_player_placement_shape_init(&shape,start,end,0.5f,2);if(e)return e;
   found=0;e=ssx3_player_nearby_select_placement(&p->nearby,&shape,f->reset.world,NULL,&contact,&found);if(e)return e;
-  if(!found){fprintf(stderr,"ACTIVE_FRAME28_MISS_PRECONDITION attempt=%u patches=%d objects=%d\n",attempt,p->nearby.patch_count,p->nearby.object_count);return 0;}
+  if(!found){fprintf(stderr,"ACTIVE_FRAME28_MISS_PRECONDITION attempt=%u patches=%d objects=%d\n",attempt,p->nearby.patch_count,p->nearby.object_count);return ssx3_player_nearby_complete(&p->nearby,f->game.dynamic_objects);}
  }
  fprintf(stderr,"ACTIVE_FRAME28_MISS_PLACEMENT_FAILED patches=%d objects=%d last_distance=%g\n",p->nearby.patch_count,p->nearby.object_count,(double)contact.distance);
  return ENODATA;
@@ -436,6 +440,7 @@ static int player_active_frame28_probe(struct player_speech_fixture *f)
   if(unpublish_ok)ssx3_native_owned_archive_release(&archive);
  }
  if((file.file||file.bytes)&&!ssx3_ui_file_close(&file,f->sound->files,*f->game.process->frontend->file_priority)&&!error)error=EIO;
+ if(!m->frame.active&&p->nearby.functional_active){int e=ssx3_player_nearby_complete(&p->nearby,f->game.dynamic_objects);if(!error)error=e;}
  if(error)fprintf(stderr,"ACTIVE_FRAME28_FAILURE stage=%s error=%d active=%u mode=%d/%d Manager=%u/%u\n",stage,error,p?p->effect_owner_active:0,p?p->physics.mode:-1,p?p->physics.submode:-1,m?m->frame.stage:0,m?m->frame.index:0);
  return error;
 }

@@ -34,7 +34,7 @@ int ssx3_native_replay_input_capture_finish(struct ssx3_native_replay_input *r,c
   if(current->sample_count)ssx3_native_input_convert(&batch->state[i],r->calibration,&r->rows[row][i].controls);
   row=atomic_load_explicit(&r->write_row,memory_order_relaxed);
   atomic_store_explicit(&r->rows[row][i].count,current->sample_count,memory_order_relaxed);
-  if(!failed&&((current->host!=SSX3_HOST_INPUT_OK&&current->host!=SSX3_HOST_INPUT_UNFOCUSED)||current->map!=SSX3_MAP_OK||current->native_error)){*result=*current;failed=1;}
+  if(!failed&&((current->host!=SSX3_HOST_INPUT_OK&&current->host!=SSX3_HOST_INPUT_UNFOCUSED)||current->map!=SSX3_MAP_OK||current->native_error||current->cleanup!=SSX3_HOST_INPUT_OK)){*result=*current;failed=1;}
   else if(!failed&&result->rumble==SSX3_HOST_INPUT_OK&&current->rumble!=SSX3_HOST_INPUT_OK)*result=*current;
  }
  uint32_t row=atomic_load_explicit(&r->write_row,memory_order_relaxed);
@@ -50,7 +50,7 @@ int ssx3_native_replay_input_capture(struct ssx3_native_replay_input *r,struct s
   if(!ssx3_native_controller_sample(r->controllers[i],r->calibration,destination,&current)){*result=current;return 0;}
   row=atomic_load_explicit(&r->write_row,memory_order_relaxed);
   atomic_store_explicit(&r->rows[row][i].count,current.sample_count,memory_order_relaxed);
-  if(!failed&&((current.host!=SSX3_HOST_INPUT_OK&&current.host!=SSX3_HOST_INPUT_UNFOCUSED)||current.map!=SSX3_MAP_OK||current.native_error)){*result=current;failed=1;}
+  if(!failed&&((current.host!=SSX3_HOST_INPUT_OK&&current.host!=SSX3_HOST_INPUT_UNFOCUSED)||current.map!=SSX3_MAP_OK||current.native_error||current.cleanup!=SSX3_HOST_INPUT_OK)){*result=current;failed=1;}
   else if(!failed&&result->rumble==SSX3_HOST_INPUT_OK&&current.rumble!=SSX3_HOST_INPUT_OK)*result=current;
  }
  uint32_t row=atomic_load_explicit(&r->write_row,memory_order_relaxed);

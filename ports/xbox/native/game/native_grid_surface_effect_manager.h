@@ -32,6 +32,9 @@ int ssx3_surface_effect_manager_open(struct ssx3_surface_effect_manager **,struc
 int ssx3_surface_effect_manager_close(struct ssx3_surface_effect_manager **);
 int ssx3_surface_effect_has_restored_object(const struct ssx3_surface_effect_manager *,const struct ssx3_grid_object *);
 int ssx3_surface_effect_attach(struct ssx3_surface_effect_manager *,struct ssx3_grid_object *,const struct ssx3_surface_effect_parameters *,int *attached);
+int ssx3_surface_effect_entry_prepare(struct ssx3_surface_effect_manager *,struct ssx3_surface_effect_entry *);
+int ssx3_surface_effect_entry_build_prepared(struct ssx3_surface_effect_manager *,struct ssx3_surface_effect_entry *,const struct ssx3_grid_object *);
+int ssx3_surface_effect_entry_build(struct ssx3_surface_effect_manager *,struct ssx3_surface_effect_entry *,const struct ssx3_grid_object *);
 int ssx3_surface_effect_cancel_partial(struct ssx3_surface_effect_manager *,const struct ssx3_grid_object *);
 int ssx3_surface_effect_manager_update(struct ssx3_surface_effect_manager *);
 struct ssx3_renderer;struct ssx3_patch_source_world;

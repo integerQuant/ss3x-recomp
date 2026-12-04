@@ -28,6 +28,7 @@
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 int ssx3_grid_class4_controller_bounds(struct ssx3_grid_class4_controller *,const struct ssx3_scene_spatial_box **);
 int ssx3_grid_class4_controller_update_pose(struct ssx3_grid_class4_controller *);
 /* 1DC1F0/260 and 1DC210/230: real +4 then +8 owners. 1C0460
@@ -70,7 +71,7 @@ int ssx3_grid_actor_draw_common(struct ssx3_grid_actor *a,struct ssx3_renderer *
    for(size_t i=1;i<c->object_count;i++){
     if(!c->records)return ENODATA;
     int visible=ssx3_native_box_visibility(c->records[i].box.minimum,c->records[i].box.maximum,projection);if(visible==1)continue;
-    if(!c->objects||!c->objects[i]||!c->objects[i]->model||(c->part_count&&!c->part_matrices)||c->part_count>24)return ENODATA;
+    if(!c->objects||!c->objects[i]||!c->objects[i]->model||(c->part_count&&!c->part_matrices))return ENODATA;
     size_t source_parts=o->model->model.part_count>0?(size_t)o->model->model.part_count:0;
     if(c->part_count!=source_parts)return ENODATA;
     const float *clone_root=c->objects[i]->draw.lighting_subject.transform;
@@ -85,9 +86,9 @@ int ssx3_grid_actor_draw_common(struct ssx3_grid_actor *a,struct ssx3_renderer *
     if(!ssx3_renderer_submit_patch_model(r,world,&q))return EIO;
    }
    if(c->enabled){e=ssx3_grid_controller_draw_path(c,r);if(e){fprintf(stderr,"ACTOR_COMMON_FAILURE line=%d class=%u id=%u error=%d key=%08x object_flags=%08x attached=%d controller=%d particles=%d native=%d\n",__LINE__,a->source_class,a->source_id,e,o->key,o->draw.lighting_subject.flags,attached!=NULL,attached&&attached->controller?(int)attached->controller->kind:-1,attached&&attached->particles!=NULL,r->native_error);return e;}}
-  }else if(c&&c->kind!=SSX3_GRID_CLASS4_CONTROLLER_FIXED&&c->kind!=SSX3_GRID_CLASS4_CONTROLLER_FOLLOW&&c->kind!=SSX3_GRID_CLASS4_CONTROLLER_PATH1&&c->kind!=SSX3_GRID_CLASS4_CONTROLLER_CUSTOM&&c->kind!=SSX3_GRID_CLASS4_CONTROLLER_SNAPSHOT)return ENOTSUP;
+  }else if(c&&c->kind!=SSX3_GRID_CLASS4_CONTROLLER_FIXED&&c->kind!=SSX3_GRID_CLASS4_CONTROLLER_FOLLOW&&c->kind!=SSX3_GRID_CLASS4_CONTROLLER_PATH1&&c->kind!=SSX3_GRID_CLASS4_CONTROLLER_CUSTOM&&c->kind!=SSX3_GRID_CLASS4_CONTROLLER_SNAPSHOT&&c->kind!=SSX3_GRID_CLASS4_CONTROLLER_ROLLER)return ENOTSUP;
  }
- if(!(o->draw.lighting_subject.flags&4u)||(common&&common->source_suppress_draw)||(animated&&animated->source_suppress_draw))return 0;
+ if(!(o->draw.lighting_subject.flags&4u)||(common&&common->source_suppress_draw)||(animated&&animated->source_suppress_draw)||(rigid&&rigid->source_suppress_draw))return 0;
  if(!render||!r->owner||r->owner->world!=render||!r->camera_matrix)return ENODATA;
  memcpy(projection,r->first_transform,sizeof projection);ssx3_native_matrix_multiply(projection,r->camera_matrix);
  const struct ssx3_scene_spatial_box *box=NULL;int dynamic=0,e=0;
@@ -97,14 +98,15 @@ int ssx3_grid_actor_draw_common(struct ssx3_grid_actor *a,struct ssx3_renderer *
  int visible=ssx3_native_box_visibility(box->minimum,box->maximum,projection);if(visible==1)return 0;
  if(!dynamic){int blocked;if(!process->gameplay->occlusion)return ENODATA;e=ssx3_grid_occlusion_test(process->gameplay->occlusion,o->center_radius,&blocked);if(e){fprintf(stderr,"ACTOR_COMMON_FAILURE line=%d class=%u id=%u error=%d key=%08x object_flags=%08x attached=%d controller=%d particles=%d native=%d\n",__LINE__,a->source_class,a->source_id,e,o->key,o->draw.lighting_subject.flags,attached!=NULL,attached&&attached->controller?(int)attached->controller->kind:-1,attached&&attached->particles!=NULL,r->native_error);return e;}if(blocked)return 0;}
  if(!o->model)return ENODATA;
- float parts[24][16];const float (*part_matrices)[16]=NULL;size_t count=0;const float *root=NULL;
- if(animated||rigid){count=animated?animated->part_count:rigid->part_count;if(count>24)return ENOTSUP;
-  for(size_t i=0;i<count;i++){e=animated?ssx3_grid_class4_part_transform(animated,(int32_t)i,parts[i]):ssx3_grid_class14_part_transform(rigid,(int32_t)i,parts[i]);if(e){fprintf(stderr,"ACTOR_COMMON_FAILURE line=%d class=%u id=%u error=%d key=%08x object_flags=%08x attached=%d controller=%d particles=%d native=%d\n",__LINE__,a->source_class,a->source_id,e,o->key,o->draw.lighting_subject.flags,attached!=NULL,attached&&attached->controller?(int)attached->controller->kind:-1,attached&&attached->particles!=NULL,r->native_error);return e;}}
+ float (*parts)[16]=NULL;const float (*part_matrices)[16]=NULL;size_t count=0;const float *root=NULL;
+ if(animated||rigid){count=animated?animated->part_count:rigid->part_count;if(count>SIZE_MAX/sizeof *parts)return EOVERFLOW;
+  if(count){parts=malloc(count*sizeof *parts);if(!parts)return ENOMEM;}
+  for(size_t i=0;i<count;i++){e=animated?ssx3_grid_class4_part_transform(animated,(int32_t)i,parts[i]):ssx3_grid_class14_part_transform(rigid,(int32_t)i,parts[i]);if(e){fprintf(stderr,"ACTOR_COMMON_FAILURE line=%d class=%u id=%u error=%d key=%08x object_flags=%08x attached=%d controller=%d particles=%d native=%d\n",__LINE__,a->source_class,a->source_id,e,o->key,o->draw.lighting_subject.flags,attached!=NULL,attached&&attached->controller?(int)attached->controller->kind:-1,attached&&attached->particles!=NULL,r->native_error);free(parts);return e;}}
   root=render->identity_matrix;part_matrices=(const float (*)[16])parts;
- }else {e=ssx3_grid_class0_root(common,&root);if(e){fprintf(stderr,"ACTOR_COMMON_FAILURE line=%d class=%u id=%u error=%d key=%08x object_flags=%08x attached=%d controller=%d particles=%d native=%d\n",__LINE__,a->source_class,a->source_id,e,o->key,o->draw.lighting_subject.flags,attached!=NULL,attached&&attached->controller?(int)attached->controller->kind:-1,attached&&attached->particles!=NULL,r->native_error);return e;}}
+ }else {e=ssx3_grid_class0_root(common,&root);if(e){fprintf(stderr,"ACTOR_COMMON_FAILURE line=%d class=%u id=%u error=%d key=%08x object_flags=%08x attached=%d controller=%d particles=%d native=%d\n",__LINE__,a->source_class,a->source_id,e,o->key,o->draw.lighting_subject.flags,attached!=NULL,attached&&attached->controller?(int)attached->controller->kind:-1,attached&&attached->particles!=NULL,r->native_error);free(parts);return e;}}
  struct ssx3_patch_model_request q={.object=&o->draw,.bindings=o->model->bindings,.binding_count=o->model->binding_count,.transform=root,.blend=a->draw_blend,.part_transforms=part_matrices,.part_transform_count=count,.flags=visible?0x420u:0x400u};
- float uv[16];e=attachment_draw_inputs(attached,&q,uv);if(e){fprintf(stderr,"ACTOR_COMMON_FAILURE line=%d class=%u id=%u error=%d key=%08x object_flags=%08x attached=%d controller=%d particles=%d native=%d\n",__LINE__,a->source_class,a->source_id,e,o->key,o->draw.lighting_subject.flags,attached!=NULL,attached&&attached->controller?(int)attached->controller->kind:-1,attached&&attached->particles!=NULL,r->native_error);return e;}
- return ssx3_renderer_submit_patch_model(r,world,&q)?0:EIO;
+ float uv[16];e=attachment_draw_inputs(attached,&q,uv);if(e){fprintf(stderr,"ACTOR_COMMON_FAILURE line=%d class=%u id=%u error=%d key=%08x object_flags=%08x attached=%d controller=%d particles=%d native=%d\n",__LINE__,a->source_class,a->source_id,e,o->key,o->draw.lighting_subject.flags,attached!=NULL,attached&&attached->controller?(int)attached->controller->kind:-1,attached&&attached->particles!=NULL,r->native_error);free(parts);return e;}
+ int result=ssx3_renderer_submit_patch_model(r,world,&q)?0:EIO;free(parts);return result;
 }
 
 /* 1E2280: +78 is the drawable and 1C2370 reads the first material

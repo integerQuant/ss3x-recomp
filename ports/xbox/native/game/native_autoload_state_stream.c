@@ -13,6 +13,7 @@ static int consume_range(void *context,size_t offset,const void *bytes,size_t le
     bytes!=stream->bytes+offset||length>0x80000u-offset)return EINVAL;
  stream->last_range=length;stream->range_ready=1;
  stream->delivered+=length;
+ int delivery=ssx3_game_services_state_buffer_delivered(stream->process->services,stream->delivered);if(delivery){stream->callback_error=delivery;return delivery;}
  if(!stream->committed&&stream->delivered>=SSX3_GAME_SAVE_STATE_BYTES){
   int accepted=0,error=0;
   if(!ssx3_game_services_restore_state(stream->process->services,
@@ -81,29 +82,51 @@ int ssx3_autoload_state_stream_poll(struct ssx3_autoload_state_stream *stream,in
  }
  if(*done)stream->complete=1;return 1;
 }
+static int stream_retire_wait(struct ssx3_autoload_state_stream *stream,struct ssx3_native_save_retirement *out,int error,int cleanup)
+{
+ if(cleanup&&error!=EBUSY&&error!=EAGAIN&&error&&!stream->retirement.cleanup_error)stream->retirement.cleanup_error=error;
+ *out=stream->retirement;return error?error:EBUSY;
+}
+int ssx3_autoload_state_stream_retire_continue(struct ssx3_autoload_state_stream *stream,
+ int discard_if_cancelled,struct ssx3_native_save_result *result,struct ssx3_native_save_retirement *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_native_save_retirement){0};
+ if(!stream||!stream->active||!result)return EINVAL;
+ if(stream->callback_error&&!stream->retirement.operation_error)stream->retirement.operation_error=stream->callback_error;
+ if(stream->active==1&&!stream->complete&&!stream->cancel_requested)return stream_retire_wait(stream,out,EBUSY,0);
+ if(stream->active==1){struct ssx3_native_save_retirement child={0};
+  int e=ssx3_native_save_device_retire_continue(stream->device,&stream->retired_result,&child);
+  if(child.operation_error&&!stream->retirement.operation_error)stream->retirement.operation_error=child.operation_error;
+  if(child.cleanup_error&&!stream->retirement.cleanup_error)stream->retirement.cleanup_error=child.cleanup_error;
+  if(!child.completed)return stream_retire_wait(stream,out,e,0);stream->active=2;
+ }
+ *result=stream->retired_result;
+ int e=ssx3_native_save_device_set_read_progress(stream->device,NULL,NULL);
+ if(e)return stream_retire_wait(stream,out,e,1);
+ int release_error=0;
+ if(!ssx3_game_services_state_buffer_release(stream->process->services,
+    (discard_if_cancelled&&result->consumer_cancelled)||stream->crc_declined,&release_error))return stream_retire_wait(stream,out,release_error?release_error:EIO,1);
+ *out=stream->retirement;out->completed=1;stream->active=0;stream->retirement=(struct ssx3_native_save_retirement){0};return out->cleanup_error;
+}
 int ssx3_autoload_state_stream_retire(struct ssx3_autoload_state_stream *stream,
  int discard_if_cancelled,struct ssx3_native_save_result *result,int *error)
 {
- if(!error)return 0;*error=0;
- if(!stream||!stream->active||!result){*error=EINVAL;return 0;}
- if(stream->active==1&&!stream->complete&&!stream->cancel_requested){*error=EBUSY;return 0;}
- int e=0;
- if(stream->active==1){e=ssx3_native_save_device_retire(stream->device,&stream->retired_result);
-  if(e){*error=e;return 0;}stream->active=2;}
- *result=stream->retired_result;
- e=ssx3_native_save_device_set_read_progress(stream->device,NULL,NULL);
- if(e){*error=e;return 0;}
- int release_error=0;
- if(!ssx3_game_services_state_buffer_release(stream->process->services,
-    (discard_if_cancelled&&result->consumer_cancelled)||stream->crc_declined,&release_error)){
-  *error=release_error;return 0;
- }
- stream->active=0;return 1;
+ if(!error)return 0;*error=0;struct ssx3_native_save_retirement out={0};
+ int e=ssx3_autoload_state_stream_retire_continue(stream,discard_if_cancelled,result,&out);*error=e;return out.completed&&!e;
+}
+int ssx3_autoload_state_stream_cancel_continue(struct ssx3_autoload_state_stream *stream,int *accepted,struct ssx3_native_save_retirement *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_native_save_retirement){0};
+ if(!stream||stream->active!=1||!accepted)return EINVAL;*accepted=0;
+ if(stream->callback_error&&!stream->retirement.operation_error)stream->retirement.operation_error=stream->callback_error;
+ struct ssx3_native_save_retirement child={0};int e=ssx3_native_save_device_cancel_continue(stream->device,accepted,&child);
+ if(child.operation_error&&!stream->retirement.operation_error)stream->retirement.operation_error=child.operation_error;
+ if(child.cleanup_error&&!stream->retirement.cleanup_error)stream->retirement.cleanup_error=child.cleanup_error;
+ if(child.completed)stream->cancel_requested=1;*out=stream->retirement;out->completed=child.completed;
+ return out->completed?out->cleanup_error:e?e:EBUSY;
 }
 int ssx3_autoload_state_stream_cancel(struct ssx3_autoload_state_stream *stream,int *accepted,int *error)
 {
- if(!error)return 0;*error=0;
- if(!stream||stream->active!=1||!accepted){*error=EINVAL;return 0;}
- int e=ssx3_native_save_device_cancel(stream->device,accepted);
- if(e){*error=e;return 0;}stream->cancel_requested=1;return 1;
+ if(!error)return 0;*error=0;struct ssx3_native_save_retirement out={0};
+ int e=ssx3_autoload_state_stream_cancel_continue(stream,accepted,&out);*error=e;return out.completed&&!e;
 }

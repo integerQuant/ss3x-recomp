@@ -62,6 +62,7 @@ struct ssx3_gpu_gl_resource {
     unsigned color_initialized[2];
     unsigned native_image_holds;
     struct ssx3_gpu_present_loan *present_loan;
+    unsigned present_preparing;
     unsigned native_depth_defined;
     struct ssx3_native_default_parent *native_parents;
     const struct ssx3_loading_registration *loading;
@@ -1033,31 +1034,46 @@ enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_present_acquire(ssx3_gpu_gl_surface 
  enum ssx3_gpu_gl_status status=enter(s);if(status)return status;
  ssx3_gpu_gl_resource *r=resource_find(s,p);
  if(!r)return leave(s,SSX3_GPU_GL_STALE);
- if(!out||out->surface||color>1)return leave(s,SSX3_GPU_GL_ARGUMENT);
+ if(!out||color>1)return leave(s,SSX3_GPU_GL_ARGUMENT);
+ int resuming=r->present_preparing&&r->present_loan==out;
+ if(out->surface&&!resuming)return leave(s,SSX3_GPU_GL_ARGUMENT);
+ if(resuming&&(out->surface!=s||out->resource!=r||out->device!=s->vk||out->image!=&r->color[color]||
+    out->color!=color||!out->captured_slot||out->captured_slot!=s->capture_slot||!*out->captured_slot))return leave(s,SSX3_GPU_GL_STALE);
  if(s->closing||r->info.closing)return leave(s,SSX3_GPU_GL_CLOSING);
  if(s->vk->device_lost)return leave(s,native_status(s,SSX3_VK_DEVICE_LOST,SSX3_GPU_GL_DEVICE));
  if(!r->info.ready||r->info.gpu_state_uncertain)return leave(s,SSX3_GPU_GL_NOT_READY);
  if(s->batch_resource)return leave(s,SSX3_GPU_GL_BATCH_FLUSH_REQUIRED);
- if(r->present_loan||r->info.views||r->loading||r->info.pending_operation||s->pending_resource||s->vk->command_state!=SSX3_VK_IDLE)
-  return leave(s,SSX3_GPU_GL_BUSY);
- struct ssx3_native_render_frame_version **captured=NULL;
- if(s->capture_slot){
+ if(r->loading||r->info.pending_operation||s->pending_resource)return leave(s,SSX3_GPU_GL_BUSY);
+ if(resuming){if(r->info.views!=1)return leave(s,SSX3_GPU_GL_BUSY);}
+ else {
+  if(r->present_loan||r->info.views||s->vk->command_state!=SSX3_VK_IDLE||s->vk->submission_in_use)return leave(s,SSX3_GPU_GL_BUSY);
+  if(s->capture_slot&&(s->capture_pending||s->capture_failed))return leave(s,SSX3_GPU_GL_BUSY);
+  r->present_loan=out;r->info.views++;
+  *out=(struct ssx3_gpu_present_loan){.surface=s,.resource=r,.device=s->vk,.image=&r->color[color],
+   .width=r->info.width,.height=r->info.height,.color=color,.defined=r->color_initialized[color],.captured_slot=s->capture_slot};
+  r->present_preparing=s->capture_slot!=NULL;
+ }
+ if(r->present_preparing){
   if(s->capture_pending||s->capture_failed)return leave(s,SSX3_GPU_GL_BUSY);
   enum ssx3_vk_status v=ssx3_native_render_frame_prepare_output(*s->capture_slot,&r->color[color]);
   if(v)return leave(s,native_status(s,v,SSX3_GPU_GL_RELEASE));
   if(!ssx3_native_render_frame_version_seal(*s->capture_slot))return leave(s,SSX3_GPU_GL_BUSY);
-  captured=s->capture_slot;s->capture_slot=NULL;
+  r->present_preparing=0;s->capture_slot=NULL;
  }
- r->present_loan=out;r->info.views++;
- *out=(struct ssx3_gpu_present_loan){s,r,s->vk,&r->color[color],r->info.width,r->info.height,color,r->color_initialized[color],captured};
- return leave(s,SSX3_GPU_GL_OK);
+ out->ready=1;return leave(s,SSX3_GPU_GL_OK);
 }
 enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_present_release(struct ssx3_gpu_present_loan *loan){
  if(!loan||!loan->surface)return SSX3_GPU_GL_ARGUMENT;
  ssx3_gpu_gl_surface *s=loan->surface;enum ssx3_gpu_gl_status status=enter(s);if(status)return status;
  ssx3_gpu_gl_resource *r=resource_find(s,loan->resource);
  if(!r||r->present_loan!=loan)return leave(s,SSX3_GPU_GL_STALE);
- r->present_loan=NULL;r->info.views--;memset(loan,0,sizeof *loan);
+ if(r->present_preparing&&loan->captured_slot&&*loan->captured_slot){
+  if(s->capture_slot!=loan->captured_slot)return leave(s,SSX3_GPU_GL_STALE);
+  enum ssx3_vk_status v=ssx3_native_render_frame_version_close(loan->captured_slot);
+  if(v)return leave(s,native_status(s,v,SSX3_GPU_GL_RELEASE));
+  s->capture_slot=NULL;s->capture_pending=s->capture_count=s->capture_failed=0;
+ }
+ r->present_preparing=0;r->present_loan=NULL;r->info.views--;memset(loan,0,sizeof *loan);
  return leave(s,SSX3_GPU_GL_OK);
 }
 enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_resource_readback(ssx3_gpu_gl_surface *s,ssx3_gpu_gl_resource *p,uint32_t color){
@@ -1614,7 +1630,11 @@ enum ssx3_vk_status ssx3_gpu_gl_surface_native_image(ssx3_gpu_gl_surface *s, ssx
         if(!status){s->capture_slot=q->frame_slot;s->capture_pending=s->capture_count=s->capture_failed=0;}
         break;
     case SSX3_IMAGE_FRAME_ABORT:
-        if(!q->frame_slot||!*q->frame_slot){status=SSX3_VK_ARGUMENT;break;}
+        if(!q->frame_slot){status=SSX3_VK_ARGUMENT;break;}
+        if(!*q->frame_slot){if(s->capture_slot==q->frame_slot)status=SSX3_VK_ARGUMENT;break;}
+        for(ssx3_gpu_gl_resource *r=s->resources;r;r=r->next)
+            if(r->present_loan&&r->present_loan->captured_slot==q->frame_slot){status=SSX3_VK_BUSY;break;}
+        if(status)break;
         if(s->native_draw||s->native_clear||s->native_upload||s->native_packet_batch){status=SSX3_VK_BUSY;break;}
         if(s->capture_slot&&s->capture_slot!=q->frame_slot){status=SSX3_VK_BUSY;break;}
         status=ssx3_native_render_frame_version_close(q->frame_slot);

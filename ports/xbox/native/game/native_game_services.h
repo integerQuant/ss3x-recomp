@@ -52,7 +52,9 @@ int ssx3_game_services_player_state_borrow_marshaled(struct ssx3_game_services_o
 /*51D20/51D80 before the separate kind1 virtual-zero commit. */
 int ssx3_game_services_transition_selection(struct ssx3_game_services_owner *,unsigned,int32_t character,int32_t variant);
 int ssx3_game_services_scores_borrow(struct ssx3_game_services_owner *,struct ssx3_game_score_entry (**out)[5]);
+int ssx3_game_services_scores_borrow_marshaled(struct ssx3_game_services_owner *,struct ssx3_game_score_entry (**out)[5]);
 int ssx3_game_services_award_words_borrow(struct ssx3_game_services_owner *,struct ssx3_mode_award_words **out);
+int ssx3_game_services_award_words_borrow_marshaled(struct ssx3_game_services_owner *,struct ssx3_mode_award_words **out);
 /* 8E210 runs on Source and mutates the real profile, rewards and equipment
  * owners. A recognized code is separate from an actual native failure. */
 int ssx3_game_services_apply_cheat(struct ssx3_game_services_owner *,
@@ -112,6 +114,7 @@ struct ssx3_rider_award_services;
 /* Source-only synchronous award operation. These are borrowed real provider,
  * authoritative selection and current snapshot owners; no state is copied. */
 int ssx3_game_services_rider_award_profiles(struct ssx3_game_services_owner *,struct ssx3_rider_award_services *);
+int ssx3_game_services_rider_award_profiles_marshaled(struct ssx3_game_services_owner *,struct ssx3_rider_award_services *);
 int ssx3_game_services_finish_all_perfect(struct ssx3_game_services_owner *,const struct ssx3_frontend_map_catalog *,struct ssx3_character_process *,int32_t,int32_t,int *);
 int ssx3_game_services_finish_completion(struct ssx3_game_services_owner *,const struct ssx3_frontend_map_catalog *,struct ssx3_character_process *,int32_t,int32_t,unsigned,unsigned,int *);
 int ssx3_game_services_finish_notice_profile(struct ssx3_game_services_owner *,struct ssx3_character_settings **);
@@ -249,6 +252,7 @@ int ssx3_game_services_mountain_rider_level(struct ssx3_game_services_owner *,un
 int ssx3_game_services_debug_menu_selection(struct ssx3_game_services_owner *,int32_t *,int *native_error);
 /* 4BD20 process-owned word: callers establish it before any read. */
 int ssx3_game_services_bind_shared_word(struct ssx3_game_services_owner *,uint32_t **,int *native_error);
+int ssx3_game_services_profile_enabled(struct ssx3_game_services_owner *,unsigned selection,uint8_t *,int *native_error);
 /* 51540 writes only the selected live profile byte; unlike the debug row,
  * this operation does not change bit14 or commit the kind1 snapshot. */
 int ssx3_game_services_profile_set_enabled(struct ssx3_game_services_owner *,unsigned selection,uint8_t,int *native_error);
@@ -256,4 +260,7 @@ int ssx3_game_services_debug_profile_enabled(struct ssx3_game_services_owner *,i
 int ssx3_game_services_debug_character(struct ssx3_game_services_owner *,int32_t character,int *native_error);
 int ssx3_game_services_debug_control_map(struct ssx3_game_services_owner *,int write,int32_t *value,int *native_error);
 int ssx3_game_services_state10_visit(struct ssx3_game_services_owner *,int32_t course_id);
+int ssx3_game_services_state_buffer_delivered(struct ssx3_game_services_owner *,size_t);
+int ssx3_game_services_state_buffer_view(struct ssx3_game_services_owner *,const void *,const void **,size_t *);
+int ssx3_game_services_replay_file_release(struct ssx3_game_services_owner *,const void *);
 #endif

@@ -21,7 +21,7 @@ int ssx3_grid_class4_controller_contact_velocity(struct ssx3_grid_class4_control
  struct ssx3_player_ground_contact *contact)
 {
  if(!c||!contact)return EINVAL;
- if(c->kind==SSX3_GRID_CLASS4_CONTROLLER_FIXED||c->kind==SSX3_GRID_CLASS4_CONTROLLER_CUSTOM||c->kind==SSX3_GRID_CLASS4_CONTROLLER_SNAPSHOT)return 0; /* +54 1E6ED0 */
+ if(c->kind==SSX3_GRID_CLASS4_CONTROLLER_FIXED||c->kind==SSX3_GRID_CLASS4_CONTROLLER_CUSTOM||c->kind==SSX3_GRID_CLASS4_CONTROLLER_SNAPSHOT||c->kind==SSX3_GRID_CLASS4_CONTROLLER_ROLLER)return 0; /* +54 1E6ED0 */
  if(c->kind==SSX3_GRID_CLASS4_CONTROLLER_FOLLOW){ /* 1E6C20 */
   if(!c->follow_object||!c->follow_object->actor)return 0;
   if(c->follow_responding)return ENOTSUP; /* recursive Source follow graph */

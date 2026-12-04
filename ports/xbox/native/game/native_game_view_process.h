@@ -26,6 +26,8 @@ struct ssx3_game_view_mode42_tuning {
 /* Real mutable process camera tuning, not a serialized memory image. */
 struct ssx3_game_view_process {
  struct ssx3_game_view_mode42_tuning mode42;
+ struct {struct ssx3_game_view_velocity_tuning velocity;float pose_first,pose_second,reset_direction,reset_up,initial_height,pose_rising,pose_falling,line_offset,target_height,maximum_distance,fov;} authored_line;
+ struct {struct ssx3_game_view_velocity_tuning velocity;float minimum_distance,maximum_distance,initial_distance,angular_rate,zoom_rate,orbit_height,orbit_distance,raised_target;float yaw,pitch,distance;uint8_t distance_initialized;} replay_camera;
  struct {struct ssx3_game_view_velocity_tuning velocity;float target_height,eye_height,eye_distance,orbit_amplitude,blend_divisor;} finish44;
  int32_t frame_stack[8],frame_stack_index; /*33A528/33A54C*/
  uint32_t frame_flag_table[13]; /*2FC53C, mutable process data*/

@@ -1,5 +1,6 @@
 #include "native_ui_engine.h"
 #include <stdlib.h>
+#include <limits.h>
 #include <string.h>
 static uint16_t u16(const unsigned char *p){return (uint16_t)(p[0]|(uint16_t)p[1]<<8);}
 static uint32_t u32(const unsigned char *p){return (uint32_t)u16(p)|(uint32_t)u16(p+2)<<16;}
@@ -60,25 +61,48 @@ void ssx3_ui_context_unlink(struct ssx3_ui_context *context)
   context->registered=0;context->primary_registered=0;context->next=context->previous=NULL;
  }
 }
+static void unlink_retiring_context(struct ssx3_ui_context *context)
+{
+ if(!context->retirement_owned)return;
+ struct ssx3_ui_engine *engine=context->engine;struct ssx3_ui_context *previous=NULL;
+ struct ssx3_ui_context **slot=&engine->first_retiring_context;
+ while(*slot&&*slot!=context){previous=*slot;slot=&(*slot)->retiring_next;}
+ if(*slot==context){*slot=context->retiring_next;if(engine->last_retiring_context==context)engine->last_retiring_context=previous;}
+ context->retiring_next=NULL;context->retirement_owned=0;
+}
 int ssx3_ui_context_retire(struct ssx3_ui_context *context)
 {
- if(!context||context->retirement_deactivate_pending||context->input_pending)return 0;
- struct ssx3_ui_context_owner *owner=context->allocation_owner;
- if(!owner||!context->destroy_allocation)return 0;
- ssx3_ui_context_unlink(context);
- return context->destroy_allocation(owner,context);
+ if(!context||!context->engine||context->retirement_deactivate_pending||context->input_pending||context->retirement_executing)return 0;
+ struct ssx3_ui_context_owner *owner=context->allocation_owner;struct ssx3_ui_engine *engine=context->engine;
+ if(!owner||!context->destroy_allocation||engine->retirement_depth==UINT_MAX)return 0;
+ unlink_retiring_context(context);ssx3_ui_context_unlink(context);
+ context->retirement_executing=1;++engine->retirement_depth;
+ int consumed=context->destroy_allocation(owner,context);--engine->retirement_depth;
+ if(engine->pending_primary==context)engine->pending_primary=NULL;
+ if(consumed)return 1;
+ context->retirement_executing=0;context->retirement_owned=1;context->retiring_next=NULL;
+ if(engine->last_retiring_context)engine->last_retiring_context->retiring_next=context;else engine->first_retiring_context=context;
+ engine->last_retiring_context=context;
+ return 0;
+}
+int ssx3_ui_engine_retire_pending(struct ssx3_ui_engine *engine)
+{
+ if(!engine||engine->retirement_depth)return 0;
+ size_t count=0;for(struct ssx3_ui_context *c=engine->first_retiring_context;c;c=c->retiring_next)++count;
+ while(count&&engine->first_retiring_context){--count;ssx3_ui_context_retire(engine->first_retiring_context);}
+ return engine->first_retiring_context==NULL;
 }
 void ssx3_ui_context_close(struct ssx3_ui_context *context)
 {
  if(!context)return;
- ssx3_ui_context_close_screens(context);
- ssx3_ui_context_unlink(context);
+ unlink_retiring_context(context);
+ ssx3_ui_context_close_screens(context);ssx3_ui_context_unlink(context);
 }
 void ssx3_ui_engine_release_lui(struct ssx3_ui_engine *e)
 {if(e){e->lui_bytes=NULL;e->lui_size=0;}}
 int ssx3_ui_engine_close_animations(struct ssx3_ui_engine *e)
 {
- if(!e||e->first_context||e->first_primary_context||e->pending_primary)return 0;ssx3_ui_animations_close(&e->animations);e->lui_bytes=NULL;e->lui_size=0;return 1;
+ if(!e||e->first_context||e->first_primary_context||e->pending_primary||e->first_retiring_context||e->last_retiring_context||e->retirement_depth)return 0;ssx3_ui_animations_close(&e->animations);e->lui_bytes=NULL;e->lui_size=0;return 1;
 }
 
 /*1A8110 constructs two empty context managers and clears its six

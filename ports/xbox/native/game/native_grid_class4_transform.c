@@ -10,6 +10,7 @@
 #include "native_player_object_transform.h"
 #include <errno.h>
 #include <string.h>
+#include <stdlib.h>
 int ssx3_grid_class4_controller_transform(struct ssx3_grid_class4_controller *,const float **);
 /* 1D6A50 / 1E2750 / 1EBBC0: lazy update uses the actor's actual controller
  * transform or its actual object transform and clears the same dirty bit. */
@@ -58,9 +59,10 @@ int ssx3_grid_actor_object_part_transform(struct ssx3_grid_object *o,int32_t par
   if(a->retiring)return EBUSY;
   if(o==a->object)return ssx3_grid_class14_part_transform(a,part,out);
   if(part<0){memcpy(out,o->draw.lighting_subject.transform,16*sizeof(float));return 0;}
-  if(!o->model||a->part_count>24||(size_t)part>=a->part_count)return ENODATA;
-  float parts[24][16];int e=ssx3_grid_class14_compose(o,&a->motion,o->draw.lighting_subject.transform,parts,a->part_count);
-  if(!e)memcpy(out,parts[part],16*sizeof(float));return e;
+  if(!o->model||(size_t)part>=a->part_count)return ENODATA;
+  if(a->part_count>SIZE_MAX/sizeof(float[16]))return EOVERFLOW;
+  float (*parts)[16]=malloc(a->part_count*sizeof *parts);if(!parts)return ENOMEM;int e=ssx3_grid_class14_compose(o,&a->motion,o->draw.lighting_subject.transform,parts,a->part_count);
+  if(!e)memcpy(out,parts[part],16*sizeof(float));free(parts);return e;
  }
  struct ssx3_grid_class4_actor *base=actor->kind==SSX3_GRID_ACTOR_CLASS4?actor->class4:
   actor->kind==SSX3_GRID_ACTOR_BASIC&&actor->basic?&actor->basic->base:NULL;
@@ -71,13 +73,14 @@ int ssx3_grid_actor_object_part_transform(struct ssx3_grid_object *o,int32_t par
  }
  if(o==base->object)return ssx3_grid_class4_part_transform(base,part,out);
  if(part<0){memcpy(out,o->draw.lighting_subject.transform,16*sizeof(float));return 0;}
- if(!o->model||base->part_count>24||(size_t)part>=base->part_count)return ENODATA;
+ if(!o->model||(size_t)part>=base->part_count)return ENODATA;
  const float (*snapshot)[16]=NULL;
  if(base->actor.source_class==3&&base->actor.kind==SSX3_GRID_ACTOR_BASIC){
   const struct ssx3_grid_basic_class3 *v=(const void *)base;
   if(v->active||(v->keep_final&&v->finished))snapshot=(const float (*)[16])v->snapshot;
  }
- float parts[24][16];int e=ssx3_grid_class4_compose_snapshot(&o->model->model,base->motions,base->position_2c,
-  o->draw.scale,o->draw.lighting_subject.transform,parts,base->part_count,snapshot);if(e)return e;
- memcpy(out,parts[part],16*sizeof(float));return 0;
+ if(base->part_count>SIZE_MAX/sizeof(float[16]))return EOVERFLOW;
+ float (*parts)[16]=malloc(base->part_count*sizeof *parts);if(!parts)return ENOMEM;int e=ssx3_grid_class4_compose_snapshot(&o->model->model,base->motions,base->position_2c,
+  o->draw.scale,o->draw.lighting_subject.transform,parts,base->part_count,snapshot);
+ if(!e)memcpy(out,parts[part],16*sizeof(float));free(parts);return e;
 }

@@ -17,6 +17,8 @@
 #include "native_renderer_numeric.h"
 #include "native_game_random.h"
 #include "native_grid_object.h"
+#include "native_grid_dynamic_object_pool.h"
+#include "native_grid_record12.h"
 #include "native_surface_properties.h"
 #include "native_player_recovery.h"
 #include "native_player_collision_response.h"
@@ -350,18 +352,57 @@ int ssx3_player_impact_surface_response(struct ssx3_player *p,const struct ssx3_
  return ssx3_player_bailout(p,s,selection,0,surface,&bailout);
 }
 
+static void publication_release(struct ssx3_grid_object *object,struct ssx3_grid_record12 *definition,
+ unsigned query_owned,struct ssx3_scene_spatial_lifetime *object_lifetime,struct ssx3_scene_spatial_lifetime *actor_lifetime)
+{
+ if(definition)ssx3_grid_record12_read_release(definition);
+ if(query_owned&&object)ssx3_grid_object_query_release(object);
+ if(object_lifetime)ssx3_scene_spatial_lifetime_release(object_lifetime);
+ if(actor_lifetime)ssx3_scene_spatial_lifetime_release(actor_lifetime);
+}
 int ssx3_player_impact_publish(struct ssx3_player_impact_publication *owner,
  const struct ssx3_world_contact *contact,const struct ssx3_player_impact *impact)
 {
  if(!owner||!contact||!impact||!contact->object)return EINVAL;
- if(!ssx3_grid_object_query_retain(contact->object))return EBUSY;
- struct ssx3_grid_object *old=owner->contact.object;
- owner->contact=*contact;owner->impact=*impact;
- if(old)ssx3_grid_object_query_release(old);return 0;
+ if(!!contact->collision_actor!=!!contact->collision_definition)return EINVAL;
+ if(contact->collision_definition){const struct ssx3_grid_record12_output *definition=ssx3_grid_record12_output(contact->collision_definition);
+  if(!definition||definition->subtype!=3||!definition->value.actors)return EINVAL;size_t i=0;while(i<definition->count&&contact->collision_actor!=&definition->value.actors[i])++i;if(i==definition->count)return EINVAL;
+  int e=ssx3_grid_record12_read_retain(contact->collision_definition);if(e)return e;}
+ if(!ssx3_grid_object_query_retain(contact->object)){if(contact->collision_definition)ssx3_grid_record12_read_release(contact->collision_definition);return EBUSY;}
+ struct ssx3_scene_spatial_lifetime *object_lifetime=NULL,*actor_lifetime=NULL;
+ if(contact->object==owner->contact.object&&owner->object_lifetime){
+  object_lifetime=owner->object_lifetime;actor_lifetime=owner->actor_lifetime;
+  if(!ssx3_scene_spatial_lifetime_retain(object_lifetime)){publication_release(contact->object,contact->collision_definition,1,NULL,NULL);return EOVERFLOW;}
+  if(actor_lifetime&&!ssx3_scene_spatial_lifetime_retain(actor_lifetime)){publication_release(contact->object,contact->collision_definition,1,object_lifetime,NULL);return EOVERFLOW;}
+ }
+ struct ssx3_grid_object *old=owner->contact.object;struct ssx3_grid_record12 *old_definition=owner->contact.collision_definition;
+ struct ssx3_scene_spatial_lifetime *old_object_lifetime=owner->object_lifetime,*old_actor_lifetime=owner->actor_lifetime;unsigned old_query=owner->query_owned;
+ struct ssx3_world_contact next_contact=*contact;struct ssx3_player_impact next_impact=*impact;
+ owner->contact=next_contact;owner->impact=next_impact;owner->query_owned=1;owner->object_lifetime=object_lifetime;owner->actor_lifetime=actor_lifetime;
+ publication_release(old,old_definition,old_query,old_object_lifetime,old_actor_lifetime);return 0;
+}
+int ssx3_player_impact_complete(struct ssx3_player_impact_publication *owner,struct ssx3_grid_dynamic_object_pool *pool)
+{
+ if(!owner)return EINVAL;if(!owner->contact.object||!owner->query_owned)return 0;
+ struct ssx3_grid_object *object=owner->contact.object;
+ if(!pool||ssx3_grid_dynamic_object_find(pool,object->draw.lighting_subject.handle)!=object)return 0;
+ struct ssx3_scene_spatial_lifetime *object_lifetime=object->spatial.lifetime,*actor_lifetime=object->actor?object->actor->lifetime:NULL;
+ if(!object_lifetime||(object->actor&&!actor_lifetime))return 0;
+ if(!ssx3_scene_spatial_lifetime_retain(object_lifetime))return EOVERFLOW;
+ if(actor_lifetime&&!ssx3_scene_spatial_lifetime_retain(actor_lifetime)){ssx3_scene_spatial_lifetime_release(object_lifetime);return EOVERFLOW;}
+ struct ssx3_scene_spatial_lifetime *old_object_lifetime=owner->object_lifetime,*old_actor_lifetime=owner->actor_lifetime;
+ owner->object_lifetime=object_lifetime;owner->actor_lifetime=actor_lifetime;owner->query_owned=0;
+ ssx3_grid_object_query_release(object);
+ if(old_object_lifetime)ssx3_scene_spatial_lifetime_release(old_object_lifetime);
+ if(old_actor_lifetime)ssx3_scene_spatial_lifetime_release(old_actor_lifetime);
+ return 0;
 }
 void ssx3_player_impact_clear(struct ssx3_player_impact_publication *owner)
 {
  if(!owner)return;
- struct ssx3_grid_object *old=owner->contact.object;owner->contact.object=NULL;
- if(old)ssx3_grid_object_query_release(old);
+ struct ssx3_grid_object *object=owner->contact.object;struct ssx3_grid_record12 *definition=owner->contact.collision_definition;
+ struct ssx3_scene_spatial_lifetime *object_lifetime=owner->object_lifetime,*actor_lifetime=owner->actor_lifetime;unsigned query_owned=owner->query_owned;
+ owner->contact.object=NULL;owner->contact.collision_actor=NULL;owner->contact.collision_definition=NULL;
+ owner->object_lifetime=NULL;owner->actor_lifetime=NULL;owner->query_owned=0;
+ publication_release(object,definition,query_owned,object_lifetime,actor_lifetime);
 }

@@ -127,13 +127,15 @@ static void remove_node(struct ssx3_menu_animation_list *list,struct ssx3_menu_a
  free(node);
 }
 int ssx3_menu_animation_update(struct ssx3_menu_animation_owner *owner,
- struct ssx3_animation_process *process,float elapsed)
+ struct ssx3_animation_process *process,const struct ssx3_menu_animation_catalog *catalog,
+ struct ssx3_game_random *random,uint32_t mask,const float identity[8],float elapsed)
 {
- if(!owner||!owner->lists||!process)return 0;
- /* The concrete 28740/27690 path; do not fabricate other virtual handlers. */
- for(unsigned l=0;l<6;l++)for(struct ssx3_menu_animation_node *n=owner->lists[l].head;n;n=n->next)
-   if(n->identifier>=SSX3_ANIMATION_SELECTION_COUNT||process->metadata[n->identifier].update_kind!=2||
-      process->metadata[n->identifier].completion_kind!=0||!n->channel[0].enabled||n->channel[0].mode>1)return 0;
+ if(!owner||!owner->lists||!process||!catalog||!random||!identity)return 0;
+ for(unsigned l=0;l<6;l++)for(struct ssx3_menu_animation_node *n=owner->lists[l].head;n;n=n->next){
+  if(n->identifier>=SSX3_ANIMATION_SELECTION_COUNT)return 0;
+  const struct ssx3_animation_game_metadata *m=&process->metadata[n->identifier];
+  if(m->update_kind>2||(m->completion_kind!=0&&m->completion_kind!=10)||!n->channel[0].enabled||n->channel[0].mode>1)return 0;
+ }
  for(unsigned l=0;l<6;l++) {
   struct ssx3_menu_animation_node *n=owner->lists[l].head;
   while(n) {
@@ -145,14 +147,22 @@ int ssx3_menu_animation_update(struct ssx3_menu_animation_owner *owner,
   }
  }
  if(ssx3_menu_animation_evaluate(owner)!=SSX3_MENU_ANIMATION_EVAL_OK)return 0;
- struct {struct ssx3_menu_animation_node *node;unsigned list;} pending[32];size_t used=0;
+ struct {struct ssx3_menu_animation_node *node;unsigned list;} pending[64];size_t used=0;
  for(unsigned l=0;l<6;l++)for(struct ssx3_menu_animation_node *n=owner->lists[l].head;n;n=n->next)
-  if(n->event_active&(UINT64_C(1)<<63)) {
-   if(used==32)return 0;
-   pending[used].node=n;pending[used].list=l;++used;
+  if(n->event_active&(UINT64_C(1)<<63)){
+   if(used==64)return 0;pending[used].node=n;pending[used].list=l;++used;
   }
- for(size_t i=0;i<used;i++) {
-  unsigned l=pending[i].list;remove_node(&owner->lists[l],pending[i].node);owner->current[l]=0x1b6u;
+ for(size_t i=0;i<used;i++){
+  unsigned l=pending[i].list;struct ssx3_menu_animation_node *node=pending[i].node,*live=owner->lists[l].head;
+  while(live&&live!=node)live=live->next;if(!live)return 0;
+  if(process->metadata[node->identifier].completion_kind==0){remove_node(&owner->lists[l],node);owner->current[l]=0x1b6u;}
+  else{
+   uint64_t bit=UINT64_C(1)<<63;node->event_active&=~bit;node->event_new|=bit;
+   uint32_t resolved,result;
+   if(ssx3_menu_animation_select(catalog,0x1b2u,mask,random,&resolved)!=SSX3_MENU_ANIMATION_SELECTED)return 0;
+   if(!ssx3_animation_process_apply(process,owner,0x1b2u,resolved,0,-1.0f,identity,&result))return 0;
+   owner->current[l]=result;
+  }
  }
  return 1;
 }

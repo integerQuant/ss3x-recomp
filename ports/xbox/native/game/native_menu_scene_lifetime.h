@@ -1,5 +1,6 @@
 #ifndef SSX3_NATIVE_MENU_SCENE_LIFETIME_H
 #define SSX3_NATIVE_MENU_SCENE_LIFETIME_H
+#include "native_sound_cancel_outcome.h"
 #include "native_menu_mesh_scene.h"
 #include "native_scene_backing.h"
 struct ssx3_menu_scene_lifetime;
@@ -25,4 +26,6 @@ int ssx3_menu_scene_lifetime_actor_stop(struct ssx3_menu_scene_lifetime **);
  * owners until this source-ordered cleanup succeeds. */
 int ssx3_menu_scene_lifetime_dispose_unpublished(struct ssx3_menu_mesh_scene **,
                                                   struct ssx3_renderer *);
+int ssx3_menu_scene_lifetime_actor_stop_continue(struct ssx3_menu_scene_lifetime **,struct ssx3_sound_cancel_outcome *);
+int ssx3_menu_scene_lifetime_dispose_unpublished_continue(struct ssx3_menu_mesh_scene **,struct ssx3_renderer *,int *,struct ssx3_sound_cancel_outcome *);
 #endif

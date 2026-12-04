@@ -22,9 +22,19 @@ def main():
     parser.add_argument('bam', type=Path, help='read-only BAM record directory')
     parser.add_argument('--log', required=True, type=Path)
     parser.add_argument('--timeout', type=float, default=60)
+    parser.add_argument('--save-dir', type=Path, action='append')
+    parser.add_argument('--save-platform-key', type=Path, action='append')
+    parser.add_argument('--save-signature-key', type=Path, action='append')
     args = parser.parse_args()
+    for name in ('save_dir', 'save_platform_key', 'save_signature_key'):
+        values = getattr(args, name)
+        if values and len(values) != 1:
+            parser.error('duplicate save capability option')
+        setattr(args, name, values[0] if values else None)
     if args.timeout <= 0:
         parser.error('--timeout must be positive')
+    if (args.save_platform_key or args.save_signature_key) and args.save_dir is None:
+        parser.error('save key inputs require --save-dir')
     repo = Path(__file__).resolve().parents[3]
     bam_path = args.bam.resolve()
     log_path = args.log.resolve()
@@ -94,6 +104,11 @@ def main():
     environment['MANGOHUD'] = '0'
     command = [str(path.resolve(strict=True)) for path in
                (args.executable, args.image, args.xbe, args.settings, bam_path)]
+    for flag, path in (('--save-dir', args.save_dir),
+                       ('--save-platform-key', args.save_platform_key),
+                       ('--save-signature-key', args.save_signature_key)):
+        if path is not None:
+            command.extend((flag, str(path.absolute())))
     with Path(command[0]).open('rb') as executable:
         binary_sha256 = hashlib.file_digest(executable, 'sha256').hexdigest()
     log_path.parent.mkdir(parents=True, exist_ok=True)

@@ -116,7 +116,7 @@ int ssx3_grid_metadata_apply(struct ssx3_grid_metadata *m,struct ssx3_world_sect
   struct ssx3_grid_metadata_node *n=&m->nodes[m->node_index];
   if(n->material.kind==1||n->material.kind==3){
    n->definition=slot(m->world,12,n->selector);n->material.definition=n->definition;
-   if(n->definition){if(n->definition->metadata_readers==SIZE_MAX){m->failure=EOVERFLOW;return m->failure;}++n->definition->metadata_readers;}
+   if(n->definition){int e=ssx3_grid_record12_read_retain(n->definition);if(e){m->failure=e;return e;}}
   }
   ++m->node_index;
  }
@@ -153,8 +153,7 @@ int ssx3_grid_metadata_close(struct ssx3_grid_metadata *m)
  for(size_t i=0;i<m->node_count;i++)if(m->nodes[i].material.object_references)return 0;
  for(size_t i=0;i<m->node_index;i++)if(m->nodes[i].definition){
   struct ssx3_grid_record12 *record=m->nodes[i].definition;
-  --record->metadata_readers;
-  if(!record->metadata_readers&&!record->published){ssx3_grid_record12_close(record);free(record);}
+  ssx3_grid_record12_read_release(record);
  }
  for(size_t i=0;i<m->node_count;i++)ssx3_grid_material_state_close(&m->nodes[i].material);
  free(m->nodes);free(m->table1c);free(m->table3c);free(m->table24);free(m->table2c);free(m->bytes);memset(m,0,sizeof *m);return 1;

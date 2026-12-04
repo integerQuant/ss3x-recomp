@@ -1,6 +1,7 @@
 #ifndef SSX3_NATIVE_WORLD_AUDIO_CROWD_H
 #define SSX3_NATIVE_WORLD_AUDIO_CROWD_H
 #include "native_ui_file.h"
+#include "native_sound_cancel_outcome.h"
 #include <stddef.h>
 struct ssx3_native_file_channel;
 struct ssx3_audio_channel_actor;
@@ -23,7 +24,8 @@ struct ssx3_world_crowd_config {
  struct ssx3_ui_file input;
  struct ssx3_world_crowd_profile profiles[3];
  size_t readers;
- unsigned initialized,complete,closing;
+ unsigned initialized,complete,closing,close_cursor;
+ int operation_error;struct ssx3_sound_cancel_outcome close_out;
 };
 int ssx3_world_crowd_open(struct ssx3_world_crowd_config *,struct ssx3_native_file_channel *,int priority,const char *track_section,struct ssx3_audio_channel_actor *);
 /* MIDI admissions and releases are serialized by the real audio actor;
@@ -32,4 +34,5 @@ int ssx3_world_crowd_open(struct ssx3_world_crowd_config *,struct ssx3_native_fi
 int ssx3_world_crowd_retain(struct ssx3_world_crowd_config *);
 int ssx3_world_crowd_release(struct ssx3_world_crowd_config *);
 int ssx3_world_crowd_close(struct ssx3_world_crowd_config *);
+int ssx3_world_crowd_close_continue(struct ssx3_world_crowd_config *,struct ssx3_sound_cancel_outcome *);
 #endif

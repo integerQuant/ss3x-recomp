@@ -1042,11 +1042,13 @@ int ssx3_autoload_popup_abort_gameplay(struct ssx3_autoload_popup **slot,int *er
  if(!popup->game){*error=EINVAL;return 0;}
  if(popup->submenu&&!ssx3_autoload_popup_abort_gameplay(&popup->submenu,error))return 0;
  if(popup->keyboard){struct ssx3_ui_context *base=&popup->keyboard->context.base;
-  if(base->activation_pending||base->input_pending||base->retirement_deactivate_pending||base->retirement_notify_pending){*error=EBUSY;return 0;}
+  if(base->activation_pending||base->input_pending||base->retirement_deactivate_pending){*error=EBUSY;return 0;}
+  base->retirement_notify_pending=0;if(base->engine->pending_primary==base)base->engine->pending_primary=NULL;
   if(base->ops&&base->ops->close_screens&&!base->ops->close_screens(base,error))return 0;
   if(!ssx3_ui_context_retire(base)){*error=EBUSY;return 0;}}
  struct ssx3_ui_context *base=&popup->context.base;
- if(base->activation_pending||base->input_pending||base->retirement_deactivate_pending||base->retirement_notify_pending){*error=EBUSY;return 0;}
+ if(base->activation_pending||base->input_pending||base->retirement_deactivate_pending){*error=EBUSY;return 0;}
+ base->retirement_notify_pending=0;if(base->engine->pending_primary==base)base->engine->pending_primary=NULL;
  if(base->ops&&base->ops->close_screens&&!base->ops->close_screens(base,error))return 0;
  if(!ssx3_ui_context_retire(base)){*error=EBUSY;return 0;}return 1;
 }

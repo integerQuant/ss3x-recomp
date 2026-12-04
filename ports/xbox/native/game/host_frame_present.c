@@ -205,7 +205,7 @@ static enum ssx3_frame_present_code settle(ssx3_host_frame_present *p,struct fra
     else {
         if(p->terminal.kind!=SSX3_VK_PRESENT_TERMINAL_NONE)return fail(p,SSX3_FRAME_PRESENT_VULKAN,SSX3_FRAME_PRESENT_ACK);
         if(p->device&&p->device->vulkan){enum ssx3_vk_status v=ssx3_vk_present_settle(p->device->vulkan);
-            sync_terminal(p,p->device);if(v)return vk_error(p,p->device,v,SSX3_FRAME_PRESENT_RELEASE);}
+            sync_terminal(p,p->device);if(v==SSX3_VK_TIMEOUT)return SSX3_FRAME_PRESENT_BUSY;if(v)return vk_error(p,p->device,v,SSX3_FRAME_PRESENT_RELEASE);}
     }
     c=release_source(p,f);if(c)return c;
     if(f->display_clock.receipt_id){ssx3_frame_clock_outcome v=ssx3_host_frame_clock_acknowledge(p->display_clock,&f->display_clock);
@@ -246,7 +246,7 @@ static enum ssx3_frame_present_code retire_display(ssx3_host_frame_present *p,un
 }
 static enum ssx3_frame_present_code retire_version(ssx3_host_frame_present *p,struct ssx3_native_render_frame_version **slot){
  if(!*slot)return SSX3_FRAME_PRESENT_OK;enum ssx3_vk_status s=ssx3_native_render_frame_version_close(slot);
- return s?vk_error(p,p->device,s,SSX3_FRAME_PRESENT_RELEASE):SSX3_FRAME_PRESENT_OK;
+ return s?replay_error(p,s,SSX3_FRAME_PRESENT_RELEASE):SSX3_FRAME_PRESENT_OK;
 }
 enum ssx3_frame_present_code ssx3_host_frame_present_create(ssx3_host_frame_present **out,
  const struct ssx3_frame_present_options *o,struct ssx3_frame_present_error *error){

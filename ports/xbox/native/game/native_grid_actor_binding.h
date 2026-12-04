@@ -30,7 +30,7 @@ struct ssx3_grid_actor {
  struct ssx3_grid_actor_process *process;
  struct ssx3_scene_spatial_lifetime *lifetime; /* owner retained by cached dynamic query */
  struct ssx3_grid_actor *previous,*next;
- uint32_t source_id;unsigned short source_class,source_flags,bucket;unsigned pending;
+ uint32_t source_id;unsigned short source_class,source_flags,bucket;unsigned pending,retire_pending;int retire_operation_error,retire_cleanup_error;
 };
 int ssx3_grid_actor_bind_rail(struct ssx3_grid_actor *,struct ssx3_player_rail *,
  struct ssx3_grid_object *,enum ssx3_grid_actor_kind);

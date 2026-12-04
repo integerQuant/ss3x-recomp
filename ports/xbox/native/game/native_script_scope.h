@@ -3,6 +3,7 @@
 #include "native_script_arena.h"
 #include <stddef.h>
 #include <stdint.h>
+struct ssx3_sound_cancel_outcome;
 struct ssx3_native_script_local;
 struct ssx3_native_script_scope;
 struct ssx3_script_program_command;
@@ -45,7 +46,7 @@ struct ssx3_native_script_scope {
  /* A callback borrows this scope only during the synchronous call. Partial
   * native failure requires actual close/unwind before another game update;
   * replaying that tick would repeat effects already performed. */
- int native_error;
+ int native_error,close_operation_error,close_cleanup_error;unsigned closing;
  unsigned char dispatching;
 };
 /* `records` contains the admitted serialized local records, each with a
@@ -61,6 +62,8 @@ int ssx3_native_script_scope_update_values(struct ssx3_native_script_scope *,flo
 /* F1CA0 dispatches the actual initial change mask before clearing it. */
 int ssx3_native_script_scope_flush(struct ssx3_native_script_scope *,unsigned char *animated,int *native_error);
 /* Internal F2810/F2350 close, only for a retiring task. */
+int ssx3_native_script_scope_close_retiring_continue(struct ssx3_native_script_scope *,struct ssx3_sound_cancel_outcome *);
+int ssx3_native_script_scope_close_curves_continue(struct ssx3_native_script_scope *,struct ssx3_sound_cancel_outcome *);
 int ssx3_native_script_scope_close_retiring(struct ssx3_native_script_scope *,int *native_error);
 int ssx3_native_script_scope_close_curves(struct ssx3_native_script_scope *,int *native_error);
 int ssx3_native_script_scope_reset(struct ssx3_native_script_scope *,unsigned char *,int *);

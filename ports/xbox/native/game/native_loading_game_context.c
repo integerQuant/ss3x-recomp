@@ -38,6 +38,25 @@ static int set_wide(struct game_context *c,struct ssx3_ui_object *v,const uint16
  size_t n=0;while(text[n])n++;((struct ssx3_ui_text *)v)->text_key=0;
  return ssx3_ui_text_set_wide((void *)v,text,n,&c->owner->process->text_globals->separator,error);
 }
+static int set_narrow(struct game_context *c,struct ssx3_ui_object *v,const char *source,int *error)
+{
+ if(!v->definition||v->definition->node_kind!=7||!c->owner->process->text_globals||!source){*error=EINVAL;return 0;}
+ struct ssx3_ui_text *text=(void *)v;text->text_key=0;
+ v->flags|=4u;text->text_flags&=(uint8_t)~8u;
+ size_t length=strlen(source);if(length>=511)return 1;
+ uint16_t wide[512];for(size_t i=0;i<=length;i++){
+  int8_t byte;memcpy(&byte,source+i,1);wide[i]=(uint16_t)(int16_t)byte;
+ }
+ return ssx3_ui_text_set_wide(text,wide,length,&c->owner->process->text_globals->separator,error);
+}
+static int base_character(struct game_context *c,unsigned logical,int *enabled,int *error)
+{
+ const struct ssx3_frontend_rules *rules=&c->owner->process->frontend_rules;uint32_t flags;
+ if(logical<2)flags=rules->player[logical].flags;
+ else if(logical==2)flags=rules->flags;
+ else {*error=ENOTSUP;return 0;}
+ *enabled=(flags&2u)!=0;return 1;
+}
 static int decimal(struct game_context *c,struct ssx3_ui_object *v,const char *key,int32_t value,int *error)
 {
  const uint16_t *fmt=NULL;if(!c->owner->process->locale||!ssx3_ui_locale_lookup(c->owner->process->locale,ssx3_ui_name_id(key),&fmt,error))return 0;
@@ -98,13 +117,14 @@ static int configure(struct ssx3_ui_context *base,struct ssx3_ui_object *v,int *
   if(!player_zero(c,&characters,&data,&logical,&mapped,error))return 0;
   if(id==ssx3_ui_name_id("rider name")){
    const char *name=ssx3_character_selected_name(characters,logical);if(!name){*error=ENODATA;return 0;}
-   uint16_t wide[128];size_t n=0;while(name[n]&&n<127){wide[n]=(uint8_t)name[n];n++;}if(name[n]){*error=EOVERFLOW;return 0;}wide[n]=0;return set_wide(c,v,wide,error);
+   return set_narrow(c,v,name,error);
   }
   struct ssx3_character_selection *active=&characters->selections[mapped];
   int character=active->character,profile=active->identity==-1?2:(int)(active->flags&1u);
   if(character<0||character>=10||profile<0||profile>=3){*error=EINVAL;return 0;}
   int total=0;for(unsigned i=0;i<7;i++)total+=(int8_t)data->current_values[profile][character][i]/5;
-  int rank=total/7;if(rank<1)rank=1;if(active->flags&2u)rank=1;
+  int use_base=0;if(!base_character(c,logical,&use_base,error))return 0;
+  int rank=total/7;if(rank<1)rank=1;if(use_base)rank=1;
   return decimal(c,v,"kT_OVRCMNLevelNum",rank,error);
  }
  return 1;
@@ -120,15 +140,16 @@ static int configure_player(struct game_context *c,unsigned player,int *error)
  if(logical==6){*error=ENODATA;return 0;}
  unsigned mapped=characters->active_selections[logical];
  struct ssx3_character_selection *selection=&characters->selections[mapped];
- int character=data->current_selections[mapped].character,profile=selection->identity==-1?2:(int)(selection->flags&1u);
+ int character=selection->character,profile=selection->identity==-1?2:(int)(selection->flags&1u);
  if(character<0||character>=10||profile<0||profile>=3){*error=EINVAL;return 0;}
- int32_t values[7];int rank=0;
- if(!ssx3_game_services_current_values(c->owner->process->services,(unsigned)profile,(unsigned)character,values,error))return 0;
- for(unsigned i=0;i<7;i++){rank+=values[i]/5;if(data->current_selections[logical].flags&2u)values[i]=5;}
- rank/=7;if(rank<1)rank=1;if(data->current_selections[logical].flags&2u)rank=1;
+ int32_t values[7];int rank=0,use_base=0;
+ if(!ssx3_game_services_current_values(c->owner->process->services,(unsigned)profile,(unsigned)character,values,error)||
+    !base_character(c,logical,&use_base,error))return 0;
+ for(unsigned i=0;i<7;i++){rank+=values[i]/5;if(use_base)values[i]=5;}
+ rank/=7;if(rank<1)rank=1;if(use_base)rank=1;
  char name[16];snprintf(name,sizeof name,"ranking0%u",player);
  struct ssx3_ui_object *v=ssx3_ui_graph_find(&c->screen->graph,ssx3_ui_name_id(name));
- if(v){char number[32];snprintf(number,sizeof number,"%d",rank);uint16_t wide[32];size_t i=0;do{wide[i]=(uint8_t)number[i];}while(number[i++]&&i<32);if(!set_wide(c,v,wide,error))return 0;}
+ if(v){char number[32];snprintf(number,sizeof number,"%d",rank);if(!set_narrow(c,v,number,error))return 0;}
  for(unsigned i=0;i<7;i++){
   snprintf(name,sizeof name,"%u0%u",player+1,i);
   struct ssx3_ui_object *label=ssx3_ui_graph_find(&c->screen->graph,ssx3_ui_name_id(name));
@@ -157,11 +178,18 @@ static int activate(struct ssx3_ui_context *base,int *error)
 }
 static int transition(struct ssx3_ui_context *base,int requested,int *complete,int *error)
 {
- (void)requested;struct game_context *c=(void *)base;*error=0;*complete=0;
- struct ssx3_ui_object *v=c->screen?ssx3_ui_graph_find(&c->screen->graph,ssx3_ui_name_id("%")):NULL;if(!v)return 1;
- float progress=atomic_load_explicit(&c->owner->process->game_loop->transition.value,memory_order_relaxed);
- char str[32];int n=snprintf(str,sizeof str,"%3d%%",ssx3_float_to_game_int(progress));
- if(n<0||(size_t)n>=sizeof str){*error=EOVERFLOW;return 0;}uint16_t wide[32];for(int i=0;i<=n;i++)wide[i]=(uint8_t)str[i];return set_wide(c,v,wide,error);
+ struct game_context *c=(void *)base;*error=0;*complete=0;
+ struct ssx3_ui_object *v=c->screen?ssx3_ui_graph_find(&c->screen->graph,ssx3_ui_name_id("%")):NULL;
+ if(v){
+  float progress=atomic_load_explicit(&c->owner->process->game_loop->transition.value,memory_order_relaxed);
+  char str[32];int n=snprintf(str,sizeof str,"%3d%%",ssx3_float_to_game_int(progress));
+  if(n<0||(size_t)n>=sizeof str){*error=EOVERFLOW;return 0;}
+  uint16_t wide[32];for(int i=0;i<=n;i++)wide[i]=(uint8_t)str[i];if(!set_wide(c,v,wide,error))return 0;
+ }
+ if(requested&&c->owner->process->process_context->game_mode.selection.session==2){
+  if(!configure_player(c,0,error)||!configure_player(c,1,error))return 0;
+ }
+ return 1;
 }
 static int apply(struct ssx3_ui_context *b,int active,int *error){(void)active;*error=0;return !b->first_screen||ssx3_ui_screen_set_active(b->first_screen,1,error);}
 static int poll(struct ssx3_ui_context *b,int *complete,int *error){(void)b;*error=0;*complete=0;return 1;}

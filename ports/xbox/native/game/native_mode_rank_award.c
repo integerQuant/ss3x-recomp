@@ -13,7 +13,7 @@
 #include <stdio.h>
 static int rank_award_error(int line,int error)
 {fprintf(stderr,"RANK_AWARD_FAILURE line=%d error=%d\n",line,error);return error;}
-int ssx3_game_services_award_words_borrow(struct ssx3_game_services_owner *,struct ssx3_mode_award_words **);
+int ssx3_game_services_award_words_borrow_marshaled(struct ssx3_game_services_owner *,struct ssx3_mode_award_words **);
 int ssx3_rider_award_grant_other(struct ssx3_rider_award_services *,int32_t,int32_t,unsigned);
 static int kind(struct ssx3_rider_award_services*s,unsigned n){int present;return ssx3_game_services_kind_access(s->services,n,&present);}
 static int grant(struct ssx3_rider_award_services*s,int p,int c,unsigned id)
@@ -58,7 +58,7 @@ int ssx3_mode_result_apply_rank_award(struct ssx3_rider_award_services *s,struct
  }
  int perfect;e=ssx3_game_services_finish_all_perfect(s->services,s->catalog,s->characters,profile,character,&perfect);if(e)return rank_award_error(__LINE__,e);
  if(perfect&&!(v->summary&1)){e=grant(s,profile,character,0);if(e)return rank_award_error(__LINE__,e);}
- struct ssx3_mode_award_words *words=NULL;e=ssx3_game_services_award_words_borrow(s->services,&words);if(e)return rank_award_error(__LINE__,e);if(!words)return ENODATA;
+ struct ssx3_mode_award_words *words=NULL;e=ssx3_game_services_award_words_borrow_marshaled(s->services,&words);if(e)return rank_award_error(__LINE__,e);if(!words)return ENODATA;
  words->amount=award;words->medal=medal;words->initialized=1;
  if(medal==-1)return 0;
  int special=0,completed=1;

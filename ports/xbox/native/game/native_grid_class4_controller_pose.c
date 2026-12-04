@@ -1,4 +1,5 @@
 #include "native_grid_class4_controller.h"
+#include "native_grid_roller_controller.h"
 #include "native_grid_class4_motion.h"
 #include "native_grid_class4_owner.h"
 #include "native_grid_class14_owner.h"
@@ -47,7 +48,7 @@ int ssx3_grid_class4_controller_update_pose(struct ssx3_grid_class4_controller *
 {
  if(c&&c->kind==SSX3_GRID_CLASS4_CONTROLLER_PATH1)return path1_pose(c);
  if(!c||c->kind!=SSX3_GRID_CLASS4_CONTROLLER_TYPE2||!c->objects||!c->records||
-    !c->object_count||c->object_count>64||!c->path.path||!c->render)return EINVAL;
+    !c->object_count||c->object_count>INT32_MAX||!c->path.path||!c->render)return EINVAL;
  float count=ssx3_native_original_i32_f32((int32_t)c->object_count);
  float step=ssx3_native_pc24_div_store(ssx3_native_pc24_load_extended(c->path.total),count);
  float distance=c->distance,roll[16];
@@ -82,6 +83,7 @@ int ssx3_grid_class4_controller_update_pose(struct ssx3_grid_class4_controller *
 int ssx3_grid_class4_controller_update(struct ssx3_grid_class4_controller *c,int *pose_changed)
 {
  if(!c||!pose_changed)return EINVAL;
+ if(c->kind==SSX3_GRID_CLASS4_CONTROLLER_ROLLER){int e=ssx3_grid_roller_update(c);if(e)return e;*pose_changed=0;return 0;}
  if(c->kind==SSX3_GRID_CLASS4_CONTROLLER_SNAPSHOT){
   if(!c->process||!c->snapshot_object)return ENODATA;
   int e=ssx3_avalanche_snapshot_transform(&c->process->avalanche,c->snapshot_object,c->fixed_matrix);
@@ -157,6 +159,9 @@ int ssx3_grid_class4_controller_update(struct ssx3_grid_class4_controller *c,int
 int ssx3_grid_class4_controller_after_update(struct ssx3_grid_class4_controller *c,int *finish)
 {
  if(!c||!finish)return EINVAL;
+ if(c->kind==SSX3_GRID_CLASS4_CONTROLLER_ROLLER){if(!c->roller)return ENODATA;
+  enum ssx3_numeric_order order=ssx3_native_original_compare_f32(c->roller->elapsed,17);
+  *finish=order==SSX3_NUM_EQUAL||order==SSX3_NUM_GREATER;return 0;}
  if(c->kind==SSX3_GRID_CLASS4_CONTROLLER_PATH1){*finish=c->path1_finished!=0;c->path1_finished=0;return 0;}
  if(c->kind==SSX3_GRID_CLASS4_CONTROLLER_FIXED||c->kind==SSX3_GRID_CLASS4_CONTROLLER_FOLLOW||c->kind==SSX3_GRID_CLASS4_CONTROLLER_CUSTOM||c->kind==SSX3_GRID_CLASS4_CONTROLLER_SNAPSHOT){*finish=0;return 0;}
  if(c->kind!=SSX3_GRID_CLASS4_CONTROLLER_TYPE2)return EINVAL;

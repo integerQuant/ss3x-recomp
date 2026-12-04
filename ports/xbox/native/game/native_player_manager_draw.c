@@ -1,4 +1,6 @@
 #include "native_player_manager.h"
+#include "native_player_lifecycle.h"
+#include "native_gameplay_course_input.h"
 #include "native_player_owner.h"
 #include "native_gameplay_owner.h"
 #include "native_gameplay_world.h"
@@ -29,9 +31,10 @@
 #include <xmmintrin.h>
 static int visibility(struct ssx3_player *p,struct ssx3_native_gameplay_state *g,const float matrix[16])
 {
- if(!p->source_flag_84c||p->load_state!=7||p->effect_flag_a87){p->effect_draw_visible=0;return 0;}
+ if(!p->source_flag_84c||p->load_state!=7||p->load_reset_pending||p->load_error||p->effect_flag_a87){p->effect_draw_visible=0;return 0;}
  p->effect_draw_visible=ssx3_native_box_visibility(p->motion.pose_460,p->motion.pose_470,matrix)!=1;
- if(p->pose_override&&!p->effect_draw_visible)return ENOTSUP;
+ if(p->pose_override&&!p->effect_draw_visible)
+  p->effect_draw_visible=ssx3_native_box_visibility(p->physics.board.previous_position,p->physics.board.initial_position,matrix)!=1;
  if(!p->pose_override){
   int blocked=0;int e=ssx3_grid_occlusion_test(g->occlusion,p->bounds_center,&blocked);if(e)return e;
   if(blocked)p->effect_draw_visible=0;
@@ -247,6 +250,24 @@ static int draw_model_prefix(struct ssx3_player *p,struct ssx3_native_gameplay_s
   p->effect_draw_suppressed=p->effect_distance_class==2;
  return 0;
 }
+static int draw_roster(struct ssx3_player_manager *m,struct ssx3_player *out[6],int32_t *count)
+{
+ if(m->human_count<0||m->human_count>2||m->computer_count<0||m->computer_count>5||
+    m->computer_actor_count<0||m->computer_actor_count>5||m->mission_count<0||m->mission_count>1)return ERANGE;
+ *count=0;
+ if(m->mission_count&&m->human_count){
+  int32_t mode=1;if(m->gameplay->course_input){int e=ssx3_native_gameplay_course_input_mode(m->gameplay,&mode);if(e)return e;}
+  out[0]=mode?ssx3_player_mission_player(m->mission_riders[0]):m->humans[0];*count=1;
+ }else {
+  for(int32_t i=0;i<m->human_count;i++)out[(*count)++]=m->humans[i];
+  if(m->state_flag_15)for(int32_t i=0;i<m->computer_count;i++){
+   if(*count>=6)return ERANGE;out[(*count)++]=m->computers[i];}
+  if(m->state_flag_8c)for(int32_t i=0;i<m->computer_actor_count;i++){
+   if(*count>=6)return ERANGE;out[(*count)++]=m->computer_actors[i];}
+ }
+ for(int32_t i=0;i<*count;i++)if(!out[i])return ENODATA;
+ return 0;
+}
 int ssx3_player_manager_draw(struct ssx3_player_manager *m)
 {
  if(!m||!m->constructed||!m->gameplay||!m->gameplay->world||!m->gameplay->world->render||!m->gameplay->occlusion)return EINVAL;
@@ -257,34 +278,34 @@ int ssx3_player_manager_draw(struct ssx3_player_manager *m)
   struct ssx3_player *p=m->players[i];if(!p)return ENODATA;
   if(!p->source_flag_84c&&p->source_frame_850==-1){uint32_t bits=(uint32_t)r->frame_number+4u;memcpy(&p->source_frame_850,&bits,4);}
  }
- if(m->mission_count||m->computer_count||m->computer_actor_count||m->human_count<0||m->human_count>2)return ENOTSUP;
+ struct ssx3_player *roster[6];int32_t count=0;int roster_error=draw_roster(m,roster,&count);if(roster_error)return roster_error;
  float matrix[16];memcpy(matrix,r->first_transform,sizeof matrix);ssx3_native_matrix_multiply(matrix,r->camera_matrix);
- for(int32_t i=0;i<m->human_count;i++){
-  if(!m->humans[i])return ENODATA;int e=visibility(m->humans[i],g,matrix);if(e){fprintf(stderr,"PLAYER_DRAW_FAILURE stage=visibility index=%d error=%d view=%u visible=%u frame=%d native=%d\n",i,e,g->views->current_view,m->humans[i]->effect_draw_visible,r->frame_number,r->native_error);return e;}
+ for(int32_t i=0;i<count;i++){
+  if(!roster[i])return ENODATA;int e=visibility(roster[i],g,matrix);if(e){fprintf(stderr,"PLAYER_DRAW_FAILURE stage=visibility index=%d error=%d view=%u visible=%u frame=%d native=%d\n",i,e,g->views->current_view,roster[i]->effect_draw_visible,r->frame_number,r->native_error);return e;}
  }
- for(int32_t i=0;i<m->human_count;i++)if(m->humans[i]->effect_draw_visible){
-  int e=draw_lighting(m->humans[i],g,r);if(e){fprintf(stderr,"PLAYER_DRAW_FAILURE stage=lighting index=%d error=%d view=%u visible=%u frame=%d native=%d\n",i,e,g->views->current_view,m->humans[i]->effect_draw_visible,r->frame_number,r->native_error);return e;}
+ for(int32_t i=0;i<count;i++)if(roster[i]->effect_draw_visible){
+  int e=draw_lighting(roster[i],g,r);if(e){fprintf(stderr,"PLAYER_DRAW_FAILURE stage=lighting index=%d error=%d view=%u visible=%u frame=%d native=%d\n",i,e,g->views->current_view,roster[i]->effect_draw_visible,r->frame_number,r->native_error);return e;}
  }
- for(int32_t i=0;i<m->human_count;i++){int e=draw_model_prefix(m->humans[i],g,r);if(e){fprintf(stderr,"PLAYER_DRAW_FAILURE stage=model index=%d error=%d view=%u visible=%u frame=%d native=%d\n",i,e,g->views->current_view,m->humans[i]->effect_draw_visible,r->frame_number,r->native_error);return e;}}
- for(int32_t i=0;i<m->human_count;i++){int e=shadow_draw(m->humans[i],g,r);if(e){fprintf(stderr,"PLAYER_DRAW_FAILURE stage=shadow index=%d error=%d view=%u visible=%u frame=%d native=%d\n",i,e,g->views->current_view,m->humans[i]->effect_draw_visible,r->frame_number,r->native_error);return e;}}
+ for(int32_t i=0;i<count;i++){int e=draw_model_prefix(roster[i],g,r);if(e){fprintf(stderr,"PLAYER_DRAW_FAILURE stage=model index=%d error=%d view=%u visible=%u frame=%d native=%d\n",i,e,g->views->current_view,roster[i]->effect_draw_visible,r->frame_number,r->native_error);return e;}}
+ for(int32_t i=0;i<count;i++){int e=shadow_draw(roster[i],g,r);if(e){fprintf(stderr,"PLAYER_DRAW_FAILURE stage=shadow index=%d error=%d view=%u visible=%u frame=%d native=%d\n",i,e,g->views->current_view,roster[i]->effect_draw_visible,r->frame_number,r->native_error);return e;}}
  if(!g->process||!r->effect_assets)return ENODATA;
  if(r->effect_assets->trail_selector_index<0||r->effect_assets->trail_selector_index>=SSX3_EFFECT_ASSET_COUNT)return ERANGE;
  struct ssx3_player_board_trail_draw_inputs trail={.disabled=g->process->player.trail_disabled_378c28,
   .fade_count=g->world->render->player_effects_tuning.trail.fade_count,.history_limit=g->world->render->player_effects_tuning.trail.history_limit,
   .pass_parameter=g->world->render->player_effects_tuning.trail.draw_parameter,
   .texture_selector=(int16_t)(uint16_t)r->effect_assets->selectors[r->effect_assets->trail_selector_index]};
- for(int32_t i=0;i<m->human_count;i++){int e=ssx3_player_board_trail_draw(&m->humans[i]->physics.effects.board_trail,r,&r->owner->commands,&trail);if(e){fprintf(stderr,"PLAYER_DRAW_FAILURE stage=trail index=%d error=%d view=%u visible=%u frame=%d native=%d\n",i,e,g->views->current_view,m->humans[i]->effect_draw_visible,r->frame_number,r->native_error);return e;}}
- for(int32_t i=0;i<m->human_count;i++){struct ssx3_player *p=m->humans[i];int e=ssx3_player_color_pulse_draw(&p->physics.effects.pulse,p,g,NULL,r,&r->owner->commands);if(e){fprintf(stderr,"PLAYER_DRAW_FAILURE stage=pulse index=%d error=%d view=%u visible=%u frame=%d native=%d\n",i,e,g->views->current_view,m->humans[i]->effect_draw_visible,r->frame_number,r->native_error);return e;}}
+ for(int32_t i=0;i<count;i++){int e=ssx3_player_board_trail_draw(&roster[i]->physics.effects.board_trail,r,&r->owner->commands,&trail);if(e){fprintf(stderr,"PLAYER_DRAW_FAILURE stage=trail index=%d error=%d view=%u visible=%u frame=%d native=%d\n",i,e,g->views->current_view,roster[i]->effect_draw_visible,r->frame_number,r->native_error);return e;}}
+ for(int32_t i=0;i<count;i++){struct ssx3_player *p=roster[i];int e=ssx3_player_color_pulse_draw(&p->physics.effects.pulse,p,g,NULL,r,&r->owner->commands);if(e){fprintf(stderr,"PLAYER_DRAW_FAILURE stage=pulse index=%d error=%d view=%u visible=%u frame=%d native=%d\n",i,e,g->views->current_view,roster[i]->effect_draw_visible,r->frame_number,r->native_error);return e;}}
  if(!g->process||!r->effect_assets)return ENODATA;
- for(int32_t i=0;i<m->human_count;i++){struct ssx3_player *p=m->humans[i];int e=ssx3_player_board_wake_draw(&p->physics.effects.board_wake,r,&r->owner->commands,&g->process->player.wake_disabled_378c38,&r->effect_assets->selectors[56]);if(e){fprintf(stderr,"PLAYER_DRAW_FAILURE stage=wake index=%d error=%d view=%u visible=%u frame=%d native=%d\n",i,e,g->views->current_view,m->humans[i]->effect_draw_visible,r->frame_number,r->native_error);return e;}}
- for(int32_t i=0;i<m->human_count;i++){struct ssx3_player *p=m->humans[i];int e=ssx3_player_air_draw(&p->physics.effects.air,p,r,&r->owner->commands,&g->world->render->player_effects_tuning.air);if(e){fprintf(stderr,"PLAYER_DRAW_FAILURE stage=air index=%d error=%d view=%u visible=%u frame=%d native=%d\n",i,e,g->views->current_view,m->humans[i]->effect_draw_visible,r->frame_number,r->native_error);return e;}}
- for(int32_t i=0;i<m->human_count;i++){struct ssx3_player *p=m->humans[i];int e=ssx3_player_speed_boost_draw(&p->physics.effects.boost,p,&g->world->render->player_effects_tuning.boost,r,&r->owner->commands);if(e){fprintf(stderr,"PLAYER_DRAW_FAILURE stage=boost index=%d error=%d view=%u visible=%u frame=%d native=%d\n",i,e,g->views->current_view,m->humans[i]->effect_draw_visible,r->frame_number,r->native_error);return e;}}
- for(int32_t i=0;i<m->human_count;i++){int e=ssx3_player_air_planes_draw(&m->humans[i]->physics.effects.planes,r,&r->owner->commands);if(e){fprintf(stderr,"PLAYER_DRAW_FAILURE stage=planes index=%d error=%d view=%u visible=%u frame=%d native=%d\n",i,e,g->views->current_view,m->humans[i]->effect_draw_visible,r->frame_number,r->native_error);return e;}}
+ for(int32_t i=0;i<count;i++){struct ssx3_player *p=roster[i];int e=ssx3_player_board_wake_draw(&p->physics.effects.board_wake,r,&r->owner->commands,&g->process->player.wake_disabled_378c38,&r->effect_assets->selectors[56]);if(e){fprintf(stderr,"PLAYER_DRAW_FAILURE stage=wake index=%d error=%d view=%u visible=%u frame=%d native=%d\n",i,e,g->views->current_view,roster[i]->effect_draw_visible,r->frame_number,r->native_error);return e;}}
+ for(int32_t i=0;i<count;i++){struct ssx3_player *p=roster[i];int e=ssx3_player_air_draw(&p->physics.effects.air,p,r,&r->owner->commands,&g->world->render->player_effects_tuning.air);if(e){fprintf(stderr,"PLAYER_DRAW_FAILURE stage=air index=%d error=%d view=%u visible=%u frame=%d native=%d\n",i,e,g->views->current_view,roster[i]->effect_draw_visible,r->frame_number,r->native_error);return e;}}
+ for(int32_t i=0;i<count;i++){struct ssx3_player *p=roster[i];int e=ssx3_player_speed_boost_draw(&p->physics.effects.boost,p,&g->world->render->player_effects_tuning.boost,r,&r->owner->commands);if(e){fprintf(stderr,"PLAYER_DRAW_FAILURE stage=boost index=%d error=%d view=%u visible=%u frame=%d native=%d\n",i,e,g->views->current_view,roster[i]->effect_draw_visible,r->frame_number,r->native_error);return e;}}
+ for(int32_t i=0;i<count;i++){int e=ssx3_player_air_planes_draw(&roster[i]->physics.effects.planes,r,&r->owner->commands);if(e){fprintf(stderr,"PLAYER_DRAW_FAILURE stage=planes index=%d error=%d view=%u visible=%u frame=%d native=%d\n",i,e,g->views->current_view,roster[i]->effect_draw_visible,r->frame_number,r->native_error);return e;}}
  static const uint32_t mode_values[7]={7,5,9,1,1,1,UINT32_MAX};const struct ssx3_menu_particle_modes modes={mode_values,7};
- for(int32_t i=0;i<m->human_count;i++){struct ssx3_player *p=m->humans[i];if(p->effect_draw_visible){int e=ssx3_player_spark_draw(&p->physics.effects.spark,&g->world->render->player_effects_tuning.spark,r,&r->owner->commands,&modes);if(e){fprintf(stderr,"PLAYER_DRAW_FAILURE stage=spark index=%d error=%d view=%u visible=%u frame=%d native=%d\n",i,e,g->views->current_view,m->humans[i]->effect_draw_visible,r->frame_number,r->native_error);return e;}}}
- for(int32_t i=0;i<m->human_count;i++)if(m->humans[i]->effect_draw_visible&&!m->humans[i]->view_icon_class)return ENOTSUP;
- for(int32_t i=0;i<m->human_count;i++){struct ssx3_player *p=m->humans[i];if(p->effect_draw_visible){int e=ssx3_player_spray_draw(&p->physics.effects.spray,p,r,&r->owner->commands,&modes);if(e){fprintf(stderr,"PLAYER_DRAW_FAILURE stage=spray index=%d error=%d view=%u visible=%u frame=%d native=%d\n",i,e,g->views->current_view,m->humans[i]->effect_draw_visible,r->frame_number,r->native_error);return e;}}}
- for(int32_t i=0;i<m->human_count;i++){struct ssx3_player *p=m->humans[i];if(p->effect_draw_visible){int e=ssx3_player_forearm_glow_draw(&p->physics.effects.glow,r,&r->owner->commands);if(e){fprintf(stderr,"PLAYER_DRAW_FAILURE stage=glow index=%d error=%d view=%u visible=%u frame=%d native=%d\n",i,e,g->views->current_view,m->humans[i]->effect_draw_visible,r->frame_number,r->native_error);return e;}}}
- for(int32_t i=0;i<m->human_count;i++){struct ssx3_player *p=m->humans[i];if(!p->attached_effects.collection)return ENODATA;ssx3_menu_particles_draw(p->attached_effects.collection,r,&r->owner->commands,&modes);if(r->native_error){fprintf(stderr,"PLAYER_DRAW_FAILURE stage=attached index=%d error=%d view=%u visible=%u frame=%d\n",i,r->native_error,g->views->current_view,p->effect_draw_visible,r->frame_number);return r->native_error;}}
+ for(int32_t i=0;i<count;i++){struct ssx3_player *p=roster[i];if(p->effect_draw_visible){int e=ssx3_player_spark_draw(&p->physics.effects.spark,&g->world->render->player_effects_tuning.spark,r,&r->owner->commands,&modes);if(e){fprintf(stderr,"PLAYER_DRAW_FAILURE stage=spark index=%d error=%d view=%u visible=%u frame=%d native=%d\n",i,e,g->views->current_view,roster[i]->effect_draw_visible,r->frame_number,r->native_error);return e;}}}
+ for(int32_t i=0;i<count;i++){struct ssx3_player *p=roster[i];if(p->effect_draw_visible){int e=ssx3_player_anger_draw(&p->physics.effects.anger,p,g,r,&r->owner->commands);if(e){fprintf(stderr,"PLAYER_DRAW_FAILURE stage=anger index=%d error=%d view=%u visible=%u frame=%d native=%d\n",i,e,g->views->current_view,p->effect_draw_visible,r->frame_number,r->native_error);return e;}}}
+ for(int32_t i=0;i<count;i++){struct ssx3_player *p=roster[i];if(p->effect_draw_visible){int e=ssx3_player_spray_draw(&p->physics.effects.spray,p,r,&r->owner->commands,&modes);if(e){fprintf(stderr,"PLAYER_DRAW_FAILURE stage=spray index=%d error=%d view=%u visible=%u frame=%d native=%d\n",i,e,g->views->current_view,roster[i]->effect_draw_visible,r->frame_number,r->native_error);return e;}}}
+ for(int32_t i=0;i<count;i++){struct ssx3_player *p=roster[i];if(p->effect_draw_visible){int e=ssx3_player_forearm_glow_draw(&p->physics.effects.glow,r,&r->owner->commands);if(e){fprintf(stderr,"PLAYER_DRAW_FAILURE stage=glow index=%d error=%d view=%u visible=%u frame=%d native=%d\n",i,e,g->views->current_view,roster[i]->effect_draw_visible,r->frame_number,r->native_error);return e;}}}
+ for(int32_t i=0;i<count;i++){struct ssx3_player *p=roster[i];if(!p->attached_effects.collection)return ENODATA;ssx3_menu_particles_draw(p->attached_effects.collection,r,&r->owner->commands,&modes);if(r->native_error){fprintf(stderr,"PLAYER_DRAW_FAILURE stage=attached index=%d error=%d view=%u visible=%u frame=%d\n",i,r->native_error,g->views->current_view,p->effect_draw_visible,r->frame_number);return r->native_error;}}
  return 0;
 }

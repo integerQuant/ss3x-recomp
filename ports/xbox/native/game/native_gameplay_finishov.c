@@ -71,7 +71,7 @@ static int text_score(struct finishov *o,int32_t bits,int *error)
 }
 static int selected(struct finishov *o,int32_t *slot,struct ssx3_game_services_data **data,int *error)
 {
- struct ssx3_character_process *c=NULL;int e=ssx3_game_services_player_state_borrow(o->game->process->frontend->services,&c,data);
+ struct ssx3_character_process *c=NULL;int e=ssx3_game_services_player_state_borrow_marshaled(o->game->process->frontend->services,&c,data);
  if(!e)e=ssx3_gameplay_ordering_first_selected(c,*data,slot);
  if(!e&&(*slot<0||*slot>=10||*slot>=o->game->players->player_count||!o->game->players->players[*slot]))e=ENODATA;
  if(e){*error=e;return 0;}return 1;
@@ -133,7 +133,7 @@ static int populate(struct finishov *o,int *error)
  int e=ssx3_game_mode_hud_state(m,&current,&round,&a,&elapsed,&b);if(e){*error=e;return 0;}
  if(o->kind==13){e=ssx3_game_mode_result_first_phase(m,&first_phase);if(e){*error=e;return 0;}}
  if(!selected(o,&slot,&data,error))return 0;
- struct ssx3_mode_award_words *award=NULL;e=ssx3_game_services_award_words_borrow(p->frontend->services,&award);if(e){*error=e;return 0;}
+ struct ssx3_mode_award_words *award=NULL;e=ssx3_game_services_award_words_borrow_marshaled(p->frontend->services,&award);if(e){*error=e;return 0;}
  if(!award||!award->initialized){*error=ENODATA;return 0;}
  const char *run[]={"firstrun","secondrun","thirdrun","finalrun"};for(unsigned i=0;i<4;i++)visible(o,run[i],0);
  if(o->kind==13&&m->selection.category!=6&&current>=0&&current<=3)visible(o,run[current<2?0:current==2?1:3],1);

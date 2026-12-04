@@ -10,10 +10,13 @@ This vault explains the port, not the history of agent activity.
 - Distinguish private proposal, integrated code, reviewed readiness and verified behavior.
 - Put original-code addresses, disassembly, hashes and raw logs in evidence references.
 - Link related notes. Keep one maintained home for each fact.
+- Keep completed/current tasks in the work checklist and foreseen work in the backlog.
+  Preserve stable IDs and scoped historical acceptance; update status with the work.
 
 ## Keep it small
 
 Aim for 30–70 lines per system note. Split by responsibility when necessary.
+Checklists may be longer; keep each task brief and link its system note for detail.
 A handoff describes current work and its next checkpoint, not previous runs.
 Replace stale claims. Archive superseded detail; do not append progress diaries.
 No checkbox totals, invented percentages, checkpoint-number prose or opaque chains

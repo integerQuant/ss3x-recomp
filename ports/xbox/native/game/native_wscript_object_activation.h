@@ -5,4 +5,6 @@ struct ssx3_wscript_process;struct ssx3_grid_object;struct ssx3_grid_metadata_pa
 int ssx3_wscript_object_abort_enter(struct ssx3_wscript_process *,struct ssx3_grid_object *,int *);
 int ssx3_wscript_object_enter(struct ssx3_wscript_process *,struct ssx3_grid_metadata_parent *,struct ssx3_grid_object *);
 int ssx3_wscript_object_leave(struct ssx3_wscript_process *,struct ssx3_grid_metadata_parent *,struct ssx3_grid_object *);
+struct ssx3_sound_cancel_outcome;
+int ssx3_wscript_object_abort_enter_continue(struct ssx3_wscript_process *,struct ssx3_grid_object *,struct ssx3_sound_cancel_outcome *);
 #endif

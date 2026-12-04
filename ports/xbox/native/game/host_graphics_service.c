@@ -21,7 +21,7 @@ struct service_job {
  struct ssx3_host_graphics_parent_view parent;
  ssx3_graphics_job_result_view result_view;
  struct ssx3_host_graphics_view source_view;
- struct ssx3_gpu_present_loan image_loan;unsigned image_exposed;
+ struct ssx3_gpu_present_loan image_loan;unsigned image_exposed,present_ready;
  struct ssx3_graphics_service_readback metadata;
  struct ssx3_graphics_service_readback *external;
 };
@@ -240,7 +240,7 @@ static size_t execute(ssx3_host_graphics_service *s,const ssx3_graphics_job_work
  const ssx3_graphics_job_request *q=&w->request;
  struct ssx3_host_graphics_outcome f={0};
  struct ssx3_host_graphics_resource_info ri={0};
- r->service_generation=s->generation;r->values[0]=q->operation;
+ r->service_generation=s->generation;r->values[0]=q->operation;j->pending=0;
  if(!valid_request(s,q)){r->code=SSX3_GRAPHICS_SERVICE_ARGUMENT;return 0;}
  switch(q->operation){
  case SSX3_GRAPHICS_SERVICE_SOURCE_OPCODE_FRAME:return execute_loading(s,w,j,r);
@@ -276,9 +276,10 @@ static size_t execute(ssx3_host_graphics_service *s,const ssx3_graphics_job_work
   break;
  }
  case SSX3_GRAPHICS_SERVICE_PRESENT_IMAGE:{
-  f=ssx3_host_graphics_factory_present_acquire(s->factory,s->resource,q->arguments[0],&j->image_loan);effect_report(r,f);
-  if(f.code)break;
-  retain_job(s,j,r,1);if(r->code)break;
+  if(!j->parent.lease_id){retain_job(s,j,r,1);if(r->code)break;}
+  f=ssx3_host_graphics_factory_present_acquire(s->factory,s->resource,q->arguments[0],&j->image_loan);
+  if(j->image_loan.surface&&f.backend_status==SSX3_GPU_GL_TIMEOUT){j->pending=1;j->work=*w;return 0;}
+  j->pending=0;effect_report(r,f);if(f.code)break;
   r->resource_generation=s->resource_generation;set64(&r->values[7],s->factory_generation);
   r->values[1]=j->image_loan.width;r->values[2]=j->image_loan.height;r->values[4]=q->arguments[0];
   break;
@@ -415,7 +416,7 @@ struct ssx3_graphics_service_outcome ssx3_host_graphics_service_pump(ssx3_host_g
   if(q.code){*out=p;return queue_out(q);}
   j->metadata.lease_generation=j->result_view.lease_generation;p.readback_retained=1;
  }
- if(!p.result.code&&j->image_loan.surface)p.image_retained=1;
+ if(!p.result.code&&j->image_loan.surface){j->present_ready=1;p.image_retained=1;}
  *out=p;return outcome(SSX3_GRAPHICS_SERVICE_OK);
 }
 struct ssx3_graphics_service_outcome ssx3_host_graphics_service_owner_wait(ssx3_host_graphics_service *s,uint32_t ms) {
@@ -427,12 +428,13 @@ struct ssx3_graphics_service_outcome ssx3_host_graphics_service_owner_wait(ssx3_
 struct ssx3_graphics_service_outcome ssx3_host_graphics_service_present_image(ssx3_host_graphics_service *s,const ssx3_graphics_job_ticket *t,struct ssx3_gpu_present_loan **out){
  if(!s||!out||*out)return outcome(SSX3_GRAPHICS_SERVICE_ARGUMENT);if(!owner(s))return outcome(SSX3_GRAPHICS_SERVICE_THREAD);
  struct service_job *j=job_for(s,t);if(!j||!j->image_loan.surface)return outcome(SSX3_GRAPHICS_SERVICE_STALE);
- if(j->image_exposed)return outcome(SSX3_GRAPHICS_SERVICE_BUSY);j->image_exposed=1;*out=&j->image_loan;return outcome(SSX3_GRAPHICS_SERVICE_OK);
+ if(!j->present_ready||j->pending||j->image_exposed)return outcome(SSX3_GRAPHICS_SERVICE_BUSY);j->image_exposed=1;*out=&j->image_loan;return outcome(SSX3_GRAPHICS_SERVICE_OK);
 }
 struct ssx3_graphics_service_outcome ssx3_host_graphics_service_present_release(ssx3_host_graphics_service *s,const ssx3_graphics_job_ticket *t){
  if(!s)return outcome(SSX3_GRAPHICS_SERVICE_ARGUMENT);if(!owner(s))return outcome(SSX3_GRAPHICS_SERVICE_THREAD);
  struct service_job *j=job_for(s,t);if(!j||!j->image_loan.surface)return outcome(SSX3_GRAPHICS_SERVICE_STALE);
- struct ssx3_host_graphics_outcome f=ssx3_host_graphics_factory_present_release(s->factory,&j->image_loan);if(!f.code)j->image_exposed=0;return factory_out(f);
+ if(!j->present_ready||j->pending)return outcome(SSX3_GRAPHICS_SERVICE_BUSY);
+ struct ssx3_host_graphics_outcome f=ssx3_host_graphics_factory_present_release(s->factory,&j->image_loan);if(!f.code)j->image_exposed=j->present_ready=0;return factory_out(f);
 }
 struct ssx3_graphics_service_outcome ssx3_host_graphics_service_readback_acquire(ssx3_host_graphics_service *s,
  const ssx3_graphics_job_ticket *t,struct ssx3_graphics_service_readback *v) {

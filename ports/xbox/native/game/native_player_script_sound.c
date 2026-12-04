@@ -45,7 +45,8 @@ int ssx3_player_script_sound_retire_inactive(struct ssx3_player_script *o,
   if(!(active&(1u<<*cursor))&&*handle>=0){
    struct ssx3_sound_monitor_outcome outcome={0};
    int error=ssx3_sound_inherited_stop_monitor(&sound->inherited,1,*handle,0.0f,&outcome);
-   if(error&&!outcome.backend_completed)return error;
+   if(outcome.consumed_error&&!*pending_error)*pending_error=outcome.consumed_error;
+   if(!outcome.backend_completed)return error?error:EBUSY;
    *handle=-1;
    if(error&&!*pending_error)*pending_error=error;
   }
@@ -66,7 +67,8 @@ int ssx3_player_script_sound_stop_all(struct ssx3_player_script *o,
   if(*handle>=0){
    struct ssx3_sound_monitor_outcome outcome={0};
    int error=ssx3_sound_inherited_stop_monitor(&sound->inherited,1,*handle,0.0f,&outcome);
-   if(error&&!outcome.backend_completed)return error;
+   if(outcome.consumed_error&&!*pending_error)*pending_error=outcome.consumed_error;
+   if(!outcome.backend_completed)return error?error:EBUSY;
    if(error&&!*pending_error)*pending_error=error;
   }
   *handle=-1;++*cursor;

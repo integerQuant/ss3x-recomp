@@ -51,11 +51,12 @@ static int set_parent_chain(struct ssx3_ui_context *c,int visible)
 static enum ssx3_native_ui_update_status finish_retirement_notification(
  struct ssx3_ui_engine *engine,struct ssx3_ui_context *context,int *error,int *revisit,int *pending)
 {
- struct ssx3_ui_context *parent=context->parent;
+ struct ssx3_ui_context *parent=context->parent;int first=0;
  if(context->retirement_notify_pending){
   int complete=0;
   if(!parent||!parent->ops||!parent->ops->parent_notify_operation){*error=EINVAL;return SSX3_NATIVE_UI_UPDATE_ACTION_ERROR;}
-  if(!parent->ops->parent_notify_operation(parent,context,0x16u,&complete,error))return SSX3_NATIVE_UI_UPDATE_ACTION_ERROR;
+  int ok=parent->ops->parent_notify_operation(parent,context,0x16u,&complete,error);
+  if(!ok){if(!complete)return SSX3_NATIVE_UI_UPDATE_ACTION_ERROR;first=*error?*error:EIO;}
   if(!complete){*pending=1;return SSX3_NATIVE_UI_UPDATE_OK;}
   context->retirement_notify_pending=0;
  }
@@ -65,7 +66,7 @@ static enum ssx3_native_ui_update_status finish_retirement_notification(
   if(engine->pending_primary==context)engine->pending_primary=NULL;
  }else {context->state_flags&=(uint16_t)~8u;engine->pending_primary=NULL;}
  if((!parented||found)&&!any_active(engine)&&!start_phase(engine,1))start_phase(engine,8);
- *revisit=!parented;return SSX3_NATIVE_UI_UPDATE_OK;
+ *revisit=!parented;if(first){*error=first;return SSX3_NATIVE_UI_UPDATE_ACTION_ERROR;}return SSX3_NATIVE_UI_UPDATE_OK;
 }
 static enum ssx3_native_ui_update_status ui_primary_failure(struct ssx3_ui_context *context,unsigned phase,int error,enum ssx3_native_ui_update_status status,int line)
 {
@@ -130,9 +131,12 @@ static enum ssx3_native_ui_update_status primary_step(struct ssx3_ui_engine *eng
      if(engine->pending_primary!=context||!ops->resume_menu_action){*error=EINVAL;return ui_primary_failure(context,phase,*error,SSX3_NATIVE_UI_UPDATE_ACTION_ERROR,__LINE__);}
      if(!ops->resume_menu_action(context,&complete,error))return ui_primary_failure(context,phase,*error,SSX3_NATIVE_UI_UPDATE_ACTION_ERROR,__LINE__);
      if(!complete){*pending=1;return SSX3_NATIVE_UI_UPDATE_OK;}
-     input->selected_index=context->input_controller;input->selected=input->controllers[context->input_controller];
-     context->current_controller=context->input_controller;
-     if(ops->post_screen_input&&!ops->post_screen_input(input,context,error)){context->current_controller=0xff;return ui_primary_failure(context,phase,*error,SSX3_NATIVE_UI_UPDATE_ACTION_ERROR,__LINE__);}
+     if(context->input_controller<4){
+      if(!input||!input->controllers){*error=EINVAL;return ui_primary_failure(context,phase,*error,SSX3_NATIVE_UI_UPDATE_ACTION_ERROR,__LINE__);}
+      input->selected_index=context->input_controller;input->selected=input->controllers[context->input_controller];
+      context->current_controller=context->input_controller;
+      if(ops->post_screen_input&&!ops->post_screen_input(input,context,error)){context->current_controller=0xff;return ui_primary_failure(context,phase,*error,SSX3_NATIVE_UI_UPDATE_ACTION_ERROR,__LINE__);}
+     }else if(context->input_controller!=0xff){*error=EINVAL;return ui_primary_failure(context,phase,*error,SSX3_NATIVE_UI_UPDATE_ACTION_ERROR,__LINE__);}
      context->current_controller=0xff;context->input_pending=0;engine->pending_primary=NULL;
     }else{
      if(!ops->update_input(input,context)){*error=engine->native_error?engine->native_error:EIO;return ui_primary_failure(context,phase,*error,SSX3_NATIVE_UI_UPDATE_ACTION_ERROR,__LINE__);}

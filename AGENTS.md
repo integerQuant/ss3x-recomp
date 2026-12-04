@@ -1,22 +1,24 @@
 # SSX3 agent instructions
 
-Owner directive: 2026-12-03. This replaces checklist-driven development and all
-older workflow instructions. This reset authorizes cleanup, documentation and
-planning. Read the handoff for current work authorization; documentation work
-does not resume stopped port implementation.
+Owner directive: 2026-12-03. Maintain a checklist of completed, current and foreseen
+work. Build complete native production responsibilities and their dependencies;
+verification follows substantial implementation and readiness review. Read the
+handoff for authorization; documentation work does not resume stopped implementation.
 
-Read this file, [handoff](docs/next-agent-handoff.md), then the
-[development plan](knowledge/Development%20plan.md). Open only relevant system
-notes and source afterward. Historical checklists are evidence, never a work queue.
+Read this file, [handoff](docs/next-agent-handoff.md), [workflow](docs/active-workflow.md)
+and [work checklist](knowledge/Work%20checklist.md). The
+[development plan](knowledge/Development%20plan.md) defines production checkpoints.
+Open only relevant system notes/source afterward. Historical checklists retain
+their evidence and original acceptance limits; use the maintained tracker for work.
 
 ## Work loop
 
-1. Pick a substantial production responsibility from the current handoff and plan.
+1. Pick a substantial production responsibility from the handoff and work checklist.
 2. Work on the real native implementation.
 3. When a dependency is missing, implement that dependency's full native contract.
 4. Follow its dependencies recursively, then return to the original responsibility.
 5. Review the complete component for production readiness before any testing.
-6. Run minimal, planned verification of the integrated component, then commit it.
+6. Run minimal, planned verification, commit it and update the checklist/system note.
 
 A full dependency includes original initialization, real producers, required
 variants and consumers, ownership, failures, cancellation, shutdown and reuse.
@@ -26,6 +28,14 @@ Unsupported guards stay until their backing is implemented; guarded paths remain
 unfinished. A component pass never establishes completion of its parent service.
 
 ## Implementation and verification
+
+The owner resumed native development after the controlled qualification run on
+2026-12-04. Main owns Pause/return and complete connected native dependencies; new game
+runs remain stopped pending another ready checkpoint and owner direction. Main owns genuine software input and build/runtime integration.
+Up to two Terra 6.1 medium workers may handle independent source
+responsibilities. Keep canonical source immutable during qualification; workers
+prepare isolated changes until Main admits integration. Preserve prior evidence,
+original inputs, installed title and actual saves.
 
 - Use original Xbox evidence and existing native owners before designing behavior.
   Saved analysis first; targeted REA or authenticated mapped bytes when necessary.
@@ -44,11 +54,11 @@ unfinished. A component pass never establishes completion of its parent service.
 - Serialize canonical integration/build/runtime with the shared lock selected by
   local configuration; use the existing validation wrapper when
   the checkpoint is ready. Preserve the installed title until a replacement is
-  intentionally validated. No builds or game runs for this documentation task.
+  intentionally validated. Build/run only after the active readiness checkpoint.
 - One owner per responsibility. Default to solo work. Delegate only independent
-  responsibilities; no duplicate investigations or delegation trees. Workers use
-  private candidates or isolated worktrees. Main reviews and integrates canonical
-  changes. Coordinate shared interfaces before editing them.
+  responsibilities; no duplicate investigations or delegation trees. Isolation is
+  temporary staging; integrate coherent implementation promptly into production.
+  Main composes shared interfaces before canonical verification.
 
 ## Native fidelity
 
@@ -67,12 +77,14 @@ Never fabricate events, inputs, progress, scores, payloads, frames or completion
 to reach a path. Keep component-only test inputs clearly separated from game
 behavior. Unknown original state must be investigated, not filled with guesses.
 
-Proven original bugs may be corrected without separate approval only when the
-change has no gameplay effect. Preserve gameplay bugs and unresolved behavior.
-Existing explicit exceptions remain: initialize Replay checkpoint masks; correct
-the two Sky queue aliases and mission-list link corruption. The prior constructed
-audio-fixture exception applies only to its named audio cases, not other systems.
-See [known behavior](knowledge/Known%20behavior.md) for evidence and limits.
+The owner authorizes all bug fixes when documented and reversible (2026-12-03).
+Record original behavior, the defect, resulting behavior and evidence in
+[known behavior](knowledge/Known%20behavior.md), with raw evidence in local context.
+Keep fixes reviewable and reversible in Git; preserve original inputs and recovery
+archives. Gameplay-affecting corrections are included in this authorization.
+Unknown state must still be investigated rather than replaced with guesses.
+The prior constructed audio-fixture exception applies only to its named audio
+cases, not permission to substitute fixture state for production dependencies.
 
 ## Repository and Git
 
@@ -83,15 +95,15 @@ evidence stay outside Git at the locations recorded in local context.
 Tools, SDKs, builds, installed title and actual saves also stay outside Git.
 No PS2 work, other projects, global tool/configuration changes or permanent deletion.
 
-Local Git commits are now authorized and required. Preserve the recovery archive.
-Checkpoint coherent unfinished work as WIP/unverified on its work branch; do not
-stockpile unrelated changes or require a test merely to preserve work in Git.
-Commit coherent production work and documentation separately. Inspect exact staged
+Commit after significant milestones with substantial, coherent scope. Keep connected
+implementation and its documentation together until that milestone; do not create
+per-helper, small-fix or routine WIP commits. Preserve the recovery archive and
+keep unrelated work separate. Do not run preemptive tests merely to make a commit. Inspect exact staged
 paths and diffs; do not sweep other owners' edits into a commit. An unverified
 baseline must be labeled unverified. A commit does not mean production acceptance.
 Never commit game media, credentials, private keys, saves, generated output or logs.
 GitHub authentication, remote selection and publishing are separate from local
-tracking. Do not push without an explicit request.
+tracking. The owner authorizes remote pushes for port work in this session.
 
 ## Knowledge and communication
 
@@ -100,6 +112,9 @@ Use plain language, system names and code links. Describe behavior and ownership
 Keep raw addresses, hashes and disassembly in evidence references, not narrative.
 No chronological run diaries, checkpoint-ID prose, duplicated status or percentages
 based on checkboxes. Each fact has one home. Keep notes short and link them.
+Maintain the work checklist and future backlog as responsibilities change. Record
+partial integration honestly, add discovered dependencies and preserve historical
+component acceptance. Stable checklist IDs are navigation, not completion evidence.
 Machine names, absolute host paths and local receipt filenames belong in ignored
 `.local/context/`, never maintained portable documentation or dependency pins.
 Update the handoff with the current responsibility, exact open issue and next

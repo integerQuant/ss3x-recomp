@@ -14,13 +14,17 @@ static void queue_push(struct ssx3_sound_load_queue *q,int32_t value)
 static int start_next(struct ssx3_sound_loader *loader);
 static int32_t queue_front(const struct ssx3_sound_load_queue *q)
 {return q->read==q->write?-1:q->items[q->read];}
-static int prepare_effect(struct ssx3_script_sound_effects *effects,int32_t id)
+static int prepare_effect(struct ssx3_sound_loader *loader,struct ssx3_script_sound_effects *effects,int32_t id)
 {
  if(id<0||(size_t)id>=effects->count)return EINVAL;
  struct ssx3_script_sound_effect *entry=&effects->states[id];
+ if(entry->cleanup_mode)return EBUSY;
  if(entry->mode!=0&&entry->mode!=1)return ENOTSUP;
  int error=0;
- if(!ssx3_script_sound_effects_reset(effects,(size_t)id,&error))return error?error:EIO;
+ int done=0;loader->preparing=entry;error=ssx3_script_sound_effects_reset_continue(effects,(size_t)id,&done);
+ if(entry->reset_error&&!loader->prepare_error)loader->prepare_error=entry->reset_error;
+ if(!done)return error?error:EBUSY;loader->preparing=NULL;
+ if(error){if(!loader->prepare_error)loader->prepare_error=error;return error;}
  /* A detached real bank/voice may still borrow this fixed buffer. */
  if(entry->mode==1&&entry->mode1_buffer&&atomic_load_explicit(&entry->mode1_buffer->references,memory_order_acquire)!=1)return EBUSY;
  /*FDA50 -> FD7A0 also retires every linked effect before state2. The list
@@ -28,7 +32,11 @@ static int prepare_effect(struct ssx3_script_sound_effects *effects,int32_t id)
  for(struct ssx3_script_sound_effect *p=entry->next;p&&p!=entry;p=p->next){
   uintptr_t address=(uintptr_t)p,base=(uintptr_t)effects->states;
   if(address<base||address-base>=effects->count*sizeof *p||(address-base)%sizeof *p)return EFAULT;
-  if(!ssx3_script_sound_effects_reset(effects,(size_t)(p-effects->states),&error))return error?error:EIO;
+  if(p->cleanup_mode)return EBUSY;
+  done=0;loader->preparing=p;error=ssx3_script_sound_effects_reset_continue(effects,(size_t)(p-effects->states),&done);
+  if(p->reset_error&&!loader->prepare_error)loader->prepare_error=p->reset_error;
+  if(!done)return error?error:EBUSY;loader->preparing=NULL;
+  if(error){if(!loader->prepare_error)loader->prepare_error=error;return error;}
  }
  entry->state=2;return 0;
 }
@@ -38,6 +46,7 @@ static int start_next(struct ssx3_sound_loader *loader)
  if(loader->active&&loader->start_error)return loader->start_error;
  if(loader->active&&loader->start_phase==2)return 0;
  if(!loader->active){
+  if(loader->operation_error||loader->cleanup_error)return loader->operation_error?loader->operation_error:loader->cleanup_error;
   if(loader->effect.read==loader->effect.write){loader->restart_pending=0;return 0;}
   loader->active=1;loader->start_phase=0;loader->start_error=0;loader->restart_pending=0;
  }
@@ -45,7 +54,7 @@ static int start_next(struct ssx3_sound_loader *loader)
  int32_t id=queue_front(&loader->effect),kind=queue_front(&loader->kind),source=queue_front(&loader->source);
  if(id<0||(size_t)id>=loader->effects->count||source<0||source>=6)return EINVAL;
  if(kind<0||kind>2)return ENOTSUP;
- if(loader->start_phase==0){int error=prepare_effect(loader->effects,id);if(error){if(error!=EBUSY&&error!=EAGAIN)loader->start_error=error;return error;}loader->start_phase=1;}
+ if(loader->start_phase==0){int error=prepare_effect(loader,loader->effects,id);if(error){if(loader->prepare_error)loader->start_error=loader->prepare_error;else if(error!=EBUSY&&error!=EAGAIN)loader->start_error=error;return loader->start_error?loader->start_error:error;}loader->start_phase=1;}
  if(loader->request)return EBUSY; /* A failed admission still owns its real child. */
  int ok;
  if(kind==1){
@@ -74,6 +83,7 @@ int ssx3_sound_loader_enqueue(struct ssx3_sound_loader *loader,struct ssx3_scrip
  if(!loader||!effects||!files||!path||!queued||!loader->effect.items||!loader->source.items||!loader->kind.items||!loader->options.items)return EINVAL;
  *queued=0;
  if(loader->discard_queued||loader->cancel_phase||loader->finish_phase)return EBUSY;
+ if(loader->operation_error||loader->cleanup_error)return loader->operation_error?loader->operation_error:loader->cleanup_error;
  if((loader->effects&&loader->effects!=effects)||(loader->files&&loader->files!=files))return EBUSY;
  if(effect<0||(size_t)effect>=effects->count)return EINVAL;
  size_t n=strnlen(path,sizeof loader->paths[0]);if(n==sizeof loader->paths[0])return ENAMETOOLONG;
@@ -120,7 +130,8 @@ static int publish_bank(struct ssx3_sound_loader *loader)
   loader->completed_bytes,&loader->pending_bank,&error);
  if(committed)loader->finish_phase=queue_front(&loader->kind)==1||loader->finish_phase==5?6:4;
  int unlock=ssx3_native_audio_actor_unlock(effects->banks->actor);
- return error?error:unlock?unlock:committed?0:EIO;
+ int failure=error?error:unlock?unlock:committed?0:EIO;
+ if(committed&&failure&&!loader->finish_error)loader->finish_error=failure;return failure;
 }
 int ssx3_sound_loader_update(struct ssx3_sound_loader *loader)
 {
@@ -154,11 +165,13 @@ int ssx3_sound_loader_update(struct ssx3_sound_loader *loader)
   }
   loader->finish_phase=2;
  }
- if(loader->finish_phase==2){
-  int closed=ssx3_native_async_file_close(&loader->request,&loader->file_result);
-  if(loader->request)return loader->file_result.native_error?loader->file_result.native_error:EBUSY;
-  loader->finish_phase=loader->completed_bytes?3:6;
-  if(!closed&&loader->file_result.native_error)return loader->file_result.native_error;
+ if(loader->finish_phase==2){struct ssx3_native_async_file_retirement child={0};
+  error=ssx3_native_async_file_close_continue(&loader->request,&loader->file_result,&child);
+  if(child.operation_error&&!loader->finish_error)loader->finish_error=child.operation_error;
+  if(child.cleanup_error&&!loader->finish_cleanup_error)loader->finish_cleanup_error=child.cleanup_error;
+  if(child.cleanup_error&&!loader->cleanup_error)loader->cleanup_error=child.cleanup_error;
+  if(!child.completed)return error?error:EBUSY;
+  loader->finish_phase=loader->completed_bytes?3:6;if(error)return error;
  }
  if(loader->finish_phase==3){error=publish_bank(loader);if(error)return error;}
  if(loader->finish_phase==4){
@@ -168,7 +181,7 @@ int ssx3_sound_loader_update(struct ssx3_sound_loader *loader)
    * publication/removal and its notification consumers before copying. */
   struct ssx3_audio_bank_remove_result removed=ssx3_audio_bank_remove(effects->banks,effects->voices,effects->notifications,loader->pending_bank);
   if(removed.committed||removed.absent){loader->pending_bank=-1;loader->finish_phase=5;}
-  if(removed.native_error)return removed.native_error;
+  if(removed.native_error){if((removed.committed||removed.absent)&&!loader->finish_cleanup_error)loader->finish_cleanup_error=removed.native_error;return removed.native_error;}
   if(loader->finish_phase!=5)return EBUSY;
  }
  if(loader->finish_phase==5){
@@ -186,11 +199,20 @@ int ssx3_sound_loader_update(struct ssx3_sound_loader *loader)
   (void)queue_pop(&loader->effect);(void)queue_pop(&loader->source);(void)queue_pop(&loader->kind);(void)queue_pop(&loader->options);
   ssx3_sound_effect_buffer_release(&loader->request_buffer);
   loader->active=0;loader->start_phase=loader->finish_phase=0;loader->request_allocated=0;loader->completed_bytes=0;
-  return start_next(loader);
+  if(loader->finish_error&&!loader->operation_error)loader->operation_error=loader->finish_error;
+  if(loader->finish_cleanup_error&&!loader->cleanup_error)loader->cleanup_error=loader->finish_cleanup_error;
+  int first=loader->operation_error?loader->operation_error:loader->cleanup_error;loader->finish_error=loader->finish_cleanup_error=0;
+  if(first){loader->restart_pending=1;return first;}return start_next(loader);
  }
  return 0;
 }
-int ssx3_sound_loader_remove_effect(struct ssx3_sound_loader *loader,struct ssx3_script_sound_effects *effects,int32_t effect)
+static int start_after_remove(struct ssx3_sound_loader *loader)
+{
+ int error=start_next(loader);
+ if((error==EBUSY||error==EAGAIN)&&loader->active&&!loader->start_error&&!loader->prepare_error)return 0;
+ return error;
+}
+static int remove_effect(struct ssx3_sound_loader *loader,struct ssx3_script_sound_effects *effects,int32_t effect,int *done)
 {
  if(!loader||!effects||!loader->effect.items||!loader->source.items||!loader->kind.items||!loader->options.items)return EINVAL;
  if(loader->effects&&loader->effects!=effects)return EBUSY;
@@ -199,16 +221,26 @@ int ssx3_sound_loader_remove_effect(struct ssx3_sound_loader *loader,struct ssx3
  if(!loader->cancel_phase&&loader->active){
   int32_t head=loader->effect.read==loader->effect.write?-1:loader->effect.items[loader->effect.read];
   if(head==effect){
-   if(loader->start_error&&!loader->request){
+   if(loader->start_error&&!loader->remove_operation_error)loader->remove_operation_error=loader->start_error;
+   if(loader->prepare_error&&!loader->remove_error)loader->remove_error=loader->prepare_error;
+   if(loader->start_phase<2&&!loader->request){
+    if(loader->preparing){struct ssx3_script_sound_effect *p=loader->preparing;
+     uintptr_t at=(uintptr_t)p,base=(uintptr_t)effects->states;
+     if(at<base||at-base>=effects->count*sizeof *p||(at-base)%sizeof *p)return EFAULT;
+     int retired=0,error=ssx3_script_sound_effects_reset_continue(effects,(size_t)(p-effects->states),&retired);
+     if(p->reset_error&&!loader->remove_error)loader->remove_error=p->reset_error;
+     if(!retired)return error?error:EBUSY;loader->preparing=NULL;
+     if(error&&!loader->remove_error)loader->remove_error=error;
+    }
     /*No child was ever published. Retire the failed native admission itself;
      * there is no request to stop/join, no payload, and no FDA90 callback.
      * Preparation may still own old resources on an earlier failure, so only
      * its completed state2 preparation can become an idle failed entry here. */
     if(loader->start_phase==1&&head>=0&&(size_t)head<effects->count)effects->states[head].state=0;
     (void)queue_pop(&loader->effect);(void)queue_pop(&loader->source);(void)queue_pop(&loader->kind);(void)queue_pop(&loader->options);
-    loader->active=0;loader->start_phase=0;loader->start_error=0;
+    loader->active=0;loader->start_phase=0;loader->start_error=loader->prepare_error=0;*done=1;
     if(loader->discard_queued)return 0;
-    loader->restart_pending=1;return start_next(loader);
+    loader->restart_pending=1;return start_after_remove(loader);
    }
    loader->cancel_effect=queue_pop(&loader->effect);loader->cancel_source=queue_pop(&loader->source);
    loader->cancel_kind=queue_pop(&loader->kind);(void)queue_pop(&loader->options);
@@ -217,30 +249,25 @@ int ssx3_sound_loader_remove_effect(struct ssx3_sound_loader *loader,struct ssx3
  }
  if(loader->cancel_phase){
   if(loader->cancel_kind<0||loader->cancel_kind>2)return ENOTSUP;
-  if(loader->cancel_phase<3&&!loader->request)return EBUSY;
-  if(loader->cancel_phase==1){
-   int32_t result=-1;int error=0;
-   int ok=ssx3_native_async_file_stop_attempt(loader->request,&result,&error);
-   if(result==1){loader->cancel_result=result;loader->cancel_phase=2;}
-   else if(ok){loader->cancel_result=result;loader->cancel_phase=2;}
-   if(!ok)return error?error:EIO;
+  if(loader->cancel_phase!=3&&!loader->request)return EBUSY;
+  if(loader->cancel_phase==1){struct ssx3_native_async_file_retirement child={0};int32_t result=-1;
+   int error=ssx3_native_async_file_stop_continue(loader->request,&result,&child);
+   if(child.operation_error&&!loader->remove_operation_error)loader->remove_operation_error=child.operation_error;
+   if(child.cleanup_error&&!loader->remove_error)loader->remove_error=child.cleanup_error;
+   if(!child.completed)return error?error:EBUSY;loader->cancel_result=result;loader->cancel_phase=2;
   }
-  if(loader->cancel_phase==2){
-   struct ssx3_native_file_result result={0};size_t transferred=0;
-   if(!ssx3_native_async_file_retire_attempt(loader->request,&transferred,&result))
-    return result.native_error?result.native_error:EIO;
-   int failure=result.native_error;
-   if(!failure&&result.status==SSX3_NATIVE_FILE_UNSUPPORTED)failure=ENOTSUP;
-   if(!failure&&result.status==SSX3_NATIVE_FILE_RESOURCE)failure=EIO;
-   int closed=ssx3_native_async_file_close(&loader->request,&result);
-   if(loader->request)return result.native_error?result.native_error:EBUSY;
-   ssx3_sound_effect_buffer_release(&loader->request_buffer);
-   /*175FF0's game result is ignored atFCC32. Expected cancellation and a
-    * completed ordinary file error do not prevent the real FDA90 callback;
-    * native failure remains explicit after its ownership transfer. */
-   loader->cancel_status=loader->cancel_result==1?1:2;loader->cancel_phase=3;
-   if(failure)return failure;
-   if(!closed&&result.native_error)return result.native_error;
+  if(loader->cancel_phase==2){struct ssx3_native_async_file_retirement child={0};struct ssx3_native_file_result result={0};size_t transferred=0;
+   int error=ssx3_native_async_file_retire_continue(loader->request,&transferred,&result,&child);
+   if(child.operation_error&&!loader->remove_operation_error)loader->remove_operation_error=child.operation_error;
+   if(child.cleanup_error&&!loader->remove_error)loader->remove_error=child.cleanup_error;
+   if(!child.completed)return error?error:EBUSY;loader->cancel_phase=4;
+  }
+  if(loader->cancel_phase==4){struct ssx3_native_async_file_retirement child={0};struct ssx3_native_file_result result={0};
+   int error=ssx3_native_async_file_close_continue(&loader->request,&result,&child);
+   if(child.operation_error&&!loader->remove_operation_error)loader->remove_operation_error=child.operation_error;
+   if(child.cleanup_error&&!loader->remove_error)loader->remove_error=child.cleanup_error;
+   if(!child.completed)return error?error:EBUSY;
+   ssx3_sound_effect_buffer_release(&loader->request_buffer);loader->cancel_status=loader->cancel_result==1?1:2;loader->cancel_phase=3;
   }
   if(loader->cancel_phase==3){
    int32_t id=loader->cancel_effect,source=loader->cancel_source;
@@ -254,9 +281,9 @@ int ssx3_sound_loader_remove_effect(struct ssx3_sound_loader *loader,struct ssx3
    /* FDD00 -> FDA90: concrete 11BA60 is a return, then nonzero status
     * stores state zero and the source -1 bank handle. */
    entry->bank_slot=-1;entry->state=0;loader->active=0;loader->cancel_phase=0;
-   loader->start_phase=0;loader->start_error=0;
+   loader->start_phase=0;loader->start_error=loader->prepare_error=0;*done=1;
    if(loader->discard_queued){loader->effect.read=loader->effect.write;loader->source.read=loader->source.write;loader->kind.read=loader->kind.write;loader->options.read=loader->options.write;return 0;}
-   loader->restart_pending=1;return start_next(loader);
+   loader->restart_pending=1;return start_after_remove(loader);
   }
  }
  size_t count=(loader->effect.write+6-loader->effect.read)%6;
@@ -268,8 +295,27 @@ int ssx3_sound_loader_remove_effect(struct ssx3_sound_loader *loader,struct ssx3
    value=queue_pop(&loader->options);queue_push(&loader->options,value);}
  }
  /* FC7D0 starts the first remaining operation if no request is active. */
- if(!loader->active)return start_next(loader);
+ *done=1;if(!loader->active)return start_after_remove(loader);
  return 0;
+}
+int ssx3_sound_loader_remove_effect_continue(struct ssx3_sound_loader *loader,struct ssx3_script_sound_effects *effects,int32_t effect,
+ struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};
+ if(!loader||!effects||!loader->effect.items||!loader->source.items||!loader->kind.items||!loader->options.items)return EINVAL;
+ if(loader->effects&&loader->effects!=effects)return EBUSY;
+ if(loader->remove_running||(loader->remove_active&&loader->remove_effect!=effect))return EBUSY;
+ loader->remove_active=loader->remove_running=1;loader->remove_effect=effect;int completed=0;
+ int error=remove_effect(loader,effects,effect,&completed);loader->remove_running=0;
+ out->operation_error=loader->remove_operation_error;out->cleanup_error=loader->remove_error;out->completed=(unsigned)completed;
+ if(!completed)return error?error:EBUSY;
+ if(error&&!out->operation_error)out->operation_error=error;
+ loader->remove_error=loader->remove_operation_error=0;loader->remove_active=0;return out->cleanup_error;
+}
+int ssx3_sound_loader_remove_effect(struct ssx3_sound_loader *loader,struct ssx3_script_sound_effects *effects,int32_t effect)
+{
+ struct ssx3_sound_cancel_outcome out={0};int error=ssx3_sound_loader_remove_effect_continue(loader,effects,effect,&out);
+ return out.operation_error?out.operation_error:error;
 }
 int ssx3_sound_loader_construct(struct ssx3_sound_loader *loader)
 {
@@ -280,32 +326,49 @@ int ssx3_sound_loader_construct(struct ssx3_sound_loader *loader)
  error=open_queue(&loader->kind);if(error)return error;
  return open_queue(&loader->options);
 }
+int ssx3_sound_loader_quiesce_continue(struct ssx3_sound_loader *loader,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!loader)return EINVAL;
+ loader->discard_queued=1;int error=0;
+ if(loader->start_error&&!loader->operation_error)loader->operation_error=loader->start_error;
+ if(loader->prepare_error&&!loader->cleanup_error)loader->cleanup_error=loader->prepare_error;
+ if(loader->finish_phase){error=ssx3_sound_loader_update(loader);
+  if(loader->finish_error&&!loader->operation_error)loader->operation_error=loader->finish_error;
+  if(loader->finish_cleanup_error&&!loader->cleanup_error)loader->cleanup_error=loader->finish_cleanup_error;
+  if(error&&loader->finish_phase)goto pending;
+ }
+ if(loader->active||loader->cancel_phase||loader->remove_active){
+  int32_t effect=loader->remove_active?loader->remove_effect:loader->cancel_phase?loader->cancel_effect:queue_front(&loader->effect);
+  struct ssx3_sound_cancel_outcome child={0};error=ssx3_sound_loader_remove_effect_continue(loader,loader->effects,effect,&child);
+  if(child.operation_error&&!loader->operation_error)loader->operation_error=child.operation_error;
+  if(child.cleanup_error&&!loader->cleanup_error)loader->cleanup_error=child.cleanup_error;
+  if(!child.completed)goto pending;
+ }
+ if(loader->request||loader->pending_buffer||loader->pending_bank!=-1||loader->preparing){error=EBUSY;goto pending;}
+ loader->effect.read=loader->effect.write;loader->source.read=loader->source.write;
+ loader->kind.read=loader->kind.write;loader->options.read=loader->options.write;
+ loader->restart_pending=loader->start_phase=0;
+ out->operation_error=loader->operation_error;out->cleanup_error=loader->cleanup_error;out->completed=1;
+ loader->operation_error=loader->cleanup_error=0;return out->cleanup_error;
+pending:out->operation_error=loader->operation_error;out->cleanup_error=loader->cleanup_error;return error?error:EBUSY;
+}
 int ssx3_sound_loader_quiesce(struct ssx3_sound_loader *loader)
 {
- if(!loader)return EINVAL;
- loader->discard_queued=1;
- if(loader->finish_phase){int error=ssx3_sound_loader_update(loader);if(error)return error;}
- if(loader->active||loader->cancel_phase){
-  int32_t effect=loader->cancel_phase?loader->cancel_effect:queue_front(&loader->effect);
-  int error=ssx3_sound_loader_remove_effect(loader,loader->effects,effect);if(error)return error;
- }
- if(loader->request||loader->pending_buffer||loader->pending_bank!=-1)return EBUSY;
- loader->effect.read=loader->effect.write;
- loader->source.read=loader->source.write;
- loader->kind.read=loader->kind.write;
- loader->options.read=loader->options.write;
- loader->restart_pending=loader->start_phase=0;
- return 0;
+ struct ssx3_sound_cancel_outcome out={0};int error=ssx3_sound_loader_quiesce_continue(loader,&out);return out.operation_error?out.operation_error:error;
+}
+int ssx3_sound_loader_retire_continue(struct ssx3_sound_loader *loader,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;int error=ssx3_sound_loader_quiesce_continue(loader,out);if(!out->completed)return error;
+ free(loader->destination);loader->destination=NULL;loader->destination_size=0;loader->discard_queued=0;return error;
 }
 int ssx3_sound_loader_retire(struct ssx3_sound_loader *loader)
 {
- int error=ssx3_sound_loader_quiesce(loader);if(error)return error;
- free(loader->destination);loader->destination=NULL;loader->destination_size=0;loader->discard_queued=0;return 0;
+ struct ssx3_sound_cancel_outcome out={0};int error=ssx3_sound_loader_retire_continue(loader,&out);return out.operation_error?out.operation_error:error;
 }
 int ssx3_sound_loader_ready_to_close(const struct ssx3_sound_loader *loader)
 {
  if(!loader)return EINVAL;
- if(loader->active||loader->request||loader->request_buffer||loader->pending_buffer||loader->pending_bank!=-1||loader->cancel_phase||loader->finish_phase||loader->effect.read!=loader->effect.write||loader->source.read!=loader->source.write||loader->kind.read!=loader->kind.write||loader->options.read!=loader->options.write)return EBUSY;
+ if(loader->active||loader->remove_active||loader->remove_running||loader->preparing||loader->request||loader->request_buffer||loader->pending_buffer||loader->pending_bank!=-1||loader->cancel_phase||loader->finish_phase||loader->effect.read!=loader->effect.write||loader->source.read!=loader->source.write||loader->kind.read!=loader->kind.write||loader->options.read!=loader->options.write)return EBUSY;
  return 0;
 }
 int ssx3_sound_loader_close(struct ssx3_sound_loader *loader)

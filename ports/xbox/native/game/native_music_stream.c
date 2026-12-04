@@ -14,7 +14,8 @@ struct ssx3_native_music_stream {
  struct ssx3_native_microtalk_channel speech[6];
  uint32_t delivered[6],track_serial;
  uint8_t table_index;
- unsigned audio_route;bool external_strm;
+ unsigned audio_route,reset_stage,close_stage,close_running;bool external_strm;
+ int operation_error,reset_error,close_error;
  struct ssx3_native_music_header header,next_header;
  struct ssx3_native_strm_segment *pending;
  bool header_ready,next_header_ready,channels_bound,continuation,chunks_closed,pending_pinned,pending_returned,pending_processed,pending_stop,stopping,events_drained,resetting;
@@ -22,21 +23,26 @@ struct ssx3_native_music_stream {
 
 /* A real refill can fail after 178490 has already returned the segment.
  * Keep a host lifetime loan until both that transition and unpin are known. */
-static int return_pending(struct ssx3_native_music_stream *s)
+static int return_pending_continue(struct ssx3_native_music_stream *s,struct ssx3_native_strm_retirement *out)
 {
- struct ssx3_native_strm_segment *segment=s->pending;if(!segment)return 0;
+ *out=(struct ssx3_native_strm_retirement){0};
+ struct ssx3_native_strm_segment *segment=s->pending;if(!segment){out->completed=1;return 0;}
  int error;
- if(!s->pending_pinned){bool committed=false;error=ssx3_native_strm_segment_pin_attempt(segment,&committed);if(committed)s->pending_pinned=true;if(error)return error;}
+ if(!s->pending_pinned){bool committed=false;error=ssx3_native_strm_segment_pin_attempt(segment,&committed);if(committed)s->pending_pinned=true;if(error){if(committed)out->cleanup_error=error;return error;}}
  if(!s->pending_returned){
-  error=ssx3_native_strm_segment_return(segment);
+  error=ssx3_native_strm_segment_return_continue(segment,out);
+  if(out->operation_error&&!s->operation_error)s->operation_error=out->operation_error;out->completed=0;
   int lock_error=pthread_mutex_lock(&s->strm->lock);if(lock_error)return lock_error;
   s->pending_returned=segment->returned;lock_error=pthread_mutex_unlock(&s->strm->lock);
   if(error||lock_error)return error?error:lock_error;
  }
  bool committed=false;error=ssx3_native_strm_segment_unpin_attempt(segment,&committed);
- if(committed){s->pending=NULL;s->pending_pinned=false;s->pending_returned=false;}
- return error;
+ if(committed){s->pending=NULL;s->pending_pinned=false;s->pending_returned=false;out->completed=1;if(error&&!out->cleanup_error)out->cleanup_error=error;}
+ out->operation_error=s->operation_error;return error;
 }
+static int return_pending(struct ssx3_native_music_stream *s)
+{struct ssx3_native_strm_retirement out={0};int error=return_pending_continue(s,&out);if(error&&!s->operation_error)s->operation_error=error;return out.completed&&out.operation_error?out.operation_error:error;}
+
 static bool same_header(const struct ssx3_native_music_header *a,const struct ssx3_native_music_header *b)
 {
  if(a->sample_rate!=b->sample_rate||a->flags!=b->flags||a->channels!=b->channels||
@@ -112,18 +118,22 @@ static struct ssx3_native_music_queue_result queue_source(struct ssx3_native_mus
  node->handle=s->track_serial|s->table_index;
  if(node->previous)node->previous->next=node;else s->track.active_first=node;
  s->track.active_last=node;s->track.active_count++;out.handle=node->handle;memcpy(&out.game_result,&out.handle,sizeof out.game_result);out.committed=true;
- out.native_error=start_error;
+ s->operation_error=start_error;out.native_error=start_error;
  return out;
 }
 struct ssx3_native_music_queue_result ssx3_native_music_stream_queue_owned(struct ssx3_native_music_stream *s,const char *path,int32_t offset,int32_t prebuffer_ms)
-{return queue_source(s,path,offset,NULL,0,prebuffer_ms);}
+{
+ if(s&&(s->reset_stage||s->chunks.reset_active))return (struct ssx3_native_music_queue_result){.game_result=-1,.native_error=EBUSY};return queue_source(s,path,offset,NULL,0,prebuffer_ms);}
 struct ssx3_native_music_queue_result ssx3_native_music_stream_queue_memory(struct ssx3_native_music_stream *s,struct ssx3_scene_backing *backing,size_t offset,int32_t prebuffer_ms)
-{return queue_source(s,NULL,0,backing,offset,prebuffer_ms);}
+{
+ if(s&&(s->reset_stage||s->chunks.reset_active))return (struct ssx3_native_music_queue_result){.game_result=-1,.native_error=EBUSY};return queue_source(s,NULL,0,backing,offset,prebuffer_ms);}
 int ssx3_native_music_stream_queue_file(struct ssx3_native_music_stream *s,const char *path,int32_t offset,int32_t prebuffer_ms)
-{struct ssx3_native_music_queue_result r=ssx3_native_music_stream_queue_owned(s,path,offset,prebuffer_ms);return r.native_error?r.native_error:(r.committed?0:ENOSPC);}
+{
+ if(s&&(s->reset_stage||s->chunks.reset_active))return EBUSY;struct ssx3_native_music_queue_result r=ssx3_native_music_stream_queue_owned(s,path,offset,prebuffer_ms);return r.native_error?r.native_error:(r.committed?0:ENOSPC);}
 struct ssx3_native_music_queue_result ssx3_native_music_stream_queue_existing(
  struct ssx3_native_music_stream *s,struct ssx3_native_strm_file_entry *entry,int32_t prebuffer_ms)
 {
+ if(s&&(s->reset_stage||s->chunks.reset_active))return (struct ssx3_native_music_queue_result){.game_result=-1,.native_error=EBUSY};
  struct ssx3_native_music_queue_result out={.game_result=-1};
  if(!s||!s->external_strm||s->stopping||s->chunks_closed){out.native_error=EINVAL;return out;}
  if(!entry)return out;
@@ -144,13 +154,14 @@ struct ssx3_native_music_queue_result ssx3_native_music_stream_queue_existing(
  node->handle=s->track_serial|s->table_index;
  if(node->previous)node->previous->next=node;else s->track.active_first=node;
  s->track.active_last=node;++s->track.active_count;
- out.handle=node->handle;memcpy(&out.game_result,&out.handle,sizeof out.game_result);out.committed=true;
+ out.handle=node->handle;memcpy(&out.game_result,&out.handle,sizeof out.game_result);out.committed=true;s->operation_error=0;
 done:
  error=pthread_mutex_unlock(&s->strm->lock);if(error&&!out.native_error)out.native_error=error;
  return out;
 }
 int ssx3_native_music_stream_set_track_prebuffer(struct ssx3_native_music_stream *s,uint32_t handle,int16_t value)
 {
+ if(s&&(s->reset_stage||s->chunks.reset_active))return 0;
  if(!s)return 0;
  for(struct ssx3_native_music_track_node *node=s->track.active_first;node;node=node->next)
   if(node->handle==handle){node->prebuffer_ms=value;return 1;}
@@ -211,18 +222,26 @@ bool ssx3_native_music_stream_has_next_header(const struct ssx3_native_music_str
 {return s&&s->next_header_ready;}
 int ssx3_native_music_stream_apply_next_header(struct ssx3_native_music_stream *s)
 {
+ if(s&&(s->reset_stage||s->chunks.reset_active))return EBUSY;
  if(!s||s->stopping||s->channels_bound||!s->next_header_ready)return EINVAL;
  s->header=s->next_header;s->header_ready=true;s->next_header_ready=false;s->continuation=false;return 0;
 }
-int ssx3_native_music_stream_stop_playback(struct ssx3_native_music_stream *s)
+int ssx3_native_music_stream_stop_playback_continue(struct ssx3_native_music_stream *s,struct ssx3_native_strm_retirement *out)
 {
- if(!s||s->stopping||s->chunks_closed)return EINVAL;
- int error=ssx3_native_music_chunks_reset(&s->chunks);if(error)return error;
+ if(!out)return EINVAL;*out=(struct ssx3_native_strm_retirement){0};
+ if(!s||s->stopping||s->chunks_closed)return EINVAL;if(s->reset_stage||s->resetting)return EBUSY;
+ int error=ssx3_native_music_chunks_reset_continue(&s->chunks,out);
+ if(out->operation_error&&!s->operation_error)s->operation_error=out->operation_error;
+ if(!out->completed)return error?error:EBUSY;
  memset(s->channel,0,sizeof s->channel);memset(s->speech,0,sizeof s->speech);memset(s->delivered,0,sizeof s->delivered);s->channels_bound=false;s->continuation=false;
- return 0;
+ return out->cleanup_error;
 }
+int ssx3_native_music_stream_stop_playback(struct ssx3_native_music_stream *s)
+{struct ssx3_native_strm_retirement out={0};int error=ssx3_native_music_stream_stop_playback_continue(s,&out);return out.completed&&out.operation_error?out.operation_error:error;}
+
 int ssx3_native_music_stream_bind_channels(struct ssx3_native_music_stream *s,int reference)
 {
+ if(s&&(s->reset_stage||s->chunks.reset_active))return EBUSY;
  if(!s||s->stopping||s->chunks_closed||!s->header_ready||s->channels_bound)return EINVAL;
  int error=ssx3_native_music_chunks_configure(&s->chunks,s->header.channels,reference);
  if(!error)s->channels_bound=true;return error;
@@ -230,6 +249,7 @@ int ssx3_native_music_stream_bind_channels(struct ssx3_native_music_stream *s,in
 
 int ssx3_native_music_stream_pump(struct ssx3_native_music_stream *s)
 {
+ if(s&&(s->reset_stage||s->chunks.reset_active))return EBUSY;
  if(!s||s->stopping||s->chunks_closed)return EINVAL;
  if(s->pending_processed){bool stop=s->pending_stop;int error=return_pending(s);if(error)return error;
   s->pending_processed=false;s->pending_stop=false;if(stop)return 0;}
@@ -285,6 +305,7 @@ int ssx3_native_music_stream_pump(struct ssx3_native_music_stream *s)
 
 int ssx3_native_music_stream_hardware_take(struct ssx3_native_music_stream *s,unsigned channel,struct ssx3_native_music_chunk_view *view,bool *available)
 {
+ if(s&&(s->reset_stage||s->chunks.reset_active))return EBUSY;
  if(!s||s->stopping||s->chunks_closed||!s->channels_bound)return EINVAL;
  return ssx3_native_music_chunks_get(&s->chunks,channel,view,available);
 }
@@ -296,11 +317,13 @@ int ssx3_native_music_stream_hardware_can_progress(struct ssx3_native_music_stre
 }
 int ssx3_native_music_stream_hardware_progress(struct ssx3_native_music_stream *s,unsigned channel,uint32_t samples)
 {
+ if(s&&(s->reset_stage||s->chunks.reset_active))return EBUSY;
  if(!s||s->stopping||s->chunks_closed||!s->channels_bound)return EINVAL;
  return ssx3_native_music_chunks_consume(&s->chunks,channel,samples);
 }
 int ssx3_native_music_stream_pull(struct ssx3_native_music_stream *s,unsigned channel,float *out,size_t requested,size_t *actual)
 {
+ if(s&&(s->reset_stage||s->chunks.reset_active))return EBUSY;
  if(!s||s->stopping||s->chunks_closed||!s->channels_bound||channel>=s->header.channels||!actual||requested>INT32_MAX||(requested&&!out))return EINVAL;
  *actual=0;
  if(s->delivered[channel]){int error=ssx3_native_music_chunks_consume(&s->chunks,channel,s->delivered[channel]);if(error)return error;s->delivered[channel]=0;}
@@ -335,97 +358,103 @@ int ssx3_native_music_stream_pull(struct ssx3_native_music_stream *s,unsigned ch
  }
  *actual=done;return 0;
 }
-static int close_attempt(struct ssx3_native_music_stream **pointer,struct ssx3_native_file_result *result,bool *pending)
+int ssx3_native_music_stream_close_continue(struct ssx3_native_music_stream **pointer,struct ssx3_native_file_result *result,struct ssx3_native_strm_retirement *out,bool join_io)
 {
- if(!pointer||!*pointer||!result||!pending)return EINVAL;*pending=false;struct ssx3_native_music_stream *s=*pointer;
- s->stopping=true;
- if(s->external_strm){
-  /*18FD80/1902A0 skip178750/178900 for external STRM. Real handed-out
-   * audio spans must return before freeing their native chunk/track owners;
-   * unread video/audio routes remain the outer stream owner's responsibility. */
-  int error=0;
-  if(!s->chunks_closed){
-   error=ssx3_native_music_chunks_reset(&s->chunks);if(error)return error;
-   if(s->pending){error=return_pending(s);if(error)return error;}
-   error=ssx3_native_music_chunks_close(&s->chunks);if(error)return error;
-   s->chunks_closed=true;
+ if(!out)return EINVAL;*out=(struct ssx3_native_strm_retirement){0};
+ if(!pointer||!*pointer||!result)return EINVAL;struct ssx3_native_music_stream *s=*pointer;if(s->close_running||s->resetting)return EBUSY;s->close_running=1;s->stopping=true;
+ if(!s->close_stage&&s->reset_error&&!s->close_error)s->close_error=s->reset_error;
+ int error=0;
+ if(!s->close_stage){struct ssx3_native_strm_retirement child={0};error=ssx3_native_music_chunks_reset_continue(&s->chunks,&child);
+  if(child.operation_error&&!s->operation_error)s->operation_error=child.operation_error;
+  if(child.cleanup_error&&!s->close_error)s->close_error=child.cleanup_error;
+  if(!child.completed)goto pending;s->close_stage=1;
+ }
+ if(s->close_stage==1){if(s->pending){struct ssx3_native_strm_retirement child={0};error=return_pending_continue(s,&child);
+   if(child.cleanup_error&&!s->close_error)s->close_error=child.cleanup_error;
+   if(!child.completed)goto pending;if(error&&!s->close_error)s->close_error=error;
+  }s->close_stage=2;
+ }
+ if(s->close_stage==2){if(!s->chunks_closed){error=ssx3_native_music_chunks_close(&s->chunks);if(error)goto pending;s->chunks_closed=true;}s->close_stage=3;}
+ if(!s->external_strm){unsigned retry=0;
+  for(;;){struct ssx3_native_strm_retirement child={0};error=ssx3_native_strm_close_continue(&s->strm,result,&child);
+   if(child.operation_error&&!s->operation_error)s->operation_error=child.operation_error;
+   if(child.cleanup_error&&!s->close_error)s->close_error=child.cleanup_error;
+   out->pending_io=child.pending_io;
+   if(child.completed)break;
+   if(!join_io||!child.pending_io)goto pending;
+   bool joined=false;error=ssx3_native_strm_join_cleanup(s->strm,&joined);if(error)goto pending;
+   if(!joined){if(retry++){error=EAGAIN;goto pending;}}else retry=0;
   }
-  free(s->nodes);free(s);*pointer=NULL;
-  *result=(struct ssx3_native_file_result){.status=SSX3_NATIVE_FILE_OK};return 0;
- }
- /* 194370 stops the live voice then dispatches the shared real callbacks
-  * before 178750/178900 retire the file/ring owner. */
- if(!s->events_drained&&s->channels_bound){int error=ssx3_native_music_chunk_events_dispatch(s->chunks.events);if(error)return error;s->events_drained=true;}
- if(s->pending_pinned){bool committed=false;int error=ssx3_native_strm_segment_unpin_attempt(s->pending,&committed);if(committed){s->pending_pinned=false;s->pending=NULL;}if(error)return error;}
- s->pending=NULL;
- int error=0;if(!s->chunks_closed){error=ssx3_native_music_chunks_discard_stopped(&s->chunks);if(error)return error;s->chunks_closed=true;}
- error=ssx3_native_strm_close_attempt(&s->strm,result,pending);
- if(s->strm&&error==EBUSY&&!*pending){int discard=ssx3_native_strm_discard_stopped(s->strm);if(!discard)error=ssx3_native_strm_close_attempt(&s->strm,result,pending);else if(discard!=EBUSY)return discard;}
- if(s->strm)return error;
- free(s->nodes);free(s);*pointer=NULL;return error;
+ }else *result=(struct ssx3_native_file_result){.status=SSX3_NATIVE_FILE_OK};
+ out->operation_error=s->operation_error;out->cleanup_error=s->close_error;out->completed=1;
+ free(s->nodes);free(s);*pointer=NULL;return out->cleanup_error;
+pending:s->close_running=0;out->operation_error=s->operation_error;out->cleanup_error=s->close_error;return error?error:EBUSY;
 }
-
 int ssx3_native_music_stream_close(struct ssx3_native_music_stream **pointer,struct ssx3_native_file_result *result)
-{bool pending=false;return close_attempt(pointer,result,&pending);}
-
-/* 1902A0/178900 retain the original caller until actual file retirement.
- * Join only this stream's real worker request, never another consumer's loan
- * or a synthesized completion. The caller retains audio serialization. */
-int ssx3_native_music_stream_close_join_io(struct ssx3_native_music_stream **pointer,
- struct ssx3_native_file_result *result)
 {
- if(!pointer||!*pointer||!result)return EINVAL;
- unsigned no_worker_retry=0;
- for(;;){
-  bool pending=false;int error=close_attempt(pointer,result,&pending);
-  if(!*pointer||!pending)return error;
-  struct ssx3_native_music_stream *stream=*pointer;
-  if(stream->external_strm)return error;
-  bool joined=false;int wait=ssx3_native_strm_join_worker(stream->strm,&joined);
-  if(wait)return wait;
-  if(!joined){
-   /* The worker may retire between close admission and the join. Recheck
-    * its actual error before a single completion-race retry. */
-   struct ssx3_native_file_result failure={0};wait=ssx3_native_strm_status(stream->strm,&failure);
-   if(wait)return wait;if(no_worker_retry++)return error;
-  }else no_worker_retry=0;
- }
+ struct ssx3_native_strm_retirement out={0};int error=ssx3_native_music_stream_close_continue(pointer,result,&out,false);
+ return out.completed&&out.operation_error?out.operation_error:error;
 }
-
-static int reset_owned(struct ssx3_native_music_stream *s,bool *complete,bool join_io)
+int ssx3_native_music_stream_close_join_io(struct ssx3_native_music_stream **pointer,struct ssx3_native_file_result *result)
 {
- if(!s||!complete||s->stopping||s->chunks_closed)return EINVAL;
- *complete=false;
- if(s->resetting)return EBUSY;
- s->resetting=true;
- int error=ssx3_native_music_chunks_reset(&s->chunks);
- if(error)goto done;
- if(s->pending){error=return_pending(s);if(error)goto done;}
- if(!s->external_strm){
-  bool joined=false;error=join_io?ssx3_native_strm_reset_join_io(s->strm,&joined):ssx3_native_strm_reset(s->strm,&joined);if(!joined)goto done;
+ struct ssx3_native_strm_retirement out={0};int error=ssx3_native_music_stream_close_continue(pointer,result,&out,true);
+ return out.completed&&out.operation_error?out.operation_error:error;
+}
+int ssx3_native_music_stream_reset_continue(struct ssx3_native_music_stream *s,struct ssx3_native_strm_retirement *out,bool join_io)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_native_strm_retirement){0};
+ if(!s||s->stopping||s->chunks_closed)return EINVAL;if(s->resetting)return EBUSY;s->resetting=true;int error=0;
+ if(!s->reset_stage){s->reset_error=0;s->reset_stage=1;}
+ if(s->reset_stage==1){struct ssx3_native_strm_retirement child={0};error=ssx3_native_music_chunks_reset_continue(&s->chunks,&child);
+  if(child.operation_error&&!s->operation_error)s->operation_error=child.operation_error;
+  if(child.cleanup_error&&!s->reset_error)s->reset_error=child.cleanup_error;
+  if(!child.completed)goto done;s->reset_stage=2;
  }
- while(s->track.active_first){
-  struct ssx3_native_music_track_node *node=s->track.active_first;
-  s->track.active_first=node->next;
-  if(s->track.active_first)s->track.active_first->previous=NULL;else s->track.active_last=NULL;
-  --s->track.active_count;
-  node->previous=NULL;node->next=s->track.free_first;
-  if(node->next)node->next->previous=node;else s->track.free_last=node;
+ if(s->reset_stage==2){if(s->pending){struct ssx3_native_strm_retirement child={0};error=return_pending_continue(s,&child);
+   if(child.cleanup_error&&!s->reset_error)s->reset_error=child.cleanup_error;
+   if(!child.completed)goto done;if(error&&!s->reset_error)s->reset_error=error;
+  }s->reset_stage=3;
+ }
+ if(s->reset_stage==3&&!s->external_strm){struct ssx3_native_strm_retirement child={0};
+  error=join_io?ssx3_native_strm_reset_join_io_continue(s->strm,&child):ssx3_native_strm_reset_continue(s->strm,&child);
+  if(child.operation_error&&!s->operation_error)s->operation_error=child.operation_error;
+  if(child.cleanup_error&&!s->reset_error)s->reset_error=child.cleanup_error;out->pending_io=child.pending_io;
+  if(!child.completed)goto done;
+ }
+ while(s->track.active_first){struct ssx3_native_music_track_node *node=s->track.active_first;s->track.active_first=node->next;
+  if(s->track.active_first)s->track.active_first->previous=NULL;else s->track.active_last=NULL;--s->track.active_count;
+  node->previous=NULL;node->next=s->track.free_first;if(node->next)node->next->previous=node;else s->track.free_last=node;
   s->track.free_first=node;++s->track.free_count;
  }
- s->track.last_created=NULL;
- memset(s->channel,0,sizeof s->channel);memset(s->speech,0,sizeof s->speech);memset(&s->header,0,sizeof s->header);
- memset(s->delivered,0,sizeof s->delivered);
- s->header_ready=false;s->next_header_ready=false;s->channels_bound=false;s->continuation=false;
- s->pending_processed=false;s->pending_stop=false;s->events_drained=false;*complete=true;
-done:
- s->resetting=false;return error;
+ s->track.last_created=NULL;memset(s->channel,0,sizeof s->channel);memset(s->speech,0,sizeof s->speech);memset(&s->header,0,sizeof s->header);memset(s->delivered,0,sizeof s->delivered);
+ s->header_ready=false;s->next_header_ready=false;s->channels_bound=false;s->continuation=false;s->pending_processed=false;s->pending_stop=false;s->events_drained=false;
+ out->completed=1;s->reset_stage=0;error=s->reset_error;
+done:s->resetting=false;out->operation_error=s->operation_error;out->cleanup_error=s->reset_error;
+ if(out->completed)s->reset_error=0;return error?error:out->completed?0:EBUSY;
 }
-
 int ssx3_native_music_stream_reset_owned(struct ssx3_native_music_stream *s,bool *complete)
-{return reset_owned(s,complete,false);}
+{
+ if(!complete)return EINVAL;struct ssx3_native_strm_retirement out={0};int error=ssx3_native_music_stream_reset_continue(s,&out,false);*complete=out.completed;
+ return out.completed&&out.operation_error?out.operation_error:error;
+}
 int ssx3_native_music_stream_reset_join_io(struct ssx3_native_music_stream *s,bool *complete)
-{return reset_owned(s,complete,true);}
-
+{
+ if(!complete)return EINVAL;struct ssx3_native_strm_retirement out={0};int error=ssx3_native_music_stream_reset_continue(s,&out,true);*complete=out.completed;
+ return out.completed&&out.operation_error?out.operation_error:error;
+}
 int ssx3_native_music_stream_reset(struct ssx3_native_music_stream *s)
-{bool complete;return ssx3_native_music_stream_reset_owned(s,&complete);}
+{bool complete=false;return ssx3_native_music_stream_reset_owned(s,&complete);}
+
+int ssx3_native_music_stream_reset_handoff_error(struct ssx3_native_music_stream *s,struct ssx3_native_strm_retirement *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_native_strm_retirement){0};if(!s)return EINVAL;
+ if(s->resetting||s->close_running||s->stopping)return EBUSY;
+ int first=s->reset_error;struct ssx3_native_strm_retirement child={0};
+ int error=ssx3_native_music_chunks_reset_handoff_error(&s->chunks,&child);
+ if(!first)first=child.operation_error;out->operation_error=first;out->cleanup_error=child.cleanup_error;if(!child.completed)return error?error:EBUSY;
+ if(first&&!s->operation_error)s->operation_error=first;
+ if(!s->external_strm&&s->reset_stage){error=ssx3_native_strm_reset_handoff_error(s->strm,&child);
+  if(!first)first=child.operation_error;out->operation_error=first;if(child.cleanup_error&&!out->cleanup_error)out->cleanup_error=child.cleanup_error;
+  if(!child.completed)return error?error:EBUSY;}
+ s->reset_error=0;if(first&&!s->operation_error)s->operation_error=first;out->completed=1;return out->cleanup_error;
+}

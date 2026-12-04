@@ -192,7 +192,7 @@ struct ssx3_native_render_frame_version;
 struct ssx3_gpu_present_loan {
  ssx3_gpu_gl_surface *surface;ssx3_gpu_gl_resource *resource;
  struct ssx3_vk_context *device;struct ssx3_vk_image *image;
- uint32_t width,height,color,defined;
+ uint32_t width,height,color,defined,ready;
  struct ssx3_native_render_frame_version **captured_slot;
 };
 enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_present_acquire(ssx3_gpu_gl_surface *,ssx3_gpu_gl_resource *,uint32_t,struct ssx3_gpu_present_loan *);

@@ -20,6 +20,8 @@ static struct ssx3_native_game_state_result admit(struct ssx3_native_game_state 
 /* D6B50 is the real no-effect task. */
 static void task(struct ssx3_native_execution_task *t){(void)t;}
 static struct ssx3_native_game_state_result noop(struct ssx3_native_game_state *b){return admit(b);}
+static struct ssx3_native_game_state_result stop_noop(struct ssx3_native_game_state *b)
+{struct ssx3_native_game_state_result r=admit(b);if(!r.native_error)r.stopped=1;return r;}
 static struct ssx3_native_game_state_result destroy(struct ssx3_native_game_state *b)
 {
  struct ssx3_native_game_state_result r=admit(b);if(r.native_error)return r;
@@ -45,7 +47,7 @@ static struct ssx3_native_game_state_result update(struct ssx3_native_game_state
 }
 static struct ssx3_native_game_state_result draw(struct ssx3_native_game_state *b)
 {struct ssx3_native_game_state_result r=admit(b);if(r.native_error)return r;return ssx3_native_startup_state_draw(&owner(b)->context);}
-static const struct ssx3_native_game_state_ops ops={.destroy=destroy,.stop=noop,.ready=ready,.start=noop,.update=update,.draw=draw};
+static const struct ssx3_native_game_state_ops ops={.destroy=destroy,.stop=stop_noop,.ready=ready,.start=noop,.update=update,.draw=draw};
 int ssx3_native_loading_pre_game_construct(struct ssx3_native_game_state **out,struct ssx3_native_startup_state_context *context,int *error)
 {
  if(!error)return 0;*error=0;

@@ -1,4 +1,6 @@
 #include "native_sound_midi_tick.h"
+#include "native_audio_voice_pool_actor.h"
+#include "native_strm_owner.h"
 #include "native_world_audio_crowd.h"
 #include "native_audio_tick_owner.h"
 #include "native_audio_layer.h"
@@ -20,7 +22,7 @@ static int stop_player(struct ssx3_sound_midi_tick *o,unsigned player)
  struct ssx3_sound_midi_player *p=&o->players[player];
  for(unsigned i=0;i<24;i++){struct ssx3_sound_midi_channel *c=&o->channels[i];
   if(c->player!=(int)player)continue;
-  struct ssx3_audio_voice_group *voice=c->handle>=0?ssx3_audio_voice_pool_lookup(o->ticks->pool,(uint32_t)c->handle):NULL;
+  struct ssx3_audio_voice_group *voice=c->handle>=0?pool_lookup_locked(o->ticks->pool,(uint32_t)c->handle):NULL;
   if(voice){int error=ssx3_audio_voice_pool_release_locked(o->ticks->pool,voice);if(error)return error;}
   c->handle=-1;c->channel=-1;c->note=0;c->pressed=0;
  }
@@ -271,6 +273,12 @@ static void midi_tick(void *context)
  }
 }
 static int midi_shutdown(void *context){return ssx3_sound_midi_tick_close(context);}
+static int midi_shutdown_continue(void *context,struct ssx3_native_strm_retirement *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_native_strm_retirement){0};struct ssx3_sound_cancel_outcome child={0};
+ int e=ssx3_sound_midi_tick_close_continue(context,&child);out->completed=child.completed;
+ out->operation_error=child.operation_error;out->cleanup_error=child.cleanup_error;return e;
+}
 int ssx3_sound_midi_tick_construct(struct ssx3_sound_midi_tick *o,struct ssx3_audio_tick_owner *ticks)
 {
  if(!o||!ticks||!ticks->actor||o->initialized||o->retired||o->monitor_references)return EINVAL;
@@ -278,7 +286,7 @@ int ssx3_sound_midi_tick_construct(struct ssx3_sound_midi_tick *o,struct ssx3_au
  for(unsigned i=0;i<24;i++){o->channels[i].handle=-1;o->channels[i].player=0;o->channels[i].channel=-1;o->channels[i].note=o->channels[i].pressed=0;}
  for(unsigned i=0;i<16;i++){o->players[i].handle=-1;o->players[i].state=0;}
  o->initialized=1;struct ssx3_audio_tick_hook hook={midi_tick,o};int committed=0;
- error=ssx3_audio_tick_register(ticks,hook,&committed);o->registered=committed!=0;ticks->shutdown=midi_shutdown;ticks->shutdown_context=o;
+ error=ssx3_audio_tick_register(ticks,hook,&committed);o->registered=committed!=0;ticks->shutdown=midi_shutdown;ticks->shutdown_continue=midi_shutdown_continue;ticks->shutdown_context=o;
  int unlock=ssx3_native_audio_actor_unlock(ticks->actor);return error?error:unlock;
 }
 int ssx3_sound_midi_tick_bind(struct ssx3_sound_midi_tick *o,struct ssx3_sound_device *device,uint32_t *generation,uint32_t *channel_cursor)
@@ -291,7 +299,7 @@ static int midi_start_progress(struct ssx3_sound_midi_tick *o,struct ssx3_world_
  *actor_entered=1;
  /* The config's file retirement runs outside the actor only after closing
   * admission forbids new readers. Do not inspect freed cue storage first. */
- if(source->closing||!source->complete)error=EBUSY;
+ if(o->closing||source->closing||!source->complete)error=EBUSY;
  else {
   int owned=0;for(unsigned a=0;a<3;a++)for(unsigned b=0;b<3;b++)for(size_t c=0;c<source->profiles[a].cue_count[b];c++)
    if(cue==&source->profiles[a].cues[b][c])owned=1;
@@ -315,19 +323,25 @@ static int midi_start_progress(struct ssx3_sound_midi_tick *o,struct ssx3_world_
  int unlock=ssx3_native_audio_actor_unlock(o->ticks->actor);return error?error:unlock;
 }
 int ssx3_sound_midi_start(struct ssx3_sound_midi_tick *o,struct ssx3_world_crowd_config *source,const struct ssx3_world_crowd_cue *cue,int16_t bank,int16_t drum_bank,const struct ssx3_audio_event_request *request,int32_t *game_result)
-{int actor_entered=0;return midi_start_progress(o,source,cue,bank,drum_bank,request,game_result,&actor_entered);}
-int ssx3_sound_midi_tick_close(struct ssx3_sound_midi_tick *o)
 {
- if(!o)return EINVAL;if(!o->initialized)return 0;if(!o->ticks)return EINVAL;
- struct ssx3_audio_tick_owner *ticks=o->ticks;int error=ssx3_native_audio_actor_lock(ticks->actor);if(error)return error;
- for(unsigned i=0;i<16;i++)if(o->players[i].handle!=-1){error=stop_player(o,i);if(error){ssx3_native_audio_actor_unlock(ticks->actor);return error;}}
+ if(o&&o->closing)return EBUSY;int actor_entered=0;return midi_start_progress(o,source,cue,bank,drum_bank,request,game_result,&actor_entered);}
+int ssx3_sound_midi_tick_close_continue(struct ssx3_sound_midi_tick *o,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!o)return EINVAL;
+ *out=o->close_out;if(!o->initialized){out->completed=1;return out->cleanup_error;}if(!o->ticks)return EINVAL;
+ struct ssx3_audio_tick_owner *ticks=o->ticks;int error=ssx3_native_audio_actor_lock(ticks->actor);if(error)return error;o->closing=1;
+ for(unsigned i=0;i<16;i++)if(o->players[i].handle!=-1){error=stop_player(o,i);if(error)goto pending;}
  if(o->registered){struct ssx3_audio_tick_hook hook={midi_tick,o};int committed=0;
-  error=ssx3_audio_tick_unregister(ticks,hook,&committed);if(committed)o->registered=0;
-  if(error){ssx3_native_audio_actor_unlock(ticks->actor);return error;}}
- ticks->shutdown=NULL;ticks->shutdown_context=NULL;o->initialized=0;
- /* The containing sound context stays alive through inherited-monitor close.
-  * Existing monitor bindings can still query this retired, empty player owner. */
+  error=ssx3_audio_tick_unregister(ticks,hook,&committed);if(committed){o->registered=0;if(error&&!o->close_out.cleanup_error)o->close_out.cleanup_error=error;}
+  if(!committed)goto pending;}
+ ticks->shutdown=NULL;ticks->shutdown_continue=NULL;ticks->shutdown_context=NULL;o->initialized=0;
  if(o->monitor_references)o->retired=1;
  else {o->ticks=NULL;o->device=NULL;o->generation=o->channel_cursor=NULL;o->retired=0;}
- return ssx3_native_audio_actor_unlock(ticks->actor);
+ *out=o->close_out;out->completed=1;o->closing=0;o->close_out=(struct ssx3_sound_cancel_outcome){0};
+ {int unlock=ssx3_native_audio_actor_unlock(ticks->actor);if(unlock&&!out->cleanup_error)out->cleanup_error=unlock;return out->cleanup_error;}
+pending:
+ {int unlock=ssx3_native_audio_actor_unlock(ticks->actor);if(unlock&&!o->close_out.cleanup_error)o->close_out.cleanup_error=unlock;
+  *out=o->close_out;return error?error:unlock?unlock:EBUSY;}
 }
+int ssx3_sound_midi_tick_close(struct ssx3_sound_midi_tick *o)
+{struct ssx3_sound_cancel_outcome out={0};return ssx3_sound_midi_tick_close_continue(o,&out);}

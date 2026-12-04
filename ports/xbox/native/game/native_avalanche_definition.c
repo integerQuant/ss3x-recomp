@@ -14,7 +14,7 @@ int ssx3_avalanche_register_definition(struct ssx3_avalanche_owner *o,
  float fade_out,int32_t source_flags,int32_t object_class)
 {
  if(!o||!o->constructed||!object||object->retired)return EINVAL;
- if(o->restore_active)return EBUSY;
+ if(o->restore_active||o->clear_active||o->install)return EBUSY;
  if(o->definition_count>=256)return ENOTSUP; /* Source would write beyond table. */
  struct ssx3_avalanche_definition_root *r=o->definitions;
  while(r&&r->key!=key)r=r->next;

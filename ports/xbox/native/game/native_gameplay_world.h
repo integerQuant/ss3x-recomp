@@ -24,7 +24,7 @@ struct ssx3_gameplay_world {
  struct ssx3_player_world_owner *light_nash; /* 1523F4 real +20 parent */
  struct ssx3_scene_light_palette_file *palette_owner;
  struct ssx3_game_world_map_process maps;
- int first_error;
+ int first_error,operation_error;
   unsigned tail_effect_borrowers,frame_draw_borrowers;
   unsigned constructing,lights_constructed,closing,effect_groups_borrowers,actor_registry_borrowers,player_borrowers,avalanche_borrowers,contact_cache_borrowers,view_borrowers,effect_setting_borrowers,course_trigger_borrowers,sky_borrowers,course_borrowers;
 };
@@ -44,6 +44,7 @@ int ssx3_gameplay_world_tick(struct ssx3_gameplay_world *,int32_t,int32_t);
 int ssx3_gameplay_world_bind_palette(struct ssx3_gameplay_world *,struct ssx3_scene_light_palette_file *);
 /* Call after the actual gameplay worker/consumers have joined; query owners
  * of the spatial tree must themselves retire before final completion. */
+int ssx3_gameplay_world_close_continue(struct ssx3_gameplay_world *,struct ssx3_grid_retirement_outcome *);
 int ssx3_gameplay_world_close(struct ssx3_gameplay_world *);
 int ssx3_gameplay_world_acquire_avalanche(struct ssx3_gameplay_world *);
 int ssx3_gameplay_world_release_avalanche(struct ssx3_gameplay_world *);

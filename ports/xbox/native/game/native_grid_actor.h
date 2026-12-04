@@ -23,7 +23,8 @@ struct ssx3_native_grid_actor {
  struct ssx3_grid_sections sections;
  char *descriptor_path,*stream_path;
  int file_priority;
- int close_error,last_consumed_error;
+ int close_error,last_consumed_error,operation_error,load_error;
+ unsigned close_stage;
 };
 /* 1A4640 initializes its embedded 1A56C0 stream before 1A46A0 reads .xdb. */
 int ssx3_native_grid_actor_construct(struct ssx3_native_grid_actor *,
@@ -36,6 +37,8 @@ int ssx3_native_grid_actor_load(struct ssx3_native_grid_actor *,const char *,int
 /* 1A2D40 -> 1A2920; serialized with section loading and retirement. */
 int ssx3_native_grid_actor_activate_objects(struct ssx3_native_grid_actor *);
 int ssx3_native_grid_actor_tick(struct ssx3_native_grid_actor *,int32_t,int32_t);
+int ssx3_native_grid_actor_unload_continue(struct ssx3_native_grid_actor *,struct ssx3_grid_retirement_outcome *);
+int ssx3_native_grid_actor_close_continue(struct ssx3_native_grid_actor *,struct ssx3_grid_retirement_outcome *);
 int ssx3_native_grid_actor_unload(struct ssx3_native_grid_actor *);
 int ssx3_native_grid_actor_close(struct ssx3_native_grid_actor *);
 #endif

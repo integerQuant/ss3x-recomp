@@ -1,5 +1,6 @@
 #ifndef SSX3_NATIVE_WSCRIPT_PROCESS_H
 #define SSX3_NATIVE_WSCRIPT_PROCESS_H
+#include "native_runtime_cancel.h"
 #include "native_rider_metrics.h"
 #include "native_wscript_program.h"
 enum ssx3_wscript_event_kind {SSX3_WSCRIPT_OBJECT=0x70000,SSX3_WSCRIPT_JUMP=0x70001,SSX3_WSCRIPT_LAND=0x70002,
@@ -9,12 +10,16 @@ struct ssx3_wscript_event {enum ssx3_wscript_event_kind kind;union {struct ssx3_
  * enqueue never fabricates delivery or discards an unhandled event. */
 struct ssx3_grid_script_actor_services;struct ssx3_native_game_process_context;struct ssx3_native_gameplay_state;
 struct ssx3_game_world_map_process;struct ssx3_grid_object;struct ssx3_player_impact;struct ssx3_world_contact;
-struct ssx3_wscript_process {struct ssx3_wscript_event events[32];int32_t event_count;
+struct ssx3_wscript_process {
+struct ssx3_runtime_cancel course_initialize_cancel,course_restart_cancel;
+  struct ssx3_runtime_cancel frame_cancel,challenge_failure_cancel;struct ssx3_wscript_event events[32];int32_t event_count;
  struct {int32_t read,write;struct {int32_t id,request,selection;} entries[16];} challenge_messages;
+ unsigned challenge_ui_abort_active;int challenge_ui_abort_operation_error,challenge_ui_abort_cleanup_error;struct ssx3_ui_context *challenge_ui_abort_context;
  int challenge_ui_error;unsigned challenge_ui_stage,challenge_ui_stack_pending; /* retained native CBE60 continuation */
  int32_t challenge_ui_id,challenge_ui_selection;
  struct {unsigned stage,selection_owned;int error;int32_t id,selection,previous;struct ssx3_wscript_mission_node *node;} challenge_failure;
  struct {struct ssx3_native_sound_context *sound;struct ssx3_player_manager *manager;unsigned stage;int error;uint8_t quiet;} cancel_sound;
+ struct {unsigned stage,preview;int32_t identifier;int error;} playback_request;
  int32_t frame_transition,frame_transition_subject;int frame_transition_error;unsigned frame_transition_stage;uint8_t frame_flags[5],frame_constructed;
  int32_t frame_flag_arguments[5][2]; /* 165D30..165DB0, live until next frame clear. */
  size_t frame_transition_section,frame_transition_record;
@@ -30,6 +35,7 @@ struct ssx3_wscript_process {struct ssx3_wscript_event events[32];int32_t event_
  /* Synchronous native-dispatch loan; never outlives the invoking VM call. */
  const void *vm_native_owner;uint64_t vm_native_generation;
  /* Native continuation for 167F50/166D80, retaining real partial effects. */
+ const void *course_reset_owner;struct ssx3_native_game_process_context *course_reset_process;unsigned course_reset_kind,course_reset_pending,course_reset_clear_owned,course_reset_running;struct ssx3_sound_cancel_outcome course_reset_out;
  unsigned course_reset_stage;size_t course_reset_section,course_reset_record;int course_reset_error;unsigned course_exit_stage;size_t course_exit_section,course_exit_record;int course_exit_error;
  int32_t challenge_reset_selector,challenge_reset_value,challenge_reset_count,challenge_reset_values[64],course_reset_saved_player;
  unsigned challenge_enter_stage;size_t challenge_enter_section,challenge_enter_record;int challenge_enter_error;
@@ -43,6 +49,11 @@ struct ssx3_wscript_process {struct ssx3_wscript_event events[32];int32_t event_
  struct ssx3_wscript_mission_node *mission_current;
  struct ssx3_wscript_mission_child *mission_child_current;};
 /* 167F50/166D80: actual section/map/mission reset and section programs. */
+int ssx3_wscript_course_initialize_owned_continue(struct ssx3_wscript_process *,struct ssx3_native_game_process_context *,const void *,unsigned,int *,struct ssx3_sound_cancel_outcome *);
+int ssx3_wscript_course_initialize_owned_abort_continue(struct ssx3_wscript_process *,const void *,struct ssx3_sound_cancel_outcome *);
+int ssx3_wscript_course_restart_owned_abort_continue(struct ssx3_wscript_process *,struct ssx3_native_gameplay_state *,const void *,struct ssx3_sound_cancel_outcome *);
+int ssx3_wscript_course_restart_programs_owned(struct ssx3_wscript_process *,const void *);
+int ssx3_wscript_course_finish_exit_owned(struct ssx3_wscript_process *,const void *);
 int ssx3_wscript_course_initialize(struct ssx3_wscript_process *,struct ssx3_native_game_process_context *);
 int ssx3_wscript_course_initialize_lists(struct ssx3_wscript_process *,struct ssx3_native_game_process_context *);
 int ssx3_wscript_course_initialize_finish(struct ssx3_wscript_process *,struct ssx3_native_game_process_context *);
@@ -50,6 +61,7 @@ int ssx3_wscript_course_restart_abort(struct ssx3_wscript_process *,struct ssx3_
 int ssx3_wscript_course_restart_programs(struct ssx3_wscript_process *);
 int ssx3_wscript_course_initialize_abort(struct ssx3_wscript_process *);
 int ssx3_wscript_course_destroy_missions(struct ssx3_wscript_process *);
+int ssx3_wscript_course_enter_challenges_owned(struct ssx3_wscript_process *,struct ssx3_native_gameplay_state *,const void *);
 int ssx3_wscript_course_enter_challenges(struct ssx3_wscript_process *,struct ssx3_native_gameplay_state *);
 int ssx3_wscript_course_exit_programs(struct ssx3_wscript_process *);
 /* Final native continuation stores at the real Source course exit. */
@@ -75,6 +87,7 @@ struct ssx3_grid_world;
  * transition domain. Other domains refuse before changing the event queue. */
 int ssx3_wscript_process_frame(struct ssx3_wscript_process *,struct ssx3_grid_world *);
 int ssx3_wscript_process_frame_abort(struct ssx3_wscript_process *);
+int ssx3_wscript_process_frame_abort_continue(struct ssx3_wscript_process *,struct ssx3_sound_cancel_outcome *);
 struct ssx3_player;struct ssx3_world_contact;struct ssx3_player_impact;struct ssx3_native_gameplay_state;
 int ssx3_wscript_object_collision(struct ssx3_wscript_process *,struct ssx3_player *,const struct ssx3_world_contact *,const struct ssx3_player_impact *,struct ssx3_native_gameplay_state *);
 int ssx3_wscript_process_enqueue_object(struct ssx3_wscript_process *,uint32_t);
@@ -86,4 +99,6 @@ int ssx3_wscript_process_enqueue_jump(struct ssx3_wscript_process *);
 int ssx3_wscript_process_enqueue_land(struct ssx3_wscript_process *);
 /*1656D0:169040 case4 invokes the actual no-argument method+28. */
 int ssx3_wscript_process_enqueue_wipeout(struct ssx3_wscript_process *);
+int ssx3_wscript_course_initialize_abort_continue(struct ssx3_wscript_process *,struct ssx3_sound_cancel_outcome *);
+int ssx3_wscript_course_restart_abort_continue(struct ssx3_wscript_process *,struct ssx3_native_gameplay_state *,struct ssx3_sound_cancel_outcome *);
 #endif

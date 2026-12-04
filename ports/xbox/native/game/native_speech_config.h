@@ -1,5 +1,6 @@
 #ifndef SSX3_NATIVE_SPEECH_CONFIG_H
 #define SSX3_NATIVE_SPEECH_CONFIG_H
+#include "native_sound_cancel_outcome.h"
 #include "native_music_config_file.h"
 #include "native_speech_headers.h"
 struct ssx3_sound_streams;
@@ -13,10 +14,12 @@ struct ssx3_speech_config {
  struct ssx3_speech_retirement *retire;size_t retire_count,retire_cursor;
  struct ssx3_native_file_channel *files;struct ssx3_speech_banks *banks;
  size_t header_count;
+ struct ssx3_sound_cancel_outcome close_out;unsigned close_stage;size_t close_index;int operation_error;
  char base[100];
 };
 int ssx3_speech_config_load(struct ssx3_speech_config *,struct ssx3_native_file_channel *,const int *,struct ssx3_sound_streams *,size_t,struct ssx3_speech_events *,struct ssx3_speech_banks *,const uint32_t *,int32_t,int);
 int ssx3_speech_config_retire_banks(struct ssx3_speech_config *);
+int ssx3_speech_config_close_continue(struct ssx3_speech_config *,struct ssx3_sound_cancel_outcome *);
 int ssx3_speech_config_close(struct ssx3_speech_config *);
 /* 108270 first tests the preferred physical list index, then scans in
  * source order and keeps the last matching bank ID. */

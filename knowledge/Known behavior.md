@@ -1,8 +1,9 @@
 # Known behavior and corrections
 
-Preserve original gameplay, including quirks, unless the owner explicitly approves
-an exception. Proven non-gameplay defects may be corrected with downstream review.
-Unknown behavior keeps its applicable guard until backed by original evidence.
+Owner directive, 2026-12-03: all bug fixes are authorized when documented and
+reversible, including gameplay fixes. Record the original behavior, defect, change
+and evidence; preserve original inputs and a Git path to revert. Unknown behavior
+still requires investigation before removing its guard.
 
 ## Preserve or investigate
 
@@ -11,14 +12,225 @@ Unknown behavior keeps its applicable guard until backed by original evidence.
 | Script function-map keys ignore function index | Preserve original key equality/hash behavior |
 | Missing course timing produces unsigned/wrapped timeout behavior | Preserve; use the correct authored event/course in production |
 | Competition penalty lookup exceeds its five entries | Preserve backed reads; retain the guard beyond real backing |
-| AI missing-jump-marker output is unwritten | Retain explicit unsupported behavior; do not invent a value |
+| AI missing-jump-marker output is unwritten | Correct absence handling under the owner’s documented bug-fix authorization; see Player input below |
 | Stream monitor speech names overwrite adjacent fields | Preserve meaningful original effects within established native bounds |
-| Negative Replay path index forms a before-table pointer | Keep unsupported/unresolved behavior guarded; do not create a native invalid pointer |
 | Original landing normalization can receive zero velocity | Preserve arithmetic; fix missing native production causes, not physics by guess |
 
 ## Authorized corrections
 
+- Preserve native frame cancellation through actual Manager/state/WScript children
+  and retain separate operation/cleanup failures. The prior aggregate could clear
+  live nearby-query loans, lose consumed errors across later waits or wait in state
+  teardown before visiting the frame borrower that releases it. Real reset abort
+  must not re-enter reset effects, and State2 native abort must not execute normal
+  exit startup work. Successful production phase/tick order remains intact. The
+  expanded source snapshot is integrated; connected runtime qualification remains
+  open.
+  Player resource and animation retirement now carry actual consumption separately
+  from errors returned after release. Partial-batch cleanup retains its real
+  Manager slot authority. Player close retires Script leave before marking the
+  Player closed: leave can perform a genuine reset using its still-owned services,
+  so the previous early close flag could reject that required callback. Scene
+  retirement now closes new borrower admission before removing its first texture;
+  previously a partial release could still admit a new Player draw.
+
 - Initialize Replay checkpoint masks at construction/reset; explicitly approved.
+- Restore a serialized absent Player path as an actual null path in NativeV1. The
+  original writer emits `-1`; its reader formed a pointer before the path table.
+  Other invalid IDs fail, and foreign native paths cannot serialize as absence.
+- Capture and restore actual fade timing, terminal action and part matrices in
+  NativeV1 Replay frames; approved 2026-12-03. The original payload omitted these
+  fields and restored uninitialized values that could remove or replace actors.
+  Original file Playback compatibility is a separate responsibility.
+- Replace deforming-actor fixed scratch and wrapped triangle indices with native
+  count-sized storage and real collision partitions. The original default actor
+  already exceeds its uninitialized partition boundary. Restore rebuilds this
+  storage; sizes beyond the renderer’s actual index format fail explicitly.
+  Original motion arithmetic and contact order remain unchanged. Unverified.
+- Dispatch Player camera reset through the actual selected native controller.
+  Manual uses selection one, and Script shares the original common reset method;
+  the prior native implementation rejected both. Script overlap now uses the real
+  weighted eye/target pose before publishing orientation. Source work is unverified.
+- Admit the full existing relative-frame and Script-value contracts in cameras.
+  The prior native camera gate rejected supported frames and nonscalar locals;
+  original camera readers consume their actual value word. Native count words
+  retain their bits when read as float, matching that behavior. Unverified.
+- Resume the remainder of a suspended Save UI update once, after its real menu
+  action completes. Body-only waits retain no controller and do not repeat input
+  callbacks. Popup abort retires completed notification work after parent I/O joins;
+  completed cleanup errors consume their actual child and preserve the first error.
+- Preserve consumed cleanup errors across later module/simulation waits. State5
+  records actual Script loans even when acquisition reports a later unlock error,
+  and distinguishes retained from consumed releases through normal exit and abort.
+  Interrupted Script-list initialization restores its saved Player selection before
+  clearing the initialization cursor. Integrated source remains unverified.
+- Preserve the frontend provider when opening Profile. Original commits the
+  controller without changing providers; the prior native callback selected the
+  race provider and disabled full rider/controller commits. Restore original
+  setup capture/model/audio order, unavailable-variant presentation and keyboard
+  registration order. Retain partial keyboard admission, initial screen events,
+  screen-open errors and child ownership through failure and retirement. Complete
+  session-zero first-use course selection before the real pre-game transfer.
+  [Frontend selection](Frontend%20selection.md) records the original contracts
+  and remaining dependencies. Integrated source work remains unverified.
+- Write the DebugMenu profile toggle's inverse course bit to actual profile
+  progress. The prior native implementation changed a separate selection-flags
+  field, leaving first-use career admission unchanged. The original getter/setter
+  and native save mapping establish the correct owner. Integrated, unverified.
+- Retire Replay write ownership in the manager and context together. The prior
+  native cancellation consumed device work but left the manager claiming it,
+  preventing later cleanup. Saved Playback now retains a roster-bound file loan
+  from actual branch admission through publication or abort; the prior raw view
+  could be replaced during pending construction or survive a failed admitted load.
+  Integrated, unverified; actual errors and ordinary save selection remain intact.
+- Advance the locked Surface row through its actual generated base vertices.
+  The original repeatedly overwrote the first output and left eight vertices
+  unwritten. Preserve null Surface members safely through restore/draw/removal,
+  and retain actual member ownership after failed or declined actor construction.
+  These fixes are integrated, unverified; geometry and randomness use real owners.
+- Accumulate course-reset losses in the actual contact-cost statistic. The native
+  implementation incorrectly added them to wipeout cost; original course reset
+  and wipeout use separate accumulators. Original Player file imports decode their
+  real field layouts before native publication, preserving the saved value bits.
+- Preserve shared Script function identity across native save/load and reentry.
+  Native file schema two records actual identity groups, retaining real metadata
+  or copied-code backing through every owner. Schema-one reading keeps its prior
+  layout; Original decoding is separate. Export/import bind only the actual
+  current metadata and VM identity. The prior native format could split equal
+  function keys or bind a retained old allocation. Integrated, unverified.
+- Size per-part collision scratch from the real query’s remaining capacity.
+  The native scratch previously stopped at 64 contacts even for the original
+  128-contact caller. Actual outer limits, contact order and allocation failures
+  remain intact. Integrated source remains unverified.
+- Retire actual Surface, Crowd and effect memberships before their clone-producing
+  actors. Restore parses their real payloads and performs initialization at the
+  original random-number positions, then adopts object loans after clone creation.
+  Cancellation releases partial and committed memberships, retaining real waits
+  and errors. The prior ordering could wait forever or reject valid clone IDs.
+  Actor suffixes complete in saved order after real clone creation, preserving
+  particle randomness. Source remains unverified.
+- Admit a produced clone whose actor link is inherited from its producer when
+  binding a restored actor. The original reader binds the supplied actor; the
+  prior native guard treated the inherited drawing link as an incumbent owner.
+  Native restoration still rejects an actual actor bound to that same object.
+  Basic/Class4/Class14 and the remaining simple/deform families are integrated,
+  unverified. Rail joins are integrated. Plain object lookup now
+  preserves captured flags; only genuine named allocation sets allocation flags.
+- Texture and impulse attachments retain the actual referenced object through
+  normal construction, Replay and shutdown. Their previous raw pointers could
+  survive clone retirement. Release these synchronous borrowers before clone
+  controllers so valid mutual references can retire; Basic, Class4, Class14
+  and Class0 joins are integrated. Source remains unverified.
+- Preserve real Script replacement decisions and wrapper targets. Refuse before
+  retirement when replacing a producer or controller would invalidate the active
+  Script collision object; original callbacks still read that object afterward.
+  The original also frees selected own-clone storage before replacement. These
+  proven stale-reference cases return a terminal dependency error with the old
+  resources retained. Genuine no-ops and independent replacement remain intact.
+- Rails resolve their actual World/pool objects and retain Float node references
+  through their real lifetime. Spring preserves numeric attachment words without
+  inventing persistent references. Real Script Rail producers and original unit
+  conversion are integrated with construction, restore, update, save and cleanup;
+  retained construction errors preserve their primary cause. Unverified.
+- After a contact callback and its cooldown finish, retain the genuine historical
+  clone and actor allocations while allowing their controller to retire. Published
+  contact/impact fields and collision definitions remain intact until their original
+  clear. Active or undelivered callbacks keep query protection. Previously even a
+  completed publication blocked later replacement; dropping its pointer or loan
+  early would instead lose Source state or leave dangling data. Replacement also
+  protects other Players’ undelivered publications before producer mutation.
+  Integrated source remains unverified.
+- Nearby caches protect live readers, then retain genuine clone/actor allocations
+  after physics finishes. Before reuse they reacquire actual query ownership or
+  refresh stale spatial data and reselect real lights. Historical caches no longer
+  block later Script replacement; future readers still prevent unsafe retirement.
+  Load, reset, Replay refresh, abort and close use the same native contract.
+- Successful actor, clone, Rail and spline retirement consumes obsolete base/source
+  query ownership while retained allocations preserve real historical backing.
+  Failed cleanup keeps its owners. Frame callbacks stop using consumed actors,
+  and spline attachment resolves the selected actor’s actual bound base object.
+  Source order and serialized identities remain intact. Integrated, unverified.
+- Keep real callback traversal cursors valid when Script retires an actor.
+  Original update prefetches its successor and can later invoke freed storage.
+  Actual detach now advances every affected cursor before freeing that node;
+  current actors retain their genuine allocation through the callback. Update
+  keeps original prefetch order; spatial/draw retain their post-callback order.
+  Whole shutdown waits for active traversals. Integrated, unverified.
+- Mark a clone retired only after actual pool ownership is consumed. Retained
+  historical allocations cannot accept new query or property loans after closure,
+  and property release never bypasses their real clone destructor. Detached World
+  property objects retain their existing independent Sound ownership. Unverified.
+- Preserve original narrow text conversion in character selection and Setup.
+  Prior labels zero-extended high bytes and skipped state changes for overlong
+  names. Setters now sign-extend actual bytes, clear localization and update flags
+  before the original length guard, retaining existing backing on rejection.
+  Wide text allocation and failures remain intact. Integrated, unverified.
+- Carry the exact collision definition from contact publication into Roller
+  ownership. Retain it independently of a replaceable live material, and invalidate
+  weak triangle hints when their real patches retire. Roller reset preserves its
+  elapsed lifetime, matching original repeated-impact behavior. Correct the native
+  impulse reader to consume its captured active byte and all following fields.
+  Tree leaf queries now return actual intersection outputs; the original empty
+  mask branch reported success without writing them. Integrated, unverified.
+- Retain the exact collision definitions captured by Replay frames and native
+  schema-three files. Streaming may replace live materials without invalidating
+  saved bodies. Cache entries distinguish actual tree backing as well as selector;
+  paired queries pin both buffers until traversal ends. The prior selector-only
+  cache could conflate bodies or evict its first input while resolving the second.
+  Original bank sizes remain intact. Integrated source remains unverified.
+- Retire deep Script maps without recursion or teardown allocation. Replay map
+  traversal uses actual storage limits and rejects ancestor cycles that have no
+  finite serialized form. Correct the original collision-chain deletion that
+  freed a still-linked tail: retire only the removed node and preserve its tail.
+  Original import requires real sections and unambiguous mission/program backing.
+  Integrated, unverified; map equality and Source self-assignment stay preserved.
+- Size Script filter candidate storage from the decoded group count. Original
+  allocates fixed scratch while iterating the full file count; the prior native
+  code rejected larger groups. The native correction preserves signed usage
+  ranking, authored order and one RNG draw for each nonempty eligible set,
+  including a single candidate. Invalid counts and allocation failures remain
+  real errors. [Script selection](../ports/xbox/native/game/native_script_course.c)
+  changes are unverified; observed asset sizes do not narrow the file contract.
+- Preserve the original transport queue prefetch branch. The prior native append
+  could poll and pause an active head when a next context was already prefetched.
+  Ordinary and prechecked appends now retain the original prefetch arm through
+  actual waits before checking the real Script or movie head. Queue selection,
+  cancellation and reuse keep their existing owners. Integrated, unverified.
+- Route loading from the real session/category/special selection: ordinary career
+  uses controls, special/Lodge uses its own screen, and quickplay/multiplayer use
+  actual course/rider pictures. Clear the special flag after the allocation attempt,
+  including failure, while retaining the first constructor error. Multiplayer rank
+  and skills use live mapped characters and actual frontend rule flags; requested
+  refresh runs even without a percent label. Integrated, unverified.
+- Preserve normal quickplay and multiplayer return to the frontend. The prior
+  native loader rejected those retained sessions and lacked their statistics
+  context. Real completed-mode state now selects the authored statistics or
+  hints, with actual result/profile/time owners and snapshot portraits. Pending
+  workers retain their resources through retirement. Integrated, unverified.
+- Let retained Replay loads use the original frontend game-start dispatch.
+  The prior factory admitted quickplay only, rejecting unchanged career/multiplayer
+  selections in real saved state. The normal loading/roster owners now receive
+  those selections. Separate alternate-mode guards remain intact. Unverified.
+- Draw the real selected Human, Computer, actor and Mission roster in original
+  pass order. The prior native renderer rejected every non-Human roster, including
+  valid disabled/loading actors. Native anger icons, single-Human pulse eligibility
+  and actual override collision bounds now back those variants. Integrated and
+  independently reviewed; runtime verification remains open.
+- Release queued patch-model loans after their actual successful command finishes.
+  Previously they survived until command-tree disposal and could block World
+  shutdown after drawing completed. Failed/unexecuted commands retain real loans;
+  normal frame/drain order and GPU ownership stay intact. Integrated, unverified.
+- Retire current, queued and partially constructed process states through their
+  actual typed cleanup. Frontend unload releases its scene, palette and audio;
+  AltFrontend uses its genuine destructor. Real workers must finish first, and
+  consumed errors survive later waits. Title entry now shares this native owner;
+  an initialized alternate frontend is no longer refused solely by publication.
+  Actual caller joins are integrated and reviewed; source is unverified.
+- Preserve the first consumed cleanup error from every title state retirement.
+  Previously some frontend, loading and queued-module destructors only logged
+  errors after freeing their owners, allowing host cancellation to hide a real
+  cleanup failure. Consumed pointers stay cleared; live owners retain their retry
+  contract and existing primary/save errors keep precedence. Unverified.
 - Correct the Sky queue reuse aliases and mission-list link corruption; explicitly
   approved, including their affected streaming/mission behavior.
 - Normalize proven-unused serialized allocator lanes without changing meaningful
@@ -27,9 +239,272 @@ Unknown behavior keeps its applicable guard until backed by original evidence.
 
 Existing native corrections also cover Sound resume/retirement, first-error
 preservation, aliased Player fields, Replay query/Script loan retirement and typed
-controller ownership. Each remains qualified only by its recorded evidence.
+controller ownership. Native Replay storage now validates actual buffer/dictionary
+bounds, handles empty lists and preserves owned frames if metadata retirement fails.
+These source changes remain unverified until the integrated readiness checkpoint.
+Each correction remains qualified only by its recorded evidence.
 
 This is a behavior/policy summary, not a complete bug inventory or completion list.
 The full original analysis is preserved in the recovery archive and baseline Git
 commit. [Evidence](Evidence.md) links the detailed records. Do not reinterpret an
 old component-closure exception as permission to omit a production dependency.
+
+## Native cancellation and shutdown
+
+Interrupted native operations now retain their real children until retirement
+completes. Earlier operation failures and new cleanup failures travel separately;
+a completed stop can report an error while still allowing allocation destruction.
+UI retirement retains the exact child after it leaves the context list. Replay
+cancellation releases refresh queries and camera operations before incoming actors.
+Module cancellation joins WScript before UI that depends on those Script owners.
+
+File workers reject self-join before locking; pending requests retain their buffers.
+Consumed close and unlock errors survive later waits. MIDI unregister removes its
+actual callback even after backend configuration ends. Music and pause cancellation
+respect the admitted caller, including refusal while another caller owns the work.
+These native lifetime corrections preserve game progression and original inputs;
+the combined integration checkpoint records their verification limits.
+
+The integrated source builds. Movie startup and frontend menu progression now
+pass the actual title; full Replay acceptance remains open. Normal frontend
+window-close acceptance is recorded below.
+
+Movie retirement previously pumped the real Source file callbacks while joining
+stream cancellation and CLOSE. Integration replaced that wait with a blocking
+stream join and both fresh callers failed before frontend entry. The repair restores
+callback-driven waiting, retains explicit orphan-request consumption and keeps
+operation failures separate from cleanup failures. Actual title movie playback,
+skip and later frontend entry now pass.
+
+Frontend rider setup uses a one-shot animation whose genuine completion selects
+the normal character idle animation. The native frontend updater previously
+rejected that authored update/completion pair. It now advances the original clip,
+processes its real completion event and selects idle through the live catalog,
+character mask and shared RNG, preserving the outgoing fade.
+
+Sequence callbacks now defer while a published direct stream has an actual native
+registry continuation. They cannot query or advance Sequence work against a stream
+being reset or removed during a real file wait. Playback clocks and completion
+remain with their existing owners; ordinary callbacks resume after the owner joins.
+
+Map visibility previously searched the decorative template for panels actually
+owned by the main Map graph. Original context helpers search every attached screen.
+The native lookup now preserves that contract for map stages, info, confirmation,
+indicators and frontend admission. Actual title Peak/Mode/Event navigation, Back
+and reopening now render separate panels; gameplay-map qualification remains open.
+
+Render commands previously replaced originating graphics cancellation with a generic
+failure. They now use the existing first-error-preserving renderer failure owner.
+A second shutdown defect dropped a file request's retirement receipt when its real
+callback consumed it during a wait. The wait now publishes that actual retirement,
+without treating it as an unconsumed completed request or clearing real errors.
+The actual title passes normal window close after frontend navigation and My Rules:
+all owners retire and the process exits successfully. These corrections are in
+production and reversible in Git; broader gameplay/Replay shutdown remains open.
+
+My Rules confirmation previously treated the selected row as a menu, rejecting
+Continue before event loading. Original notifications pass the row pair and inspect
+its second child’s rule command. The production handler now follows that contract:
+Continue launches the selected event; A on a rule remains in the screen. Back,
+selector changes and help retain their separate existing handlers. Actual title
+confirmation now reaches module activation. Original menu, pair and rule-handler
+evidence stays local; [gameplay status](Gameplay%20status.md) owns runtime limits.
+
+Computer-roster construction used Source-only character-state borrows during
+allocation and tuning on the loader worker. Both now use the existing synchronous
+service rendezvous, preserving actual loaded owners, validation and errors. Ordinary
+Source callers remain direct. Construction, selection publication, partial abort,
+load/reset and shutdown were reviewed together. Single Event allocation/loading
+passes; broader variants and complete lifecycle qualification remain open.
+
+Gameplay Sound startup retained an obsolete category restriction despite its native
+query, reset and rider-sound backing. Original startup applies these owners across
+game categories. Native admission now preserves that shared contract, choosing
+startup music and course-announcement speech by the original session conditions.
+Actual Sound capabilities, partial failures and cancellation remain with their
+existing owners. Normal Race activation reaches the real pre-event scene.
+[Gameplay status](Gameplay%20status.md) records later play and remaining defects.
+
+Countdown entry/update retained category guards from earlier component coverage,
+rejecting Race after the real intro skip. Original entry uses the same countdown
+for categories outside its immediate-transition cases. Native entry/update now use
+that shared contract, including immediate transitions for categories four through
+six and retained category/session consistency. Countdown cue conversion preserves
+the original integer-to-float rounding across the full signed timer range. Real
+Manager ticks, Script start-light/gate calls, Replay and Sound owners remain required.
+
+Gameplay frame repairs restore original Replay/optional-input/camera gating and
+empty-roster ordering. Native Script phase-end waits now retain their real Sound
+child; operation errors survive frame release. [Gameplay frames](Gameplay%20frames.md)
+records the original contracts, defects, resulting behavior and evidence limits.
+The production title compiles; runtime behavior remains unverified and no gameplay
+error closure is claimed.
+
+[Rider loading](Rider%20loading.md) retains unfinished resets, typed asset-close
+waits and actual file/attachment/decode failures through retirement. Incremental
+loading/reset/frame services use the real module-owned roster context. Mission
+construction defers its original null-Scene scale call until actual Scene creation;
+update selection and Focus follow the original branches. Script reset requires
+its exact owning Manager frame operation. These source repairs do not establish
+the recorded career busy failure's cause or resolution. Roster/prefix teardown
+now joins typed child outcomes before consumption; failed file statuses survive
+cancellation, and voluntary close does not synthesize a startup error.
+
+CourseInput now follows the original completed-missing-file decline and consumes
+playback/recording frames before deciding whether simulation is blocked. Native
+previously required a payload for readiness and blocked all frames in those modes.
+[Course input](Course%20input.md) owns the contracts, lifecycle repairs and remaining
+producer/qualification limits. These source changes do not resolve the recorded
+normal gameplay error by themselves.
+
+Terrain queue ownership now ends at actual submission or explicit cancellation,
+while generated commands keep their own range loans. Streaming retirement now
+recognizes pending entries and last-owner draw readers; requests during partial
+cleanup reload after retirement rather than reviving missing resources. World
+detach releases its retained normal table. [Terrain rendering](Terrain%20rendering.md)
+records the defect, native ownership contract and qualification limits. No visible
+geometry or recorded gameplay-error closure is claimed.
+
+Gameplay speech now uses separate reset receipts across course entry, pause,
+announcements and deferred cues. Native waits retain the interrupted action and
+voice-update stage instead of failing busy or repeating dispatch. The original
+announcement priority chain replaces an extra native cue case. [Gameplay speech](Gameplay%20speech.md)
+records the original behavior, ownership corrections and remaining qualification.
+Empty deferred dispatch now declines before gameplay-owner admission, correcting
+the frontend `ENODATA` exposed by the resumed title run.
+
+UI allocation retirement now retains a context after an unconsumed destructor,
+blocks republication and keeps teardown attached to the actual owner. The normal
+and transition constructors initialize native continuation metadata, including
+fields previously left indeterminate in transition allocations. [UI lifetime](UI%20lifetime.md)
+records the defect and retry/shutdown contract. [Replay UI](Replay%20UI.md) also
+restores the original saved-playback HUD variant, dispatches its concrete retirement,
+clears the weak HUD pointer and checks its actual owned popup-stack depth.
+
+Wake emission originally reads its real zero offset from process backing. Native
+production supplied the other borrowed inputs but left that pointer unset, causing
+`EINVAL` when an actual rider first emitted. The frame caller now borrows the World
+zero vector; the real route now reaches racing beyond that stop.
+[Gameplay frames](Gameplay%20frames.md) records the qualification limits.
+
+Special reset invokes the real Human-readiness traversal during populated loading.
+Native rejected that owning reset as busy. [Rider loading](Rider%20loading.md) now
+admits the precise reset/Script-leave owner and joins all Human scopes before
+cancellation releases their published slots. Runtime qualification remains open.
+
+The populated loader now distinguishes a typed unfinished Player reset from a
+synchronous service refusal. It previously inferred a wait from any retained
+parent cursor. [Rider loading](Rider%20loading.md) records ownership and limits.
+The title also reports its retained MAIN graphics cause before generic Source
+presentation-abort reporting can hide it; [graphics presentation](Graphics%20presentation.md)
+remains unresolved.
+
+Captured output preparation now retains its actual snapshot copy and partial image
+loan across a fence timeout. Native previously published that wait as a failure and
+blocked the required retry. [Graphics presentation](Graphics%20presentation.md) owns
+image/queue readiness, failed-copy retirement and abort/reuse; the recorded MAIN
+cause remains unattributed.
+
+Roster shutdown now consumes completed quiescence failures, accounts for Mission
+loans, joins all Player scopes before destruction and continues after synchronous
+record failures. Phase preflight no longer strands an unowned cancellation.
+[Rider loading](Rider%20loading.md) records the contract and qualification limits.
+
+Motorless gameplay rumble now reports unavailable without creating a nonexistent
+uncertain effect that kills MAIN input dispatch. Typed input retirement preserves
+actual token consumption and separate cleanup failures, including failed open,
+background quiescence and sampling/refresh races. [Controller input](Controller%20input.md)
+owns the full native contract and runtime qualification limits.
+
+## Player input
+
+The Original AI landing reader uses an unwritten marker flag when its actual
+path query finds no jump marker. The port previously returned `ENOTSUP` for that
+case. Under the owner's documented bug-fix authorization, an absent marker now
+clears only the marker-dependent special flag and takes the existing no-marker
+landing branch. It does not create a marker, jump action, speed or endpoint.
+The shared query returns explicit presence; all cruise, jump, avoid/chase and
+landing callers consume flags only from a completed hit. Authored hits retain
+their original packed fields, speed, positions and random-number order.
+This is a deliberate correction of undefined Original behavior, not reconstruction
+of a known stack byte. Source-reviewed and production title compiled; runtime qualification pending.
+
+The Original Player input dispatcher reads the actual virtual packet before
+selecting a consumer and returns without a consumer for submodes beyond its table.
+The port's earlier admission guard rejected those values before the read, including
+the constructor's initial submode. Native dispatch now preserves the read and
+decline order. Read failures remain errors; reporting distinguishes them from
+consumer failures and names the actual Player selection and physics submode.
+The latest captured NPC stop remains unattributed between its possible child paths.
+
+Shutdown previously folded GameModule and worker-manager operation errors into a
+single result, which title retirement could report as cleanup failure. Native
+retirement now preserves independent operation and cleanup outcomes before freeing
+their owners and through pending retries. Actual callback/timer failures remain
+operation errors; actor-service and timer/worker destruction failures remain separate.
+Actor-close refusal for live borrowers stays pending without becoming a permanent
+cleanup error. Actual pthread destruction failure retains the manager and its
+per-resource progress, allowing retry without destroying a consumed object twice.
+Input-owner close also retains failed mutex destruction; completed MAIN lifecycle
+work stays consumed across Source wait failure. Outer/title retain its real error.
+Legacy aggregate callers remain supported. Source-reviewed and compiled; runtime qualification
+of failure/cancel/reuse variants remains open.
+
+## Pause and return
+
+Unused Pause rows previously changed visibility without disabling selection. The
+Original applies both operations; native configuration now follows that contract.
+The additional authored Pause variant and unread-mail pulse use their real command
+table and live profile result flags. The observed hat input does not establish
+which defect affected that run.
+
+The Original profile constructor cumulatively shifts an already numeric controller
+slot, mapping the four slots to only two outputs. The authorized correction uses
+the actual slot to select the rider. Save-before-quit retains its real initiating
+slot across deferred callbacks, where the UI's temporary controller field is absent.
+
+Replay stop and begin previously lacked distinct caller identity and exact wait
+receipts. UI actions could fail on an actual child wait or cancel another retained
+timeline. [Pause and return](Pause%20and%20return.md) owns the new caller-bound
+continuations, checked cancellation, HUD ready receipt and dependency work.
+Source reviewed and production-title compiled; no runtime closure is claimed.
+
+Native cloned objects copy their source actor pointer and acquire real reader
+loans. Sound positions and WorldAudio collision selection could keep those loans
+while controller destruction waited for them, with ordinary updates suspended.
+Retirement now joins the exact Sound records and failed Script requests, removes
+only the retiring object's audio selection/cache references and clears its copied
+actor pointer before releasing the retained allocation. Unrelated live selections
+keep their order and state. This corrects a native lifetime cycle; it does not
+fabricate a completed sound or discard a live reader.
+Focus also releases only the retiring clone's queued references before destruction,
+instead of waiting for the later category-wide removal stage.
+
+Actor retirement previously returned only one error through several callers.
+Operation and cleanup errors now remain separate through actor sweeps, Avalanche,
+effect buckets, category/section release and registry shutdown. Completed children
+advance their caller even when carrying errors; cancellation retains unfinished
+children. Menu callback failure is terminal even if its input receipt remains
+held for cancellation. Camera restart cancellation also restores the prior view
+flag if the operation failed after changing it. Source reviewed and production
+title compiled; runtime qualification remains open.
+
+Pause/restart continuations previously inferred resumable work from stage numbers,
+shared music tuples or an `EBUSY` result. These could adopt another caller's work,
+hide a synchronous refusal or lose a cleanup failure. The connected native owners
+now return actual child receipts and retain their initiating caller through cancel,
+shutdown and reuse. A completed restart body retains its later Sound finish until
+consumed or explicitly acknowledged. Movie preparation completes its real file
+callback join before returning; an active phase alone cannot claim an async wait.
+[Pause and return](Pause%20and%20return.md) owns the implementation and qualification
+boundary. Main and independent source reviews and combined production-title compilation
+passed. Runtime limits remain in the linked system note.
+
+Original Pause restart accepts the active game and requests State1 with argument2;
+State4 update and exit are no-ops. Native previously refused State4 and could retry
+mode startup after partial mutation, repeating state writes or RNG consumption.
+Caller-owned startup now retains that failure until checked abort. WScript and
+roster reconstruction also retain exact callers, separate child waits from refusal
+and preserve operation/cleanup errors through cancellation. Reached gameplay/UI
+service borrows now rendezvous with Source. [Pause and return](Pause%20and%20return.md)
+owns the implementation and current verification boundary.

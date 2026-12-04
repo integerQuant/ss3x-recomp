@@ -10,6 +10,8 @@
  * They operate on the same real owner; neither fabricates a completion. */
 int ssx3_native_strm_advance_file(struct ssx3_native_strm *);
 
+static void cleanup_failure(struct ssx3_native_strm *owner,int error)
+{if(error){int expected=0;atomic_compare_exchange_strong(&owner->cleanup_error,&expected,error);}}
 static char *copy_path(const char *path)
 {size_t n=strlen(path)+1;char *copy=malloc(n);if(copy)memcpy(copy,path,n);return copy;}
 
@@ -52,7 +54,7 @@ int ssx3_native_strm_parse(struct ssx3_native_strm *owner,bool *stop)
 {
  if(!owner||!stop)return EINVAL;*stop=false;
  int error=pthread_mutex_lock(&owner->lock);if(error)return error;
- if(owner->stopping){pthread_mutex_unlock(&owner->lock);return 0;}
+ if(owner->stopping||owner->retirement_kind){pthread_mutex_unlock(&owner->lock);return 0;}
  if(owner->calls==UINT_MAX){pthread_mutex_unlock(&owner->lock);return EOVERFLOW;}
  struct ssx3_native_strm_file_entry *file=owner->current_file;
  if(!file){pthread_mutex_unlock(&owner->lock);return EINVAL;}
@@ -110,7 +112,7 @@ int ssx3_native_strm_fill(struct ssx3_native_strm *owner)
  if(!owner)return EINVAL;
 retry:
  int error=pthread_mutex_lock(&owner->lock);if(error)return error;
- if(owner->stopping||owner->active||owner->orphan){pthread_mutex_unlock(&owner->lock);return EBUSY;}
+ if(owner->stopping||owner->retirement_kind||owner->active||owner->orphan){pthread_mutex_unlock(&owner->lock);return EBUSY;}
  if(owner->native_error){error=owner->native_error;pthread_mutex_unlock(&owner->lock);return error;}
  if(owner->current_file&&owner->current_file->canceled){
   owner->read_at=owner->parse_at;pthread_mutex_unlock(&owner->lock);
@@ -193,10 +195,26 @@ static void strm_failure(struct ssx3_native_strm *owner,struct ssx3_native_file_
  pthread_cond_broadcast(&owner->changed);pthread_mutex_unlock(&owner->lock);
 }
 
+void ssx3_native_strm_io_failure(struct ssx3_native_strm *owner,enum ssx3_native_file_job job,struct ssx3_native_file_result result,bool cleanup)
+{
+ if(!cleanup){strm_failure(owner,result);return;}
+ int error=result.native_error?result.native_error:result.status==SSX3_NATIVE_FILE_OK?0:EIO;
+ pthread_mutex_lock(&owner->lock);
+ if(error){int expected=0;if(atomic_compare_exchange_strong(&owner->cleanup_error,&expected,error))owner->cleanup_failure=result;}
+ if(error)owner->pending_error=error;
+ pthread_cond_broadcast(&owner->changed);pthread_mutex_unlock(&owner->lock);(void)job;
+}
+static void retirement_snapshot(struct ssx3_native_strm *owner,struct ssx3_native_strm_retirement *out)
+{out->operation_error=owner->native_error;out->cleanup_error=owner->cleanup_error;out->pending_io=owner->active||owner->orphan||owner->joining||owner->callbacks||owner->launchers;}
+int ssx3_native_strm_retirement_status(struct ssx3_native_strm *owner,struct ssx3_native_strm_retirement *out)
+{
+ if(!owner||!out)return EINVAL;*out=(struct ssx3_native_strm_retirement){0};
+ int error=pthread_mutex_lock(&owner->lock);if(error)return error;retirement_snapshot(owner,out);return pthread_mutex_unlock(&owner->lock);
+}
 /* OPEN/READ/CLOSE results are delivered only by the real native file actor.
  * 178100 parses completed bytes before deciding whether to advance the file
  * queue or submit the next read. The request has already been retired. */
-void ssx3_native_strm_file_completed(struct ssx3_native_strm *owner,enum ssx3_native_file_job job,struct ssx3_native_file_result result)
+void ssx3_native_strm_file_completed(struct ssx3_native_strm *owner,enum ssx3_native_file_job job,struct ssx3_native_file_result result,bool cleanup,int worker_error)
 {
  if(job==SSX3_NATIVE_FILE_OPEN){
   char *path=NULL;
@@ -211,8 +229,10 @@ void ssx3_native_strm_file_completed(struct ssx3_native_strm *owner,enum ssx3_na
  }
  /* The I/O owner clears a CLOSE handle only when real retirement consumed
   * it. A late native error must not retain an already freed file pointer. */
- if(result.status!=SSX3_NATIVE_FILE_OK||result.native_error){strm_failure(owner,result);return;}
- pthread_mutex_lock(&owner->lock);bool stopping=owner->stopping;
+ if(result.status!=SSX3_NATIVE_FILE_OK||result.native_error)ssx3_native_strm_io_failure(owner,job,result,cleanup);
+ if(worker_error){struct ssx3_native_file_result infrastructure=result;infrastructure.native_error=worker_error;ssx3_native_strm_io_failure(owner,job,infrastructure,false);}
+ if(result.status!=SSX3_NATIVE_FILE_OK||result.native_error||worker_error)return;
+ pthread_mutex_lock(&owner->lock);bool stopping=owner->stopping||owner->retirement_kind;
  bool canceled=owner->current_file&&owner->current_file->canceled;
  pthread_mutex_unlock(&owner->lock);
  if(stopping&&job!=SSX3_NATIVE_FILE_READ)return;
@@ -258,31 +278,35 @@ void ssx3_native_strm_file_completed(struct ssx3_native_strm *owner,enum ssx3_na
 /* 178490: return the actual ring allocation, then resume the existing read
  * only if the producer had stopped for ring capacity. The caller must retain
  * the owner through this call and any resulting file operation. */
-int ssx3_native_strm_segment_return(struct ssx3_native_strm_segment *segment)
+static int segment_return_continue(struct ssx3_native_strm_segment *segment,struct ssx3_native_strm_retirement *out,int legacy)
 {
- if(!segment||!segment->owner)return EINVAL;
- struct ssx3_native_strm *owner=segment->owner;
- int error=pthread_mutex_lock(&owner->lock);if(error)return error;
- if(segment->returned){pthread_mutex_unlock(&owner->lock);return 0;}
+ if(!out)return EINVAL;*out=(struct ssx3_native_strm_retirement){0};
+ if(!segment||!segment->owner)return EINVAL;struct ssx3_native_strm *owner=segment->owner;
+ int error=pthread_mutex_lock(&owner->lock);if(error)return error;retirement_snapshot(owner,out);out->cleanup_error=0;
+ if(segment->returned){out->completed=1;int unlock=pthread_mutex_unlock(&owner->lock);out->cleanup_error=unlock;cleanup_failure(owner,unlock);return unlock;}
  if(!segment->handed_out){pthread_mutex_unlock(&owner->lock);return EINVAL;}
  if(owner->calls==UINT_MAX){pthread_mutex_unlock(&owner->lock);return EOVERFLOW;}
- segment->tag=UINT32_MAX-1u;segment->returned=true;
+ segment->tag=UINT32_MAX-1u;segment->returned=true;out->completed=1;
  uint32_t previous=owner->produced;owner->produced-=(uint32_t)segment->extent;
  bool boost=signed_bits(previous)>=signed_bits(owner->threshold)&&signed_bits(owner->produced)<signed_bits(owner->threshold);
- owner->calls++;
- error=pthread_mutex_unlock(&owner->lock);if(error)return error;
+ owner->calls++;error=pthread_mutex_unlock(&owner->lock);if(error){out->cleanup_error=error;cleanup_failure(owner,error);return error;}
  if(boost)error=ssx3_native_strm_enable_boost(owner);
- int state_error=pthread_mutex_lock(&owner->lock);if(state_error)return state_error;
- bool resume=owner->state==2&&!owner->stopping;
+ if(error)out->cleanup_error=error;
+ int state_error=pthread_mutex_lock(&owner->lock);if(state_error){if(!out->cleanup_error)out->cleanup_error=state_error;cleanup_failure(owner,out->cleanup_error);return state_error;}
+ bool resume=owner->state==2&&!owner->stopping&&!owner->retirement_kind;
  if(resume){owner->state=1;owner->priority=owner->boosted?owner->boost_priority:owner->normal_priority;}
- state_error=pthread_mutex_unlock(&owner->lock);if(state_error)return state_error;
- if(resume){int fill_error=ssx3_native_strm_fill(owner);if(!error)error=fill_error;}
- if(error)strm_failure(owner,(struct ssx3_native_file_result){.status=SSX3_NATIVE_FILE_RESOURCE,.native_error=error});
- int lock_error=pthread_mutex_lock(&owner->lock);if(lock_error)return lock_error;
- owner->calls--;reclaim(owner);pthread_cond_broadcast(&owner->changed);
- int unlock_error=pthread_mutex_unlock(&owner->lock);
- return error?error:unlock_error;
+ state_error=pthread_mutex_unlock(&owner->lock);if(state_error){if(!out->cleanup_error)out->cleanup_error=state_error;cleanup_failure(owner,out->cleanup_error);return state_error;}
+ int operation=0;if(resume){operation=ssx3_native_strm_fill(owner);if(operation)strm_failure(owner,(struct ssx3_native_file_result){.status=SSX3_NATIVE_FILE_RESOURCE,.native_error=operation});}
+ if(legacy&&error)strm_failure(owner,(struct ssx3_native_file_result){.status=SSX3_NATIVE_FILE_RESOURCE,.native_error=error});
+ int lock_error=pthread_mutex_lock(&owner->lock);if(lock_error){if(!out->cleanup_error)out->cleanup_error=lock_error;cleanup_failure(owner,out->cleanup_error);return lock_error;}
+ out->operation_error=owner->native_error;owner->calls--;reclaim(owner);pthread_cond_broadcast(&owner->changed);
+ int unlock=pthread_mutex_unlock(&owner->lock);if(unlock&&!out->cleanup_error)out->cleanup_error=unlock;cleanup_failure(owner,out->cleanup_error);
+ return legacy?error?error:operation?operation:unlock:out->cleanup_error;
 }
+int ssx3_native_strm_segment_return_continue(struct ssx3_native_strm_segment *segment,struct ssx3_native_strm_retirement *out)
+{return segment_return_continue(segment,out,0);}
+int ssx3_native_strm_segment_return(struct ssx3_native_strm_segment *segment)
+{struct ssx3_native_strm_retirement out={0};return segment_return_continue(segment,&out,1);}
 
 int ssx3_native_strm_segment_pin_attempt(struct ssx3_native_strm_segment *segment,bool *committed)
 {
@@ -315,6 +339,7 @@ int ssx3_native_strm_take(struct ssx3_native_strm *owner,unsigned route,struct s
 {
  if(!owner||!out||route>=owner->output_count)return EINVAL;
  int error=pthread_mutex_lock(&owner->lock);if(error)return error;
+ if(owner->retirement_kind||owner->stopping){pthread_mutex_unlock(&owner->lock);return EBUSY;}
  struct ssx3_native_strm_route *r=&owner->routes[route];
  struct ssx3_native_strm_segment *segment=r->first;
  if(segment){r->first=segment->route_next;if(!r->first)r->last=NULL;
@@ -345,7 +370,7 @@ int ssx3_native_strm_open(struct ssx3_native_strm **out,struct ssx3_native_file_
  if(error){free(memory);free(owner);return error;}
  error=pthread_cond_init(&owner->changed,NULL);
  if(error){pthread_mutex_destroy(&owner->lock);free(memory);free(owner);return error;}
- owner->channel=channel;owner->ring=memory;owner->ring_size=ring_size;
+ atomic_init(&owner->cleanup_error,0);owner->channel=channel;owner->ring=memory;owner->ring_size=ring_size;
  owner->file_capacity=file_capacity;owner->route_count=route_count;owner->output_count=output_count;
  /* 177B5F compares the admitted file-slot count (2..256), so only the
   * 0x800 branch is reachable under this constructor's own checks. */
@@ -363,7 +388,7 @@ static int enqueue_file(struct ssx3_native_strm *owner,const char *path,int32_t 
  entry->path=copy_path(path);if(!entry->path){free(entry);return ENOMEM;}
  entry->offset=offset;entry->stop_tag=stop_tag;entry->external_refs=out?1u:0u;
  int error=pthread_mutex_lock(&owner->lock);if(error){free(entry->path);free(entry);return error;}
- if(owner->stopping||owner->file_count==owner->file_capacity){int refusal=owner->stopping?EBUSY:ENOSPC;pthread_mutex_unlock(&owner->lock);free(entry->path);free(entry);return refusal;}
+ if(owner->stopping||owner->retirement_kind||owner->file_count==owner->file_capacity){int refusal=owner->stopping||owner->retirement_kind?EBUSY:ENOSPC;pthread_mutex_unlock(&owner->lock);free(entry->path);free(entry);return refusal;}
  if(owner->last_file)owner->last_file->next=entry;else owner->first_file=entry;
  owner->last_file=entry;owner->file_count++;if(out)*out=entry;if(committed)*committed=true;
  return pthread_mutex_unlock(&owner->lock);
@@ -388,7 +413,7 @@ int ssx3_native_strm_enqueue_memory(struct ssx3_native_strm *owner,struct ssx3_s
  if(!ssx3_scene_backing_retain(backing)){free(entry);return EOVERFLOW;}
  entry->memory=backing;entry->memory_offset=offset;entry->memory_size=at-offset;entry->stop_tag=stop_tag;
  int error=pthread_mutex_lock(&owner->lock);if(error){ssx3_scene_backing_release(&entry->memory);free(entry);return error;}
- if(owner->stopping||owner->file_count==owner->file_capacity){int refusal=owner->stopping?EBUSY:ENOSPC;pthread_mutex_unlock(&owner->lock);ssx3_scene_backing_release(&entry->memory);free(entry);return refusal;}
+ if(owner->stopping||owner->retirement_kind||owner->file_count==owner->file_capacity){int refusal=owner->stopping||owner->retirement_kind?EBUSY:ENOSPC;pthread_mutex_unlock(&owner->lock);ssx3_scene_backing_release(&entry->memory);free(entry);return refusal;}
  if(owner->last_file)owner->last_file->next=entry;else owner->first_file=entry;
  owner->last_file=entry;owner->file_count++;*committed=true;return pthread_mutex_unlock(&owner->lock);
 }
@@ -399,8 +424,9 @@ int ssx3_native_strm_enqueue_owned(struct ssx3_native_strm *owner,const char *pa
 
 /* 1778E0: advance the file list, retaining an already-open file for the
  * same path; a different path is opened only after real close completion. */
-int ssx3_native_strm_advance_file(struct ssx3_native_strm *owner)
+static int advance_file_continue(struct ssx3_native_strm *owner,struct ssx3_native_strm_retirement *out)
 {
+ *out=(struct ssx3_native_strm_retirement){0};
  if(!owner)return EINVAL;int error=pthread_mutex_lock(&owner->lock);if(error)return error;
  if(owner->stopping||owner->active||owner->orphan){pthread_mutex_unlock(&owner->lock);return EBUSY;}
  struct ssx3_native_strm_file_entry *next;
@@ -408,24 +434,29 @@ int ssx3_native_strm_advance_file(struct ssx3_native_strm *owner)
   owner->current_file=NULL;owner->pending_path=NULL;
   while(next&&next->completed)next=next->next;reclaim_files(owner);
  }else {next=owner->first_file;while(next&&next->completed)next=next->next;}
- if(!next){owner->state=0;pthread_cond_broadcast(&owner->changed);pthread_mutex_unlock(&owner->lock);return 0;}
+ out->completed=1;
+ if(!next){owner->state=0;pthread_cond_broadcast(&owner->changed);error=pthread_mutex_unlock(&owner->lock);out->cleanup_error=error;return error;}
  owner->current_file=next;owner->pending_path=next->path;owner->file_at=next->offset;owner->stop_tag=next->stop_tag;
  owner->read_at=owner->parse_at;owner->state=1;
- if(next->memory){pthread_mutex_unlock(&owner->lock);return ssx3_native_strm_fill(owner);}
+ if(next->memory){error=pthread_mutex_unlock(&owner->lock);if(error){out->cleanup_error=error;return error;}
+  out->operation_error=ssx3_native_strm_fill(owner);return out->operation_error;}
  bool same=owner->file&&owner->open_path&&!strcmp(owner->open_path,next->path);
  bool close_first=owner->file&&!same;unsigned char priority=owner->priority;const char *path=next->path;
- if(owner->calls==UINT_MAX){pthread_mutex_unlock(&owner->lock);return EOVERFLOW;}
- owner->calls++;pthread_mutex_unlock(&owner->lock);
+ if(owner->calls==UINT_MAX){pthread_mutex_unlock(&owner->lock);out->operation_error=EOVERFLOW;return EOVERFLOW;}
+ owner->calls++;error=pthread_mutex_unlock(&owner->lock);if(error){out->cleanup_error=error;return error;}
  int submitted=same?ssx3_native_strm_fill(owner):
   (close_first?ssx3_native_strm_submit_close(owner,priority):ssx3_native_strm_submit_open(owner,path,priority));
- error=pthread_mutex_lock(&owner->lock);if(error)return error;
+ out->operation_error=submitted;
+ error=pthread_mutex_lock(&owner->lock);if(error){out->cleanup_error=error;return submitted?submitted:error;}
  owner->calls--;pthread_cond_broadcast(&owner->changed);
- error=pthread_mutex_unlock(&owner->lock);return submitted?submitted:error;
+ error=pthread_mutex_unlock(&owner->lock);out->cleanup_error=error;return submitted?submitted:error;
 }
+int ssx3_native_strm_advance_file(struct ssx3_native_strm *owner)
+{struct ssx3_native_strm_retirement out={0};return advance_file_continue(owner,&out);}
 int ssx3_native_strm_start(struct ssx3_native_strm *owner)
 {
  if(!owner)return EINVAL;int error=pthread_mutex_lock(&owner->lock);if(error)return error;
- bool busy=owner->stopping||owner->state||owner->current_file||owner->active||owner->orphan;
+ bool busy=owner->stopping||owner->retirement_kind||owner->state||owner->current_file||owner->active||owner->orphan;
  pthread_mutex_unlock(&owner->lock);if(busy)return EBUSY;return ssx3_native_strm_advance_file(owner);
 }
 int ssx3_native_strm_status(struct ssx3_native_strm *owner,struct ssx3_native_file_result *result)
@@ -447,36 +478,51 @@ int ssx3_native_strm_discard_stopped(struct ssx3_native_strm *owner)
  owner->produced=0;reclaim(owner);
  return pthread_mutex_unlock(&owner->lock);
 }
-int ssx3_native_strm_close_attempt(struct ssx3_native_strm **pointer,struct ssx3_native_file_result *result,bool *pending)
+static int reset_step(struct ssx3_native_strm *,struct ssx3_native_strm_retirement *);
+static int retirement_leave(struct ssx3_native_strm *owner,struct ssx3_native_strm_retirement *out,int error)
 {
- if(!pointer||!*pointer||!result||!pending)return EINVAL;*pending=false;
- struct ssx3_native_strm *owner=*pointer;
- int error=pthread_mutex_lock(&owner->lock);if(error)return error;
- owner->stopping=true;
- if(owner->orphan){int failure=owner->native_error?owner->native_error:EIO;pthread_mutex_unlock(&owner->lock);return failure;}
- if(owner->calls){pthread_mutex_unlock(&owner->lock);return EBUSY;}
- if(owner->active||owner->launchers||owner->callbacks){
-  int failure=owner->native_error;int unlock=pthread_mutex_unlock(&owner->lock);
-  if(unlock)return unlock;if(failure)return failure;*pending=true;return EBUSY;
+ int lock=pthread_mutex_lock(&owner->lock);if(lock)return error?error:lock;
+ retirement_snapshot(owner,out);owner->retirement_running=0;int unlock=pthread_mutex_unlock(&owner->lock);
+ cleanup_failure(owner,unlock);out->cleanup_error=owner->cleanup_error;return error?error:unlock;
+}
+int ssx3_native_strm_close_continue(struct ssx3_native_strm **pointer,struct ssx3_native_file_result *result,struct ssx3_native_strm_retirement *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_native_strm_retirement){0};
+ if(!pointer||!*pointer||!result)return EINVAL;struct ssx3_native_strm *owner=*pointer;
+ int error=pthread_mutex_lock(&owner->lock);if(error)return error;retirement_snapshot(owner,out);
+ if(owner->retirement_running||owner->calls||owner->callbacks||owner->launchers){pthread_mutex_unlock(&owner->lock);return EBUSY;}
+ for(struct ssx3_native_strm_file_entry *e=owner->first_file;e;e=e->next)if(e->cancel_active){pthread_mutex_unlock(&owner->lock);return EBUSY;}
+ if(!owner->retirement_kind){owner->cleanup_error=owner->pending_error=0;owner->cleanup_failure=(struct ssx3_native_file_result){0};owner->reset_complete=0;}
+ owner->retirement_kind=2;owner->retirement_running=1;error=pthread_mutex_unlock(&owner->lock);if(error)return error;
+ if(!owner->reset_complete){struct ssx3_native_strm_retirement reset={0};error=reset_step(owner,&reset);
+  if(!reset.completed)return retirement_leave(owner,out,error?error:EBUSY);
  }
+ error=pthread_mutex_lock(&owner->lock);if(error)return error;owner->stopping=true;retirement_snapshot(owner,out);
+ if(owner->orphan||owner->active||owner->calls||owner->callbacks||owner->launchers){pthread_mutex_unlock(&owner->lock);return retirement_leave(owner,out,EBUSY);}
  reclaim(owner);
- if(owner->first_segment||owner->segment_pins){pthread_mutex_unlock(&owner->lock);return EBUSY;}
- for(struct ssx3_native_strm_file_entry *entry=owner->first_file;entry;entry=entry->next)
-  if(entry->external_refs){pthread_mutex_unlock(&owner->lock);return EBUSY;}
+ if(owner->first_segment||owner->segment_pins){pthread_mutex_unlock(&owner->lock);return retirement_leave(owner,out,EBUSY);}
+ for(struct ssx3_native_strm_file_entry *entry=owner->first_file;entry;entry=entry->next)if(entry->external_refs){pthread_mutex_unlock(&owner->lock);return retirement_leave(owner,out,EBUSY);}
  if(owner->file){unsigned char priority=owner->priority;pthread_mutex_unlock(&owner->lock);
-  error=ssx3_native_strm_submit_close(owner,priority);if(error)return error;*pending=true;return EAGAIN;}
+  error=ssx3_native_strm_submit_close(owner,priority);return retirement_leave(owner,out,error?error:EAGAIN);
+ }
  *result=owner->failure;
+ if(result->status==SSX3_NATIVE_FILE_OK&&!result->native_error&&owner->cleanup_error)*result=owner->cleanup_failure;
+ retirement_snapshot(owner,out);
  if(!owner->condition_destroyed){error=pthread_cond_destroy(&owner->changed);
-  if(error){pthread_mutex_unlock(&owner->lock);return error;}owner->condition_destroyed=true;}
- pthread_mutex_unlock(&owner->lock);
- error=pthread_mutex_destroy(&owner->lock);if(error)return error;
+  if(error){cleanup_failure(owner,error);out->cleanup_error=owner->cleanup_error;owner->retirement_running=0;pthread_mutex_unlock(&owner->lock);return error;}owner->condition_destroyed=true;}
+ owner->retirement_running=0;error=pthread_mutex_unlock(&owner->lock);if(error){cleanup_failure(owner,error);out->cleanup_error=owner->cleanup_error;return error;}
+ error=pthread_mutex_destroy(&owner->lock);if(error){cleanup_failure(owner,error);out->cleanup_error=owner->cleanup_error;return error;}
  struct ssx3_native_strm_file_entry *entry=owner->first_file;
  while(entry){struct ssx3_native_strm_file_entry *next=entry->next;ssx3_scene_backing_release(&entry->memory);free(entry->path);free(entry);entry=next;}
- free(owner->open_path);free(owner->ring);
- free(owner);*pointer=NULL;
- return result->native_error?result->native_error:(result->status==SSX3_NATIVE_FILE_OK?0:EIO);
+ free(owner->open_path);free(owner->ring);free(owner);*pointer=NULL;out->completed=1;out->pending_io=0;return out->cleanup_error;
 }
-
+int ssx3_native_strm_close_attempt(struct ssx3_native_strm **pointer,struct ssx3_native_file_result *result,bool *pending)
+{
+ if(!pending)return EINVAL;*pending=false;struct ssx3_native_strm_retirement out={0};
+ int error=ssx3_native_strm_close_continue(pointer,result,&out);*pending=out.pending_io;
+ if(!out.completed)return error;
+ return out.operation_error?out.operation_error:error?error:result->native_error?result->native_error:result->status==SSX3_NATIVE_FILE_OK?0:EIO;
+}
 int ssx3_native_strm_close(struct ssx3_native_strm **pointer,struct ssx3_native_file_result *result)
 {bool pending=false;return ssx3_native_strm_close_attempt(pointer,result,&pending);}
 
@@ -512,8 +558,10 @@ static int ssx3_native_strm_cancel_owned_attempt(struct ssx3_native_strm *owner,
     /* 177ED0/178490 consume and return the output's real head. */
     segment->handed_out=true;
     pthread_mutex_unlock(&owner->lock);
-    error=ssx3_native_strm_segment_return(segment);
+    struct ssx3_native_strm_retirement returned={0};error=ssx3_native_strm_segment_return_continue(segment,&returned);
+    if(returned.cleanup_error&&!entry->cleanup_error)entry->cleanup_error=returned.cleanup_error;
     int lock_error=pthread_mutex_lock(&owner->lock);if(lock_error)return lock_error;
+    if(!segment->returned){segment->handed_out=false;segment->route_next=route->first;route->first=segment;if(!route->last)route->last=segment;}
    }else{
     /* 1774C0 updates the count and priority before the marker write. */
     uint32_t previous_count=owner->produced;
@@ -522,6 +570,7 @@ static int ssx3_native_strm_cancel_owned_attempt(struct ssx3_native_strm *owner,
                signed_bits(owner->produced)<signed_bits(owner->threshold);
     pthread_mutex_unlock(&owner->lock);
     if(boost)error=ssx3_native_strm_enable_boost(owner);
+    if(error&&!entry->cleanup_error)entry->cleanup_error=error;
     int lock_error=pthread_mutex_lock(&owner->lock);if(lock_error)return lock_error;
     segment->tag=UINT32_MAX-1u;segment->returned=true;
    }
@@ -546,7 +595,10 @@ cancel_done:
  bool done=!current&&entry->completed&&!entry->segment_refs;
  error=pthread_mutex_unlock(&owner->lock);if(error)return error;
  if(can_advance){
-  error=ssx3_native_strm_advance_file(owner);if(error)return error;
+  struct ssx3_native_strm_retirement advanced={0};error=advance_file_continue(owner,&advanced);
+  if(advanced.cleanup_error&&!entry->cleanup_error)entry->cleanup_error=advanced.cleanup_error;
+  if(advanced.operation_error)strm_failure(owner,(struct ssx3_native_file_result){.status=SSX3_NATIVE_FILE_RESOURCE,.native_error=advanced.operation_error});
+  if(error&&!advanced.completed)return error;
   /* advance may have completed this very request synchronously. Recheck the
    * retained entry before reporting that an external operation must finish. */
   error=pthread_mutex_lock(&owner->lock);if(error)return error;
@@ -555,8 +607,24 @@ cancel_done:
  }
  if(!done)*pending=true;return 0;
 }
+int ssx3_native_strm_cancel_owned_continue(struct ssx3_native_strm *owner,struct ssx3_native_strm_file_entry *entry,struct ssx3_native_strm_retirement *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_native_strm_retirement){0};
+ if(!owner||!entry)return EINVAL;int error=pthread_mutex_lock(&owner->lock);if(error)return error;
+ struct ssx3_native_strm_file_entry *found=owner->first_file;while(found&&found!=entry)found=found->next;
+ if(!found||!entry->external_refs){pthread_mutex_unlock(&owner->lock);return EINVAL;}
+ retirement_snapshot(owner,out);
+ if(owner->retirement_kind||entry->cancel_running){pthread_mutex_unlock(&owner->lock);return EBUSY;}
+ entry->cancel_active=entry->cancel_running=true;error=pthread_mutex_unlock(&owner->lock);if(error)return error;
+ bool pending=false;error=ssx3_native_strm_cancel_owned_attempt(owner,entry,&pending);
+ int lock=pthread_mutex_lock(&owner->lock);if(lock)return error?error:lock;
+ retirement_snapshot(owner,out);out->cleanup_error=entry->cleanup_error;entry->cancel_running=false;
+ if(owner->current_file!=entry&&entry->completed&&!entry->segment_refs){out->completed=1;entry->cancel_active=false;entry->cleanup_error=0;}
+ int unlock=pthread_mutex_unlock(&owner->lock);if(unlock){if(out->completed&&!out->cleanup_error)out->cleanup_error=unlock;return unlock;}
+ return out->completed?out->cleanup_error:error?error:EAGAIN;
+}
 int ssx3_native_strm_cancel_owned(struct ssx3_native_strm *owner,struct ssx3_native_strm_file_entry *entry)
-{bool pending=false;int error=ssx3_native_strm_cancel_owned_attempt(owner,entry,&pending);return error?error:pending?EAGAIN:0;}
+{struct ssx3_native_strm_retirement out={0};return ssx3_native_strm_cancel_owned_continue(owner,entry,&out);}
 
 int ssx3_native_strm_release_owned(struct ssx3_native_strm *owner,
  struct ssx3_native_strm_file_entry **pointer)
@@ -566,51 +634,75 @@ int ssx3_native_strm_release_owned(struct ssx3_native_strm *owner,
  struct ssx3_native_strm_file_entry *entry=*pointer,*found=owner->first_file;
  while(found&&found!=entry)found=found->next;
  if(!found||!entry->external_refs){pthread_mutex_unlock(&owner->lock);return EINVAL;}
- if(owner->current_file==entry||!entry->completed||entry->segment_refs){pthread_mutex_unlock(&owner->lock);return EBUSY;}
+ if(entry->cancel_active||entry->cancel_running||owner->current_file==entry||!entry->completed||entry->segment_refs){pthread_mutex_unlock(&owner->lock);return EBUSY;}
  --entry->external_refs;*pointer=NULL;reclaim_files(owner);
  return pthread_mutex_unlock(&owner->lock);
 }
 
-static int ssx3_native_strm_reset_attempt(struct ssx3_native_strm *owner,bool *complete,bool *pending)
+static int reset_step(struct ssx3_native_strm *owner,struct ssx3_native_strm_retirement *out)
 {
- if(!owner||!complete||!pending)return EINVAL;
- *complete=false;*pending=false;
- for(;;){
-  int error=pthread_mutex_lock(&owner->lock);if(error)return error;
-  if(owner->stopping){pthread_mutex_unlock(&owner->lock);return EBUSY;}
-  struct ssx3_native_strm_file_entry *entry=owner->first_file;
-  while(entry && entry->completed && !entry->segment_refs && entry!=owner->current_file)entry=entry->next;
-  if(!entry){
-   bool busy=owner->active||owner->orphan||owner->launchers||owner->callbacks||owner->calls||owner->segment_pins||owner->first_segment;
-   int failure=owner->native_error;*complete=!busy;
-   error=pthread_mutex_unlock(&owner->lock);
-   if(!error&&!failure&&busy)*pending=true;return error?error:failure;
+ *out=(struct ssx3_native_strm_retirement){0};
+ for(;;){int error=pthread_mutex_lock(&owner->lock);if(error)return error;
+  reclaim(owner);struct ssx3_native_strm_file_entry *entry=NULL;
+  for(struct ssx3_native_strm_file_entry *at=owner->first_file;at;at=at->next)
+   if(!at->completed||at->segment_refs||at==owner->current_file)entry=at;
+  retirement_snapshot(owner,out);
+  if(!entry){bool busy=owner->active||owner->orphan||owner->launchers||owner->callbacks||owner->calls||owner->segment_pins||owner->first_segment;
+   if(!busy){owner->read_at=owner->parse_at=owner->free_at=0;owner->produced=0;owner->state=0;owner->reset_complete=1;out->completed=1;}
+   error=pthread_mutex_unlock(&owner->lock);return error?error:out->completed?out->cleanup_error:EAGAIN;
   }
   if(entry->external_refs==SIZE_MAX){pthread_mutex_unlock(&owner->lock);return EOVERFLOW;}
-  ++entry->external_refs;
-  error=pthread_mutex_unlock(&owner->lock);if(error)return error;
-  bool waiting=false;int result=ssx3_native_strm_cancel_owned_attempt(owner,entry,&waiting);
+  ++entry->external_refs;error=pthread_mutex_unlock(&owner->lock);if(error)return error;
+  bool pending=false;int result=ssx3_native_strm_cancel_owned_attempt(owner,entry,&pending);
   error=pthread_mutex_lock(&owner->lock);if(error)return error;
-  --entry->external_refs;reclaim_files(owner);int failure=owner->native_error;
-  error=pthread_mutex_unlock(&owner->lock);if(error)return error;
-  if(result)return result;if(failure)return failure;if(waiting){*pending=true;return 0;}
+  if(entry->cleanup_error){int expected=0;if(atomic_compare_exchange_strong(&owner->cleanup_error,&expected,entry->cleanup_error))owner->cleanup_failure=(struct ssx3_native_file_result){.status=SSX3_NATIVE_FILE_RESOURCE,.native_error=entry->cleanup_error};}
+  entry->cleanup_error=0;--entry->external_refs;reclaim_files(owner);retirement_snapshot(owner,out);
+  error=pthread_mutex_unlock(&owner->lock);if(error)return error;if(result)return result;if(pending)return EAGAIN;
+ }
+}
+int ssx3_native_strm_reset_continue(struct ssx3_native_strm *owner,struct ssx3_native_strm_retirement *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_native_strm_retirement){0};if(!owner)return EINVAL;
+ int error=pthread_mutex_lock(&owner->lock);if(error)return error;retirement_snapshot(owner,out);
+ if(owner->stopping||owner->retirement_kind==2||owner->retirement_running||owner->calls||owner->callbacks||owner->launchers){pthread_mutex_unlock(&owner->lock);return EBUSY;}
+ for(struct ssx3_native_strm_file_entry *e=owner->first_file;e;e=e->next)if(e->cancel_active){pthread_mutex_unlock(&owner->lock);return EBUSY;}
+ if(!owner->retirement_kind){owner->retirement_kind=1;owner->cleanup_error=owner->pending_error=0;owner->cleanup_failure=(struct ssx3_native_file_result){0};owner->reset_complete=0;}
+ owner->retirement_running=1;error=pthread_mutex_unlock(&owner->lock);if(error)return error;
+ error=reset_step(owner,out);int lock=pthread_mutex_lock(&owner->lock);if(lock)return error?error:lock;
+ owner->retirement_running=0;
+ if(out->completed){owner->retirement_kind=owner->reset_complete=0;owner->native_error=owner->cleanup_error=owner->pending_error=0;owner->failure=owner->cleanup_failure=(struct ssx3_native_file_result){0};}
+ int unlock=pthread_mutex_unlock(&owner->lock);if(unlock){if(!out->cleanup_error)out->cleanup_error=unlock;if(!out->completed)cleanup_failure(owner,unlock);}
+ return out->completed?out->cleanup_error:error?error:unlock;
+}
+int ssx3_native_strm_reset_join_io_continue(struct ssx3_native_strm *owner,struct ssx3_native_strm_retirement *out)
+{
+ if(!out)return EINVAL;unsigned no_worker_retry=0;
+ for(;;){int error=ssx3_native_strm_reset_continue(owner,out);
+  if(out->completed||!out->pending_io)return error;
+  bool joined=false;int wait=ssx3_native_strm_join_cleanup(owner,&joined);if(wait)return wait;
+  if(!joined){if(no_worker_retry++)return error?error:EAGAIN;}else no_worker_retry=0;
  }
 }
 int ssx3_native_strm_reset_join_io(struct ssx3_native_strm *owner,bool *complete)
 {
- if(!owner||!complete)return EINVAL;
- unsigned no_worker_retry=0;
- for(;;){
-  bool pending=false;int error=ssx3_native_strm_reset_attempt(owner,complete,&pending);
-  if(error||*complete||!pending)return error;
-  bool joined=false;error=ssx3_native_strm_join_worker(owner,&joined);
-  if(error)return error;
-  if(!joined){
-   /* A worker may have completed between reset and admission. A persistent
-    * segment loan needs its own consumer, not invented file progress. */
-   if(no_worker_retry++)return EAGAIN;
-  }else no_worker_retry=0;
- }
+ if(!complete)return EINVAL;struct ssx3_native_strm_retirement out={0};int error=ssx3_native_strm_reset_join_io_continue(owner,&out);*complete=out.completed;
+ return out.completed&&out.operation_error?out.operation_error:error;
 }
 int ssx3_native_strm_reset(struct ssx3_native_strm *owner,bool *complete)
-{bool pending=false;int error=ssx3_native_strm_reset_attempt(owner,complete,&pending);return error?error:pending?EAGAIN:0;}
+{
+ if(!complete)return EINVAL;struct ssx3_native_strm_retirement out={0};int error=ssx3_native_strm_reset_continue(owner,&out);*complete=out.completed;
+ return out.completed&&out.operation_error?out.operation_error:error;
+}
+
+int ssx3_native_strm_reset_handoff_error(struct ssx3_native_strm *owner,struct ssx3_native_strm_retirement *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_native_strm_retirement){0};if(!owner)return EINVAL;
+ int error=pthread_mutex_lock(&owner->lock);if(error){out->cleanup_error=error;return error;}
+ if(!owner->retirement_kind){out->completed=1;int unlock=pthread_mutex_unlock(&owner->lock);out->cleanup_error=unlock;return unlock;}
+ if(owner->retirement_kind!=1||owner->retirement_running){pthread_mutex_unlock(&owner->lock);return EBUSY;}
+ int first=atomic_exchange(&owner->cleanup_error,0);
+ if(first&&!owner->native_error){owner->native_error=first;owner->failure=owner->cleanup_failure;
+  if(!owner->failure.native_error){owner->failure.status=SSX3_NATIVE_FILE_RESOURCE;owner->failure.native_error=first;}}
+ owner->cleanup_failure=(struct ssx3_native_file_result){0};out->operation_error=first;out->completed=1;
+ int unlock=pthread_mutex_unlock(&owner->lock);out->cleanup_error=unlock;return unlock;
+}

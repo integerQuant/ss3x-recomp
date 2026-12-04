@@ -114,11 +114,30 @@ void ssx3_renderer_grid_cache_unpublish(struct ssx3_renderer_grid_cache *cache,
  if(cache&&world&&world->geometry_group==&cache->group)world->geometry_group=NULL;
  if(cache&&cache->world==world)cache->world=NULL;
 }
+static int grid_queue_clear(struct ssx3_renderer_grid_cache *cache)
+{
+ if(!cache||cache->group.entry_count>cache->queue_capacity||
+    (cache->queue_capacity&&!cache->queue_entries))return 0;
+ for(size_t i=0;i<cache->queue_capacity;i++){
+  struct ssx3_renderer_grid_patch *patch=(void *)cache->queue_entries[i].object;
+  cache->queue_entries[i].object=NULL;ssx3_renderer_grid_patch_release(&patch);
+ }
+ cache->group.pending=0;cache->group.mapped=0;cache->group.entry_count=0;return 1;
+}
+int ssx3_renderer_grid_scene_release(struct ssx3_renderer *renderer)
+{
+ if(!renderer||!renderer->owner||!renderer->owner->world||!renderer->owner->world->geometry_group)return 0;
+ struct ssx3_renderer_grid_cache *cache=(void *)((char *)renderer->owner->world->geometry_group-
+  offsetof(struct ssx3_renderer_grid_cache,group));
+ if(cache->queued_readers||cache->group.entry_count||cache->group.pending)return 0;
+ cache->normal_table=NULL;cache->normal_count=0;ssx3_renderer_grid_normals_release(&cache->normal_owner);return 1;
+}
 int ssx3_renderer_grid_cache_reset(struct ssx3_renderer_grid_cache *cache)
 {
  if(!cache||!cache->entries||!cache->entry_count||!cache->indices||
     !cache->vertices.bytes||!cache->queue_entries||cache->queued_readers)return 0;
- for(unsigned i=0;i<64;i++)ssx3_renderer_grid_category_close(cache,i);
+ if(!grid_queue_clear(cache))return 0;
+ for(unsigned i=0;i<64;i++)if(!ssx3_renderer_grid_category_close(cache,i))return 0;
  cache->distance_limit=6000.0f;cache->group.mapped=0;cache->fade_input=0.0f;
  make_indices(cache);reset_slots(cache);cache->group.entry_count=0;
  return 1;
@@ -131,14 +150,25 @@ int ssx3_renderer_reset_grid_cache(struct ssx3_renderer *renderer)
   offsetof(struct ssx3_renderer_grid_cache,group));
  return ssx3_renderer_grid_cache_reset(cache);
 }
+int ssx3_renderer_grid_category_has_readers(const struct ssx3_renderer_grid_cache *cache,unsigned category)
+{
+ if(!cache||category>=64)return 1;
+ const struct ssx3_renderer_grid_category *c=&cache->category[category];
+ if(cache->group.entry_count>cache->queue_capacity||(cache->group.entry_count&&!cache->queue_entries)||
+    (c->count&&!c->entries))return 1;
+ for(size_t i=0;i<cache->group.entry_count;i++){
+  const struct ssx3_renderer_grid_patch *patch=(const void *)cache->queue_entries[i].object;
+  if(patch&&(patch->resource_key&255u)==category)return 1;
+ }
+ for(size_t i=0;i<c->count;i++)if(c->entries[i]&&c->entries[i]->queued_readers)return 1;
+ return 0;
+}
 int ssx3_renderer_grid_category_close(struct ssx3_renderer_grid_cache *cache,unsigned category)
 {
- if(!cache||category>=64)return 0;
+ if(ssx3_renderer_grid_category_has_readers(cache,category))return 0;
  struct ssx3_renderer_grid_category *c=&cache->category[category];
- for(size_t i=0;i<c->count;i++)if(c->entries[i]&&c->entries[i]->queued_readers)return 0;
  for(size_t i=0;i<c->count;i++)if(c->entries[i])c->entries[i]->asset_key=UINT32_MAX;
- free(c->entries);c->entries=NULL;c->count=0;c->admitted=0;
- return 1;
+ free(c->entries);c->entries=NULL;c->count=0;c->admitted=0;return 1;
 }
 int ssx3_renderer_grid_cache_close(struct ssx3_renderer_grid_cache *cache)
 {
@@ -148,12 +178,9 @@ int ssx3_renderer_grid_cache_close(struct ssx3_renderer_grid_cache *cache)
    cache->world->renderer->grid_geometry=NULL;
   if(cache->world->geometry_group==&cache->group)cache->world->geometry_group=NULL;
  }
- for(unsigned i=0;i<64;i++)ssx3_renderer_grid_category_close(cache,i);
+ if(!grid_queue_clear(cache))return 0;
+ for(unsigned i=0;i<64;i++)if(!ssx3_renderer_grid_category_close(cache,i))return 0;
  ssx3_renderer_grid_normals_release(&cache->normal_owner);
- for(size_t i=0;i<cache->queue_capacity;i++) {
-  struct ssx3_renderer_grid_patch *patch=(void *)cache->queue_entries[i].object;
-  cache->queue_entries[i].object=NULL;ssx3_renderer_grid_patch_release(&patch);
- }
  free(cache->queue_entries);free(cache->vertices.bytes);free(cache->indices);free(cache->entries);
  memset(cache,0,sizeof *cache);
  return 1;
@@ -172,7 +199,13 @@ void ssx3_renderer_grid_cache_release_reader(struct ssx3_renderer_grid_cache *ca
 int ssx3_renderer_grid_cache_key_has_readers(const struct ssx3_renderer_grid_cache *cache,uint32_t key)
 {
  unsigned category=key&255u;size_t index=key>>8;
- if(!cache||category>=64||index>=cache->category[category].count||!cache->category[category].entries)return 0;
+ if(!cache)return 0;
+ if(cache->group.entry_count>cache->queue_capacity||(cache->group.entry_count&&!cache->queue_entries))return 1;
+ for(size_t i=0;i<cache->group.entry_count;i++){
+  const struct ssx3_renderer_grid_patch *patch=(const void *)cache->queue_entries[i].object;
+  if(patch&&patch->resource_key==key)return 1;
+ }
+ if(category>=64||index>=cache->category[category].count||!cache->category[category].entries)return 0;
  const struct ssx3_renderer_grid_cache_entry *entry=cache->category[category].entries[index];
  return entry&&entry->asset_key==key&&entry->queued_readers!=0;
 }
@@ -455,15 +488,15 @@ int ssx3_renderer_grid_enqueue(struct ssx3_renderer_grid_cache *cache,struct ssx
  size_t index=cache->group.entry_count;
  struct ssx3_native_geometry_entry *entry=&cache->queue_entries[index];
  if(!ssx3_renderer_grid_patch_retain_new(patch))return 0;
- cache->group.pending=1;
+ uint32_t was_pending=cache->group.pending;cache->group.pending=1;
  struct ssx3_renderer_grid_patch *previous=(void *)entry->object;
  entry->object=&patch->geometry;
- ssx3_renderer_grid_patch_release(&previous);
  uint32_t bits=mask&0x08080808u;
  entry->grid_index=(uint8_t)(((bits>>24)|(bits>>17)|(bits>>10)|(bits>>3))&15u);
  entry->priority_class=(uint8_t)((r->current_draw_state->sort_mode>>26)&63u);
  entry->record_mode=(uint8_t)ssx3_renderer_select_state_snapshot(r);
- if(r->native_error)return 0;
+ if(r->native_error){cache->group.pending=was_pending;entry->object=previous?&previous->geometry:NULL;ssx3_renderer_grid_patch_release(&patch);return 0;}
+ ssx3_renderer_grid_patch_release(&previous);
  entry->priority=(uint8_t)(uint32_t)ssx3_float_to_game_int(source_fade(cache));
  ++cache->group.entry_count;
  return 1;

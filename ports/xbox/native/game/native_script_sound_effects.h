@@ -15,6 +15,8 @@ struct ssx3_script_sound_effect {
  unsigned char flag;
  struct ssx3_ui_file *file;struct ssx3_native_file_channel *file_channel;
  char *file_name;int file_priority;unsigned file_operation;
+ unsigned reset_active,cleanup_mode,cleanup_phase;
+ int reset_error,cleanup_error,publish_error;
 };
 struct ssx3_script_sound_effects {
  struct ssx3_script_sound_registry *banks;
@@ -33,11 +35,14 @@ int ssx3_script_sound_effects_attach(struct ssx3_script_sound_effects *,size_t i
 int ssx3_script_sound_effects_attach_file(struct ssx3_script_sound_effects *,size_t,const char *,struct ssx3_native_file_channel *,int priority,int *loaded,int *native_error);
 /* FD5D0: committed removal is retained if a later native unlock fails. */
 int ssx3_script_sound_effects_reset(struct ssx3_script_sound_effects *,size_t id,int *native_error);
+int ssx3_script_sound_effects_reset_continue(struct ssx3_script_sound_effects *,size_t,int *);
 /* Fresh FD940 admission only: existing/linked entries return EBUSY; the
  * full original reconfiguration caller remains outside this component. */
 int ssx3_script_sound_effects_release_mode1(struct ssx3_script_sound_effects *,size_t,int *);
+int ssx3_script_sound_effects_release_mode1_continue(struct ssx3_script_sound_effects *,size_t,int *);
 int ssx3_script_sound_effects_prepare_mode1(struct ssx3_script_sound_effects *,size_t,size_t);
 int ssx3_script_sound_effects_destroy_entry(struct ssx3_script_sound_effects *,size_t id,int *native_error);
+int ssx3_script_sound_effects_destroy_entry_continue(struct ssx3_script_sound_effects *,size_t,int *);
 /* Actual 190E82 shutdown callback: 18DE50(-1), not a completion signal. */
 int ssx3_script_sound_effects_audio_shutdown(struct ssx3_script_sound_effects *,int *native_error);
 int ssx3_script_sound_effects_close(struct ssx3_script_sound_effects *,int *native_error);

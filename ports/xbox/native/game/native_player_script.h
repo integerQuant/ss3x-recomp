@@ -1,6 +1,7 @@
 #ifndef SSX3_NATIVE_PLAYER_SCRIPT_H
 #define SSX3_NATIVE_PLAYER_SCRIPT_H
 #include "native_script_observer.h"
+#include "native_runtime_cancel.h"
 #include "native_player_script_lifecycle.h"
 #include "native_player_animation_sound.h"
 struct ssx3_player;
@@ -48,6 +49,7 @@ struct ssx3_player_script {
  const struct ssx3_player_script_motion_inputs *motion;
  struct ssx3_player_script_leave leave;
  unsigned constructed,entry_stage,retiring,leave_active;
+ struct ssx3_runtime_cancel scope_retirement,close_retirement;
 };
 /* F6490 builds the embedded core before Player children; F4890 publishes it
  * only after the actual Player shadow constructor. A partial registration
@@ -112,4 +114,7 @@ int ssx3_player_script_sound_reap(struct ssx3_player_script *,struct ssx3_native
 struct ssx3_native_script_event_item;
 int ssx3_player_script_sound_retire_inactive(struct ssx3_player_script *,struct ssx3_native_sound_context *,const struct ssx3_native_script_event_item *,unsigned *cursor,int *pending_error);
 int ssx3_player_script_sound_stop_all(struct ssx3_player_script *,struct ssx3_native_sound_context *,unsigned *cursor,int *pending_error);
+int ssx3_player_script_retire_sound_continue(struct ssx3_player_script *,struct ssx3_sound_cancel_outcome *);
+int ssx3_player_script_retire_scope_continue(struct ssx3_player_script *,struct ssx3_sound_cancel_outcome *);
+int ssx3_player_script_close_continue(struct ssx3_player_script *,struct ssx3_sound_cancel_outcome *);
 #endif

@@ -162,6 +162,7 @@ int ssx3_game_mode_open(struct ssx3_game_mode_process *p,struct ssx3_game_mode_m
 static int reset_handler(struct ssx3_game_mode_process *p,int32_t selected)
 {
  if(!p||!p->manager)return EINVAL;
+ if(p->selected_start.caller)return EBUSY;
  struct ssx3_game_mode_manager *m=p->manager;
  switch(selected){
  case 0:if(!p->h0)return ENOENT;break;case 1:if(!p->h1)return ENOENT;break;
@@ -187,7 +188,7 @@ int ssx3_game_mode_reset_selected(struct ssx3_game_mode_process *p)
 int ssx3_game_mode_close(struct ssx3_game_mode_process *p)
 {
  if(!p||(!p->manager&&!p->partial))return EINVAL;
- if(p->service_borrowers)return EBUSY;
+ if(p->service_borrowers||p->selected_start.caller)return EBUSY;
  if(p->h0)p->h0->destroy(p->h0);if(p->h1)p->h1->destroy(p->h1);
  if(p->h2)p->h2->destroy(p->h2);if(p->h4)p->h4->destroy(p->h4);
  if(p->h5)p->h5->destroy(p->h5);if(p->h6)p->h6->destroy(p->h6);
@@ -464,7 +465,7 @@ static int handler_0_start_inner(struct ssx3_game_mode_process *p,struct ssx3_pl
 {
  if(!p||!p->manager||p->manager->selected!=0||!p->h0||!players||!services||!characters||!data)return EINVAL;
  int present,e=ssx3_game_services_kind_access(services,0,&present);if(e)return e;
- struct ssx3_game_mode_manager *m=p->manager;m->flag_b=0;m->round_value=0;
+ struct ssx3_game_mode_manager *m=p->manager;if(p->selected_start.executing)p->selected_start.touched=1;m->flag_b=0;m->round_value=0;
  if(p->selection.session!=0){
   m->first_limit=5;m->second_limit=m->previous==1?4:5;m->second_marker=-1;m->flag_c=0;m->flag_d=(m->previous==1);
   memset(p->h0->score,0,sizeof p->h0->score);p->handler0_scores_ready=1;handler_0_reset_shared(p);
@@ -514,6 +515,7 @@ int ssx3_game_mode_handler0_start(struct ssx3_game_mode_process *p,struct ssx3_p
  struct ssx3_game_services_owner *services,const struct ssx3_character_process *characters,
  const struct ssx3_game_services_data *data)
 {
+ if(p&&p->selected_start.caller)return EBUSY;
  int e=handler_0_start_inner(p,players,services,characters,data);if(e)return e;
  p->counter_a=0;p->small_a=0;return 0;
 }
@@ -549,13 +551,13 @@ static int handler_1_assign(struct ssx3_game_mode_process *p,const struct ssx3_c
  return 0;
 }
 /* D0EF0 + CD310: source reentry uses first_phase, not a new handler. */
-int ssx3_game_mode_handler1_start(struct ssx3_game_mode_process *p,struct ssx3_player_manager *players,
+static int handler1_start_inner(struct ssx3_game_mode_process *p,struct ssx3_player_manager *players,
  struct ssx3_game_services_owner *services,const struct ssx3_character_process *characters,const struct ssx3_game_services_data *data)
 {
  if(!p||!p->manager||p->manager->selected!=1||!p->h1||!players||!services||!characters||!data)return EINVAL;
  if(p->selection.session!=0&&p->selection.session!=1)return ENOTSUP;
  struct ssx3_game_mode_manager *m=p->manager;struct ssx3_game_mode_handler_1 *h=p->h1;
- m->current=m->first_phase;m->rank_dirty_8a=0;
+ if(p->selected_start.executing)p->selected_start.touched=1;m->current=m->first_phase;m->rank_dirty_8a=0;
  int present,e=ssx3_game_services_kind_access(services,1,&present);if(e)return e;
  e=ssx3_game_services_kind_access(services,0,&present);if(e)return e;
  if(p->selection.session!=0&&m->current!=3){m->current=3;h->round3=0;}
@@ -605,6 +607,9 @@ int ssx3_game_mode_handler1_start(struct ssx3_game_mode_process *p,struct ssx3_p
  }
  p->counter_a=0;p->small_a=0;return 0;
 }
+int ssx3_game_mode_handler1_start(struct ssx3_game_mode_process *p,struct ssx3_player_manager *players,
+ struct ssx3_game_services_owner *services,const struct ssx3_character_process *characters,const struct ssx3_game_services_data *data)
+{if(p&&p->selected_start.caller)return EBUSY;return handler1_start_inner(p,players,services,characters,data);}
 int ssx3_game_mode_select_handler1(struct ssx3_game_mode_process *p,int32_t category,struct ssx3_player_manager *players,
  struct ssx3_game_services_owner *services,const struct ssx3_character_process *characters,const struct ssx3_game_services_data *data)
 {
@@ -679,7 +684,7 @@ static int handler_8_start(struct ssx3_game_mode_process *p,struct ssx3_game_ser
  if(!p||!p->manager||!p->h8||!services||!data||p->manager->selected!=8)return EINVAL;
  int present,e=ssx3_game_services_kind_access(services,1,&present);if(e)return e;
  struct ssx3_game_mode_manager *m=p->manager;
- m->flag_d=0;m->flag_c=0;m->rank_dirty_8a=0;m->flag_e=1;m->flag_a=0;
+ if(p->selected_start.executing)p->selected_start.touched=1;m->flag_d=0;m->flag_c=0;m->rank_dirty_8a=0;m->flag_e=1;m->flag_a=0;
  m->previous=0;m->source_mode=2;m->current=3;m->first_phase=m->second_phase=3;
  m->second_marker=-1;m->first_limit=4;m->second_limit=0;m->active=0;m->elapsed=0;m->round_value=0;m->flag_b=0;
  for(unsigned i=0;i<10;i++){p->h8->times[i]=0x09090909u;p->slots[i]=0;p->ranks[i]=p->results[i]=0x09090909;}
@@ -772,7 +777,7 @@ static int handler_challenge_start(struct ssx3_game_mode_process *p,struct ssx3_
  if(which==5||which==6){
   e=ssx3_game_services_kind_access(services,1,&present);if(e)return e;
   e=ssx3_game_services_kind_access(services,0,&present);if(e)return e;
-  m->current=1;m->first_limit=1;m->second_limit=0;m->first_marker=m->second_marker=-1;
+  if(p->selected_start.executing)p->selected_start.touched=1;m->current=1;m->first_limit=1;m->second_limit=0;m->first_marker=m->second_marker=-1;
   m->first_phase=m->second_phase=1;m->elapsed=0;m->round_value=0;m->active=0;
   m->enabled=0;m->flag_a=which==6;m->flag_b=m->flag_c=m->flag_d=0;m->flag_e=1;m->rank_dirty_8a=0;
   if(which==6){int32_t seconds;e=handler_0_round_seconds(p,1,&seconds);if(e)return e;uint32_t ticks=(uint32_t)seconds*60u;memcpy(&m->elapsed,&ticks,4);handler_0_reset_shared(p);}
@@ -790,7 +795,7 @@ static int handler_challenge_start(struct ssx3_game_mode_process *p,struct ssx3_
  e=ssx3_game_services_kind_access(services,0,&present);if(e)return e;
  e=ssx3_game_services_kind_access(services,1,&present);if(e)return e;
  e=ssx3_game_services_kind_access(services,8,&present);if(e)return e;
- m->current=1;m->previous=event;m->first_limit=m->second_limit=0;
+ if(p->selected_start.executing)p->selected_start.touched=1;m->current=1;m->previous=event;m->first_limit=m->second_limit=0;
  if(which==4){m->first_marker=event+8;m->second_marker=event==6?0:event==7?3:4;m->flag_b=0;}
  else {m->first_marker=event+5;m->second_marker=event==9?5:event==10?6:4;}
  int rank;e=challenge_rank(c,m->first_marker,event,&rank);if(e)return e;
@@ -916,7 +921,7 @@ static int handler_9_start(struct ssx3_game_mode_process *p,struct ssx3_game_ser
  int present,e=ssx3_game_services_kind_access(services,0,&present);if(e)return e;
  e=ssx3_game_services_kind_access(services,1,&present);if(e)return e;
  struct ssx3_game_mode_manager *m=p->manager;
- m->enabled=0;m->flag_d=0;m->flag_c=0;m->rank_dirty_8a=0;m->flag_e=1;m->flag_a=1;
+ if(p->selected_start.executing)p->selected_start.touched=1;m->enabled=0;m->flag_d=0;m->flag_c=0;m->rank_dirty_8a=0;m->flag_e=1;m->flag_a=1;
  m->current=3;m->first_marker=-1;m->first_phase=m->second_phase=3;m->second_marker=-1;
  m->first_limit=0;m->second_limit=0;m->active=0;
  int32_t seconds;e=handler_0_round_seconds(p,3,&seconds);if(e)return e;
@@ -949,7 +954,7 @@ static int handler2_start(struct ssx3_game_mode_process *p,
  int present=0,e=0;struct ssx3_game_mode_manager *m=p->manager;
  if(!p->h2)return ENODATA;
  e=ssx3_game_services_kind_access(services,1,&present);if(e)return e;
- m->current=1;m->flag_e=1;m->first_limit=m->second_limit=0;
+ if(p->selected_start.executing)p->selected_start.touched=1;m->current=1;m->flag_e=1;m->first_limit=m->second_limit=0;
  for(unsigned i=0;i<10;i++)m->first_entries[i]=-1;
  int32_t selected;e=ssx3_gameplay_ordering_first_selected(characters,data,&selected);if(e)return e;
  if(selected<0||selected>=6)return ERANGE;
@@ -1004,14 +1009,14 @@ int ssx3_game_mode_select_handler0(struct ssx3_game_mode_process *p,int32_t cate
 #include "native_rider_award_complete.h"
 #include "native_replay_owner.h"
 int ssx3_rider_award_grant_other(struct ssx3_rider_award_services *,int32_t,int32_t,unsigned);
-int ssx3_game_services_scores_borrow(struct ssx3_game_services_owner *,struct ssx3_game_score_entry (**)[5]);
-int ssx3_game_mode_start_selected(struct ssx3_game_mode_process *p,struct ssx3_player_manager *players,
+int ssx3_game_services_scores_borrow_marshaled(struct ssx3_game_services_owner *,struct ssx3_game_score_entry (**)[5]);
+static int start_selected_dispatch(struct ssx3_game_mode_process *p,struct ssx3_player_manager *players,
  struct ssx3_game_services_owner *services,const struct ssx3_character_process *characters,const struct ssx3_game_services_data *data)
 {
  if(!p||!p->published||p->partial||p->published!=p->manager||!players||!services||!characters||!data)return ENODATA;
  int e=0;switch(p->manager->selected){
- case 0:e=ssx3_game_mode_handler0_start(p,players,services,characters,data);break;
- case 1:e=ssx3_game_mode_handler1_start(p,players,services,characters,data);break;
+ case 0:e=handler_0_start_inner(p,players,services,characters,data);break;
+ case 1:e=handler1_start_inner(p,players,services,characters,data);break;
  case 2:e=handler2_start(p,services,characters,data);break;
  case 4:case 5:case 6:case 7:e=handler_challenge_start(p,services,characters,data);break;
  case 8:e=handler_8_start(p,services,data);break;
@@ -1019,6 +1024,52 @@ int ssx3_game_mode_start_selected(struct ssx3_game_mode_process *p,struct ssx3_p
  default:return ENOTSUP;}
  if(e)return e;p->counter_a=0;p->small_a=0;return 0;
 }
+int ssx3_game_mode_start_selected_owned_continue(struct ssx3_game_mode_process *p,struct ssx3_player_manager *players,
+ struct ssx3_game_services_owner *services,const struct ssx3_character_process *characters,const struct ssx3_game_services_data *data,
+ const void *caller,int *retained,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!retained||!out)return EINVAL;*retained=0;*out=(struct ssx3_sound_cancel_outcome){0};if(!p||!caller)return EINVAL;
+ *retained=p->selected_start.caller==caller;
+ if(p->selected_start.caller){if(!*retained)return EBUSY;out->operation_error=p->selected_start.error;return p->selected_start.error?p->selected_start.error:EBUSY;}
+ if(!p->published||p->partial||p->published!=p->manager||!players||!services||!characters||!data)return ENODATA;
+ switch(p->manager->selected){case 0:case 1:case 2:case 4:case 5:case 6:case 7:case 8:case 9:break;default:return ENOTSUP;}
+ p->selected_start.caller=caller;p->selected_start.selected=p->manager->selected;p->selected_start.executing=1;
+ int e=start_selected_dispatch(p,players,services,characters,data);p->selected_start.executing=0;
+ if(e){if(p->selected_start.touched){p->selected_start.error=e;*retained=1;out->operation_error=e;}else memset(&p->selected_start,0,sizeof p->selected_start);return e;}
+ memset(&p->selected_start,0,sizeof p->selected_start);out->completed=1;return 0;
+}
+int ssx3_game_mode_start_selected_owned_abort_continue(struct ssx3_game_mode_process *p,const void *caller,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!p||!caller)return EINVAL;
+ if(p->selected_start.caller!=caller){out->completed=1;return 0;}
+ out->operation_error=p->selected_start.error;if(p->selected_start.executing)return EBUSY;
+ memset(&p->selected_start,0,sizeof p->selected_start);out->completed=1;return 0;
+}
+int ssx3_game_mode_start_selected(struct ssx3_game_mode_process *p,struct ssx3_player_manager *players,
+ struct ssx3_game_services_owner *services,const struct ssx3_character_process *characters,const struct ssx3_game_services_data *data)
+{int retained=0;struct ssx3_sound_cancel_outcome out={0};return ssx3_game_mode_start_selected_owned_continue(p,players,services,characters,data,p,&retained,&out);}
+int ssx3_game_mode_select_event_owned_continue(struct ssx3_game_mode_process *p,int32_t event,struct ssx3_player_manager *players,
+ struct ssx3_game_services_owner *services,const struct ssx3_character_process *characters,const struct ssx3_game_services_data *data,
+ const void *caller,int *retained,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!retained||!out)return EINVAL;*retained=0;*out=(struct ssx3_sound_cancel_outcome){0};if(!p||!caller)return EINVAL;
+ if(p->selected_start.caller){if(p->selected_start.caller!=caller)return EBUSY;*retained=1;out->operation_error=p->selected_start.error;return p->selected_start.error?p->selected_start.error:EBUSY;}
+ if(!p->manager||p->published!=p->manager||!players||!services||!characters||!data)return EINVAL;
+ if(p->selection.session<0||p->selection.session>2)return ENOTSUP;
+ int32_t selected;
+ if(p->selection.session==2)selected=event>=1&&event<=3?9:event==4?5:event==5?6:8;
+ else {static const int8_t targets[13]={1,0,0,0,5,6,4,4,4,7,7,7,2};
+  if(event<0||event>=13)return ENOTSUP;selected=targets[event];}
+ int present=0,e=ssx3_game_services_kind_access(services,0,&present);if(e)return e;
+ e=reset_handler(p,p->manager->selected);if(e)return e;
+ p->manager->previous=event;p->manager->source_mode=p->selection.session;p->manager->selected=selected;p->manager->enabled=1;
+ e=ssx3_game_mode_start_selected_owned_continue(p,players,services,characters,data,caller,retained,out);
+ if(e&&!*retained){p->selected_start.caller=caller;p->selected_start.selected=selected;p->selected_start.touched=1;p->selected_start.error=e;*retained=1;out->operation_error=e;}
+ return e;
+}
+int ssx3_game_mode_select_event(struct ssx3_game_mode_process *p,int32_t event,struct ssx3_player_manager *players,
+ struct ssx3_game_services_owner *services,const struct ssx3_character_process *characters,const struct ssx3_game_services_data *data)
+{int retained=0;struct ssx3_sound_cancel_outcome out={0};return ssx3_game_mode_select_event_owned_continue(p,event,players,services,characters,data,p,&retained,&out);}
 int ssx3_game_mode_selected_handler(const struct ssx3_game_mode_process *p,int32_t *out)
 {if(!p||!out)return EINVAL;if(!p->published||p->partial||p->published!=p->manager)return ENODATA;*out=p->published->selected;return 0;}
 /* CD9F0's handler-0 path. scores and words borrow the actual kind-8 and
@@ -1035,7 +1086,7 @@ int ssx3_game_mode_handler0_submit_result(struct ssx3_game_mode_process *p,struc
  if(p->map_catalog.course_id[course]>=17)return 0;
  if(replay->state!=0&&replay->state<10)return 0;
  e=ssx3_game_services_kind_access(awards->services,8,&present);if(e)return e;
- struct ssx3_game_score_entry (*scores)[5]=NULL;e=ssx3_game_services_scores_borrow(awards->services,&scores);if(e)return e;if(!scores)return ENODATA;
+ struct ssx3_game_score_entry (*scores)[5]=NULL;e=ssx3_game_services_scores_borrow_marshaled(awards->services,&scores);if(e)return e;if(!scores)return ENODATA;
  int32_t score=p->results[player];
  e=ssx3_mode_result_submit(awards->services,data,awards->characters,scores,&p->selection,&p->map_catalog,rules,locale,player,stats,(uint32_t)score);if(e)return e;
  if(player==0){
@@ -1069,6 +1120,7 @@ int ssx3_game_mode_transition_assignment(const struct ssx3_game_mode_process *p,
 int ssx3_game_mode_restore_round(struct ssx3_game_mode_process *p)
 {
  if(!p||!p->published||p->partial||p->published!=p->manager)return ENODATA;
+ if(p->selected_start.caller)return EBUSY;
  p->published->first_phase=p->published->second_phase;return 0;
 }
 int ssx3_game_mode_round_phases(const struct ssx3_game_mode_process *p,int32_t *next,int32_t *previous)

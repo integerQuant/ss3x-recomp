@@ -2,6 +2,9 @@
 #include "native_replay_frames.h"
 #include "native_gameplay_module_replay.h"
 #include "native_gameplay_owner.h"
+#include "native_replay_restore.h"
+#include "native_actor.h"
+#include "native_process_callbacks.h"
 #include "native_gameplay_actor_registry.h"
 #include "native_gameplay_world.h"
 #include "native_game_process_context.h"
@@ -21,6 +24,10 @@
 int ssx3_replay_snapshot_write(struct ssx3_native_gameplay_state *g,struct ssx3_replay_frame *f)
 {
  if(!g||!g->constructed||!g->process||!g->process->frontend||!g->process->frontend->services||!g->world||!g->players||!g->actor_registry||!g->actor_registry->script_loan||!g->crowd2d||!g->crowd3d||!g->effect_groups||!g->players->focus||!f||f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1)return EINVAL;
+ if(!g->process->callbacks||!ssx3_process_callbacks_is_actor(g->process->callbacks))return EPERM;
+ int admission=ssx3_replay_restore_admit_frame(g);if(admission)return admission;
+ if(g->replay_restore_scope&&g->replay_restore_scope->restore_users)return EBUSY;
+ if(g->module_stop_active||g->module_runtime_unpublished||g->players->frame.active||g->players->frame_executing)return EBUSY;
  struct ssx3_game_services_owner *services=g->process->frontend->services;struct ssx3_gameplay_actor_registry *a=g->actor_registry;
  int e;const char *stage;
 #define SNAPSHOT_STEP(label,call) do {stage=label;e=(call);if(e)goto failed;} while(0)
@@ -52,11 +59,12 @@ failed:
 #include "native_menu_mesh_scene.h"
 #include "native_game_view_layout.h"
 #include "native_game_view.h"
+#include "native_game_view_controller.h"
 #include <string.h>
 int ssx3_replay_snapshot_refresh(struct ssx3_replay_snapshot_refresh *o,struct ssx3_native_gameplay_state *g,int *done)
 {
  if(!o||!g||!g->actor_registry||!g->players||!g->world||!g->views||!done)return EINVAL;*done=0;
- if(o->stage&&o->game!=g)return EBUSY;if(o->error)return o->error;
+ if(o->stage&&o->game!=g)return EBUSY;if(o->cancelling)return EBUSY;if(o->error)return o->error;
  if(!o->stage){o->game=g;o->stage=1;}
  int e;
  if(o->stage==1){e=ssx3_grid_actor_process_update_spatial(&g->actor_registry->actors,1);if(e)return o->error=e;o->stage=2;}
@@ -66,15 +74,39 @@ int ssx3_replay_snapshot_refresh(struct ssx3_replay_snapshot_refresh *o,struct s
    struct ssx3_menu_mesh_scene *scene=ssx3_menu_scene_lifetime_scene(p->scene_lifetime);int32_t hips=p->load_prefix.binding.hips;
    if(!scene||!scene->bone_transforms||hips<0||(size_t)hips>=scene->pose_count)return o->error=ENODATA;
    struct ssx3_scene_spatial_box bounds;memcpy(bounds.minimum,p->motion.pose_460,16);memcpy(bounds.maximum,p->motion.pose_470,16);
-   e=ssx3_player_nearby_refresh(&p->nearby,&bounds);if(e)return o->error=e;
-   e=ssx3_player_nearby_select_lights(&p->nearby,scene->bone_transforms[hips],p->load_prefix.lights);if(e)return o->error=e;++o->index;
+   if(o->nearby_owner&&o->nearby_owner!=p)return EBUSY;
+   if(!o->nearby_owner){e=ssx3_player_nearby_refresh(&p->nearby,&bounds);if(e)return o->error=e;o->nearby_owner=p;}
+   e=ssx3_player_nearby_select_lights(&p->nearby,scene->bone_transforms[hips],p->load_prefix.lights);if(e)return o->error=e;
+   e=ssx3_player_nearby_complete(&p->nearby,g->dynamic_objects);if(e)return o->error=e;o->nearby_owner=NULL;++o->index;
   }o->index=0;o->stage=3;
  }
  if(o->stage==3){if(g->views->active_count>2)return o->error=ERANGE;
   while(o->index<g->views->active_count){struct ssx3_game_view *view=g->views->owned_views[o->index];if(!view)return o->error=ENODATA;
-   e=ssx3_game_view_update(view);if(e)return o->error=e;++o->index;}
+   if(o->view_owner&&o->view_owner!=view)return EBUSY;
+   if(!o->view_owner){if(view->controller&&view->controller->frame_replay_op.stage)return EBUSY;o->view_owner=view;}
+   e=ssx3_game_view_update(view);if(view->controller&&view->controller->frame_replay_op.stage)o->view_started=1;
+   if(e)return o->error=e;o->view_owner=NULL;o->view_started=0;++o->index;}
  }
  memset(o,0,sizeof *o);*done=1;return 0;
 }
+int ssx3_replay_snapshot_refresh_abort_continue(struct ssx3_replay_snapshot_refresh *o,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!o||!o->stage)return EINVAL;
+ if(o->cancel_running)return EBUSY;o->cancel_running=1;o->cancelling=1;if(!o->cancel.operation_error)o->cancel.operation_error=o->error;int error=0;
+ if(o->view_started&&o->view_owner&&o->view_owner->controller&&o->view_owner->controller->frame_replay_op.stage){struct ssx3_sound_cancel_outcome child={0};
+  error=ssx3_game_view_controller_replay_abort_continue(&o->view_owner->controller->frame_replay_op,&child);
+  if(child.operation_error&&!o->cancel.operation_error)o->cancel.operation_error=child.operation_error;
+  if(child.cleanup_error&&!o->cancel.cleanup_error)o->cancel.cleanup_error=child.cleanup_error;if(!child.completed)goto pending;}
+ o->view_started=0;o->view_owner=NULL;
+ if(o->nearby_owner){struct ssx3_player *player=o->nearby_owner;
+  if(player->manager_owner!=o->game->players||player->nearby.scene!=&o->game->world->spatial){error=EINVAL;goto pending;}
+  ssx3_player_nearby_close(&player->nearby);o->nearby_owner=NULL;error=ssx3_player_nearby_open(&player->nearby,&o->game->world->spatial);
+  if(error&&!o->cancel.cleanup_error)o->cancel.cleanup_error=error;}
+ *out=o->cancel;out->completed=1;memset(o,0,sizeof *o);return out->cleanup_error;
+pending:o->cancel_running=0;*out=o->cancel;return error?error:EBUSY;
+}
 int ssx3_replay_snapshot_refresh_abort(struct ssx3_replay_snapshot_refresh *o)
-{if(!o||!o->stage)return EINVAL;int e=o->error;memset(o,0,sizeof *o);return e;}
+{
+ struct ssx3_sound_cancel_outcome out={0};int error=ssx3_replay_snapshot_refresh_abort_continue(o,&out);
+ return out.completed?(out.operation_error?out.operation_error:out.cleanup_error):error;
+}

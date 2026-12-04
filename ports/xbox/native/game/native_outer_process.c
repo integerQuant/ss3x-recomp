@@ -19,24 +19,39 @@
 #include <errno.h>
 #include <stdio.h>
 
+static void close_signing(struct ssx3_native_outer_process *o)
+{
+ if(o->signing_published){
+  o->in.frontend->save_signature_key=o->previous_save_key;
+  o->in.frontend->save_signature_key_bytes=o->previous_save_key_bytes;
+  o->signing_published=0;o->previous_save_key=NULL;o->previous_save_key_bytes=0;
+ }
+ ssx3_native_save_signing_key_close(&o->signing);
+}
 int ssx3_native_outer_process_construct(struct ssx3_native_outer_process *o,const struct ssx3_native_outer_inputs *in)
 {
  if(!o||!in||o->attempted||!in->process||!in->frontend||!in->engine||!in->startup||!in->renderer||
     !in->preferences||!in->files||!in->priority||!in->configuration||!in->services_data||!in->score_defaults||
     !in->world||!in->graphics||!in->graphics_producer||!in->executable||
     !in->executable_bytes||!in->view_backing||!in->view_capacity||!in->gamma||!in->geometry_slots||
-    in->save_dir_fd<0||(in->save_signature_key?in->save_signature_key_bytes!=16:in->save_signature_key_bytes!=0))return EINVAL;
+    in->save_dir_fd<0||(in->save_signature_key?in->save_signature_key_bytes!=16:in->save_signature_key_bytes!=0)||
+    (in->save_platform_key?in->save_platform_key_bytes!=16:in->save_platform_key_bytes!=0))return EINVAL;
  if(!in->engine->services||!in->engine->input||!in->startup->constructed)return EINVAL;
+ if(in->frontend->save_device||in->frontend->save_manager||in->frontend->save_context)return EBUSY;
  if(in->frontend->start_services||in->frontend->audio||(in->frontend->light_palette&&in->frontend->light_palette!=&o->light_palette))return EBUSY;
  struct ssx3_process_callbacks *callbacks=ssx3_native_process_services_callbacks(in->engine->services);
  if(!callbacks||!ssx3_process_callbacks_is_actor(callbacks))return EPERM;
  struct ssx3_native_game_scheduler *scheduler=ssx3_native_process_services_scheduler(in->engine->services);
  if(!scheduler||ssx3_native_game_scheduler_callbacks(scheduler)!=callbacks||in->engine->loop.callbacks!=callbacks)return EINVAL;
  if(in->frontend->shared_state_initialized&&in->frontend->shared_render_world!=in->world)return EBUSY;
+ int signing_error=ssx3_native_save_signing_key_initialize(&o->signing,in->executable,in->executable_bytes,
+  in->save_signature_key,in->save_signature_key_bytes,in->save_platform_key,in->save_platform_key_bytes);
+ if(signing_error)return signing_error;
  o->attempted=1;o->in=*in;o->callbacks=callbacks;
+ o->previous_save_key=in->frontend->save_signature_key;o->previous_save_key_bytes=in->frontend->save_signature_key_bytes;
  in->frontend->save_dir_fd=in->save_dir_fd;
- in->frontend->save_signature_key=in->save_signature_key;
- in->frontend->save_signature_key_bytes=in->save_signature_key_bytes;
+ in->frontend->save_signature_key=o->signing.present?o->signing.bytes:NULL;
+ in->frontend->save_signature_key_bytes=o->signing.present?sizeof o->signing.bytes:0;o->signing_published=1;
  int shared_error=ssx3_native_first_state_process_shared_construct(in->frontend,in->world);
  if(shared_error)return shared_error;
  o->sound.scheduler=scheduler;o->sound.world=in->world;
@@ -142,10 +157,14 @@ int ssx3_native_outer_process_retire_renderer(struct ssx3_native_outer_process *
    if(!in->engine->replay_retired||!in->engine->session_detached){
     if(!ssx3_native_game_process_input_release(in->engine,&result))return input_retirement_error(&result);
    }
+   if(in->engine->retirement_error&&!o->retirement_error)o->retirement_error=in->engine->retirement_error;
    o->prestart=NULL; /* Borrowed initial-state pointer; actual loop retired it. */
    break;
   case 3:
-   if(o->start_services&&!ssx3_native_game_start_services_close_script(o->start_services,&error))return error?error:EIO;
+   if(o->start_services){struct ssx3_sound_cancel_outcome child={0};error=ssx3_native_game_start_services_close_script_continue(o->start_services,&child);
+    if(child.operation_error&&!o->retirement_operation_error)o->retirement_operation_error=child.operation_error;
+    if(child.cleanup_error&&!o->retirement_error)o->retirement_error=child.cleanup_error;
+    if(!child.completed)return error?error:EBUSY;}
    /* Failed load/cleanup retains real process-owned file/backing here. No
     * frontend, worker or scene borrower remains at this shutdown boundary. */
    if(o->light_palette.asset.opened||o->light_palette.source.bytes||o->light_palette.source.file){
@@ -186,7 +205,7 @@ int ssx3_native_outer_process_close(struct ssx3_native_outer_process *o)
    p->frontend=NULL;p->engine=NULL;p->startup=NULL;p->callbacks=NULL;p->bound=0;
    o->context_bound=0;
   }
-  o->closed=1;return 0;
+  close_signing(o);o->closed=1;return 0;
  }
  int error=0;
  while(o->close_step<9){
@@ -209,18 +228,34 @@ int ssx3_native_outer_process_close(struct ssx3_native_outer_process *o)
    break;
   case 2: /* E20C1/108710: stop actual Source borrows, then retire audio. */
    if(o->sound.published){
-    if(!ssx3_native_game_audio_stop_music(&o->sound.published->game_audio,&error)){
-     fprintf(stderr,"sound retirement music stop: error=%d phase=%u resume=%u\n",error,o->sound.published->game_audio.stop_phase,o->sound.published->game_audio.stop_resume_phase);return error?error:EIO;
+    if(!o->music_retired){struct ssx3_native_game_audio *audio=&o->sound.published->game_audio;int done=0;
+     if(audio->stop_resume_error||audio->stop_abort_active){struct ssx3_sound_cancel_outcome outcome={0};
+      error=ssx3_native_game_audio_stop_music_owned_abort_continue(audio,o,&outcome);done=(int)outcome.completed;
+      if(outcome.operation_error&&!o->retirement_operation_error)o->retirement_operation_error=outcome.operation_error;
+      if(outcome.cleanup_error&&!o->retirement_error)o->retirement_error=outcome.cleanup_error;
+     }else {int admitted=0;struct ssx3_sound_cancel_outcome outcome={0};error=ssx3_native_game_audio_stop_music_owned_outcome_continue(audio,o,&admitted,&outcome);done=(int)outcome.completed;
+      if(outcome.operation_error&&!o->retirement_operation_error)o->retirement_operation_error=outcome.operation_error;
+      if(outcome.cleanup_error&&!o->retirement_error)o->retirement_error=outcome.cleanup_error;
+      if(!done&&admitted&&audio->stop_resume_error){struct ssx3_sound_cancel_outcome outcome={0};
+       error=ssx3_native_game_audio_stop_music_owned_abort_continue(audio,o,&outcome);done=(int)outcome.completed;
+       if(outcome.operation_error&&!o->retirement_operation_error)o->retirement_operation_error=outcome.operation_error;
+       if(outcome.cleanup_error&&!o->retirement_error)o->retirement_error=outcome.cleanup_error;
+      }
+     }
+     if(!done){fprintf(stderr,"sound music retirement pending: error=%d phase=%u resume=%u abort=%u owner=%u sequence=%u\n",
+       error,audio->stop_phase,audio->stop_resume_phase,audio->stop_abort_active,audio->stop_owner==o,audio->music->current_sequence!=NULL);return error?error:EBUSY;}
+     if(error&&!o->retirement_error)o->retirement_error=error;o->music_retired=1;
     }
-    error=ssx3_native_sound_context_stop_source(o->sound.published);if(error){fprintf(stderr,"sound retirement Source stop: error=%d executing=%u flash=%u\n",error,o->sound.published->source_executing,o->sound.published->source_flash_state);return error;}
+    error=ssx3_native_sound_context_stop_source(o->sound.published);if(error){
+     if(!o->sound.published->source_stopped){fprintf(stderr,"sound retirement Source stop: error=%d executing=%u flash=%u\n",error,o->sound.published->source_executing,o->sound.published->source_flash_state);return error;}
+     if(!o->retirement_error)o->retirement_error=error;
+    }
    }
-   error=ssx3_native_sound_process_close(&o->sound);
-   /* Close may consume the context before a later device cleanup error. */
-   if(!o->sound.published)o->in.frontend->audio=NULL;
-   if(error){
-    if(o->sound.published||o->sound.constructing||o->sound.device.callbacks)return error;
-    if(!o->retirement_error)o->retirement_error=error;
-   }
+   {struct ssx3_sound_cancel_outcome child={0};error=ssx3_native_sound_process_close_continue(&o->sound,&child);
+    if(child.operation_error&&!o->retirement_operation_error)o->retirement_operation_error=child.operation_error;
+    if(child.cleanup_error&&!o->retirement_error)o->retirement_error=child.cleanup_error;
+    if(!o->sound.published)o->in.frontend->audio=NULL;
+    if(!child.completed)return error?error:EBUSY;}
    break;
   case 3:
    if(!ssx3_autoload_process_close(o->in.frontend,&error))return error?error:EIO;
@@ -254,5 +289,5 @@ int ssx3_native_outer_process_close(struct ssx3_native_outer_process *o)
   }
   ++o->close_step;
  }
- o->closed=1;o->complete=0;return 0;
+ close_signing(o);o->closed=1;o->complete=0;return 0;
 }

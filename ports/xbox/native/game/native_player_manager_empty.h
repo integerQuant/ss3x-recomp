@@ -1,5 +1,6 @@
 #ifndef SSX3_NATIVE_PLAYER_MANAGER_EMPTY_H
 #define SSX3_NATIVE_PLAYER_MANAGER_EMPTY_H
+#include "native_sound_cancel_outcome.h"
 struct ssx3_player_manager;
 struct ssx3_player_reset_services;
 struct ssx3_animation_runtime;
@@ -26,4 +27,7 @@ int ssx3_player_manager_frame_empty(struct ssx3_player_manager *,const struct ss
 /* 132C0: release the actual manager animation source before manager close. */
 int ssx3_player_manager_shutdown_initialization(struct ssx3_player_manager *,struct ssx3_native_file_channel *);
 int ssx3_player_manager_close_initialization(struct ssx3_player_manager *,struct ssx3_native_file_channel *);
+int ssx3_player_manager_cancel_populated_continue(struct ssx3_player_manager *,struct ssx3_sound_cancel_outcome *);
+int ssx3_player_manager_shutdown_initialization_continue(struct ssx3_player_manager *,struct ssx3_native_file_channel *,struct ssx3_sound_cancel_outcome *);
+int ssx3_player_manager_close_initialization_continue(struct ssx3_player_manager *,struct ssx3_native_file_channel *,struct ssx3_sound_cancel_outcome *);
 #endif

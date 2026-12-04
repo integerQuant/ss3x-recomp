@@ -22,7 +22,7 @@ struct ssx3_native_save_device {
  pthread_t worker;
  unsigned active,done,notified,notifying,key_set,image,enumerating;
  unsigned char key[16];
- int close_error;
+ int close_error,close_operation_error,retire_error;unsigned retire_running,close_running,close_started;
  enum ssx3_native_save_direction direction;
  char name[256];
  uint16_t *profile_name;
@@ -49,26 +49,31 @@ int ssx3_native_save_device_open(struct ssx3_native_save_device **out,int save_d
   if(error){free(device->buffer);pthread_cond_destroy(&device->progress_cond);pthread_mutex_destroy(&device->mutex);free(device);return error;}}
  *out=device;return 0;
 }
+int ssx3_native_save_device_close_continue(struct ssx3_native_save_device **slot,struct ssx3_native_save_retirement *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_native_save_retirement){0};if(!slot||!*slot)return EINVAL;
+ struct ssx3_native_save_device *device=*slot;
+ if(device->enumerating||device->close_running)return EBUSY;device->close_running=device->close_started=1;int error=0;
+ if(device->active){struct ssx3_native_save_result result={0};struct ssx3_native_save_retirement child={0};
+  error=ssx3_native_save_device_retire_continue(device,&result,&child);
+  if(child.operation_error&&!device->close_operation_error)device->close_operation_error=child.operation_error;
+  if(child.cleanup_error&&!device->close_error)device->close_error=child.cleanup_error;if(!child.completed)goto pending;}
+ if(device->directory){error=ssx3_native_save_directory_close(&device->directory);
+  if(!device->directory&&error&&!device->close_error)device->close_error=error;if(device->directory&&error)goto pending;}
+ if(device->cond_live){error=pthread_cond_destroy(&device->progress_cond);if(error){if(!device->close_error)device->close_error=error;goto pending;}device->cond_live=0;}
+ error=pthread_mutex_destroy(&device->mutex);if(error){if(!device->close_error)device->close_error=error;goto pending;}
+ out->completed=1;out->operation_error=device->close_operation_error;out->cleanup_error=device->close_error;
+ free(device->buffer);OPENSSL_cleanse(device->key,sizeof device->key);free(device);*slot=NULL;return out->cleanup_error;
+pending:
+ device->close_running=0;out->operation_error=device->close_operation_error;out->cleanup_error=device->close_error;return error?error:EBUSY;
+}
 int ssx3_native_save_device_close(struct ssx3_native_save_device **slot)
 {
- if(!slot||!*slot)return EINVAL;
- struct ssx3_native_save_device *device=*slot;
- if(device->enumerating)return EBUSY;
- if(device->active){struct ssx3_native_save_result result;
-  int error=ssx3_native_save_device_retire(device,&result);if(error)return error;
-  if(!device->close_error)device->close_error=result.native_error?result.native_error:result.progress_error;}
- if(device->directory){int error=ssx3_native_save_directory_close(&device->directory);
-  if(error&&device->directory)return error;
-  if(error&&!device->close_error)device->close_error=error;}
- int error=0;
- if(device->cond_live){error=pthread_cond_destroy(&device->progress_cond);if(error)return error;device->cond_live=0;}
- error=pthread_mutex_destroy(&device->mutex);if(error)return error;
- int result=device->close_error;
- free(device->buffer);OPENSSL_cleanse(device->key,sizeof device->key);
- free(device);*slot=NULL;return result;
+ struct ssx3_native_save_retirement out={0};int error=ssx3_native_save_device_close_continue(slot,&out);
+ return out.completed&&out.operation_error?out.operation_error:error;
 }
 int ssx3_native_save_device_busy(const struct ssx3_native_save_device *device)
-{return device&&device->active;}
+{return device&&(device->active||device->close_started);}
 int ssx3_native_save_device_mounted(const struct ssx3_native_save_device *device,unsigned slot)
 {return device&&slot==0&&device->directory!=NULL;}
 int ssx3_native_save_device_require_signature(const struct ssx3_native_save_device *device)
@@ -77,14 +82,14 @@ int ssx3_native_save_device_set_signature_key(struct ssx3_native_save_device *de
  const unsigned char key[16])
 {
  if(!device||!key)return EINVAL;
- if(device->active||device->enumerating)return EBUSY;
+ if(device->active||device->enumerating||device->close_started)return EBUSY;
  memcpy(device->key,key,16);device->key_set=1;return 0;
 }
 int ssx3_native_save_device_set_read_progress(struct ssx3_native_save_device *device,
  ssx3_native_save_read_progress callback,void *context)
 {
  if(!device)return EINVAL;
- if(device->active||device->enumerating)return EBUSY;
+ if(device->active||device->enumerating||device->close_started)return EBUSY;
  device->progress=callback;device->progress_context=context;return 0;
 }
 static int inspect_file(struct ssx3_native_save_directory *directory,const char *name,
@@ -121,7 +126,7 @@ int ssx3_native_save_device_inspect(struct ssx3_native_save_device *device,const
 {
  if(!device||!name||!files)return EINVAL;
  if(!device->directory)return ENODEV;
- if(device->active||device->enumerating)return EBUSY;
+ if(device->active||device->enumerating||device->close_started)return EBUSY;
  struct ssx3_native_save_directory *directory=NULL;int created=0;
  int error=ssx3_native_save_directory_child(&directory,device->directory,name,0,&created);
  if(error)return error;
@@ -134,7 +139,7 @@ int ssx3_native_save_device_capacity(struct ssx3_native_save_device *device,
 {
  if(!device||!unit_bytes||!available_units)return EINVAL;
  if(!device->directory)return ENODEV;
- if(device->active||device->enumerating)return EBUSY;
+ if(device->active||device->enumerating||device->close_started)return EBUSY;
  return ssx3_native_save_directory_capacity(device->directory,unit_bytes,available_units);
 }
 /* 17FEB2 searches a 0x8C-code-unit window. When a name or its CRLF
@@ -207,7 +212,7 @@ int ssx3_native_save_device_delete_profile(struct ssx3_native_save_device *devic
 {
  if(!device||!name)return EINVAL;
  if(!device->directory)return ENODEV;
- if(device->active||device->enumerating)return EBUSY;
+ if(device->active||device->enumerating||device->close_started)return EBUSY;
  char directory_name[13];ssx3_native_save_directory_name(name,directory_name);
  struct ssx3_native_save_directory *directory=NULL;int created=0,matches=0;
  int error=ssx3_native_save_directory_child(&directory,device->directory,directory_name,0,&created);
@@ -223,7 +228,7 @@ int ssx3_native_save_device_create_profile(struct ssx3_native_save_device *devic
  if(created)*created=0;
  if(!device||!name||!created)return EINVAL;
  if(!device->directory)return ENODEV;
- if(device->active||device->enumerating)return EBUSY;
+ if(device->active||device->enumerating||device->close_started)return EBUSY;
  size_t bytes=ssx3_native_save_metadata(name,0,NULL,0);
  if(!bytes||bytes>302)return EOVERFLOW;
  unsigned char metadata[302];
@@ -274,7 +279,7 @@ int ssx3_native_save_device_enumerate(struct ssx3_native_save_device *device,
 {
  if(!device||!callback)return EINVAL;
  if(!device->directory)return ENODEV;
- if(device->active||device->enumerating)return EBUSY;
+ if(device->active||device->enumerating||device->close_started)return EBUSY;
  struct enumerate_profile_context call={device->directory,callback,context};
  device->enumerating=1;
  int error=ssx3_native_save_directory_enumerate(device->directory,enumerate_profile_entry,&call);
@@ -302,7 +307,7 @@ int ssx3_native_save_device_enumerate_inspected(struct ssx3_native_save_device *
 {
  if(!device||!callback)return EINVAL;
  if(!device->directory)return ENODEV;
- if(device->active||device->enumerating)return EBUSY;
+ if(device->active||device->enumerating||device->close_started)return EBUSY;
  struct enumerate_inspected_context call={device->directory,callback,context};
  device->enumerating=1;
  int error=ssx3_native_save_directory_enumerate(device->directory,enumerate_inspected_entry,&call);
@@ -476,7 +481,7 @@ int ssx3_native_save_device_begin_data(struct ssx3_native_save_device *device,
     direction>SSX3_SAVE_STORE_DATA||bytes>SIZE_MAX-20)return EINVAL;
  if(!device->directory)return ENODEV;
  if(!device->key_set)return ENOKEY;
- if(device->active||device->enumerating)return EBUSY;
+ if(device->active||device->enumerating||device->close_started)return EBUSY;
  unsigned char *snapshot=NULL;
  if(direction==SSX3_SAVE_STORE_DATA){snapshot=malloc(bytes?bytes:1);if(!snapshot)return ENOMEM;
   if(bytes)memcpy(snapshot,payload,bytes);}
@@ -484,7 +489,7 @@ int ssx3_native_save_device_begin_data(struct ssx3_native_save_device *device,
  if(!device->profile_name){free(snapshot);return ENOMEM;}
  device->direction=direction;device->image=0;device->snapshot=snapshot;device->header=header;
  device->payload=payload;device->length=bytes;device->callback=callback;device->context=context;
- device->result=(struct ssx3_native_save_result){0};device->done=device->notified=0;
+ device->result=(struct ssx3_native_save_result){0};device->done=device->notified=0;device->retire_error=0;
  device->published=device->delivered=device->read_request=0;device->read_admission=device->read_terminal=0;
  device->write_stage_ready=device->write_finish_requested=0;
  device->progress_error=device->range_terminal=0;
@@ -499,7 +504,7 @@ int ssx3_native_save_device_begin_image(struct ssx3_native_save_device *device,
 {
  if(!device||!name||(!bytes&&length))return EINVAL;
  if(!device->directory)return ENODEV;
- if(device->active||device->enumerating)return EBUSY;
+ if(device->active||device->enumerating||device->close_started)return EBUSY;
  unsigned char *snapshot=malloc(length?length:1);if(!snapshot)return ENOMEM;
  if(length)memcpy(snapshot,bytes,length);
  device->profile_name=copy_profile_name(name);
@@ -507,7 +512,7 @@ int ssx3_native_save_device_begin_image(struct ssx3_native_save_device *device,
  device->direction=SSX3_SAVE_STORE_DATA;device->image=1;device->snapshot=snapshot;
  device->header=NULL;device->payload=NULL;device->length=length;
  device->callback=callback;device->context=context;
- device->result=(struct ssx3_native_save_result){0};device->done=device->notified=0;
+ device->result=(struct ssx3_native_save_result){0};device->done=device->notified=0;device->retire_error=0;
  device->published=device->delivered=device->read_request=0;device->read_admission=device->read_terminal=0;
  device->write_stage_ready=device->write_finish_requested=0;
  device->progress_error=device->range_terminal=0;
@@ -574,19 +579,20 @@ int ssx3_native_save_device_finish_write(struct ssx3_native_save_device *device)
  else {device->write_finish_requested=1;pthread_cond_broadcast(&device->progress_cond);}
  int unlock_error=pthread_mutex_unlock(&device->mutex);return error?error:unlock_error;
 }
-int ssx3_native_save_device_cancel(struct ssx3_native_save_device *device,int *accepted)
+int ssx3_native_save_device_cancel_continue(struct ssx3_native_save_device *device,int *accepted,struct ssx3_native_save_retirement *out)
 {
- if(accepted)*accepted=0;
- if(!device||!accepted||!device->active)return EINVAL;
- if(device->notifying)return EBUSY;
+ if(!out)return EINVAL;*out=(struct ssx3_native_save_retirement){0};if(accepted)*accepted=0;
+ if(!device||!accepted||!device->active)return EINVAL;if(device->notifying)return EBUSY;
  int error=pthread_mutex_lock(&device->mutex);if(error)return error;
  device->suppress_callbacks=1;
- if(!device->done&&!device->committed&&!device->cancel_requested){
-  device->cancel_requested=1;*accepted=1;
-  pthread_cond_broadcast(&device->progress_cond);
- }
- return pthread_mutex_unlock(&device->mutex);
+ if(!device->done&&!device->committed&&!device->cancel_requested){device->cancel_requested=1;*accepted=1;
+  int wake=pthread_cond_broadcast(&device->progress_cond);if(wake&&!device->retire_error)device->retire_error=wake;}
+ out->completed=1;out->operation_error=device->result.native_error?device->result.native_error:device->progress_error;
+ int unlock=pthread_mutex_unlock(&device->mutex);if(unlock&&!device->retire_error)device->retire_error=unlock;
+ out->cleanup_error=device->retire_error;return out->cleanup_error;
 }
+int ssx3_native_save_device_cancel(struct ssx3_native_save_device *device,int *accepted)
+{struct ssx3_native_save_retirement out={0};return ssx3_native_save_device_cancel_continue(device,accepted,&out);}
 int ssx3_native_save_device_poll(struct ssx3_native_save_device *device,int *done,
  struct ssx3_native_save_result *result)
 {
@@ -599,24 +605,25 @@ int ssx3_native_save_device_poll(struct ssx3_native_save_device *device,int *don
  error=pthread_mutex_unlock(&device->mutex);if(error)return error;
  if(*done)notify_data(device,*result);return 0;
 }
-int ssx3_native_save_device_retire(struct ssx3_native_save_device *device,
- struct ssx3_native_save_result *result)
+int ssx3_native_save_device_retire_continue(struct ssx3_native_save_device *device,struct ssx3_native_save_result *result,struct ssx3_native_save_retirement *out)
 {
- if(!device||!result||!device->active)return EINVAL;
- if(device->notifying)return EBUSY;
+ if(!out)return EINVAL;*out=(struct ssx3_native_save_retirement){0};if(!device||!result||!device->active)return EINVAL;
+ if(device->notifying||device->retire_running)return EBUSY;
  int error=pthread_mutex_lock(&device->mutex);if(error)return error;
- /* A cancellation admission also suppresses delivery when the worker has
-  * already committed. In that case it only has real close/completion work
-  * left, so the owner may join it without inventing a cancellation. */
- if(!device->done&&!device->cancel_requested&&!device->suppress_callbacks){pthread_mutex_unlock(&device->mutex);return EBUSY;}
- while(!device->done){error=pthread_cond_wait(&device->progress_cond,&device->mutex);if(error)break;}
+ out->operation_error=device->result.native_error?device->result.native_error:device->progress_error;out->cleanup_error=device->retire_error;
+ if(!device->done&&!device->cancel_requested&&!device->suppress_callbacks){int unlock=pthread_mutex_unlock(&device->mutex);
+  if(unlock&&!device->retire_error)device->retire_error=unlock;out->cleanup_error=device->retire_error;return unlock?unlock:EBUSY;}
+ device->retire_running=1;
+ while(!device->done){error=pthread_cond_wait(&device->progress_cond,&device->mutex);if(error){if(!device->retire_error)device->retire_error=error;break;}}
  if(!error){*result=device->result;if(device->progress_error)result->progress_error=device->progress_error;}
- int unlock_error=pthread_mutex_unlock(&device->mutex);
- if(error)return error;if(unlock_error)return unlock_error;
- notify_data(device,*result);
- error=pthread_join(device->worker,NULL);if(error)return error;
- free(device->snapshot);device->snapshot=NULL;free(device->profile_name);device->profile_name=NULL;device->active=0;return 0;
+ {int unlock=pthread_mutex_unlock(&device->mutex);if(unlock){if(!device->retire_error)device->retire_error=unlock;if(!error)error=unlock;}}
+ if(!error){notify_data(device,*result);error=pthread_join(device->worker,NULL);if(error&&!device->retire_error)device->retire_error=error;}
+ device->retire_running=0;out->operation_error=device->result.native_error?device->result.native_error:device->progress_error;out->cleanup_error=device->retire_error;
+ if(error)return error;
+ free(device->snapshot);device->snapshot=NULL;free(device->profile_name);device->profile_name=NULL;device->active=0;out->completed=1;device->retire_error=0;return out->cleanup_error;
 }
+int ssx3_native_save_device_retire(struct ssx3_native_save_device *device,struct ssx3_native_save_result *result)
+{struct ssx3_native_save_retirement out={0};return ssx3_native_save_device_retire_continue(device,result,&out);}
 int32_t ssx3_native_save_required_blocks(int32_t payload_bytes)
 {
  uint32_t bits;memcpy(&bits,&payload_bytes,sizeof bits);bits+=20u;

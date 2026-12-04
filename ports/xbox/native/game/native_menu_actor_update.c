@@ -417,7 +417,7 @@ static int update_one(struct ssx3_menu_actor *actor,const struct ssx3_menu_actor
  }
 continuation:
  if(actor->effects_visible&&!ssx3_menu_actor_update_particle_continuation(actor,in->renderer,
-    in->animation_process,in->particles)){*error=EIO;fprintf(stderr,"character animation/pose continuation: group=%d category=%d\n",actor->asset_group,actor->asset_category);return 0;}
+    in->animation_process,in->particles,in->animation_catalog,in->random)){*error=EIO;fprintf(stderr,"character animation/pose continuation: group=%d category=%d\n",actor->asset_group,actor->asset_category);return 0;}
  return 1;
 }
 

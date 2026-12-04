@@ -9,6 +9,7 @@ int ssx3_grid_class4_controller_bounds(struct ssx3_grid_class4_controller *,cons
 #include "native_grid_spline_instance.h"
 #include "native_grid_object.h"
 #include "native_grid_world.h"
+#include "native_grid_replay_object.h"
 #include "native_renderer_owner.h"
 #include <errno.h>
 #include <stdlib.h>
@@ -23,10 +24,10 @@ int ssx3_grid_script_attach_spline(const struct ssx3_grid_script_actor_services 
  if(!s||!s->world||!s->scene||!s->render||!p)return EINVAL;
  if(p->path==-1)return 0;
  struct ssx3_grid_object *object=current;
- if(p->target!=-1){uint32_t key=(uint32_t)p->target;struct ssx3_world_resource_collection *c=collection(s->world,key);
-  size_t i=key>>8;object=c&&c->slots[3]&&i<c->count[3]?c->slots[3][i].object:NULL;}
+ if(p->target!=-1)object=ssx3_grid_replay_object(s->world,s->object_pool,(uint32_t)p->target);
  if(!object)return ENODATA;
  struct ssx3_grid_actor *actor=object->actor;if(!actor)return 0;
+ if(!actor->bound||!actor->object)return EBUSY;object=actor->object;
  if(actor->kind==SSX3_GRID_ACTOR_FLOAT_RAIL||actor->kind==SSX3_GRID_ACTOR_SPRING_RAIL)return 0;
  struct ssx3_grid_class4_attachments **attachments;const struct ssx3_scene_spatial_box *box=NULL;
  if(actor->kind==SSX3_GRID_ACTOR_CLASS4&&actor->class4)attachments=&actor->class4->attachments;

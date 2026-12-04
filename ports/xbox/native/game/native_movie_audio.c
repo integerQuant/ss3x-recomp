@@ -65,17 +65,22 @@ int ssx3_native_movie_audio_drained(struct ssx3_native_movie_audio *audio,int *d
  if(error||unlock)return error?error:unlock;
  *drained=result;return 0;
 }
-int ssx3_native_movie_audio_close(struct ssx3_native_movie_audio **out)
+int ssx3_native_movie_audio_close_continue(struct ssx3_native_movie_audio **owner,struct ssx3_native_strm_retirement *out)
 {
- if(!out||!*out)return EINVAL;
- struct ssx3_native_movie_audio *audio=*out;audio->closing=1;
- int error=0;
- if(audio->retained_slot>=0){
-  struct ssx3_native_file_result file={0};
+ if(!out)return EINVAL;*out=(struct ssx3_native_strm_retirement){0};if(!owner||!*owner)return EINVAL;
+ struct ssx3_native_movie_audio *audio=*owner;audio->closing=1;int error=0;
+ if(audio->retained_slot>=0){struct ssx3_native_file_result file={0};
   struct ssx3_audio_stream_remove_result removed=ssx3_audio_stream_remove(audio->registry,audio->retained_slot,&file);
-  error=removed.native_error;
+  if(removed.operation_error&&!audio->operation_error)audio->operation_error=removed.operation_error;
+  if(removed.cleanup_error&&!audio->cleanup_error)audio->cleanup_error=removed.cleanup_error;
   if(removed.retired||removed.absent)audio->retained_slot=-1;
-  else return error?error:EBUSY;
+  else error=removed.native_error?removed.native_error:EBUSY;
  }
- free(audio);*out=NULL;return error;
+ out->operation_error=audio->operation_error;out->cleanup_error=audio->cleanup_error;
+ if(audio->retained_slot>=0)return error;
+ out->completed=1;free(audio);*owner=NULL;return out->cleanup_error;
+}
+int ssx3_native_movie_audio_close(struct ssx3_native_movie_audio **owner)
+{
+ struct ssx3_native_strm_retirement out={0};return ssx3_native_movie_audio_close_continue(owner,&out);
 }

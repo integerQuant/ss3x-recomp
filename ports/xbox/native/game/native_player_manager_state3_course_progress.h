@@ -6,4 +6,6 @@ struct ssx3_player_manager;
  * finish branches retain their explicit native availability boundaries. */
 int ssx3_player_manager_state3_course_progress_prefix(struct ssx3_player_manager *,int *completed);
 int ssx3_player_manager_state3_course_progress_abort(struct ssx3_player_manager *);
+struct ssx3_sound_cancel_outcome;
+int ssx3_player_manager_state3_course_progress_abort_continue(struct ssx3_player_manager *,struct ssx3_sound_cancel_outcome *);
 #endif

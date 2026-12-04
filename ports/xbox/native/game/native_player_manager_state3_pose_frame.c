@@ -11,6 +11,7 @@
 #include "native_menu_mesh_scene.h"
 #include "native_mesh_hierarchy_asset.h"
 #include "native_menu_scene_pose.h"
+#include "native_gameplay_owner.h"
 #include "native_renderer_numeric.h"
 #include <xmmintrin.h>
 #include "native_renderer_owner.h"
@@ -40,6 +41,7 @@ int ssx3_player_manager_state3_through_pose(struct ssx3_player_manager *m,int *c
 {
  if(!m||!completed||!m->constructed)return EINVAL;*completed=0;
  if(m->populated_init.stage||m->mission_construct.stage)return EBUSY;
+ if(ssx3_player_manager_cancellation_busy(m))return EBUSY;
  if(m->state3_pose_frame.error)return m->state3_pose_frame.error;
  if(!m->state3_pose_frame.stage)m->state3_pose_frame.stage=1;
  if(m->state3_pose_frame.stage==1){int done=0;int e=ssx3_player_manager_state3_through_animation(m,&done);
@@ -77,11 +79,34 @@ int ssx3_player_manager_state3_through_pose(struct ssx3_player_manager *m,int *c
   }
   ++m->state3_pose_frame.stage;m->state3_pose_frame.index=0;
  }
+ while(m->state3_pose_frame.index<ssx3_player_manager_frame_count(m)){
+  unsigned i=m->state3_pose_frame.index;struct ssx3_player *p=ssx3_player_manager_frame_player(m,i);
+  if(!ssx3_player_manager_frame_owns(m,i,p)){m->state3_pose_frame.error=ENODATA;return ENODATA;}
+  int e=ssx3_player_nearby_complete(&p->nearby,m->gameplay->dynamic_objects);if(e){m->state3_pose_frame.error=e;return e;}
+  ++m->state3_pose_frame.index;
+ }
  memset(&m->state3_pose_frame,0,sizeof m->state3_pose_frame);*completed=1;return 0;
+}
+int ssx3_player_manager_state3_through_pose_abort_continue(struct ssx3_player_manager *m,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!m)return EINVAL;
+ struct ssx3_runtime_cancel *c=&m->cancellations.pose;
+ ssx3_runtime_cancel_begin(c,m->state3_pose_frame.error);
+ {struct ssx3_sound_cancel_outcome child={0};int e=ssx3_player_manager_state3_through_animation_abort_continue(m,&child);
+  ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);}
+ for(unsigned i=0;i<6;i++){struct ssx3_player *player=m->players[i];
+  if(player&&player->manager_owner==m&&player->nearby.functional_active){
+   if(!m->gameplay)return ssx3_runtime_cancel_pending(c,out,ENODATA);
+   int e=ssx3_player_nearby_complete(&player->nearby,m->gameplay->dynamic_objects);
+   ssx3_runtime_cancel_cleanup(c,e);
+   if(e)return ssx3_runtime_cancel_pending(c,out,e);
+  }
+ }
+ memset(&m->state3_pose_frame,0,sizeof m->state3_pose_frame);
+ return ssx3_runtime_cancel_complete(c,out);
 }
 int ssx3_player_manager_state3_through_pose_abort(struct ssx3_player_manager *m)
 {
- if(!m||!m->state3_pose_frame.stage)return EINVAL;int first=m->state3_pose_frame.error;
- if(m->state3_animation.stage){int e=ssx3_player_manager_state3_through_animation_abort(m);if(m->state3_animation.stage)return e?e:EBUSY;if(e&&!first)first=e;}
- memset(&m->state3_pose_frame,0,sizeof m->state3_pose_frame);return first;
+ if(!m||!m->state3_pose_frame.stage)return EINVAL;struct ssx3_sound_cancel_outcome out={0};
+ int e=ssx3_player_manager_state3_through_pose_abort_continue(m,&out);return out.operation_error?out.operation_error:e;
 }

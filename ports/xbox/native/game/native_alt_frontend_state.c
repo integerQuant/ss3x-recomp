@@ -76,10 +76,10 @@ static struct ssx3_native_game_state_result stop(struct ssx3_native_game_state *
 {
  struct ssx3_native_game_state_result result=admit(base);if(result.native_error)return result;
  struct alt_state *s=owner(base);struct ssx3_native_first_state_process *p=s->context.frontend;
- if(s->stopped)return result;
+ if(s->stopped){result.stopped=1;return result;}
  if(s->menu.process){int error=ssx3_alt_frontend_menu_close(&s->menu);if(error&&s->menu.process){result.native_error=error;return result;}if(error&&!s->stop_error)s->stop_error=error;}
  if(p->published_frontend||(p->published_next_frontend&&p->published_next_frontend!=base)){result.native_error=EBUSY;return result;}
- if(p->published_next_frontend==base)p->published_next_frontend=NULL;s->stopped=1;result.native_error=s->stop_error;return result;
+ if(p->published_next_frontend==base)p->published_next_frontend=NULL;s->stopped=1;result.native_error=s->stop_error;result.stopped=1;return result;
 }
 static struct ssx3_native_game_state_result destroy(struct ssx3_native_game_state *base)
 {
@@ -88,6 +88,8 @@ static struct ssx3_native_game_state_result destroy(struct ssx3_native_game_stat
  result.native_error=s->stop_error;free(s);result.consumed=1;return result;
 }
 static const struct ssx3_native_game_state_ops ops={.destroy=destroy,.stop=stop,.ready=ready,.start=start,.update=update,.draw=draw};
+int ssx3_native_alt_frontend_is(const struct ssx3_native_game_state *base,const struct ssx3_native_first_state_process *frontend)
+{return base&&base->ops==&ops&&((const struct alt_state *)(const void *)base)->context.frontend==frontend;}
 int ssx3_native_alt_frontend_construct(struct ssx3_native_game_state **out,struct ssx3_native_startup_state_context *context,int *error)
 {
  if(!error)return 0;*error=0;

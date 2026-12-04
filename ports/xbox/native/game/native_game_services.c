@@ -62,7 +62,7 @@ struct ssx3_game_services_owner {
  struct ssx3_game_score_entry scores[26][5];
  struct service *services[14];
  struct provider *providers[3],*current;
- unsigned constructing,ready,active_calls,closing,state_load_loan;
+ unsigned constructing,ready,active_calls,closing,state_load_loan;const void *replay_file_borrower;
  struct ssx3_game_save_stream *declined_stream;
  struct ssx3_native_file_result file_failure;
  int error;
@@ -108,7 +108,7 @@ int ssx3_game_services_state_buffer_open(struct ssx3_game_services_owner *owner,
  if(!owner){*error=EINVAL;return 0;}
  if(!pthread_equal(owner->source_thread,pthread_self())){*error=EPERM;return 0;}
  if(!owner->ready||owner->closing){*error=EBUSY;return 0;}
- if(owner->state_load_loan){*error=EBUSY;return 0;}
+ if(owner->state_load_loan||owner->replay_file_borrower){*error=EBUSY;return 0;}
  if(!ssx3_game_services_data_stream_open(owner->data,bytes)){*error=ENOMEM;return 0;}
  owner->state_load_loan=1;++owner->active_calls;
  return 1;
@@ -139,6 +139,7 @@ int ssx3_game_services_save_context_close(struct ssx3_game_services_owner *owner
  if(!owner){*error=EINVAL;return 0;}
  if(!pthread_equal(owner->source_thread,pthread_self())){*error=EPERM;return 0;}
  if(!owner->ready||owner->closing||owner->state_load_loan||owner->active_calls){*error=EBUSY;return 0;}
+ if(discard_replay&&owner->replay_file_borrower){*error=EBUSY;return 0;}
  if(discard_replay)ssx3_game_services_data_stream_close(owner->data);
  ssx3_game_services_data_snapshot_close(owner->data);return 1;
 }
@@ -985,7 +986,7 @@ int ssx3_game_services_close(struct ssx3_game_services_owner **slot,int *error)
  if(!error)return 0;*error=0;if(!slot){*error=EINVAL;return 0;}
  struct ssx3_game_services_owner *owner=*slot;if(!owner)return 1;
  if(!pthread_equal(owner->source_thread,pthread_self())){*error=EPERM;return 0;}
- if(owner->active_calls||owner->catalog.borrowers||owner->process->module_owner||owner->process->gameplay){*error=EBUSY;return 0;}
+ if(owner->active_calls||owner->replay_file_borrower||owner->catalog.borrowers||owner->process->module_owner||owner->process->gameplay){*error=EBUSY;return 0;}
  /* The enclosing actual task loan covers callback completion through the
   * worker's return and error propagation. Source cannot retire this owner
   * merely because its immediate callback body has ended. */
@@ -1376,6 +1377,19 @@ int ssx3_game_services_bind_shared_word(struct ssx3_game_services_owner *owner,u
  if(!ssx3_game_services_ensure(owner,error))return 0;
  *word=&owner->data->shared_word;return 1;
 }
+int ssx3_game_services_profile_enabled(struct ssx3_game_services_owner *owner,unsigned selection,uint8_t *enabled,int *error)
+{
+ if(!error)return 0;*error=0;if(!owner||!enabled||selection>=19){*error=EINVAL;return 0;}
+ if(!pthread_equal(owner->source_thread,pthread_self())){*error=EPERM;return 0;}
+ if(owner->closing||owner->state_load_loan||owner->active_calls){*error=EBUSY;return 0;}
+ if(!owner->ready||!owner->data||!owner->characters){*error=ENODATA;return 0;}
+ struct ssx3_character_process *c=owner->characters;int32_t profile=-1;
+ if(!ssx3_character_selected_category(c,selection,&profile)||profile<0||profile>=3){*error=ERANGE;return 0;}
+ unsigned index=c->active_selections[selection];
+ int32_t character=owner->data->current_selections[index].character;
+ if(character<0||character>=10){*error=ERANGE;return 0;}
+ *enabled=c->profiles[profile][character].enabled;return 1;
+}
 /* 51540. 4AB40 uses authoritative selections; 51060 and the character byte
  * use the separate live kind1 snapshot. No kind1 virtual-zero call follows. */
 int ssx3_game_services_profile_set_enabled(struct ssx3_game_services_owner *owner,unsigned selection,uint8_t enabled,int *error)
@@ -1406,7 +1420,7 @@ int ssx3_game_services_debug_profile_enabled(struct ssx3_game_services_owner *ow
  if(character<0||character>=10){*error=EINVAL;return 0;}
  struct ssx3_character_settings *settings=&characters->profiles[profile][character];
  if(write){settings->enabled=(uint8_t)(*enabled!=0);
-  if(*enabled)settings->selection_flags&=~(UINT32_C(1)<<14);else settings->selection_flags|=UINT32_C(1)<<14;
+  ssx3_character_progress_set(settings,14,!*enabled);
   commit_character_selections(owner,characters);}
  else *enabled=settings->enabled;return 1;
 }
@@ -1833,6 +1847,18 @@ int ssx3_game_services_rider_award_profiles(struct ssx3_game_services_owner *o,s
  return 0;
 }
 
+struct rider_award_profiles_call {struct ssx3_game_services_owner *owner;struct ssx3_rider_award_services *services;int error;};
+static void rider_award_profiles_on_source(void *context)
+{struct rider_award_profiles_call *call=context;call->error=ssx3_game_services_rider_award_profiles(call->owner,call->services);}
+int ssx3_game_services_rider_award_profiles_marshaled(struct ssx3_game_services_owner *o,struct ssx3_rider_award_services *s)
+{
+ if(!o||!s)return EINVAL;struct rider_award_profiles_call call={o,s,0};
+ if(pthread_equal(o->source_thread,pthread_self()))rider_award_profiles_on_source(&call);
+ else {int error=0;struct ssx3_native_execution_manager **slot=o->execution_slot;if(!slot||!*slot)return EPERM;
+  if(!ssx3_native_execution_manager_call_source(*slot,rider_award_profiles_on_source,&call,&error))return error?error:EIO;}
+ return call.error;
+}
+
 int ssx3_game_services_scores_borrow(struct ssx3_game_services_owner *o,struct ssx3_game_score_entry (**out)[5])
 {
  if(!o||!out)return EINVAL;*out=NULL;
@@ -1847,6 +1873,22 @@ int ssx3_game_services_award_words_borrow(struct ssx3_game_services_owner *o,str
  if(!o->ready||o->closing||!o->services[13])return EBUSY;
  *out=&((struct award_service *)o->services[13])->words;return 0;
 }
+
+
+struct score_borrow_call {struct ssx3_game_services_owner *owner;struct ssx3_game_score_entry (*scores)[5];struct ssx3_mode_award_words *words;unsigned kind;int error;};
+static void score_borrow_on_source(void *context)
+{struct score_borrow_call *call=context;call->error=call->kind?ssx3_game_services_award_words_borrow(call->owner,&call->words):ssx3_game_services_scores_borrow(call->owner,&call->scores);}
+static int score_borrow_marshaled(struct score_borrow_call *call)
+{
+ if(pthread_equal(call->owner->source_thread,pthread_self()))score_borrow_on_source(call);
+ else {int error=0;struct ssx3_native_execution_manager **slot=call->owner->execution_slot;if(!slot||!*slot)return EPERM;
+  if(!ssx3_native_execution_manager_call_source(*slot,score_borrow_on_source,call,&error))return error?error:EIO;}
+ return call->error;
+}
+int ssx3_game_services_scores_borrow_marshaled(struct ssx3_game_services_owner *owner,struct ssx3_game_score_entry (**out)[5])
+{if(!owner||!out)return EINVAL;*out=NULL;struct score_borrow_call call={.owner=owner};int e=score_borrow_marshaled(&call);if(!e)*out=call.scores;return e;}
+int ssx3_game_services_award_words_borrow_marshaled(struct ssx3_game_services_owner *owner,struct ssx3_mode_award_words **out)
+{if(!owner||!out)return EINVAL;*out=NULL;struct score_borrow_call call={.owner=owner,.kind=1};int e=score_borrow_marshaled(&call);if(!e)*out=call.words;return e;}
 
 int ssx3_game_services_player_state_borrow(struct ssx3_game_services_owner *owner,struct ssx3_character_process **characters,struct ssx3_game_services_data **data)
 {
@@ -2138,4 +2180,32 @@ int ssx3_game_services_finish_result(struct ssx3_game_services_owner *owner,stru
 {
  struct finish_result_call call={.base={.owner=owner},.player=player};int error=0;
  return invoke_service(&call.base,finish_result_on_source,&error)?0:error?error:EIO;
+}
+
+int ssx3_game_services_state_buffer_delivered(struct ssx3_game_services_owner *o,size_t size)
+{
+ if(!o||!pthread_equal(o->source_thread,pthread_self()))return EPERM;
+ if(!o->ready||o->closing||!o->state_load_loan||!o->data||!o->data->save_stream)return EBUSY;
+ if(size>0x80000u||size<o->data->save_stream_bytes)return ERANGE;o->data->save_stream_bytes=size;return 0;
+}
+struct replay_file_service_call {struct services_call base;const void *borrower;const void **bytes;size_t *size;int release;};
+static void replay_file_on_source(void *context)
+{
+ struct replay_file_service_call *c=context;struct ssx3_game_services_owner *o=c->base.owner;
+ if(!o->ready||o->closing||o->state_load_loan){c->base.native_error=EBUSY;return;}
+ if(c->release){if(o->replay_file_borrower!=c->borrower){c->base.native_error=EINVAL;return;}if(!o->data){c->base.native_error=ENODATA;return;}
+  ssx3_game_services_data_stream_close(o->data);o->replay_file_borrower=NULL;c->base.result=1;return;}
+ if(o->replay_file_borrower&&o->replay_file_borrower!=c->borrower){c->base.native_error=EBUSY;return;}
+ if(!o->data||(!o->replay_file_borrower&&!o->data->save_status)){c->base.native_error=ENODATA;return;}
+ if(!ssx3_game_services_data_stream_view(o->data,c->bytes,c->size)){c->base.native_error=ENODATA;return;}o->replay_file_borrower=c->borrower;c->base.result=1;
+}
+int ssx3_game_services_state_buffer_view(struct ssx3_game_services_owner *o,const void *borrower,const void **bytes,size_t *size)
+{
+ if(!o||!borrower||!bytes||!size)return EINVAL;*bytes=NULL;*size=0;struct replay_file_service_call c={.base={.owner=o},.borrower=borrower,.bytes=bytes,.size=size};int e=0;
+ return invoke_service(&c.base,replay_file_on_source,&e)?0:e?e:EIO;
+}
+int ssx3_game_services_replay_file_release(struct ssx3_game_services_owner *o,const void *borrower)
+{
+ if(!o||!borrower)return EINVAL;struct replay_file_service_call c={.base={.owner=o},.borrower=borrower,.release=1};int e=0;
+ return invoke_service(&c.base,replay_file_on_source,&e)?0:e?e:EIO;
 }

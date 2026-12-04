@@ -7,12 +7,15 @@
 static int player_physics_board_probe(struct player_speech_fixture *f,struct ssx3_player *p,
  struct ssx3_native_game_action_owner *actions)
 {
+ unsigned nearby_active=p->nearby.functional_active;
  const char *stage="terrain input";int e=0,found=0,views_open=0;
  const struct ssx3_render_world *w=f->reset.render_world;
  struct ssx3_menu_mesh_scene *scene=ssx3_menu_scene_lifetime_scene(p->scene_lifetime);
  struct ssx3_world_contact contact;
  if(!w||!scene||!p->motion.rider||!p->nearby.scene||!actions)return EINVAL;
  e=player_fixture_open_views(f,actions,0);if(e)goto done;views_open=1;
+ struct ssx3_scene_spatial_box nearby_bounds;memcpy(nearby_bounds.minimum,p->motion.pose_460,16);memcpy(nearby_bounds.maximum,p->motion.pose_470,16);
+ e=ssx3_player_nearby_begin(&p->nearby,f->game.dynamic_objects,&nearby_bounds,&(int){0});if(e)goto done;
  e=ssx3_player_nearby_select_contact(&p->nearby,p->motion.rider,f->reset.world,
   f->game.process->player.impact_zero_direction,(uint8_t)!ssx3_player_view_icon_class(p),NULL,
   p->intersect_hints.wall,&contact,&found);if(e)goto done;
@@ -50,6 +53,7 @@ static int player_physics_board_probe(struct player_speech_fixture *f,struct ssx
  ssx3_player_update_bounds(&p->motion,p->bounds_center,p->transform,p->transform+4,p->transform+8,NULL);
  struct ssx3_scene_spatial_box box;memcpy(box.minimum,p->motion.pose_460,16);memcpy(box.maximum,p->motion.pose_470,16);
  e=ssx3_player_nearby_refresh(&p->nearby,&box);if(e)goto done;
+ e=ssx3_player_nearby_begin(&p->nearby,f->game.dynamic_objects,&box,&(int){0});if(e)goto done;
  found=0;e=ssx3_player_nearby_select_contact(&p->nearby,p->motion.rider,f->reset.world,
   f->game.process->player.impact_zero_direction,(uint8_t)!ssx3_player_view_icon_class(p),NULL,
   p->intersect_hints.wall,&contact,&found);if(e)goto done;
@@ -70,6 +74,7 @@ static int player_physics_board_probe(struct player_speech_fixture *f,struct ssx
  ssx3_player_update_bounds(&p->motion,p->bounds_center,p->transform,p->transform+4,p->transform+8,NULL);
  memcpy(box.minimum,p->motion.pose_460,16);memcpy(box.maximum,p->motion.pose_470,16);
  e=ssx3_player_nearby_refresh(&p->nearby,&box);if(e)goto done;
+ e=ssx3_player_nearby_begin(&p->nearby,f->game.dynamic_objects,&box,&(int){0});if(e)goto done;
  for(unsigned i=0;i<3;i++)p->velocity[i]=tangent[i]*300.0f;p->velocity[3]=0.0f;
  e=ssx3_player_update_speed_limit(p);if(e)goto done;
  stage="2F5B0 authored override and natural Board release";
@@ -119,6 +124,7 @@ static int player_physics_board_probe(struct player_speech_fixture *f,struct ssx
  ssx3_player_update_bounds(&p->motion,p->bounds_center,p->transform,p->transform+4,p->transform+8,NULL);
  memcpy(box.minimum,p->motion.pose_460,16);memcpy(box.maximum,p->motion.pose_470,16);
  e=ssx3_player_nearby_refresh(&p->nearby,&box);if(e)goto done;
+ e=ssx3_player_nearby_begin(&p->nearby,f->game.dynamic_objects,&box,&(int){0});if(e)goto done;
  for(unsigned i=0;i<3;i++)p->velocity[i]=-contact.normal[i]*600.0f;p->velocity[3]=0.0f;
  e=ssx3_player_physics_change_mode(p,&f->reset,1);if(e)goto done;
  stage="contact-flight actual sphere query";
@@ -144,6 +150,7 @@ static int player_physics_board_probe(struct player_speech_fixture *f,struct ssx
  ssx3_player_update_bounds(&p->motion,p->bounds_center,p->transform,p->transform+4,p->transform+8,NULL);
  memcpy(box.minimum,p->motion.pose_460,16);memcpy(box.maximum,p->motion.pose_470,16);
  e=ssx3_player_nearby_refresh(&p->nearby,&box);if(e)goto done;
+ e=ssx3_player_nearby_begin(&p->nearby,f->game.dynamic_objects,&box,&(int){0});if(e)goto done;
  struct ssx3_world_contact measured;int measured_hit=0;
  e=ssx3_player_nearby_select_contact(&p->nearby,p->motion.rider,f->reset.world,
   f->game.process->player.impact_zero_direction,(uint8_t)!ssx3_player_view_icon_class(p),NULL,
@@ -160,6 +167,7 @@ static int player_physics_board_probe(struct player_speech_fixture *f,struct ssx
  e=ssx3_player_reset(p,&f->reset);if(e)goto done;
  if(!player_dynamic_finite(p->motion.position,4)||!player_dynamic_finite(p->velocity,4)){e=EIO;goto done;}
  done:
+ if(!nearby_active&&p->nearby.scene&&p->nearby.functional_active){int x=ssx3_player_nearby_complete(&p->nearby,f->game.dynamic_objects);if(!e)e=x;}
  if(views_open){int close=ssx3_native_gameplay_close_view_effects(&f->game);if(!close)close=ssx3_native_gameplay_close_views(&f->game);if(!e)e=close;}
  if(e)fprintf(stderr,"PLAYER_PHYSICS_BOARD stage=%s error=%d mode=%d state=%d submode=%d\n",
   stage,e,p->physics.mode,p->physics.board.state,p->physics.submode);

@@ -4,6 +4,7 @@
 #include "native_wscript_vm.h"
 #include "native_game_process_context.h"
 #include "native_gameplay_owner.h"
+#include "native_gameplay_course_input.h"
 #include "native_first_state_owner.h"
 #include "native_game_services.h"
 #include "native_character_process.h"
@@ -150,7 +151,7 @@ static int challenge_raw(struct ssx3_wscript_process *p,struct ssx3_character_pr
  if(!p->actor_services||!p->actor_services->process||!p->actor_services->process->frontend)return ENODATA;
  *services=p->actor_services->process->frontend->services;if(!*services)return ENODATA;
  int present=0,e=ssx3_game_services_kind_access(*services,10,&present);if(e)return e;if(!present)return ENODATA;
- struct ssx3_game_services_data *data=NULL;e=ssx3_game_services_player_state_borrow(*services,characters,&data);if(e)return e;
+ struct ssx3_game_services_data *data=NULL;e=ssx3_game_services_player_state_borrow_marshaled(*services,characters,&data);if(e)return e;
  unsigned active=(*characters)->active_selections[0];if(active>=6)return ERANGE;
  int character=(*characters)->selections[active].character;if(character<0||character>=10)return ERANGE;
  *raw=&(*characters)->profiles[0][character];return 0;
@@ -189,6 +190,7 @@ static int failure_release(struct ssx3_wscript_process *p)
 }
 int ssx3_wscript_challenge_failure_request(struct ssx3_wscript_process *p,int32_t id,int32_t selection)
 {
+ if(p&&(p->frame_cancel.active||p->challenge_failure_cancel.active))return EBUSY;
  if(!p||!p->actor_services||!p->actor_services->process)return EINVAL;
  struct ssx3_native_game_process_context *process=p->actor_services->process;
  struct ssx3_native_gameplay_state *g=process->gameplay;
@@ -202,7 +204,7 @@ int ssx3_wscript_challenge_failure_request(struct ssx3_wscript_process *p,int32_
   if(p->vm_continuation||p->mission_frame.active||p->frame_transition_stage)return EBUSY;if(p->vm_depth)return ENOTSUP;
   struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
   e=ssx3_game_services_kind_access(process->frontend->services,0,&present);if(e)return e;if(!present)return ENODATA;
-  e=ssx3_game_services_player_state_borrow(process->frontend->services,&characters,&data);if(e)return e;
+  e=ssx3_game_services_player_state_borrow_marshaled(process->frontend->services,&characters,&data);if(e)return e;
   if((uint8_t)characters->active_selections[18]!=4||g->players->human_count!=1)return 0;
   int32_t previous=p->selected_player;if(selection!=-1)p->selected_player=selection;
   struct ssx3_wscript_mission_node *node=id==-1?p->mission_current:p->mission_active;
@@ -243,19 +245,28 @@ int ssx3_wscript_challenge_failure_request(struct ssx3_wscript_process *p,int32_
  failed:p->challenge_failure.error=e;
  if(p->challenge_failure.selection_owned){p->selected_player=p->challenge_failure.previous;p->challenge_failure.selection_owned=0;}return e;
 }
+int ssx3_wscript_challenge_failure_abort_continue(struct ssx3_wscript_process *p,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!p)return EINVAL;
+ struct ssx3_runtime_cancel *c=&p->challenge_failure_cancel;ssx3_runtime_cancel_begin(c,p->challenge_failure.error);
+ if(!p->challenge_failure.stage)return ssx3_runtime_cancel_complete(c,out);
+ if(p->vm_depth||p->vm_continuation)return ssx3_runtime_cancel_pending(c,out,EBUSY);
+ struct ssx3_native_game_process_context *process=p->actor_services?p->actor_services->process:NULL;
+ if(!process||!process->frontend||!process->frontend->audio||!process->frontend->audio->owner)return ssx3_runtime_cancel_pending(c,out,ENODATA);
+ struct ssx3_native_sound_context *sound=process->frontend->audio->owner;
+ if(c->cursor==0){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_wscript_challenge_cancel_sound_abort_continue(p,&child);
+  ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);c->cursor=1;}
+ if(c->cursor==1){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_sound_challenge_abort_continue(sound,p,&child);
+  ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);c->cursor=2;}
+ if(c->cursor==2){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_sound_challenge_object_cue_abort_continue(sound,p,&child);
+  ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);c->cursor=3;}
+ int e=failure_release(p);ssx3_runtime_cancel_cleanup(c,e);if(e)return ssx3_runtime_cancel_pending(c,out,e);
+ return ssx3_runtime_cancel_complete(c,out);
+}
 int ssx3_wscript_challenge_failure_abort(struct ssx3_wscript_process *p)
 {
- if(!p)return EINVAL;if(!p->challenge_failure.stage)return 0;
- if(p->vm_depth||p->vm_continuation)return EBUSY;
- int diagnostic=p->challenge_failure.error;
- struct ssx3_native_game_process_context *process=p->actor_services?p->actor_services->process:NULL;
- if(!process||!process->frontend||!process->frontend->audio||!process->frontend->audio->owner)return ENODATA;
- int e=ssx3_wscript_challenge_cancel_sound_abort(p);if(p->cancel_sound.stage)return e?e:EBUSY;if(!diagnostic)diagnostic=e;
- int done=0;e=ssx3_sound_challenge_abort(process->frontend->audio->owner,p,&done);
- if(!done)return e?e:EBUSY;if(!diagnostic)diagnostic=e;
- done=0;e=ssx3_sound_challenge_object_cue_abort(process->frontend->audio->owner,p,&done);
- if(!done)return e?e:EBUSY;if(!diagnostic)diagnostic=e;
- e=failure_release(p);return e?e:diagnostic;
+ struct ssx3_sound_cancel_outcome out={0};int e=ssx3_wscript_challenge_failure_abort_continue(p,&out);
+ return out.operation_error?out.operation_error:e;
 }
 int ssx3_wscript_challenge_resume_frame(struct ssx3_wscript_process *p)
 {
@@ -263,6 +274,20 @@ int ssx3_wscript_challenge_resume_frame(struct ssx3_wscript_process *p)
  struct ssx3_native_game_process_context *process=p->actor_services->process;
  if(!process->frontend||!process->frontend->audio||!process->frontend->audio->owner)return ENODATA;
  struct ssx3_native_sound_context *sound=process->frontend->audio->owner;int result=0,e=0;
+ if(p->frame_transition==5||p->frame_transition==6){
+  struct ssx3_native_gameplay_state *g=process->gameplay;if(!g)return ENODATA;
+  if(!p->frame_transition_stage){
+   if(p->frame_transition==5){int ready=0;e=ssx3_native_gameplay_course_input_start_mode(g,1,&ready);if(e)return e;if(!ready)return EBUSY;}
+   p->frame_transition_stage=1;
+  }
+  if(p->frame_transition_stage==1){int32_t previous=p->selected_player;p->selected_player=p->frame_transition==5?1:0;
+   e=ssx3_wscript_challenge_request(p,p->frame_transition==5?1:18,p->frame_transition_subject,&result);p->selected_player=previous;
+   if(e)return e;p->frame_transition_stage=2;
+  }
+  if(p->frame_transition_stage==2){e=challenge_exit_cursor(p,&p->frame_transition_section,&p->frame_transition_record);if(e)return e;
+   p->frame_transition_stage=0;p->frame_transition_section=p->frame_transition_record=0;}
+  return 0;
+ }
  if(p->frame_transition==2){
   if(!p->frame_transition_stage){
    p->frame_transition_saved_player=p->selected_player;p->frame_transition_player_owned=1;p->selected_player=0;p->frame_transition_stage=1;
@@ -332,7 +357,7 @@ static int challenge_complete(struct ssx3_wscript_process *p,struct ssx3_wscript
  }
  if(node->completion_stage==2){
   services=process->frontend->services;int present=0;e=ssx3_game_services_kind_access(services,0,&present);if(e||!present){if(!e)e=ENODATA;goto fail;}
-  struct ssx3_game_services_data *data=NULL;e=ssx3_game_services_player_state_borrow(services,&characters,&data);if(e)goto fail;
+  struct ssx3_game_services_data *data=NULL;e=ssx3_game_services_player_state_borrow_marshaled(services,&characters,&data);if(e)goto fail;
   int32_t course;memcpy(&course,&characters->active_selections[16],4);if(course<0||course>=23){e=ERANGE;goto fail;}
   node->completion_peak=process->game_mode.map_catalog.course_peak[course];
   int selected=p->selected_player;if(selected<0||selected>=g->players->player_count||selected>=6||!g->players->players[selected]){e=ERANGE;goto fail;}
@@ -343,7 +368,7 @@ static int challenge_complete(struct ssx3_wscript_process *p,struct ssx3_wscript
   /* Reborrow the live Player-state owner at this continuation boundary;
    * never carry a stack-local raw pointer across entry. */
   services=process->frontend->services;if(!services){e=ENODATA;goto fail;}
-  struct ssx3_game_services_data *data=NULL;e=ssx3_game_services_player_state_borrow(services,&characters,&data);if(e)goto fail;
+  struct ssx3_game_services_data *data=NULL;e=ssx3_game_services_player_state_borrow_marshaled(services,&characters,&data);if(e)goto fail;
   unsigned active=characters->active_selections[0];if(active>=6){e=ERANGE;goto fail;}
   int character=characters->selections[active].character;if(character<0||character>=10){e=ERANGE;goto fail;}
   raw=&characters->profiles[0][character];
@@ -356,7 +381,7 @@ static int challenge_complete(struct ssx3_wscript_process *p,struct ssx3_wscript
  if(node->completion_stage==5){
   if(node->completion_next!=-1){struct ssx3_game_services_data *data=NULL;
    services=process->frontend->services;if(!services){e=ENODATA;goto fail;}
-   e=ssx3_game_services_player_state_borrow(services,&characters,&data);if(e)goto fail;
+   e=ssx3_game_services_player_state_borrow_marshaled(services,&characters,&data);if(e)goto fail;
    unsigned active=characters->active_selections[0];if(active>=6){e=ERANGE;goto fail;}
    int character=characters->selections[active].character;if(character<0||character>=10){e=ERANGE;goto fail;}
    raw=&characters->profiles[0][character];
@@ -401,7 +426,7 @@ int ssx3_wscript_challenge_request(struct ssx3_wscript_process *p,int32_t reques
  if(!process->frontend||!process->frontend->services)return ENODATA;
  int present=0,e=ssx3_game_services_kind_access(process->frontend->services,0,&present);if(e)return e;if(!present)return ENODATA;
  struct ssx3_character_process *c=NULL;struct ssx3_game_services_data *data=NULL;
- e=ssx3_game_services_player_state_borrow(process->frontend->services,&c,&data);if(e)return e;
+ e=ssx3_game_services_player_state_borrow_marshaled(process->frontend->services,&c,&data);if(e)return e;
  if(request!=15&&request!=19){if(!g||!g->players)return ENODATA;
   if((uint8_t)c->active_selections[18]!=4||g->players->human_count!=1)return 0;}
  if(request==8||request==9||request==11){
@@ -458,3 +483,28 @@ void ssx3_wscript_mission_destroy(struct ssx3_wscript_mission_node **out)
  for(unsigned i=0;i<4;i++)ssx3_wscript_mission_program_release(&n->definition.challenge_handlers[i]);
  for(size_t i=0;i<n->definition.child_count;i++)for(unsigned j=0;j<13;j++)ssx3_wscript_mission_program_release(&n->definition.children[i].handlers[j]);
  free(n->definition.children);ssx3_world_section_map_release(&n->runtime_values);free(n);}
+
+int ssx3_wscript_challenge_playback_request(struct ssx3_wscript_process *p,int preview,int *completed,int *accepted)
+{
+ if(!p||!completed||!accepted||(preview!=0&&preview!=1)||!p->actor_services||!p->actor_services->process)return EINVAL;
+ *completed=*accepted=0;struct ssx3_native_gameplay_state *g=p->actor_services->process->gameplay;
+ if(!g||!g->players||!g->replay||p->vm_depth||p->mission_frame.active)return EBUSY;
+ if(p->playback_request.error)return p->playback_request.error;
+ if(p->playback_request.stage&&p->playback_request.preview!=(unsigned)preview)return EBUSY;
+ if(!p->playback_request.stage){p->playback_request.identifier=p->mission_selector;p->playback_request.preview=(unsigned)preview;p->playback_request.stage=1;}
+ int e=0;
+ if(p->playback_request.stage==1){e=ssx3_native_gameplay_course_input_stop_mode(g);
+  if(e){if(e==EBUSY&&ssx3_native_gameplay_course_input_operation_pending(g))return 0;goto failed;}p->playback_request.stage=2;}
+ if(p->playback_request.stage==2){
+  e=preview?ssx3_native_replay_reset_recording(g->replay,g->players->human_count):ssx3_native_gameplay_course_input_stop_recording(g);
+  if(e)goto failed;p->playback_request.stage=3;
+ }
+ if(p->playback_request.stage==3){
+  if(preview){int ready=0,loaded=0;e=ssx3_native_gameplay_course_input_prepare_playback(g,p->playback_request.identifier,&ready,&loaded);
+   if(e)goto failed;if(!ready)return 0;if(!loaded){memset(&p->playback_request,0,sizeof p->playback_request);*completed=1;return 0;}}
+  p->frame_transition=preview?5:6;p->frame_transition_subject=p->playback_request.identifier;
+  memset(&p->playback_request,0,sizeof p->playback_request);*completed=*accepted=1;return 0;
+ }
+ e=EINVAL;
+failed:p->playback_request.error=e;return e;
+}

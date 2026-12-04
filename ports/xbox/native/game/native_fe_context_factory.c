@@ -79,6 +79,21 @@ static int save_load_context(struct ssx3_native_first_state *frontend,struct ssx
  int okay=ssx3_fe_save_load_construct(&frontend->save_load_context,frontend,error);
  *out=ssx3_fe_save_load_ui(frontend->save_load_context);return okay?1:failed(frontend,error,EIO);
 }
+int ssx3_fe_delegate_start_game(struct ssx3_native_first_state *frontend,int *error)
+{
+ if(!error)return 0;*error=0;
+ if(!frontend||!frontend->process||!frontend->process->process_context||!frontend->ui_engine){*error=EINVAL;return 0;}
+ struct ssx3_native_first_state_process *p=frontend->process;
+ if(!p->process_context->callbacks||!ssx3_process_callbacks_is_actor(p->process_context->callbacks))return failed(frontend,error,EPERM);
+ if(!p->start_services||!p->process_context->startup||!p->game_loop)return failed(frontend,error,EINVAL);
+ if(p->game_loop->next)return failed(frontend,error,EBUSY);
+ struct ssx3_native_startup_state_context context={p->process_context->startup,p,p->start_services};
+ struct ssx3_native_game_state *next=NULL;
+ if(!ssx3_native_loading_pre_game_construct(&next,&context,error)){
+  if(*error!=ENOMEM)return failed(frontend,error,EIO);*error=0;
+ }
+ p->game_loop->next=next;return 1;
+}
 int ssx3_fe_delegate_create_next(struct ssx3_native_first_state *frontend,struct ssx3_ui_context *caller,
  uint32_t command,struct ssx3_ui_context **out,int *error)
 {
@@ -94,6 +109,7 @@ int ssx3_fe_delegate_create_next(struct ssx3_native_first_state *frontend,struct
  case 31:case 33:case 34:case 35:case 36:case 41:case 42:case 45:return 1;
  default:break;
  }
+ if(caller->identity==20||caller->identity==21)return ssx3_fe_delegate_start_game(frontend,error);
  if(caller->identity==0){
   if(!command){
    if(frontend->process->autoload_first_use){
@@ -145,7 +161,27 @@ int ssx3_fe_delegate_create_next(struct ssx3_native_first_state *frontend,struct
  if(caller->identity==9||caller->identity==11){
   if(!ssx3_game_services_ensure(frontend->process->services,error))return failed(frontend,error,EIO);
   unsigned session=frontend->process->process_context->game_mode.selection.session;
-  if(session==0)return failed(frontend,error,ENOTSUP); /* D7D40 handoff. */
+  if(session==0){
+   struct ssx3_native_first_state_process *p=frontend->process;
+   struct ssx3_game_configuration *configuration=NULL;
+   struct ssx3_character_process *characters=NULL;
+   if(!ssx3_game_services_configuration(p->services,&configuration,error)||
+      !ssx3_game_services_characters(p->services,&characters,error))return failed(frontend,error,EIO);
+   if(!configuration||!characters||!p->startup_flag)return failed(frontend,error,ENODATA);
+   int result=0;uint8_t enabled=0;int32_t course=14;
+   if(!ssx3_game_services_mode_category(p->services,4,&result,error)||
+      !ssx3_game_services_mode_event(p->services,12,&result,error)||
+      !ssx3_game_services_profile_enabled(p->services,0,&enabled,error))return failed(frontend,error,EIO);
+   if(!enabled){uint32_t value;
+    if(!ssx3_game_services_selection_filter_value(p->services,0,&value,error))return failed(frontend,error,EIO);
+    memcpy(&course,&value,sizeof course);
+   }
+   if(!ssx3_game_services_mode_course(p->services,course,error))return failed(frontend,error,EIO);
+   *p->startup_flag=1;
+   if(!ssx3_game_services_restore_active_selection_snapshot(p->services,error))return failed(frontend,error,EIO);
+   p->profile_reset_pending=1;
+   return ssx3_fe_delegate_start_game(frontend,error);
+  }
   if(session>2)return 1;
   int player=session==1?0:caller->equipment_category;
   if(player<0||player>=2)return failed(frontend,error,EINVAL);
@@ -407,20 +443,7 @@ int ssx3_fe_delegate_create_back(struct ssx3_native_first_state *frontend,struct
    return save_load_context(frontend,out,error);
   }
   if(command==1u){
-   struct ssx3_native_first_state_process *p=frontend->process;
-   struct ssx3_game_mode_selection *selection=&p->process_context->game_mode.selection;
-   /* The distinct session2/replay branches are not admitted by this owner. */
-   if(selection->session!=1||selection->course<0||selection->course>=17||p->special_frontend||p->process_context->game_mode.replay_active)
-    return failed(frontend,error,ENOTSUP);
-   if(!p->start_services||!p->process_context->startup||!p->game_loop)return failed(frontend,error,EINVAL);
-   if(p->game_loop->next)return failed(frontend,error,EBUSY);
-   struct ssx3_native_startup_state_context context={p->process_context->startup,p,p->start_services};
-   struct ssx3_native_game_state *next=NULL;
-   if(!ssx3_native_loading_pre_game_construct(&next,&context,error)){
-    if(*error!=ENOMEM)return failed(frontend,error,EIO);
-    *error=0; /* 205410 publishes the original allocation-failure NULL. */
-   }
-   p->game_loop->next=next;return 1;
+   return ssx3_fe_delegate_start_game(frontend,error);
   }
   return 1;
  }

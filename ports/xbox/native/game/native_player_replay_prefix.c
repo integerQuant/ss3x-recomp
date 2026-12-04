@@ -8,7 +8,8 @@
 
 static void field(unsigned char *bytes,unsigned offset,void *value,size_t size,int restore)
 {
- if(restore)memcpy(value,bytes+offset-0x90,size);
+ if(restore==2)memset(bytes+offset-0x90,1,size);
+ else if(restore)memcpy(value,bytes+offset-0x90,size);
  else memcpy(bytes+offset-0x90,value,size);
 }
 #define FIELD(offset,value) field(bytes,offset,&(value),sizeof(value),restore)
@@ -75,3 +76,12 @@ int ssx3_player_replay_prefix_write(struct ssx3_player *p,struct ssx3_replay_fra
 {return prefix(p,f,0);}
 int ssx3_player_replay_prefix_restore(struct ssx3_player *p,struct ssx3_replay_frame *f)
 {return prefix(p,f,1);}
+
+int ssx3_player_replay_prefix_original(struct ssx3_player *p,struct ssx3_replay_frame *from,struct ssx3_replay_frame *to)
+{
+ if(!p||!from||!to||from==to||from->encoding!=SSX3_REPLAY_FRAME_ORIGINAL||to->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1)return EINVAL;
+ struct ssx3_player_script *script=NULL;int e=ssx3_player_script_owned(p,&script);if(e)return e;
+ unsigned char bytes[0x690],mask[0x690]={0};e=ssx3_replay_frame_read(from,bytes,sizeof bytes);if(e)return e;
+ mapped(p,script,mask,2);for(size_t i=0;i<sizeof bytes;i++)if(!mask[i])bytes[i]=0;
+ return ssx3_replay_frame_write(to,bytes,sizeof bytes);
+}

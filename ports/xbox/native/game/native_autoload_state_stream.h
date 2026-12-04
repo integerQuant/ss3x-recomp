@@ -14,6 +14,7 @@ struct ssx3_autoload_state_stream {
  unsigned char signature[20];
  unsigned active,committed,crc_declined,complete,cancel_requested,range_ready,branch_admitted;
  int callback_error;
+ struct ssx3_native_save_retirement retirement;
  struct ssx3_native_save_result retired_result;
 };
 int ssx3_autoload_state_stream_begin(struct ssx3_autoload_state_stream *,
@@ -23,4 +24,6 @@ int ssx3_autoload_state_stream_poll(struct ssx3_autoload_state_stream *,int *don
 int ssx3_autoload_state_stream_cancel(struct ssx3_autoload_state_stream *,int *accepted,int *native_error);
 int ssx3_autoload_state_stream_retire(struct ssx3_autoload_state_stream *,
  int discard_if_cancelled,struct ssx3_native_save_result *,int *native_error);
+int ssx3_autoload_state_stream_cancel_continue(struct ssx3_autoload_state_stream *,int *,struct ssx3_native_save_retirement *);
+int ssx3_autoload_state_stream_retire_continue(struct ssx3_autoload_state_stream *,int,struct ssx3_native_save_result *,struct ssx3_native_save_retirement *);
 #endif

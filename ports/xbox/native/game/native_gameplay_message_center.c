@@ -1,4 +1,5 @@
 #include "native_gameplay_message_center.h"
+#include "native_sound_cancel_outcome.h"
 #include "native_gameplay_owner.h"
 #include "native_game_process_context.h"
 #include "native_first_state_owner.h"
@@ -36,7 +37,7 @@ static int profile_access(struct ssx3_native_gameplay_state *g,struct ssx3_chara
  struct ssx3_game_services_owner *services=g->process->frontend->services;
  int present=0,e=ssx3_game_services_kind_access(services,1,&present);if(e)return e;
  struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
- e=ssx3_game_services_player_state_borrow(services,&characters,&data);if(e)return e;
+ e=ssx3_game_services_player_state_borrow_marshaled(services,&characters,&data);if(e)return e;
  unsigned selection=characters->active_selections[0];int32_t profile=-1;
  if(selection>=6||!ssx3_character_selected_category(characters,0,&profile)||profile<0||profile>=3)return ERANGE;
  int32_t character=data->current_selections[selection].character;if(character<0||character>=10)return ERANGE;
@@ -92,7 +93,7 @@ int ssx3_gameplay_message_center_maintenance(struct ssx3_native_gameplay_state *
  for(unsigned i=0;i<61;i++){
   int present=0,e=ssx3_game_services_kind_access(services,1,&present);if(e)return e;
   struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
-  e=ssx3_game_services_player_state_borrow(services,&characters,&data);if(e)return e;
+  e=ssx3_game_services_player_state_borrow_marshaled(services,&characters,&data);if(e)return e;
   unsigned selection=characters->active_selections[0];int32_t profile=-1;
   if(selection>=6||!ssx3_character_selected_category(characters,0,&profile)||profile<0||profile>=3)return ERANGE;
   int32_t character=data->current_selections[selection].character;if(character<0||character>=10)return ERANGE;
@@ -452,7 +453,7 @@ static int message_destroy(struct ssx3_ui_context_owner *owner,struct ssx3_ui_co
 {
  struct message_context *m=(void *)((char *)owner - offsetof(struct message_context,allocation));
  if(&m->base!=base||!m->game||m->game->process->message_center.context!=base)return 0;
- ssx3_ui_context_close(base);if(ssx3_native_gameplay_viewport_release_child(m->game))return 0;
+ ssx3_ui_context_close(base);int e=ssx3_native_gameplay_viewport_release_child(m->game);if(e){if(!m->game->process->message_center.retirement.cleanup_error)m->game->process->message_center.retirement.cleanup_error=e;return 0;}
  m->game->process->message_center.context=NULL;free(m);return 1;
 }
 struct message_popup {
@@ -599,7 +600,7 @@ int ssx3_gameplay_message_center_open(struct ssx3_native_gameplay_state *g,struc
 {
  if(!g||!g->process||!g->process->frontend||!g->process->frontend->services||!g->process->callbacks||!g->ui||!out)return EINVAL;
  if(!ssx3_process_callbacks_is_actor(g->process->callbacks))return EPERM;*out=NULL;
- struct ssx3_message_center_data *state=&g->process->message_center;if(state->context)return EBUSY;
+ struct ssx3_message_center_data *state=&g->process->message_center;if(state->context||state->abort_active)return EBUSY;
   int loan_error=ssx3_native_gameplay_viewport_retain_child(g);if(loan_error)return loan_error;
   struct message_context *m=calloc(1,sizeof *m);if(!m){ssx3_native_gameplay_viewport_release_child(g);return ENOMEM;}
   ssx3_fe_ui_context_construct((struct ssx3_fe_ui_context *)&m->base,g->ui);m->base.ops=&message_ops;m->game=g;
@@ -620,6 +621,7 @@ int ssx3_gameplay_message_center_tick(struct ssx3_native_gameplay_state *g,int *
  if(!g||!g->process||!g->process->frontend||!g->process->frontend->services||!g->process->callbacks||!g->ui||!consumed)return EINVAL;
  if(!ssx3_process_callbacks_is_actor(g->process->callbacks))return EPERM;
  *consumed=0;struct ssx3_message_center_data *state=&g->process->message_center;
+ if(state->abort_active)return EBUSY;
  if(state->operation_error)return state->operation_error;
  if(!state->operation_stage){
   if(g->process->message_center_request==-1)return 0;
@@ -637,13 +639,26 @@ int ssx3_gameplay_message_center_tick(struct ssx3_native_gameplay_state *g,int *
  }
  state->operation_stage=0;*consumed=1;return 0;
 }
-int ssx3_gameplay_message_center_abort(struct ssx3_native_gameplay_state *g)
+int ssx3_gameplay_message_center_abort_continue(struct ssx3_native_gameplay_state *g,struct ssx3_sound_cancel_outcome *out)
 {
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};
  if(!g||!g->process||!g->process->callbacks)return EINVAL;
  if(!ssx3_process_callbacks_is_actor(g->process->callbacks))return EPERM;
- struct ssx3_message_center_data *state=&g->process->message_center;int first=state->operation_error;
- if(state->operation_stage==1){int done=0,e=ssx3_gameplay_message_center_sound_abort(g,&done);if(!done)return e?e:EBUSY;
-  if(e&&!first)first=e;state->operation_stage=2;}
- int e=ssx3_gameplay_message_center_retire(g);if(e)return first?first:e;
- state->operation_stage=0;state->operation_error=0;return first;
+ struct ssx3_message_center_data *state=&g->process->message_center;state->abort_active=1;
+ if(state->operation_error&&!state->retirement.operation_error)state->retirement.operation_error=state->operation_error;
+ if(state->operation_stage==1||g->message_sound.stage){struct ssx3_sound_cancel_outcome child={0};
+  int e=ssx3_gameplay_message_center_sound_abort_continue(g,&child);
+  if(child.operation_error&&!state->retirement.operation_error)state->retirement.operation_error=child.operation_error;
+  if(child.cleanup_error&&!state->retirement.cleanup_error)state->retirement.cleanup_error=child.cleanup_error;
+  if(!child.completed){*out=state->retirement;return e?e:EBUSY;}state->operation_stage=2;
+ }
+ int e=ssx3_gameplay_message_center_retire(g);
+ if(e){if(e!=EBUSY&&e!=EAGAIN&&!state->retirement.cleanup_error)state->retirement.cleanup_error=e;*out=state->retirement;return e;}
+ *out=state->retirement;out->completed=1;state->operation_stage=0;state->operation_error=0;state->abort_active=0;
+ state->retirement=(struct ssx3_sound_cancel_outcome){0};return out->cleanup_error;
+}
+int ssx3_gameplay_message_center_abort(struct ssx3_native_gameplay_state *g)
+{
+ struct ssx3_sound_cancel_outcome result={0};int e=ssx3_gameplay_message_center_abort_continue(g,&result);
+ return result.completed?(result.operation_error?result.operation_error:result.cleanup_error):e;
 }

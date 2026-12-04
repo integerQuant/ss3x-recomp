@@ -17,7 +17,7 @@ static struct ssx3_audio_event_result start(struct ssx3_script_sound_registry *r
 {
  struct ssx3_audio_event_result result={.game_result=-9};
  uint32_t *handles=NULL;size_t count=0;
- if(retained&&(retained->handles||retained->count)){result.native_error=EBUSY;return result;}
+ if(retained&&(retained->handles||retained->count||retained->cleanup_error||retained->abort_running)){result.native_error=EBUSY;return result;}
  if(!registry||!pool||!notifications||!random||!request||!registry->actor||pool->actor!=registry->actor||notifications->actor!=registry->actor ){result.native_error=EINVAL;return result;}
  if(slot<0||(size_t)slot>=registry->capacity){result.game_result=-8;return result;}
  struct ssx3_audio_channel_actor *actor=registry->actor;
@@ -99,7 +99,7 @@ static struct ssx3_audio_event_result start(struct ssx3_script_sound_registry *r
     }
     if(ssx3_audio_voice_pool_lookup(pool,handle))handles[live++]=handle;
    }
-   if(live){result.partial=1;retained->handles=handles;retained->count=live;handles=NULL;}
+   if(live){result.partial=1;retained->handles=handles;retained->count=live;retained->pool=pool;handles=NULL;}
   }
  }
 release:
@@ -109,7 +109,7 @@ leave:
 unlock:
  error=ssx3_native_audio_actor_unlock(actor);if(!result.native_error)result.native_error=error;
  if(error&&retained&&handles&&count&&result.game_result>=0&&!retained->handles){
-  retained->handles=handles;retained->count=count;handles=NULL;result.partial=1;
+  retained->handles=handles;retained->count=count;retained->pool=pool;handles=NULL;result.partial=1;
  }
  free(handles);return result;
 }
@@ -120,19 +120,39 @@ struct ssx3_audio_event_result ssx3_audio_event_start_owned(struct ssx3_script_s
  if(!retained)return (struct ssx3_audio_event_result){.native_error=EINVAL,.game_result=-9};
  return start(registry,pool,notifications,random,slot,instrument,request,retained);
 }
-int ssx3_audio_event_retained_abort(struct ssx3_audio_voice_pool *pool,struct ssx3_audio_event_retained *retained,int *completed)
+int ssx3_audio_event_retained_handoff_error(struct ssx3_audio_voice_pool *pool,struct ssx3_audio_event_retained *retained,int *diagnostic)
 {
- if(!pool||!pool->actor||!retained||!completed)return EINVAL;*completed=0;
- if(!retained->count){free(retained->handles);retained->handles=NULL;*completed=1;return 0;}
+ if(!diagnostic)return EINVAL;*diagnostic=0;if(!pool||!pool->actor||!retained)return EINVAL;
+ if(retained->abort_running)return EBUSY;
+ if((retained->pool&&retained->pool!=pool)||(retained->count&&(!retained->handles||retained->pool!=pool)))return EINVAL;
+ *diagnostic=retained->cleanup_error;retained->cleanup_error=0;return 0;
+}
+int ssx3_audio_event_retained_abort_continue(struct ssx3_audio_voice_pool *pool,
+ struct ssx3_audio_event_retained *retained,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!pool||!pool->actor||!retained)return EINVAL;
+ out->cleanup_error=retained->cleanup_error;
+ if(retained->abort_running)return EBUSY;
+ if((retained->pool&&retained->pool!=pool)||(retained->count&&retained->pool!=pool))return EINVAL;
+ if(!retained->count){free(retained->handles);retained->handles=NULL;out->completed=1;retained->cleanup_error=0;retained->pool=NULL;return out->cleanup_error;}
  if(!retained->handles)return EINVAL;
- int error=ssx3_native_audio_actor_lock(pool->actor);if(error)return error;
+ retained->abort_running=1;int error=ssx3_native_audio_actor_lock(pool->actor);if(error){retained->abort_running=0;return error;}
  size_t live=0;int first=0;
  for(size_t i=0;i<retained->count;i++){
-  uint32_t handle=retained->handles[i];struct ssx3_audio_voice_group *voice=ssx3_audio_voice_pool_lookup(pool,handle);
+  uint32_t handle=retained->handles[i];struct ssx3_audio_voice_group *voice=pool_lookup_locked(pool,handle);
   if(!voice)continue;
   int e=ssx3_audio_voice_pool_release_locked(pool,voice);if(e&&!first)first=e;
-  if(ssx3_audio_voice_pool_lookup(pool,handle))retained->handles[live++]=handle;
+  if(pool_lookup_locked(pool,handle))retained->handles[live++]=handle;
  }
- retained->count=live;if(!live){free(retained->handles);retained->handles=NULL;*completed=1;}
- int unlock=ssx3_native_audio_actor_unlock(pool->actor);return first?first:unlock;
+ retained->count=live;if(!live){free(retained->handles);retained->handles=NULL;out->completed=1;}
+ int unlock=ssx3_native_audio_actor_unlock(pool->actor);
+ if(unlock&&!retained->cleanup_error)retained->cleanup_error=unlock;
+ out->cleanup_error=retained->cleanup_error;retained->abort_running=0;
+ if(out->completed){retained->cleanup_error=0;retained->pool=NULL;return out->cleanup_error;}
+ return first?first:unlock?unlock:EBUSY;
+}
+int ssx3_audio_event_retained_abort(struct ssx3_audio_voice_pool *pool,struct ssx3_audio_event_retained *retained,int *completed)
+{
+ if(!completed)return EINVAL;*completed=0;struct ssx3_sound_cancel_outcome out={0};
+ int error=ssx3_audio_event_retained_abort_continue(pool,retained,&out);*completed=out.completed;return error;
 }

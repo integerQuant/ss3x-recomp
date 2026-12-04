@@ -8,4 +8,8 @@ int ssx3_player_manager_state3_physics_effects_abort(struct ssx3_player_manager 
 /* Production join to the accepted wake/spark prefix. */
 int ssx3_player_manager_state3_through_physics_effects(struct ssx3_player_manager *,int *completed);
 int ssx3_player_manager_state3_through_physics_effects_abort(struct ssx3_player_manager *);
+struct ssx3_sound_cancel_outcome;
+int ssx3_player_manager_state3_physics_effects_abort_continue(struct ssx3_player_manager *,struct ssx3_sound_cancel_outcome *);
+struct ssx3_sound_cancel_outcome;
+int ssx3_player_manager_state3_through_physics_effects_abort_continue(struct ssx3_player_manager *,struct ssx3_sound_cancel_outcome *);
 #endif

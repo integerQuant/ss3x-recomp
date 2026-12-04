@@ -26,12 +26,12 @@ static int animated_frame(struct ssx3_grid_class4_actor *a,struct ssx3_grid_basi
  if(controller&&controller->kind==SSX3_GRID_CLASS4_CONTROLLER_TYPE2){
   int32_t count;memcpy(&count,&controller->activation_count,4);
   if(count<=0){int handled=0;e=ssx3_wscript_object_exit(a->script,a->object,&handled);
-   if(e)goto done;if(!handled){struct ssx3_grid_class4_actor *owner=a;e=ssx3_grid_class4_close(&owner);goto done;}}
+   if(e||!a->actor.bound||!a->object)goto done;if(!handled){struct ssx3_grid_class4_actor *owner=a;e=ssx3_grid_class4_close(&owner);goto done;}}
  }
  controller=a->attachments?a->attachments->controller:NULL;
  if(controller){int changed=0;e=ssx3_grid_class4_controller_update(controller,&changed);if(e)goto done;
   if(changed)a->actor.source_flags|=1u;}
- e=ssx3_grid_attachment_preframe(a->attachments);if(e)goto done;
+ e=ssx3_grid_attachment_preframe(a->attachments);if(e||!a->actor.bound||!a->object)goto done;
  int alive=1;
  if(basic){
   if(a->actor.source_class==2)e=ssx3_grid_basic_class2_update((void *)basic,&alive);
@@ -39,7 +39,7 @@ static int animated_frame(struct ssx3_grid_class4_actor *a,struct ssx3_grid_basi
   else if(a->actor.source_class==1)e=ssx3_grid_basic_update(basic,&alive);
   else e=ENOTSUP;
  }else e=ssx3_grid_class4_update(a);
- if(e||!alive||a->object->actor!=&a->actor)goto done;
+ if(e||!alive||!a->actor.bound||!a->object||a->object->actor!=&a->actor)goto done;
  if(a->attachments){
   controller=a->attachments->controller;const struct ssx3_scene_spatial_box *box=NULL;
   if(controller){e=ssx3_grid_class4_controller_bounds(controller,&box);if(e)goto done;}

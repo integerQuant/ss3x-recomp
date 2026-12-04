@@ -1,5 +1,6 @@
 #ifndef SSX3_NATIVE_PLAYER_ANIMATION_SOUND_H
 #define SSX3_NATIVE_PLAYER_ANIMATION_SOUND_H
+#include "native_sound_cancel_outcome.h"
 #include <stdint.h>
 #include "native_audio_event.h"
 struct ssx3_native_sound_context;struct ssx3_player;
@@ -13,7 +14,8 @@ struct ssx3_player_animation_sound_operation {
  int32_t handle,frame;
  int error,fault; /* fault is cleared only by a consumed real abort. */
  struct ssx3_audio_event_retained retained;
- unsigned active,frame_active,started;
+ unsigned active,frame_active,started,aborting;
+ struct ssx3_sound_cancel_outcome cancel;
 };
 /* Actual FF870 positional launch shared with Script's authored effect event.
  * `gain` is the real mutable Sound control, and game_result is meaningful
@@ -50,6 +52,7 @@ int ssx3_player_animation_sound(struct ssx3_native_sound_context *,const struct 
  const struct ssx3_player_script *existing_scope_loan,struct ssx3_player_animation_sound_operation *);
 /* Source actor only. `consumed` distinguishes retained resources from a
  * diagnostic returned after cleanup. */
+int ssx3_player_animation_sound_abort_continue(struct ssx3_player_animation_sound_operation *,struct ssx3_sound_cancel_outcome *);
 int ssx3_player_animation_sound_abort(struct ssx3_player_animation_sound_operation *,int *consumed);
 /* 115C60: real Human surface loop and 115A90 identity. */
 int ssx3_player_position_sound_start_surface(struct ssx3_native_sound_context *,const struct ssx3_player *,struct ssx3_native_speech_entity *,int32_t,struct ssx3_player_animation_sound_operation *,int32_t *);

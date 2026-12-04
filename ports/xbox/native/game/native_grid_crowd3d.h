@@ -1,5 +1,6 @@
 #ifndef SSX3_NATIVE_GRID_CROWD3D_H
 #define SSX3_NATIVE_GRID_CROWD3D_H
+#include "native_sound_cancel_outcome.h"
 #include <stdint.h>
 #include <stddef.h>
 struct ssx3_native_gameplay_state;struct ssx3_grid_object;struct ssx3_renderer;
@@ -18,7 +19,11 @@ int ssx3_grid_crowd3d_bindings_match(const struct ssx3_grid_crowd3d *,const stru
 size_t ssx3_grid_crowd3d_object_loans(const struct ssx3_grid_crowd3d *,const struct ssx3_grid_object *);
 struct ssx3_replay_frame;
 int ssx3_grid_crowd3d_snapshot_write(struct ssx3_grid_crowd3d *,struct ssx3_replay_frame *);
+int ssx3_grid_crowd3d_snapshot_active(const struct ssx3_grid_crowd3d *);
+int ssx3_grid_crowd3d_snapshot_prepare(struct ssx3_grid_crowd3d *,struct ssx3_replay_frame *);
+int ssx3_grid_crowd3d_snapshot_finish(struct ssx3_grid_crowd3d *);
 int ssx3_grid_crowd3d_snapshot_restore(struct ssx3_grid_crowd3d *,struct ssx3_replay_frame *);
 int ssx3_grid_crowd3d_snapshot_abort(struct ssx3_grid_crowd3d *);
 int ssx3_grid_crowd3d_snapshot_inventory(const struct ssx3_grid_crowd3d *,size_t *,size_t *);
+int ssx3_grid_crowd3d_snapshot_abort_continue(struct ssx3_grid_crowd3d *,struct ssx3_sound_cancel_outcome *);
 #endif

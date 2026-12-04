@@ -44,6 +44,7 @@ struct ssx3_fe_character_select {
  int32_t variant;
  float rotation,zoom,pitch;
  unsigned activate_phase;
+ int activate_error;
 };
 int ssx3_fe_character_rotate_quaternion(float value[4],const float axis[3],float angle)
 {
@@ -124,9 +125,11 @@ static int character_configure_node(struct ssx3_ui_context *base,struct ssx3_ui_
   const char *text=ssx3_character_name(characters,ordering[i],0);
   if(!text||!process->text_globals){*error=EINVAL;return 0;}
   size_t length=strlen(text);struct ssx3_ui_text *label=(struct ssx3_ui_text *)object;
-  label->text_key=0;
+  label->text_key=0;object->flags|=4u;label->text_flags&=(uint8_t)~8u;
   if(length<511){
-   uint16_t wide[512];for(size_t n=0;n<=length;n++)wide[n]=(unsigned char)text[n];
+   uint16_t wide[512];for(size_t n=0;n<=length;n++){
+    int8_t byte;memcpy(&byte,text+n,1);wide[n]=(uint16_t)(int16_t)byte;
+   }
    if(!ssx3_ui_text_set_wide(label,wide,length,&process->text_globals->separator,error))return 0;
   }
   object->command=i;object->flags&=~UINT32_C(0x40);return 1;
@@ -138,8 +141,11 @@ static int character_set_text(struct ssx3_fe_character_select *owner,struct ssx3
 {
  if(!object||!object->definition||object->definition->node_kind!=7||!owner->frontend->process->text_globals){*error=EINVAL;return 0;}
  size_t length=strlen(source);struct ssx3_ui_text *text=(struct ssx3_ui_text *)object;
- text->text_key=0;if(length>=511)return 1;
- uint16_t wide[512];for(size_t i=0;i<=length;i++)wide[i]=(unsigned char)source[i];
+ text->text_key=0;object->flags|=4u;text->text_flags&=(uint8_t)~8u;
+ if(length>=511)return 1;
+ uint16_t wide[512];for(size_t i=0;i<=length;i++){
+  int8_t byte;memcpy(&byte,source+i,1);wide[i]=(uint16_t)(int16_t)byte;
+ }
  return ssx3_ui_text_set_wide(text,wide,length,&owner->frontend->process->text_globals->separator,error);
 }
 /* 888A0 reads the live 3393A0 values, updates the actual seven bars and
@@ -243,13 +249,12 @@ int ssx3_fe_character_select_open_profile(struct ssx3_fe_character_select *owner
  int8_t controller,int *error)
 {
  if(!error)return 0;*error=0;
- if(!owner||!owner->frontend||!owner->frontend->process){*error=EINVAL;return 0;}
+ if(!owner||!owner->frontend||!owner->frontend->process||controller<0||controller>=4){*error=EINVAL;return 0;}
  struct ssx3_native_first_state *frontend=owner->frontend;
  struct ssx3_native_first_state_process *process=frontend->process;
  struct ssx3_ui_context *base=&owner->context.base;
  struct ssx3_menu_actor *actor=&frontend->actors[owner->player];
- if(!ssx3_game_services_select_provider(process->services,1,error)||
-    !ssx3_game_services_character_controller(process->services,owner->player,controller,error))return 0;
+ if(!ssx3_game_services_character_controller(process->services,owner->player,controller,error))return 0;
  uint8_t mask=(uint8_t)(1u<<((uint32_t)controller&31u));
  if(!ssx3_fe_profile_context_construct(&frontend->profile_context,frontend,mask,error))return 0;
  struct ssx3_ui_context *profile=ssx3_fe_profile_context_ui(frontend->profile_context);
@@ -337,7 +342,7 @@ static int character_close_screens(struct ssx3_ui_context *base,int *error)
  if(!ssx3_game_services_ensure(process->services,error))return 0;
  if(process->published_frontend&&process->process_context->game_mode.selection.session)
   ssx3_menu_actor_request_active(&process->published_frontend->actors[owner->player],0);
- ssx3_ui_context_close_screens(base);owner->screen=NULL;owner->activate_phase=0;return 1;
+ ssx3_ui_context_close_screens(base);owner->screen=NULL;owner->activate_phase=0;owner->activate_error=0;return 1;
 }
 static int character_update_input(struct ssx3_native_ui_input *input,struct ssx3_ui_context *base)
 {
@@ -434,10 +439,13 @@ int ssx3_fe_character_select_activate(struct ssx3_fe_character_select *owner,int
  if(!error)return 0;*error=0;if(!owner||!owner->frontend||!owner->frontend->process){*error=EINVAL;return 0;}
  struct ssx3_native_first_state *frontend=owner->frontend;
  if(!ssx3_process_callbacks_is_actor(frontend->process->process_context->callbacks)){*error=EPERM;return 0;}
+ if(owner->activate_error){*error=owner->activate_error;return 0;}
  if(!owner->activate_phase){
   enum ssx3_ui_engine_status status=ssx3_ui_engine_open_screen(frontend->ui_engine,&owner->screen,
    &owner->context.base,ssx3_ui_name_id("08sel_char"),frontend->process->ui_object_initial);
-  if(status!=SSX3_UI_ENGINE_OK){*error=status==SSX3_UI_ENGINE_NOMEM?ENOMEM:EIO;return 0;}
+  if(status!=SSX3_UI_ENGINE_OK){
+   owner->activate_error=frontend->ui_engine->native_error?frontend->ui_engine->native_error:
+    status==SSX3_UI_ENGINE_NOMEM?ENOMEM:EIO;*error=owner->activate_error;return 0;}
   owner->activate_phase=1;
  }
  if(owner->activate_phase==1){

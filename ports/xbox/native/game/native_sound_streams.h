@@ -2,6 +2,7 @@
 #define SSX3_NATIVE_SOUND_STREAMS_H
 #include <stddef.h>
 #include <stdint.h>
+struct ssx3_native_strm_retirement;
 struct ssx3_sound_stream;struct ssx3_native_music_voice_gain_snapshot;
 struct ssx3_audio_stream_registry;
 struct ssx3_audio_event_request;
@@ -14,7 +15,8 @@ struct ssx3_audio_stream_mutation_result;
 struct ssx3_sound_streams {
  struct ssx3_sound_stream **items;
  size_t count;
- size_t update_cursor;unsigned update_in_progress;
+ size_t update_cursor,close_cursor;unsigned update_in_progress,close_started,close_active;
+ int close_operation_error,close_error,update_error,update_abort_error;unsigned update_aborting,update_reset_active,update_running;
 };
 int ssx3_sound_streams_construct(struct ssx3_sound_streams *,size_t);
 /* 11B8E0/11B5E0 creates the lower eight-track, 300-chunk stream with
@@ -42,11 +44,16 @@ int ssx3_sound_stream_track_query(struct ssx3_sound_stream *,int32_t,struct ssx3
 int ssx3_sound_stream_set_base_volume(struct ssx3_sound_stream *,int32_t);
 int ssx3_sound_stream_set_pan(struct ssx3_sound_stream *,int32_t,int32_t,struct ssx3_audio_stream_mutation_result *);
 int ssx3_sound_stream_set_factor(struct ssx3_sound_stream *,int32_t,struct ssx3_audio_stream_mutation_result *);
+int ssx3_sound_stream_reset_continue(struct ssx3_sound_stream *,struct ssx3_native_strm_retirement *);
+int ssx3_sound_streams_close_one_continue(struct ssx3_sound_streams *,size_t,struct ssx3_native_strm_retirement *);
+int ssx3_sound_streams_close_continue(struct ssx3_sound_streams *,struct ssx3_native_strm_retirement *);
 int ssx3_sound_stream_reset(struct ssx3_sound_stream *,int *completed);
 int ssx3_sound_stream_reset_is_pending(struct ssx3_sound_stream *,int *pending);
 int ssx3_sound_streams_release_track(struct ssx3_sound_streams *,size_t,int32_t,struct ssx3_audio_stream_mutation_result *);
 int ssx3_sound_streams_bind_volume(struct ssx3_sound_streams *,size_t,float *);
+int ssx3_sound_streams_update_continue(struct ssx3_sound_streams *,struct ssx3_native_strm_retirement *);
 int ssx3_sound_streams_update(struct ssx3_sound_streams *);
+int ssx3_sound_streams_abort_update_continue(struct ssx3_sound_streams *,struct ssx3_native_strm_retirement *);
 int ssx3_sound_streams_abort_update(struct ssx3_sound_streams *);
 int ssx3_sound_streams_begin_close_locked(struct ssx3_sound_streams *,size_t,int *timer_wait);
 int ssx3_sound_streams_close_one(struct ssx3_sound_streams *,size_t);

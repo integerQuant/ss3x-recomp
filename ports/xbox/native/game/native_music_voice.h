@@ -6,6 +6,7 @@
 #include <stdint.h>
 #include <pthread.h>
 struct ssx3_native_actor;
+struct ssx3_native_strm_retirement;
 struct ssx3_native_music_stream;
 struct ssx3_native_music_voice;
 struct ssx3_audio_voice_group;
@@ -111,6 +112,7 @@ int ssx3_native_music_voice_tick_volume(struct ssx3_native_music_voice *);
 int ssx3_native_music_voice_set_factor(struct ssx3_native_music_voice *,int32_t);
 /* 192760: actor lock held; retains the independent stream owner. */
 int ssx3_native_music_voice_steal_locked(struct ssx3_native_music_voice *);
+int ssx3_native_music_voice_stop_continue(struct ssx3_native_music_voice **,struct ssx3_native_music_stream **,struct ssx3_native_strm_retirement *);
 int ssx3_native_music_voice_stop(struct ssx3_native_music_voice **,struct ssx3_native_music_stream **);
 /* 1962A0 mixes each real channel in source order. A failed partial block
  * retains its destination buffers until this same operation is retried. */
@@ -122,5 +124,6 @@ int ssx3_native_audio_actor_render(struct ssx3_audio_channel_actor *,float *cons
 void ssx3_native_audio_actor_abandon_stopped(struct ssx3_audio_channel_actor *);
 /* Caller stops and joins the actual mixer before closing. An outstanding
  * segment, file callback or deferred event leaves the owner retryable. */
+int ssx3_native_music_voice_close_continue(struct ssx3_native_music_voice **,struct ssx3_native_file_result *,struct ssx3_native_strm_retirement *);
 int ssx3_native_music_voice_close(struct ssx3_native_music_voice **,struct ssx3_native_file_result *);
 #endif

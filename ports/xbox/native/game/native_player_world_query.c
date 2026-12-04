@@ -1,5 +1,7 @@
 #include "native_player_world_query.h"
 #include "native_world_patch_contact.h"
+#include "native_world_actor_contact.h"
+#include "native_grid_collision_actor.h"
 #include "native_renderer_grid_cache.h"
 #include "native_grid_object.h"
 #include "native_renderer_numeric.h"
@@ -18,6 +20,14 @@ int ssx3_player_world_query_initialize(struct ssx3_player_world_query *q,
  int e=ssx3_player_collision_bounds(body,&q->bounds);if(e)return e;
  __m128 sum=_mm_add_ps(_mm_loadu_ps(q->bounds.minimum),_mm_loadu_ps(q->bounds.maximum));
  _mm_storeu_ps(q->center,_mm_mul_ps(sum,_mm_set1_ps(0.5f)));return 0;
+}
+int ssx3_player_world_actor_query_initialize(struct ssx3_player_world_query *q,struct ssx3_grid_collision_actor *actor,
+ struct ssx3_world_surface_cache *surfaces,const float zero[4])
+{
+ if(!q||!actor||!surfaces||!zero)return EINVAL;memset(q,0,sizeof *q);
+ q->collision_actor=actor;q->surfaces=surfaces;q->zero=zero;q->zero_direction=zero;q->capacity=64;q->object_filter=2;
+ int e=ssx3_world_actor_bounds(actor,&q->bounds);if(e)return e;
+ memcpy(q->center,actor->center,sizeof q->center);return 0;
 }
 /* 1F6FC0 copies the actual sphere tree, then 1F39C0 projects every sphere
  * into the object part's space and applies the reciprocal object scale. */
@@ -57,7 +67,7 @@ static int contents(struct ssx3_player_world_query *q,const struct ssx3_scene_sp
 {
  if(q->object_filter!=1)for(struct ssx3_scene_spatial_item *p=node->items[1];p;p=p->next){
   struct ssx3_renderer_grid_patch *patch=(void *)((char *)p-offsetof(struct ssx3_renderer_grid_patch,spatial));
-  int e=q->placement?ssx3_world_patch_placement_collect_hint(q->surfaces,patch,q->placement,&q->bounds,q->zero,q->records,64,&q->count,q->placement_hint):ssx3_world_patch_collect(q->surfaces,patch,q->body,&q->bounds,q->zero,q->records,64,&q->count);if(e)return e;
+  int e=q->collision_actor?ssx3_world_patch_actor_collect(q->surfaces,patch,q->collision_actor,&q->bounds,q->zero,q->records,q->capacity,&q->count,q->placement_hint):q->placement?ssx3_world_patch_placement_collect_hint(q->surfaces,patch,q->placement,&q->bounds,q->zero,q->records,64,&q->count,q->placement_hint):ssx3_world_patch_collect(q->surfaces,patch,q->body,&q->bounds,q->zero,q->records,64,&q->count);if(e)return e;
  }
  for(struct ssx3_scene_spatial_item *p=node->items[0];p;p=p->next){
   struct ssx3_grid_object *object=(void *)((char *)p-offsetof(struct ssx3_grid_object,spatial));

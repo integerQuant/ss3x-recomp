@@ -11,6 +11,7 @@
 #include "native_renderer_owner.h"
 #include "native_game_music.h"
 #include "native_sound_process.h"
+#include "native_sound_cancel_outcome.h"
 #include "native_renderer_source.h"
 #include <errno.h>
 #include <stddef.h>
@@ -169,8 +170,12 @@ struct ssx3_native_game_state_result ssx3_native_first_state_unload(struct ssx3_
  if(s->unload_phase==5){p->published_frontend=NULL;p->published_next_frontend=NULL;s->unload_phase=6;}
  if(s->unload_phase==6){
   if(!p->audio||!p->audio->owner){result.native_error=EINVAL;return result;}
-  result.native_error=ssx3_native_sound_context_first_state_stop(p->audio->owner);
-  if(result.native_error)return result;s->unload_phase=7;
+  struct ssx3_sound_cancel_outcome child={0};
+  int error=ssx3_native_sound_context_first_state_stop_continue(p->audio->owner,&child);
+  if(child.operation_error&&!s->unload_error)s->unload_error=child.operation_error;
+  if(child.cleanup_error&&!s->unload_error)s->unload_error=child.cleanup_error;
+  if(!child.completed){result.native_error=error?error:EBUSY;return result;}
+  s->unload_phase=7;
  }
- return result;
+ result.native_error=s->unload_error;result.stopped=s->unload_phase==7;return result;
 }

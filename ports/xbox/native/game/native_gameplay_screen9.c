@@ -1,5 +1,9 @@
 #include "native_gameplay_finishov.h"
 #include "native_gameplay_screen9.h"
+#include "native_process_callbacks.h"
+#include "native_gameplay_replay_ui.h"
+#include "native_gameplay_replay_save.h"
+#include "native_replay_timeline.h"
 #include "native_gameplay_state_transition.h"
 #include "native_hud_notice.h"
 #include "native_game_configuration.h"
@@ -58,20 +62,21 @@ struct screen9 {
  struct ssx3_native_gameplay_state *game;
  struct ssx3_ui_screen *main_screen;
  unsigned char viewport_resume,hud_inhibited;
- unsigned kind,continue_stage,result10_activation_stage,result10_command,result10_stop_done;int result10_activation_error,result10_stop_error;
+ unsigned kind,continue_stage,result10_activation_stage,result10_command,result10_stop_done,result10_replay_stage,result10_stop_pending,result10_stop_retained,result10_begin_retained,result10_begin_pending;int result10_activation_error,result10_stop_error;
  struct ssx3_ui_menu *pending_menu;
  struct ssx3_ui_object *pending_item,*pending_selected;
  unsigned pending_action,pending_index,pending_window;
  struct ssx3_sound_mode_start mode_start;
  struct ssx3_native_sound_context *mode_sound;
+ struct ssx3_sound_cancel_outcome retirement;unsigned retiring;
 };
-struct mode_start20 {struct screen9 *screen;int abort,complete,error;};
+struct mode_start20 {struct screen9 *screen;int abort,complete,error;struct ssx3_sound_cancel_outcome outcome;};
 static void mode_start_source20(void *v)
 {
  struct mode_start20 *c=v;struct screen9 *s=c->screen;
  if(!s->mode_sound){c->error=ENODATA;return;}
- c->error=c->abort?ssx3_sound_mode_start_abort(s->mode_sound,&s->mode_start,&c->complete):
-  ssx3_sound_mode_start(s->mode_sound,&s->mode_start,&c->complete);
+ if(c->abort){c->error=ssx3_sound_mode_start_abort_continue(s->mode_sound,&s->mode_start,&c->outcome);c->complete=c->outcome.completed;}
+ else c->error=ssx3_sound_mode_start(s->mode_sound,&s->mode_start,&c->complete);
 }
 static int mode_start20(struct screen9 *s,int abort,int *error)
 {
@@ -80,7 +85,7 @@ static int mode_start20(struct screen9 *s,int abort,int *error)
  if(s->mode_sound&&s->mode_sound!=audio->owner){*error=EBUSY;return 0;}
  s->mode_sound=audio->owner;struct mode_start20 call={.screen=s,.abort=abort};
  if(!ssx3_renderer_source_call(audio->source_renderer,mode_start_source20,&call,error))return 0;
- if(call.complete||!s->mode_start.stage)s->mode_sound=NULL;
+ if(call.complete)s->mode_sound=NULL;
  if(call.error||!call.complete){*error=call.error?call.error:EBUSY;return 0;}return 1;
 }
 static int close_screens9(struct ssx3_ui_context *base,int *error);
@@ -90,9 +95,9 @@ static int destroy_screen9(struct ssx3_ui_context_owner *owner,struct ssx3_ui_co
  if(&s->base!=base)return 0;
  if(s->mode_sound){int error=0;if(!mode_start20(s,1,&error))return 0;}
  if(s->viewport_resume||s->hud_inhibited){int error=0;if(!close_screens9(base,&error))return 0;}
- if(s->game->state_two.hud_child==base)s->game->state_two.hud_child=NULL;
  ssx3_ui_context_close(base);
- if(ssx3_native_gameplay_viewport_release_child(s->game))return 0;
+ int error=ssx3_native_gameplay_viewport_release_child(s->game);if(error){if(!s->retirement.cleanup_error)s->retirement.cleanup_error=error;return 0;}
+ if(s->game->state_two.hud_child==base)s->game->state_two.hud_child=NULL;
  free(s);return 1;
 }
 /* C49B0 and C65C0: viewport reset and HUD event precede the actual
@@ -148,7 +153,7 @@ static int populate_header(struct screen9 *s,int *error)
  for(unsigned i=0;i<4;i++){e=ssx3_game_services_kind_access(services,kinds[i],&present);
   if(e||!present){*error=e?e:ENODATA;return 0;}}
  struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
- e=ssx3_game_services_player_state_borrow(services,&characters,&data);
+ e=ssx3_game_services_player_state_borrow_marshaled(services,&characters,&data);
  if(e||!characters||!data){*error=e?e:ENODATA;return 0;}
  struct ssx3_game_mode_process *mode=&p->game_mode;
  int32_t current,round_value,elapsed;uint8_t fa,fb;
@@ -193,7 +198,7 @@ static int populate_rows(struct screen9 *s,int *error)
 {
  struct ssx3_native_game_process_context *p=s->game->process;struct ssx3_game_mode_process *m=&p->game_mode;
  struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
- int e=ssx3_game_services_player_state_borrow(p->frontend->services,&characters,&data);if(e){*error=e;return 0;}
+ int e=ssx3_game_services_player_state_borrow_marshaled(p->frontend->services,&characters,&data);if(e){*error=e;return 0;}
  int32_t selected; e=ssx3_gameplay_ordering_first_selected(characters,data,&selected);
  if(e||selected<0||selected>=19||characters->active_selections[selected]>=6){*error=e?e:ERANGE;return 0;}
  int32_t current,round,elapsed;uint8_t a,b;e=ssx3_game_mode_hud_state(m,&current,&round,&a,&elapsed,&b);
@@ -237,7 +242,7 @@ static int career_speech9(struct ssx3_native_game_audio *audio,int *error)
 static int race_selected(struct screen9 *s,unsigned ordinal,int32_t *selected,int *error)
 {
  struct ssx3_character_process *c=NULL;struct ssx3_game_services_data *d=NULL;
- int e=ssx3_game_services_player_state_borrow(s->game->process->frontend->services,&c,&d);
+ int e=ssx3_game_services_player_state_borrow_marshaled(s->game->process->frontend->services,&c,&d);
  if(e){*error=e;return 0;}
  unsigned found=0;*selected=-1;
  for(unsigned i=0;i<6;i++){
@@ -257,7 +262,7 @@ static int populate_result10_rows(struct screen9 *s,int32_t current,int32_t limi
 {
  struct ssx3_native_game_process_context *p=s->game->process;struct ssx3_game_mode_process *m=&p->game_mode;
  struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
- int e=ssx3_game_services_player_state_borrow(p->frontend->services,&characters,&data);if(e){*error=e;return 0;}(void)data;
+ int e=ssx3_game_services_player_state_borrow_marshaled(p->frontend->services,&characters,&data);if(e){*error=e;return 0;}(void)data;
  int32_t selected[2];if(!race_selected(s,0,&selected[0],error)||!race_selected(s,1,&selected[1],error))return 0;
  if(selected[0]<0||selected[0]>=6||(m->selection.session==2&&(selected[1]<0||selected[1]>=6))||limit<0||limit>5){*error=ERANGE;return 0;}
  int status[2]={0,0};e=result10_status(m,selected[0],&status[0]);if(e){*error=e;return 0;}
@@ -324,7 +329,7 @@ static int race_name(struct screen9 *s,int32_t selected,const char **out,int *er
  if(selected<0||selected>=19){*error=ERANGE;return 0;}
  struct ssx3_character_process *c=NULL;struct ssx3_game_services_data *d=NULL;
  struct ssx3_game_services_owner *services=s->game->process->frontend->services;
- int e=ssx3_game_services_player_state_borrow(services,&c,&d);if(e){*error=e;return 0;}
+ int e=ssx3_game_services_player_state_borrow_marshaled(services,&c,&d);if(e){*error=e;return 0;}
  uint32_t index=c->active_selections[selected];if(index>=6){*error=ERANGE;return 0;}
  char *name=d->current_selections[index].name;
  if(!name[0]){
@@ -345,7 +350,7 @@ static int populate_race(struct screen9 *s,int *error)
  const unsigned kinds[4]={1,2,0,8};int present=0,e;
  for(unsigned i=0;i<4;i++){e=ssx3_game_services_kind_access(services,kinds[i],&present);if(e||!present){*error=e?e:ENODATA;return 0;}}
  struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
- e=ssx3_game_services_player_state_borrow(services,&characters,&data);if(e){*error=e;return 0;}
+ e=ssx3_game_services_player_state_borrow_marshaled(services,&characters,&data);if(e){*error=e;return 0;}
  struct ssx3_game_mode_process *mode=&p->game_mode;
  int32_t current,round,elapsed;uint8_t a,b;e=ssx3_game_mode_hud_state(mode,&current,&round,&a,&elapsed,&b);
  if(e){*error=e;return 0;}
@@ -446,7 +451,7 @@ static int populate_rival(struct screen9 *s,int *error)
  const unsigned kinds[4]={1,0,2,13};int present=0,e;
  for(unsigned i=0;i<4;i++){e=ssx3_game_services_kind_access(services,kinds[i],&present);if(e){*error=e;return 0;}}
  struct ssx3_character_process *c=NULL;struct ssx3_game_services_data *d=NULL;
- e=ssx3_game_services_player_state_borrow(services,&c,&d);if(e||!c||!d){*error=e?e:ENODATA;return 0;}
+ e=ssx3_game_services_player_state_borrow_marshaled(services,&c,&d);if(e||!c||!d){*error=e?e:ENODATA;return 0;}
  struct ssx3_game_mode_process *m=&p->game_mode;int event=m->selection.event;
  int32_t selected=-1;e=ssx3_gameplay_ordering_first_selected(c,d,&selected);
  if(e||selected<0||selected>=19||c->active_selections[selected]>=6){*error=e?e:ERANGE;return 0;}
@@ -659,7 +664,7 @@ static int menu_notify9(struct ssx3_ui_context *base,struct ssx3_ui_object *item
 static int defer_menu20(struct ssx3_ui_context *base,struct ssx3_ui_menu *menu,struct ssx3_ui_object *item,unsigned action,int *error)
 {
  struct screen9 *s=(void *)base;
- if(s->kind!=20||action!=0||s->continue_stage!=2||!s->mode_sound||!s->mode_start.stage||s->mode_start.error||
+ if(s->kind!=20||action!=0||s->continue_stage!=2||!s->mode_sound||!s->mode_start.pending||s->mode_start.error||s->mode_start.cleanup_error||
     base->input_pending||s->pending_menu||!menu||!menu->selected||!item)return 0;
  s->pending_menu=menu;s->pending_item=item;s->pending_selected=menu->selected;s->pending_action=action;
  s->pending_index=menu->selected_index;s->pending_window=menu->window_start;base->input_pending=1;*error=0;return 1;
@@ -674,7 +679,7 @@ static int resume_menu20(struct ssx3_ui_context *base,int *complete,int *error)
  for(unsigned n=s->pending_index-s->pending_window;n&&item;n--)item=item->next;
  if(item!=s->pending_item){*error=EBUSY;return 0;}
  if(!ssx3_ui_menu_action(s->pending_menu,s->pending_action,error)){
-  if(*error==EBUSY&&s->continue_stage==2&&s->mode_sound&&s->mode_start.stage&&!s->mode_start.error){*error=0;return 1;}
+  if(*error==EBUSY&&s->continue_stage==2&&s->mode_sound&&s->mode_start.pending&&!s->mode_start.error&&!s->mode_start.cleanup_error){*error=0;return 1;}
   return 0;
  }
  s->pending_menu=NULL;s->pending_item=s->pending_selected=NULL;*complete=1;return 1;
@@ -744,10 +749,10 @@ static int deactivate_operation9(struct ssx3_ui_context *base,int requested,int 
  if(s->mode_sound&&s->mode_sound!=audio->owner){*error=EBUSY;return 0;}
  s->mode_sound=audio->owner;struct mode_start20 call={.screen=s};
  if(!ssx3_renderer_source_call(audio->source_renderer,mode_start_source20,&call,error))return 0;
- if(call.complete||!s->mode_start.stage)s->mode_sound=NULL;
- if(call.error){if(call.error==EBUSY&&s->mode_start.stage&&!s->mode_start.error)return 1;
+ if(call.complete)s->mode_sound=NULL;
+ if(call.error){if(call.error==EBUSY&&s->mode_start.pending&&!s->mode_start.error&&!s->mode_start.cleanup_error)return 1;
   *error=call.error;return 0;}
- if(!call.complete){if(s->mode_start.stage&&!s->mode_start.error)return 1;*error=EIO;return 0;}
+ if(!call.complete){if(s->mode_start.pending&&!s->mode_start.error&&!s->mode_start.cleanup_error)return 1;*error=EIO;return 0;}
  *complete=1;return 1;
 }
 static int close_screens9(struct ssx3_ui_context *base,int *error)
@@ -771,7 +776,7 @@ int ssx3_gameplay_controller_request(struct ssx3_native_gameplay_state *g,int fo
  struct ssx3_native_first_state_process *f=g->process->frontend;int present=0;
  e=ssx3_game_services_kind_access(f->services,1,&present);if(e)return e;if(!present)return ENODATA;
  struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
- e=ssx3_game_services_player_state_borrow(f->services,&characters,&data);if(e)return e;
+ e=ssx3_game_services_player_state_borrow_marshaled(f->services,&characters,&data);if(e)return e;
  int32_t count=g->players->human_count;if(count<0||count>2)return ERANGE;
  uint32_t mask=0;int32_t pressed=-1;
  if(g->replay->input_gate_601){
@@ -885,45 +890,46 @@ int ssx3_gameplay_screen9_register_context(struct ssx3_native_gameplay_state *g,
 {return register_preevent(g,9,created);}
 int ssx3_gameplay_screen9_register(struct ssx3_native_gameplay_state *g)
 {struct ssx3_ui_context *created=NULL;return ssx3_gameplay_screen9_register_context(g,&created);}
-int ssx3_gameplay_screen9_retire_context(struct ssx3_native_gameplay_state *g,struct ssx3_ui_context *target)
+static void screen9_retirement_join(struct screen9 *s,const struct ssx3_sound_cancel_outcome *child)
 {
- if(!g||!g->ui)return EINVAL;
- if(!target)return 0;
- for(struct ssx3_ui_context *c=g->ui->first_primary_context;c;c=c->next)
-  if(c==target){
-   if(c->ops!=&screen9_ops||((struct screen9 *)c)->game!=g)return EINVAL;
-   struct screen9 *s=(void *)c;int first=0;
-   if(s->mode_sound){
-    struct ssx3_native_game_audio *audio=s->game->process->frontend->audio;
-    if(!audio||!audio->source_renderer||audio->owner!=s->mode_sound)return ENODATA;
-    struct mode_start20 call={.screen=s,.abort=1};int error=0;
-    if(!ssx3_renderer_source_call(audio->source_renderer,mode_start_source20,&call,&error))return error?error:EIO;
-    if(!call.complete)return call.error?call.error:EBUSY;
-    s->mode_sound=NULL;first=call.error;
-   }
-   if(c->input_pending){
-    if(g->ui->pending_primary!=c)return first?first:EINVAL;
-    s->pending_menu=NULL;s->pending_item=s->pending_selected=NULL;c->input_pending=0;g->ui->pending_primary=NULL;
-   }
-   if(c->retirement_deactivate_pending){
-    if(g->ui->pending_primary!=c)return first?first:EINVAL;
-    c->retirement_deactivate_pending=0;g->ui->pending_primary=NULL;
-   }
-   if(s->viewport_resume||s->hud_inhibited){int error=0;if(!close_screens9(c,&error))return first?first:error?error:EBUSY;}
-   if(!ssx3_ui_context_retire(c))return first?first:EBUSY;
-   return first;
-  }
- return 0;
+ if(child->operation_error&&!s->retirement.operation_error)s->retirement.operation_error=child->operation_error;
+ if(child->cleanup_error&&!s->retirement.cleanup_error)s->retirement.cleanup_error=child->cleanup_error;
 }
+int ssx3_gameplay_screen9_retire_context_continue(struct ssx3_native_gameplay_state *g,struct ssx3_ui_context *c,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!g||!g->ui)return EINVAL;
+ if(!c){out->completed=1;return 0;}if(c->ops!=&screen9_ops||((struct screen9 *)c)->game!=g)return EINVAL;
+ struct screen9 *s=(void *)c;
+ if(!s->retiring){s->retiring=1;s->retirement.operation_error=s->result10_stop_error?s->result10_stop_error:s->result10_activation_error;}
+ *out=s->retirement;
+ if(s->result10_stop_retained){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_native_replay_stop_abort_continue(g->replay,g,s,&child);
+  screen9_retirement_join(s,&child);*out=s->retirement;if(!child.completed)return e?e:EBUSY;s->result10_stop_pending=s->result10_stop_retained=0;}
+ if(s->result10_begin_retained){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_native_replay_timeline_begin_abort_continue(g->replay,g,s,&child);
+  screen9_retirement_join(s,&child);*out=s->retirement;if(!child.completed)return e?e:EBUSY;s->result10_begin_retained=s->result10_begin_pending=0;}
+ s->result10_replay_stage=0;
+ if(s->mode_sound){struct ssx3_native_game_audio *audio=g->process->frontend->audio;if(!audio||!audio->source_renderer||audio->owner!=s->mode_sound)return ENODATA;
+  struct mode_start20 call={.screen=s,.abort=1};int error=0;
+  if(!ssx3_renderer_source_call(audio->source_renderer,mode_start_source20,&call,&error))return error?error:EIO;
+  screen9_retirement_join(s,&call.outcome);*out=s->retirement;if(!call.complete){out->pending=call.outcome.pending&&!out->operation_error&&!out->cleanup_error;return call.error?call.error:EBUSY;}s->mode_sound=NULL;}
+ if(c->input_pending){if(g->ui->pending_primary!=c)return EINVAL;s->pending_menu=NULL;s->pending_item=s->pending_selected=NULL;c->input_pending=0;g->ui->pending_primary=NULL;}
+ if(c->retirement_deactivate_pending){if(g->ui->pending_primary!=c)return EINVAL;c->retirement_deactivate_pending=0;g->ui->pending_primary=NULL;}
+ if(s->viewport_resume||s->hud_inhibited){int error=0;if(!close_screens9(c,&error)){if(error&&!s->retirement.cleanup_error)s->retirement.cleanup_error=error;*out=s->retirement;return error?error:EBUSY;}}
+ struct ssx3_sound_cancel_outcome result=s->retirement;
+ if(!ssx3_ui_context_retire(c)){*out=s->retirement;return out->cleanup_error?out->cleanup_error:EBUSY;}
+ *out=result;out->completed=1;return out->cleanup_error;
+}
+int ssx3_gameplay_screen9_retire_context(struct ssx3_native_gameplay_state *g,struct ssx3_ui_context *target)
+{struct ssx3_sound_cancel_outcome out={0};int e=ssx3_gameplay_screen9_retire_context_continue(g,target,&out);return out.operation_error?out.operation_error:e;}
 int ssx3_gameplay_screen9_close_all(struct ssx3_native_gameplay_state *g)
 {
  if(!g||!g->ui)return EINVAL;
  /* Other primary contexts may have their own lifecycle and cannot be freed
   * by this owner. Admit the entire list before removing any of its members. */
  for(struct ssx3_ui_context *c=g->ui->first_primary_context;c;c=c->next)
-  if(c->ops!=&screen9_ops&&!ssx3_gameplay_finishov_is_context(c)&&!ssx3_gameplay_challenge_ui_is_context(c)&&!ssx3_gameplay_message_center_is_context(c)&&!ssx3_gameplay_choice_is_context(c)&&!ssx3_gameplay_audio_menu_is_context(c)&&!ssx3_gameplay_pause_options_is_context(c)&&!ssx3_gameplay_profile_owns_context(g,c)&&
+  if(c->ops!=&screen9_ops&&!ssx3_gameplay_finishov_is_context(c)&&!ssx3_gameplay_challenge_ui_is_context(c)&&!ssx3_gameplay_message_center_is_context(c)&&!ssx3_gameplay_choice_is_context(c)&&!ssx3_gameplay_audio_menu_is_context(c)&&!ssx3_gameplay_pause_options_is_context(c)&&!ssx3_gameplay_profile_owns_context(g,c)&&!ssx3_gameplay_replay_ui_is_context(c)&&!ssx3_gameplay_replay_save_owns_context(g,c)&&
      !(c->parent&&ssx3_gameplay_message_center_is_context(c->parent)))return EBUSY;
  if(g->pause_profile){int e=ssx3_gameplay_profile_abort(g);if(e)return e;}
+ int replay_error=ssx3_gameplay_replay_ui_abort(g);if(replay_error)return replay_error;
  int message_error=ssx3_gameplay_message_center_retire(g);if(message_error)return message_error;
  while(g->ui->first_primary_context){
   struct ssx3_ui_context *c=g->ui->first_primary_context;
@@ -939,10 +945,100 @@ int ssx3_gameplay_screen9_close_all(struct ssx3_native_gameplay_state *g)
 /* CBE60 -> C6460/C6220; caller invokes exactly once per actual game frame,
  * after real UI operations. The state-1 path advances only to 2; state-2
  * executes EF870 and the real current state's +0C write on a later call. */
+static struct screen9 *result_replay_pending(struct ssx3_native_gameplay_state *g)
+{
+ if(!g||!g->ui)return NULL;
+ for(struct ssx3_ui_context *c=g->ui->first_primary_context;c;c=c->next)
+  if(c->ops==&screen9_ops&&((struct screen9 *)c)->kind==10&&((struct screen9 *)c)->result10_replay_stage)return (void *)c;
+ return NULL;
+}
+int ssx3_gameplay_hud_ready_pending(struct ssx3_native_gameplay_state *g)
+{
+ if(!g||!g->ui||!g->replay)return 0;
+ if(g->hud_stop.pending&&!g->hud_stop.error)return 1;
+ for(struct ssx3_ui_context *c=g->ui->first_primary_context;c;c=c->next){
+  if(c->ops!=&screen9_ops)continue;struct screen9 *s=(void *)c;if(s->kind!=10||s->result10_stop_error)continue;
+  if(s->result10_stop_pending)return 1;
+  if(s->result10_begin_pending)return 1;
+ }
+ return 0;
+}
+static int screen9_replay_stop(struct screen9 *s,int *consumed)
+{
+ struct ssx3_native_replay_stop_outcome result={0};int e=ssx3_native_replay_stop_continue(s->game->replay,s->game,s,&result);
+ *consumed=result.consumed;s->result10_stop_pending=result.pending;s->result10_stop_retained=result.retained;
+ return e?e:(!result.consumed?(result.pending?EBUSY:EIO):0);
+}
+static int result_replay_start(struct screen9 *s)
+{
+ struct ssx3_native_gameplay_state *g=s->game;int e=0;
+ if(s->result10_stop_error)return s->result10_stop_error;
+ if(!s->result10_replay_stage){g->process->hud.screen_selection=0;s->result10_replay_stage=1;}
+ if(s->result10_replay_stage==1){int consumed=0;e=screen9_replay_stop(s,&consumed);
+  if(consumed)s->result10_replay_stage=2;if(e||!consumed)goto failed;}
+ if(s->result10_replay_stage==2){struct ssx3_ui_context *created=NULL;
+  e=ssx3_gameplay_replay_ui_register(g,&created);if(e){s->result10_stop_error=e;goto failed;}
+  if(!created||!created->registered){e=EIO;goto failed;}s->result10_replay_stage=3;}
+ if(s->result10_replay_stage==3){e=ssx3_native_replay_timeline_begin_owned(g->replay,g,s,NULL,0,0,7);
+  s->result10_begin_retained=ssx3_native_replay_timeline_begin_retained(g->replay,g,s);
+  s->result10_begin_pending=ssx3_native_replay_timeline_begin_pending(g->replay,g,s);if(e)goto failed;
+  s->result10_replay_stage=0;s->result10_command=0;s->result10_stop_done=0;return 0;}
+ return EINVAL;
+failed:
+ if(!e)e=EBUSY;
+ if((s->result10_replay_stage==1&&!s->result10_stop_pending)||
+    (s->result10_replay_stage==3&&!s->result10_begin_pending)||
+    (s->result10_replay_stage!=1&&s->result10_replay_stage!=3))s->result10_stop_error=e;
+ return e;
+}
+static int hud_final_stop(struct ssx3_native_gameplay_state *g)
+{
+ if(g->hud_stop.error)return g->hud_stop.error;
+ if(g->hud_stop.stage==1){struct ssx3_native_replay_stop_outcome result={0};
+  int e=ssx3_native_replay_stop_continue(g->replay,g,&g->hud_stop,&result);
+  g->hud_stop.pending=result.pending;g->hud_stop.retained=result.retained;
+  if(result.consumed)g->hud_stop.stage=2;
+  if(e){g->hud_stop.error=e;return e;}if(!result.consumed){if(result.pending)return EBUSY;return g->hud_stop.error=EIO;}
+ }
+ if(g->hud_stop.stage==2){int e=ssx3_gameplay_state_signal_current_ready(g);if(e)return g->hud_stop.error=e;g->hud_stop.stage=0;}
+ return 0;
+}
+int ssx3_gameplay_hud_ready_abort_continue(struct ssx3_native_gameplay_state *g,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!g||!g->process||!g->process->callbacks)return EINVAL;
+ if(!ssx3_process_callbacks_is_actor(g->process->callbacks))return EPERM;
+ if(!g->ui||!g->replay){
+  int owned=g->hud_stop.stage||g->hud_stop.pending||g->hud_stop.retained||g->hud_stop.aborting;
+  if(g->state_two.hud_child&&g->state_two.hud_child->ops==&screen9_ops){struct screen9 *s=(void *)g->state_two.hud_child;
+   if(s->result10_stop_retained||s->result10_begin_retained)owned=1;}
+  if(g->ui)for(struct ssx3_ui_context *c=g->ui->first_primary_context;c;c=c->next)if(c->ops==&screen9_ops){
+   struct screen9 *s=(void *)c;if(s->result10_stop_retained||s->result10_begin_retained){owned=1;break;}}
+  if(owned)return ENODATA;out->completed=1;return 0;
+ }
+ if(!g->hud_stop.aborting){g->hud_stop.aborting=1;g->hud_stop.retirement.operation_error=g->hud_stop.error;}
+ if(g->hud_stop.retained){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_native_replay_stop_abort_continue(g->replay,g,&g->hud_stop,&child);
+  if(child.operation_error&&!g->hud_stop.retirement.operation_error)g->hud_stop.retirement.operation_error=child.operation_error;
+  if(child.cleanup_error&&!g->hud_stop.retirement.cleanup_error)g->hud_stop.retirement.cleanup_error=child.cleanup_error;
+  if(!child.completed){*out=g->hud_stop.retirement;return e?e:EBUSY;}g->hud_stop.retained=g->hud_stop.pending=0;}
+ for(struct ssx3_ui_context *c=g->ui->first_primary_context;c;c=c->next){
+  if(c->ops!=&screen9_ops)continue;struct screen9 *s=(void *)c;if(s->kind!=10)continue;
+  if(s->result10_stop_retained){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_native_replay_stop_abort_continue(g->replay,g,s,&child);
+   screen9_retirement_join(s,&child);if(child.operation_error&&!g->hud_stop.retirement.operation_error)g->hud_stop.retirement.operation_error=child.operation_error;
+   if(child.cleanup_error&&!g->hud_stop.retirement.cleanup_error)g->hud_stop.retirement.cleanup_error=child.cleanup_error;
+   if(!child.completed){*out=g->hud_stop.retirement;return e?e:EBUSY;}s->result10_stop_pending=s->result10_stop_retained=0;}
+  if(s->result10_begin_retained){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_native_replay_timeline_begin_abort_continue(g->replay,g,s,&child);
+   screen9_retirement_join(s,&child);if(child.operation_error&&!g->hud_stop.retirement.operation_error)g->hud_stop.retirement.operation_error=child.operation_error;
+   if(child.cleanup_error&&!g->hud_stop.retirement.cleanup_error)g->hud_stop.retirement.cleanup_error=child.cleanup_error;
+   if(!child.completed){*out=g->hud_stop.retirement;return e?e:EBUSY;}s->result10_begin_retained=s->result10_begin_pending=0;s->result10_replay_stage=0;}
+ }
+ *out=g->hud_stop.retirement;out->completed=1;memset(&g->hud_stop,0,sizeof g->hud_stop);return out->cleanup_error;
+}
 int ssx3_gameplay_hud_ready_tick(struct ssx3_native_gameplay_state *g)
 {
  if(!g||!g->process||!g->ui||!g->replay)return EINVAL;
+ if(g->hud_stop.aborting)return EBUSY;if(g->hud_stop.stage)return hud_final_stop(g);
  struct ssx3_hud_notice_process *p=&g->process->hud;
+ struct screen9 *replay_pending=result_replay_pending(g);if(replay_pending)return result_replay_start(replay_pending);
  if(g->ui->pending_primary&&g->ui->pending_primary->input_pending)return 0;
  if(p->screen_selection==4){int e=ssx3_gameplay_state_request_deferred(g,14,2);if(!e)p->screen_selection=0;return e;}
  if(p->screen_selection==3){
@@ -955,10 +1051,12 @@ int ssx3_gameplay_hud_ready_tick(struct ssx3_native_gameplay_state *g)
  while(head&&!(head->state_flags&0x20u))head=head->next;
  if((!head||head->ops!=&screen9_ops)&&!(p->screen_selection==2&&!head&&g->process->game_mode.selection.category==4))return ENOTSUP;
  if(p->screen_selection==1&&head&&((struct screen9 *)head)->kind==10){
-  struct screen9 *s=(struct screen9 *)head;if(s->result10_command!=1&&s->result10_command!=2)return ENOTSUP;
+  struct screen9 *s=(struct screen9 *)head;if(s->result10_command==6)return result_replay_start(s);
+  if(s->result10_command!=1&&s->result10_command!=2)return ENOTSUP;
   int e=0;if(s->result10_stop_error)return s->result10_stop_error;
-  if(!s->result10_stop_done){int consumed=0;e=ssx3_native_replay_stop(g->replay,g,&consumed);if(!consumed)return e?e:EBUSY;
-   s->result10_stop_done=1;if(e){s->result10_stop_error=e;return e;}}
+  if(!s->result10_stop_done){int consumed=0;e=screen9_replay_stop(s,&consumed);
+   if(consumed)s->result10_stop_done=1;if(e){if(!s->result10_stop_pending)s->result10_stop_error=e;return e;}
+   if(!consumed){s->result10_stop_error=EIO;return EIO;}}
   if(s->result10_command==2){p->screen_selection=4;return 0;}
   int done=0;e=ssx3_gameplay_state_request_thirteen_immediate(g,&done);
   if((e==EBUSY||e==EAGAIN)&&((g->state_thirteen.stage&&!g->state_thirteen.error)||(g->state_fourteen.select_stage&&!g->state_fourteen.error)))e=0;
@@ -968,11 +1066,8 @@ int ssx3_gameplay_hud_ready_tick(struct ssx3_native_gameplay_state *g)
   p->screen_selection=2; /* actual kind9 dispatch, C6282 */
   return 0;
  }
- p->screen_selection=0; /* C64A7, before EF870 */
- int consumed=0,error=ssx3_native_replay_stop(g->replay,g,&consumed);
- if(!consumed)return error?error:EBUSY;
- int ready_error=ssx3_gameplay_state_signal_current_ready(g);
- return error?error:ready_error;
+ p->screen_selection=0;
+ g->hud_stop.stage=1;return hud_final_stop(g);
 }
 
 int ssx3_gameplay_hud_transition_tick(struct ssx3_native_gameplay_state *g)

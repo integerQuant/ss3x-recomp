@@ -60,6 +60,6 @@ int ssx3_player_manager_prepare_computer_values(struct ssx3_player_manager *m,st
  int32_t type=mode->map_catalog.course_peak[course];int32_t level=type==2?7:type==1?4:1;
  if(p->selection_index<0||p->selection_index>=6)return ERANGE;
  struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
- e=ssx3_game_services_player_state_borrow(services,&characters,&data);if(e)return e;
+ e=ssx3_game_services_player_state_borrow_marshaled(services,&characters,&data);if(e)return e;
  return ssx3_player_manager_set_computer_values(characters,data,(unsigned)p->selection_index,level);
 }

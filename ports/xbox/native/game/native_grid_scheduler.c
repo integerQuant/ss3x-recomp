@@ -29,7 +29,8 @@ int ssx3_grid_scheduler_request(struct ssx3_grid_scheduler *s,size_t group,float
  if(!s||!s->world||group>=s->descriptor->group_count)return EINVAL;
  struct ssx3_grid_group_state *g=&s->groups[group];
  g->last_request=tick;g->pinned=0;g->priority=priority;
- if(g->state==0)g->state=1;else if(g->state==4)g->state=3;
+ if(g->state==0)g->state=1;
+ else if(g->state==4){if(s->world->groups[group].retiring)g->reload_requested=1;else g->state=3;}
  return 0;
 }
 int ssx3_grid_scheduler_pin(struct ssx3_grid_scheduler *s,size_t group,int pinned)
@@ -44,6 +45,8 @@ int ssx3_grid_scheduler_unpin(struct ssx3_grid_scheduler *s,size_t group,int32_t
 int ssx3_grid_scheduler_tick(struct ssx3_grid_scheduler *s,int32_t tick)
 {
  if(!s||!s->world||!s->descriptor||!s->world->world||!s->world->world->renderer)return EINVAL;
+ if(s->world->operation_error)return s->world->operation_error;
+ if(s->world->consumed_retirement_error)return s->world->consumed_retirement_error;
  size_t selected=SIZE_MAX;float best=-1.0f;
  for(size_t i=0;i<s->descriptor->group_count;i++){
   struct ssx3_grid_group_state *g=&s->groups[i];if(!g->state)continue;
@@ -53,7 +56,8 @@ int ssx3_grid_scheduler_tick(struct ssx3_grid_scheduler *s,int32_t tick)
    else if(ssx3_native_original_compare_f32(g->priority,best)==SSX3_NUM_GREATER){best=g->priority;selected=i;}
   }else if(g->state==3&&expired){g->state=4;g->retire_frame=s->world->world->renderer->frame_number;}
   else if(g->state==4&&subtract32(s->world->world->renderer->frame_number,g->retire_frame)>4){
-   if(!ssx3_grid_world_retire_group(s->world,i))return s->world->source_error?s->world->source_error:EBUSY;g->state=0;
+   int completed=0,error=ssx3_grid_world_retire_group_continue(s->world,i,&completed);if(error)return error;
+   if(!completed)continue;g->state=g->reload_requested&&!expired?1:0;g->reload_requested=0;
   }
  }
  if(selected!=SIZE_MAX&&!s->world->stream_request){
@@ -69,6 +73,8 @@ int ssx3_grid_scheduler_tick(struct ssx3_grid_scheduler *s,int32_t tick)
 int ssx3_grid_scheduler_refresh(struct ssx3_grid_scheduler *s,int32_t tick)
 {
  if(!s||!s->world||!s->descriptor||s->world->closing)return EINVAL;
+ if(s->world->operation_error)return s->world->operation_error;
+ if(s->world->consumed_retirement_error)return s->world->consumed_retirement_error;
  if(s->descriptor->group_count&&!s->groups)return ENODATA;
  for(size_t i=0;i<s->descriptor->group_count;i++){
   struct ssx3_grid_group_state *g=&s->groups[i];if(!g->state)continue;
@@ -76,8 +82,9 @@ int ssx3_grid_scheduler_refresh(struct ssx3_grid_scheduler *s,int32_t tick)
   if(g->state==1){if(expired)g->state=0;}
   else if(g->state==4||(g->state==3&&expired)){
    g->state=4;
-   if(!ssx3_grid_world_retire_group(s->world,i))return s->world->source_error?s->world->source_error:EBUSY;
-   g->state=0;
+   int completed=0,error=ssx3_grid_world_retire_group_continue(s->world,i,&completed);if(error)return error;
+   if(!completed)continue;
+   g->state=g->reload_requested&&(!expired||g->pinned)?1:0;g->reload_requested=0;
   }
  }
  return 0;
@@ -87,6 +94,8 @@ int ssx3_grid_scheduler_refresh(struct ssx3_grid_scheduler *s,int32_t tick)
 int ssx3_grid_scheduler_pump(struct ssx3_grid_scheduler *s)
 {
  if(!s||!s->world)return EINVAL;
+ if(s->world->operation_error)return s->world->operation_error;
+ if(s->world->consumed_retirement_error)return s->world->consumed_retirement_error;
  if(!s->world->stream_request)return 0;
  size_t group=s->world->stream_group;
  int error=ssx3_grid_world_stream_pump(s->world);

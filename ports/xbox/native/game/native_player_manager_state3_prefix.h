@@ -7,4 +7,6 @@ struct ssx3_player_manager;
 int ssx3_player_manager_state3_prefix(struct ssx3_player_manager *,int *completed);
 /* Native fatal unwind retains already-published Source changes. */
 int ssx3_player_manager_state3_prefix_abort(struct ssx3_player_manager *);
+struct ssx3_sound_cancel_outcome;
+int ssx3_player_manager_state3_prefix_abort_continue(struct ssx3_player_manager *,struct ssx3_sound_cancel_outcome *);
 #endif

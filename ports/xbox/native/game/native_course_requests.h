@@ -1,6 +1,7 @@
 #ifndef SSX3_NATIVE_COURSE_REQUESTS_H
 #define SSX3_NATIVE_COURSE_REQUESTS_H
 #include <stdint.h>
+#include "native_sound_cancel_outcome.h"
 struct ssx3_native_gameplay_state;
 struct ssx3_player_effect_course;
 /* The DF9C0 course actor owns these descriptors and its 50-node DFE60 queue.
@@ -21,6 +22,7 @@ struct ssx3_course_requests {
  uint32_t sky_self_aliases,sky_previous_aliases;
  uint32_t stream_status;
  int32_t requested_sky; /* +1a8 */
+ struct ssx3_sound_cancel_outcome retirement;
 };
 /* DF9C0, after real descriptor-name binding. Requires zeroed owner. */
 int ssx3_course_requests_open(struct ssx3_course_requests *,struct ssx3_native_gameplay_state *,struct ssx3_player_effect_course *);
@@ -40,4 +42,7 @@ int ssx3_course_requests_close(struct ssx3_course_requests *);
  * specific construction lifetime; real release/transition continuations may
  * not be discarded. World still retires all loaded and in-flight resources. */
 int ssx3_course_requests_cancel_initial(struct ssx3_course_requests *);
+struct ssx3_sound_cancel_outcome;
+int ssx3_course_requests_cancel_selection_continue(struct ssx3_course_requests *,unsigned,int,int,struct ssx3_sound_cancel_outcome *);
+int ssx3_course_requests_cancel_pass_continue(struct ssx3_course_requests *,struct ssx3_sound_cancel_outcome *);
 #endif

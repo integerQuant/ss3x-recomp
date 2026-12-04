@@ -16,9 +16,9 @@ int ssx3_grid_basic_replay_write_prefix(const struct ssx3_grid_basic_actor *b,st
 {
  if(!b||!f||f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1)return EINVAL;
  const struct ssx3_grid_class4_actor *a=&b->base;
- if(!a->actor.bound||a->actor.kind!=SSX3_GRID_ACTOR_BASIC||a->actor.source_class!=1||!a->object||a->actor.object!=a->object)return EINVAL;
+ if(!a->actor.bound||a->actor.kind!=SSX3_GRID_ACTOR_BASIC||(a->actor.source_class<1||a->actor.source_class>3)||!a->object||a->actor.object!=a->object)return EINVAL;
  if(a->pending_controller||a->controller_error||a->update_failure)return EBUSY;
- unsigned char p[26]={0};word(p,1u|((uint32_t)a->actor.source_flags<<16));word(p+4,a->actor.source_id);
+ unsigned char p[26]={0};word(p,a->actor.source_class|((uint32_t)a->actor.source_flags<<16));word(p+4,a->actor.source_id);
  word(p+8,a->object->draw.lighting_subject.handle);word(p+12,a->object->draw.lighting_subject.flags);
  scalar(p+16,&a->countdown_1c);scalar(p+20,&a->actor.draw_blend);p[24]=a->source_suppress_draw;p[25]=a->attachments!=NULL;
  return ssx3_replay_frame_write(f,p,sizeof p);
@@ -32,6 +32,7 @@ int ssx3_grid_replay_write_attachments_header(const struct ssx3_grid_class4_atta
   case SSX3_GRID_CLASS4_CONTROLLER_TYPE2:type=2;break;
   case SSX3_GRID_CLASS4_CONTROLLER_FIXED:type=3;break;
   case SSX3_GRID_CLASS4_CONTROLLER_FOLLOW:type=4;break;
+  case SSX3_GRID_CLASS4_CONTROLLER_ROLLER:type=5;break;
   case SSX3_GRID_CLASS4_CONTROLLER_CUSTOM:type=6;break;
   case SSX3_GRID_CLASS4_CONTROLLER_SNAPSHOT:type=7;break;
   default:return ENOTSUP;
@@ -54,7 +55,7 @@ int ssx3_grid_basic_replay_write_suffix(const struct ssx3_grid_basic_actor *b,st
 {
  if(!b||!f||f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1)return EINVAL;
  const struct ssx3_grid_class4_actor *a=&b->base;const struct ssx3_grid_basic_motion *m=&b->motion;
- if(!a->actor.bound||a->actor.kind!=SSX3_GRID_ACTOR_BASIC||a->actor.source_class!=1)return EINVAL;
+ if(!a->actor.bound||a->actor.kind!=SSX3_GRID_ACTOR_BASIC||(a->actor.source_class<1||a->actor.source_class>3))return EINVAL;
  unsigned char p[41]={0};scalar(p,&a->position_28);scalar(p+4,&a->position_2c);scalar(p+8,&a->previous_30);scalar(p+12,&a->previous_34);
  p[16]=(uint8_t)a->changed;uint16_t mode;memcpy(&mode,&m->mode,2);p[21]=(uint8_t)mode;p[22]=(uint8_t)(mode>>8);p[23]=m->enabled;p[24]=m->finished;
  scalar(p+25,&m->delay);scalar(p+29,&m->step);scalar(p+33,&m->lower);scalar(p+37,&m->upper);
@@ -78,7 +79,7 @@ int ssx3_grid_basic_replay_read_prefix(struct ssx3_grid_basic_replay_prefix *out
  unsigned char p[26];int e=ssx3_replay_frame_read(f,p,sizeof p);if(e)return e;
  out->type=readword(p);out->id=readword(p+4);out->object=readword(p+8);out->flags=readword(p+12);
  readscalar(p+16,&out->countdown);readscalar(p+20,&out->blend);out->suppress=p[24];out->attached=p[25];
- if((out->type&0xffffu)!=1)return EINVAL;return 0;
+ if((out->type&0xffffu)<1||(out->type&0xffffu)>3)return EINVAL;return 0;
 }
 int ssx3_grid_basic_replay_read_suffix(struct ssx3_grid_basic_replay_suffix *out,struct ssx3_replay_frame *f)
 {

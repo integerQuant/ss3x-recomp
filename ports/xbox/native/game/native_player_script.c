@@ -42,6 +42,7 @@ int ssx3_player_script_construct_core(struct ssx3_player_script *o,struct ssx3_p
 {
  if(!o||!p||!world)return EINVAL;if(o->constructed)return EBUSY;
  o->constructed=1;o->player=p;o->world=world;
+ o->scope_retirement=(struct ssx3_runtime_cancel){0};o->close_retirement=(struct ssx3_runtime_cancel){0};
  memcpy(o->relative_matrix,world->identity_matrix,sizeof o->relative_matrix);
  memset(o->rotation,0,sizeof o->rotation);o->settings=NULL;o->aux_settings=NULL;
  o->handler.ops=&ssx3_player_script_handler_ops;o->handler.registry_slot=SIZE_MAX;
@@ -63,36 +64,60 @@ int ssx3_player_script_retire_admit(struct ssx3_player_script *o)
  if(o->handler.join_busy||(o->handler.scope&&o->handler.scope->dispatching))return EBUSY;
  o->retiring=1;o->module.removing=1;return 0;
 }
+int ssx3_player_script_retire_sound_continue(struct ssx3_player_script *o,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!o)return EINVAL;
+ if(!o->constructed||(!o->sound_launch.active&&!o->sound_launch.fault)){out->completed=1;return 0;}
+ if(!o->retiring)return EBUSY;
+ return ssx3_player_animation_sound_abort_continue(&o->sound_launch,out);
+}
+int ssx3_player_script_retire_scope_continue(struct ssx3_player_script *o,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!o)return EINVAL;
+ if(!o->constructed){out->completed=1;return 0;}
+ struct ssx3_runtime_cancel *c=&o->scope_retirement;ssx3_runtime_cancel_begin(c,0);
+ int e=ssx3_player_script_retire_admit(o);if(e)return ssx3_runtime_cancel_pending(c,out,e);
+ if(c->cursor==0){if(o->handler.scope){
+   if(!o->registry)return ssx3_runtime_cancel_pending(c,out,EINVAL);
+   struct ssx3_sound_cancel_outcome child={0};e=ssx3_native_script_observer_detach_continue(o->registry,&o->handler,&child);
+   ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);
+  }c->cursor=1;
+ }
+ if(o->handler.scope||o->handler.join_busy||o->module.active_groups||o->scope_entity||o->entry_stage||o->leave_active)return ssx3_runtime_cancel_pending(c,out,EBUSY);
+ return ssx3_runtime_cancel_complete(c,out);
+}
+int ssx3_player_script_close_continue(struct ssx3_player_script *o,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!o)return EINVAL;
+ if(!o->constructed){out->completed=1;return 0;}
+ struct ssx3_runtime_cancel *c=&o->close_retirement;ssx3_runtime_cancel_begin(c,0);
+ int e=ssx3_player_script_retire_admit(o);if(e)return ssx3_runtime_cancel_pending(c,out,e);
+ if(c->cursor==0){struct ssx3_sound_cancel_outcome child={0};e=ssx3_player_script_retire_scope_continue(o,&child);
+  ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);c->cursor=1;
+ }
+ if(c->cursor==1){struct ssx3_sound_cancel_outcome child={0};e=ssx3_player_script_retire_sound_continue(o,&child);
+  ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);c->cursor=2;
+ }
+ if(c->cursor==2){if(o->module.registry_slot!=SIZE_MAX){
+   if(!o->registry)return ssx3_runtime_cancel_pending(c,out,EINVAL);
+   struct ssx3_sound_cancel_outcome child={0};e=ssx3_native_script_observer_module_remove_continue(o->registry,o->module.registry_slot,&child);
+   ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);
+  }c->cursor=3;
+ }
+ e=ssx3_runtime_cancel_complete(c,out);memset(o,0,sizeof *o);return e;
+}
 int ssx3_player_script_retire_sound(struct ssx3_player_script *o,int *consumed)
 {
- if(!o||!consumed)return EINVAL;
- if(!o->constructed||(!o->sound_launch.active&&!o->sound_launch.fault)){*consumed=1;return 0;}
- if(!o->retiring)return EBUSY;
- return ssx3_player_animation_sound_abort(&o->sound_launch,consumed);
+ if(!consumed)return EINVAL;*consumed=0;struct ssx3_sound_cancel_outcome out={0};
+ int e=ssx3_player_script_retire_sound_continue(o,&out);*consumed=out.completed;return out.operation_error?out.operation_error:e;
 }
 int ssx3_player_script_retire_scope(struct ssx3_player_script *o,int *consumed)
 {
- if(!o||!consumed)return EINVAL;*consumed=0;
- int error=ssx3_player_script_retire_admit(o);if(error)return error;
- if(!o->constructed){*consumed=1;return 0;}
- if(o->handler.scope){
-  if(!o->registry)return EINVAL;
-  int native=0;
-  if(!ssx3_native_script_observer_detach(o->registry,&o->handler,&native))return native?native:EBUSY;
-  error=native;
- }
- if(o->handler.scope||o->handler.join_busy||o->module.active_groups||o->scope_entity)return error?error:EBUSY;
- *consumed=1;return error;
+ if(!consumed)return EINVAL;*consumed=0;struct ssx3_sound_cancel_outcome out={0};
+ int e=ssx3_player_script_retire_scope_continue(o,&out);*consumed=out.completed;return out.operation_error?out.operation_error:e;
 }
 int ssx3_player_script_close(struct ssx3_player_script *o,int *error)
 {
- if(!o||!error)return 0;*error=0;if(!o->constructed)return 1;
- if(!o->retiring){*error=ssx3_player_script_retire_admit(o);if(*error)return 0;}
- if(o->sound_launch.active||o->sound_launch.fault){*error=EBUSY;return 0;}
- if(o->module.registry_slot!=SIZE_MAX){
-  unsigned char removed=0;
-  if(!ssx3_native_script_observer_module_remove(o->registry,o->module.registry_slot,&removed,error))return 0;
-  if(!removed){*error=EBUSY;return 0;}
- }
- memset(o,0,sizeof *o);return 1;
+ if(!error)return 0;struct ssx3_sound_cancel_outcome out={0};int e=ssx3_player_script_close_continue(o,&out);
+ *error=out.operation_error?out.operation_error:e;return out.completed;
 }

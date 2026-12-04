@@ -58,6 +58,10 @@ typedef struct {
     uint16_t motors[SSX3_HOST_INPUT_MAX_MOTORS];
 } ssx3_host_input_rumble;
 typedef struct {
+    unsigned attempted, consumed, cleanup_attempted;
+    ssx3_host_input_code cleanup;
+} ssx3_host_input_retirement;
+typedef struct {
     uint32_t max_devices, initially_focused; /* Capacity 1..64, focus exactly 0/1. */
 } ssx3_host_input_config;
 typedef struct {
@@ -109,6 +113,7 @@ ssx3_host_input_code ssx3_host_input_open(ssx3_host_input *,
  * remain in force for reads, polling, capabilities and rumble. */
 ssx3_host_input_code ssx3_host_input_open_unarmed(ssx3_host_input *,
     const ssx3_host_input_selection *, uint64_t *token);
+ssx3_host_input_code ssx3_host_input_open_unarmed_retirement(ssx3_host_input *,const ssx3_host_input_selection *,uint64_t *,ssx3_host_input_retirement *);
 /* Poll snapshots once, validates and publishes atomically. Changes to controls,
    capabilities or a revoked focus/error epoch increment packet; unchanged
    samples retain it. Errors preserve all caller outputs and invalidate cached
@@ -124,6 +129,7 @@ ssx3_host_input_code ssx3_host_input_rumble_background_controller(
     ssx3_host_input *,uint64_t,const ssx3_host_input_rumble *);
 ssx3_host_input_code ssx3_host_input_poll(ssx3_host_input *, uint64_t,
     ssx3_host_input_report *);
+ssx3_host_input_code ssx3_host_input_poll_retirement(ssx3_host_input *,uint64_t,ssx3_host_input_report *,int,ssx3_host_input_retirement *);
 ssx3_host_input_code ssx3_host_input_read(ssx3_host_input *, uint64_t,
     ssx3_host_input_report *);
 ssx3_host_input_code ssx3_host_input_get_state(ssx3_host_input *, uint64_t,
@@ -135,6 +141,7 @@ ssx3_host_input_code ssx3_host_input_get_capabilities(ssx3_host_input *, uint64_
 ssx3_host_input_code ssx3_host_input_reset_motors(ssx3_host_input *, uint64_t);
 ssx3_host_input_code ssx3_host_input_set_rumble(ssx3_host_input *, uint64_t,
     const ssx3_host_input_rumble *);
+ssx3_host_input_code ssx3_host_input_rumble_retirement(ssx3_host_input *,uint64_t,const ssx3_host_input_rumble *,int,ssx3_host_input_retirement *);
 /* Focus loss revokes cached input before stopping/draining all opened devices.
    A failed drain cannot be bypassed by focus gain; retry loss first. Focus gain
    starts a new sample epoch and does not fabricate neutral/present input. */

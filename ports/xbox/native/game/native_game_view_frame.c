@@ -55,9 +55,15 @@ int ssx3_game_view_script_commit(struct ssx3_game_view *o)
  if(o->selected_controller!=3||!o->script||!o->script->active||!o->script->algorithms||!o->game->players)return ENOTSUP;
  if(!o->game->effect_settings||!o->game->effect_settings->constructed)return ENODATA;
  struct ssx3_game_view_algorithm_list *algorithms=o->script->algorithms;
- if(algorithms->count!=1)return ENOTSUP;
  struct ssx3_game_view_algorithm_sample sample;
  int error=ssx3_game_view_algorithms_pose(algorithms,o->game->world->render,&sample);if(error)return error;
+ if(sample.blended){
+  memcpy(o->chase.calculation.camera_position,sample.position,sizeof sample.position);
+  memcpy(o->chase.calculation.target_position,sample.target,sizeof sample.target);
+  error=ssx3_game_view_commit_raw_pose(&o->chase.pose,&o->chase.calculation,&o->chase.camera,o->game->world->render);if(error)return error;
+  memcpy(sample.position,o->chase.camera.position,sizeof sample.position);
+  memcpy(sample.orientation,o->chase.camera.orientation,sizeof sample.orientation);
+ }
  return commit_frame(o,algorithms,&sample);
 }
 int ssx3_game_view_update(struct ssx3_game_view *o)
@@ -95,7 +101,6 @@ int ssx3_game_view_update(struct ssx3_game_view *o)
  }else if(o->selected_controller==3){
   if(!o->script||!o->script->active||!o->script->algorithms||!game->players)return ENOTSUP;
   algorithms=o->script->algorithms;
-  if(algorithms->count!=1)return ENOTSUP; /* Complete mixed Script pose is still unadmitted. */
   error=ssx3_game_view_script_algorithms_frame(algorithms,ssx3_player_manager_tick(game->players));if(error)return error;
   return ssx3_game_view_script_commit(o);
  }else {algorithms=o->manual->algorithms;error=ssx3_game_view_algorithms_pose(algorithms,world,&sample);if(error)return error;}

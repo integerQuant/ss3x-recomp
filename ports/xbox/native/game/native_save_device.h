@@ -39,6 +39,7 @@ int ssx3_native_save_device_capacity(struct ssx3_native_save_device *,uint64_t *
 /* Copies the authentic title signature key; never infer one from absence. */
 int ssx3_native_save_device_set_signature_key(struct ssx3_native_save_device *,const unsigned char key[16]);
 enum ssx3_native_save_direction { SSX3_SAVE_LOAD_DATA, SSX3_SAVE_STORE_DATA };
+struct ssx3_native_save_retirement {int completed,operation_error,cleanup_error;};
 struct ssx3_native_save_result { int native_error,progress_error; unsigned short_io,signature_checked,signature_valid,consumer_cancelled; size_t header_bytes,payload_bytes; };
 /* Each callback borrows one immutable, actually admitted completed range.
  * Read output and context remain live until retirement. The worker waits for
@@ -70,6 +71,9 @@ int ssx3_native_save_device_admit_read(struct ssx3_native_save_device *,size_t b
  * Image writes do not have this data finalization stage. */
 int ssx3_native_save_device_poll_write_stage(struct ssx3_native_save_device *,int *ready,int *terminal,struct ssx3_native_save_result *);
 int ssx3_native_save_device_finish_write(struct ssx3_native_save_device *);
+int ssx3_native_save_device_cancel_continue(struct ssx3_native_save_device *,int *,struct ssx3_native_save_retirement *);
+int ssx3_native_save_device_retire_continue(struct ssx3_native_save_device *,struct ssx3_native_save_result *,struct ssx3_native_save_retirement *);
+int ssx3_native_save_device_close_continue(struct ssx3_native_save_device **,struct ssx3_native_save_retirement *);
 int ssx3_native_save_device_cancel(struct ssx3_native_save_device *,int *accepted);
 int ssx3_native_save_device_poll(struct ssx3_native_save_device *,int *done,struct ssx3_native_save_result *);
 int ssx3_native_save_device_retire(struct ssx3_native_save_device *,struct ssx3_native_save_result *);

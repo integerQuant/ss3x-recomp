@@ -43,7 +43,7 @@ struct game_loading {
  struct ssx3_ui_context *child;
  struct ssx3_character_process *characters;struct ssx3_game_services_data *data;
  unsigned start_phase,stop_phase;
- unsigned child_registered,marks_owned,start_attempted,draw_attempted,career_loading;
+ unsigned child_registered,marks_owned,start_attempted,draw_attempted,loading_branch;
  int start_error,stop_error;
 };
 static struct game_loading *loading(struct ssx3_native_game_state *b)
@@ -57,11 +57,16 @@ static void select_loading_branch(void *argument)
 {
  struct game_loading *s=argument;struct ssx3_native_first_state_process *p=s->context.frontend;
  struct ssx3_game_mode_process *mode=&p->process_context->game_mode;
- if(p->special_frontend||mode->replay_active){s->start_error=ENOTSUP;return;}
- if(mode->selection.session==0){if(mode->selection.category<0||mode->selection.category>4){s->start_error=ENOTSUP;return;}
-  s->career_loading=1;return;}
+ if(mode->replay_active){s->start_error=ENOTSUP;return;}
+ if(p->special_frontend){s->loading_branch=2;return;}
+ if(mode->selection.session==0){if(mode->selection.category<0||mode->selection.category>6){s->start_error=ENOTSUP;return;}
+  s->loading_branch=mode->selection.category>=5?2:1;return;}
  if(mode->selection.session!=1&&mode->selection.session!=2){s->start_error=ENOTSUP;return;}
  s->start_error=ssx3_game_services_player_state_borrow(p->services,&s->characters,&s->data);
+}
+static void clear_special_frontend(void *argument)
+{
+ struct game_loading *s=argument;s->context.frontend->special_frontend=0;
 }
 /* D8210 resolves 4FD40 from the live kind0 Source owner after mounting. */
 static void select_course_picture(void *argument)
@@ -100,8 +105,15 @@ static void worker(struct ssx3_native_execution_task *task)
  if(!ssx3_renderer_source_call(p->renderer,select_loading_branch,s,&error)||s->start_error){
   task->native_error=error?error:s->start_error;return;
  }
- if(s->career_loading){
-  if(!ssx3_native_loading_context_construct(&s->ui,SSX3_LOADING_GAME_OUT_LODGE,&s->child,&error)){task->native_error=error?error:EIO;return;}
+ if(s->loading_branch){
+  enum ssx3_native_loading_context_kind kind=s->loading_branch==1?SSX3_LOADING_GAME_CONTROLS:SSX3_LOADING_GAME_OUT_LODGE;
+  int constructed=ssx3_native_loading_context_construct(&s->ui,kind,&s->child,&error);
+  int first=constructed?0:error?error:EIO;
+  if(s->loading_branch==2){
+   error=0;
+   if(!ssx3_renderer_source_call(p->renderer,clear_special_frontend,s,&error)&&!first)first=error?error:EIO;
+  }
+  if(first){task->native_error=first;return;}
  }else {
   int multi=p->process_context->game_mode.selection.session==2;
   if(!ssx3_native_loading_game_context_construct(&s->ui,&s->images.selector[0],s->characters,s->data,&s->child,&error)||
@@ -173,7 +185,7 @@ static struct ssx3_native_game_state_result stop(struct ssx3_native_game_state *
  if(p->game_loop->execution&&ssx3_native_execution_manager_pending(p->game_loop->execution)==&base->task){r.native_error=EBUSY;return r;}
  /* A completed stop is idempotent. Its first diagnostic remains owned by
   * this allocation and is reported by destroy, including fatal-loop unwind. */
- if(s->stop_phase==4)return r;
+ if(s->stop_phase==4){r.stopped=1;return r;}
  if(s->stop_phase==0){
   /* An unstarted worker-only next state has submitted no draws. Its fatal
    * cleanup must not consume its predecessor's live command bank. */
@@ -209,7 +221,7 @@ static struct ssx3_native_game_state_result stop(struct ssx3_native_game_state *
   }
   s->stop_phase=4;
  }
- r.native_error=s->stop_error;return r;
+ r.native_error=s->stop_error;r.stopped=1;return r;
 }
 static struct ssx3_native_game_state_result destroy(struct ssx3_native_game_state *base)
 {

@@ -1,12 +1,14 @@
 #ifndef SSX3_NATIVE_PLAYER_LIFECYCLE_H
 #define SSX3_NATIVE_PLAYER_LIFECYCLE_H
 #include <stdint.h>
+#include "native_sound_cancel_outcome.h"
 struct ssx3_player_human;
 struct ssx3_player_computer;
 struct ssx3_mission_rider;
 struct ssx3_player;
 /* Refuse WScript retirement while a real Player scope/reset can call it. */
 int ssx3_player_wscript_retirement_ready(const struct ssx3_player *);
+int ssx3_player_retiring_script_leave(const struct ssx3_player *);
 int ssx3_player_gameplay_loan(const struct ssx3_player *);
 int ssx3_player_quiesce_gameplay(struct ssx3_player *);
 struct ssx3_native_gameplay_state;
@@ -59,6 +61,7 @@ struct ssx3_native_script_handler *ssx3_player_computer_script_handler(struct ss
 int ssx3_player_mission_create(struct ssx3_mission_rider **,const struct ssx3_player_lifecycle_inputs *);
 struct ssx3_player *ssx3_player_mission_player(struct ssx3_mission_rider *);
 int ssx3_player_mission_load(struct ssx3_mission_rider *,struct ssx3_native_file_channel *,const struct ssx3_player_reset_services *,int *ready);
+int ssx3_player_mission_load_progress(struct ssx3_mission_rider *,struct ssx3_native_file_channel *,const struct ssx3_player_reset_services *,int *,struct ssx3_sound_cancel_outcome *);
 int ssx3_player_mission_bind_script(struct ssx3_mission_rider *,const struct ssx3_player_script_lifecycle_inputs *,const struct ssx3_player_script_motion_inputs *);
 struct ssx3_native_script_handler *ssx3_player_mission_script_handler(struct ssx3_mission_rider *);
 int ssx3_player_mission_close(struct ssx3_mission_rider **);
@@ -141,4 +144,8 @@ int ssx3_player_award_collectible_threshold(struct ssx3_player *,int32_t peak);
 int ssx3_player_award_challenge(struct ssx3_player *,int32_t peak,int32_t amount);
 struct ssx3_grid_object;
 int ssx3_player_reset_to_script_object(struct ssx3_player *,struct ssx3_grid_object *);
+int ssx3_player_human_close_continue(struct ssx3_player_human **,struct ssx3_sound_cancel_outcome *);
+int ssx3_player_computer_close_continue(struct ssx3_player_computer **,struct ssx3_sound_cancel_outcome *);
+int ssx3_player_mission_close_continue(struct ssx3_mission_rider **,struct ssx3_sound_cancel_outcome *);
+int ssx3_player_quiesce_gameplay_continue(struct ssx3_player *,struct ssx3_sound_cancel_outcome *);
 #endif

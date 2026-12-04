@@ -51,8 +51,11 @@ int ssx3_native_game_process_run(struct ssx3_native_game_process_input *p,struct
  memset(result,0,sizeof *result);int okay=ssx3_native_game_loop_run(&p->loop,first,&result->native_error);
  if(!okay){p->native_failure=1;if(!result->native_error)result->native_error=EINVAL;}else p->run_completed=1;return okay;
 }
-static int abort_pump(void *context,int *error)
-{return ssx3_native_file_pump_actor(context,error);}
+static int abort_pump(void *context,int *error,struct ssx3_native_execution_pump_outcome *out)
+{
+ struct ssx3_native_file_pump_outcome child={0};int okay=ssx3_native_file_pump_actor_continue(context,error,&child);
+ out->operation_error=child.operation_error;out->cleanup_error=child.cleanup_error;return okay;
+}
 int ssx3_native_game_process_abort_workers(struct ssx3_native_game_process_input *p,struct ssx3_native_game_process_input_result *result)
 {
  if(!p||!p->input||!result)return 0;memset(result,0,sizeof *result);
@@ -62,7 +65,7 @@ int ssx3_native_game_process_abort_workers(struct ssx3_native_game_process_input
  if(p->loop.execution&&p->loop.execution!=manager){result->native_error=EINVAL;return 0;}
  struct ssx3_native_file_channel *files=ssx3_native_process_services_files(p->services);
  if(!files){result->native_error=ENODEV;return 0;}
- return ssx3_native_execution_manager_quiesce(manager,abort_pump,files,&result->native_error);
+ return ssx3_native_execution_manager_quiesce_typed(manager,abort_pump,files,&result->native_error,&result->worker_retirement);
 }
 /* E1FB0 releases the two binding owners before its intervening UI teardown.
  * The game actor must have joined every action consumer before this call. */
@@ -91,7 +94,9 @@ int ssx3_native_game_process_input_release(struct ssx3_native_game_process_input
  if(p->controls_open){if(!ssx3_native_process_input_source_controls_close(p->input,&result->native_error))return 0;p->controls_open=0;}
  if(!p->replay_retired){if(!ssx3_native_process_input_source_retire(p->input,&result->native_error))return 0;p->replay_retired=1;p->replay_published=0;}
  if(!p->session_detached){result->lifecycle=ssx3_native_process_input_source_detach(p->graphics,&p->input,&result->input);
-  if(result->lifecycle.code||!result->input.success)return 0;p->session_detached=1;}
+  if(result->input.success){p->session_detached=1;
+   if(result->lifecycle.code&&!p->retirement_error)p->retirement_error=result->lifecycle.native_error?result->lifecycle.native_error:EIO;
+  }else return 0;}
  return 1;
 }
 int ssx3_native_game_process_engine_close(struct ssx3_native_game_process_input *p,struct ssx3_native_game_process_input_result *result)
@@ -99,11 +104,15 @@ int ssx3_native_game_process_engine_close(struct ssx3_native_game_process_input 
  if(!p||!p->input||!result)return 0;memset(result,0,sizeof *result);
  if(!p->replay_retired||!p->session_detached){result->native_error=EBUSY;return 0;}
  if(ssx3_native_process_input_execution(p->input)){
-  int okay=ssx3_native_process_input_source_stop(p->input,&result->native_error);
+  int okay=ssx3_native_process_input_source_stop_continue(p->input,&result->native_error,&result->worker_retirement);
   p->loop.execution=ssx3_native_process_input_execution(p->input);
   if(!okay)return 0;
  }
  result->lifecycle=ssx3_native_process_input_source_close(p->graphics,&p->input,&result->input);
- if(!p->input){p->loop.input=NULL;p->loop.execution=NULL;}
- return !result->lifecycle.code&&result->input.success;
+ if(result->input.cleanup_error&&!p->retirement_error)p->retirement_error=result->input.cleanup_error;
+ if(!p->input){p->loop.input=NULL;p->loop.execution=NULL;
+  if(result->lifecycle.code&&!p->retirement_error)p->retirement_error=result->lifecycle.native_error?result->lifecycle.native_error:EIO;
+  return result->input.success;
+ }
+ return 0;
 }

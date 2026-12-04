@@ -1,14 +1,31 @@
 # Production development plan
 
 These are production restart points. Current work authorization is in the
-[handoff](../docs/next-agent-handoff.md). The owner retired checklist completion
-on 2026-12-03. Planning alone does not authorize stopped implementation to resume.
+[handoff](../docs/next-agent-handoff.md). The [work checklist](Work%20checklist.md)
+tracks completed/current work; the [backlog](Port%20backlog.md) records foreseen work.
+Planning alone does not authorize stopped implementation to resume.
 
 ## Pick up work
 
-Start with the complete native Replay dependency used by rider frames and event/
-course transitions. Use the latest archived handoffs and canonical code. Reconcile
-private proposals before implementation; they are not production-ready code.
+Resume source development at the actual runtime defects in
+[gameplay status](Gameplay%20status.md): the gameplay error, separate career
+loading failure and corrupt geometry. Main owns this frontier. Replay remains a
+required complete native dependency whenever the connected work reaches it.
+The owner stopped new game runs except specifically necessary evidence capture.
+Use saved evidence and complete native source responsibilities before checking.
+
+The current Pause/quit/profile/Lodge and result/Replay-save package is integrated,
+independently source-reviewed and production-title compiled. It includes actual
+Replay/stream continuations, exact clone borrowers, typed actor/category/registry
+retirement and retained course-pass cancellation. Actual return/reentry and failure
+qualification remain open, alongside the prior Player-input/shutdown batch.
+
+Main owns Replay caller identity, camera/loader integration and shared readiness.
+Workers own UI continuation and the real restore/actor/audio child receipts. Chase
+dependencies through their full native ownership, errors, cancellation and reuse.
+The combined production compilation passed after whole-component review. No game
+run is planned. Replay-active Pause, geometry, career, optional input-gate production
+and whole Replay acceptance remain explicit separate limits.
 
 For each responsibility: implement → identify missing dependency → implement that
 dependency natively → return. Establish its full original contract, not only the
@@ -65,5 +82,6 @@ Measure sustained behavior and performance. No fixture count establishes complet
 
 For each substantial component record: responsibility, production entry, native
 dependencies, implementation/review status, planned verification and exact limits.
-Keep this in its system note and current handoff. Commit coherent source and
-knowledge changes locally. A preservation commit does not mark a checkpoint ready.
+Keep technical detail in its system note, current responsibility in the handoff and
+work status in the checklist. Commit coherent source and knowledge changes locally.
+A preservation commit does not mark a checkpoint ready.

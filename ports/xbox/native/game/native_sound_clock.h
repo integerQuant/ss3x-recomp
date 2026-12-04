@@ -49,6 +49,7 @@ int ssx3_sound_clock_schedule(struct ssx3_sound_clock *,int32_t,ssx3_sound_clock
 int ssx3_sound_clock_schedule_owned(struct ssx3_sound_clock *,int32_t,ssx3_sound_clock_callback,void *,void *,void (*)(void *),const int32_t [4],int32_t *);
 int ssx3_sound_clock_dispatch(struct ssx3_sound_clock *);
 int ssx3_sound_clock_cancel_all(struct ssx3_sound_clock *);
+int ssx3_sound_clock_cancel_all_attempt(struct ssx3_sound_clock *,int *);
 /* 102A50 compares the native callback and its actual target, then resets
  * every matching entry. Source and periodic callbacks share the audio actor. */
 int ssx3_sound_clock_cancel_callback(struct ssx3_sound_clock *,ssx3_sound_clock_callback,void *target);

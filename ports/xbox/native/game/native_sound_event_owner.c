@@ -35,6 +35,7 @@ static void group_construct_on_source(void *context)
 int ssx3_sound_event_owner_open_groups(struct ssx3_sound_event_owner *owner,struct ssx3_native_sound_context *sound,
  struct ssx3_native_file_channel *files,int priority,size_t count,int32_t bank,const char *track_section)
 {
+ if(owner&&(owner->closing||owner->groups_closing))return EBUSY;
  if(!owner||!owner->events_published||!sound||&sound->events!=owner||!files||!track_section||!count||count>2)return EINVAL;
  if(owner->event_groups||owner->crowd.initialized)return EBUSY;
  struct group_construct_call call={owner,sound,count,bank,0};int native=0;
@@ -47,37 +48,57 @@ int ssx3_sound_event_owner_open_groups(struct ssx3_sound_event_owner *owner,stru
  if(!owner->midi_tick.ticks||!owner->midi_tick.ticks->actor)return ENODEV;
  return ssx3_world_crowd_open(&owner->crowd,files,priority,track_section,owner->midi_tick.ticks->actor);
 }
+static void event_owner_child(struct ssx3_sound_cancel_outcome *parent,const struct ssx3_sound_cancel_outcome *child)
+{
+ if(child->operation_error&&!parent->operation_error)parent->operation_error=child->operation_error;
+ if(child->cleanup_error&&!parent->cleanup_error)parent->cleanup_error=child->cleanup_error;
+}
+int ssx3_sound_event_owner_close_groups_continue(struct ssx3_sound_event_owner *owner,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!owner||!owner->publication)return EINVAL;
+ owner->groups_closing=1;struct ssx3_sound_cancel_outcome child={0};int error=0;
+ if(owner->event_groups){error=ssx3_world_audio_group_close_continue(&owner->event_groups,&child);
+  event_owner_child(&owner->group_close_out,&child);if(!child.completed)goto pending;owner->event_group_count=0;}
+ if(owner->crowd.initialized){child=(struct ssx3_sound_cancel_outcome){0};error=ssx3_world_crowd_close_continue(&owner->crowd,&child);
+  event_owner_child(&owner->group_close_out,&child);if(!child.completed)goto pending;}
+ *out=owner->group_close_out;out->completed=1;owner->group_close_out=(struct ssx3_sound_cancel_outcome){0};
+ owner->groups_closing=0;return out->cleanup_error;
+pending:
+ *out=owner->group_close_out;return error?error:EBUSY;
+}
 int ssx3_sound_event_owner_close_groups(struct ssx3_sound_event_owner *owner,int *consumed)
 {
- if(!consumed)return EINVAL;*consumed=0;if(!owner||!owner->publication)return EINVAL;
- if(owner->event_groups){int error=ssx3_world_audio_group_close(&owner->event_groups);
-  if(owner->event_groups)return error?error:EBUSY;
-  owner->event_group_count=0;if(error&&!owner->group_close_error)owner->group_close_error=error;}
- if(owner->crowd.initialized){int error=ssx3_world_crowd_close(&owner->crowd);if(error)return error;}
- *consumed=1;int error=owner->group_close_error;owner->group_close_error=0;return error;
+ if(!consumed)return EINVAL;*consumed=0;struct ssx3_sound_cancel_outcome out={0};
+ int e=ssx3_sound_event_owner_close_groups_continue(owner,&out);*consumed=out.completed;return out.completed&&out.operation_error?out.operation_error:e;
 }
 /* 100B60/100B80/100BA0 decline silently when the group array is absent. */
 int ssx3_sound_event_owner_group_play(struct ssx3_sound_event_owner *owner,unsigned listener,unsigned profile,unsigned cue_kind)
-{if(!owner)return EINVAL;if(!owner->event_groups)return 0;return ssx3_world_audio_group_play(owner->event_groups,listener,profile,cue_kind);}
-int ssx3_sound_event_owner_group_stop(struct ssx3_sound_event_owner *owner,unsigned listener)
-{if(!owner)return EINVAL;if(!owner->event_groups)return 0;return ssx3_world_audio_group_stop_action(owner->event_groups,listener);}
-int ssx3_sound_event_owner_close(struct ssx3_sound_event_owner *owner)
 {
- if(!owner||!owner->publication)return EINVAL;
- /* 101C80 removes actual members before 101CF0 destroys the group array. */
- if(owner->event_groups){int error=ssx3_world_audio_group_close(&owner->event_groups);
-  if(owner->event_groups)return error?error:EBUSY;
-  owner->event_group_count=0;if(error&&!owner->group_close_error)owner->group_close_error=error;}
- /* Group close resets the 100BE0 monitor callbacks. Unrelated clock entries
-  * survive until the real Source-stop transfer. */
- {int error=ssx3_sound_clock_ready_to_retire(owner->clock);if(error)return error;}
+ if(owner&&(owner->closing||owner->groups_closing))return EBUSY;if(!owner)return EINVAL;if(!owner->event_groups)return 0;return ssx3_world_audio_group_play(owner->event_groups,listener,profile,cue_kind);}
+int ssx3_sound_event_owner_group_stop(struct ssx3_sound_event_owner *owner,unsigned listener)
+{
+ if(owner&&(owner->closing||owner->groups_closing))return EBUSY;if(!owner)return EINVAL;if(!owner->event_groups)return 0;return ssx3_world_audio_group_stop_action(owner->event_groups,listener);}
+int ssx3_sound_event_owner_close_continue(struct ssx3_sound_event_owner *owner,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!owner)return EINVAL;
+ if(!owner->publication){out->completed=1;return 0;}owner->closing=1;int error=0;
+ if(owner->event_groups){struct ssx3_sound_cancel_outcome child={0};error=ssx3_world_audio_group_close_continue(&owner->event_groups,&child);
+  event_owner_child(&owner->close_out,&child);if(!child.completed)goto pending;owner->event_group_count=0;}
+ error=ssx3_sound_clock_ready_to_retire(owner->clock);if(error)goto pending;
  if(owner->events_published){owner->publication->events=NULL;owner->events_published=0;}
  free(owner->midi_frames);owner->midi_frames=NULL;
  if(owner->midi_published){owner->publication->midi=NULL;owner->midi_published=0;}
- if(owner->midi_tick.initialized){int error=ssx3_sound_midi_tick_close(&owner->midi_tick);if(error)return error;}
- if(owner->crowd.initialized){int error=ssx3_world_crowd_close(&owner->crowd);if(error)return error;}
- free(owner->volumes);owner->volumes=NULL;
- free(owner->attachments);owner->attachments=NULL;
+ if(owner->midi_tick.initialized){struct ssx3_sound_cancel_outcome child={0};error=ssx3_sound_midi_tick_close_continue(&owner->midi_tick,&child);
+  event_owner_child(&owner->close_out,&child);if(!child.completed)goto pending;}
+ if(owner->crowd.initialized){struct ssx3_sound_cancel_outcome child={0};error=ssx3_world_crowd_close_continue(&owner->crowd,&child);
+  event_owner_child(&owner->close_out,&child);if(!child.completed)goto pending;}
+ if(owner->groups_closing){event_owner_child(&owner->close_out,&owner->group_close_out);owner->groups_closing=0;owner->group_close_out=(struct ssx3_sound_cancel_outcome){0};}
+ free(owner->volumes);owner->volumes=NULL;free(owner->attachments);owner->attachments=NULL;
  if(owner->base_published){owner->publication->base=NULL;owner->base_published=0;}
- owner->clock=NULL;owner->publication=NULL;int error=owner->group_close_error;owner->group_close_error=0;return error;
+ owner->clock=NULL;owner->publication=NULL;*out=owner->close_out;out->completed=1;
+ owner->closing=0;owner->close_out=(struct ssx3_sound_cancel_outcome){0};return out->cleanup_error;
+pending:
+ *out=owner->close_out;return error?error:EBUSY;
 }
+int ssx3_sound_event_owner_close(struct ssx3_sound_event_owner *owner)
+{struct ssx3_sound_cancel_outcome out={0};int e=ssx3_sound_event_owner_close_continue(owner,&out);return out.completed&&out.operation_error?out.operation_error:e;}

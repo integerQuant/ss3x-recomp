@@ -11,7 +11,7 @@ struct ssx3_native_loading_ui {
  struct ssx3_native_first_state_process *process;
  unsigned attempted, close_phase;
  enum ssx3_native_loading_ui_kind kind;
- int load_error;
+ int load_error,cleanup_error;
 };
 int ssx3_native_loading_ui_construct(struct ssx3_native_loading_ui *,struct ssx3_native_first_state_process *,int *);
 /* The actual execution task performs 1A8010 once. A failed task leaves its

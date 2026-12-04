@@ -3,6 +3,7 @@
 #include <stddef.h>
 #include <stdint.h>
 struct ssx3_game_effect_node;
+struct ssx3_game_effect_cursor;
 struct ssx3_grid_actor_process;
 struct ssx3_patch_source_world;
 struct ssx3_native_gameplay_state;struct ssx3_renderer;struct ssx3_command_banks;struct ssx3_native_view_matrix_stack;
@@ -34,6 +35,7 @@ struct ssx3_game_effect_ops {
 struct ssx3_game_effect_node {
  const struct ssx3_game_effect_ops *ops;
  struct ssx3_game_effect_node *previous,*next;
+ struct ssx3_game_effect_cursor *cursors;
 };
 /* One native circular anchor replaces each original head/tail sentinel pair;
  * original forward/reverse iteration and insertion order remain distinct. */
@@ -47,8 +49,8 @@ struct ssx3_game_effect_buckets {
  int32_t count;
  struct ssx3_game_effect_node *merging,*merge_next,*merging_against,*retiring;
  int32_t merging_bucket;
- int first_error;
- unsigned opened,merge_active,merge_phase;
+ int first_error,retire_operation_error,retire_cleanup_error;
+ unsigned opened,merge_active,merge_phase,traversals;
  unsigned char before_value,replace_value;
 };
 /* Source owns mutation; its loading worker must join before iteration. */
@@ -68,6 +70,8 @@ struct ssx3_game_effect_node *ssx3_game_effect_bucket_previous(struct ssx3_game_
 int ssx3_game_effect_bucket_update(struct ssx3_game_effect_buckets *,int32_t,const struct ssx3_game_effect_frame_context *);
 int ssx3_game_effect_bucket_spatial(struct ssx3_game_effect_buckets *,int32_t);
 int ssx3_game_effect_bucket_draw(struct ssx3_game_effect_buckets *,int32_t,const struct ssx3_game_effect_draw_context *);
+struct ssx3_sound_cancel_outcome;
+int ssx3_game_effect_bucket_merge_continue(struct ssx3_game_effect_buckets *,int32_t,struct ssx3_sound_cancel_outcome *);
 int ssx3_game_effect_bucket_merge(struct ssx3_game_effect_buckets *,int32_t);
 int ssx3_game_effect_bucket_clear(struct ssx3_game_effect_buckets *,int32_t);
 /* Source 1D4B10 clears active lists. Pending ordered objects require the real

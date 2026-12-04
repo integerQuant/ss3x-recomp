@@ -35,7 +35,7 @@ int ssx3_character_relationship_peer_notice(struct ssx3_game_services_owner *ser
  if(current==other_character)return 0;
  if(other_character<0||other_character>=10)return ERANGE;
  struct ssx3_rider_award_services owners={0};
- e=ssx3_game_services_rider_award_profiles(services,&owners);if(e)return e;
+ e=ssx3_game_services_rider_award_profiles_marshaled(services,&owners);if(e)return e;
  if(!owners.flag_settings||!owners.notices)return ENODATA;
  unsigned group=(unsigned)other_character+12u;uint32_t bit=UINT32_C(1)<<group;
  if(owners.flag_settings->result_flags[0]&bit){if(points<5)owners.flag_settings->result_flags[0]&=~bit;return 0;}

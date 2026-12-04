@@ -1,4 +1,5 @@
 #include "native_ai_paths.h"
+#include "native_avalanche_owner.h"
 #include "native_game_services.h"
 #include "native_player_manager.h"
 #include "native_sound_process.h"
@@ -24,10 +25,40 @@
 #include <stdlib.h>
 #include <string.h>
 
+struct ssx3_grid_world_retirement {
+ struct ssx3_grid_patch_retirement retirement;
+ struct ssx3_player_script_marker_retirement marker_retirement;
+ struct ssx3_grid_object * retiring_object;
+ void * retiring_setting;
+ uint8_t retiring_setting_layer;
+ uint8_t retiring_setting_active;
+ struct ssx3_patch_tile_asset * retiring_tile;
+ uint32_t retiring_tile_selector;
+ uint8_t retiring_tile_kind;
+ uint8_t retiring_tile_active;
+ uint8_t retiring_tile_detached;
+ struct ssx3_grid_texture * retiring_texture;
+ struct ssx3_grid_path * retiring_path;
+ struct ssx3_grid_light * retiring_light;
+ struct ssx3_grid_spatial_marker * retiring_spatial_marker;
+ struct ssx3_grid_curve_instance * retiring_curve_instance;
+ struct ssx3_grid_sound_resource * retiring_sound_resource;
+ int sound_retirement_error;
+ struct ssx3_grid_property_record * retiring_property;
+ struct ssx3_grid_record12 * retiring_record12;
+ struct ssx3_world_resource_uses * cleanup_uses;
+};
 struct setting_allocation {size_t size;unsigned char bytes[];};
 struct normal_allocation {struct ssx3_renderer_grid_normals view;float values[][3];};
 static uint32_t le32(const unsigned char *p)
 {return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;}
+static void operation_error(struct ssx3_grid_world *w,int error)
+{if(error&&!w->operation_error)w->operation_error=error;}
+static void consumed_retirement_error(struct ssx3_grid_world *w,int error)
+{
+ if(error&&!w->close_error)w->close_error=error;
+ if(error&&!w->consumed_retirement_error)w->consumed_retirement_error=error;
+}
 static struct ssx3_world_resource_collection *collection(struct ssx3_grid_world *w,uint32_t selector)
 {
  unsigned category=(uint8_t)selector;
@@ -132,8 +163,8 @@ int ssx3_grid_world_bind_settings(struct ssx3_grid_world *w,struct ssx3_scene_se
 static struct ssx3_patch_tile_registry *tile_registry(struct ssx3_grid_world *w)
 {return w&&w->world&&w->world->renderer&&w->world->renderer->owner?
  &w->world->renderer->owner->patch_tiles:NULL;}
-static void tile_source_error(struct ssx3_grid_world *w,struct ssx3_patch_tile_registry *r)
-{if(r&&r->source_error){w->source_error=r->source_error;r->source_error=0;}}
+static int tile_source_error(struct ssx3_grid_world *w,struct ssx3_patch_tile_registry *r)
+{int error=r?r->source_error:0;if(error){if(!w->source_error)w->source_error=error;r->source_error=0;}return error;}
 static int tile_publish(struct ssx3_patch_tile_registry *registry,uint8_t kind,uint32_t selector,
  struct ssx3_patch_tile_asset *tile,int *committed)
 {return ssx3_patch_tile_publish_attempt(registry,selector,tile,kind!=23,committed);}
@@ -339,7 +370,7 @@ int ssx3_grid_world_bind_script_markers(struct ssx3_grid_world *w,struct ssx3_pl
 int ssx3_grid_world_unbind_script_markers(struct ssx3_grid_world *w)
 {
  if(!w||!w->world||!w->script_markers)return EINVAL;
- if(w->marker_retirement.active||(w->stream_load&&w->stream_load->marker.pending.active))return EBUSY;
+ if(w->close_retirements||w->marker_retirement.active||(w->stream_load&&w->stream_load->marker.pending.active))return EBUSY;
  for(size_t i=0;i<=w->category_count;i++){
   struct ssx3_world_resource_collection *c=i==w->category_count?w->shared:w->categories[i];
   if(!c||!c->slots[18])continue;
@@ -453,7 +484,7 @@ int ssx3_grid_world_detach_track_manager(struct ssx3_grid_world *w,struct ssx3_p
 int ssx3_grid_world_unbind_ai_paths(struct ssx3_grid_world *w)
 {
  if(!w||!w->ai_paths)return EINVAL;
- if(w->track_pending||w->ai_paths->replacing)return EBUSY;
+ if(w->close_retirements||w->track_pending||w->ai_paths->replacing)return EBUSY;
  for(size_t i=0;i<=w->category_count;i++){
   struct ssx3_world_resource_collection *c=i==w->category_count?w->shared:w->categories[i];
   if(!c||!c->slots[14])continue;
@@ -512,14 +543,14 @@ int ssx3_grid_world_bind_sound(struct ssx3_grid_world *w,struct ssx3_native_soun
 int ssx3_grid_world_unbind_sound(struct ssx3_grid_world *w)
 {
  if(!w||!w->world||!w->sound_process)return EINVAL;
- if(w->retiring_sound_resource||w->sound_pending||(w->stream_load&&w->stream_load->sound.active))return EBUSY;
+ if(w->close_retirements||w->retiring_sound_resource||w->sound_pending||(w->stream_load&&w->stream_load->sound.active))return EBUSY;
  for(size_t i=0;i<=w->category_count;i++){
   struct ssx3_world_resource_collection *c=i==w->category_count?w->shared:w->categories[i];
   if(!c||!c->slots[20])continue;
   for(size_t j=0;j<c->count[20];j++)if(c->slots[20][j].references)return EBUSY;
  }
  int committed=0;int e=ssx3_native_sound_process_release_world_resource_attempt(w->sound_process,&committed);
- if(committed)w->sound_process=NULL;return e;
+ if(committed){w->sound_process=NULL;consumed_retirement_error(w,e);}return e;
 }
 static int load_sound_resource(struct ssx3_grid_world *w,struct ssx3_grid_world_load *op,
  struct ssx3_world_resource_collection *c,struct ssx3_world_resource_uses *uses,
@@ -832,7 +863,9 @@ int ssx3_grid_world_load_close(struct ssx3_grid_world *w,struct ssx3_grid_world_
  if(op->track_counted){if(!w->track_pending)return 0;--w->track_pending;op->track_counted=0;}
  op->track_started=0;op->track_error=0;
  if(op->avalanche.pending.active||op->avalanche.owner){
-  if(!w->avalanche||!ssx3_grid_avalanche_resource_load_close(&op->avalanche,w->avalanche))return 0;
+  if(!w->avalanche)return 0;
+  int closed=ssx3_grid_avalanche_resource_load_close(&op->avalanche,w->avalanche);
+  consumed_retirement_error(w,op->avalanche.retire_error);if(!closed)return 0;
  }
  if(!ssx3_grid_trigger_resource_load_close(&op->trigger))return 0;
  if(op->marker.pending.active||op->marker.group||op->marker.published){
@@ -844,7 +877,10 @@ int ssx3_grid_world_load_close(struct ssx3_grid_world *w,struct ssx3_grid_world_
  if(op->property_owner&&ssx3_grid_property_close(&op->property_owner))return 0;
  if(op->property.active){if(op->property.recorded){if(!ssx3_world_resource_abandon_recorded(&op->property))return 0;}else ssx3_world_resource_abort(&op->property);}
  op->property_error=0;
- if(op->sound_owner&&ssx3_grid_sound_resource_close(&op->sound_owner))return 0;
+ if(op->sound_owner){int error=ssx3_grid_sound_resource_close(&op->sound_owner);
+  if(error&&op->sound_owner){consumed_retirement_error(w,op->sound_owner->retire_error);op->sound_error=error;return 0;}
+  consumed_retirement_error(w,error);
+ }
  if(op->sound.active){if(op->sound.recorded){if(!ssx3_world_resource_abandon_recorded(&op->sound))return 0;}else ssx3_world_resource_abort(&op->sound);}
  if(op->sound_counted){if(!w->sound_pending)return 0;--w->sound_pending;op->sound_counted=0;}op->sound_error=0;
  if(op->curve_instance_owner&&!ssx3_grid_curve_instance_close(&op->curve_instance_owner,w->spatial_owner))return 0;
@@ -914,8 +950,9 @@ int ssx3_grid_world_load_close(struct ssx3_grid_world *w,struct ssx3_grid_world_
  }
  return 1;
 }
-static int retire_group(struct ssx3_grid_world *w,struct ssx3_world_resource_uses *uses)
+static int retire_group(struct ssx3_grid_world *w,struct ssx3_world_resource_uses *uses,int *native_error)
 {
+ if(native_error)*native_error=0;
  if(w&&w->danger_frame_borrowers)return 0;
  /* A transferred last owner belongs to this exact operation until its real
   * cleanup finishes. Another group must never consume that partial cleanup. */
@@ -952,7 +989,8 @@ static int retire_group(struct ssx3_grid_world *w,struct ssx3_world_resource_use
     if(!c||!ssx3_world_resource_release(c,13,use->index,&removed,&empty))return 0;
     w->retiring_property=removed;if(removed)w->cleanup_uses=uses;
    }
-   if(w->retiring_property&&ssx3_grid_property_close(&w->retiring_property))return 0;
+   if(w->retiring_property){int error=ssx3_grid_property_close(&w->retiring_property);
+    if(error){if(native_error)*native_error=error;return 0;}}
    if(!ssx3_world_uses_consume_last(uses))return 0;
   } else if(use->kind==6){
    if(!w->retiring_light){
@@ -971,7 +1009,11 @@ static int retire_group(struct ssx3_grid_world *w,struct ssx3_world_resource_use
    if(!w->retiring_sound_resource){struct ssx3_world_resource_collection *c=collection(w,(uint32_t)use->collection);void *removed=NULL;int empty=0;
     if(!c||!ssx3_world_resource_release(c,20,use->index,&removed,&empty))return 0;
     w->retiring_sound_resource=removed;if(removed)w->cleanup_uses=uses;}
-   if(w->retiring_sound_resource){int e=ssx3_grid_sound_resource_close(&w->retiring_sound_resource);if(e){w->sound_retirement_error=e;return 0;}w->sound_retirement_error=0;}
+   if(w->retiring_sound_resource){int error=ssx3_grid_sound_resource_close(&w->retiring_sound_resource);
+    if(error&&w->retiring_sound_resource){consumed_retirement_error(w,w->retiring_sound_resource->retire_error);w->sound_retirement_error=error;if(native_error)*native_error=error;return 0;}
+    consumed_retirement_error(w,error);
+    if(error&&native_error&&!*native_error)*native_error=error;w->sound_retirement_error=0;
+   }
    if(!ssx3_world_uses_consume_last(uses))return 0;
   } else if(use->kind==4){
    struct ssx3_world_resource_collection *c=collection(w,(uint32_t)use->collection);void *removed=NULL;int empty=0;
@@ -1006,7 +1048,16 @@ static int retire_group(struct ssx3_grid_world *w,struct ssx3_world_resource_use
    }
   } else if(use->kind==22){
    struct ssx3_world_resource_collection *c=collection(w,(uint32_t)use->collection);
-   if(!w->avalanche||!c||!ssx3_grid_avalanche_resource_retire(w->avalanche,c,uses,use->index))return 0;
+   if(!w->avalanche||!c)return 0;
+   int done=0,error=ssx3_grid_avalanche_resource_retire_continue(w->avalanche,c,uses,use->index,&done);
+   if(!done){
+    if(c->slots[22]&&use->index<c->count[22]){
+     struct ssx3_grid_avalanche_resource *resource=c->slots[22][use->index].object;
+     if(resource)consumed_retirement_error(w,resource->retire_error);
+    }
+    if(native_error)*native_error=error;return 0;
+   }
+   consumed_retirement_error(w,error);if(error&&native_error&&!*native_error)*native_error=error;
   } else if(use->kind==21){
    struct ssx3_world_resource_collection *c=collection(w,(uint32_t)use->collection);
    if(!w->course_progress||!c||!ssx3_course_scene_retire(w->course_progress,c,uses,use->index))return 0;
@@ -1089,7 +1140,8 @@ static int retire_group(struct ssx3_grid_world *w,struct ssx3_world_resource_use
      struct ssx3_patch_tile_registry *registry=tile_registry(w);
      int committed=0;int ok=registry&&tile_publish(registry,w->retiring_tile_kind,w->retiring_tile_selector,NULL,&committed);
      if(committed)w->retiring_tile_detached=1;
-     if(!ok){tile_source_error(w,registry);return 0;}
+     if(!ok){int error=registry?registry->source_error:0;if(registry)registry->source_error=0;
+      if(committed)consumed_retirement_error(w,error);if(native_error)*native_error=error;return 0;}
     }
     if(w->retiring_tile_kind==23&&!(w->retiring_tile_selector>>8)){
      if(!w->world->geometry_group)return 0;
@@ -1125,11 +1177,68 @@ static int retire_group(struct ssx3_grid_world *w,struct ssx3_world_resource_use
  }
  return ssx3_world_uses_close(uses);
 }
+static int group_render_readers(struct ssx3_grid_world *w,const struct ssx3_world_resource_uses *uses,int *readers)
+{
+ *readers=0;
+ if(w->world->geometry_group){
+  const struct ssx3_renderer_grid_cache *cache=(const void *)((const char *)w->world->geometry_group-
+   offsetof(struct ssx3_renderer_grid_cache,group));
+  if(cache->group.entry_count>cache->queue_capacity||(cache->group.entry_count&&!cache->queue_entries))return EINVAL;
+  if(cache->group.entry_count){*readers=1;return 0;}
+ }
+ size_t count=uses->retiring?uses->remaining:uses->count;
+ if(count>uses->count||uses->count>uses->capacity||(count&&!uses->entries))return EINVAL;
+ for(size_t i=0;i<count;i++){
+  const struct ssx3_world_resource_use *use=&uses->entries[i];
+  if(use->kind!=1&&use->kind!=2&&use->kind!=9&&use->kind!=10&&!(use->kind==23&&!use->index))continue;
+  struct ssx3_world_resource_collection *c=collection(w,use->collection);
+  if(!c||!c->slots[use->kind]||use->index>=c->count[use->kind])return EINVAL;
+  const struct ssx3_world_resource_slot *slot=&c->slots[use->kind][use->index];
+  if(!slot->references)continue;
+  int held=0;
+  if(use->kind==23){
+   if(!w->world->geometry_group||use->collection>=64)return ENODATA;
+   const struct ssx3_renderer_grid_cache *cache=(const void *)((const char *)w->world->geometry_group-
+    offsetof(struct ssx3_renderer_grid_cache,group));
+   held=ssx3_renderer_grid_category_has_readers(cache,use->collection);
+  }else if(slot->object){
+   if(use->kind==1)held=patch_has_readers(w,slot->object);
+   else if(use->kind==2)held=((const struct ssx3_patch_model_asset *)slot->object)->queued_readers!=0;
+   else {
+    const struct ssx3_grid_texture *texture=slot->object;
+    if(texture->id>=0){
+     if(!texture->renderer||(size_t)texture->id>=sizeof texture->renderer->textures.entry/sizeof *texture->renderer->textures.entry||
+        !texture->renderer->textures.entry[texture->id])return ENODATA;
+     held=texture->renderer->textures.entry[texture->id]->queued_readers!=0;
+    }
+   }
+  }
+  if(held){
+   unsigned loans=0;
+   for(size_t j=0;j<count;j++){
+    const struct ssx3_world_resource_use *other=&uses->entries[j];
+    if(other->kind==use->kind&&other->collection==use->collection&&other->index==use->index&&++loans>=slot->references){
+     *readers=1;return 0;
+    }
+   }
+  }
+ }
+ return 0;
+}
+int ssx3_grid_world_retire_group_continue(struct ssx3_grid_world *w,size_t group,int *completed)
+{
+ if(!completed)return EINVAL;*completed=0;
+ if(!w||!w->world||w->closing||group>=w->group_count)return EINVAL;
+ if(w->stream_request&&w->stream_group==group)return EBUSY;
+ if(w->consumed_retirement_error){w->group_retirement_error=w->consumed_retirement_error;return w->group_retirement_error;}
+ int readers=0,error=group_render_readers(w,&w->groups[group],&readers);if(error)return error;if(readers)return 0;
+ int consumed=retire_group(w,&w->groups[group],&w->group_retirement_error);
+ if(consumed)*completed=1;
+ return w->group_retirement_error?w->group_retirement_error:consumed?0:w->source_error?w->source_error:EBUSY;
+}
 int ssx3_grid_world_retire_group(struct ssx3_grid_world *w,size_t group)
 {
- if(!w||!w->world||w->closing||group>=w->group_count)return 0;
- if(w->stream_request&&w->stream_group==group)return 0;
- return retire_group(w,&w->groups[group]);
+ int completed=0,error=ssx3_grid_world_retire_group_continue(w,group,&completed);return !error&&completed;
 }
 /* A failed insert may leave empty allocated branches. Their real owner frees
  * them only after every remaining list member has been removed. */
@@ -1146,8 +1255,90 @@ int ssx3_grid_spatial_owner_close(struct ssx3_scene_spatial_owner *spatial)
  for(unsigned i=0;i<8;i++)if(!close_spatial_node(&spatial->roots[i].node))return 0;
  memset(spatial,0,sizeof *spatial);return 1;
 }
+static int uses_closed(const struct ssx3_world_resource_uses *uses)
+{return !uses->entries&&!uses->count&&!uses->capacity&&!uses->remaining&&!uses->pending&&!uses->retiring;}
+static void swap_retirement(struct ssx3_grid_world *w,struct ssx3_grid_world_retirement *o)
+{
+ { struct ssx3_grid_patch_retirement temporary=w->retirement;w->retirement=o->retirement;o->retirement=temporary; }
+ { struct ssx3_player_script_marker_retirement temporary=w->marker_retirement;w->marker_retirement=o->marker_retirement;o->marker_retirement=temporary; }
+ { struct ssx3_grid_object * temporary=w->retiring_object;w->retiring_object=o->retiring_object;o->retiring_object=temporary; }
+ { void * temporary=w->retiring_setting;w->retiring_setting=o->retiring_setting;o->retiring_setting=temporary; }
+ { uint8_t temporary=w->retiring_setting_layer;w->retiring_setting_layer=o->retiring_setting_layer;o->retiring_setting_layer=temporary; }
+ { uint8_t temporary=w->retiring_setting_active;w->retiring_setting_active=o->retiring_setting_active;o->retiring_setting_active=temporary; }
+ { struct ssx3_patch_tile_asset * temporary=w->retiring_tile;w->retiring_tile=o->retiring_tile;o->retiring_tile=temporary; }
+ { uint32_t temporary=w->retiring_tile_selector;w->retiring_tile_selector=o->retiring_tile_selector;o->retiring_tile_selector=temporary; }
+ { uint8_t temporary=w->retiring_tile_kind;w->retiring_tile_kind=o->retiring_tile_kind;o->retiring_tile_kind=temporary; }
+ { uint8_t temporary=w->retiring_tile_active;w->retiring_tile_active=o->retiring_tile_active;o->retiring_tile_active=temporary; }
+ { uint8_t temporary=w->retiring_tile_detached;w->retiring_tile_detached=o->retiring_tile_detached;o->retiring_tile_detached=temporary; }
+ { struct ssx3_grid_texture * temporary=w->retiring_texture;w->retiring_texture=o->retiring_texture;o->retiring_texture=temporary; }
+ { struct ssx3_grid_path * temporary=w->retiring_path;w->retiring_path=o->retiring_path;o->retiring_path=temporary; }
+ { struct ssx3_grid_light * temporary=w->retiring_light;w->retiring_light=o->retiring_light;o->retiring_light=temporary; }
+ { struct ssx3_grid_spatial_marker * temporary=w->retiring_spatial_marker;w->retiring_spatial_marker=o->retiring_spatial_marker;o->retiring_spatial_marker=temporary; }
+ { struct ssx3_grid_curve_instance * temporary=w->retiring_curve_instance;w->retiring_curve_instance=o->retiring_curve_instance;o->retiring_curve_instance=temporary; }
+ { struct ssx3_grid_sound_resource * temporary=w->retiring_sound_resource;w->retiring_sound_resource=o->retiring_sound_resource;o->retiring_sound_resource=temporary; }
+ { int temporary=w->sound_retirement_error;w->sound_retirement_error=o->sound_retirement_error;o->sound_retirement_error=temporary; }
+ { struct ssx3_grid_property_record * temporary=w->retiring_property;w->retiring_property=o->retiring_property;o->retiring_property=temporary; }
+ { struct ssx3_grid_record12 * temporary=w->retiring_record12;w->retiring_record12=o->retiring_record12;o->retiring_record12=temporary; }
+ { struct ssx3_world_resource_uses * temporary=w->cleanup_uses;w->cleanup_uses=o->cleanup_uses;o->cleanup_uses=temporary; }
+}
+static int prepare_close_dependents(struct ssx3_grid_world *w)
+{
+ if(w->close_dependents_ready)return 0;
+ for(size_t i=0;i<=w->category_count;i++){
+  struct ssx3_world_resource_collection *c=i==w->category_count?w->shared:w->categories[i];
+  if(!c||!c->slots[22])continue;
+  for(size_t j=0;j<c->count[22];j++)if(c->slots[22][j].references&&c->slots[22][j].object){
+   if(!w->avalanche)return ENODEV;
+   int done=0,error=ssx3_avalanche_clear_definitions_continue(w->avalanche,&done);
+   consumed_retirement_error(w,w->avalanche->clear_error);
+   if(!done)return error?error:EBUSY;
+   consumed_retirement_error(w,error);w->close_dependents_ready=1;return 0;
+  }
+ }
+ w->close_dependents_ready=1;return 0;
+}
+static int close_groups(struct ssx3_grid_world *w,int *retired_error)
+{
+ if(w->stream_request){
+  int error=ssx3_grid_world_stream_cancel(w);
+  if(error){*retired_error=error;return 0;}
+ }
+ int dependent_error=prepare_close_dependents(w);
+ if(dependent_error){*retired_error=dependent_error;return 0;}
+ if(w->group_count&&!w->close_retirements){
+  if(w->group_count>SIZE_MAX/sizeof *w->close_retirements){*retired_error=EOVERFLOW;return 0;}
+  w->close_retirements=calloc(w->group_count,sizeof *w->close_retirements);
+  if(!w->close_retirements){*retired_error=ENOMEM;return 0;}
+  if(w->cleanup_uses){
+   size_t group=0;while(group<w->group_count&&w->cleanup_uses!=&w->groups[group])++group;
+   if(group==w->group_count){free(w->close_retirements);w->close_retirements=NULL;*retired_error=EINVAL;return 0;}
+   swap_retirement(w,&w->close_retirements[group]);
+  }
+ }
+ for(;;){
+  unsigned progressed=0;int pending=0;
+  for(size_t i=w->close_group;i<w->group_count;i++){
+   struct ssx3_world_resource_uses *uses=&w->groups[i];
+   if(uses_closed(uses))continue;
+   size_t before=uses->retiring?uses->remaining:uses->count;
+   swap_retirement(w,&w->close_retirements[i]);
+   int error=0,consumed=retire_group(w,uses,&error);
+   swap_retirement(w,&w->close_retirements[i]);
+   if(consumed)progressed=1;
+   else {
+    size_t after=uses->retiring?uses->remaining:uses->count;
+    if(after<before)progressed=1;
+    if(error&&error!=EAGAIN&&error!=EBUSY){*retired_error=error;return 0;}
+    if(!pending)pending=error?error:EAGAIN;
+   }
+  }
+  while(w->close_group<w->group_count&&uses_closed(&w->groups[w->close_group]))++w->close_group;
+  if(w->close_group==w->group_count){free(w->close_retirements);w->close_retirements=NULL;return 1;}
+  if(!progressed){*retired_error=pending?pending:EAGAIN;return 0;}
+ }
+}
 static int close_world(struct ssx3_grid_world *w,struct ssx3_native_strm **keep,
- unsigned char **scratch,int *retired_error)
+ unsigned char **scratch,int *retired_error,struct ssx3_grid_retirement_outcome *out)
 {
  if(w&&w->danger_frame_borrowers)return 0;
  if(!w||!w->world||!retired_error||(keep&&(!scratch||
@@ -1158,32 +1349,28 @@ static int close_world(struct ssx3_grid_world *w,struct ssx3_native_strm **keep,
  if(!keep&&w->spatial_owner==&w->spatial&&w->spatial.query_owners){*retired_error=EBUSY;return 0;}
  w->closing=1;
  if(!w->cache_reset){
-  if(!w->world->renderer||!ssx3_renderer_reset_grid_cache(w->world->renderer))return 0;
+  if(!w->world->renderer||!ssx3_renderer_reset_grid_cache(w->world->renderer)||
+     !ssx3_renderer_grid_scene_release(w->world->renderer))return 0;
   w->cache_reset=1;
  }
- if(w->cleanup_uses&&!retire_group(w,w->cleanup_uses)){*retired_error=w->source_error;return 0;}
- while(w->close_group<w->group_count){
-  if(w->stream_request&&w->stream_group==w->close_group){int e=ssx3_grid_world_stream_cancel(w);if(e){*retired_error=e;return 0;}}
-  if(!retire_group(w,&w->groups[w->close_group])){*retired_error=w->source_error;return 0;}
-  ++w->close_group;
- }
- if(w->stream_request)return 0;
+ operation_error(w,w->source_error);operation_error(w,w->stream_error);
+ if(!close_groups(w,retired_error))return 0;
+ if(w->stream_request){*retired_error=EBUSY;return 0;}
  if(w->shared){if(!ssx3_world_collection_close(w->shared))return 0;free(w->shared);w->shared=NULL;}
  while(w->close_category<w->category_count){
   struct ssx3_world_resource_collection *c=w->categories[w->close_category];
   if(c){if(!ssx3_world_collection_close(c))return 0;free(c);w->categories[w->close_category]=NULL;}
   ++w->close_category;
  }
- if(w->stream&&keep){
-  bool complete=false;int e=ssx3_native_strm_reset(w->stream,&complete);
-  if(e||!complete){*retired_error=e?e:EAGAIN;return 0;}
+ if(w->stream&&keep){struct ssx3_native_strm_retirement child={0};int error=ssx3_native_strm_reset_continue(w->stream,&child);
+  operation_error(w,child.operation_error);consumed_retirement_error(w,child.cleanup_error);
+  if(!child.completed){*retired_error=error?error:EAGAIN;return 0;}
  }
- if(w->stream&&!keep){
-  int e=ssx3_native_strm_close(&w->stream,&w->stream_result);
-  if(e==EBUSY&&w->stream){int d=ssx3_native_strm_discard_stopped(w->stream);if(d){*retired_error=d;return 0;}
-   e=ssx3_native_strm_close(&w->stream,&w->stream_result);}
-  if(e&&w->stream){*retired_error=e;return 0;}
-  if(e&&!w->close_error)w->close_error=e;
+ if(w->stream&&!keep){struct ssx3_native_strm_retirement child={0};int error=ssx3_native_strm_close_continue(&w->stream,&w->stream_result,&child);
+  operation_error(w,child.operation_error);consumed_retirement_error(w,child.cleanup_error);
+  if(!child.completed){if(child.pending_io){bool joined=false;int e=ssx3_native_strm_join_cleanup(w->stream,&joined);
+    if(e){*retired_error=e;return 0;}}
+   *retired_error=error?error:EBUSY;return 0;}
  }
  if(w->spatial_owner==&w->spatial)for(unsigned i=0;i<8;i++)if(!close_spatial_node(&w->spatial.roots[i].node))return 0;
  if(w->sound_process){int e=ssx3_grid_world_unbind_sound(w);if(e){*retired_error=e;return 0;}}
@@ -1193,15 +1380,35 @@ static int close_world(struct ssx3_grid_world *w,struct ssx3_native_strm **keep,
  free(w->stream_scratch);free(w->stream_load);if(w->record_heap)free(w->record_bytes);
  if(w->collision_cache){--w->collision_cache->world_borrowers;w->collision_cache=NULL;}
  w->world->grid_scene=NULL;if(w->owns_spatial_publication)w->world->scene_spatial=NULL;--w->spatial_owner->world_owners;free(w->groups);free(w->categories);*retired_error=w->close_error;
+ out->operation_error=w->operation_error;out->cleanup_error=w->close_error;out->completed=1;
  size_t query_owners=w->spatial.query_owners;uint32_t revision=w->spatial.revision;
  memset(w,0,sizeof *w);w->spatial.query_owners=query_owners;w->spatial.revision=revision;return 1;
 }
 
+static int retire_world(struct ssx3_grid_world *w,struct ssx3_native_strm **keep,unsigned char **scratch,
+ struct ssx3_grid_retirement_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_grid_retirement_outcome){0};if(!w)return EINVAL;
+ operation_error(w,w->source_error);operation_error(w,w->stream_error);int current=0;
+ int completed=close_world(w,keep,scratch,&current,out);
+ if(!completed){out->operation_error=w->operation_error;out->cleanup_error=w->close_error;return current?current:EBUSY;}
+ return out->cleanup_error;
+}
+int ssx3_grid_world_close_continue(struct ssx3_grid_world *w,struct ssx3_grid_retirement_outcome *out)
+{return retire_world(w,NULL,NULL,out);}
+int ssx3_grid_world_unload_continue(struct ssx3_grid_world *w,struct ssx3_native_strm **keep,unsigned char **scratch,
+ struct ssx3_grid_retirement_outcome *out)
+{return retire_world(w,keep,scratch,out);}
 int ssx3_grid_world_close(struct ssx3_grid_world *w,int *retired_error)
-{return close_world(w,NULL,NULL,retired_error);}
-int ssx3_grid_world_unload(struct ssx3_grid_world *w,struct ssx3_native_strm **keep,
- unsigned char **scratch,int *retired_error)
-{return close_world(w,keep,scratch,retired_error);}
+{
+ if(!retired_error)return 0;struct ssx3_grid_retirement_outcome out={0};int error=ssx3_grid_world_close_continue(w,&out);
+ *retired_error=out.operation_error?out.operation_error:error;return out.completed;
+}
+int ssx3_grid_world_unload(struct ssx3_grid_world *w,struct ssx3_native_strm **keep,unsigned char **scratch,int *retired_error)
+{
+ if(!retired_error)return 0;struct ssx3_grid_retirement_outcome out={0};int error=ssx3_grid_world_unload_continue(w,keep,scratch,&out);
+ *retired_error=out.operation_error?out.operation_error:error;return out.completed;
+}
 
 /* 1A52B0: each x87 intermediate has its original F32 store. The numeric
  * helpers provide PC24 behavior and the thread's native FP environment. */
@@ -1267,6 +1474,7 @@ int ssx3_grid_world_stream_open(struct ssx3_grid_world *w,struct ssx3_native_fil
 int ssx3_grid_world_stream_begin(struct ssx3_grid_world *w,size_t group,const char *path,int32_t offset,uint32_t count,uint16_t texture_base)
 {
  if(!w||!w->world||w->closing||!w->stream||!w->stream_scratch||!w->stream_load||w->stream_request||group>=w->group_count)return EINVAL;
+ if(w->operation_error)return w->operation_error;if(w->consumed_retirement_error)return w->consumed_retirement_error;
  int error=ssx3_native_strm_enqueue_owned(w->stream,path,offset,UINT32_C(0x444e4543),&w->stream_request);
  if(w->stream_request){
   /* 1A51D0 clears the preceding final-header state on a real new request. */
@@ -1283,37 +1491,29 @@ int ssx3_grid_world_stream_begin(struct ssx3_grid_world *w,size_t group,const ch
 static int return_segment(struct ssx3_grid_world *w)
 {
  struct ssx3_native_strm_segment *s=w->stream_segment;if(!s)return 0;
- int e;bool committed=false;
- if(!w->segment_pinned){e=ssx3_native_strm_segment_pin_attempt(s,&committed);if(committed)w->segment_pinned=1;if(e)return e;}
- if(!w->segment_returned){
-  e=ssx3_native_strm_segment_return(s);
-  int lock=pthread_mutex_lock(&s->owner->lock);if(lock)return e?e:lock;
-  w->segment_returned=s->returned;lock=pthread_mutex_unlock(&s->owner->lock);
-  if(e||lock)return e?e:lock;
+ int error=0,first=0;bool committed=false;
+ if(!w->segment_pinned){error=ssx3_native_strm_segment_pin_attempt(s,&committed);if(committed)w->segment_pinned=1;if(error)return error;}
+ if(!w->segment_returned){struct ssx3_native_strm_retirement child={0};error=ssx3_native_strm_segment_return_continue(s,&child);
+  operation_error(w,child.operation_error);consumed_retirement_error(w,child.cleanup_error);
+  if(!child.completed)return error?error:EBUSY;w->segment_returned=1;first=child.cleanup_error?child.cleanup_error:child.operation_error;
  }
- committed=false;e=ssx3_native_strm_segment_unpin_attempt(s,&committed);
- if(committed){w->stream_segment=NULL;w->segment_pinned=w->segment_returned=w->segment_decoded=0;}
- return e;
+ committed=false;error=ssx3_native_strm_segment_unpin_attempt(s,&committed);
+ if(committed){w->stream_segment=NULL;w->segment_pinned=w->segment_returned=w->segment_decoded=0;consumed_retirement_error(w,error);}
+ return first?first:error;
 }
+
 int ssx3_grid_world_stream_cancel(struct ssx3_grid_world *w)
 {
- if(!w||!w->stream)return EINVAL;
- if(w->stream_error&&!w->close_error)w->close_error=w->stream_error;
+ if(!w||!w->stream)return EINVAL;operation_error(w,w->stream_error);
  if(!w->stream_request)return 0;
- int error=return_segment(w);if(error){if(!w->close_error)w->close_error=error;return error;}
- error=ssx3_native_strm_cancel_owned(w->stream,w->stream_request);
- if(error){
-  int lock=pthread_mutex_lock(&w->stream->lock);if(lock)return lock;
-  int retired=w->stream_request!=w->stream->current_file&&w->stream_request->completed&&
-   !w->stream_request->segment_refs;
-  lock=pthread_mutex_unlock(&w->stream->lock);if(lock)return lock;
-  if(!retired)return error;
-  if(!w->close_error)w->close_error=error;
- }
- if(w->stream_load&&!ssx3_grid_world_load_close(w,w->stream_load))return w->source_error?w->source_error:EBUSY;
+ int error=return_segment(w);if(error)return error;
+ struct ssx3_native_strm_retirement child={0};error=ssx3_native_strm_cancel_owned_continue(w->stream,w->stream_request,&child);
+ operation_error(w,child.operation_error);consumed_retirement_error(w,child.cleanup_error);
+ if(!child.completed)return error?error:EBUSY;
+ if(w->stream_load&&!ssx3_grid_world_load_close(w,w->stream_load))return EBUSY;
  error=ssx3_native_strm_release_owned(w->stream,&w->stream_request);
  if(error&&w->stream_request)return error;
- if(error&&!w->close_error)w->close_error=error;
+ consumed_retirement_error(w,error);
  if(w->record_heap)free(w->record_bytes);w->record_heap=0;w->record_bytes=NULL;w->record_size=w->record_read=0;
  w->scratch_size=w->scratch_cursor=0;w->header_used=0;w->record_admitted=0;w->records_remaining=0;w->stream_error=0;return 0;
 }
@@ -1487,6 +1687,6 @@ next_segment:
   }
  }
  error=ssx3_native_strm_release_owned(w->stream,&w->stream_request);
- if(error){w->stream_error=error;if(!w->stream_request&&!w->close_error)w->close_error=error;}
+ if(error){w->stream_error=error;if(!w->stream_request)operation_error(w,error);}
  return error;
 }

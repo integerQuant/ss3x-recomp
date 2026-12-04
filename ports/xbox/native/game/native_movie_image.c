@@ -1,4 +1,5 @@
 #include "native_movie_image.h"
+#include "native_strm_owner.h"
 #include "native_renderer_source.h"
 #include "native_movie_decoder.h"
 #include "native_renderer_owner.h"
@@ -19,6 +20,7 @@ static int image_failure(const struct ssx3_renderer *r)
 
 int ssx3_native_movie_image_open(struct ssx3_native_movie_image_owner *m,struct ssx3_renderer *r,uint32_t width,uint32_t height,uint32_t draw_sort)
 {
+ if(m&&m->closing)return EBUSY;
  if(!m||!r||m->renderer||m->selector!=-1||!width||!height||(width&1)||width>INT16_MAX||height>INT16_MAX)return EINVAL;
  if(!ssx3_renderer_is_source(r))return EPERM;
  m->renderer=r;m->width=width;m->height=height;m->draw_sort=draw_sort;
@@ -45,6 +47,7 @@ int ssx3_native_movie_image_open(struct ssx3_native_movie_image_owner *m,struct 
 }
 int ssx3_native_movie_image_publish(struct ssx3_native_movie_image_owner *m,const struct ssx3_native_movie_input *frame)
 {
+ if(m&&m->closing)return EBUSY;
  if(!m||!m->opened||!frame||frame->width!=m->width||frame->height!=m->height)return EINVAL;
  if(!ssx3_renderer_is_source(m->renderer))return EPERM;
  if(m->presentation_stage)return EBUSY;
@@ -56,6 +59,7 @@ int ssx3_native_movie_image_publish(struct ssx3_native_movie_image_owner *m,cons
 }
 int ssx3_native_movie_image_snapshot(struct ssx3_native_movie_image_owner *m)
 {
+ if(m&&m->closing&&m->close_stage)return EBUSY;
  if(!m||!m->opened||!m->published||!m->selected)return EINVAL;
  if(!ssx3_renderer_is_source(m->renderer))return EPERM;
  if(!m->dirty)return 0;
@@ -71,6 +75,7 @@ int ssx3_native_movie_image_snapshot(struct ssx3_native_movie_image_owner *m)
 }
 int ssx3_native_movie_image_consume(struct ssx3_native_movie_image_owner *m)
 {
+ if(m&&m->closing&&m->close_stage)return EBUSY;
  if(!m||!m->opened)return EINVAL;
  if(!m->published)return 0; /* The actual opaque-black texture is already clear. */
  int error=ssx3_native_movie_image_snapshot(m);
@@ -129,6 +134,7 @@ static int draw_current(struct ssx3_native_movie_image_owner *m,
 int ssx3_native_movie_image_redraw(struct ssx3_native_movie_image_owner *m,
  struct ssx3_command_banks *banks,struct ssx3_native_view_matrix_stack *view)
 {
+ if(m&&m->closing)return EBUSY;
  if(m&&m->presentation_stage)return EBUSY;
  int attempted;return draw_current(m,banks,view,&attempted);
 }
@@ -137,6 +143,7 @@ int ssx3_native_movie_image_present(struct ssx3_native_movie_image_owner *m,
  struct ssx3_native_movie_decoder *decoder,struct ssx3_command_banks *banks,
  struct ssx3_native_view_matrix_stack *view,int *frame_consumed)
 {
+ if(m&&m->closing)return EBUSY;
  if(frame_consumed)*frame_consumed=0;
  if(!m||!m->opened||!decoder||!banks||!view||!frame_consumed)return EINVAL;
  if(!ssx3_renderer_is_source(m->renderer))return EPERM;
@@ -177,17 +184,19 @@ int ssx3_native_movie_image_cancel_presentation(struct ssx3_native_movie_image_o
  m->presenting_decoder=NULL;m->presentation_stage=0;return 0;
 }
 
-int ssx3_native_movie_image_close(struct ssx3_native_movie_image_owner *m)
+int ssx3_native_movie_image_close_continue(struct ssx3_native_movie_image_owner *m,struct ssx3_native_strm_retirement *out)
 {
- if(!m)return EINVAL;
- if(!m->renderer)return 0;
- if(!ssx3_renderer_is_source(m->renderer))return EPERM;
- if(m->presenting_decoder||m->presentation_stage)return EBUSY;
- if(m->selector>=0&&!ssx3_renderer_texture_remove(m->renderer,(unsigned)m->selector))return EIO;
- m->selector=-1;m->opened=0;
- ssx3_native_movie_frames_close(&m->frames);m->selected=NULL;
- /* 171240 removes its texture, frees both CPU banks, then calls1C2880.
-  * Actual Vulkan submissions already own their copied bytes and leases. */
- if(!ssx3_renderer_clear_bindings(m->renderer))return EIO;
- memset(m,0,sizeof *m);m->selector=-1;return 0;
+ if(!out)return EINVAL;*out=(struct ssx3_native_strm_retirement){0};if(!m)return EINVAL;
+ if(!m->renderer){out->completed=1;return 0;}if(!ssx3_renderer_is_source(m->renderer))return EPERM;
+ if(m->presenting_decoder||m->presentation_stage||m->close_running)return EBUSY;
+ m->closing=m->close_running=1;int error=0;
+ out->operation_error=m->operation_error?m->operation_error:m->consumer_error;
+ if(!m->close_stage){if(m->selector>=0&&!ssx3_renderer_texture_remove(m->renderer,(unsigned)m->selector)){error=EIO;goto pending;}
+  m->selector=-1;m->opened=0;ssx3_native_movie_frames_close(&m->frames);m->selected=NULL;m->close_stage=1;}
+ if(!ssx3_renderer_clear_bindings(m->renderer)){error=EIO;goto pending;}
+ out->cleanup_error=m->close_error;out->completed=1;memset(m,0,sizeof *m);m->selector=-1;return out->cleanup_error;
+pending:
+ if(error&&!m->close_error)m->close_error=error;m->close_running=0;out->cleanup_error=m->close_error;return error;
 }
+int ssx3_native_movie_image_close(struct ssx3_native_movie_image_owner *m)
+{struct ssx3_native_strm_retirement out={0};return ssx3_native_movie_image_close_continue(m,&out);}

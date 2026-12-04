@@ -2,7 +2,7 @@
 #define SSX3_NATIVE_PLAYER_IMPACT_H
 #include <stdint.h>
 #include "native_world_contact.h"
-struct ssx3_player;struct ssx3_player_reset_services;
+struct ssx3_player;struct ssx3_player_reset_services;struct ssx3_scene_spatial_lifetime;struct ssx3_grid_dynamic_object_pool;
 /* The real 2C1C0/29910 argument: contact point, relative velocity,
  * collision normal and impact strength. Native fields are semantic rather
  * than an executable Source layout; callers retain their real resources. */
@@ -13,9 +13,11 @@ int ssx3_player_impact_construct(const struct ssx3_player *,const struct ssx3_re
  const float zero_direction[4],const struct ssx3_world_contact *,struct ssx3_player_impact *);
 struct ssx3_player_impact_publication {
  struct ssx3_world_contact contact;struct ssx3_player_impact impact;
+ struct ssx3_scene_spatial_lifetime *object_lifetime,*actor_lifetime;unsigned query_owned;
 };
 /*2C1C0 publishes one real object loan;24C78/retirement releases it. */
 int ssx3_player_impact_publish(struct ssx3_player_impact_publication *,const struct ssx3_world_contact *,const struct ssx3_player_impact *);
+int ssx3_player_impact_complete(struct ssx3_player_impact_publication *,struct ssx3_grid_dynamic_object_pool *);
 void ssx3_player_impact_clear(struct ssx3_player_impact_publication *);
 int ssx3_player_impact_reaction(struct ssx3_player *,const struct ssx3_player_reset_services *,
  const struct ssx3_player_impact *,uint8_t sound);

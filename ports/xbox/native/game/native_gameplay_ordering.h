@@ -4,11 +4,12 @@
 /* Borrow the already-established process GameMode storage: slots=33A550,
  * ranks=33A578, results=33A5B4, player_status=33A5A8. */
 struct ssx3_game_mode_process;
-struct ssx3_player_manager;struct ssx3_character_process;struct ssx3_game_services_data;
+struct ssx3_player_manager;struct ssx3_player;struct ssx3_character_process;struct ssx3_game_services_data;
 /* 51AF0(0), after the actual kind-1 service acquisition. */
 int ssx3_gameplay_ordering_first_selected(const struct ssx3_character_process *,const struct ssx3_game_services_data *,int32_t *slot);
 /* 12AA0 walks the actual human Players and their +4D0 values. */
 int ssx3_gameplay_ordering_competitors_ready(const struct ssx3_player_manager *,int *ready);
+int ssx3_gameplay_ordering_competitors_ready_for_player(const struct ssx3_player_manager *,const struct ssx3_player *,int *ready);
 /* CD2F0 invalidates one inverse entry. */
 int ssx3_gameplay_ordering_invalidate(struct ssx3_game_mode_process *,unsigned);
 struct ssx3_rider_metrics;struct ssx3_player;

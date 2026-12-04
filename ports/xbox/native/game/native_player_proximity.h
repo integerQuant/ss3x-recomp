@@ -14,4 +14,6 @@ int ssx3_player_manager_update_proximity(struct ssx3_player_manager *,const stru
 int ssx3_player_manager_proximity_abort(struct ssx3_player_manager *,int *completed);
 /* 4BEF0 reads the category byte of that same saved row. */
 int ssx3_player_proximity_category(const struct ssx3_player_reset_services *,unsigned first,unsigned second,int *kind);
+struct ssx3_sound_cancel_outcome;
+int ssx3_player_manager_proximity_abort_continue(struct ssx3_player_manager *,struct ssx3_sound_cancel_outcome *);
 #endif

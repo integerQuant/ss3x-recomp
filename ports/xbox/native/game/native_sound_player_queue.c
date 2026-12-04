@@ -55,29 +55,42 @@ static int add(struct ssx3_native_sound_context *o,struct ssx3_sound_queue_word 
   if(peek(o,1).object){release(first);return ENOTSUP;}
   skip(o);struct ssx3_sound_queue_word old=take(o);struct ssx3_sound_monitor_outcome outcome={0};
   int e=ssx3_sound_inherited_stop_monitor(&o->inherited,1,old.value,0.0f,&outcome);release(old);
-  if(e){o->player_queue_evict.active=1;o->player_queue_evict.stop_done=outcome.backend_completed;
+  if(e||!outcome.backend_completed){if(!e)e=EBUSY;o->player_queue_evict.active=1;o->player_queue_evict.stop_done=outcome.backend_completed;
    o->player_queue_evict.error=e;o->player_queue_evict.old_handle=old.value;
    o->player_queue_evict.first=first;o->player_queue_evict.handle=handle;o->player_queue_evict.ticks=ticks;
    o->player_queue_evict.parameter=parameter;o->player_queue_evict.subject=subject;o->player_queue_failure=e;return e;}skip(o);skip(o);skip(o);
  }
  put(o,first);put_int(o,handle);put_int(o,ticks);put_int(o,parameter);put_int(o,subject);return 0;
 }
-int ssx3_sound_player_queue_abort_eviction(struct ssx3_native_sound_context *o,int *completed)
+int ssx3_sound_player_queue_abort_eviction_continue(struct ssx3_native_sound_context *o,struct ssx3_sound_cancel_outcome *out)
 {
- if(!valid(o)||!completed||!o->process||!o->process->callbacks)return EINVAL;*completed=0;
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};
+ if(!valid(o)||!o->process||!o->process->callbacks)return EINVAL;
  if(!ssx3_process_callbacks_is_actor(o->process->callbacks))return EPERM;
- if(!o->player_queue_evict.active){*completed=1;return 0;}
- if(!o->player_queue_evict.stop_done){struct ssx3_sound_monitor_outcome outcome={0};
-  int e=ssx3_sound_inherited_stop_monitor(&o->inherited,1,o->player_queue_evict.old_handle,0.0f,&outcome);
-  if(outcome.backend_completed)o->player_queue_evict.stop_done=1;
-  if(!o->player_queue_evict.stop_done)return e?e:EBUSY;
-  if(e&&!o->player_queue_evict.error)o->player_queue_evict.error=e;
+ if(!o->player_queue_evict.active){out->completed=1;return 0;}
+ out->operation_error=o->player_queue_evict.error;out->cleanup_error=o->player_queue_evict.cleanup_error;
+ if(!o->player_queue_evict.cancel_active){int diagnostic=0;
+  int e=ssx3_sound_inherited_handoff_stop_error(&o->inherited,1,o->player_queue_evict.old_handle,&diagnostic);if(e)return e;
+  if(diagnostic&&!o->player_queue_evict.error)o->player_queue_evict.error=diagnostic;
+  o->player_queue_evict.cancel_active=1;
+ }
+ if(!o->player_queue_evict.stop_done){struct ssx3_sound_monitor_outcome child={0};
+  int e=ssx3_sound_inherited_stop_monitor(&o->inherited,1,o->player_queue_evict.old_handle,0.0f,&child);
+  if(child.consumed_error&&!o->player_queue_evict.cleanup_error)o->player_queue_evict.cleanup_error=child.consumed_error;
+  if(child.backend_completed){o->player_queue_evict.stop_done=1;if(e&&!o->player_queue_evict.cleanup_error)o->player_queue_evict.cleanup_error=e;}
+  if(!o->player_queue_evict.stop_done){out->operation_error=o->player_queue_evict.error;out->cleanup_error=o->player_queue_evict.cleanup_error;return e?e:EBUSY;}
  }
  skip(o);skip(o);skip(o);
  put(o,o->player_queue_evict.first);put_int(o,o->player_queue_evict.handle);put_int(o,o->player_queue_evict.ticks);
  put_int(o,o->player_queue_evict.parameter);put_int(o,o->player_queue_evict.subject);
- int e=o->player_queue_evict.error;memset(&o->player_queue_evict,0,sizeof o->player_queue_evict);
- o->player_queue_failure=0;*completed=1;return e;
+ out->operation_error=o->player_queue_evict.error;out->cleanup_error=o->player_queue_evict.cleanup_error;
+ memset(&o->player_queue_evict,0,sizeof o->player_queue_evict);o->player_queue_failure=0;out->completed=1;return out->cleanup_error;
+}
+int ssx3_sound_player_queue_abort_eviction(struct ssx3_native_sound_context *o,int *completed)
+{
+ if(!completed)return EINVAL;*completed=0;struct ssx3_sound_cancel_outcome out={0};
+ int e=ssx3_sound_player_queue_abort_eviction_continue(o,&out);*completed=(int)out.completed;
+ return out.completed&&out.operation_error?out.operation_error:e;
 }
 int ssx3_sound_player_queue_add(struct ssx3_native_sound_context *o,int32_t kind,int32_t handle,int32_t ticks,int32_t parameter,int32_t subject)
 {return add(o,(struct ssx3_sound_queue_word){.value=kind},handle,ticks,parameter,subject);}
