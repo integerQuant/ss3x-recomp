@@ -29,6 +29,11 @@ unfinished. A component pass never establishes completion of its parent service.
 
 ## Implementation and verification
 
+The owner stopped runtime launches after collecting the gameplay checkpoint on
+2026-12-04. Do not launch the title, gameplay fixtures or automated gameplay input
+until the owner explicitly requests it. Source development may continue under
+the existing workflow. Preserve and reuse the recorded evidence.
+
 - Use original Xbox evidence and existing native owners before designing behavior.
   Saved analysis first; targeted REA or authenticated mapped bytes when necessary.
 - Work through the whole connected responsibility before verification. No early

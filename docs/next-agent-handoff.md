@@ -1,34 +1,34 @@
 # Current handoff
 
-Main completed frontend panel visibility and normal window-close cleanup on
-`work/native-replay`. Other sessions remain stopped.
-Read [AGENTS](../AGENTS.md), [workflow](active-workflow.md),
-[checklist](../knowledge/Work%20checklist.md),
-[frontend](../knowledge/Frontend%20selection.md) and
-[runtime](../knowledge/Runtime%20and%20startup.md).
+Main owns normal native gameplay development on `work/native-replay`; other
+sessions remain stopped. The owner stopped all title/gameplay launches after the
+current evidence collection. Do not run gameplay or automated input until asked.
+Source development remains authorized under [AGENTS](../AGENTS.md) and the
+[workflow](active-workflow.md). Read the [checklist](../knowledge/Work%20checklist.md)
+and [gameplay status](../knowledge/Gameplay%20status.md).
 
-## Completed production milestone
+## Established boundary
 
-Context-wide screen lookup restores original map panel ownership instead of
-silently looking for Map nodes in the decorative template. Stages, information,
-confirmation and image indicators share the corrected native lookup.
-Render commands preserve originating graphics cancellation and existing failures.
-File waits report real callback retirement during waits, preventing false I/O
-failure while music joins a stream that has already consumed its request.
-Optimized Debug4/audits-off actual title verification passed normal startup,
-character setup, clean Peak/Mode/Event panels, Back/reopening, mode navigation and
-progression to My Rules. Normal window close completed all retirement with exit0.
-Software input used actual uinput/SDL/controller/UI delivery; no state injection.
-Raw receipts, screenshots, readiness and debugger evidence remain ignored.
+Normal Single Event → Zoe → Snow Jam reaches course/roster/Sound/HUD loading,
+GameModule activation and the real pre-event scene. The owner confirmed brief
+responsive gameplay with NPC models in the latest production build.
+Geometry is broken. The latest run returned native `EINVAL`; retirement completed
+while preserving that error. Exact failing gameplay owner was not logged.
+A separate Conquer the Mountain attempt failed during rider loading with `EBUSY`
+and retained cleanup. Do not conflate the routes or claim reliable gameplay.
+Frontend panels and normal frontend window-close acceptance remain established.
 
-## Next production checkpoint
+## Next source responsibility
 
-Confirm My Rules through normal UI, then qualify event loading and activated
-GameModule gameplay, sustained riding and return. Review complete native
-responsibilities and dependencies before the next substantial verification.
-Gameplay-map info/confirmation, gameplay shutdown and broader Replay paths remain
-unqualified. Replay/row47 parents and physical-controller/Original limits stay open.
-The installed title was preserved; verification used the rebuilt production target.
+Review and repair complete gameplay frame/state/Player/Script/Sound/Replay/draw
+contracts around the current native failure. Resolve the separate career loading
+and cleanup contract, then geometry publication/matrices/decoding/pose ownership.
+Build real dependencies; no state injection or category-specific workarounds.
+Future runtime requires complete readiness review and the owner’s explicit request.
 
-Local milestone commits and remote pushes are authorized for port work.
-Preserve original inputs, saves and recovery archives; keep raw evidence external.
+Exact executable, source snapshot/patch, receipts, saved pre-event screenshot and
+Original comparisons are archived in ignored local context. The owner’s gameplay
+observation is labeled separately from agent captures and recorded native outcomes.
+Replay/row47, sustained play, event completion, return/reentry and broader coverage
+remain open. Installed title, original inputs, saves and recovery are preserved.
+Substantial milestone commits and remote pushes remain authorized.

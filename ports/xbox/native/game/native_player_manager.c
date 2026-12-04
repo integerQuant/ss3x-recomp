@@ -409,7 +409,7 @@ static int construct_computers(struct ssx3_player_manager *m,struct ssx3_game_se
  if(e)return construct_failed(m,e);
  if(parents.gameplay!=m->gameplay||parents.services!=services)return construct_failed(m,EINVAL);
  struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
- e=ssx3_game_services_player_state_borrow(services,&characters,&data);if(e)return construct_failed(m,e);
+ e=ssx3_game_services_player_state_borrow_marshaled(services,&characters,&data);if(e)return construct_failed(m,e);
  if(characters!=parents.characters||data!=parents.service_data)return construct_failed(m,EINVAL);
  while(m->phase_construct.remaining>0){
   int32_t index=*count,n=m->phase_construct.next;

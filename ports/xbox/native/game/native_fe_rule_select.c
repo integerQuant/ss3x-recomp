@@ -14,6 +14,7 @@
 #include "native_ui_controller_overlay.h"
 #include "native_ui_graph.h"
 #include "native_ui_menu.h"
+#include "native_ui_pair.h"
 #include "native_ui_selector.h"
 #include "native_ui_text.h"
 #include "native_ui_input.h"
@@ -126,8 +127,10 @@ static int notice(struct ssx3_ui_context *base,struct ssx3_ui_object *v,uint32_t
  if(code==7){if(!ssx3_fe_help_construct(&o->frontend->help_context,o->frontend,1,error))return 0;
   struct ssx3_ui_context *h=ssx3_fe_help_context(o->frontend->help_context);h->state_flags=(uint16_t)((h->state_flags&0xc1ffu)|0x100u);
   enum ssx3_ui_engine_status st=ssx3_ui_engine_register_ordinary(base->engine,h,0,0);if(st!=SSX3_UI_ENGINE_OK){*error=base->engine->native_error?base->engine->native_error:EINVAL;return 0;}return 1;}
- if(code==5||code==6){if(code==5){if(!v->definition||v->definition->node_kind!=3){*error=EINVAL;return 0;}
-   struct ssx3_ui_menu *m=(void *)v;if(!m->selected){*error=EINVAL;return 0;}if(m->selected->command!=0)return 1;}
+ if(code==5||code==6){if(code==5){if(!v->definition||v->definition->node_kind!=5){*error=EINVAL;return 0;}
+   struct ssx3_ui_pair *pair=(void *)v;struct ssx3_ui_object *selector=pair->second;
+   if(!selector||!selector->definition||selector->definition->node_kind!=2){*error=EINVAL;return 0;}
+   if(selector->command!=0)return 1;}
   if(!o->return_phase){int ok=code==5?ssx3_fe_delegate_create_next(o->frontend,base,v->command,&o->successor,error):
     ssx3_fe_delegate_create_back(o->frontend,base,v->command,&o->successor,error);if(!ok)return 0;o->return_phase=1;}
   if(o->return_phase==1&&o->successor){enum ssx3_ui_engine_status st=ssx3_ui_engine_register_primary(base->engine,o->successor);

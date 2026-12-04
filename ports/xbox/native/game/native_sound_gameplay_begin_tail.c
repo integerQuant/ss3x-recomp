@@ -423,8 +423,7 @@ int ssx3_sound_gameplay_begin_tail(struct ssx3_native_sound_context *o,struct ss
  if(!o||!g||!completed||!o->process||!o->process->callbacks||!g->players||!g->process)return EINVAL;*completed=0;
  if(!ssx3_process_callbacks_is_actor(o->process->callbacks))return EPERM;
  if(o->process->published!=o||o->source_stopped||o->process->retiring)return EBUSY;
- if(((g->process->game_mode.selection.session<0||g->process->game_mode.selection.session>2)||g->process->game_mode.selection.category!=3)&&
-    ((g->process->game_mode.selection.session!=0&&g->process->game_mode.selection.session!=1)||g->process->game_mode.selection.category!=4||g->process->game_mode.selection.event!=12))return ENOTSUP;
+ if(g->process->game_mode.selection.session<0||g->process->game_mode.selection.session>2)return ENOTSUP;
  if(g->players->populated_init.stage)return EBUSY;
  if(o->scene18_speech_retired)return o->scene18_latched_error?o->scene18_latched_error:ECANCELED;
  if(o->scene18_latched_error&&(o->scene18.stage||o->scene18_retry_timers||o->gameplay_events.callback3_phase||o->gameplay_events.callback_error))return o->scene18_latched_error;
@@ -480,7 +479,7 @@ int ssx3_sound_gameplay_begin_tail(struct ssx3_native_sound_context *o,struct ss
  if(o->gameplay_begin_tail.stage==16){
   int present=0;int e=ssx3_game_services_kind_access(o->process->services,0,&present);if(e){o->gameplay_begin_tail.error=e;return e;}
   (void)present; /* 4BB70 result is discarded. */
-  o->gameplay_begin_tail.stage=ssx3_native_float_equal(o->settings.values[3].requested,0.0f)?19:17;
+  o->gameplay_begin_tail.stage=(g->process->game_mode.selection.session==0||ssx3_native_float_equal(o->settings.values[3].requested,0.0f))?19:17;
  }
  if(o->gameplay_begin_tail.stage==17){
   int accepted=0,e=ssx3_native_audio_actor_lock(o->settings.actor);if(e)return e;

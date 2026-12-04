@@ -9,21 +9,22 @@ the current owner must acknowledge it here before shared files change.
 
 ## Main — native Replay and title frontier
 
-- Completed production frontend panel visibility and normal window-close cleanup.
-  Other sessions are stopped; their sections retain earlier packet checkpoints.
-- Map stages/info/confirmation/indicators resolve nodes across the real context's
-  attached screens, matching Original ownership instead of the decorative template.
-- Render commands preserve graphics host-close provenance and earlier errors.
-- File waits publish actual callback retirement during waits; music joins no longer
-  manufacture I/O failure after real request consumption.
-- Actual optimized Debug4/audits-off title passed startup, Zoe setup, clean
-  Peak/Mode/Event panels, Back/reopen, mode navigation and progression to My Rules.
-- Normal window close completed all owners and exited0. Software-controller input
-  uses actual uinput/SDL/UI delivery. Raw evidence/readiness remain ignored.
-- Next: My Rules confirmation → loading → activated gameplay → riding/return.
-  Gameplay-map variants, gameplay shutdown, Replay/row47 and physical E7 stay open.
-- Work is canonical production. Local milestone commits and remote pushes are
-  authorized. Installed title, original inputs, saves and recovery are preserved.
+- Main owns normal gameplay development; other sessions remain stopped.
+- Owner stopped title/gameplay launches and automated input until explicitly asked.
+  Source development remains authorized. No title or virtual input host is running.
+- Normal Single Event → Zoe → Snow Jam loads and activates the native module.
+  Agent captured the real pre-event scene; owner confirmed brief responsive play
+  with NPC models in the latest build. Geometry is broken.
+- Current gameplay returned native `EINVAL`; retirement completed with that error.
+  Exact failed owner remains unknown. Separate career roster `EBUSY` retained cleanup.
+- Next: complete frame/state/Player/Script/Sound/Replay/draw failure contracts,
+  career loading/retirement and geometry publication/matrix/mesh ownership.
+- [Gameplay status](../knowledge/Gameplay%20status.md) owns evidence and limits.
+  Exact executable/source/receipts/capture/Original comparisons are archived locally.
+- No complete gameplay/Replay/row47 claim. Sustained riding, event/return/reentry,
+  broad mode/course coverage and physical-controller qualification remain open.
+- Production integration, substantial milestone commits and pushes are authorized.
+  Installed title, original inputs, saves and recovery remain preserved.
 
 ## Second main — frontend selection and confirmation
 

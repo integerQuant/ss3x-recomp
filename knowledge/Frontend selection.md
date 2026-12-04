@@ -30,8 +30,9 @@ snapshot and flags before the real pre-game loader. They remain unverified.
 Career entry for all three courses, real movie/Script queues, music, retained
 waits and cancellation are now integrated, unverified. Script filter selection
 uses actual count-sized backing while preserving ranking, order and randomness.
-Terminal rule/bragging confirmation uses the real pre-game owner. T1 and
-GameModule publication remain incomplete.
+Terminal rule/bragging confirmation uses the real pre-game owner. Normal Single
+Event confirmation now reaches native module activation; full T1 and career
+qualification remain open.
 
 The previous native Profile callback selected the race provider, absent from the
 original callback, disabling full rider/controller commits. Partial screen-open
@@ -77,7 +78,8 @@ Code: [selection](../ports/xbox/native/game/native_fe_character_select.c),
 The actual title now passes normal startup and virtual-controller navigation through
 Single Event, Zoe selection, Setup Character, Peak, Mode and Event menus. The setup
 one-shot animation runs and returns to its authored idle. This clears the old
-character-selection crash boundary; it does not qualify event launch or gameplay.
+character-selection crash boundary. [Gameplay status](Gameplay%20status.md) records
+the later actual event launch and brief gameplay, including their remaining defects.
 Peak/Mode/Event panels now resolve visibility through their owning context across
 all attached screens. The decorative template no longer absorbs operations meant
 for the Map graph. Actual title checks passed forward selection, Back, reopening,

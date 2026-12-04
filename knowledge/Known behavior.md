@@ -301,3 +301,34 @@ without treating it as an unconsumed completed request or clearing real errors.
 The actual title passes normal window close after frontend navigation and My Rules:
 all owners retire and the process exits successfully. These corrections are in
 production and reversible in Git; broader gameplay/Replay shutdown remains open.
+
+My Rules confirmation previously treated the selected row as a menu, rejecting
+Continue before event loading. Original notifications pass the row pair and inspect
+its second child’s rule command. The production handler now follows that contract:
+Continue launches the selected event; A on a rule remains in the screen. Back,
+selector changes and help retain their separate existing handlers. Actual title
+confirmation now reaches module activation. Original menu, pair and rule-handler
+evidence stays local; [gameplay status](Gameplay%20status.md) owns runtime limits.
+
+Computer-roster construction used Source-only character-state borrows during
+allocation and tuning on the loader worker. Both now use the existing synchronous
+service rendezvous, preserving actual loaded owners, validation and errors. Ordinary
+Source callers remain direct. Construction, selection publication, partial abort,
+load/reset and shutdown were reviewed together. Single Event allocation/loading
+passes; broader variants and complete lifecycle qualification remain open.
+
+Gameplay Sound startup retained an obsolete category restriction despite its native
+query, reset and rider-sound backing. Original startup applies these owners across
+game categories. Native admission now preserves that shared contract, choosing
+startup music and course-announcement speech by the original session conditions.
+Actual Sound capabilities, partial failures and cancellation remain with their
+existing owners. Normal Race activation reaches the real pre-event scene.
+[Gameplay status](Gameplay%20status.md) records later play and remaining defects.
+
+Countdown entry/update retained category guards from earlier component coverage,
+rejecting Race after the real intro skip. Original entry uses the same countdown
+for categories outside its immediate-transition cases. Native entry/update now use
+that shared contract, including immediate transitions for categories four through
+six and retained category/session consistency. Countdown cue conversion preserves
+the original integer-to-float rounding across the full signed timer range. Real
+Manager ticks, Script start-light/gate calls, Replay and Sound owners remain required.

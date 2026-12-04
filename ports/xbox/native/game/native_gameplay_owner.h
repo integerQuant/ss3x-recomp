@@ -65,7 +65,7 @@ struct ssx3_native_gameplay_state {
  struct {unsigned entry_stage,exit_stage,select_stage,script_owned,ui_registered;int error,abort_error;struct ssx3_ui_context *ui_child;} state_sixteen;
  struct {unsigned active,entry_stage,select_stage,snapshot_bound;int error,abort_error;int32_t spawn_index;struct ssx3_transition_shape *shape;} state_fifteen;
  struct {unsigned active,stage,phase,update_stage,select_stage,channels_touched,snapshot_bound;int error,abort_error;int32_t argument,target,fade,select_argument;uint8_t ready,menu_open,preload_started,preload_owned,stack_owned;struct ssx3_ui_context *menu;struct ssx3_native_script_runtime *script;struct ssx3_script_transition_operation queue,transition;} state_fourteen;
- struct {unsigned stage;int error,session;struct ssx3_native_sound_context *sound;} state_three_update;
+ struct {unsigned stage;int error,session,category;struct ssx3_native_sound_context *sound;} state_three_update;
  unsigned pause_restart_inflight;
  unsigned module_stop_active,module_runtime_unpublished; /* real CC650/CC923 caller */
  unsigned activation_texture_marks; /* CA89E snapshot retained through CC914. */

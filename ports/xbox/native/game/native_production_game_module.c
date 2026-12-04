@@ -46,6 +46,7 @@
 #include <string.h>
 #include <stdatomic.h>
 #include <errno.h>
+#include <stdio.h>
 #include <stddef.h>
 #include <stdlib.h>
 
@@ -77,7 +78,14 @@ static void load(struct ssx3_native_execution_task *task)
  while(!ready){
   if(ssx3_native_execution_manager_stopping(m->loader.prefix.worker_manager)){task->native_error=ECANCELED;return;}
   int e=ssx3_gameplay_loader_step(&m->loader,&ready);
-  if(e){task->native_error=e;return;}
+  if(e){
+   fprintf(stderr,"native gameplay load failed: error=%d loader=%u prefix=%u course=%u roster=%u post_menu=%u initial_phase=%u\n",
+    e,m->loader.stage,m->loader.prefix.stage,m->loader.prefix.course.stage,m->loader.roster.stage,m->loader.post_menu.stage,m->loader.post_menu.initial_phase_stage);
+   fprintf(stderr,"native course phase failed: state=%d entry=%u update=%u script_entry=%u roster_rebuild=%u construction=%u reset=%u\n",
+    m->gameplay.course_phase.state,m->gameplay.course_phase.entry_stage,m->gameplay.course_phase.update_stage,
+    m->gameplay.script_channels?m->gameplay.script_channels->course.entry_stage:0,m->gameplay.players?m->gameplay.players->phase_rebuild_stage:0,
+    m->gameplay.players?m->gameplay.players->phase_construct.stage:0,m->gameplay.players?m->gameplay.players->course_reset_stage:0);
+   task->native_error=e;return;}
  }
 }
 /* A real activation wait services the same Source callbacks and timer actor
@@ -260,6 +268,11 @@ static struct ssx3_native_game_state_result start(struct ssx3_native_game_state 
   int native=0;
   if(!ssx3_native_file_pump_actor(m->gameplay.process->frontend->files,&native)){e=native?native:EIO;break;}
  }
+ fprintf(stderr,"native gameplay activation failed: error=%d stage=%u loader=%u post_menu=%u current=%d/%u pending=%d phase=%d/%u phase_pending=%d course=%d/%u sound=%u/%d\n",
+  e,m->gameplay.activation.stage,m->loader.stage,m->loader.post_menu.stage,m->gameplay.state_service.current,m->gameplay.state_service.current_present,
+  m->gameplay.state_service.pending,m->gameplay.state_service.phase,m->gameplay.state_service.phase_present,m->gameplay.state_service.phase_pending,
+  m->gameplay.course_phase.state,m->gameplay.course_phase.entry_stage,m->loader.post_menu.sound?m->loader.post_menu.sound->gameplay_query_start.stage:0,
+  m->loader.post_menu.sound?m->loader.post_menu.sound->gameplay_query_start.error:0);
  m->start_error=e?e:EIO;r.native_error=m->start_error;return r;
 }
 /* CAC00: the stream-pause virtual and the inherited fade are real predicates.

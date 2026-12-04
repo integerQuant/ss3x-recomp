@@ -2,8 +2,9 @@
 
 Track work here; use the [development plan](Development%20plan.md) for checkpoint
 boundaries and the [handoff](../docs/next-agent-handoff.md) for current authorization.
-Implementation resumed. **Active responsibility: complete native Replay** on
-`work/native-replay`, owned by Main.
+Implementation resumed. Main owns the **normal runtime frontier** on
+`work/native-replay`; complete native Replay remains open. Runtime launches are
+stopped by owner request; source development may continue.
 
 ## How to update
 
@@ -50,21 +51,26 @@ Details and current defects: [Replay](Replay.md).
 Details: [runtime](Runtime%20and%20startup.md), [riders/world](Riders%20and%20world.md).
 
 Main now owns the [normal runtime frontier](../docs/runtime-frontier-handoff.md):
-normal event launch/loading/gameplay after the completed Movie, character-selection,
-frontend panel and normal window-close repairs.
+normal loading/gameplay after the completed Movie, character-selection, frontend
+panel and window-close repairs. [Gameplay status](Gameplay%20status.md) records
+normal Single Event activation, brief control, geometry defects and native errors.
 Other sessions are stopped; T3–T5/T7 acceptance remains open.
 
 - [ ] T1 — **Partial:** genuine frontend profile/rider/device selection and confirmation through normal title entry; selection ownership, profile continuation, first-use transfer, full career entry/Script filters and terminal confirmation are integrated, unverified. Remaining normal-path dependencies need readiness review and integrated verification. The separate unbacked circuit branch does not establish a normal-entry blocker. [Frontend selection](Frontend%20selection.md) tracks the boundaries.
-- [ ] T2 — **Partial:** GameModule construction/load, roster and loading/music ownership are integrated. Normal title now passes character setup into selection menus; actual event launch, loading, activation, return and reentry remain unqualified. [Runtime/startup](Runtime%20and%20startup.md) records the boundary.
-- [ ] T3 — **Partial:** Player/Manager, Focus/Danger, state/simulation/WScript and native resource cancellation are integrated and compile. Normal gameplay frame/tick qualification remains open. [Riders/world](Riders%20and%20world.md) records the boundary.
-- [ ] T4 — **Open:** natural pre-event/countdown progression into gameplay through complete production frames.
+- [ ] T2 — **Partial:** normal Single Event course/roster/Sound/HUD loading and GameModule activation reach the real pre-event scene. Career roster loading can return `EBUSY` and retain cleanup. Return/reentry and broader variants remain open.
+- [ ] T3 — **Partial:** Player/Manager, Focus/Danger, state/simulation/WScript and cancellation are integrated. Owner confirms brief responsive gameplay and NPC models; full frame/tick fidelity and sustained stability remain open.
+- [ ] T4 — **Partial:** normal pre-event and brief gameplay reached; countdown category dispatch is corrected. Natural progression and complete frame qualification remain open.
 - [ ] T5 — **Partial:** sustained riding with genuine input, animation, physics, contacts, cameras, Script, Sound and effects.
 - [ ] T6 — **Partial:** moving-rider course streaming/transitions and complete module abort, return, shutdown and reentry.
 - [ ] T7 — **Active:** reviewed title checkpoint through normal character selection → event → sustained riding → return, explicitly establishing the old crash frontier's status.
 - [x] T7a — Normal actual title startup → Single Event → Zoe selection/setup → Peak/Mode/Event menus using real software-controller delivery; old character-selection crash cleared.
-- [ ] T7b — **Next:** My Rules confirmation → loading → actual activated gameplay, then sustained riding and return; normal title reaches My Rules.
+- [ ] T7b — **Partial:** My Rules confirmation, normal Single Event loading/activation and brief responsive gameplay reached. Sustained riding, correct geometry and return remain open.
 - [x] T7c — Real frontend window-close cancellation completes final Sound/Outer/file/graphics retirement and exits successfully. Gameplay shutdown remains separately unqualified.
 - [x] T7d — Shared Peak/Mode/Event panel visibility and authored info admission corrected; actual title forward/Back/reopen navigation renders separate panels.
+- [x] T7e — Normal Single Event → Zoe → Snow Jam loading and native module activation reach the rendered pre-event scene through real title input; owner confirms brief responsive gameplay with NPC models. Scope excludes sustained riding and rendering correctness.
+- [ ] T7f — **Next:** career rider-roster `EBUSY`, callback ownership and retained cleanup through complete loading/abort/reuse.
+- [ ] T7g — **Next:** corrupt gameplay geometry through complete World/render publication, camera/matrices, mesh/material decoding, pose/skinning and queued-reader ownership.
+- [ ] T7h — **Active:** resolve the current gameplay `EINVAL` through complete frame/state/Player/Script/Sound/Replay/draw contracts; exact failed owner remains unknown. Runtime launches require the owner’s explicit request.
 
 ## 3. Complete event loop and presentation
 

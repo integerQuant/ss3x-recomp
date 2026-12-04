@@ -29,7 +29,7 @@ int ssx3_gameplay_state_enter_three(struct ssx3_native_gameplay_state *g)
   if(!g->state_service.current_present||g->state_service.current!=2||!g->state_two.active||g->state_two.stage!=25||
      g->state_service.pending!=3||g->state_service.pending_argument||g->state_service.entry_incomplete||
      g->state_service.phase_present||g->state_service.phase_pending||g->state_service.hud_closing)return ENOTSUP;
-  if(((g->process->game_mode.selection.category!=3||(g->process->game_mode.selection.session<0||g->process->game_mode.selection.session>2))&&(g->process->game_mode.selection.category!=4||g->process->game_mode.selection.session!=1))||g->replay->state!=13)return ENOTSUP;
+  if(g->process->game_mode.selection.session<0||g->process->game_mode.selection.session>2)return ENOTSUP;
   int e=ssx3_native_sound_context_acquire_player(f->audio->owner);if(e)return e;
   g->state_three.sound=f->audio->owner;g->state_three.session=g->process->game_mode.selection.session;g->state_three.category=g->process->game_mode.selection.category;g->state_three.stage=1;
  }
@@ -52,7 +52,7 @@ int ssx3_gameplay_state_enter_three(struct ssx3_native_gameplay_state *g)
  if(g->state_three.stage==6){e=ssx3_native_replay_reset_recording(g->replay,g->players->human_count);if(e)return e;g->state_three.stage=7;}
  if(g->state_three.stage==7){e=ssx3_native_replay_start_recording(g->replay);if(e)return e;g->state_three.stage=8;}
  if(g->state_three.stage==8){e=ssx3_game_services_kind_access(f->services,0,&present);if(e)return e;g->state_three.stage=9;}
- if(g->state_three.stage==9){if(g->state_three.category==4){if(g->state_service.state_three_target){g->state_service.pending=g->state_service.state_three_target;g->state_service.pending_argument=g->state_service.state_three_argument;}g->state_three.stage=13;}else{ssx3_player_manager_set_state(g->players,4);g->state_three.stage=10;}}
+ if(g->state_three.stage==9){if(g->state_three.category>=4&&g->state_three.category<=6){if(g->state_service.state_three_target){g->state_service.pending=g->state_service.state_three_target;g->state_service.pending_argument=g->state_service.state_three_argument;}g->state_three.stage=13;}else{ssx3_player_manager_set_state(g->players,4);g->state_three.stage=10;}}
  if(g->state_three.stage==10){int consumed=0;e=ssx3_sound_state3_begin_cue(g->state_three.sound,&consumed);
   if(consumed)g->state_three.stage=11;if(e){g->state_three.error=e;return e;}if(!consumed)return EBUSY;}
  if(g->state_three.stage==11){e=ssx3_native_gameplay_course_wscript_named(g,ssx3_ui_name_id("StartlightBegin"));

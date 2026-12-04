@@ -14,6 +14,7 @@
 #include "native_sound_gameplay_frame.h"
 #include "native_sound_player_special.h"
 #include "native_fe_ui_context.h"
+#include "native_renderer_numeric.h"
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
@@ -36,12 +37,12 @@ int ssx3_gameplay_state_update_three(struct ssx3_native_gameplay_state *g)
   else if(replay==3||replay==5||replay==6||replay==8||replay==9)blocked=1;
   if(blocked)return 0;
   if(g->process->game_mode.selection.category==4){int present=0;return ssx3_game_services_kind_access(f->services,0,&present);}
-  if(g->process->game_mode.selection.category!=3||(g->process->game_mode.selection.session<0||g->process->game_mode.selection.session>2))return ENOTSUP;
+  if(g->process->game_mode.selection.session<0||g->process->game_mode.selection.session>2)return ENOTSUP;
   int e=ssx3_native_sound_context_acquire_player(f->audio->owner);if(e)return e;
-  g->state_three_update.sound=f->audio->owner;g->state_three_update.session=g->process->game_mode.selection.session;g->state_three_update.stage=1;
+  g->state_three_update.sound=f->audio->owner;g->state_three_update.session=g->process->game_mode.selection.session;g->state_three_update.category=g->process->game_mode.selection.category;g->state_three_update.stage=1;
  }
  if(g->state_three_update.error)return g->state_three_update.error;
- if(g->state_three_update.sound!=f->audio->owner||g->process->game_mode.selection.category!=3||g->process->game_mode.selection.session!=g->state_three_update.session)return EBUSY;
+ if(g->state_three_update.sound!=f->audio->owner||g->process->game_mode.selection.category!=g->state_three_update.category||g->process->game_mode.selection.session!=g->state_three_update.session)return EBUSY;
  int e=0,present=0;
  if(g->state_three_update.stage==1){e=ssx3_game_services_kind_access(f->services,0,&present);if(e)return e;
   g->state_three_update.stage=g->players->source_1c<=0?2:6;}
@@ -60,8 +61,7 @@ int ssx3_gameplay_state_update_three(struct ssx3_native_gameplay_state *g)
   g->state_three_update.stage=6;
  }
  if(g->state_three_update.stage==6){int32_t count=g->players->source_1c;
-  if(count < -180 || count > 180)return ENOTSUP; /* bounded exact x87 integer-to-float domain */
-  if(count%60==0){int consumed=0;e=ssx3_sound_countdown_cue(g->state_three_update.sound,count/60,&consumed);
+  if(count%60==0){int consumed=0;e=ssx3_sound_countdown_cue(g->state_three_update.sound,(int32_t)ssx3_native_original_i32_f32(count/60),&consumed);
    if(consumed)g->state_three_update.stage=g->state_three_update.sound->countdown_one.stage?8:7;
    if(e){if(!((e==EBUSY||e==EAGAIN)&&g->state_three_update.stage==8&&!g->state_three_update.sound->countdown_one.error))g->state_three_update.error=e;return e;}
    if(!consumed)return EBUSY;

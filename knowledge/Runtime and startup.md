@@ -4,14 +4,13 @@ The runtime must initialize and own the services used by normal game callers:
 files, input, clocks, threads, graphics, audio, configuration and saves.
 The title and its services retain original inputs for their actual lifetimes.
 
-The actual title now passes opening movies, normal character selection/setup and
-Peak/Mode/Event menus using virtual controllers; [frontend selection](Frontend%20selection.md)
-records the scoped acceptance. Normal event launch, loading and gameplay remain
-unqualified. Normal window close after frontend navigation now completes all
-retirement and exits successfully. Render commands preserve the actual graphics
-host-close outcome. File waits report requests consumed by callbacks during the
-wait, so music shutdown can join its real stream without a false I/O failure.
-Gameplay shutdown and other Replay branches retain their separate open acceptance.
+Normal frontend entry and frontend window-close retirement pass. Native event
+loading, module activation and initial gameplay now have actual-title evidence;
+[gameplay status](Gameplay%20status.md) owns its observed boundaries and failures.
+Render commands preserve originating cancellation, and file waits report actual
+callback retirement rather than manufacturing an I/O failure. Full gameplay return,
+reentry and normal shutdown remain unqualified. Runtime launches require the
+owner’s explicit request.
 
 ## Production initialization
 
@@ -23,26 +22,20 @@ process construction; it is shared by subsequent World/rider lifetimes.
 The affected moving-rider run progressed to real air and an active trick. Complete
 motion/HUD and course-transition acceptance is still blocked by Replay behavior.
 
-## GameModule loading and retirement
-
-Game loading owns its real UI before publishing the module task. Career uses
-controls or out-of-Lodge; quickplay/multiplayer use course or rider pictures.
-Live mapped values and frontend rules drive multiplayer refresh. These loading
-corrections are integrated, unverified; normal title entry remains unqualified.
+## GameModule retirement
 
 Native process-state retirement joins actual current/queued/partial frontend,
 loading and module owners after their worker. It retains incomplete cleanup and
-consumed errors. Title entry uses this shared owner; additional real caller joins
-are integrated with separate operation/cleanup outcomes. Saved Playback retains its real stream through roster rebuild
-and publication, independently of the guarded alternate Replay selector.
+consumed errors. Title entry uses this shared owner; complete gameplay return,
+abort and reentry still require qualification across the real callers.
 
 ## GameModule loading
 
 Game loading constructs the real loading UI before publishing the module task.
 Career selects its authored controls or out-of-Lodge screen; quickplay and
 multiplayer retain their course or character pictures. Multiplayer refreshes use
-live mapped character values and actual frontend rules. The source corrections
-remain unverified.
+live mapped character values and actual frontend rules. Single Event loading and
+activation reach the real pre-event scene; broader variants remain unqualified.
 
 Module readiness requires the real World, player roster, Replay/input, Sound/HUD,
 initial course phase and final managers, followed by actual worker join and
@@ -56,8 +49,8 @@ or multiplayer; otherwise the existing hints remain. Result, rank, profile and
 locale-sensitive time values come from their native owners. Hints use the mapped
 selection snapshot; multiplayer statistics use two direct snapshot portraits.
 The UI, picture/provider, texture, sound and worker owners retire before reuse.
-Normal/saved construction, cancellation, final retirement and reentry remain
-unverified through the actual title path.
+Normal/saved return construction, cancellation and reentry remain unqualified
+through the actual title path.
 
 Code: [game loading](../ports/xbox/native/game/native_loading_game.c),
 [frontend return loading](../ports/xbox/native/game/native_loading_frontend.c) and

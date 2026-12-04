@@ -7,9 +7,12 @@ Planning alone does not authorize stopped implementation to resume.
 
 ## Pick up work
 
-Start with the complete native Replay dependency used by rider frames and event/
-course transitions. Use the latest archived handoffs and canonical code. Reconcile
-private proposals before implementation; they are not production-ready code.
+Resume source development at the actual runtime defects in
+[gameplay status](Gameplay%20status.md): the gameplay error, separate career
+loading failure and corrupt geometry. Main owns this frontier. Replay remains a
+required complete native dependency whenever the connected work reaches it.
+The owner has stopped title/gameplay launches until an explicit request resumes
+runtime. Use saved evidence for development; do not rerun unchanged prefixes.
 
 For each responsibility: implement → identify missing dependency → implement that
 dependency natively → return. Establish its full original contract, not only the

@@ -4,6 +4,10 @@ Riders consume real input, animation, surface/actor contacts and course geometry
 Their state feeds scoring, effects, cameras, Sound and Replay. PlayerManager owns
 the full phase order and advances its tick only after a complete frame.
 
+[Gameplay status](Gameplay%20status.md) records current normal-title progress:
+brief responsive play and NPC models, corrupt geometry and an unresolved native
+error. Whole-frame fidelity and sustained riding remain open.
+
 ## Current implementation facts
 
 - Production rider speed limits are now initialized by the original startup work.
@@ -42,11 +46,9 @@ construction batches retain their exact retirement authority. Script leave keeps
 the live Player services needed by its genuine reset callback until detach ends.
 Ordinary production frame order and tick advancement remain unchanged.
 
-The frozen batch still requires real child backing for Script/course requests,
-Sound stop and speech, Replay/cameras, actual UI retirement and UI-file close.
-The snapshot and its connected consumers require canonical composition and review
-before shared verification;
-this does not establish integrated code or normal-title progression.
+The frozen batch and its missing child bodies have been composed into production.
+Whole-frame cancellation, course transitions and reuse remain unqualified through
+the normal title; historical component evidence retains its original limits.
 
 ## Open integration
 

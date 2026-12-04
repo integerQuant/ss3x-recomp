@@ -68,8 +68,7 @@ int ssx3_sound_gameplay_queries_start(struct ssx3_native_sound_context *o,struct
  if(ssx3_native_game_process_current()!=g->process||g->process->gameplay!=g)return ENODATA;
  if(o->scene18_speech_retired)return o->scene18_latched_error?o->scene18_latched_error:ECANCELED;
  if(o->scene18_latched_error&&(o->scene18.stage||o->scene18_retry_timers||o->gameplay_events.callback3_phase||o->gameplay_events.callback_error))return o->scene18_latched_error;
- if(((g->process->game_mode.selection.session<0||g->process->game_mode.selection.session>2)||g->process->game_mode.selection.category!=3)&&
-    ((g->process->game_mode.selection.session!=0&&g->process->game_mode.selection.session!=1)||g->process->game_mode.selection.category!=4||g->process->game_mode.selection.event!=12))return ENOTSUP;
+ if(g->process->game_mode.selection.session<0||g->process->game_mode.selection.session>2)return ENOTSUP;
  if(o->gameplay_query_start.aborting)return EBUSY;
  if(o->gameplay_query_start.error)return o->gameplay_query_start.error;
  if(!o->gameplay_query_start.stage){if(o->gameplay_reset.stage)return EBUSY;o->gameplay_query_start.stage=1;}
@@ -102,7 +101,7 @@ int ssx3_sound_gameplay_queries_start(struct ssx3_native_sound_context *o,struct
  }
  if(o->gameplay_query_start.stage==4){
   int keep=o->music.playlist_enabled&&o->music.current_sequence&&o->music.current_sequence->last_value==401;
-  if(!keep){int done=0;int e=ssx3_sound_gameplay_start_music(o,36,&done);
+  if(!keep){int done=0;int e=ssx3_sound_gameplay_start_music(o,g->process->game_mode.selection.session?36:0,&done);
    if(e==EBUSY&&o->countdown_one.stage&&!o->countdown_one.error)return e;
    if(e){o->gameplay_query_start.error=e;return e;}if(!done)return EBUSY;
   }

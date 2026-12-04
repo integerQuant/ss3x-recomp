@@ -6,6 +6,7 @@ The port is incomplete. The current handoff defines work authorization.
 ## Understand the port
 
 - [Port status](Port%20status.md): what exists and what remains unproven.
+- [Gameplay status](Gameplay%20status.md): current normal-entry evidence, failures and development entry points.
 - [Architecture](Architecture.md): runtime responsibilities and ownership.
 - [Runtime and startup](Runtime%20and%20startup.md): native services and initialization.
 - [Riders and world](Riders%20and%20world.md): motion, contacts and course changes.

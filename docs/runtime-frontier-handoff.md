@@ -1,16 +1,17 @@
 # Runtime frontier handoff
 
-Main passed the old character-selection frontier through the actual title.
-Normal software input reached Zoe setup, clean Peak/Mode/Event menus and My Rules.
-Movie startup/skip, frontend panel visibility and normal window-close retirement
-now pass. Third remains stopped; its Player/state/resource source is integrated.
-Read the [current handoff](next-agent-handoff.md),
-[coordination](session-coordination.md) and
-[work checklist](../knowledge/Work%20checklist.md) before claiming more work.
+Main owns the actual runtime frontier; Third remains stopped. Its implementation
+and missing child backing are integrated into production.
+Read [current handoff](next-agent-handoff.md), [coordination](session-coordination.md)
+and [checklist](../knowledge/Work%20checklist.md) before claiming work.
 
-Next qualify My Rules confirmation, normal event loading and activated gameplay,
-then sustained riding and return. Frontend acceptance does not qualify gameplay
-shutdown, gameplay-map information/confirmation or broader Replay behavior.
+[Gameplay status](../knowledge/Gameplay%20status.md) owns current evidence, limits
+and development entry points. Normal Single Event loading/activation and brief
+responsive gameplay are established within that scope. Geometry, a native gameplay
+error and separate career loading/retirement failures remain open.
 
-Use production source and the saved evidence index. Inputs, saves and recovery
-remain external. Physical-controller and Original Replay limits are unchanged.
+The owner stopped title/gameplay launches until explicitly requested. Continue
+source work from preserved evidence, complete native dependencies and review
+readiness before any later verification. Do not launch or send automated input.
+Keep inputs, saves, raw evidence and recovery external. Replay/row47 and physical
+controller qualification remain open; brief gameplay does not close parent services.
