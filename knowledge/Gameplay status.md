@@ -2,8 +2,9 @@
 
 The character-selection frontier is cleared. Normal Single Event → Zoe → Snow Jam
 loads the native GameModule and races with six riders. The latest controlled run
-reached 40 seconds and 21% course progress, then opened Pause. Correct geometry,
-a complete event and return/reentry remain open.
+reached 40 seconds and 21% course progress, then opened Pause. A later reviewed
+build also resumes riding from Pause; confirming Restart fails in the UI. Correct
+geometry, a complete event and return/reentry remain open.
 
 ## Evidence and limits
 
@@ -14,6 +15,7 @@ a complete event and return/reentry remain open.
 | Same route with the wake production join repaired | Race timer advanced and HUD showed 34 MPH; steering and jump input were delivered through real uinput. | Presentation returned graphics `STATE`; retirement completed preserving the Source error. The original MAIN cause was not printed. |
 | Essential MAIN-cause capture after lifetime repairs | Brief Snow Jam racing recurs; completed error retirement follows. | First MAIN failure is native-window `INPUT`; Source presentation `STATE` is secondary. Motorless rumble and disconnect lifetime repairs are in source. |
 | Controller/lifetime qualification | Captured racing at 40 seconds, 21% progress, 46 MPH and second place; Pause opens. | Later Player input processing returns `ENOTSUP`. World retirement waits with `EAGAIN` then completes; frontend return is unqualified. |
+| Pause/restart qualification | Normal Snow Jam races, opens Pause and resumes: captures advance from timer10/course5% to timer13/course7%. | Confirmed Restart returns UI `ENOTSUP` in actual gameplay State4; retirement reports operation95/cleanup0. Quit and reentry were not reached. |
 | Earlier Conquer the Mountain | Course construction reached rider loading. | Roster returned `EBUSY`; retained cleanup and career entry remain unqualified. |
 
 The observed wake and MAIN input stops did not recur in this controlled run.
@@ -38,21 +40,27 @@ are integrated, reviewed and compiled in the production title. The essential cap
 uses the complete snapshot/roster batch and establishes the primary input owner;
 the controller qualification exercises the prior controller repairs through continued
 racing. The new Player packet/AI marker and typed shutdown repairs are integrated,
-independently reviewed and compiled, with no later run. Physical output and
-disconnect/failure variants remain unqualified.
+independently reviewed and compiled. The subsequent Pause/restart qualification
+executes this code through normal racing and resume, then stops on a separate
+restart UI refusal. The later NPC frontier was not reached in that run. Physical
+output and disconnect/failure variants remain unqualified.
 
 ## Next complete responsibilities
 
-1. Attribute and implement the complete Player input consumer behind the new
+1. Complete the real State4 Pause restart and its state/handler/cleanup dependencies.
+   Native restart currently admits only States2/3; the actual racing caller is4.
+   Recover the original path before changing its admission guard.
+2. Attribute and implement the complete Player input consumer behind the new
    `ENOTSUP`, including real producers, submode variants and cancellation. Complete
    Shutdown must preserve operation and cleanup errors independently; the recorded
    World `EAGAIN` completed on retry and does not establish a World defect.
-2. Complete [controller input](Controller%20input.md) physical/device lifecycle
+3. Complete [controller input](Controller%20input.md) physical/device lifecycle
    qualification and [graphics presentation](Graphics%20presentation.md) variants.
-3. Qualify career loading/reset/abort and attribute corrupt World geometry using
+4. Qualify career loading/reset/abort and attribute corrupt World geometry using
    actual instance, stream, shader/combiner and clipping evidence.
 
-The controlled qualification is complete; no further game runs are planned.
+The controlled Pause/restart qualification stopped on its first failure. No further
+run is planned until the connected State4 restart is implemented and reviewed.
 Exact binaries, source snapshots, input receipts and captures remain in ignored
 local context. Original media, installed title and actual saves are preserved.
 [Replay](Replay.md), historical row 47 and enclosing gameplay items remain open.

@@ -1,7 +1,8 @@
 # Pause and return
 
 [Gameplay status](Gameplay%20status.md) establishes continued racing and Pause
-admission. Resume/restart, confirmed quit, completed frontend return and reentry
+admission. Normal Snow Jam now resumes from Pause with visible timer and course
+progress. Confirmed Restart fails in the UI; quit/frontend return and reentry
 remain unqualified. This note owns the connected implementation responsibility.
 
 ## Production path
@@ -63,8 +64,12 @@ Operation and cleanup failures remain separate through these children and caller
 E4a–E4c passed independent source review and optimized Debug production-title
 compilation/link with audits off. E4d1's connected implementation passed
 Main and independent source reviews, followed by a combined production-title build
-with immutable source, audits off and no reported warnings or errors. No new
-fixture or game run has followed.
+with immutable source, audits off and no reported warnings or errors. The subsequent
+authorized title run reaches racing and resumes from Pause. Confirming Restart
+returns UI `ENOTSUP` while gameplay is State4; the native Pause restart entry
+accepts only States2/3. That path must be reconstructed through its complete native
+state and cleanup contracts before broadening admission. Retirement preserves
+operation95 and reports cleanup0. Quit/frontend return and reentry were not reached.
 Alternate-mode Pause remains guarded: its mode flag is distinct from saved
 Playback, and its real nonzero entry is not established. Full Replay/event/return
 acceptance remains open.

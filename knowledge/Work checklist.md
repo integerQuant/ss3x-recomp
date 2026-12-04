@@ -123,11 +123,19 @@ Details: [HUD/frontend](HUD%20and%20frontend.md) and [riders/world](Riders%20and
   source reviews passed; one combined production-title build compiled and linked
   with immutable source and audits off. Scope is the implementation milestone;
   runtime acceptance remains E4d2.
-- [ ] E4d2 — **Open:** qualify genuine Pause resume, event and competition restart,
-  quit/frontend return and reentry, including interrupted and failed children.
+- [ ] E4d2 — **Partial:** normal Pause resume passes its finite checkpoint. Confirmed
+  Restart stops in UI with `ENOTSUP` in gameplay State4; native Pause restart entry
+  admits only States2/3. Successful event/competition restart, quit/frontend return,
+  reentry and failure/reuse variants remain open.
+- [x] E4d2a — Normal Single Event/Zoe/Snow Jam opens Pause and Return resumes riding:
+  captures advance from timer10/course5% to timer13/course7%. This finite observation
+  does not qualify audio fidelity, restart, event completion or return/reentry.
 - [ ] E4d3 — **Open:** establish the real nonzero alternate-mode producer and its
   complete Pause lifecycle before lifting its guard. This mode flag is distinct
   from saved Playback; no production entry is inferred from menu help text.
+- [ ] E4d4 — **Active:** reconstruct the actual gameplay State4 Pause restart entry,
+  state transition, selected-handler restart and connected native cancellation/reuse.
+  Use original evidence before replacing the States2/3-only admission guard.
 - [ ] E5 — **Partial:** progression, authentic personal-best production, equipment/catalog reload and retained profile ownership.
 - [ ] E6 — **Partial:** save/load and file/signing failures through real frontend/game callers without altering preserved saves.
 - [ ] E7 — **Deferred:** genuine physical-controller delivery and interaction; software-input evidence remains separately scoped.

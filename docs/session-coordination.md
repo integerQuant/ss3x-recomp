@@ -6,7 +6,8 @@
 - Main owns choice/UI, Script transition receipts, shared interfaces and documentation.
 - E4a–E4c retain their source-review/build evidence; genuine return/reentry remain open.
 - Main verified immutable source during compilation and owns milestone publication.
-- No new fixture or game run is planned; no per-helper builds.
+- Authorized run reached racing and Pause resume, then confirmed Restart failed
+  in UI State4. E4d4 owns its full native entry; no repeat run or source fix yet.
 
 ## Worker — pause_choice
 
