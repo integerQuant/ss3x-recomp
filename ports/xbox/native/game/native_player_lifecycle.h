@@ -61,6 +61,7 @@ struct ssx3_native_script_handler *ssx3_player_computer_script_handler(struct ss
 int ssx3_player_mission_create(struct ssx3_mission_rider **,const struct ssx3_player_lifecycle_inputs *);
 struct ssx3_player *ssx3_player_mission_player(struct ssx3_mission_rider *);
 int ssx3_player_mission_load(struct ssx3_mission_rider *,struct ssx3_native_file_channel *,const struct ssx3_player_reset_services *,int *ready);
+int ssx3_player_mission_load_progress(struct ssx3_mission_rider *,struct ssx3_native_file_channel *,const struct ssx3_player_reset_services *,int *,struct ssx3_sound_cancel_outcome *);
 int ssx3_player_mission_bind_script(struct ssx3_mission_rider *,const struct ssx3_player_script_lifecycle_inputs *,const struct ssx3_player_script_motion_inputs *);
 struct ssx3_native_script_handler *ssx3_player_mission_script_handler(struct ssx3_mission_rider *);
 int ssx3_player_mission_close(struct ssx3_mission_rider **);

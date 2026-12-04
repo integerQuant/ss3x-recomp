@@ -1,81 +1,74 @@
 # Pause and return
 
-[Gameplay status](Gameplay%20status.md) establishes continued racing and Pause
-admission. Normal Snow Jam now resumes from Pause with visible timer and course
-progress. Confirmed Restart fails in the UI; quit/frontend return and reentry
-remain unqualified. This note owns the connected implementation responsibility.
+[Gameplay status](Gameplay%20status.md) establishes racing, Pause and normal resume.
+Confirmed Restart fails in the last qualified binary; quit/frontend return and
+reentry remain unqualified. This note owns their connected native responsibility.
 
 ## Production path
 
-The selected Pause action opens its real confirmation or profile child. Replay
-must finish its actual stop before the caller requests gameplay State6 and
-publishes the native pre-frontend loading successor. The game loop joins that
-successor's worker and retires the current module before activating it. Frontend
-loading uses the live selection/results branch and preserves its real UI/assets.
+The selected action opens its real confirmation or profile child. Replay must
+finish its actual stop before gameplay State6 publishes the native frontend-loading
+successor. The game loop joins that worker and retires the current module before
+activation. Loading preserves the live selection/results branch and UI/assets.
 
-Choice and profile continuations retain the initiating controller slot across
-later callbacks. The profile maps that slot to the actual selected rider.
-Unused Pause rows must be disabled as well as hidden. The unread-message pulse
-uses actual profile unread state; it does not create a notification.
+Choice/profile continuations retain the initiating controller slot and actual rider.
+Unused Pause rows are disabled as well as hidden. The unread-message pulse uses
+actual profile state. Context retirement retains its allocation after list removal
+until its own children and input receipt retire.
 
-## Connected work
+## Ownership and retirement
 
-Replay stop distinguishes completed work, an admitted resumable child and a
-retained failed child. Caller identity prevents another menu or frame from
-resuming or cancelling it. Scope refusal stays separate from ownership: a live
-child cannot disappear merely because its scope is temporarily inaccessible.
-Actual child receipts must establish waits through restore, actors, audio and
-camera work; phase numbers or an error code alone do not establish progress.
+Replay stop distinguishes completion, an admitted resumable child and a retained
+failed child. Exact callers control continuation and cancellation. Scope refusal
+does not erase a live child; stage numbers or errno alone cannot establish waits.
+Sound, file, actor, camera and restore children preserve both error categories.
+Completed work advances once; unfinished retirement retains its actual allocation.
 
-Menu/profile input remains retained only by its actual continuation. Cancellation
-joins that child before releasing its receipt or UI allocation. Partial resource
-retirement and completed errors remain owned across shutdown and reuse.
+Controller clones retain source actors. Retirement joins exact Sound records,
+failed Script requests and WorldAudio references before releasing those loans.
+Focus removes only the retiring clone's queued references. Historical references
+retain allocations without blocking destruction. Module cancellation joins the
+course pass and WScript before releasing the frame and dependent UI owners.
 
-Controller clones retain their real source objects. Sound positions, failed Script
-sound requests and WorldAudio collision selection can retain a clone in turn.
-Retirement must join those exact borrowers before releasing the clone; it cannot
-wait for ordinary gameplay updates that Replay restoration has suspended.
-Focus removes only the retiring clone's queue entries and invalidates its refresh
-tick. Historical nearby/impact references retain allocations without blocking
-destruction. Operation and cleanup errors survive merge/sweep, Avalanche,
-category/section release and registry shutdown. Module cancellation joins a
-retained course pass before releasing its frame continuation.
-Actual file and stream progress belongs to its concrete child and
-must reach the menu continuation without treating synchronous refusal as a wait.
+Pause keeps its Sound lease through the paused state and consumes it on resume
+or checked abort. Restart resumes that owner on its next Sound frame and releases
+the module borrow. A failed release remains retained. Event and competition actions
+keep distinct Player reset, root restart and state-request receipts. A completed
+restart body retains its later Sound finish; competition explicitly acknowledges it.
 
-## Resume and restart ownership
+Root cleanup joins its actor flush, effect buckets, Avalanche, Script and Sound
+startup. Script/state requests refuse foreign owners. Movie preparation joins real
+file callbacks synchronously. Countdown, startgate and career music carry their
+caller through cancellation; Sound shutdown joins its own parents before refusing
+foreign continuations. Operation and cleanup failures remain separate throughout.
 
-Pause owns its Sound lease through the paused state and consumes it on resume or
-checked abort. Restart Event's next Sound frame resumes that actual owner and
-releases its module borrow. A failed release remains retained for cancellation.
-Event and competition restarts keep distinct Player-reset, root-restart and state
-request receipts. Completing the restart body does not release its later Sound
-finish; competition explicitly acknowledges the completed body.
+## State4 restart
 
-Restart cleanup joins its own actor flush, effect buckets, Avalanche definitions,
-Script channels and Sound startup. Script and immediate state requests refuse
-foreign owners. Movie preparation joins real file callbacks synchronously; only
-an actual unfinished start child publishes a wait. Countdown, startgate and career
-music carry their initiating caller through continuation and cancellation. Sound
-shutdown first joins its own music parents, then refuses foreign live operations
-until their owning gameplay path retires.
-Operation and cleanup failures remain separate through these children and callers.
+Original Pause restart runs root restart, starts the selected mode handler, clears
+Player effect scalars, requests State1 immediately with argument2, then finishes
+Sound restart. State4 update and exit are no-ops. State1 argument2 queues the real
+Restart Script after cancellation; argument1 has different authored behavior.
 
-E4a–E4c passed independent source review and optimized Debug production-title
-compilation/link with audits off. E4d1's connected implementation passed
-Main and independent source reviews, followed by a combined production-title build
-with immutable source, audits off and no reported warnings or errors. The subsequent
-authorized title run reaches racing and resumes from Pause. Confirming Restart
-returns UI `ENOTSUP` while gameplay is State4; the native Pause restart entry
-accepts only States2/3. That path must be reconstructed through its complete native
-state and cleanup contracts before broadening admission. Retirement preserves
-operation95 and reports cleanup0. Quit/frontend return and reentry were not reached.
-Alternate-mode Pause remains guarded: its mode flag is distinct from saved
-Playback, and its real nonzero entry is not established. Full Replay/event/return
-acceptance remains open.
+Native admission now includes the actual State4 caller. Handler startup retains
+failed partial mutations under its caller, preserving RNG order and preventing
+repeated setup. All production selection parents consume that owner. Reached
+gameplay/UI service borrows use the Source rendezvous.
+
+WScript list/finish initialization retains its caller through real section maps,
+Mission lists, Avalanche retirement, program execution and finish. Root, State16
+and course entry consume actual child receipts. VM reentry, foreign cancellation,
+snapshot and teardown cannot consume a live owner. Computer rebuild likewise owns
+its five production parents. [CourseInput](Course%20input.md) owns the active-mode
+dependency and its Original synchronous Mission-loading contract.
+
+The preceding source checkpoint passed review and production-title compilation;
+its title run proves normal resume and identifies the State4 Restart refusal.
+Current State4 source passed Main/independent review and one immutable-source
+production-title compilation/link, with audits off and no warnings or errors.
+Runtime Restart, alternate Pause,
+quit/return and reentry remain open. Alternate Pause's nonzero mode flag is distinct
+from saved Playback; its real producer remains unknown. Full Replay stays open.
 
 Code: [choice](../ports/xbox/native/game/native_gameplay_choice.c),
-[profile](../ports/xbox/native/game/native_gameplay_profile.c),
-[Lodge](../ports/xbox/native/game/native_gameplay_lodge_prompt.c),
-[Replay stop](../ports/xbox/native/game/native_replay_owner.c),
-[frontend loading](../ports/xbox/native/game/native_loading_frontend.c).
+[transitions](../ports/xbox/native/game/native_gameplay_state_transition.c),
+[Replay stop](../ports/xbox/native/game/native_replay_owner.c).

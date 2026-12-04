@@ -18,9 +18,9 @@ int ssx3_player_load_adopt_scene(struct ssx3_player *p)
  if(!ssx3_player_particles_publish_scene(p->attached_effects.collection))return p->load_error=EIO;
  return 0;
 }
-int ssx3_player_load_scene(struct ssx3_player *p,struct ssx3_character_process *characters,
+static int load_scene(struct ssx3_player *p,struct ssx3_character_process *characters,
  struct ssx3_native_file_channel *files,const float contact_origin[4],
- const float contact_axis[4],const float contact_defaults[2],int *ready)
+ const float contact_axis[4],const float contact_defaults[2],int *ready,int *pending,int *runnable,struct ssx3_sound_cancel_outcome *progress)
 {
  if(!p||!characters||!files||!contact_origin||!contact_axis||!contact_defaults||!ready)return EINVAL;
  *ready=0;
@@ -47,20 +47,27 @@ int ssx3_player_load_scene(struct ssx3_player *p,struct ssx3_character_process *
   p->load_state=2;
  }
  int complete=0;
- error=ssx3_player_scene_load_update(&p->scene_load,&complete);
+ error=pending?ssx3_player_scene_load_update_progress(&p->scene_load,&complete,pending,runnable,&progress->operation_error,&progress->cleanup_error):
+  ssx3_player_scene_load_update(&p->scene_load,&complete);
  p->load_state=(int32_t)p->scene_load.stage;
  /* Native asynchronous retirement keeps this same real operation alive. */
- if(error==EBUSY&&!p->scene_load.failure)return 0;
+ if(!pending&&error==EBUSY&&!p->scene_load.failure)return 0;
+ if(pending&&error&&*pending)return error;
  if(error)goto fail;
+ if(pending&&complete)*runnable=1;
  /* Source case4 publishes6 then returns. Case6 is admitted only on the
   * next actual caller invocation, even if all native work finished here. */
  return 0;
 fail:
  p->load_error=error;return error;
 }
+int ssx3_player_load_scene(struct ssx3_player *p,struct ssx3_character_process *characters,
+ struct ssx3_native_file_channel *files,const float contact_origin[4],const float contact_axis[4],
+ const float contact_defaults[2],int *ready)
+{return load_scene(p,characters,files,contact_origin,contact_axis,contact_defaults,ready,NULL,NULL,NULL);}
 
-int ssx3_player_load(struct ssx3_player *p,struct ssx3_character_process *characters,
- struct ssx3_native_file_channel *files,const struct ssx3_player_reset_services *s,int *ready)
+static int player_load(struct ssx3_player *p,struct ssx3_character_process *characters,
+ struct ssx3_native_file_channel *files,const struct ssx3_player_reset_services *s,int *ready,int *runnable,struct ssx3_sound_cancel_outcome *progress)
 {
  if(!ready)return EINVAL;*ready=0;
  if(!p||!characters||!files||!s||s->characters!=characters||!s->render_world)return EINVAL;
@@ -71,8 +78,8 @@ int ssx3_player_load(struct ssx3_player *p,struct ssx3_character_process *charac
   int resources_ready=0;
   /*Case4 publishes6 and returns. Do not collapse that boundary into case6. */
   /*14A00 copies37E0A0, the zero vector, not37E000's homogeneous origin. */
-  return ssx3_player_load_scene(p,characters,files,w->zero_vector,w->unit_axes[2],
-   w->contact_coordinates_default,&resources_ready);
+  return load_scene(p,characters,files,w->zero_vector,w->unit_axes[2],
+   w->contact_coordinates_default,&resources_ready,progress?&progress->pending:NULL,runnable,progress);
  }
  if(p->load_state==7&&!p->load_reset_pending){*ready=1;return 0;}
  if(p->load_state!=7){
@@ -93,9 +100,23 @@ int ssx3_player_load(struct ssx3_player *p,struct ssx3_character_process *charac
  }
  p->load_finalizing=1;struct ssx3_sound_cancel_outcome outcome={0};
  int error=ssx3_player_reset_attempt_continue(p,s,&outcome);p->load_finalizing=0;
+ if(progress)*progress=outcome;
  if(outcome.completed)p->load_reset_pending=0;
  if(outcome.operation_error||outcome.cleanup_error){p->load_error=outcome.operation_error?outcome.operation_error:outcome.cleanup_error;return p->load_error;}
- if(error){if((error==EBUSY||error==EAGAIN)&&!outcome.completed)return 0;p->load_error=error;return error;}
+ if(error){if(!progress&&(error==EBUSY||error==EAGAIN)&&!outcome.completed)return 0;
+  if(progress&&outcome.pending)return error;p->load_error=error;return error;}
  if(!outcome.completed)return 0;
  *ready=1;return 0;
+}
+int ssx3_player_load(struct ssx3_player *p,struct ssx3_character_process *characters,
+ struct ssx3_native_file_channel *files,const struct ssx3_player_reset_services *s,int *ready)
+{return player_load(p,characters,files,s,ready,NULL,NULL);}
+int ssx3_player_load_progress(struct ssx3_player *p,struct ssx3_character_process *characters,
+ struct ssx3_native_file_channel *files,const struct ssx3_player_reset_services *s,int *runnable,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!runnable||!out)return EINVAL;*runnable=0;*out=(struct ssx3_sound_cancel_outcome){0};int ready=0;
+ int e=player_load(p,characters,files,s,&ready,runnable,out);if(ready)out->completed=1;
+ if(p&&e&&out->cleanup_error&&!out->operation_error){p->load_error_is_cleanup=1;
+  if(!p->resource_retirement_error)p->resource_retirement_error=out->cleanup_error;}
+ return e;
 }

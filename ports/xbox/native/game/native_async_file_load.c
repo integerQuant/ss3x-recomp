@@ -173,18 +173,22 @@ int ssx3_native_async_file_retirement_status(struct ssx3_native_async_file_load 
 }
 int ssx3_native_async_file_is_done(struct ssx3_native_async_file_load *o)
 {if(!o||callback_current(o))return 0;pthread_mutex_lock(&o->lock);int done=o->done&&!o->active&&!o->orphan&&!o->file;pthread_mutex_unlock(&o->lock);return done;}
-int ssx3_native_async_file_poll(struct ssx3_native_async_file_load *o,int *ready,struct ssx3_native_file_result *result)
+int ssx3_native_async_file_poll_progress(struct ssx3_native_async_file_load *o,int *ready,int *pending,struct ssx3_native_file_result *result)
 {
- if(!o||!ready||!result)return EINVAL;
- *ready=0;if(callback_current(o))return EDEADLK;int error=pthread_mutex_lock(&o->lock);if(error)return error;
+ if(!o||!ready||!pending||!result)return EINVAL;
+ *ready=0;*pending=0;if(callback_current(o))return EDEADLK;int error=pthread_mutex_lock(&o->lock);if(error)return error;
  *result=o->failure;result->cancelled|=o->was_cancelled;
  if(result->native_error||o->close_failed||result->status==SSX3_NATIVE_FILE_RESOURCE)
   error=result->native_error?result->native_error:EIO;
  else if(result->status==SSX3_NATIVE_FILE_UNSUPPORTED)
   error=result->native_error?result->native_error:ENOTSUP;
- else *ready=o->done&&!o->active&&!o->orphan&&!o->file;
- int unlock=pthread_mutex_unlock(&o->lock);return error?error:unlock;
+ else {*ready=o->done&&!o->active&&!o->orphan&&!o->file;
+  if(!*ready&&!o->stop_requested&&!o->orphan&&!o->pending_error&&!o->operation_error&&!o->cleanup_error&&
+     (o->active||o->callbacks||o->launchers))*pending=1;}
+ int unlock=pthread_mutex_unlock(&o->lock);if(error||unlock)*pending=0;return error?error:unlock;
 }
+int ssx3_native_async_file_poll(struct ssx3_native_async_file_load *o,int *ready,struct ssx3_native_file_result *result)
+{int pending=0;return ssx3_native_async_file_poll_progress(o,ready,&pending,result);}
 int ssx3_native_async_file_can_publish(struct ssx3_native_async_file_load *o)
 {if(!o||callback_current(o))return 0;pthread_mutex_lock(&o->lock);int ready=o->done&&!o->active&&!o->orphan&&!o->callbacks&&!o->launchers&&!o->file&&!o->stop_requested&&!o->was_cancelled&&o->failure.status==SSX3_NATIVE_FILE_OK&&!o->failure.native_error;pthread_mutex_unlock(&o->lock);return ready;}
 static int join_attempt(struct ssx3_native_async_file_load *o,size_t *transferred,struct ssx3_native_file_result *result,int *completed_out,int *retired_out,int cleanup)

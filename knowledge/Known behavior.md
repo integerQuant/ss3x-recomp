@@ -498,4 +498,13 @@ consumed or explicitly acknowledged. Movie preparation completes its real file
 callback join before returning; an active phase alone cannot claim an async wait.
 [Pause and return](Pause%20and%20return.md) owns the implementation and qualification
 boundary. Main and independent source reviews and combined production-title compilation
-passed. These changes have not been exercised in a new game run.
+passed. Runtime limits remain in the linked system note.
+
+Original Pause restart accepts the active game and requests State1 with argument2;
+State4 update and exit are no-ops. Native previously refused State4 and could retry
+mode startup after partial mutation, repeating state writes or RNG consumption.
+Caller-owned startup now retains that failure until checked abort. WScript and
+roster reconstruction also retain exact callers, separate child waits from refusal
+and preserve operation/cleanup errors through cancellation. Reached gameplay/UI
+service borrows now rendezvous with Source. [Pause and return](Pause%20and%20return.md)
+owns the implementation and current verification boundary.

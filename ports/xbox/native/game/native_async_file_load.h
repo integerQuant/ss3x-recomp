@@ -32,6 +32,7 @@ int ssx3_native_async_file_is_done(struct ssx3_native_async_file_load *);
 /* Native failures of the still-owned child/close chain are separate from
  * readiness. A retained failed CLOSE is actionable, never a completed read. */
 int ssx3_native_async_file_poll(struct ssx3_native_async_file_load *,int *ready,struct ssx3_native_file_result *);
+int ssx3_native_async_file_poll_progress(struct ssx3_native_async_file_load *,int *,int *,struct ssx3_native_file_result *);
 /* True only after actual completion of a chain that was not stopped. */
 int ssx3_native_async_file_can_publish(struct ssx3_native_async_file_load *);
 /* Waits through the real open/read/close chain, including callback retirement.

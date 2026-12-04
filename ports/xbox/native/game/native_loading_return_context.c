@@ -75,7 +75,7 @@ static int state(struct return_context *c,unsigned player,struct ssx3_character_
  for(unsigned i=0;i<4;i++){
   if(i==3&&kinds[1]==0){struct ssx3_game_mode_manager *manager=NULL;int e=ssx3_game_mode_open(&c->owner->process->process_context->game_mode,&manager);if(e){*error=e;return 0;}if(!manager){*error=ENODATA;return 0;}}
   int e=ssx3_game_services_kind_access(s,kinds[i],&present);if(e){*error=e;return 0;}if(!present){*error=ENODATA;return 0;}}
- int e=ssx3_game_services_player_state_borrow(s,characters,data);if(e){*error=e;return 0;}
+ int e=ssx3_game_services_player_state_borrow_marshaled(s,characters,data);if(e){*error=e;return 0;}
  unsigned found=0;for(unsigned i=0;i<6;i++){
   unsigned index=(*characters)->active_selections[i];if(index>=6){*error=EINVAL;return 0;}
   if((*data)->current_selections[index].identity>-1&&found++==player){*logical=i;*mapped=index;return 1;}

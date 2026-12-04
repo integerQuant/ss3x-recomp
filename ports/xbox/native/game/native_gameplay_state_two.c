@@ -89,7 +89,9 @@ static int state_one_exit_or_enter_two(struct ssx3_native_gameplay_state *g,int 
  case 2:e=ssx3_game_services_kind_access(services,0,&present);if(e)return e;g->state_two.stage=3;break;
  case 3:if(!g->state_two.category){g->state_two.stage=100;break;}
   {int retained=0;struct ssx3_sound_cancel_outcome child={0};e=ssx3_player_manager_reset_for_course_owned_continue(g->players,services,1,&g->state_two,&retained,&child);g->state_two.reset_owned=retained;g->state_two.reset_pending=child.pending;if(child.operation_error&&!g->state_two.error)g->state_two.error=child.operation_error;if(child.cleanup_error&&!g->state_two.sound_cleanup_error)g->state_two.sound_cleanup_error=child.cleanup_error;if(e||g->state_two.error||g->state_two.sound_cleanup_error)return e?e:g->state_two.error?g->state_two.error:g->state_two.sound_cleanup_error;}g->state_two.stage=4;break;
- case 100:e=ssx3_player_manager_rebuild_computers(g->players,services);if(e)return e;g->state_two.stage=101;break;
+ case 100:{int retained=0;struct ssx3_sound_cancel_outcome child={0};e=ssx3_player_manager_rebuild_computers_owned_continue(g->players,services,&g->state_two,&retained,&child);
+  g->state_two.reset_pending=child.pending;if(child.operation_error&&!g->state_two.error)g->state_two.error=child.operation_error;if(child.cleanup_error&&!g->state_two.sound_cleanup_error)g->state_two.sound_cleanup_error=child.cleanup_error;
+  if(!child.completed||e)return e?e:EBUSY;g->state_two.stage=101;break;}
  case 101:{int retained=0;struct ssx3_sound_cancel_outcome child={0};e=ssx3_player_manager_reset_for_course_owned_continue(g->players,services,0,&g->state_two,&retained,&child);g->state_two.reset_owned=retained;g->state_two.reset_pending=child.pending;if(child.operation_error&&!g->state_two.error)g->state_two.error=child.operation_error;if(child.cleanup_error&&!g->state_two.sound_cleanup_error)g->state_two.sound_cleanup_error=child.cleanup_error;if(e||g->state_two.error||g->state_two.sound_cleanup_error)return e?e:g->state_two.error?g->state_two.error:g->state_two.sound_cleanup_error;}g->state_two.stage=5;break;
  case 4:e=ssx3_native_replay_start_recording(g->replay);if(e)return e;g->state_two.stage=5;break;
  case 5:if(g->state_two.category!=4){int pending=0;e=ssx3_player_manager_transition_reset_owned_attempt(g->players,services,&g->state_two,&pending);g->state_two.reset_owned=g->players->transition_reset_owner==&g->state_two;g->state_two.reset_pending=pending;
@@ -114,7 +116,7 @@ static int state_one_exit_or_enter_two(struct ssx3_native_gameplay_state *g,int 
  case 16:{
   e=ssx3_native_game_process_relationship_get(p);if(e)return e;
   struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
-  e=ssx3_game_services_player_state_borrow(services,&characters,&data);if(e)return e;
+  e=ssx3_game_services_player_state_borrow_marshaled(services,&characters,&data);if(e)return e;
   e=ssx3_character_transition_relationship_update(&g->state_two.relationship,services,characters,&g->state_two.reset);
   if(e){g->state_two.error=e;return e;}g->state_two.stage=17;break;
  }
@@ -243,7 +245,7 @@ static int state_two_abort_continue(struct ssx3_native_gameplay_state *g,struct 
    if(!child.completed){int r=ssx3_runtime_cancel_pending(c,out,e);out->pending=child.pending&&!out->operation_error&&!out->cleanup_error;return r;}g->state_two.hud_child=NULL;}c->cursor=2;}
  if(c->cursor==2){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_player_manager_cancel_course_reset_owned_continue(g->players,&g->state_two,&child);
   ssx3_runtime_cancel_join(c,&child);if(!child.completed){int r=ssx3_runtime_cancel_pending(c,out,e);out->pending=child.pending&&!out->operation_error&&!out->cleanup_error;return r;}g->state_two.reset_owned=g->state_two.reset_pending=0;c->cursor=3;}
- if(c->cursor==3){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_player_manager_cancel_phase_construction_continue(g->players,&child);
+ if(c->cursor==3){struct ssx3_sound_cancel_outcome child={0};int e=g->players->phase_rebuild_owner==&g->state_two?ssx3_player_manager_cancel_phase_construction_owned_continue(g->players,&g->state_two,&child):ssx3_player_manager_cancel_phase_construction_continue(g->players,&child);
   ssx3_runtime_cancel_join(c,&child);if(!child.completed){int r=ssx3_runtime_cancel_pending(c,out,e);out->pending=child.pending&&!out->operation_error&&!out->cleanup_error;return r;}c->cursor=4;}
  if(c->cursor==4){
   if(g->state_two.stage>=29&&g->state_two.stage<=30){struct ssx3_native_sound_context *sound=

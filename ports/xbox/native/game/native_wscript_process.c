@@ -225,7 +225,7 @@ int ssx3_wscript_bind_map(struct ssx3_wscript_process *p,struct ssx3_game_world_
 int ssx3_wscript_unbind_map(struct ssx3_wscript_process *p)
 {
  if(!p||!p->map_process||!p->map_process->script_borrowers)return EINVAL;
- if(p->frame_cancel.active||p->challenge_failure_cancel.active||p->actor_services||p->actor_borrowers||p->playback_request.stage||p->vm_depth||p->vm_continuation||p->mission_frame.active||p->frame_transition||p->frame_transition_error||p->frame_transition_stage||p->challenge_ui_error||p->challenge_ui_stage||p->challenge_ui_stack_pending||p->challenge_failure.stage||p->cancel_sound.stage||p->challenge_enter_stage||p->mission_standby||p->mission_active||p->mission_pending||p->mission_current||p->mission_child_current||p->current_object||p->current_impact||p->current_contact)return EBUSY;
+ if(p->course_reset_running||(p->course_reset_owner&&p->course_reset_owner!=p)||p->frame_cancel.active||p->challenge_failure_cancel.active||p->actor_services||p->actor_borrowers||p->playback_request.stage||p->vm_depth||p->vm_continuation||p->mission_frame.active||p->frame_transition||p->frame_transition_error||p->frame_transition_stage||p->challenge_ui_error||p->challenge_ui_stage||p->challenge_ui_stack_pending||p->challenge_failure.stage||p->cancel_sound.stage||p->challenge_enter_stage||p->mission_standby||p->mission_active||p->mission_pending||p->mission_current||p->mission_child_current||p->current_object||p->current_impact||p->current_contact)return EBUSY;
  ssx3_wscript_program_catalog_close(&p->programs);
  --p->map_process->script_borrowers;p->map_process=NULL;p->native67_error=0;return 0;
 }
@@ -238,7 +238,7 @@ int ssx3_wscript_bind_actor_services(struct ssx3_wscript_process *p,const struct
  p->actor_services=s;return 0;
 }
 int ssx3_wscript_continuation_busy(const struct ssx3_wscript_process *p)
-{return p&&(p->frame_cancel.active||p->challenge_failure_cancel.active||p->playback_request.stage||p->vm_depth||p->vm_continuation||p->mission_frame.active||p->frame_transition||p->frame_transition_error||
+{return p&&(p->course_reset_running||(p->course_reset_owner&&p->course_reset_owner!=p)||p->frame_cancel.active||p->challenge_failure_cancel.active||p->playback_request.stage||p->vm_depth||p->vm_continuation||p->mission_frame.active||p->frame_transition||p->frame_transition_error||
  p->frame_transition_stage||p->challenge_ui_error||p->challenge_ui_stage||p->challenge_ui_stack_pending||p->challenge_failure.stage||p->cancel_sound.stage||p->challenge_enter_stage||p->course_exit_stage||
  (p->course_reset_stage&&p->course_reset_stage!=6));}
 int ssx3_wscript_unbind_actor_services(struct ssx3_wscript_process *p)
@@ -248,7 +248,7 @@ int ssx3_wscript_unbind_actor_services(struct ssx3_wscript_process *p)
  struct ssx3_native_gameplay_state *g=process?process->gameplay:NULL;
  int retiring=g&&g->wscript_queue==p&&g->module_stop_active&&g->retirement_quiesced&&g->loading_prefix&&
   g->loading_prefix->game==g&&g->loading_prefix->closing&&g->loading_prefix->close_stage==2;
- if(p->frame_cancel.active||p->challenge_failure_cancel.active||p->paired_scope_borrowers||p->object_stop_borrowers||p->vm_depth||p->current_object||
+ if(p->course_reset_running||(p->course_reset_owner&&p->course_reset_owner!=p)||p->frame_cancel.active||p->challenge_failure_cancel.active||p->paired_scope_borrowers||p->object_stop_borrowers||p->vm_depth||p->current_object||
     p->mission_frame.active||p->vm_continuation||p->frame_transition||p->frame_transition_error||p->frame_transition_stage||p->challenge_ui_error||p->challenge_ui_stage||p->challenge_ui_stack_pending||p->challenge_failure.stage||p->cancel_sound.stage||
     p->challenge_enter_stage||((p->mission_standby||p->mission_active||p->mission_pending)&&!retiring))return EBUSY;
  p->actor_services=NULL;return 0;

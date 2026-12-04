@@ -14,7 +14,7 @@ struct ssx3_gameplay_course_owner {
  struct ssx3_gameplay_world *world;
  int32_t loading_course,pending_tick,pending_elapsed;
  unsigned loading_phase;
- unsigned return_stage,return_index,return_phase;int32_t return_action;int return_error;
+ unsigned return_stage,return_index,return_phase,return_mode_owned;int32_t return_action;int return_error;
 };
 int ssx3_native_gameplay_current_course(struct ssx3_native_gameplay_state *,int32_t *course);
 int ssx3_native_gameplay_return_from_challenge(struct ssx3_native_gameplay_state *,int32_t);
@@ -114,7 +114,7 @@ struct ssx3_gameplay_cc990_roster {
  struct ssx3_native_file_channel *files;
  const int *priority;
  struct ssx3_effect_assets_outcome effects;
- int error,cleanup_error;unsigned stage,closing,effects_owned,children_retired,initial_phase_started;
+ int error,cleanup_error;unsigned stage,closing,effects_owned,children_retired,initial_phase_started,mode_start_owned,rebuild_pending;
  uint8_t playback; /* Actual CCD7D stack-byte capture; not338D38 Replay mode. */
  const void *playback_bytes;size_t playback_size;
  int32_t playback_humans,playback_participants[2];unsigned playback_stream_held;

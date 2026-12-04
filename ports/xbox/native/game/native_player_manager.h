@@ -49,10 +49,10 @@ struct ssx3_player_manager {
  /* Native continuation for12710/11E30, not Source state. */
  unsigned course_reset_stage,course_reset_index,course_reset_kind;int course_reset_error;const void *course_reset_owner;struct ssx3_sound_cancel_outcome course_reset_out;
  unsigned transition_reset_stage; const void *transition_reset_owner; /* native 13980 continuation */
- int32_t source_90;unsigned phase_rebuild_stage,phase_append_stage;
+ int32_t source_90;unsigned phase_rebuild_stage,phase_append_stage,mission_construct_running,mission_retire_running;const void *mission_retire_owner,*mission_construct_owner,*phase_rebuild_owner;struct ssx3_game_services_owner *mission_construct_services,*phase_rebuild_services;unsigned phase_rebuild_pending,phase_rebuild_running,phase_construction_cancel_running;int phase_rebuild_error;struct ssx3_sound_cancel_outcome phase_rebuild_out;
  struct ssx3_mission_rider *mission_riders[1];
  struct {
-  unsigned stage;int error,cleanup_error;int32_t selection;
+  unsigned stage,error_is_cleanup;int error,cleanup_error;int32_t selection;
   struct ssx3_mission_rider *owner;
   struct ssx3_course_input_controller *input_loan;
   struct ssx3_native_ui_controller *input;
@@ -139,6 +139,8 @@ int ssx3_player_manager_frame_gate_ready(const struct ssx3_player_manager *,int 
 int ssx3_player_manager_retire_computers_for_phase(struct ssx3_player_manager *,int actor);
 struct ssx3_game_services_owner;
 int ssx3_player_manager_rebuild_computers(struct ssx3_player_manager *,struct ssx3_game_services_owner *);
+int ssx3_player_manager_rebuild_computers_owned_continue(struct ssx3_player_manager *,struct ssx3_game_services_owner *,const void *,int *,struct ssx3_sound_cancel_outcome *);
+int ssx3_player_manager_cancel_phase_construction_owned_continue(struct ssx3_player_manager *,const void *,struct ssx3_sound_cancel_outcome *);
 int ssx3_player_manager_append_actors(struct ssx3_player_manager *,struct ssx3_game_services_owner *,int32_t target);
 /* Native error cleanup for an interrupted 13C60/12910 constructor batch.
  * A nonzero return may accompany completion when a consumed destructor
@@ -157,6 +159,9 @@ int ssx3_player_manager_retire_human(struct ssx3_player_manager *,unsigned);
 /*127E0. A partial constructor retains its real child and error until abort.
  * No Mission/common roster publication is fabricated before the Source writes. */
 int ssx3_player_manager_construct_mission(struct ssx3_player_manager *,struct ssx3_game_services_owner *,int *completed);
+int ssx3_player_manager_construct_mission_owned(struct ssx3_player_manager *,struct ssx3_game_services_owner *,const void *,int *,int *);
+int ssx3_player_manager_construct_mission_owned_progress(struct ssx3_player_manager *,struct ssx3_game_services_owner *,const void *,int *,int *,struct ssx3_sound_cancel_outcome *);
+int ssx3_player_manager_construct_mission_abort_owned_continue(struct ssx3_player_manager *,const void *,struct ssx3_sound_cancel_outcome *);
 int ssx3_player_manager_construct_mission_abort(struct ssx3_player_manager *);
 int ssx3_player_manager_retire_mission(struct ssx3_player_manager *);
 int ssx3_player_manager_update_vibration(struct ssx3_player_manager *);
@@ -169,6 +174,8 @@ int ssx3_player_manager_retire_computers_for_phase_owned_continue(struct ssx3_pl
 int ssx3_player_manager_retire_computers_for_phase_join_owned_continue(struct ssx3_player_manager *,const void *,struct ssx3_sound_cancel_outcome *);
 int ssx3_player_manager_construct_mission_abort_continue(struct ssx3_player_manager *,struct ssx3_sound_cancel_outcome *);
 int ssx3_player_manager_retire_mission_continue(struct ssx3_player_manager *,struct ssx3_sound_cancel_outcome *);
+int ssx3_player_manager_retire_mission_owned_continue(struct ssx3_player_manager *,const void *,int *,struct ssx3_sound_cancel_outcome *);
+int ssx3_player_manager_retire_mission_join_owned_continue(struct ssx3_player_manager *,const void *,struct ssx3_sound_cancel_outcome *);
 int ssx3_player_manager_shutdown_roster_continue(struct ssx3_player_manager *,struct ssx3_game_services_owner *,struct ssx3_native_file_channel *,struct ssx3_sound_cancel_outcome *);
 int ssx3_player_manager_retire_human_continue(struct ssx3_player_manager *,unsigned,struct ssx3_sound_cancel_outcome *);
 #endif

@@ -14,7 +14,7 @@ int ssx3_rider_award_acquire_kind13(struct ssx3_rider_award_services *s)
 {
  if(!s||!s->services)return EINVAL;
  int e=ssx3_game_services_rider_award_access(s->services,13);if(e)return e;
- return ssx3_game_services_rider_award_profiles(s->services,s);
+ return ssx3_game_services_rider_award_profiles_marshaled(s->services,s);
 }
 int ssx3_rider_award_resolve_profile(struct ssx3_rider_award_services *s,int32_t identity,int32_t *profile,int32_t *character)
 {

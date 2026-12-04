@@ -118,7 +118,7 @@ int ssx3_script_course_cancel_channel_owned_continue(struct ssx3_native_script_r
  ch->cancel_all_owner=caller;
  ch->cancel_all_running=1;int e=cancel_channel(r,index,out);ch->cancel_all_running=0;
  if(!out->completed){out->operation_error=ch->cancel_all_operation_error;out->cleanup_error=ch->cancel_all_cleanup_error;if(out->operation_error||out->cleanup_error)out->pending=0;}
- if(ch->cancel_all_active)*retained=1;else ch->cancel_all_owner=NULL;return e;
+ if(ch->cancel_all_active)*retained=1;else {ch->cancel_all_owner=NULL;*retained=0;}return e;
 }
 int ssx3_script_course_cancel_channel_continue(struct ssx3_native_script_runtime *r,unsigned index,struct ssx3_sound_cancel_outcome *out)
 {int retained=0;return ssx3_script_course_cancel_channel_owned_continue(r,index,r,&retained,out);}

@@ -12,12 +12,12 @@ struct ssx3_gameplay_course_phase {
  unsigned state10_select_stage,state10_entry_stage,state10_exit_stage,state10_exit_step;int state10_entry_error;int32_t state10_category,state10_session;
  uint8_t special,transport_loan;uint32_t ticks;uint8_t flag_1c;
  unsigned state10_script_touched,state10_script_phase_owned,state10_script_play_pending;
- unsigned state10_speech_pending;struct ssx3_speech_reset_receipt state10_speech;
+ unsigned state10_wscript_pending;unsigned state10_speech_pending;struct ssx3_speech_reset_receipt state10_speech;
  unsigned entry_stage,leaving,update_stage,course_reset_kind;int32_t entry_session;int retirement_error,retirement_operation_error;
  int32_t participant_delta,participant_index,assignment_remaining;unsigned append_after_rebuild; /* retained D4E10 assignment loop */
  struct ssx3_script_transition_advance course_caller_advance;
  struct ssx3_script_transition_operation career_queue;
- unsigned career_music_owned;
+ unsigned career_music_owned,mode_start_owned,rebuild_pending,retire_pending;
  struct ssx3_native_script_runtime *script; /* real selected-phase loan */
 };
 void ssx3_gameplay_course_phase_construct(struct ssx3_gameplay_course_phase *);

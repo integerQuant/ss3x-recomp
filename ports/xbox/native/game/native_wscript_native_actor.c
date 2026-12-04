@@ -852,7 +852,7 @@ int ssx3_wscript_invoke_native(struct ssx3_wscript_process *p,unsigned index,con
      int hide=s->process->game_mode.selection.session!=0;
      if(!hide){
       struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
-      e=ssx3_game_services_player_state_borrow(services,&characters,&data);if(e)return e;
+      e=ssx3_game_services_player_state_borrow_marshaled(services,&characters,&data);if(e)return e;
       int32_t profile;if(!ssx3_character_selected_category(characters,0,&profile)||profile<0||profile>=3||characters->active_selections[0]>=6)return ENODATA;
       int32_t character=characters->selections[characters->active_selections[0]].character;
       if(character<0||character>=10)return ENODATA;
@@ -907,7 +907,7 @@ int ssx3_wscript_invoke_native(struct ssx3_wscript_process *p,unsigned index,con
       if(!e)e=ssx3_game_services_kind_access(services,11,&present);
       if(!e&&!present)e=ENODATA;
       struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
-      if(!e)e=ssx3_game_services_player_state_borrow(services,&characters,&data);
+      if(!e)e=ssx3_game_services_player_state_borrow_marshaled(services,&characters,&data);
       int32_t course=-1;if(!e)memcpy(&course,&characters->active_selections[16],4);
       if(!e&&(course<0||course>=23))e=ERANGE;
       int32_t peak=e?0:process->game_mode.map_catalog.course_peak[course];

@@ -431,7 +431,7 @@ static int four_dj7(const struct ssx3_script_selection_services *s)
    e=ssx3_game_services_kind_access(sound->process->services,13,&present);
    struct ssx3_mode_award_words *words=NULL;
    if(!e&&mode->selection.session!=2&&!present)e=ENODATA;
-   if(!e&&mode->selection.session!=2)e=ssx3_game_services_award_words_borrow(sound->process->services,&words);
+   if(!e&&mode->selection.session!=2)e=ssx3_game_services_award_words_borrow_marshaled(sound->process->services,&words);
    if(!e&&mode->selection.session!=2&&!words)e=ENODATA;
    /* 52390 leaves +C uninitialized until 52EC0/54490 writes it; Source
     * skips the read for session 2. */

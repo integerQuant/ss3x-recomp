@@ -2,38 +2,39 @@
 
 Main owns gameplay and native Replay on `work/native-replay`.
 Read [AGENTS](../AGENTS.md), [workflow](active-workflow.md), [checklist](../knowledge/Work%20checklist.md) and [gameplay status](../knowledge/Gameplay%20status.md).
+
 ## Proven boundary
 
-Normal Single Event → Zoe → Snow Jam reaches timer 40 seconds, course 21% and Pause.
-T7l closes that finite checkpoint. Geometry, complete event, career and confirmed
-frontend return remain open. Normal Pause resume now passes; Restart fails in UI.
-Input/AI/shutdown repairs are committed and production-compiled, runtime-unqualified.
-The separate later NPC input `ENOTSUP` remains unattributed; World retry completed.
+Normal Single Event → Zoe → Snow Jam reaches timer40/course21% and Pause.
+Normal Pause Return resumes riding. Confirmed Restart fails in the last qualified
+binary with UI `ENOTSUP` in State4. Geometry, event completion and frontend return
+remain open. The separate later NPC input refusal remains unattributed.
 
-## Current production checkpoint
+## Production source checkpoint
 
-E4d1 is complete as an implementation milestone: [Pause and return](../knowledge/Pause%20and%20return.md)
-connects exact caller-owned Sound pause/resume, restart, immediate state requests,
-Player reset/computer retirement and Script channel cancellation.
-Every Countdown music consumer carries its actual operation token; startgate,
-Scene/query, frontend menu and frame callers consume real child pending receipts.
-Sound shutdown joins its own parents before refusing foreign continuations.
-Both error categories survive cancellation, completed children advance once,
-and module/Replay close guards retain live owners.
-Main and two independent workers reviewed the connected source and corrections.
-One optimized Debug production-title compilation/link passed, audits off, with
-source immutable throughout. The next authorized run reaches racing and resumes
-from Pause; confirming Restart returns UI `ENOTSUP` in gameplay State4.
+Original restart calls root restart, selected-handler start, Player scalar clear,
+State1 argument2 and Sound finish; State4 update/exit are no-ops.
+Current native source admits State4 and preserves that request/Script order.
+Handler startup, WScript/Avalanche reset and computer rebuild retain exact callers
+through partial failure, checked abort, shutdown and reuse. Gameplay UI/result,
+Player and Script/Sound service borrows rendezvous with Source.
+Mission loading preserves Original synchronous polling and its frequency-based
+alertable delay, real file progress and separate operation/cleanup errors.
+Main and two independent workers reviewed the connected batch. One optimized
+Debug production-title compilation/link passed with immutable source, audits off
+and no reported warnings/errors. No game run qualifies this latest batch.
 
-## Next boundary
+## Next native work
 
-E4d4 is next: reconstruct the actual State4 Pause restart through its full native
-state/handler/cleanup contracts. The current entry admits only States2/3; do not
-simply lift the guard. This is the confirmed route's immediate refusal.
-E4d2a closes finite Pause resume; E4d2 restart/quit/return/reentry remains open.
+E4d4e/j/k remain: complete active CourseInput restoration under every Root parent.
+Pause choice and States13/14/15 need exact nested scope and stage-zero abort
+ownership. Module restore admission must precede destructive actor work; equal
+selectors do not prove State2, State10 or special-state lifetime backing.
+Keep the guard until those full contracts exist; omit no Original restore fields.
+The ordinary mode-zero State4 path has no new statically proved refusal, but
+restart/countdown/riding, competition, quit/return and reentry await qualification.
 E4d3 alternate-mode producer remains unknown and distinct from saved Playback.
-E4a–E4d runtime acceptance, full Replay, row47 and enclosing title scopes remain open.
-T7k/T7k1 retain precise Player diagnostics and need actual qualification.
-Optional input-gate allocation and alternate CourseInput triggers remain guarded.
-Geometry remains unattributed. Preserve original inputs, installed title and saves.
-Commit substantial milestones; remote pushes authorized, no PR merge requested.
+Full Replay, row47 and enclosing title scopes remain open. Maintain the checklist;
+no new title runs until the next ready checkpoint and owner direction.
+Preserve original inputs, installed title and saves. Commit substantial milestones;
+remote pushes authorized; no PR merge requested. Evidence index stays local.

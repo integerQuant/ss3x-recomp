@@ -193,8 +193,9 @@ int ssx3_native_actor_delay_zero(struct ssx3_native_actor *a,int *error)
  --a->waiting;pthread_mutex_unlock(&a->mutex);
  if(sched_yield()){*error=errno;return 0;}return 1;
 }
-int ssx3_native_actor_delay_one_ms(struct ssx3_native_actor *a,int *error)
+int ssx3_native_actor_delay_ms(struct ssx3_native_actor *a,unsigned milliseconds,int *error)
 {
+ if(!milliseconds)return ssx3_native_actor_delay_zero(a,error);
  if(a&&error&&!ssx3_native_actor_service_calls(a,error))return 0;
  if(!error)return 0;*error=0;if(!a||!ssx3_native_actor_is_current(a)){*error=EINVAL;return 0;}
  int e=pthread_mutex_lock(&a->mutex);if(e){*error=e;return 0;}++a->waiting;
@@ -207,12 +208,15 @@ int ssx3_native_actor_delay_one_ms(struct ssx3_native_actor *a,int *error)
    pthread_mutex_lock(&a->mutex);--a->delivering;e=0;break;
   }
   struct timespec deadline;if(clock_gettime(CLOCK_MONOTONIC,&deadline)){e=errno;break;}
-  deadline.tv_nsec+=1000000;if(deadline.tv_nsec>=1000000000){++deadline.tv_sec;deadline.tv_nsec-=1000000000;}
+  deadline.tv_sec+=milliseconds/1000;deadline.tv_nsec+=(long)(milliseconds%1000)*1000000;
+  if(deadline.tv_nsec>=1000000000){++deadline.tv_sec;deadline.tv_nsec-=1000000000;}
   do e=pthread_cond_timedwait(&a->changed,&a->mutex,&deadline);while(!e && !a->alert && !a->head && !eligible_call(a));
   if(e==ETIMEDOUT){e=0;break;}if(e)break;
  }
  --a->waiting;pthread_mutex_unlock(&a->mutex);*error=e;return e?0:ssx3_native_actor_service_calls(a,error);
 }
+int ssx3_native_actor_delay_one_ms(struct ssx3_native_actor *a,int *error)
+{return ssx3_native_actor_delay_ms(a,1,error);}
 int ssx3_native_actor_close_continue(struct ssx3_native_actor **owner,int *error,struct ssx3_native_actor_close_outcome *out)
 {
  if(!owner||!*owner||!error||!out)return 0;*out=(struct ssx3_native_actor_close_outcome){0};struct ssx3_native_actor *a=*owner;*error=0;

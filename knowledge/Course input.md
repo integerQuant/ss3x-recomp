@@ -2,8 +2,9 @@
 
 CourseInput owns the separate Mission controller stream and one independent saved
 world snapshot. Ordinary Human input still comes from its real controller owner.
-This production implementation is source-reviewed and compiles/links in the title.
-Runtime qualification remains open in the [checklist](Work%20checklist.md).
+Current ownership and Mission-polling changes passed independent source review
+and production-title compilation. Runtime qualification remains open in the
+[checklist](Work%20checklist.md).
 
 ## Data and frame execution
 
@@ -38,11 +39,16 @@ the Mission again, restores the saved Replay state/world and returns the camera 
 Human zero. Preview mode uses the same independent snapshot without consuming input.
 Camera transfer moves actual Player loans for the outer Chase and its algorithms.
 
-Source reservations retain the whole operation across real asynchronous children.
-Cancellation joins restore, reset, Mission construction/retirement and file work
-before releasing that reservation. Saved programs/collision records close through
-the native Replay frame owner. Typed retirement separates completion from operation
-and cleanup errors; course parents retain the first error and finish real cleanup.
+Mission loading originally polls synchronously with an alertable wait derived from
+the configured game frequency. Native loading keeps explicit runnable polls separate
+from file-worker waits; neither creates a gameplay tick. Each real file/reset child
+returns its own completion and error receipt through Scene, Player and Mission.
+
+Source reservations retain the operation across admitted children. Exact callers
+own Mission construction/retirement, course reset and the outer stop. Cancellation
+joins those children and restore before releasing the reservation. Operation and
+cleanup failures stay separate; parent ownership survives a failure before its
+outer stage advances. Saved programs/collision records use the native frame owner.
 
 ## Production callers and limits
 
@@ -50,6 +56,14 @@ Simulation invokes the frame producer. WScript playback requests and frame cases
 five/six implement the original entry/exit sequence. Challenge UI stop/restore
 retains the actual accepted menu action, validates its selected object and resumes
 without another input or repeated menu suffix. Independent work remains refused.
+
+Root restart with an active CourseInput mode remains guarded before mutation.
+Opening it requires complete ownership across the retained Pause/state parent and
+Module snapshot restoration, which restores real selectors and state scalars. A
+State4-only exception or skipping those fields would not complete the contract.
+Module admission must precede destructive actor work, and equal selectors alone
+do not establish State2, State10 or special-state Script/HUD/stack ownership.
+Ordinary mode-zero restart does not require that restoration.
 
 The alternate recording-mode writer and a normal retail preview-menu producer
 have not been recovered. Those triggers are not invented. The shipped archive

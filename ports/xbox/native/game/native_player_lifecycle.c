@@ -1,4 +1,6 @@
 #include "native_player_lifecycle.h"
+#include "native_actor.h"
+#include "native_process_callbacks.h"
 #include <stdio.h>
 #include "native_player_transition.h"
 #include "native_game_view_layout.h"
@@ -166,10 +168,10 @@ static int player_retire_script_scope_continue(struct ssx3_player_lifetime *life
  ssx3_runtime_cancel_cleanup(c,p->reset.cleanup_error);
  if(c->cursor==0){int e=ssx3_player_script_retire_admit(&life->script);if(e)return ssx3_runtime_cancel_pending(c,out,e);c->cursor=1;}
  if(c->cursor==1){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_player_animation_sound_abort_continue(&life->rider,&child);
-  ssx3_runtime_cancel_join(c,&child);player_retirement_join(life,&child);if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);c->cursor=2;
+  ssx3_runtime_cancel_join(c,&child);player_retirement_join(life,&child);if(!child.completed)return ssx3_runtime_cancel_wait_child(c,out,e,&child);c->cursor=2;
  }
  if(c->cursor==2){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_player_script_retire_scope_continue(&life->script,&child);
-  ssx3_runtime_cancel_join(c,&child);player_retirement_join(life,&child);if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);c->cursor=3;
+  ssx3_runtime_cancel_join(c,&child);player_retirement_join(life,&child);if(!child.completed)return ssx3_runtime_cancel_wait_child(c,out,e,&child);c->cursor=3;
  }
  int e=ssx3_player_wscript_retirement_ready(p);if(e)return ssx3_runtime_cancel_pending(c,out,e);
  life->scope_retired=1;e=ssx3_runtime_cancel_complete(c,out);player_retirement_join(life,out);return e;
@@ -360,7 +362,7 @@ int ssx3_player_award_collectible_threshold(struct ssx3_player *p,int32_t peak)
  e=ssx3_game_services_kind_access(services,13,&present);if(e)return e;if(!present)return ENODATA;
  e=ssx3_game_services_kind_access(services,10,&present);if(e)return e;if(!present)return ENODATA;
  struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
- e=ssx3_game_services_player_state_borrow(services,&characters,&data);if(e)return e;
+ e=ssx3_game_services_player_state_borrow_marshaled(services,&characters,&data);if(e)return e;
  int32_t identity=p->selection_index,profile,character;
  struct ssx3_rider_award_services s={.services=services,.characters=characters,
   .catalog=&g->process->game_mode.map_catalog,.results=&g->process->rider_awards,
@@ -407,7 +409,7 @@ int ssx3_player_award_challenge(struct ssx3_player *p,int32_t peak,int32_t amoun
  e=ssx3_game_services_kind_access(services,13,&present);if(e)return e;if(!present)return ENODATA;
  e=ssx3_game_services_kind_access(services,10,&present);if(e)return e;if(!present)return ENODATA;
  struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
- e=ssx3_game_services_player_state_borrow(services,&characters,&data);if(e)return e;
+ e=ssx3_game_services_player_state_borrow_marshaled(services,&characters,&data);if(e)return e;
  struct ssx3_rider_award_services awards={.services=services,.characters=characters,.catalog=&g->process->game_mode.map_catalog,
   .results=&g->process->rider_awards,.random=life->parents.sound->process->random,.ui=g->ui,
   .live_phase=&g->replay->state,.next_threshold=&g->process->rider_award_next_threshold};
@@ -701,7 +703,7 @@ int ssx3_player_computer_refresh_tuning(struct ssx3_player_computer *c)
  if(e)life->computer_tuning_error=e;return e;
 }
 static int player_load_common(struct ssx3_player *player,struct ssx3_native_file_channel *files,
- const struct ssx3_player_reset_services *s,int *ready)
+ const struct ssx3_player_reset_services *s,int *ready,int *runnable,struct ssx3_sound_cancel_outcome *out)
 {
  if(!ready)return EINVAL;*ready=0;
  if(!player||!player->lifecycle||!s||!s->world)return EINVAL;
@@ -714,15 +716,34 @@ static int player_load_common(struct ssx3_player *player,struct ssx3_native_file
  if(life->script.handler.scope||life->script.handler.join_busy)return EBUSY;
  if(life->load_inputs_bound&&life->load_files!=files)return EBUSY;
  life->reset_services=*s;life->load_files=files;life->load_inputs_bound=1;
- int e=ssx3_player_load(player,life->parents.characters,files,&life->reset_services,ready);
- if(e&&player->load_error)record_error(life,player->load_error);return e;
+ int e=out?ssx3_player_load_progress(player,life->parents.characters,files,&life->reset_services,runnable,out):
+  ssx3_player_load(player,life->parents.characters,files,&life->reset_services,ready);
+ if(out&&out->operation_error)record_error(life,out->operation_error);
+ if(out&&out->cleanup_error&&!life->retirement_cleanup_error)life->retirement_cleanup_error=out->cleanup_error;
+ if(e&&player->load_error&&!player->load_error_is_cleanup)record_error(life,player->load_error);return e;
 }
 int ssx3_player_human_load(struct ssx3_player_human *h,struct ssx3_native_file_channel *f,const struct ssx3_player_reset_services *s,int *ready)
-{return player_load_common(h?&h->player:NULL,f,s,ready);}
+{return player_load_common(h?&h->player:NULL,f,s,ready,NULL,NULL);}
 int ssx3_player_computer_load(struct ssx3_player_computer *c,struct ssx3_native_file_channel *f,const struct ssx3_player_reset_services *s,int *ready)
-{return player_load_common(c?&c->player:NULL,f,s,ready);}
+{return player_load_common(c?&c->player:NULL,f,s,ready,NULL,NULL);}
 int ssx3_player_mission_load(struct ssx3_mission_rider *m,struct ssx3_native_file_channel *f,const struct ssx3_player_reset_services *s,int *ready)
-{return player_load_common(m?&m->human.player:NULL,f,s,ready);}
+{return player_load_common(m?&m->human.player:NULL,f,s,ready,NULL,NULL);}
+int ssx3_player_mission_load_progress(struct ssx3_mission_rider *m,struct ssx3_native_file_channel *f,const struct ssx3_player_reset_services *s,int *runnable,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!runnable||!out)return EINVAL;*runnable=0;*out=(struct ssx3_sound_cancel_outcome){0};int ready=0;
+ struct ssx3_player *p=m?&m->human.player:NULL;int polled=p&&p->load_state!=7;
+ int e=player_load_common(p,f,s,&ready,runnable,out);
+ if(polled&&(!e||out->pending)&&!out->operation_error&&!out->cleanup_error){
+  struct ssx3_native_gameplay_state *g=p->lifecycle->parents.gameplay;
+  if(!g||!g->process||!g->process->frontend||!g->process->frontend->game_loop||!g->process->callbacks){
+   *runnable=0;out->pending=out->completed=0;out->operation_error=ENODATA;return ENODATA;}
+  int divisor=g->process->frontend->game_loop->frequency;if(!divisor)divisor=100;
+  if(divisor<0){*runnable=0;out->pending=out->completed=0;out->operation_error=EINVAL;return EINVAL;}
+  int native=0;if(!ssx3_native_actor_delay_ms(g->process->callbacks->actor,(unsigned)(1000/divisor),&native)){
+   *runnable=0;out->pending=out->completed=0;out->operation_error=native?native:EIO;return out->operation_error;}
+ }
+ return e;
+}
 struct ssx3_native_gameplay_state *ssx3_player_human_gameplay(const struct ssx3_player_human *h)
 {
  if(!h||!h->player.lifecycle)return NULL;
@@ -919,13 +940,13 @@ static int player_close_common_continue(struct ssx3_player_lifetime *life,struct
  struct ssx3_sound_cancel_outcome previous={.operation_error=life->retirement_operation_error,.cleanup_error=life->retirement_cleanup_error};
  ssx3_runtime_cancel_join(c,&previous);int e=0;
  if(life->close_phase==0){struct ssx3_sound_cancel_outcome child={0};e=player_retire_script_scope_continue(life,p,&child);
-  ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);
+  ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_wait_child(c,out,e,&child);
   life->closing=1;
   if(life->speech_started){e=ssx3_speech_player_entity_begin_retire(&life->speech);if(e)return ssx3_runtime_cancel_pending(c,out,e);}
   life->close_phase=1;
  }
  if(life->close_phase==1){struct ssx3_sound_cancel_outcome child={0};e=ssx3_player_animation_sound_abort_continue(&life->rider,&child);
-  ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);life->close_phase=2;
+  ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_wait_child(c,out,e,&child);life->close_phase=2;
  }
  if(life->close_phase==2){
   if(life->input_owner){e=ssx3_native_game_actions_release_player(life->input_owner);if(e)return ssx3_runtime_cancel_pending(c,out,e);life->input_owner=NULL;p->input=NULL;}
@@ -934,15 +955,15 @@ static int player_close_common_continue(struct ssx3_player_lifetime *life,struct
  if(life->close_phase==3){e=ssx3_player_physics_close(p);if(e)return ssx3_runtime_cancel_pending(c,out,e);life->close_phase=4;}
  if(life->close_phase==4){if(life->sound_attached){struct ssx3_sound_cancel_outcome child={0};
    e=ssx3_sound_player_stop_continue(life->parents.sound,p,&life->sound_stop,&child);ssx3_runtime_cancel_join(c,&child);
-   if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);life->sound_attached=0;
+   if(!child.completed)return ssx3_runtime_cancel_wait_child(c,out,e,&child);life->sound_attached=0;
   }life->close_phase=5;
  }
  if(life->close_phase==5){struct ssx3_sound_cancel_outcome child={0};e=ssx3_player_script_close_continue(&life->script,&child);
-  ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);life->close_phase=6;
+  ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_wait_child(c,out,e,&child);life->close_phase=6;
  }
  if(life->close_phase==6){struct ssx3_sound_cancel_outcome child={0};
   e=ssx3_player_resources_close_continue(p,game&&game->players?game->players->focus:NULL,&child);ssx3_runtime_cancel_join(c,&child);
-  if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);life->close_phase=7;
+  if(!child.completed)return ssx3_runtime_cancel_wait_child(c,out,e,&child);life->close_phase=7;
  }
  if(life->close_phase==7){
   if(life->sound_loan){e=ssx3_native_sound_context_release_player(life->parents.sound);if(e)return ssx3_runtime_cancel_pending(c,out,e);life->sound_loan=0;}
@@ -1025,10 +1046,13 @@ int ssx3_player_mission_close_continue(struct ssx3_mission_rider **out,struct ss
   struct ssx3_player_manager *manager=p->manager_owner;
   if(out!=&manager->mission_riders[0])return EBUSY;
   struct ssx3_native_gameplay_state *game=manager->gameplay;
-  int rebuild_owned=manager->cancellations.mission_retire.active&&manager->phase_rebuild_stage==1&&
+  int rebuild_owned=manager->mission_retire_owner==&manager->phase_rebuild_stage&&manager->cancellations.mission_retire.active&&manager->phase_rebuild_stage==1&&
    game&&game->simulation_frame.stage==2&&game->state_two.active&&game->state_two.stage==100&&
    game->state_service.current_present&&game->state_service.current==1&&game->state_service.pending==2;
-  if(manager->sound_start_borrowers||manager->state3_preframe.stage||manager->state3_input.stage||manager->state3_control.stage||manager->state3_animation.stage||manager->state3_pose_frame.stage||manager->state3_course_progress.stage||manager->state3_effect_frame.stage||manager->state3_post_effects.stage||manager->state3_wake_frame.stage||manager->state3_spark_frame.stage||manager->mission_construct.stage||manager->frame.active||manager->state3_physics_effects.active||manager->state3_through_physics_effects.stage||((manager->gameplay->state_two.active&&!rebuild_owned)||manager->gameplay->state_three.stage||manager->gameplay->state_three_update.stage||manager->gameplay->state_service.state_four_stage)||manager->gameplay->state_service.state_one_stage||manager->gameplay->state_service.state_one_update_stage||manager->course_reset_stage)return EBUSY;
+  int state_one_rebuild=manager->mission_retire_owner==&manager->phase_rebuild_stage&&manager->cancellations.mission_retire.active&&manager->phase_rebuild_stage==1&&
+   game&&game->simulation_frame.stage==2&&game->state_service.current_present&&game->state_service.current==1&&
+   game->state_service.state_one_mode==1&&game->state_service.state_one_update_stage==5;
+  if(manager->sound_start_borrowers||manager->state3_preframe.stage||manager->state3_input.stage||manager->state3_control.stage||manager->state3_animation.stage||manager->state3_pose_frame.stage||manager->state3_course_progress.stage||manager->state3_effect_frame.stage||manager->state3_post_effects.stage||manager->state3_wake_frame.stage||manager->state3_spark_frame.stage||manager->mission_construct.stage||manager->frame.active||manager->state3_physics_effects.active||manager->state3_through_physics_effects.stage||((manager->gameplay->state_two.active&&!rebuild_owned)||manager->gameplay->state_three.stage||manager->gameplay->state_three_update.stage||manager->gameplay->state_service.state_four_stage)||manager->gameplay->state_service.state_one_stage||(manager->gameplay->state_service.state_one_update_stage&&!state_one_rebuild)||manager->course_reset_stage)return EBUSY;
  }
  int e=player_close_common_continue(life,p,result);if(result->completed)*out=NULL;return e;
 }

@@ -106,7 +106,7 @@ static int admit(struct ssx3_wscript_process *p)
  if(p->vm_depth||p->vm_continuation||p->mission_frame.active||p->frame_transition_error||
     (!course_input&&(p->playback_request.stage||p->frame_transition_stage||p->challenge_ui_stage||p->challenge_ui_stack_pending))||
     p->challenge_ui_error||p->challenge_failure.stage||p->cancel_sound.stage||p->challenge_enter_stage||p->course_exit_stage||
-    (p->course_reset_stage&&p->course_reset_stage!=6)||p->mission_current||p->mission_child_current||p->current_object||p->current_trick)return EBUSY;
+    p->course_reset_running||(p->course_reset_owner&&p->course_reset_owner!=p)||(p->course_reset_stage&&p->course_reset_stage!=6)||p->mission_current||p->mission_child_current||p->current_object||p->current_trick)return EBUSY;
  return 0;
 }
 static int list_write(struct ssx3_replay_frame *f,struct ssx3_wscript_mission_node *n)

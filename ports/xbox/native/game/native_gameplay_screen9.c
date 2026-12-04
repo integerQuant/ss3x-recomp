@@ -153,7 +153,7 @@ static int populate_header(struct screen9 *s,int *error)
  for(unsigned i=0;i<4;i++){e=ssx3_game_services_kind_access(services,kinds[i],&present);
   if(e||!present){*error=e?e:ENODATA;return 0;}}
  struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
- e=ssx3_game_services_player_state_borrow(services,&characters,&data);
+ e=ssx3_game_services_player_state_borrow_marshaled(services,&characters,&data);
  if(e||!characters||!data){*error=e?e:ENODATA;return 0;}
  struct ssx3_game_mode_process *mode=&p->game_mode;
  int32_t current,round_value,elapsed;uint8_t fa,fb;
@@ -198,7 +198,7 @@ static int populate_rows(struct screen9 *s,int *error)
 {
  struct ssx3_native_game_process_context *p=s->game->process;struct ssx3_game_mode_process *m=&p->game_mode;
  struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
- int e=ssx3_game_services_player_state_borrow(p->frontend->services,&characters,&data);if(e){*error=e;return 0;}
+ int e=ssx3_game_services_player_state_borrow_marshaled(p->frontend->services,&characters,&data);if(e){*error=e;return 0;}
  int32_t selected; e=ssx3_gameplay_ordering_first_selected(characters,data,&selected);
  if(e||selected<0||selected>=19||characters->active_selections[selected]>=6){*error=e?e:ERANGE;return 0;}
  int32_t current,round,elapsed;uint8_t a,b;e=ssx3_game_mode_hud_state(m,&current,&round,&a,&elapsed,&b);
@@ -242,7 +242,7 @@ static int career_speech9(struct ssx3_native_game_audio *audio,int *error)
 static int race_selected(struct screen9 *s,unsigned ordinal,int32_t *selected,int *error)
 {
  struct ssx3_character_process *c=NULL;struct ssx3_game_services_data *d=NULL;
- int e=ssx3_game_services_player_state_borrow(s->game->process->frontend->services,&c,&d);
+ int e=ssx3_game_services_player_state_borrow_marshaled(s->game->process->frontend->services,&c,&d);
  if(e){*error=e;return 0;}
  unsigned found=0;*selected=-1;
  for(unsigned i=0;i<6;i++){
@@ -262,7 +262,7 @@ static int populate_result10_rows(struct screen9 *s,int32_t current,int32_t limi
 {
  struct ssx3_native_game_process_context *p=s->game->process;struct ssx3_game_mode_process *m=&p->game_mode;
  struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
- int e=ssx3_game_services_player_state_borrow(p->frontend->services,&characters,&data);if(e){*error=e;return 0;}(void)data;
+ int e=ssx3_game_services_player_state_borrow_marshaled(p->frontend->services,&characters,&data);if(e){*error=e;return 0;}(void)data;
  int32_t selected[2];if(!race_selected(s,0,&selected[0],error)||!race_selected(s,1,&selected[1],error))return 0;
  if(selected[0]<0||selected[0]>=6||(m->selection.session==2&&(selected[1]<0||selected[1]>=6))||limit<0||limit>5){*error=ERANGE;return 0;}
  int status[2]={0,0};e=result10_status(m,selected[0],&status[0]);if(e){*error=e;return 0;}
@@ -329,7 +329,7 @@ static int race_name(struct screen9 *s,int32_t selected,const char **out,int *er
  if(selected<0||selected>=19){*error=ERANGE;return 0;}
  struct ssx3_character_process *c=NULL;struct ssx3_game_services_data *d=NULL;
  struct ssx3_game_services_owner *services=s->game->process->frontend->services;
- int e=ssx3_game_services_player_state_borrow(services,&c,&d);if(e){*error=e;return 0;}
+ int e=ssx3_game_services_player_state_borrow_marshaled(services,&c,&d);if(e){*error=e;return 0;}
  uint32_t index=c->active_selections[selected];if(index>=6){*error=ERANGE;return 0;}
  char *name=d->current_selections[index].name;
  if(!name[0]){
@@ -350,7 +350,7 @@ static int populate_race(struct screen9 *s,int *error)
  const unsigned kinds[4]={1,2,0,8};int present=0,e;
  for(unsigned i=0;i<4;i++){e=ssx3_game_services_kind_access(services,kinds[i],&present);if(e||!present){*error=e?e:ENODATA;return 0;}}
  struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
- e=ssx3_game_services_player_state_borrow(services,&characters,&data);if(e){*error=e;return 0;}
+ e=ssx3_game_services_player_state_borrow_marshaled(services,&characters,&data);if(e){*error=e;return 0;}
  struct ssx3_game_mode_process *mode=&p->game_mode;
  int32_t current,round,elapsed;uint8_t a,b;e=ssx3_game_mode_hud_state(mode,&current,&round,&a,&elapsed,&b);
  if(e){*error=e;return 0;}
@@ -451,7 +451,7 @@ static int populate_rival(struct screen9 *s,int *error)
  const unsigned kinds[4]={1,0,2,13};int present=0,e;
  for(unsigned i=0;i<4;i++){e=ssx3_game_services_kind_access(services,kinds[i],&present);if(e){*error=e;return 0;}}
  struct ssx3_character_process *c=NULL;struct ssx3_game_services_data *d=NULL;
- e=ssx3_game_services_player_state_borrow(services,&c,&d);if(e||!c||!d){*error=e?e:ENODATA;return 0;}
+ e=ssx3_game_services_player_state_borrow_marshaled(services,&c,&d);if(e||!c||!d){*error=e?e:ENODATA;return 0;}
  struct ssx3_game_mode_process *m=&p->game_mode;int event=m->selection.event;
  int32_t selected=-1;e=ssx3_gameplay_ordering_first_selected(c,d,&selected);
  if(e||selected<0||selected>=19||c->active_selections[selected]>=6){*error=e?e:ERANGE;return 0;}
@@ -776,7 +776,7 @@ int ssx3_gameplay_controller_request(struct ssx3_native_gameplay_state *g,int fo
  struct ssx3_native_first_state_process *f=g->process->frontend;int present=0;
  e=ssx3_game_services_kind_access(f->services,1,&present);if(e)return e;if(!present)return ENODATA;
  struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
- e=ssx3_game_services_player_state_borrow(f->services,&characters,&data);if(e)return e;
+ e=ssx3_game_services_player_state_borrow_marshaled(f->services,&characters,&data);if(e)return e;
  int32_t count=g->players->human_count;if(count<0||count>2)return ERANGE;
  uint32_t mask=0;int32_t pressed=-1;
  if(g->replay->input_gate_601){

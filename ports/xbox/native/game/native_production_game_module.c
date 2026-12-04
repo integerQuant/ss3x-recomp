@@ -596,7 +596,7 @@ int ssx3_native_production_game_module_publish(struct ssx3_native_startup_state_
  if(e)return e;m->borrowed=1;
  struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
  struct ssx3_game_services_owner *services=f->services;
- e=ssx3_game_services_player_state_borrow(services,&characters,&data);if(e)return e;
+ e=ssx3_game_services_player_state_borrow_marshaled(services,&characters,&data);if(e)return e;
  struct ssx3_native_script_runtime *script=ssx3_native_game_start_script(m->services);
  struct ssx3_player_lifecycle_inputs parents={.gameplay=&m->gameplay,.scripts=&script->observers,
   .sound=sound,.sound_process=sound_process,.services=services,.service_data=data,.characters=characters,

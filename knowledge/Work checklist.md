@@ -124,8 +124,8 @@ Details: [HUD/frontend](HUD%20and%20frontend.md) and [riders/world](Riders%20and
   with immutable source and audits off. Scope is the implementation milestone;
   runtime acceptance remains E4d2.
 - [ ] E4d2 — **Partial:** normal Pause resume passes its finite checkpoint. Confirmed
-  Restart stops in UI with `ENOTSUP` in gameplay State4; native Pause restart entry
-  admits only States2/3. Successful event/competition restart, quit/frontend return,
+  Restart stopped in UI with `ENOTSUP` in gameplay State4 in the qualified binary.
+  Current State4 changes compile; successful event/competition restart, quit/frontend return,
   reentry and failure/reuse variants remain open.
 - [x] E4d2a — Normal Single Event/Zoe/Snow Jam opens Pause and Return resumes riding:
   captures advance from timer10/course5% to timer13/course7%. This finite observation
@@ -133,9 +133,47 @@ Details: [HUD/frontend](HUD%20and%20frontend.md) and [riders/world](Riders%20and
 - [ ] E4d3 — **Open:** establish the real nonzero alternate-mode producer and its
   complete Pause lifecycle before lifting its guard. This mode flag is distinct
   from saved Playback; no production entry is inferred from menu help text.
-- [ ] E4d4 — **Active:** reconstruct the actual gameplay State4 Pause restart entry,
-  state transition, selected-handler restart and connected native cancellation/reuse.
-  Use original evidence before replacing the States2/3-only admission guard.
+- [ ] E4d4 — **Partial:** actual State4 restart and its connected reconstruction
+  services are integrated, reviewed and production-title compiled. Active CourseInput
+  restoration and runtime restart/return/reentry acceptance remain open.
+- [x] E4d4a — Recover the Original normal Pause restart call order and immediate
+  State1 request argument2; verify actual State4 update/exit virtuals are no-ops.
+  This closes the static reconstruction finding, not runtime restart acceptance.
+- [x] E4d4b — Integrate actual State4 restart admission and preserve argument2
+  through immediate/deferred requests, State1 Script setup and checked abort.
+  Source-reviewed and production-title compiled; runtime acceptance stays open.
+- [x] E4d4c — Review and integrate selected-handler mutation/RNG ownership and
+  Root camera/Avalanche/error receipts. All selection parents retain failed setup
+  through checked abort. Production-title compilation passed; full Root remains open.
+- [ ] E4d4d — **Partial:** one combined optimized Debug production-title build
+  passed with immutable source and audits off. Confirmed Restart through real
+  countdown/riding, competition, quit/frontend return and reentry remain unqualified.
+- [ ] E4d4e — **Partial:** Root owns CourseInput stop and its exact Mission/reset
+  children through stage-zero failure/abort. Active-mode restoration remains guarded
+  pending complete nested Replay/Module parent contracts; see E4d4j.
+- [x] E4d4f — Integrate caller-owned WScript list/finish initialization and exact
+  Avalanche retirement through all production initializers, errors, reentry,
+  abort, shutdown and reuse. Independent review and production compilation passed.
+- [x] E4d4g — Restore Source rendezvous for Player/profile/score/award providers
+  through gameplay UI/results, Script/Sound and Player consumers. Original getter
+  admission/results remain intact. Source-reviewed and production-title compiled.
+- [x] E4d4h — Own computer rebuild across State1, State2, State13, career and
+  roster loading; join exact partial construction and Mission retirement before
+  cancellation, shutdown or reuse. Independent review and production build passed.
+- [x] E4d4i — Implement Original synchronous Mission loading with frequency-based
+  alertable polling and real file/Scene/Player progress and two-error receipts,
+  including cancellation. Source review and production-title compilation passed;
+  this does not open Root's active-mode Replay scope or qualify Mission gameplay.
+- [x] E4d4i1 — Recover the Original Mission loader's synchronous polling loop and
+  delay conversion from the configured game frequency. Intermediate load states
+  do not imply a new gameplay frame or a draw between polling iterations.
+- [ ] E4d4j — **Open:** give every Root parent its exact nested Replay ownership
+  through Pause choice, State13, State14 and State15. Complete stage-zero abort
+  admission and Module selector/state binding, including cancellation and reuse,
+  before opening active CourseInput restoration. A shared legacy token is not proof.
+- [ ] E4d4k — **Open:** prove complete Module restore admission before destructive
+  actor work. Bind all required state lifetimes, including State2's Script/HUD/stack
+  owner, State10's course/Script context and special states; selectors alone are insufficient.
 - [ ] E5 — **Partial:** progression, authentic personal-best production, equipment/catalog reload and retained profile ownership.
 - [ ] E6 — **Partial:** save/load and file/signing failures through real frontend/game callers without altering preserved saves.
 - [ ] E7 — **Deferred:** genuine physical-controller delivery and interaction; software-input evidence remains separately scoped.

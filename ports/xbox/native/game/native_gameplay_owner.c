@@ -423,7 +423,7 @@ int ssx3_native_gameplay_close_wscript(struct ssx3_native_gameplay_state *g)
  struct ssx3_wscript_process *p=g->wscript_queue;if(!p)return EINVAL;
  if((g->post_menu&&g->post_menu->retire_stage<SSX3_POST_MENU_CHILDREN_RETIRED)||
     g->process_registry_owned||g->actor_registry||p->actor_borrowers||p->vm_depth||p->actor_services||
-    p->current_object||p->current_impact||p->current_contact||p->mission_current||p->mission_child_current||
+    p->course_reset_running||(p->course_reset_owner&&p->course_reset_owner!=p)||p->current_object||p->current_impact||p->current_contact||p->mission_current||p->mission_child_current||
     (p->course_reset_stage&&p->course_reset_stage<6)||p->course_exit_stage==1)return EBUSY;
  if(g->roster&&g->roster->course&&!g->roster->closing)return EBUSY;
  if(p->map_process){
@@ -451,7 +451,7 @@ int ssx3_native_gameplay_close_wscript_queue(struct ssx3_native_gameplay_state *
  struct ssx3_wscript_process *p=g->wscript_queue;
  if((g->roster&&!g->roster->children_retired)||g->players||g->player_borrowers||g->actor_registry||p->actor_borrowers||p->event_count||
     p->current_object||p->mission_current||p->mission_active||p->mission_pending||p->mission_standby||
-    p->course_reset_stage||p->course_exit_stage||p->vm_depth||p->map_process||p->actor_services)return EBUSY;
+    p->course_reset_running||p->course_reset_owner||p->course_reset_stage||p->course_exit_stage||p->vm_depth||p->map_process||p->actor_services)return EBUSY;
  free(p);g->wscript_queue=NULL;return 0;
 }
 int ssx3_native_gameplay_open_players(struct ssx3_native_gameplay_state *owner)

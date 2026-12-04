@@ -52,7 +52,9 @@ int ssx3_game_services_player_state_borrow_marshaled(struct ssx3_game_services_o
 /*51D20/51D80 before the separate kind1 virtual-zero commit. */
 int ssx3_game_services_transition_selection(struct ssx3_game_services_owner *,unsigned,int32_t character,int32_t variant);
 int ssx3_game_services_scores_borrow(struct ssx3_game_services_owner *,struct ssx3_game_score_entry (**out)[5]);
+int ssx3_game_services_scores_borrow_marshaled(struct ssx3_game_services_owner *,struct ssx3_game_score_entry (**out)[5]);
 int ssx3_game_services_award_words_borrow(struct ssx3_game_services_owner *,struct ssx3_mode_award_words **out);
+int ssx3_game_services_award_words_borrow_marshaled(struct ssx3_game_services_owner *,struct ssx3_mode_award_words **out);
 /* 8E210 runs on Source and mutates the real profile, rewards and equipment
  * owners. A recognized code is separate from an actual native failure. */
 int ssx3_game_services_apply_cheat(struct ssx3_game_services_owner *,
@@ -112,6 +114,7 @@ struct ssx3_rider_award_services;
 /* Source-only synchronous award operation. These are borrowed real provider,
  * authoritative selection and current snapshot owners; no state is copied. */
 int ssx3_game_services_rider_award_profiles(struct ssx3_game_services_owner *,struct ssx3_rider_award_services *);
+int ssx3_game_services_rider_award_profiles_marshaled(struct ssx3_game_services_owner *,struct ssx3_rider_award_services *);
 int ssx3_game_services_finish_all_perfect(struct ssx3_game_services_owner *,const struct ssx3_frontend_map_catalog *,struct ssx3_character_process *,int32_t,int32_t,int *);
 int ssx3_game_services_finish_completion(struct ssx3_game_services_owner *,const struct ssx3_frontend_map_catalog *,struct ssx3_character_process *,int32_t,int32_t,unsigned,unsigned,int *);
 int ssx3_game_services_finish_notice_profile(struct ssx3_game_services_owner *,struct ssx3_character_settings **);

@@ -336,7 +336,7 @@ int ssx3_hud_notice_frame(struct ssx3_hud_notice *h)
    v->source_80=UINT32_C(0xffefffff);v->source_88=1+(player->score_disqualified_4e0!=0);
    continue; /* A7FE3 jumps directly to the next view. */
   }
-  if(!characters||!data){e=ssx3_game_services_player_state_borrow(services,&characters,&data);if(e)return e;}
+  if(!characters||!data){e=ssx3_game_services_player_state_borrow_marshaled(services,&characters,&data);if(e)return e;}
   e=ssx3_hud_notice_frame_rider_flags(h,i,player,characters,data,mode);if(e)return e;
   e=ssx3_hud_notice_frame_rank(h,i,player);if(e)return e;
   e=ssx3_hud_notice_frame_effect_timers(h,i,player,services,config);if(e)return e;

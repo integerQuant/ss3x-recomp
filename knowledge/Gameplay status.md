@@ -48,7 +48,9 @@ output and disconnect/failure variants remain unqualified.
 ## Next complete responsibilities
 
 1. Complete the real State4 Pause restart and its state/handler/cleanup dependencies.
-   Native restart currently admits only States2/3; the actual racing caller is4.
+   The qualified binary admitted only States2/3. Current State4 source and its
+   native reconstruction dependencies pass review and production compilation;
+   active CourseInput/Module restore ownership remains guarded.
    Recover the original path before changing its admission guard.
 2. Attribute and implement the complete Player input consumer behind the new
    `ENOTSUP`, including real producers, submode variants and cancellation. Complete

@@ -35,6 +35,7 @@ struct ssx3_runtime_cancel course_initialize_cancel,course_restart_cancel;
  /* Synchronous native-dispatch loan; never outlives the invoking VM call. */
  const void *vm_native_owner;uint64_t vm_native_generation;
  /* Native continuation for 167F50/166D80, retaining real partial effects. */
+ const void *course_reset_owner;struct ssx3_native_game_process_context *course_reset_process;unsigned course_reset_kind,course_reset_pending,course_reset_clear_owned,course_reset_running;struct ssx3_sound_cancel_outcome course_reset_out;
  unsigned course_reset_stage;size_t course_reset_section,course_reset_record;int course_reset_error;unsigned course_exit_stage;size_t course_exit_section,course_exit_record;int course_exit_error;
  int32_t challenge_reset_selector,challenge_reset_value,challenge_reset_count,challenge_reset_values[64],course_reset_saved_player;
  unsigned challenge_enter_stage;size_t challenge_enter_section,challenge_enter_record;int challenge_enter_error;
@@ -48,6 +49,11 @@ struct ssx3_runtime_cancel course_initialize_cancel,course_restart_cancel;
  struct ssx3_wscript_mission_node *mission_current;
  struct ssx3_wscript_mission_child *mission_child_current;};
 /* 167F50/166D80: actual section/map/mission reset and section programs. */
+int ssx3_wscript_course_initialize_owned_continue(struct ssx3_wscript_process *,struct ssx3_native_game_process_context *,const void *,unsigned,int *,struct ssx3_sound_cancel_outcome *);
+int ssx3_wscript_course_initialize_owned_abort_continue(struct ssx3_wscript_process *,const void *,struct ssx3_sound_cancel_outcome *);
+int ssx3_wscript_course_restart_owned_abort_continue(struct ssx3_wscript_process *,struct ssx3_native_gameplay_state *,const void *,struct ssx3_sound_cancel_outcome *);
+int ssx3_wscript_course_restart_programs_owned(struct ssx3_wscript_process *,const void *);
+int ssx3_wscript_course_finish_exit_owned(struct ssx3_wscript_process *,const void *);
 int ssx3_wscript_course_initialize(struct ssx3_wscript_process *,struct ssx3_native_game_process_context *);
 int ssx3_wscript_course_initialize_lists(struct ssx3_wscript_process *,struct ssx3_native_game_process_context *);
 int ssx3_wscript_course_initialize_finish(struct ssx3_wscript_process *,struct ssx3_native_game_process_context *);
@@ -55,6 +61,7 @@ int ssx3_wscript_course_restart_abort(struct ssx3_wscript_process *,struct ssx3_
 int ssx3_wscript_course_restart_programs(struct ssx3_wscript_process *);
 int ssx3_wscript_course_initialize_abort(struct ssx3_wscript_process *);
 int ssx3_wscript_course_destroy_missions(struct ssx3_wscript_process *);
+int ssx3_wscript_course_enter_challenges_owned(struct ssx3_wscript_process *,struct ssx3_native_gameplay_state *,const void *);
 int ssx3_wscript_course_enter_challenges(struct ssx3_wscript_process *,struct ssx3_native_gameplay_state *);
 int ssx3_wscript_course_exit_programs(struct ssx3_wscript_process *);
 /* Final native continuation stores at the real Source course exit. */

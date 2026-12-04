@@ -101,7 +101,7 @@ int ssx3_gameplay_hud_select_state2_context(struct ssx3_native_gameplay_state *g
  int present=0;int e=ssx3_game_services_kind_access(p->frontend->services,0,&present);
  if(e)return e;if(!present)return ENODATA;
  struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
- e=ssx3_game_services_player_state_borrow(p->frontend->services,&characters,&data);
+ e=ssx3_game_services_player_state_borrow_marshaled(p->frontend->services,&characters,&data);
  if(e)return e;if(!data||!characters)return ENODATA;
  p->hud.screen_selection_flag=0;
  if(data->save_status)return ssx3_gameplay_replay_ui_register(g,created);

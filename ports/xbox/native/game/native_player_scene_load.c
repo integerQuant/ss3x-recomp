@@ -44,13 +44,15 @@ int ssx3_player_scene_load_open(struct ssx3_player_scene_load *o,struct ssx3_cha
   shadow,environment,zero_vector);
  return error?error:ssx3_player_scene_load_prepare(o);
 }
-int ssx3_player_scene_load_update(struct ssx3_player_scene_load *o,int *ready)
+static int scene_load_update(struct ssx3_player_scene_load *o,int *ready,int *pending,int *runnable)
 {
- if(!o||!ready||!o->characters)return EINVAL;*ready=0;if(o->cancel.active)return EBUSY;if(o->failure)return o->failure;
+ if(!o||!ready||!o->characters)return EINVAL;*ready=0;if(pending)*pending=0;if(runnable)*runnable=0;
+ if(o->cancel.active)return EBUSY;if(o->failure)return o->failure;
  if(o->stage==2){int complete=0,close_pending=0;
-  int error=ssx3_player_asset_paths_update(&o->assets,o->files,o->characters,o->player,o->scene,&complete,&close_pending);
-  if(close_pending)return 0;if(error)return o->failure=error;if(!complete)return 0;
-  o->stage=3;return 0; /* 26910 returns after completion before state 3. */
+  int error=pending?ssx3_player_asset_paths_update_progress(&o->assets,o->files,o->characters,o->player,o->scene,&complete,pending,runnable,&o->operation_error,&o->retirement_error):
+   ssx3_player_asset_paths_update(&o->assets,o->files,o->characters,o->player,o->scene,&complete,&close_pending);
+  if(close_pending)return 0;if(error){if(pending&&*pending)return error;return o->failure=error;}if(!complete)return 0;
+  o->stage=3;if(runnable)*runnable=1;return 0; /* 26910 returns after completion before state 3. */
  }
  if(o->stage==3){int error=ssx3_player_asset_paths_bind_textures(&o->assets,o->scene);
   if(error)return o->failure=error;o->stage=5;
@@ -69,14 +71,24 @@ int ssx3_player_scene_load_update(struct ssx3_player_scene_load *o,int *ready)
  if(o->stage==4){struct ssx3_sound_cancel_outcome child={0};
   int error=ssx3_player_asset_paths_close_continue(&o->assets,o->registry,&child);
   if(child.completed)o->stage=6;
+  if(child.operation_error&&!o->operation_error)o->operation_error=child.operation_error;
   if(child.cleanup_error&&!o->retirement_error)o->retirement_error=child.cleanup_error;
   int failure=child.operation_error?child.operation_error:child.cleanup_error;
   if(!failure&&error&&error!=EBUSY&&error!=EAGAIN)failure=error;
   if(failure)return o->failure=failure;
-  if(!child.completed)return error?error:EBUSY;
+  if(!child.completed){if(pending)*pending=child.pending;return error?error:EBUSY;}
   if(error)return o->failure=error;
  }
  if(o->stage!=6)return EINVAL;*ready=1;return 0;
+}
+int ssx3_player_scene_load_update(struct ssx3_player_scene_load *o,int *ready)
+{return scene_load_update(o,ready,NULL,NULL);}
+int ssx3_player_scene_load_update_progress(struct ssx3_player_scene_load *o,int *ready,int *pending,int *runnable,int *operation_error,int *cleanup_error)
+{
+ if(!pending||!runnable||!operation_error||!cleanup_error)return EINVAL;*pending=*runnable=*operation_error=*cleanup_error=0;if(ready)*ready=0;
+ int e=scene_load_update(o,ready,pending,runnable);if(o){*operation_error=o->operation_error;*cleanup_error=o->retirement_error;}
+ if(e&&!*pending&&!*operation_error&&!*cleanup_error)*operation_error=e;
+ if(o&&e&&*cleanup_error&&!*operation_error)o->error_is_cleanup=1;return e;
 }
 int ssx3_player_scene_load_adopt(struct ssx3_player_scene_load *o,struct ssx3_menu_scene_lifetime **out)
 {
@@ -88,20 +100,20 @@ int ssx3_player_scene_load_close_continue(struct ssx3_player_scene_load *o,struc
 {
  if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!o)return EINVAL;
  if(!o->characters){memset(o,0,sizeof *o);out->completed=1;return 0;}
- struct ssx3_runtime_cancel *c=&o->cancel;ssx3_runtime_cancel_begin(c,o->failure);
+ struct ssx3_runtime_cancel *c=&o->cancel;ssx3_runtime_cancel_begin(c,o->error_is_cleanup?0:o->failure);
  ssx3_runtime_cancel_cleanup(c,o->retirement_error);
  if(c->cursor==0){struct ssx3_sound_cancel_outcome child={0};
   int e=ssx3_player_asset_paths_close_continue(&o->assets,o->registry,&child);ssx3_runtime_cancel_join(c,&child);
-  if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);c->cursor=1;
+  if(!child.completed)return ssx3_runtime_cancel_wait_child(c,out,e,&child);c->cursor=1;
  }
  if(c->cursor==1){if(o->partial_texture>=0){struct ssx3_sound_cancel_outcome child={0};
    int e=ssx3_renderer_texture_remove_on_source_continue(o->renderer,(unsigned)o->partial_texture,&child);ssx3_runtime_cancel_join(c,&child);
-   if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);o->partial_texture=-1;
+   if(!child.completed)return ssx3_runtime_cancel_wait_child(c,out,e,&child);o->partial_texture=-1;
   }c->cursor=2;
  }
  if(c->cursor==2){if(o->scene){struct ssx3_sound_cancel_outcome child={0};
    int e=ssx3_menu_scene_lifetime_dispose_unpublished_continue(&o->scene,o->renderer,&o->retirement_error,&child);ssx3_runtime_cancel_join(c,&child);
-   if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);
+   if(!child.completed)return ssx3_runtime_cancel_wait_child(c,out,e,&child);
   }c->cursor=3;
  }
  if(!o->characters->catalog||!o->characters->catalog->borrowers)return ssx3_runtime_cancel_pending(c,out,EINVAL);

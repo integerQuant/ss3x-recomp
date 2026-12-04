@@ -151,7 +151,7 @@ static int challenge_raw(struct ssx3_wscript_process *p,struct ssx3_character_pr
  if(!p->actor_services||!p->actor_services->process||!p->actor_services->process->frontend)return ENODATA;
  *services=p->actor_services->process->frontend->services;if(!*services)return ENODATA;
  int present=0,e=ssx3_game_services_kind_access(*services,10,&present);if(e)return e;if(!present)return ENODATA;
- struct ssx3_game_services_data *data=NULL;e=ssx3_game_services_player_state_borrow(*services,characters,&data);if(e)return e;
+ struct ssx3_game_services_data *data=NULL;e=ssx3_game_services_player_state_borrow_marshaled(*services,characters,&data);if(e)return e;
  unsigned active=(*characters)->active_selections[0];if(active>=6)return ERANGE;
  int character=(*characters)->selections[active].character;if(character<0||character>=10)return ERANGE;
  *raw=&(*characters)->profiles[0][character];return 0;
@@ -204,7 +204,7 @@ int ssx3_wscript_challenge_failure_request(struct ssx3_wscript_process *p,int32_
   if(p->vm_continuation||p->mission_frame.active||p->frame_transition_stage)return EBUSY;if(p->vm_depth)return ENOTSUP;
   struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
   e=ssx3_game_services_kind_access(process->frontend->services,0,&present);if(e)return e;if(!present)return ENODATA;
-  e=ssx3_game_services_player_state_borrow(process->frontend->services,&characters,&data);if(e)return e;
+  e=ssx3_game_services_player_state_borrow_marshaled(process->frontend->services,&characters,&data);if(e)return e;
   if((uint8_t)characters->active_selections[18]!=4||g->players->human_count!=1)return 0;
   int32_t previous=p->selected_player;if(selection!=-1)p->selected_player=selection;
   struct ssx3_wscript_mission_node *node=id==-1?p->mission_current:p->mission_active;
@@ -357,7 +357,7 @@ static int challenge_complete(struct ssx3_wscript_process *p,struct ssx3_wscript
  }
  if(node->completion_stage==2){
   services=process->frontend->services;int present=0;e=ssx3_game_services_kind_access(services,0,&present);if(e||!present){if(!e)e=ENODATA;goto fail;}
-  struct ssx3_game_services_data *data=NULL;e=ssx3_game_services_player_state_borrow(services,&characters,&data);if(e)goto fail;
+  struct ssx3_game_services_data *data=NULL;e=ssx3_game_services_player_state_borrow_marshaled(services,&characters,&data);if(e)goto fail;
   int32_t course;memcpy(&course,&characters->active_selections[16],4);if(course<0||course>=23){e=ERANGE;goto fail;}
   node->completion_peak=process->game_mode.map_catalog.course_peak[course];
   int selected=p->selected_player;if(selected<0||selected>=g->players->player_count||selected>=6||!g->players->players[selected]){e=ERANGE;goto fail;}
@@ -368,7 +368,7 @@ static int challenge_complete(struct ssx3_wscript_process *p,struct ssx3_wscript
   /* Reborrow the live Player-state owner at this continuation boundary;
    * never carry a stack-local raw pointer across entry. */
   services=process->frontend->services;if(!services){e=ENODATA;goto fail;}
-  struct ssx3_game_services_data *data=NULL;e=ssx3_game_services_player_state_borrow(services,&characters,&data);if(e)goto fail;
+  struct ssx3_game_services_data *data=NULL;e=ssx3_game_services_player_state_borrow_marshaled(services,&characters,&data);if(e)goto fail;
   unsigned active=characters->active_selections[0];if(active>=6){e=ERANGE;goto fail;}
   int character=characters->selections[active].character;if(character<0||character>=10){e=ERANGE;goto fail;}
   raw=&characters->profiles[0][character];
@@ -381,7 +381,7 @@ static int challenge_complete(struct ssx3_wscript_process *p,struct ssx3_wscript
  if(node->completion_stage==5){
   if(node->completion_next!=-1){struct ssx3_game_services_data *data=NULL;
    services=process->frontend->services;if(!services){e=ENODATA;goto fail;}
-   e=ssx3_game_services_player_state_borrow(services,&characters,&data);if(e)goto fail;
+   e=ssx3_game_services_player_state_borrow_marshaled(services,&characters,&data);if(e)goto fail;
    unsigned active=characters->active_selections[0];if(active>=6){e=ERANGE;goto fail;}
    int character=characters->selections[active].character;if(character<0||character>=10){e=ERANGE;goto fail;}
    raw=&characters->profiles[0][character];
@@ -426,7 +426,7 @@ int ssx3_wscript_challenge_request(struct ssx3_wscript_process *p,int32_t reques
  if(!process->frontend||!process->frontend->services)return ENODATA;
  int present=0,e=ssx3_game_services_kind_access(process->frontend->services,0,&present);if(e)return e;if(!present)return ENODATA;
  struct ssx3_character_process *c=NULL;struct ssx3_game_services_data *data=NULL;
- e=ssx3_game_services_player_state_borrow(process->frontend->services,&c,&data);if(e)return e;
+ e=ssx3_game_services_player_state_borrow_marshaled(process->frontend->services,&c,&data);if(e)return e;
  if(request!=15&&request!=19){if(!g||!g->players)return ENODATA;
   if((uint8_t)c->active_selections[18]!=4||g->players->human_count!=1)return 0;}
  if(request==8||request==9||request==11){

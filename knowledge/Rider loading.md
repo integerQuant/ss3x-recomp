@@ -67,4 +67,10 @@ Manager shutdown joins every Player scope before any destructor, retains failed
 synchronous record attempts while continuing teardown, and admits phase retirement
 only after preflight. These repairs prevent stranded cancellation owners and
 completed-error retry loops; career completion, cancellation and reuse remain open.
+Computer rebuild now retains distinct callers for State1, State2, State13, career
+and roster loading. Cancellation joins only its own partial construction and
+Mission retirement; shutdown and reuse refuse a live receipt. Service tuple and
+reentry guards preserve both error categories and actual child pending. These
+current source changes passed independent review and production-title compilation;
+runtime failure/cancel/reuse qualification remains open.
 See [gameplay frames](Gameplay%20frames.md), [riders/world](Riders%20and%20world.md) and [checklist](Work%20checklist.md).

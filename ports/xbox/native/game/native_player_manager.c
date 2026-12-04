@@ -163,7 +163,7 @@ int ssx3_player_manager_shutdown_roster_continue(struct ssx3_player_manager *m,s
  if(m&&m->gameplay&&m->gameplay->simulation_frame.stage)return EBUSY;
  if(!m||!m->constructed||!m->gameplay||!m->gameplay->process||!services||!files)return EINVAL;
  if(ssx3_player_manager_roster_cancellation_conflict(m))return EBUSY;
- if(m->populated_init.stage||m->mission_construct.stage||m->phase_construct.kind||m->phase_retire_kind||m->course_reset_stage||m->sound_start_borrowers||m->gameplay->course_input)return EBUSY;
+ if(m->populated_init.stage||m->mission_construct.stage||m->phase_construct.kind||m->phase_retire_kind||m->phase_rebuild_owner||m->mission_retire_owner||m->mission_construct_owner||m->course_reset_stage||m->sound_start_borrowers||m->gameplay->course_input)return EBUSY;
  struct ssx3_runtime_cancel *c=&m->cancellations.roster;ssx3_runtime_cancel_begin(c,0);
  *out=c->outcome;
  if(m->player_count<0||m->player_count>6||m->human_count<0||m->human_count>2||
@@ -250,7 +250,7 @@ int ssx3_player_manager_close(struct ssx3_player_manager *manager)
  if(ssx3_player_manager_cancellation_busy(manager))return EBUSY;
  if(manager->shutdown_stage)return EBUSY;
  if(manager->populated_init.stage)return EBUSY;
- if((manager->gameplay&&(manager->gameplay->course_input||manager->gameplay->state_service.state_one_stage||manager->gameplay->state_service.state_one_update_stage))||manager->course_reset_stage||manager->mission_construct.stage||manager->phase_construct.kind||manager->phase_retire_kind||manager->phase_rebuild_stage||manager->phase_append_stage||
+ if((manager->gameplay&&(manager->gameplay->course_input||manager->gameplay->state_service.state_one_stage||manager->gameplay->state_service.state_one_update_stage))||manager->course_reset_stage||manager->mission_construct.stage||manager->phase_construct.kind||manager->phase_retire_kind||manager->phase_rebuild_owner||manager->mission_retire_owner||manager->mission_construct_owner||manager->phase_rebuild_stage||manager->phase_append_stage||
     manager->sound_start_borrowers||manager->state3_prefix_stage||manager->state3_preframe.stage||manager->state3_input.stage||manager->state3_control.stage||manager->state3_animation.stage||manager->state3_pose_frame.stage||manager->state3_course_progress.stage||manager->state3_effect_frame.stage||manager->state3_post_effects.stage||manager->state3_wake_frame.stage||manager->state3_spark_frame.stage||manager->mission_construct.stage||manager->frame.active||manager->state3_physics_effects.active||manager->state3_through_physics_effects.stage||manager->transition_reset_stage||(manager->gameplay&&(manager->gameplay->state_two.active||manager->gameplay->state_three.stage||manager->gameplay->state_three_update.stage||manager->gameplay->state_service.state_four_stage))||manager->actor_registry_borrowers||(manager->gameplay&&manager->gameplay->player_borrowers)||
     manager->player_count||manager->human_count||manager->computer_count||
     manager->computer_actor_count||manager->mission_count)return EBUSY;
@@ -349,19 +349,21 @@ int ssx3_player_manager_players_loaded(const struct ssx3_player_manager *m,int *
  * any earlier riders from this Source loop stay owned until cancel consumes
  * their real resumable destructors. Service/selection writes already made are
  * not rolled back. */
-int ssx3_player_manager_cancel_phase_construction_continue(struct ssx3_player_manager *m,struct ssx3_sound_cancel_outcome *out)
+static int cancel_phase_construction_continue(struct ssx3_player_manager *m,struct ssx3_sound_cancel_outcome *out)
 {
  if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!m||!m->constructed)return EINVAL;
  if(m->shutdown_stage)return EBUSY;
- struct ssx3_runtime_cancel *c=&m->cancellations.construction;ssx3_runtime_cancel_begin(c,m->phase_construct.failure);
+ struct ssx3_runtime_cancel *c=&m->cancellations.construction;
+ int first=m->phase_rebuild_out.operation_error?m->phase_rebuild_out.operation_error:(!m->phase_rebuild_out.cleanup_error&&m->phase_rebuild_error?m->phase_rebuild_error:m->phase_construct.failure);
+ ssx3_runtime_cancel_begin(c,first);ssx3_runtime_cancel_cleanup(c,m->phase_rebuild_out.cleanup_error);
  ssx3_runtime_cancel_cleanup(c,m->phase_construct.cleanup_error);
  if(c->cursor==0){
   if(m->mission_construct.stage||m->cancellations.mission_construct.active){struct ssx3_sound_cancel_outcome child={0};
    int e=ssx3_player_manager_construct_mission_abort_continue(m,&child);ssx3_runtime_cancel_join(c,&child);
    if(!child.completed)return ssx3_runtime_cancel_wait_child(c,out,e,&child);
   }
-  if(m->cancellations.mission_retire.active){struct ssx3_sound_cancel_outcome child={0};
-   int e=ssx3_player_manager_retire_mission_continue(m,&child);ssx3_runtime_cancel_join(c,&child);
+  if(m->mission_retire_owner==&m->phase_rebuild_stage){struct ssx3_sound_cancel_outcome child={0};
+   int e=ssx3_player_manager_retire_mission_join_owned_continue(m,&m->phase_rebuild_stage,&child);ssx3_runtime_cancel_join(c,&child);
    if(!child.completed)return ssx3_runtime_cancel_wait_child(c,out,e,&child);
   }c->cursor=1;
  }
@@ -389,6 +391,20 @@ int ssx3_player_manager_cancel_phase_construction_continue(struct ssx3_player_ma
  memset(&m->phase_construct,0,sizeof m->phase_construct);m->phase_rebuild_stage=0;m->phase_append_stage=0;
  return ssx3_runtime_cancel_complete(c,out);
 }
+int ssx3_player_manager_cancel_phase_construction_owned_continue(struct ssx3_player_manager *m,const void *caller,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!m||!caller)return EINVAL;
+ if(m->phase_rebuild_owner&&m->phase_rebuild_owner!=caller){out->completed=1;return 0;}
+ if(!m->phase_rebuild_owner&&caller!=m){out->completed=1;return 0;}
+ if(m->phase_rebuild_running||m->phase_construction_cancel_running){if(m->cancellations.construction.active)*out=m->cancellations.construction.outcome;out->pending=0;return EBUSY;}
+ struct ssx3_sound_cancel_outcome saved=m->phase_rebuild_out;int error=m->phase_rebuild_error;m->phase_construction_cancel_running=1;int e=cancel_phase_construction_continue(m,out);m->phase_construction_cancel_running=0;
+ if(saved.operation_error&&!out->operation_error)out->operation_error=saved.operation_error;if(saved.cleanup_error&&!out->cleanup_error)out->cleanup_error=saved.cleanup_error;
+ if(error&&!out->operation_error&&!out->cleanup_error)out->operation_error=error;
+ if(out->operation_error||out->cleanup_error)out->pending=0;
+ if(out->completed){m->phase_rebuild_owner=NULL;m->phase_rebuild_services=NULL;m->phase_rebuild_error=0;m->phase_rebuild_pending=0;m->phase_rebuild_out=(struct ssx3_sound_cancel_outcome){0};}return e;
+}
+int ssx3_player_manager_cancel_phase_construction_continue(struct ssx3_player_manager *m,struct ssx3_sound_cancel_outcome *out)
+{return ssx3_player_manager_cancel_phase_construction_owned_continue(m,m,out);}
 int ssx3_player_manager_cancel_phase_construction(struct ssx3_player_manager *m)
 {
  struct ssx3_sound_cancel_outcome out={0};int e=ssx3_player_manager_cancel_phase_construction_continue(m,&out);
@@ -480,7 +496,7 @@ static int construct_computers(struct ssx3_player_manager *m,struct ssx3_game_se
  m->player_count=m->phase_construct.next;memset(&m->phase_construct,0,sizeof m->phase_construct);return 0;
 }
 
-int ssx3_player_manager_rebuild_computers(struct ssx3_player_manager *m,struct ssx3_game_services_owner *services)
+static int rebuild_computers(struct ssx3_player_manager *m,struct ssx3_game_services_owner *services)
 {
  if(m&&m->cancellations.construction.active)return EBUSY;
  if(m&&m->shutdown_stage)return EBUSY;
@@ -491,7 +507,11 @@ int ssx3_player_manager_rebuild_computers(struct ssx3_player_manager *m,struct s
  if(!m->phase_rebuild_stage){m->source_90=0;m->phase_rebuild_stage=1;}
  if(m->phase_rebuild_stage==1){
   if(m->mission_count<0||m->mission_count>1)return ERANGE;
-  if(m->mission_count){e=ssx3_player_manager_retire_mission(m);if(e)return e;}
+  if(m->mission_count){int retained=0;struct ssx3_sound_cancel_outcome child={0};e=ssx3_player_manager_retire_mission_owned_continue(m,&m->phase_rebuild_stage,&retained,&child);
+   if(child.operation_error&&!m->phase_rebuild_out.operation_error)m->phase_rebuild_out.operation_error=child.operation_error;
+   if(child.cleanup_error&&!m->phase_rebuild_out.cleanup_error)m->phase_rebuild_out.cleanup_error=child.cleanup_error;
+   m->phase_rebuild_pending=child.pending&&!m->phase_rebuild_out.operation_error&&!m->phase_rebuild_out.cleanup_error;
+   if(e||!child.completed||child.operation_error||child.cleanup_error)return e?e:child.operation_error?child.operation_error:child.cleanup_error?child.cleanup_error:EBUSY;}
   m->phase_rebuild_stage=2;
  }
  if(m->phase_rebuild_stage==2){e=ssx3_game_services_kind_access(services,0,&present);if(e)return e;if(!present)return ENODATA;m->phase_rebuild_stage=3;}
@@ -506,8 +526,27 @@ int ssx3_player_manager_rebuild_computers(struct ssx3_player_manager *m,struct s
  if(m->phase_rebuild_stage==6){native=0;if(!ssx3_game_services_commit_current_selection(services,&native))return native?native:EIO;m->phase_rebuild_stage=7;}
  m->state_flag_14=1;m->phase_rebuild_stage=0;return 0;
 }
+int ssx3_player_manager_rebuild_computers_owned_continue(struct ssx3_player_manager *m,struct ssx3_game_services_owner *services,const void *caller,int *retained,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out||!retained)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};*retained=0;if(!m||!caller)return EINVAL;
+ if(m->phase_rebuild_owner==caller){*retained=1;*out=m->phase_rebuild_out;out->pending=0;if(m->phase_rebuild_error&&!out->operation_error&&!out->cleanup_error)out->operation_error=m->phase_rebuild_error;}
+ if(m->phase_rebuild_owner&&(m->phase_rebuild_owner!=caller||m->phase_rebuild_services!=services))return EBUSY;
+ if(!m->phase_rebuild_owner&&(m->phase_rebuild_stage||m->phase_append_stage||m->phase_construct.kind||m->cancellations.construction.active||
+    m->mission_construct_owner||m->mission_retire_owner||m->course_reset_owner||m->transition_reset_owner||m->phase_retire_owner))return EBUSY;
+ if(m->phase_rebuild_running)return EBUSY;
+ if(m->phase_rebuild_error){*out=m->phase_rebuild_out;if(!out->operation_error&&!out->cleanup_error)out->operation_error=m->phase_rebuild_error;return m->phase_rebuild_error;}
+ m->phase_rebuild_owner=caller;m->phase_rebuild_services=services;m->phase_rebuild_pending=0;m->phase_rebuild_running=1;int e=rebuild_computers(m,services);m->phase_rebuild_running=0;
+ if(m->phase_rebuild_stage){*retained=1;if(e&&!m->phase_rebuild_pending)m->phase_rebuild_error=e;
+  *out=m->phase_rebuild_out;if(m->phase_rebuild_error&&!out->operation_error&&!out->cleanup_error)out->operation_error=m->phase_rebuild_error;
+  out->pending=m->phase_rebuild_pending&&!out->operation_error&&!out->cleanup_error;return e?e:EBUSY;}
+ m->phase_rebuild_owner=NULL;m->phase_rebuild_services=NULL;*retained=0;*out=m->phase_rebuild_out;m->phase_rebuild_out=(struct ssx3_sound_cancel_outcome){0};out->completed=!e;return e;
+}
+int ssx3_player_manager_rebuild_computers(struct ssx3_player_manager *m,struct ssx3_game_services_owner *services)
+{int retained=0;struct ssx3_sound_cancel_outcome out={0};return ssx3_player_manager_rebuild_computers_owned_continue(m,services,m,&retained,&out);}
+
 int ssx3_player_manager_append_actors(struct ssx3_player_manager *m,struct ssx3_game_services_owner *services,int32_t target)
 {
+ if(m&&m->phase_rebuild_owner)return EBUSY;
  if(m&&m->cancellations.construction.active)return EBUSY;
  if(m&&m->shutdown_stage)return EBUSY;
  if(!m||!m->constructed||!m->gameplay||!m->gameplay->process||!services)return EINVAL;
@@ -532,7 +571,7 @@ static int retire_computers_for_phase(struct ssx3_player_manager *m,int actor,st
 {
  if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};
  if(!m||!m->constructed||(actor!=0&&actor!=1))return EINVAL;
- if(m->shutdown_stage||m->populated_init.stage)return EBUSY;
+ if(m->shutdown_stage||m->populated_init.stage||m->phase_rebuild_owner)return EBUSY;
  if(m->sound_start_borrowers||m->mission_construct.stage||m->phase_construct.kind||m->transition_reset_stage||m->course_reset_stage||
     (m->gameplay&&(m->gameplay->state_two.active||m->gameplay->state_three.stage||m->gameplay->state_three_update.stage||m->gameplay->state_service.state_four_stage))||
     (m->gameplay&&(m->gameplay->state_service.state_one_stage||(m->gameplay->state_service.state_one_update_stage&&!m->gameplay->state_service.state_one_retire_call))))return EBUSY;
@@ -659,7 +698,7 @@ static int reset_for_course(struct ssx3_player_manager *m,struct ssx3_game_servi
 {
  if(pending)*pending=0;
  if(m&&(m->mission_construct.stage||m->frame.active||m->state3_physics_effects.active||m->state3_through_physics_effects.stage))return EBUSY;
- if(m&&m->shutdown_stage)return EBUSY;
+ if(m&&(m->shutdown_stage||m->phase_rebuild_owner))return EBUSY;
  if(!m||!m->constructed||!m->gameplay||!m->gameplay->process||!services||!caller||(ranking!=0&&ranking!=1))return EINVAL;
  if(m->course_reset_owner&&m->course_reset_owner!=caller)return EBUSY;
  if(m->mission_construct.stage||m->phase_construct.kind||m->phase_retire_kind)return EBUSY;
@@ -740,7 +779,7 @@ int ssx3_player_manager_reset_for_course_owned_continue(struct ssx3_player_manag
  if(m->populated_init.stage)return EBUSY;
  int pending=0,e=reset_for_course(m,services,ranking,0,caller,&pending);
  if(m->course_reset_owner==caller){*retained=1;*out=m->course_reset_out;out->pending=pending&&!out->operation_error&&!out->cleanup_error;}
- else if(!e){*out=m->course_reset_out;out->completed=1;m->course_reset_out=(struct ssx3_sound_cancel_outcome){0};}
+ else if(!e){*retained=0;*out=m->course_reset_out;out->completed=1;m->course_reset_out=(struct ssx3_sound_cancel_outcome){0};}
  return e;
 }
 
@@ -759,7 +798,7 @@ int ssx3_player_manager_transition_reset_owned_attempt(struct ssx3_player_manage
 {
  if(!pending||!caller)return EINVAL;*pending=0;
  if(m&&m->transition_reset_owner&&m->transition_reset_owner!=caller)return EBUSY;
- if(m&&m->shutdown_stage)return EBUSY;
+ if(m&&(m->shutdown_stage||m->phase_rebuild_owner))return EBUSY;
  if(!m||!m->constructed||!m->gameplay||!services||!m->focus||!m->danger)return EINVAL;
  if(m->populated_init.stage)return EBUSY;
  if(m->state3_preframe.stage||m->state3_input.stage||m->state3_control.stage||m->state3_animation.stage||m->state3_pose_frame.stage||m->state3_course_progress.stage||m->state3_effect_frame.stage||m->state3_post_effects.stage||m->state3_wake_frame.stage||m->state3_spark_frame.stage||m->mission_construct.stage||m->frame.active||m->state3_physics_effects.active||m->state3_through_physics_effects.stage)return EBUSY;

@@ -37,7 +37,7 @@ static int terminal(struct ssx3_wscript_process *p,int error)
  * then 167DE0 constructs standby missions for each active section. 166D80
  * retires live avalanches, resets its challenge selector, and runs each real
  * 1A2C10 selected script against the freshly owned section map. */
-int ssx3_wscript_course_initialize_abort_continue(struct ssx3_wscript_process *p,struct ssx3_sound_cancel_outcome *out)
+static int course_initialize_abort_continue(struct ssx3_wscript_process *p,struct ssx3_sound_cancel_outcome *out)
 {
  if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!p||!p->map_process||!p->map_process->parent)return EINVAL;
  if(p->course_reset_error&&p->course_reset_stage&&p->course_reset_stage!=6&&p->actor_services&&
@@ -52,16 +52,23 @@ int ssx3_wscript_course_initialize_abort_continue(struct ssx3_wscript_process *p
     p->frame_transition||p->frame_transition_error||p->frame_transition_stage||p->challenge_ui_error||
     p->challenge_ui_stage||p->challenge_ui_stack_pending||p->challenge_failure.stage||p->cancel_sound.stage||p->challenge_enter_stage)return EBUSY;
  struct ssx3_runtime_cancel *c=&p->course_initialize_cancel;ssx3_runtime_cancel_begin(c,p->course_reset_error);
- int e=0;
- if(p->course_reset_stage==3&&p->actor_services&&p->actor_services->process&&p->actor_services->process->avalanche.clear_active){
-  struct ssx3_avalanche_owner *a=&p->actor_services->process->avalanche;int done=0,error=ssx3_avalanche_clear_definitions_continue(a,&done);
-  ssx3_runtime_cancel_cleanup(c,a->clear_error);
-  if(!done)return ssx3_runtime_cancel_pending(c,out,error);ssx3_runtime_cancel_cleanup(c,error);
+ ssx3_runtime_cancel_join(c,&p->course_reset_out);
+ if(p->course_reset_clear_owned){if(!p->course_reset_process)return ssx3_runtime_cancel_pending(c,out,ENODATA);
+  struct ssx3_sound_cancel_outcome child={0};int e=ssx3_avalanche_clear_definitions_join_owned_continue(&p->course_reset_process->avalanche,&p->course_reset_owner,&child);
+  ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_wait_child(c,out,e,&child);p->course_reset_clear_owned=0;
  }
  if(p->course_reset_stage==5)p->selected_player=p->course_reset_saved_player;
  p->course_reset_stage=0;p->course_reset_section=p->course_reset_record=0;p->course_reset_error=0;
+ p->course_reset_owner=NULL;p->course_reset_process=NULL;p->course_reset_kind=p->course_reset_pending=0;p->course_reset_out=(struct ssx3_sound_cancel_outcome){0};
  return ssx3_runtime_cancel_complete(c,out);
 }
+int ssx3_wscript_course_initialize_owned_abort_continue(struct ssx3_wscript_process *p,const void *caller,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!p||!caller)return EINVAL;
+ if(p->course_reset_owner!=caller){out->completed=1;return 0;}if(p->course_reset_running)return EBUSY;return course_initialize_abort_continue(p,out);
+}
+int ssx3_wscript_course_initialize_abort_continue(struct ssx3_wscript_process *p,struct ssx3_sound_cancel_outcome *out)
+{return ssx3_wscript_course_initialize_owned_abort_continue(p,p,out);}
 int ssx3_wscript_course_initialize_abort(struct ssx3_wscript_process *p)
 {struct ssx3_sound_cancel_outcome out={0};int e=ssx3_wscript_course_initialize_abort_continue(p,&out);return out.operation_error?out.operation_error:e;}
 static int transport_reset_owner(struct ssx3_wscript_process *p,struct ssx3_native_game_process_context *process)
@@ -139,9 +146,14 @@ static int course_initialize(struct ssx3_wscript_process *p,struct ssx3_native_g
   p->course_reset_section=0;p->course_reset_stage=3;
  }
  if(lists_only&&p->course_reset_stage==3)return 0;
- if(p->course_reset_stage==3){int done=0,e=ssx3_avalanche_clear_definitions_continue(&process->avalanche,&done);
-  if(process->avalanche.clear_error)return terminal(p,process->avalanche.clear_error);
-  if(!done)return e?e:EBUSY;if(e)return terminal(p,e);p->course_reset_stage=4;}
+ if(p->course_reset_stage==3){struct ssx3_sound_cancel_outcome child={0};int retained=0;
+  int e=ssx3_avalanche_clear_definitions_owned_continue(&process->avalanche,&p->course_reset_owner,&retained,&child);p->course_reset_clear_owned=retained;
+  if(child.operation_error&&!p->course_reset_out.operation_error)p->course_reset_out.operation_error=child.operation_error;
+  if(child.cleanup_error&&!p->course_reset_out.cleanup_error)p->course_reset_out.cleanup_error=child.cleanup_error;
+  p->course_reset_pending=child.pending&&!p->course_reset_out.operation_error&&!p->course_reset_out.cleanup_error;
+  if(child.completed)p->course_reset_stage=4;
+  if(e||child.operation_error||child.cleanup_error)return e?e:child.operation_error?child.operation_error:child.cleanup_error;
+  if(!child.completed)return EBUSY;}
  if(p->course_reset_stage==4){
   p->challenge_reset_selector=-1;p->challenge_reset_value=p->challenge_reset_count=0;p->collectible_error=0;p->native67_error=0;
   p->course_reset_saved_player=p->selected_player;p->selected_player=-1;
@@ -171,17 +183,35 @@ static int course_initialize(struct ssx3_wscript_process *p,struct ssx3_native_g
  return 0;
 }
 
+int ssx3_wscript_course_initialize_owned_continue(struct ssx3_wscript_process *p,struct ssx3_native_game_process_context *process,const void *caller,unsigned kind,int *retained,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!retained||!out)return EINVAL;*retained=0;*out=(struct ssx3_sound_cancel_outcome){0};if(!p||!process||!caller||kind>2)return EINVAL;
+ if(p->course_reset_owner){if(p->course_reset_owner!=caller||p->course_reset_process!=process)return EBUSY;*retained=1;*out=p->course_reset_out;
+  if(kind!=p->course_reset_kind&&!(kind==2&&p->course_reset_kind==1&&p->course_reset_stage>=3))return EBUSY;
+ }else {if(p->course_reset_running||p->course_reset_stage||p->course_exit_stage||p->challenge_enter_stage||kind==2||p->course_initialize_cancel.active||p->course_restart_cancel.active)return EBUSY;p->course_reset_owner=caller;p->course_reset_process=process;p->course_reset_kind=kind;}
+ if(p->course_reset_running)return EBUSY;p->course_reset_pending=0;out->pending=0;
+ if(p->course_initialize_cancel.active||p->course_restart_cancel.active)return EBUSY;
+ if(p->course_reset_error||p->course_reset_out.operation_error||p->course_reset_out.cleanup_error){*retained=1;*out=p->course_reset_out;
+  if(!out->operation_error&&!out->cleanup_error)out->operation_error=p->course_reset_error;return out->operation_error?out->operation_error:out->cleanup_error;}
+ p->course_reset_kind=kind;p->course_reset_running=1;int e=course_initialize(p,process,kind==1);p->course_reset_running=0;
+ if(!p->course_reset_stage){p->course_reset_owner=NULL;p->course_reset_process=NULL;p->course_reset_kind=0;*retained=0;return e;}
+ *retained=1;if(p->course_reset_error&&!p->course_reset_out.operation_error)p->course_reset_out.operation_error=p->course_reset_error;
+ if(e&&!p->course_reset_pending&&!p->course_reset_out.operation_error&&!p->course_reset_out.cleanup_error){p->course_reset_error=e;p->course_reset_out.operation_error=e;}
+ *out=p->course_reset_out;out->completed=!e&&(kind==1?p->course_reset_stage>=3:p->course_reset_stage==6);
+ out->pending=!out->completed&&p->course_reset_pending&&!out->operation_error&&!out->cleanup_error;return e;
+}
 int ssx3_wscript_course_initialize(struct ssx3_wscript_process *p,struct ssx3_native_game_process_context *process)
-{return course_initialize(p,process,0);}
+{int retained=0;struct ssx3_sound_cancel_outcome out={0};return ssx3_wscript_course_initialize_owned_continue(p,process,p,0,&retained,&out);}
 int ssx3_wscript_course_initialize_lists(struct ssx3_wscript_process *p,struct ssx3_native_game_process_context *process)
-{return course_initialize(p,process,1);}
+{int retained=0;struct ssx3_sound_cancel_outcome out={0};return ssx3_wscript_course_initialize_owned_continue(p,process,p,1,&retained,&out);}
 int ssx3_wscript_course_initialize_finish(struct ssx3_wscript_process *p,struct ssx3_native_game_process_context *process)
-{if(!p||p->course_reset_stage<3)return EINVAL;return course_initialize(p,process,0);}
+{int retained=0;struct ssx3_sound_cancel_outcome out={0};return ssx3_wscript_course_initialize_owned_continue(p,process,p,2,&retained,&out);}
 
 /* 167F20 destroys the three actual lists in Source order. */
 int ssx3_wscript_course_destroy_missions(struct ssx3_wscript_process *p)
 {
  if(!p||!p->map_process||!p->map_process->parent)return EINVAL;
+ if(p->course_reset_running||(p->course_reset_owner&&p->course_reset_owner!=p))return EBUSY;
  if(p->vm_depth||p->vm_continuation||p->mission_frame.active||p->mission_current||p->mission_child_current||p->current_object||
     p->frame_transition||p->frame_transition_error||p->frame_transition_stage||p->challenge_ui_error||p->challenge_ui_stage||p->challenge_ui_stack_pending||p->challenge_failure.stage||p->cancel_sound.stage||p->challenge_enter_stage)return EBUSY;
  if(p->course_exit_stage==1)return p->course_exit_error;
@@ -194,7 +224,7 @@ int ssx3_wscript_course_destroy_missions(struct ssx3_wscript_process *p)
 /* 167E30's category4/single-Human branch: construct real challenge
  * nodes from active metadata, then perform ED960 on the existing +34 owner.
  * The enclosing state10 exit subsequently executes 1667A0 exactly once. */
-int ssx3_wscript_course_enter_challenges(struct ssx3_wscript_process *p,struct ssx3_native_gameplay_state *g)
+static int course_enter_challenges(struct ssx3_wscript_process *p,struct ssx3_native_gameplay_state *g)
 {
  if(!p||!g||!g->process||!g->process->frontend||!p->map_process||!p->map_process->parent)return EINVAL;
  if(p->challenge_enter_error)return p->challenge_enter_error;int e=0;
@@ -220,7 +250,7 @@ int ssx3_wscript_course_enter_challenges(struct ssx3_wscript_process *p,struct s
  if(p->challenge_enter_stage==2){struct ssx3_game_services_owner *services=g->process->frontend->services;int present=0;
   if(!services){e=ENODATA;goto fail;}e=ssx3_game_services_kind_access(services,0,&present);if(e||!present){if(!e)e=ENODATA;goto fail;}
   struct ssx3_character_process *c=NULL;struct ssx3_game_services_data *data=NULL;
-  e=ssx3_game_services_player_state_borrow(services,&c,&data);if(e)goto fail;
+  e=ssx3_game_services_player_state_borrow_marshaled(services,&c,&data);if(e)goto fail;
   int32_t course;memcpy(&course,&c->active_selections[16],4);if(course<0||course>=22){e=ERANGE;goto fail;}
   e=ssx3_native_gameplay_course_input_prepare_challenge(g,g->process->game_mode.map_catalog.course_section[course]);if(e)goto fail;
   p->challenge_enter_stage=3;
@@ -228,7 +258,14 @@ int ssx3_wscript_course_enter_challenges(struct ssx3_wscript_process *p,struct s
  return 0;
 fail:p->challenge_enter_error=e;return e;
 }
-int ssx3_wscript_course_exit_programs(struct ssx3_wscript_process *p)
+int ssx3_wscript_course_enter_challenges_owned(struct ssx3_wscript_process *p,struct ssx3_native_gameplay_state *g,const void *caller)
+{
+ if(!p||!caller)return EINVAL;if(p->course_reset_running||((p->course_reset_owner||caller!=p)&&p->course_reset_owner!=caller))return EBUSY;
+ p->course_reset_running=1;int e=course_enter_challenges(p,g);p->course_reset_running=0;return e;
+}
+int ssx3_wscript_course_enter_challenges(struct ssx3_wscript_process *p,struct ssx3_native_gameplay_state *g)
+{return ssx3_wscript_course_enter_challenges_owned(p,g,p);}
+static int course_exit_programs(struct ssx3_wscript_process *p)
 {
  if(!p||!p->map_process||!p->map_process->parent||!p->course_exit_stage)return EINVAL;
  if(p->course_exit_error)return p->course_exit_error;
@@ -264,40 +301,59 @@ int ssx3_wscript_course_exit_programs(struct ssx3_wscript_process *p)
  p->course_exit_stage=2;return 0;
 }
 
+int ssx3_wscript_course_exit_programs(struct ssx3_wscript_process *p)
+{if(!p)return EINVAL;if(p->course_reset_running||(p->course_reset_owner&&p->course_reset_owner!=p))return EBUSY;p->course_reset_running=1;int e=course_exit_programs(p);p->course_reset_running=0;return e;}
+
 /* Retire native continuation bookkeeping only after the real exit completed.
  * A first-use exit can have no preceding initializer. */
-int ssx3_wscript_course_restart_abort_continue(struct ssx3_wscript_process *p,struct ssx3_native_gameplay_state *g,struct ssx3_sound_cancel_outcome *out)
+static int course_restart_abort_continue(struct ssx3_wscript_process *p,struct ssx3_native_gameplay_state *g,struct ssx3_sound_cancel_outcome *out)
 {
  if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!p||!g||!p->map_process||!p->map_process->parent)return EINVAL;
  if(p->paired_scope_borrowers||p->object_stop_borrowers||p->vm_depth||p->vm_continuation||p->mission_frame.active||
     p->mission_current||p->mission_child_current||p->current_object||p->frame_transition||p->frame_transition_stage||
     p->challenge_ui_stage||p->challenge_failure.stage||p->cancel_sound.stage)return EBUSY;
  struct ssx3_runtime_cancel *c=&p->course_restart_cancel;ssx3_runtime_cancel_begin(c,p->course_reset_error?p->course_reset_error:p->course_exit_error?p->course_exit_error:p->challenge_enter_error);
- if(p->course_reset_stage==3&&g->process&&g->process->avalanche.clear_active){
-  struct ssx3_avalanche_owner *a=&g->process->avalanche;int done=0,error=ssx3_avalanche_clear_definitions_continue(a,&done);
-  ssx3_runtime_cancel_cleanup(c,a->clear_error);
-  if(!done)return ssx3_runtime_cancel_pending(c,out,error);ssx3_runtime_cancel_cleanup(c,error);
+ ssx3_runtime_cancel_join(c,&p->course_reset_out);
+ if(p->course_reset_clear_owned){if(!p->course_reset_process)return ssx3_runtime_cancel_pending(c,out,ENODATA);
+  struct ssx3_sound_cancel_outcome child={0};int e=ssx3_avalanche_clear_definitions_join_owned_continue(&p->course_reset_process->avalanche,&p->course_reset_owner,&child);
+  ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_wait_child(c,out,e,&child);p->course_reset_clear_owned=0;
  }
  if(p->challenge_enter_stage){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_native_gameplay_course_input_reset_continue(g,&child);
-  ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);}
+  ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_wait_child(c,out,e,&child);}
  if(p->course_reset_stage==5)p->selected_player=p->course_reset_saved_player;
  p->course_reset_stage=p->course_exit_stage=p->challenge_enter_stage=0;
  p->course_reset_section=p->course_reset_record=p->course_exit_section=p->course_exit_record=0;
  p->challenge_enter_section=p->challenge_enter_record=0;p->course_reset_error=p->course_exit_error=p->challenge_enter_error=0;
+ p->course_reset_owner=NULL;p->course_reset_process=NULL;p->course_reset_kind=p->course_reset_pending=0;p->course_reset_out=(struct ssx3_sound_cancel_outcome){0};
  return ssx3_runtime_cancel_complete(c,out);
 }
+int ssx3_wscript_course_restart_owned_abort_continue(struct ssx3_wscript_process *p,struct ssx3_native_gameplay_state *g,const void *caller,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!p||!g||!caller)return EINVAL;
+ if((p->course_reset_owner&&p->course_reset_owner!=caller)||(!p->course_reset_owner&&caller!=p)){out->completed=1;return 0;}
+ if(p->course_reset_running)return EBUSY;
+ return course_restart_abort_continue(p,g,out);
+}
+int ssx3_wscript_course_restart_abort_continue(struct ssx3_wscript_process *p,struct ssx3_native_gameplay_state *g,struct ssx3_sound_cancel_outcome *out)
+{return ssx3_wscript_course_restart_owned_abort_continue(p,g,p,out);}
 int ssx3_wscript_course_restart_abort(struct ssx3_wscript_process *p,struct ssx3_native_gameplay_state *g)
 {struct ssx3_sound_cancel_outcome out={0};int e=ssx3_wscript_course_restart_abort_continue(p,g,&out);return out.operation_error?out.operation_error:e;}
-int ssx3_wscript_course_restart_programs(struct ssx3_wscript_process *p)
+int ssx3_wscript_course_restart_programs_owned(struct ssx3_wscript_process *p,const void *caller)
 {
- if(!p||p->course_reset_stage!=6)return EINVAL;
+ if(!p||!caller||p->course_reset_stage!=6)return EINVAL;if(p->course_reset_owner!=caller||p->course_reset_running)return EBUSY;
  if(!p->course_exit_stage){p->course_exit_section=p->course_exit_record=0;p->course_exit_stage=1;}
- return ssx3_wscript_course_exit_programs(p);
+ p->course_reset_running=1;int e=course_exit_programs(p);p->course_reset_running=0;return e;
 }
-int ssx3_wscript_course_finish_exit(struct ssx3_wscript_process *p)
+int ssx3_wscript_course_restart_programs(struct ssx3_wscript_process *p)
+{return ssx3_wscript_course_restart_programs_owned(p,p);}
+int ssx3_wscript_course_finish_exit_owned(struct ssx3_wscript_process *p,const void *caller)
 {
- if(!p||(p->course_reset_stage!=0&&p->course_reset_stage!=6)||p->course_exit_stage!=2||p->course_reset_error||p->course_exit_error)return EBUSY;
+ if(!p||!caller||p->course_reset_running||((p->course_reset_owner||caller!=p)&&p->course_reset_owner!=caller)||(p->course_reset_stage!=0&&p->course_reset_stage!=6)||p->course_exit_stage!=2||p->course_reset_error||p->course_exit_error)return EBUSY;
  if(p->paired_scope_borrowers||p->object_stop_borrowers||p->vm_depth)return EBUSY;
  p->course_reset_stage=0;p->course_exit_stage=0;
- p->challenge_enter_stage=0;p->challenge_enter_section=p->challenge_enter_record=0;p->challenge_enter_error=0;return 0;
+ p->challenge_enter_stage=0;p->challenge_enter_section=p->challenge_enter_record=0;p->challenge_enter_error=0;
+ p->course_reset_owner=NULL;p->course_reset_process=NULL;p->course_reset_kind=p->course_reset_pending=0;p->course_reset_out=(struct ssx3_sound_cancel_outcome){0};return 0;
 }
+
+int ssx3_wscript_course_finish_exit(struct ssx3_wscript_process *p)
+{return ssx3_wscript_course_finish_exit_owned(p,p);}

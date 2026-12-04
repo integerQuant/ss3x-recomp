@@ -37,7 +37,7 @@ static int profile_access(struct ssx3_native_gameplay_state *g,struct ssx3_chara
  struct ssx3_game_services_owner *services=g->process->frontend->services;
  int present=0,e=ssx3_game_services_kind_access(services,1,&present);if(e)return e;
  struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
- e=ssx3_game_services_player_state_borrow(services,&characters,&data);if(e)return e;
+ e=ssx3_game_services_player_state_borrow_marshaled(services,&characters,&data);if(e)return e;
  unsigned selection=characters->active_selections[0];int32_t profile=-1;
  if(selection>=6||!ssx3_character_selected_category(characters,0,&profile)||profile<0||profile>=3)return ERANGE;
  int32_t character=data->current_selections[selection].character;if(character<0||character>=10)return ERANGE;
@@ -93,7 +93,7 @@ int ssx3_gameplay_message_center_maintenance(struct ssx3_native_gameplay_state *
  for(unsigned i=0;i<61;i++){
   int present=0,e=ssx3_game_services_kind_access(services,1,&present);if(e)return e;
   struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
-  e=ssx3_game_services_player_state_borrow(services,&characters,&data);if(e)return e;
+  e=ssx3_game_services_player_state_borrow_marshaled(services,&characters,&data);if(e)return e;
   unsigned selection=characters->active_selections[0];int32_t profile=-1;
   if(selection>=6||!ssx3_character_selected_category(characters,0,&profile)||profile<0||profile>=3)return ERANGE;
   int32_t character=data->current_selections[selection].character;if(character<0||character>=10)return ERANGE;

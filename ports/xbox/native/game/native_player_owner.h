@@ -72,7 +72,7 @@ struct ssx3_player {
  struct ssx3_player_attached_effects attached_effects;
  struct ssx3_player_bolt_on bolt_on;
  unsigned resources_started;
- int resource_retirement_error,load_error;
+ int resource_retirement_error,load_error;unsigned load_error_is_cleanup;
  struct ssx3_runtime_cancel resource_cancel;
  int32_t load_state; /* Source Player+848, distinct from resource adoption. */
  uint8_t source_flag_84c; /*24320 constructor;13110/13190 clear it. */

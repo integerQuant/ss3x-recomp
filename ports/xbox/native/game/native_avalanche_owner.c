@@ -133,6 +133,12 @@ int ssx3_avalanche_clear_definitions_owned_continue(struct ssx3_avalanche_owner 
  if(o->resource_owned){free((void *)o->resource);o->resource=NULL;o->resource_size=0;o->resource_owned=0;}
  o->loading=0;int error=o->clear_error;o->clear_error=0;o->clear_cursor=0;o->clear_active=0;o->clear_owner=NULL;*retained=0;*out=o->clear_retirement;if(error&&!out->operation_error&&!out->cleanup_error)out->cleanup_error=error;out->completed=1;o->clear_retirement=(struct ssx3_sound_cancel_outcome){0};return out->cleanup_error;
 }
+int ssx3_avalanche_clear_definitions_join_owned_continue(struct ssx3_avalanche_owner *o,const void *caller,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!o||!caller)return EINVAL;
+ if(!o->clear_active||o->clear_owner!=caller){out->completed=1;return 0;}
+ int retained=0;return ssx3_avalanche_clear_definitions_owned_continue(o,caller,&retained,out);
+}
 int ssx3_avalanche_clear_definitions_continue(struct ssx3_avalanche_owner *o,int *done)
 {if(!done)return EINVAL;struct ssx3_sound_cancel_outcome out={0};int retained=0;int e=ssx3_avalanche_clear_definitions_owned_continue(o,o,&retained,&out);*done=out.completed;return out.completed&&out.operation_error?out.operation_error:e;}
 int ssx3_avalanche_clear_definitions(struct ssx3_avalanche_owner *o)
