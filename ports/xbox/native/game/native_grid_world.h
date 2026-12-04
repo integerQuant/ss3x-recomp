@@ -171,6 +171,7 @@ int ssx3_grid_world_open_group(struct ssx3_grid_world *,size_t,size_t);
 int ssx3_grid_world_category_ready(struct ssx3_grid_world *,unsigned category);
 int ssx3_grid_world_close_category(struct ssx3_grid_world *,unsigned category);
 int ssx3_grid_world_bind_settings(struct ssx3_grid_world *,struct ssx3_scene_setting_actor *);
+int ssx3_grid_world_retire_group_continue(struct ssx3_grid_world *,size_t,int *);
 int ssx3_grid_world_retire_group(struct ssx3_grid_world *,size_t);
 int ssx3_grid_world_set_stream_rate(struct ssx3_grid_world *,int32_t);
 /* CBD94/CBDC2: caller supplies the real GameModule readiness branch. */

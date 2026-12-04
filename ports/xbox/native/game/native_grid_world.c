@@ -1177,13 +1177,68 @@ static int retire_group(struct ssx3_grid_world *w,struct ssx3_world_resource_use
  }
  return ssx3_world_uses_close(uses);
 }
+static int group_render_readers(struct ssx3_grid_world *w,const struct ssx3_world_resource_uses *uses,int *readers)
+{
+ *readers=0;
+ if(w->world->geometry_group){
+  const struct ssx3_renderer_grid_cache *cache=(const void *)((const char *)w->world->geometry_group-
+   offsetof(struct ssx3_renderer_grid_cache,group));
+  if(cache->group.entry_count>cache->queue_capacity||(cache->group.entry_count&&!cache->queue_entries))return EINVAL;
+  if(cache->group.entry_count){*readers=1;return 0;}
+ }
+ size_t count=uses->retiring?uses->remaining:uses->count;
+ if(count>uses->count||uses->count>uses->capacity||(count&&!uses->entries))return EINVAL;
+ for(size_t i=0;i<count;i++){
+  const struct ssx3_world_resource_use *use=&uses->entries[i];
+  if(use->kind!=1&&use->kind!=2&&use->kind!=9&&use->kind!=10&&!(use->kind==23&&!use->index))continue;
+  struct ssx3_world_resource_collection *c=collection(w,use->collection);
+  if(!c||!c->slots[use->kind]||use->index>=c->count[use->kind])return EINVAL;
+  const struct ssx3_world_resource_slot *slot=&c->slots[use->kind][use->index];
+  if(!slot->references)continue;
+  int held=0;
+  if(use->kind==23){
+   if(!w->world->geometry_group||use->collection>=64)return ENODATA;
+   const struct ssx3_renderer_grid_cache *cache=(const void *)((const char *)w->world->geometry_group-
+    offsetof(struct ssx3_renderer_grid_cache,group));
+   held=ssx3_renderer_grid_category_has_readers(cache,use->collection);
+  }else if(slot->object){
+   if(use->kind==1)held=patch_has_readers(w,slot->object);
+   else if(use->kind==2)held=((const struct ssx3_patch_model_asset *)slot->object)->queued_readers!=0;
+   else {
+    const struct ssx3_grid_texture *texture=slot->object;
+    if(texture->id>=0){
+     if(!texture->renderer||(size_t)texture->id>=sizeof texture->renderer->textures.entry/sizeof *texture->renderer->textures.entry||
+        !texture->renderer->textures.entry[texture->id])return ENODATA;
+     held=texture->renderer->textures.entry[texture->id]->queued_readers!=0;
+    }
+   }
+  }
+  if(held){
+   unsigned loans=0;
+   for(size_t j=0;j<count;j++){
+    const struct ssx3_world_resource_use *other=&uses->entries[j];
+    if(other->kind==use->kind&&other->collection==use->collection&&other->index==use->index&&++loans>=slot->references){
+     *readers=1;return 0;
+    }
+   }
+  }
+ }
+ return 0;
+}
+int ssx3_grid_world_retire_group_continue(struct ssx3_grid_world *w,size_t group,int *completed)
+{
+ if(!completed)return EINVAL;*completed=0;
+ if(!w||!w->world||w->closing||group>=w->group_count)return EINVAL;
+ if(w->stream_request&&w->stream_group==group)return EBUSY;
+ if(w->consumed_retirement_error){w->group_retirement_error=w->consumed_retirement_error;return w->group_retirement_error;}
+ int readers=0,error=group_render_readers(w,&w->groups[group],&readers);if(error)return error;if(readers)return 0;
+ int consumed=retire_group(w,&w->groups[group],&w->group_retirement_error);
+ if(consumed)*completed=1;
+ return w->group_retirement_error?w->group_retirement_error:consumed?0:w->source_error?w->source_error:EBUSY;
+}
 int ssx3_grid_world_retire_group(struct ssx3_grid_world *w,size_t group)
 {
- if(!w||!w->world||w->closing||group>=w->group_count)return 0;
- if(w->stream_request&&w->stream_group==group)return 0;
- if(w->consumed_retirement_error){w->group_retirement_error=w->consumed_retirement_error;return 0;}
- int consumed=retire_group(w,&w->groups[group],&w->group_retirement_error);
- return consumed&&!w->group_retirement_error;
+ int completed=0,error=ssx3_grid_world_retire_group_continue(w,group,&completed);return !error&&completed;
 }
 /* A failed insert may leave empty allocated branches. Their real owner frees
  * them only after every remaining list member has been removed. */
@@ -1294,7 +1349,8 @@ static int close_world(struct ssx3_grid_world *w,struct ssx3_native_strm **keep,
  if(!keep&&w->spatial_owner==&w->spatial&&w->spatial.query_owners){*retired_error=EBUSY;return 0;}
  w->closing=1;
  if(!w->cache_reset){
-  if(!w->world->renderer||!ssx3_renderer_reset_grid_cache(w->world->renderer))return 0;
+  if(!w->world->renderer||!ssx3_renderer_reset_grid_cache(w->world->renderer)||
+     !ssx3_renderer_grid_scene_release(w->world->renderer))return 0;
   w->cache_reset=1;
  }
  operation_error(w,w->source_error);operation_error(w,w->stream_error);

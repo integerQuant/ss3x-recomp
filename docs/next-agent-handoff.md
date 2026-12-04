@@ -7,7 +7,6 @@ Read the [workflow](active-workflow.md), [checklist](../knowledge/Work%20checkli
 [gameplay status](../knowledge/Gameplay%20status.md) and current system notes.
 
 ## Established boundary
-
 Normal Single Event → Zoe → Snow Jam loads and activates the native module.
 The owner confirmed brief responsive gameplay and NPC models. Geometry is broken.
 That executable returned native `EINVAL`; exact failing owner was not logged.
@@ -16,7 +15,6 @@ roster `EBUSY` with retained cleanup. Neither recorded failure is resolved yet.
 Frontend panel and normal frontend window-close acceptance remain established.
 
 ## Current production milestone
-
 [Gameplay frames](../knowledge/Gameplay%20frames.md) and
 [rider loading](../knowledge/Rider%20loading.md) own the integrated source batch:
 original Replay/input/camera gates; retained Script/Sound continuation/cancellation;
@@ -34,7 +32,9 @@ independent saved-state lifecycle, Mission/camera transfer, Script cases five/si
 retained UI stop actions and typed retirement. Production title compiles/links;
 runtime is unverified. The retail playback archive is empty; alternate activation
 writers remain unrecovered. Full Mission/Replay acceptance stays open under T7h8.
-Optional module input-gate production remains T7h6. Geometry is the later T7g scope.
+Optional module input-gate production remains T7h6. T7g now owns
+[terrain lifetime](../knowledge/Terrain%20rendering.md) repairs across submission,
+streaming retirement/re-request and World detach; source reviewed and production title compiled/linked; runtime unverified.
 Do not close Replay, row 47, career, sustained play or full Mission from this batch.
 Original inputs, archived executable/source, installed title, saves and recovery
 remain preserved. Accumulate connected work; no helper commits or early tests.

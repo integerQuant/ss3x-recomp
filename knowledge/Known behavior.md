@@ -355,3 +355,11 @@ previously required a payload for readiness and blocked all frames in those mode
 [Course input](Course%20input.md) owns the contracts, lifecycle repairs and remaining
 producer/qualification limits. These source changes do not resolve the recorded
 normal gameplay error by themselves.
+
+Terrain queue ownership now ends at actual submission or explicit cancellation,
+while generated commands keep their own range loans. Streaming retirement now
+recognizes pending entries and last-owner draw readers; requests during partial
+cleanup reload after retirement rather than reviving missing resources. World
+detach releases its retained normal table. [Terrain rendering](Terrain%20rendering.md)
+records the defect, native ownership contract and qualification limits. No visible
+geometry or recorded gameplay-error closure is claimed.

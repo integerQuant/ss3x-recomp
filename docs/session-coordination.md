@@ -25,8 +25,10 @@ the current owner must acknowledge it here before shared files change.
 - CourseInput stream execution/snapshots/Mission/camera/UI/file lifetime are now
   integrated, reviewed and compiled. Alternate activation recovery and production
   qualification remain open; the retail playback archive is empty.
-- Main continues all T scopes in the requested three-hour session, next geometry
-  and ordinary frame dependencies. Optional delayed-input production stays guarded.
+- Main continues all T scopes in the requested three-hour session. Terrain queue,
+  streaming retirement/re-request and World normal-table lifetime are implemented
+  and source-reviewed; production title compiles/links, runtime unverified.
+- PR #1 targets main; later milestone pushes update that open review.
 - [Course input](../knowledge/Course%20input.md),
   [gameplay frames](../knowledge/Gameplay%20frames.md) and
   [rider loading](../knowledge/Rider%20loading.md) own current source details.
