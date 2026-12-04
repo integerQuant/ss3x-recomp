@@ -86,7 +86,7 @@ struct ssx3_native_sound_context {
  struct {uint8_t active,perfect;int32_t rank,course,last_type,threshold;uint32_t stat120_total,stat10c_total;} finish_summary;
  struct {struct ssx3_player_manager *manager;struct ssx3_player *player;unsigned stage,listener,group_owned,aborting;int error;struct ssx3_sound_cancel_outcome cancel;} finish_operation;
  struct {struct ssx3_player_manager *manager;unsigned active,cancel_stage;int error;struct ssx3_sound_cancel_outcome cancel;} finish_deferred;
- struct {struct ssx3_player_manager *manager;unsigned active,index,cancel_stage;int error;struct ssx3_sound_cancel_outcome cancel;} finish_dispatch;
+ struct {struct ssx3_player_manager *manager;unsigned active,executing,stage,index,cancel_stage;int error;struct ssx3_sound_cancel_outcome cancel;struct ssx3_sound_finish_cue cue;} finish_dispatch;
  struct ssx3_sound_gameplay_events gameplay_events;
  struct ssx3_sound_gameplay_queries *gameplay_queries;
  /* 10C2F0 continuation: World/Players retire first; process Sound survives. */
@@ -236,6 +236,7 @@ struct ssx3_native_sound_context {
  int8_t first_state_sequence_level;
  uint8_t first_state_context_active,music_pause_active,intro_voice_available;int32_t first_state_context_frame;
  uint8_t sound_pause_low_active,sound_pause_speech_pending;
+ struct ssx3_speech_reset_receipt sound_pause_reset;
  struct {unsigned stage,direction,cleanup_stage;int error,cleanup_error;struct ssx3_sound_sequence *sequence;struct ssx3_sound_cancel_outcome cancel;} sound_pause;
  unsigned source_stopped,source_executing,source_update_active,source_update_phase;
  float source_update_elapsed;

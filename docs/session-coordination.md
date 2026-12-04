@@ -28,7 +28,8 @@ the current owner must acknowledge it here before shared files change.
 - Main continues all T scopes in the requested three-hour session. Terrain queue,
   streaming retirement/re-request and World normal-table lifetime are implemented
   and source-reviewed; production title compiles/links, runtime unverified.
-- PR #1 targets main; later milestone pushes update that open review.
+- Speech reset/cue/announcement/update ownership is integrated and source-reviewed;
+  production title compiles/links, runtime unverified. PR #1 receives milestone pushes.
 - [Course input](../knowledge/Course%20input.md),
   [gameplay frames](../knowledge/Gameplay%20frames.md) and
   [rider loading](../knowledge/Rider%20loading.md) own current source details.

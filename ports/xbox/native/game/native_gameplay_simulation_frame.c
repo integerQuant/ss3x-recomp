@@ -183,7 +183,8 @@ static int ssx3_gameplay_simulation_frame_run(struct ssx3_native_gameplay_state 
     !g->state_service.state_one_script->course.frame_error&&!g->state_service.state_one_script->course.phase_end_abort_error&&
     !g->state_service.state_one_script->course.channels[0].start_error&&
     (g->state_service.state_one_script->course.channels[0].cancel_stage||g->state_service.state_one_script->course.channels[0].activation_stage))||
-   (g->course_phase.state10_script_play_pending&&!g->course_phase.state10_entry_error)||
+   ((g->course_phase.state10_script_play_pending||
+     (g->course_phase.state10_entry_stage==17&&g->course_phase.state10_speech_pending))&&!g->course_phase.state10_entry_error)||
    ((g->state_fourteen.select_stage==1||g->state_fifteen.select_stage==1)&&g->state_service.current==2&&g->state_two.active&&g->state_two.stage==26&&
     g->state_two.script&&!g->state_two.script->course.frame_error&&!g->state_two.script->course.phase_end_abort_error&&
     !g->state_two.script->course.channels[0].start_error&&g->state_two.script->course.channels[0].cancel_stage)||

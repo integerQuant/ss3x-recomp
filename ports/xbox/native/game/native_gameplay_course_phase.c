@@ -50,6 +50,39 @@ static int state10_script_play(struct ssx3_native_gameplay_state *g,struct ssx3_
  if(e){if((e==EBUSY||e==EAGAIN)&&!ch->start_error)p->state10_script_play_pending=index+1;else p->state10_entry_error=e;return e;}
  p->state10_script_play_pending=0;return 0;
 }
+struct state10_speech_call {
+ struct ssx3_native_gameplay_state *game;struct ssx3_gameplay_course_phase *phase;
+ struct ssx3_sound_cancel_outcome out;int abort,error;
+};
+static void state10_speech_source(void *value)
+{
+ struct state10_speech_call *call=value;struct ssx3_gameplay_course_phase *p=call->phase;
+ struct ssx3_native_game_audio *audio=call->game->process->frontend->audio;
+ if(!audio||!audio->owner){call->error=ENODATA;return;}
+ struct ssx3_native_sound_context *sound=audio->owner;
+ if(!p->state10_speech_pending){
+  struct ssx3_sound_sequence *sequence=sound->music.current_sequence;
+  if(call->abort||!sound->music.playlist_enabled||!sequence||sequence->last_value!=401){call->out.completed=1;return;}
+  p->state10_speech_pending=1;
+ }
+ call->error=ssx3_sound_speech_reset_voice_zero_owned_continue(&sound->speech,&p->state10_speech,call->abort,&call->out);
+ if(call->out.completed)p->state10_speech_pending=0;
+}
+static int state10_speech_continue(struct ssx3_native_gameplay_state *g,struct ssx3_gameplay_course_phase *p,
+ int abort,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};
+ if(!g||!p||!g->process||!g->process->frontend||!g->process->frontend->renderer)return EINVAL;
+ if(abort&&!p->state10_speech_pending&&!p->state10_speech.stream){out->completed=1;return 0;}
+ struct state10_speech_call call={.game=g,.phase=p,.abort=abort};int native=0;
+ int dispatched=ssx3_renderer_source_call(g->process->frontend->renderer,state10_speech_source,&call,&native);
+ *out=call.out;
+ if(!dispatched){if(out->completed&&!out->cleanup_error)out->cleanup_error=native?native:EIO;return native?native:EIO;}
+ return call.error;
+}
+int ssx3_gameplay_course_state10_sound_abort_continue(struct ssx3_native_gameplay_state *g,
+ struct ssx3_gameplay_course_phase *p,struct ssx3_sound_cancel_outcome *out)
+{return state10_speech_continue(g,p,1,out);}
 struct career_source_call {
  struct ssx3_native_gameplay_state *game;
  struct ssx3_gameplay_course_phase *phase;
@@ -110,6 +143,13 @@ static int career_music(struct ssx3_native_gameplay_state *g,struct ssx3_gamepla
 static int career_retire(struct ssx3_native_gameplay_state *g,struct ssx3_gameplay_course_phase *p)
 {
  int e=0,pending=0;
+ if(p->state10_entry_error&&!p->retirement_operation_error)p->retirement_operation_error=p->state10_entry_error;
+ if(p->state10_speech_pending||p->state10_speech.stream){
+  struct ssx3_sound_cancel_outcome child={0};e=ssx3_gameplay_course_state10_sound_abort_continue(g,p,&child);
+  if(child.operation_error&&!p->retirement_operation_error)p->retirement_operation_error=child.operation_error;
+  if(child.cleanup_error&&!p->retirement_error)p->retirement_error=child.cleanup_error;
+  if(!child.completed)return e?e:EBUSY;
+ }
  if(p->career_music_owned){
   e=career_music(g,p,1,&pending);
   if(pending||p->career_music_owned)return e?e:EBUSY;
@@ -133,6 +173,7 @@ void ssx3_gameplay_course_phase_construct(struct ssx3_gameplay_course_phase *p)
 int ssx3_gameplay_course_phase_acquire(struct ssx3_native_gameplay_state *g,struct ssx3_gameplay_course_phase *p)
 {
  if(!g||!g->process||!p||p->script)return EINVAL;
+ if(p->state10_speech_pending||p->state10_speech.stream)return EBUSY;
  struct ssx3_native_game_process_context *process=g->process;
  int e=pthread_mutex_lock(&process->script_lock);if(e)return e;
  if(process->script_retiring)e=EBUSY;
@@ -359,7 +400,7 @@ static int phase_release_script(struct ssx3_native_gameplay_state *g,struct ssx3
 }
 static int shutdown_phase_channels(struct ssx3_native_gameplay_state *g,struct ssx3_gameplay_course_phase *p,int *done)
 {
- *done=0;if(!g||!p||!g->process)return EINVAL;if(!p->script){*done=1;return 0;}
+ *done=0;if(!g||!p||!g->process)return EINVAL;if(!p->script){int e=career_retire(g,p);if(e)return e;*done=1;return 0;}
  if(g->state_service.current_present&&(!g->module_stop_active||
     (g->state_service.current!=10&&g->state_service.current!=1&&
      !(p->transport_loan&&(g->state_service.current==11||g->state_service.current==14)))))return EBUSY;
@@ -384,7 +425,7 @@ int ssx3_gameplay_course_phase_shutdown_channels(struct ssx3_native_gameplay_sta
 }
 static int leave_phase(struct ssx3_native_gameplay_state *g,struct ssx3_gameplay_course_phase *p,int *done)
 {
- *done=0;if(!g||!p||!g->process)return EINVAL;if(!p->script){*done=1;return 0;}
+ *done=0;if(!g||!p||!g->process)return EINVAL;if(!p->script){int e=career_retire(g,p);if(e)return e;*done=1;return 0;}
  if(p->entry_stage>7)return EBUSY;p->leaving=1;struct ssx3_native_script_runtime *r=p->script;
  int e=career_retire(g,p);if(e)return e;e=phase_retire_players(g,p);if(e)return e;
  if(p->entry_stage<=6){struct ssx3_native_file_result result={0};struct ssx3_script_close_outcome closed={0};
@@ -502,12 +543,11 @@ int ssx3_gameplay_course_state10_enter(struct ssx3_native_gameplay_state *g,stru
   p->state10_entry_stage=17;
  }
  if(p->state10_entry_stage==17){
-  struct ssx3_native_game_audio *audio=process->frontend->audio;
-  if(!audio||!audio->owner)return ENODATA;
-  struct ssx3_sound_sequence *sequence=audio->owner->music.current_sequence;
-  /* 104C00 returns -1 without an enabled current sequence. 116A60 only
-   * invokes its separate 106FC0 child for the live +54 value401. */
-  if(audio->owner->music.playlist_enabled&&sequence&&sequence->last_value==401)return ENOTSUP;
+  struct ssx3_sound_cancel_outcome child={0};e=state10_speech_continue(g,p,0,&child);
+  if(child.operation_error||child.cleanup_error)p->state10_entry_error=child.operation_error?child.operation_error:child.cleanup_error;
+  if(e&&!p->state10_entry_error&&e!=EBUSY&&e!=EAGAIN)p->state10_entry_error=e;
+  if(p->state10_entry_error)return p->state10_entry_error;
+  if(!child.completed)return e?e:EBUSY;
   p->state10_script_touched=p->state10_script_phase_owned=p->state10_script_play_pending=0;
   p->state10_entry_stage=18;
  }

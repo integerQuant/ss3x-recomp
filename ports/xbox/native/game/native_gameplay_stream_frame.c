@@ -20,7 +20,8 @@
 
 static int stream_error(struct ssx3_native_gameplay_state *g,int error)
 {
- int consumed=g->world?g->world->parent.grid.world.operation_error?g->world->parent.grid.world.operation_error:
+ int phase_error=g->state_service.entry_incomplete&&g->state_service.current==10?g->course_phase.state10_entry_error:0;
+ int consumed=phase_error?phase_error:g->world?g->world->parent.grid.world.operation_error?g->world->parent.grid.world.operation_error:
   g->world->parent.first_error?g->world->parent.first_error:
   g->world->parent.grid.world.consumed_retirement_error:0;
  if(!g->stream_frame.error){

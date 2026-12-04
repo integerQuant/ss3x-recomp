@@ -8,6 +8,7 @@ The port is incomplete. The current handoff defines work authorization.
 - [Port status](Port%20status.md): what exists and what remains unproven.
 - [Gameplay status](Gameplay%20status.md): current normal-entry evidence, failures and development entry points.
 - [Gameplay frames](Gameplay%20frames.md): frame ownership, source repairs and open dependencies.
+- [Gameplay speech](Gameplay%20speech.md): course announcements, reset ownership and interrupted updates.
 - [Architecture](Architecture.md): runtime responsibilities and ownership.
 - [Runtime and startup](Runtime%20and%20startup.md): native services and initialization.
 - [Rider loading](Rider%20loading.md): loading/reset ownership and Mission dependencies.

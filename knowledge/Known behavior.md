@@ -363,3 +363,9 @@ cleanup reload after retirement rather than reviving missing resources. World
 detach releases its retained normal table. [Terrain rendering](Terrain%20rendering.md)
 records the defect, native ownership contract and qualification limits. No visible
 geometry or recorded gameplay-error closure is claimed.
+
+Gameplay speech now uses separate reset receipts across course entry, pause,
+announcements and deferred cues. Native waits retain the interrupted action and
+voice-update stage instead of failing busy or repeating dispatch. The original
+announcement priority chain replaces an extra native cue case. [Gameplay speech](Gameplay%20speech.md)
+records the original behavior, ownership corrections and remaining qualification.

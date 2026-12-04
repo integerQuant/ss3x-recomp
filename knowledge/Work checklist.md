@@ -80,6 +80,7 @@ Other sessions are stopped; T3–T5/T7 acceptance remains open.
 - [ ] T7h7 — **Partial:** empty selected rosters skip per-Player passes while still running Focus/Danger and publishing the real Manager tick. Production reset/frame services now use the actual GameModule roster context rather than requiring Human 0. Source matches original frame order, unverified.
 - [ ] T7h8 — **Partial:** [CourseInput](Course%20input.md) now has native packed-stream decoding/frame execution, independent snapshot restore, Mission replacement, camera loans and retained WScript/UI callers. Source reviewed and production title compiled/linked; runtime unverified. Alternate trigger recovery and complete production qualification remain open.
 - [ ] T7h9 — **Partial:** real Player reset is admitted under its exact executing Manager frame operation, including Script callbacks; foreign/reentrant reset remains refused. Source reviewed and compiled, runtime-unverified.
+- [ ] T7h10 — **Partial:** [gameplay speech](Gameplay%20speech.md) joins conditional course entry, distinct reset receipts, every timed announcement variant, deferred cues and interrupted Speech update/cancellation. Source integrated/reviewed and production title compiled/linked; runtime unverified.
 - [ ] T7h4 — **Next:** qualify the complete frame batch and recorded `EINVAL` only after readiness review and explicit runtime resumption. No new gameplay evidence yet.
 
 ## 3. Complete event loop and presentation

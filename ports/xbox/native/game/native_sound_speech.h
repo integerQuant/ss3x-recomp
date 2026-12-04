@@ -37,11 +37,12 @@ struct ssx3_sound_speech {
  uint8_t pending_actions[13];
  int32_t pending_player;
  struct ssx3_native_sound_context *sound_owner; /* enclosing native lifetime */
- unsigned update_cursor,update_in_progress,retirement_in_progress;
+ unsigned update_cursor,update_phase,update_in_progress,retirement_in_progress;
  unsigned play_cursor,play_in_progress,play_executing,update_executing,actor_lost;
  unsigned retire_active,retire_release,retire_cursor,update_aborting;
  struct ssx3_sound_cancel_outcome retire_out,update_cancel;
  struct ssx3_speech_reset_receipt reset_zero;
+ struct ssx3_speech_reset_receipt *reset_owner;
  int32_t active_count,mode,selected;
  /* 10B940 +5378: live channel-11 gain for front-end DJ speech. */
  float frontend_dj_gain;

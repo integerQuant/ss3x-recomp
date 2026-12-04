@@ -25,16 +25,16 @@ T7h2 closes the diagnostic implementation only; live failure attribution is T7h4
 Exact original comparisons, source/build identity and recovery evidence stay local.
 
 ## Next work and limits
-
 Continue the T scopes through complete native dependencies and substantial milestones.
 [CourseInput](../knowledge/Course%20input.md) now has native packed-stream execution,
 independent saved-state lifecycle, Mission/camera transfer, Script cases five/six,
 retained UI stop actions and typed retirement. Production title compiles/links;
 runtime is unverified. The retail playback archive is empty; alternate activation
 writers remain unrecovered. Full Mission/Replay acceptance stays open under T7h8.
-Optional module input-gate production remains T7h6. T7g now owns
-[terrain lifetime](../knowledge/Terrain%20rendering.md) repairs across submission,
-streaming retirement/re-request and World detach; source reviewed and production title compiled/linked; runtime unverified.
-Do not close Replay, row 47, career, sustained play or full Mission from this batch.
-Original inputs, archived executable/source, installed title, saves and recovery
-remain preserved. Accumulate connected work; no helper commits or early tests.
+[Terrain lifetime](../knowledge/Terrain%20rendering.md) covers submission, streaming
+retirement/re-request and World detach; reviewed and compiled, runtime unverified.
+[Gameplay speech](../knowledge/Gameplay%20speech.md) now joins conditional course entry,
+owned resets, all announcements and interrupted updates; reviewed and compiled.
+Optional module input-gate production remains T7h6.
+Replay, row 47, career, sustained play and full Mission remain open.
+Original inputs, archived source/title, installed title, saves and recovery remain preserved.

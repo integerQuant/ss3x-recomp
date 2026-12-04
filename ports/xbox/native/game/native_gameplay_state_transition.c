@@ -447,7 +447,7 @@ int ssx3_gameplay_state_enter_ten(struct ssx3_native_gameplay_state *g)
  int from_six=g->state_service.current_present&&g->state_service.current==6&&g->state_service.pending==10;
  if(from_six){
   if(g->state_service.phase_present||g->state_service.phase_pending||p->script||
-     (p->state10_exit_stage&&p->state10_exit_stage!=7)||p->state10_script_touched||p->state10_script_phase_owned||p->state10_script_play_pending)return ENOTSUP;
+     (p->state10_exit_stage&&p->state10_exit_stage!=7)||p->state10_speech_pending||p->state10_speech.stream||p->state10_script_touched||p->state10_script_phase_owned||p->state10_script_play_pending)return ENOTSUP;
   int e=ssx3_gameplay_course_phase_acquire(g,p);if(e)return e;
   p->state10_select_stage=p->state10_entry_stage=p->state10_exit_stage=p->state10_exit_step=0;p->state10_entry_error=0;
  }
@@ -1905,7 +1905,9 @@ int ssx3_gameplay_state_entry_abort_continue(struct ssx3_native_gameplay_state *
      struct ssx3_sound_cancel_outcome child={0};int e=ssx3_script_course_cancel_channel_continue(runtime,i,&child);ssx3_runtime_cancel_join(c,&child);
      if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);phase->state10_script_touched&=~(1u<<i);}++c->index;}}
   c->index=0;c->cursor=6;}
- if(c->cursor==6){if(runtime&&phase->state10_script_phase_owned){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_script_course_end_phase_abort_continue(runtime,&child);
+ if(c->cursor==6){struct ssx3_sound_cancel_outcome speech={0};int stopped=ssx3_gameplay_course_state10_sound_abort_continue(g,phase,&speech);
+  ssx3_runtime_cancel_join(c,&speech);if(!speech.completed)return ssx3_runtime_cancel_pending(c,out,stopped);
+  if(runtime&&phase->state10_script_phase_owned){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_script_course_end_phase_abort_continue(runtime,&child);
    ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);phase->state10_script_phase_owned=0;}
   phase->state10_script_play_pending=0;c->cursor=7;}
  if(script->course_reset_stage&&script->course_reset_stage!=6){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_wscript_course_initialize_abort_continue(script,&child);

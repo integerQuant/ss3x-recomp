@@ -15,7 +15,7 @@
 #include <stdlib.h>
 static int admitted(struct ssx3_native_gameplay_state *g)
 {
- if(g->state_sixteen.entry_stage||g->state_sixteen.exit_stage||g->state_sixteen.select_stage||g->state_sixteen.script_owned||g->state_sixteen.ui_child||g->state_service.entry_incomplete||g->state_service.state_one_stage||g->state_service.state_one_update_stage||g->state_three_update.stage||g->state_service.state_four_stage||g->state_service.state_six_stage||g->course_phase.update_stage||
+ if(g->state_sixteen.entry_stage||g->state_sixteen.exit_stage||g->state_sixteen.select_stage||g->state_sixteen.script_owned||g->state_sixteen.ui_child||g->state_service.entry_incomplete||g->state_service.state_one_stage||g->state_service.state_one_update_stage||g->state_three_update.stage||g->state_service.state_four_stage||g->state_service.state_six_stage||g->course_phase.update_stage||g->course_phase.state10_speech_pending||g->course_phase.state10_speech.stream||
     g->state_thirteen.stage||g->state_thirteen.update_stage||g->state_fourteen.stage||g->state_fourteen.update_stage||
     g->state_fifteen.select_stage||(g->state_fifteen.active&&g->state_fifteen.entry_stage!=8)||g->state_fifteen.shape||
     g->state_fourteen.select_stage||g->state_fourteen.queue.stage||g->state_fourteen.transition.stage||g->state_fourteen.preload_started||

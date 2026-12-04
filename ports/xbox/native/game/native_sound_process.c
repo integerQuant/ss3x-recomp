@@ -1182,7 +1182,7 @@ int ssx3_native_sound_context_frame(struct ssx3_native_sound_context *owner,floa
  if(owner->source_frame_aborting)return ECANCELED;
  if(owner->source_frame_error)return owner->source_frame_error;
  if(owner->finish_deferred.error)return owner->finish_deferred.error;
- if(owner->finish_dispatch.error)return owner->finish_dispatch.error;
+ if(owner->finish_dispatch.error){if(!owner->source_frame_error)owner->source_frame_error=owner->finish_dispatch.error;return owner->source_frame_error;}
  int event_status=0;int status_error=ssx3_sound_gameplay_events_status(owner,&event_status);if(status_error)return status_error;if(event_status)return event_status;
  if(owner->process->retiring||owner->source_stopped||owner->source_executing||owner->transition_music.stage||owner->low_pause_stage||owner->low_pause_cleanup_stage||owner->low_pause_error||
     (owner->sound_pause.stage&&!(owner->source_update_active&&owner->source_update_phase==8&&owner->gameplay_frame_phase==9))||
@@ -1316,7 +1316,8 @@ int ssx3_native_sound_context_frame(struct ssx3_native_sound_context *owner,floa
   }
   owner->source_update_active=owner->source_update_phase=owner->source_flash_state=owner->source_ffeb0_started=0;
  }
-done:owner->source_executing=0;if(error&&error!=EBUSY&&error!=EAGAIN)owner->source_frame_error=error;return error;
+done:owner->source_executing=0;if(owner->finish_dispatch.error&&!owner->source_frame_error)owner->source_frame_error=owner->finish_dispatch.error;
+ if(error&&error!=EBUSY&&error!=EAGAIN&&!owner->source_frame_error)owner->source_frame_error=error;return owner->source_frame_error?owner->source_frame_error:error;
 }
 int ssx3_native_sound_context_update_initial(struct ssx3_native_sound_context *owner)
 {

@@ -767,7 +767,7 @@ int ssx3_sound_gameplay_pause(struct ssx3_native_sound_context *s,int pause,int 
     for(unsigned i=0;i<40;i++)if(w->published->instances[i].active==1)w->published->instances[i].property_refreshed=1;
     atomic_store_explicit(&w->operation_active,0,memory_order_release);s->sound_pause.stage=5;}
   if(s->sound_pause.stage==5){s->music_pause_active=0;s->sound_pause.stage=6;}
-  if(s->sound_pause.stage==6){if(s->sound_pause_speech_pending){struct ssx3_sound_cancel_outcome outcome={0};e=ssx3_sound_speech_reset_voice_zero_continue(&s->speech,&outcome);
+  if(s->sound_pause.stage==6){if(s->sound_pause_speech_pending){struct ssx3_sound_cancel_outcome outcome={0};e=ssx3_sound_speech_reset_voice_zero_owned_continue(&s->speech,&s->sound_pause_reset,0,&outcome);
     if(outcome.operation_error)s->sound_pause.error=outcome.operation_error;else if(outcome.cleanup_error)s->sound_pause.error=outcome.cleanup_error;if(outcome.completed)s->sound_pause.stage=7;if(e||!outcome.completed)goto out;}else s->sound_pause.stage=8;}
   if(s->sound_pause.stage==7){memset(s->speech.pending_actions,0,sizeof s->speech.pending_actions);s->startgate_speech_sent=0;s->sound_pause_speech_pending=0;s->sound_pause.stage=8;}
  }
@@ -828,7 +828,7 @@ int ssx3_sound_gameplay_pause_abort_continue(struct ssx3_native_sound_context *s
   if(!s->sound_pause.direction&&s->sound_pause.stage==7)s->sound_pause.cleanup_stage=8;
   else if(s->sound_pause_speech_pending){struct ssx3_sound_cancel_outcome child={0};
    int prior=!s->sound_pause.direction&&s->sound_pause.stage==6;
-   e=prior?ssx3_sound_speech_reset_voice_zero_owned_continue(&s->speech,&s->speech.reset_zero,1,&child):ssx3_sound_speech_reset_voice_zero_continue(&s->speech,&child);
+   e=prior?ssx3_sound_speech_reset_voice_zero_owned_continue(&s->speech,&s->sound_pause_reset,1,&child):ssx3_sound_speech_reset_voice_zero_owned_continue(&s->speech,&s->sound_pause_reset,0,&child);
    if(child.operation_error){int *error=prior?&s->sound_pause.cancel.operation_error:&s->sound_pause.cancel.cleanup_error;if(!*error)*error=child.operation_error;}
    if(child.cleanup_error&&!s->sound_pause.cancel.cleanup_error)s->sound_pause.cancel.cleanup_error=child.cleanup_error;
    if(child.completed)s->sound_pause.cleanup_stage=8;
@@ -836,7 +836,7 @@ int ssx3_sound_gameplay_pause_abort_continue(struct ssx3_native_sound_context *s
    else goto pending;
   }else s->sound_pause.cleanup_stage=9;}
  if(s->sound_pause.cleanup_stage==10){struct ssx3_sound_cancel_outcome child={0};
-  e=ssx3_sound_speech_reset_voice_zero_owned_continue(&s->speech,&s->speech.reset_zero,1,&child);
+  e=ssx3_sound_speech_reset_voice_zero_owned_continue(&s->speech,&s->sound_pause_reset,1,&child);
   if(child.operation_error&&!s->sound_pause.cancel.cleanup_error)s->sound_pause.cancel.cleanup_error=child.operation_error;
   if(child.cleanup_error&&!s->sound_pause.cancel.cleanup_error)s->sound_pause.cancel.cleanup_error=child.cleanup_error;
   if(!child.completed)goto pending;s->sound_pause.cleanup_stage=8;

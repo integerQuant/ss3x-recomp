@@ -1,10 +1,12 @@
 #ifndef SSX3_NATIVE_SOUND_MODE_START_H
 #define SSX3_NATIVE_SOUND_MODE_START_H
 #include "native_runtime_cancel.h"
+#include "native_sound_player_finish.h"
 struct ssx3_native_sound_context;
 struct ssx3_player_manager;
 struct ssx3_sound_mode_start {
  struct ssx3_player_manager *manager;
+ struct ssx3_sound_finish_cue cue;
  unsigned stage,loan,speech_error;
  int error;struct ssx3_runtime_cancel cancel;
 };

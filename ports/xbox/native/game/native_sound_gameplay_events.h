@@ -3,12 +3,15 @@
 #include <stdint.h>
 #include "native_sound_cancel_outcome.h"
 #include "native_sound_countdown_music.h"
+#include "native_sound_player_finish.h"
 struct ssx3_native_sound_context;struct ssx3_sound_clock_entry;
 struct ssx3_player_manager;
 struct ssx3_native_gameplay_state;
 struct ssx3_sound_gameplay_events {
  struct ssx3_player_manager *manager;const void *event_owner;
  struct ssx3_sound_song_choice choice;
+ struct ssx3_sound_finish_cue cue;
+ struct ssx3_speech_reset_receipt event_reset,callback_reset;
  unsigned abort_stage,cancel_stage;
  struct ssx3_sound_cancel_outcome abort_out,cancel_out,speech_retire_out;
  unsigned stage,kind,callback_active,startup_phase,prepare_stage,prepare_loan,callback3_phase,callback3_retire_phase,callback3_group_reserved;

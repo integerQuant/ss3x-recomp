@@ -3,6 +3,7 @@
 #include <stdint.h>
 struct ssx3_sound_cancel_outcome;
 #include "native_script_course.h"
+#include "native_sound_speech.h"
 struct ssx3_native_gameplay_state;struct ssx3_native_script_runtime;
 /* GameModule embedded D4CC0 object and native resumable entry cursor. */
 struct ssx3_gameplay_course_phase {
@@ -11,6 +12,7 @@ struct ssx3_gameplay_course_phase {
  unsigned state10_select_stage,state10_entry_stage,state10_exit_stage,state10_exit_step;int state10_entry_error;int32_t state10_category,state10_session;
  uint8_t special,transport_loan;uint32_t ticks;uint8_t flag_1c;
  unsigned state10_script_touched,state10_script_phase_owned,state10_script_play_pending;
+ unsigned state10_speech_pending;struct ssx3_speech_reset_receipt state10_speech;
  unsigned entry_stage,leaving,update_stage,course_reset_kind;int32_t entry_session;int retirement_error,retirement_operation_error;
  int32_t participant_delta,participant_index,assignment_remaining;unsigned append_after_rebuild; /* retained D4E10 assignment loop */
  struct ssx3_script_transition_advance course_caller_advance;
@@ -31,6 +33,7 @@ int ssx3_gameplay_course_phase_leave(struct ssx3_native_gameplay_state *,struct 
 int ssx3_gameplay_course_phase_update(struct ssx3_native_gameplay_state *,struct ssx3_gameplay_course_phase *);
 /* D5230. Retains Source-visible writes and a native continuation until all
  * reached real owners have performed their effects. */
+int ssx3_gameplay_course_state10_sound_abort_continue(struct ssx3_native_gameplay_state *,struct ssx3_gameplay_course_phase *,struct ssx3_sound_cancel_outcome *);
 int ssx3_gameplay_course_state10_enter(struct ssx3_native_gameplay_state *,struct ssx3_gameplay_course_phase *);
 int ssx3_gameplay_course_state10_update(struct ssx3_native_gameplay_state *,struct ssx3_gameplay_course_phase *);
 int ssx3_gameplay_course_state10_exit(struct ssx3_native_gameplay_state *,struct ssx3_gameplay_course_phase *);
