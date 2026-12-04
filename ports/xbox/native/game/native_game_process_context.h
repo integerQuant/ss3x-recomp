@@ -1,5 +1,6 @@
 #ifndef SSX3_NATIVE_GAME_PROCESS_CONTEXT_H
 #define SSX3_NATIVE_GAME_PROCESS_CONTEXT_H
+#include "native_sound_cancel_outcome.h"
 #include "native_grid_actor_counters.h"
 #include "native_scene_setting_world.h"
 #include "native_grid_path.h"
@@ -45,9 +46,9 @@ struct ssx3_native_system_preferences_owner;
  * +74 is the CB9D0 gameplay STATE, distinct from the renderer's world. */
 struct ssx3_message_center_family {uint32_t kind,first,count,style,expandable;};
 struct ssx3_message_center_item {uint32_t identifier,family,kind,field_c,field_10,field_14;};
-struct ssx3_message_center_data {struct ssx3_ui_context *pda,*context;int operation_error;uint8_t operation_stage,stack_owned;struct ssx3_message_center_family families[61];struct ssx3_message_center_item items[256];uint32_t last_tick;uint8_t initialized,visible,expanded;};
+struct ssx3_message_center_data {struct ssx3_ui_context *pda,*context;int operation_error;uint8_t operation_stage,stack_owned,abort_active;struct ssx3_sound_cancel_outcome retirement;struct ssx3_message_center_family families[61];struct ssx3_message_center_item items[256];uint32_t last_tick;uint8_t initialized,visible,expanded;};
 struct ssx3_native_movie;
-struct ssx3_movie_overlay {struct ssx3_native_movie *movie;uint32_t pause_depth;uint8_t active,redraw;unsigned start_stage,close_stage,abort_stage;int cleanup_error;};
+struct ssx3_movie_overlay {struct ssx3_native_movie *movie;uint32_t pause_depth;uint8_t active,redraw;unsigned start_stage,close_stage,abort_stage,retiring,low_pause_admitted;int32_t frame_depth;int operation_error,cleanup_error;};
 struct ssx3_native_game_process_context {
  uint8_t finishov_platinum;
  struct ssx3_movie_overlay movie_overlay;

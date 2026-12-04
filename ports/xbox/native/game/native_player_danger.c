@@ -59,7 +59,7 @@ static int actor_position(struct ssx3_grid_actor *a,float p[3])
 static int lookup(struct ssx3_danger_manager *d,struct ssx3_grid_object *o)
 {
  if(!d||!o||!d->context)return EINVAL;
- if(d->frame_stage)return EBUSY;
+ if(d->frame_stage||d->frame_cancel.active)return EBUSY;
  if(d->registration_error)return d->registration_error;
  struct ssx3_player_manager *m=d->context;
  return resolve(m,key(o))==o?0:ENODATA;
@@ -154,6 +154,7 @@ static int acquire_frame_world(struct ssx3_danger_manager *d,struct ssx3_player_
 int ssx3_danger_frame(struct ssx3_danger_manager *d)
 {
  if(!d||!d->context)return EINVAL;
+ if(d->frame_cancel.active)return EBUSY;
  if(d->registration_error)return d->registration_error;
  struct ssx3_player_manager *m=d->context;
  if(m->player_count<0||m->player_count>6||m->human_count<0||m->human_count>2||
@@ -205,15 +206,21 @@ int ssx3_danger_frame(struct ssx3_danger_manager *d)
 }
 
 int ssx3_danger_busy(const struct ssx3_danger_manager *d)
-{return d&&d->frame_stage!=0;}
+{return d&&(d->frame_stage!=0||d->frame_cancel.active);}
 /* Release only native lifetime loans: committed Source groups, timer ticks,
  * and processed hazards remain committed. The caller abandons this frame. */
-int ssx3_danger_frame_abort(struct ssx3_danger_manager *d)
+int ssx3_danger_frame_abort_continue(struct ssx3_danger_manager *d,struct ssx3_sound_cancel_outcome *out)
 {
- if(!d)return EINVAL;
- if(d->frame_actors){if(!d->frame_actors->danger_frame_borrowers)return EINVAL;--d->frame_actors->danger_frame_borrowers;d->frame_actors=NULL;}
- if(d->frame_dynamic){if(!d->frame_dynamic->danger_frame_borrowers)return EINVAL;--d->frame_dynamic->danger_frame_borrowers;d->frame_dynamic=NULL;}
- if(d->frame_grid){if(!d->frame_grid->danger_frame_borrowers)return EINVAL;--d->frame_grid->danger_frame_borrowers;d->frame_grid=NULL;}
- if(d->frame_world){int e=ssx3_gameplay_world_release_player(d->frame_world);if(e)return e;d->frame_world=NULL;}
- d->frame_stage=0;return 0;
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!d)return EINVAL;
+ struct ssx3_runtime_cancel *c=&d->frame_cancel;ssx3_runtime_cancel_begin(c,0);
+ if(d->frame_actors){if(!d->frame_actors->danger_frame_borrowers)return ssx3_runtime_cancel_pending(c,out,EINVAL);
+  --d->frame_actors->danger_frame_borrowers;d->frame_actors=NULL;}
+ if(d->frame_dynamic){if(!d->frame_dynamic->danger_frame_borrowers)return ssx3_runtime_cancel_pending(c,out,EINVAL);
+  --d->frame_dynamic->danger_frame_borrowers;d->frame_dynamic=NULL;}
+ if(d->frame_grid){if(!d->frame_grid->danger_frame_borrowers)return ssx3_runtime_cancel_pending(c,out,EINVAL);
+  --d->frame_grid->danger_frame_borrowers;d->frame_grid=NULL;}
+ if(d->frame_world){int e=ssx3_gameplay_world_release_player(d->frame_world);if(e)return ssx3_runtime_cancel_pending(c,out,e);d->frame_world=NULL;}
+ d->frame_stage=0;return ssx3_runtime_cancel_complete(c,out);
 }
+int ssx3_danger_frame_abort(struct ssx3_danger_manager *d)
+{struct ssx3_sound_cancel_outcome out={0};int e=ssx3_danger_frame_abort_continue(d,&out);return out.operation_error?out.operation_error:e;}

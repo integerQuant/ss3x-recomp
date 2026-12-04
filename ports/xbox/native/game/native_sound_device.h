@@ -9,6 +9,7 @@
 #include "native_audio_bank_notify.h"
 #include <stddef.h>
 struct ssx3_process_callbacks;
+struct ssx3_native_strm_retirement;
 struct ssx3_audio_buffers;
 struct ssx3_native_audio_engine;
 struct ssx3_audio_output_owner;
@@ -39,7 +40,8 @@ struct ssx3_sound_device {
  struct { ssx3_sound_process_callback callback;void *context; } process_hooks[8];
  signed char process_hook_count;
  int periodic_requested,periodic_installed,exit_installed,initialized,tick_initialized,construction_complete,shutdown_effects_done;
- unsigned shutdown_phase;size_t shutdown_slot,shutdown_bank_slot;
+ unsigned shutdown_phase,shutdown_running,shutdown_started,shutdown_completed;size_t shutdown_slot,shutdown_bank_slot;
+ int shutdown_operation_error,shutdown_error;
  unsigned shutdown_effect_phase;size_t shutdown_effect_slot;int shutdown_effect_error;
  unsigned bank_callback_installed;
  int priority_error,thread_error;
@@ -53,6 +55,7 @@ struct ssx3_script_sound_registry *ssx3_sound_device_banks(struct ssx3_sound_dev
 struct ssx3_audio_bank_notifications *ssx3_sound_device_notifications(struct ssx3_sound_device *);
 /* Real 190E20 resource shutdown; process callback registrations retain the
  * process-owned device until the surrounding Source scheduler is retired. */
+int ssx3_sound_device_shutdown_continue(struct ssx3_sound_device *,struct ssx3_native_strm_retirement *);
 int ssx3_sound_device_shutdown(struct ssx3_sound_device *);
 /* 1956B0 shutdown selection. Retains real partial effects on native error. */
 int ssx3_sound_device_reset_effects(struct ssx3_sound_device *);

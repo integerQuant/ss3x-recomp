@@ -13,5 +13,6 @@ struct ssx3_gameplay_actor_registry {
  struct ssx3_grid_script_actor_services services;
  struct ssx3_wscript_process *script_loan;
  unsigned queue_bound,actors_open,registry_bound;
+ int retirement_error;
 };
 #endif

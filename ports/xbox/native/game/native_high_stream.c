@@ -428,20 +428,24 @@ int ssx3_high_stream_queue_memory(struct ssx3_high_stream *stream,size_t offset,
   stream->tracks[0].length=length;stream->tracks[0].handle=result.retained_handle;}
  stream->flag_one=1;return result.native_error;
 }
-int ssx3_high_stream_remove_direct(struct ssx3_high_stream_table *table,int32_t slot,
- struct ssx3_native_file_result *file_result)
+int ssx3_high_stream_remove_direct_continue(struct ssx3_high_stream_table *table,int32_t slot,
+ struct ssx3_native_file_result *file_result,struct ssx3_sound_cancel_outcome *out)
 {
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};
  if(!table||slot<0||slot>=24||!table->slots[slot]||!file_result)return EINVAL;
- struct ssx3_high_stream *stream=table->slots[slot];
- if(stream->manual||!stream->registry)return EINVAL;
- if(stream->retained_low_slot>=0) {
-  struct ssx3_audio_stream_remove_result result=ssx3_audio_stream_remove_join_io(stream->registry,stream->retained_low_slot,file_result);
-  if(result.retired||result.absent){stream->retained_low_slot=-1;ssx3_high_stream_unpublish(table,stream);}
-  if(result.native_error)return result.native_error;
-  if(!result.retired&&!result.absent)return EBUSY;
- }
- ssx3_high_stream_unpublish(table,stream);
- return 0;
+ struct ssx3_high_stream *stream=table->slots[slot];if(stream->manual||!stream->registry)return EINVAL;
+ if(stream->retained_low_slot>=0){
+  struct ssx3_audio_stream_remove_result child=ssx3_audio_stream_remove_join_io(stream->registry,stream->retained_low_slot,file_result);
+  out->operation_error=child.operation_error;out->cleanup_error=child.cleanup_error;
+  if(!child.retired&&!child.absent)return child.native_error?child.native_error:EBUSY;
+  stream->retained_low_slot=-1;ssx3_high_stream_unpublish(table,stream);
+ }else ssx3_high_stream_unpublish(table,stream);
+ out->completed=1;return out->cleanup_error;
+}
+int ssx3_high_stream_remove_direct(struct ssx3_high_stream_table *table,int32_t slot,struct ssx3_native_file_result *file_result)
+{
+ struct ssx3_sound_cancel_outcome out={0};int e=ssx3_high_stream_remove_direct_continue(table,slot,file_result,&out);
+ return out.operation_error?out.operation_error:e;
 }
 int ssx3_high_stream_finish_manual(struct ssx3_high_stream_table *table,int32_t slot)
 {

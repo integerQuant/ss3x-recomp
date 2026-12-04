@@ -38,42 +38,59 @@ int ssx3_game_world_parent_load(struct ssx3_game_world_parent *p,struct ssx3_gam
 {
  if(!p||!p->constructed||p->closing||!m||m->parent!=p||!spatial||!regions||!name||
     (player_count&&!players))return EINVAL;
+ if(p->first_error)return p->first_error;if(p->load_error)return p->load_error;
  for(size_t i=0;i<player_count;i++)if(!players[i])return EINVAL;
  for(unsigned i=0;i<8;i++)if(regions->slots[i].query&&regions->slots[i].query->scene!=spatial)return EINVAL;
  if(p->spatial&&p->spatial!=spatial)return EBUSY;
  /* 1A2B80 invokes the actual 1A5100 unload before a new load. A native
   * pending retirement leaves all old borrows intact for the same retry. */
  if(p->grid.world.world||p->grid.descriptor.sections||p->grid.descriptor_path||p->grid.stream_path||p->grid.capacity.opened){
-  int e=ssx3_game_world_parent_unload(p);if(e)return e;
+  struct ssx3_grid_retirement_outcome child={0};int e=ssx3_game_world_parent_unload_continue(p,&child);
+  if(!child.completed)return e?e:EBUSY;
+  if(child.operation_error||child.cleanup_error){p->load_error=child.operation_error?child.operation_error:child.cleanup_error;return p->load_error;}
  }
  p->spatial=spatial;p->maps=&m->sections;p->metadata.maps=&m->sections;
  p->invalidation.regions=regions;p->invalidation.player_caches=players;p->invalidation.player_count=player_count;
  if(!p->grid.parent_spatial){int e=ssx3_native_grid_actor_bind_parent(&p->grid,spatial,&p->collision);if(e)return e;}
- int e=ssx3_native_grid_actor_load(&p->grid,name,expiry,&p->settings,&p->invalidation,&p->backend);if(e)return e;
- if(!ssx3_grid_world_bind_metadata_parent(&p->grid.world,&p->metadata))return EINVAL;
- e=ssx3_grid_metadata_parent_resize(&p->metadata,p->grid.descriptor.section_count);if(e)return e;
- return ssx3_scene_setting_actor_resize(&p->settings,p->grid.descriptor.section_count)?0:ENOMEM;
+ int e=ssx3_native_grid_actor_load(&p->grid,name,expiry,&p->settings,&p->invalidation,&p->backend);if(e){p->load_error=e;return e;}
+ if(!ssx3_grid_world_bind_metadata_parent(&p->grid.world,&p->metadata))return p->load_error=EINVAL;
+ e=ssx3_grid_metadata_parent_resize(&p->metadata,p->grid.descriptor.section_count);if(e)return p->load_error=e;
+ return ssx3_scene_setting_actor_resize(&p->settings,p->grid.descriptor.section_count)?0:(p->load_error=ENOMEM);
 }
 int ssx3_game_world_parent_tick(struct ssx3_game_world_parent *p,int32_t tick,int32_t elapsed)
 {return p&&!p->closing?ssx3_native_grid_actor_tick(&p->grid,tick,elapsed):EINVAL;}
+int ssx3_game_world_parent_unload_continue(struct ssx3_game_world_parent *p,struct ssx3_grid_retirement_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_grid_retirement_outcome){0};if(!p||!p->constructed)return EINVAL;
+ if(p->load_error&&!p->operation_error)p->operation_error=p->load_error;
+ out->operation_error=p->operation_error;out->cleanup_error=p->first_error;if(p->closing)return EBUSY;
+ struct ssx3_grid_retirement_outcome child={0};int error=ssx3_native_grid_actor_unload_continue(&p->grid,&child);
+ if(child.operation_error&&!p->operation_error)p->operation_error=child.operation_error;remember(p,child.cleanup_error);
+ out->operation_error=p->operation_error;out->cleanup_error=p->first_error;out->completed=child.completed;
+ if(!child.completed)return error?error:EBUSY;p->operation_error=p->load_error=0;return out->cleanup_error;
+}
 int ssx3_game_world_parent_unload(struct ssx3_game_world_parent *p)
 {
- if(!p||!p->constructed)return EINVAL;
- int e=ssx3_native_grid_actor_unload(&p->grid);
- if(e&&p->grid.last_consumed_error)remember(p,e);
- if(e)return e;
- if(p->first_error){e=p->first_error;p->first_error=0;return e;}return 0;
+ struct ssx3_grid_retirement_outcome out={0};int error=ssx3_game_world_parent_unload_continue(p,&out);return out.operation_error?out.operation_error:error;
 }
 int ssx3_game_world_parent_begin_close(struct ssx3_game_world_parent *p)
 {if(!p||!p->constructed)return EINVAL;p->closing=1;return 0;}
+int ssx3_game_world_parent_close_continue(struct ssx3_game_world_parent *p,struct ssx3_grid_retirement_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_grid_retirement_outcome){0};if(!p)return EINVAL;
+ if(!p->constructed){out->completed=1;return 0;}p->closing=1;
+ if(p->load_error&&!p->operation_error)p->operation_error=p->load_error;
+ out->operation_error=p->operation_error;out->cleanup_error=p->first_error;if(p->map_process)return EBUSY;
+ struct ssx3_grid_retirement_outcome child={0};int error=ssx3_native_grid_actor_close_continue(&p->grid,&child);
+ if(child.operation_error&&!p->operation_error)p->operation_error=child.operation_error;remember(p,child.cleanup_error);
+ out->operation_error=p->operation_error;out->cleanup_error=p->first_error;
+ if(!child.completed)return error?error:EBUSY;
+ if(p->metadata_open){error=ssx3_grid_metadata_parent_close(&p->metadata);if(error)return error;p->metadata_open=0;}
+ ssx3_scene_setting_actor_close(&p->settings);
+ error=ssx3_grid_collision_cache_close(&p->collision);if(error)return error;
+ out->completed=1;memset(p,0,sizeof *p);return out->cleanup_error;
+}
 int ssx3_game_world_parent_close(struct ssx3_game_world_parent *p)
 {
- if(!p)return EINVAL;if(!p->constructed)return 0;p->closing=1;if(p->map_process)return EBUSY;
- int e=ssx3_native_grid_actor_close(&p->grid);
- if(e&&p->grid.last_consumed_error)remember(p,e);
- if(e&&p->grid.process){static unsigned reports;if(reports++<32)fprintf(stderr,"WORLD_PARENT_CLOSE_FAILURE stage=grid error=%d consumed=%d\n",e,p->grid.last_consumed_error);return e;}remember(p,e);
- if(p->metadata_open){e=ssx3_grid_metadata_parent_close(&p->metadata);if(e)return e;p->metadata_open=0;}
- ssx3_scene_setting_actor_close(&p->settings);
- e=ssx3_grid_collision_cache_close(&p->collision);if(e)return e;
- e=p->first_error;memset(p,0,sizeof *p);return e;
+ struct ssx3_grid_retirement_outcome out={0};int error=ssx3_game_world_parent_close_continue(p,&out);return out.operation_error?out.operation_error:error;
 }

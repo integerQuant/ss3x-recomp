@@ -74,21 +74,34 @@ int ssx3_grid_sound_resource_close(struct ssx3_grid_sound_resource **slot)
  int affects=(!o->ready&&o->attach_started&&effect->source_archive==o->archive)||
   (o->ready&&c->world_resource_bank[o->index].category==(int32_t)(uint8_t)o->selector);
  if(affects&&(c->surface.phase||c->surface.launch_active)){int done=0;
-  error=ssx3_sound_surface_abort(c,&done);if(!done)return error?error:EBUSY;
-  c->gameplay_frame_error=ECANCELED;if(error)return error;
+  error=ssx3_sound_surface_abort(c,&done);
+  if(c->surface.cleanup_error&&!o->retire_error)o->retire_error=c->surface.cleanup_error;
+  if(!done)return error?error:EBUSY;
+  c->gameplay_frame_error=ECANCELED;if(error){if(!o->retire_error)o->retire_error=error;return error;}
  }
- if(!o->ready){if(o->attach_started&&effect->source_archive==o->archive&&!ssx3_script_sound_effects_reset(effects,o->index+8,&error))return error?error:EIO;}
+ if(!o->ready){if(o->attach_started&&o->retire_phase<2&&
+   (effect->source_archive==o->archive||effect->reset_active||o->retire_phase==1)){int done=0;o->retire_phase=1;
+   error=ssx3_script_sound_effects_reset_continue(effects,o->index+8,&done);
+   if(effect->reset_error&&!o->retire_error)o->retire_error=effect->reset_error;
+   if(!done)return error?error:EBUSY;if(error&&!o->retire_error)o->retire_error=error;o->retire_phase=2;
+  }}
  else if(c->world_resource_bank[o->index].category==(int32_t)(uint8_t)o->selector){
   if(o->retire_phase==0){
-   if(o->index){error=ssx3_sound_surface_stop(c,0.0f);if(error)return error;}
+   if(o->index){struct ssx3_sound_monitor_outcome out={0};error=ssx3_sound_surface_stop_continue(c,0.0f,&out);
+    if(out.consumed_error&&!o->retire_error)o->retire_error=out.consumed_error;
+    if(!out.backend_completed)return error?error:EBUSY;if(error&&!o->retire_error)o->retire_error=error;}
    o->retire_phase=1;
   }
   if(o->retire_phase==1){int32_t bank=effect->state==1?effect->bank_slot:-1;
-   error=ssx3_sound_inherited_stop_bank(&c->inherited,bank,&o->monitor_cursor);if(error)return error;o->retire_phase=2;}
+   int done=0;error=ssx3_sound_inherited_stop_bank_continue(&c->inherited,bank,&o->bank_stop,&done);
+   if(o->bank_stop.first_error&&!o->retire_error)o->retire_error=o->bank_stop.first_error;
+   if(!done)return error?error:EBUSY;if(error&&!o->retire_error)o->retire_error=error;o->retire_phase=2;}
   if(o->retire_phase==2){if(c->world_resource_bank[o->index].loaded){
-    if(!ssx3_script_sound_effects_reset(effects,o->index+8,&error))return error?error:EIO;
+    int done=0;error=ssx3_script_sound_effects_reset_continue(effects,o->index+8,&done);
+    if(effect->reset_error&&!o->retire_error)o->retire_error=effect->reset_error;
+    if(!done)return error?error:EBUSY;if(error&&!o->retire_error)o->retire_error=error;
     c->world_resource_bank[o->index].loaded=0;c->world_resource_bank[o->index].category=-1;}
    o->retire_phase=3;}
  }
- ssx3_native_owned_archive_release(&o->archive);free(o);*slot=NULL;return 0;
+ error=o->retire_error;ssx3_native_owned_archive_release(&o->archive);free(o);*slot=NULL;return error;
 }

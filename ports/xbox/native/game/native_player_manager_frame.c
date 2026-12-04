@@ -11,12 +11,27 @@
 #include "native_player_danger.h"
 #include "native_gameplay_owner.h"
 #include "native_game_process_context.h"
+#include "native_actor.h"
+#include "native_process_callbacks.h"
 #include "native_gameplay_course_input.h"
 #include "native_renderer_owner.h"
 #include "native_menu_scene_lifetime.h"
 #include "native_menu_animation_update.h"
 #include <errno.h>
 #include <string.h>
+static int cancellation_busy(const struct ssx3_player_manager *m,int roster)
+{
+ if(!m)return 0;const struct ssx3_player_manager_cancellations *c=&m->cancellations;
+ return c->frame.active||c->prefix.active||c->preframe.active||c->input.active||c->control.active||
+  c->animation.active||c->pose.active||c->course.active||c->effects.active||c->wake.active||c->spark.active||
+  c->physics.active||c->through_physics.active||c->proximity.active||c->course_reset.active||c->construction.active||c->retire_phase.active||
+  c->mission_construct.active||c->mission_retire.active||c->populated.active||(c->roster.active&&!roster)||c->retire_human.active||
+  m->state3_post_effects.aborting||(m->focus&&m->focus->frame.cancel.active)||(m->danger&&m->danger->frame_cancel.active);
+}
+int ssx3_player_manager_cancellation_busy(const struct ssx3_player_manager *m)
+{return cancellation_busy(m,0);}
+int ssx3_player_manager_roster_cancellation_conflict(const struct ssx3_player_manager *m)
+{return cancellation_busy(m,1);}
 unsigned ssx3_player_manager_frame_count(const struct ssx3_player_manager *m)
 {return m->frame.active?m->frame.count:2;}
 struct ssx3_player *ssx3_player_manager_frame_player(const struct ssx3_player_manager *m,unsigned i)
@@ -62,7 +77,9 @@ static int frame_continue(struct ssx3_player_manager *m,int *completed)
 {
  if(!m||!completed||!m->constructed||!m->gameplay||!m->gameplay->process)return EINVAL;*completed=0;
  if(m->mission_construct.stage||m->populated_init.stage||m->shutdown_stage||m->course_reset_stage||m->transition_reset_stage)return EBUSY;
+ if(ssx3_player_manager_cancellation_busy(m)||m->phase_construct.kind||m->phase_retire_kind)return EBUSY;
  if(m->frame.error)return m->frame.error;
+ if(m->frame.active&&m->frame.stage==8)return EBUSY;
  if(!m->frame.active){
   if(m->state3_through_physics_effects.stage||m->state3_physics_effects.active||m->state3_spark_frame.stage||
      m->state3_wake_frame.stage||m->state3_post_effects.stage||m->state3_effect_frame.stage||m->state3_course_progress.stage||
@@ -104,17 +121,37 @@ static int frame_continue(struct ssx3_player_manager *m,int *completed)
 int ssx3_player_manager_frame(struct ssx3_player_manager *m,int *completed)
 {
  if(!m||!completed||!m->constructed||!m->gameplay||!m->gameplay->process)return EINVAL;*completed=0;
- if(m->frame_executing)return EBUSY;
- m->frame_executing=1;int e=frame_continue(m,completed);m->frame_executing=0;return e;
+ if(m->frame_executing||m->frame_operation)return EBUSY;
+ if(!m->gameplay->process->callbacks)return ENODATA;
+ struct ssx3_native_actor_operation operation={0};
+ int e=ssx3_native_actor_operation_begin(m->gameplay->process->callbacks->actor,&operation,NULL);if(e)return e;
+ m->frame_operation=&operation;m->frame_executing=1;e=frame_continue(m,completed);m->frame_executing=0;
+ int ended=ssx3_native_actor_operation_end(&operation);m->frame_operation=NULL;return e?e:ended;
+}
+int ssx3_player_manager_frame_abort_continue(struct ssx3_player_manager *m,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!m)return EINVAL;
+ if(m->frame_executing||m->frame_operation)return EBUSY;
+ struct ssx3_runtime_cancel *c=&m->cancellations.frame;ssx3_runtime_cancel_begin(c,m->frame.error);
+ if(m->frame.active)m->frame.stage=8;
+ {struct ssx3_sound_cancel_outcome child={0};
+  int e=ssx3_player_manager_state3_through_physics_effects_abort_continue(m,&child);ssx3_runtime_cancel_join(c,&child);
+  if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);
+ }
+ if(m->proximity_failure||m->proximity_rank_launch||m->proximity_queue_evict||m->cancellations.proximity.active){struct ssx3_sound_cancel_outcome child={0};
+  int e=ssx3_player_manager_proximity_abort_continue(m,&child);ssx3_runtime_cancel_join(c,&child);
+  if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);
+ }
+ if(m->focus){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_player_focus_frame_abort_continue(m->focus,&child);
+  ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);
+ }
+ if(m->danger){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_danger_frame_abort_continue(m->danger,&child);
+  ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);
+ }
+ memset(&m->frame,0,sizeof m->frame);return ssx3_runtime_cancel_complete(c,out);
 }
 int ssx3_player_manager_frame_abort(struct ssx3_player_manager *m)
 {
- if(!m||!m->frame.active)return EINVAL;if(m->frame_executing)return EBUSY;int first=m->frame.error,e;
- if(m->state3_through_physics_effects.stage){e=ssx3_player_manager_state3_through_physics_effects_abort(m);
-  if(m->state3_through_physics_effects.stage)return e?e:EBUSY;if(e&&!first)first=e;}
- if(m->proximity_failure||m->proximity_rank_launch){int done=0;e=ssx3_player_manager_proximity_abort(m,&done);
-  if(!done)return e?e:EBUSY;if(e&&!first)first=e;}
- if(m->focus){e=ssx3_player_focus_frame_abort(m->focus);if(m->focus->frame.stage)return e?e:EBUSY;if(e&&!first)first=e;}
- if(m->danger){e=ssx3_danger_frame_abort(m->danger);if(e&&!first)first=e;}
- memset(&m->frame,0,sizeof m->frame);return first;
+ if(!m||!m->frame.active)return EINVAL;struct ssx3_sound_cancel_outcome out={0};
+ int e=ssx3_player_manager_frame_abort_continue(m,&out);return out.operation_error?out.operation_error:e;
 }

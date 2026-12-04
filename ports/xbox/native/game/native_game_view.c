@@ -96,9 +96,10 @@ int ssx3_game_view_reset_player(struct ssx3_game_view *o,int32_t identity,uint32
 {
  if(!o||!o->constructed||!o->game)return EINVAL;
  struct ssx3_game_view_algorithm_list *list;
- if(o->selected_controller==0)list=o->manual?o->manual->algorithms:NULL;
+ if(o->selected_controller==0||o->selected_controller==1)list=o->manual?o->manual->algorithms:NULL;
  else if(o->selected_controller==2)list=o->controller?o->controller->algorithms:NULL;
- else return ENOTSUP; /*Script's distinct virtual must be reconstructed. */
+ else if(o->selected_controller==3)list=o->script?o->script->algorithms:NULL;
+ else return ENOTSUP;
  if(!list)return ENODATA;if(list->retiring)return EBUSY;
  for(struct ssx3_game_view_algorithm_node *n=list->first;n;n=n->next){
   int e=ssx3_game_view_algorithm_reset_player(n->algorithm,identity,tick);if(e)return e;
@@ -238,10 +239,14 @@ static int script_relative(struct ssx3_game_view_script_object *o)
  if(!scope||!scope->command||!scope->task||!scope->task->program_owner||
     !scope->task->context||!scope->task->context->descriptor)return ENODATA;
  const struct ssx3_script_program_command *command=scope->command;
- if((command->observer_key!=0&&command->observer_key!=1&&command->observer_key!=2)||!command->encoded_metadata||command->metadata_bytes<36)return ENOTSUP;
+ if(command->observer_key>3||!command->encoded_metadata)return ENOTSUP;
+ if(command->observer_key==3){if(command->metadata_bytes<31)return ENODATA;
+  memcpy(o->relative_matrix,w->identity_matrix,sizeof o->relative_matrix);float degrees[3];memcpy(degrees,command->encoded_metadata+8,sizeof degrees);
+  for(unsigned i=0;i<3;i++)o->rotation[i]=ssx3_native_original_mul_f32(degrees[2-i],0x1.1df46ap-6f);
+  const float angles[3]={o->rotation[2],o->rotation[1],o->rotation[0]};return script_rotate(o->relative_matrix,w,angles);}
+ if(command->metadata_bytes<36)return ENODATA;
  const unsigned char *metadata=command->encoded_metadata;
  int8_t frame;memcpy(&frame,metadata+32,1);
- if(frame!=1&&frame!=19&&frame!=20&&frame!=23&&frame!=24&&frame!=25&&frame!=26&&frame!=27&&frame!=28&&frame!=29&&frame!=30&&frame!=37&&frame!=43)return ENOTSUP;
  memcpy(o->relative_matrix,w->identity_matrix,sizeof o->relative_matrix);memset(o->rotation,0,sizeof o->rotation);
  float degrees[3],position[4],authored[16];
  memcpy(position,metadata+8,3*sizeof(float));position[3]=1.0f;
@@ -306,20 +311,20 @@ int ssx3_game_view_script_bind(struct ssx3_game_view_script_object *o,struct ssx
  if(!handler)return o->handler?script_leave(o,1):0;
  if(o->native_error)return o->native_error;if(o->leave_phase)return EBUSY;
  struct ssx3_game_view *view=o->view;struct ssx3_game_view_script_controller *s=view->script;
- if(!handler->scope||!handler->scope->command||(handler->scope->command->observer_key!=0&&handler->scope->command->observer_key!=1&&handler->scope->command->observer_key!=2))return ENOTSUP;
+ if(!handler->scope||!handler->scope->command||handler->scope->command->observer_key>3)return ENOTSUP;
  if(!o->composite||!o->composite->runtime)return ENODATA;
  struct ssx3_native_script_observer_registry *r=&o->composite->runtime->observers;
  if(handler->registry_slot>=30||r->entries[handler->registry_slot].handler!=handler||
     r->entries[handler->registry_slot].state!=1)return ENODATA;
- /* Multiple Script cameras need their complete blended outer-pose route. */
- if(s->algorithms->count>(o->algorithm_linked?1u:0u))return ENOTSUP;
  if(handler->view_borrowers==UINT_MAX)return EOVERFLOW;
  int32_t selection=r->entries[handler->registry_slot].active_script_id;
  if(o->handler){int e=script_leave(o,0);if(e)return e;}
  o->handler=handler;++handler->view_borrowers;o->selection=selection;
  ++o->module.active_groups;o->weight=1.0f;
  int e=script_relative(o);if(e)goto failed;
- e=handler->scope->command->observer_key==2?
+ e=handler->scope->command->observer_key==3?
+  ssx3_game_view_algorithm_create_script_class3(o,view->game->world->render,&o->algorithm):
+  handler->scope->command->observer_key==2?
   ssx3_game_view_algorithm_create_script_class2(o,view->game->world->render,&o->algorithm):
   handler->scope->command->observer_key==1?
   ssx3_game_view_algorithm_create_script_class1(o,view->game->world->render,&o->algorithm):

@@ -11,6 +11,7 @@ struct ssx3_player_scene_load {
  struct ssx3_renderer *renderer;struct ssx3_texture_registry *registry;
  struct ssx3_player_shadow *shadow;struct ssx3_menu_mesh_scene *scene;
  struct ssx3_player_asset_paths assets;
+ struct ssx3_runtime_cancel cancel;
  const int32_t *environment;const float *zero_vector;
  unsigned player,stage;int failure,retirement_error;int32_t partial_texture;
  struct ssx3_texture_load_outcome outcome;
@@ -31,4 +32,5 @@ int ssx3_player_scene_load_adopt(struct ssx3_player_scene_load *,struct ssx3_men
 /* Only for an unpublished scene: actual queued users must retire first.
  * characters==NULL is the consumed receipt, even if a late error is returned. */
 int ssx3_player_scene_load_close(struct ssx3_player_scene_load *);
+int ssx3_player_scene_load_close_continue(struct ssx3_player_scene_load *,struct ssx3_sound_cancel_outcome *);
 #endif

@@ -3,16 +3,19 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "native_grid_record12.h"
+#include "native_world_mesh_contact.h"
 struct ssx3_grid_object_quad;
 struct ssx3_grid_deform_segments;
 struct ssx3_render_world;struct ssx3_scene_spatial_box;
 /* Native ownership of the generated 1E0FB0 strip; vertices and planes later
  * change through the owning class-5 actor's real motion operations. */
 struct ssx3_grid_deform_geometry {
- size_t points,triangles;
+ size_t points,triangles,partition_count;
  float (*vertices)[4],(*planes)[4],(*uv)[2],(*color)[4];
- struct ssx3_grid_collision_triangle *indices;
+ struct ssx3_world_generated_triangle *indices;
+ struct ssx3_grid_collision_partition *partitions;
 };
+int ssx3_grid_deform_geometry_count(int32_t);
 int ssx3_grid_deform_geometry_open(struct ssx3_grid_deform_geometry *,
  const struct ssx3_grid_object_quad *,int32_t count);
 /* 1E17D0 transfers the actual strip midpoint into each owned segment and

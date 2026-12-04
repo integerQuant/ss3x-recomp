@@ -1,7 +1,7 @@
 #ifndef SSX3_NATIVE_GAME_VIEW_ALGORITHM_H
 #define SSX3_NATIVE_GAME_VIEW_ALGORITHM_H
 #include <stdint.h>
-struct ssx3_game_view_script_object;
+struct ssx3_game_view_script_object;struct ssx3_course_trigger_event;
 struct ssx3_player;struct ssx3_game_view_process;struct ssx3_render_world;
 struct ssx3_game_view_algorithm;struct ssx3_game_view_algorithm_node;
 /*5C770's real node state: raw weight and blend step feed67130; the
@@ -19,6 +19,10 @@ struct ssx3_game_view_algorithm_list {
 };
 /*609E0/60A90/60D60 share the reconstructed base but retain their actual
  * selection and mutable class tuning. Other classes still refuse. */
+int ssx3_game_view_algorithm_authored_preflight(const struct ssx3_course_trigger_event *,int32_t);
+int ssx3_game_view_algorithm_create_authored(struct ssx3_player *,struct ssx3_game_view_process *,const struct ssx3_render_world *,const float [4],const float [4],const struct ssx3_course_trigger_event *,int32_t,struct ssx3_game_view_algorithm **);
+int ssx3_game_view_algorithm_selection_preflight(struct ssx3_player *,struct ssx3_game_view_process *,int32_t);
+int ssx3_game_view_algorithm_create_replay_selection(struct ssx3_player *,struct ssx3_game_view_process *,const struct ssx3_render_world *,const float [4],const float [4],int32_t,struct ssx3_game_view_algorithm **);
 int ssx3_game_view_algorithm_create_mode44(struct ssx3_player *,struct ssx3_game_view_process *,const struct ssx3_render_world *,const float [4],const float [4],struct ssx3_game_view_algorithm **);
 int ssx3_game_view_algorithm_create_mode42(struct ssx3_player *,struct ssx3_game_view_process *,const struct ssx3_render_world *,const float [4],const float [4],struct ssx3_game_view_algorithm **);
 int ssx3_game_view_algorithm_create_chase(struct ssx3_player *,struct ssx3_game_view_process *,
@@ -32,6 +36,8 @@ int ssx3_game_view_algorithm_create_script_class0(struct ssx3_game_view_script_o
 int ssx3_game_view_algorithm_create_script_class1(struct ssx3_game_view_script_object *,
  const struct ssx3_render_world *,struct ssx3_game_view_algorithm **);
 int ssx3_game_view_algorithm_create_script_class2(struct ssx3_game_view_script_object *,
+ const struct ssx3_render_world *,struct ssx3_game_view_algorithm **);
+int ssx3_game_view_algorithm_create_script_class3(struct ssx3_game_view_script_object *,
  const struct ssx3_render_world *,struct ssx3_game_view_algorithm **);
 int ssx3_game_view_script_algorithms_frame(struct ssx3_game_view_algorithm_list *,uint32_t tick);
 int ssx3_game_view_algorithms_remove_exact(struct ssx3_game_view_algorithm_list *,struct ssx3_game_view_algorithm *);

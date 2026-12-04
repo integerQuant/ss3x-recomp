@@ -2,6 +2,7 @@
 #define SSX3_NATIVE_WORLD_AUDIO_TRIGGERS_H
 struct ssx3_player_reset_services;
 #include "native_ui_file.h"
+#include "native_sound_cancel_outcome.h"
 #include "native_sound_context.h"
 #include "native_audio_event.h"
 #include <stddef.h>
@@ -35,11 +36,13 @@ struct ssx3_world_audio_instance {
  struct ssx3_grid_property_caches *property_source;
  int32_t property_id,property_listener,property_shape_index;float property_strength;uint8_t property_mode,property_refreshed;
  struct ssx3_sound_bank_monitor *monitor;
- unsigned launch_phase,context_pushed;int launch_error;int32_t launch_volume;
+ unsigned launch_phase,context_pushed;int32_t context_frame,group_context_frame;int launch_error;int32_t launch_volume;
  struct ssx3_audio_event_retained launch_retained;
  unsigned group_launch_phase,group_context_pushed,group_retiring;int group_launch_error;
  /* Native continuation for the real 11D750 stop; retained after active clears. */
  unsigned retirement_phase;int retirement_error;
+ unsigned launch_aborting,group_aborting;
+ struct ssx3_sound_cancel_outcome launch_cancel,group_cancel,retire_cancel;
 };
 struct ssx3_world_audio_triggers {
  struct ssx3_sound_attachment_owner attachment_owner;
@@ -62,6 +65,9 @@ struct ssx3_world_audio_process {
  struct ssx3_native_sound_process *sound_borrower;
  atomic_uint operation_active;
  int retirement_error;
+ unsigned retirement_active,retirement_cursor;
+ struct ssx3_world_audio_triggers *retirement_owner;
+ struct ssx3_sound_cancel_outcome retire_out;
  unsigned tick_active,tick_cursor;
 };
 int ssx3_world_audio_triggers_open(struct ssx3_world_audio_process *process,

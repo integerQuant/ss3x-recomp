@@ -12,7 +12,7 @@ struct ssx3_wscript_process;
  * A failed native reset is terminal until real destruction; it must not replay
  * preceding geometry, random selection, authored Sound events or WScript work. */
 struct ssx3_player_reset_state {
- int failure;unsigned running;
+ int failure,cleanup_error;unsigned running,aborting;
  int32_t value_150;float value_154,value_158;int32_t value_15c; /* 169B0 actual Player+15C. */
  uint8_t flag_168;uint32_t value_16c;int32_t value_170;
  float value_36c;uint32_t value_390,value_394;
@@ -53,4 +53,7 @@ int ssx3_player_enter_script_physics(struct ssx3_player *,const struct ssx3_play
 /*20CE0: actual Rider/velocity, effects, optional selected-camera reset and
  * WScript notification. The enclosing reset/recovery owns error continuation. */
 int ssx3_player_resume_course(struct ssx3_player *,const struct ssx3_player_reset_services *,int reset_camera);
+struct ssx3_sound_cancel_outcome;
+int ssx3_player_reset_abort_continue(struct ssx3_player *,struct ssx3_sound_cancel_outcome *);
+int ssx3_player_reset_attempt_continue(struct ssx3_player *,const struct ssx3_player_reset_services *,struct ssx3_sound_cancel_outcome *);
 #endif

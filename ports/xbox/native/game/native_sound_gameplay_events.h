@@ -1,13 +1,16 @@
 #ifndef SSX3_NATIVE_SOUND_GAMEPLAY_EVENTS_H
 #define SSX3_NATIVE_SOUND_GAMEPLAY_EVENTS_H
 #include <stdint.h>
+#include "native_sound_cancel_outcome.h"
 #include "native_sound_countdown_music.h"
 struct ssx3_native_sound_context;struct ssx3_sound_clock_entry;
 struct ssx3_player_manager;
 struct ssx3_native_gameplay_state;
 struct ssx3_sound_gameplay_events {
- struct ssx3_player_manager *manager;
+ struct ssx3_player_manager *manager;const void *event_owner;
  struct ssx3_sound_song_choice choice;
+ unsigned abort_stage,cancel_stage;
+ struct ssx3_sound_cancel_outcome abort_out,cancel_out,speech_retire_out;
  unsigned stage,kind,callback_active,startup_phase,prepare_stage,prepare_loan,callback3_phase,callback3_retire_phase,callback3_group_reserved;
  struct ssx3_sound_clock_entry *callback3_entry;uint32_t callback3_language;
  int error,callback_error,prepare_error;uint8_t speech_error,music_first,guard_53f0;
@@ -36,4 +39,10 @@ int ssx3_sound_gameplay_events_abort(struct ssx3_native_sound_context *,int *);
 int ssx3_sound_gameplay_events_cancel(struct ssx3_native_sound_context *,int *);
 int ssx3_sound_gameplay_transition_clock_cancel(struct ssx3_native_sound_context *,int *);
 int ssx3_sound_gameplay_transition_announcement(struct ssx3_native_sound_context *,int32_t,int *);
+int ssx3_sound_gameplay_events_abort_continue(struct ssx3_native_sound_context *,struct ssx3_sound_cancel_outcome *);
+int ssx3_sound_gameplay_events_cancel_continue(struct ssx3_native_sound_context *,struct ssx3_sound_cancel_outcome *);
+int ssx3_sound_gameplay_prepare_course_abort_continue(struct ssx3_native_sound_context *,struct ssx3_sound_cancel_outcome *);
+int ssx3_sound_gameplay_event_continue(struct ssx3_native_sound_context *,int32_t,struct ssx3_sound_cancel_outcome *);
+int ssx3_sound_gameplay_event_owned_continue(struct ssx3_native_sound_context *,const void *,int32_t,int *,struct ssx3_sound_cancel_outcome *);
+int ssx3_sound_gameplay_events_abort_owned_continue(struct ssx3_native_sound_context *,const void *,struct ssx3_sound_cancel_outcome *);
 #endif

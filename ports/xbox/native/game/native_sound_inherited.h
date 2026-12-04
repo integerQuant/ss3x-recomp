@@ -7,6 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 struct ssx3_sound_streams;struct ssx3_sound_stream;struct ssx3_native_sound_context;
+struct ssx3_sound_cancel_outcome;
 struct ssx3_world_crowd_config;struct ssx3_world_crowd_cue;
 struct ssx3_sound_midi_recipe {struct ssx3_world_crowd_config *source;const struct ssx3_world_crowd_cue *cue;int16_t bank,drum_bank;};
 /* The real mode-two producer binds its retained native owner and ordinary C
@@ -23,7 +24,7 @@ struct ssx3_sound_group_monitor_ops {
  int (*retain)(void *);void (*release)(void *);
 };
 struct ssx3_sound_group_monitor_binding {const struct ssx3_sound_group_monitor_ops *ops;void *receiver;struct ssx3_sound_midi_recipe recipe;};
-struct ssx3_sound_monitor_outcome {int matched,changed,backend_completed;int32_t game_result;int native_error;};
+struct ssx3_sound_monitor_outcome {int matched,changed,backend_completed;int32_t game_result;int native_error,consumed_error;};
 /* FEDA0 owns these 64 bank-monitor instances. Only the fields initialized by
  * FE870 are admitted until their live playback methods are reconstructed. */
 struct ssx3_sound_bank_monitor {
@@ -33,7 +34,7 @@ struct ssx3_sound_bank_monitor {
  float previous_distance;
  uint32_t center_scale;
  int32_t handle,floor_value,last_volume,bank_slot,instrument;
- int retirement_error;
+ int retirement_error,reset_error;
  int32_t pending_volume;
  uint8_t pending_volume_valid;
  int32_t pending_pan,pending_secondary,pending_factor;
@@ -56,6 +57,18 @@ struct ssx3_sound_bank_monitor {
  char sample_name[64];int32_t sample_offset;
 };
 struct ssx3_sound_inherited;
+struct ssx3_sound_callback_reset {
+ struct ssx3_sound_inherited *owner;
+ ssx3_sound_monitor_method invoke;
+ unsigned cursor,active,running;
+ int first_error,matched,changed;
+};
+struct ssx3_sound_bank_stop {
+ struct ssx3_sound_inherited *owner;
+ int32_t bank;
+ unsigned cursor,active,running;
+ int first_error;
+};
 struct ssx3_sound_inherited_publication {
  struct ssx3_sound_loader *loader;
  struct ssx3_sound_clock_publication clock;
@@ -63,6 +76,7 @@ struct ssx3_sound_inherited_publication {
 };
 struct ssx3_sound_inherited {
  struct ssx3_native_sound_context *owner;
+ unsigned close_active,close_running,close_stage,close_monitor,monitor_scan_borrowers;size_t close_effect;int close_error,close_operation_error;
  struct ssx3_sound_loader loader;
  struct ssx3_sound_context context;
  struct ssx3_sound_clock clock;
@@ -71,7 +85,7 @@ struct ssx3_sound_inherited {
  struct ssx3_sound_inherited_publication *publication;
  unsigned loader_published,context_started,clock_published,effects_published;
  uint32_t monitor_depth;
- unsigned pause_scan,pause_step,pause_direction,pause_active,monitors_paused,pause_cancel_step;int pause_error,pause_cancel_error;
+ unsigned pause_scan,pause_step,pause_direction,pause_active,monitors_paused,pause_cancel_step,pause_cancel_cell_step,pause_cancel_running;int pause_error,pause_cancel_error,pause_cancel_operation_error;
  uint8_t monitor_flags[2];
  uint8_t monitor_update_active,monitor_update_executing,monitor_callback_done;
  uint8_t monitor_update_aborted;
@@ -89,6 +103,7 @@ struct ssx3_sound_inherited {
  * retained on errors. The enclosing high-level allocation is source-zeroed. */
 int ssx3_sound_inherited_construct(struct ssx3_sound_inherited *,struct ssx3_sound_inherited_publication *,struct ssx3_script_sound_registry *,struct ssx3_audio_voice_pool *,struct ssx3_audio_bank_notifications *,size_t effect_count);
 int ssx3_sound_inherited_close(struct ssx3_sound_inherited *);
+int ssx3_sound_inherited_close_continue(struct ssx3_sound_inherited *,struct ssx3_sound_cancel_outcome *);
 /* FF260/FF2D0/FE3F0: physical cell lookup precedes the native target
  * operation. Outcome preserves real committed flag/backend mutation on error. */
 int ssx3_sound_inherited_fade_monitor(struct ssx3_sound_inherited *,int32_t mode,int32_t handle,
@@ -100,8 +115,10 @@ int ssx3_sound_inherited_stop_monitor(struct ssx3_sound_inherited *,int32_t mode
 /*FF1C0 matches the converted member method, across its real native receivers.
  * backend_completed means the whole scan consumed its matched monitors even
  * if a subsequent native unlock reported an error. */
-int ssx3_sound_inherited_reset_callback(struct ssx3_sound_inherited *,
- ssx3_sound_monitor_method,struct ssx3_sound_monitor_outcome *);
+int ssx3_sound_inherited_reset_callback_continue(struct ssx3_sound_inherited *,
+ ssx3_sound_monitor_method,struct ssx3_sound_callback_reset *,struct ssx3_sound_monitor_outcome *);
+int ssx3_sound_inherited_handoff_callback_error(struct ssx3_sound_inherited *,struct ssx3_sound_callback_reset *,int *);
+int ssx3_sound_inherited_handoff_stop_error(struct ssx3_sound_inherited *,int32_t,int32_t,int *);
 /*FE0A0/FE130 operate on a monitor borrowed from this actual Source owner. */
 int ssx3_sound_monitor_set_pan(struct ssx3_sound_inherited *,struct ssx3_sound_bank_monitor *,int32_t,int32_t);
 int ssx3_sound_monitor_set_factor(struct ssx3_sound_inherited *,struct ssx3_sound_bank_monitor *,int32_t);
@@ -121,9 +138,10 @@ int ssx3_sound_monitor_open_effect(struct ssx3_sound_inherited *,int32_t,int32_t
 int ssx3_sound_monitor_update_range(struct ssx3_sound_inherited *,struct ssx3_sound_bank_monitor *,float distance,int *in_range);
 int ssx3_sound_inherited_update_monitors(struct ssx3_sound_inherited *,float);
 /* FF320: source-order scan of every live monitor using this bank. */
-int ssx3_sound_inherited_stop_bank(struct ssx3_sound_inherited *,int32_t,unsigned *);
+int ssx3_sound_inherited_stop_bank_continue(struct ssx3_sound_inherited *,int32_t,struct ssx3_sound_bank_stop *,int *);
 int ssx3_sound_inherited_fade_bank(struct ssx3_sound_inherited *,int32_t,float,unsigned *);
 int ssx3_sound_inherited_stop_effect_monitor(struct ssx3_sound_inherited *,int32_t);
 int ssx3_sound_inherited_pause_scan(struct ssx3_sound_inherited *,int,int *);
 int ssx3_sound_inherited_pause_cancel(struct ssx3_sound_inherited *,int *);
+int ssx3_sound_inherited_pause_cancel_continue(struct ssx3_sound_inherited *,struct ssx3_sound_cancel_outcome *);
 #endif

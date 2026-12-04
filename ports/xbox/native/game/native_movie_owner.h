@@ -22,7 +22,7 @@ struct ssx3_native_movie {
  struct ssx3_native_movie_clock clock;
  uint32_t offset_ms,saved_frame_counter;
  unsigned phase,closing,separate,audio_enabled,first_pinned,first_returned;
- unsigned frame_pending,video_ended,complete,paused,renderer_drained,defer_image_start;
+ unsigned frame_pending,video_ended,complete,paused,renderer_drained,defer_image_start,close_running,stream_pending_io;
  uint8_t counted_active; /* 1704D1 has published this image */
  int failure,cleanup_error;
 };
@@ -59,4 +59,5 @@ int ssx3_native_movie_draw(struct ssx3_native_movie *,
 /* True means the allocation was consumed; native_error can still report a
  * terminal error from a retired child. False retains the live owner. */
 int ssx3_native_movie_close(struct ssx3_native_movie **out,int *native_error);
+int ssx3_native_movie_close_continue(struct ssx3_native_movie **,struct ssx3_native_strm_retirement *);
 #endif

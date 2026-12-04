@@ -7,6 +7,7 @@
 #include "native_game_start_services.h"
 #include "native_world_audio_triggers.h"
 #include "native_scene_light_palette_file.h"
+#include "native_save_signing.h"
 #include <stddef.h>
 #include <stdint.h>
 struct ssx3_native_game_process_context;
@@ -40,6 +41,7 @@ struct ssx3_native_outer_inputs {
  int save_dir_fd;
  /* NULL/0 is an unavailable signing capability, not a zero key. */
  const uint8_t *save_signature_key;size_t save_signature_key_bytes;
+ const uint8_t *save_platform_key;size_t save_platform_key_bytes;
  const int32_t *priority;
  struct ssx3_game_configuration *configuration;
  struct ssx3_game_services_data *services_data;
@@ -58,6 +60,9 @@ struct ssx3_native_outer_inputs {
 };
 struct ssx3_native_outer_process {
  struct ssx3_native_outer_inputs in;
+ struct ssx3_native_save_signing_key signing;
+ const uint8_t *previous_save_key;size_t previous_save_key_bytes;
+ unsigned signing_published;
  struct ssx3_animation_runtime animation;
  struct ssx3_native_sound_process sound;
  struct ssx3_world_audio_process world_audio;
@@ -72,8 +77,8 @@ struct ssx3_native_outer_process {
  struct ssx3_native_game_state *prestart;
  struct ssx3_map_texture_catalog map_catalog;
  int system_allocation_error;
- unsigned attempted,complete,context_bound,context_published,renderer_retirement_step,close_step,closed;
- int retirement_error;
+ unsigned attempted,complete,context_bound,context_published,renderer_retirement_step,close_step,closed,music_retired;
+ int retirement_error,retirement_operation_error;
 };
 /* Fresh zero-initialized storage, once per actual outer-process lifetime.
  * Reuse requires final base/native-owner disposal before reinitialization;

@@ -25,16 +25,16 @@ int ssx3_native_grid_actor_construct(struct ssx3_native_grid_actor *a,
 }
 int ssx3_native_grid_actor_bind_stream_clock(struct ssx3_native_grid_actor *a,struct ssx3_native_game_process_context *process)
 {
- if(!a||!a->process||a->world.world||a->stream_pacing.process)return EINVAL;
+ if(!a||!a->process||a->close_stage||a->world.world||a->stream_pacing.process)return EINVAL;
  return ssx3_grid_stream_pacing_open(&a->stream_pacing,process);
 }
 int ssx3_native_grid_actor_bind_parent(struct ssx3_native_grid_actor *a,
  struct ssx3_scene_spatial_owner *spatial,struct ssx3_grid_collision_cache *cache)
 {
- if(!a||!a->process||!spatial||!cache||a->parent_spatial||a->collision_cache||a->world.world)return EINVAL;
+ if(!a||!a->process||a->close_stage||!spatial||!cache||a->parent_spatial||a->collision_cache||a->world.world)return EINVAL;
  a->parent_spatial=spatial;a->collision_cache=cache;return 0;
 }
-int ssx3_native_grid_actor_load(struct ssx3_native_grid_actor *a,const char *name,
+static int load_actor(struct ssx3_native_grid_actor *a,const char *name,
  int32_t expiration_ticks,struct ssx3_scene_setting_actor *settings,
  const struct ssx3_grid_invalidation *invalidation,struct ssx3_grid_backend_context *backend)
 {
@@ -65,55 +65,84 @@ int ssx3_native_grid_actor_load(struct ssx3_native_grid_actor *a,const char *nam
  e=ssx3_grid_sections_open(&a->sections,&a->scheduler);if(e)return e;
  return ssx3_grid_sections_bind_invalidation(&a->sections,invalidation);
 }
+int ssx3_native_grid_actor_load(struct ssx3_native_grid_actor *a,const char *name,int32_t expiration_ticks,
+ struct ssx3_scene_setting_actor *settings,const struct ssx3_grid_invalidation *invalidation,struct ssx3_grid_backend_context *backend)
+{
+ if(!a)return EINVAL;if(a->close_stage)return EBUSY;if(a->load_error)return a->load_error;
+ int error=load_actor(a,name,expiration_ticks,settings,invalidation,backend);
+ if(error&&(a->descriptor_path||a->descriptor_file.file||a->descriptor.sections||a->world.world||a->capacity.opened)&&!a->load_error)a->load_error=error;
+ return error;
+}
 int ssx3_native_grid_actor_tick(struct ssx3_native_grid_actor *a,int32_t tick,int32_t elapsed)
 {
  if(!a||!a->sections.scheduler)return EINVAL;
  return ssx3_grid_actor_tick(&a->sections,tick,elapsed);
 }
-static int unload_actor(struct ssx3_native_grid_actor *a,int keep_stream)
+static void actor_result(struct ssx3_native_grid_actor *a,const struct ssx3_grid_retirement_outcome *child)
 {
- if(!a)return EINVAL;a->last_consumed_error=0;
- if(a->world.world){
-  int retired_error=0;
-  int consumed=keep_stream?ssx3_grid_world_unload(&a->world,&a->construction_stream,
-    &a->construction_scratch,&retired_error):ssx3_grid_world_close(&a->world,&retired_error);
-  if(!consumed){
-   struct ssx3_grid_world *w=&a->world;struct ssx3_world_resource_uses *u=w->cleanup_uses?w->cleanup_uses:(w->close_group<w->group_count?&w->groups[w->close_group]:NULL);
-   const struct ssx3_world_resource_use *last=u?ssx3_world_uses_last(u):NULL;
-   static size_t prior_group=SIZE_MAX,prior_category=SIZE_MAX;static int prior_kind=-2,prior_index=-2;
-   int kind=last?last->kind:-1,index=last?last->index:-1;
-   if(prior_group!=w->close_group||prior_category!=w->close_category||prior_kind!=kind||prior_index!=index){
-    prior_group=w->close_group;prior_category=w->close_category;prior_kind=kind;prior_index=index;
-    fprintf(stderr,"GRID_WORLD_CLOSE_FAILURE error=%d group=%zu/%zu category=%zu/%zu resource_kind=%d resource_index=%d collection=%d cleanup=%d stream_request=%d stream_group=%zu source_error=%d danger=%u\n",retired_error?retired_error:EAGAIN,w->close_group,w->group_count,w->close_category,w->category_count,kind,index,last?last->collection:-1,w->cleanup_uses!=NULL,w->stream_request!=NULL,w->stream_group,w->source_error,w->danger_frame_borrowers);
-   }return retired_error?retired_error:EAGAIN;}
-  if(retired_error&&!a->close_error)a->close_error=retired_error;
+ if(child->operation_error&&!a->operation_error)a->operation_error=child->operation_error;
+ if(child->cleanup_error&&!a->close_error)a->close_error=child->cleanup_error;
+}
+static int unload_actor(struct ssx3_native_grid_actor *a,int keep_stream,struct ssx3_grid_retirement_outcome *out)
+{
+ if(a->load_error&&!a->operation_error)a->operation_error=a->load_error;
+ if(a->world.world){struct ssx3_grid_retirement_outcome child={0};
+  int error=keep_stream?ssx3_grid_world_unload_continue(&a->world,&a->construction_stream,&a->construction_scratch,&child):ssx3_grid_world_close_continue(&a->world,&child);
+  actor_result(a,&child);if(!child.completed)return error?error:EBUSY;
  }
- if(a->sections.scheduler){int e=ssx3_grid_sections_close(&a->sections);if(e)return e;}
- if(a->scheduler.world){int e=ssx3_grid_scheduler_close(&a->scheduler);if(e)return e;}
- for(unsigned i=0;i<255;i++){int e=ssx3_grid_capacity_close_section(&a->capacity,i);if(e)return e;}
- {int e=ssx3_grid_capacity_close(&a->capacity);if(e)return e;}
- if(a->descriptor_file.bytes||a->descriptor_file.file)
-  if(!ssx3_ui_file_close(&a->descriptor_file,a->files,a->file_priority))return EIO;
+ if(a->sections.scheduler){int error=ssx3_grid_sections_close(&a->sections);if(error)return error;}
+ if(a->scheduler.world){int error=ssx3_grid_scheduler_close(&a->scheduler);if(error)return error;}
+ for(unsigned i=0;i<255;i++){int error=ssx3_grid_capacity_close_section(&a->capacity,i);if(error)return error;}
+ {int error=ssx3_grid_capacity_close(&a->capacity);if(error)return error;}
+ if(a->descriptor_file.cleanup_error&&!a->close_error)a->close_error=a->descriptor_file.cleanup_error;
+ if(a->descriptor_file.bytes||a->descriptor_file.file){int closed=ssx3_ui_file_close(&a->descriptor_file,a->files,a->file_priority);
+  if(a->descriptor_file.cleanup_error&&!a->close_error)a->close_error=a->descriptor_file.cleanup_error;
+  if(!closed)return a->descriptor_file.result.native_error?a->descriptor_file.result.native_error:EBUSY;
+ }
+ memset(&a->descriptor_file,0,sizeof a->descriptor_file);
  free(a->descriptor_path);a->descriptor_path=NULL;free(a->stream_path);a->stream_path=NULL;
  ssx3_grid_descriptor_close(&a->descriptor);a->backend=NULL;
- if(a->close_error){int e=a->close_error;a->close_error=0;a->last_consumed_error=e;return e;}
- return 0;
+ out->operation_error=a->operation_error;out->cleanup_error=a->close_error;out->completed=1;
+ a->load_error=a->operation_error=a->close_error=0;a->last_consumed_error=out->cleanup_error;return out->cleanup_error;
+}
+int ssx3_native_grid_actor_unload_continue(struct ssx3_native_grid_actor *a,struct ssx3_grid_retirement_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_grid_retirement_outcome){0};if(!a)return EINVAL;
+ out->operation_error=a->operation_error?a->operation_error:a->load_error;out->cleanup_error=a->close_error;if(a->close_stage)return EBUSY;
+ int error=unload_actor(a,1,out);
+ if(!out->completed){out->operation_error=a->operation_error;out->cleanup_error=a->close_error;}return error;
 }
 int ssx3_native_grid_actor_unload(struct ssx3_native_grid_actor *a)
-{return unload_actor(a,1);}
-int ssx3_native_grid_actor_close(struct ssx3_native_grid_actor *a)
 {
- if(!a)return EINVAL;
+ struct ssx3_grid_retirement_outcome out={0};int error=ssx3_native_grid_actor_unload_continue(a,&out);
+ return out.operation_error?out.operation_error:error;
+}
+int ssx3_native_grid_actor_close_continue(struct ssx3_native_grid_actor *a,struct ssx3_grid_retirement_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_grid_retirement_outcome){0};if(!a)return EINVAL;
+ out->operation_error=a->operation_error?a->operation_error:a->load_error;out->cleanup_error=a->close_error;
+ if(!a->process){out->completed=1;return out->cleanup_error;}
  if(!a->parent_spatial&&a->world.spatial.query_owners)return EBUSY;
- int e=unload_actor(a,0);if(e)return e;
- if(a->construction_stream){
-  struct ssx3_native_file_result result={0};
-  e=ssx3_native_strm_close(&a->construction_stream,&result);
-  if(e&&a->construction_stream)return e;
+ int error=0;
+ if(!a->close_stage){struct ssx3_grid_retirement_outcome child={0};error=unload_actor(a,0,&child);actor_result(a,&child);
+  if(!child.completed)goto pending;a->close_stage=1;
+ }
+ if(a->construction_stream){struct ssx3_native_file_result result={0};struct ssx3_native_strm_retirement child={0};
+  error=ssx3_native_strm_close_continue(&a->construction_stream,&result,&child);
+  if(child.operation_error&&!a->operation_error)a->operation_error=child.operation_error;
+  if(child.cleanup_error&&!a->close_error)a->close_error=child.cleanup_error;
+  if(!child.completed){if(child.pending_io){bool joined=false;int e=ssx3_native_strm_join_cleanup(a->construction_stream,&joined);if(e)error=e;}goto pending;}
  }
  free(a->construction_scratch);a->construction_scratch=NULL;
- if(a->stream_pacing.process){int pacing_error=ssx3_grid_stream_pacing_close(&a->stream_pacing);if(pacing_error)return pacing_error;}
- memset(a,0,sizeof *a);return e;
+ if(a->stream_pacing.process){error=ssx3_grid_stream_pacing_close(&a->stream_pacing);if(error)goto pending;}
+ out->operation_error=a->operation_error;out->cleanup_error=a->close_error;out->completed=1;
+ memset(a,0,sizeof *a);return out->cleanup_error;
+pending:out->operation_error=a->operation_error;out->cleanup_error=a->close_error;return error?error:EBUSY;
+}
+int ssx3_native_grid_actor_close(struct ssx3_native_grid_actor *a)
+{
+ struct ssx3_grid_retirement_outcome out={0};int error=ssx3_native_grid_actor_close_continue(a,&out);
+ return out.operation_error?out.operation_error:error;
 }
 
 /* The Source traversal visits each loaded section in descriptor order and each

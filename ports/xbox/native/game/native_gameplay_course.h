@@ -18,6 +18,8 @@ struct ssx3_gameplay_course_owner {
 };
 int ssx3_native_gameplay_current_course(struct ssx3_native_gameplay_state *,int32_t *course);
 int ssx3_native_gameplay_return_from_challenge(struct ssx3_native_gameplay_state *,int32_t);
+struct ssx3_sound_cancel_outcome;
+int ssx3_native_gameplay_return_from_challenge_abort_continue(struct ssx3_native_gameplay_state *,struct ssx3_sound_cancel_outcome *);
 int ssx3_native_gameplay_return_from_challenge_abort(struct ssx3_native_gameplay_state *);
 int ssx3_native_gameplay_open_course(struct ssx3_native_gameplay_state *);
 int ssx3_native_gameplay_close_course(struct ssx3_native_gameplay_state *);
@@ -47,7 +49,7 @@ struct ssx3_gameplay_cc370 {
  struct ssx3_gameplay_cached_object **const *players;size_t player_count;
  struct ssx3_player_track_identifiers ids;
  char name[64],path[72];int32_t course,frequency;
- int error;unsigned stage,closing,markers_borrowed,sound_borrowed;
+ int error,cleanup_error;unsigned stage,closing,markers_borrowed,sound_borrowed;
  struct ssx3_gameplay_cc990_roster *roster;
 };
 /* World, Sound, Script, player-cache slots and the designated file actor
@@ -56,6 +58,8 @@ int ssx3_gameplay_cc370_begin(struct ssx3_gameplay_cc370 *,struct ssx3_native_ga
  struct ssx3_native_sound_process *,struct ssx3_native_script_runtime *,
  struct ssx3_gameplay_cached_object **const *,size_t);
 int ssx3_gameplay_cc370_step(struct ssx3_gameplay_cc370 *,int *ready);
+struct ssx3_grid_retirement_outcome;
+int ssx3_gameplay_cc370_close_continue(struct ssx3_gameplay_cc370 *,struct ssx3_grid_retirement_outcome *);
 int ssx3_gameplay_cc370_close(struct ssx3_gameplay_cc370 *);
 /* CC990 prefix: the process Source owner admits the fresh lifetime, then
  * the bound execution task runs construction. Source retires after its real
@@ -78,7 +82,7 @@ struct ssx3_gameplay_cc990_prefix {
  /* Actual process .data borrows, installed by production admission and
   * read by 1A3F30 after XDB load. Component callers keep their input copy. */
  const uint32_t *live_pool_counts,*live_pool_sizes;
- unsigned stage,close_stage,early_stage,closing,world_owned,palette_owned,registry_merging,bucket_retirement_stage;
+ unsigned stage,close_stage,early_stage,closing,world_owned,palette_owned,registry_merging,bucket_retirement_stage,surface_retire_cursor,borrowers_retired;
  int error,cleanup_error;
 };
 int ssx3_gameplay_cc990_prefix_begin(struct ssx3_gameplay_cc990_prefix *,
@@ -95,11 +99,8 @@ int ssx3_gameplay_prefix_is_worker(const struct ssx3_native_gameplay_state *);
 int ssx3_gameplay_cc990_prefix_step(struct ssx3_gameplay_cc990_prefix *,int *ready);
 /* After the real loader/active-frame workers join, source-order retirement.
  * Completed operations remain committed; EBUSY/EAGAIN retain the cursor. */
+int ssx3_gameplay_cc990_prefix_close_continue(struct ssx3_gameplay_cc990_prefix *,struct ssx3_grid_retirement_outcome *);
 int ssx3_gameplay_cc990_prefix_close(struct ssx3_gameplay_cc990_prefix *);
-/* CCC84..CCD81 normal branch, on a completed CC370 World. The operation
- * retains its real parents across asynchronous Human loading and cancellation.
- * World destruction occurs between retire_children and retire_effects, matching
- * CC7EE/CC7FB and CC839. No enclosing CC990 phase or Source worker is claimed. */
 struct ssx3_player_lifecycle_inputs;struct ssx3_native_game_action_owner;
 struct ssx3_animation_runtime;
 struct ssx3_gameplay_cc990_roster {
@@ -115,6 +116,8 @@ struct ssx3_gameplay_cc990_roster {
  struct ssx3_effect_assets_outcome effects;
  int error,cleanup_error;unsigned stage,closing,effects_owned,children_retired,initial_phase_started;
  uint8_t playback; /* Actual CCD7D stack-byte capture; not338D38 Replay mode. */
+ const void *playback_bytes;size_t playback_size;
+ int32_t playback_humans,playback_participants[2];unsigned playback_stream_held;
 };
 int ssx3_gameplay_cc990_roster_begin(struct ssx3_gameplay_cc990_roster *,
  struct ssx3_gameplay_cc370 *,const struct ssx3_player_reset_services *,
@@ -151,5 +154,8 @@ int ssx3_gameplay_post_menu_initial_phase(struct ssx3_gameplay_post_menu *,int *
  * to retire Sound and Script course resources. The owner remains linked between these calls. */
 /* CC68F UI/phase component; Source continues with early World children. */
 int ssx3_gameplay_post_menu_retire_ui(struct ssx3_gameplay_post_menu *);
+int ssx3_gameplay_post_menu_retire_continue(struct ssx3_gameplay_post_menu *,struct ssx3_grid_retirement_outcome *);
 int ssx3_gameplay_post_menu_retire(struct ssx3_gameplay_post_menu *);
+struct ssx3_sound_cancel_outcome;
+int ssx3_native_gameplay_preload_transition_course_abort_continue(struct ssx3_native_gameplay_state *,struct ssx3_sound_cancel_outcome *);
 #endif

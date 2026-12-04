@@ -4,6 +4,7 @@
 #include "native_renderer_numeric.h"
 #include "native_audio_voice_pool.h"
 #include "native_audio_event.h"
+#include "native_audio_voice_pool_actor.h"
 #include "native_game_random.h"
 #include "native_process_callbacks.h"
 #include <errno.h>
@@ -97,11 +98,13 @@ int ssx3_world_audio_group_add(struct ssx3_world_audio_group_owner *owner,unsign
 {
  if(!owner||!owner->sound||!owner->sound->process||!owner->groups||listener>=owner->count||!handle)return EINVAL;
  int actor=source_actor(owner->sound);if(actor)return actor;
+ if(owner->closing)return EBUSY;
  *handle=-1;struct ssx3_native_sound_context *sound=owner->sound;
  if(sound->inherited.context.depth<0||sound->inherited.context.depth>=4)return EINVAL;
  struct ssx3_world_audio_group *g=&owner->groups[listener];
  if(owner->active_kind&&(owner->active_kind!=1||owner->active_listener!=(int32_t)listener))return EBUSY;
  if(g->retire_phase||g->bend_pending||g->midi_phase||g->stop_pending)return EBUSY;
+ if(g->add_aborting)return EBUSY;
  if(g->add_error)return g->add_error;
  if(!g->add_phase){
   if(g->count>=15)return 0;
@@ -130,7 +133,7 @@ int ssx3_world_audio_group_add(struct ssx3_world_audio_group_owner *owner,unsign
  struct ssx3_sound_context *context=&sound->inherited.context;
  if(g->add_phase==1){
   int error=ssx3_sound_context_push(context);if(error)return error;g->context_pushed=1;
-  int frame=context->depth;context->attachment[frame]=&c->position;
+  int frame=context->depth;g->context_frame=frame;context->attachment[frame]=&c->position;
   g->launch_volume=g->restarting?g->restart_volume:volume;
   /* FF870 saves the original gain, then mutes this attached lower voice. */
   context->base_volume[frame]=0;context->current[frame].layer.volume=0;context->external_volume[frame]=1;
@@ -154,45 +157,66 @@ int ssx3_world_audio_group_add(struct ssx3_world_audio_group_owner *owner,unsign
   int error=ssx3_sound_monitor_open_effect(&sound->inherited,c->handle,slot,event,g->launch_volume,&c->monitor);
   if(error)return g->add_error=error;g->add_phase=4;
  }
- if(g->context_pushed){int error=ssx3_sound_context_pop(context);if(error)return g->add_error=error;g->context_pushed=0;}
+ if(g->context_pushed){if(context->depth!=g->context_frame)return EBUSY;int error=ssx3_sound_context_pop(context);if(error)return g->add_error=error;g->context_pushed=0;}
  *handle=(g->adding_member<<8)|(int32_t)listener;
  g->adding_member=g->adding_cluster=-1;g->add_phase=0;owner->active_kind=0;owner->active_listener=-1;return 0;
 }
-int ssx3_world_audio_group_abort_add(struct ssx3_world_audio_group_owner *owner,unsigned listener,int *consumed)
+static void group_child(struct ssx3_sound_cancel_outcome *parent,const struct ssx3_sound_cancel_outcome *child)
 {
- if(!consumed)return EINVAL;*consumed=0;
+ if(child->operation_error&&!parent->operation_error)parent->operation_error=child->operation_error;
+ if(child->cleanup_error&&!parent->cleanup_error)parent->cleanup_error=child->cleanup_error;
+}
+static void group_monitor_error(struct ssx3_sound_cancel_outcome *state,const struct ssx3_sound_monitor_outcome *child,int error)
+{
+ if(child->consumed_error&&!state->cleanup_error)state->cleanup_error=child->consumed_error;
+ if(child->backend_completed&&error&&!state->cleanup_error)state->cleanup_error=error;
+}
+int ssx3_world_audio_group_abort_add_continue(struct ssx3_world_audio_group_owner *owner,unsigned listener,
+ struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};
  if(!owner||!owner->sound||!owner->groups||listener>=owner->count)return EINVAL;
- int actor=source_actor(owner->sound);if(actor)return actor;
+ int error=source_actor(owner->sound);if(error)return error;
  struct ssx3_world_audio_group *g=&owner->groups[listener];
- if(!g->add_phase){*consumed=1;return 0;}
+ if(!g->add_phase){out->completed=1;return 0;}
  struct ssx3_native_sound_context *sound=owner->sound;
  struct ssx3_world_audio_group_cluster *c=&g->clusters[g->adding_cluster];
+ if(!g->add_aborting){
+  g->add_aborting=1;g->add_cancel.operation_error=g->add_error;
+  if(c->monitor&&c->monitor->mode==1&&c->monitor->handle==c->handle){error=ssx3_sound_inherited_handoff_stop_error(&sound->inherited,1,c->handle,&g->add_cancel.operation_error);if(error)goto pending;}
+ }
  if(g->add_phase<5){
   if(c->monitor&&c->monitor->mode==1&&c->monitor->handle==c->handle){
-   struct ssx3_sound_monitor_outcome outcome={0};
-   int error=ssx3_sound_inherited_stop_monitor(&sound->inherited,1,c->handle,0.0f,&outcome);
-   if(error&&!outcome.backend_completed)return error;
-   if(error&&!g->add_error)g->add_error=error;
+   struct ssx3_sound_monitor_outcome child={0};error=ssx3_sound_inherited_stop_monitor(&sound->inherited,1,c->handle,0.0f,&child);
+   group_monitor_error(&g->add_cancel,&child,error);if(!child.backend_completed)goto pending;
   }
   c->monitor=NULL;
   if(c->handle>=0){
-   struct ssx3_audio_voice_pool *pool=sound->process->device.tick.pool;if(!pool||!pool->actor)return EINVAL;
-   int error=ssx3_native_audio_actor_lock(pool->actor);if(error)return error;
-   struct ssx3_audio_voice_group *voice=ssx3_audio_voice_pool_lookup(pool,(uint32_t)c->handle);
+   struct ssx3_audio_voice_pool *pool=sound->process->device.tick.pool;if(!pool||!pool->actor){error=EINVAL;goto pending;}
+   error=ssx3_native_audio_actor_lock(pool->actor);if(error)goto pending;
+   struct ssx3_audio_voice_group *voice=pool_lookup_locked(pool,(uint32_t)c->handle);
    if(voice)error=ssx3_audio_voice_pool_release_locked(pool,voice);
    if(!error)c->handle=-1;
    int unlock=ssx3_native_audio_actor_unlock(pool->actor);
-   if(error)return error;if(unlock&&!g->add_error)g->add_error=unlock;
+   if(unlock&&!g->add_cancel.cleanup_error)g->add_cancel.cleanup_error=unlock;
+   if(error)goto pending;
   }
-  if(g->context_pushed){int error=ssx3_sound_context_pop(&sound->inherited.context);if(error)return error;g->context_pushed=0;}
+  if(g->context_pushed){if(sound->inherited.context.depth!=g->context_frame){error=EBUSY;goto pending;}error=ssx3_sound_context_pop(&sound->inherited.context);if(error)goto pending;g->context_pushed=0;}
   g->add_phase=5;
  }
- int32_t handle=(g->adding_member<<8)|(int32_t)listener;
- int error=ssx3_world_audio_group_remove(owner,handle,0.0f);
- if(error&&g->retire_phase)return error;
- if(error&&!g->add_error)g->add_error=error;
- error=g->add_error;g->add_error=0;g->add_phase=0;g->adding_member=g->adding_cluster=-1;
- owner->active_kind=0;owner->active_listener=-1;*consumed=1;return error;
+ {struct ssx3_sound_cancel_outcome child={0};
+  error=ssx3_world_audio_group_remove_continue(owner,(g->adding_member<<8)|(int32_t)listener,0.0f,&child);
+  group_child(&g->add_cancel,&child);if(!child.completed)goto pending;}
+ *out=g->add_cancel;out->completed=1;g->add_cancel=(struct ssx3_sound_cancel_outcome){0};
+ g->add_error=0;g->add_phase=g->add_aborting=0;g->adding_member=g->adding_cluster=-1;
+ owner->active_kind=0;owner->active_listener=-1;return out->cleanup_error;
+pending:
+ *out=g->add_cancel;return error?error:EBUSY;
+}
+int ssx3_world_audio_group_abort_add(struct ssx3_world_audio_group_owner *owner,unsigned listener,int *consumed)
+{
+ if(!consumed)return EINVAL;*consumed=0;struct ssx3_sound_cancel_outcome out={0};
+ int e=ssx3_world_audio_group_abort_add_continue(owner,listener,&out);*consumed=out.completed;return out.completed&&out.operation_error?out.operation_error:e;
 }
 /* 100580/100690 select a real loaded profile cue and 1024E0 starts the
  * corresponding MIDI owner. The caller chooses the source cue family. */
@@ -201,9 +225,10 @@ int ssx3_world_audio_group_play(struct ssx3_world_audio_group_owner *owner,unsig
  if(!owner||!owner->sound||!owner->sound->process||!owner->groups||listener>=owner->count||profile>=3||cue_kind>=3)return EINVAL;
  if(cue_kind==2)return ENOTSUP; /* 10149B needs the real 10FE20 player result. */
  int actor=source_actor(owner->sound);if(actor)return actor;
+ if(owner->closing)return EBUSY;
  struct ssx3_native_sound_context *sound=owner->sound;struct ssx3_world_audio_group *g=&owner->groups[listener];
  if(owner->active_kind&&(owner->active_kind!=2||owner->active_listener!=(int32_t)listener))return EBUSY;
- if(g->retire_phase||g->add_phase||g->bend_pending||g->stop_pending||g->midi_error)return g->midi_error?g->midi_error:EBUSY;
+ if(g->play_aborting||g->retire_phase||g->add_phase||g->bend_pending||g->stop_pending||g->midi_error)return g->midi_error?g->midi_error:EBUSY;
  if(g->midi_phase&&(g->profile!=(int32_t)profile||g->midi_kind!=cue_kind))return EBUSY;
  if(!g->midi_phase){
   if(ssx3_native_original_compare_f32(g->fade,0.25f)==SSX3_NUM_GREATER)g->fade=0.25f;
@@ -222,7 +247,7 @@ int ssx3_world_audio_group_play(struct ssx3_world_audio_group_owner *owner,unsig
   g->midi_phase=1;owner->active_kind=2;owner->active_listener=(int32_t)listener;
  }
  struct ssx3_sound_context *context=&sound->inherited.context;
- if(g->midi_phase==1){int error=ssx3_sound_context_push(context);if(error)return error;g->midi_context_pushed=1;
+ if(g->midi_phase==1){int error=ssx3_sound_context_push(context);if(error)return error;g->midi_context_pushed=1;g->midi_context_frame=context->depth;
   int frame=context->depth;context->attachment[frame]=&g->position;context->viewport[frame]=g->viewport;context->volume_control[frame]=g->volume_control;
   context->external_volume[frame]=1;g->midi_volume=g->volume;context->base_volume[frame]=g->midi_volume;
   int32_t volume=g->volume<0?0:g->volume>=127?127:g->volume;
@@ -248,52 +273,67 @@ int ssx3_world_audio_group_play(struct ssx3_world_audio_group_owner *owner,unsig
   error=ssx3_sound_monitor_open_group(&sound->inherited,g->midi_handle,&binding,g->midi_volume,&g->midi_monitor);
   if(error)return g->midi_error=error;g->midi_phase=4;
  }
- if(g->midi_context_pushed){int error=ssx3_sound_context_pop(context);if(error)return g->midi_error=error;g->midi_context_pushed=0;}
+ if(g->midi_context_pushed){if(context->depth!=g->midi_context_frame)return EBUSY;int error=ssx3_sound_context_pop(context);if(error)return g->midi_error=error;g->midi_context_pushed=0;}
  g->action=cue_kind==1?-1-(int32_t)profile:(int32_t)profile+1;g->midi_cue=NULL;g->midi_phase=0;owner->active_kind=0;owner->active_listener=-1;return 0;
+}
+int ssx3_world_audio_group_abort_play_continue(struct ssx3_world_audio_group_owner *owner,unsigned listener,
+ struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};
+ if(!owner||!owner->sound||!owner->groups||listener>=owner->count)return EINVAL;
+ int error=source_actor(owner->sound);if(error)return error;
+ struct ssx3_world_audio_group *g=&owner->groups[listener];struct ssx3_native_sound_context *sound=owner->sound;
+ if(!g->play_aborting){g->play_aborting=1;g->play_cancel.operation_error=g->midi_error;
+  if(g->midi_phase&&g->midi_monitor&&g->midi_monitor->mode==2&&g->midi_monitor->handle==g->midi_handle){error=ssx3_sound_inherited_handoff_stop_error(&sound->inherited,2,g->midi_handle,&g->play_cancel.operation_error);if(error)goto pending;}}
+ if(g->midi_phase){
+  if(g->midi_monitor&&g->midi_monitor->mode==2&&g->midi_monitor->handle==g->midi_handle){
+   struct ssx3_sound_monitor_outcome child={0};error=ssx3_sound_inherited_stop_monitor(&sound->inherited,2,g->midi_handle,0.0f,&child);
+   group_monitor_error(&g->play_cancel,&child,error);if(!child.backend_completed)goto pending;
+  }
+  g->midi_monitor=NULL;
+  if(g->midi_handle>=0){struct ssx3_sound_group_monitor_binding binding;
+   error=ssx3_sound_midi_monitor_binding(&sound->events.midi_tick,&binding);if(error)goto pending;
+   struct ssx3_audio_voice_pool *pool=sound->inherited.effects.voices;if(!pool||!pool->actor){error=ENODEV;goto pending;}
+   error=ssx3_native_audio_actor_lock(pool->actor);if(error)goto pending;int32_t ignored;
+   error=binding.ops->stop_locked(binding.receiver,g->midi_handle,&ignored);if(!error)g->midi_handle=-1;
+   int unlock=ssx3_native_audio_actor_unlock(pool->actor);if(unlock&&!g->play_cancel.cleanup_error)g->play_cancel.cleanup_error=unlock;
+   if(error)goto pending;
+  }
+  if(g->midi_context_pushed){if(sound->inherited.context.depth!=g->midi_context_frame){error=EBUSY;goto pending;}error=ssx3_sound_context_pop(&sound->inherited.context);if(error)goto pending;g->midi_context_pushed=0;}
+  g->midi_phase=0;g->midi_cue=NULL;owner->active_kind=0;owner->active_listener=-1;
+ }
+ *out=g->play_cancel;out->completed=1;g->play_cancel=(struct ssx3_sound_cancel_outcome){0};g->play_aborting=0;g->midi_error=0;return out->cleanup_error;
+pending:
+ *out=g->play_cancel;return error?error:EBUSY;
 }
 int ssx3_world_audio_group_abort_play(struct ssx3_world_audio_group_owner *owner,unsigned listener,int *consumed)
 {
- if(!consumed)return EINVAL;*consumed=0;
- if(!owner||!owner->sound||!owner->groups||listener>=owner->count)return EINVAL;
- int actor=source_actor(owner->sound);if(actor)return actor;
- struct ssx3_world_audio_group *g=&owner->groups[listener];struct ssx3_native_sound_context *sound=owner->sound;
- if(!g->midi_phase){int error=g->midi_error;g->midi_error=0;*consumed=1;return error;}
- if(g->midi_monitor&&g->midi_monitor->mode==2&&g->midi_monitor->handle==g->midi_handle){
-  struct ssx3_sound_monitor_outcome outcome={0};int error=ssx3_sound_inherited_stop_monitor(&sound->inherited,2,g->midi_handle,0.0f,&outcome);
-  if(error&&!outcome.backend_completed)return error;if(error&&!g->midi_error)g->midi_error=error;
- }
- g->midi_monitor=NULL;
- if(g->midi_handle>=0){struct ssx3_sound_group_monitor_binding binding;
-  int error=ssx3_sound_midi_monitor_binding(&sound->events.midi_tick,&binding);if(error)return error;
-  struct ssx3_audio_voice_pool *pool=sound->inherited.effects.voices;if(!pool||!pool->actor)return ENODEV;
-  error=ssx3_native_audio_actor_lock(pool->actor);if(error)return error;int32_t ignored;
-  error=binding.ops->stop_locked(binding.receiver,g->midi_handle,&ignored);if(!error)g->midi_handle=-1;
-  int unlock=ssx3_native_audio_actor_unlock(pool->actor);if(error)return error;if(unlock&&!g->midi_error)g->midi_error=unlock;
- }
- if(g->midi_context_pushed){int error=ssx3_sound_context_pop(&sound->inherited.context);if(error)return error;g->midi_context_pushed=0;}
- int error=g->midi_error;g->midi_error=0;g->midi_phase=0;g->midi_cue=NULL;
- owner->active_kind=0;owner->active_listener=-1;*consumed=1;return error;
+ if(!consumed)return EINVAL;*consumed=0;struct ssx3_sound_cancel_outcome out={0};
+ int e=ssx3_world_audio_group_abort_play_continue(owner,listener,&out);*consumed=out.completed;return out.completed&&out.operation_error?out.operation_error:e;
 }
-/* 1007A0 only stops the active anticipation player; other group states are
- * reset without manufacturing a MIDI operation. */
-int ssx3_world_audio_group_stop_action(struct ssx3_world_audio_group_owner *owner,unsigned listener)
+int ssx3_world_audio_group_stop_action_continue(struct ssx3_world_audio_group_owner *owner,unsigned listener,
+ struct ssx3_sound_cancel_outcome *out)
 {
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};
  if(!owner||!owner->sound||!owner->groups||listener>=owner->count)return EINVAL;
- int actor=source_actor(owner->sound);if(actor)return actor;
- struct ssx3_world_audio_group *g=&owner->groups[listener];if(owner->active_kind||g->retire_phase||g->bend_pending)return EBUSY;
- if(g->midi_error)return g->midi_error;
+ int error=source_actor(owner->sound);if(error)return error;
+ struct ssx3_world_audio_group *g=&owner->groups[listener];*out=g->stop_out;
+ if(owner->active_kind||g->retire_phase||g->bend_pending)return EBUSY;
+ if(g->midi_error){out->operation_error=g->midi_error;return g->midi_error;}
  if(g->state==2&&!g->stop_pending){
   if(ssx3_native_original_compare_f32(g->fade,0.25f)==SSX3_NUM_GREATER)g->fade=0.25f;
-  g->state=0;
-  if(g->midi_handle>=0)g->stop_pending=1;
+  g->state=0;if(g->midi_handle>=0)g->stop_pending=1;
  }
- if(g->stop_pending){struct ssx3_sound_monitor_outcome outcome={0};
-   int error=ssx3_sound_inherited_stop_monitor(&owner->sound->inherited,2,g->midi_handle,0.0f,&outcome);
-   if(error&&!outcome.backend_completed)return error;
-   g->midi_handle=-1;g->midi_monitor=NULL;g->stop_pending=0;if(error)return g->midi_error=error;
+ if(g->stop_pending){struct ssx3_sound_monitor_outcome child={0};
+  error=ssx3_sound_inherited_stop_monitor(&owner->sound->inherited,2,g->midi_handle,0.0f,&child);
+  group_monitor_error(&g->stop_out,&child,error);
+  if(!child.backend_completed){*out=g->stop_out;return error?error:EBUSY;}
+  g->midi_handle=-1;g->midi_monitor=NULL;g->stop_pending=0;
  }
- g->state=0;return 0;
+ g->state=0;*out=g->stop_out;out->completed=1;g->stop_out=(struct ssx3_sound_cancel_outcome){0};return out->cleanup_error;
 }
+int ssx3_world_audio_group_stop_action(struct ssx3_world_audio_group_owner *owner,unsigned listener)
+{struct ssx3_sound_cancel_outcome out={0};int e=ssx3_world_audio_group_stop_action_continue(owner,listener,&out);return out.completed&&out.operation_error?out.operation_error:e;}
 /* 100330 splits the low-byte listener and high-byte member. 100150 first
  * consumes the member, then retires a cluster and finally the group MIDI
  * player only when their actual reference counts reach zero. */
@@ -301,6 +341,7 @@ int ssx3_world_audio_group_set_volume(struct ssx3_world_audio_group_owner *owner
 {
  if(!owner||!owner->groups)return EINVAL;if(handle<0)return 0;
  int actor=source_actor(owner->sound);if(actor)return actor;
+ if(owner->closing)return EBUSY;
  unsigned listener=(unsigned)handle&255u,member=(unsigned)handle>>8;
  if(listener>=owner->count||member>=15)return EINVAL;
  struct ssx3_world_audio_group *g=&owner->groups[listener];
@@ -358,6 +399,7 @@ int ssx3_world_audio_group_update(struct ssx3_world_audio_group_owner *owner,uns
 {
  if(!owner||!owner->sound||!owner->groups||listener>=owner->count)return EINVAL;
  int actor=source_actor(owner->sound);if(actor)return actor;
+ if(owner->closing)return EBUSY;
  struct ssx3_world_audio_group *g=&owner->groups[listener];
  if(g->retire_phase||g->midi_phase||g->bend_pending||g->stop_pending)return EBUSY;
  if(!g->update_phase){
@@ -400,14 +442,15 @@ int ssx3_world_audio_group_update(struct ssx3_world_audio_group_owner *owner,uns
  g->volume=g->update_volume;memcpy(g->position.values,g->update_position,sizeof g->position.values);
  g->update_phase=0;owner->active_kind=0;owner->active_listener=-1;return 0;
 }
-int ssx3_world_audio_group_remove(struct ssx3_world_audio_group_owner *owner,int32_t handle,float seconds)
+int ssx3_world_audio_group_remove_continue(struct ssx3_world_audio_group_owner *owner,int32_t handle,float seconds,
+ struct ssx3_sound_cancel_outcome *out)
 {
- if(!owner||!owner->sound||!owner->groups)return EINVAL;
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!owner||!owner->sound||!owner->groups)return EINVAL;
  int actor=source_actor(owner->sound);if(actor)return actor;
- if(handle<0)return 0;
+ if(handle<0){out->completed=1;return 0;}
  unsigned listener=(unsigned)handle&255u,member=(unsigned)handle>>8;
  if(listener>=owner->count||member>=15)return EINVAL;
- struct ssx3_world_audio_group *g=&owner->groups[listener];
+ struct ssx3_world_audio_group *g=&owner->groups[listener];*out=g->remove_out;
  if(owner->active_kind&&!(owner->active_kind==1&&owner->active_listener==(int32_t)listener&&g->add_phase==5))return EBUSY;
  if(g->bend_pending||g->stop_pending)return EBUSY;
  if(g->retire_phase){
@@ -415,7 +458,7 @@ int ssx3_world_audio_group_remove(struct ssx3_world_audio_group_owner *owner,int
   if(g->retiring_member!=(int32_t)member||oldbits!=newbits)return EBUSY;
  }else{
   struct ssx3_world_audio_group_member *m=&g->members[member];
-  if(!m->position)return 0;
+  if(!m->position){out->completed=1;return 0;}
   if(m->cluster<0||m->cluster>=3||g->count<=0)return EINVAL;
   struct ssx3_world_audio_group_cluster *c=&g->clusters[m->cluster];
   if(c->count<=0)return EINVAL;
@@ -428,8 +471,8 @@ int ssx3_world_audio_group_remove(struct ssx3_world_audio_group_owner *owner,int
  if(g->retire_phase==1){
   if(c->handle>=0){struct ssx3_sound_monitor_outcome result={0};
    int error=ssx3_sound_inherited_stop_monitor(&owner->sound->inherited,1,c->handle,seconds,&result);
-   if(error&&!result.backend_completed)return error;
-   if(error&&!g->retire_error)g->retire_error=error;
+   group_monitor_error(&g->remove_out,&result,error);
+   if(!result.backend_completed){*out=g->remove_out;return error?error:EBUSY;}
   }
   c->event=c->handle=-1;--g->cluster_count;g->action=0;g->retire_phase=3;
  }
@@ -443,8 +486,8 @@ int ssx3_world_audio_group_remove(struct ssx3_world_audio_group_owner *owner,int
     if(nan&&!(bits&UINT32_C(0x00400000)))feraiseexcept(FE_INVALID);
     if(!magnitude){struct ssx3_sound_monitor_outcome result={0};
      int error=ssx3_sound_inherited_stop_monitor(&owner->sound->inherited,2,g->midi_handle,seconds,&result);
-     if(error&&!result.backend_completed)return error;
-     if(error&&!g->retire_error)g->retire_error=error;
+     group_monitor_error(&g->remove_out,&result,error);
+     if(!result.backend_completed){*out=g->remove_out;return error?error:EBUSY;}
     }
     g->midi_handle=-1;if(g->state==2)g->state=1;
    }
@@ -452,68 +495,95 @@ int ssx3_world_audio_group_remove(struct ssx3_world_audio_group_owner *owner,int
   }
   g->retire_phase=0;g->retiring_member=g->retiring_cluster=-1;
  }
- int error=g->retire_error;g->retire_error=0;return error;
+ *out=g->remove_out;out->completed=1;g->remove_out=(struct ssx3_sound_cancel_outcome){0};g->retire_error=0;return out->cleanup_error;
 }
+int ssx3_world_audio_group_remove(struct ssx3_world_audio_group_owner *owner,int32_t handle,float seconds)
+{struct ssx3_sound_cancel_outcome out={0};int e=ssx3_world_audio_group_remove_continue(owner,handle,seconds,&out);return out.completed&&out.operation_error?out.operation_error:e;}
 /* Source teardown abandons a stopped update's stack snapshot only after any
  * nested real launch has retired its frame and voice. */
+int ssx3_world_audio_group_quiesce_continue(struct ssx3_world_audio_group_owner *owner,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!owner)return EINVAL;
+ int actor=source_actor(owner->sound);if(actor)return actor;
+ if(!owner->active_kind){out->completed=1;return 0;}
+ if(owner->active_listener<0||(size_t)owner->active_listener>=owner->count)return EINVAL;
+ unsigned listener=(unsigned)owner->active_listener;struct ssx3_world_audio_group *g=&owner->groups[listener];int error=0;
+ if(owner->active_kind==1)error=ssx3_world_audio_group_abort_add_continue(owner,listener,out);
+ else if(owner->active_kind==2)error=ssx3_world_audio_group_abort_play_continue(owner,listener,out);
+ else if(owner->active_kind==3){g->update_phase=0;owner->active_kind=0;owner->active_listener=-1;out->completed=1;}
+ else return EINVAL;
+ if(out->completed){g->restarting=0;g->update_phase=0;return out->cleanup_error;}return error?error:EBUSY;
+}
 int ssx3_world_audio_group_quiesce(struct ssx3_world_audio_group_owner *owner,int *consumed)
 {
- if(!consumed)return EINVAL;*consumed=0;if(!owner)return EINVAL;
- int actor=source_actor(owner->sound);if(actor)return actor;
- if(!owner->active_kind){*consumed=1;return 0;}
- if(owner->active_listener<0||(size_t)owner->active_listener>=owner->count)return EINVAL;
- unsigned listener=(unsigned)owner->active_listener;struct ssx3_world_audio_group *g=&owner->groups[listener];
- int error=0,done=0;
- if(owner->active_kind==1)error=ssx3_world_audio_group_abort_add(owner,listener,&done);
- else if(owner->active_kind==2)error=ssx3_world_audio_group_abort_play(owner,listener,&done);
- else if(owner->active_kind==3){g->update_phase=0;owner->active_kind=0;owner->active_listener=-1;done=1;}
- else return EINVAL;
- if(done){g->restarting=0;g->update_phase=0;*consumed=1;}return error;
+ if(!consumed)return EINVAL;*consumed=0;struct ssx3_sound_cancel_outcome out={0};
+ int e=ssx3_world_audio_group_quiesce_continue(owner,&out);*consumed=out.completed;return out.completed&&out.operation_error?out.operation_error:e;
 }
-int ssx3_world_audio_group_close(struct ssx3_world_audio_group_owner **slot)
+int ssx3_world_audio_group_close_continue(struct ssx3_world_audio_group_owner **slot,struct ssx3_sound_cancel_outcome *out)
 {
- if(!slot)return EINVAL;struct ssx3_world_audio_group_owner *owner=*slot;if(!owner)return 0;
- int actor=source_actor(owner->sound);if(actor)return actor;
- if(owner->active_kind){int consumed=0,error=ssx3_world_audio_group_quiesce(owner,&consumed);
-  if(!consumed)return error?error:EBUSY;if(error&&!owner->close_error)owner->close_error=error;
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!slot)return EINVAL;
+ struct ssx3_world_audio_group_owner *owner=*slot;if(!owner){out->completed=1;return 0;}
+ int error=source_actor(owner->sound);if(error)return error;
+ if(!owner->closing){
+  owner->closing=1;
+  if(owner->groups)for(size_t i=0;i<owner->count;i++){
+   struct ssx3_world_audio_group *g=&owner->groups[i];
+   int prior=g->add_error?g->add_error:g->midi_error?g->midi_error:g->retire_error;
+   if(prior&&!owner->close_out.operation_error)owner->close_out.operation_error=prior;
+   if(g->remove_out.cleanup_error&&!owner->close_out.operation_error)owner->close_out.operation_error=g->remove_out.cleanup_error;
+   g->remove_out.cleanup_error=0;g->retire_error=0;
+   if(g->stop_out.cleanup_error&&!owner->close_out.operation_error)owner->close_out.operation_error=g->stop_out.cleanup_error;
+   g->stop_out.cleanup_error=0;
+   if(g->retire_phase){
+    struct ssx3_world_audio_group_cluster *c=&g->clusters[g->retiring_cluster];
+    error=ssx3_sound_inherited_handoff_stop_error(&owner->sound->inherited,1,c->handle,&owner->close_out.operation_error);if(error)goto pending;
+    error=ssx3_sound_inherited_handoff_stop_error(&owner->sound->inherited,2,g->midi_handle,&owner->close_out.operation_error);if(error)goto pending;
+   }
+   if(g->stop_pending){error=ssx3_sound_inherited_handoff_stop_error(&owner->sound->inherited,2,g->midi_handle,&owner->close_out.operation_error);if(error)goto pending;}
+  }
  }
+ if(owner->active_kind){struct ssx3_sound_cancel_outcome child={0};error=ssx3_world_audio_group_quiesce_continue(owner,&child);
+  group_child(&owner->close_out,&child);if(!child.completed)goto pending;}
  if(owner->groups)for(size_t i=0;i<owner->count;i++){
   struct ssx3_world_audio_group *g=&owner->groups[i];
-  if(g->stop_pending){int error=ssx3_world_audio_group_stop_action(owner,(unsigned)i);
-   if(g->stop_pending)return error?error:EBUSY;if(error&&!owner->close_error)owner->close_error=error;}
-  if(g->restarting&&!g->add_phase){g->restarting=0;g->update_phase=0;}
-  if(!g->midi_phase&&g->midi_error){if(!owner->close_error)owner->close_error=g->midi_error;g->midi_error=0;}
-  if(g->midi_phase){int consumed=0;int error=ssx3_world_audio_group_abort_play(owner,(unsigned)i,&consumed);
-   if(!consumed)return error?error:EBUSY;if(error&&!owner->close_error)owner->close_error=error;}
-  if(g->bend_pending){struct ssx3_sound_monitor_callback_result result=group_monitor_update(g,g->bend_monitor,0.0f);int error=result.native_error;
-   if(g->bend_pending)return error?error:EBUSY;if(error&&!owner->close_error)owner->close_error=error;}
-  if(g->add_phase){int consumed=0;int error=ssx3_world_audio_group_abort_add(owner,(unsigned)i,&consumed);
-   if(!consumed)return error?error:EBUSY;if(error&&!owner->close_error)owner->close_error=error;}
-  if(g->retire_phase){int error=ssx3_world_audio_group_remove(owner,(g->retiring_member<<8)|(int32_t)i,g->retire_seconds);
-   if(g->retire_phase)return error?error:EBUSY;if(error&&!owner->close_error)owner->close_error=error;}
-  for(unsigned j=0;j<15;j++)if(g->members[j].position){
-   int error=ssx3_world_audio_group_remove(owner,(int32_t)((j<<8)|i),0.0f);
-   if(g->retire_phase)return error?error:EBUSY;if(error&&!owner->close_error)owner->close_error=error;
+  if(g->stop_pending){
+   if(g->midi_error){if(!owner->close_out.operation_error)owner->close_out.operation_error=g->midi_error;g->midi_error=0;}
+   struct ssx3_sound_cancel_outcome child={0};error=ssx3_world_audio_group_stop_action_continue(owner,(unsigned)i,&child);
+   group_child(&owner->close_out,&child);if(!child.completed)goto pending;
   }
-  if(g->count||g->cluster_count>0||g->midi_handle>=0)return EBUSY;
-  /* A spatial restart can change either monitor handle while the group still
-   * holds the original. Retire actual loans to this group's positions before
-   * its storage and the crowd configuration are destroyed. */
+  if(g->restarting&&!g->add_phase){g->restarting=0;g->update_phase=0;}
+  if(g->midi_phase||g->midi_error||g->play_aborting){struct ssx3_sound_cancel_outcome child={0};
+   error=ssx3_world_audio_group_abort_play_continue(owner,(unsigned)i,&child);group_child(&owner->close_out,&child);if(!child.completed)goto pending;}
+  if(g->bend_pending){struct ssx3_sound_monitor_callback_result child=group_monitor_update(g,g->bend_monitor,0.0f);
+   if(child.completed&&child.native_error&&!owner->close_out.cleanup_error)owner->close_out.cleanup_error=child.native_error;
+   if(!child.completed){error=child.native_error?child.native_error:EBUSY;goto pending;}}
+  if(g->add_phase){struct ssx3_sound_cancel_outcome child={0};error=ssx3_world_audio_group_abort_add_continue(owner,(unsigned)i,&child);
+   group_child(&owner->close_out,&child);if(!child.completed)goto pending;}
+  if(g->retire_phase){struct ssx3_sound_cancel_outcome child={0};
+   error=ssx3_world_audio_group_remove_continue(owner,(g->retiring_member<<8)|(int32_t)i,g->retire_seconds,&child);
+   group_child(&owner->close_out,&child);if(!child.completed)goto pending;}
+  for(unsigned j=0;j<15;j++)if(g->members[j].position){struct ssx3_sound_cancel_outcome child={0};
+   error=ssx3_world_audio_group_remove_continue(owner,(int32_t)((j<<8)|i),0.0f,&child);
+   group_child(&owner->close_out,&child);if(!child.completed)goto pending;
+  }
+  if(g->count||g->cluster_count>0||g->midi_handle>=0){error=EBUSY;goto pending;}
   for(unsigned j=0;owner->sound->inherited.monitors&&j<64;j++){
    struct ssx3_sound_bank_monitor *m=&owner->sound->inherited.monitors[j];
    int owned=m->mode==2&&m->attachment==&g->position;
    if(m->mode==1)for(unsigned c=0;c<3;c++)if(m->attachment==&g->clusters[c].position)owned=1;
    if(!owned)continue;
-   struct ssx3_sound_monitor_outcome outcome={0};
-   int e=ssx3_sound_monitor_reset(&owner->sound->inherited,m,&outcome);
-   if(!outcome.backend_completed)return e?e:EBUSY;
-   if(e&&!owner->close_error)owner->close_error=e;
+   struct ssx3_sound_monitor_outcome child={0};error=ssx3_sound_monitor_reset(&owner->sound->inherited,m,&child);
+   group_monitor_error(&owner->close_out,&child,error);if(!child.backend_completed)goto pending;
   }
  }
- if(!owner->callbacks_retired){struct ssx3_sound_monitor_outcome result={0};
-  int error=ssx3_sound_inherited_reset_callback(&owner->sound->inherited,group_monitor_update,&result);
-  if(!result.backend_completed)return error?error:EBUSY;
-  owner->callbacks_retired=1;if(error&&!owner->close_error)owner->close_error=error;
+ if(!owner->callbacks_retired){struct ssx3_sound_monitor_outcome child={0};
+  error=ssx3_sound_inherited_reset_callback_continue(&owner->sound->inherited,group_monitor_update,&owner->callback_reset,&child);
+  if(owner->callback_reset.first_error&&!owner->close_out.cleanup_error)owner->close_out.cleanup_error=owner->callback_reset.first_error;
+  group_monitor_error(&owner->close_out,&child,error);if(!child.backend_completed)goto pending;owner->callbacks_retired=1;
  }
- int error=owner->close_error;*slot=NULL;ssx3_sound_attachment_owner_release(&owner->attachment_owner);return error;
+ *out=owner->close_out;out->completed=1;*slot=NULL;ssx3_sound_attachment_owner_release(&owner->attachment_owner);return out->cleanup_error;
+pending:
+ *out=owner->close_out;return error?error:EBUSY;
 }
+int ssx3_world_audio_group_close(struct ssx3_world_audio_group_owner **slot)
+{struct ssx3_sound_cancel_outcome out={0};int e=ssx3_world_audio_group_close_continue(slot,&out);return out.completed&&out.operation_error?out.operation_error:e;}

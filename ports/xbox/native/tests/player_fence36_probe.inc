@@ -38,20 +38,15 @@ static int active_draw_fence36(struct player_speech_fixture *f,struct ssx3_playe
  if(!e&&(initial_group>=512||r->buffer_groups[initial_group].owned||o->actor))e=EBUSY;
  if(e)return e;
  /* Negative checks do not create backing or mutate the captured record. */
- e=ssx3_grid_class9_restore_stream(&a,world,owners->actors,1,owners->render,owners->script,record,51,&consumed);
+ e=ssx3_grid_class9_restore_stream(&a,world,owners->actors,owners->object_pool,1,owners->render,owners->script,record,51,&consumed);
  if(e!=EINVAL||a||consumed)return EIO;
  memcpy(bad,record,sizeof bad);bad[0]=(unsigned char)(bad[0]^1u);consumed=99;
- e=ssx3_grid_class9_restore_stream(&a,world,owners->actors,1,owners->render,owners->script,bad,sizeof bad,&consumed);
+ e=ssx3_grid_class9_restore_stream(&a,world,owners->actors,owners->object_pool,1,owners->render,owners->script,bad,sizeof bad,&consumed);
  if(e!=EINVAL||a||consumed)return EIO;
- /* A failed process attachment occurs after publication of the allocated
-  * owner: close that actual partial owner and verify that it released its
-  * object loan without binding or consuming a record. */
  size_t readers_before=o->query_readers;consumed=99;
- e=ssx3_grid_class9_restore_stream(&a,world,owners->actors,9,owners->render,owners->script,record,sizeof record,&consumed);
- if(e!=EINVAL||!a||consumed||o->actor||o->query_readers!=readers_before+1){
+ e=ssx3_grid_class9_restore_stream(&a,world,owners->actors,owners->object_pool,9,owners->render,owners->script,record,sizeof record,&consumed);
+ if(e!=EINVAL||a||consumed||o->actor||o->query_readers!=readers_before){
   if(a)(void)ssx3_grid_class9_close(&a);return EIO;}
- e=ssx3_grid_class9_close(&a);
- if(e||a||o->actor||o->query_readers!=readers_before)return e?e:EIO;
  float original[4],delta[4]={0};memcpy(original,p->motion.position_990,sizeof original);
  for(unsigned i=0;i<3;i++)delta[i]=o->center_radius[i]-p->motion.position[i];
  e=ssx3_player_motion_displace(&p->motion,delta);if(!e)e=ssx3_player_frame_pose(p,&f->reset);
@@ -62,10 +57,10 @@ static int active_draw_fence36(struct player_speech_fixture *f,struct ssx3_playe
   if(ssx3_native_box_visibility(o->box.minimum,o->box.maximum,matrix)==1)e=ENODATA;}
  unsigned bank=(unsigned)r->frame_number%2;uint32_t previous_group=UINT32_MAX;
  for(unsigned pass=0;pass<2&&!e;pass++){
-  consumed=written=0;e=ssx3_grid_class9_restore_stream(&a,world,owners->actors,1,owners->render,owners->script,record,sizeof record,&consumed);
+  consumed=written=0;e=ssx3_grid_class9_restore_stream(&a,world,owners->actors,owners->object_pool,1,owners->render,owners->script,record,sizeof record,&consumed);
   if(!e&&(!a||consumed!=sizeof record||a->object!=o||o->actor!=&a->actor||!a->strip||a->geometry.points!=8))e=EIO;
   if(!e){struct ssx3_grid_class9_actor *duplicate=NULL;size_t refused=99;
-   int x=ssx3_grid_class9_restore_stream(&duplicate,world,owners->actors,1,owners->render,owners->script,record,sizeof record,&refused);
+   int x=ssx3_grid_class9_restore_stream(&duplicate,world,owners->actors,owners->object_pool,1,owners->render,owners->script,record,sizeof record,&refused);
    if(x!=EBUSY||duplicate||refused)e=EIO;
    if(duplicate){int close_error=ssx3_grid_class9_close(&duplicate);if(!e)e=close_error;}}
   if(!e){size_t short_write=99;int x=ssx3_grid_class9_write_stream(a,again,sizeof again-1,&short_write);

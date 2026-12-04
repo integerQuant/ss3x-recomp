@@ -17,11 +17,12 @@ int ssx3_animation_source_construct(struct ssx3_animation_source *source,
  *source=(struct ssx3_animation_source){.mapping=mapping,.registry=registry};
  /* Ownership transfers before unlock; a real unlock error leaves the source
   * bound and available to its enclosing owner's failure cleanup. */
- return ssx3_animation_registry_leave(registry);
+ error=ssx3_animation_registry_leave(registry);source->operation_error=error;return error;
 }
 enum ssx3_animation_runtime_result ssx3_animation_source_destruct(struct ssx3_animation_source *source)
 {
  if(!source)return SSX3_ANIMATION_RUNTIME_INVALID;
+ if(source->retirement.active)return SSX3_ANIMATION_RUNTIME_BUSY;
  source->native_error=0;
  if(source->bank||source->file.bytes||source->file.file||source->archive||source->archive_request_live)
   return SSX3_ANIMATION_RUNTIME_BUSY;
@@ -88,13 +89,14 @@ static int archive_start(struct ssx3_animation_source *runtime,struct ssx3_nativ
  runtime->archive_request_live=1;
  return archive_finish(runtime,channel);
 }
-enum ssx3_animation_runtime_result ssx3_animation_source_load(
+static enum ssx3_animation_runtime_result source_load_body(
  struct ssx3_animation_source *runtime,struct ssx3_native_file_channel *channel,const int *live_priority,const char *member)
 {
  if(!runtime||!runtime->mapping||!runtime->registry||!channel||!live_priority||!member||runtime->bank||
     runtime->file.bytes||runtime->file.file||runtime->archive||
     runtime->archive_request_live)
   return SSX3_ANIMATION_RUNTIME_INVALID;
+ if(runtime->retirement.active)return SSX3_ANIMATION_RUNTIME_BUSY;
  runtime->native_error=0;
  int error=ssx3_animation_registry_enter(runtime->registry);
  if(error){runtime->native_error=error;return SSX3_ANIMATION_RUNTIME_NATIVE;}
@@ -171,6 +173,7 @@ enum ssx3_animation_runtime_result ssx3_animation_source_unload(
  struct ssx3_animation_source *runtime,struct ssx3_native_file_channel *channel)
 {
  if(!runtime||!channel)return SSX3_ANIMATION_RUNTIME_INVALID;
+ if(runtime->retirement.active)return SSX3_ANIMATION_RUNTIME_BUSY;
  runtime->native_error=0;
  if(runtime->bank_published) {
   if(!runtime->mapping||!runtime->registry)return SSX3_ANIMATION_RUNTIME_BUSY;
@@ -200,9 +203,78 @@ enum ssx3_animation_runtime_result ssx3_animation_source_cleanup_archive(
  struct ssx3_animation_source *runtime,struct ssx3_native_file_channel *channel)
 {
  if(!runtime||!channel)return SSX3_ANIMATION_RUNTIME_INVALID;
+ if(runtime->retirement.active)return SSX3_ANIMATION_RUNTIME_BUSY;
  runtime->native_error=0;
  if(runtime->bank||runtime->file.bytes||runtime->file.file)return SSX3_ANIMATION_RUNTIME_BUSY;
  if(runtime->archive_request_live&&!archive_finish(runtime,channel))return failed_file(runtime,&runtime->archive_result);
  if(runtime->archive&&!archive_start(runtime,channel,0))return failed_file(runtime,&runtime->archive_result);
  return SSX3_ANIMATION_RUNTIME_OK;
+}
+
+enum ssx3_animation_runtime_result ssx3_animation_source_load(struct ssx3_animation_source *source,struct ssx3_native_file_channel *channel,const int *priority,const char *member)
+{
+ if(source&&source->retirement.active)return SSX3_ANIMATION_RUNTIME_BUSY;
+ enum ssx3_animation_runtime_result result=source_load_body(source,channel,priority,member);
+ if(source&&result!=SSX3_ANIMATION_RUNTIME_OK&&!source->operation_error)
+  source->operation_error=source->native_error?source->native_error:result==SSX3_ANIMATION_RUNTIME_NOMEM?ENOMEM:result==SSX3_ANIMATION_RUNTIME_BUSY?EBUSY:result==SSX3_ANIMATION_RUNTIME_INVALID?EINVAL:EIO;
+ return result;
+}
+static int source_archive_retire_continue(struct ssx3_animation_source *source,struct ssx3_native_file_channel *channel,int cleanup_job,struct ssx3_sound_cancel_outcome *out)
+{
+ *out=(struct ssx3_sound_cancel_outcome){0};if(!source->archive_request_live){out->completed=1;return 0;}
+ struct ssx3_runtime_cancel *c=&source->retirement;
+ struct ssx3_native_file_wait_outcome wait={0};int e=ssx3_native_file_wait_continue(channel,&source->archive_request,&wait);
+ struct ssx3_sound_cancel_outcome child={.operation_error=wait.operation_error,.cleanup_error=wait.cleanup_error};ssx3_runtime_cancel_join(c,&child);
+ if(!wait.completed)return ssx3_runtime_cancel_pending(c,out,e);
+ struct ssx3_native_file_retire_outcome retired={0};e=ssx3_native_file_retire_continue(channel,&source->archive_request,&retired);
+ child=(struct ssx3_sound_cancel_outcome){.operation_error=retired.worker_error,.cleanup_error=retired.cleanup_error};ssx3_runtime_cancel_join(c,&child);
+ if(!retired.completed)return ssx3_runtime_cancel_pending(c,out,e);
+ source->archive_request_live=0;source->archive_result=retired.request_result;
+ if(retired.request_result.status==SSX3_NATIVE_FILE_OK){
+  if(source->archive_request.job==SSX3_NATIVE_FILE_MOUNT_BIGF)source->archive=retired.request_result.provider;
+  if(source->archive_request.job==SSX3_NATIVE_FILE_UNMOUNT)source->archive=NULL;
+ }else if(cleanup_job)ssx3_runtime_cancel_cleanup(c,file_error(&retired.request_result));
+ else if(!(source->archive_request.job==SSX3_NATIVE_FILE_MOUNT_BIGF&&retired.request_result.status==SSX3_NATIVE_FILE_NOT_FOUND)&&!c->outcome.operation_error)c->outcome.operation_error=file_error(&retired.request_result);
+ *out=c->outcome;out->completed=1;return out->cleanup_error;
+}
+int ssx3_animation_source_close_continue(struct ssx3_animation_source *source,struct ssx3_native_file_channel *channel,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!source||!channel)return EINVAL;
+ struct ssx3_runtime_cancel *c=&source->retirement;ssx3_runtime_cancel_begin(c,source->operation_error);
+ if(c->cursor==0){if(source->bank_published){
+   if(!source->mapping||!source->registry)return ssx3_runtime_cancel_pending(c,out,EINVAL);
+   int e=ssx3_animation_registry_enter(source->registry);if(e){ssx3_runtime_cancel_cleanup(c,e);return ssx3_runtime_cancel_pending(c,out,e);}
+   int valid=source->registry->bank[0]==source->bank&&ssx3_animation_process_unregister_bank(source->mapping,0);
+   if(valid){source->registry->bank[0]=NULL;source->bank_published=0;ssx3_animation_bank_close(source->bank);free(source->bank);source->bank=NULL;}
+   e=ssx3_animation_registry_leave(source->registry);ssx3_runtime_cancel_cleanup(c,e);
+   if(!valid)return ssx3_runtime_cancel_pending(c,out,e?e:EBUSY);
+  }
+  if(source->bank){ssx3_animation_bank_close(source->bank);free(source->bank);source->bank=NULL;}c->cursor=1;
+ }
+ if(c->cursor==1){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_ui_file_close_continue(&source->file,channel,100,&child);
+  ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);c->cursor=2;
+ }
+ if(c->cursor==2){struct ssx3_sound_cancel_outcome child={0};int e=source_archive_retire_continue(source,channel,0,&child);
+  if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);c->cursor=3;
+ }
+ if(c->cursor==3){if(source->archive){
+   if(!source->archive_request_live){source->archive_request=(struct ssx3_native_file_request){.job=SSX3_NATIVE_FILE_UNMOUNT,.priority=100,.input.unmount={source->archive}};
+    if(!ssx3_native_file_submit(channel,&source->archive_request)){
+     int e=file_error(&source->archive_request.result);ssx3_runtime_cancel_cleanup(c,e);return ssx3_runtime_cancel_pending(c,out,e);
+    }source->archive_request_live=1;
+   }
+   struct ssx3_sound_cancel_outcome child={0};int e=source_archive_retire_continue(source,channel,1,&child);
+   if(!child.completed||source->archive)return ssx3_runtime_cancel_pending(c,out,e);
+  }c->cursor=4;
+ }
+ if(c->cursor==4){if(source->registry||source->mapping){
+   if(!source->registry||!source->mapping)return ssx3_runtime_cancel_pending(c,out,EINVAL);
+   struct ssx3_animation_registry *registry=source->registry;int e=ssx3_animation_registry_enter(registry);
+   if(e){ssx3_runtime_cancel_cleanup(c,e);return ssx3_runtime_cancel_pending(c,out,e);}
+   if(!registry->source_owners){e=ssx3_animation_registry_leave(registry);ssx3_runtime_cancel_cleanup(c,e);return ssx3_runtime_cancel_pending(c,out,e?e:EINVAL);}
+   --registry->source_owners;source->registry=NULL;source->mapping=NULL;
+   e=ssx3_animation_registry_leave(registry);ssx3_runtime_cancel_cleanup(c,e);
+  }c->cursor=5;
+ }
+ int e=ssx3_runtime_cancel_complete(c,out);memset(source,0,sizeof *source);return e;
 }

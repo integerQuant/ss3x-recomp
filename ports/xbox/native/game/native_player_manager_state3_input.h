@@ -11,4 +11,8 @@ int ssx3_player_manager_state3_through_input_abort(struct ssx3_player_manager *)
  * domain. The following 219B0/22240 and full frame remain separate. */
 int ssx3_player_manager_state3_through_control(struct ssx3_player_manager *,int *completed);
 int ssx3_player_manager_state3_through_control_abort(struct ssx3_player_manager *);
+struct ssx3_sound_cancel_outcome;
+int ssx3_player_manager_state3_through_input_abort_continue(struct ssx3_player_manager *,struct ssx3_sound_cancel_outcome *);
+struct ssx3_sound_cancel_outcome;
+int ssx3_player_manager_state3_through_control_abort_continue(struct ssx3_player_manager *,struct ssx3_sound_cancel_outcome *);
 #endif

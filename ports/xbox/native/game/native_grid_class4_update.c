@@ -15,7 +15,7 @@ int ssx3_grid_class4_update(struct ssx3_grid_class4_actor *a)
  ssx3_grid_class4_integrate(a,step);
  e=ssx3_wscript_execute_object_lane5(a->script,a->object);
  if(e)a->update_failure=e;
- if(!e&&a->object->actor==&a->actor)a->actor.source_flags|=1u;
+ if(!e&&a->actor.bound&&a->object&&a->object->actor==&a->actor)a->actor.source_flags|=1u;
  ssx3_scene_spatial_lifetime_release(&a->lifetime);
  return e;
 }

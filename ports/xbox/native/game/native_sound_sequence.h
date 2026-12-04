@@ -1,5 +1,6 @@
 #ifndef SSX3_NATIVE_SOUND_SEQUENCE_H
 #define SSX3_NATIVE_SOUND_SEQUENCE_H
+#include "native_sound_cancel_outcome.h"
 #include <stddef.h>
 #include <stdint.h>
 struct ssx3_native_game_scheduler;
@@ -47,9 +48,11 @@ int ssx3_native_sound_sequence_player_create(struct ssx3_native_sound_sequence_o
  struct ssx3_native_sequence_player **,uint32_t mask,const char *path,int32_t priority,
  const struct ssx3_audio_event_request *,size_t tracks,unsigned chunks,void *workspace,size_t bytes,
  int32_t *game_result,int *native_error);
+int ssx3_native_sound_sequence_player_close_continue(struct ssx3_native_sound_sequence_owner *,struct ssx3_native_sequence_player **,struct ssx3_native_file_result *,struct ssx3_sound_cancel_outcome *);
 int ssx3_native_sound_sequence_player_close(struct ssx3_native_sound_sequence_owner *,
  struct ssx3_native_sequence_player **,struct ssx3_native_file_result *,int *native_error);
 /*103AF0's actual primary-stream fade, using189AC0 query semantics. */
+int ssx3_native_sound_sequence_fade_primary_continue(struct ssx3_native_sound_sequence_owner *,uint32_t,float,struct ssx3_sound_cancel_outcome *);
 int ssx3_native_sound_sequence_fade_primary(struct ssx3_native_sound_sequence_owner *,uint32_t mask,float seconds,int *native_error);
 int ssx3_native_sound_sequence_primary_stream(struct ssx3_native_sound_sequence_owner *,int32_t *);
 /* 102E40's consumed 18AB10 sample field. The real high-stream query still
@@ -64,8 +67,10 @@ int ssx3_native_sound_sequence_primary_filter(struct ssx3_native_sound_sequence_
 int ssx3_native_sound_sequence_primary_volume(struct ssx3_native_sound_sequence_owner *,float volume,int *native_error);
 int ssx3_native_sound_sequence_primary_pause(struct ssx3_native_sound_sequence_owner *,int pause,int *completed,int *native_error);
 int ssx3_native_sound_sequence_set_factor(struct ssx3_native_sound_sequence_owner *,uint32_t mask,int8_t factor,int *native_error);
+int ssx3_native_sound_sequence_pause_mask_attempt_continue(struct ssx3_native_sound_sequence_owner *,const void *,uint32_t,uint8_t,struct ssx3_sound_cancel_outcome *);
 int ssx3_native_sound_sequence_pause_mask_attempt(struct ssx3_native_sound_sequence_owner *,const void *caller,uint32_t mask,uint8_t pause,int *completed,int *native_error);
 int ssx3_native_sound_sequence_pause_mask_pending(struct ssx3_native_sound_sequence_owner *,const void *,int *pending);
+int ssx3_native_sound_sequence_pause_mask_cancel_continue(struct ssx3_native_sound_sequence_owner *,const void *,struct ssx3_sound_cancel_outcome *);
 int ssx3_native_sound_sequence_pause_mask_cancel(struct ssx3_native_sound_sequence_owner *,const void *caller,int *completed,int *native_error);
 /* 189F60 -> 105770: select the real addressed player and publish a manual
  * bank mapping. completed records the real call before a late unlock error;
@@ -74,6 +79,7 @@ int ssx3_native_sound_sequence_assign_manual(struct ssx3_native_sound_sequence_o
  int32_t key,int32_t bank,int32_t *game_result,int *completed,int *native_error);
 /* 189980 selects the first live physical player matching mask. On a partial
  * native retirement, retained holds that exact owner for subsequent close. */
+int ssx3_native_sound_sequence_remove_mask_continue(struct ssx3_native_sound_sequence_owner *,uint32_t,struct ssx3_native_sequence_player **,struct ssx3_native_file_result *,struct ssx3_sound_cancel_outcome *);
 int ssx3_native_sound_sequence_remove_mask(struct ssx3_native_sound_sequence_owner *,uint32_t mask,
  struct ssx3_native_sequence_player **retained,struct ssx3_native_file_result *,int *completed,int *native_error);
 /* 189D80 -> 105A90: bind a real backing to the first addressed direct player. */

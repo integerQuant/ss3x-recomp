@@ -44,4 +44,5 @@ int ssx3_player_focus_open(struct ssx3_player_focus_list *,struct ssx3_player_fo
 void ssx3_player_focus_update(struct ssx3_player_focus_box *,const float position[4]);
 /* 20BDB/1B020 removes the box before Player storage is released. */
 int ssx3_player_focus_close(struct ssx3_player_focus_list *,struct ssx3_player_focus_box **);
+int ssx3_player_focus_frame_abort_continue(struct ssx3_player_focus_list *,struct ssx3_sound_cancel_outcome *);
 #endif

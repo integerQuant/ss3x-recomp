@@ -1,5 +1,7 @@
 #ifndef SSX3_NATIVE_PLAYER_MANAGER_H
 #define SSX3_NATIVE_PLAYER_MANAGER_H
+#include "native_sound_cancel_outcome.h"
+#include "native_player_manager_cancel.h"
 #include "native_player_manager_animation.h"
 #include "native_player_focus.h"
 #include <stdint.h>
@@ -13,6 +15,7 @@ struct ssx3_player_human;struct ssx3_player_computer;
 struct ssx3_danger_secondary {int32_t identifier,severity;uint32_t references;struct ssx3_danger_secondary *next;};
 struct ssx3_danger_hazard {float radius,lifetime,position[3];};
 struct ssx3_danger_manager {
+ struct ssx3_runtime_cancel frame_cancel;
  int32_t identifiers[64];uint32_t states[64];struct ssx3_danger_hazard hazards[64];
  struct ssx3_danger_secondary secondary[64],*free_list,*active;
  uint32_t count,group_count[6],group_state[6],group_timer[6],flags; /* +70C/+710, six stride-12 groups */
@@ -30,6 +33,8 @@ struct ssx3_player_reset_services;struct ssx3_player_lifecycle_inputs;
 struct ssx3_native_game_action_owner;struct ssx3_native_file_channel;
 struct ssx3_course_input_controller;struct ssx3_native_ui_controller;
 struct ssx3_player_manager {
+ struct ssx3_player_manager_cancellations cancellations;
+ struct ssx3_native_actor_operation *frame_operation;
  unsigned frame_executing;
  struct { unsigned active,stage,index,phase,count,prefix_done,paused; int error; uint32_t tick; struct ssx3_player *roster[6]; } frame;
  struct ssx3_player *players[6],*humans[2];
@@ -79,7 +84,7 @@ struct ssx3_player_manager {
  struct {unsigned stage,index;int error;} state3_animation;
  struct {unsigned stage,index;int error;} state3_pose_frame;
  struct {unsigned stage,index;int error;} state3_effect_frame;
- struct {unsigned stage,index,query_active;int error;} state3_post_effects;
+ struct {unsigned stage,index,query_active,aborting;int error;struct ssx3_sound_cancel_outcome cancel;} state3_post_effects;
  struct {unsigned stage,index;int error;} state3_wake_frame;
  struct {unsigned stage,index;int error;} state3_spark_frame;
  struct {unsigned active,phase,index,count;int error;struct ssx3_player *roster[6];} state3_physics_effects;
@@ -150,4 +155,13 @@ int ssx3_player_manager_construct_mission(struct ssx3_player_manager *,struct ss
 int ssx3_player_manager_construct_mission_abort(struct ssx3_player_manager *);
 int ssx3_player_manager_retire_mission(struct ssx3_player_manager *);
 int ssx3_player_manager_update_vibration(struct ssx3_player_manager *);
+struct ssx3_sound_cancel_outcome;
+int ssx3_player_manager_cancel_course_reset_continue(struct ssx3_player_manager *,struct ssx3_sound_cancel_outcome *);
+struct ssx3_sound_cancel_outcome;
+int ssx3_player_manager_cancel_phase_construction_continue(struct ssx3_player_manager *,struct ssx3_sound_cancel_outcome *);
+int ssx3_player_manager_retire_computers_for_phase_continue(struct ssx3_player_manager *,int,struct ssx3_sound_cancel_outcome *);
+int ssx3_player_manager_construct_mission_abort_continue(struct ssx3_player_manager *,struct ssx3_sound_cancel_outcome *);
+int ssx3_player_manager_retire_mission_continue(struct ssx3_player_manager *,struct ssx3_sound_cancel_outcome *);
+int ssx3_player_manager_shutdown_roster_continue(struct ssx3_player_manager *,struct ssx3_game_services_owner *,struct ssx3_native_file_channel *,struct ssx3_sound_cancel_outcome *);
+int ssx3_player_manager_retire_human_continue(struct ssx3_player_manager *,unsigned,struct ssx3_sound_cancel_outcome *);
 #endif

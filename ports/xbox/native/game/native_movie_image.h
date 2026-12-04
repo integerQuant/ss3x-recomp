@@ -4,6 +4,7 @@
 #include "native_texture_table.h"
 #include <stdint.h>
 struct ssx3_native_movie_decoder;
+struct ssx3_native_strm_retirement;
 struct ssx3_command_banks;
 struct ssx3_native_view_matrix_stack;
 /* Source-owned decoded RGBA banks and native Vulkan texture. */
@@ -18,7 +19,7 @@ struct ssx3_native_movie_image_owner {
  uint32_t draw_sort;
  struct ssx3_native_movie_decoder *presenting_decoder;
  int consumer_error,operation_error;
- unsigned opened, published, dirty,presentation_stage;
+ unsigned opened, published, dirty,presentation_stage,close_stage,close_running,closing;int close_error;
 };
 /* Zero-init then set selector=-1. Partial failure can retain a selector;
  * close only after queued renderer commands using it have actually retired,
@@ -49,5 +50,6 @@ int ssx3_native_movie_image_present(struct ssx3_native_movie_image_owner *,
 /* Explicit Source stop: the real stream caller must finish or retire any
  * pending packet first. Discarding an unused decoded frame adds no draw. */
 int ssx3_native_movie_image_cancel_presentation(struct ssx3_native_movie_image_owner *);
+int ssx3_native_movie_image_close_continue(struct ssx3_native_movie_image_owner *,struct ssx3_native_strm_retirement *);
 int ssx3_native_movie_image_close(struct ssx3_native_movie_image_owner *);
 #endif

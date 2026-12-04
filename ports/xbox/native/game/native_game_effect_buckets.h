@@ -3,6 +3,7 @@
 #include <stddef.h>
 #include <stdint.h>
 struct ssx3_game_effect_node;
+struct ssx3_game_effect_cursor;
 struct ssx3_grid_actor_process;
 struct ssx3_patch_source_world;
 struct ssx3_native_gameplay_state;struct ssx3_renderer;struct ssx3_command_banks;struct ssx3_native_view_matrix_stack;
@@ -34,6 +35,7 @@ struct ssx3_game_effect_ops {
 struct ssx3_game_effect_node {
  const struct ssx3_game_effect_ops *ops;
  struct ssx3_game_effect_node *previous,*next;
+ struct ssx3_game_effect_cursor *cursors;
 };
 /* One native circular anchor replaces each original head/tail sentinel pair;
  * original forward/reverse iteration and insertion order remain distinct. */
@@ -48,7 +50,7 @@ struct ssx3_game_effect_buckets {
  struct ssx3_game_effect_node *merging,*merge_next,*merging_against,*retiring;
  int32_t merging_bucket;
  int first_error;
- unsigned opened,merge_active,merge_phase;
+ unsigned opened,merge_active,merge_phase,traversals;
  unsigned char before_value,replace_value;
 };
 /* Source owns mutation; its loading worker must join before iteration. */

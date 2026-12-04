@@ -8,6 +8,7 @@ struct ssx3_native_movie_audio {
  struct ssx3_audio_stream_registry *registry;
  int32_t stream,retained_slot,track;
  unsigned opened,closing;
+ int operation_error,cleanup_error;
 };
 /* Fresh NULL owner. Failure can retain actual partial ownership in*out.
  * Negative game stream/track results remain actual negative values; they do
@@ -25,5 +26,6 @@ struct ssx3_audio_stream_mutation_result ssx3_native_movie_audio_set_volume(stru
 int ssx3_native_movie_audio_drained(struct ssx3_native_movie_audio *,int *drained);
 /*1741D0/1902A0: may consume*out even if a later native unlock reports an
  * error. The caller keeps the outer STRM/request alive until consumption. */
+int ssx3_native_movie_audio_close_continue(struct ssx3_native_movie_audio **,struct ssx3_native_strm_retirement *);
 int ssx3_native_movie_audio_close(struct ssx3_native_movie_audio **);
 #endif

@@ -132,6 +132,7 @@ int ssx3_test_fe_controller_options_session(struct ssx3_native_first_state *s,
   error=engine->actions.binding[which].native_error?engine->actions.binding[which].native_error:EIO;goto done;
  }
  if(!ssx3_native_process_input_source_controls_init(engine->input,&error))goto done;controls_open=1;
+ if(engine_scope)engine->controls_open=1;
  if(!ssx3_native_game_actions_attach(&engine->actions,engine->input)){error=EINVAL;goto done;}
  s->process->actions=&engine->actions;
  error=ssx3_test_fe_credits(s,banks,render);
@@ -154,7 +155,10 @@ done:
  }else if(!ssx3_native_game_actions_close(&engine->actions))return error?error:EIO;
  if(s->process->actions==&engine->actions)s->process->actions=NULL;
  if(engine->input){
-  if(controls_open&&!ssx3_native_process_input_source_controls_close(engine->input,&cleanup))return error?error:cleanup?cleanup:EIO;
+  if(controls_open){
+   if(!ssx3_native_process_input_source_controls_close(engine->input,&cleanup))return error?error:cleanup?cleanup:EIO;
+   if(engine_scope)engine->controls_open=0;
+  }
   if(engine_scope){
    struct ssx3_native_game_process_input_result owned={0};
    if(!ssx3_native_game_process_input_release(engine,&owned))return error?error:owned.native_error?owned.native_error:EIO;

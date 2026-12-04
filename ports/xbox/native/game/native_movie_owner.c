@@ -24,7 +24,8 @@ static int first_return(struct ssx3_native_movie *m)
  int e;bool committed=false;
  if(!m->first_pinned){e=ssx3_native_strm_segment_pin_attempt(s,&committed);if(committed)m->first_pinned=1;if(e)return e;}
  if(!m->first_returned){
-  e=ssx3_native_strm_segment_return(s);
+  struct ssx3_native_strm_retirement returned={0};e=ssx3_native_strm_segment_return_continue(s,&returned);
+  if(returned.completed&&returned.operation_error)e=returned.operation_error;
   int lock=pthread_mutex_lock(&s->owner->lock);if(lock)return lock;
   m->first_returned=s->returned;lock=pthread_mutex_unlock(&s->owner->lock);
   if(e||lock)return e?e:lock;
@@ -297,34 +298,35 @@ int ssx3_native_movie_draw(struct ssx3_native_movie *m,
   if(consumed)m->frame_pending=0;return fail(m,e);}
  return fail(m,ssx3_native_movie_image_redraw(&m->image,banks,view));
 }
-static int reap_stream(struct ssx3_native_strm *s)
+static void movie_child(struct ssx3_native_movie *m,const struct ssx3_native_strm_retirement *out)
 {
- /* A submitted file operation can lack a completion registration, or its
-  * callback can fail to retire it. The real request must be reaped before
-  * cancellation can advance and before its stream/file owner can close. */
- int e=pthread_mutex_lock(&s->lock);if(e)return e;
- int orphan=s->orphan!=NULL;
- e=pthread_mutex_unlock(&s->lock);if(e)return e;
- return orphan?ssx3_native_strm_reap_orphan(s):0;
+ if(out->operation_error&&!m->failure)m->failure=out->operation_error;
+ if(out->cleanup_error&&!m->cleanup_error)m->cleanup_error=out->cleanup_error;
+ m->stream_pending_io=out->pending_io;
+}
+static int close_first_packet(struct ssx3_native_movie *m)
+{
+ struct ssx3_native_strm_segment *s=m->first_packet;if(!s)return 0;int error;
+ if(!m->first_pinned){bool committed=false;error=ssx3_native_strm_segment_pin_attempt(s,&committed);
+  if(committed){m->first_pinned=1;if(error&&!m->cleanup_error)m->cleanup_error=error;}if(error)return error;}
+ if(!m->first_returned){struct ssx3_native_strm_retirement out={0};error=ssx3_native_strm_segment_return_continue(s,&out);
+  movie_child(m,&out);if(!out.completed)return error?error:EBUSY;m->first_returned=1;}
+ bool committed=false;error=ssx3_native_strm_segment_unpin_attempt(s,&committed);
+ if(committed){m->first_packet=NULL;m->first_pinned=m->first_returned=0;if(error&&!m->cleanup_error)m->cleanup_error=error;}
+ return error;
 }
 static int close_stream(struct ssx3_native_movie *m,struct ssx3_native_strm **s,struct ssx3_native_strm_file_entry **request)
 {
- if(!*s)return 0;int e;
- while(*request){
-  e=reap_stream(*s);if(e)return e;
-  e=ssx3_native_strm_cancel_owned(*s,*request);
-  if(e==EAGAIN){e=pump_stream(m,*s,0,*request,0);if(e)return e;continue;}
-  if(e)return e;
-  e=ssx3_native_strm_release_owned(*s,request);if(e)return e;
+ if(!*s)return 0;int error;
+ while(*request){struct ssx3_native_strm_retirement out={0};error=ssx3_native_strm_cancel_owned_continue(*s,*request,&out);movie_child(m,&out);
+  if(out.completed){error=ssx3_native_strm_release_owned(*s,request);if(error){if(!*request&&!m->cleanup_error)m->cleanup_error=error;return error;}break;}
+  if(!out.pending_io)return error?error:EBUSY;
+  bool joined=false;int wait=ssx3_native_strm_join_cleanup(*s,&joined);if(wait)return wait;if(!joined)return error?error:EBUSY;
  }
- int discarded=0;
- while(*s){
-  e=reap_stream(*s);if(e)return e;
-  struct ssx3_native_file_result result={0};e=ssx3_native_strm_close(s,&result);
-  if(!*s)return e;
-  if(e==EBUSY&&!discarded){int d=ssx3_native_strm_discard_stopped(*s);if(!d){discarded=1;continue;}if(d!=EBUSY)return d;}
-  if(e!=EAGAIN&&e!=EBUSY)return e;
-  e=pump_stream(m,*s,0,NULL,1);if(e)return e;
+ while(*s){struct ssx3_native_file_result result={0};struct ssx3_native_strm_retirement out={0};
+  error=ssx3_native_strm_close_continue(s,&result,&out);movie_child(m,&out);if(out.completed)return out.cleanup_error;
+  if(!out.pending_io)return error?error:EBUSY;
+  bool joined=false;int wait=ssx3_native_strm_join_cleanup(*s,&joined);if(wait)return wait;if(!joined)return error?error:EBUSY;
  }
  return 0;
 }
@@ -343,33 +345,23 @@ static int close_movie(struct ssx3_native_movie *m,int *completed)
   e=ssx3_native_movie_image_cancel_presentation(&m->image);if(e)return e;
   /* 1706E0 releases the held video frame before retiring its renderer. */
   if(m->decoder.ready){e=ssx3_native_movie_decoder_release_frame(&m->decoder);if(e)return e;}
-  e=ssx3_native_movie_image_close(&m->image);if(e)return e;
+  struct ssx3_native_strm_retirement image={0};e=ssx3_native_movie_image_close_continue(&m->image,&image);movie_child(m,&image);
+  if(!image.completed)return e?e:EBUSY;
   if(m->counted_active){--active_movies;m->counted_active=0;} /* 170739 */
  }
- if(m->decoder.pending){
-  e=ssx3_native_movie_decoder_retire_packet(&m->decoder);
-  if(e){
-   int done=m->decoder.pending==NULL;
-   if(!done&&m->decoder.pinned&&m->decoder.returned&&m->decoder.retirement_error){
-    int r=ssx3_native_movie_decoder_release_failed_packet(&m->decoder,&done);
-    if(r&&!done)return r;
-    if(r&&!m->cleanup_error)m->cleanup_error=r;
-   }
-   if(!done)return e;
-   if(!m->cleanup_error)m->cleanup_error=e;
-  }
+ if(m->decoder.pending){struct ssx3_native_strm_retirement out={0};
+  e=ssx3_native_movie_decoder_retire_packet_continue(&m->decoder,&out);movie_child(m,&out);
+  if(!out.completed)return e?e:EBUSY;
  }
  if(m->decoder.ready){e=ssx3_native_movie_decoder_release_frame(&m->decoder);if(e)return e;}
  if(m->decoder.advance.phase){e=ssx3_native_movie_decoder_cancel_advance(&m->decoder);if(e)return e;}
  if(m->decoder.codec||m->decoder.planes){e=ssx3_native_movie_decoder_close(&m->decoder);if(e)return e;}
  if(m->first_packet){
-  e=first_return(m);if(e&&m->first_packet)return e;
+  e=close_first_packet(m);if(e&&m->first_packet)return e;
   if(e&&!m->cleanup_error)m->cleanup_error=e;
  }
- if(m->audio){
-  e=ssx3_native_movie_audio_close(&m->audio);
-  if(e&&m->audio)return e;
-  if(e&&!m->cleanup_error)m->cleanup_error=e;
+ if(m->audio){struct ssx3_native_strm_retirement out={0};e=ssx3_native_movie_audio_close_continue(&m->audio,&out);movie_child(m,&out);
+  if(!out.completed)return e?e:EBUSY;
  }
  if(m->clock.scheduler){e=ssx3_native_movie_clock_close(&m->clock);if(e)return e;}
  e=close_stream(m,&m->video_stream,&m->video_request);
@@ -380,12 +372,17 @@ static int close_movie(struct ssx3_native_movie *m,int *completed)
  if(e&&!m->cleanup_error)m->cleanup_error=e;
  e=m->cleanup_error;m->phase=0;*completed=1;return e;
 }
+int ssx3_native_movie_close_continue(struct ssx3_native_movie **owner,struct ssx3_native_strm_retirement *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_native_strm_retirement){0};if(!owner||!*owner)return EINVAL;
+ struct ssx3_native_movie *m=*owner;if(m->close_running)return EBUSY;m->close_running=1;m->stream_pending_io=0;
+ int completed=0,error=close_movie(m,&completed);m->close_running=0;
+ out->operation_error=m->failure;out->cleanup_error=m->cleanup_error;out->pending_io=m->stream_pending_io;out->completed=completed;
+ if(!completed)return error?error:EBUSY;
+ free(m);*owner=NULL;out->pending_io=0;return out->cleanup_error;
+}
 int ssx3_native_movie_close(struct ssx3_native_movie **out,int *native_error)
 {
- if(!native_error)return 0;
- *native_error=0;
- if(!out||!*out){*native_error=EINVAL;return 0;}
- int completed=0,e=close_movie(*out,&completed);
- if(!completed){*native_error=e?e:EIO;return 0;}
- free(*out);*out=NULL;*native_error=e;return 1;
+ if(!native_error)return 0;struct ssx3_native_strm_retirement result={0};
+ *native_error=ssx3_native_movie_close_continue(out,&result);return result.completed;
 }

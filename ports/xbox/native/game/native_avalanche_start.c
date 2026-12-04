@@ -68,7 +68,7 @@ int ssx3_avalanche_start_live(struct ssx3_avalanche_owner *o,uint32_t key,
 {
  if(!o||!o->constructed||!result)return EINVAL;
  if(game&&game->players&&game->players->danger&&game->players->danger->frame_stage)return EBUSY;
- if(o->restore_active&&!o->restore_internal)return EBUSY;
+ if(o->clear_active||o->install||(o->restore_active&&!o->restore_internal))return EBUSY;
  int e=ssx3_avalanche_bind_resource(o);if(e)return e;
  *result=INT32_MIN;
  for(struct ssx3_avalanche_definition_root *r=o->definitions;r;r=r->next){
@@ -86,7 +86,7 @@ int ssx3_avalanche_start_live(struct ssx3_avalanche_owner *o,uint32_t key,
   a->game=game;a->definition=r;a->sound=audio;a->sound_context=sound;a->danger=game->players->danger;a->render=render;o->active_instances[slot]=a;
   size_t cursor=0;
   for(struct ssx3_avalanche_node_definition *d=r->nodes;d;d=d->next){
-   while(cursor<64&&o->nodes[cursor].definition)++cursor;
+   while(cursor<64&&(o->nodes[cursor].definition||o->nodes[cursor].reset_pending||o->nodes[cursor].retire_error))++cursor;
    if(cursor==64){unlink_exhausted(a);a->definition=NULL;a->nodes=NULL;a->retire_started=1;
     e=ssx3_avalanche_retire_instance(o,slot);if(e)return e;return 0;}
    struct ssx3_avalanche_node *n=&o->nodes[cursor];
@@ -110,22 +110,27 @@ int ssx3_avalanche_start_live(struct ssx3_avalanche_owner *o,uint32_t key,
 
 /* 137970: the ordered array retires first, then each real node/actor and
  * its particle tracks, then Sound and finally the gameplay counter. */
-int ssx3_avalanche_retire_instance(struct ssx3_avalanche_owner *o,size_t slot)
+int ssx3_avalanche_retire_instance_continue(struct ssx3_avalanche_owner *o,size_t slot,int *done)
 {
+ if(!done)return EINVAL;*done=0;
  if(!o||!o->constructed||slot>=16)return EINVAL;
  if(o->restore_active&&!o->restore_internal)return EBUSY;
- struct ssx3_avalanche_active_instance *a=o->active_instances[slot];if(!a)return 0;
+ struct ssx3_avalanche_active_instance *a=o->active_instances[slot];if(!a){*done=1;return 0;}
  if(a->danger&&a->danger->frame_stage)return EBUSY;
  if(!a->retire_started){free(a->node_order);a->node_order=NULL;a->retire_started=1;}
- while(a->nodes){struct ssx3_avalanche_node *n=a->nodes;
-  int e=ssx3_avalanche_node_retire(n,1,a->render);if(e)return e;a->nodes=n->next_active;}
+ while(a->nodes){struct ssx3_avalanche_node *n=a->nodes;int retired=0;
+  int e=ssx3_avalanche_node_retire_continue(n,1,a->render,&retired);
+  if(n->retire_error&&!a->retire_error)a->retire_error=n->retire_error;
+  if(!retired)return e?e:EBUSY;if(e&&!a->retire_error)a->retire_error=e;a->nodes=n->next_active;}
  a->definition=NULL;
- if(a->sound_counted){int e=ssx3_avalanche_sound_end(a->sound);
-  if(!e||!a->sound->sound)a->sound_counted=0;
-  if(e)return e;}
+ if(a->sound_counted){int retired=0,e=ssx3_avalanche_sound_end_continue(a->sound,&retired);
+  if(a->sound->retirement_error&&!a->retire_error)a->retire_error=a->sound->retirement_error;
+  if(!retired)return e?e:EBUSY;a->sound_counted=0;if(e&&!a->retire_error)a->retire_error=e;}
  if(a->danger_counted){if(a->danger->avalanche_count)--a->danger->avalanche_count;a->danger_counted=0;}
  if(a->owner_loans&1){int e=ssx3_native_sound_context_release_avalanche(a->sound_context);if(e)return e;a->owner_loans&=~1u;}
  if(a->owner_loans&2){--a->danger->avalanche_borrowers;a->owner_loans&=~2u;}
  if(a->owner_loans&4){int e=ssx3_native_gameplay_release_avalanche(a->game);if(e)return e;a->owner_loans&=~4u;}
- o->active_instances[slot]=NULL;free(a);return 0;
+ int error=a->retire_error;o->active_instances[slot]=NULL;free(a);*done=1;return error;
 }
+int ssx3_avalanche_retire_instance(struct ssx3_avalanche_owner *o,size_t slot)
+{int done=0;return ssx3_avalanche_retire_instance_continue(o,slot,&done);}

@@ -1,3 +1,4 @@
+#include "native_script_archive_slots.h"
 #include "native_gameplay_course.h"
 #include "native_gameplay_final_managers.h"
 #include "native_gameplay_state_transition.h"
@@ -8,6 +9,7 @@
 #include "native_gameplay_owner.h"
 #include "native_gameplay_world.h"
 #include "native_gameplay_hud_ui.h"
+#include "native_replay_owner.h"
 #include "native_game_services.h"
 #include "native_gameplay_snowfall.h"
 #include "native_gameplay_viewport_effect.h"
@@ -78,7 +80,8 @@ int ssx3_gameplay_post_menu_step(struct ssx3_gameplay_post_menu *o,int *ready)
  if(o->stage==6){g->field_a8=0;g->field_a8_ready=1;o->stage=7;}
  if(o->stage==7){e=ssx3_native_sound_context_load_world(o->sound,&o->roster->reset);
   if(o->sound->world_start.load_stage||o->sound->world_start.error)o->sound_started=1;
-  if(e)return fail(o,e);o->stage=8;}
+  if(e){if((e==EBUSY||e==EAGAIN)&&!o->sound->world_start.error&&o->sound->world_start.load_stage<11&&
+    !o->sound->source_stopped&&!o->sound->process->retiring&&!o->sound->world_start.retire_stage&&!o->sound->world_crowd_phase)return 0;return fail(o,e);}o->stage=8;}
  if(o->stage==8){struct ssx3_native_game_loop *loop=g->process->frontend->game_loop;
   ssx3_native_game_transition_set_target(&loop->transition,99.0f,&loop->game_updates);o->stage=9;}
  if(o->stage==9){
@@ -89,8 +92,8 @@ int ssx3_gameplay_post_menu_step(struct ssx3_gameplay_post_menu *o,int *ready)
   e=ssx3_gameplay_hud_ui_open(o->ui_owner,g,configuration);if(e)return fail(o,e);o->stage=10;}
  if(o->stage==10){
   struct module_publication_call call={g,0};int native=0;
-  if(!ssx3_renderer_source_call(g->world->render->renderer,module_publication_on_source,&call,&native))return fail(o,native?native:EIO);
-  if(call.error)return fail(o,call.error);
+  if(!ssx3_renderer_source_call(g->world->render->renderer,module_publication_on_source,&call,&native)){if(native==EBUSY||native==EAGAIN)return 0;return fail(o,native?native:EIO);}
+  if(call.error){if(call.error==EBUSY||call.error==EAGAIN)return 0;return fail(o,call.error);}
   o->stage=11;
  }
  if(o->stage==11){int initial_ready=0;e=ssx3_gameplay_post_menu_initial_phase(o,&initial_ready);
@@ -102,6 +105,14 @@ int ssx3_gameplay_post_menu_step(struct ssx3_gameplay_post_menu *o,int *ready)
 }
 /* One actual CAC90 / alertable yield / readiness iteration per call. The
  * caller publishes CD1C1 before calling and retains this owner until teardown. */
+static void module_playback_controller_on_source(void *context)
+{
+ struct module_publication_call *c=context;struct ssx3_native_gameplay_state *g=c->game;
+ if(!g->process||!g->process->frontend||!g->replay||!g->replay->constructed||!g->replay->recording_initialized||g->replay->state!=8||!g->replay->input_gate_601){c->error=ENODATA;return;}
+ int32_t selected=g->process->frontend->settings_controller;
+ if(selected<0||selected>=4){c->error=ERANGE;return;}
+ g->replay->reset_24=selected;
+}
 int ssx3_gameplay_post_menu_initial_phase(struct ssx3_gameplay_post_menu *o,int *ready)
 {
  if(!o||!ready||!o->game||o->stage!=11||o->closing)return EINVAL;
@@ -109,6 +120,15 @@ int ssx3_gameplay_post_menu_initial_phase(struct ssx3_gameplay_post_menu *o,int 
  if(o->error)return o->error;
  int admission=construction_actor(g,o->roster?o->roster->files:NULL);if(admission)return admission;
  int e=0,native=0;
+ if(o->roster->playback){
+  if(!o->initial_phase_stage)o->initial_phase_stage=5;
+  if(o->initial_phase_stage==5){struct module_publication_call call={g,0};
+   if(!ssx3_renderer_source_call(g->world->render->renderer,module_playback_controller_on_source,&call,&native)){if(native==EBUSY||native==EAGAIN)return 0;return fail(o,native?native:EIO);}
+   if(call.error)return fail(o,call.error);o->initial_phase_stage=6;}
+  if(o->initial_phase_stage==6){e=ssx3_gameplay_state_request_deferred(g,16,0);
+   if(e){if((e==EBUSY||e==EAGAIN)&&!g->replay_restore_damaged&&!g->state_service.module_snapshot_damaged)return 0;return fail(o,e);}o->initial_phase_stage=4;}
+  if(o->initial_phase_stage==4){*ready=1;return 0;}return fail(o,EINVAL);
+ }
  if(!o->initial_phase_stage){
   e=ssx3_gameplay_state_request_course_phase(g);if(e)return fail(o,e);
   o->initial_phase_stage=1;o->roster->initial_phase_started=1;
@@ -161,16 +181,16 @@ int ssx3_gameplay_post_menu_retire_ui(struct ssx3_gameplay_post_menu *o)
  /* Keep the actual Script loan and partial phase until its real cleanup. */
  if(o->initial_phase_stage){
   if(g->course_phase.script)o->script_archive_retire=1;
-  e=ssx3_gameplay_course_phase_shutdown_channels(g,&g->course_phase);
-  if(e){cleanup_result(o,e);if(g->course_phase.script)return e;}
-  o->initial_phase_stage=0;
+  struct ssx3_sound_cancel_outcome child={0};e=ssx3_gameplay_course_phase_shutdown_channels_continue(g,&g->course_phase,&child);
+  if(child.operation_error&&!o->error)o->error=child.operation_error;if(child.cleanup_error&&!o->cleanup_error)o->cleanup_error=child.cleanup_error;
+  if(!child.completed)return e?e:EBUSY;o->initial_phase_stage=0;
  }
  /* CC68F UI retirement precedes MenuSys and bucket/World retirement. */
  if(o->ui_owner){if(o->ui_owner->game){e=ssx3_gameplay_hud_ui_close(o->ui_owner);if(e)return cleanup_result(o,e);}
   free(o->ui_owner);o->ui_owner=NULL;}
  return 0;
 }
-int ssx3_gameplay_post_menu_retire(struct ssx3_gameplay_post_menu *o)
+static int retire_post_menu(struct ssx3_gameplay_post_menu *o,struct ssx3_grid_retirement_outcome *out)
 {
  int e=ssx3_gameplay_post_menu_retire_ui(o);if(e)return e;
  if(!o||!o->game)return 0;
@@ -199,29 +219,41 @@ int ssx3_gameplay_post_menu_retire(struct ssx3_gameplay_post_menu *o)
  e=ssx3_gameplay_cc990_roster_release_effects(o->roster);if(e)return cleanup_result(o,e);
  /* CC94C/11E280 precedes the distinct CC957/10C2F0 and CC962/10A590.
   * The process audio service survives the destroyed World and Players. */
- if(o->sound_started&&o->sound_retire_stage==0){int consumed=0;
-  if(!o->sound->process||!o->sound->process->world_audio)return cleanup_result(o,ENODATA);
-  e=ssx3_world_audio_group_retire_all(o->sound,o->sound->process->world_audio,&consumed);
-  if(!consumed)return cleanup_result(o,e?e:EBUSY);
-  if(e&&!o->cleanup_error)o->cleanup_error=e;o->sound_retire_stage=1;
+ if(o->sound_started&&o->sound_retire_stage==0){struct ssx3_sound_cancel_outcome child={0};
+  if(!o->sound->process||!o->sound->process->world_audio)return ENODATA;
+  e=ssx3_world_audio_group_retire_all_continue(o->sound,o->sound->process->world_audio,&child);
+  if(child.operation_error&&!o->error)o->error=child.operation_error;if(child.cleanup_error&&!o->cleanup_error)o->cleanup_error=child.cleanup_error;
+  if(!child.completed)return e?e:EBUSY;o->sound_retire_stage=1;
  }
  if(o->sound_started&&o->sound_retire_stage==1){
-  e=ssx3_world_audio_clear_selected(o->sound->process->world_audio);if(e)return cleanup_result(o,e);
-  o->sound_retire_stage=2;
+  e=ssx3_world_audio_clear_selected(o->sound->process->world_audio);if(e)return e;o->sound_retire_stage=2;
  }
- if(o->sound_started&&o->sound_retire_stage==2){int consumed=0;
-  e=ssx3_native_sound_context_retire_gameplay(o->sound,&consumed);
-  if(!consumed)return cleanup_result(o,e?e:EBUSY);
-  if(e&&!o->cleanup_error)o->cleanup_error=e;o->sound_retire_stage=3;
+ if(o->sound_started&&o->sound_retire_stage==2){struct ssx3_sound_cancel_outcome child={0};
+  e=ssx3_native_sound_context_retire_gameplay_continue(o->sound,&child);
+  if(child.operation_error&&!o->error)o->error=child.operation_error;if(child.cleanup_error&&!o->cleanup_error)o->cleanup_error=child.cleanup_error;
+  if(!child.completed)return e?e:EBUSY;o->sound_retire_stage=3;
  }
- if(o->sound_started){int consumed=0;e=ssx3_native_sound_context_retire_world(o->sound,&consumed);
-  if(!consumed)return cleanup_result(o,e?e:EBUSY);
-  if(e&&!o->cleanup_error)o->cleanup_error=e;o->sound_started=0;}
+ if(o->sound_started){struct ssx3_sound_cancel_outcome child={0};e=ssx3_native_sound_context_retire_world_continue(o->sound,&child);
+  if(child.operation_error&&!o->error)o->error=child.operation_error;if(child.cleanup_error&&!o->cleanup_error)o->cleanup_error=child.cleanup_error;
+  if(!child.completed)return e?e:EBUSY;o->sound_started=0;}
  if(o->script_archive_retire){
   int native=0;struct ssx3_native_file_result result={0};
   if(!g->script_channels)return cleanup_result(o,ENODATA);
-  if(!ssx3_script_course_close(g->script_channels,&result,&native))return cleanup_result(o,native?native:EIO);
-  o->script_archive_retire=0;
+  struct ssx3_script_close_outcome closed={0};native=ssx3_script_course_close_continue(g->script_channels,&result,&closed);
+  if(closed.operation_error&&!o->error)o->error=closed.operation_error;
+  if(closed.cleanup_error&&!o->cleanup_error)o->cleanup_error=closed.cleanup_error;
+  if(!closed.completed)return native?native:EBUSY;o->script_archive_retire=0;
  }
- g->post_menu=NULL;int result=o->cleanup_error;memset(o,0,sizeof *o);return result;
+ g->post_menu=NULL;out->operation_error=o->error;out->cleanup_error=o->cleanup_error;out->completed=1;memset(o,0,sizeof *o);return out->cleanup_error;
+}
+
+int ssx3_gameplay_post_menu_retire_continue(struct ssx3_gameplay_post_menu *o,struct ssx3_grid_retirement_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_grid_retirement_outcome){0};if(!o)return EINVAL;
+ if(!o->game){out->completed=1;return 0;}int error=retire_post_menu(o,out);
+ if(!out->completed){out->operation_error=o->error;out->cleanup_error=o->cleanup_error;}return error;
+}
+int ssx3_gameplay_post_menu_retire(struct ssx3_gameplay_post_menu *o)
+{
+ struct ssx3_grid_retirement_outcome out={0};return ssx3_gameplay_post_menu_retire_continue(o,&out);
 }

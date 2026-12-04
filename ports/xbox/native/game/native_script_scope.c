@@ -1,4 +1,5 @@
 #include "native_script_scope.h"
+#include "native_sound_cancel_outcome.h"
 #include "native_script_curve_value.h"
 #include "native_script_event_value.h"
 #include "native_script_pulse_value.h"
@@ -18,7 +19,7 @@ struct ssx3_native_script_local {
  unsigned borrowed_asset;
 };
 static uint16_t word(const unsigned char *p){return (uint16_t)(p[0]|(uint16_t)p[1]<<8);}
-int ssx3_native_script_scope_open_curves(struct ssx3_native_script_scope *scope,
+static int ssx3_native_script_scope_open_curves_owner(struct ssx3_native_script_scope *scope,
  struct ssx3_native_script_arena *arena,const void *records,size_t bytes,uint8_t count,
  int has_real_observer,int *error)
 {
@@ -59,7 +60,13 @@ int ssx3_native_script_scope_open_curves(struct ssx3_native_script_scope *scope,
  }
  scope->active=1;return 1;
 }
-int ssx3_native_script_scope_open_program(struct ssx3_native_script_scope *scope,struct ssx3_native_script_arena *arena,struct ssx3_script_program_command *command,int has_real_observer,int *error)
+int ssx3_native_script_scope_open_curves(struct ssx3_native_script_scope *scope,struct ssx3_native_script_arena *arena,const void *records,size_t bytes,uint8_t count,int has_real_observer,int *error)
+{
+ if(!scope||!error)return 0;int empty=scope->arena==NULL;int ok=ssx3_native_script_scope_open_curves_owner(scope,arena,records,bytes,count,has_real_observer,error);
+ if(!ok&&empty&&scope->arena){if(!*error)*error=EIO;scope->native_error=*error;}return ok;
+}
+
+static int ssx3_native_script_scope_open_program_owner(struct ssx3_native_script_scope *scope,struct ssx3_native_script_arena *arena,struct ssx3_script_program_command *command,int has_real_observer,int *error)
 {
  if(!scope||scope->arena||!arena||!command||!error)return 0;*error=0;
  if(has_real_observer){*error=ENOTSUP;return 0;}
@@ -116,10 +123,16 @@ int32_t ssx3_native_script_scope_next_boundary(const struct ssx3_native_script_s
  }
  return next;
 }
+int ssx3_native_script_scope_open_program(struct ssx3_native_script_scope *scope,struct ssx3_native_script_arena *arena,struct ssx3_script_program_command *command,int has_real_observer,int *error)
+{
+ if(!scope||!error)return 0;int empty=scope->arena==NULL;int ok=ssx3_native_script_scope_open_program_owner(scope,arena,command,has_real_observer,error);
+ if(!ok&&empty&&scope->arena){if(!*error)*error=EIO;scope->native_error=*error;}return ok;
+}
+
 int ssx3_native_script_scope_update_values(struct ssx3_native_script_scope *scope,float time,float elapsed,unsigned char *result,uint32_t *changes,int *error)
 {
  if(!scope||!scope->active||!result||!changes||!error)return 0;*error=0;*changes=0;
- if(scope->dispatching||(scope->task&&scope->task->retiring)){*error=EBUSY;return 0;}
+ if(scope->dispatching||scope->closing||(scope->task&&scope->task->retiring)){*error=EBUSY;return 0;}
  if(scope->native_error){*error=scope->native_error;return 0;}
  unsigned char animated=0;uint32_t changed=0;
  for(size_t i=0;i<scope->constructed;i++){
@@ -168,7 +181,7 @@ int ssx3_native_script_scope_reset(struct ssx3_native_script_scope *scope,unsign
 {
  if(!scope||!result||!error)return 0;*error=0;
  if(!scope->active){*result=0;return 1;}
- if(scope->dispatching||(scope->task&&scope->task->retiring)){*error=EBUSY;return 0;}
+ if(scope->dispatching||scope->closing||(scope->task&&scope->task->retiring)){*error=EBUSY;return 0;}
  if(scope->native_error){*error=scope->native_error;return 0;}
  unsigned char animated=0;uint32_t changed=0;
  for(size_t i=0;i<scope->constructed;i++){
@@ -183,24 +196,28 @@ int ssx3_native_script_scope_reset(struct ssx3_native_script_scope *scope,unsign
 int ssx3_native_script_scope_flush(struct ssx3_native_script_scope *scope,unsigned char *animated,int *error)
 {
  if(!scope||!animated||!error)return 0;*error=0;
- if(scope->dispatching||(scope->task&&scope->task->retiring)){*error=EBUSY;return 0;}
+ if(scope->dispatching||scope->closing||(scope->task&&scope->task->retiring)){*error=EBUSY;return 0;}
  if(scope->native_error){*error=scope->native_error;return 0;}
  /* F1CA0 sends literal zero time and elapsed, before clearing its mask. */
  if(!notify(scope,0.0f,0.0f,scope->changed,error))return 0;
  *animated=scope->animated;
  scope->animated=0;scope->changed=0;scope->pending_notification=0;return 1;
 }
-static int close_curves(struct ssx3_native_script_scope *scope,int retiring,int *error)
+static int close_curves(struct ssx3_native_script_scope *scope,int retiring,int *error,struct ssx3_sound_cancel_outcome *out)
 {
- if(!scope||!scope->arena||!error)return 0;*error=0;
+ if(!scope||!error)return 0;*error=0;
+ if(!scope->arena){if(scope->observer||scope->locals||scope->locals_storage.chunk||scope->constructed){*error=EINVAL;return 0;}
+  *out=(struct ssx3_sound_cancel_outcome){1,scope->native_error?scope->native_error:scope->close_operation_error,scope->close_cleanup_error};memset(scope,0,sizeof *scope);return 1;}
  if(scope->dispatching){*error=EBUSY;return 0;}
  if(retiring){if(!scope->task||!scope->task->retiring){*error=EINVAL;return 0;}}
  else if(scope->task&&scope->task->retiring){*error=EBUSY;return 0;}
- /* F20A0 invokes the selected handler before releasing any local. */
- if(scope->observer){
-  int ok=retiring?ssx3_native_script_observer_detach_retiring(scope->observer_registry,scope->observer,error):
-   ssx3_native_script_observer_detach(scope->observer_registry,scope->observer,error);
-  if(!ok)return 0;
+ scope->closing=1;if(scope->native_error&&!scope->close_operation_error)scope->close_operation_error=scope->native_error;
+ if(scope->observer){struct ssx3_sound_cancel_outcome child={0};
+  *error=retiring?ssx3_native_script_observer_detach_retiring_continue(scope->observer_registry,scope->observer,&child):
+   ssx3_native_script_observer_detach_continue(scope->observer_registry,scope->observer,&child);
+  if(child.operation_error&&!scope->close_operation_error)scope->close_operation_error=child.operation_error;
+  if(child.cleanup_error&&!scope->close_cleanup_error)scope->close_cleanup_error=child.cleanup_error;
+  if(!child.completed)return 0;*error=0;
  }
  /* F20A0 resets/releases each live value in source order. The constructed
   * count retains successful partial work on a native failure. */
@@ -218,10 +235,28 @@ static int close_curves(struct ssx3_native_script_scope *scope,int retiring,int 
   }
  }
  if(scope->locals_storage.chunk&&!ssx3_native_script_arena_release(scope->arena,&scope->locals_storage)){*error=EBUSY;return 0;}
+ *out=(struct ssx3_sound_cancel_outcome){1,scope->close_operation_error,scope->close_cleanup_error};
  *scope=(struct ssx3_native_script_scope){0};return 1;
 }
 
+static int scope_close_continue(struct ssx3_native_script_scope *scope,int retiring,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;memset(out,0,sizeof *out);int e=0,done=close_curves(scope,retiring,&e,out);
+ if(done)return out->cleanup_error;
+ if(scope){out->operation_error=scope->close_operation_error?scope->close_operation_error:scope->native_error;out->cleanup_error=scope->close_cleanup_error;}
+ return e?e:EBUSY;
+}
+int ssx3_native_script_scope_close_retiring_continue(struct ssx3_native_script_scope *scope,struct ssx3_sound_cancel_outcome *out)
+{return scope_close_continue(scope,1,out);}
+int ssx3_native_script_scope_close_curves_continue(struct ssx3_native_script_scope *scope,struct ssx3_sound_cancel_outcome *out)
+{return scope_close_continue(scope,0,out);}
 int ssx3_native_script_scope_close_retiring(struct ssx3_native_script_scope *scope,int *error)
-{return close_curves(scope,1,error);}
+{
+ if(!error)return 0;struct ssx3_sound_cancel_outcome out={0};int e=scope_close_continue(scope,1,&out);
+ *error=out.completed&&out.operation_error?out.operation_error:e;return out.completed&&!*error;
+}
 int ssx3_native_script_scope_close_curves(struct ssx3_native_script_scope *scope,int *error)
-{return close_curves(scope,0,error);}
+{
+ if(!error)return 0;struct ssx3_sound_cancel_outcome out={0};int e=scope_close_continue(scope,0,&out);
+ *error=out.completed&&out.operation_error?out.operation_error:e;return out.completed&&!*error;
+}

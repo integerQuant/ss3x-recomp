@@ -95,6 +95,7 @@ int ssx3_player_manager_state3_through_animation(struct ssx3_player_manager *m,i
 {
  if(!m||!completed||!m->constructed)return EINVAL;*completed=0;
  if(m->populated_init.stage||m->mission_construct.stage)return EBUSY;
+ if(ssx3_player_manager_cancellation_busy(m))return EBUSY;
  if(m->state3_animation.error)return m->state3_animation.error;
  if(!m->state3_animation.stage)m->state3_animation.stage=1;
  if(m->state3_animation.stage==1){int done=0;int e=ssx3_player_manager_state3_through_control(m,&done);
@@ -109,9 +110,18 @@ int ssx3_player_manager_state3_through_animation(struct ssx3_player_manager *m,i
  }
  memset(&m->state3_animation,0,sizeof m->state3_animation);*completed=1;return 0;
 }
+int ssx3_player_manager_state3_through_animation_abort_continue(struct ssx3_player_manager *m,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!m)return EINVAL;
+ struct ssx3_runtime_cancel *c=&m->cancellations.animation;
+ ssx3_runtime_cancel_begin(c,m->state3_animation.error);
+ {struct ssx3_sound_cancel_outcome child={0};int e=ssx3_player_manager_state3_through_control_abort_continue(m,&child);
+  ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);}
+ memset(&m->state3_animation,0,sizeof m->state3_animation);
+ return ssx3_runtime_cancel_complete(c,out);
+}
 int ssx3_player_manager_state3_through_animation_abort(struct ssx3_player_manager *m)
 {
- if(!m||!m->state3_animation.stage)return EINVAL;int first=m->state3_animation.error;
- if(m->state3_control.stage){int e=ssx3_player_manager_state3_through_control_abort(m);if(m->state3_control.stage)return e?e:EBUSY;if(e&&!first)first=e;}
- memset(&m->state3_animation,0,sizeof m->state3_animation);return first;
+ if(!m||!m->state3_animation.stage)return EINVAL;struct ssx3_sound_cancel_outcome out={0};
+ int e=ssx3_player_manager_state3_through_animation_abort_continue(m,&out);return out.operation_error?out.operation_error:e;
 }

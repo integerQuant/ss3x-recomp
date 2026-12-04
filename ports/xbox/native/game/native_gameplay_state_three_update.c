@@ -22,6 +22,7 @@
  * comes only from actual Manager 15440/11E90 dispatch. */
 int ssx3_gameplay_state_update_three(struct ssx3_native_gameplay_state *g)
 {
+ if(g&&g->cancellations.three_update.active)return EBUSY;
  if(!g||!g->constructed||!g->process||!g->process->frontend||!g->players||!g->replay||!g->ui)return EINVAL;
  struct ssx3_native_first_state_process *f=g->process->frontend;
  if(!f->services||!f->audio||!f->audio->owner||!g->course||!g->world||!g->actor_registry)return ENODATA;
@@ -74,13 +75,25 @@ int ssx3_gameplay_state_update_three(struct ssx3_native_gameplay_state *g)
   g->state_three_update.sound=NULL;g->state_three_update.stage=0;}
  return 0;
 }
+int ssx3_gameplay_state_abort_three_update_continue(struct ssx3_native_gameplay_state *g,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!g)return EINVAL;
+ struct ssx3_runtime_cancel *c=&g->cancellations.three_update;ssx3_runtime_cancel_begin(c,g->state_three_update.error);
+ struct ssx3_native_sound_context *sound=g->state_three_update.sound;
+ if(sound){
+  if(c->cursor==0){if(sound->countdown_one.stage||c->index){c->index=1;struct ssx3_sound_cancel_outcome child={0};
+    int e=ssx3_sound_countdown_music_one_abort_continue(sound,&child);ssx3_runtime_cancel_join(c,&child);
+    if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);}c->index=0;c->cursor=1;}
+  if(c->cursor==1){if(!c->index)c->index=sound->startgate.stage?1u:2u;
+   struct ssx3_sound_cancel_outcome child={0};int e=c->index==1?
+    ssx3_sound_startgate_cancel_continue(sound,&child):ssx3_sound_state3_begin_cue_cancel_continue(sound,&child);
+   ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);c->cursor=2;}
+  int e=ssx3_native_sound_context_release_player(sound);ssx3_runtime_cancel_cleanup(c,e);
+  if(e)return ssx3_runtime_cancel_pending(c,out,e);g->state_three_update.sound=NULL;
+ }
+ g->state_three_update.stage=0;g->state_three_update.error=0;return ssx3_runtime_cancel_complete(c,out);
+}
 int ssx3_gameplay_state_abort_three_update(struct ssx3_native_gameplay_state *g)
 {
- if(!g||!g->state_three_update.stage||!g->state_three_update.sound)return EINVAL;
- int first=g->state_three_update.error,e=0,done=0;
- if(g->state_three_update.sound->countdown_one.stage){e=ssx3_sound_countdown_music_one_abort(g->state_three_update.sound,&done);if(!done)return e?e:EBUSY;if(e&&!first)first=e;if(first&&!g->state_three_update.error)g->state_three_update.error=first;}
- if(g->state_three_update.sound->startgate.stage){e=ssx3_sound_startgate_cancel(g->state_three_update.sound,&done);if(!done)return e?e:EBUSY;if(e&&!first)first=e;if(first&&!g->state_three_update.error)g->state_three_update.error=first;}
- else {e=ssx3_sound_state3_begin_cue_cancel(g->state_three_update.sound,&done);if(!done)return e?e:EBUSY;if(e&&!first)first=e;if(first&&!g->state_three_update.error)g->state_three_update.error=first;}
- e=ssx3_native_sound_context_release_player(g->state_three_update.sound);if(e)return e;
- g->state_three_update.sound=NULL;g->state_three_update.stage=0;g->state_three_update.error=0;return first;
+ struct ssx3_sound_cancel_outcome out={0};int e=ssx3_gameplay_state_abort_three_update_continue(g,&out);return out.operation_error?out.operation_error:e;
 }

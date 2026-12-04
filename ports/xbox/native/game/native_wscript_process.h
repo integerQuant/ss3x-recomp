@@ -1,5 +1,6 @@
 #ifndef SSX3_NATIVE_WSCRIPT_PROCESS_H
 #define SSX3_NATIVE_WSCRIPT_PROCESS_H
+#include "native_runtime_cancel.h"
 #include "native_rider_metrics.h"
 #include "native_wscript_program.h"
 enum ssx3_wscript_event_kind {SSX3_WSCRIPT_OBJECT=0x70000,SSX3_WSCRIPT_JUMP=0x70001,SSX3_WSCRIPT_LAND=0x70002,
@@ -9,8 +10,11 @@ struct ssx3_wscript_event {enum ssx3_wscript_event_kind kind;union {struct ssx3_
  * enqueue never fabricates delivery or discards an unhandled event. */
 struct ssx3_grid_script_actor_services;struct ssx3_native_game_process_context;struct ssx3_native_gameplay_state;
 struct ssx3_game_world_map_process;struct ssx3_grid_object;struct ssx3_player_impact;struct ssx3_world_contact;
-struct ssx3_wscript_process {struct ssx3_wscript_event events[32];int32_t event_count;
+struct ssx3_wscript_process {
+struct ssx3_runtime_cancel course_initialize_cancel,course_restart_cancel;
+  struct ssx3_runtime_cancel frame_cancel,challenge_failure_cancel;struct ssx3_wscript_event events[32];int32_t event_count;
  struct {int32_t read,write;struct {int32_t id,request,selection;} entries[16];} challenge_messages;
+ unsigned challenge_ui_abort_active;int challenge_ui_abort_operation_error,challenge_ui_abort_cleanup_error;struct ssx3_ui_context *challenge_ui_abort_context;
  int challenge_ui_error;unsigned challenge_ui_stage,challenge_ui_stack_pending; /* retained native CBE60 continuation */
  int32_t challenge_ui_id,challenge_ui_selection;
  struct {unsigned stage,selection_owned;int error;int32_t id,selection,previous;struct ssx3_wscript_mission_node *node;} challenge_failure;
@@ -75,6 +79,7 @@ struct ssx3_grid_world;
  * transition domain. Other domains refuse before changing the event queue. */
 int ssx3_wscript_process_frame(struct ssx3_wscript_process *,struct ssx3_grid_world *);
 int ssx3_wscript_process_frame_abort(struct ssx3_wscript_process *);
+int ssx3_wscript_process_frame_abort_continue(struct ssx3_wscript_process *,struct ssx3_sound_cancel_outcome *);
 struct ssx3_player;struct ssx3_world_contact;struct ssx3_player_impact;struct ssx3_native_gameplay_state;
 int ssx3_wscript_object_collision(struct ssx3_wscript_process *,struct ssx3_player *,const struct ssx3_world_contact *,const struct ssx3_player_impact *,struct ssx3_native_gameplay_state *);
 int ssx3_wscript_process_enqueue_object(struct ssx3_wscript_process *,uint32_t);
@@ -86,4 +91,6 @@ int ssx3_wscript_process_enqueue_jump(struct ssx3_wscript_process *);
 int ssx3_wscript_process_enqueue_land(struct ssx3_wscript_process *);
 /*1656D0:169040 case4 invokes the actual no-argument method+28. */
 int ssx3_wscript_process_enqueue_wipeout(struct ssx3_wscript_process *);
+int ssx3_wscript_course_initialize_abort_continue(struct ssx3_wscript_process *,struct ssx3_sound_cancel_outcome *);
+int ssx3_wscript_course_restart_abort_continue(struct ssx3_wscript_process *,struct ssx3_native_gameplay_state *,struct ssx3_sound_cancel_outcome *);
 #endif

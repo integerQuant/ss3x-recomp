@@ -40,4 +40,7 @@ int ssx3_course_requests_close(struct ssx3_course_requests *);
  * specific construction lifetime; real release/transition continuations may
  * not be discarded. World still retires all loaded and in-flight resources. */
 int ssx3_course_requests_cancel_initial(struct ssx3_course_requests *);
+struct ssx3_sound_cancel_outcome;
+int ssx3_course_requests_cancel_selection_continue(struct ssx3_course_requests *,unsigned,int,int,struct ssx3_sound_cancel_outcome *);
+int ssx3_course_requests_cancel_pass_continue(struct ssx3_course_requests *,struct ssx3_sound_cancel_outcome *);
 #endif

@@ -4,6 +4,11 @@
 #include <stddef.h>
 #include <stdint.h>
 struct ssx3_native_async_file_load;
+struct ssx3_native_async_file_retirement {int completed,operation_error,cleanup_error;};
+int ssx3_native_async_file_stop_continue(struct ssx3_native_async_file_load *,int32_t *,struct ssx3_native_async_file_retirement *);
+int ssx3_native_async_file_retire_continue(struct ssx3_native_async_file_load *,size_t *,struct ssx3_native_file_result *,struct ssx3_native_async_file_retirement *);
+int ssx3_native_async_file_close_continue(struct ssx3_native_async_file_load **,struct ssx3_native_file_result *,struct ssx3_native_async_file_retirement *);
+int ssx3_native_async_file_retirement_status(struct ssx3_native_async_file_load *,struct ssx3_native_async_file_retirement *);
 /*OPEN captures an owned pathname as179CA0 does. The caller retains its
  * destination until join returns. The channel and
  * its designated actor outlive the operation. The caller serializes join and

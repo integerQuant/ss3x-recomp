@@ -47,10 +47,12 @@ int ssx3_player_focus_replay_restore(struct ssx3_player_focus_replay_restore *o,
  for(size_t i=0;i<focus->state;i++)ssx3_grid_object_query_release(q->objects[i]);free(q->objects);q->objects=o->objects;q->capacity=o->count;focus->state=(uint32_t)o->count;
  o->objects=NULL;free(o->flags);focus->snapshot_active=0;memset(o,0,sizeof *o);*completed=1;return 0;
 }
-int ssx3_player_focus_replay_abort(struct ssx3_player_focus_replay_restore *o)
+int ssx3_player_focus_replay_abort_continue(struct ssx3_player_focus_replay_restore *o,struct ssx3_sound_cancel_outcome *out)
 {
- if(!o||!o->stage)return EINVAL;int error=o->error;
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!o||!o->stage)return EINVAL;out->operation_error=o->error;
  for(size_t i=o->read;i>0;i--){struct ssx3_grid_object *object=o->objects?o->objects[i-1]:NULL;if(object){uint32_t now=object->draw.lighting_subject.flags;
   object->draw.lighting_subject.flags=now^((now^o->flags[i-1])&0x300u);object->spatial.kind=object->draw.lighting_subject.flags;ssx3_grid_object_query_release(object);}}
- free(o->objects);free(o->flags);o->focus->snapshot_active=0;memset(o,0,sizeof *o);return error;
+ free(o->objects);free(o->flags);o->focus->snapshot_active=0;memset(o,0,sizeof *o);out->completed=1;return 0;
 }
+int ssx3_player_focus_replay_abort(struct ssx3_player_focus_replay_restore *o)
+{struct ssx3_sound_cancel_outcome out={0};int error=ssx3_player_focus_replay_abort_continue(o,&out);return out.completed?(out.operation_error?out.operation_error:out.cleanup_error):error;}

@@ -119,6 +119,7 @@ int ssx3_sound_gameplay_prepare_course(struct ssx3_native_sound_context *s,int32
  if(s->source_stopped||s->process->published!=s||s->process->retiring||s->process->closing)return EBUSY;
  if((uint32_t)target>23)return ERANGE;
  struct ssx3_sound_gameplay_events *o=&s->gameplay_events;
+ if(o->abort_stage||o->cancel_stage)return EBUSY;
  if(o->prepare_error)return o->prepare_error;if(o->stage||o->callback_active)return EBUSY;
  if(!o->prepare_stage){int e=ssx3_native_sound_context_acquire_player(s);if(e)return e;
   o->prepare_loan=1;o->prepare_target=target;o->prepare_stage=1;
@@ -144,13 +145,20 @@ int ssx3_sound_gameplay_prepare_course(struct ssx3_native_sound_context *s,int32
  return EBUSY;
 failed:o->prepare_error=e?e:EIO;return o->prepare_error;
 }
+int ssx3_sound_gameplay_prepare_course_abort_continue(struct ssx3_native_sound_context *s,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!s||!s->process||!s->process->callbacks)return EINVAL;
+ if(!ssx3_process_callbacks_is_actor(s->process->callbacks))return EPERM;struct ssx3_sound_gameplay_events *o=&s->gameplay_events;
+ out->operation_error=o->prepare_error;
+ if(o->prepare_loan){int e=ssx3_native_sound_context_release_player(s);if(e)return e;o->prepare_loan=0;}
+ o->prepare_stage=0;o->prepare_error=0;memset(&o->prepare_choice,0,sizeof o->prepare_choice);out->completed=1;return 0;
+}
 int ssx3_sound_gameplay_prepare_course_abort(struct ssx3_native_sound_context *s,int *completed)
 {
- if(!s||!completed||!s->process||!s->process->callbacks)return EINVAL;*completed=0;
- if(!ssx3_process_callbacks_is_actor(s->process->callbacks))return EPERM;struct ssx3_sound_gameplay_events *o=&s->gameplay_events;
- int first=o->prepare_error;if(o->prepare_loan){int e=ssx3_native_sound_context_release_player(s);if(e)return e;o->prepare_loan=0;}
- o->prepare_stage=0;o->prepare_error=0;memset(&o->prepare_choice,0,sizeof o->prepare_choice);*completed=1;return first;
+ if(!completed)return EINVAL;*completed=0;struct ssx3_sound_cancel_outcome out={0};int e=ssx3_sound_gameplay_prepare_course_abort_continue(s,&out);
+ *completed=out.completed;return out.completed&&out.operation_error?out.operation_error:e;
 }
+
 static int release_manager(struct ssx3_native_sound_context *s,struct ssx3_sound_gameplay_events *o)
 {
  if(o->manager){if(!o->manager->sound_start_borrowers)return EINVAL;int e=ssx3_native_sound_context_release_player(s);if(e)return e;--o->manager->sound_start_borrowers;o->manager=NULL;}
@@ -211,6 +219,7 @@ static int scene18_announcement_prefix(struct ssx3_native_sound_context *s,struc
 static void event_clock_source(void *arg)
 {
  struct event_clock_call *c=arg;struct ssx3_native_sound_context *s=c->sound;struct ssx3_sound_gameplay_events *o=&s->gameplay_events;
+ if(o->cancel_stage){c->result.native_pending=1;c->completed=1;return;}
  if(o->callback_error){c->result.native_error=o->callback_error;c->completed=1;return;}
  if(o->callback_active){c->result.native_error=EBUSY;c->completed=1;return;}
  o->callback_active=1;int e=0,done=0;int32_t count=0;
@@ -271,6 +280,7 @@ static struct ssx3_sound_clock_callback_result event_clock(void *target,struct s
  struct ssx3_native_sound_context *s=target;if(!s||!entry||!s->process||!s->process->callbacks||!s->process->callbacks->actor||!s->settings.actor)return (struct ssx3_sound_clock_callback_result){.native_error=EINVAL};
  struct event_clock_call c={.sound=s,.entry=entry};int native=0;
  if(!ssx3_native_audio_actor_call_source(s->settings.actor,s->process->callbacks->actor,event_clock_source,&c,&native)){
+  if(!c.completed&&native==EAGAIN)return (struct ssx3_sound_clock_callback_result){.native_pending=1};
   if(c.completed){if(!c.result.native_error)c.result.native_error=native?native:EIO;return c.result;}
   return (struct ssx3_sound_clock_callback_result){.native_error=native?native:EIO};
  }
@@ -339,15 +349,18 @@ int ssx3_sound_gameplay_events_begin_tail(struct ssx3_native_sound_context *s,in
  }
  o->startup_phase=0;*completed=1;return 0;
 }
-static int event_locked(struct ssx3_native_sound_context *s,int32_t kind,int *completed)
+static int event_locked(struct ssx3_native_sound_context *s,const void *caller,int32_t kind,int *admitted,int *completed)
 {
- if(!s||!completed||!s->process||!s->process->callbacks||!s->settings.actor)return EINVAL;*completed=0;
+ if(!s||!caller||!admitted||!completed||!s->process||!s->process->callbacks||!s->settings.actor)return EINVAL;*completed=0;*admitted=0;
  if(!ssx3_process_callbacks_is_actor(s->process->callbacks))return EPERM;
  if(s->process->published!=s||s->source_stopped||s->process->retiring||s->process->closing)return EBUSY;
  if(kind!=19&&kind!=20)return ENOTSUP;
  struct ssx3_sound_gameplay_events *o=&s->gameplay_events;
+ if(o->event_owner&&o->event_owner!=caller)return EBUSY;
+ if(o->event_owner==caller)*admitted=1;
+ if(o->abort_stage||o->cancel_stage)return EBUSY;
  if(o->error)return o->error;if(o->callback_error)return o->callback_error;if(o->prepare_stage)return EBUSY;
- if(kind==19&&!o->stage&&!o->enabled_5e34){int done=0;int e=playlist(s,19,&done);if(e)return failed(o,e);if(done)*completed=1;return done?0:EBUSY;}
+ if(kind==19&&!o->stage&&!o->enabled_5e34){o->event_owner=caller;o->kind=(unsigned)kind;*admitted=1;int done=0;int e=playlist(s,19,&done);if(e)return failed(o,e);if(done){*completed=1;o->event_owner=NULL;o->kind=0;}return done?0:EBUSY;}
  struct ssx3_native_game_process_context *g=ssx3_native_game_process_current();
  if(!g||!g->gameplay||!g->gameplay->players||!s->process->services)return ENODATA;
  struct ssx3_player_manager *m=g->gameplay->players;int e=0,present=0;
@@ -355,7 +368,7 @@ static int event_locked(struct ssx3_native_sound_context *s,int32_t kind,int *co
   if(!m->constructed||m->player_count<=0||m->player_count>6||!m->players[0])return ENODATA;
   if(m->sound_start_borrowers==UINT_MAX)return EOVERFLOW;
   e=ssx3_native_sound_context_acquire_player(s);if(e)return e;
-  ++m->sound_start_borrowers;o->manager=m;o->kind=(unsigned)kind;o->stage=1;
+  ++m->sound_start_borrowers;o->manager=m;o->kind=(unsigned)kind;o->event_owner=caller;*admitted=1;o->stage=1;
  }else if(o->kind!=(unsigned)kind||o->manager!=m)return EBUSY;
  if(kind==19){
   if(o->stage==1){
@@ -482,85 +495,166 @@ music:
  if(kind==20&&o->stage==10){int done=0;e=ssx3_sound_gameplay_choose_song(s,&o->choice,&done);if(e)return failed(o,e);if(!done)return EBUSY;o->stage=11;}
  if(kind==20&&o->stage==11){int committed=0;e=ssx3_sound_script_music_schedule(s,10,3,1,&committed);if(committed||!e)o->stage=12;if(e)return failed(o,e);}
  if(kind==20&&o->stage==12){o->music_first=0;o->stage=21;goto event20_tail;}
- if(o->stage==9){e=release_manager(s,o);if(e)return failed(o,e);o->stage=o->kind=0;*completed=1;return 0;}
+ if(o->stage==9){e=release_manager(s,o);if(e)return failed(o,e);o->stage=o->kind=0;o->event_owner=NULL;*completed=1;return 0;}
  return EBUSY;
 }
+int ssx3_sound_gameplay_event_owned_continue(struct ssx3_native_sound_context *s,const void *caller,int32_t kind,
+ int *admitted,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out||!admitted)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};*admitted=0;if(!s||!caller)return EINVAL;
+ int completed=0,e=event_locked(s,caller,kind,admitted,&completed);struct ssx3_sound_gameplay_events *o=&s->gameplay_events;
+ out->completed=completed;if(*admitted)out->operation_error=o->error?o->error:o->callback_error;return e;
+}
+int ssx3_sound_gameplay_event_continue(struct ssx3_native_sound_context *s,int32_t kind,struct ssx3_sound_cancel_outcome *out)
+{int admitted=0;return ssx3_sound_gameplay_event_owned_continue(s,s,kind,&admitted,out);}
+
 int ssx3_sound_gameplay_event(struct ssx3_native_sound_context *s,int32_t kind,int *completed)
 {
- return event_locked(s,kind,completed);
+ if(!completed)return EINVAL;*completed=0;struct ssx3_sound_cancel_outcome out={0};int e=ssx3_sound_gameplay_event_continue(s,kind,&out);
+ *completed=out.completed;return e;
 }
+
 int ssx3_sound_gameplay_events_status(struct ssx3_native_sound_context *s,int *error)
 {
  if(!s||!error||!s->process||!s->process->callbacks)return EINVAL;
  if(!ssx3_process_callbacks_is_actor(s->process->callbacks))return EPERM;
  *error=s->gameplay_events.prepare_error?s->gameplay_events.prepare_error:s->gameplay_events.error?s->gameplay_events.error:s->gameplay_events.callback_error?s->gameplay_events.callback_error:s->scene18_latched_error;return 0;
 }
-static int scene18_retire_failed_speech(struct ssx3_native_sound_context *s,int *completed)
+static void events_child(struct ssx3_sound_cancel_outcome *parent,const struct ssx3_sound_cancel_outcome *child)
+{
+ if(child->operation_error&&!parent->operation_error)parent->operation_error=child->operation_error;
+ if(child->cleanup_error&&!parent->cleanup_error)parent->cleanup_error=child->cleanup_error;
+}
+static int scene18_retire_failed_speech_continue(struct ssx3_native_sound_context *s,struct ssx3_sound_cancel_outcome *out)
 {
  struct ssx3_sound_gameplay_events *o=&s->gameplay_events;struct ssx3_native_sound_process *p=s->process;
- *completed=0;s->scene18_speech_retired=1;if(!o->callback3_retire_phase)o->callback3_retire_phase=1;
- int e=0;
- if(o->callback3_retire_phase==1){e=ssx3_speech_schedule_release_failed_borrow(&p->speech_schedule);if(e)return e;o->callback3_retire_phase=2;}
- if(o->callback3_retire_phase==2){int waiting=0;e=ssx3_sound_speech_retire_voices_attempt(&s->speech,&waiting);if(e)return e;o->callback3_retire_phase=3;}
- if(o->callback3_retire_phase==3){e=ssx3_speech_schedule_stop(&p->speech_schedule);if(e)return e;o->callback3_retire_phase=4;}
+ *out=o->speech_retire_out;s->scene18_speech_retired=1;if(!o->callback3_retire_phase)o->callback3_retire_phase=1;int e=0;
+ if(o->callback3_retire_phase==1){e=ssx3_speech_schedule_release_failed_borrow(&p->speech_schedule);if(e)goto pending;o->callback3_retire_phase=2;}
+ if(o->callback3_retire_phase==2){int waiting=0;struct ssx3_sound_cancel_outcome child={0};
+  e=ssx3_sound_speech_retire_voices_continue(&s->speech,&waiting,&child);events_child(&o->speech_retire_out,&child);
+  if(!child.completed)goto pending;o->callback3_retire_phase=3;}
+ if(o->callback3_retire_phase==3){e=ssx3_speech_schedule_stop(&p->speech_schedule);if(e)goto pending;o->callback3_retire_phase=4;}
  if(o->callback3_retire_phase==4){ssx3_speech_events_reset(&p->speech_events);o->callback3_retire_phase=5;}
- if(o->callback3_retire_phase==5){e=ssx3_speech_banks_close(&p->speech_banks);if(e)return e;o->callback3_retire_phase=6;}
- if(o->callback3_retire_phase==6){e=ssx3_sound_speech_release_voices(&s->speech);if(e)return e;o->callback3_retire_phase=7;}
- *completed=1;return 0;
+ if(o->callback3_retire_phase==5){e=ssx3_speech_banks_close(&p->speech_banks);if(e)goto pending;o->callback3_retire_phase=6;}
+ if(o->callback3_retire_phase==6){struct ssx3_sound_cancel_outcome child={0};e=ssx3_sound_speech_release_voices_continue(&s->speech,&child);
+  events_child(&o->speech_retire_out,&child);if(!child.completed)goto pending;o->callback3_retire_phase=7;}
+ *out=o->speech_retire_out;out->completed=1;return out->cleanup_error;
+pending:
+ *out=o->speech_retire_out;return e?e:EBUSY;
+}
+int ssx3_sound_gameplay_events_abort_continue(struct ssx3_native_sound_context *s,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};
+ if(!s||!s->process||!s->process->callbacks)return EINVAL;if(!ssx3_process_callbacks_is_actor(s->process->callbacks))return EPERM;
+ struct ssx3_sound_gameplay_events *o=&s->gameplay_events;int e=0;
+ if(o->abort_stage)*out=o->abort_out;if(o->callback_active)return EBUSY;
+ if(!o->abort_stage){o->abort_stage=1;o->abort_out.operation_error=o->prepare_error?o->prepare_error:o->error?o->error:o->callback_error;}
+ if(o->abort_stage==1){
+  if(o->callback3_retire_phase&&o->callback3_retire_phase<7){struct ssx3_sound_cancel_outcome child={0};
+   e=scene18_retire_failed_speech_continue(s,&child);events_child(&o->abort_out,&child);if(!child.completed)goto pending;
+  }
+  if(!s->scene18_speech_retired&&(o->callback3_phase==1||o->callback3_phase==3)){
+   struct ssx3_sound_cancel_outcome child={0};e=ssx3_sound_speech_reset_voice_zero_owned_continue(&s->speech,&s->speech.reset_zero,1,&child);
+   events_child(&o->abort_out,&child);if(!child.completed)goto pending;
+  }
+  o->abort_stage=2;
+ }
+ if(o->abort_stage==2){
+  if(!s->scene18_speech_retired&&o->callback3_phase==7&&!o->callback_error){int32_t count=0;
+   e=ssx3_sound_speech_process_scene18_group_zero(&s->speech,&s->process->speech_schedule,&s->process->speech_banks,&ssx3_process_speech_selection_flag,&count);
+   if(e==EBUSY){int again=0,diagnostic=0;int x=ssx3_sound_speech_scene18_pending(&s->speech,&again,&diagnostic);
+    if(x){e=x;goto pending;}if(again)goto pending;if(diagnostic)e=diagnostic;}
+   if(e){if(!o->abort_out.operation_error)o->abort_out.operation_error=e;if(!o->callback_error)o->callback_error=e;
+    if(!s->scene18_latched_error)s->scene18_latched_error=e;o->speech_error=1;}
+   else o->callback3_phase=8;
+  }
+  o->abort_stage=3;
+ }
+ if(o->abort_stage==3){
+  if(!s->scene18_speech_retired&&(o->speech_error||o->callback3_phase>=7)){
+   struct ssx3_sound_cancel_outcome child={0};e=ssx3_sound_speech_abort_dispatch_continue(&s->speech,&s->process->speech_schedule,&child);
+   events_child(&o->abort_out,&child);
+   if(!child.completed){
+    int again=0,diagnostic=0;int x=ssx3_sound_speech_scene18_pending(&s->speech,&again,&diagnostic);if(x){e=x;goto pending;}
+    if(!diagnostic&&!(o->callback_error&&o->callback3_phase>=7))goto pending;
+    if(diagnostic&&!o->abort_out.operation_error)o->abort_out.operation_error=diagnostic;
+    child=(struct ssx3_sound_cancel_outcome){0};e=scene18_retire_failed_speech_continue(s,&child);
+    events_child(&o->abort_out,&child);if(!child.completed)goto pending;
+   }
+  }
+  o->abort_stage=4;
+ }
+ if(o->abort_stage==4){
+  if(s->countdown_one.stage&&(o->stage==30||o->stage==31)){
+   struct ssx3_sound_cancel_outcome child={0};e=ssx3_sound_countdown_music_one_abort_continue(s,&child);
+   events_child(&o->abort_out,&child);if(!child.completed)goto pending;
+  }
+  o->abort_stage=5;
+ }
+ if(o->abort_stage==5){if(o->prepare_loan){e=ssx3_native_sound_context_release_player(s);if(e)goto pending;o->prepare_loan=0;}o->abort_stage=6;}
+ if(o->abort_stage==6){e=release_manager(s,o);if(e)goto pending;
+  o->prepare_stage=0;o->prepare_error=0;memset(&o->prepare_choice,0,sizeof o->prepare_choice);
+  o->callback3_phase=o->callback3_retire_phase=o->callback3_group_reserved=0;o->callback3_entry=NULL;o->callback3_language=0;
+  o->stage=o->kind=o->startup_phase=0;o->event_owner=NULL;o->error=o->callback_error=0;o->speech_error=0;memset(&o->choice,0,sizeof o->choice);
+  events_child(&o->abort_out,&o->speech_retire_out);o->speech_retire_out=(struct ssx3_sound_cancel_outcome){0};
+  *out=o->abort_out;out->completed=1;o->abort_out=(struct ssx3_sound_cancel_outcome){0};o->abort_stage=0;return out->cleanup_error;
+ }
+ e=EINVAL;
+pending:
+ *out=o->abort_out;return e?e:EBUSY;
+}
+int ssx3_sound_gameplay_events_abort_owned_continue(struct ssx3_native_sound_context *s,const void *caller,
+ struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!s||!caller)return EINVAL;
+ if(s->gameplay_events.event_owner!=caller){out->completed=1;return 0;}
+ return ssx3_sound_gameplay_events_abort_continue(s,out);
 }
 int ssx3_sound_gameplay_events_abort(struct ssx3_native_sound_context *s,int *completed)
 {
- if(!s||!completed||!s->process||!s->process->callbacks)return EINVAL;*completed=0;
- if(!ssx3_process_callbacks_is_actor(s->process->callbacks))return EPERM;
- struct ssx3_sound_gameplay_events *o=&s->gameplay_events;if(o->callback_active)return EBUSY;
- int first=o->prepare_error?o->prepare_error:o->error?o->error:o->callback_error;
- if(o->callback3_retire_phase&&o->callback3_retire_phase<7)return first?first:EBUSY;
- if(!s->scene18_speech_retired&&(o->callback3_phase==1||o->callback3_phase==3)){int reset_done=0;int x=ssx3_sound_speech_reset_voice_zero(&s->speech,&reset_done);
-  if(!reset_done)return first?first:(x?x:EBUSY);if(x&&!first)first=x;
+ if(!completed)return EINVAL;*completed=0;struct ssx3_sound_cancel_outcome out={0};int e=ssx3_sound_gameplay_events_abort_continue(s,&out);
+ *completed=out.completed;return out.completed&&out.operation_error?out.operation_error:e;
+}
+int ssx3_sound_gameplay_events_cancel_continue(struct ssx3_native_sound_context *s,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};
+ if(!s||!s->process||!s->process->callbacks)return EINVAL;if(!ssx3_process_callbacks_is_actor(s->process->callbacks))return EPERM;
+ struct ssx3_sound_gameplay_events *o=&s->gameplay_events;int e=0,done=0;
+ if(o->cancel_stage)*out=o->cancel_out;if(o->callback_active)return EBUSY;
+ if(!o->cancel_stage){o->cancel_stage=1;o->cancel_out.operation_error=o->error?o->error:o->callback_error?o->callback_error:o->prepare_error;}
+ if(o->cancel_stage<=3){
+  e=ssx3_native_audio_actor_lock(s->inherited.clock.actor);if(e)goto pending;
+  if(s->inherited.clock.dispatch_depth){e=EBUSY;goto unlock;}
+  if(o->cancel_stage==1){struct ssx3_sound_cancel_outcome child={0};e=ssx3_sound_scene18_cancel_continue(s,&child);
+   events_child(&o->cancel_out,&child);if(!child.completed)goto unlock;o->cancel_stage=2;}
+  if(o->cancel_stage==2){e=ssx3_sound_clock_cancel_callback_attempt(&s->inherited.clock,event_clock,s,&done);
+   if(done){o->cancel_stage=3;if(e&&!o->cancel_out.cleanup_error)o->cancel_out.cleanup_error=e;}else goto unlock;}
+  if(o->cancel_stage==3){done=0;e=ssx3_sound_clock_cancel_callback_attempt(&s->inherited.clock,guard_clear_clock,s,&done);
+   if(done){o->cancel_stage=4;if(e&&!o->cancel_out.cleanup_error)o->cancel_out.cleanup_error=e;}}
+unlock:
+  {int unlock=ssx3_native_audio_actor_unlock(s->inherited.clock.actor);if(unlock&&!o->cancel_out.cleanup_error)o->cancel_out.cleanup_error=unlock;if(!e)e=unlock;}
+  if(o->cancel_stage<4)goto pending;
  }
- if(!s->scene18_speech_retired&&o->callback3_phase==7&&!o->callback_error){int32_t count=0;
-  int e=ssx3_sound_speech_process_scene18_group_zero(&s->speech,&s->process->speech_schedule,&s->process->speech_banks,&ssx3_process_speech_selection_flag,&count);
-  if(e==EBUSY){int pending=0,diagnostic=0;int x=ssx3_sound_speech_scene18_pending(&s->speech,&pending,&diagnostic);if(x)return first?first:x;if(pending)return first?first:EBUSY;if(diagnostic)e=diagnostic;}
-  if(e){if(!first)first=e;if(!o->callback_error)o->callback_error=e;if(!s->scene18_latched_error)s->scene18_latched_error=e;o->speech_error=1;}else o->callback3_phase=8;
+ if(o->cancel_stage==4){
+  if(o->callback3_retire_phase&&o->callback3_retire_phase<7){struct ssx3_sound_cancel_outcome child={0};
+   e=scene18_retire_failed_speech_continue(s,&child);events_child(&o->cancel_out,&child);if(!child.completed)goto pending;
+  }else if(!s->scene18_speech_retired){int again=0,diagnostic=0;e=ssx3_sound_speech_scene18_pending(&s->speech,&again,&diagnostic);if(e)goto pending;
+   if(diagnostic){if(!o->cancel_out.operation_error)o->cancel_out.operation_error=diagnostic;if(!o->callback_error)o->callback_error=diagnostic;
+    struct ssx3_sound_cancel_outcome child={0};e=scene18_retire_failed_speech_continue(s,&child);events_child(&o->cancel_out,&child);if(!child.completed)goto pending;}}
+  o->cancel_stage=5;
  }
- if(!s->scene18_speech_retired&&(o->speech_error||o->callback3_phase>=7)){int e=ssx3_sound_speech_abort_dispatch(&s->speech,&s->process->speech_schedule);
-  if(e==EBUSY&&o->callback_error&&o->callback3_phase>=7){int retired=0;int x=scene18_retire_failed_speech(s,&retired);
-   if(!retired)return first?first:(x?x:EBUSY);if(x&&!first)first=x;e=0;}
-  if(e)return first?first:e;
- }
- if(s->countdown_one.stage&&(o->stage==30||o->stage==31)){int done=0;int e=ssx3_sound_countdown_music_one_abort(s,&done);if(!done)return e?e:EBUSY;if(e&&!first)first=e;}
- if(o->prepare_loan){int e=ssx3_native_sound_context_release_player(s);if(e)return e;o->prepare_loan=0;}
- int e=release_manager(s,o);if(e)return e;
- o->prepare_stage=0;o->prepare_error=0;memset(&o->prepare_choice,0,sizeof o->prepare_choice);
- o->callback3_phase=0;o->callback3_retire_phase=0;o->callback3_group_reserved=0;o->callback3_entry=NULL;o->callback3_language=0;
- o->stage=o->kind=o->startup_phase=0;o->error=o->callback_error=0;o->speech_error=0;memset(&o->choice,0,sizeof o->choice);*completed=1;return first;
+ if(o->cancel_stage==5){struct ssx3_sound_cancel_outcome child={0};e=ssx3_sound_gameplay_events_abort_continue(s,&child);
+  events_child(&o->cancel_out,&child);if(!child.completed)goto pending;
+  *out=o->cancel_out;out->completed=1;o->cancel_out=(struct ssx3_sound_cancel_outcome){0};o->cancel_stage=0;
+  if(s->scene18_latched_error)s->scene18_error_reported=1;return out->cleanup_error;}
+ e=EINVAL;
+pending:
+ *out=o->cancel_out;return e?e:EBUSY;
 }
 int ssx3_sound_gameplay_events_cancel(struct ssx3_native_sound_context *s,int *completed)
 {
- if(!s||!completed||!s->process||!s->process->callbacks)return EINVAL;*completed=0;
- if(!ssx3_process_callbacks_is_actor(s->process->callbacks))return EPERM;
- struct ssx3_sound_gameplay_events *o=&s->gameplay_events;if(o->callback_active)return EBUSY;
- int first=o->error?o->error:o->callback_error,done=0;
- int gate=ssx3_native_audio_actor_lock(s->inherited.clock.actor);if(gate)return first?first:gate;
- if(s->inherited.clock.dispatch_depth){int unlock=ssx3_native_audio_actor_unlock(s->inherited.clock.actor);return first?first:(unlock?unlock:EBUSY);}
- int scene_done=0,e=ssx3_sound_scene18_cancel(s,&scene_done);
- if(e&&!first&&(!s->scene18_error_reported||e!=s->scene18_latched_error))first=e;
- if(!scene_done)goto unlock;
- e=ssx3_sound_clock_cancel_callback_attempt(&s->inherited.clock,event_clock,s,&done);if(e&&!first)first=e;
- if(!done)goto unlock;
- int guard_done=0;e=ssx3_sound_clock_cancel_callback_attempt(&s->inherited.clock,guard_clear_clock,s,&guard_done);if(e&&!first)first=e;
- if(!guard_done){done=0;goto unlock;}
-unlock:
- {int x=ssx3_native_audio_actor_unlock(s->inherited.clock.actor);if(x&&!first)first=x;}
- if(!scene_done||!done)return first?first:EBUSY;
- if(o->callback3_retire_phase&&o->callback3_retire_phase<7){int retired=0;
-  e=scene18_retire_failed_speech(s,&retired);if(!retired)return first?first:(e?e:EBUSY);if(e&&!first)first=e;
- }else if(!s->scene18_speech_retired){int pending=0,diagnostic=0;
-  e=ssx3_sound_speech_scene18_pending(&s->speech,&pending,&diagnostic);if(e)return first?first:e;
-  if(diagnostic){if(!first)first=diagnostic;if(!o->callback_error)o->callback_error=diagnostic;
-   int retired=0;e=scene18_retire_failed_speech(s,&retired);if(!retired)return first?first:(e?e:EBUSY);if(e&&!first)first=e;}}
- e=ssx3_sound_gameplay_events_abort(s,&done);if(!done)return first?first:(e?e:EBUSY);if(e&&!first)first=e;
- *completed=1;if(first&&first==s->scene18_latched_error)s->scene18_error_reported=1;return first;
+ if(!completed)return EINVAL;*completed=0;struct ssx3_sound_cancel_outcome out={0};int e=ssx3_sound_gameplay_events_cancel_continue(s,&out);
+ *completed=out.completed;return out.completed&&out.operation_error?out.operation_error:e;
 }
 
 int ssx3_sound_gameplay_transition_clock_cancel(struct ssx3_native_sound_context *s,int *done)

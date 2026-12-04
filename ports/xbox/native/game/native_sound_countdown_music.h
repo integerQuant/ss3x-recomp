@@ -1,6 +1,14 @@
 #ifndef SSX3_NATIVE_SOUND_COUNTDOWN_MUSIC_H
 #define SSX3_NATIVE_SOUND_COUNTDOWN_MUSIC_H
 #include <stdint.h>
+#include "native_sound_cancel_outcome.h"
+struct ssx3_player_manager;
+struct ssx3_sound_sequence;
+struct ssx3_sound_countdown_music {
+ unsigned stage,remaining,frame_active,executing,startup,named_peak,requested_program,ambient;int error;int32_t previous_song,frame_depth,selection;int8_t level;
+ struct ssx3_player_manager *manager;struct ssx3_sound_sequence *constructing;
+ unsigned stop_started,abort_stage;struct ssx3_sound_cancel_outcome cancel;
+};
 struct ssx3_native_sound_context;
 /* 10DE50 ends after selection; it does not load or replace a sequence. */
 struct ssx3_sound_song_choice {
@@ -17,6 +25,7 @@ int ssx3_sound_gameplay_load_current_music(struct ssx3_native_sound_context *,in
 int ssx3_sound_gameplay_load_ambient(struct ssx3_native_sound_context *,unsigned,int *completed);
 int ssx3_sound_gameplay_load_peak(struct ssx3_native_sound_context *,unsigned,int *completed);
 int ssx3_sound_gameplay_load_program(struct ssx3_native_sound_context *,unsigned,int32_t,int *completed);
+int ssx3_sound_countdown_music_one_abort_continue(struct ssx3_native_sound_context *,struct ssx3_sound_cancel_outcome *);
 int ssx3_sound_countdown_music_one_abort(struct ssx3_native_sound_context *,int *completed);
 int ssx3_sound_gameplay_load_chartune(struct ssx3_native_sound_context *,int32_t,int *);
 #endif

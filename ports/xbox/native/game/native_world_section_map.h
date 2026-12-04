@@ -18,6 +18,7 @@ struct ssx3_world_map_bucket {
 struct ssx3_world_section_map {
  struct ssx3_world_map_bucket *buckets;
  size_t references;
+ struct ssx3_world_section_map *retire_next;
  uint32_t mask;
 };
 struct ssx3_world_section_map_owner {struct ssx3_world_section_map *map;};

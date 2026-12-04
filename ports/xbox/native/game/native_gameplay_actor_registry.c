@@ -70,9 +70,8 @@ int ssx3_native_gameplay_close_actor_registry(struct ssx3_native_gameplay_state 
  if(o->script_loan&&(o->script_loan->paired_scope_borrowers||o->script_loan->object_stop_borrowers||
     ssx3_wscript_continuation_busy(o->script_loan)))return EBUSY;
  if(o->actors_open){
-  if(o->registry_bound){int e=ssx3_game_effect_bucket_merge(&g->process->effect_buckets,1);if(e)return e;}
-  int e=ssx3_grid_actor_process_retire_all(&o->actors,1);if(e)return e;
-  e=ssx3_grid_actor_process_retire_all(&o->actors,8);if(e)return e;
+  int e=ssx3_grid_actor_process_retire_owned(&o->actors);
+  if(!ssx3_grid_actor_process_owned_retired(&o->actors))return e?e:EBUSY;if(e&&!o->retirement_error)o->retirement_error=e;
   /* A real retirement callback may have registered new actors. Preserve the
    * service binding until the entire process can actually close. */
   for(unsigned i=0;i<9;i++){const struct ssx3_grid_actor_bucket *b=&o->actors.buckets[i];
@@ -91,7 +90,7 @@ int ssx3_native_gameplay_close_actor_registry(struct ssx3_native_gameplay_state 
  if(o->script_loan){int e=ssx3_wscript_actor_release(o->script_loan);if(e)return e;o->script_loan=NULL;}
  if(o->queue_bound){ssx3_grid_actor_change_close(&o->changes);o->queue_bound=0;}
  --o->manager->actor_registry_borrowers;
- --o->world->actor_registry_borrowers;free(o);g->actor_registry=NULL;return 0;
+ --o->world->actor_registry_borrowers;int first=o->retirement_error;free(o);g->actor_registry=NULL;return first;
 }
 
 /* CAA59..CAA86: the 37DD34 removal precedes the real deferred bucket

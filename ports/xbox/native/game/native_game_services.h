@@ -249,6 +249,7 @@ int ssx3_game_services_mountain_rider_level(struct ssx3_game_services_owner *,un
 int ssx3_game_services_debug_menu_selection(struct ssx3_game_services_owner *,int32_t *,int *native_error);
 /* 4BD20 process-owned word: callers establish it before any read. */
 int ssx3_game_services_bind_shared_word(struct ssx3_game_services_owner *,uint32_t **,int *native_error);
+int ssx3_game_services_profile_enabled(struct ssx3_game_services_owner *,unsigned selection,uint8_t *,int *native_error);
 /* 51540 writes only the selected live profile byte; unlike the debug row,
  * this operation does not change bit14 or commit the kind1 snapshot. */
 int ssx3_game_services_profile_set_enabled(struct ssx3_game_services_owner *,unsigned selection,uint8_t,int *native_error);
@@ -256,4 +257,7 @@ int ssx3_game_services_debug_profile_enabled(struct ssx3_game_services_owner *,i
 int ssx3_game_services_debug_character(struct ssx3_game_services_owner *,int32_t character,int *native_error);
 int ssx3_game_services_debug_control_map(struct ssx3_game_services_owner *,int write,int32_t *value,int *native_error);
 int ssx3_game_services_state10_visit(struct ssx3_game_services_owner *,int32_t course_id);
+int ssx3_game_services_state_buffer_delivered(struct ssx3_game_services_owner *,size_t);
+int ssx3_game_services_state_buffer_view(struct ssx3_game_services_owner *,const void *,const void **,size_t *);
+int ssx3_game_services_replay_file_release(struct ssx3_game_services_owner *,const void *);
 #endif

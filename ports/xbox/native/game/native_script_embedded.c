@@ -1,4 +1,6 @@
 #include "native_script_embedded.h"
+#include "native_sound_cancel_outcome.h"
+#include "native_audio_voice_pool_actor.h"
 #include <string.h>
 void ssx3_native_script_embedded_construct(struct ssx3_native_script_embedded *owner)
 {
@@ -188,10 +190,10 @@ static int composite_finish(struct ssx3_native_script_handler *h,struct ssx3_nat
 static int four_world_call(struct ssx3_native_script_four_channel *o,struct ssx3_wscript_process *p,
  unsigned section,uint32_t name,struct ssx3_world_section_map **borrow)
 {
- o->world_failed_generation=0;
+ o->world_failed_generation=0;o->world_call_operation_error=0;
  if(!p||!p->map_process||section>=50)return ENODATA;
  if(borrow&&*borrow&&p->course_reset_error&&p->course_reset_stage&&p->course_reset_stage!=6&&
-    o->runtime&&o->runtime->channel_owner&&o->runtime->channel_owner->module_stop_active) return p->course_reset_error;
+    o->runtime&&o->runtime->channel_owner&&o->runtime->channel_owner->module_stop_active){o->world_call_operation_error=p->course_reset_error;return p->course_reset_error;}
  struct ssx3_world_section_map_owner *owner=p->map_process->sections.slots[section];
  if(!owner||!owner->map)return ENODATA;
  struct ssx3_world_section_map *map=owner->map;
@@ -257,8 +259,10 @@ static int four_world_pulse(struct ssx3_native_script_four_channel *o,struct ssx
 static int four_world_release(struct ssx3_native_script_four_channel *o,int aborted)
 {
  if(aborted&&o->sound&&o->world_failed_generation){
-  int e=ssx3_sound_object_stop_abort_owned(o->sound,o,o->world_failed_generation);if(e)return e;
-  o->world_failed_generation=0;
+  struct ssx3_sound_cancel_outcome child={0};int e=ssx3_sound_object_stop_abort_owned_continue(o->sound,o,o->world_failed_generation,&child);
+  if(child.operation_error&&!o->leave_operation_error)o->leave_operation_error=child.operation_error;
+  if(child.cleanup_error&&!o->leave_cleanup_error)o->leave_cleanup_error=child.cleanup_error;
+  if(!child.completed)return e?e:EBUSY;o->world_failed_generation=0;
  }
  while(o->world_pair_cursor<o->world_pair_count){unsigned i=o->world_pair_cursor;
   if(!o->world_script||!o->world_script->paired_section_borrowers[o->world_pairs[i].section])return EINVAL;
@@ -275,7 +279,9 @@ static int four_world_leave(struct ssx3_native_script_four_channel *o)
  if(o->world_error)return four_world_release(o,1);
  while(o->world_pair_cursor<o->world_pair_count){unsigned i=o->world_pair_cursor;
   int e=four_world_call(o,o->world_script,o->world_pairs[i].section,o->world_pairs[i].name,&o->world_pairs[i].map);
-  if(e){if(!o->world_error)o->world_error=e;return four_world_release(o,1);}
+  if(e){if(o->world_call_operation_error){if(!o->leave_operation_error)o->leave_operation_error=o->world_call_operation_error;}
+   else if(!o->leave_cleanup_error)o->leave_cleanup_error=e;
+   if(!o->world_error)o->world_error=e;return four_world_release(o,1);}
   --o->world_script->paired_section_borrowers[o->world_pairs[i].section];
   ssx3_world_section_map_release(&o->world_pairs[i].map);++o->world_pair_cursor;
  }
@@ -289,7 +295,7 @@ static int four_enter(struct ssx3_native_script_observer_module *module,struct s
 {
  (void)id;struct ssx3_native_script_four_channel *o=(void *)((char *)module - offsetof(struct ssx3_native_script_four_channel,module));
  if(!o->runtime||!o->runtime->frame_services||!scope||scope->count!=5){*error=ENOTSUP;return 0;}
- if(o->sound||o->sound_resource||o->launch_active||o->world_script||o->world_pair_count){*error=EBUSY;return 0;}
+ if(o->sound||o->sound_resource||o->launch_active||o->world_script||o->world_pair_count||o->leave_active){*error=EBUSY;return 0;}
  struct ssx3_native_sound_context *sound=o->runtime->frame_services->sound;
  if(!sound){*error=ENODATA;return 0;}
  if(!sound->process||sound->process->published!=sound||sound->source_stopped||sound->process->retiring||sound->process->closing){*error=EBUSY;return 0;}
@@ -306,51 +312,53 @@ static int four_enter(struct ssx3_native_script_observer_module *module,struct s
  for(unsigned i=0;i<4;i++){o->selectors[i][0]=o->selectors[i][1]=-1;o->enabled[i]=0;}
  o->flags[0]=o->flags[1]=0;*error=0;return 1;
 }
-static int four_leave(struct ssx3_native_script_observer_module *module,struct ssx3_native_script_scope *scope,int32_t id,int *error)
+static int four_leave_owner(struct ssx3_native_script_four_channel *o,struct ssx3_native_script_scope *scope,int *done)
 {
- (void)scope;(void)id;struct ssx3_native_script_four_channel *o=(void *)((char *)module - offsetof(struct ssx3_native_script_four_channel,module));
- /* F5EE0 calls pending World exits before the conditional 116580
-  * no-op and the four physical Sound stops. */
- int first=o->launch_error;*error=0;
- {int e=four_world_leave(o);if(e){*error=e;return 0;}}
- if(!first)first=o->world_error;
- if(o->launch_active){
-  if(!o->sound){*error=ENODATA;return 0;}
-  if(o->launch_started){struct ssx3_sound_monitor_outcome out={0};
-   int e=ssx3_sound_inherited_stop_monitor(&o->sound->inherited,1,o->launch_handle,0.0f,&out);
-   if(!out.backend_completed){*error=e?e:EBUSY;return 0;}if(!first)first=e;
-   if(!o->launch_monitor&&o->launch_handle>=0){
-    struct ssx3_audio_voice_pool *pool=o->sound->process->device.tick.pool;
-    if(!pool||!pool->actor){*error=ENODEV;return 0;}
-    e=ssx3_native_audio_actor_lock(pool->actor);if(e){*error=e;return 0;}
-    struct ssx3_audio_voice_group *voice=ssx3_audio_voice_pool_lookup(pool,(uint32_t)o->launch_handle);
-    if(voice)e=ssx3_audio_voice_pool_release_locked(pool,voice);
-    int unlock=ssx3_native_audio_actor_unlock(pool->actor);if(e||unlock){*error=e?e:unlock;return 0;}
+ *done=0;if(!o->leave_active){o->leave_active=1;o->leave_operation_error=o->launch_error?o->launch_error:o->world_error;}
+ int e=four_world_leave(o);if(e)return e;
+ if(o->launch_active){if(!o->sound)return ENODATA;
+  if(o->launch_started){struct ssx3_sound_monitor_outcome child={0};
+   e=ssx3_sound_inherited_stop_monitor(&o->sound->inherited,1,o->launch_handle,0.0f,&child);
+   if(child.consumed_error&&!o->leave_cleanup_error)o->leave_cleanup_error=child.consumed_error;
+   if(!child.backend_completed)return e?e:EBUSY;if(e&&!o->leave_cleanup_error)o->leave_cleanup_error=e;
+   if(!o->launch_monitor&&o->launch_handle>=0){struct ssx3_audio_voice_pool *pool=o->sound->process->device.tick.pool;
+    if(!pool||!pool->actor)return ENODEV;e=ssx3_native_audio_actor_lock(pool->actor);if(e)return e;
+    struct ssx3_audio_voice_group *voice=pool_lookup_locked(pool,(uint32_t)o->launch_handle);
+    int released=voice?ssx3_audio_voice_pool_release_locked(pool,voice):0;if(!released)o->launch_handle=-1;
+    int unlock=ssx3_native_audio_actor_unlock(pool->actor);if(unlock&&!o->leave_cleanup_error)o->leave_cleanup_error=unlock;
+    if(released)return released;
    }
    o->launch_started=0;
   }
-  if(o->partial.count){int done=0,e=ssx3_audio_event_retained_abort(o->sound->process->device.tick.pool,&o->partial,&done);
-   if(!done){*error=e?e:EBUSY;return 0;}if(!first)first=e;}
-  struct ssx3_sound_context *context=&o->sound->inherited.context;
-  if(context->depth!=o->launch_frame){*error=EBUSY;return 0;}
-  int e=ssx3_sound_context_pop(context);if(e){*error=e;return 0;}
-  o->launch_active=0;o->launch_monitor=NULL;
+  if(o->partial.count||o->partial.cleanup_error){struct ssx3_sound_cancel_outcome child={0};e=ssx3_audio_event_retained_abort_continue(o->sound->process->device.tick.pool,&o->partial,&child);
+   if(child.operation_error&&!o->leave_operation_error)o->leave_operation_error=child.operation_error;
+   if(child.cleanup_error&&!o->leave_cleanup_error)o->leave_cleanup_error=child.cleanup_error;if(!child.completed)return e?e:EBUSY;
+  }
+  struct ssx3_sound_context *context=&o->sound->inherited.context;if(context->depth!=o->launch_frame)return EBUSY;
+  e=ssx3_sound_context_pop(context);if(e)return e;o->launch_active=0;o->launch_monitor=NULL;
  }
- for(unsigned i=0;i<4;i++)if(o->selectors[i][0]>=0){
-  if(!o->sound){*error=ENODATA;return 0;}
-  struct ssx3_sound_monitor_outcome out={0};
-  int e=ssx3_sound_inherited_stop_monitor(&o->sound->inherited,1,o->selectors[i][0],0.0f,&out);
-  if(!out.backend_completed){*error=e?e:EBUSY;return 0;}
-  o->selectors[i][0]=o->selectors[i][1]=-1;o->enabled[i]=0;if(!first)first=e;
+ for(unsigned i=0;i<4;i++)if(o->selectors[i][0]>=0){if(!o->sound)return ENODATA;struct ssx3_sound_monitor_outcome child={0};
+  e=ssx3_sound_inherited_stop_monitor(&o->sound->inherited,1,o->selectors[i][0],0.0f,&child);
+  if(child.consumed_error&&!o->leave_cleanup_error)o->leave_cleanup_error=child.consumed_error;
+  if(!child.backend_completed)return e?e:EBUSY;
+  o->selectors[i][0]=o->selectors[i][1]=-1;o->enabled[i]=0;if(e&&!o->leave_cleanup_error)o->leave_cleanup_error=e;
  }
- if(o->sound_resource){if(!o->sound_resource->scope_users){*error=EINVAL;return 0;}
-  --o->sound_resource->scope_users;o->sound_resource=NULL;}
- if(o->sound){if(!o->sound->process->script_operations){*error=EINVAL;return 0;}
-  --o->sound->process->script_operations;o->sound=NULL;}
- if(scope&&scope->constructed>=5){struct ssx3_native_script_value_view values[5];
-  int e=ssx3_native_script_scope_read_values(scope,values,5);if(e&&!first)first=e;
-  if(!e&&values[4].current.count)ssx3_splash_draw_globals.script_reset=0;}
- o->launch_error=o->world_error=0;o->flags[0]=0;*error=first;return !first;
+ if(o->sound_resource){if(!o->sound_resource->scope_users)return EINVAL;--o->sound_resource->scope_users;o->sound_resource=NULL;}
+ if(o->sound){if(!o->sound->process->script_operations)return EINVAL;--o->sound->process->script_operations;o->sound=NULL;}
+ if(scope&&scope->constructed>=5){struct ssx3_native_script_value_view values[5];e=ssx3_native_script_scope_read_values(scope,values,5);
+  if(e&&!o->leave_cleanup_error)o->leave_cleanup_error=e;if(!e&&values[4].current.count)ssx3_splash_draw_globals.script_reset=0;}
+ o->launch_error=o->world_error=0;o->flags[0]=0;*done=1;return 0;
+}
+static int four_leave_continue(struct ssx3_native_script_observer_module *module,struct ssx3_native_script_scope *scope,int32_t id,struct ssx3_sound_cancel_outcome *out)
+{
+ (void)id;memset(out,0,sizeof *out);struct ssx3_native_script_four_channel *o=(void *)((char *)module - offsetof(struct ssx3_native_script_four_channel,module));
+ int done=0,e=four_leave_owner(o,scope,&done);*out=(struct ssx3_sound_cancel_outcome){(unsigned)done,o->leave_operation_error,o->leave_cleanup_error};
+ if(done){o->leave_active=0;o->leave_operation_error=o->leave_cleanup_error=o->world_call_operation_error=0;return out->cleanup_error;}return e?e:EBUSY;
+}
+static int four_leave(struct ssx3_native_script_observer_module *module,struct ssx3_native_script_scope *scope,int32_t id,int *error)
+{
+ struct ssx3_sound_cancel_outcome out={0};int e=four_leave_continue(module,scope,id,&out);
+ *error=out.completed&&out.operation_error?out.operation_error:e;return out.completed&&!*error;
 }
 static int four_dj2(const struct ssx3_script_selection_services *s)
 {
@@ -596,7 +604,7 @@ static int four_finish(struct ssx3_native_script_handler *h,struct ssx3_native_s
  }
  return 1;
 }
-static const struct ssx3_native_script_module_ops four_module_ops={four_enter,four_leave};
+static const struct ssx3_native_script_module_ops four_module_ops={four_enter,four_leave,four_leave_continue};
 static const struct ssx3_native_script_handler_ops four_ops={.accept=four_accept,.update=four_update,.finish=four_finish};
 static const struct ssx3_native_script_handler_ops primary_ops={.accept=composite_accept,.update=composite_update,.finish=composite_finish};
 static const struct ssx3_native_script_handler_ops subordinate_ops={.accept=subordinate_accept,.update=subordinate_update,
@@ -658,6 +666,17 @@ static int composite_leave(struct ssx3_native_script_observer_module *m,struct s
  if(c->focus_owner){*error=ssx3_player_focus_unregister(c->focus_owner,&c->focus_box);if(*error)return 0;c->focus_owner=NULL;}
  memset(c->flags,0,sizeof c->flags);c->flags[2]=1;c->leave_selectors_cleared=0;*error=0;return 1;
 }
+static int composite_leave_continue(struct ssx3_native_script_observer_module *m,struct ssx3_native_script_scope *scope,int32_t id,struct ssx3_sound_cancel_outcome *out)
+{
+ memset(out,0,sizeof *out);struct ssx3_native_script_composite *c=(struct ssx3_native_script_composite *)((char *)m - offsetof(struct ssx3_native_script_composite,module));
+ if(!c->leave_active){c->leave_active=1;
+  if(c->pending_target&&c->pending_target->native_error)c->leave_operation_error=c->pending_target->native_error;
+  for(unsigned i=0;i<2;i++)if(c->channel_targets[i]&&c->channel_targets[i]->native_error&&!c->leave_operation_error)c->leave_operation_error=c->channel_targets[i]->native_error;
+  if(c->transition&&c->transition->script_error&&!c->leave_operation_error)c->leave_operation_error=c->transition->script_error;
+ }
+ int e=0,done=composite_leave(m,scope,id,&e);out->operation_error=c->leave_operation_error;
+ if(done){out->completed=1;c->leave_active=0;c->leave_operation_error=0;return 0;}return e?e:EBUSY;
+}
 int ssx3_native_script_composite_frame(struct ssx3_native_script_composite *c)
 {
  if(!c||!c->runtime)return EINVAL;
@@ -676,10 +695,10 @@ int ssx3_native_script_embedded_frame(struct ssx3_native_script_embedded *e)
  int error=0;
  return four_finish(&e->four_channel.handler,e->four_channel.handler.scope,0.0f,0.0f,0,&error)?0:(error?error:EIO);
 }
-static const struct ssx3_native_script_module_ops composite_module_ops={composite_enter,composite_leave};
+static const struct ssx3_native_script_module_ops composite_module_ops={composite_enter,composite_leave,composite_leave_continue};
 int ssx3_native_script_embedded_register(struct ssx3_native_script_embedded *e,struct ssx3_native_script_runtime *r,int *error)
 {
- if(!e||!r||!error)return 0;*error=0;
+ if(!e||!r||!error)return 0;*error=0;if(e->removing){*error=EBUSY;return 0;}
  if(!r->archives||!r->archives->channel){*error=ENODATA;return 0;}
  if(r->observers.embedded&&r->observers.embedded!=e){*error=EBUSY;return 0;}
  r->observers.embedded=e;
@@ -702,16 +721,26 @@ int ssx3_native_script_embedded_register(struct ssx3_native_script_embedded *e,s
  else if(!ssx3_native_script_observer_module_register(&r->observers,four,&slot,error))return 0;
  return 1;
 }
+int ssx3_native_script_embedded_remove_continue(struct ssx3_native_script_embedded *e,struct ssx3_native_script_runtime *r,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;memset(out,0,sizeof *out);if(!e||!r)return EINVAL;
+ out->operation_error=e->remove_operation_error;out->cleanup_error=e->remove_cleanup_error;
+ if(r->observers.embedded!=e)return EINVAL;
+ for(int i=0;i<2;i++)if(e->composite[i].pending_target||e->composite[i].transition||e->composite[i].channel_targets[0]||e->composite[i].channel_targets[1])return EBUSY;
+ e->removing=1;struct ssx3_native_script_observer_module *modules[4]={&e->composite[0].module,&e->composite[1].module,&e->six.module,&e->four_channel.module};
+ for(int i=0;i<4;i++)if(modules[i]->registry_slot!=SIZE_MAX){struct ssx3_sound_cancel_outcome child={0};
+  int current=ssx3_native_script_observer_module_remove_continue(&r->observers,modules[i]->registry_slot,&child);
+  if(child.operation_error&&!e->remove_operation_error)e->remove_operation_error=child.operation_error;
+  if(child.cleanup_error&&!e->remove_cleanup_error)e->remove_cleanup_error=child.cleanup_error;
+  out->operation_error=e->remove_operation_error;out->cleanup_error=e->remove_cleanup_error;if(!child.completed)return current?current:EBUSY;
+ }
+ r->observers.embedded=NULL;e->removing=0;*out=(struct ssx3_sound_cancel_outcome){1,e->remove_operation_error,e->remove_cleanup_error};
+ e->remove_operation_error=e->remove_cleanup_error=0;return out->cleanup_error;
+}
 int ssx3_native_script_embedded_remove(struct ssx3_native_script_embedded *e,struct ssx3_native_script_runtime *r,int *error)
 {
- if(!e||!r||!error)return 0;*error=0;
- if(r->observers.embedded!=e){*error=EINVAL;return 0;}
- for(int i=0;i<2;i++)if(e->composite[i].pending_target||e->composite[i].transition||e->composite[i].channel_targets[0]||e->composite[i].channel_targets[1]){*error=EBUSY;return 0;}
- struct ssx3_native_script_observer_module *modules[4]={&e->composite[0].module,&e->composite[1].module,&e->six.module,&e->four_channel.module};
- for(int i=0;i<4;i++)if(modules[i]->registry_slot!=SIZE_MAX){
-  unsigned char removed;if(!ssx3_native_script_observer_module_remove(&r->observers,modules[i]->registry_slot,&removed,error))return 0;
- }
- if(r->observers.embedded==e)r->observers.embedded=NULL;return 1;
+ if(!error)return 0;struct ssx3_sound_cancel_outcome out={0};int current=ssx3_native_script_embedded_remove_continue(e,r,&out);
+ *error=out.completed&&out.operation_error?out.operation_error:current;return out.completed&&!*error;
 }
 int ssx3_native_script_embedded_transition(struct ssx3_native_script_embedded *e,int32_t index,struct ssx3_transition_manager *m)
 {

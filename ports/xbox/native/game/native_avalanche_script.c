@@ -71,7 +71,7 @@ int ssx3_avalanche_script_particle(struct ssx3_wscript_process *p,
 {
  if(!p||(!args&&count))return EINVAL;
  if(!p->actor_services||!p->actor_services->process||!p->actor_services->world)return ENODATA;
- if(p->actor_services->process->avalanche.restore_active)return EBUSY;
+ if(p->actor_services->process->avalanche.restore_active||p->actor_services->process->avalanche.clear_active||p->actor_services->process->avalanche.install)return EBUSY;
  uint32_t words[56]={1,0,0xbf800000u,0x3f800000u,0x40800000u};
  words[33]=words[37]=words[38]=words[39]=words[40]=words[41]=words[45]=0x3f800000u;
  words[49]=16;words[52]=1;words[53]=0x41a00000u;words[54]=UINT32_MAX;

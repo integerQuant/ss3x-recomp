@@ -149,7 +149,7 @@ static struct ssx3_audio_stream_result create_stream(struct ssx3_audio_stream_re
  if(ring<0x1800)return result;
  }
  int error=ssx3_native_audio_actor_lock(r->actor);if(error){result.native_error=error;return result;}
- if(r->shutdown_active||r->shutdown_complete){result.native_error=EBUSY;goto done;}
+ if(r->shutdown_started||r->shutdown_complete){result.native_error=EBUSY;goto done;}
  for(size_t i=0;i<r->capacity;i++)if(r->slots[i].retiring){result.native_error=EBUSY;goto done;}
  size_t index=0;while(index<r->capacity&&(r->slots[index].stream||r->slots[index].voice))++index;
  if(index==r->capacity||r->events->owners>=r->capacity)goto done;
@@ -454,26 +454,41 @@ int ssx3_audio_stream_start_voice(struct ssx3_audio_stream_registry *r,int32_t i
 done:
  {int unlock_error=ssx3_native_audio_actor_unlock(r->actor);return error?error:unlock_error;}
 }
-static int reset_locked(struct ssx3_audio_stream_slot *slot,bool *complete,bool join_io)
+static void reset_child(struct ssx3_audio_stream_slot *slot,const struct ssx3_native_strm_retirement *child)
 {
- *complete=false;
+ if(child->operation_error&&!slot->reset_operation_error)slot->reset_operation_error=child->operation_error;
+ if(child->cleanup_error&&!slot->reset_error)slot->reset_error=child->cleanup_error;
+}
+static int reset_locked(struct ssx3_audio_stream_slot *slot,struct ssx3_native_strm_retirement *out,bool join_io)
+{
+ *out=(struct ssx3_native_strm_retirement){0};
  if(slot->operations||(!slot->stream&&!slot->voice))return slot->operations?EBUSY:ENOENT;
- slot->reset_pending=1;++slot->operations;
- int error=0;
- if(slot->voice){error=ssx3_native_music_voice_stop(&slot->voice,&slot->stream);if(!error)slot->voice_bound=0;}
- if(!error)error=join_io?ssx3_native_music_stream_reset_join_io(slot->stream,complete):ssx3_native_music_stream_reset_owned(slot->stream,complete);
- if(*complete){slot->reset_pending=0;slot->starting=0;slot->transition_pending=0;}
- --slot->operations;
- return error;
+ slot->reset_pending=1;++slot->operations;int error=0;
+ if(!slot->reset_stage){
+  if(slot->voice){struct ssx3_native_strm_retirement child={0};error=ssx3_native_music_voice_stop_continue(&slot->voice,&slot->stream,&child);
+   reset_child(slot,&child);out->pending_io=child.pending_io;if(!child.completed)goto pending;slot->voice_bound=0;}
+  slot->reset_stage=1;
+ }
+ {struct ssx3_native_strm_retirement child={0};error=ssx3_native_music_stream_reset_continue(slot->stream,&child,join_io);
+  reset_child(slot,&child);out->pending_io=child.pending_io;if(!child.completed)goto pending;}
+ slot->reset_pending=0;slot->reset_stage=0;slot->voice_bound=0;slot->starting=0;slot->transition_pending=0;out->completed=1;
+pending:
+ --slot->operations;out->operation_error=slot->reset_operation_error;out->cleanup_error=slot->reset_error;
+ if(out->completed){slot->reset_operation_error=slot->reset_error=0;return out->cleanup_error;}
+ return error?error:EBUSY;
 }
 static struct ssx3_audio_stream_reset_result reset_attempt(struct ssx3_audio_stream_registry *r,int32_t index,bool join_io)
 {
  struct ssx3_audio_stream_reset_result out={0};
  if(!r||!r->slots||index<0||(size_t)index>=r->capacity){out.native_error=EINVAL;return out;}
  int error=ssx3_native_audio_actor_lock(r->actor);if(error){out.native_error=error;return out;}
- bool complete;error=reset_locked(&r->slots[index],&complete,join_io);
- out.completed=complete;
- int unlock_error=ssx3_native_audio_actor_unlock(r->actor);out.native_error=error?error:unlock_error;return out;
+ struct ssx3_audio_stream_slot *slot=&r->slots[index];
+ struct ssx3_native_strm_retirement child={0};
+ if(slot->retiring)error=EBUSY;else {error=reset_locked(slot,&child,join_io);out.admitted=slot->reset_pending||child.completed;}
+ out.completed=child.completed;out.operation_error=child.operation_error;out.cleanup_error=child.cleanup_error;
+ int unlock=ssx3_native_audio_actor_unlock(r->actor);
+ if(unlock){if(!out.cleanup_error)out.cleanup_error=unlock;if(!out.completed&&!slot->reset_error)slot->reset_error=unlock;}
+ out.native_error=out.completed?(out.operation_error?out.operation_error:out.cleanup_error):(error?error:unlock);return out;
 }
 struct ssx3_audio_stream_reset_result ssx3_audio_stream_reset_attempt(struct ssx3_audio_stream_registry *r,int32_t index)
 {return reset_attempt(r,index,false);}
@@ -489,43 +504,56 @@ static struct ssx3_audio_stream_remove_result remove_attempt(struct ssx3_audio_s
  int error=ssx3_native_audio_actor_lock(r->actor);if(error){out.native_error=error;return out;}
  struct ssx3_audio_stream_slot *slot=&r->slots[index];
  if(!slot->stream&&!slot->voice){out.absent=1;out.game_result=-8;goto done;}
- int reset_error=0;
- if(!slot->retiring){bool complete=false;reset_error=reset_locked(slot,&complete,join_io);if(!complete){error=reset_error;goto done;}slot->retirement_error=reset_error;}
- if(slot->operations){error=EBUSY;goto done;}
- slot->retiring=1;
- size_t remaining=0;for(size_t i=0;i<r->capacity;i++)if(r->slots[i].stream||r->slots[i].voice)++remaining;
- if(remaining==1&&r->installed)uninstall(r);
+ if(!slot->retiring){struct ssx3_native_strm_retirement child={0};error=reset_locked(slot,&child,join_io);
+  if(child.operation_error&&!slot->retirement_operation_error)slot->retirement_operation_error=child.operation_error;
+  if(child.cleanup_error&&!slot->retirement_error)slot->retirement_error=child.cleanup_error;
+  if(!child.completed)goto retained;
+  slot->retiring=1;
+ }
+ if(slot->operations){error=EBUSY;goto retained;}
+ {size_t remaining=0;for(size_t i=0;i<r->capacity;i++)if(r->slots[i].stream||r->slots[i].voice)++remaining;
+  if(remaining==1&&r->installed)uninstall(r);}
  ++slot->operations;
- error=join_io?ssx3_native_music_stream_close_join_io(&slot->stream,result):ssx3_native_music_stream_close(&slot->stream,result);
- --slot->operations;
- if(!slot->stream){int prior=slot->retirement_error;memset(slot,0,sizeof(*slot));out.retired=1;if(!error)error=prior;}
+ {struct ssx3_native_strm_retirement child={0};error=ssx3_native_music_stream_close_continue(&slot->stream,result,&child,join_io);
+  --slot->operations;
+  if(child.operation_error&&!slot->retirement_operation_error)slot->retirement_operation_error=child.operation_error;
+  if(child.cleanup_error&&!slot->retirement_error)slot->retirement_error=child.cleanup_error;
+  if(!child.completed)goto retained;
+ }
+ out.operation_error=slot->retirement_operation_error;out.cleanup_error=slot->retirement_error;
+ memset(slot,0,sizeof(*slot));out.retired=1;goto done;
+retained:out.operation_error=slot->retirement_operation_error;out.cleanup_error=slot->retirement_error;
 done:
- {int unlock_error=ssx3_native_audio_actor_unlock(r->actor);out.native_error=error?error:unlock_error;return out;}
+ {int unlock=ssx3_native_audio_actor_unlock(r->actor);
+  if(unlock){if(!out.cleanup_error)out.cleanup_error=unlock;if(!out.retired&&!out.absent&&!slot->retirement_error)slot->retirement_error=unlock;}
+  out.native_error=(out.retired||out.absent)?(out.operation_error?out.operation_error:out.cleanup_error):(error?error:unlock);return out;}
 }
 struct ssx3_audio_stream_remove_result ssx3_audio_stream_remove(struct ssx3_audio_stream_registry *r,int32_t index,struct ssx3_native_file_result *result)
 {return remove_attempt(r,index,result,false);}
 struct ssx3_audio_stream_remove_result ssx3_audio_stream_remove_join_io(struct ssx3_audio_stream_registry *r,int32_t index,struct ssx3_native_file_result *result)
 {return remove_attempt(r,index,result,true);}
+int ssx3_audio_stream_registry_shutdown_continue(struct ssx3_audio_stream_registry *r,struct ssx3_native_file_result *result,struct ssx3_native_strm_retirement *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_native_strm_retirement){0};
+ if(!r||!r->slots||!result)return EINVAL;
+ if(r->shutdown_active)return EBUSY;
+ r->shutdown_active=r->shutdown_started=1;int error=0;
+ while(r->shutdown_cursor<r->capacity){
+  struct ssx3_audio_stream_remove_result removed=ssx3_audio_stream_remove(r,(int32_t)r->shutdown_cursor,result);
+  if(removed.operation_error&&!r->shutdown_operation_error)r->shutdown_operation_error=removed.operation_error;
+  if(removed.cleanup_error&&!r->shutdown_cleanup_error)r->shutdown_cleanup_error=removed.cleanup_error;
+  if(!removed.retired&&!removed.absent){error=removed.native_error?removed.native_error:EBUSY;break;}
+  ++r->shutdown_cursor;
+ }
+ if(r->shutdown_cursor==r->capacity)r->shutdown_complete=1;
+ r->shutdown_active=0;out->completed=r->shutdown_complete;
+ out->operation_error=r->shutdown_operation_error;out->cleanup_error=r->shutdown_cleanup_error;
+ return out->completed?out->cleanup_error:error;
+}
 int ssx3_audio_stream_registry_shutdown(struct ssx3_audio_stream_registry *r,struct ssx3_native_file_result *result)
 {
- if(!r||!r->slots||!result)return EINVAL;
- if(r->shutdown_complete)return 0;
- if(r->shutdown_active)return EBUSY;
- r->shutdown_active=1;
- int error=0;
- while(r->shutdown_cursor<r->capacity){
-  size_t i=r->shutdown_cursor;
-  error=ssx3_native_audio_actor_lock(r->actor);if(error)break;
-  int present=r->slots[i].stream||r->slots[i].voice;
-  error=ssx3_native_audio_actor_unlock(r->actor);if(error)break;
-  if(!present){r->shutdown_cursor++;continue;}
-  struct ssx3_audio_stream_remove_result removed=ssx3_audio_stream_remove(r,(int32_t)i,result);
-  if(removed.retired||removed.absent)r->shutdown_cursor++;
-  if(removed.native_error){error=removed.native_error;break;}
-  if(!removed.retired&&!removed.absent){error=EBUSY;break;}
- }
- if(!error&&r->shutdown_cursor==r->capacity)r->shutdown_complete=1;
- r->shutdown_active=0;return error;
+ struct ssx3_native_strm_retirement out={0};int error=ssx3_audio_stream_registry_shutdown_continue(r,result,&out);
+ return out.completed&&out.operation_error?out.operation_error:error;
 }
 int ssx3_audio_stream_registry_close(struct ssx3_audio_stream_registry *r)
 {
@@ -534,4 +562,20 @@ int ssx3_audio_stream_registry_close(struct ssx3_audio_stream_registry *r)
  if(r->installed)return EBUSY;
  if(!r->device||r->device->stream_registry!=r)return EINVAL;
  r->device->stream_registry=NULL;free(r->slots);memset(r,0,sizeof(*r));return 0;
+}
+
+int ssx3_audio_stream_reset_handoff_error(struct ssx3_audio_stream_registry *r,int32_t index,struct ssx3_native_strm_retirement *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_native_strm_retirement){0};if(!r||!r->slots||index<0||(size_t)index>=r->capacity)return EINVAL;
+ int error=ssx3_native_audio_actor_lock(r->actor);if(error)return error;
+ struct ssx3_audio_stream_slot *slot=&r->slots[index];
+ if(slot->operations||slot->retiring){ssx3_native_audio_actor_unlock(r->actor);return EBUSY;}
+ if(slot->reset_pending&&!slot->stream&&!slot->voice){ssx3_native_audio_actor_unlock(r->actor);return ENODATA;}
+ struct ssx3_native_music_stream *stream=slot->voice?ssx3_native_music_voice_stream(slot->voice):slot->stream;
+ int first=slot->reset_error;struct ssx3_native_strm_retirement child={.completed=1};
+ if(slot->reset_pending&&stream)error=ssx3_native_music_stream_reset_handoff_error(stream,&child);
+ if(!first)first=child.operation_error;out->operation_error=first;out->cleanup_error=child.cleanup_error;
+ if(child.completed){slot->reset_error=0;if(first&&!slot->reset_operation_error)slot->reset_operation_error=first;out->completed=1;}
+ int unlock=ssx3_native_audio_actor_unlock(r->actor);if(unlock&&!out->cleanup_error)out->cleanup_error=unlock;
+ return error?error:unlock;
 }

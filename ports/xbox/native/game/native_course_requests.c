@@ -371,3 +371,23 @@ int ssx3_course_requests_cancel_initial(struct ssx3_course_requests *r)
     r->transition_caller_active||r->select_transition)return EBUSY;
  memset(r,0,sizeof *r);return 0;
 }
+
+int ssx3_course_requests_cancel_selection_continue(struct ssx3_course_requests *r,unsigned course,int activate,int transition,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!r||!r->game||!r->course)return EINVAL;
+ if(!r->game->module_stop_active)return EBUSY;
+ if(r->select_phase){if(r->select_course!=course||r->select_activate!=activate||r->select_transition!=transition)return EBUSY;
+  if(r->active_pass||r->release_pending||r->completion_stage)return EBUSY;
+  r->select_phase=r->select_index=r->producer_pending=0;r->select_transition=0;
+ }
+ out->completed=1;return 0;
+}
+int ssx3_course_requests_cancel_pass_continue(struct ssx3_course_requests *r,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!r||!r->game||!r->course)return EINVAL;
+ if(!r->game->module_stop_active||r->select_phase||r->transition_phase||r->game->state_service.course_transition_stage||r->game->state_service.course_entry_stage||r->game->state_service.course_caller_stage)return EBUSY;
+ if(r->release_pending){int e=finish_release(r);if(e)return e;}
+ r->completion_stage=r->completion_active=r->producer_pending=r->sky_call_state=0;
+ r->active_pass=r->budget_pending=0;r->scan=r->previous=NIL;
+ out->completed=1;return 0;
+}

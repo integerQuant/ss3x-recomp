@@ -42,15 +42,21 @@ static void release_old(struct ssx3_grid_focus_operation *op)
  for(size_t i=0;i<op->selected_count;i++)ssx3_grid_object_query_release(op->selected[i]);
  op->selected_count=0;
 }
+int ssx3_grid_object_set_abort_continue(struct ssx3_grid_focus_operation *op,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!op)return EINVAL;
+ struct ssx3_runtime_cancel *c=&op->cancel;ssx3_runtime_cancel_begin(c,op->error);
+ if(op->error&&((op->stage==1&&op->index<op->removed_count)||(op->stage==2&&op->index<op->added_count))){
+  struct ssx3_grid_object *scope=op->stage==1?op->removed[op->index]:op->added[op->index];
+  struct ssx3_sound_cancel_outcome child={0};int e=ssx3_wscript_object_abort_enter_continue(op->scripts,scope,&child);
+  ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);
+ }
+ release_old(op);int e=ssx3_runtime_cancel_complete(c,out);memset(op,0,sizeof *op);return e;
+}
 int ssx3_grid_object_set_abort(struct ssx3_grid_focus_operation *op)
 {
- if(!op||!op->stage)return EINVAL;
- int e=op->error;
- if(op->stage==2&&op->error&&op->index<op->added_count){int done=0;
-  int x=ssx3_wscript_object_abort_enter(op->scripts,op->added[op->index],&done);
-  if(!done)return x?x:EBUSY;if(x&&!e)e=x;
- }
- release_old(op);memset(op,0,sizeof *op);return e;
+ if(!op||!op->stage)return EINVAL;struct ssx3_sound_cancel_outcome out={0};
+ int e=ssx3_grid_object_set_abort_continue(op,&out);return out.operation_error?out.operation_error:e;
 }
 int ssx3_grid_object_set_update(struct ssx3_grid_focus_operation *op,
  struct ssx3_grid_actor_change_queue *q,struct ssx3_scene_spatial_owner *scene,
@@ -58,7 +64,7 @@ int ssx3_grid_object_set_update(struct ssx3_grid_focus_operation *op,
  const float reach[4],int32_t tick,int *completed)
 {
  if(!op||!q||!scene||!metadata||!scripts||!reach||!completed||!q->focus||q->focus->count>6)return EINVAL;
- *completed=0;if(q->focus->snapshot_active)return EBUSY;
+ *completed=0;if(op->cancel.active||q->focus->snapshot_active)return EBUSY;
  if(op->error)return op->error;
  if(q->update_failure)return q->update_failure;
  if(op->stage&&(op->queue!=q||op->scene!=scene||op->metadata!=metadata||op->scripts!=scripts))return EBUSY;

@@ -1,5 +1,6 @@
 #ifndef SSX3_NATIVE_TEXTURE_TABLE_H
 #define SSX3_NATIVE_TEXTURE_TABLE_H
+#include "native_sound_cancel_outcome.h"
 #include "native_renderer_internal.h"
 #include "gpu_vulkan_images.h"
 #include "native_texture_decode.h"
@@ -13,6 +14,7 @@ enum ssx3_texture_source_mode { SSX3_TEXTURE_SOURCE_UNESTABLISHED,
 struct ssx3_native_movie_image_owner;
 struct ssx3_game_texture {
  size_t queued_readers, command_readers;
+ int retirement_error;
  struct ssx3_game_texture *retired_next;
  uint32_t width,height,level_count;
  enum ssx3_game_texture_kind kind;
@@ -79,4 +81,6 @@ int ssx3_renderer_clear_bindings(struct ssx3_renderer *);
 /* Original availability predicate includes allocator-published dynamic slots;
  * an actual image operation separately admits an owned texture object. */
 int ssx3_renderer_texture_selector_present(const struct ssx3_renderer *,int32_t);
+int ssx3_renderer_texture_remove_continue(struct ssx3_renderer *,unsigned,struct ssx3_sound_cancel_outcome *);
+int ssx3_renderer_texture_remove_on_source_continue(struct ssx3_renderer *,unsigned,struct ssx3_sound_cancel_outcome *);
 #endif

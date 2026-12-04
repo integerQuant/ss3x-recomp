@@ -8,4 +8,6 @@ int ssx3_player_manager_frame_abort(struct ssx3_player_manager *);
 unsigned ssx3_player_manager_frame_count(const struct ssx3_player_manager *);
 struct ssx3_player *ssx3_player_manager_frame_player(const struct ssx3_player_manager *,unsigned);
 int ssx3_player_manager_frame_owns(const struct ssx3_player_manager *,unsigned,const struct ssx3_player *);
+struct ssx3_sound_cancel_outcome;
+int ssx3_player_manager_frame_abort_continue(struct ssx3_player_manager *,struct ssx3_sound_cancel_outcome *);
 #endif

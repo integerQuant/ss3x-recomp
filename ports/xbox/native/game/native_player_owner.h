@@ -1,6 +1,7 @@
 #ifndef SSX3_NATIVE_PLAYER_OWNER_H
 #define SSX3_NATIVE_PLAYER_OWNER_H
 #include "native_mesh_owner.h"
+#include "native_runtime_cancel.h"
 #include "native_player_collision.h"
 #include "native_player_impact.h"
 #include "native_player_channels.h"
@@ -72,6 +73,7 @@ struct ssx3_player {
  struct ssx3_player_bolt_on bolt_on;
  unsigned resources_started;
  int resource_retirement_error,load_error;
+ struct ssx3_runtime_cancel resource_cancel;
  int32_t load_state; /* Source Player+848, distinct from resource adoption. */
  uint8_t source_flag_84c; /*24320 constructor;13110/13190 clear it. */
  int32_t source_frame_850; /* actual renderer-frame deadline, initially -1. */

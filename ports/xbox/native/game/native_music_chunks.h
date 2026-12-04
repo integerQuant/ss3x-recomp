@@ -7,7 +7,7 @@
 /* Process-owned 194300 callback storage and a single 193FB0 channel ring.
  * Both are serialized by the actual sound actor. STRM segment loans survive
  * until the deferred callback has performed the real return. */
-struct ssx3_native_strm_segment;
+struct ssx3_native_strm_segment;struct ssx3_native_strm_retirement;
 struct ssx3_native_music_chunks;
 struct ssx3_native_music_track;
 struct ssx3_native_music_track_node {
@@ -39,7 +39,7 @@ struct ssx3_native_music_chunk_events {
  size_t count,capacity;
  size_t owners;
  uint64_t next_token;
- unsigned dispatch_depth;
+ unsigned dispatch_depth,dispatch_active,cleanup_dispatch;int operation_error,cleanup_error;
 };
 struct ssx3_native_music_chunk {
  const uint8_t *channel[6];
@@ -60,7 +60,7 @@ struct ssx3_native_music_chunks {
  /* An actual reset return whose segment-state read must be retried. */
  struct ssx3_native_strm_segment *reset_segment;
  size_t reset_loan;
- bool reset_advanced;
+ bool reset_advanced;unsigned reset_active;int reset_operation_error,reset_cleanup_error;
 };
 struct ssx3_native_music_chunk_view {
  const uint8_t *bytes;
@@ -71,6 +71,7 @@ struct ssx3_native_music_chunk_view {
 };
 int ssx3_native_music_chunk_events_open(struct ssx3_native_music_chunk_events *,size_t);
 int ssx3_native_music_chunk_events_dispatch(struct ssx3_native_music_chunk_events *);
+int ssx3_native_music_chunk_events_dispatch_continue(struct ssx3_native_music_chunk_events *,struct ssx3_native_strm_retirement *);
 int ssx3_native_music_chunk_events_close(struct ssx3_native_music_chunk_events *);
 int ssx3_native_music_chunks_open(struct ssx3_native_music_chunks *,struct ssx3_native_music_chunk_events *,size_t,unsigned,int,struct ssx3_native_music_track *);
 int ssx3_native_music_chunks_configure(struct ssx3_native_music_chunks *,unsigned,int);
@@ -84,4 +85,6 @@ int ssx3_native_music_chunks_discard_stopped(struct ssx3_native_music_chunks *);
 /* 194370 reset after the actual voice has stopped; retains the allocated
  * queue and its process event owner for the next use. */
 int ssx3_native_music_chunks_reset(struct ssx3_native_music_chunks *);
+int ssx3_native_music_chunks_reset_continue(struct ssx3_native_music_chunks *,struct ssx3_native_strm_retirement *);
+int ssx3_native_music_chunks_reset_handoff_error(struct ssx3_native_music_chunks *,struct ssx3_native_strm_retirement *);
 #endif

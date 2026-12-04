@@ -1,6 +1,8 @@
 #include "native_grid_crowd2d.h"
 #include "native_grid_object.h"
 #include "native_grid_world.h"
+#include "native_grid_replay_object.h"
+#include "native_gameplay_owner.h"
 #include "native_replay_frames.h"
 #include "native_grid_object_quad.h"
 #include "native_game_random.h"
@@ -232,37 +234,57 @@ int ssx3_grid_crowd2d_snapshot_write(struct ssx3_grid_crowd2d *c,struct ssx3_rep
  }
  return ssx3_replay_frame_write(f,bytes,sizeof bytes);
 }
-int ssx3_grid_crowd2d_snapshot_restore(struct ssx3_grid_crowd2d_restore *r,struct ssx3_grid_crowd2d *c,
- struct ssx3_grid_world *world,struct ssx3_replay_frame *f,int *completed)
+int ssx3_grid_crowd2d_snapshot_clear(struct ssx3_grid_crowd2d *c)
 {
- if(!r||!c||!c->initialized||!c->random||!world||!world->world||world->closing||!f||!completed)return EINVAL;
- *completed=0;
- if(r->stage&&(r->crowd!=c||r->world!=world||r->frame!=f))return EBUSY;
+ if(!c||!c->initialized)return EINVAL;if(c->snapshot_active)return EBUSY;
+ for(unsigned i=0;i<128;i++)if(c->entries[i].handle!=UINT32_MAX)drop(&c->entries[i]);
+ return 0;
+}
+int ssx3_grid_crowd2d_snapshot_prepare(struct ssx3_grid_crowd2d_restore *r,struct ssx3_grid_crowd2d *c,
+ struct ssx3_grid_world *world,struct ssx3_grid_dynamic_object_pool **objects,struct ssx3_replay_frame *f)
+{
+ if(!r||!c||!c->initialized||!c->random||!world||!world->world||world->closing||!f||f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1)return EINVAL;
+ if(r->stage||c->snapshot_active)return EBUSY;
+ r->crowd=c;r->world=world;r->objects=objects;r->frame=f;c->snapshot_active=1;r->stage=1;
+ int e=crowd_restart(c);if(e)return r->error=e;r->stage=2;
+ unsigned char bytes[512];e=ssx3_replay_frame_read(f,bytes,sizeof bytes);if(e)return r->error=e;
+ for(unsigned i=0;i<128;i++){const unsigned char *p=bytes+4*i;
+  r->handles[i]=(uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;}
+ r->stage=3;return 0;
+}
+int ssx3_grid_crowd2d_snapshot_finish(struct ssx3_grid_crowd2d_restore *r,int *completed)
+{
+ if(!r||!completed)return EINVAL;*completed=0;
  if(r->error)return r->error;
- if(!r->stage){if(c->snapshot_active)return EBUSY;r->crowd=c;r->world=world;r->frame=f;c->snapshot_active=1;r->stage=1;}
- if(r->stage==1){int e=crowd_restart(c);if(e){r->error=e;return e;}r->stage=2;}
- if(r->stage==2){
-  unsigned char bytes[512];int e=ssx3_replay_frame_read(f,bytes,sizeof bytes);if(e){r->error=e;return e;}
-  for(unsigned i=0;i<128;i++){const unsigned char *p=bytes+4*i;
-   r->handles[i]=(uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;}
-  r->stage=3;
- }
+ if(r->stage!=3||!r->crowd||!r->crowd->snapshot_active)return EINVAL;
+ struct ssx3_grid_crowd2d *c=r->crowd;
  while(r->index<128){
   uint32_t key=r->handles[r->index];
-  if(key!=UINT32_MAX){unsigned category=(uint8_t)key;size_t index=key>>8;
-   struct ssx3_world_resource_collection *collection=category==255?world->shared:category<world->category_count?world->categories[category]:NULL;
-   struct ssx3_grid_object *object=collection&&collection->slots[3]&&index<collection->count[3]?collection->slots[3][index].object:NULL;
-   if(!object){r->error=ENODATA;return r->error;}
-   int e=crowd_add_at(c,object,r->index);if(e){r->error=e;return e;}
+  if(key!=UINT32_MAX){
+   struct ssx3_grid_object *object=ssx3_grid_replay_object(r->world,r->objects?*r->objects:NULL,key);
+   if(!object)return r->error=ENODATA;
+   int e=crowd_add_at(c,object,r->index);if(e)return r->error=e;
   }
   ++r->index;
  }
  c->snapshot_active=0;memset(r,0,sizeof *r);*completed=1;return 0;
 }
-int ssx3_grid_crowd2d_snapshot_abort(struct ssx3_grid_crowd2d_restore *r)
+int ssx3_grid_crowd2d_snapshot_restore(struct ssx3_grid_crowd2d_restore *r,struct ssx3_grid_crowd2d *c,
+ struct ssx3_grid_world *world,struct ssx3_replay_frame *f,int *completed)
 {
- if(!r||!r->stage||!r->crowd||!r->crowd->snapshot_active)return EINVAL;
+ if(!r||!completed)return EINVAL;*completed=0;
+ if(r->stage&&(r->crowd!=c||r->world!=world||r->frame!=f))return EBUSY;
+ if(!r->stage){struct ssx3_grid_dynamic_object_pool **objects=c&&c->process&&c->process->gameplay?&c->process->gameplay->dynamic_objects:NULL;
+  int e=ssx3_grid_crowd2d_snapshot_prepare(r,c,world,objects,f);if(e)return e;}
+ return ssx3_grid_crowd2d_snapshot_finish(r,completed);
+}
+int ssx3_grid_crowd2d_snapshot_abort_continue(struct ssx3_grid_crowd2d_restore *r,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};
+ if(!r||!r->stage||!r->crowd||!r->crowd->snapshot_active)return EINVAL;out->operation_error=r->error;
  struct ssx3_grid_crowd2d *c=r->crowd;
  for(unsigned i=0;i<128;i++)if(c->entries[i].handle!=UINT32_MAX)drop(&c->entries[i]);
- c->snapshot_active=0;int e=r->error;memset(r,0,sizeof *r);return e;
+ c->snapshot_active=0;memset(r,0,sizeof *r);out->completed=1;return 0;
 }
+int ssx3_grid_crowd2d_snapshot_abort(struct ssx3_grid_crowd2d_restore *r)
+{struct ssx3_sound_cancel_outcome out={0};int error=ssx3_grid_crowd2d_snapshot_abort_continue(r,&out);return out.completed?(out.operation_error?out.operation_error:out.cleanup_error):error;}

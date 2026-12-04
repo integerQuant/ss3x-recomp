@@ -11,12 +11,14 @@
 #include "native_process_callbacks.h"
 #include <errno.h>
 #include <stdint.h>
+#include <string.h>
 
 int ssx3_sound_startgate_session_speech(struct ssx3_native_sound_context *o,int *completed)
 {
  if(!o||!completed||!o->process||!o->process->callbacks)return EINVAL;*completed=0;
  if(!ssx3_process_callbacks_is_actor(o->process->callbacks))return EPERM;
  if(o->process->published!=o||o->process->retiring||o->source_stopped)return EBUSY;
+ if(o->startgate_speech.aborting)return EBUSY;
  if(o->startgate_speech.error)return o->startgate_speech.error;
  struct ssx3_native_game_process_context *p=ssx3_native_game_process_current();
  if(!p||!p->gameplay||(p->game_mode.selection.session!=1&&p->game_mode.selection.session!=2))return ENOTSUP;
@@ -64,13 +66,21 @@ int ssx3_sound_startgate_session_speech(struct ssx3_native_sound_context *o,int 
  }
  return 0;
 }
+int ssx3_sound_startgate_session_speech_cancel_continue(struct ssx3_native_sound_context *o,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!o||!o->process||!o->process->callbacks)return EINVAL;
+ if(!ssx3_process_callbacks_is_actor(o->process->callbacks))return EPERM;
+ if(!o->startgate_speech.stage&&!o->startgate_speech.reset.stream&&!o->startgate_speech.aborting){out->completed=1;return 0;}
+ if(!o->startgate_speech.aborting){o->startgate_speech.aborting=1;o->startgate_speech.cancel.operation_error=o->startgate_speech.error;}
+ struct ssx3_sound_cancel_outcome child={0};int e=ssx3_sound_speech_reset_voice_zero_owned_continue(&o->speech,&o->startgate_speech.reset,1,&child);
+ if(child.operation_error&&!o->startgate_speech.cancel.operation_error)o->startgate_speech.cancel.operation_error=child.operation_error;
+ if(child.cleanup_error&&!o->startgate_speech.cancel.cleanup_error)o->startgate_speech.cancel.cleanup_error=child.cleanup_error;
+ if(!child.completed){*out=o->startgate_speech.cancel;return e?e:EBUSY;}
+ e=ssx3_speech_schedule_release_failed_borrow(&o->process->speech_schedule);if(e){*out=o->startgate_speech.cancel;return e;}
+ *out=o->startgate_speech.cancel;out->completed=1;memset(&o->startgate_speech,0,sizeof o->startgate_speech);return out->cleanup_error;
+}
 int ssx3_sound_startgate_session_speech_cancel(struct ssx3_native_sound_context *o,int *completed)
 {
- if(!o||!completed||!o->process||!o->process->callbacks)return EINVAL;*completed=0;
- if(!ssx3_process_callbacks_is_actor(o->process->callbacks))return EPERM;
- if(!o->startgate_speech.stage){*completed=1;return 0;}
- int first=o->startgate_speech.error;
- if(o->startgate_speech.reset.stream){int done=0,e=ssx3_sound_speech_reset_voice_zero_owned(&o->speech,&o->startgate_speech.reset,1,&done);if(!done)return e?e:EBUSY;if(e&&!first)first=e;if(first&&!o->startgate_speech.error)o->startgate_speech.error=first;}
- int e=ssx3_speech_schedule_release_failed_borrow(&o->process->speech_schedule);if(e)return first?first:e;
- o->startgate_speech.stage=0;o->startgate_speech.error=0;*completed=1;return first;
+ if(!completed)return EINVAL;*completed=0;struct ssx3_sound_cancel_outcome out={0};int e=ssx3_sound_startgate_session_speech_cancel_continue(o,&out);
+ *completed=out.completed;return out.completed&&out.operation_error?out.operation_error:e;
 }

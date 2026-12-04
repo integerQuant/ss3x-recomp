@@ -37,9 +37,9 @@ static int terminal(struct ssx3_wscript_process *p,int error)
  * then 167DE0 constructs standby missions for each active section. 166D80
  * retires live avalanches, resets its challenge selector, and runs each real
  * 1A2C10 selected script against the freshly owned section map. */
-int ssx3_wscript_course_initialize_abort(struct ssx3_wscript_process *p)
+int ssx3_wscript_course_initialize_abort_continue(struct ssx3_wscript_process *p,struct ssx3_sound_cancel_outcome *out)
 {
- if(!p||!p->map_process||!p->map_process->parent)return EINVAL;
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!p||!p->map_process||!p->map_process->parent)return EINVAL;
  if(p->course_reset_error&&p->course_reset_stage&&p->course_reset_stage!=6&&p->actor_services&&
     p->actor_services->process&&p->actor_services->process->gameplay&&
     p->actor_services->process->gameplay->module_stop_active&&
@@ -51,10 +51,19 @@ int ssx3_wscript_course_initialize_abort(struct ssx3_wscript_process *p)
     p->mission_frame.active||p->mission_current||p->mission_child_current||p->current_object||
     p->frame_transition||p->frame_transition_error||p->frame_transition_stage||p->challenge_ui_error||
     p->challenge_ui_stage||p->challenge_ui_stack_pending||p->challenge_failure.stage||p->cancel_sound.stage||p->challenge_enter_stage)return EBUSY;
- int e=p->course_reset_error;
+ struct ssx3_runtime_cancel *c=&p->course_initialize_cancel;ssx3_runtime_cancel_begin(c,p->course_reset_error);
+ int e=0;
+ if(p->course_reset_stage==3&&p->actor_services&&p->actor_services->process&&p->actor_services->process->avalanche.clear_active){
+  struct ssx3_avalanche_owner *a=&p->actor_services->process->avalanche;int done=0,error=ssx3_avalanche_clear_definitions_continue(a,&done);
+  ssx3_runtime_cancel_cleanup(c,a->clear_error);
+  if(!done)return ssx3_runtime_cancel_pending(c,out,error);ssx3_runtime_cancel_cleanup(c,error);
+ }
+ if(p->course_reset_stage==5)p->selected_player=p->course_reset_saved_player;
  p->course_reset_stage=0;p->course_reset_section=p->course_reset_record=0;p->course_reset_error=0;
- return e;
+ return ssx3_runtime_cancel_complete(c,out);
 }
+int ssx3_wscript_course_initialize_abort(struct ssx3_wscript_process *p)
+{struct ssx3_sound_cancel_outcome out={0};int e=ssx3_wscript_course_initialize_abort_continue(p,&out);return out.operation_error?out.operation_error:e;}
 static int transport_reset_owner(struct ssx3_wscript_process *p,struct ssx3_native_game_process_context *process)
 {
  if(!process||!p->actor_borrowers||!p->actor_services||p->actor_services->process!=process||
@@ -92,6 +101,7 @@ static int course_initialize(struct ssx3_wscript_process *p,struct ssx3_native_g
  if(!metadata->slots||metadata->count>50||metadata->maps!=&p->map_process->sections)return ENODATA;
  if(p->course_reset_error)return p->course_reset_error;
  if(!p->course_reset_stage){
+  if(process->avalanche.clear_active||process->avalanche.install)return EBUSY;
   if(p->vm_depth||p->vm_continuation||p->vm_native_owner||p->mission_current||p->mission_child_current||p->current_impact||p->current_contact||p->current_trick||
      (p->current_object&&!transport_reset_owner(p,process)))return EBUSY;
   destroy_nodes(&p->mission_active);destroy_nodes(&p->mission_pending);destroy_nodes(&p->mission_standby);
@@ -129,7 +139,9 @@ static int course_initialize(struct ssx3_wscript_process *p,struct ssx3_native_g
   p->course_reset_section=0;p->course_reset_stage=3;
  }
  if(lists_only&&p->course_reset_stage==3)return 0;
- if(p->course_reset_stage==3){int e=ssx3_avalanche_clear_definitions(&process->avalanche);if(e)return e;p->course_reset_stage=4;}
+ if(p->course_reset_stage==3){int done=0,e=ssx3_avalanche_clear_definitions_continue(&process->avalanche,&done);
+  if(process->avalanche.clear_error)return terminal(p,process->avalanche.clear_error);
+  if(!done)return e?e:EBUSY;if(e)return terminal(p,e);p->course_reset_stage=4;}
  if(p->course_reset_stage==4){
   p->challenge_reset_selector=-1;p->challenge_reset_value=p->challenge_reset_count=0;p->collectible_error=0;p->native67_error=0;
   p->course_reset_saved_player=p->selected_player;p->selected_player=-1;
@@ -254,20 +266,27 @@ int ssx3_wscript_course_exit_programs(struct ssx3_wscript_process *p)
 
 /* Retire native continuation bookkeeping only after the real exit completed.
  * A first-use exit can have no preceding initializer. */
-int ssx3_wscript_course_restart_abort(struct ssx3_wscript_process *p,struct ssx3_native_gameplay_state *g)
+int ssx3_wscript_course_restart_abort_continue(struct ssx3_wscript_process *p,struct ssx3_native_gameplay_state *g,struct ssx3_sound_cancel_outcome *out)
 {
- if(!p||!g||!p->map_process||!p->map_process->parent)return EINVAL;
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!p||!g||!p->map_process||!p->map_process->parent)return EINVAL;
  if(p->paired_scope_borrowers||p->object_stop_borrowers||p->vm_depth||p->vm_continuation||p->mission_frame.active||
     p->mission_current||p->mission_child_current||p->current_object||p->frame_transition||p->frame_transition_stage||
     p->challenge_ui_stage||p->challenge_failure.stage||p->cancel_sound.stage)return EBUSY;
- int first=p->course_reset_error?p->course_reset_error:p->course_exit_error?p->course_exit_error:p->challenge_enter_error;
- if(p->challenge_enter_stage){int e=ssx3_native_gameplay_course_input_reset(g);if(e)return e;}
+ struct ssx3_runtime_cancel *c=&p->course_restart_cancel;ssx3_runtime_cancel_begin(c,p->course_reset_error?p->course_reset_error:p->course_exit_error?p->course_exit_error:p->challenge_enter_error);
+ if(p->course_reset_stage==3&&g->process&&g->process->avalanche.clear_active){
+  struct ssx3_avalanche_owner *a=&g->process->avalanche;int done=0,error=ssx3_avalanche_clear_definitions_continue(a,&done);
+  ssx3_runtime_cancel_cleanup(c,a->clear_error);
+  if(!done)return ssx3_runtime_cancel_pending(c,out,error);ssx3_runtime_cancel_cleanup(c,error);
+ }
+ if(p->challenge_enter_stage){int e=ssx3_native_gameplay_course_input_reset(g);if(e)return ssx3_runtime_cancel_pending(c,out,e);}
  if(p->course_reset_stage==5)p->selected_player=p->course_reset_saved_player;
  p->course_reset_stage=p->course_exit_stage=p->challenge_enter_stage=0;
  p->course_reset_section=p->course_reset_record=p->course_exit_section=p->course_exit_record=0;
  p->challenge_enter_section=p->challenge_enter_record=0;p->course_reset_error=p->course_exit_error=p->challenge_enter_error=0;
- return first;
+ return ssx3_runtime_cancel_complete(c,out);
 }
+int ssx3_wscript_course_restart_abort(struct ssx3_wscript_process *p,struct ssx3_native_gameplay_state *g)
+{struct ssx3_sound_cancel_outcome out={0};int e=ssx3_wscript_course_restart_abort_continue(p,g,&out);return out.operation_error?out.operation_error:e;}
 int ssx3_wscript_course_restart_programs(struct ssx3_wscript_process *p)
 {
  if(!p||p->course_reset_stage!=6)return EINVAL;

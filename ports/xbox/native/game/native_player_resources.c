@@ -19,7 +19,7 @@ int ssx3_player_resources_construct_after_script(struct ssx3_player *p,struct ss
 {
  if(!p||!render||!render->renderer||!spatial)return EINVAL;
  if(p->resources_started)return EBUSY;
- p->resources_started=1;p->resource_retirement_error=0;p->load_error=0;
+ p->resources_started=1;p->resource_retirement_error=0;p->load_error=0;p->resource_cancel=(struct ssx3_runtime_cancel){0};
  /* 20980's represented live motion fields, followed by24320's stores.
   * Pose axes remain the real zero-filled allocation until their producers;
   * they are not replaced by a fabricated identity pose. */
@@ -40,31 +40,48 @@ int ssx3_player_resources_construct_after_script(struct ssx3_player *p,struct ss
  return ssx3_player_shadow_construct(&p->shadow,render->renderer);
 }
 
+int ssx3_player_resources_close_continue(struct ssx3_player *p,struct ssx3_player_focus_list *focus,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!p)return EINVAL;
+ if(!p->resources_started){out->completed=1;return 0;}
+ struct ssx3_runtime_cancel *c=&p->resource_cancel;ssx3_runtime_cancel_begin(c,p->load_error);
+ ssx3_runtime_cancel_cleanup(c,p->resource_retirement_error);
+ if(c->cursor==0){ssx3_player_load_prefix_close(&p->load_prefix);c->cursor=1;}
+ if(c->cursor==1){if(p->scene_lifetime){struct ssx3_sound_cancel_outcome child={0};
+   int e=ssx3_menu_scene_lifetime_actor_stop_continue(&p->scene_lifetime,&child);ssx3_runtime_cancel_join(c,&child);
+   if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);
+  }c->cursor=2;
+ }
+ if(c->cursor==2){struct ssx3_sound_cancel_outcome child={0};
+  int e=ssx3_player_scene_load_close_continue(&p->scene_load,&child);ssx3_runtime_cancel_join(c,&child);
+  if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);c->cursor=3;
+ }
+ if(c->cursor==3){
+  ssx3_player_rider_collision_close(&p->motion);ssx3_player_board_collision_close(&p->motion);
+  ssx3_player_contact_physics_destroy(&p->contact_physics);
+  if(p->focus_box){int e=ssx3_player_retire_focus(p,focus);if(e)return ssx3_runtime_cancel_pending(c,out,e);}
+  ssx3_player_retire_metrics(p);ssx3_player_impact_clear(&p->impact_publication);
+  ssx3_player_nearby_close(&p->nearby);ssx3_player_intersect_hints_close(&p->intersect_hints);c->cursor=4;
+ }
+ if(c->cursor==4){if(p->bolt_on.player){int e=ssx3_player_bolt_on_close(&p->bolt_on);
+   if(e)return ssx3_runtime_cancel_pending(c,out,e);
+   p->bolt_on=(struct ssx3_player_bolt_on){0};
+  }c->cursor=5;
+ }
+ if(c->cursor==5){int e=ssx3_player_attached_close(&p->attached_effects);
+  if(e)return ssx3_runtime_cancel_pending(c,out,e);c->cursor=6;
+ }
+ if(c->cursor==6){struct ssx3_player_shadow *shadow=&p->shadow;
+  if(shadow->allocation_failure&&!c->outcome.operation_error)c->outcome.operation_error=shadow->allocation_failure;
+  if(shadow->renderer&&shadow->selector>=0){struct ssx3_sound_cancel_outcome child={0};
+   int e=ssx3_renderer_texture_remove_on_source_continue(shadow->renderer,(unsigned)shadow->selector,&child);ssx3_runtime_cancel_join(c,&child);
+   if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);shadow->selector=-1;
+  }shadow->renderer=NULL;shadow->allocation_failure=0;c->cursor=7;
+ }
+ p->resources_started=0;p->load_error=0;p->resource_retirement_error=0;return ssx3_runtime_cancel_complete(c,out);
+}
 int ssx3_player_resources_close(struct ssx3_player *p,struct ssx3_player_focus_list *focus)
 {
- if(!p)return EINVAL;
- if(!p->resources_started)return 0;
- /* RiderAnim releases its actual scene borrow before model retirement. */
- ssx3_player_load_prefix_close(&p->load_prefix);
- if(p->scene_lifetime&&!ssx3_menu_scene_lifetime_actor_stop(&p->scene_lifetime))return EBUSY;
- int error=ssx3_player_scene_load_close(&p->scene_load);
- if(error&&p->scene_load.characters)return error;
- if(error&&!p->resource_retirement_error)p->resource_retirement_error=error;
- ssx3_player_rider_collision_close(&p->motion);
- ssx3_player_board_collision_close(&p->motion);
- ssx3_player_contact_physics_destroy(&p->contact_physics);
- if(p->focus_box){int error=ssx3_player_retire_focus(p,focus);if(error)return error;}
- ssx3_player_retire_metrics(p);
- ssx3_player_impact_clear(&p->impact_publication);
- ssx3_player_nearby_close(&p->nearby);
- ssx3_player_intersect_hints_close(&p->intersect_hints);
- if(p->bolt_on.player){
-  int error=ssx3_player_bolt_on_close(&p->bolt_on);if(error)return error;
-  p->bolt_on=(struct ssx3_player_bolt_on){0};
- }
- {int error=ssx3_player_attached_close(&p->attached_effects);if(error)return error;}
- {int error=ssx3_player_shadow_close(&p->shadow);if(error)return error;}
- p->resources_started=0;p->load_error=0;
- int first_error=p->resource_retirement_error;p->resource_retirement_error=0;
- return first_error;
+ struct ssx3_sound_cancel_outcome out={0};int e=ssx3_player_resources_close_continue(p,focus,&out);
+ return out.completed?(out.operation_error?out.operation_error:out.cleanup_error):e;
 }

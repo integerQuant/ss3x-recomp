@@ -98,7 +98,8 @@ int ssx3_grid_dynamic_object_release(struct ssx3_grid_dynamic_object_pool *p,
  struct ssx3_grid_dynamic_object_slot *slot=&p->slots[index];struct ssx3_grid_dynamic_object_clone *clone=slot->clone;struct ssx3_grid_object *o=&clone->object;
  if(o->registered){++scene->revision;if(!ssx3_scene_spatial_remove(scene->roots,&o->spatial,0,&o->box))return EIO;o->registered=0;}
  if(o->query_readers||o->property_readers)return EBUSY;
- *object=NULL;slot->clone=NULL;slot->used=0;slot->next=p->free_head;p->free_head=(int32_t)index;
+ *object=NULL;slot->clone=NULL;slot->used=0;slot->next=p->free_head;p->free_head=(int32_t)index;o->retired=1;
+ struct ssx3_grid_object *source=clone->source;clone->source=NULL;ssx3_grid_object_query_release(source);
  ssx3_scene_spatial_lifetime_release(&clone->lifetime);return 0;
 }
 

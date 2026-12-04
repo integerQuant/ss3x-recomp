@@ -201,7 +201,7 @@ int ssx3_native_game_process_context_release(struct ssx3_native_game_process_con
     p->engine->loop.current||p->engine->loop.next||p->module_owner||p->gameplay||p->published_game_module||
     p->frontend->published_frontend||p->frontend->published_next_frontend||
     p->frontend->constructing_frontend)return EBUSY;
- {int e=ssx3_avalanche_close_empty(&p->avalanche);if(e)return e;}
+ if(p->avalanche.constructed){int e=ssx3_avalanche_close_empty(&p->avalanche);if(e)return e;}
  {int e=ssx3_ai_paths_close(&p->ai_paths);if(e)return e;}
  lock_error=pthread_mutex_destroy(&p->script_lock);if(lock_error)return lock_error;
  p->frontend->process_context=NULL;p->frontend->game_loop=NULL;

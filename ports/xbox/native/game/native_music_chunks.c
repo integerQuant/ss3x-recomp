@@ -59,24 +59,25 @@ static int compact_completed(struct ssx3_native_music_chunk_events *events)
   struct ssx3_native_music_chunk_event event=events->items[i];
   if(event.completed){
    bool committed=false;int error=event.kind==SSX3_NATIVE_MUSIC_SEGMENT_RETURN?ssx3_native_strm_segment_unpin_attempt(event.segment,&committed):0;
-   if(error){size_t next=i+(committed?1u:0u);memmove(events->items+out,events->items+next,(events->count-next)*sizeof(*events->items));events->count=out+(events->count-next);return error;}
+   if(error){if(committed&&!events->cleanup_error)events->cleanup_error=error;size_t next=i+(committed?1u:0u);memmove(events->items+out,events->items+next,(events->count-next)*sizeof(*events->items));events->count=out+(events->count-next);return error;}
   }else events->items[out++]=event;
  }
  events->count=out;return 0;
 }
-int ssx3_native_music_chunk_events_dispatch(struct ssx3_native_music_chunk_events *events)
+static int dispatch_events(struct ssx3_native_music_chunk_events *events)
 {
  if(!events||!events->items)return EINVAL;
  if(events->dispatch_depth==UINT_MAX)return EOVERFLOW;
  events->dispatch_depth++;
  for(size_t j=0;j<events->capacity;j++)if(events->loans[j].segment&&!events->loans[j].active){
   bool committed=false;int error=ssx3_native_strm_segment_unpin_attempt(events->loans[j].segment,&committed);
-  if(committed)events->loans[j].segment=NULL;
+  if(committed){events->loans[j].segment=NULL;if(error&&!events->cleanup_error)events->cleanup_error=error;}
   if(error){compact_completed(events);events->dispatch_depth--;return error;}
  }
  size_t i=0;
  while(i<events->count){
   struct ssx3_native_music_chunk_event event=events->items[i];
+  if(event.completed){++i;continue;}
   if(!event.owner||event.owner->callback_depth==UINT_MAX){int error=event.owner?EOVERFLOW:EINVAL;compact_completed(events);events->dispatch_depth--;return error;}
   event.owner->callback_depth++;
   int error=0;bool completed=false;
@@ -84,19 +85,19 @@ int ssx3_native_music_chunk_events_dispatch(struct ssx3_native_music_chunk_event
    size_t loan=0;while(loan<events->capacity&&events->loans[loan].segment)loan++;
    if(loan==events->capacity)error=EOVERFLOW;
    else {bool committed=false;error=ssx3_native_strm_segment_pin_attempt(event.segment,&committed);
-    if(committed)events->loans[loan]=(struct ssx3_native_music_callback_loan){event.segment,false};}
+    if(committed)events->loans[loan]=(struct ssx3_native_music_callback_loan){event.segment,false};
+    if(error&&!events->cleanup_error)events->cleanup_error=error;}
    if(!error){events->loans[loan].active=true;
-    error=ssx3_native_strm_segment_return(event.segment);
-    if(!error)completed=true;
-    else {int lock_error=pthread_mutex_lock(&event.segment->owner->lock);
-     if(!lock_error){completed=event.segment->returned;lock_error=pthread_mutex_unlock(&event.segment->owner->lock);}
-     if(lock_error&&!error)error=lock_error;}
+    struct ssx3_native_strm_retirement returned={0};error=ssx3_native_strm_segment_return_continue(event.segment,&returned);
+    completed=returned.completed;
+    if(returned.operation_error&&!events->operation_error)events->operation_error=returned.operation_error;
+    if(returned.cleanup_error&&!events->cleanup_error)events->cleanup_error=returned.cleanup_error;
     bool unpinned=false;int unpin_error=ssx3_native_strm_segment_unpin_attempt(event.segment,&unpinned);
-    if(unpinned)events->loans[loan].segment=NULL;
+    if(unpinned){events->loans[loan].segment=NULL;if(unpin_error&&!events->cleanup_error)events->cleanup_error=unpin_error;}
     events->loans[loan].active=false;if(!error)error=unpin_error;}
   }else if(event.kind==SSX3_NATIVE_MUSIC_PROGRESS){
    error=progress(event.owner->track,&event.samples);
-   completed=!error;
+   if(error&&!events->cleanup_error)events->cleanup_error=error;completed=!error;
   }else error=EINVAL;
   struct ssx3_native_music_chunk_event *live=find_event(events,event.token);
   if(live){if(error&&event.kind==SSX3_NATIVE_MUSIC_PROGRESS)live->samples=event.samples;
@@ -108,8 +109,34 @@ int ssx3_native_music_chunk_events_dispatch(struct ssx3_native_music_chunk_event
  while(events->count){size_t j=events->count-1;
   bool committed=false;int error=events->items[j].kind==SSX3_NATIVE_MUSIC_SEGMENT_RETURN?ssx3_native_strm_segment_unpin_attempt(events->items[j].segment,&committed):0;
   if(!error||committed)events->count=j;
+  if(error&&committed&&!events->cleanup_error)events->cleanup_error=error;
   if(error){compact_completed(events);events->dispatch_depth--;return error;}}
  events->dispatch_depth--;return 0;
+}
+static int events_dispatch_continue(struct ssx3_native_music_chunk_events *events,struct ssx3_native_strm_retirement *out,int cleanup)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_native_strm_retirement){0};
+ if(!events||!events->items)return EINVAL;if(events->dispatch_depth)return EBUSY;
+ if(events->dispatch_active&&events->cleanup_dispatch&&!cleanup)return EBUSY;
+ if(!events->dispatch_active){events->dispatch_active=1;events->cleanup_dispatch=cleanup;}
+ else if(cleanup&&!events->cleanup_dispatch){
+  if(events->cleanup_error&&!events->operation_error)events->operation_error=events->cleanup_error;
+  events->cleanup_error=0;events->cleanup_dispatch=1;
+ }
+ int error=dispatch_events(events);
+ if(!cleanup){if(events->cleanup_error&&!events->operation_error)events->operation_error=events->cleanup_error;events->cleanup_error=0;}
+ out->operation_error=events->operation_error;out->cleanup_error=events->cleanup_error;
+ int busy=events->count||events->dispatch_depth;
+ for(size_t i=0;i<events->capacity;i++)if(events->loans[i].segment&&!events->loans[i].active)busy=1;
+ if(!busy){out->completed=1;events->dispatch_active=events->cleanup_dispatch=0;events->operation_error=events->cleanup_error=0;return out->cleanup_error;}
+ return error?error:EBUSY;
+}
+int ssx3_native_music_chunk_events_dispatch_continue(struct ssx3_native_music_chunk_events *events,struct ssx3_native_strm_retirement *out)
+{return events_dispatch_continue(events,out,1);}
+int ssx3_native_music_chunk_events_dispatch(struct ssx3_native_music_chunk_events *events)
+{
+ struct ssx3_native_strm_retirement out={0};int error=events_dispatch_continue(events,&out,0);
+ return out.completed&&out.operation_error?out.operation_error:error;
 }
 int ssx3_native_music_chunk_events_close(struct ssx3_native_music_chunk_events *events)
 {
@@ -128,6 +155,7 @@ int ssx3_native_music_chunks_open(struct ssx3_native_music_chunks *q,struct ssx3
 }
 int ssx3_native_music_chunks_configure(struct ssx3_native_music_chunks *q,unsigned channels,int reference)
 {
+ if(q&&q->reset_active)return EBUSY;
  if(!q||!q->slots||!channels||channels>6||reference< -1||reference>=(int)channels)return EINVAL;
  for(unsigned i=0;i<q->channels;i++)if(q->queued[i])return EBUSY;
  if(q->retired!=q->written||q->callback_depth||q->reset_segment)return EBUSY;
@@ -138,6 +166,7 @@ int ssx3_native_music_chunks_configure(struct ssx3_native_music_chunks *q,unsign
 }
 int ssx3_native_music_chunks_put(struct ssx3_native_music_chunks *q,struct ssx3_native_strm_segment *segment,const uint8_t *const *channels,uint32_t samples,bool continuation)
 {
+ if(q&&q->reset_active)return EBUSY;
  if(!q||!q->slots||!q->channels||!segment||!channels||!samples||samples>INT32_MAX)return EINVAL;
  uintptr_t base=(uintptr_t)segment->bytes;
  if(!segment->bytes||segment->extent>UINTPTR_MAX-base)return EINVAL;
@@ -154,6 +183,7 @@ int ssx3_native_music_chunks_put(struct ssx3_native_music_chunks *q,struct ssx3_
 }
 int ssx3_native_music_chunks_get(struct ssx3_native_music_chunks *q,unsigned channel,struct ssx3_native_music_chunk_view *out,bool *available)
 {
+ if(q&&q->reset_active)return EBUSY;
  if(!q||!q->slots||channel>=q->channels||!out||!available)return EINVAL;
  bool retire=true;
  for(unsigned i=0;i<q->channels;i++)if(q->consumed[i]<=q->retired){retire=false;break;}
@@ -164,7 +194,7 @@ int ssx3_native_music_chunks_get(struct ssx3_native_music_chunks *q,unsigned cha
   if(loan==q->events->capacity)return EOVERFLOW;
   struct ssx3_native_strm_segment *segment=q->slots[q->retire_slot].segment;
   bool committed=false;int error=ssx3_native_strm_segment_pin_attempt(segment,&committed);
-  if(error){if(committed)q->events->loans[loan]=(struct ssx3_native_music_callback_loan){segment,false};return error;}
+  if(error){if(committed)q->events->loans[loan]=(struct ssx3_native_music_callback_loan){segment,false};if(!q->events->operation_error)q->events->operation_error=error;return error;}
   q->events->items[q->events->count++]=(struct ssx3_native_music_chunk_event){.owner=q,.kind=SSX3_NATIVE_MUSIC_SEGMENT_RETURN,.segment=q->slots[q->retire_slot].segment,.token=q->events->next_token++};
   q->retire_slot=(q->retire_slot+1)%q->capacity;q->retired++;
  }
@@ -185,6 +215,7 @@ int ssx3_native_music_chunks_get(struct ssx3_native_music_chunks *q,unsigned cha
 }
 int ssx3_native_music_chunks_consume(struct ssx3_native_music_chunks *q,unsigned channel,uint32_t samples)
 {
+ if(q&&q->reset_active)return EBUSY;
  if(!q||!q->slots||channel>=q->channels)return EINVAL;
  if((int)channel!=q->reference_channel)return 0;
  if(q->events->count==q->events->capacity)return ENOSPC;
@@ -202,6 +233,7 @@ size_t ssx3_native_music_chunks_available(const struct ssx3_native_music_chunks 
 int ssx3_native_music_chunks_close(struct ssx3_native_music_chunks *q)
 {
  if(!q||!q->slots)return EINVAL;
+ if(q->reset_active)return EBUSY;
  for(unsigned i=0;i<q->channels;i++)if(q->queued[i])return EBUSY;
  if(q->retired!=q->written||q->callback_depth||q->reset_segment)return EBUSY;
  for(size_t i=0;i<q->events->count;i++)if(q->events->items[i].owner==q)return EBUSY;
@@ -210,12 +242,12 @@ int ssx3_native_music_chunks_close(struct ssx3_native_music_chunks *q)
 int ssx3_native_music_chunks_discard_stopped(struct ssx3_native_music_chunks *q)
 {
  if(!q||!q->slots)return EINVAL;
- if(q->callback_depth||q->events->dispatch_depth||q->reset_segment)return EBUSY;
+ if(q->reset_active||q->callback_depth||q->events->dispatch_depth||q->reset_segment)return EBUSY;
  for(size_t i=0;i<q->events->count;i++)if(q->events->items[i].owner==q)return EBUSY;
  q->events->owners--;free(q->slots);memset(q,0,sizeof(*q));return 0;
 }
 
-int ssx3_native_music_chunks_reset(struct ssx3_native_music_chunks *q)
+static int reset_chunks(struct ssx3_native_music_chunks *q)
 {
  if(!q||!q->slots||!q->events)return EINVAL;
  if(q->callback_depth||q->events->dispatch_depth)return EBUSY;
@@ -226,10 +258,12 @@ int ssx3_native_music_chunks_reset(struct ssx3_native_music_chunks *q)
   if(returned&&!q->reset_advanced){q->slots[q->retire_slot].segment=NULL;q->retire_slot=(q->retire_slot+1)%q->capacity;q->retired++;q->reset_advanced=true;}
   bool unpinned=false;error=ssx3_native_strm_segment_unpin_attempt(segment,&unpinned);
   if(unpinned){q->events->loans[q->reset_loan].segment=NULL;q->events->loans[q->reset_loan].active=false;q->reset_segment=NULL;q->reset_advanced=false;}
-  if(error)return error;
+  if(error){if(unpinned&&!q->reset_cleanup_error)q->reset_cleanup_error=error;return error;}
  }
- int error=ssx3_native_music_chunk_events_dispatch(q->events);
- if(error)return error;
+ struct ssx3_native_strm_retirement dispatched={0};int error=ssx3_native_music_chunk_events_dispatch_continue(q->events,&dispatched);
+ if(dispatched.operation_error&&!q->reset_operation_error)q->reset_operation_error=dispatched.operation_error;
+ if(dispatched.cleanup_error&&!q->reset_cleanup_error)q->reset_cleanup_error=dispatched.cleanup_error;
+ if(!dispatched.completed)return error?error:EBUSY;
  while(q->retired!=q->written){
   struct ssx3_native_music_chunk *slot=&q->slots[q->retire_slot];
   struct ssx3_native_strm_segment *segment=slot->segment;
@@ -238,24 +272,49 @@ int ssx3_native_music_chunks_reset(struct ssx3_native_music_chunks *q)
   if(loan==q->events->capacity)return EOVERFLOW;
   bool pinned=false;error=ssx3_native_strm_segment_pin_attempt(segment,&pinned);
   if(pinned)q->events->loans[loan]=(struct ssx3_native_music_callback_loan){segment,false};
-  if(error)return error;
+  if(error){if(!q->reset_cleanup_error)q->reset_cleanup_error=error;return error;}
   q->events->loans[loan].active=true;
-  error=ssx3_native_strm_segment_return(segment);
-  int lock_error=pthread_mutex_lock(&segment->owner->lock);
-  if(lock_error){q->reset_segment=segment;q->reset_loan=loan;q->reset_advanced=false;return lock_error;}
-  bool returned=segment->returned;
-  lock_error=pthread_mutex_unlock(&segment->owner->lock);
-  if(lock_error){q->reset_segment=segment;q->reset_loan=loan;q->reset_advanced=false;return error?error:lock_error;}
-  if(returned){slot->segment=NULL;q->retire_slot=(q->retire_slot+1)%q->capacity;q->retired++;}
+  struct ssx3_native_strm_retirement returned={0};error=ssx3_native_strm_segment_return_continue(segment,&returned);
+  if(returned.operation_error&&!q->reset_operation_error)q->reset_operation_error=returned.operation_error;
+  if(returned.cleanup_error&&!q->reset_cleanup_error)q->reset_cleanup_error=returned.cleanup_error;
+  if(returned.completed){slot->segment=NULL;q->retire_slot=(q->retire_slot+1)%q->capacity;q->retired++;}
   bool unpinned=false;int unpin_error=ssx3_native_strm_segment_unpin_attempt(segment,&unpinned);
-  if(unpinned)q->events->loans[loan].segment=NULL;
-  q->events->loans[loan].active=false;
-  if(error)return error;if(lock_error)return lock_error;if(unpin_error)return unpin_error;
+  if(unpinned){q->events->loans[loan].segment=NULL;q->events->loans[loan].active=false;
+   if(unpin_error&&!q->reset_cleanup_error)q->reset_cleanup_error=unpin_error;}
+  else {q->reset_segment=segment;q->reset_loan=loan;q->reset_advanced=returned.completed;}
+  if(error)return error;if(unpin_error)return unpin_error;
+
  }
  struct ssx3_native_music_chunk_events *events=q->events;
  struct ssx3_native_music_track *track=q->track;
  struct ssx3_native_music_chunk *slots=q->slots;size_t capacity=q->capacity;
  memset(slots,0,capacity*sizeof(*slots));
- *q=(struct ssx3_native_music_chunks){.events=events,.slots=slots,.capacity=capacity,.reference_channel=-1,.track=track};
+ int operation=q->reset_operation_error,cleanup=q->reset_cleanup_error;
+ *q=(struct ssx3_native_music_chunks){.events=events,.slots=slots,.capacity=capacity,.reference_channel=-1,.track=track,.reset_active=2,.reset_operation_error=operation,.reset_cleanup_error=cleanup};
  return 0;
+}
+
+int ssx3_native_music_chunks_reset_continue(struct ssx3_native_music_chunks *q,struct ssx3_native_strm_retirement *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_native_strm_retirement){0};if(!q||!q->slots)return EINVAL;
+ if(!q->reset_active){q->reset_active=1;q->reset_operation_error=q->reset_cleanup_error=0;}
+ int error=reset_chunks(q);out->operation_error=q->reset_operation_error;out->cleanup_error=q->reset_cleanup_error;
+ if(q->reset_active==2){out->completed=1;q->reset_active=0;q->reset_operation_error=q->reset_cleanup_error=0;return out->cleanup_error;}
+ return error?error:EBUSY;
+}
+int ssx3_native_music_chunks_reset(struct ssx3_native_music_chunks *q)
+{
+ struct ssx3_native_strm_retirement out={0};int error=ssx3_native_music_chunks_reset_continue(q,&out);
+ return out.completed&&out.operation_error?out.operation_error:error;
+}
+
+int ssx3_native_music_chunks_reset_handoff_error(struct ssx3_native_music_chunks *q,struct ssx3_native_strm_retirement *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_native_strm_retirement){0};if(!q||!q->slots)return EINVAL;
+ if(q->callback_depth||q->events->dispatch_depth)return EBUSY;
+ int first=q->reset_cleanup_error;q->reset_cleanup_error=0;
+ if(first&&!q->reset_operation_error)q->reset_operation_error=first;
+ if(q->reset_active&&q->events->dispatch_active&&q->events->cleanup_dispatch){int shared=q->events->cleanup_error;
+  q->events->cleanup_error=0;if(shared&&!q->events->operation_error)q->events->operation_error=shared;if(!first)first=shared;}
+ out->operation_error=first;out->completed=1;return 0;
 }

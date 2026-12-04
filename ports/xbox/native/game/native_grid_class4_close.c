@@ -36,13 +36,13 @@ int ssx3_grid_class4_close(struct ssx3_grid_class4_actor **slot)
 {
  if(!slot||!*slot)return EINVAL;
  struct ssx3_grid_class4_actor *a=*slot;int admission=ssx3_grid_actor_retire_admit(&a->actor);if(admission)return admission;
+ if(a->attachments)ssx3_grid_attachment_close_extra(a->attachments);
  if(a->pending_controller){int e=ssx3_grid_class4_controller_close(&a->pending_controller);if(e){class4_retire_failure(a,a->pending_controller,"pending",e);return e;}}
  if(a->attachments&&a->attachments->controller){
   int e=ssx3_grid_class4_controller_before_retire(a);if(e){class4_retire_failure(a,a->attachments->controller,"restore",e);return e;}
   e=ssx3_grid_class4_controller_close(&a->attachments->controller);if(e){class4_retire_failure(a,a->attachments->controller,"controller",e);return e;}
  }
  if(a->attachments){
-  ssx3_grid_attachment_close_extra(a->attachments);
   ssx3_grid_particle_close(a->attachments);
   while(a->attachments->splines){
    struct ssx3_grid_spline_instance *current=a->attachments->splines;
@@ -54,5 +54,6 @@ int ssx3_grid_class4_close(struct ssx3_grid_class4_actor **slot)
  }
  ssx3_grid_actor_process_detach(&a->actor);
  ssx3_grid_actor_destroy_binding(&a->actor);
+ struct ssx3_grid_object *object=a->object;a->object=NULL;ssx3_grid_object_query_release(object);
  *slot=NULL;ssx3_scene_spatial_lifetime_release(&a->lifetime);return 0;
 }

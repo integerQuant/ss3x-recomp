@@ -181,6 +181,67 @@ int ssx3_renderer_texture_remove(struct ssx3_renderer *r,unsigned id)
  else {struct ssx3_texture_free_node *n=&t->dynamic_nodes[id-1536];n->next=t->free_head;n->available=1;t->free_head=n;t->dynamic_count--;}
  t->cleanup_snapshot[id]=0;return 1;
 }
+static int texture_release_continue(struct ssx3_renderer *r,struct ssx3_game_texture *texture,struct ssx3_sound_cancel_outcome *out)
+{
+ *out=(struct ssx3_sound_cancel_outcome){.cleanup_error=texture->retirement_error};
+ if(!texture->image){out->completed=1;return out->cleanup_error;}
+ struct ssx3_native_image_call q={.operation=SSX3_IMAGE_RELEASE,.texture_slot=&texture->image,.status=SSX3_VK_NOT_READY};
+ ssx3_native_graphics_outcome service=ssx3_startup_native_graphics_image_call(r->graphics->producer,&q);
+ int service_failure=service.cleanup_error||(service.code!=SSX3_NATIVE_GRAPHICS_OK&&service.code!=SSX3_NATIVE_GRAPHICS_BUSY);
+ int image_failure=q.status!=SSX3_VK_OK&&q.status!=SSX3_VK_BUSY&&q.status!=SSX3_VK_NOT_READY;
+ if(service_failure||image_failure){
+  if(!r->graphics->failed){r->graphics->failed=1;r->graphics->first_failure=service;r->graphics->first_image_failure=q.native_error;}
+  ssx3_renderer_native_fail(r);
+  if(!texture->retirement_error)texture->retirement_error=service.cleanup_error?service.cleanup_error:service.native_error?service.native_error:EIO;
+ }
+ if(q.status==SSX3_VK_OK)out->completed=1;
+ out->cleanup_error=texture->retirement_error;
+ if(out->completed)return out->cleanup_error;
+ return service.native_error?service.native_error:q.status==SSX3_VK_BUSY?EBUSY:q.status==SSX3_VK_NOT_READY?EAGAIN:EIO;
+}
+int ssx3_renderer_texture_remove_continue(struct ssx3_renderer *r,unsigned id,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!r||!r->graphics||!r->graphics->producer||id>=2048)return EINVAL;
+ if(!ssx3_renderer_is_source(r))return EPERM;
+ struct ssx3_texture_table *table=&r->textures;struct ssx3_game_texture *selected=table->entry[id];
+ if(!selected)return ENODATA;out->cleanup_error=selected->retirement_error;
+ struct ssx3_game_texture **link=&r->textures.retired;
+ while(*link){struct ssx3_game_texture *texture=*link;
+  if(texture->command_readers){link=&texture->retired_next;continue;}
+  struct ssx3_sound_cancel_outcome child={0};int e=texture_release_continue(r,texture,&child);
+  if(child.cleanup_error&&!selected->retirement_error)selected->retirement_error=child.cleanup_error;
+  out->cleanup_error=selected->retirement_error;
+  if(!child.completed)return e?e:EBUSY;
+  *link=texture->retired_next;free((void *)texture->sample.pixels);free(texture);
+ }
+ struct ssx3_game_texture *texture=selected;
+ if(texture->queued_readers||(texture->movie_image&&texture->command_readers))return EBUSY;
+ if(texture->command_readers){texture->retirement_error=0;texture->retired_next=table->retired;table->retired=texture;}
+ else{struct ssx3_sound_cancel_outcome child={0};int e=texture_release_continue(r,texture,&child);
+  if(child.cleanup_error&&!out->cleanup_error)out->cleanup_error=child.cleanup_error;
+  if(!child.completed)return e?e:EBUSY;
+  free((void *)texture->sample.pixels);free(texture);
+ }
+ table->entry[id]=NULL;
+ if(id<1536)--table->static_count;
+ else{struct ssx3_texture_free_node *node=&table->dynamic_nodes[id-1536];node->next=table->free_head;node->available=1;table->free_head=node;--table->dynamic_count;}
+ table->cleanup_snapshot[id]=0;out->completed=1;return out->cleanup_error;
+}
+struct remove_texture_typed_call {struct ssx3_renderer *renderer;unsigned id,executed;int error;struct ssx3_sound_cancel_outcome outcome;};
+static void remove_texture_typed_on_source(void *argument)
+{
+ struct remove_texture_typed_call *call=argument;call->executed=1;
+ call->error=ssx3_renderer_texture_remove_continue(call->renderer,call->id,&call->outcome);
+}
+int ssx3_renderer_texture_remove_on_source_continue(struct ssx3_renderer *renderer,unsigned id,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!renderer)return EINVAL;
+ struct remove_texture_typed_call call={.renderer=renderer,.id=id};int native=0;
+ int returned=ssx3_renderer_source_call(renderer,remove_texture_typed_on_source,&call,&native);*out=call.outcome;
+ if(!returned&&!out->cleanup_error)out->cleanup_error=native?native:EIO;
+ if(out->completed)return out->cleanup_error;
+ return !returned?(native?native:EIO):call.executed?(call.error?call.error:EBUSY):EIO;
+}
 struct remove_texture_call {struct ssx3_renderer *renderer;unsigned id;int result;};
 static void remove_texture_on_source(void *context)
 {

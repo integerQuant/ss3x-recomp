@@ -10,13 +10,15 @@ float ssx3_grid_object_extent(const struct ssx3_grid_object *);
 /* Concrete native identity for the Source controller subclasses. The type-2
  * controller owns Source +34, modified by 1E7BB0 / 1E7BC0. Remaining
  * resource and motion state belongs to its actual controller constructor. */
-enum ssx3_grid_class4_controller_kind {SSX3_GRID_CLASS4_CONTROLLER_FIXED=0,SSX3_GRID_CLASS4_CONTROLLER_FOLLOW=1,SSX3_GRID_CLASS4_CONTROLLER_TYPE2=2,SSX3_GRID_CLASS4_CONTROLLER_PATH1=3,SSX3_GRID_CLASS4_CONTROLLER_CUSTOM=4,SSX3_GRID_CLASS4_CONTROLLER_SNAPSHOT=5};
+enum ssx3_grid_class4_controller_kind {SSX3_GRID_CLASS4_CONTROLLER_FIXED=0,SSX3_GRID_CLASS4_CONTROLLER_FOLLOW=1,SSX3_GRID_CLASS4_CONTROLLER_TYPE2=2,SSX3_GRID_CLASS4_CONTROLLER_PATH1=3,SSX3_GRID_CLASS4_CONTROLLER_CUSTOM=4,SSX3_GRID_CLASS4_CONTROLLER_SNAPSHOT=5,SSX3_GRID_CLASS4_CONTROLLER_ROLLER=6};
 struct ssx3_grid_class4_controller_record {
  float point[4],tangent[4],extra[4];
  struct ssx3_scene_spatial_box box; /* Source 0x60-stride record +30 */
  float tangent_x_squared,tangent_y_squared; /* +50/+54 */
 };
+struct ssx3_grid_roller_controller;
 struct ssx3_grid_class4_controller {
+ struct ssx3_grid_roller_controller *roller;
  enum ssx3_grid_class4_controller_kind kind;
  uint32_t activation_count;
  struct ssx3_grid_class4_controller_record *records;
@@ -53,4 +55,6 @@ int ssx3_grid_controller_custom_replay_write(const struct ssx3_grid_class4_contr
 int ssx3_grid_controller_custom_replay_restore(struct ssx3_grid_class4_controller **,const struct ssx3_grid_script_actor_services *,struct ssx3_grid_actor *,struct ssx3_replay_frame *);
 int ssx3_grid_controller_type2_replay_write(const struct ssx3_grid_class4_controller *,const struct ssx3_grid_world *,struct ssx3_replay_frame *);
 int ssx3_grid_controller_type2_replay_restore(struct ssx3_grid_class4_controller **,const struct ssx3_grid_script_actor_services *,struct ssx3_grid_actor *,struct ssx3_replay_frame *);
+struct ssx3_wscript_process;
+int ssx3_grid_controller_context_admit(const struct ssx3_wscript_process *,const struct ssx3_grid_class4_controller *);
 #endif

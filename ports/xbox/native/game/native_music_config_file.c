@@ -37,9 +37,19 @@ void ssx3_native_music_config_file_release_bytes(struct ssx3_native_music_config
  free(owner->bytes);owner->bytes=NULL;owner->length=0;
  if(!owner->file)memset(owner,0,sizeof *owner);
 }
+int ssx3_native_music_config_file_close_continue(struct ssx3_native_music_config_file *owner,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!owner)return EINVAL;
+ if(!owner->closing){owner->closing=1;owner->close_out.operation_error=owner->result.native_error;}
+ *out=owner->close_out;
+ if(owner->file){struct ssx3_scene_sync_close_outcome child={0};
+  int e=ssx3_scene_sync_close_continue(owner->channel,owner->priority,&owner->file,&owner->result,&child);
+  if(child.cleanup_error&&!owner->close_out.cleanup_error)owner->close_out.cleanup_error=child.cleanup_error;
+  if(!child.completed){*out=owner->close_out;return e?e:EBUSY;}
+ }
+ *out=owner->close_out;out->completed=1;free(owner->bytes);memset(owner,0,sizeof *owner);return out->cleanup_error;
+}
 int ssx3_native_music_config_file_close(struct ssx3_native_music_config_file *owner)
 {
- if(!owner)return 0;
- if(owner->file&&!ssx3_scene_sync_close(owner->channel,owner->priority,&owner->file,&owner->result))return 0;
- free(owner->bytes);memset(owner,0,sizeof *owner);return 1;
+ struct ssx3_sound_cancel_outcome out={0};int e=ssx3_native_music_config_file_close_continue(owner,&out);return out.completed&&!e;
 }

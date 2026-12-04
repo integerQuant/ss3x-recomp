@@ -96,6 +96,7 @@ int ssx3_game_mode_handler0_start(struct ssx3_game_mode_process *,struct ssx3_pl
 int ssx3_game_mode_handler0_result(struct ssx3_game_mode_process *,struct ssx3_player_manager *,struct ssx3_game_services_owner *,struct ssx3_character_process *,const struct ssx3_game_services_data *,unsigned);
 struct ssx3_rider_award_services;struct ssx3_game_score_entry;struct ssx3_frontend_rules;struct ssx3_ui_locale;struct ssx3_native_replay;struct ssx3_mode_award_words;struct ssx3_game_result;
 int ssx3_game_mode_start_selected(struct ssx3_game_mode_process *,struct ssx3_player_manager *,struct ssx3_game_services_owner *,const struct ssx3_character_process *,const struct ssx3_game_services_data *);
+int ssx3_game_mode_select_event(struct ssx3_game_mode_process *,int32_t,struct ssx3_player_manager *,struct ssx3_game_services_owner *,const struct ssx3_character_process *,const struct ssx3_game_services_data *);
 int ssx3_game_mode_selected_handler(const struct ssx3_game_mode_process *,int32_t *);
 int ssx3_game_mode_handler0_submit_result(struct ssx3_game_mode_process *,struct ssx3_player_manager *,struct ssx3_rider_award_services *,struct ssx3_game_services_data *,const struct ssx3_frontend_rules *,struct ssx3_ui_locale *,const struct ssx3_native_replay *,unsigned,const struct ssx3_game_result *);
 /* D4E10 borrows existing participant state from the actual process+C0 owner. */

@@ -20,7 +20,9 @@ nav:
       - Riders and world: Riders and world.md
       - Replay: Replay.md
       - Replay contract: Replay contract.md
+      - Replay actors: Replay actors.md
       - HUD and frontend: HUD and frontend.md
+      - Frontend selection: Frontend selection.md
   - Known behavior: Known behavior.md
   - Evidence: Evidence.md
   - Documentation rules: Documentation rules.md

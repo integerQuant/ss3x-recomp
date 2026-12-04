@@ -6,6 +6,8 @@
 #include "native_game_view.h"
 #include "native_game_view_layout.h"
 #include "native_gameplay_owner.h"
+#include "native_renderer_source.h"
+#include "native_renderer_owner.h"
 #include <xmmintrin.h>
 #include <errno.h>
 #include <stdlib.h>
@@ -17,7 +19,7 @@ int ssx3_game_view_controller_construct(struct ssx3_game_view_chase_controller *
  struct ssx3_game_view_algorithm_list *list=malloc(sizeof *list);if(!list)return ENOMEM;
  list->first=NULL;list->count=0;list->retiring=NULL;o->algorithms=list;o->chase=chase;o->outer_view=view;o->splash_views=splash;
  o->selected=chase->process->preferred_camera[index];o->default_selection=61;o->requested=61;o->active_selection=61;
- o->flags=0;o->mode_argument_34=0;o->elapsed=0.0f;o->state=0;o->counter_40=0;return 0;
+ o->flags=0;o->requested_event_present=0;o->mode_argument_34=0;o->elapsed=0.0f;o->state=0;o->counter_40=0;return 0;
 }
 int ssx3_game_view_controller_reset(struct ssx3_game_view_chase_controller *o,uint32_t tick)
 {
@@ -31,7 +33,7 @@ int ssx3_game_view_controller_reset(struct ssx3_game_view_chase_controller *o,ui
 /* 66E30: Source camera-trigger reset, no algorithm update or selection. */
 void ssx3_game_view_controller_clear_trigger(struct ssx3_game_view_chase_controller *o)
 {
- o->flags&=~7u;o->state=0;o->counter_40=0;o->requested=o->selected;o->mode_argument_34=0;
+ o->flags&=~7u;o->state=0;o->counter_40=0;o->requested=o->selected;o->mode_argument_34=0;o->requested_event_present=0;
 }
 int ssx3_game_view_controller_close(struct ssx3_game_view_chase_controller *o)
 {
@@ -60,7 +62,7 @@ int ssx3_game_view_controller_select(struct ssx3_game_view_chase_controller *o,i
  if(o->pending_algorithm||o->replay_busy)return EBUSY;
  if(o->algorithms->retiring)return EBUSY;
  if(selection==0x4c){selection=o->selected;o->flags&=~1u;}
- else {o->flags|=1u;o->requested=selection;o->mode_argument_34=argument;}
+ else {o->flags|=1u;o->requested=selection;o->mode_argument_34=argument;o->requested_event_present=0;}
  if((o->flags&2u)&&o->active_selection!=0x5d)return 0;
  return select_algorithm(o,selection,blend,tick);
 }
@@ -69,24 +71,20 @@ int ssx3_game_view_controller_select_event(struct ssx3_game_view_chase_controlle
 {
  if(!o||!o->algorithms||!o->chase||!event)return EINVAL;
  if(o->pending_algorithm||o->algorithms->retiring||o->replay_busy)return EBUSY;
- if(selection!=0x5b&&selection!=0x5c)return EINVAL;
- /* These pointer-taking camera classes are not yet constructed natively.
-  * Refuse at class admission before retaining their event argument. */
- (void)blend;(void)tick;return ENOTSUP;
+ int e=ssx3_game_view_algorithm_authored_preflight(event,selection);if(e)return e;
+ o->requested_event=*event;o->requested_event_present=1;o->flags|=1u;o->requested=selection;o->mode_argument_34=0;
+ if((o->flags&2u)&&o->active_selection!=0x5d)return 0;
+ return select_algorithm(o,selection,blend,tick);
 }
 static int select_algorithm(struct ssx3_game_view_chase_controller *o,int32_t selection,float blend,uint32_t tick)
 {
- /* These three original classes share the call graph, not mutable settings.
-  * All other arms still require their own constructors and virtual methods. */
- if((selection<0x3c||selection>0x3e)&&selection!=0x42&&selection!=0x44)return ENOTSUP;
+ int authored=selection==0x5b||selection==0x5c;
+ int e=authored?(o->requested_event_present&&o->requested==selection?ssx3_game_view_algorithm_authored_preflight(&o->requested_event,selection):ENODATA):
+  ssx3_game_view_algorithm_selection_preflight(o->chase->calculation.target.player,o->chase->process,selection);if(e)return e;
  if(o->flags&2u)blend=1.0f;
  struct ssx3_game_view_chase *chase=o->chase;
- int e=selection==0x44?ssx3_game_view_algorithm_create_mode44(chase->calculation.target.player,chase->process,
-  chase->world,chase->refinement,chase->half,&o->pending_algorithm):
-  selection==0x42?ssx3_game_view_algorithm_create_mode42(chase->calculation.target.player,chase->process,
-  chase->world,chase->refinement,chase->half,&o->pending_algorithm):
-  ssx3_game_view_algorithm_create_chase_selection(chase->calculation.target.player,chase->process,
-  chase->world,chase->refinement,chase->half,selection,&o->pending_algorithm);if(e)return e;
+ e=authored?ssx3_game_view_algorithm_create_authored(chase->calculation.target.player,chase->process,chase->world,chase->refinement,chase->half,&o->requested_event,selection,&o->pending_algorithm):
+  ssx3_game_view_algorithm_create_replay_selection(chase->calculation.target.player,chase->process,chase->world,chase->refinement,chase->half,selection,&o->pending_algorithm);if(e)return e;
  struct ssx3_game_view_algorithm *created=o->pending_algorithm;
  o->last_added=ssx3_game_view_algorithm_selection(created);
  if(!o->algorithms->count)blend=1.0f;
@@ -105,7 +103,8 @@ static int replay_target(const struct ssx3_game_view_chase_controller *o,int32_t
  else if(selection==0x4c)*target=o->selected;
  else if(selection==0x5d)*target=(flags&1u)?o->requested:(flags&4u)?0x42:o->selected;
  else *target=selection;
- return (*target>=0x3c&&*target<=0x3e)||*target==0x42||*target==0x44?0:ENOTSUP;
+ if(*target==0x5b||*target==0x5c)return o->requested_event_present&&o->requested==*target?ssx3_game_view_algorithm_authored_preflight(&o->requested_event,*target):ENODATA;
+ return ssx3_game_view_algorithm_selection_preflight(o->chase->calculation.target.player,o->chase->process,*target);
 }
 int ssx3_game_view_controller_replay_preflight(struct ssx3_game_view_chase_controller *o,int32_t selection,int clear)
 {
@@ -128,16 +127,15 @@ int ssx3_game_view_controller_replay_change(struct ssx3_game_view_replay_operati
 {
  if(!op||!o||!done)return EINVAL;*done=0;
  if(op->stage&&(op->controller!=o||op->selection!=selection||op->clear!=(unsigned)clear||op->tick!=tick))return EBUSY;
- if(op->error)return op->error;
+ if(op->cancelling)return EBUSY;if(op->error)return op->error;
  if(!op->stage){int e=ssx3_game_view_controller_replay_preflight(o,selection,clear);if(e)return e;
   e=replay_target(o,selection,clear,&op->target);if(e)return e;
   op->controller=o;op->selection=selection;op->clear=(unsigned)clear;op->tick=tick;op->old_flags=o->flags;op->old_active=o->active_selection;op->old_last=o->last_added;
   o->replay_busy=1;op->stage=1;}
  if(op->stage==1){if(clear==1)o->flags&=~3u;else if(clear==3){o->flags&=~1u;o->outer_view->game->views->owned_views[0]->flag_481=1;}else if(!clear)o->flags|=2u;op->stage=2;}
  if(op->stage==2){struct ssx3_game_view_chase *c=o->chase;int e;
-  if(op->target==0x44)e=ssx3_game_view_algorithm_create_mode44(c->calculation.target.player,c->process,c->world,c->refinement,c->half,&o->pending_algorithm);
-  else if(op->target==0x42)e=ssx3_game_view_algorithm_create_mode42(c->calculation.target.player,c->process,c->world,c->refinement,c->half,&o->pending_algorithm);
-  else e=ssx3_game_view_algorithm_create_chase_selection(c->calculation.target.player,c->process,c->world,c->refinement,c->half,op->target,&o->pending_algorithm);
+  e=op->target==0x5b||op->target==0x5c?ssx3_game_view_algorithm_create_authored(c->calculation.target.player,c->process,c->world,c->refinement,c->half,&o->requested_event,op->target,&o->pending_algorithm):
+   ssx3_game_view_algorithm_create_replay_selection(c->calculation.target.player,c->process,c->world,c->refinement,c->half,op->target,&o->pending_algorithm);
   if(e){if(e!=EBUSY&&e!=EAGAIN)op->error=e;return e;}op->created=o->pending_algorithm;o->last_added=ssx3_game_view_algorithm_selection(op->created);op->stage=3;}
  if(op->stage==3){if(o->algorithms->count||o->algorithms->retiring){op->old_list_touched=1;int e=ssx3_game_view_algorithms_close(o->algorithms);if(e){if(e!=EBUSY&&e!=EAGAIN)op->error=e;return e;}}op->stage=4;}
  if(op->stage==4){int e=ssx3_game_view_algorithms_insert(o->algorithms,&o->pending_algorithm,1.0f,1,tick);if(e)return op->error=e;op->stage=5;}
@@ -151,15 +149,26 @@ int ssx3_game_view_controller_replay_restore(struct ssx3_game_view_replay_operat
 {return ssx3_game_view_controller_replay_change(op,o,0,1,tick,done);}
 int ssx3_game_view_controller_replay_restart(struct ssx3_game_view_replay_operation *op,struct ssx3_game_view_chase_controller *o,uint32_t tick,int *done)
 {return ssx3_game_view_controller_replay_change(op,o,0,3,tick,done);}
+int ssx3_game_view_controller_replay_abort_continue(struct ssx3_game_view_replay_operation *op,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!op||!op->stage||!op->controller)return EINVAL;
+ if(!op->controller->chase||!op->controller->chase->world||!op->controller->chase->world->renderer)return ENODATA;
+ if(!ssx3_renderer_is_source(op->controller->chase->world->renderer))return EPERM;
+ if(op->cancel_running)return EBUSY;op->cancel_running=1;
+ if(!op->cancelling){op->cancelling=1;op->cancel.operation_error=op->error;}
+ struct ssx3_game_view_chase_controller *o=op->controller;int error=0;
+ if(o->algorithms->retiring){error=ssx3_game_view_algorithms_close(o->algorithms);if(error)goto pending;}
+ if(op->stage>=5&&op->created){error=ssx3_game_view_algorithms_remove_exact(o->algorithms,op->created);if(error)goto pending;op->created=NULL;}
+ if(o->pending_algorithm){error=ssx3_game_view_algorithm_destroy(&o->pending_algorithm);if(error)goto pending;}
+ o->flags=op->old_flags;o->active_selection=op->old_active;o->last_added=op->old_last;o->replay_busy=0;
+ if(op->old_list_touched||op->stage>=5)o->update_error=op->error?op->error:ECANCELED;
+ *out=op->cancel;out->completed=1;memset(op,0,sizeof *op);return out->cleanup_error;
+pending:op->cancel_running=0;*out=op->cancel;return error?error:EBUSY;
+}
 int ssx3_game_view_controller_replay_abort(struct ssx3_game_view_replay_operation *op,int *done)
 {
- if(!op||!op->stage||!op->controller||!done)return EINVAL;*done=0;
- struct ssx3_game_view_chase_controller *o=op->controller;int e;
- if(o->algorithms->retiring){e=ssx3_game_view_algorithms_close(o->algorithms);if(e)return e;}
- if(op->stage>=5&&op->created){e=ssx3_game_view_algorithms_remove_exact(o->algorithms,op->created);if(e)return e;op->created=NULL;}
- if(o->pending_algorithm){e=ssx3_game_view_algorithm_destroy(&o->pending_algorithm);if(e)return e;}
- int first=op->error;o->flags=op->old_flags;o->active_selection=op->old_active;o->last_added=op->old_last;o->replay_busy=0;
- if(op->old_list_touched||op->stage>=5)o->update_error=first?first:ECANCELED;memset(op,0,sizeof *op);*done=1;return first;
+ if(!done)return EINVAL;*done=0;struct ssx3_sound_cancel_outcome out={0};int error=ssx3_game_view_controller_replay_abort_continue(op,&out);
+ *done=out.completed;return out.completed?(out.operation_error?out.operation_error:out.cleanup_error):error;
 }
 int ssx3_game_view_controller_restart(struct ssx3_game_view_chase_controller *o,uint32_t tick)
 {
@@ -215,9 +224,20 @@ int ssx3_game_view_controller_frame(struct ssx3_game_view_chase_controller *o,ui
    float next=ssx3_native_pc24_add_store((double)o->elapsed,0x1.111112p-6f);
    if(ssx3_native_original_compare_f32(next,10.0f)==SSX3_NUM_GREATER){
     int32_t selected=o->selected;int e=ssx3_game_view_controller_replay_preflight(o,selected,2);if(e)return e;
-    o->elapsed=0.0f;o->flags|=1u;o->requested=selected;o->mode_argument_34=0;
+    o->elapsed=0.0f;o->flags|=1u;o->requested=selected;o->mode_argument_34=0;o->requested_event_present=0;
     int done=0;e=ssx3_game_view_controller_replay_change(&o->frame_replay_op,o,selected,2,tick,&done);
     if(e)return e;if(!done)return EBUSY;}else o->elapsed=next;
   }else o->elapsed=0.0f;
  }else o->elapsed=0.0f;return 0;
+}
+
+int ssx3_game_view_controller_selection_abort_continue(struct ssx3_game_view_chase_controller *o,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!o||!o->algorithms)return EINVAL;
+ out->operation_error=o->update_error;
+ if(o->frame_replay_op.stage)return ssx3_game_view_controller_replay_abort_continue(&o->frame_replay_op,out);
+ if(o->replay_busy)return EBUSY;
+ if(o->algorithms->retiring){int e=ssx3_game_view_algorithms_remove_exact(o->algorithms,o->algorithms->retiring->algorithm);if(e)return e;}
+ if(o->pending_algorithm){int e=ssx3_game_view_algorithm_destroy(&o->pending_algorithm);if(e)return e;}
+ out->completed=1;return 0;
 }

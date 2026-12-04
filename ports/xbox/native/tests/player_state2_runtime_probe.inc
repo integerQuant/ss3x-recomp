@@ -1605,6 +1605,7 @@ static int audio46_course8_close(struct player_speech_fixture *f,struct ssx3_com
     if(found){if(q->scene!=&f->world.spatial)return EBUSY;
      struct ssx3_scene_spatial_box bounds;memcpy(bounds.minimum,player->motion.pose_460,16);memcpy(bounds.maximum,player->motion.pose_470,16);
      e=ssx3_player_nearby_refresh(q,&bounds);if(e)return e;
+     if(!q->functional_active){e=ssx3_player_nearby_complete(q,g->dynamic_objects);if(e)return e;}
     }
    }
   }
@@ -1970,6 +1971,8 @@ static int player_state2_runtime_probe(struct player_speech_fixture *f,struct ss
     expected_impact[i]=rider[i]->impact_publication;
     if(expected_impact[i].contact.object)++retained_contacts;
     expected_impact[i].contact.object=NULL;
+    expected_impact[i].contact.collision_actor=NULL;expected_impact[i].contact.collision_definition=NULL;
+    expected_impact[i].object_lifetime=expected_impact[i].actor_lifetime=NULL;expected_impact[i].query_owned=0;
     STATE2_CHECK(rider[i]->nearby.scene==&f->world.spatial);
     refresh[i]=(signed_tick%3==rider[i]->selection_index%3)||
      rider[i]->nearby.revision!=rider[i]->nearby.scene->revision||mode70==1||mode70==3;

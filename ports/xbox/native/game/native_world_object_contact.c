@@ -13,11 +13,13 @@
 #include "native_grid_class4_attachments.h"
 #include "native_grid_record12.h"
 #include "native_world_mesh_contact.h"
+#include "native_world_actor_contact.h"
 #include "native_world_sphere_triangle.h"
 #include "native_renderer_matrix.h"
 #include "native_renderer_numeric.h"
 #include <errno.h>
 #include <string.h>
+#include <stdlib.h>
 #include <xmmintrin.h>
 int ssx3_grid_class4_controller_bounds(struct ssx3_grid_class4_controller *,const struct ssx3_scene_spatial_box **);
 int ssx3_grid_class5_collect(struct ssx3_grid_class5_actor *,struct ssx3_player_world_query *);
@@ -51,7 +53,8 @@ static int custom_contacts(struct ssx3_player_world_query *q,struct ssx3_grid_ob
  if(!c->records||!q->zero||q->count>q->capacity)return EINVAL;
  const struct ssx3_scene_spatial_box *box=&c->records[0].box;
  struct ssx3_world_contact hits[2];size_t count=0;
- if(q->placement){float points[2][4],normals[2][4],fractions[2];
+ if(q->collision_actor){int hit=0;int e=ssx3_world_actor_box(q->collision_actor,box->minimum,box->maximum,q->zero,&hits[0],&hit);if(e)return e;count=(size_t)hit;}
+ else if(q->placement){float points[2][4],normals[2][4],fractions[2];
   count=(size_t)ssx3_player_placement_box(q->placement,box->minimum,box->maximum,points,normals,fractions);
   for(size_t i=0;i<count;i++){memset(&hits[i],0,sizeof hits[i]);memcpy(hits[i].point,points[i],16);
    memcpy(hits[i].normal,normals[i],16);hits[i].distance=fractions[i];}
@@ -72,6 +75,7 @@ static int custom_contacts(struct ssx3_player_world_query *q,struct ssx3_grid_ob
  * A retained object can still have static flags after course re-publication. */
 static int static_contacts(struct ssx3_player_world_query *q,struct ssx3_grid_object *o)
 {
+ if(q->capacity>sizeof q->records/sizeof q->records[0]||q->count>q->capacity)return EINVAL;
  const struct ssx3_patch_model *model=&o->model->model;
  const struct ssx3_grid_material_state *material=o->material;
  const struct ssx3_grid_record12_output *definition=ssx3_grid_record12_output(material->definition);
@@ -79,10 +83,6 @@ static int static_contacts(struct ssx3_player_world_query *q,struct ssx3_grid_ob
  if(parts>model->part_capacity||material->part_count<parts)return EINVAL;
  for(size_t i=0;i<parts;i++)if(model->groups[i]){entries++;int16_t surface=ssx3_grid_material_surface(&material->parts[i]);
   if(q->object_filter==0||(q->object_filter==1?surface==-1:surface!=-1))needed=entries;}
- /* 1ED050 reserves24 part matrices before its separate contact scratch.
-  * Use that actual operation backing instead of allocating on every query. */
- if(parts>24)return ENOTSUP;
- float matrices[24][16];
  struct ssx3_grid_class4_actor *base=NULL;
  struct ssx3_grid_class14_actor *dynamic=NULL;
  struct ssx3_grid_class0_actor *common=NULL;
@@ -98,6 +98,9 @@ static int static_contacts(struct ssx3_player_world_query *q,struct ssx3_grid_ob
      !(o->actor->kind==SSX3_GRID_ACTOR_DISABLED&&o->actor->disabled&&(o->actor->source_class==7||o->actor->source_class==8||o->actor->source_class==10||o->actor->source_class==16))&&
      !(o->actor->rail&&(o->actor->kind==SSX3_GRID_ACTOR_FLOAT_RAIL||o->actor->kind==SSX3_GRID_ACTOR_SPRING_RAIL)))return ENOTSUP;
  }
+ if(parts>SIZE_MAX/sizeof(float[16]))return EOVERFLOW;
+ float (*matrices)[16]=parts?calloc(parts,sizeof *matrices):NULL;if(parts&&!matrices)return ENOMEM;
+ int error=0;struct ssx3_world_contact *local_hits=NULL;
  /* 1E8470/1EBFF0 build clone matrices from that visited clone's own
   * transform. The root uses the actor's ordinary cached world matrices. */
  int clone=base&&o!=base->object;
@@ -107,13 +110,13 @@ static int static_contacts(struct ssx3_player_world_query *q,struct ssx3_grid_ob
    if(v->active||(v->keep_final&&v->finished))snapshot=(const float (*)[16])v->snapshot;
   }
   int e=ssx3_grid_class4_compose_snapshot(model,base->motions,base->position_2c,
-   o->draw.scale,o->draw.lighting_subject.transform,matrices,parts,snapshot);if(e)return e;}
+   o->draw.scale,o->draw.lighting_subject.transform,matrices,parts,snapshot);if(e){error=e;goto finish;}}
  int dynamic_clone=dynamic&&o!=dynamic->object;
- if(dynamic_clone){int e=ssx3_grid_class14_compose(o,&dynamic->motion,o->draw.lighting_subject.transform,matrices,parts);if(e)return e;}
+ if(dynamic_clone){int e=ssx3_grid_class14_compose(o,&dynamic->motion,o->draw.lighting_subject.transform,matrices,parts);if(e){error=e;goto finish;}}
  const float *common_root=o->draw.lighting_subject.transform;
- if(common&&o==common->object){int e=ssx3_grid_class0_root(common,&common_root);if(e)return e;}
+ if(common&&o==common->object){int e=ssx3_grid_class0_root(common,&common_root);if(e){error=e;goto finish;}}
  float scale=o->draw.scale;
- __m128 scale4=_mm_set_ps(1.0f,scale,scale,scale);size_t entry_index=0;int error=0,definition_admitted=0;
+ __m128 scale4=_mm_set_ps(1.0f,scale,scale,scale);size_t entry_index=0;int definition_admitted=0;
  for(size_t i=0;i<parts;i++){
   const struct ssx3_patch_model_part *part=&model->parts[i];
   if(base){
@@ -123,6 +126,7 @@ static int static_contacts(struct ssx3_player_world_query *q,struct ssx3_grid_ob
   }else{
    float local[16];memcpy(local,part->transform,sizeof local);
    _mm_storeu_ps(local+12,_mm_mul_ps(_mm_loadu_ps(local+12),scale4));
+   if(part->parent>=0&&(size_t)part->parent>=i){error=EINVAL;break;}
    const float *parent=part->parent<0?common_root:matrices[part->parent];
    memcpy(matrices[i],parent,sizeof matrices[i]);ssx3_native_matrix_multiply(matrices[i],local);
   }
@@ -132,9 +136,13 @@ static int static_contacts(struct ssx3_player_world_query *q,struct ssx3_grid_ob
   if((q->object_filter==1&&surface!=-1)||(q->object_filter==2&&surface==-1))continue;
   float inverse[16];memcpy(inverse,matrices[i],sizeof inverse);ssx3_native_matrix_rigid_inverse(inverse,q->zero);
   float reciprocal=ssx3_native_original_div_f32(1.0f,scale);
+  struct ssx3_grid_collision_actor local_actor;
   struct ssx3_player_collision_body local_body;
   struct ssx3_player_placement_shape local_shape;
-  if(q->placement){
+  if(q->collision_actor){
+   error=ssx3_grid_collision_actor_project(&local_actor,q->collision_actor,inverse,reciprocal);if(error)break;
+   if(material->kind!=2&&!ssx3_world_actor_overlaps_box(&local_actor,group->minimum,group->maximum))continue;
+  }else if(q->placement){
    local_shape=*q->placement;float projected[4];__m128 factor=_mm_set_ps(1.0f,reciprocal,reciprocal,reciprocal);
    ssx3_native_project_vector(projected,local_shape.original_start,inverse);
    _mm_storeu_ps(local_shape.start,_mm_mul_ps(_mm_loadu_ps(projected),factor));
@@ -150,8 +158,11 @@ static int static_contacts(struct ssx3_player_world_query *q,struct ssx3_grid_ob
       (material->kind==3&&definition->subtype!=3)){error=ENODATA;break;}
    definition_admitted=1;
   }
-  struct ssx3_world_contact local_hits[64];size_t n=0;
-  if(material->kind==2&&q->placement){
+  size_t capacity=q->capacity-q->count,n=0;
+  if(!local_hits){size_t scratch_capacity=capacity<2?2:capacity;local_hits=malloc(scratch_capacity*sizeof *local_hits);if(!local_hits){error=ENOMEM;break;}}
+  if(material->kind==2&&q->collision_actor){int hit=0;
+   error=ssx3_world_actor_box(&local_actor,group->minimum,group->maximum,q->zero,&local_hits[0],&hit);n=(size_t)hit;
+  }else if(material->kind==2&&q->placement){
    float points[2][4],normals[2][4],fractions[2];
    n=(size_t)ssx3_player_placement_box(&local_shape,group->minimum,group->maximum,points,normals,fractions);
    for(size_t j=0;j<n;j++){memset(&local_hits[j],0,sizeof local_hits[j]);
@@ -160,8 +171,11 @@ static int static_contacts(struct ssx3_player_world_query *q,struct ssx3_grid_ob
   }else if(material->kind==2){n=(size_t)box_contact(&local_body,group,q->zero,&local_hits[0]);}
   else if(material->kind==1){
    const struct ssx3_grid_record12_entry *entry=&definition->value.entries[index];
-   if(q->placement)error=ssx3_world_mesh_placement(entry,&local_shape,(group->flags&1u)!=0,q->zero,local_hits,64,&n);
-   else error=ssx3_world_mesh_contacts_gated(entry,&local_body,(group->flags&1u)!=0,q->zero_direction,q->direction_gate,local_hits,64,&n);
+   if(q->collision_actor)error=ssx3_world_mesh_actor(entry,&local_actor,(group->flags&1u)!=0,q->zero,local_hits,capacity,&n);
+   else if(q->placement)error=ssx3_world_mesh_placement(entry,&local_shape,(group->flags&1u)!=0,q->zero,local_hits,capacity,&n);
+   else error=ssx3_world_mesh_contacts_gated(entry,&local_body,(group->flags&1u)!=0,q->zero_direction,q->direction_gate,local_hits,capacity,&n);
+  }else if(q->collision_actor){int hit=0;
+   error=ssx3_world_actor_pair(&local_actor,&definition->value.actors[index],q->zero,&local_hits[0],&hit);n=(size_t)hit;
   }else if(!q->placement){
    struct ssx3_grid_collision_query query={.root=local_body.root,.parts=local_body.parts,.part_count=local_body.count,.part_capacity=20};
    float correction[4],point[4],direction[4],distance;int hit=0;
@@ -173,8 +187,8 @@ static int static_contacts(struct ssx3_player_world_query *q,struct ssx3_grid_ob
     local_hits[0].distance=distance;local_hits[0].triangle=-1;n=1;
    }
   }
-  if(error)break;size_t capacity=q->capacity;
-  if(q->count>capacity||n>capacity-q->count){error=ENOSPC;break;}
+  if(error)break;
+  if(n>capacity){error=ENOSPC;break;}
   for(size_t j=0;j<n;j++){
    struct ssx3_world_contact *r=&q->records[q->count++];*r=local_hits[j];float point[4],normal[4];
    _mm_storeu_ps(point,_mm_mul_ps(_mm_loadu_ps(r->point),scale4));
@@ -182,10 +196,12 @@ static int static_contacts(struct ssx3_player_world_query *q,struct ssx3_grid_ob
    ssx3_native_project_vector(normal,r->normal,matrices[i]);memcpy(r->normal,normal,sizeof normal);
    memcpy(r->auxiliary0,q->zero,sizeof r->auxiliary0);memcpy(r->auxiliary1,q->zero,sizeof r->auxiliary1);
    r->kind=1;r->object=o;r->patch=NULL;r->part=(int32_t)i;
+   r->collision_actor=material->kind==3?&definition->value.actors[index]:NULL;
+   r->collision_definition=material->kind==3?material->definition:NULL;
    if(surface!=-1)r->material=surface; /* 1ED4xx preserves the hit's own material otherwise. */
   }
  }
- return error;
+ finish:free(local_hits);free(matrices);return error;
 }
 int ssx3_world_object_collect(struct ssx3_player_world_query *q,struct ssx3_grid_object *o)
 {
@@ -250,19 +266,22 @@ int ssx3_world_object_collect(struct ssx3_player_world_query *q,struct ssx3_grid
      actor->class0->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_TYPE2&&
      actor->class0->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_FIXED&&
      actor->class0->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_FOLLOW&&actor->class0->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_PATH1&&
-     actor->class0->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_SNAPSHOT)return ENOTSUP;
+     actor->class0->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_SNAPSHOT&&
+     actor->class0->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_ROLLER)return ENOTSUP;
   if(actor->kind==SSX3_GRID_ACTOR_CLASS14&&actor->class14&&actor->class14->attachments&&actor->class14->attachments->controller&&
      actor->class14->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_TYPE2&&
      actor->class14->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_FIXED&&
      actor->class14->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_FOLLOW&&actor->class14->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_PATH1&&
-     actor->class14->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_SNAPSHOT)return ENOTSUP;
+     actor->class14->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_SNAPSHOT&&
+     actor->class14->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_ROLLER)return ENOTSUP;
   /* 1DCF30 asks controller virtual +4C. These three use 1E6EB0 false,
    * so 1ED050 continues through its ordinary per-part mesh collector. */
   if(base&&base->attachments&&base->attachments->controller&&
      base->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_TYPE2&&
      base->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_FIXED&&
      base->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_FOLLOW&&base->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_PATH1&&
-     base->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_SNAPSHOT)return ENOTSUP;
+     base->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_SNAPSHOT&&
+     base->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_ROLLER)return ENOTSUP;
   if(!ssx3_scene_spatial_lifetime_retain(actor->lifetime))return EBUSY;
  }
  int error=static_contacts(q,o);

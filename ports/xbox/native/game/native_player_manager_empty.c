@@ -80,29 +80,34 @@ int ssx3_player_manager_initialize_empty(struct ssx3_player_manager *m,
  m->source_20=m->source_24=0;m->empty_init_complete=1;return 0;
  failed:m->empty_init_failure=e;return e;
 }
-static int close_initialization(struct ssx3_player_manager *m,struct ssx3_native_file_channel *files)
+static int close_initialization_continue(struct ssx3_player_manager *m,struct ssx3_native_file_channel *files,struct ssx3_sound_cancel_outcome *out)
 {
- if(!m||!files)return EINVAL;
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!m||!files)return EINVAL;
+ out->operation_error=m->empty_init_failure;
  if(m->player_count||m->human_count||m->computer_count||m->computer_actor_count||m->mission_count)return EBUSY;
- if(m->animation.owner.registry){
-  enum ssx3_animation_runtime_result r=ssx3_player_animation_source_close(&m->animation,files);
-  if(r!=SSX3_ANIMATION_RUNTIME_OK)return r==SSX3_ANIMATION_RUNTIME_BUSY?EBUSY:EIO;
- }
- m->empty_init_complete=0;m->empty_init_failure=0;m->empty_frame_failure=0;return 0;
+ struct ssx3_sound_cancel_outcome child={0};int e=ssx3_player_animation_source_close_continue(&m->animation,files,&child);
+ if(!out->operation_error)out->operation_error=child.operation_error;out->cleanup_error=child.cleanup_error;
+ if(!child.completed)return e?e:EBUSY;
+ m->empty_init_complete=0;m->empty_init_failure=0;m->empty_frame_failure=0;out->completed=1;return out->cleanup_error;
 }
-/* 13E5E calls 132C0 after roster counts are retired. Only this retained
- * shutdown cursor may enter while other manager admissions are blocked. */
+int ssx3_player_manager_shutdown_initialization_continue(struct ssx3_player_manager *m,struct ssx3_native_file_channel *files,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!m||m->shutdown_stage!=6)return EINVAL;
+ return close_initialization_continue(m,files,out);
+}
 int ssx3_player_manager_shutdown_initialization(struct ssx3_player_manager *m,struct ssx3_native_file_channel *files)
 {
- if(!m||m->shutdown_stage!=6)return EINVAL;
- return close_initialization(m,files);
+ struct ssx3_sound_cancel_outcome out={0};int e=ssx3_player_manager_shutdown_initialization_continue(m,files,&out);return out.completed?out.cleanup_error:e;
+}
+int ssx3_player_manager_close_initialization_continue(struct ssx3_player_manager *m,struct ssx3_native_file_channel *files,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!m)return EINVAL;
+ if(m->shutdown_stage||(m->danger&&m->danger->frame_stage)||m->populated_init.stage)return EBUSY;
+ return close_initialization_continue(m,files,out);
 }
 int ssx3_player_manager_close_initialization(struct ssx3_player_manager *m,struct ssx3_native_file_channel *files)
 {
- if(m&&(m->shutdown_stage||(m->danger&&m->danger->frame_stage)))return EBUSY;
- if(!m)return EINVAL;
- if(m->populated_init.stage)return EBUSY;
- return close_initialization(m,files);
+ struct ssx3_sound_cancel_outcome out={0};int e=ssx3_player_manager_close_initialization_continue(m,files,&out);return out.completed?out.cleanup_error:e;
 }
 static int empty_danger(const struct ssx3_danger_manager *d)
 {
@@ -198,6 +203,7 @@ int ssx3_player_manager_step_populated(struct ssx3_player_manager *m,int *ready)
  if(m&&(m->shutdown_stage||(m->danger&&m->danger->frame_stage)))return EBUSY;
  if(!m||!ready)return EINVAL;*ready=0;
  if(!m->populated_init.stage)return EINVAL;
+ if(m->populated_init.cancelling)return EBUSY;
  if(m->populated_init.failure)return m->populated_init.failure;
  const struct ssx3_player_reset_services *s=m->populated_init.reset;
  const struct ssx3_player_lifecycle_inputs *parents=m->populated_init.parents;
@@ -260,26 +266,32 @@ int ssx3_player_manager_step_populated(struct ssx3_player_manager *m,int *ready)
  }
  return 0;
 }
+int ssx3_player_manager_cancel_populated_continue(struct ssx3_player_manager *m,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!m)return EINVAL;
+ if(m->shutdown_stage||(m->danger&&m->danger->frame_stage))return EBUSY;
+ struct ssx3_runtime_cancel *c=&m->cancellations.populated;ssx3_runtime_cancel_begin(c,m->populated_init.failure);
+ ssx3_runtime_cancel_cleanup(c,m->populated_init.cleanup_error);
+ if(!m->populated_init.stage)return ssx3_runtime_cancel_complete(c,out);
+ if(m->gameplay&&m->gameplay->course_input)return ssx3_runtime_cancel_pending(c,out,EBUSY);
+ m->populated_init.cancelling=1;
+ if(c->cursor==0){if(m->course_reset_stage||m->cancellations.course_reset.active){struct ssx3_sound_cancel_outcome child={0};
+   int e=ssx3_player_manager_cancel_course_reset_continue(m,&child);ssx3_runtime_cancel_join(c,&child);
+   if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);
+  }c->cursor=1;
+ }
+ if(c->cursor==1){while(c->index<2){unsigned i=1-c->index;
+   if(m->owned_humans[i]){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_player_human_close_continue(&m->owned_humans[i],&child);
+    ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);
+   }m->players[i]=NULL;m->humans[i]=NULL;++c->index;
+  }m->human_count=m->player_count=0;c->cursor=2;
+ }
+ struct ssx3_sound_cancel_outcome child={0};int e=close_initialization_continue(m,m->populated_init.files,&child);ssx3_runtime_cancel_join(c,&child);
+ if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);
+ memset(&m->populated_init,0,sizeof m->populated_init);return ssx3_runtime_cancel_complete(c,out);
+}
 int ssx3_player_manager_cancel_populated(struct ssx3_player_manager *m)
 {
- if(m&&(m->shutdown_stage||(m->danger&&m->danger->frame_stage)))return EBUSY;
- if(!m||!m->populated_init.stage)return EINVAL;
- if(m->gameplay&&m->gameplay->course_input)return EBUSY;
- /* Cancellation may yield while a real child retires. Never admit step
-  * again through that partly destroyed ownership graph. */
- m->populated_init.cancelling=1;
- if(!m->populated_init.failure)m->populated_init.failure=ECANCELED;
- if(m->course_reset_stage){int e=ssx3_player_manager_cancel_course_reset(m);if(m->course_reset_stage)return e?e:EBUSY;if(e&&!m->populated_init.cleanup_error)m->populated_init.cleanup_error=e;}
- for(unsigned i=2;i-->0;){
-  if(m->owned_humans[i]){
-   int e=ssx3_player_human_close(&m->owned_humans[i]);
-   if(m->owned_humans[i])return e?e:EBUSY;
-   if(e&&!m->populated_init.cleanup_error)m->populated_init.cleanup_error=e;
-  }
-  m->players[i]=NULL;m->humans[i]=NULL;
- }
- m->human_count=m->player_count=0;
- int e=close_initialization(m,m->populated_init.files);
- if(e)return e;
- int diagnostic=m->populated_init.cleanup_error;memset(&m->populated_init,0,sizeof m->populated_init);return diagnostic;
+ struct ssx3_sound_cancel_outcome out={0};int e=ssx3_player_manager_cancel_populated_continue(m,&out);
+ return out.completed?out.cleanup_error:e;
 }

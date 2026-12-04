@@ -1019,6 +1019,20 @@ int ssx3_game_mode_start_selected(struct ssx3_game_mode_process *p,struct ssx3_p
  default:return ENOTSUP;}
  if(e)return e;p->counter_a=0;p->small_a=0;return 0;
 }
+int ssx3_game_mode_select_event(struct ssx3_game_mode_process *p,int32_t event,struct ssx3_player_manager *players,
+ struct ssx3_game_services_owner *services,const struct ssx3_character_process *characters,const struct ssx3_game_services_data *data)
+{
+ if(!p||!p->manager||p->published!=p->manager||!players||!services||!characters||!data)return EINVAL;
+ if(p->selection.session<0||p->selection.session>2)return ENOTSUP;
+ int32_t selected;
+ if(p->selection.session==2)selected=event>=1&&event<=3?9:event==4?5:event==5?6:8;
+ else {static const int8_t targets[13]={1,0,0,0,5,6,4,4,4,7,7,7,2};
+  if(event<0||event>=13)return ENOTSUP;selected=targets[event];}
+ int present=0,e=ssx3_game_services_kind_access(services,0,&present);if(e)return e;
+ e=reset_handler(p,p->manager->selected);if(e)return e;
+ p->manager->previous=event;p->manager->source_mode=p->selection.session;p->manager->selected=selected;p->manager->enabled=1;
+ return ssx3_game_mode_start_selected(p,players,services,characters,data);
+}
 int ssx3_game_mode_selected_handler(const struct ssx3_game_mode_process *p,int32_t *out)
 {if(!p||!out)return EINVAL;if(!p->published||p->partial||p->published!=p->manager)return ENODATA;*out=p->published->selected;return 0;}
 /* CD9F0's handler-0 path. scores and words borrow the actual kind-8 and

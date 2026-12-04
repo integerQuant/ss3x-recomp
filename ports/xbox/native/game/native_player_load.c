@@ -6,6 +6,7 @@
 #include "native_player_reset.h"
 #include "native_menu_mesh_scene.h"
 #include "native_menu_scene_lifetime.h"
+#include "native_gameplay_owner.h"
 #include <errno.h>
 int ssx3_player_load_adopt_scene(struct ssx3_player *p)
 {
@@ -85,6 +86,7 @@ int ssx3_player_load(struct ssx3_player *p,struct ssx3_character_process *charac
  int error=ssx3_player_load_prepare_prefix(&p->load_prefix,p,&p->motion,p->bounds_center,&p->shadow,
   &p->nearby,scene,characters,s->mode,(unsigned)p->selection_index,s->animations,s->catalog,s->random,
   w->identity_transform,w->unit_axes[2],p->transform,p->transform+4,p->transform+8,w);
+ if(!error)error=ssx3_player_nearby_complete(&p->nearby,s->module?s->module->dynamic_objects:NULL);
  if(!error&&!p->scene_lifetime)error=ssx3_player_load_adopt_scene(p);
  if(!error){
   /*274BA follows real RiderSphereTree setup. State7 is a source mutation,

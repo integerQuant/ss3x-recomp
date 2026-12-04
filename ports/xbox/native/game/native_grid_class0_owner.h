@@ -19,12 +19,16 @@ struct ssx3_grid_class0_actor {
 };
 struct ssx3_grid_class0_parameters {int32_t target;float duration;int32_t end_mode,flag_mode,reserved;};
 int ssx3_grid_class0_open(struct ssx3_grid_class0_actor **,const struct ssx3_grid_script_actor_services *,struct ssx3_grid_object *,const struct ssx3_grid_class0_parameters *);
-struct ssx3_replay_frame;
+struct ssx3_replay_frame;struct ssx3_grid_replay_actor_stage;
 int ssx3_grid_class0_replay_write(const struct ssx3_grid_class0_actor *,struct ssx3_replay_frame *);
+int ssx3_grid_class0_replay_restore_begin(struct ssx3_grid_class0_actor **,const struct ssx3_grid_script_actor_services *,unsigned,struct ssx3_replay_frame *,struct ssx3_grid_replay_actor_stage *);
+int ssx3_grid_class0_replay_restore_finish(struct ssx3_grid_class0_actor *,const struct ssx3_grid_script_actor_services *,struct ssx3_replay_frame *,struct ssx3_grid_replay_actor_stage *);
 int ssx3_grid_class0_replay_restore(struct ssx3_grid_class0_actor **,const struct ssx3_grid_script_actor_services *,unsigned,struct ssx3_replay_frame *);
 int ssx3_grid_class13_replay_write(const struct ssx3_grid_class0_actor *,struct ssx3_replay_frame *);
+int ssx3_grid_class13_replay_restore_begin(struct ssx3_grid_class0_actor **,const struct ssx3_grid_script_actor_services *,unsigned,struct ssx3_replay_frame *,struct ssx3_grid_replay_actor_stage *);
 int ssx3_grid_class13_replay_restore(struct ssx3_grid_class0_actor **,const struct ssx3_grid_script_actor_services *,unsigned,struct ssx3_replay_frame *);
 int ssx3_grid_class17_replay_write(const struct ssx3_grid_class0_actor *,struct ssx3_replay_frame *);
+int ssx3_grid_class17_replay_restore_begin(struct ssx3_grid_class0_actor **,const struct ssx3_grid_script_actor_services *,unsigned,struct ssx3_replay_frame *,struct ssx3_grid_replay_actor_stage *);
 int ssx3_grid_class17_replay_restore(struct ssx3_grid_class0_actor **,const struct ssx3_grid_script_actor_services *,unsigned,struct ssx3_replay_frame *);
 int ssx3_grid_class17_open(struct ssx3_grid_class0_actor **,const struct ssx3_grid_script_actor_services *,struct ssx3_grid_object *,int static_collision,int force_draw);
 int ssx3_grid_class0_frame(struct ssx3_grid_class0_actor *);

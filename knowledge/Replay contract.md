@@ -16,7 +16,7 @@ coverage must be resolved before R1 is checked. See [Replay](Replay.md).
 | Reset/reentry | Course phases, state transitions, restart/choices, challenges and missions | Reset internal associations and recording lists while preserving live external borrowers |
 | Restore/recovery | Saved-frame and timeline seek → restore orchestrator | Owned continuation, original retirement/reconstruction order, stable frame loan and recoverable partial children |
 | Timeline/stop | Simulation, result screens, choices, profile return and Lodge | Real frame selection, controls/music/cameras/triggers, saved return and complete stop/cancel |
-| File/capture playback | Original playback producers and normal roster admission | Real versioned data/reference ownership and authentic capture; currently guarded |
+| File/capture playback | Original playback producers and normal roster admission | NativeV1 capture and Original typed import, signed I/O, roster-bound stream loans and real Playback admission |
 | Shutdown | Roster retirement → gameplay owner → Replay close | Retire Human borrowers, timeline/restore children, channels, program references and frames in order |
 
 ## Frame ownership and reset
@@ -33,15 +33,29 @@ rebuild the available-frame list. Native frame metadata retirement also releases
 retained program references. All allocation and borrower checks precede mutation.
 The source correction is integrated on the work branch; it has no runtime acceptance.
 
-## Remaining connected implementation
+## Current readiness and qualification
 
-- Establish every required actor/controller codec, including real producer coverage.
-- Resolve class 0 restore/recovery continuation and all partial actor cleanup paths.
-- Complete review of the new metric-reset/frame execution coordination across
-  event-start callbacks, errors and abort. The private exact-scenario admission is excluded.
-- Complete remaining highlight/manual-control/music states and statistics requests.
-- Complete original playback/file/capture producers and their native reference format.
-- Review every caller's pending/error/cancellation semantics through full reuse.
+The actor/restore component is source-reviewed for integrated verification:
+paired native actors and original conversion, real clone producers, saved-order
+initialization, exact collision resources, staged Surface/Crowd/effects, Rails,
+Script replacement, active/history cache ownership and callback-safe retirement.
+Recording, Root/saved-return, abort and shutdown caller reviews are complete.
+This is implementation readiness; no new runtime acceptance or parent closure.
+
+Reconcile existing harness callers with these contracts, then run one planned
+major package using genuine loaded resources, captured frames, host input and
+actual scheduler/audio completion. Verify restoration, interrupted abort, reuse
+and final retirement. Keep component state manipulation out of production proof.
+
+Production signing initialization is integrated and source-reviewed, unverified.
+Original frontend dispatch and loading selection are integrated, unverified;
+separate alternate-mode guards remain. Qualification still includes real
+timeline/cameras/music and Replay/save UI, signed Native file round-trip and
+saved Playback admission. No genuine Original saved Replay input was established in preserved workspace inputs.
+MenuSys nonempty admission and authentic camera-three input remain explicit
+producer/coverage boundaries; do not invent inputs. Original Fade import refuses
+meaningful state omitted by the original format. Historical class-zero recovery
+timeout remains unresolved runtime evidence until the major check.
 
 ## Readiness checkpoint
 

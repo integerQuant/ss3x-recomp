@@ -1,4 +1,8 @@
 #include "native_grid_crowd2d.h"
+#include "native_grid_replay_object.h"
+#include "native_grid_class4_controller.h"
+#include "native_world_contact.h"
+#include "native_player_rail_construct.h"
 #include "native_grid_crowd3d.h"
 #include "native_grid_dynamic_object_pool.h"
 #include "native_wscript_actor_parameters.h"
@@ -56,6 +60,33 @@ static struct ssx3_grid_object *controller_object(struct ssx3_grid_world *w,uint
   category<w->category_count?w->categories[category]:NULL;
  return c&&c->slots[3]&&index<c->count[3]?c->slots[3][index].object:NULL;
 }
+static struct ssx3_grid_object *native_actor_object(const struct ssx3_grid_script_actor_services *s,uint32_t key)
+{return s?ssx3_grid_replay_object(s->world,s->object_pool,key):NULL;}
+static int native_actor_replacement_target(struct ssx3_wscript_process *p,struct ssx3_grid_object **slot,unsigned requested)
+{
+ if(!slot||!*slot)return 0;struct ssx3_grid_object *object=*slot;struct ssx3_grid_actor *old=object->actor;
+ if(!old)return 0;if(!old->bound||!old->object||!old->lifetime)return EINVAL;
+ if(old->source_class==6||old->source_class==9||old->source_class==22||old->source_class==requested)return 0;
+ unsigned wrapper=requested==0||requested==11||requested==13||requested==22;
+ struct ssx3_grid_class4_attachments *a=old->kind==SSX3_GRID_ACTOR_CLASS0&&old->class0?old->class0->attachments:
+  old->kind==SSX3_GRID_ACTOR_CLASS14&&old->class14?old->class14->attachments:
+  old->kind==SSX3_GRID_ACTOR_CLASS4&&old->class4?old->class4->attachments:
+  old->kind==SSX3_GRID_ACTOR_BASIC&&old->basic?old->basic->base.attachments:NULL;
+ struct ssx3_grid_class4_controller *c=a?a->controller:NULL;
+ int e=ssx3_grid_controller_context_admit(p,c);if(e)return e;
+ if(old->object==object)return 0;
+ if(c&&c->kind==SSX3_GRID_CLASS4_CONTROLLER_TYPE2&&c->objects)
+  for(size_t i=0;i<c->object_count;i++)if(c->objects[i]==object){
+   if(!wrapper)return EDEADLK;*slot=old->object;return 0;
+  }
+ return EINVAL;
+}
+static int native_actor_selected(struct ssx3_wscript_process *p,int32_t selector,unsigned requested,struct ssx3_grid_object **out)
+{
+ if(!p||!out||!p->actor_services||!p->actor_services->world)return ENODATA;
+ *out=selector==-1?p->current_object:native_actor_object(p->actor_services,(uint32_t)selector);
+ return native_actor_replacement_target(p,out,requested);
+}
 /* 1573E0: actual phase-2 Human/mission proximity; the admitted Human
  * interface returns its live Player position. Mission wrappers remain typed
  * separately until their concrete +10 producer is joined. */
@@ -112,7 +143,8 @@ int ssx3_wscript_invoke_native(struct ssx3_wscript_process *p,unsigned index,con
   for(size_t i=0;i<count;i++){unsigned slot=args[i].slot;if(slot>=4)return ERANGE;uint32_t bits=args[i].value.value.bits;
    if(types[slot]==2&&args[i].value.type!=2){float f=ssx3_native_original_i32_f32((int32_t)bits);memcpy(&bits,&f,4);}words[slot]=bits;}
   if(!p->actor_services||!p->actor_services->world)return ENODATA;
-  struct ssx3_grid_object *o=words[0]==UINT32_MAX?p->current_object:controller_object(p->actor_services->world,words[0]);
+  struct ssx3_grid_object *o=words[0]==UINT32_MAX?p->current_object:native_actor_object(p->actor_services,words[0]);
+  {int e=native_actor_replacement_target(p,&o,17);if(e)return e;}
   if(o){struct ssx3_grid_actor *old=o->actor;
    if(!old||(old->source_class!=6&&old->source_class!=9&&old->source_class!=22&&old->source_class!=17)){
     if(old){int e=ssx3_grid_actor_retire(old);if(e)return e;}
@@ -123,11 +155,13 @@ int ssx3_wscript_invoke_native(struct ssx3_wscript_process *p,unsigned index,con
   const uint8_t types[5]={1,2,1,1,1};uint32_t words[5];memcpy(words,&v,sizeof words);
   for(size_t i=0;i<count;i++){unsigned slot=args[i].slot;if(slot>=5)return ERANGE;uint32_t bits=args[i].value.value.bits;
    if(types[slot]==2&&args[i].value.type!=2){float f=ssx3_native_original_i32_f32((int32_t)bits);memcpy(&bits,&f,4);}words[slot]=bits;}
-  memcpy(&v,words,sizeof words);int e=ssx3_grid_script_create_class0(p->actor_services,p->current_object,&v);if(e)return e;
+  memcpy(&v,words,sizeof words);struct ssx3_grid_object *selected=NULL;int e=native_actor_selected(p,v.target,0,&selected);if(e)return e;v.target=-1;
+  e=ssx3_grid_script_create_class0(p->actor_services,selected,&v);if(e)return e;
  } else if(index==2){
   if(!p->actor_services||!p->actor_services->world||!p->actor_services->actors)return ENODATA;
   uint32_t words[3]={UINT32_MAX,0,0};for(size_t i=0;i<count;i++){unsigned slot=args[i].slot;if(slot>=3)return ERANGE;words[slot]=args[i].value.value.bits;}
-  struct ssx3_grid_object *o=words[0]==UINT32_MAX?p->current_object:controller_object(p->actor_services->world,words[0]);
+  struct ssx3_grid_object *o=words[0]==UINT32_MAX?p->current_object:native_actor_object(p->actor_services,words[0]);
+  {int e=native_actor_replacement_target(p,&o,6);if(e)return e;}
   if(o){struct ssx3_grid_actor *old=o->actor;
    if(!old||(old->source_class!=6&&old->source_class!=9&&old->source_class!=22)){
     if(old){int e=ssx3_grid_actor_retire(old);if(e)return e;}
@@ -138,25 +172,37 @@ int ssx3_wscript_invoke_native(struct ssx3_wscript_process *p,unsigned index,con
   const uint8_t types[11]={1,1,1,2,2,2,2,2,1,1,1};uint32_t words[11];memcpy(words,&v,sizeof words);
   for(size_t i=0;i<count;i++){unsigned slot=args[i].slot;if(slot>=11)return ERANGE;uint32_t bits=args[i].value.value.bits;
    if(types[slot]==2&&args[i].value.type!=2){float f=ssx3_native_original_i32_f32((int32_t)bits);memcpy(&bits,&f,4);}words[slot]=bits;}
-  memcpy(&v,words,sizeof words);int e=ssx3_grid_script_create_basic(p->actor_services,p->current_object,&v);if(e)return e;
+  memcpy(&v,words,sizeof words);struct ssx3_grid_object *selected=NULL;int e=native_actor_selected(p,v.target,1,&selected);if(e)return e;v.target=-1;
+  e=ssx3_grid_script_create_basic(p->actor_services,selected,&v);if(e)return e;
  } else if(index==4){
   struct ssx3_grid_basic_parameters v={-1,1,0,-1.0f,-1.0f,30.0f,0.0f,-1.0f,0,0,0};
   const uint8_t types[11]={1,1,1,2,2,2,2,2,1,1,1};uint32_t words[11];memcpy(words,&v,sizeof words);
   for(size_t i=0;i<count;i++){unsigned slot=args[i].slot;if(slot>=11)return ERANGE;uint32_t bits=args[i].value.value.bits;
    if(types[slot]==2&&args[i].value.type!=2){float f=ssx3_native_original_i32_f32((int32_t)bits);memcpy(&bits,&f,4);}words[slot]=bits;}
-  memcpy(&v,words,sizeof words);int e=ssx3_grid_script_create_class2(p->actor_services,p->current_object,&v);if(e)return e;
+  memcpy(&v,words,sizeof words);struct ssx3_grid_object *selected=NULL;int e=native_actor_selected(p,v.target,2,&selected);if(e)return e;v.target=-1;
+  e=ssx3_grid_script_create_class2(p->actor_services,selected,&v);if(e)return e;
  } else if(index==5){
   struct ssx3_grid_basic_class3_parameters v={-1,1,0,-1.0f,30.0f,30.0f,0.0f,-1.0f,0,0,31.0f,-1.0f,30.0f,0,0};
   const uint8_t types[15]={1,1,1,2,2,2,2,2,1,1,2,2,2,1,1};uint32_t words[15];memcpy(words,&v,sizeof words);
   for(size_t i=0;i<count;i++){unsigned slot=args[i].slot;if(slot>=15)return ERANGE;uint32_t bits=args[i].value.value.bits;
    if(types[slot]==2&&args[i].value.type!=2){float f=ssx3_native_original_i32_f32((int32_t)bits);memcpy(&bits,&f,4);}words[slot]=bits;}
-  memcpy(&v,words,sizeof words);int e=ssx3_grid_script_create_class3(p->actor_services,p->current_object,&v);if(e)return e;
+  memcpy(&v,words,sizeof words);struct ssx3_grid_object *selected=NULL;int e=native_actor_selected(p,v.target,3,&selected);if(e)return e;v.target=-1;
+  e=ssx3_grid_script_create_class3(p->actor_services,selected,&v);if(e)return e;
  } else if(index==6){
   struct ssx3_grid_script_class4_parameters v={-1,0.6f,0.0f,60.0f,0.02f,-10.0f,0.6f,0,-1.0f,-1.0f,0};
   const uint8_t types[11]={1,2,2,2,2,2,2,1,2,2,1};uint32_t words[11];memcpy(words,&v,sizeof words);
   for(size_t i=0;i<count;i++){unsigned slot=args[i].slot;if(slot>=11)return ERANGE;uint32_t bits=args[i].value.value.bits;
    if(types[slot]==2&&args[i].value.type!=2){float f=ssx3_native_original_i32_f32((int32_t)bits);memcpy(&bits,&f,4);}words[slot]=bits;}
-  memcpy(&v,words,sizeof words);int e=ssx3_grid_script_create_class4(p->actor_services,p->current_object,&v);if(e)return e;
+  memcpy(&v,words,sizeof words);struct ssx3_grid_object *selected=NULL;int e=native_actor_selected(p,v.target,4,&selected);if(e)return e;v.target=-1;
+  e=ssx3_grid_script_create_class4(p->actor_services,selected,&v);if(e)return e;
+ } else if(index==15){
+  struct ssx3_grid_script_roller_parameters v={-1,1.0f,0.7f,0.5f,0};const uint8_t types[5]={1,2,2,2,0};uint32_t words[5];memcpy(words,&v,sizeof words);
+  for(size_t i=0;i<count;i++){unsigned slot=args[i].slot;if(slot>=5)return ERANGE;uint32_t bits=args[i].value.value.bits;
+   if(types[slot]==2&&args[i].value.type!=2){float f=ssx3_native_original_i32_f32((int32_t)bits);memcpy(&bits,&f,4);}words[slot]=bits;}
+  memcpy(&v,words,sizeof words);if(!p->actor_services||!p->actor_services->world)return ENODATA;
+  struct ssx3_grid_object *object=v.target==-1?p->current_object:controller_object(p->actor_services->world,(uint32_t)v.target);
+  if(object&&object->actor){int accepted=0,e=controller_accepts(object->actor,&accepted);if(e)return e;
+   if(accepted){e=ssx3_grid_script_attach_roller(p->actor_services,p->current_object,&v,p->current_contact,p->current_impact);if(e)return e;}}
  } else if(index==7){
   struct ssx3_grid_boost_parameters v={-1,0,1.0f,0.0f,1.0f,{0,1,0},0};
   const uint8_t types[9]={1,1,2,2,2,2,2,2,1};uint32_t words[9];memcpy(words,&v,sizeof words);
@@ -164,7 +210,8 @@ int ssx3_wscript_invoke_native(struct ssx3_wscript_process *p,unsigned index,con
    if(types[slot]==2&&args[i].value.type!=2){float f=ssx3_native_original_i32_f32((int32_t)bits);memcpy(&bits,&f,4);}words[slot]=bits;}
   memcpy(&v,words,sizeof words);
   if(!p->actor_services||!p->actor_services->world)return ENODATA;
-  struct ssx3_grid_object *o=v.target==-1?p->current_object:controller_object(p->actor_services->world,(uint32_t)v.target);
+  struct ssx3_grid_object *o=v.target==-1?p->current_object:native_actor_object(p->actor_services,(uint32_t)v.target);
+  {int e=native_actor_replacement_target(p,&o,8);if(e)return e;}
   if(o){struct ssx3_grid_actor *old=o->actor;
    if(!old||(old->source_class!=6&&old->source_class!=9&&old->source_class!=22&&old->source_class!=8)){
     if(old){int e=ssx3_grid_actor_retire(old);if(e)return e;}
@@ -375,13 +422,30 @@ int ssx3_wscript_invoke_native(struct ssx3_wscript_process *p,unsigned index,con
   if(object&&object->actor){int accepts=0;int e=controller_accepts(object->actor,&accepts);if(e)return e;
    if(accepts){struct ssx3_grid_class4_attachments **slot=NULL;e=particle_actor_attachments(object->actor,&slot);if(e)return e;
     e=ssx3_grid_child3_attach(slot,p->actor_services->process,object,&v);if(e)return e;}}
+ } else if(index==49||index==70){
+  const struct ssx3_grid_script_actor_services *services=p->actor_services;
+  if(!services||!services->world||!services->scene||!services->process||!services->actors||!services->render)return ENODATA;
+  uint32_t words[22];for(unsigned i=0;i<17;i++)words[i]=UINT32_MAX;
+  words[17]=1;words[18]=words[19]=0x3f000000u;words[20]=0x3f800000u;words[21]=0;
+  for(size_t i=0;i<count;i++){unsigned slot=args[i].slot;if(slot>=22)return ERANGE;uint32_t bits=args[i].value.value.bits;
+   if(slot>=18&&slot<=20&&args[i].value.type!=2){float value=ssx3_native_original_i32_f32((int32_t)bits);memcpy(&bits,&value,4);}words[slot]=bits;}
+  struct ssx3_grid_object *object=NULL;int e=native_actor_selected(p,(int32_t)words[0],index==49?20:21,&object);if(e)return e;
+  if(object){struct ssx3_player_rail_parameters parameters;
+   for(unsigned i=0;i<8;i++){memcpy(&parameters.node_object[i],&words[i+1],4);memcpy(&parameters.node_part[i],&words[i+9],4);}
+   parameters.flags=words[17];memcpy(parameters.controls,words+18,sizeof parameters.controls);
+   if(index==70){float value;memcpy(&value,&parameters.controls[2],4);value=ssx3_native_pc24_div_store(ssx3_native_pc24_load_extended(value),1000.0f);memcpy(&parameters.controls[2],&value,4);}
+   struct ssx3_player_rail *rail=NULL;int created=0;
+   e=ssx3_player_rail_construct_from_script(&rail,&created,services->world,services->object_pool,services->scene,object,&services->process->rail,
+    services->actors,services->render,index==49?SSX3_PLAYER_FLOAT_RAIL:SSX3_PLAYER_SPRING_RAIL,&parameters);if(e)return e;
+  }
  } else if(index==71){
   struct ssx3_grid_fade_parameters v={-1,0,2.0f,25.0f,0};
   const uint8_t types[5]={1,1,2,2,1};uint32_t words[5];memcpy(words,&v,sizeof words);
   for(size_t i=0;i<count;i++){unsigned slot=args[i].slot;if(slot>=5)return ERANGE;uint32_t bits=args[i].value.value.bits;
    if(types[slot]==2&&args[i].value.type!=2){float f=ssx3_native_original_i32_f32((int32_t)bits);memcpy(&bits,&f,4);}words[slot]=bits;}
   memcpy(&v,words,sizeof words);if(!p->actor_services||!p->actor_services->world)return ENODATA;
-  struct ssx3_grid_object *o=v.target==-1?p->current_object:controller_object(p->actor_services->world,(uint32_t)v.target);
+  struct ssx3_grid_object *o=v.target==-1?p->current_object:native_actor_object(p->actor_services,(uint32_t)v.target);
+  {int e=native_actor_replacement_target(p,&o,22);if(e)return e;}
   if(o){struct ssx3_grid_actor *old=o->actor;
    if(!old||(old->source_class!=6&&old->source_class!=9&&old->source_class!=22)){
     struct ssx3_grid_disabled_actor *fade=NULL;int e=ssx3_grid_fade_actor_open(&fade,p->actor_services,o,&v);if(e)return e;
@@ -391,13 +455,23 @@ int ssx3_wscript_invoke_native(struct ssx3_wscript_process *p,unsigned index,con
   const uint8_t types[13]={1,2,2,2,1,1,1,1,1,1,1,1,1};uint32_t words[13];memcpy(words,&v,sizeof words);
   for(size_t i=0;i<count;i++){unsigned slot=args[i].slot;if(slot>=13)return ERANGE;uint32_t bits=args[i].value.value.bits;
    if(types[slot]==2&&args[i].value.type!=2){float f=ssx3_native_original_i32_f32((int32_t)bits);memcpy(&bits,&f,4);}words[slot]=bits;}
-  memcpy(&v,words,sizeof words);int e=ssx3_grid_script_create_class15(p->actor_services,p->current_object,&v);if(e)return e;
+  memcpy(&v,words,sizeof words);struct ssx3_grid_object *selected=NULL;int e=native_actor_selected(p,v.target,15,&selected);if(e)return e;v.target=-1;
+  e=ssx3_grid_script_create_class15(p->actor_services,selected,&v);if(e)return e;
+ } else if(index==10){
+  if(!p->actor_services||!p->actor_services->world)return ENODATA;
+  uint32_t words[4]={UINT32_MAX,0,0x3f000000u,0};
+  for(size_t i=0;i<count;i++){unsigned slot=args[i].slot;if(slot>=4)return ERANGE;uint32_t bits=args[i].value.value.bits;
+   if(slot>=2&&args[i].value.type!=2){float value=ssx3_native_original_i32_f32((int32_t)bits);memcpy(&bits,&value,4);}words[slot]=bits;}
+  struct ssx3_grid_object *object=NULL;int e=native_actor_selected(p,(int32_t)words[0],9,&object);if(e)return e;
+  struct ssx3_grid_actor *old=object?object->actor:NULL;
+  if(old&&old->source_class!=6&&old->source_class!=9&&old->source_class!=22){e=ssx3_grid_actor_retire(old);if(e)return e;}
  } else if(index==9){
   /* 15AA10/1E0B00: third copied BSS cell is unused; count is signed low16. */
   if(!p->actor_services||!p->actor_services->world||!p->actor_services->actors||!p->actor_services->script)return ENODATA;
   uint32_t words[3]={UINT32_MAX,3,0};
   for(size_t i=0;i<count;i++){unsigned slot=args[i].slot;if(slot>=3)return ERANGE;words[slot]=args[i].value.value.bits;}
-  struct ssx3_grid_object *o=words[0]==UINT32_MAX?p->current_object:controller_object(p->actor_services->world,words[0]);
+  struct ssx3_grid_object *o=words[0]==UINT32_MAX?p->current_object:native_actor_object(p->actor_services,words[0]);
+  {int e=native_actor_replacement_target(p,&o,7);if(e)return e;}
   if(o){struct ssx3_grid_actor *old=o->actor;
    if(!old||(old->source_class!=6&&old->source_class!=9&&old->source_class!=22&&old->source_class!=7)){
     if(old){int e=ssx3_grid_actor_retire(old);if(e)return e;}
@@ -409,7 +483,8 @@ int ssx3_wscript_invoke_native(struct ssx3_wscript_process *p,unsigned index,con
   const uint8_t types[10]={2,2,2,2,2,2,2,1,1,1};uint32_t words[10];memcpy(words,&v,sizeof words);
   for(size_t i=0;i<count;i++){unsigned slot=args[i].slot;if(slot>=10)return ERANGE;uint32_t bits=args[i].value.value.bits;
    if(types[slot]==2&&args[i].value.type!=2){float f=ssx3_native_original_i32_f32((int32_t)bits);memcpy(&bits,&f,4);}words[slot]=bits;}
-  memcpy(&v,words,sizeof words);int e=ssx3_grid_script_create_class5(p->actor_services,p->current_object,&v);if(e)return e;
+  memcpy(&v,words,sizeof words);struct ssx3_grid_object *selected=NULL;int e=native_actor_selected(p,v.target,5,&selected);if(e)return e;v.target=-1;
+  e=ssx3_grid_script_create_class5(p->actor_services,selected,&v);if(e)return e;
  } else if(index==12){
   struct ssx3_surface_effect_parameters v={-1,1,0,0,1.0f,25.0f,1.0f,1.0f,0.0f,1.0f,
    1.0f,0.0f,1.0f,1.0f,0.0f,1.0f,{0,0,0},{0,0,0},0,0,0,0,0};
@@ -418,10 +493,10 @@ int ssx3_wscript_invoke_native(struct ssx3_wscript_process *p,unsigned index,con
    if(slot>=4&&slot<=24&&args[i].value.type!=2){float f=ssx3_native_original_i32_f32((int32_t)bits);memcpy(&bits,&f,4);}words[slot]=bits;}
   memcpy(&v,words,sizeof words);if(!p->actor_services||!p->actor_services->world||!p->actor_services->process||
     !p->actor_services->process->gameplay||!p->actor_services->process->gameplay->surface_effects)return ENODATA;
-  struct ssx3_grid_object *o=v.target==-1?p->current_object:controller_object(p->actor_services->world,(uint32_t)v.target);
+  struct ssx3_grid_object *o=v.target==-1?p->current_object:native_actor_object(p->actor_services,(uint32_t)v.target);
+  {int e=native_actor_replacement_target(p,&o,10);if(e)return e;}
   if(o){struct ssx3_grid_actor *old=o->actor;
    if(!old||(old->source_class!=6&&old->source_class!=9&&old->source_class!=22&&old->source_class!=10)){
-    if(v.flag2)return ENOTSUP;
     if(old){int e=ssx3_grid_actor_retire(old);if(e)return e;}
     struct ssx3_grid_disabled_actor *surface=NULL;int e=ssx3_grid_surface_actor_open(&surface,p->actor_services,o,&v);if(e)return e;
    }}
@@ -431,7 +506,8 @@ int ssx3_wscript_invoke_native(struct ssx3_wscript_process *p,unsigned index,con
   for(size_t i=0;i<count;i++){unsigned slot=args[i].slot;if(slot>=16)return ERANGE;uint32_t bits=args[i].value.value.bits;
    if(types[slot]==2&&args[i].value.type!=2){float f=ssx3_native_original_i32_f32((int32_t)bits);memcpy(&bits,&f,4);}words[slot]=bits;}
   memcpy(&v,words,sizeof words);if(!p->actor_services||!p->actor_services->world)return ENODATA;
-  struct ssx3_grid_object *o=v.target==-1?p->current_object:controller_object(p->actor_services->world,(uint32_t)v.target);
+  struct ssx3_grid_object *o=v.target==-1?p->current_object:native_actor_object(p->actor_services,(uint32_t)v.target);
+  {int e=native_actor_replacement_target(p,&o,11);if(e)return e;}
   if(o){struct ssx3_grid_actor *old=o->actor;
    if(!old||(old->source_class!=6&&old->source_class!=9&&old->source_class!=22&&old->source_class!=11)){
     struct ssx3_grid_disabled_actor *debris=NULL;int e=ssx3_grid_debris_actor_open(&debris,p->actor_services,o,&v,p->current_impact);if(e)return e;
@@ -441,7 +517,8 @@ int ssx3_wscript_invoke_native(struct ssx3_wscript_process *p,unsigned index,con
   const uint8_t types[8]={1,2,2,2,2,2,2,1};uint32_t words[8];memcpy(words,&v,sizeof words);
   for(size_t i=0;i<count;i++){unsigned slot=args[i].slot;if(slot>=8)return ERANGE;uint32_t bits=args[i].value.value.bits;
    if(types[slot]==2&&args[i].value.type!=2){float f=ssx3_native_original_i32_f32((int32_t)bits);memcpy(&bits,&f,4);}words[slot]=bits;}
-  memcpy(&v,words,sizeof words);int e=ssx3_grid_script_create_class14(p->actor_services,p->current_object,&v);if(e)return e;
+  memcpy(&v,words,sizeof words);struct ssx3_grid_object *selected=NULL;int e=native_actor_selected(p,v.target,14,&selected);if(e)return e;v.target=-1;
+  e=ssx3_grid_script_create_class14(p->actor_services,selected,&v);if(e)return e;
  } else if(index==17||index==18){
   /* 15CF40 / 15D200: same follower, with destination and source swapped. */
   if(!p->actor_services||!p->actor_services->world)return ENODATA;
@@ -555,7 +632,8 @@ int ssx3_wscript_invoke_native(struct ssx3_wscript_process *p,unsigned index,con
    if(isfloat&&args[i].value.type!=2){float f=ssx3_native_original_i32_f32((int32_t)bits);memcpy(&bits,&f,4);}words[slot]=bits;}
   struct ssx3_particle_emitter_parameters parameters;memcpy(&parameters,words,sizeof parameters);
   if(!p->actor_services||!p->actor_services->world||!p->actor_services->process||!p->actor_services->render)return ENODATA;
-  struct ssx3_grid_object *object=parameters.target==-1?p->current_object:controller_object(p->actor_services->world,(uint32_t)parameters.target);
+  struct ssx3_grid_object *object=parameters.target==-1?p->current_object:native_actor_object(p->actor_services,(uint32_t)parameters.target);
+  {int e=native_actor_replacement_target(p,&object,13);if(e)return e;}
   if(object){struct ssx3_grid_actor *old=object->actor;
    if(!old||(old->source_class!=6&&old->source_class!=9&&old->source_class!=22&&old->source_class!=13)){
     struct ssx3_grid_class0_actor *actor=NULL;int e;

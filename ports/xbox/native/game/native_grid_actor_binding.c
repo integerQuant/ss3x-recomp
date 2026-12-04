@@ -75,12 +75,12 @@ int ssx3_grid_actor_contact(struct ssx3_grid_actor *a,const struct ssx3_player_g
  if(a->kind==SSX3_GRID_ACTOR_CLASS15&&a->class15)return 0; /* 1D6990 */
  if(a->kind==SSX3_GRID_ACTOR_CLASS0&&a->class0){struct ssx3_grid_class0_actor *v=a->class0;
   if(v->retiring)return EBUSY;if(v->init_failure)return v->init_failure;if(v->controller_error)return v->controller_error;if(v->update_failure)return v->update_failure;
-  if(v->attachments&&v->attachments->controller&&v->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_TYPE2&&v->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_FIXED&&v->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_FOLLOW&&v->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_PATH1&&v->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_CUSTOM&&v->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_SNAPSHOT)return ENOTSUP;
+  if(v->attachments&&v->attachments->controller&&v->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_TYPE2&&v->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_FIXED&&v->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_FOLLOW&&v->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_PATH1&&v->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_CUSTOM&&v->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_SNAPSHOT&&v->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_ROLLER)return ENOTSUP;
   return 0; /* 1DC0D0 -> type 2 +60 returns NULL. */}
  if(a->kind==SSX3_GRID_ACTOR_CLASS14&&a->class14){float root[16];int e=ssx3_grid_class14_part_transform(a->class14,-1,root);return e?e:ssx3_grid_class14_contact(a->class14,root,contact,impulse);}
  if(a->kind==SSX3_GRID_ACTOR_BASIC&&a->basic){
   struct ssx3_grid_class4_attachments *v=a->basic->base.attachments;
-  if(!v||!v->controller||v->controller->kind==SSX3_GRID_CLASS4_CONTROLLER_TYPE2||v->controller->kind==SSX3_GRID_CLASS4_CONTROLLER_FIXED||v->controller->kind==SSX3_GRID_CLASS4_CONTROLLER_FOLLOW||v->controller->kind==SSX3_GRID_CLASS4_CONTROLLER_PATH1||v->controller->kind==SSX3_GRID_CLASS4_CONTROLLER_CUSTOM||v->controller->kind==SSX3_GRID_CLASS4_CONTROLLER_SNAPSHOT)return 0;
+  if(!v||!v->controller||v->controller->kind==SSX3_GRID_CLASS4_CONTROLLER_TYPE2||v->controller->kind==SSX3_GRID_CLASS4_CONTROLLER_FIXED||v->controller->kind==SSX3_GRID_CLASS4_CONTROLLER_FOLLOW||v->controller->kind==SSX3_GRID_CLASS4_CONTROLLER_PATH1||v->controller->kind==SSX3_GRID_CLASS4_CONTROLLER_CUSTOM||v->controller->kind==SSX3_GRID_CLASS4_CONTROLLER_SNAPSHOT||v->controller->kind==SSX3_GRID_CLASS4_CONTROLLER_ROLLER)return 0;
  }
  if(a->rail&&(a->kind==SSX3_GRID_ACTOR_FLOAT_RAIL||a->kind==SSX3_GRID_ACTOR_SPRING_RAIL))return ssx3_player_rail_contact_reaction(a->rail,contact,impulse);
  return ENOTSUP;
@@ -135,21 +135,21 @@ int ssx3_grid_actor_impact_skip(const struct ssx3_grid_actor *actor,int *out)
  if(!actor||!out||!actor->bound||!actor->object)return EINVAL;
  struct ssx3_grid_class4_actor *a=actor->kind==SSX3_GRID_ACTOR_CLASS4?actor->class4:
   actor->kind==SSX3_GRID_ACTOR_BASIC&&actor->basic?&actor->basic->base:NULL;
- if(a){if(a->attachments&&a->attachments->controller&&a->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_TYPE2&&a->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_FIXED&&a->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_FOLLOW&&a->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_PATH1&&a->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_CUSTOM&&a->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_SNAPSHOT)return ENOTSUP;*out=1;return 0;}
+ if(a){if(a->attachments&&a->attachments->controller&&a->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_TYPE2&&a->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_FIXED&&a->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_FOLLOW&&a->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_PATH1&&a->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_CUSTOM&&a->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_SNAPSHOT&&a->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_ROLLER)return ENOTSUP;*out=!(a->attachments&&a->attachments->controller&&a->attachments->controller->kind==SSX3_GRID_CLASS4_CONTROLLER_ROLLER);return 0;}
  if(actor->kind==SSX3_GRID_ACTOR_CLASS15&&actor->class15){*out=1;return 0;}
  if(actor->kind==SSX3_GRID_ACTOR_DISABLED&&actor->disabled){*out=1;return 0;} /* 1D4600 */
  if(actor->kind==SSX3_GRID_ACTOR_CLASS5&&actor->class5){if(actor->class5->retiring)return EBUSY;if(actor->class5->failure)return actor->class5->failure;*out=1;return 0;}
  if(actor->kind==SSX3_GRID_ACTOR_CLASS9&&actor->class9){if(actor->class9->retiring)return EBUSY;if(actor->class9->failure)return actor->class9->failure;*out=1;return 0;}
  if(actor->kind==SSX3_GRID_ACTOR_CLASS14&&actor->class14){
   if(actor->class14->retiring)return EBUSY;
-  if(actor->class14->attachments&&actor->class14->attachments->controller&&actor->class14->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_TYPE2&&actor->class14->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_FIXED&&actor->class14->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_FOLLOW&&actor->class14->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_PATH1&&actor->class14->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_CUSTOM&&actor->class14->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_SNAPSHOT)return ENOTSUP;
-  *out=1;return 0;}
+  if(actor->class14->attachments&&actor->class14->attachments->controller&&actor->class14->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_TYPE2&&actor->class14->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_FIXED&&actor->class14->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_FOLLOW&&actor->class14->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_PATH1&&actor->class14->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_CUSTOM&&actor->class14->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_SNAPSHOT&&actor->class14->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_ROLLER)return ENOTSUP;
+  *out=!(actor->class14->attachments&&actor->class14->attachments->controller&&actor->class14->attachments->controller->kind==SSX3_GRID_CLASS4_CONTROLLER_ROLLER);return 0;}
  if(actor->kind==SSX3_GRID_ACTOR_CLASS0&&actor->class0){
   if(actor->class0->retiring)return EBUSY;
   if(actor->class0->init_failure)return actor->class0->init_failure;
   if(actor->class0->controller_error)return actor->class0->controller_error;if(actor->class0->update_failure)return actor->class0->update_failure;
-  if(actor->class0->attachments&&actor->class0->attachments->controller&&actor->class0->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_TYPE2&&actor->class0->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_FIXED&&actor->class0->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_FOLLOW&&actor->class0->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_PATH1&&actor->class0->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_CUSTOM&&actor->class0->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_SNAPSHOT)return ENOTSUP;
-  *out=1;return 0;}
+  if(actor->class0->attachments&&actor->class0->attachments->controller&&actor->class0->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_TYPE2&&actor->class0->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_FIXED&&actor->class0->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_FOLLOW&&actor->class0->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_PATH1&&actor->class0->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_CUSTOM&&actor->class0->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_SNAPSHOT&&actor->class0->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_ROLLER)return ENOTSUP;
+  *out=!(actor->class0->attachments&&actor->class0->attachments->controller&&actor->class0->attachments->controller->kind==SSX3_GRID_CLASS4_CONTROLLER_ROLLER);return 0;}
  if(actor->rail&&(actor->kind==SSX3_GRID_ACTOR_FLOAT_RAIL||actor->kind==SSX3_GRID_ACTOR_SPRING_RAIL)){*out=1;return 0;}
  return ENOTSUP;
 }

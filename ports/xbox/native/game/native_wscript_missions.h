@@ -39,4 +39,6 @@ int ssx3_wscript_execute_mission_program(struct ssx3_wscript_process *,struct ss
 int ssx3_wscript_execute_child_program(struct ssx3_wscript_process *,struct ssx3_wscript_mission_child *,const struct ssx3_wscript_mission_program_ref *);
 /* 1687B0: caller has already detached and retired any VM users. */
 void ssx3_wscript_mission_destroy(struct ssx3_wscript_mission_node **);
+struct ssx3_sound_cancel_outcome;
+int ssx3_wscript_challenge_failure_abort_continue(struct ssx3_wscript_process *,struct ssx3_sound_cancel_outcome *);
 #endif

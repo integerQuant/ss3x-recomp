@@ -7,6 +7,7 @@
  * The enclosing 1A2F40 section scheduler has not been completed by this probe. */
 static int player_physics_query_probe(struct player_speech_fixture *f,struct ssx3_player *p,const char *dir)
 {
+ unsigned nearby_active=p->nearby.functional_active;
  struct ssx3_grid_world *w=&f->world.parent.grid.world;
  const struct ssx3_grid_descriptor *d=&f->world.parent.grid.descriptor;
  struct ssx3_player_world_owner *owner=f->reset.world;
@@ -50,6 +51,7 @@ static int player_physics_query_probe(struct player_speech_fixture *f,struct ssx
   e=ssx3_player_frame_pose(p,&f->reset);if(e)goto done;
   memcpy(box.minimum,p->motion.pose_460,16);memcpy(box.maximum,p->motion.pose_470,16);
   e=ssx3_player_nearby_refresh(&p->nearby,&box);if(e)goto done;
+  e=ssx3_player_nearby_begin(&p->nearby,f->game.dynamic_objects,&box,&(int){0});if(e)goto done;
   e=ssx3_player_nearby_select_contact(&p->nearby,p->motion.rider,owner,
    f->game.process->player.impact_zero_direction,0,NULL,p->intersect_hints.wall,&contact,&found);if(e)goto done;
   if(found&&(!contact.patch||!isfinite(contact.distance)))found=0;
@@ -104,10 +106,12 @@ static int player_physics_query_probe(struct player_speech_fixture *f,struct ssx
  e=ssx3_player_nearby_open(&p->nearby,scene_owner);if(e)goto done;closed=0;
  memcpy(box.minimum,p->motion.pose_460,16);memcpy(box.maximum,p->motion.pose_470,16);
  e=ssx3_player_nearby_refresh(&p->nearby,&box);if(e)goto done;
+ e=ssx3_player_nearby_begin(&p->nearby,f->game.dynamic_objects,&box,&(int){0});if(e)goto done;
  found=0;e=ssx3_player_nearby_select_contact(&p->nearby,p->motion.rider,owner,
   f->game.process->player.impact_zero_direction,0,NULL,p->intersect_hints.wall,&contact,&found);
  if(!e&&(!found||!contact.patch||!isfinite(contact.distance)||!p->intersect_hints.wall->patch))e=EIO;
  done:
+ if(!nearby_active&&p->nearby.scene&&p->nearby.functional_active){int x=ssx3_player_nearby_complete(&p->nearby,f->game.dynamic_objects);if(!e)e=x;}
  if(!ssx3_grid_world_load_close(w,&load)&&!e)e=EBUSY;
  if(closed){int reopen=ssx3_player_nearby_open(&p->nearby,scene_owner);if(!e)e=reopen;}
  if(second_closed){int reopen=ssx3_player_nearby_open(&second->nearby,second_scene);if(!e)e=reopen;}

@@ -82,13 +82,13 @@ int ssx3_grid_object_close(struct ssx3_grid_object *o,struct ssx3_scene_spatial_
  o->retired=1;return 1;
 }
 int ssx3_grid_object_property_retain(struct ssx3_grid_object *o)
-{if(!o||o->property_readers==SIZE_MAX)return 0;++o->property_readers;return 1;}
+{if(!o||(o->retired&&o->spatial.lifetime)||o->property_readers==SIZE_MAX)return 0;++o->property_readers;return 1;}
 int ssx3_grid_object_query_retain(struct ssx3_grid_object *o)
 {if(!o||o->retired||o->query_readers==SIZE_MAX)return 0;++o->query_readers;return 1;}
 void ssx3_grid_object_query_release(struct ssx3_grid_object *o)
 {if(o&&o->query_readers)--o->query_readers;}
 void ssx3_grid_object_property_release(struct ssx3_grid_object *o)
-{if(o&&o->property_readers&&!--o->property_readers&&o->retired)free(o);}
+{if(o&&o->property_readers&&!--o->property_readers&&o->retired&&!o->spatial.lifetime)free(o);}
 
 
 int ssx3_grid_object_retire(struct ssx3_grid_object **slot,struct ssx3_scene_spatial_owner *scene)

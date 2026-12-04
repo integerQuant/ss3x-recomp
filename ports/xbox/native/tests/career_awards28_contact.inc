@@ -70,6 +70,7 @@ static int career_awards28_contact_off_actor(struct player_speech_fixture *f,str
 static int career_awards28_publish_contact(struct player_speech_fixture *f,struct ssx3_player *p,
  const struct ssx3_grid_script_actor_services *owners,struct ssx3_grid_object *object)
 {
+ unsigned nearby_active=p->nearby.functional_active;
  const char *stage="authored contact geometry";int e=0,found=0;
  struct ssx3_world_contact contact={0};struct ssx3_player_impact impact={0};
  if(!object||!object->material||!object->model||!p->motion.rider||
@@ -94,6 +95,7 @@ static int career_awards28_publish_contact(struct player_speech_fixture *f,struc
     ssx3_player_update_bounds(&p->motion,p->bounds_center,p->transform,p->transform+4,p->transform+8,NULL);
     struct ssx3_scene_spatial_box box;memcpy(box.minimum,p->motion.pose_460,16);memcpy(box.maximum,p->motion.pose_470,16);
     stage="nearby scene refresh";e=ssx3_player_nearby_refresh(&p->nearby,&box);if(e)break;
+    e=ssx3_player_nearby_begin(&p->nearby,owners->object_pool,&box,&(int){0});if(e)break;
     struct ssx3_player_world_query query={0};struct ssx3_world_contact selected={0};float depth=0;int selected_hit=0;
     stage="nearby impact collection";e=ssx3_player_nearby_collect_impacts(&p->nearby,p->motion.rider,f->reset.world,f->game.process->player.impact_zero_direction,&query);
     if(!e){stage="nearby impact selection";e=ssx3_player_nearby_select_impact(p,&query,&selected,&depth,&selected_hit);}if(e)break;
@@ -109,6 +111,7 @@ static int career_awards28_publish_contact(struct player_speech_fixture *f,struc
   if(!e)e=ssx3_player_impact_publish(&p->impact_publication,&contact,&impact);}
  if(e)fprintf(stderr,"CAREER_AWARDS28_CONTACT_GEOMETRY_STOP stage=%s error=%d object=%08x\n",
   stage,e,object->draw.lighting_subject.handle);
+ if(!nearby_active&&p->nearby.functional_active){int x=ssx3_player_nearby_complete(&p->nearby,owners->object_pool);if(!e)e=x;}
  return e;
 }
 /* Component helper: caller has performed real 167F50 registration and D5230

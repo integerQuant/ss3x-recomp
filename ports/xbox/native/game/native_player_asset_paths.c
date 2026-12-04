@@ -48,7 +48,7 @@ static int append(struct ssx3_player_asset_paths *p,size_t first,size_t *count,c
 }
 int ssx3_player_asset_paths_prepare(struct ssx3_player_asset_paths *out,const struct ssx3_player_load_list *list)
 {
- if(!out||!list||!list->characters||!list->catalog||out->model_count||out->texture_count)return EINVAL;
+ if(!out||!list||!list->characters||!list->catalog||out->model_count||out->texture_count||out->cancel.active)return EINVAL;
  struct ssx3_player_asset_paths next={0};int error;
  for(size_t i=0;i<list->count;i++){
   error=append(&next,0,&next.model_count,list->items[i]->names[5]);if(error)return error;
@@ -77,7 +77,7 @@ int ssx3_player_asset_paths_update(struct ssx3_player_asset_paths *p,
  unsigned player,struct ssx3_menu_mesh_scene *scene,int *complete,int *close_pending)
 {
  if(!p||!files||!characters||!scene||!complete||!close_pending||p->model_count+p->texture_count>40)return EINVAL;
- *complete=0;*close_pending=0;if(p->failure)return p->failure;size_t count=p->model_count+p->texture_count,active=0;
+ *complete=0;*close_pending=0;if(p->cancel.active)return EBUSY;if(p->failure)return p->failure;size_t count=p->model_count+p->texture_count,active=0;
  for(size_t i=0;i<count;i++){
   struct ssx3_player_asset_path *r=&p->records[i];struct ssx3_native_file_result result={0};
   if(r->phase==1){
@@ -129,6 +129,7 @@ int ssx3_player_asset_paths_bind_textures(struct ssx3_player_asset_paths *p,stru
 {
  if(!p||!scene||p->model_count+p->texture_count>40||
     (p->bound_scene&&p->bound_scene!=scene))return EINVAL;
+ if(p->cancel.active)return EBUSY;
  if(!p->bound_scene&&(scene->collections||scene->collection_count))return EBUSY;
  while(p->textures_decoded<p->texture_count){
   size_t i=p->textures_decoded;struct ssx3_player_asset_path *r=&p->records[p->model_count+i];
@@ -139,14 +140,14 @@ int ssx3_player_asset_paths_bind_textures(struct ssx3_player_asset_paths *p,stru
  }
  scene->collections=p->texture_views;scene->collection_count=p->texture_count;p->bound_scene=scene;return 0;
 }
-int ssx3_player_asset_paths_close(struct ssx3_player_asset_paths *p,struct ssx3_texture_registry *registry,int *completed)
+int ssx3_player_asset_paths_close_continue(struct ssx3_player_asset_paths *p,struct ssx3_texture_registry *registry,struct ssx3_sound_cancel_outcome *out)
 {
- if(completed)*completed=0;
- if(!p||!completed||p->model_count+p->texture_count>40)return EINVAL;
- size_t count=p->model_count+p->texture_count;int first=0,pending=0;
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};
+ if(!p||p->model_count+p->texture_count>40)return EINVAL;
+ struct ssx3_runtime_cancel *c=&p->cancel;ssx3_runtime_cancel_begin(c,p->failure);
+ size_t count=p->model_count+p->texture_count;int pending=0;
  if(p->bound_scene){
-  if(!registry||p->bound_scene->collections!=p->texture_views)return EBUSY;
-  /* Keep the actual name/selector cache while retiring only this file list. */
+  if(!registry||p->bound_scene->collections!=p->texture_views)return ssx3_runtime_cancel_pending(c,out,EBUSY);
   if(registry->collections==p->texture_views){registry->collections=NULL;registry->collection_count=0;}
   p->bound_scene->collections=NULL;p->bound_scene->collection_count=0;p->bound_scene=NULL;
  }
@@ -155,14 +156,24 @@ int ssx3_player_asset_paths_close(struct ssx3_player_asset_paths *p,struct ssx3_
  for(size_t i=0;i<count;i++){
   struct ssx3_player_asset_path *r=&p->records[i];
   if(r->operation){struct ssx3_native_file_result result={0};size_t ignored=0;
-   if(!ssx3_native_async_file_retire_attempt(r->operation,&ignored,&result)){
-    if(!first)first=result.native_error?result.native_error:EBUSY;pending=1;continue;
-   }
-   int closed=ssx3_native_async_file_close(&r->operation,&result);
-   if(r->operation){if(!first)first=result.native_error?result.native_error:EBUSY;pending=1;continue;}
-   if(!closed&&!first)first=result.native_error?result.native_error:EIO;
+   struct ssx3_native_async_file_retirement file={0};
+   int e=ssx3_native_async_file_retire_continue(r->operation,&ignored,&result,&file);
+   struct ssx3_sound_cancel_outcome child={.completed=file.completed,.operation_error=file.operation_error,.cleanup_error=file.cleanup_error};
+   ssx3_runtime_cancel_join(c,&child);
+   if(!file.completed){if(!pending)pending=e?e:EBUSY;continue;}
+   file=(struct ssx3_native_async_file_retirement){0};
+   e=ssx3_native_async_file_close_continue(&r->operation,&result,&file);
+   child=(struct ssx3_sound_cancel_outcome){.completed=file.completed,.operation_error=file.operation_error,.cleanup_error=file.cleanup_error};
+   ssx3_runtime_cancel_join(c,&child);
+   if(!file.completed){if(!pending)pending=e?e:EBUSY;continue;}
   }
   free(r->data);r->data=NULL;r->bytes=0;r->phase=0;
  }
- if(!pending){memset(p,0,sizeof *p);*completed=1;}return first;
+ if(pending)return ssx3_runtime_cancel_pending(c,out,pending);
+ int e=ssx3_runtime_cancel_complete(c,out);memset(p,0,sizeof *p);return e;
+}
+int ssx3_player_asset_paths_close(struct ssx3_player_asset_paths *p,struct ssx3_texture_registry *registry,int *completed)
+{
+ if(!completed)return EINVAL;*completed=0;struct ssx3_sound_cancel_outcome out={0};
+ int e=ssx3_player_asset_paths_close_continue(p,registry,&out);*completed=out.completed;return out.completed?out.cleanup_error:e;
 }

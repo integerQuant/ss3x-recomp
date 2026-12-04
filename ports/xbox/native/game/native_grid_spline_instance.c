@@ -16,14 +16,17 @@
 #include <stdlib.h>
 #include <string.h>
 #include <xmmintrin.h>
+static void release_backing(struct ssx3_grid_spline_instance *s)
+{
+ struct ssx3_grid_actor *actor=s->actor;struct ssx3_grid_object *object=s->object;
+ struct ssx3_grid_path *path=s->path;s->actor=NULL;s->class4=NULL;s->object=NULL;s->path=NULL;
+ if(actor)ssx3_scene_spatial_lifetime_release(actor->lifetime);
+ if(object)ssx3_grid_object_query_release(object);
+ if(path){--path->dynamic_borrowers;ssx3_scene_spatial_lifetime_release(&path->lifetime);}
+}
 static void destroy(void *p)
 {
- struct ssx3_grid_spline_instance *s=p;
- ssx3_scene_spatial_lifetime_release(s->actor->lifetime);
- ssx3_grid_object_query_release(s->object);
- --s->path->dynamic_borrowers;
- ssx3_scene_spatial_lifetime_release(&s->path->lifetime);
- free(s);
+ struct ssx3_grid_spline_instance *s=p;release_backing(s);free(s);
 }
 static void expand(struct ssx3_scene_spatial_box *b)
 {
@@ -81,6 +84,7 @@ int ssx3_grid_spline_instance_close(struct ssx3_grid_spline_instance **slot)
   if(!ssx3_scene_spatial_insert(s->scene->roots,&n->spatial,2,&n->box))return ENOMEM;
   n->registered=1;++s->restored;++s->scene->revision;
  }
+ release_backing(s);
  *slot=NULL;ssx3_scene_spatial_lifetime_release(&s->lifetime);return 0;
 }
 int ssx3_grid_spline_instance_update(struct ssx3_grid_spline_instance *s,
@@ -140,8 +144,9 @@ static void spline_put(unsigned char *p,const void *v){uint32_t bits;memcpy(&bit
 static void spline_get(const unsigned char *p,void *v){uint32_t bits=spline_read_word(p);memcpy(v,&bits,4);}
 int ssx3_grid_spline_instance_replay_write(const struct ssx3_grid_spline_instance *s,struct ssx3_replay_frame *f)
 {
- if(!s||!s->object||!s->path||!f||f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1)return EINVAL;
+ if(!s||!f||f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1)return EINVAL;
  if(s->admission_error)return s->admission_error;if(!s->inserted||s->retiring)return EBUSY;
+ if(!s->object||!s->path)return EINVAL;
  unsigned char p[52]={0};for(unsigned i=0;i<4;i++){spline_put(p+4*i,&s->box.minimum[i]);spline_put(p+16+4*i,&s->box.maximum[i]);}
  spline_word(p+32,s->selector);spline_put(p+36,&s->part);spline_word(p+48,s->object->draw.lighting_subject.handle);
  return ssx3_replay_frame_write(f,p,sizeof p);

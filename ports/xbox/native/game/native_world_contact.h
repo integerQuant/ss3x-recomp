@@ -2,6 +2,8 @@
 #define SSX3_NATIVE_WORLD_CONTACT_H
 #include <stddef.h>
 #include <stdint.h>
+struct ssx3_grid_collision_actor;
+struct ssx3_grid_record12;
 struct ssx3_grid_object;
 struct ssx3_renderer_grid_patch;
 /* Native fields produced by the admitted static traversal and 1F0320
@@ -11,6 +13,8 @@ struct ssx3_world_contact {
  float point[4],normal[4],auxiliary0[4],auxiliary1[4];
  float distance;
  int32_t kind,part,material,triangle;
+ struct ssx3_grid_collision_actor *collision_actor;
+ struct ssx3_grid_record12 *collision_definition;
  struct ssx3_grid_object *object;
  struct ssx3_renderer_grid_patch *patch;
  float coordinates[2];

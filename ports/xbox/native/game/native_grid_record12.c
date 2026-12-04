@@ -91,10 +91,30 @@ int ssx3_grid_record12_open(struct ssx3_grid_record12 *r,const void *data,size_t
 {return ssx3_grid_record12_open_with_context(r,0,NULL,data,size)==0;}
 const struct ssx3_grid_record12_output *ssx3_grid_record12_output(const struct ssx3_grid_record12 *r)
 {return r&&r->ready?&r->output:NULL;}
+int ssx3_grid_record12_read_retain(struct ssx3_grid_record12 *r)
+{
+ if(!r||!r->ready)return EINVAL;if(r->metadata_readers==SIZE_MAX)return EOVERFLOW;++r->metadata_readers;return 0;
+}
+void ssx3_grid_record12_read_release(struct ssx3_grid_record12 *r)
+{
+ if(!r||!r->metadata_readers)return;
+ if(!--r->metadata_readers&&!r->published){ssx3_grid_record12_close(r);free(r);}
+}
+int ssx3_grid_record12_replay_export(const struct ssx3_grid_record12 *r,uint32_t *selector,const void **bytes,size_t *size)
+{
+ if(!r||!selector||!bytes||!size||!r->ready||r->subtype!=3||!r->count||r->actor_count!=r->count||!r->actors||!r->bytes||r->size<16)return EINVAL;
+ *selector=r->actors[0].selector;*bytes=r->bytes;*size=r->size;return 0;
+}
+int ssx3_grid_record12_replay_import(struct ssx3_grid_record12 **out,struct ssx3_grid_collision_cache *cache,uint32_t selector,const void *bytes,size_t size)
+{
+ if(!out||*out||!bytes||size<16)return EINVAL;struct ssx3_grid_record12 *r=calloc(1,sizeof *r);if(!r)return ENOMEM;
+ int e=ssx3_grid_record12_open_with_context(r,selector,cache,bytes,size);if(!e&&(r->subtype!=3||!r->count))e=EILSEQ;
+ if(!e)e=ssx3_grid_record12_read_retain(r);if(e){ssx3_grid_record12_close(r);free(r);return e;}*out=r;return 0;
+}
 int ssx3_grid_record12_close(struct ssx3_grid_record12 *r)
 {
  if(!r||r->metadata_readers)return 0;
- for(size_t i=0;i<r->actor_count;i++)ssx3_grid_collision_actor_close(&r->actors[i]);
+ for(size_t i=0;i<r->actor_count;i++){ssx3_grid_collision_cache_forget(r->cache,r->actors[i].tree_data);ssx3_grid_collision_actor_close(&r->actors[i]);}
  if(r->cache)--r->cache->actor_owners;
  if(r->entries)for(size_t i=0;i<r->count;i++){
   struct ssx3_grid_collision_mesh *m=&r->entries[i].mesh;

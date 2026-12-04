@@ -131,7 +131,7 @@ int ssx3_avalanche_node_pose_at(struct ssx3_avalanche_active_instance *a,
 int ssx3_avalanche_instance_frame(struct ssx3_avalanche_owner *o,size_t slot)
 {
  if(!o||!o->constructed||slot>=16)return EINVAL;
- if(o->restore_active&&!o->restore_internal)return EBUSY;
+ if(o->clear_active||o->install||(o->restore_active&&!o->restore_internal))return EBUSY;
  struct ssx3_avalanche_active_instance *a=o->active_instances[slot];if(!a)return EINVAL;
  if(a->retire_started)return ssx3_avalanche_retire_instance(o,slot);
  struct ssx3_avalanche_tuning *t=ssx3_avalanche_process_tuning();
@@ -148,8 +148,11 @@ int ssx3_avalanche_instance_frame(struct ssx3_avalanche_owner *o,size_t slot)
   if(expired){if(d->kind==2){++a->frame_cursor;continue;}a->frame_retire_node=1;goto retire_node;}
   ++a->frame_cursor;continue;
 retire_node:
-  e=ssx3_avalanche_node_retire(n,0,a->render);if(e)return e;
-  a->node_order[a->frame_cursor]=NULL;a->frame_retire_node=0;++a->frame_cursor;
+  {int retired=0;e=ssx3_avalanche_node_retire_continue(n,0,a->render,&retired);
+   if(n->retire_error&&!a->retire_error)a->retire_error=n->retire_error;
+   if(!retired)return e?e:EBUSY;
+   a->node_order[a->frame_cursor]=NULL;a->frame_retire_node=0;++a->frame_cursor;
+   if(e){if(!a->retire_error)a->retire_error=e;return e;}}
  }
  /* 139AC6: compare the Source instance clock at 30 Hz against each
   * authored threshold, in order. FD390 is a global getter and 10FBE0 is

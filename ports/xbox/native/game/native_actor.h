@@ -3,6 +3,24 @@
 #include <stdint.h>
 struct ssx3_native_actor;
 typedef void (*ssx3_native_apc_fn)(void *);
+struct ssx3_native_actor_operation {
+ struct ssx3_native_actor *actor;
+ struct ssx3_native_actor_operation *previous;
+ const void *scope;
+};
+int ssx3_native_actor_operation_begin(struct ssx3_native_actor *,struct ssx3_native_actor_operation *,const void *);
+int ssx3_native_actor_operation_current(const struct ssx3_native_actor *,const struct ssx3_native_actor_operation *);
+int ssx3_native_actor_operation_end(struct ssx3_native_actor_operation *);
+struct ssx3_native_actor_transfer {struct ssx3_native_actor *actor;};
+int ssx3_native_actor_transfer_begin(struct ssx3_native_actor *,struct ssx3_native_actor_transfer *);
+int ssx3_native_actor_transfer_end(struct ssx3_native_actor_transfer *);
+int ssx3_native_actor_transfer_call(struct ssx3_native_actor_transfer *,void (*)(void *),void *,int *);
+int ssx3_native_actor_scope_begin_operation(struct ssx3_native_actor *,const void *,struct ssx3_native_actor_operation *);
+int ssx3_native_actor_scope_begin(struct ssx3_native_actor *,const void *);
+int ssx3_native_actor_scope_end(struct ssx3_native_actor *,const void *);
+int ssx3_native_actor_scope_suspended(const struct ssx3_native_actor *);
+int ssx3_native_actor_scope_current(const struct ssx3_native_actor *,const void *);
+int ssx3_native_actor_call_scoped(struct ssx3_native_actor *,const void *,void (*)(void *),void *,int *);
 /* Created on its actual owning thread. APC contexts are owned by their
  * submitter until callback delivery or the actual owning thread exits. */
 int ssx3_native_actor_open(struct ssx3_native_actor **,int *native_error);

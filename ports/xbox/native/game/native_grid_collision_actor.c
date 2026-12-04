@@ -26,7 +26,7 @@ int ssx3_grid_collision_actor_open(struct ssx3_grid_collision_actor *a,uint32_t 
  if(required>UINT32_MAX)return EOVERFLOW;
  if(mode&&required>(depth<5?4681u:37449u))return EOVERFLOW;
  if(!mode&&bytes<required)return EINVAL;
- a->levels=calloc(n,sizeof *a->levels);if(!a->levels)return ENOMEM;
+ a->levels=calloc(n,sizeof *a->levels);if(!a->levels)return ENOMEM;a->levels_owned=1;
  for(unsigned i=0;i<n;i++){a->levels[i].radius=f32(p+0x70+i*12);a->levels[i].offset=f32(p+0x74+i*12);a->levels[i].stride=u32(p+0x78+i*12);}
  memcpy(a->corners,unit,sizeof unit);a->center[3]=1.0f;a->scale=1.0f;
  for(unsigned i=0;i<3;i++){a->origin[i]=f32(p+0x10+i*4);a->extra[i]=f32(p+0x1c+i*4);a->center[i]=a->origin[i];}
@@ -35,7 +35,7 @@ int ssx3_grid_collision_actor_open(struct ssx3_grid_collision_actor *a,uint32_t 
  *consumed=tree_at+bytes;return 0;
 }
 void ssx3_grid_collision_actor_close(struct ssx3_grid_collision_actor *a)
-{if(a){free(a->levels);memset(a,0,sizeof *a);}}
+{if(a){if(a->levels_owned)free(a->levels);memset(a,0,sizeof *a);}}
 int ssx3_grid_collision_actor_transform(struct ssx3_grid_collision_actor *a,const float matrix[16],float scale)
 {
  if(!a||!a->levels||!matrix)return EINVAL;
@@ -46,6 +46,26 @@ int ssx3_grid_collision_actor_transform(struct ssx3_grid_collision_actor *a,cons
  }
  float center[4];for(unsigned i=0;i<3;i++)center[i]=ssx3_native_original_mul_f32(scale,a->origin[i]);center[3]=1.0f;
  ssx3_native_project_vector(a->center,center,matrix);a->scale=scale;return 0;
+}
+int ssx3_grid_collision_actor_clone(struct ssx3_grid_collision_actor *out,const struct ssx3_grid_collision_actor *source)
+{
+ if(!out||out->levels||!source||!source->levels||out==source)return EINVAL;
+ size_t n=(size_t)source->depth+1;if(n>SIZE_MAX/sizeof *source->levels)return EOVERFLOW;
+ struct ssx3_grid_collision_level *levels=malloc(n*sizeof *levels);if(!levels)return ENOMEM;
+ memcpy(levels,source->levels,n*sizeof *levels);*out=*source;out->levels=levels;out->levels_owned=1;return 0;
+}
+int ssx3_grid_collision_actor_project(struct ssx3_grid_collision_actor *out,const struct ssx3_grid_collision_actor *source,const float matrix[16],float scale)
+{
+ if(!out||!source||!source->levels||!matrix||out==source)return EINVAL;*out=*source;out->levels_owned=0;
+ __m128 factor=_mm_set1_ps(scale);float projected[4];
+ for(unsigned i=0;i<4;i++){
+  ssx3_native_project_vector(projected,source->corners[i],matrix);
+  _mm_storeu_ps(out->corners[i],_mm_mul_ps(_mm_loadu_ps(projected),factor));
+  _mm_storeu_ps(out->corners[7-i],_mm_sub_ps(_mm_setzero_ps(),_mm_loadu_ps(out->corners[i])));
+ }
+ ssx3_native_project_vector(projected,source->center,matrix);
+ _mm_storeu_ps(out->center,_mm_mul_ps(_mm_loadu_ps(projected),_mm_set_ps(1,scale,scale,scale)));
+ out->scale=ssx3_native_original_mul_f32(scale,source->scale);return 0;
 }
 static int intersect(const struct ssx3_grid_collision_actor *a,const unsigned char *tree,
  const float position[4],float radius,const float center[4],unsigned level,size_t index,float penetration[4],float contact[4])
@@ -329,8 +349,10 @@ int ssx3_grid_collision_actor_pair(struct ssx3_grid_collision_actor *a,struct ss
  float penetration[4],float contact[4],int *hit)
 {
  if(!a||!a->levels||!b||!b->levels||!penetration||!contact||!hit)return EINVAL;
- const unsigned char *ta=a->tree_data,*tb=b->tree_data;int e;
- if(a->mode&&(e=ssx3_grid_collision_cache_resolve(a->cache,a->selector,a->depth,&a->hint,a->tree_data,a->tree_size,a->required,&ta)))return e;
- if(b->mode&&(e=ssx3_grid_collision_cache_resolve(b->cache,b->selector,b->depth,&b->hint,b->tree_data,b->tree_size,b->required,&tb)))return e;
- *hit=pair_walk(a,ta,b,tb,a->center,0,0,penetration,contact);return 0;
+ const unsigned char *ta=a->tree_data,*tb=b->tree_data;int e=0;struct ssx3_grid_collision_cache_lease la={0},lb={0};
+ if(a->mode){e=ssx3_grid_collision_cache_acquire(a->cache,a->selector,a->depth,&a->hint,a->tree_data,a->tree_size,a->required,&ta,&la);if(e)goto end;}
+ if(b->mode){e=ssx3_grid_collision_cache_acquire(b->cache,b->selector,b->depth,&b->hint,b->tree_data,b->tree_size,b->required,&tb,&lb);if(e)goto end;}
+ if(!a->depth||!ta[0]){float radius=ssx3_native_original_mul_f32(a->levels[0].radius,a->scale);*hit=intersect(b,tb,a->center,radius,b->center,0,0,penetration,contact);}
+ else *hit=pair_walk(a,ta,b,tb,a->center,0,0,penetration,contact);
+end:ssx3_grid_collision_cache_release(&lb);ssx3_grid_collision_cache_release(&la);return e;
 }

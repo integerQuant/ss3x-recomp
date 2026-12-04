@@ -14,6 +14,39 @@ the full phase order and advances its tick only after a complete frame.
 - Course changes retain real Script, World, Player and renderer ownership across
   streaming, entry, cancellation and retirement.
 
+Selected Human, Computer, actor and Mission rosters now use the original draw
+selection and effect order. Override culling uses actual Board bounds; anger icons
+and single-Human pulse rules have native consumers. These integrated, independently
+reviewed changes remain unverified. [Roster drawing](../ports/xbox/native/game/native_player_manager_draw.c)
+and [anger drawing](../ports/xbox/native/game/native_player_anger_draw.c) own them.
+
+Whole-Grid shutdown source is integrated across model/object/avalanche/Sound
+borrowers, with retained per-group cleanup and explicit consumed-error outcomes.
+It builds, but the opening-movie failure blocks new whole-shutdown acceptance.
+
+## Frame cancellation
+
+The integrated production source joins Manager phases,
+Focus/Danger, real reset, gameplay states, WScript and simulation with separate
+operation/cleanup errors. It also joins Human, Computer and Mission retirement
+through actual Script scopes, resources, files, scenes, textures and the Manager
+animation source. Consumed children report their outcomes before their owner is
+reset or freed; later waits retain both earlier failures. Scene retirement refuses
+new draw borrowers from its first release while existing strong loans remain real.
+
+Frame borrowers retire before state teardown, while simulation keeps its actual
+Sound and Script loans. Failed-reset abort does not repeat reset effects, and
+State2 native abort does not start normal exit/reset/Sound work. Real partial
+construction batches retain their exact retirement authority. Script leave keeps
+the live Player services needed by its genuine reset callback until detach ends.
+Ordinary production frame order and tick advancement remain unchanged.
+
+The frozen batch still requires real child backing for Script/course requests,
+Sound stop and speech, Replay/cameras, actual UI retirement and UI-file close.
+The snapshot and its connected consumers require canonical composition and review
+before shared verification;
+this does not establish integrated code or normal-title progression.
+
 ## Open integration
 
 Moving-rider course changes currently wait in Replay reset while a statistics

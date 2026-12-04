@@ -59,7 +59,7 @@ struct ssx3_native_first_state_process {
  struct ssx3_native_save_manager *save_manager;
  struct ssx3_save_context_base *save_context;
  struct ssx3_native_save_device *save_device;
- int save_close_error;
+ int save_close_error,save_close_operation_error,save_close_cleanup_error;unsigned save_close_active;
  const int32_t *file_priority;
  struct ssx3_renderer *renderer;
  struct ssx3_native_game_action_owner *actions;
@@ -166,7 +166,7 @@ struct ssx3_native_first_state {
  unsigned scene_constructed,effect_constructed,scene_close_group,scene_close_index;
  unsigned worker_phase,unload_phase,start_phase,start_profile,movie_open_phase;
  unsigned worker_animation_admitted,worker_palette_admitted,worker_audio_admitted,worker_host_cancelled;
- int start_error,movie_error,movie_cleanup_error;
+ int start_error,movie_error,movie_cleanup_error,unload_error;
  const char *movie_path;
 };
 /*7E470/711D0 real member construction. Failure retains*out for actual

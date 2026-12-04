@@ -1,4 +1,5 @@
 #include "native_player_script_lifecycle.h"
+#include "native_sound_cancel_outcome.h"
 #include "native_player_script.h"
 #include "native_sound_player_special.h"
 #include "native_player_owner.h"
@@ -19,6 +20,7 @@
 #include <stdlib.h>
 #include <errno.h>
 #include <stddef.h>
+#include <string.h>
 
 static int script_equipment_resolve(struct ssx3_player_script *o,const struct ssx3_player_script_lifecycle_inputs *in,
  const struct ssx3_bolt_catalog **catalog,const struct ssx3_bolt_equipment **equipment,unsigned *mode)
@@ -106,21 +108,21 @@ int ssx3_player_script_enter(struct ssx3_player_script *o,struct ssx3_native_scr
 
 /* 26720, excluding registry-owned F4940. A genuine interrupted reset or
  * monitor stop retains its Source continuation; no operation is replayed. */
-int ssx3_player_script_leave(struct ssx3_player_script *o,struct ssx3_native_script_scope *scope,
+static int leave_player_script(struct ssx3_player_script *o,struct ssx3_native_script_scope *scope,
  const struct ssx3_player_script_lifecycle_inputs *in,struct ssx3_player_script_leave *leave)
 {
  if(!o||!o->player||!scope||!scope->command||!in||!leave)return EINVAL;
  int error;
  if(o->sound_launch.active||o->sound_launch.fault){
-  int consumed=0;error=ssx3_player_animation_sound_abort(&o->sound_launch,&consumed);
-  if(!consumed)return error?error:EBUSY;
-  if(error&&!leave->first_error)leave->first_error=error;
+  struct ssx3_sound_cancel_outcome child={0};error=ssx3_player_animation_sound_abort_continue(&o->sound_launch,&child);
+  if(child.operation_error&&!leave->operation_error)leave->operation_error=child.operation_error;
+  if(child.cleanup_error&&!leave->first_error)leave->first_error=child.cleanup_error;if(!child.completed)return error?error:EBUSY;
  }
  if(o->entry_stage<2){ssx3_player_script_clear_transform(o);leave->stage=6;return 0;}
  if(leave->stage==0){ssx3_player_script_clear_transform(o);leave->stage=1;}
- if(leave->stage==1){int completed=0;error=ssx3_player_reset_attempt(o->player,in->reset,&completed);
-  if(!completed)return error?error:EBUSY;
-  if(error&&!leave->first_error)leave->first_error=error;leave->stage=2;}
+ if(leave->stage==1){struct ssx3_sound_cancel_outcome child={0};error=ssx3_player_reset_attempt_continue(o->player,in->reset,&child);
+  if(child.operation_error&&!leave->operation_error)leave->operation_error=child.operation_error;
+  if(child.cleanup_error&&!leave->first_error)leave->first_error=child.cleanup_error;if(!child.completed)return error?error:EBUSY;leave->stage=2;}
  /* The conditional 116580 is the authentic mov al,1; ret. */
  if(leave->stage==2){if(o->entry_stage>=3){error=ssx3_player_script_leave_flags(o);if(error)return error;}leave->stage=3;}
  struct ssx3_menu_animation_owner *animation=o->player->load_prefix.animation.animation;
@@ -146,6 +148,17 @@ int ssx3_player_script_leave(struct ssx3_player_script *o,struct ssx3_native_scr
  return leave->stage==6?leave->first_error:EINVAL;
 }
 
+int ssx3_player_script_leave_continue(struct ssx3_player_script *o,struct ssx3_native_script_scope *scope,const struct ssx3_player_script_lifecycle_inputs *in,struct ssx3_player_script_leave *leave,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;memset(out,0,sizeof *out);int e=leave_player_script(o,scope,in,leave);
+ if(!leave)return e?e:EINVAL;out->operation_error=leave->operation_error;out->cleanup_error=leave->first_error;
+ if(leave->stage==6){out->completed=1;return out->cleanup_error;}return e?e:EBUSY;
+}
+int ssx3_player_script_leave(struct ssx3_player_script *o,struct ssx3_native_script_scope *scope,const struct ssx3_player_script_lifecycle_inputs *in,struct ssx3_player_script_leave *leave)
+{
+ struct ssx3_sound_cancel_outcome out={0};int e=ssx3_player_script_leave_continue(o,scope,in,leave,&out);return out.completed&&out.operation_error?out.operation_error:e;
+}
+
 static int module_enter(struct ssx3_native_script_observer_module *module,
  struct ssx3_native_script_scope *scope,int32_t script_id,int *error)
 {
@@ -160,16 +173,19 @@ static int module_enter(struct ssx3_native_script_observer_module *module,
  o->leave=(struct ssx3_player_script_leave){0};o->entry_stage=1;
  *error=ssx3_player_script_enter(o,scope,o->lifecycle);return *error==0;
 }
-static int module_leave(struct ssx3_native_script_observer_module *module,
- struct ssx3_native_script_scope *scope,int32_t script_id,int *error)
+static int module_leave_continue(struct ssx3_native_script_observer_module *module,struct ssx3_native_script_scope *scope,int32_t script_id,struct ssx3_sound_cancel_outcome *out)
 {
- (void)script_id;if(!module||!scope||!error)return 0;
+ (void)script_id;if(!out)return EINVAL;memset(out,0,sizeof *out);if(!module||!scope)return EINVAL;
  struct ssx3_player_script *o=(struct ssx3_player_script *)((char *)module - offsetof(struct ssx3_player_script,module));
- if(!o->lifecycle){if(!o->entry_stage){*error=0;return 1;}*error=ENODATA;return 0;}
- o->leave_active=1;*error=ssx3_player_script_leave(o,scope,o->lifecycle,&o->leave);o->leave_active=0;
- if(o->leave.stage!=6)return 0;
+ if(!o->lifecycle){if(!o->entry_stage){out->completed=1;return 0;}return ENODATA;}
+ o->leave_active=1;int e=ssx3_player_script_leave_continue(o,scope,o->lifecycle,&o->leave,out);o->leave_active=0;
+ if(!out->completed)return e?e:EBUSY;
  ssx3_speech_player_entity_release(o->scope_entity);o->scope_entity=NULL;
- o->leave=(struct ssx3_player_script_leave){0};o->entry_stage=0;
- ssx3_player_script_unbind_owned(o);return 1;
+ o->leave=(struct ssx3_player_script_leave){0};o->entry_stage=0;ssx3_player_script_unbind_owned(o);return out->cleanup_error;
 }
-const struct ssx3_native_script_module_ops ssx3_player_script_module_ops={module_enter,module_leave};
+static int module_leave(struct ssx3_native_script_observer_module *module,struct ssx3_native_script_scope *scope,int32_t script_id,int *error)
+{
+ struct ssx3_sound_cancel_outcome out={0};int e=module_leave_continue(module,scope,script_id,&out);
+ *error=out.completed&&out.operation_error?out.operation_error:e;return out.completed&&!*error;
+}
+const struct ssx3_native_script_module_ops ssx3_player_script_module_ops={module_enter,module_leave,module_leave_continue};

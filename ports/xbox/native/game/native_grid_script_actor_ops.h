@@ -29,6 +29,9 @@ struct ssx3_grid_script_path1_parameters {
  int32_t target,path,mode,orientation;float speed,roll,initial,jitter;
  int32_t enabled;float acceleration,duration;int32_t reserved;
 };
+struct ssx3_world_contact;struct ssx3_player_impact;
+struct ssx3_grid_script_roller_parameters {int32_t target;float mass,coefficient,unused;int32_t reserved;};
+int ssx3_grid_script_attach_roller(const struct ssx3_grid_script_actor_services *,struct ssx3_grid_object *,const struct ssx3_grid_script_roller_parameters *,const struct ssx3_world_contact *,const struct ssx3_player_impact *);
 struct ssx3_grid_script_custom_parameters {int32_t target;float extent,speed;int32_t reserved;};
 struct ssx3_grid_script_spline_parameters {int32_t target,path,part,value_3;};
 /* 15A510/index 6 and 15E630/index 48 after the real VM has constructed and

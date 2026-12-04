@@ -15,9 +15,15 @@
  * real file worker and all renderer/service objects. No game startup path. */
 #include "native_renderer_process.h"
 #include "native_game_process_context.h"
+#include "native_process_state_retirement.h"
 #include "native_game_start_services.h"
 #include "native_scene_light_palette_file.h"
 #include "native_outer_process.h"
+#include "native_save_signing.h"
+#include "native_autoload_context.h"
+#include "native_save_manager.h"
+#include "native_save_device.h"
+#include <openssl/crypto.h>
 #include "native_process_ui.h"
 #include "native_game_mode.h"
 #include "native_map_textures.h"
@@ -199,9 +205,13 @@ static void cue104_input_snapshot(ssx3_startup_native_graphics *core)
 }
 struct fixture_asset {void *bytes;size_t size;};
 struct fixture { struct ssx3_native_execution_manager **execution_slot; struct fixture_asset grid[34];
+ struct ssx3_native_process_state_retirement state_retirement;
+ struct ssx3_native_execution_manager *state_execution,*state_previous_execution;
+ unsigned state_workers_joined,state_execution_borrowed,input_worker_cancelled;int state_retirement_error;
  struct ssx3_game_services_data *service_data;
  ssx3_startup_native_graphics *core; ssx3_image_fs *fs;
  const void *xbe; size_t xbe_bytes; const char *settings_path; atomic_int done, failed;
+ int save_fd;unsigned char *save_key,*save_platform_key;size_t save_key_bytes,save_platform_key_bytes;
  atomic_int capture_arm,capture_armed,capture_movie,capture_seen,capture_nonblack,close_probe;
  atomic_int model_capture_request,model_capture_seen;
  unsigned char *model_baseline;size_t model_baseline_bytes,model_changed_pixels;
@@ -400,6 +410,79 @@ static int quiesce_file_pump(void *context,int *error)
  if(!ssx3_native_file_pump_actor(pump->files,error))return 0;
  *error=quiesce_pause(&pump->deadline);return !*error;
 }
+int ssx3_test_loader30_fatal_verified(void);
+static int retire_lifecycle_states(struct fixture *f,struct ssx3_native_first_state_process *p,
+ unsigned input_shutdown,int *done)
+{
+ *done=0;
+ struct ssx3_native_game_process_context *process=p->process_context;
+ struct ssx3_native_game_process_input *engine=process?process->engine:NULL;
+ if(!engine){
+  if(f->state_retirement.engine||p->published_frontend||p->published_next_frontend||p->constructing_frontend)return EBUSY;
+  *done=1;return 0;
+ }
+ if(!f->state_retirement.engine&&!engine->loop.current&&!engine->loop.next&&
+    !p->published_frontend&&!p->published_next_frontend&&!p->constructing_frontend&&
+    !process->module_owner&&!process->gameplay&&!process->published_game_module&&
+    !(input_shutdown&&engine->input)){*done=1;return 0;}
+ struct quiesce_pump pump={.files=p->files};int error=quiesce_deadline(&pump.deadline);
+ if(error)return error;
+ if(!f->state_workers_joined){
+  struct ssx3_native_execution_manager *actual=engine->input?
+   ssx3_native_process_input_execution(engine->input):engine->loop.execution;
+  if(engine->input&&actual!=engine->loop.execution)return EBUSY;
+  if(f->state_execution&&f->state_execution!=actual)return EBUSY;
+  if(actual&&f->execution_slot&&!f->state_execution){
+   struct ssx3_native_execution_manager *previous=*f->execution_slot;
+   if(previous!=actual){
+    if(previous&&ssx3_native_execution_manager_pending(previous))return EBUSY;
+    f->state_previous_execution=previous;f->state_execution_borrowed=1;*f->execution_slot=actual;
+   }
+   f->state_execution=actual;
+  }
+  if(actual){
+   if(!p->files)return ENODEV;
+   int joined=0,worker_error=0;
+   if(engine->input&&(!engine->run_completed||engine->native_failure)){
+    struct ssx3_native_game_process_input_result result={0};
+    joined=ssx3_native_game_process_abort_workers(engine,&result);worker_error=result.native_error;
+   }else joined=ssx3_native_execution_manager_quiesce(actual,quiesce_file_pump,&pump,&worker_error);
+   if(!joined)return worker_error?worker_error:EBUSY;
+   int expected_cancel=worker_error==ECANCELED&&((engine->input&&f->input_worker_cancelled)||engine->loop.host_cancelled||
+    (p->published_frontend&&p->published_frontend->worker_host_cancelled));
+   if(expected_cancel&&engine->input)f->input_worker_cancelled=1;
+   int expected_fatal=worker_error==ERANGE&&getenv("SSX3_NATIVE_TEST_LOADER30_FATAL")&&ssx3_test_loader30_fatal_verified();
+   if(worker_error&&!expected_cancel&&!expected_fatal&&!f->state_retirement_error)f->state_retirement_error=worker_error;
+  }
+  f->state_workers_joined=1;
+ }
+ for(;;){
+  struct ssx3_renderer_process *render=process->startup?process->startup->renderer_process:NULL;
+  error=0;
+  if(render&&render->renderer&&!render->renderer->fatal_quiesced&&
+     (ssx3_renderer_has_error(&render->renderer->renderer)||
+      (render->renderer->renderer.graphics&&render->renderer->renderer.graphics->failed)))
+   error=ssx3_renderer_process_quiesce_failure(render);
+  if(!error)error=ssx3_native_process_state_retirement_continue(&f->state_retirement,engine,p,done);
+  if(f->state_retirement.consumed_error&&!f->state_retirement_error)
+   f->state_retirement_error=f->state_retirement.consumed_error;
+  if(*done){
+   if(error&&!f->state_retirement_error)f->state_retirement_error=error;
+   if(f->state_execution_borrowed){
+    if(!f->execution_slot||*f->execution_slot!=f->state_execution){*done=0;return EBUSY;}
+    *f->execution_slot=f->state_previous_execution;
+   }
+   int closed=ssx3_native_process_state_retirement_close(&f->state_retirement);
+   if(closed){*done=0;return closed;}
+   error=f->state_retirement_error;f->state_retirement_error=0;f->state_workers_joined=0;
+   f->state_execution=NULL;f->state_previous_execution=NULL;f->state_execution_borrowed=0;return error;
+  }
+  if(error!=EAGAIN&&error!=EBUSY)return error?error:EIO;
+  if(!p->files)return ENODEV;
+  int native=0;if(!ssx3_native_file_pump_actor(p->files,&native))return native?native:EIO;
+  native=quiesce_pause(&pump.deadline);if(native)return native;
+ }
+}
 static int check_execution_quiesce(struct ssx3_native_execution_manager *manager,
  struct ssx3_native_file_channel *files,int *error)
 {
@@ -554,8 +637,7 @@ static int check_character_with_input(struct ssx3_native_first_state *state,stru
  int32_t requested_group=state->actors[0].requested_asset_group,actual_character=-1;
  if(f->player_score_scope&&!ssx3_game_services_current_character(process->services,0,&actual_character,&error))goto done;
  if(context->identity!=9||!context->first_screen||context->controller_mask!=0xff||
-    requested_group<0||requested_group>=10||(!f->player_score_scope&&requested_group!=4)||
-    (f->player_score_scope&&requested_group!=actual_character)||state->actors[0].requested_mode){
+    requested_group!=4||state->actors[0].requested_mode){
   fprintf(stderr,"character owner identity=%d screen=%d mask=%u requested_group=%d actual_character=%d mode=%u score_scope=%d\n",
    context->identity,context->first_screen!=NULL,context->controller_mask,requested_group,actual_character,state->actors[0].requested_mode,f->player_score_scope);
   error=EINVAL;goto done;
@@ -743,6 +825,11 @@ static int check_gameplay_after_frontend(struct ui_audio_scope *scope,struct ssx
   &p->process_context->game_mode.selection,p->file_priority,scope->data,p->actions,2);
  fixture_phase("dynamic_Player_callbacks_done");
  done:
+ {
+  int retired=0,cleanup=retire_lifecycle_states(scope->fixture,p,1,&retired);
+  if(!retired){fprintf(stderr,"gameplay retained native state: error=%d first=%d\n",cleanup,scope->fixture->state_retirement_error);_Exit(1);}
+  if(!error)error=cleanup;
+ }
  if(error)fprintf(stderr,"gameplay parent fixture phase=%s error=%d\n",phase,error);
  if(map_parent_owned){
   int close=ssx3_native_game_process_close_map_textures(p->process_context);
@@ -769,25 +856,39 @@ static int check_gameplay_after_frontend(struct ui_audio_scope *scope,struct ssx
  }
  p->services=old_services;return error;
 }
-int ssx3_test_loader30_fatal_verified(void);
 int ssx3_test_loader30_backend_verified(void);
-static int retire_gameplay_input(struct ssx3_native_first_state_process *p)
+static int retire_gameplay_input(struct fixture *f,struct ssx3_native_first_state_process *p)
 {
  struct ssx3_native_game_process_input *engine=p->process_context->engine;
- if(!engine||!engine->input||p->actions!=&engine->actions)return EINVAL;
- struct ssx3_native_game_process_input_result result={0};int native=0;
+ if(!engine||!engine->input||(p->actions&&p->actions!=&engine->actions))return EINVAL;
+ struct ssx3_native_game_process_input_result result={0};
  if(!ssx3_native_game_process_actions_close(engine,&result))return result.native_error?result.native_error:EIO;
  p->actions=NULL;
- if(!ssx3_native_process_input_source_controls_close(engine->input,&native))return native?native:EIO;
- if(!ssx3_native_game_process_input_release(engine,&result))return result.native_error?result.native_error:EIO;
+ if(!ssx3_native_game_process_input_release(engine,&result))return result.native_error?result.native_error:
+  result.input.native_error?result.input.native_error:result.lifecycle.native_error?result.lifecycle.native_error:EIO;
+ int first=0,expected_fatal=0,expected_cancel=0;
+ unsigned had_manager=ssx3_native_process_input_execution(engine->input)!=NULL;
  if(!ssx3_native_game_process_engine_close(engine,&result)){
-  if(!getenv("SSX3_NATIVE_TEST_LOADER30_FATAL")||!ssx3_test_loader30_fatal_verified()||
-     result.native_error!=ERANGE||ssx3_native_process_input_execution(engine->input)||engine->loop.execution)return result.native_error?result.native_error:EIO;
-  if(!ssx3_native_game_process_engine_close(engine,&result))return result.native_error?result.native_error:EIO;
-  if(engine->input||engine->loop.input||engine->loop.execution)return EBUSY;
-  fprintf(stderr,"LOADER30_FATAL_INPUT_PASS expected_ERANGE_manager_consumed actual_input_owner_closed\n");
+  first=result.native_error?result.native_error:result.input.native_error?result.input.native_error:
+   result.lifecycle.native_error?result.lifecycle.native_error:EIO;
+  if(engine->input&&(ssx3_native_process_input_execution(engine->input)||engine->loop.execution))return first;
+  expected_cancel=had_manager&&result.native_error==ECANCELED&&(engine->loop.host_cancelled||f->input_worker_cancelled);
+  expected_fatal=had_manager&&result.native_error==ERANGE&&getenv("SSX3_NATIVE_TEST_LOADER30_FATAL")&&ssx3_test_loader30_fatal_verified();
+  if(engine->input&&!ssx3_native_game_process_engine_close(engine,&result)){
+   int next=result.native_error?result.native_error:result.input.native_error?result.input.native_error:
+    result.lifecycle.native_error?result.lifecycle.native_error:EIO;
+   if(!engine->input)f->input_worker_cancelled=0;
+   return expected_cancel||expected_fatal?next:first;
+  }
  }
- return 0;
+ if(engine->input||engine->loop.input||engine->loop.execution)return first?first:EBUSY;
+ f->input_worker_cancelled=0;
+ if(expected_cancel)return 0;
+ if(expected_fatal){
+  fprintf(stderr,"LOADER30_FATAL_INPUT_PASS expected_ERANGE_manager_consumed actual_input_owner_closed\n");
+  return 0;
+ }
+ return first;
 }
 int ssx3_test_audio46_first_state_stop(struct ssx3_native_sound_context *);
 static int check_ui_with_sound(struct ssx3_native_sound_context *sound,void *context)
@@ -816,7 +917,18 @@ static int check_ui_with_sound(struct ssx3_native_sound_context *sound,void *con
   else stop=ssx3_native_sound_context_first_state_stop(sound);
   if(!error)error=stop;}
  if(!error&&scope->fixture->player_score_scope==2)error=check_gameplay_after_frontend(scope,sound);
- if(scope->fixture->player_score_scope==2&&p->actions){int retired=retire_gameplay_input(p);if(!error)error=retired;}
+ if(scope->fixture->player_score_scope==2||scope->fixture->state_retirement.engine||
+    p->process_context->engine->loop.current||p->process_context->engine->loop.next||
+    p->published_frontend||p->published_next_frontend||p->constructing_frontend||p->process_context->module_owner){
+  int retired=0,cleanup=retire_lifecycle_states(scope->fixture,p,scope->fixture->player_score_scope==2,&retired);
+  if(!retired){fprintf(stderr,"frontend retained native state: error=%d first=%d\n",cleanup,scope->fixture->state_retirement_error);_Exit(1);}
+  if(!error)error=cleanup;
+ }
+ if(scope->fixture->player_score_scope==2&&p->process_context->engine->input){
+  int retired=retire_gameplay_input(scope->fixture,p);
+  if(p->process_context->engine->input){fprintf(stderr,"frontend retained native input: %d\n",retired);_Exit(1);}
+  if(!error)error=retired;
+ }
  /* The outer process stops the actual music owner before the sound context. */
  if(sound->music.current_sequence){int stop=0,stopped=0;
   for(unsigned i=0;i<5000;i++){
@@ -1038,6 +1150,7 @@ static void *source(void *argument)
  struct ssx3_native_replay_input *replay=NULL;pthread_mutex_t replay_lock;
  int replay_lock_live=0;
  struct ssx3_native_first_state_process frontend={0};
+ struct ssx3_native_save_signing_key signing={0};
  struct ssx3_native_game_process_context game_process={0};
  struct ssx3_native_game_process_input game_engine={0};
  struct ssx3_native_process_startup startup={0};
@@ -1055,6 +1168,11 @@ static void *source(void *argument)
  float view[4][16]={0}; uint8_t gamma[256]; int error=0,priority=1,device_attempted=0;
  for(unsigned i=0;i<256;i++)gamma[i]=(uint8_t)i;
  if(!ssx3_native_numeric_thread_init()){fail(f,"numeric policy",0);goto out;}
+ error=ssx3_native_title_executable_authenticate(f->xbe,f->xbe_bytes);if(error){fail(f,"save executable input",error);goto out;}
+ error=ssx3_native_save_signing_key_initialize(&signing,f->xbe,f->xbe_bytes,f->save_key,f->save_key_bytes,f->save_platform_key,f->save_platform_key_bytes);
+ if(error){fail(f,"save signing capability",error);goto out;}
+ frontend.save_dir_fd=f->save_fd;frontend.save_signature_key=signing.present?signing.bytes:NULL;
+ frontend.save_signature_key_bytes=signing.present?sizeof signing.bytes:0;
  if(!ssx3_native_process_services_actor_open(&process_services,&error)){fail(f,"process services actor open",error);goto out;}
  f->process_services=process_services;callbacks=ssx3_native_process_services_callbacks(process_services);
  if(!ssx3_native_process_services_clock_open(process_services,&error)){fail(f,"process services clock open",error);goto out;}
@@ -1545,6 +1663,23 @@ static void *source(void *argument)
   fail(f,"fatal close preserves failure and frame count",0);goto out;
  }
  out:
+ {
+  int retired=0,cleanup=retire_lifecycle_states(f,&frontend,game_engine.graphics!=NULL,&retired);
+  if(!retired){fail(f,"native state cleanup retained",f->state_retirement_error?f->state_retirement_error:cleanup);_Exit(1);}
+  if(cleanup)fail(f,"native state consumed cleanup",cleanup);
+ }
+ if(game_engine.input&&game_engine.graphics){
+  int cleanup=retire_gameplay_input(f,&frontend);
+  if(cleanup)fail(f,"native input cleanup",cleanup);
+  if(game_engine.input)_Exit(1);
+ }
+ if(frontend.save_context||(frontend.save_manager&&frontend.save_manager->context)){fail(f,"save context cleanup retained",EBUSY);_Exit(1);}
+ if(frontend.save_device&&ssx3_native_save_device_busy(frontend.save_device)){
+  int accepted=0;error=ssx3_native_save_device_cancel(frontend.save_device,&accepted);
+  if(error){fail(f,"save I/O cleanup retained",error);_Exit(1);}
+ }
+ if(!ssx3_autoload_process_close(&frontend,&error)){fail(f,"save process cleanup retained",error?error:EBUSY);_Exit(1);}
+ if(frontend.save_close_error)fail(f,"save process consumed cleanup",frontend.save_close_error);
  /* Keep the task stack, renderer, services and file channel alive until the
   * actual worker and outstanding Source loans have stopped. */
  if(execution){
@@ -1637,6 +1772,8 @@ static void *source(void *argument)
 
  /* Never free the data or XISO backing while a real owner still borrows it. */
  if(!services)free(data);
+ frontend.save_dir_fd=-1;frontend.save_signature_key=NULL;frontend.save_signature_key_bytes=0;
+ ssx3_native_save_signing_key_close(&signing);
  atomic_store_explicit(&f->done,1,memory_order_release);return NULL;
 }
 static void *read_file(const char *path,size_t *bytes)
@@ -1648,6 +1785,21 @@ static void *read_file(const char *path,size_t *bytes)
  size_t got=fread(p,1,(size_t)size,file); int closed=fclose(file);
  if(got!=(size_t)size || closed){free(p);return NULL;}
  *bytes=(size_t)size;return p;
+}
+static int read_save_key(const char *path,unsigned char **out,size_t *bytes)
+{
+ if(!path||!*path||!out||*out||!bytes)return EINVAL;
+ int fd=open(path,O_RDONLY|O_CLOEXEC|O_NOFOLLOW);if(fd<0)return errno;
+ unsigned char raw[17];size_t at=0;struct stat st;int error=0;
+ if(fstat(fd,&st))error=errno;else if(!S_ISREG(st.st_mode)||st.st_size!=16)error=EINVAL;
+ while(!error&&at<sizeof raw){ssize_t got=read(fd,raw+at,sizeof raw-at);
+  if(got<0&&errno==EINTR)continue;
+  if(got<0){error=errno;break;}if(!got)break;at+=(size_t)got;
+ }
+ if(!error&&at!=16)error=EINVAL;
+ if(close(fd)&&!error)error=errno;
+ if(!error){unsigned char *key=malloc(16);if(!key)error=ENOMEM;else{memcpy(key,raw,16);*out=key;*bytes=16;}}
+ OPENSSL_cleanse(raw,sizeof raw);return error;
 }
 struct close_ack_fixture {
  ssx3_startup_native_graphics *core;
@@ -1715,10 +1867,22 @@ static int check_close_after_present(const ssx3_native_graphics_options *options
 #include "renderer-version-fixture.inc"
 int main(int argc,char **argv)
 {
- if(argc!=4&&argc!=5){fprintf(stderr,"usage: %s game.xiso default.xbe settings.bin [BAM_record_directory]\n",argv[0]);return 2;}
+ const char *bam_path=NULL,*save_path=NULL,*platform_path=NULL,*signature_path=NULL;int invalid=argc<4;
+ for(int i=4;i<argc&&!invalid;i++){
+  const char **option=NULL;
+  if(!strcmp(argv[i],"--save-dir"))option=&save_path;
+  else if(!strcmp(argv[i],"--save-platform-key"))option=&platform_path;
+  else if(!strcmp(argv[i],"--save-signature-key"))option=&signature_path;
+  else if(argv[i][0]=='-'||bam_path){invalid=1;break;}
+  else {bam_path=argv[i];continue;}
+  if(*option||i+1>=argc||!*argv[i+1]||!strncmp(argv[i+1],"--",2)){invalid=1;break;}
+  *option=argv[++i];
+ }
+ if((platform_path||signature_path)&&!save_path)invalid=1;
+ if(invalid){fprintf(stderr,"usage: %s game.xiso default.xbe settings.bin [BAM_record_directory] [--save-dir DIR] [--save-platform-key FILE] [--save-signature-key FILE]\n",argv[0]);return 2;}
  fixture_phase("start");
  check_render_versions();
- struct fixture f={.settings_path=argv[3]}; ssx3_startup_file *volume=NULL; ssx3_image_fs *fs=NULL;
+ struct fixture f={.settings_path=argv[3],.save_fd=-1}; ssx3_startup_file *volume=NULL; ssx3_image_fs *fs=NULL;
   /*BAM fixtures are read-only inputs, never an implicit image-output path. */
   f.model_capture_folder=getenv("SSX3_NATIVE_TEST_CAPTURE_DIR");
  atomic_init(&f.model_capture_request,0);atomic_init(&f.model_capture_seen,0);
@@ -1732,7 +1896,7 @@ int main(int argc,char **argv)
  if(io.code){fprintf(stderr,"XISO filesystem: %d/%d\n",io.code,io.native_error);goto cleanup;}
  f.fs=fs;f.xbe=read_file(argv[2],&f.xbe_bytes);
  if(!f.xbe){perror("XBE");goto cleanup;}
- if(argc==5){
+ if(bam_path){
   static const char *names[]={"bam.xdb","bam-group2-record1204-kind15.bin",
    "bam-group2-record802-kind1.bin","bam-group2-record2-kind26.bin",
    "bam-group0-record13-kind9.bin","bam-group3-record13-kind9.bin",
@@ -1756,13 +1920,20 @@ int main(int argc,char **argv)
    "bam-group2-record52-kind0.bin","bam-group2-record1125-kind12.bin",
    "bam-group22-record6017-kind21.bin"};
   for(unsigned i=0;i<34;i++){
-   char path[4096];int n=snprintf(path,sizeof path,"%s/%s",argv[4],names[i]);
+   char path[4096];int n=snprintf(path,sizeof path,"%s/%s",bam_path,names[i]);
    if(n<0||(size_t)n>=sizeof path){fail(&f,"BAM fixture path",ENAMETOOLONG);goto cleanup;}
    f.grid[i].bytes=read_file(path,&f.grid[i].size);
    if(!f.grid[i].bytes){fail(&f,"BAM fixture input",(int)i);goto cleanup;}
   }
  }
 
+ if(save_path){f.save_fd=open(save_path,O_RDONLY|O_DIRECTORY|O_CLOEXEC|O_NOFOLLOW);
+  if(f.save_fd<0){fail(&f,"save directory input",errno);goto cleanup;}
+  struct stat save_st;if(fstat(f.save_fd,&save_st)){fail(&f,"save directory input",errno);goto cleanup;}
+  if(!S_ISDIR(save_st.st_mode)){fail(&f,"save directory input",ENOTDIR);goto cleanup;}
+ }
+ if(platform_path){int key_error=read_save_key(platform_path,&f.save_platform_key,&f.save_platform_key_bytes);if(key_error){fail(&f,"save platform input",key_error);goto cleanup;}}
+ if(signature_path){int key_error=read_save_key(signature_path,&f.save_key,&f.save_key_bytes);if(key_error){fail(&f,"save signature input",key_error);goto cleanup;}}
  ssx3_native_graphics_options options={0};options.version=1;options.wait_ms=50;
  options.native.version=1;options.native.close_mode=SSX3_GRAPHICS_STOP_DRAIN;
  options.native.service.version=1;
@@ -1866,7 +2037,7 @@ int main(int argc,char **argv)
   o=ssx3_startup_native_graphics_idle_wait(f.core,work_sequence);
   if(o.code&&o.code!=SSX3_NATIVE_GRAPHICS_TIMEOUT)fail(&f,"MAIN idle wait",o.code);
  }
- pthread_join(thread,NULL);
+ e=pthread_join(thread,NULL);if(e){fail(&f,"Source thread join retained",e);_Exit(1);}
  if(!atomic_load(&f.failed)&&!atomic_load(&f.close_probe)){
   ssx3_native_graphics_state state={0};o=ssx3_startup_native_graphics_get_state(f.core,&state);
   if(o.code)fail(&f,"close event window owner",o.code);
@@ -1921,6 +2092,9 @@ int main(int argc,char **argv)
  }
  if(!atomic_load(&f.failed)){int close_error=check_close_after_present(&options);if(close_error)fail(&f,"accepted close acknowledgement",close_error);}
  cleanup:
+ if(f.save_fd>=0){if(close(f.save_fd))fail(&f,"save directory close",errno);f.save_fd=-1;}
+ if(f.save_key){OPENSSL_cleanse(f.save_key,f.save_key_bytes);free(f.save_key);f.save_key=NULL;}
+ if(f.save_platform_key){OPENSSL_cleanse(f.save_platform_key,f.save_platform_key_bytes);free(f.save_platform_key);f.save_platform_key=NULL;}
  free(f.model_baseline);
  for(unsigned i=0;i<34;i++)free(f.grid[i].bytes);
  free((void *)f.xbe);

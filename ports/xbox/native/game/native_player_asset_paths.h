@@ -3,6 +3,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "native_texture_registry.h"
+#include "native_runtime_cancel.h"
 struct ssx3_player_load_list;
 struct ssx3_native_async_file_load;
 struct ssx3_native_file_channel;
@@ -14,6 +15,7 @@ struct ssx3_player_asset_path { char path[256]; void *data; size_t bytes; struct
 struct ssx3_player_asset_paths {
  struct ssx3_player_asset_path records[40];
  size_t model_count, texture_count; int failure;
+ struct ssx3_runtime_cancel cancel;
  struct ssx3_owned_texture_collection textures[40];
  const struct ssx3_texture_asset_collection *texture_views[40];
  size_t textures_decoded; struct ssx3_menu_mesh_scene *bound_scene;
@@ -30,4 +32,5 @@ int ssx3_player_asset_paths_update(struct ssx3_player_asset_paths *,
 int ssx3_player_asset_paths_bind_textures(struct ssx3_player_asset_paths *,struct ssx3_menu_mesh_scene *);
 /* Retires actual async owners before releasing buffers; retry when nonzero. */
 int ssx3_player_asset_paths_close(struct ssx3_player_asset_paths *,struct ssx3_texture_registry *,int *completed);
+int ssx3_player_asset_paths_close_continue(struct ssx3_player_asset_paths *,struct ssx3_texture_registry *,struct ssx3_sound_cancel_outcome *);
 #endif

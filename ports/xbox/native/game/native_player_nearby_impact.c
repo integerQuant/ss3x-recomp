@@ -16,7 +16,8 @@ int ssx3_player_nearby_collect_impacts(const struct ssx3_player_nearby_query *ne
 {
  if(!nearby||!nearby->scene||!body||!body->configured||!owner||!owner->world||
     !owner->world->render||!zero_direction||!q)return EINVAL;
- int e=ssx3_player_world_query_initialize(q,body,&owner->surfaces,owner->world->render->zero_vector,zero_direction);
+ int e=ssx3_player_nearby_functional(nearby);if(e)return e;
+ e=ssx3_player_world_query_initialize(q,body,&owner->surfaces,owner->world->render->zero_vector,zero_direction);
  if(e)return e;
  q->object_filter=0; /* 28FF8 pushes the real all-material selector. */
  for(int32_t i=0;i<nearby->object_count;i++){
@@ -127,7 +128,8 @@ int ssx3_player_nearby_select_contact(const struct ssx3_player_nearby_query *nea
  if(nearby->patch_count<0||nearby->object_count<0)return ENODATA;
  if(nearby->patch_count>64||nearby->object_count>64)return EOVERFLOW;
  struct ssx3_player_world_query q;
- int e=ssx3_player_world_query_initialize(&q,body,&owner->surfaces,
+ int e=ssx3_player_nearby_functional(nearby);if(e)return e;
+ e=ssx3_player_world_query_initialize(&q,body,&owner->surfaces,
   owner->world->render->zero_vector,zero_direction);if(e)return e;
  q.direction_gate=gate;
  /* 1F3F40 passes material selector 2, unlike 1F45D0's selector 0. */
@@ -155,6 +157,7 @@ int ssx3_player_nearby_collect_placement(const struct ssx3_player_nearby_query *
  if(!nearby||!nearby->scene||!shape||!owner||!owner->world||!owner->world->render||!out)return EINVAL;
  if(nearby->patch_count<0||nearby->object_count<0)return ENODATA;
  if(nearby->patch_count>64||nearby->object_count>64)return EOVERFLOW;
+ int admission=ssx3_player_nearby_functional(nearby);if(admission)return admission;
  struct ssx3_player_world_query q={0};q.placement=shape;q.surfaces=&owner->surfaces;
  q.capacity=64;q.object_filter=2;q.zero=owner->world->render->zero_vector;q.zero_direction=q.zero;
  memcpy(q.bounds.minimum,shape->minimum,16);memcpy(q.bounds.maximum,shape->maximum,16);

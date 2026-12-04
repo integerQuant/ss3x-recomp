@@ -38,7 +38,7 @@ struct ssx3_native_sequence_player {
  uint32_t queued_history_length;
  void *workspace;size_t workspace_bytes;
  unsigned bank_index,player_index,published;
- unsigned pause_borrowers;
+ unsigned pause_borrowers;struct ssx3_sound_cancel_outcome close_out;
 };
 /* Native sample selection fields used by 18C409/18D350. The remaining
  * sample resource descriptors must be decoded by the unfinished stream
@@ -95,7 +95,7 @@ struct ssx3_native_sound_sequence_owner {
  uint8_t dispatch_kind;
  struct {
   struct {struct ssx3_native_sequence_player *player;uint32_t saved_factor;uint16_t pitch;uint8_t paused,started;} targets[BANKS*24];
-  const void *caller;unsigned active,cancel,count,cursor;uint32_t mask;uint8_t requested,all_paused;int error;
+  const void *caller;unsigned active,cancel,count,cursor;uint32_t mask;uint8_t requested,all_paused;int error;struct ssx3_sound_cancel_outcome cancel_out;
  } pause_mask;
 };
 static uint16_t le16(const unsigned char *p){return (uint16_t)(p[0]|(uint16_t)p[1]<<8);}
@@ -725,15 +725,18 @@ static int install_callbacks(struct ssx3_native_sound_sequence_owner *o)
  }
  return 0;
 }
-static int remove_callbacks(struct ssx3_native_sound_sequence_owner *o)
+static int remove_callbacks_continue(struct ssx3_native_sound_sequence_owner *o,struct ssx3_sound_cancel_outcome *out)
 {
+ *out=(struct ssx3_sound_cancel_outcome){0};
  if(o->audio_installed){int committed=0;
-  int error=ssx3_audio_tick_unregister(o->tick,(struct ssx3_audio_tick_hook){sequence_audio_tick,o},&committed);
-  if(committed)o->audio_installed=0;if(error)return error;if(!committed)return EBUSY;
+  int e=ssx3_audio_tick_unregister(o->tick,(struct ssx3_audio_tick_hook){sequence_audio_tick,o},&committed);
+  if(!committed)return e?e:EBUSY;o->audio_installed=0;out->cleanup_error=e;
  }
  if(o->process_installed){ssx3_process_callbacks_remove(ssx3_native_game_scheduler_callbacks(o->scheduler),sequence_process_tick,o);o->process_installed=0;}
- return 0;
+ out->completed=1;return out->cleanup_error;
 }
+static int remove_callbacks(struct ssx3_native_sound_sequence_owner *o)
+{struct ssx3_sound_cancel_outcome out={0};return remove_callbacks_continue(o,&out);}
 static int8_t signed_byte(uint8_t bits){int8_t out;memcpy(&out,&bits,1);return out;}
 void ssx3_music_player_initialize(struct ssx3_music_player *p,struct ssx3_high_stream_table *table,
  struct ssx3_audio_channel_actor *actor,int8_t factor)
@@ -822,14 +825,15 @@ static void sort_banks(struct ssx3_native_sound_sequence_owner *o)
    }
   }
 }
-int ssx3_native_sound_sequence_player_close(struct ssx3_native_sound_sequence_owner *o,
- struct ssx3_native_sequence_player **slot,struct ssx3_native_file_result *file,int *native_error)
+int ssx3_native_sound_sequence_player_close_continue(struct ssx3_native_sound_sequence_owner *o,
+ struct ssx3_native_sequence_player **slot,struct ssx3_native_file_result *file,struct ssx3_sound_cancel_outcome *out)
 {
- if(!o||!slot||!*slot||!file||!native_error||!o->actor){if(native_error)*native_error=EINVAL;return 0;}
- *native_error=0;
- if(!ssx3_process_callbacks_is_actor(ssx3_native_game_scheduler_callbacks(o->scheduler))){*native_error=EPERM;return 0;}
- int error=ssx3_native_audio_actor_lock(o->actor);if(error){*native_error=error;return 0;}
- struct ssx3_native_sequence_player *owner=*slot;
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};
+ if(!o||!slot||!*slot||!file||!o->actor)return EINVAL;
+ if(!ssx3_process_callbacks_is_actor(ssx3_native_game_scheduler_callbacks(o->scheduler)))return EPERM;
+ struct ssx3_native_sequence_player *owner=*slot;*out=owner->close_out;
+ int error=ssx3_native_audio_actor_lock(o->actor);if(error)return error;
+ int current_error=0;int *native_error=&current_error;
  int selection_acquired=0;
  if(owner->pause_borrowers){*native_error=EBUSY;goto done;}
  if(o->dispatching||o->selected_mask){*native_error=EBUSY;goto done;}
@@ -842,9 +846,12 @@ int ssx3_native_sound_sequence_player_close(struct ssx3_native_sound_sequence_ow
  }
  if(owner->stream.table){
   int32_t id=owner->stream.published_slot;
-  if(owner->stream.manual)error=ssx3_high_stream_remove_manual(o->high,o->manual,id);
-  else error=ssx3_high_stream_remove_direct(o->high,id,file);
-  if(error){*native_error=error;goto done;}
+  if(owner->stream.manual){error=ssx3_high_stream_remove_manual(o->high,o->manual,id);if(error){*native_error=error;goto done;}}
+  else {struct ssx3_sound_cancel_outcome child={0};error=ssx3_high_stream_remove_direct_continue(o->high,id,file,&child);
+   if(child.operation_error&&!owner->close_out.operation_error)owner->close_out.operation_error=child.operation_error;
+   if(child.cleanup_error&&!owner->close_out.cleanup_error)owner->close_out.cleanup_error=child.cleanup_error;
+   if(!child.completed){*native_error=error?error:EBUSY;goto done;}
+  }
  }
  if(owner->pending_event){struct ssx3_native_sound_event *event=owner->pending_event;
   owner->pending_event=NULL;owner->pending_command=NULL;--event->native_leases;free_unqueued(event);}
@@ -873,13 +880,27 @@ int ssx3_native_sound_sequence_player_close(struct ssx3_native_sound_sequence_ow
   else owner->bank_index=BANKS;
  }
  if(!ssx3_native_sound_sequence_player_count(o,UINT32_C(0x0f000000))){
-  error=remove_callbacks(o);if(error){*native_error=error;goto done;}
+  struct ssx3_sound_cancel_outcome child={0};error=remove_callbacks_continue(o,&child);
+  if(child.cleanup_error&&!owner->close_out.cleanup_error)owner->close_out.cleanup_error=child.cleanup_error;
+  if(!child.completed){*native_error=error?error:EBUSY;goto done;}
  }
  if(owner->owner_slot&&*owner->owner_slot==owner)*owner->owner_slot=NULL;
+ *out=owner->close_out;out->completed=1;
  free(owner->history);free(owner->tracks);free(owner->path);free(owner);*slot=NULL;
 done: {if(selection_acquired){o->selected=NULL;o->selected_mask=0;}
- int release=ssx3_native_audio_actor_unlock(o->actor);if(!*native_error)*native_error=release;}
- return *native_error==0;
+ if(!out->completed)*out=owner->close_out;
+ int release=ssx3_native_audio_actor_unlock(o->actor);
+ if(release&&!out->cleanup_error)out->cleanup_error=release;
+ if(!out->completed&&out->cleanup_error&&!owner->close_out.cleanup_error)owner->close_out.cleanup_error=out->cleanup_error;
+ if(!*native_error)*native_error=release;}
+ return out->completed?out->cleanup_error:current_error?current_error:EBUSY;
+}
+int ssx3_native_sound_sequence_player_close(struct ssx3_native_sound_sequence_owner *o,
+ struct ssx3_native_sequence_player **slot,struct ssx3_native_file_result *file,int *native_error)
+{
+ if(!native_error)return 0;*native_error=0;struct ssx3_sound_cancel_outcome out={0};
+ int e=ssx3_native_sound_sequence_player_close_continue(o,slot,file,&out);
+ *native_error=out.operation_error?out.operation_error:e;return *native_error==0;
 }
 /*18B9E0/189AC0/102DD0 select the first bit of the first matching bank,
  * even when that bit is vacant.189980's removal search is intentionally
@@ -935,19 +956,26 @@ int ssx3_native_sound_sequence_primary_stream(struct ssx3_native_sound_sequence_
  if(!error&&*low<0)error=ENODATA;
  int unlock=ssx3_native_audio_actor_unlock(o->actor);return error?error:unlock;
 }
-int ssx3_native_sound_sequence_fade_primary(struct ssx3_native_sound_sequence_owner *o,
- uint32_t mask,float seconds,int *error)
+int ssx3_native_sound_sequence_fade_primary_continue(struct ssx3_native_sound_sequence_owner *o,uint32_t mask,float seconds,
+ struct ssx3_sound_cancel_outcome *out)
 {
- if(!o||!o->actor||!o->streams||!o->high||!error){if(error)*error=EINVAL;return 0;}
- *error=ssx3_native_audio_actor_lock(o->actor);if(*error)return 0;
- int32_t low=-1;*error=addressed_low_stream(o,mask,&low);
- if(!*error&&low>=0){
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};
+ if(!o||!o->actor||!o->streams||!o->high)return EINVAL;
+ int e=ssx3_native_audio_actor_lock(o->actor);if(e)return e;
+ int32_t low=-1;e=addressed_low_stream(o,mask,&low);
+ if(!e&&low>=0){
   uint32_t bits=ssx3_native_pc24_integer_low_word(ssx3_native_pc24_mul_pair_extended(seconds,1000.0f));
   int32_t milliseconds;memcpy(&milliseconds,&bits,sizeof milliseconds);
-  struct ssx3_audio_stream_mutation_result ramp=ssx3_audio_stream_ramp_volume(o->streams,low,milliseconds,0);
-  *error=ramp.native_error;
- }
- int unlock=ssx3_native_audio_actor_unlock(o->actor);if(!*error)*error=unlock;return *error==0;
+  struct ssx3_audio_stream_mutation_result child=ssx3_audio_stream_ramp_volume(o->streams,low,milliseconds,0);
+  e=child.native_error;out->completed=child.completed;
+ }else if(!e)out->completed=1;
+ out->operation_error=e;
+ int unlock=ssx3_native_audio_actor_unlock(o->actor);out->cleanup_error=unlock;return e?e:unlock;
+}
+int ssx3_native_sound_sequence_fade_primary(struct ssx3_native_sound_sequence_owner *o,uint32_t mask,float seconds,int *error)
+{
+ if(!error)return 0;*error=0;struct ssx3_sound_cancel_outcome out={0};
+ int e=ssx3_native_sound_sequence_fade_primary_continue(o,mask,seconds,&out);*error=out.operation_error?out.operation_error:e;return *error==0;
 }
 int ssx3_native_sound_sequence_primary_elapsed(struct ssx3_native_sound_sequence_owner *o,int32_t *elapsed)
 {
@@ -1147,6 +1175,15 @@ out:
   if(unlock&&o->pause_mask.active&&o->pause_mask.caller==caller&&!o->pause_mask.error)o->pause_mask.error=unlock;}
  return *error==0;
 }
+int ssx3_native_sound_sequence_pause_mask_attempt_continue(struct ssx3_native_sound_sequence_owner *o,const void *caller,
+ uint32_t mask,uint8_t pause,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};int completed=0,native=0;
+ int ok=ssx3_native_sound_sequence_pause_mask_attempt(o,caller,mask,pause,&completed,&native);out->completed=(unsigned)completed;
+ if(completed)out->operation_error=ok?0:native?native:EIO;
+ else if(o&&o->pause_mask.active&&o->pause_mask.caller==caller&&!o->pause_mask.cancel)out->operation_error=o->pause_mask.error;
+ return ok?completed?0:EBUSY:native?native:EIO;
+}
 int ssx3_native_sound_sequence_pause_mask_pending(struct ssx3_native_sound_sequence_owner *o,const void *caller,int *pending)
 {
  if(!o||!caller||!pending||!o->actor)return EINVAL;*pending=0;
@@ -1154,16 +1191,24 @@ int ssx3_native_sound_sequence_pause_mask_pending(struct ssx3_native_sound_seque
  *pending=o->pause_mask.active&&o->pause_mask.caller==caller&&!o->pause_mask.cancel&&!o->pause_mask.error;
  int unlock=ssx3_native_audio_actor_unlock(o->actor);return unlock;
 }
-int ssx3_native_sound_sequence_pause_mask_cancel(struct ssx3_native_sound_sequence_owner *o,const void *caller,int *completed,int *error)
+int ssx3_native_sound_sequence_pause_mask_cancel_continue(struct ssx3_native_sound_sequence_owner *o,const void *caller,
+ struct ssx3_sound_cancel_outcome *out)
 {
- if(!o||!caller||!o->actor||!o->high||!completed||!error){if(error)*error=EINVAL;return 0;}
- *error=0;*completed=0;
- if(!ssx3_process_callbacks_is_actor(ssx3_native_game_scheduler_callbacks(o->scheduler))){*error=EPERM;return 0;}
- *error=ssx3_native_audio_actor_lock(o->actor);if(*error)return 0;
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};
+ if(!o||!caller||!o->actor||!o->high)return EINVAL;
+ if(!ssx3_process_callbacks_is_actor(ssx3_native_game_scheduler_callbacks(o->scheduler)))return EPERM;
+ if(o->pause_mask.active&&o->pause_mask.caller==caller){
+  if(o->pause_mask.cancel)*out=o->pause_mask.cancel_out;else out->operation_error=o->pause_mask.error;
+ }
+ int error=ssx3_native_audio_actor_lock(o->actor);if(error)return error;
  int selected=0;
- if(!o->pause_mask.active||o->pause_mask.caller!=caller){*completed=1;goto out;}
- if(o->selected_mask){*error=o->pause_mask.error?o->pause_mask.error:EBUSY;goto out;}
- if(!o->pause_mask.cancel){o->pause_mask.cancel=1;o->pause_mask.cursor=o->pause_mask.count;}
+ if(!o->pause_mask.active||o->pause_mask.caller!=caller){out->completed=1;goto done;}
+ if(o->pause_mask.cancel)*out=o->pause_mask.cancel_out;else out->operation_error=o->pause_mask.error;
+ if(o->selected_mask){error=EBUSY;goto done;}
+ if(!o->pause_mask.cancel){
+  o->pause_mask.cancel=1;o->pause_mask.cancel_out.operation_error=o->pause_mask.error;o->pause_mask.error=0;
+  o->pause_mask.cursor=o->pause_mask.count;
+ }
  o->selected_mask=UINT32_MAX;selected=1;
  while(o->pause_mask.cursor){unsigned n=o->pause_mask.cursor-1;
   if(!o->pause_mask.targets[n].started){--o->pause_mask.cursor;continue;}
@@ -1171,41 +1216,59 @@ int ssx3_native_sound_sequence_pause_mask_cancel(struct ssx3_native_sound_sequen
   o->selected=&o->banks[player->bank_index];o->selected_mask=o->selected->mask;
   uint32_t saved=player->stream.saved_factor;
   if(!o->pause_mask.targets[n].paused)player->stream.saved_factor=o->pause_mask.targets[n].pitch;
-  int done=0,e=ssx3_high_stream_pause_attempt(&player->stream,o->actor,o->pause_mask.targets[n].paused,&done);
-  if(done){player->player.paused=o->pause_mask.targets[n].paused;player->stream.saved_factor=o->pause_mask.targets[n].saved_factor;
-   player->stream.event.layer.pitch_scale=o->pause_mask.targets[n].pitch;o->pause_mask.targets[n].started=0;--o->pause_mask.cursor;}
-  else player->stream.saved_factor=saved;
-  if(e||!done){if(e&&(done||(e!=EBUSY&&e!=EAGAIN))&&!o->pause_mask.error)o->pause_mask.error=e;
-   *error=o->pause_mask.error?o->pause_mask.error:e?e:EBUSY;break;}
+  int completed=0;error=ssx3_high_stream_pause_attempt(&player->stream,o->actor,o->pause_mask.targets[n].paused,&completed);
+  if(completed){
+   player->player.paused=o->pause_mask.targets[n].paused;player->stream.saved_factor=o->pause_mask.targets[n].saved_factor;
+   player->stream.event.layer.pitch_scale=o->pause_mask.targets[n].pitch;o->pause_mask.targets[n].started=0;--o->pause_mask.cursor;
+   if(error&&!o->pause_mask.cancel_out.cleanup_error)o->pause_mask.cancel_out.cleanup_error=error;
+  }else{player->stream.saved_factor=saved;break;}
  }
- if(!o->pause_mask.cursor){if(o->pause_mask.mask==UINT32_MAX)o->all_paused=o->pause_mask.all_paused;
-  int first=pause_mask_release(o);*completed=1;if(first)*error=first;}
-out:
+ *out=o->pause_mask.cancel_out;
+ if(!o->pause_mask.cursor){
+  if(o->pause_mask.mask==UINT32_MAX)o->all_paused=o->pause_mask.all_paused;
+  (void)pause_mask_release(o);out->completed=1;
+ }
+done:
  if(selected){o->selected=NULL;o->selected_mask=0;}
- {int unlock=ssx3_native_audio_actor_unlock(o->actor);if(!*error)*error=unlock;
-  if(unlock&&o->pause_mask.active&&o->pause_mask.caller==caller&&!o->pause_mask.error)o->pause_mask.error=unlock;}
- return *error==0;
+ {int unlock=ssx3_native_audio_actor_unlock(o->actor);
+  if(unlock&&!out->cleanup_error)out->cleanup_error=unlock;
+  if(unlock&&!out->completed&&o->pause_mask.active&&o->pause_mask.caller==caller&&o->pause_mask.cancel&&!o->pause_mask.cancel_out.cleanup_error)o->pause_mask.cancel_out.cleanup_error=unlock;
+  if(!error)error=unlock;
+ }
+ return out->completed?out->cleanup_error:error?error:EBUSY;
 }
-int ssx3_native_sound_sequence_remove_mask(struct ssx3_native_sound_sequence_owner *o,uint32_t mask,
- struct ssx3_native_sequence_player **retained,struct ssx3_native_file_result *file,int *completed,int *error)
+int ssx3_native_sound_sequence_pause_mask_cancel(struct ssx3_native_sound_sequence_owner *o,const void *caller,int *completed,int *error)
 {
- if(!o||!retained||!file||!completed||!error||!o->actor){if(error)*error=EINVAL;return 0;}
- *error=0;*completed=0;
- if(!ssx3_process_callbacks_is_actor(ssx3_native_game_scheduler_callbacks(o->scheduler))){*error=EPERM;return 0;}
- int e=ssx3_native_audio_actor_lock(o->actor);if(e){*error=e;return 0;}
+ if(!completed||!error){if(error)*error=EINVAL;return 0;}*completed=0;*error=0;
+ struct ssx3_sound_cancel_outcome out={0};int e=ssx3_native_sound_sequence_pause_mask_cancel_continue(o,caller,&out);
+ *completed=(int)out.completed;*error=out.operation_error?out.operation_error:e;return *error==0;
+}
+int ssx3_native_sound_sequence_remove_mask_continue(struct ssx3_native_sound_sequence_owner *o,uint32_t mask,
+ struct ssx3_native_sequence_player **retained,struct ssx3_native_file_result *file,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};
+ if(!o||!retained||!file||!o->actor)return EINVAL;
+ if(!ssx3_process_callbacks_is_actor(ssx3_native_game_scheduler_callbacks(o->scheduler)))return EPERM;
+ int e=ssx3_native_audio_actor_lock(o->actor);if(e)return e;
  if(!*retained){
   for(unsigned i=0;i<BANKS&&!*retained;i++){
    struct sound_bank *bank=&o->banks[i];uint32_t selected=bank->mask&mask;
    if(!bank->backing||!(selected&UINT32_C(0xf0000000))||!(selected&UINT32_C(0x0f000000)))continue;
-   for(unsigned j=0;j<24;j++)if((mask&(UINT32_C(1)<<j))&&bank->players[j]){
-    *retained=(struct ssx3_native_sequence_player *)bank->players[j];break;
-   }
+   for(unsigned j=0;j<24;j++)if((mask&(UINT32_C(1)<<j))&&bank->players[j]){*retained=(struct ssx3_native_sequence_player *)bank->players[j];break;}
   }
  }
- if(*retained)(void)ssx3_native_sound_sequence_player_close(o,retained,file,error);
- if(!*retained)*completed=1;
- e=ssx3_native_audio_actor_unlock(o->actor);if(!*error)*error=e;
- return *error==0;
+ if(*retained)e=ssx3_native_sound_sequence_player_close_continue(o,retained,file,out);else out->completed=1;
+ int unlock=ssx3_native_audio_actor_unlock(o->actor);
+ if(unlock&&!out->cleanup_error)out->cleanup_error=unlock;
+ if(!out->completed&&*retained&&out->cleanup_error&&!(*retained)->close_out.cleanup_error)(*retained)->close_out.cleanup_error=out->cleanup_error;
+ return out->completed?out->cleanup_error:e?e:unlock?unlock:EBUSY;
+}
+int ssx3_native_sound_sequence_remove_mask(struct ssx3_native_sound_sequence_owner *o,uint32_t mask,
+ struct ssx3_native_sequence_player **retained,struct ssx3_native_file_result *file,int *completed,int *error)
+{
+ if(!completed||!error){if(error)*error=EINVAL;return 0;}*completed=0;*error=0;
+ struct ssx3_sound_cancel_outcome out={0};int e=ssx3_native_sound_sequence_remove_mask_continue(o,mask,retained,file,&out);
+ *completed=(int)out.completed;*error=out.operation_error?out.operation_error:e;return *error==0;
 }
 int ssx3_native_sound_sequence_launch_file(struct ssx3_native_sound_sequence_owner *o,
  struct ssx3_native_sequence_player *owner,int32_t sample,int32_t *game_result,int *native_error)

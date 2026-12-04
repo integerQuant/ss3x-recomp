@@ -12,6 +12,7 @@ int ssx3_player_manager_state3_prefix(struct ssx3_player_manager *m,int *complet
 {
  if(!m||!completed||!m->constructed||!m->gameplay||!m->gameplay->process)return EINVAL;*completed=0;
  if(m->populated_init.stage||m->mission_construct.stage)return EBUSY;
+ if(ssx3_player_manager_cancellation_busy(m))return EBUSY;
  if(m->frame.active){if(!m->frame.prefix_done||m->frame.stage!=3)return EBUSY;*completed=1;return 0;}
  struct ssx3_native_gameplay_state *g=m->gameplay;
  if(!g->state_service.current_present||g->state_service.current!=3||g->state_service.entry_incomplete||
@@ -29,11 +30,18 @@ int ssx3_player_manager_state3_prefix(struct ssx3_player_manager *m,int *complet
  }
  return 0;
 }
+int ssx3_player_manager_state3_prefix_abort_continue(struct ssx3_player_manager *m,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!m)return EINVAL;
+ struct ssx3_runtime_cancel *c=&m->cancellations.prefix;
+ ssx3_runtime_cancel_begin(c,m->state3_prefix_error);
+ if(m->proximity_failure||m->proximity_rank_launch||m->proximity_queue_evict||m->cancellations.proximity.active){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_player_manager_proximity_abort_continue(m,&child);
+  ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);}
+ m->state3_prefix_stage=0;m->state3_prefix_error=0;
+ return ssx3_runtime_cancel_complete(c,out);
+}
 int ssx3_player_manager_state3_prefix_abort(struct ssx3_player_manager *m)
 {
- if(!m||!m->state3_prefix_stage)return EINVAL;
- int error=m->state3_prefix_error;
- if(m->proximity_failure||m->proximity_rank_launch){int done=0;int e=ssx3_player_manager_proximity_abort(m,&done);
-  if(!done)return e?e:EBUSY;if(e&&!error)error=e;}
- m->state3_prefix_stage=0;m->state3_prefix_error=0;return error;
+ if(!m||!m->state3_prefix_stage)return EINVAL;struct ssx3_sound_cancel_outcome out={0};
+ int e=ssx3_player_manager_state3_prefix_abort_continue(m,&out);return out.operation_error?out.operation_error:e;
 }

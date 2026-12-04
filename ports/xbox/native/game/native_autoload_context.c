@@ -1,4 +1,6 @@
 #include "native_autoload_context.h"
+#include "native_sound_cancel_outcome.h"
+#include "native_replay_file.h"
 #include "native_save_context_base.h"
 #include "native_gameplay_owner.h"
 #include "native_process_callbacks.h"
@@ -763,64 +765,88 @@ static int refresh_progress_message(struct ssx3_save_context_base *base,int *err
 }
 int ssx3_save_context_ensure_manager(struct ssx3_save_context_base *,int *);
 /* 78390. The derived owner supplies the actual +64/+80/+94/+98 virtuals. */
-int ssx3_save_context_base_update(struct ssx3_save_context_base *base,struct ssx3_native_ui_input *input,int *error)
+int ssx3_save_context_base_resume_update(struct ssx3_save_context_base *base,int *error)
 {
  if(!error)return 0;*error=0;
- if(!base||!input||!base->screen||!base->derived_ops){*error=EINVAL;return 0;}
- if(!base->process->process_context){*error=EINVAL;return 0;}
- struct ssx3_native_gameplay_state *game=base->process->process_context->gameplay;
- if(game&&(base->game!=game||base->fe.base.engine!=game->ui)){*error=ENOTSUP;return 0;}
- if(!base->popup&&!base->nested_input_active){
-  if(game){int requested=0;int e=ssx3_gameplay_controller_request(game,1,&requested);if(e){*error=e;return 0;}}
-  if((!game||!game->state_service.state_block_214)&&!ssx3_native_ui_input_fe_update(input,&base->fe.base)){
-   *error=base->fe.base.engine->native_error?base->fe.base.engine->native_error:EIO;return 0;}
+ if(!base||!base->process||!base->screen||!base->derived_ops||!base->ui_update_stage||base->ui_update_stage>8){*error=EINVAL;return 0;}
+ if(base->ui_update_stage==1){
+  if(!ssx3_save_context_ensure_manager(base,error)||!ssx3_autoload_context_begin_updates(base,error))return 0;
+  base->ui_update_stage=2;
  }
- if(!ssx3_save_context_ensure_manager(base,error))return 0;
- if(!ssx3_autoload_context_begin_updates(base,error))return 0;
- struct ssx3_native_save_manager *m=base->manager;
- if(base->dialog_phase==6&&!base->flag_46e&&!m->device){*error=ENODEV;return 0;}
- int busy=m->creation_active||m->deletion_pending||ssx3_native_save_device_busy(m->device);
- if(base->dialog_phase!=6||(base->flag_46e?m->event!=1:busy)){
-  int e=ssx3_native_save_manager_update(m);if(e){*error=e;return 0;}}
- if(base->dialog_phase!=1)base->dialog_result=-1;
- switch(base->dialog_phase){
- case 0:if(!show_checking_page(base,error))return 0;break;
- case 1:if(!ssx3_autoload_context_refresh_device(base,error))return 0;break;
- case 2:base->dialog_phase=1;break;
- case 3:case 4:case 5:break;
- case 6:
-  busy=m->creation_active||m->deletion_pending||ssx3_native_save_device_busy(m->device);
-  if(base->flag_46e?m->event==1:!busy){
-   if(!base->derived_ops->return_80){*error=ENOTSUP;return 0;}
-   if(!base->derived_ops->return_80(base,error))return 0;}
-  break;
- default:break;
+ struct ssx3_native_save_manager *m=base->manager;if(!m){*error=ENODATA;return 0;}
+ if(base->ui_update_stage==2){
+  if(base->dialog_phase==6&&!base->flag_46e&&!m->device){*error=ENODEV;return 0;}
+  int busy=m->creation_active||m->deletion_pending||ssx3_native_save_device_busy(m->device);
+  if(base->dialog_phase!=6||(base->flag_46e?m->event!=1:busy)){
+   int e=ssx3_native_save_manager_update(m);if(e){*error=e;return 0;}}
+  if(base->dialog_phase!=1)base->dialog_result=-1;base->ui_update_stage=3;
  }
- if(!base->popup_refresh&&!base->flag_49c&&!base->flag_49b){
-  unsigned event=m->event;
-  if(event==0x28||event==0x0b||(event>=0x0f&&event<=0x12)||event==0x1f||
-     (event>=0x20&&event<=0x22)||event==0x2c||event==0x19||event==0x1a)
-   if(!ssx3_save_context_progress_popup(base,error))return 0;
+ if(base->ui_update_stage==3){
+  switch(base->dialog_phase){
+  case 0:if(!show_checking_page(base,error))return 0;break;
+  case 1:if(!ssx3_autoload_context_refresh_device(base,error))return 0;break;
+  case 2:base->dialog_phase=1;break;
+  case 3:case 4:case 5:break;
+  case 6:{
+   int busy=m->creation_active||m->deletion_pending||ssx3_native_save_device_busy(m->device);
+   if(base->flag_46e?m->event==1:!busy){
+    if(!base->derived_ops->return_80){*error=ENOTSUP;return 0;}
+    if(!base->derived_ops->return_80(base,error))return 0;}
+   break;}
+  default:break;
+  }
+  base->ui_update_stage=4;
  }
- if(base->popup_refresh&&!refresh_progress_message(base,error))return 0;
- if(!base->derived_ops->status_64){*error=ENOTSUP;return 0;}
- if(!base->derived_ops->status_64(base,error))return 0;
+ if(base->ui_update_stage==4){
+  if(!base->popup_refresh&&!base->flag_49c&&!base->flag_49b){
+   unsigned event=m->event;
+   if(event==0x28||event==0x0b||(event>=0x0f&&event<=0x12)||event==0x1f||
+      (event>=0x20&&event<=0x22)||event==0x2c||event==0x19||event==0x1a)
+    if(!ssx3_save_context_progress_popup(base,error))return 0;
+  }
+  base->ui_update_stage=5;
+ }
+ if(base->ui_update_stage==5){if(base->popup_refresh&&!refresh_progress_message(base,error))return 0;base->ui_update_stage=6;}
+ if(base->ui_update_stage==6){
+  if(!base->derived_ops->status_64){*error=ENOTSUP;return 0;}
+  if(!base->derived_ops->status_64(base,error))return 0;base->ui_update_stage=7;
+ }
  if(!base->popup){
-  if(!m->device){*error=ENODEV;return 0;}
+  if(!m->device||m->applied_device>=9){*error=ENODEV;return 0;}
   unsigned index=base->selected_index;struct ssx3_ui_object *object=ssx3_ui_graph_find(&base->screen->graph,ssx3_ui_name_id("onmenu"));
   if(object){if(!object->definition||object->definition->node_kind!=3){*error=EINVAL;return 0;}index=((struct ssx3_ui_menu *)object)->selected_index;}
   if(index>=6){*error=EINVAL;return 0;}
   unsigned status=m->device_status[m->applied_device];int mounted=status!=1;
   int present=m->entries[index].name[0]!=0;
-  if(base->derived_ops->visual_94&&!base->derived_ops->visual_94(base,(uint8_t)!(present&&mounted),error))return 0;
+  if(base->ui_update_stage==7){
+   if(base->derived_ops->visual_94&&!base->derived_ops->visual_94(base,(uint8_t)!(present&&mounted),error))return 0;
+   base->ui_update_stage=8;
+  }
   int unavailable=!(present&&mounted&&!base->flag_498&&!base->flag_499);
   int no_space=!m->entry_count&&m->free_blocks[m->applied_device]<ssx3_native_save_required_blocks((int32_t)m->payload_size)&&
    status!=1&&status!=4&&status!=7;
   int disable=no_space||!mounted||base->flag_498||base->flag_499;
   if(base->derived_ops->visual_98&&!base->derived_ops->visual_98(base,(uint8_t)unavailable,(uint8_t)disable,error))return 0;
  }
- if(base->dialog_phase!=1)base->dialog_result=-1;
- return 1;
+ if(base->dialog_phase!=1)base->dialog_result=-1;base->ui_update_stage=0;return 1;
+}
+int ssx3_save_context_base_update(struct ssx3_save_context_base *base,struct ssx3_native_ui_input *input,int *error)
+{
+ if(!error)return 0;*error=0;
+ if(!base||!input||!base->process||!base->screen||!base->derived_ops){*error=EINVAL;return 0;}
+ if(!base->process->process_context){*error=EINVAL;return 0;}
+ struct ssx3_native_gameplay_state *game=base->process->process_context->gameplay;
+ if(game&&(base->game!=game||base->fe.base.engine!=game->ui)){*error=ENOTSUP;return 0;}
+ if(!base->ui_update_stage){
+  if(!base->popup&&!base->nested_input_active){
+   if(game){int requested=0;int e=ssx3_gameplay_controller_request(game,1,&requested);if(e){*error=e;return 0;}}
+   if((!game||!game->state_service.state_block_214)&&!ssx3_native_ui_input_fe_update(input,&base->fe.base)){
+    *error=base->fe.base.engine->native_error?base->fe.base.engine->native_error:EIO;return 0;}
+  }
+  base->ui_update_stage=1;
+ }
+ if(base->fe.base.input_pending)return 1;
+ return ssx3_save_context_base_resume_update(base,error);
 }
 /* 8C6E0 runs the inherited body before its own animation retirement. */
 int ssx3_autoload_context_update(struct ssx3_autoload_context *context,struct ssx3_native_ui_input *input,int *error)
@@ -1120,7 +1146,7 @@ int ssx3_save_context_ensure_manager(struct ssx3_save_context_base *base,int *er
  if(base->manager)return 1;
  struct ssx3_native_first_state_process *process=base->process;
  if(process->save_context&&process->save_context!=base){*error=EBUSY;return 0;}
- process->save_context=base;base->close_phase=0;
+ process->save_context=base;base->close_phase=0;base->close_retirement=(struct ssx3_native_save_retirement){0};
  if(process->save_manager){int e=ssx3_native_save_manager_rebind(process->save_manager,base);if(e){*error=e;return 0;}return 1;}
  struct ssx3_native_save_manager *manager=calloc(1,sizeof *manager);if(!manager){*error=ENOMEM;return 0;}
  int e=ssx3_native_save_manager_construct(manager,process,NULL,base);
@@ -1133,23 +1159,34 @@ int ssx3_autoload_context_admit_manager(struct ssx3_autoload_context *context,in
  if(!context->derived_constructed){context->base.flag_49b=1;context->base.popup_code=26;
   context->base.fe.base.identity=1;context->derived_constructed=1;}return 1;
 }
+static void process_save_child(struct ssx3_native_first_state_process *process,const struct ssx3_native_save_retirement *child)
+{
+ if(child->operation_error&&!process->save_close_operation_error)process->save_close_operation_error=child->operation_error;
+ if(child->cleanup_error&&!process->save_close_cleanup_error)process->save_close_cleanup_error=child->cleanup_error;
+ if(!process->save_close_error)process->save_close_error=child->operation_error?child->operation_error:child->cleanup_error;
+}
+int ssx3_autoload_process_close_continue(struct ssx3_native_first_state_process *process,struct ssx3_native_save_retirement *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_native_save_retirement){0};if(!process)return EINVAL;
+ if(process->save_manager&&process->save_manager->context)return EBUSY;
+ process->save_close_active=1;
+ if(process->save_device){struct ssx3_native_save_retirement child={0};int e=ssx3_native_save_device_close_continue(&process->save_device,&child);
+  process_save_child(process,&child);
+  if(child.completed&&process->save_manager)process->save_manager->device=NULL;
+  if(!child.completed){out->operation_error=process->save_close_operation_error;out->cleanup_error=process->save_close_cleanup_error;return e?e:EBUSY;}
+ }
+ if(process->save_manager){struct ssx3_native_save_retirement child={0};int e=ssx3_native_save_manager_close_continue(process->save_manager,&child);
+  process_save_child(process,&child);
+  if(!child.completed){out->operation_error=process->save_close_operation_error;out->cleanup_error=process->save_close_cleanup_error;return e?e:EBUSY;}
+  free(process->save_manager);process->save_manager=NULL;
+ }
+ out->completed=1;out->operation_error=process->save_close_operation_error;out->cleanup_error=process->save_close_cleanup_error;
+ process->save_close_active=0;process->save_close_operation_error=process->save_close_cleanup_error=0;return out->cleanup_error;
+}
 int ssx3_autoload_process_close(struct ssx3_native_first_state_process *process,int *error)
 {
- if(!error)return 0;*error=0;if(!process){*error=EINVAL;return 0;}
- if(process->save_manager&&process->save_manager->context){*error=EBUSY;return 0;}
- if(process->save_device){int e=ssx3_native_save_device_close(&process->save_device);
-  if(!process->save_device&&process->save_manager)process->save_manager->device=NULL;
-  if(e){if(process->save_device){*error=e;return 0;}
-   if(!process->save_close_error)process->save_close_error=e;}}
- if(process->save_manager){
-  int e=ssx3_native_save_manager_close(process->save_manager);
-  if(e&&process->save_manager->process){*error=e;return 0;}
-  free(process->save_manager);process->save_manager=NULL;
-  if(e&&!process->save_close_error)process->save_close_error=e;
- }
- /* The owning title retains this diagnostic. Consumed owners must not
-  * block screen retirement or the remaining process teardown. */
- return 1;
+ if(!error)return 0;*error=0;struct ssx3_native_save_retirement out={0};int e=ssx3_autoload_process_close_continue(process,&out);
+ if(!out.completed){*error=e?e:EBUSY;return 0;}return 1;
 }
 int ssx3_autoload_context_attach_manager(struct ssx3_save_context_base *context,
  struct ssx3_native_save_manager *manager,int *error)
@@ -1175,6 +1212,7 @@ int ssx3_autoload_context_begin_read(struct ssx3_save_context_base *context,unsi
  /* 771D0 commits these before selecting the actual record reader. */
  context->flag_46e=1;context->preserve_replay=0;
  context->io_kind=kind;context->io_profile=profile;context->io_write=0;
+ context->io_retirement=(struct ssx3_native_save_retirement){0};context->io_cancel_stage=0;
  context->io_retired=context->io_cancelled=context->restore_started=0;
  /* 54B40 can replace real replay storage. Admit the signing capability
   * before that owner is touched, while leaving the original flag prefix and
@@ -1207,8 +1245,6 @@ int ssx3_autoload_context_begin_write(struct ssx3_save_context_base *context,uns
  if(!error)return 0;*error=0;
  if(!context||!context->manager||!name||kind>2||(kind==1&&profile>=3)){*error=EINVAL;return 0;}
  if(context->io_active){*error=EBUSY;return 0;}
- /* The replay tail has a real separate producer and cannot be synthesized. */
- if(kind==SSX3_SAVE_MANAGER_REPLAY){*error=ENOTSUP;return 0;}
  if(context->prepared_write&&(context->prepared_write_kind!=kind||context->prepared_write_profile!=profile)){
   *error=EBUSY;return 0;}
  /* Admit signing before Source snapshot capture or payload allocation. */
@@ -1218,15 +1254,22 @@ int ssx3_autoload_context_begin_write(struct ssx3_save_context_base *context,uns
  }
  if(!context->prepared_write){
   const void *bytes=NULL;size_t size=0;
-  size_t expected=kind==SSX3_SAVE_MANAGER_PROFILE?SSX3_GAME_SAVE_PROFILE_BYTES:SSX3_GAME_SAVE_SETTINGS_BYTES;
-  void *copy=malloc(expected);if(!copy){*error=ENOMEM;return 0;}
-  struct ssx3_game_services_owner *services=context->process->services;
-  int okay=kind==SSX3_SAVE_MANAGER_PROFILE?
-   ssx3_game_services_encode_profile(services,profile,&bytes,&size,error):
-   ssx3_game_services_encode_settings(services,&bytes,&size,error);
-  if(!okay){free(copy);return 0;}
-  if(!bytes||size!=expected){free(copy);*error=EILSEQ;return 0;}
-  memcpy(copy,bytes,size);context->prepared_write=copy;context->prepared_write_size=size;
+  size_t expected=kind==SSX3_SAVE_MANAGER_REPLAY?0x80000u:kind==SSX3_SAVE_MANAGER_PROFILE?SSX3_GAME_SAVE_PROFILE_BYTES:SSX3_GAME_SAVE_SETTINGS_BYTES;
+  void *copy=NULL;
+  if(kind==SSX3_SAVE_MANAGER_REPLAY){
+   if(!context->game||!context->game->replay){*error=ENODATA;return 0;}if(!context->replay_session){context->replay_retire_error=0;context->capture_retirement=(struct ssx3_native_save_retirement){0};}context->replay_session=1;
+   int e=ssx3_native_replay_file_encode(context->game->replay,context->game,&copy,&size);if(e){*error=e;return 0;}bytes=copy;
+  }else {
+   copy=malloc(expected);if(!copy){*error=ENOMEM;return 0;}
+   struct ssx3_game_services_owner *services=context->process->services;
+   int okay=kind==SSX3_SAVE_MANAGER_PROFILE?
+    ssx3_game_services_encode_profile(services,profile,&bytes,&size,error):
+    ssx3_game_services_encode_settings(services,&bytes,&size,error);
+   if(!okay){free(copy);return 0;}
+   if(!bytes||size!=expected){free(copy);*error=EILSEQ;return 0;}memcpy(copy,bytes,size);
+  }
+  if(size!=expected){free(copy);*error=EILSEQ;return 0;}
+  context->prepared_write=copy;context->prepared_write_size=size;
   context->prepared_write_kind=kind;context->prepared_write_profile=profile;
  }
  int e=ssx3_native_save_manager_refresh_write_name(context->manager);
@@ -1235,7 +1278,8 @@ int ssx3_autoload_context_begin_write(struct ssx3_save_context_base *context,uns
   context->signature,(void *)context->prepared_write,context->prepared_write_size,NULL,NULL);
  if(e){*error=e;return 0;}
  context->io_kind=kind;context->io_profile=profile;context->io_write=1;
- context->io_active=1;context->io_retired=context->io_cancelled=context->restore_started=0;return 1;
+ context->io_active=1;context->io_retirement=(struct ssx3_native_save_retirement){0};context->io_cancel_stage=0;
+ context->io_retired=context->io_cancelled=context->restore_started=0;return 1;
 }
 int ssx3_autoload_context_poll_io(struct ssx3_save_context_base *context,int *done,
  struct ssx3_native_save_result *result,int *error)
@@ -1247,15 +1291,27 @@ int ssx3_autoload_context_poll_io(struct ssx3_save_context_base *context,int *do
  int e=ssx3_native_save_device_poll(context->manager->device,done,result);
  if(e){*error=e;return 0;}return 1;
 }
+static void context_io_child(struct ssx3_save_context_base *context,const struct ssx3_native_save_retirement *child)
+{
+ if(child->operation_error&&!context->io_retirement.operation_error)context->io_retirement.operation_error=child->operation_error;
+ if(child->cleanup_error&&!context->io_retirement.cleanup_error)context->io_retirement.cleanup_error=child->cleanup_error;
+}
+int ssx3_autoload_context_cancel_io_continue(struct ssx3_save_context_base *context,int *accepted,struct ssx3_native_save_retirement *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_native_save_retirement){0};
+ if(!context||!context->io_active||context->io_retired||!context->manager||!accepted)return EINVAL;*accepted=0;
+ struct ssx3_native_save_retirement child={0};int e=0;
+ if(!context->io_write&&context->io_kind==SSX3_SAVE_MANAGER_REPLAY)e=ssx3_autoload_state_stream_cancel_continue(&context->stream,accepted,&child);
+ else e=ssx3_native_save_device_cancel_continue(context->manager->device,accepted,&child);
+ context_io_child(context,&child);
+ if(*accepted)context->io_cancelled=1;
+ if(child.completed)context->io_cancel_stage=1;
+ *out=context->io_retirement;out->completed=child.completed;return out->completed?out->cleanup_error:e?e:EBUSY;
+}
 int ssx3_autoload_context_cancel_io(struct ssx3_save_context_base *context,int *accepted,int *error)
 {
- if(!error)return 0;*error=0;
- if(!context||!context->io_active||context->io_retired||!accepted){*error=EINVAL;return 0;}
- int okay;
- if(!context->io_write&&context->io_kind==SSX3_SAVE_MANAGER_REPLAY)
-  okay=ssx3_autoload_state_stream_cancel(&context->stream,accepted,error);
- else {int e=ssx3_native_save_device_cancel(context->manager->device,accepted);okay=!e;if(e)*error=e;}
- if(okay&&*accepted)context->io_cancelled=1;return okay;
+ if(!error)return 0;*error=0;struct ssx3_native_save_retirement out={0};
+ int e=ssx3_autoload_context_cancel_io_continue(context,accepted,&out);*error=e;return out.completed&&!e;
 }
 int ssx3_autoload_context_poll_write_stage(struct ssx3_save_context_base *context,int *ready,int *terminal,
  struct ssx3_native_save_result *result,int *error)
@@ -1274,30 +1330,37 @@ int ssx3_autoload_context_finish_write(struct ssx3_save_context_base *context,in
 }
 /* Fatal cleanup suppresses callbacks and joins actual admitted work. It must
  * not begin or resume a game restore merely to release its borrowed record. */
-int ssx3_autoload_context_abandon_io(struct ssx3_save_context_base *context,
- struct ssx3_native_save_result *result,int *error)
+int ssx3_autoload_context_abandon_io_continue(struct ssx3_save_context_base *context,
+ struct ssx3_native_save_result *result,struct ssx3_native_save_retirement *out)
 {
- if(!error)return 0;*error=0;
- if(!context||!context->io_active||!context->manager||!result){*error=EINVAL;return 0;}
+ if(!out)return EINVAL;*out=(struct ssx3_native_save_retirement){0};
+ if(!context||!context->io_active||!context->manager||!result)return EINVAL;
  if(!context->io_retired){
   if(!context->io_write&&context->io_kind==SSX3_SAVE_MANAGER_REPLAY){
-   if(context->stream.active==1){int accepted=0;
-    if(!ssx3_autoload_state_stream_cancel(&context->stream,&accepted,error))return 0;}
-   if(!ssx3_autoload_state_stream_retire(&context->stream,!context->preserve_replay,&context->io_result,error))return 0;
+   if(context->stream.active==1&&!context->io_cancel_stage){int accepted=0;struct ssx3_native_save_retirement child={0};
+    int e=ssx3_autoload_context_cancel_io_continue(context,&accepted,&child);if(!child.completed){*out=context->io_retirement;return e?e:EBUSY;}}
+   struct ssx3_native_save_retirement child={0};int e=ssx3_autoload_state_stream_retire_continue(&context->stream,!context->preserve_replay,&context->io_result,&child);
+   context_io_child(context,&child);if(!child.completed){*out=context->io_retirement;return e?e:EBUSY;}
   }else {
-   int accepted=0,e=ssx3_native_save_device_cancel(context->manager->device,&accepted);
-   if(e){*error=e;return 0;}
-   e=ssx3_native_save_device_retire(context->manager->device,&context->io_result);
-   if(e){*error=e;return 0;}
+   if(!context->io_cancel_stage){int accepted=0;struct ssx3_native_save_retirement child={0};
+    int e=ssx3_autoload_context_cancel_io_continue(context,&accepted,&child);if(!child.completed){*out=context->io_retirement;return e?e:EBUSY;}}
+   struct ssx3_native_save_retirement child={0};int e=ssx3_native_save_device_retire_continue(context->manager->device,&context->io_result,&child);
+   context_io_child(context,&child);if(!child.completed){*out=context->io_retirement;return e?e:EBUSY;}
   }
   context->io_retired=1;
  }
  *result=context->io_result;
- /* Restore owns no allocation: committed services/locale effects stay live. */
+ if(!context->io_retirement.operation_error)context->io_retirement.operation_error=result->native_error?result->native_error:result->progress_error;
  context->restore=(struct ssx3_autoload_restore){0};
  free(context->record);context->record=NULL;context->record_size=0;
  free(context->prepared_write);context->prepared_write=NULL;context->prepared_write_size=0;
- context->io_active=context->io_retired=context->restore_started=0;return 1;
+ context->io_active=context->io_retired=context->restore_started=context->io_cancel_stage=0;
+ *out=context->io_retirement;out->completed=1;context->io_retirement=(struct ssx3_native_save_retirement){0};return out->cleanup_error;
+}
+int ssx3_autoload_context_abandon_io(struct ssx3_save_context_base *context,struct ssx3_native_save_result *result,int *error)
+{
+ if(!error)return 0;*error=0;struct ssx3_native_save_retirement out={0};
+ int e=ssx3_autoload_context_abandon_io_continue(context,result,&out);*error=e;return out.completed&&!e;
 }
 int ssx3_autoload_context_retire_io(struct ssx3_save_context_base *context,
  struct ssx3_native_save_result *result,int *accepted,int *error)
@@ -1305,13 +1368,15 @@ int ssx3_autoload_context_retire_io(struct ssx3_save_context_base *context,
  if(!error||!accepted)return 0;*error=0;*accepted=0;
  if(!context||!context->io_active||!result){*error=EINVAL;return 0;}
  if(!context->io_retired){
-  if(!context->io_write&&context->io_kind==SSX3_SAVE_MANAGER_REPLAY){
-   if(!ssx3_autoload_state_stream_retire(&context->stream,
-      context->io_cancelled&&!context->preserve_replay,&context->io_result,error))return 0;
-  }else {int e=ssx3_native_save_device_retire(context->manager->device,&context->io_result);
-   if(e){*error=e;return 0;}}
+  struct ssx3_native_save_retirement child={0};int e=0;
+  if(!context->io_write&&context->io_kind==SSX3_SAVE_MANAGER_REPLAY)e=ssx3_autoload_state_stream_retire_continue(&context->stream,
+      context->io_cancelled&&!context->preserve_replay,&context->io_result,&child);
+  else e=ssx3_native_save_device_retire_continue(context->manager->device,&context->io_result,&child);
+  context_io_child(context,&child);
+  if(!child.completed){*error=e?e:EBUSY;return 0;}
   context->io_retired=1;
  }
+ if(context->io_retirement.cleanup_error){*error=context->io_retirement.cleanup_error;return 0;}
  *result=context->io_result;
  int valid=!result->native_error&&!result->progress_error&&!result->short_io&&
   !result->consumer_cancelled&&result->signature_checked&&result->signature_valid;
@@ -1338,55 +1403,73 @@ int ssx3_autoload_context_cancel(struct ssx3_save_context_base *context,int *err
  if(!context->manager)return 1;
  int e=ssx3_native_save_manager_cancel(context->manager);if(e){*error=e;return 0;}return 1;
 }
-int ssx3_autoload_context_close_screens(struct ssx3_save_context_base *context,int *error)
+static void context_close_child(struct ssx3_save_context_base *context,const struct ssx3_native_save_retirement *child)
 {
- if(!error)return 0;*error=0;if(!context){*error=EINVAL;return 0;}
- if(context->close_phase==3)return 1;
- if(!context->process){*error=EINVAL;return 0;}
+ if(child->operation_error&&!context->close_retirement.operation_error)context->close_retirement.operation_error=child->operation_error;
+ if(child->cleanup_error&&!context->close_retirement.cleanup_error)context->close_retirement.cleanup_error=child->cleanup_error;
+ if(context->process&&!context->process->save_close_error)context->process->save_close_error=child->operation_error?child->operation_error:child->cleanup_error;
+}
+static int context_close_wait(struct ssx3_save_context_base *context,struct ssx3_native_save_retirement *out,int error,int cleanup)
+{
+ if(cleanup&&error!=EBUSY&&error!=EAGAIN&&error){struct ssx3_native_save_retirement child={.cleanup_error=error};context_close_child(context,&child);}
+ *out=context->close_retirement;return error?error:EBUSY;
+}
+int ssx3_autoload_context_close_screens_continue(struct ssx3_save_context_base *context,struct ssx3_native_save_retirement *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_native_save_retirement){0};if(!context)return EINVAL;
+ if(context->close_phase==3){*out=context->close_retirement;out->completed=1;return out->cleanup_error;}
+ if(!context->process)return EINVAL;
+ if(context->screen_error&&!context->close_retirement.operation_error)context->close_retirement.operation_error=(int)context->screen_error;
+ int error=0;
  if(context->process->save_context!=context){
-  if(context->manager){*error=EBUSY;return 0;}
-  if(context->popup&&!ssx3_autoload_popup_close(&context->popup,error))return 0;
+  if(context->manager)return context_close_wait(context,out,EBUSY,0);
+  if(context->popup&&!ssx3_autoload_popup_close(&context->popup,&error))return context_close_wait(context,out,error,1);
   ssx3_ui_context_close_screens(&context->fe.base);context->screen=NULL;
-  context->screen_phase=0;context->close_phase=3;return 1;
+  context->screen_phase=0;context->ui_update_stage=0;context->close_phase=3;*out=context->close_retirement;out->completed=1;return out->cleanup_error;
  }
- if(context->popup&&!ssx3_autoload_popup_close(&context->popup,error))return 0;
+ if(context->popup&&!ssx3_autoload_popup_close(&context->popup,&error))return context_close_wait(context,out,error,1);
  if(context->close_phase==0&&context->manager&&!context->manager->cancel_requested&&
-    (context->manager->io_owned||context->manager->creation_active||context->manager->deletion_pending||
-     ssx3_native_save_device_busy(context->manager->device))){
-  int e=ssx3_native_save_manager_cancel(context->manager);if(e){*error=e;return 0;}
+    (context->manager->io_owned||context->manager->creation_active||context->manager->deletion_pending||ssx3_native_save_device_busy(context->manager->device))){
+  struct ssx3_native_save_retirement child={0};int e=ssx3_native_save_manager_cancel_continue(context->manager,&child);
+  context_close_child(context,&child);if(!child.completed)return context_close_wait(context,out,e,0);
  }
- /* Fatal teardown joins admitted readers before the real service owners can
-  * release their loans; normal 76320 retains its original effect order. */
  if(context->close_phase==0&&context->manager&&context->manager->cancel_requested){
-  int e=ssx3_native_save_manager_retire_context(context->manager);
-  if(e){if(context->manager){*error=e;return 0;}
-   if(!context->process->save_close_error)context->process->save_close_error=e;}
+  struct ssx3_native_save_retirement child={0};int e=ssx3_native_save_manager_retire_context_continue(context->manager,&child);
+  context_close_child(context,&child);if(!child.completed)return context_close_wait(context,out,e,0);
  }
  if(context->close_phase==0){
-  if(context->admission_phase>=2&&context->process->services&&
-     !ssx3_game_services_save_context_close(context->process->services,
-        context->record_kind==1&&context->replay_session&&!context->preserve_replay,error))return 0;
+  if(context->admission_phase>=2&&context->process->services&&!ssx3_game_services_save_context_close(context->process->services,
+     context->record_kind==1&&context->replay_session&&!context->preserve_replay,&error))return context_close_wait(context,out,error,1);
   context->close_phase=1;
  }
- if(context->close_phase==1&&context->manager){int e=context->manager->cancel_requested?
-   ssx3_native_save_manager_retire_context(context->manager):ssx3_native_save_manager_detach(context->manager);
-  if(e){if(context->manager){*error=e;return 0;}
-   if(!context->process->save_close_error)context->process->save_close_error=e;}}
+ if(context->close_phase==1&&context->manager){
+  if(context->manager->cancel_requested){struct ssx3_native_save_retirement child={0};int e=ssx3_native_save_manager_retire_context_continue(context->manager,&child);
+   context_close_child(context,&child);if(!child.completed)return context_close_wait(context,out,e,0);
+  }else {int e=ssx3_native_save_manager_detach(context->manager);if(e)return context_close_wait(context,out,e,1);}
+ }
  context->close_phase=2;
- if(!ssx3_autoload_process_close(context->process,error))return 0;
+ {struct ssx3_native_save_retirement child={0};int e=ssx3_autoload_process_close_continue(context->process,&child);
+  context_close_child(context,&child);if(!child.completed)return context_close_wait(context,out,e,0);}
  struct ssx3_ui_engine *engine=context->fe.base.engine;uint32_t hud=ssx3_ui_name_id("hud");
  if(context->process->process_context&&context->process->process_context->gameplay){
-  if(!context->game||context->game!=context->process->process_context->gameplay||engine!=context->game->ui){*error=ENOTSUP;return 0;}
-  if(context->game_viewport_resume){int e=ssx3_native_gameplay_viewport_enable(context->game);if(e){*error=e;return 0;}context->game_viewport_resume=0;}
+  if(!context->game||context->game!=context->process->process_context->gameplay||engine!=context->game->ui)return context_close_wait(context,out,ENOTSUP,1);
+  if(context->game_viewport_resume){int e=ssx3_native_gameplay_viewport_enable(context->game);if(e)return context_close_wait(context,out,e,1);context->game_viewport_resume=0;}
   if(context->game_hud_inhibited){struct ssx3_ui_context *c=ssx3_ui_context_find_identity(engine,(int32_t)hud);if(c){int32_t result=0;
-   if(!c->ops||!c->ops->context_event){*error=ENOTSUP;return 0;}if(!c->ops->context_event(c,4,0,&result,error))return 0;}context->game_hud_inhibited=0;}
-  if(context->game_pda_close){int e=ssx3_gameplay_pda_close(context->game);if(e){*error=e;return 0;}context->game_pda_close=0;}
+   if(!c->ops||!c->ops->context_event)return context_close_wait(context,out,ENOTSUP,1);
+   if(!c->ops->context_event(c,4,0,&result,&error))return context_close_wait(context,out,error,1);}context->game_hud_inhibited=0;}
+  if(context->game_pda_close){int e=ssx3_gameplay_pda_close(context->game);if(e)return context_close_wait(context,out,e,1);context->game_pda_close=0;}
  }else {
-  for(struct ssx3_ui_context *c=engine->first_primary_context;c;c=c->next)if((uint32_t)c->identity==hud){*error=ENOTSUP;return 0;}
-  for(struct ssx3_ui_context *c=engine->first_context;c;c=c->next)if((uint32_t)c->identity==hud){*error=ENOTSUP;return 0;}
+  for(struct ssx3_ui_context *c=engine->first_primary_context;c;c=c->next)if((uint32_t)c->identity==hud)return context_close_wait(context,out,ENOTSUP,1);
+  for(struct ssx3_ui_context *c=engine->first_context;c;c=c->next)if((uint32_t)c->identity==hud)return context_close_wait(context,out,ENOTSUP,1);
  }
  ssx3_ui_context_close_screens(&context->fe.base);context->screen=NULL;
- context->screen_phase=0;context->screen_error=0;context->close_phase=3;return 1;
+ context->screen_phase=0;context->screen_error=0;context->ui_update_stage=0;context->close_phase=3;
+ *out=context->close_retirement;out->completed=1;return out->cleanup_error;
+}
+int ssx3_autoload_context_close_screens(struct ssx3_save_context_base *context,int *error)
+{
+ if(!error)return 0;*error=0;struct ssx3_native_save_retirement out={0};int e=ssx3_autoload_context_close_screens_continue(context,&out);
+ if(!out.completed){*error=e?e:EBUSY;return 0;}return 1;
 }
 int ssx3_autoload_context_close(struct ssx3_autoload_context **slot,int *error)
 {
@@ -1503,5 +1586,43 @@ static const struct ssx3_ui_context_ops autoload_ops={
 };
 const struct ssx3_ui_context_ops *ssx3_autoload_context_operations(void){return &autoload_ops;}
 
+int ssx3_save_context_base_close_screens_continue(struct ssx3_save_context_base *base,struct ssx3_native_save_retirement *out)
+{return ssx3_autoload_context_close_screens_continue(base,out);}
 int ssx3_save_context_base_close_screens(struct ssx3_save_context_base *base,int *error)
 {return ssx3_autoload_context_close_screens(base,error);}
+
+static void capture_retire_child(struct ssx3_save_context_base *context,int operation,int cleanup)
+{
+ if(operation&&!context->capture_retirement.operation_error)context->capture_retirement.operation_error=operation;
+ if(cleanup&&!context->capture_retirement.cleanup_error)context->capture_retirement.cleanup_error=cleanup;
+ if(!context->replay_retire_error)context->replay_retire_error=operation?operation:cleanup;
+}
+int ssx3_autoload_context_replay_capture_retire_continue(struct ssx3_save_context_base *context,struct ssx3_native_save_retirement *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_native_save_retirement){0};if(!context)return EINVAL;
+ if(!context->replay_session){out->completed=1;return 0;}
+ if(!context->game||!context->game->replay||context->record_kind!=1||!context->save_mode)return EINVAL;
+ if(context->io_active){if(!context->io_write||context->io_kind!=SSX3_SAVE_MANAGER_REPLAY)return EBUSY;
+  struct ssx3_native_save_retirement child={0};int e=ssx3_native_save_manager_retire_replay_write_continue(context->manager,&child);
+  capture_retire_child(context,child.operation_error,child.cleanup_error);
+  if(!child.completed){*out=context->capture_retirement;return e?e:EBUSY;}
+ }
+ if(context->prepared_write&&context->prepared_write_kind==SSX3_SAVE_MANAGER_REPLAY){free(context->prepared_write);context->prepared_write=NULL;context->prepared_write_size=0;}
+ struct ssx3_sound_cancel_outcome child={0};int e=ssx3_native_replay_file_capture_close_continue(context->game->replay,&child);
+ capture_retire_child(context,child.operation_error,child.cleanup_error);
+ if(!child.completed){*out=context->capture_retirement;return e?e:EBUSY;}
+ context->replay_session=0;*out=context->capture_retirement;out->completed=1;return out->cleanup_error;
+}
+int ssx3_autoload_context_replay_capture_retire(struct ssx3_save_context_base *context,int *done,int *error)
+{
+ if(!done||!error)return 0;*done=0;*error=0;struct ssx3_native_save_retirement out={0};
+ int e=ssx3_autoload_context_replay_capture_retire_continue(context,&out);*done=out.completed;
+ *error=out.completed?(out.operation_error?out.operation_error:out.cleanup_error):e;return out.completed&&!*error;
+}
+int ssx3_autoload_context_replay_capture_pending(const struct ssx3_save_context_base *context)
+{
+ if(!context||!context->replay_session||context->replay_retire_error||!context->game||!context->game->replay)return 0;
+ if(context->io_active){const struct ssx3_native_save_manager *m=context->manager;
+  return m&&m->context==context&&!m->native_error&&!m->creation_active&&!m->deletion_pending&&m->kind==SSX3_SAVE_MANAGER_REPLAY&&m->io_owned&&m->io_write&&context->io_write&&context->io_kind==SSX3_SAVE_MANAGER_REPLAY&&ssx3_native_save_device_busy(m->device);}
+ return ssx3_native_replay_file_capture_pending(context->game->replay);
+}

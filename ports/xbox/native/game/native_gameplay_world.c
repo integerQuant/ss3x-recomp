@@ -86,9 +86,9 @@ int ssx3_gameplay_world_bind_palette(struct ssx3_gameplay_world *w,struct ssx3_s
  w->light_settings->palette=&owner->asset.palette;
  return 0;
 }
-int ssx3_gameplay_world_close(struct ssx3_gameplay_world *w)
+static int close_world(struct ssx3_gameplay_world *w,struct ssx3_grid_retirement_outcome *out)
 {
- if(!w)return EINVAL;if(!w->constructing)return 0;
+ if(!w)return EINVAL;if(!w->constructing){out->completed=1;return 0;}
  if(w->cc370_owner)return EBUSY;
  if(w->palette_owner&&(!w->light_settings||w->light_settings->palette!=&w->palette_owner->asset.palette||
     !w->palette_owner->world_borrowers))return EINVAL;
@@ -102,8 +102,10 @@ int ssx3_gameplay_world_close(struct ssx3_gameplay_world *w)
   ssx3_scene_setting_world_unbind_query(&w->light_query_link);
   ssx3_scene_light_regions_close(&w->light_regions);w->lights_constructed=0;
  }
- if(w->parent.constructed){int e=ssx3_game_world_parent_close(&w->parent);
-  if(e&&w->parent.constructed){static unsigned reports;if(reports++<32)fprintf(stderr,"WORLD_CLOSE_FAILURE stage=parent error=%d\n",e);return e;}if(e&&!w->first_error)w->first_error=e;}
+ if(w->parent.constructed){struct ssx3_grid_retirement_outcome child={0};int e=ssx3_game_world_parent_close_continue(&w->parent,&child);
+  if(child.operation_error&&!w->operation_error)w->operation_error=child.operation_error;
+  if(child.cleanup_error&&!w->first_error)w->first_error=child.cleanup_error;
+  if(!child.completed){static unsigned reports;if(reports++<32)fprintf(stderr,"WORLD_CLOSE_FAILURE stage=parent error=%d\n",e);return e?e:EBUSY;}}
  if(w->render&&w->render->scene_spatial!=&w->spatial)return EINVAL;
  if(!ssx3_grid_spatial_owner_close(&w->spatial)){static unsigned reports;if(reports++<32)fprintf(stderr,"WORLD_CLOSE_FAILURE stage=spatial error=%d\n",EBUSY);return EBUSY;}
  if(w->palette_owner){
@@ -111,7 +113,16 @@ int ssx3_gameplay_world_close(struct ssx3_gameplay_world *w)
   --w->palette_owner->world_borrowers;w->palette_owner=NULL;
  }
  if(w->render)w->render->scene_spatial=NULL;
- int e=w->first_error;memset(w,0,sizeof *w);return e;
+ out->operation_error=w->operation_error;out->cleanup_error=w->first_error;out->completed=1;memset(w,0,sizeof *w);return out->cleanup_error;
+}
+int ssx3_gameplay_world_close_continue(struct ssx3_gameplay_world *w,struct ssx3_grid_retirement_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_grid_retirement_outcome){0};int error=close_world(w,out);
+ if(!out->completed&&w){out->operation_error=w->operation_error;out->cleanup_error=w->first_error;}return error;
+}
+int ssx3_gameplay_world_close(struct ssx3_gameplay_world *w)
+{
+ struct ssx3_grid_retirement_outcome out={0};int error=ssx3_gameplay_world_close_continue(w,&out);return out.operation_error?out.operation_error:error;
 }
 int ssx3_gameplay_world_acquire_player(struct ssx3_gameplay_world *w)
 {

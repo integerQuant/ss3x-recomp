@@ -1,4 +1,8 @@
 #include "native_player_color_pulse.h"
+#include "native_game_process_context.h"
+#include "native_first_state_owner.h"
+#include "native_game_services.h"
+#include "native_replay_owner.h"
 #include "native_player_owner.h"
 #include "native_player_manager.h"
 #include "native_gameplay_owner.h"
@@ -16,10 +20,15 @@ static int32_t component(float x)
 {uint32_t b=ssx3_native_original_color_component(x);int32_t n;memcpy(&n,&b,sizeof n);return n;}
 int ssx3_player_color_pulse_draw(const struct ssx3_player_color_pulse *pulse,const struct ssx3_player *p,const struct ssx3_native_gameplay_state *g,struct ssx3_game_services_owner *services,struct ssx3_renderer *r,struct ssx3_command_banks *banks)
 {
- (void)services;if(!pulse||!p||!g||!g->players||!g->views||!r||!banks)return EINVAL;
- if(p->effect_owner_active)return 0;
- if(g->players->human_count<2){if(p->view_icon_class)return 0;return ENOTSUP;}
- if(!p->view_icon_class||g->views->active_count<=1||g->views->current_view==(uint32_t)p->local_human_index)return 0;
+ if(!pulse||!p||!g||!g->players||!g->views||!r||!banks)return EINVAL;
+ int draw=0;
+ if(g->players->human_count>=2){draw=p->view_icon_class&&g->views->active_count>1&&g->views->current_view!=(uint32_t)p->local_human_index;}
+ else if(!p->view_icon_class){
+  if(!services){if(!g->process||!g->process->frontend)return ENODATA;services=g->process->frontend->services;}
+  int8_t event=0;int native=0;if(!ssx3_game_services_mode_current_event(services,&event,&native))return native?native:EIO;
+  if(event==4||event==5){if(!g->replay)return ENODATA;draw=g->replay->state==14||g->replay->state==15||g->replay->state==16;}
+ }
+ if(p->effect_owner_active||!draw)return 0;
  if(!p->scene_lifetime||!r->owner||!r->globals||!r->effect_assets||!r->current_draw_state||!ssx3_renderer_state_scope_available(r))return ENODATA;
  struct ssx3_menu_scene_lifetime *loan=p->scene_lifetime;if(!ssx3_menu_scene_lifetime_retain(loan))return EBUSY;
  struct ssx3_menu_mesh_scene *scene=ssx3_menu_scene_lifetime_scene(loan);int error=0;int32_t head=p->load_prefix.binding.head;

@@ -48,9 +48,9 @@ unfinished. A component pass never establishes completion of its parent service.
   the checkpoint is ready. Preserve the installed title until a replacement is
   intentionally validated. Build/run only after the active readiness checkpoint.
 - One owner per responsibility. Default to solo work. Delegate only independent
-  responsibilities; no duplicate investigations or delegation trees. Workers use
-  private candidates or isolated worktrees. Main reviews and integrates canonical
-  changes. Coordinate shared interfaces before editing them.
+  responsibilities; no duplicate investigations or delegation trees. Isolation is
+  temporary staging; integrate coherent implementation promptly into production.
+  Main composes shared interfaces before canonical verification.
 
 ## Native fidelity
 
@@ -69,12 +69,14 @@ Never fabricate events, inputs, progress, scores, payloads, frames or completion
 to reach a path. Keep component-only test inputs clearly separated from game
 behavior. Unknown original state must be investigated, not filled with guesses.
 
-Proven original bugs may be corrected without separate approval only when the
-change has no gameplay effect. Preserve gameplay bugs and unresolved behavior.
-Existing explicit exceptions remain: initialize Replay checkpoint masks; correct
-the two Sky queue aliases and mission-list link corruption. The prior constructed
-audio-fixture exception applies only to its named audio cases, not other systems.
-See [known behavior](knowledge/Known%20behavior.md) for evidence and limits.
+The owner authorizes all bug fixes when documented and reversible (2026-12-03).
+Record original behavior, the defect, resulting behavior and evidence in
+[known behavior](knowledge/Known%20behavior.md), with raw evidence in local context.
+Keep fixes reviewable and reversible in Git; preserve original inputs and recovery
+archives. Gameplay-affecting corrections are included in this authorization.
+Unknown state must still be investigated rather than replaced with guesses.
+The prior constructed audio-fixture exception applies only to its named audio
+cases, not permission to substitute fixture state for production dependencies.
 
 ## Repository and Git
 
@@ -85,10 +87,10 @@ evidence stay outside Git at the locations recorded in local context.
 Tools, SDKs, builds, installed title and actual saves also stay outside Git.
 No PS2 work, other projects, global tool/configuration changes or permanent deletion.
 
-Local Git commits are now authorized and required. Preserve the recovery archive.
-Checkpoint coherent unfinished work as WIP/unverified on its work branch; do not
-stockpile unrelated changes or require a test merely to preserve work in Git.
-Commit coherent production work and documentation separately. Inspect exact staged
+Commit after significant milestones with substantial, coherent scope. Keep connected
+implementation and its documentation together until that milestone; do not create
+per-helper, small-fix or routine WIP commits. Preserve the recovery archive and
+keep unrelated work separate. Do not run preemptive tests merely to make a commit. Inspect exact staged
 paths and diffs; do not sweep other owners' edits into a commit. An unverified
 baseline must be labeled unverified. A commit does not mean production acceptance.
 Never commit game media, credentials, private keys, saves, generated output or logs.

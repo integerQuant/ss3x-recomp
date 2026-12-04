@@ -21,6 +21,7 @@
  * after an effect retain their stage and parent loans. */
 int ssx3_gameplay_state_enter_three(struct ssx3_native_gameplay_state *g)
 {
+ if(g&&g->cancellations.three.active)return EBUSY;
  if(!g||!g->constructed||!g->state_service.initialized||!g->process||!g->process->frontend)return EINVAL;
  struct ssx3_native_first_state_process *f=g->process->frontend;
  if(!g->players||!g->replay||!g->views||!g->world||!g->ui||!g->course||!g->actor_registry||!f->services||!f->renderer||!f->audio||!f->audio->owner)return ENODATA;
@@ -63,15 +64,21 @@ int ssx3_gameplay_state_enter_three(struct ssx3_native_gameplay_state *g)
 }
 /* Native fatal cleanup; never replays a failed Source entry or undoes its
  * prior effects. A partial FF870 launch has its own real abort. */
+int ssx3_gameplay_state_abort_three_continue(struct ssx3_native_gameplay_state *g,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!g)return EINVAL;
+ struct ssx3_runtime_cancel *c=&g->cancellations.three;ssx3_runtime_cancel_begin(c,g->state_three.error);
+ if(c->cursor==0){if(g->state_three.sound){struct ssx3_sound_cancel_outcome child={0};
+   int e=ssx3_sound_state3_begin_cue_cancel_continue(g->state_three.sound,&child);ssx3_runtime_cancel_join(c,&child);
+   if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);}c->cursor=1;}
+ if(c->cursor==1){if(g->state_two.active||g->cancellations.two.active){struct ssx3_sound_cancel_outcome child={0};
+   int e=g->module_stop_active?ssx3_gameplay_state_retire_two_continue(g,&child):ssx3_gameplay_state_abort_two_continue(g,&child);
+   ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);}c->cursor=2;}
+ if(g->state_three.sound){int e=ssx3_native_sound_context_release_player(g->state_three.sound);
+  ssx3_runtime_cancel_cleanup(c,e);if(e)return ssx3_runtime_cancel_pending(c,out,e);g->state_three.sound=NULL;}
+ g->state_three.stage=0;g->state_three.error=0;return ssx3_runtime_cancel_complete(c,out);
+}
 int ssx3_gameplay_state_abort_three(struct ssx3_native_gameplay_state *g)
 {
- if(!g||!g->state_three.stage)return EINVAL;
- int e=0,done=0,first=g->state_three.error;
- if(g->state_three.sound){e=ssx3_sound_state3_begin_cue_cancel(g->state_three.sound,&done);if(!done)return e?e:EBUSY;if(e&&!first)first=e;}
- if(g->state_two.active){e=g->module_stop_active?ssx3_gameplay_state_retire_two(g):ssx3_gameplay_state_abort_two(g);
-  if(g->state_two.active){if(e&&e!=EBUSY&&e!=EAGAIN&&!g->state_three.error)g->state_three.error=e;return e?e:EBUSY;}
-  if(e&&!first)first=e;if(first&&!g->state_three.error)g->state_three.error=first;}
- if(g->state_three.sound){e=ssx3_native_sound_context_release_player(g->state_three.sound);if(e)return e;}
- g->state_three.sound=NULL;g->state_three.stage=0;g->state_three.error=0;
- return first;
+ struct ssx3_sound_cancel_outcome out={0};int e=ssx3_gameplay_state_abort_three_continue(g,&out);return out.operation_error?out.operation_error:e;
 }

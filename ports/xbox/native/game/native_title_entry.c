@@ -2,7 +2,7 @@
 #include "native_title_entry.h"
 #include "native_outer_process.h"
 #include "native_first_state_owner.h"
-#include "native_first_state_abort.h"
+#include "native_process_state_retirement.h"
 #include "native_game_process_context.h"
 #include "native_game_process_input.h"
 #include "native_process_startup.h"
@@ -51,10 +51,10 @@ struct ssx3_native_title_entry {
  pthread_t source;
  pthread_mutex_t lock;pthread_cond_t changed;
  atomic_int finished,source_error,cleanup_error,source_cleaning,host_close,host_cancelled;
- int consumed_cleanup_error;
+ int consumed_cleanup_error,consumed_operation_error;
  unsigned retry,device_attempted,source_started,thread_joined,graphics_ready,graphics_stopped;
  unsigned lock_live,condition_live;
- unsigned current_stopped;
+ struct ssx3_native_process_state_retirement state_retirement;
  ssx3_native_graphics_outcome graphics_error;
  ssx3_native_graphics_outcome graphics_retirement_error;
 };
@@ -107,64 +107,10 @@ static int seed_game_random(struct ssx3_native_title_entry *t)
  * retire them after the execution manager has joined its worker. */
 static int retire_failed_states(struct ssx3_native_title_entry *t)
 {
- struct ssx3_native_game_loop *loop=&t->engine.loop;
- if(loop->current&&loop->current==loop->next)return EBUSY;
- if(loop->current){
-  struct ssx3_native_game_state *s=loop->current;
-  if(ssx3_native_production_game_module_is(s)){
-   struct ssx3_native_game_state_result r=ssx3_native_production_game_module_abort(s);
-   if(r.consumed)loop->current=NULL;
-   if(r.native_error&&!r.consumed)return r.native_error;
-   if(!r.consumed)return EIO;
-   if(r.native_error&&!t->consumed_cleanup_error)t->consumed_cleanup_error=r.native_error;
-  }else if(t->frontend.published_frontend&&s==&t->frontend.published_frontend->state){
-   struct ssx3_native_game_state_result r=ssx3_native_first_state_abort_for_process_close(t->frontend.published_frontend);
-   if(r.consumed)loop->current=NULL;
-   if(r.native_error&&!r.consumed)return r.native_error;
-   if(!r.consumed)return EIO;
-   if(r.native_error)fprintf(stderr,"native state retired with error: %d\n",r.native_error);
-  }else{
-  if(!s->ops||!s->ops->stop||!s->ops->destroy)return ENOTSUP;
-  if(!t->current_stopped){
-   struct ssx3_native_game_state_result r=s->ops->stop(s);
-   if(r.native_error)return r.native_error;
-   t->current_stopped=1;
-  }
-  if((t->frontend.published_frontend&&s==&t->frontend.published_frontend->state)||
-     s==t->frontend.published_next_frontend)return EBUSY;
-  struct ssx3_native_game_state_result r=s->ops->destroy(s);
-  if(r.consumed)loop->current=NULL;
-  if(r.native_error&&!r.consumed)return r.native_error;
-  if(!r.consumed)return EIO;
-  if(r.native_error)fprintf(stderr,"native state retired with error: %d\n",r.native_error);
-  }
- }
- if(loop->next){
-  struct ssx3_native_game_state *s=loop->next;
-  if(t->frontend.published_frontend&&s==&t->frontend.published_frontend->state){
-   struct ssx3_native_game_state_result r=ssx3_native_first_state_abort_for_process_close(t->frontend.published_frontend);
-   if(r.consumed)loop->next=NULL;
-   if(r.native_error&&!r.consumed)return r.native_error;
-   if(!r.consumed)return EIO;
-   if(r.native_error)fprintf(stderr,"native state retired with error: %d\n",r.native_error);
-  }else{
-  if(s==t->frontend.published_next_frontend)return ENOTSUP;
-  if(!s->ops||!s->ops->destroy)return ENOTSUP;
-  struct ssx3_native_game_state_result r=s->ops->destroy(s);
-  if(r.consumed)loop->next=NULL;
-  if(r.native_error&&!r.consumed)return r.native_error;
-  if(!r.consumed)return EIO;
-  if(r.native_error)fprintf(stderr,"native state retired with error: %d\n",r.native_error);
-  }
- }
- if(t->frontend.constructing_frontend){
-  struct ssx3_native_first_state *s=t->frontend.constructing_frontend;
-  struct ssx3_native_game_state_result r=ssx3_native_first_state_abort_for_process_close(s);
-  if(r.consumed)t->frontend.constructing_frontend=NULL;
-  if(r.native_error&&!r.consumed)return r.native_error;
-  if(!r.consumed)return EIO;
-  if(r.native_error)fprintf(stderr,"native state retired with error: %d\n",r.native_error);
- }
+ int done=0,error=ssx3_native_process_state_retirement_continue(&t->state_retirement,&t->engine,&t->frontend,&done);
+ if(t->state_retirement.consumed_error&&!t->consumed_cleanup_error)t->consumed_cleanup_error=t->state_retirement.consumed_error;
+ if(!done)return error?error:EBUSY;
+ if(error&&!t->consumed_cleanup_error)t->consumed_cleanup_error=error;
  return 0;
 }
 
@@ -210,6 +156,7 @@ static int source_cleanup(struct ssx3_native_title_entry *t)
    return error;
   }
  }
+ if(t->outer.retirement_operation_error&&!t->consumed_operation_error)t->consumed_operation_error=t->outer.retirement_operation_error;
  if(t->outer.retirement_error&&!t->consumed_cleanup_error)
   t->consumed_cleanup_error=t->outer.retirement_error;
  /* An input owner can exist even if engine or outer construction failed
@@ -319,6 +266,7 @@ static void *source_entry(void *opaque)
   .configuration=&t->configuration,.services_data=&t->services_data,.score_defaults=&t->score_defaults,
   .save_dir_fd=t->in.save_dir_fd,.save_signature_key=t->in.save_signature_key,
   .save_signature_key_bytes=t->in.save_signature_key_bytes,
+  .save_platform_key=t->in.save_platform_key,.save_platform_key_bytes=t->in.save_platform_key_bytes,
   .world=&t->world,.graphics=&t->graphics,.graphics_producer=t->producer,.sound_exit_callbacks=&t->exits,
   .sound_random=&t->world.random,.sound_output=t->in.audio,.executable=t->in.executable,
   .executable_bytes=t->in.executable_bytes,.view_backing=t->view_backing,.view_capacity=12,
@@ -387,6 +335,8 @@ done:
  }
  /* Report a consumed save-operation failure after every real owner has
   * retired; it is not a request to retry already completed cleanup. */
+ if(t->consumed_operation_error&&!(t->consumed_operation_error==ECANCELED&&atomic_load(&t->host_cancelled)&&t->engine.loop.host_cancelled)&&
+    (!atomic_load(&t->source_error)||atomic_load(&t->host_cancelled))){atomic_store(&t->source_error,t->consumed_operation_error);atomic_store(&t->host_cancelled,0);}
  if(t->frontend.save_close_error&&(!atomic_load(&t->source_error)||atomic_load(&t->host_cancelled))){
   atomic_store(&t->source_error,t->frontend.save_close_error);atomic_store(&t->host_cancelled,0);
  }
@@ -404,6 +354,7 @@ int ssx3_native_title_entry_open(struct ssx3_native_title_entry **out,
  if(!out||*out||!in||!in->filesystem||!in->executable||!in->executable_bytes||
     !in->settings||!in->settings_bytes||!in->audio||
     in->save_dir_fd<0||(in->save_signature_key?in->save_signature_key_bytes!=16:in->save_signature_key_bytes!=0)||
+    (in->save_platform_key?in->save_platform_key_bytes!=16:in->save_platform_key_bytes!=0)||
     !in->geometry_slots){*error=EINVAL;return 0;}
  if(!ssx3_native_numeric_thread_init()){*error=EIO;return 0;}
  struct ssx3_native_title_entry *t=calloc(1,sizeof *t);if(!t){*error=ENOMEM;return 0;}

@@ -11,7 +11,7 @@ struct ssx3_grid_collision_actor {
  struct ssx3_grid_collision_level *levels;
  const unsigned char *tree_data;size_t tree_size,required;
  struct ssx3_grid_collision_cache *cache;
- uint32_t selector,depth,mode;unsigned hint;
+ uint32_t selector,depth,mode;unsigned hint,levels_owned;
 };
 struct ssx3_grid_collision_sphere {float center[4],radius;};
 struct ssx3_grid_collision_query {struct ssx3_grid_collision_sphere root;const struct ssx3_grid_collision_sphere *parts;int32_t part_count;size_t part_capacity;};
@@ -20,6 +20,8 @@ int ssx3_grid_collision_actor_open(struct ssx3_grid_collision_actor *,uint32_t,s
 void ssx3_grid_collision_actor_close(struct ssx3_grid_collision_actor *);
 /* 1F94D0: actual matrix/scale update on this actor. */
 int ssx3_grid_collision_actor_transform(struct ssx3_grid_collision_actor *,const float[16],float);
+int ssx3_grid_collision_actor_clone(struct ssx3_grid_collision_actor *,const struct ssx3_grid_collision_actor *);
+int ssx3_grid_collision_actor_project(struct ssx3_grid_collision_actor *,const struct ssx3_grid_collision_actor *,const float[16],float);
 /* 1FA710: native failure and game hit are distinct. Outputs change only on
  * original hit branches; prior root output remains when all parts decline. */
 int ssx3_grid_collision_actor_query(struct ssx3_grid_collision_actor *,const struct ssx3_grid_collision_query *,float[4],float[4],int *);

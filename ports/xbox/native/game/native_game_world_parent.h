@@ -18,7 +18,7 @@ struct ssx3_game_world_parent {
  struct ssx3_world_section_maps *maps;
  struct ssx3_game_world_map_process *map_process;
  struct ssx3_scene_spatial_owner *spatial;
- int first_error;
+ int first_error,operation_error,load_error;
  unsigned constructed,metadata_open,closing;
 };
 /* Source 1A2570: retain all real partial allocations on failure. */
@@ -35,6 +35,8 @@ int ssx3_game_world_parent_load(struct ssx3_game_world_parent *,struct ssx3_game
  struct ssx3_scene_spatial_owner *,struct ssx3_scene_light_regions *,
  struct ssx3_gameplay_cached_object **const *,size_t,const char *,int32_t);
 int ssx3_game_world_parent_tick(struct ssx3_game_world_parent *,int32_t,int32_t);
+int ssx3_game_world_parent_unload_continue(struct ssx3_game_world_parent *,struct ssx3_grid_retirement_outcome *);
+int ssx3_game_world_parent_close_continue(struct ssx3_game_world_parent *,struct ssx3_grid_retirement_outcome *);
 int ssx3_game_world_parent_unload(struct ssx3_game_world_parent *);
 /* Caller invokes after the real gameplay worker has joined. */
 int ssx3_game_world_parent_begin_close(struct ssx3_game_world_parent *);

@@ -30,6 +30,9 @@ Build missing services as real native services with their complete contracts.
 Connect their production initialization and every required caller. Include failures,
 cancellation and reuse. Keep unsupported behavior visibly unfinished.
 
+Document bug fixes and preserve their reversibility in Git; the owner authorizes
+these fixes, including gameplay changes. Investigate unknown behavior before fixing.
+
 Do not add fixture-only state to compensate for missing production code. Do not
 run incomplete components to find the next missing join. Do not repeatedly build
 helpers or rerun title/fixture prefixes. Use static review and original evidence.
@@ -55,13 +58,21 @@ When ready, use `ports/xbox/scripts/validate_native.py` to serialize integration
 build and execution and retain the actual binary hash. Use optimized Debug,
 parallel 4 and audits off. Do not configure, install or launch routinely.
 
+## Current integration boundary
+
+The owner has requested consolidation of all current implementation into production.
+The current source batch has been integrated, including its concrete missing joins.
+Isolated edits are temporary staging; integrate coherent source promptly.
+Do not wait for whole-port completion. Review the connected batch, then perform the
+combined build and substantial runtime checkpoint. Integration alone is unverified.
+
 ## Local Git
 
-Inspect the working tree before starting. Commit one coherent responsibility,
-including necessary production dependencies and concise knowledge updates.
-Checkpoint coherent unfinished work as WIP/unverified during implementation; no
-preemptive test is required for a preservation commit. Stage reviewed paths or
-hunks. Preserve other owners' changes. Record the real
+Inspect the working tree before starting. Commit after significant milestones,
+covering a substantial coherent responsibility, its native dependencies and concise
+knowledge updates. Accumulate connected work until that milestone; no per-helper,
+small-fix or routine WIP commits. Do not test early merely to make a commit.
+Stage reviewed paths or hunks. Preserve other owners' changes. Record the real
 verification performed and any limits. Never describe a baseline or unfinished
 component as production-ready. Keep credentials, assets, builds, saves and logs out.
 

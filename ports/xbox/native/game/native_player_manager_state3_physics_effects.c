@@ -43,6 +43,7 @@ static int update(struct ssx3_player_manager *m,unsigned phase,struct ssx3_playe
 int ssx3_player_manager_state3_physics_effects(struct ssx3_player_manager *m,int *completed)
 {
  if(!m||!completed||!m->constructed)return EINVAL;*completed=0;
+ if(ssx3_player_manager_cancellation_busy(m))return EBUSY;
  if(m->populated_init.stage||m->mission_construct.stage)return EBUSY;
  if(m->state3_physics_effects.error)return m->state3_physics_effects.error;
  if(!m->state3_physics_effects.active){
@@ -77,15 +78,24 @@ int ssx3_player_manager_state3_physics_effects(struct ssx3_player_manager *m,int
  }
  memset(&m->state3_physics_effects,0,sizeof m->state3_physics_effects);*completed=1;return 0;
 }
+int ssx3_player_manager_state3_physics_effects_abort_continue(struct ssx3_player_manager *m,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!m)return EINVAL;
+ struct ssx3_runtime_cancel *c=&m->cancellations.physics;
+ ssx3_runtime_cancel_begin(c,m->state3_physics_effects.error);
+
+ memset(&m->state3_physics_effects,0,sizeof m->state3_physics_effects);
+ return ssx3_runtime_cancel_complete(c,out);
+}
 int ssx3_player_manager_state3_physics_effects_abort(struct ssx3_player_manager *m)
 {
- if(!m||!m->state3_physics_effects.active)return EINVAL;
- int e=m->state3_physics_effects.error;
- memset(&m->state3_physics_effects,0,sizeof m->state3_physics_effects);return e;
+ if(!m||!m->state3_physics_effects.active)return EINVAL;struct ssx3_sound_cancel_outcome out={0};
+ int e=ssx3_player_manager_state3_physics_effects_abort_continue(m,&out);return out.operation_error?out.operation_error:e;
 }
 int ssx3_player_manager_state3_through_physics_effects(struct ssx3_player_manager *m,int *completed)
 {
  if(!m||!completed||!m->constructed)return EINVAL;*completed=0;
+ if(ssx3_player_manager_cancellation_busy(m))return EBUSY;
  if(m->state3_through_physics_effects.error)return m->state3_through_physics_effects.error;
  if(!m->state3_through_physics_effects.stage)m->state3_through_physics_effects.stage=1;
  if(m->state3_through_physics_effects.stage==1){int done=0;
@@ -98,11 +108,20 @@ int ssx3_player_manager_state3_through_physics_effects(struct ssx3_player_manage
  if(done){memset(&m->state3_through_physics_effects,0,sizeof m->state3_through_physics_effects);*completed=1;}
  return 0;
 }
+int ssx3_player_manager_state3_through_physics_effects_abort_continue(struct ssx3_player_manager *m,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!m)return EINVAL;
+ struct ssx3_runtime_cancel *c=&m->cancellations.through_physics;
+ ssx3_runtime_cancel_begin(c,m->state3_through_physics_effects.error);
+ if(m->state3_physics_effects.active||m->cancellations.physics.active){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_player_manager_state3_physics_effects_abort_continue(m,&child);
+  ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);}
+ {struct ssx3_sound_cancel_outcome child={0};int e=ssx3_player_manager_state3_through_spark_abort_continue(m,&child);
+  ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);}
+ memset(&m->state3_through_physics_effects,0,sizeof m->state3_through_physics_effects);
+ return ssx3_runtime_cancel_complete(c,out);
+}
 int ssx3_player_manager_state3_through_physics_effects_abort(struct ssx3_player_manager *m)
 {
- if(!m||!m->state3_through_physics_effects.stage)return EINVAL;
- int first=m->state3_through_physics_effects.error;
- if(m->state3_physics_effects.active){int e=ssx3_player_manager_state3_physics_effects_abort(m);if(m->state3_physics_effects.active)return e?e:EBUSY;if(e&&!first)first=e;}
- if(m->state3_spark_frame.stage){int e=ssx3_player_manager_state3_through_spark_abort(m);if(m->state3_spark_frame.stage)return e?e:EBUSY;if(e&&!first)first=e;}
- memset(&m->state3_through_physics_effects,0,sizeof m->state3_through_physics_effects);return first;
+ if(!m||!m->state3_through_physics_effects.stage)return EINVAL;struct ssx3_sound_cancel_outcome out={0};
+ int e=ssx3_player_manager_state3_through_physics_effects_abort_continue(m,&out);return out.operation_error?out.operation_error:e;
 }

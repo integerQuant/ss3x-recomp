@@ -112,9 +112,13 @@ int ssx3_native_file_set_completion(struct ssx3_native_file_channel *,
  * callback before caller storage can be reused, unless the callback itself
  * retires its own request. Unmount retirement frees its
  * detached provider after the owning actor has retired all subfile readers. */
+struct ssx3_native_file_wait_outcome {int completed,retired,operation_error,cleanup_error,legacy_error;};
+int ssx3_native_file_wait_continue(struct ssx3_native_file_channel *,struct ssx3_native_file_request *,struct ssx3_native_file_wait_outcome *);
 int ssx3_native_file_wait(struct ssx3_native_file_channel *,struct ssx3_native_file_request *,int *native_error);
 int ssx3_native_file_is_designated_actor(struct ssx3_native_file_channel *);
 int ssx3_native_file_pump_actor(struct ssx3_native_file_channel *,int *native_error);
+struct ssx3_native_file_retire_outcome {int completed,worker_error,cleanup_error;struct ssx3_native_file_result request_result;};
+int ssx3_native_file_retire_continue(struct ssx3_native_file_channel *,struct ssx3_native_file_request *,struct ssx3_native_file_retire_outcome *);
 int ssx3_native_file_retire(struct ssx3_native_file_channel *,struct ssx3_native_file_request *);
 /* 17A100: serialized recursive scope; a lower current threshold refuses
  * entry, otherwise restore it and wake the worker after the actual callback. */

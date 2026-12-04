@@ -9,6 +9,7 @@
 #include "native_gameplay_sound_view.h"
 #include "native_process_callbacks.h"
 #include "native_audio_event.h"
+#include "native_sound_cancel_outcome.h"
 #include "native_audio_voice_pool.h"
 #include "native_renderer_owner.h"
 #include <errno.h>
@@ -44,6 +45,7 @@ int ssx3_avalanche_sound_begin(struct ssx3_avalanche_sound *s,
 {
  if(!s||!sound||!avalanche||!sound->process||!sound->process->callbacks||!sound->process->world)return EINVAL;
  if(!ssx3_process_callbacks_is_actor(sound->process->callbacks))return EPERM;
+ if(avalanche->clear_active||avalanche->install)return EBUSY;
  if(sound->process->published!=sound||sound->source_stopped||sound->process->retiring)return EBUSY;
  if(s->launch_active||s->end_phase)return EBUSY;
  if(s->sound&&s->sound!=sound)return EBUSY;
@@ -99,7 +101,8 @@ static int avalanche_abort_launch(struct ssx3_avalanche_sound *s,int *done)
  struct ssx3_native_sound_context *sound=s->sound;if(!sound)return EINVAL;
  if(s->launch_monitor&&s->launch_monitor->mode==1&&s->launch_monitor->handle==s->launch_handle){
   struct ssx3_sound_monitor_outcome out={0};int error=ssx3_sound_monitor_reset(&sound->inherited,s->launch_monitor,&out);
-  if(error&&!out.backend_completed)return error;if(error&&!s->launch_error)s->launch_error=error;
+  if(out.consumed_error&&!s->launch_cleanup_error)s->launch_cleanup_error=out.consumed_error;
+  if(!out.backend_completed)return error?error:EBUSY;if(error&&!s->launch_cleanup_error)s->launch_cleanup_error=error;
  }
  s->launch_monitor=NULL;
  if(s->launch_started&&s->launch_handle>=0){
@@ -107,46 +110,56 @@ static int avalanche_abort_launch(struct ssx3_avalanche_sound *s,int *done)
   int error=ssx3_native_audio_actor_lock(pool->actor);if(error)return error;
   struct ssx3_audio_voice_group *voice=ssx3_audio_voice_pool_lookup(pool,(uint32_t)s->launch_handle);
   if(voice)error=ssx3_audio_voice_pool_release_locked(pool,voice);if(!error)s->launch_handle=-1;
-  int unlock=ssx3_native_audio_actor_unlock(pool->actor);if(error||unlock)return error?error:unlock;
+  int unlock=ssx3_native_audio_actor_unlock(pool->actor);if(!error&&unlock&&!s->launch_cleanup_error)s->launch_cleanup_error=unlock;
+  if(error||unlock)return error?error:unlock;
  }
  if(s->frame_active){
   if(sound->inherited.context.depth!=s->frame)return EBUSY;
   int error=ssx3_sound_context_pop(&sound->inherited.context);if(error)return error;s->frame_active=0;
  }
- if(s->launch_retained.count){int complete=0;
-  int error=ssx3_audio_event_retained_abort(sound->process->device.tick.pool,&s->launch_retained,&complete);
-  if(error&&!s->launch_error)s->launch_error=error;if(!complete)return error?error:EBUSY;
+ if(s->launch_retained.count){struct ssx3_sound_cancel_outcome child={0};
+  int error=ssx3_audio_event_retained_abort_continue(sound->process->device.tick.pool,&s->launch_retained,&child);
+  if(child.cleanup_error&&!s->launch_cleanup_error)s->launch_cleanup_error=child.cleanup_error;if(!child.completed)return error?error:EBUSY;
  }
- int error=s->launch_error;s->launch_error=0;s->launch_started=0;s->launch_active=0;*done=1;return error;
+ int error=s->launch_cleanup_error;s->launch_cleanup_error=0;s->launch_error=0;s->launch_started=0;s->launch_active=0;*done=1;return error;
 }
 /* Last 137970 -> 115680(false): Source requests its two-second stop, then
  * FF1C0 removes every actual 114EF0 monitor and clears the three Sound cells. */
-int ssx3_avalanche_sound_end(struct ssx3_avalanche_sound *s)
+int ssx3_avalanche_sound_end_continue(struct ssx3_avalanche_sound *s,int *done)
 {
+ if(!done)return EINVAL;*done=0;
  if(!s||!s->sound)return EINVAL;
  struct ssx3_native_sound_context *sound=s->sound;
  if(!sound->process||!sound->process->callbacks||!ssx3_process_callbacks_is_actor(sound->process->callbacks))return EPERM;
  if(s->launch_active){int done=0;int error=avalanche_abort_launch(s,&done);
+  if(s->launch_cleanup_error&&!s->retirement_error)s->retirement_error=s->launch_cleanup_error;
   if(!done)return error?error:EBUSY;if(error&&!s->retirement_error)s->retirement_error=error;}
  if(!s->end_phase){
   uint32_t bits=(uint32_t)s->count-1u;memcpy(&s->count,&bits,4);
-  if(s->count!=0)return 0;s->end_phase=1;
+  if(s->count!=0){*done=1;return 0;}s->end_phase=1;
  }
  /* A failed native launch never published Source's retained handle. Its
   * partial operation was retired above; never stop an unrelated old handle. */
  if(!s->start_committed){
   s->end_phase=0;s->sound=NULL;s->avalanche=NULL;s->attachment.vector=NULL;
-  int error=s->retirement_error;s->retirement_error=0;return error;
+  int error=s->retirement_error;s->retirement_error=0;*done=1;return error;
  }
  if(s->end_phase==1){struct ssx3_sound_monitor_outcome out={0};
   int error=ssx3_sound_inherited_stop_monitor(&sound->inherited,1,s->handle,2.0f,&out);
+  if(out.consumed_error&&!s->retirement_error)s->retirement_error=out.consumed_error;
   if(error&&!out.backend_completed)return error;if(error&&!s->retirement_error)s->retirement_error=error;s->end_phase=2;
  }
  if(s->end_phase==2){struct ssx3_sound_monitor_outcome out={0};
-  int error=ssx3_sound_inherited_reset_callback(&sound->inherited,ssx3_avalanche_sound_update,&out);
-  if(error&&!out.backend_completed)return error;if(error&&!s->retirement_error)s->retirement_error=error;
+  int error=ssx3_sound_inherited_reset_callback_continue(&sound->inherited,ssx3_avalanche_sound_update,&s->callback_reset,&out);
+  if(out.consumed_error&&!s->retirement_error)s->retirement_error=out.consumed_error;
+  if(s->callback_reset.first_error&&!s->retirement_error)s->retirement_error=s->callback_reset.first_error;
+  if(!out.backend_completed)return error?error:EBUSY;
+  if(error&&!s->retirement_error)s->retirement_error=error;
   s->last_slots[0]=s->last_slots[1]=s->last_slots[2]=-1;s->end_phase=0;
   s->sound=NULL;s->avalanche=NULL;s->attachment.vector=NULL;s->start_committed=0;
  }
- int error=s->retirement_error;s->retirement_error=0;return error;
+ int error=s->retirement_error;s->retirement_error=0;*done=1;return error;
 }
+
+int ssx3_avalanche_sound_end(struct ssx3_avalanche_sound *s)
+{int done=0;return ssx3_avalanche_sound_end_continue(s,&done);}

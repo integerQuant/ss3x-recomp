@@ -59,7 +59,7 @@ int ssx3_grid_basic_update(struct ssx3_grid_basic_actor *a,int *alive)
    b->previous_30=b->position_28;
    ssx3_grid_basic_motion_step(&a->motion,&b->position_28,&b->previous_34);
    int e=ssx3_wscript_execute_object_lane5(b->script,b->object);if(e)return e;
-   if(b->object->actor!=&b->actor){*alive=0;return 0;}
+   if(!b->actor.bound||!b->object||b->object->actor!=&b->actor){*alive=0;return 0;}
   }
  }
  b->actor.source_flags|=1u;b->position_2c=b->position_28;

@@ -56,13 +56,17 @@ int ssx3_test_grid_metadata(struct ssx3_renderer_process *process,
     ssx3_grid_collision_cache_close(&collision_cache)!=EBUSY){error=EIO;goto done;}
  struct ssx3_grid_collision_actor *a=&out->value.actors[0],*b=&out->value.actors[1];
  if(a->tree_size<4||b->tree_size<4||!memcmp(a->tree_data,b->tree_data,4)){error=EIO;goto done;}
- stage="far sphere and shared selector cache";
+ stage="far sphere and exact source cache";
  struct ssx3_grid_collision_query cq={0};float pen[4]={7,7,7,7},contact[4]={9,9,9,9};int hit=-1;
  memcpy(cq.root.center,a->center,sizeof a->center);cq.root.center[0]+=100000.0f;cq.root.radius=1.0f;
  if(ssx3_grid_collision_actor_query(a,&cq,pen,contact,&hit)||hit||pen[0]!=7||contact[0]!=9){error=EIO;goto done;}
  memcpy(cq.root.center,b->center,sizeof b->center);cq.root.center[0]+=100000.0f;hit=-1;
- if(ssx3_grid_collision_actor_query(b,&cq,pen,contact,&hit)||hit||a->hint!=b->hint||
-    collision_cache.small[a->hint].key!=1537){error=EIO;goto done;}
+ if(ssx3_grid_collision_actor_query(b,&cq,pen,contact,&hit)||hit||pen[0]!=7||contact[0]!=9||
+    a->hint>=(a->depth<5?10u:2u)||b->hint>=(b->depth<5?10u:2u)){error=EIO;goto done;}
+ const struct ssx3_grid_collision_cache_slot *slot_a=(a->depth<5?collision_cache.small:collision_cache.large)+a->hint;
+ const struct ssx3_grid_collision_cache_slot *slot_b=(b->depth<5?collision_cache.small:collision_cache.large)+b->hint;
+ if(slot_a==slot_b||slot_a->key!=1537||slot_b->key!=1537||slot_a->source!=a->tree_data||slot_b->source!=b->tree_data||
+    slot_a->source_bytes!=a->tree_size||slot_b->source_bytes!=b->tree_size||slot_a->required!=a->required||slot_b->required!=b->required){error=EIO;goto done;}
  /* The original strict sphere comparison rejects exact tangency. Use
   * the actual transform operation at zero scale to make both squared
   * distances exactly zero without relying on rounded world coordinates. */
@@ -101,12 +105,19 @@ int ssx3_test_grid_metadata(struct ssx3_renderer_process *process,
  if(ssx3_grid_collision_actor_query(a,&cq,pen,contact,&hit)||!hit||
     ssx3_grid_collision_actor_sphere(a,cq.root.center,cq.root.radius,pen,contact,&hit)||!hit||
     !ssx3_grid_world_retire_group(&world,4)||collision_cache.actor_owners||
-    ssx3_grid_collision_cache_close(&collision_cache)!=EBUSY||
-    !ssx3_grid_world_open_group(&world,4,descriptor.groups[4].records)||
+    ssx3_grid_collision_cache_close(&collision_cache)!=EBUSY){error=EIO;goto done;}
+ for(unsigned i=0;i<10;i++)if(collision_cache.small[i].key!=UINT32_MAX||collision_cache.small[i].source){error=EIO;goto done;}
+ for(unsigned i=0;i<2;i++)if(collision_cache.large[i].key!=UINT32_MAX||collision_cache.large[i].source){error=EIO;goto done;}
+ if(!ssx3_grid_world_open_group(&world,4,descriptor.groups[4].records)||
     !ssx3_grid_world_load(&world,&load,4,12,1537,record12_3,record12_3_size,0)){error=EIO;goto done;}
  collision=world.categories[1]->slots[12][6].object;out=ssx3_grid_record12_output(collision);
- if(!out||out->count!=10||out->value.actors[0].hint!=0||collision_cache.small[0].key!=1537||
-    !ssx3_grid_world_retire_group(&world,4)){error=EIO;goto done;}
+ if(!out||out->subtype!=3||out->count!=10||!out->value.actors||out->value.actors[0].hint!=0){error=EIO;goto done;}
+ a=&out->value.actors[0];stage="reloaded collision record source cache";
+ memcpy(cq.root.center,a->center,sizeof a->center);cq.root.center[0]+=100000.0f;cq.root.radius=1.0f;pen[0]=7;contact[0]=9;hit=-1;
+ if(ssx3_grid_collision_actor_query(a,&cq,pen,contact,&hit)||hit||pen[0]!=7||contact[0]!=9||a->hint>=(a->depth<5?10u:2u)){error=EIO;goto done;}
+ slot_a=(a->depth<5?collision_cache.small:collision_cache.large)+a->hint;
+ if(slot_a->key!=1537||slot_a->source!=a->tree_data||slot_a->source_bytes!=a->tree_size||slot_a->required!=a->required||
+    !ssx3_grid_world_retire_group(&world,4)||collision_cache.actor_owners){error=EIO;goto done;}
  stage="metadata prefix and query ownership";
  ssx3_scene_light_regions_initialize(&regions,&world.spatial);regions_open=1;
  if(!regions.slots[0].query){error=ENOMEM;goto done;}

@@ -1,3 +1,4 @@
+#include "native_sound_cancel_outcome.h"
 #include "native_player_reset.h"
 #include "native_player_owner.h"
 #include "native_player_lifecycle.h"
@@ -121,21 +122,39 @@ static int reset_body(struct ssx3_player *p,const struct ssx3_player_reset_servi
  }
  p->reset.value_60c=0;return 0;
 }
-int ssx3_player_reset_attempt(struct ssx3_player *p,const struct ssx3_player_reset_services *s,int *completed)
+int ssx3_player_reset_abort_continue(struct ssx3_player *p,struct ssx3_sound_cancel_outcome *out)
 {
- if(!completed)return EINVAL;*completed=0;if(!p||!s)return EINVAL;
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!p)return EINVAL;
+ out->operation_error=p->reset.failure;out->cleanup_error=p->reset.cleanup_error;
+ if(p->reset.running)return EBUSY;
+ if(!p->reset.failure){out->completed=1;return out->cleanup_error;}
+ p->reset.aborting=1;
+ struct ssx3_player_animation_sound_operation *rider=ssx3_player_rider_sound_operation(p);
+ if(rider){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_player_animation_sound_abort_continue(rider,&child);
+  if(!out->operation_error)out->operation_error=child.operation_error;
+  if(child.cleanup_error&&!p->reset.cleanup_error)p->reset.cleanup_error=child.cleanup_error;
+  out->cleanup_error=p->reset.cleanup_error;if(!child.completed)return e?e:EBUSY;
+ }
+ p->reset.aborting=0;out->completed=1;return out->cleanup_error;
+}
+int ssx3_player_reset_attempt_continue(struct ssx3_player *p,const struct ssx3_player_reset_services *s,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!p||!s)return EINVAL;
+ out->operation_error=p->reset.failure;out->cleanup_error=p->reset.cleanup_error;
  if(p->manager_owner&&(p->manager_owner->sound_start_borrowers||p->manager_owner->mission_construct.stage||p->manager_owner->frame.active||p->manager_owner->state3_physics_effects.active))return EBUSY;
  if(p->reset.running)return EBUSY;
  if(!p->reset.failure){
-  if(p->load_state!=7){*completed=1;return 0;}
+  if(p->load_state!=7){out->completed=1;return out->cleanup_error;}
   p->reset.running=1;int e=reset_body(p,s);p->reset.running=0;
-  if(!e){*completed=1;return 0;}p->reset.failure=e;
+  if(!e){out->completed=1;return out->cleanup_error;}p->reset.failure=e;
  }
- /*A failed launch owns a real context frame. Finish its actual abort before
-  * allowing Script leave/Physics destruction; never retry reset side effects. */
- struct ssx3_player_animation_sound_operation *rider=ssx3_player_rider_sound_operation(p);
- if(rider){int consumed=0;(void)ssx3_player_animation_sound_abort(rider,&consumed);if(!consumed)return p->reset.failure;}
- *completed=1;return p->reset.failure;
+ return ssx3_player_reset_abort_continue(p,out);
+}
+int ssx3_player_reset_attempt(struct ssx3_player *p,const struct ssx3_player_reset_services *s,int *completed)
+{
+ if(!completed)return EINVAL;*completed=0;struct ssx3_sound_cancel_outcome out={0};
+ int e=ssx3_player_reset_attempt_continue(p,s,&out);*completed=out.completed;
+ return out.operation_error?out.operation_error:out.completed?out.cleanup_error:e;
 }
 int ssx3_player_reset(struct ssx3_player *p,const struct ssx3_player_reset_services *s)
 {int completed=0;return ssx3_player_reset_attempt(p,s,&completed);}

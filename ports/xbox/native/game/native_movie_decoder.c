@@ -32,7 +32,8 @@ static int retire_segment(struct ssx3_native_movie_decoder *d)
  if(!d->pinned){bool committed=false;error=ssx3_native_strm_segment_pin_attempt(segment,&committed);
   if(committed)d->pinned=1;if(error)return error;}
  if(!d->returned){
-  error=ssx3_native_strm_segment_return(segment);
+  struct ssx3_native_strm_retirement returned={0};error=ssx3_native_strm_segment_return_continue(segment,&returned);
+  if(returned.completed&&returned.operation_error)error=returned.operation_error;
   int e=pthread_mutex_lock(&segment->owner->lock);
   if(e){d->retirement_error=error?error:e;return d->retirement_error;}
   d->returned=segment->returned;e=pthread_mutex_unlock(&segment->owner->lock);
@@ -87,6 +88,26 @@ int ssx3_native_movie_decoder_submit(struct ssx3_native_movie_decoder *d,struct 
  if(d->pending||d->ready||d->advance.phase)return EBUSY;
  if(d->fault)return EIO;if(d->retirement_error)return d->retirement_error;
  d->pending=segment;return ssx3_native_movie_decoder_resume(d);
+}
+int ssx3_native_movie_decoder_retire_packet_continue(struct ssx3_native_movie_decoder *d,struct ssx3_native_strm_retirement *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_native_strm_retirement){0};if(!d||!d->pending)return EINVAL;
+ if(!d->packet_retire_active){d->packet_retire_active=1;d->packet_retire_operation_error=d->retirement_error?d->retirement_error:(d->fault?EIO:0);}
+ struct ssx3_native_strm_segment *segment=d->pending;int error=0;
+ if(!d->pinned){bool committed=false;error=ssx3_native_strm_segment_pin_attempt(segment,&committed);
+  if(committed){d->pinned=1;if(error&&!d->packet_retire_error)d->packet_retire_error=error;}if(error)goto pending;}
+ if(!d->returned){struct ssx3_native_strm_retirement child={0};error=ssx3_native_strm_segment_return_continue(segment,&child);
+  if(child.operation_error&&!d->packet_retire_operation_error)d->packet_retire_operation_error=child.operation_error;
+  if(child.cleanup_error&&!d->packet_retire_error)d->packet_retire_error=child.cleanup_error;
+  if(child.completed)d->returned=1;else goto pending;
+ }
+ {bool committed=false;error=ssx3_native_strm_segment_unpin_attempt(segment,&committed);
+  if(committed){d->pending=NULL;d->pinned=d->returned=d->decoded=0;out->completed=1;
+   if(error&&!d->packet_retire_error)d->packet_retire_error=error;}}
+pending:
+ out->operation_error=d->packet_retire_operation_error;out->cleanup_error=d->packet_retire_error;
+ if(out->completed){d->packet_retire_active=0;d->packet_retire_operation_error=d->packet_retire_error=0;return out->cleanup_error;}
+ return error?error:EBUSY;
 }
 int ssx3_native_movie_decoder_retire_packet(struct ssx3_native_movie_decoder *d)
 {if(!d||!d->pending)return EINVAL;return retire_segment(d);}

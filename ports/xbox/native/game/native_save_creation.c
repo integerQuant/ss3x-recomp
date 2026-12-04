@@ -29,7 +29,7 @@ int ssx3_native_save_creation_update(struct ssx3_native_save_creation *owner,int
  static const char *const paths[]={"data/icon/Replay/SaveImage.xbx",
   "data/icon/Game/SaveImage.xbx","data/icon/Options/SaveImage.xbx"};
  if(!owner||!owner->phase||!done)return EINVAL;
- if(!source(owner))return EPERM;*done=0;
+ if(!source(owner))return EPERM;*done=0;if(owner->retire_stage)return EBUSY;
  if(owner->phase==CREATE_DIRECTORY){
   if(owner->cancel_requested){owner->result.consumer_cancelled=1;owner->phase=CREATION_DONE;}
   else {
@@ -50,8 +50,10 @@ int ssx3_native_save_creation_update(struct ssx3_native_save_creation *owner,int
   int error=ssx3_native_async_file_poll(owner->load,&ready,&result);
   if(!ready&&!ssx3_native_async_file_is_done(owner->load)&&!owner->cancel_requested)return error;
   size_t transferred=0;
-  if(!ssx3_native_async_file_retire_attempt(owner->load,&transferred,&result))
-   return result.native_error?result.native_error:EBUSY;
+  struct ssx3_native_async_file_retirement retired={0};
+  error=ssx3_native_async_file_retire_continue(owner->load,&transferred,&result,&retired);
+  if(!retired.completed)return error?error:EBUSY;
+  remember(owner,retired.cleanup_error);
   remember(owner,result.native_error);
   if(result.status!=SSX3_NATIVE_FILE_OK)remember(owner,EIO);
   if(result.cancelled||owner->cancel_requested)owner->result.consumer_cancelled=1;
@@ -62,9 +64,10 @@ int ssx3_native_save_creation_update(struct ssx3_native_save_creation *owner,int
  if(owner->phase==CLOSE_IMAGE){
   struct ssx3_native_file_result result={0};
   int error=0;
-  int closed=ssx3_native_async_file_close(&owner->load,&result);
-  if(!closed){remember(owner,result.native_error?result.native_error:EIO);
-   if(owner->load)return result.native_error?result.native_error:EBUSY;}
+  struct ssx3_native_async_file_retirement retired={0};
+  error=ssx3_native_async_file_close_continue(&owner->load,&result,&retired);
+  if(!retired.completed)return error?error:EBUSY;
+  remember(owner,retired.operation_error);remember(owner,retired.cleanup_error);
   if(owner->cancel_requested)owner->result.consumer_cancelled=1;
   if(owner->result.native_error||owner->result.consumer_cancelled)owner->phase=CREATION_DONE;
   else {
@@ -77,22 +80,65 @@ int ssx3_native_save_creation_update(struct ssx3_native_save_creation *owner,int
   int error=0;
   if(!owner->cancel_requested){error=ssx3_native_save_device_poll(owner->device,&complete,&result);if(error)return error;
    if(!complete)return 0;}
-  error=ssx3_native_save_device_retire(owner->device,&result);if(error)return error;
-  owner->device_owned=0;owner->result=result;owner->phase=CREATION_DONE;
+  struct ssx3_native_save_retirement retired={0};error=ssx3_native_save_device_retire_continue(owner->device,&result,&retired);
+  if(!retired.completed)return error?error:EBUSY;
+  owner->device_owned=0;owner->result=result;remember(owner,retired.cleanup_error);owner->phase=CREATION_DONE;
  }
  if(owner->phase==CREATION_DONE){free(owner->image);owner->image=NULL;owner->image_bytes=0;*done=1;}
  return 0;
 }
-int ssx3_native_save_creation_cancel(struct ssx3_native_save_creation *owner)
+static void creation_child(struct ssx3_native_save_creation *owner,int operation,int cleanup)
 {
+ if(operation&&!owner->retire_operation_error)owner->retire_operation_error=operation;
+ if(cleanup&&!owner->retire_error)owner->retire_error=cleanup;
+}
+int ssx3_native_save_creation_cancel_continue(struct ssx3_native_save_creation *owner,struct ssx3_native_save_creation_retirement *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_native_save_creation_retirement){0};
  if(!owner||!owner->phase)return EINVAL;if(!source(owner))return EPERM;
- if(owner->load){int error=0;if(!ssx3_native_async_file_stop(owner->load,&error))return error?error:EIO;}
- if(owner->device_owned){int accepted=0;int error=ssx3_native_save_device_cancel(owner->device,&accepted);if(error)return error;}
- owner->cancel_requested=1;return 0;
+ creation_child(owner,owner->result.native_error?owner->result.native_error:owner->result.progress_error,0);
+ owner->cancel_requested=1;int error=0;
+ if(owner->load){struct ssx3_native_async_file_retirement child={0};int32_t game=-1;
+  error=ssx3_native_async_file_stop_continue(owner->load,&game,&child);creation_child(owner,child.operation_error,child.cleanup_error);
+  if(!child.completed)goto pending;}
+ if(owner->device_owned){int accepted=0;struct ssx3_native_save_retirement child={0};
+  error=ssx3_native_save_device_cancel_continue(owner->device,&accepted,&child);creation_child(owner,child.operation_error,child.cleanup_error);
+  if(!child.completed)goto pending;}
+ out->completed=1;
+pending:
+ out->operation_error=owner->retire_operation_error;out->cleanup_error=owner->retire_error;return out->completed?out->cleanup_error:error?error:EBUSY;
+}
+int ssx3_native_save_creation_cancel(struct ssx3_native_save_creation *owner)
+{struct ssx3_native_save_creation_retirement out={0};return ssx3_native_save_creation_cancel_continue(owner,&out);}
+int ssx3_native_save_creation_retire_continue(struct ssx3_native_save_creation *owner,struct ssx3_native_save_creation_retirement *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_native_save_creation_retirement){0};if(!owner)return EINVAL;
+ if(!owner->phase){out->completed=1;return 0;}if(!source(owner))return EPERM;if(owner->retire_running)return EBUSY;
+ owner->retire_running=1;int error=0;
+ if(!owner->retire_stage){owner->retire_stage=1;
+  creation_child(owner,owner->result.native_error?owner->result.native_error:owner->result.progress_error,0);}
+ if(owner->retire_stage==1){struct ssx3_native_save_creation_retirement child={0};error=ssx3_native_save_creation_cancel_continue(owner,&child);
+  if(!child.completed)goto pending;owner->retire_stage=2;}
+ if(owner->retire_stage==2&&owner->load){size_t transferred=0;struct ssx3_native_file_result result={0};struct ssx3_native_async_file_retirement child={0};
+  error=ssx3_native_async_file_retire_continue(owner->load,&transferred,&result,&child);creation_child(owner,child.operation_error,child.cleanup_error);
+  if(!child.completed)goto pending;owner->retire_stage=3;}
+ else if(owner->retire_stage==2)owner->retire_stage=3;
+ if(owner->retire_stage==3&&owner->load){struct ssx3_native_file_result result={0};struct ssx3_native_async_file_retirement child={0};
+  error=ssx3_native_async_file_close_continue(&owner->load,&result,&child);creation_child(owner,child.operation_error,child.cleanup_error);
+  if(!child.completed)goto pending;owner->retire_stage=4;}
+ else if(owner->retire_stage==3)owner->retire_stage=4;
+ if(owner->retire_stage==4&&owner->device_owned){struct ssx3_native_save_result result={0};struct ssx3_native_save_retirement child={0};
+  error=ssx3_native_save_device_retire_continue(owner->device,&result,&child);creation_child(owner,child.operation_error,child.cleanup_error);
+  if(!child.completed)goto pending;owner->device_owned=0;owner->result=result;}
+ free(owner->image);owner->image=NULL;owner->image_bytes=0;owner->phase=CREATION_DONE;
+ out->operation_error=owner->retire_operation_error;out->cleanup_error=owner->retire_error;
+ *owner=(struct ssx3_native_save_creation){0};out->completed=1;return out->cleanup_error;
+pending:
+ owner->retire_running=0;out->operation_error=owner->retire_operation_error;out->cleanup_error=owner->retire_error;return error?error:EBUSY;
 }
 int ssx3_native_save_creation_close(struct ssx3_native_save_creation *owner)
 {
  if(!owner)return EINVAL;if(!owner->phase)return 0;if(!source(owner))return EPERM;
- if(owner->phase!=CREATION_DONE||owner->load||owner->device_owned)return EBUSY;
+ if(owner->retire_running||owner->retire_stage||owner->phase!=CREATION_DONE||owner->load||owner->device_owned)return EBUSY;
  free(owner->image);*owner=(struct ssx3_native_save_creation){0};return 0;
 }

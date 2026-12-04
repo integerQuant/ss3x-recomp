@@ -16,9 +16,11 @@ struct ssx3_grid_deform_parameters {
 struct ssx3_grid_deform_segments {
  int32_t count;float value[7],spacing;
  struct ssx3_grid_deform_segment *nodes;
+ float (*acceleration)[4],*torque;
 };
 /* Complete owned segment initialization. Original parameters and the real
  * process zero vector are supplied by the enclosing actor constructor. */
+int ssx3_grid_deform_segments_allocate(struct ssx3_grid_deform_segments *,const float zero[4]);
 int ssx3_grid_deform_segments_open(struct ssx3_grid_deform_segments *,
  const struct ssx3_grid_deform_parameters *,float length,const float zero[4]);
 void ssx3_grid_deform_segments_close(struct ssx3_grid_deform_segments *);

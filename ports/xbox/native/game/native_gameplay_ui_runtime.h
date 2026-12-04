@@ -12,4 +12,7 @@ int ssx3_gameplay_message_center_sound_abort(struct ssx3_native_gameplay_state *
 int ssx3_gameplay_frame_ui(struct ssx3_native_gameplay_state *,int *continue_frame);
 int ssx3_gameplay_frame_ui_abort(struct ssx3_native_gameplay_state *);
 int ssx3_gameplay_map_contexts_active(const struct ssx3_native_gameplay_state *);
+struct ssx3_sound_cancel_outcome;
+int ssx3_gameplay_message_center_sound_abort_continue(struct ssx3_native_gameplay_state *,struct ssx3_sound_cancel_outcome *);
+int ssx3_gameplay_frame_ui_abort_continue(struct ssx3_native_gameplay_state *,struct ssx3_sound_cancel_outcome *);
 #endif

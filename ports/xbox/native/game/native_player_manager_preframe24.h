@@ -8,4 +8,6 @@ int ssx3_player_manager_state3_preframe24(struct ssx3_player_manager *,int *comp
 /* Fatal native unwind preserves all completed Source changes and releases
  * only the retained continuation. */
 int ssx3_player_manager_state3_preframe24_abort(struct ssx3_player_manager *);
+struct ssx3_sound_cancel_outcome;
+int ssx3_player_manager_state3_preframe24_abort_continue(struct ssx3_player_manager *,struct ssx3_sound_cancel_outcome *);
 #endif

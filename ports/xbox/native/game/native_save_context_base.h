@@ -64,13 +64,17 @@ struct ssx3_save_context_base {
  void *prepared_write;size_t prepared_write_size;
  unsigned prepared_write_kind,prepared_write_profile;
  unsigned char signature[20];
+ unsigned ui_update_stage;
  unsigned io_active,io_retired,io_kind,io_profile,io_write,io_cancelled,restore_started;
+ int replay_retire_error;
+ struct ssx3_native_save_retirement io_retirement,close_retirement,capture_retirement;unsigned io_cancel_stage;
 };
 int ssx3_save_context_base_construct(struct ssx3_save_context_base *,struct ssx3_native_first_state *,
  unsigned kind,unsigned save_mode,const struct ssx3_save_context_derived_ops *,int *native_error);
 int ssx3_save_context_base_construct_gameplay(struct ssx3_save_context_base *,struct ssx3_native_gameplay_state *,
  unsigned,unsigned,const struct ssx3_save_context_derived_ops *,int *);
 int ssx3_save_context_ensure_manager(struct ssx3_save_context_base *,int *native_error);
+int ssx3_save_context_base_resume_update(struct ssx3_save_context_base *,int *native_error);
 int ssx3_save_context_base_update(struct ssx3_save_context_base *,struct ssx3_native_ui_input *,int *native_error);
 int ssx3_save_context_is_ready(struct ssx3_save_context_base *,int *ready,int *native_error);
 int ssx3_save_context_show_page(struct ssx3_save_context_base *,unsigned page,int *native_error);
@@ -98,4 +102,5 @@ int ssx3_save_context_common_check_capacity(struct ssx3_save_context_base *,int 
 int ssx3_save_context_common_capacity_dialog(struct ssx3_save_context_base *,int *);
 int ssx3_save_context_common_close_dialog(struct ssx3_save_context_base *,int *);
 int ssx3_save_context_common_read_complete(struct ssx3_save_context_base *,int *);
+int ssx3_save_context_base_close_screens_continue(struct ssx3_save_context_base *,struct ssx3_native_save_retirement *);
 #endif
