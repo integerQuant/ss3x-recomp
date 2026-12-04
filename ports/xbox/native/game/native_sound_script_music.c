@@ -78,7 +78,7 @@ int ssx3_sound_script_music_pulse(struct ssx3_native_sound_context *s,int32_t pu
 }
 int ssx3_sound_gameplay_pending_music_update(struct ssx3_native_sound_context *s,int *done)
 {
- if(!done)return EINVAL;*done=0;int e=admit(s);if(e)return e;
+ if(!done)return EINVAL;*done=0;if(s&&s->process&&s->process->callbacks&&ssx3_process_callbacks_is_actor(s->process->callbacks)&&s->script_music.consuming)s->script_music.music_pending=0;int e=admit(s);if(e)return e;
  struct ssx3_audio_channel_actor *actor=s->inherited.clock.actor;
  if(s->script_music.cleanup_stage)return EBUSY;
  if(!s->script_music.consuming){
@@ -113,10 +113,11 @@ int ssx3_sound_gameplay_pending_music_update(struct ssx3_native_sound_context *s
 choose:
  if(op->consuming_stage==2){int selected=0;e=ssx3_sound_gameplay_choose_song(s,&op->choice,&selected);
   if(selected){op->consuming_stage=3;if(e)return op->consuming_error=e;}else return e?e:EBUSY;}
- if(op->consuming_stage==3){int loaded=0;
-  if(op->consuming_program)e=ssx3_sound_gameplay_load_program(s,op->consuming_program,12,&loaded);
-  else e=ssx3_sound_gameplay_load_current_music(s,op->consuming_code==2||op->consuming_code==3?36:0,&loaded);
-  if(!loaded)return e?e:EBUSY;op->consuming_stage=4;if(e)return op->consuming_error=e;
+ if(op->consuming_stage==3){int retained=0;struct ssx3_sound_cancel_outcome child={0};unsigned startup=op->consuming_program?(op->consuming_program==4?3u:5u):2u;
+  int32_t selection=op->consuming_program?12:(op->consuming_code==2||op->consuming_code==3?36:0);
+  e=ssx3_sound_countdown_music_owned_continue(s,startup,selection,op->consuming_program,op,&retained,&child);op->music_owned=retained;op->music_pending=child.pending;
+  if(child.operation_error&&!op->consuming_error)op->consuming_error=child.operation_error;if(child.cleanup_error&&!op->cleanup.cleanup_error)op->cleanup.cleanup_error=child.cleanup_error;
+  if(!child.completed||e||op->consuming_error||op->cleanup.cleanup_error){if(e&&!child.pending&&!op->consuming_error&&!op->cleanup.cleanup_error)op->consuming_error=e;return e?e:op->consuming_error?op->consuming_error:op->cleanup.cleanup_error?op->cleanup.cleanup_error:EBUSY;}op->consuming_stage=4;
  }
  int lock=ssx3_native_audio_actor_lock(actor);if(lock)return e?e:lock;
  if(op->reset_requested)s->gameplay_events.course_5e38=23;
@@ -139,11 +140,11 @@ int ssx3_sound_gameplay_pending_music_abort_continue(struct ssx3_native_sound_co
   if(done){if(e&&!op->cleanup.cleanup_error)op->cleanup.cleanup_error=e;op->cleanup_stage=2;}
   if(!done){*out=op->cleanup;return e?e:EBUSY;}}
  if(op->cleanup_stage==2){
-  if(op->consuming&&s->countdown_one.stage){struct ssx3_sound_cancel_outcome child={0};
-   e=ssx3_sound_countdown_music_one_abort_continue(s,&child);
+  if(op->music_owned){struct ssx3_sound_cancel_outcome child={0};
+   e=ssx3_sound_countdown_music_one_owned_abort_continue(s,op,&child);
    if(child.operation_error&&!op->cleanup.operation_error)op->cleanup.operation_error=child.operation_error;
    if(child.cleanup_error&&!op->cleanup.cleanup_error)op->cleanup.cleanup_error=child.cleanup_error;
-   if(!child.completed){*out=op->cleanup;return e?e:EBUSY;}
+   if(!child.completed){*out=op->cleanup;out->pending=child.pending&&!out->operation_error&&!out->cleanup_error;return e?e:EBUSY;}op->music_owned=op->music_pending=0;
    if(e&&!op->cleanup.cleanup_error)op->cleanup.cleanup_error=e;
   }op->cleanup_stage=3;
  }
@@ -165,7 +166,7 @@ int ssx3_sound_challenge_cancel_music_clock(struct ssx3_native_sound_context *s,
 
 int ssx3_sound_chartune_start(struct ssx3_native_sound_context *s,int *completed)
 {
- if(!completed)return EINVAL;*completed=0;int e=admit(s);if(e)return e;
+ if(!completed)return EINVAL;*completed=0;if(s&&s->process&&s->process->callbacks&&ssx3_process_callbacks_is_actor(s->process->callbacks)&&s->chartune.method==1)s->chartune.music_pending=0;int e=admit(s);if(e)return e;
  if(s->chartune.cleanup_stage)return EBUSY;if(s->chartune.error)return s->chartune.error;if(s->chartune.cleanup.cleanup_error)return s->chartune.cleanup.cleanup_error;
  struct ssx3_native_game_process_context *g=ssx3_native_game_process_current();
  if(!g||!g->gameplay||!g->gameplay->replay)return ENODATA;
@@ -181,9 +182,10 @@ int ssx3_sound_chartune_start(struct ssx3_native_sound_context *s,int *completed
   s->chartune.selection=selection[character];
  }
  if(s->chartune.method!=1)return EBUSY;
- int done=0;e=ssx3_sound_gameplay_load_chartune(s,s->chartune.selection,&done);
- if(e){if(!done&&(e==EBUSY||e==EAGAIN)&&!s->countdown_one.error)return e;return s->chartune.error=e;}
- if(!done)return EBUSY;s->chartune.stage=0;s->chartune.method=0;*completed=1;return 0;
+ int retained=0;struct ssx3_sound_cancel_outcome child={0};e=ssx3_sound_countdown_music_owned_continue(s,7,s->chartune.selection,0,&s->chartune,&retained,&child);
+ s->chartune.music_owned=retained;s->chartune.music_pending=child.pending;
+ if(child.operation_error&&!s->chartune.error)s->chartune.error=child.operation_error;if(child.cleanup_error&&!s->chartune.cleanup.cleanup_error)s->chartune.cleanup.cleanup_error=child.cleanup_error;
+ if(e||!child.completed||s->chartune.error||s->chartune.cleanup.cleanup_error){if(e&&!child.pending&&!s->chartune.error&&!s->chartune.cleanup.cleanup_error)s->chartune.error=e;return e?e:s->chartune.error?s->chartune.error:s->chartune.cleanup.cleanup_error?s->chartune.cleanup.cleanup_error:EBUSY;}s->chartune.stage=0;s->chartune.method=0;*completed=1;return 0;
 }
 int ssx3_sound_chartune_enter(struct ssx3_native_sound_context *s,int *completed)
 {
@@ -244,11 +246,11 @@ int ssx3_sound_chartune_abort_continue(struct ssx3_native_sound_context *s,struc
  if(!op->cleanup_stage){op->cleanup_stage=1;op->cleanup.operation_error=op->error;}
  *out=op->cleanup;int e=0;
  if(op->cleanup_stage==1){
-  if(s->countdown_one.stage&&op->method==1&&s->countdown_one.startup==7&&s->countdown_one.selection==op->selection){
-   struct ssx3_sound_cancel_outcome child={0};e=ssx3_sound_countdown_music_one_abort_continue(s,&child);
+  if(op->music_owned){
+   struct ssx3_sound_cancel_outcome child={0};e=ssx3_sound_countdown_music_one_owned_abort_continue(s,op,&child);
    if(child.operation_error&&!op->cleanup.operation_error)op->cleanup.operation_error=child.operation_error;
    if(child.cleanup_error&&!op->cleanup.cleanup_error)op->cleanup.cleanup_error=child.cleanup_error;
-   if(!child.completed){*out=op->cleanup;return e?e:EBUSY;}if(e&&!op->cleanup.cleanup_error)op->cleanup.cleanup_error=e;
+   if(!child.completed){*out=op->cleanup;out->pending=child.pending&&!out->operation_error&&!out->cleanup_error;return e?e:EBUSY;}op->music_owned=op->music_pending=0;if(e&&!op->cleanup.cleanup_error)op->cleanup.cleanup_error=e;
   }op->cleanup_stage=2;
  }
  if(op->cleanup_stage==2){
@@ -296,7 +298,7 @@ static int transition_music_step(struct ssx3_native_sound_context *s,int *comple
  }
  if(op->stage==5){int admitted=0;struct ssx3_sound_cancel_outcome out={0};
   e=ssx3_native_game_audio_stop_music_owned_outcome_continue(&s->game_audio,op,&admitted,&out);
-  if(admitted&&!out.completed)op->stop_started=1;
+  if(admitted&&!out.completed){op->stop_started=1;op->pending=out.pending&&!out.operation_error&&!out.cleanup_error;}
   if(out.cleanup_error&&!op->cleanup.cleanup_error)op->cleanup.cleanup_error=out.cleanup_error;
   if(out.operation_error&&!op->error)op->error=out.operation_error;
   if(out.cleanup_error&&!op->error)op->error=out.cleanup_error;
@@ -305,8 +307,9 @@ static int transition_music_step(struct ssx3_native_sound_context *s,int *comple
   if(e){if(e!=EBUSY&&e!=EAGAIN)op->error=e;return e;}
   if(!out.completed)return EBUSY;}
  if(op->stage==6){child=0;e=ssx3_sound_gameplay_choose_song(s,&op->choice,&child);if(child){op->stage=7;if(e){op->error=e;return e;}}if(e||!child)goto out;}
- if(op->stage==7){child=0;e=ssx3_sound_gameplay_load_current_music(s,0,&child);if(child){op->stage=8;if(e){op->error=e;return e;}}
-  if(e&&s->countdown_one.error){op->error=e;return e;}if(e||!child)goto out;}
+ if(op->stage==7){int retained=0;struct ssx3_sound_cancel_outcome result={0};e=ssx3_sound_countdown_music_owned_continue(s,2,0,0,op,&retained,&result);op->music_owned=retained;op->music_pending=op->pending=result.pending;
+  if(result.operation_error&&!op->error)op->error=result.operation_error;if(result.cleanup_error&&!op->cleanup.cleanup_error)op->cleanup.cleanup_error=result.cleanup_error;
+  if(result.completed)op->stage=8;if(e||!result.completed||op->error||op->cleanup.cleanup_error){if(e&&!result.pending&&!op->error&&!op->cleanup.cleanup_error)op->error=e;return e?e:op->error?op->error:op->cleanup.cleanup_error?op->cleanup.cleanup_error:EBUSY;}}
  if(op->stage==8){int32_t i=s->music.current_song;
   if(i<0||(size_t)i>=s->music.count||!s->music.entries[i].song){e=ENODATA;goto out;}
   int committed=0;e=ssx3_sound_gameplay_transition_announcement(s,s->music.entries[i].song->sed_value,&committed);
@@ -318,7 +321,7 @@ out:
 }
 int ssx3_sound_gameplay_transition_music(struct ssx3_native_sound_context *s,int *completed)
 {
- if(!completed)return EINVAL;*completed=0;int e=admit(s);if(e)return e;
+ if(!completed)return EINVAL;*completed=0;if(s&&s->process&&s->process->callbacks&&ssx3_process_callbacks_is_actor(s->process->callbacks))s->transition_music.music_pending=s->transition_music.pending=0;int e=admit(s);if(e)return e;
  e=ssx3_native_audio_actor_lock(s->inherited.clock.actor);if(e)return e;
  e=transition_music_step(s,completed);
  int unlock=ssx3_native_audio_actor_unlock(s->inherited.clock.actor);
@@ -337,10 +340,10 @@ int ssx3_sound_gameplay_transition_music_abort_continue(struct ssx3_native_sound
   if(child){if(e&&!op->cleanup.cleanup_error)op->cleanup.cleanup_error=e;op->cleanup_stage=2;}
   if(!child){*out=op->cleanup;return e?e:EBUSY;}}
  if(op->cleanup_stage==2){
-  if(op->stage==7&&s->countdown_one.stage){struct ssx3_sound_cancel_outcome result={0};e=ssx3_sound_countdown_music_one_abort_continue(s,&result);
+  if(op->music_owned){struct ssx3_sound_cancel_outcome result={0};e=ssx3_sound_countdown_music_one_owned_abort_continue(s,op,&result);
    if(result.operation_error&&!op->cleanup.operation_error)op->cleanup.operation_error=result.operation_error;
    if(result.cleanup_error&&!op->cleanup.cleanup_error)op->cleanup.cleanup_error=result.cleanup_error;
-   if(!result.completed){*out=op->cleanup;return e?e:EBUSY;}if(e&&!op->cleanup.cleanup_error)op->cleanup.cleanup_error=e;
+   if(!result.completed){*out=op->cleanup;out->pending=result.pending&&!out->operation_error&&!out->cleanup_error;return e?e:EBUSY;}op->music_owned=op->music_pending=0;if(e&&!op->cleanup.cleanup_error)op->cleanup.cleanup_error=e;
   }op->cleanup_stage=3;
  }
  if(op->cleanup_stage==3){

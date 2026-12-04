@@ -785,6 +785,7 @@ int ssx3_sound_speech_reset_voice_zero_owned_continue(struct ssx3_sound_speech *
  if(child.operation_error&&!receipt->error)receipt->error=child.operation_error;
  if(child.cleanup_error&&!receipt->cleanup_error)receipt->cleanup_error=child.cleanup_error;
  if(child.completed){ssx3_sound_stream_release_live(receipt->stream);receipt->stream=NULL;out->completed=1;goto done;}
+ out->pending=child.pending_io&&!receipt->error&&!receipt->cleanup_error;
  {int pending=0,check=ssx3_sound_stream_reset_is_pending(receipt->stream,&pending);
   if(check){if(!receipt->cleanup_error)receipt->cleanup_error=check;if(!e)e=check;}
   else if(!pending){ssx3_sound_stream_release_live(receipt->stream);receipt->stream=NULL;if(aborting)out->completed=1;}}
@@ -793,7 +794,7 @@ pending:
  if(!receipt->stream&&o->reset_owner==receipt)o->reset_owner=NULL;
  {int unlock=o->clock&&o->clock->actor?ssx3_native_audio_actor_unlock(o->clock->actor):0;
   if(unlock&&!receipt->cleanup_error)receipt->cleanup_error=unlock;
-  out->operation_error=receipt->error;out->cleanup_error=receipt->cleanup_error;return e?e:unlock?unlock:EBUSY;}
+  out->operation_error=receipt->error;out->cleanup_error=receipt->cleanup_error;if(out->operation_error||out->cleanup_error||!receipt->stream)out->pending=0;return e?e:unlock?unlock:EBUSY;}
 done:
  if(o->reset_owner==receipt)o->reset_owner=NULL;
  out->operation_error=receipt->error;out->cleanup_error=receipt->cleanup_error;
@@ -853,7 +854,7 @@ int ssx3_sound_speech_scene18_pending(struct ssx3_sound_speech *o,int *pending,i
  if(!o||!pending||!diagnostic)return EINVAL;*pending=0;*diagnostic=0;int e=enter_speech(o);if(e)return e;
  if(o->actor_lost)*diagnostic=EIO;
  else if(o->voices)for(unsigned i=0;i<2;i++)if(o->voices[i]&&o->voices[i]->launch.error){*diagnostic=o->voices[i]->launch.error;break;}
- if(!*diagnostic)*pending=1;return leave_speech(o,0);
+ return leave_speech(o,0);
 }
 int ssx3_sound_speech_process_pending_group_zero(struct ssx3_sound_speech *o,struct ssx3_speech_schedule *schedule,
  struct ssx3_speech_banks *banks,const uint32_t *flag,int32_t *count)

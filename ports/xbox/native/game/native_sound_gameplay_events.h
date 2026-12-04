@@ -12,11 +12,11 @@ struct ssx3_sound_gameplay_events {
  struct ssx3_sound_song_choice choice;
  struct ssx3_sound_finish_cue cue;
  struct ssx3_speech_reset_receipt event_reset,callback_reset;
- unsigned abort_stage,cancel_stage;
+ unsigned abort_stage,cancel_stage,event_pending,music_owned;
  struct ssx3_sound_cancel_outcome abort_out,cancel_out,speech_retire_out;
  unsigned stage,kind,callback_active,startup_phase,prepare_stage,prepare_loan,callback3_phase,callback3_retire_phase,callback3_group_reserved;
  struct ssx3_sound_clock_entry *callback3_entry;uint32_t callback3_language;
- int error,callback_error,prepare_error;uint8_t speech_error,music_first,guard_53f0;
+ int error,callback_error,prepare_error,event_cleanup_error;uint8_t speech_error,music_first,guard_53f0;
  int32_t course_5e38,prepare_target;
  struct ssx3_sound_song_choice prepare_choice;
  uint8_t enabled_5e34;

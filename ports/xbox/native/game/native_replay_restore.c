@@ -32,7 +32,7 @@
 int ssx3_replay_restore_scope_begin(struct ssx3_replay_restore_scope *o,struct ssx3_native_gameplay_state *g,const void *owner)
 {
  if(!o||o->game||o->actor||o->owner||o->cancel||o->cancel_context||o->restore_users||o->cancelling||!g||!g->constructed||!owner)return EINVAL;
- if(g->replay_restore_scope||g->replay_restore_active)return EBUSY;
+ if(g->replay_restore_scope||g->replay_restore_active||g->restart_request.owner||g->course_restart.owner)return EBUSY;
  if(!g->module_parent||!g->module_parent->source_actor)return ENODATA;
  struct ssx3_native_actor *actor=g->module_parent->source_actor;
  if(!ssx3_native_actor_is_current(actor))return EPERM;

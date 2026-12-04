@@ -488,3 +488,14 @@ children. Menu callback failure is terminal even if its input receipt remains
 held for cancellation. Camera restart cancellation also restores the prior view
 flag if the operation failed after changing it. Source reviewed and production
 title compiled; runtime qualification remains open.
+
+Pause/restart continuations previously inferred resumable work from stage numbers,
+shared music tuples or an `EBUSY` result. These could adopt another caller's work,
+hide a synchronous refusal or lose a cleanup failure. The connected native owners
+now return actual child receipts and retain their initiating caller through cancel,
+shutdown and reuse. A completed restart body retains its later Sound finish until
+consumed or explicitly acknowledged. Movie preparation completes its real file
+callback join before returning; an active phase alone cannot claim an async wait.
+[Pause and return](Pause%20and%20return.md) owns the implementation and qualification
+boundary. Main and independent source reviews and combined production-title compilation
+passed. These changes have not been exercised in a new game run.

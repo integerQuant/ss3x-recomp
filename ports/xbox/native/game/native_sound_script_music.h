@@ -5,16 +5,16 @@
 struct ssx3_native_sound_context;struct ssx3_sound_clock_entry;
 struct ssx3_sound_chartune {
  unsigned stage,method;int error,valid;int32_t saved,selection;uint8_t active,deferred;
- unsigned cleanup_stage,stop_started,leave_pending;struct ssx3_sound_cancel_outcome cleanup,leave_out;
+ unsigned cleanup_stage,stop_started,leave_pending,music_owned,music_pending;struct ssx3_sound_cancel_outcome cleanup,leave_out;
 };
 struct ssx3_sound_transition_music {
- struct ssx3_sound_song_choice choice;unsigned stage,cleanup_stage,stop_started;int error,cleanup_error;
+ struct ssx3_sound_song_choice choice;unsigned stage,cleanup_stage,stop_started,music_owned,music_pending,pending;int error,cleanup_error;
  struct ssx3_sound_cancel_outcome cleanup;
 };
 struct ssx3_sound_script_music {
  struct ssx3_sound_song_choice choice;
  unsigned phase,consuming,consuming_stage,consuming_program,reset_requested;int error;int32_t consuming_code;
- unsigned cleanup_stage;int consuming_error;struct ssx3_sound_cancel_outcome cleanup;
+ unsigned cleanup_stage,music_owned,music_pending;int consuming_error;struct ssx3_sound_cancel_outcome cleanup;
  int32_t pending_code; /* Source +5E30; protected by the real audio actor. */
 };
 /* 10F078 pulses21..25: selection, current-sequence fade, real clock entry. */

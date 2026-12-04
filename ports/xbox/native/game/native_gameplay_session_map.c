@@ -236,7 +236,7 @@ int ssx3_gameplay_session_map_pending(const struct ssx3_ui_context *base)
 {
  if(!ssx3_gameplay_session_map_is_context(base))return 0;const struct session_map *s=(const void *)base;
  struct ssx3_native_game_audio *audio=s->game->process->frontend->audio;if(s->failure||!audio||!audio->owner||s->action_stage!=2)return 0;
- return s->transition_owned&&audio->owner->transition_music.stage&&!audio->owner->transition_music.error;
+ return s->transition_owned&&audio->owner->transition_music.pending&&!audio->owner->transition_music.error&&!audio->owner->transition_music.cleanup.cleanup_error;
 }
 int ssx3_gameplay_session_map_open(struct ssx3_native_gameplay_state *g,struct ssx3_ui_context **out)
 {

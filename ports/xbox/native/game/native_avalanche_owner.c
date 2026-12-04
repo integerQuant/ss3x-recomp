@@ -94,19 +94,22 @@ int ssx3_avalanche_bind_resource(struct ssx3_avalanche_owner *o)
  e=walk_resource(o,1);if(!e)o->resource_bound=1;return e;
 }
 
-int ssx3_avalanche_clear_definitions_continue(struct ssx3_avalanche_owner *o,int *done)
+int ssx3_avalanche_clear_definitions_owned_continue(struct ssx3_avalanche_owner *o,const void *caller,int *retained,struct ssx3_sound_cancel_outcome *out)
 {
- if(!done)return EINVAL;*done=0;
- if(!o||!o->constructed)return EINVAL;
+ if(!out||!retained)return EINVAL;*retained=0;*out=(struct ssx3_sound_cancel_outcome){0};
+ if(!o||!o->constructed||!caller)return EINVAL;if(o->clear_active&&o->clear_owner!=caller)return EBUSY;if(o->clear_active){*retained=1;*out=o->clear_retirement;}
  if((o->install&&!o->install_internal)||(o->restore_active&&!o->restore_internal))return EBUSY;
  /* 138A60 retires every real instance before freeing definitions. */
- if(!o->clear_active){o->clear_active=1;o->clear_cursor=0;o->clear_error=0;}
- while(o->clear_cursor<16){size_t i=o->clear_cursor;int retired=0;
-  int e=ssx3_avalanche_retire_instance_continue(o,i,&retired);
+ if(!o->clear_active){o->clear_active=1;o->clear_owner=caller;*retained=1;o->clear_cursor=0;o->clear_error=0;o->clear_retirement=(struct ssx3_sound_cancel_outcome){0};}
+ while(o->clear_cursor<16){size_t i=o->clear_cursor;struct ssx3_sound_cancel_outcome child={0};
+  int e=ssx3_avalanche_retire_instance_outcome(o,i,&child);
+  if(child.operation_error&&!o->clear_retirement.operation_error)o->clear_retirement.operation_error=child.operation_error;
+  if(child.cleanup_error&&!o->clear_retirement.cleanup_error)o->clear_retirement.cleanup_error=child.cleanup_error;
   if(o->active_instances[i]&&o->active_instances[i]->retire_error&&!o->clear_error)o->clear_error=o->active_instances[i]->retire_error;
-  if(!retired)return e?e:EBUSY;if(e&&!o->clear_error)o->clear_error=e;++o->clear_cursor;
+  *out=o->clear_retirement;if(!child.completed){out->pending=child.pending&&!out->operation_error&&!out->cleanup_error&&!o->clear_error;return e?e:EBUSY;}
+  if(e&&!o->clear_error)o->clear_error=e;if(e&&!child.operation_error&&!child.cleanup_error&&!o->clear_retirement.cleanup_error)o->clear_retirement.cleanup_error=e;++o->clear_cursor;
  }
- for(size_t i=0;i<64;i++)if(o->nodes[i].definition)return EBUSY;
+ for(size_t i=0;i<64;i++)if(o->nodes[i].definition){*out=o->clear_retirement;return EBUSY;}
  /* Source loses separately allocated samples in the borrowed-wire case.
   * Keep that allocation alive until process retirement. */
  struct ssx3_avalanche_definition_root *r=o->definitions;
@@ -128,8 +131,10 @@ int ssx3_avalanche_clear_definitions_continue(struct ssx3_avalanche_owner *o,int
  o->definitions=NULL;o->resource_bound=0;
  memset(o->definition_lookup,0,sizeof o->definition_lookup);o->definition_count=0;
  if(o->resource_owned){free((void *)o->resource);o->resource=NULL;o->resource_size=0;o->resource_owned=0;}
- o->loading=0;int error=o->clear_error;o->clear_error=0;o->clear_cursor=0;o->clear_active=0;*done=1;return error;
+ o->loading=0;int error=o->clear_error;o->clear_error=0;o->clear_cursor=0;o->clear_active=0;o->clear_owner=NULL;*retained=0;*out=o->clear_retirement;if(error&&!out->operation_error&&!out->cleanup_error)out->cleanup_error=error;out->completed=1;o->clear_retirement=(struct ssx3_sound_cancel_outcome){0};return out->cleanup_error;
 }
+int ssx3_avalanche_clear_definitions_continue(struct ssx3_avalanche_owner *o,int *done)
+{if(!done)return EINVAL;struct ssx3_sound_cancel_outcome out={0};int retained=0;int e=ssx3_avalanche_clear_definitions_owned_continue(o,o,&retained,&out);*done=out.completed;return out.completed&&out.operation_error?out.operation_error:e;}
 int ssx3_avalanche_clear_definitions(struct ssx3_avalanche_owner *o)
 {int done=0;return ssx3_avalanche_clear_definitions_continue(o,&done);}
 

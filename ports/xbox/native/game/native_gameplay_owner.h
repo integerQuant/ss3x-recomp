@@ -50,22 +50,22 @@ struct ssx3_native_gameplay_state {
  /* CA830, actual Source start continuation, only while its owner is live. */
  struct {unsigned stage,canceling;int error;struct ssx3_sound_cancel_outcome cancel;struct ssx3_native_script_runtime *script;
   struct ssx3_native_sound_context *sound;} activation;
- struct {unsigned active,stage,entry_done,exit_only; int error,abort_error; uint8_t ready; int32_t category,session,stack_depth;
+ struct {unsigned active,stage,entry_done,exit_only,sound_owned,sound_pending,exit_pending,reset_owned,reset_pending,script_cancel_owned,script_cancel_pending; int error,abort_error,sound_cleanup_error; const void *exit_owner; uint8_t ready; int32_t category,session,stack_depth;
   struct ssx3_native_script_runtime *script;
   struct ssx3_ui_context *hud_child; /* the actual C7E00 child, if published */
   struct ssx3_player_reset_services reset;
   struct ssx3_player_transition_pose pose;
   struct ssx3_character_transition_relationship relationship;} state_two;
  struct {unsigned stage; int error,session,category; struct ssx3_native_sound_context *sound;} state_three;
- struct {unsigned stage,view,view_stage,trigger_stage,queue_owned,script_abort_index;size_t trigger_index;uint32_t tick;int error,abort_error;struct ssx3_native_sound_context *sound;struct ssx3_native_script_runtime *script;} course_restart;
- struct {unsigned active,entry_stage,update_stage,select_stage,exit_stage,exit_index,view_stage,script_touched,phase_owned,snapshot_bound;uint32_t view_tick;int error;struct ssx3_game_view_algorithm *view_created;struct ssx3_native_script_runtime *script;struct ssx3_script_ass1_producer producer;struct ssx3_character_transition_relationship relationship;} state_five;
+ struct {unsigned stage,view,view_stage,trigger_stage,queue_owned,script_abort_index,script_touched,merge_owned,clear_owned,sound_owned;const void *owner;size_t trigger_index;uint32_t tick;int error,abort_error;unsigned pending;struct ssx3_sound_cancel_outcome retirement;struct ssx3_native_sound_context *sound;struct ssx3_native_script_runtime *script;} course_restart;
+ struct {unsigned active,entry_stage,update_stage,select_stage,exit_stage,exit_index,view_stage,script_touched,phase_owned,snapshot_bound,script_play_pending,script_cancel_owned,script_cancel_pending;uint32_t view_tick;int error,cleanup_error;struct ssx3_game_view_algorithm *view_created;struct ssx3_native_script_runtime *script;struct ssx3_script_ass1_producer producer;struct ssx3_character_transition_relationship relationship;} state_five;
  struct {unsigned select_stage,entry_stage;int error;struct ssx3_native_sound_context *sound;} state_twelve;
- struct {unsigned active,select_stage,entry_stage,index,result_kind;uint8_t ready;} state_seven;
- struct {unsigned active,stage,phase,update_stage,abort_stage,channels_touched,snapshot_bound;uint32_t ticks;int error,abort_error;int32_t remaining,index;uint8_t special;struct ssx3_native_script_runtime *script;struct ssx3_script_transition_operation transition;struct ssx3_script_transition_advance advance;} state_thirteen;
+ struct {unsigned active,select_stage,entry_stage,index,result_kind,script_owned,script_pending;int script_error,script_cleanup_error;struct ssx3_native_script_runtime *script;uint8_t ready;} state_seven;
+ struct {unsigned active,stage,phase,update_stage,abort_stage,channels_touched,snapshot_bound,exit_owned,pending,update_pending,retire_owned,reset_owned;uint32_t ticks;int error,abort_error;struct ssx3_sound_cancel_outcome retirement;int32_t remaining,index;uint8_t special;struct ssx3_native_script_runtime *script;struct ssx3_script_transition_operation transition;struct ssx3_script_transition_advance advance;} state_thirteen;
  struct {unsigned entry_stage,exit_stage,select_stage,script_owned,ui_registered;int error,abort_error;struct ssx3_ui_context *ui_child;} state_sixteen;
  struct {unsigned active,entry_stage,select_stage,snapshot_bound;int error,abort_error;int32_t spawn_index;struct ssx3_transition_shape *shape;} state_fifteen;
  struct {unsigned active,stage,phase,update_stage,select_stage,channels_touched,snapshot_bound;int error,abort_error;int32_t argument,target,fade,select_argument;uint8_t ready,menu_open,preload_started,preload_owned,stack_owned;struct ssx3_ui_context *menu;struct ssx3_native_script_runtime *script;struct ssx3_script_transition_operation queue,transition;} state_fourteen;
- struct {unsigned stage;int error,session,category;struct ssx3_native_sound_context *sound;} state_three_update;
+ struct {unsigned stage,music_owned,music_pending,cue_owned,startgate_owned,startgate_pending;int error,cleanup_error,session,category;struct ssx3_native_sound_context *sound;} state_three_update;
  unsigned pause_restart_inflight;
  unsigned module_stop_active,module_runtime_unpublished; /* real CC650/CC923 caller */
  unsigned activation_texture_marks; /* CA89E snapshot retained through CC914. */
@@ -112,8 +112,9 @@ struct ssx3_native_gameplay_state {
  struct {unsigned stage;int error;} update_frame;
  struct {unsigned stage,old_flag,abort_stage;int error,abort_error;struct ssx3_sound_cancel_outcome retirement;struct ssx3_ui_context *retire_context;} ui_frame;
  struct {unsigned stage,pending,retained,aborting;int error;struct ssx3_sound_cancel_outcome retirement;} hud_stop;
+ struct {const void *owner;unsigned kind,branch;int32_t argument;int error;} restart_request;
  struct {unsigned stage,view;int error;int32_t tick,elapsed;} stream_frame;
- struct {struct ssx3_ui_context *context,*retire_child;struct ssx3_native_sound_context *sound;unsigned stage,motor_cursor,stack_owned,sound_pending,sound_paused,abort_stage,reset_owned,sound_abort_stage;int32_t stack_depth;int error,sound_error,abort_error;struct ssx3_sound_cancel_outcome cancel,sound_cancel;} pause_frame;
+ struct {struct ssx3_ui_context *context,*retire_child;struct ssx3_native_sound_context *sound;unsigned stage,motor_cursor,stack_owned,sound_pending,sound_paused,sound_owned,abort_stage,sound_abort_stage;int32_t stack_depth;int error,sound_error,abort_error;struct ssx3_sound_cancel_outcome cancel,sound_cancel;} pause_frame;
  struct {struct ssx3_native_sound_context *sound;struct ssx3_player_manager *manager;unsigned stage;int error;struct ssx3_sound_cancel_outcome retirement;} message_sound;
  struct ssx3_fe_audio_menu *pause_audio_menu,*pause_request_menu;
  struct ssx3_gameplay_profile *pause_profile;
@@ -142,9 +143,9 @@ struct ssx3_native_gameplay_state {
   int32_t course_state; /* state-11 object +10, written by D5E70 */
   unsigned course_entry_stage,course_profile_index,course_transition_stage;
   unsigned course_caller_stage;int course_caller_error;int32_t course_caller_target;
-  unsigned state_one_stage,state_one_script_touched;struct ssx3_native_script_runtime *state_one_script; int32_t state_one_index,state_one_remaining,state_one_entry_argument;
+  unsigned state_one_stage,state_one_script_touched,state_one_entry_pending,state_one_exit_owned,state_one_exit_done;struct ssx3_sound_cancel_outcome state_one_entry_retirement;struct ssx3_native_script_runtime *state_one_script; int32_t state_one_index,state_one_remaining,state_one_entry_argument;
   int32_t state_one_mode,state_one_target,state_one_argument; /* D47B0 embedded child */
-  uint8_t state_one_wait_gate,state_one_script_flag,state_one_ready; unsigned state_one_update_stage,state_one_retire_call,state_one_preamble,state_one_source_owner,state_one_abort_call,state_one_touched,state_one_abort_stage,state_one_play_pending,state_one_phase_owned;int state_one_update_error,state_one_abort_error;
+  uint8_t state_one_wait_gate,state_one_script_flag,state_one_ready; unsigned state_one_update_stage,state_one_retire_call,state_one_preamble,state_one_source_owner,state_one_abort_call,state_one_touched,state_one_abort_stage,state_one_play_pending,state_one_phase_owned,state_one_update_pending,state_one_reset_owned,state_one_retire_owned;int state_one_update_error,state_one_abort_error;struct ssx3_sound_cancel_outcome state_one_update_retirement;
   int32_t course_transition_target; /* native partial DFD50 continuation */} state_service;
  /* Native retry cursor after a real CAA30 operation partially fails. */
  uint32_t category_retirement_category;unsigned category_retirement_stage,category_retirement_kind,section_release_pending;

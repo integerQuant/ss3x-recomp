@@ -619,9 +619,9 @@ int ssx3_sound_startgate_cue(struct ssx3_native_sound_context *sound,int instrum
  *consumed=1;return 0;
 }
 
-int ssx3_sound_countdown_cue(struct ssx3_native_sound_context *sound,int32_t seconds,int *consumed)
+int ssx3_sound_countdown_cue_owned_continue(struct ssx3_native_sound_context *sound,int32_t seconds,const void *caller,int *consumed,int *retained,struct ssx3_sound_cancel_outcome *out)
 {
- if(!consumed)return EINVAL;*consumed=0;
+ if(!consumed||!retained||!out||!caller)return EINVAL;*consumed=0;*retained=0;*out=(struct ssx3_sound_cancel_outcome){0};
  if(seconds==3)return ssx3_sound_state3_begin_cue(sound,consumed);
  if(!sound||!sound->process||!sound->process->callbacks)return EINVAL;
  if(!ssx3_process_callbacks_is_actor(sound->process->callbacks))return EPERM;
@@ -639,12 +639,15 @@ int ssx3_sound_countdown_cue(struct ssx3_native_sound_context *sound,int32_t sec
   struct ssx3_sound_sequence *sequence=sound->music.current_sequence;
   int32_t value=sound->music.playlist_enabled&&sequence?sequence->last_value:-1;
   if(!sound->music.playlist_enabled||value==201||value==1||value==2||value==3){
-   int completed=0;int error=ssx3_sound_countdown_music_one(sound,&completed);
-   if(error)return error;if(!completed)return EBUSY;
+   int error=ssx3_sound_countdown_music_one_owned_continue(sound,caller,retained,out);
+   if(error)return error;if(!out->completed)return EBUSY;
   }
  }
  return 0;
 }
+
+int ssx3_sound_countdown_cue(struct ssx3_native_sound_context *sound,int32_t seconds,int *consumed)
+{int retained=0;struct ssx3_sound_cancel_outcome out={0};return ssx3_sound_countdown_cue_owned_continue(sound,seconds,sound,consumed,&retained,&out);}
 
 /* CBE60 -> 114A00(NULL,4): own the actual bank0/116 launch and retain
  * only an uncommitted wait for the shared Player-Sound launch owner. */
@@ -746,7 +749,11 @@ challenge_music:
  if(s->challenge_sound.stage==7){int done=0;e=ssx3_sound_gameplay_events_challenge_cancel(s,&done);if(e){if(s->challenge_sound.cancel_phase)s->challenge_sound.error=e;goto fail;}if(!done)return EBUSY;
   s->gameplay_marker_5e4c=18;s->challenge_sound.stage=8;}
  if(s->challenge_sound.stage==8){int done=0;e=ssx3_sound_gameplay_choose_song(s,&s->challenge_sound.choice,&done);if(e)goto fail;if(!done)return EBUSY;s->challenge_sound.stage=9;}
- if(s->challenge_sound.stage==9){int done=0;e=ssx3_sound_gameplay_load_current_music(s,0,&done);if(e)goto fail;if(!done)return EBUSY;s->challenge_sound.stage=10;}
+ if(s->challenge_sound.stage==9){int retained=0;struct ssx3_sound_cancel_outcome child={0};e=ssx3_sound_countdown_music_owned_continue(s,2,0,0,&s->challenge_sound,&retained,&child);
+  s->challenge_sound.music_owned=retained;s->challenge_sound.music_pending=child.pending;
+  if(child.operation_error&&!s->challenge_sound.error)s->challenge_sound.error=child.operation_error;
+  if(child.cleanup_error&&!s->challenge_sound.cancel.cleanup_error)s->challenge_sound.cancel.cleanup_error=child.cleanup_error;
+  if(e||!child.completed||s->challenge_sound.error||s->challenge_sound.cancel.cleanup_error){if(e&&!child.pending&&!s->challenge_sound.error&&!s->challenge_sound.cancel.cleanup_error)s->challenge_sound.error=e;return e?e:s->challenge_sound.error?s->challenge_sound.error:s->challenge_sound.cancel.cleanup_error?s->challenge_sound.cancel.cleanup_error:EBUSY;}s->challenge_sound.stage=10;}
  if(s->challenge_sound.stage==10){--s->challenge_sound.manager->sound_start_borrowers;memset(&s->challenge_sound,0,sizeof s->challenge_sound);return 0;}
  return EINVAL;
 fail:if(e!=EBUSY)s->challenge_sound.error=e;return e;
@@ -782,25 +789,25 @@ int ssx3_sound_challenge_abort_continue(struct ssx3_native_sound_context *s,stru
  if(!s->challenge_sound.stage||s->challenge_sound.owner!=owner){out->completed=1;return 0;}
  if(!s->process||!s->process->callbacks||!ssx3_process_callbacks_is_actor(s->process->callbacks))return EPERM;
  if(!s->challenge_sound.abort_stage){s->challenge_sound.abort_stage=1;s->challenge_sound.cancel.operation_error=s->challenge_sound.error;}
- int e=0;
+ int e=0,pending_child=0;
  if(s->challenge_sound.abort_stage==1){
-  if(s->challenge_sound.kind==1&&s->challenge_sound.stage==9&&s->countdown_one.stage){struct ssx3_sound_cancel_outcome child={0};
-   e=ssx3_sound_countdown_music_one_abort_continue(s,&child);
+  if(s->challenge_sound.music_owned){struct ssx3_sound_cancel_outcome child={0};
+   e=ssx3_sound_countdown_music_one_owned_abort_continue(s,&s->challenge_sound,&child);
    if(child.operation_error&&!s->challenge_sound.cancel.operation_error)s->challenge_sound.cancel.operation_error=child.operation_error;
    if(child.cleanup_error&&!s->challenge_sound.cancel.cleanup_error)s->challenge_sound.cancel.cleanup_error=child.cleanup_error;
-   if(!child.completed)goto pending;
+   if(!child.completed){pending_child=child.pending;goto pending;}s->challenge_sound.music_owned=s->challenge_sound.music_pending=0;
   }
   s->challenge_sound.abort_stage=2;
  }
  if(s->challenge_sound.launch_claimed){struct ssx3_sound_cancel_outcome child={0};e=abort_launch_continue(s,&s->player_special,&child);
   if(child.operation_error&&!s->challenge_sound.cancel.operation_error)s->challenge_sound.cancel.operation_error=child.operation_error;
   if(child.cleanup_error&&!s->challenge_sound.cancel.cleanup_error)s->challenge_sound.cancel.cleanup_error=child.cleanup_error;
-  if(!child.completed)goto pending;s->challenge_sound.launch_claimed=0;
+  if(!child.completed){pending_child=child.pending;goto pending;}s->challenge_sound.launch_claimed=0;
  }
  if(!s->challenge_sound.manager||!s->challenge_sound.manager->sound_start_borrowers){e=EINVAL;goto pending;}
  --s->challenge_sound.manager->sound_start_borrowers;*out=s->challenge_sound.cancel;out->completed=1;memset(&s->challenge_sound,0,sizeof s->challenge_sound);return out->cleanup_error;
 pending:
- *out=s->challenge_sound.cancel;return e?e:EBUSY;
+ *out=s->challenge_sound.cancel;out->pending=pending_child&&!out->operation_error&&!out->cleanup_error;return e?e:EBUSY;
 }
 int ssx3_sound_challenge_abort(struct ssx3_native_sound_context *s,struct ssx3_wscript_process *owner,int *completed)
 {

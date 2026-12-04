@@ -27,7 +27,7 @@ int ssx3_gameplay_state_enter_fifteen(struct ssx3_native_gameplay_state *g)
   e=ssx3_game_services_player_state_borrow_marshaled(services,&characters,&data);if(e)goto failed;
   e=ssx3_game_mode_select_event12(&g->process->game_mode,services,characters,data);if(e)goto failed;g->state_fifteen.entry_stage=3;}
  if(g->state_fifteen.entry_stage==3){e=ssx3_game_services_kind_access(services,10,&present);if(e)goto failed;if(!present){e=ENODATA;goto failed;}g->state_fifteen.entry_stage=4;}
- if(g->state_fifteen.entry_stage==4){e=ssx3_gameplay_course_restart(g);if(e)return e;memset(&g->course_restart,0,sizeof g->course_restart);g->state_fifteen.entry_stage=5;}
+ if(g->state_fifteen.entry_stage==4){e=ssx3_gameplay_course_restart(g);if(e)return e;e=ssx3_gameplay_course_restart_ack_owned(g,g);if(e)return e;g->state_fifteen.entry_stage=5;}
  if(g->state_fifteen.entry_stage==5){e=ssx3_game_services_kind10_get_flag8(services,&g->state_fifteen.spawn_index);if(e)goto failed;if(!g->players->humans[0]){e=ENODATA;goto failed;}struct ssx3_player_reset_services reset;
   e=ssx3_player_manager_course_reset_inputs(g->players,&reset);if(e)goto failed;
   e=ssx3_player_restart_event_spawn_index(g->players->humans[0],&reset,g->state_fifteen.spawn_index);if(e)goto failed;g->state_fifteen.entry_stage=6;}

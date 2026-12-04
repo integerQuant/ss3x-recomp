@@ -42,10 +42,32 @@ retained course pass before releasing its frame continuation.
 Actual file and stream progress belongs to its concrete child and
 must reach the menu continuation without treating synchronous refusal as a wait.
 
-Main and independent whole-component source reviews passed, followed by one
-optimized Debug production-title compilation/link with audits off. Source stayed
-unchanged during compilation. No fixture or game execution followed this batch.
-Replay-active Pause and enclosing Replay/event/return contracts remain open.
+## Resume and restart ownership
+
+Pause owns its Sound lease through the paused state and consumes it on resume or
+checked abort. Restart Event's next Sound frame resumes that actual owner and
+releases its module borrow. A failed release remains retained for cancellation.
+Event and competition restarts keep distinct Player-reset, root-restart and state
+request receipts. Completing the restart body does not release its later Sound
+finish; competition explicitly acknowledges the completed body.
+
+Restart cleanup joins its own actor flush, effect buckets, Avalanche definitions,
+Script channels and Sound startup. Script and immediate state requests refuse
+foreign owners. Movie preparation joins real file callbacks synchronously; only
+an actual unfinished start child publishes a wait. Countdown, startgate and career
+music carry their initiating caller through continuation and cancellation. Sound
+shutdown first joins its own music parents, then refuses foreign live operations
+until their owning gameplay path retires.
+Operation and cleanup failures remain separate through these children and callers.
+
+E4a–E4c passed independent source review and optimized Debug production-title
+compilation/link with audits off. E4d1's connected implementation passed
+Main and independent source reviews, followed by a combined production-title build
+with immutable source, audits off and no reported warnings or errors. No new
+fixture or game run has followed.
+Alternate-mode Pause remains guarded: its mode flag is distinct from saved
+Playback, and its real nonzero entry is not established. Full Replay/event/return
+acceptance remains open.
 
 Code: [choice](../ports/xbox/native/game/native_gameplay_choice.c),
 [profile](../ports/xbox/native/game/native_gameplay_profile.c),

@@ -664,7 +664,7 @@ static int menu_notify9(struct ssx3_ui_context *base,struct ssx3_ui_object *item
 static int defer_menu20(struct ssx3_ui_context *base,struct ssx3_ui_menu *menu,struct ssx3_ui_object *item,unsigned action,int *error)
 {
  struct screen9 *s=(void *)base;
- if(s->kind!=20||action!=0||s->continue_stage!=2||!s->mode_sound||!s->mode_start.stage||s->mode_start.error||
+ if(s->kind!=20||action!=0||s->continue_stage!=2||!s->mode_sound||!s->mode_start.pending||s->mode_start.error||s->mode_start.cleanup_error||
     base->input_pending||s->pending_menu||!menu||!menu->selected||!item)return 0;
  s->pending_menu=menu;s->pending_item=item;s->pending_selected=menu->selected;s->pending_action=action;
  s->pending_index=menu->selected_index;s->pending_window=menu->window_start;base->input_pending=1;*error=0;return 1;
@@ -679,7 +679,7 @@ static int resume_menu20(struct ssx3_ui_context *base,int *complete,int *error)
  for(unsigned n=s->pending_index-s->pending_window;n&&item;n--)item=item->next;
  if(item!=s->pending_item){*error=EBUSY;return 0;}
  if(!ssx3_ui_menu_action(s->pending_menu,s->pending_action,error)){
-  if(*error==EBUSY&&s->continue_stage==2&&s->mode_sound&&s->mode_start.stage&&!s->mode_start.error){*error=0;return 1;}
+  if(*error==EBUSY&&s->continue_stage==2&&s->mode_sound&&s->mode_start.pending&&!s->mode_start.error&&!s->mode_start.cleanup_error){*error=0;return 1;}
   return 0;
  }
  s->pending_menu=NULL;s->pending_item=s->pending_selected=NULL;*complete=1;return 1;
@@ -750,9 +750,9 @@ static int deactivate_operation9(struct ssx3_ui_context *base,int requested,int 
  s->mode_sound=audio->owner;struct mode_start20 call={.screen=s};
  if(!ssx3_renderer_source_call(audio->source_renderer,mode_start_source20,&call,error))return 0;
  if(call.complete)s->mode_sound=NULL;
- if(call.error){if(call.error==EBUSY&&s->mode_start.stage&&!s->mode_start.error)return 1;
+ if(call.error){if(call.error==EBUSY&&s->mode_start.pending&&!s->mode_start.error&&!s->mode_start.cleanup_error)return 1;
   *error=call.error;return 0;}
- if(!call.complete){if(s->mode_start.stage&&!s->mode_start.error)return 1;*error=EIO;return 0;}
+ if(!call.complete){if(s->mode_start.pending&&!s->mode_start.error&&!s->mode_start.cleanup_error)return 1;*error=EIO;return 0;}
  *complete=1;return 1;
 }
 static int close_screens9(struct ssx3_ui_context *base,int *error)
@@ -910,7 +910,7 @@ int ssx3_gameplay_screen9_retire_context_continue(struct ssx3_native_gameplay_st
  if(s->mode_sound){struct ssx3_native_game_audio *audio=g->process->frontend->audio;if(!audio||!audio->source_renderer||audio->owner!=s->mode_sound)return ENODATA;
   struct mode_start20 call={.screen=s,.abort=1};int error=0;
   if(!ssx3_renderer_source_call(audio->source_renderer,mode_start_source20,&call,&error))return error?error:EIO;
-  screen9_retirement_join(s,&call.outcome);*out=s->retirement;if(!call.complete)return call.error?call.error:EBUSY;s->mode_sound=NULL;}
+  screen9_retirement_join(s,&call.outcome);*out=s->retirement;if(!call.complete){out->pending=call.outcome.pending&&!out->operation_error&&!out->cleanup_error;return call.error?call.error:EBUSY;}s->mode_sound=NULL;}
  if(c->input_pending){if(g->ui->pending_primary!=c)return EINVAL;s->pending_menu=NULL;s->pending_item=s->pending_selected=NULL;c->input_pending=0;g->ui->pending_primary=NULL;}
  if(c->retirement_deactivate_pending){if(g->ui->pending_primary!=c)return EINVAL;c->retirement_deactivate_pending=0;g->ui->pending_primary=NULL;}
  if(s->viewport_resume||s->hud_inhibited){int error=0;if(!close_screens9(c,&error)){if(error&&!s->retirement.cleanup_error)s->retirement.cleanup_error=error;*out=s->retirement;return error?error:EBUSY;}}

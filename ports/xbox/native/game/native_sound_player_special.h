@@ -72,6 +72,7 @@ int ssx3_sound_state3_begin_cue_cancel(struct ssx3_native_sound_context *,int *c
 int ssx3_sound_startgate_cue(struct ssx3_native_sound_context *,int instrument,int *consumed);
 /* 1145B0 countdown parameter; consumed marks an accepted cue. */
 int ssx3_sound_countdown_cue(struct ssx3_native_sound_context *,int32_t seconds,int *consumed);
+int ssx3_sound_countdown_cue_owned_continue(struct ssx3_native_sound_context *,int32_t,const void *,int *,int *,struct ssx3_sound_cancel_outcome *);
 int ssx3_sound_challenge_prompt(struct ssx3_native_sound_context *,struct ssx3_wscript_process *);
 int ssx3_sound_challenge_prompt_abort_continue(struct ssx3_native_sound_context *,struct ssx3_wscript_process *,struct ssx3_sound_cancel_outcome *);
 int ssx3_sound_challenge_prompt_abort(struct ssx3_native_sound_context *,struct ssx3_wscript_process *,int *);

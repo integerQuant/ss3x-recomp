@@ -44,10 +44,10 @@ static int state10_script_play(struct ssx3_native_gameplay_state *g,struct ssx3_
  struct ssx3_script_selection_services selection={.players=g->players,.characters=characters,.service_data=data,.render=g->world->render,.sound=audio?audio->owner:NULL};
  struct ssx3_script_channel *ch=&p->script->course.channels[index];
  int idle=ch->state!=3;int32_t phase=atomic_load(&p->script->execution_phase);
- e=ssx3_script_course_play(p->script,index,fade,dispatch,&selection);
+ int pending=0;e=ssx3_script_course_play_attempt(p->script,index,fade,dispatch,&selection,&pending);
  if(phase!=(int32_t)index&&atomic_load(&p->script->execution_phase)==(int32_t)index)p->state10_script_phase_owned=index+1;
  if(idle&&ch->state==3)p->state10_script_touched|=1u<<index;
- if(e){if((e==EBUSY||e==EAGAIN)&&!ch->start_error)p->state10_script_play_pending=index+1;else p->state10_entry_error=e;return e;}
+ if(e){if(pending&&!ch->start_error)p->state10_script_play_pending=index+1;else {p->state10_script_play_pending=0;p->state10_entry_error=e;}return e;}
  p->state10_script_play_pending=0;return 0;
 }
 struct state10_speech_call {
@@ -115,22 +115,20 @@ static void career_music_source(void *value)
  struct career_source_call *call=value;struct ssx3_gameplay_course_phase *p=call->phase;
  struct ssx3_native_game_audio *audio=call->game->process->frontend->audio;
  if(!audio||!audio->owner){call->error=ENODATA;return;}
- struct ssx3_native_sound_context *sound=audio->owner;int done=0;
- if(call->abort){struct ssx3_sound_cancel_outcome child={0};
-  call->error=ssx3_sound_countdown_music_one_abort_continue(sound,&child);
+ struct ssx3_native_sound_context *sound=audio->owner;struct ssx3_sound_cancel_outcome child={0};
+ if(call->abort){
+  call->error=ssx3_sound_countdown_music_one_owned_abort_continue(sound,p,&child);
   if(child.operation_error&&!p->retirement_operation_error)p->retirement_operation_error=child.operation_error;
   if(child.cleanup_error&&!p->retirement_error)p->retirement_error=child.cleanup_error;
-  if(child.completed)p->career_music_owned=0;else call->pending=1;return;
+  if(child.completed)p->career_music_owned=0;else call->pending=child.pending&&!child.operation_error&&!child.cleanup_error;return;
  }
- if(sound->countdown_one.stage&&(sound->countdown_one.startup!=3||sound->countdown_one.selection!=401||sound->countdown_one.requested_program!=4)){
-  call->error=EBUSY;return;
- }
- p->career_music_owned=1;
- call->error=ssx3_sound_gameplay_load_program(sound,4,401,&done);
- if(done)p->career_music_owned=0;
- else if(sound->countdown_one.stage&&!sound->countdown_one.error&&
-   (!call->error||call->error==EBUSY||call->error==EAGAIN))call->pending=1;
- if(!done&&!call->pending&&!call->error)call->error=EIO;
+ int retained=0;call->error=ssx3_sound_gameplay_load_program_owned_continue(sound,4,401,p,&retained,&child);
+ p->career_music_owned=retained;
+ if(child.operation_error&&!p->retirement_operation_error)p->retirement_operation_error=child.operation_error;
+ if(child.cleanup_error&&!p->retirement_error)p->retirement_error=child.cleanup_error;
+ call->pending=retained&&child.pending&&!child.operation_error&&!child.cleanup_error;
+ if(!call->error)call->error=child.operation_error?child.operation_error:child.cleanup_error;
+ if(!child.completed&&!call->pending&&!call->error)call->error=EIO;
 }
 static int career_music(struct ssx3_native_gameplay_state *g,struct ssx3_gameplay_course_phase *p,int abort,int *pending)
 {
@@ -155,18 +153,12 @@ static int career_retire(struct ssx3_native_gameplay_state *g,struct ssx3_gamepl
   if(pending||p->career_music_owned)return e?e:EBUSY;
  }
  if(p->career_queue.stage){
-  if(p->career_queue.error&&!p->retirement_operation_error)p->retirement_operation_error=p->career_queue.error;
-  struct ssx3_sound_cancel_outcome child={0};e=ssx3_script_course_cancel_channel_continue(p->script,1,&child);
+  struct ssx3_sound_cancel_outcome child={0};e=ssx3_script_course_transition_abort_continue(&p->career_queue,&child);
   if(child.operation_error&&!p->retirement_operation_error)p->retirement_operation_error=child.operation_error;
   if(child.cleanup_error&&!p->retirement_error)p->retirement_error=child.cleanup_error;
-  if(!child.completed)return e?e:EBUSY;memset(&p->career_queue,0,sizeof p->career_queue);
+  if(!child.completed)return e?e:EBUSY;
  }
  return 0;
-}
-static int career_script_pending(struct ssx3_native_gameplay_state *g,struct ssx3_gameplay_course_phase *p)
-{
- return p->script->course.movie_prepare_active&&p->script->course.movie_prepare_channel==1&&!p->script->course.movie_prepare_error&&
-  g->process&&g->process->movie_overlay.movie&&!g->process->movie_overlay.movie->failure;
 }
 void ssx3_gameplay_course_phase_construct(struct ssx3_gameplay_course_phase *p)
 {memset(p,0,sizeof *p);p->state=5;p->state10_mode=4;}
@@ -211,7 +203,7 @@ int ssx3_gameplay_course_phase_update(struct ssx3_native_gameplay_state *g,struc
   }
   if(p->update_stage==16){
    int complete=0;e=ssx3_script_course_career_queue(g,p->script,&p->career_queue,course,SSX3_SCRIPT_CAREER_MOVIE,&complete);
-   if(e){if((e==EBUSY||e==EAGAIN)&&p->career_queue.stage&&!p->career_queue.error&&career_script_pending(g,p))return 0;return e;}
+   if(e){if(p->career_queue.pending&&!p->career_queue.error&&!p->career_queue.cleanup_error)return 0;return e;}
    if(!complete)return 0;p->update_stage=course==14?17:18;
   }
   if(p->update_stage==17){
@@ -220,7 +212,7 @@ int ssx3_gameplay_course_phase_update(struct ssx3_native_gameplay_state *g,struc
   if(p->update_stage==18||p->update_stage==20){
    int complete=0;e=ssx3_script_course_career_queue(g,p->script,&p->career_queue,course,
     p->update_stage==20?SSX3_SCRIPT_CAREER_TRANSPORT:SSX3_SCRIPT_CAREER_INTRO,&complete);
-   if(e){if((e==EBUSY||e==EAGAIN)&&p->career_queue.stage&&!p->career_queue.error&&career_script_pending(g,p))return 0;return e;}
+   if(e){if(p->career_queue.pending&&!p->career_queue.error&&!p->career_queue.cleanup_error)return 0;return e;}
    if(!complete)return 0;p->update_stage=p->update_stage==20?22:21;
   }
   if(p->update_stage==21){
@@ -229,7 +221,7 @@ int ssx3_gameplay_course_phase_update(struct ssx3_native_gameplay_state *g,struc
    struct ssx3_script_selection_services selection={.players=g->players,.characters=characters,.service_data=data,
     .render=g->world->render,.sound=g->process->frontend->audio?g->process->frontend->audio->owner:NULL};
    e=ssx3_script_course_activate(p->script,1,&selection);
-   if(e){if((e==EBUSY||e==EAGAIN)&&career_script_pending(g,p))return 0;return e;}
+   if(e)return e;
    p->update_stage=22;
   }
   if(p->update_stage!=22)return EINVAL;

@@ -15,7 +15,7 @@ struct ssx3_grid_actor_bucket {
  /* Native cleanup can wait for actual spatial loans after Source has already
   * selected the replacement. This owns the displaced actor until it retires. */
  struct ssx3_grid_actor *retiring,*merge_next;
- struct ssx3_grid_actor_cursor *cursors;const void *merge_owner;
+ struct ssx3_grid_actor_cursor *cursors;const void *merge_owner,*retirement_owner;
  unsigned deferred,merge_active,merge_running,retirement_kind,retirement_category,retirement_running,retirement_waiting;
  int retirement_error,retirement_operation_error,retirement_cleanup_error,merge_operation_error,merge_cleanup_error;
 };
@@ -56,6 +56,7 @@ int ssx3_grid_actor_retire_continue(struct ssx3_grid_actor *,int *);
 int ssx3_grid_actor_retire_admit(const struct ssx3_grid_actor *);
 int ssx3_grid_actor_process_retire_category_continue(struct ssx3_grid_actor_process *,unsigned,unsigned,struct ssx3_sound_cancel_outcome *);
 int ssx3_grid_actor_process_retire_all_continue(struct ssx3_grid_actor_process *,unsigned,struct ssx3_sound_cancel_outcome *);
+int ssx3_grid_actor_process_retire_all_owned_continue(struct ssx3_grid_actor_process *,unsigned,const void *,int *,struct ssx3_sound_cancel_outcome *);
 int ssx3_grid_actor_process_retire_category(struct ssx3_grid_actor_process *,unsigned bucket,unsigned category);
 int ssx3_grid_actor_process_retire_all(struct ssx3_grid_actor_process *,unsigned bucket);
 int ssx3_grid_actor_process_retirement_pending(const struct ssx3_grid_actor_process *,unsigned,int);

@@ -44,11 +44,11 @@ struct ssx3_player_manager {
  struct ssx3_player *computers[5],*computer_actors[5];
  struct ssx3_player_computer *owned_computers[5],*owned_computer_actors[5];
  struct {unsigned kind,stage;int32_t first_count,first_total,next,remaining,character;int failure,cleanup_error;} phase_construct;
- unsigned phase_retire_kind,phase_retire_index;int phase_retire_error;
+ unsigned phase_retire_kind,phase_retire_index;int phase_retire_error;const void *phase_retire_owner;
  unsigned shutdown_stage,shutdown_index;int shutdown_error;
  /* Native continuation for12710/11E30, not Source state. */
- unsigned course_reset_stage,course_reset_index,course_reset_kind;int course_reset_error;
- unsigned transition_reset_stage; /* native 13980 continuation */
+ unsigned course_reset_stage,course_reset_index,course_reset_kind;int course_reset_error;const void *course_reset_owner;struct ssx3_sound_cancel_outcome course_reset_out;
+ unsigned transition_reset_stage; const void *transition_reset_owner; /* native 13980 continuation */
  int32_t source_90;unsigned phase_rebuild_stage,phase_append_stage;
  struct ssx3_mission_rider *mission_riders[1];
  struct {
@@ -121,11 +121,15 @@ int ssx3_player_manager_course_reset_inputs(struct ssx3_player_manager *,struct 
 int ssx3_player_manager_commit_and_reset_metrics(struct ssx3_player_manager *,struct ssx3_game_services_owner *,unsigned *,unsigned *);
 /* 13930 (ranking=0) / 13940 (ranking=1), real 12710 and optional 11E30. */
 int ssx3_player_manager_reset_for_course(struct ssx3_player_manager *,struct ssx3_game_services_owner *,int ranking);
+int ssx3_player_manager_reset_for_course_owned_continue(struct ssx3_player_manager *,struct ssx3_game_services_owner *,int,const void *,int *,struct ssx3_sound_cancel_outcome *);
+int ssx3_player_manager_cancel_course_reset_owned_continue(struct ssx3_player_manager *,const void *,struct ssx3_sound_cancel_outcome *);
 /* 12710(1), called after 13980's Focus/Danger and manager-state writes. */
 int ssx3_player_manager_reset_all_for_transition(struct ssx3_player_manager *,struct ssx3_game_services_owner *);
 int ssx3_player_manager_reset_all_for_transition_attempt(struct ssx3_player_manager *,struct ssx3_game_services_owner *,int *pending);
 /* 13980(3), including actual Focus/Danger clear and 12710(1). */
 int ssx3_player_manager_transition_reset(struct ssx3_player_manager *,struct ssx3_game_services_owner *);
+int ssx3_player_manager_transition_reset_attempt(struct ssx3_player_manager *,struct ssx3_game_services_owner *,int *);
+int ssx3_player_manager_transition_reset_owned_attempt(struct ssx3_player_manager *,struct ssx3_game_services_owner *,const void *,int *);
 /* Join any real reset abort before releasing the owning Script/World. */
 int ssx3_player_manager_cancel_course_reset(struct ssx3_player_manager *);
 /* 11360: run 26910 once on the first not-yet-loaded Player. */
@@ -161,6 +165,8 @@ int ssx3_player_manager_cancel_course_reset_continue(struct ssx3_player_manager 
 struct ssx3_sound_cancel_outcome;
 int ssx3_player_manager_cancel_phase_construction_continue(struct ssx3_player_manager *,struct ssx3_sound_cancel_outcome *);
 int ssx3_player_manager_retire_computers_for_phase_continue(struct ssx3_player_manager *,int,struct ssx3_sound_cancel_outcome *);
+int ssx3_player_manager_retire_computers_for_phase_owned_continue(struct ssx3_player_manager *,int,const void *,int *,struct ssx3_sound_cancel_outcome *);
+int ssx3_player_manager_retire_computers_for_phase_join_owned_continue(struct ssx3_player_manager *,const void *,struct ssx3_sound_cancel_outcome *);
 int ssx3_player_manager_construct_mission_abort_continue(struct ssx3_player_manager *,struct ssx3_sound_cancel_outcome *);
 int ssx3_player_manager_retire_mission_continue(struct ssx3_player_manager *,struct ssx3_sound_cancel_outcome *);
 int ssx3_player_manager_shutdown_roster_continue(struct ssx3_player_manager *,struct ssx3_game_services_owner *,struct ssx3_native_file_channel *,struct ssx3_sound_cancel_outcome *);

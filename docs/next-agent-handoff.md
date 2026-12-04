@@ -14,24 +14,26 @@ World's recorded `EAGAIN` completed on retry; no World repair is established.
 
 ## Current production checkpoint
 
-E4a–E4c: [Pause and return](../knowledge/Pause%20and%20return.md) source milestone is integrated,
-reviewed by Main and two independent workers, and production-title compiled/linked.
-It connects caller-owned Replay begin/stop to choice/profile/Lodge/results/Replay-save
-and HUD continuations, with actual stream I/O receipts and checked cancellation.
-Native clone retirement joins exact Script/Sound/WorldAudio/Focus borrowers.
-Typed errors survive actor merge/sweep, Avalanche, category/section streaming and
-registry shutdown. Module abort joins retained course passes. Camera cancellation
-restores its actual prior restart flag; terminal UI failure cannot become a wait.
-Source stayed immutable during the combined optimized Debug build, audits off.
-No fixture or game execution followed this batch. Workers are finished.
+E4d1 is complete as an implementation milestone: [Pause and return](../knowledge/Pause%20and%20return.md)
+connects exact caller-owned Sound pause/resume, restart, immediate state requests,
+Player reset/computer retirement and Script channel cancellation.
+Every Countdown music consumer carries its actual operation token; startgate,
+Scene/query, frontend menu and frame callers consume real child pending receipts.
+Sound shutdown joins its own parents before refusing foreign continuations.
+Both error categories survive cancellation, completed children advance once,
+and module/Replay close guards retain live owners.
+Main and two independent workers reviewed the connected source and corrections.
+One optimized Debug production-title compilation/link passed, audits off, with
+source immutable throughout. No fixture or game execution followed.
 
 ## Next boundary
 
-E4a–E4c remain partial until actual quit/frontend return, failure/cancel and reentry
-qualification. No new game run is currently planned; prepare that scope from the
-reviewed production checkpoint when authorized. No per-helper prefix checks.
+E4d2 owns genuine resume/restart/quit/return/reentry qualification; no run is planned.
+E4d3 owns the next source dependency: establish the real alternate-mode entry and
+complete its Pause lifecycle before lifting its guard. Its flag is distinct from
+saved Playback. Keep original evidence and investigate unknown producers.
+E4a–E4d runtime acceptance, full Replay, row47 and enclosing title scopes remain open.
 T7k/T7k1 retain precise Player diagnostics and need actual qualification.
-Replay-active Pause, optional input-gate allocation and alternate CourseInput
-triggers remain guarded. Geometry remains unattributed; full Replay, row47 and
-enclosing event/title acceptance remain open. Preserve all original inputs/saves.
+Optional input-gate allocation and alternate CourseInput triggers remain guarded.
+Geometry remains unattributed. Preserve original inputs, installed title and saves.
 Commit substantial milestones; remote pushes authorized, no PR merge requested.

@@ -99,7 +99,7 @@ struct ssx3_native_sound_context {
  /* 1186B0/1184E0: real process DJ selection state; pending event
   * bytes belong to speech.pending_actions, shared with 116970. */
  struct {uint32_t played;int32_t forced,parameter,scene_value;uint8_t initialized,initial_pending,blocked;} finish_dj;
- struct {unsigned stage,aborting;struct ssx3_sound_cancel_outcome cancel;int error;int32_t character,profile_mode;uint64_t enabled;struct ssx3_sound_gameplay_mode_op mode_op;} gameplay_query_start;
+ struct {unsigned stage,aborting,music_owned,music_pending;struct ssx3_sound_cancel_outcome cancel;int error,cleanup_error;int32_t character,profile_mode;uint64_t enabled;struct ssx3_sound_gameplay_mode_op mode_op;} gameplay_query_start;
  int32_t spatial_music_kind_5e20,spatial_music_value_5e24,spatial_sound_counter_5e3c;
  int scene_music_error;
  int32_t gameplay_marker_5e4c,gameplay_music_state_601c,gameplay_scene_music_selector_5dfc;
@@ -148,7 +148,7 @@ struct ssx3_native_sound_context {
  int32_t metric_chain_remainder,metric_chain_handle,metric_special_handle; /*5B78/7C/5BA4. */
  float player_trick_score[2]; /*10A7A2/10F7A0, Source+5C34/+5C38. */
  struct {struct ssx3_wscript_process *owner;struct ssx3_grid_object *object;struct ssx3_sound_context_attachment position;int error;unsigned active,launched,launch_claimed,aborting;int32_t handle;struct ssx3_sound_cancel_outcome cancel;} challenge_object_cue;
- struct {unsigned stage,kind,launch_claimed,speech_stage,cancel_phase,abort_stage;struct ssx3_sound_cancel_outcome cancel;int error;int32_t id;struct ssx3_wscript_process *owner;struct ssx3_sound_song_choice choice;struct ssx3_player *player;struct ssx3_player_manager *manager;} challenge_sound;
+ struct {unsigned stage,kind,launch_claimed,speech_stage,cancel_phase,abort_stage,music_owned,music_pending;struct ssx3_sound_cancel_outcome cancel;int error;int32_t id;struct ssx3_wscript_process *owner;struct ssx3_sound_song_choice choice;struct ssx3_player *player;struct ssx3_player_manager *manager;} challenge_sound;
  struct {struct ssx3_wscript_process *owner;unsigned stage,launch_claimed,aborting;int error;struct ssx3_sound_cancel_outcome cancel;} challenge_prompt;
  int32_t challenge_sequence_kind;uint8_t challenge_sequence_active,challenge_music_flag; /*5B9C/5BA0/5BA1*/
  int32_t race_clock_previous_5c3c; /* Source-zero allocation; 114946 is the writer. */
@@ -160,7 +160,7 @@ struct ssx3_native_sound_context {
   * cursors mean the allocation's untouched elements are not read. */
  struct { struct ssx3_sound_queue_word *entries;uint32_t read,write,capacity; } sound_handle_ring;
  /* Native continuation of synchronous 10A730, retaining the real Manager. */
- struct {struct ssx3_player_manager *manager;unsigned stage,index,slot,aborting;int32_t count;int first_error;struct ssx3_sound_cancel_outcome cancel;} gameplay_start;
+ struct {struct ssx3_player_manager *manager;const void *caller;unsigned stage,index,slot,aborting,pending;int32_t count;int first_error,cleanup_error;struct ssx3_sound_cancel_outcome cancel;} gameplay_start;
  int player_queue_failure;
  struct {unsigned active,stop_done,cancel_active;int error,cleanup_error;int32_t old_handle,handle,ticks,parameter,subject;struct ssx3_sound_queue_word first;} player_queue_evict;
  int player_grunt_error; /*Retained native117640 admission failure. */
@@ -180,7 +180,7 @@ struct ssx3_native_sound_context {
   * The 10DBxx producer, which later writes it, remains unconverted. */
  uint8_t stream_volume_enabled,bank_listener_installed;
  uint8_t countdown_music_enabled;unsigned countdown_cue_failed;
- struct {unsigned stage,aborting;int error;struct ssx3_sound_sequence *sequence;struct ssx3_sound_cancel_outcome cancel;} startgate;
+ struct {unsigned stage,aborting,pending,cue_owned;int error,cleanup_error;const void *caller;struct ssx3_sound_sequence *sequence;struct ssx3_sound_cancel_outcome cancel;} startgate;
  int32_t startgate_tick,startgate_previous_mode,startgate_marker;
  int32_t gameplay_music_previous_song; /* Source +5E54 */
  int32_t gameplay_music_marker,gameplay_music_counter[2];
@@ -198,7 +198,7 @@ struct ssx3_native_sound_context {
  int32_t gameplay_sound_countdown;int gameplay_sound_error;
  uint8_t startgate_speech_sent,startgate_first_speech; /* Source +53A3/+53B4 */
  int32_t startgate_music_sed; /* +53A4 */
- struct {unsigned stage,aborting;int error;uint32_t language_mask;struct ssx3_speech_reset_receipt reset;struct ssx3_sound_cancel_outcome cancel;} startgate_speech;
+ struct {unsigned stage,aborting,pending;int error,cleanup_error;uint32_t language_mask;struct ssx3_speech_reset_receipt reset;struct ssx3_sound_cancel_outcome cancel;} startgate_speech;
  uint8_t duck_active;
  int32_t duck_phase;
  float duck_value,duck_step,duck_from,duck_target;
@@ -235,17 +235,17 @@ struct ssx3_native_sound_context {
  int32_t first_state_active,first_state_saved_sound_mode;
  int8_t first_state_sequence_level;
  uint8_t first_state_context_active,music_pause_active,intro_voice_available;int32_t first_state_context_frame;
- uint8_t sound_pause_low_active,sound_pause_speech_pending;
+ const void *sound_pause_owner;uint8_t sound_pause_low_active,sound_pause_speech_pending;
  struct ssx3_speech_reset_receipt sound_pause_reset;
- struct {unsigned stage,direction,cleanup_stage;int error,cleanup_error;struct ssx3_sound_sequence *sequence;struct ssx3_sound_cancel_outcome cancel;} sound_pause;
+ struct {unsigned stage,direction,cleanup_stage,pending;int error,cleanup_error;struct ssx3_sound_sequence *sequence;struct ssx3_sound_cancel_outcome cancel;} sound_pause;
  unsigned source_stopped,source_executing,source_update_active,source_update_phase;
  float source_update_elapsed;
  int source_frame_error,source_frame_cleanup_error,world_frame_error,world_frame_cleanup_error;
  unsigned source_ffeb0_started,source_frame_aborting,source_frame_prepared;
  const void *low_pause_owner;
- unsigned low_pause_stage,low_pause_direction,low_pause_cleanup_stage;int low_pause_error;struct ssx3_sound_cancel_outcome low_pause_cancel;
+ unsigned low_pause_stage,low_pause_direction,low_pause_cleanup_stage;int low_pause_error,low_pause_cleanup_error;struct ssx3_sound_cancel_outcome low_pause_cancel;
  /* Native resumable ordered 10BEB0 gameplay prefix. */
- unsigned gameplay_frame_phase,gameplay_frame_index;int gameplay_frame_error;
+ unsigned gameplay_frame_phase,gameplay_frame_index,gameplay_frame_pause_pending;int gameplay_frame_error;
  unsigned source_flash_state;
  int32_t flash_handle,flash_launch_handle;
  uint8_t flash_frame_active,flash_launch_started;
@@ -257,6 +257,8 @@ struct ssx3_native_sound_context {
  * published subobjects for the caller's real cleanup. */
 int ssx3_native_sound_process_construct(struct ssx3_native_sound_process *,struct ssx3_process_callbacks *,struct ssx3_process_exit_callbacks *,struct ssx3_native_file_channel *,struct ssx3_game_services_owner *,struct ssx3_game_random *,const int *live_priority,const ssx3_native_output_settings *,int32_t constructor_mode);
 /* 10A730: completion is explicit; a native failure retains its continuation. */
+int ssx3_native_sound_context_start_gameplay_owned_continue(struct ssx3_native_sound_context *,struct ssx3_player_manager *,const void *,int *,struct ssx3_sound_cancel_outcome *);
+int ssx3_native_sound_context_cancel_gameplay_start_owned_continue(struct ssx3_native_sound_context *,const void *,struct ssx3_sound_cancel_outcome *);
 int ssx3_native_sound_context_start_gameplay(struct ssx3_native_sound_context *,struct ssx3_player_manager *,int *completed);
 /* Abandon only the native continuation after a failed call; prior effects remain. */
 int ssx3_native_sound_context_cancel_gameplay_start(struct ssx3_native_sound_context *);
@@ -314,6 +316,8 @@ int ssx3_native_sound_context_acquire_player(struct ssx3_native_sound_context *)
 int ssx3_native_sound_context_release_player(struct ssx3_native_sound_context *);
 int ssx3_native_sound_context_acquire_avalanche(struct ssx3_native_sound_context *);
 int ssx3_native_sound_context_release_avalanche(struct ssx3_native_sound_context *);
+int ssx3_sound_gameplay_pause_owned_continue(struct ssx3_native_sound_context *,const void *,int,int *,struct ssx3_sound_cancel_outcome *);
+int ssx3_sound_gameplay_pause_owned_abort_continue(struct ssx3_native_sound_context *,const void *,struct ssx3_sound_cancel_outcome *);
 int ssx3_sound_gameplay_pause(struct ssx3_native_sound_context *,int,int *);
 int ssx3_sound_gameplay_pause_abort_continue(struct ssx3_native_sound_context *,struct ssx3_sound_cancel_outcome *);
 int ssx3_sound_gameplay_pause_abort(struct ssx3_native_sound_context *,int *);

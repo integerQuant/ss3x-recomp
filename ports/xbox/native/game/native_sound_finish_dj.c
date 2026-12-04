@@ -177,6 +177,7 @@ int ssx3_sound_finish_cue_abort_continue(struct ssx3_native_sound_context *s,str
  if(child.cleanup_error&&!op->cleanup_error)op->cleanup_error=child.cleanup_error;
  out->operation_error=op->operation_error;out->cleanup_error=op->cleanup_error;
  if(child.completed){out->completed=1;memset(op,0,sizeof *op);return out->cleanup_error;}
+ out->pending=child.pending&&!out->operation_error&&!out->cleanup_error;
  return e?e:EBUSY;
 }
 static int ordinal(struct ssx3_native_sound_context *s,unsigned count,unsigned *out)

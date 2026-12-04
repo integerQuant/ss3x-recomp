@@ -1199,7 +1199,7 @@ int ssx3_native_sound_sequence_pause_mask_pending(struct ssx3_native_sound_seque
 {
  if(!o||!caller||!pending||!o->actor)return EINVAL;*pending=0;
  int e=ssx3_native_audio_actor_lock(o->actor);if(e)return e;
- *pending=o->pause_mask.active&&o->pause_mask.caller==caller&&!o->pause_mask.cancel&&!o->pause_mask.error;
+ *pending=0;
  int unlock=ssx3_native_audio_actor_unlock(o->actor);return unlock;
 }
 int ssx3_native_sound_sequence_pause_mask_cancel_continue(struct ssx3_native_sound_sequence_owner *o,const void *caller,

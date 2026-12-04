@@ -85,7 +85,7 @@ struct ssx3_sound_inherited {
  struct ssx3_sound_inherited_publication *publication;
  unsigned loader_published,context_started,clock_published,effects_published;
  uint32_t monitor_depth;
- unsigned pause_scan,pause_step,pause_direction,pause_active,monitors_paused,pause_cancel_step,pause_cancel_cell_step,pause_cancel_running;int pause_error,pause_cancel_error,pause_cancel_operation_error;
+ unsigned pause_scan,pause_step,pause_direction,pause_active,pause_pending,monitors_paused,pause_cancel_step,pause_cancel_cell_step,pause_cancel_running,pause_cancel_pending;int pause_error,pause_cancel_error,pause_cancel_operation_error;
  uint8_t monitor_flags[2];
  uint8_t monitor_update_active,monitor_update_executing,monitor_callback_done;
  uint8_t monitor_update_aborted;
@@ -141,6 +141,7 @@ int ssx3_sound_inherited_update_monitors(struct ssx3_sound_inherited *,float);
 int ssx3_sound_inherited_stop_bank_continue(struct ssx3_sound_inherited *,int32_t,struct ssx3_sound_bank_stop *,int *);
 int ssx3_sound_inherited_fade_bank(struct ssx3_sound_inherited *,int32_t,float,unsigned *);
 int ssx3_sound_inherited_stop_effect_monitor(struct ssx3_sound_inherited *,int32_t);
+int ssx3_sound_inherited_pause_scan_continue(struct ssx3_sound_inherited *,int,struct ssx3_sound_cancel_outcome *);
 int ssx3_sound_inherited_pause_scan(struct ssx3_sound_inherited *,int,int *);
 int ssx3_sound_inherited_pause_cancel(struct ssx3_sound_inherited *,int *);
 int ssx3_sound_inherited_pause_cancel_continue(struct ssx3_sound_inherited *,struct ssx3_sound_cancel_outcome *);

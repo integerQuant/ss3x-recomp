@@ -116,6 +116,18 @@ Details: [HUD/frontend](HUD%20and%20frontend.md) and [riders/world](Riders%20and
 - [ ] E4a — **Partial:** connected Pause/quit/profile/Lodge/results/Replay-save continuations retain caller-owned Replay work, initiating controller identity and real HUD-ready requests. Menu variants/availability and checked cancellation are source-reviewed and production-title compiled. Actual quit/frontend return, failure/cancel and reentry qualification remain open.
 - [ ] E4b — **Partial:** native actor retirement joins actual Sound records, failed Script requests, WorldAudio and exact Focus references before releasing controller clones. Independent operation/cleanup errors survive merge/sweep, Avalanche, category/section streaming and registry/module shutdown. Whole connected source review and production-title compilation passed; runtime qualification remains open.
 - [ ] E4c — **Partial:** actual stream I/O receipts reach music, restore and caller-owned Replay continuations. Synchronous refusal, retained ownership and terminal UI failure remain distinct; reader counts and mixer flags do not invent waits. Whole connected source review and production-title compilation passed; pending/failure/cancel/reuse qualification remains open.
+- [ ] E4d — **Partial:** caller-owned Pause/resume and event/competition restart dependencies are integrated, independently reviewed and production-title compiled. Actual return/reentry and alternate-mode admission remain open.
+- [x] E4d1 — Integrate caller-owned Pause/resume, restart, Player reset/retirement,
+  Script cancellation and all Countdown/startgate consumers through their real
+  entry, failure, cancellation, shutdown and reuse paths. Main and independent
+  source reviews passed; one combined production-title build compiled and linked
+  with immutable source and audits off. Scope is the implementation milestone;
+  runtime acceptance remains E4d2.
+- [ ] E4d2 — **Open:** qualify genuine Pause resume, event and competition restart,
+  quit/frontend return and reentry, including interrupted and failed children.
+- [ ] E4d3 — **Open:** establish the real nonzero alternate-mode producer and its
+  complete Pause lifecycle before lifting its guard. This mode flag is distinct
+  from saved Playback; no production entry is inferred from menu help text.
 - [ ] E5 — **Partial:** progression, authentic personal-best production, equipment/catalog reload and retained profile ownership.
 - [ ] E6 — **Partial:** save/load and file/signing failures through real frontend/game callers without altering preserved saves.
 - [ ] E7 — **Deferred:** genuine physical-controller delivery and interaction; software-input evidence remains separately scoped.

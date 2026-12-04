@@ -124,13 +124,14 @@ int ssx3_gameplay_audio_menu_retire_continue(struct ssx3_ui_context *base,struct
  if(base->activation_pending||base->retirement_deactivate_pending||base->retirement_notify_pending)return EBUSY;
  o->retiring=1;
  if(!o->retirement.operation_error)o->retirement.operation_error=o->gameplay_mode.error?o->gameplay_mode.error:o->activate_error;
+ if(!o->retirement.cleanup_error)o->retirement.cleanup_error=o->gameplay_mode.cleanup_error;
  if(!o->retire_stage){
   if(o->sound_child_owned){struct ssx3_native_sound_context *sound=o->process->audio?o->process->audio->owner:NULL;
    if(!sound||o->game->pause_frame.sound!=sound)return audio_retire_wait(o,out,ENODATA,1);
-   struct ssx3_sound_cancel_outcome child={0};int e=ssx3_sound_countdown_music_one_abort_continue(sound,&child);
+   struct ssx3_sound_cancel_outcome child={0};int e=ssx3_sound_countdown_music_one_owned_abort_continue(sound,&o->gameplay_mode,&child);
    if(child.operation_error&&!o->retirement.operation_error)o->retirement.operation_error=child.operation_error;
    if(child.cleanup_error&&!o->retirement.cleanup_error)o->retirement.cleanup_error=child.cleanup_error;
-   if(!child.completed)return audio_retire_wait(o,out,e,0);o->sound_child_owned=0;
+   if(!child.completed){int r=audio_retire_wait(o,out,e,0);out->pending=child.pending&&!out->operation_error&&!out->cleanup_error;return r;}o->sound_child_owned=0;
   }
   memset(&o->gameplay_mode,0,sizeof o->gameplay_mode);o->mode_phase=0;o->retire_stage=1;
  }
@@ -160,6 +161,7 @@ int ssx3_fe_audio_menu_close_continue(struct ssx3_fe_audio_menu **slot,struct ss
  if(!o->process||!o->process->process_context||!o->process->process_context->callbacks||!ssx3_process_callbacks_is_actor(o->process->process_context->callbacks))return EPERM;
  if(o->context.base.registered)return EBUSY;o->retiring=1;
  if(!o->retirement.operation_error)o->retirement.operation_error=o->gameplay_mode.error?o->gameplay_mode.error:o->activate_error;
+ if(!o->retirement.cleanup_error)o->retirement.cleanup_error=o->gameplay_mode.cleanup_error;
  if(o->sound_child_owned||o->gameplay_mode.phase)return audio_retire_wait(o,out,EBUSY,0);
  int error=0;if(!close_buy(o,&error))return audio_retire_wait(o,out,error,1);
  if(error&&!o->retirement.cleanup_error)o->retirement.cleanup_error=error;
@@ -362,9 +364,8 @@ static int publish_mode(struct ssx3_fe_audio_menu *o,int32_t mode,int *error)
  int completed=0,ok;
  if(o->game){struct ssx3_native_sound_context *sound=o->process->audio->owner;
   if(!sound||o->game->pause_frame.sound!=sound){*error=ENODATA;return 0;}
-  if(sound->countdown_one.stage&&!o->sound_child_owned){*error=EBUSY;return 0;}
   int e=ssx3_sound_gameplay_set_output_mode(sound,&o->gameplay_mode,mode,&completed);
-  o->sound_child_owned=sound->countdown_one.stage!=0;*error=e;ok=!e;}
+  o->sound_child_owned=o->gameplay_mode.music_owned;*error=e;ok=!e;}
  else ok=ssx3_native_game_audio_ui_mode(o->process->audio,mode,(uint8_t)((config->current.flags>>17)&1u),&completed,error);
  if(completed)o->mode_phase=0;if(!ok)return 0;if(!completed){*error=EBUSY;return 0;}return 1;
 }
@@ -380,7 +381,7 @@ static int return_audio(struct ssx3_fe_audio_menu *o,int *error)
  struct ssx3_native_first_state *f=o->frontend;struct ssx3_native_first_state_process *p=o->process;
  if(!o->return_phase){if(!ssx3_game_services_song_profile_enabled(p->services,o->player,(unsigned)o->character,o->enabled,error))return 0;o->return_phase=1;}
  if(o->return_phase==1){if(!ssx3_game_services_song_profile_unlocked(p->services,o->player,(unsigned)o->character,o->unlocked,error))return 0;o->return_phase=2;}
- if(o->return_phase==2){if(o->game){int completed=0;struct ssx3_native_sound_context *sound=p->audio->owner;if(!sound||o->game->pause_frame.sound!=sound){*error=ENODATA;return 0;}if(sound->countdown_one.stage&&!o->sound_child_owned){*error=EBUSY;return 0;}int e=ssx3_sound_gameplay_set_request_list(sound,&o->gameplay_mode,o->enabled,&completed);o->sound_child_owned=sound->countdown_one.stage!=0;if(e){*error=e;return 0;}if(!completed){*error=EBUSY;return 0;}}else if(!ssx3_native_game_audio_request_list(p->audio,o->enabled,error))return 0;o->return_phase=3;}
+ if(o->return_phase==2){if(o->game){int completed=0;struct ssx3_native_sound_context *sound=p->audio->owner;if(!sound||o->game->pause_frame.sound!=sound){*error=ENODATA;return 0;}int e=ssx3_sound_gameplay_set_request_list(sound,&o->gameplay_mode,o->enabled,&completed);o->sound_child_owned=o->gameplay_mode.music_owned;if(e){*error=e;return 0;}if(!completed){*error=EBUSY;return 0;}}else if(!ssx3_native_game_audio_request_list(p->audio,o->enabled,error))return 0;o->return_phase=3;}
  if(o->return_phase==3){if(o->purchase){int completed=0;int okay=ssx3_native_game_audio_selection(p->audio,10,&completed,error);if(completed)o->return_phase=4;if(!okay)return 0;if(!completed){*error=EBUSY;return 0;}}else o->return_phase=4;}
  if(o->return_phase==4){int okay;if(o->game)okay=ssx3_gameplay_audio_menu_construct(o->game,0,&o->next_context,error);else {okay=ssx3_fe_audio_menu_construct(&f->audio_menu_context,f,o->player,0,o->purchase,error);o->next_context=ssx3_fe_audio_menu_ui(f->audio_menu_context);}if(!okay)return 0;o->return_phase=5;}
  if(o->return_phase==5&&o->next_context){enum ssx3_ui_engine_status st=(o->game?ssx3_ui_engine_register_ordinary(o->context.base.engine,o->next_context,0,0):ssx3_ui_engine_register_primary(o->context.base.engine,o->next_context));

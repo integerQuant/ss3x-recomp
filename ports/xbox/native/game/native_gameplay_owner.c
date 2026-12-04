@@ -582,13 +582,13 @@ int ssx3_native_gameplay_unpublish_runtime(struct ssx3_native_gameplay_state *g)
 {
  if(!g||!g->constructed||!g->published||!g->process||!g->module_stop_active)return EINVAL;
  if(!ssx3_process_callbacks_is_actor(g->process->callbacks))return EPERM;
- if(g->update_frame.stage||g->world||g->players||g->ui)return EBUSY;
+ if(g->update_frame.stage||g->world||g->players||g->ui||g->restart_request.owner||g->course_restart.owner)return EBUSY;
  if(g->module_runtime_unpublished)return g->process->gameplay?EBUSY:0;
  if(g->process->gameplay!=g)return EINVAL;
  g->process->gameplay=NULL;g->module_runtime_unpublished=1;return 0;
 }
 int ssx3_native_gameplay_owner_close(struct ssx3_native_gameplay_state *owner)
-{if(owner&&(owner->replay_restore_active||owner->state_service.module_snapshot_active))return EBUSY;if(ssx3_gameplay_pause_transition_retained(owner))return EBUSY;
+{if(owner&&(owner->replay_restore_active||owner->state_service.module_snapshot_active||owner->restart_request.owner||owner->course_restart.owner))return EBUSY;if(ssx3_gameplay_pause_transition_retained(owner))return EBUSY;
  if(!owner)return EINVAL;
  if(owner->scene_frame.stage||owner->update_frame.stage||owner->simulation_frame.stage||owner->stream_frame.stage||owner->hud_stop.stage||owner->hud_stop.retained||owner->hud_stop.aborting||owner->ui_frame.stage||owner->ui_frame.abort_stage||owner->ui_frame.retire_context||(owner->process&&(owner->process->message_center.abort_active||owner->process->message_center.context))||owner->message_sound.stage||owner->pause_frame.abort_stage||owner->pause_frame.retire_child||owner->pause_frame.sound_abort_stage||owner->pause_frame.stage||owner->pause_frame.context||owner->pause_frame.stack_owned||owner->pause_frame.sound||owner->pause_audio_menu||owner->pause_request_menu||owner->pause_profile)return EBUSY;
  if((owner->state_two.active||owner->state_three.stage||owner->state_three_update.stage||owner->state_service.state_four_stage)||owner->course_phase.script||owner->script_channels)return EBUSY;

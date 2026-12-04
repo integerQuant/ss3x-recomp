@@ -2,6 +2,7 @@
 #define SSX3_NATIVE_GAMEPLAY_STATE_TRANSITION_H
 #include <stdint.h>
 struct ssx3_native_gameplay_state;
+struct ssx3_sound_cancel_outcome;
 /* CB080/CAC90: bounded state-4 request. Other state callbacks and the
  * enclosing state update remain guarded until their real owners are joined. */
 int ssx3_gameplay_state_request_four(struct ssx3_native_gameplay_state *,int32_t argument);
@@ -40,6 +41,8 @@ int ssx3_gameplay_state_update_ten(struct ssx3_native_gameplay_state *);
 int ssx3_gameplay_state_exit_ten(struct ssx3_native_gameplay_state *);
 /* CAC90 state10 to state1, with D47E0 argument zero. */
 int ssx3_gameplay_state_request_thirteen_immediate(struct ssx3_native_gameplay_state *,int *);
+int ssx3_gameplay_state_restart_request_owned_continue(struct ssx3_native_gameplay_state *,const void *,unsigned,int32_t,int *,struct ssx3_sound_cancel_outcome *);
+int ssx3_gameplay_state_restart_request_abort_owned_continue(struct ssx3_native_gameplay_state *,const void *,struct ssx3_sound_cancel_outcome *);
 int ssx3_gameplay_state_abort_pause_transition(struct ssx3_native_gameplay_state *);
 int ssx3_gameplay_state_abort_thirteen(struct ssx3_native_gameplay_state *);
 int ssx3_gameplay_state_exit_fifteen(struct ssx3_native_gameplay_state *);
@@ -48,15 +51,22 @@ int ssx3_gameplay_state_update_fourteen(struct ssx3_native_gameplay_state *);
 int ssx3_gameplay_state_exit_fourteen(struct ssx3_native_gameplay_state *);
 int ssx3_gameplay_state_abort_fourteen(struct ssx3_native_gameplay_state *);
 int ssx3_gameplay_course_restart(struct ssx3_native_gameplay_state *);
+int ssx3_gameplay_course_restart_owned_continue(struct ssx3_native_gameplay_state *,const void *,int *,struct ssx3_sound_cancel_outcome *);
+int ssx3_gameplay_course_restart_ack_owned(struct ssx3_native_gameplay_state *,const void *);
+int ssx3_gameplay_course_restart_abort_owned_continue(struct ssx3_native_gameplay_state *,const void *,struct ssx3_sound_cancel_outcome *);
 int ssx3_gameplay_course_restart_abort(struct ssx3_native_gameplay_state *);
 int ssx3_gameplay_state_request_one_immediate(struct ssx3_native_gameplay_state *,int32_t,int *completed);
 int ssx3_gameplay_course_restart_finish_sound(struct ssx3_native_gameplay_state *);
+int ssx3_gameplay_course_restart_finish_sound_owned_continue(struct ssx3_native_gameplay_state *,const void *,int *,struct ssx3_sound_cancel_outcome *);
 int ssx3_gameplay_state_enter_one(struct ssx3_native_gameplay_state *);
 /* Actual state1 exit / state2 entry, current-state update, and Source exit. */
 int ssx3_gameplay_state_enter_two(struct ssx3_native_gameplay_state *);
 int ssx3_gameplay_state_update_two(struct ssx3_native_gameplay_state *);
 int ssx3_gameplay_state_signal_current_ready(struct ssx3_native_gameplay_state *);
 int ssx3_gameplay_state_exit_two(struct ssx3_native_gameplay_state *);
+struct ssx3_sound_cancel_outcome;
+int ssx3_gameplay_state_exit_two_owned_continue(struct ssx3_native_gameplay_state *,const void *,int *,struct ssx3_sound_cancel_outcome *);
+int ssx3_gameplay_state_exit_two_owned_abort_continue(struct ssx3_native_gameplay_state *,const void *,struct ssx3_sound_cancel_outcome *);
 int ssx3_gameplay_state_retire_two(struct ssx3_native_gameplay_state *);
 int ssx3_gameplay_state_abort_two(struct ssx3_native_gameplay_state *);
 /* CAC90 selects pending3 after D42E0; D65B0 retains a resumable entry. */

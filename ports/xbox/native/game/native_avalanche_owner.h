@@ -2,6 +2,7 @@
 #define SSX3_NATIVE_AVALANCHE_OWNER_H
 #include <stddef.h>
 #include <stdint.h>
+#include "native_sound_cancel_outcome.h"
 #include "native_game_derived_particle.h"
 #include "native_particle_curve.h"
 struct ssx3_grid_object;
@@ -67,7 +68,7 @@ struct ssx3_avalanche_owner {
  struct ssx3_native_file_channel *file_channel;
  uint8_t resource_owned,loading,constructed,resource_bound,borrowed_retired;
  uint8_t restore_active,restore_internal;
- size_t clear_cursor;int clear_error;unsigned clear_active;
+ size_t clear_cursor;int clear_error;unsigned clear_active;const void *clear_owner;struct ssx3_sound_cancel_outcome clear_retirement;
  struct ssx3_avalanche_install *install;unsigned install_internal;
 };
 /* Independent mutable .data cells survive reconstruction of the owner. */
@@ -86,6 +87,7 @@ int ssx3_avalanche_load_file(struct ssx3_avalanche_owner *,struct ssx3_native_fi
 /* 1389E0/138A60 teardown only after genuine active instances retire. */
 int ssx3_avalanche_clear_definitions(struct ssx3_avalanche_owner *);
 int ssx3_avalanche_clear_definitions_continue(struct ssx3_avalanche_owner *,int *);
+int ssx3_avalanche_clear_definitions_owned_continue(struct ssx3_avalanche_owner *,const void *,int *,struct ssx3_sound_cancel_outcome *);
 /* 138400: original script-produced keyed definition and object lifetime. */
 int ssx3_avalanche_register_definition(struct ssx3_avalanche_owner *,uint32_t,struct ssx3_grid_object *,float,float,float,int32_t,int32_t);
 int ssx3_avalanche_script_define(struct ssx3_wscript_process *,const struct ssx3_wscript_vm_argument *,size_t);
