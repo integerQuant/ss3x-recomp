@@ -29,6 +29,8 @@ borrowers, with retained per-group cleanup and explicit consumed-error outcomes.
 It builds; normal title menu progression passes, while whole-shutdown acceptance
 remains open.
 
+[Rider loading](Rider%20loading.md) owns the current load/reset and selected-roster source repairs.
+
 ## Frame cancellation
 
 The integrated production source joins Manager phases,

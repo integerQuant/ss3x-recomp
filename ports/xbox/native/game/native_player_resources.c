@@ -19,7 +19,7 @@ int ssx3_player_resources_construct_after_script(struct ssx3_player *p,struct ss
 {
  if(!p||!render||!render->renderer||!spatial)return EINVAL;
  if(p->resources_started)return EBUSY;
- p->resources_started=1;p->resource_retirement_error=0;p->load_error=0;p->resource_cancel=(struct ssx3_runtime_cancel){0};
+ p->resources_started=1;p->resource_retirement_error=0;p->load_error=0;p->load_finalizing=p->load_reset_pending=0;p->resource_cancel=(struct ssx3_runtime_cancel){0};
  /* 20980's represented live motion fields, followed by24320's stores.
   * Pose axes remain the real zero-filled allocation until their producers;
   * they are not replaced by a fabricated identity pose. */
@@ -44,6 +44,7 @@ int ssx3_player_resources_close_continue(struct ssx3_player *p,struct ssx3_playe
 {
  if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!p)return EINVAL;
  if(!p->resources_started){out->completed=1;return 0;}
+ if(p->load_finalizing)return EBUSY;
  struct ssx3_runtime_cancel *c=&p->resource_cancel;ssx3_runtime_cancel_begin(c,p->load_error);
  ssx3_runtime_cancel_cleanup(c,p->resource_retirement_error);
  if(c->cursor==0){ssx3_player_load_prefix_close(&p->load_prefix);c->cursor=1;}
@@ -78,7 +79,7 @@ int ssx3_player_resources_close_continue(struct ssx3_player *p,struct ssx3_playe
    if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);shadow->selector=-1;
   }shadow->renderer=NULL;shadow->allocation_failure=0;c->cursor=7;
  }
- p->resources_started=0;p->load_error=0;p->resource_retirement_error=0;return ssx3_runtime_cancel_complete(c,out);
+ p->resources_started=0;p->load_error=0;p->load_reset_pending=0;p->resource_retirement_error=0;return ssx3_runtime_cancel_complete(c,out);
 }
 int ssx3_player_resources_close(struct ssx3_player *p,struct ssx3_player_focus_list *focus)
 {

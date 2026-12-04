@@ -17,8 +17,15 @@ the current owner must acknowledge it here before shared files change.
   with NPC models in the latest build. Geometry is broken.
 - Current gameplay returned native `EINVAL`; retirement completed with that error.
   Exact failed owner remains unknown. Separate career roster `EBUSY` retained cleanup.
-- Next: complete frame/state/Player/Script/Sound/Replay/draw failure contracts,
-  career loading/retirement and geometry publication/matrix/mesh ownership.
+- Integrated frame/rider ownership milestone: original gates, Script/Sound
+  continuation/cancellation, real reset completion, module-owned Manager services,
+  exact frame-owned reset, Mission Scene scaling and original update selection.
+- Production title compiles and links; runtime behavior remains unverified.
+  T7h2 closes diagnostic implementation; the recorded EINVAL remains unattributed.
+- Full Mission entry recursively needs CourseInput recording/playback execution
+  and start/stop callers (T7h8). Optional input-gate production remains T7h6.
+- [Gameplay frames](../knowledge/Gameplay%20frames.md) and
+  [rider loading](../knowledge/Rider%20loading.md) own current source details.
 - [Gameplay status](../knowledge/Gameplay%20status.md) owns evidence and limits.
   Exact executable/source/receipts/capture/Original comparisons are archived locally.
 - No complete gameplay/Replay/row47 claim. Sustained riding, event/return/reentry,

@@ -13,7 +13,7 @@ struct ssx3_player_scene_load {
  struct ssx3_player_asset_paths assets;
  struct ssx3_runtime_cancel cancel;
  const int32_t *environment;const float *zero_vector;
- unsigned player,stage;int failure,retirement_error;int32_t partial_texture;
+ unsigned player,stage,initial_scale_pending;float initial_scale[4];int failure,retirement_error;int32_t partial_texture;
  struct ssx3_texture_load_outcome outcome;
 };
 /* 26975 constructs the scene before26994 binds AttachedEmitterFX. The real

@@ -31,7 +31,7 @@
 #include <xmmintrin.h>
 static int visibility(struct ssx3_player *p,struct ssx3_native_gameplay_state *g,const float matrix[16])
 {
- if(!p->source_flag_84c||p->load_state!=7||p->effect_flag_a87){p->effect_draw_visible=0;return 0;}
+ if(!p->source_flag_84c||p->load_state!=7||p->load_reset_pending||p->load_error||p->effect_flag_a87){p->effect_draw_visible=0;return 0;}
  p->effect_draw_visible=ssx3_native_box_visibility(p->motion.pose_460,p->motion.pose_470,matrix)!=1;
  if(p->pose_override&&!p->effect_draw_visible)
   p->effect_draw_visible=ssx3_native_box_visibility(p->physics.board.previous_position,p->physics.board.initial_position,matrix)!=1;

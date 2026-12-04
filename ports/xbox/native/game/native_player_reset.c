@@ -1,5 +1,7 @@
 #include "native_sound_cancel_outcome.h"
 #include "native_player_reset.h"
+#include "native_actor.h"
+#include "native_process_callbacks.h"
 #include "native_player_owner.h"
 #include "native_player_lifecycle.h"
 #include "native_player_transition.h"
@@ -141,7 +143,14 @@ int ssx3_player_reset_attempt_continue(struct ssx3_player *p,const struct ssx3_p
 {
  if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!p||!s)return EINVAL;
  out->operation_error=p->reset.failure;out->cleanup_error=p->reset.cleanup_error;
- if(p->manager_owner&&(p->manager_owner->sound_start_borrowers||p->manager_owner->mission_construct.stage||p->manager_owner->frame.active||p->manager_owner->state3_physics_effects.active))return EBUSY;
+ if(p->manager_owner){struct ssx3_player_manager *m=p->manager_owner;
+  int frame_owned=m->frame.active&&m->frame_executing&&!m->frame.error&&m->frame_operation&&
+   s->players==m&&s->module==m->gameplay&&m->gameplay&&m->gameplay->process&&m->gameplay->process->callbacks&&
+   ssx3_native_actor_operation_current(m->gameplay->process->callbacks->actor,m->frame_operation)&&
+   p->selection_index>=0&&p->selection_index<6&&m->players[p->selection_index]==p;
+  if(m->sound_start_borrowers||m->mission_construct.stage||
+     ((m->frame.active||m->state3_physics_effects.active)&&!frame_owned))return EBUSY;
+ }
  if(p->reset.running)return EBUSY;
  if(!p->reset.failure){
   if(p->load_state!=7){out->completed=1;return out->cleanup_error;}

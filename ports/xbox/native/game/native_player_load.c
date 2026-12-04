@@ -1,4 +1,5 @@
 #include "native_player_load.h"
+#include "native_sound_cancel_outcome.h"
 #include "native_player_owner.h"
 #include "native_player_contact_physics.h"
 #include "native_menu_particles.h"
@@ -73,29 +74,28 @@ int ssx3_player_load(struct ssx3_player *p,struct ssx3_character_process *charac
   return ssx3_player_load_scene(p,characters,files,w->zero_vector,w->unit_axes[2],
    w->contact_coordinates_default,&resources_ready);
  }
- if(p->load_state==7){*ready=1;return 0;}
- /* 13C60/12910 ComputerRiders receive metrics but do not call20CA0.
-  * 139C0 Human and127E0 Mission do create their actual Focus child. */
- if(p->load_state!=6||!p->physics.constructed||!p->metrics||
-    (p->local_human_index>=0&&!p->focus_box))return EINVAL;
- if(p->load_prefix.started)return EBUSY;
- struct ssx3_menu_mesh_scene *scene=p->scene_lifetime?
-  ssx3_menu_scene_lifetime_scene(p->scene_lifetime):p->scene_load.scene;
- if(!scene||!scene->ready)return ENODATA;
- p->load_finalizing=1;
- int error=ssx3_player_load_prepare_prefix(&p->load_prefix,p,&p->motion,p->bounds_center,&p->shadow,
-  &p->nearby,scene,characters,s->mode,(unsigned)p->selection_index,s->animations,s->catalog,s->random,
-  w->identity_transform,w->unit_axes[2],p->transform,p->transform+4,p->transform+8,w);
- if(!error)error=ssx3_player_nearby_complete(&p->nearby,s->module?s->module->dynamic_objects:NULL);
- if(!error&&!p->scene_lifetime)error=ssx3_player_load_adopt_scene(p);
- if(!error){
-  /*274BA follows real RiderSphereTree setup. State7 is a source mutation,
-   * not an invented completion: reset below may still fail natively. */
-  p->load_state=7;
-  int completed=0;error=ssx3_player_reset_attempt(p,s,&completed);
-  if(!error&&!completed)error=EBUSY;
+ if(p->load_state==7&&!p->load_reset_pending){*ready=1;return 0;}
+ if(p->load_state!=7){
+  if(p->load_state!=6||!p->physics.constructed||!p->metrics||
+     (p->local_human_index>=0&&!p->focus_box))return EINVAL;
+  if(p->load_prefix.started)return EBUSY;
+  struct ssx3_menu_mesh_scene *scene=p->scene_lifetime?
+   ssx3_menu_scene_lifetime_scene(p->scene_lifetime):p->scene_load.scene;
+  if(!scene||!scene->ready)return ENODATA;
+  p->load_finalizing=1;
+  int error=ssx3_player_load_prepare_prefix(&p->load_prefix,p,&p->motion,p->bounds_center,&p->shadow,
+   &p->nearby,scene,characters,s->mode,(unsigned)p->selection_index,s->animations,s->catalog,s->random,
+   w->identity_transform,w->unit_axes[2],p->transform,p->transform+4,p->transform+8,w);
+  if(!error)error=ssx3_player_nearby_complete(&p->nearby,s->module?s->module->dynamic_objects:NULL);
+  if(!error&&!p->scene_lifetime)error=ssx3_player_load_adopt_scene(p);
+  if(error){p->load_finalizing=0;p->load_error=error;return error;}
+  p->load_state=7;p->load_reset_pending=1;p->load_finalizing=0;
  }
- p->load_finalizing=0;
- if(error){p->load_error=error;return error;}
+ p->load_finalizing=1;struct ssx3_sound_cancel_outcome outcome={0};
+ int error=ssx3_player_reset_attempt_continue(p,s,&outcome);p->load_finalizing=0;
+ if(outcome.completed)p->load_reset_pending=0;
+ if(outcome.operation_error||outcome.cleanup_error){p->load_error=outcome.operation_error?outcome.operation_error:outcome.cleanup_error;return p->load_error;}
+ if(error){if((error==EBUSY||error==EAGAIN)&&!outcome.completed)return 0;p->load_error=error;return error;}
+ if(!outcome.completed)return 0;
  *ready=1;return 0;
 }

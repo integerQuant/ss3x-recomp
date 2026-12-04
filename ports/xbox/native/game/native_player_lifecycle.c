@@ -707,7 +707,8 @@ static int player_load_common(struct ssx3_player *player,struct ssx3_native_file
  if(life->script.handler.scope||life->script.handler.join_busy)return EBUSY;
  if(life->load_inputs_bound&&life->load_files!=files)return EBUSY;
  life->reset_services=*s;life->load_files=files;life->load_inputs_bound=1;
- return ssx3_player_load(player,life->parents.characters,files,&life->reset_services,ready);
+ int e=ssx3_player_load(player,life->parents.characters,files,&life->reset_services,ready);
+ if(e&&player->load_error)record_error(life,player->load_error);return e;
 }
 int ssx3_player_human_load(struct ssx3_player_human *h,struct ssx3_native_file_channel *f,const struct ssx3_player_reset_services *s,int *ready)
 {return player_load_common(h?&h->player:NULL,f,s,ready);}
@@ -905,7 +906,7 @@ static int player_close_common_continue(struct ssx3_player_lifetime *life,struct
 {
  if(!life||!p)return EINVAL;player_retirement_status(life,out);
  struct ssx3_player_human *human=life->is_computer==1?NULL:(life->is_computer==2?&life->derived.mission.human:&life->derived.human);
- if(p->camera_borrowers)return EBUSY;
+ if(p->camera_borrowers||p->load_finalizing)return EBUSY;
  struct ssx3_native_gameplay_state *game=life->parents.gameplay;
  struct ssx3_runtime_cancel *c=&life->retirement;ssx3_runtime_cancel_begin(c,life->first_error);
  struct ssx3_sound_cancel_outcome previous={.operation_error=life->retirement_operation_error,.cleanup_error=life->retirement_cleanup_error};

@@ -58,7 +58,7 @@ struct production_module {
  struct ssx3_native_game_start_services *services;
  struct ssx3_native_game_process_context *process;
  struct ssx3_native_game_state_fade fade;
- unsigned borrowed,worker_joined,activated,stop_stage,cancel_requested,stop_deferred_index;
+ unsigned borrowed,worker_joined,activated,stop_stage,cancel_requested,stop_deferred_index,frame_reported;
  int start_error,stop_error,cleanup_error,abort_error,abort_followup_error,frame_error;
  unsigned stop_admission_error,abort_renderer_failure,frame_abort_active;int frame_abort_operation_error,frame_abort_cleanup_error;
  struct ssx3_renderer_owner *stop_failed_renderer;
@@ -107,6 +107,28 @@ static int activation_status(struct production_module *m)
 struct update_maps_call {struct ssx3_map_textures *maps;int error;};
 static void update_maps_source(void *value)
 {struct update_maps_call *call=value;call->error=ssx3_map_textures_update(call->maps);}
+static const char *update_frame_owner(unsigned stage)
+{
+ switch(stage){
+ case 0:return "admission_and_draw_policy";case 1:return "Script_publication";
+ case 2:return "fade";case 3:return "next_module";case 4:return "streaming";
+ case 5:return "UI";case 6:return "simulation";case 60:return "vibration";
+ case 7:return "MapTextures";case 8:return "MessageCenter";case 9:return "timer";
+ default:return "invalid_stage";
+ }
+}
+static void report_frame_failure(struct production_module *m,const char *method,const char *owner,int error)
+{
+ if(!error||m->frame_reported)return;m->frame_reported=1;
+ struct ssx3_native_gameplay_state *g=&m->gameplay;
+ fprintf(stderr,"native gameplay frame failed: method=%s owner=%s error=%d update=%u update_error=%d stream=%u/%d ui=%u/%d simulation=%u/%d view=%u scene=%u draw_error=%d state=%d pending=%d replay=%d player_stage=%u player_index=%u player_error=%d restore_active=%u restore_damaged=%u\n",
+  method,owner,error,g->update_frame.stage,g->update_frame.error,
+  g->stream_frame.stage,g->stream_frame.error,g->ui_frame.stage,g->ui_frame.error,
+  g->simulation_frame.stage,g->simulation_frame.error,g->simulation_frame.view,g->scene_frame.stage,g->production_draw_error,
+  g->state_service.current,g->state_service.pending,g->replay?g->replay->state:-1,
+  g->players?g->players->frame.stage:0,g->players?g->players->frame.index:0,g->players?g->players->frame.error:0,
+  (unsigned)g->replay_restore_active,(unsigned)g->replay_restore_damaged);
+}
 static int update_frame_error(struct ssx3_native_gameplay_state *g,int e,int pending)
 {if(e&&!pending&&!g->update_frame.error)g->update_frame.error=e;return e;}
 static int update_frame(struct production_module *m,int *completed)
@@ -233,22 +255,25 @@ static int update_frame_abort(struct production_module *m,struct ssx3_sound_canc
 }
 static struct ssx3_native_game_state_result update(struct ssx3_native_game_state *s)
 {
- struct ssx3_native_game_state_result r=admit(s);if(r.native_error)return r;
+ struct ssx3_native_game_state_result r=admit(s);if(r.native_error){fprintf(stderr,"native gameplay frame refused: method=update owner=Source_actor error=%d\n",r.native_error);return r;}
+ struct production_module *m=module(s);const char *boundary="operation_admission";
+ if(!m->activated||m->stop_stage){r.native_error=EBUSY;fprintf(stderr,"native gameplay frame refused: method=update owner=module_admission error=%d\n",r.native_error);return r;}
  struct ssx3_native_actor_operation operation={0};
- int e=ssx3_native_actor_operation_begin(s->source_actor,&operation,NULL);if(e){r.native_error=e;return r;}
- struct production_module *m=module(s);
+ int e=ssx3_native_actor_operation_begin(s->source_actor,&operation,NULL);if(e){r.native_error=e;report_frame_failure(m,"update","operation_admission",e);return r;}
  if(m->gameplay.replay_update_operation){r.native_error=EBUSY;goto release;}
  m->gameplay.replay_update_operation=&operation;
- for(;;){int done=0;e=activation_status(m);if(e)break;
+ for(;;){int done=0;boundary="activation_status";e=activation_status(m);if(e)break;
+  boundary="Replay_frame_admission";
   if(m->gameplay.replay_restore_active&&!ssx3_replay_restore_scope_current(&m->gameplay))e=EBUSY;
-  else {e=ssx3_replay_restore_admit_frame(&m->gameplay);if(!e)e=update_frame(m,&done);}
+  else {e=ssx3_replay_restore_admit_frame(&m->gameplay);if(!e){e=update_frame(m,&done);boundary=update_frame_owner(m->gameplay.update_frame.stage);}}
   if(done){if(e&&!m->frame_error)m->frame_error=e;r.native_error=e;goto release;}
   if(e&&((e!=EBUSY&&e!=EAGAIN)||m->gameplay.update_frame.error))break;
-  int native=0;if(!ssx3_native_file_pump_actor(m->gameplay.process->frontend->files,&native)){e=native?native:EIO;break;}
+  boundary="file_callback_pump";int native=0;if(!ssx3_native_file_pump_actor(m->gameplay.process->frontend->files,&native)){e=native?native:EIO;break;}
  }
  if(!m->frame_error)m->frame_error=e?e:EIO;r.native_error=m->frame_error;
 release:if(m->gameplay.replay_update_operation==&operation)m->gameplay.replay_update_operation=NULL;
- e=ssx3_native_actor_operation_end(&operation);if(e&&!r.native_error)r.native_error=e;return r;
+ e=ssx3_native_actor_operation_end(&operation);if(e&&!r.native_error){r.native_error=e;if(!m->frame_error)m->frame_error=e;boundary="operation_release";}
+ report_frame_failure(m,"update",boundary,r.native_error);return r;
 }
 static struct ssx3_native_game_state_result start(struct ssx3_native_game_state *s)
 {
@@ -477,22 +502,25 @@ static struct ssx3_native_game_state_result destroy(struct ssx3_native_game_stat
 {return destroy_common(s,0);}
 static struct ssx3_native_game_state_result draw(struct ssx3_native_game_state *s)
 {
- struct ssx3_native_game_state_result r=admit(s);if(r.native_error)return r;
- struct production_module *m=module(s);
- if(!m->activated||m->stop_stage){r.native_error=EBUSY;return r;}
- if(m->gameplay.replay_restore_active&&ssx3_replay_restore_scope_current(&m->gameplay)){r.native_error=EBUSY;return r;}
+ struct ssx3_native_game_state_result r=admit(s);if(r.native_error){fprintf(stderr,"native gameplay frame refused: method=draw owner=Source_actor error=%d\n",r.native_error);return r;}
+ struct production_module *m=module(s);const char *boundary="operation_admission";
+ if(!m->activated||m->stop_stage){r.native_error=EBUSY;fprintf(stderr,"native gameplay frame refused: method=draw owner=module_admission error=%d\n",r.native_error);return r;}
+ if(m->gameplay.replay_restore_active&&ssx3_replay_restore_scope_current(&m->gameplay)){r.native_error=EBUSY;report_frame_failure(m,"draw","Replay_draw_admission",r.native_error);return r;}
  struct ssx3_native_actor_operation operation={0};
- int e=ssx3_native_actor_operation_begin(s->source_actor,&operation,NULL);if(e){r.native_error=e;return r;}
+ int e=ssx3_native_actor_operation_begin(s->source_actor,&operation,NULL);if(e){r.native_error=e;report_frame_failure(m,"draw","operation_admission",e);return r;}
  if(m->gameplay.replay_draw_operation){r.native_error=EBUSY;goto release;}
  m->gameplay.replay_draw_operation=&operation;
- for(;;){int value=0;e=activation_status(m);if(e){if(!m->frame_error)m->frame_error=e;r.native_error=e;break;}
+ for(;;){int value=0;boundary="activation_status";e=activation_status(m);if(e){if(!m->frame_error)m->frame_error=e;r.native_error=e;break;}
+  boundary="Replay_frame_admission";
   if(m->gameplay.replay_restore_active)e=EBUSY;
-  else {if(m->gameplay.replay_restore_damaged){r.native_error=ENOTRECOVERABLE;break;}e=ssx3_gameplay_draw_frame(&m->gameplay,&m->fade,&value);r.value=value;
+  else {if(m->gameplay.replay_restore_damaged){r.native_error=ENOTRECOVERABLE;if(!m->frame_error)m->frame_error=r.native_error;break;}boundary="scene_admission_and_draw";e=ssx3_gameplay_draw_frame(&m->gameplay,&m->fade,&value);r.value=value;
+   if(m->gameplay.scene_frame.stage==1)boundary="Sound_frame";else if(m->gameplay.scene_frame.stage==2)boundary="world_audio_frame";
    if(!((e==EBUSY||e==EAGAIN)&&m->gameplay.scene_frame.stage&&!m->gameplay.production_draw_error)){if(e&&!m->frame_error)m->frame_error=e;r.native_error=e;break;}}
-  int native=0;if(!ssx3_native_file_pump_actor(m->gameplay.process->frontend->files,&native)){r.native_error=native?native:EIO;if(!m->frame_error)m->frame_error=r.native_error;break;}
+  boundary="file_callback_pump";int native=0;if(!ssx3_native_file_pump_actor(m->gameplay.process->frontend->files,&native)){r.native_error=native?native:EIO;if(!m->frame_error)m->frame_error=r.native_error;break;}
  }
 release:if(m->gameplay.replay_draw_operation==&operation)m->gameplay.replay_draw_operation=NULL;
- e=ssx3_native_actor_operation_end(&operation);if(e&&!r.native_error)r.native_error=e;return r;
+ e=ssx3_native_actor_operation_end(&operation);if(e&&!r.native_error){r.native_error=e;if(!m->frame_error)m->frame_error=e;boundary="operation_release";}
+ report_frame_failure(m,"draw",boundary,r.native_error);return r;
 }
 static const struct ssx3_native_game_state_ops ops={
  .destroy=destroy,.stop=stop,.ready=ready,.start=start,.update=update,.draw=draw};

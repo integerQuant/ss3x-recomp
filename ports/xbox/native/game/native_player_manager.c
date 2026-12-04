@@ -2,6 +2,7 @@
 #include "native_renderer_internal.h"
 #include "native_renderer_owner.h"
 #include "native_gameplay_world.h"
+#include "native_gameplay_course.h"
 #include "native_ai_paths.h"
 #include "native_player_manager.h"
 #include "native_actor.h"
@@ -88,7 +89,7 @@ int ssx3_player_manager_adopt_human(struct ssx3_player_manager *m,struct ssx3_pl
  if(m->populated_init.stage||m->sound_start_borrowers||m->state3_preframe.stage||m->state3_input.stage||m->state3_control.stage||m->state3_animation.stage||m->state3_pose_frame.stage||m->state3_course_progress.stage||m->state3_effect_frame.stage||m->state3_post_effects.stage||m->state3_wake_frame.stage||m->state3_spark_frame.stage||m->mission_construct.stage||m->frame.active||m->state3_physics_effects.active||m->state3_through_physics_effects.stage)return EBUSY;
  struct ssx3_player_human *h=*slot;struct ssx3_player *p=&h->player;
  if(ssx3_player_human_gameplay(h)!=m->gameplay)return EINVAL;
- if(p->manager_owner||p->load_state!=7||p->load_error||p->reset.failure||!p->input)return EBUSY;
+ if(p->manager_owner||p->load_state!=7||p->load_reset_pending||p->load_error||p->reset.failure||!p->input)return EBUSY;
  int32_t i=m->human_count,n=m->player_count;
  if(i<0||i>=2||n<0||n>=6||p->selection_index!=n||p->local_human_index!=i)return ERANGE;
  if(m->owned_humans[i]||m->humans[i]||m->players[n])return EBUSY;
@@ -329,7 +330,8 @@ int ssx3_player_manager_players_loaded(const struct ssx3_player_manager *m,int *
  int result=1;
  for(int32_t i=0;i<m->player_count;i++){
   const struct ssx3_player *p=m->players[i];if(!p)return ENODATA;
-  if(p->load_state!=7)result=0;
+  if(p->load_error)return p->load_error;
+  if(p->load_state!=7||p->load_reset_pending)result=0;
  }
  *ready=result;return 0;
 }
@@ -570,7 +572,7 @@ int ssx3_player_manager_load_first_pending(struct ssx3_player_manager *m)
  struct ssx3_player *p=NULL;
  for(int32_t i=0;i<m->player_count;i++){
   if(!m->players[i])return ENODATA;
-  if(m->players[i]->load_state!=7){p=m->players[i];break;}
+  if(m->players[i]->load_state!=7||m->players[i]->load_reset_pending){p=m->players[i];break;}
  }
  if(!p)return 0;
  struct ssx3_player_human *human=NULL;struct ssx3_player_computer *computer=NULL;
@@ -603,19 +605,24 @@ int ssx3_player_manager_load_first_pending(struct ssx3_player_manager *m)
  return human?ssx3_player_human_load(human,files,&reset,&ready):ssx3_player_computer_load(computer,files,&reset,&ready);
 }
 
-/* 12710 reuses the live load/reset parents already retained by Human0.
- * Only the local struct is borrowed from Human; each pointer handed to the
- * Player reset points to the actual longer-lived process/GameModule owner. */
 int ssx3_player_manager_course_reset_inputs(struct ssx3_player_manager *m,struct ssx3_player_reset_services *out)
 {
  if(m&&m->shutdown_stage)return EBUSY;
- if(!m||!out||!m->gameplay||!m->gameplay->process||!m->gameplay->world||!m->owned_humans[0])return ENODATA;
- struct ssx3_player_lifecycle_inputs parents;int e=ssx3_player_human_lifecycle_inputs_borrow(m->owned_humans[0],&parents);if(e)return e;
- if(parents.gameplay!=m->gameplay||!parents.sound)return EINVAL;
- struct ssx3_native_file_channel *files=NULL;const struct ssx3_player_reset_services *borrowed=NULL;
- e=ssx3_player_human_load_inputs_borrow(m->owned_humans[0],&files,&borrowed);if(e)return e;
+ if(!m||!out||!m->gameplay||!m->gameplay->process||!m->gameplay->world)return ENODATA;
  struct ssx3_native_gameplay_state *g=m->gameplay;struct ssx3_native_game_process_context *process=g->process;
  struct ssx3_render_world *render=g->world->render;
+ const struct ssx3_player_reset_services *borrowed=NULL;
+ struct ssx3_native_file_channel *files=NULL;struct ssx3_player_lifecycle_inputs parents;
+ if(g->roster&&g->roster->reset.module){
+  struct ssx3_gameplay_cc990_roster *roster=g->roster;
+  if(roster->game!=g||!roster->parents||roster->parents->gameplay!=g||roster->reset.players!=m)return EINVAL;
+  parents=*roster->parents;files=roster->files;borrowed=&roster->reset;
+ }else{
+  if(!m->owned_humans[0])return ENODATA;
+  int e=ssx3_player_human_lifecycle_inputs_borrow(m->owned_humans[0],&parents);if(e)return e;
+  e=ssx3_player_human_load_inputs_borrow(m->owned_humans[0],&files,&borrowed);if(e)return e;
+ }
+ if(parents.gameplay!=g||!parents.sound)return EINVAL;
  if(!render||!render->renderer||!g->player_world||!borrowed||files!=parents.sound->files||
     borrowed->module!=g||borrowed->players!=m||borrowed->world!=g->player_world||
     borrowed->characters!=parents.characters||borrowed->service_data!=parents.service_data||
@@ -663,9 +670,12 @@ static int reset_for_course(struct ssx3_player_manager *m,struct ssx3_game_servi
   }
   if(m->course_reset_stage==4){
    struct ssx3_player_reset_services reset;int e=ssx3_player_manager_course_reset_inputs(m,&reset);if(e)return e;
-   int completed=0;e=ssx3_player_reset_attempt(p,&reset,&completed);
-   if(e){m->course_reset_error=e;if(completed)m->course_reset_stage=5;return e;}
-   if(!completed)return EBUSY;
+   struct ssx3_sound_cancel_outcome child={0};e=ssx3_player_reset_attempt_continue(p,&reset,&child);
+   int failure=child.operation_error?child.operation_error:child.cleanup_error;
+   if(!failure&&e&&e!=EBUSY&&e!=EAGAIN)failure=e;
+   if(failure){if(!m->course_reset_error)m->course_reset_error=failure;if(child.completed)m->course_reset_stage=5;return m->course_reset_error;}
+   if(!child.completed)return e?e:EBUSY;
+   if(e){if(!m->course_reset_error)m->course_reset_error=e;m->course_reset_stage=5;return m->course_reset_error;}
    ++m->course_reset_index;m->course_reset_stage=1;
   }
  }
@@ -674,9 +684,12 @@ static int reset_for_course(struct ssx3_player_manager *m,struct ssx3_game_servi
   while(m->course_reset_index<(unsigned)m->mission_count){
    struct ssx3_player *p=ssx3_player_mission_player(m->mission_riders[m->course_reset_index]);if(!p)return ENODATA;
    struct ssx3_player_reset_services reset;int e=ssx3_player_manager_course_reset_inputs(m,&reset);if(e)return e;
-   int completed=0;e=ssx3_player_reset_attempt(p,&reset,&completed);
-   if(e){m->course_reset_error=e;if(completed)m->course_reset_stage=5;return e;}
-   if(!completed)return EBUSY;
+   struct ssx3_sound_cancel_outcome child={0};e=ssx3_player_reset_attempt_continue(p,&reset,&child);
+   int failure=child.operation_error?child.operation_error:child.cleanup_error;
+   if(!failure&&e&&e!=EBUSY&&e!=EAGAIN)failure=e;
+   if(failure){if(!m->course_reset_error)m->course_reset_error=failure;if(child.completed)m->course_reset_stage=5;return m->course_reset_error;}
+   if(!child.completed)return e?e:EBUSY;
+   if(e){if(!m->course_reset_error)m->course_reset_error=e;m->course_reset_stage=5;return m->course_reset_error;}
    ++m->course_reset_index;
   }
   m->course_reset_index=0;m->course_reset_stage=7;

@@ -68,9 +68,18 @@ Other sessions are stopped; T3–T5/T7 acceptance remains open.
 - [x] T7c — Real frontend window-close cancellation completes final Sound/Outer/file/graphics retirement and exits successfully. Gameplay shutdown remains separately unqualified.
 - [x] T7d — Shared Peak/Mode/Event panel visibility and authored info admission corrected; actual title forward/Back/reopen navigation renders separate panels.
 - [x] T7e — Normal Single Event → Zoe → Snow Jam loading and native module activation reach the rendered pre-event scene through real title input; owner confirms brief responsive gameplay with NPC models. Scope excludes sustained riding and rendering correctness.
-- [ ] T7f — **Next:** career rider-roster `EBUSY`, callback ownership and retained cleanup through complete loading/abort/reuse.
+- [ ] T7f — **Active:** [rider loading](Rider%20loading.md) now retains unfinished native reset, consumes typed Scene/file retirement, distinguishes Manager reset waits from failures and preserves load errors through retirement. Source integrated/reviewed; recorded career `EBUSY` and complete loading/abort/reuse remain unqualified.
 - [ ] T7g — **Next:** corrupt gameplay geometry through complete World/render publication, camera/matrices, mesh/material decoding, pose/skinning and queued-reader ownership.
-- [ ] T7h — **Active:** resolve the current gameplay `EINVAL` through complete frame/state/Player/Script/Sound/Replay/draw contracts; exact failed owner remains unknown. Runtime launches require the owner’s explicit request.
+- [ ] T7h — **Active:** [frame source repairs](Gameplay%20frames.md) are integrated, reviewed and compiled in the production title, runtime-unverified; resolve the current gameplay `EINVAL` through complete frame/state/Player/Script/Sound/Replay/draw contracts; exact failed owner remains unknown. Runtime launches require the owner’s explicit request.
+- [ ] T7h1 — **Partial:** restore original Replay/optional-input gating of Script, simulation and ordinary cameras; source integrated and reviewed against original branches, unverified.
+- [x] T7h2 — Production frame-failure reporting implemented and source-reviewed: update/draw boundaries, nested Player cursors, safe admission refusals and first-error retention through actor release/damaged restore. Production title compiles and links. Capturing and resolving the recorded runtime failure remains T7h4.
+- [ ] T7h3 — **Partial:** real Mission Scene scale delivery, original update selection, Focus and physics-effect consumers are integrated. Complete production entry depends on T7h8; loading, reset and retirement still need qualification.
+- [ ] T7h5 — **Partial:** resume real Script phase-end Sound work without replaying prior frame work; retain its first failure and cancel the child before releasing loans. Source integrated and reviewed, unverified.
+- [ ] T7h6 — **Open:** implement the optional module input-gate producer and its complete ready/consume/lifetime contract. Non-null admission stays guarded.
+- [ ] T7h7 — **Partial:** empty selected rosters skip per-Player passes while still running Focus/Danger and publishing the real Manager tick. Production reset/frame services now use the actual GameModule roster context rather than requiring Human 0. Source matches original frame order, unverified.
+- [ ] T7h8 — **Open:** complete native CourseInput recording/playback execution and actual Mission start/stop callers, including original input streams, saved-state restore, cameras, completion, cancel and reuse. Storage/loading alone is insufficient.
+- [ ] T7h9 — **Partial:** real Player reset is admitted under its exact executing Manager frame operation, including Script callbacks; foreign/reentrant reset remains refused. Source reviewed and compiled, runtime-unverified.
+- [ ] T7h4 — **Next:** qualify the complete frame batch and recorded `EINVAL` only after readiness review and explicit runtime resumption. No new gameplay evidence yet.
 
 ## 3. Complete event loop and presentation
 

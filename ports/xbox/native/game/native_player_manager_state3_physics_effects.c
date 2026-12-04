@@ -49,21 +49,7 @@ int ssx3_player_manager_state3_physics_effects(struct ssx3_player_manager *m,int
  if(!m->state3_physics_effects.active){
   unsigned n=0;
   if(m->frame.active){n=m->frame.count;memcpy(m->state3_physics_effects.roster,m->frame.roster,n*sizeof *m->frame.roster);}
-  else {
-  if(m->human_count<0||m->human_count>2||m->computer_count<0||m->computer_count>5||
-     m->computer_actor_count<0||m->computer_actor_count>5||m->mission_count<0||m->mission_count>1)return ERANGE;
-
-  if(m->mission_count&&m->human_count){
-   int32_t mode=1;
-   if(m->gameplay&&m->gameplay->course_input){int e=ssx3_native_gameplay_course_input_mode(m->gameplay,&mode);if(e)return e;}
-   if(mode!=0)return ENOTSUP; /* the selected live MissionRider view is not yet joined */
-   m->state3_physics_effects.roster[n++]=m->humans[0];
-  }else{
-  for(int i=0;i<m->human_count;i++){if(n==6)return ERANGE;m->state3_physics_effects.roster[n++]=m->humans[i];}
-  if(m->state_flag_15)for(int i=0;i<m->computer_count;i++){if(n==6)return ERANGE;m->state3_physics_effects.roster[n++]=m->computers[i];}
-  if(m->state_flag_8c)for(int i=0;i<m->computer_actor_count;i++){if(n==6)return ERANGE;m->state3_physics_effects.roster[n++]=m->computer_actors[i];}
-  }
-  }
+  else {int e=ssx3_player_manager_select_update_roster(m,m->state3_physics_effects.roster,&n);if(e)return e;}
   m->state3_physics_effects.count=n;m->state3_physics_effects.active=1;
  }
  while(m->state3_physics_effects.phase<9){

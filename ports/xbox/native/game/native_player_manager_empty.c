@@ -17,6 +17,7 @@
 #include "native_first_state_owner.h"
 #include "native_sound_process.h"
 #include <errno.h>
+#include <stdio.h>
 #include <string.h>
 
 /* 13860's real 1A470 reset preserves the identifiers initialized by 1AA30. */
@@ -197,7 +198,16 @@ int ssx3_player_manager_begin_populated(struct ssx3_player_manager *m,
  return 0;
 }
 static int populated_fail(struct ssx3_player_manager *m,int error)
-{m->populated_init.failure=error?error:EIO;return m->populated_init.failure;}
+{
+ if(!m->populated_init.failure){m->populated_init.failure=error?error:EIO;
+  struct ssx3_player *p=m->populated_init.index<2&&m->owned_humans[m->populated_init.index]?&m->owned_humans[m->populated_init.index]->player:NULL;
+  fprintf(stderr,"native rider initialization failed: error=%d stage=%u index=%u count=%u controller=%d load=%d reset_pending=%u load_error=%d scene=%u/%d prefix=%u/%d reset_error=%d physics_error=%d course_reset=%u/%u\n",
+   m->populated_init.failure,m->populated_init.stage,m->populated_init.index,m->populated_init.count,m->populated_init.controller,
+   p?p->load_state:-1,p?p->load_reset_pending:0,p?p->load_error:0,p?p->scene_load.stage:0,p?p->scene_load.failure:0,
+   p?p->load_prefix.started:0,p?p->load_prefix.failure:0,p?p->reset.failure:0,p?p->physics.input_failure:0,m->course_reset_stage,m->course_reset_index);
+ }
+ return m->populated_init.failure;
+}
 int ssx3_player_manager_step_populated(struct ssx3_player_manager *m,int *ready)
 {
  if(m&&(m->shutdown_stage||(m->danger&&m->danger->frame_stage)))return EBUSY;
@@ -260,7 +270,8 @@ int ssx3_player_manager_step_populated(struct ssx3_player_manager *m,int *ready)
   m->populated_init.stage=5;
  }
  if(m->populated_init.stage==5){
-  e=ssx3_player_manager_reset_all_for_transition(m,services);if(e)return populated_fail(m,e);
+  e=ssx3_player_manager_reset_all_for_transition(m,services);
+  if(e){if((e==EBUSY||e==EAGAIN)&&m->course_reset_stage&&!m->course_reset_error)return 0;return populated_fail(m,e);}
   m->source_20=m->source_24=0;m->empty_init_complete=1;
   memset(&m->populated_init,0,sizeof m->populated_init);*ready=1;
  }

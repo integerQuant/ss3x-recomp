@@ -141,7 +141,7 @@ struct ssx3_player {
  struct ssx3_native_ui_controller *input; /* Real 139C0 Player input owner. */
  int32_t selection_index,local_human_index,animation_state_398;
  int32_t collision_object_keys[65]; /*Source+614, up to64 keys followed by -1. */
- unsigned load_finalizing;
+ unsigned load_finalizing,load_reset_pending;
 };
 /* 118C0 and 1C140: live Player-view byte used by the course HUD. */
 uint8_t ssx3_player_view_icon_class(const struct ssx3_player *);

@@ -14,8 +14,6 @@
 #include <string.h>
 static int failed(struct ssx3_player_manager *m,int e)
 {if(!m->mission_construct.error)m->mission_construct.error=e?e:EIO;return m->mission_construct.error;}
-/*127E0 has real callers13960/EDE40/EDF00. In particular, do not move27510
- * before209A00 to manufacture the Scene pointer read by1285F. */
 int ssx3_player_manager_construct_mission(struct ssx3_player_manager *m,
  struct ssx3_game_services_owner *services,int *completed)
 {
@@ -60,6 +58,8 @@ int ssx3_player_manager_construct_mission(struct ssx3_player_manager *m,
  if(m->mission_construct.stage==4){
   struct ssx3_menu_mesh_scene *scene=p->scene_lifetime?ssx3_menu_scene_lifetime_scene(p->scene_lifetime):p->scene_load.scene;
   if(scene){scene->scale[0]=scene->scale[1]=scene->scale[2]=0.5f;scene->scale[3]=1.0f;}
+  else {p->scene_load.initial_scale[0]=p->scene_load.initial_scale[1]=p->scene_load.initial_scale[2]=0.5f;
+   p->scene_load.initial_scale[3]=1.0f;p->scene_load.initial_scale_pending=1;}
   m->mission_construct.stage=5;
  }
  if(m->mission_construct.stage==5){

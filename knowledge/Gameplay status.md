@@ -28,6 +28,10 @@ conditions. Countdown entry/update follow original category dispatch and timer
 conversion. These changes are integrated into the launched production target;
 broader mode/course variants and complete lifecycles remain unqualified.
 
+The subsequent [gameplay frame repairs](Gameplay%20frames.md) are production source
+work: the production title compiles and links, but these repairs have not been
+run and do not establish resolution of the recorded error.
+
 ## Development entry points
 
 1. Resolve the gameplay `EINVAL` through complete frame, state, Player/Manager,

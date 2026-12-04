@@ -332,3 +332,19 @@ that shared contract, including immediate transitions for categories four throug
 six and retained category/session consistency. Countdown cue conversion preserves
 the original integer-to-float rounding across the full signed timer range. Real
 Manager ticks, Script start-light/gate calls, Replay and Sound owners remain required.
+
+Gameplay frame repairs restore original Replay/optional-input/camera gating and
+empty-roster ordering. Native Script phase-end waits now retain their real Sound
+child; operation errors survive frame release. [Gameplay frames](Gameplay%20frames.md)
+records the original contracts, defects, resulting behavior and evidence limits.
+The production title compiles; runtime behavior remains unverified and no gameplay
+error closure is claimed.
+
+Rider loading now tracks its real reset separately from the original loaded-state
+store, preserves typed failure/continuation outcomes and retains load errors through
+retirement. Manager services use their actual module-owned roster context. Mission
+construction defers its original null-Scene scale call until the real Scene producer;
+update selection and Focus follow the original roster branches. [Rider loading](Rider%20loading.md)
+records the correction, ownership and missing production playback dependency.
+Script callbacks can reset their actual Player under the exact owning Manager
+frame operation; unrelated Source callbacks cannot use that permission.

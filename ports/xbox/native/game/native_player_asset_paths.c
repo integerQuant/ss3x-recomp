@@ -147,7 +147,8 @@ int ssx3_player_asset_paths_close_continue(struct ssx3_player_asset_paths *p,str
  struct ssx3_runtime_cancel *c=&p->cancel;ssx3_runtime_cancel_begin(c,p->failure);
  size_t count=p->model_count+p->texture_count;int pending=0;
  if(p->bound_scene){
-  if(!registry||p->bound_scene->collections!=p->texture_views)return ssx3_runtime_cancel_pending(c,out,EBUSY);
+  if(!registry||p->bound_scene->collections!=p->texture_views){int error=registry?EBUSY:EINVAL;
+   ssx3_runtime_cancel_cleanup(c,error);return ssx3_runtime_cancel_pending(c,out,error);}
   if(registry->collections==p->texture_views){registry->collections=NULL;registry->collection_count=0;}
   p->bound_scene->collections=NULL;p->bound_scene->collection_count=0;p->bound_scene=NULL;
  }
@@ -175,5 +176,5 @@ int ssx3_player_asset_paths_close_continue(struct ssx3_player_asset_paths *p,str
 int ssx3_player_asset_paths_close(struct ssx3_player_asset_paths *p,struct ssx3_texture_registry *registry,int *completed)
 {
  if(!completed)return EINVAL;*completed=0;struct ssx3_sound_cancel_outcome out={0};
- int e=ssx3_player_asset_paths_close_continue(p,registry,&out);*completed=out.completed;return out.completed?out.cleanup_error:e;
+ int e=ssx3_player_asset_paths_close_continue(p,registry,&out);*completed=out.completed;return out.completed?(out.operation_error?out.operation_error:out.cleanup_error):e;
 }

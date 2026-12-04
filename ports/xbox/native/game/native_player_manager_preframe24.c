@@ -99,7 +99,7 @@ static int effect_projection(struct ssx3_player_manager *m,struct ssx3_player *p
 static int update_player(struct ssx3_player_manager *m,struct ssx3_player *p)
 {
  struct ssx3_native_gameplay_state *g=m->gameplay;
- if(!p||p->manager_owner!=m||p->load_state!=7||!g||!g->world||!g->world->render)return ENODATA;
+ if(!p||p->manager_owner!=m||p->load_state!=7||p->load_reset_pending||!g||!g->world||!g->world->render)return ENODATA;
  if(!p->nearby.scene||p->nearby.scene!=&g->world->spatial)return ENODATA;
  if(m->state3_preframe.phase==0){p->frame_flag_45c=0;p->frame_flag_a64=0;m->state3_preframe.phase=1;}
  if(m->state3_preframe.phase==1){

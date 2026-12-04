@@ -19,6 +19,7 @@ int ssx3_player_scene_load_begin(struct ssx3_player_scene_load *o,struct ssx3_ch
  o->characters=characters;o->files=files;o->renderer=renderer;o->registry=registry;
  o->shadow=shadow;o->environment=environment;o->zero_vector=zero_vector;o->player=player;o->partial_texture=-1;
  if(!ssx3_menu_mesh_scene_construct(&o->scene))return o->failure=ENOMEM;
+ if(o->initial_scale_pending){memcpy(o->scene->scale,o->initial_scale,sizeof o->initial_scale);o->initial_scale_pending=0;}
  o->stage=1;return 0;
 }
 int ssx3_player_scene_load_prepare(struct ssx3_player_scene_load *o)
@@ -67,9 +68,15 @@ int ssx3_player_scene_load_update(struct ssx3_player_scene_load *o,int *ready)
   }
   o->stage=4;
  }
- if(o->stage==4){int completed=0;int error=ssx3_player_asset_paths_close(&o->assets,o->registry,&completed);
-  if(completed)o->stage=6;
-  if(error)return o->failure=error;if(!completed)return EBUSY;
+ if(o->stage==4){struct ssx3_sound_cancel_outcome child={0};
+  int error=ssx3_player_asset_paths_close_continue(&o->assets,o->registry,&child);
+  if(child.completed)o->stage=6;
+  if(child.cleanup_error&&!o->retirement_error)o->retirement_error=child.cleanup_error;
+  int failure=child.operation_error?child.operation_error:child.cleanup_error;
+  if(!failure&&error&&error!=EBUSY&&error!=EAGAIN)failure=error;
+  if(failure)return o->failure=failure;
+  if(!child.completed)return error?error:EBUSY;
+  if(error)return o->failure=error;
  }
  if(o->stage!=6)return EINVAL;*ready=1;return 0;
 }
@@ -82,7 +89,7 @@ int ssx3_player_scene_load_adopt(struct ssx3_player_scene_load *o,struct ssx3_me
 int ssx3_player_scene_load_close_continue(struct ssx3_player_scene_load *o,struct ssx3_sound_cancel_outcome *out)
 {
  if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!o)return EINVAL;
- if(!o->characters){out->completed=1;return 0;}
+ if(!o->characters){memset(o,0,sizeof *o);out->completed=1;return 0;}
  struct ssx3_runtime_cancel *c=&o->cancel;ssx3_runtime_cancel_begin(c,o->failure);
  ssx3_runtime_cancel_cleanup(c,o->retirement_error);
  if(c->cursor==0){struct ssx3_sound_cancel_outcome child={0};
