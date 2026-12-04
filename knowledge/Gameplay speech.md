@@ -32,6 +32,9 @@ owned receipt before retiring dispatch, callbacks or the actual Player loan.
 
 [Deferred cues](../ports/xbox/native/game/native_sound_finish_dj.c) retain their
 selected action, arguments and PlayerManager loan until completion or cancellation.
+An empty queue declines before requiring gameplay ownership, as in Original. The
+native dispatcher previously reversed that order and stopped frontend Speech with
+`ENODATA`; actual queued and retained cues still require their real Manager.
 The priority chain now matches the original dispatcher; a byte outside that chain
 is no longer interpreted as an extra DJ cue. Real pending bytes clear at their
 original successful consumption points, including the separate Player action.
@@ -49,7 +52,9 @@ dispatch priorities and consumption order. Native callers, initialization, parti
 work, cancellation, voice replacement, shutdown and reuse were reviewed together.
 The connected source batch is reviewed; the production title compiles and links.
 
-No new gameplay, audio or fixture run qualifies this batch. Actual timing, audible
+The resumed title exposed the frontend empty-dispatch regression. After correction,
+normal movie/frontend/event entry and racing pass that boundary in the actual title.
+This qualifies the empty decline; the wider Speech lifecycle remains open. Actual timing, audible
 output, interruption, language reload and complete event/return behavior remain
 open. The recorded gameplay and career errors have not been attributed to these
 repairs. [Gameplay frames](Gameplay%20frames.md) and the [checklist](Work%20checklist.md)

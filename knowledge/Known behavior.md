@@ -346,7 +346,9 @@ loading/reset/frame services use the real module-owned roster context. Mission
 construction defers its original null-Scene scale call until actual Scene creation;
 update selection and Focus follow the original branches. Script reset requires
 its exact owning Manager frame operation. These source repairs do not establish
-the recorded career busy failure's cause or resolution.
+the recorded career busy failure's cause or resolution. Roster/prefix teardown
+now joins typed child outcomes before consumption; failed file statuses survive
+cancellation, and voluntary close does not synthesize a startup error.
 
 CourseInput now follows the original completed-missing-file decline and consumes
 playback/recording frames before deciding whether simulation is blocked. Native
@@ -368,6 +370,8 @@ announcements and deferred cues. Native waits retain the interrupted action and
 voice-update stage instead of failing busy or repeating dispatch. The original
 announcement priority chain replaces an extra native cue case. [Gameplay speech](Gameplay%20speech.md)
 records the original behavior, ownership corrections and remaining qualification.
+Empty deferred dispatch now declines before gameplay-owner admission, correcting
+the frontend `ENODATA` exposed by the resumed title run.
 
 UI allocation retirement now retains a context after an unconsumed destructor,
 blocks republication and keeps teardown attached to the actual owner. The normal
@@ -376,3 +380,21 @@ fields previously left indeterminate in transition allocations. [UI lifetime](UI
 records the defect and retry/shutdown contract. [Replay UI](Replay%20UI.md) also
 restores the original saved-playback HUD variant, dispatches its concrete retirement,
 clears the weak HUD pointer and checks its actual owned popup-stack depth.
+
+Wake emission originally reads its real zero offset from process backing. Native
+production supplied the other borrowed inputs but left that pointer unset, causing
+`EINVAL` when an actual rider first emitted. The frame caller now borrows the World
+zero vector; the real route now reaches racing beyond that stop.
+[Gameplay frames](Gameplay%20frames.md) records the qualification limits.
+
+Special reset invokes the real Human-readiness traversal during populated loading.
+Native rejected that owning reset as busy. [Rider loading](Rider%20loading.md) now
+admits the precise reset/Script-leave owner and joins all Human scopes before
+cancellation releases their published slots. Runtime qualification remains open.
+
+The populated loader now distinguishes a typed unfinished Player reset from a
+synchronous service refusal. It previously inferred a wait from any retained
+parent cursor. [Rider loading](Rider%20loading.md) records ownership and limits.
+The title also reports its retained MAIN graphics cause before generic Source
+presentation-abort reporting can hide it; [graphics presentation](Graphics%20presentation.md)
+remains unresolved.

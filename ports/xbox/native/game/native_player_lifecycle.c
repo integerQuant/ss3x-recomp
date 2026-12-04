@@ -126,6 +126,13 @@ static int player_publish(struct ssx3_player_lifetime *l,struct player_publicati
 
 /* CC742 retires WScript before Player; a native scope can still issue a
  * reset during its real leave. Do not free WScript until that scope joins. */
+int ssx3_player_retiring_script_leave(const struct ssx3_player *p)
+{
+ if(!p||!p->lifecycle)return 0;
+ const struct ssx3_player_lifetime *life=p->lifecycle;
+ return life->scope_retirement.active&&life->script.retiring&&life->script.leave_active&&
+  life->script.handler.scope&&life->script.handler.join_busy&&life->script.entry_stage>=2;
+}
 int ssx3_player_wscript_retirement_ready(const struct ssx3_player *p)
 {
  if(!p)return EINVAL;

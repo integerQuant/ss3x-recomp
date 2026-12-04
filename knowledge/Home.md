@@ -13,6 +13,7 @@ The port is incomplete. The current handoff defines work authorization.
 - [Runtime and startup](Runtime%20and%20startup.md): native services and initialization.
 - [Rider loading](Rider%20loading.md): loading/reset ownership and Mission dependencies.
 - [Riders and world](Riders%20and%20world.md): motion, contacts and course changes.
+- [Graphics presentation](Graphics%20presentation.md): Source/MAIN presentation ownership and the current runtime stop.
 - [Terrain rendering](Terrain%20rendering.md): patch publication, queued readers and streaming retirement.
 - [Replay](Replay.md): recording, restoration, statistics and reset; [native contract](Replay%20contract.md).
 - [HUD and frontend](HUD%20and%20frontend.md): real navigation, display and results.

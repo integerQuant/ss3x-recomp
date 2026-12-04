@@ -3,8 +3,8 @@
 Track work here; use the [development plan](Development%20plan.md) for checkpoint
 boundaries and the [handoff](../docs/next-agent-handoff.md) for current authorization.
 Implementation resumed. Main owns the **normal runtime frontier** on
-`work/native-replay`; complete native Replay remains open. Runtime launches are
-stopped by owner request; source development may continue.
+`work/native-replay`; complete native Replay remains open. The owner resumed
+integrated runtime qualification; Main owns execution and shared integration.
 
 ## How to update
 
@@ -55,7 +55,7 @@ Main now owns the [normal runtime frontier](../docs/runtime-frontier-handoff.md)
 normal loading/gameplay after the completed Movie, character-selection, frontend
 panel and window-close repairs. [Gameplay status](Gameplay%20status.md) records
 normal Single Event activation, brief control, geometry defects and native errors.
-Other sessions are stopped; T3–T5/T7 acceptance remains open.
+Main owns two scoped worker reviews; T3–T5/T7 acceptance remains open.
 
 - [ ] T1 — **Partial:** genuine frontend profile/rider/device selection and confirmation through normal title entry; selection ownership, profile continuation, first-use transfer, full career entry/Script filters and terminal confirmation are integrated, unverified. Remaining normal-path dependencies need readiness review and integrated verification. The separate unbacked circuit branch does not establish a normal-entry blocker. [Frontend selection](Frontend%20selection.md) tracks the boundaries.
 - [ ] T2 — **Partial:** normal Single Event course/roster/Sound/HUD loading and GameModule activation reach the real pre-event scene. Career roster loading can return `EBUSY` and retain cleanup. Return/reentry and broader variants remain open.
@@ -71,10 +71,12 @@ Other sessions are stopped; T3–T5/T7 acceptance remains open.
 - [x] T7d — Shared Peak/Mode/Event panel visibility and authored info admission corrected; actual title forward/Back/reopen navigation renders separate panels.
 - [x] T7e — Normal Single Event → Zoe → Snow Jam loading and native module activation reach the rendered pre-event scene through real title input; owner confirms brief responsive gameplay with NPC models. Scope excludes sustained riding and rendering correctness.
 - [ ] T7f — **Active:** [rider loading](Rider%20loading.md) now retains unfinished native reset, consumes typed Scene/file retirement, distinguishes Manager reset waits from failures and preserves load errors through retirement. Source integrated/reviewed; recorded career `EBUSY` and complete loading/abort/reuse remain unqualified.
+- [ ] T7f2 — **Partial:** special reset uses actual published Human readiness during its owning load/transition reset and Script retirement. Populated cancellation joins all Human scopes before releasing slots. Source integrated/reviewed; career and abort/reuse qualification remain open.
+- [ ] T7f3 — **Partial:** populated loading receives an explicit pending receipt only from its typed unfinished Player reset. Synchronous service refusals remain terminal and preserve their owners. Autoload teardown/entry sequencing reviewed and production title compiled; career qualification remains open.
 - [ ] T7f1 — **Partial:** incremental rider asset loading uses typed file-close waits, retains terminal file/attachment/decode failures through cancellation and shares the real GameModule loading context. Source integrated/reviewed and production title compiled/linked; runtime qualification remains open.
 - [ ] T7g — **Active:** corrupt gameplay geometry through complete World/render publication, camera/matrices, mesh/material decoding, pose/skinning and queued-reader ownership. [Terrain rendering](Terrain%20rendering.md) owns the current source batch; the visible defect remains unattributed.
 - [ ] T7g1 — **Partial:** terrain submission, pending/generated reader ownership, scheduler retirement/re-request and World normal-table detach are integrated and source-reviewed. Production title compiles/links; lifecycle and visible geometry qualification remain open.
-- [ ] T7h — **Active:** [frame source repairs](Gameplay%20frames.md) are integrated, reviewed and compiled in the production title, runtime-unverified; resolve the current gameplay `EINVAL` through complete frame/state/Player/Script/Sound/Replay/draw contracts; exact failed owner remains unknown. Runtime launches require the owner’s explicit request.
+- [ ] T7h — **Active:** [frame source repairs](Gameplay%20frames.md) are integrated, reviewed and compiled in the production title, runtime-unverified; resolve the current gameplay `EINVAL` through complete frame/state/Player/Script/Sound/Replay/draw contracts; the resumed title reproduces it in the PlayerManager wake-effects pass. The missing production emission-offset borrow is repaired; normal racing now passes that stop and fails separately at graphics presentation.
 - [ ] T7h1 — **Partial:** restore original Replay/optional-input gating of Script, simulation and ordinary cameras; source integrated and reviewed against original branches, unverified.
 - [x] T7h2 — Production frame-failure reporting implemented and source-reviewed: update/draw boundaries, nested Player cursors, safe admission refusals and first-error retention through actor release/damaged restore. Production title compiles and links. Capturing and resolving the recorded runtime failure remains T7h4.
 - [ ] T7h3 — **Partial:** real Mission Scene scale delivery, original update selection, Focus and physics-effect consumers are integrated. Complete production entry depends on T7h8; loading, reset and retirement still need qualification.
@@ -84,7 +86,11 @@ Other sessions are stopped; T3–T5/T7 acceptance remains open.
 - [ ] T7h8 — **Partial:** [CourseInput](Course%20input.md) now has native packed-stream decoding/frame execution, independent snapshot restore, Mission replacement, camera loans and retained WScript/UI callers. Source reviewed and production title compiled/linked; runtime unverified. Alternate trigger recovery and complete production qualification remain open.
 - [ ] T7h9 — **Partial:** real Player reset is admitted under its exact executing Manager frame operation, including Script callbacks; foreign/reentrant reset remains refused. Source reviewed and compiled, runtime-unverified.
 - [ ] T7h10 — **Partial:** [gameplay speech](Gameplay%20speech.md) joins conditional course entry, distinct reset receipts, every timed announcement variant, deferred cues and interrupted Speech update/cancellation. Source integrated/reviewed and production title compiled/linked; runtime unverified.
-- [ ] T7h4 — **Next:** qualify the complete frame batch and recorded `EINVAL` only after readiness review and explicit runtime resumption. No new gameplay evidence yet.
+- [ ] T7h4 — **Active:** resumed actual-title Single Event entry now reaches racing after the wake repair. Sustained riding and return/reentry remain blocked by the separate presentation stop; complete frame qualification stays open.
+- [x] T7h11 — Production wake emission borrows the Original-backed World zero offset alongside real noise/color. The connected lifecycle was reviewed, production title built, and normal Single Event now reaches racing beyond the captured wake `EINVAL`. Scope excludes full effects/frame fidelity and sustained play.
+- [x] T7h10a — Empty deferred Speech dispatch declines before requiring a GameModule. Actual movie/frontend/event entry and racing pass the regression; complete Speech qualification remains T7h10.
+- [ ] T7i — **Active:** [graphics presentation](Graphics%20presentation.md) stops the resumed race with graphics `STATE`. Resolve actual MAIN presentation/candidate/ticket/captured-frame ownership; the Source abort report alone does not identify the cause.
+- [ ] T7i1 — **Partial:** report the retained MAIN queue/window/frame/Vulkan cause once before generic Source abort hides it. Source reviewed and production title compiled; actual failure-report qualification remains open.
 
 ## 3. Complete event loop and presentation
 

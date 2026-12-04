@@ -123,6 +123,7 @@ int ssx3_player_manager_commit_and_reset_metrics(struct ssx3_player_manager *,st
 int ssx3_player_manager_reset_for_course(struct ssx3_player_manager *,struct ssx3_game_services_owner *,int ranking);
 /* 12710(1), called after 13980's Focus/Danger and manager-state writes. */
 int ssx3_player_manager_reset_all_for_transition(struct ssx3_player_manager *,struct ssx3_game_services_owner *);
+int ssx3_player_manager_reset_all_for_transition_attempt(struct ssx3_player_manager *,struct ssx3_game_services_owner *,int *pending);
 /* 13980(3), including actual Focus/Danger clear and 12710(1). */
 int ssx3_player_manager_transition_reset(struct ssx3_player_manager *,struct ssx3_game_services_owner *);
 /* Join any real reset abort before releasing the owning Script/World. */

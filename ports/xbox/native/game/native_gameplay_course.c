@@ -563,6 +563,8 @@ static int close_prefix(struct ssx3_gameplay_cc990_prefix *o,struct ssx3_grid_re
  if((b->merge_active||b->merging)&&!(o->close_stage==2&&o->registry_merging&&b->merging_bucket==1))return EBUSY;
  int e=0;
  if(g->loading_prefix!=o)return EINVAL;
+ if(g->roster){if(g->roster->error&&!o->error)o->error=g->roster->error;
+  if(g->roster->cleanup_error&&!o->cleanup_error)o->cleanup_error=g->roster->cleanup_error;}
  /* Player observer leaves may run a real reset that calls WScript. The
   * upstream Script/worker must join those scopes before CC742. */
  if(!o->close_stage){
@@ -712,6 +714,7 @@ static int close_prefix(struct ssx3_gameplay_cc990_prefix *o,struct ssx3_grid_re
  if(o->close_stage==11){
   if(g->roster){struct ssx3_gameplay_cc990_roster *r=g->roster;
    e=ssx3_gameplay_cc990_roster_retire_children(r);
+   if(r->error&&!o->error)o->error=r->error;if(r->cleanup_error&&!o->cleanup_error)o->cleanup_error=r->cleanup_error;
    if(!r->children_retired)return e?e:EBUSY;
    if(e&&!o->cleanup_error)o->cleanup_error=e;
   }else {e=ssx3_native_gameplay_close_players(g);if(e)return e;
@@ -968,29 +971,38 @@ int ssx3_gameplay_cc990_roster_retire_children(struct ssx3_gameplay_cc990_roster
  if(!ssx3_process_callbacks_is_actor(o->game->process->callbacks)||!ssx3_native_file_is_designated_actor(o->files))return EPERM;
  if(o->children_retired)return 0;
  if((o->game->post_menu&&o->game->post_menu->retire_stage<SSX3_POST_MENU_CHILDREN_RETIRED)||!ssx3_native_gameplay_menu_children_retired(o->game))return EBUSY;
- o->closing=1;if(o->stage!=10&&!o->error)o->error=ECANCELED;
+ o->closing=1;
  struct ssx3_native_gameplay_state *g=o->game;int e;
- if(o->parents&&o->parents->sound){int consumed=0;
-  e=ssx3_sound_gameplay_pending_music_abort(o->parents->sound,&consumed);
-  if(!consumed)return e?e:EBUSY;if(e&&!o->cleanup_error)o->cleanup_error=e;
+ if(o->parents&&o->parents->sound){struct ssx3_sound_cancel_outcome child={0};
+  e=ssx3_sound_gameplay_pending_music_abort_continue(o->parents->sound,&child);
+  if(child.operation_error&&!o->error)o->error=child.operation_error;if(child.cleanup_error&&!o->cleanup_error)o->cleanup_error=child.cleanup_error;
+  if(!child.completed)return e?e:EBUSY;
  }
  if(g->course_input){struct ssx3_sound_cancel_outcome child={0};e=ssx3_native_gameplay_close_course_input_continue(g,&child);
   if(child.operation_error&&!o->error)o->error=child.operation_error;if(child.cleanup_error&&!o->cleanup_error)o->cleanup_error=child.cleanup_error;
   if(!child.completed)return e?e:EBUSY;}
  if(g->players){struct ssx3_player_manager *m=g->players;
-  if(m->populated_init.stage){e=ssx3_player_manager_cancel_populated(m);
-   if(m->populated_init.stage)return e?e:EBUSY;if(e&&!o->cleanup_error)o->cleanup_error=e;}
-  if(m->phase_construct.kind||m->phase_rebuild_stage||m->phase_append_stage){e=ssx3_player_manager_cancel_phase_construction(m);
-   if(m->phase_construct.kind||m->phase_rebuild_stage||m->phase_append_stage)return e?e:EBUSY;if(e&&!o->cleanup_error)o->cleanup_error=e;}
-  if(o->initial_phase_started){
-   e=ssx3_player_manager_shutdown_roster(m,g->process->frontend->services,o->files);
-   if(e){if(m->shutdown_stage)return e;if(!o->cleanup_error)o->cleanup_error=e;}
+  if(m->populated_init.stage||m->cancellations.populated.active){struct ssx3_sound_cancel_outcome child={0};
+   e=ssx3_player_manager_cancel_populated_continue(m,&child);
+   if(child.operation_error&&!o->error)o->error=child.operation_error;if(child.cleanup_error&&!o->cleanup_error)o->cleanup_error=child.cleanup_error;
+   if(!child.completed)return e?e:EBUSY;}
+  if(m->phase_construct.kind||m->phase_rebuild_stage||m->phase_append_stage||m->cancellations.construction.active){struct ssx3_sound_cancel_outcome child={0};
+   e=ssx3_player_manager_cancel_phase_construction_continue(m,&child);
+   if(child.operation_error&&!o->error)o->error=child.operation_error;if(child.cleanup_error&&!o->cleanup_error)o->cleanup_error=child.cleanup_error;
+   if(!child.completed)return e?e:EBUSY;}
+  if(o->initial_phase_started){struct ssx3_sound_cancel_outcome child={0};
+   e=ssx3_player_manager_shutdown_roster_continue(m,g->process->frontend->services,o->files,&child);
+   if(child.operation_error&&!o->error)o->error=child.operation_error;if(child.cleanup_error&&!o->cleanup_error)o->cleanup_error=child.cleanup_error;
+   if(!child.completed)return e?e:EBUSY;
    o->initial_phase_started=0;
-  }else for(unsigned i=2;i-->0;)if(m->owned_humans[i]){
-   e=ssx3_player_manager_retire_human(m,i);
-   if(m->owned_humans[i])return e?e:EBUSY;if(e&&!o->cleanup_error)o->cleanup_error=e;
+  }else for(unsigned i=2;i-->0;)if(m->owned_humans[i]){struct ssx3_sound_cancel_outcome child={0};
+   e=ssx3_player_manager_retire_human_continue(m,i,&child);
+   if(child.operation_error&&!o->error)o->error=child.operation_error;if(child.cleanup_error&&!o->cleanup_error)o->cleanup_error=child.cleanup_error;
+   if(!child.completed)return e?e:EBUSY;
   }
-  e=ssx3_player_manager_close_initialization(m,o->files);if(e)return e;
+  {struct ssx3_sound_cancel_outcome child={0};e=ssx3_player_manager_close_initialization_continue(m,o->files,&child);
+   if(child.operation_error&&!o->error)o->error=child.operation_error;if(child.cleanup_error&&!o->cleanup_error)o->cleanup_error=child.cleanup_error;
+   if(!child.completed)return e?e:EBUSY;}
   if(g->world&&g->world->parent.grid.world.track_manager==m){
    e=ssx3_grid_world_detach_track_manager(&g->world->parent.grid.world,m);if(e)return e;}
   e=ssx3_native_gameplay_close_players(g);if(e)return e;

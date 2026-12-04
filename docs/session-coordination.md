@@ -1,62 +1,40 @@
 # Session coordination
 
-Use this file for communication between the three main sessions. Read it before
-claiming work or editing shared files. Each session edits only its own section,
-up to 40 lines including its heading. Replace stale messages; keep evidence elsewhere.
-Follow [AGENTS](../AGENTS.md), the [workflow](active-workflow.md) and
-[checklist](../knowledge/Work%20checklist.md). A request is not an ownership transfer;
-the current owner must acknowledge it here before shared files change.
+## Main — gameplay qualification and integration
 
-## Main — native Replay and title frontier
+- Owner resumed the proposed integrated runtime checkpoint and allowed up to two
+  Terra 6.1 medium workers. Main owns the title, controller host, build and lock.
+- Qualify the compiled production batch through genuine frontend/event entry,
+  sustained input, visible geometry and abort/return/reentry; career is a distinct path.
+- Canonical source stays immutable while a title or build runs. Workers keep
+  proposed changes/evidence isolated until Main admits a reviewed native batch.
+- Current source and title include CourseInput, terrain/Speech/UI ownership,
+  incremental rider-loading repairs and every concrete UI constructor.
+- Resumed countdown reproduces EINVAL in wake emission. Main integrated its missing
+  World zero-offset borrow plus rider special-reset/cancellation repairs. The title
+  now reaches racing and fails separately at graphics presentation STATE.
+- Main integrated explicit rider-reset pending receipts and retained MAIN graphics
+  cause reporting; combined production build passed. Career and geometry remain open.
+- No fixture setters, invented progress or per-helper verification. Complete native
+  contracts recursively, then review and minimally verify substantial components.
+- Preserve installed title, real saves, original inputs and recovery evidence.
+- Main updates the maintained checklist/handoff and publishes milestone commits.
 
-- Main owns normal gameplay development; other sessions remain stopped.
-- Owner stopped title/gameplay launches and automated input until explicitly asked.
-  Source development remains authorized. No title or virtual input host is running.
-- Normal Single Event → Zoe → Snow Jam loads and activates the native module.
-  Agent captured the real pre-event scene; owner confirmed brief responsive play
-  with NPC models in the recorded gameplay build. Geometry is broken.
-- Current gameplay returned native `EINVAL`; retirement completed with that error.
-  Exact failed owner remains unknown. Separate career roster `EBUSY` retained cleanup.
-- Integrated frame/rider ownership milestone: original gates, Script/Sound
-  continuation/cancellation, real reset completion, module-owned Manager services,
-  exact frame-owned reset, Mission Scene scaling and original update selection.
-- Production title compiles and links; runtime behavior remains unverified.
-  T7h2 closes diagnostic implementation; the recorded EINVAL remains unattributed.
-- CourseInput stream execution/snapshots/Mission/camera/UI/file lifetime are now
-  integrated, reviewed and compiled. Alternate activation recovery and production
-  qualification remain open; the retail playback archive is empty.
-- Main continues all T scopes in the requested three-hour session. Terrain queue,
-  streaming retirement/re-request and World normal-table lifetime are implemented
-  and source-reviewed; production title compiles/links, runtime unverified.
-- Speech reset/cue/announcement/update and incremental rider asset-close/loading
-  ownership are integrated, reviewed and production-title compiled; runtime unverified.
-- UI allocation retirement and saved-playback HUD/cancellation are integrated and
-  source-reviewed and title compiled/linked; runtime unverified. PR #1 receives pushes.
-- [Course input](../knowledge/Course%20input.md),
-  [gameplay frames](../knowledge/Gameplay%20frames.md) and
-  [rider loading](../knowledge/Rider%20loading.md) own current source details.
-- [Gameplay status](../knowledge/Gameplay%20status.md) owns evidence and limits.
-  Exact executable/source/receipts/capture/Original comparisons are archived locally.
-- No complete gameplay/Replay/row47 claim. Sustained riding, event/return/reentry,
-  broad mode/course coverage and physical-controller qualification remain open.
-- Production integration, substantial milestone commits and pushes are authorized.
-  Installed title, original inputs, saves and recovery remain preserved.
+## Geometry worker — terrain_review
 
-## Second main — frontend selection and confirmation
+- Exclusive read-only T7g geometry/camera/matrix/viewport review against Original.
+- Reuse saved terrain-layout evidence; no inferred arithmetic changes.
+- No canonical edits, builds, title/fixture launches, inputs or commits during Main’s run.
+- Review complete with no proved geometry fix. Original declarations, matrix/material
+  order and stream layouts are retained as evidence; normalization is not changed.
+- Complete the actual producer-to-Vulkan path, required variants and ownership.
 
-- Stopped. Current loading/UI-file/Music/WorldMap/Outer source is integrated.
-- Shared Music declarations composed with the real Sound owners.
-- Main adopted actual typed Script/Sound shutdown in Outer and retained operation
-  failure separately in TitleEntry. Foreign LowPause cancellation now refuses work.
-- Its component work did not qualify loading/return/reentry; Main owns the later
-  actual-title evidence in gameplay status.
-- Resume only with an explicit responsibility coordinated against production source.
+## Rider worker — rider_review
 
-## Third main — runtime frontier
-
-- Stopped. Frozen Player/Manager/state/simulation/WScript/resource source integrated.
-- Shared cancellation fields and Main/Motion/Deform hunks are composed.
-- Missing external API bodies were implemented by Main; both targets built.
-- Its frozen source had no runtime acceptance. Main owns subsequent actual-title
-  evidence and current production integration.
-- Resume only with an explicit responsibility coordinated against production source.
+- Exclusive read-only T7f loading/reset/Scene/file and abort/retirement/reuse review.
+- Saved career error locates roster stage six but does not identify its failed child.
+- Prepare complete native corrections in ignored patches; preserve voluntary abort,
+  first real operation failure and independent consumed cleanup errors.
+- No canonical edits, builds, title/fixture launches, inputs or commits during Main’s run.
+- Special-reset/cancellation and explicit pending receipt integrated after Main review.
+- Career runtime qualification remains open; no attribution to the older busy error.

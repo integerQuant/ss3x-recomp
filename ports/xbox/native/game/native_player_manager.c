@@ -621,8 +621,9 @@ int ssx3_player_manager_course_reset_inputs(struct ssx3_player_manager *m,struct
  return 0;
 }
 
-static int reset_for_course(struct ssx3_player_manager *m,struct ssx3_game_services_owner *services,int ranking,int full)
+static int reset_for_course(struct ssx3_player_manager *m,struct ssx3_game_services_owner *services,int ranking,int full,int *pending)
 {
+ if(pending)*pending=0;
  if(m&&(m->mission_construct.stage||m->frame.active||m->state3_physics_effects.active||m->state3_through_physics_effects.stage))return EBUSY;
  if(m&&m->shutdown_stage)return EBUSY;
  if(!m||!m->constructed||!m->gameplay||!m->gameplay->process||!services||(ranking!=0&&ranking!=1))return EINVAL;
@@ -659,7 +660,7 @@ static int reset_for_course(struct ssx3_player_manager *m,struct ssx3_game_servi
    int failure=child.operation_error?child.operation_error:child.cleanup_error;
    if(!failure&&e&&e!=EBUSY&&e!=EAGAIN)failure=e;
    if(failure){if(!m->course_reset_error)m->course_reset_error=failure;if(child.completed)m->course_reset_stage=5;return m->course_reset_error;}
-   if(!child.completed)return e?e:EBUSY;
+   if(!child.completed){if(pending)*pending=1;return e?e:EBUSY;}
    if(e){if(!m->course_reset_error)m->course_reset_error=e;m->course_reset_stage=5;return m->course_reset_error;}
    ++m->course_reset_index;m->course_reset_stage=1;
   }
@@ -673,7 +674,7 @@ static int reset_for_course(struct ssx3_player_manager *m,struct ssx3_game_servi
    int failure=child.operation_error?child.operation_error:child.cleanup_error;
    if(!failure&&e&&e!=EBUSY&&e!=EAGAIN)failure=e;
    if(failure){if(!m->course_reset_error)m->course_reset_error=failure;if(child.completed)m->course_reset_stage=5;return m->course_reset_error;}
-   if(!child.completed)return e?e:EBUSY;
+   if(!child.completed){if(pending)*pending=1;return e?e:EBUSY;}
    if(e){if(!m->course_reset_error)m->course_reset_error=e;m->course_reset_stage=5;return m->course_reset_error;}
    ++m->course_reset_index;
   }
@@ -690,12 +691,18 @@ static int reset_for_course(struct ssx3_player_manager *m,struct ssx3_game_servi
 }
 
 int ssx3_player_manager_reset_for_course(struct ssx3_player_manager *m,struct ssx3_game_services_owner *services,int ranking)
-{if(m&&m->populated_init.stage)return EBUSY;return reset_for_course(m,services,ranking,0);}
+{if(m&&m->populated_init.stage)return EBUSY;return reset_for_course(m,services,ranking,0,NULL);}
 
 /* 13980 calls 12710(1), after its distinct Focus/Danger and state changes.
  * This component does not perform those earlier effects. */
 int ssx3_player_manager_reset_all_for_transition(struct ssx3_player_manager *m,struct ssx3_game_services_owner *services)
-{if(m&&m->populated_init.stage&&(m->populated_init.stage!=5||m->populated_init.cancelling))return EBUSY;return reset_for_course(m,services,0,1);}
+{if(m&&m->populated_init.stage&&(m->populated_init.stage!=5||m->populated_init.cancelling))return EBUSY;return reset_for_course(m,services,0,1,NULL);}
+int ssx3_player_manager_reset_all_for_transition_attempt(struct ssx3_player_manager *m,struct ssx3_game_services_owner *services,int *pending)
+{
+ if(!pending)return EINVAL;*pending=0;
+ if(m&&m->populated_init.stage&&(m->populated_init.stage!=5||m->populated_init.cancelling))return EBUSY;
+ return reset_for_course(m,services,0,1,pending);
+}
 
 int ssx3_player_manager_transition_reset(struct ssx3_player_manager *m,struct ssx3_game_services_owner *services)
 {

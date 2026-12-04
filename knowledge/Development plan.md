@@ -11,8 +11,8 @@ Resume source development at the actual runtime defects in
 [gameplay status](Gameplay%20status.md): the gameplay error, separate career
 loading failure and corrupt geometry. Main owns this frontier. Replay remains a
 required complete native dependency whenever the connected work reaches it.
-The owner has stopped title/gameplay launches until an explicit request resumes
-runtime. Use saved evidence for development; do not rerun unchanged prefixes.
+The owner resumed integrated runtime qualification with Main owning execution.
+Use saved evidence for development; do not rerun unchanged prefixes.
 
 For each responsibility: implement → identify missing dependency → implement that
 dependency natively → return. Establish its full original contract, not only the

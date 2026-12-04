@@ -28,6 +28,7 @@ static int wake(struct ssx3_player_manager *m,struct ssx3_player *p)
   .flip_38c=&p->current_stance,.physics_state_e60=&p->physics.mode,.surface=&s.surfaces->rows[surface].wake};
  struct ssx3_player_wake_tuning tuning=s.effects->wake;
  tuning.zero_vector=s.render_world->zero_vector;
+ tuning.initial_offset=s.render_world->zero_vector;
  tuning.noise=&s.render_world->particle_inputs.noise;
  if(p->selection_index<0||p->selection_index>=8)return ERANGE;
  tuning.effect_color=s.render_world->player_effects.records[p->selection_index].color;

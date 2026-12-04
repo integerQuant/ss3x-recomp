@@ -8,6 +8,7 @@ struct ssx3_mission_rider;
 struct ssx3_player;
 /* Refuse WScript retirement while a real Player scope/reset can call it. */
 int ssx3_player_wscript_retirement_ready(const struct ssx3_player *);
+int ssx3_player_retiring_script_leave(const struct ssx3_player *);
 int ssx3_player_gameplay_loan(const struct ssx3_player *);
 int ssx3_player_quiesce_gameplay(struct ssx3_player *);
 struct ssx3_native_gameplay_state;

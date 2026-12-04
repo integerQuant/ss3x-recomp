@@ -44,7 +44,11 @@ Original polynomial evaluation and vertex/index layouts were reviewed against th
 native implementation. Read-only analysis of thousands of authentic terrain patches
 supports the current coefficient layout; it does not establish rendering fidelity.
 The observed corrupt gameplay geometry has not been attributed to these lifetimes.
-No matrix, camera, shader clipping or asset values were changed by inference.
+Original camera snapshots, matrix order, static patch declarations/material branch
+and strip layout were also reviewed. No concrete mismatch explains the corruption.
+Independent renderer reconstructions disagree on normalized negative endpoints;
+that small discrepancy is not a proved cause. Preserve current values until the
+actual instance transforms, scales, streams and shader behavior establish a repair.
 
 The connected source batch is reviewed; the production title compiles and links.
 Runtime qualification remains open: visible geometry, streaming expiration and

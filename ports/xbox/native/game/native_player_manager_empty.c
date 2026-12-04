@@ -6,6 +6,9 @@
 #include "native_gameplay_world.h"
 #include "native_gameplay_state_transition.h"
 #include "native_game_process_context.h"
+#include "native_gameplay_course.h"
+#include "native_process_callbacks.h"
+#include "native_execution_manager.h"
 #include "native_game_services.h"
 #include "native_game_services_data.h"
 #include "native_character_process.h"
@@ -270,8 +273,8 @@ int ssx3_player_manager_step_populated(struct ssx3_player_manager *m,int *ready)
   m->populated_init.stage=5;
  }
  if(m->populated_init.stage==5){
-  e=ssx3_player_manager_reset_all_for_transition(m,services);
-  if(e){if((e==EBUSY||e==EAGAIN)&&m->course_reset_stage&&!m->course_reset_error)return 0;return populated_fail(m,e);}
+  int pending=0;e=ssx3_player_manager_reset_all_for_transition_attempt(m,services,&pending);
+  if(e){if(pending)return 0;return populated_fail(m,e);}
   m->source_20=m->source_24=0;m->empty_init_complete=1;
   memset(&m->populated_init,0,sizeof m->populated_init);*ready=1;
  }
@@ -281,6 +284,12 @@ int ssx3_player_manager_cancel_populated_continue(struct ssx3_player_manager *m,
 {
  if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!m)return EINVAL;
  if(m->shutdown_stage||(m->danger&&m->danger->frame_stage))return EBUSY;
+ if(m->populated_init.stage){struct ssx3_native_gameplay_state *g=m->gameplay;
+  if(!g||!g->process||!g->process->callbacks)return EINVAL;
+  if(!ssx3_process_callbacks_is_actor(g->process->callbacks))return EPERM;
+  if(g->loading_prefix&&g->loading_prefix->worker_task&&(!g->loading_prefix->worker_manager||
+     ssx3_native_execution_manager_pending(g->loading_prefix->worker_manager)==g->loading_prefix->worker_task))return EBUSY;
+ }
  struct ssx3_runtime_cancel *c=&m->cancellations.populated;ssx3_runtime_cancel_begin(c,m->populated_init.failure);
  ssx3_runtime_cancel_cleanup(c,m->populated_init.cleanup_error);
  if(!m->populated_init.stage)return ssx3_runtime_cancel_complete(c,out);
@@ -291,11 +300,19 @@ int ssx3_player_manager_cancel_populated_continue(struct ssx3_player_manager *m,
    if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);
   }c->cursor=1;
  }
- if(c->cursor==1){while(c->index<2){unsigned i=1-c->index;
+ if(c->cursor==1){while(c->index<2){unsigned i=c->index;
+   if(m->owned_humans[i]){struct ssx3_player *p=&m->owned_humans[i]->player;
+    if(p->load_finalizing)return ssx3_runtime_cancel_pending(c,out,EBUSY);
+    struct ssx3_sound_cancel_outcome child={0};int e=ssx3_player_quiesce_gameplay_continue(p,&child);
+    ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);
+   }++c->index;
+  }c->index=0;c->cursor=2;
+ }
+ if(c->cursor==2){while(c->index<2){unsigned i=1-c->index;
    if(m->owned_humans[i]){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_player_human_close_continue(&m->owned_humans[i],&child);
     ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);
    }m->players[i]=NULL;m->humans[i]=NULL;++c->index;
-  }m->human_count=m->player_count=0;c->cursor=2;
+  }m->human_count=m->player_count=0;c->cursor=3;
  }
  struct ssx3_sound_cancel_outcome child={0};int e=close_initialization_continue(m,m->populated_init.files,&child);ssx3_runtime_cancel_join(c,&child);
  if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);

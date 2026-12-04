@@ -1,57 +1,47 @@
 # Gameplay status
 
-The old character-selection frontier is cleared. Normal Single Event entry reaches
-an activated native GameModule and a rendered pre-event scene. The owner also
-confirmed brief responsive gameplay with NPC models. Reliable sustained play and
-a complete event remain open. Runtime launches are stopped until the owner asks.
+The character-selection frontier is cleared. Normal Single Event → Zoe → Snow Jam
+loads the native GameModule and reaches racing with six riders. Sustained play,
+correct geometry, a complete event and return/reentry remain open.
 
 ## Evidence and limits
 
 | Path | Established behavior | Remaining failure |
 | --- | --- | --- |
-| Single Event → Zoe → Peak 1 → Race → Snow Jam | Agent observed normal loading, activation, course scene, Radio BIG and intro skip. | That executable rejected countdown entry; its original-backed correction was integrated afterward. |
-| Same selection after the countdown correction | Owner saw recognizable but broken geometry, NPC models and brief gameplay; control responded. | Process returned `EINVAL` from the game loop. Exact failing owner was not logged. |
-| Conquer the Mountain | An earlier owner attempt completed course construction and entered rider loading. | Roster loading returned `EBUSY`; cleanup remained retained. |
+| Earlier normal Single Event | Owner confirmed brief responsive play and NPC models. | Native `EINVAL` had no recorded child owner. |
+| Resumed integrated Single Event | Real frontend, course load, intro skip and countdown execute the integrated frame batch. | `EINVAL` was captured in PlayerManager wake emission. |
+| Same route with the wake production join repaired | Race timer advanced and HUD showed 34 MPH; steering and jump input were delivered through real uinput. | Presentation returned graphics `STATE`; retirement completed preserving the Source error. The original MAIN cause was not printed. |
+| Earlier Conquer the Mountain | Course construction reached rider loading. | Roster returned `EBUSY`; retained cleanup and career entry remain unqualified. |
 
-That recorded title exited with a handled native error, not a recorded segmentation
-fault. Retirement completed while preserving that error. This does not establish
-successful normal gameplay shutdown. Overall process time and renderer frame
-counters include menus and loading; they do not measure gameplay duration.
-Owner observations establish brief control response, without proving every input,
-physical-device qualification, collision correctness, animation or simulation fidelity.
+The new race capture clears the observed wake stop for that route. It does not
+establish sustained riding, a successful jump or a measured steering response;
+the later capture occurred after the title exited and is not game evidence.
+Overall runtime and renderer counters include menus/loading, not gameplay duration.
+No segmentation fault was recorded. Error retirement is distinct from successful
+normal gameplay shutdown. Physical-controller qualification remains separate.
 
-## Production changes in this checkpoint
+## Production source
 
-My Rules reads its selected row pair correctly. Computer allocation and tuning use
-the existing Source rendezvous. Shared Sound startup follows original session
-conditions. Countdown entry/update follow original category dispatch and timer
-conversion. These changes are integrated into the launched production target;
-broader mode/course variants and complete lifecycles remain unqualified.
+[Frames](Gameplay%20frames.md), [CourseInput](Course%20input.md),
+[terrain](Terrain%20rendering.md), [Speech](Gameplay%20speech.md),
+[UI lifetime](UI%20lifetime.md) and [rider loading](Rider%20loading.md) are integrated.
+The launched production title includes the wake input join, typed roster/file
+retirement and special-reset/Script-cancellation repairs. Normal Single Event
+startup succeeds; career and failure variants are not thereby qualified.
 
-Subsequent [frame repairs](Gameplay%20frames.md), [rider loading](Rider%20loading.md),
-[CourseInput](Course%20input.md), [terrain lifetime](Terrain%20rendering.md),
-[Speech](Gameplay%20speech.md) and [UI retirement](UI%20lifetime.md) are integrated
-production source. The latest title compiles and links; it has not been launched.
-The older recorded gameplay evidence does not qualify these source batches or
-establish resolution of the recorded failures.
+Later explicit reset-pending receipts and the retained MAIN graphics failure report
+are integrated, reviewed and compiled in the production title; runtime-unverified. No renderer repair is claimed.
 
-## Development entry points
+## Next complete responsibilities
 
-1. Resolve the gameplay `EINVAL` through complete frame, state, Player/Manager,
-   Script, Sound, Replay and draw ownership; preserve the first failing boundary.
-2. Resolve the separate career roster `EBUSY` and retained cleanup through the
-   complete load/callback/retirement contract.
-3. Trace corrupt geometry through real World/category publication, camera/matrix,
-   vertex/index/material decoding, rider pose/skinning and queued reader lifetimes.
+1. Resolve [graphics presentation](Graphics%20presentation.md), preserving the
+   actual MAIN cause and exact candidate/receipt/Vulkan ownership through retirement.
+2. Qualify the reviewed career loading/reset/abort contract through real entry.
+3. Attribute corrupt World geometry through actual instance transforms, descriptor
+   scales, vertex/index streams, shader/combiner/clipping and queued readers.
 
-Use saved original evidence before designing repairs. Finish connected dependencies
-and review readiness before any later verification; runtime still requires an
-explicit owner request. Do not bypass guards or prepare game state to reach a path.
-
-The exact executable, native source snapshot, patch, logs, screenshots, original
-analysis and receipt identity corrections are archived under ignored local context.
-The installed title and original media/saves were preserved. This checkpoint does
-not close [Replay](Replay.md), historical row 47 or the full gameplay checklist.
-
-See [runtime](Runtime%20and%20startup.md), [riders/world](Riders%20and%20world.md),
-[checklist](Work%20checklist.md) and [evidence rules](Evidence.md).
+Main owns the resumed runtime checkpoint. Finish connected native dependencies,
+review readiness and use minimal integrated verification; never prepare game state.
+Exact binaries, source snapshots, input receipts and captures remain in ignored
+local context. Original media, installed title and actual saves are preserved.
+[Replay](Replay.md), historical row 47 and enclosing gameplay items remain open.

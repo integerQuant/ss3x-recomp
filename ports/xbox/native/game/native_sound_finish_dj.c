@@ -293,17 +293,19 @@ static int dispatch_pending(struct ssx3_native_sound_context *s)
 {
  if(s->finish_dispatch.error)return s->finish_dispatch.error;
  if(s->finish_dispatch.executing||s->finish_dispatch.cancel_stage)return EBUSY;
+ unsigned pending_index=14;
+ if(!s->finish_dispatch.active){
+  static const uint8_t order[12]={7,11,8,10,9,12,13,2,3,4,5,0};
+  for(unsigned i=0;i<12;i++)if(order[i]==13?s->startgate_speech_sent:s->speech.pending_actions[order[i]]){pending_index=order[i];break;}
+  if(pending_index==14&&!s->speech.pending_actions[1])return 0;
+ }
  struct ssx3_native_game_process_context *g;int e=game(s,&g);if(e)return e;
  struct ssx3_player_manager *m=g->gameplay->players;
  if(!s->finish_dispatch.active){
-  static const uint8_t order[12]={7,11,8,10,9,12,13,2,3,4,5,0};
-  unsigned index=14;
-  for(unsigned i=0;i<12;i++)if(order[i]==13?s->startgate_speech_sent:s->speech.pending_actions[order[i]]){index=order[i];break;}
-  if(index==14&&!s->speech.pending_actions[1])return 0;
   if(!m->constructed||m->player_count<0||m->player_count>6)return ENODATA;
   if(m->sound_start_borrowers==UINT_MAX)return EOVERFLOW;
   ++m->sound_start_borrowers;s->finish_dispatch.manager=m;s->finish_dispatch.active=1;
-  s->finish_dispatch.index=index;s->finish_dispatch.stage=1;
+  s->finish_dispatch.index=pending_index;s->finish_dispatch.stage=1;
  }else if(s->finish_dispatch.manager!=m)return EBUSY;
  s->finish_dispatch.executing=1;
  if(s->finish_dispatch.stage==1){unsigned index=s->finish_dispatch.index;

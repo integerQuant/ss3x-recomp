@@ -3,8 +3,8 @@
 Production frame ownership and the current source repair batch. Runtime evidence
 and the unresolved gameplay error belong in [gameplay status](Gameplay%20status.md).
 These changes are integrated into production source and source-reviewed. The
-production title compiles and links; runtime behavior remains unverified. The
-previously launched executable does not include this batch.
+production title compiles and links. Resumed real Single Event entry executes this
+batch through countdown; sustained riding and whole-frame qualification remain open.
 
 ## Ownership and order
 
@@ -42,6 +42,14 @@ Simulation names its failed owner; PlayerManager records actual nested pass curs
 Actor-release and damaged-restore errors retain their operation failure for teardown.
 These reports do not advance game state or mark pending work completed.
 
+The resumed failure report identifies the actual wake-emission pass. Its production
+caller omitted the initial offset borrowed by the original emitter. It now borrows
+the World zero vector alongside real noise and rider color. Both local/remote ring
+layouts, reset, aging, emission, draw-copy lifetime and retirement were reviewed.
+The corrected join builds in the production title and the real route now reaches
+racing. Its next stop belongs to [graphics presentation](Graphics%20presentation.md);
+sustained riding, reset variants and whole-frame fidelity remain open.
+
 ## Open boundaries
 
 Mission construction/scaling and update-roster source repairs are integrated;
@@ -54,7 +62,7 @@ the non-null branch stays guarded. Neither gap is established as the cause of th
 recorded Single Event failure.
 
 Original branch evidence and the connected continuation/cancellation review stay
-in ignored local context. The production title build passed; no runtime check has been performed for this
-batch. Complete the remaining frame responsibility before runtime verification;
-title launches and automated gameplay input still require the owner's resumption.
+in ignored local context. The production title build passed; countdown entry was observed in the actual title.
+Complete the affected dependency before its next integrated verification;
+Main owns the resumed title and genuine software-input qualification.
 See [checklist](Work%20checklist.md) for the maintained tasks and acceptance limits.

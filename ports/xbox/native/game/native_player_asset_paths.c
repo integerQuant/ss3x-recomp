@@ -169,6 +169,9 @@ int ssx3_player_asset_paths_close_continue(struct ssx3_player_asset_paths *p,str
    struct ssx3_sound_cancel_outcome child={.completed=file.completed,.operation_error=file.operation_error,.cleanup_error=file.cleanup_error};
    ssx3_runtime_cancel_join(c,&child);
    if(!file.completed){if(!pending)pending=e?e:EBUSY;continue;}
+   if(result.status!=SSX3_NATIVE_FILE_OK&&result.status!=SSX3_NATIVE_FILE_CANCELLED&&
+      !(result.status==SSX3_NATIVE_FILE_RESOURCE&&file.cleanup_error)&&!c->outcome.operation_error)
+    c->outcome.operation_error=result.native_error&&!file.cleanup_error?result.native_error:EIO;
    file=(struct ssx3_native_async_file_retirement){0};
    e=ssx3_native_async_file_close_continue(&r->operation,&result,&file);
    child=(struct ssx3_sound_cancel_outcome){.completed=file.completed,.operation_error=file.operation_error,.cleanup_error=file.cleanup_error};

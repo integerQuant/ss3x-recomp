@@ -29,10 +29,12 @@ unfinished. A component pass never establishes completion of its parent service.
 
 ## Implementation and verification
 
-The owner stopped runtime launches after collecting the gameplay checkpoint on
-2026-12-04. Do not launch the title, gameplay fixtures or automated gameplay input
-until the owner explicitly requests it. Source development may continue under
-the existing workflow. Preserve and reuse the recorded evidence.
+The owner resumed the proposed integrated runtime qualification on 2026-12-04.
+Main owns title launches, genuine software-controller delivery and combined
+verification. Up to two Terra 6.1 medium workers may handle independent source
+responsibilities. Keep canonical source immutable during qualification; workers
+prepare isolated changes until Main admits integration. Preserve prior evidence,
+original inputs, installed title and actual saves.
 
 - Use original Xbox evidence and existing native owners before designing behavior.
   Saved analysis first; targeted REA or authenticated mapped bytes when necessary.
