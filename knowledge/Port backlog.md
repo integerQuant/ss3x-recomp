@@ -51,3 +51,8 @@ actor families and one/two-player paths supported by the target game.
 
 This is a maintained backlog, not a claim that all missing work is already known.
 Add discoveries here or to the active checklist, link dependencies and commit updates.
+
+## Observed frontend presentation
+
+- [ ] Correct overlapping Peak/Mode/Event panels through their real UI visibility
+  and activation events. Selection progresses, but presentation remains incomplete.

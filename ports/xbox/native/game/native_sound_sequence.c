@@ -680,12 +680,22 @@ static int sequence_bank_tick(struct ssx3_native_sound_sequence_owner *o,unsigne
  }while(progress);
  return 0;
 }
+static int sequence_stream_continuation_active(const struct ssx3_native_sound_sequence_owner *o)
+{
+ for(unsigned i=0;i<24;i++){
+  const struct ssx3_high_stream *s=o->high->slots[i];
+  if(!s||s->manual||!s->registry||s->registry->actor!=o->actor||!s->registry->slots||s->low_handle<0||(size_t)s->low_handle>=s->registry->capacity)continue;
+  const struct ssx3_audio_stream_slot *slot=&s->registry->slots[s->low_handle];
+  if(slot->operations||slot->retiring||slot->reset_pending||slot->starting||slot->transition_pending)return 1;
+ }
+ return 0;
+}
 static int sequence_periodic(struct ssx3_native_sound_sequence_owner *o,uint8_t kind)
 {
  if(!o||!o->actor||!o->high){fprintf(stderr,"sound sequence callback: kind=%u owner admission failed\n",(unsigned)kind);return EINVAL;}
  int error=ssx3_native_audio_actor_lock(o->actor);if(error){fprintf(stderr,"sound sequence callback: kind=%u actor lock error=%d\n",(unsigned)kind,error);return error;}
  const char *stage="refresh";int failed_bank=-1;
- if(o->all_paused||!o->initialized||o->dispatching||o->selected_mask)goto done;
+ if(o->all_paused||!o->initialized||o->dispatching||o->selected_mask||sequence_stream_continuation_active(o))goto done;
  o->dispatching=1;
  o->dispatch_kind=kind;
  uint32_t now=sound_clock(o);o->sequence_now=now;

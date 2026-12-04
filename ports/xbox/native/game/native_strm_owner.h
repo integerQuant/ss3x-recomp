@@ -124,4 +124,5 @@ int ssx3_native_strm_submit_close(struct ssx3_native_strm *,unsigned char);
  * serializes this operation with shutdown. */
 int ssx3_native_strm_reap_orphan(struct ssx3_native_strm *);
 int ssx3_native_strm_reset_handoff_error(struct ssx3_native_strm *,struct ssx3_native_strm_retirement *);
+int ssx3_native_strm_reap_orphan_continue(struct ssx3_native_strm *,struct ssx3_native_strm_retirement *);
 #endif

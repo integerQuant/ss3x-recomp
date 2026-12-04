@@ -265,6 +265,27 @@ respect the admitted caller, including refusal while another caller owns the wor
 These native lifetime corrections preserve game progression and original inputs;
 the combined integration checkpoint records their verification limits.
 
-The integrated source builds both targets. Fresh lifecycle and actual-title runs
-fail Movie retirement with EIO before gameplay/frontend. The precise cause is open;
-these corrections have no new whole-service runtime acceptance.
+The integrated source builds. Movie startup and frontend menu progression now
+pass the actual title; full Replay and clean-shutdown acceptance remain open.
+
+Movie retirement previously pumped the real Source file callbacks while joining
+stream cancellation and CLOSE. Integration replaced that wait with a blocking
+stream join and both fresh callers failed before frontend entry. The repair restores
+callback-driven waiting, retains explicit orphan-request consumption and keeps
+operation failures separate from cleanup failures. Actual title movie playback,
+skip and later frontend entry now pass.
+
+Frontend rider setup uses a one-shot animation whose genuine completion selects
+the normal character idle animation. The native frontend updater previously
+rejected that authored update/completion pair. It now advances the original clip,
+processes its real completion event and selects idle through the live catalog,
+character mask and shared RNG, preserving the outgoing fade.
+
+Sequence callbacks now defer while a published direct stream has an actual native
+registry continuation. They cannot query or advance Sequence work against a stream
+being reset or removed during a real file wait. Playback clocks and completion
+remain with their existing owners; ordinary callbacks resume after the owner joins.
+
+The frontend correction passes actual title selection/setup and the later selection
+menus. Normal window-close cleanup still fails; its renderer cancellation and
+retained Sound/Outer owners have no successful retirement qualification.

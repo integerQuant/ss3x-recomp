@@ -22,7 +22,8 @@ and [anger drawing](../ports/xbox/native/game/native_player_anger_draw.c) own th
 
 Whole-Grid shutdown source is integrated across model/object/avalanche/Sound
 borrowers, with retained per-group cleanup and explicit consumed-error outcomes.
-It builds, but the opening-movie failure blocks new whole-shutdown acceptance.
+It builds; normal title menu progression passes, while whole-shutdown acceptance
+remains open.
 
 ## Frame cancellation
 

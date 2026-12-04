@@ -71,3 +71,12 @@ Code: [selection](../ports/xbox/native/game/native_fe_character_select.c),
 [profile screen](../ports/xbox/native/game/native_fe_profile_screen.c) and
 [shared transfer](../ports/xbox/native/game/native_fe_context_factory.c) and
 [first-use service](../ports/xbox/native/game/native_game_services.c).
+
+## Verified title progression
+
+The actual title now passes normal startup and virtual-controller navigation through
+Single Event, Zoe selection, Setup Character, Peak, Mode and Event menus. The setup
+one-shot animation runs and returns to its authored idle. This clears the old
+character-selection crash boundary; it does not qualify event launch or gameplay.
+Peak/event screens still draw overlapping panels. Window-close cleanup remains
+open under [runtime](Runtime%20and%20startup.md).

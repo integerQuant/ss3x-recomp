@@ -50,11 +50,11 @@ does not qualify the whole Replay service.
 Signing initialization and the full current File/stream/Movie/Save, Sound/Script,
 World/Grid, Player/state and UI/Module cancellation source are now integrated.
 Previously absent native child joins are implemented. Both production title and
-lifecycle targets pass the combined optimized Debug build. The fresh substantial
-UI/file run fails at movie ordered close with EIO before gameplay; the separate
-actual title fails retiring its opening movie before the frontend. The precise
-Movie retirement cause is open. UI/save/load and whole-service acceptance remain
-unqualified. Historical roster/Grid failures have no new runtime qualification.
+lifecycle targets pass the combined optimized Debug build. The integrated UI/file lifecycle run failed at movie ordered close; production
+Movie callback waiting is now repaired and actual title startup/menu progression
+passes. The full UI/file lifecycle has not been rerun with that repair. UI/save/load
+and whole-service acceptance remain unqualified; actual host-close cleanup remains
+open. Historical roster/Grid failures have no new runtime qualification.
 Separate alternate-mode guards remain.
 Native camera-three and nonempty MenuSys producer qualification retain explicit
 coverage limits. No genuine Original saved Replay input has been established.

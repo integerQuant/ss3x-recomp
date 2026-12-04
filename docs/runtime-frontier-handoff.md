@@ -1,18 +1,17 @@
 # Runtime frontier handoff
 
-Third is stopped. Its current Player/Manager/state/simulation/WScript and resource
-retirement implementation is integrated into production on `work/native-replay`.
-Shared fields and external child APIs are composed; both native executables build.
+Main has passed the old character-selection frontier through the actual title.
+Normal software input reached Zoe setup and Peak/Mode/Event menus. Movie startup
+and skip/retirement work again; the real frontend one-shot completion returns idle.
+Third remains stopped. Its Player/state/resource source is already integrated.
 Read the [current handoff](next-agent-handoff.md),
 [coordination](session-coordination.md) and
-[work checklist](../knowledge/Work%20checklist.md) before claiming new work.
+[work checklist](../knowledge/Work%20checklist.md) before claiming more work.
 
-The fresh actual-title check failed while retiring the opening EA movie with EIO,
-before the frontend. Main owns the connected Movie investigation. Earlier Player
-component results do not establish progress through normal character selection,
-loading, gameplay or return. The precise current failure remains open.
+Next qualify normal event confirmation, loading and actual activated gameplay.
+Peak/event UI panels currently overlap. Normal window close from Setup also fails:
+renderer cancellation is surfaced as a Source error and final Sound/Outer cleanup
+remains retained. The precise cleanup cause needs connected source review.
 
-Use the canonical production tree as the implementation baseline. Original inputs,
-saves, raw evidence and recovery copies remain external. Run substantial checks
-after the affected implementation is reviewed; serialize with Main's validation.
-Physical-controller and Original Replay qualification limits remain unchanged.
+Use production source and the saved evidence index. Inputs, saves and recovery
+remain external. Physical-controller and Original Replay limits are unchanged.

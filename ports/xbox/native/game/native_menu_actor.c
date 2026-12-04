@@ -85,12 +85,13 @@ enum ssx3_menu_actor_start_result ssx3_menu_actor_start(
 }
 
 int ssx3_menu_actor_update_particle_continuation(struct ssx3_menu_actor *actor,struct ssx3_renderer *renderer,
- struct ssx3_animation_process *animation_process,const struct ssx3_particle_action_game_data *action_data)
+ struct ssx3_animation_process *animation_process,const struct ssx3_particle_action_game_data *action_data,
+ const struct ssx3_menu_animation_catalog *catalog,struct ssx3_game_random *random)
 {
  if(!actor||!renderer||!renderer->owner||!renderer->owner->world||actor->stop_busy||actor->stop_phase)return 0;
  if(!actor->effects_visible)return 1;
  if(actor->animation&&(!animation_process||
-    !ssx3_menu_animation_update(actor->animation,animation_process,1.0f)))return 0;
+    !ssx3_menu_animation_update(actor->animation,animation_process,catalog,random,actor->animation_mask,renderer->owner->world->identity_transform,1.0f)))return 0;
  if(!ssx3_menu_actor_update_pose(actor,renderer))return 0;
  if(!actor->auxiliary_c70)return 0;
  struct ssx3_render_world *world=renderer->owner->world;

@@ -4,10 +4,11 @@ The runtime must initialize and own the services used by normal game callers:
 files, input, clocks, threads, graphics, audio, configuration and saves.
 The title and its services retain original inputs for their actual lifetimes.
 
-The current source checkpoint builds both native executables. Its actual-title
-check fails retiring the opening EA movie with EIO before the frontend. The
-independent lifecycle run fails movie ordered close too. This is the current
-observed blocker; no new character-selection or gameplay frontier is qualified.
+The actual title now passes opening movies, normal character selection/setup and
+Peak/Mode/Event menus using virtual controllers; [frontend selection](Frontend%20selection.md)
+records the scoped acceptance. Normal event launch, loading and gameplay remain
+unqualified. Window close from Setup fails: renderer cancellation becomes a Source
+error and final Sound/Outer cleanup remains retained. Clean shutdown remains open.
 
 ## Production initialization
 

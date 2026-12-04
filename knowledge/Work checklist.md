@@ -34,31 +34,35 @@ Details and current defects: [Replay](Replay.md).
 - [ ] R1 — **Active:** full native contract and real caller map are consolidated into production; Original-data and whole-service qualification remain open.
 - [ ] R2 — **Partial:** recording/input history, frame capture and all required Player/actor/controller codecs; [actor coverage](Replay%20actors.md) identifies implemented and missing families.
 - [ ] R3 — **Partial:** statistics/checkpoint ownership, reset and active-frame coordination; reset/execution-scope changes are integrated on the work branch, unverified.
-- [ ] R4 — **Partial:** restoration, interrupted recovery and native File/stream/Movie/Save, World/Grid/Avalanche, Sound/Script/Player and UI/Module retirement are integrated. Missing child bodies and shared headers are composed; both executables build. Fresh runtime qualification is blocked by Movie retirement EIO.
+- [ ] R4 — **Partial:** restoration, interrupted recovery and native File/stream/Movie/Save, World/Grid/Avalanche, Sound/Script/Player and UI/Module retirement are integrated. Missing child bodies and shared headers are composed; both executables build. Movie startup now passes actual title verification; full Replay and host-close retirement remain open.
 - [ ] R5 — **Partial:** timeline/highlights, real controls, music, counters and stop are integrated, unverified; manual/orbit/authored cameras, real UI/save UI and native file/playback loading are integrated, unverified; Original typed import and module snapshots are integrated, unverified; Original actors and Roller/query backing are integrated, unverified; saved-order actor initialization and full dynamic Rails are integrated, unverified; functional/history cache ownership and mutation-safe callback traversal are integrated, source-reviewed and unverified.
-- [ ] R6 — **Partial:** earlier two92-actor restore lifetimes retain scoped acceptance. The new combined build passes; substantial UI/file lifecycle and actual-title runs fail Movie retirement before gameplay/frontend. Signed UI save/load, final whole-service shutdown and normal-title qualification remain open.
+- [ ] R6 — **Partial:** earlier two92-actor lifetimes retain scoped restore acceptance. Actual title startup/character/setup/selection menus now pass after Movie repair. Full UI/file lifecycle, signed save/load, gameplay and clean host-close retirement remain open.
 
 ### Current production integration checkpoint
 
 - [x] I1 — Current source snapshots collected from every stopped owner; exact baselines and recovery copies preserved.
 - [x] I2 — All current source consolidated into production, shared headers resolved and missing native child bodies implemented; both executables compile and link.
-- [ ] I3 — **Partial:** combined optimized Debug build passed. Fresh substantial Replay UI/file lifecycle and separate actual-title checks both fail Movie retirement with EIO before gameplay/frontend. Diagnose the connected cause before another run; no parent qualification.
+- [ ] I3 — **Partial:** combined integration build passed; Movie regression repaired and normal actual-title menu progression verified. Full Replay UI/file lifecycle and host-close cleanup remain unqualified.
 - [x] I4 — Substantial production source/documentation Git checkpoint with exact build results, observed runtime failures and remaining work; public publishing authorized.
 
 ## 2. Normal title entry and rider runtime
 
 Details: [runtime](Runtime%20and%20startup.md), [riders/world](Riders%20and%20world.md).
 
-Third owns the [normal runtime frontier](../docs/runtime-frontier-handoff.md), focusing
-on T3–T5/T7. Exact claims live in shared coordination; acceptance stays open.
+Main now owns the [normal runtime frontier](../docs/runtime-frontier-handoff.md):
+repair the Movie regression, then pass character selection through actual title entry.
+Other sessions are stopped; T3–T5/T7 acceptance remains open.
 
 - [ ] T1 — **Partial:** genuine frontend profile/rider/device selection and confirmation through normal title entry; selection ownership, profile continuation, first-use transfer, full career entry/Script filters and terminal confirmation are integrated, unverified. Remaining normal-path dependencies need readiness review and integrated verification. The separate unbacked circuit branch does not establish a normal-entry blocker. [Frontend selection](Frontend%20selection.md) tracks the boundaries.
-- [ ] T2 — **Partial:** GameModule construction/load, production roster, service readiness and publication. Reviewed normal/saved entry, frontend return statistics and loading ownership corrections are integrated, unverified; complete loading operation/cleanup-error provenance is active under Second; actual title loading, return and reentry qualification remain open. [Runtime/startup](Runtime%20and%20startup.md) records the boundary.
-- [ ] T3 — **Partial:** every selected Player/Focus/Danger phase in original order, with correct start state and real tick advancement. Third has frozen its private typed Manager/state/simulation/WScript cancellation source through Focus/Danger, real reset, Human/Computer/Mission and their Script, resource, file, scene, texture and animation-source lifetimes for Main integration. Exact absent backing and real caller joins remain integration blockers; no runtime acceptance. [Riders/world](Riders%20and%20world.md) records the boundary.
+- [ ] T2 — **Partial:** GameModule construction/load, roster and loading/music ownership are integrated. Normal title now passes character setup into selection menus; actual event launch, loading, activation, return and reentry remain unqualified. [Runtime/startup](Runtime%20and%20startup.md) records the boundary.
+- [ ] T3 — **Partial:** Player/Manager, Focus/Danger, state/simulation/WScript and native resource cancellation are integrated and compile. Normal gameplay frame/tick qualification remains open. [Riders/world](Riders%20and%20world.md) records the boundary.
 - [ ] T4 — **Open:** natural pre-event/countdown progression into gameplay through complete production frames.
 - [ ] T5 — **Partial:** sustained riding with genuine input, animation, physics, contacts, cameras, Script, Sound and effects.
 - [ ] T6 — **Partial:** moving-rider course streaming/transitions and complete module abort, return, shutdown and reentry.
-- [ ] T7 — **Open:** reviewed title checkpoint through normal character selection → event → sustained riding → return, explicitly establishing the old crash frontier's status.
+- [ ] T7 — **Active:** reviewed title checkpoint through normal character selection → event → sustained riding → return, explicitly establishing the old crash frontier's status.
+- [x] T7a — Normal actual title startup → Single Event → Zoe selection/setup → Peak/Mode/Event menus using real software-controller delivery; old character-selection crash cleared.
+- [ ] T7b — **Next:** normal event confirmation → loading → actual activated gameplay, then sustained riding and return.
+- [ ] T7c — **Open:** real window-close cancellation and complete final retirement; current check retains Sound/Outer cleanup after renderer cancellation.
 
 ## 3. Complete event loop and presentation
 

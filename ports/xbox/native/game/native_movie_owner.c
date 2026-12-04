@@ -318,15 +318,18 @@ static int close_first_packet(struct ssx3_native_movie *m)
 static int close_stream(struct ssx3_native_movie *m,struct ssx3_native_strm **s,struct ssx3_native_strm_file_entry **request)
 {
  if(!*s)return 0;int error;
- while(*request){struct ssx3_native_strm_retirement out={0};error=ssx3_native_strm_cancel_owned_continue(*s,*request,&out);movie_child(m,&out);
+ while(*request){struct ssx3_native_strm_retirement out={0};
+  error=ssx3_native_strm_reap_orphan_continue(*s,&out);movie_child(m,&out);if(!out.completed)return error?error:EBUSY;
+  error=ssx3_native_strm_cancel_owned_continue(*s,*request,&out);movie_child(m,&out);
   if(out.completed){error=ssx3_native_strm_release_owned(*s,request);if(error){if(!*request&&!m->cleanup_error)m->cleanup_error=error;return error;}break;}
   if(!out.pending_io)return error?error:EBUSY;
-  bool joined=false;int wait=ssx3_native_strm_join_cleanup(*s,&joined);if(wait)return wait;if(!joined)return error?error:EBUSY;
+  error=pump_stream(m,*s,0,*request,0);if(error)return error;
  }
  while(*s){struct ssx3_native_file_result result={0};struct ssx3_native_strm_retirement out={0};
+  error=ssx3_native_strm_reap_orphan_continue(*s,&out);movie_child(m,&out);if(!out.completed)return error?error:EBUSY;
   error=ssx3_native_strm_close_continue(s,&result,&out);movie_child(m,&out);if(out.completed)return out.cleanup_error;
   if(!out.pending_io)return error?error:EBUSY;
-  bool joined=false;int wait=ssx3_native_strm_join_cleanup(*s,&joined);if(wait)return wait;if(!joined)return error?error:EBUSY;
+  error=pump_stream(m,*s,0,NULL,1);if(error)return error;
  }
  return 0;
 }

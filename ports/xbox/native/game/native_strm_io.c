@@ -108,22 +108,29 @@ int ssx3_native_strm_submit_close(struct ssx3_native_strm *owner,unsigned char p
  struct ssx3_native_strm_io *io=make_io(owner,SSX3_NATIVE_FILE_CLOSE,priority);if(!io){ssx3_native_strm_io_failure(owner,SSX3_NATIVE_FILE_CLOSE,(struct ssx3_native_file_result){.status=SSX3_NATIVE_FILE_RESOURCE,.native_error=ENOMEM},owner->retirement_kind!=0);return ENOMEM;}
  io->request.input.close.file=owner->file;return submit(owner,io);
 }
-int ssx3_native_strm_reap_orphan(struct ssx3_native_strm *owner)
+int ssx3_native_strm_reap_orphan_continue(struct ssx3_native_strm *owner,struct ssx3_native_strm_retirement *out)
 {
- if(!owner)return EINVAL;int error=pthread_mutex_lock(&owner->lock);if(error)return error;
- struct ssx3_native_strm_io *io=owner->orphan;if(!io){pthread_mutex_unlock(&owner->lock);return 0;}
+ if(!out)return EINVAL;*out=(struct ssx3_native_strm_retirement){0};if(!owner)return EINVAL;
+ int error=pthread_mutex_lock(&owner->lock);if(error)return error;
+ out->operation_error=owner->native_error;out->cleanup_error=owner->cleanup_error;
+ struct ssx3_native_strm_io *io=owner->orphan;
+ if(!io){out->completed=1;int unlock=pthread_mutex_unlock(&owner->lock);if(unlock&&!out->cleanup_error)out->cleanup_error=unlock;return out->cleanup_error;}
  if(io->pins==UINT_MAX||owner->calls==UINT_MAX){pthread_mutex_unlock(&owner->lock);return EOVERFLOW;}
  ++io->pins;++owner->calls;error=pthread_mutex_unlock(&owner->lock);if(error)return error;
  struct ssx3_native_file_wait_outcome waited={0};int wait_result=ssx3_native_file_wait_continue(owner->channel,&io->request,&waited);
- if(waited.completed)completed(&io->request,io);int wait_error=waited.operation_error;
+ if(waited.completed)completed(&io->request,io);
  error=pthread_mutex_lock(&owner->lock);if(error)return error;
- bool still_orphaned=owner->orphan==io,cleanup=io->cleanup;
- if(wait_error)ssx3_native_strm_io_failure(owner,io->request.job,(struct ssx3_native_file_result){.status=SSX3_NATIVE_FILE_RESOURCE,.native_error=wait_error},false);
+ if(waited.operation_error)ssx3_native_strm_io_failure(owner,io->request.job,(struct ssx3_native_file_result){.status=SSX3_NATIVE_FILE_RESOURCE,.native_error=waited.operation_error},false);
  if(waited.cleanup_error)ssx3_native_strm_io_failure(owner,io->request.job,(struct ssx3_native_file_result){.status=SSX3_NATIVE_FILE_RESOURCE,.native_error=waited.cleanup_error},true);
- --owner->calls;--io->pins;bool release=io->done&&!io->pins;
+ out->completed=io->done;--owner->calls;--io->pins;bool release=io->done&&!io->pins;
+ out->operation_error=owner->native_error;out->cleanup_error=owner->cleanup_error;
+ out->pending_io=owner->active||owner->orphan||owner->joining||owner->callbacks||owner->launchers;
  int unlock=pthread_mutex_unlock(&owner->lock);if(release)free(io);
- return still_orphaned?wait_result?wait_result:wait_error?wait_error:EIO:waited.cleanup_error?waited.cleanup_error:cleanup&&wait_error?wait_error:unlock;
+ if(unlock&&!out->cleanup_error)out->cleanup_error=unlock;
+ return out->completed?out->cleanup_error:error?error:wait_result?wait_result:EBUSY;
 }
+int ssx3_native_strm_reap_orphan(struct ssx3_native_strm *owner)
+{struct ssx3_native_strm_retirement out={0};int e=ssx3_native_strm_reap_orphan_continue(owner,&out);return out.completed&&out.operation_error?out.operation_error:e;}
 static int join_worker(struct ssx3_native_strm *owner,bool *joined,int cleanup)
 {
  if(!owner||!joined)return EINVAL;*joined=false;
