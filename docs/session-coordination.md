@@ -28,7 +28,8 @@ the current owner must acknowledge it here before shared files change.
 - Main continues all T scopes in the requested three-hour session. Terrain queue,
   streaming retirement/re-request and World normal-table lifetime are implemented
   and source-reviewed; production title compiles/links, runtime unverified.
-- Speech reset/cue/announcement/update ownership is integrated and compiled.
+- Speech reset/cue/announcement/update and incremental rider asset-close/loading
+  ownership are integrated, reviewed and production-title compiled; runtime unverified.
 - UI allocation retirement and saved-playback HUD/cancellation are integrated and
   source-reviewed and title compiled/linked; runtime unverified. PR #1 receives pushes.
 - [Course input](../knowledge/Course%20input.md),

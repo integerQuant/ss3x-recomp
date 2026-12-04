@@ -340,14 +340,13 @@ records the original contracts, defects, resulting behavior and evidence limits.
 The production title compiles; runtime behavior remains unverified and no gameplay
 error closure is claimed.
 
-Rider loading now tracks its real reset separately from the original loaded-state
-store, preserves typed failure/continuation outcomes and retains load errors through
-retirement. Manager services use their actual module-owned roster context. Mission
-construction defers its original null-Scene scale call until the real Scene producer;
-update selection and Focus follow the original roster branches. [Rider loading](Rider%20loading.md)
-records the correction, ownership and missing production playback dependency.
-Script callbacks can reset their actual Player under the exact owning Manager
-frame operation; unrelated Source callbacks cannot use that permission.
+[Rider loading](Rider%20loading.md) retains unfinished resets, typed asset-close
+waits and actual file/attachment/decode failures through retirement. Incremental
+loading/reset/frame services use the real module-owned roster context. Mission
+construction defers its original null-Scene scale call until actual Scene creation;
+update selection and Focus follow the original branches. Script reset requires
+its exact owning Manager frame operation. These source repairs do not establish
+the recorded career busy failure's cause or resolution.
 
 CourseInput now follows the original completed-missing-file decline and consumes
 playback/recording frames before deciding whether simulation is blocked. Native

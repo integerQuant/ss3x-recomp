@@ -559,9 +559,6 @@ int ssx3_player_manager_retire_computers_for_phase(struct ssx3_player_manager *m
  return out.operation_error?out.operation_error:e;
 }
 
-/* 11360: one real 26910 dispatch, in common Player order. The loaded Human
- * owns the actual existing load bindings and outlives this synchronous call;
- * long-lived Computer reset bindings point to live process/GameModule owners. */
 int ssx3_player_manager_load_first_pending(struct ssx3_player_manager *m)
 {
  if(m&&m->shutdown_stage)return EBUSY;
@@ -582,25 +579,13 @@ int ssx3_player_manager_load_first_pending(struct ssx3_player_manager *m)
   if(m->owned_computer_actors[i]&&ssx3_player_computer_player(m->owned_computer_actors[i])==p){if(computer)return EINVAL;computer=m->owned_computer_actors[i];}
  }
  if((human!=NULL)==(computer!=NULL))return ENOTSUP;
- if(!m->owned_humans[0])return ENODATA;
- struct ssx3_player_lifecycle_inputs parents;
- int e=ssx3_player_human_lifecycle_inputs_borrow(m->owned_humans[0],&parents);if(e)return e;
- if(parents.gameplay!=m->gameplay||!parents.sound)return EINVAL;
- struct ssx3_native_file_channel *files=NULL;const struct ssx3_player_reset_services *borrowed=NULL;
- e=ssx3_player_human_load_inputs_borrow(m->owned_humans[0],&files,&borrowed);if(e)return e;
- struct ssx3_native_gameplay_state *g=m->gameplay;struct ssx3_native_game_process_context *process=g->process;
- struct ssx3_render_world *render=g->world->render;
- if(!render||!render->renderer||!g->player_world||!borrowed||files!=parents.sound->files||
-    borrowed->module!=g||borrowed->players!=m||borrowed->world!=g->player_world||
-    borrowed->characters!=parents.characters||borrowed->service_data!=parents.service_data||
-    !borrowed->animations||!borrowed->catalog||!borrowed->scripts)return ENODATA;
- struct ssx3_player_reset_services reset=*borrowed;
- reset.renderer=render->renderer;reset.render_world=render;reset.effects=&render->player_effects_tuning;
- reset.settings=g->world->light_settings;reset.track=&process->ai_paths.data;
- reset.mode=&process->game_mode.selection;reset.courses=&process->game_mode.map_catalog;
- reset.random=&process->gameplay_random;reset.course_progress=&process->course_progress;reset.surfaces=g->surfaces;
- reset.placement_radius=&process->player.placement_radius;reset.special_lift=&process->player.special_lift;
- reset.contact_extent=&process->player.contact_extent;reset.ground_min_factor=&process->player.ground_min_factor;
+ struct ssx3_player_reset_services reset;
+ int e=ssx3_player_manager_course_reset_inputs(m,&reset);if(e)return e;
+ struct ssx3_native_file_channel *files=NULL;
+ if(m->gameplay->roster&&m->gameplay->roster->reset.module)files=m->gameplay->roster->files;
+ else{const struct ssx3_player_reset_services *borrowed=NULL;
+  e=ssx3_player_human_load_inputs_borrow(m->owned_humans[0],&files,&borrowed);if(e)return e;
+ }
  int ready=0;
  return human?ssx3_player_human_load(human,files,&reset,&ready):ssx3_player_computer_load(computer,files,&reset,&ready);
 }

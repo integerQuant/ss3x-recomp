@@ -2,8 +2,7 @@
 
 Main owns production gameplay and native Replay on `work/native-replay`.
 Other sessions are stopped. Implementation and milestone commits/pushes are authorized.
-Runtime authorization remains in [AGENTS](../AGENTS.md).
-Read the [workflow](active-workflow.md), [checklist](../knowledge/Work%20checklist.md)
+Runtime authorization: [AGENTS](../AGENTS.md). Read the [workflow](active-workflow.md), [checklist](../knowledge/Work%20checklist.md)
 and [gameplay status](../knowledge/Gameplay%20status.md) before continuing.
 
 ## Established boundary
@@ -30,7 +29,8 @@ and links. These batches have no new runtime qualification.
 [UI lifetime](../knowledge/UI%20lifetime.md) now retains unconsumed allocations and
 joins actual engine teardown. [Replay UI](../knowledge/Replay%20UI.md) backs its
 saved-playback HUD variant, concrete cancellation and weak/popup ownership.
-Source integrated/reviewed and production title compiled/linked; runtime unverified.
+Incremental rider asset-close waits/failures and module-owned loading services are
+also integrated/reviewed and title compiled/linked; runtime unverified.
 Continue open T scopes through full native dependencies and substantial milestones.
 Optional module input-gate production remains T7h6; alternate CourseInput triggers
 remain unrecovered. The shipped playback archive is empty.

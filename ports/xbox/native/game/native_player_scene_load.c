@@ -49,9 +49,7 @@ int ssx3_player_scene_load_update(struct ssx3_player_scene_load *o,int *ready)
  if(!o||!ready||!o->characters)return EINVAL;*ready=0;if(o->cancel.active)return EBUSY;if(o->failure)return o->failure;
  if(o->stage==2){int complete=0,close_pending=0;
   int error=ssx3_player_asset_paths_update(&o->assets,o->files,o->characters,o->player,o->scene,&complete,&close_pending);
-  /* EBUSY here is the retained native async close owner, not a completed
-   * file or permission to advance the Player stage. */
-  if(error==EBUSY&&close_pending)return 0;if(error)return o->failure=error;if(!complete)return 0;
+  if(close_pending)return 0;if(error)return o->failure=error;if(!complete)return 0;
   o->stage=3;return 0; /* 26910 returns after completion before state 3. */
  }
  if(o->stage==3){int error=ssx3_player_asset_paths_bind_textures(&o->assets,o->scene);

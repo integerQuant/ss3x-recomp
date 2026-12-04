@@ -12,8 +12,11 @@ its loaded state before executing reset. Native code now tracks the outstanding
 reset separately: a genuine admission wait resumes that reset without repeating
 prefix construction, Scene adoption or random animation selection.
 
-Scene asset retirement also consumes typed file outcomes: real pending work keeps
-its owner, while consumed operation and cleanup failures survive completion.
+Scene asset retirement consumes typed file outcomes. Incremental asset loading now
+uses the same typed close contract: a real wait retains its file and buffer without
+advancing attachment or Scene stages. The previous success-only wait check could
+never recognize the legacy wrapper's busy result. Genuine operation/cleanup errors
+stay terminal; file, attachment and decompression failures survive cancellation.
 
 Loading readiness, pending-rider selection, frame admission and draw visibility
 honor the outstanding reset. Actual reset failures remain terminal. The Player
@@ -28,10 +31,12 @@ resume; a failed operation cannot become a wait solely because its errno is busy
 The populated loader preserves this distinction and reports its first actual
 construction/load/reset failure with the real child cursors.
 
-Production reset/frame services now come from the GameModule's real roster context.
+Production incremental loading/reset/frame services now come from the GameModule's real roster context.
 That context is created by the loader and survives until Manager retirement. The
 previous unconditional dependency on Human 0 could reject a valid empty selected
-roster. Existing independent Human-owned callers retain their actual context.
+roster or incremental rider load. Existing independent Human-owned callers retain
+their actual context. The loader still processes one genuine pending Player in
+common roster order; it does not construct a substitute Human or retry failed work.
 
 ## Mission construction and simulation
 

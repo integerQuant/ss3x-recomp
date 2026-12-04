@@ -81,26 +81,33 @@ int ssx3_player_asset_paths_update(struct ssx3_player_asset_paths *p,
  for(size_t i=0;i<count;i++){
   struct ssx3_player_asset_path *r=&p->records[i];struct ssx3_native_file_result result={0};
   if(r->phase==1){
-   int ready=0,error=ssx3_native_async_file_poll(r->operation,&ready,&result);if(error)return error;
+   int ready=0,error=ssx3_native_async_file_poll(r->operation,&ready,&result);if(error)return p->failure=error;
    if(!ready){++active;continue;}
-   if(result.status!=SSX3_NATIVE_FILE_OK||result.cancelled)return result.native_error?result.native_error:EIO;
+   if(result.status!=SSX3_NATIVE_FILE_OK||result.cancelled)return p->failure=result.native_error?result.native_error:EIO;
    size_t transferred=0;
-   if(!ssx3_native_async_file_join(r->operation,&transferred,&result))return result.native_error?result.native_error:EIO;
+   if(!ssx3_native_async_file_join(r->operation,&transferred,&result))return p->failure=result.native_error?result.native_error:EIO;
    size_t bytes=0;unsigned char *buffer=NULL;
-   if(!ssx3_native_async_file_take_buffer(r->operation,&buffer,&bytes))return EIO;
+   if(!ssx3_native_async_file_take_buffer(r->operation,&buffer,&bytes))return p->failure=EIO;
    r->data=buffer;r->bytes=bytes;r->phase=2;
    if(bytes!=transferred)return p->failure=EIO;
   }
   if(r->phase==2){
-   int closed=ssx3_native_async_file_close(&r->operation,&result);
-   if(r->operation){if(!result.native_error&&result.status==SSX3_NATIVE_FILE_OK)*close_pending=1;return result.native_error?result.native_error:*close_pending?EBUSY:EIO;}
-   r->phase=3;if(!closed)return result.native_error?result.native_error:EIO;
+   struct ssx3_native_async_file_retirement child={0};
+   int error=ssx3_native_async_file_close_continue(&r->operation,&result,&child);
+   int failure=child.operation_error?child.operation_error:child.cleanup_error;
+   if(!failure&&error&&error!=EBUSY&&error!=EAGAIN)failure=error;
+   if(child.completed)r->phase=3;
+   if(failure)return p->failure=failure;
+   if(!child.completed){*close_pending=1;return error?error:EBUSY;}
+   if(error)return p->failure=error;
+   if(result.status!=SSX3_NATIVE_FILE_OK||result.cancelled||result.native_error)
+    return p->failure=result.native_error?result.native_error:EIO;
   }
   if(r->phase==3&&i<p->model_count){
    struct ssx3_player_model_attach cursor={r->attach_detail,r->attach_part};int done=0;
    int error=ssx3_player_model_attach_update(&cursor,characters,player,scene,r->data,r->bytes,&done);
    r->attach_detail=cursor.detail;r->attach_part=cursor.part;
-   if(error)return error;if(!done)return EIO;
+   if(error)return p->failure=error;if(!done)return p->failure=EIO;
    /* 1EE30's 20E730→20E560 retires the actual model file after its
     * four passes. Each inserted native mesh now owns its decompressed copy. */
    free(r->data);r->data=NULL;r->bytes=0;r->phase=4;
@@ -108,11 +115,11 @@ int ssx3_player_asset_paths_update(struct ssx3_player_asset_paths *p,
   if(r->phase==3&&i>=p->model_count){
    size_t size=0;enum ssx3_scene_expand_status status=ssx3_scene_refpack_allocation(r->data,r->bytes,&size);
    if(status==SSX3_SCENE_EXPAND_OK){
-    unsigned char *expanded=malloc(size?size:1);if(!expanded)return ENOMEM;
+    unsigned char *expanded=malloc(size?size:1);if(!expanded)return p->failure=ENOMEM;
     size_t written=0;status=ssx3_scene_refpack_decode(r->data,r->bytes,expanded,size,&written);
-    if(status!=SSX3_SCENE_EXPAND_OK||written!=size){free(expanded);return EINVAL;}
+    if(status!=SSX3_SCENE_EXPAND_OK||written!=size){free(expanded);return p->failure=EINVAL;}
     free(r->data);r->data=expanded;r->bytes=size;
-   }else if(status!=SSX3_SCENE_EXPAND_RAW)return EINVAL;
+   }else if(status!=SSX3_SCENE_EXPAND_RAW)return p->failure=EINVAL;
    r->phase=5;
   }
  }
@@ -121,7 +128,7 @@ int ssx3_player_asset_paths_update(struct ssx3_player_asset_paths *p,
   struct ssx3_native_file_result result={0};
   int started=ssx3_native_async_file_start_allocated(&r->operation,files,r->path,&result);
   if(r->operation){r->phase=1;++active;}
-  if(!started)return result.native_error?result.native_error:EIO;
+  if(!started)return p->failure=result.native_error?result.native_error:EIO;
  }
  *complete=active==0;return 0;
 }
