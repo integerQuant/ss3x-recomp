@@ -4,6 +4,11 @@
 #include "native_replay_frames.h"
 #include "native_game_world_parent.h"
 #include "native_wscript_program.h"
+#include "native_gameplay_course_input.h"
+#include "native_gameplay_actor_registry.h"
+#include "native_gameplay_owner.h"
+#include "native_game_process_context.h"
+#include "native_grid_script_actor_ops.h"
 #include <errno.h>
 #include <limits.h>
 #include <stddef.h>
@@ -93,7 +98,17 @@ static void prefix_read(struct ssx3_wscript_process *p,const unsigned char *b)
  get(b,0x40,&p->event_count,4);for(unsigned i=0;i<32;i++){size_t o=0x44+12*i;get(b,o,&p->events[i].kind,4);get(b,o+4,&p->events[i].value,8);}get(b,0x1c4,&p->challenge_messages,0xc8);
 }
 static int admit(struct ssx3_wscript_process *p)
-{if(!p||!p->frame_constructed||!p->map_process||!p->map_process->parent)return EINVAL;if(p->vm_depth||p->vm_continuation||p->mission_frame.active||p->frame_transition_error||p->frame_transition_stage||p->challenge_ui_error||p->challenge_ui_stage||p->challenge_ui_stack_pending||p->challenge_failure.stage||p->cancel_sound.stage||p->challenge_enter_stage||p->course_exit_stage||(p->course_reset_stage&&p->course_reset_stage!=6)||p->mission_current||p->mission_child_current||p->current_object||p->current_trick)return EBUSY;return 0;}
+{
+ if(!p||!p->frame_constructed||!p->map_process||!p->map_process->parent)return EINVAL;
+ struct ssx3_native_game_process_context *process=p->actor_services?p->actor_services->process:NULL;
+ struct ssx3_native_gameplay_state *g=process?process->gameplay:NULL;
+ int course_input=g&&g->actor_registry&&g->actor_registry->script_loan==p&&ssx3_native_gameplay_course_input_owns_operation(g);
+ if(p->vm_depth||p->vm_continuation||p->mission_frame.active||p->frame_transition_error||
+    (!course_input&&(p->playback_request.stage||p->frame_transition_stage||p->challenge_ui_stage||p->challenge_ui_stack_pending))||
+    p->challenge_ui_error||p->challenge_failure.stage||p->cancel_sound.stage||p->challenge_enter_stage||p->course_exit_stage||
+    (p->course_reset_stage&&p->course_reset_stage!=6)||p->mission_current||p->mission_child_current||p->current_object||p->current_trick)return EBUSY;
+ return 0;
+}
 static int list_write(struct ssx3_replay_frame *f,struct ssx3_wscript_mission_node *n)
 {
  uint32_t count=0;for(struct ssx3_wscript_mission_node *a=n;a;a=a->next){if(count==INT32_MAX)return EOVERFLOW;count++;}int e=wordw(f,count);if(e)return e;

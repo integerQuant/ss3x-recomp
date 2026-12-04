@@ -19,6 +19,7 @@ struct ssx3_runtime_cancel course_initialize_cancel,course_restart_cancel;
  int32_t challenge_ui_id,challenge_ui_selection;
  struct {unsigned stage,selection_owned;int error;int32_t id,selection,previous;struct ssx3_wscript_mission_node *node;} challenge_failure;
  struct {struct ssx3_native_sound_context *sound;struct ssx3_player_manager *manager;unsigned stage;int error;uint8_t quiet;} cancel_sound;
+ struct {unsigned stage,preview;int32_t identifier;int error;} playback_request;
  int32_t frame_transition,frame_transition_subject;int frame_transition_error;unsigned frame_transition_stage;uint8_t frame_flags[5],frame_constructed;
  int32_t frame_flag_arguments[5][2]; /* 165D30..165DB0, live until next frame clear. */
  size_t frame_transition_section,frame_transition_record;

@@ -28,11 +28,12 @@ Exact original comparisons, source/build identity and recovery evidence stay loc
 
 ## Next work and limits
 
-Finish qualification of the frame/loading/retirement batch through real callers
-when authorized; do not mistake an unbuilt dependency for a diagnostic-run target.
-Full Mission entry requires T7h8: actual CourseInput recording/playback execution,
-input streams, saved-state restore, start/stop callers, cameras, cancel and reuse.
-Its storage/loading and controller loans already exist; execution stays guarded.
+Continue the T scopes through complete native dependencies and substantial milestones.
+[CourseInput](../knowledge/Course%20input.md) now has native packed-stream execution,
+independent saved-state lifecycle, Mission/camera transfer, Script cases five/six,
+retained UI stop actions and typed retirement. Production title compiles/links;
+runtime is unverified. The retail playback archive is empty; alternate activation
+writers remain unrecovered. Full Mission/Replay acceptance stays open under T7h8.
 Optional module input-gate production remains T7h6. Geometry is the later T7g scope.
 Do not close Replay, row 47, career, sustained play or full Mission from this batch.
 Original inputs, archived executable/source, installed title, saves and recovery

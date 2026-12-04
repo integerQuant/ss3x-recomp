@@ -46,6 +46,7 @@ int ssx3_game_view_algorithm_destroy(struct ssx3_game_view_algorithm **);
  * is empty in the original; input-driven update is a separate operation. */
 int ssx3_game_view_algorithm_create_manual(const float origin[4],int editor,
  struct ssx3_game_view_algorithm **);
+int ssx3_game_view_algorithm_retarget(struct ssx3_game_view_algorithm *,struct ssx3_player *,struct ssx3_player *);
 int ssx3_game_view_algorithm_reset(struct ssx3_game_view_algorithm *,uint32_t tick);
 /* Virtual +8 differs from +0C: reset only the supplied Player identity. */
 int ssx3_game_view_algorithm_reset_player(struct ssx3_game_view_algorithm *,int32_t identity,uint32_t tick);

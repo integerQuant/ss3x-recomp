@@ -22,9 +22,13 @@ the current owner must acknowledge it here before shared files change.
   exact frame-owned reset, Mission Scene scaling and original update selection.
 - Production title compiles and links; runtime behavior remains unverified.
   T7h2 closes diagnostic implementation; the recorded EINVAL remains unattributed.
-- Full Mission entry recursively needs CourseInput recording/playback execution
-  and start/stop callers (T7h8). Optional input-gate production remains T7h6.
-- [Gameplay frames](../knowledge/Gameplay%20frames.md) and
+- CourseInput stream execution/snapshots/Mission/camera/UI/file lifetime are now
+  integrated, reviewed and compiled. Alternate activation recovery and production
+  qualification remain open; the retail playback archive is empty.
+- Main continues all T scopes in the requested three-hour session, next geometry
+  and ordinary frame dependencies. Optional delayed-input production stays guarded.
+- [Course input](../knowledge/Course%20input.md),
+  [gameplay frames](../knowledge/Gameplay%20frames.md) and
   [rider loading](../knowledge/Rider%20loading.md) own current source details.
 - [Gameplay status](../knowledge/Gameplay%20status.md) owns evidence and limits.
   Exact executable/source/receipts/capture/Original comparisons are archived locally.

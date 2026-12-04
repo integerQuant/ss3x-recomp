@@ -278,7 +278,8 @@ int ssx3_wscript_course_restart_abort_continue(struct ssx3_wscript_process *p,st
   ssx3_runtime_cancel_cleanup(c,a->clear_error);
   if(!done)return ssx3_runtime_cancel_pending(c,out,error);ssx3_runtime_cancel_cleanup(c,error);
  }
- if(p->challenge_enter_stage){int e=ssx3_native_gameplay_course_input_reset(g);if(e)return ssx3_runtime_cancel_pending(c,out,e);}
+ if(p->challenge_enter_stage){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_native_gameplay_course_input_reset_continue(g,&child);
+  ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);}
  if(p->course_reset_stage==5)p->selected_player=p->course_reset_saved_player;
  p->course_reset_stage=p->course_exit_stage=p->challenge_enter_stage=0;
  p->course_reset_section=p->course_reset_record=p->course_exit_section=p->course_exit_record=0;

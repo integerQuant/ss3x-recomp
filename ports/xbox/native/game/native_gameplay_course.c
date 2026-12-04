@@ -699,7 +699,9 @@ static int close_prefix(struct ssx3_gameplay_cc990_prefix *o,struct ssx3_grid_re
  if(o->close_stage==4){e=ssx3_native_gameplay_close_crowd2d(g);if(e)return e;o->close_stage=5;}
  if(o->close_stage==5){e=ssx3_native_gameplay_close_crowd3d(g);if(e)return e;o->close_stage=6;}
  if(o->close_stage==6){e=ssx3_native_gameplay_close_effect_groups(g);if(e)return e;o->close_stage=7;}
- if(o->close_stage==7){e=ssx3_native_gameplay_close_course_input(g);if(e)return e;o->close_stage=8;}
+ if(o->close_stage==7){struct ssx3_sound_cancel_outcome child={0};e=ssx3_native_gameplay_close_course_input_continue(g,&child);
+  if(child.operation_error&&!o->error)o->error=child.operation_error;if(child.cleanup_error&&!o->cleanup_error)o->cleanup_error=child.cleanup_error;
+  if(!child.completed)return e?e:EBUSY;o->close_stage=8;}
  if(o->close_stage==8){e=ssx3_native_gameplay_close_dynamic_objects(g);if(e)return e;o->close_stage=9;}
  if(o->close_stage==9){e=ssx3_native_gameplay_close_course_triggers(g);if(e)return e;o->close_stage=10;}
  if(o->close_stage==10){
@@ -972,7 +974,9 @@ int ssx3_gameplay_cc990_roster_retire_children(struct ssx3_gameplay_cc990_roster
   e=ssx3_sound_gameplay_pending_music_abort(o->parents->sound,&consumed);
   if(!consumed)return e?e:EBUSY;if(e&&!o->cleanup_error)o->cleanup_error=e;
  }
- if(g->course_input){e=ssx3_native_gameplay_close_course_input(g);if(e)return e;}
+ if(g->course_input){struct ssx3_sound_cancel_outcome child={0};e=ssx3_native_gameplay_close_course_input_continue(g,&child);
+  if(child.operation_error&&!o->error)o->error=child.operation_error;if(child.cleanup_error&&!o->cleanup_error)o->cleanup_error=child.cleanup_error;
+  if(!child.completed)return e?e:EBUSY;}
  if(g->players){struct ssx3_player_manager *m=g->players;
   if(m->populated_init.stage){e=ssx3_player_manager_cancel_populated(m);
    if(m->populated_init.stage)return e?e:EBUSY;if(e&&!o->cleanup_error)o->cleanup_error=e;}

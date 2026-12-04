@@ -7,5 +7,6 @@ struct ssx3_native_game_controls {int32_t count;struct ssx3_native_game_control 
  * replacement/consumption with the source's actual actor synchronization. */
 struct ssx3_native_input_consumer {struct ssx3_native_replay_input **current_replay;struct ssx3_native_game_controls *channels[4];};
 void ssx3_native_game_controls_init(struct ssx3_native_game_controls *);
+int ssx3_native_game_controls_update(struct ssx3_native_game_controls *,const float *,uint32_t);
 int ssx3_native_input_consume(struct ssx3_native_input_consumer *);
 #endif

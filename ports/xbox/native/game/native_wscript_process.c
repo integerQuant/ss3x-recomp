@@ -8,6 +8,7 @@
 #include "native_game_process_context.h"
 #include "native_gameplay_owner.h"
 #include "native_gameplay_course.h"
+#include "native_gameplay_course_input.h"
 #include "native_first_state_owner.h"
 #include "native_game_music.h"
 #include "native_sound_player_special.h"
@@ -100,9 +101,12 @@ int ssx3_wscript_process_frame(struct ssx3_wscript_process *p,struct ssx3_grid_w
  if(p->mission_current||p->mission_child_current||p->vm_depth||
     (p->current_object&&!p->mission_frame.active))return ENOTSUP;
  if(!p->mission_frame.active){
-  if(p->frame_transition){if(p->frame_transition<1||p->frame_transition>4){p->frame_transition_error=ENOTSUP;return ENOTSUP;}
+  if(p->frame_transition){if(p->frame_transition<1||p->frame_transition>6){p->frame_transition_error=ENOTSUP;return ENOTSUP;}
    int transition_error=p->frame_transition==1?ssx3_wscript_challenge_start_frame(p):ssx3_wscript_challenge_resume_frame(p);
    if(transition_error){
+    struct ssx3_native_game_process_context *transition_process=p->actor_services?p->actor_services->process:NULL;
+    if((transition_error==EBUSY||transition_error==EAGAIN)&&p->frame_transition==5&&
+       transition_process&&ssx3_native_gameplay_course_input_operation_pending(transition_process->gameplay))return transition_error;
     /* 167FE0 case1 Sound is outside the VM; only its real retained child
      * can be resumed without replaying an authored VM prefix. */
     if(transition_error==EBUSY&&((p->frame_transition==1&&p->frame_transition_stage==2)||(p->frame_transition==2&&p->frame_transition_stage==2))){
@@ -176,7 +180,8 @@ int ssx3_wscript_process_frame_abort_continue(struct ssx3_wscript_process *p,str
  if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!p)return EINVAL;
  struct ssx3_runtime_cancel *c=&p->frame_cancel;
  ssx3_runtime_cancel_begin(c,p->mission_frame.error?p->mission_frame.error:p->frame_transition_error);
- if(c->cursor==0&&!p->mission_frame.active&&!p->frame_transition_error&&!p->frame_transition_stage&&!p->challenge_failure.stage&&!p->cancel_sound.stage&&!p->vm_continuation&&!p->challenge_failure_cancel.active){
+ if(c->cursor==0&&!p->mission_frame.active&&!p->frame_transition_error&&!p->frame_transition_stage&&!p->challenge_failure.stage&&!p->cancel_sound.stage&&!p->vm_continuation&&!p->challenge_failure_cancel.active&&!p->playback_request.stage&&
+    !(p->actor_services&&p->actor_services->process&&ssx3_native_gameplay_course_input_operation_active(p->actor_services->process->gameplay))){
   p->frame_transition=0;p->frame_transition_subject=-1;return ssx3_runtime_cancel_complete(c,out);
  }
  if(p->vm_depth||(p->current_object&&!p->mission_frame.active)||p->current_contact||p->current_impact)return ssx3_runtime_cancel_pending(c,out,EBUSY);
@@ -195,9 +200,12 @@ int ssx3_wscript_process_frame_abort_continue(struct ssx3_wscript_process *p,str
  if(c->cursor==5){if(process&&process->gameplay&&process->gameplay->course){struct ssx3_sound_cancel_outcome child={0};
    int e=ssx3_native_gameplay_return_from_challenge_abort_continue(process->gameplay,&child);ssx3_runtime_cancel_join(c,&child);
    if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);}c->cursor=6;}
+ if(c->cursor==6){if(process&&ssx3_native_gameplay_course_input_operation_active(process->gameplay)){
+   struct ssx3_sound_cancel_outcome child={0};int e=ssx3_native_gameplay_course_input_abort_continue(process->gameplay,&child);
+   ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);}c->cursor=7;}
  if(p->mission_frame.stage==3&&p->mission_frame.node&&!p->mission_frame.node->activation_error)p->mission_frame.node->activation_error=ECANCELED;
  if(p->frame_transition_player_owned){p->selected_player=p->frame_transition_saved_player;p->frame_transition_player_owned=0;}
- p->frame_transition_section=p->frame_transition_record=0;
+ p->frame_transition_section=p->frame_transition_record=0;memset(&p->playback_request,0,sizeof p->playback_request);
  p->current_trick=NULL;p->current_object=NULL;p->mission_current=NULL;p->mission_child_current=NULL;
  memset(&p->mission_frame,0,sizeof p->mission_frame);p->frame_transition_error=0;p->frame_transition_stage=0;p->frame_transition=0;p->frame_transition_subject=-1;
  return ssx3_runtime_cancel_complete(c,out);
@@ -217,7 +225,7 @@ int ssx3_wscript_bind_map(struct ssx3_wscript_process *p,struct ssx3_game_world_
 int ssx3_wscript_unbind_map(struct ssx3_wscript_process *p)
 {
  if(!p||!p->map_process||!p->map_process->script_borrowers)return EINVAL;
- if(p->frame_cancel.active||p->challenge_failure_cancel.active||p->actor_services||p->actor_borrowers||p->vm_depth||p->vm_continuation||p->mission_frame.active||p->frame_transition||p->frame_transition_error||p->frame_transition_stage||p->challenge_ui_error||p->challenge_ui_stage||p->challenge_ui_stack_pending||p->challenge_failure.stage||p->cancel_sound.stage||p->challenge_enter_stage||p->mission_standby||p->mission_active||p->mission_pending||p->mission_current||p->mission_child_current||p->current_object||p->current_impact||p->current_contact)return EBUSY;
+ if(p->frame_cancel.active||p->challenge_failure_cancel.active||p->actor_services||p->actor_borrowers||p->playback_request.stage||p->vm_depth||p->vm_continuation||p->mission_frame.active||p->frame_transition||p->frame_transition_error||p->frame_transition_stage||p->challenge_ui_error||p->challenge_ui_stage||p->challenge_ui_stack_pending||p->challenge_failure.stage||p->cancel_sound.stage||p->challenge_enter_stage||p->mission_standby||p->mission_active||p->mission_pending||p->mission_current||p->mission_child_current||p->current_object||p->current_impact||p->current_contact)return EBUSY;
  ssx3_wscript_program_catalog_close(&p->programs);
  --p->map_process->script_borrowers;p->map_process=NULL;p->native67_error=0;return 0;
 }
@@ -230,7 +238,7 @@ int ssx3_wscript_bind_actor_services(struct ssx3_wscript_process *p,const struct
  p->actor_services=s;return 0;
 }
 int ssx3_wscript_continuation_busy(const struct ssx3_wscript_process *p)
-{return p&&(p->frame_cancel.active||p->challenge_failure_cancel.active||p->vm_depth||p->vm_continuation||p->mission_frame.active||p->frame_transition||p->frame_transition_error||
+{return p&&(p->frame_cancel.active||p->challenge_failure_cancel.active||p->playback_request.stage||p->vm_depth||p->vm_continuation||p->mission_frame.active||p->frame_transition||p->frame_transition_error||
  p->frame_transition_stage||p->challenge_ui_error||p->challenge_ui_stage||p->challenge_ui_stack_pending||p->challenge_failure.stage||p->cancel_sound.stage||p->challenge_enter_stage||p->course_exit_stage||
  (p->course_reset_stage&&p->course_reset_stage!=6));}
 int ssx3_wscript_unbind_actor_services(struct ssx3_wscript_process *p)

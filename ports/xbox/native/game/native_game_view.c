@@ -372,3 +372,24 @@ int ssx3_game_view_stream_update(struct ssx3_game_view *o)
  }
  return 0;
 }
+
+int ssx3_game_view_retarget(struct ssx3_game_view *o,struct ssx3_player *player,int reset,unsigned *stage)
+{
+ if(!o||!o->constructed||!o->game||!o->game->players||!player||!stage||!o->controller||!o->controller->algorithms)return EINVAL;
+ struct ssx3_game_view_chase_controller *c=o->controller;
+ if(c->pending_algorithm||c->replay_busy||c->algorithms->retiring)return EBUSY;
+ if(!*stage){
+  struct ssx3_player *previous=o->chase.calculation.target.player;if(!previous)return ENODATA;
+  for(struct ssx3_game_view_algorithm_node *n=c->algorithms->first;n;n=n->next){
+   int e=ssx3_game_view_algorithm_retarget(n->algorithm,previous,player);if(e)return e;
+  }
+  int e=ssx3_game_view_target_replace(&o->chase.calculation.target,player);if(e)return e;*stage=1;
+ }
+ if(reset){
+  uint32_t tick=ssx3_player_manager_tick(o->game->players);
+  if(*stage==1){int e=ssx3_game_view_algorithms_reset(c->algorithms,tick);if(e)return e;*stage=2;}
+  if(*stage==2){int e=ssx3_game_view_chase_reset(&o->chase,ssx3_game_view_target_identity(&o->chase.calculation.target),tick);if(e)return e;*stage=3;}
+  if(*stage==3){int e=ssx3_game_splash_reset_for_view(c->splash_views,c->outer_view);if(e)return e;*stage=4;}
+ }
+ return 0;
+}

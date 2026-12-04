@@ -50,11 +50,10 @@ its separate original responsibility. Counts and live ownership remain validated
 
 ## Remaining dependency and qualification
 
-Full Mission entry remains incomplete: native CourseInput recording/playback
-execution and its real start/stop callers are missing. Loading and controller
-storage alone do not produce those inputs. Implement the original input stream,
-snapshot restoration, camera handoff, completion, cancellation and reuse before
-claiming complete Mission support. Existing execution guards remain visible.
+[CourseInput](Course%20input.md) now implements native stream execution, independent
+snapshot capture/restore, Mission replacement, camera transfer and retained
+Script/UI stop callers. Its source checkpoint does not qualify full Mission entry;
+the retail playback archive is empty and alternate trigger coverage remains open.
 
 These changes do not establish the cause or resolution of the saved career busy
 failure or gameplay invalid-argument failure. The next qualification must use real

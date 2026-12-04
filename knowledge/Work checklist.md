@@ -77,7 +77,7 @@ Other sessions are stopped; T3–T5/T7 acceptance remains open.
 - [ ] T7h5 — **Partial:** resume real Script phase-end Sound work without replaying prior frame work; retain its first failure and cancel the child before releasing loans. Source integrated and reviewed, unverified.
 - [ ] T7h6 — **Open:** implement the optional module input-gate producer and its complete ready/consume/lifetime contract. Non-null admission stays guarded.
 - [ ] T7h7 — **Partial:** empty selected rosters skip per-Player passes while still running Focus/Danger and publishing the real Manager tick. Production reset/frame services now use the actual GameModule roster context rather than requiring Human 0. Source matches original frame order, unverified.
-- [ ] T7h8 — **Open:** complete native CourseInput recording/playback execution and actual Mission start/stop callers, including original input streams, saved-state restore, cameras, completion, cancel and reuse. Storage/loading alone is insufficient.
+- [ ] T7h8 — **Partial:** [CourseInput](Course%20input.md) now has native packed-stream decoding/frame execution, independent snapshot restore, Mission replacement, camera loans and retained WScript/UI callers. Source reviewed and production title compiled/linked; runtime unverified. Alternate trigger recovery and complete production qualification remain open.
 - [ ] T7h9 — **Partial:** real Player reset is admitted under its exact executing Manager frame operation, including Script callbacks; foreign/reentrant reset remains refused. Source reviewed and compiled, runtime-unverified.
 - [ ] T7h4 — **Next:** qualify the complete frame batch and recorded `EINVAL` only after readiness review and explicit runtime resumption. No new gameplay evidence yet.
 

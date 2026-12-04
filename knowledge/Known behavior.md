@@ -348,3 +348,10 @@ update selection and Focus follow the original roster branches. [Rider loading](
 records the correction, ownership and missing production playback dependency.
 Script callbacks can reset their actual Player under the exact owning Manager
 frame operation; unrelated Source callbacks cannot use that permission.
+
+CourseInput now follows the original completed-missing-file decline and consumes
+playback/recording frames before deciding whether simulation is blocked. Native
+previously required a payload for readiness and blocked all frames in those modes.
+[Course input](Course%20input.md) owns the contracts, lifecycle repairs and remaining
+producer/qualification limits. These source changes do not resolve the recorded
+normal gameplay error by themselves.

@@ -122,7 +122,7 @@ int ssx3_player_manager_retire_mission_continue(struct ssx3_player_manager *m,st
  int state_two_rebuild=frame==2&&m->gameplay->state_two.active&&m->gameplay->state_two.stage==100&&
   m->phase_rebuild_stage==1&&m->gameplay->state_service.current_present&&m->gameplay->state_service.current==1&&
   m->gameplay->state_service.pending==2;
- if((frame&&!state_two_rebuild)||m->populated_init.stage||m->mission_construct.stage||m->phase_construct.kind||m->phase_retire_kind||m->transition_reset_stage||m->course_reset_stage)return EBUSY;
+ if((frame&&!state_two_rebuild&&!ssx3_native_gameplay_course_input_owns_operation(m->gameplay))||m->populated_init.stage||m->mission_construct.stage||m->phase_construct.kind||m->phase_retire_kind||m->transition_reset_stage||m->course_reset_stage)return EBUSY;
  struct ssx3_player *p=ssx3_player_mission_player(m->mission_riders[0]);if(!p)return ENODATA;
  int32_t n=p->selection_index;
  if(n<0||n>=6||m->player_count!=n+1||m->players[n]!=p)return EBUSY;

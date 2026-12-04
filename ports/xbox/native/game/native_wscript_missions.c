@@ -4,6 +4,7 @@
 #include "native_wscript_vm.h"
 #include "native_game_process_context.h"
 #include "native_gameplay_owner.h"
+#include "native_gameplay_course_input.h"
 #include "native_first_state_owner.h"
 #include "native_game_services.h"
 #include "native_character_process.h"
@@ -273,6 +274,20 @@ int ssx3_wscript_challenge_resume_frame(struct ssx3_wscript_process *p)
  struct ssx3_native_game_process_context *process=p->actor_services->process;
  if(!process->frontend||!process->frontend->audio||!process->frontend->audio->owner)return ENODATA;
  struct ssx3_native_sound_context *sound=process->frontend->audio->owner;int result=0,e=0;
+ if(p->frame_transition==5||p->frame_transition==6){
+  struct ssx3_native_gameplay_state *g=process->gameplay;if(!g)return ENODATA;
+  if(!p->frame_transition_stage){
+   if(p->frame_transition==5){int ready=0;e=ssx3_native_gameplay_course_input_start_mode(g,1,&ready);if(e)return e;if(!ready)return EBUSY;}
+   p->frame_transition_stage=1;
+  }
+  if(p->frame_transition_stage==1){int32_t previous=p->selected_player;p->selected_player=p->frame_transition==5?1:0;
+   e=ssx3_wscript_challenge_request(p,p->frame_transition==5?1:18,p->frame_transition_subject,&result);p->selected_player=previous;
+   if(e)return e;p->frame_transition_stage=2;
+  }
+  if(p->frame_transition_stage==2){e=challenge_exit_cursor(p,&p->frame_transition_section,&p->frame_transition_record);if(e)return e;
+   p->frame_transition_stage=0;p->frame_transition_section=p->frame_transition_record=0;}
+  return 0;
+ }
  if(p->frame_transition==2){
   if(!p->frame_transition_stage){
    p->frame_transition_saved_player=p->selected_player;p->frame_transition_player_owned=1;p->selected_player=0;p->frame_transition_stage=1;
@@ -468,3 +483,28 @@ void ssx3_wscript_mission_destroy(struct ssx3_wscript_mission_node **out)
  for(unsigned i=0;i<4;i++)ssx3_wscript_mission_program_release(&n->definition.challenge_handlers[i]);
  for(size_t i=0;i<n->definition.child_count;i++)for(unsigned j=0;j<13;j++)ssx3_wscript_mission_program_release(&n->definition.children[i].handlers[j]);
  free(n->definition.children);ssx3_world_section_map_release(&n->runtime_values);free(n);}
+
+int ssx3_wscript_challenge_playback_request(struct ssx3_wscript_process *p,int preview,int *completed,int *accepted)
+{
+ if(!p||!completed||!accepted||(preview!=0&&preview!=1)||!p->actor_services||!p->actor_services->process)return EINVAL;
+ *completed=*accepted=0;struct ssx3_native_gameplay_state *g=p->actor_services->process->gameplay;
+ if(!g||!g->players||!g->replay||p->vm_depth||p->mission_frame.active)return EBUSY;
+ if(p->playback_request.error)return p->playback_request.error;
+ if(p->playback_request.stage&&p->playback_request.preview!=(unsigned)preview)return EBUSY;
+ if(!p->playback_request.stage){p->playback_request.identifier=p->mission_selector;p->playback_request.preview=(unsigned)preview;p->playback_request.stage=1;}
+ int e=0;
+ if(p->playback_request.stage==1){e=ssx3_native_gameplay_course_input_stop_mode(g);
+  if(e){if(e==EBUSY&&ssx3_native_gameplay_course_input_operation_pending(g))return 0;goto failed;}p->playback_request.stage=2;}
+ if(p->playback_request.stage==2){
+  e=preview?ssx3_native_replay_reset_recording(g->replay,g->players->human_count):ssx3_native_gameplay_course_input_stop_recording(g);
+  if(e)goto failed;p->playback_request.stage=3;
+ }
+ if(p->playback_request.stage==3){
+  if(preview){int ready=0,loaded=0;e=ssx3_native_gameplay_course_input_prepare_playback(g,p->playback_request.identifier,&ready,&loaded);
+   if(e)goto failed;if(!ready)return 0;if(!loaded){memset(&p->playback_request,0,sizeof p->playback_request);*completed=1;return 0;}}
+  p->frame_transition=preview?5:6;p->frame_transition_subject=p->playback_request.identifier;
+  memset(&p->playback_request,0,sizeof p->playback_request);*completed=*accepted=1;return 0;
+ }
+ e=EINVAL;
+failed:p->playback_request.error=e;return e;
+}
