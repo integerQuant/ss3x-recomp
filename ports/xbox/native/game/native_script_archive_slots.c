@@ -14,7 +14,9 @@ int ssx3_native_script_archive_slots_close(struct ssx3_native_script_archive_slo
 {
  if(!owner||!owner->channel||!error)return 0;*error=0;
  for(unsigned i=0;i<10;i++)if(owner->slots[i].retiring||owner->slots[i].joining||owner->slots[i].publishing||owner->slots[i].operation||owner->slots[i].archive||owner->slots[i].publication||owner->slots[i].unindexed||owner->slots[i].borrowed_backing){*error=EBUSY;return 0;}
- if(!ssx3_script_archive_record_pool_clear_roots(&owner->records,error))return 0;
+ int cleared=ssx3_script_archive_record_pool_clear_roots(&owner->records,error);
+ if(owner->records.retire_error&&!owner->retire_error)owner->retire_error=owner->records.retire_error;
+ if(!cleared)return 0;
  if(!ssx3_script_archive_record_pool_close(&owner->records,error))return 0;
  owner->channel=NULL;return 1;
 }
@@ -127,37 +129,59 @@ int ssx3_native_script_archive_finish(struct ssx3_native_script_archive_slots *o
  if(!ssx3_native_script_archive_join(owner,slot,result,error))return 0;
  return ssx3_native_script_archive_publish(owner,slot,animations,sounds,scripts,source_key,error);
 }
-static int close_slot(struct ssx3_native_script_archive_slots *owner,struct ssx3_native_script_archive_slot *slot,struct ssx3_native_file_result *result,int *error)
+static int close_slot(struct ssx3_native_script_archive_slots *owner,struct ssx3_native_script_archive_slot *slot,
+ struct ssx3_native_file_result *result,struct ssx3_script_close_outcome *out)
 {
- if(slot->operation){
-  int stop_error=0;if(!ssx3_native_async_file_stop(slot->operation,&stop_error)){*error=stop_error;return 0;}
-  size_t transferred=0;struct ssx3_native_file_result join_result={0};
-  int joined=ssx3_native_async_file_join(slot->operation,&transferred,&join_result);
-  struct ssx3_native_file_result close_result={0};
-  int closed=ssx3_native_async_file_close(&slot->operation,&close_result);
-  if(slot->operation){*result=close_result;*error=close_result.native_error?close_result.native_error:EBUSY;return 0;}
-  --owner->pending;
-  if(!joined||!closed){*result=join_result;
-   if(join_result.native_error)*error=join_result.native_error;
-   else if(join_result.status!=SSX3_NATIVE_FILE_CANCELLED&&join_result.status!=SSX3_NATIVE_FILE_OK)*error=EIO;
+ if(slot->operation){struct ssx3_native_async_file_retirement child={0};int error=0;
+  if(slot->close_stage==0){int32_t game_result=0;
+   error=ssx3_native_async_file_stop_continue(slot->operation,&game_result,&child);
+   if(child.operation_error&&!slot->operation_error)slot->operation_error=child.operation_error;
+   if(child.cleanup_error&&!slot->close_error)slot->close_error=child.cleanup_error;
+   if(!child.completed)return error?error:EBUSY;slot->close_stage=1;
+  }
+  if(slot->close_stage==1){size_t transferred=0;
+   error=ssx3_native_async_file_retire_continue(slot->operation,&transferred,result,&child);
+   if(child.operation_error&&!slot->operation_error)slot->operation_error=child.operation_error;
+   if(child.cleanup_error&&!slot->close_error)slot->close_error=child.cleanup_error;
+   if(!child.completed)return error?error:EBUSY;slot->close_stage=2;
+  }
+  if(slot->close_stage==2){error=ssx3_native_async_file_close_continue(&slot->operation,result,&child);
+   if(child.operation_error&&!slot->operation_error)slot->operation_error=child.operation_error;
+   if(child.cleanup_error&&!slot->close_error)slot->close_error=child.cleanup_error;
+   if(!child.completed)return error?error:EBUSY;--owner->pending;slot->close_stage=3;
   }
  }
- if(slot->publication){int close_error=0;
-  if(!ssx3_script_archive_publication_close(&slot->publication,&close_error)){if(!*error)*error=close_error;return 0;}
+ if(slot->publication){int done=0,error=ssx3_script_archive_publication_close_continue(&slot->publication,&done);
+  int first=ssx3_script_archive_publication_close_error(slot->publication);
+  if(first&&!slot->close_error)slot->close_error=first;
+  if(slot->close_error&&!owner->retire_error)owner->retire_error=slot->close_error;
+  if(!done)return error?error:EBUSY;
+  if(error&&!slot->close_error)slot->close_error=error;
  }
+ if(slot->close_error&&!owner->retire_error)owner->retire_error=slot->close_error;
+ out->cleanup_error=slot->close_error;out->operation_error=slot->operation_error;
  ssx3_native_owned_archive_release(&slot->archive);ssx3_scene_backing_release(&slot->borrowed_backing);free(slot->unindexed);
- memset(slot,0,sizeof *slot);slot->number=-1;return *error==0;
+ memset(slot,0,sizeof *slot);slot->number=-1;out->completed=1;return out->cleanup_error;
 }
-int ssx3_native_script_archive_close(struct ssx3_native_script_archive_slots *owner,struct ssx3_native_script_archive_slot *slot,struct ssx3_native_file_result *result,int *error)
+int ssx3_native_script_archive_close_continue(struct ssx3_native_script_archive_slots *owner,struct ssx3_native_script_archive_slot *slot,
+ struct ssx3_native_file_result *result,struct ssx3_script_close_outcome *out)
 {
- if(!owner||!slot||!result||!error)return 0;*error=0;*result=(struct ssx3_native_file_result){0};
+ if(!out)return EINVAL;*out=(struct ssx3_script_close_outcome){0};
+ if(!owner||!slot||!result)return EINVAL;*result=(struct ssx3_native_file_result){0};
  int found=0;for(unsigned i=0;i<10;i++)if(slot==&owner->slots[i]){found=1;break;}
- if(!found){*error=EINVAL;return 0;}
- if(slot->closing){*error=EBUSY;return 0;}
- if(slot->joining||slot->publishing){slot->retiring=1;*error=EBUSY;return 0;}
- /* The wait services callbacks. Preserve admission across failures while
-  * excluding a recursive close of this very same file or publication. */
+ if(!found)return EINVAL;
+ out->cleanup_error=slot->close_error;out->operation_error=slot->operation_error;
+ if(slot->closing)return EBUSY;
+ if(slot->joining||slot->publishing){slot->retiring=1;return EBUSY;}
  slot->retiring=1;slot->closing=1;
- int ok=close_slot(owner,slot,result,error);
- slot->closing=0;return ok;
+ int error=close_slot(owner,slot,result,out);slot->closing=0;
+ if(!out->completed){out->cleanup_error=slot->close_error;out->operation_error=slot->operation_error;}
+ if(out->cleanup_error&&!owner->retire_error)owner->retire_error=out->cleanup_error;
+ return error;
+}
+int ssx3_native_script_archive_close(struct ssx3_native_script_archive_slots *owner,struct ssx3_native_script_archive_slot *slot,
+ struct ssx3_native_file_result *result,int *error)
+{
+ if(!error)return 0;struct ssx3_script_close_outcome out={0};int current=ssx3_native_script_archive_close_continue(owner,slot,result,&out);
+ *error=out.operation_error?out.operation_error:current;return out.completed&&!*error;
 }

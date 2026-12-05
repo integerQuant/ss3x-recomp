@@ -1,6 +1,8 @@
 #ifndef SSX3_NATIVE_AUTOLOAD_CONTEXT_H
 #define SSX3_NATIVE_AUTOLOAD_CONTEXT_H
 #include <stdint.h>
+struct ssx3_native_save_retirement;
+struct ssx3_native_save_result;
 struct ssx3_autoload_context;
 struct ssx3_save_context_base;
 struct ssx3_native_first_state;
@@ -86,4 +88,11 @@ unsigned ssx3_autoload_context_take_495(struct ssx3_save_context_base *);
 unsigned ssx3_autoload_context_take_498(struct ssx3_save_context_base *);
 unsigned ssx3_autoload_context_take_499(struct ssx3_save_context_base *);
 int ssx3_autoload_context_ready(struct ssx3_autoload_context *,int *ready,int *native_error);
+int ssx3_autoload_context_replay_capture_retire(struct ssx3_save_context_base *,int *,int *);
+int ssx3_autoload_context_replay_capture_pending(const struct ssx3_save_context_base *);
+int ssx3_autoload_context_cancel_io_continue(struct ssx3_save_context_base *,int *,struct ssx3_native_save_retirement *);
+int ssx3_autoload_context_abandon_io_continue(struct ssx3_save_context_base *,struct ssx3_native_save_result *,struct ssx3_native_save_retirement *);
+int ssx3_autoload_context_close_screens_continue(struct ssx3_save_context_base *,struct ssx3_native_save_retirement *);
+int ssx3_autoload_process_close_continue(struct ssx3_native_first_state_process *,struct ssx3_native_save_retirement *);
+int ssx3_autoload_context_replay_capture_retire_continue(struct ssx3_save_context_base *,struct ssx3_native_save_retirement *);
 #endif

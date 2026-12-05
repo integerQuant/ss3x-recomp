@@ -1,5 +1,6 @@
 #ifndef SSX3_NATIVE_GRID_EFFECT_GROUPS_H
 #define SSX3_NATIVE_GRID_EFFECT_GROUPS_H
+#include "native_sound_cancel_outcome.h"
 #include <stdint.h>
 #include <stddef.h>
 struct ssx3_native_game_process_context;
@@ -10,7 +11,7 @@ struct ssx3_grid_effect_groups {
  struct ssx3_grid_effect_group *slots[4];
  struct ssx3_grid_world *world;struct ssx3_render_world *render;
  struct ssx3_grid_dynamic_object_pool **objects;
- int failure;unsigned constructed;
+ int failure;unsigned constructed,snapshot_stage;
 };
 /* Exactly the 0xD8 descriptor bytes copied by 1D5220, in Source word order. */
 struct ssx3_grid_effect_descriptor {uint32_t words[54];};
@@ -25,7 +26,11 @@ int ssx3_grid_effect_groups_restart(struct ssx3_grid_effect_groups *);
 int ssx3_grid_effect_groups_close(struct ssx3_grid_effect_groups *);
 struct ssx3_replay_frame;
 int ssx3_grid_effect_groups_snapshot_write(struct ssx3_grid_effect_groups *,struct ssx3_replay_frame *);
+int ssx3_grid_effect_groups_snapshot_active(const struct ssx3_grid_effect_groups *);
+int ssx3_grid_effect_groups_snapshot_prepare(struct ssx3_grid_effect_groups *,struct ssx3_replay_frame *);
+int ssx3_grid_effect_groups_snapshot_finish(struct ssx3_grid_effect_groups *);
 int ssx3_grid_effect_groups_snapshot_restore(struct ssx3_grid_effect_groups *,struct ssx3_replay_frame *);
 int ssx3_grid_effect_groups_snapshot_abort(struct ssx3_grid_effect_groups *);
 int ssx3_grid_effect_groups_snapshot_inventory(const struct ssx3_grid_effect_groups *,size_t *,size_t *);
+int ssx3_grid_effect_groups_snapshot_abort_continue(struct ssx3_grid_effect_groups *,struct ssx3_sound_cancel_outcome *);
 #endif

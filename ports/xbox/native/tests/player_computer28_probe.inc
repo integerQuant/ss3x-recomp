@@ -314,8 +314,6 @@ static int computer28_follow_branches(struct player_speech_fixture *f)
  if(relationship_open){int x=computer28_relationship_restore(f);if(!e)e=x;}
  return e;
 }
-/* Locate a real placement with no authored kind16 in the actual 300-unit
- * query. The undefined Source output must retain a failure, not a fake byte. */
 static int computer28_missing_jump(struct player_speech_fixture *f)
 {
  struct ssx3_player_manager *m=f->game.players;struct ssx3_player *p=m->computers[0];
@@ -432,19 +430,18 @@ static int player_computer28_probe(struct player_speech_fixture *f)
  fprintf(stderr,"COMPUTER28_FA8_PASS real_Physics_mode0_entry ten_selected_roster_frames native_stage=%u target=%d submode=%d\n",m->owned_computers[0]->value_f96,m->owned_computers[0]->value_ed0,m->computers[0]->physics.submode);
  f->stage="computer28 selected avoid and chase";
  e=computer28_follow_branches(f);if(e)goto cleanup;
- f->stage="computer28 authentic missing kind16 failure and retirement";
+ f->stage="computer28 authentic missing kind16 landing and retirement";
  e=computer28_missing_jump(f);if(e)goto cleanup;
  tick=m->tick;done=0;e=manager28_pump_frame(f,&done);
- C28_REQUIRE(e==ENOTSUP&&!done&&m->tick==tick&&m->frame.active&&m->state3_input.error==ENOTSUP&&
-  m->computers[0]->physics.input_failure==ENOTSUP&&ssx3_player_manager_retire_computers_for_phase(m,0)==EBUSY);
- e=ssx3_player_manager_frame_abort(m);C28_REQUIRE(e==ENOTSUP&&!m->frame.active&&m->tick==tick);
+ C28_REQUIRE(!e&&done&&!m->frame.active&&m->tick==tick+1u&&!m->state3_input.error&&
+  !m->computers[0]->physics.input_failure&&!m->owned_computers[0]->flags_e88_e8e[4]);
  e=ssx3_player_manager_retire_computers_for_phase(m,0);
- C28_REQUIRE((!e||e==ENOTSUP)&&!m->computer_count&&m->player_count==2);e=0;
+ C28_REQUIRE(!e&&!m->computer_count&&m->player_count==2);
  f->stage="computer28 fresh four-owner factory reset reuse";
  e=computer28_load_four(f);if(e)goto cleanup;e=computer28_course_reset(f);if(e)goto cleanup;
  m->state_flag_15=1;tick=m->tick;done=0;e=manager28_pump_frame(f,&done);
  C28_REQUIRE(!e&&done&&m->tick==tick+1u);
- fprintf(stderr,"COMPUTER28_RACE_REUSE_PASS real_missing_kind16_retained_abort real_four_retirement factory_load_reset_and_frame\n");
+ fprintf(stderr,"COMPUTER28_RACE_REUSE_PASS real_missing_kind16_landing real_four_retirement factory_load_reset_and_frame\n");
  e=player_race_finish28_probe(f);if(e)goto cleanup;
  e=player_rival28_computer_probe(f,&rival_retired_human);if(e)goto cleanup;
  cleanup:

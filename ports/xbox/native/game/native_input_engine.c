@@ -25,9 +25,9 @@ static void capture(struct ssx3_native_engine_tick *base)
  if(replay&&!okay){
   int error=owner->input_failure.native_error;
   if(!error)error=EIO;base->native_error=error;
-  fprintf(stderr,"native input sample stopped: tick=%u host=%u map=%u rumble=%u absent=%u error=%d count=%u\n",
+  fprintf(stderr,"native input sample stopped: tick=%u host=%u map=%u rumble=%u absent=%u cleanup=%u error=%d count=%u\n",
    base->count,(unsigned)owner->input_failure.host,(unsigned)owner->input_failure.map,
-   (unsigned)owner->input_failure.rumble,(unsigned)owner->input_failure.absent_reason,error,owner->input_failure.sample_count);
+   (unsigned)owner->input_failure.rumble,(unsigned)owner->input_failure.absent_reason,(unsigned)owner->input_failure.cleanup,error,owner->input_failure.sample_count);
  }
  int unlock_error=pthread_mutex_unlock(owner->replay_lock);if(unlock_error&&!base->native_error)base->native_error=unlock_error;
 }

@@ -48,12 +48,21 @@ const struct ssx3_speech_archive_entry *ssx3_speech_archive_find(const struct ss
  for(size_t i=0;i<owner->count;i++)if(same_name(owner->entries[i].name,name))return &owner->entries[i];
  return NULL;
 }
+int ssx3_speech_archive_close_continue(struct ssx3_speech_archive *owner,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!owner)return EINVAL;
+ if(!owner->channel){out->completed=1;return 0;}
+ if(owner->file.read_result.native_error&&!owner->close_out.operation_error)owner->close_out.operation_error=owner->file.read_result.native_error;
+ if(owner->file.cleanup_error&&!owner->close_out.cleanup_error)owner->close_out.cleanup_error=owner->file.cleanup_error;
+ *out=owner->close_out;if(owner->event_uses||owner->bank_uses)return EBUSY;
+ int done=ssx3_ui_file_close(&owner->file,owner->channel,owner->priority);
+ if(owner->file.cleanup_error&&!owner->close_out.cleanup_error)owner->close_out.cleanup_error=owner->file.cleanup_error;
+ if(!done){*out=owner->close_out;return owner->file.result.native_error?owner->file.result.native_error:EIO;}
+ *out=owner->close_out;out->completed=1;
+ for(size_t i=0;i<owner->count;i++)free(owner->entries[i].name);
+ free(owner->entries);memset(owner,0,sizeof *owner);return out->cleanup_error;
+}
 int ssx3_speech_archive_close(struct ssx3_speech_archive *owner)
 {
- if(!owner||!owner->channel)return EINVAL;
- if(owner->event_uses||owner->bank_uses)return EBUSY;
- if(!ssx3_ui_file_close(&owner->file,owner->channel,owner->priority))
-  return owner->file.result.native_error?owner->file.result.native_error:EIO;
- for(size_t i=0;i<owner->count;i++)free(owner->entries[i].name);
- free(owner->entries);memset(owner,0,sizeof *owner);return 0;
+ if(!owner||!owner->channel)return EINVAL;struct ssx3_sound_cancel_outcome out={0};return ssx3_speech_archive_close_continue(owner,&out);
 }

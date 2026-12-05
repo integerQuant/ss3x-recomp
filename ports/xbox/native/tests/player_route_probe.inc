@@ -102,6 +102,7 @@ static int player_bam40_probe(struct ssx3_gameplay_world *game,
  memcpy(box.minimum,p->motion.pose_460,sizeof box.minimum);
  memcpy(box.maximum,p->motion.pose_470,sizeof box.maximum);
  error=ssx3_player_nearby_refresh(&p->nearby,&box);if(error)goto done;
+ error=ssx3_player_nearby_begin(&p->nearby,services->module?services->module->dynamic_objects:NULL,&box,&(int){0});if(error)goto done;
  int captured=0;for(int32_t i=0;i<p->nearby.other_count;i++)
   if(p->nearby.other[i]==&path->nodes[0].spatial)captured=1;
  if(!captured||path->lifetime.references<2){error=EIO;goto done;}
@@ -137,6 +138,7 @@ static int player_bam40_probe(struct ssx3_gameplay_world *game,
    delta[3]=0;error=ssx3_player_motion_displace(&p->motion,delta);if(error)goto done;memcpy(applied,delta,sizeof applied);translated=1;
    memcpy(box.minimum,p->motion.pose_460,sizeof box.minimum);memcpy(box.maximum,p->motion.pose_470,sizeof box.maximum);
    error=ssx3_player_nearby_refresh(&p->nearby,&box);if(error)goto done;
+   error=ssx3_player_nearby_begin(&p->nearby,services->module?services->module->dynamic_objects:NULL,&box,&(int){0});if(error)goto done;
   }
   int reacted=0;
   if(mode==2||mode==3){
@@ -178,6 +180,7 @@ static int player_bam40_probe(struct ssx3_gameplay_world *game,
     for(unsigned i=0;i<4;i++)applied[i]+=away[i];
     memcpy(box.minimum,p->motion.pose_460,sizeof box.minimum);memcpy(box.maximum,p->motion.pose_470,sizeof box.maximum);
     error=ssx3_player_nearby_refresh(&p->nearby,&box);if(error)goto done;
+    error=ssx3_player_nearby_begin(&p->nearby,services->module?services->module->dynamic_objects:NULL,&box,&(int){0});if(error)goto done;
     const struct ssx3_replay_input_record release={0x007f8000u,0};
     if(score_scope){
     const struct ssx3_replay_input_record row0_hold={0,0};
@@ -297,6 +300,7 @@ static int player_bam40_probe(struct ssx3_gameplay_world *game,
   error=ssx3_player_motion_displace(&p->motion,delta);if(error)goto done;memcpy(applied,delta,sizeof applied);translated=1;
   memcpy(box.minimum,p->motion.pose_460,sizeof box.minimum);memcpy(box.maximum,p->motion.pose_470,sizeof box.maximum);
   error=ssx3_player_nearby_refresh(&p->nearby,&box);if(error)goto done;
+  error=ssx3_player_nearby_begin(&p->nearby,services->module?services->module->dynamic_objects:NULL,&box,&(int){0});if(error)goto done;
   const struct ssx3_replay_input_record held={0x2000u,0};
   error=ssx3_player_ground_frame(p,services,&held);if(error)goto done;
   struct ssx3_menu_animation_owner *a=p->load_prefix.animation.animation;
@@ -366,6 +370,7 @@ static int player_bam40_probe(struct ssx3_gameplay_world *game,
  error=ssx3_player_frame_pose(p,services);if(error)goto done;
  memcpy(box.minimum,p->motion.pose_460,sizeof box.minimum);memcpy(box.maximum,p->motion.pose_470,sizeof box.maximum);
  error=ssx3_player_nearby_refresh(&p->nearby,&box);if(error)goto done;
+ error=ssx3_player_nearby_begin(&p->nearby,services->module?services->module->dynamic_objects:NULL,&box,&(int){0});if(error)goto done;
  const struct ssx3_replay_input_record jump_held={(31u<<15)|(31u<<21)|0x2000u,0};
  unsigned jump_frames=0;int sampled7=0;
  while(p->physics.submode==2&&jump_frames++<180){
@@ -391,6 +396,7 @@ static int player_bam40_probe(struct ssx3_gameplay_world *game,
  error=ssx3_player_frame_pose(p,services);if(error)goto done;
  memcpy(box.minimum,p->motion.pose_460,sizeof box.minimum);memcpy(box.maximum,p->motion.pose_470,sizeof box.maximum);
  error=ssx3_player_nearby_refresh(&p->nearby,&box);if(error)goto done;
+ error=ssx3_player_nearby_begin(&p->nearby,services->module?services->module->dynamic_objects:NULL,&box,&(int){0});if(error)goto done;
  }
  stage="air-rotation-entry";
  /* Exercise 3D650 through the real rotation entry, authored clips and
@@ -689,6 +695,7 @@ static int player_bam40_probe(struct ssx3_gameplay_world *game,
  error=ssx3_player_frame_pose(p,services);if(error)goto done;
  memcpy(box.minimum,p->motion.pose_460,sizeof box.minimum);memcpy(box.maximum,p->motion.pose_470,sizeof box.maximum);
  error=ssx3_player_nearby_refresh(&p->nearby,&box);if(error)goto done;
+ error=ssx3_player_nearby_begin(&p->nearby,services->module?services->module->dynamic_objects:NULL,&box,&(int){0});if(error)goto done;
  /* Qualify a real fast object impact and the authored 40830 wrap before
   * the separate publication-loan retirement case below. The direction comes
   * from 28FE0's actual loaded BAM40 contact; the component speed is explicit. */
@@ -740,6 +747,7 @@ static int player_bam40_probe(struct ssx3_gameplay_world *game,
  memcpy(box.minimum,p->motion.pose_460,sizeof box.minimum);memcpy(box.maximum,p->motion.pose_470,sizeof box.maximum);
  stage="bailout-path-ground-nearby";
  error=ssx3_player_nearby_refresh(&p->nearby,&box);if(error)goto done;
+ error=ssx3_player_nearby_begin(&p->nearby,services->module?services->module->dynamic_objects:NULL,&box,&(int){0});if(error)goto done;
  struct ssx3_player_ground_contact hips_contact;int hips_hit=0;
  stage="bailout-path-ground-query";
  error=ssx3_player_nearby_nearest_ground(&p->nearby,services->render_world,
@@ -768,6 +776,7 @@ static int player_bam40_probe(struct ssx3_gameplay_world *game,
  error=ssx3_player_frame_pose(p,services);if(error)goto done;
  memcpy(box.minimum,p->motion.pose_460,sizeof box.minimum);memcpy(box.maximum,p->motion.pose_470,sizeof box.maximum);
  error=ssx3_player_nearby_refresh(&p->nearby,&box);if(error)goto done;
+ error=ssx3_player_nearby_begin(&p->nearby,services->module?services->module->dynamic_objects:NULL,&box,&(int){0});if(error)goto done;
  for(unsigned i=0;i<3;i++)p->velocity[i]=-projected[i]/norm*5000.0f;p->velocity[3]=0.0f;
  error=ssx3_player_collision_frame(p,scene,services,NULL);if(error)goto done;
  if(!p->physics.bailout.flag_54||memcmp(p->physics.bailout.impact_velocity_60,p->velocity,sizeof p->velocity)){
@@ -849,6 +858,7 @@ static int player_bam40_probe(struct ssx3_gameplay_world *game,
  error=ssx3_player_frame_pose(p,services);if(error)goto done;
  memcpy(box.minimum,p->motion.pose_460,sizeof box.minimum);memcpy(box.maximum,p->motion.pose_470,sizeof box.maximum);
  error=ssx3_player_nearby_refresh(&p->nearby,&box);if(error)goto done;
+ error=ssx3_player_nearby_begin(&p->nearby,services->module?services->module->dynamic_objects:NULL,&box,&(int){0});if(error)goto done;
  stage="mode1-object-response";
  /* Repeat the actual BAM40 impact through the live mode 1 owner. This uses
   * the same authored normal and explicit component speed as the accepted
@@ -893,6 +903,7 @@ static int player_bam40_probe(struct ssx3_gameplay_world *game,
  memcpy(box.minimum,p->motion.pose_460,sizeof box.minimum);memcpy(box.maximum,p->motion.pose_470,sizeof box.maximum);
  stage="mode1-landing-nearby";
  error=ssx3_player_nearby_refresh(&p->nearby,&box);if(error)goto done;
+ error=ssx3_player_nearby_begin(&p->nearby,services->module?services->module->dynamic_objects:NULL,&box,&(int){0});if(error)goto done;
  struct ssx3_player_world_query land_query;struct ssx3_world_contact land_contact;
  float land_distance;int land_found=0;
  stage="mode1-landing-query";
@@ -920,6 +931,7 @@ static int player_bam40_probe(struct ssx3_gameplay_world *game,
  error=ssx3_player_frame_pose(p,services);if(error)goto done;
  memcpy(box.minimum,p->motion.pose_460,sizeof box.minimum);memcpy(box.maximum,p->motion.pose_470,sizeof box.maximum);
  error=ssx3_player_nearby_refresh(&p->nearby,&box);if(error)goto done;
+ error=ssx3_player_nearby_begin(&p->nearby,services->module?services->module->dynamic_objects:NULL,&box,&(int){0});if(error)goto done;
  error=ssx3_player_nearby_collect_impacts(&p->nearby,p->motion.rider,services->world,
   services->module->process->player.impact_zero_direction,&land_query);
  if(!error)error=ssx3_player_nearby_select_impact(p,&land_query,&land_contact,&land_distance,&land_found);
@@ -958,6 +970,7 @@ static int player_bam40_probe(struct ssx3_gameplay_world *game,
  error=ssx3_player_frame_pose(p,services);if(error)goto done;
  memcpy(box.minimum,p->motion.pose_460,sizeof box.minimum);memcpy(box.maximum,p->motion.pose_470,sizeof box.maximum);
  error=ssx3_player_nearby_refresh(&p->nearby,&box);if(error)goto done;
+ error=ssx3_player_nearby_begin(&p->nearby,services->module?services->module->dynamic_objects:NULL,&box,&(int){0});if(error)goto done;
  stage="static-object-response";
  float before_velocity[4];memcpy(before_velocity,p->velocity,sizeof before_velocity);
  error=ssx3_player_collision_frame(p,scene,services,NULL);if(error)goto done;
@@ -1022,7 +1035,7 @@ static int player_bam40_probe(struct ssx3_gameplay_world *game,
  if(p->nearby.scene){struct ssx3_scene_spatial_box old_box;
   memcpy(old_box.minimum,p->motion.pose_460,sizeof old_box.minimum);
   memcpy(old_box.maximum,p->motion.pose_470,sizeof old_box.maximum);
-  int e=ssx3_player_nearby_refresh(&p->nearby,&old_box);if(!error)error=e;
+  int e=ssx3_player_nearby_refresh(&p->nearby,&old_box);if(!e)e=ssx3_player_nearby_complete(&p->nearby,services->module?services->module->dynamic_objects:NULL);if(!error)error=e;
  }
  if(!error){if(score_scope)puts("PLAYER_SCORE_COMPONENT_PASS actual_HUD_Player_Rider_Physics_World_scoring_and_retirement");
   else puts("PLAYER_BAM40_PROBE_PASS actual_Player_Rider_Physics_World_nearby_route_material_2B240_mode0_1_scoring_landing_mode4_submode7_exit_reuse");}

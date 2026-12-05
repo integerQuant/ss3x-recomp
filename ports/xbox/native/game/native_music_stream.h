@@ -52,6 +52,7 @@ int ssx3_native_music_stream_pull(struct ssx3_native_music_stream *,unsigned,flo
 /* 1940F0/194370: drain actual sample work and callbacks while preserving
  * the stream and its file/ring owner for the next playback. */
 int ssx3_native_music_stream_stop_playback(struct ssx3_native_music_stream *);
+int ssx3_native_music_stream_stop_playback_continue(struct ssx3_native_music_stream *,struct ssx3_native_strm_retirement *);
 /* 18FD80 after its real voice has stopped; keeps this stream reusable. */
 int ssx3_native_music_stream_reset(struct ssx3_native_music_stream *);
 int ssx3_native_music_stream_reset_owned(struct ssx3_native_music_stream *,bool *complete);
@@ -59,6 +60,9 @@ int ssx3_native_music_stream_reset_join_io(struct ssx3_native_music_stream *,boo
 int ssx3_native_music_stream_playback_drained(const struct ssx3_native_music_stream *);
 bool ssx3_native_music_stream_has_next_header(const struct ssx3_native_music_stream *);
 int ssx3_native_music_stream_apply_next_header(struct ssx3_native_music_stream *);
+int ssx3_native_music_stream_close_continue(struct ssx3_native_music_stream **,struct ssx3_native_file_result *,struct ssx3_native_strm_retirement *,bool join_io);
+int ssx3_native_music_stream_reset_continue(struct ssx3_native_music_stream *,struct ssx3_native_strm_retirement *,bool join_io);
 int ssx3_native_music_stream_close(struct ssx3_native_music_stream **,struct ssx3_native_file_result *);
 int ssx3_native_music_stream_close_join_io(struct ssx3_native_music_stream **,struct ssx3_native_file_result *);
+int ssx3_native_music_stream_reset_handoff_error(struct ssx3_native_music_stream *,struct ssx3_native_strm_retirement *);
 #endif

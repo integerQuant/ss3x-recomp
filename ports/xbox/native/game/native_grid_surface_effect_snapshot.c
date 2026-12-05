@@ -4,7 +4,7 @@
 #include "native_grid_object_quad.h"
 #include "native_grid_object.h"
 #include "native_grid_world.h"
-#include "native_grid_dynamic_object_pool.h"
+#include "native_grid_replay_object.h"
 #include "native_gameplay_owner.h"
 #include "native_gameplay_world.h"
 #include "native_game_process_context.h"
@@ -20,7 +20,8 @@ struct ssx3_surface_effect_snapshot_restore {
  struct ssx3_surface_effect_manager *manager;
  struct ssx3_replay_frame *frame;
  struct ssx3_surface_effect_entry entries[15];
- unsigned stage,index,member,commit;
+ uint32_t keys[15][60],counts[15];
+ unsigned stage,index,member,commit,aborting,abort_commit,abort_entry;
  int32_t count;
  int error;
 };
@@ -32,14 +33,7 @@ static struct ssx3_grid_object *resolve(struct ssx3_surface_effect_manager *m,ui
 {
  if(key==UINT32_MAX||!m->parent||!m->parent->world)return NULL;
  struct ssx3_native_gameplay_state *game=m->parent;
- struct ssx3_grid_world *world=&game->world->parent.grid.world;
- unsigned category=(uint8_t)key;size_t index=key>>8;
- if(game->dynamic_objects&&category==game->dynamic_objects->category){
-  struct ssx3_grid_object *object=ssx3_grid_dynamic_object_find(game->dynamic_objects,key);
-  if(object)return object;
- }
- struct ssx3_world_resource_collection *collection=category==255?world->shared:category<world->category_count?world->categories[category]:NULL;
- return collection&&collection->slots[3]&&index<collection->count[3]?collection->slots[3][index].object:NULL;
+ return ssx3_grid_replay_object(&game->world->parent.grid.world,game->dynamic_objects,key);
 }
 static int admitted(struct ssx3_surface_effect_manager *m)
 {
@@ -71,42 +65,37 @@ static int release_entry(struct ssx3_surface_effect_entry *entry)
 }
 static int build_entry(struct ssx3_surface_effect_snapshot_restore *restore,struct ssx3_surface_effect_entry *entry)
 {
- struct ssx3_surface_effect_manager *m=restore->manager;
- if(!entry->objects[0]||!entry->objects[0]->model)return ENODATA;
- if(entry->config.flags[2])return ENOTSUP;
- entry->columns=8;
- enum ssx3_numeric_order a=ssx3_native_original_compare_f32(entry->config.low[2],0.01f);
- enum ssx3_numeric_order b=ssx3_native_original_compare_f32(entry->config.low[3],0.01f);
- entry->rows=(a==SSX3_NUM_LESS&&b==SSX3_NUM_LESS)?2:5;
- entry->column_denominator=7.0f;entry->row_denominator=(float)(entry->rows-1);
- for(unsigned i=0;i<4;i++)entry->phase[i]=ssx3_native_pc24_store_extended(ssx3_game_random_range(&m->render->random,0.0f,1.0f));
- entry->scroll[0]=entry->scroll[1]=0.0f;
- struct ssx3_grid_object_quad quad;int error=ssx3_grid_object_read_quad(entry->objects[0],0,&quad);if(error)return error;
- if(!ssx3_renderer_create_mesh_strip(m->render->renderer,8,entry->rows,&entry->strip.drawable))return EIO;
- size_t vertices=(size_t)entry->rows*8;
- entry->strip.positions=malloc(vertices*3*sizeof(float));if(!entry->strip.positions)return ENOMEM;
- struct ssx3_surface_effect_geometry geometry;
- error=ssx3_surface_effect_geometry_initial(&geometry,&quad,entry->rows);if(error)return error;
- memcpy(entry->strip.positions,geometry.positions,vertices*3*sizeof(float));float positions[40][3];
- error=ssx3_surface_effect_geometry_animate(&geometry,&entry->config,entry->phase,m->current,m->process->surface_effect_tuning.wave,m->process->player.sine_table,positions);if(error)return error;
- if(!ssx3_native_mesh_strip_update_all(entry->strip.drawable,&positions[0][0],vertices*3*sizeof(float),&geometry.colors[0][0],vertices*4*sizeof(float),&geometry.uv[0][0],vertices*2*sizeof(float)))return EIO;
- return 0;
+ struct ssx3_grid_object *object=NULL;
+ for(size_t i=0;i<entry->object_count;i++)if(entry->objects[i]){object=entry->objects[i];break;}
+ return ssx3_surface_effect_entry_build_prepared(restore->manager,entry,object);
 }
 static int failed(struct ssx3_surface_effect_snapshot_restore *restore,int error)
 {if(!restore->error)restore->error=error?error:EIO;return restore->error;}
-int ssx3_surface_effect_snapshot_restore(struct ssx3_surface_effect_snapshot_restore **slot,struct ssx3_surface_effect_manager *m,struct ssx3_replay_frame *frame,int *completed)
+int ssx3_surface_effect_snapshot_retire_members(struct ssx3_surface_effect_manager *m,unsigned *cursor,int *completed)
 {
- if(!slot||!m||!frame||!completed)return EINVAL;*completed=0;
+ if(!m||!cursor||!completed||*cursor>15)return EINVAL;*completed=0;
+ if(m->retiring||m->snapshot_active)return EBUSY;
+ while(*cursor<15){struct ssx3_surface_effect_entry *entry=&m->entries[*cursor];
+  int error=release_entry(entry);if(error)return error;
+  entry->snapshot_restored=0;
+  if(m->pending_add==entry){m->pending_add=NULL;m->pending_add_object=NULL;}
+  if(m->pending_release==entry){m->pending_release=NULL;m->pending_model_key=0;m->pending_handle=0;}
+  ++*cursor;
+ }
+ *completed=1;return 0;
+}
+int ssx3_surface_effect_snapshot_prepare(struct ssx3_surface_effect_snapshot_restore **slot,struct ssx3_surface_effect_manager *m,struct ssx3_replay_frame *frame,int *prepared)
+{
+ if(!slot||!m||!frame||!prepared)return EINVAL;*prepared=0;
  struct ssx3_surface_effect_snapshot_restore *restore=*slot;
  if(restore&&(restore->manager!=m||restore->frame!=frame))return EBUSY;
- if(restore&&restore->error)return restore->error;
+ if(restore&&restore->error)return restore->error;if(restore&&restore->aborting)return EBUSY;
  if(!restore){
-  int error=admitted(m);if(error)return error;
-  if(m->actor_borrowers)return EBUSY;
-  for(unsigned i=0;i<15;i++)if(m->entries[i].object_count&&!m->entries[i].snapshot_restored)return EBUSY;
+  int error=admitted(m);if(error)return error;if(m->actor_borrowers)return EBUSY;
   restore=calloc(1,sizeof *restore);if(!restore)return ENOMEM;
   restore->manager=m;restore->frame=frame;restore->stage=1;++m->actor_borrowers;m->snapshot_active=1;*slot=restore;
  }
+ if(restore->stage>=3){*prepared=1;return 0;}
  while(restore->index<15){
   struct ssx3_surface_effect_entry *entry=&restore->entries[restore->index];
   if(restore->stage==1){
@@ -114,30 +103,59 @@ int ssx3_surface_effect_snapshot_restore(struct ssx3_surface_effect_snapshot_res
    memcpy(&entry->config,header,88);entry->model_key=get32(header+88);
    uint32_t bits=get32(header+92);memcpy(&restore->count,&bits,4);
    if(restore->count<0||restore->count>60)return failed(restore,ERANGE);
+   restore->counts[restore->index]=(uint32_t)restore->count;
    entry->frame_parity=m->entries[restore->index].frame_parity;restore->member=0;restore->stage=2;
   }
   while(restore->member<(unsigned)restore->count){
    unsigned char bytes[4];int error=ssx3_replay_frame_read(frame,bytes,4);if(error)return failed(restore,error);
-   struct ssx3_grid_object *object=resolve(m,get32(bytes));if(!object)return failed(restore,ENODATA);
-   if(!ssx3_grid_object_query_retain(object))return failed(restore,EBUSY);
-   entry->objects[entry->object_count++]=object;++restore->member;
+   restore->keys[restore->index][restore->member++]=get32(bytes);
   }
-  if(restore->count){int error=build_entry(restore,entry);if(error)return failed(restore,error);}
+  if(restore->count){int error=ssx3_surface_effect_entry_prepare(m,entry);if(error)return failed(restore,error);}
   ++restore->index;restore->stage=1;
  }
- while(restore->commit<15){
-  struct ssx3_surface_effect_entry *entry=&m->entries[restore->commit];
+ restore->index=restore->member=0;restore->stage=3;*prepared=1;return 0;
+}
+int ssx3_surface_effect_snapshot_finish(struct ssx3_surface_effect_snapshot_restore **slot,int *completed)
+{
+ if(!slot||!*slot||!completed)return EINVAL;*completed=0;
+ struct ssx3_surface_effect_snapshot_restore *restore=*slot;
+ struct ssx3_surface_effect_manager *m=restore->manager;
+ if(restore->error)return restore->error;if(restore->aborting)return EBUSY;if(restore->stage<3)return EBUSY;
+ while(restore->index<15){struct ssx3_surface_effect_entry *entry=&restore->entries[restore->index];
+  while(restore->member<restore->counts[restore->index]){
+   uint32_t key=restore->keys[restore->index][restore->member];struct ssx3_grid_object *object=key==UINT32_MAX?NULL:resolve(m,key);
+   if(key!=UINT32_MAX&&!object)return failed(restore,ENODATA);
+   if(object&&!ssx3_grid_object_query_retain(object))return failed(restore,EBUSY);
+   entry->objects[entry->object_count++]=object;++restore->member;
+  }
+  if(entry->object_count){int error=build_entry(restore,entry);if(error)return failed(restore,error);}
+  ++restore->index;restore->member=0;
+ }
+ while(restore->commit<15){struct ssx3_surface_effect_entry *entry=&m->entries[restore->commit];
   int error=release_entry(entry);if(error)return error;
   *entry=restore->entries[restore->commit];entry->snapshot_restored=entry->object_count!=0;
   memset(&restore->entries[restore->commit],0,sizeof *entry);++restore->commit;
  }
  m->snapshot_active=0;--m->actor_borrowers;free(restore);*slot=NULL;*completed=1;return 0;
 }
+int ssx3_surface_effect_snapshot_restore(struct ssx3_surface_effect_snapshot_restore **slot,struct ssx3_surface_effect_manager *m,struct ssx3_replay_frame *frame,int *completed)
+{
+ if(!completed)return EINVAL;*completed=0;int prepared=0;
+ int error=ssx3_surface_effect_snapshot_prepare(slot,m,frame,&prepared);if(error)return error;
+ return prepared?ssx3_surface_effect_snapshot_finish(slot,completed):EBUSY;
+}
+
 int ssx3_surface_effect_snapshot_error(const struct ssx3_surface_effect_snapshot_restore *restore)
 {return restore?restore->error:0;}
-int ssx3_surface_effect_snapshot_abort(struct ssx3_surface_effect_snapshot_restore **slot)
+int ssx3_surface_effect_snapshot_abort_continue(struct ssx3_surface_effect_snapshot_restore **slot,struct ssx3_sound_cancel_outcome *out)
 {
- if(!slot||!*slot)return EINVAL;struct ssx3_surface_effect_snapshot_restore *restore=*slot;
- for(unsigned i=restore->commit;i<15;i++){int error=release_entry(&restore->entries[i]);if(error)return error;}
- int error=restore->error;restore->manager->snapshot_active=0;--restore->manager->actor_borrowers;free(restore);*slot=NULL;return error;
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!slot||!*slot)return EINVAL;struct ssx3_surface_effect_snapshot_restore *restore=*slot;
+ out->operation_error=restore->error;
+ if(!restore->aborting){restore->aborting=1;restore->abort_entry=restore->commit;}
+ while(restore->abort_commit<restore->commit){struct ssx3_surface_effect_entry *entry=&restore->manager->entries[restore->abort_commit];
+  int error=release_entry(entry);if(error)return error;entry->snapshot_restored=0;++restore->abort_commit;}
+ while(restore->abort_entry<15){int error=release_entry(&restore->entries[restore->abort_entry]);if(error)return error;++restore->abort_entry;}
+ restore->manager->snapshot_active=0;--restore->manager->actor_borrowers;free(restore);*slot=NULL;out->completed=1;return 0;
 }
+int ssx3_surface_effect_snapshot_abort(struct ssx3_surface_effect_snapshot_restore **slot)
+{struct ssx3_sound_cancel_outcome out={0};int error=ssx3_surface_effect_snapshot_abort_continue(slot,&out);return out.completed?(out.operation_error?out.operation_error:out.cleanup_error):error;}

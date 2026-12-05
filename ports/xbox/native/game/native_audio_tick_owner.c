@@ -1,4 +1,5 @@
 #include "native_audio_tick_owner.h"
+#include "native_strm_owner.h"
 #include "native_audio_output_owner.h"
 #include "native_audio_voice_pool.h"
 #include "native_renderer_numeric.h"
@@ -72,7 +73,6 @@ int ssx3_audio_tick_register(struct ssx3_audio_tick_owner *t,struct ssx3_audio_t
 int ssx3_audio_tick_unregister(struct ssx3_audio_tick_owner *t,struct ssx3_audio_tick_hook hook,int *committed)
 {
  if(!t||!t->actor||!hook.invoke||!committed)return EINVAL;*committed=0;
- if(!t->actor->configured)return 0;
  int e=ssx3_native_audio_actor_lock(t->actor);if(e)return e;
  *committed=1;
  for(unsigned i=0;i<t->periodic_count;i++)if(t->periodic[i].invoke==hook.invoke&&t->periodic[i].context==hook.context){
@@ -80,10 +80,31 @@ int ssx3_audio_tick_unregister(struct ssx3_audio_tick_owner *t,struct ssx3_audio
  }
  int unlock=ssx3_native_audio_actor_unlock(t->actor);return e?e:unlock;
 }
+int ssx3_audio_tick_shutdown_continue(struct ssx3_audio_tick_owner *t,struct ssx3_native_strm_retirement *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_native_strm_retirement){0};if(!t||!t->actor)return EINVAL;
+ out->operation_error=t->shutdown_out.operation_error;out->cleanup_error=t->shutdown_out.cleanup_error;
+ int error=ssx3_native_audio_actor_lock(t->actor);if(error)return error;
+ if(t->shutdown_active){int unlock=ssx3_native_audio_actor_unlock(t->actor);if(unlock&&!out->cleanup_error)out->cleanup_error=unlock;return unlock?unlock:EBUSY;}
+ t->shutdown_active=1;
+ struct ssx3_native_strm_retirement child={0};
+ if(t->shutdown_continue)error=t->shutdown_continue(t->shutdown_context,&child);
+ else if(t->shutdown)error=ENOTSUP;
+ else child.completed=1;
+ if(child.operation_error&&!t->shutdown_out.operation_error)t->shutdown_out.operation_error=child.operation_error;
+ if(child.cleanup_error&&!t->shutdown_out.cleanup_error)t->shutdown_out.cleanup_error=child.cleanup_error;
+ int unlock=ssx3_native_audio_actor_unlock(t->actor);if(unlock&&!t->shutdown_out.cleanup_error)t->shutdown_out.cleanup_error=unlock;
+ t->shutdown_active=0;out->completed=child.completed;out->pending_io=child.pending_io;
+ out->operation_error=t->shutdown_out.operation_error;out->cleanup_error=t->shutdown_out.cleanup_error;
+ if(out->completed){t->shutdown_out=(struct ssx3_sound_cancel_outcome){0};return out->cleanup_error;}
+ return error?error:unlock?unlock:EBUSY;
+}
 int ssx3_audio_tick_shutdown(struct ssx3_audio_tick_owner *t)
 {
- if(!t||!t->actor)return EINVAL;
- int e=ssx3_native_audio_actor_lock(t->actor);if(e)return e;
- if(t->shutdown)e=t->shutdown(t->shutdown_context);
- int unlock=ssx3_native_audio_actor_unlock(t->actor);return e?e:unlock;
+ if(t&&t->actor&&t->shutdown&&!t->shutdown_continue){
+  int e=ssx3_native_audio_actor_lock(t->actor);if(e)return e;e=t->shutdown(t->shutdown_context);
+  int unlock=ssx3_native_audio_actor_unlock(t->actor);return e?e:unlock;
+ }
+ struct ssx3_native_strm_retirement out={0};int e=ssx3_audio_tick_shutdown_continue(t,&out);
+ return out.completed&&out.operation_error?out.operation_error:e;
 }

@@ -15,7 +15,7 @@ struct ssx3_native_execution_manager {
  struct ssx3_native_actor *worker_actor;
  struct ssx3_native_execution_task *task;void (*source_callback)(void *);void *source_context;struct ssx3_native_timer_handle timer;
  atomic_int stop_timer,stop_worker;int work_signal,ack_signal,timer_live,ready,error,joined,worker_exited,timer_stopped;
- int cleanup_request,cleanup_done,cleanup_error;
+ int cleanup_request,cleanup_done,cleanup_error,operation_error,retirement_error,ack_destroyed,work_destroyed;
  uint32_t previous_ms;float interval,debt;int source_running;
 };
 /* Once a real task stack is borrowed, broken mutex ownership cannot be
@@ -44,26 +44,30 @@ static int now_ms(uint32_t *out)
 {struct timespec t;if(clock_gettime(CLOCK_MONOTONIC,&t))return errno;*out=(uint32_t)((uint64_t)t.tv_sec*1000u+(unsigned)t.tv_nsec/1000000u);return 0;}
 static void signal_ack(struct ssx3_native_execution_manager *m)
 {m->ack_signal=1;source_ack_broadcast(m);}
+static void operation_failure(struct ssx3_native_execution_manager *m,int e)
+{if(e&&!m->operation_error)m->operation_error=e;}
+static void retirement_failure(struct ssx3_native_execution_manager *m,int e)
+{if(e&&!m->retirement_error)m->retirement_error=e;}
 static void timer_failed(void *context,int error)
-{struct ssx3_native_execution_manager *m=context;source_lock(m);m->error=error;signal_ack(m);source_unlock(m);}
+{struct ssx3_native_execution_manager *m=context;source_lock(m);m->error=error;operation_failure(m,error);signal_ack(m);source_unlock(m);}
 static void timer_callback(void *context)
 {
  struct ssx3_native_execution_manager *m=context;source_lock(m);m->timer_live=0;source_unlock(m);
  while(!atomic_load(&m->stop_timer)) {
-  if(!ssx3_native_engine_tick_advance(m->engine)){source_lock(m);m->error=m->engine->native_error;signal_ack(m);source_unlock(m);return;}
+  if(!ssx3_native_engine_tick_advance(m->engine)){source_lock(m);m->error=m->engine->native_error;operation_failure(m,m->error);signal_ack(m);source_unlock(m);return;}
   /* 205472's engine+C virtual+10 resolves through the concrete manager
    * vtable2E9E74 to205D80: set the real Source acknowledgement after every
    * completed engine tick, even when its unsigned update count was zero.
    * This is the actual timer event, not worker/task completion. */
   source_lock(m);signal_ack(m);source_unlock(m);
-  uint32_t now;int e=now_ms(&now);if(e){source_lock(m);m->error=e;signal_ack(m);source_unlock(m);return;}
+  uint32_t now;int e=now_ms(&now);if(e){source_lock(m);m->error=e;operation_failure(m,e);signal_ack(m);source_unlock(m);return;}
   uint32_t elapsed=now-m->previous_ms;m->previous_ms=now;
   m->debt=ssx3_native_original_interval_debt(m->interval,ssx3_native_original_u32_f32(elapsed),m->debt);
   float minimum=ssx3_native_original_mul_f32(m->interval,-2.0f);
   if(ssx3_native_original_compare_f32(m->debt,minimum)==SSX3_NUM_LESS)m->debt=minimum;
   int32_t delay=ssx3_native_original_sum_int(m->debt,m->interval);
   if(delay>2){source_lock(m);int error=0;
-   if(!ssx3_native_timer_arm_one_shot(m->timers,(uint32_t)delay,timer_callback,timer_failed,m,&m->timer,&error)){m->error=error;signal_ack(m);}else m->timer_live=1;
+   if(!ssx3_native_timer_arm_one_shot(m->timers,(uint32_t)delay,timer_callback,timer_failed,m,&m->timer,&error)){m->error=error;operation_failure(m,error);signal_ack(m);}else m->timer_live=1;
    source_unlock(m);return;
   }
  }
@@ -73,7 +77,7 @@ static void *task_worker(void *context)
 {
  struct ssx3_native_execution_manager *m=context;int initialized=ssx3_native_numeric_thread_init();
  int actor_error=0;int opened=initialized&&ssx3_native_actor_open(&m->worker_actor,&actor_error);
- source_lock(m);m->ready=1;if(!initialized)m->error=EINVAL;else if(!opened)m->error=actor_error?actor_error:EIO;
+ source_lock(m);m->ready=1;if(!initialized)m->error=EINVAL;else if(!opened)m->error=actor_error?actor_error:EIO;operation_failure(m,m->error);
  source_ack_broadcast(m);
  while(opened&&!atomic_load(&m->stop_worker)) {
   while((!m->work_signal||m->error)&&!atomic_load(&m->stop_worker)){
@@ -81,19 +85,20 @@ static void *task_worker(void *context)
   }
   m->work_signal=0;if(atomic_load(&m->stop_worker))break;
   struct ssx3_native_execution_task *task=m->task;source_unlock(m);task->run(task);source_lock(m);
-  m->task=NULL;if(task->native_error&&!m->error)m->error=task->native_error;signal_ack(m);
+  m->task=NULL;operation_failure(m,task->native_error);if(task->native_error&&!m->error)m->error=task->native_error;signal_ack(m);
  }
  /* A submitted task that never entered run is declined by its worker when
   * real shutdown wins the admission race. No running task is cleared here. */
- if(m->task){m->task->native_error=ECANCELED;m->task=NULL;if(!m->error)m->error=ECANCELED;signal_ack(m);}
+ if(m->task){m->task->native_error=ECANCELED;m->task=NULL;operation_failure(m,ECANCELED);if(!m->error)m->error=ECANCELED;signal_ack(m);}
  /* Only an actual close request permits teardown. On failure this same owner
   * remains alive until a later Source close requests another attempt. */
  while(m->worker_actor){
   while(!m->cleanup_request){int e=pthread_cond_wait(&m->work,&m->mutex);if(e)source_sync_failure("cleanup wait",e);}
   m->cleanup_request=0;source_unlock(m);
-  int e=0;int closed=ssx3_native_actor_close(&m->worker_actor,&e);if(!closed&&!e)e=EIO;
+  int e=0;struct ssx3_native_actor_close_outcome child={0};
+  int closed=ssx3_native_actor_close_continue(&m->worker_actor,&e,&child);if(!closed&&!e)e=EIO;
   source_lock(m);m->cleanup_error=closed?0:e;m->cleanup_done=1;
-  if(e&&!m->error)m->error=e;signal_ack(m);
+  retirement_failure(m,child.cleanup_error);if(child.cleanup_error&&!m->error)m->error=child.cleanup_error;signal_ack(m);
  }
  atomic_store(&m->stop_worker,0);m->worker_exited=1;signal_ack(m);source_unlock(m);return NULL;
 }
@@ -151,7 +156,7 @@ int ssx3_native_execution_manager_call_source(struct ssx3_native_execution_manag
    if(m->source_running){source_unlock(m);sched_yield();source_lock(m);}
   }
  }
- if(wait_error&&!m->error)m->error=wait_error;
+ operation_failure(m,wait_error);if(wait_error&&!m->error)m->error=wait_error;
  if(!*error)*error=wait_error?wait_error:m->error;
  source_unlock(m);return !*error;
 }
@@ -205,41 +210,69 @@ int ssx3_native_execution_manager_stop_timer(struct ssx3_native_execution_manage
  if(!m||!error)return 0;*error=0;source_lock(m);
  if(m->timer_stopped){*error=m->error;source_unlock(m);return !*error;}
  atomic_store(&m->stop_timer,1);
- while(atomic_load(&m->stop_timer)&&!m->error){while(!m->ack_signal&&!m->error){int e=source_wait(m,&m->ack);if(e){source_unlock(m);*error=e;return 0;}}m->ack_signal=0;}
+ while(atomic_load(&m->stop_timer)&&!m->error){while(!m->ack_signal&&!m->error){int e=source_wait(m,&m->ack);if(e){retirement_failure(m,e);source_unlock(m);*error=e;return 0;}}m->ack_signal=0;}
  int failure=m->error;int live=m->timer_live;struct ssx3_native_timer_handle timer=m->timer;
  source_unlock(m);
- int e=0;if(failure&&live&&!ssx3_native_timer_cancel(m->timers,timer,&e)&&e!=ENOENT){*error=e;return 0;}
+ int e=0;if(failure&&live&&!ssx3_native_timer_cancel(m->timers,timer,&e)&&e!=ENOENT){source_lock(m);retirement_failure(m,e);source_unlock(m);*error=e;return 0;}
  if(failure){source_lock(m);m->timer_live=0;source_unlock(m);}
- if(!ssx3_native_timer_service_wait_context(m->timers,m,&e)){*error=e;return 0;}
+ if(!ssx3_native_timer_service_wait_context(m->timers,m,&e)){source_lock(m);retirement_failure(m,e);source_unlock(m);*error=e;return 0;}
  source_lock(m);m->timer_stopped=1;source_unlock(m);*error=failure;return !failure;
 }
-int ssx3_native_execution_manager_quiesce(struct ssx3_native_execution_manager *m,
- int (*pump)(void *,int *),void *pump_context,int *error)
+static void execution_retirement_result(struct ssx3_native_execution_manager *m,struct ssx3_native_execution_retirement *out)
 {
- if(!m||!error)return 0;*error=0;
+ source_lock(m);out->operation_error=m->operation_error;out->cleanup_error=m->retirement_error;out->completed=m->joined;source_unlock(m);
+}
+static int quiesce_continue(struct ssx3_native_execution_manager *m,
+ int (*pump)(void *,int *),int (*typed_pump)(void *,int *,struct ssx3_native_execution_pump_outcome *),void *pump_context,int *error,struct ssx3_native_execution_retirement *out)
+{
+ if(!m||!error||!out)return 0;*error=0;*out=(struct ssx3_native_execution_retirement){0};
  if(pthread_equal(pthread_self(),m->thread)){*error=EDEADLK;return 0;}
  int admission=pthread_mutex_lock(&m->mutex);if(admission){*error=admission;return 0;}
  int reentry=m->source_running&&pthread_equal(m->source_thread,pthread_self());
  source_unlock(m);if(reentry){*error=EDEADLK;return 0;}
- int failure=0;if(!ssx3_native_execution_manager_stop_timer(m,&failure)&&!m->timer_stopped){*error=failure;return 0;}
+ int failure=0;if(!ssx3_native_execution_manager_stop_timer(m,&failure)&&!m->timer_stopped){*error=failure;execution_retirement_result(m,out);return 0;}
  source_lock(m);if(!m->worker_exited){
   m->cleanup_done=0;m->cleanup_error=0;m->cleanup_request=1;
   atomic_store(&m->stop_worker,1);m->work_signal=1;source_work_signal(m);source_ack_broadcast(m);
   while(!m->worker_exited&&!m->cleanup_done){
-   if(pump){source_unlock(m);int pump_error=0;int okay=pump(pump_context,&pump_error);source_lock(m);
-    if(!okay){source_unlock(m);*error=pump_error?pump_error:EIO;return 0;}}
-   else {int wait_error=source_wait(m,&m->ack);if(wait_error){source_unlock(m);*error=wait_error;return 0;}}
+   if(pump||typed_pump){source_unlock(m);int pump_error=0;struct ssx3_native_execution_pump_outcome child={0};
+    int okay=typed_pump?typed_pump(pump_context,&pump_error,&child):pump(pump_context,&pump_error);source_lock(m);
+    if(!okay){int e=pump_error?pump_error:EIO;if(typed_pump){operation_failure(m,child.operation_error);retirement_failure(m,child.cleanup_error);}else retirement_failure(m,e);
+     source_unlock(m);*error=e;execution_retirement_result(m,out);return 0;}}
+   else {int wait_error=source_wait(m,&m->ack);if(wait_error){retirement_failure(m,wait_error);source_unlock(m);*error=wait_error;execution_retirement_result(m,out);return 0;}}
   }
-  if(m->cleanup_error){int cleanup=m->cleanup_error;source_unlock(m);*error=cleanup;return 0;}
-  while(!m->worker_exited){int wait_error=source_wait(m,&m->ack);if(wait_error){source_unlock(m);*error=wait_error;return 0;}}
+  if(m->cleanup_error){int cleanup=m->cleanup_error;source_unlock(m);*error=cleanup;execution_retirement_result(m,out);return 0;}
+  while(!m->worker_exited){int wait_error=source_wait(m,&m->ack);if(wait_error){retirement_failure(m,wait_error);source_unlock(m);*error=wait_error;execution_retirement_result(m,out);return 0;}}
  }
  if(!failure)failure=m->error;source_unlock(m);int e;
- if(!m->joined){e=pthread_join(m->thread,NULL);if(e){*error=e;return 0;}m->joined=1;}
- *error=failure;return 1;
+ if(!m->joined){e=pthread_join(m->thread,NULL);if(e){source_lock(m);retirement_failure(m,e);source_unlock(m);*error=e;execution_retirement_result(m,out);return 0;}m->joined=1;}
+ *error=failure;execution_retirement_result(m,out);return 1;
+}
+int ssx3_native_execution_manager_quiesce_typed(struct ssx3_native_execution_manager *m,
+ int (*pump)(void *,int *,struct ssx3_native_execution_pump_outcome *),void *context,int *error,struct ssx3_native_execution_retirement *out)
+{return quiesce_continue(m,NULL,pump,context,error,out);}
+int ssx3_native_execution_manager_quiesce_continue(struct ssx3_native_execution_manager *m,
+ int (*pump)(void *,int *),void *context,int *error,struct ssx3_native_execution_retirement *out)
+{return quiesce_continue(m,pump,NULL,context,error,out);}
+int ssx3_native_execution_manager_quiesce(struct ssx3_native_execution_manager *m,
+ int (*pump)(void *,int *),void *pump_context,int *error)
+{
+ struct ssx3_native_execution_retirement out={0};return ssx3_native_execution_manager_quiesce_continue(m,pump,pump_context,error,&out);
+}
+int ssx3_native_execution_manager_close_continue(struct ssx3_native_execution_manager **owner,int *error,struct ssx3_native_execution_retirement *out)
+{
+ if(!owner||!*owner||!error||!out)return 0;struct ssx3_native_execution_manager *m=*owner;
+ int failure=0;if(!ssx3_native_execution_manager_quiesce_continue(m,NULL,NULL,&failure,out)){*error=failure;return 0;}
+ out->completed=0;int e=0;
+ if(!m->ack_destroyed){e=pthread_cond_destroy(&m->ack);if(e)goto retained;m->ack_destroyed=1;}
+ if(!m->work_destroyed){e=pthread_cond_destroy(&m->work);if(e)goto retained;m->work_destroyed=1;}
+ e=pthread_mutex_destroy(&m->mutex);if(e)goto retained;
+ free(m);*owner=NULL;out->completed=1;*error=failure;return !failure;
+retained:
+ source_lock(m);retirement_failure(m,e);out->operation_error=m->operation_error;out->cleanup_error=m->retirement_error;source_unlock(m);
+ *error=e;return 0;
 }
 int ssx3_native_execution_manager_close(struct ssx3_native_execution_manager **owner,int *error)
 {
- if(!owner||!*owner||!error)return 0;struct ssx3_native_execution_manager *m=*owner;
- int failure=0;if(!ssx3_native_execution_manager_quiesce(m,NULL,NULL,&failure)){*error=failure;return 0;}
- pthread_cond_destroy(&m->ack);pthread_cond_destroy(&m->work);pthread_mutex_destroy(&m->mutex);free(m);*owner=NULL;*error=failure;return !failure;
+ struct ssx3_native_execution_retirement out={0};return ssx3_native_execution_manager_close_continue(owner,error,&out);
 }

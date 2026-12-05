@@ -55,7 +55,7 @@ static int player_class5_component(struct player_speech_fixture *f,struct ssx3_p
  struct ssx3_world_contact hit={0};int found=0;
  if(!e){stage="middle triangle query";
   for(size_t face=2;face<4&&!found&&!e;face++){
-   struct ssx3_grid_collision_triangle *t=&a->geometry.indices[face];float local[4]={0,0,0,1},center[4],normal[4],start[4],end[4];
+   struct ssx3_world_generated_triangle *t=&a->geometry.indices[face];float local[4]={0,0,0,1},center[4],normal[4],start[4],end[4];
    for(unsigned j=0;j<3;j++)for(unsigned k=0;k<3;k++)local[k]+=a->geometry.vertices[t->vertex[j]][k]*(1.0f/3.0f);
    for(unsigned k=0;k<3;k++)local[k]*=object->draw.scale;
    ssx3_native_project_vector(center,local,object->draw.lighting_subject.transform);
@@ -66,6 +66,7 @@ static int player_class5_component(struct player_speech_fixture *f,struct ssx3_p
    e=ssx3_player_placement_shape_init(&shape,start,end,5.0f,2);if(e)break;
    struct ssx3_scene_spatial_box box;memcpy(box.minimum,shape.minimum,16);memcpy(box.maximum,shape.maximum,16);
    e=ssx3_player_nearby_refresh(&nearby,&box);if(e)break;
+   e=ssx3_player_nearby_begin(&nearby,owners->object_pool,&box,&(int){0});if(e)break;
    int selected=0;e=ssx3_player_nearby_select_placement(&nearby,&shape,f->reset.world,NULL,&hit,&selected);
    if(!e&&selected&&hit.object==object&&hit.triangle>=2&&hit.triangle<4)found=1;
   }
@@ -97,6 +98,7 @@ static int player_class5_component(struct player_speech_fixture *f,struct ssx3_p
 static int player_controller_contact_capture(struct player_speech_fixture *f,struct ssx3_player *p,
  struct ssx3_grid_object *object,int sound_case,struct ssx3_world_contact *captured_contact,struct ssx3_player_impact *captured_impact)
 {
+ unsigned nearby_active=p->nearby.functional_active;
  const struct ssx3_grid_record12_output *mesh=object->material?ssx3_grid_record12_output(object->material->definition):NULL;
  if(!mesh||mesh->subtype!=1||!p->motion.rider||p->motion.rider->count<1||p->motion.rider->count>20){
   if(sound_case==2)fprintf(stderr,"PLAYER_OBJECT_SOUND_PLACEMENT initial mesh=%d subtype=%d rider=%d count=%d\n",mesh!=NULL,mesh?mesh->subtype:-1,p->motion.rider!=NULL,p->motion.rider?p->motion.rider->count:-1);
@@ -126,6 +128,7 @@ static int player_controller_contact_capture(struct player_speech_fixture *f,str
     ssx3_player_update_bounds(&p->motion,p->bounds_center,p->transform,p->transform+4,p->transform+8,NULL);
     struct ssx3_scene_spatial_box box;memcpy(box.minimum,p->motion.pose_460,16);memcpy(box.maximum,p->motion.pose_470,16);
     e=ssx3_player_nearby_refresh(&p->nearby,&box);if(e)break;
+    e=ssx3_player_nearby_begin(&p->nearby,f->game.dynamic_objects,&box,&(int){0});if(e)break;
     struct ssx3_player_world_query query={0};struct ssx3_world_contact selected={0};float depth=0;int found=0;
     e=ssx3_player_nearby_collect_impacts(&p->nearby,p->motion.rider,f->reset.world,f->game.process->player.impact_zero_direction,&query);
     if(!e)e=ssx3_player_nearby_select_impact(p,&query,&selected,&depth,&found);if(e)break;
@@ -202,6 +205,7 @@ static int player_controller_contact_capture(struct player_speech_fixture *f,str
  int restore=ssx3_player_motion_displace(&p->motion,delta);if(!e)e=restore;
  if(!e&&!chosen)e=ENODATA;
  if(e&&sound_case==2)fprintf(stderr,"PLAYER_OBJECT_SOUND_PLACEMENT stage=%s error=%d chosen=%d mode=%d submode=%d entry=%zu\n",contact_stage,e,chosen,p->physics.mode,p->physics.submode,entry);
+ if(!nearby_active&&p->nearby.functional_active){int x=ssx3_player_nearby_complete(&p->nearby,f->game.dynamic_objects);if(!e)e=x;}
  return e;
 }
 static int player_controller_contact(struct player_speech_fixture *f,struct ssx3_player *p,struct ssx3_grid_object *object,int sound_case)
@@ -979,11 +983,12 @@ static int player_class0_component(struct player_speech_fixture *f,struct ssx3_p
  if(!e)e=ssx3_player_frame_pose(p,&f->reset);
  struct ssx3_scene_spatial_box box={0};struct ssx3_player_ground_contact contact={0};int found=0;
  if(!e){ssx3_player_update_bounds(&p->motion,p->bounds_center,p->transform,p->transform+4,p->transform+8,NULL);
-  memcpy(box.minimum,p->motion.pose_460,16);memcpy(box.maximum,p->motion.pose_470,16);e=ssx3_player_nearby_refresh(&p->nearby,&box);}
+  memcpy(box.minimum,p->motion.pose_460,16);memcpy(box.maximum,p->motion.pose_470,16);e=ssx3_player_nearby_refresh(&p->nearby,&box);
+  if(!e)e=ssx3_player_nearby_begin(&p->nearby,owners->object_pool,&box,&(int){0});}
  if(!e){stage="spline query";e=ssx3_player_nearby_nearest_ground(&p->nearby,owners->render,scene->bone_transforms[hips],300,1,&contact,&found);}
  if(!e&&(!found||contact.object!=object||contact.kind!=2))e=EIO;
  if(!e){stage="retain spline query";e=ssx3_player_nearby_open(&held,owners->scene);if(!e)held_open=1;
-  if(!e)e=ssx3_player_nearby_refresh(&held,&box);if(!e){int has=0;for(int32_t i=0;i<held.other_count;i++)if(held.other[i]==&s->spatial)has=1;if(!has)e=EIO;}}
+  if(!e)e=ssx3_player_nearby_refresh(&held,&box);if(!e)e=ssx3_player_nearby_complete(&held,owners->object_pool);if(!e){int has=0;for(int32_t i=0;i<held.other_count;i++)if(held.other[i]==&s->spatial)has=1;if(!has)e=EIO;}}
  if(!e){stage="controller attach";const struct ssx3_grid_script_controller_parameters ctl={-1,0x8008,3,35,90,0,{1,0,0,0},1,3,0};
   e=ssx3_grid_script_attach_controller(owners,object,&ctl);}
  if(!e&&(!a->attachments->controller||!a->attachments->controller->activation_count))e=EIO;
@@ -1196,7 +1201,8 @@ static int player_class14_component(struct player_speech_fixture *f,struct ssx3_
  if(!e)e=ssx3_player_frame_pose(p,&f->reset);
  struct ssx3_scene_spatial_box box={0};struct ssx3_player_ground_contact contact={0};int found=0;
  if(!e){ssx3_player_update_bounds(&p->motion,p->bounds_center,p->transform,p->transform+4,p->transform+8,NULL);
-  memcpy(box.minimum,p->motion.pose_460,16);memcpy(box.maximum,p->motion.pose_470,16);e=ssx3_player_nearby_refresh(&p->nearby,&box);}
+  memcpy(box.minimum,p->motion.pose_460,16);memcpy(box.maximum,p->motion.pose_470,16);e=ssx3_player_nearby_refresh(&p->nearby,&box);
+  if(!e)e=ssx3_player_nearby_begin(&p->nearby,owners->object_pool,&box,&(int){0});}
  if(!e){stage="initial spline query";e=ssx3_player_nearby_nearest_ground(&p->nearby,f->world.render,scene->bone_transforms[hips],300,1,&contact,&found);}
  if(!e&&(!found||contact.object!=object||contact.kind!=2))e=EIO;
  if(!e){struct ssx3_player_bailout_contact entry={0};memcpy(entry.point,contact.point,16);memcpy(entry.normal,contact.normal,16);entry.strength=1000;
@@ -1206,7 +1212,8 @@ static int player_class14_component(struct player_speech_fixture *f,struct ssx3_
   e=ssx3_player_motion_displace(&p->motion,delta);}
  if(!e)e=ssx3_player_frame_pose(p,&f->reset);
  if(!e){ssx3_player_update_bounds(&p->motion,p->bounds_center,p->transform,p->transform+4,p->transform+8,NULL);
-  memcpy(box.minimum,p->motion.pose_460,16);memcpy(box.maximum,p->motion.pose_470,16);e=ssx3_player_nearby_refresh(&p->nearby,&box);}
+  memcpy(box.minimum,p->motion.pose_460,16);memcpy(box.maximum,p->motion.pose_470,16);e=ssx3_player_nearby_refresh(&p->nearby,&box);
+  if(!e)e=ssx3_player_nearby_begin(&p->nearby,owners->object_pool,&box,&(int){0});}
  found=0;if(!e){stage="post bailout spline query";e=ssx3_player_nearby_nearest_ground(&p->nearby,f->world.render,scene->bone_transforms[hips],300,1,&contact,&found);}
  if(!e&&(!found||contact.object!=object))e=EIO;
  if(!e)e=player_dynamic_incoming(p,scene->bone_transforms[hips],&contact);
@@ -1224,6 +1231,7 @@ static int player_class14_component(struct player_speech_fixture *f,struct ssx3_
    (!memcmp(contribution.auxiliary0,contact.auxiliary0,16)&&!memcmp(contribution.auxiliary1,contact.auxiliary1,16))))e=EIO;}
  if(!e){stage="retain spline query";e=ssx3_player_nearby_open(&held_query,owners->scene);if(!e)held_open=1;
   if(!e)e=ssx3_player_nearby_refresh(&held_query,&box);
+  if(!e)e=ssx3_player_nearby_complete(&held_query,owners->object_pool);
   if(!e){int held=0;for(int32_t i=0;i<held_query.other_count;i++)if(held_query.other[i]==&s->spatial)held=1;if(!held)e=EIO;}}
  /* 0x8008 is the genuine nearby loaded path: unlike 0x0608, its authored
   * coordinates lie within this object's original spatial bounds. */
@@ -1296,6 +1304,7 @@ static int player_authored_collision_program(struct player_speech_fixture *f,str
     ssx3_player_update_bounds(&p->motion,p->bounds_center,p->transform,p->transform+4,p->transform+8,NULL);
     struct ssx3_scene_spatial_box box;memcpy(box.minimum,p->motion.pose_460,16);memcpy(box.maximum,p->motion.pose_470,16);
     e=ssx3_player_nearby_refresh(&p->nearby,&box);if(e)break;
+    e=ssx3_player_nearby_begin(&p->nearby,owners->object_pool,&box,&(int){0});if(e)break;
     struct ssx3_player_world_query query={0};struct ssx3_world_contact selected={0};float depth=0;int selected_hit=0;
     e=ssx3_player_nearby_collect_impacts(&p->nearby,p->motion.rider,f->reset.world,f->game.process->player.impact_zero_direction,&query);
     if(!e)e=ssx3_player_nearby_select_impact(p,&query,&selected,&depth,&selected_hit);if(e)break;
@@ -1310,6 +1319,7 @@ static int player_authored_collision_program(struct player_speech_fixture *f,str
   e=ssx3_player_impact_construct(p,owners->render,f->game.process->player.impact_zero_direction,&contact,&impact);
   if(!e)e=ssx3_player_impact_publish(&p->impact_publication,&contact,&impact);}
  int32_t old_selector=f->world_scripts.selected_player,old_count=f->world_scripts.event_count;
+ if(!e)e=ssx3_player_nearby_complete(&p->nearby,owners->object_pool);
  if(!e){stage="authored lane2 via Player";e=ssx3_player_contact_script(p,&f->reset);
   if(!e&&(f->world_scripts.selected_player!=old_selector||f->world_scripts.current_object||f->world_scripts.current_impact||
     f->world_scripts.current_contact||f->world_scripts.event_count!=old_count+1||
@@ -1378,6 +1388,7 @@ static int player_authored_particle_program(struct player_speech_fixture *f,stru
     ssx3_player_update_bounds(&p->motion,p->bounds_center,p->transform,p->transform+4,p->transform+8,NULL);
     struct ssx3_scene_spatial_box box;memcpy(box.minimum,p->motion.pose_460,16);memcpy(box.maximum,p->motion.pose_470,16);
     e=ssx3_player_nearby_refresh(&p->nearby,&box);if(e)break;
+    e=ssx3_player_nearby_begin(&p->nearby,owners->object_pool,&box,&(int){0});if(e)break;
     struct ssx3_player_world_query query={0};struct ssx3_world_contact selected={0};float depth=0;int selected_hit=0;
     e=ssx3_player_nearby_collect_impacts(&p->nearby,p->motion.rider,f->reset.world,f->game.process->player.impact_zero_direction,&query);
     if(!e)e=ssx3_player_nearby_select_impact(p,&query,&selected,&depth,&selected_hit);if(e)break;
@@ -1395,6 +1406,7 @@ static int player_authored_particle_program(struct player_speech_fixture *f,stru
  uint32_t children_before=f->game.process->emitter_count_37de34;
  uint32_t attachments_before=f->game.process->attachment_count_37de30;
  float intensity_before=expected_lane==0x1c08u?p->effect_intensity_354:p->air_stream_intensity;
+ if(!e)e=ssx3_player_nearby_complete(&p->nearby,owners->object_pool);
  if(!e){stage="authored lane2 native27/69/1/25";e=ssx3_player_contact_script(p,&f->reset);
   if(!e&&(f->world_scripts.selected_player!=old_selector||f->world_scripts.current_object||f->world_scripts.current_impact||
     f->world_scripts.current_contact||f->world_scripts.event_count!=old_count+1||
@@ -1558,6 +1570,7 @@ static int player_other_mode_impact(struct player_speech_fixture *f,struct ssx3_
     ssx3_player_update_bounds(&p->motion,p->bounds_center,p->transform,p->transform+4,p->transform+8,NULL);
     struct ssx3_scene_spatial_box box;memcpy(box.minimum,p->motion.pose_460,16);memcpy(box.maximum,p->motion.pose_470,16);
     e=ssx3_player_nearby_refresh(&p->nearby,&box);if(e)break;
+    e=ssx3_player_nearby_begin(&p->nearby,owners->object_pool,&box,&(int){0});if(e)break;
     struct ssx3_player_world_query query={0};struct ssx3_world_contact selected={0};float depth=0;int selected_hit=0;
     e=ssx3_player_nearby_collect_impacts(&p->nearby,p->motion.rider,f->reset.world,f->game.process->player.impact_zero_direction,&query);
     if(!e)e=ssx3_player_nearby_select_impact(p,&query,&selected,&depth,&selected_hit);if(e)break;
@@ -1683,6 +1696,7 @@ static int player_authored_recovery_program(struct player_speech_fixture *f,stru
     ssx3_player_update_bounds(&p->motion,p->bounds_center,p->transform,p->transform+4,p->transform+8,NULL);
     struct ssx3_scene_spatial_box box;memcpy(box.minimum,p->motion.pose_460,16);memcpy(box.maximum,p->motion.pose_470,16);
     e=ssx3_player_nearby_refresh(&p->nearby,&box);if(e)break;
+    e=ssx3_player_nearby_begin(&p->nearby,owners->object_pool,&box,&(int){0});if(e)break;
     struct ssx3_player_world_query query={0};struct ssx3_world_contact selected={0};float depth=0;int selected_hit=0;
     e=ssx3_player_nearby_collect_impacts(&p->nearby,p->motion.rider,f->reset.world,f->game.process->player.impact_zero_direction,&query);
     if(!e)e=ssx3_player_nearby_select_impact(p,&query,&selected,&depth,&selected_hit);if(e)break;
@@ -1697,6 +1711,7 @@ static int player_authored_recovery_program(struct player_speech_fixture *f,stru
   e=ssx3_player_impact_construct(p,owners->render,f->game.process->player.impact_zero_direction,&contact,&impact);
   if(!e)e=ssx3_player_impact_publish(&p->impact_publication,&contact,&impact);}
  int32_t old_selector=f->world_scripts.selected_player,old_count=f->world_scripts.event_count;
+ if(!e)e=ssx3_player_nearby_complete(&p->nearby,owners->object_pool);
  if(!e){stage="authored native27 recovery";e=ssx3_player_contact_script(p,&f->reset);
   if(!e&&(f->world_scripts.selected_player!=old_selector||f->world_scripts.current_object||f->world_scripts.current_impact||
     f->world_scripts.current_contact||f->world_scripts.event_count!=old_count+1||
@@ -1919,7 +1934,7 @@ static int player_rail_component(struct player_speech_fixture *f,struct ssx3_pla
  params.node_object[0]=0x8e308;params.node_object[1]=0x2fe08;params.node_object[2]=0x08408;
  params.flags=1;float controls[3]={0.5f,0.5f,1.0f};memcpy(params.controls,controls,sizeof controls);
  struct ssx3_player_rail *rail=NULL;int created=0,e=ssx3_player_rail_construct_from_script(&rail,&created,
-  owners->world,owners->scene,target,&owners->process->rail,owners->actors,owners->render,cls,&params);
+  owners->world,owners->object_pool,owners->scene,target,&owners->process->rail,owners->actors,owners->render,cls,&params);
  if(e||!created||!rail){if(rail){int x=ssx3_player_rail_close(&rail,owners->scene);if(x)return x;}return e?e:EIO;}
  e=ssx3_grid_actor_process_flush(owners->actors,1);
  if(!e){struct ssx3_renderer *r=f->reset.renderer;struct ssx3_patch_source_world patch={.light_cache=&f->world.light_cache,
@@ -1946,7 +1961,8 @@ static int player_rail_component(struct player_speech_fixture *f,struct ssx3_pla
  if(!e)e=ssx3_player_frame_pose(p,&f->reset);
  if(!e){ssx3_player_update_bounds(&p->motion,p->bounds_center,p->transform,p->transform+4,p->transform+8,NULL);
   struct ssx3_scene_spatial_box box;memcpy(box.minimum,p->motion.pose_460,16);memcpy(box.maximum,p->motion.pose_470,16);
-  e=ssx3_player_nearby_refresh(&p->nearby,&box);}
+  e=ssx3_player_nearby_refresh(&p->nearby,&box);
+  if(!e)e=ssx3_player_nearby_begin(&p->nearby,owners->object_pool,&box,&(int){0});}
  struct ssx3_player_ground_contact contact={0};int found=0;
  if(!e)e=ssx3_player_nearby_nearest_ground(&p->nearby,owners->render,scene->bone_transforms[hips],300,1,&contact,&found);
  if(!e&&(!found||contact.object!=target||contact.segment<0||!player_dynamic_finite(contact.normal,4)))e=EIO;
@@ -2364,6 +2380,7 @@ static int player_dynamic_probe(struct player_speech_fixture *f,struct ssx3_play
  error=ssx3_player_frame_pose(p,&f->reset);if(error)goto done;
  struct ssx3_scene_spatial_box box;memcpy(box.minimum,p->motion.pose_460,16);memcpy(box.maximum,p->motion.pose_470,16);
  error=ssx3_player_nearby_refresh(&p->nearby,&box);if(error)goto done;
+ error=ssx3_player_nearby_begin(&p->nearby,owners.object_pool,&box,&(int){0});if(error)goto done;
  struct ssx3_player_ground_contact contact={0};int hit=0;
  stage="spline-query";error=ssx3_player_nearby_nearest_ground(&p->nearby,game->render,
   scene->bone_transforms[hips],300.0f,1,&contact,&hit);if(error)goto done;
@@ -2397,6 +2414,7 @@ static int player_dynamic_probe(struct player_speech_fixture *f,struct ssx3_play
  error=ssx3_player_frame_pose(p,&f->reset);if(error)goto done;
  memcpy(box.minimum,p->motion.pose_460,16);memcpy(box.maximum,p->motion.pose_470,16);
  error=ssx3_player_nearby_refresh(&p->nearby,&box);if(error)goto done;
+ error=ssx3_player_nearby_begin(&p->nearby,owners.object_pool,&box,&(int){0});if(error)goto done;
  stage="post-bailout-spline-query";hit=0;
  error=ssx3_player_nearby_nearest_ground(&p->nearby,game->render,scene->bone_transforms[hips],300.0f,1,&contact,&hit);
  if(error||!hit||contact.object!=object||contact.kind!=2||contact.material_part!=1){if(!error)error=EIO;goto done;}
@@ -2445,6 +2463,7 @@ static int player_dynamic_probe(struct player_speech_fixture *f,struct ssx3_play
  error=ssx3_player_frame_pose(p,&f->reset);if(error)goto done;
  memcpy(box.minimum,p->motion.pose_460,16);memcpy(box.maximum,p->motion.pose_470,16);
  error=ssx3_player_nearby_refresh(&p->nearby,&box);if(error)goto done;
+ error=ssx3_player_nearby_begin(&p->nearby,owners.object_pool,&box,&(int){0});if(error)goto done;
  hit=0;error=ssx3_player_nearby_nearest_ground(&p->nearby,game->render,scene->bone_transforms[hips],300.0f,1,&contact,&hit);
  if(error||!hit||contact.object!=object){if(!error)error=EIO;goto done;}
  error=player_dynamic_incoming(p,scene->bone_transforms[hips],&contact);if(error)goto done;
@@ -2510,6 +2529,7 @@ static int player_dynamic_probe(struct player_speech_fixture *f,struct ssx3_play
    error=ssx3_player_frame_pose(p,&f->reset);if(error)goto done;
    memcpy(box.minimum,p->motion.pose_460,16);memcpy(box.maximum,p->motion.pose_470,16);
    error=ssx3_player_nearby_refresh(&p->nearby,&box);if(error)goto done;
+   error=ssx3_player_nearby_begin(&p->nearby,owners.object_pool,&box,&(int){0});if(error)goto done;
    query=(struct ssx3_player_world_query){0};selected=(struct ssx3_world_contact){0};found=0;penetration=0.0f;++attempts;
    error=ssx3_player_nearby_collect_impacts(&p->nearby,p->motion.rider,f->reset.world,
     f->game.process->player.impact_zero_direction,&query);
@@ -2564,6 +2584,7 @@ static int player_dynamic_probe(struct player_speech_fixture *f,struct ssx3_play
  ssx3_player_update_bounds(&p->motion,p->bounds_center,p->transform,p->transform+4,p->transform+8,NULL);
  memcpy(box.minimum,p->motion.pose_460,16);memcpy(box.maximum,p->motion.pose_470,16);
  error=ssx3_player_nearby_refresh(&p->nearby,&box);if(error)goto done;
+ error=ssx3_player_nearby_complete(&p->nearby,owners.object_pool);if(error)goto done;
  held_spline=0;for(int32_t i=0;i<p->nearby.other_count;i++)if(p->nearby.other[i]==&spline->spatial)held_spline=1;
  if(!held_spline){error=EIO;goto done;}
  fprintf(stderr,"PLAYER_DYNAMIC_CONTACT actual_BAM8_part=1 lane5_absent force=%g changed_pose=1 surface_velocity=1 mesh_attempts=%u face=%zu\n",actor->force_4c,attempts,face);

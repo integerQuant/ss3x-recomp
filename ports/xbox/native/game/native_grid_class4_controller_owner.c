@@ -1,4 +1,5 @@
 #include "native_grid_class4_controller.h"
+#include "native_grid_roller_controller.h"
 #include "native_replay_frames.h"
 #include "native_grid_class4_owner.h"
 #include "native_grid_class14_owner.h"
@@ -13,6 +14,15 @@
 #include "native_renderer_numeric.h"
 #include "native_renderer_owner.h"
 #include "native_game_process_context.h"
+#include "native_gameplay_owner.h"
+#include "native_gameplay_actor_registry.h"
+#include "native_first_state_owner.h"
+#include "native_sound_process.h"
+#include "native_sound_object_records.h"
+#include "native_sound_player_special.h"
+#include "native_wscript_process.h"
+#include "native_world_audio_triggers.h"
+#include "native_sound_cancel_outcome.h"
 #include "native_game_random.h"
 #include "native_scene_light_region.h"
 #include <errno.h>
@@ -162,7 +172,9 @@ int ssx3_grid_controller_open_actor(struct ssx3_grid_class4_controller **out,
  struct ssx3_grid_object *object=binding->object;
  if(binding->kind==SSX3_GRID_ACTOR_CLASS14&&binding->class14&&binding->class14->retiring)return EBUSY;
  if(binding->kind==SSX3_GRID_ACTOR_CLASS0&&binding->class0&&binding->class0->retiring)return EBUSY;
- if(p->object_count<=0||p->object_count>64)return ERANGE;
+ if(p->object_count<=0)return ERANGE;
+ if((size_t)p->object_count>s->object_pool->capacity)return ENOSPC;
+ if((size_t)p->object_count>SIZE_MAX/sizeof(struct ssx3_grid_class4_controller_record)||(size_t)p->object_count>SIZE_MAX/sizeof(struct ssx3_grid_object *))return EOVERFLOW;
  uint32_t selector=(uint32_t)p->path;unsigned category=(unsigned char)selector;size_t index=selector>>8;
  struct ssx3_world_resource_collection *collection=category==255?s->world->shared:
   (category<s->world->category_count?s->world->categories[category]:NULL);
@@ -186,7 +198,8 @@ int ssx3_grid_controller_open_actor(struct ssx3_grid_class4_controller **out,
  enum ssx3_numeric_order low=ssx3_native_original_compare_f32(c->distance,0.0f);
  enum ssx3_numeric_order high=ssx3_native_original_compare_f32(c->distance,c->path.total);
  if(low==SSX3_NUM_LESS||high==SSX3_NUM_GREATER)c->distance=0.0f;
- c->part_count=(size_t)object->model->model.part_count;
+ if(object->model->model.part_count<0||(size_t)object->model->model.part_count>object->model->model.part_capacity)return EINVAL;
+ c->part_count=(size_t)object->model->model.part_count;if(c->part_count>SIZE_MAX/sizeof *c->part_matrices)return EOVERFLOW;
  c->records=calloc(c->object_count,sizeof *c->records);c->objects=calloc(c->object_count,sizeof *c->objects);
  if(c->part_count)c->part_matrices=calloc(c->part_count,sizeof *c->part_matrices);
  if(!c->records||!c->objects||(c->part_count&&!c->part_matrices))return ENOMEM;
@@ -212,10 +225,43 @@ int ssx3_grid_class4_controller_open(struct ssx3_grid_class4_controller **out,
 {return a?ssx3_grid_controller_open_actor(out,s,&a->actor,p):EINVAL;}
 int ssx3_grid_class4_controller_close(struct ssx3_grid_class4_controller **slot)
 {
- if(!slot||!*slot)return EINVAL;struct ssx3_grid_class4_controller *c=*slot;
+ if(!slot||!*slot)return EINVAL;struct ssx3_grid_class4_controller *c=*slot;c->retire_pending=0;
  if(c->objects)for(size_t i=0;i<c->object_count;i++)if(c->objects[i]){
-  int e=ssx3_grid_dynamic_object_release(c->pool,&c->objects[i],c->scene);if(e)return e;
+  struct ssx3_native_sound_context *sound=c->process&&c->process->frontend&&c->process->frontend->audio?c->process->frontend->audio->owner:NULL;
+  if(sound&&sound->object_stop.object==c->objects[i]){
+   struct ssx3_wscript_process *script=sound->object_stop.script;if(!script)return ENODATA;
+   if(script->vm_depth||script->vm_continuation||script->current_contact||script->current_impact)return EBUSY;
+   struct ssx3_sound_cancel_outcome child={0};int e=ssx3_sound_object_stop_abort_continue(sound,&child);
+   if(child.operation_error&&!c->retire_operation_error)c->retire_operation_error=child.operation_error;
+   if(child.cleanup_error&&!c->retire_cleanup_error)c->retire_cleanup_error=child.cleanup_error;
+   if(!child.completed){if((c->retire_operation_error||c->retire_cleanup_error)&&!c->retire_error_reported){c->retire_error_reported=1;return c->retire_operation_error?c->retire_operation_error:c->retire_cleanup_error;}c->retire_pending=child.pending&&!c->retire_operation_error&&!c->retire_cleanup_error;return e?e:EBUSY;}
+   if(e&&!c->retire_operation_error&&!c->retire_cleanup_error)c->retire_cleanup_error=e;
+   if((c->retire_operation_error||c->retire_cleanup_error)&&!c->retire_error_reported){c->retire_error_reported=1;return c->retire_operation_error?c->retire_operation_error:c->retire_cleanup_error;}
+  }
+  if(sound&&sound->challenge_object_cue.active&&sound->challenge_object_cue.object==c->objects[i]){
+   struct ssx3_wscript_process *script=sound->challenge_object_cue.owner;if(!script)return ENODATA;
+   if(script->vm_depth||script->vm_continuation||script->current_contact||script->current_impact)return EBUSY;
+   struct ssx3_sound_cancel_outcome child={0};int e=ssx3_sound_challenge_object_cue_abort_continue(sound,script,&child);
+   if(child.operation_error&&!c->retire_operation_error)c->retire_operation_error=child.operation_error;
+   if(child.cleanup_error&&!c->retire_cleanup_error)c->retire_cleanup_error=child.cleanup_error;
+   if(!child.completed){if((c->retire_operation_error||c->retire_cleanup_error)&&!c->retire_error_reported){c->retire_error_reported=1;return c->retire_operation_error?c->retire_operation_error:c->retire_cleanup_error;}c->retire_pending=child.pending&&!c->retire_operation_error&&!c->retire_cleanup_error;return e?e:EBUSY;}
+   if(e&&!c->retire_operation_error&&!c->retire_cleanup_error)c->retire_cleanup_error=e;
+   if((c->retire_operation_error||c->retire_cleanup_error)&&!c->retire_error_reported){c->retire_error_reported=1;return c->retire_operation_error?c->retire_operation_error:c->retire_cleanup_error;}
+  }
+  if(sound&&(c->objects[i]->property_readers||c->objects[i]->query_readers)){
+   struct ssx3_sound_cancel_outcome child={0};int pending=0,e=ssx3_sound_object_retire_object_continue(sound,c->objects[i],c,&pending,&child);
+   if(child.operation_error&&!c->retire_operation_error)c->retire_operation_error=child.operation_error;
+   if(child.cleanup_error&&!c->retire_cleanup_error)c->retire_cleanup_error=child.cleanup_error;
+   if(!child.completed){if((c->retire_operation_error||c->retire_cleanup_error)&&!c->retire_error_reported){c->retire_error_reported=1;return c->retire_operation_error?c->retire_operation_error:c->retire_cleanup_error;}
+    c->retire_pending=pending&&!c->retire_operation_error&&!c->retire_cleanup_error;return e?e:EBUSY;}
+   if(e&&!c->retire_operation_error&&!c->retire_cleanup_error)c->retire_cleanup_error=e;
+   if((c->retire_operation_error||c->retire_cleanup_error)&&!c->retire_error_reported){c->retire_error_reported=1;return c->retire_operation_error?c->retire_operation_error:c->retire_cleanup_error;}}
+  if(sound&&sound->process&&sound->process->world_audio){int e=ssx3_world_audio_forget_object(sound->process->world_audio,c->objects[i]);if(e){if(e!=EBUSY&&e!=EAGAIN&&!c->retire_cleanup_error)c->retire_cleanup_error=e;return e;}}
+  struct ssx3_native_gameplay_state *game=c->process?c->process->gameplay:NULL;
+  if(game&&game->actor_registry&&game->actor_registry->queue_bound){int e=ssx3_grid_actor_change_remove_object(&game->actor_registry->changes,c->objects[i]);if(e){if(e!=EBUSY&&e!=EAGAIN&&!c->retire_cleanup_error)c->retire_cleanup_error=e;return e;}}
+  int pending=0,e=ssx3_grid_dynamic_object_release_continue(c->pool,&c->objects[i],c->scene,&pending);if(e){if(e!=EBUSY&&e!=EAGAIN&&!c->retire_cleanup_error)c->retire_cleanup_error=e;c->retire_pending=pending&&!c->retire_operation_error&&!c->retire_cleanup_error&&c->follow_object!=c->objects[i];return e;}
  }
+ ssx3_grid_roller_close(&c->roller);
  if(c->follow_object)ssx3_grid_object_query_release(c->follow_object);
  ssx3_grid_controller_path_close(&c->path);free(c->part_matrices);free(c->records);free(c->objects);free(c);*slot=NULL;return 0;
 }
@@ -363,7 +409,8 @@ int ssx3_grid_controller_type2_replay_write(const struct ssx3_grid_class4_contro
 {
  if(!c||c->kind!=SSX3_GRID_CLASS4_CONTROLLER_TYPE2||!c->objects||!f||f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1)return EINVAL;
  const struct ssx3_grid_object *object=ctl_bound_object(c);if(!object)return EINVAL;
- if(!c->object_count||c->object_count>64)return ERANGE;uint32_t key;int e=ctl_path_selector(world,c,&key);if(e)return e;
+ if(!c->object_count||c->object_count>INT32_MAX)return ERANGE;
+ if(c->object_count>(UINT32_MAX-64u)/4u)return EOVERFLOW;uint32_t key;int e=ctl_path_selector(world,c,&key);if(e)return e;
  unsigned char p[64]={0};ctl_word(p,(uint32_t)c->object_count);ctl_put(p+4,&c->orientation_mode);ctl_put(p+8,&c->roll);
  ctl_put(p+12,&c->distance);ctl_put(p+16,&c->speed);ctl_put(p+20,&c->extent);p[24]=(uint8_t)c->enabled;
  for(unsigned i=0;i<4;i++)ctl_put(p+28+4*i,&c->offset[i]);p[44]=(uint8_t)c->pose_dirty;ctl_word(p+48,c->activation_count);
@@ -376,7 +423,10 @@ int ssx3_grid_controller_type2_replay_restore(struct ssx3_grid_class4_controller
 {
  if(!out||*out||!s||!s->world||!s->scene||!s->object_pool||!s->render||!s->process||!binding||!binding->object||!binding->object->model||!f||f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1)return EINVAL;
  unsigned char p[64];int e=ssx3_replay_frame_read(f,p,sizeof p);if(e)return e;
- uint32_t count=ctl_read_word(p),key=ctl_read_word(p+52);if(!count||count>64)return ERANGE;
+ uint32_t count=ctl_read_word(p),key=ctl_read_word(p+52);if(!count||count>INT32_MAX)return ERANGE;
+ if((size_t)count>s->object_pool->capacity)return ENOSPC;
+ if((size_t)count>SIZE_MAX/sizeof(struct ssx3_grid_class4_controller_record)||(size_t)count>SIZE_MAX/sizeof(struct ssx3_grid_object *))return EOVERFLOW;
+ uint32_t remaining;e=ssx3_replay_frame_remaining(f,&remaining);if(e)return e;if(count>remaining/4u)return ENODATA;
  if(ctl_read_word(p+60)!=binding->object->draw.lighting_subject.handle)return ENOTSUP;
  unsigned category=(unsigned char)key;size_t index=key>>8;
  struct ssx3_world_resource_collection *collection=category==255?s->world->shared:category<s->world->category_count?s->world->categories[category]:NULL;
@@ -389,7 +439,8 @@ int ssx3_grid_controller_type2_replay_restore(struct ssx3_grid_class4_controller
  c->enabled=p[24];for(unsigned i=0;i<4;i++)ctl_get(p+28+4*i,&c->offset[i]);c->activation_count=ctl_read_word(p+48);
  e=ssx3_grid_controller_path_open(&c->path,path);if(e)return e;c->source_path_selector=key;c->source_path_selector_valid=1;
  for(int32_t i=0;i<cursor;i++){if(!c->path.current->next)return ENODATA;c->path.current=c->path.current->next;++c->path.index;}
- c->part_count=(size_t)binding->object->model->model.part_count;c->records=calloc(count,sizeof *c->records);c->objects=calloc(count,sizeof *c->objects);
+ if(binding->object->model->model.part_count<0||(size_t)binding->object->model->model.part_count>binding->object->model->model.part_capacity)return EINVAL;
+ c->part_count=(size_t)binding->object->model->model.part_count;if(c->part_count>SIZE_MAX/sizeof *c->part_matrices)return EOVERFLOW;c->records=calloc(count,sizeof *c->records);c->objects=calloc(count,sizeof *c->objects);
  if(c->part_count)c->part_matrices=calloc(c->part_count,sizeof *c->part_matrices);
  if(!c->records||!c->objects||(c->part_count&&!c->part_matrices))return ENOMEM;
  for(size_t i=0;i<count;i++){unsigned char q[4];e=ssx3_replay_frame_read(f,q,4);if(e)return e;

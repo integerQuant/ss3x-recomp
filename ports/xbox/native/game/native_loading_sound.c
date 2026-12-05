@@ -20,7 +20,7 @@ int ssx3_native_loading_sound_start(struct ssx3_native_loading_sound *s,struct s
  int e=admission(audio);if(e){*error=e;return 0;}
  struct ssx3_native_sound_context *o=audio->owner;struct ssx3_native_sound_process *p=o->process;
  struct ssx3_sound_context *c=&o->inherited.context;
- s->audio=audio;s->attempted=1;s->accepted_handle=-1;
+ s->audio=audio;s->attempted=1;s->accepted_handle=-1;s->monitor_admitted=0;s->unresolved_partial=0;s->start_error=0;
  e=ssx3_sound_context_push(c);if(e)goto failed;
  int frame=c->depth;c->base_volume[frame]=127;c->current[frame].layer.volume=127;
  c->volume_control[frame]=&o->settings.values[1].effective;
@@ -46,13 +46,8 @@ failed:
 int ssx3_native_loading_sound_stop(struct ssx3_native_loading_sound *s,int *error)
 {
  if(!error)return 0;*error=0;if(!s||!s->attempted||!s->audio){*error=EINVAL;return 0;}
- /* Fatal launch failure has no callback or loan into this descriptor. Each
-  * admitted group is already owned by the Sound process pool, including a
-  * group whose release failed. Device shutdown phase2 retires those actual
-  * groups before its banks/pool. Relinquish only this borrow, preserving the
-  * launch error so the failed state cannot advance as successful playback. */
  if(s->start_error&&!s->monitor_admitted){
-  *error=s->start_error;s->audio=NULL;s->attempted=0;return 0;
+  s->audio=NULL;s->attempted=0;return 1;
  }
  int e=admission(s->audio);if(e){*error=e;return 0;}
  /* An admitted monitor still owns its real pending operation. */
@@ -64,5 +59,5 @@ int ssx3_native_loading_sound_stop(struct ssx3_native_loading_sound *s,int *erro
   if(!s->start_error)s->audio->map_effect_handle=-1;
   s->accepted_handle=-1;if(e){s->audio=NULL;s->attempted=0;*error=e;return 0;}
  }
- *error=s->start_error;s->audio=NULL;s->attempted=0;return !*error;
+ s->audio=NULL;s->attempted=0;return 1;
 }

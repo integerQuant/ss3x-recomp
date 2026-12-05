@@ -1,5 +1,6 @@
 #include "native_grid_class4_owner.h"
 #include "native_grid_basic_owner.h"
+#include "native_grid_basic_variant.h"
 #include "native_grid_replay_object.h"
 #include "native_grid_basic_replay.h"
 #include "native_replay_frames.h"
@@ -113,20 +114,25 @@ int ssx3_grid_script_create_class4(const struct ssx3_grid_script_actor_services 
 
 int ssx3_grid_basic_replay_open(struct ssx3_grid_basic_actor **out,const struct ssx3_grid_script_actor_services *s,unsigned bucket,const struct ssx3_grid_basic_replay_prefix *p)
 {
- if(!out||*out||!s||!s->world||!s->scene||!s->actors||!s->actors->changes||!s->render||!s->process||!s->script||!p||(p->type&0xffffu)!=1)return EINVAL;
+ if(!out||*out||!s||!s->world||!s->scene||!s->actors||!s->actors->changes||!s->render||!s->process||!s->script||!p)return EINVAL;
+ unsigned cls=p->type&0xffffu;if(cls<1||cls>3)return EINVAL;
  struct ssx3_grid_object *object=ssx3_grid_replay_object(s->world,s->object_pool,p->object);
- if(!object||!object->model)return ENODATA;if(object->retired||object->actor)return EBUSY;
- struct ssx3_grid_basic_actor *b=calloc(1,sizeof *b);if(!b)return ENOMEM;struct ssx3_grid_class4_actor *a=&b->base;
+ if(!object||!object->model)return ENODATA;if(object->retired||(object->actor&&object->actor->object==object))return EBUSY;
+ const struct ssx3_patch_model *model=&object->model->model;
+ if(model->part_count<0||(size_t)model->part_count>model->part_capacity||(!model->parts&&model->part_count))return EINVAL;
+ size_t parts=(size_t)model->part_count,allocation=cls==1?sizeof(struct ssx3_grid_basic_actor):cls==2?sizeof(struct ssx3_grid_basic_class2):sizeof(struct ssx3_grid_basic_class3);
+ if(cls==3){if(parts>(SIZE_MAX-allocation)/sizeof(float[16]))return EOVERFLOW;allocation+=parts*sizeof(float[16]);}
+ struct ssx3_grid_basic_actor *b=calloc(1,allocation);if(!b)return ENOMEM;struct ssx3_grid_class4_actor *a=&b->base;
+ if(cls==3)((struct ssx3_grid_basic_class3 *)b)->snapshot=parts?(float (*)[16])((struct ssx3_grid_basic_class3 *)b+1):NULL;
  a->lifetime.references=1;a->lifetime.destroy=destroy;a->lifetime.owner=a;a->scene=s->scene;a->process=s->process;a->render=s->render;
  int e=ssx3_wscript_actor_acquire(s->script);if(e){free(b);return e;}a->script=s->script;
  if(!ssx3_grid_object_query_retain(object)){ssx3_wscript_actor_release(a->script);free(b);return EBUSY;}a->object=object;
- e=ssx3_grid_actor_process_restore(s->actors,&a->actor,bucket,1,p->id);if(e){ssx3_scene_spatial_lifetime_release(&a->lifetime);return e;}
+ e=ssx3_grid_actor_process_restore(s->actors,&a->actor,bucket,cls,p->id);if(e){ssx3_scene_spatial_lifetime_release(&a->lifetime);return e;}
  a->actor.lifetime=&a->lifetime;a->actor.kind=SSX3_GRID_ACTOR_BASIC;a->actor.basic=b;a->actor.object=object;a->actor.bound=1;
  a->actor.source_flags=(uint16_t)(p->type>>16);a->actor.draw_blend=p->blend;a->countdown_1c=p->countdown;a->source_suppress_draw=p->suppress;
  object->actor=&a->actor;uint32_t old=object->draw.lighting_subject.flags;object->draw.lighting_subject.flags=old^((p->flags^old)&0xfcffu);
  object->spatial.kind=object->draw.lighting_subject.flags;
- if(object->model->model.part_count<0){ssx3_scene_spatial_lifetime_release(&a->lifetime);return EINVAL;}
- a->part_count=(size_t)object->model->model.part_count;*out=b;return 0;
+ a->part_count=parts;*out=b;return 0;
 }
 int ssx3_grid_basic_replay_finish(struct ssx3_grid_basic_actor *b,const struct ssx3_grid_basic_replay_suffix *p)
 {
@@ -168,13 +174,13 @@ int ssx3_grid_class4_replay_write(const struct ssx3_grid_class4_actor *a,const s
  if(a->attachments){e=ssx3_grid_replay_attachments_write(a->attachments,a->object,w,f);if(e)return e;}
  return ssx3_replay_frame_write(f,tail,sizeof tail);
 }
-int ssx3_grid_class4_replay_restore(struct ssx3_grid_class4_actor **out,const struct ssx3_grid_script_actor_services *s,unsigned bucket,struct ssx3_replay_frame *f)
+static int class4_replay_begin(struct ssx3_grid_class4_actor **out,const struct ssx3_grid_script_actor_services *s,unsigned bucket,struct ssx3_replay_frame *f,struct ssx3_grid_replay_actor_stage *stage)
 {
  if(!out||*out||!s||!s->world||!s->scene||!s->actors||!s->actors->changes||!s->render||!s->process||!s->script||!f||f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1)return EINVAL;
- unsigned char prefix[26],tail[69];int e=ssx3_replay_frame_read(f,prefix,sizeof prefix);if(e)return e;
+ unsigned char prefix[26];int e=ssx3_replay_frame_read(f,prefix,sizeof prefix);if(e)return e;
  uint32_t type=class4_word(prefix),id=class4_word(prefix+4),selector=class4_word(prefix+8),flags=class4_word(prefix+12);
  if((type&0xffffu)!=4)return EINVAL;struct ssx3_grid_object *object=ssx3_grid_replay_object(s->world,s->object_pool,selector);
- if(!object||!object->model)return ENODATA;if(object->retired||object->actor)return EBUSY;
+ if(!object||!object->model)return ENODATA;if(object->retired||(object->actor&&object->actor->object==object))return EBUSY;
  const struct ssx3_patch_model *model=&object->model->model;
  if(model->part_count<0||(size_t)model->part_count>model->part_capacity||(!model->parts&&model->part_count))return EINVAL;
  struct ssx3_grid_class4_actor *a=calloc(1,sizeof *a);if(!a)return ENOMEM;a->part_count=(size_t)model->part_count;
@@ -185,7 +191,14 @@ int ssx3_grid_class4_replay_restore(struct ssx3_grid_class4_actor **out,const st
  a->actor.lifetime=&a->lifetime;a->actor.kind=SSX3_GRID_ACTOR_CLASS4;a->actor.class4=a;a->actor.object=object;a->actor.bound=1;
  a->actor.source_flags=(uint16_t)(type>>16);class4_get_value(&a->countdown_1c,prefix+16);class4_get_value(&a->actor.draw_blend,prefix+20);a->source_suppress_draw=prefix[24];
  object->actor=&a->actor;uint32_t old=object->draw.lighting_subject.flags;object->draw.lighting_subject.flags=old^((flags^old)&0xfcffu);object->spatial.kind=object->draw.lighting_subject.flags;*out=a;
- if(prefix[25]){e=ssx3_grid_replay_attachments_restore(&a->attachments,&a->pending_controller,&a->actor,object,s,f);if(e)return e;}
+ stage->attached=prefix[25];
+ if(stage->attached){e=ssx3_grid_replay_attachments_restore_begin(&a->attachments,&a->pending_controller,&a->actor,object,s,f,&stage->attachments);if(e)return e;}
+ return 0;
+}
+static int class4_replay_finish(struct ssx3_grid_class4_actor *a,const struct ssx3_grid_script_actor_services *s,struct ssx3_replay_frame *f,struct ssx3_grid_replay_actor_stage *stage)
+{
+ unsigned char tail[69];int e;const struct ssx3_patch_model *model=&a->object->model->model;
+ if(stage->attached){e=ssx3_grid_replay_attachments_restore_finish(a->attachments,a->object,s,f,&stage->attachments);if(e)return e;}
  e=ssx3_replay_frame_read(f,tail,sizeof tail);if(e)return e;
  class4_get_value(&a->position_28,tail);class4_get_value(&a->position_2c,tail+4);class4_get_value(&a->previous_30,tail+8);class4_get_value(&a->previous_34,tail+12);
  a->changed=1;memcpy(a->replay_padding_39,tail+17,3);
@@ -197,4 +210,19 @@ int ssx3_grid_class4_replay_restore(struct ssx3_grid_class4_actor **out,const st
  for(size_t i=0;i<a->part_count;i++)if(model->parts[i].secondary){e=ssx3_grid_class4_motion_bind(&a->motions[i],model->parts[i].secondary);if(e)return e;
   e=ssx3_grid_class4_motion_pose(&a->motions[i],a->position_2c,a->part_world[i]);if(e)return e;}
  return 0;
+}
+int ssx3_grid_class4_replay_restore_begin(struct ssx3_grid_class4_actor **out,const struct ssx3_grid_script_actor_services *s,unsigned bucket,struct ssx3_replay_frame *f,struct ssx3_grid_replay_actor_stage *stage)
+{
+ if(!stage)return EINVAL;if(stage->stage)return stage->error?stage->error:EBUSY;stage->stage=1;
+ int e=class4_replay_begin(out,s,bucket,f,stage);if(e)return stage->error=e;stage->stage=2;return 0;
+}
+int ssx3_grid_class4_replay_restore_finish(struct ssx3_grid_class4_actor *a,const struct ssx3_grid_script_actor_services *s,struct ssx3_replay_frame *f,struct ssx3_grid_replay_actor_stage *stage)
+{
+ if(!a||!a->object||!a->object->model||!s||!f||!stage)return EINVAL;if(stage->error)return stage->error;if(stage->stage!=2)return EINVAL;stage->stage=3;
+ int e=class4_replay_finish(a,s,f,stage);if(e)return stage->error=e;stage->stage=4;return 0;
+}
+int ssx3_grid_class4_replay_restore(struct ssx3_grid_class4_actor **out,const struct ssx3_grid_script_actor_services *s,unsigned bucket,struct ssx3_replay_frame *f)
+{
+ struct ssx3_grid_replay_actor_stage stage={0};int e=ssx3_grid_class4_replay_restore_begin(out,s,bucket,f,&stage);if(e)return e;
+ return ssx3_grid_class4_replay_restore_finish(*out,s,f,&stage);
 }

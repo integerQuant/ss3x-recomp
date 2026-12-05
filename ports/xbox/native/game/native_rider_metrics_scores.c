@@ -125,7 +125,7 @@ int ssx3_rider_metrics_course_reset(struct ssx3_rider_metrics *m,int wipeout,
  int error=ssx3_rider_metrics_finalize_wipeout(m,&value);
  if(error)return error;
  uint32_t bits;memcpy(&bits,&value,sizeof bits);
- m->statistics.wipeout_cost+=bits;
+ m->statistics.contact_cost+=bits;
  ssx3_rider_metrics_clear_trick(m);
  ssx3_rider_metrics_clear_chain(m);
  ++m->statistics.statistic_24;

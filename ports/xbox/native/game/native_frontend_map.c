@@ -8,6 +8,7 @@
 #include "native_map_textures.h"
 #include "native_ui_sprite.h"
 #include "native_ui_screen.h"
+#include "native_ui_context.h"
 #include "native_ui_graph.h"
 #include "native_fe_ui_context.h"
 #include "native_renderer_numeric.h"
@@ -228,7 +229,7 @@ int ssx3_frontend_map_image_close(struct ssx3_frontend_map_image *image,struct s
  *image=(struct ssx3_frontend_map_image){.slot=-1};return 0;
 }
 static void map_visibility(struct ssx3_ui_screen *screen,const char *name,int visible)
-{struct ssx3_ui_object *o=ssx3_ui_graph_find(&screen->graph,ssx3_ui_name_id(name));if(o)ssx3_ui_object_set_visible(o,visible);}
+{struct ssx3_ui_object *o=ssx3_ui_context_find(screen->context,ssx3_ui_name_id(name));if(o)ssx3_ui_object_set_visible(o,visible);}
 int ssx3_frontend_map_image_update(struct ssx3_frontend_map_image *image,struct ssx3_map_textures *textures,
  struct ssx3_ui_screen *screen,struct ssx3_ui_sprite *sprite,int32_t stage,int32_t context_kind,
  int32_t selected_peak,int map_tab,int closing)

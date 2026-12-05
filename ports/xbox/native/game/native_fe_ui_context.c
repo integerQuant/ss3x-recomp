@@ -9,7 +9,7 @@ static int notify(struct ssx3_ui_context *base,struct ssx3_ui_context *child,uin
 {(void)base;(void)child;(void)event;*error=0;return 1;}
 static const struct ssx3_ui_context_ops fe_ops= {.deactivate=end,.close_screens=ssx3_ui_context_close_screens_callback,.parent_notify=notify,.update_input=ssx3_native_ui_input_fe_update,.handle_command=handle_command,.draw=ssx3_fe_ui_context_draw_screens};
 void ssx3_fe_ui_context_construct(struct ssx3_fe_ui_context *context,struct ssx3_ui_engine *engine)
-{context->base.next=context->base.previous=context->base.parent=NULL;context->base.first_screen=context->base.last_screen=NULL;context->base.registered=0;context->base.primary_registered=0;context->base.ops=&fe_ops;context->base.engine=engine;context->base.identity=0;context->base.state_flags=0x218;context->base.retirement_phase=0;context->base.retirement_deactivate_pending=0;context->base.input_pending=0;context->base.input_controller=0xff;context->base.retirement_notify_pending=context->base.retirement_parented=context->base.retirement_found=0;context->base.retirement_next=NULL;context->base.current_controller=0xff;context->base.controller_mask=0x0f;context->base.pause_allowed_49=0;context->base.equipment_category=-1;}
+{context->base.next=context->base.previous=context->base.parent=NULL;context->base.first_screen=context->base.last_screen=NULL;context->base.registered=0;context->base.primary_registered=0;context->base.ops=&fe_ops;context->base.engine=engine;context->base.identity=0;context->base.state_flags=0x218;context->base.retirement_phase=0;context->base.retirement_deactivate_pending=context->base.activation_pending=0;context->base.input_pending=0;context->base.input_controller=0xff;context->base.retirement_notify_pending=context->base.retirement_parented=context->base.retirement_found=0;context->base.retirement_next=context->base.retiring_next=NULL;context->base.retirement_owned=context->base.retirement_executing=0;context->base.current_controller=0xff;context->base.controller_mask=0x0f;context->base.pause_allowed_49=0;context->base.equipment_category=-1;}
 /* 202CD0/202D10, preserving signed input-byte promotion and 32-bit wrap. */
 uint32_t ssx3_ui_name_id(const char *name)
 {
@@ -31,7 +31,7 @@ enum ssx3_ui_engine_status ssx3_fe_ui_context_open_snow(struct ssx3_fe_ui_contex
 enum ssx3_ui_engine_status ssx3_fe_ui_context_start(struct ssx3_fe_ui_context *c,
  const float initial[3])
 {
- if(!c||!c->base.engine||!initial)return SSX3_UI_ENGINE_INVALID;
+ if(!c||!c->base.engine||!initial||c->base.retirement_owned||c->base.retirement_executing)return SSX3_UI_ENGINE_INVALID;
  struct ssx3_ui_screen *screen=NULL;
  enum ssx3_ui_engine_status status=ssx3_fe_ui_context_open_snow(c,&screen,initial);
  if(status!=SSX3_UI_ENGINE_OK)return status;

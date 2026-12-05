@@ -4,7 +4,7 @@
 #include <stdint.h>
 /* ED1B0 owns actual serialized frame bytes and native list links. This is
  * neither an Xbox object layout nor an implementation of the state codec. */
-struct ssx3_wscript_program;
+struct ssx3_wscript_program;struct ssx3_grid_record12;
 enum ssx3_replay_frame_encoding {SSX3_REPLAY_FRAME_UNSET,SSX3_REPLAY_FRAME_ORIGINAL,SSX3_REPLAY_FRAME_NATIVE_V1};
 struct ssx3_replay_frame {
  unsigned char *payload,*write_cursor,*read_cursor;
@@ -12,6 +12,7 @@ struct ssx3_replay_frame {
  uint32_t bytes;
  enum ssx3_replay_frame_encoding encoding;
  const struct ssx3_wscript_program **program_refs;size_t program_count,program_capacity;
+ struct ssx3_grid_record12 **collision_refs;size_t collision_count,collision_capacity;
  struct ssx3_replay_frame *reference_owner;unsigned reference_borrowers,borrowed_bytes;
  struct ssx3_replay_frame *next,*previous;
  uint32_t flags;
@@ -35,6 +36,9 @@ int ssx3_replay_frame_rewind_write(struct ssx3_replay_frame *);
 int ssx3_replay_frame_write(struct ssx3_replay_frame *,const void *,uint32_t);
 int ssx3_replay_frame_program_id(struct ssx3_replay_frame *,const struct ssx3_wscript_program *,uint32_t *);
 int ssx3_replay_frame_program_get(const struct ssx3_replay_frame *,uint32_t,const struct ssx3_wscript_program **);
+int ssx3_replay_frame_collision_id(struct ssx3_replay_frame *,struct ssx3_grid_record12 *,uint32_t *);
+int ssx3_replay_frame_collision_get(const struct ssx3_replay_frame *,uint32_t,struct ssx3_grid_record12 **);
+int ssx3_replay_frame_remaining(const struct ssx3_replay_frame *,uint32_t *);
 int ssx3_replay_frame_read(struct ssx3_replay_frame *,void *,uint32_t);
 void ssx3_replay_frame_list_reset(struct ssx3_replay_frame_list *);
 void ssx3_replay_frame_list_append(struct ssx3_replay_frame_list *,struct ssx3_replay_frame *);

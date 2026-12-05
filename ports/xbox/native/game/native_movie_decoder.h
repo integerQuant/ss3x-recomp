@@ -6,6 +6,7 @@
 struct ssx3_mad_decoder;
 struct ssx3_native_strm_segment;
 struct ssx3_native_strm;
+struct ssx3_native_strm_retirement;
 /* One real MAD decoder and its admitted output. Stream and file owners stay
  * live until a pending segment is returned and its pin is released. */
 struct ssx3_native_movie_decoder {
@@ -24,6 +25,7 @@ struct ssx3_native_movie_decoder {
   uint32_t skip_remaining;
  } advance;
  int fault, retirement_error, codec_error;
+ int packet_retire_operation_error,packet_retire_error;unsigned packet_retire_active;
  unsigned ready,pinned,returned,decoded;
 };
 /* Fresh owner is zero-initialized; close retires it back to that state. */
@@ -55,6 +57,7 @@ int ssx3_native_movie_decoder_cancel_advance(struct ssx3_native_movie_decoder *)
 int ssx3_native_movie_decoder_pull(struct ssx3_native_movie_decoder *,struct ssx3_native_strm *,unsigned route);
 /* Explicit stop/error cleanup for a still-retained encoded packet. This is
  * separate from decoded-frame release at173140 -> MAD virtual+14/2108A0. */
+int ssx3_native_movie_decoder_retire_packet_continue(struct ssx3_native_movie_decoder *,struct ssx3_native_strm_retirement *);
 int ssx3_native_movie_decoder_retire_packet(struct ssx3_native_movie_decoder *);
 /* Release a returned packet after a terminal return/refill failure, once the
  * synchronous decoder has stopped reading it. completed reports whether the

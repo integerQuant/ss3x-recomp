@@ -63,7 +63,7 @@ int ssx3_gameplay_loader_join_worker(struct ssx3_gameplay_loader *o)
  if(o->error)return o->error;
  struct ssx3_native_gameplay_state *g=o->prefix.game;
  if(o->closing||o->stage!=7||o->post_menu.stage!=15||o->post_menu.initial_phase_stage!=4||
-    !g||g->post_menu!=&o->post_menu||g->state_service.pending!=10||g->process->published_game_module!=g)return EBUSY;
+    !g||g->post_menu!=&o->post_menu||g->state_service.pending!=(o->roster.playback?16:10)||g->state_service.pending_argument||g->process->published_game_module!=g)return EBUSY;
  return ssx3_gameplay_cc990_prefix_join_worker(&o->prefix);
 }
 static int loader_step(struct ssx3_gameplay_loader *o,int *ready,int roster_only)
@@ -115,23 +115,21 @@ int ssx3_gameplay_loader_step(struct ssx3_gameplay_loader *o,int *ready)
 {return loader_step(o,ready,0);}
 int ssx3_gameplay_loader_step_roster(struct ssx3_gameplay_loader *o,int *ready)
 {return loader_step(o,ready,1);}
-int ssx3_gameplay_loader_close(struct ssx3_gameplay_loader *o)
+int ssx3_gameplay_loader_close_continue(struct ssx3_gameplay_loader *o,struct ssx3_grid_retirement_outcome *out)
 {
- if(!o)return EINVAL;
- /* The binding is immutable while submitted. Join before touching the
-  * continuation fields that belong exclusively to the running task. */
- if(o->prefix.worker_task&&(!o->prefix.worker_manager||
-    ssx3_native_execution_manager_pending(o->prefix.worker_manager)==o->prefix.worker_task))return EBUSY;
- if(!o->stage)return 0;
+ if(!out)return EINVAL;*out=(struct ssx3_grid_retirement_outcome){0};if(!o)return EINVAL;
+ out->operation_error=o->error;out->cleanup_error=o->cleanup_error;
+ if(o->prefix.worker_task&&(!o->prefix.worker_manager||ssx3_native_execution_manager_pending(o->prefix.worker_manager)==o->prefix.worker_task))return EBUSY;
+ if(!o->stage&&!o->prefix.game){out->completed=1;return out->cleanup_error;}
  struct ssx3_native_gameplay_state *g=o->prefix.game;
  if(!g||!g->process||!g->process->frontend||!g->process->callbacks)return EINVAL;
- if(!ssx3_process_callbacks_is_actor(g->process->callbacks)||
-    !ssx3_native_file_is_designated_actor(g->process->frontend->files))return EPERM;
- o->closing=1;
- int e=ssx3_gameplay_cc990_prefix_close(&o->prefix);
- /* A busy result with consumed ownership is a real cleanup error. Only
-  * live ownership makes EBUSY/EAGAIN a pending-retirement status. */
- if(e&&(!o->prefix.game||(e!=EBUSY&&e!=EAGAIN))&&!o->cleanup_error)o->cleanup_error=e;
- if(o->prefix.game)return e?e:EBUSY;
- int result=o->cleanup_error;memset(o,0,sizeof *o);return result;
+ if(!ssx3_process_callbacks_is_actor(g->process->callbacks)||!ssx3_native_file_is_designated_actor(g->process->frontend->files))return EPERM;
+ o->closing=1;struct ssx3_grid_retirement_outcome child={0};int error=ssx3_gameplay_cc990_prefix_close_continue(&o->prefix,&child);
+ if(child.operation_error&&!o->error)o->error=child.operation_error;if(child.cleanup_error&&!o->cleanup_error)o->cleanup_error=child.cleanup_error;
+ out->operation_error=o->error;out->cleanup_error=o->cleanup_error;if(!child.completed)return error?error:EBUSY;
+ out->completed=1;memset(o,0,sizeof *o);return out->cleanup_error;
+}
+int ssx3_gameplay_loader_close(struct ssx3_gameplay_loader *o)
+{
+ struct ssx3_grid_retirement_outcome out={0};return ssx3_gameplay_loader_close_continue(o,&out);
 }

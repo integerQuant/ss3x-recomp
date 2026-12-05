@@ -106,7 +106,7 @@ int ssx3_native_save_manager_rebind(struct ssx3_native_save_manager *m,struct ss
 {
  if(!m||!m->process||!context)return EINVAL;
  if(m->native_error)return m->native_error;
- if(m->context||m->cancel_requested||m->io_owned||m->creation_active||m->deletion_pending||manager_busy(m))return EBUSY;
+ if(m->context||m->cancel_requested||m->retiring||m->io_owned||m->creation_active||m->deletion_pending||manager_busy(m))return EBUSY;
  m->context=context;int error=0;
  if(!ssx3_autoload_context_attach_manager(context,m,&error)){m->context=NULL;return error?error:EIO;}
  return 0;
@@ -275,6 +275,7 @@ int ssx3_native_save_manager_latest_entry(const struct ssx3_native_save_manager 
 static int begin_io(struct ssx3_native_save_manager *m,unsigned slot,unsigned profile,int write)
 {
  if(!m||!m->context||(m->kind==SSX3_SAVE_MANAGER_PROFILE&&profile>=3)||slot>=6||(!write&&!m->entries[slot].name[0]))return EINVAL;
+ if(m->retiring)return EBUSY;
  if(m->cancel_requested)return ECANCELED;
  if(m->io_owned||manager_busy(m))return EBUSY;
  if(write&&!m->transaction_active)return ENOTSUP;
@@ -300,63 +301,99 @@ int ssx3_native_save_manager_read(struct ssx3_native_save_manager *m,unsigned sl
 }
 int ssx3_native_save_manager_write(struct ssx3_native_save_manager *m,unsigned slot,unsigned profile)
 {return begin_io(m,slot,profile,1);}
+static void manager_retire_child(struct ssx3_native_save_manager *m,int operation,int cleanup)
+{
+ if(operation&&!m->retirement.operation_error)m->retirement.operation_error=operation;
+ if(operation&&!m->native_error)m->native_error=operation;
+ if(cleanup&&!m->retirement.cleanup_error)m->retirement.cleanup_error=cleanup;
+}
+static int manager_retire_wait(struct ssx3_native_save_manager *m,struct ssx3_native_save_retirement *out,int error,int cleanup)
+{
+ if(cleanup&&error!=EBUSY&&error!=EAGAIN&&error&&!m->retirement.cleanup_error)m->retirement.cleanup_error=error;
+ *out=m->retirement;return error?error:EBUSY;
+}
+int ssx3_native_save_manager_cancel_continue(struct ssx3_native_save_manager *m,struct ssx3_native_save_retirement *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_native_save_retirement){0};if(!m||!m->context)return EINVAL;
+ manager_retire_child(m,m->native_error,0);m->cancel_requested=1;m->deletion_pending=0;
+ if(m->creation_active){struct ssx3_native_save_creation_retirement child={0};int e=ssx3_native_save_creation_cancel_continue(&m->creation,&child);
+  manager_retire_child(m,child.operation_error,child.cleanup_error);
+  if(!child.completed)return manager_retire_wait(m,out,e,0);
+ }
+ if(m->io_owned){struct ssx3_native_save_retirement child={0};int e=0;
+  if(!ssx3_native_save_device_busy(m->device)){
+   struct ssx3_native_save_result result={0};e=ssx3_autoload_context_abandon_io_continue(m->context,&result,&child);
+   manager_retire_child(m,child.operation_error,child.cleanup_error);
+   if(!child.completed)return manager_retire_wait(m,out,e,0);
+   m->io_result=result;m->io_owned=0;
+   if(result.native_error&&!m->native_error)m->native_error=result.native_error;
+   if(result.progress_error&&!m->native_error)m->native_error=result.progress_error;
+  }else {int accepted=0;e=ssx3_autoload_context_cancel_io_continue(m->context,&accepted,&child);
+   manager_retire_child(m,child.operation_error,child.cleanup_error);
+   if(accepted)m->io_cancelled=1;if(!child.completed)return manager_retire_wait(m,out,e,0);
+  }
+ }
+ *out=m->retirement;out->completed=1;return out->cleanup_error;
+}
 int ssx3_native_save_manager_cancel(struct ssx3_native_save_manager *m)
 {
- if(!m||!m->context)return EINVAL;
- m->cancel_requested=1;
- m->deletion_pending=0;
- if(m->creation_active){int error=ssx3_native_save_creation_cancel(&m->creation);if(error)return save_error(m,error);}
- if(!m->io_owned)return 0;
- if(!ssx3_native_save_device_busy(m->device)){
-  int error=0;struct ssx3_native_save_result result;
-  if(!ssx3_autoload_context_abandon_io(m->context,&result,&error))
-   return error==EBUSY?EBUSY:save_error(m,error?error:EIO);
-  m->io_result=result;m->io_owned=0;
-  if(result.native_error)return save_error(m,result.native_error);
-  if(result.progress_error)return save_error(m,result.progress_error);
-  return 0;
+ struct ssx3_native_save_retirement out={0};int e=ssx3_native_save_manager_cancel_continue(m,&out);
+ return out.completed?(out.operation_error?out.operation_error:out.cleanup_error):e;
+}
+int ssx3_native_save_manager_retire_replay_write_continue(struct ssx3_native_save_manager *m,struct ssx3_native_save_retirement *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_native_save_retirement){0};if(!m||!m->context)return EINVAL;
+ struct ssx3_save_context_base *c=m->context;
+ if(c->manager!=m||m->kind!=SSX3_SAVE_MANAGER_REPLAY||!m->io_owned||!m->io_write||!c->io_active||!c->io_write||c->io_kind!=SSX3_SAVE_MANAGER_REPLAY)return EINVAL;
+ if(m->dispatch_depth||m->creation_active||m->deletion_pending)return EBUSY;
+ manager_retire_child(m,m->native_error,0);struct ssx3_native_save_result result={0};struct ssx3_native_save_retirement child={0};
+ int e=ssx3_autoload_context_abandon_io_continue(c,&result,&child);manager_retire_child(m,child.operation_error,child.cleanup_error);
+ if(!child.completed)return manager_retire_wait(m,out,e,0);
+ if(result.short_io&&!m->retirement.operation_error)manager_retire_child(m,EIO,0);
+ m->io_result=result;m->io_owned=0;m->io_cancelled=result.consumer_cancelled;m->write_final_done=1;
+ m->operation_active=m->dialog_operation=m->third_operation=0;m->transaction_active=0;m->selected_entry=-1;m->timer=0;m->mode=0;m->event=1;
+ *out=m->retirement;out->completed=1;return out->cleanup_error;
+}
+int ssx3_native_save_manager_retire_replay_write(struct ssx3_native_save_manager *m,int *done)
+{
+ if(!done)return EINVAL;*done=0;struct ssx3_native_save_retirement out={0};int e=ssx3_native_save_manager_retire_replay_write_continue(m,&out);*done=out.completed;
+ return out.completed?(out.operation_error?out.operation_error:out.cleanup_error):e;
+}
+int ssx3_native_save_manager_retire_context_continue(struct ssx3_native_save_manager *m,struct ssx3_native_save_retirement *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_native_save_retirement){0};if(!m)return EINVAL;
+ manager_retire_child(m,m->native_error,0);
+ if(!m->context){*out=m->retirement;out->completed=1;return out->cleanup_error;}
+ if(m->dispatch_depth)return manager_retire_wait(m,out,EBUSY,0);
+ m->retiring=1;m->deletion_pending=0;
+ if(m->creation_active){struct ssx3_native_save_creation_retirement child={0};int e=ssx3_native_save_creation_retire_continue(&m->creation,&child);
+  manager_retire_child(m,child.operation_error,child.cleanup_error);
+  if(!child.completed)return manager_retire_wait(m,out,e,0);m->creation_active=0;
  }
- int accepted=0,error=0;
- if(!ssx3_autoload_context_cancel_io(m->context,&accepted,&error))return save_error(m,error?error:EIO);
- if(accepted)m->io_cancelled=1;return 0;
+ if(m->io_owned){struct ssx3_native_save_retirement child={0};struct ssx3_native_save_result result={0};
+  int e=ssx3_autoload_context_abandon_io_continue(m->context,&result,&child);
+  manager_retire_child(m,child.operation_error,child.cleanup_error);
+  if(!child.completed)return manager_retire_wait(m,out,e,0);m->io_result=result;m->io_owned=0;
+ }
+ int error=0;if(!ssx3_autoload_context_detach_manager(m->context,m,&error))return manager_retire_wait(m,out,error?error:EIO,1);
+ m->context=NULL;*out=m->retirement;out->completed=1;return out->cleanup_error;
 }
 int ssx3_native_save_manager_retire_context(struct ssx3_native_save_manager *m)
 {
- if(!m)return EINVAL;
- if(!m->context)return m->native_error;
- if(m->dispatch_depth)return EBUSY;
- m->deletion_pending=0;
- int retained_error=m->native_error;
- if(m->creation_active){
-  int error=0;
-  if(!m->creation.cancel_requested){error=ssx3_native_save_creation_cancel(&m->creation);if(error)return save_error(m,error);}
-  int done=0;error=ssx3_native_save_creation_update(&m->creation,&done);if(error)return error;
-  if(!done)return EBUSY;
-  if(!retained_error)retained_error=m->creation.result.native_error;
-  error=ssx3_native_save_creation_close(&m->creation);if(error)return error;
-  m->creation_active=0;
- }
- if(m->io_owned){
-  int error=0;struct ssx3_native_save_result result;
-  if(!ssx3_autoload_context_abandon_io(m->context,&result,&error))
-   return error==EBUSY?EBUSY:save_error(m,error?error:EIO);
-  if(!retained_error)retained_error=result.native_error?result.native_error:result.progress_error;
-  m->io_owned=0;
- }
- int error=0;
- if(!ssx3_autoload_context_detach_manager(m->context,m,&error))return save_error(m,error?error:EIO);
- m->context=NULL;
- if(retained_error&&!m->native_error)m->native_error=retained_error;
- return retained_error;
+ struct ssx3_native_save_retirement out={0};int e=ssx3_native_save_manager_retire_context_continue(m,&out);
+ return out.completed?(out.operation_error?out.operation_error:out.cleanup_error):e;
+}
+int ssx3_native_save_manager_close_continue(struct ssx3_native_save_manager *m,struct ssx3_native_save_retirement *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_native_save_retirement){0};if(!m)return EINVAL;
+ int e=ssx3_native_save_manager_retire_context_continue(m,out);if(!out->completed)return e?e:EBUSY;
+ if(m->context||m->creation_active||m->io_owned||m->dispatch_depth){out->completed=0;return e?e:EBUSY;}
+ memset(m,0,sizeof *m);return out->cleanup_error;
 }
 int ssx3_native_save_manager_close(struct ssx3_native_save_manager *m)
 {
- if(!m)return EINVAL;
- int error=ssx3_native_save_manager_retire_context(m);
- /* A terminal operation error does not retain a detached, quiescent owner.
-  * process is cleared only when this allocation is safe to consume. */
- if(m->context||m->creation_active||m->io_owned||m->dispatch_depth)return error?error:EBUSY;
- memset(m,0,sizeof *m);return error;
+ struct ssx3_native_save_retirement out={0};int e=ssx3_native_save_manager_close_continue(m,&out);
+ return out.completed?(out.operation_error?out.operation_error:out.cleanup_error):e;
 }
 
 static int reset_runtime(struct ssx3_native_save_manager *m)
@@ -377,12 +414,14 @@ static int reset_runtime(struct ssx3_native_save_manager *m)
 int ssx3_native_save_manager_reset(struct ssx3_native_save_manager *m)
 {
  if(!m||!m->context)return EINVAL;
+ if(m->retiring)return EBUSY;
  if(m->cancel_requested)return ECANCELED;
  return reset_runtime(m);
 }
 int ssx3_native_save_manager_start(struct ssx3_native_save_manager *m)
 {
  if(!m||!m->context)return EINVAL;
+ if(m->retiring)return EBUSY;
  if(m->cancel_requested)return ECANCELED;
  if(manager_busy(m))return EBUSY;
  if(!m->start_phase){
@@ -491,6 +530,7 @@ static int update_mode_one(struct ssx3_native_save_manager *m)
 int ssx3_native_save_manager_dispatch(struct ssx3_native_save_manager *m,unsigned event)
 {
  if(!m||!m->context)return EINVAL;
+ if(m->retiring)return EBUSY;
  if(m->cancel_requested)return ECANCELED;
  int error=0,okay=1;int publish=1;
  ++m->dispatch_depth;
@@ -615,6 +655,7 @@ int ssx3_native_save_manager_dispatch(struct ssx3_native_save_manager *m,unsigne
 int ssx3_native_save_manager_update(struct ssx3_native_save_manager *m)
 {
  if(!m||!m->context)return EINVAL;
+ if(m->retiring)return EBUSY;
  if(m->cancel_requested)return ECANCELED;
  if(m->mode==0&&m->event==1)return 0;
  if(m->deletion_pending){

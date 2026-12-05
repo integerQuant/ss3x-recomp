@@ -44,7 +44,8 @@ static int open_operation(struct ssx3_world_audio_process *process,
   p->position.values[0]=p->position.values[1]=p->position.values[2]=0.0f;p->position.values[3]=1.0f;
   p->position.owner=&o->attachment_owner;p->position.vector=p->position.values;p->pending_a=p->pending_b=0;p->named_bank[0]=0;p->named_load_error=0;
   p->object=p->source=p->association=p->auxiliary=0;
-  p->property_object=NULL;p->property_source=NULL;p->property_id=0;p->property_listener=0;p->property_shape_index=0;p->property_strength=0;p->property_mode=p->property_refreshed=0;p->monitor=NULL;p->launch_phase=p->context_pushed=0;p->launch_error=0;p->launch_retained=(struct ssx3_audio_event_retained){0};p->group_launch_phase=p->group_context_pushed=p->group_retiring=0;p->group_launch_error=0;p->retirement_phase=0;p->retirement_error=0;
+  p->property_object=NULL;p->property_source=NULL;p->property_id=0;p->property_listener=0;p->property_shape_index=0;p->property_strength=0;p->property_mode=p->property_refreshed=0;p->monitor=NULL;p->launch_phase=p->context_pushed=0;p->launch_error=0;p->launch_retained=(struct ssx3_audio_event_retained){0};p->group_launch_phase=p->group_context_pushed=p->group_retiring=0;p->group_launch_error=0;p->retirement_phase=0;p->retirement_error=0;p->launch_aborting=p->group_aborting=0;
+  p->launch_cancel=p->group_cancel=p->retire_cancel=(struct ssx3_sound_cancel_outcome){0};p->context_frame=p->group_context_frame=0;
  }
  o->initialized=1;
  struct ssx3_native_file_result info={0};uint32_t size=0;
@@ -103,6 +104,7 @@ int ssx3_world_audio_triggers_open(struct ssx3_world_audio_process *process,
  struct ssx3_native_file_channel *files,const int *live_priority)
 {
  if(!process||!files||!live_priority)return EINVAL;
+ if(process->retirement_active)return EBUSY;
  if(atomic_exchange_explicit(&process->operation_active,1,memory_order_acquire))return EBUSY;
  int error=open_operation(process,files,live_priority);
  atomic_store_explicit(&process->operation_active,0,memory_order_release);
@@ -143,7 +145,7 @@ int ssx3_world_audio_triggers_close(struct ssx3_world_audio_process *process)
 {
  if(!process)return EINVAL;
  if(atomic_exchange_explicit(&process->operation_active,1,memory_order_acquire))return EBUSY;
- int error=process->sound_borrower?EBUSY:close_operation(process);
+ int error=process->sound_borrower||process->retirement_active?EBUSY:close_operation(process);
  atomic_store_explicit(&process->operation_active,0,memory_order_release);
  return error;
 }
@@ -237,6 +239,7 @@ int ssx3_world_audio_property_submit(struct ssx3_world_audio_process *process,st
  struct ssx3_grid_property_caches *source,int32_t shape_index,int32_t property_id,int32_t listener,float strength,uint8_t mode,const float position[3])
 {
  if(!process||!object||!source||!position||shape_index<0)return EINVAL;
+ if(process->retirement_active)return EBUSY;
  if(atomic_exchange_explicit(&process->operation_active,1,memory_order_acquire))return EBUSY;
  int error=0;struct ssx3_world_audio_triggers *o=process->published;
  if(!o||!o->complete||!o->instances){error=ENODEV;goto done;}
@@ -248,7 +251,7 @@ int ssx3_world_audio_property_submit(struct ssx3_world_audio_process *process,st
  }
  if(found){found->property_strength=strength;found->property_refreshed=1;goto done;}
  if(!free_slot){error=ENOSPC;goto done;}
- if(free_slot->context_pushed||free_slot->launch_error||free_slot->launch_retained.handles||free_slot->launch_retained.count||free_slot->group_context_pushed||free_slot->group_launch_error){error=EBUSY;goto done;}
+ if(free_slot->context_pushed||free_slot->launch_error||free_slot->launch_retained.handles||free_slot->launch_retained.count||free_slot->group_context_pushed||free_slot->group_launch_error||free_slot->launch_aborting||free_slot->group_aborting||free_slot->launch_retained.cleanup_error){error=EBUSY;goto done;}
  if(source->audio_borrows==SIZE_MAX){error=EOVERFLOW;goto done;}
  if(!ssx3_grid_object_property_retain(object)){error=EBUSY;goto done;}
  ++source->audio_borrows;
@@ -275,6 +278,7 @@ int ssx3_world_audio_collision_resolve(struct ssx3_world_audio_process *process,
  const struct ssx3_player_reset_services *services,struct ssx3_grid_object *object,int32_t event,struct ssx3_game_random *random,int32_t *effect,int32_t *instrument,int *found)
 {
  if(!process||!sound||!services||!object||!effect||!instrument||!found)return EINVAL;*found=0;
+ if(process->retirement_active)return EBUSY;
  if(atomic_exchange_explicit(&process->operation_active,1,memory_order_acquire))return EBUSY;
  int e=0;struct ssx3_world_audio_triggers *o=process->published;
  if(process->sound_borrower!=sound||sound->world_audio!=process||!o||!o->complete||!o->definitions_available)e=ENODATA;
@@ -304,6 +308,7 @@ int ssx3_world_audio_collision_resolve(struct ssx3_world_audio_process *process,
 int ssx3_world_audio_select_object(struct ssx3_world_audio_process *process,struct ssx3_grid_object *object)
 {
  if(!process||!object)return EINVAL;
+ if(process->retirement_active)return EBUSY;
  if(atomic_exchange_explicit(&process->operation_active,1,memory_order_acquire))return EBUSY;
  int error=0;struct ssx3_world_audio_triggers *o=process->published;
  if(!o||!o->complete)error=ENODEV;
@@ -315,6 +320,19 @@ int ssx3_world_audio_select_object(struct ssx3_world_audio_process *process,stru
   o->previous=NULL;o->selection_cached=0;
  }
  atomic_store_explicit(&process->operation_active,0,memory_order_release);return error;
+}
+int ssx3_world_audio_forget_object(struct ssx3_world_audio_process *process,struct ssx3_grid_object *object)
+{
+ if(!process||!object)return EINVAL;
+ if(atomic_exchange_explicit(&process->operation_active,1,memory_order_acquire))return EBUSY;
+ struct ssx3_world_audio_triggers *o=process->published;if(o){int changed=0;
+  for(int32_t i=0;i<o->selected_count;){if(o->selected[i]!=object){++i;continue;}
+   ssx3_grid_object_property_release(object);--o->selected_count;changed=1;
+   memmove(&o->selected[i],&o->selected[i+1],(size_t)(o->selected_count-i)*sizeof o->selected[0]);}
+  if(o->current==object){release_current(o);changed=1;}if(o->previous==object){o->previous=NULL;changed=1;}
+  if(changed)o->matched=o->selection_cached=0;
+ }
+ atomic_store_explicit(&process->operation_active,0,memory_order_release);return 0;
 }
 int ssx3_world_audio_clear_selected(struct ssx3_world_audio_process *process)
 {

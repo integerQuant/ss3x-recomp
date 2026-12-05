@@ -27,7 +27,7 @@ int ssx3_surface_effect_remove_object(struct ssx3_surface_effect_manager *m,
  }
  for(unsigned i=0;i<15;i++){struct ssx3_surface_effect_entry *e=&m->entries[i];
   if(!e->object_count||e->model_key!=object->model->source_key)continue;
-  for(size_t j=0;j<e->object_count;j++)if(e->objects[j]->draw.lighting_subject.handle==object->draw.lighting_subject.handle){
+  for(size_t j=0;j<e->object_count;j++)if(e->objects[j]&&e->objects[j]->draw.lighting_subject.handle==object->draw.lighting_subject.handle){
    struct ssx3_grid_object *removed=e->objects[j];e->objects[j]=e->objects[--e->object_count];e->objects[e->object_count]=NULL;
    ssx3_grid_object_query_release(removed);*found=1;
    if(!e->object_count)e->snapshot_restored=0;
@@ -51,6 +51,7 @@ int ssx3_surface_effect_remove_object(struct ssx3_surface_effect_manager *m,
 int ssx3_surface_effect_advance_clock(struct ssx3_surface_effect_manager *m)
 {
  if(!m||!m->process||!m->render||!m->process->frontend||!m->process->frontend->services)return EINVAL;
+ if(m->snapshot_active||m->retiring||m->pending_add||m->pending_release)return EBUSY;
  struct ssx3_native_game_process_context *p=m->process;int present;
  int e=ssx3_game_services_kind_access(p->frontend->services,0,&present);if(e)return e;
  int course=p->game_mode.selection.course;if(course<0||course>=23)return ERANGE;
@@ -89,9 +90,8 @@ static struct ssx3_game_effect_result manager_replace(struct ssx3_game_effect_no
 static struct ssx3_game_effect_result manager_destroy(struct ssx3_game_effect_node *node)
 {
  struct ssx3_surface_effect_manager *m=(struct ssx3_surface_effect_manager *)node;
- if(m->actor_borrowers||m->pending_add||m->pending_release)return (struct ssx3_game_effect_result){.native_error=EBUSY};
+ if(m->actor_borrowers||m->snapshot_active||m->pending_add||m->pending_release)return (struct ssx3_game_effect_result){.native_error=EBUSY};
  m->retiring=1;
- for(unsigned i=0;i<15;i++)if(m->entries[i].object_count&&!m->entries[i].snapshot_restored)return (struct ssx3_game_effect_result){.native_error=EBUSY};
  for(unsigned i=0;i<15;i++){
   struct ssx3_surface_effect_entry *entry=&m->entries[i];
   if(!ssx3_mesh_strip_effect_release(&entry->strip))return (struct ssx3_game_effect_result){.native_error=EBUSY};
@@ -149,41 +149,55 @@ int ssx3_surface_effect_has_restored_object(const struct ssx3_surface_effect_man
   for(size_t j=0;j<m->entries[i].object_count;j++)if(m->entries[i].objects[j]==object)return 1;
  return 0;
 }
+int ssx3_surface_effect_entry_prepare(struct ssx3_surface_effect_manager *m,struct ssx3_surface_effect_entry *e)
+{
+ if(!m||!e||!m->process||!m->render||!m->render->renderer||e->strip.drawable||e->strip.positions)return EINVAL;
+ for(unsigned i=0;i<4;i++)e->phase[i]=ssx3_native_pc24_store_extended(ssx3_game_random_range(&m->render->random,0.0f,1.0f));
+ e->scroll[0]=e->scroll[1]=0.0f;return 0;
+}
+int ssx3_surface_effect_entry_build_prepared(struct ssx3_surface_effect_manager *m,struct ssx3_surface_effect_entry *e,const struct ssx3_grid_object *object)
+{
+ if(!m||!e||!m->process||!m->render||!m->render->renderer||e->strip.drawable||e->strip.positions)return EINVAL;
+ struct ssx3_grid_object_quad quad;int error=0;
+ if(object){error=ssx3_grid_object_read_quad(object,0,&quad);if(error)return error;}
+ e->columns=8;
+ enum ssx3_numeric_order a=ssx3_native_original_compare_f32(e->config.low[2],0.01f);
+ enum ssx3_numeric_order b=ssx3_native_original_compare_f32(e->config.low[3],0.01f);
+ e->rows=(a==SSX3_NUM_LESS&&b==SSX3_NUM_LESS)?2:5;e->column_denominator=7.0f;e->row_denominator=(float)(e->rows-1);
+ if(!object)return 0;
+ if(!ssx3_renderer_create_mesh_strip(m->render->renderer,8,e->rows,&e->strip.drawable))return EIO;
+ size_t vertices=(size_t)e->rows*8;e->strip.positions=malloc(vertices*3*sizeof(float));if(!e->strip.positions)return ENOMEM;
+ struct ssx3_surface_effect_geometry geometry;error=ssx3_surface_effect_geometry_initial(&geometry,&quad,(size_t)e->rows);if(error)return error;
+ memcpy(e->strip.positions,geometry.positions,vertices*3*sizeof(float));float positions[40][3];
+ error=ssx3_surface_effect_geometry_animate(&geometry,&e->config,e->phase,m->current,m->process->surface_effect_tuning.wave,m->process->player.sine_table,positions);if(error)return error;
+ if(!ssx3_native_mesh_strip_update_all(e->strip.drawable,&positions[0][0],vertices*3*sizeof(float),
+     &geometry.colors[0][0],vertices*4*sizeof(float),&geometry.uv[0][0],vertices*2*sizeof(float)))return EIO;
+ return 0;
+}
+int ssx3_surface_effect_entry_build(struct ssx3_surface_effect_manager *m,struct ssx3_surface_effect_entry *e,const struct ssx3_grid_object *object)
+{
+ int error=ssx3_surface_effect_entry_prepare(m,e);return error?error:ssx3_surface_effect_entry_build_prepared(m,e,object);
+}
+
 int ssx3_surface_effect_attach(struct ssx3_surface_effect_manager *m,struct ssx3_grid_object *object,
  const struct ssx3_surface_effect_parameters *p,int *attached)
 {
  if(!m||!object||!object->model||!p||!attached||m->retiring)return EINVAL;*attached=0;
  if(m->pending_add||m->pending_release||m->snapshot_active)return EBUSY;
- if(ssx3_surface_effect_has_restored_object(m,object))return ENOTSUP;
  struct ssx3_surface_effect_configuration c;int error=ssx3_surface_effect_configure(&c,p,m->process);if(error)return error;
- /* 1D8430 leaves eight output vertices unwritten for this real flag. */
- if(c.flags[2])return ENOTSUP;
  struct ssx3_surface_effect_entry *e=NULL;error=ssx3_surface_effect_find_entry(m,object,&c,&e);if(error||!e)return error;
- if(e->object_count>=60)return ENOTSUP; /* Source walks past the entry backing. */
- if(!e->object_count){
-  e->config=c;e->model_key=object->model->source_key;e->columns=8;
-  enum ssx3_numeric_order a=ssx3_native_original_compare_f32(c.low[2],0.01f);
-  enum ssx3_numeric_order b=ssx3_native_original_compare_f32(c.low[3],0.01f);
-  e->rows=(a==SSX3_NUM_LESS&&b==SSX3_NUM_LESS)?2:5;e->column_denominator=7.0f;e->row_denominator=(float)(e->rows-1);
+ if(e->object_count>=60)return ENOSPC;
+ int build=!e->object_count;
+ if(!build&&!e->strip.drawable&&!e->strip.positions){build=1;for(size_t i=0;i<e->object_count;i++)if(e->objects[i]){build=0;break;}}
+ if(build){if(!e->object_count){e->config=c;e->model_key=object->model->source_key;}
   m->pending_add=e;m->pending_add_object=object;
-  for(unsigned i=0;i<4;i++)e->phase[i]=ssx3_native_pc24_store_extended(ssx3_game_random_range(&m->render->random,0.0f,1.0f));
-  e->scroll[0]=e->scroll[1]=0.0f;
-  struct ssx3_grid_object_quad quad;error=ssx3_grid_object_read_quad(object,0,&quad);if(error)return error;
-  if(!ssx3_renderer_create_mesh_strip(m->render->renderer,8,e->rows,&e->strip.drawable))return EIO;
-  size_t vertices=(size_t)e->rows*8;
-  e->strip.positions=malloc(vertices*3*sizeof(float));if(!e->strip.positions)return ENOMEM;
-  struct ssx3_surface_effect_geometry geometry;error=ssx3_surface_effect_geometry_initial(&geometry,&quad,e->rows);if(error)return error;
-  memcpy(e->strip.positions,geometry.positions,vertices*3*sizeof(float));float positions[40][3];
-  error=ssx3_surface_effect_geometry_animate(&geometry,&c,e->phase,m->current,m->process->surface_effect_tuning.wave,m->process->player.sine_table,positions);if(error)return error;
-  if(!ssx3_native_mesh_strip_update_all(e->strip.drawable,&positions[0][0],vertices*3*sizeof(float),
-      &geometry.colors[0][0],vertices*4*sizeof(float),&geometry.uv[0][0],vertices*2*sizeof(float)))return EIO;
- }
+  error=ssx3_surface_effect_entry_build(m,e,object);if(error)return error;}
  if(!ssx3_grid_object_query_retain(object))return EBUSY;
  e->objects[e->object_count++]=object;m->pending_add=NULL;m->pending_add_object=NULL;*attached=1;return 0;
 }
 int ssx3_surface_effect_manager_update(struct ssx3_surface_effect_manager *m)
 {
- if(!m||m->retiring||m->pending_add||m->pending_release)return EBUSY;
+ if(!m||m->retiring||m->snapshot_active||m->pending_add||m->pending_release)return EBUSY;
  int error=ssx3_surface_effect_advance_clock(m);if(error)return error;
  for(unsigned n=0;n<15;n++){struct ssx3_surface_effect_entry *e=&m->entries[n];
   if(!e->object_count||!m->process->surface_effect_tuning.animate_enabled||!e->strip.drawable)continue;
@@ -225,7 +239,7 @@ int ssx3_surface_effect_manager_update(struct ssx3_surface_effect_manager *m)
 int ssx3_surface_effect_manager_draw(struct ssx3_surface_effect_manager *m,
  struct ssx3_renderer *r,struct ssx3_patch_source_world *world)
 {
- if(!m||m->retiring||m->pending_add||m->pending_release)return EBUSY;
+ if(!m||m->retiring||m->snapshot_active||m->pending_add||m->pending_release)return EBUSY;
  if(!m->process||!m->render)return EINVAL;
  if(!m->process->surface_effect_tuning.draw_enabled)return 0;
  if(!m->parent||!m->parent->world)return ENODATA;
@@ -239,7 +253,7 @@ int ssx3_surface_effect_manager_draw(struct ssx3_surface_effect_manager *m,
   r->current_draw_state->raster=(r->current_draw_state->raster&~0x68u)|0x14u;
   int error=0;
   for(size_t j=0;j<e->object_count&&!error;j++){
-   struct ssx3_grid_object *object=e->objects[j];if(!object){error=ENODATA;break;}
+   struct ssx3_grid_object *object=e->objects[j];if(!object)continue;
    unsigned section=(object->key>>8)&255u;int16_t group=(int16_t)(object->key>>16);
    if(section!=255){struct ssx3_grid_sections *sections=&grid->sections;struct ssx3_grid_scheduler *scheduler=&grid->scheduler;
     if(!sections->scheduler||sections->scheduler!=scheduler||!scheduler->descriptor||!sections->sections){error=ENODATA;break;}

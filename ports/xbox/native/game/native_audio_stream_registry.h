@@ -12,7 +12,8 @@ struct ssx3_audio_stream_slot {
  struct ssx3_native_music_voice *voice;
  struct ssx3_audio_event_request event;
  unsigned operations,retiring,reset_pending,starting,voice_bound,transition_pending;
- int retirement_error;
+ unsigned reset_stage;
+ int retirement_error,retirement_operation_error,reset_error,reset_operation_error;
 };
 struct ssx3_audio_stream_registry {
  struct ssx3_sound_device *device;
@@ -21,7 +22,8 @@ struct ssx3_audio_stream_registry {
  struct ssx3_native_music_chunk_events *events;
  struct ssx3_audio_stream_slot *slots;
  size_t capacity,shutdown_cursor;
- unsigned installed,shutdown_active,shutdown_complete;
+ unsigned installed,shutdown_active,shutdown_complete,shutdown_started;
+ int shutdown_operation_error,shutdown_cleanup_error;
 };
 struct ssx3_audio_stream_result {
  int32_t game_handle,retained_slot;
@@ -73,13 +75,15 @@ struct ssx3_audio_stream_mutation_result ssx3_audio_stream_set_level(struct ssx3
 struct ssx3_audio_stream_mutation_result ssx3_audio_stream_set_send(struct ssx3_audio_stream_registry *,int32_t,int8_t index,int8_t value);
 int ssx3_audio_stream_start_voice(struct ssx3_audio_stream_registry *,int32_t,uint16_t,uint8_t,uint16_t);
 int ssx3_audio_stream_reset(struct ssx3_audio_stream_registry *,int32_t);
-struct ssx3_audio_stream_reset_result { int native_error; unsigned completed; };
+struct ssx3_audio_stream_reset_result { int native_error,operation_error,cleanup_error; unsigned completed,admitted,pending_io; };
 struct ssx3_audio_stream_reset_result ssx3_audio_stream_reset_attempt(struct ssx3_audio_stream_registry *,int32_t);
 struct ssx3_audio_stream_reset_result ssx3_audio_stream_reset_join_io(struct ssx3_audio_stream_registry *,int32_t);
-struct ssx3_audio_stream_remove_result { int native_error; int32_t game_result; unsigned retired,absent; };
+struct ssx3_audio_stream_remove_result { int native_error,operation_error,cleanup_error; int32_t game_result; unsigned retired,absent,pending_io; };
 struct ssx3_audio_stream_remove_result ssx3_audio_stream_remove(struct ssx3_audio_stream_registry *,int32_t,struct ssx3_native_file_result *);
 struct ssx3_audio_stream_remove_result ssx3_audio_stream_remove_join_io(struct ssx3_audio_stream_registry *,int32_t,struct ssx3_native_file_result *);
 /* 190340: retire each currently published stream in physical order. */
+int ssx3_audio_stream_registry_shutdown_continue(struct ssx3_audio_stream_registry *,struct ssx3_native_file_result *,struct ssx3_native_strm_retirement *);
 int ssx3_audio_stream_registry_shutdown(struct ssx3_audio_stream_registry *,struct ssx3_native_file_result *);
 int ssx3_audio_stream_registry_close(struct ssx3_audio_stream_registry *);
+int ssx3_audio_stream_reset_handoff_error(struct ssx3_audio_stream_registry *,int32_t,struct ssx3_native_strm_retirement *);
 #endif

@@ -13,6 +13,7 @@ struct ssx3_script_archive_record;
 struct ssx3_script_archive_record_pool {
  struct ssx3_script_archive_record *storage,*free;
  size_t capacity,used;
+ int retire_error;
 };
 int ssx3_script_archive_record_pool_open(struct ssx3_script_archive_record_pool *,size_t capacity,int *native_error);
 /* F3C10 scans real storage order and tears down remaining root records. */
@@ -28,5 +29,7 @@ int ssx3_script_archive_publication_open(struct ssx3_script_archive_publication 
  struct ssx3_script_sound_resources *,struct ssx3_native_startup_script_index *,struct ssx3_script_archive_record_pool *,int *native_error);
 int ssx3_script_archive_publication_continue(struct ssx3_script_archive_publication *,int *native_error);
 /* F3B80 removes each published leaf before releasing its retained backing. */
+int ssx3_script_archive_publication_close_continue(struct ssx3_script_archive_publication **,int *);
+int ssx3_script_archive_publication_close_error(const struct ssx3_script_archive_publication *);
 int ssx3_script_archive_publication_close(struct ssx3_script_archive_publication **,int *native_error);
 #endif

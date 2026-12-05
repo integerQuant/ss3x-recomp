@@ -20,7 +20,8 @@ static int close_file(struct file_scope *s,unsigned char priority)
 {
  if(!s->owner->file){s->completed=1;return 1;}
  struct ssx3_native_file_request q={.job=SSX3_NATIVE_FILE_CLOSE,.priority=priority,.input.close={s->owner->file}};
- int ok=request(s,&q);if(!q.input.close.file)s->owner->file=NULL;return ok;
+ int ok=request(s,&q);if(!q.input.close.file){s->owner->file=NULL;
+  if(!ok&&!s->owner->cleanup_error)s->owner->cleanup_error=s->owner->result.native_error?s->owner->result.native_error:EIO;}return ok;
 }
 static int scope_run(void *context,int priority)
 {
@@ -48,7 +49,8 @@ finish:
 }
 static int load(struct ssx3_ui_file *o,struct ssx3_native_file_channel *c,const char *path,int priority,int expand,int allow_file_errors)
 {
- if(!o||!c||!path||o->bytes||o->file)return 0;
+ if(!o||!c||!path||o->bytes||o->file||o->close_stage)return 0;
+ o->retirement=(struct ssx3_sound_cancel_outcome){0};o->cleanup_error=0;
  o->scope_priority=priority;o->read_completed=0;
  o->read_result=(struct ssx3_native_file_result){0};
  struct file_scope scope={.owner=o,.channel=c,.path=path,.allow_file_errors=allow_file_errors};
@@ -69,10 +71,38 @@ int ssx3_ui_raw_file_load(struct ssx3_ui_file *o,struct ssx3_native_file_channel
 {return load(o,c,path,priority,0,1);}
 int ssx3_ui_xsh_file_load(struct ssx3_ui_file *o,struct ssx3_native_file_channel *c,const char *path,int priority)
 {return load(o,c,path,priority,1,0);}
-int ssx3_ui_file_close(struct ssx3_ui_file *o,struct ssx3_native_file_channel *c,int priority)
+struct close_scope {struct ssx3_ui_file *owner;struct ssx3_native_file_channel *channel;int error;};
+static int close_scope_run(void *context,int priority)
 {
- if(!o||!c)return 0;
- (void)priority;struct file_scope scope={.owner=o,.channel=c,.close_only=1};
- if(o->file&&!ssx3_native_file_priority_scope(c,o->scope_priority,scope_run,&scope))return 0;
- free(o->bytes);o->bytes=NULL;o->size=0;return 1;
+ struct close_scope *s=context;struct ssx3_ui_file *o=s->owner;
+ if(o->close_stage==1){o->close_request=(struct ssx3_native_file_request){.job=SSX3_NATIVE_FILE_CLOSE,.priority=(unsigned char)((uint32_t)priority-1u),.input.close={o->file}};
+  if(!ssx3_native_file_submit(s->channel,&o->close_request)){s->error=o->close_request.result.native_error?o->close_request.result.native_error:EIO;return 0;}o->close_stage=2;}
+ if(o->close_stage==2){struct ssx3_native_file_wait_outcome child={0};s->error=ssx3_native_file_wait_continue(s->channel,&o->close_request,&child);
+  if(child.cleanup_error&&!o->retirement.cleanup_error)o->retirement.cleanup_error=child.cleanup_error;
+  if(!child.completed)return 0;o->close_stage=3;}
+ if(o->close_stage==3){struct ssx3_native_file_retire_outcome child={0};s->error=ssx3_native_file_retire_continue(s->channel,&o->close_request,&child);
+  if(child.cleanup_error&&!o->retirement.cleanup_error)o->retirement.cleanup_error=child.cleanup_error;
+  if(!child.completed)return 0;
+  int close_error=child.request_result.native_error;
+  if(!close_error&&child.request_result.status!=SSX3_NATIVE_FILE_OK)close_error=EIO;
+  if(close_error&&!o->retirement.cleanup_error)o->retirement.cleanup_error=close_error;
+  if(child.worker_error&&!o->retirement.operation_error)o->retirement.operation_error=child.worker_error;
+  if(!o->close_request.input.close.file){o->file=NULL;o->close_stage=4;}
+  else{o->close_stage=1;s->error=close_error?close_error:EIO;return 0;}
+ }
+ return 1;
 }
+int ssx3_ui_file_close_continue(struct ssx3_ui_file *o,struct ssx3_native_file_channel *c,int priority,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!o||!c)return EINVAL;(void)priority;
+ if(!o->close_stage){o->close_channel=c;o->close_stage=o->file?1:4;
+  o->retirement.operation_error=o->result.native_error;
+  if(o->cleanup_error&&!o->retirement.cleanup_error)o->retirement.cleanup_error=o->cleanup_error;}
+ if(o->close_channel!=c)return EBUSY;
+ if(o->close_stage<4){struct close_scope scope={o,c,0};int ok=ssx3_native_file_priority_scope(c,o->scope_priority,close_scope_run,&scope);
+  *out=o->retirement;if(!ok)return scope.error?scope.error:EBUSY;}
+ free(o->bytes);o->bytes=NULL;o->size=0;*out=o->retirement;out->completed=1;
+ o->cleanup_error=out->cleanup_error;o->close_stage=0;o->close_channel=NULL;return out->cleanup_error;
+}
+int ssx3_ui_file_close(struct ssx3_ui_file *o,struct ssx3_native_file_channel *c,int priority)
+{struct ssx3_sound_cancel_outcome out={0};ssx3_ui_file_close_continue(o,c,priority,&out);return (int)out.completed;}

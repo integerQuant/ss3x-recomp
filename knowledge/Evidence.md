@@ -21,6 +21,13 @@ and remaining limitation. Do not relabel an older binary as the current source.
 Distinguish private proposals, integrated code, review and runtime verification.
 A preserved installed title can differ from both current source and test binaries.
 
+The validation wrapper records its selected target and executable path. For title
+compilation, use `--target ssx3_native_title --build-only`: the receipt hashes the
+result after the build and records no runtime stage. Older receipts that ran title compilation as a command under the lifecycle wrapper
+hash its lifecycle binary. Their separate title/source records retain the actual
+title identity.
+Existing receipts remain unchanged; compilation is never gameplay acceptance.
+
 ## Original reference
 
 Supported USA XBE SHA-256:

@@ -52,6 +52,7 @@ struct ssx3_native_save_manager {
  unsigned device_page_ready[9];
  float fade,fade_step,progress;
  int native_error;
+ struct ssx3_native_save_retirement retirement;unsigned retiring;
 };
 int ssx3_native_save_manager_construct(struct ssx3_native_save_manager *,
  struct ssx3_native_first_state_process *,struct ssx3_native_save_device *,struct ssx3_save_context_base *);
@@ -82,5 +83,10 @@ int ssx3_native_save_manager_update(struct ssx3_native_save_manager *);
 int ssx3_native_save_manager_read(struct ssx3_native_save_manager *,unsigned slot,unsigned profile);
 int ssx3_native_save_manager_write(struct ssx3_native_save_manager *,unsigned slot,unsigned profile);
 int ssx3_native_save_manager_cancel(struct ssx3_native_save_manager *);
+int ssx3_native_save_manager_retire_replay_write(struct ssx3_native_save_manager *,int *);
 int ssx3_native_save_manager_close(struct ssx3_native_save_manager *);
+int ssx3_native_save_manager_cancel_continue(struct ssx3_native_save_manager *,struct ssx3_native_save_retirement *);
+int ssx3_native_save_manager_retire_context_continue(struct ssx3_native_save_manager *,struct ssx3_native_save_retirement *);
+int ssx3_native_save_manager_close_continue(struct ssx3_native_save_manager *,struct ssx3_native_save_retirement *);
+int ssx3_native_save_manager_retire_replay_write_continue(struct ssx3_native_save_manager *,struct ssx3_native_save_retirement *);
 #endif

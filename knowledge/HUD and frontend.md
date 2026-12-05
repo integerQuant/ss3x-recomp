@@ -13,6 +13,8 @@ These exercised paths are not a complete frontend or HUD implementation claim.
 Current moving-rider work depends on complete [Replay](Replay.md) behavior before
 its trick, course-change and event-result callers can be qualified together.
 
+Selection ownership and transfer contract: [Frontend selection](Frontend%20selection.md).
+
 ## Remaining responsibilities
 
 - Normal frontend-to-event transfer, complete event/results/return behavior.

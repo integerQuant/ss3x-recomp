@@ -67,11 +67,14 @@ int ssx3_wscript_challenge_cancel_sound(struct ssx3_wscript_process *p,uint8_t q
  e=EINVAL;
  failed:sound->source_executing=0;if(!p->cancel_sound.error)p->cancel_sound.error=e;return e;
 }
-int ssx3_wscript_challenge_cancel_sound_abort(struct ssx3_wscript_process *p)
+int ssx3_wscript_challenge_cancel_sound_abort_continue(struct ssx3_wscript_process *p,struct ssx3_sound_cancel_outcome *out)
 {
- if(!p)return EINVAL;if(!p->cancel_sound.stage)return 0;
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!p)return EINVAL;
+ if(!p->cancel_sound.stage){out->completed=1;return 0;}out->operation_error=p->cancel_sound.error;
  struct ssx3_native_sound_context *sound=p->cancel_sound.sound;
  if(!sound||!sound->process||!sound->process->callbacks||!ssx3_process_callbacks_is_actor(sound->process->callbacks))return EPERM;
  if(sound->source_executing)return EBUSY;
- int diagnostic=p->cancel_sound.error,e=cancel_release(p);return e?e:diagnostic;
+ int e=cancel_release(p);if(e)return e;out->completed=1;return 0;
 }
+int ssx3_wscript_challenge_cancel_sound_abort(struct ssx3_wscript_process *p)
+{struct ssx3_sound_cancel_outcome out={0};int e=ssx3_wscript_challenge_cancel_sound_abort_continue(p,&out);return out.completed&&out.operation_error?out.operation_error:e;}

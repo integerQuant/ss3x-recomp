@@ -11,4 +11,6 @@ int ssx3_danger_remove_secondary(struct ssx3_danger_manager *,struct ssx3_grid_o
 int ssx3_danger_frame(struct ssx3_danger_manager *);
 int ssx3_danger_frame_abort(struct ssx3_danger_manager *);
 int ssx3_danger_busy(const struct ssx3_danger_manager *);
+struct ssx3_sound_cancel_outcome;
+int ssx3_danger_frame_abort_continue(struct ssx3_danger_manager *,struct ssx3_sound_cancel_outcome *);
 #endif

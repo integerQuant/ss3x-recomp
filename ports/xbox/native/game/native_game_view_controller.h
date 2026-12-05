@@ -1,14 +1,17 @@
 #ifndef SSX3_NATIVE_GAME_VIEW_CONTROLLER_H
 #define SSX3_NATIVE_GAME_VIEW_CONTROLLER_H
+#include "native_sound_cancel_outcome.h"
 #include "native_game_view_chase.h"
 #include "native_game_splash.h"
 #include "native_game_view_algorithm.h"
+#include "native_player_course_trigger_data.h"
 struct ssx3_game_view_chase_controller;
 struct ssx3_game_view_replay_operation {
  struct ssx3_game_view_chase_controller *controller;
  struct ssx3_game_view_algorithm *created;
+ struct ssx3_game_view *restart_view;
  uint32_t tick,old_flags;int32_t selection,target,old_active,old_last;
- unsigned stage,clear,old_list_touched;int error;
+ unsigned stage,clear,old_list_touched,cancel_running,cancelling;uint8_t old_restart_flag;int error;struct ssx3_sound_cancel_outcome cancel;
 };
 struct ssx3_game_view_chase_controller {
  struct ssx3_game_view_algorithm_list *algorithms;
@@ -20,6 +23,7 @@ struct ssx3_game_view_chase_controller {
  struct ssx3_game_view_algorithm *pending_algorithm;
  int32_t selected,default_selection,requested,active_selection,last_added;
  int32_t mode_argument_34,counter_40;
+ struct ssx3_course_trigger_event requested_event;unsigned requested_event_present;
  uint32_t flags;
  float elapsed;
  uint8_t state;
@@ -33,7 +37,6 @@ int ssx3_game_view_controller_construct(struct ssx3_game_view_chase_controller *
 int ssx3_game_view_controller_reset(struct ssx3_game_view_chase_controller *,uint32_t manager_tick);
 /*66DB0/5EA60 supported camera selections. */
 struct ssx3_course_trigger_event;
-/* 66DB0 pointer-valued class argument; 5B/5C constructors remain guarded. */
 int ssx3_game_view_controller_select_event(struct ssx3_game_view_chase_controller *,int32_t,const struct ssx3_course_trigger_event *,float,uint32_t);
 int ssx3_game_view_controller_select(struct ssx3_game_view_chase_controller *,int32_t selection,
  int32_t argument,float blend,uint32_t tick);
@@ -53,4 +56,6 @@ int ssx3_game_view_controller_close(struct ssx3_game_view_chase_controller *);
 struct ssx3_native_replay;
 int ssx3_game_view_controller_frame(struct ssx3_game_view_chase_controller *,uint32_t tick,const struct ssx3_native_replay *);
 int ssx3_game_view_controller_preferred(struct ssx3_game_view_chase_controller *,int32_t,uint32_t);
+int ssx3_game_view_controller_replay_abort_continue(struct ssx3_game_view_replay_operation *,struct ssx3_sound_cancel_outcome *);
+int ssx3_game_view_controller_selection_abort_continue(struct ssx3_game_view_chase_controller *,struct ssx3_sound_cancel_outcome *);
 #endif

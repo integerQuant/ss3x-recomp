@@ -25,18 +25,39 @@ static float interpolate_color(float a,float b,float index,float step)
  v=ssx3_native_pc24_mul_extended(v,index);
  return ssx3_native_pc24_store_extended(ssx3_native_pc24_add_memory_extended(v,a));
 }
+int ssx3_grid_deform_geometry_count(int32_t count)
+{
+ if(count<2)return EINVAL;
+ if((uint32_t)count>((uint32_t)UINT16_MAX+1u)/2u)return EOVERFLOW;
+ return 0;
+}
+static void partitions(struct ssx3_grid_deform_geometry *g)
+{
+ for(size_t group=0;group<g->partition_count;group++){
+  size_t first=group*10,end=first+10;if(end>g->triangles)end=g->triangles;
+  struct ssx3_grid_collision_partition *p=&g->partitions[group];
+  const float *initial=g->vertices[g->indices[first].vertex[0]];
+  memcpy(p->minimum,initial,12);memcpy(p->maximum,initial,12);
+  for(size_t i=first;i<end;i++)for(unsigned j=0;j<3;j++){
+   const float *v=g->vertices[g->indices[i].vertex[j]];
+   for(unsigned k=0;k<3;k++){
+    if(ssx3_native_original_compare_f32(v[k],p->minimum[k])==SSX3_NUM_LESS)p->minimum[k]=v[k];
+    if(ssx3_native_original_compare_f32(v[k],p->maximum[k])==SSX3_NUM_GREATER)p->maximum[k]=v[k];
+   }
+  }
+ }
+}
 int ssx3_grid_deform_geometry_open(struct ssx3_grid_deform_geometry *g,
  const struct ssx3_grid_object_quad *q,int32_t count)
 {
- if(!g||!q||g->vertices||g->planes||g->uv||g->color||g->indices)return EINVAL;
- /* 1E1760 deliberately narrows vertex indices to bytes. */
- if(count<2)return ENOTSUP;
+ if(!g||!q||g->vertices||g->planes||g->uv||g->color||g->indices||g->partitions)return EINVAL;
+ int e=ssx3_grid_deform_geometry_count(count);if(e)return e;
  size_t n=(size_t)count,vertices=n*2,triangles=(n-1)*2;
- g->points=n;g->triangles=triangles;
+ g->points=n;g->triangles=triangles;g->partition_count=triangles>10?(triangles+9)/10:0;
  g->vertices=malloc(vertices*sizeof *g->vertices);g->planes=malloc(triangles*sizeof *g->planes);
  g->uv=malloc(vertices*sizeof *g->uv);g->color=malloc(vertices*sizeof *g->color);
- g->indices=malloc(triangles*sizeof *g->indices);
- if(!g->vertices||!g->planes||!g->uv||!g->color||!g->indices)return ENOMEM;
+ g->indices=malloc(triangles*sizeof *g->indices);g->partitions=g->partition_count?malloc(g->partition_count*sizeof *g->partitions):NULL;
+ if(!g->vertices||!g->planes||!g->uv||!g->color||!g->indices||(g->partition_count&&!g->partitions))return ENOMEM;
  float step=ssx3_native_pc24_store_extended(ssx3_native_pc24_divide_memory(
   ssx3_native_pc24_load_extended(1.0f),ssx3_native_original_i32_f32(count-1)));
  for(size_t i=0;i<n;i++){
@@ -51,10 +72,10 @@ int ssx3_grid_deform_geometry_open(struct ssx3_grid_deform_geometry *g,
   }
  }
  for(size_t i=0;i<n-1;i++){
-  g->indices[2*i].vertex[0]=(uint8_t)i;g->indices[2*i].vertex[1]=(uint8_t)(i+n);g->indices[2*i].vertex[2]=(uint8_t)(i+1);
-  g->indices[2*i+1].vertex[0]=(uint8_t)(i+n);g->indices[2*i+1].vertex[1]=(uint8_t)(i+n+1);g->indices[2*i+1].vertex[2]=(uint8_t)(i+1);
+  g->indices[2*i].vertex[0]=(uint32_t)i;g->indices[2*i].vertex[1]=(uint32_t)(i+n);g->indices[2*i].vertex[2]=(uint32_t)(i+1);
+  g->indices[2*i+1].vertex[0]=(uint32_t)(i+n);g->indices[2*i+1].vertex[1]=(uint32_t)(i+n+1);g->indices[2*i+1].vertex[2]=(uint32_t)(i+1);
  }
- return 0;
+ partitions(g);return 0;
 }
 static __m128 reduce_length(__m128 v)
 {
@@ -77,7 +98,7 @@ int ssx3_grid_deform_geometry_update(struct ssx3_grid_deform_geometry *g,
  const struct ssx3_grid_deform_segments *s,const float edge20[4],const float edge30[4],
  const float root[16],const struct ssx3_render_world *r,struct ssx3_scene_spatial_box *box,float *packed)
 {
- if(!g||!s||!s->nodes||!g->vertices||!g->planes||!root||!r||!box||!packed||s->count<2||(size_t)s->count!=g->points)return EINVAL;
+ if(!g||!s||!s->nodes||!g->vertices||!g->planes||!g->indices||(g->partition_count&&!g->partitions)||!root||!r||!box||!packed||s->count<2||(size_t)s->count!=g->points)return EINVAL;
  size_t n=g->points;__m128 e20=_mm_loadu_ps(edge20),e30=_mm_loadu_ps(edge30),z=_mm_loadu_ps(r->unit_axes[2]);
  __m128 h20=_mm_mul_ps(z,_mm_shuffle_ps(reduce_length(e20),reduce_length(e20),0));
  __m128 h30=_mm_mul_ps(z,_mm_shuffle_ps(reduce_length(e30),reduce_length(e30),0));
@@ -95,6 +116,7 @@ int ssx3_grid_deform_geometry_update(struct ssx3_grid_deform_geometry *g,
   a=b;b=_mm_sub_ps(_mm_loadu_ps(g->vertices[i+1]),p);
   _mm_storeu_ps(g->planes[2*i+1],plane(a,b,r));
  }
+ partitions(g);
  for(unsigned k=0;k<3;k++){box->minimum[k]=1.0e10f;box->maximum[k]=-1.0e10f;}
  box->minimum[3]=box->maximum[3]=1.0f;
  for(size_t i=0;i<n*2;i++){
@@ -127,4 +149,4 @@ int ssx3_grid_deform_geometry_seed(const struct ssx3_grid_deform_geometry *g,
  return 0;
 }
 void ssx3_grid_deform_geometry_close(struct ssx3_grid_deform_geometry *g)
-{if(g){free(g->vertices);free(g->planes);free(g->uv);free(g->color);free(g->indices);memset(g,0,sizeof *g);}}
+{if(g){free(g->vertices);free(g->planes);free(g->uv);free(g->color);free(g->indices);free(g->partitions);memset(g,0,sizeof *g);}}

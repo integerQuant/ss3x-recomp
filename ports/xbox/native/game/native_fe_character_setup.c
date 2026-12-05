@@ -15,6 +15,7 @@
 #include "native_process_callbacks.h"
 #include "native_renderer_internal.h"
 #include "native_renderer_owner.h"
+#include "native_renderer_numeric.h"
 #include "native_ui_context_registration.h"
 #include "native_ui_screen.h"
 #include "native_ui_graph.h"
@@ -39,7 +40,8 @@ struct ssx3_fe_character_setup {
  struct ssx3_fe_cheat_character *cheat;
  struct ssx3_fe_setup_pose pose;
  uint8_t player,rider_detail,rider_has_rewards;
- unsigned activate_phase;
+ unsigned activate_phase,keyboard_phase;
+ int activate_error;
 };
 static const struct ssx3_ui_context_ops setup_ops;
 struct ssx3_ui_context *ssx3_fe_character_setup_context(struct ssx3_fe_character_setup *o)
@@ -85,18 +87,23 @@ static int set_name(struct ssx3_fe_character_setup *o,struct ssx3_ui_object *nod
 {
  if(!node)return 1;
  if(!node->definition||node->definition->node_kind!=7||!o->frontend->process->text_globals||!name){*error=EINVAL;return 0;}
- size_t length=strlen(name);if(length>=511)return 1;
- uint16_t wide[512];for(size_t i=0;i<=length;i++)wide[i]=(unsigned char)name[i];
  struct ssx3_ui_text *text=(void *)node;text->text_key=0;
+ node->flags|=4u;text->text_flags&=(uint8_t)~8u;
+ size_t length=strlen(name);if(length>=511)return 1;
+ uint16_t wide[512];for(size_t i=0;i<=length;i++){
+  int8_t byte;memcpy(&byte,name+i,1);wide[i]=(uint16_t)(int16_t)byte;
+ }
  return ssx3_ui_text_set_wide(text,wide,length,&o->frontend->process->text_globals->separator,error);
 }
 static int activate(struct ssx3_ui_context *base,int *error)
 {
  struct ssx3_fe_character_setup *o=(void *)base;struct ssx3_native_first_state_process *p=o->frontend->process;
+ if(o->activate_error){*error=o->activate_error;return 0;}
  if(!o->activate_phase){
   enum ssx3_ui_engine_status status=ssx3_ui_engine_open_screen(base->engine,&o->screen,base,
    ssx3_ui_name_id(o->rider_detail?"154rider_details":"09set_char"),p->ui_object_initial);
-  if(status!=SSX3_UI_ENGINE_OK){*error=base->engine->native_error?base->engine->native_error:EIO;return 0;}
+  if(status!=SSX3_UI_ENGINE_OK){o->activate_error=base->engine->native_error?base->engine->native_error:
+    status==SSX3_UI_ENGINE_NOMEM?ENOMEM:EIO;*error=o->activate_error;return 0;}
   o->activate_phase=1;
  }
  if(o->activate_phase==1){if(ssx3_ui_event_enqueue(&o->screen->events,0,0)!=SSX3_UI_ACTION_OK){*error=ENOMEM;return 0;}o->activate_phase=2;}
@@ -111,13 +118,17 @@ static int activate(struct ssx3_ui_context *base,int *error)
   {uint32_t bits=UINT32_C(0x3edf66f3);memcpy(&o->frontend->camera.projection[0],&bits,sizeof bits);}
   o->pose.visible=1;o->pose.initial_animation=1;
   if(!ssx3_fe_setup_update_pose(o->frontend,o->player,&o->pose,error))return 0;
-  ssx3_menu_actor_request_active(&o->frontend->actors[o->player],0);
-  if(!ssx3_game_services_capture_current_selection(p->services,error))return 0;
- ssx3_menu_actor_request_model(&o->frontend->actors[o->player],character,0,p->renderer->frame_number);
   o->activate_phase=3;
  }
- if(o->activate_phase==3){if(!p->audio||!ssx3_native_game_audio_set_mode(p->audio,1,error))return 0;o->activate_phase=4;}
- if(o->activate_phase==4){
+ if(o->activate_phase==3){int32_t character;
+  if(!ssx3_game_services_current_character(p->services,o->player,&character,error)||
+     !ssx3_game_services_capture_current_selection(p->services,error))return 0;
+  ssx3_menu_actor_request_active(&o->frontend->actors[o->player],0);
+  ssx3_menu_actor_request_model(&o->frontend->actors[o->player],character,0,p->renderer->frame_number);
+  o->activate_phase=4;
+ }
+ if(o->activate_phase==4){if(!p->audio||!ssx3_native_game_audio_set_mode(p->audio,1,error))return 0;o->activate_phase=5;}
+ if(o->activate_phase==5){
   if(o->rider_detail){struct ssx3_character_process *characters=NULL;int32_t character;unsigned count;
    if(!ssx3_game_services_characters(p->services,&characters,error)||
       !ssx3_game_services_current_character(p->services,o->player,&character,error))return 0;
@@ -134,7 +145,7 @@ static int activate(struct ssx3_ui_context *base,int *error)
     if(node){if(i==4){node->flags&=~UINT32_C(0x40);node->flags|=UINT32_C(0x20);}
      else {node->flags|=UINT32_C(0x40);node->command=i;}}}
   }
-  o->activate_phase=5;
+  o->activate_phase=6;
  }
  return 1;
 }
@@ -170,9 +181,11 @@ static void deactivate(struct ssx3_ui_context *base,int arg)
 static int close_screens(struct ssx3_ui_context *base,int *error)
 {
  if(!error)return 0;*error=0;struct ssx3_fe_character_setup *o=(void *)base;
+ if(!ssx3_ui_keyboard_close(&o->keyboard,error)||!ssx3_fe_cheat_character_close(&o->cheat,error))return 0;
+ o->keyboard_phase=0;
  ssx3_menu_actor_request_active(&o->frontend->actors[o->player],0);
  o->pose.visible=0;o->pose.initial_animation=1;
- ssx3_ui_context_close_screens(base);o->screen=NULL;o->activate_phase=0;return 1;
+ ssx3_ui_context_close_screens(base);o->screen=NULL;o->activate_phase=0;o->activate_error=0;return 1;
 }
 static int parent_notify(struct ssx3_ui_context *base,struct ssx3_ui_context *child,uint32_t event,int *error)
 {
@@ -187,7 +200,7 @@ static int parent_notify(struct ssx3_ui_context *base,struct ssx3_ui_context *ch
    if(!name){*error=EINVAL;return 0;}
    if(*name&&!ssx3_game_services_rider_name(o->frontend->process->services,o->player,name,error))return 0;
   }
-  o->pose.visible=1;return 1;
+  o->keyboard_phase=0;o->pose.visible=1;return 1;
  }
  if(child->identity==(int32_t)ssx3_ui_name_id("131cheat_char")){
   int accepted=0;int32_t variant=0;if(!o->cheat||child!=ssx3_fe_cheat_character_context(o->cheat)||!ssx3_fe_cheat_character_result(o->cheat,&accepted,&variant)){*error=EINVAL;return 0;}
@@ -210,7 +223,14 @@ failed: if(!base->engine->native_error)base->engine->native_error=error?error:EI
 }
 static void draw(struct ssx3_ui_context *base,struct ssx3_renderer *renderer,struct ssx3_command_banks *banks)
 {
- struct ssx3_fe_character_setup *o=(void *)base;ssx3_fe_ui_context_draw_screens(base,renderer,banks);
+ struct ssx3_fe_character_setup *o=(void *)base;
+ if(o->rider_detail&&!o->rider_has_rewards&&o->screen){
+  struct ssx3_ui_object *node=ssx3_ui_graph_find(&o->screen->graph,ssx3_ui_name_id("Option_2"));
+  if(node){node->flags|=UINT32_C(0x20);
+   if(ssx3_native_original_compare_f32(node->color[0],0.5f)==SSX3_NUM_GREATER)node->color[0]=0.5f;
+  }
+ }
+ ssx3_fe_ui_context_draw_screens(base,renderer,banks);
  int32_t controller=*o->frontend->process->selected_cursor;
  if(controller!=-1){int error=0;if(controller<0||controller>=32||!ssx3_native_ui_controller_overlay_draw(o->frontend,renderer,banks,1u<<(unsigned)controller,&error))
   if(!base->engine->native_error)base->engine->native_error=error?error:EINVAL;}
@@ -219,19 +239,34 @@ static int query(struct ssx3_ui_context *base,struct ssx3_ui_object *object,uint
 {(void)base;(void)object;(void)index;if(!answer||!error)return 0;*error=0;*answer=code==9?0x100:0x101;return 1;}
 static int pair_query(struct ssx3_ui_context *base,struct ssx3_ui_object *object,uint32_t code,uint32_t *answer,int *error)
 {(void)base;(void)object;(void)code;if(!answer||!error)return 0;*error=0;*answer=0x101;return 1;}
+static int open_rider_name(struct ssx3_fe_character_setup *o,int *error)
+{
+ if(!o->keyboard_phase){
+  if(!ssx3_ui_keyboard_construct(&o->keyboard,o->frontend,&o->context.base,error))return 0;
+  o->keyboard_phase=1;
+ }
+ if(o->keyboard_phase==1){
+  if(!ssx3_ui_keyboard_configure_rider_name(o->keyboard,error))return 0;
+  o->keyboard_phase=2;
+ }
+ if(o->keyboard_phase==2){const char *name=NULL;
+  if(!ssx3_game_services_profile_name(o->frontend->process->services,o->frontend->process->locale,o->player,&name,error)||
+     !ssx3_ui_keyboard_set_text(o->keyboard,name,error))return 0;
+  o->keyboard_phase=3;
+ }
+ if(o->keyboard_phase==3){
+  if(!ssx3_ui_keyboard_register(o->keyboard,error))return 0;
+  o->keyboard_phase=4;
+ }else {*error=EBUSY;return 0;}
+ ssx3_menu_actor_request_active(&o->frontend->actors[o->player],0);
+ o->pose.visible=0;o->pose.initial_animation=1;return 1;
+}
 static int notice(struct ssx3_ui_context *base,struct ssx3_ui_object *object,uint32_t code,int *error)
 {
  if(!error)return 0;*error=0;if(!object)return 1;
  struct ssx3_fe_character_setup *o=(void *)base;
  if(o->rider_detail&&code==5&&object->command==8){
-  const char *name=NULL;
-  if(!ssx3_ui_keyboard_construct(&o->keyboard,o->frontend,base,error)||
-     !ssx3_ui_keyboard_configure_rider_name(o->keyboard,error)||
-     !ssx3_ui_keyboard_register(o->keyboard,error))return 0;
-  if(!ssx3_game_services_profile_name(o->frontend->process->services,o->frontend->process->locale,o->player,&name,error)||
-     !ssx3_ui_keyboard_set_text(o->keyboard,name,error))return 0;
-  ssx3_menu_actor_request_active(&o->frontend->actors[o->player],0);o->pose.visible=0;o->pose.initial_animation=1;
-  return 1;
+  return open_rider_name(o,error);
  }
  if(o->rider_detail&&code==5&&object->command==6){
   struct ssx3_character_process *characters=NULL;int32_t character;unsigned rewards=0;

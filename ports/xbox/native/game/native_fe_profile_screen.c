@@ -32,15 +32,19 @@ int ssx3_fe_profile_activate(struct ssx3_save_context_base *b,int32_t mode,int *
 {
  if(!error)return 0;*error=0;
  if(!b||!b->frontend||!b->frontend->process||!b->fe.base.engine){*error=EINVAL;return 0;}
+ if(b->screen_error){*error=(int)b->screen_error;return 0;}
  if(!b->screen_phase){
   enum ssx3_ui_engine_status s=ssx3_ui_engine_open_screen(b->fe.base.engine,&b->screen,
    &b->fe.base,ssx3_ui_name_id("93profile_load"),b->frontend->process->ui_object_initial);
-  if(s!=SSX3_UI_ENGINE_OK){*error=b->fe.base.engine->native_error?b->fe.base.engine->native_error:
-   s==SSX3_UI_ENGINE_NOMEM?ENOMEM:EINVAL;return 0;}
+  if(s!=SSX3_UI_ENGINE_OK){b->screen_error=b->fe.base.engine->native_error?b->fe.base.engine->native_error:
+   s==SSX3_UI_ENGINE_NOMEM?ENOMEM:EINVAL;*error=(int)b->screen_error;return 0;}
   b->screen_phase=1;
  }
- if(b->screen_phase!=1)return 1;
- if(ssx3_ui_event_enqueue(&b->screen->events,0,0)!=SSX3_UI_ACTION_OK){*error=ENOMEM;return 0;}
+ if(b->screen_phase==1){
+  if(ssx3_ui_event_enqueue(&b->screen->events,0,0)!=SSX3_UI_ACTION_OK){*error=ENOMEM;return 0;}
+  b->screen_phase=2;
+ }
+ if(b->screen_phase!=2)return 1;
  static const char *const hidden[]={"Title_SaveProfile","Title_LoadProfile","helptext_save",
   "helptext_load","btext3","btext3a","btext5"};
  for(unsigned i=0;i<sizeof hidden/sizeof hidden[0];i++)
@@ -80,7 +84,7 @@ int ssx3_fe_profile_activate(struct ssx3_save_context_base *b,int32_t mode,int *
   if(!ssx3_save_context_ensure_manager(b,error))return 0;
   b->flag_4ac=0;b->flag_4ad=1;b->manager->dialog_operation=0;
  }
- b->screen_phase=2;return 1;
+ b->screen_phase=3;return 1;
 }
 
 /* 92970: mode 2 declines actions 8 and 9, while action 6 reflects

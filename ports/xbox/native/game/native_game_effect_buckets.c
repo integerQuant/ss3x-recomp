@@ -2,18 +2,37 @@
 #include "native_grid_actor_process.h"
 #include "native_game_process_context.h"
 #include "native_gameplay_owner.h"
+#include "native_scene_spatial_query.h"
 #include <stdio.h>
 #include <errno.h>
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 static struct ssx3_game_effect_bucket *bucket(struct ssx3_game_effect_buckets *owner,int32_t index)
 {return owner&&owner->opened&&index>=0&&index<owner->count?&owner->buckets[index]:NULL;}
+struct ssx3_game_effect_cursor {
+ struct ssx3_game_effect_cursor *previous,*next;
+ struct ssx3_game_effect_node *node,*stop;
+ unsigned advance;
+};
+static void cursor_move(struct ssx3_game_effect_cursor *c,struct ssx3_game_effect_node *node)
+{
+ if(c->node){
+  if(c->previous)c->previous->next=c->next;else c->node->cursors=c->next;
+  if(c->next)c->next->previous=c->previous;
+ }
+ c->node=node==c->stop?NULL:node;c->previous=c->next=NULL;
+ if(c->node){c->next=c->node->cursors;if(c->next)c->next->previous=c;c->node->cursors=c;}
+}
 static void anchor(struct ssx3_game_effect_node *node)
-{node->ops=NULL;node->previous=node->next=node;}
+{node->ops=NULL;node->previous=node->next=node;node->cursors=NULL;}
 static void insert_before(struct ssx3_game_effect_node *at,struct ssx3_game_effect_node *node)
 {node->previous=at->previous;node->previous->next=node;node->next=at;at->previous=node;}
 void ssx3_game_effect_node_detach(struct ssx3_game_effect_node *node)
 {
+ if(node)while(node->cursors){struct ssx3_game_effect_cursor *c=node->cursors;
+  struct ssx3_game_effect_node *next=c->advance?node->previous:NULL;if(next==node)next=NULL;cursor_move(c,next);
+ }
  if(node&&node->previous&&node->next){
   node->next->previous=node->previous;node->previous->next=node->next;
  }
@@ -70,36 +89,48 @@ struct ssx3_game_effect_node *ssx3_game_effect_bucket_next(struct ssx3_game_effe
 {struct ssx3_game_effect_bucket *b=bucket(owner,index);return b&&node&&node->next!=&b->active?node->next:NULL;}
 struct ssx3_game_effect_node *ssx3_game_effect_bucket_previous(struct ssx3_game_effect_buckets *owner,int32_t index,struct ssx3_game_effect_node *node)
 {struct ssx3_game_effect_bucket *b=bucket(owner,index);return b&&node&&node->previous!=&b->active?node->previous:NULL;}
-/* 1D4400 obtains the successor after each real +0C call. Native previous
- * maps Source node+4 and starts at the newest inserted node. */
 int ssx3_game_effect_bucket_update(struct ssx3_game_effect_buckets *owner,int32_t index,const struct ssx3_game_effect_frame_context *context)
 {
  struct ssx3_game_effect_bucket *b=bucket(owner,index);if(!b||!context)return EINVAL;
  if(owner->merge_active||owner->retiring)return EBUSY;
  if(index<9&&owner->actor_owner[index]){struct ssx3_grid_actor_bucket *a=&owner->actor_owner[index]->buckets[index];
-  if(a->retiring||a->merge_active||a->merge_running)return EBUSY;}
- for(struct ssx3_game_effect_node *n=b->active.previous;n!=&b->active;){
-  struct ssx3_game_effect_node *next=n->previous;
-  if(!n->ops||!n->ops->update)return ENOTSUP;
-  int e=n->ops->update(n,context);if(e){
+  if(a->retiring||a->merge_active||a->merge_running||a->retirement_kind||owner->actor_owner[index]->retirement_owned_active)return EBUSY;}
+ if(owner->traversals==UINT_MAX)return EOVERFLOW;++owner->traversals;
+ struct ssx3_game_effect_cursor current={.stop=&b->active},next={.stop=&b->active,.advance=1};int e=0;
+ for(struct ssx3_game_effect_node *n=b->active.previous;n&&n!=&b->active;){
+  cursor_move(&current,n);cursor_move(&next,n->previous);
+  struct ssx3_scene_spatial_lifetime *life=NULL;
+  if(!n->ops||!n->ops->update)e=ENOTSUP;
+  else {e=ssx3_grid_actor_registry_acquire(n,&life);if(!e)e=n->ops->update(n,context);}
+  if(e){
    const struct ssx3_native_gameplay_state *g=context->process?context->process->gameplay:NULL;
    const char *kind=g&&n==(const void *)g->snowfall?"snowfall":g&&n==(const void *)g->surface_effects?"surface":
     g&&n==(const void *)g->splash.splash[0]?"splash0":g&&n==(const void *)g->splash.splash[1]?"splash1":"other";
-   fprintf(stderr,"EFFECT_UPDATE_FAILURE bucket=%d kind=%s error=%d\n",index,kind,e);return e;}n=next;
+   fprintf(stderr,"EFFECT_UPDATE_FAILURE bucket=%d kind=%s error=%d\n",index,kind,e);
+  }
+  cursor_move(&current,NULL);if(life)ssx3_scene_spatial_lifetime_release(life);
+  if(e)break;n=next.node;
  }
- return 0;
+ cursor_move(&current,NULL);cursor_move(&next,NULL);--owner->traversals;return e;
 }
 int ssx3_game_effect_bucket_spatial(struct ssx3_game_effect_buckets *owner,int32_t index)
 {
  struct ssx3_game_effect_bucket *b=bucket(owner,index);if(!b)return EINVAL;
  if(owner->merge_active||owner->retiring)return EBUSY;
  if(index<9&&owner->actor_owner[index]){struct ssx3_grid_actor_bucket *a=&owner->actor_owner[index]->buckets[index];
-  if(a->retiring||a->merge_active||a->merge_running)return EBUSY;}
- for(struct ssx3_game_effect_node *n=b->active.previous;n!=&b->active;){
-  if(!n->ops||!n->ops->spatial)return ENOTSUP;
-  int e=n->ops->spatial(n);if(e)return e;n=n->previous;
+  if(a->retiring||a->merge_active||a->merge_running||a->retirement_kind||owner->actor_owner[index]->retirement_owned_active)return EBUSY;}
+ if(owner->traversals==UINT_MAX)return EOVERFLOW;++owner->traversals;
+ struct ssx3_game_effect_cursor current={.stop=&b->active},next={.stop=&b->active,.advance=1};int e=0;
+ for(struct ssx3_game_effect_node *n=b->active.previous;n&&n!=&b->active;){
+  cursor_move(&current,n);cursor_move(&next,n->previous);
+  struct ssx3_scene_spatial_lifetime *life=NULL;
+  if(!n->ops||!n->ops->spatial)e=ENOTSUP;
+  else {e=ssx3_grid_actor_registry_acquire(n,&life);if(!e)e=n->ops->spatial(n);}
+  if(!e&&current.node==n)cursor_move(&next,n->previous);
+  cursor_move(&current,NULL);if(life)ssx3_scene_spatial_lifetime_release(life);
+  if(e)break;n=next.node;
  }
- return 0;
+ cursor_move(&current,NULL);cursor_move(&next,NULL);--owner->traversals;return e;
 }
 int ssx3_game_effect_bucket_draw(struct ssx3_game_effect_buckets *owner,int32_t index,
  const struct ssx3_game_effect_draw_context *context)
@@ -108,14 +139,21 @@ int ssx3_game_effect_bucket_draw(struct ssx3_game_effect_buckets *owner,int32_t 
  if(owner->merge_active||owner->retiring)return EBUSY;
  if(index<9&&owner->actor_owner[index]){
   struct ssx3_grid_actor_bucket *a=&owner->actor_owner[index]->buckets[index];
-  if(a->retiring||a->merge_active||a->merge_running)return EBUSY;
+  if(a->retiring||a->merge_active||a->merge_running||a->retirement_kind||owner->actor_owner[index]->retirement_owned_active)return EBUSY;
  }
- unsigned ordinal=0;for(struct ssx3_game_effect_node *n=b->active.previous;n!=&b->active;){
-  if(!n->ops||!n->ops->draw)return ENOTSUP;
-  int e=n->ops->draw(n,context);if(e){fprintf(stderr,"EFFECT_DRAW_FAILURE bucket=%d ordinal=%u node=%p ops=%p error=%d\n",index,ordinal,(void *)n,(void *)n->ops,e);return e;}
-  ++ordinal;n=n->previous;
+ if(owner->traversals==UINT_MAX)return EOVERFLOW;++owner->traversals;
+ struct ssx3_game_effect_cursor current={.stop=&b->active},next={.stop=&b->active,.advance=1};int e=0;
+ unsigned ordinal=0;for(struct ssx3_game_effect_node *n=b->active.previous;n&&n!=&b->active;){
+  cursor_move(&current,n);cursor_move(&next,n->previous);
+  struct ssx3_scene_spatial_lifetime *life=NULL;
+  if(!n->ops||!n->ops->draw)e=ENOTSUP;
+  else {e=ssx3_grid_actor_registry_acquire(n,&life);if(!e)e=n->ops->draw(n,context);}
+  if(e)fprintf(stderr,"EFFECT_DRAW_FAILURE bucket=%d ordinal=%u node=%p error=%d\n",index,ordinal,(void *)n,e);
+  if(!e&&current.node==n)cursor_move(&next,n->previous);
+  cursor_move(&current,NULL);if(life)ssx3_scene_spatial_lifetime_release(life);
+  if(e)break;++ordinal;n=next.node;
  }
- return 0;
+ cursor_move(&current,NULL);cursor_move(&next,NULL);--owner->traversals;return e;
 }
 static int retire_owned(struct ssx3_game_effect_buckets *owner)
 {
@@ -130,7 +168,7 @@ static int retire_owned(struct ssx3_game_effect_buckets *owner)
  * Comparison and replacement are actual derived native calls, not a sort key
  * guessed by the container. A replacement's original links clear before its
  * real destruction; failed native destruction retains that precise owner. */
-int ssx3_game_effect_bucket_merge(struct ssx3_game_effect_buckets *owner,int32_t index)
+static int effect_bucket_merge(struct ssx3_game_effect_buckets *owner,int32_t index)
 {
  struct ssx3_game_effect_bucket *b=bucket(owner,index);if(!b)return EINVAL;
  if(index<9&&owner->actor_owner[index]){
@@ -172,8 +210,9 @@ int ssx3_game_effect_bucket_merge(struct ssx3_game_effect_buckets *owner,int32_t
     }
     if(!owner->replace_value)insert_before(at,node);
     else {
-     node->previous=at->previous;node->previous->next=node;
-     node->next=at->next;node->next->previous=node;
+     struct ssx3_game_effect_node *previous=at->previous,*next=at->next;
+     ssx3_game_effect_node_detach(at);node->previous=previous;previous->next=node;
+     node->next=next;next->previous=node;
      at->previous=at->next=NULL;owner->retiring=at;
     }
     owner->merging=NULL;owner->merging_against=NULL;owner->merge_phase=0;
@@ -185,17 +224,34 @@ int ssx3_game_effect_bucket_merge(struct ssx3_game_effect_buckets *owner,int32_t
   if(owner->merging){insert_before(&b->active,node);owner->merging=NULL;owner->merging_against=NULL;owner->merge_phase=0;}
  }
 }
+int ssx3_game_effect_bucket_merge_continue(struct ssx3_game_effect_buckets *owner,int32_t index,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};struct ssx3_game_effect_bucket *b=bucket(owner,index);if(!b)return EINVAL;
+ if(index<9&&owner->actor_owner[index]){
+  if(owner->merge_active||owner->retiring)return EBUSY;
+  return ssx3_grid_actor_process_flush_outcome(owner->actor_owner[index],(unsigned)index,owner,out);
+ }
+ int e=effect_bucket_merge(owner,index);out->completed=!e&&!owner->merge_active&&!owner->retiring;
+ if(e&&owner->first_error)out->cleanup_error=owner->first_error;return e;
+}
+int ssx3_game_effect_bucket_merge(struct ssx3_game_effect_buckets *owner,int32_t index)
+{struct ssx3_sound_cancel_outcome out={0};int e=ssx3_game_effect_bucket_merge_continue(owner,index,&out);return out.completed?(out.operation_error?out.operation_error:out.cleanup_error):e?e:EBUSY;}
 /* 1D4440 snapshots the preceding active object before invoking its actual
  * destructor. The callback owns its unlink and must retain a failed owner. */
 int ssx3_game_effect_bucket_clear(struct ssx3_game_effect_buckets *owner,int32_t index)
 {
  struct ssx3_game_effect_bucket *b=bucket(owner,index);if(!b)return EINVAL;
- if(index<9&&owner->actor_owner[index]){
-  struct ssx3_grid_actor_bucket *a=&owner->actor_owner[index]->buckets[index];
-  if(a->retiring||a->merge_active||a->merge_running)return EBUSY;
- }
  int error=0,first_error=0;
  error=retire_owned(owner);if(error)return error;
+ if(index<9&&owner->actor_owner[index]){
+  if(owner->merge_active||owner->merging)return EBUSY;
+  int handoff=ssx3_grid_actor_process_flush_handoff(owner->actor_owner[index],(unsigned)index,owner);if(handoff)return handoff;
+  struct ssx3_sound_cancel_outcome child={0};error=ssx3_grid_actor_process_retire_all_continue(owner->actor_owner[index],(unsigned)index,&child);
+  if(child.operation_error&&!owner->retire_operation_error)owner->retire_operation_error=child.operation_error;
+  if(child.cleanup_error&&!owner->retire_cleanup_error)owner->retire_cleanup_error=child.cleanup_error;
+  if(child.completed&&!owner->first_error)owner->first_error=child.operation_error?child.operation_error:child.cleanup_error?child.cleanup_error:error;
+  return error?error:child.completed?(child.operation_error?child.operation_error:child.cleanup_error):EBUSY;
+ }
  if(owner->merging&&owner->merging_bucket==index){
   struct ssx3_game_effect_node *node=owner->merging;
   /* Already detached by merge. Its retained old links must not unlink a
@@ -216,9 +272,13 @@ int ssx3_game_effect_bucket_clear(struct ssx3_game_effect_buckets *owner,int32_t
 }
 int ssx3_game_effect_buckets_retire_nodes(struct ssx3_game_effect_buckets *owner)
 {
- if(!owner)return EINVAL;if(!owner->opened)return 0;
+ if(!owner)return EINVAL;if(!owner->opened)return 0;if(owner->traversals)return EBUSY;
  if(owner->merge_active||owner->merging)return EBUSY;
  for(int32_t i=0;i<owner->count;i++){
+  if(i==1&&owner->actor_owner[1]){int handoff=ssx3_grid_actor_process_flush_handoff(owner->actor_owner[1],1,owner);if(handoff)return handoff;struct ssx3_sound_cancel_outcome child={0};int e=ssx3_grid_actor_process_retire_owned_continue(owner->actor_owner[1],&child);
+   if(child.operation_error&&!owner->retire_operation_error)owner->retire_operation_error=child.operation_error;
+   if(child.cleanup_error&&!owner->retire_cleanup_error)owner->retire_cleanup_error=child.cleanup_error;
+   if(!child.completed)return e?e:EBUSY;if(!owner->first_error)owner->first_error=child.operation_error?child.operation_error:child.cleanup_error?child.cleanup_error:e;}
   int e=ssx3_game_effect_bucket_clear(owner,i);
   if(e&&(owner->buckets[i].active.next!=&owner->buckets[i].active||owner->merging||owner->retiring))return e;
  }
@@ -230,7 +290,7 @@ int ssx3_game_effect_buckets_retire_nodes(struct ssx3_game_effect_buckets *owner
 }
 int ssx3_game_effect_buckets_close(struct ssx3_game_effect_buckets *owner)
 {
- if(!owner)return EINVAL;if(!owner->opened)return 0;
+ if(!owner)return EINVAL;if(!owner->opened)return 0;if(owner->traversals)return EBUSY;
  /* A suspended merge retains detached nodes and callback continuation state.
   * Ordinary close must not consume any bucket before that caller joins.
   * abort deliberately has different semantics. A suspended destructor from
@@ -249,7 +309,7 @@ int ssx3_game_effect_buckets_close(struct ssx3_game_effect_buckets *owner)
 }
 int ssx3_game_effect_buckets_abort(struct ssx3_game_effect_buckets *owner)
 {
- if(!owner)return EINVAL;if(!owner->opened)return 0;
+ if(!owner)return EINVAL;if(!owner->opened)return 0;if(owner->traversals)return EBUSY;
  for(unsigned i=0;i<9;i++)if(owner->actor_owner[i])return EBUSY;
  int error=retire_owned(owner);if(error&&owner->retiring)return error;
  if(owner->merging){

@@ -502,47 +502,53 @@ int ssx3_native_file_set_completion(struct ssx3_native_file_channel *c,
 }
 int ssx3_native_file_is_designated_actor(struct ssx3_native_file_channel *c)
 {return c&&ssx3_process_callbacks_is_actor(c->callbacks);}
-int ssx3_native_file_pump_actor(struct ssx3_native_file_channel *c,int *error)
+int ssx3_native_file_pump_actor_continue(struct ssx3_native_file_channel *c,int *error,struct ssx3_native_file_pump_outcome *out)
 {
- if(!error)return 0;*error=0;if(!c||!ssx3_native_file_is_designated_actor(c)){*error=EINVAL;return 0;}
- if(!ssx3_native_actor_service_current(error))return 0;
+ if(!error||!out)return 0;*error=0;*out=(struct ssx3_native_file_pump_outcome){0};if(!c||!ssx3_native_file_is_designated_actor(c)){*error=EINVAL;return 0;}
+ if(!ssx3_native_actor_service_current(error)){out->cleanup_error=*error?*error:EIO;return 0;}
  int e=atomic_load(&c->callbacks->error);if(!e)e=ssx3_native_timer_service_status(c->callbacks->timers);
- if(e){*error=e;return 0;}ssx3_process_callbacks_dispatch(c->callbacks,0);
- return ssx3_native_actor_delay_one_ms(c->callbacks->actor,error);
+ if(e){*error=out->operation_error=e;return 0;}ssx3_process_callbacks_dispatch(c->callbacks,0);
+ if(!ssx3_native_actor_delay_one_ms(c->callbacks->actor,error)){out->cleanup_error=*error?*error:EIO;return 0;}
+ return 1;
+}
+int ssx3_native_file_pump_actor(struct ssx3_native_file_channel *c,int *error)
+{struct ssx3_native_file_pump_outcome out={0};return ssx3_native_file_pump_actor_continue(c,error,&out);}
+int ssx3_native_file_wait_continue(struct ssx3_native_file_channel *c,struct ssx3_native_file_request *q,struct ssx3_native_file_wait_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_native_file_wait_outcome){0};if(!c||!q)return EINVAL;
+ pthread_mutex_lock(&c->lock);
+ if(!q->state){out->retired=1;pthread_mutex_unlock(&c->lock);return EINVAL;}
+ struct ssx3_native_file_worker *w=q->worker;++w->waiters;
+ while(q->state==1||q->state==2){
+  if(ssx3_process_callbacks_is_actor(c->callbacks)){
+   pthread_mutex_unlock(&c->lock);int delay_error=0;
+   if(!ssx3_native_file_pump_actor(c,&delay_error)){
+    pthread_mutex_lock(&c->lock);out->cleanup_error=out->legacy_error=delay_error?delay_error:EIO;
+    while(q->state==1||q->state==2){int wait=channel_wait(c,w);if(wait&&!out->cleanup_error)out->cleanup_error=wait;}
+    out->completed=q->state>=3;out->retired=q->state==0;out->operation_error=w->error;
+    --w->waiters;pthread_mutex_unlock(&c->lock);return out->cleanup_error;
+   }
+   pthread_mutex_lock(&c->lock);continue;
+  }
+  uint64_t generation=c->completion_generation;
+  while(!c->completion_set&&c->completion_generation==generation){int wait=channel_wait(c,w);if(wait&&!out->cleanup_error)out->cleanup_error=wait;}
+  c->completion_set=0;
+ }
+ out->completed=q->state>=3;out->retired=q->state==0;out->operation_error=out->legacy_error=w->error;--w->waiters;pthread_mutex_unlock(&c->lock);return out->cleanup_error;
 }
 int ssx3_native_file_wait(struct ssx3_native_file_channel *c,struct ssx3_native_file_request *q,int *native_error)
 {
- if (!c || !q || !native_error) return 0;*native_error=0;
- pthread_mutex_lock(&c->lock);
- if (!q->state) {pthread_mutex_unlock(&c->lock);return 0;}
- struct ssx3_native_file_worker *w=q->worker;
- ++w->waiters;
- while (q->state==1 || q->state==2) {
-  if (ssx3_process_callbacks_is_actor(c->callbacks)) {
-   pthread_mutex_unlock(&c->lock);
-   int delay_error=0;if(!ssx3_native_file_pump_actor(c,&delay_error)) {
-    pthread_mutex_lock(&c->lock);while(q->state==1 || q->state==2)channel_wait(c,w);
-    --w->waiters;pthread_mutex_unlock(&c->lock);*native_error=delay_error?delay_error:EIO;return 0;
-   }
-   pthread_mutex_lock(&c->lock);
-   continue;
-  }
-  uint64_t generation=c->completion_generation;
-  while (!c->completion_set && c->completion_generation==generation)
-   channel_wait(c,w);
-  /* The source waits on a manual-reset event then explicitly resets it.
-   * Generation lets all threads already woken by a set observe that set. */
-  c->completion_set=0;
- }
- int complete=q->state>=3;*native_error=w->error;--w->waiters;pthread_mutex_unlock(&c->lock);return complete&&!*native_error;
+ if(!c||!q||!native_error)return 0;struct ssx3_native_file_wait_outcome out={0};
+ ssx3_native_file_wait_continue(c,q,&out);*native_error=out.legacy_error;
+ return out.completed&&!*native_error;
 }
-int ssx3_native_file_retire(struct ssx3_native_file_channel *c,struct ssx3_native_file_request *q)
+int ssx3_native_file_retire_continue(struct ssx3_native_file_channel *c,struct ssx3_native_file_request *q,struct ssx3_native_file_retire_outcome *out)
 {
- if (!c || !q) return 0;
- pthread_mutex_lock(&c->lock);
- if (!q->state) {pthread_mutex_unlock(&c->lock);return 0;}
+ if(!out)return EINVAL;*out=(struct ssx3_native_file_retire_outcome){0};if(!c||!q)return EINVAL;
+ int lock=pthread_mutex_lock(&c->lock);if(lock){out->cleanup_error=lock;return lock;}
+ if(!q->state){int unlock=pthread_mutex_unlock(&c->lock);out->cleanup_error=unlock;return unlock?unlock:EINVAL;}
  int self=current_callback==q;
- if (!self) while (q->state!=4) channel_wait(c,q->worker);
+ if(!self)while(q->state!=4){int error=channel_wait(c,q->worker);if(error&&!out->cleanup_error)out->cleanup_error=error;}
  else if (q->worker->callback_request==q) q->worker->callback_retired=1;
  if (q->job==SSX3_NATIVE_FILE_MOUNT_BIGF && q->result.status==SSX3_NATIVE_FILE_OK) {
   struct ssx3_native_file_provider *p=q->result.provider;
@@ -566,9 +572,12 @@ int ssx3_native_file_retire(struct ssx3_native_file_channel *c,struct ssx3_nativ
   --f->request_refs;
   if (f->closed && !f->request_refs) {if (f->provider) --f->provider->children;free(f);}
  }
+ out->request_result=q->result;out->worker_error=q->worker->error;
  if(q->worker->error&&!q->result.native_error)q->result.native_error=q->worker->error;
- --c->outstanding;--q->worker->outstanding;q->state=0;q->next=NULL;q->worker=NULL;pthread_mutex_unlock(&c->lock);return 1;
+ --c->outstanding;--q->worker->outstanding;q->state=0;q->next=NULL;q->worker=NULL;out->completed=1;int unlock=pthread_mutex_unlock(&c->lock);if(unlock&&!out->cleanup_error)out->cleanup_error=unlock;return out->cleanup_error;
 }
+int ssx3_native_file_retire(struct ssx3_native_file_channel *c,struct ssx3_native_file_request *q)
+{struct ssx3_native_file_retire_outcome out={0};ssx3_native_file_retire_continue(c,q,&out);return out.completed;}
 int ssx3_native_file_worker_priority_scope(struct ssx3_native_file_worker *w,int priority,ssx3_native_file_scope_fn callback,void *context)
 {
  if(!w||!callback)return 0;struct ssx3_native_file_channel *c=w->channel;

@@ -19,6 +19,8 @@ int ssx3_scene_sync_read_eof_attempt(struct ssx3_native_file_channel *,const cha
 /* 101E60: accept completed file errors only after actual READ bytes and
  * CLOSE completion are known independently. Retains a failed-close file. */
 int ssx3_scene_sync_config_read(struct ssx3_native_file_channel *,const char *,void *,size_t,size_t,int,struct ssx3_native_file **,struct ssx3_native_file_result *);
+struct ssx3_scene_sync_close_outcome {unsigned completed,submitted;int cleanup_error;};
+int ssx3_scene_sync_close_continue(struct ssx3_native_file_channel *,int,struct ssx3_native_file **,struct ssx3_native_file_result *,struct ssx3_scene_sync_close_outcome *);
 int ssx3_scene_sync_close(struct ssx3_native_file_channel *,int priority,
  struct ssx3_native_file **file,struct ssx3_native_file_result *);
 #endif

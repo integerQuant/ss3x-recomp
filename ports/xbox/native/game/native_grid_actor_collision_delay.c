@@ -6,6 +6,7 @@
 #include "native_grid_class4_owner.h"
 #include "native_grid_basic_owner.h"
 #include "native_grid_class4_controller.h"
+#include "native_grid_roller_controller.h"
 #include "native_player_owner.h"
 #include "native_grid_class4_attachments.h"
 #include "native_wscript_process.h"
@@ -67,7 +68,8 @@ int ssx3_grid_actor_collision_notify(struct ssx3_grid_actor *actor,struct ssx3_p
  if(actor->kind==SSX3_GRID_ACTOR_CLASS0&&actor->class0){struct ssx3_grid_class0_actor *a=actor->class0;
   if(a->retiring)return EBUSY;if(a->init_failure)return a->init_failure;if(a->controller_error)return a->controller_error;if(a->update_failure)return a->update_failure;
   if(actor->source_class==0)return 0; /* 1E3710 */
-  if(actor->source_class!=17)return ENOTSUP;
+  if(actor->source_class!=17&&actor->source_class!=13)return ENOTSUP;
+  if(a->attachments&&a->attachments->controller&&a->attachments->controller->kind==SSX3_GRID_CLASS4_CONTROLLER_ROLLER)return ssx3_grid_roller_reset(a->attachments->controller,impact);
   if(a->attachments&&a->attachments->controller&&a->attachments->controller->kind==SSX3_GRID_CLASS4_CONTROLLER_CUSTOM){int allowed,e=custom_notify(a->attachments->controller,player,&allowed);if(e||!allowed)return e;}
   if(a->attachments&&a->attachments->controller&&a->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_TYPE2&&a->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_FIXED&&a->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_FOLLOW&&a->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_PATH1&&a->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_CUSTOM&&a->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_SNAPSHOT)return ENOTSUP;
   if(a->countdown>=1)return 0;int32_t frequency;int e=ssx3_native_game_process_frequency(a->process,&frequency);if(e)return e;
@@ -75,6 +77,7 @@ int ssx3_grid_actor_collision_notify(struct ssx3_grid_actor *actor,struct ssx3_p
   return ssx3_wscript_object_collision(a->script,player,contact,impact,a->process->gameplay);} /* 1DC440 */
  if(actor->kind==SSX3_GRID_ACTOR_CLASS14&&actor->class14){struct ssx3_grid_class14_actor *a=actor->class14;
   if(a->retiring)return EBUSY;
+  if(a->attachments&&a->attachments->controller&&a->attachments->controller->kind==SSX3_GRID_CLASS4_CONTROLLER_ROLLER)return ssx3_grid_roller_reset(a->attachments->controller,impact);
   if(a->attachments&&a->attachments->controller&&a->attachments->controller->kind==SSX3_GRID_CLASS4_CONTROLLER_CUSTOM){int allowed,e=custom_notify(a->attachments->controller,player,&allowed);if(e||!allowed)return e;}
   if(a->attachments&&a->attachments->controller&&a->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_TYPE2&&a->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_FIXED&&a->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_FOLLOW&&a->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_PATH1&&a->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_CUSTOM&&a->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_SNAPSHOT)return ENOTSUP;
   if(a->countdown>=1)return 0;int32_t frequency;int e=ssx3_native_game_process_frequency(a->process,&frequency);if(e)return e;
@@ -88,6 +91,7 @@ int ssx3_grid_actor_collision_notify(struct ssx3_grid_actor *actor,struct ssx3_p
  if(a->attachments&&a->attachments->controller){
   /* Type-2 +24 is 1E6E10 (no effect); +20 is 1E6E00 (true).
    * 12B600 reads Human virtual +18, the live selection index. */
+  if(a->attachments->controller->kind==SSX3_GRID_CLASS4_CONTROLLER_ROLLER)return ssx3_grid_roller_reset(a->attachments->controller,impact);
   if(a->attachments->controller->kind==SSX3_GRID_CLASS4_CONTROLLER_CUSTOM){int allowed,e=custom_notify(a->attachments->controller,player,&allowed);if(e||!allowed)return e;}
   else if(a->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_TYPE2&&a->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_FIXED&&a->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_FOLLOW&&a->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_PATH1&&a->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_CUSTOM&&a->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_SNAPSHOT)return ENOTSUP;
   (void)player->selection_index;

@@ -26,7 +26,7 @@ struct crowd_group {
  struct ssx3_patch_binding overrides[8],*bindings[8];
  float time,step,duration;
 };
-struct ssx3_grid_crowd3d {struct ssx3_native_gameplay_state *game;struct crowd_group group[5];int failure;};
+struct ssx3_grid_crowd3d {struct ssx3_native_gameplay_state *game;struct crowd_group group[5];int failure;unsigned snapshot_stage;uint32_t snapshot_keys[5];unsigned char snapshot_groups[5][0x10c];};
 static struct ssx3_grid_object *resolve(struct ssx3_grid_crowd3d *c,uint32_t key)
 {
  struct ssx3_grid_world *w=&c->game->world->parent.grid.world;unsigned category=(uint8_t)key;size_t index=key>>8;
@@ -85,7 +85,7 @@ static int initialize(struct ssx3_grid_crowd3d *c,struct crowd_group *g,struct s
 }
 int ssx3_grid_crowd3d_change(struct ssx3_grid_crowd3d *c,struct ssx3_grid_object *o,int32_t op)
 {
- if(!c||!o||!o->model)return EINVAL;if(c->failure)return c->failure;if(op!=0&&op!=1)return 0;
+ if(!c||!o||!o->model)return EINVAL;if(c->failure)return c->failure;if(c->snapshot_stage)return EBUSY;if(op!=0&&op!=1)return 0;
  uint32_t key=o->model->source_key>>8,handle=o->draw.lighting_subject.handle;struct crowd_group *g=NULL;
  for(unsigned i=0;i<5;i++)if(c->group[i].key==key){g=&c->group[i];break;}
  if(op==1){if(!g)return 0;for(unsigned i=0;i<32;i++)if(g->entries[i].handle==handle){
@@ -102,13 +102,13 @@ int ssx3_grid_crowd3d_change(struct ssx3_grid_crowd3d *c,struct ssx3_grid_object
 }
 int ssx3_grid_crowd3d_remove_category(struct ssx3_grid_crowd3d *c,uint8_t category)
 {
- if(!c)return EINVAL;for(unsigned i=0;i<5;i++)for(unsigned j=0;j<32;j++){
+ if(!c)return EINVAL;if(c->snapshot_stage)return EBUSY;for(unsigned i=0;i<5;i++)for(unsigned j=0;j<32;j++){
   uint32_t h=c->group[i].entries[j].handle;if(h!=UINT32_MAX&&(uint8_t)h==category){struct ssx3_grid_object *o=resolve(c,h);if(!o)return ENODATA;int e=ssx3_grid_crowd3d_change(c,o,1);if(e)return e;}}
  return 0;
 }
 int ssx3_grid_crowd3d_frame(struct ssx3_grid_crowd3d *c)
 {
- if(!c)return EINVAL;if(c->failure)return c->failure;
+ if(!c)return EINVAL;if(c->snapshot_stage)return EBUSY;if(c->failure)return c->failure;
  for(unsigned i=0;i<5;i++){struct crowd_group *g=&c->group[i];if(g->key==UINT32_MAX)continue;
   struct ssx3_grid_object *o=resolve(c,g->anchor);if(!o||o!=g->anchor_loan)return c->failure=ENODATA;
   g->time=ssx3_native_original_add_f32(g->step,g->time);
@@ -128,12 +128,12 @@ size_t ssx3_grid_crowd3d_object_loans(const struct ssx3_grid_crowd3d *c,const st
  return count;
 }
 int ssx3_grid_crowd3d_restart(struct ssx3_grid_crowd3d *c)
-{if(!c)return EINVAL;if(c->failure)return c->failure;for(unsigned i=0;i<5;i++)release_group(&c->group[i]);return 0;}
+{if(!c)return EINVAL;if(c->snapshot_stage)return EBUSY;if(c->failure)return c->failure;for(unsigned i=0;i<5;i++)release_group(&c->group[i]);return 0;}
 int ssx3_grid_crowd3d_close(struct ssx3_grid_crowd3d **p)
 {if(!p)return EINVAL;if(!*p)return 0;for(unsigned i=0;i<5;i++)release_group(&(*p)->group[i]);free(*p);*p=NULL;return 0;}
 int ssx3_grid_crowd3d_draw(struct ssx3_grid_crowd3d *c,struct ssx3_renderer *r,struct ssx3_patch_source_world *world)
 {
- if(!c||!r||!world)return EINVAL;if(c->failure)return c->failure;
+ if(!c||!r||!world)return EINVAL;if(c->snapshot_stage)return EBUSY;if(c->failure)return c->failure;
  struct ssx3_native_grid_actor *grid=&c->game->world->parent.grid;
  for(unsigned i=0;i<5;i++){struct crowd_group *g=&c->group[i];if(g->key==UINT32_MAX)continue;
   struct ssx3_grid_object *anchor=resolve(c,g->anchor);if(!anchor||anchor!=g->anchor_loan)return c->failure=ENODATA;

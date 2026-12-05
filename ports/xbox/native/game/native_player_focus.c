@@ -13,7 +13,7 @@ void ssx3_player_focus_list_construct(struct ssx3_player_focus_list *list)
 {memset(list,0,sizeof *list);list->current=-1;list->enabled=1;}
 static int register_box(struct ssx3_player_focus_list *list,struct ssx3_player_focus_box *box,unsigned published)
 {
- if(!list||!box)return EINVAL;if(list->snapshot_active)return EBUSY;
+ if(!list||!box)return EINVAL;if(list->snapshot_active||list->frame.cancel.active)return EBUSY;
  if(list->count>=sizeof list->entries/sizeof list->entries[0])return ENOSPC;
  struct ssx3_player_focus_entry *entry=&list->entries[list->count];
  /* 1AFD0 copies the allocation as opaque bytes before 1F300 writes the
@@ -38,7 +38,7 @@ void ssx3_player_focus_update(struct ssx3_player_focus_box *box,const float posi
 {if(box){memcpy(box->position,position,sizeof box->position);box->position_published=1;}}
 int ssx3_player_focus_unregister(struct ssx3_player_focus_list *list,struct ssx3_player_focus_box *box)
 {
- if(!list||!box)return EINVAL;if(list->snapshot_active)return EBUSY;
+ if(!list||!box)return EINVAL;if(list->snapshot_active||list->frame.cancel.active)return EBUSY;
  list->current=-1;
  size_t i=0;while(i<list->count&&list->entries[i].box!=box)++i;
  for(size_t j=i+1;j<list->count;j++)list->entries[j-1]=list->entries[j];
@@ -58,7 +58,7 @@ int ssx3_player_focus_close(struct ssx3_player_focus_list *list,struct ssx3_play
 int ssx3_player_focus_frame(struct ssx3_player_focus_list *list,struct ssx3_player_manager *m,
  const struct ssx3_player_reset_services *s,int *completed)
 {
- if(!list||!m||!s||!completed)return EINVAL;*completed=0;if(list->snapshot_active)return EBUSY;
+ if(!list||!m||!s||!completed)return EINVAL;*completed=0;if(list->snapshot_active||list->frame.cancel.active)return EBUSY;
  if(!m->constructed||m->focus!=list||s->players!=m||s->module!=m->gameplay||!m->gameplay)return EINVAL;
  struct ssx3_native_gameplay_state *g=m->gameplay;
  if(!g->process||!g->world||!g->actor_registry||!s->scripts)return ENODATA;
@@ -71,13 +71,18 @@ int ssx3_player_focus_frame(struct ssx3_player_focus_list *list,struct ssx3_play
  return ssx3_grid_object_set_update(&list->frame,&a->changes,&g->world->spatial,
   &g->world->parent.metadata,s->scripts,g->process->player.focus_reach,tick,completed);
 }
+int ssx3_player_focus_frame_abort_continue(struct ssx3_player_focus_list *list,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!list)return EINVAL;
+ return ssx3_grid_object_set_abort_continue(&list->frame,out);
+}
 int ssx3_player_focus_frame_abort(struct ssx3_player_focus_list *list)
 {
- if(!list)return EINVAL;
- return list->frame.stage?ssx3_grid_object_set_abort(&list->frame):0;
+ if(!list)return EINVAL;if(!list->frame.stage&&!list->frame.cancel.active)return 0;
+ struct ssx3_sound_cancel_outcome out={0};int e=ssx3_player_focus_frame_abort_continue(list,&out);return out.operation_error?out.operation_error:e;
 }
 int ssx3_player_focus_list_retire(const struct ssx3_player_focus_list *list)
 {
  if(!list)return EINVAL;
- return list->snapshot_active||list->frame.stage||list->count||list->state?EBUSY:0;
+ return list->snapshot_active||list->frame.stage||list->frame.cancel.active||list->count||list->state?EBUSY:0;
 }

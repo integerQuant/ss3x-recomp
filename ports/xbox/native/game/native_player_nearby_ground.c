@@ -14,6 +14,7 @@ int ssx3_player_nearby_nearest_ground(const struct ssx3_player_nearby_query *q,
  struct ssx3_player_ground_contact *out,int *found)
 {
  if(!q||!q->scene||!world||!center||!out||!found)return EINVAL;
+ int admission=ssx3_player_nearby_functional(q);if(admission)return admission;
  if(q->other_count<0)return ENODATA;
  __m128 c=_mm_loadu_ps(center),r=_mm_set_ps(0.0f,radius,radius,radius);
  float low[4],high[4];_mm_storeu_ps(low,_mm_sub_ps(c,r));_mm_storeu_ps(high,_mm_add_ps(c,r));

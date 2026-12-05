@@ -1,11 +1,12 @@
 #ifndef SSX3_NATIVE_SOUND_SPEECH_H
 #define SSX3_NATIVE_SOUND_SPEECH_H
+#include "native_sound_cancel_outcome.h"
 #include <stdint.h>
 struct ssx3_sound_context;struct ssx3_sound_streams;struct ssx3_audio_stream_registry;
 struct ssx3_native_file_channel;struct ssx3_speech_events;struct ssx3_speech_banks;
 struct ssx3_sound_speech_voice;struct ssx3_native_music_voice_gain_snapshot;
 struct ssx3_sound_stream;
-struct ssx3_speech_reset_receipt {struct ssx3_sound_stream *stream;int error;};
+struct ssx3_speech_reset_receipt {struct ssx3_sound_stream *stream;int error,cleanup_error;};
 struct ssx3_sound_clock;struct ssx3_sound_clock_entry;
 struct ssx3_sound_clock_callback_result;struct ssx3_sound_master_settings;
 struct ssx3_sound_inherited;struct ssx3_game_services_owner;
@@ -36,8 +37,12 @@ struct ssx3_sound_speech {
  uint8_t pending_actions[13];
  int32_t pending_player;
  struct ssx3_native_sound_context *sound_owner; /* enclosing native lifetime */
- unsigned update_cursor,update_in_progress,retirement_in_progress;
+ unsigned update_cursor,update_phase,update_in_progress,retirement_in_progress;
  unsigned play_cursor,play_in_progress,play_executing,update_executing,actor_lost;
+ unsigned retire_active,retire_release,retire_cursor,update_aborting;
+ struct ssx3_sound_cancel_outcome retire_out,update_cancel;
+ struct ssx3_speech_reset_receipt reset_zero;
+ struct ssx3_speech_reset_receipt *reset_owner;
  int32_t active_count,mode,selected;
  /* 10B940 +5378: live channel-11 gain for front-end DJ speech. */
  float frontend_dj_gain;
@@ -77,10 +82,18 @@ int ssx3_sound_speech_reset_voice_zero_owned(struct ssx3_sound_speech *,struct s
 int ssx3_sound_speech_process_scene18_group_zero(struct ssx3_sound_speech *,struct ssx3_speech_schedule *,struct ssx3_speech_banks *,const uint32_t *,int32_t *);
 int ssx3_sound_speech_scene18_pending(struct ssx3_sound_speech *,int *,int *);
 int ssx3_sound_speech_process_group_zero(struct ssx3_sound_speech *,struct ssx3_speech_schedule *,struct ssx3_speech_banks *,const uint32_t *,int32_t *count);
+int ssx3_sound_speech_abort_dispatch_continue(struct ssx3_sound_speech *,struct ssx3_speech_schedule *,struct ssx3_sound_cancel_outcome *);
 int ssx3_sound_speech_abort_dispatch(struct ssx3_sound_speech *,struct ssx3_speech_schedule *);
 int ssx3_sound_speech_abort_update(struct ssx3_sound_speech *,struct ssx3_speech_schedule *);
 int ssx3_sound_speech_process_pending_group_zero(struct ssx3_sound_speech *,struct ssx3_speech_schedule *,struct ssx3_speech_banks *,const uint32_t *,int32_t *);
 int ssx3_sound_speech_can_stop_source(const struct ssx3_sound_speech *);
 int ssx3_sound_speech_abort_entity(struct ssx3_sound_speech *,struct ssx3_native_speech_entity *);
 int ssx3_sound_speech_close(struct ssx3_sound_speech *);
+int ssx3_sound_speech_retire_voices_continue(struct ssx3_sound_speech *,int *timer_wait,struct ssx3_sound_cancel_outcome *);
+int ssx3_sound_speech_release_voices_continue(struct ssx3_sound_speech *,struct ssx3_sound_cancel_outcome *);
+int ssx3_sound_speech_close_continue(struct ssx3_sound_speech *,struct ssx3_sound_cancel_outcome *);
+int ssx3_sound_speech_reset_voice_zero_continue(struct ssx3_sound_speech *,struct ssx3_sound_cancel_outcome *);
+int ssx3_sound_speech_reset_voice_zero_owned_continue(struct ssx3_sound_speech *,struct ssx3_speech_reset_receipt *,int aborting,struct ssx3_sound_cancel_outcome *);
+int ssx3_sound_speech_abort_update_continue(struct ssx3_sound_speech *,struct ssx3_speech_schedule *,struct ssx3_sound_cancel_outcome *);
+int ssx3_sound_speech_abort_entity_continue(struct ssx3_sound_speech *,struct ssx3_native_speech_entity *,struct ssx3_sound_cancel_outcome *);
 #endif

@@ -2,9 +2,12 @@
 #include "native_loading_ui.h"
 #include "native_loading_context.h"
 #include "native_loading_hint.h"
+#include "native_loading_return_context.h"
 #include "native_loading_images.h"
 #include "native_renderer_source.h"
 #include "native_character_process.h"
+#include "native_game_services_data.h"
+#include "native_gameplay_ordering.h"
 #include "native_game_mode.h"
 #include <stdio.h>
 #include "native_loading_sound.h"
@@ -35,12 +38,12 @@ struct frontend_loading {
  struct ssx3_native_loading_ui ui;
  struct ssx3_native_loading_sound sound;
  struct ssx3_native_loading_images images;
- char picture_path[64];
+ char picture_path[2][64];
  struct ssx3_native_game_state_fade fade;
  struct ssx3_native_ui_input input;
  struct ssx3_ui_context *child;
  unsigned start_phase,stop_phase;
- unsigned child_registered,marks_owned,start_attempted,draw_attempted,hint_branch;
+ unsigned child_registered,marks_owned,start_attempted,draw_attempted,loading_branch;
  int start_error,stop_error;
 };
 static struct frontend_loading *loading(struct ssx3_native_game_state *b)
@@ -54,29 +57,36 @@ static struct ssx3_native_game_state_result admit(struct ssx3_native_game_state 
 static void select_loading_branch(void *argument)
 {
  struct frontend_loading *s=argument;struct ssx3_native_first_state_process *p=s->context.frontend;
- s->hint_branch=p->frontend_selection!=39;
- if(s->hint_branch&&(p->frontend_selection!=0||p->process_context->game_mode.selection.session!=0||
-    p->process_context->game_mode.replay_active))s->start_error=ENOTSUP;
+ if(p->frontend_selection==39){s->loading_branch=0;return;}
+ struct ssx3_game_mode_process *mode=&p->process_context->game_mode;
+ if(p->frontend_selection!=0||mode->selection.session<0||mode->selection.session>2||mode->replay_active){s->start_error=ENOTSUP;return;}
+ s->loading_branch=1;
+ if(mode->selection.session){uint8_t first=0,rank_dirty=0;
+  s->start_error=ssx3_game_mode_script_gates(mode,&first,&rank_dirty);
+  if(!s->start_error&&rank_dirty)s->loading_branch=2;
+ }
 }
-/* D85D0 asks 51AF0 for the first admitted selection, then 51D60 maps
- * that logical selection through 51060. Perform this on the real Source
- * owner after the hint context exists and before the image file is opened. */
-static void select_hint_picture(void *argument)
+static void select_return_pictures(void *argument)
 {
  struct frontend_loading *s=argument;struct ssx3_native_first_state_process *p=s->context.frontend;
  static const char *const names[10]={"moby","kaori","allegra","mac","zoe","griff","elise","nate","psymon","viggo"};
- int error=0;struct ssx3_character_process *characters=NULL;
- if(p->process_context->game_mode.selection.session!=0||p->process_context->game_mode.replay_active){s->start_error=ENOTSUP;return;}
- if(!ssx3_game_services_characters(p->services,&characters,&error)){s->start_error=error?error:EIO;return;}
- int32_t character=-1;
- for(unsigned i=0;i<6;i++){
-  uint32_t index=characters->active_selections[i];if(index>=6){s->start_error=EINVAL;return;}
-  const struct ssx3_character_selection *selection=&characters->selections[index];
-  if(selection->identity>-1){character=selection->character;break;}
+ struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
+ if(p->process_context->game_mode.replay_active){s->start_error=ENOTSUP;return;}
+ if(s->loading_branch==1){int present=0;s->start_error=ssx3_game_services_kind_access(p->services,7,&present);if(s->start_error)return;}
+ s->start_error=ssx3_game_services_player_state_borrow(p->services,&characters,&data);if(s->start_error)return;
+ unsigned count=s->loading_branch==1?1:2;
+ for(unsigned i=0;i<count;i++){
+  unsigned index=i;
+  if(s->loading_branch==1){int32_t logical=-1;
+   s->start_error=ssx3_gameplay_ordering_first_selected(characters,data,&logical);if(s->start_error)return;
+   if(logical<0||logical>=6){s->start_error=ENODATA;return;}
+   index=characters->active_selections[logical];if(index>=6){s->start_error=ERANGE;return;}
+  }
+  int32_t character=data->current_selections[index].character;
+  if(character<0||character>=10){s->start_error=ENODATA;return;}
+  int n=snprintf(s->picture_path[i],sizeof s->picture_path[i],"|%s%s.xsh",names[character],s->loading_branch==1?"_flat":"_small_flat");
+  if(n<0||(size_t)n>=sizeof s->picture_path[i]){s->start_error=EOVERFLOW;return;}
  }
- if(character<0||character>=10){s->start_error=ENODATA;return;}
- int n=snprintf(s->picture_path,sizeof s->picture_path,"|%s_flat.xsh",names[character]);
- if(n<0||(size_t)n>=sizeof s->picture_path)s->start_error=EOVERFLOW;
 }
 /* DA5B0 runs on the execution manager worker. The task retains its partial
  * UI resource owner when a native file, upload, or admission fails. */
@@ -99,23 +109,28 @@ static void worker(struct ssx3_native_execution_task *task)
  if(!ssx3_renderer_source_call(p->renderer,select_loading_branch,s,&error)||s->start_error){
   task->native_error=error?error:s->start_error;return;
  }
- if(!s->hint_branch){
+ if(!s->loading_branch){
   if(!ssx3_native_loading_context_construct(&s->ui,SSX3_LOADING_FE_IN_LODGE,&s->child,&error)){
    task->native_error=error?error:EIO;return;
   }
  }else{
-  /* For session zero, (manager+8A && session) is false for every possible
-   * original byte. No uninitialized manager byte is read or invented. */
-  if(!ssx3_native_loading_hint_construct(&s->ui,&p->process_context->game_mode.loading_hint_cursor,
-      &s->images.selector[0],&s->child,&error)){task->native_error=error?error:EIO;return;}
+  int constructed=s->loading_branch==1?
+   ssx3_native_loading_hint_construct(&s->ui,&p->process_context->game_mode.loading_hint_cursor,
+    &s->images.selector[0],&s->child,&error):
+   ssx3_native_loading_return_context_construct(&s->ui,s->images.selector,&s->child,&error);
+  if(!constructed){task->native_error=error?error:EIO;return;}
+  int present=0;error=ssx3_game_services_kind_access(p->services,1,&present);
+  if(!error)error=ssx3_game_services_kind_access(p->services,0,&present);
+  if(error){task->native_error=error;return;}
   if(!ssx3_native_loading_images_begin(&s->images,p,SSX3_LOADING_CHARACTER_PICTURES,&error)){
    task->native_error=error?error:EIO;return;
   }
-  if(!ssx3_renderer_source_call(p->renderer,select_hint_picture,s,&error)||s->start_error){
+  unsigned count=s->loading_branch==1?1:p->process_context->game_mode.selection.session==2?2:0;
+  if(count&&(!ssx3_renderer_source_call(p->renderer,select_return_pictures,s,&error)||s->start_error)){
    task->native_error=error?error:s->start_error;return;
   }
-  const char *names[]={s->picture_path};
-  if(!ssx3_native_loading_images_finish(&s->images,names,1,&error)){
+  const char *names[]={s->picture_path[0],s->picture_path[1]};
+  if(!ssx3_native_loading_images_finish(&s->images,names,count,&error)){
    task->native_error=error?error:EIO;return;
   }
  }
@@ -174,9 +189,10 @@ static struct ssx3_native_game_state_result stop(struct ssx3_native_game_state *
 {
  struct ssx3_native_game_state_result r=admit(base);if(r.native_error)return r;
  struct frontend_loading *s=loading(base);struct ssx3_native_first_state_process *p=s->context.frontend;int error=0;
+ if(p->game_loop->execution&&ssx3_native_execution_manager_pending(p->game_loop->execution)==&base->task){r.native_error=EBUSY;return r;}
  /* A completed stop is idempotent. Its first diagnostic remains owned by
   * this allocation and is reported by destroy, including fatal-loop unwind. */
- if(s->stop_phase==4)return r;
+ if(s->stop_phase==4){r.stopped=1;return r;}
  if(s->stop_phase==0){
   /* An unstarted worker-only next state has submitted no draws. Its fatal
    * cleanup must not consume its predecessor's live command bank. */
@@ -212,7 +228,7 @@ static struct ssx3_native_game_state_result stop(struct ssx3_native_game_state *
   }
   s->stop_phase=4;
  }
- r.native_error=s->stop_error;return r;
+ r.native_error=s->stop_error;r.stopped=1;return r;
 }
 static struct ssx3_native_game_state_result destroy(struct ssx3_native_game_state *base)
 {
@@ -233,10 +249,9 @@ int ssx3_native_loading_frontend_construct(struct ssx3_native_game_state **out,s
     !context->startup->renderer_process->renderer||!context->frontend->renderer||!context->frontend->renderer_owner||
     !context->frontend->files||!context->frontend->file_priority||!context->frontend->audio||
     !context->frontend->actions||!context->frontend->actions->attached){*error=EINVAL;return 0;}
- /* Ordinary session zero and Lodge have complete loading resources.
-  * E1A40 selects the actual real/alternate FE owner at start. */
+ if(!context->frontend->process_context){*error=EINVAL;return 0;}
  if(context->frontend->frontend_selection!=39&&
-    (context->frontend->frontend_selection!=0||!context->frontend->process_context||context->frontend->process_context->game_mode.selection.session!=0||
+    (context->frontend->frontend_selection!=0||context->frontend->process_context->game_mode.selection.session<0||context->frontend->process_context->game_mode.selection.session>2||
      context->frontend->process_context->game_mode.replay_active)){*error=ENOTSUP;return 0;}
  struct frontend_loading *s=calloc(1,sizeof *s);if(!s){*error=ENOMEM;return 0;}
  s->context=*context;s->base.ops=&ops;s->base.task.run=worker;s->base.source_actor=context->startup->input->loop.callbacks->actor;s->input.controllers=context->frontend->actions->controller_slots;

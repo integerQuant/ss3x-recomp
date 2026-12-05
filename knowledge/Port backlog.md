@@ -1,0 +1,59 @@
+# Port backlog
+
+Foreseen work beyond the current [work checklist](Work%20checklist.md).
+**Partial** means existing native work needs completion; **Blocked** names an
+unresolved input/backing requirement; **Open** means queued. No parent service is
+accepted from a narrow component result. Item IDs remain stable.
+
+## Native dependencies and content
+
+These can become immediate dependencies of Replay, normal title entry or the
+full event loop. Follow the complete native contract when that happens.
+
+- [ ] D1 — **Partial:** Script channel/task ownership, blending, interruption/skip, scenarios, builtins, seeks, reset and animation consumers.
+- [ ] D2 — **Partial:** active World Script, nonempty missions, authored triggers, transport streaming and dependent Sound behavior.
+- [ ] D3 — **Blocked:** establish an authentic class 3 Script-camera input for qualification; its native constructor, producer binding, frame/reset, mixed pose and lifetime consumers are now integrated, unverified.
+- [ ] D4 — **Blocked:** genuine initialized first-use capture pixels, original capture order, GPU ownership and playback-dependent consumers.
+- [ ] D5 — **Blocked:** establish the unresolved original allocation/read and adjacent backing from historical scope 2.1.3.45; retain settled evidence and guards.
+- [ ] D6 — **Partial:** renderer/World lighting, geometry/category/stream publication, materials, pose/skinning, raster/numeric branches and queued-reader retirement. Normal gameplay now shows corrupt but recognizable geometry; [gameplay status](Gameplay%20status.md) defines the current development boundary.
+- [ ] D7 — **Partial:** remaining Player initial/submode producers, trail/wake/shadow and other effects, spatial consumers and full construction/reset/destruction. Typed cancellation and its missing child backing are integrated; full real-caller qualification remains open. Frame cancellation must join actual nearby-query and Sound ownership before reuse; see [riders/world](Riders%20and%20world.md).
+- [ ] D8 — **Partial:** remaining World objects, actor/controller families, Mission runtime maps and course/resource ownership through production callers.
+- [ ] D9 — **Partial:** complete spatial/player/camera audio, speech, pause, sends, pitch, music, real output timing and retirement beyond accepted components.
+- [ ] D10 — **Partial:** movie/playback scene, controller, file and bitstream producers; natural completion, skip, clock and audio/video synchronization.
+- [ ] D11 — **Partial:** remaining file/provider/async operations, device mappings/configuration and input ownership through actual game consumers. [Controller input](Controller%20input.md) now integrates capability/output and typed device retirement through all native consumers; full runtime lifecycle qualification remains open.
+- [ ] D12 — **Partial:** native tasks, timers and callbacks with original synchronization, cancellation and per-thread FP setup.
+- [ ] D13 — **Blocked, circuit branch only:** establish authentic multiplayer-circuit screen/actions and a circuit-choice producer for remaining frontend coverage. None was recovered from the supplied build; preserve admission guards. This does not establish a blocker for normal T1 title entry. [Frontend selection](Frontend%20selection.md) records the boundary.
+
+Concrete defects stay in the relevant system note. Keep raw source analysis,
+receipt filenames and machine paths in ignored local context.
+
+## Whole-port qualification
+
+All of these remain open. Review implementation first; verify substantial complete
+components afterward. Coverage must include required modes, courses, characters,
+actor families and one/two-player paths supported by the target game.
+
+- [ ] Q1 — **Open:** complete mode/course/frontend coverage through actual title entry, gameplay, transitions, failures and reuse.
+- [ ] Q2 — **Open:** native calls and ABI with no software Xbox register/stack/dispatch execution layer.
+- [ ] Q3 — **Open:** native pointers/layouts with packed references decoded only at I/O boundaries; no runtime address arena or facade.
+- [ ] Q4 — **Open:** direct native ownership, correct bounds and complete lifetime/cancellation behavior across services.
+- [ ] Q5 — **Open:** one native FP policy per thread, preserving required arithmetic widths/order/rounding without a guest FP machine.
+- [ ] Q6 — **Open:** every required typed service and caller preserves actual effects, errors and retirement.
+- [ ] Q7 — **Open:** retire compatibility/guards only after their complete native backing and consumers exist.
+- [ ] Q8 — **Open:** sustained stability and measured rendering, audio and movie timing against original behavior.
+
+## Release preparation
+
+- [ ] L1 — **Open:** reproducible candidate builds and local setup documentation, with original assets/dependencies supplied externally.
+- [ ] L2 — **Open:** controlled candidate install/update and save preservation after the complete title is qualified.
+- [ ] L3 — **Open:** dependency notices, supported configuration/known limitations and an accurately scoped release checkpoint.
+- [ ] L4 — **Deferred:** higher-refresh presentation and performance work after native correctness and original timing are established.
+
+This is a maintained backlog, not a claim that all missing work is already known.
+Add discoveries here or to the active checklist, link dependencies and commit updates.
+
+## Observed frontend presentation
+
+- [x] Correct shared Peak/Mode/Event panel visibility through actual context-owned
+  screen lookup; normal title forward/back/reopen navigation renders separate panels.
+  Gameplay-map info/confirmation qualification stays with the gameplay checkpoint.

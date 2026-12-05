@@ -5,6 +5,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdatomic.h>
 
 /* One real source-file ring and its live segment allocations. Segment memory
  * remains owned by the ring until the deferred audio callback returns it. */
@@ -17,7 +18,7 @@ struct ssx3_native_strm_file_entry {
  int32_t offset;
  uint32_t stop_tag;
  size_t segment_refs,external_refs;
- bool completed,canceled;
+ bool completed,canceled,cancel_active,cancel_running;int cleanup_error;
  struct ssx3_scene_backing *memory;
  size_t memory_offset,memory_size,memory_cursor;
 };
@@ -41,7 +42,7 @@ struct ssx3_native_strm {
  struct ssx3_native_file *file;
  pthread_mutex_t lock;
  pthread_cond_t changed;
- struct ssx3_native_strm_io *active,*orphan;
+ struct ssx3_native_strm_io *active,*orphan,*joining;
  unsigned launchers,callbacks,calls;
  struct ssx3_native_file_result failure;
  struct ssx3_native_strm_file_entry *first_file,*last_file,*current_file;
@@ -60,8 +61,18 @@ struct ssx3_native_strm {
  bool boosted,stopping,condition_destroyed;
  const char *pending_path;
  char *open_path;
- int native_error;
+ int native_error,pending_error;_Atomic int cleanup_error;
+ unsigned retirement_kind,retirement_running,reset_complete;
+ struct ssx3_native_file_result cleanup_failure;
 };
+struct ssx3_native_strm_retirement {int completed,pending_io,operation_error,cleanup_error;};
+int ssx3_native_strm_segment_return_continue(struct ssx3_native_strm_segment *,struct ssx3_native_strm_retirement *);
+int ssx3_native_strm_close_continue(struct ssx3_native_strm **,struct ssx3_native_file_result *,struct ssx3_native_strm_retirement *);
+int ssx3_native_strm_reset_continue(struct ssx3_native_strm *,struct ssx3_native_strm_retirement *);
+int ssx3_native_strm_reset_join_io_continue(struct ssx3_native_strm *,struct ssx3_native_strm_retirement *);
+int ssx3_native_strm_cancel_owned_continue(struct ssx3_native_strm *,struct ssx3_native_strm_file_entry *,struct ssx3_native_strm_retirement *);
+int ssx3_native_strm_join_cleanup(struct ssx3_native_strm *,bool *);
+int ssx3_native_strm_retirement_status(struct ssx3_native_strm *,struct ssx3_native_strm_retirement *);
 /* Returns one admitted segment and resumes actual file work when the original
  * ring is waiting for capacity. No completion is synthesized. */
 int ssx3_native_strm_segment_return(struct ssx3_native_strm_segment *);
@@ -112,4 +123,6 @@ int ssx3_native_strm_submit_close(struct ssx3_native_strm *,unsigned char);
 /* Reaps a submitted request whose completion registration failed; caller
  * serializes this operation with shutdown. */
 int ssx3_native_strm_reap_orphan(struct ssx3_native_strm *);
+int ssx3_native_strm_reset_handoff_error(struct ssx3_native_strm *,struct ssx3_native_strm_retirement *);
+int ssx3_native_strm_reap_orphan_continue(struct ssx3_native_strm *,struct ssx3_native_strm_retirement *);
 #endif

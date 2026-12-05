@@ -4,6 +4,10 @@ Riders consume real input, animation, surface/actor contacts and course geometry
 Their state feeds scoring, effects, cameras, Sound and Replay. PlayerManager owns
 the full phase order and advances its tick only after a complete frame.
 
+[Gameplay status](Gameplay%20status.md) records current normal-title progress:
+brief responsive play and NPC models, corrupt geometry and an unresolved native
+error. Whole-frame fidelity and sustained riding remain open.
+
 ## Current implementation facts
 
 - Production rider speed limits are now initialized by the original startup work.
@@ -13,6 +17,40 @@ the full phase order and advances its tick only after a complete frame.
   Junction primary paths do not contain that marker.
 - Course changes retain real Script, World, Player and renderer ownership across
   streaming, entry, cancellation and retirement.
+
+Selected Human, Computer, actor and Mission rosters now use the original draw
+selection and effect order. Override culling uses actual Board bounds; anger icons
+and single-Human pulse rules have native consumers. These integrated, independently
+reviewed changes remain unverified. [Roster drawing](../ports/xbox/native/game/native_player_manager_draw.c)
+and [anger drawing](../ports/xbox/native/game/native_player_anger_draw.c) own them.
+
+Whole-Grid shutdown source is integrated across model/object/avalanche/Sound
+borrowers, with retained per-group cleanup and explicit consumed-error outcomes.
+It builds; normal title menu progression passes, while whole-shutdown acceptance
+remains open.
+
+[Rider loading](Rider%20loading.md) owns the current load/reset and selected-roster source repairs.
+
+## Frame cancellation
+
+The integrated production source joins Manager phases,
+Focus/Danger, real reset, gameplay states, WScript and simulation with separate
+operation/cleanup errors. It also joins Human, Computer and Mission retirement
+through actual Script scopes, resources, files, scenes, textures and the Manager
+animation source. Consumed children report their outcomes before their owner is
+reset or freed; later waits retain both earlier failures. Scene retirement refuses
+new draw borrowers from its first release while existing strong loans remain real.
+
+Frame borrowers retire before state teardown, while simulation keeps its actual
+Sound and Script loans. Failed-reset abort does not repeat reset effects, and
+State2 native abort does not start normal exit/reset/Sound work. Real partial
+construction batches retain their exact retirement authority. Script leave keeps
+the live Player services needed by its genuine reset callback until detach ends.
+Ordinary production frame order and tick advancement remain unchanged.
+
+The frozen batch and its missing child bodies have been composed into production.
+Whole-frame cancellation, course transitions and reuse remain unqualified through
+the normal title; historical component evidence retains its original limits.
 
 ## Open integration
 

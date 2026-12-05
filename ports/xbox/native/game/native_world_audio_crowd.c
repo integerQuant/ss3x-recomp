@@ -83,7 +83,7 @@ static int parse_section(struct ssx3_world_crowd_config *owner,const char *name)
  }
  return status<0?EINVAL:0;
 }
-int ssx3_world_crowd_open(struct ssx3_world_crowd_config *owner,struct ssx3_native_file_channel *files,int priority,const char *track_section,struct ssx3_audio_channel_actor *actor)
+static int crowd_open(struct ssx3_world_crowd_config *owner,struct ssx3_native_file_channel *files,int priority,const char *track_section,struct ssx3_audio_channel_actor *actor)
 {
  if(!owner||!files||!track_section||!actor)return EINVAL;
  int error=ssx3_native_audio_actor_lock(actor);if(error)return error;
@@ -100,6 +100,11 @@ int ssx3_world_crowd_open(struct ssx3_world_crowd_config *owner,struct ssx3_nati
  if(owner->closing)error=EBUSY;else owner->complete=1;
  int unlock=ssx3_native_audio_actor_unlock(actor);return error?error:unlock;
 }
+int ssx3_world_crowd_open(struct ssx3_world_crowd_config *owner,struct ssx3_native_file_channel *files,int priority,const char *track_section,struct ssx3_audio_channel_actor *actor)
+{
+ int initialized=owner?owner->initialized:0;int e=crowd_open(owner,files,priority,track_section,actor);
+ if(owner&&!initialized&&owner->initialized&&e&&!owner->operation_error)owner->operation_error=e;return e;
+}
 int ssx3_world_crowd_retain(struct ssx3_world_crowd_config *owner)
 {
  if(!owner||owner->closing||!owner->complete||owner->readers==SIZE_MAX)return 0;
@@ -107,24 +112,35 @@ int ssx3_world_crowd_retain(struct ssx3_world_crowd_config *owner)
 }
 int ssx3_world_crowd_release(struct ssx3_world_crowd_config *owner)
 {if(!owner||!owner->readers)return EINVAL;--owner->readers;return 0;}
-int ssx3_world_crowd_close(struct ssx3_world_crowd_config *owner)
+int ssx3_world_crowd_close_continue(struct ssx3_world_crowd_config *owner,struct ssx3_sound_cancel_outcome *out)
 {
- if(!owner)return EINVAL;
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!owner)return EINVAL;
+ *out=owner->close_out;
  struct ssx3_audio_channel_actor *actor=owner->actor;
- if(!actor)return owner->initialized?EINVAL:0;
+ if(!actor){if(owner->initialized)return EINVAL;out->completed=1;return out->cleanup_error;}
  int error=ssx3_native_audio_actor_lock(actor);if(error)return error;
- if(!owner->initialized)return ssx3_native_audio_actor_unlock(actor);
- owner->closing=1;
+ if(!owner->initialized){out->completed=1;int unlock=ssx3_native_audio_actor_unlock(actor);out->cleanup_error=unlock;return unlock;}
+ if(!owner->closing){owner->closing=1;owner->close_out.operation_error=owner->operation_error;}
  int busy=owner->readers!=0;
- int unlock=ssx3_native_audio_actor_unlock(actor);if(unlock)return unlock;if(busy)return EBUSY;
- for(unsigned profile=0;profile<3;profile++)for(unsigned kind=0;kind<3;kind++)for(unsigned cue=0;cue<5;cue++){
-  struct ssx3_world_crowd_cue *entry=&owner->profiles[profile].cues[kind][cue];
-  struct ssx3_ui_file *file=&entry->input;
-  if((file->bytes||file->file)&&!ssx3_ui_file_close(file,owner->files,owner->priority))return file_error(file);
-  free(entry->events);entry->events=NULL;entry->event_count=0;
+ int unlock=ssx3_native_audio_actor_unlock(actor);
+ if(unlock&&!owner->close_out.cleanup_error)owner->close_out.cleanup_error=unlock;
+ if(unlock||busy){*out=owner->close_out;return unlock?unlock:EBUSY;}
+ while(owner->close_cursor<45){
+  unsigned index=owner->close_cursor;struct ssx3_world_crowd_cue *entry=&owner->profiles[index/15].cues[(index%15)/5][index%5];
+  struct ssx3_ui_file *file=&entry->input;int consumed=1;
+  if(file->bytes||file->file)consumed=ssx3_ui_file_close(file,owner->files,owner->priority);
+  if(file->cleanup_error&&!owner->close_out.cleanup_error)owner->close_out.cleanup_error=file->cleanup_error;
+  if(!consumed){*out=owner->close_out;return file_error(file);}
+  free(entry->events);entry->events=NULL;entry->event_count=0;++owner->close_cursor;
  }
- if((owner->input.bytes||owner->input.file)&&!ssx3_ui_file_close(&owner->input,owner->files,owner->priority))return file_error(&owner->input);
- error=ssx3_native_audio_actor_lock(actor);if(error)return error;
- memset(owner,0,sizeof *owner);owner->actor=actor;
- return ssx3_native_audio_actor_unlock(actor);
+ if(owner->close_cursor==45){
+  int consumed=1;if(owner->input.bytes||owner->input.file)consumed=ssx3_ui_file_close(&owner->input,owner->files,owner->priority);
+  if(owner->input.cleanup_error&&!owner->close_out.cleanup_error)owner->close_out.cleanup_error=owner->input.cleanup_error;
+  if(!consumed){*out=owner->close_out;return file_error(&owner->input);}owner->close_cursor=46;
+ }
+ error=ssx3_native_audio_actor_lock(actor);if(error){*out=owner->close_out;return error;}
+ *out=owner->close_out;out->completed=1;memset(owner,0,sizeof *owner);owner->actor=actor;
+ unlock=ssx3_native_audio_actor_unlock(actor);if(unlock&&!out->cleanup_error)out->cleanup_error=unlock;return out->cleanup_error;
 }
+int ssx3_world_crowd_close(struct ssx3_world_crowd_config *owner)
+{struct ssx3_sound_cancel_outcome out={0};return ssx3_world_crowd_close_continue(owner,&out);}

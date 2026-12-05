@@ -3,7 +3,10 @@
 #include "native_async_file_load.h"
 #include <stddef.h>
 #include <stdint.h>
+#include "native_runtime_cancel.h"
 struct ssx3_native_script_runtime;
+struct ssx3_script_close_outcome;
+struct ssx3_sound_cancel_outcome;
 struct ssx3_animation_assets;
 struct ssx3_script_sound_resources;
 /* F9770/F8020 channel fields reached by FAB60. The queue is represented by
@@ -15,12 +18,15 @@ struct ssx3_script_channel {
  uint32_t queue_read,queue_write;
  uint8_t queue_full,enabled,playing,flag_a,flag_b; /* A9 resume, A8 pause, AA transition. */
  int32_t state,current,field_ac,field_b0,field_b4,field_b8,field_bc,field_c0;
- unsigned activation_stage,activation_next_start;
+ unsigned activation_stage,activation_next_start,activation_drop_count;
  /* Native partial-operation cursors; these are not Source readiness. */
- unsigned start_stage,cancel_stage,advance_stage,pause_stage;
+ unsigned start_stage,start_pending,cancel_stage,advance_stage,pause_stage;
  uint8_t start_fade,start_dispatch,pause_on;
  int32_t advance_count;
  int start_error;
+ unsigned cancel_all_active,cancel_all_running,cancel_running,drop_active,drop_running,drop_requested,drop_remaining;
+ const void *cancel_all_owner,*cancel_owner;
+ int cancel_operation_error,cancel_cleanup_error,cancel_all_operation_error,cancel_all_cleanup_error,drop_operation_error,drop_cleanup_error;
 };
 struct ssx3_script_filter_record { int32_t script; int16_t mask[21]; };
 struct ssx3_script_filter_group { size_t count; struct ssx3_script_filter_record *records; };
@@ -34,13 +40,16 @@ struct ssx3_script_course {
  char filter_path[96];
  /* Native partial-operation cursor: cancellation, old close, filter start,
   * archive start. Not the Source phase or a completion signal. */
- unsigned entry_stage,channels_constructed,phase_end_pending;int32_t phase_end_index;int phase_end_abort_error;
- unsigned movie_prepare_active,movie_prepare_channel,movie_retire_stage;int32_t movie_prepare_group;int movie_prepare_error,movie_retire_error;
+ unsigned entry_stage,channels_constructed,phase_end_pending,phase_end_waiting,phase_end_cleanup_call;int32_t phase_end_index;int phase_end_abort_error,phase_end_operation_error,phase_end_cleanup_error;
+ unsigned movie_prepare_active,movie_prepare_channel,movie_retire_stage;int32_t movie_prepare_group;int movie_prepare_error,movie_retire_error,movie_retire_cleanup_error;
  struct ssx3_script_channel channels[4]; /* +540 pair, then +618 pair */
  struct ssx3_animation_assets *animations;
  struct ssx3_script_sound_resources *sounds;
  int32_t *source_key;
+ int close_error,close_operation_error,entry_error;
+ unsigned filter_close_stage;
  unsigned filter_joined,pump_active,retiring,closing; /* actor operation loans */
+ struct ssx3_runtime_cancel frame_cancel,pause_cancel[2];
  int frame_error; /* A failed real frame may be cancelled, never replayed. */
 };
 /* Bind the original start-services archive publication owners. */
@@ -50,6 +59,12 @@ int ssx3_script_course_construct_channels(struct ssx3_native_script_runtime *);
 /* FB530 -> FB0B0 idle-channel cancellation prefix, after phase loans retire. */
 int ssx3_script_course_retire_channels(struct ssx3_native_script_runtime *);
 int ssx3_script_course_reset_gameplay_channel(struct ssx3_native_script_runtime *,unsigned);
+int ssx3_script_course_reset_gameplay_channel_continue(struct ssx3_native_script_runtime *,unsigned,struct ssx3_sound_cancel_outcome *);
+int ssx3_script_course_reset_gameplay_channel_owned_continue(struct ssx3_native_script_runtime *,unsigned,const void *,int *,struct ssx3_sound_cancel_outcome *);
+int ssx3_script_course_reset_gameplay_channel_join_owned_continue(struct ssx3_native_script_runtime *,unsigned,const void *,struct ssx3_sound_cancel_outcome *);
+int ssx3_script_course_cancel_channel_continue(struct ssx3_native_script_runtime *,unsigned,struct ssx3_sound_cancel_outcome *);
+int ssx3_script_course_cancel_channel_owned_continue(struct ssx3_native_script_runtime *,unsigned,const void *,int *,struct ssx3_sound_cancel_outcome *);
+int ssx3_script_course_cancel_channel_join_owned_continue(struct ssx3_native_script_runtime *,unsigned,const void *,struct ssx3_sound_cancel_outcome *);
 int ssx3_script_course_cancel_channel(struct ssx3_native_script_runtime *,unsigned);
 int ssx3_script_course_enqueue_restart(struct ssx3_native_script_runtime *,int);
 int ssx3_script_course_enqueue_transport(struct ssx3_native_script_runtime *,int32_t);
@@ -75,6 +90,7 @@ int ssx3_script_course_source_state(struct ssx3_native_script_runtime *,unsigned
 int ssx3_script_course_end_phase(struct ssx3_native_script_runtime *);
 int ssx3_script_course_channel_state(struct ssx3_native_script_runtime *,unsigned,int32_t *,struct ssx3_native_file_result *,int *);
 /* F8C30, leaves channels intact. May be retried on native failure. */
+int ssx3_script_course_close_continue(struct ssx3_native_script_runtime *,struct ssx3_native_file_result *,struct ssx3_script_close_outcome *);
 int ssx3_script_course_close(struct ssx3_native_script_runtime *,struct ssx3_native_file_result *,int *);
 /* F76D0/F7700 and F8D10 on the actual Script process. The caller is
  * serialized with channel updates; phase and gate are process-owned. */
@@ -85,6 +101,7 @@ int ssx3_script_course_task_selected(struct ssx3_native_script_runtime *,const s
 int ssx3_script_course_task_callback(struct ssx3_native_script_runtime *,struct ssx3_native_script_task *,int);
 /* FA1A0 and FC0C0, with actual GameModule, input, view and Sound owners. */
 int ssx3_script_course_play(struct ssx3_native_script_runtime *,unsigned,int,int,const struct ssx3_script_selection_services *);
+int ssx3_script_course_play_attempt(struct ssx3_native_script_runtime *,unsigned,int,int,const struct ssx3_script_selection_services *,int *);
 int ssx3_script_course_frame(struct ssx3_native_script_runtime *,const struct ssx3_script_selection_services *);
 /* FC260, retaining the actual selected channel and its nested pause owner. */
 int ssx3_script_course_pause(struct ssx3_native_script_runtime *,unsigned,int,int);
@@ -103,8 +120,14 @@ int ssx3_script_course_transition_busy(struct ssx3_native_script_runtime *,int *
 int ssx3_script_course_transition_advance_empty(struct ssx3_native_script_runtime *);
 struct ssx3_script_transition_advance {unsigned stage,remaining;int32_t target,old_state,old_ac;int error;};
 int ssx3_script_course_transition_advance(struct ssx3_native_script_runtime *,const struct ssx3_script_selection_services *,struct ssx3_script_transition_advance *);
-struct ssx3_script_transition_operation {unsigned stage,aborting,append_stage,renderer_written;int error,first,second;int32_t selected;struct ssx3_native_gameplay_state *game;struct ssx3_native_script_runtime *script;};
+struct ssx3_script_transition_operation {unsigned stage,aborting,append_stage,renderer_written,pending,cancel_owned;int error,cleanup_error,first,second;int32_t selected;struct ssx3_native_gameplay_state *game;struct ssx3_native_script_runtime *script;};
 int ssx3_script_course_transport_queue(struct ssx3_native_gameplay_state *,struct ssx3_native_script_runtime *,struct ssx3_script_transition_operation *,int32_t,int *);
+enum ssx3_script_career_queue_kind {SSX3_SCRIPT_CAREER_INTRO,SSX3_SCRIPT_CAREER_MOVIE,SSX3_SCRIPT_CAREER_TRANSPORT};
+int ssx3_script_course_career_queue(struct ssx3_native_gameplay_state *,struct ssx3_native_script_runtime *,struct ssx3_script_transition_operation *,int32_t,enum ssx3_script_career_queue_kind,int *);
 int ssx3_script_course_transition_begin(struct ssx3_native_gameplay_state *,struct ssx3_native_script_runtime *,struct ssx3_script_transition_operation *,int,int,int *);
+int ssx3_script_course_transition_abort_continue(struct ssx3_script_transition_operation *,struct ssx3_sound_cancel_outcome *);
 int ssx3_script_course_transition_abort(struct ssx3_script_transition_operation *,int *);
+int ssx3_script_course_frame_abort_continue(struct ssx3_native_script_runtime *,struct ssx3_sound_cancel_outcome *);
+int ssx3_script_course_end_phase_abort_continue(struct ssx3_native_script_runtime *,struct ssx3_sound_cancel_outcome *);
+int ssx3_script_course_pause_abort_continue(struct ssx3_native_script_runtime *,unsigned,struct ssx3_sound_cancel_outcome *);
 #endif

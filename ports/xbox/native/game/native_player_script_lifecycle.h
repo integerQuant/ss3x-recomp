@@ -1,6 +1,7 @@
 #ifndef SSX3_NATIVE_PLAYER_SCRIPT_LIFECYCLE_H
 #define SSX3_NATIVE_PLAYER_SCRIPT_LIFECYCLE_H
 #include <stdint.h>
+struct ssx3_sound_cancel_outcome;
 struct ssx3_player_script;struct ssx3_native_script_scope;struct ssx3_player_track_data;
 struct ssx3_player_script_markers;struct ssx3_grid_world;struct ssx3_player_world_owner;
 struct ssx3_animation_process;struct ssx3_menu_animation_catalog;struct ssx3_game_random;
@@ -20,7 +21,8 @@ struct ssx3_player_script_lifecycle_inputs {
  const struct ssx3_player_reset_services *reset;
 };
 /* The owner retains these receipts only for a real interrupted leave. */
-struct ssx3_player_script_leave {unsigned stage,handle_cursor;int first_error;};
+struct ssx3_player_script_leave {unsigned stage,handle_cursor;int first_error,operation_error;};
 int ssx3_player_script_enter(struct ssx3_player_script *,struct ssx3_native_script_scope *,const struct ssx3_player_script_lifecycle_inputs *);
+int ssx3_player_script_leave_continue(struct ssx3_player_script *,struct ssx3_native_script_scope *,const struct ssx3_player_script_lifecycle_inputs *,struct ssx3_player_script_leave *,struct ssx3_sound_cancel_outcome *);
 int ssx3_player_script_leave(struct ssx3_player_script *,struct ssx3_native_script_scope *,const struct ssx3_player_script_lifecycle_inputs *,struct ssx3_player_script_leave *);
 #endif

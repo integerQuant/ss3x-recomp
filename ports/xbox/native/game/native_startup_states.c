@@ -36,6 +36,8 @@ static struct ssx3_native_game_state_result admit(struct ssx3_native_game_state 
  * PreStart worker; it performs no substitute completion or startup work. */
 static struct ssx3_native_game_state_result no_operation(struct ssx3_native_game_state *base)
 {return admit(base);}
+static struct ssx3_native_game_state_result stop_no_operation(struct ssx3_native_game_state *base)
+{struct ssx3_native_game_state_result r=admit(base);if(!r.native_error)r.stopped=1;return r;}
 static void prestart_load(struct ssx3_native_execution_task *task)
 {(void)task;}
 static struct ssx3_native_game_state_result destroy(struct ssx3_native_game_state *base)
@@ -149,10 +151,10 @@ static struct ssx3_native_game_state_result draw(struct ssx3_native_game_state *
  return ssx3_native_startup_state_draw(concrete(base)->context);
 }
 static const struct ssx3_native_game_state_ops prestart_ops={
- .destroy=destroy,.stop=no_operation,.ready=prestart_ready,
+ .destroy=destroy,.stop=stop_no_operation,.ready=prestart_ready,
  .start=no_operation,.update=prestart_update,.draw=draw};
 static const struct ssx3_native_game_state_ops successor_ops={
- .destroy=destroy,.stop=no_operation,.ready=successor_ready,
+ .destroy=destroy,.stop=stop_no_operation,.ready=successor_ready,
  .start=no_operation,.update=successor_update,.draw=draw};
 int ssx3_native_prestart_construct(struct ssx3_native_game_state **out,
  struct ssx3_native_startup_state_context *context,int *error)

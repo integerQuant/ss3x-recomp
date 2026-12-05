@@ -1,14 +1,26 @@
 # Production development plan
 
 These are production restart points. Current work authorization is in the
-[handoff](../docs/next-agent-handoff.md). The owner retired checklist completion
-on 2026-12-03. Planning alone does not authorize stopped implementation to resume.
+[handoff](../docs/next-agent-handoff.md). The [work checklist](Work%20checklist.md)
+tracks completed/current work; the [backlog](Port%20backlog.md) records foreseen work.
+Planning alone does not authorize stopped implementation to resume.
 
 ## Pick up work
 
-Start with the complete native Replay dependency used by rider frames and event/
-course transitions. Use the latest archived handoffs and canonical code. Reconcile
-private proposals before implementation; they are not production-ready code.
+One Main session owns source, dependencies, integration, verification and publishing.
+Use the [handoff](../docs/next-agent-handoff.md) for authorization; no independent
+worker or runtime session claims a separate scope. Bounded subagents follow AGENTS.
+
+When implementation resumes, complete active CourseInput restoration under the
+real Pause and state-transition parents. The State4 restart and reconstruction
+batch is source-reviewed and production-title compiled. Exact nested scope/frame
+ownership, nonmutating Module admission and full native state binding remain open;
+see E4d4e/j/k in the [checklist](Work%20checklist.md).
+
+[Gameplay status](Gameplay%20status.md) retains the independent geometry, NPC input,
+career and return/reentry boundaries. Full Replay, alternate-Pause production and
+the optional input gate remain unfinished. Use saved evidence; game runs require
+the next ready checkpoint and owner direction.
 
 For each responsibility: implement → identify missing dependency → implement that
 dependency natively → return. Establish its full original contract, not only the
@@ -24,9 +36,9 @@ Implement required recording, actor/controller variants, restoration/recovery,
 retained statistics, reset, timeline and lifecycle behavior through production
 callers. Trace any remaining file/capture dependencies into their actual owners.
 
-The concrete restart issues are maintained in [Replay](Replay.md#current-state):
-statistics reset, event-start coordination and class 0 recovery. They are entry
-points into the full responsibility, not a three-fix definition of completion.
+Use [Replay](Replay.md#current-checkpoint) and its contract for remaining variants
+and Original-data producers. The checklist tracks the active Module-binding
+dependency; completing it does not establish whole Replay acceptance.
 
 Ready to verify only after the service contract, all required variants, original
 call order, errors, cancellation and reuse are implemented and reviewed together.
@@ -65,5 +77,6 @@ Measure sustained behavior and performance. No fixture count establishes complet
 
 For each substantial component record: responsibility, production entry, native
 dependencies, implementation/review status, planned verification and exact limits.
-Keep this in its system note and current handoff. Commit coherent source and
-knowledge changes locally. A preservation commit does not mark a checkpoint ready.
+Keep technical detail in its system note, current responsibility in the handoff and
+work status in the checklist. Commit coherent source and knowledge changes locally.
+A preservation commit does not mark a checkpoint ready.

@@ -27,6 +27,7 @@ int ssx3_grid_dynamic_object_clone(struct ssx3_grid_dynamic_object_pool *,
 int ssx3_grid_dynamic_object_controller_clone(struct ssx3_grid_dynamic_object_pool *,
  struct ssx3_grid_object *,unsigned index,struct ssx3_grid_object **);
 /* 1D6780: return the real slot only after its spatial and query owners end. */
+int ssx3_grid_dynamic_object_release_continue(struct ssx3_grid_dynamic_object_pool *,struct ssx3_grid_object **,struct ssx3_scene_spatial_owner *,int *);
 int ssx3_grid_dynamic_object_release(struct ssx3_grid_dynamic_object_pool *,
  struct ssx3_grid_object **,struct ssx3_scene_spatial_owner *);
 size_t ssx3_grid_dynamic_object_source_loans(const struct ssx3_grid_dynamic_object_pool *,const struct ssx3_grid_object *);

@@ -67,7 +67,7 @@ struct ssx3_final_visual_child {
  struct ssx3_final_tube *tube; /* +40 */
  struct ssx3_final_path_arrow *path_arrow; /* +44 */
 };
-struct ssx3_final_ai_wrapper {struct ssx3_game_effect_node node;struct ssx3_gameplay_post_menu *owner;struct ssx3_final_ai_child *child;unsigned frame_stage,frame_index;int frame_error;};
+struct ssx3_final_ai_wrapper {struct ssx3_game_effect_node node;struct ssx3_gameplay_post_menu *owner;struct ssx3_final_ai_child *child;unsigned frame_stage,frame_index,avalanche_cleared;int frame_error,retire_error;};
 struct ssx3_final_visual_wrapper {struct ssx3_game_effect_node node;struct ssx3_gameplay_post_menu *owner;struct ssx3_final_visual_child *child;};
 struct ssx3_final_stats_wrapper {struct ssx3_game_effect_node node;struct ssx3_gameplay_post_menu *owner;struct ssx3_final_stats *child;};
 
@@ -208,7 +208,10 @@ static struct ssx3_game_effect_result ai_destroy(struct ssx3_game_effect_node *n
  struct ssx3_final_ai_wrapper *w=(void *)n;
  if(w->child&&w->child->avalanche){
   struct ssx3_avalanche_owner *a=&w->owner->game->process->avalanche;
-  int e=ssx3_avalanche_clear_definitions(a);if(e)return (struct ssx3_game_effect_result){.native_error=e};
+  if(!w->avalanche_cleared){int done=0,e=ssx3_avalanche_clear_definitions_continue(a,&done);
+   if(a->clear_error&&!w->retire_error)w->retire_error=a->clear_error;
+   if(!done)return (struct ssx3_game_effect_result){.native_error=e?e:EBUSY};
+   w->avalanche_cleared=1;if(e&&!w->retire_error)w->retire_error=e;}
   a->loading=0; /* 138AEE clears the process loading byte. */
   for(unsigned i=0;i<64;i++){
    struct ssx3_menu_particle_effect *effect=a->nodes[i].effect.base;
@@ -218,7 +221,7 @@ static struct ssx3_game_effect_result ai_destroy(struct ssx3_game_effect_node *n
   free(w->child->avalanche);w->child->avalanche=NULL;
  }
  free(w->child);w->child=NULL;ssx3_game_effect_node_detach(n);
- w->owner->final_ai=NULL;free(w);return (struct ssx3_game_effect_result){.consumed=1};
+ int error=w->retire_error;w->owner->final_ai=NULL;free(w);return (struct ssx3_game_effect_result){.native_error=error,.consumed=1};
 }
 static void visual_child_destroy(struct ssx3_final_visual_child *c)
 {

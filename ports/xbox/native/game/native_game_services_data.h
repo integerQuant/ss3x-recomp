@@ -1,5 +1,6 @@
 #ifndef SSX3_NATIVE_GAME_SERVICES_DATA_H
 #define SSX3_NATIVE_GAME_SERVICES_DATA_H
+#include <stddef.h>
 #include "native_character_process.h"
 #include "native_game_result.h"
 /* Distinct live snapshots used by native service consumers. The character
@@ -14,7 +15,7 @@ struct ssx3_game_services_data {
  struct ssx3_character_selection current_selections[6];
  struct ssx3_game_mode_selection *mode_selection;
  struct ssx3_game_save_snapshot *save_snapshot;
- struct ssx3_game_save_stream *save_stream;
+ struct ssx3_game_save_stream *save_stream;size_t save_stream_bytes;
  uint8_t save_status;
  struct ssx3_game_result_transfer results;
  uint8_t current_values[3][10][7];
@@ -34,4 +35,5 @@ int ssx3_game_services_data_initialize(struct ssx3_game_services_data *,struct s
 void ssx3_game_services_selection_construct(struct ssx3_game_services_data *,struct ssx3_character_process *);
 void ssx3_game_services_values_construct(struct ssx3_game_services_data *,const struct ssx3_character_process *);
 void ssx3_game_services_options_construct(struct ssx3_game_services_data *,const struct ssx3_character_process *);
+int ssx3_game_services_data_stream_view(struct ssx3_game_services_data *,const void **,size_t *);
 #endif

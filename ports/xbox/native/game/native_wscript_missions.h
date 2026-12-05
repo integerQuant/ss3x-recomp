@@ -29,6 +29,7 @@ int ssx3_wscript_mission_update(struct ssx3_wscript_process *,struct ssx3_wscrip
 int ssx3_wscript_mission_activate_selected(struct ssx3_wscript_process *,struct ssx3_wscript_mission_node *);
 int ssx3_wscript_challenge_complete_resume(struct ssx3_wscript_process *,struct ssx3_wscript_mission_node *);
 int ssx3_wscript_mission_next(struct ssx3_wscript_process *,int32_t identifier);
+int ssx3_wscript_challenge_playback_request(struct ssx3_wscript_process *,int preview,int *completed,int *accepted);
 int ssx3_wscript_challenge_start_frame(struct ssx3_wscript_process *);
 int ssx3_wscript_challenge_request(struct ssx3_wscript_process *,int32_t request,int32_t identifier,int *result);
 int ssx3_wscript_challenge_failure_request(struct ssx3_wscript_process *,int32_t,int32_t);
@@ -39,4 +40,6 @@ int ssx3_wscript_execute_mission_program(struct ssx3_wscript_process *,struct ss
 int ssx3_wscript_execute_child_program(struct ssx3_wscript_process *,struct ssx3_wscript_mission_child *,const struct ssx3_wscript_mission_program_ref *);
 /* 1687B0: caller has already detached and retired any VM users. */
 void ssx3_wscript_mission_destroy(struct ssx3_wscript_mission_node **);
+struct ssx3_sound_cancel_outcome;
+int ssx3_wscript_challenge_failure_abort_continue(struct ssx3_wscript_process *,struct ssx3_sound_cancel_outcome *);
 #endif

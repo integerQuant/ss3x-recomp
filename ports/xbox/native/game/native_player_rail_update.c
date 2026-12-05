@@ -6,18 +6,12 @@
 #include "native_grid_actor_binding.h"
 #include "native_grid_object.h"
 #include "native_grid_world.h"
+#include "native_grid_replay_object.h"
 #include "native_renderer_owner.h"
 #include "native_renderer_numeric.h"
 #include <errno.h>
 #include <string.h>
 #include <xmmintrin.h>
-static struct ssx3_grid_object *object_at(struct ssx3_grid_world *w,uint32_t selector)
-{
- unsigned category=(unsigned char)selector;size_t index=selector>>8;
- struct ssx3_world_resource_collection *c=category==255?w->shared:
-  (category<w->category_count?w->categories[category]:NULL);
- return c&&c->slots[3]&&index<c->count[3]?c->slots[3][index].object:NULL;
-}
 static float word_float(uint32_t word){float f;memcpy(&f,&word,4);return f;}
 static int publish_geometry(struct ssx3_player_rail *r,struct ssx3_scene_spatial_owner *scene,const struct ssx3_player_rail_process *process)
 {
@@ -47,14 +41,15 @@ int ssx3_player_float_rail_update(struct ssx3_player_rail *r,struct ssx3_grid_wo
 {
  if(!r||!world||!scene||!process||!render||r->source_class!=SSX3_PLAYER_FLOAT_RAIL||
     !r->nodes||!r->curves||!r->registered)return EINVAL;
- if(r->update_failure)return r->update_failure;
+ if(r->retiring)return EBUSY;if(r->update_failure)return r->update_failure;
+ if(r->world!=world||!r->node_objects)return ENODATA;
  float k=ssx3_native_original_negate_f32(word_float(r->control_words[0]));
  float damping=ssx3_native_original_negate_f32(word_float(r->control_words[1]));
  float gain=word_float(r->control_words[2]);
  for(size_t i=0;i<r->count;i++){
   struct ssx3_player_rail_node *n=&r->nodes[i];uint32_t key;memcpy(&key,&n->attachment,4);
-  struct ssx3_grid_object *object=object_at(world,key);
-  if(!object){r->update_failure=ENODEV;return r->update_failure;}
+  struct ssx3_grid_object *object=ssx3_grid_replay_object(world,r->object_pool,key);
+  if(!object||object!=r->node_objects[i]){r->update_failure=ENODEV;return r->update_failure;}
   if(object->actor){
    struct ssx3_grid_actor *a=object->actor;
    if(!a->bound){r->update_failure=EINVAL;return r->update_failure;}
@@ -87,7 +82,7 @@ int ssx3_player_spring_rail_update(struct ssx3_player_rail *r,struct ssx3_scene_
 {
  if(!r||!scene||!process||!render||r->source_class!=SSX3_PLAYER_SPRING_RAIL||
     !r->nodes||!r->curves||!r->registered)return EINVAL;
- if(r->update_failure)return r->update_failure;
+ if(r->retiring)return EBUSY;if(r->update_failure)return r->update_failure;
  /* 1DB420's fixed local has eight lanes of four-float acceleration. */
  if(!r->count||r->count>9){r->update_failure=ERANGE;return r->update_failure;}
  __m128 acceleration[8];size_t segments=r->count-1;

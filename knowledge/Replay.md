@@ -1,41 +1,87 @@
 # Replay
 
-Replay owns recording, serialized Player/actor state, retained frames, statistics,
-restoration, timeline playback and the associated reset/retirement contracts.
-Its real consumers include rider frames, event transitions and course changes.
+Replay owns recording, Player/actor snapshots, retained frames, statistics,
+restoration, timeline playback and file capture. Rider frames, event transitions,
+course changes and result screens consume the real service.
 
-## Current state
+## Current implementation
 
-Player and several actor codecs have bounded runtime evidence. Additional class 0
-support and timeline work are integrated but not production-qualified. A real
-class 0 restore/recovery run timed out; the retained continuation is still unknown.
+The work branch integrates recording/input history, frame/statistics ownership,
+paired native Player/actor codecs, restore/recovery, timeline/controls, music,
+manual/orbit/authored cameras, Replay/save UI and saved Playback loading/State16.
+Serialized restore ownership joins the actual actor, scheduler, audio, Script and
+World borrowers. These connected changes are consolidated into the production source checkpoint;
+whole-service runtime acceptance remains open.
 
-A course-change observation reached Replay reset with a retained statistics frame.
-The native reset refused it indefinitely while the original reset clears statistics.
-The correction must release the real owned references in original order, preserving
-external loans, first errors and actual frame retirement. No guard bypass is valid.
+[Pause and return](Pause%20and%20return.md) owns the current caller-identified
+begin/stop and restore dependency batch. Genuine stream I/O receipts propagate
+through music and restore; retained frames or mixer workspaces alone do not prove
+asynchronous progress. Actor cleanup joins exact object borrowers and carries
+independent operation/cleanup errors through its real callers. This batch is
+source-reviewed and production-title compiled, with no new runtime qualification.
 
-Event startup also reaches the authored collision trigger and then encounters a
-metric-reset conflict with an active PlayerManager frame. The original call order
-must be supported by native coordination, rather than bypassed in a fixture.
+Reset preflights external frame loans, then clears Replay-owned associations and
+retires actual frame dictionaries. Suspended actor merges retain their operation.
+Restore releases collision/nearby-query loans only after live consumers end.
+Actual frame execution is distinct from retained frame ownership, allowing the
+original nested metric-reset callback without admitting foreign or reentrant work.
 
-## First implementation responsibility
+Native file capture retains genuine frames and exports typed program and collision
+definitions. Frames retain their actual collision backing across live replacement.
+NativeV1 files have an explicit native format; Original files use their authentic
+Huffman decoder and typed conversion before native restoration. Player/Focus,
+module, Script, service, actor and scalar conversion are integrated. Complete
+Roller physics, controller, query and rendering consumers are integrated, unverified.
+Actor/consumer staging is integrated; Original fade data lacks required state.
+Original data that lost meaningful state cannot acquire invented replacement values.
 
-Map the complete native service contract before editing: construction, required
-actor/controller variants, frame capture, retained statistics, restore/recovery,
-reset, timeline, file-dependent paths, cancellation and shutdown. Trace its real
-callers and dependencies. Existing per-actor passes are not service completion.
+Save cancellation retires the real context/device and manager write owners
+together. Saved Playback takes a roster-bound stream loan when admitting the
+actual file branch, retaining it through construction, publication or abort.
+Neither path can release backing while its real consumer remains active.
 
-Private reentrancy and class 0 diagnostic candidates are preserved proposals.
-Review them against canonical code and original behavior; neither is validated.
+## Current checkpoint
+
+Actor/restore source readiness is reviewed. Real clone production and captured
+initialization order, Surface/Crowd/effect adoption, partial/committed abort, Rails,
+Script replacement and exact collision dictionaries are integrated. Nearby and
+impact ownership distinguish live readers from historical allocations. Callback
+traversals retain actual actors and advance cursors before retired nodes are freed.
+The major runtime check passed two real course lifetimes with 92 captured actors,
+truncation/abort/recovery, repeated restoration/RNG, saved return and body/module
+retirement. The overall run failed later in an obsolete outer collision-cache
+assertion; its full tree-identity/retirement/reload expectations are reconciled
+and await verification with the next substantial package. This scoped evidence
+does not qualify the whole Replay service.
+
+Signing initialization and the full current File/stream/Movie/Save, Sound/Script,
+World/Grid, Player/state and UI/Module cancellation source are now integrated.
+Previously absent native child joins are implemented. Both production title and
+lifecycle targets pass the combined optimized Debug build. The integrated UI/file lifecycle run failed at movie ordered close; production
+Movie callback waiting is now repaired and actual title startup/menu progression
+passes. The full UI/file lifecycle has not been rerun with that repair. UI/save/load
+and whole-service acceptance remain unqualified; actual host-close cleanup remains
+open. Historical roster/Grid failures have no new runtime qualification.
+Separate alternate-mode guards remain.
+Native camera-three and nonempty MenuSys producer qualification retain explicit
+coverage limits. No genuine Original saved Replay input has been established.
+The [contract](Replay%20contract.md) records readiness and qualification boundaries;
+the [backlog](Port%20backlog.md) tracks wider dependencies.
+
+No Replay checklist item is closed. Historical acceptance limits remain intact.
+The historical class-zero recovery timeout has no newly verified cause.
 
 ## Ownership
 
-Actor/Player/World identity and frame references must remain valid across failure,
-restoration and reset. Return consumed/completed state accurately. Do not release
-resources still used by a camera, frame, Script scope or external reader.
+Player/World identity, frame payloads and program resources outlive their actual
+continuations. Partial children remain owned until consumed; completed cleanup
+errors retain their first error. No camera, Script, frame or external reader may
+outlive its backing. [Contract](Replay%20contract.md) and
+[actor coverage](Replay%20actors.md) track the required native responsibilities.
 
-Code: [Replay owner](../ports/xbox/native/game/native_replay_owner.c), [frame lifetime](../ports/xbox/native/game/native_replay_frames.c),
-[snapshot writer](../ports/xbox/native/game/native_replay_snapshot.c), [restore](../ports/xbox/native/game/native_replay_restore.c),
-[event completion](../ports/xbox/native/game/native_gameplay_state_five.c) and typed actor/Player codecs.
-See [development plan](Development%20plan.md) and [evidence](Evidence.md).
+Code: [owner](../ports/xbox/native/game/native_replay_owner.c),
+[frames](../ports/xbox/native/game/native_replay_frames.c),
+[snapshot](../ports/xbox/native/game/native_replay_snapshot.c),
+[restore](../ports/xbox/native/game/native_replay_restore.c),
+[timeline](../ports/xbox/native/game/native_replay_timeline.c) and
+[files](../ports/xbox/native/game/native_replay_file.c).

@@ -20,8 +20,14 @@
 #include <errno.h>
 #include <stdio.h>
 #include <stddef.h>
+#include <stdlib.h>
 #include "native_grid_actor_counters.h"
 #include "native_game_effect_buckets.h"
+struct ssx3_grid_actor_cursor {
+ struct ssx3_grid_actor_cursor *previous;
+ struct ssx3_grid_actor *current,*next;
+};
+static int actor_traverse(struct ssx3_grid_actor_process *,unsigned,const struct ssx3_game_effect_frame_context *,struct ssx3_renderer *,struct ssx3_patch_source_world *,unsigned);
 int ssx3_grid_actor_process_initialize(struct ssx3_grid_actor_process *p,struct ssx3_grid_actor_change_queue *changes)
 {
  if(!p||!changes||p->changes)return EINVAL;
@@ -32,14 +38,15 @@ int ssx3_grid_actor_process_initialize(struct ssx3_grid_actor_process *p,struct 
 int ssx3_grid_actor_process_bind_counters(struct ssx3_grid_actor_process *p,struct ssx3_grid_actor_counters *c)
 {
  if(!p||!p->changes||!c||p->source_counters)return EINVAL;
- for(unsigned i=0;i<9;i++)if(p->buckets[i].active.first||p->buckets[i].pending.first||p->buckets[i].retiring||p->buckets[i].merge_active)return EBUSY;
+ if(p->registry&&p->registry->traversals)return EBUSY;
+ for(unsigned i=0;i<9;i++)if(p->buckets[i].active.first||p->buckets[i].pending.first||p->buckets[i].retiring||p->buckets[i].merge_active||p->buckets[i].cursors)return EBUSY;
  p->source_counters=c;return 0;
 }
 int ssx3_grid_actor_process_bind_registry(struct ssx3_grid_actor_process *p,struct ssx3_game_effect_buckets *r)
 {
  if(!p||!p->changes||p->registry||!r||!r->opened||r->count<9)return EINVAL;
- if(r->merge_active||r->retiring||r->merging)return EBUSY;
- for(unsigned i=0;i<9;i++)if(p->buckets[i].active.first||p->buckets[i].pending.first||p->buckets[i].retiring||p->buckets[i].merge_active||p->buckets[i].merge_running)return EBUSY;
+ if(r->merge_active||r->retiring||r->merging||r->traversals)return EBUSY;
+ for(unsigned i=0;i<9;i++)if(p->buckets[i].active.first||p->buckets[i].pending.first||p->buckets[i].retiring||p->buckets[i].merge_active||p->buckets[i].merge_running||p->buckets[i].merge_owner||p->buckets[i].retirement_kind||p->buckets[i].cursors)return EBUSY;
  for(unsigned i=0;i<9;i++)if(r->buckets[i].active.next!=&r->buckets[i].active||r->buckets[i].pending.next!=&r->buckets[i].pending){
   if(i==1||i==8)return EBUSY;
  }
@@ -53,7 +60,9 @@ int ssx3_grid_actor_process_close(struct ssx3_grid_actor_process *p)
 {
  if(p&&p->danger_frame_borrowers)return EBUSY;
  if(!p||!p->changes)return EINVAL;
- for(unsigned i=0;i<9;i++)if(p->buckets[i].active.first||p->buckets[i].pending.first||p->buckets[i].retiring||p->buckets[i].merge_active||p->buckets[i].merge_running)return EBUSY;
+ if(p->registry&&p->registry->traversals)return EBUSY;
+ if(p->retirement_owned_active)return EBUSY;
+ for(unsigned i=0;i<9;i++)if(p->buckets[i].active.first||p->buckets[i].pending.first||p->buckets[i].retiring||p->buckets[i].merge_active||p->buckets[i].merge_running||p->buckets[i].retirement_kind||p->buckets[i].cursors)return EBUSY;
  for(unsigned i=0;i<23;i++)if(p->class_count[i])return EBUSY;
  if(p->registry){p->registry->actor_owner[1]=NULL;p->registry->actor_owner[8]=NULL;p->registry=NULL;}
  p->source_counters=NULL;p->changes=NULL;return 0;
@@ -65,6 +74,9 @@ static struct ssx3_grid_actor_list *list(struct ssx3_grid_actor *a)
 }
 static void unlink_actor(struct ssx3_grid_actor *a)
 {
+ for(struct ssx3_grid_actor_cursor *c=a->process->buckets[a->bucket].cursors;c;c=c->previous){
+  if(c->next==a)c->next=a->next;if(c->current==a)c->current=NULL;
+ }
  struct ssx3_grid_actor_list *l=list(a);
  if(a->previous)a->previous->next=a->next;else l->first=a->next;
  if(a->next)a->next->previous=a->previous;else l->last=a->previous;
@@ -75,11 +87,12 @@ static void prepend(struct ssx3_grid_actor_list *l,struct ssx3_grid_actor *a)
  a->previous=NULL;a->next=l->first;if(l->first)l->first->previous=a;else l->last=a;l->first=a;
 }
 static int registry_draw(struct ssx3_game_effect_node *,const struct ssx3_game_effect_draw_context *);
+static int retire_actor_result(struct ssx3_grid_actor *,int *);
 static struct ssx3_game_effect_result registry_destroy(struct ssx3_game_effect_node *n)
 {
  struct ssx3_grid_actor *a=(struct ssx3_grid_actor *)((char *)n - offsetof(struct ssx3_grid_actor,registry_node));
- int e=ssx3_grid_actor_retire(a);
- return (struct ssx3_game_effect_result){.native_error=e,.consumed=e==0};
+ int consumed=0,e=ssx3_grid_actor_retire_admit(a);if(!e)e=retire_actor_result(a,&consumed);
+ return (struct ssx3_game_effect_result){.native_error=e,.consumed=(unsigned char)consumed};
 }
 static struct ssx3_game_effect_result registry_before(struct ssx3_game_effect_node *n,const struct ssx3_game_effect_node *a)
 {(void)n;(void)a;return (struct ssx3_game_effect_result){.native_error=ENOTSUP};}
@@ -90,6 +103,13 @@ static int registry_spatial(struct ssx3_game_effect_node *);
 static const struct ssx3_game_effect_ops registry_ops={registry_destroy,registry_before,registry_replace,registry_draw,registry_update,registry_spatial};
 int ssx3_grid_actor_registry_admit(const struct ssx3_game_effect_node *n)
 {return n&&n->ops==&registry_ops;}
+int ssx3_grid_actor_registry_acquire(struct ssx3_game_effect_node *node,struct ssx3_scene_spatial_lifetime **out)
+{
+ if(!out)return EINVAL;*out=NULL;if(!ssx3_grid_actor_registry_admit(node))return 0;
+ struct ssx3_grid_actor *a=(void *)((char *)node - offsetof(struct ssx3_grid_actor,registry_node));
+ if(!a->lifetime)return ENODATA;if(!ssx3_scene_spatial_lifetime_retain(a->lifetime))return EOVERFLOW;
+ *out=a->lifetime;return 0;
+}
 /* Actor-only ordered bucket: Source head is native anchor.previous. */
 static void registry_place(struct ssx3_grid_actor *a)
 {
@@ -102,6 +122,7 @@ static void registry_place(struct ssx3_grid_actor *a)
 static int attach(struct ssx3_grid_actor_process *p,struct ssx3_grid_actor *a,unsigned bucket,unsigned cls,uint32_t id)
 {
  if(!p||!p->changes||!a||a->process||bucket>=9||cls>=23)return EINVAL;
+ if((p->buckets[bucket].retirement_kind&&!p->buckets[bucket].retirement_running)||(p->retirement_owned_active&&!p->buckets[1].retirement_running&&!p->buckets[8].retirement_running))return EBUSY;
  if(p->registry){
   if(bucket!=1&&(bucket!=8||cls!=6))return ENOTSUP;
   a->registry_node.ops=&registry_ops;
@@ -126,11 +147,12 @@ int ssx3_grid_actor_process_restore(struct ssx3_grid_actor_process *p,struct ssx
 void ssx3_grid_actor_process_detach(struct ssx3_grid_actor *a)
 {
  if(!a||!a->process)return;
- struct ssx3_grid_actor_process *p=a->process;unlink_actor(a);if(p->registry)ssx3_game_effect_node_remove(&a->registry_node);--p->class_count[a->source_class];if(p->source_counters)--p->source_counters->class_count[a->source_class];
+ struct ssx3_grid_actor_process *p=a->process;struct ssx3_grid_actor_bucket *b=&p->buckets[a->bucket];
+ if(b->merge_active&&b->merge_next==a)b->merge_next=a->next;unlink_actor(a);if(p->registry)ssx3_game_effect_node_remove(&a->registry_node);--p->class_count[a->source_class];if(p->source_counters)--p->source_counters->class_count[a->source_class];
  a->process=NULL;a->pending=0;
 }
 int ssx3_grid_actor_process_defer(struct ssx3_grid_actor_process *p,unsigned bucket)
-{if(!p||bucket>=9)return EINVAL;if(p->registry&&bucket==8)return ENOTSUP;p->buckets[bucket].deferred=1;return 0;}
+{if(!p||bucket>=9)return EINVAL;if(p->buckets[bucket].retirement_kind)return EBUSY;if(p->registry&&bucket==8)return ENOTSUP;p->buckets[bucket].deferred=1;return 0;}
 int ssx3_grid_class4_update_spatial(struct ssx3_grid_class4_actor *);
 int ssx3_grid_controller_spatial(struct ssx3_grid_actor *,struct ssx3_grid_class4_controller *,const float [16]);
 static int actor_spatial(struct ssx3_grid_actor *a)
@@ -157,16 +179,15 @@ static int actor_spatial(struct ssx3_grid_actor *a)
 static int registry_spatial(struct ssx3_game_effect_node *node)
 {
  struct ssx3_grid_actor *a=(struct ssx3_grid_actor *)((char *)node - offsetof(struct ssx3_grid_actor,registry_node));
- if(!a->process||a->process->danger_frame_borrowers)return EBUSY;
+ if(!a->process||a->process->danger_frame_borrowers||a->process->buckets[a->bucket].retirement_kind||a->process->retirement_owned_active)return EBUSY;
  return actor_spatial(a);
 }
 int ssx3_grid_actor_process_update_spatial(struct ssx3_grid_actor_process *p,unsigned bucket)
 {
  if(p&&p->danger_frame_borrowers)return EBUSY;
  if(!p||bucket>=9)return EINVAL;
- if(p->buckets[bucket].retiring)return EBUSY;
- for(struct ssx3_grid_actor *a=p->buckets[bucket].active.first;a;a=a->next){int e=actor_spatial(a);if(e)return e;}
- return 0;
+ if(p->buckets[bucket].retiring||p->buckets[bucket].retirement_kind||p->retirement_owned_active)return EBUSY;
+ return actor_traverse(p,bucket,NULL,NULL,NULL,1);
 }
 
 /* 1D4400 calls the current actor's +0C before asking for its successor.
@@ -192,16 +213,13 @@ static int registry_draw(struct ssx3_game_effect_node *node,const struct ssx3_ga
 {
  struct ssx3_grid_actor *a=(struct ssx3_grid_actor *)((char *)node - offsetof(struct ssx3_grid_actor,registry_node));
  if(!c||!c->renderer||!c->world)return EINVAL;
- if(a->process->buckets[a->bucket].retiring||a->process->buckets[a->bucket].merge_active)return EBUSY;
+ if(a->process->buckets[a->bucket].retiring||a->process->buckets[a->bucket].merge_active||a->process->buckets[a->bucket].retirement_kind||a->process->retirement_owned_active)return EBUSY;
  int e=actor_draw(a,c->renderer,c->world);if(e)fprintf(stderr,"ACTOR_DRAW_FAILURE bucket=%u class=%u kind=%d id=%u error=%d object=%p bound=%u\n",a->bucket,a->source_class,(int)a->kind,a->source_id,e,(void *)a->object,a->bound);return e;
 }
 int ssx3_grid_actor_process_draw(struct ssx3_grid_actor_process *p,unsigned bucket,struct ssx3_renderer *r,struct ssx3_patch_source_world *world)
 {
- if(!p||bucket>=9||!r||!world)return EINVAL;if(p->buckets[bucket].retiring)return EBUSY;
- for(struct ssx3_grid_actor *a=p->buckets[bucket].active.first;a;){
-  int e=actor_draw(a,r,world);if(e)return e;a=a->next;
- }
- return 0;
+ if(!p||bucket>=9||!r||!world)return EINVAL;if(p->buckets[bucket].retiring||p->buckets[bucket].retirement_kind||p->retirement_owned_active)return EBUSY;
+ return actor_traverse(p,bucket,NULL,r,world,2);
 }
 static int retire_actor(struct ssx3_grid_actor *);
 static int finish_displaced(struct ssx3_grid_actor_bucket *b)
@@ -209,17 +227,20 @@ static int finish_displaced(struct ssx3_grid_actor_bucket *b)
  if(!b->retiring)return 0;
  struct ssx3_grid_actor *old=b->retiring;
  struct ssx3_scene_spatial_lifetime *life=old->lifetime;
- int e=retire_actor(old);if(e)return e;
- b->retiring=NULL;ssx3_scene_spatial_lifetime_release(life);return 0;
+ int consumed=0,e=retire_actor_result(old,&consumed);
+ if(old->retire_operation_error&&!b->merge_operation_error)b->merge_operation_error=old->retire_operation_error;
+ if(old->retire_cleanup_error&&!b->merge_cleanup_error)b->merge_cleanup_error=old->retire_cleanup_error;
+ if(!consumed)return e?e:EBUSY;
+ b->retiring=NULL;ssx3_scene_spatial_lifetime_release(life);return e;
 }
 /* 1D4840. Other actor classes require their own real owners before admission;
  * the rail classes below have actual destruction and scene backing. */
-int ssx3_grid_actor_process_flush(struct ssx3_grid_actor_process *p,unsigned bucket)
+static int actor_process_flush(struct ssx3_grid_actor_process *p,unsigned bucket)
 {
  if(p&&p->danger_frame_borrowers)return EBUSY;
  if(!p||bucket>=9)return EINVAL;
  struct ssx3_grid_actor_bucket *b=&p->buckets[bucket];
- if(b->merge_running)return EBUSY;
+ if(b->retirement_kind||(p->retirement_owned_active&&!p->retirement_owned_running)||b->merge_running)return EBUSY;
  b->merge_running=1;int error=finish_displaced(b);b->merge_running=0;if(error)return error;
  if(!b->merge_active){b->merge_active=1;b->merge_next=b->pending.first;}
  for(struct ssx3_grid_actor *a=b->merge_next;a;){
@@ -252,6 +273,35 @@ int ssx3_grid_actor_process_flush(struct ssx3_grid_actor_process *p,unsigned buc
  b->merge_active=0;b->merge_next=NULL;return 0;
 }
 
+int ssx3_grid_actor_process_flush_continue(struct ssx3_grid_actor_process *p,unsigned bucket,const void *owner,int *pending)
+{
+ if(!pending)return EINVAL;*pending=0;if(!p||bucket>=9||!owner)return EINVAL;
+ struct ssx3_grid_actor_bucket *b=&p->buckets[bucket];if(b->merge_owner&&b->merge_owner!=owner)return EBUSY;
+ if(!b->merge_owner&&(b->merge_active||b->retiring))return EBUSY;b->merge_owner=owner;if(b->retiring)b->retiring->retire_pending=0;
+ int e=actor_process_flush(p,bucket);if(e&&b->retiring&&b->retiring->retire_pending)*pending=1;
+ if(!b->merge_active&&!b->retiring)b->merge_owner=NULL;return e;
+}
+int ssx3_grid_actor_process_flush_outcome(struct ssx3_grid_actor_process *p,unsigned bucket,const void *owner,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!p||bucket>=9||!owner)return EINVAL;
+ struct ssx3_grid_actor_bucket *b=&p->buckets[bucket];
+ if(!b->merge_owner&&(b->merge_active||b->retiring||b->merge_operation_error||b->merge_cleanup_error))return EBUSY;
+ int pending=0,e=ssx3_grid_actor_process_flush_continue(p,bucket,owner,&pending);
+ if(b->merge_owner&&b->merge_owner!=owner)return e?e:EBUSY;
+ out->operation_error=b->merge_operation_error;out->cleanup_error=b->merge_cleanup_error;
+ out->pending=pending&&!out->operation_error&&!out->cleanup_error;
+ out->completed=!e&&!b->merge_active&&!b->retiring&&!b->merge_owner;
+ if(out->completed)b->merge_operation_error=b->merge_cleanup_error=0;
+ return e;
+}
+int ssx3_grid_actor_process_flush_handoff(struct ssx3_grid_actor_process *p,unsigned bucket,const void *owner)
+{
+ if(!p||bucket>=9||!owner)return EINVAL;struct ssx3_grid_actor_bucket *b=&p->buckets[bucket];
+ if(b->merge_running)return EBUSY;if(!b->merge_owner||b->merge_owner==p)return 0;if(b->merge_owner!=owner)return EBUSY;b->merge_owner=p;return 0;
+}
+int ssx3_grid_actor_process_flush(struct ssx3_grid_actor_process *p,unsigned bucket)
+{struct ssx3_sound_cancel_outcome out={0};int e=ssx3_grid_actor_process_flush_outcome(p,bucket,p,&out);return out.completed?(out.operation_error?out.operation_error:out.cleanup_error):e?e:EBUSY;}
+
 static int actor_update(struct ssx3_grid_actor *a,const struct ssx3_game_effect_frame_context *c)
 {
  struct ssx3_grid_world *world=c->world;struct ssx3_scene_spatial_owner *scene=c->scene;
@@ -277,10 +327,29 @@ static int actor_update(struct ssx3_grid_actor *a,const struct ssx3_game_effect_
   else return ENOTSUP;
  return e;
 }
+static int actor_traverse(struct ssx3_grid_actor_process *p,unsigned bucket,
+ const struct ssx3_game_effect_frame_context *frame,struct ssx3_renderer *renderer,
+ struct ssx3_patch_source_world *world,unsigned operation)
+{
+ struct ssx3_grid_actor_bucket *b=&p->buckets[bucket];
+ struct ssx3_grid_actor_cursor cursor={.previous=b->cursors};b->cursors=&cursor;int e=0;
+ for(struct ssx3_grid_actor *a=b->active.first;a;){
+  cursor.current=a;cursor.next=a->next;struct ssx3_scene_spatial_lifetime *life=a->lifetime;
+  if(!life)e=ENODATA;
+  else if(!ssx3_scene_spatial_lifetime_retain(life)){e=EOVERFLOW;life=NULL;}
+  else {
+   e=operation==0?actor_update(a,frame):operation==1?actor_spatial(a):actor_draw(a,renderer,world);
+   if(!e&&operation&&cursor.current==a)cursor.next=a->next;
+  }
+  cursor.current=NULL;if(life)ssx3_scene_spatial_lifetime_release(life);
+  if(e)break;a=cursor.next;
+ }
+ b->cursors=cursor.previous;return e;
+}
 static int registry_update(struct ssx3_game_effect_node *node,const struct ssx3_game_effect_frame_context *c)
 {
  struct ssx3_grid_actor *a=(struct ssx3_grid_actor *)((char *)node - offsetof(struct ssx3_grid_actor,registry_node));
- if(!a->process||a->process->danger_frame_borrowers)return EBUSY;
+ if(!a->process||a->process->danger_frame_borrowers||a->process->buckets[a->bucket].retirement_kind||a->process->retirement_owned_active)return EBUSY;
  if(!c||!c->world||!c->scene||!c->render)return EINVAL;
  return actor_update(a,c);
 }
@@ -290,57 +359,186 @@ int ssx3_grid_actor_process_update(struct ssx3_grid_actor_process *p,unsigned bu
 {
  if(p&&p->danger_frame_borrowers)return EBUSY;
  if(!p||bucket>=9||!world||!scene||!render)return EINVAL;
- if(p->buckets[bucket].retiring)return EBUSY;
+ if(p->buckets[bucket].retiring||p->buckets[bucket].retirement_kind||p->retirement_owned_active)return EBUSY;
  struct ssx3_game_effect_frame_context c={.world=world,.scene=scene,.rail=coeff,.render=render,.delta=delta};
- for(struct ssx3_grid_actor *a=p->buckets[bucket].active.first;a;){struct ssx3_grid_actor *next=a->next;
-  int e=actor_update(a,&c);if(e)return e;a=next;}
- return 0;
+ return actor_traverse(p,bucket,&c,NULL,NULL,0);
 }
 
-static int retire_actor(struct ssx3_grid_actor *a)
+static int retire_actor_result(struct ssx3_grid_actor *a,int *consumed)
 {
- if(a&&a->process&&a->process->danger_frame_borrowers)return EBUSY;
- if(!a)return EINVAL;
- if(a->kind==SSX3_GRID_ACTOR_HIDDEN_PATHS&&a->hidden_paths)return ssx3_grid_hidden_paths_close(a->hidden_paths);
- if(a->kind==SSX3_GRID_ACTOR_CLASS4&&a->class4){struct ssx3_grid_class4_actor *owner=a->class4;return ssx3_grid_class4_close(&owner);}
- if(a->kind==SSX3_GRID_ACTOR_CLASS15&&a->class15){struct ssx3_grid_class15_actor *owner=a->class15;return ssx3_grid_class15_close(&owner);}
- if(a->kind==SSX3_GRID_ACTOR_CLASS14&&a->class14){struct ssx3_grid_class14_actor *owner=a->class14;return ssx3_grid_class14_close(&owner);}
- if(a->kind==SSX3_GRID_ACTOR_CLASS0&&a->class0){struct ssx3_grid_class0_actor *owner=a->class0;return ssx3_grid_class0_close(&owner);}
- if(a->kind==SSX3_GRID_ACTOR_DISABLED&&a->disabled){struct ssx3_grid_disabled_actor *owner=a->disabled;return ssx3_grid_disabled_actor_close(&owner);}
- if(a->kind==SSX3_GRID_ACTOR_CLASS5&&a->class5){struct ssx3_grid_class5_actor *owner=a->class5;return ssx3_grid_class5_close(&owner);}
- if(a->kind==SSX3_GRID_ACTOR_CLASS9&&a->class9){struct ssx3_grid_class9_actor *owner=a->class9;return ssx3_grid_class9_close(&owner);}
- if(a->kind==SSX3_GRID_ACTOR_BASIC&&a->basic){struct ssx3_grid_class4_actor *owner=&a->basic->base;return ssx3_grid_class4_close(&owner);}
- if(a->rail&&(a->kind==SSX3_GRID_ACTOR_FLOAT_RAIL||a->kind==SSX3_GRID_ACTOR_SPRING_RAIL)){struct ssx3_player_rail *owner=a->rail;return ssx3_player_rail_close(&owner,owner->scene);}
+ if(!consumed)return EINVAL;*consumed=0;
+ if(!a)return EINVAL;a->retire_pending=0;
+ if(a->process&&a->process->danger_frame_borrowers)return EBUSY;
+ if(a->kind==SSX3_GRID_ACTOR_HIDDEN_PATHS&&a->hidden_paths){struct ssx3_grid_hidden_paths **slot=a->hidden_paths->owner;int e=ssx3_grid_hidden_paths_close(a->hidden_paths);*consumed=slot&&!*slot;return e;}
+ if(a->kind==SSX3_GRID_ACTOR_CLASS4&&a->class4){struct ssx3_grid_class4_actor *owner=a->class4;int e=ssx3_grid_class4_close(&owner);*consumed=owner==NULL;return e;}
+ if(a->kind==SSX3_GRID_ACTOR_CLASS15&&a->class15){struct ssx3_grid_class15_actor *owner=a->class15;int e=ssx3_grid_class15_close(&owner);*consumed=owner==NULL;return e;}
+ if(a->kind==SSX3_GRID_ACTOR_CLASS14&&a->class14){struct ssx3_grid_class14_actor *owner=a->class14;int e=ssx3_grid_class14_close(&owner);*consumed=owner==NULL;return e;}
+ if(a->kind==SSX3_GRID_ACTOR_CLASS0&&a->class0){struct ssx3_grid_class0_actor *owner=a->class0;int e=ssx3_grid_class0_close(&owner);*consumed=owner==NULL;return e;}
+ if(a->kind==SSX3_GRID_ACTOR_DISABLED&&a->disabled){struct ssx3_grid_disabled_actor *owner=a->disabled;int e=ssx3_grid_disabled_actor_close(&owner);*consumed=owner==NULL;return e;}
+ if(a->kind==SSX3_GRID_ACTOR_CLASS5&&a->class5){struct ssx3_grid_class5_actor *owner=a->class5;int e=ssx3_grid_class5_close(&owner);*consumed=owner==NULL;return e;}
+ if(a->kind==SSX3_GRID_ACTOR_CLASS9&&a->class9){struct ssx3_grid_class9_actor *owner=a->class9;int e=ssx3_grid_class9_close(&owner);*consumed=owner==NULL;return e;}
+ if(a->kind==SSX3_GRID_ACTOR_BASIC&&a->basic){struct ssx3_grid_class4_actor *owner=&a->basic->base;int e=ssx3_grid_class4_close(&owner);*consumed=owner==NULL;return e;}
+ if(a->rail&&(a->kind==SSX3_GRID_ACTOR_FLOAT_RAIL||a->kind==SSX3_GRID_ACTOR_SPRING_RAIL)){struct ssx3_player_rail *owner=a->rail;int e=ssx3_player_rail_close(&owner,owner->scene);*consumed=owner==NULL;return e;}
  return ENOTSUP;
 }
+static int retire_actor(struct ssx3_grid_actor *a)
+{int consumed=0;return retire_actor_result(a,&consumed);}
 int ssx3_grid_actor_retire_admit(const struct ssx3_grid_actor *a)
 {
  if(!a||!a->process)return 0;
  if(a->process->danger_frame_borrowers)return EBUSY;
  const struct ssx3_grid_actor_bucket *b=&a->process->buckets[a->bucket];
- return b->merge_active&&b->merge_next==a?EBUSY:0;
+ return b->merge_active&&b->merge_next==a&&!b->retirement_running?EBUSY:0;
 }
+int ssx3_grid_actor_retire_continue(struct ssx3_grid_actor *a,int *done)
+{if(!done)return EINVAL;*done=0;if(a)a->retire_pending=0;int e=ssx3_grid_actor_retire_admit(a);return e?e:retire_actor_result(a,done);}
 int ssx3_grid_actor_retire(struct ssx3_grid_actor *a)
-{int e=ssx3_grid_actor_retire_admit(a);return e?e:retire_actor(a);}
-int ssx3_grid_actor_process_retire_category(struct ssx3_grid_actor_process *p,unsigned bucket,unsigned category)
+{int done=0;return ssx3_grid_actor_retire_continue(a,&done);}
+struct retirement_member {struct ssx3_grid_actor *actor;struct ssx3_scene_spatial_lifetime *lifetime;};
+static int retirement_matches(const struct ssx3_grid_actor *a,unsigned kind,unsigned category,int *matches)
 {
- if(p&&p->danger_frame_borrowers)return EBUSY;
- if(!p||bucket>=9||category>255)return EINVAL;
- int e=finish_displaced(&p->buckets[bucket]);if(e)return e;
- for(struct ssx3_grid_actor *a=p->buckets[bucket].active.first;a;){
-  struct ssx3_grid_actor *next=a->next;
-  if(a->kind==SSX3_GRID_ACTOR_HIDDEN_PATHS){a=next;continue;} /* 1D7A00 returns -1 */
-  if(!a->object)return EINVAL;
-  if((a->object->draw.lighting_subject.handle&255u)==category){e=retire_actor(a);if(e)return e;}
-  a=next;
- }
- return 0;
+ *matches=kind==1;if(kind==1)return 0;
+ if(a->kind==SSX3_GRID_ACTOR_HIDDEN_PATHS){*matches=0;return 0;}
+ if(!a->object)return EINVAL;*matches=(a->object->draw.lighting_subject.handle&255u)==category;return 0;
 }
-int ssx3_grid_actor_process_retire_all(struct ssx3_grid_actor_process *p,unsigned bucket)
+static int retirement_members(struct ssx3_grid_actor_bucket *b,struct retirement_member **out,size_t *count)
 {
- if(p&&p->danger_frame_borrowers)return EBUSY;
- if(!p||bucket>=9)return EINVAL;
- int e=finish_displaced(&p->buckets[bucket]);if(e)return e;
- while(p->buckets[bucket].active.first){e=retire_actor(p->buckets[bucket].active.first);if(e)return e;}
- return 0;
+ size_t n=b->retiring?1u:0u;
+ struct ssx3_grid_actor_list *lists[2]={&b->active,&b->pending};
+ for(unsigned i=0;i<2;i++)for(struct ssx3_grid_actor *a=lists[i]->first;a;a=a->next){if(n==SIZE_MAX)return EOVERFLOW;++n;}
+ if(n>SIZE_MAX/sizeof **out)return EOVERFLOW;
+ struct retirement_member *members=n?malloc(n*sizeof *members):NULL;if(n&&!members)return ENOMEM;
+ size_t at=0;int error=0;
+ for(unsigned i=0;i<3&&!error;i++)for(struct ssx3_grid_actor *a=i<2?lists[i]->first:b->retiring;a;a=i<2?a->next:NULL){
+  if(!a->lifetime||!a->lifetime->references){error=ENODATA;break;}
+  if(!ssx3_scene_spatial_lifetime_retain(a->lifetime)){error=EOVERFLOW;break;}
+  members[at++]=(struct retirement_member){a,a->lifetime};
+ }
+ if(error){while(at)ssx3_scene_spatial_lifetime_release(members[--at].lifetime);free(members);return error;}
+ *out=members;*count=at;return 0;
+}
+static int retirement_sweep(struct ssx3_grid_actor_process *p,unsigned bucket,unsigned kind,unsigned category,const void *caller,int *changed,int *admitted)
+{
+ if(admitted)*admitted=0;if(p&&p->danger_frame_borrowers)return EBUSY;if(!p||bucket>=9||!p->changes||!caller)return EINVAL;
+ struct ssx3_grid_actor_bucket *b=&p->buckets[bucket];
+ if(b->merge_owner&&b->merge_owner!=p)return EBUSY;
+ if(b->cursors||(p->registry&&p->registry->traversals))return EBUSY;
+ if((p->retirement_owned_active&&!p->retirement_owned_running)||b->merge_running||b->retirement_running)return EBUSY;
+ if(b->retirement_kind&&(b->retirement_owner!=caller||b->retirement_kind!=kind||b->retirement_category!=category))return EBUSY;
+ if(!b->retirement_kind&&kind==1&&bucket==1&&(b->pending.first||b->retiring||b->merge_active)){
+  struct ssx3_sound_cancel_outcome child={0};int e=ssx3_grid_actor_process_flush_outcome(p,bucket,p,&child);
+  if(child.operation_error&&!b->retirement_operation_error)b->retirement_operation_error=child.operation_error;
+  if(child.cleanup_error&&!b->retirement_cleanup_error)b->retirement_cleanup_error=child.cleanup_error;
+  if(!child.completed&&!b->merge_owner)return e?e:EBUSY;
+  if(e&&e!=EBUSY&&e!=EAGAIN&&!b->retirement_error)b->retirement_error=e;
+ }
+ b->retirement_kind=kind;b->retirement_owner=caller;b->retirement_category=category;b->retirement_waiting=0;if(admitted)*admitted=1;
+ for(;;){
+  struct retirement_member *members=NULL;size_t count=0;int e=retirement_members(b,&members,&count);if(e){if(e!=EBUSY&&e!=EAGAIN&&!b->retirement_error)b->retirement_error=e;return e;}
+  size_t consumed_count=0,matching=0;int waiting=0,healthy=1;b->retirement_running=1;
+  for(size_t i=0;i<count;i++){
+   struct ssx3_grid_actor *a=members[i].actor;int displaced=b->retiring==a;
+   if(!displaced&&(a->process!=p||a->bucket!=bucket))continue;
+   int matches=0;e=retirement_matches(a,kind,category,&matches);
+   if(e){healthy=0;if(!waiting)waiting=e;if(!b->retirement_error)b->retirement_error=e;continue;}
+   if(!matches)continue;++matching;int consumed=0;
+   if(displaced){e=finish_displaced(b);consumed=b->retiring!=a;}
+   else e=retire_actor_result(a,&consumed);
+   if(a->retire_operation_error&&!b->retirement_operation_error)b->retirement_operation_error=a->retire_operation_error;
+   if(a->retire_cleanup_error&&!b->retirement_cleanup_error)b->retirement_cleanup_error=a->retire_cleanup_error;
+   if(consumed)++consumed_count;else {if(!a->retire_pending)healthy=0;if(!waiting||((waiting==EBUSY||waiting==EAGAIN)&&e!=EBUSY&&e!=EAGAIN))waiting=e?e:EBUSY;}
+   if(e&&(consumed||(e!=EBUSY&&e!=EAGAIN))&&!b->retirement_error)b->retirement_error=e;
+  }
+  b->retirement_running=0;
+  for(size_t i=0;i<count;i++)ssx3_scene_spatial_lifetime_release(members[i].lifetime);free(members);
+  if(consumed_count){if(changed)*changed=1;continue;}
+  if(matching||waiting){int error=waiting?waiting:EBUSY;b->retirement_waiting=healthy&&!b->retirement_error&&!b->retirement_operation_error&&!b->retirement_cleanup_error&&(error==EBUSY||error==EAGAIN);return error;}
+  if(kind==1){if(b->active.first||b->pending.first||b->retiring)return EBUSY;
+   if(b->merge_operation_error&&!b->retirement_operation_error)b->retirement_operation_error=b->merge_operation_error;
+   if(b->merge_cleanup_error&&!b->retirement_cleanup_error)b->retirement_cleanup_error=b->merge_cleanup_error;
+   b->merge_operation_error=b->merge_cleanup_error=0;b->merge_active=0;b->merge_next=NULL;b->merge_owner=NULL;}
+  int first=b->retirement_error;b->retirement_error=0;b->retirement_kind=b->retirement_category=0;b->retirement_owner=NULL;return first;
+ }
+}
+static int retire_bucket_continue(struct ssx3_grid_actor_process *p,unsigned bucket,unsigned kind,unsigned category,const void *caller,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!p||bucket>=9||(kind==2&&category>255))return EINVAL;
+ int admitted=0,e=retirement_sweep(p,bucket,kind,category,caller,NULL,&admitted);struct ssx3_grid_actor_bucket *b=&p->buckets[bucket];
+ if(admitted){out->operation_error=b->retirement_operation_error;out->cleanup_error=b->retirement_cleanup_error;}
+ out->completed=admitted&&!b->retirement_kind;out->pending=admitted&&b->retirement_waiting&&!out->operation_error&&!out->cleanup_error;
+ if(out->completed){if(e&&!out->operation_error&&!out->cleanup_error)out->cleanup_error=e;b->retirement_operation_error=b->retirement_cleanup_error=0;}
+ return e;
+}
+int ssx3_grid_actor_process_retire_category_continue(struct ssx3_grid_actor_process *p,unsigned bucket,unsigned category,struct ssx3_sound_cancel_outcome *out)
+{return retire_bucket_continue(p,bucket,2,category,p,out);}
+int ssx3_grid_actor_process_retire_all_continue(struct ssx3_grid_actor_process *p,unsigned bucket,struct ssx3_sound_cancel_outcome *out)
+{return retire_bucket_continue(p,bucket,1,0,p,out);}
+int ssx3_grid_actor_process_retire_all_owned_continue(struct ssx3_grid_actor_process *p,unsigned bucket,const void *caller,int *retained,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!retained||!out)return EINVAL;*retained=0;*out=(struct ssx3_sound_cancel_outcome){0};if(!p||bucket>=9||!caller)return EINVAL;
+ int e=retire_bucket_continue(p,bucket,1,0,caller,out);*retained=p->buckets[bucket].retirement_kind&&p->buckets[bucket].retirement_owner==caller;return e;
+}
+int ssx3_grid_actor_process_retire_category(struct ssx3_grid_actor_process *p,unsigned bucket,unsigned category)
+{struct ssx3_sound_cancel_outcome out={0};int e=ssx3_grid_actor_process_retire_category_continue(p,bucket,category,&out);return out.completed?(out.operation_error?out.operation_error:out.cleanup_error):e;}
+int ssx3_grid_actor_process_retire_all(struct ssx3_grid_actor_process *p,unsigned bucket)
+{struct ssx3_sound_cancel_outcome out={0};int e=ssx3_grid_actor_process_retire_all_continue(p,bucket,&out);return out.completed?(out.operation_error?out.operation_error:out.cleanup_error):e;}
+int ssx3_grid_actor_process_retirement_pending(const struct ssx3_grid_actor_process *p,unsigned bucket,int error)
+{return p&&bucket<9&&p->buckets[bucket].retirement_kind==1&&p->buckets[bucket].retirement_waiting&&(error==EBUSY||error==EAGAIN);}
+int ssx3_grid_actor_process_retired(const struct ssx3_grid_actor_process *p,unsigned bucket)
+{
+ if(!p||bucket>=9)return 0;const struct ssx3_grid_actor_bucket *b=&p->buckets[bucket];
+ return !b->active.first&&!b->pending.first&&!b->retiring&&!b->merge_active&&!b->merge_running&&!b->merge_owner&&!b->retirement_kind&&!b->cursors&&(!p->registry||!p->registry->traversals);
+}
+int ssx3_grid_actor_process_owned_retired(const struct ssx3_grid_actor_process *p)
+{return p&&!p->retirement_owned_active&&ssx3_grid_actor_process_retired(p,1)&&ssx3_grid_actor_process_retired(p,8);}
+static int retire_owned_continue(struct ssx3_grid_actor_process *p,int *completed,struct ssx3_sound_cancel_outcome *out)
+{
+ *completed=0;if(!p||!p->changes)return EINVAL;if(p->danger_frame_borrowers)return EBUSY;
+ if((p->buckets[1].merge_owner&&p->buckets[1].merge_owner!=p)||(p->buckets[8].merge_owner&&p->buckets[8].merge_owner!=p))return EBUSY;
+ if(p->buckets[1].cursors||p->buckets[8].cursors||(p->registry&&p->registry->traversals))return EBUSY;
+ if(p->buckets[1].retirement_running||p->buckets[8].retirement_running)return EBUSY;
+ if((p->buckets[1].retirement_kind&&(p->buckets[1].retirement_kind!=1||p->buckets[1].retirement_owner!=p))||(p->buckets[8].retirement_kind&&(p->buckets[8].retirement_kind!=1||p->buckets[8].retirement_owner!=p)))return EBUSY;
+ p->retirement_owned_active=1;p->retirement_owned_waiting=0;p->retirement_owned_running=1;
+ for(;;){int changed=0,waiting=0,healthy=1;const unsigned buckets[2]={1,8};
+  for(unsigned i=0;i<2;i++){unsigned index=buckets[i];int e=retirement_sweep(p,index,1,0,p,&changed,NULL);
+   int complete=ssx3_grid_actor_process_retired(p,index),first=p->buckets[index].retirement_error;
+   if(p->buckets[index].retirement_operation_error&&!p->retirement_owned_operation_error)p->retirement_owned_operation_error=p->buckets[index].retirement_operation_error;
+   if(p->buckets[index].retirement_cleanup_error&&!p->retirement_owned_cleanup_error)p->retirement_owned_cleanup_error=p->buckets[index].retirement_cleanup_error;
+   if(!first&&e&&(complete||(e!=EBUSY&&e!=EAGAIN)))first=e;if(first&&!p->retirement_owned_error)p->retirement_owned_error=first;
+   if(!complete){if(!ssx3_grid_actor_process_retirement_pending(p,index,e))healthy=0;
+    if(!waiting||((waiting==EBUSY||waiting==EAGAIN)&&e!=EBUSY&&e!=EAGAIN))waiting=e?e:EBUSY;}
+  }
+  if(ssx3_grid_actor_process_retired(p,1)&&ssx3_grid_actor_process_retired(p,8)){
+   int first=p->retirement_owned_error;if(out){out->operation_error=p->retirement_owned_operation_error;out->cleanup_error=p->retirement_owned_cleanup_error;if(!out->operation_error&&!out->cleanup_error)out->cleanup_error=first;}
+   p->retirement_owned_active=p->retirement_owned_waiting=p->retirement_owned_running=0;p->retirement_owned_error=p->retirement_owned_operation_error=p->retirement_owned_cleanup_error=0;
+   p->buckets[1].retirement_operation_error=p->buckets[1].retirement_cleanup_error=p->buckets[8].retirement_operation_error=p->buckets[8].retirement_cleanup_error=0;*completed=1;return first;}
+  if(changed)continue;p->retirement_owned_running=0;if(out){out->operation_error=p->retirement_owned_operation_error;out->cleanup_error=p->retirement_owned_cleanup_error;}p->retirement_owned_waiting=healthy&&!p->retirement_owned_error&&!p->retirement_owned_operation_error&&!p->retirement_owned_cleanup_error&&(waiting==EBUSY||waiting==EAGAIN);if(out)out->pending=p->retirement_owned_waiting;return p->retirement_owned_error?p->retirement_owned_error:waiting?waiting:EBUSY;
+ }
+}
+int ssx3_grid_actor_process_retire_owned(struct ssx3_grid_actor_process *p)
+{int completed=0;struct ssx3_sound_cancel_outcome out={0};int e=retire_owned_continue(p,&completed,&out);return completed?(out.operation_error?out.operation_error:out.cleanup_error):e;}
+int ssx3_grid_actor_process_retirement_owned_pending(const struct ssx3_grid_actor_process *p,int error)
+{return p&&p->retirement_owned_active&&p->retirement_owned_waiting&&(error==EBUSY||error==EAGAIN);}
+
+int ssx3_grid_actor_process_retire_owned_continue(struct ssx3_grid_actor_process *p,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};
+ int completed=0,error=retire_owned_continue(p,&completed,out);if(!p)return error;
+ out->completed=completed;
+ if(!out->operation_error&&!out->cleanup_error)out->cleanup_error=out->completed?error:p->retirement_owned_error;
+ return out->completed?out->cleanup_error:error;
+}
+int ssx3_grid_actor_process_retirement_owned_handoff_error(struct ssx3_grid_actor_process *p,int *diagnostic)
+{
+ if(!diagnostic)return EINVAL;*diagnostic=0;if(!p||!p->changes)return EINVAL;
+ if(p->retirement_owned_running||p->buckets[1].retirement_running||p->buckets[8].retirement_running||
+    p->buckets[1].merge_running||p->buckets[8].merge_running||p->buckets[1].cursors||p->buckets[8].cursors||
+    (p->registry&&p->registry->traversals))return EBUSY;
+ if(!p->retirement_owned_active)return 0;
+ const unsigned buckets[2]={1,8};int first=p->retirement_owned_error;
+ for(unsigned i=0;i<2;i++){struct ssx3_grid_actor_bucket *b=&p->buckets[buckets[i]];
+  if(b->retirement_kind&&b->retirement_kind!=1)return EBUSY;}
+ for(unsigned i=0;i<2;i++){struct ssx3_grid_actor_bucket *b=&p->buckets[buckets[i]];
+  if(!first)first=b->retirement_error;b->retirement_error=0;}
+ p->retirement_owned_error=0;*diagnostic=first;return 0;
 }

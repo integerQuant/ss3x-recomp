@@ -5,6 +5,7 @@
 #include "native_wscript_process.h"
 #include "native_grid_surface_effect_manager.h"
 #include "native_grid_replay_object.h"
+#include "native_replay_frames.h"
 #include "native_gameplay_actor_registry.h"
 #include <errno.h>
 #include <stdlib.h>
@@ -57,10 +58,11 @@ int ssx3_grid_counter_actor_frame(struct ssx3_grid_disabled_actor *a)
  ssx3_scene_spatial_lifetime_release(&a->lifetime);return e;
 }
 /* 1D6F70 / 1D7490 / 1D7530: real non-colliding actors. */
-int ssx3_grid_disabled_actor_open(struct ssx3_grid_disabled_actor **out,struct ssx3_grid_actor_process *process,
- struct ssx3_grid_object *object,unsigned cls)
+static int disabled_actor_open(struct ssx3_grid_disabled_actor **out,struct ssx3_grid_actor_process *process,
+ struct ssx3_grid_object *object,unsigned cls,int replay)
 {
- if(!out||*out||!process||!process->changes||!object||object->actor||(cls!=6&&cls!=16&&cls!=19))return EINVAL;
+ if(!out||*out||!process||!process->changes||!object||(object->actor&&(!replay||object->actor->object==object))||(cls!=6&&cls!=16&&cls!=19))return EINVAL;
+ if(replay&&object->retired)return EBUSY;
  struct ssx3_grid_disabled_actor *a=calloc(1,sizeof *a);if(!a)return ENOMEM;
  a->lifetime.references=1;a->lifetime.owner=a;a->lifetime.destroy=destroy;
  if(!ssx3_grid_object_query_retain(object)){free(a);return EBUSY;}a->object=object;*out=a;
@@ -71,18 +73,23 @@ int ssx3_grid_disabled_actor_open(struct ssx3_grid_disabled_actor **out,struct s
  object->draw.lighting_subject.flags=flags;object->spatial.kind=flags;return 0;
  fail:*out=NULL;ssx3_scene_spatial_lifetime_release(&a->lifetime);return e;
 }
+int ssx3_grid_disabled_actor_open(struct ssx3_grid_disabled_actor **out,struct ssx3_grid_actor_process *process,struct ssx3_grid_object *object,unsigned cls)
+{return disabled_actor_open(out,process,object,cls,0);}
+int ssx3_grid_disabled_actor_replay_open(struct ssx3_grid_disabled_actor **out,struct ssx3_grid_actor_process *process,struct ssx3_grid_object *object)
+{return disabled_actor_open(out,process,object,6,1);}
 int ssx3_grid_disabled_actor_close(struct ssx3_grid_disabled_actor **slot)
 {
- if(!slot||!*slot)return EINVAL;struct ssx3_grid_disabled_actor *a=*slot;int admission=ssx3_grid_actor_retire_admit(&a->actor);if(admission)return admission;
- int e=fade_previous_finish(a);if(e)return e;
+ if(!slot||!*slot)return EINVAL;struct ssx3_grid_disabled_actor *a=*slot;a->actor.retire_pending=0;int admission=ssx3_grid_actor_retire_admit(&a->actor);if(admission)return admission;
+ int e=fade_previous_finish(a);if(e&&a->fade_previous)return e;
  if(a->actor.source_class==10&&a->surface_manager){
   struct ssx3_surface_effect_manager *m=a->surface_manager;
   e=ssx3_surface_effect_cancel_partial(m,a->object);if(e)return e;
-  int found=0;e=ssx3_surface_effect_remove_object(m,a->object,&found);if(e)return e;
+  if(a->surface_member_owned){int found=0;e=ssx3_surface_effect_remove_object(m,a->object,&found);if(e)return e;a->surface_member_owned=0;}
   if(!m->actor_borrowers)return EINVAL;--m->actor_borrowers;a->surface_manager=NULL;
  }
  ssx3_grid_actor_process_detach(&a->actor);ssx3_grid_actor_destroy_binding(&a->actor);
- *slot=NULL;ssx3_scene_spatial_lifetime_release(&a->lifetime);return 0;
+ struct ssx3_grid_object *object=a->object;a->object=NULL;ssx3_grid_object_query_release(object);
+ int error=a->retire_error;*slot=NULL;ssx3_scene_spatial_lifetime_release(&a->lifetime);return error;
 }
 
 #include "native_grid_script_actor_ops.h"
@@ -102,12 +109,10 @@ int ssx3_grid_surface_actor_open(struct ssx3_grid_disabled_actor **out,const str
  struct ssx3_grid_object *object,const struct ssx3_surface_effect_parameters *p)
 {
  if(!out||*out||!s||!s->actors||!s->actors->changes||!s->script||!s->process||!s->process->gameplay||!s->world||!s->render||!object||object->actor||!p)return EINVAL;
- if(p->flag2)return ENOTSUP; /* Source 1D8430 leaves output backing unwritten. */
  struct ssx3_surface_effect_manager *m=s->process->gameplay->surface_effects;
  if(!m||m->retiring||m->process!=s->process||m->parent!=s->process->gameplay||m->render!=s->render||
     !m->parent->world||&m->parent->world->parent.grid.world!=s->world||s->world->world!=s->render||m->actor_borrowers==SIZE_MAX)return ENODATA;
  if(m->snapshot_active)return EBUSY;
- if(ssx3_surface_effect_has_restored_object(m,object))return ENOTSUP;
  struct ssx3_grid_disabled_actor *a=calloc(1,sizeof *a);if(!a)return ENOMEM;
  a->lifetime.references=1;a->lifetime.owner=a;a->lifetime.destroy=destroy;
  int e=ssx3_wscript_actor_acquire(s->script);if(e){free(a);return e;}a->script=s->script;
@@ -117,7 +122,7 @@ int ssx3_grid_surface_actor_open(struct ssx3_grid_disabled_actor **out,const str
  a->actor.kind=SSX3_GRID_ACTOR_DISABLED;a->actor.disabled=a;a->actor.object=object;a->actor.lifetime=&a->lifetime;a->actor.bound=1;object->actor=&a->actor;
  if(!(object->draw.lighting_subject.flags&0x100u)){e=ssx3_grid_actor_change_enqueue(s->actors->changes,object);if(e)goto fail;}
  uint32_t flags=(object->draw.lighting_subject.flags&~2u)|4u;object->draw.lighting_subject.flags=flags;object->spatial.kind=flags;
- int attached=0;e=ssx3_surface_effect_attach(m,object,p,&attached);if(e){a->surface_failure=e;return e;}
+ int attached=0;e=ssx3_surface_effect_attach(m,object,p,&attached);a->surface_member_owned=attached!=0;if(e){a->surface_failure=e;return e;}
  return 0;
  fail:--m->actor_borrowers;a->surface_manager=NULL;*out=NULL;ssx3_scene_spatial_lifetime_release(&a->lifetime);return e;
 }
@@ -217,8 +222,10 @@ int ssx3_grid_class4_part_transform(struct ssx3_grid_class4_actor *,int32_t,floa
 int ssx3_grid_class4_controller_transform(struct ssx3_grid_class4_controller *,const float **);
 static int fade_previous_finish(struct ssx3_grid_disabled_actor *a)
 {
- if(!a->fade_previous)return 0;int e=ssx3_grid_actor_retire(a->fade_previous);if(e)return e;
- a->fade_previous=NULL;ssx3_scene_spatial_lifetime_release(a->fade_previous_lifetime);a->fade_previous_lifetime=NULL;return 0;
+ if(!a->fade_previous)return 0;int done=0,e=ssx3_grid_actor_retire_continue(a->fade_previous,&done);
+ if(!a->actor.retire_operation_error)a->actor.retire_operation_error=a->fade_previous->retire_operation_error;if(!a->actor.retire_cleanup_error)a->actor.retire_cleanup_error=a->fade_previous->retire_cleanup_error;
+ if(!done){a->actor.retire_pending=a->fade_previous->retire_pending;return e?e:EBUSY;}
+ if(e&&!a->retire_error)a->retire_error=e;a->fade_previous=NULL;ssx3_scene_spatial_lifetime_release(a->fade_previous_lifetime);a->fade_previous_lifetime=NULL;return e;
 }
 /* 1D6FE0 samples the old actor before retiring it. +64 true consumes its
  * actual part array; the false branch composes the model under its +60 root. */
@@ -569,7 +576,7 @@ int ssx3_grid_boost_restore_stream(struct ssx3_grid_disabled_actor **out,const s
  if(s->world->closing||s->world->world!=s->render||!s->process->gameplay||!s->process->gameplay->world||&s->process->gameplay->world->parent.grid.world!=s->world)return ENODATA;
  const unsigned char *b=data;uint32_t type=debris_read32(b),id=debris_read32(b+4),selector=debris_read32(b+8),flags=debris_read32(b+12);
  if((type&0xffffu)!=8)return EINVAL;struct ssx3_grid_object *object=ssx3_grid_replay_object(s->world,s->object_pool,selector);
- if(!object)return ENODEV;if(object->retired||object->actor)return EBUSY;
+ if(!object)return ENODEV;if(object->retired||(object->actor&&object->actor->object==object))return EBUSY;
  struct ssx3_grid_disabled_actor *a=calloc(1,sizeof *a);if(!a)return ENOMEM;
  a->lifetime.references=1;a->lifetime.owner=a;a->lifetime.destroy=destroy;
  int e=ssx3_wscript_actor_acquire(s->script);if(e){free(a);return e;}a->script=s->script;
@@ -584,39 +591,63 @@ int ssx3_grid_boost_restore_stream(struct ssx3_grid_disabled_actor **out,const s
  uint32_t x=debris_read32(b+40);memcpy(&a->boost_duration,&x,4);x=debris_read32(b+44);memcpy(&a->boost_remaining,&x,4);x=debris_read32(b+48);memcpy(&a->boost_mode,&x,4);
  for(unsigned i=0;i<3;i++)a->boost_tail_44[i]=debris_read32(b+52+4*i);*out=a;*consumed=64;return 0;
 }
-int ssx3_grid_class16_write_stream(const struct ssx3_grid_disabled_actor *a,void *data,size_t size,size_t *written)
+static int disabled_write_stream(const struct ssx3_grid_disabled_actor *a,void *data,size_t size,size_t *written,unsigned cls)
 {
- if(!a||!data||!written||!a->actor.bound||a->actor.source_class!=16||a->actor.kind!=SSX3_GRID_ACTOR_DISABLED)return EINVAL;*written=0;
- if(size<16)return EINVAL;
+ if(!a||!data||!written||!a->actor.bound||a->actor.source_class!=cls||a->actor.kind!=SSX3_GRID_ACTOR_DISABLED)return EINVAL;*written=0;
+ size_t needed=cls==7?24:16;if(size<needed)return EINVAL;
  if(!a->object||a->actor.object!=a->object||a->object->actor!=&a->actor||a->object->retired)return ENODATA;
- unsigned char *b=data;debris_write32(b,16u|((uint32_t)a->actor.source_flags<<16));debris_write32(b+4,a->actor.source_id);
- debris_write32(b+8,a->object->draw.lighting_subject.handle);debris_write32(b+12,a->object->draw.lighting_subject.flags);*written=16;return 0;
+ if(cls==7&&!a->script)return ENODATA;
+ unsigned char *b=data;debris_write32(b,cls|((uint32_t)a->actor.source_flags<<16));debris_write32(b+4,a->actor.source_id);
+ debris_write32(b+8,a->object->draw.lighting_subject.handle);debris_write32(b+12,a->object->draw.lighting_subject.flags);
+ if(cls==7){debris_write32(b+16,(uint32_t)a->counter);debris_write32(b+20,a->counter_mask);}
+ *written=needed;return 0;
 }
-int ssx3_grid_class16_restore_stream(struct ssx3_grid_disabled_actor **out,const struct ssx3_grid_script_actor_services *s,
- unsigned bucket,const void *data,size_t size,size_t *consumed)
+static int disabled_restore_stream(struct ssx3_grid_disabled_actor **out,const struct ssx3_grid_script_actor_services *s,
+ unsigned bucket,const void *data,size_t size,size_t *consumed,unsigned cls)
 {
- if(!out||*out||!s||!s->world||!s->actors||!s->actors->changes||!data||!consumed)return EINVAL;
- *consumed=0;if(size<16)return EINVAL;if(bucket!=1||s->world->closing)return EBUSY;
+ if(!out||*out||!s||!s->world||!s->actors||!s->actors->changes||!data||!consumed||(cls==7&&!s->script))return EINVAL;
+ *consumed=0;size_t needed=cls==7?24:16;if(size<needed)return EINVAL;if(bucket!=1||s->world->closing)return EBUSY;
  const unsigned char *b=data;uint32_t type=debris_read32(b),id=debris_read32(b+4),selector=debris_read32(b+8),flags=debris_read32(b+12);
- if((type&0xffffu)!=16)return EINVAL;struct ssx3_grid_object *object=debris_stream_object(s->world,selector);
- if(!object)return ENODEV;if(object->retired||object->actor)return EBUSY;
+ if((type&0xffffu)!=cls)return EINVAL;struct ssx3_grid_object *object=ssx3_grid_replay_object(s->world,s->object_pool,selector);
+ if(!object)return ENODEV;if(object->retired||(object->actor&&object->actor->object==object))return EBUSY;
  struct ssx3_grid_disabled_actor *a=calloc(1,sizeof *a);if(!a)return ENOMEM;
  a->lifetime.references=1;a->lifetime.owner=a;a->lifetime.destroy=destroy;
- if(!ssx3_grid_object_query_retain(object)){free(a);return EBUSY;}a->object=object;
- int e=ssx3_grid_actor_process_restore(s->actors,&a->actor,bucket,16,id);if(e){ssx3_scene_spatial_lifetime_release(&a->lifetime);return e;}
+ if(cls==7){int e=ssx3_wscript_actor_acquire(s->script);if(e){free(a);return e;}a->script=s->script;}
+ if(!ssx3_grid_object_query_retain(object)){ssx3_scene_spatial_lifetime_release(&a->lifetime);return EBUSY;}a->object=object;
+ int e=ssx3_grid_actor_process_restore(s->actors,&a->actor,bucket,cls,id);if(e){ssx3_scene_spatial_lifetime_release(&a->lifetime);return e;}
  a->actor.kind=SSX3_GRID_ACTOR_DISABLED;a->actor.disabled=a;a->actor.object=object;a->actor.lifetime=&a->lifetime;
  a->actor.bound=1;a->actor.source_flags=(unsigned short)(type>>16);object->actor=&a->actor;
  uint32_t old=object->draw.lighting_subject.flags;object->draw.lighting_subject.flags=old^((flags^old)&0xfcffu);
- object->spatial.kind=object->draw.lighting_subject.flags;*out=a;*consumed=16;return 0;
+ object->spatial.kind=object->draw.lighting_subject.flags;
+ if(cls==7){uint32_t value=debris_read32(b+16);memcpy(&a->counter,&value,4);a->counter_mask=debris_read32(b+20);}
+ *out=a;*consumed=needed;return 0;
 }
+int ssx3_grid_class16_write_stream(const struct ssx3_grid_disabled_actor *a,void *data,size_t size,size_t *written)
+{return disabled_write_stream(a,data,size,written,16);}
+int ssx3_grid_class16_restore_stream(struct ssx3_grid_disabled_actor **out,const struct ssx3_grid_script_actor_services *s,
+ unsigned bucket,const void *data,size_t size,size_t *consumed)
+{return disabled_restore_stream(out,s,bucket,data,size,consumed,16);}
+int ssx3_grid_counter_write_stream(const struct ssx3_grid_disabled_actor *a,void *data,size_t size,size_t *written)
+{return disabled_write_stream(a,data,size,written,7);}
+int ssx3_grid_counter_restore_stream(struct ssx3_grid_disabled_actor **out,const struct ssx3_grid_script_actor_services *s,
+ unsigned bucket,const void *data,size_t size,size_t *consumed)
+{return disabled_restore_stream(out,s,bucket,data,size,consumed,7);}
+int ssx3_grid_class19_write_stream(const struct ssx3_grid_disabled_actor *a,void *data,size_t size,size_t *written)
+{return disabled_write_stream(a,data,size,written,19);}
+int ssx3_grid_class19_restore_stream(struct ssx3_grid_disabled_actor **out,const struct ssx3_grid_script_actor_services *s,
+ unsigned bucket,const void *data,size_t size,size_t *consumed)
+{return disabled_restore_stream(out,s,bucket,data,size,consumed,19);}
 int ssx3_grid_surface_actor_write_stream(const struct ssx3_grid_disabled_actor *a,void *data,size_t size,size_t *written)
 {
  if(!a||!data||!written||!a->actor.bound||a->actor.source_class!=10)return EINVAL;*written=0;
- if(size<16)return EINVAL;
+ if(size<16)return EINVAL;if(a->surface_failure)return a->surface_failure;
  if(!a->object||!a->surface_manager||!a->surface_manager->parent||!a->surface_manager->parent->world)return ENODATA;
  struct ssx3_grid_world *w=&a->surface_manager->parent->world->parent.grid.world;
  uint32_t selector=a->object->draw.lighting_subject.handle;
- if(w->closing||debris_stream_object(w,selector)!=a->object)return ENODATA;
+ struct ssx3_gameplay_actor_registry *registry=a->surface_manager->parent->actor_registry;
+ struct ssx3_grid_dynamic_object_pool *pool=registry?registry->services.object_pool:NULL;
+ struct ssx3_grid_object *resolved=pool&&(unsigned char)selector==pool->category?ssx3_grid_dynamic_object_find(pool,selector):debris_stream_object(w,selector);
+ if(w->closing||resolved!=a->object||a->actor.object!=a->object||a->object->actor!=&a->actor||a->object->retired)return ENODATA;
  unsigned char *b=data;debris_write32(b,10u|((uint32_t)a->actor.source_flags<<16));debris_write32(b+4,a->actor.source_id);
  debris_write32(b+8,selector);debris_write32(b+12,a->object->draw.lighting_subject.flags);*written=16;return 0;
 }
@@ -628,10 +659,11 @@ int ssx3_grid_surface_actor_restore_stream(struct ssx3_grid_disabled_actor **out
  if(s->world->closing||s->world->world!=s->render||!s->process->gameplay||!s->process->gameplay->world||
     &s->process->gameplay->world->parent.grid.world!=s->world)return ENODATA;
  struct ssx3_surface_effect_manager *m=s->process->gameplay->surface_effects;
- if(!m||m->retiring||m->snapshot_active||m->actor_borrowers==SIZE_MAX)return EBUSY;
+ if(!m||m->process!=s->process||m->parent!=s->process->gameplay||m->render!=s->render)return ENODATA;
+ if(m->retiring||m->snapshot_active||m->actor_borrowers==SIZE_MAX)return EBUSY;
  const unsigned char *b=data;uint32_t type=debris_read32(b),id=debris_read32(b+4),selector=debris_read32(b+8),flags=debris_read32(b+12);
- if((type&0xffffu)!=10)return EINVAL;struct ssx3_grid_object *object=debris_stream_object(s->world,selector);
- if(!object)return ENODEV;if(object->retired||object->actor)return EBUSY;
+ if((type&0xffffu)!=10)return EINVAL;struct ssx3_grid_object *object=ssx3_grid_replay_object(s->world,s->object_pool,selector);
+ if(!object)return ENODEV;if(object->retired||(object->actor&&object->actor->object==object))return EBUSY;
  struct ssx3_grid_disabled_actor *a=calloc(1,sizeof *a);if(!a)return ENOMEM;
  a->lifetime.references=1;a->lifetime.owner=a;a->lifetime.destroy=destroy;
  int e=ssx3_wscript_actor_acquire(s->script);if(e){free(a);return e;}a->script=s->script;
@@ -641,6 +673,8 @@ int ssx3_grid_surface_actor_restore_stream(struct ssx3_grid_disabled_actor **out
  a->actor.bound=1;a->actor.source_flags=(unsigned short)(type>>16);object->actor=&a->actor;
  uint32_t old=object->draw.lighting_subject.flags;object->draw.lighting_subject.flags=old^((flags^old)&0xfcffu);
  object->spatial.kind=object->draw.lighting_subject.flags;a->surface_manager=m;++m->actor_borrowers;
+ for(unsigned i=0;i<15&&!a->surface_member_owned;i++)for(size_t j=0;j<m->entries[i].object_count;j++)
+  if(m->entries[i].objects[j]==object){a->surface_member_owned=1;break;}
  *out=a;*consumed=16;return 0;
 }
 int ssx3_grid_debris_actor_write_stream(const struct ssx3_grid_disabled_actor *a,void *data,size_t size,size_t *written)
@@ -650,7 +684,9 @@ int ssx3_grid_debris_actor_write_stream(const struct ssx3_grid_disabled_actor *a
  if(!a->object||!a->boost_process||!a->boost_process->gameplay||!a->boost_process->gameplay->world)return ENODATA;
  struct ssx3_grid_world *w=&a->boost_process->gameplay->world->parent.grid.world;
  uint32_t selector=a->object->draw.lighting_subject.handle;
- if(w->closing||debris_stream_object(w,selector)!=a->object)return ENODATA;
+ struct ssx3_gameplay_actor_registry *registry=a->boost_process->gameplay->actor_registry;
+ struct ssx3_grid_dynamic_object_pool *pool=registry?registry->services.object_pool:NULL;
+ if(w->closing||ssx3_grid_replay_object(w,pool,selector)!=a->object)return ENODATA;
  unsigned char *b=data;debris_write32(b,11u|((uint32_t)a->actor.source_flags<<16));debris_write32(b+4,a->actor.source_id);
  debris_write32(b+8,selector);debris_write32(b+12,a->object->draw.lighting_subject.flags);
  debris_write32(b+16,debris_float_word(a->debris_remaining));debris_write32(b+20,debris_float_word(a->debris_angular_step));
@@ -664,8 +700,8 @@ int ssx3_grid_debris_actor_restore_stream(struct ssx3_grid_disabled_actor **out,
  if(s->world->closing||s->world->world!=s->render||!s->process->gameplay||!s->process->gameplay->world||
  &s->process->gameplay->world->parent.grid.world!=s->world)return ENODATA;
  const unsigned char *b=data;uint32_t type=debris_read32(b),id=debris_read32(b+4),selector=debris_read32(b+8),flags=debris_read32(b+12);
- if((type&0xffffu)!=11)return EINVAL;struct ssx3_grid_object *object=debris_stream_object(s->world,selector);
- if(!object)return ENODEV;if(object->retired||object->actor)return EBUSY;
+ if((type&0xffffu)!=11)return EINVAL;struct ssx3_grid_object *object=ssx3_grid_replay_object(s->world,s->object_pool,selector);
+ if(!object)return ENODEV;if(object->retired||(object->actor&&object->actor->object==object))return EBUSY;
  struct ssx3_grid_disabled_actor *a=calloc(1,sizeof *a);if(!a)return ENOMEM;
  a->lifetime.references=1;a->lifetime.owner=a;a->lifetime.destroy=destroy;
  int e=ssx3_wscript_actor_acquire(s->script);if(e){free(a);return e;}a->script=s->script;
@@ -678,4 +714,67 @@ int ssx3_grid_debris_actor_restore_stream(struct ssx3_grid_disabled_actor **out,
  a->boost_process=s->process;a->boost_render=s->render;a->debris_render=s->render;
  a->debris_remaining=-1.0f;a->debris_angular_step=debris_word_float(debris_read32(b+20));a->debris_alpha_limit=debris_word_float(debris_read32(b+24));
  *out=a;*consumed=28;return 0;
+}
+
+static void fade_replay_scalar(unsigned char *p,const void *value)
+{uint32_t bits;memcpy(&bits,value,4);debris_write32(p,bits);}
+static void fade_replay_read_scalar(void *out,const unsigned char *p)
+{uint32_t bits=debris_read32(p);memcpy(out,&bits,4);}
+int ssx3_grid_fade_replay_write(const struct ssx3_grid_disabled_actor *a,struct ssx3_replay_frame *f)
+{
+ if(!a||!f||f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1||!a->actor.bound||a->actor.kind!=SSX3_GRID_ACTOR_DISABLED||a->actor.source_class!=22)return EINVAL;
+ if(a->fade_failure)return a->fade_failure;if(a->fade_previous||a->fade_previous_lifetime)return EBUSY;
+ if(!a->object||a->actor.object!=a->object||a->object->actor!=&a->actor||a->object->retired||!a->object->model||!a->boost_process||!a->boost_render)return ENODATA;
+ if(!a->boost_process->gameplay||!a->boost_process->gameplay->world)return ENODATA;
+ const struct ssx3_grid_world *world=&a->boost_process->gameplay->world->parent.grid.world;
+ if(world->closing||world->world!=a->boost_render)return EBUSY;
+ const struct ssx3_patch_model *model=&a->object->model->model;
+ if(model->part_count<0||(size_t)model->part_count>model->part_capacity||(!model->parts&&model->part_count))return EINVAL;
+ if(a->fade_part_count!=(size_t)model->part_count||(a->fade_part_count&&!a->fade_parts))return ENODATA;
+ if(a->fade_part_count>(UINT32_MAX-44u)/64u)return EOVERFLOW;
+ unsigned char header[44],part[64];debris_write32(header,22u|((uint32_t)a->actor.source_flags<<16));debris_write32(header+4,a->actor.source_id);
+ debris_write32(header+8,a->object->draw.lighting_subject.handle);debris_write32(header+12,a->object->draw.lighting_subject.flags);
+ fade_replay_scalar(header+16,&a->fade_target);fade_replay_scalar(header+20,&a->fade_mode);
+ fade_replay_scalar(header+24,&a->fade_alpha);fade_replay_scalar(header+28,&a->fade_delta);
+ fade_replay_scalar(header+32,&a->fade_phase);fade_replay_scalar(header+36,&a->fade_angular_step);
+ debris_write32(header+40,(uint32_t)a->fade_part_count);
+ int e=ssx3_replay_frame_write(f,header,sizeof header);if(e)return e;
+ for(size_t i=0;i<a->fade_part_count;i++){
+  for(unsigned j=0;j<16;j++)fade_replay_scalar(part+4*j,&a->fade_parts[i][j]);
+  e=ssx3_replay_frame_write(f,part,sizeof part);if(e)return e;
+ }
+ return 0;
+}
+int ssx3_grid_fade_replay_restore(struct ssx3_grid_disabled_actor **out,const struct ssx3_grid_script_actor_services *s,unsigned bucket,struct ssx3_replay_frame *f)
+{
+ if(!out||*out||!s||!s->world||!s->actors||!s->actors->changes||!s->process||!s->render||!f||f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1)return EINVAL;
+ if(bucket!=1||s->world->closing)return EBUSY;
+ if(s->world->world!=s->render||!s->process->gameplay||!s->process->gameplay->world||&s->process->gameplay->world->parent.grid.world!=s->world)return ENODATA;
+ unsigned char header[44],part[64];int e=ssx3_replay_frame_read(f,header,sizeof header);if(e)return e;
+ uint32_t type=debris_read32(header);if((type&0xffffu)!=22)return EINVAL;
+ struct ssx3_grid_object *object=ssx3_grid_replay_object(s->world,s->object_pool,debris_read32(header+8));
+ if(!object||!object->model)return ENODATA;if(object->retired||(object->actor&&object->actor->object==object))return EBUSY;
+ const struct ssx3_patch_model *model=&object->model->model;uint32_t count=debris_read32(header+40);
+ if(model->part_count<0||(size_t)model->part_count>model->part_capacity||(!model->parts&&model->part_count))return EINVAL;
+ if(count!=(uint32_t)model->part_count)return ENODATA;
+ if(count>(UINT32_MAX-44u)/64u||(size_t)count>SIZE_MAX/sizeof(float[16]))return EOVERFLOW;
+ struct ssx3_grid_disabled_actor *a=calloc(1,sizeof *a);if(!a)return ENOMEM;
+ a->lifetime.references=1;a->lifetime.owner=a;a->lifetime.destroy=destroy;
+ a->fade_part_count=count;a->fade_parts=count?calloc((size_t)count,sizeof *a->fade_parts):NULL;
+ if(count&&!a->fade_parts){ssx3_scene_spatial_lifetime_release(&a->lifetime);return ENOMEM;}
+ for(uint32_t i=0;i<count;i++){
+  e=ssx3_replay_frame_read(f,part,sizeof part);if(e){ssx3_scene_spatial_lifetime_release(&a->lifetime);return e;}
+  for(unsigned j=0;j<16;j++)fade_replay_read_scalar(&a->fade_parts[i][j],part+4*j);
+ }
+ if(!ssx3_grid_object_query_retain(object)){ssx3_scene_spatial_lifetime_release(&a->lifetime);return EBUSY;}a->object=object;
+ e=ssx3_grid_actor_process_restore(s->actors,&a->actor,bucket,22,debris_read32(header+4));if(e){ssx3_scene_spatial_lifetime_release(&a->lifetime);return e;}
+ a->actor.kind=SSX3_GRID_ACTOR_DISABLED;a->actor.disabled=a;a->actor.object=object;a->actor.lifetime=&a->lifetime;a->actor.bound=1;
+ a->actor.source_flags=(unsigned short)(type>>16);object->actor=&a->actor;
+ uint32_t old=object->draw.lighting_subject.flags,flags=debris_read32(header+12);
+ object->draw.lighting_subject.flags=old^((flags^old)&0xfcffu);object->spatial.kind=object->draw.lighting_subject.flags;
+ a->boost_process=s->process;a->boost_render=s->render;
+ fade_replay_read_scalar(&a->fade_target,header+16);fade_replay_read_scalar(&a->fade_mode,header+20);
+ fade_replay_read_scalar(&a->fade_alpha,header+24);fade_replay_read_scalar(&a->fade_delta,header+28);
+ fade_replay_read_scalar(&a->fade_phase,header+32);fade_replay_read_scalar(&a->fade_angular_step,header+36);
+ *out=a;return 0;
 }

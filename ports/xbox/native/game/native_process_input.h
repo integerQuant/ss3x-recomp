@@ -4,7 +4,7 @@
 #include "native_input_consumer.h"
 #include "native_execution_manager.h"
 struct ssx3_native_process_input;
-struct ssx3_native_process_input_outcome {int success,native_error;ssx3_host_input_code host;struct ssx3_native_gpu_window_outcome window;};
+struct ssx3_native_process_input_outcome {int success,native_error,cleanup_error;ssx3_host_input_code host;struct ssx3_native_gpu_window_outcome window;};
 /* Source constructs the engine before the game's replay exists; its timer
  * can then run the original null-replay path during E1BA0 initialization. */
 int ssx3_native_process_input_source_create(struct ssx3_native_process_input **,ssx3_startup_native_graphics *,int *native_error);
@@ -31,6 +31,8 @@ int ssx3_native_process_input_source_retire(struct ssx3_native_process_input *,i
  * process input/engine remains live until the real timer is stopped. */
 int ssx3_native_process_input_detach(struct ssx3_native_process_input *,struct ssx3_native_process_input_outcome *);
 ssx3_native_graphics_outcome ssx3_native_process_input_source_detach(ssx3_startup_native_graphics *,struct ssx3_native_process_input **,struct ssx3_native_process_input_outcome *);
+struct ssx3_native_execution_retirement;
+int ssx3_native_process_input_source_stop_continue(struct ssx3_native_process_input *,int *native_error,struct ssx3_native_execution_retirement *);
 int ssx3_native_process_input_source_stop(struct ssx3_native_process_input *,int *native_error);
 /* Called at the real E1950 game-engine update point; channel output belongs
  * to this owner and remains live until the source actor has joined. */

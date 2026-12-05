@@ -56,10 +56,16 @@ int ssx3_speech_headers_retire_banks(struct ssx3_speech_headers *owner)
  }
  return 0;
 }
-int ssx3_speech_headers_close(struct ssx3_speech_headers *owner)
+int ssx3_speech_headers_close_continue(struct ssx3_speech_headers *owner,struct ssx3_sound_cancel_outcome *out)
 {
- if(!owner)return EINVAL;
- if(owner->retire_cursor!=owner->binding_count)return EBUSY;
- if(owner->archive.channel){int error=ssx3_speech_archive_close(&owner->archive);if(error)return error;}
- free(owner->bindings);memset(owner,0,sizeof *owner);return 0;
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!owner)return EINVAL;
+ *out=owner->close_out;if(owner->retire_cursor!=owner->binding_count)return EBUSY;
+ if(owner->archive.channel){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_speech_archive_close_continue(&owner->archive,&child);
+  if(child.operation_error&&!owner->close_out.operation_error)owner->close_out.operation_error=child.operation_error;
+  if(child.cleanup_error&&!owner->close_out.cleanup_error)owner->close_out.cleanup_error=child.cleanup_error;
+  if(!child.completed){*out=owner->close_out;return e?e:EBUSY;}
+ }
+ *out=owner->close_out;out->completed=1;free(owner->bindings);memset(owner,0,sizeof *owner);return out->cleanup_error;
 }
+int ssx3_speech_headers_close(struct ssx3_speech_headers *owner)
+{struct ssx3_sound_cancel_outcome out={0};return ssx3_speech_headers_close_continue(owner,&out);}

@@ -57,6 +57,10 @@ static int patch_reader_retain(struct ssx3_patch_reader *p)
 static void patch_reader_consume_model_textures(struct ssx3_patch_reader *p)
 {if(p)for(struct ssx3_model_loan *m=p->models;m;m=m->next)
   for(unsigned i=0;i<2;i++)ssx3_renderer_texture_release_reader(&m->textures[i]);}
+static void patch_reader_consume_models(struct ssx3_patch_reader *p)
+{if(p)for(struct ssx3_model_loan *m=p->models;m;m=m->next)if(m->owner){
+ --m->owner->queued_readers;m->owner=NULL;
+}}
 static void patch_reader_consume(struct ssx3_patch_reader *p)
 {
  if(!p||!p->active)return;
@@ -70,7 +74,7 @@ static void patch_reader_consume(struct ssx3_patch_reader *p)
 static void patch_reader_release(struct ssx3_patch_reader **slot)
 {
  if(!slot||!*slot)return;struct ssx3_patch_reader *p=*slot;*slot=NULL;
- if(!--p->references){patch_reader_consume(p);patch_reader_consume_model_textures(p);while(p->models){struct ssx3_model_loan *n=p->models->next;if(p->models->owner)--p->models->owner->queued_readers;free(p->models);p->models=n;}while(p->loans){struct ssx3_patch_loan *n=p->loans->next;free(p->loans);p->loans=n;}free(p);}
+ if(!--p->references){patch_reader_consume(p);patch_reader_consume_model_textures(p);patch_reader_consume_models(p);while(p->models){struct ssx3_model_loan *n=p->models->next;free(p->models);p->models=n;}while(p->loans){struct ssx3_patch_loan *n=p->loans->next;free(p->loans);p->loans=n;}free(p);}
 }
 static int patch_reader_add(struct ssx3_patch_reader *p,struct ssx3_renderer *r,const struct ssx3_patch_command *command)
 {
@@ -575,7 +579,7 @@ void ssx3_command_bank_execute_before(struct ssx3_command_banks *b,
    patch_reader_consume_model_textures(patch);
    owned_mesh_release(&owned);
    ssx3_menu_scene_lifetime_release(&borrow);
-   if(!ssx3_renderer_has_error(renderer)){grid_reader_consume(grid);command_texture_consume(texture);}
+   if(!ssx3_renderer_has_error(renderer)){patch_reader_consume_models(patch);grid_reader_consume(grid);command_texture_consume(texture);}
    grid_reader_release(&grid);
    patch_reader_release(&patch);
    command_texture_release(&texture);

@@ -77,12 +77,12 @@ int ssx3_sound_clock_close(struct ssx3_sound_clock *clock)
   error=ssx3_audio_tick_unregister(clock->tick_owner,hook,&committed);
   if(committed){clock->registered=0;clock->tick_owner=NULL;
    if(clock->publication->registrations&&!--clock->publication->registrations)clock->publication->tick_owner=NULL;}
-  if(!error&&!committed)error=EBUSY;}
+  if(!committed)return leave_clock(clock,error?error:EBUSY);}
  /* 102990 removes one matching callback, then clears the live global.
   * Remaining duplicate registrations still resolve the process publication;
   * a tick without a new current owner reports the real unavailable state. */
- if(!error){for(unsigned i=0;i<48;i++)release_payload(&clock->entries[i]);
-  if(clock->publication)clock->publication->current=NULL;clock->publication=NULL;}
+ for(unsigned i=0;i<48;i++)release_payload(&clock->entries[i]);
+ if(clock->publication)clock->publication->current=NULL;clock->publication=NULL;
  (void)tick;return leave_clock(clock,error);
 }
 
@@ -121,13 +121,16 @@ int ssx3_sound_clock_schedule(struct ssx3_sound_clock *clock,int32_t interval,
  ssx3_sound_clock_callback callback,void *target,void *payload_owner,
  const int32_t payload[4],int32_t *game_index)
 {return ssx3_sound_clock_schedule_owned(clock,interval,callback,target,payload_owner,NULL,payload,game_index);}
-int ssx3_sound_clock_cancel_all(struct ssx3_sound_clock *clock)
+int ssx3_sound_clock_cancel_all_attempt(struct ssx3_sound_clock *clock,int *committed)
 {
+ if(!committed)return EINVAL;*committed=0;
  int error=enter_clock(clock);if(error)return error;
  for(unsigned i=0;i<48;i++){clock->entries[i].active=0;clock->entries[i].selector=-1;clock->entries[i].callback_pending=0;release_payload(&clock->entries[i]);}
  if(!clock->dispatch_depth)clock->resume_index=clock->resume_pending=clock->resume_faulted=0;
- return leave_clock(clock,0);
+ *committed=1;return leave_clock(clock,0);
 }
+int ssx3_sound_clock_cancel_all(struct ssx3_sound_clock *clock)
+{int committed=0;return ssx3_sound_clock_cancel_all_attempt(clock,&committed);}
 int ssx3_sound_clock_cancel_callback_attempt(struct ssx3_sound_clock *clock,ssx3_sound_clock_callback callback,void *target,int *completed)
 {
  if(!callback||!completed)return EINVAL;*completed=0;int error=enter_clock(clock);if(error)return error;

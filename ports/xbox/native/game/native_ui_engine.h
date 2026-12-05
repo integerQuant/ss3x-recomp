@@ -28,6 +28,8 @@ struct ssx3_ui_engine {
  struct ssx3_ui_context *first_primary_context,*last_primary_context;
  /* A failed parent notification retains the real child through retry/cleanup. */
  struct ssx3_ui_context *pending_primary;
+ struct ssx3_ui_context *first_retiring_context,*last_retiring_context;
+ unsigned retirement_depth;
 };
 enum ssx3_ui_engine_status {SSX3_UI_ENGINE_OK,SSX3_UI_ENGINE_INVALID,
  SSX3_UI_ENGINE_NOMEM,SSX3_UI_ENGINE_UNSUPPORTED,SSX3_UI_ENGINE_NOT_FOUND};
@@ -48,6 +50,7 @@ static inline int ssx3_ui_context_close_screens_callback(struct ssx3_ui_context 
 void ssx3_ui_context_unlink(struct ssx3_ui_context *);
 /* 1AB192: unlink before the concrete allocation destructor. */
 int ssx3_ui_context_retire(struct ssx3_ui_context *);
+int ssx3_ui_engine_retire_pending(struct ssx3_ui_engine *);
 void ssx3_ui_context_close(struct ssx3_ui_context *);
 /* The actor must establish that all screens are gone before releasing the
  * definitions they reference; the outer source teardown join remains open. */

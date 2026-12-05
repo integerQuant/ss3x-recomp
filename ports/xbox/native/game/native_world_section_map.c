@@ -8,19 +8,26 @@ static void release_value(struct ssx3_world_map_value *v)
 {if(v->type==4)ssx3_world_section_map_release(&v->value.map);else if(v->type==5&&v->value.program)ssx3_wscript_program_release(v->value.program);v->type=0;}
 static void release_chain(struct ssx3_world_map_bucket *b)
 {
- if(!b)return;
- release_chain(b->next);release_value(&b->value);release_value(&b->key);free(b);
+ while(b){struct ssx3_world_map_bucket *next=b->next;release_value(&b->value);release_value(&b->key);free(b);b=next;}
 }
 int ssx3_world_section_map_retain(struct ssx3_world_section_map *m)
 {if(!m||m->references==SIZE_MAX)return 0;++m->references;return 1;}
+static void retire_value(struct ssx3_world_map_value *v,struct ssx3_world_section_map **pending)
+{
+ if(v->type==4&&v->value.map){struct ssx3_world_section_map *m=v->value.map;if(!--m->references){m->retire_next=*pending;*pending=m;}}
+ else if(v->type==5&&v->value.program)ssx3_wscript_program_release(v->value.program);
+ v->type=0;
+}
 void ssx3_world_section_map_release(struct ssx3_world_section_map **slot)
 {
- if(!slot||!*slot)return;struct ssx3_world_section_map *m=*slot;*slot=NULL;
- if(--m->references)return;
- if(m->buckets){for(unsigned i=m->mask+1;i>0;i--){struct ssx3_world_map_bucket *b=&m->buckets[i-1];
-  release_chain(b->next);release_value(&b->value);release_value(&b->key);}
-  free(m->buckets);}
- free(m);
+ if(!slot||!*slot)return;struct ssx3_world_section_map *pending=*slot;*slot=NULL;
+ if(--pending->references)return;pending->retire_next=NULL;
+ while(pending){struct ssx3_world_section_map *m=pending;pending=m->retire_next;
+  if(m->buckets){for(unsigned i=m->mask+1;i>0;i--){struct ssx3_world_map_bucket *primary=&m->buckets[i-1],*b=primary;
+   while(b){struct ssx3_world_map_bucket *next=b->next;retire_value(&b->value,&pending);retire_value(&b->key,&pending);if(b!=primary)free(b);b=next;}}
+   free(m->buckets);}
+  free(m);
+ }
 }
 /* 1693D0 is deliberately asymmetric: integer-vs-float truncates the
  * float, while float-vs-integer compares against the converted integer. */
@@ -55,12 +62,7 @@ int ssx3_world_section_map_assign(struct ssx3_world_section_map *m,const struct 
  if(ssx3_world_map_value_equal(&b->key,key)){ssx3_world_map_value_assign(&b->value,value);return 0;}
  while(b->next){struct ssx3_world_map_bucket *n=b->next;
   if(ssx3_world_map_value_equal(&n->key,key)){
-   /* Source recursively destroys a remaining tail while leaving its address
-    * linked. Refuse that branch until its dangling lifetime is represented. */
-   if(!value->type&&n->next)return ENOTSUP;
-   ssx3_world_map_value_assign(&n->value,value);if(!n->value.type){/* 169B4D retains n->next while 169750 recursively destroys it.
-    * Consequently predecessor.next can become dangling, as in Source. */
-   b->next=n->next;release_chain(n);}return 0;}
+   ssx3_world_map_value_assign(&n->value,value);if(!n->value.type){b->next=n->next;n->next=NULL;release_chain(n);}return 0;}
   b=n;
  }
  if(!value->type)return 0;

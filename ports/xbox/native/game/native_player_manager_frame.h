@@ -5,7 +5,10 @@ int ssx3_player_manager_frame(struct ssx3_player_manager *,int *completed);
 int ssx3_player_manager_frame_abort(struct ssx3_player_manager *);
 /* The enclosing frame snapshots Source's actual roster once. Standalone
  * precursor checks retain their admitted two-Human roster. */
+int ssx3_player_manager_select_update_roster(const struct ssx3_player_manager *,struct ssx3_player *[6],unsigned *);
 unsigned ssx3_player_manager_frame_count(const struct ssx3_player_manager *);
 struct ssx3_player *ssx3_player_manager_frame_player(const struct ssx3_player_manager *,unsigned);
 int ssx3_player_manager_frame_owns(const struct ssx3_player_manager *,unsigned,const struct ssx3_player *);
+struct ssx3_sound_cancel_outcome;
+int ssx3_player_manager_frame_abort_continue(struct ssx3_player_manager *,struct ssx3_sound_cancel_outcome *);
 #endif

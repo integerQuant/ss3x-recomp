@@ -144,7 +144,7 @@ static int player_danger28_probe(struct player_speech_fixture *f,struct ssx3_gri
   v.node_object[0]=0x8e308;v.node_object[1]=0x2fe08;v.node_object[2]=0x08408;v.flags=1;
   {float controls[3]={0.5f,0.5f,1.0f};memcpy(v.controls,controls,sizeof controls);}
   struct ssx3_player_rail *rail=NULL;int created=0;
-  D28_CALL(ssx3_player_rail_construct_from_script(&rail,&created,w,services->scene,o,&services->process->rail,
+  D28_CALL(ssx3_player_rail_construct_from_script(&rail,&created,w,services->object_pool,services->scene,o,&services->process->rail,
     services->actors,services->render,k?SSX3_PLAYER_SPRING_RAIL:SSX3_PLAYER_FLOAT_RAIL,&v));
   D28_CHECK(created&&rail&&o->actor&&o->actor->source_class==20+k);
   D28_CALL(danger28_command(f,101,o,1000000.0f,0.01f,0));D28_CHECK(!d->count&&!d->registration_error);

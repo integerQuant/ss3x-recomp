@@ -334,6 +334,7 @@ static void reset_attempt(ssx3_vk_present *p){
 }
 static enum ssx3_vk_status execute(ssx3_vk_present *p,const unsigned char *data,size_t n,unsigned char *out,struct ssx3_vk_present_effect *effect,unsigned undefined,struct ssx3_gpu_present_loan *loan,struct ssx3_vk_image *repaint,const uint32_t *viewport,unsigned opaque,const unsigned char *gamma){
  enum ssx3_vk_status s=check(p);if(s)return s;
+ if(loan&&!loan->ready)return policy(p,SSX3_VK_NOT_READY,SSX3_VK_PRESENT_NONE,"present execute","image loan preparation has not completed");
  struct ssx3_vk_image *image=loan?loan->image:repaint;unsigned gpu=image!=NULL;
  if((!gpu&&(!data||(!undefined&&!out)||n!=p->bytes||n>UINTPTR_MAX-(uintptr_t)data||(!undefined&&(n>UINTPTR_MAX-(uintptr_t)out||((uintptr_t)data<(uintptr_t)out+n&&(uintptr_t)out<(uintptr_t)data+n)))))||(gpu&&(!viewport||(loan&&loan->device!=p->core)||image->owner!=p->core))||!effect)return policy(p,SSX3_VK_ARGUMENT,SSX3_VK_PRESENT_NONE,"present execute","required packed valid transport/effect, defined readback and exact byte count");
  p->has_cleanup_error=0;memset(&p->cleanup_error,0,sizeof p->cleanup_error);

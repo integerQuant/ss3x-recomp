@@ -88,19 +88,23 @@ int ssx3_grid_dynamic_object_controller_clone(struct ssx3_grid_dynamic_object_po
   (*out)->draw.lighting_subject.flags=f;(*out)->spatial.kind=f;}
  return 0;
 }
-int ssx3_grid_dynamic_object_release(struct ssx3_grid_dynamic_object_pool *p,
- struct ssx3_grid_object **object,struct ssx3_scene_spatial_owner *scene)
+int ssx3_grid_dynamic_object_release_continue(struct ssx3_grid_dynamic_object_pool *p,
+ struct ssx3_grid_object **object,struct ssx3_scene_spatial_owner *scene,int *pending)
 {
- if(p&&p->danger_frame_borrowers)return EBUSY;
+ if(!pending)return EINVAL;*pending=0;if(p&&p->danger_frame_borrowers)return EBUSY;
  if(!p||!p->slots||!object||!*object||!scene)return EINVAL;
  size_t index;for(index=0;index<p->capacity;index++)if(p->slots[index].clone&&&p->slots[index].clone->object==*object)break;
  if(index==p->capacity||!p->slots[index].used)return EINVAL;
  struct ssx3_grid_dynamic_object_slot *slot=&p->slots[index];struct ssx3_grid_dynamic_object_clone *clone=slot->clone;struct ssx3_grid_object *o=&clone->object;
  if(o->registered){++scene->revision;if(!ssx3_scene_spatial_remove(scene->roots,&o->spatial,0,&o->box))return EIO;o->registered=0;}
- if(o->query_readers||o->property_readers)return EBUSY;
- *object=NULL;slot->clone=NULL;slot->used=0;slot->next=p->free_head;p->free_head=(int32_t)index;
+ if(o->property_readers||o->query_readers)return EBUSY;
+ *object=NULL;slot->clone=NULL;slot->used=0;slot->next=p->free_head;p->free_head=(int32_t)index;o->retired=1;o->actor=NULL;
+ struct ssx3_grid_object *source=clone->source;clone->source=NULL;ssx3_grid_object_query_release(source);
  ssx3_scene_spatial_lifetime_release(&clone->lifetime);return 0;
 }
+
+int ssx3_grid_dynamic_object_release(struct ssx3_grid_dynamic_object_pool *p,struct ssx3_grid_object **object,struct ssx3_scene_spatial_owner *scene)
+{int pending=0;return ssx3_grid_dynamic_object_release_continue(p,object,scene,&pending);}
 
 struct ssx3_grid_object *ssx3_grid_dynamic_object_find(struct ssx3_grid_dynamic_object_pool *p,uint32_t key)
 {

@@ -27,6 +27,8 @@ struct ssx3_grid_metadata_parent;
 struct ssx3_grid_collision_cache;
 struct ssx3_player_track_identifiers;struct ssx3_ai_paths;struct ssx3_native_game_process_context;
 struct ssx3_game_services_owner;struct ssx3_player_manager;
+struct ssx3_grid_retirement_outcome {unsigned completed;int operation_error,cleanup_error;};
+struct ssx3_grid_world_retirement;
 /* The 1A56C0 stream owner outlives world unload/reload. All pacing calls
  * run on the serialized world actor; process and its loop outlive the loan. */
 struct ssx3_grid_stream_pacing {
@@ -54,6 +56,7 @@ struct ssx3_grid_world {
  struct ssx3_world_resource_uses *groups;
  size_t group_count,category_count;
  size_t close_group,close_category;
+ struct ssx3_grid_world_retirement *close_retirements;
  struct ssx3_grid_patch_retirement retirement;
  struct ssx3_grid_capacity *capacity;
  struct ssx3_grid_backend_context *backend_context;
@@ -82,7 +85,7 @@ struct ssx3_grid_world {
  uint32_t record_selector,records_remaining;
  uint8_t record_kind,header[8],header_used,record_existing,record_heap,record_admitted;
  uint16_t texture_base;
- int stream_error,close_error;
+ int stream_error,close_error,group_retirement_error,consumed_retirement_error,operation_error;
  struct ssx3_scene_setting_actor *settings;
  void *retiring_setting;
  uint8_t retiring_setting_layer,retiring_setting_active;
@@ -100,7 +103,7 @@ struct ssx3_grid_world {
  struct ssx3_grid_property_caches *property_caches;
  struct ssx3_grid_record12 *retiring_record12;
  struct ssx3_world_resource_uses *cleanup_uses;
- unsigned closing,cache_reset;
+ unsigned closing,cache_reset,close_dependents_ready;
 };
 struct ssx3_grid_occlusion_volume;
 struct ssx3_grid_world_load {
@@ -168,6 +171,7 @@ int ssx3_grid_world_open_group(struct ssx3_grid_world *,size_t,size_t);
 int ssx3_grid_world_category_ready(struct ssx3_grid_world *,unsigned category);
 int ssx3_grid_world_close_category(struct ssx3_grid_world *,unsigned category);
 int ssx3_grid_world_bind_settings(struct ssx3_grid_world *,struct ssx3_scene_setting_actor *);
+int ssx3_grid_world_retire_group_continue(struct ssx3_grid_world *,size_t,int *);
 int ssx3_grid_world_retire_group(struct ssx3_grid_world *,size_t);
 int ssx3_grid_world_set_stream_rate(struct ssx3_grid_world *,int32_t);
 /* CBD94/CBDC2: caller supplies the real GameModule readiness branch. */
@@ -183,6 +187,8 @@ int ssx3_grid_world_load(struct ssx3_grid_world *,struct ssx3_grid_world_load *,
 int ssx3_grid_world_load_close(struct ssx3_grid_world *,struct ssx3_grid_world_load *);
 /* Source actor joins all active operations before close. The world destructor
  * resets its real renderer cache before releasing category resources. */
+int ssx3_grid_world_close_continue(struct ssx3_grid_world *,struct ssx3_grid_retirement_outcome *);
+int ssx3_grid_world_unload_continue(struct ssx3_grid_world *,struct ssx3_native_strm **,unsigned char **,struct ssx3_grid_retirement_outcome *);
 int ssx3_grid_world_close(struct ssx3_grid_world *,int *retired_error);
 /* 1A5100 retains the embedded stream across an actual unload/reload. */
 int ssx3_grid_world_unload(struct ssx3_grid_world *,struct ssx3_native_strm **,

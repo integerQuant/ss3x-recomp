@@ -1,34 +1,38 @@
 # Current handoff
 
-Owner direction, 2026-12-03: stop checklist completion. Port implementation,
-workers and runtime checks remain stopped. This pass reforms the repository,
-workflow, Git history and knowledge base; it does not resume port coding.
-Canonical source is consolidated in the preservation checkpoint. Machine setup,
-prior history, evidence locations and the candidate inventory are in ignored
-`.local/context/`. Private proposals remain separate; this is not a release.
+One Main session owns native Replay, gameplay, dependencies, integration and runtime.
+No Second or Third main session is active. Bounded subagents follow [AGENTS](../AGENTS.md).
+Current authorization is handoff/checklist maintenance and publishing; implementation
+is stopped until the owner resumes it. No new game run is authorized by this note.
+Read [workflow](active-workflow.md), [checklist](../knowledge/Work%20checklist.md) and [gameplay status](../knowledge/Gameplay%20status.md).
 
-## Start here
+## Proven boundary
 
-Read [AGENTS](../AGENTS.md), [workflow](active-workflow.md), then the
-[production development plan](../knowledge/Development%20plan.md).
+Normal Single Event → Zoe → Snow Jam reaches timer40/course21% and Pause.
+Pause Return resumes riding. The earlier qualified binary refused confirmed
+Restart in State4. Geometry, the later NPC input refusal, complete event and
+frontend return remain open. Latest-build manual launches reached the main menu;
+no new restart/return qualification was recorded.
 
-The next implementation responsibility is the complete native Replay dependency
-used by event startup, rider frames and course changes. Build its missing native
-contracts before returning to the dependent HUD/event behavior. Do not resume old
-per-row or per-fixture campaigns.
+## Integrated source
 
-## Current facts
+State4 restart preserves Original State1 argument2; update/exit are no-ops.
+Mode setup, WScript/Avalanche reset, computer rebuild and Source service borrows
+retain actual ownership through failures, cancellation and reuse. Mission loading
+uses Original synchronous polling, real file progress and frequency-based delay.
+The connected batch passed source review and one immutable-source optimized Debug
+production-title build, audits off, with no reported warnings/errors.
+Checked implementation milestones do not close runtime Restart or full Replay.
 
-- Production startup now initializes rider speed limits; real movement and an
-  active trick are observed, with full visible/banked trick acceptance unfinished.
-- Class 0 Replay support is integrated but restore recovery is unverified.
-- Event startup reaches a real collision trigger, then its metric reset conflicts
-  with the active PlayerManager frame.
-- Moving-rider course changes wait in Replay reset with a retained statistics frame.
-- The renderer was progressing during that wait; it was not a proven GPU deadlock.
-- Private reentrancy/restore-diagnostic candidates are unreviewed and unintegrated.
-- Peak Challenge results and equipment candidates also remain private/incomplete.
+## Next complete responsibility
 
-The exact restart points and production checkpoints are in the development plan.
-The [evidence index](../knowledge/Evidence.md) retains the useful receipts and
-previous handoffs. Historical passes remain scoped evidence, not completion claims.
+E4d4e/j/k: active CourseInput restoration under every Root parent. Implement exact
+Pause/State13/14/15 scope, frame provenance and stage-zero abort ownership. Prove
+Module admission before destructive restore, then bind real state lifetimes;
+equal selectors do not establish State2, State10 or special-state backing.
+Preserve Original serialized writes and avoid replaying entry/exit side effects.
+Keep the active-mode guard until those full contracts and cancellation/reuse exist.
+E4d3's alternate-Pause producer remains unknown and distinct from saved Playback.
+Full Replay, row47 and enclosing title scopes remain open. Evidence index is local.
+Preserve inputs, installed title and actual saves. Commit substantial milestones;
+remote pushes are authorized. Inspect branch/PR state; merge only when requested.

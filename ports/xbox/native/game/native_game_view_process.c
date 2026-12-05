@@ -19,6 +19,14 @@ void ssx3_game_view_process_construct(struct ssx3_game_view_process *p)
  static const uint32_t mode42_velocity[8]={0x3e8aefe0,0x3f666666,0x3e96a254,0x3f59f4e4,0x3f59999a,0x3f7851ec,0x3dcccccd,0x3f19999a};
  static const uint32_t mode42_extra[15]={0x41812045,0x40d4f4d7,0x3f6d2a46,0x3f57b296,0x440bef9e,0x43960000,0x4276c079,0x3f7ced91,0x437a0000,0x3f75c28f,0x42140000,0x43160000,0x44bb8000,0x3f4ccccd,0x3f800000};
  memcpy(&p->mode42.velocity,mode42_velocity,sizeof mode42_velocity);
+ memcpy(&p->replay_camera.velocity,mode42_velocity,sizeof mode42_velocity);
+ memcpy(&p->authored_line.velocity,mode42_velocity,sizeof mode42_velocity);
+ {static const uint32_t line_bits[11]={0x41812045,0x40d4f4d7,0x440bef9e,0x43960000,0x4276c079,0x3f6d2a46,0x3f57b296,0x44bb8000,0xc2c80000,0x44160000,0x3f800000};
+  memcpy(&p->authored_line.pose_first,line_bits,sizeof line_bits);}
+
+ {static const uint32_t replay_bits[7]={0x42c80000,0x442f0000,0x435c0000,0x3d4ccccd,0x3d4ccccd,0x4254f75f,0x4356662c};
+  memcpy(&p->replay_camera.minimum_distance,replay_bits,sizeof replay_bits);}
+
  memcpy(&p->mode42.pose_first,mode42_extra,sizeof mode42_extra);
  memcpy(&p->finish44.velocity,mode42_velocity,sizeof mode42_velocity);
  {static const uint32_t finish44_bits[5]={0xc0400000,0xc1d80000,0x42fc0000,0xbf7f699a,0x3f7e1142};

@@ -1,5 +1,6 @@
 #ifndef SSX3_NATIVE_PLAYER_RESOURCES_H
 #define SSX3_NATIVE_PLAYER_RESOURCES_H
+#include "native_sound_cancel_outcome.h"
 struct ssx3_player;
 struct ssx3_render_world;
 struct ssx3_scene_spatial_owner;
@@ -17,4 +18,5 @@ int ssx3_player_resources_construct_after_script(struct ssx3_player *,struct ssx
  * retirement and script removal. This is20B10's subsequent resource order.
  * resources_started==0 is the consumed receipt, including a late error. */
 int ssx3_player_resources_close(struct ssx3_player *,struct ssx3_player_focus_list *);
+int ssx3_player_resources_close_continue(struct ssx3_player *,struct ssx3_player_focus_list *,struct ssx3_sound_cancel_outcome *);
 #endif

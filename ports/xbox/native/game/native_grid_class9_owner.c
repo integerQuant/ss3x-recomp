@@ -1,4 +1,5 @@
 #include "native_grid_class9_owner.h"
+#include "native_grid_replay_object.h"
 #include "native_grid_actor_process.h"
 #include "native_grid_script_actor_ops.h"
 #include "native_player_impact.h"
@@ -78,7 +79,7 @@ static int init_geometry(struct ssx3_grid_class9_actor *a,const struct ssx3_grid
  return publish(a);
 }
 int ssx3_grid_class9_restore_stream(struct ssx3_grid_class9_actor **out,struct ssx3_grid_world *world,
- struct ssx3_grid_actor_process *actors,unsigned bucket,struct ssx3_render_world *render,struct ssx3_wscript_process *script,
+ struct ssx3_grid_actor_process *actors,struct ssx3_grid_dynamic_object_pool *pool,unsigned bucket,struct ssx3_render_world *render,struct ssx3_wscript_process *script,
  const void *data,size_t size,size_t *consumed)
 {
  if(!out||*out||!world||!world->world||!render||world->world!=render||world->closing||!actors||!actors->changes||!render->renderer||!script||!data||!consumed)return EINVAL;
@@ -88,18 +89,15 @@ int ssx3_grid_class9_restore_stream(struct ssx3_grid_class9_actor **out,struct s
  if(size<52)return EINVAL;const unsigned char *b=data;
  uint32_t type=read32(b),id=read32(b+4),selector=read32(b+8),flags=read32(b+12);
  if((type&0xffffu)!=9)return EINVAL;
- unsigned category=(unsigned char)selector;size_t index=selector>>8;
- struct ssx3_world_resource_collection *c=category==255?world->shared:(category<world->category_count?world->categories[category]:NULL);
- if(!c||!c->slots[3]||index>=c->count[3]||!c->slots[3][index].object)return ENODEV;
- struct ssx3_grid_object *object=c->slots[3][index].object;
- if(object->retired||object->actor)return EBUSY;
+ struct ssx3_grid_object *object=ssx3_grid_replay_object(world,pool,selector);
+ if(!object)return ENODEV;if(object->retired||(object->actor&&object->actor->object==object))return EBUSY;
  struct ssx3_grid_object_quad q;int e=ssx3_grid_object_read_quad(object,0,&q);if(e)return e;
  struct ssx3_grid_class9_actor *a=calloc(1,sizeof *a);if(!a)return ENOMEM;
  a->lifetime.references=1;a->lifetime.owner=a;a->lifetime.destroy=destroy;
  e=ssx3_wscript_actor_acquire(script);if(e){free(a);return e;}a->script=script;
  if(!ssx3_grid_object_query_retain(object)){ssx3_wscript_actor_release(script);free(a);return EBUSY;}
- a->object=object;a->world=world;a->render=render;a->object_selector=selector;a->object_flags=flags;*out=a;
- e=ssx3_grid_actor_process_restore(actors,&a->actor,bucket,9,id);if(e)goto fail;
+ a->object=object;a->world=world;a->pool=pool;a->render=render;a->object_selector=selector;a->object_flags=flags;*out=a;
+ e=ssx3_grid_actor_process_restore(actors,&a->actor,bucket,9,id);if(e){*out=NULL;ssx3_scene_spatial_lifetime_release(&a->lifetime);return e;}
  a->actor.kind=SSX3_GRID_ACTOR_CLASS9;a->actor.class9=a;a->actor.object=object;a->actor.lifetime=&a->lifetime;
  a->actor.bound=1;a->actor.source_flags=(unsigned short)(type>>16);object->actor=&a->actor;
  uint32_t old=object->draw.lighting_subject.flags;
@@ -134,7 +132,7 @@ int ssx3_grid_class9_open_impact(struct ssx3_grid_class9_actor **out,
  a->lifetime.references=1;a->lifetime.owner=a;a->lifetime.destroy=destroy;
  e=ssx3_wscript_actor_acquire(s->script);if(e){free(a);return e;}a->script=s->script;
  if(!ssx3_grid_object_query_retain(object)){ssx3_wscript_actor_release(a->script);free(a);return EBUSY;}
- a->object=object;a->world=s->world;a->render=s->render;a->object_selector=selector;*out=a;
+ a->object=object;a->world=s->world;a->pool=s->object_pool;a->render=s->render;a->object_selector=selector;*out=a;
  e=ssx3_grid_actor_process_construct(s->actors,&a->actor,1,9);if(e)goto fail;
  a->actor.kind=SSX3_GRID_ACTOR_CLASS9;a->actor.class9=a;a->actor.object=object;a->actor.lifetime=&a->lifetime;
  a->actor.bound=1;object->actor=&a->actor;
@@ -173,7 +171,7 @@ static int spawn_neighbor(struct ssx3_grid_class9_actor *source,struct ssx3_grid
  a->lifetime.references=1;a->lifetime.owner=a;a->lifetime.destroy=destroy;
  e=ssx3_wscript_actor_acquire(source->script);if(e){free(a);return e;}a->script=source->script;
  if(!ssx3_grid_object_query_retain(object)){ssx3_wscript_actor_release(a->script);free(a);return EBUSY;}
- a->object=object;a->world=source->world;a->render=source->render;a->object_selector=selector;
+ a->object=object;a->world=source->world;a->pool=source->pool;a->render=source->render;a->object_selector=selector;
  e=ssx3_grid_actor_process_construct(source->actor.process,&a->actor,1,9);if(e){ssx3_scene_spatial_lifetime_release(&a->lifetime);return e;}
  a->actor.kind=SSX3_GRID_ACTOR_CLASS9;a->actor.class9=a;a->actor.object=object;a->actor.lifetime=&a->lifetime;a->actor.bound=1;object->actor=&a->actor;
  if(!(object->draw.lighting_subject.flags&0x100u)){e=ssx3_grid_actor_change_enqueue(a->actor.process->changes,object);if(e)goto fail;}
@@ -272,10 +270,7 @@ int ssx3_grid_class9_write_stream(const struct ssx3_grid_class9_actor *a,void *d
 {
  if(!a||!a->actor.bound||!data||!written)return EINVAL;*written=0;if(a->retiring)return EBUSY;if(size<52)return EINVAL;
  if(!a->world||!a->world->world||a->world->closing)return ENODATA;
- unsigned category=(unsigned char)a->object_selector;size_t index=a->object_selector>>8;
- struct ssx3_world_resource_collection *c=category==255?a->world->shared:
-  category<a->world->category_count?a->world->categories[category]:NULL;
- if(!c||!c->slots[3]||index>=c->count[3]||c->slots[3][index].object!=a->object)return ENODATA;
+ if(ssx3_grid_replay_object(a->world,a->pool,a->object_selector)!=a->object)return ENODATA;
  unsigned char *b=data;write32(b,9u|((uint32_t)a->actor.source_flags<<16));write32(b+4,a->actor.source_id);
  write32(b+8,a->object_selector);write32(b+12,a->object->draw.lighting_subject.flags);
  for(unsigned i=0;i<4;i++)write32(b+16+i*4,a->source_words[i]);
@@ -286,5 +281,6 @@ int ssx3_grid_class9_close(struct ssx3_grid_class9_actor **slot)
 {
  if(!slot||!*slot)return EINVAL;struct ssx3_grid_class9_actor *a=*slot;int admission=ssx3_grid_actor_retire_admit(&a->actor);if(admission)return admission;a->retiring=1;
  if(a->strip&&!ssx3_renderer_defer_mesh_strip(&a->strip))return EBUSY;
- ssx3_grid_actor_process_detach(&a->actor);ssx3_grid_actor_destroy_binding(&a->actor);*slot=NULL;ssx3_scene_spatial_lifetime_release(&a->lifetime);return 0;
+ ssx3_grid_actor_process_detach(&a->actor);ssx3_grid_actor_destroy_binding(&a->actor);
+ struct ssx3_grid_object *object=a->object;a->object=NULL;ssx3_grid_object_query_release(object);*slot=NULL;ssx3_scene_spatial_lifetime_release(&a->lifetime);return 0;
 }

@@ -171,6 +171,7 @@ static int rank_roster(struct ssx3_player_manager *m,const struct ssx3_player_re
 int ssx3_player_manager_update_proximity(struct ssx3_player_manager *m,const struct ssx3_player_reset_services *s)
 {
  if(!m||!s||s->players!=m||!s->module||!s->module->process||m->gameplay!=s->module||!m->constructed)return EINVAL;
+ if(ssx3_player_manager_cancellation_busy(m))return EBUSY;
  if(m->proximity_failure)return m->proximity_failure;
  int32_t tick;memcpy(&tick,&m->tick,4);if(tick%6)return 0;
  /*141E0 precedes every pair update. Do not skip its ranking/Sound effects. */
@@ -190,12 +191,18 @@ int ssx3_player_manager_update_proximity(struct ssx3_player_manager *m,const str
  int e=update_relationships(m,s);if(e)m->proximity_failure=e;return e;
 }
 
+int ssx3_player_manager_proximity_abort_continue(struct ssx3_player_manager *m,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!m)return EINVAL;
+ struct ssx3_runtime_cancel *c=&m->cancellations.proximity;ssx3_runtime_cancel_begin(c,m->proximity_failure);
+ if(m->proximity_queue_evict){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_sound_player_queue_abort_eviction_continue(m->proximity_queue_evict,&child);
+  ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);m->proximity_queue_evict=NULL;}
+ if(m->proximity_rank_launch){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_sound_player_rank_cue_abort_continue(m->proximity_rank_launch,&child);
+  ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);m->proximity_rank_launch=NULL;}
+ m->proximity_failure=0;return ssx3_runtime_cancel_complete(c,out);
+}
 int ssx3_player_manager_proximity_abort(struct ssx3_player_manager *m,int *completed)
 {
- if(!m||!completed)return EINVAL;*completed=0;int first=m->proximity_failure;
- if(m->proximity_queue_evict){int done=0;int e=ssx3_sound_player_queue_abort_eviction(m->proximity_queue_evict,&done);
-  if(!done)return e?e:EBUSY;m->proximity_queue_evict=NULL;if(e&&!first)first=e;}
- if(m->proximity_rank_launch){int done=0;int e=ssx3_sound_player_rank_cue_abort(m->proximity_rank_launch,&done);
-  if(!done)return e?e:EBUSY;m->proximity_rank_launch=NULL;if(e&&!first)first=e;}
- m->proximity_failure=0;*completed=1;return first;
+ if(!completed)return EINVAL;*completed=0;struct ssx3_sound_cancel_outcome out={0};
+ int e=ssx3_player_manager_proximity_abort_continue(m,&out);*completed=(int)out.completed;return out.operation_error?out.operation_error:e;
 }

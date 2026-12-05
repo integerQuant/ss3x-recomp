@@ -1,5 +1,6 @@
 #ifndef SSX3_NATIVE_FRONTEND_SEQUENCE_H
 #define SSX3_NATIVE_FRONTEND_SEQUENCE_H
+#include "native_sound_cancel_outcome.h"
 #include "native_audio_event.h"
 #include <stddef.h>
 #include <stdint.h>
@@ -39,6 +40,7 @@ struct ssx3_sound_sequence {
  unsigned primary_remove_done,loop_remove_done;
  unsigned loop_effect_phase,music_loop_loans,pause_operation_stage;
  uint8_t pause_operation_direction;int pause_operation_error;
+ unsigned pause_cleanup_stage,closing;struct ssx3_sound_cancel_outcome pause_cancel,close_cancel;
  int start_error,loop_effect_error;
 };
 /* Source construction is deliberately separate from 105260 publication.
@@ -65,11 +67,14 @@ int ssx3_frontend_sequence_select_attempt(struct ssx3_sound_sequence *,int32_t,
 int ssx3_frontend_sequence_select(struct ssx3_sound_sequence *,int32_t,
  uint8_t force,int32_t *game_result,int *native_error);
 /*103AF0: real stream fade, followed by its own sequence flag store. */
+int ssx3_frontend_sequence_fade_continue(struct ssx3_sound_sequence *,float,struct ssx3_sound_cancel_outcome *);
 int ssx3_frontend_sequence_fade(struct ssx3_sound_sequence *,float seconds,int *native_error);
 /*1037F0/103830: primary factor then the real loop-player pause traversal. */
 int ssx3_frontend_sequence_pause(struct ssx3_sound_sequence *,uint8_t pause,int *native_error);
+int ssx3_frontend_sequence_pause_abort_continue(struct ssx3_sound_sequence *,struct ssx3_sound_cancel_outcome *);
 int ssx3_frontend_sequence_pause_abort(struct ssx3_sound_sequence *,int *completed,int *native_error);
 /* 102CD0 resource retirement. 105150's earlier timer and effect operations
  * must already have run; native failures retain the real remaining owners. */
+int ssx3_frontend_sequence_close_continue(struct ssx3_sound_sequence **,struct ssx3_sound_cancel_outcome *);
 int ssx3_frontend_sequence_close(struct ssx3_sound_sequence **,int *native_error);
 #endif

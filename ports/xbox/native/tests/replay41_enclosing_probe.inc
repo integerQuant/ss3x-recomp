@@ -16,7 +16,7 @@ struct replay41_restore_probe {
  uint32_t available_before,recorded_before,release_revision;
  struct ssx3_native_game_process_context *process;
  uint64_t actor48_digest,class0_digest;uint32_t class4_count,class8_count,class0_count,short4,short8,short0,short_bytes,class0_id,class0_handle;int32_t class0_timer,class0_mode;
- unsigned operation;int error,done;uint32_t tick,actors;uint64_t identity;struct ssx3_player_channel channels[SSX3_PLAYER_CHANNEL_COUNT];
+ unsigned operation,random_restored;unsigned char restored_random[24];int error,done,cleanup_error;uint32_t tick,actors;uint64_t identity;struct ssx3_player_channel channels[SSX3_PLAYER_CHANNEL_COUNT];
 };
 static uint64_t replay41_actor_identity(const struct ssx3_grid_actor_process *p)
 {
@@ -92,7 +92,7 @@ static void replay41_enclosing_on_source(void *payload)
    if(a->source_class==8&&!o->short8){uint32_t offset=replay41_actor48_record(&o->frame,a);if(offset)o->short8=offset+63;}
   }
   return;}
- if(o->operation==4){ssx3_player_channels_toggle_stance(g->players->humans[0]->channels);o->error=memcmp(o->channels,g->players->humans[0]->channels,sizeof o->channels)?0:EIO;return;}
+ if(o->operation==4){fprintf(stderr,"REPLAY41_COMPONENT_ONLY channel_stance_mutation snapshot_restoration_no_production_progression\n");ssx3_player_channels_toggle_stance(g->players->humans[0]->channels);o->error=memcmp(o->channels,g->players->humans[0]->channels,sizeof o->channels)?0:EIO;return;}
  if(o->operation==3){struct ssx3_replay_frame short_frame;ssx3_replay_frame_initialize(&short_frame);
   int e=ssx3_replay_frame_bind_native(&short_frame,&o->frame,o->frame.payload,31);if(e){o->error=e;return;}
   struct ssx3_replay_restore rejected={0};int done=0;
@@ -132,7 +132,7 @@ static void replay41_enclosing_on_source(void *payload)
  if(o->operation==9){o->error=ssx3_replay_frame_close(&o->saved_view);return;}
  if(o->operation==10){o->error=o->saved.stage?ssx3_native_replay_restore_saved_abort(&o->saved,&o->done):0;if(!o->saved.stage)o->done=1;return;}
  if(o->operation==1){o->error=ssx3_replay_restore_continue(&o->restore,g,&o->frame,p->frontend->renderer,p->frontend->audio->owner,&o->done);
-  if(!o->error&&o->done){struct ssx3_replay_frame process={0};int check=ssx3_replay_frame_allocate(&process,32);if(!check)check=ssx3_game_services_replay_process_write(p->frontend->services,&process);if(!check&&(memcmp(process.payload,o->frame.payload,24)||memcmp(process.payload+28,o->frame.payload+28,4)))check=EIO;int close=ssx3_replay_frame_close(&process);if(check||close){o->error=check?check:close;return;}uint32_t actors=0;for(unsigned i=0;i<23;i++)actors+=g->actor_registry->actors.class_count[i];
+  if(!o->error&&o->done){struct ssx3_replay_frame process={0};int check=ssx3_replay_frame_allocate(&process,32);if(!check)check=ssx3_game_services_replay_process_write(p->frontend->services,&process);if(!check){if(process.bytes!=32||memcmp(process.payload+28,o->frame.payload+28,4)||(o->random_restored&&memcmp(process.payload,o->restored_random,sizeof o->restored_random)))check=EIO;else if(!o->random_restored){memcpy(o->restored_random,process.payload,sizeof o->restored_random);o->random_restored=1;}}int close=ssx3_replay_frame_close(&process);if(check||close){o->error=check?check:close;return;}uint32_t actors=0;for(unsigned i=0;i<23;i++)actors+=g->actor_registry->actors.class_count[i];
    uint32_t count4,count8;uint64_t digest=replay41_actor48_digest(&g->actor_registry->actors,&count4,&count8);
    uint32_t count0;uint64_t digest0=replay41_class0_digest(&g->actor_registry->actors,&count0);
    if(count0!=o->class0_count||digest0!=o->class0_digest||g->players->tick!=o->tick||actors!=o->actors||o->identity!=replay41_actor_identity(&g->actor_registry->actors)||count4!=o->class4_count||count8!=o->class8_count||digest!=o->actor48_digest||memcmp(o->channels,g->players->humans[0]->channels,sizeof o->channels))o->error=EIO;}
@@ -143,17 +143,18 @@ static void replay41_enclosing_on_source(void *payload)
 static int replay41_enclosing_call(struct replay41_restore_probe *o)
 {
  struct ssx3_native_gameplay_state *g=o->process->gameplay;if(!g||!g->module_parent||!g->module_parent->source_actor)return ENODATA;
- int e=0;if(!ssx3_native_actor_call(g->module_parent->source_actor,replay41_enclosing_on_source,o,&e))return e?e:EIO;
+ struct ssx3_replay_restore_scope *scope=o->saved.stage?o->saved.scope_loan:o->restore.stage?o->restore.scope_loan:NULL;
+ int e=0,called=scope?ssx3_replay_restore_scope_call(scope,replay41_enclosing_on_source,o,&e):ssx3_native_actor_call(g->module_parent->source_actor,replay41_enclosing_on_source,o,&e);if(!called)return e?e:EIO;
  return o->error;
 }
 static int replay41_enclosing_cleanup(struct player_speech_fixture *f)
 {
  struct replay41_restore_probe *o=f->replay41_restore;if(!o)return 0;
  if(o->saved_view.payload){int e=ssx3_replay_frame_close(&o->saved_view);if(e)return e;}
- if(o->saved.stage){o->operation=10;int e=replay41_enclosing_call(o);if(o->saved.stage)return e?e:EBUSY;}
- if(o->restore.stage){o->operation=2;int e=replay41_enclosing_call(o);if(o->restore.stage)return e?e:EBUSY;}
+ if(o->saved.stage){o->operation=10;int e=replay41_enclosing_call(o);if(o->saved.stage)return e?e:EBUSY;if(e&&!o->cleanup_error)o->cleanup_error=e;}
+ if(o->restore.stage){o->operation=2;int e=replay41_enclosing_call(o);if(o->restore.stage)return e?e:EBUSY;if(e&&!o->cleanup_error)o->cleanup_error=e;}
  int partial=ssx3_replay_frame_close(&o->partial);if(partial)return partial;
- int e=ssx3_replay_frame_close(&o->frame);if(e)return e;free(o);f->replay41_restore=NULL;return 0;
+ int e=ssx3_replay_frame_close(&o->frame);if(e)return e;int first=o->cleanup_error;free(o);f->replay41_restore=NULL;return first;
 }
 static int replay41_enclosing_probe(struct player_speech_fixture *f,struct ssx3_native_game_process_context *p)
 {
@@ -170,14 +171,14 @@ static int replay41_enclosing_probe(struct player_speech_fixture *f,struct ssx3_
    o->short_bytes=target?o->short8:o->short4;o->operation=5;double deadline=active_draw_time()+30.0;
    do{e=replay41_enclosing_call(o);if(o->restore.error)break;if(e&&e!=EBUSY&&e!=EAGAIN){fprintf(stderr,"REPLAY41_ACTOR_RESTORE_FAILURE class=%u error=%d rootstage=%u latched=%d bytes=%u\n",target?8u:4u,e,o->restore.stage,o->restore.error,o->short_bytes);return e;}
     if(o->done)return EIO;e=active_draw_pump(f);if(e){fprintf(stderr,"REPLAY41_ACTOR_PUMP_FAILURE class=%u error=%d rootstage=%u latched=%d actorstage=%u source_error=%d fixture_error=%d\n",target?8u:4u,e,o->restore.stage,o->restore.error,o->restore.actors.stage,atomic_load(&p->callbacks->error),atomic_load(&f->sound->process->callbacks->error));return e;}if(active_draw_time()>deadline)return ETIMEDOUT;}while(1);
-   if(e!=ENODATA||o->restore.stage!=15||o->done||(target?o->restore.actors.partial_class8!=NULL:o->restore.actors.partial_class4==NULL)){
+   if(e!=ENODATA||o->restore.stage!=15||o->done||o->restore.error!=ENODATA||o->restore.actors.error!=ENODATA||!p->gameplay->replay_restore_active||o->restore.actors.stage!=1||o->restore.actors.frame!=&o->partial||o->restore.actors.plan||o->restore.actors.producers||o->restore.actors.producer_count||o->restore.actors.count||o->restore.actors.restored||o->restore.actors.produced||o->restore.actors.record_active||o->restore.actors.partial_class4||o->restore.actors.partial_class8||!ssx3_grid_actor_process_owned_retired(&p->gameplay->actor_registry->actors)){
     fprintf(stderr,"REPLAY41_ACTOR_SHORT_FAIL class=%u error=%d rootstage=%u actorstage=%u partial4=%d partial8=%d done=%d\n",target?8u:4u,e,o->restore.stage,o->restore.actors.stage,o->restore.actors.partial_class4!=NULL,o->restore.actors.partial_class8!=NULL,o->done);return EIO;}
    unsigned char *cursor=o->partial.read_cursor;e=replay41_enclosing_call(o);if(e!=ENODATA||cursor!=o->partial.read_cursor)return EIO;
-   o->operation=6;e=replay41_enclosing_call(o);if(e||!o->done)return e?e:EIO;
+   o->operation=6;{double abort_deadline=active_draw_time()+30.0;do{e=replay41_enclosing_call(o);if(e&&e!=EBUSY&&e!=EAGAIN)return e;if(!o->done){e=active_draw_pump(f);if(e)return e;if(active_draw_time()>abort_deadline)return ETIMEDOUT;}}while(!o->done);}
    o->operation=1;deadline=active_draw_time()+30.0;
    do{e=replay41_enclosing_call(o);if(o->restore.error)return o->restore.error;if(e&&e!=EBUSY&&e!=EAGAIN)return e;
     if(!o->done){e=active_draw_pump(f);if(e)return e;if(active_draw_time()>deadline)return ETIMEDOUT;}}while(!o->done);
-   fprintf(stderr,"REPLAY41_ACTOR_SHORT_PASS class=%u abort recovery authored_objects\n",target?8u:4u);
+   fprintf(stderr,"REPLAY41_ACTOR_SHORT_PASS class=%u scanner_rejected_before_actor_mutation abort recovery authored_objects\n",target?8u:4u);
   }
   o->short_bytes=0;
  }
@@ -189,15 +190,14 @@ static int replay41_enclosing_probe(struct player_speech_fixture *f,struct ssx3_
    e=active_draw_pump(f);if(e)return e;if(active_draw_time()>deadline)return ETIMEDOUT;
   }while(1);
   struct ssx3_grid_class0_actor *partial=o->restore.actors.partial_class17;
-  if(e!=ENODATA||o->restore.stage!=15||o->done||!partial||partial->actor.source_class!=0||partial->actor.source_id!=o->class0_id||
-     !partial->object||partial->object->draw.lighting_subject.handle!=o->class0_handle||partial->timer!=o->class0_timer){
+  if(e!=ENODATA||o->restore.stage!=15||o->done||partial||o->restore.error!=ENODATA||o->restore.actors.error!=ENODATA||!p->gameplay->replay_restore_active||o->restore.actors.stage!=1||o->restore.actors.frame!=&o->partial||o->restore.actors.plan||o->restore.actors.producers||o->restore.actors.producer_count||o->restore.actors.count||o->restore.actors.restored||o->restore.actors.produced||o->restore.actors.record_active||!ssx3_grid_actor_process_owned_retired(&p->gameplay->actor_registry->actors)){
    fprintf(stderr,"REPLAY41_CLASS0_SHORT_FAIL error=%d root=%u partial=%d done=%d id=%u timer=%d\n",e,o->restore.stage,partial!=NULL,o->done,partial?partial->actor.source_id:0,partial?partial->timer:0);return EIO;}
   unsigned char *cursor=o->partial.read_cursor;e=replay41_enclosing_call(o);if(e!=ENODATA||cursor!=o->partial.read_cursor)return EIO;
-  o->operation=6;e=replay41_enclosing_call(o);if(e||!o->done)return e?e:EIO;
+  o->operation=6;{double abort_deadline=active_draw_time()+30.0;do{e=replay41_enclosing_call(o);if(e&&e!=EBUSY&&e!=EAGAIN)return e;if(!o->done){e=active_draw_pump(f);if(e)return e;if(active_draw_time()>abort_deadline)return ETIMEDOUT;}}while(!o->done);}
   o->operation=1;deadline=active_draw_time()+30.0;
   do{e=replay41_enclosing_call(o);if(o->restore.error)return o->restore.error;if(e&&e!=EBUSY&&e!=EAGAIN)return e;
    if(!o->done){e=active_draw_pump(f);if(e)return e;if(active_draw_time()>deadline)return ETIMEDOUT;}}while(!o->done);
-  fprintf(stderr,"REPLAY41_CLASS0_SHORT_PASS count=%u id=%u handle=%x timer=%d mode=%d cached_ENODATA abort recovery\n",o->class0_count,o->class0_id,o->class0_handle,o->class0_timer,o->class0_mode);
+  fprintf(stderr,"REPLAY41_CLASS0_SHORT_PASS count=%u id=%u handle=%x timer=%d mode=%d scanner_rejected_before_actor_mutation cached_ENODATA abort recovery\n",o->class0_count,o->class0_id,o->class0_handle,o->class0_timer,o->class0_mode);
   o->short_bytes=0;
  }
  o->operation=3;e=replay41_enclosing_call(o);if(e)return e;
@@ -210,7 +210,7 @@ static int replay41_enclosing_probe(struct player_speech_fixture *f,struct ssx3_
  }while(1);
  if(e!=ENODATA||o->done||!o->restore.stage||!p->gameplay->replay_restore_active||memcmp(o->channels,p->gameplay->players->humans[0]->channels,sizeof o->channels)||o->identity!=replay41_actor_identity(&p->gameplay->actor_registry->actors))return EIO;
  unsigned char *cursor=o->partial.read_cursor;e=replay41_enclosing_call(o);if(e!=ENODATA||cursor!=o->partial.read_cursor)return EIO;
- o->operation=6;e=replay41_enclosing_call(o);if(e||!o->done)return e?e:EIO;
+ o->operation=6;{double abort_deadline=active_draw_time()+30.0;do{e=replay41_enclosing_call(o);if(e&&e!=EBUSY&&e!=EAGAIN)return e;if(!o->done){e=active_draw_pump(f);if(e)return e;if(active_draw_time()>abort_deadline)return ETIMEDOUT;}}while(!o->done);}
  fprintf(stderr,"REPLAY41_ENCLOSING_PARTIAL_PASS committed_prefix_and_actors cached_error abort scheduler_refusal full_recovery_follows\n");
  for(unsigned reuse=0;reuse<2;reuse++){
   o->operation=4;e=replay41_enclosing_call(o);if(e)return e;
@@ -220,7 +220,7 @@ static int replay41_enclosing_probe(struct player_speech_fixture *f,struct ssx3_
    if(e&&e!=EBUSY&&e!=EAGAIN)return e;
    if(!o->done){e=active_draw_pump(f);if(e)return e;if(active_draw_time()>deadline)return ETIMEDOUT;}
   }while(!o->done);
-  fprintf(stderr,"REPLAY41_ENCLOSING_RESTORE_PASS reuse=%u actual_actors=%u saved_tick=%u bytes=%u\n",reuse+1,o->actors,o->tick,o->frame.bytes);
+  fprintf(stderr,"REPLAY41_ENCLOSING_RESTORE_PASS reuse=%u actual_actors=%u saved_tick=%u bytes=%u repeated_restore_final_rng\n",reuse+1,o->actors,o->tick,o->frame.bytes);
  }
  for(unsigned reuse=0;reuse<2;reuse++){
   o->operation=7;e=replay41_enclosing_call(o);if(e)return e;
@@ -232,7 +232,7 @@ static int replay41_enclosing_probe(struct player_speech_fixture *f,struct ssx3_
   }while(1);
   o->operation=9;e=replay41_enclosing_call(o);if(e)return e;
   o->operation=8;e=replay41_enclosing_call(o);if(e||!o->done)return e?e:EIO;
-  fprintf(stderr,"REPLAY41_SAVED_FRAME_PASS reuse=%u actual_pool_capture idempotent_save real_stance restored external_view_release_pending no_duplicate_restore pool_reuse\n",reuse+1);
+  fprintf(stderr,"REPLAY41_SAVED_FRAME_PASS reuse=%u actual_pool_capture idempotent_save component_only_stance_restored external_view_release_pending no_duplicate_restore pool_reuse\n",reuse+1);
  }
  return replay41_enclosing_cleanup(f);
 }

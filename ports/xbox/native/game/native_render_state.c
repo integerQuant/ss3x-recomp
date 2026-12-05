@@ -180,7 +180,7 @@ static void apply_state(struct ssx3_renderer *renderer,const struct ssx3_render_
     if (renderer->native_error) return;
     if ((renderer->current.sort_mode & 31u) != (next->sort_mode & 31u)) {
         if (!ssx3_renderer_select_matrix(renderer, next->sort_mode & 31u)) {
-            renderer->native_error = 1;
+            ssx3_renderer_native_fail(renderer);
             return;
         }
     }
@@ -190,19 +190,19 @@ static void apply_state(struct ssx3_renderer *renderer,const struct ssx3_render_
                                  renderer->current.raster, next->raster);
     }
     if (!ssx3_renderer_apply_flags(renderer, renderer->current.flags, next->flags)) {
-        renderer->native_error = 1;return;
+        ssx3_renderer_native_fail(renderer);return;
     }
     if(captured){
         for(unsigned slot=0;slot<4;slot++){
             struct ssx3_game_texture *t=captured[slot];
             /* A selector not yet published at admission keeps its original
              * late-publication behavior; existing entries retain identity. */
-            if(!t){int id=next->texture_id[slot];if(id>2048)id=0;if(id==2048){renderer->native_error=1;return;}if(id>=0)t=renderer->textures.entry[id];}
-            if(t&&t->movie_image&&ssx3_native_movie_image_consume(t->movie_image)){renderer->native_error=1;return;}
-            if(!ssx3_graphics_bind_texture(renderer->graphics,slot,t?t->image:NULL)){renderer->native_error=1;return;}
+            if(!t){int id=next->texture_id[slot];if(id>2048)id=0;if(id==2048){ssx3_renderer_native_fail(renderer);return;}if(id>=0)t=renderer->textures.entry[id];}
+            if(t&&t->movie_image&&ssx3_native_movie_image_consume(t->movie_image)){ssx3_renderer_native_fail(renderer);return;}
+            if(!ssx3_graphics_bind_texture(renderer->graphics,slot,t?t->image:NULL)){ssx3_renderer_native_fail(renderer);return;}
         }
     }else if(!ssx3_native_apply_textures(renderer->graphics,&renderer->textures,&renderer->current,next)){
-        renderer->native_error=1;return;
+        ssx3_renderer_native_fail(renderer);return;
     }
     renderer->current = *next;
 }

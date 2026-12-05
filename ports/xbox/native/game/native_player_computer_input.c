@@ -376,30 +376,32 @@ static int ai_jump_actions(struct ssx3_player_computer *c,const struct ssx3_play
  }
  return 0;
 }
-/* 17C20: a miss returns without writing any record output.  Callers
- * must inspect found before reading those outputs. */
-static int ai_jump_region(struct ssx3_player_computer *c,const struct ssx3_player_reset_services *s,
- uint8_t *passed,uint8_t *bit0,uint8_t *bit1,uint8_t *bit2,uint8_t *bit3,int *found)
+struct ai_jump_region {
+ int found;
+ uint8_t passed,bit0,bit1,bit2,bit3;
+};
+static int ai_jump_region(struct ssx3_player_computer *c,struct ai_jump_region *out)
 {
- *found=0;
+ *out=(struct ai_jump_region){0};
  struct ssx3_player *p=&c->player;if(!p->track.other_path)return ENODATA;
  struct ssx3_player_track_region rows[12];
  float end=ssx3_native_pc24_add_store(ssx3_native_pc24_load_extended(p->track.other_distance),300.0f);
  size_t count=ssx3_player_track_enumerate_regions(p->track.other_path,p->track.other_distance_previous,end,rows);
  for(size_t i=0;i<count;i++)if(rows[i].kind==16){
-  *found=1;
   int32_t value=rows[i].value;int32_t shifted=value>>4;
   uint32_t bits=0x41de38e3u;float factor;memcpy(&factor,&bits,4);
   float spilled=ssx3_native_pc24_store_extended((double)shifted);
   c->value_e70=ssx3_native_pc24_store_extended(ssx3_native_pc24_mul_pair_extended(spilled,factor));
-  *bit0=(uint8_t)((uint32_t)value&1u);*bit1=(uint8_t)(((uint32_t)value>>1)&1u);
-  *bit2=(uint8_t)(((uint32_t)value>>2)&1u);*bit3=(uint8_t)(((uint32_t)value>>3)&1u);
+  struct ai_jump_region result={.found=1,
+   .bit0=(uint8_t)((uint32_t)value&1u),.bit1=(uint8_t)(((uint32_t)value>>1)&1u),
+   .bit2=(uint8_t)(((uint32_t)value>>2)&1u),.bit3=(uint8_t)(((uint32_t)value>>3)&1u)};
   int order=ssx3_native_original_compare_f32(rows[i].begin,p->track.other_distance);
-  *passed=order==SSX3_NUM_LESS||order==SSX3_NUM_EQUAL;
+  result.passed=order==SSX3_NUM_LESS||order==SSX3_NUM_EQUAL;
   int e=ssx3_player_track_point(p->track.other_path,rows[i].begin,c->vector_eb0,NULL);if(e)return e;
-  return ssx3_player_track_point(p->track.other_path,rows[i].end,c->vector_ec0,NULL);
+  e=ssx3_player_track_point(p->track.other_path,rows[i].end,c->vector_ec0,NULL);if(e)return e;
+  *out=result;return 0;
  }
- (void)s;return 0;
+ return 0;
 }
 /* 18260: boost while braking, using the same packed speed calculation as
  * 181B0. */
@@ -509,9 +511,9 @@ static int stage_cruise(struct ssx3_player_computer *c,struct ssx3_replay_input_
    ai_accelerate(c,process,packet);
   }
  }
- uint8_t b0,b1,b2,b3;
- e=ai_jump_region(c,&s,&passed,&b0,&b1,&b2,&b3,&found);if(e)return e;
- if(found){c->value_ed0=-1;ai_set_stage(c,0);return 0;}
+ struct ai_jump_region jump;
+ e=ai_jump_region(c,&jump);if(e)return e;
+ if(jump.found){c->value_ed0=-1;ai_set_stage(c,0);return 0;}
  uint8_t direction=0;e=ai_competitor(c,&s,&found,&direction);if(e)return e;
  if(found){
   if(direction)ai_set_stage(c,3);
@@ -526,17 +528,17 @@ static int stage_jump(struct ssx3_player_computer *c,struct ssx3_replay_input_re
 {
  struct ssx3_player_reset_services s;struct ssx3_player_process *process;
  int e=ai_stage_inputs(c,&s,&process);if(e)return e;
- int found;uint8_t passed,b0,b1,b2,b3;
- e=ai_jump_region(c,&s,&passed,&b0,&b1,&b2,&b3,&found);if(e)return e;
- if(!found){ai_set_stage(c,1);return stage_cruise(c,packet);}
- return ai_jump_stage_hit(c,&s,process,packet,passed,b0,b1,b2,b3);
+ struct ai_jump_region jump;
+ e=ai_jump_region(c,&jump);if(e)return e;
+ if(!jump.found){ai_set_stage(c,1);return stage_cruise(c,packet);}
+ return ai_jump_stage_hit(c,&s,process,packet,jump.passed,jump.bit0,jump.bit1,jump.bit2,jump.bit3);
 }
 static int ai_follow_transitions(struct ssx3_player_computer *c,const struct ssx3_player_reset_services *s,int chasing)
 {
- int found;uint8_t passed,b0,b1,b2,b3;
- int e=ai_jump_region(c,s,&passed,&b0,&b1,&b2,&b3,&found);if(e)return e;
- if(found){c->value_ed0=-1;ai_set_stage(c,0);return 0;}
- uint8_t direction=(uint8_t)chasing;
+ struct ai_jump_region jump;
+ int e=ai_jump_region(c,&jump);if(e)return e;
+ if(jump.found){c->value_ed0=-1;ai_set_stage(c,0);return 0;}
+ int found;uint8_t direction=(uint8_t)chasing;
  e=ai_competitor(c,s,&found,&direction);if(e)return e;
  if(!found){ai_set_stage(c,1);return 0;}
  if(!chasing&&direction){ai_set_stage(c,3);return 0;}
@@ -619,17 +621,16 @@ static int stage_chase(struct ssx3_player_computer *c,struct ssx3_replay_input_r
  ai_pack(&packet->first,UINT32_C(0x03f00000),20,steer);
  return ai_follow_transitions(c,&s,1);
 }
-/* 19AE0, only when the original 17C20 output bytes have actual producers. */
 static int mode_seven(struct ssx3_player_computer *c,const struct ssx3_player_reset_services *s,
  const struct ssx3_player_process *process,struct ssx3_replay_input_record *packet)
 {
  struct ssx3_player *p=&c->player;
  if(!s->render_world||!p->load_prefix.animation.animation||!p->load_prefix.animation.animation->lists)return ENODATA;
- uint8_t passed,b0,b1,b2,b3;
- int found;int e=ai_jump_region(c,s,&passed,&b0,&b1,&b2,&b3,&found);if(e)return e;
- if(!found)return ENOTSUP; /* 19B15 reads the unwritten bit2 output. */
- c->flags_e88_e8e[4]=b2;packet->first|=UINT32_C(0x1fe0000);
- if(passed){packet->first|=UINT32_C(0x6000);return ai_jump_actions(c,s,process,b1,b0,b2,b3);}
+ struct ai_jump_region jump;
+ int e=ai_jump_region(c,&jump);if(e)return e;
+ c->flags_e88_e8e[4]=jump.found?jump.bit2:0;packet->first|=UINT32_C(0x1fe0000);
+ if(jump.found&&jump.passed){packet->first|=UINT32_C(0x6000);
+  return ai_jump_actions(c,s,process,jump.bit1,jump.bit0,jump.bit2,jump.bit3);}
  float tilt=ssx3_native_pc24_store_extended(ssx3_native_pc24_add_registers(
   ssx3_native_pc24_load_extended(p->transform[2]),ssx3_native_pc24_load_extended(p->transform[2])));
  if(ssx3_native_original_compare_f32(tilt,-1.0f)==SSX3_NUM_LESS)tilt=-1.0f;

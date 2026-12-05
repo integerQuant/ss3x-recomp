@@ -19,11 +19,11 @@ int ssx3_native_input_owner_dispatch(struct ssx3_native_input_owner *,int *nativ
 int ssx3_native_input_owner_idle(struct ssx3_native_input_owner *);
 /* A nonzero token transfers ownership even when live profile discovery fails;
  * the caller must close it. Profile is written only on successful discovery. */
-ssx3_host_input_code ssx3_native_input_owner_device_open(struct ssx3_native_input_owner *,const ssx3_host_input_selection *,uint64_t *,ssx3_host_input_sdl_profile *,int *native_error);
+ssx3_host_input_code ssx3_native_input_owner_device_open(struct ssx3_native_input_owner *,const ssx3_host_input_selection *,uint64_t *,ssx3_host_input_sdl_profile *,ssx3_host_input_retirement *,int *native_error);
 ssx3_host_input_code ssx3_native_input_owner_device_close(struct ssx3_native_input_owner *,uint64_t,int *native_error);
 ssx3_host_input_code ssx3_native_input_owner_resolve_port(struct ssx3_native_input_owner *,unsigned,ssx3_host_input_selection *,int *,int *native_error);
-ssx3_host_input_code ssx3_native_input_owner_poll(struct ssx3_native_input_owner *,uint64_t,ssx3_host_input_report *,int *native_error);
-ssx3_host_input_code ssx3_native_input_owner_rumble(struct ssx3_native_input_owner *,uint64_t,const ssx3_host_input_rumble *,int *native_error);
+ssx3_host_input_code ssx3_native_input_owner_poll(struct ssx3_native_input_owner *,uint64_t,ssx3_host_input_report *,ssx3_host_input_retirement *,int *native_error);
+ssx3_host_input_code ssx3_native_input_owner_rumble(struct ssx3_native_input_owner *,uint64_t,const ssx3_host_input_rumble *,ssx3_host_input_retirement *,int *native_error);
 /* Read the real devices together on the SDL owner. The caller retains the
  * replay and its lock until this synchronous request completes, then performs
  * FP conversion and publication. A claimed capture stays live through wake

@@ -3,6 +3,13 @@
 #include "native_game_mode.h"
 #include "native_player_manager.h"
 #include "native_player_owner.h"
+#include "native_player_human.h"
+#include "native_gameplay_owner.h"
+#include "native_gameplay_course.h"
+#include "native_game_process_context.h"
+#include "native_process_callbacks.h"
+#include "native_execution_manager.h"
+#include "native_player_lifecycle.h"
 #include "native_character_process.h"
 #include "native_game_services_data.h"
 #include "native_renderer_numeric.h"
@@ -19,10 +26,8 @@ int ssx3_gameplay_ordering_first_selected(const struct ssx3_character_process *c
  }
  return 0;
 }
-int ssx3_gameplay_ordering_competitors_ready(const struct ssx3_player_manager *manager,int *ready)
+static int competitors_ready(const struct ssx3_player_manager *manager,int *ready)
 {
- if(!manager||!ready)return EINVAL;
- if(manager->populated_init.stage)return EBUSY;
  *ready=1;if(manager->human_count<=0)return 0;
  if(manager->human_count>2)return ERANGE;
  for(int32_t i=0;i<manager->human_count;i++){
@@ -32,6 +37,39 @@ int ssx3_gameplay_ordering_competitors_ready(const struct ssx3_player_manager *m
   if(order==SSX3_NUM_LESS||order==SSX3_NUM_UNORDERED){*ready=0;return 0;}
  }
  return 0;
+}
+int ssx3_gameplay_ordering_competitors_ready(const struct ssx3_player_manager *manager,int *ready)
+{
+ if(!manager||!ready)return EINVAL;
+ if(manager->populated_init.stage)return EBUSY;
+ return competitors_ready(manager,ready);
+}
+int ssx3_gameplay_ordering_competitors_ready_for_player(const struct ssx3_player_manager *m,const struct ssx3_player *p,int *ready)
+{
+ if(!m||!p||!ready)return EINVAL;
+ if(!m->populated_init.stage)return ssx3_gameplay_ordering_competitors_ready(m,ready);
+ const struct ssx3_native_gameplay_state *g=m->gameplay;
+ if(!g||g->players!=m||!g->process||!g->process->callbacks||m->shutdown_stage||
+    !p->reset.running||p->manager_owner!=m||p->selection_index<0||p->selection_index>=2)return EBUSY;
+ unsigned i=(unsigned)p->selection_index;
+ if(!m->owned_humans[i]||&m->owned_humans[i]->player!=p||m->players[i]!=p)return EBUSY;
+ int leaving=ssx3_player_retiring_script_leave(p);
+ if(g->loading_prefix&&g->loading_prefix->worker_task){
+  if(!ssx3_gameplay_prefix_is_worker(g)){
+   if(!leaving||!ssx3_process_callbacks_is_actor(g->process->callbacks)||!g->loading_prefix->worker_manager||
+      ssx3_native_execution_manager_pending(g->loading_prefix->worker_manager)==g->loading_prefix->worker_task)return EBUSY;
+  }
+ }else if(!ssx3_process_callbacks_is_actor(g->process->callbacks))return EBUSY;
+ if(m->populated_init.stage>=2&&m->populated_init.stage<=4){
+  if(m->human_count)return EBUSY;
+  if(!leaving&&(m->populated_init.stage!=3||m->populated_init.cancelling||m->populated_init.failure||
+     i!=m->populated_init.index||!p->load_finalizing))return EBUSY;
+ }else if(m->populated_init.stage==5){
+  if(m->human_count!=(int32_t)m->populated_init.count||m->humans[i]!=p)return EBUSY;
+  if(!leaving&&(m->populated_init.cancelling||m->populated_init.failure||m->course_reset_kind!=3||
+     m->course_reset_stage!=4||m->course_reset_error||i!=m->course_reset_index))return EBUSY;
+ }else return EBUSY;
+ return competitors_ready(m,ready);
 }
 int ssx3_gameplay_ordering_invalidate(struct ssx3_game_mode_process *o,unsigned index)
 {if(!o||index>=10)return EINVAL;o->ranks[index]=-1;return 0;}

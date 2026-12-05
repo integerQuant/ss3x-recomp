@@ -46,14 +46,14 @@ int ssx3_grid_texture_attachment_open(struct ssx3_grid_texture_attachment **out,
    a->overrides[0].texture[1]=-1;a->bindings[i]=&a->overrides[i];}
   else a->bindings[i]=b;
  }
- e=select_frame(a,a->index,1);if(e){free(a);return e;}*out=a;return 0;
+ e=select_frame(a,a->index,1);if(e){free(a);return e;}if(!ssx3_grid_object_query_retain(o)){free(a);return EBUSY;}*out=a;return 0;
 }
 struct ssx3_patch_binding **ssx3_grid_texture_attachment_bindings(struct ssx3_grid_texture_attachment *a,size_t *count)
 {if(!a||!count)return NULL;*count=a->count;return a->bindings;}
 int ssx3_grid_texture_attachment_matches(const struct ssx3_grid_texture_attachment *a,const struct ssx3_patch_model *model,struct ssx3_patch_binding **bindings,size_t count)
 {return a&&a->object&&a->object->model && &a->object->model->model==model&&bindings==a->bindings&&count==a->count;}
 void ssx3_grid_texture_attachment_close(struct ssx3_grid_texture_attachment **slot)
-{if(slot&&*slot){free(*slot);*slot=NULL;}}
+{if(slot&&*slot){ssx3_grid_object_query_release((*slot)->object);free(*slot);*slot=NULL;}}
 /* 1E9090: only a positive ordered rate advances; frame changes at most once. */
 int ssx3_grid_texture_attachment_frame(struct ssx3_grid_texture_attachment *a)
 {
@@ -110,5 +110,5 @@ int ssx3_grid_texture_attachment_replay_restore(struct ssx3_grid_texture_attachm
   if(m->tail&&!have_first){if(!m->animation_valid){free(a);return ENOTSUP;}a->frames=m->animation_count;have_first=1;}
   if(m->tail){a->overrides[i].flags=b->flags;a->overrides[0].texture[1]=-1;a->bindings[i]=&a->overrides[i];}else a->bindings[i]=b;
  }
- e=select_frame(a,a->index,1);if(e){free(a);return e;}*out=a;return 0;
+ e=select_frame(a,a->index,1);if(e){free(a);return e;}if(!ssx3_grid_object_query_retain(o)){free(a);return EBUSY;}*out=a;return 0;
 }

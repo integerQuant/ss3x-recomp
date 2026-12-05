@@ -21,9 +21,9 @@ int ssx3_grid_impulse_attachment_open(struct ssx3_grid_impulse_attachment **out,
  uint16_t lo=(uint16_t)(uint32_t)p->mode;int16_t mode;memcpy(&mode,&lo,2);a->mode=mode;
  uint32_t ticks=ssx3_native_pc24_integer_low_word(ssx3_native_pc24_mul_pair_extended(ssx3_native_original_i32_f32(frequency),p->duration));memcpy(&a->duration,&ticks,4);
  a->source_active=1;a->remaining=mode==1?a->duration:0;memcpy(a->direction,p->direction,12);a->direction[3]=0.0f;
- a->speed=ssx3_native_original_mul_f32(p->speed,100.0f);a->gain=p->gain;*out=a;return 0;
+ a->speed=ssx3_native_original_mul_f32(p->speed,100.0f);a->gain=p->gain;if(!ssx3_grid_object_query_retain(object)){free(a);return EBUSY;}*out=a;return 0;
 }
-void ssx3_grid_impulse_attachment_close(struct ssx3_grid_impulse_attachment **slot){if(slot&&*slot){free(*slot);*slot=NULL;}}
+void ssx3_grid_impulse_attachment_close(struct ssx3_grid_impulse_attachment **slot){if(slot&&*slot){ssx3_grid_object_query_release((*slot)->object);free(*slot);*slot=NULL;}}
 void ssx3_grid_impulse_attachment_event(struct ssx3_grid_impulse_attachment *a,int32_t event){if(a&&event==600)a->remaining=a->duration;}
 /* 1E93F0 / 1E9690 / 1E9610: real Player contact keys and impulse callback. */
 int ssx3_grid_impulse_attachment_frame(struct ssx3_grid_impulse_attachment *a,int *keep)
@@ -64,12 +64,12 @@ int ssx3_grid_impulse_attachment_replay_write(const struct ssx3_grid_impulse_att
 int ssx3_grid_impulse_attachment_replay_restore(struct ssx3_grid_impulse_attachment **out,const struct ssx3_native_game_process_context *process,const struct ssx3_render_world *render,struct ssx3_grid_world *world,struct ssx3_grid_dynamic_object_pool *pool,struct ssx3_replay_frame *f)
 {
  if(!out||*out||!process||!render||!world||!f||f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1)return EINVAL;
- unsigned char p[52];int e=ssx3_replay_frame_read(f,p,sizeof p);if(e)return e;
- struct ssx3_grid_object *object=ssx3_grid_replay_object(world,pool,imp_read_word(p+48));
+ unsigned char p[53];int e=ssx3_replay_frame_read(f,p,sizeof p);if(e)return e;
+ struct ssx3_grid_object *object=ssx3_grid_replay_object(world,pool,imp_read_word(p+49));
  if(!object)return ENODATA;
  struct ssx3_grid_impulse_attachment *a=calloc(1,sizeof *a);if(!a)return ENOMEM;
- a->process=process;a->render=render;a->object=object;a->source_active=1;
- for(unsigned i=0;i<4;i++)imp_get(p+4*i,&a->direction[i]);
- imp_get(p+16,&a->speed);imp_get(p+20,&a->gain);imp_get(p+24,&a->duration);imp_get(p+28,&a->remaining);imp_get(p+32,&a->mode);
- *out=a;return 0;
+ a->process=process;a->render=render;a->object=object;a->source_active=p[0];
+ for(unsigned i=0;i<4;i++)imp_get(p+1+4*i,&a->direction[i]);
+ imp_get(p+17,&a->speed);imp_get(p+21,&a->gain);imp_get(p+25,&a->duration);imp_get(p+29,&a->remaining);imp_get(p+33,&a->mode);
+ if(!ssx3_grid_object_query_retain(object)){free(a);return EBUSY;}*out=a;return 0;
 }

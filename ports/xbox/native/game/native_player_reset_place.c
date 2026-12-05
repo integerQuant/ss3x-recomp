@@ -28,6 +28,7 @@ int ssx3_player_reset_place(struct ssx3_player *p,const struct ssx3_player_reset
  if(!p->scene_lifetime)return ENODATA;
  struct ssx3_menu_mesh_scene *scene=ssx3_menu_scene_lifetime_scene(p->scene_lifetime);if(!scene)return ENODATA;
  e=ssx3_player_finish_placement_pose(p,scene,w,p->physics.submode,s->course_progress);if(e)return e;
+ if(!p->nearby.functional_active){e=ssx3_player_nearby_complete(&p->nearby,s->module?s->module->dynamic_objects:NULL);if(e)return e;}
  /*25DC5 tests exactly indices0/1. First-load NULL GameViewMan is genuine. */
  int32_t index=p->local_human_index;
  if(index==0||index==1){

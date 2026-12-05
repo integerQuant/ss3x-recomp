@@ -41,5 +41,9 @@ int ssx3_grid_record12_open(struct ssx3_grid_record12 *,const void *,size_t);
 int ssx3_grid_record12_open_with_context(struct ssx3_grid_record12 *,uint32_t,
  struct ssx3_grid_collision_cache *,const void *,size_t);
 const struct ssx3_grid_record12_output *ssx3_grid_record12_output(const struct ssx3_grid_record12 *);
+int ssx3_grid_record12_replay_export(const struct ssx3_grid_record12 *,uint32_t *,const void **,size_t *);
+int ssx3_grid_record12_replay_import(struct ssx3_grid_record12 **,struct ssx3_grid_collision_cache *,uint32_t,const void *,size_t);
+int ssx3_grid_record12_read_retain(struct ssx3_grid_record12 *);
+void ssx3_grid_record12_read_release(struct ssx3_grid_record12 *);
 int ssx3_grid_record12_close(struct ssx3_grid_record12 *);
 #endif

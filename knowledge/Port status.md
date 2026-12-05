@@ -21,20 +21,21 @@ These results qualify their recorded paths; they do not establish full services.
 - Native ABI, pointers, ownership, FP and service coverage across the whole game.
 - Compatibility retirement, sustained stability and measured presentation/audio timing.
 
-The old character-selection frontier has not been requalified through a newly
-linked title's complete user path. Test-harness gameplay is not proof that it moved.
-The preserved installed title and latest built title both predate current source.
+The old character-selection frontier is cleared. The current production build
+reaches brief responsive gameplay, confirmed by the owner, with broken geometry
+and an unresolved native error. [Gameplay status](Gameplay%20status.md) records the
+exact observed boundaries and the separate career loading failure. Sustained
+riding, event completion and return remain open. Runtime launches are stopped
+until the owner asks; source development can continue.
 
 ## Integration checkpoint
 
-The canonical game/runtime, harness and tooling are consolidated in Git. The
-title source list includes the latest rider initialization and Replay files.
-This establishes source inclusion, not complete production caller coverage.
-
-Private Replay reentrancy/recovery, Peak Challenge results and equipment proposals
-remain unintegrated or incomplete. Earlier private snapshots can overlap canonical
-work; review them against current source before reuse. The local context inventory
-records their locations and disposition. Do not apply private drafts wholesale.
+The stopped sessions’ current implementation has been consolidated into production,
+including Replay and native cancellation dependencies. The production title builds
+and runs beyond normal selection. Integration and scoped runtime progress do not
+qualify every native service or variant. Historical private drafts remain evidence,
+not an additional accepted implementation. The installed title was preserved;
+the observed gameplay used the rebuilt production executable.
 
 ## Recent integration lesson
 
@@ -43,4 +44,5 @@ startup initializer. Restoring the original initializer enabled real motion and
 trick progression, exposing additional Replay dependencies. This is why a service
 must be followed through startup, callers, consumers and retirement before testing.
 
-See the [development plan](Development%20plan.md) and [evidence](Evidence.md).
+See the [work checklist](Work%20checklist.md), [backlog](Port%20backlog.md),
+[development plan](Development%20plan.md) and [evidence](Evidence.md).

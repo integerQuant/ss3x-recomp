@@ -41,14 +41,14 @@ int ssx3_grid_class4_controller_event(struct ssx3_grid_class4_controller *c,int3
   else if(event==402){c->speed=ssx3_native_original_negate_f32(c->speed);c->path1_finished=0;c->enabled=1;}
   return 0;
  }
- if(c->kind!=SSX3_GRID_CLASS4_CONTROLLER_TYPE2&&c->kind!=SSX3_GRID_CLASS4_CONTROLLER_FIXED&&c->kind!=SSX3_GRID_CLASS4_CONTROLLER_FOLLOW&&c->kind!=SSX3_GRID_CLASS4_CONTROLLER_CUSTOM&&c->kind!=SSX3_GRID_CLASS4_CONTROLLER_SNAPSHOT)return ENOTSUP;
+ if(c->kind!=SSX3_GRID_CLASS4_CONTROLLER_TYPE2&&c->kind!=SSX3_GRID_CLASS4_CONTROLLER_FIXED&&c->kind!=SSX3_GRID_CLASS4_CONTROLLER_FOLLOW&&c->kind!=SSX3_GRID_CLASS4_CONTROLLER_CUSTOM&&c->kind!=SSX3_GRID_CLASS4_CONTROLLER_SNAPSHOT&&c->kind!=SSX3_GRID_CLASS4_CONTROLLER_ROLLER)return ENOTSUP;
  (void)event;(void)value;return 0;
 }
 /* Type-2 virtual +2C = 1E80B0. */
 int ssx3_grid_class4_controller_bounds(struct ssx3_grid_class4_controller *c,
  const struct ssx3_scene_spatial_box **out)
 {
- if(!c||!out||(c->kind!=SSX3_GRID_CLASS4_CONTROLLER_TYPE2&&c->kind!=SSX3_GRID_CLASS4_CONTROLLER_FIXED&&c->kind!=SSX3_GRID_CLASS4_CONTROLLER_FOLLOW&&c->kind!=SSX3_GRID_CLASS4_CONTROLLER_PATH1&&c->kind!=SSX3_GRID_CLASS4_CONTROLLER_CUSTOM&&c->kind!=SSX3_GRID_CLASS4_CONTROLLER_SNAPSHOT)||!c->records||!c->object_count)return EINVAL;
+ if(!c||!out||(c->kind!=SSX3_GRID_CLASS4_CONTROLLER_TYPE2&&c->kind!=SSX3_GRID_CLASS4_CONTROLLER_FIXED&&c->kind!=SSX3_GRID_CLASS4_CONTROLLER_FOLLOW&&c->kind!=SSX3_GRID_CLASS4_CONTROLLER_PATH1&&c->kind!=SSX3_GRID_CLASS4_CONTROLLER_CUSTOM&&c->kind!=SSX3_GRID_CLASS4_CONTROLLER_SNAPSHOT&&c->kind!=SSX3_GRID_CLASS4_CONTROLLER_ROLLER)||!c->records||!c->object_count)return EINVAL;
  *out=&c->records[0].box;return 0;
 }
 /* Type-2 virtual +48 = 1E8100. The lead cloned object's transform is the
@@ -78,7 +78,7 @@ int ssx3_grid_class4_controller_transform(struct ssx3_grid_class4_controller *c,
   }
   *out=c->fixed_matrix;return 0;
  }
- if(c->kind==SSX3_GRID_CLASS4_CONTROLLER_SNAPSHOT){*out=c->fixed_matrix;return 0;}
+ if(c->kind==SSX3_GRID_CLASS4_CONTROLLER_SNAPSHOT||c->kind==SSX3_GRID_CLASS4_CONTROLLER_ROLLER){*out=c->fixed_matrix;return 0;}
  if(c->kind==SSX3_GRID_CLASS4_CONTROLLER_FIXED||c->kind==SSX3_GRID_CLASS4_CONTROLLER_CUSTOM){
   if(c->pose_dirty){for(unsigned i=0;i<4;i++)c->fixed_matrix[12+i]=c->fixed_position[i];c->pose_dirty=0;}
   *out=c->fixed_matrix;return 0;}

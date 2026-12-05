@@ -1,10 +1,12 @@
 #ifndef SSX3_NATIVE_SOUND_LOADER_H
 #define SSX3_NATIVE_SOUND_LOADER_H
 #include "native_file_channel.h"
+#include "native_sound_cancel_outcome.h"
 #include <stddef.h>
 #include <stdint.h>
 struct ssx3_native_async_file_load;
 struct ssx3_script_sound_effects;
+struct ssx3_script_sound_effect;
 struct ssx3_sound_effect_buffer;
 /* FC700's four correlated six-element source queues and actual in-flight
  * request; the path strings are owned by the sound loader. */
@@ -20,7 +22,9 @@ struct ssx3_sound_loader {
  struct ssx3_script_sound_effects *effects;
  size_t path_cursor,completed_bytes;
  unsigned start_phase,finish_phase,discard_queued,request_allocated;
- int start_error;
+ int start_error,prepare_error,operation_error,cleanup_error,remove_error,remove_operation_error,finish_error,finish_cleanup_error;
+ struct ssx3_script_sound_effect *preparing;
+ unsigned remove_active,remove_running;int32_t remove_effect;
  unsigned char *pending_buffer;
  int32_t pending_bank;
  struct ssx3_native_file_result file_result;
@@ -43,6 +47,9 @@ int ssx3_sound_loader_load_effect_file(struct ssx3_sound_loader *,struct ssx3_sc
 int ssx3_sound_loader_update(struct ssx3_sound_loader *);
 /*FCCD0/FCB40: retire the real active read and completion target, discard
  * all remaining correlated queues and free scratch backing after the join. */
+int ssx3_sound_loader_quiesce_continue(struct ssx3_sound_loader *,struct ssx3_sound_cancel_outcome *);
+int ssx3_sound_loader_retire_continue(struct ssx3_sound_loader *,struct ssx3_sound_cancel_outcome *);
+int ssx3_sound_loader_remove_effect_continue(struct ssx3_sound_loader *,struct ssx3_script_sound_effects *,int32_t,struct ssx3_sound_cancel_outcome *);
 int ssx3_sound_loader_quiesce(struct ssx3_sound_loader *);
 int ssx3_sound_loader_retire(struct ssx3_sound_loader *);
 /* FCD30 removes matching pending effect records in source queue order.

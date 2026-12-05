@@ -27,3 +27,8 @@ enum ssx3_animation_runtime_result ssx3_player_animation_source_close(
  if(result!=SSX3_ANIMATION_RUNTIME_OK)return result;
  return ssx3_animation_source_destruct(&source->owner);
 }
+
+int ssx3_player_animation_source_close_continue(struct ssx3_player_animation_source *source,struct ssx3_native_file_channel *channel,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!source||!out)return EINVAL;return ssx3_animation_source_close_continue(&source->owner,channel,out);
+}

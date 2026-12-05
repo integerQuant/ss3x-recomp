@@ -7,6 +7,7 @@ struct ssx3_player;
  * Both camera and target retire before that Player is destroyed. */
 struct ssx3_game_view_target {struct ssx3_player *player;};
 int ssx3_game_view_target_bind(struct ssx3_game_view_target *,struct ssx3_player *);
+int ssx3_game_view_target_replace(struct ssx3_game_view_target *,struct ssx3_player *);
 int ssx3_game_view_target_close(struct ssx3_game_view_target *);
 /* 5F330 dispatches actual Player virtual +4 (11830), returning +250;
  * 5F580 returns +220, the second row of 1F050's published matrix.

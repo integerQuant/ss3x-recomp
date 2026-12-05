@@ -56,6 +56,8 @@ int ssx3_native_game_start_module_release(struct ssx3_native_game_start_services
  * the loading worker and all script/archive consumers. Replay and fonts are
  * retired by the outer process before this call; renderer and mounted data
  * providers remain alive until their original later destruction points. */
+struct ssx3_sound_cancel_outcome;
+int ssx3_native_game_start_services_close_script_continue(struct ssx3_native_game_start_services *,struct ssx3_sound_cancel_outcome *);
 int ssx3_native_game_start_services_close_script(struct ssx3_native_game_start_services *,int *native_error);
 /* E2054..E20B9, after renderer destruction. These retain remaining providers
  * on native failure; already-consumed handles are never unmounted twice. */

@@ -21,6 +21,7 @@ static int owner(struct ssx3_player *p,const struct ssx3_player_track_data **dat
  if(!paths->initialized||(paths->manager&&paths->manager!=m))return ENODATA;
  if(paths->replacing||paths->retiring)return EBUSY;
  if(paths->data.primary_count>INT32_MAX||paths->data.secondary_count>INT32_MAX)return EOVERFLOW;
+ if((paths->data.primary_count&&!paths->data.primary)||(paths->data.secondary_count&&!paths->data.secondary))return ENODATA;
  *data=&paths->data;return 0;
 }
 static int32_t index_of(const struct ssx3_player_track_path *paths,size_t count,const struct ssx3_player_track_path *path)
@@ -40,8 +41,9 @@ int ssx3_player_replay_track_write(struct ssx3_player *p,struct ssx3_replay_fram
 {
  if(!p||!f||f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1)return EINVAL;
  const struct ssx3_player_track_data *d=NULL;int e=owner(p,&d);if(e)return e;
- e=cursor(&p->track.other_cursor,f,0);if(e)return e;e=cursor(&p->track.course_cursor,f,0);if(e)return e;
  int32_t ids[2]={index_of(d->secondary,d->secondary_count,p->track.course_path),index_of(d->primary,d->primary_count,p->track.other_path)};
+ if((p->track.course_path&&ids[0]<0)||(p->track.other_path&&ids[1]<0))return ENODATA;
+ e=cursor(&p->track.other_cursor,f,0);if(e)return e;e=cursor(&p->track.course_cursor,f,0);if(e)return e;
  return ssx3_replay_frame_write(f,ids,sizeof ids);
 }
 int ssx3_player_replay_track_restore(struct ssx3_player *p,struct ssx3_replay_frame *f)
@@ -50,9 +52,9 @@ int ssx3_player_replay_track_restore(struct ssx3_player *p,struct ssx3_replay_fr
  const struct ssx3_player_track_data *d=NULL;int e=owner(p,&d);if(e)return e;
  e=cursor(&p->track.other_cursor,f,1);if(e)return e;e=cursor(&p->track.course_cursor,f,1);if(e)return e;
  int32_t ids[2];e=ssx3_replay_frame_read(f,ids,sizeof ids);if(e)return e;
- if(ids[0]<0||ids[1]<0)return ENOTSUP;
- if((size_t)ids[0]>=d->secondary_count||(size_t)ids[1]>=d->primary_count)return ERANGE;
- p->track.course_path=&d->secondary[ids[0]];p->track.other_path=&d->primary[ids[1]];return 0;
+ if(ids[0]<-1||ids[1]<-1)return EBADMSG;
+ if((ids[0]>=0&&(size_t)ids[0]>=d->secondary_count)||(ids[1]>=0&&(size_t)ids[1]>=d->primary_count))return ERANGE;
+ p->track.course_path=ids[0]<0?NULL:&d->secondary[ids[0]];p->track.other_path=ids[1]<0?NULL:&d->primary[ids[1]];return 0;
 }
 int ssx3_player_replay_finish_restore(struct ssx3_player *p)
 {

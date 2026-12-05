@@ -113,9 +113,11 @@ int ssx3_renderer_grid_scene_submit(struct ssx3_renderer_grid_cache *cache,
    if(r->native_error)goto failed;
   }
   ssx3_renderer_grid_patch_release(&held);
+  struct ssx3_renderer_grid_patch *consumed=(void *)entry->object;entry->object=NULL;
+  ssx3_renderer_grid_patch_release(&consumed);cache->group.entry_count=(size_t)(entry-first);
  }
  /* 1C2820 is an immediate return for this concrete stream. */
- cache->group.mapped=0;cache->group.entry_count=0;
+ cache->group.mapped=0;cache->group.entry_count=0;cache->group.pending=0;
  return 1;
 failed:
  ssx3_renderer_grid_patch_release(&held);

@@ -1,6 +1,7 @@
 #include "native_input_consumer.h"
 #include "native_renderer_numeric.h"
 #include <string.h>
+#include <errno.h>
 /* E1950 advances once, then reloads the current replay separately for the
  * controls pointer and count of each of four channels; 1FCEA0 updates the
  * consumer records. The admitted controller producer publishes 0 or 24
@@ -8,23 +9,35 @@
 void ssx3_native_game_controls_init(struct ssx3_native_game_controls *state){state->count=0;}
 static int32_t wrapping_add(int32_t value,uint32_t delta)
 {uint32_t bits;memcpy(&bits,&value,sizeof bits);bits+=delta;memcpy(&value,&bits,sizeof value);return value;}
-static void update(struct ssx3_native_game_controls *state,const struct ssx3_native_input_controls *input,uint32_t count)
+static int prepare_controls(struct ssx3_native_game_controls *state,uint32_t count)
 {
+ if(!state||count>24||state->count<0||state->count>24)return EINVAL;
  if(state->count<(int32_t)count)memset(&state->controls[state->count],0,(count-(uint32_t)state->count)*sizeof state->controls[0]);
- state->count=(int32_t)count;
- for(uint32_t i=0;i<count;i++){
-  struct ssx3_native_game_control *c=&state->controls[i];float value=ssx3_native_input_control_get(input,i);memcpy(&c->value,&value,sizeof value);
-  if(c->change_age<3){c->pressed=0;c->released=0;c->change_age=wrapping_add(c->change_age,1);}
-  else {
-   int active=ssx3_native_original_compare_f32(value,0.0f)==SSX3_NUM_GREATER;
-   if(active==c->active){c->pressed=0;c->released=0;}
-   else {c->active=(unsigned char)active;c->pressed=(unsigned char)active;c->released=(unsigned char)!active;c->change_age=0;}
-  }
-  if(c->active){
-   if(c->repeat_delay==0){c->repeat=1;c->repeat_delay=24;}
-   else {c->repeat_delay=wrapping_add(c->repeat_delay,UINT32_MAX);if(c->repeat_delay<=0){c->repeat=1;c->repeat_delay=12;}else c->repeat=0;}
-  }else {c->repeat_delay=0;c->repeat=0;}
+ state->count=(int32_t)count;return 0;
+}
+static void update_control(struct ssx3_native_game_control *c,float value)
+{
+ memcpy(&c->value,&value,sizeof value);
+ if(c->change_age<3){c->pressed=0;c->released=0;c->change_age=wrapping_add(c->change_age,1);}
+ else {
+  int active=ssx3_native_original_compare_f32(value,0.0f)==SSX3_NUM_GREATER;
+  if(active==c->active){c->pressed=0;c->released=0;}
+  else {c->active=(unsigned char)active;c->pressed=(unsigned char)active;c->released=(unsigned char)!active;c->change_age=0;}
  }
+ if(c->active){
+  if(c->repeat_delay==0){c->repeat=1;c->repeat_delay=24;}
+  else {c->repeat_delay=wrapping_add(c->repeat_delay,UINT32_MAX);if(c->repeat_delay<=0){c->repeat=1;c->repeat_delay=12;}else c->repeat=0;}
+ }else {c->repeat_delay=0;c->repeat=0;}
+}
+int ssx3_native_game_controls_update(struct ssx3_native_game_controls *state,const float *values,uint32_t count)
+{
+ if(!values&&count)return EINVAL;int e=prepare_controls(state,count);if(e)return e;
+ for(uint32_t i=0;i<count;i++)update_control(&state->controls[i],values[i]);return 0;
+}
+static int update(struct ssx3_native_game_controls *state,const struct ssx3_native_input_controls *input,uint32_t count)
+{
+ int e=prepare_controls(state,count);if(e)return e;
+ for(uint32_t i=0;i<count;i++)update_control(&state->controls[i],ssx3_native_input_control_get(input,i));return 0;
 }
 int ssx3_native_input_consume(struct ssx3_native_input_consumer *consumer)
 {
@@ -32,7 +45,7 @@ int ssx3_native_input_consume(struct ssx3_native_input_consumer *consumer)
  for(unsigned i=0;i<4;i++){
   r=*consumer->current_replay;const struct ssx3_native_input_controls *controls=&ssx3_native_replay_input_current(r,i)->controls;
   r=*consumer->current_replay;uint32_t count=atomic_load_explicit(&ssx3_native_replay_input_current(r,i)->count,memory_order_relaxed);
-  update(consumer->channels[i],controls,count);
+  if(update(consumer->channels[i],controls,count))return 0;
  }
  return 1;
 }

@@ -119,6 +119,7 @@ int ssx3_player_manager_state3_course_progress_prefix(struct ssx3_player_manager
 {
  if(!m||!completed||!m->constructed)return EINVAL;*completed=0;
  if(m->populated_init.stage||m->mission_construct.stage)return EBUSY;
+ if(ssx3_player_manager_cancellation_busy(m))return EBUSY;
  if(m->state3_course_progress.error)return m->state3_course_progress.error;
  if(!m->state3_course_progress.stage)m->state3_course_progress.stage=1;
  if(m->state3_course_progress.stage==1){int done=0;int e=ssx3_player_manager_state3_through_pose(m,&done);
@@ -276,16 +277,38 @@ course_after_finish:
  }
  return EINVAL;
 }
+int ssx3_player_manager_state3_course_progress_abort_continue(struct ssx3_player_manager *m,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!m)return EINVAL;
+ struct ssx3_runtime_cancel *c=&m->cancellations.course;ssx3_runtime_cancel_begin(c,m->state3_course_progress.error);
+ if(c->cursor==0){if(m->state3_course_progress.finish_stage==4){
+   struct ssx3_player *player=ssx3_player_manager_frame_player(m,m->state3_course_progress.index);
+   if(!player||player->manager_owner!=m)return ssx3_runtime_cancel_pending(c,out,ENODATA);
+   int32_t index=player->local_human_index;
+   if(index==0||index==1){if(!m->gameplay||!m->gameplay->views||!m->gameplay->views->owned_views[index]||!m->gameplay->views->owned_views[index]->controller)return ssx3_runtime_cancel_pending(c,out,ENODATA);
+    struct ssx3_sound_cancel_outcome child={0};int e=ssx3_game_view_controller_selection_abort_continue(m->gameplay->views->owned_views[index]->controller,&child);ssx3_runtime_cancel_join(c,&child);
+    if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);
+   }
+  }c->cursor=1;}
+ if(c->cursor==1){if(m->state3_course_progress.finish_stage==5){
+  struct ssx3_player *player=ssx3_player_manager_frame_player(m,m->state3_course_progress.index);
+  if(!player||player->manager_owner!=m)return ssx3_runtime_cancel_pending(c,out,ENODATA);
+  struct ssx3_native_sound_context *sound=NULL;int e=ssx3_player_sound_binding(player,&sound);
+  if(e||!sound)return ssx3_runtime_cancel_pending(c,out,e?e:ENODATA);
+  if(sound->finish_operation.stage&&sound->finish_operation.player!=player)return ssx3_runtime_cancel_pending(c,out,EBUSY);
+  struct ssx3_sound_cancel_outcome child={0};e=ssx3_sound_player_finish_abort_continue(sound,&child);
+  ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);
+ }
+ m->state3_course_progress.finish_stage=0;c->cursor=2;}
+
+ {struct ssx3_sound_cancel_outcome child={0};
+  int e=ssx3_player_manager_state3_through_pose_abort_continue(m,&child);ssx3_runtime_cancel_join(c,&child);
+  if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);
+ }
+ memset(&m->state3_course_progress,0,sizeof m->state3_course_progress);return ssx3_runtime_cancel_complete(c,out);
+}
 int ssx3_player_manager_state3_course_progress_abort(struct ssx3_player_manager *m)
 {
- if(!m||!m->state3_course_progress.stage)return EINVAL;int first=m->state3_course_progress.error;
- if(m->state3_course_progress.finish_stage>=5){
-  struct ssx3_player *p=ssx3_player_manager_frame_player(m,m->state3_course_progress.index);
-  struct ssx3_native_sound_context *sound=NULL;if(!p)return ENODATA;
-  int e=ssx3_player_sound_binding(p,&sound);if(e)return e;
-  if(sound->finish_operation.stage){e=ssx3_sound_player_finish_abort(sound);
-   if(sound->finish_operation.stage)return e?e:EBUSY;if(e&&!first)first=e;}
- }
- if(m->state3_pose_frame.stage){int e=ssx3_player_manager_state3_through_pose_abort(m);if(m->state3_pose_frame.stage)return e?e:EBUSY;if(e&&!first)first=e;}
- memset(&m->state3_course_progress,0,sizeof m->state3_course_progress);return first;
+ if(!m||!m->state3_course_progress.stage)return EINVAL;struct ssx3_sound_cancel_outcome out={0};
+ int e=ssx3_player_manager_state3_course_progress_abort_continue(m,&out);return out.operation_error?out.operation_error:e;
 }

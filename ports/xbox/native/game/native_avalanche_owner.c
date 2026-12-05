@@ -35,9 +35,9 @@ int ssx3_avalanche_snapshot_transform(const struct ssx3_avalanche_owner *o,
 int ssx3_avalanche_close_empty(struct ssx3_avalanche_owner *o)
 {
  if(!o||!o->constructed)return EINVAL;
- if(o->restore_active||o->resource||o->definitions||o->file)return EBUSY;
+ if(o->restore_active||o->clear_active||o->install||o->resource||o->definitions||o->file)return EBUSY;
  for(size_t i=0;i<16;i++)if(o->active_instances[i])return EBUSY;
- for(size_t i=0;i<64;i++)if(o->nodes[i].definition||o->nodes[i].reset_pending)return EBUSY;
+ for(size_t i=0;i<64;i++)if(o->nodes[i].definition||o->nodes[i].reset_pending||o->nodes[i].retire_error)return EBUSY;
  for(size_t i=0;i<64;i++){int e=ssx3_game_derived_particle_close(&o->nodes[i].effect);if(e)return e;}
  while(o->retained_samples){
   struct ssx3_avalanche_node_definition *n=o->retained_samples;
@@ -86,7 +86,7 @@ static int walk_resource(struct ssx3_avalanche_owner *o,int commit)
 int ssx3_avalanche_bind_resource(struct ssx3_avalanche_owner *o)
 {
  if(!o||!o->constructed)return EINVAL;
- if(o->restore_active&&!o->restore_internal)return EBUSY;
+ if(o->clear_active||(o->install&&!o->install_internal)||(o->restore_active&&!o->restore_internal))return EBUSY;
  if(!o->definitions||o->resource_bound)return 0;
  if(o->borrowed_retired)return ENOTSUP;
  if(!o->resource)return 0;
@@ -94,15 +94,22 @@ int ssx3_avalanche_bind_resource(struct ssx3_avalanche_owner *o)
  e=walk_resource(o,1);if(!e)o->resource_bound=1;return e;
 }
 
-int ssx3_avalanche_clear_definitions(struct ssx3_avalanche_owner *o)
+int ssx3_avalanche_clear_definitions_owned_continue(struct ssx3_avalanche_owner *o,const void *caller,int *retained,struct ssx3_sound_cancel_outcome *out)
 {
- if(!o||!o->constructed)return EINVAL;
- if(o->restore_active&&!o->restore_internal)return EBUSY;
+ if(!out||!retained)return EINVAL;*retained=0;*out=(struct ssx3_sound_cancel_outcome){0};
+ if(!o||!o->constructed||!caller)return EINVAL;if(o->clear_active&&o->clear_owner!=caller)return EBUSY;if(o->clear_active){*retained=1;*out=o->clear_retirement;}
+ if((o->install&&!o->install_internal)||(o->restore_active&&!o->restore_internal))return EBUSY;
  /* 138A60 retires every real instance before freeing definitions. */
- for(size_t i=0;i<16;i++)if(o->active_instances[i]){
-  int e=ssx3_avalanche_retire_instance(o,i);if(e)return e;
+ if(!o->clear_active){o->clear_active=1;o->clear_owner=caller;*retained=1;o->clear_cursor=0;o->clear_error=0;o->clear_retirement=(struct ssx3_sound_cancel_outcome){0};}
+ while(o->clear_cursor<16){size_t i=o->clear_cursor;struct ssx3_sound_cancel_outcome child={0};
+  int e=ssx3_avalanche_retire_instance_outcome(o,i,&child);
+  if(child.operation_error&&!o->clear_retirement.operation_error)o->clear_retirement.operation_error=child.operation_error;
+  if(child.cleanup_error&&!o->clear_retirement.cleanup_error)o->clear_retirement.cleanup_error=child.cleanup_error;
+  if(o->active_instances[i]&&o->active_instances[i]->retire_error&&!o->clear_error)o->clear_error=o->active_instances[i]->retire_error;
+  *out=o->clear_retirement;if(!child.completed){out->pending=child.pending&&!out->operation_error&&!out->cleanup_error&&!o->clear_error;return e?e:EBUSY;}
+  if(e&&!o->clear_error)o->clear_error=e;if(e&&!child.operation_error&&!child.cleanup_error&&!o->clear_retirement.cleanup_error)o->clear_retirement.cleanup_error=e;++o->clear_cursor;
  }
- for(size_t i=0;i<64;i++)if(o->nodes[i].definition)return EBUSY;
+ for(size_t i=0;i<64;i++)if(o->nodes[i].definition){*out=o->clear_retirement;return EBUSY;}
  /* Source loses separately allocated samples in the borrowed-wire case.
   * Keep that allocation alive until process retirement. */
  struct ssx3_avalanche_definition_root *r=o->definitions;
@@ -124,18 +131,70 @@ int ssx3_avalanche_clear_definitions(struct ssx3_avalanche_owner *o)
  o->definitions=NULL;o->resource_bound=0;
  memset(o->definition_lookup,0,sizeof o->definition_lookup);o->definition_count=0;
  if(o->resource_owned){free((void *)o->resource);o->resource=NULL;o->resource_size=0;o->resource_owned=0;}
- return 0;
+ o->loading=0;int error=o->clear_error;o->clear_error=0;o->clear_cursor=0;o->clear_active=0;o->clear_owner=NULL;*retained=0;*out=o->clear_retirement;if(error&&!out->operation_error&&!out->cleanup_error)out->cleanup_error=error;out->completed=1;o->clear_retirement=(struct ssx3_sound_cancel_outcome){0};return out->cleanup_error;
 }
-
-int ssx3_avalanche_install_borrowed(struct ssx3_avalanche_owner *o,const void *bytes,size_t size)
+int ssx3_avalanche_clear_definitions_join_owned_continue(struct ssx3_avalanche_owner *o,const void *caller,struct ssx3_sound_cancel_outcome *out)
 {
- if(!o||!o->constructed||!bytes||size<4)return EINVAL;
- int e=ssx3_avalanche_clear_definitions(o);if(e)return e;
- o->resource=bytes;o->resource_size=size;o->resource_owned=0;o->borrowed_retired=0;
- if(read32(bytes)!=UINT32_C(0x02beef00)){
-  o->loading=1;o->resource=NULL;o->resource_size=0;return 0;
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!o||!caller)return EINVAL;
+ if(!o->clear_active||o->clear_owner!=caller){out->completed=1;return 0;}
+ int retained=0;return ssx3_avalanche_clear_definitions_owned_continue(o,caller,&retained,out);
+}
+int ssx3_avalanche_clear_definitions_continue(struct ssx3_avalanche_owner *o,int *done)
+{if(!done)return EINVAL;struct ssx3_sound_cancel_outcome out={0};int retained=0;int e=ssx3_avalanche_clear_definitions_owned_continue(o,o,&retained,&out);*done=out.completed;return out.completed&&out.operation_error?out.operation_error:e;}
+int ssx3_avalanche_clear_definitions(struct ssx3_avalanche_owner *o)
+{int done=0;return ssx3_avalanche_clear_definitions_continue(o,&done);}
+
+int ssx3_avalanche_install_borrowed_continue(struct ssx3_avalanche_install *op,
+ struct ssx3_avalanche_owner *o,const void *bytes,size_t size,int *done)
+{
+ if(!done)return EINVAL;*done=0;
+ if(!op||!o||!o->constructed||!bytes||size<4)return EINVAL;
+ if(op->phase){if(op->owner!=o||op->bytes!=bytes||op->size!=size)return EBUSY;
+  if(op->phase==4){*done=1;return op->error;}if(o->install!=op)return EINVAL;
+ }else{
+  if(o->restore_active||o->clear_active||o->install)return EBUSY;
+  *op=(struct ssx3_avalanche_install){.owner=o,.bytes=bytes,.size=size,.phase=1};o->install=op;
  }
- o->loading=0;return ssx3_avalanche_bind_resource(o);
+ if(op->cancelling)return EBUSY;
+ if(op->error)return op->error;
+ if(op->phase==1){int ready=0;o->install_internal=1;
+  int error=ssx3_avalanche_clear_definitions_continue(o,&ready);o->install_internal=0;
+  if(o->clear_error&&!op->error)op->error=o->clear_error;
+  if(!ready)return error?error:EBUSY;op->phase=2;
+  if(error&&!op->error)op->error=error;if(op->error)return op->error;
+ }
+ if(op->phase==2){
+  o->resource=bytes;o->resource_size=size;o->resource_owned=0;o->borrowed_retired=0;op->phase=3;
+  if(read32(bytes)!=UINT32_C(0x02beef00)){
+   o->loading=1;o->resource=NULL;o->resource_size=0;
+  }else{
+   o->loading=0;o->install_internal=1;int error=ssx3_avalanche_bind_resource(o);o->install_internal=0;
+   if(error){op->error=error;return error;}
+  }
+  o->install=NULL;op->phase=4;*done=1;return 0;
+ }
+ return EINVAL;
+}
+int ssx3_avalanche_install_borrowed_cancel(struct ssx3_avalanche_install *op,int *done)
+{
+ if(!done)return EINVAL;*done=0;
+ if(!op||!op->phase||!op->owner)return EINVAL;
+ struct ssx3_avalanche_owner *o=op->owner;
+ if(op->phase==4){
+  if(o->resource!=op->bytes){op->owner=NULL;op->bytes=NULL;op->size=0;op->phase=0;*done=1;return op->retire_error;}
+  if(o->install||o->restore_active||o->clear_active)return EBUSY;o->install=op;op->phase=3;
+ }
+ if(o->install!=op)return EINVAL;
+ if(!op->cancelling){op->cancelling=1;op->clear_error_inherited=op->phase==1&&o->clear_error!=0;}
+ if(op->phase==1||op->phase==3){int ready=0;o->install_internal=1;
+  int error=ssx3_avalanche_clear_definitions_continue(o,&ready);o->install_internal=0;
+  if(!op->clear_error_inherited&&o->clear_error&&!op->retire_error)op->retire_error=o->clear_error;
+  if(!ready)return error?error:EBUSY;
+  if(!op->clear_error_inherited&&error&&!op->retire_error)op->retire_error=error;op->phase=2;
+ }
+ if(o->resource==op->bytes){o->resource=NULL;o->resource_size=0;o->resource_owned=0;o->borrowed_retired=1;}
+ o->install=NULL;op->owner=NULL;op->bytes=NULL;op->size=0;op->phase=0;op->cancelling=0;op->clear_error_inherited=0;
+ *done=1;return op->retire_error;
 }
 
 #include "native_file_channel.h"
@@ -191,7 +250,7 @@ static int load_file_scope(void *receiver,int priority)
 int ssx3_avalanche_load_file(struct ssx3_avalanche_owner *o,struct ssx3_native_file_channel *files,const char *path)
 {
  if(!o||!o->constructed||!files||!path)return EINVAL;
- if(o->restore_active||o->file)return EBUSY;o->file_channel=files;
+ if(o->restore_active||o->clear_active||o->install||o->file)return EBUSY;o->file_channel=files;
  struct avalanche_file_scope scope={.owner=o,.path=path};
  int ok=ssx3_native_file_priority_scope(files,100,load_file_scope,&scope);
  return ok?0:scope.error?scope.error:EIO;

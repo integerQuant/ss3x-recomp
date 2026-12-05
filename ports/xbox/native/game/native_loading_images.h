@@ -12,7 +12,7 @@ struct ssx3_native_loading_images {
  struct ssx3_texture_load_outcome outcome;
  int32_t selector[2];
  unsigned initialized,attempted,loaded;
- int first_error;
+ int load_error,cleanup_error;
 };
 enum ssx3_native_loading_picture_archive { SSX3_LOADING_CHARACTER_PICTURES, SSX3_LOADING_COURSE_PICTURES };
 void ssx3_native_loading_images_init(struct ssx3_native_loading_images *);

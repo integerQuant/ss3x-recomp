@@ -26,7 +26,7 @@ struct ssx3_fe_profile_context {
  struct ssx3_save_context_base base;
  struct ssx3_fe_profile_context **owner_slot;
  struct ssx3_ui_context *return_context;
- unsigned player,port,continuation;
+ unsigned player,port,continuation,return_phase,name_phase;
  struct ssx3_autoload_keyboard *keyboard;
  uint8_t visual_hidden;
 };
@@ -69,7 +69,35 @@ static int return_back(struct ssx3_save_context_base *b,int *error)
  if(!error)return 0;*error=0;if(b->flag_46d)return 1;
  struct ssx3_fe_profile_context *p=(void *)b;
  struct ssx3_native_first_state *f=b->frontend;
- if(p->continuation==1){*error=ENOTSUP;return 0;} /* D7D40 loading owner is not yet admitted. */
+ if(p->continuation==1){
+  struct ssx3_native_first_state_process *process=f->process;
+  struct ssx3_game_services_owner *services=process->services;
+  if(!process->startup_flag){*error=EINVAL;return 0;}
+  if(p->return_phase==0){int result=0;
+   if(!ssx3_game_services_mode_category(services,4,&result,error))return 0;
+   p->return_phase=1;
+  }
+  if(p->return_phase==1){int result=0;
+   if(!ssx3_game_services_mode_event(services,12,&result,error))return 0;
+   p->return_phase=2;
+  }
+  if(p->return_phase==2){uint32_t value;int32_t course;
+   if(!ssx3_game_services_selection_filter_value(services,0,&value,error))return 0;
+   memcpy(&course,&value,sizeof course);
+   if(!ssx3_game_services_mode_course(services,course,error))return 0;
+   p->return_phase=3;
+  }
+  if(p->return_phase==3){*process->startup_flag=1;p->return_phase=4;}
+  if(p->return_phase==4){
+   if(!ssx3_game_services_restore_active_selection_snapshot(services,error))return 0;
+   p->return_phase=5;
+  }
+  if(p->return_phase==5){
+   if(!ssx3_fe_delegate_start_game(f,error))return 0;
+   p->return_phase=6;
+  }
+  b->flag_46d=1;return 1;
+ }
  if(p->continuation==2){
   if(!p->return_context){struct ssx3_ui_title_context *title=NULL;f->process->special_frontend=0;
    enum ssx3_ui_engine_status st=ssx3_native_first_state_title_context_construct(f,f->process->ui_object_initial,&title);
@@ -79,7 +107,7 @@ static int return_back(struct ssx3_save_context_base *b,int *error)
   p->return_context=NULL;b->flag_46d=1;return 1;
  }
  if(!p->return_context){
-  if(!ssx3_fe_delegate_create_back(f,&b->fe.base,0,&p->return_context,error))return 0;
+  if(!ssx3_fe_delegate_create_back(f,&b->fe.base,(uint32_t)b->dialog_result,&p->return_context,error))return 0;
   if(!p->return_context){b->flag_46d=1;return 1;}
  }
  if(!p->return_context->ops){*error=EINVAL;return 0;}
@@ -99,7 +127,12 @@ static const struct ssx3_save_context_derived_ops derived={
 };
 static int activate(struct ssx3_ui_context *u,int *e){struct ssx3_save_context_base *b=(void *)u;return ssx3_fe_profile_activate(b,menu_mode(b),e);}
 static int parent(struct ssx3_ui_context *u,struct ssx3_ui_context *c,uint32_t event,int *e)
-{return ssx3_save_context_parent_notify((void *)u,c,event,e);}
+{
+ struct ssx3_fe_profile_context *p=(void *)u;
+ if(!ssx3_save_context_parent_notify(&p->base,c,event,e))return 0;
+ if(event==0x16&&p->keyboard&&c==ssx3_ui_keyboard_context(p->keyboard))p->name_phase=0;
+ return 1;
+}
 static int query(struct ssx3_ui_context *u,struct ssx3_ui_object *o,uint32_t code,uint32_t index,uint32_t *answer,int *e)
 {(void)o;(void)index;return ssx3_fe_profile_query((void *)u,menu_mode((void *)u),code,answer,e);}
 static int begin_profile_save(struct ssx3_fe_profile_context *p,int *error)
@@ -114,18 +147,30 @@ static int begin_profile_save(struct ssx3_fe_profile_context *p,int *error)
 static int open_name(struct ssx3_fe_profile_context *p,int *error)
 {
  struct ssx3_save_context_base *b=&p->base;
- if(!p->keyboard){
-  if(!ssx3_ui_keyboard_construct(&p->keyboard,b->frontend,&b->fe.base,error)||
-     !ssx3_ui_keyboard_configure_profile_name(p->keyboard,b->fe.base.controller_mask,error))return 0;
+ if(!p->name_phase){
+  if(!ssx3_ui_keyboard_construct(&p->keyboard,b->frontend,&b->fe.base,error))return 0;
+  p->name_phase=1;
  }
- const uint16_t *caption=NULL;
- if(!b->fe.base.engine->locale||!ssx3_ui_locale_lookup(b->fe.base.engine->locale,
-   ssx3_ui_name_id("kT_KEYUserName"),&caption,error)){if(!*error)*error=EINVAL;return 0;}
- if(!caption){*error=EINVAL;return 0;}
- if(!ssx3_ui_keyboard_set_caption_wide(p->keyboard,caption,error))return 0;
- const char *name=NULL;
- if(!ssx3_game_services_profile_name(b->frontend->process->services,b->fe.base.engine->locale,p->player,&name,error)||
-    !ssx3_ui_keyboard_set_text(p->keyboard,name,error)||!ssx3_ui_keyboard_register(p->keyboard,error))return 0;
+ if(p->name_phase==1){
+  if(!ssx3_ui_keyboard_configure_profile_name(p->keyboard,b->fe.base.controller_mask,error))return 0;
+  p->name_phase=2;
+ }
+ if(p->name_phase==2){const uint16_t *caption=NULL;
+  if(!b->fe.base.engine->locale||!ssx3_ui_locale_lookup(b->fe.base.engine->locale,
+    ssx3_ui_name_id("kT_KEYUserName"),&caption,error)){if(!*error)*error=EINVAL;return 0;}
+  if(!caption){*error=EINVAL;return 0;}
+  if(!ssx3_ui_keyboard_set_caption_wide(p->keyboard,caption,error))return 0;
+  p->name_phase=3;
+ }
+ if(p->name_phase==3){const char *name=NULL;
+  if(!ssx3_game_services_profile_name(b->frontend->process->services,b->fe.base.engine->locale,p->player,&name,error)||
+     !ssx3_ui_keyboard_set_text(p->keyboard,name,error))return 0;
+  p->name_phase=4;
+ }
+ if(p->name_phase==4){
+  if(!ssx3_ui_keyboard_register(p->keyboard,error))return 0;
+  p->name_phase=5;
+ }else {*error=EBUSY;return 0;}
  b->dialog_result=0;b->nested_input_active=1;return 1;
 }
 /*93040's callback consumes only real keyboard and save-manager owners. */
@@ -190,19 +235,27 @@ static void draw(struct ssx3_ui_context *u,struct ssx3_renderer *r,struct ssx3_c
  ssx3_fe_ui_context_draw_screens(u,r,banks);
  struct ssx3_native_game_action_owner *actions=p->base.frontend->process->actions;
  if(p->port>=4){if(!r->native_error)r->native_error=EINVAL;return;}
- if(!actions||!actions->attached||!actions->controller_slots[p->port]||
-    !actions->controller_slots[p->port]->device){if(!r->native_error)r->native_error=ENODEV;return;}
- if(!ssx3_native_controller_has_handle(actions->controller_slots[p->port]->device)){
+ if(!actions||!actions->attached){if(!r->native_error)r->native_error=ENODEV;return;}
+ struct ssx3_native_ui_controller *controller=actions->controller_slots[p->port];
+ if(!controller||!ssx3_native_controller_has_handle(controller->device)){
   int error=0;
   if(!ssx3_native_ui_controller_overlay_draw(p->base.frontend,r,banks,UINT32_C(1)<<(p->port&31),&error)){
    if(!r->native_error&&error)r->native_error=error;else ssx3_renderer_native_fail(r);
   }
  }
 }
+static int close_screens(struct ssx3_ui_context *u,int *error)
+{
+ if(!error)return 0;*error=0;if(!u){*error=EINVAL;return 0;}
+ struct ssx3_fe_profile_context *p=(void *)u;
+ if(!ssx3_ui_keyboard_close(&p->keyboard,error)||
+    !ssx3_save_context_base_close_screens(&p->base,error))return 0;
+ p->base.nested_input_active=0;p->visual_hidden=0;p->name_phase=0;return 1;
+}
 static const struct ssx3_ui_context_ops ops={
  .activate=activate,.transition=ssx3_save_context_ui_transition,.apply_activation=ssx3_save_context_ui_apply,
  .poll_deactivation=ssx3_save_context_ui_poll,.deactivate=ssx3_save_context_ui_deactivate,
- .close_screens=ssx3_save_context_ui_close,.parent_notify=parent,.update_input=ssx3_save_context_ui_input,
+ .close_screens=close_screens,.parent_notify=parent,.update_input=ssx3_save_context_ui_input,
  .handle_command=ssx3_save_context_ui_command,.draw=draw,
  .menu_query=query,.menu_notify=notice,.pair_query=pair,.pre_screen_input=pre_screen_input
 };
@@ -251,7 +304,7 @@ int ssx3_fe_profile_context_close(struct ssx3_fe_profile_context **slot,int *err
  if(p->return_context&&!p->return_context->registered){if(!ssx3_ui_context_retire(p->return_context)){*error=EBUSY;return 0;}p->return_context=NULL;}
  if(!ssx3_ui_keyboard_close(&p->keyboard,error))return 0;
  if(p->base.frontend->process->save_context==&p->base||p->base.manager)
-  if(!ssx3_save_context_base_close_screens(&p->base,error))return 0;
+  if(!close_screens(&p->base.fe.base,error))return 0;
  if(p->base.frontend->process->save_context==&p->base)p->base.frontend->process->save_context=NULL;
  ssx3_ui_context_close(&p->base.fe.base);free(p->base.prepared_write);
  if(p->owner_slot&&*p->owner_slot==p)*p->owner_slot=NULL;
@@ -263,4 +316,6 @@ int ssx3_fe_profile_context_construct(struct ssx3_fe_profile_context **slot,
 {return ssx3_fe_profile_context_construct_mode(slot,f,2,mask,error);}
 
 int ssx3_fe_profile_context_set_continuation(struct ssx3_fe_profile_context *p,unsigned value,int *error)
-{if(!error)return 0;*error=0;if(!p||value>2){*error=EINVAL;return 0;}p->continuation=value;return 1;}
+{if(!error)return 0;*error=0;if(!p||value>2){*error=EINVAL;return 0;}
+ if(p->return_phase||p->base.flag_46d||p->return_context){*error=EBUSY;return 0;}
+ p->continuation=value;return 1;}

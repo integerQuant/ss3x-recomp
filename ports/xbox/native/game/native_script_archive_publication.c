@@ -16,6 +16,7 @@ struct ssx3_script_archive_publication {
  struct ssx3_script_archive_record *root,*pending,*first,**tail;
  const char *root_name;
  unsigned root_leaf_pending,complete,closing;
+ int close_error;
 };
 int ssx3_script_archive_record_pool_open(struct ssx3_script_archive_record_pool *pool,size_t capacity,int *error)
 {
@@ -37,7 +38,11 @@ int ssx3_script_archive_record_pool_clear_roots(struct ssx3_script_archive_recor
  if(!pool||!error)return 0;*error=0;
  for(size_t i=0;i<pool->capacity;i++){
   struct ssx3_script_archive_publication **root=pool->storage[i].root_owner;
-  if(root&&!ssx3_script_archive_publication_close(root,error))return 0;
+  if(root&&*root){int done=0,e=ssx3_script_archive_publication_close_continue(root,&done);
+   int first=ssx3_script_archive_publication_close_error(*root);
+   if(first&&!pool->retire_error)pool->retire_error=first;
+   if(!done){*error=e?e:EBUSY;return 0;}
+   if(e&&!pool->retire_error)pool->retire_error=e;}
  }
  return 1;
 }
@@ -135,25 +140,37 @@ static int remove_animation(struct ssx3_script_archive_publication *p,struct ssx
  if(entry->type!=1||entry->removal_done)return 1;
  struct ssx3_animation_asset_removal outcome;
  int success=ssx3_animation_assets_remove(p->animations,entry->key,&outcome);
- if(outcome.completed)entry->removal_done=1;
+ if(outcome.completed){entry->removal_done=1;if(!success&&outcome.native_error&&!p->close_error)p->close_error=outcome.native_error;}
  if(!success){*error=outcome.native_error?outcome.native_error:EBUSY;return 0;}return 1;
 }
 static int remove_leaf(struct ssx3_script_archive_publication *p,struct ssx3_script_archive_record *entry,int *error)
 {
  if(!entry->leaf)return 1;
  if(entry->type==1)return remove_animation(p,entry,error);
- if(entry->type==2)return ssx3_script_sound_resources_remove(p->sounds,entry->key,error);
+ if(entry->type==2){if(entry->removal_done)return 1;int done=0;
+  int e=ssx3_script_sound_resources_remove_continue(p->sounds,entry->key,&done);
+  int first=ssx3_script_sound_resources_remove_error(p->sounds,entry->key);
+  if(first&&!p->close_error)p->close_error=first;
+  if(!done){*error=e?e:EBUSY;return 0;}
+  entry->removal_done=1;if(e&&!p->close_error)p->close_error=e;return 1;}
  /* F7850 treats source type zero as script cleanup, including unknown names. */
  return ssx3_script_program_unpublish(p->scripts,entry->node,&entry->pending_script,error);
 }
-int ssx3_script_archive_publication_close(struct ssx3_script_archive_publication **owner,int *error)
+int ssx3_script_archive_publication_close_error(const struct ssx3_script_archive_publication *owner)
+{return owner?owner->close_error:0;}
+int ssx3_script_archive_publication_close_continue(struct ssx3_script_archive_publication **owner,int *done)
 {
- if(!owner||!*owner||!error)return 0;*error=0;struct ssx3_script_archive_publication *p=*owner;p->closing=1;
+ if(!done)return EINVAL;*done=0;
+ if(!owner||!*owner)return EINVAL;int error=0;struct ssx3_script_archive_publication *p=*owner;p->closing=1;
  while(p->first){struct ssx3_script_archive_record *entry=p->first;
   struct ssx3_script_archive_record *next=entry->next;
-  if(!remove_leaf(p,entry,error))return 0;
+  if(!remove_leaf(p,entry,&error))return error?error:EBUSY;
   p->first=next;if(entry==p->pending)p->pending=NULL;return_record(p->pool,entry);
  }
- if(!remove_leaf(p,p->root,error))return 0;
- return_record(p->pool,p->root);ssx3_native_owned_archive_release(&p->archive);free(p->stack);free(p);*owner=NULL;return 1;
+ if(!remove_leaf(p,p->root,&error))return error?error:EBUSY;
+ error=p->close_error;return_record(p->pool,p->root);ssx3_native_owned_archive_release(&p->archive);free(p->stack);free(p);*owner=NULL;*done=1;return error;
+}
+int ssx3_script_archive_publication_close(struct ssx3_script_archive_publication **owner,int *error)
+{
+ if(!error)return 0;int done=0;*error=ssx3_script_archive_publication_close_continue(owner,&done);return done&&!*error;
 }

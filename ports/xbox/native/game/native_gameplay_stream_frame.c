@@ -1,5 +1,7 @@
 #include "native_gameplay_stream_frame.h"
+#include "native_sound_cancel_outcome.h"
 #include "native_gameplay_owner.h"
+#include "native_replay_restore.h"
 #include "native_gameplay_world.h"
 #include "native_gameplay_course.h"
 #include "native_gameplay_state_transition.h"
@@ -18,8 +20,16 @@
 
 static int stream_error(struct ssx3_native_gameplay_state *g,int error)
 {
- if(error!=EBUSY&&error!=EAGAIN&&!g->stream_frame.error)g->stream_frame.error=error;
- return error;
+ int phase_error=g->state_service.entry_incomplete&&g->state_service.current==10?g->course_phase.state10_entry_error:0;
+ if(!phase_error&&g->course)phase_error=g->course->requests.retirement.operation_error?g->course->requests.retirement.operation_error:g->course->requests.retirement.cleanup_error;
+ int consumed=phase_error?phase_error:g->world?g->world->parent.grid.world.operation_error?g->world->parent.grid.world.operation_error:
+  g->world->parent.first_error?g->world->parent.first_error:
+  g->world->parent.grid.world.consumed_retirement_error:0;
+ if(!g->stream_frame.error){
+  if(consumed)g->stream_frame.error=consumed;
+  else if(error!=EBUSY&&error!=EAGAIN)g->stream_frame.error=error;
+ }
+ return g->stream_frame.error?g->stream_frame.error:error;
 }
 static void stream_time(struct ssx3_native_gameplay_state *g)
 {
@@ -31,14 +41,26 @@ static int stream_complete(struct ssx3_native_gameplay_state *g,int *advance,int
 {
  memset(&g->stream_frame,0,sizeof g->stream_frame);*advance=value;return 0;
 }
+static int ssx3_gameplay_stream_frame_run(struct ssx3_native_gameplay_state *,int *);
 int ssx3_gameplay_stream_frame(struct ssx3_native_gameplay_state *g,int *advance)
+{
+ if(!advance)return EINVAL;*advance=0;
+ struct ssx3_native_actor_operation operation={0};
+ int e=ssx3_replay_restore_frame_enter(g,&operation,SSX3_REPLAY_SOURCE_STREAM);if(e)return e;
+ e=ssx3_gameplay_stream_frame_run(g,advance);int ended=ssx3_replay_restore_frame_leave(g,&operation);return e?e:ended;
+}
+static int ssx3_gameplay_stream_frame_run(struct ssx3_native_gameplay_state *g,int *advance)
 {
  if(!g||!advance||!g->constructed||!g->process||!g->process->callbacks)return EINVAL;
  *advance=0;if(!ssx3_process_callbacks_is_actor(g->process->callbacks))return EPERM;
  if(!g->views||!g->world||!g->course||!g->process->frontend||!g->process->frontend->game_loop||!g->process->frontend->renderer_owner||!g->process->frontend->renderer)return ENODATA;
  if(g->process->gameplay!=g||g->views->game!=g||g->views->world!=g->world||g->course->world!=g->world)return EINVAL;
  if(g->module_stop_active||g->module_runtime_unpublished||g->activation.stage)return EBUSY;
+ int restore_admission=ssx3_replay_restore_admit_frame(g);if(restore_admission)return restore_admission;
  if(g->stream_frame.error)return g->stream_frame.error;
+ if(g->world->parent.grid.world.operation_error)return stream_error(g,g->world->parent.grid.world.operation_error);
+ if(g->world->parent.first_error)return stream_error(g,g->world->parent.first_error);
+ if(g->world->parent.grid.world.consumed_retirement_error)return stream_error(g,g->world->parent.grid.world.consumed_retirement_error);
  if(ssx3_renderer_has_error(g->process->frontend->renderer))return EIO;
  int e=0,ready=0;
  if(!g->stream_frame.stage){
@@ -87,10 +109,20 @@ int ssx3_gameplay_stream_frame(struct ssx3_native_gameplay_state *g,int *advance
  if(g->stream_frame.stage==11)return stream_complete(g,advance,0);
  return stream_error(g,EINVAL);
 }
-int ssx3_gameplay_stream_frame_abort(struct ssx3_native_gameplay_state *g)
+int ssx3_gameplay_stream_frame_abort_continue(struct ssx3_native_gameplay_state *g,struct ssx3_sound_cancel_outcome *out)
 {
+ if(!out)return EINVAL;memset(out,0,sizeof *out);
  if(!g||!g->process||!g->process->callbacks)return EINVAL;
  if(!ssx3_process_callbacks_is_actor(g->process->callbacks))return EPERM;
  if(g->state_service.entry_incomplete||g->state_two.active||g->state_three.stage||g->state_three_update.stage||g->state_service.state_four_stage||g->state_service.state_one_stage||g->state_service.state_one_update_stage||g->state_service.course_entry_stage||g->state_service.course_transition_stage||g->state_service.course_caller_stage)return EBUSY;
- int error=g->stream_frame.error;memset(&g->stream_frame,0,sizeof g->stream_frame);return error;
+ out->operation_error=g->stream_frame.error;
+ if(g->course){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_course_requests_cancel_pass_continue(&g->course->requests,&child);
+  if(child.operation_error&&!out->operation_error)out->operation_error=child.operation_error;
+  if(child.cleanup_error&&!out->cleanup_error)out->cleanup_error=child.cleanup_error;
+  if(!child.completed){out->pending=child.pending&&!out->operation_error&&!out->cleanup_error;return e?e:EBUSY;}}
+ memset(&g->stream_frame,0,sizeof g->stream_frame);out->completed=1;return out->cleanup_error;
+}
+int ssx3_gameplay_stream_frame_abort(struct ssx3_native_gameplay_state *g)
+{
+ struct ssx3_sound_cancel_outcome out={0};int e=ssx3_gameplay_stream_frame_abort_continue(g,&out);return out.completed?out.operation_error:e;
 }

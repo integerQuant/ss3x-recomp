@@ -9,7 +9,7 @@ struct ssx3_native_game_state;
  * task until the execution manager really retires the pending work. */
 /* ready/draw return the original low-byte value. Destroy reports whether
  * it actually consumed the owner even if a later native cleanup failed. */
-struct ssx3_native_game_state_result {int native_error;unsigned char value,consumed;};
+struct ssx3_native_game_state_result {int native_error;unsigned char value,consumed,stopped;};
 struct ssx3_native_game_state_ops {
  struct ssx3_native_game_state_result (*destroy)(struct ssx3_native_game_state *);
  struct ssx3_native_game_state_result (*stop)(struct ssx3_native_game_state *);

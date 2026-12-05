@@ -167,14 +167,14 @@ int ssx3_player_replay_animation_read(struct ssx3_replay_frame *f,struct ssx3_me
   uint32_t count;e=ssx3_replay_frame_read(f,&count,4);if(e)return e;
   struct ssx3_menu_animation_node **tail=&l->head;
   for(uint32_t j=0;j<count;j++){
-   if(!f->read_cursor||f->read_cursor>=f->payload+f->bytes)return ENODATA;
+   uint32_t remaining;e=ssx3_replay_frame_remaining(f,&remaining);if(e)return e;if(!remaining)return ENODATA;
    struct ssx3_menu_animation_node *n=calloc(1,sizeof *n);if(!n)return ENOMEM;
    e=node_fields(f,n,1);if(e){free(n);return e;}
    uint32_t modifiers;e=ssx3_replay_frame_read(f,&modifiers,4);
    if(e){free(n);return e;}
    struct ssx3_menu_animation_modifier **mtail=&n->modifiers;
    for(uint32_t k=0;k<modifiers;k++){
-    if(!f->read_cursor||f->read_cursor>=f->payload+f->bytes){e=ENODATA;break;}
+    e=ssx3_replay_frame_remaining(f,&remaining);if(e)break;if(!remaining){e=ENODATA;break;}
     struct ssx3_menu_animation_modifier *m=calloc(1,sizeof *m);if(!m){e=ENOMEM;break;}
     *mtail=m;mtail=&m->next;
     unsigned char raw[16];e=ssx3_replay_frame_read(f,raw,16);if(e)break;

@@ -25,7 +25,7 @@ static void execute_quad(struct ssx3_command *base, struct ssx3_renderer *r)
         goto failed;
     return;
 failed:
-    r->native_error = 1;
+    ssx3_renderer_native_fail(r);
 }
 const struct ssx3_command_ops ssx3_quad_command_ops = { execute_quad };
 
@@ -56,7 +56,7 @@ static void execute_glyphs(struct ssx3_command *base, struct ssx3_renderer *r)
     } while (command);
     return;
 failed:
-    r->native_error = 1;
+    ssx3_renderer_native_fail(r);
 }
 const struct ssx3_command_ops ssx3_glyph_command_ops = { execute_glyphs };
 
@@ -66,7 +66,7 @@ static void execute_clear(struct ssx3_command *base, struct ssx3_renderer *r)
     uint8_t rgba[4];
     if (r->native_error) return;
     ssx3_native_game_color(command->color, rgba);
-    if (!ssx3_renderer_clear(r, rgba, 1.0f, 0)) r->native_error = 1;
+    if (!ssx3_renderer_clear(r, rgba, 1.0f, 0)) ssx3_renderer_native_fail(r);
 }
 const struct ssx3_command_ops ssx3_clear_command_ops = { execute_clear };
 
@@ -80,7 +80,7 @@ static void execute_texture_target(struct ssx3_command *base, struct ssx3_render
         !ssx3_renderer_bind_texture_target(r, command->captured_target?command->captured_target->image:*command->texture_slot)) goto failed;
     return;
 failed:
-    r->native_error = 1;
+    ssx3_renderer_native_fail(r);
 }
 const struct ssx3_command_ops ssx3_texture_target_command_ops = { execute_texture_target };
 
@@ -92,7 +92,7 @@ static void execute_default_target(struct ssx3_command *base, struct ssx3_render
                                 VK_COLOR_COMPONENT_B_BIT;
     if (!ssx3_renderer_set_color_write(r, rgb) ||
         !ssx3_renderer_set_targets(r, r->default_color_target, r->default_depth_target))
-        r->native_error = 1;
+        ssx3_renderer_native_fail(r);
 }
 const struct ssx3_command_ops ssx3_default_target_command_ops = { execute_default_target };
 
@@ -113,7 +113,7 @@ static void execute_lines(struct ssx3_command *base, struct ssx3_renderer *r)
     }
     return;
 failed:
-    r->native_error = 1;
+    ssx3_renderer_native_fail(r);
 }
 const struct ssx3_command_ops ssx3_line_command_ops = { execute_lines };
 
@@ -142,7 +142,7 @@ static void execute_strip_chain(struct ssx3_command *base, struct ssx3_renderer 
     memcpy(r->primitive_parameters,zero,sizeof r->primitive_parameters);
     return;
 failed:
-    r->native_error = 1;
+    ssx3_renderer_native_fail(r);
 }
 const struct ssx3_command_ops ssx3_strip_chain_command_ops = { execute_strip_chain };
 
@@ -166,7 +166,7 @@ static void execute_indexed_strip(struct ssx3_command *base, struct ssx3_rendere
     if (!ssx3_renderer_submit_indexed_strip(r,command)) goto failed;
     return;
 failed:
-    r->native_error = 1;
+    ssx3_renderer_native_fail(r);
 }
 const struct ssx3_command_ops ssx3_indexed_strip_command_ops = { execute_indexed_strip };
 
@@ -185,7 +185,7 @@ static void execute_quad_batch(struct ssx3_command *base, struct ssx3_renderer *
     if (!ssx3_renderer_submit_sphere(r,command)) goto failed;
     return;
 failed:
-    r->native_error = 1;
+    ssx3_renderer_native_fail(r);
 }
 const struct ssx3_command_ops ssx3_quad_batch_command_ops = { execute_quad_batch };
 
@@ -245,7 +245,7 @@ static void execute_mesh_draw(struct ssx3_command *base,struct ssx3_renderer *r)
     r->alternate_transform_active=1;
     goto done;
 failed:
-    r->native_error=1;
+    ssx3_renderer_native_fail(r);
 done:
     ssx3_menu_scene_lifetime_release(&part_loan);
     ssx3_menu_scene_lifetime_release(&morph_loan);
@@ -259,7 +259,7 @@ static void execute_mesh_strip(struct ssx3_command *base, struct ssx3_renderer *
     const struct ssx3_mesh_strip_command *command = (const struct ssx3_mesh_strip_command *)base;
     if (r->native_error || (r->globals->mesh_disable_flags & 2u)) return;
     if (!ssx3_renderer_submit_mesh_strip(r,command)) {
-        r->native_error = 1;
+        ssx3_renderer_native_fail(r);
         return;
     }
     r->alternate_transform_active = 1;
@@ -286,7 +286,7 @@ static void execute_occlusion(struct ssx3_command *base, struct ssx3_renderer *r
     command->slot->state=2;
     return;
 failed:
-    r->native_error = 1;
+    ssx3_renderer_native_fail(r);
 }
 const struct ssx3_command_ops ssx3_occlusion_command_ops = { execute_occlusion };
 
@@ -300,9 +300,9 @@ static void execute_geometry_chain(struct ssx3_command *base,struct ssx3_rendere
     if (r->native_error) return;
     if (r->alternate_transform_active) {
         ssx3_renderer_restore_standard_transform(r);r->alternate_transform_active=0;
-        if (!ssx3_renderer_reset_derived_state(r)) {r->native_error=1;return;}
+        if (!ssx3_renderer_reset_derived_state(r)) {ssx3_renderer_native_fail(r);return;}
     }
-    if (!ssx3_renderer_grid_resolve(r,&selection)) {r->native_error=1;return;}
+    if (!ssx3_renderer_grid_resolve(r,&selection)) {ssx3_renderer_native_fail(r);return;}
     uint32_t byte_offset=c->range->first_vertex*36u;
     if (r->globals->grid_draw_enabled) {
         enum ssx3_grid_material material=c->mode?SSX3_GRID_ALTERNATE:SSX3_GRID_STANDARD;
@@ -316,7 +316,7 @@ static void execute_geometry_chain(struct ssx3_command *base,struct ssx3_rendere
     for (unsigned i=0;i<4;i++) r->current.texture_id[i]=INT16_MAX;
     /* Source clears the grid stream even on its disabled branch. */
     if (!ssx3_renderer_grid_unbind(r)) ok=0;
-    if (!ok) r->native_error=1;
+    if (!ok) ssx3_renderer_native_fail(r);
 }
 const struct ssx3_command_ops ssx3_geometry_chain_command_ops={execute_geometry_chain};
 
@@ -328,14 +328,14 @@ static void execute_indexed_grid(struct ssx3_command *base,struct ssx3_renderer 
     if (r->native_error) return;
     if (r->alternate_transform_active) {
         ssx3_renderer_restore_standard_transform(r);r->alternate_transform_active=0;
-        if (!ssx3_renderer_reset_derived_state(r)) {r->native_error=1;return;}
+        if (!ssx3_renderer_reset_derived_state(r)) {ssx3_renderer_native_fail(r);return;}
     }
-    if (!ssx3_renderer_grid_resolve(r,&selection)) {r->native_error=1;return;}
+    if (!ssx3_renderer_grid_resolve(r,&selection)) {ssx3_renderer_native_fail(r);return;}
     if (!ssx3_renderer_grid_bind(r,&selection,c->range->first_vertex*36u,
                                  SSX3_GRID_TRANSFORMED,c->transform)) ok=0;
     else if (!ssx3_renderer_grid_draw(r,selection.geometry,c->grid_index)) ok=0;
     if (!ssx3_renderer_grid_unbind(r)) ok=0;
-    if (!ok) r->native_error=1;
+    if (!ok) ssx3_renderer_native_fail(r);
 }
 const struct ssx3_command_ops ssx3_indexed_grid_command_ops={execute_indexed_grid};
 
@@ -348,12 +348,12 @@ static void execute_fullscreen_blit(struct ssx3_command *base,struct ssx3_render
     if (r->native_error) return;
     /* Texture object lifetime and selector validity are established when the
      * command is admitted. A missing native object is a real owner failure. */
-    if (!c->target || !r->capture_source) {r->native_error=1;return;}
+    if (!c->target || !r->capture_source) {ssx3_renderer_native_fail(r);return;}
     /* Source resolves the copied selector at execution. A removed/reused
      * selector is not replaced with the retained former native image. */
     if(c->target_selector>=2048u||r->textures.entry[c->target_selector]!=c->target){r->native_error=ENOTSUP;return;}
     struct ssx3_game_texture *target=c->target;
-    if (!target->image) {r->native_error=1;return;}
+    if (!target->image) {ssx3_renderer_native_fail(r);return;}
     VkColorComponentFlags all=VK_COLOR_COMPONENT_R_BIT|VK_COLOR_COMPONENT_G_BIT|
                               VK_COLOR_COMPONENT_B_BIT|VK_COLOR_COMPONENT_A_BIT;
     VkColorComponentFlags rgb=VK_COLOR_COMPONENT_R_BIT|VK_COLOR_COMPONENT_G_BIT|VK_COLOR_COMPONENT_B_BIT;
@@ -378,7 +378,7 @@ static void execute_fullscreen_blit(struct ssx3_command *base,struct ssx3_render
     if (!ssx3_renderer_set_color_write(r,rgb)) ok=0;
     if (!ssx3_renderer_set_targets(r,r->default_color_target,r->default_depth_target)) ok=0;
     if (ok) r->skip_present_once=1;
-    else r->native_error=1;
+    else ssx3_renderer_native_fail(r);
 }
 const struct ssx3_command_ops ssx3_fullscreen_blit_command_ops={execute_fullscreen_blit};
 
@@ -397,13 +397,13 @@ static void execute_wrapped_points(struct ssx3_command *base,struct ssx3_rendere
     c->lower_bound_size[3]=ssx3_native_original_mul_f32(
         r->globals->effect_size_scale,c->lower_bound_size[3]);
     struct ssx3_wrapped_point_operation operation;
-    if (!ssx3_wrapped_point_begin(&operation,c)) {r->native_error=1;return;}
+    if (!ssx3_wrapped_point_begin(&operation,c)) {ssx3_renderer_native_fail(r);return;}
     if (r->alternate_transform_active) {
         ssx3_renderer_restore_standard_transform(r);
         r->alternate_transform_active=0;
-        if (!ssx3_renderer_reset_derived_state(r)) {r->native_error=1;return;}
+        if (!ssx3_renderer_reset_derived_state(r)) {ssx3_renderer_native_fail(r);return;}
     }
-    if (!ssx3_renderer_submit_wrapped_points(r,&operation,c))r->native_error=1;
+    if (!ssx3_renderer_submit_wrapped_points(r,&operation,c))ssx3_renderer_native_fail(r);
 }
 const struct ssx3_command_ops ssx3_wrapped_points_command_ops={execute_wrapped_points};
 
@@ -418,7 +418,7 @@ static void execute_animated_points(struct ssx3_command *base,struct ssx3_render
     if (r->alternate_transform_active) {
         ssx3_renderer_restore_standard_transform(r);
         r->alternate_transform_active=0;
-        if (!ssx3_renderer_reset_derived_state(r)) {r->native_error=1;return;}
+        if (!ssx3_renderer_reset_derived_state(r)) {ssx3_renderer_native_fail(r);return;}
     }
     uint32_t iteration=0;
     for (;;) {
@@ -426,7 +426,7 @@ static void execute_animated_points(struct ssx3_command *base,struct ssx3_render
         memcpy(&signed_iteration,&iteration,sizeof signed_iteration);
         float current=ssx3_native_original_i32_f32(signed_iteration);
         if (ssx3_native_original_compare_f32(current,c->effect.color_scale[1])!=SSX3_NUM_LESS) break;
-        if (!ssx3_renderer_submit_animated_points(r,&operation,c)) {r->native_error=1;return;}
+        if (!ssx3_renderer_submit_animated_points(r,&operation,c)) {ssx3_renderer_native_fail(r);return;}
         ++iteration;
         c->effect.time_control[0]=ssx3_native_original_add_f32(c->effect.time_control[0],c->effect.time_control[3]);
         c->effect.color_scale[3]=ssx3_native_original_add_f32(c->effect.color_scale[2],c->effect.color_scale[3]);
@@ -442,17 +442,17 @@ static void execute_animated_points_variant(struct ssx3_command *base,struct ssx
     if (r->native_error) return;
     if (c->track_variant==0) {
         struct ssx3_particle_track_operation operation;
-        if (!ssx3_particle_track_begin(&operation,c)) {r->native_error=1;return;}
+        if (!ssx3_particle_track_begin(&operation,c)) {ssx3_renderer_native_fail(r);return;}
         if (r->alternate_transform_active) {
             ssx3_renderer_restore_standard_transform(r);
             r->alternate_transform_active=0;
-            if (!ssx3_renderer_reset_derived_state(r)) {r->native_error=1;return;}
+            if (!ssx3_renderer_reset_derived_state(r)) {ssx3_renderer_native_fail(r);return;}
         }
         operation.point_count=c->point_count;
         uint32_t iteration=0;
         float current=0.0f;
         while (ssx3_native_original_compare_f32(current,c->effect.color_scale[1])==SSX3_NUM_LESS) {
-            if (!ssx3_renderer_submit_particle_tracks(r,&operation)) {r->native_error=1;return;}
+            if (!ssx3_renderer_submit_particle_tracks(r,&operation)) {ssx3_renderer_native_fail(r);return;}
             c->effect.time_control[0]=ssx3_native_original_add_f32(c->effect.time_control[3],c->effect.time_control[0]);
             float phase=ssx3_native_original_add_f32(c->effect.color_scale[3],c->effect.color_scale[2]);
             c->effect.color_scale[3]=phase;
@@ -465,18 +465,18 @@ static void execute_animated_points_variant(struct ssx3_command *base,struct ssx
         return;
     }
     struct ssx3_particle_color_operation operation;
-    if (!ssx3_particle_color_begin(&operation,c)) {r->native_error=1;return;}
+    if (!ssx3_particle_color_begin(&operation,c)) {ssx3_renderer_native_fail(r);return;}
     if (r->alternate_transform_active) {
         ssx3_renderer_restore_standard_transform(r);
         r->alternate_transform_active=0;
-        if (!ssx3_renderer_reset_derived_state(r)) {r->native_error=1;return;}
+        if (!ssx3_renderer_reset_derived_state(r)) {ssx3_renderer_native_fail(r);return;}
     }
     /* 1CCCC6 snapshots the draw count after the restore callback. */
     operation.point_count=c->point_count;
     uint32_t iteration=0;
     float current=0.0f;
     while (ssx3_native_original_compare_f32(current,c->effect.color_scale[1])==SSX3_NUM_LESS) {
-        if (!ssx3_renderer_submit_particle_colors(r,&operation)) {r->native_error=1;return;}
+        if (!ssx3_renderer_submit_particle_colors(r,&operation)) {ssx3_renderer_native_fail(r);return;}
         c->effect.time_control[0]=ssx3_native_original_add_f32(c->effect.time_control[3],c->effect.time_control[0]);
         float phase=ssx3_native_original_add_f32(c->effect.color_scale[3],c->effect.color_scale[2]);
         c->effect.color_scale[3]=phase;

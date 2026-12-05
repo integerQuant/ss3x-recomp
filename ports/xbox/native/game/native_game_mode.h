@@ -5,6 +5,7 @@
 #include "native_game_mode_selection.h"
 #include "native_frontend_map.h"
 #include "native_game_random.h"
+#include "native_sound_cancel_outcome.h"
 /* Construction, common reset, singleton publication and destruction are represented.
  * Handler methods and their data must be added from their real consumers
  * before this owner can be used for game-mode selection. */
@@ -53,6 +54,7 @@ struct ssx3_game_mode_process {
  char *track_override;
  size_t track_capacity;
  unsigned prepared,service_borrowers,partial;
+ struct {const void *caller;int error;unsigned executing,touched;int32_t selected;} selected_start;
  /* Native admission for CEEE0/CF080-produced handler0 rows. */
  uint8_t handler0_scores_ready;
 };
@@ -96,6 +98,10 @@ int ssx3_game_mode_handler0_start(struct ssx3_game_mode_process *,struct ssx3_pl
 int ssx3_game_mode_handler0_result(struct ssx3_game_mode_process *,struct ssx3_player_manager *,struct ssx3_game_services_owner *,struct ssx3_character_process *,const struct ssx3_game_services_data *,unsigned);
 struct ssx3_rider_award_services;struct ssx3_game_score_entry;struct ssx3_frontend_rules;struct ssx3_ui_locale;struct ssx3_native_replay;struct ssx3_mode_award_words;struct ssx3_game_result;
 int ssx3_game_mode_start_selected(struct ssx3_game_mode_process *,struct ssx3_player_manager *,struct ssx3_game_services_owner *,const struct ssx3_character_process *,const struct ssx3_game_services_data *);
+int ssx3_game_mode_start_selected_owned_continue(struct ssx3_game_mode_process *,struct ssx3_player_manager *,struct ssx3_game_services_owner *,const struct ssx3_character_process *,const struct ssx3_game_services_data *,const void *,int *,struct ssx3_sound_cancel_outcome *);
+int ssx3_game_mode_start_selected_owned_abort_continue(struct ssx3_game_mode_process *,const void *,struct ssx3_sound_cancel_outcome *);
+int ssx3_game_mode_select_event(struct ssx3_game_mode_process *,int32_t,struct ssx3_player_manager *,struct ssx3_game_services_owner *,const struct ssx3_character_process *,const struct ssx3_game_services_data *);
+int ssx3_game_mode_select_event_owned_continue(struct ssx3_game_mode_process *,int32_t,struct ssx3_player_manager *,struct ssx3_game_services_owner *,const struct ssx3_character_process *,const struct ssx3_game_services_data *,const void *,int *,struct ssx3_sound_cancel_outcome *);
 int ssx3_game_mode_selected_handler(const struct ssx3_game_mode_process *,int32_t *);
 int ssx3_game_mode_handler0_submit_result(struct ssx3_game_mode_process *,struct ssx3_player_manager *,struct ssx3_rider_award_services *,struct ssx3_game_services_data *,const struct ssx3_frontend_rules *,struct ssx3_ui_locale *,const struct ssx3_native_replay *,unsigned,const struct ssx3_game_result *);
 /* D4E10 borrows existing participant state from the actual process+C0 owner. */

@@ -85,7 +85,8 @@ int ssx3_menu_actor_update_pose(struct ssx3_menu_actor *,struct ssx3_renderer *)
 /* 82A54 continuation, after the actual animation operations.
  * Returns false at the still-unconverted enabled C74 update boundary. */
 int ssx3_menu_actor_update_particle_continuation(struct ssx3_menu_actor *,struct ssx3_renderer *,
- struct ssx3_animation_process *,const struct ssx3_particle_action_game_data *);
+ struct ssx3_animation_process *,const struct ssx3_particle_action_game_data *,
+ const struct ssx3_menu_animation_catalog *,struct ssx3_game_random *);
 /* 82390: mesh scene, actual animation and auxiliary destructors, then 81550. */
 int ssx3_menu_actor_stop(struct ssx3_menu_actor *,struct ssx3_renderer *);
 /*82670 releases all256 remaining saved selectors after82390. The embedding

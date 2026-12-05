@@ -62,7 +62,7 @@ int ssx3_native_mesh_strip_drawable_open(struct ssx3_mesh_strip_drawable *d,
  uint64_t index_count=(uint64_t)(uint32_t)columns*((uint32_t)rows-1u)*2u;
  /* Original allocation-size products are 32-bit. Refuse wrapped source
   * extents until the allocator's wrapped cases have real native owners. */
- if(vertex_count>UINT32_MAX/24u || index_count>UINT32_MAX/2u ||
+ if(vertex_count>(uint64_t)UINT16_MAX+1u || vertex_count>UINT32_MAX/24u || index_count>UINT32_MAX/2u ||
     vertex_count>SIZE_MAX/24u || index_count>SIZE_MAX/2u)return 0;
  d->renderer=r;d->columns=columns;d->rows=rows;d->selection=-1;d->swap_pending=0;
  d->index_count=(uint32_t)index_count;

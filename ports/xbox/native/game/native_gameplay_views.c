@@ -11,6 +11,7 @@
 #include "native_script_runtime.h"
 #include "native_script_embedded.h"
 #include "native_script_archive_slots.h"
+#include "native_sound_cancel_outcome.h"
 #include "native_gameplay_owner.h"
 #include "native_game_view.h"
 #include "native_game_view_layout.h"
@@ -207,18 +208,22 @@ int ssx3_native_gameplay_close_effect_settings(struct ssx3_native_gameplay_state
 /* CC96D reaches FB530 after the World/Player teardown. This is its actual
  * idle channel/queue destruction component; other FB530 effects retain their
  * own callers and native owners. The Script process remains alive afterward. */
-int ssx3_native_gameplay_close_script_channels(struct ssx3_native_gameplay_state *game)
+static int close_script_channels(struct ssx3_native_gameplay_state *game,struct ssx3_script_close_outcome *out)
 {
+ if(!out)return EINVAL;*out=(struct ssx3_script_close_outcome){0};
  if(game&&(game->simulation_frame.stage||game->stream_frame.stage||game->ui_frame.stage||game->message_sound.stage))return EBUSY;
  if(!game||!game->constructed)return EINVAL;
- struct ssx3_native_script_runtime *r=game->script_channels;if(!r)return 0;
+ struct ssx3_native_script_runtime *r=game->script_channels;if(!r){out->completed=1;return 0;}
+ out->operation_error=r->channel_close_operation_error;out->cleanup_error=r->channel_close_error;
  if(game->activation.stage||ssx3_gameplay_state_one_needs_script(game))return EBUSY;
  if(r->channel_owner!=game)return EINVAL;
  if(r->module_stage&&(r->phase_borrowers||r->world_marker_borrowers))return EBUSY;
  int e=0;
  if(r->module_stage){
-  if(r->course.channels_constructed)for(unsigned i=0;i<4;i++){
-   e=ssx3_script_course_cancel_channel(r,i);if(e)return e;
+  if(r->course.channels_constructed)for(unsigned i=0;i<4;i++){struct ssx3_sound_cancel_outcome child={0};
+   e=ssx3_script_course_cancel_channel_continue(r,i,&child);
+   struct ssx3_script_close_outcome closed={child.completed,child.operation_error,child.cleanup_error};ssx3_native_script_retain_close_result(r,&closed);
+   if(!child.completed)return e?e:EBUSY;
   }
  }else {e=ssx3_script_course_retire_channels(r);if(e)return e;}
  if(r->module_stage){
@@ -227,19 +232,26 @@ int ssx3_native_gameplay_close_script_channels(struct ssx3_native_gameplay_state
    * partially retired context and its loans if a real leave fails. */
   for(unsigned i=0;i<16;i++){
    struct ssx3_native_script_context *c=&r->contexts[i];
-   if(c->active){if(!ssx3_native_script_stop_loaded(r,c,&native))return native?native:EIO;}
+   if(c->active){struct ssx3_script_close_outcome child={0};native=ssx3_native_script_stop_loaded_continue(r,c,&child);
+    out->operation_error=r->channel_close_operation_error;out->cleanup_error=r->channel_close_error;
+    if(!child.completed)return native?native:EBUSY;}
    else if(c->cleanup_pending||c->task||c->descriptor)return EBUSY;
   }
   struct ssx3_native_script_embedded *embedded=r->observers.embedded;
   if(embedded){
-   if(!ssx3_native_script_embedded_remove(embedded,r,&native))return native?native:EIO;
-   /* The process still owns the embedded objects for a later GameModule. */
+   struct ssx3_sound_cancel_outcome child={0};native=ssx3_native_script_embedded_remove_continue(embedded,r,&child);
+   struct ssx3_script_close_outcome closed={child.completed,child.operation_error,child.cleanup_error};ssx3_native_script_retain_close_result(r,&closed);
+   if(!child.completed)return native?native:EBUSY;
    r->observers.embedded=embedded;
   }
   struct ssx3_native_file_result result={0};
-  if(!ssx3_script_course_close(r,&result,&native))return native?native:EIO;
+  struct ssx3_script_close_outcome course={0};native=ssx3_script_course_close_continue(r,&result,&course);
+  out->operation_error=r->channel_close_operation_error;out->cleanup_error=r->channel_close_error;
+  if(!course.completed)return native?native:EBUSY;
   for(unsigned i=0;i<10;i++){
-   if(!ssx3_native_script_archive_close(r->archives,&r->archives->slots[i],&result,&native))return native?native:EIO;
+   struct ssx3_script_close_outcome child={0};native=ssx3_native_script_archive_close_continue(r->archives,&r->archives->slots[i],&result,&child);
+   ssx3_native_script_retain_close_result(r,&child);out->operation_error=r->channel_close_operation_error;out->cleanup_error=r->channel_close_error;
+   if(!child.completed)return native?native:EBUSY;
    if(i==0&&r->module_key_active){*r->course.source_key=10;r->module_key_active=0;}
    if(r->course.archive_finishing&(1u<<i)){
     *r->course.source_key=10;r->course.archive_finishing&=(uint16_t)~(1u<<i);
@@ -251,7 +263,20 @@ int ssx3_native_gameplay_close_script_channels(struct ssx3_native_gameplay_state
   for(unsigned i=0;i<16;i++)if(r->contexts[i].descriptor)return EBUSY;
   free(r->descriptors);r->descriptors=r->free_descriptors=NULL;
  }
- r->channel_owner=NULL;game->script_channels=NULL;return 0;
+ out->operation_error=r->channel_close_operation_error;out->cleanup_error=r->channel_close_error;out->completed=1;
+ r->channel_close_operation_error=r->channel_close_error=0;r->channel_owner=NULL;game->script_channels=NULL;return out->cleanup_error;
+}
+
+int ssx3_native_gameplay_close_script_channels_continue(struct ssx3_native_gameplay_state *game,struct ssx3_script_close_outcome *out)
+{
+ if(!out)return EINVAL;int error=close_script_channels(game,out);
+ if(!out->completed&&game&&game->script_channels){out->operation_error=game->script_channels->channel_close_operation_error;out->cleanup_error=game->script_channels->channel_close_error;}
+ return error;
+}
+int ssx3_native_gameplay_close_script_channels(struct ssx3_native_gameplay_state *game)
+{
+ struct ssx3_script_close_outcome out={0};int error=ssx3_native_gameplay_close_script_channels_continue(game,&out);
+ return out.operation_error?out.operation_error:error;
 }
 
 /* The GameModule's 1B1F10 font is a separate real owner, not the two process

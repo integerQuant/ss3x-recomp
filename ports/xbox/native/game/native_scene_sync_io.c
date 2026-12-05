@@ -9,13 +9,14 @@ struct sync_scope {
  struct ssx3_native_file_result result;
  int close_only;
  int allow_file_errors,completed,allow_short_read;
- int read_completed,close_completed;
+ int read_completed,close_completed,submitted,close_submitted;
  struct ssx3_native_file_result read_result,close_result;
 };
 static int request(struct sync_scope *scope,struct ssx3_native_file_request *q)
 {
- scope->completed=0;
+ scope->completed=0;scope->submitted=0;
  if(!ssx3_native_file_submit(scope->channel,q)) {scope->result=q->result;return 0;}
+ scope->submitted=1;
  int error=0;int waited=ssx3_native_file_wait(scope->channel,q,&error);
  /* This request has no callback. Retirement joins the actual worker before
   * its stack storage can leave the priority scope. */
@@ -31,10 +32,11 @@ static int request(struct sync_scope *scope,struct ssx3_native_file_request *q)
 }
 static int close_file(struct sync_scope *scope,unsigned char priority)
 {
- if(!*scope->file){scope->completed=1;return 1;}
+ if(!*scope->file){scope->completed=scope->close_completed=1;return 1;}
  struct ssx3_native_file_request q={.job=SSX3_NATIVE_FILE_CLOSE,.priority=priority,
   .input.close={*scope->file}};
- int ok=request(scope,&q);
+ int ok=request(scope,&q);scope->close_submitted=scope->submitted;scope->close_result=scope->result;
+ scope->close_completed=scope->submitted&&!q.input.close.file;
  /* Successful CLOSE retirement consumes the real file even if a later host
   * wait error is reported. A failed close retains it for cleanup/retry. */
  if(!q.input.close.file)*scope->file=NULL;
@@ -92,6 +94,15 @@ int ssx3_scene_sync_read(struct ssx3_native_file_channel *channel,const char *pa
  }
  struct sync_scope scope={.channel=channel,.path=path,.destination=destination,.bytes=bytes,.file=file};
  return invoke(&scope,priority,result);
+}
+int ssx3_scene_sync_close_continue(struct ssx3_native_file_channel *channel,int priority,struct ssx3_native_file **file,
+ struct ssx3_native_file_result *result,struct ssx3_scene_sync_close_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_scene_sync_close_outcome){0};
+ struct sync_scope scope={.channel=channel,.file=file,.close_only=1};
+ int ok=invoke(&scope,priority,result);out->completed=(unsigned)scope.close_completed;out->submitted=(unsigned)scope.close_submitted;
+ int e=ok?0:result&&result->native_error?result->native_error:EIO;
+ if(!ok&&(scope.close_submitted||scope.close_completed))out->cleanup_error=e;return e;
 }
 int ssx3_scene_sync_close(struct ssx3_native_file_channel *channel,int priority,
  struct ssx3_native_file **file,struct ssx3_native_file_result *result)

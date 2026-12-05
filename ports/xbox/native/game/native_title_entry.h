@@ -20,6 +20,7 @@ struct ssx3_native_title_inputs {
  /* Borrow a real 16-byte key through close, or NULL/0 when unavailable.
   * Actual signed save operations then fail with ENOKEY. */
  const uint8_t *save_signature_key;size_t save_signature_key_bytes;
+ const uint8_t *save_platform_key;size_t save_platform_key_bytes;
  const ssx3_native_output_settings *audio;
  size_t geometry_slots;
  uint32_t refresh,duration;

@@ -4,7 +4,7 @@
 #include <pthread.h>
 #include <sched.h>
 #include <stdlib.h>
-struct input_request {struct ssx3_native_replay_input *replay;struct ssx3_native_replay_batch *batch;struct input_request *next;int operation,claimed,done;unsigned port;int present;ssx3_host_input_selection selection;uint64_t token;ssx3_host_input_sdl_profile profile;ssx3_host_input_report report;ssx3_host_input_rumble rumble;ssx3_host_input_code result;};
+struct input_request {struct ssx3_native_replay_input *replay;struct ssx3_native_replay_batch *batch;struct input_request *next;int operation,claimed,done;unsigned port;int present;ssx3_host_input_selection selection;uint64_t token;ssx3_host_input_sdl_profile profile;ssx3_host_input_report report;ssx3_host_input_retirement retirement;ssx3_host_input_rumble rumble;ssx3_host_input_code result;};
 struct ssx3_native_input_owner {ssx3_host_input *host;pthread_t actor;pthread_mutex_t queue_lock,host_lock;pthread_cond_t changed;struct input_request *head,**tail;ssx3_native_input_wake wake;ssx3_native_input_background_allowed background_allowed;ssx3_native_input_describe describe;ssx3_native_input_resolve_port resolve_port;ssx3_native_input_device_transition transition;void *wake_context;unsigned in_flight;int stopping;};
 int ssx3_native_input_owner_open(struct ssx3_native_input_owner **out,ssx3_host_input *host,ssx3_native_input_wake wake,ssx3_native_input_background_allowed background_allowed,ssx3_native_input_describe describe,ssx3_native_input_resolve_port resolve_port,ssx3_native_input_device_transition transition,void *context,int *error)
 {
@@ -19,9 +19,9 @@ fail_alloc:free(o);*error=e;return 0;
 static void perform(struct ssx3_native_input_owner *o,struct input_request *q)
 {if(q->operation==6){ssx3_native_replay_input_capture_raw(q->replay,q->batch);q->result=SSX3_HOST_INPUT_OK;return;}
  pthread_mutex_lock(&o->host_lock);
- switch(q->operation){case 1:q->result=ssx3_host_input_open_unarmed(o->host,&q->selection,&q->token);if(q->result==SSX3_HOST_INPUT_OK){o->transition(o->wake_context,&q->selection,q->token,1);q->result=o->describe(o->wake_context,&q->selection,&q->profile);}break;
- case 2:q->result=o->background_allowed(o->wake_context)?ssx3_host_input_poll_background_controller(o->host,q->token,&q->report):ssx3_host_input_poll(o->host,q->token,&q->report);break;
- case 3:q->result=o->background_allowed(o->wake_context)?ssx3_host_input_rumble_background_controller(o->host,q->token,&q->rumble):ssx3_host_input_set_rumble(o->host,q->token,&q->rumble);break;
+ switch(q->operation){case 1:q->result=ssx3_host_input_open_unarmed_retirement(o->host,&q->selection,&q->token,&q->retirement);if(q->token)o->transition(o->wake_context,&q->selection,q->token,1);if(q->result==SSX3_HOST_INPUT_OK)q->result=o->describe(o->wake_context,&q->selection,&q->profile);break;
+ case 2:q->result=ssx3_host_input_poll_retirement(o->host,q->token,&q->report,o->background_allowed(o->wake_context),&q->retirement);if(q->retirement.consumed)o->transition(o->wake_context,NULL,q->token,0);break;
+ case 3:q->result=ssx3_host_input_rumble_retirement(o->host,q->token,&q->rumble,o->background_allowed(o->wake_context),&q->retirement);if(q->retirement.consumed)o->transition(o->wake_context,NULL,q->token,0);break;
  case 5:q->result=o->resolve_port(o->wake_context,q->port,&q->selection,&q->present);break;
  default:q->result=ssx3_host_input_close(o->host,q->token);if(q->result==SSX3_HOST_INPUT_OK)o->transition(o->wake_context,NULL,q->token,0);break;}
  pthread_mutex_unlock(&o->host_lock);}
@@ -50,16 +50,16 @@ static ssx3_host_input_code request(struct ssx3_native_input_owner *o,struct inp
   pthread_mutex_unlock(&o->queue_lock);sched_yield();pthread_mutex_lock(&o->queue_lock);}}
  --o->in_flight;pthread_mutex_unlock(&o->queue_lock);*error=wake_error?wake_error:wait_error;return q->result;
 }
-ssx3_host_input_code ssx3_native_input_owner_device_open(struct ssx3_native_input_owner *o,const ssx3_host_input_selection *selection,uint64_t *token,ssx3_host_input_sdl_profile *profile,int *error)
-{if(!selection||!token||!profile)return SSX3_HOST_INPUT_INVALID;struct input_request q={.operation=1,.selection=*selection};ssx3_host_input_code r=request(o,&q,error);*token=q.token;if(r==SSX3_HOST_INPUT_OK)*profile=q.profile;return r;}
+ssx3_host_input_code ssx3_native_input_owner_device_open(struct ssx3_native_input_owner *o,const ssx3_host_input_selection *selection,uint64_t *token,ssx3_host_input_sdl_profile *profile,ssx3_host_input_retirement *retirement,int *error)
+{if(retirement)*retirement=(ssx3_host_input_retirement){0};if(!selection||!token||!profile||!retirement)return SSX3_HOST_INPUT_INVALID;struct input_request q={.operation=1,.selection=*selection};ssx3_host_input_code r=request(o,&q,error);*token=q.token;*retirement=q.retirement;if(r==SSX3_HOST_INPUT_OK)*profile=q.profile;return r;}
 ssx3_host_input_code ssx3_native_input_owner_device_close(struct ssx3_native_input_owner *o,uint64_t token,int *error)
 {struct input_request q={.token=token};return request(o,&q,error);}
 ssx3_host_input_code ssx3_native_input_owner_resolve_port(struct ssx3_native_input_owner *o,unsigned port,ssx3_host_input_selection *selection,int *present,int *error)
 {if(port>=4||!selection||!present)return SSX3_HOST_INPUT_INVALID;struct input_request q={.operation=5,.port=port};ssx3_host_input_code r=request(o,&q,error);if(r==SSX3_HOST_INPUT_OK){*selection=q.selection;*present=q.present;}return r;}
-ssx3_host_input_code ssx3_native_input_owner_poll(struct ssx3_native_input_owner *o,uint64_t token,ssx3_host_input_report *report,int *error)
-{if(!report)return SSX3_HOST_INPUT_INVALID;struct input_request q={.operation=2,.token=token};ssx3_host_input_code r=request(o,&q,error);if(r==SSX3_HOST_INPUT_OK)*report=q.report;return r;}
-ssx3_host_input_code ssx3_native_input_owner_rumble(struct ssx3_native_input_owner *o,uint64_t token,const ssx3_host_input_rumble *rumble,int *error)
-{if(!rumble)return SSX3_HOST_INPUT_INVALID;struct input_request q={.operation=3,.token=token,.rumble=*rumble};return request(o,&q,error);}
+ssx3_host_input_code ssx3_native_input_owner_poll(struct ssx3_native_input_owner *o,uint64_t token,ssx3_host_input_report *report,ssx3_host_input_retirement *retirement,int *error)
+{if(retirement)*retirement=(ssx3_host_input_retirement){0};if(!report||!retirement)return SSX3_HOST_INPUT_INVALID;struct input_request q={.operation=2,.token=token};ssx3_host_input_code r=request(o,&q,error);*retirement=q.retirement;if(r==SSX3_HOST_INPUT_OK)*report=q.report;return r;}
+ssx3_host_input_code ssx3_native_input_owner_rumble(struct ssx3_native_input_owner *o,uint64_t token,const ssx3_host_input_rumble *rumble,ssx3_host_input_retirement *retirement,int *error)
+{if(retirement)*retirement=(ssx3_host_input_retirement){0};if(!rumble||!retirement)return SSX3_HOST_INPUT_INVALID;struct input_request q={.operation=3,.token=token,.rumble=*rumble};ssx3_host_input_code r=request(o,&q,error);*retirement=q.retirement;return r;}
 int ssx3_native_input_owner_capture(struct ssx3_native_input_owner *o,struct ssx3_native_replay_input *replay,struct ssx3_native_replay_batch *batch,int *error)
 {if(!o||!replay||!batch||!error)return 0;struct input_request q={.operation=6,.replay=replay,.batch=batch};
  return request(o,&q,error)==SSX3_HOST_INPUT_OK;}

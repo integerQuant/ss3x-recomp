@@ -26,7 +26,7 @@ int ssx3_grid_effect_groups_construct(struct ssx3_grid_effect_groups *g,struct s
  if(!g||g->constructed||!w||!r||!r->renderer)return EINVAL;
  memset(g,0,sizeof *g);g->world=w;g->render=r;g->objects=objects;g->constructed=1;return 0;
 }
-int ssx3_grid_effect_groups_open_slot(struct ssx3_grid_effect_groups *g,unsigned slot,const struct ssx3_grid_effect_descriptor *descriptor,int32_t capacity)
+static int open_slot(struct ssx3_grid_effect_groups *g,unsigned slot,const struct ssx3_grid_effect_descriptor *descriptor,int32_t capacity)
 {
  if(!g||!g->constructed||!descriptor||slot>=4||capacity<0)return EINVAL;
  if(!g->world||!g->world->world)return ENODATA;
@@ -44,9 +44,11 @@ int ssx3_grid_effect_groups_open_slot(struct ssx3_grid_effect_groups *g,unsigned
  if(e)return g->failure=v->failure=e;
  v->initial_bounds=v->emitter.bounds;memcpy(v->initial_target,v->emitter.curve.target_origin,16);v->initial_target[3]=0.0f;return 0;
 }
+int ssx3_grid_effect_groups_open_slot(struct ssx3_grid_effect_groups *g,unsigned slot,const struct ssx3_grid_effect_descriptor *descriptor,int32_t capacity)
+{if(g&&g->snapshot_stage)return EBUSY;return open_slot(g,slot,descriptor,capacity);}
 int ssx3_grid_effect_groups_add(struct ssx3_grid_effect_groups *g,unsigned slot,uint32_t handle)
 {
- if(!g||!g->constructed||slot>=4)return EINVAL;if(!g->world||!g->world->world)return ENODATA;if(g->failure)return g->failure;
+ if(!g||!g->constructed||slot>=4)return EINVAL;if(g->snapshot_stage)return EBUSY;if(!g->world||!g->world->world)return ENODATA;if(g->failure)return g->failure;
  struct ssx3_grid_effect_group *v=g->slots[slot];if(!v)return ENODATA;
  if(v->count<v->capacity){
   struct ssx3_grid_object *loan=NULL;
@@ -60,7 +62,7 @@ int ssx3_grid_effect_groups_add(struct ssx3_grid_effect_groups *g,unsigned slot,
 }
 int ssx3_grid_effect_groups_remove(struct ssx3_grid_effect_groups *g,unsigned slot,uint32_t handle)
 {
- if(!g||!g->constructed||slot>=4)return EINVAL;
+ if(!g||!g->constructed||slot>=4)return EINVAL;if(g->snapshot_stage)return EBUSY;
  struct ssx3_grid_effect_group *v=g->slots[slot];if(!v)return ENODATA;
  for(int32_t i=0;i<v->count;i++)if(v->entries[i].handle==handle){
   if(v->entries[i].dynamic_loan)ssx3_grid_object_query_release(v->entries[i].dynamic_loan);
@@ -69,7 +71,7 @@ int ssx3_grid_effect_groups_remove(struct ssx3_grid_effect_groups *g,unsigned sl
 }
 int ssx3_grid_effect_groups_remove_category(struct ssx3_grid_effect_groups *g,uint8_t category)
 {
- if(!g||!g->constructed)return EINVAL;
+ if(!g||!g->constructed)return EINVAL;if(g->snapshot_stage)return EBUSY;
  for(unsigned j=0;j<4;j++){struct ssx3_grid_effect_group *v=g->slots[j];if(!v)continue;
   for(int32_t i=0;i<v->count;){if((uint8_t)v->entries[i].handle==category){
    if(v->entries[i].dynamic_loan)ssx3_grid_object_query_release(v->entries[i].dynamic_loan);
@@ -79,7 +81,7 @@ int ssx3_grid_effect_groups_remove_category(struct ssx3_grid_effect_groups *g,ui
 }
 int ssx3_grid_effect_groups_frame(struct ssx3_grid_effect_groups *g,const struct ssx3_native_game_process_context *process)
 {
- if(!g||!g->constructed||!process)return EINVAL;if(!g->world||!g->world->world)return ENODATA;if(g->failure)return g->failure;
+ if(!g||!g->constructed||!process)return EINVAL;if(g->snapshot_stage)return EBUSY;if(!g->world||!g->world->world)return ENODATA;if(g->failure)return g->failure;
  for(unsigned i=0;i<4;i++)if(g->slots[i]){int32_t frequency;int e=ssx3_native_game_process_frequency(process,&frequency);if(e)return e;
   e=ssx3_particle_emitter_frame(&g->slots[i]->emitter,frequency);if(e)return g->failure=e;}
  return 0;
@@ -94,7 +96,7 @@ static struct ssx3_grid_object *resolve(struct ssx3_grid_effect_groups *g,uint32
 }
 int ssx3_grid_effect_groups_draw(struct ssx3_grid_effect_groups *g,struct ssx3_renderer *r)
 {
- if(!g||!g->constructed||!r)return EINVAL;if(!g->world||!g->world->world)return ENODATA;if(g->failure)return g->failure;
+ if(!g||!g->constructed||!r)return EINVAL;if(g->snapshot_stage)return EBUSY;if(!g->world||!g->world->world)return ENODATA;if(g->failure)return g->failure;
  for(unsigned i=0;i<4;i++){struct ssx3_grid_effect_group *v=g->slots[i];if(!v)continue;
   for(int32_t j=0;j<v->count;j++){struct ssx3_grid_object *o=v->entries[j].dynamic_loan?v->entries[j].dynamic_loan:resolve(g,v->entries[j].handle);if(!o)continue;
    __m128 pos=_mm_loadu_ps(o->draw.lighting_subject.transform+12);
@@ -106,13 +108,13 @@ int ssx3_grid_effect_groups_draw(struct ssx3_grid_effect_groups *g,struct ssx3_r
 }
 int ssx3_grid_effect_groups_restart(struct ssx3_grid_effect_groups *g)
 {
- if(!g||!g->constructed)return EINVAL;if(g->failure)return g->failure;
+ if(!g||!g->constructed)return EINVAL;if(g->snapshot_stage)return EBUSY;if(g->failure)return g->failure;
  for(unsigned i=0;i<4;i++)if(g->slots[i]){for(int32_t j=0;j<g->slots[i]->count;j++)if(g->slots[i]->entries[j].dynamic_loan)ssx3_grid_object_query_release(g->slots[i]->entries[j].dynamic_loan);
   free(g->slots[i]->entries);free(g->slots[i]);g->slots[i]=NULL;}return 0;
 }
 int ssx3_grid_effect_groups_close(struct ssx3_grid_effect_groups *g)
 {
- if(!g)return EINVAL;if(!g->constructed)return 0;int saved=g->failure;g->failure=0;
+ if(!g)return EINVAL;if(!g->constructed)return 0;int saved=g->failure;g->failure=0;g->snapshot_stage=0;
  int e=ssx3_grid_effect_groups_restart(g);g->failure=saved;if(e)return e;
  g->world=NULL;g->render=NULL;g->objects=NULL;g->constructed=0;return 0;
 }
