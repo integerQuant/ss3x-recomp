@@ -1,198 +1,160 @@
 # Work checklist
 
-Track work here; use the [development plan](Development%20plan.md) for checkpoint
-boundaries and the [handoff](../docs/next-agent-handoff.md) for current authorization.
-Implementation resumed. Main owns the **normal runtime frontier** on
-`work/native-replay`; complete native Replay remains open. The owner resumed
-heavy source work; new game runs are stopped except specifically necessary
-evidence capture. Main owns any capture and shared integration.
+One Main session owns the port. [Handoff](../docs/next-agent-handoff.md) records
+current authorization and the next responsibility. [Development plan](Development%20plan.md)
+defines checkpoints; [backlog](Port%20backlog.md) holds wider work.
 
-## How to update
+## Reading and updating
 
-`[x]` means the named deliverable is complete within its stated boundary.
-Unchecked items use **Active**, **Next**, **Partial**, **Blocked**, **Open** or **Deferred**.
-Partial means native work exists and completion remains open. Open means queued,
-with no readiness claim. Keep IDs stable; add dependencies as they are discovered.
-Each component includes initialization, required variants, real callers, failures,
-cancellation, shutdown and reuse. Review the complete component before minimal
-verification. Commit substantial work and update its status and linked system note.
-Completed subitems do not close the enclosing checkpoint. No checkbox percentages.
+`[x]` closes only the named deliverable. Unchecked statuses are **Active**, **Next**,
+**Partial**, **Blocked**, **Open** or **Deferred**. Preserve IDs and acceptance limits.
+Every responsibility includes initialization, real producers/consumers, required
+variants, ownership, failure, cancellation, shutdown and reuse. Implement complete
+native dependencies before review and minimal verification. Source review or a
+successful build never establishes runtime acceptance or closes a parent service.
+Keep detailed behavior and evidence limits in the linked system notes.
 
-## Baseline and completed work
+## Baseline and integration
 
-- [x] B1 — Canonical game/runtime, harness and tooling preserved in Git.
-- [x] B2 — Machine setup, private paths and previous history separated from tracked source.
-- [x] B3 — Concise knowledge vault and production-first workflow established.
-- [x] B4 — Public remote established and the clean source checkpoint pushed.
+- [x] B1 — Canonical runtime, harness and tooling preserved in Git.
+- [x] B2 — Machine context, private paths and history separated from tracked source.
+- [x] B3 — Knowledge vault and production-first workflow established.
+- [x] B4 — Public remote and source checkpoint published.
+- [x] I1 — Stopped-owner source collected; baselines and recovery copies preserved.
+- [x] I2 — Collected source integrated, shared headers and missing child bodies composed; both executables build.
+- [ ] I3 — **Partial:** integrated title reaches frontend and passes normal frontend close; full Replay UI/file lifecycle remains unqualified.
+- [x] I4 — Substantial source/documentation checkpoint records build results, observed failures and remaining work.
+- [x] I5 — Validation wrapper selects and hashes the actual target; build-only mode refuses preparation/execution. Runtime acceptance excluded.
 
-Earlier accepted native components are retained in [component history](Component%20history.md).
-The unchanged original checklist is indexed under ignored `.local/context/checklists/`.
-Their original acceptance limits remain in force; whole services remain incomplete.
+[Component history](Component%20history.md) preserves earlier accepted scopes.
+The unchanged original checklist and receipts remain indexed in ignored local context.
 
 ## 1. Complete native Replay
 
-Details and current defects: [Replay](Replay.md).
+Details: [Replay](Replay.md), [contract](Replay%20contract.md), [actor coverage](Replay%20actors.md).
 
-- [ ] R1 — **Active:** full native contract and real caller map are consolidated into production; Original-data and whole-service qualification remain open.
-- [ ] R2 — **Partial:** recording/input history, frame capture and all required Player/actor/controller codecs; [actor coverage](Replay%20actors.md) identifies implemented and missing families.
-- [ ] R3 — **Partial:** statistics/checkpoint ownership, reset and active-frame coordination; reset/execution-scope changes are integrated on the work branch, unverified.
-- [ ] R4 — **Partial:** restoration, interrupted recovery and native File/stream/Movie/Save, World/Grid/Avalanche, Sound/Script/Player and UI/Module retirement are integrated. Missing child bodies and shared headers are composed; both executables build. Movie startup now passes actual title verification; full Replay and host-close retirement remain open.
-- [ ] R5 — **Partial:** timeline/highlights, real controls, music, counters and stop are integrated, unverified; manual/orbit/authored cameras, real UI/save UI and native file/playback loading are integrated, unverified; Original typed import and module snapshots are integrated, unverified; Original actors and Roller/query backing are integrated, unverified; saved-order actor initialization and full dynamic Rails are integrated, unverified; functional/history cache ownership and mutation-safe callback traversal are integrated, source-reviewed and unverified.
-- [ ] R6 — **Partial:** earlier two92-actor lifetimes retain scoped restore acceptance. Actual title startup/character/setup/selection menus now pass after Movie repair. Full UI/file lifecycle, signed save/load, gameplay and clean host-close retirement remain open.
-
-### Current production integration checkpoint
-
-- [x] I1 — Current source snapshots collected from every stopped owner; exact baselines and recovery copies preserved.
-- [x] I2 — All current source consolidated into production, shared headers resolved and missing native child bodies implemented; both executables compile and link.
-- [ ] I3 — **Partial:** combined integration build passed; Movie regression repaired and normal actual-title menu progression verified. Full Replay UI/file lifecycle remains unqualified; normal frontend host-close retirement passes.
-- [x] I4 — Substantial production source/documentation Git checkpoint with exact build results, observed runtime failures and remaining work; public publishing authorized.
-- [x] I5 — Production-title build receipts select and hash the actual target after compilation. Build-only mode refuses preparation/execution; admission checks and title identity verification passed. Scope excludes runtime acceptance.
+- [ ] R1 — **Active:** complete native Replay and its real caller map; Original-data and whole-service qualification remain open.
+- [ ] R2 — **Partial:** recording/input history, capture and required Player/actor/controller codecs.
+- [ ] R3 — **Partial:** statistics/checkpoints, reset and active-frame coordination; integrated execution-scope changes remain unqualified.
+- [ ] R4 — **Partial:** restore/recovery and connected File/Movie/Save, World/Avalanche, Sound/Script/Player and UI/Module retirement; full Replay and gameplay close remain open.
+- [ ] R5 — **Partial:** timeline/highlights, controls/music, cameras, save/playback UI, native file loading, Original conversion, module snapshots, actor/Roller/Rails backing and cache lifetimes. Whole-service runtime acceptance remains open.
+- [ ] R6 — **Partial:** two recorded 92-actor lifetimes retain scoped restore evidence; full UI/file, signed save/load, gameplay and host-close variants remain unqualified.
 
 ## 2. Normal title entry and rider runtime
 
-Details: [runtime](Runtime%20and%20startup.md), [riders/world](Riders%20and%20world.md).
+Details: [gameplay status](Gameplay%20status.md), [runtime](Runtime%20and%20startup.md),
+[riders/world](Riders%20and%20world.md). Main owns the [runtime frontier](../docs/runtime-frontier-handoff.md).
 
-Main now owns the [normal runtime frontier](../docs/runtime-frontier-handoff.md):
-normal loading/gameplay after the completed Movie, character-selection, frontend
-panel and window-close repairs. [Gameplay status](Gameplay%20status.md) records
-normal Single Event activation, continued racing/Pause, geometry defects and native errors.
-Main owns two scoped worker reviews; T3–T5/T7 acceptance remains open.
+- [ ] T1 — **Partial:** real profile/rider/device selection, confirmation and career entry. The unbacked circuit branch is separate from normal title entry; see [frontend selection](Frontend%20selection.md).
+- [ ] T2 — **Partial:** Single Event loading/activation reaches pre-event; career loading `EBUSY`, return/reentry and broader variants remain open.
+- [ ] T3 — **Partial:** Player/Manager, Focus/Danger, simulation/WScript and cancellation; owner confirms brief responsive gameplay and NPC models, not complete fidelity/stability.
+- [ ] T4 — **Partial:** authored pre-event/countdown entry and natural progression through complete frame scheduling.
+- [ ] T5 — **Partial:** sustained real-input riding, animation, physics, contacts, cameras, Script, Sound and effects.
+- [ ] T6 — **Partial:** moving-rider streaming/transitions and complete module abort, return, shutdown and reentry.
+- [ ] T6a — **Partial:** [UI lifetime](UI%20lifetime.md) and [Replay UI](Replay%20UI.md) allocation, HUD selection and cancellation; reviewed/compiled, runtime variants unqualified.
+- [ ] T7 — **Active:** normal title → event → sustained riding → return qualification; old character-selection crash is cleared within T7a's scope.
+- [x] T7a — Actual title → Single Event → Zoe setup → Peak/Mode/Event menus through genuine software input.
+- [ ] T7b — **Partial:** My Rules, event loading and brief riding pass; sustained play, correct geometry and return remain open.
+- [x] T7c — Frontend window close completes Sound/Outer/file/graphics retirement and exits successfully; gameplay shutdown excluded.
+- [x] T7d — Peak/Mode/Event panels render separately through actual forward/Back/reopen navigation.
+- [x] T7e — Normal Zoe/Snow Jam reaches rendered pre-event and brief responsive gameplay; sustained riding/rendering correctness excluded.
 
-- [ ] T1 — **Partial:** genuine frontend profile/rider/device selection and confirmation through normal title entry; selection ownership, profile continuation, first-use transfer, full career entry/Script filters and terminal confirmation are integrated, unverified. Remaining normal-path dependencies need readiness review and integrated verification. The separate unbacked circuit branch does not establish a normal-entry blocker. [Frontend selection](Frontend%20selection.md) tracks the boundaries.
-- [ ] T2 — **Partial:** normal Single Event course/roster/Sound/HUD loading and GameModule activation reach the real pre-event scene. Career roster loading can return `EBUSY` and retain cleanup. Return/reentry and broader variants remain open.
-- [ ] T3 — **Partial:** Player/Manager, Focus/Danger, state/simulation/WScript and cancellation are integrated. Owner confirms brief responsive gameplay and NPC models; full frame/tick fidelity and sustained stability remain open.
-- [ ] T4 — **Partial:** normal pre-event and brief gameplay reached; countdown category dispatch is corrected. Natural progression and complete frame qualification remain open.
-- [ ] T5 — **Partial:** sustained riding with genuine input, animation, physics, contacts, cameras, Script, Sound and effects.
-- [ ] T6 — **Partial:** moving-rider course streaming/transitions and complete module abort, return, shutdown and reentry.
-- [ ] T6a — **Partial:** [UI allocation retirement](UI%20lifetime.md) retains unconsumed destructors, initializes every concrete constructor, prevents reentrant destruction/republication and joins frontend/loading/gameplay teardown. [Replay UI](Replay%20UI.md) HUD selection and concrete cancellation are integrated. Source reviewed and production title compiled/linked; runtime unverified.
-- [ ] T7 — **Active:** reviewed title checkpoint through normal character selection → event → sustained riding → return, explicitly establishing the old crash frontier's status.
-- [x] T7a — Normal actual title startup → Single Event → Zoe selection/setup → Peak/Mode/Event menus using real software-controller delivery; old character-selection crash cleared.
-- [ ] T7b — **Partial:** My Rules confirmation, normal Single Event loading/activation and brief responsive gameplay reached. Sustained riding, correct geometry and return remain open.
-- [x] T7c — Real frontend window-close cancellation completes final Sound/Outer/file/graphics retirement and exits successfully. Gameplay shutdown remains separately unqualified.
-- [x] T7d — Shared Peak/Mode/Event panel visibility and authored info admission corrected; actual title forward/Back/reopen navigation renders separate panels.
-- [x] T7e — Normal Single Event → Zoe → Snow Jam loading and native module activation reach the rendered pre-event scene through real title input; owner confirms brief responsive gameplay with NPC models. Scope excludes sustained riding and rendering correctness.
-- [ ] T7f — **Active:** [rider loading](Rider%20loading.md) now retains unfinished native reset, consumes typed Scene/file retirement, distinguishes Manager reset waits from failures and preserves load errors through retirement. Source integrated/reviewed; recorded career `EBUSY` and complete loading/abort/reuse remain unqualified.
-- [ ] T7f2 — **Partial:** special reset uses actual published Human readiness during its owning load/transition reset and Script retirement. Populated cancellation joins all Human scopes before releasing slots. Source integrated/reviewed; career and abort/reuse qualification remain open.
-- [ ] T7f3 — **Partial:** populated loading receives an explicit pending receipt only from its typed unfinished Player reset. Synchronous service refusals remain terminal and preserve their owners. Autoload teardown/entry sequencing reviewed and production title compiled; career qualification remains open.
-- [ ] T7f1 — **Partial:** incremental rider asset loading uses typed file-close waits, retains terminal file/attachment/decode failures through cancellation and shares the real GameModule loading context. Source integrated/reviewed and production title compiled/linked; runtime qualification remains open.
-- [ ] T7g — **Active:** corrupt gameplay geometry through complete World/render publication, camera/matrices, mesh/material decoding, pose/skinning and queued-reader ownership. [Terrain rendering](Terrain%20rendering.md) owns the current source batch; the visible defect remains unattributed.
-- [ ] T7g1 — **Partial:** terrain submission, pending/generated reader ownership, scheduler retirement/re-request and World normal-table detach are integrated and source-reviewed. Production title compiles/links; lifecycle and visible geometry qualification remain open.
-- [ ] T7h — **Partial:** [frame source repairs](Gameplay%20frames.md) are integrated and compiled. The captured wake `EINVAL` and later MAIN input stop no longer recur in the controlled race. Full Player/Script/Sound/Replay/draw fidelity remains open; the current NPC input stop is T7k.
-- [ ] T7h1 — **Partial:** restore original Replay/optional-input gating of Script, simulation and ordinary cameras; source integrated and reviewed against original branches, unverified.
-- [x] T7h2 — Production frame-failure reporting implemented and source-reviewed: update/draw boundaries, nested Player cursors, safe admission refusals and first-error retention through actor release/damaged restore. Production title compiles and links. Capturing and resolving the recorded runtime failure remains T7h4.
-- [ ] T7h3 — **Partial:** real Mission Scene scale delivery, original update selection, Focus and physics-effect consumers are integrated. Complete production entry depends on T7h8; loading, reset and retirement still need qualification.
-- [ ] T7h5 — **Partial:** resume real Script phase-end Sound work without replaying prior frame work; retain its first failure and cancel the child before releasing loans. Source integrated and reviewed, unverified.
-- [ ] T7h6 — **Open:** implement the optional module input-gate producer and its complete ready/consume/lifetime contract. Original synchronized local/source and receiver-only pad factories are recovered; allocating/admitting production remains unknown. Non-null admission stays guarded.
-- [ ] T7h7 — **Partial:** empty selected rosters skip per-Player passes while still running Focus/Danger and publishing the real Manager tick. Production reset/frame services now use the actual GameModule roster context rather than requiring Human 0. Source matches original frame order, unverified.
-- [ ] T7h8 — **Partial:** [CourseInput](Course%20input.md) now has native packed-stream decoding/frame execution, independent snapshot restore, Mission replacement, camera loans and retained WScript/UI callers. Source reviewed and production title compiled/linked; runtime unverified. Alternate trigger recovery and complete production qualification remain open.
-- [ ] T7h9 — **Partial:** real Player reset is admitted under its exact executing Manager frame operation, including Script callbacks; foreign/reentrant reset remains refused. Source reviewed and compiled, runtime-unverified.
-- [ ] T7h10 — **Partial:** [gameplay speech](Gameplay%20speech.md) joins conditional course entry, distinct reset receipts, every timed announcement variant, deferred cues and interrupted Speech update/cancellation. Source integrated/reviewed and production title compiled/linked; runtime unverified.
-- [ ] T7h4 — **Partial:** actual-title Snow Jam reaches continued racing and Pause after wake/controller repairs. The later NPC input stop belongs to T7k; complete frame and return/reentry qualification remain open.
-- [x] T7h11 — Production wake emission borrows the Original-backed World zero offset alongside real noise/color. The connected lifecycle was reviewed, production title built, and normal Single Event now reaches racing beyond the captured wake `EINVAL`. Scope excludes full effects/frame fidelity and sustained play.
-- [x] T7h10a — Empty deferred Speech dispatch declines before requiring a GameModule. Actual movie/frontend/event entry and racing pass the regression; complete Speech qualification remains T7h10.
-- [ ] T7i — **Partial:** [graphics presentation](Graphics%20presentation.md) has connected snapshot/retirement repairs and passes actual title entry. The essential capture identifies MAIN input as the primary failure behind Source `STATE`; full presentation lifecycle qualification remains open.
-- [ ] T7i2 — **Active:** complete presentation retry/candidate, captured-frame/display replay and native disposal contracts through real Source/MAIN callers; retained failure reporting alone does not fix the stop.
-- [ ] T7f4 — **Active:** prefix/Manager teardown must consume completed Player failures, include Mission loans/scopes, and continue destructors after synchronous record failures. Integrated repairs passed whole-roster review and production compilation; the essential capture completes error retirement. Career/variant/reentry qualification remains open.
-- [ ] T7i3 — **Partial:** real snapshot preparation keeps its exact partial image loan and claimed job across its own fence timeout, gates image/queue readiness, serializes abort and preserves failed-frame cleanup/reuse. Complete caller/ownership review and production build passed; normal title entry executes the batch. Timeout/failure/cancel/reuse qualification remains open.
-- [x] T7i1 — Report the retained MAIN cause before generic Source abort hides it. Production title compiles; the essential capture identifies native-window INPUT before Source presentation STATE. Detailed input fields extend the same report; no gameplay stability claim.
+### Rider loading and geometry
 
-- [ ] T7j — **Partial:** [controller input](Controller%20input.md) capability/output and typed device lifetime are integrated and compiled. Continued motorless racing passes the prior MAIN input stop; physical/device-failure variants remain open.
-- [ ] T7j1 — **Partial:** missing rumble motors report unavailable without inventing an uncertain submitted effect. Real backend failures remain retained; whole input-contract review and combined production build passed. Normal motorless Snow Jam now reaches 40 seconds/21% progress and Pause without the prior MAIN input failure; physical output and failure variants remain open.
-- [ ] T7j2 — **Partial:** typed poll/output retirement, retained failed-open cleanup and reconnect mapping are integrated through native owner/controller/bridge. Feedback reservations cover both actor races; all consumers retain independent cleanup failures. Whole-contract review and production compilation passed; normal attached motorless input runs beyond the old stop. Disconnect/reconnect and cleanup-failure variants remain unqualified.
+Details: [rider loading](Rider%20loading.md), [terrain rendering](Terrain%20rendering.md).
 
-- [ ] T7k — **Active:** attribute and implement the complete Player input consumer behind the new `ENOTSUP` after continued racing. The retained input-pass index is 1; the diagnostic frame index is 0, so the exact child must be traced before assigning ownership. Original-backed table dispatch and explicit AI marker absence are production-integrated, independently reviewed and compiled; exact runtime child remains unattributed. Preserve real submode/producers and all failure/cancel/reuse contracts.
-- [ ] T7k1 — **Active:** preserve independent operation and cleanup errors through GameModule, execution-manager quiescence, process-state retirement and title shutdown. Typed module/worker/actor/file-pump outcomes and retained worker synchronization destruction are source-integrated; Main and independent review plus combined production build passed. Final input-owner mutex destruction and completed MAIN lifecycle receipts are included. World’s recorded `EAGAIN` completed on retry; no World source repair is established. Failure/cancellation/reuse qualification remains open.
+- [ ] T7f — **Active:** complete retained reset and typed Scene/file/Manager loading; career `EBUSY`, abort and reuse remain unqualified.
+- [ ] T7f1 — **Partial:** incremental assets preserve file/attachment/decode failures and typed close waits using the module's actual loading context.
+- [ ] T7f2 — **Partial:** special reset uses published Human readiness; populated cancellation joins every Human scope before releasing slots.
+- [ ] T7f3 — **Partial:** populated loading receives actual Player-reset pending; service refusals remain terminal and autoload owners stay separate.
+- [ ] T7f4 — **Active:** teardown consumes completed failures, includes Mission scopes and continues after synchronous record errors. Reviewed/compiled repairs complete captured error retirement; career/variant/reentry qualification remains open.
+- [ ] T7g — **Active:** attribute corrupt geometry across World publication, camera/matrices, decoding, materials and pose/skinning.
+- [ ] T7g1 — **Partial:** terrain submission/readers, retirement/re-request and normal-table detach; lifecycle and visible geometry remain unqualified.
 
-- [x] T7l — Controlled normal Single Event → Zoe → Snow Jam reaches race timer 40 seconds, 21% course progress and the actual Pause menu through genuine software input. This closes that finite race-to-Pause checkpoint; the later NPC failure, correct geometry, complete event and return remain open.
+### Gameplay frames and presentation
+
+Details: [gameplay frames](Gameplay%20frames.md), [CourseInput](Course%20input.md),
+[speech](Gameplay%20speech.md), [presentation](Graphics%20presentation.md).
+
+- [ ] T7h — **Partial:** connected frame repairs compile; captured wake and MAIN input stops did not recur. Full Player/Script/Sound/Replay/draw fidelity remains open.
+- [ ] T7h1 — **Partial:** Original Replay/optional-input gating of Script, simulation and ordinary cameras; full qualification open.
+- [x] T7h2 — Production update/draw and nested-Player failure reporting, admission diagnostics and first-error retention implemented/reviewed/compiled. Runtime resolution remains T7h4/T7k.
+- [ ] T7h3 — **Partial:** Mission Scene scale, original update selection, Focus and physics effects; full entry depends on T7h8.
+- [ ] T7h4 — **Partial:** real Snow Jam reaches continued riding/Pause after repairs; later NPC input and full frame/return acceptance remain open.
+- [ ] T7h5 — **Partial:** Script phase-end resumes its real Sound child, preserves first failure and cancels before releasing loans.
+- [ ] T7h6 — **Open:** complete optional input-gate producer, ready/consume and lifetime. Factories recovered; authentic allocating/admitting producer unknown, guard retained.
+- [ ] T7h7 — **Partial:** empty rosters preserve Focus/Danger/tick order; reset/frame services use the real module context without requiring Human0.
+- [ ] T7h8 — **Partial:** native CourseInput decoding/frame execution, independent snapshot, Mission replacement, camera loans and WScript/UI callers; alternate producers and full qualification remain open.
+- [ ] T7h9 — **Partial:** Player reset admits only its exact executing Manager/Script operation; foreign/reentrant work remains refused.
+- [ ] T7h10 — **Partial:** complete conditional entry, timed announcements, deferred cues and interrupted Speech update/cancel; runtime qualification open.
+- [x] T7h10a — Empty deferred Speech declines before requiring gameplay; actual movie/frontend/event/racing regression passes. Full Speech excluded.
+- [x] T7h11 — Wake uses the World zero offset with real noise/color; normal title passes the captured `EINVAL`. Full effects/frame fidelity excluded.
+- [ ] T7i — **Partial:** presentation snapshot/retirement repairs reach title entry; complete lifecycle remains open.
+- [x] T7i1 — Preserve and report MAIN input cause before generic Source `STATE`; reviewed/compiled diagnostics do not establish gameplay stability.
+- [ ] T7i2 — **Active:** complete presentation retry/candidate, captured-frame/display replay and native disposal through real callers.
+- [ ] T7i3 — **Partial:** real snapshot/image loan survives its fence timeout; readiness, abort and failed-frame reuse still need variant qualification.
+
+### Input, shutdown and observed riding
+
+Details: [controller input](Controller%20input.md), [gameplay status](Gameplay%20status.md).
+
+- [ ] T7j — **Partial:** capability/output and typed device lifetime; continued motorless racing passes, physical/failure variants remain open.
+- [ ] T7j1 — **Partial:** absent rumble motors decline without an invented uncertain effect; real backend failures remain retained. Physical output/failure qualification open.
+- [ ] T7j2 — **Partial:** poll/output retirement, failed-open cleanup, reconnect mapping and feedback reservations; disconnect/reconnect and cleanup-failure qualification open.
+- [ ] T7k — **Active:** attribute the later Player-input `ENOTSUP`: input-pass1 and diagnostic frame0 do not identify its child. Original table dispatch/no-marker repairs compile; real producers and failure/cancel/reuse remain required.
+- [ ] T7k1 — **Active:** independent operation/cleanup outcomes through module, workers, process, input and title retirement. Repairs compile; failure/cancel/reuse open. Recorded World `EAGAIN` completed on retry, not by a proved World fix.
+- [x] T7l — Genuine software input reaches Zoe/Snow Jam timer40/course21% and Pause. This finite checkpoint excludes the later NPC stop, geometry, full event and return.
 
 ## 3. Complete event loop and presentation
 
-Details: [HUD/frontend](HUD%20and%20frontend.md) and [riders/world](Riders%20and%20world.md).
+Details: [HUD/frontend](HUD%20and%20frontend.md), [riders/world](Riders%20and%20world.md),
+[Pause and return](Pause%20and%20return.md).
 
-- [ ] E1 — **Partial:** required HUD effects/draw, real text senders, formatting and payload lifetimes.
-- [ ] E2 — **Partial:** genuine trick completion, landing/banked score and complete Player effect update/draw.
-- [ ] E3 — **Partial:** required event/mode handlers, real finish/results, records, awards and their screen selection.
-- [ ] E4 — **Active:** [Pause and return](Pause%20and%20return.md): complete Pause/options, restart/quit, profile continuation, Lodge and transport with real commit/cancel behavior.
-- [ ] E4a — **Partial:** connected Pause/quit/profile/Lodge/results/Replay-save continuations retain caller-owned Replay work, initiating controller identity and real HUD-ready requests. Menu variants/availability and checked cancellation are source-reviewed and production-title compiled. Actual quit/frontend return, failure/cancel and reentry qualification remain open.
-- [ ] E4b — **Partial:** native actor retirement joins actual Sound records, failed Script requests, WorldAudio and exact Focus references before releasing controller clones. Independent operation/cleanup errors survive merge/sweep, Avalanche, category/section streaming and registry/module shutdown. Whole connected source review and production-title compilation passed; runtime qualification remains open.
-- [ ] E4c — **Partial:** actual stream I/O receipts reach music, restore and caller-owned Replay continuations. Synchronous refusal, retained ownership and terminal UI failure remain distinct; reader counts and mixer flags do not invent waits. Whole connected source review and production-title compilation passed; pending/failure/cancel/reuse qualification remains open.
-- [ ] E4d — **Partial:** caller-owned Pause/resume and event/competition restart dependencies are integrated, independently reviewed and production-title compiled. Actual return/reentry and alternate-mode admission remain open.
-- [x] E4d1 — Integrate caller-owned Pause/resume, restart, Player reset/retirement,
-  Script cancellation and all Countdown/startgate consumers through their real
-  entry, failure, cancellation, shutdown and reuse paths. Main and independent
-  source reviews passed; one combined production-title build compiled and linked
-  with immutable source and audits off. Scope is the implementation milestone;
-  runtime acceptance remains E4d2.
-- [ ] E4d2 — **Partial:** normal Pause resume passes its finite checkpoint. Confirmed
-  Restart stopped in UI with `ENOTSUP` in gameplay State4 in the qualified binary.
-  Current State4 changes compile; successful event/competition restart, quit/frontend return,
-  reentry and failure/reuse variants remain open.
-- [x] E4d2a — Normal Single Event/Zoe/Snow Jam opens Pause and Return resumes riding:
-  captures advance from timer10/course5% to timer13/course7%. This finite observation
-  does not qualify audio fidelity, restart, event completion or return/reentry.
-- [ ] E4d3 — **Open:** establish the real nonzero alternate-mode producer and its
-  complete Pause lifecycle before lifting its guard. This mode flag is distinct
-  from saved Playback; no production entry is inferred from menu help text.
-- [ ] E4d4 — **Partial:** actual State4 restart and its connected reconstruction
-  services are integrated, reviewed and production-title compiled. Active CourseInput
-  restoration and runtime restart/return/reentry acceptance remain open.
-- [x] E4d4a — Recover the Original normal Pause restart call order and immediate
-  State1 request argument2; verify actual State4 update/exit virtuals are no-ops.
-  This closes the static reconstruction finding, not runtime restart acceptance.
-- [x] E4d4b — Integrate actual State4 restart admission and preserve argument2
-  through immediate/deferred requests, State1 Script setup and checked abort.
-  Source-reviewed and production-title compiled; runtime acceptance stays open.
-- [x] E4d4c — Review and integrate selected-handler mutation/RNG ownership and
-  Root camera/Avalanche/error receipts. All selection parents retain failed setup
-  through checked abort. Production-title compilation passed; full Root remains open.
-- [ ] E4d4d — **Partial:** one combined optimized Debug production-title build
-  passed with immutable source and audits off. Confirmed Restart through real
-  countdown/riding, competition, quit/frontend return and reentry remain unqualified.
-- [ ] E4d4e — **Partial:** Root owns CourseInput stop and its exact Mission/reset
-  children through stage-zero failure/abort. Active-mode restoration remains guarded
-  pending complete nested Replay/Module parent contracts; see E4d4j.
-- [x] E4d4f — Integrate caller-owned WScript list/finish initialization and exact
-  Avalanche retirement through all production initializers, errors, reentry,
-  abort, shutdown and reuse. Independent review and production compilation passed.
-- [x] E4d4g — Restore Source rendezvous for Player/profile/score/award providers
-  through gameplay UI/results, Script/Sound and Player consumers. Original getter
-  admission/results remain intact. Source-reviewed and production-title compiled.
-- [x] E4d4h — Own computer rebuild across State1, State2, State13, career and
-  roster loading; join exact partial construction and Mission retirement before
-  cancellation, shutdown or reuse. Independent review and production build passed.
-- [x] E4d4i — Implement Original synchronous Mission loading with frequency-based
-  alertable polling and real file/Scene/Player progress and two-error receipts,
-  including cancellation. Source review and production-title compilation passed;
-  this does not open Root's active-mode Replay scope or qualify Mission gameplay.
-- [x] E4d4i1 — Recover the Original Mission loader's synchronous polling loop and
-  delay conversion from the configured game frequency. Intermediate load states
-  do not imply a new gameplay frame or a draw between polling iterations.
-- [ ] E4d4j — **Open:** give every Root parent its exact nested Replay ownership
-  through Pause choice, State13, State14 and State15. Complete stage-zero abort
-  admission and Module selector/state binding, including cancellation and reuse,
-  before opening active CourseInput restoration. A shared legacy token is not proof.
-- [ ] E4d4k — **Open:** prove complete Module restore admission before destructive
-  actor work. Bind all required state lifetimes, including State2's Script/HUD/stack
-  owner, State10's course/Script context and special states; selectors alone are insufficient.
-- [ ] E5 — **Partial:** progression, authentic personal-best production, equipment/catalog reload and retained profile ownership.
-- [ ] E6 — **Partial:** save/load and file/signing failures through real frontend/game callers without altering preserved saves.
-- [ ] E7 — **Deferred:** genuine physical-controller delivery and interaction; software-input evidence remains separately scoped.
-- [ ] E8 — **Open:** reviewed full event/results/save/load/return loop, including failure, cancellation and reentry.
+- [ ] E1 — **Partial:** HUD effects/draw, real text senders, formatting and payload lifetimes.
+- [ ] E2 — **Partial:** genuine trick completion, landing/banked score and full Player effect update/draw.
+- [ ] E3 — **Partial:** event/mode handlers, genuine finish/results, records, awards and screen selection.
+- [ ] E4 — **Active:** complete Pause/options, restart/quit, profile, Lodge and transport with real commit/cancel.
+- [ ] E4a — **Partial:** caller-owned Replay/UI/profile continuations, controller identity and HUD ready; actual quit/return, cancellation and reentry remain open.
+- [ ] E4b — **Partial:** actor/clone retirement joins exact Sound/WorldAudio/Focus loans and preserves two error categories through streaming/shutdown; runtime variants open.
+- [ ] E4c — **Partial:** actual stream receipts reach music/restore/Replay; refusal, retained ownership and terminal UI failure stay distinct. Runtime failure/cancel/reuse open.
+- [ ] E4d — **Partial:** Pause/resume and event/competition restart source dependencies; full return/reentry and alternate-mode admission open.
+- [x] E4d1 — Caller-owned Pause/restart, Player reset/retirement, Script cancel and Countdown/startgate consumers integrated, independently reviewed and title-compiled. Implementation milestone only; runtime acceptance is E4d2.
+- [ ] E4d2 — **Partial:** normal resume passes; successful event/competition restart, quit/return, reentry and failure/reuse remain unqualified. The prior qualified binary refused State4 Restart.
+- [x] E4d2a — Real Zoe/Snow Jam Pause Return advances timer10/course5% to timer13/course7%; audio fidelity, restart and full event/return excluded.
+- [ ] E4d3 — **Open:** recover the nonzero alternate-Pause producer and complete lifecycle before lifting its guard; distinct from saved Playback.
+- [ ] E4d4 — **Partial:** State4 restart reconstruction services are reviewed/title-compiled; active CourseInput restore and runtime restart/return acceptance remain open.
 
-## Foreseen work
+Implementation milestones below passed source review and production-title compilation.
+Static findings are labeled separately; neither establishes runtime restart or full Replay.
 
-[Port backlog](Port%20backlog.md) tracks remaining engine/content dependencies,
-whole-port qualification and release preparation. Required dependencies are picked
-up immediately, even when listed under a later checkpoint. Add newly found work
-before leaving it deferred; record its owner/system and dependent item.
+- [x] E4d4a — Original restart order, immediate State1 argument2 and no-op State4 update/exit recovered; static finding only.
+- [x] E4d4b — State4 admission and argument2 preserved through requests, State1 Script setup and checked abort.
+- [x] E4d4c — Failed selected-mode mutation/RNG and Root camera/Avalanche/error ownership integrated through all selection parents.
+- [ ] E4d4d — **Partial:** immutable-source combined build passed with audits off; remaining runtime acceptance is E4d2.
+- [ ] E4d4e — **Partial:** Root owns CourseInput stop and Mission/reset children before stage advance; active restore stays guarded pending E4d4j/k.
+- [x] E4d4f — Caller-owned WScript list/finish and Avalanche retirement, including reentry, abort, shutdown and reuse.
+- [x] E4d4g — Source rendezvous for Player/profile/score/award providers across gameplay UI/results, Script/Sound and Player callers, preserving getter admission/results.
+- [x] E4d4h — Computer rebuild owns State1/2/13, career and roster callers through partial construction, Mission retirement, cancellation and reuse.
+- [x] E4d4i — Original synchronous Mission polling with frequency-based alertable delay and real file/Scene/Player progress/error/cancel receipts. Full active-mode scope excluded.
+- [x] E4d4i1 — Original poll/delay conversion recovered; intermediate load states are not gameplay-frame yields. Static finding only.
+- [ ] E4d4j — **Open:** exact nested Replay/frame/parent ownership for Pause and States13/14/15, including stage-zero abort and reuse before active CourseInput admission.
+- [ ] E4d4k — **Open:** complete nonmutating Module admission and native state binding before destructive restore, including State2 Script/HUD/stack and State10 course/Script owners. Equal selectors are insufficient.
+- [ ] E5 — **Partial:** progression, genuine personal bests, equipment/catalog reload and retained profiles.
+- [ ] E6 — **Partial:** real save/load and file/signing failures through game/frontend callers, preserving actual saves.
+- [ ] E7 — **Deferred:** physical-controller delivery; software-input evidence remains separately scoped.
+- [ ] E8 — **Open:** full event/results/save/load/return loop, failures, cancellation and reentry.
 
-## Historical open-scope mapping
+## Foreseen work and historical mapping
+
+[Port backlog](Port%20backlog.md) tracks wider dependencies, whole-port qualification
+and release work. Required dependencies are implemented when reached. Preserve the
+[component history](Component%20history.md) and its original limits.
 
 | Earlier scope | Maintained items |
 | --- | --- |
 | 2.1.3.28 / 29 | T3 / T4 |
-| 2.1.3.31 / 42 | D1 / D2 in the backlog |
-| 2.1.3.32 / 38 / 45 | D3 / D4 / D5 in the backlog |
-| 2.1.3.40 / 41 | R2–R6; D4 and D10 in the backlog |
+| 2.1.3.31 / 42 | D1 / D2 in backlog |
+| 2.1.3.32 / 38 / 45 | D3 / D4 / D5 in backlog |
+| 2.1.3.40 / 41 | R2–R6; D4/D10 in backlog |
 | 2.1.3.47 | E1–E8 |
 | 2.1.3.48 and remaining Player/Manager/Module parents | T1–T7, E2 and qualification gates |

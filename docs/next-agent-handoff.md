@@ -1,40 +1,38 @@
 # Current handoff
 
-Main owns gameplay and native Replay on `work/native-replay`.
-Read [AGENTS](../AGENTS.md), [workflow](active-workflow.md), [checklist](../knowledge/Work%20checklist.md) and [gameplay status](../knowledge/Gameplay%20status.md).
+One Main session owns native Replay, gameplay, dependencies, integration and runtime.
+No Second or Third main session is active. Bounded subagents follow [AGENTS](../AGENTS.md).
+Current authorization is handoff/checklist maintenance and publishing; implementation
+is stopped until the owner resumes it. No new game run is authorized by this note.
+Read [workflow](active-workflow.md), [checklist](../knowledge/Work%20checklist.md) and [gameplay status](../knowledge/Gameplay%20status.md).
 
 ## Proven boundary
 
 Normal Single Event → Zoe → Snow Jam reaches timer40/course21% and Pause.
-Normal Pause Return resumes riding. Confirmed Restart fails in the last qualified
-binary with UI `ENOTSUP` in State4. Geometry, event completion and frontend return
-remain open. The separate later NPC input refusal remains unattributed.
+Pause Return resumes riding. The earlier qualified binary refused confirmed
+Restart in State4. Geometry, the later NPC input refusal, complete event and
+frontend return remain open. Latest-build manual launches reached the main menu;
+no new restart/return qualification was recorded.
 
-## Production source checkpoint
+## Integrated source
 
-Original restart calls root restart, selected-handler start, Player scalar clear,
-State1 argument2 and Sound finish; State4 update/exit are no-ops.
-Current native source admits State4 and preserves that request/Script order.
-Handler startup, WScript/Avalanche reset and computer rebuild retain exact callers
-through partial failure, checked abort, shutdown and reuse. Gameplay UI/result,
-Player and Script/Sound service borrows rendezvous with Source.
-Mission loading preserves Original synchronous polling and its frequency-based
-alertable delay, real file progress and separate operation/cleanup errors.
-Main and two independent workers reviewed the connected batch. One optimized
-Debug production-title compilation/link passed with immutable source, audits off
-and no reported warnings/errors. No game run qualifies this latest batch.
+State4 restart preserves Original State1 argument2; update/exit are no-ops.
+Mode setup, WScript/Avalanche reset, computer rebuild and Source service borrows
+retain actual ownership through failures, cancellation and reuse. Mission loading
+uses Original synchronous polling, real file progress and frequency-based delay.
+The connected batch passed source review and one immutable-source optimized Debug
+production-title build, audits off, with no reported warnings/errors.
+Checked implementation milestones do not close runtime Restart or full Replay.
 
-## Next native work
+## Next complete responsibility
 
-E4d4e/j/k remain: complete active CourseInput restoration under every Root parent.
-Pause choice and States13/14/15 need exact nested scope and stage-zero abort
-ownership. Module restore admission must precede destructive actor work; equal
-selectors do not prove State2, State10 or special-state lifetime backing.
-Keep the guard until those full contracts exist; omit no Original restore fields.
-The ordinary mode-zero State4 path has no new statically proved refusal, but
-restart/countdown/riding, competition, quit/return and reentry await qualification.
-E4d3 alternate-mode producer remains unknown and distinct from saved Playback.
-Full Replay, row47 and enclosing title scopes remain open. Maintain the checklist;
-no new title runs until the next ready checkpoint and owner direction.
-Preserve original inputs, installed title and saves. Commit substantial milestones;
-remote pushes authorized; no PR merge requested. Evidence index stays local.
+E4d4e/j/k: active CourseInput restoration under every Root parent. Implement exact
+Pause/State13/14/15 scope, frame provenance and stage-zero abort ownership. Prove
+Module admission before destructive restore, then bind real state lifetimes;
+equal selectors do not establish State2, State10 or special-state backing.
+Preserve Original serialized writes and avoid replaying entry/exit side effects.
+Keep the active-mode guard until those full contracts and cancellation/reuse exist.
+E4d3's alternate-Pause producer remains unknown and distinct from saved Playback.
+Full Replay, row47 and enclosing title scopes remain open. Evidence index is local.
+Preserve inputs, installed title and actual saves. Commit substantial milestones;
+remote pushes are authorized. Inspect branch/PR state; merge only when requested.

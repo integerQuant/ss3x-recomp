@@ -7,25 +7,20 @@ Planning alone does not authorize stopped implementation to resume.
 
 ## Pick up work
 
-Resume source development at the actual runtime defects in
-[gameplay status](Gameplay%20status.md): the gameplay error, separate career
-loading failure and corrupt geometry. Main owns this frontier. Replay remains a
-required complete native dependency whenever the connected work reaches it.
-The owner stopped new game runs except specifically necessary evidence capture.
-Use saved evidence and complete native source responsibilities before checking.
+One Main session owns source, dependencies, integration, verification and publishing.
+Use the [handoff](../docs/next-agent-handoff.md) for authorization; no independent
+worker or runtime session claims a separate scope. Bounded subagents follow AGENTS.
 
-The current Pause/quit/profile/Lodge and result/Replay-save package is integrated,
-independently source-reviewed and production-title compiled. It includes actual
-Replay/stream continuations, exact clone borrowers, typed actor/category/registry
-retirement and retained course-pass cancellation. Actual return/reentry and failure
-qualification remain open, alongside the prior Player-input/shutdown batch.
+When implementation resumes, complete active CourseInput restoration under the
+real Pause and state-transition parents. The State4 restart and reconstruction
+batch is source-reviewed and production-title compiled. Exact nested scope/frame
+ownership, nonmutating Module admission and full native state binding remain open;
+see E4d4e/j/k in the [checklist](Work%20checklist.md).
 
-Main owns Replay caller identity, camera/loader integration and shared readiness.
-Workers own UI continuation and the real restore/actor/audio child receipts. Chase
-dependencies through their full native ownership, errors, cancellation and reuse.
-The combined production compilation passed after whole-component review. No game
-run is planned. Replay-active Pause, geometry, career, optional input-gate production
-and whole Replay acceptance remain explicit separate limits.
+[Gameplay status](Gameplay%20status.md) retains the independent geometry, NPC input,
+career and return/reentry boundaries. Full Replay, alternate-Pause production and
+the optional input gate remain unfinished. Use saved evidence; game runs require
+the next ready checkpoint and owner direction.
 
 For each responsibility: implement → identify missing dependency → implement that
 dependency natively → return. Establish its full original contract, not only the
@@ -41,9 +36,9 @@ Implement required recording, actor/controller variants, restoration/recovery,
 retained statistics, reset, timeline and lifecycle behavior through production
 callers. Trace any remaining file/capture dependencies into their actual owners.
 
-The concrete restart issues are maintained in [Replay](Replay.md#current-state):
-statistics reset, event-start coordination and class 0 recovery. They are entry
-points into the full responsibility, not a three-fix definition of completion.
+Use [Replay](Replay.md#current-checkpoint) and its contract for remaining variants
+and Original-data producers. The checklist tracks the active Module-binding
+dependency; completing it does not establish whole Replay acceptance.
 
 Ready to verify only after the service contract, all required variants, original
 call order, errors, cancellation and reuse are implemented and reviewed together.

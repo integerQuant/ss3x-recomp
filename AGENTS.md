@@ -29,13 +29,15 @@ unfinished. A component pass never establishes completion of its parent service.
 
 ## Implementation and verification
 
-The owner resumed native development after the controlled qualification run on
-2026-12-04. Main owns Pause/return and complete connected native dependencies; new game
-runs remain stopped pending another ready checkpoint and owner direction. Main owns genuine software input and build/runtime integration.
-Up to two Terra 6.1 medium workers may handle independent source
-responsibilities. Keep canonical source immutable during qualification; workers
-prepare isolated changes until Main admits integration. Preserve prior evidence,
-original inputs, installed title and actual saves.
+One Main session owns native Replay, gameplay, connected dependencies, software
+input and build/runtime integration. No Second or Third main session is active.
+Use the current handoff for authorization; documentation cleanup does not resume
+stopped implementation or authorize another game run.
+When authorized development resumes, Main may use up to two Terra 6.1 medium
+subagents for bounded responsibilities. They are part of Main's session, not
+independent main owners. Keep canonical source immutable during qualification;
+Main admits staged changes before verification. Preserve prior evidence, original
+inputs, installed title and actual saves.
 
 - Use original Xbox evidence and existing native owners before designing behavior.
   Saved analysis first; targeted REA or authenticated mapped bytes when necessary.

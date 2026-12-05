@@ -1,17 +1,14 @@
-# Runtime frontier handoff
+# Runtime frontier
 
-Main owns the actual runtime frontier; Third remains stopped. Its implementation
-and missing child backing are integrated into production.
-Read [current handoff](next-agent-handoff.md), [coordination](session-coordination.md)
-and [checklist](../knowledge/Work%20checklist.md) before claiming work.
+The single Main session owns this frontier alongside Replay and all connected
+native dependencies. Read the [current handoff](next-agent-handoff.md),
+[workflow](active-workflow.md) and [checklist](../knowledge/Work%20checklist.md).
 
-[Gameplay status](../knowledge/Gameplay%20status.md) owns current evidence, limits
-and development entry points. Normal Single Event loading/activation and brief
-responsive gameplay are established within that scope. Geometry, a native gameplay
-error and separate career loading/retirement failures remain open.
+[Gameplay status](../knowledge/Gameplay%20status.md) owns observed runtime evidence
+and its limits. [Pause and return](../knowledge/Pause%20and%20return.md) and
+[CourseInput](../knowledge/Course%20input.md) describe the current dependency work.
+There is no separate runtime session or independent authorization here.
 
-The owner stopped new game runs except specifically necessary evidence capture.
-The single MAIN-cause capture is complete; heavy source work owns native input,
-presentation and roster lifetimes. Review full contracts before combined builds.
-Keep inputs, saves, raw evidence and recovery external. Replay/row47 and physical
-controller qualification remain open; brief gameplay does not close parent services.
+Use saved evidence, implement complete native responsibilities, then review before
+minimal verification. Preserve original inputs, saves and recovery; keep raw local
+records outside Git. Brief gameplay and compilation do not close full services.

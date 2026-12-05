@@ -1,24 +1,14 @@
-# Session coordination
+# Session ownership
 
-## Main — integration and Replay callers
+One Main session owns the port: source, native dependencies, documentation,
+integration, verification, software input and publishing. There are no parallel
+Second or Third main sessions and no separate runtime-frontier owner.
 
-- E4d1 is integrated, independently reviewed and production-title compiled.
-- Main owns choice/UI, Script transition receipts, shared interfaces and documentation.
-- E4a–E4c retain their source-review/build evidence; genuine return/reentry remain open.
-- Main verified immutable source during compilation and owns milestone publication.
-- Authorized run reached racing and Pause resume, then confirmed Restart failed
-  in UI State4. E4d4 owns its full native entry; no repeat run or source fix yet.
+[Current handoff](next-agent-handoff.md) records authorization and next work.
+[Work checklist](../knowledge/Work%20checklist.md) records scope and acceptance.
+[Workflow](active-workflow.md) governs implementation and verification.
 
-## Worker — pause_choice
-
-- Completed caller-owned Player reset, root restart and immediate state requests.
-- Added exact Script channel cancellation, checked joins and shutdown admission.
-- Completed State1/13 computer retirement, State5/7 Script and typed cancel joins.
-- Main integrates the substantial milestone; worker performs no build/run/commit.
-
-## Worker — pause_profile
-
-- Completed Pause/resume Sound ownership, real pending receipts and Sound startup.
-- Connected State2 reset, Movie start, Countdown, startgate, State3 and career music.
-- Independent review findings in Main's release/admission paths are corrected.
-- All Countdown consumers and shutdown ordering reviewed; source frozen and compiled.
+Main may use bounded subagents under [AGENTS](../AGENTS.md) when development is
+authorized. They report to Main; Main admits changes and owns the shared build/run
+slot. Past worker assignments are historical evidence, not current work claims.
+Documentation maintenance does not resume stopped development or game runs.
