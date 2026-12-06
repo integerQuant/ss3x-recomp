@@ -11,16 +11,16 @@ One Main session owns source, dependencies, integration, verification and publis
 Use the [handoff](../docs/next-agent-handoff.md) for authorization; no independent
 worker or runtime session claims a separate scope. Bounded subagents follow AGENTS.
 
-When implementation resumes, complete active CourseInput restoration under the
-real Pause and state-transition parents. The State4 restart and reconstruction
-batch is source-reviewed and production-title compiled. Exact nested scope/frame
-ownership, nonmutating Module admission and full native state binding remain open;
-see E4d4e/j/k in the [checklist](Work%20checklist.md).
+When implementation resumes, start with the latest normal-run WorldAudio kind4
+stop and its complete native dependency contract (T7m). Progressive slowdown is
+still unattributed (T7n); collect performance evidence only at a major ready runtime
+checkpoint. Use [gameplay status](Gameplay%20status.md) for the observed boundaries.
 
-[Gameplay status](Gameplay%20status.md) retains the independent geometry, NPC input,
-career and return/reentry boundaries. Full Replay, alternate-Pause production and
-the optional input gate remain unfinished. Use saved evidence; game runs require
-the next ready checkpoint and owner direction.
+The State4 restart batch is source-reviewed and compiled. Exact CourseInput
+scope/frame ownership, early Module admission and native state binding remain open
+(E4d4e/j/k). Separate NPC input, career, geometry and return/reentry work remains;
+full Replay, alternate-Pause production and the optional input gate are unfinished.
+Game runs and image viewing follow the handoff and workflow checkpoint policy.
 
 For each responsibility: implement → identify missing dependency → implement that
 dependency natively → return. Establish its full original contract, not only the

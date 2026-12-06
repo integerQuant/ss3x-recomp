@@ -16,6 +16,7 @@ geometry, a complete event and return/reentry remain open.
 | Essential MAIN-cause capture after lifetime repairs | Brief Snow Jam racing recurs; completed error retirement follows. | First MAIN failure is native-window `INPUT`; Source presentation `STATE` is secondary. Motorless rumble and disconnect lifetime repairs are in source. |
 | Controller/lifetime qualification | Captured racing at 40 seconds, 21% progress, 46 MPH and second place; Pause opens. | Later Player input processing returns `ENOTSUP`. World retirement waits with `EAGAIN` then completes; frontend return is unqualified. |
 | Pause/restart qualification | Normal Snow Jam races, opens Pause and resumes: captures advance from timer10/course5% to timer13/course7%. | Confirmed Restart returns UI `ENOTSUP` in actual gameplay State4; retirement reports operation95/cleanup0. Quit and reentry were not reached. |
+| Latest manual normal run | Owner reports Snow Jam racing with increasing choppiness before stopping. | WorldAudio property77 has definition kind4; the unsupported-kind guard returns `ENOTSUP` and aborts scene drawing in State4. Slowdown cause remains unmeasured. |
 | Earlier Conquer the Mountain | Course construction reached rider loading. | Roster returned `EBUSY`; retained cleanup and career entry remain unqualified. |
 
 The observed wake and MAIN input stops did not recur in this controlled run.
@@ -25,6 +26,12 @@ effect. Quit selection was not established: the next capture showed resumed raci
 The later input-processing failure is distinct from the repaired MAIN input pump.
 Overall process and renderer counters include menus/loading, not gameplay duration.
 Physical feedback, disconnect/reconnect and complete normal shutdown remain open.
+
+The latest WorldAudio failure is distinct from the older Player-input stop. Its
+source guard rejects definition kinds outside the implemented branches before
+starting the event. Complete the Original-backed kind4 service and dependencies.
+The reported 40–50-second slowdown has no captured frame-time or allocation series;
+no causal link to the audio failure, resource growth or GPU load is established.
 
 ## Production source
 
@@ -47,22 +54,17 @@ output and disconnect/failure variants remain unqualified.
 
 ## Next complete responsibilities
 
-1. Complete the real State4 Pause restart and its state/handler/cleanup dependencies.
-   The qualified binary admitted only States2/3. Current State4 source and its
-   native reconstruction dependencies pass review and production compilation;
-   active CourseInput/Module restore ownership remains guarded.
-   Recover the original path before changing its admission guard.
-2. Attribute and implement the complete Player input consumer behind the new
-   `ENOTSUP`, including real producers, submode variants and cancellation. Complete
-   Shutdown must preserve operation and cleanup errors independently; the recorded
-   World `EAGAIN` completed on retry and does not establish a World defect.
-3. Complete [controller input](Controller%20input.md) physical/device lifecycle
-   qualification and [graphics presentation](Graphics%20presentation.md) variants.
-4. Qualify career loading/reset/abort and attribute corrupt World geometry using
-   actual instance, stream, shader/combiner and clipping evidence.
+1. Complete WorldAudio kind4 and its real production/lifetime dependencies (T7m).
+   The recorded guard is in [world audio](../ports/xbox/native/game/native_world_audio_event.c).
+2. Attribute progressive slowdown at the next major ready checkpoint (T7n), using
+   actual CPU/GPU frame times and memory/resource trends.
+3. Complete active CourseInput/Module restore ownership (E4d4e/j/k), then qualify
+   restart and return/reentry. State4 restart source is reviewed and compiled.
+4. Resolve the separate Player-input, career and geometry boundaries and complete
+   controller/presentation failure, cancellation and reuse qualification.
 
-The controlled Pause/restart qualification stopped on its first failure. No further
-run is planned until the connected State4 restart is implemented and reviewed.
+Implementation is stopped pending owner direction. Runtime/image checks follow the
+[workflow](../docs/active-workflow.md); no new run or screenshot is part of this update.
 Exact binaries, source snapshots, input receipts and captures remain in ignored
 local context. Original media, installed title and actual saves are preserved.
 [Replay](Replay.md), historical row 47 and enclosing gameplay items remain open.

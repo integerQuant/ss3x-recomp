@@ -104,6 +104,8 @@ Details: [controller input](Controller%20input.md), [gameplay status](Gameplay%2
 - [ ] T7k — **Active:** attribute the later Player-input `ENOTSUP`: input-pass1 and diagnostic frame0 do not identify its child. Original table dispatch/no-marker repairs compile; real producers and failure/cancel/reuse remain required.
 - [ ] T7k1 — **Active:** independent operation/cleanup outcomes through module, workers, process, input and title retirement. Repairs compile; failure/cancel/reuse open. Recorded World `EAGAIN` completed on retry, not by a proved World fix.
 - [x] T7l — Genuine software input reaches Zoe/Snow Jam timer40/course21% and Pause. This finite checkpoint excludes the later NPC stop, geometry, full event and return.
+- [ ] T7m — **Next:** implement the complete Original WorldAudio kind4 contract and connected native dependencies. Latest normal-run draw abort identifies property77/type4 `ENOTSUP`; see [gameplay status](Gameplay%20status.md).
+- [ ] T7n — **Open:** attribute progressive Snow Jam slowdown at the next major ready checkpoint using CPU/GPU frame times and memory/resource trends. Its cause and relationship to T7m remain unproven.
 
 ## 3. Complete event loop and presentation
 

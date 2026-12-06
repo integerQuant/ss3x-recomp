@@ -1,38 +1,40 @@
 # Current handoff
 
-One Main session owns native Replay, gameplay, dependencies, integration and runtime.
-No Second or Third main session is active. Bounded subagents follow [AGENTS](../AGENTS.md).
-Current authorization is handoff/checklist maintenance and publishing; implementation
-is stopped until the owner resumes it. No new game run is authorized by this note.
+One Main session owns the port; no Second or Third main session is active.
+Bounded subagents follow [AGENTS](../AGENTS.md). Current authorization is documentation
+and publishing; implementation and new game runs await owner direction.
 Read [workflow](active-workflow.md), [checklist](../knowledge/Work%20checklist.md) and [gameplay status](../knowledge/Gameplay%20status.md).
 
 ## Proven boundary
 
-Normal Single Event → Zoe → Snow Jam reaches timer40/course21% and Pause.
-Pause Return resumes riding. The earlier qualified binary refused confirmed
-Restart in State4. Geometry, the later NPC input refusal, complete event and
-frontend return remain open. Latest-build manual launches reached the main menu;
-no new restart/return qualification was recorded.
+Normal Zoe/Snow Jam reaches timer40/course21% and Pause; Return resumes riding.
+The latest recorded manual normal run stops in WorldAudio: property77, definition
+kind4, returns `ENOTSUP` from the unsupported-kind guard and aborts scene drawing
+in State4. This is separate from the older unattributed Player-input failure.
+The owner reports increasing choppiness around 40–50 race seconds. Its cause and
+relationship to the audio stop are unmeasured. Geometry, full event and return remain open.
 
 ## Integrated source
 
-State4 restart preserves Original State1 argument2; update/exit are no-ops.
-Mode setup, WScript/Avalanche reset, computer rebuild and Source service borrows
-retain actual ownership through failures, cancellation and reuse. Mission loading
-uses Original synchronous polling, real file progress and frequency-based delay.
-The connected batch passed source review and one immutable-source optimized Debug
-production-title build, audits off, with no reported warnings/errors.
-Checked implementation milestones do not close runtime Restart or full Replay.
+State4 restart and its owned mode/WScript/Avalanche/roster/Mission dependencies
+passed review and an immutable-source optimized Debug production-title build,
+audits off. Original State1 argument2 and synchronous Mission polling are preserved.
+No new successful restart/return qualification is recorded; Replay and row47 remain open.
 
-## Next complete responsibility
+## Next complete responsibilities
 
-E4d4e/j/k: active CourseInput restoration under every Root parent. Implement exact
-Pause/State13/14/15 scope, frame provenance and stage-zero abort ownership. Prove
-Module admission before destructive restore, then bind real state lifetimes;
-equal selectors do not establish State2, State10 or special-state backing.
-Preserve Original serialized writes and avoid replaying entry/exit side effects.
-Keep the active-mode guard until those full contracts and cancellation/reuse exist.
+T7m: reconstruct Original WorldAudio kind4 and implement its full native contract,
+required variants, real producers, listeners, dependent services and retirement.
+T7n: at the next ready major runtime checkpoint, collect CPU/GPU frame times and
+memory/resource trends to attribute progressive slowdown; do not assume its cause.
+E4d4e/j/k remain: exact CourseInput frame/scope/parent ownership, stage-zero abort
+and Module admission before destructive restore, with real state lifetime binding.
+Preserve Original serialized writes; keep guards until full backing and reuse exist.
 E4d3's alternate-Pause producer remains unknown and distinct from saved Playback.
-Full Replay, row47 and enclosing title scopes remain open. Evidence index is local.
+
+## Working policy
+
+Defer image viewing to major implementation checkpoints or explicit owner requests.
+Use bounded logs/source between checkpoints; routine launches need no image viewing.
 Preserve inputs, installed title and actual saves. Commit substantial milestones;
-remote pushes are authorized. Inspect branch/PR state; merge only when requested.
+remote pushes authorized. Inspect branch/PR state; merge only when requested.

@@ -65,6 +65,16 @@ no preparation or execution command. The default target remains the lifecycle
 executable. Use optimized Debug, parallel 4 and audits off. Do not configure,
 install or launch routinely.
 
+## Visual evidence and context use
+
+Defer image viewing until a major implemented component is ready for visual
+qualification, or the owner explicitly requests it. Routine launch/status checks
+use process/window state and logs without opening screenshots. Reuse existing
+captures and inspect only the relevant image or region at a major checkpoint.
+Between checkpoints, use bounded source/log excerpts and focused tool results.
+Avoid repeated full-document reads, complete PR diffs and raw analysis dumps.
+Give any authorized subagent a bounded handoff; share only the context it needs.
+
 ## Current integration boundary
 
 The owner has requested consolidation of all current implementation into production.
