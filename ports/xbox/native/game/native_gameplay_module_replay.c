@@ -1,5 +1,6 @@
 #include "native_gameplay_module_replay.h"
 #include "native_gameplay_owner.h"
+#include "native_gameplay_course_input.h"
 #include "native_gameplay_state_five.h"
 #include "native_replay_file.h"
 #include "native_script_runtime.h"
@@ -13,14 +14,45 @@
 #include <errno.h>
 #include <string.h>
 #include <stdlib.h>
+static int state_two_live(const struct ssx3_native_gameplay_state *g)
+{
+ if(!g||!g->state_two.active||g->state_two.stage!=25||!g->state_two.entry_done||g->state_two.exit_only||g->state_two.exit_owner||
+    g->state_two.error||g->state_two.sound_owned||g->state_two.reset_owned||g->state_two.script_cancel_owned||
+    !g->state_two.script||g->state_two.script!=g->script_channels||!g->process)return 0;
+ if(g->state_two.stack_depth<0||g->state_two.stack_depth>=8)return 0;
+ if(g->process->camera.frame_stack_index<g->state_two.stack_depth||
+    g->process->camera.frame_stack[g->state_two.stack_depth]!=1)return 0;
+ return 1;
+}
+static int state10_live(const struct ssx3_native_gameplay_state *g)
+{
+ if(!g||!g->course||!g->course_phase.script||g->course_phase.script!=g->script_channels)return 0;
+ if(g->course_phase.state10_entry_stage!=18||g->course_phase.state10_select_stage||g->course_phase.state10_exit_stage||
+    g->course_phase.state10_entry_error||g->course_phase.leaving||g->course_phase.entry_stage||g->course_phase.update_stage||
+    g->course_phase.state10_script_play_pending||g->course_phase.state10_wscript_pending||
+    g->course_phase.state10_speech_pending||g->course_phase.state10_speech.stream||
+    g->course_phase.career_music_owned||g->course_phase.mode_start_owned||g->course_phase.rebuild_pending||
+    g->course_phase.retire_pending||g->course_phase.retirement_error||g->course_phase.retirement_operation_error)return 0;
+ return 1;
+}
 static int admitted(struct ssx3_native_gameplay_state *g)
 {
  if(g->process&&g->process->game_mode.selected_start.caller)return EBUSY;
- if(g->state_sixteen.entry_stage||g->state_sixteen.exit_stage||g->state_sixteen.select_stage||g->state_sixteen.script_owned||g->state_sixteen.ui_child||g->state_service.entry_incomplete||g->state_service.state_one_stage||g->state_service.state_one_update_stage||g->state_three_update.stage||g->state_service.state_four_stage||g->state_service.state_six_stage||g->course_phase.update_stage||g->course_phase.state10_speech_pending||g->course_phase.state10_speech.stream||
+ int course_restart_pause=g->pause_restart_inflight&&g->course_restart.running&&g->course_restart.owner&&
+  g->course_restart.owner!=g&&!g->course_restart.stage&&ssx3_native_gameplay_course_input_owns_operation(g)&&
+  g->state_service.current_present&&(g->state_service.current==2||g->state_service.current==3||g->state_service.current==4)&&
+  !g->state_service.entry_incomplete;
+ if(g->state_sixteen.entry_stage||g->state_sixteen.exit_stage||g->state_sixteen.select_stage||g->state_sixteen.script_owned||g->state_sixteen.ui_child||g->state_service.entry_incomplete||g->state_service.state_one_stage||g->state_service.state_one_update_stage||g->state_three_update.stage||g->state_service.state_four_stage||g->state_service.state_six_stage||
+    g->course_phase.update_stage||g->course_phase.state10_select_stage||(g->course_phase.state10_entry_stage&&g->course_phase.state10_entry_stage!=18)||g->course_phase.state10_exit_stage||g->course_phase.state10_script_play_pending||g->course_phase.state10_wscript_pending||g->course_phase.state10_speech_pending||g->course_phase.state10_speech.stream||g->course_phase.entry_stage||g->course_phase.leaving||g->course_phase.career_music_owned||g->course_phase.mode_start_owned||g->course_phase.rebuild_pending||g->course_phase.retire_pending||
+    (g->state_two.active&&(g->state_two.stage!=25||!g->state_two.entry_done||g->state_two.exit_only||g->state_two.exit_owner||g->state_two.sound_owned||g->state_two.reset_owned||g->state_two.script_cancel_owned))||
     g->state_thirteen.stage||g->state_thirteen.update_stage||g->state_fourteen.stage||g->state_fourteen.update_stage||
     g->state_fifteen.select_stage||(g->state_fifteen.active&&g->state_fifteen.entry_stage!=8)||g->state_fifteen.shape||
     g->state_fourteen.select_stage||g->state_fourteen.queue.stage||g->state_fourteen.transition.stage||g->state_fourteen.preload_started||
-    g->state_thirteen.transition.stage||g->course_restart.stage||g->pause_restart_inflight||g->state_five.select_stage||g->state_five.update_stage||g->state_five.exit_stage||g->state_seven.select_stage||g->state_twelve.select_stage)return EBUSY;
+    g->state_thirteen.transition.stage||g->course_restart.stage||(g->pause_restart_inflight&&!course_restart_pause)||g->state_five.select_stage||g->state_five.update_stage||g->state_five.exit_stage||g->state_seven.select_stage||g->state_twelve.select_stage)return EBUSY;
+ if(g->state_two.active&&g->state_two.error)return g->state_two.error;
+ if(g->course_phase.state10_entry_error)return g->course_phase.state10_entry_error;
+ if(g->course_phase.retirement_operation_error)return g->course_phase.retirement_operation_error;
+ if(g->course_phase.retirement_error)return g->course_phase.retirement_error;
  if(g->state_service.current_present&&g->state_service.current==5&&(!g->state_five.active||g->state_five.entry_stage!=5||!g->state_five.script))return ENOTSUP;
  if(g->state_five.active&&g->state_five.error)return g->state_five.error;
  return 0;
@@ -145,22 +177,27 @@ static int special_unbind(struct ssx3_native_gameplay_state *g,int32_t target)
 }
 int ssx3_gameplay_module_replay_preflight(struct ssx3_native_gameplay_state *g,const struct ssx3_replay_frame *f)
 {
- if(!g||!g->constructed||!f)return EINVAL;
+ if(!g||!g->constructed||!g->state_service.source_fields_initialized||!f)return EINVAL;
  if(f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1)return ENOTSUP;
+ if(g->state_service.module_snapshot_active||g->state_service.module_snapshot_damaged)return EBUSY;
+ int e=admitted(g);if(e)return e;
  struct ssx3_native_gameplay_state *saved=malloc(sizeof *saved);if(!saved)return ENOMEM;
- int e=scan_module_fields(g,f,saved);
+ e=scan_module_fields(g,f,saved);
  if(!e){
   int32_t from=g->state_service.current_present?g->state_service.current:0;
   int32_t to=saved->state_service.current;
   if((uint32_t)to>16)to=0;
-  int five_live=g->state_five.active&&g->state_five.entry_stage==5&&g->state_five.script&&!g->state_five.update_stage&&!g->state_five.exit_stage&&!g->state_five.error;
+  int five_live=g->state_five.active&&g->state_five.entry_stage==5&&g->state_five.script&&g->state_five.script==g->script_channels&&!g->state_five.update_stage&&!g->state_five.exit_stage&&!g->state_five.error;
   int transient=0;int32_t origin=0;
   if(g->replay&&g->replay->saved_frame){e=saved_selector(g,&origin);if(e){free(saved);return e;}}
   int playback=g->replay&&g->replay->state>0&&g->replay->state<10;
   if(playback&&recorded_frame(g->replay,f)&&(ssx3_native_replay_file_playback(g->replay)||(origin>=1&&origin<=16)))transient=1;
   else if(playback&&origin>=1&&origin<=16&&to==origin&&g->replay->saved_frame&&
    f->payload==g->replay->saved_frame->payload&&ssx3_native_replay_restoring_saved(g->replay,g->replay->saved_frame))transient=1;
-  if((from==5||from==7||from==12||from==13||from==14||from==15||to==5||to==7||to==12||to==13||to==14||to==15)&&from!=to&&!transient)e=ENOTSUP;
+  if((from==2||from==5||from==7||from==10||from==12||from==13||from==14||from==15||
+      to==2||to==5||to==7||to==10||to==12||to==13||to==14||to==15)&&from!=to&&!transient)e=ENOTSUP;
+  else if(to==2&&!state_two_live(g))e=ENOTSUP;
+  else if(to==10&&!state10_live(g))e=ENOTSUP;
   else if(to==5&&!five_live){if(!transient)e=ENOTSUP;else e=ssx3_gameplay_state_five_can_bind(g);}
   else if(to==5&&!transient&&g->state_service.state_five_phase!=saved->state_service.state_five_phase)e=ENOTSUP;
   else if(to==7&&!g->state_seven.active&&!transient)e=ENOTSUP;
@@ -169,9 +206,9 @@ int ssx3_gameplay_module_replay_preflight(struct ssx3_native_gameplay_state *g,c
    if(to==13&&saved->state_thirteen.phase>3)e=EILSEQ;
    else if(to==14&&(saved->state_fourteen.phase>3||saved->state_fourteen.argument<0||saved->state_fourteen.argument>3))e=EILSEQ;
    else if(transient)e=special_can_bind(g,to);
-   else if(to==13&&(!g->state_thirteen.active||(g->state_thirteen.phase<3&&!g->state_thirteen.script)||g->state_thirteen.phase!=saved->state_thirteen.phase||g->state_thirteen.special!=saved->state_thirteen.special))e=ENOTSUP;
-   else if(to==14&&(!g->state_fourteen.active||!g->state_fourteen.script||g->state_fourteen.phase!=saved->state_fourteen.phase||g->state_fourteen.argument!=saved->state_fourteen.argument))e=ENOTSUP;
-   else if(to==15&&!g->state_fifteen.active)e=ENOTSUP;
+   else if(to==13&&(!g->state_thirteen.active||(g->state_thirteen.phase<3&&(!g->state_thirteen.script||g->state_thirteen.script!=g->script_channels))||g->state_thirteen.phase!=saved->state_thirteen.phase||g->state_thirteen.special!=saved->state_thirteen.special))e=ENOTSUP;
+   else if(to==14&&(!g->state_fourteen.active||!g->state_fourteen.script||g->state_fourteen.script!=g->script_channels||g->state_fourteen.phase!=saved->state_fourteen.phase||g->state_fourteen.argument!=saved->state_fourteen.argument))e=ENOTSUP;
+   else if(to==15&&(!g->state_fifteen.active||g->state_fifteen.entry_stage!=8))e=ENOTSUP;
   }
  }
  free(saved);return e;

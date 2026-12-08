@@ -104,7 +104,7 @@ Details: [controller input](Controller%20input.md), [gameplay status](Gameplay%2
 - [ ] T7k — **Active:** attribute the later Player-input `ENOTSUP`: input-pass1 and diagnostic frame0 do not identify its child. Original table dispatch/no-marker repairs compile; real producers and failure/cancel/reuse remain required.
 - [ ] T7k1 — **Active:** independent operation/cleanup outcomes through module, workers, process, input and title retirement. Repairs compile; failure/cancel/reuse open. Recorded World `EAGAIN` completed on retry, not by a proved World fix.
 - [x] T7l — Genuine software input reaches Zoe/Snow Jam timer40/course21% and Pause. This finite checkpoint excludes the later NPC stop, geometry, full event and return.
-- [ ] T7m — **Next:** implement the complete Original WorldAudio kind4 contract and connected native dependencies. Latest normal-run draw abort identifies property77/type4 `ENOTSUP`; see [gameplay status](Gameplay%20status.md).
+- [ ] T7m — **Partial:** Original WorldAudio kind4, kind2, primary-condition selection and generalized special-speech dispatch implemented, reviewed and title-compiled; first-condition actor virtual remains guarded, runtime qualification open. See [gameplay status](Gameplay%20status.md).
 - [ ] T7n — **Open:** attribute progressive Snow Jam slowdown at the next major ready checkpoint using CPU/GPU frame times and memory/resource trends. Its cause and relationship to T7m remain unproven.
 
 ## 3. Complete event loop and presentation
@@ -133,14 +133,14 @@ Static findings are labeled separately; neither establishes runtime restart or f
 - [x] E4d4b — State4 admission and argument2 preserved through requests, State1 Script setup and checked abort.
 - [x] E4d4c — Failed selected-mode mutation/RNG and Root camera/Avalanche/error ownership integrated through all selection parents.
 - [ ] E4d4d — **Partial:** immutable-source combined build passed with audits off; remaining runtime acceptance is E4d2.
-- [ ] E4d4e — **Partial:** Root owns CourseInput stop and Mission/reset children before stage advance; active restore stays guarded pending E4d4j/k.
+- [ ] E4d4e — **Partial:** Root owns CourseInput stop and Mission/reset children before stage advance; active CourseInput nested scope and nonmutating Module admission are reviewed/title-compiled, runtime restart/restore acceptance remains open.
 - [x] E4d4f — Caller-owned WScript list/finish and Avalanche retirement, including reentry, abort, shutdown and reuse.
 - [x] E4d4g — Source rendezvous for Player/profile/score/award providers across gameplay UI/results, Script/Sound and Player callers, preserving getter admission/results.
 - [x] E4d4h — Computer rebuild owns State1/2/13, career and roster callers through partial construction, Mission retirement, cancellation and reuse.
 - [x] E4d4i — Original synchronous Mission polling with frequency-based alertable delay and real file/Scene/Player progress/error/cancel receipts. Full active-mode scope excluded.
 - [x] E4d4i1 — Original poll/delay conversion recovered; intermediate load states are not gameplay-frame yields. Static finding only.
-- [ ] E4d4j — **Open:** exact nested Replay/frame/parent ownership for Pause and States13/14/15, including stage-zero abort and reuse before active CourseInput admission.
-- [ ] E4d4k — **Open:** complete nonmutating Module admission and native state binding before destructive restore, including State2 Script/HUD/stack and State10 course/Script owners. Equal selectors are insufficient.
+- [ ] E4d4j — **Partial:** nested Replay/frame/parent ownership for Pause and States13/14/15, suspended-scope resume/abort and stage-zero abort/reuse implemented, reviewed and title-compiled; runtime acceptance remains open.
+- [ ] E4d4k — **Partial:** nonmutating Module preflight admission and live State2 Script/HUD/stack and State10 course/Script owner checks before destructive restore implemented, reviewed and title-compiled; non-live transient binding stays guarded, runtime acceptance remains open.
 - [ ] E5 — **Partial:** progression, genuine personal bests, equipment/catalog reload and retained profiles.
 - [ ] E6 — **Partial:** real save/load and file/signing failures through game/frontend callers, preserving actual saves.
 - [ ] E7 — **Deferred:** physical-controller delivery; software-input evidence remains separately scoped.

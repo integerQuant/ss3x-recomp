@@ -1,5 +1,6 @@
 #include "native_replay_restore.h"
 #include "native_gameplay_owner.h"
+#include "native_gameplay_course_input.h"
 #include "native_startup_states.h"
 #include "native_actor.h"
 #include "native_gameplay_actor_registry.h"
@@ -32,7 +33,15 @@
 int ssx3_replay_restore_scope_begin(struct ssx3_replay_restore_scope *o,struct ssx3_native_gameplay_state *g,const void *owner)
 {
  if(!o||o->game||o->actor||o->owner||o->cancel||o->cancel_context||o->restore_users||o->cancelling||!g||!g->constructed||!owner)return EINVAL;
- if(g->replay_restore_scope||g->replay_restore_active||g->restart_request.owner||g->course_restart.owner)return EBUSY;
+ if(g->replay_restore_scope||g->replay_restore_active)return EBUSY;
+ int restart_child=ssx3_native_gameplay_course_input_is_restart_child(g,owner);
+ if(g->course_restart.owner&&!restart_child)return EBUSY;
+ if(g->restart_request.owner){
+  int admitted_parent=restart_child&&(g->restart_request.owner==g->course_restart.owner||
+   (g->course_restart.owner==g&&g->restart_request.kind==13&&
+    (g->state_thirteen.stage==7||(g->restart_request.branch==14&&g->state_fourteen.select_stage==4&&g->state_fourteen.stage==4))));
+  if(!admitted_parent)return EBUSY;
+ }
  if(!g->module_parent||!g->module_parent->source_actor)return ENODATA;
  struct ssx3_native_actor *actor=g->module_parent->source_actor;
  if(!ssx3_native_actor_is_current(actor))return EPERM;

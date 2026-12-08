@@ -51,6 +51,10 @@ independently reviewed and compiled. The subsequent Pause/restart qualification
 executes this code through normal racing and resume, then stops on a separate
 restart UI refusal. The later NPC frontier was not reached in that run. Physical
 output and disconnect/failure variants remain unqualified.
+WorldAudio kind4/kind2/primary-condition dispatch and nested CourseInput/Module
+preflight admission are now implemented, reviewed and compiled in the production
+title; runtime qualification of sustained riding past property77, Pause restart
+and progressive slowdown attribution remains open.
 
 ## Next complete responsibilities
 

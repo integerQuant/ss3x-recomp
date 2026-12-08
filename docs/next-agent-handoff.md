@@ -1,35 +1,38 @@
 # Current handoff
 
 One Main session owns the port; no Second or Third main session is active.
-Bounded subagents follow [AGENTS](../AGENTS.md). Current authorization is documentation
-and publishing; implementation and new game runs await owner direction.
+Bounded subagents follow [AGENTS](../AGENTS.md). Implementation is active on
+`work/worldaudio-kind4-and-restore` under owner direction.
 Read [workflow](active-workflow.md), [checklist](../knowledge/Work%20checklist.md) and [gameplay status](../knowledge/Gameplay%20status.md).
 
 ## Proven boundary
 
 Normal Zoe/Snow Jam reaches timer40/course21% and Pause; Return resumes riding.
 The latest recorded manual normal run stops in WorldAudio: property77, definition
-kind4, returns `ENOTSUP` from the unsupported-kind guard and aborts scene drawing
+kind4, returned `ENOTSUP` from the unsupported-kind guard and aborted scene drawing
 in State4. This is separate from the older unattributed Player-input failure.
 The owner reports increasing choppiness around 40–50 race seconds. Its cause and
 relationship to the audio stop are unmeasured. Geometry, full event and return remain open.
 
 ## Integrated source
 
-State4 restart and its owned mode/WScript/Avalanche/roster/Mission dependencies
-passed review and an immutable-source optimized Debug production-title build,
-audits off. Original State1 argument2 and synchronous Mission polling are preserved.
-No new successful restart/return qualification is recorded; Replay and row47 remain open.
+WorldAudio kind4/kind2/primary-condition dispatch (T7m), generalized special-77
+speech readiness/listener dispatch, nested CourseInput/Replay scope ownership
+across Pause and States 13/14/15 with stage-zero abort/reuse (E4d4e/j), and
+nonmutating Module preflight admission with live State2/State10 owner checks
+before destructive restore (E4d4k) passed review and an optimized Debug
+production-title build, audits off, with zero warnings. First-condition actor
+virtual and non-live State2/State10 binding remain guarded.
+State4 restart dependencies also remain compiled; no new runtime qualification is
+recorded yet, and Replay and row47 remain open.
 
 ## Next complete responsibilities
 
-T7m: reconstruct Original WorldAudio kind4 and implement its full native contract,
-required variants, real producers, listeners, dependent services and retirement.
-T7n: at the next ready major runtime checkpoint, collect CPU/GPU frame times and
-memory/resource trends to attribute progressive slowdown; do not assume its cause.
-E4d4e/j/k remain: exact CourseInput frame/scope/parent ownership, stage-zero abort
-and Module admission before destructive restore, with real state lifetime binding.
-Preserve Original serialized writes; keep guards until full backing and reuse exist.
+T7m / E4d2 / T7n: run the planned major runtime checkpoint on the compiled title
+to qualify sustained Zoe/Snow Jam riding past property77, Pause restart/return,
+and CPU/GPU frame-time and memory/resource trends for progressive slowdown.
+T7k / T7g / T7f: attribute the separate later Player-input `ENOTSUP`, corrupt
+geometry and career loading `EBUSY`.
 E4d3's alternate-Pause producer remains unknown and distinct from saved Playback.
 
 ## Working policy

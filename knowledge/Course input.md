@@ -57,13 +57,13 @@ five/six implement the original entry/exit sequence. Challenge UI stop/restore
 retains the actual accepted menu action, validates its selected object and resumes
 without another input or repeated menu suffix. Independent work remains refused.
 
-Root restart with an active CourseInput mode remains guarded before mutation.
-Opening it requires complete ownership across the retained Pause/state parent and
-Module snapshot restoration, which restores real selectors and state scalars. A
-State4-only exception or skipping those fields would not complete the contract.
-Module admission must precede destructive actor work, and equal selectors alone
-do not establish State2, State10 or special-state Script/HUD/stack ownership.
-Ordinary mode-zero restart does not require that restoration.
+Root restart with an active CourseInput mode now admits its nested Replay scope
+across Pause and States 13/14/15, supports suspended-scope resume and stage-zero
+abort/reuse, and runs full nonmutating Module admission before destructive actor
+work. Module preflight enforces live State2 Script/HUD/stack and State10
+course/Script ownership rather than equal selectors alone; non-live state binding
+and mid-entry transitions refuse before mutation. Ordinary mode-zero restart does
+not require that restoration. Runtime restart/restore qualification remains open.
 
 The alternate recording-mode writer and a normal retail preview-menu producer
 have not been recovered. Those triggers are not invented. The shipped archive

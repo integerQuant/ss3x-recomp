@@ -274,6 +274,11 @@ static int selected_contains(struct ssx3_world_audio_triggers *o,struct ssx3_gri
  for(int32_t i=o->selected_count;i>0;i--)if(o->selected[i-1]==object){o->matched=1;break;}
  return o->matched;
 }
+int ssx3_world_audio_object_selected(struct ssx3_world_audio_triggers *o,struct ssx3_grid_object *object)
+{
+ if(!o||!object)return 0;
+ return selected_contains(o,object);
+}
 int ssx3_world_audio_collision_resolve(struct ssx3_world_audio_process *process,struct ssx3_native_sound_process *sound,
  const struct ssx3_player_reset_services *services,struct ssx3_grid_object *object,int32_t event,struct ssx3_game_random *random,int32_t *effect,int32_t *instrument,int *found)
 {
