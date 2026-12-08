@@ -86,7 +86,7 @@ Details: [gameplay frames](Gameplay%20frames.md), [CourseInput](Course%20input.m
 - [ ] T7h7 — **Partial:** empty rosters preserve Focus/Danger/tick order; reset/frame services use the real module context without requiring Human0.
 - [ ] T7h8 — **Partial:** native CourseInput decoding/frame execution, independent snapshot, Mission replacement, camera loans and WScript/UI callers; alternate producers and full qualification remain open.
 - [ ] T7h9 — **Partial:** Player reset admits only its exact executing Manager/Script operation; foreign/reentrant work remains refused.
-- [ ] T7h10 — **Partial:** complete conditional entry, timed announcements, deferred cues and interrupted Speech update/cancel; runtime qualification open.
+- [ ] T7h10 — **Partial:** complete conditional entry, timed announcements, deferred cues, interrupted Speech update/cancel, Script DJ speech pulses (1/2/3/7/8/10/12/14/15/16 and no-op pulses) and stream-monitor pending reset implemented and statically reviewed (unbuilt/unverified); pulses 0/5 clock-callback routes and runtime qualification open.
 - [x] T7h10a — Empty deferred Speech declines before requiring gameplay; actual movie/frontend/event/racing regression passes. Full Speech excluded.
 - [x] T7h11 — Wake uses the World zero offset with real noise/color; normal title passes the captured `EINVAL`. Full effects/frame fidelity excluded.
 - [ ] T7i — **Partial:** presentation snapshot/retirement repairs reach title entry; complete lifecycle remains open.

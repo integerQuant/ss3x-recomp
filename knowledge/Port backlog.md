@@ -10,7 +10,7 @@ accepted from a narrow component result. Item IDs remain stable.
 These can become immediate dependencies of Replay, normal title entry or the
 full event loop. Follow the complete native contract when that happens.
 
-- [ ] D1 — **Partial:** Script channel/task ownership, blending, interruption/skip, scenarios, builtins, seeks, reset and animation consumers.
+- [ ] D1 — **Partial:** Script channel/task ownership, blending, interruption/skip, scenarios, builtins, seeks, reset, animation consumers and DJ speech pulses (1/2/3/7/8/10/12/14/15/16 + no-ops statically reviewed/unbuilt).
 - [ ] D2 — **Partial:** active World Script, nonempty missions, authored triggers, transport streaming and dependent Sound behavior.
 - [ ] D3 — **Blocked:** establish an authentic class 3 Script-camera input for qualification; its native constructor, producer binding, frame/reset, mixed pose and lifetime consumers are now integrated, unverified.
 - [ ] D4 — **Blocked:** genuine initialized first-use capture pixels, original capture order, GPU ownership and playback-dependent consumers.
@@ -18,7 +18,7 @@ full event loop. Follow the complete native contract when that happens.
 - [ ] D6 — **Partial:** renderer/World lighting, geometry/category/stream publication, materials, pose/skinning, raster/numeric branches and queued-reader retirement. Normal gameplay now shows corrupt but recognizable geometry; [gameplay status](Gameplay%20status.md) defines the current development boundary.
 - [ ] D7 — **Partial:** remaining Player initial/submode producers, trail/wake/shadow and other effects, spatial consumers and full construction/reset/destruction. Typed cancellation and its missing child backing are integrated; full real-caller qualification remains open. Frame cancellation must join actual nearby-query and Sound ownership before reuse; see [riders/world](Riders%20and%20world.md).
 - [ ] D8 — **Partial:** remaining World objects, actor/controller families, Mission runtime maps and course/resource ownership through production callers.
-- [ ] D9 — **Partial:** complete spatial/player/camera audio, speech, pause, sends, pitch, music, real output timing and retirement beyond accepted components.
+- [ ] D9 — **Partial:** complete spatial/player/camera audio, speech, pause, sends, pitch, music, stream-monitor pending reset (statically reviewed/unbuilt), real output timing and retirement beyond accepted components.
 - [ ] D10 — **Partial:** movie/playback scene, controller, file and bitstream producers; natural completion, skip, clock and audio/video synchronization.
 - [ ] D11 — **Partial:** remaining file/provider/async operations, device mappings/configuration and input ownership through actual game consumers. [Controller input](Controller%20input.md) now integrates capability/output and typed device retirement through all native consumers; full runtime lifecycle qualification remains open.
 - [ ] D12 — **Partial:** native tasks, timers and callbacks with original synchronization, cancellation and per-thread FP setup.

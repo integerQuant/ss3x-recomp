@@ -153,7 +153,7 @@ static int monitor_vacant_impl(struct ssx3_sound_inherited *o,struct ssx3_sound_
  m->retire_pending_audio=m->retire_pending_io=0;*vacant=m->mode==0;if(*vacant)return 0;
  if(m->fade_pending)return EBUSY;
  if(m->reset_pending){
-  int e=m->mode==1?reset_effect_monitor(o,m):m->mode==2?reset_group_monitor(o,m):ENOTSUP;
+  int e=m->mode==1?reset_effect_monitor(o,m):m->mode==2?reset_group_monitor(o,m):m->mode==3?reset_stream_monitor(m):ENOTSUP;
   if(!e)*vacant=1;return e;
  }
  if(!m->close_on_end)return 0;
