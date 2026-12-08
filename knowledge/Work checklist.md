@@ -123,7 +123,7 @@ Details: [HUD/frontend](HUD%20and%20frontend.md), [riders/world](Riders%20and%20
 - [x] E4d1 — Caller-owned Pause/restart, Player reset/retirement, Script cancel and Countdown/startgate consumers integrated, independently reviewed and title-compiled. Implementation milestone only; runtime acceptance is E4d2.
 - [ ] E4d2 — **Partial:** normal resume passes; successful event/competition restart, quit/return, reentry and failure/reuse remain unqualified. The prior qualified binary refused State4 Restart.
 - [x] E4d2a — Real Zoe/Snow Jam Pause Return advances timer10/course5% to timer13/course7%; audio fidelity, restart and full event/return excluded.
-- [ ] E4d3 — **Open:** static analysis of the USA retail executable shows the alternate-Pause mode flag setter has zero callers or references (zeroed BSS, copied/restored only in snapshot); guard retained defensively.
+- [x] E4d3 — Alternate-Pause mode flag statically closed for retail: its sole setter has zero callers or references in the USA retail executable (zeroed BSS, copied/restored only in snapshot); defensive guard retained.
 - [ ] E4d4 — **Partial:** State4 event and competition restart, active CourseInput nested ownership and Module preflight admission are implemented and source-reviewed; runtime restart/return acceptance remains open.
 
 Implementation milestones below passed source review and production-title compilation.

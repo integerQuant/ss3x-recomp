@@ -34,10 +34,11 @@ Branch `work/worldaudio-kind4-and-restore` now includes:
   WScript player state queries (submode-5 trick categories, base/total score,
   animation event-bit query), non-Human actor/command dispatch, and challenge
   no-op requests (6/7/10).
-- Static proofs for E4d3 and T7h6: both the alternate-Pause mode flag setter
-  and the optional GameModule input-gate constructor/deleting destructor have
-  zero callers or references in the USA retail executable; defensive guards are
-  retained.
+- Static retail closures for E4d3 and T7h6 (`[x]` in checklist): both the
+  alternate-Pause mode flag setter and the optional GameModule input-gate
+  constructor/deleting destructor have zero callers or references in the USA
+  retail executable (and input-gate per-frame hooks are no-ops); defensive
+  guards are retained.
 
 - Stacked on `work/runtime-frontiers-batch4` (statically reviewed;
   unbuilt/unverified): complete `HIDDEN_PATHS`/`CLASS9`/`DISABLED` GridActor
@@ -58,9 +59,9 @@ requested build/test checkpoint. Replay and row47 remain open.
 T7m / E4d2 / T7n: run the planned major runtime checkpoint on the compiled title
 to qualify sustained Zoe/Snow Jam riding past property77, Pause restart/return,
 and CPU/GPU frame-time and memory/resource trends for progressive slowdown.
-T7k / T7g / T7f: attribute the separate later Player-input `ENOTSUP`, corrupt
-geometry and career loading `EBUSY`.
-E4d3's alternate-Pause producer remains unknown and distinct from saved Playback.
+T7k / T7g / T7f: qualify the integrated Career loading repairs (T7f), verify
+whether sustained riding clears the later Player-input `ENOTSUP` (T7k), and
+capture geometry evidence (T7g) at the same runtime checkpoint.
 
 ## Working policy
 
