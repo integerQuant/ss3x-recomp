@@ -46,10 +46,11 @@ Branch `work/worldaudio-kind4-and-restore` now includes:
   `surface_velocity`, `is_rail`, `impact_skip`, world-object contact collection,
   fade/debris/class0 replacement, and WScript `index == 28`/`55`/`controller_accepts`;
   WScript `particle_near` Mission rider proximity; Career Heat 2 / Final Heat
-  and Multiplayer title/column selection in Screen9 pre-event headers; full
-  event `0..12` admission in `return_from_challenge`; Script embedded DJ speech
-  pulses (1/2/3/7/8/10/12/14/15/16 + no-ops, with pulses 0/5 clock callbacks
-  guarded); and stream-monitor (`mode == 3`) `reset_pending` completion in
+  and Multiplayer title/column selection + Career Heat2 run2/total rows in
+  Screen9; full event `0..12` admission in `return_from_challenge`; Script
+  embedded DJ speech pulses (`1..17` + no-ops, with pulse 0 async song-choice
+  route guarded); full Script music pulse playlist dispatch (`<20` and `>25`);
+  and stream-monitor (`mode == 3`) `reset_pending` completion in
   `native_sound_inherited.c`.
 
 The first commit on `work/worldaudio-kind4-and-restore` passed an optimized

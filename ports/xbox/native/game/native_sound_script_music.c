@@ -56,7 +56,16 @@ int ssx3_sound_script_music_schedule(struct ssx3_native_sound_context *s,int32_t
 }
 int ssx3_sound_script_music_pulse(struct ssx3_native_sound_context *s,int32_t pulse)
 {
- int e=admit(s);if(e)return e;if(pulse==20)return 0;if(pulse<21||pulse>25)return ENOTSUP;
+ int e=admit(s);if(e)return e;if(pulse==20)return 0;
+ if(pulse<21||pulse>25){
+  if(!s->music.playlist_enabled||s->music.active_playlist==(uint32_t)pulse)return 0;
+  if(s->music.current_sequence){int native=0,child=0;int32_t result=0;
+   int ok=ssx3_frontend_sequence_select_attempt(s->music.current_sequence,pulse,0,&result,&child,&native);
+   if(child)s->music.active_playlist=(uint32_t)pulse;
+   return ok?0:(native?native:EIO);
+  }
+  s->music.active_playlist=(uint32_t)pulse;return 0;
+ }
  if(s->script_music.cleanup_stage||s->script_music.consuming||s->countdown_one.stage)return EBUSY;
  if(s->script_music.error)return s->script_music.error;
  if(!s->script_music.phase){if(!mode_allows(s))return 0;s->script_music.phase=1;}

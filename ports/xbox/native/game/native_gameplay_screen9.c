@@ -214,10 +214,18 @@ static int populate_rows(struct screen9 *s,int *error)
   if(e){*error=e;return 0;}const char *rider=primary9(characters,character,variant);
   char name[24];snprintf(name,sizeof name,"rider_%u",row);
   if(node9(s,name)&&!ascii9(s,name,rider,0,error))return 0;
+  uint32_t score0=0;
   snprintf(name,sizeof name,"run_1.%u",row);
-  if(node9(s,name)){uint32_t score;e=ssx3_game_mode_round_score(m,player,current==3?2:0,&score);
-   if(e){*error=e;return 0;}if(!score9(s,name,score,error))return 0;}
-  snprintf(name,sizeof name,"run_2.%u",row);if(!ascii9(s,name,"- - -",1,error))return 0;
+  if(node9(s,name)){e=ssx3_game_mode_round_score(m,player,current==3?2:0,&score0);
+   if(e){*error=e;return 0;}if(!score9(s,name,score0,error))return 0;}
+  snprintf(name,sizeof name,"run_2.%u",row);
+  if(m->selection.session==0&&current==2){
+   uint32_t score1=0;e=ssx3_game_mode_round_score(m,player,1,&score1);if(e){*error=e;return 0;}
+   if(!score9(s,name,score1,error))return 0;
+   e=ssx3_game_mode_round_score(m,player,0,&score0);if(e){*error=e;return 0;}
+   snprintf(name,sizeof name,"total_%u",row);
+   if(!score9(s,name,score0+score1,error))return 0;
+  }else if(!ascii9(s,name,"- - -",1,error))return 0;
   ++cursor;
  }
  const struct ssx3_character_selection *active=&data->current_selections[characters->active_selections[selected]];

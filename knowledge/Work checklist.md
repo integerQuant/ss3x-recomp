@@ -51,7 +51,7 @@ Details: [gameplay status](Gameplay%20status.md), [runtime](Runtime%20and%20star
 - [ ] T4 — **Partial:** authored pre-event/countdown entry and natural progression through complete frame scheduling.
 - [ ] T5 — **Partial:** sustained real-input riding, animation, physics, contacts (including class9/hidden-paths/disabled world-object contact and non-ranked proximity no-op, statically reviewed/unbuilt), cameras, Script, Sound and effects.
 - [ ] T6 — **Partial:** moving-rider streaming/transitions and complete module abort, return, shutdown and reentry.
-- [ ] T6a — **Partial:** [UI lifetime](UI%20lifetime.md) and [Replay UI](Replay%20UI.md) allocation, HUD selection (full Original State2 Screen9 fallback, Career Heat2/Final Heat and Multiplayer Screen9 headers, 16-state finish overlay, challenge UI non-9 no-op) and cancellation; statically reviewed, unbuilt/unverified.
+- [ ] T6a — **Partial:** [UI lifetime](UI%20lifetime.md) and [Replay UI](Replay%20UI.md) allocation, HUD selection (full Original State2 Screen9 fallback, Career Heat2/Final Heat headers + Heat2 run2/total rows, Multiplayer Screen9 headers, 16-state finish overlay, challenge UI non-9 no-op) and cancellation; statically reviewed, unbuilt/unverified.
 - [ ] T7 — **Active:** normal title → event → sustained riding → return qualification; old character-selection crash is cleared within T7a's scope.
 - [x] T7a — Actual title → Single Event → Zoe setup → Peak/Mode/Event menus through genuine software input.
 - [ ] T7b — **Partial:** My Rules, event loading and brief riding pass; sustained play, correct geometry and return remain open.
@@ -86,7 +86,7 @@ Details: [gameplay frames](Gameplay%20frames.md), [CourseInput](Course%20input.m
 - [ ] T7h7 — **Partial:** empty rosters preserve Focus/Danger/tick order; reset/frame services use the real module context without requiring Human0.
 - [ ] T7h8 — **Partial:** native CourseInput decoding/frame execution, independent snapshot, Mission replacement, camera loans and WScript/UI callers; alternate producers and full qualification remain open.
 - [ ] T7h9 — **Partial:** Player reset admits only its exact executing Manager/Script operation; foreign/reentrant work remains refused.
-- [ ] T7h10 — **Partial:** complete conditional entry, timed announcements, deferred cues, interrupted Speech update/cancel, Script DJ speech pulses (1/2/3/7/8/10/12/14/15/16 and no-op pulses) and stream-monitor pending reset implemented and statically reviewed (unbuilt/unverified); pulses 0/5 clock-callback routes and runtime qualification open.
+- [ ] T7h10 — **Partial:** complete conditional entry, timed announcements, deferred cues, interrupted Speech update/cancel, Script DJ speech pulses (1–17 and no-ops), full Script music pulse playlist dispatch and stream-monitor pending reset implemented and statically reviewed (unbuilt/unverified); pulse 0 async song-selection route and runtime qualification open.
 - [x] T7h10a — Empty deferred Speech declines before requiring gameplay; actual movie/frontend/event/racing regression passes. Full Speech excluded.
 - [x] T7h11 — Wake uses the World zero offset with real noise/color; normal title passes the captured `EINVAL`. Full effects/frame fidelity excluded.
 - [ ] T7i — **Partial:** presentation snapshot/retirement repairs reach title entry; complete lifecycle remains open.

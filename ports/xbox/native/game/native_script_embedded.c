@@ -183,6 +183,7 @@ static int composite_finish(struct ssx3_native_script_handler *h,struct ssx3_nat
 #include "native_world_section_map.h"
 #include "native_game_splash.h"
 #include "native_sound_object_records.h"
+#include "native_sound_player_finish.h"
 #include "native_fe_ui_context.h"
 #include <limits.h>
 /* 166CF0 does not have 166CA0's precheck: absent map/function is an
@@ -594,10 +595,14 @@ static int four_update(struct ssx3_native_script_handler *h,struct ssx3_native_s
  for(uint32_t i=0;i<v[2].current.count;i++)if(v[2].extra.pulses[i].value!=17){
   uint32_t pulse=v[2].extra.pulses[i].value;
   if(pulse==16){o->flags[1]=1;continue;}
-  if(pulse==0||pulse==5){*error=ENOTSUP;return 0;}
+  if(pulse==0){*error=ENOTSUP;return 0;}
   if(pulse==1)*error=four_dj_char(s,0x20c1u);
   else if(pulse==2)*error=four_dj_char(s,0x20c2u);
   else if(pulse==3||pulse==8||pulse==10||pulse==12||pulse==14)*error=four_dj_course(s,pulse);
+  else if(pulse==5){
+   if(!s->players||s->players->player_count<1||!s->players->players[0]){*error=ENODATA;return 0;}
+   *error=ssx3_sound_finish_rank_speech(s->sound,s->players->players[0],1);
+  }
   else if(pulse==7)*error=four_dj7(s);
   else if(pulse==15)*error=four_dj15(s);
   else *error=0;
