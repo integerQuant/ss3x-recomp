@@ -38,6 +38,7 @@
 #include "native_player_danger.h"
 #include "native_player_owner.h"
 #include "native_player_lifecycle.h"
+#include "native_player_reset.h"
 #include "native_animation_process.h"
 #include "native_menu_animation_owner.h"
 #include "native_rider_metrics.h"
@@ -344,15 +345,17 @@ int ssx3_wscript_invoke_native(struct ssx3_wscript_process *p,unsigned index,con
    case 4:result=submode==9;break;
    case 5:case 6:case 7:if(submode==5&&player->physics.rotation_pose.trick_phase==(words[0]==5?2:4)){
     struct ssx3_menu_animation_owner *a=player->load_prefix.animation.animation;
-    if(!a||!player->lifecycle||!player->lifecycle->reset_services.animations)return ENODATA;
-    uint32_t category=0;if(!ssx3_animation_process_category(player->lifecycle->reset_services.animations,a,2,&category))return ENODATA;
+    struct ssx3_player_reset_services reset={0};int e=ssx3_player_manager_course_reset_inputs(m,&reset);
+    if(e)return e;if(!a||!reset.animations)return ENODATA;
+    uint32_t category=0;if(!ssx3_animation_process_category(reset.animations,a,2,&category))return ENODATA;
     result=category==(words[0]==5?0x12u:words[0]==6?0x13u:0x14u);}break;
    case 8:if(!player->metrics)return ENODATA;result=player->metrics->statistics.base_score;break;
    case 9:if(!player->metrics)return ENODATA;memcpy(&result,&player->metrics->statistics.total_score,4);break;
    case 16:case 17:if(!player->metrics)return ENODATA;break;
    case 18:{struct ssx3_menu_animation_owner *a=player->load_prefix.animation.animation;
-    if(!a||!a->lists||!player->lifecycle||!player->lifecycle->reset_services.animations)return ENODATA;
-    uint32_t category=0;if(!ssx3_animation_process_category(player->lifecycle->reset_services.animations,a,1,&category))return ENODATA;
+    struct ssx3_player_reset_services reset={0};int e=ssx3_player_manager_course_reset_inputs(m,&reset);
+    if(e)return e;if(!a||!a->lists||!reset.animations)return ENODATA;
+    uint32_t category=0;if(!ssx3_animation_process_category(reset.animations,a,1,&category))return ENODATA;
     if(category==0xdu&&a->lists[1].head&&(a->lists[1].head->event_active&1u)&&!(a->lists[1].head->event_active&2u))result=1;}break;
    case 10:result=player->animation_state_398==1;break;
    case 11:result=player->animation_state_398==2;break;
