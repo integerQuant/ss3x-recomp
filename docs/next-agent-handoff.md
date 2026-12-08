@@ -9,12 +9,20 @@ Read [workflow](active-workflow.md), [checklist](../knowledge/Work%20checklist.m
 
 ## Proven boundary
 
-Normal Zoe/Snow Jam reaches timer40/course21% and Pause; Return resumes riding.
-The latest recorded manual normal run stops in WorldAudio: property77, definition
-kind4, returned `ENOTSUP` from the unsupported-kind guard and aborted scene drawing
-in State4. This is separate from the older unattributed Player-input failure.
-The owner reports increasing choppiness around 40–50 race seconds. Its cause and
-relationship to the audio stop are unmeasured. Geometry, full event and return remain open.
+Normal Zoe/Snow Jam now compiles cleanly with zero warnings (audits off) and runs
+**well past 50 race seconds** (`tick=3955`, `renderer_frame=2498`), clearing the
+WorldAudio property 77 / `kind4` stop (`T7m`) with zero WorldAudio or Player-input
+errors. Owner confirmed jumping, recovery, scoring, D-pad, and audio (clean for
+the low framerate) all work.
+The run now stops in `PlayerManager` on unimplemented WScript native function
+`id=77` (`ENOTSUP`, tracked as `T7o`).
+Owner also confirmed progressive slowdown degrading to ~1 fps near the stop
+(`T7n`, decoupled from `T7m`), clarified `T7g` as near-plane clipping/culling
+(player model and ground vanish close to camera, exposing behind geometry or void)
+plus incomplete world textures/foliage (plain-colored surfaces, tree trunks
+without leaves), and noted right-analog camera did not appear to respond. Full
+event completion, Pause restart/return (`E4d2`), and Career entry (`T7f`) remain
+open.
 
 ## Integrated source
 
@@ -43,7 +51,7 @@ Branch `work/worldaudio-kind4-and-restore` now includes:
   guards are retained.
 
 - Additional static-closure batches on `work/worldaudio-kind4-and-restore`
-  (statically reviewed; unbuilt/unverified): complete
+  (reviewed and compiled cleanly with zero warnings): complete
   `HIDDEN_PATHS`/`CLASS9`/`DISABLED` GridActor coverage across
   `ssx3_grid_actor_destroy_binding`, `contact`, `surface_velocity`, `is_rail`,
   `impact_skip`, world-object contact collection, fade/debris/class0
@@ -71,19 +79,24 @@ Branch `work/worldaudio-kind4-and-restore` now includes:
   Static ELF audit also confirmed GameMode handler 3 is unallocated and never
   selected in USA retail.
 
-The first commit on `work/worldaudio-kind4-and-restore` passed an optimized
-Debug production-title build (audits off, zero warnings); subsequent source
-batches are statically reviewed and unbuilt/unverified pending the next
-requested build/test checkpoint. Replay and row47 remain open.
+All commits on `work/worldaudio-kind4-and-restore` (including the steady-state
+`course_phase` replay-admission fixes for `entry_stage == 6`,
+`state10_select_stage == 3`, and `state10_exit_stage == 7`) compiled cleanly in
+an optimized Debug production-title build (audits off, zero warnings) and passed
+the Phase 3 sustained Snow Jam checkpoint past 50 race seconds (`T7m` verified
+closed). Replay and row47 remain open.
 
 ## Next complete responsibilities
 
-T7m / E4d2 / T7n: run the planned major runtime checkpoint on the compiled title
-to qualify sustained Zoe/Snow Jam riding past property77, Pause restart/return,
-and CPU/GPU frame-time and memory/resource trends for progressive slowdown.
-T7k / T7g / T7f: qualify the integrated Career loading repairs (T7f), verify
-whether sustained riding clears the later Player-input `ENOTSUP` (T7k), and
-capture geometry evidence (T7g) at the same runtime checkpoint.
+T7o: implement WScript native function `id=77` in `native_wscript_native_actor.c`
+to clear the new `tick=3955` Snow Jam stop.
+T7n: profile and attribute progressive Snow Jam slowdown (degrading to ~1 fps)
+using CPU/GPU frame times and memory/resource trends.
+T7g: diagnose and fix near-plane clipping/culling (player/ground disappearing near
+camera) and incomplete world textures/foliage (plain surfaces, leafless trees),
+and verify right-analog camera behavior against retail.
+E4d2 / T7f: qualify Pause restart/return and Career loading at the next runtime
+checkpoint.
 
 ## Working policy
 

@@ -1,10 +1,13 @@
 # Gameplay status
 
 The character-selection frontier is cleared. Normal Single Event → Zoe → Snow Jam
-loads the native GameModule and races with six riders. The latest controlled run
-reached 40 seconds and 21% course progress, then opened Pause. A later reviewed
-build also resumes riding from Pause; confirming Restart fails in the UI. Correct
-geometry, a complete event and return/reentry remain open.
+loads the native GameModule and races with six riders. The latest Phase 3 manual
+normal run passed 50 race seconds (`tick=3955`, `renderer_frame=2498`), clearing
+the WorldAudio property 77 / `kind4` stop (`T7m`) with working jumping, recovery,
+scoring, D-pad, and clean audio for the low frame rate, before stopping on
+unimplemented WScript native function `id=77` (`ENOTSUP`) in `PlayerManager`.
+Near-plane clipping/culling, incomplete world textures/foliage, ~1 fps progressive
+slowdown, full event completion, Pause restart and return/reentry remain open.
 
 ## Evidence and limits
 
@@ -16,7 +19,8 @@ geometry, a complete event and return/reentry remain open.
 | Essential MAIN-cause capture after lifetime repairs | Brief Snow Jam racing recurs; completed error retirement follows. | First MAIN failure is native-window `INPUT`; Source presentation `STATE` is secondary. Motorless rumble and disconnect lifetime repairs are in source. |
 | Controller/lifetime qualification | Captured racing at 40 seconds, 21% progress, 46 MPH and second place; Pause opens. | Later Player input processing returns `ENOTSUP`. World retirement waits with `EAGAIN` then completes; frontend return is unqualified. |
 | Pause/restart qualification | Normal Snow Jam races, opens Pause and resumes: captures advance from timer10/course5% to timer13/course7%. | Confirmed Restart returns UI `ENOTSUP` in actual gameplay State4; retirement reports operation95/cleanup0. Quit and reentry were not reached. |
-| Latest manual normal run | Owner reports Snow Jam racing with increasing choppiness before stopping. | WorldAudio property77 has definition kind4; the unsupported-kind guard returns `ENOTSUP` and aborts scene drawing in State4. Slowdown cause remains unmeasured. |
+| Latest manual normal run (pre-Phase 3) | Owner reports Snow Jam racing with increasing choppiness before stopping. | WorldAudio property77 has definition kind4; the unsupported-kind guard returns `ENOTSUP` and aborts scene drawing in State4. Slowdown cause remains unmeasured. |
+| Phase 3 manual normal run (compiled PR #2 build) | Ran well past 50 race seconds (`tick=3955`, `renderer_frame=2498`) with zero WorldAudio or Player-input errors; jumping, recovery, scoring, D-pad and audio work cleanly. | Stopped in `PlayerManager` on unimplemented WScript native function `id=77` (`ENOTSUP`). Owner observed ~1 fps progressive slowdown near the stop, near-plane clipping/culling (player and ground vanish close to camera), plain-colored world surfaces, tree trunks without leaves, and unresponsive right-analog camera. |
 | Earlier Conquer the Mountain | Course construction reached rider loading. | Roster returned `EBUSY`; retained cleanup and career entry remain unqualified. |
 
 The observed wake and MAIN input stops did not recur in this controlled run.
@@ -27,11 +31,14 @@ The later input-processing failure is distinct from the repaired MAIN input pump
 Overall process and renderer counters include menus/loading, not gameplay duration.
 Physical feedback, disconnect/reconnect and complete normal shutdown remain open.
 
-The latest WorldAudio failure is distinct from the older Player-input stop. Its
-source guard rejects definition kinds outside the implemented branches before
-starting the event. Complete the Original-backed kind4 service and dependencies.
-The reported 40–50-second slowdown has no captured frame-time or allocation series;
-no causal link to the audio failure, resource growth or GPU load is established.
+The WorldAudio property 77 / `kind4` stop (`T7m`) is now cleared at runtime. The
+progressive slowdown (`T7n`) persists independently of `T7m`, degrading to ~1 fps
+near `tick=3955`, and still lacks captured CPU/GPU frame-time and allocation
+attribution. Owner visual feedback also narrowed `T7g` from "corrupt geometry" to
+near-plane clipping/culling (player model and ground disappear close to the camera,
+exposing behind geometry or void) and incomplete world textures/foliage (plain
+colors, tree trunks without leaves). Right-analog camera responsiveness should
+also be checked against retail behavior.
 
 ## Production source
 
@@ -52,30 +59,31 @@ executes this code through normal racing and resume, then stops on a separate
 restart UI refusal. The later NPC frontier was not reached in that run. Physical
 output and disconnect/failure variants remain unqualified.
 WorldAudio kind1–4, primary/first-condition dispatch, nested CourseInput/Module
-preflight admission, State4 competition restart, State2 Screen9 fallback,
-Career Heat 2/Final Heat and Multiplayer Screen9 header selection, full 16-state
-finish-overlay dispatch, non-ranked proximity ranking, challenge UI non-9 no-op,
-full event 0..12 challenge-return selection, complete GridActor
-hidden-paths/class9/disabled binding, world-contact, fade/debris/class0
-replacement, and WScript player/mission/actor handlers are implemented and
-statically reviewed (first milestone compiled; later batches unbuilt/unverified
-pending the next requested build/test checkpoint). Runtime qualification of
-sustained riding past property77, Pause restart and progressive slowdown
-attribution remains open.
+preflight admission (including steady-state `course_phase` admission), State4
+competition restart, State2 Screen9 fallback, Career Heat 2/Final Heat and
+Multiplayer Screen9 header selection, full 16-state finish-overlay dispatch,
+non-ranked proximity ranking, challenge UI non-9 no-op, full event 0..12
+challenge-return selection, complete GridActor hidden-paths/class9/disabled
+binding, world-contact, fade/debris/class0 replacement, and WScript
+player/mission/actor handlers are implemented, statically reviewed, and compiled
+in `ssx3_native_title` with zero warnings (audits off). Phase 3 verified sustained
+Zoe/Snow Jam riding past 50 seconds with `T7m` cleared; Pause restart, Career
+entry, WScript native `id=77`, progressive slowdown attribution and visual
+clipping/texture fixes remain open.
 
 ## Next complete responsibilities
 
-1. Complete WorldAudio kind4 and its real production/lifetime dependencies (T7m).
-   The recorded guard is in [world audio](../ports/xbox/native/game/native_world_audio_event.c).
-2. Attribute progressive slowdown at the next major ready checkpoint (T7n), using
+1. Implement WScript native function `id=77` (`T7o`) in
+   [WScript native actor](../ports/xbox/native/game/native_wscript_native_actor.c)
+   to unblock sustained Snow Jam runs past `tick=3955`.
+2. Attribute progressive Snow Jam slowdown (`T7n`, degrading to ~1 fps) using
    actual CPU/GPU frame times and memory/resource trends.
-3. Complete active CourseInput/Module restore ownership (E4d4e/j/k), then qualify
-   restart and return/reentry. State4 restart source is reviewed and compiled.
-4. Resolve the separate Player-input, career and geometry boundaries and complete
-   controller/presentation failure, cancellation and reuse qualification.
+3. Diagnose and fix near-plane clipping/culling and incomplete world
+   textures/foliage (`T7g`), and check right-analog camera behavior against retail.
+4. Qualify Pause restart/return (`E4d2`), Career entry (`T7f`), and remaining
+   controller/presentation failure, cancellation and reuse paths.
 
-Implementation is stopped pending owner direction. Runtime/image checks follow the
-[workflow](../docs/active-workflow.md); no new run or screenshot is part of this update.
-Exact binaries, source snapshots, input receipts and captures remain in ignored
-local context. Original media, installed title and actual saves are preserved.
+Runtime/image checks follow the [workflow](../docs/active-workflow.md). Exact
+binaries, source snapshots, input receipts and captures remain in ignored local
+context. Original media, installed title and actual saves are preserved.
 [Replay](Replay.md), historical row 47 and enclosing gameplay items remain open.

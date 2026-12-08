@@ -68,7 +68,7 @@ Details: [rider loading](Rider%20loading.md), [terrain rendering](Terrain%20rend
 - [ ] T7f2 — **Partial:** special reset uses published Human readiness; populated cancellation joins every Human scope before releasing slots.
 - [ ] T7f3 — **Partial:** populated loading receives actual Player-reset pending; service refusals remain terminal and autoload owners stay separate.
 - [ ] T7f4 — **Active:** teardown consumes completed failures, includes Mission scopes and continues after synchronous record errors. Reviewed/compiled repairs complete captured error retirement; career/variant/reentry qualification remains open.
-- [ ] T7g — **Active:** attribute corrupt geometry across World publication, camera/matrices, decoding, materials and pose/skinning.
+- [ ] T7g — **Active:** attribute near-plane clipping/culling and incomplete world textures/foliage (owner clarified geometry is not corrupt per se: player model and ground disappear when close to camera showing behind/void; some world surfaces render plain colors and trees load trunks without leaves).
 - [ ] T7g1 — **Partial:** terrain submission/readers, retirement/re-request and normal-table detach; lifecycle and visible geometry remain unqualified.
 
 ### Gameplay frames and presentation
@@ -104,8 +104,9 @@ Details: [controller input](Controller%20input.md), [gameplay status](Gameplay%2
 - [ ] T7k — **Active:** attribute the later Player-input `ENOTSUP`: input-pass1 and diagnostic frame0 do not identify its child. Original table dispatch/no-marker repairs compile; real producers and failure/cancel/reuse remain required.
 - [ ] T7k1 — **Active:** independent operation/cleanup outcomes through module, workers, process, input and title retirement. Repairs compile; failure/cancel/reuse open. Recorded World `EAGAIN` completed on retry, not by a proved World fix.
 - [x] T7l — Genuine software input reaches Zoe/Snow Jam timer40/course21% and Pause. This finite checkpoint excludes the later NPC stop, geometry, full event and return.
-- [ ] T7m — **Partial:** complete Original WorldAudio kind1–4, named-bank rejection, primary-condition selection, first-condition GridActor audio-phase virtual and generalized special-speech dispatch implemented and statically reviewed; runtime qualification open. See [gameplay status](Gameplay%20status.md).
-- [ ] T7n — **Open:** attribute progressive Snow Jam slowdown at the next major ready checkpoint using CPU/GPU frame times and memory/resource trends. Its cause and relationship to T7m remain unproven.
+- [x] T7m — Complete Original WorldAudio kind1–4, named-bank rejection, primary-condition selection, first-condition GridActor audio-phase virtual and generalized special-speech dispatch implemented, reviewed, compiled (0 warnings) and runtime-verified past 50 race seconds on Snow Jam with zero WorldAudio errors and clean audio for the frame rate. See [gameplay status](Gameplay%20status.md).
+- [ ] T7n — **Active:** attribute progressive Snow Jam slowdown using CPU/GPU frame times and memory/resource trends. Phase 3 confirmed very low framerate degrading to ~1 fps near `tick=3955`, decoupled from the cleared T7m WorldAudio stop.
+- [ ] T7o — **Active:** implement WScript native function `id=77` (new verified runtime stop: `ENOTSUP` during `PlayerManager` at `tick=3955` / `renderer_frame=2498`, well past 50 race seconds on Snow Jam).
 
 ## 3. Complete event loop and presentation
 
@@ -140,7 +141,7 @@ Static findings are labeled separately; neither establishes runtime restart or f
 - [x] E4d4i — Original synchronous Mission polling with frequency-based alertable delay and real file/Scene/Player progress/error/cancel receipts. Full active-mode scope excluded.
 - [x] E4d4i1 — Original poll/delay conversion recovered; intermediate load states are not gameplay-frame yields. Static finding only.
 - [ ] E4d4j — **Partial:** nested Replay/frame/parent ownership for Pause and States13/14/15, suspended-scope resume/abort and stage-zero abort/reuse implemented, reviewed and title-compiled; runtime acceptance remains open.
-- [ ] E4d4k — **Partial:** nonmutating Module preflight admission and live State2 Script/HUD/stack and State10 course/Script owner checks before destructive restore implemented, reviewed and title-compiled; non-live transient binding stays guarded, runtime acceptance remains open.
+- [ ] E4d4k — **Partial:** nonmutating Module preflight admission and live State2/State10 owner checks (including steady-state `course_phase` `entry_stage == 6`, `state10_select_stage == 3`, `state10_exit_stage == 7` admission) implemented, reviewed, compiled and verified through State 3/State 4 sustained riding; non-live transient binding stays guarded and Pause restart/return acceptance remains open.
 - [ ] E5 — **Partial:** progression, genuine personal bests, equipment/catalog reload and retained profiles.
 - [ ] E6 — **Partial:** real save/load and file/signing failures through game/frontend callers, preserving actual saves.
 - [ ] E7 — **Deferred:** physical-controller delivery; software-input evidence remains separately scoped.
