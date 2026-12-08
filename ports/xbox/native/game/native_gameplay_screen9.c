@@ -174,11 +174,13 @@ static int populate_header(struct screen9 *s,int *error)
     !key9(s,"objText2",mode->selection.category==1?"kT_OVRCMNCollPointAndMulti":"kT_OVRCMNCollPointIcons",error))return 0;
  show9(s,"heat1_tab",0);show9(s,"heat2_tab",0);show9(s,"finalheat_tab",0);
  if(mode->selection.session==0){
-  if(current!=1){*error=ENOTSUP;return 0;}
-  show9(s,"heat1_tab",1);show9(s,"title",0);
-  if(!key9(s,"heat1","kT_OVRCMNHeat1",error))return 0;
- }else if(!key9(s,"title","kT_CMNStateQuickPlay",error)||!key9(s,"heat1","kT_OVRCMNScoreColon",error))return 0;
- if(current==1||current==3){show9(s,"column_secondrun",0);show9(s,"column_total",0);}
+  if(current==0||current==1)show9(s,"heat1_tab",1);
+  else if(current==2)show9(s,"heat2_tab",1);
+  else if(current==3)show9(s,"finalheat_tab",1);
+  show9(s,"title",0);
+  if(!key9(s,"heat1",current<3?"kT_OVRCMNHeat1":"kT_OVRCMNScoreColon",error))return 0;
+ }else if(!key9(s,"title",mode->selection.session==2?"kT_CMNStateMultiPlay":"kT_CMNStateQuickPlay",error)||!key9(s,"heat1","kT_OVRCMNScoreColon",error))return 0;
+ if(mode->selection.session!=0||current==1||current==3){show9(s,"column_secondrun",0);show9(s,"column_total",0);}
  return 1;
 }
 /* 1A9480: sign-extend the original one-byte text into UTF-16. */

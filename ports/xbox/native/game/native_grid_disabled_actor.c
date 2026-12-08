@@ -237,7 +237,8 @@ static int fade_snapshot_part(struct ssx3_grid_actor *old,struct ssx3_grid_objec
  if(old->kind==SSX3_GRID_ACTOR_CLASS14&&old->class14)return ssx3_grid_class14_part_transform(old->class14,part,out);
  const float *root=o->draw.lighting_subject.transform;
  if(old->kind==SSX3_GRID_ACTOR_CLASS0&&old->class0){int e=ssx3_grid_class0_root(old->class0,&root);if(e)return e;}
- else if(old->kind!=SSX3_GRID_ACTOR_CLASS15&&old->kind!=SSX3_GRID_ACTOR_CLASS5&&old->kind!=SSX3_GRID_ACTOR_DISABLED&&
+ else if(old->kind!=SSX3_GRID_ACTOR_CLASS15&&old->kind!=SSX3_GRID_ACTOR_CLASS5&&old->kind!=SSX3_GRID_ACTOR_CLASS9&&
+         old->kind!=SSX3_GRID_ACTOR_DISABLED&&old->kind!=SSX3_GRID_ACTOR_HIDDEN_PATHS&&
          old->kind!=SSX3_GRID_ACTOR_FLOAT_RAIL&&old->kind!=SSX3_GRID_ACTOR_SPRING_RAIL)return ENOTSUP;
  return ssx3_player_object_part_transform_root(o,part,root,out);
 }
@@ -249,8 +250,8 @@ int ssx3_grid_fade_actor_open(struct ssx3_grid_disabled_actor **out,const struct
     &s->process->gameplay->world->parent.grid.world!=s->world||s->world->world!=s->render)return EINVAL;
  struct ssx3_grid_actor *old=object->actor;if(old&&(!old->bound||old->object!=object||!old->lifetime))return EINVAL;
  if(old&&old->kind!=SSX3_GRID_ACTOR_CLASS4&&old->kind!=SSX3_GRID_ACTOR_BASIC&&old->kind!=SSX3_GRID_ACTOR_CLASS14&&
-    old->kind!=SSX3_GRID_ACTOR_CLASS0&&old->kind!=SSX3_GRID_ACTOR_CLASS15&&old->kind!=SSX3_GRID_ACTOR_CLASS5&&
-    old->kind!=SSX3_GRID_ACTOR_DISABLED&&old->kind!=SSX3_GRID_ACTOR_FLOAT_RAIL&&old->kind!=SSX3_GRID_ACTOR_SPRING_RAIL)return ENOTSUP;
+    old->kind!=SSX3_GRID_ACTOR_CLASS0&&old->kind!=SSX3_GRID_ACTOR_CLASS15&&old->kind!=SSX3_GRID_ACTOR_CLASS5&&old->kind!=SSX3_GRID_ACTOR_CLASS9&&
+    old->kind!=SSX3_GRID_ACTOR_DISABLED&&old->kind!=SSX3_GRID_ACTOR_HIDDEN_PATHS&&old->kind!=SSX3_GRID_ACTOR_FLOAT_RAIL&&old->kind!=SSX3_GRID_ACTOR_SPRING_RAIL)return ENOTSUP;
  int32_t count=object->model->model.part_count;if(count<0||(size_t)count>object->model->model.part_capacity)return ERANGE;
  if((size_t)count>SIZE_MAX/sizeof(float[16]))return EOVERFLOW;
  int e=0;float step;
@@ -384,7 +385,7 @@ static int debris_actor_root(struct ssx3_grid_actor *a,const float **root)
   if(v->attachments&&v->attachments->controller)return ssx3_grid_class4_controller_transform(v->attachments->controller,root);
   *root=v->object->draw.lighting_subject.transform;return 0;}
  if(a->kind!=SSX3_GRID_ACTOR_CLASS4&&a->kind!=SSX3_GRID_ACTOR_BASIC&&a->kind!=SSX3_GRID_ACTOR_CLASS15&&
-    a->kind!=SSX3_GRID_ACTOR_CLASS5&&a->kind!=SSX3_GRID_ACTOR_DISABLED&&a->kind!=SSX3_GRID_ACTOR_FLOAT_RAIL&&a->kind!=SSX3_GRID_ACTOR_SPRING_RAIL)return ENOTSUP;
+    a->kind!=SSX3_GRID_ACTOR_CLASS5&&a->kind!=SSX3_GRID_ACTOR_CLASS9&&a->kind!=SSX3_GRID_ACTOR_DISABLED&&a->kind!=SSX3_GRID_ACTOR_HIDDEN_PATHS&&a->kind!=SSX3_GRID_ACTOR_FLOAT_RAIL&&a->kind!=SSX3_GRID_ACTOR_SPRING_RAIL)return ENOTSUP;
  *root=a->object->draw.lighting_subject.transform;return 0;
 }
 static int debris_has_parts(const struct ssx3_grid_actor *a)
@@ -400,7 +401,7 @@ int ssx3_grid_debris_actor_open(struct ssx3_grid_disabled_actor **out,const stru
  int32_t count=object->model->model.part_count;if(count<0||(size_t)count>object->model->model.part_capacity||count>24)return ERANGE;
  struct ssx3_grid_actor *source=old;if(p->source_object!=-1){struct ssx3_grid_object *o=debris_resolve(s->world,p->source_object);if(o&&o->actor)source=o->actor;}
  if(source&&(!source->bound||!source->object||!source->lifetime))return EINVAL;
- if(source&&source->kind!=SSX3_GRID_ACTOR_CLASS4&&source->kind!=SSX3_GRID_ACTOR_BASIC&&source->kind!=SSX3_GRID_ACTOR_CLASS14&&source->kind!=SSX3_GRID_ACTOR_CLASS0&&source->kind!=SSX3_GRID_ACTOR_CLASS15&&source->kind!=SSX3_GRID_ACTOR_CLASS5&&source->kind!=SSX3_GRID_ACTOR_DISABLED&&source->kind!=SSX3_GRID_ACTOR_FLOAT_RAIL&&source->kind!=SSX3_GRID_ACTOR_SPRING_RAIL)return ENOTSUP;
+ if(source&&source->kind!=SSX3_GRID_ACTOR_CLASS4&&source->kind!=SSX3_GRID_ACTOR_BASIC&&source->kind!=SSX3_GRID_ACTOR_CLASS14&&source->kind!=SSX3_GRID_ACTOR_CLASS0&&source->kind!=SSX3_GRID_ACTOR_CLASS15&&source->kind!=SSX3_GRID_ACTOR_CLASS5&&source->kind!=SSX3_GRID_ACTOR_CLASS9&&source->kind!=SSX3_GRID_ACTOR_DISABLED&&source->kind!=SSX3_GRID_ACTOR_HIDDEN_PATHS&&source->kind!=SSX3_GRID_ACTOR_FLOAT_RAIL&&source->kind!=SSX3_GRID_ACTOR_SPRING_RAIL)return ENOTSUP;
  struct ssx3_grid_disabled_actor *a=calloc(1,sizeof *a);if(!a)return ENOMEM;a->lifetime.references=1;a->lifetime.owner=a;a->lifetime.destroy=destroy;
  a->debris_parts=count?calloc((size_t)count,sizeof *a->debris_parts):NULL;if(count&&!a->debris_parts){free(a);return ENOMEM;}
  int e=ssx3_wscript_actor_acquire(s->script);if(e){free(a->debris_parts);free(a);return e;}a->script=s->script;

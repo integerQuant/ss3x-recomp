@@ -52,13 +52,16 @@ executes this code through normal racing and resume, then stops on a separate
 restart UI refusal. The later NPC frontier was not reached in that run. Physical
 output and disconnect/failure variants remain unqualified.
 WorldAudio kind1–4, primary/first-condition dispatch, nested CourseInput/Module
-preflight admission, State4 competition restart, State2 Screen9 fallback, full
-16-state finish-overlay dispatch, non-ranked proximity ranking, challenge UI
-non-9 no-op, GridActor hidden-paths/custom collision notify, and WScript player
-state/command/challenge handlers are implemented and statically reviewed (first
-milestone compiled; later batches unbuilt/unverified pending the next requested
-build/test checkpoint). Runtime qualification of sustained riding past
-property77, Pause restart and progressive slowdown attribution remains open.
+preflight admission, State4 competition restart, State2 Screen9 fallback,
+Career Heat 2/Final Heat and Multiplayer Screen9 header selection, full 16-state
+finish-overlay dispatch, non-ranked proximity ranking, challenge UI non-9 no-op,
+full event 0..12 challenge-return selection, complete GridActor
+hidden-paths/class9/disabled binding, world-contact, fade/debris/class0
+replacement, and WScript player/mission/actor handlers are implemented and
+statically reviewed (first milestone compiled; later batches unbuilt/unverified
+pending the next requested build/test checkpoint). Runtime qualification of
+sustained riding past property77, Pause restart and progressive slowdown
+attribution remains open.
 
 ## Next complete responsibilities
 

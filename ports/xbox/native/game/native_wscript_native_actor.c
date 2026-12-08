@@ -22,6 +22,7 @@
 #include "native_grid_disabled_actor.h"
 #include "native_grid_surface_effect.h"
 #include "native_grid_class5_owner.h"
+#include "native_grid_class9_owner.h"
 #include "native_grid_actor_process.h"
 #include "native_grid_class4_attachments.h"
 #include "native_grid_child3.h"
@@ -107,7 +108,14 @@ static int particle_near(const struct ssx3_grid_script_actor_services *s,const f
   float distance=_mm_cvtss_f32(_mm_sqrt_ps(v));
   if(ssx3_native_original_compare_f32(distance,30000.0f)==SSX3_NUM_LESS){*accepted=1;return 0;}
  }
- if(m->mission_count)return ENOTSUP;
+ for(int32_t i=0;i<m->mission_count;i++){
+  struct ssx3_player *player=m->mission_riders[i]?ssx3_player_mission_player(m->mission_riders[i]):NULL;
+  if(!player||player->manager_owner!=m)return ENODATA;
+  __m128 v=_mm_sub_ps(_mm_loadu_ps(point),_mm_loadu_ps(player->motion.position));v=_mm_mul_ps(v,v);
+  v=_mm_add_ps(v,_mm_shuffle_ps(v,v,0xb1));v=_mm_add_ps(v,_mm_shuffle_ps(v,v,0x4e));
+  float distance=_mm_cvtss_f32(_mm_sqrt_ps(v));
+  if(ssx3_native_original_compare_f32(distance,30000.0f)==SSX3_NUM_LESS){*accepted=1;return 0;}
+ }
  return 0;
 }
 /* +3C: 1D4E40 on common animated actors, 1D68B0 on the other
@@ -117,8 +125,9 @@ static int controller_accepts(struct ssx3_grid_actor *a,int *out)
  if(!a||!out)return EINVAL;
  if(a->kind==SSX3_GRID_ACTOR_CLASS0||a->kind==SSX3_GRID_ACTOR_CLASS4||
     a->kind==SSX3_GRID_ACTOR_CLASS14||a->kind==SSX3_GRID_ACTOR_BASIC){*out=1;return 0;}
- if(a->kind==SSX3_GRID_ACTOR_CLASS5||a->kind==SSX3_GRID_ACTOR_CLASS15||
-    a->kind==SSX3_GRID_ACTOR_DISABLED||a->kind==SSX3_GRID_ACTOR_FLOAT_RAIL||
+ if(a->kind==SSX3_GRID_ACTOR_CLASS5||a->kind==SSX3_GRID_ACTOR_CLASS9||
+    a->kind==SSX3_GRID_ACTOR_CLASS15||a->kind==SSX3_GRID_ACTOR_DISABLED||
+    a->kind==SSX3_GRID_ACTOR_HIDDEN_PATHS||a->kind==SSX3_GRID_ACTOR_FLOAT_RAIL||
     a->kind==SSX3_GRID_ACTOR_SPRING_RAIL){*out=0;return 0;}
  return ENOTSUP;
 }
@@ -287,6 +296,7 @@ int ssx3_wscript_invoke_native(struct ssx3_wscript_process *p,unsigned index,con
      (actor->kind==SSX3_GRID_ACTOR_CLASS15&&actor->class15&&actor->source_class==15)||
      (actor->kind==SSX3_GRID_ACTOR_DISABLED&&actor->disabled&&(actor->source_class==6||actor->source_class==7||actor->source_class==8||
        actor->source_class==10||actor->source_class==11||actor->source_class==16||actor->source_class==19||actor->source_class==22))||
+     (actor->kind==SSX3_GRID_ACTOR_HIDDEN_PATHS&&actor->hidden_paths)||
      (actor->kind==SSX3_GRID_ACTOR_FLOAT_RAIL&&actor->rail&&actor->source_class==20)||
      (actor->kind==SSX3_GRID_ACTOR_SPRING_RAIL&&actor->rail&&actor->source_class==21)))return ENOTSUP;
    if((actor->kind==SSX3_GRID_ACTOR_CLASS4||actor->kind==SSX3_GRID_ACTOR_BASIC)&&!animated)return EINVAL;
@@ -751,6 +761,10 @@ int ssx3_wscript_invoke_native(struct ssx3_wscript_process *p,unsigned index,con
    }else if(object->actor->kind==SSX3_GRID_ACTOR_CLASS15&&object->actor->class15)e=0; /* 1D4DD0 */
    else if(object->actor->kind==SSX3_GRID_ACTOR_CLASS5&&object->actor->class5)
     e=object->actor->class5->retiring?EBUSY:object->actor->class5->failure; /* 1D6930 */
+   else if(object->actor->kind==SSX3_GRID_ACTOR_CLASS9&&object->actor->class9)
+    e=object->actor->class9->retiring?EBUSY:object->actor->class9->failure;
+   else if(object->actor->kind==SSX3_GRID_ACTOR_HIDDEN_PATHS&&object->actor->hidden_paths)e=0;
+   else if(object->actor->rail&&(object->actor->kind==SSX3_GRID_ACTOR_FLOAT_RAIL||object->actor->kind==SSX3_GRID_ACTOR_SPRING_RAIL))e=0;
    else if(object->actor->kind==SSX3_GRID_ACTOR_CLASS14&&object->actor->class14){
     struct ssx3_grid_class14_actor *a=object->actor->class14;
     if(a->retiring)e=EBUSY;else e=ssx3_grid_attachment_event(a->attachments,event,value);

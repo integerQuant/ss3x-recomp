@@ -1,8 +1,9 @@
 # Current handoff
 
 One Main session owns the port; no Second or Third main session is active.
-Bounded subagents follow [AGENTS](../AGENTS.md). Implementation is active on
-`work/worldaudio-kind4-and-restore` under owner direction.
+Bounded subagents follow [AGENTS](../AGENTS.md). PR #2 is open from
+`work/worldaudio-kind4-and-restore` to `main`; stacked follow-up work is active
+on `work/runtime-frontiers-batch4` under owner direction.
 Read [workflow](active-workflow.md), [checklist](../knowledge/Work%20checklist.md) and [gameplay status](../knowledge/Gameplay%20status.md).
 
 ## Proven boundary
@@ -38,10 +39,19 @@ Branch `work/worldaudio-kind4-and-restore` now includes:
   zero callers or references in the USA retail executable; defensive guards are
   retained.
 
-The first commit on this branch passed an optimized Debug production-title build
-(audits off, zero warnings); the two subsequent source batches are statically
-reviewed and unbuilt/unverified pending the next requested build/test checkpoint.
-Replay and row47 remain open.
+- Stacked on `work/runtime-frontiers-batch4` (statically reviewed;
+  unbuilt/unverified): complete `HIDDEN_PATHS`/`CLASS9`/`DISABLED` GridActor
+  coverage across `ssx3_grid_actor_destroy_binding`, `contact`,
+  `surface_velocity`, `is_rail`, `impact_skip`, world-object contact collection,
+  fade/debris/class0 replacement, and WScript `index == 28`/`55`/`controller_accepts`;
+  WScript `particle_near` Mission rider proximity; Career Heat 2 / Final Heat
+  and Multiplayer title/column selection in Screen9 pre-event headers; and full
+  event `0..12` admission in `return_from_challenge`.
+
+The first commit on `work/worldaudio-kind4-and-restore` passed an optimized
+Debug production-title build (audits off, zero warnings); subsequent source
+batches are statically reviewed and unbuilt/unverified pending the next
+requested build/test checkpoint. Replay and row47 remain open.
 
 ## Next complete responsibilities
 

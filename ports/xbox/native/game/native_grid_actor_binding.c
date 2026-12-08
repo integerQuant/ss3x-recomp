@@ -64,12 +64,13 @@ void ssx3_grid_actor_destroy_binding(struct ssx3_grid_actor *a)
   uint32_t high=f>>16;if(f&0x80000000u)high|=0xffff0000u;
   f|=high|2u;o->draw.lighting_subject.flags=f;o->spatial.kind=f;
  }
- a->object=NULL;a->rail=NULL;a->class4=NULL;a->basic=NULL;a->class15=NULL;a->class14=NULL;a->class0=NULL;a->disabled=NULL;a->class5=NULL;a->class9=NULL;a->bound=0;
+ a->object=NULL;a->rail=NULL;a->class4=NULL;a->basic=NULL;a->class15=NULL;a->class14=NULL;a->class0=NULL;a->disabled=NULL;a->class5=NULL;a->class9=NULL;a->hidden_paths=NULL;a->bound=0;
 }
 int ssx3_grid_actor_contact(struct ssx3_grid_actor *a,const struct ssx3_player_ground_contact *contact,const float impulse[4])
 {
  if(!a||!a->bound||!a->object||a->object->actor!=a||!contact||!impulse)return EINVAL;
  if(a->kind==SSX3_GRID_ACTOR_DISABLED&&a->disabled)return 0; /* 1D6990 */
+ if(a->kind==SSX3_GRID_ACTOR_HIDDEN_PATHS&&a->hidden_paths)return 0;
  if(a->kind==SSX3_GRID_ACTOR_CLASS9&&a->class9)return a->class9->retiring?EBUSY:a->class9->failure;
  if(a->kind==SSX3_GRID_ACTOR_CLASS4&&a->class4)return ssx3_grid_class4_contact(a->class4,contact,impulse);
  if(a->kind==SSX3_GRID_ACTOR_CLASS5&&a->class5){extern int ssx3_grid_class5_force(struct ssx3_grid_class5_actor *,const struct ssx3_player_ground_contact *,const float [4]);return ssx3_grid_class5_force(a->class5,contact,impulse);}
@@ -92,6 +93,7 @@ int ssx3_grid_actor_surface_velocity(struct ssx3_grid_actor *a,struct ssx3_playe
 {
  if(!a||!a->bound||!a->object||a->object->actor!=a||!c)return EINVAL;
  if(a->kind==SSX3_GRID_ACTOR_DISABLED&&a->disabled)return 0; /* 1D6980 */
+ if(a->kind==SSX3_GRID_ACTOR_HIDDEN_PATHS&&a->hidden_paths)return 0;
  if(a->kind==SSX3_GRID_ACTOR_CLASS9&&a->class9)return a->class9->retiring?EBUSY:a->class9->failure;
  if(a->kind==SSX3_GRID_ACTOR_CLASS5&&a->class5){extern int ssx3_grid_class5_velocity(struct ssx3_grid_class5_actor *,struct ssx3_player_ground_contact *);return ssx3_grid_class5_velocity(a->class5,c);}
  if(a->kind==SSX3_GRID_ACTOR_CLASS4&&a->class4)return ssx3_grid_class4_surface_velocity(a->class4,c);
@@ -120,6 +122,7 @@ int ssx3_grid_actor_is_rail(const struct ssx3_grid_actor *a,int *out)
  if((a->kind==SSX3_GRID_ACTOR_CLASS4&&a->class4)||(a->kind==SSX3_GRID_ACTOR_BASIC&&a->basic)){*out=0;return 0;}
  if(a->kind==SSX3_GRID_ACTOR_CLASS15&&a->class15){*out=0;return 0;}
  if(a->kind==SSX3_GRID_ACTOR_DISABLED&&a->disabled){*out=0;return 0;} /* 1D4DE0 */
+ if(a->kind==SSX3_GRID_ACTOR_HIDDEN_PATHS&&a->hidden_paths){*out=0;return 0;}
  if(a->kind==SSX3_GRID_ACTOR_CLASS5&&a->class5){if(a->class5->retiring)return EBUSY;if(a->class5->failure)return a->class5->failure;*out=0;return 0;}
  if(a->kind==SSX3_GRID_ACTOR_CLASS9&&a->class9){if(a->class9->retiring)return EBUSY;if(a->class9->failure)return a->class9->failure;*out=0;return 0;}
  if(a->kind==SSX3_GRID_ACTOR_CLASS14&&a->class14){if(a->class14->retiring)return EBUSY;*out=0;return 0;}
@@ -139,6 +142,7 @@ int ssx3_grid_actor_impact_skip(const struct ssx3_grid_actor *actor,int *out)
  if(a){if(a->attachments&&a->attachments->controller&&a->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_TYPE2&&a->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_FIXED&&a->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_FOLLOW&&a->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_PATH1&&a->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_CUSTOM&&a->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_SNAPSHOT&&a->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_ROLLER)return ENOTSUP;*out=!(a->attachments&&a->attachments->controller&&a->attachments->controller->kind==SSX3_GRID_CLASS4_CONTROLLER_ROLLER);return 0;}
  if(actor->kind==SSX3_GRID_ACTOR_CLASS15&&actor->class15){*out=1;return 0;}
  if(actor->kind==SSX3_GRID_ACTOR_DISABLED&&actor->disabled){*out=1;return 0;} /* 1D4600 */
+ if(actor->kind==SSX3_GRID_ACTOR_HIDDEN_PATHS&&actor->hidden_paths){*out=1;return 0;}
  if(actor->kind==SSX3_GRID_ACTOR_CLASS5&&actor->class5){if(actor->class5->retiring)return EBUSY;if(actor->class5->failure)return actor->class5->failure;*out=1;return 0;}
  if(actor->kind==SSX3_GRID_ACTOR_CLASS9&&actor->class9){if(actor->class9->retiring)return EBUSY;if(actor->class9->failure)return actor->class9->failure;*out=1;return 0;}
  if(actor->kind==SSX3_GRID_ACTOR_CLASS14&&actor->class14){

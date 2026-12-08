@@ -53,7 +53,8 @@ static int previous_admit(struct ssx3_grid_actor *old)
  else if(old->kind==SSX3_GRID_ACTOR_BASIC&&old->basic){if(old->basic->base.controller_error)return old->basic->base.controller_error;if(old->basic->base.update_failure)return old->basic->base.update_failure;v=old->basic->base.attachments;}
  else if(old->kind==SSX3_GRID_ACTOR_CLASS14&&old->class14){if(old->class14->retiring)return EBUSY;if(old->class14->controller_error)return old->class14->controller_error;if(old->class14->update_failure)return old->class14->update_failure;v=old->class14->attachments;}
  else if(old->kind==SSX3_GRID_ACTOR_CLASS0&&old->class0){if(old->class0->retiring)return EBUSY;if(old->class0->init_failure)return old->class0->init_failure;v=old->class0->attachments;}
- else if(old->kind!=SSX3_GRID_ACTOR_CLASS15&&old->kind!=SSX3_GRID_ACTOR_FLOAT_RAIL&&
+ else if(old->kind!=SSX3_GRID_ACTOR_CLASS15&&old->kind!=SSX3_GRID_ACTOR_CLASS5&&old->kind!=SSX3_GRID_ACTOR_CLASS9&&
+         old->kind!=SSX3_GRID_ACTOR_HIDDEN_PATHS&&old->kind!=SSX3_GRID_ACTOR_FLOAT_RAIL&&
          old->kind!=SSX3_GRID_ACTOR_SPRING_RAIL&&old->kind!=SSX3_GRID_ACTOR_DISABLED)return ENOTSUP;
  return v&&v->controller&&v->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_TYPE2&&
   v->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_FIXED&&v->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_FOLLOW&&v->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_PATH1&&v->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_CUSTOM&&v->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_SNAPSHOT&&v->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_ROLLER?ENOTSUP:0;
