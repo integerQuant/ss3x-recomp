@@ -25,6 +25,7 @@ static int follower_part(struct ssx3_grid_object *o,int32_t part,float out[16])
  const float *root=a->object->draw.lighting_subject.transform;
  if(a->kind==SSX3_GRID_ACTOR_CLASS0&&a->class0){int e=ssx3_grid_class0_root(a->class0,&root);if(e)return e;}
  else if(a->kind!=SSX3_GRID_ACTOR_CLASS15&&a->kind!=SSX3_GRID_ACTOR_CLASS5&&
+         a->kind!=SSX3_GRID_ACTOR_CLASS9&&a->kind!=SSX3_GRID_ACTOR_HIDDEN_PATHS&&
          a->kind!=SSX3_GRID_ACTOR_DISABLED&&a->kind!=SSX3_GRID_ACTOR_FLOAT_RAIL&&
          a->kind!=SSX3_GRID_ACTOR_SPRING_RAIL)return ENOTSUP;
  return ssx3_player_object_part_transform_root(o,part,root,out);

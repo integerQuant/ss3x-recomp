@@ -39,7 +39,8 @@ static int controller(struct ssx3_grid_actor *a,struct ssx3_grid_class4_controll
   if(a->class0->retiring||a->class0->pending_controller)return EBUSY;if(a->class0->controller_error)return a->class0->controller_error;v=a->class0->attachments;break;
  case SSX3_GRID_ACTOR_FLOAT_RAIL:case SSX3_GRID_ACTOR_SPRING_RAIL:
  case SSX3_GRID_ACTOR_CLASS15:case SSX3_GRID_ACTOR_CLASS5:
- case SSX3_GRID_ACTOR_CLASS9:case SSX3_GRID_ACTOR_DISABLED:break;
+ case SSX3_GRID_ACTOR_CLASS9:case SSX3_GRID_ACTOR_DISABLED:
+ case SSX3_GRID_ACTOR_HIDDEN_PATHS:break;
  default:return ENOTSUP;
  }
  if(v)*out=v->controller;return 0;

@@ -46,7 +46,10 @@ Branch `work/worldaudio-kind4-and-restore` now includes:
   `HIDDEN_PATHS`/`CLASS9`/`DISABLED` GridActor coverage across
   `ssx3_grid_actor_destroy_binding`, `contact`, `surface_velocity`, `is_rail`,
   `impact_skip`, world-object contact collection, fade/debris/class0
-  replacement, and WScript `index == 28`/`55`/`controller_accepts`; WScript
+  replacement, `ssx3_grid_actor_object_part_transform`, `follower_part`,
+  `attach_controller`, `native_sound_object_records.c`,
+  `native_wscript_object_activation.c`, and WScript
+  `index == 28`/`55`/`controller_accepts`; WScript
   `particle_near` Mission rider proximity and challenge `request == 17`
   (`challenge_handlers[3]`); complete Screen9 (`41freestyle_pre`) Career Heat 2,
   Final Heat, and Multiplayer (`session 0..2`) header/row/pulse coverage

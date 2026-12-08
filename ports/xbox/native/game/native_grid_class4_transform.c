@@ -6,6 +6,7 @@
 #include "native_grid_class14_owner.h"
 #include "native_grid_class0_owner.h"
 #include "native_grid_class5_owner.h"
+#include "native_grid_class9_owner.h"
 #include "native_grid_class14_transform.h"
 #include "native_player_object_transform.h"
 #include <errno.h>
@@ -45,7 +46,9 @@ int ssx3_grid_actor_object_part_transform(struct ssx3_grid_object *o,int32_t par
  struct ssx3_grid_actor *actor=o->actor;
  if(!actor)return ssx3_player_object_static_part_transform(o,part,out);
  if(actor->kind==SSX3_GRID_ACTOR_DISABLED&&actor->disabled)return ssx3_player_object_static_part_transform(o,part,out); /* +64 false */
+ if(actor->kind==SSX3_GRID_ACTOR_HIDDEN_PATHS&&actor->hidden_paths)return ssx3_player_object_static_part_transform(o,part,out);
  if(actor->kind==SSX3_GRID_ACTOR_CLASS5&&actor->class5){if(actor->class5->retiring)return EBUSY;if(actor->class5->failure)return actor->class5->failure;return ssx3_player_object_static_part_transform(o,part,out);}
+ if(actor->kind==SSX3_GRID_ACTOR_CLASS9&&actor->class9){if(actor->class9->retiring)return EBUSY;if(actor->class9->failure)return actor->class9->failure;return ssx3_player_object_static_part_transform(o,part,out);}
  if(actor->kind==SSX3_GRID_ACTOR_CLASS0&&actor->class0){const float *root=o->draw.lighting_subject.transform;
   if(o==actor->object){int e=ssx3_grid_class0_root(actor->class0,&root);if(e)return e;}
   return ssx3_player_object_part_transform_root(o,part,root,out);
