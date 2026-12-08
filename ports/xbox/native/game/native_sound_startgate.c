@@ -1,10 +1,15 @@
 #include "native_sound_startgate.h"
 #include "native_sound_startgate_speech.h"
 #include "native_sound_process.h"
+#include "native_sound_speech.h"
+#include "native_speech_schedule.h"
+#include "native_speech_selection.h"
 #include "native_sound_player_special.h"
 #include "native_sound_player_queue.h"
 #include "native_game_process_context.h"
 #include "native_game_services.h"
+#include "native_game_configuration.h"
+#include "native_renderer_numeric.h"
 #include "native_gameplay_owner.h"
 #include "native_gameplay_sound_view.h"
 #include "native_player_manager.h"
@@ -28,6 +33,39 @@ static int startgate_sequence_release_continue(struct ssx3_native_sound_context 
 
 int ssx3_sound_startgate_pending(struct ssx3_native_sound_context *o,int *pending)
 {if(!o||!pending)return EINVAL;*pending=o->startgate.pending&&!o->startgate.error&&!o->startgate.cleanup_error;return 0;}
+static int startgate_career_speech_match(struct ssx3_native_sound_context *o,struct ssx3_native_game_process_context *p,int *match)
+{
+ *match=0;if(!o->process->services)return ENODATA;
+ int present=0,e=ssx3_game_services_kind_access(o->process->services,0,&present);if(e)return e;
+ if(!present)return ENODATA;
+ int32_t course=p->game_mode.selection.course;if(course<0||course>=23)return ERANGE;
+ int32_t id=p->game_mode.map_catalog.course_id[course],cat=p->game_mode.selection.category;
+ *match=(id>=0&&id<=7)||cat==0||cat==5||cat==1||cat==6;return 0;
+}
+static int startgate_flag_e_enqueue(struct ssx3_native_sound_context *o,struct ssx3_native_game_process_context *p)
+{
+ if(ssx3_native_float_equal(o->settings.values[3].requested,0.0f))return 0;
+ const struct ssx3_native_game_view_layout *views=NULL;const int32_t *state=NULL;
+ int e=ssx3_native_gameplay_sound_view(p->gameplay,&views,&state);if(e)return e;
+ (void)views;if(state&&*state!=0&&*state<10)return 0;
+ if(!o->process->services||!o->settings.actor)return ENODATA;
+ int present=0;e=ssx3_game_services_kind_access(o->process->services,0,&present);if(e)return e;
+ if(!present)return ENODATA;
+ struct ssx3_game_configuration *config=NULL;int native=0;
+ if(!ssx3_game_services_configuration(o->process->services,&config,&native))return native?native:EIO;
+ if(!config)return ENODATA;
+ int32_t ci=p->game_mode.selection.course;if((uint32_t)ci>=23u)return ERANGE;
+ int32_t course=p->game_mode.map_catalog.course_id[ci];
+ static const uint32_t course_masks[17]={0x1u,0x2u,0x4u,0x8u,0x10u,0x40u,0x80u,0x100u,0x200u,0x400u,0x800u,0x1000u,0x2000u,0x4000u,0x8000u,0x10000u,0x20000u};
+ unsigned language=(config->current.flags>>22)&7u;
+ struct ssx3_speech_request request={.event_id=UINT32_C(0x010020c3),.parameter_count=2};
+ request.parameters[0]=language==1?2:language==2?4:language==3?8:1;
+ request.parameters[1]=(uint32_t)course<17u?(int32_t)course_masks[course]:0;
+ e=ssx3_native_audio_actor_lock(o->settings.actor);if(e)return e;
+ int accepted=0;e=ssx3_sound_speech_register_mapping_attempt(&o->speech,0,0x20c3,NULL,11,0,NULL,0,&accepted);
+ if(!e&&accepted){int queued=0;e=ssx3_speech_schedule_enqueue(&o->process->speech_schedule,&request,&queued);}
+ int unlock=ssx3_native_audio_actor_unlock(o->settings.actor);return e?e:unlock;
+}
 static int startgate_run(struct ssx3_native_sound_context *o,const void *caller,int *completed)
 {
  if(!o||!caller||!completed||!o->process||!o->process->callbacks)return EINVAL;*completed=0;
@@ -84,14 +122,21 @@ static int startgate_run(struct ssx3_native_sound_context *o,const void *caller,
   int32_t current=0,round=0,elapsed=0;uint8_t flag_a=0,flag_b=0,flag_e=0,rank_dirty=0;
   e=ssx3_game_mode_hud_state(&p->game_mode,&current,&round,&flag_b,&elapsed,&flag_a);if(e)return e;
   e=ssx3_game_mode_script_gates(&p->game_mode,&flag_e,&rank_dirty);if(e)return e;
-  if(flag_e)return ENOTSUP;
-  int send=current==1;
-  if(current==2){
-   int present=0;e=ssx3_game_services_kind_access(o->process->services,0,&present);if(e)return e;if(!present)return ENODATA;
-   int32_t course=p->game_mode.selection.course;if(course<0||course>=23)return ERANGE;
-   int32_t id=p->game_mode.map_catalog.course_id[course],cat=p->game_mode.selection.category;
-   send=(id>=0&&id<=4)||cat==0||cat==5||(id>=5&&id<=7)||cat==1||cat==6;
+  if(flag_e){
+   e=startgate_flag_e_enqueue(o,p);if(e){o->startgate.error=e;return e;}
+   o->startgate.stage=90;
+  }else{
+   int send=current==1;
+   if(current==2){e=startgate_career_speech_match(o,p,&send);if(e)return e;}
+   if(send){o->startgate_speech_sent=1;o->startgate.stage=91;}
+   else o->startgate.stage=10;
   }
+ }
+ if(o->startgate.stage==90){
+  int32_t count=0;
+  e=ssx3_sound_speech_process_group_zero(&o->speech,&o->process->speech_schedule,&o->process->speech_banks,&ssx3_process_speech_selection_flag,&count);
+  if(e){o->startgate.error=e;return e;}
+  int send=0;e=startgate_career_speech_match(o,p,&send);if(e){o->startgate.error=e;return e;}
   if(send){o->startgate_speech_sent=1;o->startgate.stage=91;}
   else o->startgate.stage=10;
  }
