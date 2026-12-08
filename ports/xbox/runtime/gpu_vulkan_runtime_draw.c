@@ -201,7 +201,7 @@ static const struct native_program_source native_program_sources[]={
 };
 enum { NATIVE_PROGRAM_COUNT=sizeof native_program_sources/sizeof native_program_sources[0] };
 
-enum { PIPELINE_CACHE_LIMIT=16 };
+enum { PIPELINE_CACHE_LIMIT=512 };
 struct pipeline_key {
  VkPrimitiveTopology topology;VkCullModeFlags cull_mode;VkFrontFace front_face;
  unsigned has_depth;enum ssx3_vk_vertex_layout vertex_layout;
@@ -213,10 +213,10 @@ struct pipeline_entry {
  struct pipeline_key key;unsigned refs,live;
  VkRenderPass pass;VkDescriptorSetLayout descriptor_layout;VkPipelineLayout layout;VkPipeline pipeline;
 };
-#define DRAW_OBJECT_POOL_LIMIT 16u
+#define DRAW_OBJECT_POOL_LIMIT 256u
 struct draw_sampler_slot {VkSampler sampler;uint32_t min_filter,mag_filter,mip_filter,address_u,address_v;float min_lod,max_lod,lod_bias;unsigned refs;};
 struct draw_descriptor_slot {VkDescriptorPool pool;unsigned leased;};
-#define VERTEX_POOL_LIMIT 16u
+#define VERTEX_POOL_LIMIT 256u
 #define VERTEX_POOL_MAX_BUFFER (256u*1024u)
 struct vertex_pool_slot {struct ssx3_vk_buffer buffer;unsigned leased,ready;};
 struct ssx3_vk_runtime_pipeline_cache {

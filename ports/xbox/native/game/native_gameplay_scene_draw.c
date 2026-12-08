@@ -8,6 +8,7 @@
 #include "native_renderer_process.h"
 #include "native_renderer_internal.h"
 #include "native_renderer_owner.h"
+#include "native_renderer_source.h"
 #include "native_camera.h"
 #include "native_game_view.h"
 #include "native_game_view_layout.h"
@@ -74,16 +75,43 @@ int ssx3_native_gameplay_scene_views(struct ssx3_native_gameplay_state *g)
 
 static int movie_actor(struct ssx3_native_game_process_context *p)
 {return !p||!p->bound||!p->callbacks?EINVAL:(!ssx3_process_callbacks_is_actor(p->callbacks)?EPERM:0);}
+struct movie_overlay_load_call {struct ssx3_native_game_process_context *process;const char *path;int error;};
+static void movie_overlay_load_on_source(void *context)
+{
+ struct movie_overlay_load_call *c=context;struct ssx3_native_game_process_context *p=c->process;
+ int e=movie_actor(p);if(e){c->error=e;return;}
+ if(!c->path||!*c->path||!p->frontend||!p->frontend->audio||!p->frontend->audio->owner||!p->frontend->renderer||!p->frontend->files){c->error=EINVAL;return;}
+ struct ssx3_movie_overlay *o=&p->movie_overlay;if(o->movie||o->retiring){c->error=EBUSY;return;}
+ struct ssx3_native_sound_context *sound=p->frontend->audio->owner;
+ if(!sound->process||!sound->process->scheduler){c->error=ENODATA;return;}
+ e=ssx3_native_movie_allocate(&o->movie,sound->process->scheduler,p->frontend->files,p->frontend->renderer);if(e){c->error=e;return;}
+ o->movie->defer_image_start=1;
+ c->error=ssx3_native_movie_open(o->movie,sound->process->scheduler,sound->process->device.stream_registry,p->frontend->files,p->frontend->renderer,c->path,NULL,0,10);
+}
+static void movie_overlay_resume_load_on_source(void *context)
+{
+ struct movie_overlay_load_call *c=context;struct ssx3_native_game_process_context *p=c->process;
+ int e=movie_actor(p);if(e){c->error=e;return;}
+ c->error=p->movie_overlay.retiring?EBUSY:p->movie_overlay.movie?ssx3_native_movie_resume_open(p->movie_overlay.movie):EINVAL;
+}
 int ssx3_native_movie_overlay_load(struct ssx3_native_game_process_context *p,const char *path)
 {
- int e=movie_actor(p);if(e)return e;if(!path||!*path||!p->frontend||!p->frontend->audio||!p->frontend->audio->owner||!p->frontend->renderer||!p->frontend->files)return EINVAL;
- struct ssx3_movie_overlay *o=&p->movie_overlay;if(o->movie||o->retiring)return EBUSY;struct ssx3_native_sound_context *sound=p->frontend->audio->owner;
- if(!sound->process||!sound->process->scheduler)return ENODATA;
- e=ssx3_native_movie_allocate(&o->movie,sound->process->scheduler,p->frontend->files,p->frontend->renderer);if(e)return e;o->movie->defer_image_start=1;
- return ssx3_native_movie_open(o->movie,sound->process->scheduler,sound->process->device.stream_registry,p->frontend->files,p->frontend->renderer,path,NULL,0,10);
+ if(!p||!p->bound||!p->callbacks)return EINVAL;
+ struct movie_overlay_load_call call={.process=p,.path=path,.error=0};
+ if(ssx3_process_callbacks_is_actor(p->callbacks))movie_overlay_load_on_source(&call);
+ else if(p->frontend&&p->frontend->renderer){int native=0;if(!ssx3_renderer_source_call(p->frontend->renderer,movie_overlay_load_on_source,&call,&native))return native?native:EIO;}
+ else return EPERM;
+ return call.error;
 }
 int ssx3_native_movie_overlay_resume_load(struct ssx3_native_game_process_context *p)
-{int e=movie_actor(p);if(e)return e;return p->movie_overlay.retiring?EBUSY:p->movie_overlay.movie?ssx3_native_movie_resume_open(p->movie_overlay.movie):EINVAL;}
+{
+ if(!p||!p->bound||!p->callbacks)return EINVAL;
+ struct movie_overlay_load_call call={.process=p,.path=NULL,.error=0};
+ if(ssx3_process_callbacks_is_actor(p->callbacks))movie_overlay_resume_load_on_source(&call);
+ else if(p->frontend&&p->frontend->renderer){int native=0;if(!ssx3_renderer_source_call(p->frontend->renderer,movie_overlay_resume_load_on_source,&call,&native))return native?native:EIO;}
+ else return EPERM;
+ return call.error;
+}
 int ssx3_native_movie_overlay_start(struct ssx3_native_game_process_context *p)
 {
  int e=movie_actor(p);if(e)return e;struct ssx3_movie_overlay *o=&p->movie_overlay;o->start_pending=0;if(!o->movie||!p->frontend||!p->frontend->audio||!p->frontend->audio->owner)return ENODATA;if(o->retiring)return EBUSY;if(o->operation_error||o->cleanup_error)return o->operation_error?o->operation_error:o->cleanup_error;if(o->active&&o->start_stage==0)return 0;
