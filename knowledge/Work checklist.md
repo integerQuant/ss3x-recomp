@@ -63,7 +63,7 @@ Details: [gameplay status](Gameplay%20status.md), [runtime](Runtime%20and%20star
 
 Details: [rider loading](Rider%20loading.md), [terrain rendering](Terrain%20rendering.md).
 
-- [ ] T7f — **Active:** complete retained reset and typed Scene/file/Manager loading; career `EBUSY`, abort and reuse remain unqualified.
+- [ ] T7f — **Active:** complete retained reset and typed Scene/file/Manager loading; Phase 3 Conquer the Mountain cleared the prior roster `EBUSY` (`roster=10`) and reached `SSX3_SCRIPT_CAREER_INTRO` (`update_stage=21`), where movie-overlay load returned `EPERM` from the loader worker thread. Source-thread marshaling for `ssx3_native_movie_overlay_load`/`resume_load` is implemented and compiled (0 warnings); Career runtime qualification remains open.
 - [ ] T7f1 — **Partial:** incremental assets preserve file/attachment/decode failures and typed close waits using the module's actual loading context.
 - [ ] T7f2 — **Partial:** special reset uses published Human readiness; populated cancellation joins every Human scope before releasing slots.
 - [ ] T7f3 — **Partial:** populated loading receives actual Player-reset pending; service refusals remain terminal and autoload owners stay separate.
@@ -105,8 +105,8 @@ Details: [controller input](Controller%20input.md), [gameplay status](Gameplay%2
 - [ ] T7k1 — **Active:** independent operation/cleanup outcomes through module, workers, process, input and title retirement. Repairs compile; failure/cancel/reuse open. Recorded World `EAGAIN` completed on retry, not by a proved World fix.
 - [x] T7l — Genuine software input reaches Zoe/Snow Jam timer40/course21% and Pause. This finite checkpoint excludes the later NPC stop, geometry, full event and return.
 - [x] T7m — Complete Original WorldAudio kind1–4, named-bank rejection, primary-condition selection, first-condition GridActor audio-phase virtual and generalized special-speech dispatch implemented, reviewed, compiled (0 warnings) and runtime-verified past 50 race seconds on Snow Jam with zero WorldAudio errors and clean audio for the frame rate. See [gameplay status](Gameplay%20status.md).
-- [ ] T7n — **Active:** attribute progressive Snow Jam slowdown using CPU/GPU frame times and memory/resource trends. Phase 3 confirmed very low framerate degrading to ~1 fps near `tick=3955`, decoupled from the cleared T7m WorldAudio stop.
-- [ ] T7o — **Active:** complete full Original WScript native function and VM dispatch coverage (starting with verified runtime stop `id=77` returning `ENOTSUP` during `PlayerManager` at `tick=3955` / `renderer_frame=2498`, plus all remaining unimplemented retail WScript native IDs and guards in `native_wscript_native_actor.c` / `native_wscript_*.c`).
+- [ ] T7n — **Active:** attribute progressive Snow Jam slowdown using CPU/GPU frame times and memory/resource trends. Phase 3 confirmed very low framerate degrading to ~1 fps near `tick=3955`, decoupled from the cleared T7m WorldAudio stop. Vulkan pipeline/descriptor/sampler/vertex pool limits in `gpu_vulkan_runtime_draw.c` raised (`16` → `512`/`256`/`256`, compiled 0 warnings) to eliminate per-draw pipeline/memory thrashing; runtime qualification and remaining progressive-growth attribution remain open.
+- [ ] T7o — **Partial:** complete full Original WScript native function and VM dispatch coverage. 91/111 retail WScript native IDs are now implemented and compiled (0 warnings), including Snow Jam `tick=3955` stop `id=77` (`ssx3_game_random_range`) plus `41/66/89`, `42/108`, `59/60`, `62`, `72`, `74`; remaining 20 retail native IDs, Metro City `id=88` Crowd2D `ERANGE`, and runtime verification remain open.
 
 ## 3. Complete event loop and presentation
 

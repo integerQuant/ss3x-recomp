@@ -80,24 +80,27 @@ Branch `work/worldaudio-kind4-and-restore` now includes:
   selected in USA retail.
 
 All commits on `work/worldaudio-kind4-and-restore` (including the steady-state
-`course_phase` replay-admission fixes for `entry_stage == 6`,
-`state10_select_stage == 3`, and `state10_exit_stage == 7`) compiled cleanly in
-an optimized Debug production-title build (audits off, zero warnings) and passed
-the Phase 3 sustained Snow Jam checkpoint past 50 race seconds (`T7m` verified
-closed). Replay and row47 remain open.
+`course_phase` replay-admission fixes, 11 additional WScript native functions
+bringing coverage to 91/111 including `id=77`, raised Vulkan pipeline/object/vertex
+pool limits in `gpu_vulkan_runtime_draw.c`, and source-thread marshaling for
+`ssx3_native_movie_overlay_load`/`resume_load` in Career intro) compiled cleanly
+in an optimized Debug production-title build (audits off, zero warnings). The
+Phase 3 sustained Snow Jam checkpoint verified `T7m` closed past 50 race seconds;
+runtime qualification of the new `T7o` (`id=77`), `T7n` (Vulkan pool fix), and
+`T7f` (Career movie overlay) changes is ready to run. Replay and row47 remain open.
 
 ## Next complete responsibilities
 
-T7o: complete full Original WScript native function and VM dispatch coverage
-(starting with `id=77` from the `tick=3955` Snow Jam stop and auditing/closing
-all remaining unimplemented retail WScript native IDs).
-T7n: profile and attribute progressive Snow Jam slowdown (degrading to ~1 fps)
-using CPU/GPU frame times and memory/resource trends.
+T7o: runtime-verify Snow Jam past `tick=3955` (`id=77` cleared) and close the
+remaining 20 unimplemented retail WScript native IDs (plus Metro City `id=88`
+Crowd2D `ERANGE`).
+T7n: runtime-verify framerate impact of the Vulkan pipeline/object/vertex pool
+fix (`16` → `512`/`256`/`256`) and profile any remaining progressive slowdown.
 T7g: diagnose and fix near-plane clipping/culling (player/ground disappearing near
 camera) and incomplete world textures/foliage (plain surfaces, leafless trees),
 and verify right-analog camera behavior against retail.
-E4d2 / T7f: qualify Pause restart/return and Career loading at the next runtime
-checkpoint.
+E4d2 / T7f: qualify Pause restart/return on Snow Jam and Career intro entry with
+the movie-overlay marshaling fix.
 
 ## Working policy
 
