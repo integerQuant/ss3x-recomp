@@ -2,8 +2,9 @@
 
 One Main session owns the port; no Second or Third main session is active.
 Bounded subagents follow [AGENTS](../AGENTS.md). PR #2 is open from
-`work/worldaudio-kind4-and-restore` to `main`; stacked follow-up work is active
-on `work/runtime-frontiers-batch4` under owner direction.
+`work/worldaudio-kind4-and-restore` to `main`; all active static-closure batches
+are committed and pushed directly to `work/worldaudio-kind4-and-restore` under
+owner direction.
 Read [workflow](active-workflow.md), [checklist](../knowledge/Work%20checklist.md) and [gameplay status](../knowledge/Gameplay%20status.md).
 
 ## Proven boundary
@@ -40,18 +41,22 @@ Branch `work/worldaudio-kind4-and-restore` now includes:
   retail executable (and input-gate per-frame hooks are no-ops); defensive
   guards are retained.
 
-- Stacked on `work/runtime-frontiers-batch4` (statically reviewed;
-  unbuilt/unverified): complete `HIDDEN_PATHS`/`CLASS9`/`DISABLED` GridActor
-  coverage across `ssx3_grid_actor_destroy_binding`, `contact`,
-  `surface_velocity`, `is_rail`, `impact_skip`, world-object contact collection,
-  fade/debris/class0 replacement, and WScript `index == 28`/`55`/`controller_accepts`;
-  WScript `particle_near` Mission rider proximity; Career Heat 2 / Final Heat
-  and Multiplayer title/column selection + Career Heat2 run2/total rows in
-  Screen9; full event `0..12` admission in `return_from_challenge`; Script
-  embedded DJ speech pulses (`1..17` + no-ops, with pulse 0 async song-choice
-  route guarded); full Script music pulse playlist dispatch (`<20` and `>25`);
-  and stream-monitor (`mode == 3`) `reset_pending` completion in
-  `native_sound_inherited.c`.
+- Additional static-closure batches on `work/worldaudio-kind4-and-restore`
+  (statically reviewed; unbuilt/unverified): complete
+  `HIDDEN_PATHS`/`CLASS9`/`DISABLED` GridActor coverage across
+  `ssx3_grid_actor_destroy_binding`, `contact`, `surface_velocity`, `is_rail`,
+  `impact_skip`, world-object contact collection, fade/debris/class0
+  replacement, and WScript `index == 28`/`55`/`controller_accepts`; WScript
+  `particle_near` Mission rider proximity and challenge `request == 17`
+  (`challenge_handlers[3]`); complete Screen9 (`41freestyle_pre`) Career Heat 2,
+  Final Heat, and Multiplayer (`session 0..2`) header/row/pulse coverage
+  (`p0run1`, `p1rider`, `p1dashes`, `run_2`/`total`); full event `0..12`
+  admission in `return_from_challenge`; Script embedded DJ speech pulses
+  (`1..17` + no-ops, with pulse 0 async song-choice route guarded); full Script
+  music pulse playlist dispatch (`<20` and `>25`); and stream-monitor
+  (`mode == 3`) `reset_pending` completion in `native_sound_inherited.c`.
+  Static ELF audit also confirmed GameMode handler 3 is unallocated and never
+  selected in USA retail.
 
 The first commit on `work/worldaudio-kind4-and-restore` passed an optimized
 Debug production-title build (audits off, zero warnings); subsequent source

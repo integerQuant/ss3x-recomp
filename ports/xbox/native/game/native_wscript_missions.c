@@ -451,7 +451,7 @@ int ssx3_wscript_challenge_request(struct ssx3_wscript_process *p,int32_t reques
  if(request==6||request==7||request==10){
   e=ssx3_game_services_kind_access(process->frontend->services,10,&present);return e?e:present?0:ENODATA;
  }
- if(request!=0&&request!=1&&request!=2&&request!=3&&request!=4&&request!=18)return ENOTSUP;
+ if(request!=0&&request!=1&&request!=2&&request!=3&&request!=4&&request!=17&&request!=18)return ENOTSUP;
  /* Native40 activation/completion inside an authored VM needs a distinct
   * retained caller. The admitted final-child continuation is native47. */
  if(p->vm_depth&&(request==3||request==4))return ENOTSUP;
@@ -460,7 +460,7 @@ int ssx3_wscript_challenge_request(struct ssx3_wscript_process *p,int32_t reques
  else {
   struct ssx3_wscript_mission_node *head=request==1?p->mission_standby:p->mission_active;
   for(node=head;node;node=node->next)if(node->definition.source_kind==id)break;
-  if(!node&&request==3)for(node=p->mission_standby;node;node=node->next)if(node->definition.source_kind==id)break;
+  if(!node&&(request==3||request==17))for(node=p->mission_standby;node;node=node->next)if(node->definition.source_kind==id)break;
  }
  if(request<=2||request==18){
   if(node){
@@ -468,6 +468,14 @@ int ssx3_wscript_challenge_request(struct ssx3_wscript_process *p,int32_t reques
    else if(request==1){struct ssx3_wscript_mission_node *saved=p->mission_current;p->mission_current=node;e=ssx3_wscript_mission_activate(p,node);p->mission_current=saved;}
    else if(request==18){node->state=3;ssx3_wscript_mission_move_standby(p,node,0);ssx3_world_section_map_release(&node->runtime_values);}
    else if(request==2)e=ssx3_wscript_mission_next(p,id);
+   if(e)return e;
+  }
+  e=ssx3_game_services_kind_access(process->frontend->services,10,&present);return e?e:present?0:ENODATA;
+ }
+ if(request==17){
+  if(node){
+   if(!node->is_challenge)return ENOTSUP;
+   e=ssx3_wscript_execute_mission_program(p,node,&node->definition.challenge_handlers[3]);
    if(e)return e;
   }
   e=ssx3_game_services_kind_access(process->frontend->services,10,&present);return e?e:present?0:ENODATA;

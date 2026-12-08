@@ -47,11 +47,11 @@ Details: [gameplay status](Gameplay%20status.md), [runtime](Runtime%20and%20star
 
 - [ ] T1 — **Partial:** real profile/rider/device selection, confirmation and career entry. The unbacked circuit branch is separate from normal title entry; see [frontend selection](Frontend%20selection.md).
 - [ ] T2 — **Partial:** Single Event loading/activation reaches pre-event; career loading `EBUSY`, return/reentry and broader variants remain open.
-- [ ] T3 — **Partial:** Player/Manager, Focus/Danger, simulation/WScript and cancellation; GridActor hidden-paths/class9/disabled binding, query/danger/collision/replacement and WScript player/mission/actor handlers implemented and statically reviewed (unbuilt/unverified). Owner confirms brief responsive gameplay and NPC models, not complete fidelity/stability.
+- [ ] T3 — **Partial:** Player/Manager, Focus/Danger, simulation/WScript and cancellation; GridActor hidden-paths/class9/disabled binding, query/danger/collision/replacement and WScript player/mission/actor/challenge-request-17 handlers implemented and statically reviewed (unbuilt/unverified). Owner confirms brief responsive gameplay and NPC models, not complete fidelity/stability.
 - [ ] T4 — **Partial:** authored pre-event/countdown entry and natural progression through complete frame scheduling.
 - [ ] T5 — **Partial:** sustained real-input riding, animation, physics, contacts (including class9/hidden-paths/disabled world-object contact and non-ranked proximity no-op, statically reviewed/unbuilt), cameras, Script, Sound and effects.
 - [ ] T6 — **Partial:** moving-rider streaming/transitions and complete module abort, return, shutdown and reentry.
-- [ ] T6a — **Partial:** [UI lifetime](UI%20lifetime.md) and [Replay UI](Replay%20UI.md) allocation, HUD selection (full Original State2 Screen9 fallback, Career Heat2/Final Heat headers + Heat2 run2/total rows, Multiplayer Screen9 headers, 16-state finish overlay, challenge UI non-9 no-op) and cancellation; statically reviewed, unbuilt/unverified.
+- [ ] T6a — **Partial:** [UI lifetime](UI%20lifetime.md) and [Replay UI](Replay%20UI.md) allocation, HUD selection (full Original State2 Screen9 fallback, complete Screen9 Career Heat 1/2/Final Heat and Multiplayer header/row/pulse coverage, 16-state finish overlay, challenge UI non-9 no-op) and cancellation; statically reviewed, unbuilt/unverified.
 - [ ] T7 — **Active:** normal title → event → sustained riding → return qualification; old character-selection crash is cleared within T7a's scope.
 - [x] T7a — Actual title → Single Event → Zoe setup → Peak/Mode/Event menus through genuine software input.
 - [ ] T7b — **Partial:** My Rules, event loading and brief riding pass; sustained play, correct geometry and return remain open.

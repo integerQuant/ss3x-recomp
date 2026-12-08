@@ -195,6 +195,8 @@ static int ascii9(struct screen9 *s,const char *name,const char *text,int option
 }
 static int score9(struct screen9 *s,const char *name,uint32_t bits,int *error)
 {char value[16];int32_t signed_value;memcpy(&signed_value,&bits,4);snprintf(value,sizeof value,"%d",signed_value);return ascii9(s,name,value,1,error);}
+static int race_selected(struct screen9 *s,unsigned ordinal,int32_t *selected,int *error);
+static int score10(struct screen9 *s,const char *name,uint32_t bits,int *error);
 /* C0140..C048C, session1: actual sorted GameMode assignments and scores. */
 static int populate_rows(struct screen9 *s,int *error)
 {
@@ -229,9 +231,17 @@ static int populate_rows(struct screen9 *s,int *error)
   ++cursor;
  }
  const struct ssx3_character_selection *active=&data->current_selections[characters->active_selections[selected]];
- if(!ascii9(s,"p0rider",primary9(characters,active->character,active->variant),0,error)||
-    !ascii9(s,"p0run1","- - -",0,error))return 0;
- show9(s,"p1rider",0);show9(s,"p1dashes",0);
+ if(!ascii9(s,"p0rider",primary9(characters,active->character,active->variant),0,error))return 0;
+ if(m->selection.session==0&&current==2){
+  uint32_t p0score=0;e=ssx3_game_mode_round_score(m,selected,0,&p0score);if(e){*error=e;return 0;}
+  if(!score10(s,"p0run1",p0score,error))return 0;
+ }else if(!ascii9(s,"p0run1","- - -",0,error))return 0;
+ if(m->selection.session==2){
+  int32_t second=-1;if(!race_selected(s,1,&second,error))return 0;
+  if(second<0||second>=19||characters->active_selections[second]>=6){*error=ERANGE;return 0;}
+  const struct ssx3_character_selection *second_active=&data->current_selections[characters->active_selections[second]];
+  if(!ascii9(s,"p1rider",primary9(characters,second_active->character,second_active->variant),0,error))return 0;
+ }else{show9(s,"p1rider",0);show9(s,"p1dashes",0);}
  int32_t top;e=ssx3_game_services_hud_top_score(p->frontend->services,&top);if(e){*error=e;return 0;}
  if(!node9(s,"topScore")){*error=ENODATA;return 0;}
  uint32_t top_bits;memcpy(&top_bits,&top,4);return score9(s,"topScore",top_bits,error);
@@ -604,7 +614,7 @@ static int screen9_domain(const struct ssx3_native_gameplay_state *g)
 {
  if(!g||!g->process)return 0;
  const struct ssx3_game_mode_selection *s=&g->process->game_mode.selection;
- return s->category>=1&&s->category<=3&&(s->session==0||s->session==1)&&s->event>=1&&s->event<=3;
+ return s->category>=1&&s->category<=3&&s->session>=0&&s->session<=2&&s->event>=1&&s->event<=3;
 }
 static int activate9_failure(struct screen9 *s,int *error,const char *leaf,int status)
 {
@@ -738,6 +748,8 @@ static int apply9(struct ssx3_ui_context *base,int requested,int *error)
  int32_t state,round,elapsed;uint8_t a,b;int e=ssx3_game_mode_hud_state(&s->game->process->game_mode,&state,&round,&a,&elapsed,&b);
  if(e){*error=e;return 0;}
  if(!pulse9(s,"p0rider",error)||!pulse9(s,state==2?"p0dashes":"p0run1",error))return 0;
+ if(s->game->process->game_mode.selection.session==2&&
+    (!pulse9(s,"p1rider",error)||!pulse9(s,"p1dashes",error)))return 0;
  struct ssx3_native_game_audio *audio=s->game->process->frontend->audio;
  if(!audio){*error=ENODATA;return 0;}
  if(!ssx3_native_game_audio_submit_ui_event(audio,14,error))return 0;
