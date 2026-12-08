@@ -10,7 +10,7 @@ accepted from a narrow component result. Item IDs remain stable.
 These can become immediate dependencies of Replay, normal title entry or the
 full event loop. Follow the complete native contract when that happens.
 
-- [ ] D1 — **Partial:** Script channel/task ownership, blending, interruption/skip, scenarios, builtins, seeks, reset, animation consumers, DJ speech pulses (1–17 + no-ops) and full Script music pulse playlist dispatch (statically reviewed/unbuilt).
+- [ ] D1 — **Partial:** Script channel/task ownership, blending, interruption/skip, scenarios, builtins, seeks, reset, animation consumers, all 18 DJ speech pulses (0–17 + no-ops) and full Script music pulse playlist dispatch (statically reviewed/unbuilt).
 - [ ] D2 — **Partial:** active World Script, nonempty missions, authored triggers, transport streaming and dependent Sound behavior.
 - [ ] D3 — **Blocked:** establish an authentic class 3 Script-camera input for qualification; its native constructor, producer binding, frame/reset, mixed pose and lifetime consumers are now integrated, unverified.
 - [ ] D4 — **Blocked:** genuine initialized first-use capture pixels, original capture order, GPU ownership and playback-dependent consumers.

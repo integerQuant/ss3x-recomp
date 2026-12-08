@@ -151,8 +151,8 @@ static int startgate_run(struct ssx3_native_sound_context *o,const void *caller,
   if(!o->countdown_music_enabled){
    const struct ssx3_native_game_view_layout *views=NULL;const int32_t *state=NULL;
    e=ssx3_native_gameplay_sound_view(p->gameplay,&views,&state);if(e)return e;(void)views;
-   if(state&&*state!=0&&*state<10)return ENOTSUP; /* Source +5E49 Replay branch. */
-   o->countdown_music_enabled=1;o->startgate.stage=101;
+   if(state&&*state!=0&&*state<10){o->startgate.stage=o->chartune.deferred?101:11;}
+   else{o->countdown_music_enabled=1;o->startgate.stage=101;}
   }else o->startgate.stage=11;
  }
  if(o->startgate.stage==101){ /* 10E470(37), after Source enables +5E34. */

@@ -184,6 +184,7 @@ static int composite_finish(struct ssx3_native_script_handler *h,struct ssx3_nat
 #include "native_game_splash.h"
 #include "native_sound_object_records.h"
 #include "native_sound_player_finish.h"
+#include "native_sound_gameplay_events.h"
 #include "native_fe_ui_context.h"
 #include <limits.h>
 /* 166CF0 does not have 166CA0's precheck: absent map/function is an
@@ -360,6 +361,18 @@ static int four_leave(struct ssx3_native_script_observer_module *module,struct s
 {
  struct ssx3_sound_cancel_outcome out={0};int e=four_leave_continue(module,scope,id,&out);
  *error=out.completed&&out.operation_error?out.operation_error:e;return out.completed&&!*error;
+}
+static int four_dj0(const struct ssx3_script_selection_services *s)
+{
+ if(!s||!s->sound)return ENODATA;
+ int consumed=0,e=ssx3_sound_gameplay_career_speech(s->sound,&consumed);
+ if(e||!consumed)return e?e:EBUSY;
+ if(s->sound->music.playlist_enabled)return 0;
+ struct ssx3_sound_song_choice choice={0};int done=0;
+ e=ssx3_sound_gameplay_choose_song(s->sound,&choice,&done);
+ if(e||!done)return e?e:EBUSY;
+ int committed=0;
+ return ssx3_sound_script_music_schedule(s->sound,10,3,1,&committed);
 }
 static int four_dj_char(const struct ssx3_script_selection_services *s,uint32_t event_id)
 {
@@ -595,8 +608,8 @@ static int four_update(struct ssx3_native_script_handler *h,struct ssx3_native_s
  for(uint32_t i=0;i<v[2].current.count;i++)if(v[2].extra.pulses[i].value!=17){
   uint32_t pulse=v[2].extra.pulses[i].value;
   if(pulse==16){o->flags[1]=1;continue;}
-  if(pulse==0){*error=ENOTSUP;return 0;}
-  if(pulse==1)*error=four_dj_char(s,0x20c1u);
+  if(pulse==0)*error=four_dj0(s);
+  else if(pulse==1)*error=four_dj_char(s,0x20c1u);
   else if(pulse==2)*error=four_dj_char(s,0x20c2u);
   else if(pulse==3||pulse==8||pulse==10||pulse==12||pulse==14)*error=four_dj_course(s,pulse);
   else if(pulse==5){

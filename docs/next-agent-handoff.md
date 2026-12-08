@@ -55,16 +55,19 @@ Branch `work/worldaudio-kind4-and-restore` now includes:
   (`challenge_handlers[3]`); complete Screen9 (`41freestyle_pre`) Career Heat 2,
   Final Heat, and Multiplayer (`session 0..2`) header/row/pulse coverage
   (`p0run1`, `p1rider`, `p1dashes`, `run_2`/`total`); full event `0..12`
-  admission in `return_from_challenge`; Script embedded DJ speech pulses
-  (`1..17` + no-ops, with pulse 0 async song-choice route guarded); full Script
-  music pulse playlist dispatch (`<20` and `>25`); stream-monitor (`mode == 3`)
-  `reset_pending` completion in `native_sound_inherited.c`; complete Career
-  startgate speech gating (flag_e 0x20c3 enqueue + group-0 flush, Heat 2
-  course/category check, and Final Heat/Freeride skip) in
+  admission in `return_from_challenge`; all 18 Script embedded DJ speech pulses
+  (`0..17` + no-ops, including `pulse == 0` career speech + song choice +
+  music schedule); full Script music pulse playlist dispatch (`<20` and `>25`);
+  stream-monitor (`mode == 3`) `reset_pending` completion in
+  `native_sound_inherited.c`; complete Career startgate speech gating (flag_e
+  0x20c3 enqueue + group-0 flush, Heat 2 course/category check, Final
+  Heat/Freeride skip, and Replay `chartune.deferred` branch) in
   `native_sound_startgate.c`; ambient `output_mode == 2` peak music admission in
   `native_sound_countdown_music.c`; live-gameplay HUD event-5 music ticker
-  notification in `native_sound_process.c`; and full Replay/chase camera
-  algorithm selection (`0x0b`, `0x5e..0x61`) in State 5 `reset_view`.
+  notification in `native_sound_process.c`; full `session 0..2` / `event 0..12`
+  alignment in `native_gameplay_world_map.c` and
+  `ssx3_game_mode_select_handler2`; and full Replay/chase camera algorithm
+  selection (`0x0b`, `0x5e..0x61`) in State 5 `reset_view`.
   Static ELF audit also confirmed GameMode handler 3 is unallocated and never
   selected in USA retail.
 

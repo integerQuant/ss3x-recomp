@@ -188,7 +188,7 @@ static int perform(struct world_map *s)
    if(!ssx3_game_services_restore_active_selection_snapshot(services,&native))return native?native:EIO;}s->action_stage=4;}
  if(s->action_stage==4){mode->selected_event=s->selected.id;
   if(s->special){struct ssx3_character_process *c=NULL;struct ssx3_game_services_data *data=NULL;e=ssx3_game_services_player_state_borrow_marshaled(services,&c,&data);if(e)return e;
-   if(mode->selection.event!=12||(mode->selection.session!=0&&mode->selection.session!=1))return ENOTSUP;
+   if(mode->selection.event!=12||mode->selection.session<0||mode->selection.session>2)return ENOTSUP;
    int retained=0;struct ssx3_sound_cancel_outcome child={0};e=ssx3_game_mode_select_event_owned_continue(mode,12,g->players,services,c,data,s,&retained,&child);s->mode_start_owned=retained;
    if(child.operation_error&&!s->failure)s->failure=child.operation_error;if(child.cleanup_error&&!s->close_error)s->close_error=child.cleanup_error;
    if(e||!child.completed||s->failure||s->close_error)return e?e:s->failure?s->failure:s->close_error?s->close_error:EBUSY;}s->action_stage=5;}
@@ -197,7 +197,7 @@ static int perform(struct world_map *s)
  if(s->action_stage==6){if(s->kind==2){e=pop_stack(s);if(e)return e;if(!s->special)g->state_fourteen.ready=1;}s->action_stage=7;}
  if(s->action_stage==7){if(!s->special&&(s->selected.argument==5||s->selected.argument==6)){struct ssx3_character_process *c=NULL;struct ssx3_game_services_data *data=NULL;
    e=ssx3_game_services_player_state_borrow_marshaled(services,&c,&data);if(e)return e;
-   int event=mode->selection.event,session=mode->selection.session;if(session<0||session>2||(event!=4&&event!=5&&(session==2||event<6||event>11)))return ENOTSUP;
+   int event=mode->selection.event,session=mode->selection.session;if(session<0||session>2||event<0||event>=13)return ENOTSUP;
    int retained=0;struct ssx3_sound_cancel_outcome child={0};e=ssx3_game_mode_select_event_owned_continue(mode,event,g->players,services,c,data,s,&retained,&child);s->mode_start_owned=retained;
    if(child.operation_error&&!s->failure)s->failure=child.operation_error;if(child.cleanup_error&&!s->close_error)s->close_error=child.cleanup_error;
    if(e||!child.completed||s->failure||s->close_error)return e?e:s->failure?s->failure:s->close_error?s->close_error:EBUSY;}s->action_stage=8;}
