@@ -1043,6 +1043,70 @@ int ssx3_wscript_invoke_native(struct ssx3_wscript_process *p,unsigned index,con
   struct ssx3_grid_script_spline_parameters v={-1,-1,-1,0};uint32_t words[4];memcpy(words,&v,sizeof words);
   for(size_t i=0;i<count;i++){unsigned slot=args[i].slot;if(slot>=4)return ERANGE;words[slot]=args[i].value.value.bits;}
   memcpy(&v,words,sizeof words);int e=ssx3_grid_script_attach_spline(p->actor_services,p->current_object,&v);if(e)return e;
+ } else if(index==77){
+  uint32_t words[3]={0,0x3f800000u,0};
+  for(size_t i=0;i<count;i++){unsigned slot=args[i].slot;if(slot>=3)return ERANGE;
+   uint32_t bits=args[i].value.value.bits;
+   if(slot<2&&args[i].value.type!=2){float f=ssx3_native_original_i32_f32((int32_t)bits);memcpy(&bits,&f,4);}
+   words[slot]=bits;}
+  if(!p->actor_services||!p->actor_services->process)return ENODATA;
+  float lo,hi;memcpy(&lo,&words[0],4);memcpy(&hi,&words[1],4);
+  float v=ssx3_native_pc24_store_extended(ssx3_game_random_range(&p->actor_services->process->gameplay_random,lo,hi));
+  uint32_t bits;memcpy(&bits,&v,4);
+  struct ssx3_world_map_value value={.type=2,.value.bits=bits};ssx3_world_map_value_assign(out,&value);return 0;
+ } else if(index==41||index==89){
+  for(size_t i=0;i<count;i++)if(args[i].slot>=3)return ERANGE;
+ } else if(index==66){
+  for(size_t i=0;i<count;i++)if(args[i].slot>=2)return ERANGE;
+ } else if(index==42){
+  uint32_t word=UINT32_MAX;
+  for(size_t i=0;i<count;i++){if(args[i].slot>=2)return ERANGE;if(args[i].slot==0)word=args[i].value.value.bits;}
+  int32_t requested;memcpy(&requested,&word,sizeof requested);int result=0;
+  if(requested>=0&&requested<=3){
+   if(!p->actor_services||!p->actor_services->process)return ENODATA;
+   static const int32_t sessions[4]={0,1,2,0};
+   result=sessions[requested]==p->actor_services->process->game_mode.selection.session;}
+  struct ssx3_world_map_value value={.type=1,.value.bits=(uint32_t)result};ssx3_world_map_value_assign(out,&value);return 0;
+ } else if(index==108){
+  uint32_t word=UINT32_MAX;
+  for(size_t i=0;i<count;i++){if(args[i].slot>=2)return ERANGE;if(args[i].slot==0)word=args[i].value.value.bits;}
+  int32_t requested;memcpy(&requested,&word,sizeof requested);int result=0;
+  if(requested>=0&&requested<=13){
+   if(!p->actor_services||!p->actor_services->process)return ENODATA;
+   result=requested==p->actor_services->process->game_mode.selection.event;}
+  struct ssx3_world_map_value value={.type=1,.value.bits=(uint32_t)result};ssx3_world_map_value_assign(out,&value);return 0;
+ } else if(index==59||index==60){
+  if(!p->actor_services||!p->actor_services->process||!p->actor_services->process->gameplay)return ENODATA;
+  struct ssx3_player_manager *m=p->actor_services->process->gameplay->players;int32_t n=p->selected_player;
+  if(!m||n<0||n>=m->player_count||n>=6||!m->players[n])return ERANGE;
+  struct ssx3_player *player=m->players[n];if(player->manager_owner!=m)return EINVAL;
+  __m128 v=_mm_loadu_ps(player->velocity);v=_mm_mul_ps(v,v);
+  v=_mm_add_ps(v,_mm_shuffle_ps(v,v,0xb1));v=_mm_add_ps(v,_mm_shuffle_ps(v,v,0x4e));
+  float speed=_mm_cvtss_f32(_mm_sqrt_ps(v));
+  if(index==59){float step=0.0f;int e=ssx3_native_game_process_step(p->actor_services->process,&step);if(e)return e;
+   speed=ssx3_native_original_mul_f32(step,speed);}
+  uint32_t bits;memcpy(&bits,&speed,4);
+  struct ssx3_world_map_value value={.type=2,.value.bits=bits};ssx3_world_map_value_assign(out,&value);return 0;
+ } else if(index==62){
+  uint32_t tag=0;struct ssx3_wscript_mission_node *node=p->mission_current;
+  if(node&&node->current_child>=0&&(size_t)node->current_child<node->definition.child_count&&node->definition.children)
+   tag=(uint32_t)node->definition.children[node->current_child].source_kind;
+  struct ssx3_world_map_value value={.type=3,.value.bits=tag};ssx3_world_map_value_assign(out,&value);return 0;
+ } else if(index==72){
+  if(p->selected_player!=-1){
+   if(!p->actor_services||!p->actor_services->process||!p->actor_services->process->gameplay)return ENODATA;
+   struct ssx3_player_manager *m=p->actor_services->process->gameplay->players;int32_t n=p->selected_player;
+   if(!m||n<0||n>=m->player_count||n>=6||!m->players[n])return ERANGE;
+   struct ssx3_player *player=m->players[n];if(player->manager_owner!=m)return EINVAL;
+   if(player->player_class&&player->player_class->track_class&&!player->player_class->track_class(player)){
+    struct ssx3_world_map_value value={.type=1,.value.bits=1};ssx3_world_map_value_assign(out,&value);return 0;}}
+ } else if(index==74){
+  if(p->selected_player!=-1){
+   if(!p->actor_services||!p->actor_services->process||!p->actor_services->process->gameplay)return ENODATA;
+   struct ssx3_player_manager *m=p->actor_services->process->gameplay->players;int32_t n=p->selected_player;
+   if(!m||n<0||n>=m->player_count||n>=6||!m->players[n])return ERANGE;
+   struct ssx3_player *player=m->players[n];if(player->manager_owner!=m)return EINVAL;
+   player->frame_flag_45c=1;}
  } else return ENOTSUP; /* real native operation owner still unconverted */
  ssx3_world_map_value_assign(out,&(struct ssx3_world_map_value){0});return 0;
 }
