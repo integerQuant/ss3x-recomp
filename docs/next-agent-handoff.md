@@ -60,8 +60,9 @@ Branch `work/worldaudio-kind4-and-restore` now includes:
   `reset_pending` completion in `native_sound_inherited.c`; Career startgate
   Heat 2 course/category speech gating and Final Heat/Freeride skip in
   `native_sound_startgate.c`; ambient `output_mode == 2` peak music admission in
-  `native_sound_countdown_music.c`; and full Replay/chase camera algorithm
-  selection (`0x0b`, `0x5e..0x61`) in State 5 `reset_view`.
+  `native_sound_countdown_music.c`; live-gameplay HUD event-5 music ticker
+  notification in `native_sound_process.c`; and full Replay/chase camera
+  algorithm selection (`0x0b`, `0x5e..0x61`) in State 5 `reset_view`.
   Static ELF audit also confirmed GameMode handler 3 is unallocated and never
   selected in USA retail.
 
