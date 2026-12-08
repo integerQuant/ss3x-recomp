@@ -53,8 +53,12 @@ Branch `work/worldaudio-kind4-and-restore` now includes:
   (`p0run1`, `p1rider`, `p1dashes`, `run_2`/`total`); full event `0..12`
   admission in `return_from_challenge`; Script embedded DJ speech pulses
   (`1..17` + no-ops, with pulse 0 async song-choice route guarded); full Script
-  music pulse playlist dispatch (`<20` and `>25`); and stream-monitor
-  (`mode == 3`) `reset_pending` completion in `native_sound_inherited.c`.
+  music pulse playlist dispatch (`<20` and `>25`); stream-monitor (`mode == 3`)
+  `reset_pending` completion in `native_sound_inherited.c`; Career startgate
+  Heat 2 course/category speech gating and Final Heat/Freeride skip in
+  `native_sound_startgate.c`; ambient `output_mode == 2` peak music admission in
+  `native_sound_countdown_music.c`; and full Replay/chase camera algorithm
+  selection (`0x0b`, `0x5e..0x61`) in State 5 `reset_view`.
   Static ELF audit also confirmed GameMode handler 3 is unallocated and never
   selected in USA retail.
 

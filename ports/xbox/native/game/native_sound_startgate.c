@@ -4,6 +4,7 @@
 #include "native_sound_player_special.h"
 #include "native_sound_player_queue.h"
 #include "native_game_process_context.h"
+#include "native_game_services.h"
 #include "native_gameplay_owner.h"
 #include "native_gameplay_sound_view.h"
 #include "native_player_manager.h"
@@ -83,8 +84,16 @@ static int startgate_run(struct ssx3_native_sound_context *o,const void *caller,
   int32_t current=0,round=0,elapsed=0;uint8_t flag_a=0,flag_b=0,flag_e=0,rank_dirty=0;
   e=ssx3_game_mode_hud_state(&p->game_mode,&current,&round,&flag_b,&elapsed,&flag_a);if(e)return e;
   e=ssx3_game_mode_script_gates(&p->game_mode,&flag_e,&rank_dirty);if(e)return e;
-  if(flag_e||(current!=1&&current!=2))return ENOTSUP;
-  o->startgate_speech_sent=1;o->startgate.stage=91;
+  if(flag_e)return ENOTSUP;
+  int send=current==1;
+  if(current==2){
+   int present=0;e=ssx3_game_services_kind_access(o->process->services,0,&present);if(e)return e;if(!present)return ENODATA;
+   int32_t course=p->game_mode.selection.course;if(course<0||course>=23)return ERANGE;
+   int32_t id=p->game_mode.map_catalog.course_id[course],cat=p->game_mode.selection.category;
+   send=(id>=0&&id<=4)||cat==0||cat==5||(id>=5&&id<=7)||cat==1||cat==6;
+  }
+  if(send){o->startgate_speech_sent=1;o->startgate.stage=91;}
+  else o->startgate.stage=10;
  }
  if(o->startgate.stage==91){int32_t index=o->music.current_song;
   if(index<0||(size_t)index>=o->music.count||!o->music.entries[index].song)return ENODATA;

@@ -161,10 +161,8 @@ static int reset_view(struct ssx3_native_gameplay_state *g,struct ssx3_game_view
   if((view->flags&2u)&&view->active_selection!=0x5d)return 0;
   g->state_five.view_tick=g->players->tick;*stage=1;}
  if(*stage==1){int32_t selection=view->selected;struct ssx3_game_view_chase *c=view->chase;
-  if(selection==0x42)e=ssx3_game_view_algorithm_create_mode42(c->calculation.target.player,c->process,c->world,c->refinement,c->half,&view->pending_algorithm);
-  else if(selection==0x44)e=ssx3_game_view_algorithm_create_mode44(c->calculation.target.player,c->process,c->world,c->refinement,c->half,&view->pending_algorithm);
-  else if(selection>=0x3c&&selection<=0x3e)e=ssx3_game_view_algorithm_create_chase_selection(c->calculation.target.player,c->process,c->world,c->refinement,c->half,selection,&view->pending_algorithm);
-  else return ENOTSUP;if(e)return e;g->state_five.view_created=view->pending_algorithm;view->last_added=ssx3_game_view_algorithm_selection(view->pending_algorithm);*stage=2;}
+  e=ssx3_game_view_algorithm_create_replay_selection(c->calculation.target.player,c->process,c->world,c->refinement,c->half,selection,&view->pending_algorithm);
+  if(e)return e;g->state_five.view_created=view->pending_algorithm;view->last_added=ssx3_game_view_algorithm_selection(view->pending_algorithm);*stage=2;}
  if(*stage==2){if(view->algorithms->count||view->algorithms->retiring){e=ssx3_game_view_algorithms_close(view->algorithms);if(e)return e;}*stage=3;}
  if(*stage==3){e=ssx3_game_view_algorithms_insert(view->algorithms,&view->pending_algorithm,1.0f,1,g->state_five.view_tick);if(e)return e;*stage=4;}
  if(*stage==4){e=ssx3_game_view_algorithm_reset(g->state_five.view_created,g->state_five.view_tick);if(e)return g->state_five.error=e;
