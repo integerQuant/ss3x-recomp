@@ -27,7 +27,7 @@ static int state_two_live(const struct ssx3_native_gameplay_state *g)
 static int state10_live(const struct ssx3_native_gameplay_state *g)
 {
  if(!g||!g->course||!g->course_phase.script||g->course_phase.script!=g->script_channels)return 0;
- if(g->course_phase.state10_entry_stage!=18||g->course_phase.state10_select_stage||g->course_phase.state10_exit_stage||
+ if(g->course_phase.state10_entry_stage!=18||g->course_phase.state10_select_stage!=3||g->course_phase.state10_exit_stage||
     g->course_phase.state10_entry_error||g->course_phase.leaving||(g->course_phase.entry_stage&&g->course_phase.entry_stage!=6)||g->course_phase.update_stage||
     g->course_phase.state10_script_play_pending||g->course_phase.state10_wscript_pending||
     g->course_phase.state10_speech_pending||g->course_phase.state10_speech.stream||
@@ -43,7 +43,7 @@ static int admitted(struct ssx3_native_gameplay_state *g)
   g->state_service.current_present&&(g->state_service.current==2||g->state_service.current==3||g->state_service.current==4)&&
   !g->state_service.entry_incomplete;
  if(g->state_sixteen.entry_stage||g->state_sixteen.exit_stage||g->state_sixteen.select_stage||g->state_sixteen.script_owned||g->state_sixteen.ui_child||g->state_service.entry_incomplete||g->state_service.state_one_stage||g->state_service.state_one_update_stage||g->state_three_update.stage||g->state_service.state_four_stage||g->state_service.state_six_stage||
-    g->course_phase.update_stage||g->course_phase.state10_select_stage||(g->course_phase.state10_entry_stage&&g->course_phase.state10_entry_stage!=18)||g->course_phase.state10_exit_stage||g->course_phase.state10_script_play_pending||g->course_phase.state10_wscript_pending||g->course_phase.state10_speech_pending||g->course_phase.state10_speech.stream||(g->course_phase.entry_stage&&g->course_phase.entry_stage!=6)||g->course_phase.leaving||g->course_phase.career_music_owned||g->course_phase.mode_start_owned||g->course_phase.rebuild_pending||g->course_phase.retire_pending||
+    g->course_phase.update_stage||(g->course_phase.state10_select_stage&&g->course_phase.state10_select_stage!=3)||(g->course_phase.state10_entry_stage&&g->course_phase.state10_entry_stage!=18)||(g->course_phase.state10_exit_stage&&g->course_phase.state10_exit_stage!=7)||g->course_phase.state10_script_play_pending||g->course_phase.state10_wscript_pending||g->course_phase.state10_speech_pending||g->course_phase.state10_speech.stream||(g->course_phase.entry_stage&&g->course_phase.entry_stage!=6)||g->course_phase.leaving||g->course_phase.career_music_owned||g->course_phase.mode_start_owned||g->course_phase.rebuild_pending||g->course_phase.retire_pending||
     (g->state_two.active&&(g->state_two.stage!=25||!g->state_two.entry_done||g->state_two.exit_only||g->state_two.exit_owner||g->state_two.sound_owned||g->state_two.reset_owned||g->state_two.script_cancel_owned))||
     g->state_thirteen.stage||g->state_thirteen.update_stage||g->state_fourteen.stage||g->state_fourteen.update_stage||
     g->state_fifteen.select_stage||(g->state_fifteen.active&&g->state_fifteen.entry_stage!=8)||g->state_fifteen.shape||
