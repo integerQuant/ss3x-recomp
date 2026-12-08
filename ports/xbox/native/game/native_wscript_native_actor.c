@@ -37,6 +37,9 @@
 #include "native_player_danger.h"
 #include "native_player_owner.h"
 #include "native_player_lifecycle.h"
+#include "native_animation_process.h"
+#include "native_menu_animation_owner.h"
+#include "native_rider_metrics.h"
 #include "native_player_metric_speech.h"
 #include "native_first_state_owner.h"
 #include "native_game_music.h"
@@ -329,8 +332,18 @@ int ssx3_wscript_invoke_native(struct ssx3_wscript_process *p,unsigned index,con
    case 2:result=mode==4;break;
    case 3:result=mode==2;break;
    case 4:result=submode==9;break;
-   case 5:case 6:case 7:if(submode==5)return ENOTSUP;break;
-   case 8:case 9:case 16:case 17:case 18:return ENOTSUP;
+   case 5:case 6:case 7:if(submode==5&&player->physics.rotation_pose.trick_phase==(words[0]==5?2:4)){
+    struct ssx3_menu_animation_owner *a=player->load_prefix.animation.animation;
+    if(!a||!player->lifecycle||!player->lifecycle->reset_services.animations)return ENODATA;
+    uint32_t category=0;if(!ssx3_animation_process_category(player->lifecycle->reset_services.animations,a,2,&category))return ENODATA;
+    result=category==(words[0]==5?0x12u:words[0]==6?0x13u:0x14u);}break;
+   case 8:if(!player->metrics)return ENODATA;result=player->metrics->statistics.base_score;break;
+   case 9:if(!player->metrics)return ENODATA;memcpy(&result,&player->metrics->statistics.total_score,4);break;
+   case 16:case 17:return ENOTSUP;
+   case 18:{struct ssx3_menu_animation_owner *a=player->load_prefix.animation.animation;
+    if(!a||!a->lists||!player->lifecycle||!player->lifecycle->reset_services.animations)return ENODATA;
+    uint32_t category=0;if(!ssx3_animation_process_category(player->lifecycle->reset_services.animations,a,1,&category))return ENODATA;
+    if(category==0xdu&&a->lists[1].head&&(a->lists[1].head->event_active&1u)&&!(a->lists[1].head->event_active&2u))result=1;}break;
    case 10:result=player->animation_state_398==1;break;
    case 11:result=player->animation_state_398==2;break;
    case 12:result=player->camera_scalar_368!=0.0f;break;
@@ -610,7 +623,6 @@ int ssx3_wscript_invoke_native(struct ssx3_wscript_process *p,unsigned index,con
     if(!g||!g->players||!g->players->constructed)return ENODATA;
     if(words[1]>=6)return ERANGE;
     struct ssx3_player *player=g->players->players[words[1]];if(!player||player->manager_owner!=g->players)return ENODATA;
-    if(player!=g->players->humans[0]&&player!=g->players->humans[1])return ENOTSUP;
     /* Human +14 is 11780, the real process identity matrix. */
     if(!p->actor_services->render)return ENODATA;
     const float *m=p->actor_services->render->identity_matrix;
@@ -715,7 +727,6 @@ int ssx3_wscript_invoke_native(struct ssx3_wscript_process *p,unsigned index,con
   if(player_index<0||player_index>=6)return ERANGE;
   struct ssx3_player *player=m->players[player_index];if(!player||player->manager_owner!=m)return ENODATA;
   int32_t command=(int32_t)words[1];float value;memcpy(&value,&words[2],4);
-  if(command>=1&&command<=6&&player!=m->humans[0]&&player!=m->humans[1])return ENOTSUP;
   int e=ssx3_player_wscript_command(player,p,command,value);if(e)return e;
  } else if(index==28){
   if(!p->actor_services||!p->actor_services->world)return ENODATA;

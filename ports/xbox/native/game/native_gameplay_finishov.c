@@ -173,12 +173,25 @@ static int finish_request(struct finishov *o,int *error)
  if(!o->request_stage){int e=ssx3_native_ui_mark_primary_for_state(o->game->ui);if(e){*error=e;return 0;}o->request_stage=1;}
  if(!o->game->state_service.current_present){o->request_stage=0;return 1;}
  int32_t target=0,argument=0;
- if(o->game->state_service.current==3){target=o->game->state_service.state_three_target;argument=o->game->state_service.state_three_argument;}
- else if(o->game->state_service.current==4)target=o->game->state_service.state_four_target;
- else if(o->game->state_service.current==5){target=o->game->state_service.state_five_target;argument=o->game->state_service.state_five_argument;}
- else if(o->game->state_service.current==7)target=o->game->state_service.state_seven_target;
- else if(o->game->state_service.current==12)target=o->game->state_service.state_twelve_target;
- else {*error=ENOTSUP;return 0;}
+ switch(o->game->state_service.current){
+ case 1:target=o->game->state_service.state_one_target;argument=o->game->state_service.state_one_argument;break;
+ case 2:target=o->game->state_service.state_two_target;argument=o->game->state_service.state_two_argument;break;
+ case 3:target=o->game->state_service.state_three_target;argument=o->game->state_service.state_three_argument;break;
+ case 4:target=o->game->state_service.state_four_target;break;
+ case 5:target=o->game->state_service.state_five_target;argument=o->game->state_service.state_five_argument;break;
+ case 6:target=o->game->state_service.state_six_target;break;
+ case 7:target=o->game->state_service.state_seven_target;break;
+ case 8:target=o->game->state_service.state_eight_target;break;
+ case 9:target=o->game->state_service.state_nine_target;break;
+ case 10:target=o->game->course_phase.state10_mode;argument=o->game->course_phase.state10_argument;break;
+ case 11:target=o->game->state_service.state_eleven_target;break;
+ case 12:target=o->game->state_service.state_twelve_target;break;
+ case 13:target=o->game->state_service.state_thirteen_target;break;
+ case 14:target=o->game->state_service.state_fourteen_target;break;
+ case 15:target=o->game->state_service.state_fifteen_target;break;
+ case 16:target=o->game->state_service.state_sixteen_target;break;
+ default:*error=ENOTSUP;return 0;
+ }
  if(target){int e=ssx3_gameplay_state_request_deferred(o->game,target,argument);if(e){*error=e;return 0;}}
  o->request_stage=0;return 1;
 }

@@ -26,15 +26,22 @@ Branch `work/worldaudio-kind4-and-restore` now includes:
   (E4d4e/j), plus nonmutating Module preflight admission with live State2/State10
   owner checks before destructive restore (E4d4k).
 - Pause competition restart admission from State4, full Original State2 Screen9
-  HUD fallback across career/freeride/event modes, and complete GridActor
-  coverage in Player nearby-query and danger checks.
-- Static finding for E4d3: the alternate-Pause mode flag setter has zero callers
-  or references in the USA retail executable; defensive guard retained.
+  HUD fallback across career/freeride/event modes, full 16-state finish-overlay
+  dispatch, non-ranked proximity ranking no-op, challenge UI non-9 message
+  no-op, complete GridActor coverage in Player nearby-query/danger/collision
+  notify (including non-Human custom notify and hidden-paths actors), and
+  WScript player state queries (submode-5 trick categories, base/total score,
+  animation event-bit query), non-Human actor/command dispatch, and challenge
+  no-op requests (6/7/10).
+- Static proofs for E4d3 and T7h6: both the alternate-Pause mode flag setter
+  and the optional GameModule input-gate constructor/deleting destructor have
+  zero callers or references in the USA retail executable; defensive guards are
+  retained.
 
-The first commit (`d3879a0`) passed an optimized Debug production-title build
-(audits off, zero warnings); the latest source batch is statically reviewed and
-unbuilt/unverified pending the next requested build/test checkpoint. Replay and
-row47 remain open.
+The first commit on this branch passed an optimized Debug production-title build
+(audits off, zero warnings); the two subsequent source batches are statically
+reviewed and unbuilt/unverified pending the next requested build/test checkpoint.
+Replay and row47 remain open.
 
 ## Next complete responsibilities
 

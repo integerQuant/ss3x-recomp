@@ -448,6 +448,9 @@ int ssx3_wscript_challenge_request(struct ssx3_wscript_process *p,int32_t reques
   else {unsigned bit=request==12?1u:request==13?0u:request==14?2u:3u;*result=(int)((raw->descriptors[index]>>bit)&1u);}
   return 0;
  }
+ if(request==6||request==7||request==10){
+  e=ssx3_game_services_kind_access(process->frontend->services,10,&present);return e?e:present?0:ENODATA;
+ }
  if(request!=0&&request!=1&&request!=2&&request!=3&&request!=4&&request!=18)return ENOTSUP;
  /* Native40 activation/completion inside an authored VM needs a distinct
   * retained caller. The admitted final-child continuation is native47. */

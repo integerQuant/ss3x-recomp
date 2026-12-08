@@ -82,7 +82,7 @@ Details: [gameplay frames](Gameplay%20frames.md), [CourseInput](Course%20input.m
 - [ ] T7h3 — **Partial:** Mission Scene scale, original update selection, Focus and physics effects; full entry depends on T7h8.
 - [ ] T7h4 — **Partial:** real Snow Jam reaches continued riding/Pause after repairs; later NPC input and full frame/return acceptance remain open.
 - [ ] T7h5 — **Partial:** Script phase-end resumes its real Sound child, preserves first failure and cancels before releasing loans.
-- [ ] T7h6 — **Open:** complete optional input-gate producer, ready/consume and lifetime. Factories recovered; authentic allocating/admitting producer unknown, guard retained.
+- [x] T7h6 — Optional input-gate ready/consume and lifetime statically closed for retail: its constructor and deleting destructor have zero callers or references in the USA retail executable, its per-frame hooks are no-ops, and the GameModule slot remains null; defensive guard retained.
 - [ ] T7h7 — **Partial:** empty rosters preserve Focus/Danger/tick order; reset/frame services use the real module context without requiring Human0.
 - [ ] T7h8 — **Partial:** native CourseInput decoding/frame execution, independent snapshot, Mission replacement, camera loans and WScript/UI callers; alternate producers and full qualification remain open.
 - [ ] T7h9 — **Partial:** Player reset admits only its exact executing Manager/Script operation; foreign/reentrant work remains refused.

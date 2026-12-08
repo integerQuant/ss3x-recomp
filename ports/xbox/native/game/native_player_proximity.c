@@ -124,6 +124,7 @@ static int rank_change_sound(const struct ssx3_player_reset_services *s,struct s
  * The paired indices move with each score, including during the gap-4 pass. */
 static int rank_roster(struct ssx3_player_manager *m,const struct ssx3_player_reset_services *s)
 {
+ if(m->ranking_kind==0)return 0;
  if(m->ranking_kind!=1&&m->ranking_kind!=2)return ENOTSUP;
  if(m->player_count<0||m->player_count>6)return ERANGE;
  for(int32_t i=0;i<m->player_count;i++){

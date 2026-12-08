@@ -51,10 +51,14 @@ independently reviewed and compiled. The subsequent Pause/restart qualification
 executes this code through normal racing and resume, then stops on a separate
 restart UI refusal. The later NPC frontier was not reached in that run. Physical
 output and disconnect/failure variants remain unqualified.
-WorldAudio kind4/kind2/primary-condition dispatch and nested CourseInput/Module
-preflight admission are now implemented, reviewed and compiled in the production
-title; runtime qualification of sustained riding past property77, Pause restart
-and progressive slowdown attribution remains open.
+WorldAudio kind1–4, primary/first-condition dispatch, nested CourseInput/Module
+preflight admission, State4 competition restart, State2 Screen9 fallback, full
+16-state finish-overlay dispatch, non-ranked proximity ranking, challenge UI
+non-9 no-op, GridActor hidden-paths/custom collision notify, and WScript player
+state/command/challenge handlers are implemented and statically reviewed (first
+milestone compiled; later batches unbuilt/unverified pending the next requested
+build/test checkpoint). Runtime qualification of sustained riding past
+property77, Pause restart and progressive slowdown attribution remains open.
 
 ## Next complete responsibilities
 

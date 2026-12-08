@@ -313,7 +313,7 @@ int ssx3_gameplay_challenge_ui_tick(struct ssx3_native_gameplay_state *g)
    ++camera->frame_stack_index;camera->frame_stack[camera->frame_stack_index]=3;camera->frame_flags=camera->frame_flag_table[3];s->stack_owned=1;s->stack_kind=3;p->challenge_ui_stack_pending=1;
    p->challenge_ui_stage=1;return ssx3_gameplay_challenge_ui_tick(g);
   }
-  if(request!=9)return ENOTSUP;
+  if(request!=9)return 0;
   p->challenge_ui_id=p->challenge_messages.entries[slot].id;p->challenge_ui_selection=p->challenge_messages.entries[slot].selection;p->challenge_ui_stage=2;
  }
  if(p->challenge_ui_stage==2){
