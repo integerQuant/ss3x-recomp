@@ -9,6 +9,7 @@
 #include "native_grid_class5_owner.h"
 #include "native_grid_class9_owner.h"
 #include "native_renderer_owner.h"
+#include "native_renderer_numeric.h"
 #include "native_player_ground_contact.h"
 #include <string.h>
 #include "native_grid_class4_attachments.h"
@@ -151,5 +152,17 @@ int ssx3_grid_actor_impact_skip(const struct ssx3_grid_actor *actor,int *out)
   if(actor->class0->attachments&&actor->class0->attachments->controller&&actor->class0->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_TYPE2&&actor->class0->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_FIXED&&actor->class0->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_FOLLOW&&actor->class0->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_PATH1&&actor->class0->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_CUSTOM&&actor->class0->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_SNAPSHOT&&actor->class0->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_ROLLER)return ENOTSUP;
   *out=!(actor->class0->attachments&&actor->class0->attachments->controller&&actor->class0->attachments->controller->kind==SSX3_GRID_CLASS4_CONTROLLER_ROLLER);return 0;}
  if(actor->rail&&(actor->kind==SSX3_GRID_ACTOR_FLOAT_RAIL||actor->kind==SSX3_GRID_ACTOR_SPRING_RAIL)){*out=1;return 0;}
+ return ENOTSUP;
+}
+int ssx3_grid_actor_audio_phase(const struct ssx3_grid_actor *a,float *out)
+{
+ if(!a||!a->bound||!a->object||a->object->actor!=a||!out)return EINVAL;
+ if(a->kind==SSX3_GRID_ACTOR_CLASS4&&a->class4){*out=ssx3_native_original_mul_f32(a->class4->position_28,30.0f);return 0;}
+ if(a->kind==SSX3_GRID_ACTOR_BASIC&&a->basic){*out=ssx3_native_original_mul_f32(a->basic->base.position_28,30.0f);return 0;}
+ if((a->kind==SSX3_GRID_ACTOR_CLASS15&&a->class15)||(a->kind==SSX3_GRID_ACTOR_DISABLED&&a->disabled)||
+    (a->kind==SSX3_GRID_ACTOR_CLASS5&&a->class5)||(a->kind==SSX3_GRID_ACTOR_CLASS9&&a->class9)||
+    (a->kind==SSX3_GRID_ACTOR_CLASS14&&a->class14)||(a->kind==SSX3_GRID_ACTOR_CLASS0&&a->class0)||
+    (a->kind==SSX3_GRID_ACTOR_HIDDEN_PATHS&&a->hidden_paths)||
+    (a->rail&&(a->kind==SSX3_GRID_ACTOR_FLOAT_RAIL||a->kind==SSX3_GRID_ACTOR_SPRING_RAIL))){*out=0.0f;return 0;}
  return ENOTSUP;
 }

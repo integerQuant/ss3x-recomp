@@ -16,15 +16,25 @@ relationship to the audio stop are unmeasured. Geometry, full event and return r
 
 ## Integrated source
 
-WorldAudio kind4/kind2/primary-condition dispatch (T7m), generalized special-77
-speech readiness/listener dispatch, nested CourseInput/Replay scope ownership
-across Pause and States 13/14/15 with stage-zero abort/reuse (E4d4e/j), and
-nonmutating Module preflight admission with live State2/State10 owner checks
-before destructive restore (E4d4k) passed review and an optimized Debug
-production-title build, audits off, with zero warnings. First-condition actor
-virtual and non-live State2/State10 binding remain guarded.
-State4 restart dependencies also remain compiled; no new runtime qualification is
-recorded yet, and Replay and row47 remain open.
+Branch `work/worldaudio-kind4-and-restore` now includes:
+- Complete Original WorldAudio dispatch (T7m): kind1–4, named-bank rejection,
+  primary-condition selection, first-condition GridActor audio-phase virtual
+  across all actor kinds, and generalized special-77 speech readiness/listener
+  dispatch.
+- Active CourseInput nested Replay/frame/parent ownership across Pause and
+  States 13/14/15 with suspended-scope resume/abort and stage-zero abort/reuse
+  (E4d4e/j), plus nonmutating Module preflight admission with live State2/State10
+  owner checks before destructive restore (E4d4k).
+- Pause competition restart admission from State4, full Original State2 Screen9
+  HUD fallback across career/freeride/event modes, and complete GridActor
+  coverage in Player nearby-query and danger checks.
+- Static finding for E4d3: the alternate-Pause mode flag setter has zero callers
+  or references in the USA retail executable; defensive guard retained.
+
+The first commit (`d3879a0`) passed an optimized Debug production-title build
+(audits off, zero warnings); the latest source batch is statically reviewed and
+unbuilt/unverified pending the next requested build/test checkpoint. Replay and
+row47 remain open.
 
 ## Next complete responsibilities
 

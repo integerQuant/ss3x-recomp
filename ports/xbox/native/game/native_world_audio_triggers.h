@@ -25,7 +25,7 @@ struct ssx3_world_audio_definition {
  char name[32];
 };
 struct ssx3_world_audio_instance {
- uint8_t active,secondary_active,stream_kind,playing,flag,flag2,grouped;
+ uint8_t active,secondary_active,stream_kind,playing,flag,flag2,grouped,retrigger_pending;
  int32_t sound_handle;
  struct ssx3_sound_context_attachment position;
  float gain,attenuation;

@@ -54,6 +54,10 @@ static int contents(struct temporary *out,const struct ssx3_scene_spatial_node *
    struct ssx3_grid_actor *actor=o->actor;
    if(!actor)continue;if(!actor->bound)return EINVAL;
    if(actor->kind==SSX3_GRID_ACTOR_CLASS15&&actor->class15)continue; /* 1D69A0 */
+   if(actor->kind==SSX3_GRID_ACTOR_DISABLED&&actor->disabled)continue;
+   if(actor->kind==SSX3_GRID_ACTOR_HIDDEN_PATHS&&actor->hidden_paths)continue;
+   if(actor->kind==SSX3_GRID_ACTOR_CLASS9&&actor->class9){
+    if(actor->class9->retiring)return EBUSY;if(actor->class9->failure)return actor->class9->failure;continue;}
    if(actor->kind==SSX3_GRID_ACTOR_CLASS5&&actor->class5){struct ssx3_grid_class5_actor *a=actor->class5;
     if(a->retiring)return EBUSY;if(a->failure)return a->failure;
     if(intersects(out->bounds,a->box.minimum,a->box.maximum))out->objects[out->count[0]++]=o;continue;}

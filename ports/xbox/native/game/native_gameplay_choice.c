@@ -380,7 +380,7 @@ static int choice_restart_competition(struct choice_context *s)
  struct ssx3_native_gameplay_state *g=s->game;struct ssx3_native_game_process_context *p=g->process;
  struct ssx3_native_first_state_process *f=p->frontend;if(!f||!f->services||!g->players)return ENODATA;
  struct ssx3_game_services_owner *services=f->services;int e=0,native=0,present=0,matched=0;
- if(s->action_error)return s->action_error;if(!s->action_stage){if(!g->state_service.current_present||(g->state_service.current!=2&&g->state_service.current!=3))return ENOTSUP;s->action_stage=801;}
+ if(s->action_error)return s->action_error;if(!s->action_stage){if(!g->state_service.current_present||(g->state_service.current!=2&&g->state_service.current!=3&&g->state_service.current!=4))return ENOTSUP;s->action_stage=801;}
  if(s->action_stage==801){int done=0;e=choice_replay_stop(s,&done);if(done)s->action_stage=802;if(e)return e;if(!done)return EBUSY;}
  if(s->action_stage==802){p->hud.screen_selection=3;s->action_stage=803;}
  if(s->action_stage==803){e=ssx3_game_services_kind_access(services,0,&present);if(e)return e;if(!present)return ENODATA;s->action_stage=804;}

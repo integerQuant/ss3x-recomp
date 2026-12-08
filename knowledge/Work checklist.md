@@ -51,7 +51,7 @@ Details: [gameplay status](Gameplay%20status.md), [runtime](Runtime%20and%20star
 - [ ] T4 — **Partial:** authored pre-event/countdown entry and natural progression through complete frame scheduling.
 - [ ] T5 — **Partial:** sustained real-input riding, animation, physics, contacts, cameras, Script, Sound and effects.
 - [ ] T6 — **Partial:** moving-rider streaming/transitions and complete module abort, return, shutdown and reentry.
-- [ ] T6a — **Partial:** [UI lifetime](UI%20lifetime.md) and [Replay UI](Replay%20UI.md) allocation, HUD selection and cancellation; reviewed/compiled, runtime variants unqualified.
+- [ ] T6a — **Partial:** [UI lifetime](UI%20lifetime.md) and [Replay UI](Replay%20UI.md) allocation, HUD selection (including full Original State2 Screen9 fallback) and cancellation; source-reviewed, runtime variants unqualified.
 - [ ] T7 — **Active:** normal title → event → sustained riding → return qualification; old character-selection crash is cleared within T7a's scope.
 - [x] T7a — Actual title → Single Event → Zoe setup → Peak/Mode/Event menus through genuine software input.
 - [ ] T7b — **Partial:** My Rules, event loading and brief riding pass; sustained play, correct geometry and return remain open.
@@ -104,7 +104,7 @@ Details: [controller input](Controller%20input.md), [gameplay status](Gameplay%2
 - [ ] T7k — **Active:** attribute the later Player-input `ENOTSUP`: input-pass1 and diagnostic frame0 do not identify its child. Original table dispatch/no-marker repairs compile; real producers and failure/cancel/reuse remain required.
 - [ ] T7k1 — **Active:** independent operation/cleanup outcomes through module, workers, process, input and title retirement. Repairs compile; failure/cancel/reuse open. Recorded World `EAGAIN` completed on retry, not by a proved World fix.
 - [x] T7l — Genuine software input reaches Zoe/Snow Jam timer40/course21% and Pause. This finite checkpoint excludes the later NPC stop, geometry, full event and return.
-- [ ] T7m — **Partial:** Original WorldAudio kind4, kind2, primary-condition selection and generalized special-speech dispatch implemented, reviewed and title-compiled; first-condition actor virtual remains guarded, runtime qualification open. See [gameplay status](Gameplay%20status.md).
+- [ ] T7m — **Partial:** complete Original WorldAudio kind1–4, named-bank rejection, primary-condition selection, first-condition GridActor audio-phase virtual and generalized special-speech dispatch implemented and statically reviewed; runtime qualification open. See [gameplay status](Gameplay%20status.md).
 - [ ] T7n — **Open:** attribute progressive Snow Jam slowdown at the next major ready checkpoint using CPU/GPU frame times and memory/resource trends. Its cause and relationship to T7m remain unproven.
 
 ## 3. Complete event loop and presentation
@@ -123,8 +123,8 @@ Details: [HUD/frontend](HUD%20and%20frontend.md), [riders/world](Riders%20and%20
 - [x] E4d1 — Caller-owned Pause/restart, Player reset/retirement, Script cancel and Countdown/startgate consumers integrated, independently reviewed and title-compiled. Implementation milestone only; runtime acceptance is E4d2.
 - [ ] E4d2 — **Partial:** normal resume passes; successful event/competition restart, quit/return, reentry and failure/reuse remain unqualified. The prior qualified binary refused State4 Restart.
 - [x] E4d2a — Real Zoe/Snow Jam Pause Return advances timer10/course5% to timer13/course7%; audio fidelity, restart and full event/return excluded.
-- [ ] E4d3 — **Open:** recover the nonzero alternate-Pause producer and complete lifecycle before lifting its guard; distinct from saved Playback.
-- [ ] E4d4 — **Partial:** State4 restart reconstruction services are reviewed/title-compiled; active CourseInput restore and runtime restart/return acceptance remain open.
+- [ ] E4d3 — **Open:** static analysis of the USA retail executable shows the alternate-Pause mode flag setter has zero callers or references (zeroed BSS, copied/restored only in snapshot); guard retained defensively.
+- [ ] E4d4 — **Partial:** State4 event and competition restart, active CourseInput nested ownership and Module preflight admission are implemented and source-reviewed; runtime restart/return acceptance remains open.
 
 Implementation milestones below passed source review and production-title compilation.
 Static findings are labeled separately; neither establishes runtime restart or full Replay.

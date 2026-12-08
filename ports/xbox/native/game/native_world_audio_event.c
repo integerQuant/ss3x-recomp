@@ -6,6 +6,7 @@
 #include "native_world_audio_group.h"
 #include "native_audio_voice_pool_actor.h"
 #include "native_grid_object.h"
+#include "native_grid_actor_binding.h"
 #include "native_grid_property.h"
 #include "native_game_process_context.h"
 #include "native_gameplay_owner.h"
@@ -193,7 +194,7 @@ static int world_release_instance(struct ssx3_world_audio_instance *v)
   --v->property_source->audio_borrows;v->property_source=NULL;}
  if(v->property_object){ssx3_grid_object_property_release(v->property_object);v->property_object=NULL;}
  v->monitor=NULL;v->object=v->source=NULL;v->property_refreshed=0;
- v->pending_a=v->pending_b=0;v->named_bank[0]=0;v->named_load_error=0;v->sound_handle=-1;v->attenuation=-1.0f;
+ v->pending_a=v->pending_b=0;v->named_bank[0]=0;v->named_load_error=0;v->sound_handle=-1;v->attenuation=-1.0f;v->flag2=0;v->retrigger_pending=0;
  v->launch_phase=v->context_pushed=0;v->launch_error=0;v->group_retiring=0;v->retirement_phase=0;return 0;
 }
 int ssx3_world_audio_group_event_retire_continue(struct ssx3_native_sound_context *sound,struct ssx3_world_audio_instance *instance,
@@ -299,11 +300,21 @@ static int unlaunched_reset(struct ssx3_world_audio_instance *v)
     v->monitor||v->group_launch_phase||v->group_context_pushed||v->group_launch_error)return EBUSY;
  --v->property_source->audio_borrows;v->property_source=NULL;ssx3_grid_object_property_release(v->property_object);v->property_object=NULL;
  v->active=0;v->property_refreshed=0;v->object=v->source=NULL;v->pending_a=v->pending_b=0;
- v->named_bank[0]=0;v->named_load_error=0;v->sound_handle=-1;v->attenuation=-1.0f;
+ v->named_bank[0]=0;v->named_load_error=0;v->sound_handle=-1;v->attenuation=-1.0f;v->flag2=0;v->retrigger_pending=0;
  v->launch_phase=0;v->context_pushed=0;v->launch_error=0;v->grouped=0;v->group_retiring=0;v->retirement_phase=0;v->retirement_error=0;
  return 0;
 }
 
+static int first_condition_trigger(struct ssx3_world_audio_instance *instance,int *triggered)
+{
+ *triggered=0;
+ if(!instance->property_object||!instance->property_object->actor)return 0;
+ float current=0.0f;
+ int e=ssx3_grid_actor_audio_phase(instance->property_object->actor,&current);if(e)return e;
+ int less=ssx3_native_original_compare_f32(current,instance->attenuation)==SSX3_NUM_LESS;
+ if(instance->flag2&&!less){instance->attenuation=current;instance->flag2=0;*triggered=1;return 0;}
+ instance->attenuation=current;instance->flag2=(uint8_t)less;return 0;
+}
 int ssx3_world_audio_group_instance_update(struct ssx3_native_sound_context *sound,struct ssx3_world_audio_process *process,struct ssx3_world_audio_instance *instance)
 {
  int error=actor(sound);if(error)return error;
@@ -313,8 +324,7 @@ int ssx3_world_audio_group_instance_update(struct ssx3_native_sound_context *sou
  if(!owner||!owner->complete||!owner->definitions_available)return ENODATA;
  int32_t index=instance->property_id;if(index<0)return EINVAL;
  const struct ssx3_world_audio_definition *d=(size_t)index<owner->definition_count?&owner->definitions[index]:NULL;
- if(d&&((d->kind!=1&&d->kind!=2&&d->kind!=3&&d->kind!=4)||((d->kind==1||d->kind==2)&&d->effect_type==3)))return ENOTSUP;
- if(d&&d->first_condition==1)return ENOTSUP;
+ if(d&&(d->kind!=1&&d->kind!=2&&d->kind!=3&&d->kind!=4))return ENOTSUP;
  if(instance->launch_aborting||instance->group_retiring)return EBUSY;
  if(instance->launch_error)return instance->launch_error;
  if(instance->group_launch_error)return instance->group_launch_error;
@@ -371,16 +381,41 @@ int ssx3_world_audio_group_instance_update(struct ssx3_native_sound_context *sou
     if(other->active&&other->named_bank[0]&&other->property_id!=instance->property_id)reject=1;
    }
    if(reject)return unlaunched_reset(instance);
-   if(!instance->named_bank[0])memcpy(instance->named_bank,d->name,sizeof instance->named_bank);
+   if(!instance->named_bank[0]){
+    if(d->kind!=3)return unlaunched_reset(instance);
+    memcpy(instance->named_bank,d->name,sizeof instance->named_bank);
+   }
    if(instance->named_load_error)return instance->named_load_error;
    e=ssx3_native_sound_context_world_bank(sound,instance->named_bank,&bank_result);if(e)return instance->named_load_error=e;
   }
   if(d->primary_condition==1&&!ssx3_world_audio_object_selected(owner,instance->property_object))return unlaunched_reset(instance);
   if(effect_type==3&&bank_result!=1)return 0;
+  if(d->first_condition==1){
+   int triggered=0;int e=first_condition_trigger(instance,&triggered);if(e)return e;
+   if(!triggered){instance->sound_handle=-9999;return 0;}
+  }
   if(instance->grouped)return ssx3_world_audio_group_event_start(sound,instance,effect_id);
   return ssx3_world_audio_event_start(sound,instance,effect_type,effect_id);
  }
  if(!d)return ENOTSUP;
+ if(instance->launch_phase&&instance->launch_phase<3)return ssx3_world_audio_event_start(sound,instance,instance->pending_a,instance->pending_b);
+ if(d->first_condition==1){
+  int triggered=instance->retrigger_pending!=0;
+  if(!triggered){int e=first_condition_trigger(instance,&triggered);if(e)return e;}
+  if(triggered){
+   instance->retrigger_pending=1;
+   if(instance->sound_handle!=-9999){
+    struct ssx3_sound_monitor_outcome child={0};
+    int e=ssx3_sound_inherited_stop_monitor(&sound->inherited,1,instance->sound_handle,0.1f,&child);
+    if(child.consumed_error)return child.consumed_error;
+    if(!child.backend_completed)return e?e:EBUSY;
+    if(e)return e;
+    instance->sound_handle=-9999;instance->monitor=NULL;
+   }
+   instance->retrigger_pending=0;instance->launch_phase=0;
+   return ssx3_world_audio_event_start(sound,instance,instance->pending_a,instance->pending_b);
+  }
+ }
  if(!instance->grouped){
   if(instance->sound_handle==-9999)return 0;
   struct ssx3_sound_bank_monitor *monitor=NULL;
@@ -389,7 +424,6 @@ int ssx3_world_audio_group_instance_update(struct ssx3_native_sound_context *sou
    int32_t volume;memcpy(&volume,&bits,4);monitor->volume=volume;}
   return 0;
  }
- if(d->first_condition==1)return ENOTSUP;
  if(instance->sound_handle==-9999)return 0;
  if(!sound->events.event_groups)return ENODATA;
  uint32_t bits=ssx3_native_pc24_integer_low_word(ssx3_native_pc24_mul_pair_extended(instance->property_strength,127.0f));
