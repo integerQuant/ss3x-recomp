@@ -106,7 +106,7 @@ Details: [controller input](Controller%20input.md), [gameplay status](Gameplay%2
 - [x] T7l — Genuine software input reaches Zoe/Snow Jam timer40/course21% and Pause. This finite checkpoint excludes the later NPC stop, geometry, full event and return.
 - [x] T7m — Complete Original WorldAudio kind1–4, named-bank rejection, primary-condition selection, first-condition GridActor audio-phase virtual and generalized special-speech dispatch implemented, reviewed, compiled (0 warnings) and runtime-verified past 50 race seconds on Snow Jam with zero WorldAudio errors and clean audio for the frame rate. See [gameplay status](Gameplay%20status.md).
 - [ ] T7n — **Active:** attribute progressive Snow Jam slowdown using CPU/GPU frame times and memory/resource trends. Phase 3 confirmed very low framerate degrading to ~1 fps near `tick=3955`, decoupled from the cleared T7m WorldAudio stop.
-- [ ] T7o — **Active:** implement WScript native function `id=77` (new verified runtime stop: `ENOTSUP` during `PlayerManager` at `tick=3955` / `renderer_frame=2498`, well past 50 race seconds on Snow Jam).
+- [ ] T7o — **Active:** complete full Original WScript native function and VM dispatch coverage (starting with verified runtime stop `id=77` returning `ENOTSUP` during `PlayerManager` at `tick=3955` / `renderer_frame=2498`, plus all remaining unimplemented retail WScript native IDs and guards in `native_wscript_native_actor.c` / `native_wscript_*.c`).
 
 ## 3. Complete event loop and presentation
 

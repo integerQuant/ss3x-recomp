@@ -88,8 +88,9 @@ closed). Replay and row47 remain open.
 
 ## Next complete responsibilities
 
-T7o: implement WScript native function `id=77` in `native_wscript_native_actor.c`
-to clear the new `tick=3955` Snow Jam stop.
+T7o: complete full Original WScript native function and VM dispatch coverage
+(starting with `id=77` from the `tick=3955` Snow Jam stop and auditing/closing
+all remaining unimplemented retail WScript native IDs).
 T7n: profile and attribute progressive Snow Jam slowdown (degrading to ~1 fps)
 using CPU/GPU frame times and memory/resource trends.
 T7g: diagnose and fix near-plane clipping/culling (player/ground disappearing near
