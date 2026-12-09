@@ -155,7 +155,7 @@ struct ssx3_vk_runtime_draw_target {
 /* Bounded owner-held prepared draws; callers retain exact target/texture
  * image owners and serialize all their mutations until close. Successful
  * append means prepared, not GPU submitted or completed. */
-#define SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT 128u
+#define SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT 2048u
 struct ssx3_vk_runtime_draw_batch;
 enum ssx3_vk_status ssx3_vk_runtime_draw_batch_open(struct ssx3_vk_context *,
  struct ssx3_vk_runtime_pipeline_cache **,struct ssx3_vk_runtime_draw_batch **,const struct ssx3_vk_runtime_draw_target *);

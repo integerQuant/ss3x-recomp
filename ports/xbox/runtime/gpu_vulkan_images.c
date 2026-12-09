@@ -51,7 +51,7 @@ static enum ssx3_vk_status idle(struct ssx3_vk_context*c,const char*op){
 /* Semantic emptiness does not depend on struct padding representations. */
 static int empty_image(const struct ssx3_vk_image*i){
  return i&&!i->original_self&&!i->owner&&!i->owner_cookie&&!i->image&&!i->view&&!i->memory&&!i->allocation_size&&!i->reserved_size&&
- !i->width&&!i->height&&!i->levels&&!i->format&&!i->usage&&!i->aspect&&!i->layout&&!i->layout_known&&!i->depth_encoding&&!i->registered&&!i->content_version&&!i->frame_users;
+ !i->width&&!i->height&&!i->levels&&!i->format&&!i->usage&&!i->aspect&&!i->layout&&!i->layout_known&&!i->depth_encoding&&!i->registered&&!i->image_id&&!i->content_version&&!i->frame_users;
 }
 static int empty_buffer(const struct ssx3_vk_buffer*b){
  return !b->original_self&&!b->owner&&!b->owner_cookie&&!b->buffer&&!b->memory&&!b->mapped&&!b->size&&!b->allocation_size&&!b->properties&&!b->registered;
@@ -93,7 +93,7 @@ enum ssx3_vk_status ssx3_vk_image_open(struct ssx3_vk_context*c,struct ssx3_vk_i
  VkImageFormatProperties limits;VkResult r=vkGetPhysicalDeviceImageFormatProperties(c->physical,f,VK_IMAGE_TYPE_2D,VK_IMAGE_TILING_OPTIMAL,usage,0,&limits);
  if(r!=VK_SUCCESS)return native(c,r,"vkGetPhysicalDeviceImageFormatProperties");
  if(w>limits.maxExtent.width||h>limits.maxExtent.height||levels>limits.maxMipLevels||!(limits.sampleCounts&VK_SAMPLE_COUNT_1_BIT))return refusef(c,SSX3_VK_LIMIT,"image_open","actual geometry=%ux%u/%u max=%ux%u/%u samples=%#x required sample1",w,h,levels,limits.maxExtent.width,limits.maxExtent.height,limits.maxMipLevels,limits.sampleCounts);
- s=ssx3_vk_child_open(c);if(s)return s;i->original_self=i;i->owner=c;i->owner_cookie=c->owner_cookie;i->registered=1;
+ s=ssx3_vk_child_open(c);if(s)return s;i->original_self=i;i->owner=c;i->owner_cookie=c->owner_cookie;i->registered=1;i->image_id=++c->next_image_id;
  i->width=w;i->height=h;i->levels=levels;i->format=f;i->usage=usage;i->aspect=aspect;i->depth_encoding=encoding;i->layout=VK_IMAGE_LAYOUT_UNDEFINED;i->layout_known=1;
  VkImageCreateInfo ci={.sType=VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,.imageType=VK_IMAGE_TYPE_2D,.format=f,.extent={w,h,1},.mipLevels=levels,.arrayLayers=1,.samples=VK_SAMPLE_COUNT_1_BIT,.tiling=VK_IMAGE_TILING_OPTIMAL,.usage=usage,.sharingMode=VK_SHARING_MODE_EXCLUSIVE,.initialLayout=VK_IMAGE_LAYOUT_UNDEFINED};
  VkImage created_image=VK_NULL_HANDLE;r=vkCreateImage(c->device,&ci,NULL,&created_image);if(r!=VK_SUCCESS)return native(c,r,"vkCreateImage");i->image=created_image;
