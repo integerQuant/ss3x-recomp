@@ -144,6 +144,9 @@ add_library(ssx3_vulkan_backend STATIC
 add_dependencies(ssx3_vulkan_backend ssx3_vulkan_shaders)
 target_compile_features(ssx3_vulkan_backend PUBLIC c_std_11)
 target_compile_options(ssx3_vulkan_backend PRIVATE -fno-strict-aliasing -ffp-contract=off)
+if(SSX3_DEBUG_PROBE_OPTIMIZE)
+ target_compile_options(ssx3_vulkan_backend PRIVATE "$<$<CONFIG:Debug>:-O2>")
+endif()
 target_include_directories(ssx3_vulkan_backend PUBLIC
  "${CMAKE_CURRENT_LIST_DIR}/../runtime" "${SSX3_VULKAN_GENERATED_DIR}")
 target_include_directories(ssx3_vulkan_backend SYSTEM PRIVATE
