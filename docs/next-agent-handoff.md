@@ -9,20 +9,29 @@ Read [workflow](active-workflow.md), [checklist](../knowledge/Work%20checklist.m
 
 ## Proven boundary
 
-Normal Zoe/Snow Jam now compiles cleanly with zero warnings (audits off) and runs
-**well past 50 race seconds** (`tick=3955`, `renderer_frame=2498`), clearing the
-WorldAudio property 77 / `kind4` stop (`T7m`) with zero WorldAudio or Player-input
-errors. Owner confirmed jumping, recovery, scoring, D-pad, and audio (clean for
-the low framerate) all work.
-The run now stops in `PlayerManager` on unimplemented WScript native function
-`id=77` (`ENOTSUP`, tracked as `T7o`).
-Owner also confirmed progressive slowdown degrading to ~1 fps near the stop
-(`T7n`, decoupled from `T7m`), clarified `T7g` as near-plane clipping/culling
-(player model and ground vanish close to camera, exposing behind geometry or void)
-plus incomplete world textures/foliage (plain-colored surfaces, tree trunks
-without leaves), and noted right-analog camera did not appear to respond. Full
-event completion, Pause restart/return (`E4d2`), and Career entry (`T7f`) remain
-open.
+Normal Zoe/Snow Jam compiles cleanly with zero warnings (audits off) and runs
+well past 50 race seconds through Phase 3 Runs 07–10 (`T7m` WorldAudio closed,
+`id=77` cleared, Pause → Restart verified in Run 07, and Conquer the Mountain
+intro movie playback verified in Run 07).
+
+Runs 09 (`1m54s`, `renderer_frame=3363`) and 10 (`2m57s`, `renderer_frame=5784`)
+on the latest build (`T7g` + `T7n` + 111/111 `T7o`) verified:
+- **World textures & foliage (`T7g`):** terrain/world textures and trees now look
+  good (96-field `world->globals.environment` UV fix verified).
+- **Player occlusion (`T7g`):** player model no longer disappears close to camera
+  (inverted occlusion-plane comparison fix verified).
+- **Framerate (`T7n`):** initial in-game framerate rose from `<1 fps` to
+  **20–30 fps** at start, but still degrades progressively over time (**10–15 fps**
+  later in Run 09; **5–7 fps** in Run 10).
+- **New runtime stop (`T7o`):** both Runs 09 and 10 stopped deterministically on
+  `WSCRIPT_NATIVE_STOP id=73 error=95` (`ENOTSUP`) in `effects_1` (`bucket=1`,
+  `state=4`, clean retirement `cleanup_error=0`), caused by the
+  `vm_native_owner`/`vm_native_generation` caller guard inside `id=73`.
+- **Remaining visual/input/mode items:** frontend menus show a visual regression
+  introduced in the latest batch (broken visually though navigable), ground
+  patches beneath the rider intermittently disappear at center/right of screen,
+  camera follow feels off (plus retail right-analog check), and Career intro-skip
+  (`T7f`) plus Pause Competition Restart / Quit-Return (`E4d2`) remain unverified.
 
 ## Integrated source
 
@@ -114,12 +123,22 @@ Replay and row47 remain open.
 
 ## Next complete responsibilities
 
-T7g / T7n / T7f / T7o: run the next owner-approved Snow Jam and Conquer the
-Mountain verification pass to confirm world textures/foliage, occlusion/clipping,
-framerate/loading speed, Career post-skip entry, and 111/111 WScript native
-coverage at runtime.
-T7o: investigate Metro City `id=88` Crowd2D `ERANGE` once Snow Jam is verified.
-E4d2: qualify Pause Competition Restart and Quit/Return reentry on Snow Jam.
+1. **Frontend UI regression (`T7g`):** bisect and fix the frontend visual breakage
+   introduced in the latest batch (`native_renderer_initial_raster.c` default
+   depth/blend state vs `gpu_vulkan_runtime_draw.c` single-renderpass batching).
+2. **Unblock `WSCRIPT_NATIVE_STOP id=73 error=95` (`T7o`):** wire real owner
+   lifecycle/retirement for `bucket=1` actor VM callers invoking `id=73`
+   (`ssx3_sound_object_stop_matching`) in `native_wscript_native_actor.c`.
+3. **Ground disappearing & camera follow (`T7g`):** diagnose intermittent
+   disappearing ground beneath the rider (center/right of screen — terrain patch
+   culling, frustum planes, or depth/batch state) and audit camera follow +
+   right-analog behavior against retail.
+4. **Progressive FPS drop (`T7n`):** profile why gameplay degrades from 20–30 fps
+   down to 5–15 fps as the run progresses (frame-time / draw-call / batch-flush /
+   particle or dynamic-object growth / pipeline cache growth).
+5. **Runtime verification (`T7f` / `E4d2` / `T7o`):** verify Conquer the Mountain
+   intro-skip fix, Pause Competition Restart & Quit/Return reentry on Snow Jam,
+   and Metro City `id=88` Crowd2D `ERANGE`.
 
 ## Working policy
 

@@ -1,13 +1,15 @@
 # Gameplay status
 
 The character-selection frontier is cleared. Normal Single Event → Zoe → Snow Jam
-loads the native GameModule and races with six riders. The latest Phase 3 manual
-normal run passed 50 race seconds (`tick=3955`, `renderer_frame=2498`), clearing
-the WorldAudio property 77 / `kind4` stop (`T7m`) with working jumping, recovery,
-scoring, D-pad, and clean audio for the low frame rate, before stopping on
-unimplemented WScript native function `id=77` (`ENOTSUP`) in `PlayerManager`.
-Near-plane clipping/culling, incomplete world textures/foliage, ~1 fps progressive
-slowdown, full event completion, Pause restart and return/reentry remain open.
+loads the native GameModule and races with six riders. Through Phase 3 Runs 07–10,
+WorldAudio (`T7m`), WScript `id=77`, Snow Jam Pause → Restart (`E4d2`), world
+textures/foliage (`T7g`), and player occlusion (`T7g`) have been verified, and
+initial in-game framerate improved from `<1 fps` to `20–30 fps`. Both Runs 09 and
+10 stopped deterministically on `WSCRIPT_NATIVE_STOP id=73 error=95` (`ENOTSUP`)
+in `effects_1` (`bucket=1`, `state=4`). Frontend UI visual regression,
+intermittent disappearing ground patches, progressive FPS drop (`20–30` → `5–15 fps`),
+camera follow feel, Career post-skip gameplay (`T7f`), and Pause Competition
+Restart / Quit-Return (`E4d2`) remain open.
 
 ## Evidence and limits
 
@@ -22,7 +24,7 @@ slowdown, full event completion, Pause restart and return/reentry remain open.
 | Latest manual normal run (pre-Phase 3) | Owner reports Snow Jam racing with increasing choppiness before stopping. | WorldAudio property77 has definition kind4; the unsupported-kind guard returns `ENOTSUP` and aborts scene drawing in State4. Slowdown cause remains unmeasured. |
 | Phase 3 manual normal run (compiled PR #2 build) | Ran well past 50 race seconds (`tick=3955`, `renderer_frame=2498`) with zero WorldAudio or Player-input errors; jumping, recovery, scoring, D-pad and audio work cleanly. | Stopped in `PlayerManager` on unimplemented WScript native function `id=77` (`ENOTSUP`). Owner observed ~1 fps progressive slowdown near the stop, near-plane clipping/culling (player and ground vanish close to camera), plain-colored world surfaces, tree trunks without leaves, and unresponsive right-analog camera. |
 | Phase 3 Run 07 manual normal run | Cleared `T7m` (WorldAudio) and WScript `id=77` (`T7o`), verified Snow Jam Pause → Restart (`E4d2`), and verified Conquer the Mountain clears roster `EBUSY` and movie-overlay `EPERM` to play `ABC1.mad` video (`4m09s`, `renderer_frame=5627`). | Framerate still degraded to `<1 fps` with slow loading (`T7n`), world occlusion/clipping and plain textures/leafless trees persisted (`T7g`), and skipping the Career intro movie hit `EFFECT_UPDATE_FAILURE` (`ENODATA`, `T7f`). |
-| Post-Run 07 fixes (implemented & compiled, unverified) | `T7g`: initialized all 96 retail world environment constants (fixing `NaN` terrain/patch UVs), fixed inverted occlusion-plane culling, flushed queued batches before clears/RT changes, and initialized default depth/blend raster state. `T7n`: coalesced 128-draw mixed-texture Vulkan batches into one render pass with shared framebuffers and cached format queries. `T7o`: reached **111/111** retail WScript native IDs. `T7f`: fixed Career intro-skip fade init and confirmed `ABC1.mad` is video-only on disc. | Awaiting next owner-approved runtime test pass to verify visual, framerate, Career post-skip, and Pause Competition Restart / Quit-Return behavior. |
+| Phase 3 Runs 09–10 manual normal runs | Verified `T7g` world textures/foliage ("textures seemed all good") and player occlusion (player no longer disappears), and `T7n` initial framerate jump from `<1 fps` to `20–30 fps` (`1m54s` / `renderer_frame=3363` in Run 09; `2m57s` / `renderer_frame=5784` in Run 10; clean retirement `cleanup_error=0`). | Both runs hit `WSCRIPT_NATIVE_STOP id=73 error=95` (`ENOTSUP`) in `effects_1` (`bucket=1`, `state=4`). Owner reported a frontend UI visual regression (broken visually though navigable), ground beneath rider intermittently invisible (center/right of screen), camera follow feeling off, and progressive FPS drop (`20–30` → `10–15 fps` in Run 09; `5–7 fps` in Run 10). Career post-skip (`T7f`) remains unverified. |
 
 The observed wake and MAIN input stops did not recur in this controlled run.
 Real uinput steering/jump requests were delivered; captures show changing rider
@@ -74,15 +76,17 @@ clipping/texture fixes remain open.
 
 ## Next complete responsibilities
 
-1. Runtime-verify the newly compiled `T7g` (world textures, foliage, occlusion
-   and depth ordering), `T7n` (single-renderpass 128-draw Vulkan batching
-   framerate and loading speed), `T7f` (Career intro-skip progression), and
-   `T7o` (111/111 WScript native coverage) fixes on Snow Jam and Conquer the
-   Mountain once the owner requests a run.
-2. Verify right-analog camera behavior against retail and investigate Metro City
-   `id=88` Crowd2D `ERANGE` (`T7o`) after Snow Jam verification.
-3. Qualify Pause Competition Restart and Quit/Return reentry (`E4d2`) plus
-   remaining controller/presentation failure, cancellation and reuse paths.
+1. Fix the frontend UI visual regression introduced in the `T7g`/`T7n` batch
+   (check `native_renderer_initial_raster.c` defaults and `gpu_vulkan_runtime_draw.c`
+   single-renderpass batching on 2D UI draws).
+2. Unblock `WSCRIPT_NATIVE_STOP id=73 error=95` (`T7o`) for `bucket=1` actor VM
+   callers in [WScript native actor](../ports/xbox/native/game/native_wscript_native_actor.c).
+3. Diagnose intermittent invisible ground beneath the rider (center/right of
+   screen) and audit camera follow + right-analog camera behavior against retail (`T7g`).
+4. Profile and eliminate the progressive framerate drop (`20–30` → `5–15 fps`) and
+   slow loading (`T7n`).
+5. Qualify Conquer the Mountain intro-skip (`T7f`), Pause Competition Restart and
+   Quit/Return reentry (`E4d2`), and Metro City `id=88` Crowd2D `ERANGE` (`T7o`).
 
 Runtime/image checks follow the [workflow](../docs/active-workflow.md). Exact
 binaries, source snapshots, input receipts and captures remain in ignored local
