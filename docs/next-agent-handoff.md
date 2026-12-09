@@ -66,10 +66,47 @@ on the latest build (`T7g` + `T7n` + 111/111 `T7o`) verified:
   - **x87 FP comparison audit:** audited remaining `ssx3_native_pc24_compare_registers`
     and rendering/view/world `ssx3_native_original_compare_f32` sites against
     USA retail; no additional inverted comparisons were found.
-- **Remaining open items:** runtime-verify the compiled post-Run-11b batch
-  (`Sound_frame` crowd air-tier playback and terrain `edge_index` LOD fix), plus
-  Career intro-skip (`T7f`), Pause Competition Restart / Quit-Return (`E4d2`),
-  and Metro City `id=88` Crowd2D `ERANGE` (`T7o`).
+- **Course UI highlight + Metro City `id=88` + Career Freeride batch (`T7g` + `T7o` + `T7f`) —
+  IMPLEMENTED, SOURCE-REVIEWED & COMPILED (AWAITING RUNTIME VERIFICATION):**
+  - `T7g`/`T7d` (Course/peak selection highlighting all red): retail `UIMesh`
+    overrides virtual `set_color` to scale `color[0..3]` by `255.0f` via x87
+    PC24 truncation and broadcast into every `mesh->colors[i]`, whereas our
+    port wrote `object->color` directly and never updated mesh vertex colors,
+    leaving all 17 authored red course-strip meshes solid red. Added
+    `set_color` to `struct ssx3_ui_node_ops` and `ssx3_ui_node_set_color`
+    (`native_ui_object.h/.c`), implemented `ssx3_ui_mesh_set_color`
+    (`native_ui_mesh.h/.c`), and routed `native_frontend_map_ui.c`
+    (`ssx3_frontend_map_paths`, `ssx3_frontend_map_goal_style`,
+    `ssx3_frontend_map_notice`) plus `native_fe_equipment.c`,
+    `native_fe_audio_menus.c`, `native_fe_gallery.c`, and
+    `native_fe_rider_uber.c` through `ssx3_ui_node_set_color`.
+  - `T7o` (Metro City `WSCRIPT_NATIVE_STOP id=88 error=34` Crowd2D `ERANGE`):
+    `ssx3_grid_object_read_quad` (`native_grid_object_quad.c`) indexed
+    `secondary_tile` with `model->descriptor.first_vertex` instead of
+    `object->draw.variant`. Full-mountain audit across all 49 sections (41,106
+    objects) confirmed 97 objects across 7 sections (`ABA1`, `ABC1`, `ASS1`,
+    `BRA2`/Metro-City [27 objects], `C`, `DBC2`, `EHP3`) exceed
+    `secondary_tile->normal_color_count` with `first_vertex` while zero objects
+    exceed bounds with `object->draw.variant`. Updated
+    `ssx3_grid_object_read_quad` to select `secondary_tile` with
+    `object->draw.variant` when `variant >= 0` (matching `native_patch.c` and
+    `native_patch_geometry.c`) and `primary_tile` with `first_vertex`
+    otherwise.
+  - `T7f` (Conquer the Mountain intro-skip & Freeride State 10 → State 1): a
+    frontend capture run that entered Conquer the Mountain verified that
+    skipping `ABC1.mad` now clears the prior `EFFECT_UPDATE_FAILURE error=61`
+    (`ENODATA`), advancing to `STATE2_SCHEDULER_FAILURE error=95` (`ENOTSUP`)
+    with `current=10 pending=1 pending_arg=1 category=4`. Updated
+    `ssx3_gameplay_state_enter_one` (`native_gameplay_state_transition.c`) to
+    admit `pending_argument == 1` from State 10 (set by
+    `ssx3_gameplay_course_state10_enter` for single-player session-0 courses
+    14/15/16) and forward `pending_argument` into `state_one_entry_argument`,
+    matching retail State 1 entry.
+- **Remaining open items:** runtime-verify the compiled batches (`Sound_frame`
+  crowd air-tier playback, terrain `edge_index` LOD fix, course/peak UI
+  highlighting, Metro City `id=88` Crowd2D, and Conquer the Mountain Freeride
+  entry past `ABC1.mad` skip), plus Pause Competition Restart / Quit-Return
+  (`E4d2`).
 
 ## Integrated source
 
@@ -161,14 +198,18 @@ Replay and row47 remain open.
 
 ## Next complete responsibilities
 
-1. **Runtime-verify the compiled post-Run-11b batch (`T7h10`, `T7g`):** on the
-   next owner-approved run of `ssx3_native_title`, confirm that `Sound_frame`
-   clears the `error=95` airborne crowd stop and that mid-range snow slopes,
-   ground, and rock-wall terrain patches no longer exhibit PS1-like geometry
-   shifting across the 60 m LOD boundary.
-2. **Runtime verification (`T7f` / `E4d2` / `T7o`):** verify Conquer the Mountain
-   intro-skip fix, Pause Competition Restart & Quit/Return reentry on Snow Jam,
-   and Metro City `id=88` Crowd2D `ERANGE`.
+1. **Runtime-verify the compiled batches (`T7h10`, `T7g`, `T7o`, `T7f`):** on
+   the next owner-approved run of `ssx3_native_title`, confirm that:
+   - Peak/Mode/Course selection highlights only the selected course strip(s) in
+     red while unselected strips render orange/gold (`T7g`/`T7d`).
+   - `Sound_frame` clears the `error=95` airborne crowd stop (`T7h10`) and
+     mid-range terrain patches no longer shift across the 60 m LOD boundary
+     (`T7g`).
+   - Metro City clears `WSCRIPT_NATIVE_STOP id=88 error=34` (`T7o`).
+   - Conquer the Mountain advances cleanly past `ABC1.mad` skip into Freeride
+     gameplay (`T7f`).
+2. **Runtime verification (`E4d2`):** verify Pause Competition Restart and
+   Quit/Return reentry on Snow Jam.
 
 ## Working policy
 

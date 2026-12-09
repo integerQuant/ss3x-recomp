@@ -8,14 +8,21 @@ occlusion, chase-camera follow (`T7g`), and sustained **>20–60 fps** gameplay 
 no progressive framerate degradation (`T7n`) have all been verified. Run 11b
 stopped on a `Sound_frame` `ENOTSUP` (`error=95`) in `ssx3_world_audio_group_update`
 when airborne near active crowd triggers, and exposed PS1-like mid-range terrain
-geometry shifting. Source fixes for both — crowd air-tier MIDI evaluation/playback
+geometry shifting. Source fixes for Run 11b and the next batch — crowd air-tier MIDI evaluation/playback
 in `native_world_audio_group.c` (plus `SOUND_FRAME_FAILURE` diagnostics in
 `native_sound_process.c`), right-edge terrain stitching (`15/31/39/55`) in
 `native_renderer_grid_cache.c` + `ssx3_renderer_grid_set_fade()` in
-`native_gameplay_lens_collect.c`, and a codebase-wide x87 FP comparison audit — are
-now **implemented, source-reviewed, and compiled (awaiting runtime verification)**;
-Career post-skip gameplay (`T7f`), Pause Competition Restart / Quit-Return
-(`E4d2`), and Metro City `id=88` Crowd2D `ERANGE` remain open.
+`native_gameplay_lens_collect.c`, codebase-wide x87 FP comparison audit, retail
+`UIMesh::set_color` (`ssx3_ui_node_set_color` / `ssx3_ui_mesh_set_color` in
+`native_ui_object.h/.c`, `native_ui_mesh.h/.c`, `native_frontend_map_ui.c`, and
+other frontend callers) for course/peak track highlighting, `object->draw.variant`
+secondary-tile color indexing in `ssx3_grid_object_read_quad`
+(`native_grid_object_quad.c`) for Metro City `id=88` Crowd2D `ERANGE` (and 6 other
+sections), and State 10 → State 1 `pending_argument == 1` admission in
+`ssx3_gameplay_state_enter_one` (`native_gameplay_state_transition.c`) for Conquer
+the Mountain Freeride — are now **implemented, source-reviewed, and compiled
+(awaiting runtime verification)**; Pause Competition Restart / Quit-Return (`E4d2`)
+and full runtime verification across Snow Jam, Metro City, and Career remain open.
 
 ## Evidence and limits
 
@@ -34,6 +41,7 @@ Career post-skip gameplay (`T7f`), Pause Competition Restart / Quit-Return
 | Frontend UI regression fix (virtual-gamepad verification) | Reverted `native_renderer_initial_raster.c` blend/depth overrides that ran after `ssx3_renderer_initialize_camera` and clobbered `SRC_ALPHA / ONE_MINUS_SRC_ALPHA` to `ONE / ZERO`; verified clean alpha-blended Title Screen, `"Checking hard disk"`, Main Menu, and Select Character (3D Zoe). | Gameplay verification of remaining `T7o` (`id=73`), `T7g` (ground patches/camera), `T7n` (progressive FPS drop), `T7f`, and `E4d2` items remains open. |
 | Phase 3 Run 11b manual normal run (`T7o` + `T7g` + `T7n` verified) | Compiled and verified all four post-Run-10 fixes (`2m04s`, `renderer_frame=5172`, clean retirement `cleanup_error=0`): `id=73` cleared, ground/world occlusion and chase camera follow looked good, more world geometry rendered, and gameplay sustained **>20 fps** (up to **60 fps** in lighter areas) with no progressive FPS drop. | Stopped on `SCENE_DRAW_FAILURE error=95` (`ENOTSUP`, `owner=Sound_frame`) from `ssx3_world_audio_group_update` (`g->state != 0` crowd air-tier stub). Owner observed PS1-like mid-range geometry shifting / low quality until close. |
 | Post-Run-11b batch (`T7h10` + `T7g`, compiled / unverified) | Implemented full retail crowd air-tier evaluation and MIDI cue playback in `native_world_audio_group.h/.c` + `SOUND_FRAME_FAILURE` logging in `native_sound_process.c`; fixed terrain `edge_index()` right-edge mapping (`17/33/41/57` → `15/31/39/55`) in `native_renderer_grid_cache.c` and wired `ssx3_renderer_grid_set_fade()` in `native_gameplay_lens_collect.c`; completed codebase-wide x87 FP comparison audit (no additional inverted comparisons found). | Compiled cleanly; awaiting runtime verification in next owner-approved run. |
+| Course UI highlight + Metro City `id=88` + Career Freeride batch (`T7g` + `T7o` + `T7f`, compiled / unverified) | Capture run incidentally verified Conquer the Mountain `ABC1.mad` intro-skip cleared `EFFECT_UPDATE_FAILURE error=61` (`ENODATA`), advancing to State 10 → State 1 `STATE2_SCHEDULER_FAILURE error=95` (`pending=1, pending_arg=1`). Implemented retail `UIMesh::set_color` (`ssx3_ui_node_set_color` / `ssx3_ui_mesh_set_color` in `native_ui_object.h/.c` and `native_ui_mesh.h/.c`) and routed `native_frontend_map_ui.c` + frontend color writers through it so unselected course strips turn orange/gold instead of staying all red; fixed `ssx3_grid_object_read_quad` (`native_grid_object_quad.c`) to index `secondary_tile` colors with `object->draw.variant` instead of `model->descriptor.first_vertex` (clearing `ERANGE` on 27 Metro City objects and 70 objects across 6 other sections); allowed State 10 → State 1 `pending_argument == 1` in `ssx3_gameplay_state_enter_one` (`native_gameplay_state_transition.c`). | Compiled cleanly; awaiting runtime verification in next owner-approved run. |
 
 The observed wake and MAIN input stops did not recur in this controlled run.
 Real uinput steering/jump requests were delivered; captures show changing rider
@@ -85,12 +93,12 @@ clipping/texture fixes remain open.
 
 ## Next complete responsibilities
 
-1. Runtime-verify the newly compiled post-Run-11b batch on Snow Jam: `Sound_frame`
-   crowd air-tier MIDI playback (`T7h10`, clearing `error=95`) and terrain
-   right-edge LOD stitching / sort priority (`T7g`, clearing PS1-like mid-range
-   geometry shifting).
-2. Qualify Conquer the Mountain intro-skip (`T7f`), Pause Competition Restart and
-   Quit/Return reentry (`E4d2`), and Metro City `id=88` Crowd2D `ERANGE` (`T7o`).
+1. Runtime-verify the compiled batches on Snow Jam, Metro City, and Conquer the
+   Mountain: `Sound_frame` crowd air-tier MIDI playback (`T7h10`), terrain
+   right-edge LOD stitching / sort priority (`T7g`), course/peak map strip
+   highlighting (`T7g`/`T7d`), Metro City `id=88` Crowd2D (`T7o`), and Conquer
+   the Mountain Freeride entry past `ABC1.mad` skip (`T7f`).
+2. Qualify Pause Competition Restart and Quit/Return reentry (`E4d2`).
 
 Runtime/image checks follow the [workflow](../docs/active-workflow.md). Exact
 binaries, source snapshots, input receipts and captures remain in ignored local
