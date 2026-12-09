@@ -214,7 +214,7 @@ int ssx3_native_gameplay_lens_draw_world_view(struct ssx3_native_gameplay_state 
  ssx3_native_gameplay_world_draw_end(&draw);return e;
 }
 
-static uint32_t terrain_mask(const struct ssx3_renderer_grid_patch *patch,const float origin[4],float slope,float offset)
+static uint32_t terrain_mask(const struct ssx3_renderer_grid_patch *patch,const float origin[4],float slope,float offset,float *fade_out)
 {
  __m128 p[4],o=_mm_loadu_ps(origin);
  for(unsigned i=0;i<4;i++){
@@ -228,6 +228,7 @@ static uint32_t terrain_mask(const struct ssx3_renderer_grid_patch *patch,const 
  a=_mm_add_ps(a,q);a=_mm_add_ps(a,e);b=_mm_shuffle_ps(a,a,0x8d);a=_mm_add_ps(a,b);
  a=_mm_mul_ps(a,_mm_set1_ps(slope));a=_mm_add_ps(a,_mm_set1_ps(offset));
  a=_mm_min_ps(a,_mm_set1_ps(2.0f));a=_mm_max_ps(a,_mm_set1_ps(1.0f));
+ *fade_out=_mm_cvtss_f32(b);
  float v[4];_mm_storeu_ps(v,a);static const unsigned order[4]={0,3,2,1};uint32_t mask=0;
  for(unsigned i=0;i<4;i++)mask|=(uint32_t)(uint8_t)((uint32_t)ssx3_float_to_game_int(v[order[i]])<<2)<<(8*i);
  return mask;
@@ -281,7 +282,9 @@ int ssx3_native_gameplay_world_draw_terrain(struct ssx3_native_gameplay_state *g
  double product=ssx3_native_pc24_mul_pair_extended(slope,near_square);
  float offset=ssx3_native_pc24_store_extended(ssx3_native_pc24_subtract_reverse_memory(product,2.0f));
  for(unsigned bucket=0;bucket<2;bucket++)for(size_t i=0;i<draw->patch_count[bucket];i++){
-  struct ssx3_renderer_grid_patch *patch=draw->patches[bucket][i];uint32_t mask=terrain_mask(patch,origin,slope,offset);
+  struct ssx3_renderer_grid_patch *patch=draw->patches[bucket][i];float fade_input=0.0f;
+  uint32_t mask=terrain_mask(patch,origin,slope,offset,&fade_input);
+  ssx3_renderer_grid_set_fade(cache,fade_input);
   if((patch->geometry.flags&0x800000u)&&(mask&0x08080808u)){
    if(!g->post_menu)return ENODATA;
    if(g->post_menu->final_visual){int e=ssx3_final_visual_append_detail(g->post_menu,patch);if(e)return e;}

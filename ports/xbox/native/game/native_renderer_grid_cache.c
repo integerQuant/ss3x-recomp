@@ -18,8 +18,8 @@ static uint16_t edge_index(unsigned family,unsigned value)
   else if(value==32)value=40;else if(value==48)value=56;
  }
  if(!(family&2)) {
-  if(value==17)value=7;else if(value==33)value=23;
-  else if(value==41)value=47;else if(value==57)value=63;
+  if(value==15)value=7;else if(value==31)value=23;
+  else if(value==39)value=47;else if(value==55)value=63;
  }
  if(!(family&4)) {
   if(value==1)value=0;else if(value==3)value=2;
