@@ -548,15 +548,15 @@ int ssx3_gameplay_state_enter_one(struct ssx3_native_gameplay_state *g)
   int from_thirteen=g->state_service.current_present&&g->state_service.current==13&&
    g->state_service.pending==1&&g->state_service.pending_argument==3&&g->state_thirteen.active&&g->state_thirteen.phase==3;
   if(!from_four&&!from_game&&!from_thirteen&&!from_fifteen&&(!g->state_service.current_present||g->state_service.current!=10||
-   (g->state_service.pending&&g->state_service.pending!=1)||g->state_service.pending_argument))return ENOTSUP;
+   (g->state_service.pending?g->state_service.pending!=1||(g->state_service.pending_argument!=0&&g->state_service.pending_argument!=1):g->state_service.pending_argument!=0)))return ENOTSUP;
   if(g->state_service.phase_present||g->state_service.phase_pending)return ENOTSUP;
   e=ssx3_game_services_kind_existing(services,7,&present);if(e)return e;
   if(!mode->replay_active&&g->state_service.state_block_214)return 0;
   if(!from_four&&!from_game&&!from_thirteen&&!from_fifteen&&!p->state10_exit_stage){e=ssx3_gameplay_state_update_ten(g);if(e)return e;
    if(!g->state_service.pending)return 0;
    if(g->state_service.pending==4&&!g->state_service.pending_argument)return select_four_from_three(g);
-   if(g->state_service.pending!=1||g->state_service.pending_argument)return ENOTSUP;}
-  g->state_service.state_one_entry_argument=from_thirteen?3:from_game?g->state_service.pending_argument:from_four?g->state_service.pending_argument:0;g->state_service.state_one_stage=1;
+   if(g->state_service.pending!=1||(g->state_service.pending_argument!=0&&g->state_service.pending_argument!=1))return ENOTSUP;}
+  g->state_service.state_one_entry_argument=from_thirteen?3:(from_game||from_four||g->state_service.current==10)?g->state_service.pending_argument:0;g->state_service.state_one_stage=1;
  }
  if(g->state_service.state_one_stage==1){
   if(g->state_service.current==10){e=ssx3_gameplay_state_exit_ten(g);if(e)return e;}
