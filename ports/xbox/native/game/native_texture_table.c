@@ -141,7 +141,7 @@ int ssx3_renderer_texture_reap_retired(struct ssx3_renderer *r)
  while(*link){
   struct ssx3_game_texture *t=*link;
   if(t->command_readers){link=&t->retired_next;continue;}
-  if(t->image){struct ssx3_native_image_call q={.operation=SSX3_IMAGE_RELEASE,.texture_slot=&t->image};if(!texture_call(r,&q))return 0;}
+  if(t->image){if(!ssx3_graphics_evict_cached_texture(r->graphics,t->image))return 0;struct ssx3_native_image_call q={.operation=SSX3_IMAGE_RELEASE,.texture_slot=&t->image};if(!texture_call(r,&q))return 0;}
   *link=t->retired_next;free((void *)t->sample.pixels);free(t);
  }
  return 1;
@@ -168,6 +168,7 @@ int ssx3_renderer_texture_remove(struct ssx3_renderer *r,unsigned id)
  }
  if(texture->command_readers){texture->retired_next=t->retired;t->retired=texture;}
  else if(texture->image){
+  if(!ssx3_graphics_evict_cached_texture(r->graphics,texture->image))return 0;
   struct ssx3_native_image_call q={.operation=SSX3_IMAGE_RELEASE,.texture_slot=&texture->image};
   if(!texture_call(r,&q)){
    static const struct ssx3_game_texture *reported;
@@ -185,6 +186,11 @@ static int texture_release_continue(struct ssx3_renderer *r,struct ssx3_game_tex
 {
  *out=(struct ssx3_sound_cancel_outcome){.cleanup_error=texture->retirement_error};
  if(!texture->image){out->completed=1;return out->cleanup_error;}
+ if(!ssx3_graphics_evict_cached_texture(r->graphics,texture->image)){
+  if(r->graphics->failed&&!texture->retirement_error)texture->retirement_error=r->graphics->first_failure.native_error?r->graphics->first_failure.native_error:EIO;
+  out->cleanup_error=texture->retirement_error;
+  return EBUSY;
+ }
  struct ssx3_native_image_call q={.operation=SSX3_IMAGE_RELEASE,.texture_slot=&texture->image,.status=SSX3_VK_NOT_READY};
  ssx3_native_graphics_outcome service=ssx3_startup_native_graphics_image_call(r->graphics->producer,&q);
  int service_failure=service.cleanup_error||(service.code!=SSX3_NATIVE_GRAPHICS_OK&&service.code!=SSX3_NATIVE_GRAPHICS_BUSY);
@@ -297,13 +303,8 @@ int ssx3_renderer_clear_bindings(struct ssx3_renderer *r)
   struct ssx3_native_image_call q={.operation=SSX3_IMAGE_RELEASE,.texture_slot=pending[i]};
   if(!texture_call(r,&q))return 0;
  }
- for(unsigned stage=0;stage<4;stage++){
-  if(g->bound_texture[stage]){
-   struct ssx3_native_image_call q={.operation=SSX3_IMAGE_RELEASE,.texture_slot=&g->bound_texture[stage]};
-   if(!texture_call(r,&q))return 0;
-  }
-  r->current.texture_id[stage]=-1;
- }
+ if(!ssx3_graphics_clear_texture_bindings(g))return 0;
+ for(unsigned stage=0;stage<4;stage++)r->current.texture_id[stage]=-1;
  return 1;
 }
 int ssx3_renderer_texture_selector_present(const struct ssx3_renderer *r,int32_t id)

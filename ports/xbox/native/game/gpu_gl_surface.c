@@ -97,6 +97,7 @@ struct native_default_effect {
  ssx3_gpu_gl_resource *resources[2];
  unsigned planes[2],count,is_clear,committed;
 };
+#define PACKET_TEX_SEEN_SLOTS 16384u
 struct ssx3_gpu_gl_surface {
     pthread_mutex_t lock;pthread_t thread;
     ssx3_gpu_gl_surface **slot;
@@ -111,6 +112,9 @@ struct ssx3_gpu_gl_surface {
     struct ssx3_native_surface *packet_color,*packet_depth;
     struct ssx3_native_texture *packet_textures[SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT*3u];
     unsigned packet_texture_count;
+    struct ssx3_native_texture *packet_tex_seen_key[PACKET_TEX_SEEN_SLOTS];
+    uint32_t packet_tex_seen_gen[PACKET_TEX_SEEN_SLOTS];
+    uint32_t packet_tex_gen;
     struct ssx3_native_image_clear *native_clear;
     struct ssx3_native_texture *native_upload;
     struct ssx3_native_render_frame_version **capture_slot;
@@ -1763,9 +1767,18 @@ enum ssx3_vk_status ssx3_gpu_gl_surface_native_image(ssx3_gpu_gl_surface *s, ssx
         status=ssx3_native_surface_retain(q->color_surface);if(status)break;s->packet_color=q->color_surface;
         if(q->depth_surface){status=ssx3_native_surface_retain(q->depth_surface);if(status)break;s->packet_depth=q->depth_surface;}
         if(q->batch_textures){
+            uint32_t gen=++s->packet_tex_gen;
+            if(!gen){memset(s->packet_tex_seen_gen,0,sizeof s->packet_tex_seen_gen);gen=++s->packet_tex_gen;}
             for(unsigned d=0;d<q->batch_count&&!status;d++)for(unsigned i=0;i<3;i++){
                 struct ssx3_native_texture *t=q->batch_textures[d][i];if(!t)continue;
-                int held=0;for(unsigned k=0;k<s->packet_texture_count;k++)if(s->packet_textures[k]==t){held=1;break;}
+                uint64_t h=(uint64_t)(uintptr_t)t;h^=h>>16;h*=UINT64_C(0x9e3779b97f4a7c15);h^=h>>32;
+                unsigned slot=(unsigned)h&(PACKET_TEX_SEEN_SLOTS-1u);
+                int held=0;
+                for(;;){
+                    if(s->packet_tex_seen_gen[slot]!=gen){s->packet_tex_seen_gen[slot]=gen;s->packet_tex_seen_key[slot]=t;break;}
+                    if(s->packet_tex_seen_key[slot]==t){held=1;break;}
+                    slot=(slot+1u)&(PACKET_TEX_SEEN_SLOTS-1u);
+                }
                 if(!held){status=ssx3_native_texture_retain(t);if(status)break;s->packet_textures[s->packet_texture_count++]=t;}
             }
         }else{

@@ -18,6 +18,7 @@ static int adopt(struct ssx3_renderer *r,struct ssx3_native_texture **slot,unsig
 static int release_image(struct ssx3_renderer *r,struct ssx3_native_texture **slot)
 {
  if(!*slot)return 1;
+ if(!ssx3_graphics_evict_cached_texture(r->graphics,*slot))return 0;
  struct ssx3_native_image_call q={.operation=SSX3_IMAGE_RELEASE,.texture_slot=slot,.status=SSX3_VK_NOT_READY};
  return target_call(r,&q);
 }

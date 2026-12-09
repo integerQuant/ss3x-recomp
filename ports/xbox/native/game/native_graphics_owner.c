@@ -179,29 +179,123 @@ static int release_texture(struct ssx3_graphics *g, struct ssx3_native_texture *
     struct ssx3_native_image_call q={.operation=SSX3_IMAGE_RELEASE,.texture_slot=slot};
     return image_call(g,&q);
 }
+static unsigned tex_cache_hash(const struct ssx3_native_texture *t)
+{
+    uint64_t key=((uint64_t)(uintptr_t)t)>>4;
+    return (unsigned)((key*UINT64_C(11400714819323198485))&(SSX3_GRAPHICS_TEX_CACHE_SIZE-1u));
+}
+static int tex_cache_find_index(const struct ssx3_graphics *g,const struct ssx3_native_texture *t)
+{
+    const unsigned mask=SSX3_GRAPHICS_TEX_CACHE_SIZE-1u;
+    unsigned idx=tex_cache_hash(t);
+    for (unsigned step=0;step<SSX3_GRAPHICS_TEX_CACHE_SIZE;step++) {
+        struct ssx3_native_texture *cur=g->tex_cache[idx].texture;
+        if (!cur) return -1;
+        if (cur==t) return (int)idx;
+        idx=(idx+1u)&mask;
+    }
+    return -1;
+}
+static void tex_cache_remove_slot(struct ssx3_graphics *g,unsigned idx)
+{
+    const unsigned mask=SSX3_GRAPHICS_TEX_CACHE_SIZE-1u;
+    g->tex_cache[idx]=(struct ssx3_graphics_tex_cache_entry){0};
+    if (g->tex_cache_count) g->tex_cache_count--;
+    unsigned cur=(idx+1u)&mask;
+    while (g->tex_cache[cur].texture) {
+        unsigned home=tex_cache_hash(g->tex_cache[cur].texture);
+        if (((cur-home)&mask)>=((cur-idx)&mask)) {
+            g->tex_cache[idx]=g->tex_cache[cur];
+            g->tex_cache[cur]=(struct ssx3_graphics_tex_cache_entry){0};
+            idx=cur;
+        }
+        cur=(cur+1u)&mask;
+    }
+}
+static void tex_cache_insert(struct ssx3_graphics *g,struct ssx3_native_texture *t,uint32_t bind_refs)
+{
+    const unsigned mask=SSX3_GRAPHICS_TEX_CACHE_SIZE-1u;
+    unsigned idx=tex_cache_hash(t);
+    while (g->tex_cache[idx].texture) idx=(idx+1u)&mask;
+    g->tex_cache[idx]=(struct ssx3_graphics_tex_cache_entry){.texture=t,.bind_refs=bind_refs,.last_used=++g->tex_cache_clock};
+    g->tex_cache_count++;
+}
+static int tex_cache_evict_lru(struct ssx3_graphics *g)
+{
+    int victim=-1;
+    uint64_t oldest=UINT64_MAX;
+    for (unsigned i=0;i<SSX3_GRAPHICS_TEX_CACHE_SIZE;i++) {
+        if (g->tex_cache[i].texture && !g->tex_cache[i].bind_refs &&
+            (victim<0 || g->tex_cache[i].last_used<oldest)) {
+            victim=(int)i;oldest=g->tex_cache[i].last_used;
+        }
+    }
+    if (victim<0) return 0;
+    if (!release_texture(g,&g->tex_cache[victim].texture)) return 0;
+    tex_cache_remove_slot(g,(unsigned)victim);
+    return 1;
+}
+int ssx3_graphics_evict_cached_texture(struct ssx3_graphics *g,struct ssx3_native_texture *texture)
+{
+    if (!g || !texture) return 1;
+    int idx=tex_cache_find_index(g,texture);
+    if (idx<0 || g->tex_cache[idx].bind_refs) return 1;
+    if (g->packet_count && !ssx3_graphics_flush(g)) return 0;
+    idx=tex_cache_find_index(g,texture);
+    if (idx<0 || g->tex_cache[idx].bind_refs) return 1;
+    if (!release_texture(g,&g->tex_cache[idx].texture)) return 0;
+    tex_cache_remove_slot(g,(unsigned)idx);
+    return 1;
+}
+int ssx3_graphics_clear_texture_bindings(struct ssx3_graphics *g)
+{
+    if (!g) return 0;
+    if (g->packet_count && !ssx3_graphics_flush(g)) return 0;
+    for (unsigned stage=0;stage<4;stage++) {
+        if (g->bound_texture[stage]) {
+            int idx=tex_cache_find_index(g,g->bound_texture[stage]);
+            if (idx>=0 && g->tex_cache[idx].bind_refs) g->tex_cache[idx].bind_refs--;
+            g->bound_texture[stage]=NULL;
+        }
+    }
+    for (unsigned i=0;i<SSX3_GRAPHICS_TEX_CACHE_SIZE;i++) {
+        if (g->tex_cache[i].texture) {
+            if (!release_texture(g,&g->tex_cache[i].texture)) return 0;
+            g->tex_cache[i].bind_refs=0;g->tex_cache[i].last_used=0;
+            if (g->tex_cache_count) g->tex_cache_count--;
+        }
+    }
+    return 1;
+}
 int ssx3_graphics_bind_texture(struct ssx3_graphics *g, unsigned stage,
                                 struct ssx3_native_texture *texture)
 {
     if (g->failed || stage>=4 || g->pending_texture || g->retired_texture) return 0;
     if (g->bound_texture[stage]==texture) return 1;
-    if (g->packet_count && g->bound_texture[stage] &&
-        g->packet_deferred_release_count >= (unsigned)(sizeof g->packet_deferred_releases / sizeof g->packet_deferred_releases[0])) {
-        if (!ssx3_graphics_flush(g)) return 0;
-    }
     if (texture) {
-        g->pending_texture=texture;
-        struct ssx3_native_image_call retain={.operation=SSX3_IMAGE_RETAIN,.texture_slot=&g->pending_texture,.status=SSX3_VK_NOT_READY};
-        if (!image_call(g,&retain)) {if(retain.status!=SSX3_VK_OK)g->pending_texture=NULL;return 0;}
+        int idx=tex_cache_find_index(g,texture);
+        if (idx>=0) {
+            g->tex_cache[idx].bind_refs++;
+            g->tex_cache[idx].last_used=++g->tex_cache_clock;
+        } else {
+            if (g->tex_cache_count>=(SSX3_GRAPHICS_TEX_CACHE_SIZE*3u)/4u) {
+                if (g->packet_count && !ssx3_graphics_flush(g)) return 0;
+                if (!tex_cache_evict_lru(g)) return 0;
+            }
+            g->pending_texture=texture;
+            struct ssx3_native_image_call retain={.operation=SSX3_IMAGE_RETAIN,.texture_slot=&g->pending_texture,.status=SSX3_VK_NOT_READY};
+            if (!image_call(g,&retain)) {if(retain.status!=SSX3_VK_OK)g->pending_texture=NULL;return 0;}
+            tex_cache_insert(g,g->pending_texture,1u);
+            g->pending_texture=NULL;
+        }
     }
     struct ssx3_native_texture *old=g->bound_texture[stage];
-    g->bound_texture[stage]=g->pending_texture;g->pending_texture=NULL;
-    if (!old) return 1;
-    if (g->packet_count) {
-        g->packet_deferred_releases[g->packet_deferred_release_count++]=old;
-        return 1;
+    g->bound_texture[stage]=texture;
+    if (old) {
+        int old_idx=tex_cache_find_index(g,old);
+        if (old_idx>=0 && g->tex_cache[old_idx].bind_refs) g->tex_cache[old_idx].bind_refs--;
     }
-    g->retired_texture=old;
-    return release_texture(g,&g->retired_texture);
+    return 1;
 }
 
 static int retain_surface(struct ssx3_graphics *g,struct ssx3_native_surface **surface)
@@ -376,24 +470,14 @@ static void snapshot_draw(struct ssx3_graphics *g,const struct ssx3_vk_runtime_d
 static void discard_packets(struct ssx3_graphics *g)
 {
  for(unsigned i=0;i<g->packet_count;i++)ssx3_native_frame_packet_destroy(&g->packets[i]);
+ ssx3_native_frame_packet_arena_reset(&g->packet_arena);
  g->packet_count=0;g->packet_color=NULL;g->packet_depth=NULL;memset(g->packet_textures,0,sizeof g->packet_textures);
-}
-static int release_deferred_textures(struct ssx3_graphics *g)
-{
- int ok=1;
- while(g->packet_deferred_release_count){
-  unsigned idx=g->packet_deferred_release_count-1u;
-  if(!g->packet_deferred_releases[idx]){g->packet_deferred_release_count--;continue;}
-  if(!release_texture(g,&g->packet_deferred_releases[idx])){ok=0;break;}
-  g->packet_deferred_release_count--;
- }
- return ok;
 }
 int ssx3_graphics_flush(struct ssx3_graphics *g)
 {
  if(!g)return 0;
  if(g->packet_flushing)return 1;
- if(!g->packet_count&&!g->packet_active&&!g->packet_deferred_release_count)return 1;
+ if(!g->packet_count&&!g->packet_active)return 1;
  g->packet_flushing=1;
  if(g->failed||g->cleanup_active){
   if(g->packet_active){struct ssx3_native_image_call close={.operation=SSX3_IMAGE_BATCH_CLOSE};
@@ -401,20 +485,17 @@ int ssx3_graphics_flush(struct ssx3_graphics *g)
    g->packet_active=close.batch_active;if(g->packet_active){g->packet_flushing=0;return 0;}
   }
   discard_packets(g);
-  int released=release_deferred_textures(g);
-  g->packet_flushing=0;return released;
+  g->packet_flushing=0;return 1;
  }
  int ok=1;
  if(g->packet_count){
-  const struct ssx3_vk_runtime_draw_request *requests[SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT];
-  for(unsigned i=0;i<g->packet_count;i++)requests[i]=ssx3_native_frame_packet_request(g->packets[i]);
+  for(unsigned i=0;i<g->packet_count;i++)g->packet_requests[i]=ssx3_native_frame_packet_request(g->packets[i]);
   struct ssx3_native_image_call q={.operation=SSX3_IMAGE_BATCH_DRAW,.color_surface=g->packet_color,.depth_surface=g->packet_depth,
    .draw_texture=g->packet_textures[0],.draw_lightmap=g->packet_textures[1],.draw_reflection=g->packet_textures[2],
-   .batch_requests=requests,.batch_textures=(struct ssx3_native_texture *const (*)[3])g->packet_draw_textures,.batch_count=g->packet_count};
+   .batch_requests=g->packet_requests,.batch_textures=(struct ssx3_native_texture *const (*)[3])g->packet_draw_textures,.batch_count=g->packet_count};
   ok=image_call(g,&q);g->packet_active=q.batch_active;
   if(ok&&!g->packet_active)discard_packets(g);else if(ok){g->failed=1;g->first_failure.code=SSX3_NATIVE_GRAPHICS_STATE;ok=0;}
  }
- if(ok&&!g->packet_active&&!release_deferred_textures(g))ok=0;
  g->packet_flushing=0;return ok;
 }
 /* The producer needs the actual failing flush outcome, including an exact
@@ -468,7 +549,7 @@ int ssx3_graphics_queue_draw(struct ssx3_graphics *g,const struct ssx3_vk_runtim
  g->frame_bound=1;
  struct ssx3_vk_runtime_draw_request snapshot;snapshot_draw(g,request,inputs,sampled,&snapshot);
  snapshot.defer_submit=1; /* This caller admits an owned deferred batch draw. */
- struct ssx3_native_frame_packet *packet=NULL;int error=ssx3_native_frame_packet_create(&packet,&snapshot);
+ struct ssx3_native_frame_packet *packet=NULL;int error=ssx3_native_frame_packet_create_arena(&g->packet_arena,&packet,&snapshot);
  if(error){
   if(g->packet_count&&!ssx3_graphics_flush(g))return 0;
   g->failed=1;g->first_failure.code=error==ENOMEM?SSX3_NATIVE_GRAPHICS_RESOURCES:SSX3_NATIVE_GRAPHICS_ARGUMENT;g->first_failure.native_error=error;return 0;
@@ -577,11 +658,16 @@ static int retry_cleanup_pass(struct ssx3_graphics *g)
     for (unsigned i=0;i<sizeof slots/sizeof slots[0];i++)
         if (*slots[i] && !ssx3_surface_release(g,slots[i])) ok=0;
     struct ssx3_native_texture **textures[]={&g->pending_texture,&g->retired_texture,
-        &g->draw_texture_hold[0],&g->draw_texture_hold[1],&g->draw_texture_hold[2],
-        &g->bound_texture[0],&g->bound_texture[1],
-        &g->bound_texture[2],&g->bound_texture[3]};
+        &g->draw_texture_hold[0],&g->draw_texture_hold[1],&g->draw_texture_hold[2]};
     for (unsigned i=0;i<sizeof textures/sizeof textures[0];i++)
         if (*textures[i] && !release_texture(g,textures[i])) ok=0;
+    for (unsigned i=0;i<4;i++) g->bound_texture[i]=NULL;
+    for (unsigned i=0;i<SSX3_GRAPHICS_TEX_CACHE_SIZE;i++) {
+        if (g->tex_cache[i].texture) {
+            if (!release_texture(g,&g->tex_cache[i].texture)) ok=0;
+            else { g->tex_cache[i].bind_refs=0;g->tex_cache[i].last_used=0;if(g->tex_cache_count)g->tex_cache_count--; }
+        }
+    }
     return ok;
 }
 
@@ -592,8 +678,9 @@ int ssx3_graphics_retry_cleanup(struct ssx3_graphics *g)
  g->cleanup_active=1;g->cleanup_retryable=0;
  int ok=ssx3_graphics_flush(g);if(ok)ok=retry_cleanup_pass(g);
  if(ok&&g->frame_bound){
-  if(g->packet_count||g->packet_active||g->packet_flushing||g->packet_deferred_release_count)ok=0;
+  if(g->packet_count||g->packet_active||g->packet_flushing)ok=0;
   else {ok=ssx3_startup_native_graphics_unbind_frame(g->producer,g);if(ok)g->frame_bound=0;}
  }
+ if(ok&&!g->packet_count&&!g->packet_active&&!g->packet_flushing)ssx3_native_frame_packet_arena_close(&g->packet_arena);
  g->cleanup_active=0;return ok;
 }
