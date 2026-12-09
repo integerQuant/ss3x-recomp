@@ -21,7 +21,8 @@ slowdown, full event completion, Pause restart and return/reentry remain open.
 | Pause/restart qualification | Normal Snow Jam races, opens Pause and resumes: captures advance from timer10/course5% to timer13/course7%. | Confirmed Restart returns UI `ENOTSUP` in actual gameplay State4; retirement reports operation95/cleanup0. Quit and reentry were not reached. |
 | Latest manual normal run (pre-Phase 3) | Owner reports Snow Jam racing with increasing choppiness before stopping. | WorldAudio property77 has definition kind4; the unsupported-kind guard returns `ENOTSUP` and aborts scene drawing in State4. Slowdown cause remains unmeasured. |
 | Phase 3 manual normal run (compiled PR #2 build) | Ran well past 50 race seconds (`tick=3955`, `renderer_frame=2498`) with zero WorldAudio or Player-input errors; jumping, recovery, scoring, D-pad and audio work cleanly. | Stopped in `PlayerManager` on unimplemented WScript native function `id=77` (`ENOTSUP`). Owner observed ~1 fps progressive slowdown near the stop, near-plane clipping/culling (player and ground vanish close to camera), plain-colored world surfaces, tree trunks without leaves, and unresponsive right-analog camera. |
-| Earlier Conquer the Mountain | Course construction reached rider loading. | Roster returned `EBUSY`; retained cleanup and career entry remain unqualified. |
+| Phase 3 Run 07 manual normal run | Cleared `T7m` (WorldAudio) and WScript `id=77` (`T7o`), verified Snow Jam Pause → Restart (`E4d2`), and verified Conquer the Mountain clears roster `EBUSY` and movie-overlay `EPERM` to play `ABC1.mad` video (`4m09s`, `renderer_frame=5627`). | Framerate still degraded to `<1 fps` with slow loading (`T7n`), world occlusion/clipping and plain textures/leafless trees persisted (`T7g`), and skipping the Career intro movie hit `EFFECT_UPDATE_FAILURE` (`ENODATA`, `T7f`). |
+| Post-Run 07 fixes (implemented & compiled, unverified) | `T7g`: initialized all 96 retail world environment constants (fixing `NaN` terrain/patch UVs), fixed inverted occlusion-plane culling, flushed queued batches before clears/RT changes, and initialized default depth/blend raster state. `T7n`: coalesced 128-draw mixed-texture Vulkan batches into one render pass with shared framebuffers and cached format queries. `T7o`: reached **111/111** retail WScript native IDs. `T7f`: fixed Career intro-skip fade init and confirmed `ABC1.mad` is video-only on disc. | Awaiting next owner-approved runtime test pass to verify visual, framerate, Career post-skip, and Pause Competition Restart / Quit-Return behavior. |
 
 The observed wake and MAIN input stops did not recur in this controlled run.
 Real uinput steering/jump requests were delivered; captures show changing rider
@@ -73,15 +74,15 @@ clipping/texture fixes remain open.
 
 ## Next complete responsibilities
 
-1. Implement WScript native function `id=77` (`T7o`) in
-   [WScript native actor](../ports/xbox/native/game/native_wscript_native_actor.c)
-   to unblock sustained Snow Jam runs past `tick=3955`.
-2. Attribute progressive Snow Jam slowdown (`T7n`, degrading to ~1 fps) using
-   actual CPU/GPU frame times and memory/resource trends.
-3. Diagnose and fix near-plane clipping/culling and incomplete world
-   textures/foliage (`T7g`), and check right-analog camera behavior against retail.
-4. Qualify Pause restart/return (`E4d2`), Career entry (`T7f`), and remaining
-   controller/presentation failure, cancellation and reuse paths.
+1. Runtime-verify the newly compiled `T7g` (world textures, foliage, occlusion
+   and depth ordering), `T7n` (single-renderpass 128-draw Vulkan batching
+   framerate and loading speed), `T7f` (Career intro-skip progression), and
+   `T7o` (111/111 WScript native coverage) fixes on Snow Jam and Conquer the
+   Mountain once the owner requests a run.
+2. Verify right-analog camera behavior against retail and investigate Metro City
+   `id=88` Crowd2D `ERANGE` (`T7o`) after Snow Jam verification.
+3. Qualify Pause Competition Restart and Quit/Return reentry (`E4d2`) plus
+   remaining controller/presentation failure, cancellation and reuse paths.
 
 Runtime/image checks follow the [workflow](../docs/active-workflow.md). Exact
 binaries, source snapshots, input receipts and captures remain in ignored local
