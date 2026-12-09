@@ -56,7 +56,7 @@ int ssx3_game_view_adjust_transition(struct ssx3_game_view_adjust *a,const struc
 {
  if(admit(a,up)||!s)return EINVAL;struct ssx3_game_view_calculation *c=a->position->calculation;
  double scaled=ssx3_native_pc24_mul_pair_extended(s->speed,0.036f);
- int enabled=ssx3_native_pc24_compare_registers(scaled,ssx3_native_pc24_load_extended(threshold))==SSX3_NUM_GREATER&&!s->mode1&&!s->mode5;
+ int enabled=ssx3_native_pc24_compare_registers(scaled,ssx3_native_pc24_load_extended(threshold))==SSX3_NUM_LESS&&!s->mode1&&!s->mode5;
  if(a->transition_state==3&&enabled){_mm_storeu_ps(a->held_difference,_mm_sub_ps(_mm_loadu_ps(c->target_position),_mm_loadu_ps(c->camera_position)));a->transition=0.0f;a->transition_state=0;}
  else if(a->transition_state==2&&!enabled){a->transition=1.0f;a->transition_state=1;}
  else if(a->transition_state==0&&!enabled)a->transition_state=1;
