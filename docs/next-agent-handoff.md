@@ -79,28 +79,34 @@ Branch `work/worldaudio-kind4-and-restore` now includes:
   Static ELF audit also confirmed GameMode handler 3 is unallocated and never
   selected in USA retail.
 
-All commits on `work/worldaudio-kind4-and-restore` (including the steady-state
-`course_phase` replay-admission fixes, 11 additional WScript native functions
-bringing coverage to 91/111 including `id=77`, raised Vulkan pipeline/object/vertex
-pool limits in `gpu_vulkan_runtime_draw.c`, and source-thread marshaling for
-`ssx3_native_movie_overlay_load`/`resume_load` in Career intro) compiled cleanly
-in an optimized Debug production-title build (audits off, zero warnings). The
-Phase 3 sustained Snow Jam checkpoint verified `T7m` closed past 50 race seconds;
-runtime qualification of the new `T7o` (`id=77`), `T7n` (Vulkan pool fix), and
-`T7f` (Career movie overlay) changes is ready to run. Replay and row47 remain open.
+All commits on `work/worldaudio-kind4-and-restore` compiled cleanly in an
+optimized Debug production-title build (audits off). Phase 3 Run 07 (4m09s,
+`renderer_frame=5627`) verified:
+- `T7m` (WorldAudio) and `id=77` (WScript random) cleared with zero errors.
+- Pause → Restart works on Snow Jam (`E4d2` restart milestone), and the first
+  module retired cleanly to enter a second module.
+- Conquer the Mountain (`T7f`) cleared both roster `EBUSY` and movie-overlay
+  `EPERM`, playing the Career intro movie (video OK, audio open); skipping it
+  hit `EFFECT_UPDATE_FAILURE bucket=3 kind=other error=61` (`ENODATA`).
+- Newly compiled since Run 07 (unverified): 128-draw per-draw-texture Vulkan
+  batching (`SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT = 128`, removing texture-change
+  `vkQueueSubmit`/`vkWaitForFences` flushes in `native_graphics_owner.c`),
+  `native_gameplay_viewport_effect.c` fade-init fix for the Career movie-skip
+  `ENODATA`, and WScript `id=51/56/57` (now **94/111** retail native IDs).
+Replay and row47 remain open.
 
 ## Next complete responsibilities
 
-T7o: runtime-verify Snow Jam past `tick=3955` (`id=77` cleared) and close the
-remaining 20 unimplemented retail WScript native IDs (plus Metro City `id=88`
-Crowd2D `ERANGE`).
-T7n: runtime-verify framerate impact of the Vulkan pipeline/object/vertex pool
-fix (`16` → `512`/`256`/`256`) and profile any remaining progressive slowdown.
+T7n: runtime-verify framerate impact of the 128-draw per-draw-texture Vulkan
+batching upgrade on Snow Jam and profile any remaining <1 fps / slow-loading cause.
+T7f: runtime-verify Conquer the Mountain past Career intro movie skip (and check
+movie audio).
+T7o: close the remaining 17 unimplemented retail WScript native IDs (currently
+94/111 implemented) plus Metro City `id=88` Crowd2D `ERANGE`.
 T7g: diagnose and fix near-plane clipping/culling (player/ground disappearing near
 camera) and incomplete world textures/foliage (plain surfaces, leafless trees),
 and verify right-analog camera behavior against retail.
-E4d2 / T7f: qualify Pause restart/return on Snow Jam and Career intro entry with
-the movie-overlay marshaling fix.
+E4d2: qualify Pause Competition Restart and Quit/Return reentry on Snow Jam.
 
 ## Working policy
 
