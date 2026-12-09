@@ -1,19 +1,21 @@
 # Gameplay status
 
 The character-selection frontier is cleared. Normal Single Event → Zoe → Snow Jam
-loads the native GameModule and races with six riders. Through Phase 3 Runs 07–10,
-WorldAudio (`T7m`), WScript `id=77`, Snow Jam Pause → Restart (`E4d2`), world
-textures/foliage (`T7g`), and player occlusion (`T7g`) have been verified, and
-initial in-game framerate improved from `<1 fps` to `20–30 fps`. Both Runs 09 and
-10 stopped deterministically on `WSCRIPT_NATIVE_STOP id=73 error=95` (`ENOTSUP`)
-in `effects_1` (`bucket=1`, `state=4`). The frontend UI alpha-blending
-regression seen in Runs 09–10 has been fixed and verified via virtual-gamepad
-captures through Main Menu and Select Character. Source fixes for `id=73`
-(`T7o`), disappearing ground patches (`T7g`), inverted camera-hold threshold
-(`T7g`), and progressive FPS drop / slow loading (`T7n`) are now **implemented
-and source-reviewed (uncompiled/unverified per owner's no-build/no-run
-directive)**; Career post-skip gameplay (`T7f`), Pause Competition Restart /
-Quit-Return (`E4d2`), and runtime verification of this batch remain open.
+loads the native GameModule and races with six riders. Through Phase 3 Runs 07–11b,
+WorldAudio (`T7m`), WScript `id=77` and `id=73` (`T7o`), Snow Jam Pause → Restart
+(`E4d2`), frontend UI alpha-blending, world textures/foliage, player/ground
+occlusion, chase-camera follow (`T7g`), and sustained **>20–60 fps** gameplay with
+no progressive framerate degradation (`T7n`) have all been verified. Run 11b
+stopped on a `Sound_frame` `ENOTSUP` (`error=95`) in `ssx3_world_audio_group_update`
+when airborne near active crowd triggers, and exposed PS1-like mid-range terrain
+geometry shifting. Source fixes for both — crowd air-tier MIDI evaluation/playback
+in `native_world_audio_group.c` (plus `SOUND_FRAME_FAILURE` diagnostics in
+`native_sound_process.c`), right-edge terrain stitching (`15/31/39/55`) in
+`native_renderer_grid_cache.c` + `ssx3_renderer_grid_set_fade()` in
+`native_gameplay_lens_collect.c`, and a codebase-wide x87 FP comparison audit — are
+now **implemented, source-reviewed, and compiled (awaiting runtime verification)**;
+Career post-skip gameplay (`T7f`), Pause Competition Restart / Quit-Return
+(`E4d2`), and Metro City `id=88` Crowd2D `ERANGE` remain open.
 
 ## Evidence and limits
 
@@ -30,7 +32,8 @@ Quit-Return (`E4d2`), and runtime verification of this batch remain open.
 | Phase 3 Run 07 manual normal run | Cleared `T7m` (WorldAudio) and WScript `id=77` (`T7o`), verified Snow Jam Pause → Restart (`E4d2`), and verified Conquer the Mountain clears roster `EBUSY` and movie-overlay `EPERM` to play `ABC1.mad` video (`4m09s`, `renderer_frame=5627`). | Framerate still degraded to `<1 fps` with slow loading (`T7n`), world occlusion/clipping and plain textures/leafless trees persisted (`T7g`), and skipping the Career intro movie hit `EFFECT_UPDATE_FAILURE` (`ENODATA`, `T7f`). |
 | Phase 3 Runs 09–10 manual normal runs | Verified `T7g` world textures/foliage ("textures seemed all good") and player occlusion (player no longer disappears), and `T7n` initial framerate jump from `<1 fps` to `20–30 fps` (`1m54s` / `renderer_frame=3363` in Run 09; `2m57s` / `renderer_frame=5784` in Run 10; clean retirement `cleanup_error=0`). | Both runs hit `WSCRIPT_NATIVE_STOP id=73 error=95` (`ENOTSUP`) in `effects_1` (`bucket=1`, `state=4`). Owner reported a frontend UI visual regression (broken visually though navigable), ground beneath rider intermittently invisible (center/right of screen), camera follow feeling off, and progressive FPS drop (`20–30` → `10–15 fps` in Run 09; `5–7 fps` in Run 10). Career post-skip (`T7f`) remains unverified. |
 | Frontend UI regression fix (virtual-gamepad verification) | Reverted `native_renderer_initial_raster.c` blend/depth overrides that ran after `ssx3_renderer_initialize_camera` and clobbered `SRC_ALPHA / ONE_MINUS_SRC_ALPHA` to `ONE / ZERO`; verified clean alpha-blended Title Screen, `"Checking hard disk"`, Main Menu, and Select Character (3D Zoe). | Gameplay verification of remaining `T7o` (`id=73`), `T7g` (ground patches/camera), `T7n` (progressive FPS drop), `T7f`, and `E4d2` items remains open. |
-| Post-Run-10 4-item coding batch (`T7o` + `T7g` + `T7n`, source-reviewed / uncompiled) | Implemented scoped `vm_native_owner`/`vm_native_generation` binding for direct VM execution (`id=73`), fixed duplicate inverted occlusion test in `sphere_blocked()` (disappearing ground), fixed inverted 15 km/h camera-hold comparison in `ssx3_game_view_adjust_transition` (and confirmed retail has no right-analog camera orbit), and fixed batch-breaking texture binds, unconditional per-frame render capture, non-evicting 512-entry pipeline / 256-entry sampler caches (now 4096-entry 8-way LRU + `VkPipelineCache` and 512-entry LRU), O(N^2) batch effect check, and 8 KB async file chunking. | Uncompiled and unverified per owner's no-build/no-run directive; build and gameplay verification remain open. |
+| Phase 3 Run 11b manual normal run (`T7o` + `T7g` + `T7n` verified) | Compiled and verified all four post-Run-10 fixes (`2m04s`, `renderer_frame=5172`, clean retirement `cleanup_error=0`): `id=73` cleared, ground/world occlusion and chase camera follow looked good, more world geometry rendered, and gameplay sustained **>20 fps** (up to **60 fps** in lighter areas) with no progressive FPS drop. | Stopped on `SCENE_DRAW_FAILURE error=95` (`ENOTSUP`, `owner=Sound_frame`) from `ssx3_world_audio_group_update` (`g->state != 0` crowd air-tier stub). Owner observed PS1-like mid-range geometry shifting / low quality until close. |
+| Post-Run-11b batch (`T7h10` + `T7g`, compiled / unverified) | Implemented full retail crowd air-tier evaluation and MIDI cue playback in `native_world_audio_group.h/.c` + `SOUND_FRAME_FAILURE` logging in `native_sound_process.c`; fixed terrain `edge_index()` right-edge mapping (`17/33/41/57` → `15/31/39/55`) in `native_renderer_grid_cache.c` and wired `ssx3_renderer_grid_set_fade()` in `native_gameplay_lens_collect.c`; completed codebase-wide x87 FP comparison audit (no additional inverted comparisons found). | Compiled cleanly; awaiting runtime verification in next owner-approved run. |
 
 The observed wake and MAIN input stops did not recur in this controlled run.
 Real uinput steering/jump requests were delivered; captures show changing rider
@@ -82,9 +85,10 @@ clipping/texture fixes remain open.
 
 ## Next complete responsibilities
 
-1. Build `ssx3_native_title` and verify the uncompiled 4-item batch when builds
-   and launches are re-enabled: `id=73` (`T7o`), ground occlusion and camera
-   follow (`T7g`), and sustained FPS / loading speed (`T7n`).
+1. Runtime-verify the newly compiled post-Run-11b batch on Snow Jam: `Sound_frame`
+   crowd air-tier MIDI playback (`T7h10`, clearing `error=95`) and terrain
+   right-edge LOD stitching / sort priority (`T7g`, clearing PS1-like mid-range
+   geometry shifting).
 2. Qualify Conquer the Mountain intro-skip (`T7f`), Pause Competition Restart and
    Quit/Return reentry (`E4d2`), and Metro City `id=88` Crowd2D `ERANGE` (`T7o`).
 
