@@ -33,7 +33,7 @@ struct ssx3_runtime_cancel course_initialize_cancel,course_restart_cancel;
  unsigned actor_borrowers,paired_scope_borrowers,object_stop_borrowers;
  unsigned paired_section_borrowers[50];
  /* Synchronous native-dispatch loan; never outlives the invoking VM call. */
- const void *vm_native_owner;uint64_t vm_native_generation;
+ const void *vm_native_owner;uint64_t vm_native_generation,vm_native_sequence;
  /* Native continuation for 167F50/166D80, retaining real partial effects. */
  const void *course_reset_owner;struct ssx3_native_game_process_context *course_reset_process;unsigned course_reset_kind,course_reset_pending,course_reset_clear_owned,course_reset_running;struct ssx3_sound_cancel_outcome course_reset_out;
  unsigned course_reset_stage;size_t course_reset_section,course_reset_record;int course_reset_error;unsigned course_exit_stage;size_t course_exit_section,course_exit_record;int course_exit_error;
