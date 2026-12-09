@@ -33,10 +33,38 @@ on the latest build (`T7g` + `T7n` + 111/111 `T7o`) verified:
   `default_state`'s `SRC_ALPHA / ONE_MINUS_SRC_ALPHA` factors to `ONE / ZERO`
   without updating `r->current.raster`. Verified cleanly via virtual-gamepad
   captures through Title Screen, Main Menu, and Select Character (3D Zoe).
-- **Remaining visual/input/mode items:** ground patches beneath the rider
-  intermittently disappear at center/right of screen, camera follow feels off
-  (plus retail right-analog check), and Career intro-skip (`T7f`) plus Pause
-  Competition Restart / Quit-Return (`E4d2`) remain unverified.
+- **Post-Run-10 4-item coding batch (`T7o` + `T7g` + `T7n`) — IMPLEMENTED &
+  SOURCE-REVIEWED (UNCOMPILED / UNVERIFIED under owner's no-build/no-run
+  directive):**
+  - `T7o` (`id=73` stop): added monotonic `vm_native_sequence` to
+    `native_wscript_process.h` and scoped `vm_native_owner`/`vm_native_generation`
+    binding with synchronous owned `object_stop` retirement in
+    `ssx3_wscript_vm_execute` and `ssx3_wscript_vm_resume` (`native_wscript_vm.c`).
+  - `T7g` (disappearing ground patches): fixed duplicate inverted occlusion-plane
+    comparison in `sphere_blocked()` (`native_gameplay_lens_collect.c`) that was
+    occluding terrain patches and static world objects.
+  - `T7g` (camera follow & right-analog audit): fixed inverted 15 km/h speed
+    comparison in `ssx3_game_view_adjust_transition` (`native_game_view_adjust.c`)
+    that activated low-speed stationary camera-hold during normal riding above
+    15 km/h instead of below 15 km/h; verified against retail input maps and
+    executable that SSX3 has no manual gameplay right-analog camera orbit or
+    look-behind (right analog is bound to BoardPress, BoardPivot, and OllieHeld).
+  - `T7n` (progressive FPS drop, low baseline FPS & slow loading): stopped
+    `ssx3_graphics_bind_texture` from force-flushing batches on every texture
+    bind (`startup_native_graphics.c`, `native_graphics_owner.h/.c`) via
+    non-flushing `RETAIN` and batch-deferred texture releases plus bounded
+    per-`image_call` window pumping; gated unconditional per-frame render capture
+    behind `ssx3_startup_native_graphics_display_active`; upgraded
+    `gpu_vulkan_runtime_draw.c` from a non-evicting 512-entry linear pipeline
+    cache / 256-entry sampler pool to an O(1) 4096-entry 8-way set-associative
+    LRU pipeline cache with a `VkPipelineCache` and 512-entry LRU sampler cache;
+    replaced the O(N^2) `native_packet_effect` resource loop in `gpu_gl_surface.c`
+    with O(N) tracking; and raised `native_async_file_load.c` read chunks from
+    8 KB to 256 KB.
+- **Remaining open items:** compile and runtime-verify the 4-item batch above
+  when builds/runs are re-enabled, plus Career intro-skip (`T7f`), Pause
+  Competition Restart / Quit-Return (`E4d2`), and Metro City `id=88` Crowd2D
+  `ERANGE` (`T7o`).
 
 ## Integrated source
 
@@ -128,17 +156,12 @@ Replay and row47 remain open.
 
 ## Next complete responsibilities
 
-1. **Unblock `WSCRIPT_NATIVE_STOP id=73 error=95` (`T7o`):** wire real owner
-   lifecycle/retirement for `bucket=1` actor VM callers invoking `id=73`
-   (`ssx3_sound_object_stop_matching`) in `native_wscript_native_actor.c`.
-2. **Ground disappearing & camera follow (`T7g`):** diagnose intermittent
-   disappearing ground beneath the rider (center/right of screen — terrain patch
-   culling, frustum planes, or depth/batch state) and audit camera follow +
-   right-analog behavior against retail.
-3. **Progressive FPS drop (`T7n`):** profile why gameplay degrades from 20–30 fps
-   down to 5–15 fps as the run progresses (frame-time / draw-call / batch-flush /
-   particle or dynamic-object growth / pipeline cache growth).
-4. **Runtime verification (`T7f` / `E4d2` / `T7o`):** verify Conquer the Mountain
+1. **Compile & verify the 4-item coding batch (`T7o`, `T7g`, `T7n`):** when the
+   owner re-enables builds and launches, build `ssx3_native_title` (and
+   `ssx3_native_lifecycle_test`) and verify `id=73` clearance, continuous ground
+   visibility, dynamic chase camera follow, sustained gameplay FPS, and course
+   load time.
+2. **Runtime verification (`T7f` / `E4d2` / `T7o`):** verify Conquer the Mountain
    intro-skip fix, Pause Competition Restart & Quit/Return reentry on Snow Jam,
    and Metro City `id=88` Crowd2D `ERANGE`.
 

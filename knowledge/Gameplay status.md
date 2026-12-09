@@ -8,10 +8,12 @@ initial in-game framerate improved from `<1 fps` to `20–30 fps`. Both Runs 09 
 10 stopped deterministically on `WSCRIPT_NATIVE_STOP id=73 error=95` (`ENOTSUP`)
 in `effects_1` (`bucket=1`, `state=4`). The frontend UI alpha-blending
 regression seen in Runs 09–10 has been fixed and verified via virtual-gamepad
-captures through Main Menu and Select Character. Intermittent disappearing
-ground patches, progressive FPS drop (`20–30` → `5–15 fps`), camera follow feel,
-Career post-skip gameplay (`T7f`), and Pause Competition Restart / Quit-Return
-(`E4d2`) remain open.
+captures through Main Menu and Select Character. Source fixes for `id=73`
+(`T7o`), disappearing ground patches (`T7g`), inverted camera-hold threshold
+(`T7g`), and progressive FPS drop / slow loading (`T7n`) are now **implemented
+and source-reviewed (uncompiled/unverified per owner's no-build/no-run
+directive)**; Career post-skip gameplay (`T7f`), Pause Competition Restart /
+Quit-Return (`E4d2`), and runtime verification of this batch remain open.
 
 ## Evidence and limits
 
@@ -28,6 +30,7 @@ Career post-skip gameplay (`T7f`), and Pause Competition Restart / Quit-Return
 | Phase 3 Run 07 manual normal run | Cleared `T7m` (WorldAudio) and WScript `id=77` (`T7o`), verified Snow Jam Pause → Restart (`E4d2`), and verified Conquer the Mountain clears roster `EBUSY` and movie-overlay `EPERM` to play `ABC1.mad` video (`4m09s`, `renderer_frame=5627`). | Framerate still degraded to `<1 fps` with slow loading (`T7n`), world occlusion/clipping and plain textures/leafless trees persisted (`T7g`), and skipping the Career intro movie hit `EFFECT_UPDATE_FAILURE` (`ENODATA`, `T7f`). |
 | Phase 3 Runs 09–10 manual normal runs | Verified `T7g` world textures/foliage ("textures seemed all good") and player occlusion (player no longer disappears), and `T7n` initial framerate jump from `<1 fps` to `20–30 fps` (`1m54s` / `renderer_frame=3363` in Run 09; `2m57s` / `renderer_frame=5784` in Run 10; clean retirement `cleanup_error=0`). | Both runs hit `WSCRIPT_NATIVE_STOP id=73 error=95` (`ENOTSUP`) in `effects_1` (`bucket=1`, `state=4`). Owner reported a frontend UI visual regression (broken visually though navigable), ground beneath rider intermittently invisible (center/right of screen), camera follow feeling off, and progressive FPS drop (`20–30` → `10–15 fps` in Run 09; `5–7 fps` in Run 10). Career post-skip (`T7f`) remains unverified. |
 | Frontend UI regression fix (virtual-gamepad verification) | Reverted `native_renderer_initial_raster.c` blend/depth overrides that ran after `ssx3_renderer_initialize_camera` and clobbered `SRC_ALPHA / ONE_MINUS_SRC_ALPHA` to `ONE / ZERO`; verified clean alpha-blended Title Screen, `"Checking hard disk"`, Main Menu, and Select Character (3D Zoe). | Gameplay verification of remaining `T7o` (`id=73`), `T7g` (ground patches/camera), `T7n` (progressive FPS drop), `T7f`, and `E4d2` items remains open. |
+| Post-Run-10 4-item coding batch (`T7o` + `T7g` + `T7n`, source-reviewed / uncompiled) | Implemented scoped `vm_native_owner`/`vm_native_generation` binding for direct VM execution (`id=73`), fixed duplicate inverted occlusion test in `sphere_blocked()` (disappearing ground), fixed inverted 15 km/h camera-hold comparison in `ssx3_game_view_adjust_transition` (and confirmed retail has no right-analog camera orbit), and fixed batch-breaking texture binds, unconditional per-frame render capture, non-evicting 512-entry pipeline / 256-entry sampler caches (now 4096-entry 8-way LRU + `VkPipelineCache` and 512-entry LRU), O(N^2) batch effect check, and 8 KB async file chunking. | Uncompiled and unverified per owner's no-build/no-run directive; build and gameplay verification remain open. |
 
 The observed wake and MAIN input stops did not recur in this controlled run.
 Real uinput steering/jump requests were delivered; captures show changing rider
@@ -79,13 +82,10 @@ clipping/texture fixes remain open.
 
 ## Next complete responsibilities
 
-1. Unblock `WSCRIPT_NATIVE_STOP id=73 error=95` (`T7o`) for `bucket=1` actor VM
-   callers in [WScript native actor](../ports/xbox/native/game/native_wscript_native_actor.c).
-2. Diagnose intermittent invisible ground beneath the rider (center/right of
-   screen) and audit camera follow + right-analog camera behavior against retail (`T7g`).
-3. Profile and eliminate the progressive framerate drop (`20–30` → `5–15 fps`) and
-   slow loading (`T7n`).
-4. Qualify Conquer the Mountain intro-skip (`T7f`), Pause Competition Restart and
+1. Build `ssx3_native_title` and verify the uncompiled 4-item batch when builds
+   and launches are re-enabled: `id=73` (`T7o`), ground occlusion and camera
+   follow (`T7g`), and sustained FPS / loading speed (`T7n`).
+2. Qualify Conquer the Mountain intro-skip (`T7f`), Pause Competition Restart and
    Quit/Return reentry (`E4d2`), and Metro City `id=88` Crowd2D `ERANGE` (`T7o`).
 
 Runtime/image checks follow the [workflow](../docs/active-workflow.md). Exact
