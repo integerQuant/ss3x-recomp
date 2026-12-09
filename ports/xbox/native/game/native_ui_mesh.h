@@ -33,6 +33,7 @@ int ssx3_ui_mesh_animation_admit(const struct ssx3_ui_mesh *,
 /*1B0AF0: rebuild a four-vertex rectangle from its first source vertex,
  * then store the extent for every mesh, preserving source operation order. */
 void ssx3_ui_mesh_set_extent(struct ssx3_ui_mesh *,const float value[3]);
+void ssx3_ui_mesh_set_color(struct ssx3_ui_mesh *,const float color[4]);
 void ssx3_ui_mesh_extent(const struct ssx3_ui_mesh *,float out[3]);
 /* Original 1B05C0, called with the actual parent's X/Y translation. */
 void ssx3_ui_mesh_draw(struct ssx3_ui_mesh *,struct ssx3_renderer *,

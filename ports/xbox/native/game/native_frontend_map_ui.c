@@ -37,7 +37,7 @@ void ssx3_frontend_map_goal_style(struct ssx3_ui_object *o,int disabled)
  static const float unavailable[4]={1.0f,0.0f,0.0f,0.0f};
  if(!o)return;
  const float *v=disabled?unavailable:normal;
- for(unsigned i=0;i<4;i++)o->color[i]=v[i];
+ ssx3_ui_node_set_color(o,v);
 }
 /* B7D90 sets the actual path-node colors. Catalog paths are decoded at the
  * XBE boundary; node lookups and color writes preserve source order. */
@@ -63,21 +63,21 @@ int ssx3_frontend_map_paths(struct ssx3_ui_screen *screen,
  }
  if(special_peak>=0){
   unsigned p=(unsigned)special_peak,count=p==2?5u:6u;
-  for(unsigned i=0;i<count;i++){struct ssx3_ui_object *o=node(screen,paths[p][i]);if(o)memcpy(o->color,special_group==2?selected:other,sizeof other);}
+  for(unsigned i=0;i<count;i++){struct ssx3_ui_object *o=node(screen,paths[p][i]);if(o)ssx3_ui_node_set_color(o,special_group==2?selected:other);}
   if(special_group<2&&is_path){
    static const char *const selected_paths[3][2][3]={
     {{"abc1path","ara1path","bra0path"},{"abc1path","ass1path",NULL}},
     {{"dbc2path","dra4path",NULL},{"dbc2path","dss2path",NULL}},
     {{"ebc3path","era5path",NULL},{"ebc3path","ess3path",NULL}}};
-   for(unsigned i=0;i<3;i++){const char *n=selected_paths[p][special_group][i];if(n){struct ssx3_ui_object *o=node(screen,n);if(o)memcpy(o->color,selected,sizeof selected);}}
+   for(unsigned i=0;i<3;i++){const char *n=selected_paths[p][special_group][i];if(n){struct ssx3_ui_object *o=node(screen,n);if(o)ssx3_ui_node_set_color(o,selected);}}
   }else if(special_group<2){const struct ssx3_frontend_map_event *events=special_group==0?catalog->first:catalog->second;
    unsigned per=special_group==0?4u:5u;unsigned selected_count=special_group==0?(p==2?2u:3u):4u;
-   for(unsigned i=0;i<selected_count;i++){struct ssx3_ui_object *o=node(screen,events[p*per+i].path);if(o)memcpy(o->color,selected,sizeof selected);}}
+   for(unsigned i=0;i<selected_count;i++){struct ssx3_ui_object *o=node(screen,events[p*per+i].path);if(o)ssx3_ui_node_set_color(o,selected);}}
   return 1;
  }
  if(peak>=0&&peak<3){unsigned p=(unsigned)peak,count=p==2?5u:6u;
   for(unsigned i=0;i<count;i++){struct ssx3_ui_object *o=node(screen,paths[p][i]);
-   if(o)memcpy(o->color,!strcmp(path,paths[p][i])?selected:other,sizeof other);}}
+   if(o)ssx3_ui_node_set_color(o,!strcmp(path,paths[p][i])?selected:other);}}
  return 1;
 }
 /* Initial goal publications in B6620. These nodes are the actual live LUI
@@ -819,9 +819,9 @@ int ssx3_frontend_map_notice(struct ssx3_frontend_map_ui_state *s,struct ssx3_ui
   else if(stage==2){int peak=s->mode->map_peak,group=s->mode->map_group;
    if(peak<0||peak>=3||group<0||group>=3||choice>=8){*error=EINVAL;return 0;}
    unavailable=s->unavailable[peak][group][choice];}
-  else {static const float selected[4]={1,1,1,1};memcpy(object->color,selected,sizeof selected);return 1;}
+  else {static const float selected[4]={1,1,1,1};ssx3_ui_node_set_color(object,selected);return 1;}
   if(code==2)ssx3_frontend_map_goal_style(object,(int)unavailable);
-  else {static const float selected[4]={1,1,1,1};memcpy(object->color,selected,sizeof selected);
+  else {static const float selected[4]={1,1,1,1};ssx3_ui_node_set_color(object,selected);
    if(stage==1||stage==2){struct ssx3_ui_object *indicator=node(s->map,stage==1?"pghl":"ehl");
     if(indicator)indicator->position[1]=ssx3_native_original_add_f32(object->position[1],100.0f);}}
   return 1;

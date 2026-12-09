@@ -288,7 +288,7 @@ static int apply(struct ssx3_ui_context *base,int active,int *error)
   if(a&&a->definition&&a->definition->node_kind==7){((struct ssx3_ui_text *)a)->text_flags|=0x20;a->flags&=~8u;}
   if(b&&b->definition&&b->definition->node_kind==7){((struct ssx3_ui_text *)b)->text_flags|=0x20;b->flags&=~8u;}
   if(!o->purchase&&c&&c->definition&&c->definition->node_kind==7){((struct ssx3_ui_text *)c)->text_flags|=0x20;c->flags&=~8u;}
-  const float tint[4]={1.0f,0.6f,0.6f,0.6f};if(o->boxes[1])memcpy(o->boxes[1]->color,tint,sizeof tint);if(o->boxes[3])memcpy(o->boxes[3]->color,tint,sizeof tint);}
+  const float tint[4]={1.0f,0.6f,0.6f,0.6f};if(o->boxes[1])ssx3_ui_node_set_color(o->boxes[1],tint);if(o->boxes[3])ssx3_ui_node_set_color(o->boxes[3],tint);}
  return base_apply(o,error);
 }
 static int poll(struct ssx3_ui_context *base,int *complete,int *error)

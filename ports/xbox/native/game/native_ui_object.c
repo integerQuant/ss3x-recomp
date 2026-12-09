@@ -96,3 +96,8 @@ void ssx3_ui_node_set_extent(struct ssx3_ui_object *object,const float value[3])
  if(object->node_ops&&object->node_ops->set_extent){object->node_ops->set_extent(object,value);return;}
  object->parameters[0]=value[0];object->parameters[1]=value[1];object->parameters[2]=value[2];
 }
+void ssx3_ui_node_set_color(struct ssx3_ui_object *object,const float color[4])
+{
+ if(object->node_ops&&object->node_ops->set_color){object->node_ops->set_color(object,color);return;}
+ memcpy(object->color,color,sizeof object->color);
+}
