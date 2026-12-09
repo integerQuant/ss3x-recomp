@@ -108,7 +108,7 @@ static int sphere_blocked(const struct lens_groups *groups,uint32_t mask,const f
   const struct ssx3_grid_occlusion_volume *v=groups->occlusion->candidates[i].volume;unsigned inside=1;
   for(unsigned j=0;j<5;j++){
    enum ssx3_numeric_order order=ssx3_native_original_compare_f32(plane_dot(point,j?v->edge_planes[j-1]:v->primary),sphere[3]);
-   if(order==SSX3_NUM_GREATER||order==SSX3_NUM_UNORDERED){inside=0;break;}
+   if(order==SSX3_NUM_LESS||order==SSX3_NUM_EQUAL){inside=0;break;}
   }
   if(inside)return 1;
  }return 0;
