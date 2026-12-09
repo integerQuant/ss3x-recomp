@@ -112,7 +112,7 @@ int ssx3_grid_occlusion_test(const struct ssx3_grid_occlusion_owner *o,const flo
   struct ssx3_grid_occlusion_volume *v=o->candidates[i].volume;int inside=1;
   for(unsigned j=0;j<5;j++){const float *plane=j?v->edge_planes[j-1]:v->primary;
    enum ssx3_numeric_order order=ssx3_native_original_compare_f32(dot(p,_mm_loadu_ps(plane)),sphere[3]);
-   if(order==SSX3_NUM_GREATER||order==SSX3_NUM_UNORDERED){inside=0;break;}}
+   if(order==SSX3_NUM_LESS||order==SSX3_NUM_EQUAL){inside=0;break;}}
   if(inside){*blocked=1;return 0;}
  }return 0;
 }

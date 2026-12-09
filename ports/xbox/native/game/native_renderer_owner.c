@@ -68,8 +68,39 @@ void ssx3_render_world_initialize(struct ssx3_render_world *world)
  ssx3_native_weather_initialize(&world->weather);
  world->globals.grid_draw_enabled=1;
  world->globals.clear_alpha=255;
+ world->globals.environment.aspect_numerator=0.05f;
+ world->globals.environment.aspect_denominator=1.0f;
+ world->globals.environment.display_width=4096;
+ world->globals.environment.display_height=32640;
+ world->globals.environment.fog_scale=0.8f;
+ {static const float env_material[13]={0.0f,1.0f,0.0f,0.0f,1.0f,1.0f,0.0f,0.0f,0.299f,0.587f,0.114f,0.0f,0.3333f};
+  memcpy(world->globals.environment.material,env_material,sizeof env_material);}
  world->globals.environment.fog_mode=1;world->globals.environment.fog_start=8500.0f;
  world->globals.environment.fog_end=30000.0f;world->globals.environment.fog_density=5.0f;
+ world->globals.environment.depth_divisor=100.0f;
+ world->globals.environment.depth_offset=-50000.0f;
+ world->globals.environment.direction_origin[1]=1000.0f;
+ world->globals.environment.direction_origin[2]=-500.0f;
+ for(unsigned i=0;i<4;i++){
+  world->globals.environment.normal_three[i]=3.0f;
+  world->globals.environment.normal_half[i]=0.5f;
+  world->globals.environment.world_vector[i]=1.3f;
+ }
+ world->globals.environment.environment_scale[0]=1.0f;
+ {static const float env_tail[7]={0.6f,0.6f,0.7f,1.0f,0.4f,0.4f,0.4f};
+  memcpy(world->globals.environment.material_tail,env_tail,sizeof env_tail);}
+ {static const float env_rnum[8]={0.5f,0.5f,0.5f,0.5f,1.0f,1.0f,0.0f,0.0f};
+  static const float env_rden[8]={1.0f,1.0f,1.0f,1.0f,1.0f,120.0f,1.0f,1.0f};
+  memcpy(world->globals.environment.ratio_numerator,env_rnum,sizeof env_rnum);
+  memcpy(world->globals.environment.ratio_denominator,env_rden,sizeof env_rden);}
+ {static const float env_enum[3]={1.0f,5.3f,9.0f};
+  static const float env_ones[3]={1.0f,1.0f,1.0f};
+  memcpy(world->globals.environment.extra_numerator,env_enum,sizeof env_enum);
+  memcpy(world->globals.environment.extra_scale,env_ones,sizeof env_ones);
+  memcpy(world->globals.environment.extra_denominator,env_ones,sizeof env_ones);}
+ world->globals.environment.terminal_numerator=1.0f;
+ world->globals.environment.terminal_denominator=1.0f;
+ world->globals.environment.source_words[2]=1.0f;
  for(unsigned i=0;i<5;i++)world->visual_material[i]=1.0f;
  world->globals.environment.fog_enabled=1; /* Original30A5C4 starts enabled. */
  world->globals.fog_color[0]=1.0f;world->globals.fog_color[1]=0x1.d91688p-2f;

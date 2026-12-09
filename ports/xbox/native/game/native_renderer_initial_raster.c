@@ -20,7 +20,12 @@ void ssx3_renderer_initialize_raster_fields(struct ssx3_renderer *r)
 {
  struct ssx3_native_raster *s=&r->graphics->raster;
  s->cull=SSX3_CULL_NONE;
+ s->depth_write=1;
+ s->depth_compare=VK_COMPARE_OP_LESS_OR_EQUAL;
  s->blend_enabled=1;
+ s->blend_source=VK_BLEND_FACTOR_ONE;
+ s->blend_destination=VK_BLEND_FACTOR_ZERO;
+ s->blend_operation=VK_BLEND_OP_ADD;
  ssx3_native_stencil_init(s);
  ssx3_renderer_set_depth_mode(r,r->owner->world->depth_mode);
  r->globals->native_fog.enabled=1;

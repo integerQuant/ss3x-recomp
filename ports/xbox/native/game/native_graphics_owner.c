@@ -54,6 +54,7 @@ int ssx3_renderer_frame_clear_targets(struct ssx3_renderer *r,
 {
     struct ssx3_graphics *g=r->graphics;
     if (g->failed || g->clear_active) return 0;
+    if (!ssx3_graphics_flush(g)) return 0;
     g->clear_color_hold=g->color_target;
     if (g->clear_color_hold && !retain_surface(g,&g->clear_color_hold)) {release_clear_holds(g);return 0;}
     g->clear_depth_hold=g->depth_target;
@@ -232,6 +233,7 @@ int ssx3_renderer_set_targets(struct ssx3_renderer *r, struct ssx3_native_surfac
     struct ssx3_graphics *g=r->graphics;
     if (g->failed || g->clear_active || g->pending_color || g->pending_depth ||
         g->retired_color || g->retired_depth) return 0;
+    if (!ssx3_graphics_flush(g)) return 0;
     if (color) {
         g->pending_color=color;
         if (!retain_surface(g,&g->pending_color)) return 0;
