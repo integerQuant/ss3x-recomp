@@ -42,6 +42,7 @@ and full runtime verification across Snow Jam, Metro City, and Career remain ope
 | Phase 3 Run 11b manual normal run (`T7o` + `T7g` + `T7n` verified) | Compiled and verified all four post-Run-10 fixes (`2m04s`, `renderer_frame=5172`, clean retirement `cleanup_error=0`): `id=73` cleared, ground/world occlusion and chase camera follow looked good, more world geometry rendered, and gameplay sustained **>20 fps** (up to **60 fps** in lighter areas) with no progressive FPS drop. | Stopped on `SCENE_DRAW_FAILURE error=95` (`ENOTSUP`, `owner=Sound_frame`) from `ssx3_world_audio_group_update` (`g->state != 0` crowd air-tier stub). Owner observed PS1-like mid-range geometry shifting / low quality until close. |
 | Post-Run-11b batch (`T7h10` + `T7g`, compiled / unverified) | Implemented full retail crowd air-tier evaluation and MIDI cue playback in `native_world_audio_group.h/.c` + `SOUND_FRAME_FAILURE` logging in `native_sound_process.c`; fixed terrain `edge_index()` right-edge mapping (`17/33/41/57` → `15/31/39/55`) in `native_renderer_grid_cache.c` and wired `ssx3_renderer_grid_set_fade()` in `native_gameplay_lens_collect.c`; completed codebase-wide x87 FP comparison audit (no additional inverted comparisons found). | Compiled cleanly; awaiting runtime verification in next owner-approved run. |
 | Course UI highlight + Metro City `id=88` + Career Freeride batch (`T7g` + `T7o` + `T7f`, compiled / unverified) | Capture run incidentally verified Conquer the Mountain `ABC1.mad` intro-skip cleared `EFFECT_UPDATE_FAILURE error=61` (`ENODATA`), advancing to State 10 → State 1 `STATE2_SCHEDULER_FAILURE error=95` (`pending=1, pending_arg=1`). Implemented retail `UIMesh::set_color` (`ssx3_ui_node_set_color` / `ssx3_ui_mesh_set_color` in `native_ui_object.h/.c` and `native_ui_mesh.h/.c`) and routed `native_frontend_map_ui.c` + frontend color writers through it so unselected course strips turn orange/gold instead of staying all red; fixed `ssx3_grid_object_read_quad` (`native_grid_object_quad.c`) to index `secondary_tile` colors with `object->draw.variant` instead of `model->descriptor.first_vertex` (clearing `ERANGE` on 27 Metro City objects and 70 objects across 6 other sections); allowed State 10 → State 1 `pending_argument == 1` in `ssx3_gameplay_state_enter_one` (`native_gameplay_state_transition.c`). | Compiled cleanly; awaiting runtime verification in next owner-approved run. |
+| 4-part performance batch (`T7n`, compiled / unverified) | Implemented all 4 parts targeting locked 60 fps at 640x480 before higher-resolution scaling: (1) zero-RPC 512-slot source-thread texture bind cache (`native_graphics_owner.h/.c`, `native_texture_table.c`, `native_renderer_targets.c`) + O(1) batch texture dedup (`gpu_gl_surface.c`); (2) 2048-draw full-frame Vulkan batching, shared `VkRenderPass` + 32-slot image-ID-keyed `VkFramebuffer` cache, single shared per-batch `VkDescriptorPool`, 128x4-way hashed sampler cache, and O(1) heap image-barrier dedup (`gpu_vulkan_runtime_draw.h/.c`, `gpu_vulkan_images.h/.c`, `gpu_vulkan_core.h`); (3) persistently-mapped bump-allocated Vulkan geometry/uniform arenas + pre-allocated batch draw structs + chunked slab packet scratch arena (`native_frame_packet.h/.c`) + reusable patch geometry scratch buffer (`native_patch_geometry.h/.c`, `native_patch_draw.c`); (4) enabled `-O2` on `ssx3_vulkan_backend` in `Vulkan.cmake` under `SSX3_DEBUG_PROBE_OPTIMIZE` (previously `-O0`). | Compiled cleanly (`ssx3_native_title` and `ssx3_native_lifecycle_test`, zero new warnings); awaiting runtime verification before adding 1080p/4K scaling. |
 
 The observed wake and MAIN input stops did not recur in this controlled run.
 Real uinput steering/jump requests were delivered; captures show changing rider
@@ -94,11 +95,15 @@ clipping/texture fixes remain open.
 ## Next complete responsibilities
 
 1. Runtime-verify the compiled batches on Snow Jam, Metro City, and Conquer the
-   Mountain: `Sound_frame` crowd air-tier MIDI playback (`T7h10`), terrain
-   right-edge LOD stitching / sort priority (`T7g`), course/peak map strip
-   highlighting (`T7g`/`T7d`), Metro City `id=88` Crowd2D (`T7o`), and Conquer
-   the Mountain Freeride entry past `ABC1.mad` skip (`T7f`).
-2. Qualify Pause Competition Restart and Quit/Return reentry (`E4d2`).
+   Mountain: 4-part performance batch targeting locked 60 fps at 640x480 (`T7n`,
+   prerequisite for higher-resolution scaling), `Sound_frame` crowd air-tier
+   MIDI playback (`T7h10`), terrain right-edge LOD stitching / sort priority
+   (`T7g`), course/peak map strip highlighting (`T7g`/`T7d`), Metro City `id=88`
+   Crowd2D (`T7o`), and Conquer the Mountain Freeride entry past `ABC1.mad` skip
+   (`T7f`).
+2. After verifying locked 60 fps at 640x480, implement and test higher-resolution
+   (1080p/4K) rendering scaling.
+3. Qualify Pause Competition Restart and Quit/Return reentry (`E4d2`).
 
 Runtime/image checks follow the [workflow](../docs/active-workflow.md). Exact
 binaries, source snapshots, input receipts and captures remain in ignored local

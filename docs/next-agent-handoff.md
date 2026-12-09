@@ -196,10 +196,51 @@ optimized Debug production-title build (audits off). Phase 3 Run 07 (4m09s,
     intro-movie skip `ENODATA`.
 Replay and row47 remain open.
 
+## 4-part performance batch (`T7n` — IMPLEMENTED, SOURCE-REVIEWED & COMPILED, AWAITING RUNTIME VERIFICATION)
+
+Target: locked 60 fps at 640x480 before adding 1080p/4K scaling. All four parts
+are implemented, source-reviewed, and compiled cleanly in `ssx3_native_title`
+and `ssx3_native_lifecycle_test` (zero new warnings):
+1. **Part 1 — Zero-RPC texture bind/release + O(1) batch texture dedup:**
+   replaced per-bind/per-release synchronous `SSX3_IMAGE_RETAIN`/`RELEASE` RPCs
+   with a 512-slot open-addressed source-thread texture cache (`bind_refs` +
+   LRU eviction + explicit eviction before texture/target retirement in
+   `native_graphics_owner.h/.c`, `native_texture_table.c`,
+   `native_renderer_targets.c`, `native_graphics_display.c`, and
+   `native_renderer_process.c`), and replaced the O(N×unique) linear scan in
+   `gpu_gl_surface.c` (`SSX3_IMAGE_BATCH_DRAW`) with an O(1) generation-stamped
+   pointer hash table.
+2. **Part 2 — Full-frame Vulkan batching + cached `VkFramebuffer` + shared
+   descriptor pool + O(1) sampler cache:** raised
+   `SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT` from `128u` to `2048u`, added canonical
+   shared `VkRenderPass` + 32-slot image-ID-keyed `VkFramebuffer` cache
+   (`gpu_vulkan_core.h`, `gpu_vulkan_images.h/.c`), replaced 1-set-per-draw
+   descriptor pools with one shared per-batch `VkDescriptorPool` reset once per
+   batch, hashed the 512-slot sampler cache into `128x4` sets/ways, and moved
+   batch image-barrier deduplication off the stack into a heap-owned O(1)
+   generation-stamped hash table (`gpu_vulkan_runtime_draw.h/.c`).
+3. **Part 3 — Bump-allocated persistently-mapped Vulkan arenas + zero-malloc
+   packet/patch geometry:** added persistently-mapped bump-allocated
+   `batch_geom_arena` (`VERTEX|INDEX`) and `batch_uniform_arena` (`UNIFORM`)
+   (`8 MiB` initial, growing up to `32 MiB` on overflow with safe standalone
+   fallback) plus pre-allocated `batch_draw_slots[2048]` in
+   `gpu_vulkan_runtime_draw.c`, added a chunked 4 MiB slab packet scratch arena
+   in both copies of `native_frame_packet.h/.c` wired into
+   `native_graphics_owner.h/.c` (allocating only the active uniform layout and
+   resetting in O(slabs) per flush), and added reusable renderer-owned patch
+   scratch storage in `native_patch_geometry.h/.c`, `native_patch_draw.c`,
+   `native_patch.c`, and `native_renderer_internal.h`.
+4. **Part 4 — Optimized `ssx3_vulkan_backend` in CMake:** enabled
+   `$<$<CONFIG:Debug>:-O2>` under `SSX3_DEBUG_PROBE_OPTIMIZE` in
+   `ports/xbox/cmake/Vulkan.cmake` (matching `NativeTitle.cmake` and
+   `NativeAudioHost.cmake`; `ssx3_vulkan_backend` had previously been compiled
+   at `-O0`).
+
 ## Next complete responsibilities
 
-1. **Runtime-verify the compiled batches (`T7h10`, `T7g`, `T7o`, `T7f`):** on
-   the next owner-approved run of `ssx3_native_title`, confirm that:
+1. **Runtime-verify the compiled batches (`T7n`, `T7h10`, `T7g`, `T7o`, `T7f`):**
+   on the next owner-approved run of `ssx3_native_title`, confirm:
+   - Locked 60 fps sustained at 640x480 on Snow Jam and Metro City (`T7n`).
    - Peak/Mode/Course selection highlights only the selected course strip(s) in
      red while unselected strips render orange/gold (`T7g`/`T7d`).
    - `Sound_frame` clears the `error=95` airborne crowd stop (`T7h10`) and
@@ -208,7 +249,10 @@ Replay and row47 remain open.
    - Metro City clears `WSCRIPT_NATIVE_STOP id=88 error=34` (`T7o`).
    - Conquer the Mountain advances cleanly past `ABC1.mad` skip into Freeride
      gameplay (`T7f`).
-2. **Runtime verification (`E4d2`):** verify Pause Competition Restart and
+2. **Higher-resolution rendering (after 60 fps locked at 640x480):** implement
+   and test 1080p/4K internal resolution scaling once 640x480 performance is
+   verified.
+3. **Runtime verification (`E4d2`):** verify Pause Competition Restart and
    Quit/Return reentry on Snow Jam.
 
 ## Working policy
