@@ -44,6 +44,8 @@ struct ssx3_graphics {
     struct ssx3_native_surface *packet_color,*packet_depth;
     struct ssx3_native_texture *packet_textures[3];
     struct ssx3_native_texture *packet_draw_textures[SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT][3];
+    struct ssx3_native_texture *packet_deferred_releases[SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT*4u];
+    unsigned packet_deferred_release_count;
     unsigned display_reset_active;
     unsigned present_active;
     unsigned visibility_available;

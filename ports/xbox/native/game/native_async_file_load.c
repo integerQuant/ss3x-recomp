@@ -104,8 +104,8 @@ static void completed(struct ssx3_native_file_request *q,void *context)
  if(job==SSX3_NATIVE_FILE_OPEN&&o->file&&okay&&o->allocate_buffer)launch(o,SSX3_NATIVE_FILE_SIZE,0);
  else if(okay&&((job==SSX3_NATIVE_FILE_OPEN&&o->file&&!o->allocate_buffer)||
                  (job==SSX3_NATIVE_FILE_SIZE&&o->destination)||
-                 (job==SSX3_NATIVE_FILE_READ&&result.transferred>=8192))){
-  size_t remaining=o->requested-o->transferred;if(remaining>8192)remaining=8192;launch(o,SSX3_NATIVE_FILE_READ,remaining);
+                 (job==SSX3_NATIVE_FILE_READ&&result.transferred>=262144u))){
+  size_t remaining=o->requested-o->transferred;if(remaining>262144u)remaining=262144u;launch(o,SSX3_NATIVE_FILE_READ,remaining);
  }else if(job!=SSX3_NATIVE_FILE_CLOSE&&o->file)launch(o,SSX3_NATIVE_FILE_CLOSE,0);
  current_callback=callback.previous;c->retired=1;if(!c->loans)free(c);--o->callbacks;pthread_cond_broadcast(&o->changed);pthread_mutex_unlock(&o->lock);
 }

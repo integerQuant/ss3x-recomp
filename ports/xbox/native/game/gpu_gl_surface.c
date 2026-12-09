@@ -1735,6 +1735,9 @@ enum ssx3_vk_status ssx3_gpu_gl_surface_native_image(ssx3_gpu_gl_surface *s, ssx
             status=ssx3_native_render_frame_capture_draw(*s->capture_slot,&target,q->batch_requests,q->batch_count);
             if(status){s->capture_failed=1;break;}s->capture_pending=1;s->capture_count=q->batch_count;
         }
+        ssx3_gpu_gl_resource *seen_res[4]={NULL};
+        uint64_t seen_draws[4]={0},seen_writes[4]={0};
+        unsigned seen_res_count=0;
         for(unsigned i=0;i<q->batch_count;i++){
             const struct ssx3_vk_runtime_draw_request *draw=q->batch_requests[i];
             if(!draw||draw->source_readback||draw->measure_visibility||draw->defer_submit!=1){status=SSX3_VK_ARGUMENT;break;}
@@ -1742,10 +1745,17 @@ enum ssx3_vk_status ssx3_gpu_gl_surface_native_image(ssx3_gpu_gl_surface *s, ssx
             status=native_default_effect_prepare(s,&s->native_packet_effect[i],color,depth,draw->color_mask!=0,draw->depth_enable&&draw->depth_write,stencil_write,0);
             if(status)break;
             for(unsigned j=0;j<s->native_packet_effect[i].count;j++){
-                ssx3_gpu_gl_resource *resource=s->native_packet_effect[i].resources[j];uint64_t draws=0,writes=0;
-                for(unsigned k=0;k<=i;k++)for(unsigned n=0;n<s->native_packet_effect[k].count;n++)
-                    if(s->native_packet_effect[k].resources[n]==resource){draws++;writes+=s->native_packet_effect[k].planes[n]!=0;}
-                if(UINT64_MAX-resource->info.content_epoch<writes||UINT64_MAX-resource->info.draw_generation<draws){status=SSX3_VK_LIMIT;break;}
+                ssx3_gpu_gl_resource *resource=s->native_packet_effect[i].resources[j];
+                unsigned idx=seen_res_count;
+                for(unsigned m=0;m<seen_res_count;m++)if(seen_res[m]==resource){idx=m;break;}
+                if(idx==seen_res_count){
+                    if(seen_res_count>=4){status=SSX3_VK_LIMIT;break;}
+                    seen_res[seen_res_count]=resource;seen_draws[seen_res_count]=0;seen_writes[seen_res_count]=0;
+                    seen_res_count++;
+                }
+                seen_draws[idx]++;
+                seen_writes[idx]+=s->native_packet_effect[i].planes[j]!=0;
+                if(UINT64_MAX-resource->info.content_epoch<seen_writes[idx]||UINT64_MAX-resource->info.draw_generation<seen_draws[idx]){status=SSX3_VK_LIMIT;break;}
             }
             if(status)break;
         }
