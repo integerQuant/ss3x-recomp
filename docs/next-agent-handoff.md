@@ -27,11 +27,16 @@ on the latest build (`T7g` + `T7n` + 111/111 `T7o`) verified:
   `WSCRIPT_NATIVE_STOP id=73 error=95` (`ENOTSUP`) in `effects_1` (`bucket=1`,
   `state=4`, clean retirement `cleanup_error=0`), caused by the
   `vm_native_owner`/`vm_native_generation` caller guard inside `id=73`.
-- **Remaining visual/input/mode items:** frontend menus show a visual regression
-  introduced in the latest batch (broken visually though navigable), ground
-  patches beneath the rider intermittently disappear at center/right of screen,
-  camera follow feels off (plus retail right-analog check), and Career intro-skip
-  (`T7f`) plus Pause Competition Restart / Quit-Return (`E4d2`) remain unverified.
+- **Frontend UI regression (`T7g`) — FIXED & VERIFIED:** Reverted the
+  `native_renderer_initial_raster.c` blend/depth overrides that were running
+  after `ssx3_renderer_initialize_camera` and silently overwriting
+  `default_state`'s `SRC_ALPHA / ONE_MINUS_SRC_ALPHA` factors to `ONE / ZERO`
+  without updating `r->current.raster`. Verified cleanly via virtual-gamepad
+  captures through Title Screen, Main Menu, and Select Character (3D Zoe).
+- **Remaining visual/input/mode items:** ground patches beneath the rider
+  intermittently disappear at center/right of screen, camera follow feels off
+  (plus retail right-analog check), and Career intro-skip (`T7f`) plus Pause
+  Competition Restart / Quit-Return (`E4d2`) remain unverified.
 
 ## Integrated source
 
@@ -123,20 +128,17 @@ Replay and row47 remain open.
 
 ## Next complete responsibilities
 
-1. **Frontend UI regression (`T7g`):** bisect and fix the frontend visual breakage
-   introduced in the latest batch (`native_renderer_initial_raster.c` default
-   depth/blend state vs `gpu_vulkan_runtime_draw.c` single-renderpass batching).
-2. **Unblock `WSCRIPT_NATIVE_STOP id=73 error=95` (`T7o`):** wire real owner
+1. **Unblock `WSCRIPT_NATIVE_STOP id=73 error=95` (`T7o`):** wire real owner
    lifecycle/retirement for `bucket=1` actor VM callers invoking `id=73`
    (`ssx3_sound_object_stop_matching`) in `native_wscript_native_actor.c`.
-3. **Ground disappearing & camera follow (`T7g`):** diagnose intermittent
+2. **Ground disappearing & camera follow (`T7g`):** diagnose intermittent
    disappearing ground beneath the rider (center/right of screen — terrain patch
    culling, frustum planes, or depth/batch state) and audit camera follow +
    right-analog behavior against retail.
-4. **Progressive FPS drop (`T7n`):** profile why gameplay degrades from 20–30 fps
+3. **Progressive FPS drop (`T7n`):** profile why gameplay degrades from 20–30 fps
    down to 5–15 fps as the run progresses (frame-time / draw-call / batch-flush /
    particle or dynamic-object growth / pipeline cache growth).
-5. **Runtime verification (`T7f` / `E4d2` / `T7o`):** verify Conquer the Mountain
+4. **Runtime verification (`T7f` / `E4d2` / `T7o`):** verify Conquer the Mountain
    intro-skip fix, Pause Competition Restart & Quit/Return reentry on Snow Jam,
    and Metro City `id=88` Crowd2D `ERANGE`.
 
