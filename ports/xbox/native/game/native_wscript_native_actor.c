@@ -1107,6 +1107,28 @@ int ssx3_wscript_invoke_native(struct ssx3_wscript_process *p,unsigned index,con
    if(!m||n<0||n>=m->player_count||n>=6||!m->players[n])return ERANGE;
    struct ssx3_player *player=m->players[n];if(player->manager_owner!=m)return EINVAL;
    player->frame_flag_45c=1;}
+ } else if(index==51){
+  uint32_t words[2]={UINT32_MAX,0};
+  for(size_t i=0;i<count;i++){if(args[i].slot>=2)return ERANGE;words[args[i].slot]=args[i].value.value.bits;}
+  int32_t id;memcpy(&id,&words[0],4);int result=0;
+  int e=ssx3_wscript_challenge_request(p,0,id,&result);if(e)return e;
+ } else if(index==56||index==57){
+  uint32_t words[2]={UINT32_MAX,0};
+  for(size_t i=0;i<count;i++){if(args[i].slot>=2)return ERANGE;words[args[i].slot]=args[i].value.value.bits;}
+  int32_t tag;memcpy(&tag,&words[0],4);
+  struct ssx3_wscript_mission_node *node=p->mission_current;
+  if(node&&node->definition.children){
+   for(size_t i=0;i<node->definition.child_count;i++){
+    if(node->definition.children[i].source_kind!=tag)continue;
+    if(node->current_child>=0&&(size_t)node->current_child<node->definition.child_count){
+     struct ssx3_wscript_mission_child *prev=&node->definition.children[node->current_child];
+     if(index==57&&prev->state!=3){prev->state=3;int e=ssx3_wscript_execute_child_program(p,prev,&prev->handlers[2]);if(e)return e;}
+     else prev->state=3;}
+    node->current_child=(int32_t)i;
+    struct ssx3_wscript_mission_child *next=&node->definition.children[i];
+    if(next->state!=1){next->state=1;int e=ssx3_wscript_execute_child_program(p,next,&next->handlers[0]);if(e)return e;}
+    break;}}
+  struct ssx3_world_map_value value={.type=1,.value.bits=0};ssx3_world_map_value_assign(out,&value);return 0;
  } else return ENOTSUP; /* real native operation owner still unconverted */
  ssx3_world_map_value_assign(out,&(struct ssx3_world_map_value){0});return 0;
 }

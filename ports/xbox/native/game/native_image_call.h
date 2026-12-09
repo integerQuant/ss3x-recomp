@@ -41,6 +41,7 @@ struct ssx3_native_image_call {
     struct ssx3_native_texture *draw_texture, *draw_lightmap, *draw_reflection;
     const struct ssx3_vk_runtime_draw_request *draw_request;
     const struct ssx3_vk_runtime_draw_request *const *batch_requests;
+    struct ssx3_native_texture *const (*batch_textures)[3];
     unsigned batch_count, batch_active;
     unsigned draw_active;
     unsigned visibility_available;

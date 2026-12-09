@@ -66,7 +66,7 @@ int ssx3_native_gameplay_open_viewport_effect(struct ssx3_native_gameplay_state 
  if(g->process->effect_buckets.buckets[3].flags&1u)return ENOTSUP;
  if(r->owner->viewport_limit_borrowers==UINT_MAX)return EOVERFLOW;
  struct ssx3_gameplay_viewport_effect *o=calloc(1,sizeof *o);if(!o)return ENOMEM;
- o->node.ops=&ops;o->game=g;o->renderer=r->owner;
+ o->node.ops=&ops;o->game=g;o->renderer=r->owner;o->elapsed_written=1;o->duration_written=1;
  int e=ssx3_game_effect_bucket_insert(&g->process->effect_buckets,3,&o->node);
  if(e){free(o);return e;}
  ++o->renderer->viewport_limit_borrowers;g->viewport_effect=o;

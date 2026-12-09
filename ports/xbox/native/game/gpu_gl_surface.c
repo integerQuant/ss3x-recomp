@@ -109,7 +109,8 @@ struct ssx3_gpu_gl_surface {
     struct ssx3_vk_transfer *native_readback;
     struct ssx3_vk_runtime_draw_batch *native_packet_batch;
     struct ssx3_native_surface *packet_color,*packet_depth;
-    struct ssx3_native_texture *packet_textures[3];
+    struct ssx3_native_texture *packet_textures[SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT*3u];
+    unsigned packet_texture_count;
     struct ssx3_native_image_clear *native_clear;
     struct ssx3_native_texture *native_upload;
     struct ssx3_native_render_frame_version **capture_slot;
@@ -208,7 +209,7 @@ static enum ssx3_gpu_gl_status enter(ssx3_gpu_gl_surface *s){
     enum ssx3_gpu_gl_status status=enter_native_owner(s);
     if(status)return status;
     /* Legacy operations cannot retire or discard a native owner's command. */
-    if(s->native_readback||s->native_draw||s->native_clear||s->native_upload||s->native_packet_batch||s->packet_color||s->packet_depth||s->packet_textures[0]||s->packet_textures[1]||s->packet_textures[2]){
+    if(s->native_readback||s->native_draw||s->native_clear||s->native_upload||s->native_packet_batch||s->packet_color||s->packet_depth||s->packet_texture_count){
         pthread_mutex_unlock(&s->lock);return SSX3_GPU_GL_BUSY;
     }
     return SSX3_GPU_GL_OK;
@@ -1536,7 +1537,8 @@ static enum ssx3_vk_status native_packet_close(ssx3_gpu_gl_surface *s)
  if(status)return status;
  if(s->packet_color){status=ssx3_native_surface_release(&s->packet_color);if(status)return status;}
  if(s->packet_depth){status=ssx3_native_surface_release(&s->packet_depth);if(status)return status;}
- for(unsigned i=0;i<3;i++)if(s->packet_textures[i]){status=ssx3_native_texture_release(&s->packet_textures[i]);if(status)return status;}
+ for(unsigned i=0;i<s->packet_texture_count;i++)if(s->packet_textures[i]){status=ssx3_native_texture_release(&s->packet_textures[i]);if(status)return status;}
+ s->packet_texture_count=0;
  memset(s->native_packet_effect,0,sizeof s->native_packet_effect);return SSX3_VK_OK;
 }
 enum ssx3_vk_status ssx3_gpu_gl_surface_native_image(ssx3_gpu_gl_surface *s, ssx3_gpu_gl_resource *legacy,
@@ -1550,7 +1552,7 @@ enum ssx3_vk_status ssx3_gpu_gl_surface_native_image(ssx3_gpu_gl_surface *s, ssx
     int cleanup=ssx3_native_image_operation_is_cleanup(q->operation);
     if (!s->backend_ready || (s->closing&&!cleanup)) status=SSX3_VK_NOT_READY;
     else if (s->batch_resource || s->pending_resource) status=SSX3_VK_BUSY;
-    else if ((s->native_packet_batch||s->packet_color||s->packet_depth||s->packet_textures[0]||s->packet_textures[1]||s->packet_textures[2]) && q->operation!=SSX3_IMAGE_BATCH_CLOSE) status=SSX3_VK_BUSY;
+    else if ((s->native_packet_batch||s->packet_color||s->packet_depth||s->packet_texture_count) && q->operation!=SSX3_IMAGE_BATCH_CLOSE) status=SSX3_VK_BUSY;
     else if (s->native_readback && !(q->readback_transfer==s->native_readback &&
              (q->operation==SSX3_IMAGE_READBACK_FINISH || q->operation==SSX3_IMAGE_READBACK_CLOSE))) status=SSX3_VK_BUSY;
     else if (s->native_draw && q->operation!=SSX3_IMAGE_DRAW_RESUME &&
@@ -1722,6 +1724,10 @@ enum ssx3_vk_status ssx3_gpu_gl_surface_native_image(ssx3_gpu_gl_surface *s, ssx
         struct ssx3_vk_image *textures[3]={q->draw_texture?ssx3_native_texture_image(q->draw_texture):NULL,q->draw_lightmap?ssx3_native_texture_image(q->draw_lightmap):NULL,q->draw_reflection?ssx3_native_texture_image(q->draw_reflection):NULL};
         if(!color||color->owner!=s->vk||(depth&&depth->owner!=s->vk)){status=SSX3_VK_ARGUMENT;break;}
         for(unsigned i=0;i<3;i++)if(textures[i]&&textures[i]->owner!=s->vk){status=SSX3_VK_ARGUMENT;break;}
+        if(!status&&q->batch_textures)for(unsigned d=0;d<q->batch_count&&!status;d++)for(unsigned i=0;i<3;i++){
+            struct ssx3_vk_image *ti=q->batch_textures[d][i]?ssx3_native_texture_image(q->batch_textures[d][i]):NULL;
+            if(ti&&ti->owner!=s->vk){status=SSX3_VK_ARGUMENT;break;}
+        }
         if(status)break;
         struct ssx3_vk_runtime_draw_target target={.color=color,.depth=depth,.texture=textures[0],.lightmap=textures[1],.reflection=textures[2],.color_view=ssx3_native_surface_view(q->color_surface),.color_level=ssx3_native_surface_level(q->color_surface)};
         if(s->capture_slot){
@@ -1746,12 +1752,29 @@ enum ssx3_vk_status ssx3_gpu_gl_surface_native_image(ssx3_gpu_gl_surface *s, ssx
         if(status){memset(s->native_packet_effect,0,sizeof s->native_packet_effect);break;}
         status=ssx3_native_surface_retain(q->color_surface);if(status)break;s->packet_color=q->color_surface;
         if(q->depth_surface){status=ssx3_native_surface_retain(q->depth_surface);if(status)break;s->packet_depth=q->depth_surface;}
-        struct ssx3_native_texture *texture_owners[3]={q->draw_texture,q->draw_lightmap,q->draw_reflection};
-        for(unsigned i=0;i<3;i++)if(texture_owners[i]){status=ssx3_native_texture_retain(texture_owners[i]);if(status)break;s->packet_textures[i]=texture_owners[i];}
+        if(q->batch_textures){
+            for(unsigned d=0;d<q->batch_count&&!status;d++)for(unsigned i=0;i<3;i++){
+                struct ssx3_native_texture *t=q->batch_textures[d][i];if(!t)continue;
+                int held=0;for(unsigned k=0;k<s->packet_texture_count;k++)if(s->packet_textures[k]==t){held=1;break;}
+                if(!held){status=ssx3_native_texture_retain(t);if(status)break;s->packet_textures[s->packet_texture_count++]=t;}
+            }
+        }else{
+            struct ssx3_native_texture *texture_owners[3]={q->draw_texture,q->draw_lightmap,q->draw_reflection};
+            for(unsigned i=0;i<3;i++)if(texture_owners[i]){status=ssx3_native_texture_retain(texture_owners[i]);if(status)break;s->packet_textures[s->packet_texture_count++]=texture_owners[i];}
+        }
         if(status)break;
         status=ssx3_vk_runtime_draw_batch_open(s->vk,&s->runtime_pipeline_cache,&s->native_packet_batch,&target);if(status)break;
         unsigned prepared=0;
-        for(;prepared<q->batch_count;prepared++){status=ssx3_vk_runtime_draw_batch_append(s->vk,s->native_packet_batch,q->batch_requests[prepared]);if(status)break;}
+        for(;prepared<q->batch_count;prepared++){
+            struct ssx3_vk_runtime_draw_target dt=target;
+            if(q->batch_textures){
+                dt.texture=q->batch_textures[prepared][0]?ssx3_native_texture_image(q->batch_textures[prepared][0]):NULL;
+                dt.lightmap=q->batch_textures[prepared][1]?ssx3_native_texture_image(q->batch_textures[prepared][1]):NULL;
+                dt.reflection=q->batch_textures[prepared][2]?ssx3_native_texture_image(q->batch_textures[prepared][2]):NULL;
+            }
+            status=ssx3_vk_runtime_draw_batch_append_target(s->vk,s->native_packet_batch,&dt,q->batch_requests[prepared]);
+            if(status)break;
+        }
         if(status){
             /* A later preparation failure cannot erase earlier draws that the
              * original per-draw stream would already have submitted. */
@@ -1864,7 +1887,7 @@ enum ssx3_vk_status ssx3_gpu_gl_surface_native_image(ssx3_gpu_gl_surface *s, ssx
     if(s->capture_slot&&status&&status!=SSX3_VK_TIMEOUT&&!cleanup)s->capture_failed=1;
     q->status=status;
     q->draw_active=s->native_draw!=NULL;
-    q->batch_active=s->native_packet_batch||s->packet_color||s->packet_depth||s->packet_textures[0]||s->packet_textures[1]||s->packet_textures[2];
+    q->batch_active=s->native_packet_batch||s->packet_color||s->packet_depth||s->packet_texture_count!=0;
     if (q->clear_work) { q->clear_active=q->clear_work->active;q->clear_complete=q->clear_work->complete; }
     if (status && s->vk->error.status==status) q->native_error=s->vk->error;
     else if (status) { memset(&q->native_error,0,sizeof q->native_error);q->native_error.status=status; }

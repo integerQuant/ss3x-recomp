@@ -381,7 +381,7 @@ int ssx3_graphics_flush(struct ssx3_graphics *g)
  for(unsigned i=0;i<g->packet_count;i++)requests[i]=ssx3_native_frame_packet_request(g->packets[i]);
  struct ssx3_native_image_call q={.operation=SSX3_IMAGE_BATCH_DRAW,.color_surface=g->packet_color,.depth_surface=g->packet_depth,
   .draw_texture=g->packet_textures[0],.draw_lightmap=g->packet_textures[1],.draw_reflection=g->packet_textures[2],
-  .batch_requests=requests,.batch_count=g->packet_count};
+  .batch_requests=requests,.batch_textures=(struct ssx3_native_texture *const (*)[3])g->packet_draw_textures,.batch_count=g->packet_count};
  int ok=image_call(g,&q);g->packet_active=q.batch_active;
  if(ok&&!g->packet_active)discard_packets(g);else if(ok){g->failed=1;g->first_failure.code=SSX3_NATIVE_GRAPHICS_STATE;ok=0;}
  g->packet_flushing=0;return ok;
@@ -431,7 +431,7 @@ int ssx3_graphics_queue_draw(struct ssx3_graphics *g,const struct ssx3_vk_runtim
  }
  struct ssx3_native_texture *sampled[3]={NULL,NULL,NULL};
  for(unsigned i=0;i<inputs->count;i++){if(inputs->stage[i]>=4){if(g->packet_count&&!ssx3_graphics_flush(g))return 0;return 0;}sampled[i]=g->bound_texture[inputs->stage[i]];}
- if(g->packet_count&&(g->packet_color!=g->color_target||g->packet_depth!=g->depth_target||memcmp(g->packet_textures,sampled,sizeof sampled)||g->packet_count==SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT))
+ if(g->packet_count&&(g->packet_color!=g->color_target||g->packet_depth!=g->depth_target||g->packet_count==SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT))
   if(!ssx3_graphics_flush(g))return 0;
  if(!ssx3_startup_native_graphics_bind_frame(g->producer,g,frame_flush_outcome))return 0;
  g->frame_bound=1;
@@ -443,6 +443,7 @@ int ssx3_graphics_queue_draw(struct ssx3_graphics *g,const struct ssx3_vk_runtim
   g->failed=1;g->first_failure.code=error==ENOMEM?SSX3_NATIVE_GRAPHICS_RESOURCES:SSX3_NATIVE_GRAPHICS_ARGUMENT;g->first_failure.native_error=error;return 0;
  }
  if(!g->packet_count){g->packet_color=g->color_target;g->packet_depth=g->depth_target;memcpy(g->packet_textures,sampled,sizeof sampled);}
+ memcpy(g->packet_draw_textures[g->packet_count],sampled,sizeof sampled);
  g->packets[g->packet_count++]=packet;return 1;
 }
 int ssx3_graphics_draw_begin_material(struct ssx3_graphics *g,

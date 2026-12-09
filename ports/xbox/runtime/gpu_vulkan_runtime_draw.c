@@ -1215,10 +1215,9 @@ static int batch_images(const struct ssx3_vk_runtime_draw_batch*b){
  return 1;
 }
 static void batch_sampled_layouts(struct ssx3_vk_runtime_draw_batch*b,unsigned known){
- for(unsigned i=0;i<3;i++)if(b->texture_used&(1u<<i)){
-  struct ssx3_vk_image *image=sample_image(&b->target,i);
-  if(known)image->layout=VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-  image->layout_known=known;
+ for(unsigned d=0;d<b->count;d++)for(unsigned i=0;i<3;i++)if(ssx3_vk_runtime_sample_mask(&b->draw[d]->request)&(1u<<i)){
+  struct ssx3_vk_image *image=sample_image(&b->draw[d]->target,i);
+  if(image){if(known)image->layout=VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;image->layout_known=known;}
  }
 }
 
@@ -1236,15 +1235,16 @@ enum ssx3_vk_status ssx3_vk_runtime_draw_batch_open(struct ssx3_vk_context*c,
  for(unsigned i=0;i<3;i++){struct ssx3_vk_image *image=sample_image(t,i);if(image){b->texture_images[i]=image->image;b->texture_views[i]=image->view;}}
  *out=b;return SSX3_VK_OK;
 }
-enum ssx3_vk_status ssx3_vk_runtime_draw_batch_append(struct ssx3_vk_context*c,
- struct ssx3_vk_runtime_draw_batch*b,const struct ssx3_vk_runtime_draw_request*q){
- if(!batch_owner(c,b)||!q)return SSX3_VK_ARGUMENT;
+enum ssx3_vk_status ssx3_vk_runtime_draw_batch_append_target(struct ssx3_vk_context*c,
+ struct ssx3_vk_runtime_draw_batch*b,const struct ssx3_vk_runtime_draw_target*t,const struct ssx3_vk_runtime_draw_request*q){
+ if(!batch_owner(c,b)||!t||!q)return SSX3_VK_ARGUMENT;
  if(!pthread_equal(c->creator,pthread_self()))return SSX3_VK_THREAD;
  if(b->state!=BATCH_PREPARED||!batch_images(b))return SSX3_VK_BUSY;
+ if(t->color!=b->target.color||t->depth!=b->target.depth||color_view(t)!=b->color_view||t->color_level!=b->target.color_level)return SSX3_VK_ARGUMENT;
  if(b->count>=SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT)return SSX3_VK_LIMIT;
  if(q->source_readback||q->defer_submit!=1u)return profile_refuse(c,"batched draw requires deferred submission without source readback");
  unsigned i=b->count;
- enum ssx3_vk_status st=runtime_draw_prepare(c,b->cache_slot,&b->draw[i],&b->target,q);
+ enum ssx3_vk_status st=runtime_draw_prepare(c,b->cache_slot,&b->draw[i],t,q);
  if(st){
   if(b->draw[i]){
    enum ssx3_vk_status cleanup=ssx3_vk_runtime_draw_close(c,&b->draw[i]);
@@ -1254,6 +1254,11 @@ enum ssx3_vk_status ssx3_vk_runtime_draw_batch_append(struct ssx3_vk_context*c,
  }
  ++b->count;b->texture_used|=ssx3_vk_runtime_sample_mask(q);return SSX3_VK_OK;
 }
+enum ssx3_vk_status ssx3_vk_runtime_draw_batch_append(struct ssx3_vk_context*c,
+ struct ssx3_vk_runtime_draw_batch*b,const struct ssx3_vk_runtime_draw_request*q){
+ if(!batch_owner(c,b))return SSX3_VK_ARGUMENT;
+ return ssx3_vk_runtime_draw_batch_append_target(c,b,&b->target,q);
+}
 enum ssx3_vk_status ssx3_vk_runtime_draw_batch_submit(struct ssx3_vk_context*c,
  struct ssx3_vk_runtime_draw_batch*b){
  if(!batch_owner(c,b))return SSX3_VK_ARGUMENT;
@@ -1262,25 +1267,37 @@ enum ssx3_vk_status ssx3_vk_runtime_draw_batch_submit(struct ssx3_vk_context*c,
  if(c->command_state!=SSX3_VK_IDLE||c->submission_in_use)return SSX3_VK_BUSY;
  if(!image_valid(c,b->target.color,VK_FORMAT_R8G8B8A8_UNORM,VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT)||
     (b->target.depth&&!image_valid(c,b->target.depth,VK_FORMAT_D32_SFLOAT_S8_UINT,VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT)))return profile_refuse(c,"batch attachment no longer valid at submission");
- for(unsigned i=0;i<3;i++)if((b->texture_used&(1u<<i))&&
-  !image_valid(c,sample_image(&b->target,i),VK_FORMAT_R8G8B8A8_UNORM,VK_IMAGE_USAGE_SAMPLED_BIT))return profile_refuse(c,"batch sampled image no longer valid at submission");
+ for(unsigned i=0;i<b->count;i++)for(unsigned j=0;j<3;j++)if((ssx3_vk_runtime_sample_mask(&b->draw[i]->request)&(1u<<j))&&
+  !image_valid(c,sample_image(&b->draw[i]->target,j),VK_FORMAT_R8G8B8A8_UNORM,VK_IMAGE_USAGE_SAMPLED_BIT))return profile_refuse(c,"batch sampled image no longer valid at submission");
  enum ssx3_vk_status invalidate=ssx3_native_render_image_version_invalidate(b->target.color);if(invalidate)return invalidate;
  if(b->target.depth){invalidate=ssx3_native_render_image_version_invalidate(b->target.depth);if(invalidate)return invalidate;}
  VkImageLayout color=b->target.color->layout,depth=b->target.depth?b->target.depth->layout:VK_IMAGE_LAYOUT_UNDEFINED;
- VkImageLayout texture[3];for(unsigned i=0;i<3;i++){struct ssx3_vk_image *image=sample_image(&b->target,i);texture[i]=image?image->layout:VK_IMAGE_LAYOUT_UNDEFINED;}
+ struct ssx3_vk_image *seen[SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT*3u];unsigned seen_count=0;
  b->command_owned=1;
  enum ssx3_vk_status st=ssx3_vk_command_begin(c);
  if(st){b->state=BATCH_FAULT;return st;}
  b->state=BATCH_RECORDED;
  for(unsigned i=0;i<b->count;i++){
+  VkImageLayout texture[3]={VK_IMAGE_LAYOUT_UNDEFINED,VK_IMAGE_LAYOUT_UNDEFINED,VK_IMAGE_LAYOUT_UNDEFINED};
+  unsigned mask=ssx3_vk_runtime_sample_mask(&b->draw[i]->request);
+  for(unsigned j=0;j<3;j++)if(mask&(1u<<j)){
+   struct ssx3_vk_image *image=sample_image(&b->draw[i]->target,j);
+   if(image){
+    int transitioned=0;for(unsigned k=0;k<seen_count;k++)if(seen[k]==image){transitioned=1;break;}
+    texture[j]=transitioned?VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL:image->layout;
+   }
+  }
   b->draw[i]->active=1;
   st=record_draw_body(c,b->draw[i],color,depth,texture);
   if(st){b->state=BATCH_FAULT;return st;}
   color=VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
   depth=VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
-  for(unsigned j=0;j<3;j++)if(ssx3_vk_runtime_sample_mask(&b->draw[i]->request)&(1u<<j)){
-   struct ssx3_vk_image *sample=sample_image(&b->target,j);
-   for(unsigned k=0;k<3;k++)if(sample_image(&b->target,k)==sample)texture[k]=VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+  for(unsigned j=0;j<3;j++)if(mask&(1u<<j)){
+   struct ssx3_vk_image *image=sample_image(&b->draw[i]->target,j);
+   if(image){
+    int exists=0;for(unsigned k=0;k<seen_count;k++)if(seen[k]==image){exists=1;break;}
+    if(!exists&&seen_count<SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT*3u)seen[seen_count++]=image;
+   }
   }
  }
  uint64_t before=c->attempted;st=ssx3_vk_command_submit(c,0,NULL,NULL,0,NULL);
