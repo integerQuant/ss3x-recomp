@@ -50,7 +50,8 @@ struct ssx3_world_audio_group {
  int midi_error;
  float update_position[4],update_clusters[3][4];
  int32_t update_volume,update_cluster_volume[3],update_cluster_member[3];
- unsigned update_phase,update_cursor;
+ int32_t update_pitch_scale,update_vol_scale,update_tier;
+ unsigned update_phase,update_cursor,update_midi_launching;
 };
 struct ssx3_world_audio_group_owner {
  struct ssx3_sound_attachment_owner attachment_owner;

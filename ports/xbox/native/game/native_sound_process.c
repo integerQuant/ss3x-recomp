@@ -1325,7 +1325,13 @@ int ssx3_native_sound_context_frame(struct ssx3_native_sound_context *owner,floa
   owner->source_update_active=owner->source_update_phase=owner->source_flash_state=owner->source_ffeb0_started=0;
  }
 done:owner->source_executing=0;if(owner->finish_dispatch.error&&!owner->source_frame_error)owner->source_frame_error=owner->finish_dispatch.error;
- if(error&&error!=EBUSY&&error!=EAGAIN&&!owner->source_frame_error)owner->source_frame_error=error;return owner->source_frame_error?owner->source_frame_error:error;
+ if(error&&error!=EBUSY&&error!=EAGAIN){
+  fprintf(stderr,"SOUND_FRAME_FAILURE error=%d phase=%u flash=%u group=%zu gameplay_phase=%u duck=%u deferred=%d dispatch=%d latched=%d\n",
+   error,owner->source_update_phase,owner->source_flash_state,owner->group_update_cursor,
+   owner->gameplay_frame_phase,owner->duck_active,owner->finish_deferred.error,owner->finish_dispatch.error,owner->source_frame_error);
+  if(!owner->source_frame_error)owner->source_frame_error=error;
+ }
+ return owner->source_frame_error?owner->source_frame_error:error;
 }
 int ssx3_native_sound_context_update_initial(struct ssx3_native_sound_context *owner)
 {
