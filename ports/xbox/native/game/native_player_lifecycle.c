@@ -1155,3 +1155,36 @@ int ssx3_player_reset_to_script_object(struct ssx3_player *p,struct ssx3_grid_ob
  if(!e&&(local==0||local==1))e=ssx3_game_view_controller_reset(g->views->controllers[local],ssx3_player_manager_tick(s->players));
  p->reset.running=0;if(e)p->reset.failure=e;return e;
 }
+int ssx3_player_reset_to_transform_object(struct ssx3_player *p,struct ssx3_grid_object *object)
+{
+ if(!p||!object||!p->lifecycle)return EINVAL;
+ struct ssx3_player_lifetime *life=p->lifecycle;
+ if(!life->constructed||life->closing||life->close_phase||p->reset.running)return EBUSY;
+ if(p->reset.failure)return p->reset.failure;
+ const struct ssx3_player_reset_services *s=&life->reset_services;
+ struct ssx3_native_gameplay_state *g=life->parents.gameplay;
+ if(!life->load_inputs_bound||!g||s->module!=g||!g->replay||!s->players||!s->render_world||
+    !s->renderer||!s->effects||!p->metrics||!p->attached_effects.collection)return ENODATA;
+ if(p->manager_owner!=s->players||p->load_state!=7)return EINVAL;
+ float matrix[16],offset[4]={0},delta[4],direction[4],position[4];
+ int e=0;if(object->actor)e=ssx3_grid_actor_object_part_transform(object,-1,matrix);
+ else memcpy(matrix,object->draw.lighting_subject.transform,sizeof matrix);
+ if(e)return e;
+ static const float offsets[6][4]={{2.0f,0.0f,0.0f,0.0f},{1.0f,0.0f,0.0f,0.0f},{2.0f,-2.0f,0.0f,0.0f},{2.0f,2.0f,0.0f,0.0f},{1.0f,-2.0f,0.0f,0.0f},{2.0f,1.0f,0.0f,0.0f}};
+ if(p->selection_index>=0&&p->selection_index<6)memcpy(offset,offsets[p->selection_index],sizeof offset);
+ ssx3_native_project_vector(delta,offset,matrix);
+ for(unsigned i=0;i<4;i++)position[i]=ssx3_native_original_add_f32(matrix[12+i],ssx3_native_original_mul_f32(delta[i],100.0f));
+ ssx3_native_project_vector(direction,s->render_world->unit_axes[0],matrix);
+ float speed=0.0f;{float vx=p->velocity[0],vy=p->velocity[1],vz=p->velocity[2];
+  float sq=ssx3_native_original_add_f32(ssx3_native_original_add_f32(ssx3_native_original_mul_f32(vx,vx),ssx3_native_original_mul_f32(vy,vy)),ssx3_native_original_mul_f32(vz,vz));
+  if(ssx3_native_original_compare_f32(sq,0.0f)==SSX3_NUM_GREATER)speed=ssx3_native_original_sqrt_f32(sq);}
+ p->reset.running=1;
+ e=ssx3_native_replay_cancel_statistics(g->replay,s->players,p->selection_index);
+ float penalty=0.0f;if(!e)e=ssx3_rider_metrics_course_reset(p->metrics,1,&penalty);
+ if(!e)e=ssx3_player_physics_change_mode(p,s,0);
+ if(!e)e=ssx3_player_physics_change_submode(p,s,0);
+ if(!e)e=ssx3_player_reset_place(p,s,position,direction,0.0f,5);
+ if(!e){for(unsigned i=0;i<4;i++)p->velocity[i]=ssx3_native_original_mul_f32(p->transform[4+i],speed);}
+ if(!e)e=ssx3_player_effects_reset(p,s->renderer,s->effects,s->settings,ssx3_gameplay_module_splash_views(g));
+ p->reset.running=0;if(e)p->reset.failure=e;return e;
+}

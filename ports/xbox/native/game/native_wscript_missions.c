@@ -418,6 +418,19 @@ int ssx3_wscript_mission_next(struct ssx3_wscript_process *p,int32_t id)
   if(child->state!=1){child->state=1;return ssx3_wscript_execute_child_program(p,child,&child->handlers[0]);}return 0;}
  return node->is_challenge?challenge_complete(p,node):stop_mission(p,node);
 }
+int ssx3_wscript_mission_command(struct ssx3_wscript_process *p,int32_t id,int32_t op)
+{
+ if(!p)return EINVAL;
+ if(op==2)return ssx3_wscript_mission_next(p,id);
+ if(op!=0&&op!=1&&op!=18)return 0;
+ struct ssx3_wscript_mission_node *node=id==-1?p->mission_current:(op==1?p->mission_standby:p->mission_active);
+ if(id!=-1)while(node&&node->definition.source_kind!=id)node=node->next;
+ if(!node)return 0;
+ if(op==0){struct ssx3_wscript_mission_node *saved=p->mission_current;p->mission_current=node;int e=stop_mission(p,node);p->mission_current=saved;return e;}
+ if(op==1){struct ssx3_wscript_mission_node *saved=p->mission_current;p->mission_current=node;int e=ssx3_wscript_mission_activate(p,node);p->mission_current=saved;return e;}
+ node->state=3;ssx3_wscript_mission_move_standby(p,node,0);ssx3_world_section_map_release(&node->runtime_values);
+ return 0;
+}
 int ssx3_wscript_challenge_request(struct ssx3_wscript_process *p,int32_t request,int32_t id,int *result)
 {
  if(!p||!result||!p->actor_services||!p->actor_services->process)return EINVAL;*result=0;

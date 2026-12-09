@@ -29,6 +29,7 @@ int ssx3_wscript_mission_update(struct ssx3_wscript_process *,struct ssx3_wscrip
 int ssx3_wscript_mission_activate_selected(struct ssx3_wscript_process *,struct ssx3_wscript_mission_node *);
 int ssx3_wscript_challenge_complete_resume(struct ssx3_wscript_process *,struct ssx3_wscript_mission_node *);
 int ssx3_wscript_mission_next(struct ssx3_wscript_process *,int32_t identifier);
+int ssx3_wscript_mission_command(struct ssx3_wscript_process *,int32_t identifier,int32_t operation);
 int ssx3_wscript_challenge_playback_request(struct ssx3_wscript_process *,int preview,int *completed,int *accepted);
 int ssx3_wscript_challenge_start_frame(struct ssx3_wscript_process *);
 int ssx3_wscript_challenge_request(struct ssx3_wscript_process *,int32_t request,int32_t identifier,int *result);

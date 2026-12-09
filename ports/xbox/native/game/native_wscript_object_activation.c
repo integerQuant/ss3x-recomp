@@ -21,6 +21,7 @@
 #include <errno.h>
 #include <stdint.h>
 int ssx3_wscript_object_exit(struct ssx3_wscript_process *,struct ssx3_grid_object *,int *);
+int ssx3_wscript_object_controller_finish(struct ssx3_wscript_process *,struct ssx3_grid_object *,int *);
 /* Vtable slots +4C/+50/+54: 1DCF80/A0/D0 on the animated
  * class4, BASIC, class14 and class0 families; 1D68C0 returns false on
  * the ordinary base actor. */
@@ -80,6 +81,32 @@ static int finish_actor(struct ssx3_grid_actor *a)
  }
  int e=ssx3_grid_actor_retire_admit(a);if(e)return e;
  e=ssx3_grid_actor_base_finish_flags(a,1);if(e)return e;
+ return ssx3_grid_actor_retire(a);
+}
+int ssx3_wscript_actor_finish(struct ssx3_grid_actor *a)
+{
+ if(!a)return EINVAL;
+ return finish_actor(a);
+}
+int ssx3_wscript_actor_deactivate(struct ssx3_wscript_process *s,struct ssx3_grid_actor *a,int check_exit)
+{
+ if(!s||!a)return EINVAL;
+ if(a->source_class==6||a->source_class==16||a->kind==SSX3_GRID_ACTOR_HIDDEN_PATHS)return 0;
+ if(check_exit){int handled=0,e=ssx3_wscript_object_controller_finish(s,a->object,&handled);if(e||handled)return e;}
+ if(a->kind==SSX3_GRID_ACTOR_BASIC)return 0;
+ if(a->kind==SSX3_GRID_ACTOR_CLASS0&&a->source_class==0){
+  struct ssx3_grid_class0_actor *v=a->class0;if(!v)return ENODATA;
+  if(v->timer<0)return 0;
+  struct ssx3_grid_object *o=a->object;struct ssx3_grid_actor_process *p=a->process;int mode=v->end_mode;
+  if(!o||!p)return ENODATA;
+  if(!ssx3_grid_object_query_retain(o))return EBUSY;
+  int e=ssx3_grid_class0_close(&v);
+  if(!e&&(mode==0||mode==3)){struct ssx3_grid_disabled_actor *disabled=NULL;
+   e=ssx3_grid_disabled_actor_open(&disabled,p,o,mode==0?6u:19u);}
+  ssx3_grid_object_query_release(o);return e;
+ }
+ int e=ssx3_grid_actor_retire_admit(a);if(e)return e;
+ e=ssx3_grid_actor_base_finish_flags(a,0);if(e)return e;
  return ssx3_grid_actor_retire(a);
 }
 int ssx3_wscript_object_leave(struct ssx3_wscript_process *s,struct ssx3_grid_metadata_parent *m,struct ssx3_grid_object *o)

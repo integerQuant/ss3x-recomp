@@ -144,6 +144,7 @@ int ssx3_player_award_collectible_threshold(struct ssx3_player *,int32_t peak);
 int ssx3_player_award_challenge(struct ssx3_player *,int32_t peak,int32_t amount);
 struct ssx3_grid_object;
 int ssx3_player_reset_to_script_object(struct ssx3_player *,struct ssx3_grid_object *);
+int ssx3_player_reset_to_transform_object(struct ssx3_player *,struct ssx3_grid_object *);
 int ssx3_player_human_close_continue(struct ssx3_player_human **,struct ssx3_sound_cancel_outcome *);
 int ssx3_player_computer_close_continue(struct ssx3_player_computer **,struct ssx3_sound_cancel_outcome *);
 int ssx3_player_mission_close_continue(struct ssx3_mission_rider **,struct ssx3_sound_cancel_outcome *);
