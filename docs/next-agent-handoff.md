@@ -2,38 +2,35 @@
 
 One Main owns native Replay, gameplay, software input and runtime integration.
 Apply [workflow](active-workflow.md), [checklist](../knowledge/Work%20checklist.md),
-[plan](../knowledge/Development%20plan.md) and AGENTS. Local commits only.
-No game/window/native test execution or image inspection; Uber remains deferred.
+[plan](../knowledge/Development%20plan.md) and AGENTS. Local commits authorized.
+Owner authorized implementation, PR #2 merge and a new Settings/widescreen/timing
+branch. PR #2 is merged into main with all completed local work. No new game/
+window/native test execution or image inspection; Uber remains deferred.
 
-## Current responsibility
+## Active implementation
 
-The owner requests widescreen and native Settings → Video planning, applied live.
-The [video plan](../knowledge/Development%20plan.md#pc-video-settings-and-widescreen)
-and PC0–PC14 checklist now define that proposed work. This checkpoint is planning
-only: no PC menu, widescreen mode, new setting or runtime acceptance is implemented.
+[Settings foundation](../knowledge/Graphics%20presentation.md#settings-foundation)
+now includes versioned host window preferences with atomic-write backend,
+production startup load/fallback, MAIN display/mode snapshots and live windowed
+resize recovery. Explicit requests and observed window facts have separate
+ownership; rollback preserves original/recovery errors and actual GPU retirement.
+Native source/independent review and optimized Debug production compilation passed.
+No runtime acceptance is claimed.
 
-A real foundation gap is automatic last-working-mode restoration: existing
-same-window resizing retains retries after presenter replacement fails, but does
-not restore a usable old mode. Next implementation checkpoint is capability/
-configuration ownership plus a MAIN-owned live display transaction with actual
-retirement, rollback and host-timed Keep/Revert; then targets, widescreen, UI and quality.
-The label is **Settings**. Owner also requests >60 fps rendering and fixed 90 Hz
-physics; [timing research](../knowledge/Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics)
-records 60 Hz source coupling and planned scheduler/physics/Replay/render changes.
-Preserve legacy/media clocks and Xbox saves. No rate change or launch occurred.
+Next complete the owned Settings model and MAIN live display transaction,
+fullscreen/refresh/present modes and host-timed Apply/Keep/Revert/persistence.
+Then arbitrary render targets, widescreen and native Settings → Video row/input;
+quality backends and fixed 90 Hz physics/independent rendering remain unfinished.
+PC0–PC14 and [timing research](../knowledge/Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics)
+retain that full scope. Physics is still 60 Hz. Preserve legacy/media timing.
 
 ## Preserve
 
-The last code checkpoint completes common per-strip Avalanche tint and clone
-index/source ancestry, plus inherited Autoload save-context draw. Source and
-independent review and optimized Debug production-title compilation passed;
-runtime variants remain open. Stream-volume/message producers, WScript 82 and
-enabled menu particle-action updates already exist; do not invent replacements.
-
-Script beat deferral, camera weights/transition completion, radio banner sizing,
-particle constants, safe track rejection, profiling, 2× 4:3, same-window resize
-and numeric/query/mesh changes remain integrated. No new build for this plan.
-Whole-screen tiling, residual seams/ramp joins, saved physics child, unidentified
+Common Avalanche tint/clone ancestry, Autoload inherited draw, Script beat/camera
+completion, radio sizing, particle constants, safe track rejection, profiling,
+2× 4:3, numeric/query/mesh work remain integrated. Do not invent replacements for
+already connected stream-volume/message, WScript 82 or menu particle updates.
+Whole-screen tiling, sparse seams/ramp joins, saved physics child, unidentified
 HUD text senders, secondary curve backing and full finish/Replay/return/Career/
-audio acceptance remain open. Use saved evidence and preserve their guards.
-Keep raw evidence in ignored context; commit coherent work locally. No pushes.
+audio acceptance remain open. Use saved evidence; keep unknown paths guarded.
+Keep media/builds/saves/raw evidence outside Git. No further publishing requested.

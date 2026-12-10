@@ -15,7 +15,7 @@ enum ssx3_frame_present_code {SSX3_FRAME_PRESENT_OK=0,SSX3_FRAME_PRESENT_ARGUMEN
  SSX3_FRAME_PRESENT_THREAD,SSX3_FRAME_PRESENT_BUSY,SSX3_FRAME_PRESENT_PAUSED,
  SSX3_FRAME_PRESENT_CLOSING,SSX3_FRAME_PRESENT_STATE,SSX3_FRAME_PRESENT_STALE,
  SSX3_FRAME_PRESENT_SOURCE,SSX3_FRAME_PRESENT_CLOCK,SSX3_FRAME_PRESENT_SDL,
- SSX3_FRAME_PRESENT_PIXELS,SSX3_FRAME_PRESENT_DISPLAY,SSX3_FRAME_PRESENT_VULKAN};
+ SSX3_FRAME_PRESENT_PIXELS,SSX3_FRAME_PRESENT_DISPLAY,SSX3_FRAME_PRESENT_VULKAN,SSX3_FRAME_PRESENT_RESTORED};
 enum ssx3_frame_present_kind {SSX3_FRAME_PRESENT_TRANSFER=1,SSX3_FRAME_PRESENT_DRAW=2,SSX3_FRAME_PRESENT_SEQUENCE=3,SSX3_FRAME_PRESENT_JOB_READBACK=4,SSX3_FRAME_PRESENT_JOB_IMAGE=5};
 enum ssx3_frame_present_stage {SSX3_FRAME_PRESENT_NONE,SSX3_FRAME_PRESENT_CREATE,
  SSX3_FRAME_PRESENT_RETAIN,SSX3_FRAME_PRESENT_WAIT,SSX3_FRAME_PRESENT_UPLOAD,
@@ -23,7 +23,7 @@ enum ssx3_frame_present_stage {SSX3_FRAME_PRESENT_NONE,SSX3_FRAME_PRESENT_CREATE
  SSX3_FRAME_PRESENT_ACK};
 struct ssx3_frame_present_options {unsigned version,flags;uint32_t width,height;
  size_t maximum_readback_bytes;ssx3_frame_clock_prepared pacing;
- uint32_t source_width,source_height;size_t maximum_source_bytes,maximum_staging_bytes;};
+ uint32_t source_width,source_height;size_t maximum_source_bytes,maximum_staging_bytes;uint32_t startup_fallback_width,startup_fallback_height;};
 struct ssx3_frame_present_request {enum ssx3_frame_present_kind kind;
  uint64_t source_owner_generation,source_publication_id;};
 struct ssx3_frame_present_receipt {uint64_t owner_generation,publication_id;
@@ -46,11 +46,13 @@ struct ssx3_frame_present_state {uint64_t owner_generation,publication_id,discar
  uint32_t width,height,window_id,active_views;unsigned paused,closing,candidate,pending_ack,active_alarms,active_gamma;
  unsigned candidate_present_accepted;
  uint32_t observed_window_flags;char driver[16];
- unsigned output_policy;uint32_t source_width,source_height;unsigned resize_pending;};
+ unsigned output_policy;uint32_t source_width,source_height;unsigned resize_pending,resize_reverted,resize_observed,initial_recovered;};
 struct ssx3_frame_present_error {enum ssx3_frame_present_code code;
  enum ssx3_frame_present_stage stage;enum ssx3_gpu_gl_status source;
  ssx3_frame_clock_outcome clock;char sdk_error[192];
- struct ssx3_graphics_service_outcome job;struct ssx3_vk_error native_error;struct ssx3_vk_error cleanup_error;unsigned has_cleanup_error;struct ssx3_vk_present_terminal terminal;};
+ struct ssx3_graphics_service_outcome job;struct ssx3_vk_error native_error;struct ssx3_vk_error cleanup_error;unsigned has_cleanup_error;struct ssx3_vk_present_terminal terminal;
+ enum ssx3_frame_present_code resize_recovery_code;enum ssx3_frame_present_stage resize_recovery_stage;
+ struct ssx3_vk_error resize_recovery_native_error;char resize_recovery_sdk_error[192];};
 /* Native application MAIN thread/creator pthread only, trylock serialized.
  * Exact stable original owner**, receipt and view slots; valid disjoint native
  * storage, caller joins calls/raw readers before destruction/release. Hidden
@@ -133,6 +135,7 @@ enum ssx3_frame_present_code ssx3_host_frame_present_retain(ssx3_host_frame_pres
 enum ssx3_frame_present_code ssx3_host_frame_present_release(ssx3_host_frame_present *,struct ssx3_frame_present_view *);
 enum ssx3_frame_present_code ssx3_host_frame_present_pause(ssx3_host_frame_present *,unsigned paused);
 enum ssx3_frame_present_code ssx3_host_frame_present_resize(ssx3_host_frame_present *,uint32_t,uint32_t);
+enum ssx3_frame_present_code ssx3_host_frame_present_resize_observed(ssx3_host_frame_present *,uint32_t,uint32_t);
 enum ssx3_frame_present_code ssx3_host_frame_present_reset_clock(ssx3_host_frame_present *,const ssx3_frame_clock_prepared *);
 enum ssx3_frame_present_code ssx3_host_frame_present_get_state(ssx3_host_frame_present *,struct ssx3_frame_present_state *);
 enum ssx3_frame_present_code ssx3_host_frame_present_last_error(ssx3_host_frame_present *,struct ssx3_frame_present_error *);
@@ -161,6 +164,8 @@ enum ssx3_frame_present_code ssx3_host_frame_present_display_enable(ssx3_host_fr
 enum ssx3_frame_present_code ssx3_host_frame_present_display_pump(ssx3_host_frame_present *);
 enum ssx3_frame_present_code ssx3_host_frame_present_display_stop(ssx3_host_frame_present *);
 enum ssx3_frame_present_code ssx3_host_frame_present_display_command_owned(ssx3_host_frame_present *,unsigned *);
+struct ssx3_host_video_capabilities;
+int ssx3_host_frame_present_video_capabilities(ssx3_host_frame_present *,struct ssx3_host_video_capabilities *);
 struct ssx3_vk_context;
 struct ssx3_vk_context *ssx3_host_frame_present_shared_context(ssx3_host_frame_present *);
 enum ssx3_frame_present_code ssx3_host_frame_present_gamma_finish_stopped(ssx3_host_frame_present *,const unsigned char [768],unsigned *);

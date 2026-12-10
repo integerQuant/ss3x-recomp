@@ -140,7 +140,7 @@ enum ssx3_window_events_code ssx3_host_window_events_step(ssx3_host_window_event
         if(actual_w<=0||actual_h<=0||(SDL_GetWindowFlags(p->window)&SDL_WINDOW_MINIMIZED))receipt.no_operation=1;
         else {
             receipt.no_operation=!state.resize_pending&&state.width==(uint32_t)actual_w&&state.height==(uint32_t)actual_h;
-            s=ssx3_host_frame_present_resize(p->session,(uint32_t)actual_w,(uint32_t)actual_h);resize=1;
+            s=ssx3_host_frame_present_resize_observed(p->session,(uint32_t)actual_w,(uint32_t)actual_h);resize=1;
         }
     }else if(receipt.fact.kind==SSX3_WINDOW_EVENT_CLOSE&&p->cooperative_close){
     }else if(receipt.fact.kind==SSX3_WINDOW_EVENT_MINIMIZE||receipt.fact.kind==SSX3_WINDOW_EVENT_CLOSE){
@@ -150,11 +150,18 @@ enum ssx3_window_events_code ssx3_host_window_events_step(ssx3_host_window_event
         if(!s){SDL_GetWindowSize(p->window,&actual_w,&actual_h);
             if(actual_w>0&&actual_h>0&&!(SDL_GetWindowFlags(p->window)&SDL_WINDOW_MINIMIZED)){
                 if(state.resize_pending||state.width!=(uint32_t)actual_w||state.height!=(uint32_t)actual_h)receipt.no_operation=0;
-                s=ssx3_host_frame_present_resize(p->session,(uint32_t)actual_w,(uint32_t)actual_h);resize=1;
+                s=ssx3_host_frame_present_resize_observed(p->session,(uint32_t)actual_w,(uint32_t)actual_h);resize=1;
             }}
     }else return leave(p,SSX3_WINDOW_EVENTS_ARGUMENT);
+    if(resize&&s==SSX3_FRAME_PRESENT_RESTORED){
+        receipt.resize_reverted=1;
+        SDL_GetWindowSize(p->window,&actual_w,&actual_h);s=SSX3_FRAME_PRESENT_OK;
+    }
     if(s)return leave(p,lower(p,s));
     if(resize){
+        int final_w=0,final_h=0;SDL_GetWindowSize(p->window,&final_w,&final_h);
+        receipt.resize_superseded=final_w!=actual_w||final_h!=actual_h;
+        actual_w=final_w;actual_h=final_h;
         struct ssx3_frame_present_state fresh;s=ssx3_host_frame_present_get_state(p->session,&fresh);
         if(s)return leave(p,lower(p,s));
         if(fresh.owner_generation!=p->state.session_generation||fresh.window_id!=p->state.window_id||

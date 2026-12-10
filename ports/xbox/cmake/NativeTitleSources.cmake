@@ -18,6 +18,8 @@ set(SSX3_NATIVE_TITLE_SOURCES
   "${SSX3_NATIVE_GAME_DIR}/host_native_gpu_window.c"
   "${SSX3_NATIVE_GAME_DIR}/host_native_window.c"
   "${SSX3_NATIVE_GAME_DIR}/host_window_events.c"
+  "${SSX3_NATIVE_GAME_DIR}/host_video_capabilities.c"
+  "${SSX3_NATIVE_GAME_DIR}/host_video_preferences.c"
   "${SSX3_NATIVE_GAME_DIR}/image_fs.c"
   "${SSX3_NATIVE_GAME_DIR}/native_abort_console.c"
   "${SSX3_NATIVE_GAME_DIR}/native_abort_font.c"

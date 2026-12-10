@@ -320,6 +320,15 @@ The full original analysis is preserved in the recovery archive and baseline Git
 commit. [Evidence](Evidence.md) links the detailed records. Do not reinterpret an
 old component-closure exception as permission to omit a production dependency.
 
+- Native host window resizing previously retained failed presenter recreation but
+  supplied no automatic usable previous-size restoration. The host extension now
+  owns rollback through actual SDL/Vulkan cleanup and recreation, distinguishes
+  explicit requests from observed resize facts and preserves operation/recovery
+  errors. Startup saved-size fallback also joins partial owners before retry.
+  This is port-host recovery behavior; original Xbox display/game timing is not
+  changed. Source-reviewed and production-title compiled; runtime unqualified. See
+  [Settings foundation](Graphics%20presentation.md#settings-foundation).
+
 ## Native cancellation and shutdown
 
 Interrupted native operations now retain their real children until retirement

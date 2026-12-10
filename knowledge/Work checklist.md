@@ -185,13 +185,16 @@ Static findings are labeled separately; neither establishes runtime restart or f
 ## 4. PC video settings and widescreen
 
 Details and dependency order: [video plan](Development%20plan.md#pc-video-settings-and-widescreen).
-These are planned source responsibilities, not implemented features. Every exposed
+Implementation has started on the host foundation; menu and timing work remain
+planned. Every exposed
 control must apply in the running process through actual native owners; the
 current binary remains the 2× 4:3 baseline. No new runtime execution is authorized.
 
-- [ ] PC0 — **Open, planned:** complete native Settings → Video entry, live settings and widescreen integration without restarting the title/event or reloading a save.
-- [ ] PC1 — **Next:** typed edited/requested/applied/confirmed configuration, actual monitor/mode/surface/device capabilities, checked budgets, defaults/migration and atomic host persistence separate from Xbox saves.
-- [ ] PC2 — **Next:** MAIN-owned window/display/refresh/present-mode transaction, real input/frame/fence retirement, previous-mode recreation on failure and host-timed Keep/Revert, including cancel/shutdown/reuse. Existing resize retries do not supply automatic rollback.
+- [ ] PC0 — **Active:** complete native Settings → Video entry, live settings and widescreen integration without restarting the title/event or reloading a save.
+- [ ] PC1 — **Partial:** window-size preference load/atomic-write backend and MAIN-owned display capability snapshots are integrated, source-reviewed and production-title compiled. Full settings model/GPU capabilities and confirmation/write consumer remain open. Remaining scope: typed edited/requested/applied/confirmed configuration, actual monitor/mode/surface/device capabilities, checked budgets, defaults/migration and atomic host persistence separate from Xbox saves.
+- [x] PC1a — Versioned host window-size load/atomic-write backend and actual MAIN display/mode snapshot API implemented, independently reviewed and production-title compiled. UI confirmation/write integration and runtime acceptance remain PC1/PC9.
+- [ ] PC2 — **Partial:** source-reviewed startup size fallback and windowed resize restoration are integrated and production-title compiled. Full Settings transaction remains open: MAIN-owned window/display/refresh/present-mode transaction, real input/frame/fence retirement, previous-mode recreation on failure and host-timed Keep/Revert, including cancel/shutdown/reuse. See [Settings foundation](Graphics%20presentation.md#settings-foundation); no live confirmation UI is implemented.
+- [x] PC2a — Startup saved-size fallback and windowed resize recovery with separate explicit/observed ownership and operation/recovery diagnostics implemented, reviewed and production-title compiled. Fullscreen/confirmation and runtime acceptance remain PC2/PC9.
 - [ ] PC3 — **Open:** arbitrary render/drawable extents and independent render scale across targets, logical viewports, loading, uploads/readbacks, captures and retained frame versions.
 - [ ] PC4 — **Open:** actual widescreen projection/frustum/occlusion/lens behavior, per-view HUD anchors, menu/movie aspect policy and pause/Replay/capture dimensions; preserve original 4:3 behavior.
 - [ ] PC5 — **Open:** sixth main-menu row, owned native PC context/resources/locales, navigation/selectors and controller/keyboard/mouse input through the existing MAIN event owner; Apply/Back/defaults/confirmation and complete graph retirement.

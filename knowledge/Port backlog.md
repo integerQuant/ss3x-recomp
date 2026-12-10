@@ -29,7 +29,7 @@ receipt filenames and machine paths in ignored local context.
 
 ## Native PC presentation
 
-- [ ] P1 — **Open, planned:** widescreen and native Settings → Video, including display/resolution/refresh, live Apply/Keep/Revert, independent render scale, AA, filtering, LOD and backed render distance. [Video plan](Development%20plan.md#pc-video-settings-and-widescreen) owns the design; PC0–PC14 in the [checklist](Work%20checklist.md#4-pc-video-settings-and-widescreen) own the implementation scope. Existing fixed targets, missing display rollback, menu graph/input and backend capabilities are real dependencies. No menu or new graphics mode is implemented by the plan.
+- [ ] P1 — **Partial:** host window preferences/capability snapshots and startup/live resize recovery are source-integrated, reviewed and production-title compiled. Remaining: widescreen and native Settings → Video, including display/resolution/refresh, live Apply/Keep/Revert, independent render scale, AA, filtering, LOD and backed render distance. [Video plan](Development%20plan.md#pc-video-settings-and-widescreen) owns the design; PC0–PC14 in the [checklist](Work%20checklist.md#4-pc-video-settings-and-widescreen) own the implementation scope. Existing fixed targets, missing display rollback, menu graph/input and backend capabilities are real dependencies. Menu/confirmation, widescreen and quality/timing controls remain unimplemented; [Settings foundation](Graphics%20presentation.md#settings-foundation) records the backend boundary.
 
 ## Whole-port qualification
 

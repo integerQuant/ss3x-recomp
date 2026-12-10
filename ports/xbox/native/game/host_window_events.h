@@ -13,7 +13,7 @@ struct ssx3_window_events_options {unsigned version,flags,capacity;};
 struct ssx3_window_event_fact {uint64_t sequence,binding_generation,session_generation;
  uint32_t window_id,timestamp;enum ssx3_window_event_kind kind;int32_t data1,data2;};
 struct ssx3_window_event_receipt {struct ssx3_window_event_fact fact;
- uint32_t resulting_window_id,cancelled_old_window_events;unsigned no_operation,close_requested;};
+ uint32_t resulting_window_id,cancelled_old_window_events;unsigned no_operation,close_requested,resize_reverted,resize_superseded;};
 struct ssx3_window_events_state {uint64_t owner_generation,binding_generation,session_generation;
  uint64_t captured,applied,cancelled;uint32_t window_id,pending,backpressure,close_requested;
  enum ssx3_frame_present_code session_error;};

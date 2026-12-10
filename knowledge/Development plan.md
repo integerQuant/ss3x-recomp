@@ -24,13 +24,14 @@ arithmetic and synchronization. Use saved evidence before any new qualification.
 
 ## PC video settings and widescreen
 
-The owner requests a plan for widescreen and a seamlessly integrated native PC
+The owner authorizes implementation of widescreen and a seamlessly integrated native PC
 settings menu, starting with video. Add a new **Settings → Video** entry to the
 main menu using the native UI engine, fonts, textures, focus and transitions.
 Every exposed setting must apply during the running process; changing settings
 must not require a title restart, event restart or save reload. A short graphics
-reconfiguration pause is permitted. This section is planning, not implemented
-settings or runtime acceptance. The no-run boundary remains in force.
+reconfiguration pause is permitted. The [host foundation](Graphics%20presentation.md#settings-foundation)
+is now in implementation; the scope below remains the target, not feature or
+runtime acceptance. The no-run boundary remains in force.
 
 The owner subsequently requests rendering above 60 fps with fixed 90 Hz physics.
 [Timing research](Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics)
@@ -45,10 +46,10 @@ legacy/media clocks and Replay implications. The menu label is **Settings**.
   also limit axes to 2048 and fix staging/source byte budgets. Arbitrary targets
   require coordinated contracts and checked sizing, not wider validation alone.
 - [Presenter resizing](../ports/xbox/native/game/host_frame_present.c) retires the
-  old presenter before opening its replacement. Failure retains retry ownership
-  but has no automatic restoration of a usable previous mode. Window resizing
-  exists; fullscreen switching, display-mode enumeration and a PC settings owner
-  remain new implementation work.
+  old presenter before opening its replacement. Windowed previous-size recovery
+  and on-demand display enumeration are now integrated in the host foundation.
+  Fullscreen switching, a complete Settings model and confirmed live display-mode
+  transactions remain new implementation work.
 - Vulkan attachments, render passes and pipelines use one sample. Anisotropy is
   fixed to one and its device feature is not enabled. These are complete backend
   dependencies, rather than existing settings switches.
@@ -201,8 +202,8 @@ and [render-pass contracts](https://docs.vulkan.org/spec/latest/chapters/renderp
    timing, with the separately planned physics-rate change
    qualified against its 60 Hz reference. No game or window launch is authorized now.
 
-The maintained PC checklist records planned work; this plan adds no working menu,
-widescreen mode, quality control or runtime verification to the current binary.
+The maintained PC checklist separates the integrated host foundation from pending
+menu, widescreen, quality and timing work. None has new runtime qualification.
 
 ## Continued native gap audit
 

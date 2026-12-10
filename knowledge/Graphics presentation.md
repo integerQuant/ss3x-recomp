@@ -38,10 +38,49 @@ Static review found no demonstrated presentation/resize synchronization defect
 that explains the reported square tiling. FIFO presentation and the 60 Hz frame
 clock remain active; window scaling alone has not been established as its cause.
 
-The requested widescreen and PC settings work is [planned separately](Development%20plan.md#pc-video-settings-and-widescreen).
-Current fixed targets and resize retry ownership do not implement arbitrary
-render resolutions or automatic restoration of a usable previous display mode.
-No new PC setting or graphics mode is present in the binary from that plan.
+The [Settings and widescreen plan](Development%20plan.md#pc-video-settings-and-widescreen)
+now has an integrated host foundation below. Arbitrary render targets, widescreen
+and selectable video controls remain unfinished.
+
+## Settings foundation
+
+Implementation has started on the planned [Settings menu and video backend](Development%20plan.md#pc-video-settings-and-widescreen).
+[Host preferences](../ports/xbox/native/game/host_video_preferences.c) provide a
+separate versioned window-size file in the application's per-user preference
+directory. Startup reads it; absent or malformed values use the 1280×960 output
+baseline without altering the file or Xbox saves. The writer validates existing
+versions, writes a private temporary file and atomically renames it; its committed
+result remains true if later durability fails. The confirmation/UI write caller
+is not implemented, so no new automatic settings save occurs. External writers
+are not serialized; this is not a cross-process conflict-resolution contract.
+
+[Capabilities](../ports/xbox/native/game/host_video_capabilities.c) enumerate real
+displays, copied names, bounds and desktop/current/supported modes on demand under
+MAIN ownership. Partial allocations retire completely. Full mode enumeration is
+optional to ordinary startup. Usable desktop bounds are a preliminary logical-size
+check; actual window/drawable dimensions remain authoritative.
+
+A loaded size which fails viewport-fit admission selects the validated startup
+baseline. A native creation failure can retry that baseline only after the unused
+partial window, presenter and shared graphics context retire. Cleanup/fallback
+failure keeps its real owner and both error categories; actual terminal loss
+prevents retry. Successful fallback publishes the actual recovered dimensions.
+
+Windowed resizing now retains a recovery operation. Failed activation, allocation
+or recreation restores the committed extent and recreates its presenter through
+real disposal. Explicit requests keep their target; observed window events can
+coalesce only within their own continuation. Oversized observed extents enter
+recovery, rather than leaving the old presenter at incompatible geometry.
+Restoration has a distinct result and receipt flag; it is not a successful apply
+of the rejected size. Original and recovery errors remain separate. Minimize and
+GPU retirement retain real pending work. The two-second window/open activation
+deadline requests recovery; it never grants GPU disposal or final completion.
+
+Main and independent source reviews and optimized Debug production-title
+compilation passed.
+No game/window/native test execution or image inspection was performed. The native
+Settings row, live Keep/Revert, fullscreen/refresh, widescreen and 90 Hz physics
+remain planned; this backend checkpoint does not establish their implementation.
 
 ## Artifact evidence
 
