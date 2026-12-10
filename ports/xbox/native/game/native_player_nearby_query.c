@@ -21,18 +21,31 @@ int ssx3_grid_class4_controller_bounds(struct ssx3_grid_class4_controller *,cons
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
-struct temporary {struct ssx3_grid_object **objects;struct ssx3_renderer_grid_patch **patches;
- struct ssx3_scene_spatial_item **other;size_t count[3];const struct ssx3_scene_spatial_box *bounds;};
+struct temporary {struct ssx3_grid_object *objects[64];struct ssx3_renderer_grid_patch *patches[64];
+ struct ssx3_scene_spatial_item *other[512];size_t count[3];const struct ssx3_scene_spatial_box *bounds;};
 static int add_size(size_t *value,size_t amount)
 {if(SIZE_MAX-*value<amount)return EOVERFLOW;*value+=amount;return 0;}
-/* Count genuine tree items once so the traversal writes only admitted native
- * backing. The original fixed-size result is checked before publication. */
 static int count_node(const struct ssx3_scene_spatial_node *node,size_t sizes[3])
 {
  for(unsigned k=0;k<3;k++)for(const struct ssx3_scene_spatial_item *p=node->items[k];p;p=p->next)
   if(add_size(&sizes[k],1))return EOVERFLOW;
  for(unsigned k=0;k<8;k++)if(node->children[k]){int e=count_node(node->children[k],sizes);if(e)return e;}
  return 0;
+}
+static int add_object(struct temporary *out,struct ssx3_grid_object *object)
+{
+ size_t at=out->count[0];int e=add_size(&out->count[0],1);if(e)return e;
+ if(at<64)out->objects[at]=object;return 0;
+}
+static int add_patch(struct temporary *out,struct ssx3_renderer_grid_patch *patch)
+{
+ size_t at=out->count[1];int e=add_size(&out->count[1],1);if(e)return e;
+ if(at<64)out->patches[at]=patch;return 0;
+}
+static int add_other(struct temporary *out,struct ssx3_scene_spatial_item *item)
+{
+ size_t at=out->count[2];int e=add_size(&out->count[2],1);if(e)return e;
+ if(at<512)out->other[at]=item;return 0;
 }
 static int intersects(const struct ssx3_scene_spatial_box *q,const float *lo,const float *hi)
 {
@@ -46,10 +59,11 @@ static int intersects(const struct ssx3_scene_spatial_box *q,const float *lo,con
 }
 static int contents(struct temporary *out,const struct ssx3_scene_spatial_node *node)
 {
+ int error=0;
  /* 1F3F00 executes lists 0, 1 and 2 in that order. */
  for(struct ssx3_scene_spatial_item *p=node->items[0];p;p=p->next){
   struct ssx3_grid_object *o=(void *)((char *)p - offsetof(struct ssx3_grid_object,spatial));
-  if(p->kind&0x20u){if(intersects(out->bounds,o->box.minimum,o->box.maximum))out->objects[out->count[0]++]=o;}
+  if(p->kind&0x20u){if(intersects(out->bounds,o->box.minimum,o->box.maximum)){error=add_object(out,o);if(error)return error;}}
   else if(p->kind&0x40u){
    /* 1F3CC0: virtual +AC and +B0 use the live attachment controller. */
    struct ssx3_grid_actor *actor=o->actor;
@@ -61,15 +75,15 @@ static int contents(struct temporary *out,const struct ssx3_scene_spatial_node *
     if(actor->class9->retiring)return EBUSY;if(actor->class9->failure)return actor->class9->failure;continue;}
    if(actor->kind==SSX3_GRID_ACTOR_CLASS5&&actor->class5){struct ssx3_grid_class5_actor *a=actor->class5;
     if(a->retiring)return EBUSY;if(a->failure)return a->failure;
-    if(intersects(out->bounds,a->box.minimum,a->box.maximum))out->objects[out->count[0]++]=o;continue;}
+    if(intersects(out->bounds,a->box.minimum,a->box.maximum)){error=add_object(out,o);if(error)return error;}continue;}
    if(actor->kind==SSX3_GRID_ACTOR_CLASS0&&actor->class0){struct ssx3_grid_class0_actor *a=actor->class0;
     if(a->retiring)return EBUSY;if(a->init_failure)return a->init_failure;if(a->controller_error)return a->controller_error;if(a->update_failure)return a->update_failure;
     if(!a->attachments||!a->attachments->controller)continue;
     const struct ssx3_scene_spatial_box *box=NULL;int e=ssx3_grid_class4_controller_bounds(a->attachments->controller,&box);if(e)return e;
-    if(box&&intersects(out->bounds,box->minimum,box->maximum))out->objects[out->count[0]++]=o;continue;}
+    if(box&&intersects(out->bounds,box->minimum,box->maximum)){error=add_object(out,o);if(error)return error;}continue;}
    if(actor->kind==SSX3_GRID_ACTOR_CLASS14&&actor->class14){const struct ssx3_scene_spatial_box *box=NULL;
     int e=ssx3_grid_class14_bounds(actor->class14,&box);if(e)return e;if(!box)return ENODATA;
-    if(intersects(out->bounds,box->minimum,box->maximum))out->objects[out->count[0]++]=o;continue;}
+    if(intersects(out->bounds,box->minimum,box->maximum)){error=add_object(out,o);if(error)return error;}continue;}
    /* Rail virtual +AC is 1D69A0 false. */
    if(actor->rail&&(actor->kind==SSX3_GRID_ACTOR_FLOAT_RAIL||actor->kind==SSX3_GRID_ACTOR_SPRING_RAIL))continue;
    struct ssx3_grid_class4_actor *base=actor->kind==SSX3_GRID_ACTOR_CLASS4?actor->class4:
@@ -81,15 +95,15 @@ static int contents(struct temporary *out,const struct ssx3_scene_spatial_node *
    if(attachments&&attachments->controller){
     const struct ssx3_scene_spatial_box *box=NULL;
     int e=ssx3_grid_class4_controller_bounds(attachments->controller,&box);if(e)return e;
-    if(box&&intersects(out->bounds,box->minimum,box->maximum))out->objects[out->count[0]++]=o;
+    if(box&&intersects(out->bounds,box->minimum,box->maximum)){error=add_object(out,o);if(error)return error;}
    }
   }
  }
  for(struct ssx3_scene_spatial_item *p=node->items[1];p;p=p->next){
   struct ssx3_renderer_grid_patch *o=(void *)((char *)p - offsetof(struct ssx3_renderer_grid_patch,spatial));
-  if(intersects(out->bounds,o->geometry.minimum,o->geometry.maximum))out->patches[out->count[1]++]=o;
+  if(intersects(out->bounds,o->geometry.minimum,o->geometry.maximum)){error=add_patch(out,o);if(error)return error;}
  }
- for(struct ssx3_scene_spatial_item *p=node->items[2];p;p=p->next)out->other[out->count[2]++]=p;
+ for(struct ssx3_scene_spatial_item *p=node->items[2];p;p=p->next){error=add_other(out,p);if(error)return error;}
  return 0;
 }
 static int full(struct temporary *out,const struct ssx3_scene_spatial_node *node)
@@ -253,13 +267,7 @@ int ssx3_player_nearby_refresh(struct ssx3_player_nearby_query *q,const struct s
 {
  if(!q||!q->scene||!bounds)return EINVAL;
  struct ssx3_scene_spatial_owner *scene=q->scene;uint32_t revision=scene->revision;
- size_t sizes[3]={0,0,0};int error=0;
- for(unsigned i=0;i<8;i++)if(scene->roots[i].node){error=count_node(scene->roots[i].node,sizes);if(error)return error;}
- for(unsigned i=0;i<3;i++)if(sizes[i]>SIZE_MAX/sizeof(void *))return EOVERFLOW;
- struct temporary t={0};t.bounds=bounds;
- if(sizes[0]&&!(t.objects=malloc(sizes[0]*sizeof *t.objects)))error=ENOMEM;
- if(!error&&sizes[1]&&!(t.patches=malloc(sizes[1]*sizeof *t.patches)))error=ENOMEM;
- if(!error&&sizes[2]&&!(t.other=malloc(sizes[2]*sizeof *t.other)))error=ENOMEM;
+ int error=0;struct temporary t={0};t.bounds=bounds;
  for(unsigned i=0;!error&&i<8;i++)if(scene->roots[i].node){
   const struct ssx3_scene_spatial_root *root=&scene->roots[i];
   enum ssx3_scene_spatial_relation relation=ssx3_scene_spatial_classify(&root->cell,bounds);
@@ -267,6 +275,8 @@ int ssx3_player_nearby_refresh(struct ssx3_player_nearby_query *q,const struct s
   else if(relation==SSX3_SCENE_SPATIAL_PARTIAL)error=partial(&t,root->node,&root->cell);
  }
  if(!error&&(t.count[0]>64||t.count[1]>64||t.count[2]>512)){
+  size_t sizes[3]={0,0,0};
+  for(unsigned i=0;i<8;i++)if(scene->roots[i].node){error=count_node(scene->roots[i].node,sizes);if(error)return error;}
   fprintf(stderr,"PLAYER_NEARBY_OVERFLOW selected=%zu/%zu/%zu total=%zu/%zu/%zu revision=%u bounds=%g,%g,%g:%g,%g,%g\n",t.count[0],t.count[1],t.count[2],sizes[0],sizes[1],sizes[2],revision,bounds->minimum[0],bounds->minimum[1],bounds->minimum[2],bounds->maximum[0],bounds->maximum[1],bounds->maximum[2]);error=EOVERFLOW;
  }
  size_t held[3]={0,0,0};
@@ -284,7 +294,7 @@ int ssx3_player_nearby_refresh(struct ssx3_player_nearby_query *q,const struct s
   while(held[1]){struct ssx3_renderer_grid_patch *p=t.patches[--held[1]];ssx3_renderer_grid_patch_release(&p);}
   while(held[2])ssx3_scene_spatial_lifetime_release(t.other[--held[2]]->lifetime);
  }
- free(t.objects);free(t.patches);free(t.other);return error;
+ return error;
 }
 int ssx3_player_nearby_select_lights(const struct ssx3_player_nearby_query *q,
  const float position[4],const struct ssx3_scene_light *out[8])

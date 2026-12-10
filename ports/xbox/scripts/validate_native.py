@@ -10,6 +10,8 @@ import subprocess
 import sys
 import time
 
+from native_resources import NativeResourceMonitor
+
 
 def interrupt(number, frame):
     raise InterruptedError(number, signal.Signals(number).name)
@@ -44,18 +46,37 @@ def stop_group(process):
             signal.signal(number, handler)
 
 
-def run_stage(command, cwd, environment, output, lock_fd, timeout):
+def run_stage(command, cwd, environment, output, lock_fd, timeout, resources=None):
     started = time.monotonic()
     process = subprocess.Popen(command, cwd=cwd, env=environment, stdout=output,
                                stderr=subprocess.STDOUT, start_new_session=True,
                                pass_fds=(lock_fd,))
+    monitor = None
+    monitoring_error = None
     try:
+        if resources:
+            try:
+                monitor = NativeResourceMonitor(process.pid, *resources)
+                monitor.start()
+            except Exception as error:
+                monitoring_error = str(error)
         code = process.wait(timeout=timeout)
     except BaseException:
         stop_group(process)
         raise
+    finally:
+        if monitor:
+            try:
+                monitor.stop()
+            except Exception as error:
+                monitoring_error = str(error)
     stop_group(process)
-    return {'exit': code, 'elapsed_s': time.monotonic() - started}
+    result = {'exit': code, 'elapsed_s': time.monotonic() - started}
+    if monitor:
+        result['resources'] = monitor.summary
+    if monitoring_error is not None:
+        result.setdefault('resources', {})['error'] = monitoring_error
+    return result
 
 
 def main():
@@ -67,6 +88,7 @@ def main():
                         default='ssx3_native_lifecycle_test')
     parser.add_argument('--build-only', action='store_true')
     parser.add_argument('--audit', action='store_true')
+    parser.add_argument('--no-resource-sampling', action='store_true')
     parser.add_argument('--timeout', type=float, default=240)
     parser.add_argument('command', nargs=argparse.REMAINDER)
     args = parser.parse_args()
@@ -96,6 +118,8 @@ def main():
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     paths = {stage: reports / f'{args.name}.{stage}.log'
              for stage in ('prepare', 'build', 'run', 'result')}
+    if args.target == 'ssx3_native_title' and not args.build_only and not args.no_resource_sampling:
+        paths['resources'] = reports / f'{args.name}.resources.log'
     result = {'name': args.name, 'audit': int(args.audit), 'command': command,
               'prepare_command': prepare, 'build_requested': not args.no_build,
               'target': args.target, 'build_only': args.build_only}
@@ -132,7 +156,8 @@ def main():
             if args.build_only:
                 return 0
             result['run'] = run_stage(command, main_root, environment,
-                                      streams['run'], lock.fileno(), args.timeout)
+                                      streams['run'], lock.fileno(), args.timeout,
+                                      (binary, streams['resources']) if 'resources' in streams else None)
             return result['run']['exit']
     except FileExistsError as error:
         print(f'receipt already exists: {error.filename}', file=sys.stderr)

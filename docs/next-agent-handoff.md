@@ -2,36 +2,38 @@
 
 One Main owns native Replay, gameplay, software input and runtime integration.
 Use [workflow](active-workflow.md), [checklist](../knowledge/Work%20checklist.md),
-[ordered plan](../knowledge/Development%20plan.md#current-work-sequence) and AGENTS.
-Two bounded Terra subagents may support Main; they own no runtime slot. Local commits only.
+[plan](../knowledge/Development%20plan.md#current-work-sequence) and AGENTS.
+Local commits only; Uber tricks deferred.
 
 ## Current responsibility
 
-The owner requests a new work plan covering terrain seams, missing Snow Jam
-first-ramp firework, presentation/scaling, FPS drops and unfinished native work.
-Uber tricks remain deferred. The owner confirms playable 2× 4:3 output and correct
-trick-boost shading; Snow Jam is near 60 except hotspots, Metro City usually below.
+The owner authorized work on all seven planned areas and requested a report only
+after all were investigated. Each now has a source/original-data review. The
+single authorized Snow Jam evidence run is spent; no new game launch is authorized.
+The owner confirms playable 2× 4:3 output and correct trick-boost shading.
 
-The single authorized Snow Jam run is complete. No further game launch is
-authorized. Captures reached 64%, then Player second physics phase returned
-ENOTSUP while airborne; operation95/cleanup0. Preserve genuine state and saves.
+## Connected source checkpoint
 
-## Next production work
+Nearby queries now use bounded scratch instead of whole-scene counting/allocation;
+mesh SNORM normalization retains exact integer RNE with a bounded bit-count step.
+Vulkan records reservation high-water and per-buffer arena fallbacks; future title
+validation samples actual PID CPU/RAM and deduplicated DRM-client memory/activity.
+Unknown data and monitor errors remain explicit; game outcomes and clocks stay real.
 
-Start with sparse gray ground-edge pixels and the first-ramp firework's authentic
-producer. The earlier terrain index correction remains; another seam cause is
-unproved. Native effect groups, emitter update/draw and Vulkan particles exist,
-but the missing firework's actual placement/trigger is not identified. Trace it
-through activation, visibility, material, draw and restart/stream retirement.
+Resize keeps the same SDL window, joins old presenter before reopening, retains
+partial owners, coalesces actual resize dimensions and preserves queued events.
+Minimize/restore and shutdown can progress. Mirrored presenter-state ABI is aligned.
+Second-physics failure diagnostics now name the selected branch and mode/submode;
+the saved ENOTSUP still lacks an identified child and no guard was removed.
 
-The ordered plan then covers stable SDL-window/swapchain resizing and internal-frame
-comparison; CPU/GPU/frame/memory measurement and nearby-query optimization; the
-actual second-physics refusal; full finish/Replay/return; and Career/audio gaps.
-The latest numeric optimization passed production compilation and old/new value,
-flag and trap checks. Its gameplay FPS benefit remains unmeasured. The Vulkan
-allocation budget is not measured VRAM use; the proposed 2 GB RAM goal is provisional.
+Main/independent review and production compilation passed. Mesh decoding matches
+baseline across raw-code/FP/boundary cases; pure resource lifecycle checks pass.
+Window/query runtime, internal capture and frame/GPU/FPS/memory evidence stay open.
 
-Review each complete native responsibility and dependencies before its minimal
-build/check package. Keep runtime-only acceptance open without another launch.
-[Gameplay status](../knowledge/Gameplay%20status.md) owns observations; raw captures,
-profiles, source evidence and host paths remain in ignored context.
+Authentic Snow Jam start-fire/rocket names, placements and particle programs are
+recovered, but exact first-ramp name/selector binding remains unidentified. Ground
+seam/ramp affected pairs and original raster snap behavior remain unproved.
+Finish/Replay/return and Career/audio review found no additional supported fix;
+retain saved-Original fade guards and do not invent movie audio. See
+[gameplay status](../knowledge/Gameplay%20status.md) for limits and the checklist
+for next responsibilities. Raw evidence stays in ignored context.

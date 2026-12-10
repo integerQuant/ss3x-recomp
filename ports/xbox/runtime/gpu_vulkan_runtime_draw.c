@@ -1134,6 +1134,7 @@ static enum ssx3_vk_status runtime_draw_prepare(struct ssx3_vk_context*c,
   }else d->cache->batch_geom_grow=1;
  }
  if(!d->vertex_from_arena){
+  if(use_batch_pool&&c->geometry_arena_fallbacks<UINT64_MAX)c->geometry_arena_fallbacks++;
   d->vertex_buffer=&d->vertices;
   if(d->cache&&bytes<=VERTEX_POOL_MAX_BUFFER){
    struct vertex_pool_slot *empty=NULL,*chosen=NULL,*grow=NULL;
@@ -1166,6 +1167,7 @@ static enum ssx3_vk_status runtime_draw_prepare(struct ssx3_vk_context*c,
    }else d->cache->batch_geom_grow=1;
   }
   if(!d->index_from_arena){
+   if(use_batch_pool&&c->geometry_arena_fallbacks<UINT64_MAX)c->geometry_arena_fallbacks++;
    d->index_buffer=&d->indices;
    if(d->cache&&index_bytes<=VERTEX_POOL_MAX_BUFFER){
     struct vertex_pool_slot *empty=NULL,*chosen=NULL,*grow=NULL;
@@ -1215,6 +1217,7 @@ static enum ssx3_vk_status runtime_draw_prepare(struct ssx3_vk_context*c,
    }else d->cache->batch_uniform_grow=1;
   }
   if(!d->uniform_from_arena){
+   if(use_batch_pool&&c->uniform_arena_fallbacks<UINT64_MAX)c->uniform_arena_fallbacks++;
    d->uniform_buffer=&d->uniforms;
    if(d->cache)for(unsigned i=0;i<VERTEX_POOL_LIMIT;i++){
     struct vertex_pool_slot*v=&d->cache->uniform_slots[i];
@@ -1240,6 +1243,7 @@ static enum ssx3_vk_status runtime_draw_prepare(struct ssx3_vk_context*c,
    }else d->cache->batch_uniform_grow=1;
   }
   if(!d->semantic_from_arena){
+   if(use_batch_pool&&c->uniform_arena_fallbacks<UINT64_MAX)c->uniform_arena_fallbacks++;
    d->semantic_buffer=&d->semantic_uniforms;
    if(d->cache)for(unsigned i=0;i<VERTEX_POOL_LIMIT;i++){
     struct vertex_pool_slot*v=&d->cache->semantic_slots[i];

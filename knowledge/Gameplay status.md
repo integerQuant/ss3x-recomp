@@ -17,11 +17,13 @@ usually below it. Trick-boost shading is correct by owner report. Current work
 prioritizes persistent square/tiling artifacts and frame drops; tricks are deferred.
 The single authorized Snow Jam evidence run is complete. Normal frontend entry,
 countdown and real steering reached 64% course progress in saved captures. It
-stopped with `ENOTSUP` in the Player second physics phase; retirement preserved
-operation95 with cleanup0. This is distinct from the earlier finish/results stop.
+stopped with `ENOTSUP` in the Player second physics phase; the selected physics
+branch and child are absent from that log. Failure diagnostics now report the
+branch and before/after mode/submode without changing dispatch or admission.
+Retirement preserved operation95 with cleanup0. This is distinct from the earlier finish/results stop.
 No further game launch is authorized.
-The owner subsequently launched that compiled 2× checkpoint through the existing
-wrapper and it exited with status zero. Its log includes three module-retirement
+An earlier owner launch of the compiled 2× checkpoint through the existing
+wrapper exited with status zero. Its log includes three module-retirement
 query releases and transient World waits; it does not establish course coverage,
 performance or visual fidelity. The Career eligibility changes below were compiled
 after that manual session and have no runtime acceptance yet.
@@ -95,8 +97,11 @@ Physical feedback, disconnect/reconnect and complete normal shutdown remain open
 - Snow Jam's first ramp is missing its firework VFX by owner report. The native
   gameplay effect groups, actor-effect commands, particle emitters and Vulkan
   particle drawing exist, but the exact authored placement/trigger has not been
-  identified. Trace the original producer through activation, update, culling and
-  drawing before attributing the absence to a missing shader or effect.
+  identified. Authentic ARA1 metadata and symbol data now establish named start-fire
+  and rocket objects plus real collision-triggered particle programs. The native
+  activation, proximity, emitter lifetime, culling, raster and draw paths are
+  traced, but the exact first-ramp placement remains unjoined to those names.
+  No missing-shader or missing-trigger correction is established.
 - Uber animations require holding the combo by owner report. The original and
   native trick-state implementations both permit release after Uber entry and
   share the earlier held-combo entry condition. No supported latch correction

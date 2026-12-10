@@ -49,12 +49,19 @@ pattern remains unattributed. A sampled vertical line through the separate solid
 red progress fill is uniform in the controlled captures, a narrow observation
 that does not exclude artifacts elsewhere or at other times.
 
-The controlled captures include fractional window scaling. A requested exact
-1280×960 client size did not persist because the native resize path recreates the
-SDL window, losing its window-manager placement. Direct client captures therefore
-do not isolate the internal 1280×960 image from presentation sampling. Stable
-window/swapchain resizing and a genuine internal-frame capture remain open
-dependencies; neither establishes the cause of the reported tiles.
+The controlled captures include fractional window scaling. The previous native
+resize path recreated the SDL window and lost its window-manager placement, so an
+exact 1280×960 client size did not persist during capture. The source now preserves
+the SDL window while settling and rebuilding its presenter. Partial close/open
+retains a resize continuation; ordinary image/gamma work waits, while minimize,
+restore and shutdown remain available. Same-window event binding and queued facts
+survive, with superseded resize facts following the current actual extent. This
+connected implementation passed source review and production compilation; its
+window/runtime variants remain unqualified. The mirrored presenter-state headers now
+also include the same candidate-acceptance field, avoiding divergent native ABI
+offsets. Saved client captures do not isolate the internal 1280×960 image from
+presentation sampling. Genuine internal-frame capture and runtime qualification
+of resizing remain open; neither establishes the cause of the reported tiles.
 The owner now suspects window scaling/resizing after comparing the clean captures;
 this remains a hypothesis. Residual sparse gray pixels at ground joins are tracked
 separately in [terrain rendering](Terrain%20rendering.md#evidence-and-remaining-work).
@@ -77,9 +84,17 @@ copies match the previous implementation across 25,088 public-API cases each; a
 192-case six-class exception matrix also matches normal and SIGFPE context. The
 representative five-million-call multiplication workload fell from about 273 ms
 to 33–35 ms with the same result checksum. This is an isolated numeric benchmark;
-any game-level performance gain remains unmeasured. Scene-tree counting and
-normalized mesh decoding remain profile-supported candidates for later complete
-contract review.
+any game-level performance gain remains unmeasured. Nearby refresh now replaces
+whole-scene temporary allocations with scratch matching the original result caps;
+it still traverses every selected item and validates all counts before retaining
+or publishing anything. Whole-tree counting remains only for overflow diagnostics.
+The mesh decoder normalizes integers with a bounded bit-count step and keeps its
+exact integer RNE calculation. These additional changes passed production compilation. The decoder matched the
+previous implementation in 1,048,576 cases across raw component codes, four
+rounding modes, sticky/clear flags and both morph strides, plus 3,430 input-boundary
+cases. A representative decode workload improved from about 32.8 ms to 28.6 ms;
+this is component timing, not a gameplay FPS result. Native query
+boundary/retirement variants and gameplay performance remain unqualified.
 
 ## Resource use and budgets
 
@@ -100,6 +115,24 @@ window owner; this is not a separate allowance per frame or draw. Reusable geome
 and uniform arenas check remaining allowance before allocation. Budget pressure
 could therefore affect that reuse even without an explicit allocation refusal;
 the saved run did not record reservation peaks or arena admission/fallback counts.
+
+Future title validation now records actual executable-matched PID CPU ticks,
+resident/high-water RAM and deduplicated DRM clients at half-second intervals.
+Each client retains its own memory regions and engine counters; shared buffers,
+CPU mappings and GPU regions must not be summed as unique game memory. Missing
+measurements remain unknown, and monitoring errors preserve the command's real
+exit and timeout. `--no-resource-sampling` disables this diagnostic sampling.
+The [kernel format](https://docs.kernel.org/gpu/drm-usage-stats.html) defines DRM
+identity, units and AMDGPU's deprecated resident-memory alias.
+
+The Vulkan context also reports its reservation high-water and per-buffer arena
+fallback counts at device close. Reservations precede actual allocation and can
+briefly include a failed allocation; they are not committed/resident VRAM peaks.
+Fallback counts include pooled-buffer reuse and do not count missed frames.
+Production compilation and pure monitoring checks passed: unit-labelled DRM
+parsing/deduplication, actual process RSS collection, preserved zero/nonzero exits,
+timeout cleanup and nonfatal log I/O failure. No new game resource measurements
+or per-frame GPU timings exist.
 
 The owner proposes a 2 GB RAM target. Treat it as a provisional working-set goal
 pending representative course measurements. Before changing allocation budgets,

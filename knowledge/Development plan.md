@@ -34,7 +34,10 @@ arithmetic and synchronization. Use saved evidence before any new qualification.
 | 6 | Finish, Replay and return (`E3a`, `E4d2`) | Close remaining native Replay dependencies and review compiled results, rewards/records, save, stop/playback, Restart, Quit/Return and reentry through real callers. Preserve historical component evidence; compiled integration alone does not accept the event loop. |
 | 7 | Career interactions and outstanding audio (`T7f5`, `T7m1`) | Resolve the exact question-mark/event-intro producers and live mode admission. Follow actual movie/music/speech behavior rather than inventing a soundtrack. Retain the Metro City voice correction and qualify sustained playback, failed-launch retirement and reuse when runtime qualification is authorized. |
 
-Start with ground seams and the firework's authored producer. A dependency found
+All seven areas now have a source/original-data review; the [checklist](Work%20checklist.md)
+records implemented changes and unresolved evidence separately. Continue with
+ground seams and the firework's authored producer after qualifying the current
+connected source batch. A dependency found
 in another row takes priority until its full native contract is complete. Review
 each connected component before the minimal build/check package; keep runtime-only
 acceptance pending until an authorized run. Uber combo/release/landing work

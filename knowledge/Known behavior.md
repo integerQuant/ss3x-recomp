@@ -18,6 +18,17 @@ still requires investigation before removing its guard.
 
 ## Authorized corrections
 
+- Keep the SDL window through native presenter resizing. Replacing it discarded
+  window-manager placement and the event owner cancelled later same-window facts.
+  The connected continuation now retains actual partial GPU cleanup/construction,
+  keeps the binding and queued facts, and allows minimize/restore/shutdown. See
+  [graphics presentation](Graphics%20presentation.md#artifact-evidence) for limits.
+- Replace scene-sized nearby-query scratch allocations with the original result
+  capacities, retaining traversal, validation, order and reader ownership. This
+  removes ordinary whole-tree counting and allocation failures caused solely by
+  oversized temporary backing. Mesh normalization also retains exact integer RNE
+  while avoiding repeated shifts. [Graphics presentation](Graphics%20presentation.md#cpu-performance)
+  owns qualification; no gameplay FPS gain is inferred from these source changes.
 - Avoid redundant native inexact-exception library calls only when the actual
   glibc x86 x87 state already has the required flag and no pending unmasked
   exception. The prior calls were numerically correct but dominate sampled CPU

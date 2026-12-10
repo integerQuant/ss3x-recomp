@@ -6,14 +6,20 @@
  * floating-point operations or exceptions on the game thread. The pinned
  * NV2A reference maps the negative extra code to -1. Hardware last-bit
  * normalization remains to be qualified before this loader is activated. */
-static float snorm_value(int32_t value,uint32_t denominator)
+static inline float snorm_value(int32_t value,uint32_t denominator)
 {
  uint32_t bits=0,sign=value<0?0x80000000u:0;
  uint32_t magnitude=value<0?(uint32_t)(-value):(uint32_t)value;
  if(magnitude>denominator)magnitude=denominator;
  if(magnitude){
   uint32_t numerator=magnitude;int exponent=0;
+#if defined(__GNUC__) || defined(__clang__)
+  unsigned shift=(unsigned)__builtin_clz(magnitude)-(unsigned)__builtin_clz(denominator);
+  numerator<<=shift;exponent=-(int)shift;
+  if(numerator<denominator){numerator<<=1;--exponent;}
+#else
   while(numerator<denominator){numerator<<=1;--exponent;}
+#endif
   uint64_t scaled=(uint64_t)numerator<<23;
   uint32_t significand=(uint32_t)(scaled/denominator),remainder=(uint32_t)(scaled%denominator);
   if((uint64_t)remainder*2u>denominator ||

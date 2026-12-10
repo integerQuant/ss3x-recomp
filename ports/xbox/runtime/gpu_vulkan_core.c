@@ -209,9 +209,12 @@ enum ssx3_vk_status ssx3_vk_memory_reserve(struct ssx3_vk_context *c,VkDeviceSiz
  enum ssx3_vk_status s=usable(c);if(s)return s;
  if(c->command_state==SSX3_VK_PENDING)return refuse(c,SSX3_VK_BUSY,"memory-reserve","Pending command owns native allocations");
  if(c->memory_budget_bytes!=SSX3_VK_MEMORY_BUDGET||!bytes||c->memory_reserved_bytes>c->memory_budget_bytes||bytes>c->memory_budget_bytes-c->memory_reserved_bytes){
+  if(c->memory_reservation_refusals<UINT64_MAX)c->memory_reservation_refusals++;
   char d[192];snprintf(d,sizeof d,"VkDeviceMemory reserve=%llu actualreserved=%llu requiredbudget=%llu",(unsigned long long)bytes,(unsigned long long)c->memory_reserved_bytes,(unsigned long long)c->memory_budget_bytes);return refuse(c,SSX3_VK_LIMIT,"memory-reserve",d);
  }
- c->memory_reserved_bytes+=bytes;return SSX3_VK_OK;
+ c->memory_reserved_bytes+=bytes;
+ if(c->memory_reserved_bytes>c->memory_peak_reserved_bytes)c->memory_peak_reserved_bytes=c->memory_reserved_bytes;
+ return SSX3_VK_OK;
 }
 enum ssx3_vk_status ssx3_vk_memory_release(struct ssx3_vk_context *c,VkDeviceSize bytes){
  enum ssx3_vk_status s=authority(c);if(s)return s;
@@ -384,6 +387,7 @@ enum ssx3_vk_status ssx3_vk_device_close(struct ssx3_vk_context *c){
  if(c->device){
   if(c->fence){vkDestroyFence(c->device,c->fence,NULL);c->fence=VK_NULL_HANDLE;}
   if(c->command_pool){vkDestroyCommandPool(c->device,c->command_pool,NULL);c->command_pool=VK_NULL_HANDLE;c->command=VK_NULL_HANDLE;}
+  fprintf(stderr,"NATIVE_VULKAN_RESOURCES peak_reserved_bytes=%llu budget_bytes=%llu reserve_refusals=%llu geometry_arena_fallbacks=%llu uniform_arena_fallbacks=%llu\n",(unsigned long long)c->memory_peak_reserved_bytes,(unsigned long long)c->memory_budget_bytes,(unsigned long long)c->memory_reservation_refusals,(unsigned long long)c->geometry_arena_fallbacks,(unsigned long long)c->uniform_arena_fallbacks);
   vkDestroyDevice(c->device,NULL);c->device=VK_NULL_HANDLE;c->queue=VK_NULL_HANDLE;
  }
  c->wsi=0;c->swapchain_maintenance_ext=0;return SSX3_VK_OK;

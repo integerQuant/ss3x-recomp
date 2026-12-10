@@ -50,7 +50,8 @@ struct ssx3_vk_context {
   * independently of error (which preserves first cause). */
  uint64_t attempted,retired_attempt;unsigned submission_in_use;
  VkResult retirement_result;unsigned has_retirement_result;
- uint32_t child_count;VkDeviceSize memory_reserved_bytes,memory_budget_bytes;
+ uint32_t child_count;VkDeviceSize memory_reserved_bytes,memory_budget_bytes,memory_peak_reserved_bytes;
+ uint64_t memory_reservation_refusals,geometry_arena_fallbacks,uniform_arena_fallbacks;
  uint64_t next_image_id;
  unsigned surface_maintenance_ext,swapchain_maintenance_ext;
  struct ssx3_vk_error error;
