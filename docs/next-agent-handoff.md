@@ -236,8 +236,23 @@ and `ssx3_native_lifecycle_test` (zero new warnings):
    `NativeAudioHost.cmake`; `ssx3_vulkan_backend` had previously been compiled
    at `-O0`).
 
+## Run 12c findings (owner report, Snow Jam Single Event)
+
+The 4-part performance batch ran the full course at about 60 fps (one localized
+dip to the mid 30s), with very good audio and no graphics errors. The run stopped
+after the finish on `STATE2_SCHEDULER_FAILURE error=95` at State 5 to State 7
+(`select_seven` path, `mode=4`, `session=1`, `replay=13`). Open items, none yet
+diagnosed:
+- Finish transition State 5 to State 7 refuses with `ENOTSUP` (`T7h`/`E3`).
+- Trick boost makes the rider look transparent with a purple aura on its wireframe.
+- Interlace-like horizontal line artifacting across the screen; cause unknown.
+- Imperfect seam on some textures.
+- Arrow-textured ramps show a white gap between adjacent pieces.
+- Frame pacing: one area dips to the mid 30s; steady pacing still needs work.
+
 ## Next complete responsibilities
 
+0. Diagnose the Run 12c items above, starting with the State 5 to State 7 stop.
 1. **Runtime-verify the compiled batches (`T7n`, `T7h10`, `T7g`, `T7o`, `T7f`):**
    on the next owner-approved run of `ssx3_native_title`, confirm:
    - Locked 60 fps sustained at 640x480 on Snow Jam and Metro City (`T7n`).
