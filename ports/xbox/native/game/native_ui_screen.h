@@ -16,7 +16,6 @@ struct ssx3_ui_screen {
  struct ssx3_ui_screen *next_screen,*previous_screen;
  /* 1A7F60 sets the screen's input-admission bit before registration. */
  unsigned char input_enabled;
- unsigned char centered_composition;
  struct ssx3_ui_screen_asset asset;
  struct ssx3_ui_context *context;
  struct ssx3_ui_graph graph;

@@ -148,7 +148,9 @@ Live Apply/rollback, broader captures, loading, reuse and memory acceptance rema
 **Aspect ratio** now selects 4:3, 16:10 or 16:9 in Settings → Video. Each choice
 has six capability-bounded internal sizes: the 4:3 reference above, 768×480 through
 3072×1920 for 16:10, and 960×540 through 3200×1800 for 16:9. Changing aspect picks
-the supported preset nearest the current height. Output resolution stays independent;
+the supported preset nearest the last explicitly chosen render height. Cycling away
+and back therefore retains that height preference; a successful Keep or restoration
+rebases it to the resulting configuration. Output resolution stays independent;
 the presenter fits the chosen image with bars when output has a different aspect.
 Apply uses the same real target replacement and 15-second Keep/Revert transaction.
 Auto and ultrawide remain open.
@@ -164,11 +166,11 @@ scale even after camera scopes change. Already culled command banks cannot recov
 objects until the next authentic scene rebuild; no extra frame or event is generated.
 
 [HUD layouts](../ports/xbox/native/game/native_hud_draw.c) use temporary edge/center
-anchors, including the existing two-view mirroring. Menu root groups move together
-according to their horizontal placement, while text and icons retain their proportions.
-Full-canvas solid backgrounds cover the actual camera bounds. Video rows share one
-owned native group through activation, partial allocation and teardown. Logical
-coordinates remain 640×480; each queued draw owns its canvas scale. Unknown projection
+anchors, including the existing two-view mirroring. Authored menus keep one centered
+composition: independently moving roots separated labels from their artwork. Full-canvas
+backgrounds cover the actual camera bounds while text and icons retain their proportions.
+Video rows share one owned native group through activation, partial allocation and
+teardown. Logical coordinates remain 640×480; each queued draw owns its canvas scale. Unknown projection
 roles remain unmodified. Loading and immediate overlays use their own explicit policy.
 Transition masks and their captured scene expand across the full frame with
 unchanged UVs; they do not inherit the narrower text/icon canvas.
@@ -185,16 +187,24 @@ queue now claims only genuine acknowledged retirements during replacement; clean
 retains busy/timeout work and reports terminal failures. Terminal close remains
 observable after lower graphics cleanup, allowing Settings to finish closing.
 
-The visual check also exposed missing native UI dependencies. Settings now derives
-its position from live authored rows and supplies its own focus, orange selector and
-description. Video initializes the borrowed panel's real actions, handles only its
-known activation notices, retains its opening animation and gives measured native
-text a foreground layer. Related labels/icons share measured placement; transformed
-sprite/mesh bounds and actual font widths feed anchoring. Proven full-canvas
-backgrounds expand through transient vertices. UI owns and restores its viewport.
-Map and template screens retain one centered composition: moving their separate
-labels, locks, decorative borders and picture roots independently broke their
-original alignment. Other menu/HUD groups keep their adaptive policy.
+The owner rejected the previous menu and Settings presentation. The Video page now
+uses the original Options screen with owned label/value columns, its orange focus
+mesh, native A/B glyphs and contextual footer help. Only the skin's real initialization
+and decorative animation actions run; the original Options Menu stays inactive.
+Main remains owned but is hidden while its child is drawable. Up/Down selects a row;
+Left/Right changes its supported value. Text, icons, capability clones and partial
+activation retain normal owned teardown and Back/reopen behavior.
+
+Full-canvas gradients and the authenticated Options grid fill the calibrated wide
+camera. Vertical fades on title, autoload, radio, character and related frontend
+screens extend horizontally while retaining their live vertical colors and bounds.
+The horizontal frontend white gradient extends its live right-edge color, preserving
+the original gradient and artwork. The PDA background recognizes its complete live
+opening-animation rectangle; its outer metal-frame pieces extend their original
+edge UVs while the central device retains its proportions. The left footer samples
+the adjacent metallic texel for its extension because its outer atlas column is black.
+These changes operate on transient queued geometry and leave authored resources untouched. UI owns and
+restores its viewport.
 
 Per-view gameplay tint previously covered only the centered text/icon canvas,
 leaving vertical boundaries at the old 4:3 edges. A typed full-frame orthographic
@@ -209,16 +219,21 @@ operation and cleanup failures remain separately reportable, including ECANCELED
 The exact canceled-draw branch is source-reviewed and compiled; the final ordinary
 close passed without reproducing that branch.
 
-Main and independent reviews and production-title compilation passed. Actual
-1920×1080 checks reached readable Settings → Video, controller navigation, Back and
-reopen; aligned Peak labels/locks/map; Snow Jam race HUD; settled Pause and Return;
-and normal window close with exit zero. Colorful intro playback preserved a
-1440×1080 original-aspect image with 240-pixel black side bars. Captures use the
-actual compositor window; direct X11 Vulkan capture was found to retain stale pixels.
-This finite single-player route is accepted. Full Apply/Keep/Revert/timeout/failure,
-16:10, split view, Replay, other movie variants, PDA artwork and sustained memory
-qualification remain open. No fix for reported whole-screen tiling, sparse terrain
-seams or frame drops is established; simulation/media clocks remain unchanged.
+The earlier finite route established startup replacement, original-aspect intro
+playback and ordinary close, but its claimed menu appearance acceptance is withdrawn.
+The rebuilt Settings and shared composition passed Main and independent source
+reviews and optimized Debug production-title compilation. Actual 1080p captures show
+separate readable label/value columns, orange focus and native footer glyphs, coherent
+Main/Character/Peak composition, full-width title/character fades and a settled PDA
+background/frame without the earlier exposed side strips or black footer extension.
+Real controller navigation, aspect round-trip, a render change to 1600×900, 15-second
+timeout restoration to 1920×1080, subsequent no-change Apply/Keep, Back/reopen and
+ordinary close passed. This establishes those finite effects, not whole-UI acceptance. Prior movie evidence preserves a 1440×1080 image with 240-pixel black side
+bars. Captures use the actual compositor window; direct X11 Vulkan capture retained
+stale pixels. Broader modes, failure recovery, 16:10, split view, Replay, other movie
+variants and sustained memory remain open. No fix for reported whole-screen tiling,
+sparse terrain seams or frame drops is established; simulation/media clocks remain
+unchanged.
 
 ## Live VSync selection
 
@@ -248,14 +263,16 @@ mode changes, timeout, failure, reuse and driver behavior remain unqualified.
 ## Settings confirmation and UI
 
 The owned sixth **Settings** main-menu row opens a native modal Video screen using
-existing panel/font/sound resources. Controller rows select **Display**, **Window
-mode**, **Resolution**, **Refresh**, **VSync**, **Render resolution**, **Apply** and **Back**. Windowed sizes include
+the original Options page, fonts, sounds, focus mesh and button glyphs. Controller
+rows select **Display**, **Window mode**, **Display resolution**, **Refresh rate**,
+**VSync**, **Render resolution**, **Aspect ratio**, **Apply** and **Back**. Windowed sizes include
 1080p/1440p/4K when admitted; fullscreen choices come from actual mode tuples.
 Borderless resolution and windowed/borderless refresh describe the desktop.
 English fallback strings and sanitized display labels are integrated. Keyboard/mouse,
-translations, widescreen and quality controls remain open.
+translations and quality controls remain open.
 New nodes, cached text, capability clones, activation failure and normal/forced
-frontend retirement retain their actual owners. Appearance/input is unqualified.
+frontend retirement retain their actual owners. The rebuilt 1080p page and controller paths have the scoped evidence above; broader
+keyboard/mouse input remains open.
 
 [The settings owner](../ports/xbox/native/game/host_video_settings.c) separates
 edited, requested, applied and confirmed configuration with generation-checked
@@ -266,7 +283,10 @@ applies saved modes through this same owner without rewriting preferences.
 
 A newer defined accepted presentation of the requested configuration starts
 **15 seconds** of host-monotonic confirmation. Late/stale Keep is refused. Back,
-Revert or timeout restores confirmed configuration; recovery revalidates a removed
+Revert or timeout restores confirmed configuration. The edited values now follow
+the actual successful restoration, including cancellation that proves the mode never
+changed; previously rejected values could remain displayed as dirty. Pending or failed
+restoration retains its real state. Recovery revalidates a removed
 monitor and can choose a supported visible fallback. That fallback needs a new
 defined accepted frame before recovery is declared successful. Further display
 loss restarts recovery. Earlier recovery errors are archived separately when

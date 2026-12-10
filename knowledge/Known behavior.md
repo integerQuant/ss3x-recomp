@@ -371,14 +371,19 @@ old component-closure exception as permission to omit a production dependency.
   or wider projection changes. See [render resolution](Graphics%20presentation.md#independent-render-resolution).
 
 - The renderer previously guarded default targets to 4:3 and UI placement assumed
-  a fixed canvas. Explicit 16:10/16:9 projection, typed queued layout roles, adaptive
-  HUD/menu groups and original-aspect movie bars are integrated. Saved-resolution
-  startup also required genuine acknowledged-frame retirement while the resize
-  gate is active. Settings needed live row placement/focus, borrowed-panel lifecycle,
-  readable foreground text and shared composition for Map/template roots. Per-view
-  tint now covers the actual wide frame. Source reviews and production compilation
-  passed; the finite 1080p movie/menu/Settings/Peak/HUD/Pause/close route passed.
-  Broader mode/Apply/recovery, split/Replay/PDA artwork and movie variants remain
+  a fixed canvas. Explicit 16:10/16:9 projection, queued layout roles, adaptive HUD
+  and original-aspect movie bars are integrated. Saved-resolution startup required
+  genuine acknowledged-frame retirement while the resize gate is active. Independent root anchoring separated authored UI compositions. The repair keeps
+  those compositions coherent and replaces the oversized confirmation-skin Video page
+  with native Options
+  artwork and owned rows/focus/footer, corrects swapped direction slots and retains
+  render-height intent across aspect cycling. Shared gradients and the animated PDA
+  backdrop/frame receive full-width coverage. Per-view tint covers the actual frame.
+  Revert/timeout now publish the verified restored edited values; previously rejected
+  choices could remain displayed. The rebuilt page has real 1080p navigation,
+  render-change/timeout and subsequent no-change Keep/Back/reopen evidence. Final captures
+  verify full-width title/character fades and repaired settled PDA background/frame;
+  ordinary close passed. These finite results do not establish whole-UI acceptance. Broader mode/failure/split/Replay/movie variants remain
   open. Original simulation/media clocks are unchanged. See
   [widescreen layout](Graphics%20presentation.md#widescreen-layout).
 

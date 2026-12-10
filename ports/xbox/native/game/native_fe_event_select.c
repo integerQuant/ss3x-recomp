@@ -71,10 +71,10 @@ static int activate(struct ssx3_ui_context *base,int *error)
   o->map.catalog=&mode->map_catalog;o->map.mode=mode;o->map.services=p->services;o->map.locale=p->locale;
   o->map.image=&o->image;
   enum ssx3_ui_engine_status status=ssx3_ui_engine_open_screen(base->engine,&o->map.map,base,ssx3_ui_name_id("Map"),p->ui_object_initial);
-  if(status!=SSX3_UI_ENGINE_OK){*error=base->engine->native_error?base->engine->native_error:EIO;return 0;}o->map.map->centered_composition=1;o->phase=1;}
+  if(status!=SSX3_UI_ENGINE_OK){*error=base->engine->native_error?base->engine->native_error:EIO;return 0;}o->phase=1;}
  if(o->phase==1){if(ssx3_ui_event_enqueue(&o->map.map->events,0,0)!=SSX3_UI_ACTION_OK){*error=ENOMEM;return 0;}o->phase=2;}
  if(o->phase==2){enum ssx3_ui_engine_status status=ssx3_ui_engine_open_screen(base->engine,&o->map.background,base,ssx3_ui_name_id("femap_template"),p->ui_object_initial);
-  if(status!=SSX3_UI_ENGINE_OK){*error=base->engine->native_error?base->engine->native_error:EIO;return 0;}o->map.background->centered_composition=1;o->phase=3;}
+  if(status!=SSX3_UI_ENGINE_OK){*error=base->engine->native_error?base->engine->native_error:EIO;return 0;}o->phase=3;}
  if(o->phase==3){if(ssx3_ui_event_enqueue(&o->map.background->events,0,0)!=SSX3_UI_ACTION_OK){*error=ENOMEM;return 0;}o->phase=4;}
  if(o->phase==4){mode->map_context_kind=0;if(!mode->map_retained)mode->map_stage=0;
   if(!ssx3_frontend_map_set_tab(o->map.map,&o->map.tab,0,error))return 0;

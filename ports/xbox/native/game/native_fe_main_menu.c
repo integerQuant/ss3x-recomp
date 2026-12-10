@@ -175,6 +175,7 @@ static void draw(struct ssx3_ui_context *base,struct ssx3_renderer *renderer,str
 {
  struct ssx3_fe_main_menu *menu=(struct ssx3_fe_main_menu *)base;
  if(!base->first_screen)return;
+ if(menu->video_settings_context&&menu->video_settings_context->first_screen&&(menu->video_settings_context->state_flags&8u))return;
  int error=0;if(!prepare_draw(menu,&error)){
   if(!base->engine->native_error)base->engine->native_error=error?error:EIO;
   ssx3_renderer_native_fail(renderer);return;

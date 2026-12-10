@@ -135,25 +135,74 @@ void ssx3_ui_mesh_draw(struct ssx3_ui_mesh *m,struct ssx3_renderer *r,
   m->scaled_positions[i][0]=ssx3_native_original_mul_f32(m->object.scale[0],m->scaled_positions[i][0]);
   m->scaled_positions[i][1]=ssx3_native_original_mul_f32(m->scaled_positions[i][1],m->object.scale[1]);
  }
+ if(m->triangles&&m->vertex_count==4&&m->triangle_count==2&&m->triangle_indices&&m->colors&&
+    (m->object.identifier==UINT32_C(0x00ab3c45)||m->object.identifier==UINT32_C(0x007df0a5))&&
+    r->graphics&&r->graphics->color_target==r->default_color_target){
+  float margin=ssx3_widescreen_margin(r->graphics->default_width,r->graphics->default_height);
+  float ox=parent_x+m->object.position[0],oy=parent_y+m->object.position[1];
+  float x0=m->scaled_positions[0][0]+ox,x1=m->scaled_positions[1][0]+ox;
+  float y0=m->scaled_positions[0][1]+oy,y1=m->scaled_positions[2][1]+oy;
+  static const uint8_t triangles[6]={1,0,3,2,1,3};
+  if(margin>0.0f&&x0>=-9.0f&&x0<=1.0f&&x1>=641.0f&&x1<=652.0f&&y1>y0&&
+     m->scaled_positions[2][0]+ox==x1&&m->scaled_positions[3][0]+ox==x0&&
+     m->scaled_positions[1][1]+oy==y0&&m->scaled_positions[3][1]+oy==y1&&
+     !memcmp(m->triangle_indices,triangles,sizeof triangles)&&
+     !memcmp(m->colors[0],m->colors[1],sizeof m->colors[0])&&!memcmp(m->colors[2],m->colors[3],sizeof m->colors[0])){
+   float left=-margin,right=640.0f+margin;
+   if(r->camera&&r->camera->projection==0.0f&&r->camera->vector[2]>0.0f){
+    margin*=r->camera->vector[2]/640.0f;left=r->camera->vector[0]-margin;right=r->camera->vector[0]+r->camera->vector[2]+margin;}
+   m->scaled_positions[0][0]=m->scaled_positions[3][0]=left-ox;
+   m->scaled_positions[1][0]=m->scaled_positions[2][0]=right-ox;
+  }
+ }
+ if(m->triangles&&m->object.identifier==UINT32_C(0x0af98a67)&&m->vertex_count==25&&m->triangle_count==32&&m->triangle_indices&&m->colors&&r->graphics&&r->graphics->color_target==r->default_color_target){
+  float margin=ssx3_widescreen_margin(r->graphics->default_width,r->graphics->default_height);
+  float ox=parent_x+m->object.position[0],oy=parent_y+m->object.position[1];int full=margin>0.0f;
+  for(unsigned i=0;i<25&&full;i++)if(m->scaled_positions[i][0]+ox!=(float)(160*(i%5))||m->scaled_positions[i][1]+oy!=(float)(120*(i/5)))full=0;
+  for(unsigned y=0;y<4&&full;y++)for(unsigned x=0;x<4&&full;x++){
+   unsigned v=y*5+x,t=(y*4+x)*6;const uint8_t *p=m->triangle_indices+t;
+   if(p[0]!=v||p[1]!=v+5||p[2]!=v+1||p[3]!=v+1||p[4]!=v+6||p[5]!=v+5)full=0;
+  }
+  if(full){
+   float left=-margin,right=640.0f+margin,top=0.0f,bottom=480.0f;
+   if(r->camera&&r->camera->projection==0.0f&&r->camera->vector[2]>0.0f){
+    margin*=r->camera->vector[2]/640.0f;left=r->camera->vector[0]-margin;right=r->camera->vector[0]+r->camera->vector[2]+margin;
+    if(r->camera->vector[3]>0.0f){top=r->camera->vector[1];bottom=top+r->camera->vector[3];}
+   }
+   for(unsigned i=0;i<25;i++){
+    m->scaled_positions[i][0]=left+(right-left)*(float)(i%5)*0.25f-ox;
+    m->scaled_positions[i][1]=top+(bottom-top)*(float)(i/5)*0.25f-oy;
+   }
+  }
+ }
  if(m->triangles&&m->vertex_count==4&&m->colors&&r->graphics&&r->graphics->color_target==r->default_color_target){
   float margin=ssx3_widescreen_margin(r->graphics->default_width,r->graphics->default_height);
   if(margin>0.0f&&r->camera&&r->camera->projection==0.0f&&r->camera->vector[2]>0.0f)
    margin*=r->camera->vector[2]/640.0f;
   float ox=parent_x+m->object.position[0],oy=parent_y+m->object.position[1];
-  unsigned corners=0;int solid=margin>0.0f;
-  for(unsigned i=0;i<4&&solid;i++){
-   float x=m->scaled_positions[i][0]+ox,y=m->scaled_positions[i][1]+oy;
-   if((x!=0.0f&&x!=640.0f)||(y!=0.0f&&y!=480.0f)||memcmp(m->colors[0],m->colors[i],sizeof m->colors[0]))solid=0;
-   else corners|=1u<<((x==640.0f?1u:0u)|(y==480.0f?2u:0u));
+  float source_right=640.0f;
+  int pda=0;
+  if(m->object.identifier==UINT32_C(0x07ac4687)){
+   unsigned wide_corners=0;
+   float candidate=m->scaled_positions[1][0]+ox;
+   for(unsigned i=0;i<4;i++){float x=m->scaled_positions[i][0]+ox,y=m->scaled_positions[i][1]+oy;
+    if((x==0.0f||x==candidate)&&(y==0.0f||y==480.0f))wide_corners|=1u<<((x==candidate?1u:0u)|(y==480.0f?2u:0u));}
+   if(candidate>=760.0f&&candidate<=1150.0f&&wide_corners==15u){source_right=candidate;pda=1;}
   }
-  if(solid&&corners==15u){
+  unsigned corners=0;int full=margin>0.0f;
+  for(unsigned i=0;i<4&&full;i++){
+   float x=m->scaled_positions[i][0]+ox,y=m->scaled_positions[i][1]+oy;
+   if((x!=0.0f&&x!=source_right)||(y!=0.0f&&y!=480.0f))full=0;
+   else corners|=1u<<((x==source_right?1u:0u)|(y==480.0f?2u:0u));
+  }
+  if(full&&corners==15u){
    float left=-margin,right=640.0f+margin,top=0.0f,bottom=480.0f;
    if(r->camera&&r->camera->projection==0.0f&&r->camera->vector[2]>0.0f){
     left=r->camera->vector[0]-margin;right=r->camera->vector[0]+r->camera->vector[2]+margin;
     if(r->camera->vector[3]>0.0f){top=r->camera->vector[1];bottom=r->camera->vector[1]+r->camera->vector[3];}
    }
    for(unsigned i=0;i<4;i++){
-    m->scaled_positions[i][0]=(m->scaled_positions[i][0]+ox==0.0f?left:right)-ox;
+    m->scaled_positions[i][0]=(m->scaled_positions[i][0]+ox==0.0f?left:pda?source_right:right)-ox;
     m->scaled_positions[i][1]=(m->scaled_positions[i][1]+oy==0.0f?top:bottom)-oy;
    }
   }
@@ -168,7 +217,29 @@ void ssx3_ui_mesh_draw(struct ssx3_ui_mesh *m,struct ssx3_renderer *r,
   offset[0]=ssx3_native_original_add_f32(parent_x,m->object.position[0]);offset[2]=0.0f;
   struct ssx3_ui_geometry g={m->triangle_indices,m->triangle_count,
    (const float (*)[3])m->scaled_positions,NULL,m->colors,m->vertex_count};
-  ssx3_ui_geometry_draw(r,banks,&g,offset);return;
+  ssx3_ui_geometry_draw(r,banks,&g,offset);
+  if(!ssx3_renderer_has_error(r)&&m->object.identifier==UINT32_C(0x00ab3c45)&&m->vertex_count==4&&m->colors&&r->graphics&&r->graphics->color_target==r->default_color_target){
+   float margin=ssx3_widescreen_margin(r->graphics->default_width,r->graphics->default_height);
+   if(margin>0.0f){float right=640.0f+margin;
+    if(r->camera&&r->camera->projection==0.0f&&r->camera->vector[2]>0.0f){
+     margin*=r->camera->vector[2]/640.0f;right=r->camera->vector[0]+r->camera->vector[2]+margin;}
+    float x0=m->scaled_positions[0][0]+offset[0],x1=m->scaled_positions[1][0]+offset[0];
+    float y0=m->scaled_positions[0][1]+offset[1],y1=m->scaled_positions[2][1]+offset[1];
+    if(x0==361.0f&&x1==641.0f&&y0==0.0f&&y1==480.0f&&
+       m->scaled_positions[2][0]+offset[0]==x1&&m->scaled_positions[3][0]+offset[0]==x0&&
+       m->scaled_positions[1][1]+offset[1]==y0&&m->scaled_positions[3][1]+offset[1]==y1&&right>x1){
+     float positions[4][3],colors[4][4];static const uint8_t indices[6]={0,1,2,0,2,3};
+     memcpy(positions[0],m->scaled_positions[1],sizeof positions[0]);memcpy(positions[1],positions[0],sizeof positions[1]);
+     memcpy(positions[3],m->scaled_positions[2],sizeof positions[3]);memcpy(positions[2],positions[3],sizeof positions[2]);
+     positions[1][0]=positions[2][0]=right-offset[0];
+     memcpy(colors[0],m->colors[1],sizeof colors[0]);memcpy(colors[1],colors[0],sizeof colors[1]);
+     memcpy(colors[3],m->colors[2],sizeof colors[3]);memcpy(colors[2],colors[3],sizeof colors[2]);
+     struct ssx3_ui_geometry edge={indices,2,(const float (*)[3])positions,NULL,(const float (*)[4])colors,4};
+     ssx3_ui_geometry_draw(r,banks,&edge,offset);
+    }
+   }
+  }
+  return;
  }
  if(!m->lines)return;
  for(size_t i=0;i<m->vertex_count;i++){

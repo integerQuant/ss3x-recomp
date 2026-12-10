@@ -205,7 +205,7 @@ int ssx3_host_video_settings_pump(struct ssx3_host_video_settings *s)
  if(!observed&&!o.resize_pending&&(s->stopping||(phase==SSX3_HOST_VIDEO_APPLYING&&s->revert))){
   e=unlock(s,0);if(e)return e;int cancelled=s->backend.cancel(s->backend.context);e=lock(s);if(e)return e;
   if(cancelled==EAGAIN||cancelled==EBUSY)return unlock(s,0);if(cancelled){s->value.recovery_error=cancelled;return unlock(s,0);}applied(s,&o);
-  if(s->stopping||match(&s->value.applied,&s->value.confirmed)){s->value.last_recovery_error=s->value.recovery_error;s->value.recovery_error=0;finish(s);}else revert_begin(s);return unlock(s,0);
+  if(s->stopping||match(&s->value.applied,&s->value.confirmed)){if(!s->stopping)s->value.edited=s->value.confirmed;s->value.last_recovery_error=s->value.recovery_error;s->value.recovery_error=0;finish(s);}else revert_begin(s);return unlock(s,0);
  }
  if(phase==SSX3_HOST_VIDEO_WAIT_PRESENT){
   if(!match(&o.current,&s->requested)){if(!s->value.operation_error)s->value.operation_error=ENODEV;revert_begin(s);return unlock(s,0);}
@@ -223,7 +223,8 @@ int ssx3_host_video_settings_pump(struct ssx3_host_video_settings *s)
   e=unlock(s,0);if(e)return e;int prepared=prepare(s,&target,phase==SSX3_HOST_VIDEO_REVERTING,&o);e=lock(s);if(e)return e;
   if(prepared==EAGAIN||prepared==EBUSY)return unlock(s,0);
   if(prepared){if(phase==SSX3_HOST_VIDEO_REVERTING)s->value.recovery_error=prepared;else {s->value.operation_error=prepared;finish(s);}return unlock(s,0);}
-  if(s->stopping||(phase==SSX3_HOST_VIDEO_APPLYING&&s->revert)){finish(s);return unlock(s,0);}
+  if(s->stopping){finish(s);return unlock(s,0);}
+  if(phase==SSX3_HOST_VIDEO_APPLYING&&s->revert){if(match(&s->value.applied,&s->value.confirmed)){s->value.edited=s->value.confirmed;finish(s);}else revert_begin(s);return unlock(s,0);}
   if(phase==SSX3_HOST_VIDEO_REVERTING)s->recovery_target=target;else s->requested=target;s->started=1;
  }
  struct ssx3_host_video_preferences target=phase==SSX3_HOST_VIDEO_REVERTING?s->recovery_target:s->requested;e=unlock(s,0);if(e)return e;
@@ -242,7 +243,7 @@ int ssx3_host_video_settings_pump(struct ssx3_host_video_settings *s)
   if(phase==SSX3_HOST_VIDEO_REVERTING){s->value.recovery_error=cause;return unlock(s,0);}
   if(!s->value.operation_error)s->value.operation_error=cause;
   if(after_error||after.resize_pending){s->revert=1;return unlock(s,0);}
-  applied(s,&after);if(match(&s->value.applied,&s->value.confirmed)){s->value.last_recovery_error=s->value.recovery_error;s->value.recovery_error=0;finish(s);}else revert_begin(s);return unlock(s,0);
+  applied(s,&after);if(match(&s->value.applied,&s->value.confirmed)){if(s->revert)s->value.edited=s->value.confirmed;s->value.last_recovery_error=s->value.recovery_error;s->value.recovery_error=0;finish(s);}else revert_begin(s);return unlock(s,0);
  }
  applied(s,&after);
  if(after.resize_pending){s->value.recovery_error=EIO;return unlock(s,0);}
@@ -250,7 +251,7 @@ int ssx3_host_video_settings_pump(struct ssx3_host_video_settings *s)
   if(applied_match(&after.current,&s->recovery_target)){
    s->recovery_target=after.current;
    if(s->value.recovery_fallback){s->baseline=after.publication;s->value.phase=SSX3_HOST_VIDEO_RECOVERY_PRESENT;s->deadline=now+15000u;}
-   else{s->value.confirmed=after.current;s->value.last_recovery_error=s->value.recovery_error;s->value.recovery_error=0;finish(s);}
+   else{s->value.edited=s->value.confirmed=after.current;s->value.last_recovery_error=s->value.recovery_error;s->value.recovery_error=0;finish(s);}
   }else s->value.recovery_error=EIO;return unlock(s,0);
  }
  if(!applied_match(&after.current,&s->requested)){if(!s->value.operation_error)s->value.operation_error=EIO;revert_begin(s);return unlock(s,0);}
