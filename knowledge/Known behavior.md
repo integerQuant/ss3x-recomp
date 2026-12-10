@@ -370,6 +370,15 @@ old component-closure exception as permission to omit a production dependency.
   Source-reviewed and production-title compiled; runtime acceptance remains pending. No game clock
   or wider projection changes. See [render resolution](Graphics%20presentation.md#independent-render-resolution).
 
+- The renderer previously guarded all default targets to 4:3, and UI placement
+  assumed a fixed canvas. Explicit 16:10/16:9 now extends the horizontal scene,
+  carries real projection roles through queued draws and adapts HUD/menu groups
+  without stretching text/icons. Movies keep original framing with black bars.
+  Live camera refresh, centered pause crops and version-5 aspect persistence join
+  the existing target replacement and Keep/Revert ownership. Source-reviewed and production-title compiled;
+  runtime acceptance remains pending. Original simulation/media
+  clocks remain unchanged. See [widescreen layout](Graphics%20presentation.md#widescreen-layout).
+
 ## Native cancellation and shutdown
 
 Interrupted native operations now retain their real children until retirement

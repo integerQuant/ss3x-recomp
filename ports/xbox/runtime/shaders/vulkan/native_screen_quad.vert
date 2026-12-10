@@ -17,7 +17,7 @@ layout(location=1) out vec2 uv;
 void main() {
  /* All three source vertex instructions are MOV; position is already in
   * the source window coordinate space and must not use a game matrix. */
- gl_Position=native_gpu_window_clip(position_in.xyz,position_in.w,raster.target_extent.xy);
+ gl_Position=native_gpu_window_clip(position_in.xyz,position_in.w,raster.target_extent);
  primary=color_in.bgra;
  uv=uv_in;
 }

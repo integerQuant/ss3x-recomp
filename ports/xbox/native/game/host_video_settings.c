@@ -26,12 +26,12 @@ static int same(const struct ssx3_host_video_preferences *a,const struct ssx3_ho
 {return ssx3_host_video_preferences_equal(a,b);}
 static int match(const struct ssx3_host_video_preferences *a,const struct ssx3_host_video_preferences *b)
 {
- return a->render_width==b->render_width&&a->render_height==b->render_height&&a->mode==b->mode&&a->presentation==b->presentation&&a->width==b->width&&a->height==b->height&&a->refresh==b->refresh&&a->format==b->format&&
+ return a->aspect==b->aspect&&a->render_width==b->render_width&&a->render_height==b->render_height&&a->mode==b->mode&&a->presentation==b->presentation&&a->width==b->width&&a->height==b->height&&a->refresh==b->refresh&&a->format==b->format&&
   a->display.name_hash==b->display.name_hash&&!strncmp(a->display.name,b->display.name,sizeof a->display.name)&&a->display.x==b->display.x&&a->display.y==b->display.y;
 }
 static int applied_match(const struct ssx3_host_video_preferences *a,const struct ssx3_host_video_preferences *b)
 {
- return a->render_width==b->render_width&&a->render_height==b->render_height&&a->mode==b->mode&&a->presentation==b->presentation&&a->width==b->width&&a->height==b->height&&a->refresh==b->refresh&&a->format==b->format&&
+ return a->aspect==b->aspect&&a->render_width==b->render_width&&a->render_height==b->render_height&&a->mode==b->mode&&a->presentation==b->presentation&&a->width==b->width&&a->height==b->height&&a->refresh==b->refresh&&a->format==b->format&&
   a->display.name_hash==b->display.name_hash&&!strncmp(a->display.name,b->display.name,sizeof a->display.name);
 }
 static void applied(struct ssx3_host_video_settings *s,const struct ssx3_host_video_observation *o)

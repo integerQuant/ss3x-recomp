@@ -1,6 +1,8 @@
 #include "gpu_vulkan_runtime_draw.h"
 #include "native_render_image_version.h"
 #include "gpu_depth_logical_pack.h"
+#include "host_video_aspect.h"
+#include "native_widescreen.h"
 #include "gpu_vulkan_shaders.h"
 #include <math.h>
 #include <fenv.h>
@@ -441,8 +443,12 @@ static uint32_t level_extent(uint32_t extent,uint32_t level){
 static int request_valid(const struct ssx3_vk_runtime_draw_request*q){
  if(!q)return 0;
  if((q->logical_width==0)!=(q->logical_height==0))return 0;
- if(q->logical_width&&(q->logical_width>q->width||q->logical_height>q->height||
-    (uint64_t)q->width*q->logical_height!=(uint64_t)q->height*q->logical_width))return 0;
+ if(q->logical_width&&(q->logical_width>q->width||q->logical_height>q->height))return 0;
+ if(q->logical_width&&(uint64_t)q->width*q->logical_height!=(uint64_t)q->height*q->logical_width&&
+    (q->logical_width!=640||q->logical_height!=480||ssx3_host_video_aspect_extent(q->width,q->height)==SSX3_HOST_VIDEO_ASPECT_COUNT))return 0;
+ if(!isfinite(q->canvas_x_scale)||q->canvas_x_scale<0.0f||q->canvas_x_scale>1.0f)return 0;
+ if(!isfinite(q->projection_x_scale)||q->projection_x_scale<0.0f||q->projection_x_scale>4.0f/3.0f||(q->projection_x_scale&&q->canvas_x_scale))return 0;
+ if(q->canvas_x_scale&&(!q->logical_width||q->canvas_x_scale!=(float)((double)q->logical_width*q->height/((double)q->logical_height*q->width))))return 0;
  switch(q->topology){
  case VK_PRIMITIVE_TOPOLOGY_POINT_LIST:
   if(q->vertex_layout!=SSX3_VK_VERTEX_PARTICLE_TRACKS && q->vertex_layout!=SSX3_VK_VERTEX_WEATHER && q->vertex_layout!=SSX3_VK_VERTEX_PARTICLE_COLORS && q->vertex_layout!=SSX3_VK_VERTEX_WRAPPED_POINTS && q->vertex_layout!=SSX3_VK_VERTEX_ANIMATED_POINTS)return 0;break;
@@ -1191,7 +1197,7 @@ static enum ssx3_vk_status runtime_draw_prepare(struct ssx3_vk_context*c,
   st=ssx3_vk_buffer_write(c,d->index_buffer,d->index_offset,q->indices,index_bytes);if(st)return st;
  }
  {
-  struct native_uniform_block snapshot={.target_extent={(float)(q->logical_width?q->logical_width:q->width),(float)(q->logical_height?q->logical_height:q->height),q->logical_width?(float)q->width/(float)q->logical_width:1.0f,0},
+  struct native_uniform_block snapshot={.target_extent={(float)(q->logical_width?q->logical_width:q->width),(float)(q->logical_height?q->logical_height:q->height),q->logical_width?((uint64_t)q->width*q->logical_height==(uint64_t)q->height*q->logical_width?(float)q->width/(float)q->logical_width:(float)q->height/(float)q->logical_height):1.0f,q->canvas_x_scale?q->canvas_x_scale:q->projection_x_scale?q->projection_x_scale:1.0f},
    .alpha_test={q->alpha_test,(uint32_t)q->alpha_compare,q->alpha_reference,0},
    .fog_parameters={q->fog_bias,q->fog_slope,0,0},.fog_control={q->fog_enabled,(uint32_t)q->fog_curve,0,0}};
   memcpy(snapshot.fog_color,q->fog_color,sizeof snapshot.fog_color);

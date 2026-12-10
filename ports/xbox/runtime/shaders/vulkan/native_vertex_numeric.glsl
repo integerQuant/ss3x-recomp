@@ -139,12 +139,13 @@ float native_gpu_reciprocal_root(float value) {
  }
  return uintBitsToFloat((uint(exponent)<<23)|(result&0x7fffffu));
 }
-vec4 native_gpu_window_clip(vec3 window,float clip_w,vec2 extent) {
+vec4 native_gpu_window_clip(vec3 window,float clip_w,vec4 extent) {
  precise float sx=trunc(window.x*16.0)/16.0,sy=trunc(window.y*16.0)/16.0;
  precise float nx=(2.0*sx)/extent.x;
  precise float ny=(2.0*sy)/extent.y;
  precise float nz=(2.0*window.z)/16777215.0;
  precise float cx=(nx-1.0)*clip_w;
+ if(extent.w!=1.0)cx=cx*extent.w;
  precise float cy=(ny-1.0)*clip_w;
  precise float cz=(nz-1.0)*clip_w;
  precise float depth=(cz+clip_w)*0.5;

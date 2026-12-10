@@ -39,15 +39,16 @@ that explains the reported square tiling. FIFO remains the default and the 60 Hz
 presentation mode does not establish the tiling cause or remove the frame cap.
 
 The [Settings and widescreen plan](Development%20plan.md#pc-video-settings-and-widescreen)
-now has an integrated host foundation below. Bounded live 4:3 render targets are integrated below; widescreen and broader
+now has an integrated host foundation below. Bounded live render targets and explicit widescreen layouts are integrated below; broader
 quality controls remain unfinished.
 
 ## Settings foundation
 
 [Host preferences](../ports/xbox/native/game/host_video_preferences.c) keep video
-configuration separate from Xbox saves. Version 4 stores the monitor hint, window
+configuration separate from Xbox saves. Version 5 stores the aspect selection, monitor hint, window
 mode, output extent, fullscreen refresh/format, presentation mode, internal render extent and saved normal
-window geometry. Versions 1–3 migrate in memory to 1280×960 rendering; versions
+window geometry. Versions 1–4 migrate in memory with 4:3; version 4 retains its
+render extent and versions 1–3 use 1280×960 rendering. Versions
 1 and 2 use FIFO presentation, while version 3 preserves its selected mode;
 version 1 window sizes bind to the actual startup display;
 only Keep writes the new format. Absent, invalid or unsupported files remain
@@ -81,8 +82,7 @@ plus actual Vulkan image/framebuffer/viewport limits and surface checks. Device
 limits are checked after physical-device initialization, including first startup. This admits
 4K output, not arbitrary internal render targets. Source rendering defaults to
 1280×960 with a 640×480 logical view and aspect-preserving fit.
-The default is FIFO; source frame pacing, widescreen projection and physics rate
-are unchanged.
+The default is FIFO; source frame pacing and physics rate are unchanged.
 
 The connected source passed Main and independent reviews and optimized Debug
 production-title compilation. No game/window/native test execution or
@@ -93,8 +93,8 @@ image inspection was performed; runtime mode, hotplug and recovery acceptance re
 The native Video screen now stages **Render resolution** independently of output
 resolution: 640×480, 960×720, 1280×960, 1600×1200, 1920×1440 and 2560×1920, bounded
 by actual GPU image/framebuffer/viewport limits. These are 50–200% of the default
-2× rendering, with 4:3 preserved. Source logical coordinates, simulation and media
-clocks remain unchanged. This does not implement wider projection or HUD layout.
+2× rendering for the 4:3 reference. Aspect-specific sizes are described below.
+Source logical coordinates, simulation and media clocks remain unchanged.
 
 [The graphics Core](../ports/xbox/native/game/startup_native_graphics.c) parks Source
 after an actual completed present, drains the prior display replay/frame-version
@@ -128,13 +128,13 @@ before their activation deadline starts, with no restart or synthetic initializa
 Logical scissor edges use the actual physical ratio, capture-blit UVs use the real
 default extent and stream-pause cropping samples logical pixel centers, preserving
 the earlier 1×/2× choices. Loading viewport/readback and retained image versions
-use actual selected dimensions. Exposed sizes remain exactly 4:3 and at least the
-original 640×480; unsupported aspect/rate paths stay guarded.
+use actual selected dimensions. Exposed sizes are at least the original 640×480;
+unsupported aspect/rate paths stay guarded.
 
 Checked source policy permits axes through 4096 and packed images through 64 MiB.
-The factory allows two bundles within 256 MiB logical GPU and 128 MiB readback
+The factory allows two bundles within 256 MiB logical GPU and 256 MiB readback
 quotas; actual allocation/device failures remain real failures. Title queue slots
-reserve 150 MiB total for eight 200%-size packed readbacks, with separate on-demand
+reserve 180 MiB total for eight largest-preset packed readbacks, with separate on-demand
 service scratch. Aggregate queue admission is bounded separately from its unchanged
 per-job ceiling. These are backing limits, not measured total RAM/VRAM consumption,
 a 2 GB reservation or a performance claim.
@@ -142,6 +142,48 @@ a 2 GB reservation or a performance claim.
 Main and independent connected source reviews and optimized Debug production-title
 compilation passed. No game/window/test executable or image inspection. Runtime apply,
 rollback, captures, loading, reuse, memory and visual acceptance remain open.
+
+## Widescreen layout
+
+**Aspect ratio** now selects 4:3, 16:10 or 16:9 in Settings → Video. Each choice
+has six capability-bounded internal sizes: the 4:3 reference above, 768×480 through
+3072×1920 for 16:10, and 960×540 through 3200×1800 for 16:9. Changing aspect picks
+the supported preset nearest the current height. Output resolution stays independent;
+the presenter fits the chosen image with bars when output has a different aspect.
+Apply uses the same real target replacement and 15-second Keep/Revert transaction.
+Auto and ultrawide remain open.
+
+[Camera setup](../ports/xbox/native/game/native_camera.c) preserves the original
+4:3 arithmetic. Wider default-target perspectives retain vertical framing and
+original FOV/border corrections while extending horizontal view. The real projection
+feeds frustum/box/sphere culling and occlusion; lens markers use corresponding screen
+coordinates. Fixed offscreen targets retain their authored projection. Live attachment
+refreshes actual default camera matrices. Camera and command-bank snapshots carry
+explicit projection type, target role and aspect so later draws use the correct
+scale even after camera scopes change. Already culled command banks cannot recover
+objects until the next authentic scene rebuild; no extra frame or event is generated.
+
+[HUD layouts](../ports/xbox/native/game/native_hud_draw.c) use temporary edge/center
+anchors, including the existing two-view mirroring. Menu root groups move together
+according to their horizontal placement, while text and icons retain their proportions.
+Full-canvas solid backgrounds cover the actual camera bounds. Video rows share one
+owned native group through activation, partial allocation and teardown. Logical
+coordinates remain 640×480; each queued draw owns its canvas scale. Unknown projection
+roles remain unmodified. Loading and immediate overlays use their own explicit policy.
+Transition masks and their captured scene expand across the full frame with
+unchanged UVs; they do not inherit the narrower text/icon canvas.
+
+[Movies](../ports/xbox/native/game/native_movie_image.c) retain authored framing,
+centering and proportions with opaque black surrounding bars. Clipped authored movie
+rectangles adjust their UVs without changing decoder/audio clocks. Stream-pause crops
+sample the centered logical region; capture blits and retained frame versions keep
+actual image dimensions. The original 4:3 paths remain the reference.
+
+Main and independent source reviews cover the connected camera/layout/draw ownership.
+Production-title compilation passed. No game/window/test execution or image
+inspection was performed; main menu, gameplay, split view, Replay, movies, captures,
+live recovery and memory/visual qualification remain open. This does not establish
+a fix for reported tiling, sparse terrain seams or frame drops.
 
 ## Live VSync selection
 

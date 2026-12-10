@@ -419,6 +419,8 @@ struct ssx3_renderer {
     float base_transform[16], second_transform[16], combined_transform[16];
     float transposed_base[16];
     float first_transform[16], final_transform[16], transposed_final[16];
+    unsigned actual_projection_known,actual_projection_ortho,actual_projection_default;
+    uint32_t actual_projection_width,actual_projection_height;
     float transform_vector[4];
     float environment_dimensions[2];
     struct ssx3_native_surface *default_color_target, *default_depth_target;
@@ -437,12 +439,16 @@ struct ssx3_matrix_key {
 };
 int ssx3_matrix_key_equal(const struct ssx3_matrix_key *,
                           const struct ssx3_matrix_key *);
+enum ssx3_native_projection_kind {SSX3_PROJECTION_UNKNOWN,SSX3_PROJECTION_ORTHOGRAPHIC,SSX3_PROJECTION_PERSPECTIVE};
 struct ssx3_camera_state {
     float first_transform[16];
     float viewport[4];
     float additional_viewport[4];
     float vector[4];
     float projection, raw_field_of_view, near_depth, far_depth;
+    uint32_t aspect_width,aspect_height;
+    float perspective_base_aspect;
+    unsigned perspective_default,perspective_depth_mode,projection_kind;
 };
 /* F32-only conversion: matches the original helper's low word; exception
  * fidelity remains contingent on the fixed per-thread FP policy. */
@@ -453,6 +459,8 @@ int32_t ssx3_float_to_game_int(float);
 float ssx3_native_original_mul_f32(float, float);
 struct ssx3_matrix_slot {
     struct ssx3_matrix_key key;
+    uint32_t aspect_width,aspect_height;
+    unsigned perspective_default,projection_kind;
     float first_transform[16];
     float transformed_vector[4];
     float snapshot_parameter;
@@ -461,6 +469,7 @@ struct ssx3_matrix_slot {
 };
 int ssx3_graphics_set_viewport(struct ssx3_graphics *, const int32_t[4], float, float);
 void ssx3_renderer_set_first_transform(struct ssx3_renderer *, const float[16]);
+void ssx3_renderer_set_first_projection(struct ssx3_renderer *,const float[16],unsigned,uint32_t,uint32_t,unsigned);
 void ssx3_renderer_set_second_transform(struct ssx3_renderer *, const float[16]);
 void ssx3_renderer_set_transform_vector(struct ssx3_renderer *, const float[4]);
 enum ssx3_matrix_lookup_result {

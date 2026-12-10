@@ -1,5 +1,7 @@
 #include "native_camera.h"
 #include "native_renderer_numeric.h"
+#include "native_graphics_owner.h"
+#include "native_widescreen.h"
 #include <string.h>
 #include <xmmintrin.h>
 
@@ -104,6 +106,9 @@ void ssx3_renderer_set_orthographic(struct ssx3_renderer *r,float x,float y,
 {
  float border_x=ssx3_native_original_mul_div_f32(width,40,640);
  r->camera->projection=0;r->camera->near_depth=near_depth;r->camera->far_depth=far_depth;
+ r->camera->aspect_width=4;r->camera->aspect_height=3;
+ r->camera->perspective_default=0;
+ r->camera->projection_kind=SSX3_PROJECTION_ORTHOGRAPHIC;
  float border_y=ssx3_native_original_mul_div_f32(height,40,480);
  x=ssx3_native_original_sub_f32(x,expand_border?border_x:0);
  y=ssx3_native_original_sub_f32(y,expand_border?border_y:0);
@@ -137,7 +142,7 @@ void ssx3_renderer_set_orthographic(struct ssx3_renderer *r,float x,float y,
   __m128 scale=_mm_set1_ps(inverse);
   for(unsigned i=0;i<4;i++)_mm_storeu_ps(c->first_transform+i*4,matrix_scale(_mm_loadu_ps(c->first_transform+i*4),scale));
  }
- ssx3_renderer_set_first_transform(r,r->camera->first_transform);
+ ssx3_renderer_set_first_projection(r,r->camera->first_transform,r->camera->projection_kind,r->camera->aspect_width,r->camera->aspect_height,r->camera->perspective_default);
  r->matrix_dirty=1;
 }
 
@@ -170,9 +175,21 @@ int ssx3_renderer_set_perspective(struct ssx3_renderer *r,float fov,float near_d
   fov=ssx3_native_pc24_store_extended(ssx3_native_pc24_mul_extended(amount,fov));
   aspect=ssx3_native_original_div_mul_f32(1.0f,owner->viewport_factors[2],aspect);
  }
+ struct ssx3_graphics *graphics=r->graphics;
+ camera->aspect_width=4;camera->aspect_height=3;
+ camera->perspective_base_aspect=aspect;
+ camera->perspective_default=graphics&&graphics->color_target&&graphics->color_target==r->default_color_target&&graphics->default_width&&graphics->default_height;
+ camera->perspective_depth_mode=world->depth_mode;
+ if(camera->perspective_default&&
+    (uint64_t)graphics->default_width*3u!=(uint64_t)graphics->default_height*4u){
+  float scale=ssx3_widescreen_scale(graphics->default_width,graphics->default_height);
+  aspect=ssx3_native_original_div_f32(aspect,scale);
+  camera->aspect_width=graphics->default_width;camera->aspect_height=graphics->default_height;
+ }
  camera->projection=fov;r->camera->near_depth=near_limit;r->camera->far_depth=far_depth;
  for(unsigned i=0;i<4;i++)r->camera->vector[i]=0.0f;
  if(!ssx3_native_original_perspective(r->camera->first_transform,fov,aspect,near_limit,far_depth))return 0;
+ camera->projection_kind=SSX3_PROJECTION_PERSPECTIVE;
  if(world->depth_mode==2){
   camera=r->camera;
   float inverse=ssx3_native_original_div_f32(1.0f,camera->first_transform[14]);
@@ -181,7 +198,34 @@ int ssx3_renderer_set_perspective(struct ssx3_renderer *r,float fov,float near_d
   for(unsigned i=0;i<4;i++)_mm_storeu_ps(camera->first_transform+4*i,
    matrix_scale(_mm_loadu_ps(camera->first_transform+4*i),scale));
  }
- ssx3_renderer_set_first_transform(r,r->camera->first_transform);
+ ssx3_renderer_set_first_projection(r,r->camera->first_transform,r->camera->projection_kind,r->camera->aspect_width,r->camera->aspect_height,r->camera->perspective_default);
  r->matrix_dirty=1;
+ return 1;
+}
+int ssx3_renderer_refresh_default_perspectives(struct ssx3_renderer *r)
+{
+ if(!r||!r->owner||!r->graphics||!r->graphics->default_width||!r->graphics->default_height)return 0;
+ uint32_t width=r->graphics->default_width,height=r->graphics->default_height;
+ float matrices[4][16];unsigned changed[4]={0};
+ for(unsigned i=0;i<4;i++){
+  const struct ssx3_camera_state *camera=&r->owner->cameras[i];
+  if(!camera->perspective_default||((uint64_t)camera->aspect_width*height==(uint64_t)width*camera->aspect_height))continue;
+  float aspect=camera->perspective_base_aspect;
+  if((uint64_t)width*3u!=(uint64_t)height*4u)aspect=ssx3_native_original_div_f32(aspect,ssx3_widescreen_scale(width,height));
+  if(!ssx3_native_original_perspective(matrices[i],camera->projection,aspect,camera->near_depth,camera->far_depth))return 0;
+  if(camera->perspective_depth_mode==2){
+   float inverse=ssx3_native_original_load_store_f32(ssx3_native_original_div_f32(1.0f,matrices[i][14]));
+   __m128 scale=_mm_set1_ps(inverse);
+   for(unsigned row=0;row<4;row++)_mm_storeu_ps(matrices[i]+4*row,matrix_scale(_mm_loadu_ps(matrices[i]+4*row),scale));
+  }
+  changed[i]=1;
+ }
+ for(unsigned i=0;i<4;i++)if(changed[i]){
+  struct ssx3_camera_state *camera=&r->owner->cameras[i];
+  memcpy(camera->first_transform,matrices[i],sizeof camera->first_transform);
+  camera->aspect_width=width;camera->aspect_height=height;
+  if(r->camera==camera)ssx3_renderer_set_first_projection(r,camera->first_transform,camera->projection_kind,camera->aspect_width,camera->aspect_height,camera->perspective_default);
+  r->matrix_dirty=1;
+ }
  return 1;
 }

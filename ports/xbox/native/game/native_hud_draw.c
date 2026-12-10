@@ -16,6 +16,8 @@
 #include "native_renderer_numeric.h"
 #include "native_view_matrix_stack.h"
 #include "native_camera.h"
+#include "native_graphics_owner.h"
+#include "native_widescreen.h"
 #include <errno.h>
 #include <string.h>
 
@@ -80,7 +82,26 @@ int ssx3_hud_notice_draw_prefix(struct ssx3_hud_notice *h,struct ssx3_renderer *
  if(!e&&ssx3_renderer_has_error(r))e=r->native_error?r->native_error:EIO;
  unsigned active_views=0;
  if(!e){if(!h->game->views)e=ENODATA;else active_views=h->game->views->active_count;}
- const struct ssx3_hud_draw_scope scope={ssx3_hud_layouts(active_views),active_views};
+ const struct ssx3_hud_layout *authored=ssx3_hud_layouts(active_views);
+ struct ssx3_hud_layout adapted[80];
+ float margin=0.0f;
+ if(r->graphics&&r->graphics->color_target==r->default_color_target)
+  margin=ssx3_widescreen_margin(r->graphics->default_width,r->graphics->default_height);
+ if(margin>0.0f&&r->camera&&r->camera->projection==0.0f&&r->camera->vector[2]>0.0f)
+  margin*=r->camera->vector[2]/640.0f;
+ if(margin>0.0f){
+  memcpy(adapted,authored,sizeof adapted);
+  for(unsigned i=0;i<80;i++){
+   int x=adapted[i].position[0];float delta=0.0f;
+   if(active_views==1){if(x<=160)delta=-margin;else if(x>=480)delta=margin;}
+   else if(active_views==2){if(x<=80)delta=-margin;else if(x<240)delta=-margin*0.5f;}
+   if(delta!=0.0f){int value=x+(int)(delta+(delta<0.0f?-0.5f:0.5f));
+    if(value<INT16_MIN)value=INT16_MIN;if(value>INT16_MAX)value=INT16_MAX;
+    adapted[i].position[0]=(int16_t)value;}
+  }
+  authored=adapted;
+ }
+ const struct ssx3_hud_draw_scope scope={authored,active_views};
  const struct ssx3_hud_layout *layouts=scope.layouts;
  if(!e&&(h->hud_flags&UINT32_C(0x20000))){
   float bounds[4];

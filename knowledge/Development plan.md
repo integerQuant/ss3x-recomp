@@ -41,10 +41,12 @@ legacy/media clocks and Replay implications. The menu label is **Settings**.
 ### Concrete missing foundations
 
 - Startup still defaults to 1280×960 rendering and 640×480 logical coordinates.
-  Live exact-4:3 internal extents now have recoverable bundle replacement, physical
+  Live internal extents now have recoverable bundle replacement, physical
   viewport/scissor/loading/capture mapping and checked source/queue budgets. This
   connected extension is independently reviewed and production-title compiled.
-  Wider aspect, projection and layout remain a separate responsibility.
+  Explicit 4:3/16:10/16:9 projection, adaptive HUD/menu groups and original-aspect
+  movie bars are independently reviewed and production-title compiled;
+  Auto/ultrawide and runtime layout qualification remain open.
 - [Presenter resizing](../ports/xbox/native/game/host_frame_present.c) retires the
   old presenter before opening its replacement. Windowed previous-size recovery
   and on-demand display enumeration are now integrated in the host foundation.
@@ -153,11 +155,11 @@ lens/effect positions and each split-screen viewport together. Preserve authored
 fixed-size offscreen resources; only genuinely screen-sized targets follow the new
 configuration.
 
-Keep menus and prerecorded movies in their authored aspect with a centered safe
-canvas and suitable surrounding background/bars. Anchor gameplay HUD elements
-explicitly to their intended edge or center, retaining readable text and icon
-proportions. Recalculate pause/transition/screenshot captures and retained frame
-versions; invalidate stale size-dependent resources through their real retirement.
+Adapt menus to the selected wide canvas through coherent group placement and full
+background coverage. Keep prerecorded movies in their authored aspect with black
+bars. Anchor gameplay HUD elements to their intended edge or center, retaining
+readable text and icon proportions. Recalculate pause/transition/screenshot captures
+and retained frame versions; invalidate stale size-dependent resources through their real retirement.
 Saved Replay, highlights, start/finish scenes and two-player views require explicit
 coverage rather than inheriting a single-player camera assumption.
 

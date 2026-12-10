@@ -13,6 +13,8 @@
 #include "native_ui_engine.h"
 #include "native_renderer_numeric.h"
 #include "native_renderer.h"
+#include "native_graphics_owner.h"
+#include "native_widescreen.h"
 #include <stdlib.h>
 #include <errno.h>
 #include <stdio.h>
@@ -220,13 +222,41 @@ void ssx3_ui_screen_update(struct ssx3_ui_screen *s,uint32_t frame)
  for(struct ssx3_ui_object *o=s->first;o;o=o->next)ssx3_ui_node_update(o,frame);
  ssx3_ui_object_update(&s->root,frame);
 }
+static void wide_bounds(const struct ssx3_ui_object *o,float parent,unsigned depth,float *left,float *right,int *found)
+{
+ if(!o||depth>=32||!(o->flags&0x40u))return;
+ float x=parent+o->position[0];unsigned kind=o->definition?o->definition->node_kind:UINT32_MAX;
+ if(kind==0||kind==3||kind==16||ssx3_ui_group_is(o)){
+  const struct ssx3_ui_group *g=(const struct ssx3_ui_group *)o;
+  for(const struct ssx3_ui_object *c=g->first;c;c=c->next)wide_bounds(c,x,depth+1,left,right,found);
+  return;
+ }
+ if(kind==5){const struct ssx3_ui_pair *p=(const struct ssx3_ui_pair *)o;wide_bounds(p->first,x,depth+1,left,right,found);wide_bounds(p->second,x,depth+1,left,right,found);return;}
+ if(kind==6){const struct ssx3_ui_slider *p=(const struct ssx3_ui_slider *)o;wide_bounds(p->track,x,depth+1,left,right,found);wide_bounds(p->thumb,x,depth+1,left,right,found);return;}
+ if(kind==9){const struct ssx3_ui_progress *p=(const struct ssx3_ui_progress *)o;wide_bounds(p->background,x,depth+1,left,right,found);wide_bounds(p->fill,x,depth+1,left,right,found);return;}
+ if(kind==17){const struct ssx3_ui_scrollbar *p=(const struct ssx3_ui_scrollbar *)o;wide_bounds(p->track,x,depth+1,left,right,found);wide_bounds(p->thumb,x,depth+1,left,right,found);return;}
+ float a=x,b=x;
+ if(o->node_ops&&o->node_ops->extent){float size[3]={0};o->node_ops->extent(o,size);
+  if(kind==1){float position[3]={x,0,0};ssx3_ui_sprite_anchor(position,size,o->flags);a=position[0];b=a+size[0];}
+  else b=x+size[0];
+ }
+ if(b<a){float q=a;a=b;b=q;}
+ if(!*found){*left=a;*right=b;*found=1;}else{if(a<*left)*left=a;if(b>*right)*right=b;}
+}
 void ssx3_ui_screen_draw(struct ssx3_ui_screen *s,struct ssx3_renderer *r,
  struct ssx3_command_banks *banks,float parent_x,float parent_y)
 {
+ float margin=0.0f;
+ if(r->graphics&&r->graphics->color_target==r->default_color_target)
+  margin=ssx3_widescreen_margin(r->graphics->default_width,r->graphics->default_height);
+ if(margin>0.0f&&r->camera&&r->camera->projection==0.0f&&r->camera->vector[2]>0.0f)
+  margin*=r->camera->vector[2]/640.0f;
  for(struct ssx3_ui_object *o=s->first;o;o=o->next){
   if(o->flags&0x40u){
    float y=ssx3_native_original_add_f32(parent_y,s->root.position[1]);
    float x=ssx3_native_original_add_f32(parent_x,s->root.position[0]);
+   if(margin>0.0f){float left=0,right=0;int found=0;wide_bounds(o,x,0,&left,&right,&found);
+    if(found){float factor=((left+right)*0.5f-320.0f)/160.0f;if(factor< -1.0f)factor=-1.0f;if(factor>1.0f)factor=1.0f;x+=margin*factor;}}
    o->node_ops->draw(o,r,banks,x,y);
    if(ssx3_renderer_has_error(r))return;
   }

@@ -11,6 +11,8 @@
 #include "native_view_matrix_stack.h"
 #include "native_strip_producer.h"
 #include "native_blit_producer.h"
+#include "native_graphics_owner.h"
+#include "native_widescreen.h"
 #include <errno.h>
 #include <string.h>
 /* 36ABC4/36ABC8 and 301F68..74: independent process-lifetime cells. */
@@ -34,6 +36,16 @@ static void vertex(struct ssx3_native_strip_vertex *v,float x,float y,const floa
  v->position[0]=x;v->position[1]=y;v->position[2]=0.0f;
  v->u=scaled(x,640.0f,extent.dx,extent.x0);v->v=scaled(y,480.0f,extent.dy,extent.y0);
 }
+static void produce_shape(struct ssx3_renderer *r,struct ssx3_command_banks *banks,
+ unsigned count,const struct ssx3_native_strip_vertex *vertices)
+{
+ float scale=r->graphics->color_target==r->default_color_target?ssx3_widescreen_scale(r->graphics->default_width,r->graphics->default_height):1.0f;
+ if(scale==1.0f){ssx3_native_produce_strip(r,banks,count,vertices);return;}
+ struct ssx3_native_strip_vertex expanded[80];
+ memcpy(expanded,vertices,count*sizeof *vertices);
+ for(unsigned i=0;i<count;i++)expanded[i].position[0]=add(320.0f,ssx3_native_original_div_f32(sub(vertices[i].position[0],320.0f),scale));
+ ssx3_native_produce_strip(r,banks,count,expanded);
+}
 /* 14FED0: rects are x,y,width,height; the first is output UV. */
 static void rectangle(struct ssx3_renderer *r,struct ssx3_command_banks *banks,
  const float pos[4],const float uv[4],const float color[4])
@@ -46,7 +58,7 @@ static void rectangle(struct ssx3_renderer *r,struct ssx3_command_banks *banks,
  v[1].position[0]=right;v[1].position[1]=pos[1];v[1].u=uright;v[1].v=uv[1];
  v[2].position[0]=pos[0];v[2].position[1]=bottom;v[2].u=uv[0];v[2].v=vbottom;
  v[3].position[0]=right;v[3].position[1]=bottom;v[3].u=uright;v[3].v=vbottom;
- ssx3_native_produce_strip(r,banks,4,v);
+ produce_shape(r,banks,4,v);
 }
 static float clamp_coord(float x,float maximum)
 {
@@ -96,7 +108,7 @@ static void draw_shape(struct ssx3_renderer *r,struct ssx3_command_banks *banks,
    vertex(&lower[i*2],xx,clamp_coord(add(y,yy),480),s->color);vertex(&lower[i*2+1],xx,480,s->color);
    angle=add(angle,0x1.49f2a2p-4f);
   }
-  ssx3_native_produce_strip(r,banks,80,upper);ssx3_native_produce_strip(r,banks,80,lower);
+  produce_shape(r,banks,80,upper);produce_shape(r,banks,80,lower);
  }
 }
 /* 14F6E0: matching view always publishes viewport globals before active gate.

@@ -54,6 +54,8 @@ static int input(struct ssx3_ui_object *object,struct ssx3_native_ui_input *owne
  return 1;
 }
 static const struct ssx3_ui_node_ops ops={.draw=draw,.destroy=destroy,.update=update,.set_active=set_active,.input=input};
+int ssx3_ui_group_is(const struct ssx3_ui_object *object)
+{return object&&object->node_ops==&ops;}
 void ssx3_ui_group_construct(struct ssx3_ui_group *group,const float initial[3])
 {
  ssx3_ui_object_construct(&group->object,initial);

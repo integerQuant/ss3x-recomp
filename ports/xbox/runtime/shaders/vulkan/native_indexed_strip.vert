@@ -35,7 +35,7 @@ void main() {
   float scale=native_gpu_mul(coordinate,raster.viewport_scale[i]);
   window[i]=native_gpu_add(native_gpu_mul(scale,i==2?depth_reciprocal:reciprocal),raster.viewport_bias[i]);
  }
- gl_Position=native_gpu_window_clip(window,w,raster.target_extent.xy);
+ gl_Position=native_gpu_window_clip(window,w,raster.target_extent);
  primary=color_in.bgra;
  uv=uv_in;
  second_uv=vec2(native_gpu_mul(uv_in.x,strip.uv_scales.x),native_gpu_mul(uv_in.y,strip.uv_scales.x));

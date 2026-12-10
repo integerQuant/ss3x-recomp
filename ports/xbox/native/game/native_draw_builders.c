@@ -1,6 +1,7 @@
 #include "native_graphics_owner.h"
 #include "native_renderer_owner.h"
 #include "native_mesh_decode.h"
+#include "native_widescreen.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -49,6 +50,13 @@ int ssx3_renderer_draw_request(struct ssx3_renderer *r,struct ssx3_vk_runtime_dr
     if(x1<x0)x1=x0;if(y1<y0)y1=y0;
     q->width=g->target_width;q->height=g->target_height;
     q->logical_width=logical_width;q->logical_height=logical_height;
+    q->canvas_x_scale=q->projection_x_scale=0.0f;
+    if(logical&&r->actual_projection_known){
+        if(r->actual_projection_ortho)q->canvas_x_scale=ssx3_widescreen_scale(g->target_width,g->target_height);
+        else if(r->actual_projection_default&&r->actual_projection_width&&r->actual_projection_height&&
+            (uint64_t)r->actual_projection_width*g->target_height!=(uint64_t)r->actual_projection_height*g->target_width)
+            q->projection_x_scale=ssx3_widescreen_scale(g->target_width,g->target_height)/ssx3_widescreen_scale(r->actual_projection_width,r->actual_projection_height);
+    }
     uint32_t px0=(uint32_t)((uint64_t)x0*g->target_width/logical_width),py0=(uint32_t)((uint64_t)y0*g->target_height/logical_height);
     uint32_t px1=(uint32_t)((uint64_t)x1*g->target_width/logical_width),py1=(uint32_t)((uint64_t)y1*g->target_height/logical_height);
     q->scissor_x=px0;q->scissor_y=py0;q->scissor_width=px1-px0;q->scissor_height=py1-py0;

@@ -1,6 +1,8 @@
 #include "native_ui_mesh.h"
 #include "native_renderer_internal.h"
 #include "native_renderer_numeric.h"
+#include "native_graphics_owner.h"
+#include "native_widescreen.h"
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
@@ -132,6 +134,29 @@ void ssx3_ui_mesh_draw(struct ssx3_ui_mesh *m,struct ssx3_renderer *r,
   memcpy(m->scaled_positions[i],m->source_positions[i],sizeof m->scaled_positions[i]);
   m->scaled_positions[i][0]=ssx3_native_original_mul_f32(m->object.scale[0],m->scaled_positions[i][0]);
   m->scaled_positions[i][1]=ssx3_native_original_mul_f32(m->scaled_positions[i][1],m->object.scale[1]);
+ }
+ if(m->triangles&&m->vertex_count==4&&m->colors&&r->graphics&&r->graphics->color_target==r->default_color_target){
+  float margin=ssx3_widescreen_margin(r->graphics->default_width,r->graphics->default_height);
+  if(margin>0.0f&&r->camera&&r->camera->projection==0.0f&&r->camera->vector[2]>0.0f)
+   margin*=r->camera->vector[2]/640.0f;
+  float ox=parent_x+m->object.position[0],oy=parent_y+m->object.position[1];
+  unsigned corners=0;int solid=margin>0.0f;
+  for(unsigned i=0;i<4&&solid;i++){
+   float x=m->scaled_positions[i][0]+ox,y=m->scaled_positions[i][1]+oy;
+   if((x!=0.0f&&x!=640.0f)||(y!=0.0f&&y!=480.0f)||memcmp(m->colors[0],m->colors[i],sizeof m->colors[0]))solid=0;
+   else corners|=1u<<((x==640.0f?1u:0u)|(y==480.0f?2u:0u));
+  }
+  if(solid&&corners==15u){
+   float left=-margin,right=640.0f+margin,top=0.0f,bottom=480.0f;
+   if(r->camera&&r->camera->projection==0.0f&&r->camera->vector[2]>0.0f){
+    left=r->camera->vector[0]-margin;right=r->camera->vector[0]+r->camera->vector[2]+margin;
+    if(r->camera->vector[3]>0.0f){top=r->camera->vector[1];bottom=r->camera->vector[1]+r->camera->vector[3];}
+   }
+   for(unsigned i=0;i<4;i++){
+    m->scaled_positions[i][0]=(m->scaled_positions[i][0]+ox==0.0f?left:right)-ox;
+    m->scaled_positions[i][1]=(m->scaled_positions[i][1]+oy==0.0f?top:bottom)-oy;
+   }
+  }
  }
  struct ssx3_render_state *state=r->current_draw_state;
  uint32_t priority=((m->object.flags>>8)&31u)+10u;

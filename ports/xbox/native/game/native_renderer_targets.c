@@ -1,6 +1,7 @@
 #include "native_renderer_targets.h"
 #include "native_graphics_owner.h"
 #include "native_renderer_numeric.h"
+#include "native_camera.h"
 #include <errno.h>
 #include <string.h>
 
@@ -114,6 +115,7 @@ static int live_attach(struct ssx3_renderer *r,uint32_t width,uint32_t height)
  if(g->live_attach_stage==4){struct ssx3_native_image_call q={.operation=SSX3_IMAGE_CLEAR_FINISH,.clear_work=&g->clear_work,.clear_active=g->clear_active};e=live_call(g,&q);g->clear_active=q.clear_active;if(e)return e;if(!q.clear_complete)return EBUSY;g->live_attach_stage=5;}
  if(g->live_attach_stage==5){struct ssx3_native_image_call q={.operation=SSX3_IMAGE_CLEAR_CLOSE,.clear_work=&g->clear_work,.clear_active=g->clear_active};e=live_call(g,&q);g->clear_active=q.clear_active;if(e)return e;if(g->clear_active)return EBUSY;g->live_attach_stage=6;}
  if((e=live_surface_release(g,&g->live_front_check)))return e;
+ if(!ssx3_renderer_refresh_default_perspectives(r))return EIO;
  return 0;
 }
 int ssx3_renderer_live_targets(void *context,unsigned action,uint32_t width,uint32_t height)

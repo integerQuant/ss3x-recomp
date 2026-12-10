@@ -3,9 +3,10 @@
 #include "native_renderer_owner.h"
 #include "native_view_matrix_stack.h"
 #include "native_camera.h"
+#include <stddef.h>
 #include <string.h>
 
-_Static_assert(sizeof(struct ssx3_camera_state)==128,"camera stack cell");
+_Static_assert(offsetof(struct ssx3_camera_state,aspect_width)==128,"camera authored prefix");
 
 static int draw_contexts(struct ssx3_ui_context *context,struct ssx3_renderer *r,
                          struct ssx3_command_banks *banks)

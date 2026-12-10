@@ -3,6 +3,8 @@
 #include "native_renderer_internal.h"
 #include "native_renderer_numeric.h"
 #include "native_strip_producer.h"
+#include "native_graphics_owner.h"
+#include "native_widescreen.h"
 #include <errno.h>
 #include <stdint.h>
 #include <string.h>
@@ -86,6 +88,12 @@ int ssx3_hud_notice_draw_skip(struct ssx3_hud_notice *h,struct ssx3_renderer *r,
  alpha=ssx3_native_pc24_mul_extended(alpha,1.0f);
  float color[4]={ssx3_native_pc24_store_extended(ssx3_native_pc24_add_registers(alpha,alpha)),1,1,1};
  t->font->style.shadow_x=t->font->style.shadow_y=2.0f;
- const float position[2]={620,460},scale[2]={0x1.666666p+0f,0x1.666666p+0f};
+ float position[2]={620,460};const float scale[2]={0x1.666666p+0f,0x1.666666p+0f};
+ if(r->graphics&&r->graphics->color_target==r->default_color_target){
+  float margin=ssx3_widescreen_margin(r->graphics->default_width,r->graphics->default_height);
+  if(margin>0.0f&&r->camera&&r->camera->projection==0.0f&&r->camera->vector[2]>0.0f)
+   margin*=r->camera->vector[2]/640.0f;
+  if(margin>0.0f)position[0]+=margin;
+ }
  return ssx3_hud_text_draw(t,r,banks,position,scale,color,1,1,28);
 }

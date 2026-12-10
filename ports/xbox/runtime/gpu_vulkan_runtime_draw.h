@@ -126,6 +126,7 @@ struct ssx3_vk_runtime_draw_request {
  VkCullModeFlags cull_mode; VkFrontFace front_face;
  uint32_t width,height,scissor_x,scissor_y,scissor_width,scissor_height;
  uint32_t logical_width,logical_height;
+ float canvas_x_scale,projection_x_scale;
  VkViewport viewport;
  VkColorComponentFlags color_mask; uint32_t depth_enable,depth_write; VkCompareOp depth_func;
  uint32_t stencil_enable;VkStencilOpState stencil;

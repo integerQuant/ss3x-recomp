@@ -146,7 +146,7 @@ int main(int argc,char **argv)
  in.graphics.version=SSX3_STARTUP_NATIVE_GRAPHICS_V1;in.graphics.wait_ms=50;
  in.graphics.native.version=SSX3_NATIVE_GPU_WINDOW_V1;in.graphics.native.close_mode=SSX3_GRAPHICS_STOP_DRAIN;
  in.graphics.native.service.version=1;
- in.graphics.native.service.queue=(ssx3_graphics_jobs_limits){1,8,2,4,19660800,157286400};
+ in.graphics.native.service.queue=(ssx3_graphics_jobs_limits){1,8,2,4,23592960,188743680};
  in.graphics.native.service.factory=(struct ssx3_host_graphics_options){1,SSX3_GPU_GL_AMD,1,2,SSX3_HOST_RENDER_GPU_BUDGET,SSX3_HOST_RENDER_READBACK_BUDGET,1280,960};
  ssx3_frame_clock_prepared pace={1,SSX3_FRAME_CLOCK_MONOTONIC_ABSOLUTE_V1,SSX3_FRAME_CLOCK_RATE,60,1};
  in.graphics.native.window=(struct ssx3_native_window_options){.version=1,.flags=SSX3_NATIVE_WINDOW_FIT_NEAREST_OPAQUE,

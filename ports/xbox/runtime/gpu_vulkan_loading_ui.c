@@ -1,4 +1,5 @@
 #include "gpu_vulkan_loading_ui.h"
+#include "native_widescreen.h"
 #include "native_render_image_version.h"
 #include "native_render_frame_version.h"
 #include "gpu_vulkan_shaders.h"
@@ -192,7 +193,7 @@ enum ssx3_vk_status ssx3_vk_loading_ui_draw(struct ssx3_vk_context*c,struct ssx3
  s=ssx3_vk_buffer_open(c,&d->vertices,192,VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT,VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);if(s)return s;
  s=ssx3_vk_buffer_open(c,&d->uniforms,176,VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT,VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);if(s)return s;
  unsigned char vertices[192]={0};for(unsigned v=0;v<4;v++)memcpy(vertices+v*48,q->vertex[v],32);
- uint32_t u[44];memcpy(u,q->uniform_words,160);float native_extent[4]={640,480,16777215.0f,0};memcpy(u+40,native_extent,16);
+ uint32_t u[44];memcpy(u,q->uniform_words,160);float native_extent[4]={640,480,16777215.0f,ssx3_widescreen_scale(t->width,t->height)};memcpy(u+40,native_extent,16);
  s=ssx3_vk_buffer_write(c,&d->vertices,0,vertices,192);if(s)return s;s=ssx3_vk_buffer_write(c,&d->uniforms,0,u,176);if(s)return s;
  s=renderpass_open(c,d);if(s)return s;s=layouts_open(c,d);if(s)return s;s=pipeline_open(c,d);if(s)return s;
  const struct ssx3_loading_material_view*m=&d->materials[i];s=ssx3_vk_image_open(c,&d->texture,m->width,m->height,1,VK_FORMAT_R8G8B8A8_UNORM,VK_IMAGE_USAGE_TRANSFER_DST_BIT|VK_IMAGE_USAGE_SAMPLED_BIT,VK_IMAGE_ASPECT_COLOR_BIT,SSX3_VK_DEPTH_NONE);if(s)return s;
