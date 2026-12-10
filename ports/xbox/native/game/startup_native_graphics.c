@@ -1631,7 +1631,7 @@ ssx3_native_graphics_outcome ssx3_startup_native_graphics_display_pump(ssx3_star
 }
 
 static void video_quality_publish(ssx3_startup_native_graphics *c,const struct ssx3_host_video_quality *q)
-{atomic_store_explicit(&c->texture_quality,q->anisotropy|(((uint32_t)q->mip_bias_quarters&255u)<<8),memory_order_release);}
+{atomic_store_explicit(&c->texture_quality,q->anisotropy|(((uint32_t)q->mip_bias_quarters&255u)<<8)|((uint32_t)q->terrain_detail<<16),memory_order_release);}
 void ssx3_startup_native_graphics_texture_quality(const ssx3_startup_native_graphics_producer *p,struct ssx3_host_video_quality *q)
 {
  *q=ssx3_host_video_quality_defaults();
@@ -1639,6 +1639,7 @@ void ssx3_startup_native_graphics_texture_quality(const ssx3_startup_native_grap
  uint32_t packed=atomic_load_explicit(&p->core->texture_quality,memory_order_acquire);
  q->anisotropy=packed&31u;q->mip_bias_quarters=(int32_t)((packed>>8)&255u);
  if(q->mip_bias_quarters>=128)q->mip_bias_quarters-=256;
+ q->terrain_detail=(enum ssx3_host_terrain_detail)((packed>>16)&255u);
 }
 int ssx3_startup_native_graphics_video_observe(void *context,struct ssx3_host_video_observation *out)
 {

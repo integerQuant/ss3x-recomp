@@ -16,6 +16,7 @@ set(SSX3_NATIVE_TITLE_SOURCES
   "${SSX3_NATIVE_GAME_DIR}/host_input_map.c"
   "${SSX3_NATIVE_GAME_DIR}/host_input_sdl.c"
   "${SSX3_NATIVE_GAME_DIR}/host_menu_input.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_terrain_lod.c"
   "${SSX3_NATIVE_GAME_DIR}/host_native_gpu_window.c"
   "${SSX3_NATIVE_GAME_DIR}/host_native_window.c"
   "${SSX3_NATIVE_GAME_DIR}/host_window_events.c"

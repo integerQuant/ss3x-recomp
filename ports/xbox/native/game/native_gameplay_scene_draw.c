@@ -3,6 +3,8 @@
 #include "native_gameplay_world.h"
 #include "native_gameplay_world_draw.h"
 #include "native_gameplay_sky.h"
+#include "native_graphics_owner.h"
+#include "host_video_quality.h"
 #include "native_game_process_context.h"
 #include "native_process_startup.h"
 #include "native_renderer_process.h"
@@ -40,6 +42,9 @@ int ssx3_native_gameplay_scene_views(struct ssx3_native_gameplay_state *g)
  struct ssx3_renderer_process *rp=g->process->startup->renderer_process;
  if(!rp||!rp->initialized||!rp->renderer||g->world->render->renderer!=&rp->renderer->renderer)return ENODATA;
  struct ssx3_renderer *r=&rp->renderer->renderer;struct ssx3_native_game_view_layout *views=g->views;
+ struct ssx3_host_video_quality quality=ssx3_host_video_quality_defaults();
+ if(g->scene_frame.terrain_detail_valid)quality.terrain_detail=(enum ssx3_host_terrain_detail)g->scene_frame.terrain_detail;
+ else if(r->graphics)ssx3_startup_native_graphics_texture_quality(r->graphics->producer,&quality);
  if(!r->effect_assets||!r->current_draw_state||!r->camera||views->game!=g||views->world!=g->world||views->closing)return ENODATA;
  if(views->active_count>views->camera_count||views->camera_count>2)return ERANGE;
  int32_t selector=r->effect_assets->particle_selector_index;
@@ -60,7 +65,7 @@ int ssx3_native_gameplay_scene_views(struct ssx3_native_gameplay_state *g)
   if(!ssx3_renderer_set_perspective(r,camera->projection[0],camera->projection[1],camera->projection[2]))return r->native_error?r->native_error:EIO;
   s->sort_mode=(s->sort_mode&0x03ffffffu)|0x10000000u;uint16_t texture=(uint16_t)r->effect_assets->selectors[selector];memcpy(&s->texture_id[1],&texture,sizeof texture);
   s->raster=(s->raster&0xfffff3ffu)|0x380u;s->flags|=0xcu;s->raster=(s->raster&0xffe3ffffu)|0x40000u;s->raster=(s->raster&0xfffe7fffu)|0x18000u;s->raster=(s->raster&0xffff8a7fu)|0x680u;s->sort_mode=(s->sort_mode&0x03ffffffu)|0x10000000u;
-  struct ssx3_native_gameplay_world_draw draw={0};e=ssx3_native_gameplay_world_draw_begin(g,i,&draw);if(e){fprintf(stderr,"SCENE_VIEW_FAILURE stage=world_begin error=%d view=%u\n",e,i);ssx3_native_gameplay_world_draw_end(&draw);return e;}
+  struct ssx3_native_gameplay_world_draw draw={0};e=ssx3_native_gameplay_world_draw_begin(g,i,&draw);if(e){fprintf(stderr,"SCENE_VIEW_FAILURE stage=world_begin error=%d view=%u\n",e,i);ssx3_native_gameplay_world_draw_end(&draw);return e;}draw.terrain_detail=(unsigned)quality.terrain_detail;
   const char *stage="effects";e=ssx3_native_gameplay_draw_effect_components(g,&effects);
   if(!e){s->sort_mode=(s->sort_mode&0x03ffffffu)|0x10000000u;stage="players";e=ssx3_player_manager_draw(g->players);}
   if(!e){stage="objects";e=ssx3_native_gameplay_world_draw_objects(g,&draw);}
@@ -193,11 +198,14 @@ static int scene_ui(struct ssx3_native_gameplay_state *g,struct ssx3_renderer_pr
 {struct ssx3_renderer *r=&rp->renderer->renderer;return ssx3_ui_engine_draw(g->ui,r,&rp->renderer->commands,&rp->view)?0:(r->native_error?r->native_error:EIO);}
 static int scene_menu(struct ssx3_native_gameplay_state *g)
 {int active=0,e=ssx3_native_gameplay_menu_modal_active(g,&active);if(e)return e;return active?ENOTSUP:0;}
-int ssx3_native_gameplay_scene_draw(struct ssx3_native_gameplay_state *g)
+static int scene_draw_frame(struct ssx3_native_gameplay_state *g)
 {
  if(!g||!g->constructed||!g->process||!g->process->startup||!g->process->frontend||!g->process->frontend->audio||!g->process->frontend->audio->owner)return EINVAL;
  if(g->scene_frame.retiring||g->scene_frame.retire_prepared)return EBUSY;
  struct ssx3_renderer_process *rp=g->process->startup->renderer_process;if(!rp||!rp->renderer)return ENODATA;struct ssx3_renderer *r=&rp->renderer->renderer;int e=0;
+ if(!g->scene_frame.terrain_detail_valid){struct ssx3_host_video_quality quality=ssx3_host_video_quality_defaults();
+  if(r->graphics)ssx3_startup_native_graphics_texture_quality(r->graphics->producer,&quality);
+  g->scene_frame.terrain_detail=(unsigned)quality.terrain_detail;g->scene_frame.terrain_detail_valid=1;}
  if(!g->scene_frame.stage){g->scene_frame.transition=g->process->movie_overlay.active!=0;
   if(g->scene_frame.transition)e=ssx3_native_gameplay_draw_transition_views(g);else e=ssx3_native_gameplay_scene_views(g);if(e){fprintf(stderr,"SCENE_DRAW_FAILURE line=%d error=%d transition=%u stage=%u native=%d\n",__LINE__,e,g->scene_frame.transition,g->scene_frame.stage,r->native_error);return e;}
   e=scene_2d_setup(g,rp);if(e){fprintf(stderr,"SCENE_DRAW_FAILURE line=%d error=%d transition=%u stage=%u native=%d\n",__LINE__,e,g->scene_frame.transition,g->scene_frame.stage,r->native_error);return e;}
@@ -215,8 +223,14 @@ int ssx3_native_gameplay_scene_draw(struct ssx3_native_gameplay_state *g)
  }
  struct ssx3_native_sound_context *sound=g->process->frontend->audio->owner;
  if(g->scene_frame.stage==1){sound->gameplay_frame_pause_pending=0;e=ssx3_native_sound_context_frame(sound,g->scene_frame.elapsed);if(e){if((sound->gameplay_frame_phase==5||sound->gameplay_frame_phase==9)&&!sound->gameplay_frame_pause_pending&&!g->production_draw_error)g->production_draw_error=e;fprintf(stderr,"SCENE_DRAW_FAILURE line=%d error=%d transition=%u stage=%u native=%d\n",__LINE__,e,g->scene_frame.transition,g->scene_frame.stage,r->native_error);return e;}g->scene_frame.stage=2;}
- if(g->scene_frame.stage==2){e=ssx3_native_sound_world_frame(sound);if(e){fprintf(stderr,"SCENE_DRAW_FAILURE line=%d error=%d transition=%u stage=%u native=%d\n",__LINE__,e,g->scene_frame.transition,g->scene_frame.stage,r->native_error);return e;}g->field_a8=0;g->scene_frame.stage=0;}
+ if(g->scene_frame.stage==2){e=ssx3_native_sound_world_frame(sound);if(e){fprintf(stderr,"SCENE_DRAW_FAILURE line=%d error=%d transition=%u stage=%u native=%d\n",__LINE__,e,g->scene_frame.transition,g->scene_frame.stage,r->native_error);return e;}g->field_a8=0;g->scene_frame.stage=0;g->scene_frame.terrain_detail=g->scene_frame.terrain_detail_valid=0;}
  return 0;
+}
+int ssx3_native_gameplay_scene_draw(struct ssx3_native_gameplay_state *g)
+{
+ int e=scene_draw_frame(g);
+ if(e&&g&&!g->scene_frame.stage)g->scene_frame.terrain_detail=g->scene_frame.terrain_detail_valid=0;
+ return e;
 }
 
 int ssx3_native_movie_overlay_abort_continue(struct ssx3_native_game_process_context *p,struct ssx3_sound_cancel_outcome *out)
@@ -258,7 +272,7 @@ int ssx3_native_gameplay_scene_prepare_retire_continue(struct ssx3_native_gamepl
  if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};
  if(!g||!g->module_stop_active||!g->process||!g->process->frontend||!g->process->frontend->audio||!g->process->frontend->audio->owner)return EINVAL;
  *out=g->scene_frame.cancel;
- if(!g->scene_frame.stage||g->scene_frame.retire_prepared){out->completed=1;return out->cleanup_error;}
+ if(!g->scene_frame.stage||g->scene_frame.retire_prepared){if(!g->scene_frame.stage)g->scene_frame.terrain_detail=g->scene_frame.terrain_detail_valid=0;out->completed=1;return out->cleanup_error;}
  if(g->scene_frame.stage==2)return ssx3_native_gameplay_scene_abort_continue(g,out);
  if(g->scene_frame.stage!=1)return EINVAL;g->scene_frame.retiring=1;
  struct ssx3_sound_cancel_outcome child={0};int e=ssx3_native_sound_frame_prepare_retire_continue(g->process->frontend->audio->owner,&child);
@@ -281,7 +295,7 @@ int ssx3_native_gameplay_scene_abort_continue(struct ssx3_native_gameplay_state 
  else if(!g->scene_frame.stage)child.completed=1;else return EINVAL;
  scene_child(g,&child);*out=g->scene_frame.cancel;
  if(!child.completed)return e?e:EBUSY;
- out->completed=1;g->scene_frame.stage=g->scene_frame.retire_prepared=g->scene_frame.retiring=0;
+ out->completed=1;g->scene_frame.stage=g->scene_frame.retire_prepared=g->scene_frame.retiring=0;g->scene_frame.terrain_detail=g->scene_frame.terrain_detail_valid=0;
  g->scene_frame.cancel=(struct ssx3_sound_cancel_outcome){0};return out->cleanup_error;
 }
 int ssx3_native_gameplay_scene_abort(struct ssx3_native_gameplay_state *g,int *done)

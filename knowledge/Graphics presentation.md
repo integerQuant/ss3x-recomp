@@ -45,10 +45,10 @@ quality controls remain unfinished.
 ## Settings foundation
 
 [Host preferences](../ports/xbox/native/game/host_video_preferences.c) keep video
-configuration separate from Xbox saves. Version 6 adds image-quality preferences
-to the aspect selection, monitor hint, window
-mode, output extent, fullscreen refresh/format, presentation mode, internal render extent and saved normal
-window geometry. Versions 1–5 migrate in memory with Original quality settings. Versions 1–4
+configuration separate from Xbox saves. Version 7 stores terrain and image
+quality alongside aspect, monitor hints, window mode, output extent, fullscreen
+refresh/format, presentation mode, internal extent and saved normal geometry. Versions 1–6 migrate with Original terrain detail; versions 1–5 use Original
+image-quality settings and version 6 retains its authored PC quality choices. Versions 1–4
 use 4:3; version 5 retains its aspect. Version 4 retains its
 render extent and versions 1–3 use 1280×960 rendering. Versions
 1 and 2 use FIFO presentation, while version 3 preserves its selected mode;
@@ -164,6 +164,45 @@ These cover FIFO/backpressure/coalescing, consumer/generation/focus/geometry res
 owner reuse, ordinary/wide/HiDPI/fractional mapping and bar rejection. No window,
 GPU or game was used. Actual SDL routing, visual hit areas, modal/controller
 handoff, recovery and shutdown qualification remain open.
+
+## World detail
+
+The terrain geometry path has an existing distance-based selector with sixteen
+neighbor-edge index families. World Detail adds Low, Original and High presets
+without increasing visibility distance. Original keeps the authored threshold and
+arithmetic; Low uses half that threshold and High one-and-a-half. These are PC
+policy choices, not newly identified retail modes or measured performance presets.
+The existing fine/coarse grid families and asset/cache readers remain responsible
+for geometry. No collision mesh, actor activation, stream request or clock changes.
+
+A scene-frame snapshot fixes the selected preset across all views and pending
+continuations. Geometry uses the selected threshold; the original squared-distance
+sort priority and effect-eligibility mask remain separate. Shared cached vertices
+are independent of the selected index family and need no quality invalidation.
+The native World Detail page shares staged Apply/Keep/Revert and version-7 host
+persistence. World defaults restore terrain only; Image Quality defaults preserve it.
+
+The audit also found missing native backing for the retail final visual detail
+effect. [Its append owner](../ports/xbox/native/game/native_gameplay_final_managers.c)
+currently validates and discards the terrain patch. Retail queues eligible patches
+and later renders the effect. Its real flags/resources, retained patch queue,
+per-view draw/reset and failure/cancel/retirement remain unfinished. Geometry
+presets preserve its original eligibility and do not establish effect parity.
+
+The reached object model path submits its actual parts without a distance-based
+object LOD selector. World streaming groups are also used by physical simulation;
+extended visibility needs an independent visual residency contract. A shorter
+render range likewise needs consistent per-view culling/fog and all visual
+collectors. Those controls remain unexposed until their complete backing exists.
+
+The terrain component passed Main/independent source review and optimized Debug
+production-title compilation. Against the frozen prechange code, 4,096 numeric
+samples matched Original masks, fade and FP exception status; five coefficient
+cases matched, and nondefault presets preserved original effect/fade values while
+changing geometry selection in the expected direction. Forty preference cases
+passed for v1–v6 migration, v7 round-trips and invalid/unsupported-file protection.
+These are isolated component checks, not game/window/GPU runs. Visual seam behavior,
+frame cost, live recovery and broader world/effect parity remain open.
 
 ## Independent render resolution
 

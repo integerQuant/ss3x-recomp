@@ -10,7 +10,7 @@ struct ssx3_grid_spatial_marker;
 struct ssx3_native_gameplay_world_draw {
  struct ssx3_gameplay_world *world;
  size_t objects_held[2],patches_held[2],curves_held[2],markers_held;
- unsigned active;
+ unsigned active,terrain_detail;
  struct ssx3_grid_object *objects[2][2048];size_t object_count[2];
  struct ssx3_renderer_grid_patch *patches[2][2048];size_t patch_count[2];
  struct ssx3_grid_curve_instance *curves[2][128];size_t curve_count[2];

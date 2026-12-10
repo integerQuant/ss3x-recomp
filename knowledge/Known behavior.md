@@ -17,6 +17,7 @@ still requires investigation before removing its guard.
 | Original landing normalization can receive zero velocity | Preserve arithmetic; fix missing native production causes, not physics by guess |
 | Sound stream-volume gate | Its original clear/set producers and consumer are already connected; the old unconverted-producer comment is stale |
 | WScript native 82 | Preserve the empty result: every initialized original mode handler uses a no-op body |
+| Final visual terrain detail | Native patch queue/draw backing remains unimplemented; preserve original effect eligibility independently of PC geometry presets; see [world detail](Graphics%20presentation.md#world-detail) |
 | Message-center nonzero request | The identified original producer writes zero, reset/consumption writes the sentinel; no nonzero writer was found, so retain admission limits |
 | Script observer replacement | Original selection excludes active handlers; do not infer required preemption from a native ownership guard |
 
