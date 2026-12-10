@@ -1823,9 +1823,8 @@ int ssx3_gameplay_state_exit_sixteen(struct ssx3_native_gameplay_state *g)
  if(g->state_sixteen.exit_stage==1){e=ssx3_wscript_course_destroy_missions(p);if(e)return state_sixteen_error(g,p,e,0);g->state_sixteen.exit_stage=2;}
  if(g->state_sixteen.exit_stage==2){e=ssx3_native_gameplay_course_input_reset(g);if(e)return state_sixteen_error(g,p,e,0);g->state_sixteen.exit_stage=3;}
  if(g->state_sixteen.exit_stage==3){e=ssx3_game_services_kind_access(services,0,&present);if(e)return state_sixteen_error(g,p,e,0);if(!present)return state_sixteen_error(g,p,ENODATA,0);g->state_sixteen.exit_stage=4;}
- if(g->state_sixteen.exit_stage==4){struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
-  e=ssx3_game_services_player_state_borrow_marshaled(services,&characters,&data);if(e)return state_sixteen_error(g,p,e,0);
-  if((int8_t)(uint8_t)characters->active_selections[18]==4&&g->players->human_count==1){e=ssx3_wscript_course_enter_challenges(p,g);if(e)return state_sixteen_error(g,p,e,0);}
+ if(g->state_sixteen.exit_stage==4){
+  if(g->process->game_mode.selection.category==4&&g->players->human_count==1){e=ssx3_wscript_course_enter_challenges(p,g);if(e)return state_sixteen_error(g,p,e,0);}
   g->state_sixteen.exit_stage=5;}
  if(g->state_sixteen.exit_stage==5){e=ssx3_wscript_course_exit_programs(p);if(e)return state_sixteen_error(g,p,e,0);g->state_sixteen.exit_stage=6;}
  if(g->state_sixteen.exit_stage==6){e=ssx3_wscript_course_finish_exit(p);if(e)return state_sixteen_error(g,p,e,0);

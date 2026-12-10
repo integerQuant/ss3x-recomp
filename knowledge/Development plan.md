@@ -11,11 +11,13 @@ One Main session owns source, dependencies, integration, verification and publis
 Use the [handoff](../docs/next-agent-handoff.md) for authorization; no independent
 worker or runtime session claims a separate scope. Bounded subagents follow AGENTS.
 
-The current pickup is complete State 7 finish/results selection and its native
-UI/Replay/payload/lifecycle dependencies (`E3a`). Both Career and Single Event
-reach the Snow Jam finish and stop on the missing result path. Metro City's
-separate WorldAudio event launch (`T7m1`), Career authored interactions/movie
-soundtrack (`T7f5`), Uber input (`T7h12`) and rendering/performance remain tracked.
+The finish/results and native UI/Replay/payload/lifecycle batch (`E3a`) is compiled,
+as are the Metro City loop-address correction and requested 2× rendering. Runtime
+acceptance remains open. Current work covers Career authored interactions/movie
+soundtrack (`T7f5`), Uber input (`T7h12`) and rendering/performance. Live Career
+eligibility and prompt registration ownership are corrected in reviewed source;
+the exact tip instance, event-intro cause, Uber release discrepancy and square
+artifact cause remain unresolved.
 Use [gameplay status](Gameplay%20status.md) for current observed limits. Full Replay,
 results/return/reentry and broader variants remain unqualified. The current owner request excludes game launches and image inspection. Compile
 only after the connected readiness review; 1280×960 at 4:3 is separately authorized.

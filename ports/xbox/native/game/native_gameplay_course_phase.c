@@ -588,10 +588,7 @@ int ssx3_gameplay_course_state10_exit(struct ssx3_native_gameplay_state *g,struc
  if(p->state10_exit_stage==3){
   /* 167E30: actual category4 single-Human challenge construction and
    * ED960 on the retained CourseInput owner precede 1667A0 programs. */
-  struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
-  e=ssx3_game_services_player_state_borrow_marshaled(services,&characters,&data);if(e)return e;
-  int8_t saved_category=(int8_t)(uint8_t)characters->active_selections[18];
-  if(saved_category==4&&g->players->human_count==1){
+  if(g->process->game_mode.selection.category==4&&g->players->human_count==1){
    e=ssx3_wscript_course_enter_challenges(script,g);if(e)return e;
   }
   e=ssx3_wscript_course_exit_programs(script);if(e)return e;

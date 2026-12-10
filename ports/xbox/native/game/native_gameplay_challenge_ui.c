@@ -179,10 +179,12 @@ static int challenge_register(struct ssx3_native_gameplay_state *g,unsigned kind
  struct challenge_screen *s=calloc(1,sizeof *s);if(!s){ssx3_native_gameplay_viewport_release_child(g);return ENOMEM;}
  ssx3_fe_ui_context_construct((struct ssx3_fe_ui_context *)&s->base,g->ui);s->game=g;s->kind=kind;s->base.ops=kind==29?&challenge_ops:&failure_ops;
  s->base.allocation_owner=&s->allocation;s->base.destroy_allocation=challenge_destroy;
- if(p->challenge_messages.read!=p->challenge_messages.write){unsigned slot=(unsigned)p->challenge_messages.read;s->id=p->challenge_messages.entries[slot].id;p->challenge_messages.read=(int32_t)((slot+1)&15);}else s->id=p->mission_selector;
+ int queued=p->challenge_messages.read!=p->challenge_messages.write;unsigned slot=(unsigned)p->challenge_messages.read;
+ s->id=queued?p->challenge_messages.entries[slot].id:p->mission_selector;
  s->base.state_flags=(uint16_t)((s->base.state_flags&0xc1ffu)|0x100u);
  enum ssx3_ui_engine_status status=ssx3_ui_engine_register_ordinary(g->ui,&s->base,0,0);
  if(status!=SSX3_UI_ENGINE_OK){ssx3_native_gameplay_viewport_release_child(g);free(s);return EIO;}
+ if(queued)p->challenge_messages.read=(int32_t)((slot+1)&15);
  *out=s;return 0;
 }
 int ssx3_gameplay_challenge_ui_open_pause(struct ssx3_native_gameplay_state *g,struct ssx3_ui_context **out)

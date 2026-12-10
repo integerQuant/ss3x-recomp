@@ -2,9 +2,8 @@
 
 One Main session owns the port; no Second or Third main session is active.
 Bounded subagents follow [AGENTS](../AGENTS.md). PR #2 is open from
-`work/worldaudio-kind4-and-restore` to `main`; all active static-closure batches
-are committed and pushed directly to `work/worldaudio-kind4-and-restore` under
-owner direction.
+`work/worldaudio-kind4-and-restore` to `main`. Earlier static-closure batches were
+pushed under owner direction; current owner-report batches are local commits.
 Read [workflow](active-workflow.md), [checklist](../knowledge/Work%20checklist.md) and [gameplay status](../knowledge/Gameplay%20status.md).
 
 ## Proven boundary
@@ -254,22 +253,31 @@ production-title build with audits off. Existing macro-redefinition warnings rem
 no new runtime or visible acceptance is claimed.
 
 [Gameplay status](../knowledge/Gameplay%20status.md#current-owner-observations-and-source-boundary)
-owns current findings. Career tip/event intro and Uber reports remain unresolved;
-original movie startup explicitly pauses music, and the authentic movie has no
-embedded soundtrack. Square tiling, seams and ramp gaps have no demonstrated
-cause. Presentation uses aspect-preserving sampling and synchronized image
-ownership; no VSync or scaling cause has been established.
+owns current findings. A subsequent reviewed source batch corrects Career challenge
+eligibility to use the live mode across course entry, Replay return, requests and
+failures; failed prompt registration retains its queued message. This batch passed
+the optimized Debug production-title build with audits off and zero warnings.
+The exact crossed tip object and missing event-intro cause remain
+unproved. Original movie startup pauses music and queues the introduction Script
+groups behind the movie; no missing concurrent soundtrack join is established.
+Uber state progression and authentic resolved clip markers permit release after
+entry; the actual combo/release timing remains unresolved. Square tiling, seams
+and ramp gaps have no demonstrated cause after texture, material, mip-bias,
+terrain and presentation review. No VSync or scaling cause has been established.
 
 ## Next complete responsibilities
 
-1. Preserve the compiled source checkpoint and build evidence in ignored local
-   context. No game launch or visual inspection was performed. Future source
-   changes require a fresh connected readiness review before verification.
+1. Preserve both compiled checkpoints and their build evidence in ignored local
+   context. The owner's manual launch used the earlier 2× binary and exited zero;
+   the subsequent Career eligibility/prompt build waited for that session's lock.
+   New Career changes have no runtime acceptance. Main launched no game and viewed
+   no images; obtain owner observations before claiming a visible correction.
 2. Keep results/return/reentry, failure variants and sustained Metro City open
    until the owner later permits their genuine runtime qualification. Earlier
    receipts establish the old failure, not acceptance of these corrections.
-3. Continue the original authored tip/event-intro, input/clip-marker Uber and
-   square-artifact/seam/ramp investigations without speculative changes.
+3. Continue the authored tip/event-intro, Uber release and square-artifact/seam/ramp
+   investigations without speculative changes. Optional owner clarification is
+   pending for Uber combo/release timing and the arrow ramp's course/location.
 4. Keep sustained 60 fps and pacing unqualified at both native and requested 2×
    resolution. Full Replay, Competition Restart, Quit/Return and wider porting
    remain in the maintained checklist/backlog.

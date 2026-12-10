@@ -18,6 +18,12 @@ still requires investigation before removing its guard.
 
 ## Authorized corrections
 
+- Read live game-mode category for Career challenge construction, requests and
+  failures, including return from Replay. The native gates incorrectly read a
+  separately copied character snapshot; the original reads the live mode. Keep
+  queued prompt ownership until UI context registration succeeds. These connected
+  corrections are source-reviewed and production-title compiled; the reported floating
+  tip and missing event intro are not yet established as fixed.
 - Restore the original shared first-channel base for looping stereo Microtalk
   byte offsets. Per-channel bases rejected the authentic Metro City Sewer bank
   before its event voice could start. Failed acquisition now retains any voice
@@ -29,7 +35,8 @@ still requires investigation before removing its guard.
   count/list consumers. Native finish/results contexts consume those rows and
   real mode/record data; closed result screens reset activation state before reuse.
 
-These corrections are source-reviewed, integrated and production-title compiled.
+The audio-loop, rider-effect and reward corrections are source-reviewed,
+integrated and production-title compiled.
 Saved original-code/media evidence is indexed in ignored local context;
 no new game launch or visual acceptance is claimed.
 

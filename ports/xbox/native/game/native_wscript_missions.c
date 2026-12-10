@@ -202,10 +202,8 @@ int ssx3_wscript_challenge_failure_request(struct ssx3_wscript_process *p,int32_
   if(p->challenge_failure.error)return p->challenge_failure.error;
  }else{
   if(p->vm_continuation||p->mission_frame.active||p->frame_transition_stage)return EBUSY;if(p->vm_depth)return ENOTSUP;
-  struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
   e=ssx3_game_services_kind_access(process->frontend->services,0,&present);if(e)return e;if(!present)return ENODATA;
-  e=ssx3_game_services_player_state_borrow_marshaled(process->frontend->services,&characters,&data);if(e)return e;
-  if((uint8_t)characters->active_selections[18]!=4||g->players->human_count!=1)return 0;
+  if(process->game_mode.selection.category!=4||g->players->human_count!=1)return 0;
   int32_t previous=p->selected_player;if(selection!=-1)p->selected_player=selection;
   struct ssx3_wscript_mission_node *node=id==-1?p->mission_current:p->mission_active;
   if(id!=-1)while(node&&node->definition.source_kind!=id)node=node->next;
@@ -438,10 +436,9 @@ int ssx3_wscript_challenge_request(struct ssx3_wscript_process *p,int32_t reques
  struct ssx3_native_game_process_context *process=p->actor_services->process;struct ssx3_native_gameplay_state *g=process->gameplay;
  if(!process->frontend||!process->frontend->services)return ENODATA;
  int present=0,e=ssx3_game_services_kind_access(process->frontend->services,0,&present);if(e)return e;if(!present)return ENODATA;
- struct ssx3_character_process *c=NULL;struct ssx3_game_services_data *data=NULL;
- e=ssx3_game_services_player_state_borrow_marshaled(process->frontend->services,&c,&data);if(e)return e;
+ struct ssx3_character_process *c=NULL;
  if(request!=15&&request!=19){if(!g||!g->players)return ENODATA;
-  if((uint8_t)c->active_selections[18]!=4||g->players->human_count!=1)return 0;}
+  if(process->game_mode.selection.category!=4||g->players->human_count!=1)return 0;}
  if(request==8||request==9||request==11){
   if(!g->replay)return ENODATA;
   if((g->replay->state==0||g->replay->state>=10)){unsigned i=(unsigned)p->challenge_messages.write;

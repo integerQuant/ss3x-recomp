@@ -13,6 +13,11 @@ are integrated and compiled in the production title. Runtime qualification remai
 open below.
 The owner requests no game launches or visual inspection during this work and has
 requested 1280×960 rendering with the original 4:3 aspect ratio.
+The owner subsequently launched that compiled 2× checkpoint through the existing
+wrapper and it exited with status zero. Its log includes three module-retirement
+query releases and transient World waits; it does not establish course coverage,
+performance or visual fidelity. The Career eligibility changes below were compiled
+after that manual session and have no runtime acceptance yet.
 
 WorldAudio kind1–4, WScript IDs 77/73, Snow Jam Pause Restart, world textures/foliage,
 player/ground occlusion and chase-camera follow retain their earlier scoped evidence.
@@ -53,12 +58,16 @@ Physical feedback, disconnect/reconnect and complete normal shutdown remain open
 - Career loads and enters gameplay. The intro movie is silent. Authentic media
   has no embedded audio or movie sidecar, and the original transition explicitly
   pauses its music sequence until the movie completes. No missing soundtrack
-  join has been demonstrated; concurrent authored speech remains unproved.
+  join has been demonstrated. The authored introduction Script groups are queued
+  behind the movie, and Sound/Speech updates run on both movie and ordinary draws.
 - Crossing the floating 3D question-mark tip produces no apparent response.
   Event approach skips the expected intro. Authentic hub/course Script metadata
-  contains real challenge and event producers; collision and Script/UI dispatch
-  have been traced without identifying the reported object or a missing join.
-  Both reports remain open.
+  contains five paired challenge-prompt producers. Challenge construction, request
+  and failure gates incorrectly used a copied character-mode snapshot; they now
+  read the live mode, including course entry and Replay return. Prompt registration
+  retains the queued message on failure. These changes are source-reviewed and
+  production-title compiled; the exact crossed object and missing event-intro cause
+  remain unproved, so both observed reports remain open.
 - The **trick-boost pickup** makes the rider transparent with a purple wireframe
   aura. A reversed pair of native rider-effect flags applied its special raster
   to the wrong mesh groups; their original argument order is restored. The
@@ -67,12 +76,17 @@ Physical feedback, disconnect/reconnect and complete normal shutdown remain open
 - Screen artifacts are **square/tiling**; texture seams and gaps between
   arrow-textured ramp pieces remain unresolved. Static review found no demonstrated
   defect in presentation resizing, FIFO synchronization, texture retirement or
-  default Zoe texture mip/alpha handling. Non-native window scaling preserves 4:3
+  default Zoe texture mip/alpha handling. Further review found no supported defect
+  in world BC mip chains, terrain interpolation, material uniforms, sampler state,
+  default mip bias or framebuffer submission order. Non-native window scaling preserves 4:3
   with nearest-neighbor sampling; it does not establish the cause of the squares.
 - Uber animations require holding the combo by owner report. The original and
   native trick-state implementations both permit release after Uber entry and
   share the earlier held-combo entry condition. No supported latch correction
-  has been found; live input/clip-marker and interruption behavior remain open.
+  has been found. The resolved authentic grab/Uber clips contain the expected
+  entry, hold and return markers; checking selection metadata alone is insufficient
+  because clip names use a separate index. Release timing and the actual combo
+  are still needed to distinguish entry cancellation from an interrupted Uber.
 - The finish receipts reach event 0, Replay 13, with Career session 0 or Single
   Event session 1. The former native result10-only guard is replaced with the
   original records → rewards → standings/challenge selection, actual score/unlock
