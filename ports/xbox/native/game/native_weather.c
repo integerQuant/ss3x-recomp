@@ -10,22 +10,40 @@ void ssx3_native_weather_initialize(struct ssx3_native_weather *w)
  memset(w,0,sizeof *w);w->enabled=1;w->density=8.0f;w->size_scale=10.0f;
  w->maximum_size=3.0f;w->angle_scale=-0.01f;
 }
-void ssx3_native_weather_clear(struct ssx3_native_weather *w){w->count=0;}
-void ssx3_native_weather_dispose(struct ssx3_native_weather *w)
+void ssx3_native_weather_clear(struct ssx3_native_weather *w)
 {
  if(!w)return;
- for(unsigned i=0;i<512;i++)ssx3_renderer_grid_patch_release(&w->patches[i]);
- w->count=0;
+ for(unsigned i=0;i<512;i++){
+  ssx3_renderer_grid_cache_release_reader(w->cache,w->entries[i]);w->entries[i]=NULL;
+  ssx3_renderer_grid_patch_release(&w->patches[i]);
+ }
+ w->count=0;w->cache=NULL;
+}
+void ssx3_native_weather_dispose(struct ssx3_native_weather *w)
+{
+ ssx3_native_weather_clear(w);
 }
 /* 1D14D0: disabled/suppressed admission clears the real pending collection.
  * The owning scene has established patch and tile lifetime before this call. */
 int ssx3_native_weather_append(struct ssx3_native_weather *w,struct ssx3_renderer_grid_patch *patch)
 {
+ if(!w)return 0;
  if(!w->enabled||w->suppressed){ssx3_native_weather_clear(w);return 1;}
  if(!patch||w->count>=512)return 0;
  if(!ssx3_renderer_grid_patch_retain_new(patch))return 0;
- struct ssx3_renderer_grid_patch *previous=w->patches[w->count];
- w->patches[w->count++]=patch;ssx3_renderer_grid_patch_release(&previous);return 1;
+ w->patches[w->count++]=patch;return 1;
+}
+int ssx3_native_weather_bind_patch(struct ssx3_native_weather *w,struct ssx3_renderer_grid_cache *cache,
+ struct ssx3_renderer_grid_cache_entry *entry,const struct ssx3_renderer_grid_patch *patch)
+{
+ if(!w||!cache||!entry||!patch||entry->asset_key!=patch->resource_key||
+    (w->cache&&w->cache!=cache))return 0;
+ for(uint32_t i=0;i<w->count;i++)if(w->patches[i]->resource_key==patch->resource_key){
+  if(w->entries[i]){if(w->entries[i]!=entry)return 0;continue;}
+  if(!ssx3_renderer_grid_cache_retain_reader(cache,entry))return 0;
+  w->cache=cache;w->entries[i]=entry;
+ }
+ return 1;
 }
 static int patch_positions(struct ssx3_vk_weather_point_uniforms *uniforms,
  const struct ssx3_native_stream *stream,int32_t first_vertex)
@@ -104,7 +122,8 @@ void ssx3_native_weather_render(struct ssx3_renderer *r,struct ssx3_native_weath
    int32_t count=ssx3_native_original_weather_count(displacement,3000000.0f,metric,w->density);
    if(count>=4096)count=4096;else if(count<=0){ssx3_renderer_grid_patch_release(&held);continue;}
    int32_t first_vertex;
-   if(!ssx3_renderer_grid_cache_lookup(cache,patch->resource_key,&first_vertex)||
+   if(w->cache!=cache||!w->entries[index]||w->entries[index]->asset_key!=patch->resource_key||
+      !ssx3_renderer_grid_cache_lookup(cache,patch->resource_key,&first_vertex)||
       !patch_positions(&uniforms,stream,first_vertex)){ok=0;break;}
    int32_t seed=ssx3_native_original_weather_seed(patch->geometry.minimum[0],patch->geometry.minimum[1],patch->geometry.minimum[2]);
    const void *vertices;const uint16_t *sequence;

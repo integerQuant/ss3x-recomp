@@ -182,12 +182,29 @@ are independent of the selected index family and need no quality invalidation.
 The native World Detail page shares staged Apply/Keep/Revert and version-7 host
 persistence. World defaults restore terrain only; Image Quality defaults preserve it.
 
-The audit also found missing native backing for the retail final visual detail
-effect. [Its append owner](../ports/xbox/native/game/native_gameplay_final_managers.c)
-currently validates and discards the terrain patch. Retail queues eligible patches
-and later renders the effect. Its real flags/resources, retained patch queue,
-per-view draw/reset and failure/cancel/retirement remain unfinished. Geometry
-presets preserve its original eligibility and do not establish effect parity.
+The final visual detail effect now connects the [gameplay manager](../ports/xbox/native/game/native_gameplay_final_managers.c)
+to the existing [deferred point worker](../ports/xbox/native/game/native_weather.c).
+The former append method discarded eligible patches. The native owner now retains
+the real shared collection, queues the original default render state and per-view
+texture selection, then consumes the collection after terrain-cache preparation.
+Original enable/patch-disable gates and geometry-independent eligibility remain.
+
+Each admission retains its patch, and actual cache resolution adds a separate
+entry loan so later terrain consumption cannot invalidate the effect's positions.
+Clear, disabled admission, worker failure, cancellation and final discard release
+both loans. Course retirement explicitly cancels pending detail commands, declines
+while one is executing and retains command/texture ownership until bank retirement.
+Reopen rejects pending consumers; renderer shutdown retires banks before cache and
+pool storage. The unchecked retail pointer array becomes a bounded native queue:
+admission beyond 512 returns an error rather than overwriting adjacent memory.
+
+Main and independent state/selector/ownership source reviews found no remaining
+concrete blocker. The optimized Debug production title compiled, and twelve
+isolated CPU cases using an original media patch passed: capacity/overflow,
+duplicate loans, blocked cache retirement, clearing, disabled/suppressed paths,
+stop, reuse and disposal. No game, window, GPU or queued command execution was
+used; shader appearance, split-view execution, live course retirement, seams and
+frame cost remain unqualified.
 
 The reached object model path submits its actual parts without a distance-based
 object LOD selector. World streaming groups are also used by physical simulation;

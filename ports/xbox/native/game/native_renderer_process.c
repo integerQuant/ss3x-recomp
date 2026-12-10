@@ -90,6 +90,7 @@ int ssx3_renderer_process_close(struct ssx3_renderer_process *p)
  /* Real GPU work is joined and traversal has stopped. Retire the final CPU
   * command owner before its grid-backed reader loans can be freed. */
  if(p->renderer&&!ssx3_command_banks_destroy(&p->renderer->commands))return EBUSY;
+ if(p->world)ssx3_native_weather_dispose(&p->world->weather);
  /* CC972 -> 1B2E70 retires the real deferred owner. Native GPU and CPU
   * command readers must first finish, while strip buffer groups and their
   * renderer remain alive for the queue's actual destructors. */

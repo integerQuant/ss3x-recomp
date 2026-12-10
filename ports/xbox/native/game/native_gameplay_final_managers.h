@@ -18,7 +18,6 @@ struct ssx3_final_effect_process {
  struct ssx3_final_effect_record tube_records[262];
  int32_t tube_color[3];float tube_last[3];
  uint32_t path_source_0,path_source_1,path_color_0,path_color_1;
- uint32_t detail_storage[512],*detail_current;
  /* Source leaves 343348 dangling after destruction; it is only dereferenceable
   * while its bucket-4 wrapper is alive, and the next constructor replaces it. */
  struct ssx3_final_stats *stats_published;
@@ -39,5 +38,5 @@ int ssx3_final_stats_close(struct ssx3_gameplay_post_menu *);
 /* Fixture/read-only ownership inspection, with no synthetic callbacks. */
 int ssx3_final_managers_owned(const struct ssx3_gameplay_post_menu *);
 struct ssx3_renderer_grid_patch;
-int ssx3_final_visual_append_detail(struct ssx3_gameplay_post_menu *,const struct ssx3_renderer_grid_patch *);
+int ssx3_final_visual_append_detail(struct ssx3_gameplay_post_menu *,struct ssx3_renderer_grid_patch *);
 #endif

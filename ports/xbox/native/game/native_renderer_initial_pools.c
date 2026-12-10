@@ -54,10 +54,11 @@ int ssx3_renderer_release_palette_and_command_pools(struct ssx3_renderer_owner *
 {
  if (!owner || owner->commands.traversal_depth) return 0;
  struct ssx3_renderer *r=&owner->renderer;
+ if(r->weather_pools[0])for(unsigned i=0;i<4;i++)if(r->weather_pools[0][i].owned)return 0;
  ssx3_renderer_palette_storage_close(owner);
  ssx3_renderer_geometry_chain_pools_close(r);
  ssx3_renderer_glyph_pools_close(r);
- ssx3_renderer_weather_pools_close(r);
+ if(!ssx3_renderer_weather_pools_close(r))return 0;
  ssx3_renderer_quad_pools_close(r);
  ssx3_renderer_patch_pools_close(r);
  ssx3_renderer_occlusion_pools_close(r);

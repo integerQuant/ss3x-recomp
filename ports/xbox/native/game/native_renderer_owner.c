@@ -233,7 +233,7 @@ int ssx3_renderer_owner_free_storage(struct ssx3_renderer_owner **slot)
  ssx3_renderer_grid_pools_close(r);
  ssx3_renderer_quad_batch_pools_close(r);ssx3_renderer_wrapped_points_pools_close(r);
  if(!ssx3_renderer_mesh_draw_pools_close(r))return 0;
- ssx3_renderer_animated_points_pools_close(r);ssx3_renderer_weather_pools_close(r);
+ ssx3_renderer_animated_points_pools_close(r);
  ssx3_renderer_patch_pools_close(r);
  ssx3_renderer_occlusion_pools_close(r);
  ssx3_renderer_quad_pools_close(r);
@@ -241,6 +241,7 @@ int ssx3_renderer_owner_free_storage(struct ssx3_renderer_owner **slot)
  ssx3_renderer_mesh_strip_pools_close(r);
  ssx3_renderer_mesh_strip_instances_close(r);
  if(!ssx3_command_banks_destroy(&owner->commands))return 0;
+ ssx3_native_weather_dispose(&owner->world->weather);if(!ssx3_renderer_weather_pools_close(r))return 0;
  if(owner->patch_tiles.slots&&!ssx3_patch_tile_registry_close(&owner->patch_tiles))return 0;
  if(r->target_slots==r->owned_target_slots)for(size_t i=0;i<r->target_slot_count;i++)ssx3_renderer_texture_release_reader(&r->target_slots[i].target_hold);
  free(r->owned_target_slots);r->owned_target_slots=r->target_slots=NULL;r->target_slot_count=0;

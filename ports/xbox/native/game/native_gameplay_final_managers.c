@@ -12,6 +12,7 @@
 #include "native_replay_owner.h"
 #include "native_game_derived_particle.h"
 #include "native_strip_producer.h"
+#include "native_weather_producer.h"
 #include "native_view_matrix_stack.h"
 #include "native_camera.h"
 #include "native_graphics_owner.h"
@@ -43,7 +44,7 @@ EMPTY_CHILD(ssx3_final_splash_toggles);
 EMPTY_CHILD(ssx3_final_tube);
 EMPTY_CHILD(ssx3_final_path_arrow);
 EMPTY_CHILD(ssx3_final_screen_tint);
-EMPTY_CHILD(ssx3_final_detail_system);
+struct ssx3_final_detail_system {struct ssx3_native_weather *collection;};
 EMPTY_CHILD(ssx3_final_shadow);
 EMPTY_CHILD(ssx3_final_flags);
 EMPTY_CHILD(ssx3_final_avalanche_child);
@@ -194,6 +195,26 @@ static int tint_draw(struct ssx3_gameplay_post_menu *o,const struct ssx3_game_ef
  ssx3_renderer_pop_camera(r);int popped=ssx3_renderer_view_stack_pop(r,c->view);r->current_draw_state=previous;
  if(!popped||projection_error)return EIO;return ssx3_renderer_has_error(r)?(r->native_error?r->native_error:EIO):0;
 }
+static int detail_draw(struct ssx3_final_detail_system *detail,const struct ssx3_game_effect_draw_context *c)
+{
+ if(!detail||!detail->collection||!c||!c->renderer||!c->banks)return EINVAL;
+ struct ssx3_renderer *r=c->renderer;struct ssx3_native_weather *w=detail->collection;
+ if(!r->globals||!r->owner||!r->owner->world||w!=&r->owner->world->weather)return ENODATA;
+ w->suppressed=r->globals->geometry_chain_disabled;
+ if(w->suppressed||!w->enabled)return 0;
+ if(!r->effect_assets||r->current_view>=r->view_count||r->current_view>=8||!ssx3_renderer_state_scope_available(r))return ENODATA;
+ struct ssx3_renderer_view *view=&r->views[r->current_view];
+ int32_t index=view->detail_selector_index;if(index<0||index>=SSX3_EFFECT_ASSET_COUNT)return ERANGE;
+ int32_t texture=r->effect_assets->selectors[index];if(texture<INT16_MIN||texture>INT16_MAX)return ERANGE;
+ struct ssx3_render_state *previous=r->current_draw_state,*state=previous+1;
+ *state=r->globals->default_state;r->current_draw_state=state;
+ state->raster|=0x20000u;state->sort_mode=(state->sort_mode&0x03ffffffu)|0x1c000000u;
+ state->raster=(state->raster&0xffffff9fu)|0x1cu;
+ state->sort_mode=(state->sort_mode&0xfeffffffu)|0x02000000u;state->sort_mode&=0xff00001fu;
+ state->texture_id[0]=(int16_t)texture;ssx3_native_produce_weather(r,c->banks);
+ r->current_draw_state=previous;
+ return ssx3_renderer_has_error(r)?(r->native_error?r->native_error:EIO):0;
+}
 static int visual_draw(struct ssx3_game_effect_node *n,const struct ssx3_game_effect_draw_context *c)
 {
  struct ssx3_final_visual_wrapper *v=(void *)n;
@@ -203,7 +224,7 @@ static int visual_draw(struct ssx3_game_effect_node *n,const struct ssx3_game_ef
     !child->detail||!child->screen_tint||!child->shadow||!child->snow_surface||!child->board_trail||!child->flags||
     !child->powerup_fx||!child->snowfall||!child->splash||!child->tube||!child->path_arrow)return ENODATA;
  if(ssx3_final_visual_test_draw)return ENOTSUP;
- return tint_draw(v->owner,c);
+ int e=detail_draw(child->detail,c);return e?e:tint_draw(v->owner,c);
 }
 static int stats_draw(struct ssx3_game_effect_node *a,const struct ssx3_game_effect_draw_context *c)
 {(void)a;(void)c;return 0;} /* 12BB50 RET */
@@ -231,6 +252,7 @@ static void visual_child_destroy(struct ssx3_final_visual_child *c)
 {
  if(!c)return;
  /* 152DD0 destroys +1C and +20 first, then visits +04..+44. */
+ if(c->detail)ssx3_native_weather_clear(c->detail->collection);
  free(c->detail);free(c->screen_tint);
  free(c->render_toggles);free(c->visual_test);free(c->light_glow);
  free(c->plants);free(c->depth_fog);free(c->height_fog);
@@ -240,7 +262,12 @@ static void visual_child_destroy(struct ssx3_final_visual_child *c)
 }
 static struct ssx3_game_effect_result visual_destroy(struct ssx3_game_effect_node *n)
 {
- struct ssx3_final_visual_wrapper *w=(void *)n;visual_child_destroy(w->child);
+ struct ssx3_final_visual_wrapper *w=(void *)n;
+ if(w->child&&w->child->detail&&w->child->detail->collection){
+  if(!w->owner||!w->owner->game||!w->owner->game->world||!w->owner->game->world->render)return (struct ssx3_game_effect_result){.native_error=ENODATA};
+  if(!ssx3_renderer_weather_cancel(w->owner->game->world->render->renderer))return (struct ssx3_game_effect_result){.native_error=EBUSY};
+ }
+ visual_child_destroy(w->child);
  ssx3_game_effect_node_detach(n);w->owner->final_visual=NULL;free(w);
  return (struct ssx3_game_effect_result){.consumed=1};
 }
@@ -369,6 +396,7 @@ int ssx3_final_visual_open(struct ssx3_gameplay_post_menu *o)
  if(!o||!o->game||!o->game->process)return EINVAL;if(o->final_visual)return EBUSY;
  if(o->stage!=13||o->closing)return EINVAL;
  if(!o->game->world||!o->game->world->render||!o->game->world->render->renderer)return ENODATA;
+ if(o->game->world->render->weather.pending_commands)return EBUSY;
  o->game->world->render->renderer->warp_enabled=0;
  if(!o->game->world->render->renderer->effect_assets)return ENODATA;
  o->game->world->render->renderer->effect_assets->trail_selector_index=55;
@@ -380,8 +408,9 @@ int ssx3_final_visual_open(struct ssx3_gameplay_post_menu *o)
  if(e){free(w);return e;}o->final_visual=w;
  struct ssx3_final_visual_child *c=calloc(1,sizeof *c);if(!c)return ENOMEM;w->child=c;
  /* 153020 allocates the platform-specific DetailSystem and ScreenTint first. */
- c->detail=malloc(sizeof *c->detail);if(!c->detail)return ENOMEM;
- o->game->process->final_effects.detail_current=o->game->process->final_effects.detail_storage;
+ c->detail=calloc(1,sizeof *c->detail);if(!c->detail)return ENOMEM;
+ c->detail->collection=&o->game->world->render->weather;ssx3_native_weather_clear(c->detail->collection);
+ o->game->world->render->renderer->views[0].detail_selector_index=68;
  c->screen_tint=malloc(sizeof *c->screen_tint);if(!c->screen_tint)return ENOMEM;
 #define ALLOC(member) do { c->member=malloc(sizeof *c->member);if(!c->member)return ENOMEM; } while(0)
  ALLOC(render_toggles);ALLOC(visual_test);ALLOC(light_glow);ALLOC(plants);
@@ -393,11 +422,15 @@ int ssx3_final_visual_open(struct ssx3_gameplay_post_menu *o)
  if(!f->tube_initialized){for(unsigned i=0;i<262;i++){struct ssx3_final_effect_record *r=&f->tube_records[i];r->field_00=0;r->field_04=(i&1u)?0x3f800000u:0;r->field_08=1.0f;r->field_0c=0;r->field_10=(uint32_t)f->tube_color[0];r->field_14=(uint32_t)f->tube_color[1];r->field_18=(uint32_t)f->tube_color[2];r->field_1c=255;}f->tube_initialized=1;}
  path_initialize(f);return 0;
 }
-int ssx3_final_visual_append_detail(struct ssx3_gameplay_post_menu *o,const struct ssx3_renderer_grid_patch *patch)
+int ssx3_final_visual_append_detail(struct ssx3_gameplay_post_menu *o,struct ssx3_renderer_grid_patch *patch)
 {
- (void)patch;
- if(!o||!o->final_visual||!o->final_visual->child||!o->final_visual->child->detail||o->closing)return ENODATA;
- return 0;
+ if(!o||!o->game||!o->game->world||!o->game->world->render||!o->final_visual||!o->final_visual->child||
+    !o->final_visual->child->detail||o->closing)return ENODATA;
+ struct ssx3_native_weather *w=o->final_visual->child->detail->collection;
+ if(w!=&o->game->world->render->weather)return ENODATA;
+ w->suppressed=o->game->world->render->globals.geometry_chain_disabled;
+ if(w->enabled&&!w->suppressed&&w->count>=512)return EOVERFLOW;
+ return ssx3_native_weather_append(w,patch)?0:EIO;
 }
 int ssx3_final_stats_open(struct ssx3_gameplay_post_menu *o)
 {

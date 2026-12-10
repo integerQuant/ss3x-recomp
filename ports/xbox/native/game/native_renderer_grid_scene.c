@@ -80,6 +80,7 @@ int ssx3_renderer_grid_scene_submit(struct ssx3_renderer_grid_cache *cache,
    slot=ssx3_renderer_grid_scene_resolve(cache,collection,object->resource_key,object->texture_selector);
   }
   if(!slot)goto failed;
+  if(!ssx3_native_weather_bind_patch(&r->owner->world->weather,cache,slot,object))goto failed;
   if(!r->globals->geometry_chain_disabled) {
    /* 1CFA50 reloads this live kind-1 object after the disable check. */
    collection=live_collection(scene,slot->asset_key);

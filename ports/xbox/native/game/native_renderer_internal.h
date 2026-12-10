@@ -299,6 +299,7 @@ struct ssx3_renderer_target_slot {
  * field scales weather; the four remaining values are copied raw into a
  * newly selected matrix snapshot for fog/environment consumers. */
 struct ssx3_renderer_view {
+    int32_t detail_selector_index;
     float effect_density;
     uint32_t fog_snapshot[4];
     uint32_t course_auto;float far_depth,fog_start,fog_end,flash_color[3],secondary_color[3];
