@@ -1,11 +1,42 @@
 #include "native_music_context.h"
 #include "native_audio_config_parser.h"
 #include "native_async_file_load.h"
+#include "native_frontend_sequence.h"
+#include "native_sound_sequence.h"
+#include "native_music_voice.h"
+#include "native_renderer_numeric.h"
+#include <math.h>
 #include <errno.h>
 #include <limits.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+int ssx3_native_music_context_beat_remaining(struct ssx3_native_music_context *music,
+ struct ssx3_audio_channel_actor *actor,uint8_t *enabled,float *remaining)
+{
+ if(!music||!actor||!enabled||!remaining)return EINVAL;
+ int error=ssx3_native_audio_actor_lock(actor);if(error)return error;
+ *enabled=music->playlist_enabled;
+ if(!*enabled)*remaining=0.0f;
+ else {
+  struct ssx3_sound_sequence *sequence=music->current_sequence;
+  if(!sequence||sequence->music!=music||sequence->actor!=actor||!sequence->players||!sequence->song)error=ENODATA;
+  else if(sequence->closing)error=EBUSY;
+  else {
+   float period=ssx3_native_pc24_div_store(60.0,sequence->song->bpm);
+   period=ssx3_native_pc24_store_extended(ssx3_native_pc24_mul_pair_extended(period,1000.0f));
+   int32_t elapsed=0;error=ssx3_native_sound_sequence_primary_elapsed(sequence->players,&elapsed);
+   if(!error){
+    float current=ssx3_native_original_i32_f32(elapsed);
+    float remainder=ssx3_native_pc24_store_extended(fmod((double)current,(double)period));
+    period=ssx3_native_pc24_div_store(60.0,sequence->song->bpm);
+    period=ssx3_native_pc24_store_extended(ssx3_native_pc24_mul_pair_extended(period,1000.0f));
+    *remaining=ssx3_native_pc24_store_extended(ssx3_native_pc24_sub_registers((double)period,(double)remainder));
+   }
+  }
+ }
+ int unlock=ssx3_native_audio_actor_unlock(actor);return error?error:unlock;
+}
 static int file_error(const struct ssx3_native_file_result *result)
 {
  if(result->native_error)return result->native_error;

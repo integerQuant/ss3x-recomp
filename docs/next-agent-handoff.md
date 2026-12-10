@@ -3,38 +3,36 @@
 One Main owns native Replay, gameplay, software input and runtime integration.
 Apply [workflow](active-workflow.md), [checklist](../knowledge/Work%20checklist.md),
 [plan](../knowledge/Development%20plan.md) and AGENTS. Local commits only.
-Uber tricks remain deferred. Owner explicitly requires fixes without new game runs;
-no game, window fixture or native test executable is authorized for this checkpoint.
+Owner authorizes the five connected responsibilities below, with no game runs.
+No game/window/native test executable or image inspection. Uber remains deferred.
 
-## Connected source checkpoint
+## Active implementation
 
-The exact Snow Jam start-fire trigger/timer/pop chain is identified from original
-XSM/XHM and WScript data. Two particle producers misplaced lifetime origin/step;
-the authored zero-step firework therefore had a zero visibility gate. Both now
-match original producer stores and vertex shader operands. Effect timing, assets,
-shader arithmetic, initialization and retirement are unchanged. Visible output
-and activation remain unqualified without a game run.
+Script music-synchronized event scheduling and camera/transition completion are
+implemented through real Sound playback, observer, channel and transition owners.
+The metadata flag previously called player-dependent actually uses music beat
+remaining time. Preserve original arithmetic, deferral and per-channel weights.
 
-Track selection and non-icon recovery now apply the original length gate before
-rejecting empty paths. This skips safe empty candidates without reading unwritten
-nearest coordinates; icon recovery stays guarded. This is not an attribution to
-the saved second-physics ENOTSUP, whose child remains unknown.
+Radio layout now retains maximum text width and accumulates every row height.
+HUD text-event senders remain unidentified; no payloads are invented. Expanded
+timer formatting already has a connected native-76 WScript producer.
 
-Optional SSX3_PROFILE_FRAMES=1 records host simulation-stage/call durations and
-real renderer/presenter GPU-command timestamps after existing fence retirement.
-It adds no GPU wait, preserves failure/quarantine/disposal ownership, samples log
-rows and avoids game-thread FP conversions. Default play leaves it disabled.
-All shared vertex shaders now declare position invariance; geometry, arithmetic
-and the existing snap grid remain unchanged. Residual crack repair is unproved.
+Review secondary world-curve graph support through real loading and consumers.
+All 164 supplied retail world groups were scanned; all 141 curve resources have
+zero secondary pointers. Original nested pointers use base zero, unlike the
+existing relative-offset graph decoder. Do not invent missing pointer backing.
 
-Main/independent source reviews and production-title compilation passed. Static
-SPIRV inspection confirms position invariance in all sixteen vertex consumers;
-frozen source hashes match. No game/window/test execution or image inspection.
+Main and independent reviews passed; stable audio locking and final FP threshold
+placement are corrected. Final optimized Debug production-title compilation passed.
+No runtime acceptance is claimed. Next trace authentic HUD text senders and
+retail capture backing; preserve unsupported guards and the no-run boundary.
 
-Preserve the earlier same-window resize, query/mesh optimizations and resource
-monitor qualification. Next resolve original raster snapping, affected ramp joins
-and the saved physics child from source/evidence; do not launch a game.
-The terrain audit directly confirms all original strip families, LOD-mask and SSE
-position evaluation; authentic edge differences alone do not justify welding.
-Existing finish/Replay/return and Career/audio qualification limits persist.
-Raw evidence stays in ignored context; observations live in gameplay status.
+## Preserve
+
+Earlier particle constant and track-rejection fixes, optional profiling, 2× 4:3,
+same-window resizing and numeric/query/mesh optimizations remain integrated.
+Existing build/static or historical runtime evidence retains its original scope.
+Whole-screen tiling, residual seams/ramp joins, the saved physics child, full
+finish/Replay/return and broader Career/audio acceptance remain open.
+Keep raw evidence and machine paths in ignored local context; update the maintained
+checklist/system notes and commit coherent source locally after qualification.

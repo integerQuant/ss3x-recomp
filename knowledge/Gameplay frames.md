@@ -96,3 +96,27 @@ the combined production build. No title run or fixture execution followed.
 Complete the affected dependency before its next integrated verification;
 Main owns the resumed title and genuine software-input qualification.
 See [checklist](Work%20checklist.md) for the maintained tasks and acceptance limits.
+
+## Script event coordination
+
+[Composite event handling](../ports/xbox/native/game/native_script_embedded.c)
+now implements the original music-synchronized event deferral and beat-wrap
+admission. The metadata flag refers to music playback, not rider-dependent timing.
+The [music context](../ports/xbox/native/game/native_music_context.c) queries the
+actual primary stream and song tempo under the stable audio actor lock; absent
+ready playback preserves the original zero elapsed result. No synthetic clock,
+fixed event progress or replacement music is supplied.
+
+Channel selection resets the other camera's weight or retires it in the original
+order. Completion applies original crossfade weights, advances the transition,
+and removes channels absent from the linked active-event list. Unsigned frame
+addition wraps before conversion; signed start subtraction, FP order and ordered
+comparisons are preserved without clamps. Original type-7 capture backing remains
+guarded; no unsupported camera or image is fabricated.
+
+Scheduled frame/reset calls retain the real Sound service loan. Beat queries
+release the audio lock before camera/transition work. Existing scope failures,
+partial camera binding and transition errors remain owned through original leave,
+cancellation and reuse; direct calls without the required service loan decline.
+Main and independent connected source reviews and production-title compilation
+passed. No game/window/test execution or visible sequence acceptance is claimed.

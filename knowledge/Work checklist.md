@@ -83,6 +83,7 @@ Details: [rider loading](Rider%20loading.md), [terrain rendering](Terrain%20rend
 - [x] T7g4a — Original particle lifetime-constant layout restored in both affected producers, source-reviewed and production-title compiled. Firework activation/appearance acceptance remains T7g4.
 - [ ] T7g5 — **Partial:** same-window presenter rebuild and resize continuation are implemented across presenter, event owner and explicit resize caller. Queued same-window events survive; actual sizing, minimize/restore, partial close/open and shutdown preserve ownership. Source-reviewed and production-title compiled. Window runtime variants and genuine internal-frame capture remain unqualified/open. See [graphics presentation](Graphics%20presentation.md#artifact-evidence).
 - [x] T7g5a — Same-window presenter resize continuation, queued-event preservation and partial ownership implemented, reviewed and production-title compiled. Window runtime acceptance remains T7g5.
+- [ ] T7g6 — **Blocked, investigated:** all 164 supplied retail groups were scanned successfully; all 141 curve resources have zero secondary. Nonzero original nested pointer backing differs from the existing relative-offset model decoder. Preserve admission until authentic backing/lifetime/consumers are established; no reachable missing behavior was demonstrated in these assets.
 
 ### Gameplay frames and presentation
 
@@ -103,6 +104,10 @@ Details: [gameplay frames](Gameplay%20frames.md), [CourseInput](Course%20input.m
 - [x] T7h10a — Empty deferred Speech declines before requiring gameplay; actual movie/frontend/event/racing regression passes. Full Speech excluded.
 - [x] T7h11 — Wake uses the World zero offset with real noise/color; normal title passes the captured `EINVAL`. Full effects/frame fidelity excluded.
 - [ ] T7h12 — **Deferred:** Uber combo activation and animation completion, at the owner's request while artifacts and frame drops take priority. Original state progression and authentic resolved clip markers permit release after entry; no supported correction found. Actual combo, release timing, interruption and landing remain unresolved.
+- [ ] T7h13 — **Partial:** music-synchronized Script event deferral and beat-wrap admission use the actual Sound playback query under its stable audio actor. Main/independent review and production-title compilation passed; runtime acceptance open. The former player-dependent description was incorrect.
+- [x] T7h13a — Music-beat query, deferred event admission and frame-service ownership implemented, independently reviewed and production-title compiled. Runtime sequence acceptance remains T7h13.
+- [ ] T7h14 — **Partial:** original composite channel selection, crossfade weights, linked-event retirement and transition completion are implemented, source-reviewed and production-title compiled; runtime acceptance open. Original type-7 capture backing remains guarded.
+- [x] T7h14a — Types 0–6 camera weights, linked-event channel retirement and actual transition advance/completion implemented, independently reviewed and production-title compiled. Capture and runtime acceptance remain T7h14.
 - [ ] T7i — **Partial:** presentation snapshot/retirement repairs reach title entry; complete lifecycle remains open.
 - [x] T7i1 — Preserve and report MAIN input cause before generic Source `STATE`; reviewed/compiled diagnostics do not establish gameplay stability.
 - [ ] T7i2 — **Active:** complete presentation retry/candidate, captured-frame/display replay and native disposal through real callers.
@@ -135,6 +140,9 @@ Details: [HUD/frontend](HUD%20and%20frontend.md), [riders/world](Riders%20and%20
 [Pause and return](Pause%20and%20return.md).
 
 - [ ] E1 — **Partial:** HUD effects/draw, real text senders, formatting and payload lifetimes.
+- [ ] E1a — **Open, investigated:** HUD text events 12/14 retain typed copy handlers, but authentic senders/payload lifetimes remain unidentified. Expanded timer formatting already has a real native-76 WScript producer; no replacement writer is needed. See [HUD/frontend](HUD%20and%20frontend.md).
+- [ ] E1b — **Partial:** event-start radio layout preserves measured maximum width while accumulating every row height, correcting the original stack-adjustment translation error. Source-reviewed and production-title compiled; visible layout unqualified.
+- [x] E1b1 — Radio maximum-width and accumulated-height calculation corrected against original stack usage, reviewed and production-title compiled. Visual acceptance remains E1b.
 - [ ] E2 — **Partial:** genuine trick completion, landing/banked score and full Player effect update/draw.
 - [ ] E3 — **Partial:** event/mode handlers, genuine finish/results, records, awards and screen selection. Finish-overlay dispatch is implemented/compiled; the complete results-selection contract remains open under E3a.
 - [ ] E3a — **Partial:** original State 7 records/rewards/standings/challenge selection and contexts 10/11/15/16/22 are integrated with real payloads, records save, results map/event loading, Replay and UI cancellation/retirement. Special unlock row storage and result-screen reuse are corrected. Production-title build passed; no new runtime qualification for either owner-run Snow Jam mode, failure variants or reentry. See [HUD/frontend](HUD%20and%20frontend.md).

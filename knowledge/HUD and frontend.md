@@ -23,9 +23,26 @@ Selection ownership and transfer contract: [Frontend selection](Frontend%20selec
 - Authentic personal-best payload production, consumption and ownership.
 - Real hardware input delivery; software uinput remains a separate evidence scope.
 
-Two HUD text event producers and an expanded-format flag writer remain unproved.
-The original handler exists; no authentic sender/payload lifetime has been shown.
-Do not fabricate messages or infer that a missing sender is unreachable.
+The two text-bearing HUD events (12 and 14) have typed copy handlers, but their
+actual senders and payload lifetimes remain unproved. Other explicit original HUD
+calls and dynamic UI forwarding do not establish those specific producers or their
+absence. Events 13 and 15 clear the text. Do not fabricate strings or invocations.
+
+The expanded timer format already has a real producer: WScript native 76 publishes
+the frame flag and two arguments; the active Mission HUD consumes them, selects
+timer mode 2 and sets its hundredths-format flag. This is existing implementation,
+with authored activation still unqualified.
+
+## Radio banner sizing
+
+The owner reports that the event-start radio background does not cover the song
+text and other rows. [Banner layout](../ports/xbox/native/game/native_hud_notice_frame.c)
+incorrectly overwrote maximum measured width with the artist-height sum and omitted
+that height from the accumulated extent. The original stack adjustment proves these
+are separate locals. Every row now adds to total height while maximum text width
+is retained; original wrapping, fonts, padding, animation and three-strip background
+consumers are preserved. Source review and production-title compilation passed.
+Visible layout and wider font/song variants remain unqualified without a game run.
 
 ## Finish/results responsibility
 

@@ -22,6 +22,17 @@ investigation, implementation and compilation continue; game and window fixtures
 remain stopped. Preserve authentic assets, saves, clocks,
 arithmetic and synchronization. Use saved evidence before any new qualification.
 
+## Active Script and HUD package
+
+The owner requests implementation of Script event scheduling, active transition
+completion, secondary world curves and remaining HUD message producers, plus the
+radio background sizing regression. Music-synchronized Script timing must use real
+playback; the previously assumed player-dependent metadata branch is music-based.
+Review and implement complete callers, partial failure, cancellation and reuse
+before one combined production-title build. No game/window/test executable runs.
+Secondary curve admission requires authentic nonzero backing; a guard alone does
+not establish a reachable missing retail feature. Preserve the wider work below.
+
 ## Current work sequence
 
 | Order | Complete responsibility | Required outcome |

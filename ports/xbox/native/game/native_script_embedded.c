@@ -41,6 +41,7 @@ void ssx3_native_script_embedded_construct(struct ssx3_native_script_embedded *o
 #include "native_script_sound_resources.h"
 #include "native_audio_voice_pool.h"
 #include "native_music_voice.h"
+#include "native_music_context.h"
 #include "native_speech_schedule.h"
 #include "native_script_pulse_value.h"
 #include "native_process_callbacks.h"
@@ -123,9 +124,32 @@ static int event_view(struct ssx3_native_script_scope *scope,struct ssx3_native_
  if(!scope||!scope->constructed||!scope->command||!scope->command->encoded_metadata||!scope->command->metadata_bytes){*error=ENODATA;return 0;}
  ssx3_native_script_scope_first_value(scope,v);
  if(v->kind!=2){*error=ENOTSUP;return 0;}
- /* Metadata byte 0 activates F7450's Player-dependent scheduling branch. */
- if(scope->command->encoded_metadata[0]){*error=ENOTSUP;return 0;}
  return 1;
+}
+static int channel_target(struct ssx3_native_script_composite *c,unsigned channel,struct ssx3_game_view_script_object **out)
+{
+ *out=NULL;if(channel>=2)return ENOTSUP;
+ int32_t selected=c->selectors[channel];if(selected<0)return 0;
+ if(selected>=2||!c->channel_targets[selected]||c->channel_targets[selected]->composite!=c)return EINVAL;
+ *out=c->channel_targets[selected];return 0;
+}
+static int composite_event(struct ssx3_native_script_composite *c,struct ssx3_native_script_scope *scope,
+ const struct ssx3_native_script_event_item *event,float time)
+{
+ if(!event||!event->extra||!event->extra_bytes)return ENODATA;
+ if(event->slot>=2)return ENOTSUP;
+ int8_t type;memcpy(&type,event->extra,1);
+ if(type>=7){int error=channel_apply(c,1u-event->slot,9);if(error)return error;}
+ else {struct ssx3_game_view_script_object *other=NULL;int error=channel_target(c,1u-event->slot,&other);if(error)return error;
+  if(other)other->weight=0.0f;}
+ int error=channel_apply(c,event->slot,event->kind);if(error)return error;
+ c->flags[0]=0;
+ if(type!=8&&event->parameter){
+  c->flags[0]=1;
+  if(type>0&&!c->transition)c->flags[0]=0;
+  else if(type>0)return ssx3_transition_script_event(c->transition,scope,event,time);
+ }
+ return 0;
 }
 static int composite_update(struct ssx3_native_script_handler *h,struct ssx3_native_script_scope *scope,float time,uint32_t changed,int *error)
 {
@@ -133,43 +157,86 @@ static int composite_update(struct ssx3_native_script_handler *h,struct ssx3_nat
  if(!(changed&12))return 1;
  struct ssx3_native_script_value_view v;if(!event_view(scope,&v,error))return 0;
  if((changed&4)&&v.current.count){
-  if(!v.extra.events){*error=ENODATA;return 0;}
-  const struct ssx3_native_script_event_item *event=v.extra.events;
-  if(event->slot>=2){*error=ENOTSUP;return 0;}
-  if(!event->extra||!event->extra_bytes){*error=ENODATA;return 0;}
-  const int8_t type=*(const int8_t *)event->extra;
-  /* F5480 visits the other channel first, then the selected channel. */
-  if(type>=7){*error=channel_apply(c,1u-event->slot,9);if(*error)return 0;}
-  *error=channel_apply(c,event->slot,event->kind);if(*error)return 0;
-  c->flags[0]=0;
-  if(type!=8&&event->parameter){
-   c->flags[0]=1;
-   if(type>0&&!c->transition)c->flags[0]=0;
-   else if(type>0){*error=ssx3_transition_script_event(c->transition,scope,event,time);if(*error)return 0;}
-  }
+  if(!v.extra.events||!v.extra.events->extra||!v.extra.events->extra_bytes){*error=ENODATA;return 0;}
+  int8_t type;memcpy(&type,v.extra.events->extra,1);
+  if(scope->command->encoded_metadata[0]&&v.current.count>1&&v.current.count<=INT32_MAX&&!c->flags[2]&&type==8)c->flags[1]=1;
+  else {*error=composite_event(c,scope,v.extra.events,time);if(*error)return 0;}
  }
- if((changed&8)&&!v.current.count){
-  if(c->transition){*error=ssx3_transition_script_stop(c->transition);if(*error)return 0;}
-  *error=channel_apply(c,0,9);if(*error)return 0;
-  *error=channel_apply(c,1,9);if(*error)return 0;
-  c->flags[0]=0;
+ if(changed&8){
+  if(!v.current.count){
+   if(c->transition){*error=ssx3_transition_script_stop(c->transition);if(*error)return 0;}
+   *error=channel_apply(c,0,9);if(*error)return 0;
+   *error=channel_apply(c,1,9);if(*error)return 0;
+   return 1;
+  }
+  if(c->flags[1]){*error=composite_event(c,scope,v.extra.events,time);if(*error)return 0;c->flags[1]=0;}
+  unsigned active=0;
+  for(const struct ssx3_native_script_event_item *event=v.extra.events;event;event=event->next){
+   if(event->slot>=2){*error=ENOTSUP;return 0;}active|=1u<<event->slot;
+  }
+  for(unsigned channel=0;channel<2;channel++)if(!(active&(1u<<channel))){*error=channel_apply(c,channel,9);if(*error)return 0;}
  }
  return 1;
 }
 static int composite_finish(struct ssx3_native_script_handler *h,struct ssx3_native_script_scope *scope,float time,float elapsed,uint32_t changed,int *error)
 {
- (void)time;(void)changed;struct ssx3_native_script_composite *c=primary_owner(h);*error=0;
+ (void)changed;struct ssx3_native_script_composite *c=primary_owner(h);*error=0;
  struct ssx3_native_script_value_view v;if(!event_view(scope,&v,error))return 0;
+ if(scope->command->encoded_metadata[0]){
+  c->flags[2]=0;
+  const struct ssx3_script_selection_services *services=c->runtime?c->runtime->frame_services:NULL;
+  if(!services||!services->sound){*error=ENODATA;return 0;}
+  struct ssx3_native_music_context *music=&services->sound->music;uint8_t enabled=0;float remaining;
+  *error=ssx3_native_music_context_beat_remaining(music,services->sound->inherited.clock.actor,&enabled,&remaining);if(*error)return 0;
+  if(enabled){
+   if(ssx3_native_original_compare_f32(remaining,c->limit)==SSX3_NUM_GREATER){
+    c->flags[2]=1;
+    if(c->flags[1]){*error=composite_event(c,scope,v.extra.events,time);if(*error)return 0;c->flags[1]=0;}
+   }
+   c->limit=remaining;
+  }else c->flags[2]=1;
+ }
  if(!v.current.count||!c->flags[0])return 1;
- if(!selectors_empty(c)){*error=ENOTSUP;return 0;}
- if(!v.extra.events||!v.extra.events->extra||!v.extra.events->extra_bytes){*error=ENODATA;return 0;}
- int8_t type=*(const int8_t *)v.extra.events->extra;
- if(type==0){c->flags[0]=0;return 1;} /* F5150 has no live channel target. */
+ const struct ssx3_native_script_event_item *event=v.extra.events;
+ if(!event||!event->extra||!event->extra_bytes){*error=ENODATA;return 0;}
+ int8_t type;memcpy(&type,event->extra,1);
  if(type<0||type>7)return 1;
- /* F5980 type1..6 advances F6A70 and then writes F49B0 through the
-  * selected channel. A negative selector yields a Source NULL dereference;
-  * the real active-handler route that supplies that channel is not admitted. */
- (void)elapsed;*error=ENOTSUP;return 0;
+ if(type==7){
+  if(!c->transition){*error=ENODATA;return 0;}
+  *error=ssx3_transition_script_advance(c->transition,elapsed);if(*error)return 0;
+  if((int32_t)c->transition->script.active_groups<=0)c->flags[0]=0;
+  return 1;
+ }
+ if(type==0){
+  float end=ssx3_native_original_u32_f32(event->start+event->parameter);
+  if(ssx3_native_original_compare_f32(time,end)==SSX3_NUM_GREATER)c->flags[0]=0;
+ }
+ struct ssx3_game_view_script_object *selected=NULL,*other=NULL;
+ *error=channel_target(c,event->slot,&selected);if(*error)return 0;
+ *error=channel_target(c,1u-event->slot,&other);if(*error)return 0;
+ if(type==0){
+  if(!other){c->flags[0]=0;return 1;}
+  float end=ssx3_native_original_u32_f32(event->start+event->parameter);
+  int expired=ssx3_native_original_compare_f32(time,end)==SSX3_NUM_GREATER;
+  if(expired)c->flags[0]=0;
+  if(!selected){*error=ENODATA;return 0;}
+  float weight=1.0f;
+  if(!expired){
+   int32_t start;memcpy(&start,&event->start,4);
+   double delta=ssx3_native_pc24_sub_memory_extended(ssx3_native_pc24_load_extended(time),ssx3_native_original_i32_f32(start));
+   weight=ssx3_native_pc24_store_extended(ssx3_native_pc24_divide_memory(delta,ssx3_native_original_u32_f32(event->parameter)));
+  }
+  selected->weight=weight;other->weight=ssx3_native_original_sub_f32(1.0f,weight);return 1;
+ }
+ if(!c->transition){*error=ENODATA;return 0;}
+ *error=ssx3_transition_script_advance(c->transition,elapsed);if(*error)return 0;
+ if((int32_t)c->transition->script.active_groups<=0)c->flags[0]=0;
+ if(!selected){*error=ENODATA;return 0;}
+ if(c->flags[0]&&other){
+  float end=ssx3_native_original_u32_f32(event->start+event->parameter);
+  if(ssx3_native_original_compare_f32(time,end)==SSX3_NUM_LESS){other->weight=1.0f;selected->weight=0.0f;return 1;}
+ }
+ if(other)other->weight=0.0f;selected->weight=1.0f;return 1;
 }
 #include "native_game_process_context.h"
 #include "native_gameplay_owner.h"

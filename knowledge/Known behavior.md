@@ -18,6 +18,16 @@ still requires investigation before removing its guard.
 
 ## Authorized corrections
 
+- Preserve maximum measured radio-banner width while accumulating every row's
+  height. A missed original stack adjustment made the port overwrite width with
+  artist height and omit a row from total height. Original dynamic sizing now feeds
+  the existing background strips. [HUD/frontend](HUD%20and%20frontend.md#radio-banner-sizing)
+  owns the correction and acceptance limits.
+- Restore original Script music-beat deferral, active-event channel retirement and
+  camera/transition completion. The native metadata and active-channel guards
+  rejected behavior whose Sound/camera/transition dependencies now exist. Use real
+  playback and source weights/order; retain capture-backing and absent-owner guards.
+  [Gameplay frames](Gameplay%20frames.md#script-event-coordination) owns the contract.
 - Restore particle lifetime origin and step to their original shader constants
   in both animated-point and track producers. Their misplaced fields made the
   identified Snow Jam firework's zero-step gate zero, clipping its particles.
