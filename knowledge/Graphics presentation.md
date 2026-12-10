@@ -38,6 +38,11 @@ Static review found no demonstrated presentation/resize synchronization defect
 that explains the reported square tiling. FIFO presentation and the 60 Hz frame
 clock remain active; window scaling alone has not been established as its cause.
 
+The requested widescreen and PC settings work is [planned separately](Development%20plan.md#pc-video-settings-and-widescreen).
+Current fixed targets and resize retry ownership do not implement arbitrary
+render resolutions or automatic restoration of a usable previous display mode.
+No new PC setting or graphics mode is present in the binary from that plan.
+
 ## Artifact evidence
 
 The owner locates the square pattern across the frame, especially on the red HUD

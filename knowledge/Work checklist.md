@@ -182,6 +182,24 @@ Static findings are labeled separately; neither establishes runtime restart or f
 - [ ] E7 — **Deferred:** physical-controller delivery; software-input evidence remains separately scoped.
 - [ ] E8 — **Open:** full event/results/save/load/return loop, failures, cancellation and reentry.
 
+## 4. PC video settings and widescreen
+
+Details and dependency order: [video plan](Development%20plan.md#pc-video-settings-and-widescreen).
+These are planned source responsibilities, not implemented features. Every exposed
+control must apply in the running process through actual native owners; the
+current binary remains the 2× 4:3 baseline. No new runtime execution is authorized.
+
+- [ ] PC0 — **Open, planned:** complete native PC Settings → Video entry, live settings and widescreen integration without restarting the title/event or reloading a save.
+- [ ] PC1 — **Next:** typed edited/requested/applied/confirmed configuration, actual monitor/mode/surface/device capabilities, checked budgets, defaults/migration and atomic host persistence separate from Xbox saves.
+- [ ] PC2 — **Next:** MAIN-owned window/display/refresh/present-mode transaction, real input/frame/fence retirement, previous-mode recreation on failure and host-timed Keep/Revert, including cancel/shutdown/reuse. Existing resize retries do not supply automatic rollback.
+- [ ] PC3 — **Open:** arbitrary render/drawable extents and independent render scale across targets, logical viewports, loading, uploads/readbacks, captures and retained frame versions.
+- [ ] PC4 — **Open:** actual widescreen projection/frustum/occlusion/lens behavior, per-view HUD anchors, menu/movie aspect policy and pause/Replay/capture dimensions; preserve original 4:3 behavior.
+- [ ] PC5 — **Open:** sixth main-menu row, owned native PC context/resources/locales, navigation/selectors and controller/keyboard/mouse input through the existing MAIN event owner; Apply/Back/defaults/confirmation and complete graph retirement.
+- [ ] PC6 — **Open:** live gamma, original/anisotropic texture filtering and explicit texture mip bias, with negotiated features, sampler cache keys, queued-reader retirement and supported limits.
+- [ ] PC7 — **Open:** reviewed visual LOD/fade and streaming-backed render-distance presets, preserving collision, actor activation and clocks.
+- [ ] PC8 — **Open:** complete AA backend choices: scene-before-HUD postprocess if provided, multisample color/depth/stencil/pipelines/resolves/captures and supported format/count combinations; no placeholder switches.
+- [ ] PC9 — **Open:** substantial authorized qualification after readiness: apply/revert/timeout/failure/reuse/close, modes and aspect variants, main menu/gameplay/Pause/Replay/movie/captures, memory and unchanged simulation/audio timing. No runtime acceptance is claimed by this plan.
+
 ## Foreseen work and historical mapping
 
 [Port backlog](Port%20backlog.md) tracks wider dependencies, whole-port qualification

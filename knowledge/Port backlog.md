@@ -27,6 +27,10 @@ full event loop. Follow the complete native contract when that happens.
 Concrete defects stay in the relevant system note. Keep raw source analysis,
 receipt filenames and machine paths in ignored local context.
 
+## Native PC presentation
+
+- [ ] P1 — **Open, planned:** widescreen and native PC Settings → Video, including display/resolution/refresh, live Apply/Keep/Revert, independent render scale, AA, filtering, LOD and backed render distance. [Video plan](Development%20plan.md#pc-video-settings-and-widescreen) owns the design; PC0–PC9 in the [checklist](Work%20checklist.md#4-pc-video-settings-and-widescreen) own the implementation scope. Existing fixed targets, missing display rollback, menu graph/input and backend capabilities are real dependencies. No menu or new graphics mode is implemented by the plan.
+
 ## Whole-port qualification
 
 All of these remain open. Review implementation first; verify substantial complete
@@ -47,7 +51,7 @@ actor families and one/two-player paths supported by the target game.
 - [ ] L1 — **Open:** reproducible candidate builds and local setup documentation, with original assets/dependencies supplied externally.
 - [ ] L2 — **Open:** controlled candidate install/update and save preservation after the complete title is qualified.
 - [ ] L3 — **Open:** dependency notices, supported configuration/known limitations and an accurately scoped release checkpoint.
-- [ ] L4 — **Deferred:** higher-refresh presentation and performance work after native correctness and original timing are established.
+- [ ] L4 — **Deferred:** gameplay rendering above the original frame rate after native correctness and original timing are established. Monitor refresh selection and supported presentation modes belong to P1; neither changes the simulation clock. Existing localized performance work remains T7n in the checklist.
 
 This is a maintained backlog, not a claim that all missing work is already known.
 Add discoveries here or to the active checklist, link dependencies and commit updates.

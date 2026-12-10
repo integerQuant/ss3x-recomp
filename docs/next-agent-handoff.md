@@ -3,38 +3,36 @@
 One Main owns native Replay, gameplay, software input and runtime integration.
 Apply [workflow](active-workflow.md), [checklist](../knowledge/Work%20checklist.md),
 [plan](../knowledge/Development%20plan.md) and AGENTS. Local commits only.
-Owner requests continued discovery and implementation. No game/window/native test
-execution or image inspection; Uber remains deferred.
+No game/window/native test execution or image inspection; Uber remains deferred.
 
-## Active implementation
+## Current responsibility
 
-The shared patch-producer Avalanche tint path now covers static, actor,
-crowd, sky and cloned objects. The old static-only tint lookup left other real
-model callers without required backing. Preserve original per-strip lookup timing.
+The owner requested further source discovery, otherwise planning for widescreen
+and native PC Settings → Video with all changes applied without restart.
+The [video plan](../knowledge/Development%20plan.md#pc-video-settings-and-widescreen)
+and PC0–PC9 checklist now define that proposed work. This checkpoint is planning
+only: no PC menu, widescreen mode, new setting or runtime acceptance is implemented.
 
-Each drawn clone must use its own copied/current definition index. Retain and
-validate real source ancestry across source re-registration, clone registration,
-clone-of-clone, cached storage, failure and retirement; never substitute color.
-Main/independent shared-interface and command-copy/lifetime reviews passed.
-
-The stream-volume producer and message-center zero-request producer are already
-connected. Static audits found stale comments/unknown-input guards rather than
-new missing behavior. WScript native 82 is an original no-op in every initialized
-mode handler; no replacement operation was added. Autoload now delegates its
-original inherited draw to the existing owned save-context callback.
-
-Frozen optimized Debug production-title compilation passed without warnings.
-No runtime acceptance is claimed. Next audit real remaining actor/Scene/UI
-consumers against their original callers, preserving the no-run boundary.
+A real foundation gap is automatic last-working-mode restoration: existing
+same-window resizing retains retries after presenter replacement fails, but does
+not restore a usable old mode. Next implementation checkpoint is capability/
+configuration ownership plus a MAIN-owned live display transaction with actual
+retirement, rollback and host-timed Keep/Revert. Then arbitrary render targets,
+widescreen layout and native menu/input, followed by complete quality backends.
+Preserve original game clocks and Xbox saves. No new launch is authorized.
 
 ## Preserve
 
-Script music-beat deferral, channel weights/transition completion and radio banner
-sizing are implemented and production-title compiled. HUD text-event senders and
-nonzero secondary-curve backing remain unidentified; retain their boundaries.
-Earlier particle constants, safe track rejection, profiling, 2× 4:3, same-window
-resizing and numeric/query/mesh changes remain integrated.
-Whole-screen tiling, residual seams/ramp joins, saved physics child and full
-finish/Replay/return/Career/audio acceptance remain open.
-Keep raw evidence in ignored context; update the checklist and system notes and
-commit coherent source locally. No upstream publishing.
+The last code checkpoint completes common per-strip Avalanche tint and clone
+index/source ancestry, plus inherited Autoload save-context draw. Source and
+independent review and optimized Debug production-title compilation passed;
+runtime variants remain open. Stream-volume/message producers, WScript 82 and
+enabled menu particle-action updates already exist; do not invent replacements.
+
+Script beat deferral, camera weights/transition completion, radio banner sizing,
+particle constants, safe track rejection, profiling, 2× 4:3, same-window resize
+and numeric/query/mesh changes remain integrated. No new build for this plan.
+Whole-screen tiling, residual seams/ramp joins, saved physics child, unidentified
+HUD text senders, secondary curve backing and full finish/Replay/return/Career/
+audio acceptance remain open. Use saved evidence and preserve their guards.
+Keep raw evidence in ignored context; commit coherent work locally. No pushes.
