@@ -1,6 +1,7 @@
 #ifndef SSX3_GPU_VULKAN_PRESENT_H
 #define SSX3_GPU_VULKAN_PRESENT_H
 #include "gpu_vulkan_core.h"
+#include "host_video_presentation.h"
 struct SDL_Window;
 struct ssx3_vk_image;
 #ifdef __cplusplus
@@ -28,12 +29,14 @@ struct ssx3_vk_present_effect {
 /* Main contract7be2770e. Original stable owner**, creator MAIN thread only.
  * Caller owns the SDL_WINDOW_VULKAN window/VIDEO ref until successful close.
  * The shared core outlives each surface/swapchain and every presenter command; exact real x11 or
- * wayland, RGBA/BGRA UNORM, identity transform, opaque composite, FIFO,
- * TRANSFER_DST and blit destination, exact drawable extent1..2048. CPU transport
+ * wayland, RGBA/BGRA UNORM, identity transform, opaque composite,
+ * TRANSFER_DST and blit destination, exact drawable extent. CPU transport
  * additionally requires TRANSFER_SRC. No alternate backend.
  * Partial create owner remains reachable and must be closed. */
 enum ssx3_vk_status ssx3_vk_present_open(ssx3_vk_present **,struct ssx3_vk_context *,struct SDL_Window *,uint32_t,uint32_t);
-/* Packed native RGBA, <=16MiB. Private upload/readback buffers; never retain
+enum ssx3_vk_status ssx3_vk_present_open_mode(ssx3_vk_present **,struct ssx3_vk_context *,struct SDL_Window *,uint32_t,uint32_t,enum ssx3_host_video_presentation);
+enum ssx3_vk_status ssx3_vk_present_modes(ssx3_vk_present *,uint32_t *);
+/* Packed native RGBA. Private upload/readback buffers; never retain
  * caller output pointer. Retrying a pending operation requires identical input
  * bytes. Actual buffer_read(ctx.wsi==1) is post-transfer/pre-present. All
  * offscreen source contexts have wsi0. Compare real readback BEFORE present.

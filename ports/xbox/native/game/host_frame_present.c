@@ -41,6 +41,7 @@ struct ssx3_host_frame_present {
     struct video_snapshot video_committed,video_before;
     struct ssx3_host_video_preferences video_request,video_target,windowed;
     unsigned video_valid,video_fallback,video_mode_issued,video_force_fallback;
+    enum ssx3_host_video_presentation presentation;
     uint32_t resize_width,resize_height;
     uint64_t resize_started;
     unsigned resize_reverting,resize_reverted,resize_observed,initial_recovered;
@@ -195,6 +196,7 @@ static int video_capture(ssx3_host_frame_present *p,struct video_snapshot *out)
  int w=0,h=0,x=0,y=0,dw=0,dh=0;SDL_GetWindowSize(window,&w,&h);SDL_GetWindowPosition(window,&x,&y);
  SDL_Vulkan_GetDrawableSize(window,&dw,&dh);if(w<=0||h<=0)return EAGAIN;
  next.flags=SDL_GetWindowFlags(window);ssx3_host_video_preferences_defaults_geometry(&next.value,(uint32_t)w,(uint32_t)h);
+ next.value.presentation=p->presentation;
  if((next.flags&SDL_WINDOW_FULLSCREEN_DESKTOP)==SDL_WINDOW_FULLSCREEN_DESKTOP){
   if(desktop.w<=0||desktop.h<=0)return EIO;
   next.value.mode=SSX3_HOST_VIDEO_BORDERLESS;next.value.width=(uint32_t)desktop.w;next.value.height=(uint32_t)desktop.h;
@@ -221,7 +223,7 @@ static int video_capture(ssx3_host_frame_present *p,struct video_snapshot *out)
 }
 static int video_controls_equal(const struct ssx3_host_video_preferences *a,const struct ssx3_host_video_preferences *b)
 {
- return a->mode==b->mode&&a->width==b->width&&a->height==b->height&&a->refresh==b->refresh&&a->format==b->format&&
+ return a->mode==b->mode&&a->presentation==b->presentation&&a->width==b->width&&a->height==b->height&&a->refresh==b->refresh&&a->format==b->format&&
   a->display.name_hash==b->display.name_hash&&!strncmp(a->display.name,b->display.name,sizeof a->display.name)&&a->display.ordinal==b->display.ordinal;
 }
 static int video_request_equal(const struct ssx3_host_video_preferences *a,const struct ssx3_host_video_preferences *b)
@@ -854,7 +856,8 @@ static enum ssx3_frame_present_code video_apply_request(ssx3_host_frame_present 
    if(!(p->video_before.flags&SDL_WINDOW_MAXIMIZED)&&p->video_before.value.window_positioned)
     geometry=geometry&&actual.value.window_x==p->video_before.value.window_x&&actual.value.window_y==p->video_before.value.window_y;
   }
-  if(e||!geometry||!video_controls_equal(&actual.value,&p->video_target)||!actual.drawable_width||!actual.drawable_height){
+  struct ssx3_host_video_preferences geometry_target=p->video_target;geometry_target.presentation=p->presentation;
+  if(e||!geometry||!video_controls_equal(&actual.value,&geometry_target)||!actual.drawable_width||!actual.drawable_height){
    if(SDL_GetTicks64()-p->resize_started<2000u)return resize_leave(p,SSX3_FRAME_PRESENT_BUSY);
    c=video_error(p,e?e:ENOTSUP);
    if(p->resize_reverting){
@@ -869,11 +872,12 @@ static enum ssx3_frame_present_code video_apply_request(ssx3_host_frame_present 
    c=video_error(p,ERANGE);return resize_leave(p,resize_begin_revert(p,c));
   }
   p->resize_stage=5;
-  enum ssx3_vk_status v=ssx3_vk_present_open(&p->device->vulkan,&p->shared,p->device->window,actual.drawable_width,actual.drawable_height);
+  enum ssx3_vk_status v=ssx3_vk_present_open_mode(&p->device->vulkan,&p->shared,p->device->window,actual.drawable_width,actual.drawable_height,p->video_target.presentation);
   sync_terminal(p,p->device);
   if(v){if(p->device->vulkan)p->resize_stage=6;
    if(v==SSX3_VK_BUSY||v==SSX3_VK_TIMEOUT||v==SSX3_VK_NOT_READY)return resize_leave(p,SSX3_FRAME_PRESENT_BUSY);
    c=vk_error(p,p->device,v,SSX3_FRAME_PRESENT_CREATE);return resize_leave(p,resize_begin_revert(p,c));}
+  p->presentation=actual.value.presentation=p->video_target.presentation;
   unsigned reverted=p->resize_reverting;resize_publish(p,&actual);p->resize_reverting=0;p->resize_reverted=reverted;
   if(reverted){p->error=p->resize_error;return resize_leave(p,SSX3_FRAME_PRESENT_RESTORED);}
  }
@@ -921,8 +925,14 @@ int ssx3_host_frame_present_video_capabilities(ssx3_host_frame_present *p,struct
  if(c)return c==SSX3_FRAME_PRESENT_THREAD?EPERM:c==SSX3_FRAME_PRESENT_BUSY?EBUSY:EINVAL;
  int e=0;
  if(!destination(p,out,sizeof *out))e=EINVAL;
- else if(p->closing||!p->video)e=EBUSY;
- else e=ssx3_host_video_capabilities_query(out);
+ else if(out->displays||out->display_count||out->presentation_mask)e=EBUSY;
+ else if(p->closing||!p->video||p->resize_stage||!live(p->device))e=EBUSY;
+ else {
+  uint32_t mask=0;enum ssx3_vk_status v=ssx3_vk_present_modes(p->device->vulkan,&mask);
+  if(v){if(v==SSX3_VK_BUSY||v==SSX3_VK_NOT_READY||v==SSX3_VK_TIMEOUT)e=EAGAIN;
+   else{vk_error(p,p->device,v,SSX3_FRAME_PRESENT_CREATE);e=EIO;}}
+  else{e=ssx3_host_video_capabilities_query(out);if(!e)out->presentation_mask=mask;}
+ }
  pthread_mutex_unlock(&p->lock);return e;
 }
 enum ssx3_frame_present_code ssx3_host_frame_present_reset_clock(ssx3_host_frame_present *p,const ssx3_frame_clock_prepared *prepared){

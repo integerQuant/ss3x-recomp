@@ -50,7 +50,8 @@ legacy/media clocks and Replay implications. The menu label is **Settings**.
   and on-demand display enumeration are now integrated in the host foundation.
   The Settings model now includes monitor/window-mode/fullscreen/refresh changes,
   actual drawable observation and supported fallback. This extension is independently reviewed and production-title compiled;
-  runtime qualification remains open. Present choices remain open.
+  runtime qualification remains open. Live FIFO/immediate/mailbox/relaxed choices are now source-integrated and independently
+  reviewed and production-title compiled; runtime qualification remains open.
 - Vulkan attachments, render passes and pipelines use one sample. Anisotropy is
   fixed to one and its device feature is not enabled. These are complete backend
   dependencies, rather than existing settings switches.

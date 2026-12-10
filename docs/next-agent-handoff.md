@@ -8,24 +8,25 @@ No game/window/native test execution or image inspection; Uber remains deferred.
 
 ## Active implementation
 
-[Settings display modes](../knowledge/Graphics%20presentation.md#settings-foundation)
-now connect Display/Window mode/Resolution/Refresh native controller selectors to
-MAIN-owned same-window monitor/windowed/borderless/exclusive fullscreen changes.
-Owned capability generations and exact tuple validation back v2 preferences with
-in-memory v1 migration. Physical drawable sizing and checked 64 MiB output budgets
-admit 4K output while internal rendering remains 1280×960 at 4:3.
-Keep requires a new defined accepted presentation, then 15 host-monotonic seconds;
-Back/timeout reverts, failed activation recreates the prior mode, and unavailable
-monitors recover to a supported visible window. Lower owners retain real disposal,
-Source/input/frame ownership and close/cancel through partial failures. Saved
-fullscreen applies through the same startup transaction; only Keep writes.
+[Live VSync](../knowledge/Graphics%20presentation.md#live-vsync-selection) joins
+actual Vulkan surface capabilities, FIFO/immediate/mailbox/relaxed swapchain modes,
+the native controller VSync selector and version-3 host preferences. Exact v1/v2
+layouts migrate in memory with FIFO; only Keep writes. Pending request identity,
+actual applied mode, rollback and 15-second defined-present confirmation include
+presentation mode. Partial creation, real GPU/frame/input owners, fallback, cancel
+and close remain connected; incomplete capability queries retry without publication.
+First-start output-limit checks now follow actual physical-device initialization.
 Main and independent connected source reviews and production-title compilation
-passed. No runtime, visual, controller, fullscreen or hotplug acceptance is claimed.
+passed. No runtime/visual/controller/driver qualification is claimed.
 
-Next production checkpoint: present-mode capabilities/choices and arbitrary
-internal targets before widescreen and quality controls. Keyboard/mouse and translations remain open. PC0–PC14 retain
-full scope. [Timing research](../knowledge/Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics)
-defines future fixed 90 Hz physics; simulation is still 60 Hz.
+The prior monitor/windowed/borderless/fullscreen/refresh implementation is compiled;
+checked output budgets admit 4K while internal rendering stays 1280×960 at 4:3.
+Next checkpoint is independent internal render targets: coordinate Source default
+color/depth/front adoption, logical viewport/scissor/loading, captures and retained
+frame versions through real reset/retirement before exposing render scale.
+Then widescreen and quality controls. Keyboard/mouse and translations remain open.
+PC0–PC14 retain full scope. [Timing research](../knowledge/Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics)
+defines future fixed 90 Hz physics; source frame pacing/simulation remain 60 Hz.
 
 ## Preserve
 

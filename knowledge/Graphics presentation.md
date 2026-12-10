@@ -35,19 +35,20 @@ build and the owner confirms playable 2× Snow Jam and Metro City. Broader captu
 lifecycle and resolution variants remain unqualified.
 
 Static review found no demonstrated presentation/resize synchronization defect
-that explains the reported square tiling. FIFO presentation and the 60 Hz frame
-clock remain active; window scaling alone has not been established as its cause.
+that explains the reported square tiling. FIFO remains the default and the 60 Hz frame clock remains active; changing
+presentation mode does not establish the tiling cause or remove the frame cap.
 
 The [Settings and widescreen plan](Development%20plan.md#pc-video-settings-and-widescreen)
 now has an integrated host foundation below. Arbitrary render targets, widescreen
-and selectable video controls remain unfinished.
+and broader quality controls remain unfinished.
 
 ## Settings foundation
 
 [Host preferences](../ports/xbox/native/game/host_video_preferences.c) keep video
-configuration separate from Xbox saves. Version 2 stores the monitor hint, window
-mode, output extent, fullscreen refresh/format and saved normal window geometry.
-Version 1 window sizes migrate in memory and bind to the actual startup display;
+configuration separate from Xbox saves. Version 3 stores the monitor hint, window
+mode, output extent, fullscreen refresh/format, presentation mode and saved normal
+window geometry. Versions 1 and 2 migrate in memory with FIFO presentation;
+version 1 window sizes bind to the actual startup display;
 only Keep writes the new format. Absent, invalid or unsupported files remain
 untouched. The private temporary writer atomically renames a validated file and
 reports commitment separately from later durability failure. External writers are
@@ -75,24 +76,51 @@ GPU/frame/gamma/reader retirement retain pending work. A two-second activation
 check starts after issuing the SDL change and never pretends disposal completed.
 
 Output now has checked limits of 8192 per axis and 64 MiB per packed output image,
-plus actual Vulkan image/framebuffer/viewport limits and surface checks. This admits
+plus actual Vulkan image/framebuffer/viewport limits and surface checks. Device
+limits are checked after physical-device initialization, including first startup. This admits
 4K output, not arbitrary internal render targets. Source rendering remains
 1280×960 with a 640×480 logical view and aspect-preserving fit. Source image limits,
-FIFO pacing, widescreen projection and physics rate are unchanged.
+The default is FIFO; source frame pacing, widescreen projection and physics rate
+are unchanged.
 
 The connected source passed Main and independent reviews and optimized Debug
 production-title compilation. No game/window/native test execution or
 image inspection was performed; runtime mode, hotplug and recovery acceptance remain open.
 
+## Live VSync selection
+
+The native VSync row cycles only complete, current-surface Vulkan capabilities:
+On uses FIFO, Off uses immediate presentation, On (latest frame) uses mailbox and
+Adaptive uses relaxed FIFO. These correspond to the actual
+[Vulkan presentation modes](https://docs.vulkan.org/refpages/latest/refpages/source/VkPresentModeKHR.html).
+Availability is queried on MAIN from the real surface and copied to Source with
+the same owned capability generation. Incomplete queries retain the old snapshot
+and retry; metadata queries do not drain or discard an active frame.
+
+Presentation mode is part of the immutable pending request, actual applied state,
+confirmation matching and saved configuration. Apply recreates the swapchain through
+real disposal, rechecks support on the replacement surface and selects exactly the
+requested mode. A rejected mode restores the previous configuration; unavailable
+recovery can choose a supported window with FIFO. No optional mode is silently
+substituted during a successful Apply. Source/frame/media clocks stay unchanged.
+The existing FIFO API remains for other callers. Acquire, semaphores, command and
+maintenance retirement fences, image capture, repaint, cancel and close retain
+their existing real ownership in every mode. This does not claim scanout completion,
+a performance improvement, unlimited rendering or 90 Hz simulation.
+
+The connected VSync source passed Main and independent review and optimized Debug
+production-title compilation. No game/window/test execution or image inspection; native
+mode, timeout, failure, reuse and driver behavior remain unqualified.
+
 ## Settings confirmation and UI
 
 The owned sixth **Settings** main-menu row opens a native modal Video screen using
 existing panel/font/sound resources. Controller rows select **Display**, **Window
-mode**, **Resolution**, **Refresh**, **Apply** and **Back**. Windowed sizes include
+mode**, **Resolution**, **Refresh**, **VSync**, **Apply** and **Back**. Windowed sizes include
 1080p/1440p/4K when admitted; fullscreen choices come from actual mode tuples.
 Borderless resolution and windowed/borderless refresh describe the desktop.
 English fallback strings and sanitized display labels are integrated. Keyboard/mouse,
-translations, present-mode selection, widescreen and quality controls remain open.
+translations, widescreen and quality controls remain open.
 New nodes, cached text, capability clones, activation failure and normal/forced
 frontend retirement retain their actual owners. Appearance/input is unqualified.
 

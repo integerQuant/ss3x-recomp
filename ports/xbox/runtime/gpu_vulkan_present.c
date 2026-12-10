@@ -16,6 +16,7 @@ struct ssx3_vk_present {
  uint32_t image_viewport[4];unsigned image_opaque,image_gamma;unsigned char image_gamma_bytes[768];
  enum ssx3_vk_command_state command_state;unsigned command_in_use;
  uint64_t command_submitted;
+ enum ssx3_host_video_presentation mode;
  VkFormat format;VkImage images[IMAGE_LIMIT];VkSemaphore ready[IMAGE_LIMIT];
  VkFence retired[IMAGE_LIMIT],acquire;unsigned image_count,index;
  unsigned registered,acquiring,acquired,submitted,read,queued,finished,closing,quarantined,supports_readback;
@@ -208,6 +209,32 @@ static enum ssx3_vk_status fence_open(ssx3_vk_present *p,VkFence *slot,const cha
  if(r==VK_SUCCESS)*slot=handle;
  return s;
 }
+static VkPresentModeKHR presentation_mode(enum ssx3_host_video_presentation mode)
+{
+ static const VkPresentModeKHR modes[]={VK_PRESENT_MODE_FIFO_KHR,VK_PRESENT_MODE_IMMEDIATE_KHR,VK_PRESENT_MODE_MAILBOX_KHR,VK_PRESENT_MODE_FIFO_RELAXED_KHR};
+ return modes[(unsigned)mode];
+}
+static enum ssx3_vk_status query_modes(ssx3_vk_present *p,uint32_t *mask)
+{
+ VkPresentModeKHR modes[256];uint32_t count=256;
+ VkResult r=vkGetPhysicalDeviceSurfacePresentModesKHR(p->core->physical,p->surface,&count,modes);
+ if(r==VK_INCOMPLETE)return SSX3_VK_BUSY;
+ if(r!=VK_SUCCESS)return native(p,r,SSX3_VK_PRESENT_OPEN,"vkGetPhysicalDeviceSurfacePresentModesKHR");
+ if(!count||count>256)return policy(p,SSX3_VK_LIMIT,SSX3_VK_PRESENT_OPEN,"surface present modes","required complete 1..256 modes");
+ uint32_t found=0;
+ for(uint32_t i=0;i<count;i++)for(unsigned j=0;j<SSX3_HOST_VIDEO_PRESENT_COUNT;j++)
+  if(modes[i]==presentation_mode((enum ssx3_host_video_presentation)j))found|=1u<<j;
+ if(!(found&(1u<<SSX3_HOST_VIDEO_PRESENT_FIFO)))return policy(p,SSX3_VK_PROFILE,SSX3_VK_PRESENT_OPEN,"surface present modes","required FIFO baseline");
+ *mask=found;return SSX3_VK_OK;
+}
+enum ssx3_vk_status ssx3_vk_present_modes(ssx3_vk_present *p,uint32_t *mask)
+{
+ enum ssx3_vk_status s=check(p);if(s)return s;if(!mask)return SSX3_VK_ARGUMENT;
+ if(p->terminal.kind!=SSX3_VK_PRESENT_TERMINAL_NONE)return terminal_refusal(p);
+ if(p->core->device_lost)return SSX3_VK_DEVICE_LOST;
+ if(p->closing||p->quarantined||!p->surface||!p->swapchain||!p->core->physical||!live(p))return SSX3_VK_BUSY;
+ return query_modes(p,mask);
+}
 static enum ssx3_vk_status make_swapchain(ssx3_vk_present *p){
  VkSurfaceCapabilitiesKHR c;VkResult r=vkGetPhysicalDeviceSurfaceCapabilitiesKHR(p->core->physical,p->surface,&c);
  enum ssx3_vk_status s=native(p,r,SSX3_VK_PRESENT_OPEN,"vkGetPhysicalDeviceSurfaceCapabilitiesKHR");if(s)return s;
@@ -232,16 +259,14 @@ static enum ssx3_vk_status make_swapchain(ssx3_vk_present *p){
  if((fp.optimalTilingFeatures&(VK_FORMAT_FEATURE_TRANSFER_DST_BIT|VK_FORMAT_FEATURE_BLIT_DST_BIT))!=(VK_FORMAT_FEATURE_TRANSFER_DST_BIT|VK_FORMAT_FEATURE_BLIT_DST_BIT))
   return policy(p,SSX3_VK_PROFILE,SSX3_VK_PRESENT_OPEN,"surface format features","required optimal transferDST and blitDST");
  p->supports_readback=(c.supportedUsageFlags&VK_IMAGE_USAGE_TRANSFER_SRC_BIT)&&(fp.optimalTilingFeatures&VK_FORMAT_FEATURE_TRANSFER_SRC_BIT);
- VkPresentModeKHR modes[256];count=256;r=vkGetPhysicalDeviceSurfacePresentModesKHR(p->core->physical,p->surface,&count,modes);
- s=native(p,r,SSX3_VK_PRESENT_OPEN,"vkGetPhysicalDeviceSurfacePresentModesKHR");if(s)return s;
- unsigned fifo=0;for(uint32_t i=0;i<count&&i<256;i++)fifo|=modes[i]==VK_PRESENT_MODE_FIFO_KHR;
- if(!fifo||count>256)return policy(p,SSX3_VK_PROFILE,SSX3_VK_PRESENT_OPEN,"surface present mode","required complete modes and FIFO");
+ uint32_t supported=0;s=query_modes(p,&supported);if(s)return s;
+ if(!(supported&(1u<<(unsigned)p->mode)))return policy(p,SSX3_VK_PROFILE,SSX3_VK_PRESENT_OPEN,"surface present mode","requested mode unsupported");
  uint32_t n=c.minImageCount;if(n<IMAGE_LIMIT)n++;if(c.maxImageCount&&n>c.maxImageCount)n=c.maxImageCount;
  if(!n||n>IMAGE_LIMIT)return policy(p,SSX3_VK_LIMIT,SSX3_VK_PRESENT_OPEN,"surface image count","required1..16 images");
  VkSwapchainCreateInfoKHR info={.sType=VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR,.surface=p->surface,.minImageCount=n,
  .imageFormat=p->format,.imageColorSpace=VK_COLOR_SPACE_SRGB_NONLINEAR_KHR,.imageExtent={p->width,p->height},.imageArrayLayers=1,
  .imageUsage=usage|(p->supports_readback?VK_IMAGE_USAGE_TRANSFER_SRC_BIT:0),.imageSharingMode=VK_SHARING_MODE_EXCLUSIVE,.preTransform=VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR,
- .compositeAlpha=VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR,.presentMode=VK_PRESENT_MODE_FIFO_KHR,.clipped=VK_FALSE,.oldSwapchain=VK_NULL_HANDLE};
+ .compositeAlpha=VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR,.presentMode=presentation_mode(p->mode),.clipped=VK_FALSE,.oldSwapchain=VK_NULL_HANDLE};
  VkSwapchainKHR handle=VK_NULL_HANDLE;r=vkCreateSwapchainKHR(p->core->device,&info,NULL,&handle);
  s=native(p,r,SSX3_VK_PRESENT_OPEN,"vkCreateSwapchainKHR");if(s)return s;p->swapchain=handle;
  VkImage images[IMAGE_LIMIT];count=IMAGE_LIMIT;r=vkGetSwapchainImagesKHR(p->core->device,p->swapchain,&count,images);
@@ -253,15 +278,10 @@ static enum ssx3_vk_status make_swapchain(ssx3_vk_present *p){
   s=fence_open(p,&p->retired[i],"vkCreateFence present");if(s)return s;}
  return fence_open(p,&p->acquire,"vkCreateFence acquire");
 }
-enum ssx3_vk_status ssx3_vk_present_open(ssx3_vk_present **out,struct ssx3_vk_context *shared,SDL_Window *window,uint32_t w,uint32_t h){
- if(!out||*out||!shared||!window||!w||!h||w>SSX3_HOST_VIDEO_OUTPUT_MAX_AXIS||h>SSX3_HOST_VIDEO_OUTPUT_MAX_AXIS||(uint64_t)w*h*4>SIZE_MAX||(uint64_t)w*h*4>SSX3_HOST_VIDEO_OUTPUT_MAX_BYTES||
-    w>shared->properties.limits.maxImageDimension2D||h>shared->properties.limits.maxImageDimension2D||
-    w>shared->properties.limits.maxFramebufferWidth||h>shared->properties.limits.maxFramebufferHeight||
-    w>shared->properties.limits.maxViewportDimensions[0]||h>shared->properties.limits.maxViewportDimensions[1]||
-    shared->properties.limits.viewportBoundsRange[0]>0.0f||
-    (float)w>shared->properties.limits.viewportBoundsRange[1]||(float)h>shared->properties.limits.viewportBoundsRange[1])return SSX3_VK_ARGUMENT;
+enum ssx3_vk_status ssx3_vk_present_open_mode(ssx3_vk_present **out,struct ssx3_vk_context *shared,SDL_Window *window,uint32_t w,uint32_t h,enum ssx3_host_video_presentation mode){
+ if(!out||*out||!shared||!window||(unsigned)mode>=SSX3_HOST_VIDEO_PRESENT_COUNT||!w||!h||w>SSX3_HOST_VIDEO_OUTPUT_MAX_AXIS||h>SSX3_HOST_VIDEO_OUTPUT_MAX_AXIS||(uint64_t)w*h*4>SIZE_MAX||(uint64_t)w*h*4>SSX3_HOST_VIDEO_OUTPUT_MAX_BYTES)return SSX3_VK_ARGUMENT;
  ssx3_vk_present *p=calloc(1,sizeof *p);if(!p)return SSX3_VK_NOMEM;
- p->owner=out;p->core=shared;p->thread=pthread_self();p->window=window;p->window_id=SDL_GetWindowID(window);p->width=w;p->height=h;p->bytes=(size_t)w*h*4;*out=p;
+ p->owner=out;p->core=shared;p->thread=pthread_self();p->mode=mode;p->window=window;p->window_id=SDL_GetWindowID(window);p->width=w;p->height=h;p->bytes=(size_t)w*h*4;*out=p;
  const char *driver=SDL_GetCurrentVideoDriver();
  if(!driver||(strcmp(driver,"x11")&&strcmp(driver,"wayland"))||!(SDL_GetWindowFlags(window)&SDL_WINDOW_VULKAN))
   return policy(p,SSX3_VK_PROFILE,SSX3_VK_PRESENT_OPEN,"SDL Vulkan driver","required actual x11/wayland SDL_WINDOW_VULKAN");
@@ -292,6 +312,11 @@ enum ssx3_vk_status ssx3_vk_present_open(ssx3_vk_present **out,struct ssx3_vk_co
  if(s&&fresh_device_error&&p->core->error.has_result&&p->core->error.result==VK_ERROR_SURFACE_LOST_KHR)
   terminal_record(p,SSX3_VK_PRESENT_TERMINAL_SURFACE_LOST,p->core->error.result,p->core->error.operation);
  if(s)return s;
+ const VkPhysicalDeviceLimits *limits=&p->core->properties.limits;
+ if(w>limits->maxImageDimension2D||h>limits->maxImageDimension2D||w>limits->maxFramebufferWidth||h>limits->maxFramebufferHeight||
+    w>limits->maxViewportDimensions[0]||h>limits->maxViewportDimensions[1]||limits->viewportBoundsRange[0]>0.0f||
+    (float)w>limits->viewportBoundsRange[1]||(float)h>limits->viewportBoundsRange[1])
+  return policy(p,SSX3_VK_LIMIT,SSX3_VK_PRESENT_OPEN,"output limits","drawable exceeds actual image, framebuffer or viewport limits");
  s=lower(p,ssx3_vk_child_open(p->core),SSX3_VK_PRESENT_OPEN,"ssx3_vk_child_open");if(s)return s;p->registered=1;
  p->release_images=(PFN_vkReleaseSwapchainImagesEXT)vkGetDeviceProcAddr(p->core->device,"vkReleaseSwapchainImagesEXT");
  if(!p->release_images)return policy(p,SSX3_VK_EXTENSION,SSX3_VK_PRESENT_OPEN,"vkReleaseSwapchainImagesEXT","required enabled EXT maintenance1 function");
@@ -299,6 +324,8 @@ enum ssx3_vk_status ssx3_vk_present_open(ssx3_vk_present **out,struct ssx3_vk_co
  s=make_swapchain(p);if(s)return s;
  p->effect.stage=SSX3_VK_PRESENT_NONE;return SSX3_VK_OK;
 }
+enum ssx3_vk_status ssx3_vk_present_open(ssx3_vk_present **out,struct ssx3_vk_context *shared,SDL_Window *window,uint32_t w,uint32_t h)
+{return ssx3_vk_present_open_mode(out,shared,window,w,h,SSX3_HOST_VIDEO_PRESENT_FIFO);}
 static enum ssx3_vk_status cpu_transport_open(ssx3_vk_present *p){
  if(p->cpu_ready)return SSX3_VK_OK;if(p->cpu_error)return p->cpu_error;
  if(!p->supports_readback)return policy(p,SSX3_VK_PROFILE,SSX3_VK_PRESENT_OPEN,"present readback","surface lacks transfer source support");

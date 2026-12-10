@@ -347,6 +347,17 @@ old component-closure exception as permission to omit a production dependency.
   Connected source-reviewed and production-title compiled; runtime qualification
   remains open. See [Settings foundation](Graphics%20presentation.md#settings-foundation).
 
+- Host presentation was fixed to FIFO. The requested VSync extension now uses
+  actual surface capabilities and exact presentation modes through the existing
+  confirmed transaction, including rollback and version-3 host preferences.
+  Versions 1 and 2 migrate in memory with FIFO; only Keep persists changes.
+  Output device-limit validation previously ran before device initialization and
+  could reject first startup using zero limits. It now follows actual physical-
+  device initialization and retains partial creation for cleanup on refusal.
+  These host changes are source-reviewed and production-title compiled; runtime
+  acceptance remains pending. Original simulation/media clocks stay unchanged. See
+  [live VSync](Graphics%20presentation.md#live-vsync-selection).
+
 ## Native cancellation and shutdown
 
 Interrupted native operations now retain their real children until retirement
