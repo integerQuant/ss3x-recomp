@@ -31,6 +31,12 @@ receipt filenames and machine paths in ignored local context.
 
 - [ ] P1 — **Partial:** native Settings → Video now includes controller navigation, display/window/fullscreen/refresh and VSync choices, independent render resolution, explicit 4:3/16:10/16:9 projection, adaptive HUD/menu groups and original-aspect movie bars. The live 15-second Apply/Keep/Revert transaction and v5 preferences/v1–v4 migration are integrated, independently reviewed and production-title compiled. Saved-1080p startup/movie/close and finite controller paths have scoped evidence. The rebuilt Options-backed Settings page, shared gradient/frame corrections and finite render-change/timeout/Keep path have scoped 1080p evidence. Keyboard/mouse, translations, Auto/ultrawide, GPU quality controls, LOD/distance/AA, timing adaptation and broader runtime qualification remain open. [Video plan](Development%20plan.md#pc-video-settings-and-widescreen) defines the design; PC0–PC14 in the [checklist](Work%20checklist.md#4-pc-video-settings-and-widescreen) track scope and [presentation](Graphics%20presentation.md) owns implementation details.
 
+- [ ] P2 — **Open:** optional original-preserving UI texture overrides for edited
+  assets. Reference PNG atlas/sprite exports exist outside Git; no replacement
+  loader exists. Define stable source identity, alpha/UV/dimension rules, actual
+  native texture upload/cache ownership, fallback, errors and GPU-reader retirement
+  before admitting edited textures. See [UI assets](HUD%20and%20frontend.md#original-ui-texture-exports).
+
 ## Whole-port qualification
 
 All of these remain open. Review implementation first; verify substantial complete

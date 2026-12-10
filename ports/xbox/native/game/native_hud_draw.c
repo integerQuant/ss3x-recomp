@@ -99,6 +99,7 @@ int ssx3_hud_notice_draw_prefix(struct ssx3_hud_notice *h,struct ssx3_renderer *
     if(value<INT16_MIN)value=INT16_MIN;if(value>INT16_MAX)value=INT16_MAX;
     adapted[i].position[0]=(int16_t)value;}
   }
+  if(active_views==1){adapted[52].position[1]=210;adapted[52].size[1]=220;}
   authored=adapted;
  }
  const struct ssx3_hud_draw_scope scope={authored,active_views};

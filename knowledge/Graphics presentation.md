@@ -166,7 +166,8 @@ scale even after camera scopes change. Already culled command banks cannot recov
 objects until the next authentic scene rebuild; no extra frame or event is generated.
 
 [HUD layouts](../ports/xbox/native/game/native_hud_draw.c) use temporary edge/center
-anchors, including the existing two-view mirroring. Authored menus keep one centered
+anchors, including the existing two-view mirroring. The [course indicator](HUD%20and%20frontend.md#widescreen-course-indicator)
+now consumes the same adapted scope instead of retaining its original viewport. Authored menus keep one centered
 composition: independently moving roots separated labels from their artwork. Full-canvas
 backgrounds cover the actual camera bounds while text and icons retain their proportions.
 Video rows share one owned native group through activation, partial allocation and

@@ -387,6 +387,13 @@ old component-closure exception as permission to omit a production dependency.
   open. Original simulation/media clocks are unchanged. See
   [widescreen layout](Graphics%20presentation.md#widescreen-layout).
 
+- The course-position indicator retained its original viewport while rank and speed
+  moved to widescreen anchors. It now consumes the adapted draw scope and updates
+  its complete shared geometry; wide single-player spacing is compacted. Existing
+  disabled/reset behavior, font ownership and course-state history remain intact.
+  Source review, production-title compilation and finite 1080p alignment/ordinary
+  close passed. Broader variants remain open in [HUD layout](HUD%20and%20frontend.md#widescreen-course-indicator).
+
 ## Native cancellation and shutdown
 
 Interrupted native operations now retain their real children until retirement

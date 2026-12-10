@@ -33,6 +33,37 @@ the frame flag and two arguments; the active Mission HUD consumes them, selects
 timer mode 2 and sets its hundredths-format flag. This is existing implementation,
 with authored activation still unqualified.
 
+## Widescreen course indicator
+
+The course-position indicator previously retained its activation-time viewport while
+rank and speed used the adapted widescreen draw scope. This left the indicator
+floating inward. [The course join](../ports/xbox/native/game/native_hud_course_join.c)
+now derives its viewport from that same scope and refreshes the real course layout
+when its bounds change. The bar, rider arrows, checkpoints, offscreen indicators
+and percentage share the resulting geometry. Widescreen single-player placement
+uses a shorter viewport with tighter vertical spacing beneath rank; original arrow
+textures, fonts, course-distance logic, smoothing and previous-player history remain
+owned by their existing services.
+
+The original single/split bounds are preserved in source, including second-view
+mirroring. Disabled/reset course state still declines normally; an active layout
+uses its real initialized shared font. Aspect changes can restore original bounds
+without reopening assets. Main and independent source review and optimized Debug
+production-title compilation passed. A finite 1080p Snow Jam capture shows the
+indicator in the left HUD column, with arrows and percentage centered on its bar;
+ordinary window close exits zero. Other aspects, split/Replay and mid-event aspect
+changes remain runtime-unqualified.
+
+## Original UI texture exports
+
+Retail UI images live in XSH atlases under the disc's `data/ui/` directory. Frontend,
+gameplay overlay, game/frontend loading and startup archives have separate LUI
+layout/texture tables. Local reference exports contain RGBA atlas pages and named
+sprite crops from their actual UVs; the manifest records source identities, hashes,
+formats, dimensions and coordinates. Raw archives and exports stay outside Git.
+Some backgrounds are colored geometry rather than image files. PNG edits currently
+have no replacement loader; an original-preserving override owner is future work.
+
 ## Radio banner sizing
 
 The owner reports that the event-start radio background does not cover the song
