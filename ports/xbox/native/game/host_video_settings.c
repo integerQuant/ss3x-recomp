@@ -26,12 +26,12 @@ static int same(const struct ssx3_host_video_preferences *a,const struct ssx3_ho
 {return ssx3_host_video_preferences_equal(a,b);}
 static int match(const struct ssx3_host_video_preferences *a,const struct ssx3_host_video_preferences *b)
 {
- return a->aspect==b->aspect&&a->render_width==b->render_width&&a->render_height==b->render_height&&a->mode==b->mode&&a->presentation==b->presentation&&a->width==b->width&&a->height==b->height&&a->refresh==b->refresh&&a->format==b->format&&
+ return ssx3_host_video_quality_equal(&a->quality,&b->quality)&&a->aspect==b->aspect&&a->render_width==b->render_width&&a->render_height==b->render_height&&a->mode==b->mode&&a->presentation==b->presentation&&a->width==b->width&&a->height==b->height&&a->refresh==b->refresh&&a->format==b->format&&
   a->display.name_hash==b->display.name_hash&&!strncmp(a->display.name,b->display.name,sizeof a->display.name)&&a->display.x==b->display.x&&a->display.y==b->display.y;
 }
 static int applied_match(const struct ssx3_host_video_preferences *a,const struct ssx3_host_video_preferences *b)
 {
- return a->aspect==b->aspect&&a->render_width==b->render_width&&a->render_height==b->render_height&&a->mode==b->mode&&a->presentation==b->presentation&&a->width==b->width&&a->height==b->height&&a->refresh==b->refresh&&a->format==b->format&&
+ return ssx3_host_video_quality_equal(&a->quality,&b->quality)&&a->aspect==b->aspect&&a->render_width==b->render_width&&a->render_height==b->render_height&&a->mode==b->mode&&a->presentation==b->presentation&&a->width==b->width&&a->height==b->height&&a->refresh==b->refresh&&a->format==b->format&&
   a->display.name_hash==b->display.name_hash&&!strncmp(a->display.name,b->display.name,sizeof a->display.name);
 }
 static void applied(struct ssx3_host_video_settings *s,const struct ssx3_host_video_observation *o)
@@ -49,7 +49,7 @@ static int unlock(struct ssx3_host_video_settings *s,int e)
 {int other=pthread_mutex_unlock(&s->mutex);return e?e:other;}
 static int caps_equal(const struct ssx3_host_video_capabilities *a,const struct ssx3_host_video_capabilities *b)
 {
- if(a->display_count!=b->display_count||a->presentation_mask!=b->presentation_mask||a->render_max_width!=b->render_max_width||a->render_max_height!=b->render_max_height)return 0;
+ if(a->max_anisotropy!=b->max_anisotropy||a->max_mip_bias_quarters!=b->max_mip_bias_quarters||a->display_count!=b->display_count||a->presentation_mask!=b->presentation_mask||a->render_max_width!=b->render_max_width||a->render_max_height!=b->render_max_height)return 0;
  for(size_t i=0;i<a->display_count;i++){
   const struct ssx3_host_video_display *x=&a->displays[i],*y=&b->displays[i];
   if(strcmp(x->name,y->name)||x->bounds.x!=y->bounds.x||x->bounds.y!=y->bounds.y||x->bounds.width!=y->bounds.width||x->bounds.height!=y->bounds.height||

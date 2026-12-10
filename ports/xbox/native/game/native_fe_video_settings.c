@@ -20,6 +20,7 @@
 #include <time.h>
 
 enum { VIDEO_ROWS=9, VIDEO_VALUES=7, VIDEO_TEXTS=21 };
+enum video_page {VIDEO_OVERVIEW,VIDEO_DISPLAY,VIDEO_QUALITY};
 struct video_context {
  struct ssx3_fe_ui_context context;
  struct ssx3_ui_context_owner allocation;
@@ -33,6 +34,7 @@ struct video_context {
  uint64_t capabilities_generation,normalized_generation,last_refresh;
  uint64_t generation;
  unsigned selected,closing;
+ enum video_page page;
  uint32_t aspect_height_hint;
  unsigned activate_stage,activate_count;
  int activate_error;
@@ -101,12 +103,24 @@ static void display_name(char *out,size_t capacity,const char *name)
 static int editable(const struct video_context *v,const struct ssx3_host_video_preferences *p,unsigned row)
 {
  if(!v->capabilities_generation)return 0;
+ if(v->page==VIDEO_OVERVIEW)return 0;
+ if(v->page==VIDEO_QUALITY){
+  if(row==0)return v->capabilities.max_anisotropy>=2;
+  if(row==1)return v->capabilities.max_mip_bias_quarters!=0;
+  return row==2;
+ }
  if(row==0)return v->capabilities.display_count>1;
  if(row==2)return p->mode!=SSX3_HOST_VIDEO_BORDERLESS;
  if(row==3)return p->mode==SSX3_HOST_VIDEO_FULLSCREEN;
  if(row==4){uint32_t mask=v->capabilities.presentation_mask;return mask&&(mask&(mask-1u));}
  return row<7;
 }
+static unsigned page_rows(const struct video_context *v)
+{return v->page==VIDEO_DISPLAY?9u:v->page==VIDEO_QUALITY?6u:4u;}
+static unsigned page_values(const struct video_context *v)
+{return v->page==VIDEO_DISPLAY?7u:v->page==VIDEO_QUALITY?3u:0u;}
+static unsigned apply_row(const struct video_context *v)
+{return v->page==VIDEO_DISPLAY?7u:v->page==VIDEO_QUALITY?4u:2u;}
 static int line_update(struct video_context *v,unsigned index,const char *value,float x,float y,float size,float width,int white,int wrapped)
 {
  struct ssx3_ui_text *line=v->lines[index];struct ssx3_ui_object *o=&line->object;
@@ -146,14 +160,24 @@ static int refresh(struct video_context *v,struct ssx3_host_video_snapshot *s)
  if((confirming&&v->previous_phase!=SSX3_HOST_VIDEO_CONFIRM)||(!confirming&&v->previous_phase==SSX3_HOST_VIDEO_CONFIRM))v->selected=0;
  v->previous_phase=s->phase;
  char values[VIDEO_VALUES][128]={{0}},section[128];
- const char *labels[VIDEO_ROWS]={"Display","Window mode","Display resolution","Refresh rate","VSync","Render resolution","Aspect ratio","Apply","Back"};
- static const char *const help[VIDEO_ROWS]={"Choose the display used by the game.","Choose windowed, borderless or fullscreen display.","Choose the size of the game window or fullscreen display.","Choose the refresh rate used in fullscreen mode.","Synchronize presentation with the display.","Choose the resolution used to render the game.","Choose the shape of the game view.","Apply the selected video settings.","Return without applying changes."};
- const char *detail=help[v->selected<VIDEO_ROWS?v->selected:0];
+ const char *labels[VIDEO_ROWS];for(unsigned i=0;i<VIDEO_ROWS;i++)labels[i]="";
+ static const char *const display_labels[]={"Display","Window mode","Display resolution","Refresh rate","VSync","Render resolution","Aspect ratio","Apply","Back"};
+ static const char *const display_help[]={"Choose the display used by the game.","Choose windowed, borderless or fullscreen display.","Choose the size of the game window or fullscreen display.","Choose the refresh rate used in fullscreen mode.","Synchronize presentation with the display.","Choose the resolution used to render the game.","Choose the shape of the game view.","Apply all selected video settings.","Return to Video. Changes remain staged."};
+ static const char *const quality_labels[]={"Texture filtering","Texture mip bias","Brightness","Restore defaults","Apply","Back"};
+ static const char *const quality_help[]={"Anisotropic filtering improves texture clarity at shallow angles.","Negative is sharper but may shimmer. Positive is softer. Original keeps the game's bias.","Adjust brightness while preserving the game's color curve. 100% is Original.","Restore Original filtering, mip bias and brightness. Select Apply to use them.","Apply all selected video settings.","Return to Video. Changes remain staged."};
+ static const char *const overview_labels[]={"Display","Image quality","Apply","Back"};
+ static const char *const overview_help[]={"Display, resolution, aspect ratio and VSync settings.","Texture filtering, mip bias and brightness settings.","Apply all selected video settings.","Return without applying changes."};
+ const char *const *page_labels=v->page==VIDEO_DISPLAY?display_labels:v->page==VIDEO_QUALITY?quality_labels:overview_labels;
+ const char *const *page_help=v->page==VIDEO_DISPLAY?display_help:v->page==VIDEO_QUALITY?quality_help:overview_help;
+ unsigned rows=page_rows(v),value_count=page_values(v);
+ if(v->selected>=rows)v->selected=0;
+ for(unsigned i=0;i<rows;i++)labels[i]=page_labels[i];
+ const char *detail=page_help[v->selected];
  if(confirming){
   for(unsigned i=0;i<VIDEO_ROWS;i++)labels[i]="";labels[0]="Keep changes";labels[1]="Revert";
   snprintf(section,sizeof section,"Reverting in %llu seconds",(unsigned long long)((s->remaining_ms+999)/1000));
   detail="Keep these settings, or restore the previous settings.";
- }else{
+ }else if(v->page==VIDEO_DISPLAY){
   size_t display=0;snprintf(values[0],sizeof values[0],"Unavailable");
   if(!ssx3_host_video_capabilities_resolve_display(&v->capabilities,&s->edited.display,&display))display_name(values[0],sizeof values[0],v->capabilities.displays[display].name);
   snprintf(values[1],sizeof values[1],"%s",s->edited.mode==SSX3_HOST_VIDEO_WINDOWED?"Windowed":s->edited.mode==SSX3_HOST_VIDEO_BORDERLESS?"Borderless":"Fullscreen");
@@ -167,10 +191,23 @@ static int refresh(struct video_context *v,struct ssx3_host_video_snapshot *s)
   snprintf(values[5],sizeof values[5],"%u x %u",s->edited.render_width,s->edited.render_height);
   static const char *const aspects[]={"4:3","16:10","16:9"};
   snprintf(values[6],sizeof values[6],"%s",(unsigned)s->edited.aspect<SSX3_HOST_VIDEO_ASPECT_COUNT?aspects[s->edited.aspect]:"Unavailable");
-  snprintf(section,sizeof section,"Video");
+  snprintf(section,sizeof section,"Display");
   if(v->selected==0&&v->capabilities.display_count==1)detail="The current display is the only available display.";
   if(v->selected==2&&s->edited.mode==SSX3_HOST_VIDEO_BORDERLESS)detail="Borderless uses the display's desktop resolution.";
   if(v->selected==3&&s->edited.mode!=SSX3_HOST_VIDEO_FULLSCREEN)detail="Windowed and borderless use the desktop refresh rate.";
+ }else if(v->page==VIDEO_QUALITY){
+  if(s->edited.quality.anisotropy)snprintf(values[0],sizeof values[0],"%u x",s->edited.quality.anisotropy);
+  else snprintf(values[0],sizeof values[0],"Original");
+  int32_t bias=s->edited.quality.mip_bias_quarters;unsigned magnitude=(unsigned)(bias<0?-bias:bias);
+  if(bias)snprintf(values[1],sizeof values[1],"%s%u.%02u",bias<0?"-":"+",magnitude/4u,(magnitude%4u)*25u);
+  else snprintf(values[1],sizeof values[1],"Original");
+  if(s->edited.quality.brightness==100)snprintf(values[2],sizeof values[2],"Original (100%%)");
+  else snprintf(values[2],sizeof values[2],"%u%%",s->edited.quality.brightness);
+  snprintf(section,sizeof section,"Image quality");
+  if(v->selected==0&&v->capabilities.max_anisotropy<2)detail="Anisotropic filtering is unavailable on this device.";
+  if(v->selected==1&&!v->capabilities.max_mip_bias_quarters)detail="Texture mip bias adjustment is unavailable on this device.";
+ }else snprintf(section,sizeof section,"Video");
+ if(!confirming){
   if(s->recovery_error)detail=strings[VIDEO_RECOVERY];
   else if(s->recovery_fallback)detail=strings[s->phase==SSX3_HOST_VIDEO_IDLE?VIDEO_FALLBACK:VIDEO_FALLBACK_WAIT];
   else if(s->operation_error==ETIMEDOUT)detail=s->phase==SSX3_HOST_VIDEO_IDLE?"Timed out. Previous settings restored.":"Timed out. Restoring previous settings...";
@@ -184,12 +221,12 @@ static int refresh(struct video_context *v,struct ssx3_host_video_snapshot *s)
  for(unsigned i=0;i<VIDEO_ROWS;i++){float y=148.0f+24.0f*i;
   e=line_update(v,1+i,labels[i],345,y,0.6f,270,i==v->selected,0);if(e)return e;
   if(i<VIDEO_VALUES){char value[128];
-   if(!confirming&&editable(v,&s->edited,i))snprintf(value,sizeof value,"< %.116s >",values[i]);else snprintf(value,sizeof value,"%s",values[i]);
+   if(!confirming&&i<value_count&&editable(v,&s->edited,i))snprintf(value,sizeof value,"< %.116s >",values[i]);else snprintf(value,sizeof value,"%s",values[i]);
    e=line_update(v,10+i,value,378,y,0.6f,192,i==v->selected,0);if(e)return e;}
  }
  e=line_update(v,17,detail,64,398,0.5f,330,0,1);if(e)return e;
  e=line_update(v,18,section,345,106,0.55f,270,0,0);if(e)return e;
- e=line_update(v,19,confirming||v->selected>=7?"Select":"Change",460,371,0.5f,115,0,0);if(e)return e;
+ e=line_update(v,19,confirming||!editable(v,&s->edited,v->selected)?"Select":"Change",460,371,0.5f,115,0,0);if(e)return e;
  return line_update(v,20,"Back",460,397,0.5f,115,0,0);
 }
 static size_t cycle(size_t current,size_t step,size_t count,int direction)
@@ -288,20 +325,39 @@ static int pre_input(struct ssx3_native_ui_input *in,struct ssx3_ui_context *bas
     !ssx3_native_ui_input_action(in,0x7a,&yes)||!ssx3_native_ui_input_action(in,0x7b,&back)){*error=EIO;return 0;}
  if((up||down||left||right||yes||back)&&base->engine->sound){struct ssx3_ui_sound *sound=base->engine->sound;
   if(!sound->play||!sound->play(sound,(up||down||left||right)?1u:back?4u:6u,error))return 0;}
- if(back){close_request(v,&s);return 1;}
- unsigned count=s.phase==SSX3_HOST_VIDEO_CONFIRM?2:VIDEO_ROWS;
- if(up)v->selected=(v->selected+count-1)%count;else if(down)v->selected=(v->selected+1)%count;
  if(v->closing)return 1;
+ if(back){
+  if(s.phase==SSX3_HOST_VIDEO_CONFIRM)e=ssx3_host_video_settings_revert(backend(v),s.generation);
+  else if(s.phase==SSX3_HOST_VIDEO_IDLE&&v->page!=VIDEO_OVERVIEW){v->selected=v->page==VIDEO_QUALITY?1u:0u;v->page=VIDEO_OVERVIEW;}
+  else close_request(v,&s);
+  if(e)v->error=e;return 1;
+ }
+ unsigned count=s.phase==SSX3_HOST_VIDEO_CONFIRM?2:page_rows(v);
+ if(up)v->selected=(v->selected+count-1)%count;else if(down)v->selected=(v->selected+1)%count;
  if(s.phase==SSX3_HOST_VIDEO_CONFIRM){if(yes)e=v->selected==0?ssx3_host_video_settings_keep(backend(v),s.generation):ssx3_host_video_settings_revert(backend(v),s.generation);}
  else if(s.phase==SSX3_HOST_VIDEO_IDLE&&(yes||left||right)){
-  if(v->selected==8){if(yes)return close_request(v,&s),1;}
-  else if(v->selected==7){if(yes){struct ssx3_host_video_preferences q=s.edited;
+  if(v->selected==page_rows(v)-1u){if(yes){if(v->page==VIDEO_OVERVIEW)return close_request(v,&s),1;v->selected=v->page==VIDEO_QUALITY?1u:0u;v->page=VIDEO_OVERVIEW;}}
+  else if(v->selected==apply_row(v)){if(yes){struct ssx3_host_video_preferences q=s.edited;
    e=s.capabilities_error?s.capabilities_error:ssx3_host_video_capabilities_validate_request(&v->capabilities,&q);
    if(!e&&((unsigned)q.presentation>=SSX3_HOST_VIDEO_PRESENT_COUNT||!(v->capabilities.presentation_mask&(UINT32_C(1)<<(unsigned)q.presentation))))e=ENOTSUP;
    if(!e&&(q.render_width>v->capabilities.render_max_width||q.render_height>v->capabilities.render_max_height))e=ERANGE;
    if(!e)e=ssx3_host_video_settings_edit(backend(v),&q);
    if(!e)e=ssx3_host_video_settings_apply(backend(v),&v->generation);}}
-  else if(editable(v,&s.edited,v->selected))e=change_choice(v,&s.edited,v->selected,left&&!right&&!yes?-1:1);
+  else if(v->page==VIDEO_OVERVIEW){if(yes){v->page=v->selected==0?VIDEO_DISPLAY:VIDEO_QUALITY;v->selected=0;}}
+  else if(v->page==VIDEO_QUALITY&&v->selected==3){if(yes){struct ssx3_host_video_preferences q=s.edited;q.quality=ssx3_host_video_quality_defaults();e=ssx3_host_video_settings_edit(backend(v),&q);}}
+  else if(editable(v,&s.edited,v->selected)){
+   int direction=left&&!right&&!yes?-1:1;
+   if(v->page==VIDEO_DISPLAY)e=change_choice(v,&s.edited,v->selected,direction);
+   else {struct ssx3_host_video_preferences q=s.edited;
+    if(v->selected==0){static const uint32_t levels[]={0,2,4,8,16};size_t start=0;
+     for(size_t i=0;i<5;i++)if(q.quality.anisotropy==levels[i])start=i;
+     for(size_t k=1;k<=5;k++){size_t next=cycle(start,k,5,direction);if(levels[next]<=v->capabilities.max_anisotropy){q.quality.anisotropy=levels[next];break;}}}
+    else if(v->selected==1){int32_t limit=(int32_t)v->capabilities.max_mip_bias_quarters;if(limit>8)limit=8;
+     int32_t bias=q.quality.mip_bias_quarters+direction;if(bias>limit)bias=limit;if(bias< -limit)bias= -limit;q.quality.mip_bias_quarters=bias;}
+    else {int32_t value=(int32_t)q.quality.brightness+direction*5;if(value>150)value=150;if(value<50)value=50;q.quality.brightness=(uint32_t)value;}
+    e=ssx3_host_video_settings_edit(backend(v),&q);
+   }
+  }
  }
  if(e)v->error=e;else if(yes||left||right)v->error=0;return 1;
 }

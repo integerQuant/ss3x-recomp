@@ -110,6 +110,15 @@ static struct ssx3_vk_draw_sampler sample_state(const struct ssx3_vk_runtime_dra
  if(i==1)return q->lightmap_sampler;if(i==2)return q->reflection_sampler;
  return (struct ssx3_vk_draw_sampler){q->address_u,q->address_v,q->min_filter,q->mag_filter,q->mip_filter,q->min_lod,q->max_lod,q->lod_bias};
 }
+static struct ssx3_vk_draw_sampler effective_sample_state(const struct ssx3_vk_runtime_draw_request*q,unsigned i,const VkPhysicalDeviceLimits*limits){
+ struct ssx3_vk_draw_sampler s=sample_state(q,i);
+ if(q->texture_anisotropy>0.0f)s.min_filter=s.mag_filter=VK_FILTER_LINEAR;
+ if(q->texture_mip_bias!=0.0f){double value=(double)s.lod_bias+(double)q->texture_mip_bias;
+  if(value>limits->maxSamplerLodBias)value=limits->maxSamplerLodBias;
+  if(value<-(double)limits->maxSamplerLodBias)value=-(double)limits->maxSamplerLodBias;
+  s.lod_bias=(float)value;}
+ return s;
+}
 static int sampler_valid(struct ssx3_vk_draw_sampler s){
  return s.address_u>=VK_SAMPLER_ADDRESS_MODE_REPEAT&&s.address_u<=VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE&&
   s.address_v>=VK_SAMPLER_ADDRESS_MODE_REPEAT&&s.address_v<=VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE&&
@@ -221,7 +230,7 @@ enum { SAMPLER_CACHE_SETS=128, SAMPLER_CACHE_WAYS=4, SAMPLER_CACHE_LIMIT=SAMPLER
 #define BATCH_SEEN_IMAGE_SLOTS 16384u
 #define BATCH_ARENA_INITIAL_BYTES (8u*1024u*1024u)
 #define BATCH_ARENA_MAX_BYTES (32u*1024u*1024u)
-struct draw_sampler_slot {VkSampler sampler;uint64_t hash;uint32_t min_filter,mag_filter,mip_filter,address_u,address_v;float min_lod,max_lod,lod_bias;uint64_t last_used;unsigned refs;};
+struct draw_sampler_slot {VkSampler sampler;uint64_t hash;uint32_t min_filter,mag_filter,mip_filter,address_u,address_v;float min_lod,max_lod,lod_bias,max_anisotropy;uint64_t last_used;unsigned refs;};
 struct draw_descriptor_slot {VkDescriptorPool pool;unsigned leased;};
 struct draw_framebuffer_slot {VkFramebuffer fb;uint64_t color_id,depth_id;VkImageView color_view,depth_view;VkRenderPass pass;uint32_t width,height;unsigned has_depth,refs;uint64_t last_used;};
 #define VERTEX_POOL_LIMIT 16u
@@ -253,14 +262,15 @@ struct ssx3_vk_runtime_pipeline_cache {
  uint32_t seen_images_stamp;
  unsigned format_checks_ready,r16_sscaled_ok,rgba8_linear_ok;
 };
-static uint64_t sampler_key_hash(struct ssx3_vk_draw_sampler s){
- uint32_t f0,f1,f2;
+static uint64_t sampler_key_hash(struct ssx3_vk_draw_sampler s,float anisotropy){
+ uint32_t f0,f1,f2,f3;
  memcpy(&f0,&s.min_lod,4);memcpy(&f1,&s.max_lod,4);memcpy(&f2,&s.lod_bias,4);
+ memcpy(&f3,&anisotropy,4);
  if(f0==0x80000000u)f0=0;if(f1==0x80000000u)f1=0;if(f2==0x80000000u)f2=0;
- uint32_t words[8]={(uint32_t)s.min_filter,(uint32_t)s.mag_filter,(uint32_t)s.mip_filter,
-  (uint32_t)s.address_u,(uint32_t)s.address_v,f0,f1,f2};
+ uint32_t words[9]={(uint32_t)s.min_filter,(uint32_t)s.mag_filter,(uint32_t)s.mip_filter,
+  (uint32_t)s.address_u,(uint32_t)s.address_v,f0,f1,f2,f3};
  uint64_t h=UINT64_C(14695981039346656037);
- for(unsigned i=0;i<8;i++){h^=words[i];h*=UINT64_C(1099511628211);}
+ for(unsigned i=0;i<9;i++){h^=words[i];h*=UINT64_C(1099511628211);}
  return h;
 }
 static VkDeviceSize align_up_vk(VkDeviceSize v,VkDeviceSize align){
@@ -441,7 +451,9 @@ static uint32_t level_extent(uint32_t extent,uint32_t level){
  uint32_t result=extent>>level;return result?result:1;
 }
 static int request_valid(const struct ssx3_vk_runtime_draw_request*q){
- if(!q)return 0;
+ if(!q||q->texture_quality_eligible>1u)return 0;
+ if(!(q->texture_anisotropy==0.0f||q->texture_anisotropy==2.0f||q->texture_anisotropy==4.0f||q->texture_anisotropy==8.0f||q->texture_anisotropy==16.0f)||
+    !isfinite(q->texture_mip_bias)||q->texture_mip_bias< -2.0f||q->texture_mip_bias>2.0f||truncf(q->texture_mip_bias*4.0f)!=q->texture_mip_bias*4.0f)return 0;
  if((q->logical_width==0)!=(q->logical_height==0))return 0;
  if(q->logical_width&&(q->logical_width>q->width||q->logical_height>q->height))return 0;
  if(q->logical_width&&(uint64_t)q->width*q->logical_height!=(uint64_t)q->height*q->logical_width&&
@@ -676,14 +688,15 @@ static enum ssx3_vk_status create_objects(struct ssx3_vk_context*c,struct ssx3_v
   if(!d->descriptor_pool){NEW_VK(VkDescriptorPool,d->descriptor_pool,vkCreateDescriptorPool(c->device,&pi,NULL,&made),"runtime draw descriptor pool");if(d->descriptor_slot)d->descriptor_slot->pool=d->descriptor_pool;}
  }
  for(unsigned binding=0;binding<3;binding++)if(ssx3_vk_runtime_sample_mask(q)&(1u<<binding)){
- struct ssx3_vk_draw_sampler state=sample_state(q,binding);
- uint64_t sh=sampler_key_hash(state);
+ struct ssx3_vk_draw_sampler state=effective_sample_state(q,binding,&c->properties.limits);
+ float anisotropy=q->texture_anisotropy?q->texture_anisotropy:1.0f;
+ uint64_t sh=sampler_key_hash(state,anisotropy);
  unsigned sbase=(unsigned)(sh&(SAMPLER_CACHE_SETS-1u))*SAMPLER_CACHE_WAYS;
  VkSamplerCreateInfo si={.sType=VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,.magFilter=state.mag_filter,.minFilter=state.min_filter,
   .mipmapMode=state.mip_filter,.addressModeU=state.address_u,.addressModeV=state.address_v,.addressModeW=VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
-  .maxAnisotropy=1,.minLod=state.min_lod,.maxLod=state.max_lod,.mipLodBias=state.lod_bias};
+  .anisotropyEnable=q->texture_anisotropy>0.0f,.maxAnisotropy=anisotropy,.minLod=state.min_lod,.maxLod=state.max_lod,.mipLodBias=state.lod_bias};
  if(d->cache)for(unsigned i=sbase;i<sbase+SAMPLER_CACHE_WAYS;i++){struct draw_sampler_slot *e=&d->cache->samplers[i];
-  if(e->sampler&&e->hash==sh&&e->min_filter==state.min_filter&&e->mag_filter==state.mag_filter&&e->mip_filter==state.mip_filter&&e->address_u==state.address_u&&e->address_v==state.address_v&&e->min_lod==state.min_lod&&e->max_lod==state.max_lod&&e->lod_bias==state.lod_bias){
+  if(e->sampler&&e->hash==sh&&e->min_filter==state.min_filter&&e->mag_filter==state.mag_filter&&e->mip_filter==state.mip_filter&&e->address_u==state.address_u&&e->address_v==state.address_v&&e->min_lod==state.min_lod&&e->max_lod==state.max_lod&&e->lod_bias==state.lod_bias&&e->max_anisotropy==anisotropy){
    if(e->refs==UINT32_MAX)return SSX3_VK_LIMIT;++e->refs;e->last_used=++d->cache->lru_clock;d->sampler_slots[binding]=e;d->samplers[binding]=e->sampler;break;
   }}
  if(!d->samplers[binding]){NEW_VK(VkSampler,d->samplers[binding],vkCreateSampler(c->device,&si,NULL,&made),"runtime draw sampler");
@@ -695,7 +708,7 @@ static enum ssx3_vk_status create_objects(struct ssx3_vk_context*c,struct ssx3_v
    }
    if(target){
     if(target->sampler){vkDestroySampler(c->device,target->sampler,NULL);target->sampler=VK_NULL_HANDLE;}
-    target->sampler=d->samplers[binding];target->hash=sh;target->min_filter=state.min_filter;target->mag_filter=state.mag_filter;target->mip_filter=state.mip_filter;target->address_u=state.address_u;target->address_v=state.address_v;target->min_lod=state.min_lod;target->max_lod=state.max_lod;target->lod_bias=state.lod_bias;target->last_used=++d->cache->lru_clock;target->refs=1;d->sampler_slots[binding]=target;
+    target->sampler=d->samplers[binding];target->hash=sh;target->min_filter=state.min_filter;target->mag_filter=state.mag_filter;target->mip_filter=state.mip_filter;target->address_u=state.address_u;target->address_v=state.address_v;target->min_lod=state.min_lod;target->max_lod=state.max_lod;target->lod_bias=state.lod_bias;target->max_anisotropy=anisotropy;target->last_used=++d->cache->lru_clock;target->refs=1;d->sampler_slots[binding]=target;
    }
   }
  }
@@ -1075,6 +1088,7 @@ static enum ssx3_vk_status runtime_draw_prepare(struct ssx3_vk_context*c,
   if(!ok)return request_refuse(c,q,"R16_SSCALED vertex buffers unavailable");
  }
  const VkPhysicalDeviceLimits*limits=&c->properties.limits;
+ if(q->texture_anisotropy>0.0f&&(!c->enabled_features.samplerAnisotropy||q->texture_anisotropy>limits->maxSamplerAnisotropy))return request_refuse(c,q,"requested sampler anisotropy unavailable");
  if(semantic_uniform_size(q)>limits->maxUniformBufferRange)return request_refuse(c,q,"uniform payload exceeds device range");
  if(q->viewport.width>limits->maxViewportDimensions[0]||q->viewport.height>limits->maxViewportDimensions[1]||
     q->viewport.x<limits->viewportBoundsRange[0]||q->viewport.y<limits->viewportBoundsRange[0]||
@@ -1104,6 +1118,7 @@ static enum ssx3_vk_status runtime_draw_prepare(struct ssx3_vk_context*c,
   }
   struct ssx3_vk_draw_sampler sampler=sample_state(q,i);
   if(fabsf(sampler.lod_bias)>limits->maxSamplerLodBias)return request_refuse(c,q,"sampler LOD bias exceeds device limit");
+  sampler=effective_sample_state(q,i,limits);
   if(sampler.min_filter==VK_FILTER_LINEAR||sampler.mag_filter==VK_FILTER_LINEAR){
    unsigned linear_ok=(cached_props&&image->format==VK_FORMAT_R8G8B8A8_UNORM)?cached_props->rgba8_linear_ok:0;
    if(!cached_props||image->format!=VK_FORMAT_R8G8B8A8_UNORM){

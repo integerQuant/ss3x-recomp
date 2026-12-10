@@ -133,6 +133,8 @@ struct ssx3_vk_runtime_draw_request {
  uint32_t blend_enable; VkBlendFactor blend_src,blend_dst; VkBlendOp blend_equation;
  VkSamplerAddressMode address_u,address_v; VkFilter min_filter,mag_filter; VkSamplerMipmapMode mip_filter;
  float min_lod,max_lod,lod_bias;
+ float texture_anisotropy,texture_mip_bias;
+ unsigned texture_quality_eligible;
  struct ssx3_vk_draw_sampler lightmap_sampler,reflection_sampler;
  enum ssx3_vk_fragment_kind fragment_kind;uint32_t alpha_discard;
  uint32_t alpha_test,alpha_reference;VkCompareOp alpha_compare;

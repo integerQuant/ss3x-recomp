@@ -2,6 +2,7 @@
 #include "native_graphics_wait.h"
 #include "native_graphics_display.h"
 #include "native_renderer_targets.h"
+#include "host_video_quality.h"
 #include <string.h>
 #include <errno.h>
 
@@ -420,6 +421,18 @@ static void snapshot_draw(struct ssx3_graphics *g,const struct ssx3_vk_runtime_d
                           struct ssx3_vk_runtime_draw_request *out)
 {
     struct ssx3_vk_runtime_draw_request snapshot=*request;
+    snapshot.texture_anisotropy=snapshot.texture_mip_bias=0.0f;
+    if(snapshot.texture_quality_eligible)switch(snapshot.vertex_layout){
+    case SSX3_VK_VERTEX_SPHERE:case SSX3_VK_VERTEX_GRID_STANDARD:case SSX3_VK_VERTEX_GRID_REFLECTED:
+    case SSX3_VK_VERTEX_GRID_PROJECTED:case SSX3_VK_VERTEX_MESH:case SSX3_VK_VERTEX_MESH_STRIP:
+    case SSX3_VK_VERTEX_INDEXED_STRIP:case SSX3_VK_VERTEX_MESH_SECONDARY:case SSX3_VK_VERTEX_PATCH:{
+        struct ssx3_host_video_quality quality;
+        ssx3_startup_native_graphics_texture_quality(g->producer,&quality);
+        snapshot.texture_anisotropy=(float)quality.anisotropy;
+        snapshot.texture_mip_bias=(float)quality.mip_bias_quarters*0.25f;
+        break;}
+    default:break;
+    }
     if(snapshot.vertex_layout==SSX3_VK_VERTEX_PATCH) {
         /* Preserve logical slots: an active detail input stays at binding2
          * when the base is absent. Retain only the real sampled owners. */

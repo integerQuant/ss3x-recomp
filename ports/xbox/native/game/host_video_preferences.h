@@ -4,6 +4,7 @@
 #include "host_video_presentation.h"
 #include "host_render_limits.h"
 #include "host_video_aspect.h"
+#include "host_video_quality.h"
 #include <stdint.h>
 enum ssx3_host_video_mode_kind {SSX3_HOST_VIDEO_WINDOWED,SSX3_HOST_VIDEO_BORDERLESS,SSX3_HOST_VIDEO_FULLSCREEN};
 struct ssx3_host_video_display_hint {
@@ -18,6 +19,7 @@ struct ssx3_host_video_preferences {
  enum ssx3_host_video_presentation presentation;
  enum ssx3_host_video_aspect aspect;
  uint32_t refresh,format,render_width,render_height;
+ struct ssx3_host_video_quality quality;
  struct ssx3_host_video_display_hint display;
  int32_t window_x,window_y;
  uint32_t window_width,window_height,window_positioned;

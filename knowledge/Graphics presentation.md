@@ -45,9 +45,11 @@ quality controls remain unfinished.
 ## Settings foundation
 
 [Host preferences](../ports/xbox/native/game/host_video_preferences.c) keep video
-configuration separate from Xbox saves. Version 5 stores the aspect selection, monitor hint, window
+configuration separate from Xbox saves. Version 6 adds image-quality preferences
+to the aspect selection, monitor hint, window
 mode, output extent, fullscreen refresh/format, presentation mode, internal render extent and saved normal
-window geometry. Versions 1–4 migrate in memory with 4:3; version 4 retains its
+window geometry. Versions 1–5 migrate in memory with Original quality settings. Versions 1–4
+use 4:3; version 5 retains its aspect. Version 4 retains its
 render extent and versions 1–3 use 1280×960 rendering. Versions
 1 and 2 use FIFO presentation, while version 3 preserves its selected mode;
 version 1 window sizes bind to the actual startup display;
@@ -87,6 +89,47 @@ The default is FIFO; source frame pacing and physics rate are unchanged.
 The connected source passed Main and independent reviews and optimized Debug
 production-title compilation. The finite 1080p qualification below passed; broader
 mode, hotplug and recovery acceptance remain open.
+
+## Image quality
+
+Settings opens a native Video overview with separate Display and Image Quality
+pages, reusing the Options artwork, fonts, focus and controller hints. Edited
+values remain staged when moving between pages. Apply covers both pages; Keep
+persists the whole configuration, while Revert/timeout restores it. Back from a
+subpage returns to Video; leaving Video discards unapplied edits. Restore Defaults
+on Image Quality stages only the three quality defaults.
+
+Texture filtering offers Original and the enabled device's supported anisotropic
+levels through 16×. Original preserves authored filters. Anisotropy selects linear
+minification/magnification while retaining each stage's mip mode, addressing and
+LOD bounds. Mip bias is an additive offset to each authored stage bias, in quarter
+steps within ±2 and the queried device limit. Zero preserves the original bias;
+nonzero offsets clamp the effective sum to the device limit. These controls do
+not create texture detail or mip levels absent from the original assets.
+
+The graphics core publishes filtering and bias together after a completed apply;
+successful recovery retains the restored values. Each eligible perspective world
+or rider draw snapshots them with its geometry before queue admission. Orthographic
+UI, movies and effect layouts retain their authored sampling. Captured frame
+versions and native render replay keep the original draw snapshots. Vulkan sampler
+cache keys include effective bias and anisotropy, and live readers retain samplers
+until genuine retirement. Device support and image linear-filter support are
+checked before sampler creation.
+
+Brightness ranges from 50–150%, with Original at 100%. The presenter composes a
+calibration curve with the game's authored RGB lookup table. Original copies the
+authored bytes exactly; later native gamma updates preserve the PC adjustment.
+The composed table affects output presentation and its readback, including movies
+and menus; source textures, render targets and internal captures stay unchanged.
+Existing gamma receipts retain the authored curve's identity. Quality changes use
+the existing recoverable presentation transaction; no restart is required.
+
+The connected batch passed Main/independent source review and optimized Debug
+production-title compilation. Twenty-six isolated checks passed for canonical
+v1–v5 migration without rewriting, v6 quality round-trips, malformed/unsupported
+file preservation and owned capability cloning/admission/limit rejection. No
+window, GPU or game was used by those checks. Live sampling, appearance, combined
+Apply/rollback/reuse and cross-device qualification remain open.
 
 ## Independent render resolution
 

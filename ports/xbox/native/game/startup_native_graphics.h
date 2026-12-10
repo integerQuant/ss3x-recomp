@@ -11,6 +11,8 @@ int ssx3_startup_native_graphics_video_apply(void *,const struct ssx3_host_video
 int ssx3_startup_native_graphics_video_capabilities(void *,struct ssx3_host_video_capabilities *);
 int ssx3_startup_native_graphics_video_cancel_wait(void *);
 typedef struct ssx3_startup_native_graphics_producer ssx3_startup_native_graphics_producer;
+struct ssx3_host_video_quality;
+void ssx3_startup_native_graphics_texture_quality(const ssx3_startup_native_graphics_producer *,struct ssx3_host_video_quality *);
 typedef enum {SSX3_NATIVE_GRAPHICS_OK=0,SSX3_NATIVE_GRAPHICS_ARGUMENT,
  SSX3_NATIVE_GRAPHICS_THREAD,SSX3_NATIVE_GRAPHICS_STATE,SSX3_NATIVE_GRAPHICS_BUSY,
  SSX3_NATIVE_GRAPHICS_RESOURCES,SSX3_NATIVE_GRAPHICS_QUEUE,

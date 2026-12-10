@@ -56,9 +56,11 @@ legacy/media clocks and Replay implications. The menu label is **Settings**.
   actual drawable observation and supported fallback. This extension is independently reviewed and production-title compiled;
   runtime qualification remains open. Live FIFO/immediate/mailbox/relaxed choices are now source-integrated and independently
   reviewed and production-title compiled; runtime qualification remains open.
-- Vulkan attachments, render passes and pipelines use one sample. Anisotropy is
-  fixed to one and its device feature is not enabled. These are complete backend
-  dependencies, rather than existing settings switches.
+- Vulkan attachments, render passes and pipelines still use one sample.
+  Capability-backed anisotropy, additive mip bias and composed brightness are
+  source-integrated with native Image Quality controls; review/build/qualification
+  scope is maintained in [presentation](Graphics%20presentation.md#image-quality).
+  Anti-aliasing still requires its complete backend dependencies.
 - [Main menu](../ports/xbox/native/game/native_fe_main_menu.c) has five authored
   entries; the new sixth Settings row now uses an owned native group child. Host
   configuration and a controller Video context are integrated; keyboard/mouse,

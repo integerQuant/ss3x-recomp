@@ -1,40 +1,37 @@
 # Current handoff
 
-One Main owns native Replay, gameplay, software input and runtime integration.
-Apply [workflow](active-workflow.md), [checklist](../knowledge/Work%20checklist.md),
+One Main owns native Replay, gameplay, software input and integration. Apply
+[workflow](active-workflow.md), [checklist](../knowledge/Work%20checklist.md),
 [plan](../knowledge/Development%20plan.md) and AGENTS. Local commits authorized.
-PR #2 is merged; Settings/widescreen/timing branch remains active. Uber is deferred.
+PR #2 is merged; Settings/widescreen branch remains active. Uber is deferred.
 
 ## Current checkpoint
 
-Video uses native Options artwork, owned label/value columns, focus and A/B help; original Options controls stay inactive. Main hides while its child
-is drawable. Correct directional slots and render-height intent fix navigation and
-aspect round-trips. Real successful Revert/timeout updates edited values to the
-restored configuration, retaining pending/error ownership.
+Owner accepted the Image Quality implementation effort. Native Video now has
+Display and Image Quality pages with shared staged settings and scoped defaults.
+Device-backed anisotropy, additive mip bias and authored-gamma brightness composition
+are source-integrated with version-6 host preferences/v1–v5 migration. Queue/capture
+snapshots retain sampling, UI stays original, and recovery retains restored quality.
+Main/independent source review, frozen-source optimized Debug production-title
+compilation (parallel4/audits0) and 26 isolated preference/capability checks passed.
+No game/window/GPU run was performed; live sampling/appearance/Apply/recovery/reuse
+and cross-device acceptance remain open at PC6/PC9.
 
-Shared authored menu composition remains coherent. Authenticated full-canvas grids,
-vertical/horizontal gradients, animated PDA backdrop and metal frame endpoints fill
-the wide camera while foreground artwork retains its proportions. Main/independent
-reviews and optimized Debug production-title compilation passed. Actual 1080p checks
-show readable Settings, coherent Main/Character/Peak, full-width title/character fades,
-HUD and repaired settled Pause background/frame; ordinary close exits zero.
-Controller navigation, aspect round-trip, live render change/15-second timeout restore,
-subsequent no-change Apply/Keep and Back/reopen have scoped runtime evidence.
-Finite evidence retains its limits; movie/startup proof and original inputs/saves remain preserved.
-The course indicator now consumes the adapted HUD scope with tighter single-view
-spacing; finite 1080p alignment and ordinary-close qualification passed. Original
-4:3/split bounds are source-preserved. Source pacing and physics remain 60 Hz.
+The preceding native Options-backed Settings page, shared widescreen composition,
+controller/aspect/live render-change/15-second recovery and compact HUD indicator
+retain their finite 1080p evidence. Original 4:3/split bounds are source-preserved;
+source pacing and physics remain 60 Hz. Whole-UI acceptance is not established.
 
 ## Next work
 
-PC0–PC14 remain partial/open beyond named components. Next: mode/failure/recovery
-qualification after readiness, or native filtering/mip bias/gamma and quality owners.
-Keyboard/mouse, translations, Auto/ultrawide, split/Replay/movie/PDA variants and
-sustained memory remain open. [Presentation](../knowledge/Graphics%20presentation.md)
-owns scope and [timing research](../knowledge/Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics)
-owns future high-refresh rendering with fixed 90 Hz physics; no rate change exists.
-Preserve scoped Script/audio/particle/terrain/numeric evidence. Tiling, seams, ramp joins,
-saved physics child, unknown HUD senders, secondary curves and finish/Replay/return/
-Career/audio remain open; unknown paths stay guarded.
-Original UI PNG reference exports stay outside Git; replacement loading is open.
+PC0–PC14 remain partial/open beyond named components. Image Quality acceptance,
+display mode/failure/reuse, keyboard/mouse, translations, Auto/ultrawide,
+split/Replay/movie/PDA variants and sustained memory remain open. LOD/distance/AA
+and fixed90Hz/high-refresh rendering retain their full dependency scopes.
+Tiling, terrain seams/ramp joins, firework variants, saved physics child, unknown
+HUD senders, secondary curves and finish/Replay/return/Career/audio remain open.
+Original UI/sky/course-art exports stay outside Git; replacement loading is open.
+Owner reports wrong-piece sky joins. Static original/native asset/UV/material/
+sampler/shader/queued-binding review found no mismatch; visual parity stays T7g8.
+Use existing evidence to isolate a join; no sky fix or fresh run exists.
 No publishing requested; media/builds/saves/raw evidence stay outside Git.
