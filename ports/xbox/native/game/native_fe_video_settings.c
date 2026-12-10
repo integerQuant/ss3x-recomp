@@ -9,6 +9,9 @@
 #include "native_ui_text.h"
 #include "native_ui_group.h"
 #include "native_ui_screen.h"
+#include "native_ui_fonts.h"
+#include "native_font_measure.h"
+#include "native_renderer_internal.h"
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -131,7 +134,26 @@ static int refresh(struct video_context *v,struct ssx3_host_video_snapshot *s)
   if(status==strings[VIDEO_HELP]&&(!v->capabilities.presentation_mask||present>=SSX3_HOST_VIDEO_PRESENT_COUNT||!(v->capabilities.presentation_mask&(UINT32_C(1)<<present))))status=strings[VIDEO_UNAVAILABLE];
   snprintf(text[10],sizeof text[10],"%s",status);
  }
- for(unsigned i=0;i<11;i++)if(strcmp(v->cached[i],text[i])){e=set_text(v->lines[i],text[i]);if(e)return e;memcpy(v->cached[i],text[i],strlen(text[i])+1);}
+ for(unsigned i=0;i<11;i++)if(strcmp(v->cached[i],text[i])){
+  struct ssx3_ui_text *line=v->lines[i];e=set_text(line,text[i]);if(e)return e;
+  line->object.scale[0]=line->object.scale[1]=0.65f;
+  struct ssx3_ui_engine *engine=v->context.base.engine;
+  struct ssx3_native_font_resource *font=engine->fonts?engine->fonts->entries[line->text_flags&3u].font:NULL;
+  if(font&&engine->text_globals&&line->text_buffer){struct ssx3_native_font_instance style=font->style;
+   ssx3_ui_text_prepare_font(line,&style,style.base_scale_x,style.base_scale_y,engine->text_globals);
+   float bounds[4];ssx3_native_font_measure16(&style,style.scale_x,style.scale_y,line->text_buffer,bounds,0);
+   float shadow_x=style.shadow_x<0.0f?-style.shadow_x:style.shadow_x;
+   float shadow_y=style.shadow_y<0.0f?-style.shadow_y:style.shadow_y;
+   float width=bounds[2]-shadow_x,available_x=430.0f-shadow_x,available_y=23.0f-shadow_y;
+   float factor=1.0f;
+   if(available_x<=0.0f||available_y<=0.0f)factor=0.0f;
+   else {if(width>available_x)factor=available_x/width;
+    float height=(float)font->data.line_height*style.scale_y;
+    if(height>available_y&&available_y/height<factor)factor=available_y/height;}
+   float scale=0.65f*factor;
+   line->object.scale[0]=line->object.scale[1]=scale;}
+  memcpy(v->cached[i],text[i],strlen(text[i])+1);
+ }
  return 0;
 }
 static int change_choice(struct video_context *v,struct ssx3_host_video_preferences *p,unsigned row)
@@ -228,16 +250,26 @@ static int activate(struct ssx3_ui_context *base,int *error)
  if(!v->activate_stage){enum ssx3_ui_engine_status st=ssx3_ui_engine_open_screen(base->engine,&v->screen,base,ssx3_ui_name_id("111resetopts"),v->parent->frontend->process->ui_object_initial);
   if(st!=SSX3_UI_ENGINE_OK){v->activate_error=*error=EIO;return 0;}v->activate_stage=1;}
  if(v->activate_stage==1){for(size_t i=0;i<v->screen->graph.count;i++){struct ssx3_ui_object *o=v->screen->graph.objects[i];
-  if(o&&o->definition&&(o->definition->node_kind==2||o->definition->node_kind==3||o->definition->node_kind==7))o->flags=(o->flags&~UINT32_C(0x40))|0x20u;}v->activate_stage=2;}
+  if(o&&o->definition&&(o->definition->node_kind==2||o->definition->node_kind==3||o->definition->node_kind==7||o->identifier==UINT32_C(0x0885e124)||o->identifier==UINT32_C(0x7e81)))o->flags=(o->flags&~UINT32_C(0x40))|0x20u;}
+  if(ssx3_ui_event_enqueue(&v->screen->events,0,0)!=SSX3_UI_ACTION_OK){*error=ENOMEM;return 0;}v->activate_stage=2;}
  if(!v->rows){
   struct ssx3_ui_group *rows=calloc(1,sizeof *rows);if(!rows){*error=ENOMEM;return 0;}
-  const float origin[3]={0};ssx3_ui_group_construct(rows,origin);
-  if(!ssx3_ui_screen_append_dynamic(v->screen,&rows->object)){free(rows);*error=EINVAL;return 0;}v->rows=rows;
+  const float origin[3]={-79.0f,-28.0f,0};ssx3_ui_group_construct(rows,origin);
+  struct ssx3_ui_object *panel=ssx3_ui_graph_find(&v->screen->graph,UINT32_C(0x376566));
+  if(!panel||!panel->definition||panel->definition->node_kind!=0){free(rows);*error=ENODATA;return 0;}
+  rows->object.screen=v->screen;ssx3_ui_group_append((struct ssx3_ui_group *)panel,&rows->object);v->rows=rows;
  }
  while(v->activate_count<11){unsigned i=v->activate_count;
+  struct ssx3_ui_object *source=ssx3_ui_graph_find(&v->screen->graph,UINT32_C(0x7fc3));
+  if(!source||!ssx3_ui_text_is(source)){*error=ENODATA;return 0;}
+  struct ssx3_ui_text *reference=(struct ssx3_ui_text *)source;
   struct ssx3_ui_text *t=calloc(1,sizeof *t);if(!t){*error=ENOMEM;return 0;}
-  const float pos[3]={100.0f,72.0f+25.0f*i,0};ssx3_ui_text_construct(t,v->screen,pos,ssx3_native_process_ui_text.default_vector);ssx3_ui_text_bind_node(t);
+  const float pos[3]={100.0f,72.0f+25.0f*i,0};ssx3_ui_text_construct(t,v->screen,pos,reference->default_first);ssx3_ui_text_bind_node(t);
   memset(t->object.rotation,0,sizeof t->object.rotation);
+  unsigned priority=(source->flags>>8)&31u;if(priority<31u)++priority;
+  t->object.flags=(t->object.flags&~UINT32_C(0x7ff00))|(source->flags&UINT32_C(0x7e000))|(priority<<8);
+  memcpy(t->default_second,reference->default_second,sizeof t->default_second);memcpy(t->explicit_color,reference->explicit_color,sizeof t->explicit_color);t->text_flags=reference->text_flags;
+  t->object.scale[0]=t->object.scale[1]=0.65f;
   ssx3_ui_group_append(v->rows,&t->object);v->lines[i]=t;++v->activate_count;
  }
  struct ssx3_host_video_snapshot s;int e=refresh(v,&s);if(e){*error=e;return 0;}return 1;
@@ -258,7 +290,29 @@ static int deactivate(struct ssx3_ui_context *base,int arg,int *complete,int *er
 static int close_screens(struct ssx3_ui_context *base,int *error)
 {struct video_context *v=(void *)base;*error=0;ssx3_ui_context_close_screens(base);v->screen=NULL;v->rows=NULL;memset(v->lines,0,sizeof v->lines);memset(v->cached,0,sizeof v->cached);v->activate_stage=v->activate_count=0;v->activate_error=0;return 1;}
 static void draw(struct ssx3_ui_context *base,struct ssx3_renderer *r,struct ssx3_command_banks *b)
-{ssx3_fe_ui_context_draw_screens(base,r,b);}
+{
+ struct video_context *v=(void *)base;
+ static const uint32_t ids[]={0x065adea5,0x09797985,0x02bb75c5,0x0ecd9825,0x059e7b67};
+ struct ssx3_ui_object *objects[5];float position[5][2],scale[5][2];
+ if(!v->screen)return;
+ for(unsigned i=0;i<5;i++){objects[i]=ssx3_ui_graph_find(&v->screen->graph,ids[i]);
+  if(!objects[i]||!objects[i]->definition||objects[i]->definition->node_kind!=8){if(!r->native_error)r->native_error=ENODATA;ssx3_renderer_native_fail(r);return;}}
+ for(unsigned i=0;i<5;i++){struct ssx3_ui_object *o=objects[i];
+  memcpy(position[i],o->position,sizeof position[i]);memcpy(scale[i],o->scale,sizeof scale[i]);
+  o->position[0]=241.0f+(o->position[0]-248.0f)*1.05f;o->position[1]=177.0f+(o->position[1]-203.0f)*1.35f;
+  o->scale[0]*=1.05f;o->scale[1]*=1.35f;}
+ ssx3_fe_ui_context_draw_screens(base,r,b);
+ for(unsigned i=0;i<5;i++){memcpy(objects[i]->position,position[i],sizeof position[i]);memcpy(objects[i]->scale,scale[i],sizeof scale[i]);}
+}
+static int skin_notice(struct ssx3_ui_context *base,struct ssx3_ui_object *object,uint32_t code,int *error)
+{
+ struct video_context *v=(void *)base;
+ if(!object||object->screen!=v->screen||!object->definition||object->definition->node_kind!=7||
+    (object->identifier!=UINT32_C(0x7fc3)&&object->identifier!=UINT32_C(0x74f))||(code!=1u&&code!=2u)){
+  *error=ENOTSUP;return 0;
+ }
+ *error=0;return 1;
+}
 int ssx3_fe_video_settings_prepare_retire(struct ssx3_ui_context *base)
 {
  if(!base||base->ops!=&ops)return EINVAL;struct video_context *v=(void *)base;struct ssx3_host_video_snapshot s;
@@ -269,7 +323,7 @@ int ssx3_fe_video_settings_prepare_retire(struct ssx3_ui_context *base)
 }
 static int destroy(struct ssx3_ui_context_owner *owner,struct ssx3_ui_context *base)
 {struct video_context *v=(void *)base;if(owner!=&v->allocation||base->registered||ssx3_fe_video_settings_prepare_retire(base))return 0;ssx3_ui_context_close(base);ssx3_host_video_capabilities_clear(&v->capabilities);if(v->parent->video_settings_context==base)v->parent->video_settings_context=NULL;free(v);return 1;}
-static const struct ssx3_ui_context_ops ops={.activate=activate,.transition=transition,.apply_activation=apply,.poll_deactivation=poll,.deactivate_operation=deactivate,.close_screens=close_screens,.update_input=input,.pre_screen_input=pre_input,.draw=draw};
+static const struct ssx3_ui_context_ops ops={.activate=activate,.transition=transition,.apply_activation=apply,.poll_deactivation=poll,.deactivate_operation=deactivate,.close_screens=close_screens,.update_input=input,.pre_screen_input=pre_input,.draw=draw,.menu_notify=skin_notice};
 int ssx3_fe_video_settings_is_context(const struct ssx3_ui_context *base){return base&&base->ops==&ops;}
 int ssx3_fe_video_settings_open(struct ssx3_fe_main_menu *parent,int *error)
 {

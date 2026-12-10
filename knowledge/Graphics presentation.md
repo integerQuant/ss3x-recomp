@@ -85,8 +85,8 @@ limits are checked after physical-device initialization, including first startup
 The default is FIFO; source frame pacing and physics rate are unchanged.
 
 The connected source passed Main and independent reviews and optimized Debug
-production-title compilation. No game/window/native test execution or
-image inspection was performed; runtime mode, hotplug and recovery acceptance remain open.
+production-title compilation. The finite 1080p qualification below passed; broader
+mode, hotplug and recovery acceptance remain open.
 
 ## Independent render resolution
 
@@ -140,8 +140,8 @@ per-job ceiling. These are backing limits, not measured total RAM/VRAM consumpti
 a 2 GB reservation or a performance claim.
 
 Main and independent connected source reviews and optimized Debug production-title
-compilation passed. No game/window/test executable or image inspection. Runtime apply,
-rollback, captures, loading, reuse, memory and visual acceptance remain open.
+compilation passed. Cold saved-size replacement reached the finite 1080p route below.
+Live Apply/rollback, broader captures, loading, reuse and memory acceptance remain open.
 
 ## Widescreen layout
 
@@ -179,17 +179,46 @@ rectangles adjust their UVs without changing decoder/audio clocks. Stream-pause 
 sample the centered logical region; capture blits and retained frame versions keep
 actual image dimensions. The original 4:3 paths remain the reference.
 
-Main and independent source reviews cover the connected camera/layout/draw ownership.
-Production-title compilation passed. The owner-authorized 16:9/1080p visual check
-opened a window that remained black before any observable movie, menu or HUD.
-The physical window reached 1920×1080; actual internal extent and stalled startup
-stage were not established. The log has no native first cause. A close request was
-followed by wrapper SIGTERM, so clean native retirement is unqualified. No layout
-acceptance follows from these captures. Main and independent static review found
-no demonstrated cold-restore wait cycle; the startup cause remains open.
-Main menu, gameplay, split view, Replay, movies, captures, live recovery and memory
-qualification remain open. This does not establish a fix for reported tiling,
-sparse terrain seams or frame drops.
+The first saved-1080p startup stalled because the resolution gate blocked retirement
+of the acknowledged present whose resource hold prevented target replacement. The
+queue now claims only genuine acknowledged retirements during replacement; cleanup
+retains busy/timeout work and reports terminal failures. Terminal close remains
+observable after lower graphics cleanup, allowing Settings to finish closing.
+
+The visual check also exposed missing native UI dependencies. Settings now derives
+its position from live authored rows and supplies its own focus, orange selector and
+description. Video initializes the borrowed panel's real actions, handles only its
+known activation notices, retains its opening animation and gives measured native
+text a foreground layer. Related labels/icons share measured placement; transformed
+sprite/mesh bounds and actual font widths feed anchoring. Proven full-canvas
+backgrounds expand through transient vertices. UI owns and restores its viewport.
+Map and template screens retain one centered composition: moving their separate
+labels, locks, decorative borders and picture roots independently broke their
+original alignment. Other menu/HUD groups keep their adaptive policy.
+
+Per-view gameplay tint previously covered only the centered text/icon canvas,
+leaving vertical boundaries at the old 4:3 edges. A typed full-frame orthographic
+role covers the physical view for those strips and controller-notice backing.
+Geometry, colors, blending, scissor and 4:3/offscreen behavior remain unchanged.
+Queued snapshots and camera restores preserve that role.
+
+Known graphics-host closure can cancel a real gameplay draw. Its frame-error origin
+now survives module and process retirement, so the title does not promote that same
+expected cancellation into a new failure. Independent child, Script, start, file,
+operation and cleanup failures remain separately reportable, including ECANCELED.
+The exact canceled-draw branch is source-reviewed and compiled; the final ordinary
+close passed without reproducing that branch.
+
+Main and independent reviews and production-title compilation passed. Actual
+1920×1080 checks reached readable Settings → Video, controller navigation, Back and
+reopen; aligned Peak labels/locks/map; Snow Jam race HUD; settled Pause and Return;
+and normal window close with exit zero. Colorful intro playback preserved a
+1440×1080 original-aspect image with 240-pixel black side bars. Captures use the
+actual compositor window; direct X11 Vulkan capture was found to retain stale pixels.
+This finite single-player route is accepted. Full Apply/Keep/Revert/timeout/failure,
+16:10, split view, Replay, other movie variants, PDA artwork and sustained memory
+qualification remain open. No fix for reported whole-screen tiling, sparse terrain
+seams or frame drops is established; simulation/media clocks remain unchanged.
 
 ## Live VSync selection
 
@@ -213,8 +242,8 @@ their existing real ownership in every mode. This does not claim scanout complet
 a performance improvement, unlimited rendering or 90 Hz simulation.
 
 The connected VSync source passed Main and independent review and optimized Debug
-production-title compilation. No game/window/test execution or image inspection; native
-mode, timeout, failure, reuse and driver behavior remain unqualified.
+production-title compilation. The finite 1080p route retained FIFO; alternative
+mode changes, timeout, failure, reuse and driver behavior remain unqualified.
 
 ## Settings confirmation and UI
 
@@ -317,10 +346,15 @@ boundary/retirement variants and gameplay performance remain unqualified.
 The saved moving-race interval, before the latest numeric optimization, averages
 about 0.39 CPU cores across all title threads and 15% device-wide GPU activity
 (2–22% sampled range). These interval averages do not measure the slow sections,
-prove frame headroom or describe the latest binary's consumption. Process RAM,
-peak working set and per-process VRAM were not collected; there is no current
-game process to sample. Low aggregate utilization can coexist with serialized
-work and the genuine waits visible in the thread samples.
+prove frame headroom or describe the latest binary's CPU/GPU utilization. Low
+aggregate utilization can coexist with serialized work and genuine waits.
+
+The later brief 1080p startup/menu/Snow Jam/Pause route reported about 233 MiB peak
+process RSS, 132 MiB sampled per-process resident VRAM and 18 MiB GTT, with no swap.
+Tracked Vulkan reservations peaked near 108 MiB with no arena fallbacks or budget
+refusals. These different memory categories must not be summed as unique memory.
+This short route does not measure the sustained slow sections or establish a
+performance gain or whole-game memory bound.
 
 The title and manual launcher impose no process RAM limit or CPU affinity cap.
 The [Vulkan context](../ports/xbox/runtime/gpu_vulkan_core.h) does cap its tracked
@@ -332,7 +366,7 @@ and uniform arenas check remaining allowance before allocation. Budget pressure
 could therefore affect that reuse even without an explicit allocation refusal;
 the saved run did not record reservation peaks or arena admission/fallback counts.
 
-Future title validation now records actual executable-matched PID CPU ticks,
+Title validation records actual executable-matched PID CPU ticks,
 resident/high-water RAM and deduplicated DRM clients at half-second intervals.
 Each client retains its own memory regions and engine counters; shared buffers,
 CPU mappings and GPU regions must not be summed as unique game memory. Missing

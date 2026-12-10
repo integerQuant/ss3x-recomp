@@ -11,6 +11,8 @@ struct ssx3_native_process_state_retirement {
  struct ssx3_native_game_state *current;
  unsigned stage,current_stopped,complete;
  int consumed_error,operation_error,cleanup_error;
+ int module_frame_operation_error,module_other_operation_error;
+ unsigned module_frame_host_cancelled;
 };
 int ssx3_native_process_state_retirement_continue(struct ssx3_native_process_state_retirement *,
  struct ssx3_native_game_process_input *,struct ssx3_native_first_state_process *,int *);

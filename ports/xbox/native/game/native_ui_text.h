@@ -29,6 +29,7 @@ struct ssx3_ui_locale;
 struct ssx3_native_font_instance;
 struct ssx3_native_font_resource;
 void ssx3_ui_text_bind_node(struct ssx3_ui_text *);
+int ssx3_ui_text_is(const struct ssx3_ui_object *);
 void ssx3_ui_text_construct(struct ssx3_ui_text *,struct ssx3_ui_screen *,const float initial[3],const float default_vector[4]);
 int ssx3_ui_text_load(struct ssx3_ui_text *,const void *,size_t,const struct ssx3_ui_node_definition *);
 /* The localization owner admits a distinct, terminated UTF-16 source and

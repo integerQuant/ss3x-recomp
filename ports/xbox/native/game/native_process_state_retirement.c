@@ -48,6 +48,12 @@ static int retire_module(struct ssx3_native_process_state_retirement *o,struct s
  struct ssx3_native_module_retirement_outcome child={0};
  struct ssx3_native_game_state_result r=ssx3_native_production_game_module_abort_continue(s,&child);
  if(child.operation_error&&!o->operation_error)o->operation_error=child.operation_error;
+ if(child.frame_operation_error){
+  if(!o->module_frame_operation_error){o->module_frame_operation_error=child.frame_operation_error;o->module_frame_host_cancelled=child.frame_host_cancelled;}
+  else if(o->module_frame_host_cancelled&&(!child.frame_host_cancelled||child.frame_operation_error!=o->module_frame_operation_error)&&!o->module_other_operation_error)
+   o->module_other_operation_error=child.frame_operation_error;
+ }
+ if(child.other_operation_error&&!o->module_other_operation_error)o->module_other_operation_error=child.other_operation_error;
  if(child.cleanup_error&&!o->cleanup_error)o->cleanup_error=child.cleanup_error;
  if(!child.completed)return r.native_error?r.native_error:EBUSY;
  if(r.native_error&&!o->consumed_error)o->consumed_error=r.native_error;

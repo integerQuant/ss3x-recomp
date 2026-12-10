@@ -11,6 +11,7 @@ struct ssx3_fe_main_menu {
  struct ssx3_ui_screen *screen;
  struct ssx3_ui_object *pending_choice;
  struct ssx3_ui_object *video_settings_row;
+ struct ssx3_ui_object *video_settings_description;
  struct ssx3_ui_context *video_settings_context;
  struct ssx3_fe_multi_popup *mode_popup;
  int32_t selecting_controller;

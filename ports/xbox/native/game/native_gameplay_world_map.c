@@ -82,7 +82,7 @@ static int activate(struct ssx3_ui_context *base,int *error)
  if(s->abort_active){*error=EBUSY;return 0;}
  if(s->failure){*error=s->failure;return 0;}const float *initial=g->process->frontend->ui_object_initial;if(!initial){*error=ENODATA;return 0;}
  if(!s->stage){mode->map_context_kind=s->kind;enum ssx3_ui_engine_status st=ssx3_ui_engine_open_screen(base->engine,&s->map.map,base,ssx3_ui_name_id("Map"),initial);
-  if(st!=SSX3_UI_ENGINE_OK){*error=base->engine->native_error?base->engine->native_error:EIO;return 0;}s->map.background=s->map.map;s->stage=1;}
+  if(st!=SSX3_UI_ENGINE_OK){*error=base->engine->native_error?base->engine->native_error:EIO;return 0;}s->map.map->centered_composition=1;s->map.background=s->map.map;s->stage=1;}
  if(s->stage==1&&(s->kind==1||s->kind>=3)&&!s->pda_opened){int e=ssx3_gameplay_pda_open(g);if(g->process->message_center.pda)s->pda_opened=1;if(e){*error=e;return 0;}}
  if(s->stage==1){if(ssx3_ui_event_enqueue(&s->map.map->events,0,0)!=SSX3_UI_ACTION_OK){*error=ENOMEM;return 0;}s->stage=2;}
  if(s->stage==2){int32_t state=0;int e=ssx3_native_gameplay_viewport_state(g,&state);if(e){*error=e;return 0;}if(state){e=ssx3_native_gameplay_viewport_reset(g);if(e){*error=e;return 0;}s->viewport_resume=state==1||state==3;}s->stage=3;}

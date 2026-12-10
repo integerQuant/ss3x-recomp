@@ -370,15 +370,17 @@ old component-closure exception as permission to omit a production dependency.
   Source-reviewed and production-title compiled; runtime acceptance remains pending. No game clock
   or wider projection changes. See [render resolution](Graphics%20presentation.md#independent-render-resolution).
 
-- The renderer previously guarded all default targets to 4:3, and UI placement
-  assumed a fixed canvas. Explicit 16:10/16:9 now extends the horizontal scene,
-  carries real projection roles through queued draws and adapts HUD/menu groups
-  without stretching text/icons. Movies keep original framing with black bars.
-  Live camera refresh, centered pause crops and version-5 aspect persistence join
-  the existing target replacement and Keep/Revert ownership. Source-reviewed and production-title compiled;
-  runtime acceptance remains pending. The authorized 16:9/1080p attempt remained
-  black before observable movie/menu/HUD content; startup stage and cause are
-  unresolved. Original simulation/media clocks remain unchanged. See [widescreen layout](Graphics%20presentation.md#widescreen-layout).
+- The renderer previously guarded default targets to 4:3 and UI placement assumed
+  a fixed canvas. Explicit 16:10/16:9 projection, typed queued layout roles, adaptive
+  HUD/menu groups and original-aspect movie bars are integrated. Saved-resolution
+  startup also required genuine acknowledged-frame retirement while the resize
+  gate is active. Settings needed live row placement/focus, borrowed-panel lifecycle,
+  readable foreground text and shared composition for Map/template roots. Per-view
+  tint now covers the actual wide frame. Source reviews and production compilation
+  passed; the finite 1080p movie/menu/Settings/Peak/HUD/Pause/close route passed.
+  Broader mode/Apply/recovery, split/Replay/PDA artwork and movie variants remain
+  open. Original simulation/media clocks are unchanged. See
+  [widescreen layout](Graphics%20presentation.md#widescreen-layout).
 
 ## Native cancellation and shutdown
 
@@ -388,6 +390,10 @@ a completed stop can report an error while still allowing allocation destruction
 UI retirement retains the exact child after it leaves the context list. Replay
 cancellation releases refresh queries and camera operations before incoming actors.
 Module cancellation joins WScript before UI that depends on those Script owners.
+Known graphics-host-close frame cancellations now retain their origin through
+module/process retirement. Only the matching duplicate is filtered at the title;
+independent operation and cleanup failures remain reportable. The final ordinary
+close passed; exact canceled-draw branch qualification remains open.
 
 File workers reject self-join before locking; pending requests retain their buffers.
 Consumed close and unlock errors survive later waits. MIDI unregister removes its

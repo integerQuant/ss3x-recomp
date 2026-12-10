@@ -110,7 +110,11 @@ static int seed_game_random(struct ssx3_native_title_entry *t)
 static int retire_failed_states(struct ssx3_native_title_entry *t)
 {
  int done=0,error=ssx3_native_process_state_retirement_continue(&t->state_retirement,&t->engine,&t->frontend,&done);
- if(t->state_retirement.operation_error&&!t->consumed_operation_error)t->consumed_operation_error=t->state_retirement.operation_error;
+ int expected_frame=t->state_retirement.module_frame_host_cancelled&&
+  t->state_retirement.module_frame_operation_error==ECANCELED&&atomic_load(&t->host_cancelled)&&
+  t->graphics.failed&&t->graphics.first_failure.code==SSX3_NATIVE_GRAPHICS_HOST_CLOSED;
+ int operation=expected_frame?t->state_retirement.module_other_operation_error:t->state_retirement.operation_error;
+ if(operation&&!t->consumed_operation_error)t->consumed_operation_error=operation;
  if(t->state_retirement.cleanup_error&&!t->consumed_cleanup_error)t->consumed_cleanup_error=t->state_retirement.cleanup_error;
  if(!done)return error?error:EBUSY;
  return 0;
@@ -351,8 +355,8 @@ done:
  }
  /* Report a consumed save-operation failure after every real owner has
   * retired; it is not a request to retry already completed cleanup. */
- if(t->consumed_operation_error&&!(t->consumed_operation_error==ECANCELED&&atomic_load(&t->host_cancelled)&&t->engine.loop.host_cancelled)&&
-    (!atomic_load(&t->source_error)||atomic_load(&t->host_cancelled))){atomic_store(&t->source_error,t->consumed_operation_error);atomic_store(&t->host_cancelled,0);}
+ if(t->consumed_operation_error&&(!atomic_load(&t->source_error)||atomic_load(&t->host_cancelled))){
+  atomic_store(&t->source_error,t->consumed_operation_error);atomic_store(&t->host_cancelled,0);}
  if(t->frontend.save_close_error&&(!atomic_load(&t->source_error)||atomic_load(&t->host_cancelled))){
   atomic_store(&t->source_error,t->frontend.save_close_error);atomic_store(&t->host_cancelled,0);
  }

@@ -15,6 +15,8 @@
 #include "native_renderer.h"
 #include "native_graphics_owner.h"
 #include "native_widescreen.h"
+#include "native_ui_fonts.h"
+#include "native_font_measure.h"
 #include <stdlib.h>
 #include <errno.h>
 #include <stdio.h>
@@ -236,9 +238,24 @@ static void wide_bounds(const struct ssx3_ui_object *o,float parent,unsigned dep
  if(kind==9){const struct ssx3_ui_progress *p=(const struct ssx3_ui_progress *)o;wide_bounds(p->background,x,depth+1,left,right,found);wide_bounds(p->fill,x,depth+1,left,right,found);return;}
  if(kind==17){const struct ssx3_ui_scrollbar *p=(const struct ssx3_ui_scrollbar *)o;wide_bounds(p->track,x,depth+1,left,right,found);wide_bounds(p->thumb,x,depth+1,left,right,found);return;}
  float a=x,b=x;
- if(o->node_ops&&o->node_ops->extent){float size[3]={0};o->node_ops->extent(o,size);
-  if(kind==1){float position[3]={x,0,0};ssx3_ui_sprite_anchor(position,size,o->flags);a=position[0];b=a+size[0];}
-  else b=x+size[0];
+ if(kind==1){float positions[4][4];
+  if(ssx3_ui_sprite_positions((const struct ssx3_ui_sprite *)o,parent,0,positions)){
+   a=b=positions[0][0];for(unsigned i=1;i<4;i++){if(positions[i][0]<a)a=positions[i][0];if(positions[i][0]>b)b=positions[i][0];}}
+ }else if(ssx3_ui_text_is(o)){
+  const struct ssx3_ui_text *t=(const struct ssx3_ui_text *)o;
+  struct ssx3_ui_engine *engine=o->screen&&o->screen->context?o->screen->context->engine:NULL;
+  struct ssx3_native_font_resource *font=engine&&engine->fonts?engine->fonts->entries[t->text_flags&3u].font:NULL;
+  if(font&&engine->text_globals&&t->text_buffer){struct ssx3_native_font_instance style=font->style;
+   ssx3_ui_text_prepare_font(t,&style,style.base_scale_x,style.base_scale_y,engine->text_globals);
+   float width=0.0f;
+   for(int32_t i=0;i<t->line_count;i++){const uint16_t *line=i?t->line_starts[i]:t->text_buffer;float bounds[4];
+    ssx3_native_font_measure16(&style,o->scale[0],o->scale[1],line,bounds,0);if(bounds[2]>width)width=bounds[2];}
+   unsigned anchor=(o->flags>>13)&0x3fu;if(!(anchor&8u))a=x-((anchor&0x20u)?width:width*0.5f);b=a+width;
+  }
+ }else if(kind==8){const struct ssx3_ui_mesh *m=(const struct ssx3_ui_mesh *)o;
+  if(m->source_positions&&m->vertex_count){a=b=x+m->source_positions[0][0]*o->scale[0];
+   for(size_t i=1;i<m->vertex_count;i++){float v=x+m->source_positions[i][0]*o->scale[0];if(v<a)a=v;if(v>b)b=v;}}
+ }else if(o->node_ops&&o->node_ops->extent){float size[3]={0};o->node_ops->extent(o,size);b=x+size[0];
  }
  if(b<a){float q=a;a=b;b=q;}
  if(!*found){*left=a;*right=b;*found=1;}else{if(a<*left)*left=a;if(b>*right)*right=b;}
@@ -247,7 +264,7 @@ void ssx3_ui_screen_draw(struct ssx3_ui_screen *s,struct ssx3_renderer *r,
  struct ssx3_command_banks *banks,float parent_x,float parent_y)
 {
  float margin=0.0f;
- if(r->graphics&&r->graphics->color_target==r->default_color_target)
+ if(!s->centered_composition&&r->graphics&&r->graphics->color_target==r->default_color_target)
   margin=ssx3_widescreen_margin(r->graphics->default_width,r->graphics->default_height);
  if(margin>0.0f&&r->camera&&r->camera->projection==0.0f&&r->camera->vector[2]>0.0f)
   margin*=r->camera->vector[2]/640.0f;
@@ -256,7 +273,18 @@ void ssx3_ui_screen_draw(struct ssx3_ui_screen *s,struct ssx3_renderer *r,
    float y=ssx3_native_original_add_f32(parent_y,s->root.position[1]);
    float x=ssx3_native_original_add_f32(parent_x,s->root.position[0]);
    if(margin>0.0f){float left=0,right=0;int found=0;wide_bounds(o,x,0,&left,&right,&found);
-    if(found){float factor=((left+right)*0.5f-320.0f)/160.0f;if(factor< -1.0f)factor=-1.0f;if(factor>1.0f)factor=1.0f;x+=margin*factor;}}
+    if(found){
+     unsigned kind=o->definition?o->definition->node_kind:UINT32_MAX;
+     if((kind==1||ssx3_ui_text_is(o))&&right-left<320.0f){
+      int changed;do{changed=0;for(struct ssx3_ui_object *peer=s->first;peer;peer=peer->next){
+      unsigned peer_kind=peer->definition?peer->definition->node_kind:UINT32_MAX;
+      if(peer==o||!(peer->flags&0x40u)||(peer_kind!=1&&!ssx3_ui_text_is(peer)))continue;
+      float dy=peer->position[1]-o->position[1];if(dy< -16.0f||dy>16.0f)continue;
+      float a=0,b=0;int valid=0;wide_bounds(peer,x,0,&a,&b,&valid);
+      if(valid&&b-a<320.0f&&a<=right+24.0f&&b>=left-24.0f){if(a<left){left=a;changed=1;}if(b>right){right=b;changed=1;}}
+      }}while(changed);
+     }
+     float factor=right-left>=640.0f?0.0f:((left+right)*0.5f-320.0f)/160.0f;if(factor< -1.0f)factor=-1.0f;if(factor>1.0f)factor=1.0f;x+=margin*factor;}}
    o->node_ops->draw(o,r,banks,x,y);
    if(ssx3_renderer_has_error(r))return;
   }

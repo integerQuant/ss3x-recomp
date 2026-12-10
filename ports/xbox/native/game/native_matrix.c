@@ -111,7 +111,7 @@ static void transpose_rows(float out[4][4], const float in[16])
 /* 1BB220: update the projection and its derived shader matrices. */
 void ssx3_renderer_set_first_transform(struct ssx3_renderer *r, const float in[16])
 {
-    r->actual_projection_known=0;r->actual_projection_ortho=0;r->actual_projection_default=0;
+    r->actual_projection_known=0;r->actual_projection_ortho=0;r->actual_projection_default=0;r->actual_projection_full_frame=0;
     r->actual_projection_width=r->actual_projection_height=0;
     memmove(r->first_transform, in, sizeof r->first_transform);
     ssx3_matrix_multiply(r->final_transform, r->first_transform,
@@ -122,8 +122,9 @@ void ssx3_renderer_set_first_transform(struct ssx3_renderer *r, const float in[1
 void ssx3_renderer_set_first_projection(struct ssx3_renderer *r,const float in[16],unsigned kind,uint32_t width,uint32_t height,unsigned target_default)
 {
     ssx3_renderer_set_first_transform(r,in);
-    if(kind!=SSX3_PROJECTION_ORTHOGRAPHIC&&kind!=SSX3_PROJECTION_PERSPECTIVE)return;
-    r->actual_projection_known=1;r->actual_projection_ortho=kind==SSX3_PROJECTION_ORTHOGRAPHIC;
+    if(kind!=SSX3_PROJECTION_ORTHOGRAPHIC&&kind!=SSX3_PROJECTION_PERSPECTIVE&&kind!=SSX3_PROJECTION_ORTHOGRAPHIC_FRAME)return;
+    r->actual_projection_known=1;r->actual_projection_ortho=kind==SSX3_PROJECTION_ORTHOGRAPHIC||kind==SSX3_PROJECTION_ORTHOGRAPHIC_FRAME;
+    r->actual_projection_full_frame=kind==SSX3_PROJECTION_ORTHOGRAPHIC_FRAME;
     r->actual_projection_default=kind==SSX3_PROJECTION_PERSPECTIVE&&target_default;
     r->actual_projection_width=width;r->actual_projection_height=height;
 }

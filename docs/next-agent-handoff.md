@@ -3,36 +3,37 @@
 One Main owns native Replay, gameplay, software input and runtime integration.
 Apply [workflow](active-workflow.md), [checklist](../knowledge/Work%20checklist.md),
 [plan](../knowledge/Development%20plan.md) and AGENTS. Local commits authorized.
-PR #2 is merged; Settings/widescreen/timing branch remains active.
-One owner-authorized 16:9/1080p visual attempt ended; Uber remains deferred.
+PR #2 is merged; Settings/widescreen/timing branch remains active. Uber is deferred.
 
-## Active implementation
+## Current checkpoint
 
 [Widescreen layout](../knowledge/Graphics%20presentation.md#widescreen-layout)
-now joins Settings aspect choices 4:3/16:10/16:9, v5 preferences/v1–v4 migration,
-actual source-resource replacement and 15-second Keep/Revert. World projection
-extends horizontally with stable vertical framing; typed projection snapshots,
-frustum/lens/occlusion mapping, adaptive HUD/menu groups, solid backgrounds,
-original-aspect movie bars and centered capture crops are source-integrated.
-Main and independent source reviews and production-title compilation passed.
-The visual attempt stayed black before any observable movie/menu/HUD. Physical
-window reached 1920×1080; actual internal extent/stalled stage remain unknown.
-Log lacks native first cause; wrapper SIGTERM does not prove clean retirement.
-No menu/HUD/movie, capture, memory or driver qualification is claimed.
+includes aspect 4:3/16:10/16:9, v5 preferences/v1–v4 migration, recoverable source
+replacement, display/mode/refresh/VSync and 15-second Keep/Revert. Source pacing
+and physics remain 60 Hz; fixed 90 Hz physics is researched, not implemented.
 
-Earlier independent render resolution, monitor/window/fullscreen/refresh and VSync
-remain compiled. Defaults retain 1280×960/4:3; aspect presets reach 3072×1920 or
-3200×1800 with capability bounds. Auto/ultrawide and broader layout qualification
-remain open. Next checkpoint: identify the black-startup cause through actual
-entry-stage and retained-wait evidence, repair its full dependency, then complete
-the requested movie/menu/HUD captures. Filtering/mip bias/gamma and input stay open.
-PC0–PC14 retain full scope. [Timing research](../knowledge/Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics)
-defines future fixed 90 Hz physics; source pacing/simulation remain 60 Hz.
+Saved-1080p startup deadlock is corrected through actual acknowledged-frame
+retirement while the resolution gate is active. Connected UI fixes include live
+Settings placement/focus, complete borrowed Video panel activation and foreground
+text, measured help placement/full backgrounds, centered Map/template composition,
+UI viewport ownership and full-frame per-view tint. Typed graphics-close frame
+provenance preserves independent retirement failures.
+Main/independent reviews and production-title compilation passed. PC9a accepts
+actual 1080p movie bars, readable Video/controller navigation/Back/reopen, aligned
+Peak composition, Snow Jam HUD, settled Pause/Return and ordinary close, exit zero.
+The exact canceled-draw branch is reviewed/compiled, not reproduced in final close.
+Evidence, failed captures, original inputs and isolated candidate saves are retained
+outside Git. No more runs are needed for this checkpoint.
 
-## Preserve
+## Next work
 
-Prior tint/clone, Autoload, Script/camera/radio, particle, safe track, profiling,
-numeric/query/mesh and 2× 4:3 work retain their evidence limits. Tiling, sparse seams,
-ramp joins, saved physics child, unidentified HUD senders, secondary curve backing
-and finish/Replay/return/Career/audio remain open. Keep unknown paths guarded;
-media/builds/saves/raw evidence stay outside Git. No further publishing requested.
+PC0–PC14 retain full scope. Next substantial checkpoint: complete live Apply/Keep/
+Revert/timeout/failure/reuse qualification after readiness, or native filtering/mip
+bias/gamma and quality dependencies. Keyboard/mouse, translations, Auto/ultrawide,
+PDA artwork, split/Replay/movie variants and sustained memory remain open.
+Preserve earlier scoped Script/audio/particle/terrain/numeric evidence. Tiling,
+sparse seams, ramp joins, saved physics child, unidentified HUD senders, secondary
+curve backing and finish/Replay/return/Career/audio remain open. Keep unknown paths
+guarded; media/builds/saves/raw evidence stay outside Git. No further publishing
+requested. [Timing research](../knowledge/Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics)
+owns future high-refresh rendering with fixed 90 Hz physics.

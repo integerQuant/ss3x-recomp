@@ -269,5 +269,7 @@ static void text_node_destroy(struct ssx3_ui_object *object)
  ssx3_ui_text_clear(text);ssx3_ui_object_destroy_base(object);
 }
 static const struct ssx3_ui_node_ops text_node_ops={text_node_draw,text_node_destroy};
+int ssx3_ui_text_is(const struct ssx3_ui_object *object)
+{return object&&object->node_ops==&text_node_ops;}
 void ssx3_ui_text_bind_node(struct ssx3_ui_text *text)
 {text->object.node_ops=&text_node_ops;}

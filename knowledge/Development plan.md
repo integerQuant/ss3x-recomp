@@ -31,7 +31,8 @@ Every exposed setting must apply during the running process; changing settings
 must not require a title restart, event restart or save reload. A short graphics
 reconfiguration pause is permitted. The [host foundation](Graphics%20presentation.md#settings-foundation)
 is now in implementation; the scope below remains the target, not feature or
-runtime acceptance. The no-run boundary remains in force.
+runtime acceptance. The owner has authorized 1080p visual qualification and repair
+of the startup stall found by that check.
 
 The owner subsequently requests rendering above 60 fps with fixed 90 Hz physics.
 [Timing research](Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics)
@@ -45,8 +46,9 @@ legacy/media clocks and Replay implications. The menu label is **Settings**.
   viewport/scissor/loading/capture mapping and checked source/queue budgets. This
   connected extension is independently reviewed and production-title compiled.
   Explicit 4:3/16:10/16:9 projection, adaptive HUD/menu groups and original-aspect
-  movie bars are independently reviewed and production-title compiled;
-  Auto/ultrawide and runtime layout qualification remain open.
+  movie bars are independently reviewed and production-title compiled. The finite
+  1080p route passed under PC9a; Auto/ultrawide and broader runtime layout
+  qualification remain open.
 - [Presenter resizing](../ports/xbox/native/game/host_frame_present.c) retires the
   old presenter before opening its replacement. Windowed previous-size recovery
   and on-demand display enumeration are now integrated in the host foundation.
@@ -205,10 +207,13 @@ and [render-pass contracts](https://docs.vulkan.org/spec/latest/chapters/renderp
    gameplay/Pause/Replay/movie/capture and per-view aspect/quality behavior. Check
    first/last frame generations, target ownership, stable memory and legacy/media
    timing, with the separately planned physics-rate change
-   qualified against its 60 Hz reference. No game or window launch is authorized now.
+   qualified against its 60 Hz reference. Further verification follows complete source
+   readiness and the owner's applicable runtime authorization.
 
 The maintained PC checklist separates the integrated host foundation from pending
-broader input/settings, widescreen, quality and timing work. None has new runtime qualification.
+broader input/settings, widescreen, quality and timing work. PC9a records the scoped
+1080p movie/menu/Settings/Peak/HUD/Pause/close qualification; it does not accept the
+remaining mode/recovery/quality/timing responsibilities.
 
 ## Continued native gap audit
 

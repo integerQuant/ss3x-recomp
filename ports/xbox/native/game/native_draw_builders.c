@@ -52,7 +52,7 @@ int ssx3_renderer_draw_request(struct ssx3_renderer *r,struct ssx3_vk_runtime_dr
     q->logical_width=logical_width;q->logical_height=logical_height;
     q->canvas_x_scale=q->projection_x_scale=0.0f;
     if(logical&&r->actual_projection_known){
-        if(r->actual_projection_ortho)q->canvas_x_scale=ssx3_widescreen_scale(g->target_width,g->target_height);
+        if(r->actual_projection_ortho){if(!r->actual_projection_full_frame)q->canvas_x_scale=ssx3_widescreen_scale(g->target_width,g->target_height);}
         else if(r->actual_projection_default&&r->actual_projection_width&&r->actual_projection_height&&
             (uint64_t)r->actual_projection_width*g->target_height!=(uint64_t)r->actual_projection_height*g->target_width)
             q->projection_x_scale=ssx3_widescreen_scale(g->target_width,g->target_height)/ssx3_widescreen_scale(r->actual_projection_width,r->actual_projection_height);

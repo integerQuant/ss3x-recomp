@@ -3,6 +3,8 @@
 #include "native_renderer_owner.h"
 #include "native_view_matrix_stack.h"
 #include "native_camera.h"
+#include "native_graphics_owner.h"
+#include "native_widescreen.h"
 #include <stddef.h>
 #include <string.h>
 
@@ -27,6 +29,9 @@ int ssx3_ui_engine_draw(struct ssx3_ui_engine *engine,struct ssx3_renderer *r,
                         struct ssx3_command_banks *banks,struct ssx3_native_view_matrix_stack *view)
 {
  if(!engine||!r||!r->owner||!banks||!view||!ssx3_renderer_state_scope_available(r))return 0;
+ unsigned wide=r->graphics&&r->graphics->color_target==r->default_color_target&&ssx3_widescreen_scale(r->graphics->default_width,r->graphics->default_height)!=1.0f;
+ int32_t saved_viewport[4];float saved_min_depth=0.0f,saved_max_depth=1.0f;
+ if(wide){memcpy(saved_viewport,r->graphics->viewport,sizeof saved_viewport);saved_min_depth=r->graphics->min_depth;saved_max_depth=r->graphics->max_depth;}
  struct ssx3_camera_state *camera=r->camera;
  if(!camera||camera<r->owner->cameras||camera>=r->owner->cameras+3)return 0;
 
@@ -37,7 +42,9 @@ int ssx3_ui_engine_draw(struct ssx3_ui_engine *engine,struct ssx3_renderer *r,
  *r->current_draw_state=r->globals->default_state;
  if(!ssx3_renderer_view_stack_push(r,view)){r->current_draw_state=state;return 0;}
  memcpy(camera+1,camera,sizeof *camera);r->camera=camera+1;r->matrix_dirty=1;
- ssx3_renderer_set_orthographic(r,0.0f,0.0f,640.0f,480.0f,-1.0f,1.0f,0,1);
+ int ok=1;
+ if(wide){const float rectangle[4]={0,0,640,480};ok=ssx3_renderer_set_camera_viewport(r,rectangle,0);}
+ if(ok)ssx3_renderer_set_orthographic(r,0.0f,0.0f,640.0f,480.0f,-1.0f,1.0f,0,1);
  ssx3_renderer_view_stack_identity(r,view);
 
  struct ssx3_render_state *current=r->current_draw_state;
@@ -47,11 +54,12 @@ int ssx3_ui_engine_draw(struct ssx3_ui_engine *engine,struct ssx3_renderer *r,
  current->raster=(current->raster&0xffff8a7fu)|0xa00u;
  current->raster=(current->raster&0xffffff97u)|0x14u;
  current->flags|=3u;
- int ok=!ssx3_renderer_has_error(r)&&draw_contexts(engine->first_primary_context,r,banks);
+ ok=ok&&!ssx3_renderer_has_error(r)&&draw_contexts(engine->first_primary_context,r,banks);
  if(ok)ok=draw_contexts(engine->first_context,r,banks);
 
  /* The native failure path still restores every real owner already pushed. */
  ssx3_renderer_pop_camera(r);
+ if(wide&&!ssx3_graphics_set_viewport(r->graphics,saved_viewport,saved_min_depth,saved_max_depth))ok=0;
  if(!ssx3_renderer_view_stack_pop(r,view))ok=0;
  --r->current_draw_state;
  return ok&&!ssx3_renderer_has_error(r);

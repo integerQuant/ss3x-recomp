@@ -14,6 +14,7 @@
 #include "native_strip_producer.h"
 #include "native_view_matrix_stack.h"
 #include "native_camera.h"
+#include "native_graphics_owner.h"
 #include "native_game_view_layout.h"
 #include "native_game_camera.h"
 #include "native_renderer_internal.h"
@@ -165,12 +166,15 @@ static int tint_draw(struct ssx3_gameplay_post_menu *o,const struct ssx3_game_ef
  struct ssx3_camera_state *camera=r->camera;memcpy(camera+1,camera,sizeof *camera);r->camera=camera+1;r->matrix_dirty=1;
  float left=(r->view_count==1||!r->current_view)?0.0f:320.0f,width=r->view_count==1?640.0f:320.0f;
  ssx3_renderer_set_orthographic(r,left,0.0f,width,480.0f,0.0f,1.0f,0,0);ssx3_renderer_view_stack_identity(r,c->view);
+ int projection_error=0;
+ if(r->graphics&&r->graphics->color_target&&r->graphics->color_target==r->default_color_target&&r->graphics->default_width&&r->graphics->default_height&&
+    (uint64_t)r->graphics->default_width*3u!=(uint64_t)r->graphics->default_height*4u&&!ssx3_renderer_set_full_frame_orthographic(r))projection_error=EIO;
  *state=r->globals->default_state;state->sort_mode=(state->sort_mode&0x03ffffffu)|0x18000000u;
  state->raster|=0x20000u;state->raster=(state->raster&0xfff3ffffu)|0x100000u;state->raster&=0xfffe7fffu;
  state->raster=(state->raster&0xffff8a7fu)|0xa00u;state->texture_id[0]=-1;
  struct ssx3_native_strip_vertex q[4]={0};float x[4]={left,left+width,left,left+width},y[4]={0,0,480,480};
  for(unsigned i=0;i<4;i++){q[i].position[0]=x[i];q[i].position[1]=y[i];}
- if(flash_active){state->raster=(state->raster&~0x7cu)|((flash->output_mode<<2)&0x7cu);
+ if(!projection_error&&flash_active){state->raster=(state->raster&~0x7cu)|((flash->output_mode<<2)&0x7cu);
   int32_t red=tint_component(ssx3_native_pc24_mul_pair_extended(flash->output_color[0],flash->output_strength));
   int32_t green=tint_component(ssx3_native_pc24_mul_pair_extended(flash->output_color[1],flash->output_strength));
   int32_t blue=tint_component(ssx3_native_pc24_mul_pair_extended(flash->output_color[2],flash->output_strength));
@@ -178,7 +182,7 @@ static int tint_draw(struct ssx3_gameplay_post_menu *o,const struct ssx3_game_ef
   for(unsigned i=0;i<4;i++){q[i].red=red;q[i].green=green;q[i].blue=blue;q[i].alpha=alpha;}
   ssx3_native_produce_strip(r,c->banks,4,q);
  }
- if(first_active||second_active){int32_t red=tint_component(ssx3_native_pc24_load_extended(second[0]));
+ if(!projection_error&&(first_active||second_active)){int32_t red=tint_component(ssx3_native_pc24_load_extended(second[0]));
   int32_t green=tint_component(ssx3_native_pc24_load_extended(second[1]));int32_t blue=tint_component(ssx3_native_pc24_load_extended(second[2]));
   for(unsigned i=0;i<4;i++){q[i].red=red;q[i].green=green;q[i].blue=blue;q[i].alpha=255;}
   state->raster=(state->raster&0xffffffdfu)|0x5cu;state->sort_mode=(state->sort_mode&0x03ffffffu)|0x24000000u;
@@ -188,7 +192,7 @@ static int tint_draw(struct ssx3_gameplay_post_menu *o,const struct ssx3_game_ef
   ssx3_native_produce_strip(r,c->banks,4,q);
  }
  ssx3_renderer_pop_camera(r);int popped=ssx3_renderer_view_stack_pop(r,c->view);r->current_draw_state=previous;
- if(!popped)return EIO;return ssx3_renderer_has_error(r)?(r->native_error?r->native_error:EIO):0;
+ if(!popped||projection_error)return EIO;return ssx3_renderer_has_error(r)?(r->native_error?r->native_error:EIO):0;
 }
 static int visual_draw(struct ssx3_game_effect_node *n,const struct ssx3_game_effect_draw_context *c)
 {

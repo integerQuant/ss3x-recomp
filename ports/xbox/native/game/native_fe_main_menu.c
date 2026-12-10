@@ -42,8 +42,22 @@ static int add_video_row(struct ssx3_fe_main_menu *owner,int *error)
  memset(t->object.rotation,0,sizeof t->object.rotation);
  memcpy(t->object.scale,template->object.scale,sizeof t->object.scale);memcpy(t->object.color,template->object.color,sizeof t->object.color);
  memcpy(t->default_second,template->default_second,sizeof t->default_second);t->text_flags=template->text_flags;
+ t->object.flags=(t->object.flags&~UINT32_C(0x7ff00))|(template->object.flags&UINT32_C(0x7ff00));
  t->object.flags=(t->object.flags|0x40u)&~0x20u;t->object.navigation_action[0]=last->navigation_action[0];t->object.navigation_action[1]=last->navigation_action[1];
  if(!ssx3_ui_text_set_wide(t,ssx3_fe_video_settings_label(),8,&ssx3_native_process_ui_text.separator,error)){t->object.node_ops->destroy(&t->object);free(t);return 0;}
+ struct ssx3_ui_object *description=ssx3_ui_graph_find(&owner->screen->graph,UINT32_C(0x04a4bda3));
+ if(!description||!ssx3_ui_text_is(description)){t->object.node_ops->destroy(&t->object);free(t);*error=ENODATA;return 0;}
+ struct ssx3_ui_text *reference=(struct ssx3_ui_text *)description,*detail=calloc(1,sizeof *detail);
+ if(!detail){t->object.node_ops->destroy(&t->object);free(t);*error=ENOMEM;return 0;}
+ const float detail_position[3]={48.0f,235.0f,0.0f};
+ ssx3_ui_text_construct(detail,owner->screen,detail_position,reference->default_first);ssx3_ui_text_bind_node(detail);
+ detail->object.flags=(detail->object.flags&~UINT32_C(0x7ff00))|(reference->object.flags&UINT32_C(0x7ff00));
+ detail->object.flags&=~UINT32_C(0x40);detail->object.scale[0]=detail->object.scale[1]=0.6f;
+ memcpy(detail->object.color,reference->object.color,sizeof detail->object.color);memcpy(detail->default_second,reference->default_second,sizeof detail->default_second);detail->text_flags=reference->text_flags;
+ static const uint16_t label[]={'D','i','s','p','l','a','y',' ','a','n','d',' ','v','i','d','e','o',' ','s','e','t','t','i','n','g','s',0};
+ if(!ssx3_ui_text_set_wide(detail,label,26,&ssx3_native_process_ui_text.separator,error)||!ssx3_ui_screen_append_dynamic(owner->screen,&detail->object)){
+  if(!*error)*error=EINVAL;detail->object.node_ops->destroy(&detail->object);free(detail);t->object.node_ops->destroy(&t->object);free(t);return 0;}
+ owner->video_settings_description=&detail->object;
  ssx3_ui_group_append(&menu->group,&t->object);++menu->item_count;++menu->selection_limit;owner->video_settings_row=&t->object;return 1;
 }
 int ssx3_fe_main_menu_construct(struct ssx3_fe_main_menu **out,struct ssx3_native_first_state *frontend,int *error)
@@ -123,6 +137,28 @@ int ssx3_fe_main_menu_configure_node(struct ssx3_ui_context *context,struct ssx3
 static int prepare_draw(struct ssx3_fe_main_menu *menu,int *error)
 {
  if(!menu->screen)return 1;
+ if(menu->video_settings_row){
+  struct ssx3_ui_object *previous=ssx3_ui_graph_find(&menu->screen->graph,ssx3_ui_name_id("3multi play"));
+  struct ssx3_ui_object *last=ssx3_ui_graph_find(&menu->screen->graph,ssx3_ui_name_id("4bonus material"));
+  if(!previous||!last){*error=ENODATA;return 0;}
+  struct ssx3_ui_object *row=menu->video_settings_row;
+  row->position[0]=last->position[0];row->position[1]=ssx3_native_original_add_f32(last->position[1],ssx3_native_original_sub_f32(last->position[1],previous->position[1]));row->position[2]=last->position[2];
+  memcpy(row->scale,last->scale,sizeof row->scale);
+  struct ssx3_ui_menu *list=(struct ssx3_ui_menu *)ssx3_ui_graph_find(&menu->screen->graph,ssx3_ui_name_id("Menu"));
+  int selected=list->selected==row;
+  if(menu->video_settings_description){struct ssx3_ui_object *detail=menu->video_settings_description;
+   detail->flags=(detail->flags&~UINT32_C(0x40))|(selected?UINT32_C(0x40):0);if(selected){detail->color[0]=1.0f;detail->color[1]=detail->color[2]=detail->color[3]=1.0f;}}
+  row->color[0]=1.0f;row->color[1]=row->color[2]=row->color[3]=selected?1.0f:0.0f;
+  if(selected){
+   static const char *const names[]={"1conquer","2quick play","3multi play","4bonus material"};
+   for(unsigned i=0;i<4;i++){struct ssx3_ui_object *other=ssx3_ui_graph_find(&menu->screen->graph,ssx3_ui_name_id(names[i]));
+    if(other)other->color[1]=other->color[2]=other->color[3]=0.0f;}
+   struct ssx3_ui_object *bar=ssx3_ui_graph_find(&menu->screen->graph,UINT32_C(0x6ec));
+   if(bar)bar->position[1]=ssx3_native_original_add_f32(ssx3_native_original_add_f32(row->position[1],list->group.object.position[1]),3.0f);
+   static const uint32_t descriptions[]={0x04f567fb,0x04d99bc9,0x04a4bda3,0x09b8aac5,0x07bde3c2};
+   for(unsigned i=0;i<5;i++){struct ssx3_ui_object *description=ssx3_ui_graph_find(&menu->screen->graph,descriptions[i]);if(description)description->color[0]=0.0f;}
+  }
+ }
  struct ssx3_ui_object *object=ssx3_ui_graph_find(&menu->screen->graph,ssx3_ui_name_id("3multi play"));
  if(!object)return 1;
  if(menu->connected_count<=1){
@@ -214,7 +250,7 @@ static int close_screens(struct ssx3_ui_context *base,int *error)
  if(!error)return 0;*error=0;
  struct ssx3_fe_main_menu *menu=(struct ssx3_fe_main_menu *)base;
  if(menu->video_settings_context){*error=EBUSY;return 0;}
- ssx3_ui_context_close_screens(base);menu->screen=NULL;menu->pending_choice=NULL;menu->video_settings_row=NULL;
+ ssx3_ui_context_close_screens(base);menu->screen=NULL;menu->pending_choice=NULL;menu->video_settings_row=NULL;menu->video_settings_description=NULL;
  /* 1AB280 can retain this allocation in phase8, then reactivate it.
   * Its next actual9C9E0 call must recreate screens and repeat activation. */
  menu->activate_phase=0;return 1;

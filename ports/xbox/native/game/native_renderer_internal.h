@@ -419,7 +419,7 @@ struct ssx3_renderer {
     float base_transform[16], second_transform[16], combined_transform[16];
     float transposed_base[16];
     float first_transform[16], final_transform[16], transposed_final[16];
-    unsigned actual_projection_known,actual_projection_ortho,actual_projection_default;
+    unsigned actual_projection_known,actual_projection_ortho,actual_projection_default,actual_projection_full_frame;
     uint32_t actual_projection_width,actual_projection_height;
     float transform_vector[4];
     float environment_dimensions[2];
@@ -439,7 +439,7 @@ struct ssx3_matrix_key {
 };
 int ssx3_matrix_key_equal(const struct ssx3_matrix_key *,
                           const struct ssx3_matrix_key *);
-enum ssx3_native_projection_kind {SSX3_PROJECTION_UNKNOWN,SSX3_PROJECTION_ORTHOGRAPHIC,SSX3_PROJECTION_PERSPECTIVE};
+enum ssx3_native_projection_kind {SSX3_PROJECTION_UNKNOWN,SSX3_PROJECTION_ORTHOGRAPHIC,SSX3_PROJECTION_PERSPECTIVE,SSX3_PROJECTION_ORTHOGRAPHIC_FRAME};
 struct ssx3_camera_state {
     float first_transform[16];
     float viewport[4];

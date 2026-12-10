@@ -1626,6 +1626,7 @@ int ssx3_startup_native_graphics_video_observe(void *context,struct ssx3_host_vi
 {
  ssx3_startup_native_graphics *c=context;
  if(!c||!out)return EINVAL;if(!main_owner(c))return EPERM;
+ if(c->video_terminal||c->host_closed||c->closing){memset(out,0,sizeof *out);out->closing=1;return 0;}
  if(!c->window||c->cleanup_only)return ECANCELED;
  int error=ssx3_host_native_gpu_window_video_observe(c->window,out);
  if(!error&&c->source_phase>=2&&c->video_resize_wanted)out->resize_pending=1;

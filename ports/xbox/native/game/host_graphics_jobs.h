@@ -127,6 +127,8 @@ ssx3_graphics_jobs_outcome ssx3_host_graphics_jobs_producer_close(
  * is copied; caller does actual service work/cleanup OUTSIDE this component. */
 ssx3_graphics_jobs_outcome ssx3_host_graphics_jobs_owner_next(
  ssx3_host_graphics_jobs *,ssx3_graphics_job_work *);
+ssx3_graphics_jobs_outcome ssx3_host_graphics_jobs_owner_retire(
+ ssx3_host_graphics_jobs *,ssx3_graphics_job_work *);
 ssx3_graphics_jobs_outcome ssx3_host_graphics_jobs_owner_wait(
  ssx3_host_graphics_jobs *,uint32_t timeout_ms);
 ssx3_graphics_jobs_outcome ssx3_host_graphics_jobs_complete(

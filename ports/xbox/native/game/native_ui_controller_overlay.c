@@ -9,6 +9,8 @@
 #include "native_game_process_context.h"
 #include "native_view_matrix_stack.h"
 #include "native_strip_producer.h"
+#include "native_graphics_owner.h"
+#include "native_camera.h"
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
@@ -87,6 +89,10 @@ int ssx3_native_ui_controller_overlay_draw_engine(struct ssx3_native_game_proces
  if(!ssx3_renderer_has_error(r))centered(r,banks,font,320.0f,310.0f,second);
  free(second);
  if(!ssx3_renderer_has_error(r)){
+  if(r->graphics&&r->graphics->color_target&&r->graphics->color_target==r->default_color_target&&r->graphics->default_width&&r->graphics->default_height&&
+     (uint64_t)r->graphics->default_width*3u!=(uint64_t)r->graphics->default_height*4u&&!ssx3_renderer_set_full_frame_orthographic(r))*error=EIO;
+ }
+ if(!*error&&!ssx3_renderer_has_error(r)){
   *r->current_draw_state=r->globals->default_state;
   r->current_draw_state->sort_mode=(r->current_draw_state->sort_mode&0x03ffffffu)|0x7c000000u;
   struct ssx3_native_strip_vertex vertices[4]={0};
@@ -101,7 +107,7 @@ int ssx3_native_ui_controller_overlay_draw_engine(struct ssx3_native_game_proces
  int popped=ssx3_renderer_view_stack_pop(r,&render->view);
  ssx3_renderer_pop_camera(r);
  r->current_draw_state=state;
- if(!popped||ssx3_renderer_has_error(r)){*error=r->native_error?r->native_error:EIO;return 0;}
+ if(!popped||*error||ssx3_renderer_has_error(r)){if(!*error)*error=r->native_error?r->native_error:EIO;return 0;}
  return 1;
 }
 

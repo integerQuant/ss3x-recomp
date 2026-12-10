@@ -202,6 +202,13 @@ int ssx3_renderer_set_perspective(struct ssx3_renderer *r,float fov,float near_d
  r->matrix_dirty=1;
  return 1;
 }
+int ssx3_renderer_set_full_frame_orthographic(struct ssx3_renderer *r)
+{
+ if(!r||!r->camera||(r->camera->projection_kind!=SSX3_PROJECTION_ORTHOGRAPHIC&&r->camera->projection_kind!=SSX3_PROJECTION_ORTHOGRAPHIC_FRAME))return 0;
+ r->camera->projection_kind=SSX3_PROJECTION_ORTHOGRAPHIC_FRAME;
+ ssx3_renderer_set_first_projection(r,r->camera->first_transform,r->camera->projection_kind,r->camera->aspect_width,r->camera->aspect_height,r->camera->perspective_default);
+ r->matrix_dirty=1;return 1;
+}
 int ssx3_renderer_refresh_default_perspectives(struct ssx3_renderer *r)
 {
  if(!r||!r->owner||!r->graphics||!r->graphics->default_width||!r->graphics->default_height)return 0;
