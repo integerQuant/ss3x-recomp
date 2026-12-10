@@ -1,28 +1,20 @@
 # Gameplay status
 
-The character-selection frontier is cleared. Normal Single Event → Zoe → Snow Jam
-loads the native GameModule and races with six riders. Through Phase 3 Runs 07–11b,
-WorldAudio (`T7m`), WScript `id=77` and `id=73` (`T7o`), Snow Jam Pause → Restart
-(`E4d2`), frontend UI alpha-blending, world textures/foliage, player/ground
-occlusion, chase-camera follow (`T7g`), and sustained **>20–60 fps** gameplay with
-no progressive framerate degradation (`T7n`) have all been verified. Run 11b
-stopped on a `Sound_frame` `ENOTSUP` (`error=95`) in `ssx3_world_audio_group_update`
-when airborne near active crowd triggers, and exposed PS1-like mid-range terrain
-geometry shifting. Source fixes for Run 11b and the next batch — crowd air-tier MIDI evaluation/playback
-in `native_world_audio_group.c` (plus `SOUND_FRAME_FAILURE` diagnostics in
-`native_sound_process.c`), right-edge terrain stitching (`15/31/39/55`) in
-`native_renderer_grid_cache.c` + `ssx3_renderer_grid_set_fade()` in
-`native_gameplay_lens_collect.c`, codebase-wide x87 FP comparison audit, retail
-`UIMesh::set_color` (`ssx3_ui_node_set_color` / `ssx3_ui_mesh_set_color` in
-`native_ui_object.h/.c`, `native_ui_mesh.h/.c`, `native_frontend_map_ui.c`, and
-other frontend callers) for course/peak track highlighting, `object->draw.variant`
-secondary-tile color indexing in `ssx3_grid_object_read_quad`
-(`native_grid_object_quad.c`) for Metro City `id=88` Crowd2D `ERANGE` (and 6 other
-sections), and State 10 → State 1 `pending_argument == 1` admission in
-`ssx3_gameplay_state_enter_one` (`native_gameplay_state_transition.c`) for Conquer
-the Mountain Freeride — are now **implemented, source-reviewed, and compiled
-(awaiting runtime verification)**; Pause Competition Restart / Quit-Return (`E4d2`)
-and full runtime verification across Snow Jam, Metro City, and Career remain open.
+Normal Single Event reaches sustained Zoe/Snow Jam gameplay and the finish.
+The four-part performance batch has partial runtime evidence: Snow Jam ran near
+60 fps with one localized dip; Metro City entered but the owner reports much
+lower framerate. Locked 60 fps across courses is not established.
+
+Later owner-run Career and Metro City sessions have retained wrapper receipts.
+Career loads into gameplay and reaches the Snow Jam finish, where State 5 → State 7
+refuses with `ENOTSUP`, matching the Single Event finish failure. Metro City stops
+mid-course in WorldAudio event voice launch with `EINVAL`. Both runs retain cleanup
+`EBUSY`; full results, retirement and reentry remain open.
+
+WorldAudio kind1–4, WScript IDs 77/73, Snow Jam Pause Restart, world textures/foliage,
+player/ground occlusion and chase-camera follow retain their earlier scoped evidence.
+All 111 WScript native IDs are implemented; this is not whole-service acceptance.
+See the [checklist](Work%20checklist.md) for compiled and unqualified variants.
 
 ## Evidence and limits
 
@@ -43,7 +35,7 @@ and full runtime verification across Snow Jam, Metro City, and Career remain ope
 | Post-Run-11b batch (`T7h10` + `T7g`, compiled / unverified) | Implemented full retail crowd air-tier evaluation and MIDI cue playback in `native_world_audio_group.h/.c` + `SOUND_FRAME_FAILURE` logging in `native_sound_process.c`; fixed terrain `edge_index()` right-edge mapping (`17/33/41/57` → `15/31/39/55`) in `native_renderer_grid_cache.c` and wired `ssx3_renderer_grid_set_fade()` in `native_gameplay_lens_collect.c`; completed codebase-wide x87 FP comparison audit (no additional inverted comparisons found). | Compiled cleanly; awaiting runtime verification in next owner-approved run. |
 | Course UI highlight + Metro City `id=88` + Career Freeride batch (`T7g` + `T7o` + `T7f`, compiled / unverified) | Capture run incidentally verified Conquer the Mountain `ABC1.mad` intro-skip cleared `EFFECT_UPDATE_FAILURE error=61` (`ENODATA`), advancing to State 10 → State 1 `STATE2_SCHEDULER_FAILURE error=95` (`pending=1, pending_arg=1`). Implemented retail `UIMesh::set_color` (`ssx3_ui_node_set_color` / `ssx3_ui_mesh_set_color` in `native_ui_object.h/.c` and `native_ui_mesh.h/.c`) and routed `native_frontend_map_ui.c` + frontend color writers through it so unselected course strips turn orange/gold instead of staying all red; fixed `ssx3_grid_object_read_quad` (`native_grid_object_quad.c`) to index `secondary_tile` colors with `object->draw.variant` instead of `model->descriptor.first_vertex` (clearing `ERANGE` on 27 Metro City objects and 70 objects across 6 other sections); allowed State 10 → State 1 `pending_argument == 1` in `ssx3_gameplay_state_enter_one` (`native_gameplay_state_transition.c`). | Compiled cleanly; awaiting runtime verification in next owner-approved run. |
 | 4-part performance batch (`T7n`, compiled / unverified) | Implemented all 4 parts targeting locked 60 fps at 640x480 before higher-resolution scaling: (1) zero-RPC 512-slot source-thread texture bind cache (`native_graphics_owner.h/.c`, `native_texture_table.c`, `native_renderer_targets.c`) + O(1) batch texture dedup (`gpu_gl_surface.c`); (2) 2048-draw full-frame Vulkan batching, shared `VkRenderPass` + 32-slot image-ID-keyed `VkFramebuffer` cache, single shared per-batch `VkDescriptorPool`, 128x4-way hashed sampler cache, and O(1) heap image-barrier dedup (`gpu_vulkan_runtime_draw.h/.c`, `gpu_vulkan_images.h/.c`, `gpu_vulkan_core.h`); (3) persistently-mapped bump-allocated Vulkan geometry/uniform arenas + pre-allocated batch draw structs + chunked slab packet scratch arena (`native_frame_packet.h/.c`) + reusable patch geometry scratch buffer (`native_patch_geometry.h/.c`, `native_patch_draw.c`); (4) enabled `-O2` on `ssx3_vulkan_backend` in `Vulkan.cmake` under `SSX3_DEBUG_PROBE_OPTIMIZE` (previously `-O0`). | Compiled cleanly (`ssx3_native_title` and `ssx3_native_lifecycle_test`, zero new warnings); awaiting runtime verification before adding 1080p/4K scaling. |
-| Phase 3 Run 12c manual normal run (`T7n` + `T7g` verified in part) | Snow Jam Single Event, full course played to the finish (`4m35s`, `renderer_frame=16334`, about 59 fps session average, no graphics/Vulkan/`Sound_frame`/WScript errors). Owner reports gameplay very smooth at about 60 fps for almost the whole course, audio very good, and a drop to the mid 30s (eyeballed) in one specific area. | Stopped right after the finish on `STATE2_SCHEDULER_FAILURE error=95` (`ENOTSUP`) at State 5 to State 7 (`pending=7`, `mode=4`, `session=1`, `replay=13`), then cleanup `EBUSY`. Open visual issues: (1) trick boost renders the rider transparent with a purple aura on its wireframe; (2) interlaced-looking horizontal lines across the screen, like 480i interpolated frames, cause not identified; (3) an imperfect seam on some textures; (4) arrow-textured ramps show a white gap between adjacent ramp pieces. Frame pacing still needs work (one localized dip). |
+| Phase 3 Run 12c manual normal run (`T7n` + `T7g` verified in part) | Snow Jam Single Event, full course played to the finish (`4m35s`, `renderer_frame=16334`, about 59 fps session average, no graphics/Vulkan/`Sound_frame`/WScript errors). Owner reports gameplay very smooth at about 60 fps for almost the whole course, audio very good, and a drop to the mid 30s (eyeballed) in one specific area. | Stopped right after the finish on `STATE2_SCHEDULER_FAILURE error=95` (`ENOTSUP`) at State 5 to State 7 (`pending=7`, `mode=4`, `session=1`, `replay=13`), then cleanup `EBUSY`. Open visual issues: (1) the trick-boost pickup renders the rider transparent with a purple aura on its wireframe; (2) square/tiling artifacts across the screen (later owner clarification), cause not identified; (3) an imperfect seam on some textures; (4) arrow-textured ramps show a white gap between adjacent ramp pieces. Frame pacing still needs work (one localized dip). |
 
 The observed wake and MAIN input stops did not recur in this controlled run.
 Real uinput steering/jump requests were delivered; captures show changing rider
@@ -53,14 +45,36 @@ The later input-processing failure is distinct from the repaired MAIN input pump
 Overall process and renderer counters include menus/loading, not gameplay duration.
 Physical feedback, disconnect/reconnect and complete normal shutdown remain open.
 
-The WorldAudio property 77 / `kind4` stop (`T7m`) is now cleared at runtime. The
-progressive slowdown (`T7n`) persists independently of `T7m`, degrading to ~1 fps
-near `tick=3955`, and still lacks captured CPU/GPU frame-time and allocation
-attribution. Owner visual feedback also narrowed `T7g` from "corrupt geometry" to
-near-plane clipping/culling (player model and ground disappear close to the camera,
-exposing behind geometry or void) and incomplete world textures/foliage (plain
-colors, tree trunks without leaves). Right-analog camera responsiveness should
-also be checked against retail behavior.
+## Current owner observations and source boundary
+
+- Career loads and enters gameplay. The intro movie is silent. Saved retail
+  inspection found no embedded audio in `ABC1.mad`; whether retail supplies game
+  music/speech during that movie still needs original-call-path investigation.
+- Crossing the floating 3D question-mark tip produces no apparent response.
+  Approaching an event goes directly to confirmation/countdown without the
+  expected intro. Both authored trigger/Script/UI paths need retail comparison;
+  neither is accepted as correct behavior or attributed to a cause yet.
+- The transparency/purple wireframe aura affects the **trick-boost pickup**.
+  The report does not concern the speed-boost pickup or ordinary rider boost.
+  Screen artifacting is **square/tiling**, superseding the interlace description.
+  Texture seams and gaps between arrow-textured ramp pieces remain open.
+- Uber animations currently require holding the trick combo. The owner reports
+  retail plays the animation after one press without holding. Input edge capture,
+  trick state and animation completion need comparison with original behavior.
+- Career's finish receipt records State 5 → State 7, `ENOTSUP`, event 0, session 0,
+  Replay 13. Single Event has the same transition with session 1. Source review
+  finds `select_seven_result10` only admits limited freestyle results and rejects
+  event 0, ranked/award branches and other result variants. Complete native
+  result selection, real payloads and lifecycle backing are required; removing
+  admission guards does not implement the missing screens.
+- Metro City's receipt records WorldAudio definition kind3, positional mode,
+  event voice bank3/instrument0, returning `EINVAL` from the owned audio launch.
+  The precise failing bank decode/voice admission/backend leaf remains unknown.
+  The old WScript ID88 stop is absent from this run, which does not establish
+  complete Crowd2D coverage. Cleanup retains `EBUSY` after the audio failure.
+
+Exact receipt paths, binary identity and raw owner reports are indexed in ignored
+local context. No new launch was needed to recover these failures.
 
 ## Production source
 
@@ -89,22 +103,24 @@ challenge-return selection, complete GridActor hidden-paths/class9/disabled
 binding, world-contact, fade/debris/class0 replacement, and WScript
 player/mission/actor handlers are implemented, statically reviewed, and compiled
 in `ssx3_native_title` with zero warnings (audits off). Phase 3 verified sustained
-Zoe/Snow Jam riding past 50 seconds with `T7m` cleared; Pause restart, Career
-entry, WScript native `id=77`, progressive slowdown attribution and visual
-clipping/texture fixes remain open.
+Zoe/Snow Jam riding past 50 seconds with `T7m` cleared; later owner runs establish
+Career gameplay entry and Snow Jam finish reachability.
+Full results, Metro City stability, visual fidelity and return remain open.
 
 ## Next complete responsibilities
 
-1. Runtime-verify the compiled batches on Snow Jam, Metro City, and Conquer the
-   Mountain: 4-part performance batch targeting locked 60 fps at 640x480 (`T7n`,
-   prerequisite for higher-resolution scaling), `Sound_frame` crowd air-tier
-   MIDI playback (`T7h10`), terrain right-edge LOD stitching / sort priority
-   (`T7g`), course/peak map strip highlighting (`T7g`/`T7d`), Metro City `id=88`
-   Crowd2D (`T7o`), and Conquer the Mountain Freeride entry past `ABC1.mad` skip
-   (`T7f`).
-2. After verifying locked 60 fps at 640x480, implement and test higher-resolution
-   (1080p/4K) rendering scaling.
-3. Qualify Pause Competition Restart and Quit/Return reentry (`E4d2`).
+1. Complete State 7 result selection and required native result/award/record UI,
+   Replay and shutdown dependencies through genuine finish callers (`E3a`).
+   Review both Career and Single Event, required result variants, partial entry,
+   errors, cancellation, cleanup and reuse before a planned verification package.
+2. Repair Metro City's WorldAudio named-bank/event voice dependency through its
+   full decode, voice launch and failed-launch retirement contract (`T7m1`).
+3. Investigate Career tip/event-intro triggers and movie music/speech (`T7f5`),
+   Uber input/animation completion (`T7h12`), and remaining visual defects (`T7g`).
+4. Establish sustained 60 fps and frame pacing on Snow Jam and Metro City (`T7n`).
+   Higher-resolution scaling follows that checkpoint.
+5. Qualify outstanding terrain LOD/course highlighting, crowd playback and broader
+   WScript variants, plus Competition Restart and Quit/Return (`E4d2`).
 
 Runtime/image checks follow the [workflow](../docs/active-workflow.md). Exact
 binaries, source snapshots, input receipts and captures remain in ignored local

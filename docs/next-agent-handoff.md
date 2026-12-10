@@ -236,39 +236,41 @@ and `ssx3_native_lifecycle_test` (zero new warnings):
    `NativeAudioHost.cmake`; `ssx3_vulkan_backend` had previously been compiled
    at `-O0`).
 
-## Run 12c findings (owner report, Snow Jam Single Event)
+## Current responsibility
 
-The 4-part performance batch ran the full course at about 60 fps (one localized
-dip to the mid 30s), with very good audio and no graphics errors. The run stopped
-after the finish on `STATE2_SCHEDULER_FAILURE error=95` at State 5 to State 7
-(`select_seven` path, `mode=4`, `session=1`, `replay=13`). Open items, none yet
-diagnosed:
-- Finish transition State 5 to State 7 refuses with `ENOTSUP` (`T7h`/`E3`).
-- Trick boost makes the rider look transparent with a purple aura on its wireframe.
-- Interlace-like horizontal line artifacting across the screen; cause unknown.
-- Imperfect seam on some textures.
-- Arrow-textured ramps show a white gap between adjacent pieces.
-- Frame pacing: one area dips to the mid 30s; steady pacing still needs work.
+Owner-run Career and Metro City receipts have been recovered without another run.
+Career now loads into gameplay and reaches the Snow Jam finish. Both Career and
+Single Event stop at State 5 → State 7 with `ENOTSUP`, followed by cleanup `EBUSY`.
+Source review identifies the limited `select_seven_result10` admission and missing
+result-screen families as unfinished native work (`E3a`), not a guard to bypass.
+Metro City enters but stops mid-course during WorldAudio named-bank event voice
+launch with `EINVAL`; its exact failing leaf and failed-close retention remain
+unresolved (`T7m1`). See [gameplay status](../knowledge/Gameplay%20status.md#current-owner-observations-and-source-boundary)
+for the owner observations and evidence limits, including corrected trick-boost
+pickup and square/tiling descriptions, Uber hold behavior and Career interactions.
+
+The performance batch has partial Snow Jam runtime evidence near 60 fps with one
+localized dip. Metro City performs substantially below 60 fps by owner report.
+Earlier “awaiting runtime verification” descriptions above are historical batch
+status; they do not override these later observations or establish full acceptance.
 
 ## Next complete responsibilities
 
-0. Diagnose the Run 12c items above, starting with the State 5 to State 7 stop.
-1. **Runtime-verify the compiled batches (`T7n`, `T7h10`, `T7g`, `T7o`, `T7f`):**
-   on the next owner-approved run of `ssx3_native_title`, confirm:
-   - Locked 60 fps sustained at 640x480 on Snow Jam and Metro City (`T7n`).
-   - Peak/Mode/Course selection highlights only the selected course strip(s) in
-     red while unselected strips render orange/gold (`T7g`/`T7d`).
-   - `Sound_frame` clears the `error=95` airborne crowd stop (`T7h10`) and
-     mid-range terrain patches no longer shift across the 60 m LOD boundary
-     (`T7g`).
-   - Metro City clears `WSCRIPT_NATIVE_STOP id=88 error=34` (`T7o`).
-   - Conquer the Mountain advances cleanly past `ABC1.mad` skip into Freeride
-     gameplay (`T7f`).
-2. **Higher-resolution rendering (after 60 fps locked at 640x480):** implement
-   and test 1080p/4K internal resolution scaling once 640x480 performance is
-   verified.
-3. **Runtime verification (`E4d2`):** verify Pause Competition Restart and
-   Quit/Return reentry on Snow Jam.
+1. Complete native finish/results selection and its required real payload,
+   UI/Replay and lifecycle dependencies (`E3a`), starting with State 5 → State 7.
+   Next production checkpoint: required result variants and entry/update/exit,
+   partial failure, cancellation, shutdown and reuse reviewed together before
+   compilation and minimal integrated Career/Single Event verification.
+2. Complete the failing Metro City WorldAudio named-bank/event voice and retirement
+   dependency (`T7m1`); use saved inputs and original evidence to locate the exact
+   `EINVAL` leaf without another diagnostic prefix run.
+3. Investigate Career tip/event-intro and movie audio paths (`T7f5`), Uber
+   activation/completion (`T7h12`), and remaining rendering defects (`T7g`).
+4. Qualify steady 60 fps at 640x480 across Snow Jam and Metro City (`T7n`) before
+   higher-resolution scaling. Course highlighting, terrain LOD, crowd playback
+   and broader WScript coverage still need scoped verification.
+5. Qualify Pause Competition Restart and Quit/Return reentry (`E4d2`). Full native
+   Replay, results, records, awards, saving and the complete event loop stay open.
 
 ## Working policy
 

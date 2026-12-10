@@ -11,16 +11,14 @@ One Main session owns source, dependencies, integration, verification and publis
 Use the [handoff](../docs/next-agent-handoff.md) for authorization; no independent
 worker or runtime session claims a separate scope. Bounded subagents follow AGENTS.
 
-When implementation resumes, start with the latest normal-run WorldAudio kind4
-stop and its complete native dependency contract (T7m). Progressive slowdown is
-still unattributed (T7n); collect performance evidence only at a major ready runtime
-checkpoint. Use [gameplay status](Gameplay%20status.md) for the observed boundaries.
-
-The State4 restart batch is source-reviewed and compiled. Exact CourseInput
-scope/frame ownership, early Module admission and native state binding remain open
-(E4d4e/j/k). Separate NPC input, career, geometry and return/reentry work remains;
-full Replay, alternate-Pause production and the optional input gate are unfinished.
-Game runs and image viewing follow the handoff and workflow checkpoint policy.
+The current pickup is complete State 7 finish/results selection and its native
+UI/Replay/payload/lifecycle dependencies (`E3a`). Both Career and Single Event
+reach the Snow Jam finish and stop on the missing result path. Metro City's
+separate WorldAudio event launch (`T7m1`), Career authored interactions/movie
+soundtrack (`T7f5`), Uber input (`T7h12`) and rendering/performance remain tracked.
+Use [gameplay status](Gameplay%20status.md) for current observed limits. Full Replay,
+results/return/reentry and broader variants remain unqualified. Game runs and image
+viewing follow the handoff and workflow checkpoint policy.
 
 For each responsibility: implement → identify missing dependency → implement that
 dependency natively → return. Establish its full original contract, not only the

@@ -27,12 +27,27 @@ Two HUD text event producers and an expanded-format flag writer remain unproved.
 The original handler exists; no authentic sender/payload lifetime has been shown.
 Do not fabricate messages or infer that a missing sender is unreachable.
 
-## Private UI proposal
+## Finish/results responsibility
 
-The Peak Challenge result-screen candidate is unintegrated. It uses real assets
-and public UI interfaces, but needs original mode admission and State7 selection
-before a genuine caller can exercise it. It is not the Halfpipe result screen.
+State 5 → State 7 fails in both owner-run Career and Single Event Snow Jam.
+The integrated `select_seven_result10` only admits a limited freestyle standings
+branch; it explicitly rejects event 0, ranked/award branches and other result
+families. The saved result10 review confirms those other selectors were deliberately
+left guarded. The exact earliest rejecting condition in each receipt is not recorded.
 
-Code: [pre-event/results UI](../ports/xbox/native/game/native_gameplay_screen9.c), [HUD owner](../ports/xbox/native/game/native_hud_notice.c), [HUD draw](../ports/xbox/native/game/native_hud_draw.c),
-[UI runtime](../ports/xbox/native/game/native_gameplay_ui_runtime.c) and the existing UI/service owners.
-See [development plan](Development%20plan.md) and [evidence](Evidence.md).
+Complete original result selection with genuine ranks, rewards, records and mode
+state, then implement the required context families and their UI/Replay ownership.
+Include partial activation, input actions, exit, error retirement, cancellation and
+reuse. Review all required branches before verification; bypassing the existing
+guards would conceal missing production backing. This is active checklist `E3a`.
+
+The Peak Challenge result-screen candidate remains unintegrated. It needs original
+mode admission and State7 selection before a genuine caller can exercise it; it is
+not the Halfpipe result screen.
+
+Code: [result selection](../ports/xbox/native/game/native_gameplay_state_transition.c),
+[pre-event/results UI](../ports/xbox/native/game/native_gameplay_screen9.c),
+[HUD owner](../ports/xbox/native/game/native_hud_notice.c),
+[HUD draw](../ports/xbox/native/game/native_hud_draw.c), and
+[UI runtime](../ports/xbox/native/game/native_gameplay_ui_runtime.c).
+See [development plan](Development%20plan.md) and [gameplay status](Gameplay%20status.md).
