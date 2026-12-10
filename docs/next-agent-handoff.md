@@ -4,7 +4,7 @@ One Main owns native Replay, gameplay, software input and runtime integration.
 Apply [workflow](active-workflow.md), [checklist](../knowledge/Work%20checklist.md),
 [plan](../knowledge/Development%20plan.md) and AGENTS. Local commits authorized.
 PR #2 is merged; Settings/widescreen/timing branch remains active.
-No game/window/native test execution or image inspection; Uber remains deferred.
+One owner-authorized 16:9/1080p visual attempt ended; Uber remains deferred.
 
 ## Active implementation
 
@@ -15,13 +15,17 @@ extends horizontally with stable vertical framing; typed projection snapshots,
 frustum/lens/occlusion mapping, adaptive HUD/menu groups, solid backgrounds,
 original-aspect movie bars and centered capture crops are source-integrated.
 Main and independent source reviews and production-title compilation passed.
-No runtime, visual, capture, memory or driver qualification is claimed.
+The visual attempt stayed black before any observable movie/menu/HUD. Physical
+window reached 1920×1080; actual internal extent/stalled stage remain unknown.
+Log lacks native first cause; wrapper SIGTERM does not prove clean retirement.
+No menu/HUD/movie, capture, memory or driver qualification is claimed.
 
 Earlier independent render resolution, monitor/window/fullscreen/refresh and VSync
 remain compiled. Defaults retain 1280×960/4:3; aspect presets reach 3072×1920 or
 3200×1800 with capability bounds. Auto/ultrawide and broader layout qualification
-remain open. Next checkpoint: live filtering/mip bias/gamma
-through actual GPU capability and queued-reader ownership; keyboard/mouse also open.
+remain open. Next checkpoint: identify the black-startup cause through actual
+entry-stage and retained-wait evidence, repair its full dependency, then complete
+the requested movie/menu/HUD captures. Filtering/mip bias/gamma and input stay open.
 PC0–PC14 retain full scope. [Timing research](../knowledge/Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics)
 defines future fixed 90 Hz physics; source pacing/simulation remain 60 Hz.
 

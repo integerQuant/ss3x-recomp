@@ -180,10 +180,16 @@ sample the centered logical region; capture blits and retained frame versions ke
 actual image dimensions. The original 4:3 paths remain the reference.
 
 Main and independent source reviews cover the connected camera/layout/draw ownership.
-Production-title compilation passed. No game/window/test execution or image
-inspection was performed; main menu, gameplay, split view, Replay, movies, captures,
-live recovery and memory/visual qualification remain open. This does not establish
-a fix for reported tiling, sparse terrain seams or frame drops.
+Production-title compilation passed. The owner-authorized 16:9/1080p visual check
+opened a window that remained black before any observable movie, menu or HUD.
+The physical window reached 1920×1080; actual internal extent and stalled startup
+stage were not established. The log has no native first cause. A close request was
+followed by wrapper SIGTERM, so clean native retirement is unqualified. No layout
+acceptance follows from these captures. Main and independent static review found
+no demonstrated cold-restore wait cycle; the startup cause remains open.
+Main menu, gameplay, split view, Replay, movies, captures, live recovery and memory
+qualification remain open. This does not establish a fix for reported tiling,
+sparse terrain seams or frame drops.
 
 ## Live VSync selection
 

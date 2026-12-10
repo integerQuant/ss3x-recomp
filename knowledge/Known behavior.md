@@ -376,8 +376,9 @@ old component-closure exception as permission to omit a production dependency.
   without stretching text/icons. Movies keep original framing with black bars.
   Live camera refresh, centered pause crops and version-5 aspect persistence join
   the existing target replacement and Keep/Revert ownership. Source-reviewed and production-title compiled;
-  runtime acceptance remains pending. Original simulation/media
-  clocks remain unchanged. See [widescreen layout](Graphics%20presentation.md#widescreen-layout).
+  runtime acceptance remains pending. The authorized 16:9/1080p attempt remained
+  black before observable movie/menu/HUD content; startup stage and cause are
+  unresolved. Original simulation/media clocks remain unchanged. See [widescreen layout](Graphics%20presentation.md#widescreen-layout).
 
 ## Native cancellation and shutdown
 

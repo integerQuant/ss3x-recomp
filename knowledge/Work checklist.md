@@ -188,7 +188,7 @@ Details and dependency order: [video plan](Development%20plan.md#pc-video-settin
 The host foundation, controller Video context and display-mode extension are integrated;
 the display-mode extension is production-title compiled; broader video and timing work remain open. Every exposed
 control must apply in the running process through actual native owners; the
-internal rendering defaults to 2× 4:3, with live resolution and explicit 4:3/16:10/16:9 layouts independently reviewed and production-title compiled. No new runtime execution is authorized.
+internal rendering defaults to 2× 4:3, with live resolution and explicit 4:3/16:10/16:9 layouts independently reviewed and production-title compiled. The owner-authorized 16:9/1080p visual attempt stopped at a black startup window; no menu/HUD/movie acceptance.
 
 - [ ] PC0 — **Active:** complete native Settings → Video entry, live settings and widescreen integration without restarting the title/event or reloading a save.
 - [ ] PC1 — **Partial:** typed edited/requested/applied/confirmed configuration, v5 preferences/v1–v4 migration, monitor/mode snapshots, checked output budgets and Keep-only atomic host persistence are integrated, independently reviewed and production-title compiled. Actual surface presentation capabilities are integrated and compiled; GPU quality capabilities, broader settings/defaults and runtime acceptance remain open.
@@ -210,7 +210,7 @@ internal rendering defaults to 2× 4:3, with live resolution and explicit 4:3/16
 - [ ] PC6 — **Open:** live gamma, original/anisotropic texture filtering and explicit texture mip bias, with negotiated features, sampler cache keys, queued-reader retirement and supported limits.
 - [ ] PC7 — **Open:** reviewed visual LOD/fade and streaming-backed render-distance presets, preserving collision, actor activation and clocks.
 - [ ] PC8 — **Open:** complete AA backend choices: scene-before-HUD postprocess if provided, multisample color/depth/stencil/pipelines/resolves/captures and supported format/count combinations; no placeholder switches.
-- [ ] PC9 — **Open:** substantial authorized qualification after readiness: apply/revert/timeout/failure/reuse/close, modes and aspect variants, main menu/gameplay/Pause/Replay/movie/captures, memory and legacy/media timing, plus explicit 90 Hz physics qualification under PC10–PC14. No runtime acceptance is claimed by this plan.
+- [ ] PC9 — **Open:** the first authorized 16:9/1080p attempt remained black before observable menu/HUD/movie content; internal extent/startup cause and clean retirement are unqualified. Preserve this failure before repeating the visual checkpoint. Further substantial qualification after readiness: apply/revert/timeout/failure/reuse/close, modes and aspect variants, main menu/gameplay/Pause/Replay/movie/captures, memory and legacy/media timing, plus explicit 90 Hz physics qualification under PC10–PC14. No runtime acceptance is claimed by this plan.
 
 - [ ] PC10 — **Open, researched:** independent high-refresh rendering with fixed 90 Hz physics, original-unit legacy logic/media and explicit scheduler/input/event ownership. [Timing research](Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics) records the current 60 Hz coupling and required gameplay adaptation; no rate change is implemented.
 - [ ] PC11 — **Open:** complete physics/world/contact/animation dependency adaptation for 1/90 steps, discrete counter and damping/impulse classification, all-player order and pending/failure/cancel ownership; preserve the 60 Hz reference for comparison.
