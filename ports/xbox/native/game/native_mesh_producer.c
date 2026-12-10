@@ -17,6 +17,7 @@ int ssx3_renderer_mesh_draw_pools_close(struct ssx3_renderer *r)
  if(r->mesh_draw_pools[0])for(size_t i=0;i<0x200;i++)
   ssx3_menu_scene_lifetime_release(&r->mesh_draw_pools[0][i].scene_owner);
  free(r->mesh_draw_pools[0]);r->mesh_draw_pools[0]=r->mesh_draw_pools[1]=NULL;r->mesh_draw_cursor=NULL;
+ free(r->mesh_scratch);r->mesh_scratch=NULL;r->mesh_scratch_cap=0;
  return 1;
 }
 void ssx3_renderer_mesh_draw_pool_reset(struct ssx3_renderer *r,unsigned bank)

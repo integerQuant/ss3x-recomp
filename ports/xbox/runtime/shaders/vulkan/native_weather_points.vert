@@ -48,7 +48,7 @@ void main() {
  float denominator=native_gpu_dot(position,effect.point_size_denominator);
  float size=native_gpu_mul(native_gpu_reciprocal(denominator),effect.point_size_limits.x);
  size=native_gpu_max(size,effect.point_size_limits.y);
- gl_PointSize=native_gpu_min(size,effect.point_size_limits.z);
+ gl_PointSize=native_gpu_min(size,effect.point_size_limits.z)*frame_input.target_extent.z;
  float alpha=native_gpu_dot3(opacity.xyz,effect.opacity_direction.xyz);
  alpha=native_gpu_max(native_gpu_min(alpha,1.0),0.0);
  primary=vec4(1.0,1.0,1.0,alpha);

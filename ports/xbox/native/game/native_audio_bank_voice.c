@@ -31,9 +31,11 @@ int ssx3_audio_bank_voice_open(struct ssx3_audio_bank_voice *voice,
   if(address<start||address-start>=bank->bytes_count){for(unsigned j=0;j<i;j++)free(next.speech[j]);*native_error=EINVAL;return 0;}
   size_t bytes=bank->bytes_count-(size_t)(address-start);
   if(sample->codec==4){
-   if(next.looping){uint32_t offset=sample->loop_byte_offset[i];
-    if(offset>=bytes){for(unsigned j=0;j<i;j++)free(next.speech[j]);*native_error=EINVAL;return 0;}
-    next.speech_loop[i]=data+offset;next.speech_loop_bytes[i]=bytes-offset;}
+   if(next.looping){uintptr_t first=(uintptr_t)sample->channel[0];uint32_t offset=sample->loop_byte_offset[i];
+    if(first<start||first-start>=bank->bytes_count||offset>=bank->bytes_count-(size_t)(first-start)){
+     for(unsigned j=0;j<i;j++)free(next.speech[j]);*native_error=EINVAL;return 0;}
+    size_t loop_at=(size_t)(first-start)+offset;
+    next.speech_loop[i]=bank->bytes+loop_at;next.speech_loop_bytes[i]=bank->bytes_count-loop_at;}
    next.speech[i]=calloc(1,sizeof *next.speech[i]);
    /* 19B8E0 keeps 19E2C0's default marker mode enabled. */
    int e=next.speech[i]?ssx3_native_microtalk_sample_open(next.speech[i],data,bytes,

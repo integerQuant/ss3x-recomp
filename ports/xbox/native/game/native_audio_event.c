@@ -65,7 +65,9 @@ static struct ssx3_audio_event_result start(struct ssx3_script_sound_registry *r
   error=retained?pool_acquire_locked(pool,bank,slot,instrument,i,first,end,layer->priority,&event,random,&voice):
    ssx3_audio_voice_pool_acquire(pool,bank,slot,instrument,i,first,end,layer->priority,&event,random,&voice);
   if(error){
-   if(retained&&voice)handles[count++]=voice->handle;
+   if(voice){handles[count++]=voice->handle;
+    if(retained)retained->cleanup_error=voice->acquire_cleanup_error;
+    else if(voice->acquire_cleanup_error)result.partial=1;}
    if(error==ENOSPC){game_failure=1;result.game_result=-9;}else result.native_error=error;break;
   }
   uint32_t handle=voice->handle;handles[count++]=handle;last_handle=(int32_t)handle;
@@ -92,6 +94,7 @@ static struct ssx3_audio_event_result start(struct ssx3_script_sound_registry *r
     if(!voice)continue;
     int e=ssx3_audio_voice_pool_release_locked(pool,voice);
     if(e){
+     if(!retained->cleanup_error)retained->cleanup_error=e;
      if(!result.native_error)result.native_error=e;
      handles[live++]=handle;
      for(size_t j=i+1;j<count;j++)handles[live++]=handles[j];
@@ -100,6 +103,7 @@ static struct ssx3_audio_event_result start(struct ssx3_script_sound_registry *r
     if(ssx3_audio_voice_pool_lookup(pool,handle))handles[live++]=handle;
    }
    if(live){result.partial=1;retained->handles=handles;retained->count=live;retained->pool=pool;handles=NULL;}
+   if(retained->cleanup_error)result.partial=1;
   }
  }
 release:

@@ -6,10 +6,13 @@ The four-part performance batch has partial runtime evidence: Snow Jam ran near
 lower framerate. Locked 60 fps across courses is not established.
 
 Later owner-run Career and Metro City sessions have retained wrapper receipts.
-Career loads into gameplay and reaches the Snow Jam finish, where State 5 → State 7
-refuses with `ENOTSUP`, matching the Single Event finish failure. Metro City stops
-mid-course in WorldAudio event voice launch with `EINVAL`. Both runs retain cleanup
-`EBUSY`; full results, retirement and reentry remain open.
+Career and Single Event stop at the Snow Jam finish during State 5 → State 7;
+Metro City stops mid-course during a WorldAudio event voice launch. Both receipts
+retain cleanup `EBUSY`. Source corrections and completed native results dependencies
+are integrated and compiled in the production title. Runtime qualification remains
+open below.
+The owner requests no game launches or visual inspection during this work and has
+requested 1280×960 rendering with the original 4:3 aspect ratio.
 
 WorldAudio kind1–4, WScript IDs 77/73, Snow Jam Pause Restart, world textures/foliage,
 player/ground occlusion and chase-camera follow retain their earlier scoped evidence.
@@ -47,31 +50,44 @@ Physical feedback, disconnect/reconnect and complete normal shutdown remain open
 
 ## Current owner observations and source boundary
 
-- Career loads and enters gameplay. The intro movie is silent. Saved retail
-  inspection found no embedded audio in `ABC1.mad`; whether retail supplies game
-  music/speech during that movie still needs original-call-path investigation.
+- Career loads and enters gameplay. The intro movie is silent. Authentic media
+  has no embedded audio or movie sidecar, and the original transition explicitly
+  pauses its music sequence until the movie completes. No missing soundtrack
+  join has been demonstrated; concurrent authored speech remains unproved.
 - Crossing the floating 3D question-mark tip produces no apparent response.
-  Approaching an event goes directly to confirmation/countdown without the
-  expected intro. Both authored trigger/Script/UI paths need retail comparison;
-  neither is accepted as correct behavior or attributed to a cause yet.
-- The transparency/purple wireframe aura affects the **trick-boost pickup**.
-  The report does not concern the speed-boost pickup or ordinary rider boost.
-  Screen artifacting is **square/tiling**, superseding the interlace description.
-  Texture seams and gaps between arrow-textured ramp pieces remain open.
-- Uber animations currently require holding the trick combo. The owner reports
-  retail plays the animation after one press without holding. Input edge capture,
-  trick state and animation completion need comparison with original behavior.
-- Career's finish receipt records State 5 → State 7, `ENOTSUP`, event 0, session 0,
-  Replay 13. Single Event has the same transition with session 1. Source review
-  finds `select_seven_result10` only admits limited freestyle results and rejects
-  event 0, ranked/award branches and other result variants. Complete native
-  result selection, real payloads and lifecycle backing are required; removing
-  admission guards does not implement the missing screens.
-- Metro City's receipt records WorldAudio definition kind3, positional mode,
-  event voice bank3/instrument0, returning `EINVAL` from the owned audio launch.
-  The precise failing bank decode/voice admission/backend leaf remains unknown.
-  The old WScript ID88 stop is absent from this run, which does not establish
-  complete Crowd2D coverage. Cleanup retains `EBUSY` after the audio failure.
+  Event approach skips the expected intro. Authentic hub/course Script metadata
+  contains real challenge and event producers; collision and Script/UI dispatch
+  have been traced without identifying the reported object or a missing join.
+  Both reports remain open.
+- The **trick-boost pickup** makes the rider transparent with a purple wireframe
+  aura. A reversed pair of native rider-effect flags applied its special raster
+  to the wrong mesh groups; their original argument order is restored. The
+  speed-boost pickup and ordinary rider boost were not the reported problem.
+  Visible acceptance remains open.
+- Screen artifacts are **square/tiling**; texture seams and gaps between
+  arrow-textured ramp pieces remain unresolved. Static review found no demonstrated
+  defect in presentation resizing, FIFO synchronization, texture retirement or
+  default Zoe texture mip/alpha handling. Non-native window scaling preserves 4:3
+  with nearest-neighbor sampling; it does not establish the cause of the squares.
+- Uber animations require holding the combo by owner report. The original and
+  native trick-state implementations both permit release after Uber entry and
+  share the earlier held-combo entry condition. No supported latch correction
+  has been found; live input/clip-marker and interruption behavior remain open.
+- The finish receipts reach event 0, Replay 13, with Career session 0 or Single
+  Event session 1. The former native result10-only guard is replaced with the
+  original records → rewards → standings/challenge selection, actual score/unlock
+  payloads, records saving and results-map event loading. Required UI activation,
+  Replay stop/begin, cancellation and retirement owners are connected. Runtime
+  results, cleanup and reentry remain unqualified.
+- Metro City's WorldAudio failure is the looping stereo Microtalk sample in the
+  Sewer bank. The port added each loop offset to its own channel; the original
+  format bases both offsets on the first channel. This made the second loop
+  pointer exceed the authentic bank. Correct addressing and retained failed-voice
+  cleanup are integrated. The old WScript ID88 stop is absent from the receipt;
+  sustained Metro City and failure retirement remain unqualified.
+- Mesh decoding now reuses renderer-owned scratch and vertex subtraction
+  normalization uses an equivalent integer bit scan. These remove repeated
+  allocation and shader-loop work; no new frame-rate result is claimed.
 
 Exact receipt paths, binary identity and raw owner reports are indexed in ignored
 local context. No new launch was needed to recover these failures.
@@ -118,7 +134,8 @@ Full results, Metro City stability, visual fidelity and return remain open.
 3. Investigate Career tip/event-intro triggers and movie music/speech (`T7f5`),
    Uber input/animation completion (`T7h12`), and remaining visual defects (`T7g`).
 4. Establish sustained 60 fps and frame pacing on Snow Jam and Metro City (`T7n`).
-   Higher-resolution scaling follows that checkpoint.
+   The owner has separately authorized 1280×960 rendering; performance at either
+   resolution remains unqualified.
 5. Qualify outstanding terrain LOD/course highlighting, crowd playback and broader
    WScript variants, plus Competition Restart and Quit/Return (`E4d2`).
 

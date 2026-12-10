@@ -81,12 +81,14 @@ struct ssx3_host_graphics_outcome ssx3_host_graphics_factory_create(ssx3_host_gr
  if(!main_thread())return result(SSX3_HOST_GRAPHICS_THREAD);
  if(!out||*out||!shared||!o)return result(SSX3_HOST_GRAPHICS_ARGUMENT);
  if(o->version!=1||o->native_policy!=1||(o->adapter!=SSX3_GPU_GL_AMD&&o->adapter!=SSX3_GPU_GL_RTX4080))return result(SSX3_HOST_GRAPHICS_PROFILE);
+ if((o->surface_width==0)!=(o->surface_height==0))return result(SSX3_HOST_GRAPHICS_ARGUMENT);
  if(!o->maximum_resources||o->maximum_resources>4||!o->maximum_gpu_bytes||o->maximum_gpu_bytes>64u*1024u*1024u||
   !o->maximum_readback_bytes||o->maximum_readback_bytes>64u*1024u*1024u||factory_count==8||generations==UINT64_MAX)return result(SSX3_HOST_GRAPHICS_LIMIT);
  ssx3_host_graphics_factory*f=calloc(1,sizeof*f);if(!f)return result(SSX3_HOST_GRAPHICS_NOMEM);
  atomic_init(&f->operational,0);f->slot=out;f->thread=pthread_self();f->info.generation=++generations;f->info.options=*o;f->next_lease=1;
  f->next=factories;factories=f;factory_count++;*out=f;
- const struct ssx3_gpu_gl_options options={SSX3_GPU_VULKAN_NATIVE_V1,0,o->adapter,640,480,16u*1024u*1024u};
+ uint32_t width=o->surface_width?o->surface_width:640,height=o->surface_height?o->surface_height:480;
+ const struct ssx3_gpu_gl_options options={SSX3_GPU_VULKAN_NATIVE_V1,0,o->adapter,width,height,16u*1024u*1024u};
  struct ssx3_gpu_gl_error error={0};enum ssx3_gpu_gl_status s=ssx3_gpu_gl_surface_create(&f->lower,shared,&options,&error);
  f->info.actual=error.actual;
  if(s){struct ssx3_host_graphics_outcome r=backend(f,s);r.cause=error;return r;}

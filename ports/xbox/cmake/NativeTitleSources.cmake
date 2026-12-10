@@ -77,6 +77,7 @@ set(SSX3_NATIVE_TITLE_SOURCES
   "${SSX3_NATIVE_GAME_DIR}/native_gameplay_profile_screen.c"
   "${SSX3_NATIVE_GAME_DIR}/native_gameplay_message_center.c"
   "${SSX3_NATIVE_GAME_DIR}/native_gameplay_screen9.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_gameplay_award_list.c"
   "${SSX3_NATIVE_GAME_DIR}/native_gameplay_replay_ui.c"
   "${SSX3_NATIVE_GAME_DIR}/native_gameplay_replay_save.c"
   "${SSX3_NATIVE_GAME_DIR}/native_gameplay_challenge_ui.c"

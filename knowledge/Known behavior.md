@@ -18,6 +18,21 @@ still requires investigation before removing its guard.
 
 ## Authorized corrections
 
+- Restore the original shared first-channel base for looping stereo Microtalk
+  byte offsets. Per-channel bases rejected the authentic Metro City Sewer bank
+  before its event voice could start. Failed acquisition now retains any voice
+  that cleanup could not release and preserves its separate cleanup error.
+- Restore rider-effect flag argument order at scene submission. The previous
+  reversal assigned trick-boost special raster to the wrong mesh groups.
+- Store special unlock item values and accessory markers in reward columns 8/9.
+  Separate native arrays previously hid those real results from the original
+  count/list consumers. Native finish/results contexts consume those rows and
+  real mode/record data; closed result screens reset activation state before reuse.
+
+These corrections are source-reviewed, integrated and production-title compiled.
+Saved original-code/media evidence is indexed in ignored local context;
+no new game launch or visual acceptance is claimed.
+
 - Preserve native frame cancellation through actual Manager/state/WScript children
   and retain separate operation/cleanup failures. The prior aggregate could clear
   live nearby-query loans, lose consumed errors across later waits or wait in state

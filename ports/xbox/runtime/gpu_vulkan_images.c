@@ -318,8 +318,8 @@ done:
 }
 enum ssx3_vk_status ssx3_vk_viewport_record(struct ssx3_vk_context*c,const VkViewport*v,const VkRect2D*r,struct ssx3_vk_viewport_effects*out){
  enum ssx3_vk_status s=context(c,"viewport_record",0);if(s)return s;s=idle(c,"viewport_record");if(s)return s;
- if(!v||!r||!out||!isfinite(v->x)||!isfinite(v->y)||!isfinite(v->width)||!isfinite(v->height)||!isfinite(v->minDepth)||!isfinite(v->maxDepth)||v->x!=0||v->y!=0||v->width!=640||v->height!=480||v->minDepth!=0||v->maxDepth!=1||r->offset.x||r->offset.y||r->extent.width!=640||r->extent.height!=480)return refuse(c,SSX3_VK_PROFILE,"viewport_record","exact640x480 viewport/scissor depth0..1 required");
- if(c->properties.limits.maxViewportDimensions[0]<640||c->properties.limits.maxViewportDimensions[1]<480||c->properties.limits.viewportBoundsRange[0]>0||c->properties.limits.viewportBoundsRange[1]<640)return refuse(c,SSX3_VK_LIMIT,"viewport_record","actual viewport limits refused");
+ if(!v||!r||!out||!isfinite(v->x)||!isfinite(v->y)||!isfinite(v->width)||!isfinite(v->height)||!isfinite(v->minDepth)||!isfinite(v->maxDepth)||v->x!=0||v->y!=0||!((v->width==640&&v->height==480)||(v->width==1280&&v->height==960))||v->minDepth!=0||v->maxDepth!=1||r->offset.x||r->offset.y||r->extent.width!=(uint32_t)v->width||r->extent.height!=(uint32_t)v->height)return refuse(c,SSX3_VK_PROFILE,"viewport_record","supported viewport/scissor depth0..1 required");
+ if(c->properties.limits.maxViewportDimensions[0]<(uint32_t)v->width||c->properties.limits.maxViewportDimensions[1]<(uint32_t)v->height||c->properties.limits.viewportBoundsRange[0]>0||c->properties.limits.viewportBoundsRange[1]<v->width||c->properties.limits.viewportBoundsRange[1]<v->height)return refuse(c,SSX3_VK_LIMIT,"viewport_record","actual viewport limits refused");
  reset_error(c);struct ssx3_vk_viewport_effects e={0};e.viewport=*v;e.scissor=*r;e.attempted=1;
  s=ssx3_vk_command_begin(c);if(s)goto end;
  vkCmdSetViewport(c->command,0,1,v);vkCmdSetScissor(c->command,0,1,r);e.recorded=1;

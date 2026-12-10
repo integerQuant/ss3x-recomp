@@ -89,7 +89,7 @@ void main()
   float channel=particle_mad(color[i],i==3?effect.color_scale.w:effect.color_scale.x,effect.color_origin[i]);
   primary[i]=isnan(channel)?1.0:clamp(channel,0.0,1.0);
  }
- gl_PointSize=native_gpu_mul(native_gpu_unclamped_reciprocal(denominator),size);
+ gl_PointSize=native_gpu_mul(native_gpu_unclamped_reciprocal(denominator),size)*frame_input.target_extent.z;
  fog_factor=native_fog_factor(clip.w,frame_input.fog_parameters,frame_input.fog_control);
  gl_Position=native_gpu_window_clip(window,clip.w,frame_input.target_extent.xy);
 }

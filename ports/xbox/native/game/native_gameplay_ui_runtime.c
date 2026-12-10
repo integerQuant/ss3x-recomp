@@ -326,12 +326,17 @@ int ssx3_gameplay_frame_ui_abort_continue(struct ssx3_native_gameplay_state *g,s
   g->ui_frame.abort_stage=4;
  }
  if(g->ui_frame.abort_stage==4){
-  if(replay_contexts_active(g)||g->ui_frame.retire_context){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_gameplay_replay_ui_abort_continue(g,&child);
+  if(g->ui_frame.retire_context&&ssx3_gameplay_records_save_owns_context(g,g->ui_frame.retire_context)){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_gameplay_records_save_abort_continue(g,&child);
+   frame_ui_abort_child(g,&child);if(!child.completed)return frame_ui_abort_wait(g,out,e);}
+  if(replay_contexts_active(g)||(g->ui_frame.retire_context&&(ssx3_gameplay_replay_ui_is_context(g->ui_frame.retire_context)||ssx3_gameplay_replay_save_owns_context(g,g->ui_frame.retire_context)))){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_gameplay_replay_ui_abort_continue(g,&child);
    frame_ui_abort_child(g,&child);if(!child.completed)return frame_ui_abort_wait(g,out,e);}
   g->ui_frame.abort_stage=5;
  }
  if(g->ui_frame.abort_stage==5){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_gameplay_pause_abort_continue(g,&child);
   frame_ui_abort_child(g,&child);if(!child.completed)return frame_ui_abort_wait(g,out,e);g->ui_frame.abort_stage=6;
+ }
+ if(g->ui_frame.abort_stage==6){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_gameplay_records_save_abort_continue(g,&child);
+  frame_ui_abort_child(g,&child);if(!child.completed)return frame_ui_abort_wait(g,out,e);g->ui_frame.abort_stage=7;
  }
  *out=g->ui_frame.retirement;out->completed=1;
  g->ui_frame.stage=g->ui_frame.old_flag=g->ui_frame.abort_stage=0;g->ui_frame.error=g->ui_frame.abort_error=0;

@@ -121,6 +121,8 @@ int ssx3_game_services_finish_notice_profile(struct ssx3_game_services_owner *,s
 int ssx3_game_services_finish_world_notices(struct ssx3_rider_award_services *,int32_t);
 /*4BD20(kind)/4BB70 at actual award call sites. Returns errno. */
 int ssx3_game_services_rider_award_access(struct ssx3_game_services_owner *,unsigned kind);
+int ssx3_game_services_award_initialize(struct ssx3_game_services_owner *,struct ssx3_native_game_process_context *);
+int ssx3_game_services_award_equipment(struct ssx3_game_services_owner *,uint16_t,const char **,int *);
 /* 4BD20(11)/4BB70 then 4DFE0, using the actual Player selection. */
 struct ssx3_player;
 int ssx3_game_services_hud_progress(struct ssx3_game_services_owner *,const struct ssx3_player *,int32_t *);

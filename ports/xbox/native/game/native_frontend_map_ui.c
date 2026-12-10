@@ -837,7 +837,8 @@ int ssx3_frontend_map_notice(struct ssx3_frontend_map_ui_state *s,struct ssx3_ui
    if(!s->unavailable[peak][group][choice])return map_play(s,4,error);
    const struct ssx3_frontend_map_event *e=group==0?(choice<4?&s->catalog->first[peak*4+choice]:NULL):
     group==1?(choice<5?&s->catalog->second[peak*5+choice]:NULL):&s->catalog->third[peak*8+choice];
-   if(!e){*error=EINVAL;return 0;}if(!map_play(s,0,error))return 0;
+   if(!e){*error=EINVAL;return 0;}if(!map_play(s,s->mode->map_context_kind==1?6:0,error))return 0;
+   if(s->mode->map_context_kind==1&&!ssx3_game_services_select_provider(s->services,0,error))return 0;
    if(!ssx3_game_services_mode_course(s->services,e->id,error))return 0;
    s->mode->event_selected=1;int accepted=0;
    if(!ssx3_game_services_mode_category(s->services,e->mode,&accepted,error)||

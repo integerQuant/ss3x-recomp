@@ -137,16 +137,16 @@ int main(int argc,char **argv)
  /* Host rumble refresh and request lifetime, in milliseconds. */
  in.refresh=16;in.duration=100;
  in.argc=title_argc;in.argv=title_argv;
- in.initial_display=(struct ssx3_host_graphics_configuration){640,480,VK_FORMAT_R8G8B8A8_UNORM,VK_FORMAT_D32_SFLOAT_S8_UINT,VK_SAMPLE_COUNT_1_BIT};
+ in.initial_display=(struct ssx3_host_graphics_configuration){1280,960,VK_FORMAT_R8G8B8A8_UNORM,VK_FORMAT_D32_SFLOAT_S8_UINT,VK_SAMPLE_COUNT_1_BIT};
  in.graphics.version=SSX3_STARTUP_NATIVE_GRAPHICS_V1;in.graphics.wait_ms=50;
  in.graphics.native.version=SSX3_NATIVE_GPU_WINDOW_V1;in.graphics.native.close_mode=SSX3_GRAPHICS_STOP_DRAIN;
  in.graphics.native.service.version=1;
- in.graphics.native.service.queue=(ssx3_graphics_jobs_limits){1,8,2,4,1228800,9830400};
- in.graphics.native.service.factory=(struct ssx3_host_graphics_options){1,SSX3_GPU_GL_AMD,1,1,3686400,4915200};
+ in.graphics.native.service.queue=(ssx3_graphics_jobs_limits){1,8,2,4,4915200,39321600};
+ in.graphics.native.service.factory=(struct ssx3_host_graphics_options){1,SSX3_GPU_GL_AMD,1,1,14745600,19660800,1280,960};
  ssx3_frame_clock_prepared pace={1,SSX3_FRAME_CLOCK_MONOTONIC_ABSOLUTE_V1,SSX3_FRAME_CLOCK_RATE,60,1};
  in.graphics.native.window=(struct ssx3_native_window_options){.version=1,.flags=SSX3_NATIVE_WINDOW_FIT_NEAREST_OPAQUE,
-  .event_capacity=32,.width=640,.height=480,.maximum_readback_bytes=16u*1024u*1024u,.pacing=pace,
-  .source_width=640,.source_height=480,.maximum_source_bytes=1228800,.maximum_staging_bytes=16u*1024u*1024u};
+  .event_capacity=32,.width=1280,.height=960,.maximum_readback_bytes=16u*1024u*1024u,.pacing=pace,
+  .source_width=1280,.source_height=960,.maximum_source_bytes=4915200,.maximum_staging_bytes=16u*1024u*1024u};
  if(!ssx3_native_title_entry_open(&title,&in,&error))goto done;
  unsigned graphics_failure_reported=0;
  for(;;){

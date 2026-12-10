@@ -15,7 +15,7 @@ int ssx3_rider_award_results_record(struct ssx3_rider_award_results *o,unsigned 
  if(kind<8){static const unsigned spans[8]={1,0,4,6,15,13,0,4};
   if(item<0||(unsigned)item>=spans[kind]*8u)return EINVAL;
   o->category_bits[kind][(unsigned)item>>3]|=(uint8_t)(1u<<((unsigned)item&7));++o->counts[reward_id][kind];}
- else if(kind==8)o->item[reward_id]=(uint8_t)item;
- else{o->final_active[reward_id]=1;o->final_value=(uint16_t)item;}
+ else if(kind==8)o->counts[reward_id][8]=(uint8_t)item;
+ else{o->counts[reward_id][9]=1;o->final_value=(uint16_t)item;}
  return 0;
 }

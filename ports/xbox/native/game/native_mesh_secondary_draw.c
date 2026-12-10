@@ -43,8 +43,12 @@ static int draw_part(struct ssx3_renderer *r,const struct ssx3_mesh_secondary_co
  for(int i=0;i<part->index_count;i++)if(indices[i]>maximum)maximum=indices[i];
  size_t count=(size_t)maximum+1u;
  if(count>SIZE_MAX/sizeof(struct ssx3_vk_mesh_vertex))return 0;
- struct ssx3_vk_mesh_vertex *vertices=malloc(count*sizeof *vertices);
- if(!vertices)return 0;
+ if(count>r->mesh_scratch_cap){
+  struct ssx3_vk_mesh_vertex *grown=realloc(r->mesh_scratch,count*sizeof *grown);
+  if(!grown)return 0;
+  r->mesh_scratch=grown;r->mesh_scratch_cap=count;
+ }
+ struct ssx3_vk_mesh_vertex *vertices=r->mesh_scratch;
  int ok=ssx3_native_mesh_decode_vertices(vertices,count,first->bytes,
                                          first->size,morph->bytes,morph->size,stride);
  if(ok)for(int i=0;i<part->index_count;i++)
@@ -68,7 +72,7 @@ static int draw_part(struct ssx3_renderer *r,const struct ssx3_mesh_secondary_co
    ok=ssx3_graphics_queue_draw(r->graphics,&request,&inputs);
   }
  }
- free(vertices);return ok;
+ return ok;
 }
 
 static int load_mesh(struct ssx3_mesh_secondary_command *command,

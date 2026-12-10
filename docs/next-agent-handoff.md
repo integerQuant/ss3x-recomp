@@ -238,43 +238,46 @@ and `ssx3_native_lifecycle_test` (zero new warnings):
 
 ## Current responsibility
 
-Owner-run Career and Metro City receipts have been recovered without another run.
-Career now loads into gameplay and reaches the Snow Jam finish. Both Career and
-Single Event stop at State 5 → State 7 with `ENOTSUP`, followed by cleanup `EBUSY`.
-Source review identifies the limited `select_seven_result10` admission and missing
-result-screen families as unfinished native work (`E3a`), not a guard to bypass.
-Metro City enters but stops mid-course during WorldAudio named-bank event voice
-launch with `EINVAL`; its exact failing leaf and failed-close retention remain
-unresolved (`T7m1`). See [gameplay status](../knowledge/Gameplay%20status.md#current-owner-observations-and-source-boundary)
-for the owner observations and evidence limits, including corrected trick-boost
-pickup and square/tiling descriptions, Uber hold behavior and Career interactions.
+The owner resumed implementation of all later manual reports and known unfinished
+port responsibilities, excluding game launches and visual inspection. The owner
+also requested 1280×960 internal rendering and a matching default window at 4:3.
+This supersedes the earlier resolution-order gate for this requested change.
 
-The performance batch has partial Snow Jam runtime evidence near 60 fps with one
-localized dip. Metro City performs substantially below 60 fps by owner report.
-Earlier “awaiting runtime verification” descriptions above are historical batch
-status; they do not override these later observations or establish full acceptance.
+The source batch connects complete State 7 result selection and contexts
+10/11/15/16/22, real records/reward payloads, records/settings save and the results
+map's next-event loading path. UI, Replay, popup and partial-construction retirement
+are joined. The Metro City Sewer bank loop-base defect, retained voice cleanup,
+trick-boost raster flag order and special reward-row storage are corrected.
+Reusable mesh scratch and equivalent shader normalization remove repeated work.
+The connected batch passed source-readiness review and the optimized Debug
+production-title build with audits off. Existing macro-redefinition warnings remain;
+no new runtime or visible acceptance is claimed.
+
+[Gameplay status](../knowledge/Gameplay%20status.md#current-owner-observations-and-source-boundary)
+owns current findings. Career tip/event intro and Uber reports remain unresolved;
+original movie startup explicitly pauses music, and the authentic movie has no
+embedded soundtrack. Square tiling, seams and ramp gaps have no demonstrated
+cause. Presentation uses aspect-preserving sampling and synchronized image
+ownership; no VSync or scaling cause has been established.
 
 ## Next complete responsibilities
 
-1. Complete native finish/results selection and its required real payload,
-   UI/Replay and lifecycle dependencies (`E3a`), starting with State 5 → State 7.
-   Next production checkpoint: required result variants and entry/update/exit,
-   partial failure, cancellation, shutdown and reuse reviewed together before
-   compilation and minimal integrated Career/Single Event verification.
-2. Complete the failing Metro City WorldAudio named-bank/event voice and retirement
-   dependency (`T7m1`); use saved inputs and original evidence to locate the exact
-   `EINVAL` leaf without another diagnostic prefix run.
-3. Investigate Career tip/event-intro and movie audio paths (`T7f5`), Uber
-   activation/completion (`T7h12`), and remaining rendering defects (`T7g`).
-4. Qualify steady 60 fps at 640x480 across Snow Jam and Metro City (`T7n`) before
-   higher-resolution scaling. Course highlighting, terrain LOD, crowd playback
-   and broader WScript coverage still need scoped verification.
-5. Qualify Pause Competition Restart and Quit/Return reentry (`E4d2`). Full native
-   Replay, results, records, awards, saving and the complete event loop stay open.
+1. Preserve the compiled source checkpoint and build evidence in ignored local
+   context. No game launch or visual inspection was performed. Future source
+   changes require a fresh connected readiness review before verification.
+2. Keep results/return/reentry, failure variants and sustained Metro City open
+   until the owner later permits their genuine runtime qualification. Earlier
+   receipts establish the old failure, not acceptance of these corrections.
+3. Continue the original authored tip/event-intro, input/clip-marker Uber and
+   square-artifact/seam/ramp investigations without speculative changes.
+4. Keep sustained 60 fps and pacing unqualified at both native and requested 2×
+   resolution. Full Replay, Competition Restart, Quit/Return and wider porting
+   remain in the maintained checklist/backlog.
 
 ## Working policy
 
-Defer image viewing to major implementation checkpoints or explicit owner requests.
-Use bounded logs/source between checkpoints; routine launches need no image viewing.
-Preserve inputs, installed title and actual saves. Commit substantial milestones;
-remote pushes authorized. Inspect branch/PR state; merge only when requested.
+No game launch or visual inspection under the current owner request. Build only
+at the connected readiness checkpoint. Preserve original media, installed title,
+actual saves and recovery archives. Commit substantial reviewed milestones locally;
+no unrequested upstream push. One Main owner and its bounded subagents retain the
+shared source/build responsibilities.

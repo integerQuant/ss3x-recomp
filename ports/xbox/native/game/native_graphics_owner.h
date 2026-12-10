@@ -20,6 +20,7 @@ struct ssx3_graphics {
     struct ssx3_native_raster raster;
     int32_t viewport[4];
     uint32_t target_width, target_height;
+    uint32_t default_scale;
     float min_depth, max_depth;
     uint8_t fog_rgba[4];
     struct ssx3_native_fog_uniforms fog_state;

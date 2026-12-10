@@ -1189,12 +1189,12 @@ enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_resource_viewport(ssx3_gpu_gl_surfac
     if(!r->info.ready||r->info.gpu_state_uncertain)return leave(s,SSX3_GPU_GL_NOT_READY);
     if(!q||!destination(s,out,sizeof *out))return leave(s,SSX3_GPU_GL_ARGUMENT);
     if(q->x||q->y||q->width!=640||q->height!=480||q->min_depth_bits||q->max_depth_bits!=0x3f800000u||
-       r->info.width!=640||r->info.height!=480||!r->color[0].image||!r->depth.image)return leave(s,SSX3_GPU_GL_PROFILE);
+       !((r->info.width==640&&r->info.height==480)||(r->info.width==1280&&r->info.height==960))||!r->color[0].image||!r->depth.image)return leave(s,SSX3_GPU_GL_PROFILE);
     status=available(s);if(status)return leave(s,status);
     r->pending_viewport=*q;
     struct ssx3_gpu_gl_viewport_receipt v={0};v.owner_generation=s->generation;v.resource_generation=r->info.resource_generation;
     v.color_generation=r->info.color_generation[0];v.depth_generation=r->info.depth_generation;v.resource_associated=1;
-    VkViewport viewport={0,0,640,480,0,1};VkRect2D scissor={{0,0},{640,480}};
+    VkViewport viewport={0,0,(float)r->info.width,(float)r->info.height,0,1};VkRect2D scissor={{0,0},{r->info.width,r->info.height}};
     struct ssx3_vk_viewport_effects e={0};uint64_t before_attempt=s->vk->attempted;
     status=resource_result(s,r,ssx3_vk_viewport_record(s->vk,&viewport,&scissor,&e),SSX3_GPU_GL_GEOMETRY);
     if(e.attempted)v.effects|=SSX3_GPU_VIEWPORT_ATTEMPTED;
@@ -1354,7 +1354,7 @@ static enum ssx3_gpu_gl_status loading_run(ssx3_gpu_gl_surface*s,ssx3_gpu_gl_res
  }else if(q->opcode==SSX3_LOADING_VIEWPORT_BEGIN||q->opcode==SSX3_LOADING_VIEWPORT_TAIL){
   if(!resume){
    static const uint32_t required[6]={0,0,640,480,0,0x3f800000u};if(memcmp(q->data.viewport,required,sizeof required))return SSX3_GPU_GL_PROFILE;
-   VkViewport viewport={0,0,640,480,0,1};VkRect2D scissor={{0,0},{640,480}};struct ssx3_vk_viewport_effects e={0};uint64_t before=s->vk->attempted;
+   VkViewport viewport={0,0,(float)r->info.width,(float)r->info.height,0,1};VkRect2D scissor={{0,0},{r->info.width,r->info.height}};struct ssx3_vk_viewport_effects e={0};uint64_t before=s->vk->attempted;
    v=ssx3_vk_viewport_record(s->vk,&viewport,&scissor,&e);
    if(e.recorded)r->loading_receipt.effects|=SSX3_LOADING_RECORDED;
    if(e.submitted){r->loading_receipt.effects|=SSX3_LOADING_SUBMITTED;r->loading_receipt.native_submission=e.submission;}

@@ -370,6 +370,7 @@ static void execute_fullscreen_blit(struct ssx3_command *base,struct ssx3_render
         int32_t width,height;
         memcpy(&width,&target->width,sizeof width);memcpy(&height,&target->height,sizeof height);
         ssx3_native_fullscreen_blit_vertices(vertices,width,height);
+        if(g->default_scale==2u)for(unsigned i=0;i<4;i++){vertices[i].u*=2.0f;vertices[i].v*=2.0f;}
         ok=ssx3_renderer_submit_capture_blit(r,vertices);
     }
     if (bind_attempted && !ssx3_graphics_bind_texture(g,0,NULL)) ok=0;

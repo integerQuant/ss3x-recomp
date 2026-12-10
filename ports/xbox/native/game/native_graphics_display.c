@@ -44,6 +44,7 @@ int ssx3_graphics_reset_display(struct ssx3_graphics *g,const struct ssx3_native
  if(!ssx3_graphics_display_reset_admit(g))return 0;
  struct ssx3_host_graphics_configuration request;
  if(!request_for_mode(mode,&request))return 0;
+ if(!ssx3_startup_native_graphics_surface_extent(g->producer,&request.width,&request.height))return 0;
  /* This actor exclusively owns the producer endpoint. Do not appropriate
   * another outstanding native operation as a display-reset continuation. */
  if(ssx3_startup_native_graphics_operation_pending(g->producer)!=0)return 0;

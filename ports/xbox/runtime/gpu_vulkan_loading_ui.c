@@ -50,7 +50,7 @@ static enum ssx3_vk_status renderpass_open(struct ssx3_vk_context*c,struct ssx3_
  VkRenderPassCreateInfo rp={.sType=VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO,.attachmentCount=2,.pAttachments=a,.subpassCount=1,.pSubpasses=&sub,.dependencyCount=1,.pDependencies=&dep};
  MAKE(VkRenderPass,d->renderpass,vkCreateRenderPass(c->device,&rp,NULL,&made),"vkCreateRenderPass(loading LOAD)");
  VkImageView views[2]={d->target.color->view,d->target.depth->view};
- VkFramebufferCreateInfo fb={.sType=VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO,.renderPass=d->renderpass,.attachmentCount=2,.pAttachments=views,.width=640,.height=480,.layers=1};
+ VkFramebufferCreateInfo fb={.sType=VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO,.renderPass=d->renderpass,.attachmentCount=2,.pAttachments=views,.width=d->target.width,.height=d->target.height,.layers=1};
  MAKE(VkFramebuffer,d->framebuffer,vkCreateFramebuffer(c->device,&fb,NULL,&made),"vkCreateFramebuffer(loading borrowed)");return SSX3_VK_OK;
 }
 static enum ssx3_vk_status layouts_open(struct ssx3_vk_context*c,struct ssx3_vk_loading_ui*d){
@@ -134,9 +134,9 @@ static enum ssx3_vk_status draw_record(struct ssx3_vk_context*c,struct ssx3_vk_l
  {.sType=VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER,.srcAccessMask=VK_ACCESS_HOST_WRITE_BIT,.dstAccessMask=VK_ACCESS_VERTEX_ATTRIBUTE_READ_BIT,.srcQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED,.dstQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED,.buffer=d->vertices.buffer,.size=VK_WHOLE_SIZE},
  {.sType=VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER,.srcAccessMask=VK_ACCESS_HOST_WRITE_BIT,.dstAccessMask=VK_ACCESS_UNIFORM_READ_BIT,.srcQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED,.dstQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED,.buffer=d->uniforms.buffer,.size=VK_WHOLE_SIZE}};
  vkCmdPipelineBarrier(c->command,VK_PIPELINE_STAGE_HOST_BIT,VK_PIPELINE_STAGE_VERTEX_INPUT_BIT|VK_PIPELINE_STAGE_VERTEX_SHADER_BIT,0,0,NULL,2,b,0,NULL);
- VkRenderPassBeginInfo rp={.sType=VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO,.renderPass=d->renderpass,.framebuffer=d->framebuffer,.renderArea={{0,0},{640,480}}};
+ VkRenderPassBeginInfo rp={.sType=VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO,.renderPass=d->renderpass,.framebuffer=d->framebuffer,.renderArea={{0,0},{t->width,t->height}}};
  vkCmdBeginRenderPass(c->command,&rp,VK_SUBPASS_CONTENTS_INLINE);vkCmdBindPipeline(c->command,VK_PIPELINE_BIND_POINT_GRAPHICS,d->pipeline);
- VkViewport vp={0,0,640,480,0,1};VkRect2D sc={{0,0},{640,480}};vkCmdSetViewport(c->command,0,1,&vp);vkCmdSetScissor(c->command,0,1,&sc);
+ VkViewport vp={0,0,(float)t->width,(float)t->height,0,1};VkRect2D sc={{0,0},{t->width,t->height}};vkCmdSetViewport(c->command,0,1,&vp);vkCmdSetScissor(c->command,0,1,&sc);
  VkDeviceSize off=0;vkCmdBindVertexBuffers(c->command,0,1,&d->vertices.buffer,&off);vkCmdBindDescriptorSets(c->command,VK_PIPELINE_BIND_POINT_GRAPHICS,d->pipeline_layout,0,1,&d->descriptor,0,NULL);
  vkCmdDraw(c->command,4,1,0,0);vkCmdEndRenderPass(c->command);d->effect.effects|=SSX3_LOADING_RECORDED;
  uint64_t before=c->attempted;s=ssx3_vk_command_submit(c,0,NULL,NULL,0,NULL);if(c->attempted!=before)d->attempt=c->attempted;d->effect.native_attempt=d->attempt;
@@ -184,7 +184,7 @@ enum ssx3_vk_status ssx3_vk_loading_ui_draw(struct ssx3_vk_context*c,struct ssx3
  unsigned i=q->material_index;
  if(i>1||q->source_texture_id!=d->materials[i].source_texture_id||q->source_texture_id>0xffff||q->address_u!=(i?3u:1u)||q->address_v!=(i?3u:1u)||!inputs(q)||fegetround()!=FE_TONEAREST)return refuse(c,SSX3_VK_PROFILE,"loading draw inputs","exactmaterial/sampler/finitehomogeneousW1/RNE profile required");
  if(q->source_state[0]!=(0x02c00000u|(i?3u:0u))||q->source_state[1]!=0x00100a14u||q->source_state[2]!=0x80000000u||q->source_state[3]!=(0xffff0000u|q->source_texture_id)||q->source_state[4]!=UINT32_MAX)return refuse(c,SSX3_VK_PROFILE,"loading draw state","exact selected20B state required");
- if(t->width!=640||t->height!=480||!t->resource_generation||!t->color_generation||!t->depth_generation||!image_valid(c,t->color,VK_FORMAT_R8G8B8A8_UNORM,VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT|VK_IMAGE_USAGE_TRANSFER_SRC_BIT|VK_IMAGE_USAGE_TRANSFER_DST_BIT)||!image_valid(c,t->depth,VK_FORMAT_D32_SFLOAT_S8_UINT,VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT|VK_IMAGE_USAGE_TRANSFER_SRC_BIT|VK_IMAGE_USAGE_TRANSFER_DST_BIT)||t->color->width!=640||t->color->height!=480||t->depth->width!=640||t->depth->height!=480)return refuse(c,SSX3_VK_PROFILE,"loading target","initialized current640x480 physical37/130 attachments required");
+ if(!((t->width==640&&t->height==480)||(t->width==1280&&t->height==960))||!t->resource_generation||!t->color_generation||!t->depth_generation||!image_valid(c,t->color,VK_FORMAT_R8G8B8A8_UNORM,VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT|VK_IMAGE_USAGE_TRANSFER_SRC_BIT|VK_IMAGE_USAGE_TRANSFER_DST_BIT)||!image_valid(c,t->depth,VK_FORMAT_D32_SFLOAT_S8_UINT,VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT|VK_IMAGE_USAGE_TRANSFER_SRC_BIT|VK_IMAGE_USAGE_TRANSFER_DST_BIT)||t->color->width!=t->width||t->color->height!=t->height||t->depth->width!=t->width||t->depth->height!=t->height)return refuse(c,SSX3_VK_PROFILE,"loading target","initialized current 4:3 physical37/130 attachments required");
  s=ssx3_native_render_image_version_invalidate(t->color);if(s)return s;
  s=ssx3_native_render_image_version_invalidate(t->depth);if(s)return s;
  ssx3_native_render_frame_image_detach(t->color);ssx3_native_render_frame_image_detach(t->depth);

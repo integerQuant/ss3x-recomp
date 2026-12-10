@@ -29,21 +29,28 @@ Do not fabricate messages or infer that a missing sender is unreachable.
 
 ## Finish/results responsibility
 
-State 5 → State 7 fails in both owner-run Career and Single Event Snow Jam.
-The integrated `select_seven_result10` only admits a limited freestyle standings
-branch; it explicitly rejects event 0, ranked/award branches and other result
-families. The saved result10 review confirms those other selectors were deliberately
-left guarded. The exact earliest rejecting condition in each receipt is not recorded.
+Both owner-run Snow Jam modes stopped at the former result10-only State 7 guard.
+The native selector now follows the original record, reward, final standings and
+Peak Challenge branches. Contexts 10/11/15/16/22 consume genuine ranks, stored
+records, reward bitsets and mode results; no finish data is synthesized.
 
-Complete original result selection with genuine ranks, rewards, records and mode
-state, then implement the required context families and their UI/Replay ownership.
-Include partial activation, input actions, exit, error retirement, cancellation and
-reuse. Review all required branches before verification; bypassing the existing
-guards would conceal missing production backing. This is active checklist `E3a`.
+The shared results owner stages screen creation, borrows HUD/viewport state, and
+retains Replay stop/begin and failed save construction through retirement. Menus
+connect next heat, map, Next Event, Restart, Replay, records and Quit through the
+existing state/choice owners. Records save uses the actual settings-save manager
+and its popup/I/O cancellation contract. The results map implements its original
+selection mode and joins event selection to the real pre-game loading owner.
 
-The Peak Challenge result-screen candidate remains unintegrated. It needs original
-mode admission and State7 selection before a genuine caller can exercise it; it is
-not the Halfpipe result screen.
+Unlock results now store special character/accessory markers in the same ten-column
+reward rows consumed by selection and listing. Reward presentation uses original
+localized names and category-wide bit cursors; Continue resets the real Career
+award service after consumption.
+
+These source changes passed the combined production-title build. Runtime qualification
+remains open. The owner
+has requested no game launches or visual inspection. Full event/return/reentry,
+failure variants, original Replay and unsupported multiplayer mode admission remain
+open under `E3a` and their existing owners.
 
 Code: [result selection](../ports/xbox/native/game/native_gameplay_state_transition.c),
 [pre-event/results UI](../ports/xbox/native/game/native_gameplay_screen9.c),

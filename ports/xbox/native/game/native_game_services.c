@@ -27,6 +27,7 @@
 #include "native_frontend_map.h"
 #include "native_map_textures.h"
 #include "native_rider_award_notices.h"
+#include "native_rider_award_career.h"
 #include <errno.h>
 #include <pthread.h>
 #include "native_execution_manager.h"
@@ -1817,6 +1818,47 @@ int ssx3_game_services_rider_award_access(struct ssx3_game_services_owner *o,uns
 {
  int present=0,e=ssx3_game_services_kind_access(o,kind,&present);
  return e?e:present?0:ENODATA;
+}
+struct award_initialize_call {struct services_call base;struct ssx3_native_game_process_context *process;};
+static void award_initialize_on_source(void *context)
+{
+ struct award_initialize_call *call=context;
+ if(call->base.owner->process!=call->process)call->base.native_error=EINVAL;
+ else if(!ensure_source(call->base.owner))call->base.native_error=call->base.owner->closing?EBUSY:call->base.owner->error?call->base.owner->error:EIO;
+ else if(!call->base.owner->current||!call->base.owner->services[13])call->base.native_error=ENODATA;
+ else call->base.native_error=ssx3_rider_award_career_initialize(call->process,call->base.owner);
+ call->base.result=call->base.native_error==0;
+}
+int ssx3_game_services_award_initialize(struct ssx3_game_services_owner *o,struct ssx3_native_game_process_context *p)
+{
+ if(!o||!p)return EINVAL;struct award_initialize_call call={.base={.owner=o},.process=p};int error=0;
+ return invoke_service(&call.base,award_initialize_on_source,&error)?0:error?error:EIO;
+}
+struct award_equipment_call {struct services_call base;uint16_t identifier;const char *name;int boardgraphic;};
+static void award_equipment_on_source(void *context)
+{
+ struct award_equipment_call *call=context;struct ssx3_game_services_owner *o=call->base.owner;
+ if(!ensure_source(o)){call->base.native_error=o->closing?EBUSY:o->error?o->error:EIO;return;}
+ if(!o->current||!o->current->characters||!o->services[9]||!o->catalog.loaded){call->base.native_error=ENODATA;return;}
+ struct ssx3_character_process *c=o->current->characters;int32_t selection=-1;
+ if(!ssx3_character_find_selection(c,0,&selection)||selection<0||selection>=6){call->base.native_error=ENODATA;return;}
+ unsigned slot=c->active_selections[selection];if(slot>=6){call->base.native_error=ERANGE;return;}
+ int mode=c->selections[slot].character;if(mode<0||(unsigned)mode>=SSX3_BOLT_MODES){call->base.native_error=ERANGE;return;}
+ struct ssx3_bolt_span span=o->catalog.primary[mode];
+ if(span.first>o->catalog.record_count||span.count>o->catalog.record_count-span.first||
+    (span.count&&(!o->catalog.records||!o->catalog.details))){call->base.native_error=EINVAL;return;}
+ int16_t id;memcpy(&id,&call->identifier,sizeof id);size_t i=span.first;
+ while(i<span.first+span.count&&o->catalog.records[i].equipment_id!=id)++i;
+ if(i==span.first+span.count){call->base.native_error=ENOENT;return;}
+ call->name=o->catalog.details[i].names[0];call->boardgraphic=(o->catalog.details[i].flags&0x800u)!=0;
+ if(!call->name){call->base.native_error=ENODATA;return;}call->base.result=1;
+}
+int ssx3_game_services_award_equipment(struct ssx3_game_services_owner *o,uint16_t id,const char **name,int *boardgraphic)
+{
+ if(!o||!name||!boardgraphic)return EINVAL;*name=NULL;*boardgraphic=0;
+ struct award_equipment_call call={.base={.owner=o},.identifier=id};int error=0;
+ if(!invoke_service(&call.base,award_equipment_on_source,&error))return error?error:EIO;
+ *name=call.name;*boardgraphic=call.boardgraphic;return 0;
 }
 int ssx3_game_services_rider_award_profiles(struct ssx3_game_services_owner *o,struct ssx3_rider_award_services *s)
 {

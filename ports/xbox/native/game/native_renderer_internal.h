@@ -352,6 +352,8 @@ struct ssx3_renderer {
     struct ssx3_target_command *texture_target_pools[2], *texture_target_cursor;
     struct ssx3_mesh_draw_command *mesh_draw_pools[2];
     struct ssx3_mesh_draw_command *mesh_draw_cursor;
+    struct ssx3_vk_mesh_vertex *mesh_scratch;
+    size_t mesh_scratch_cap;
     struct ssx3_animated_points_variant_command *animated_points_variant_pools[2];
     struct ssx3_animated_points_variant_command *animated_points_variant_cursor;
     struct ssx3_animated_points_command *animated_points_pools[2];

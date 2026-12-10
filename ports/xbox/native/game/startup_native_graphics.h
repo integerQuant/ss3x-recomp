@@ -107,6 +107,7 @@ ssx3_native_graphics_outcome ssx3_startup_native_graphics_present(
  ssx3_startup_native_graphics_producer *,uint32_t,ssx3_native_graphics_receipt *);
 /* Worker-thread query of the exact currently active operation; -1 means invalid owner. */
 int ssx3_startup_native_graphics_operation_pending(ssx3_startup_native_graphics_producer *);
+int ssx3_startup_native_graphics_surface_extent(ssx3_startup_native_graphics_producer *,uint32_t *,uint32_t *);
 ssx3_native_graphics_outcome ssx3_startup_native_graphics_resume(
  ssx3_startup_native_graphics_producer *,ssx3_native_graphics_receipt *);
 /* Producer close consumes its exact original owner slot after its genuine

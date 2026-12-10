@@ -17,8 +17,8 @@ reach the Snow Jam finish and stop on the missing result path. Metro City's
 separate WorldAudio event launch (`T7m1`), Career authored interactions/movie
 soundtrack (`T7f5`), Uber input (`T7h12`) and rendering/performance remain tracked.
 Use [gameplay status](Gameplay%20status.md) for current observed limits. Full Replay,
-results/return/reentry and broader variants remain unqualified. Game runs and image
-viewing follow the handoff and workflow checkpoint policy.
+results/return/reentry and broader variants remain unqualified. The current owner request excludes game launches and image inspection. Compile
+only after the connected readiness review; 1280×960 at 4:3 is separately authorized.
 
 For each responsibility: implement → identify missing dependency → implement that
 dependency natively → return. Establish its full original contract, not only the

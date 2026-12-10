@@ -19,6 +19,24 @@ Failed candidates follow actual disposal rules; an already presented nonterminal
 frame must finish its acknowledgement. Title entry retains MAIN, Source and cleanup
 failures separately; its report now includes the original MAIN cause.
 
+## Render resolution
+
+The owner-requested title default is 1280×960 internally and in the initial
+window, preserving 4:3. Cameras, projection and UI retain the original 640×480
+logical coordinates. Default attachments, Vulkan viewport/scissor and point sizes
+scale by two; authored offscreen targets retain their own dimensions.
+
+Loading UI, physical surface configuration, memory budgets, readback metadata and
+fullscreen capture sampling follow the actual extent. Stream-pause captures retain
+the original logical crop. Native Replay image versions already carry actual image
+dimensions; their representation is unchanged. Other window sizes preserve aspect
+with nearest-neighbor sampling. These changes passed the combined production-title build and have
+no new runtime or visible acceptance.
+
+Static review found no demonstrated presentation/resize synchronization defect
+that explains the reported square tiling. FIFO presentation and the 60 Hz frame
+clock remain active; window scaling alone has not been established as its cause.
+
 ## Snapshot preparation and retirement
 
 [Surface acquisition](../ports/xbox/native/game/gpu_gl_surface.c) now retains an

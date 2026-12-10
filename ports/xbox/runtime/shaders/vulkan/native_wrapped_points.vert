@@ -36,7 +36,7 @@ void main() {
   window[i]=native_gpu_add(native_gpu_mul(scaled,reciprocal),effect.viewport_bias[i]);
  }
  float denominator=native_gpu_dot(local,effect.point_size_denominator);
- gl_PointSize=native_gpu_mul(effect.lower_bound_size.w,native_gpu_unclamped_reciprocal(denominator));
+ gl_PointSize=native_gpu_mul(effect.lower_bound_size.w,native_gpu_unclamped_reciprocal(denominator))*frame_input.target_extent.z;
  vec4 color=effect.color.yzwx;
  for(int i=0;i<4;i++) primary[i]=isnan(color[i])?1.0:clamp(color[i],0.0,1.0);
  fog_factor=native_fog_factor(clip.w,frame_input.fog_parameters,frame_input.fog_control);

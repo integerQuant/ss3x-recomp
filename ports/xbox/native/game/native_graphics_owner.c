@@ -366,6 +366,7 @@ int ssx3_renderer_set_targets(struct ssx3_renderer *r, struct ssx3_native_surfac
     g->retired_color=g->color_target;g->retired_depth=g->depth_target;
     g->color_target=g->pending_color;g->depth_target=g->pending_depth;
     g->target_width=width;g->target_height=height;
+    if(color==r->default_color_target)g->default_scale=width==1280&&height==960?2u:1u;
     g->pending_color=NULL;g->pending_depth=NULL;
     int ok=1;
     if (g->retired_color && !ssx3_surface_release(g,&g->retired_color)) ok=0;
