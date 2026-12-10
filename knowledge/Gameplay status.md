@@ -76,7 +76,10 @@ Physical feedback, disconnect/reconnect and complete normal shutdown remain open
   read the live mode, including course entry and Replay return. Prompt registration
   retains the queued message on failure. These changes are source-reviewed and
   production-title compiled; the exact crossed object and missing event-intro cause
-  remain unproved, so both observed reports remain open.
+  remain unproved, so both observed reports remain open. Authentic name/model joins
+  identify the known contact pair as green/white challenge markers. The named
+  question-mark object uses a separate global model; ABC1 has no direct reference
+  to it in its object table. Indirect use and the owner-observed object remain unknown.
 - The **trick-boost pickup** makes the rider transparent with a purple wireframe
   aura. A reversed pair of native rider-effect flags applied its special raster
   to the wrong mesh groups; their original argument order is restored. The
@@ -94,14 +97,13 @@ Physical feedback, disconnect/reconnect and complete normal shutdown remain open
   in world BC mip chains, terrain interpolation, material uniforms, sampler state,
   default mip bias or framebuffer submission order. Non-native window scaling preserves 4:3
   with nearest-neighbor sampling; it does not establish the cause of the squares.
-- Snow Jam's first ramp is missing its firework VFX by owner report. The native
-  gameplay effect groups, actor-effect commands, particle emitters and Vulkan
-  particle drawing exist, but the exact authored placement/trigger has not been
-  identified. Authentic ARA1 metadata and symbol data now establish named start-fire
-  and rocket objects plus real collision-triggered particle programs. The native
-  activation, proximity, emitter lifetime, culling, raster and draw paths are
-  traced, but the exact first-ramp placement remains unjoined to those names.
-  No missing-shader or missing-trigger correction is established.
+- Snow Jam's missing first-ramp firework is traced through authentic start-fire
+  trigger, timer and pop-object programs. Two native particle producers placed
+  lifetime origin and step into incorrect shader constants. For the authored
+  zero-step firework this made the visibility gate zero and clipped every point.
+  Both animated-point and track producers now match the original constant layout;
+  the shaders and effect timing are unchanged. Source review and production-title
+  compilation passed; visible in-game behavior remains unqualified.
 - Uber animations require holding the combo by owner report. The original and
   native trick-state implementations both permit release after Uber entry and
   share the earlier held-combo entry condition. No supported latch correction

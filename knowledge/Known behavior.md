@@ -18,6 +18,15 @@ still requires investigation before removing its guard.
 
 ## Authorized corrections
 
+- Restore particle lifetime origin and step to their original shader constants
+  in both animated-point and track producers. Their misplaced fields made the
+  identified Snow Jam firework's zero-step gate zero, clipping its particles.
+  Authored effects and shader arithmetic stay unchanged. [Gameplay status](Gameplay%20status.md#current-owner-observations-and-source-boundary)
+  owns the trace and qualification limit.
+- Apply the original track-length rejection before the empty-segment guard in
+  ordinary reselection and non-icon recovery. This safely skips candidates that
+  cannot provide nearest coordinates. The icon branch remains guarded; no
+  replacement path or coordinates are fabricated. See [riders/world](Riders%20and%20world.md#track-candidate-admission).
 - Keep the SDL window through native presenter resizing. Replacing it discarded
   window-manager placement and the event owner cancelled later same-window facts.
   The connected continuation now retains actual partial GPU cleanup/construction,

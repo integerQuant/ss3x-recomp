@@ -1,39 +1,40 @@
 # Current handoff
 
 One Main owns native Replay, gameplay, software input and runtime integration.
-Use [workflow](active-workflow.md), [checklist](../knowledge/Work%20checklist.md),
-[plan](../knowledge/Development%20plan.md#current-work-sequence) and AGENTS.
-Local commits only; Uber tricks deferred.
-
-## Current responsibility
-
-The owner authorized work on all seven planned areas and requested a report only
-after all were investigated. Each now has a source/original-data review. The
-single authorized Snow Jam evidence run is spent; no new game launch is authorized.
-The owner confirms playable 2× 4:3 output and correct trick-boost shading.
+Apply [workflow](active-workflow.md), [checklist](../knowledge/Work%20checklist.md),
+[plan](../knowledge/Development%20plan.md) and AGENTS. Local commits only.
+Uber tricks remain deferred. Owner explicitly requires fixes without new game runs;
+no game, window fixture or native test executable is authorized for this checkpoint.
 
 ## Connected source checkpoint
 
-Nearby queries now use bounded scratch instead of whole-scene counting/allocation;
-mesh SNORM normalization retains exact integer RNE with a bounded bit-count step.
-Vulkan records reservation high-water and per-buffer arena fallbacks; future title
-validation samples actual PID CPU/RAM and deduplicated DRM-client memory/activity.
-Unknown data and monitor errors remain explicit; game outcomes and clocks stay real.
+The exact Snow Jam start-fire trigger/timer/pop chain is identified from original
+XSM/XHM and WScript data. Two particle producers misplaced lifetime origin/step;
+the authored zero-step firework therefore had a zero visibility gate. Both now
+match original producer stores and vertex shader operands. Effect timing, assets,
+shader arithmetic, initialization and retirement are unchanged. Visible output
+and activation remain unqualified without a game run.
 
-Resize keeps the same SDL window, joins old presenter before reopening, retains
-partial owners, coalesces actual resize dimensions and preserves queued events.
-Minimize/restore and shutdown can progress. Mirrored presenter-state ABI is aligned.
-Second-physics failure diagnostics now name the selected branch and mode/submode;
-the saved ENOTSUP still lacks an identified child and no guard was removed.
+Track selection and non-icon recovery now apply the original length gate before
+rejecting empty paths. This skips safe empty candidates without reading unwritten
+nearest coordinates; icon recovery stays guarded. This is not an attribution to
+the saved second-physics ENOTSUP, whose child remains unknown.
 
-Main/independent review and production compilation passed. Mesh decoding matches
-baseline across raw-code/FP/boundary cases; pure resource lifecycle checks pass.
-Window/query runtime, internal capture and frame/GPU/FPS/memory evidence stay open.
+Optional SSX3_PROFILE_FRAMES=1 records host simulation-stage/call durations and
+real renderer/presenter GPU-command timestamps after existing fence retirement.
+It adds no GPU wait, preserves failure/quarantine/disposal ownership, samples log
+rows and avoids game-thread FP conversions. Default play leaves it disabled.
+All shared vertex shaders now declare position invariance; geometry, arithmetic
+and the existing snap grid remain unchanged. Residual crack repair is unproved.
 
-Authentic Snow Jam start-fire/rocket names, placements and particle programs are
-recovered, but exact first-ramp name/selector binding remains unidentified. Ground
-seam/ramp affected pairs and original raster snap behavior remain unproved.
-Finish/Replay/return and Career/audio review found no additional supported fix;
-retain saved-Original fade guards and do not invent movie audio. See
-[gameplay status](../knowledge/Gameplay%20status.md) for limits and the checklist
-for next responsibilities. Raw evidence stays in ignored context.
+Main/independent source reviews and production-title compilation passed. Static
+SPIRV inspection confirms position invariance in all sixteen vertex consumers;
+frozen source hashes match. No game/window/test execution or image inspection.
+
+Preserve the earlier same-window resize, query/mesh optimizations and resource
+monitor qualification. Next resolve original raster snapping, affected ramp joins
+and the saved physics child from source/evidence; do not launch a game.
+The terrain audit directly confirms all original strip families, LOD-mask and SSE
+position evaluation; authentic edge differences alone do not justify welding.
+Existing finish/Replay/return and Career/audio qualification limits persist.
+Raw evidence stays in ignored context; observations live in gameplay status.

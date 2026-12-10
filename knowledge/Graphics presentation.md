@@ -141,6 +141,36 @@ VRAM and arena reuse/fallback alongside frame times. Extra capacity helps only
 when it supports useful retained work or removes demonstrated allocation/streaming
 pressure; it does not remove arithmetic or synchronization costs by itself.
 
+## Optional detailed timing
+
+`SSX3_PROFILE_FRAMES=1` enables host simulation-stage/call timing and timestamp
+queries for the renderer and presenter command streams. Normal play leaves these
+diagnostics disabled. Host wall-time logs preserve the existing frame counter, stage and
+completion outcome, including pending/error returns; time between separate calls
+is not charged to a stage; synchronous waits inside a call are included. Slow calls and periodic frame advances are sampled.
+
+GPU queries bracket actual command recording and are read only after the existing
+fence reports completion. There is no query WAIT flag or added GPU wait. Unsupported
+or unavailable results remain explicit. Query ownership follows partial recording,
+failed submission, retirement, device loss and shutdown; uncertain execution is
+never treated as completion. CPU record/submit/wait durations, raw GPU ticks,
+valid timestamp bits and the raw period encoding avoid new game-thread FP work.
+Renderer and presenter have separate timing generations; sampled command rows and
+closing aggregates are command spans, not physical display or exclusive GPU busy
+measurements. Exact game-frame association and runtime validation remain open.
+
+This implementation follows the [Vulkan query contract](https://docs.vulkan.org/spec/latest/chapters/queries.html).
+Source and independent lifecycle reviews and production-title compilation passed.
+No profiling-enabled game or window run is authorized or performed.
+
+The shared vertex library now marks position output invariant across matching
+shader calculations, following the [GLSL invariance contract](https://docs.vulkan.org/glsl/latest/chapters/variables.html).
+Static inspection confirms the Position Invariant decoration in all sixteen
+affected vertex modules. Numeric formulas, geometry and subpixel snapping are
+unchanged. This closes a
+shader consistency guarantee; it does not establish the cause or repair of the
+reported residual terrain cracks.
+
 ## Snapshot preparation and retirement
 
 [Surface acquisition](../ports/xbox/native/game/gpu_gl_surface.c) now retains an

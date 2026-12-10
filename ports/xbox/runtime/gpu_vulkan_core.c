@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <time.h>
 
 /* One creator MAIN thread serializes every handle and queue operation. These
  * private handles never imply guest GPU completion or presentation retirement. */
@@ -77,6 +78,96 @@ static enum ssx3_vk_status device_extensions(struct ssx3_vk_context *c,VkPhysica
  }
  return refuse(c,SSX3_VK_LIMIT,"device-extensions","VK_INCOMPLETE persisted after4 bounded enumeration attempts");
 }
+uint64_t ssx3_vk_timing_clock(struct ssx3_vk_timing *t)
+{
+ if(!t||!t->pool)return 0;
+ struct timespec now;if(clock_gettime(CLOCK_MONOTONIC,&now)){t->clock_failed=1;return 0;}
+ return (uint64_t)now.tv_sec*UINT64_C(1000000000)+(uint64_t)now.tv_nsec;
+}
+void ssx3_vk_timing_waited(struct ssx3_vk_timing *t,uint64_t start)
+{
+ uint64_t end=ssx3_vk_timing_clock(t);if(!start)return;if(end<start){t->clock_failed=1;return;}
+ uint64_t delta=end-start;t->wait_ns=UINT64_MAX-t->wait_ns<delta?UINT64_MAX:t->wait_ns+delta;
+}
+enum ssx3_vk_status ssx3_vk_timing_begin(struct ssx3_vk_context *c,
+ struct ssx3_vk_timing *t,VkCommandBuffer command,unsigned stream)
+{
+ enum ssx3_vk_status s=authority(c);if(s)return s;
+ if(!t||!command||stream>1)return SSX3_VK_ARGUMENT;
+ if(!c->device)return SSX3_VK_NOT_READY;
+ if(!c->profiling_enabled)return SSX3_VK_OK;
+ if(t->owner&&(t->owner!=c||t->cookie!=c->owner_cookie||t->stream!=stream))return SSX3_VK_ARGUMENT;
+ if(t->pending)return SSX3_VK_BUSY;
+ if(!t->owner){
+  if(c->timing_generations==UINT64_MAX)return SSX3_VK_LIMIT;
+  t->owner=c;t->cookie=c->owner_cookie;t->stream=stream;t->generation=++c->timing_generations;
+  t->valid_bits=c->queue_timestamp_valid_bits;
+  memcpy(&t->period_bits,&c->properties.limits.timestampPeriod,sizeof t->period_bits);
+  if(!t->valid_bits||t->valid_bits>64){
+   fprintf(stderr,"NATIVE_GPU_TIMING_UNAVAILABLE stream=%u reason=timestamp_bits bits=%u\n",stream,t->valid_bits);
+   return SSX3_VK_OK;
+  }
+ }
+ if(!t->valid_bits||t->valid_bits>64)return SSX3_VK_OK;
+ if(!t->pool){
+  VkQueryPoolCreateInfo info={.sType=VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO,.queryType=VK_QUERY_TYPE_TIMESTAMP,.queryCount=2};
+  VkQueryPool made=VK_NULL_HANDLE;VkResult r=vkCreateQueryPool(c->device,&info,NULL,&made);
+  if(r!=VK_SUCCESS)return ssx3_vk_native_error(c,r,"vkCreateQueryPool/timing",NULL);
+  t->pool=made;
+ }
+ t->clock_failed=0;t->record_start=ssx3_vk_timing_clock(t);t->record_end=0;t->submit_ns=0;t->wait_ns=0;
+ t->recorded=1;
+ vkCmdResetQueryPool(command,t->pool,0,2);
+ vkCmdWriteTimestamp(command,VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,t->pool,0);
+ return SSX3_VK_OK;
+}
+void ssx3_vk_timing_end(struct ssx3_vk_timing *t,VkCommandBuffer command)
+{
+ if(!t||!t->pool||!t->recorded)return;
+ vkCmdWriteTimestamp(command,VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,t->pool,1);
+ t->record_end=ssx3_vk_timing_clock(t);
+}
+enum ssx3_vk_status ssx3_vk_timing_retire(struct ssx3_vk_context *c,
+ struct ssx3_vk_timing *t,VkResult retirement)
+{
+ enum ssx3_vk_status authority_status=authority(c);if(authority_status)return authority_status;
+ if(!t)return SSX3_VK_ARGUMENT;
+ if(t->owner&&(t->owner!=c||t->cookie!=c->owner_cookie))return SSX3_VK_ARGUMENT;
+ if(!t->pending)return SSX3_VK_OK;
+ if(retirement!=VK_SUCCESS&&retirement!=VK_ERROR_DEVICE_LOST)return SSX3_VK_BUSY;
+ t->pending=0;t->recorded=0;
+ if(retirement!=VK_SUCCESS||c->device_lost){
+  fprintf(stderr,"NATIVE_GPU_TIMING_UNAVAILABLE stream=%u serial=%llu reason=device_loss\n",t->stream,(unsigned long long)t->serial);return SSX3_VK_OK;
+ }
+ uint64_t values[4]={0};VkResult r=vkGetQueryPoolResults(c->device,t->pool,0,2,sizeof values,values,2*sizeof(uint64_t),VK_QUERY_RESULT_64_BIT|VK_QUERY_RESULT_WITH_AVAILABILITY_BIT);
+ if(r!=VK_SUCCESS||!values[1]||!values[3]){
+  fprintf(stderr,"NATIVE_GPU_TIMING_UNAVAILABLE stream=%u serial=%llu result=%d availability=%llu/%llu\n",t->stream,(unsigned long long)t->serial,(int)r,(unsigned long long)values[1],(unsigned long long)values[3]);
+  return r==VK_SUCCESS||r==VK_NOT_READY?SSX3_VK_OK:ssx3_vk_native_error(c,r,"vkGetQueryPoolResults/timing",NULL);
+ }
+ uint64_t mask=t->valid_bits==64?UINT64_MAX:(UINT64_C(1)<<t->valid_bits)-1;
+ uint64_t recording=t->record_start&&t->record_end>=t->record_start?t->record_end-t->record_start:0;
+ uint64_t ticks=(values[2]-values[0])&mask;
+ if(t->samples<UINT64_MAX)t->samples++;
+ t->total_ticks=UINT64_MAX-t->total_ticks<ticks?UINT64_MAX:t->total_ticks+ticks;
+ if(ticks>t->max_ticks)t->max_ticks=ticks;
+ if(t->serial>8&&t->serial%120u&&t->wait_ns<UINT64_C(5000000)&&recording<UINT64_C(5000000)&&t->submit_ns<UINT64_C(5000000))return SSX3_VK_OK;
+ uint64_t now=ssx3_vk_timing_clock(t);
+ fprintf(stderr,"NATIVE_GPU_TIMING context=%llu stream=%u generation=%llu serial=%llu monotonic_ns=%llu gpu_begin=%llu gpu_end=%llu gpu_ticks=%llu valid_bits=%u period_f32_bits=%08x cpu_record_ns=%llu cpu_submit_ns=%llu cpu_wait_ns=%llu cpu_clock_valid=%u\n",(unsigned long long)c->owner_cookie,t->stream,(unsigned long long)t->generation,(unsigned long long)t->serial,(unsigned long long)now,(unsigned long long)(values[0]&mask),(unsigned long long)(values[2]&mask),(unsigned long long)((values[2]-values[0])&mask),t->valid_bits,t->period_bits,(unsigned long long)recording,(unsigned long long)t->submit_ns,(unsigned long long)t->wait_ns,!t->clock_failed);
+ return SSX3_VK_OK;
+}
+enum ssx3_vk_status ssx3_vk_timing_close(struct ssx3_vk_context *c,struct ssx3_vk_timing *t)
+{
+ enum ssx3_vk_status authority_status=authority(c);if(authority_status)return authority_status;
+ if(!t)return SSX3_VK_ARGUMENT;
+ if(t->pending)return SSX3_VK_BUSY;
+ if(t->owner&&(t->owner!=c||t->cookie!=c->owner_cookie))return SSX3_VK_ARGUMENT;
+ if(t->pool&&!c->device)return SSX3_VK_NOT_READY;
+ if(t->pool){
+  fprintf(stderr,"NATIVE_GPU_TIMING_SUMMARY context=%llu stream=%u generation=%llu samples=%llu total_ticks=%llu max_ticks=%llu period_f32_bits=%08x\n",(unsigned long long)c->owner_cookie,t->stream,(unsigned long long)t->generation,(unsigned long long)t->samples,(unsigned long long)t->total_ticks,(unsigned long long)t->max_ticks,t->period_bits);
+  vkDestroyQueryPool(c->device,t->pool,NULL);t->pool=VK_NULL_HANDLE;
+ }
+ memset(t,0,sizeof *t);return SSX3_VK_OK;
+}
 enum ssx3_vk_status ssx3_vk_instance_open(struct ssx3_vk_context *c,uint32_t n,const char *const *names){
  if(!c||n>64||(n&&!names))return SSX3_VK_ARGUMENT;
  if(getpid()!=gettid())return SSX3_VK_THREAD;
@@ -86,6 +177,7 @@ enum ssx3_vk_status ssx3_vk_instance_open(struct ssx3_vk_context *c,uint32_t n,c
  uint_fast64_t cookie=atomic_load(&cookies);
  do{if(!cookie||cookie>=UINTPTR_MAX)return refuse(c,SSX3_VK_LIMIT,"context-cookie","No fresh context identity remains");}
  while(!atomic_compare_exchange_weak(&cookies,&cookie,cookie+1));
+ const char *profile=getenv("SSX3_PROFILE_FRAMES");c->profiling_enabled=profile&&!strcmp(profile,"1");
  c->original_self=c;c->creator=pthread_self();c->initialized=1;c->memory_budget_bytes=SSX3_VK_MEMORY_BUDGET;c->owner_cookie=(uintptr_t)cookie;
  uint32_t loader=0;VkResult r=vkEnumerateInstanceVersion(&loader);
  if(r!=VK_SUCCESS)return ssx3_vk_native_error(c,r,"vkEnumerateInstanceVersion",NULL);
@@ -168,7 +260,7 @@ enum ssx3_vk_status ssx3_vk_device_open(struct ssx3_vk_context *c,VkSurfaceKHR s
  for(uint32_t i=0;i<families;i++){
   if(!queues[i].queueCount||(queues[i].queueFlags&(VK_QUEUE_GRAPHICS_BIT|VK_QUEUE_TRANSFER_BIT))!=(VK_QUEUE_GRAPHICS_BIT|VK_QUEUE_TRANSFER_BIT))continue;
   if(surface){VkBool32 present=VK_FALSE;r=vkGetPhysicalDeviceSurfaceSupportKHR(c->physical,i,surface,&present);if(r!=VK_SUCCESS)return ssx3_vk_native_error(c,r,"vkGetPhysicalDeviceSurfaceSupportKHR",NULL);if(!present)continue;}
-  c->queue_family=i;found=1;break;
+  c->queue_family=i;c->queue_timestamp_valid_bits=queues[i].timestampValidBits;found=1;break;
  }
  if(!found)return refuse(c,SSX3_VK_PROFILE,"queue-family","Required same graphics+transfer queue with surface present support whenWSI");
  memset(&c->enabled_features,0,sizeof c->enabled_features);
@@ -304,7 +396,7 @@ enum ssx3_vk_status ssx3_vk_command_begin(struct ssx3_vk_context *c){
  VkCommandBufferBeginInfo info={.sType=VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,.flags=VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT};
  r=vkBeginCommandBuffer(c->command,&info);
  if(r!=VK_SUCCESS){c->command_state=SSX3_VK_EXECUTABLE;return ssx3_vk_native_error(c,r,"vkBeginCommandBuffer",NULL);}
- c->command_state=SSX3_VK_RECORDING;return SSX3_VK_OK;
+ c->command_state=SSX3_VK_RECORDING;return ssx3_vk_timing_begin(c,&c->timing,c->command,0);
 }
 enum ssx3_vk_status ssx3_vk_command_submit(struct ssx3_vk_context *c,uint32_t waits,const VkSemaphore *wait_semaphores,const VkPipelineStageFlags *stages,uint32_t signals,const VkSemaphore *signal_semaphores){
  enum ssx3_vk_status s=usable(c);if(s)return s;
@@ -312,6 +404,7 @@ enum ssx3_vk_status ssx3_vk_command_submit(struct ssx3_vk_context *c,uint32_t wa
  if(waits>4||signals>4||(waits&&(!wait_semaphores||!stages))||(signals&&!signal_semaphores)||c->submitted==UINT64_MAX||c->attempted==UINT64_MAX||c->submission_in_use)return refuse(c,SSX3_VK_ARGUMENT,"command-submit","Required bounded<=4 valid wait/signal arrays and fresh submission ID");
  for(uint32_t i=0;i<waits;i++)if(!wait_semaphores[i]||!stages[i])return refuse(c,SSX3_VK_ARGUMENT,"command-submit","Required nonzero semaphore and destination stage mask");
  for(uint32_t i=0;i<signals;i++)if(!signal_semaphores[i])return refuse(c,SSX3_VK_ARGUMENT,"command-submit","Required nonzero signal semaphore");
+ ssx3_vk_timing_end(&c->timing,c->command);
  VkResult r=vkEndCommandBuffer(c->command);c->command_state=SSX3_VK_EXECUTABLE;
  if(r!=VK_SUCCESS)return ssx3_vk_native_error(c,r,"vkEndCommandBuffer",NULL);
  r=vkResetFences(c->device,1,&c->fence);if(r!=VK_SUCCESS)return ssx3_vk_native_error(c,r,"vkResetFences/submit",NULL);
@@ -319,9 +412,13 @@ enum ssx3_vk_status ssx3_vk_command_submit(struct ssx3_vk_context *c,uint32_t wa
  /* Exact raw-attempt identity exists even when native submit reports loss.
   * End/fence-reset failures above never create an attempt. */
  c->attempted++;c->submission_in_use=1;c->has_retirement_result=0;
+ uint64_t timing_submit=ssx3_vk_timing_clock(&c->timing);
+ if(c->timing.pool){c->timing.pending=1;c->timing.serial=c->attempted;}
  r=vkQueueSubmit(c->queue,1,&info,c->fence);
+ uint64_t timing_after=ssx3_vk_timing_clock(&c->timing);
+ if(timing_submit&&timing_after>=timing_submit)c->timing.submit_ns=timing_after-timing_submit;
  if(r!=VK_SUCCESS){
-  if(r==VK_ERROR_OUT_OF_HOST_MEMORY||r==VK_ERROR_OUT_OF_DEVICE_MEMORY)c->submission_in_use=0;
+  if(r==VK_ERROR_OUT_OF_HOST_MEMORY||r==VK_ERROR_OUT_OF_DEVICE_MEMORY){c->submission_in_use=0;c->timing.pending=0;}
   else c->command_state=SSX3_VK_POISONED;
   return ssx3_vk_native_error(c,r,"vkQueueSubmit",r==VK_ERROR_OUT_OF_HOST_MEMORY||r==VK_ERROR_OUT_OF_DEVICE_MEMORY?"Guaranteed unsubmitted: resources/semaphores unaffected":"Execution uncertain; owner quarantined");
  }
@@ -332,15 +429,19 @@ enum ssx3_vk_status ssx3_vk_command_submit(struct ssx3_vk_context *c,uint32_t wa
  * disposal permission, not output/known-layout/publication authority. */
 static enum ssx3_vk_status wait_attempt(struct ssx3_vk_context *c,uint64_t timeout_ns,unsigned cleanup){
  if(!c->device||!c->fence||!c->submission_in_use)return refuse(c,SSX3_VK_NOT_READY,"retirement-wait","Required actual attempted submission and its live device/fence");
+ uint64_t timing_wait=ssx3_vk_timing_clock(&c->timing);
  VkResult r=vkWaitForFences(c->device,1,&c->fence,VK_TRUE,timeout_ns);
+ ssx3_vk_timing_waited(&c->timing,timing_wait);
  c->retirement_result=r;c->has_retirement_result=1;
  if(r==VK_SUCCESS||r==VK_ERROR_DEVICE_LOST){
   c->submission_in_use=0;c->retired_attempt=c->attempted;
+  enum ssx3_vk_status timing=ssx3_vk_timing_retire(c,&c->timing,r);
   if(r==VK_ERROR_DEVICE_LOST)(void)ssx3_vk_native_error(c,r,cleanup?"vkWaitForFences/cleanup":"vkWaitForFences/command","Attempt retired for disposal only; output undefined");
   if(c->device_lost){c->command_state=SSX3_VK_POISONED;return cleanup?SSX3_VK_OK:SSX3_VK_DEVICE_LOST;}
+  if(timing&&c->command_state==SSX3_VK_POISONED)return timing;
   c->command_state=SSX3_VK_IDLE;
   if(!cleanup)c->completed=c->submitted;
-  return SSX3_VK_OK;
+  return cleanup?SSX3_VK_OK:timing;
  }
  /* First cause remains in error; this actual return is separately observable
   * even when the first cause was DEVICE_LOST and this wait times out. */
@@ -385,8 +486,10 @@ enum ssx3_vk_status ssx3_vk_device_close(struct ssx3_vk_context *c){
  if(!c->device)return SSX3_VK_OK;
  s=ssx3_vk_retire_for_cleanup(c);if(s)return s;
  if(c->device){
+  if(c->timing.pending)return SSX3_VK_BUSY;
   if(c->fence){vkDestroyFence(c->device,c->fence,NULL);c->fence=VK_NULL_HANDLE;}
   if(c->command_pool){vkDestroyCommandPool(c->device,c->command_pool,NULL);c->command_pool=VK_NULL_HANDLE;c->command=VK_NULL_HANDLE;}
+  s=ssx3_vk_timing_close(c,&c->timing);if(s)return s;
   fprintf(stderr,"NATIVE_VULKAN_RESOURCES peak_reserved_bytes=%llu budget_bytes=%llu reserve_refusals=%llu geometry_arena_fallbacks=%llu uniform_arena_fallbacks=%llu\n",(unsigned long long)c->memory_peak_reserved_bytes,(unsigned long long)c->memory_budget_bytes,(unsigned long long)c->memory_reservation_refusals,(unsigned long long)c->geometry_arena_fallbacks,(unsigned long long)c->uniform_arena_fallbacks);
   vkDestroyDevice(c->device,NULL);c->device=VK_NULL_HANDLE;c->queue=VK_NULL_HANDLE;
  }

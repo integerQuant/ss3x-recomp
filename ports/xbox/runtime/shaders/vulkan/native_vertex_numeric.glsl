@@ -1,5 +1,6 @@
 /* Fixed native numeric algorithms shared by the authored vertex effects.
  * F32 arithmetic uses explicit RTZ significands and flushes denormals. */
+invariant gl_Position;
 uint native_gpu_input(float x) {
  uint b=floatBitsToUint(x);
  return (b&0x7f800000u)==0u ? b&0x80000000u : b;

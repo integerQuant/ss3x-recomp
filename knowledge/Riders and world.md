@@ -63,6 +63,18 @@ A genuine trick now reaches air, active method and positive in-progress metrics.
 Complete visible output, successful landing/banked score and full reuse are not
 established by that intermediate result. Replay actor handling remains required.
 
+## Track candidate admission
+
+Original nearest-path queries leave nearest coordinates unwritten when there are
+no segments. Ordinary track reselection and non-icon recovery next compare path
+length minus the original margin with travelled distance; empty candidates fail
+that gate before those coordinates are consumed. Native admission incorrectly
+returned unsupported before that safe rejection. Both consumers now preserve the
+original gate order. Icon recovery bypasses the length gate and retains its
+unsupported empty-path guard. Source review and production-title compilation
+passed; this is not
+an attribution to the captured second-physics failure.
+
 ## Preserve
 
 Real motion, FP order, surface behavior, input response and clocks. Do not clamp

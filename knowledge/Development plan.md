@@ -17,9 +17,9 @@ is owner-confirmed playable and trick-boost shading is correct. The latest numer
 optimization passed production compilation and value/flag/trap qualification;
 its gameplay FPS benefit remains unmeasured.
 
-The single authorized Snow Jam evidence run is complete. This work plan permits
-source/data investigation and implementation within the existing scope; it does
-not authorize another game launch. Preserve authentic assets, saves, clocks,
+The owner explicitly requires continued fixes without new game runs. Source/data
+investigation, implementation and compilation continue; game and window fixtures
+remain stopped. Preserve authentic assets, saves, clocks,
 arithmetic and synchronization. Use saved evidence before any new qualification.
 
 ## Current work sequence

@@ -50,7 +50,15 @@ The corrected right-edge indices and current sixteen collapsed-edge families
 remain in place. The shared vertex helper also snaps window coordinates to a
 1/16-pixel grid before Vulkan clip conversion; matching patch-edge coverage and
 that snap policy have not been qualified for the reported sparse-pixel defect.
-Static review has not established a further correction.
+Direct retail comparison now confirms all sixteen native strip families, the
+coarse sampling, LOD-mask packing and SSE polynomial order. Authentic candidate
+adjacent edges can differ slightly under that same original arithmetic; the
+reported surface/view remains unidentified. Shared vertex shaders now declare
+position invariance so matching calculations across variants retain consistent
+output; this does not weld or alter distinct authored positions. Production-title
+compilation and static shader-invariance inspection passed; in-game seam acceptance
+remains open. Original raster subpixel rounding remains
+unproved, so no unsupported snap or coverage adjustment was made.
 
 Original polynomial evaluation and vertex/index layouts were reviewed against the
 native implementation. Read-only analysis of thousands of authentic terrain patches

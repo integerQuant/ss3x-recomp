@@ -9,7 +9,7 @@
 #define IMAGE_LIMIT 16u
 struct ssx3_vk_present {
  ssx3_vk_present **owner;pthread_t thread;SDL_Window *window;uint32_t window_id,width,height;
- struct ssx3_vk_context *core;VkSurfaceKHR surface;VkSwapchainKHR swapchain;
+ struct ssx3_vk_context *core;struct ssx3_vk_timing timing;VkSurfaceKHR surface;VkSwapchainKHR swapchain;
  VkCommandPool command_pool;VkCommandBuffer command;VkFence command_fence;
  struct ssx3_vk_present_draw *draw,*current_draw;struct ssx3_gpu_present_loan *image_loan;struct ssx3_vk_image *image_source;unsigned capture_pending,cpu_ready;enum ssx3_vk_status draw_error,cpu_error;
  uint32_t image_viewport[4];unsigned image_opaque,image_gamma;unsigned char image_gamma_bytes[768];
@@ -121,20 +121,28 @@ static enum ssx3_vk_status command_begin(ssx3_vk_present *p){
  VkCommandBufferBeginInfo b={.sType=VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,.flags=VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT};
  r=vkBeginCommandBuffer(p->command,&b);
  if(r!=VK_SUCCESS){p->command_state=SSX3_VK_EXECUTABLE;return native(p,r,SSX3_VK_PRESENT_TRANSFER,"vkBeginCommandBuffer present");}
- p->command_state=SSX3_VK_RECORDING;return SSX3_VK_OK;
+ p->command_state=SSX3_VK_RECORDING;
+ enum ssx3_vk_status timing=ssx3_vk_timing_begin(p->core,&p->timing,p->command,1);
+ if(timing&&p->core->command_state==SSX3_VK_POISONED&&!p->core->device_lost)p->command_state=SSX3_VK_POISONED;
+ return timing?lower(p,timing,SSX3_VK_PRESENT_TRANSFER,"vkCreateQueryPool/timing"):SSX3_VK_OK;
 }
 static enum ssx3_vk_status command_submit(ssx3_vk_present *p,VkSemaphore signal){
  if(p->command_state!=SSX3_VK_RECORDING||p->command_in_use||p->command_submitted==UINT64_MAX)
   return policy(p,SSX3_VK_BUSY,SSX3_VK_PRESENT_TRANSFER,"present command submit","command not ready");
+ ssx3_vk_timing_end(&p->timing,p->command);
  VkResult r=vkEndCommandBuffer(p->command);p->command_state=SSX3_VK_EXECUTABLE;
  if(r!=VK_SUCCESS)return native(p,r,SSX3_VK_PRESENT_TRANSFER,"vkEndCommandBuffer present");
  r=vkResetFences(p->core->device,1,&p->command_fence);
  if(r!=VK_SUCCESS)return native(p,r,SSX3_VK_PRESENT_TRANSFER,"vkResetFences present command");
  VkSubmitInfo i={.sType=VK_STRUCTURE_TYPE_SUBMIT_INFO,.commandBufferCount=1,.pCommandBuffers=&p->command,
   .signalSemaphoreCount=signal?1u:0u,.pSignalSemaphores=signal?&signal:NULL};
- p->command_in_use=1;r=vkQueueSubmit(p->core->queue,1,&i,p->command_fence);
+ p->command_in_use=1;uint64_t timing_submit=ssx3_vk_timing_clock(&p->timing);
+ if(p->timing.pool){p->timing.pending=1;p->timing.serial=p->command_submitted+1;}
+ r=vkQueueSubmit(p->core->queue,1,&i,p->command_fence);
+ uint64_t timing_after=ssx3_vk_timing_clock(&p->timing);
+ if(timing_submit&&timing_after>=timing_submit)p->timing.submit_ns=timing_after-timing_submit;
  if(r!=VK_SUCCESS){
-  if(r==VK_ERROR_OUT_OF_HOST_MEMORY||r==VK_ERROR_OUT_OF_DEVICE_MEMORY)p->command_in_use=0;
+  if(r==VK_ERROR_OUT_OF_HOST_MEMORY||r==VK_ERROR_OUT_OF_DEVICE_MEMORY){p->command_in_use=0;p->timing.pending=0;}
   else p->command_state=SSX3_VK_POISONED;
   return native(p,r,SSX3_VK_PRESENT_TRANSFER,"vkQueueSubmit present");
  }
@@ -144,12 +152,20 @@ static enum ssx3_vk_status command_retire(ssx3_vk_present *p,unsigned cleanup){
  if(p->command_in_use){
   if(p->command_state==SSX3_VK_POISONED&&!p->core->device_lost)
    return policy(p,SSX3_VK_NATIVE,SSX3_VK_PRESENT_RELEASE,"present command retirement","uncertain submission remains owned");
+  uint64_t timing_wait=ssx3_vk_timing_clock(&p->timing);
   VkResult r=vkWaitForFences(p->core->device,1,&p->command_fence,VK_TRUE,SSX3_VK_WAIT_NS);
+  ssx3_vk_timing_waited(&p->timing,timing_wait);
   if(r!=VK_SUCCESS&&r!=VK_ERROR_DEVICE_LOST)return native(p,r,SSX3_VK_PRESENT_RELEASE,"vkWaitForFences present command");
   p->command_in_use=0;
+  enum ssx3_vk_status timing=ssx3_vk_timing_retire(p->core,&p->timing,r);
+  if(timing){
+   if(p->core->command_state==SSX3_VK_POISONED&&!p->core->device_lost)p->command_state=SSX3_VK_POISONED;
+   (void)lower(p,timing,SSX3_VK_PRESENT_READBACK,"vkGetQueryPoolResults/timing");
+  }
   if(r==VK_ERROR_DEVICE_LOST){p->command_state=SSX3_VK_POISONED;(void)native(p,r,SSX3_VK_PRESENT_RELEASE,"vkWaitForFences present command");return cleanup?SSX3_VK_OK:SSX3_VK_DEVICE_LOST;}
   if(p->core->device_lost){p->command_state=SSX3_VK_POISONED;return cleanup?SSX3_VK_OK:SSX3_VK_DEVICE_LOST;}
-  p->command_state=SSX3_VK_IDLE;return SSX3_VK_OK;
+  if(timing&&p->command_state==SSX3_VK_POISONED)return timing;
+  p->command_state=SSX3_VK_IDLE;return cleanup?SSX3_VK_OK:timing;
  }
  if(p->core->device_lost)return cleanup?SSX3_VK_OK:SSX3_VK_DEVICE_LOST;
  if(p->command_state==SSX3_VK_POISONED)return policy(p,SSX3_VK_NATIVE,SSX3_VK_PRESENT_RELEASE,"present command retirement","poisoned command remains owned");
@@ -553,6 +569,7 @@ enum ssx3_vk_status ssx3_vk_present_close(ssx3_vk_present **out){
  s=ssx3_vk_present_dispose(p,&disposition);if(s)return s;
  if(disposition==SSX3_VK_PRESENT_DISPOSAL_NONE)return SSX3_VK_BUSY;
  s=cleanup_command(p);if(s)return s;
+ if(p->timing.pending)return SSX3_VK_BUSY;
  /* No raw child destruction before ALL acquire/core/present disposal proofs.
   * A terminal LOSS result grants disposal only, never native completion. */
  if(p->core->device){
@@ -563,6 +580,7 @@ enum ssx3_vk_status ssx3_vk_present_close(ssx3_vk_present **out){
   if(p->current_draw){s=lower(p,ssx3_vk_present_draw_close(&p->current_draw),SSX3_VK_PRESENT_RELEASE,"present current draw close");if(s)return s;}
   if(p->command_fence){vkDestroyFence(p->core->device,p->command_fence,NULL);p->command_fence=VK_NULL_HANDLE;}
   if(p->command_pool){vkDestroyCommandPool(p->core->device,p->command_pool,NULL);p->command_pool=VK_NULL_HANDLE;p->command=VK_NULL_HANDLE;}
+  s=ssx3_vk_timing_close(p->core,&p->timing);if(s)return s;
   s=lower(p,ssx3_vk_buffer_close(p->core,&p->readback),SSX3_VK_PRESENT_RELEASE,"ssx3_vk_buffer_close");if(s)return s;
   s=lower(p,ssx3_vk_buffer_close(p->core,&p->upload),SSX3_VK_PRESENT_RELEASE,"ssx3_vk_buffer_close");if(s)return s;
   for(unsigned i=0;i<IMAGE_LIMIT;i++){
