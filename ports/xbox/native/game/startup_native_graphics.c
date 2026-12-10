@@ -5,6 +5,7 @@
 #include "startup_loading_graphics.h"
 #include "native_process_input.h"
 #include "host_video_settings.h"
+#include "host_menu_input.h"
 /* The actual G4 provider is supplied by the integrated late probe owner.
  * Old phase8 standalone clients link without it; loading never substitutes it. */
 #pragma weak ssx3_loading_material_native_retain
@@ -63,6 +64,7 @@ struct ssx3_startup_native_graphics {
  pthread_mutex_t mutex;pthread_cond_t condition;pthread_condattr_t attributes;
  unsigned mutex_live,condition_live,attributes_live,cleanup_only;
  ssx3_host_native_gpu_window *window;
+ struct ssx3_host_menu_input *menu_input;
  struct ssx3_frame_gamma_receipt *gamma_original;
  ssx3_native_graphics_options options;uint64_t generation,next_operation;
  struct ssx3_startup_native_graphics_producer *producer;
@@ -155,9 +157,11 @@ ssx3_native_graphics_outcome ssx3_native_process_input_source_detach(ssx3_startu
 static struct ssx3_native_gpu_window_outcome input_core_error(ssx3_startup_native_graphics *c){
  struct ssx3_native_gpu_window_outcome r={0};r.code=main_owner(c)?SSX3_NATIVE_GPU_WINDOW_STATE:SSX3_NATIVE_GPU_WINDOW_THREAD;return r;
 }
+struct ssx3_host_menu_input *ssx3_startup_native_graphics_menu_input(ssx3_startup_native_graphics *c)
+{return valid(c)?c->menu_input:NULL;}
 int ssx3_startup_native_graphics_input_attached(ssx3_startup_native_graphics *c){return main_owner(c)&&c->window&&ssx3_host_native_gpu_window_input_attached(c->window);}
 struct ssx3_native_gpu_window_outcome ssx3_startup_native_graphics_input_open(ssx3_startup_native_graphics *c,ssx3_host_input *host,ssx3_host_input_sdl *sdl,uint32_t refresh,uint32_t duration){
- if(!main_owner(c)||!c->window||c->cleanup_only)return input_core_error(c);return ssx3_host_native_gpu_window_input_open(c->window,host,sdl,refresh,duration);
+ if(!main_owner(c)||!c->window||c->cleanup_only)return input_core_error(c);return ssx3_host_native_gpu_window_input_open(c->window,host,sdl,c->menu_input,refresh,duration);
 }
 struct ssx3_native_gpu_window_outcome ssx3_startup_native_graphics_input_dispatch(ssx3_startup_native_graphics *c){
  if(!main_owner(c)||!c->window)return input_core_error(c);return ssx3_host_native_gpu_window_input_dispatch(c->window);
@@ -212,6 +216,9 @@ static ssx3_native_graphics_outcome graphics_create(ssx3_startup_native_graphics
  e=pthread_condattr_init(&c->attributes);if(!e){c->attributes_live=1;e=pthread_condattr_setclock(&c->attributes,CLOCK_MONOTONIC);}
  if(!e){e=pthread_cond_init(&c->condition,&c->attributes);if(!e)c->condition_live=1;}
  if(!e){e=pthread_condattr_destroy(&c->attributes);if(!e)c->attributes_live=0;}
+ if(e){c->cleanup_only=1;ssx3_native_graphics_outcome r=posix_error(e);c->first=r;
+  ssx3_native_graphics_outcome cleanup=ssx3_startup_native_graphics_destroy(out);if(cleanup.code)r.cleanup_error=cleanup.native_error;return r;}
+ e=ssx3_host_menu_input_create(&c->menu_input);
  if(e){c->cleanup_only=1;ssx3_native_graphics_outcome r=posix_error(e);c->first=r;
   ssx3_native_graphics_outcome cleanup=ssx3_startup_native_graphics_destroy(out);if(cleanup.code)r.cleanup_error=cleanup.native_error;return r;}
  struct ssx3_native_gpu_window_outcome w=ssx3_host_native_gpu_window_create(&c->window,&o->native);
@@ -981,7 +988,8 @@ ssx3_native_graphics_outcome ssx3_startup_native_graphics_destroy(ssx3_startup_n
  if(c->window){struct ssx3_native_gpu_window_outcome w=ssx3_host_native_gpu_window_destroy(&c->window);if(w.code){struct ssx3_native_gpu_window_lifecycle lifecycle={0};
    struct ssx3_native_gpu_window_outcome query=ssx3_host_native_gpu_window_get_lifecycle(c->window,&lifecycle);
    if(!query.code&&lifecycle.cleanup_only)c->cleanup_only=1;return window_result(c,w);}}
- int e=0;if(c->condition_live){e=pthread_cond_destroy(&c->condition);if(e){c->cleanup_only=1;ssx3_native_graphics_outcome r=posix_error(e);remember(c,r);return r;}c->condition_live=0;}
+ int e=0;if(c->menu_input){e=ssx3_host_menu_input_destroy(&c->menu_input);if(e){c->cleanup_only=1;ssx3_native_graphics_outcome r=posix_error(e);remember(c,r);return r;}}
+ if(c->condition_live){e=pthread_cond_destroy(&c->condition);if(e){c->cleanup_only=1;ssx3_native_graphics_outcome r=posix_error(e);remember(c,r);return r;}c->condition_live=0;}
  if(c->attributes_live){e=pthread_condattr_destroy(&c->attributes);if(e){c->cleanup_only=1;ssx3_native_graphics_outcome r=posix_error(e);remember(c,r);return r;}c->attributes_live=0;}
  if(c->mutex_live){e=pthread_mutex_destroy(&c->mutex);if(e){c->cleanup_only=1;ssx3_native_graphics_outcome r=posix_error(e);remember(c,r);return r;}c->mutex_live=0;}
  free(c->producer);*out=NULL;free(c);return result(SSX3_NATIVE_GRAPHICS_OK);

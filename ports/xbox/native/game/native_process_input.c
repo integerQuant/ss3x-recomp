@@ -16,6 +16,8 @@ struct ssx3_native_process_input {
  struct ssx3_native_input_engine engine;struct ssx3_native_execution_manager *execution;
  _Atomic unsigned player_borrowers;
 };
+struct ssx3_host_menu_input *ssx3_native_process_input_menu_input(struct ssx3_native_process_input *p)
+{return p?ssx3_startup_native_graphics_menu_input(p->graphics):NULL;}
 static int on_main(const struct ssx3_native_process_input *p){return p&&p->main_actor_live&&pthread_equal(p->main_actor,pthread_self());}
 static int on_source(const struct ssx3_native_process_input *p){return p&&pthread_equal(p->source_actor,pthread_self());}
 int ssx3_native_process_input_source_create(struct ssx3_native_process_input **out,ssx3_startup_native_graphics *graphics,int *error)

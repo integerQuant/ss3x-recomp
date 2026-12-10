@@ -3,6 +3,7 @@
 #include "native_action_map.h"
 #include "native_ui_context.h"
 struct ssx3_native_controller;
+struct ssx3_host_menu_input;
 struct ssx3_native_ui_controller {
  const struct ssx3_native_action_map *actions;
  const struct ssx3_native_game_controls *controls;
@@ -14,6 +15,7 @@ struct ssx3_native_ui_input {
  /* Process-owned live slots, reloaded by 75D50 for each controller. */
  struct ssx3_native_ui_controller *const *controllers;
  struct ssx3_native_ui_controller *selected;
+ struct ssx3_host_menu_input *desktop;
  uint8_t selected_index,override_active;
 };
 /* 758F0 evaluates one of the eight real FE directional actions; other

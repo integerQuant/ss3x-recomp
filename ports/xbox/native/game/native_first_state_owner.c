@@ -226,6 +226,7 @@ int ssx3_native_first_state_ui_input_install(struct ssx3_native_first_state *s)
  struct ssx3_native_ui_input *input=calloc(1,sizeof *input);
  if(!input)return 1;
  input->controllers=s->process->actions->controller_slots;
+ input->desktop=ssx3_native_process_input_menu_input(s->process->actions->input);
  s->ui_input=input;return 1;
 }
 void ssx3_native_first_state_ui_input_release(struct ssx3_native_first_state *s)

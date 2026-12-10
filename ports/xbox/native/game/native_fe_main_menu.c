@@ -15,6 +15,8 @@
 #include "native_fe_context_factory.h"
 #include "native_ui_context_registration.h"
 #include "native_game_services.h"
+#include "host_menu_input.h"
+#include "native_ui_render.h"
 #include <stddef.h>
 #include <errno.h>
 #include <stdlib.h>
@@ -54,8 +56,8 @@ static int add_video_row(struct ssx3_fe_main_menu *owner,int *error)
  detail->object.flags=(detail->object.flags&~UINT32_C(0x7ff00))|(reference->object.flags&UINT32_C(0x7ff00));
  detail->object.flags&=~UINT32_C(0x40);detail->object.scale[0]=detail->object.scale[1]=0.6f;
  memcpy(detail->object.color,reference->object.color,sizeof detail->object.color);memcpy(detail->default_second,reference->default_second,sizeof detail->default_second);detail->text_flags=reference->text_flags;
- static const uint16_t label[]={'D','i','s','p','l','a','y',' ','a','n','d',' ','v','i','d','e','o',' ','s','e','t','t','i','n','g','s',0};
- if(!ssx3_ui_text_set_wide(detail,label,26,&ssx3_native_process_ui_text.separator,error)||!ssx3_ui_screen_append_dynamic(owner->screen,&detail->object)){
+ static const uint16_t label[]={'D','i','s','p','l','a','y',' ','a','n','d',' ','v','i','d','e','o',' ','s','e','t','t','i','n','g','s',' ','(','F','1','0',')',0};
+ if(!ssx3_ui_text_set_wide(detail,label,32,&ssx3_native_process_ui_text.separator,error)||!ssx3_ui_screen_append_dynamic(owner->screen,&detail->object)){
   if(!*error)*error=EINVAL;detail->object.node_ops->destroy(&detail->object);free(detail);t->object.node_ops->destroy(&t->object);free(t);return 0;}
  owner->video_settings_description=&detail->object;
  ssx3_ui_group_append(&menu->group,&t->object);++menu->item_count;++menu->selection_limit;owner->video_settings_row=&t->object;return 1;
@@ -171,15 +173,66 @@ static int prepare_draw(struct ssx3_fe_main_menu *menu,int *error)
  }
  return 1;
 }
+static int desktop_drop(struct ssx3_fe_main_menu *menu,int *error)
+{
+ if(!menu->desktop_armed)return 1;
+ if(menu->video_settings_context){menu->desktop_armed=0;return 1;}
+ struct ssx3_native_ui_input *input=menu->frontend?menu->frontend->ui_input:NULL;
+ if(input&&input->desktop){int e=ssx3_host_menu_input_reset(input->desktop);if(e){*error=e;return 0;}}
+ menu->desktop_armed=0;return 1;
+}
+static int desktop_modal(const struct ssx3_ui_context *base)
+{
+ if(base->engine->first_primary_context!=base)return 1;
+ for(const struct ssx3_ui_context *p=base->next;p;p=p->next)if(p->state_flags&8u)return 1;
+ return 0;
+}
+static int desktop_main(struct ssx3_fe_main_menu *menu,struct ssx3_native_ui_input *input,int *error)
+{
+ struct ssx3_ui_context *base=&menu->context.base;
+ if(!input||!input->desktop)return desktop_drop(menu,error);
+ if(menu->video_settings_context){menu->desktop_armed=0;return 1;}
+ if(!base->registered||!(base->state_flags&8u)||!(base->state_flags&0x20u)||((base->state_flags>>8)&63u)!=5u||
+    !menu->screen||!menu->video_settings_row||desktop_modal(base))return desktop_drop(menu,error);
+ struct ssx3_ui_object *object=ssx3_ui_graph_find(&menu->screen->graph,ssx3_ui_name_id("Menu"));
+ if(!object||!object->definition||object->definition->node_kind!=3||!(object->flags&0x10u)||(object->flags&0x20u))return desktop_drop(menu,error);
+ struct ssx3_ui_menu *list=(struct ssx3_ui_menu *)object;unsigned index=0;struct ssx3_ui_object *child=list->group.first;
+ while(child&&child!=menu->video_settings_row){child=child->next;++index;}
+ index+=(unsigned)list->window_start;
+ if(!child||index>=list->selection_limit||index>255u||(child->flags&0x20u)||!(child->flags&0x40u))return desktop_drop(menu,error);
+ struct ssx3_host_menu_input_event event;unsigned available=0;
+ int e=ssx3_host_menu_input_read(input->desktop,(uint64_t)(uintptr_t)base,&event,&available);if(e){*error=e;return 0;}
+ menu->desktop_armed=1;if(!available)return 1;
+ int choose=0,activate=0;
+ if(event.kind==SSX3_MENU_SETTINGS){choose=activate=1;}
+ else if(event.kind==SSX3_MENU_ACCEPT){activate=list->selected==child;}
+ else if(event.kind==SSX3_MENU_POINTER||event.kind==SSX3_MENU_CLICK){
+  float bounds[4],x,y,px,py;if(!prepare_draw(menu,error))return 0;
+  if(!ssx3_ui_text_line_bounds((const struct ssx3_ui_text *)child,bounds))return 1;
+  bounds[0]-=12.0f;bounds[2]+=12.0f;bounds[1]-=4.0f;bounds[3]+=4.0f;
+  if(ssx3_ui_pointer_map(menu->frontend->process->renderer,&event,event.x,event.y,&x,&y))return 1;
+  if(x>=bounds[0]&&x<=bounds[2]&&y>=bounds[1]&&y<=bounds[3]){
+   choose=1;if(event.kind==SSX3_MENU_CLICK&&!ssx3_ui_pointer_map(menu->frontend->process->renderer,&event,event.press_x,event.press_y,&px,&py)&&
+    px>=bounds[0]&&px<=bounds[2]&&py>=bounds[1]&&py<=bounds[3])activate=1;
+  }
+ }
+ if(choose&&list->selected!=child&&!ssx3_ui_menu_select_index(list,(unsigned char)index,error))return 0;
+ if(activate&&list->selected==child&&!ssx3_ui_menu_action(list,0,error)){
+  if(*error!=EBUSY||!base->ops||!base->ops->defer_menu_action||!base->ops->defer_menu_action(base,list,child,0,error))return 0;
+  *error=0;
+ }
+ return 1;
+}
 static void draw(struct ssx3_ui_context *base,struct ssx3_renderer *renderer,struct ssx3_command_banks *banks)
 {
  struct ssx3_fe_main_menu *menu=(struct ssx3_fe_main_menu *)base;
  if(!base->first_screen)return;
- if(menu->video_settings_context&&menu->video_settings_context->first_screen&&(menu->video_settings_context->state_flags&8u))return;
+ if(menu->video_settings_context&&menu->video_settings_context->first_screen&&(menu->video_settings_context->state_flags&8u)){menu->desktop_armed=0;return;}
  int error=0;if(!prepare_draw(menu,&error)){
   if(!base->engine->native_error)base->engine->native_error=error?error:EIO;
   ssx3_renderer_native_fail(renderer);return;
  }
+ if(desktop_modal(base)&&!desktop_drop(menu,&error)){if(!base->engine->native_error)base->engine->native_error=error?error:EIO;ssx3_renderer_native_fail(renderer);return;}
  ssx3_fe_ui_context_draw_screens(base,renderer,banks);
 }
 /* 9CBC0 refreshes actual handles after the ordinary FE input effects. */
@@ -195,6 +248,7 @@ static int update_input(struct ssx3_native_ui_input *input,struct ssx3_ui_contex
   struct ssx3_ui_menu *list=(struct ssx3_ui_menu *)object;
   if(list->selected_index==2&&menu->connected_count<2&&!ssx3_ui_menu_select_index(list,1,&error))goto failed;
  }
+ if(!desktop_main(menu,input,&error))goto failed;
  return 1;
 failed:
  if(!base->engine->native_error)base->engine->native_error=error?error:EIO;
@@ -223,6 +277,7 @@ static void deactivate(struct ssx3_ui_context *base,int argument)
 {
  (void)argument;
  struct ssx3_fe_main_menu *menu=(struct ssx3_fe_main_menu *)base;
+ int desktop_error=0;if(!desktop_drop(menu,&desktop_error)&&!base->engine->native_error)base->engine->native_error=desktop_error?desktop_error:EIO;
  struct ssx3_ui_screen *screen=base->first_screen;
  struct ssx3_ui_object *object=screen?ssx3_ui_graph_find(&screen->graph,ssx3_ui_name_id("Menu")):NULL;
  if(object){
@@ -251,6 +306,7 @@ static int close_screens(struct ssx3_ui_context *base,int *error)
  if(!error)return 0;*error=0;
  struct ssx3_fe_main_menu *menu=(struct ssx3_fe_main_menu *)base;
  if(menu->video_settings_context){*error=EBUSY;return 0;}
+ if(!desktop_drop(menu,error))return 0;
  ssx3_ui_context_close_screens(base);menu->screen=NULL;menu->pending_choice=NULL;menu->video_settings_row=NULL;menu->video_settings_description=NULL;
  /* 1AB280 can retain this allocation in phase8, then reactivate it.
   * Its next actual9C9E0 call must recreate screens and repeat activation. */
@@ -284,7 +340,7 @@ int ssx3_fe_main_menu_notify(struct ssx3_ui_context *base,struct ssx3_ui_object 
  if(!error)return 0;*error=0;if(!base){*error=EINVAL;return 0;}
  if(!object)return 1;
  struct ssx3_fe_main_menu *menu=(struct ssx3_fe_main_menu *)base;
- if(code==5u&&object==menu->video_settings_row)return ssx3_fe_video_settings_open(menu,error);
+ if(code==5u&&object==menu->video_settings_row){if(!desktop_drop(menu,error))return 0;return ssx3_fe_video_settings_open(menu,error);}
  if(code==5u){
   struct ssx3_game_services_owner *services=menu->frontend->process->services;
   if(!ssx3_game_services_ensure(services,error))return 0;
@@ -352,6 +408,7 @@ int ssx3_fe_main_menu_close(struct ssx3_fe_main_menu **slot,int *error)
  if(!error)return 0;*error=0;if(!slot){*error=EINVAL;return 0;}
  struct ssx3_fe_main_menu *menu=*slot;if(!menu)return 1;
  if(menu->video_settings_context){*error=EBUSY;return 0;}
+ if(!desktop_drop(menu,error))return 0;
  if(menu->mode_popup&&!ssx3_fe_multi_popup_close(&menu->mode_popup,error))return 0;
  ssx3_ui_context_close(&menu->context.base);menu->screen=NULL;menu->pending_choice=NULL;
  if(menu->frontend->main_menu==menu)menu->frontend->main_menu=NULL;

@@ -131,6 +131,40 @@ file preservation and owned capability cloning/admission/limit rejection. No
 window, GPU or game was used by those checks. Live sampling, appearance, combined
 Apply/rollback/reuse and cross-device qualification remain open.
 
+## Desktop Settings input
+
+The existing MAIN input session captures eligible desktop events for the owned
+Main/Settings consumer. It retains foreign-window, controller, lifecycle, quit and
+unrecognized/modified-key events. Outside that consumer, desktop events remain
+with SDL. A bounded shared queue preserves action order and applies backpressure;
+adjacent pointer motion can coalesce. Source receives copied values and performs
+no SDL calls. Focus, geometry and context/page/confirmation changes invalidate
+stale actions; a new consumer neutral-arms before accepting input. Only the current
+primary menu accepts desktop actions, so real modal children retain priority. Core owns the
+channel through input-session close and final Source retirement.
+
+F10 opens Settings from the active Main menu using its real selection/action
+path; Enter opens an already selected Settings row, and the row supports mouse
+hover/click. Other retail Main actions and gameplay retain controller input.
+Inside Video, arrows/WASD and Tab/Shift-Tab navigate, left/right adjust values,
+Enter/Space activates, Escape/Backspace and right-click return or revert. Mouse
+clicks require press and release in the same live target. Wheel input adjusts a
+hovered value or moves selection. Native help changes with the last input type.
+
+Pointer coordinates pass through actual client/drawable sizing, committed aspect
+fit bars, the centered wide canvas and the game's live UI projection calibration.
+Live font metrics, anchors, font origins and ancestor translations determine text
+hit bounds. Rendered bars and coordinates outside the window produce no UI hit.
+Controller and desktop input use the same settings action owner and confirmation
+transaction; no controller handle, gameplay action or simulation tick is invented.
+
+The connected implementation passed Main/independent source review, optimized
+Debug production-title compilation and seventeen isolated queue/mapping cases.
+These cover FIFO/backpressure/coalescing, consumer/generation/focus/geometry reset,
+owner reuse, ordinary/wide/HiDPI/fractional mapping and bar rejection. No window,
+GPU or game was used. Actual SDL routing, visual hit areas, modal/controller
+handoff, recovery and shutdown qualification remain open.
+
 ## Independent render resolution
 
 The native Video screen now stages **Render resolution** independently of output

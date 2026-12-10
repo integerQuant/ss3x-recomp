@@ -10,6 +10,7 @@ struct ssx3_host_video_observation;
 int ssx3_host_native_gpu_window_video_observe(void *,struct ssx3_host_video_observation *);
 struct ssx3_host_video_preferences;
 struct ssx3_host_video_capabilities;
+struct ssx3_host_menu_input;
 int ssx3_host_native_gpu_window_video_apply(void *,const struct ssx3_host_video_preferences *,unsigned *);
 int ssx3_host_native_gpu_window_video_capabilities(void *,struct ssx3_host_video_capabilities *);
 int ssx3_host_native_gpu_window_video_close_pending(void *,unsigned *);
@@ -109,7 +110,7 @@ struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_cooperative_cl
  * window creation; it opens no controller until the first native sample.
  * The process must stop and join input actors before close or window destroy. */
 struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_input_open(
- ssx3_host_native_gpu_window *,ssx3_host_input *,ssx3_host_input_sdl *,uint32_t,uint32_t);
+ ssx3_host_native_gpu_window *,ssx3_host_input *,ssx3_host_input_sdl *,struct ssx3_host_menu_input *,uint32_t,uint32_t);
 int ssx3_host_native_gpu_window_input_attached(const ssx3_host_native_gpu_window *);
 struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_input_close(ssx3_host_native_gpu_window *);
 /* Also admitted during terminal graphics cleanup so MAIN can complete real

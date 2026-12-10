@@ -1,15 +1,27 @@
 #include "native_ui_render.h"
 #include "native_ui_engine.h"
 #include "native_renderer_owner.h"
+#include "native_renderer_numeric.h"
 #include "native_view_matrix_stack.h"
 #include "native_camera.h"
 #include "native_graphics_owner.h"
 #include "native_widescreen.h"
+#include "host_menu_input.h"
+#include <errno.h>
 #include <stddef.h>
 #include <string.h>
 
 _Static_assert(offsetof(struct ssx3_camera_state,aspect_width)==128,"camera authored prefix");
 
+int ssx3_ui_pointer_map(const struct ssx3_renderer *r,const struct ssx3_host_menu_input_event *event,int32_t x,int32_t y,float *out_x,float *out_y)
+{
+ if(!r||!r->owner||!r->owner->world||!out_x||!out_y)return EINVAL;
+ float px,py;int e=ssx3_host_menu_input_map(event,x,y,&px,&py);if(e)return e;
+ const struct ssx3_render_world *world=r->owner->world;
+ *out_x=ssx3_native_original_mul_add_f32(world->projection_scale[0],px,world->projection_offset[0]);
+ *out_y=ssx3_native_original_mul_add_f32(world->projection_scale[1],py,world->projection_offset[1]);
+ return 0;
+}
 static int draw_contexts(struct ssx3_ui_context *context,struct ssx3_renderer *r,
                          struct ssx3_command_banks *banks)
 {

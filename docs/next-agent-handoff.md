@@ -7,15 +7,18 @@ PR #2 is merged; Settings/widescreen branch remains active. Uber is deferred.
 
 ## Current checkpoint
 
-Owner accepted the Image Quality implementation effort. Native Video now has
-Display and Image Quality pages with shared staged settings and scoped defaults.
-Device-backed anisotropy, additive mip bias and authored-gamma brightness composition
-are source-integrated with version-6 host preferences/v1–v5 migration. Queue/capture
-snapshots retain sampling, UI stays original, and recovery retains restored quality.
-Main/independent source review, frozen-source optimized Debug production-title
-compilation (parallel4/audits0) and 26 isolated preference/capability checks passed.
-No game/window/GPU run was performed; live sampling/appearance/Apply/recovery/reuse
-and cross-device acceptance remain open at PC6/PC9.
+Owner requested continued Settings work. Desktop input is source-integrated for
+native Video pages and the scoped Main Settings entry (F10/hover/click). Shared
+MAIN capture, Source queue, focus/geometry/consumer generations, live viewport/UI
+calibration, text hit bounds and existing action/recovery ownership are connected.
+Main/independent review, frozen-source optimized Debug production compilation
+(parallel4/audits0) and 17 isolated queue/mapping cases passed. No game/window/GPU
+run was performed. Actual input/hit areas/modal/controller/shutdown acceptance is open.
+Broader retail frontend/gameplay keyboard support remains outside this component.
+
+Image Quality passed source review, production compilation and 26 isolated
+preference/capability checks. Its live GPU/appearance/recovery acceptance remains
+PC6/PC9. Version-6 host preferences and v1–v5 migration are integrated.
 
 The preceding native Options-backed Settings page, shared widescreen composition,
 controller/aspect/live render-change/15-second recovery and compact HUD indicator

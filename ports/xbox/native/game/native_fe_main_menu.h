@@ -16,7 +16,7 @@ struct ssx3_fe_main_menu {
  struct ssx3_fe_multi_popup *mode_popup;
  int32_t selecting_controller;
  uint8_t accepted,secret_count,connected_count;
- unsigned activate_phase;
+ unsigned activate_phase,desktop_armed;
  int activate_error;
 };
 /* Complete typed vtable; constructor admission remains off until the caller

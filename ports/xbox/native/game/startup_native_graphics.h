@@ -3,6 +3,8 @@
 #include <host_native_gpu_window.h>
 #define SSX3_STARTUP_NATIVE_GRAPHICS_V1 1u
 typedef struct ssx3_startup_native_graphics ssx3_startup_native_graphics;
+struct ssx3_host_menu_input;
+struct ssx3_host_menu_input *ssx3_startup_native_graphics_menu_input(ssx3_startup_native_graphics *);
 struct ssx3_host_video_observation;
 int ssx3_startup_native_graphics_video_observe(void *,struct ssx3_host_video_observation *);
 struct ssx3_host_video_preferences;

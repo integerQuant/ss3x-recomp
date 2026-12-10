@@ -4,6 +4,8 @@
 #include "native_input_consumer.h"
 #include "native_execution_manager.h"
 struct ssx3_native_process_input;
+struct ssx3_host_menu_input;
+struct ssx3_host_menu_input *ssx3_native_process_input_menu_input(struct ssx3_native_process_input *);
 struct ssx3_native_process_input_outcome {int success,native_error,cleanup_error;ssx3_host_input_code host;struct ssx3_native_gpu_window_outcome window;};
 /* Source constructs the engine before the game's replay exists; its timer
  * can then run the original null-replay path during E1BA0 initialization. */

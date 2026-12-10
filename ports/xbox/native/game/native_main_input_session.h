@@ -3,10 +3,12 @@
 #include "native_sdl_input_bridge.h"
 #include <SDL.h>
 struct ssx3_native_main_input_session;
+struct ssx3_host_menu_input;
 /* MAIN owns host, backend, window and graphics; they outlive this session.
  * The process owns four returned controller objects and stops/joins every
  * sampler before rebinding or closing them. */
-int ssx3_native_main_input_open(struct ssx3_native_main_input_session **,ssx3_host_input *,ssx3_host_input_sdl *,SDL_Window *,uint32_t refresh_ms,uint32_t duration_ms,struct ssx3_native_controller_result *);
+int ssx3_native_main_input_open(struct ssx3_native_main_input_session **,ssx3_host_input *,ssx3_host_input_sdl *,SDL_Window *,struct ssx3_host_menu_input *,uint32_t refresh_ms,uint32_t duration_ms,struct ssx3_native_controller_result *);
+int ssx3_native_main_input_set_geometry(struct ssx3_native_main_input_session *,uint32_t,uint32_t,unsigned);
 struct ssx3_native_controller *ssx3_native_main_input_controller(struct ssx3_native_main_input_session *,unsigned);
 ssx3_host_input_code ssx3_native_main_input_roster(struct ssx3_native_main_input_session *,ssx3_host_input_sdl_device_info *,uint32_t,uint32_t *,int *);
 /* Explicit real SDL identity and process-owned user mapping; no device is
