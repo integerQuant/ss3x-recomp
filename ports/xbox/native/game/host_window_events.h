@@ -9,6 +9,7 @@ enum ssx3_window_events_code {SSX3_WINDOW_EVENTS_OK=0,SSX3_WINDOW_EVENTS_ARGUMEN
 enum ssx3_window_event_kind {SSX3_WINDOW_EVENT_RESIZE=1,SSX3_WINDOW_EVENT_MINIMIZE,
  SSX3_WINDOW_EVENT_RESTORE,SSX3_WINDOW_EVENT_CLOSE};
 enum ssx3_window_events_code ssx3_host_window_events_cooperative_close(ssx3_host_window_events *);
+enum ssx3_window_events_code ssx3_host_window_events_close_pending(ssx3_host_window_events *,unsigned *);
 struct ssx3_window_events_options {unsigned version,flags,capacity;};
 struct ssx3_window_event_fact {uint64_t sequence,binding_generation,session_generation;
  uint32_t window_id,timestamp;enum ssx3_window_event_kind kind;int32_t data1,data2;};

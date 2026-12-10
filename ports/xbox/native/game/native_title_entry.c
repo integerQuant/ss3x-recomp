@@ -18,6 +18,7 @@
 #include "native_renderer_numeric.h"
 #include "native_process_exit_callbacks.h"
 #include "native_sound_device.h"
+#include "host_video_settings.h"
 #include <errno.h>
 #include <stdio.h>
 #include <pthread.h>
@@ -29,6 +30,7 @@
 struct ssx3_native_title_entry {
  struct ssx3_native_title_inputs in;
  ssx3_startup_native_graphics *graphics_core;
+ struct ssx3_host_video_settings *video_settings;
  ssx3_startup_native_graphics_producer *producer;
  struct ssx3_native_process_services *services;
  struct ssx3_native_game_process_context process;
@@ -388,6 +390,10 @@ int ssx3_native_title_entry_open(struct ssx3_native_title_entry **out,
  ssx3_native_graphics_state state={0};
  graphics=ssx3_startup_native_graphics_get_state(t->graphics_core,&state);
  if(graphics.code){t->graphics_error=graphics;*error=graphics.native_error?graphics.native_error:EIO;return 0;}
+ struct ssx3_host_video_backend video={.observe=ssx3_startup_native_graphics_video_observe,
+  .resize=ssx3_startup_native_graphics_video_resize,.cancel=ssx3_startup_native_graphics_video_cancel_wait,.context=t->graphics_core};
+ e=ssx3_host_video_settings_create(&t->video_settings,&video);if(e){*error=e;return 0;}
+ t->frontend.video_settings=t->video_settings;
  SDL_PumpEvents();SDL_Window *window=SDL_GetWindowFromID(state.native.window.frame.window_id);
  if(!window){*error=EIO;return 0;}
  Uint32 flags=SDL_GetWindowFlags(window);
@@ -422,10 +428,16 @@ int ssx3_native_title_entry_pump(struct ssx3_native_title_entry *t,
  struct ssx3_native_title_status *status,int *error)
 {
  if(!t||!status||!error){if(error)*error=EINVAL;return 0;}*error=0;
+ if(t->video_settings){
+  if(atomic_load_explicit(&t->source_cleaning,memory_order_acquire)||atomic_load_explicit(&t->host_close,memory_order_acquire)||t->graphics_error.code){
+   int stopped=ssx3_host_video_settings_stop(t->video_settings);if(stopped){*error=stopped;return 0;}
+  }
+  int video=ssx3_host_video_settings_pump(t->video_settings);if(video){*error=video;return 0;}
+ }
  if(atomic_load_explicit(&t->source_cleaning,memory_order_acquire)){
   ssx3_native_graphics_outcome q=ssx3_startup_native_graphics_display_stop(t->graphics_core);
   if(q.code&&!graphics_pending(q)&&!t->graphics_retirement_error.code)t->graphics_retirement_error=q;
- }else if(!t->graphics_error.code){
+ }else if(!t->graphics_error.code&&!atomic_load_explicit(&t->host_close,memory_order_acquire)){
   unsigned owned=0;ssx3_native_graphics_outcome q=ssx3_startup_native_graphics_display_command_owned(t->graphics_core,&owned);
   if(!q.code&&owned)q=ssx3_startup_native_graphics_display_pump(t->graphics_core);
   display_failure(t,q);
@@ -471,7 +483,7 @@ int ssx3_native_title_entry_pump(struct ssx3_native_title_entry *t,
  if(atomic_load_explicit(&t->source_cleaning,memory_order_acquire)){
   result=ssx3_startup_native_graphics_display_stop(t->graphics_core);
   if(result.code&&!graphics_pending(result)&&!t->graphics_retirement_error.code)t->graphics_retirement_error=result;
- }else if(!t->graphics_error.code&&!atomic_load_explicit(&t->finished,memory_order_acquire)){
+ }else if(!t->graphics_error.code&&!atomic_load_explicit(&t->host_close,memory_order_acquire)&&!atomic_load_explicit(&t->finished,memory_order_acquire)){
   result=ssx3_startup_native_graphics_display_pump(t->graphics_core);
   display_failure(t,result);
  }
@@ -495,6 +507,11 @@ int ssx3_native_title_entry_close(struct ssx3_native_title_entry **slot,int *err
  struct ssx3_native_title_entry *t=*slot;
  if(t->source_started&&!atomic_load_explicit(&t->finished,memory_order_acquire)){*error=EBUSY;return 0;}
  if(t->source_started&&!t->thread_joined){int e=pthread_join(t->source,NULL);if(e){*error=e;return 0;}t->thread_joined=1;}
+ if(t->video_settings){
+  int video=ssx3_host_video_settings_stop(t->video_settings);if(!video)video=ssx3_host_video_settings_pump(t->video_settings);
+  if(!video)video=ssx3_host_video_settings_destroy(&t->video_settings);
+  if(video){*error=video;return 0;}t->frontend.video_settings=NULL;
+ }
  if(t->graphics_core){
   if(t->graphics_ready&&!t->graphics_stopped){ssx3_native_graphics_outcome o=ssx3_startup_native_graphics_stop(t->graphics_core,SSX3_GRAPHICS_STOP_DRAIN);
    if(o.code){*error=o.native_error?o.native_error:EBUSY;return 0;}t->graphics_stopped=1;}

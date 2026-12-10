@@ -46,7 +46,7 @@ struct ssx3_frame_present_state {uint64_t owner_generation,publication_id,discar
  uint32_t width,height,window_id,active_views;unsigned paused,closing,candidate,pending_ack,active_alarms,active_gamma;
  unsigned candidate_present_accepted;
  uint32_t observed_window_flags;char driver[16];
- unsigned output_policy;uint32_t source_width,source_height;unsigned resize_pending,resize_reverted,resize_observed,initial_recovered;};
+ unsigned output_policy;uint32_t source_width,source_height;unsigned resize_pending,resize_reverted,resize_observed,initial_recovered,presented_defined;};
 struct ssx3_frame_present_error {enum ssx3_frame_present_code code;
  enum ssx3_frame_present_stage stage;enum ssx3_gpu_gl_status source;
  ssx3_frame_clock_outcome clock;char sdk_error[192];

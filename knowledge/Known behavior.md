@@ -329,6 +329,14 @@ old component-closure exception as permission to omit a production dependency.
   changed. Source-reviewed and production-title compiled; runtime unqualified. See
   [Settings foundation](Graphics%20presentation.md#settings-foundation).
 
+- The native Settings extension now stages window output changes and confirms
+  them through a 15-second host-monotonic Keep/Revert flow after a real defined
+  presentation. Timeout/Back restore the confirmed extent; late decisions cannot
+  save rejected settings. Actual close while minimized/resizing wakes Source and
+  retains native cleanup without dropping queued facts. Controller UI/source
+  integrated and reviewed; production-title compiled, runtime unqualified. Original
+  simulation/media timing is unchanged. See [Settings confirmation](Graphics%20presentation.md#settings-confirmation-and-ui).
+
 ## Native cancellation and shutdown
 
 Interrupted native operations now retain their real children until retirement

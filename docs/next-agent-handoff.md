@@ -3,34 +3,36 @@
 One Main owns native Replay, gameplay, software input and runtime integration.
 Apply [workflow](active-workflow.md), [checklist](../knowledge/Work%20checklist.md),
 [plan](../knowledge/Development%20plan.md) and AGENTS. Local commits authorized.
-Owner authorized implementation, PR #2 merge and a new Settings/widescreen/timing
-branch. PR #2 is merged into main with all completed local work. No new game/
-window/native test execution or image inspection; Uber remains deferred.
+PR #2 is merged; work continues on the new Settings/widescreen/timing branch.
+No new game/window/native test execution or image inspection; Uber remains deferred.
 
 ## Active implementation
 
-[Settings foundation](../knowledge/Graphics%20presentation.md#settings-foundation)
-now includes versioned host window preferences with atomic-write backend,
-production startup load/fallback, MAIN display/mode snapshots and live windowed
-resize recovery. Explicit requests and observed window facts have separate
-ownership; rollback preserves original/recovery errors and actual GPU retirement.
-Native source/independent review and optimized Debug production compilation passed.
-No runtime acceptance is claimed.
+[Settings confirmation](../knowledge/Graphics%20presentation.md#settings-confirmation-and-ui)
+now joins the sixth native Settings row, controller Video/modal confirmation UI,
+thread-safe staged/confirmed window model and MAIN Apply/Keep/Revert/persistence.
+A newer defined accepted presentation starts 15 host-monotonic seconds. Late Keep
+is refused; timeout, Back and Revert restore the last confirmed window extent.
+Native input remains attached. Source waits at a real completed frame for resize;
+pending lower work retains its original target and real cleanup through errors.
+Actual close while minimized/resizing wakes Source without consuming/reordering
+facts; captured cancellation occurs only during final native window retirement.
+Normal and forced UI teardown retain the model through Source join. Main and
+independent source reviews and optimized Debug production compilation passed. No runtime
+or visual/controller acceptance is claimed.
 
-Next complete the owned Settings model and MAIN live display transaction,
-fullscreen/refresh/present modes and host-timed Apply/Keep/Revert/persistence.
-Then arbitrary render targets, widescreen and native Settings → Video row/input;
-quality backends and fixed 90 Hz physics/independent rendering remain unfinished.
-PC0–PC14 and [timing research](../knowledge/Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics)
-retain that full scope. Physics is still 60 Hz. Preserve legacy/media timing.
+Next implement monitor/window-mode/fullscreen/refresh/present choices through the
+same transaction, then arbitrary render targets, widescreen and quality controls.
+Keyboard/mouse and translated Settings strings remain open; English fallback and
+controller navigation only. PC0–PC14 and [timing research](../knowledge/Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics)
+retain the full scope. Physics remains 60 Hz; preserve legacy/media timing.
 
 ## Preserve
 
-Common Avalanche tint/clone ancestry, Autoload inherited draw, Script beat/camera
-completion, radio sizing, particle constants, safe track rejection, profiling,
-2× 4:3, numeric/query/mesh work remain integrated. Do not invent replacements for
-already connected stream-volume/message, WScript 82 or menu particle updates.
-Whole-screen tiling, sparse seams/ramp joins, saved physics child, unidentified
-HUD text senders, secondary curve backing and full finish/Replay/return/Career/
-audio acceptance remain open. Use saved evidence; keep unknown paths guarded.
-Keep media/builds/saves/raw evidence outside Git. No further publishing requested.
+Host window preferences/capabilities and startup/live resize recovery remain
+integrated. Prior world tint/clone, Autoload, Script/camera/radio, particle, safe
+track, profiling, numeric/query/mesh and 2× 4:3 work retain their evidence limits.
+Tiling, sparse seams/ramp joins, saved physics child, unidentified HUD senders,
+secondary curve backing and full finish/Replay/return/Career/audio remain open.
+Keep unknown paths guarded; media/builds/saves/raw evidence stay outside Git.
+No further publishing requested.

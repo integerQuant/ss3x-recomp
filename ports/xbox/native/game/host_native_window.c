@@ -185,6 +185,14 @@ enum ssx3_native_window_code ssx3_host_native_window_collect(ssx3_host_native_wi
     c=rebind(p);if(c)return leave(p,c);
     return leave(p,event_error(p,ssx3_host_window_events_collect(p->events)));
 }
+enum ssx3_native_window_code ssx3_host_native_window_close_pending(ssx3_host_native_window *p,unsigned *out)
+{
+ enum ssx3_native_window_code c=enter(p);if(c)return c;c=active(p);if(c)return leave(p,c);
+ if(!destination(p,out,sizeof *out))return leave(p,SSX3_NATIVE_WINDOW_ARGUMENT);
+ if(p->input_slot)return leave(p,SSX3_NATIVE_WINDOW_BUSY);
+ c=rebind(p);if(c)return leave(p,c);
+ return leave(p,event_error(p,ssx3_host_window_events_close_pending(p->events,out)));
+}
 enum ssx3_native_window_code ssx3_host_native_window_peek_event(ssx3_host_native_window *p,struct ssx3_window_event_fact *out){
     enum ssx3_native_window_code c=enter(p);if(c)return c;
     if(!destination(p,out,sizeof *out))return leave(p,SSX3_NATIVE_WINDOW_ARGUMENT);

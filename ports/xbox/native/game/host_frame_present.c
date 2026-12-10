@@ -780,6 +780,7 @@ enum ssx3_frame_present_code ssx3_host_frame_present_get_state(ssx3_host_frame_p
     s.discarded_attempts=p->discarded;s.width=p->options.width;s.height=p->options.height;s.window_id=p->device?p->device->id:0;
     s.active_gamma=p->gamma_slot!=NULL;s.active_views=readers(p);s.paused=p->paused;s.closing=p->closing;s.candidate=p->candidate!=NULL;
     s.candidate_present_accepted=p->candidate&&p->candidate->present_accepted;s.resize_pending=p->resize_stage!=0;s.resize_reverted=p->resize_reverted;s.resize_observed=p->resize_observed;s.initial_recovered=p->initial_recovered;
+    s.presented_defined=p->current&&p->current->receipt.present_invoked&&p->current->receipt.vulkan_present_accepted&&p->current->receipt.pixel_defined;
     s.pending_ack=p->current&&!p->current->acknowledged&&!p->current->abandoned;
     if(p->clock){ssx3_frame_clock_state clock={0};ssx3_frame_clock_outcome r=ssx3_host_frame_clock_get_state(p->clock,&clock);
         if(r.code)return leave(p,clock_error(p,r,SSX3_FRAME_PRESENT_WAIT));

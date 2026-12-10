@@ -776,7 +776,7 @@ enum ssx3_vk_status ssx3_host_graphics_service_native_image(ssx3_host_graphics_s
 {
  if(!q)return SSX3_VK_ARGUMENT;
  if(!owner(s))return SSX3_VK_THREAD;
- int cleanup=ssx3_native_image_operation_is_cleanup(q->operation);
+ int cleanup=ssx3_native_image_call_is_cleanup(q);
  if(!s->factory||(!cleanup&&!ssx3_host_graphics_service_native_current(s)))return SSX3_VK_NOT_READY;
  return ssx3_host_graphics_factory_native_image(s->factory,s->resource,q);
 }

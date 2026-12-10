@@ -1553,7 +1553,7 @@ enum ssx3_vk_status ssx3_gpu_gl_surface_native_image(ssx3_gpu_gl_surface *s, ssx
     enum ssx3_gpu_gl_status entered=enter_native_owner(s);
     if (entered) return entered==SSX3_GPU_GL_THREAD ? SSX3_VK_THREAD : SSX3_VK_BUSY;
     enum ssx3_vk_status status=SSX3_VK_OK;
-    int cleanup=ssx3_native_image_operation_is_cleanup(q->operation);
+    int cleanup=ssx3_native_image_call_is_cleanup(q);
     if (!s->backend_ready || (s->closing&&!cleanup)) status=SSX3_VK_NOT_READY;
     else if (s->batch_resource || s->pending_resource) status=SSX3_VK_BUSY;
     else if ((s->native_packet_batch||s->packet_color||s->packet_depth||s->packet_texture_count) && q->operation!=SSX3_IMAGE_BATCH_CLOSE) status=SSX3_VK_BUSY;

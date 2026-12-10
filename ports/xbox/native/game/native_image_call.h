@@ -57,4 +57,10 @@ struct ssx3_native_image_call {
     enum ssx3_vk_status status;
     struct ssx3_vk_error native_error;
 };
+static inline int ssx3_native_image_call_is_cleanup(const struct ssx3_native_image_call *q)
+{
+ return q&&(ssx3_native_image_operation_is_cleanup(q->operation)||
+  (q->operation==SSX3_IMAGE_RETAIN&&q->texture_slot&&*q->texture_slot)||
+  (q->operation==SSX3_IMAGE_SURFACE_RETAIN&&q->surface_slot&&*q->surface_slot));
+}
 #endif

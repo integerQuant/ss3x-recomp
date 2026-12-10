@@ -4,6 +4,7 @@
 #include "gpu_vulkan_runtime_draw.h"
 #include "startup_loading_graphics.h"
 #include "native_process_input.h"
+#include "host_video_settings.h"
 /* The actual G4 provider is supplied by the integrated late probe owner.
  * Old phase8 standalone clients link without it; loading never substitutes it. */
 #pragma weak ssx3_loading_material_native_retain
@@ -70,6 +71,7 @@ struct ssx3_startup_native_graphics {
  /* MAIN-only: give a completed direct Source request its next service turn
   * before starting another replay of the previously presented scene. */
  unsigned direct_service_turn,display_enabled,direct_pump_skip;
+ unsigned video_resize_gate,video_resize_wanted,video_terminal,video_close_seen;uint32_t video_resize_width,video_resize_height;
  unsigned blank_owned,blank_input_focus;Uint32 blank_window_id;uint64_t blank_window_generation;
  atomic_uint_fast64_t viewport_epoch;
  struct ssx3_native_graphics_reset_loan reset;
@@ -98,6 +100,27 @@ static void request_enqueued_locked(ssx3_startup_native_graphics *c){
 static ssx3_native_graphics_outcome result(ssx3_native_graphics_code c){ssx3_native_graphics_outcome r={0};r.code=c;return r;}
 static ssx3_native_graphics_outcome posix_error(int e){ssx3_native_graphics_outcome r=result(SSX3_NATIVE_GRAPHICS_NATIVE);r.native_error=e;return r;}
 static ssx3_native_graphics_outcome host_closed(void){ssx3_native_graphics_outcome r=result(SSX3_NATIVE_GRAPHICS_HOST_CLOSED);r.native_error=ECANCELED;return r;}
+static void video_gate_release(ssx3_startup_native_graphics *c)
+{pthread_mutex_lock(&c->mutex);c->video_resize_gate=0;c->video_resize_wanted=0;pthread_cond_broadcast(&c->condition);pthread_mutex_unlock(&c->mutex);}
+static void video_gate_unreserve(ssx3_startup_native_graphics *c)
+{pthread_mutex_lock(&c->mutex);c->video_resize_gate=0;pthread_cond_broadcast(&c->condition);pthread_mutex_unlock(&c->mutex);}
+static int video_query_cleanup(const ssx3_startup_native_graphics *c)
+{
+ return c->display_query.input_lifecycle>=2||c->display_query.draw_kind==2||c->display_query.draw_kind==3||
+  c->display_query.gamma_kind==2||
+  ssx3_native_image_call_is_cleanup(c->display_query.native_image)||
+  (c->display_query.texture_kind&&(c->display_query.texture.action==SSX3_TEXTURE_DISCARD||c->display_query.texture.action==SSX3_TEXTURE_UNBIND));
+}
+static void video_terminal_handoff(ssx3_startup_native_graphics *c)
+{
+ pthread_mutex_lock(&c->mutex);c->video_resize_gate=0;c->video_resize_wanted=0;c->video_terminal=1;c->host_closed=1;
+ if(c->display_query.pending&&!c->display_query.done&&!video_query_cleanup(c)){
+  if(c->display_query.native_image){c->display_query.native_image->status=SSX3_VK_NOT_READY;
+   c->display_query.native_image->native_error.status=SSX3_VK_NOT_READY;}
+  c->display_query.outcome=host_closed();c->display_query.draw_pending=0;c->display_query.done=1;
+ }
+ pthread_cond_broadcast(&c->condition);pthread_mutex_unlock(&c->mutex);
+}
 static void observe_host_close(ssx3_startup_native_graphics *c){
  pthread_mutex_lock(&c->mutex);if(!c->host_closed){c->host_closed=1;pthread_cond_broadcast(&c->condition);}pthread_mutex_unlock(&c->mutex);
 }
@@ -278,6 +301,13 @@ ssx3_native_graphics_outcome ssx3_startup_native_graphics_resume(ssx3_startup_na
  if(!p->op.active)return result(SSX3_NATIVE_GRAPHICS_ARGUMENT);
  ssx3_startup_native_graphics *c=p->core;struct operation *o=&p->op;ssx3_native_graphics_outcome r=result(SSX3_NATIVE_GRAPHICS_OK);
  for(;;){
+  if(!o->submitted){pthread_mutex_lock(&c->mutex);int wait_error=0;
+   while(c->video_resize_gate&&!c->video_terminal&&!c->closing&&!wait_error)wait_error=pthread_cond_wait(&c->condition,&c->mutex);
+   int terminal=c->video_terminal||c->closing;
+   int cleanup=o->kind==SSX3_NATIVE_GRAPHICS_DESTROY||o->kind==SSX3_NATIVE_GRAPHICS_RESOURCE_RETIRE||
+    (o->kind==SSX3_NATIVE_GRAPHICS_RESOURCE_CREATE&&p->fault&&p->factory&&!p->resource);
+   if(terminal&&!cleanup)o->active=0;pthread_mutex_unlock(&c->mutex);
+   if(wait_error){r=posix_error(wait_error);break;}if(terminal&&!cleanup){r=host_closed();break;}}
   if(!o->submitted){request_for(p);memset(&o->ticket,0,sizeof o->ticket);ssx3_graphics_jobs_outcome q=ssx3_host_graphics_jobs_submit(p->endpoint,&o->request,&o->ticket);
    if(q.code){
     if(o->ticket.job_generation)o->submitted=1;
@@ -339,7 +369,9 @@ ssx3_native_graphics_outcome ssx3_startup_native_graphics_resume(ssx3_startup_na
   }
   if(o->kind==SSX3_NATIVE_GRAPHICS_PRESENT)p->color^=1u;
   if(!c->runtime_mode)p->phase++;o->receipt.factory_generation=p->factory;o->receipt.resource_generation=p->resource;o->receipt.complete=1;
-  pthread_mutex_lock(&c->mutex);o->active=0;if(o->kind==SSX3_NATIVE_GRAPHICS_PRESENT)c->present.active=0;pthread_mutex_unlock(&c->mutex);r=result(SSX3_NATIVE_GRAPHICS_OK);break;
+  pthread_mutex_lock(&c->mutex);o->active=0;if(o->kind==SSX3_NATIVE_GRAPHICS_PRESENT)c->present.active=0;
+  int wait_error=0;if(o->kind==SSX3_NATIVE_GRAPHICS_PRESENT)while(c->video_resize_wanted&&!c->video_terminal&&!c->closing&&!wait_error)wait_error=pthread_cond_wait(&c->condition,&c->mutex);
+  pthread_mutex_unlock(&c->mutex);r=wait_error?posix_error(wait_error):result(SSX3_NATIVE_GRAPHICS_OK);break;
  }
  *out=o->receipt;return r;
 }
@@ -615,8 +647,17 @@ ssx3_native_graphics_outcome ssx3_startup_native_graphics_cooperative_close(ssx3
 }
 ssx3_native_graphics_outcome ssx3_startup_native_graphics_pump(ssx3_startup_native_graphics *c,ssx3_native_graphics_progress *out){
  if(!main_owner(c))return result(SSX3_NATIVE_GRAPHICS_THREAD);if(!out)return result(SSX3_NATIVE_GRAPHICS_ARGUMENT);
+ if(c->video_resize_gate&&!c->closing&&!c->cleanup_only){
+  memset(out,0,sizeof *out);struct ssx3_native_gpu_window_outcome input=ssx3_host_native_gpu_window_input_dispatch(c->window);
+  if(input.code)return window_result(c,input);
+  unsigned close_pending=0;int close_error=ssx3_host_native_gpu_window_video_close_pending(c->window,&close_pending);
+  if(close_error&&close_error!=EAGAIN)return posix_error(close_error);
+  if(close_pending){c->video_close_seen=1;video_terminal_handoff(c);out->native.close_observed=1;return result(SSX3_NATIVE_GRAPHICS_OK);}
+  return result(SSX3_NATIVE_GRAPHICS_BUSY);
+ }
+ if((c->closing||c->cleanup_only)&&(c->video_resize_gate||c->video_resize_wanted))video_gate_release(c);
  c->direct_service_turn=0;
- if(c->window){unsigned owned=0;struct ssx3_native_gpu_window_outcome q=ssx3_host_native_gpu_window_display_command_owned(c->window,&owned);
+ if(c->window&&!c->video_terminal&&!c->cleanup_only){unsigned owned=0;struct ssx3_native_gpu_window_outcome q=ssx3_host_native_gpu_window_display_command_owned(c->window,&owned);
   if(q.code)return window_result(c,q);
   if(owned){memset(out,0,sizeof *out);q=ssx3_host_native_gpu_window_input_dispatch(c->window);if(q.code)return window_result(c,q);return result(SSX3_NATIVE_GRAPHICS_BUSY);}}
  pthread_mutex_lock(&c->mutex);int query=c->display_query.pending&&!c->display_query.done;
@@ -624,12 +665,20 @@ ssx3_native_graphics_outcome ssx3_startup_native_graphics_pump(ssx3_startup_nati
  int draw_resume=query&&(c->display_query.draw_kind==2||c->display_query.draw_kind==3);
  int input_lifecycle=query?c->display_query.input_lifecycle:0;
  int gamma_query=query&&c->display_query.gamma_kind==2;
- int image_cleanup=query&&c->display_query.native_image&&
-  ssx3_native_image_operation_is_cleanup(c->display_query.native_image->operation);
+ int image_cleanup=query&&ssx3_native_image_call_is_cleanup(c->display_query.native_image);
  int cleanup_query=(input_lifecycle>=2)||draw_resume||image_cleanup||(query&&c->display_query.texture_kind&&
   (c->display_query.texture.action==SSX3_TEXTURE_DISCARD||c->display_query.texture.action==SSX3_TEXTURE_UNBIND));
+ int queue_cleanup=c->producer&&c->producer->op.active&&
+  (c->producer->op.kind==SSX3_NATIVE_GRAPHICS_DESTROY||c->producer->op.kind==SSX3_NATIVE_GRAPHICS_RESOURCE_RETIRE||
+   (c->producer->op.kind==SSX3_NATIVE_GRAPHICS_RESOURCE_CREATE&&c->producer->fault&&c->producer->factory&&!c->producer->resource));
+ if((c->video_terminal||c->cleanup_only)&&query&&!cleanup_query&&!gamma_query){
+  if(c->display_query.native_image){c->display_query.native_image->status=SSX3_VK_NOT_READY;
+   c->display_query.native_image->native_error.status=SSX3_VK_NOT_READY;}
+  c->display_query.outcome=host_closed();c->display_query.draw_pending=0;c->display_query.done=1;
+  pthread_cond_broadcast(&c->condition);query=0;
+ }
  pthread_mutex_unlock(&c->mutex);
- if(c->cleanup_only&&!cleanup_query&&!gamma_query){struct ssx3_native_gpu_window_outcome input={0};if(c->window)input=ssx3_host_native_gpu_window_input_dispatch(c->window);return input.code?window_result(c,input):result(SSX3_NATIVE_GRAPHICS_STATE);}
+ if(c->cleanup_only&&!cleanup_query&&!gamma_query){memset(out,0,sizeof *out);struct ssx3_native_gpu_window_outcome input={0};if(c->window)input=ssx3_host_native_gpu_window_input_dispatch(c->window);return input.code?window_result(c,input):result(SSX3_NATIVE_GRAPHICS_STATE);}
  if(c->loading&&!cleanup_query&&!input_lifecycle&&!gamma_query){
   ssx3_native_graphics_progress progress={0};
   ssx3_native_graphics_outcome r=ssx3_startup_loading_graphics_pump(c->loading,&progress);
@@ -762,7 +811,8 @@ ssx3_native_graphics_outcome ssx3_startup_native_graphics_pump(ssx3_startup_nati
    pthread_mutex_unlock(&c->mutex);
   }
  }
- if(c->cleanup_only&&(cleanup_query||gamma_query)){memset(out,0,sizeof *out);struct ssx3_native_gpu_window_outcome input={0};if(c->window)input=ssx3_host_native_gpu_window_input_dispatch(c->window);return input.code?window_result(c,input):result(SSX3_NATIVE_GRAPHICS_OK);}
+ if((c->cleanup_only||c->video_terminal)&&(cleanup_query||gamma_query)){memset(out,0,sizeof *out);struct ssx3_native_gpu_window_outcome input={0};if(c->window)input=ssx3_host_native_gpu_window_input_dispatch(c->window);return input.code?window_result(c,input):result(SSX3_NATIVE_GRAPHICS_OK);}
+ if(c->video_terminal&&!queue_cleanup){memset(out,0,sizeof *out);struct ssx3_native_gpu_window_outcome input={0};if(c->window)input=ssx3_host_native_gpu_window_input_dispatch(c->window);return input.code?window_result(c,input):result(SSX3_NATIVE_GRAPHICS_OK);}
  if(native_image_handled&&!c->cleanup_only&&c->direct_pump_skip<16){
   pthread_mutex_lock(&c->mutex);
   int present_busy=c->present.active||(c->producer&&c->producer->op.active);
@@ -908,6 +958,7 @@ ssx3_native_graphics_outcome ssx3_startup_native_graphics_destroy(ssx3_startup_n
  if(c->gamma_original||c->loading)return result(SSX3_NATIVE_GRAPHICS_BUSY);
  if(c->window&&ssx3_host_native_gpu_window_input_borrowed(c->window))return result(SSX3_NATIVE_GRAPHICS_BUSY);
  pthread_mutex_lock(&c->mutex);int busy=c->opening||c->stopping||(c->producer&&!c->producer->closed)||c->present.active||c->display_query.pending||c->loan_live||c->native_image_refs||(c->reset_allocated&&atomic_load(&c->reset.live));pthread_mutex_unlock(&c->mutex);if(busy)return result(SSX3_NATIVE_GRAPHICS_BUSY);
+ if(c->video_close_seen&&c->closing&&c->window){struct ssx3_native_gpu_window_outcome w=ssx3_host_native_gpu_window_discard_events(c->window);if(w.code)return window_result(c,w);c->video_close_seen=0;}
  if(c->window){struct ssx3_native_gpu_window_outcome w=ssx3_host_native_gpu_window_destroy(&c->window);if(w.code){struct ssx3_native_gpu_window_lifecycle lifecycle={0};
    struct ssx3_native_gpu_window_outcome query=ssx3_host_native_gpu_window_get_lifecycle(c->window,&lifecycle);
    if(!query.code&&lifecycle.cleanup_only)c->cleanup_only=1;return window_result(c,w);}}
@@ -1522,6 +1573,8 @@ ssx3_native_graphics_outcome ssx3_startup_native_graphics_display_enable(ssx3_st
 }
 ssx3_native_graphics_outcome ssx3_startup_native_graphics_display_pump(ssx3_startup_native_graphics *c){
  if(!main_owner(c))return result(SSX3_NATIVE_GRAPHICS_THREAD);if(c->cleanup_only||!c->window)return result(SSX3_NATIVE_GRAPHICS_STATE);
+ if(c->video_terminal)return host_closed();
+ if(c->video_resize_gate&&!c->closing)return result(SSX3_NATIVE_GRAPHICS_BUSY);
  if(c->direct_service_turn){
   unsigned owned=0;struct ssx3_native_gpu_window_outcome q=ssx3_host_native_gpu_window_display_command_owned(c->window,&owned);
   if(q.code)return window_result(c,q);
@@ -1531,6 +1584,59 @@ ssx3_native_graphics_outcome ssx3_startup_native_graphics_display_pump(ssx3_star
   if(!owned)return result(SSX3_NATIVE_GRAPHICS_OK);
  }
  struct ssx3_native_gpu_window_outcome w=ssx3_host_native_gpu_window_display_pump(c->window);return w.code?window_result(c,w):result(SSX3_NATIVE_GRAPHICS_OK);
+}
+
+int ssx3_startup_native_graphics_video_observe(void *context,struct ssx3_host_video_observation *out)
+{
+ ssx3_startup_native_graphics *c=context;
+ if(!c||!out)return EINVAL;if(!main_owner(c))return EPERM;
+ if(!c->window||c->cleanup_only)return ECANCELED;
+ int error=ssx3_host_native_gpu_window_video_observe(c->window,out);
+ if(!error&&c->video_terminal)out->closing=1;
+ if(!error&&out->closing)video_terminal_handoff(c);
+ else if(!error&&c->video_resize_gate&&!out->resize_pending)video_gate_release(c);
+ else if(error){struct ssx3_native_window_error detail={0};
+  struct ssx3_native_gpu_window_outcome q=ssx3_host_native_gpu_window_last_window_error(c->window,&detail);
+  if(!q.code&&detail.inner.terminal.kind!=SSX3_VK_PRESENT_TERMINAL_NONE)video_terminal_handoff(c);}
+ return error;
+}
+int ssx3_startup_native_graphics_video_resize(void *context,uint32_t width,uint32_t height,unsigned *restored)
+{
+ ssx3_startup_native_graphics *c=context;
+ if(!c||!restored||!width||!height)return EINVAL;if(!main_owner(c))return EPERM;
+ *restored=0;
+ if(!c->window||c->closing||c->cleanup_only||c->video_terminal){video_gate_release(c);return ECANCELED;}
+ if(c->video_resize_wanted&&(c->video_resize_width!=width||c->video_resize_height!=height))return EBUSY;
+ if(!c->video_resize_gate){
+  int e=pthread_mutex_lock(&c->mutex);if(e)return e;
+  c->video_resize_wanted=1;c->video_resize_width=width;c->video_resize_height=height;
+  int busy=c->opening||c->stopping||c->loading||c->display_query.pending||c->present.active||
+   (c->producer&&(c->producer->op.active||c->producer->draw_active));
+  if(!busy){c->video_resize_gate=1;c->video_resize_width=width;c->video_resize_height=height;}
+  e=pthread_mutex_unlock(&c->mutex);if(e)return e;if(busy)return EAGAIN;
+ }
+ int error=ssx3_host_native_gpu_window_video_resize(c->window,width,height,restored);
+ if(!error){video_gate_release(c);return 0;}
+ struct ssx3_native_gpu_window_state state={0};
+ struct ssx3_native_gpu_window_outcome query=ssx3_host_native_gpu_window_get_state(c->window,&state);
+ if(!query.code&&(state.closing||state.window.closing||state.window.frame.closing||state.window.events.close_requested)){
+  video_terminal_handoff(c);return error;
+ }
+ if(query.code){struct ssx3_native_window_error detail={0};
+  struct ssx3_native_gpu_window_outcome q=ssx3_host_native_gpu_window_last_window_error(c->window,&detail);
+  if(!q.code&&detail.inner.terminal.kind!=SSX3_VK_PRESENT_TERMINAL_NONE){video_terminal_handoff(c);return error;}}
+ if(!query.code&&(!state.window.frame.resize_pending||state.window.frame.resize_observed)){
+  if(error==EAGAIN||error==EBUSY)video_gate_unreserve(c);else video_gate_release(c);
+ }
+ return error;
+}
+int ssx3_startup_native_graphics_video_cancel_wait(void *context)
+{
+ ssx3_startup_native_graphics *c=context;if(!c)return EINVAL;if(!main_owner(c))return EPERM;
+ int e=pthread_mutex_lock(&c->mutex);if(e)return e;
+ if(c->video_resize_gate){pthread_mutex_unlock(&c->mutex);return EBUSY;}
+ c->video_resize_wanted=0;pthread_cond_broadcast(&c->condition);
+ return pthread_mutex_unlock(&c->mutex);
 }
 
 ssx3_native_graphics_outcome ssx3_startup_native_graphics_display_stop(ssx3_startup_native_graphics *c){

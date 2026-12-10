@@ -55,6 +55,7 @@ struct ssx3_native_window_error {enum ssx3_native_window_code code;
  * positive cleanup. No Vulkan/source ownership transfer or expanded device grant.
  */
 enum ssx3_native_window_code ssx3_host_native_window_cooperative_close(ssx3_host_native_window *);
+enum ssx3_native_window_code ssx3_host_native_window_close_pending(ssx3_host_native_window *,unsigned *);
 enum ssx3_native_window_code ssx3_host_native_window_create(ssx3_host_native_window **,
  const struct ssx3_native_window_options *,struct ssx3_native_window_error *);
 enum ssx3_native_window_code ssx3_host_native_window_submit(ssx3_host_native_window *,

@@ -393,7 +393,7 @@ enum ssx3_vk_status ssx3_host_graphics_factory_native_image(ssx3_host_graphics_f
  if(!q)return SSX3_VK_ARGUMENT;
  ssx3_host_graphics_factory *f=NULL;struct ssx3_host_graphics_outcome entry=enter(p,&f);
  if(entry.code) return entry.code==SSX3_HOST_GRAPHICS_THREAD?SSX3_VK_THREAD:SSX3_VK_NOT_READY;
- int cleanup=ssx3_native_image_operation_is_cleanup(q->operation);
+ int cleanup=ssx3_native_image_call_is_cleanup(q);
  if(!cleanup&&!ssx3_host_graphics_factory_native_current(f))return SSX3_VK_NOT_READY;
  ssx3_host_graphics_resource *r=resource(f,current);
  if(q->operation==SSX3_IMAGE_ADOPT_DEFAULT&&!r)return SSX3_VK_NOT_READY;

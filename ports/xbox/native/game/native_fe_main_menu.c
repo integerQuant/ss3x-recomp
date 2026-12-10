@@ -1,4 +1,5 @@
 #include "native_fe_main_menu.h"
+#include "native_fe_video_settings.h"
 #include "native_first_state_owner.h"
 #include "native_ui_input.h"
 #include "native_ui_screen.h"
@@ -25,6 +26,25 @@ static int destroy_allocation(struct ssx3_ui_context_owner *owner,struct ssx3_ui
     context->engine!=menu->frontend->ui_engine)return 0;
  struct ssx3_fe_main_menu *local=menu;int error=0;
  return ssx3_fe_main_menu_close(&local,&error);
+}
+static int add_video_row(struct ssx3_fe_main_menu *owner,int *error)
+{
+ struct ssx3_ui_object *node=ssx3_ui_graph_find(&owner->screen->graph,ssx3_ui_name_id("Menu"));
+ if(!node||!node->definition||node->definition->node_kind!=3){*error=ENODATA;return 0;}
+ struct ssx3_ui_menu *menu=(void *)node;struct ssx3_ui_object *last=menu->group.last;
+ if(!last||!last->previous||menu->item_count==255||menu->selection_limit==255){*error=EINVAL;return 0;}
+ struct ssx3_ui_object *source=ssx3_ui_graph_find(&owner->screen->graph,ssx3_ui_name_id("1conquer"));
+ if(!source||!source->definition||source->definition->node_kind!=7){*error=ENODATA;return 0;}
+ struct ssx3_ui_text *template=(void *)source;
+ struct ssx3_ui_text *t=calloc(1,sizeof *t);if(!t){*error=ENOMEM;return 0;}
+ float pos[3];memcpy(pos,last->position,sizeof pos);pos[1]+=last->position[1]-last->previous->position[1];
+ ssx3_ui_text_construct(t,owner->screen,pos,template->default_first);ssx3_ui_text_bind_node(t);
+ memset(t->object.rotation,0,sizeof t->object.rotation);
+ memcpy(t->object.scale,template->object.scale,sizeof t->object.scale);memcpy(t->object.color,template->object.color,sizeof t->object.color);
+ memcpy(t->default_second,template->default_second,sizeof t->default_second);t->text_flags=template->text_flags;
+ t->object.flags=(t->object.flags|0x40u)&~0x20u;t->object.navigation_action[0]=last->navigation_action[0];t->object.navigation_action[1]=last->navigation_action[1];
+ if(!ssx3_ui_text_set_wide(t,ssx3_fe_video_settings_label(),8,&ssx3_native_process_ui_text.separator,error)){t->object.node_ops->destroy(&t->object);free(t);return 0;}
+ ssx3_ui_group_append(&menu->group,&t->object);++menu->item_count;++menu->selection_limit;owner->video_settings_row=&t->object;return 1;
 }
 int ssx3_fe_main_menu_construct(struct ssx3_fe_main_menu **out,struct ssx3_native_first_state *frontend,int *error)
 {
@@ -81,6 +101,7 @@ int ssx3_fe_main_menu_activate(struct ssx3_fe_main_menu *menu,int *error)
  }
  if(menu->activate_phase==3){
   if(!ssx3_fe_main_menu_refresh_controllers(menu,error))return 0;
+  if(menu->frontend->process->video_settings&&!add_video_row(menu,error))return 0;
   menu->activate_phase=4;
  }
  return 1;
@@ -192,7 +213,8 @@ static int close_screens(struct ssx3_ui_context *base,int *error)
 {
  if(!error)return 0;*error=0;
  struct ssx3_fe_main_menu *menu=(struct ssx3_fe_main_menu *)base;
- ssx3_ui_context_close_screens(base);menu->screen=NULL;menu->pending_choice=NULL;
+ if(menu->video_settings_context){*error=EBUSY;return 0;}
+ ssx3_ui_context_close_screens(base);menu->screen=NULL;menu->pending_choice=NULL;menu->video_settings_row=NULL;
  /* 1AB280 can retain this allocation in phase8, then reactivate it.
   * Its next actual9C9E0 call must recreate screens and repeat activation. */
  menu->activate_phase=0;return 1;
@@ -225,6 +247,7 @@ int ssx3_fe_main_menu_notify(struct ssx3_ui_context *base,struct ssx3_ui_object 
  if(!error)return 0;*error=0;if(!base){*error=EINVAL;return 0;}
  if(!object)return 1;
  struct ssx3_fe_main_menu *menu=(struct ssx3_fe_main_menu *)base;
+ if(code==5u&&object==menu->video_settings_row)return ssx3_fe_video_settings_open(menu,error);
  if(code==5u){
   struct ssx3_game_services_owner *services=menu->frontend->process->services;
   if(!ssx3_game_services_ensure(services,error))return 0;
@@ -274,6 +297,7 @@ int ssx3_fe_main_menu_parent_notify(struct ssx3_ui_context *base,struct ssx3_ui_
  if(!error)return 0;*error=0;if(!base){*error=EINVAL;return 0;}
  if(event!=0x16u)return 1;
  struct ssx3_fe_main_menu *menu=(struct ssx3_fe_main_menu *)base;
+ if(child==menu->video_settings_context)return 1;
  if(!menu->mode_popup||ssx3_fe_multi_popup_context(menu->mode_popup)!=child){*error=EINVAL;return 0;}
  if(ssx3_fe_multi_popup_selected(menu->mode_popup)){
   if(!menu->pending_choice){*error=EINVAL;return 0;}
@@ -290,6 +314,7 @@ int ssx3_fe_main_menu_close(struct ssx3_fe_main_menu **slot,int *error)
 {
  if(!error)return 0;*error=0;if(!slot){*error=EINVAL;return 0;}
  struct ssx3_fe_main_menu *menu=*slot;if(!menu)return 1;
+ if(menu->video_settings_context){*error=EBUSY;return 0;}
  if(menu->mode_popup&&!ssx3_fe_multi_popup_close(&menu->mode_popup,error))return 0;
  ssx3_ui_context_close(&menu->context.base);menu->screen=NULL;menu->pending_choice=NULL;
  if(menu->frontend->main_menu==menu)menu->frontend->main_menu=NULL;

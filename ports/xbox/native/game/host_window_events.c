@@ -97,6 +97,24 @@ static int SDLCALL capture(void *opaque,SDL_Event *e){
     f->timestamp=e->window.timestamp;f->kind=k;f->data1=e->window.data1;f->data2=e->window.data2;
     p->state.captured++;return 0;
 }
+struct close_observation {uint32_t window_id;unsigned found;};
+static int SDLCALL observe_close(void *opaque,SDL_Event *event)
+{
+ struct close_observation *observation=opaque;
+ if(event->type==SDL_WINDOWEVENT&&event->window.windowID==observation->window_id&&event->window.event==SDL_WINDOWEVENT_CLOSE)observation->found=1;
+ return 1;
+}
+enum ssx3_window_events_code ssx3_host_window_events_close_pending(ssx3_host_window_events *p,unsigned *out)
+{
+ enum ssx3_window_events_code c=enter(p);if(c)return c;
+ if(!destination(p,out,sizeof *out))return leave(p,SSX3_WINDOW_EVENTS_ARGUMENT);
+ struct ssx3_frame_present_state state;c=source(p,&state);if(c)return leave(p,c);
+ struct close_observation observation={.window_id=p->state.window_id,.found=p->state.close_requested};
+ for(uint32_t i=0;i<p->state.pending;i++)if(p->facts[i].kind==SSX3_WINDOW_EVENT_CLOSE)observation.found=1;
+ SDL_PumpEvents();c=source(p,&state);if(c)return leave(p,c);
+ SDL_FilterEvents(observe_close,&observation);*out=observation.found;
+ return leave(p,SSX3_WINDOW_EVENTS_OK);
+}
 enum ssx3_window_events_code ssx3_host_window_events_cooperative_close(ssx3_host_window_events *p){
     enum ssx3_window_events_code c=enter(p);if(c)return c;
     if(p->cooperative_close||p->state.close_requested)return leave(p,SSX3_WINDOW_EVENTS_STATE);

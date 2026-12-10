@@ -48,14 +48,15 @@ legacy/media clocks and Replay implications. The menu label is **Settings**.
 - [Presenter resizing](../ports/xbox/native/game/host_frame_present.c) retires the
   old presenter before opening its replacement. Windowed previous-size recovery
   and on-demand display enumeration are now integrated in the host foundation.
-  Fullscreen switching, a complete Settings model and confirmed live display-mode
-  transactions remain new implementation work.
+  The windowed Settings model and confirmation flow are now source-integrated.
+  Fullscreen switching and broader display-mode transactions remain open.
 - Vulkan attachments, render passes and pipelines use one sample. Anisotropy is
   fixed to one and its device feature is not enabled. These are complete backend
   dependencies, rather than existing settings switches.
 - [Main menu](../ports/xbox/native/game/native_fe_main_menu.c) has five authored
-  entries; its menu API has no owned append operation. PC labels, persistent host
-  configuration and keyboard/mouse UI input also need actual native owners.
+  entries; the new sixth Settings row now uses an owned native group child. Host
+  configuration and a controller Video context are integrated; keyboard/mouse,
+  translated strings and the broader settings graph remain open.
 - Further retail parity work remains open. The bounded actor-update audit found
   its enabled particle-action path already implemented; its stale header comment
   does not justify another porting task. Existing HUD/capture/physics uncertainties
@@ -125,7 +126,7 @@ minimize, unplug, shutdown and partial cleanup all retain their actual owners.
 Do not force GPU completion or clear leases to make a request succeed.
 
 After a mode-affecting change has produced real visible presentation, show
-**Keep changes?** with a provisional 15-second host-monotonic timeout. Keep commits
+**Keep changes?** with a 15-second host-monotonic timeout. Keep commits
 the confirmed configuration; Revert, Back or timeout restores the last confirmed
 mode. The host timeout must continue while game rendering is stalled/minimized and
 must not reuse the game tick. A pending change can be cancelled through its real

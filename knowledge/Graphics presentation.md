@@ -50,8 +50,8 @@ separate versioned window-size file in the application's per-user preference
 directory. Startup reads it; absent or malformed values use the 1280×960 output
 baseline without altering the file or Xbox saves. The writer validates existing
 versions, writes a private temporary file and atomically renames it; its committed
-result remains true if later durability fails. The confirmation/UI write caller
-is not implemented, so no new automatic settings save occurs. External writers
+result remains true if later durability fails. The live confirmation owner writes
+only after an accepted Keep decision; resize, timeout and Back do not save. External writers
 are not serialized; this is not a cross-process conflict-resolution contract.
 
 [Capabilities](../ports/xbox/native/game/host_video_capabilities.c) enumerate real
@@ -78,9 +78,48 @@ deadline requests recovery; it never grants GPU disposal or final completion.
 
 Main and independent source reviews and optimized Debug production-title
 compilation passed.
-No game/window/native test execution or image inspection was performed. The native
-Settings row, live Keep/Revert, fullscreen/refresh, widescreen and 90 Hz physics
-remain planned; this backend checkpoint does not establish their implementation.
+No game/window/native test execution or image inspection was performed. Fullscreen/
+refresh, widescreen, quality controls and 90 Hz physics remain unfinished.
+
+## Settings confirmation and UI
+
+The main menu now owns a sixth **Settings** row using its authored menu/text style.
+Its native modal Video screen reuses existing panel/font/sound resources and has
+controller navigation, window-resolution cycling, Apply, Back and Keep/Revert.
+The first choices change window output size only; internal rendering stays 2× 4:3.
+English strings provide the explicit fallback. Keyboard/mouse, translations,
+fullscreen/refresh, true widescreen and other quality controls are still open.
+The new text/node allocations, parent notification, failed activation and normal/
+forced frontend retirement keep their real native owners. Drawing uses cached
+text; update owns changes and allocation. Visual/controller behavior is unqualified.
+
+[The settings owner](../ports/xbox/native/game/host_video_settings.c) separates
+edited, requested, applied and confirmed values with generation-checked actions.
+MAIN drains a real frame and reserves resizing while Source waits at an actual
+completed present. Pending lower work keeps its original target through cancel,
+failure and shutdown. Input remains attached. Source resumes after completion or
+a real host-close handoff; no queued work or GPU completion is fabricated.
+
+A newer, defined, accepted presentation at the requested extent starts **15 seconds**
+of host-monotonic confirmation time. Keep after expiry or from an older generation
+is rejected. Back, Revert, activation failure or timeout restores the last confirmed
+extent. A separate activation deadline also handles no new frame. Minimize or a
+stalled renderer does not pause the clock; real window/GPU waits may delay service
+or completion of restoration. This is a software deadline, not a hard real-time
+hardware recovery guarantee. Keep writes host preferences atomically; a save error
+keeps the chosen runtime mode and reports that it could not be saved.
+
+Closing the real window while resize is pending is observed by the existing event
+owner, including a close behind queued resize facts. This observation consumes or
+reorders no event. MAIN wakes Source with actual closure, retains the pending native
+window for cleanup, and cancels captured facts only during final retirement. Existing
+image/surface retains needed by cleanup follow real refcount/lease validation through
+all lower owners. Core/window/image-call runtime headers forward to the canonical
+native definitions, removing older input/outcome/readback layout copies. The settings
+owner outlives frontend contexts and Source cleanup.
+
+Main and independent connected source reviews and optimized Debug production
+compilation passed. No game/window/test execution or image inspection accompanies this batch.
 
 ## Artifact evidence
 

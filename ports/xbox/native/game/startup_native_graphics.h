@@ -3,6 +3,10 @@
 #include <host_native_gpu_window.h>
 #define SSX3_STARTUP_NATIVE_GRAPHICS_V1 1u
 typedef struct ssx3_startup_native_graphics ssx3_startup_native_graphics;
+struct ssx3_host_video_observation;
+int ssx3_startup_native_graphics_video_observe(void *,struct ssx3_host_video_observation *);
+int ssx3_startup_native_graphics_video_resize(void *,uint32_t,uint32_t,unsigned *);
+int ssx3_startup_native_graphics_video_cancel_wait(void *);
 typedef struct ssx3_startup_native_graphics_producer ssx3_startup_native_graphics_producer;
 typedef enum {SSX3_NATIVE_GRAPHICS_OK=0,SSX3_NATIVE_GRAPHICS_ARGUMENT,
  SSX3_NATIVE_GRAPHICS_THREAD,SSX3_NATIVE_GRAPHICS_STATE,SSX3_NATIVE_GRAPHICS_BUSY,
