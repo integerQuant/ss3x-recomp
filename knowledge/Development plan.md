@@ -25,12 +25,17 @@ arithmetic and synchronization. Use saved evidence before any new qualification.
 ## PC video settings and widescreen
 
 The owner requests a plan for widescreen and a seamlessly integrated native PC
-settings menu, starting with video. Add a new **PC Settings → Video** entry to the
+settings menu, starting with video. Add a new **Settings → Video** entry to the
 main menu using the native UI engine, fonts, textures, focus and transitions.
 Every exposed setting must apply during the running process; changing settings
 must not require a title restart, event restart or save reload. A short graphics
 reconfiguration pause is permitted. This section is planning, not implemented
 settings or runtime acceptance. The no-run boundary remains in force.
+
+The owner subsequently requests rendering above 60 fps with fixed 90 Hz physics.
+[Timing research](Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics)
+defines that separate implementation responsibility, its original 60 Hz reference,
+legacy/media clocks and Replay implications. The menu label is **Settings**.
 
 ### Concrete missing foundations
 
@@ -57,7 +62,7 @@ settings or runtime acceptance. The no-run boundary remains in force.
 
 ### Intended user flow
 
-Open PC Settings from a new sixth main-menu item, preserving all five original
+Open Settings from a new sixth main-menu item, preserving all five original
 items and their commands. Video contains Display, Image Quality and World Detail
 sections, with clear values, defaults, Apply and Back. Reuse original menu sounds,
 fonts, background/selection resources and transitions through real owned native
@@ -79,6 +84,7 @@ actual gameplay pause and retirement contracts; the main-menu entry comes first.
 | Window mode | Windowed, borderless desktop, fullscreen display mode when supported | MAIN-owned window/style/display transaction; preserve the current window and real event/input ownership |
 | Output resolution | Supported display modes; validated windowed sizes including 1080p/1440p/4K where backing permits | Swapchain/window extent transaction with actual drawable observation and rollback |
 | Refresh rate | Only actual enumerated mode combinations | Select display refresh in fullscreen mode; windowed/borderless show desktop refresh. This does not change simulation rate |
+| Render frame cap | 60/90/120/144 and other supported targets, plus uncapped rendering after decoupling | Independent display pacing and visual snapshots; physics remains fixed at 90 Hz once implemented |
 | VSync | On; Off/low-latency choices only when supported and implemented | Query surface modes and recreate presentation through the same transaction; FIFO remains the supported fallback |
 | Render resolution | Independent render scale, provisionally 50–200%, bounded by GPU capabilities and actual memory requirements | Rebuild source color/depth/resolve/capture targets and all viewport/scissor/version consumers; output size remains independent |
 | Aspect ratio | Auto, 4:3, 16:10, 16:9; wider ratios after their layout qualification | Real scene projection/frustum and separate UI/movie layout; fit bars when an explicit aspect differs from output |
@@ -92,9 +98,10 @@ actual gameplay pause and retirement contracts; the main-menu entry comes first.
 
 Reflection/shadow draw quality, presentation filtering and a small performance
 indicator are later candidates after their real render-only consumers are reviewed.
-Keep particle/effect updates, random draws, AI, physics, scoring and original game
-clocks intact. Do not expose placeholder controls, uncapped simulation, a GPU
-selector needing device restart, arbitrary memory-limit sliders or unimplemented
+Keep particle/effect updates, random draws, AI and scoring intact. Keep display
+controls independent of the planned 90 Hz physics and original legacy/media clocks.
+Do not expose placeholder controls, uncapped simulation, a GPU selector needing
+device restart, arbitrary memory-limit sliders or unimplemented
 quality levels. The existing 2× 4:3 configuration remains the migration baseline.
 
 ### Live apply and recovery contract
@@ -190,8 +197,9 @@ and [render-pass contracts](https://docs.vulkan.org/spec/latest/chapters/renderp
    package covering settings from main menu, Back/reopen, repeated apply/revert,
    mode/allocation failure, timeout, minimize/restore, monitor change, normal close,
    gameplay/Pause/Replay/movie/capture and per-view aspect/quality behavior. Check
-   first/last frame generations, target ownership, stable memory and original
-   simulation/audio timing. No game or window launch is authorized now.
+   first/last frame generations, target ownership, stable memory and legacy/media
+   timing, with the separately planned physics-rate change
+   qualified against its 60 Hz reference. No game or window launch is authorized now.
 
 The maintained PC checklist records planned work; this plan adds no working menu,
 widescreen mode, quality control or runtime verification to the current binary.

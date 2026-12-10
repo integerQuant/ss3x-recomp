@@ -7,19 +7,20 @@ No game/window/native test execution or image inspection; Uber remains deferred.
 
 ## Current responsibility
 
-The owner requested further source discovery, otherwise planning for widescreen
-and native PC Settings → Video with all changes applied without restart.
+The owner requests widescreen and native Settings → Video planning, applied live.
 The [video plan](../knowledge/Development%20plan.md#pc-video-settings-and-widescreen)
-and PC0–PC9 checklist now define that proposed work. This checkpoint is planning
+and PC0–PC14 checklist now define that proposed work. This checkpoint is planning
 only: no PC menu, widescreen mode, new setting or runtime acceptance is implemented.
 
 A real foundation gap is automatic last-working-mode restoration: existing
 same-window resizing retains retries after presenter replacement fails, but does
 not restore a usable old mode. Next implementation checkpoint is capability/
 configuration ownership plus a MAIN-owned live display transaction with actual
-retirement, rollback and host-timed Keep/Revert. Then arbitrary render targets,
-widescreen layout and native menu/input, followed by complete quality backends.
-Preserve original game clocks and Xbox saves. No new launch is authorized.
+retirement, rollback and host-timed Keep/Revert; then targets, widescreen, UI and quality.
+The label is **Settings**. Owner also requests >60 fps rendering and fixed 90 Hz
+physics; [timing research](../knowledge/Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics)
+records 60 Hz source coupling and planned scheduler/physics/Replay/render changes.
+Preserve legacy/media clocks and Xbox saves. No rate change or launch occurred.
 
 ## Preserve
 
