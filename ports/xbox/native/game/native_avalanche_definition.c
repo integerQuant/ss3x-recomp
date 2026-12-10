@@ -58,7 +58,9 @@ int ssx3_avalanche_object_tint(struct ssx3_avalanche_owner *o,const struct ssx3_
  unsigned index=object->word94>>24;
  if(index>=o->definition_count||!o->definition_lookup[index])return ENODATA;
  struct ssx3_avalanche_node_definition *d=o->definition_lookup[index];
- if(d->object!=object)return ENODATA;
+ const struct ssx3_grid_object *ancestor=object;
+ while(ancestor&&ancestor!=d->object)ancestor=ancestor->clone_source;
+ if(!ancestor)return ENODATA;
  tint->preferred_rgba=d->active_node?d->active_node->sound_color:NULL;
  tint->fallback_rgb=d->samples?d->samples+3:NULL;
  return 0;

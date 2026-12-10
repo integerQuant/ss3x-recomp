@@ -22,6 +22,16 @@ investigation, implementation and compilation continue; game and window fixtures
 remain stopped. Preserve authentic assets, saves, clocks,
 arithmetic and synchronization. Use saved evidence before any new qualification.
 
+## Continued native gap audit
+
+The owner requests further implementation without new runs. Complete shared
+world-object tint resolution in the common patch producer, including actual clone
+indices, retained source ancestry and registration/retirement variants. Audit
+Script ownership, remaining UI guards and WScript bodies against original callers;
+stale comments or unknown data alone are not missing-feature evidence. Preserve
+the existing Script/HUD checkpoint and broader work below. Review the connected
+batch before one frozen production-title build; runtime acceptance remains open.
+
 ## Active Script and HUD package
 
 The owner requests implementation of Script event scheduling, active transition

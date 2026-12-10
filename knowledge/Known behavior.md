@@ -15,9 +15,22 @@ still requires investigation before removing its guard.
 | AI missing-jump-marker output is unwritten | Correct absence handling under the owner’s documented bug-fix authorization; see Player input below |
 | Stream monitor speech names overwrite adjacent fields | Preserve meaningful original effects within established native bounds |
 | Original landing normalization can receive zero velocity | Preserve arithmetic; fix missing native production causes, not physics by guess |
+| Sound stream-volume gate | Its original clear/set producers and consumer are already connected; the old unconverted-producer comment is stale |
+| WScript native 82 | Preserve the empty result: every initialized original mode handler uses a no-op body |
+| Message-center nonzero request | The identified original producer writes zero, reset/consumption writes the sentinel; no nonzero writer was found, so retain admission limits |
+| Script observer replacement | Original selection excludes active handlers; do not infer required preemption from a native ownership guard |
 
 ## Authorized corrections
 
+- Resolve real world-object tint in the common lit patch producer. The native
+  static-only lookup left actor/crowd/sky callers without backing and a stale crowd
+  guard rejected the same operation. Preserve the drawn clone's own definition
+  index and retained source ancestry; queued commands copy the resulting lighting.
+  [Riders/world](Riders%20and%20world.md#world-object-tint) owns qualification.
+- Route Autoload through the existing original save-context draw contract rather
+  than its obsolete unconditional gameplay graphics refusal. Preserve engine/game
+  ownership and disconnect-mask admission; [UI lifetime](UI%20lifetime.md#autoload-draw-integration)
+  records the integration limit.
 - Preserve maximum measured radio-banner width while accumulating every row's
   height. A missed original stack adjustment made the port overwrite width with
   artist height and omit a row from total height. Original dynamic sizing now feeds

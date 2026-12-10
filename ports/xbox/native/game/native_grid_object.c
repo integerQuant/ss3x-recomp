@@ -38,7 +38,8 @@ int ssx3_grid_object_open(struct ssx3_grid_object *o,const void *data,size_t siz
  const unsigned char *p=data;
  /* A serialized live pose needs its actual native actor producer. */
  if(u32(p+0x88))return 0;
- o->model=model;++model->dependent_readers;o->backend=backend;
+ o->model=model;++model->dependent_readers;o->backend=backend;o->clone_source=NULL;
+ o->draw.grid_owner=o;
  o->draw.model=&model->model;o->draw.scale=f32(p+0x84);
  o->draw.lighting_subject.handle=u32(p+0x78);
  o->draw.lighting_subject.flags=object_flags(backend->flags);
@@ -59,9 +60,6 @@ int ssx3_grid_object_draw(struct ssx3_grid_object *o,struct ssx3_renderer *rende
  const float *uv,uint32_t flags,const struct ssx3_patch_tint_source *tint)
 {
  if(!o||!o->registered||!o->model||!renderer||!world)return 0;
- /* Bit 1 needs the still-unconverted actual tint producer. */
- if((o->draw.transform_flags&2u)&&!tint&&
-    ((flags&1u)||(o->draw.lighting_subject.flags&0x4000u)))return 0;
  struct ssx3_patch_source_object object=o->draw;object.tint=tint;
  struct ssx3_patch_model_request request={.object=&object,
   .bindings=o->model->bindings,.binding_count=o->model->binding_count,

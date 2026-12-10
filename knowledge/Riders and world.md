@@ -75,6 +75,31 @@ unsupported empty-path guard. Source review and production-title compilation
 passed; this is not
 an attribution to the captured second-physics failure.
 
+## World-object tint
+
+The [shared patch producer](../ports/xbox/native/game/native_patch_producer.c)
+now resolves live Avalanche tint at the original lit-strip stage for static,
+actor, crowd and sky model submissions. The former static-world-only lookup left
+other real callers without a tint source, and the crowd path still refused this
+otherwise backed operation. Both now use the common producer.
+
+Each [grid object](../ports/xbox/native/game/native_grid_object.h) supplies its real
+identity. A clone uses its own copied/current definition index, while its existing
+source query loan retains a typed ancestry chain for identity validation. This
+preserves inherited indices after source re-registration, explicit registration
+of a clone, clone-of-clone and restored pool handles. Retired or unrelated backing
+is refused. Clone retirement clears ancestry before releasing the source loan;
+normal construction/reuse resets it.
+
+Tint pointers are borrowed only during synchronous lighting calculation. Queued
+commands retain copied lighting values, and the renderer preserves the actual
+lookup error; animated and ordinary crowd draws propagate that first error.
+Numeric tint arithmetic, registration, active-node/sample/fallback selection and
+original per-strip order are preserved. Main and independent connected reviews
+and production-title compilation passed. Authored appearance and runtime
+streaming/retirement variants remain unqualified; this does not attribute the
+reported whole-screen tiling or terrain cracks.
+
 ## Preserve
 
 Real motion, FP order, surface behavior, input response and clocks. Do not clamp

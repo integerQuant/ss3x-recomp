@@ -301,7 +301,7 @@ int ssx3_native_gameplay_patch_world(struct ssx3_native_gameplay_state *g,struct
  *out=(struct ssx3_patch_source_world){.disabled=(int32_t)r->globals->patch_disabled,
   .disable_reflection=(int32_t)r->globals->patch_reflection_disabled,.special_group=render->patch_special_group,
   .special_divisor_owner=&render->patch_special_divisor,.warp_enabled=r->warp_enabled,.warp=&render->warp,
-  .tint_scale=ssx3_avalanche_process_tuning()->particle_color_scale,.light_cache=&world->light_cache,
+  .tint_scale=ssx3_avalanche_process_tuning()->particle_color_scale,.avalanche=g->process?&g->process->avalanche:NULL,.light_cache=&world->light_cache,
   .light_regions=&world->light_regions,.setting_world=world->light_settings,.setting_query=&world->light_query,.frame=r->frame_number};
  memcpy(out->tint_fallback_argb,render->homogeneous_origin,sizeof out->tint_fallback_argb);
  return 0;

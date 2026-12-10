@@ -23,6 +23,8 @@ struct ssx3_patch_source_group {
  uint32_t flags;
 };
 struct ssx3_patch_model;
+struct ssx3_grid_object;
+struct ssx3_avalanche_owner;
 struct ssx3_patch_source_object {
  struct ssx3_scene_light_subject lighting_subject;
  const struct ssx3_patch_model *model;
@@ -31,6 +33,7 @@ struct ssx3_patch_source_object {
  float scale;
  int32_t variant;
  const struct ssx3_patch_tint_source *tint;
+ const struct ssx3_grid_object *grid_owner;
 };
 struct ssx3_patch_source_descriptor {
  const struct ssx3_patch_tile_key *primary_tile;
@@ -45,6 +48,7 @@ struct ssx3_patch_source_world {
  int warp_enabled;
  struct ssx3_patch_warp *warp;
  float tint_fallback_argb[4],tint_scale;
+ struct ssx3_avalanche_owner *avalanche;
  struct ssx3_scene_light_cache *light_cache;
  struct ssx3_scene_light_regions *light_regions;
  struct ssx3_scene_setting_world *setting_world;

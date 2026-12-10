@@ -84,6 +84,8 @@ Details: [rider loading](Rider%20loading.md), [terrain rendering](Terrain%20rend
 - [ ] T7g5 — **Partial:** same-window presenter rebuild and resize continuation are implemented across presenter, event owner and explicit resize caller. Queued same-window events survive; actual sizing, minimize/restore, partial close/open and shutdown preserve ownership. Source-reviewed and production-title compiled. Window runtime variants and genuine internal-frame capture remain unqualified/open. See [graphics presentation](Graphics%20presentation.md#artifact-evidence).
 - [x] T7g5a — Same-window presenter resize continuation, queued-event preservation and partial ownership implemented, reviewed and production-title compiled. Window runtime acceptance remains T7g5.
 - [ ] T7g6 — **Blocked, investigated:** all 164 supplied retail groups were scanned successfully; all 141 curve resources have zero secondary. Nonzero original nested pointer backing differs from the existing relative-offset model decoder. Preserve admission until authentic backing/lifetime/consumers are established; no reachable missing behavior was demonstrated in these assets.
+- [ ] T7g7 — **Partial:** real Avalanche tint is resolved in the shared lit patch producer for static/actor/crowd/sky callers. Drawn clone indices, retained source ancestry, registration changes, synchronous command copy and retirement are source-reviewed and production-title compiled; runtime variants unqualified. See [riders/world](Riders%20and%20world.md#world-object-tint).
+- [x] T7g7a — Common per-strip tint lookup, actual clone index/source-ancestry backing and animated/ordinary crowd admission implemented, independently reviewed and production-title compiled. Runtime appearance/lifecycle acceptance remains T7g7.
 
 ### Gameplay frames and presentation
 
@@ -175,6 +177,8 @@ Static findings are labeled separately; neither establishes runtime restart or f
 - [ ] E4d4k — **Partial:** nonmutating Module preflight admission and live State2/State10 owner checks (including steady-state `course_phase` `entry_stage == 6`, `state10_select_stage == 3`, `state10_exit_stage == 7` admission) implemented, reviewed, compiled and verified through State 3/State 4 sustained riding; non-live transient binding stays guarded and Pause restart/return acceptance remains open.
 - [ ] E5 — **Partial:** progression, genuine personal bests, equipment/catalog reload and retained profiles.
 - [ ] E6 — **Partial:** real save/load and file/signing failures through game/frontend callers, preserving actual saves.
+- [ ] E6a — **Partial:** Autoload uses the original shared save-context draw and real disconnect overlay, preserving foreign-game guards. Source-reviewed and production-title compiled; runtime acceptance open.
+- [x] E6a1 — Autoload delegates its inherited draw to the existing owned save-context callback; original draw contract reviewed and production-title compiled. No gameplay Autoload constructor or runtime acceptance is added.
 - [ ] E7 — **Deferred:** physical-controller delivery; software-input evidence remains separately scoped.
 - [ ] E8 — **Open:** full event/results/save/load/return loop, failures, cancellation and reentry.
 

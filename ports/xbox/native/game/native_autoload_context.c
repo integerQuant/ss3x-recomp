@@ -1567,12 +1567,7 @@ static int autoload_query(struct ssx3_ui_context *base,struct ssx3_ui_object *ob
 static int autoload_notify(struct ssx3_ui_context *base,struct ssx3_ui_object *object,uint32_t code,int *error)
 {(void)base;(void)object;(void)code;(void)error;return 1;}
 static void autoload_draw(struct ssx3_ui_context *base,struct ssx3_renderer *renderer,struct ssx3_command_banks *banks)
-{
- ssx3_fe_ui_context_draw_screens(base,renderer,banks);
- struct ssx3_autoload_context *context=(struct ssx3_autoload_context *)base;
- if(context->base.frontend->process->process_context&&context->base.frontend->process->process_context->gameplay)
-  ssx3_renderer_native_fail(renderer); /* C7470 gameplay HUD owner remains unconverted. */
-}
+{ssx3_save_context_ui_draw(base,renderer,banks);}
 static int autoload_command(struct ssx3_ui_context *base,struct ssx3_ui_screen *screen,uint32_t command)
 {(void)base;(void)screen;(void)command;return 0;} /* 735B0 */
 static int autoload_pair(struct ssx3_ui_context *base,struct ssx3_ui_object *object,

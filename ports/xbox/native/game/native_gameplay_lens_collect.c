@@ -249,11 +249,8 @@ int ssx3_native_gameplay_world_draw_objects(struct ssx3_native_gameplay_state *g
  for(unsigned bucket=0;bucket<2;bucket++){
   if(bucket)flags|=0x20u;
   for(size_t i=0;i<draw->object_count[bucket];i++){
-   struct ssx3_grid_object *object=draw->objects[bucket][i];struct ssx3_patch_tint_source tint,*color=NULL;
-   if((object->draw.transform_flags&2u)&&((flags&1u)||(object->draw.lighting_subject.flags&0x4000u))){
-    e=ssx3_avalanche_object_tint(&g->process->avalanche,object,&tint);if(e)return e;color=&tint;
-   }
-   if(!ssx3_grid_object_draw(object,r,&world,NULL,0,NULL,flags,color))return r->native_error?r->native_error:EIO;
+   struct ssx3_grid_object *object=draw->objects[bucket][i];
+   if(!ssx3_grid_object_draw(object,r,&world,NULL,0,NULL,flags,NULL))return r->native_error?r->native_error:EIO;
   }
  }
  return 0;
