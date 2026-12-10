@@ -72,7 +72,11 @@ static int attach_controller(const struct ssx3_grid_script_actor_services *s,
 {
  if(!object)return ENODATA;struct ssx3_grid_actor *actor=object->actor;if(!actor)return 0;
  if(actor->kind==SSX3_GRID_ACTOR_FLOAT_RAIL||actor->kind==SSX3_GRID_ACTOR_SPRING_RAIL)return 0;
- if(actor->kind==SSX3_GRID_ACTOR_DISABLED&&actor->disabled)return 0; /* +3C 1D68B0 false */
+ if((actor->kind==SSX3_GRID_ACTOR_DISABLED&&actor->disabled)||
+    (actor->kind==SSX3_GRID_ACTOR_HIDDEN_PATHS&&actor->hidden_paths)||
+    (actor->kind==SSX3_GRID_ACTOR_CLASS5&&actor->class5)||
+    (actor->kind==SSX3_GRID_ACTOR_CLASS9&&actor->class9)||
+    (actor->kind==SSX3_GRID_ACTOR_CLASS15&&actor->class15))return 0; /* +3C 1D68B0 false */
  if(actor->kind==SSX3_GRID_ACTOR_CLASS0&&actor->class0){
   struct ssx3_grid_class0_actor *a=actor->class0;if(a->retiring)return EBUSY;if(a->init_failure)return a->init_failure;if(a->controller_error)return a->controller_error;
   int dependency=controller_reference_admit(s,roller&&contact?contact->object:position?target:NULL,a->attachments);if(dependency){a->controller_error=dependency;return dependency;}

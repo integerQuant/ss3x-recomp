@@ -32,10 +32,16 @@ struct ssx3_vk_error {enum ssx3_vk_status status;VkResult result;
  * That helper permits disposal only, never successful output/publication.
  * Host pointer spans must be valid/disjoint; caller quiesces raw users. This
  * API does not make arbitrary pointers safe or provide concurrent raw access. */
+struct ssx3_vk_context;
+struct ssx3_vk_timing {
+ struct ssx3_vk_context *owner;uintptr_t cookie;VkQueryPool pool;
+ uint64_t record_start,record_end,submit_ns,wait_ns,serial,generation,samples,total_ticks,max_ticks;
+ uint32_t valid_bits,period_bits;unsigned stream,recorded,pending,clock_failed;
+};
 struct ssx3_vk_context {
  struct ssx3_vk_context *original_self;
  VkInstance instance;VkPhysicalDevice physical;VkDevice device;
- VkQueue queue;uint32_t queue_family;VkCommandPool command_pool;
+ VkQueue queue;uint32_t queue_family,queue_timestamp_valid_bits;unsigned profiling_enabled;VkCommandPool command_pool;
  VkCommandBuffer command;VkFence fence;
  VkPhysicalDeviceProperties properties;
  VkPhysicalDeviceMemoryProperties memory;
@@ -50,7 +56,10 @@ struct ssx3_vk_context {
   * independently of error (which preserves first cause). */
  uint64_t attempted,retired_attempt;unsigned submission_in_use;
  VkResult retirement_result;unsigned has_retirement_result;
- uint32_t child_count;VkDeviceSize memory_reserved_bytes,memory_budget_bytes;
+ uint32_t child_count;VkDeviceSize memory_reserved_bytes,memory_budget_bytes,memory_peak_reserved_bytes;
+ uint64_t memory_reservation_refusals,geometry_arena_fallbacks,uniform_arena_fallbacks;
+ uint64_t timing_generations;struct ssx3_vk_timing timing;
+ uint64_t next_image_id;
  unsigned surface_maintenance_ext,swapchain_maintenance_ext;
  struct ssx3_vk_error error;
 };
@@ -65,6 +74,12 @@ struct ssx3_vk_context {
  * No supported maintenance feature means explicit failure before WSI effects.
  * D1 exact authored contract uses FILL; no fillModeNonSolid feature needed.
  * Driver props via core1.2 or KHRdriver_properties on1.1; otherwise refuse. */
+uint64_t ssx3_vk_timing_clock(struct ssx3_vk_timing *);
+void ssx3_vk_timing_waited(struct ssx3_vk_timing *,uint64_t);
+enum ssx3_vk_status ssx3_vk_timing_begin(struct ssx3_vk_context *,struct ssx3_vk_timing *,VkCommandBuffer,unsigned);
+void ssx3_vk_timing_end(struct ssx3_vk_timing *,VkCommandBuffer);
+enum ssx3_vk_status ssx3_vk_timing_retire(struct ssx3_vk_context *,struct ssx3_vk_timing *,VkResult);
+enum ssx3_vk_status ssx3_vk_timing_close(struct ssx3_vk_context *,struct ssx3_vk_timing *);
 enum ssx3_vk_status ssx3_vk_instance_open(struct ssx3_vk_context *,uint32_t,const char *const *);
 enum ssx3_vk_status ssx3_vk_device_open(struct ssx3_vk_context *,VkSurfaceKHR);
 enum ssx3_vk_status ssx3_vk_device_close(struct ssx3_vk_context *);

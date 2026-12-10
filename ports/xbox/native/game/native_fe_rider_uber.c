@@ -245,7 +245,7 @@ static int notice(struct ssx3_ui_context *base,struct ssx3_ui_object *v,uint32_t
    if(profile.credit<(int32_t)choices[choice].cost)return play_error(o,error);return open_purchase(o,group,choice,choices,error);}return 1;}
  if(code==6){if(o->trick&&v->parent==&o->trick->group.object){if(!o->main){*error=EINVAL;return 0;}
    if(!ssx3_ui_menu_set_active(o->main,1,error)||!ssx3_ui_menu_set_active(o->trick,0,error))return 0;
-   if(o->trick->selected){o->trick->selected->color[0]=1.0f;o->trick->selected->color[1]=o->trick->selected->color[2]=o->trick->selected->color[3]=0.0f;}
+   if(o->trick->selected){static const float black[4]={1.0f,0.0f,0.0f,0.0f};ssx3_ui_node_set_color(o->trick->selected,black);}
    if(!ssx3_ui_menu_select_index(o->trick,0xff,error))return 0;
    visible(o,"hilite right",0);visible(o,"hilite left",1);visible(o,"helptext_choose",1);visible(o,"helptext_custom",0);purchase_visible(o,0);o->submenu=0;return 1;}
   return return_parent(o,v,error);}

@@ -26,6 +26,7 @@ struct ssx3_grid_object {
  struct ssx3_scene_spatial_box box;
  struct ssx3_patch_source_object draw;
  struct ssx3_patch_model_asset *model;
+ const struct ssx3_grid_object *clone_source;
  const struct ssx3_grid_backend_context *backend;
  struct ssx3_grid_material_state *material;
  float center_radius[4];

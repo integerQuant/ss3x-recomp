@@ -1640,3 +1640,34 @@ int ssx3_script_course_frame_abort_continue(struct ssx3_native_script_runtime *r
   if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);}
  r->course.frame_error=0;return ssx3_runtime_cancel_complete(c,out);
 }
+int ssx3_script_course_wscript_command(struct ssx3_native_gameplay_state *g,int32_t value,int32_t op)
+{
+ if(!g||!g->process||!g->process->frontend||!g->process->frontend->services||!g->process->script_runtime||!g->world||!g->world->render)return ENODATA;
+ struct ssx3_native_script_runtime *r=g->process->script_runtime;
+ if(!r->course.channels_constructed)return ENODATA;
+ if(op<0||op>2)return 0;
+ struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
+ int e=ssx3_game_services_player_state_borrow_marshaled(g->process->frontend->services,&characters,&data);if(e)return e;
+ struct ssx3_script_selection_services selection={.players=g->players,.characters=characters,.service_data=data,.render=g->world->render,
+  .sound=g->process->frontend->audio?g->process->frontend->audio->owner:NULL};
+ if(op==2)return ssx3_script_course_play(r,0,1,0,&selection);
+ struct ssx3_script_channel *ch=&r->course.channels[0];
+ if(ch->owner!=r||ch->queue_read>=5||ch->queue_write>=5)return EINVAL;
+ if(ch->cancel_all_active||ch->cancel_stage)return EBUSY;
+ if(!ch->queue_full){
+  if(op==1){
+   struct ssx3_script_channel_item *item=&ch->queue[ch->queue_write];
+   *item=(struct ssx3_script_channel_item){.filter_group=value,.task=-1,.control=3,.handle=-1,.roles={-1,-1,-1}};
+   ch->queue_write=(ch->queue_write+1)%5;if(ch->queue_write==ch->queue_read)ch->queue_full=1;
+  }else{
+   int32_t found=-1;
+   for(size_t i=0;i<r->index.count;i++)if((int32_t)r->index.entries[i].value==value){found=(int32_t)i;break;}
+   if(found>=0){
+    struct ssx3_script_channel_item *item=&ch->queue[ch->queue_write];
+    *item=(struct ssx3_script_channel_item){.filter_group=28,.task=found,.control=3,.handle=-1,.roles={-1,-1,-1}};
+    ch->queue_write=(ch->queue_write+1)%5;if(ch->queue_write==ch->queue_read)ch->queue_full=1;
+   }
+  }
+ }
+ return ssx3_script_course_activate_live(r,0,&selection);
+}

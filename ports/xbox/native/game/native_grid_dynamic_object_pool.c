@@ -63,6 +63,7 @@ static int clone_at(struct ssx3_grid_dynamic_object_pool *p,
  clone->source=source;clone->lifetime=(struct ssx3_scene_spatial_lifetime){1,destroy_clone,clone};
  struct ssx3_grid_object *o=&clone->object;
  o->box=source->box;o->draw=source->draw;o->model=source->model;o->backend=source->backend;
+ o->clone_source=source;o->draw.grid_owner=o;
  o->material=source->material;o->property=source->property;memcpy(o->center_radius,source->center_radius,sizeof o->center_radius);
  o->type=source->type;o->key=source->key;o->word94=source->word94;o->word9c=source->word9c;
  o->actor=source->actor;
@@ -99,7 +100,7 @@ int ssx3_grid_dynamic_object_release_continue(struct ssx3_grid_dynamic_object_po
  if(o->registered){++scene->revision;if(!ssx3_scene_spatial_remove(scene->roots,&o->spatial,0,&o->box))return EIO;o->registered=0;}
  if(o->property_readers||o->query_readers)return EBUSY;
  *object=NULL;slot->clone=NULL;slot->used=0;slot->next=p->free_head;p->free_head=(int32_t)index;o->retired=1;o->actor=NULL;
- struct ssx3_grid_object *source=clone->source;clone->source=NULL;ssx3_grid_object_query_release(source);
+ struct ssx3_grid_object *source=clone->source;clone->source=NULL;o->clone_source=NULL;ssx3_grid_object_query_release(source);
  ssx3_scene_spatial_lifetime_release(&clone->lifetime);return 0;
 }
 

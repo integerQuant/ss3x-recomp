@@ -18,6 +18,7 @@ struct ssx3_vk_image {
  uint32_t width,height,levels;VkFormat format;
  VkImageUsageFlags usage;VkImageAspectFlags aspect;
  VkImageLayout layout;unsigned layout_known,depth_encoding,registered;
+ uint64_t image_id;
  /* MAIN-owned immutable content version; frames retain separate references. */
  struct ssx3_native_render_image_version *content_version;
  struct ssx3_native_render_frame_resource *frame_users;

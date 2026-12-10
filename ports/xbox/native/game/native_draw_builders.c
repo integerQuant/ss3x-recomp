@@ -44,9 +44,15 @@ int ssx3_renderer_draw_request(struct ssx3_renderer *r,struct ssx3_vk_runtime_dr
     if (x1<0) x1=0;if (y1<0) y1=0;
     if (x1>(int64_t)g->target_width) x1=g->target_width;
     if (y1>(int64_t)g->target_height) y1=g->target_height;
+    unsigned scale=g->color_target==r->default_color_target&&g->target_width==1280&&g->target_height==960?2u:1u;
+    if(scale==2u){
+        if(x0>640)x0=640;if(y0>480)y0=480;
+        if(x1>640)x1=640;if(y1>480)y1=480;
+    }
     q->width=g->target_width;q->height=g->target_height;
-    q->scissor_x=(uint32_t)x0;q->scissor_y=(uint32_t)y0;
-    q->scissor_width=(uint32_t)(x1-x0);q->scissor_height=(uint32_t)(y1-y0);
+    q->logical_width=g->target_width/scale;q->logical_height=g->target_height/scale;
+    q->scissor_x=(uint32_t)x0*scale;q->scissor_y=(uint32_t)y0*scale;
+    q->scissor_width=(uint32_t)(x1-x0)*scale;q->scissor_height=(uint32_t)(y1-y0)*scale;
     q->viewport=(VkViewport){0,0,(float)g->target_width,(float)g->target_height,0,1};
     q->fog_enabled=g->fog_state.control[0];
     q->fog_curve=(enum ssx3_vk_fog_curve)g->fog_state.control[1];
@@ -240,8 +246,12 @@ int ssx3_renderer_submit_mesh(struct ssx3_renderer *r,const struct ssx3_mesh_dra
     for (int i=0;i<part->index_count;i++) if(indices[i]>maximum)maximum=indices[i];
     size_t vertex_count=(size_t)maximum+1u;
     if (vertex_count>SIZE_MAX/sizeof(struct ssx3_vk_mesh_vertex)) return 0;
-    struct ssx3_vk_mesh_vertex *vertices=malloc(vertex_count*sizeof *vertices);
-    if (!vertices) return 0;
+    if (vertex_count>r->mesh_scratch_cap) {
+        struct ssx3_vk_mesh_vertex *grown=realloc(r->mesh_scratch,vertex_count*sizeof *grown);
+        if (!grown) return 0;
+        r->mesh_scratch=grown;r->mesh_scratch_cap=vertex_count;
+    }
+    struct ssx3_vk_mesh_vertex *vertices=r->mesh_scratch;
     int ok=ssx3_native_mesh_decode_vertices(vertices,vertex_count,first->bytes,
                                             first->size,morph->bytes,morph->size,morph_stride);
     if (ok)for(int i=0;i<part->index_count;i++)
@@ -265,5 +275,5 @@ int ssx3_renderer_submit_mesh(struct ssx3_renderer *r,const struct ssx3_mesh_dra
             ok=ssx3_graphics_queue_draw(r->graphics,&request,&inputs);
         }
     }
-    free(vertices);return ok;
+    return ok;
 }

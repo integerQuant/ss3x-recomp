@@ -144,7 +144,6 @@ int ssx3_grid_crowd3d_draw(struct ssx3_grid_crowd3d *c,struct ssx3_renderer *r,s
     if(section>=grid->scheduler.descriptor->section_count)return ERANGE;if(grid->sections.sections[section].state!=6)continue;
     if(!grid->scheduler.groups)return ENODATA;if(group<0||(size_t)group>=grid->scheduler.descriptor->group_count)return ERANGE;
     if(grid->scheduler.groups[group].state!=3)continue;}
-   if((o->draw.transform_flags&2u)&&(o->draw.lighting_subject.flags&0x4000u))return ENOTSUP;
    if(!ssx3_patch_model_crowd_binding_ready(anchor->model)||!ssx3_patch_model_crowd_binding_ready(o->model))return EBUSY;
    if(g->frame_count>1){
     if(o->model!=anchor->model)return ENOTSUP;
@@ -152,11 +151,11 @@ int ssx3_grid_crowd3d_draw(struct ssx3_grid_crowd3d *c,struct ssx3_renderer *r,s
      if(m->tail){if(!m->animation_valid||entry->frame>=m->animation_count)return ENOTSUP;g->overrides[k].texture[0]=m->animation_frames[entry->frame];}}
     struct ssx3_patch_model_request q={.object=&o->draw,.bindings=g->bindings,.binding_count=g->binding_count,
      .crowd_owner=c,.transform=o->draw.lighting_subject.transform,.blend=1.0f,.part_transforms=(const float (*)[16])g->matrices,.part_transform_count=g->part_count};
-    if(!ssx3_renderer_submit_patch_model(r,world,&q))return EIO;
+    if(!ssx3_renderer_submit_patch_model(r,world,&q))return r->native_error?r->native_error:EIO;
    }else {
     struct ssx3_patch_model_request q={.object=&o->draw,.bindings=o->model->bindings,.binding_count=o->model->binding_count,
      .transform=o->draw.lighting_subject.transform,.blend=1.0f,.part_transforms=(const float (*)[16])g->matrices,.part_transform_count=g->part_count};
-    if(!ssx3_renderer_submit_patch_model(r,world,&q))return EIO;
+    if(!ssx3_renderer_submit_patch_model(r,world,&q))return r->native_error?r->native_error:EIO;
    }
   }
  }return 0;

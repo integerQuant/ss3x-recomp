@@ -63,7 +63,7 @@ struct course_input {
  struct {int32_t identifier;unsigned char *data;uint32_t size;} *playback_files;
  size_t playback_count,playback_capacity;char section[16];
  struct {
-  unsigned kind,stage,executing,created,replay_changed,cancel_running,cancelling,pending,runnable,reported;
+  unsigned kind,stage,executing,created,replay_changed,cancel_running,cancelling,pending,runnable,reported,scoped_running;
   unsigned camera_stage,mission_retire_owned,mission_construct_owned,course_reset_owned,error_is_cleanup,file_owned;int32_t replay_previous;
   const void *owner;
   struct ssx3_replay_restore restore;
@@ -451,14 +451,24 @@ int ssx3_native_gameplay_course_input_owns_operation(const struct ssx3_native_ga
 {
  if(!g||!g->course_input||!g->process||!g->process->callbacks)return 0;
  const struct course_input *o=g->course_input;
+ struct ssx3_native_actor *actor=g->process->callbacks->actor;
  return o->operation.stage&&o->operation.executing&&ssx3_replay_restore_scope_current(g)&&
   g->replay_restore_scope==&o->operation.scope&&
-  (o->operation.cancel_running||ssx3_native_actor_operation_current(g->process->callbacks->actor,g->replay_frame_operation));
+  (o->operation.cancel_running||o->operation.scoped_running||
+   (g->replay_frame_operation?ssx3_native_actor_operation_current(actor,g->replay_frame_operation):
+    g->replay_update_operation?ssx3_native_actor_operation_current(actor,g->replay_update_operation):1));
+}
+int ssx3_native_gameplay_course_input_is_restart_child(const struct ssx3_native_gameplay_state *g,const void *owner)
+{
+ if(!g||!g->course_input||owner!=g->course_input)return 0;
+ return g->course_restart.running&&g->course_restart.owner&&!g->course_restart.stage&&
+  g->course_input->operation.owner==&g->course_restart;
 }
 static int operation_begin(struct course_input *o,unsigned kind,const void *caller)
 {
  if(!caller)return EINVAL;
- if(o->operation.stage)return !o->operation.executing&&o->operation.owner==caller&&o->operation.kind==kind&&ssx3_replay_restore_scope_current(o->game)?0:EBUSY;
+ if(o->operation.stage)return !o->operation.executing&&o->operation.owner==caller&&o->operation.kind==kind&&
+  (ssx3_replay_restore_scope_current(o->game)||o->game->replay_restore_scope==&o->operation.scope)?0:EBUSY;
  if(kind!=5&&o->pending_file)return EBUSY;
  if(o->game->replay&&(o->game->replay->timeline||o->game->replay->seek||o->game->replay->saved_restore||
     o->game->replay->recording_pending||o->game->replay->recording_frame_error||o->game->replay->file_capture))return EBUSY;
@@ -562,6 +572,25 @@ static int operation_continue(struct course_input *o,int *done)
   memset(&o->operation,0,sizeof o->operation);*done=1;return 0;}
  return operation_fail(o,EINVAL);
 }
+struct course_input_scoped_continue {struct course_input *input;int done,error;};
+static void course_input_continue_scoped(void *context)
+{
+ struct course_input_scoped_continue *c=context;
+ c->input->operation.scoped_running=1;
+ c->input->operation.executing=1;
+ c->error=operation_continue(c->input,&c->done);
+ c->input->operation.executing=0;
+ c->input->operation.scoped_running=0;
+}
+static int run_operation_continue(struct course_input *o,int *done)
+{
+ if(o->game->replay_restore_scope==&o->operation.scope&&!ssx3_replay_restore_scope_current(o->game)){
+  struct course_input_scoped_continue call={.input=o};int scope_error=0;
+  if(!ssx3_replay_restore_scope_call(&o->operation.scope,course_input_continue_scoped,&call,&scope_error))return scope_error?scope_error:EIO;
+  *done=call.done;return call.error;
+ }
+ o->operation.executing=1;int e=operation_continue(o,done);o->operation.executing=0;return e;
+}
 int ssx3_native_gameplay_course_input_start_mode(struct ssx3_native_gameplay_state *g,int32_t mode,int *done)
 {
  if(!done)return EINVAL;*done=0;clear_reported_attempt(g);if(mode!=1&&mode!=2)return EINVAL;
@@ -570,7 +599,7 @@ int ssx3_native_gameplay_course_input_start_mode(struct ssx3_native_gameplay_sta
  if(!o->operation.stage){if(o->mode_70){*done=1;return 0;}if(!o->current_frame)return ENODATA;
   if(mode==1&&!o->current_frame->used){*done=1;return 0;}}
  e=operation_begin(o,mode==1?1:3,o);if(e)return e;
- o->operation.executing=1;e=operation_continue(o,done);o->operation.executing=0;
+ e=run_operation_continue(o,done);
  o->operation.reported=(o->operation.pending||o->operation.runnable)&&!o->operation.error&&!o->operation.cancelling;return e;
 }
 static int stop_mode_owned(struct course_input *o,const void *caller)
@@ -581,7 +610,7 @@ static int stop_mode_owned(struct course_input *o,const void *caller)
  if(o->operation.stage)kind=o->operation.kind;
  if(kind!=2&&kind!=4)return EBUSY;
  e=operation_begin(o,kind,caller);if(e)return e;int done=0;
- o->operation.executing=1;e=operation_continue(o,&done);o->operation.executing=0;return e?e:done?0:EBUSY;
+ e=run_operation_continue(o,&done);return e?e:done?0:EBUSY;
 }
 int ssx3_native_gameplay_course_input_stop_mode(struct ssx3_native_gameplay_state *g)
 {clear_reported_attempt(g);struct course_input *o=NULL;int e=playback_actor(g,&o);if(e)return e;o->operation.reported=0;
@@ -599,7 +628,12 @@ int ssx3_native_gameplay_course_input_abort_owned_continue(struct ssx3_native_ga
  if(!g||!caller)return EINVAL;if(!g->course_input||!g->course_input->operation.stage||g->course_input->operation.owner!=caller){out->completed=1;return 0;}
  struct course_input *o=NULL;int e=playback_actor(g,&o);if(e)return e;
  if(!o->operation.stage){out->completed=1;return 0;}
- *out=o->operation.cancel;if(!ssx3_replay_restore_scope_current(g)||o->operation.cancel_running||o->operation.executing)return EBUSY;
+ *out=o->operation.cancel;
+ if(o->operation.cancel_running||o->operation.executing)return EBUSY;
+ if(!ssx3_replay_restore_scope_current(g)){
+  if(g->replay_restore_scope==&o->operation.scope)return ssx3_replay_restore_scope_cancel_continue(&o->operation.scope,out);
+  return EBUSY;
+ }
  o->operation.cancel_running=1;o->operation.cancelling=1;o->operation.executing=1;
  if(!o->operation.cancel.operation_error&&!o->operation.error_is_cleanup)o->operation.cancel.operation_error=o->operation.error;
  if(!o->operation.cancel.cleanup_error)o->operation.cancel.cleanup_error=o->operation.cleanup_error;

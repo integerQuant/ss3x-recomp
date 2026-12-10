@@ -984,7 +984,7 @@ int ssx3_game_mode_select_handler2(struct ssx3_game_mode_process *p,
  const struct ssx3_game_services_data *data)
 {
  if(!p||!p->manager||!services||!characters||!data)return EINVAL;
- if(p->selection.event!=12||(p->selection.session!=0&&p->selection.session!=1))return ENOTSUP;
+ if(p->selection.event!=12||p->selection.session<0||p->selection.session>2)return ENOTSUP;
  return ssx3_game_mode_select_event12(p,services,characters,data);
 }
 /* CD870: competition events1..3 select handler0 or multiplayer handler9.

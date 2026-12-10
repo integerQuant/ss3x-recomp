@@ -117,10 +117,7 @@ static int banner_update(struct ssx3_hud_notice *h)
     else{size_t n=strnlen(src,96);if(n==96){error=EOVERFLOW;goto restore;}memcpy(line->text,src,n+1);src=NULL;}
     line->width=banner_measure(font,line->text);line->height=pass?line_height:p->source_2fbaa8;
     if(ssx3_native_original_compare_f32(maximum,line->width)!=SSX3_NUM_GREATER)maximum=line->width;
-    /* A7661 stores the artist-height sum over the maximum-width local;
-     * A76F0 reloads the unchanged total. Preserve that Source bug. */
-    if(pass==2)maximum=ssx3_native_original_add_f32(total,line->height);
-    else total=ssx3_native_original_add_f32(total,line->height);
+    total=ssx3_native_original_add_f32(total,line->height);
     ++h->source_3a4;
    }while(src);
    if(pass==1){h->source_3a8=h->source_3a4-1;

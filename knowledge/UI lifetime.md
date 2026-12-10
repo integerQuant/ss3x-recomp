@@ -49,3 +49,14 @@ The connected production source is reviewed; the title compiles and links.
 Runtime failure, cancellation, nested UI, host close and reentry qualification
 remain open. Existing accepted frontend behavior is not new evidence for this
 batch. See [the checklist](Work%20checklist.md) for the larger return/shutdown scope.
+
+## Autoload draw integration
+
+The concrete original Autoload context inherits the same screen-first draw and
+conditional controller-disconnect overlay used by other save contexts. Its native
+callback retained an obsolete unconditional graphics failure when gameplay was
+present. It now delegates to the existing [common save-context draw](../ports/xbox/native/game/native_autoload_context.c),
+which uses the real context engine, font/locale, process and disconnect mask.
+Foreign-game guards remain; no gameplay Autoload constructor or new input/save
+behavior is introduced. Source review and production-title compilation passed.
+Runtime behavior remains unqualified.

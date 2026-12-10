@@ -1,40 +1,39 @@
 # Current handoff
 
-One Main session owns the port; no Second or Third main session is active.
-Bounded subagents follow [AGENTS](../AGENTS.md). Current authorization is documentation
-and publishing; implementation and new game runs await owner direction.
-Read [workflow](active-workflow.md), [checklist](../knowledge/Work%20checklist.md) and [gameplay status](../knowledge/Gameplay%20status.md).
+One Main owns native Replay, gameplay, software input and runtime integration.
+Apply [workflow](active-workflow.md), [checklist](../knowledge/Work%20checklist.md),
+[plan](../knowledge/Development%20plan.md) and AGENTS. Local commits only.
+No game/window/native test execution or image inspection; Uber remains deferred.
 
-## Proven boundary
+## Current responsibility
 
-Normal Zoe/Snow Jam reaches timer40/course21% and Pause; Return resumes riding.
-The latest recorded manual normal run stops in WorldAudio: property77, definition
-kind4, returns `ENOTSUP` from the unsupported-kind guard and aborts scene drawing
-in State4. This is separate from the older unattributed Player-input failure.
-The owner reports increasing choppiness around 40–50 race seconds. Its cause and
-relationship to the audio stop are unmeasured. Geometry, full event and return remain open.
+The owner requests widescreen and native Settings → Video planning, applied live.
+The [video plan](../knowledge/Development%20plan.md#pc-video-settings-and-widescreen)
+and PC0–PC14 checklist now define that proposed work. This checkpoint is planning
+only: no PC menu, widescreen mode, new setting or runtime acceptance is implemented.
 
-## Integrated source
+A real foundation gap is automatic last-working-mode restoration: existing
+same-window resizing retains retries after presenter replacement fails, but does
+not restore a usable old mode. Next implementation checkpoint is capability/
+configuration ownership plus a MAIN-owned live display transaction with actual
+retirement, rollback and host-timed Keep/Revert; then targets, widescreen, UI and quality.
+The label is **Settings**. Owner also requests >60 fps rendering and fixed 90 Hz
+physics; [timing research](../knowledge/Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics)
+records 60 Hz source coupling and planned scheduler/physics/Replay/render changes.
+Preserve legacy/media clocks and Xbox saves. No rate change or launch occurred.
 
-State4 restart and its owned mode/WScript/Avalanche/roster/Mission dependencies
-passed review and an immutable-source optimized Debug production-title build,
-audits off. Original State1 argument2 and synchronous Mission polling are preserved.
-No new successful restart/return qualification is recorded; Replay and row47 remain open.
+## Preserve
 
-## Next complete responsibilities
+The last code checkpoint completes common per-strip Avalanche tint and clone
+index/source ancestry, plus inherited Autoload save-context draw. Source and
+independent review and optimized Debug production-title compilation passed;
+runtime variants remain open. Stream-volume/message producers, WScript 82 and
+enabled menu particle-action updates already exist; do not invent replacements.
 
-T7m: reconstruct Original WorldAudio kind4 and implement its full native contract,
-required variants, real producers, listeners, dependent services and retirement.
-T7n: at the next ready major runtime checkpoint, collect CPU/GPU frame times and
-memory/resource trends to attribute progressive slowdown; do not assume its cause.
-E4d4e/j/k remain: exact CourseInput frame/scope/parent ownership, stage-zero abort
-and Module admission before destructive restore, with real state lifetime binding.
-Preserve Original serialized writes; keep guards until full backing and reuse exist.
-E4d3's alternate-Pause producer remains unknown and distinct from saved Playback.
-
-## Working policy
-
-Defer image viewing to major implementation checkpoints or explicit owner requests.
-Use bounded logs/source between checkpoints; routine launches need no image viewing.
-Preserve inputs, installed title and actual saves. Commit substantial milestones;
-remote pushes authorized. Inspect branch/PR state; merge only when requested.
+Script beat deferral, camera weights/transition completion, radio banner sizing,
+particle constants, safe track rejection, profiling, 2× 4:3, same-window resize
+and numeric/query/mesh changes remain integrated. No new build for this plan.
+Whole-screen tiling, residual seams/ramp joins, saved physics child, unidentified
+HUD text senders, secondary curve backing and full finish/Replay/return/Career/
+audio acceptance remain open. Use saved evidence and preserve their guards.
+Keep raw evidence in ignored context; commit coherent work locally. No pushes.

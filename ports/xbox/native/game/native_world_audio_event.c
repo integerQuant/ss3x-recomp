@@ -6,12 +6,16 @@
 #include "native_world_audio_group.h"
 #include "native_audio_voice_pool_actor.h"
 #include "native_grid_object.h"
+#include "native_grid_actor_binding.h"
 #include "native_grid_property.h"
 #include "native_game_process_context.h"
 #include "native_gameplay_owner.h"
 #include "native_gameplay_sound_view.h"
 #include "native_sound_spatial.h"
 #include "native_player_owner.h"
+#include "native_player_reset.h"
+#include "native_game_services.h"
+#include "native_sound_collision_speech.h"
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
@@ -190,7 +194,7 @@ static int world_release_instance(struct ssx3_world_audio_instance *v)
   --v->property_source->audio_borrows;v->property_source=NULL;}
  if(v->property_object){ssx3_grid_object_property_release(v->property_object);v->property_object=NULL;}
  v->monitor=NULL;v->object=v->source=NULL;v->property_refreshed=0;
- v->pending_a=v->pending_b=0;v->named_bank[0]=0;v->named_load_error=0;v->sound_handle=-1;v->attenuation=-1.0f;
+ v->pending_a=v->pending_b=0;v->named_bank[0]=0;v->named_load_error=0;v->sound_handle=-1;v->attenuation=-1.0f;v->flag2=0;v->retrigger_pending=0;
  v->launch_phase=v->context_pushed=0;v->launch_error=0;v->group_retiring=0;v->retirement_phase=0;return 0;
 }
 int ssx3_world_audio_group_event_retire_continue(struct ssx3_native_sound_context *sound,struct ssx3_world_audio_instance *instance,
@@ -263,7 +267,7 @@ int ssx3_world_audio_group_retire_all_continue(struct ssx3_native_sound_context 
    struct ssx3_world_audio_instance *v=&o->instances[i];if(!v->group_retiring)continue;
    if(v->retire_cancel.cleanup_error&&!process->retire_out.operation_error)process->retire_out.operation_error=v->retire_cancel.cleanup_error;
    v->retire_cancel.cleanup_error=0;
-   if(!v->grouped&&v->retirement_phase==1){
+   if(!v->grouped&&v->retirement_phase==1&&v->sound_handle!=-9999){
     error=ssx3_sound_inherited_handoff_stop_error(&sound->inherited,1,v->sound_handle,&process->retire_out.operation_error);if(error)goto pending;
    }
   }
@@ -296,11 +300,21 @@ static int unlaunched_reset(struct ssx3_world_audio_instance *v)
     v->monitor||v->group_launch_phase||v->group_context_pushed||v->group_launch_error)return EBUSY;
  --v->property_source->audio_borrows;v->property_source=NULL;ssx3_grid_object_property_release(v->property_object);v->property_object=NULL;
  v->active=0;v->property_refreshed=0;v->object=v->source=NULL;v->pending_a=v->pending_b=0;
- v->named_bank[0]=0;v->named_load_error=0;v->sound_handle=-1;v->attenuation=-1.0f;
+ v->named_bank[0]=0;v->named_load_error=0;v->sound_handle=-1;v->attenuation=-1.0f;v->flag2=0;v->retrigger_pending=0;
  v->launch_phase=0;v->context_pushed=0;v->launch_error=0;v->grouped=0;v->group_retiring=0;v->retirement_phase=0;v->retirement_error=0;
  return 0;
 }
 
+static int first_condition_trigger(struct ssx3_world_audio_instance *instance,int *triggered)
+{
+ *triggered=0;
+ if(!instance->property_object||!instance->property_object->actor)return 0;
+ float current=0.0f;
+ int e=ssx3_grid_actor_audio_phase(instance->property_object->actor,&current);if(e)return e;
+ int less=ssx3_native_original_compare_f32(current,instance->attenuation)==SSX3_NUM_LESS;
+ if(instance->flag2&&!less){instance->attenuation=current;instance->flag2=0;*triggered=1;return 0;}
+ instance->attenuation=current;instance->flag2=(uint8_t)less;return 0;
+}
 int ssx3_world_audio_group_instance_update(struct ssx3_native_sound_context *sound,struct ssx3_world_audio_process *process,struct ssx3_world_audio_instance *instance)
 {
  int error=actor(sound);if(error)return error;
@@ -310,32 +324,51 @@ int ssx3_world_audio_group_instance_update(struct ssx3_native_sound_context *sou
  if(!owner||!owner->complete||!owner->definitions_available)return ENODATA;
  int32_t index=instance->property_id;if(index<0)return EINVAL;
  const struct ssx3_world_audio_definition *d=(size_t)index<owner->definition_count?&owner->definitions[index]:NULL;
- if(d&&((d->kind!=1&&d->kind!=3)||(d->kind==1&&d->effect_type==3)))return ENOTSUP;
- if(d&&(d->primary_condition==1||d->first_condition==1))return ENOTSUP;
+ if(d&&(d->kind!=1&&d->kind!=2&&d->kind!=3&&d->kind!=4))return ENOTSUP;
  if(instance->launch_aborting||instance->group_retiring)return EBUSY;
  if(instance->launch_error)return instance->launch_error;
+ if(instance->group_launch_error)return instance->group_launch_error;
  if(instance->sound_handle==-1){
-  if(d&&d->kind==1&&d->effect_type==5){
-   instance->grouped=1;instance->pending_a=d->effect_type;instance->pending_b=d->effect_id;
-   return ssx3_world_audio_group_event_start(sound,instance,d->effect_id);
+  if(instance->group_launch_phase)return ssx3_world_audio_group_event_start(sound,instance,instance->pending_b);
+  if(instance->launch_phase&&instance->launch_phase<3)return ssx3_world_audio_event_start(sound,instance,instance->pending_a,instance->pending_b);
+  int grouped=0;
+  if(d&&(d->kind==1||d->kind==2)){
+   if(d->kind==2){
+    if(!sound->process->random)return ENODATA;
+    int32_t probe_type=0,probe_id=0;int probe_found=0;
+    int e=ssx3_world_audio_resolve_definition(owner,index,sound->process->random,&probe_type,&probe_id,&probe_found);
+    if(e)return e;
+    grouped=probe_found&&probe_type==5;
+   }else grouped=d->effect_type==5;
   }
-  /* 11E1C0 checks the same object/shape-index pair, irrespective of listener.
-   * 11DC80 removes the later duplicate without starting a sound. */
-  for(unsigned i=0;i<40;i++){struct ssx3_world_audio_instance *other=&owner->instances[i];
-   if(other!=instance&&other->active&&other->property_object==instance->property_object&&other->property_shape_index==instance->property_shape_index){
-    instance->active=0;instance->property_refreshed=0;
-    if(!instance->property_source->audio_borrows)return EINVAL;
-    --instance->property_source->audio_borrows;instance->property_source=NULL;
-    ssx3_grid_object_property_release(instance->property_object);instance->property_object=NULL;
-    instance->object=instance->source=NULL;instance->pending_a=instance->pending_b=0;instance->named_bank[0]=0;instance->named_load_error=0;instance->attenuation=-1.0f;return 0;
+  instance->grouped=(uint8_t)grouped;
+  if(!instance->grouped){
+   for(unsigned i=0;i<40;i++){struct ssx3_world_audio_instance *other=&owner->instances[i];
+    if(other!=instance&&other->active&&other->property_object==instance->property_object&&other->property_shape_index==instance->property_shape_index)
+     return unlaunched_reset(instance);
    }
   }
   if(!d)return unlaunched_reset(instance);
-  instance->grouped=0;
-  if(d->kind==3){
-   /* 11E600 permits one named ambient definition for the selected Player.
-    * The real 114230 owner drives the asynchronous bank-3 load; pending is
-    * an original return, not an invented voice or completion. */
+  int32_t effect_type=0,effect_id=0;int found=0,special_handled=0;
+  if(d->kind==4){
+   if(index==77){
+    struct ssx3_native_game_process_context *game=ssx3_native_game_process_current();
+    if(!game||!game->gameplay||!game->gameplay->players||!sound->process->services)return ENODATA;
+    struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
+    int e=ssx3_game_services_player_state_borrow_marshaled(sound->process->services,&characters,&data);if(e)return e;
+    struct ssx3_player_reset_services services={.module=game->gameplay,.players=game->gameplay->players,.characters=characters,.service_data=data};
+    e=ssx3_sound_special77(sound,&services,instance->property_listener,&found);if(e)return e;
+    special_handled=1;
+   }
+  }else {
+   if(d->kind==2&&!sound->process->random)return ENODATA;
+   int e=ssx3_world_audio_resolve_definition(owner,index,sound->process->random,&effect_type,&effect_id,&found);if(e)return e;
+  }
+  instance->pending_a=effect_type;instance->pending_b=effect_id;
+  if(!found)return unlaunched_reset(instance);
+  if(special_handled){instance->sound_handle=-9999;return 0;}
+  int bank_result=-1;
+  if(effect_type==3){
    struct ssx3_native_game_process_context *game=ssx3_native_game_process_current();
    if(!game||!game->gameplay||!game->gameplay->players)return ENODATA;
    const struct ssx3_native_game_view_layout *views=NULL;const int32_t *replay=NULL;
@@ -347,24 +380,42 @@ int ssx3_world_audio_group_instance_update(struct ssx3_native_sound_context *sou
    for(unsigned i=0;!reject&&i<40;i++){struct ssx3_world_audio_instance *other=&owner->instances[i];
     if(other->active&&other->named_bank[0]&&other->property_id!=instance->property_id)reject=1;
    }
-   if(reject){instance->active=0;instance->property_refreshed=0;
-    if(!instance->property_source->audio_borrows)return EINVAL;
-    --instance->property_source->audio_borrows;instance->property_source=NULL;
-    ssx3_grid_object_property_release(instance->property_object);instance->property_object=NULL;
-    instance->object=instance->source=NULL;instance->pending_a=instance->pending_b=0;
-    instance->named_bank[0]=0;instance->named_load_error=0;instance->attenuation=-1.0f;return 0;
+   if(reject)return unlaunched_reset(instance);
+   if(!instance->named_bank[0]){
+    if(d->kind!=3)return unlaunched_reset(instance);
+    memcpy(instance->named_bank,d->name,sizeof instance->named_bank);
    }
-   if(!instance->named_bank[0])memcpy(instance->named_bank,d->name,sizeof instance->named_bank);
-   instance->pending_a=3;instance->pending_b=0;
    if(instance->named_load_error)return instance->named_load_error;
-   int result=-1;e=ssx3_native_sound_context_world_bank(sound,instance->named_bank,&result);if(e)return instance->named_load_error=e;
-   if(result!=1)return 0;
-   return ssx3_world_audio_event_start(sound,instance,3,0);
+   e=ssx3_native_sound_context_world_bank(sound,instance->named_bank,&bank_result);if(e)return instance->named_load_error=e;
   }
-  instance->pending_a=d->effect_type;instance->pending_b=d->effect_id;
-  return ssx3_world_audio_event_start(sound,instance,d->effect_type,d->effect_id);
+  if(d->primary_condition==1&&!ssx3_world_audio_object_selected(owner,instance->property_object))return unlaunched_reset(instance);
+  if(effect_type==3&&bank_result!=1)return 0;
+  if(d->first_condition==1){
+   int triggered=0;int e=first_condition_trigger(instance,&triggered);if(e)return e;
+   if(!triggered){instance->sound_handle=-9999;return 0;}
+  }
+  if(instance->grouped)return ssx3_world_audio_group_event_start(sound,instance,effect_id);
+  return ssx3_world_audio_event_start(sound,instance,effect_type,effect_id);
  }
  if(!d)return ENOTSUP;
+ if(instance->launch_phase&&instance->launch_phase<3)return ssx3_world_audio_event_start(sound,instance,instance->pending_a,instance->pending_b);
+ if(d->first_condition==1){
+  int triggered=instance->retrigger_pending!=0;
+  if(!triggered){int e=first_condition_trigger(instance,&triggered);if(e)return e;}
+  if(triggered){
+   instance->retrigger_pending=1;
+   if(instance->sound_handle!=-9999){
+    struct ssx3_sound_monitor_outcome child={0};
+    int e=ssx3_sound_inherited_stop_monitor(&sound->inherited,1,instance->sound_handle,0.1f,&child);
+    if(child.consumed_error)return child.consumed_error;
+    if(!child.backend_completed)return e?e:EBUSY;
+    if(e)return e;
+    instance->sound_handle=-9999;instance->monitor=NULL;
+   }
+   instance->retrigger_pending=0;instance->launch_phase=0;
+   return ssx3_world_audio_event_start(sound,instance,instance->pending_a,instance->pending_b);
+  }
+ }
  if(!instance->grouped){
   if(instance->sound_handle==-9999)return 0;
   struct ssx3_sound_bank_monitor *monitor=NULL;
@@ -373,7 +424,6 @@ int ssx3_world_audio_group_instance_update(struct ssx3_native_sound_context *sou
    int32_t volume;memcpy(&volume,&bits,4);monitor->volume=volume;}
   return 0;
  }
- if(d->first_condition==1)return ENOTSUP;
  if(instance->sound_handle==-9999)return 0;
  if(!sound->events.event_groups)return ENODATA;
  uint32_t bits=ssx3_native_pc24_integer_low_word(ssx3_native_pc24_mul_pair_extended(instance->property_strength,127.0f));

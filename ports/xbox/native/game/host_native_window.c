@@ -175,7 +175,6 @@ enum ssx3_native_window_code ssx3_host_native_window_resize(ssx3_host_native_win
     struct ssx3_native_window_state s;c=states(p,&s);if(c)return leave(p,c);
     if(s.events.pending||s.frame.active_views||s.frame.candidate||s.frame.pending_ack)return leave(p,SSX3_NATIVE_WINDOW_BUSY);
     if(s.events.close_requested)return leave(p,SSX3_NATIVE_WINDOW_STATE);
-    if(s.frame.width==w&&s.frame.height==h)return leave(p,SSX3_NATIVE_WINDOW_OK);
     c=frame_error(p,ssx3_host_frame_present_resize(p->session,w,h));if(c)return leave(p,c);
     p->needs_rebind=1;c=rebind(p);return leave(p,c);
 }

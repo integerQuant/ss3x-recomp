@@ -8,6 +8,10 @@
 #include "native_first_state_owner.h"
 #include "native_game_services.h"
 #include "native_game_mode.h"
+#include "native_loading_pre_game.h"
+#include "native_startup_states.h"
+#include "native_game_loop.h"
+#include "native_replay_owner.h"
 #include "native_character_process.h"
 #include "native_game_music.h"
 #include "native_game_view.h"
@@ -46,6 +50,7 @@ struct world_map {
  struct ssx3_ui_context **owned_slot;
  int32_t kind;
  unsigned stage,apply_stage,close_stage,action_stage;
+ unsigned replay_stop_pending,replay_stop_retained;
  uint8_t viewport_resume,hud_inhibited,special,audio_started,action_mode_changed,action_event_set,pda_opened,stop_owned,prepare_owned,abort_closed,abort_active,stop_waiting,mode_start_owned;
  int failure,close_error;
  struct ssx3_sound_cancel_outcome cancel;
@@ -66,6 +71,7 @@ static int configure(struct ssx3_ui_context *base,struct ssx3_ui_object *v,int *
  if(!ssx3_game_services_map_image_access(s->game->process->frontend->services,error))return 0;
  if(v->identifier!=ssx3_ui_name_id("SP_PeakList"))return 1;
  if(!v->definition||v->definition->node_kind!=3){*error=EINVAL;return 0;}int32_t course=s->game->process->game_mode.selection.course;
+ if(s->kind==1)return ssx3_ui_menu_select_index((void *)v,2,error);
  if(course<0||course>=23||!s->game->process->game_mode.prepared){*error=ERANGE;return 0;}
  int32_t peak=s->game->process->game_mode.map_catalog.course_peak[course];if(peak<0||peak>2){*error=ERANGE;return 0;}
  return ssx3_ui_menu_select_index((void *)v,(unsigned char)(2-peak),error);
@@ -77,7 +83,7 @@ static int activate(struct ssx3_ui_context *base,int *error)
  if(s->failure){*error=s->failure;return 0;}const float *initial=g->process->frontend->ui_object_initial;if(!initial){*error=ENODATA;return 0;}
  if(!s->stage){mode->map_context_kind=s->kind;enum ssx3_ui_engine_status st=ssx3_ui_engine_open_screen(base->engine,&s->map.map,base,ssx3_ui_name_id("Map"),initial);
   if(st!=SSX3_UI_ENGINE_OK){*error=base->engine->native_error?base->engine->native_error:EIO;return 0;}s->map.background=s->map.map;s->stage=1;}
- if(s->stage==1&&s->kind>=3&&!s->pda_opened){int e=ssx3_gameplay_pda_open(g);if(g->process->message_center.pda)s->pda_opened=1;if(e){*error=e;return 0;}}
+ if(s->stage==1&&(s->kind==1||s->kind>=3)&&!s->pda_opened){int e=ssx3_gameplay_pda_open(g);if(g->process->message_center.pda)s->pda_opened=1;if(e){*error=e;return 0;}}
  if(s->stage==1){if(ssx3_ui_event_enqueue(&s->map.map->events,0,0)!=SSX3_UI_ACTION_OK){*error=ENOMEM;return 0;}s->stage=2;}
  if(s->stage==2){int32_t state=0;int e=ssx3_native_gameplay_viewport_state(g,&state);if(e){*error=e;return 0;}if(state){e=ssx3_native_gameplay_viewport_reset(g);if(e){*error=e;return 0;}s->viewport_resume=state==1||state==3;}s->stage=3;}
  if(s->stage==3){if(!hud(s,3,error))return 0;s->hud_inhibited=1;s->stage=4;}
@@ -87,22 +93,22 @@ static int activate(struct ssx3_ui_context *base,int *error)
   if(!ssx3_frontend_map_set_tab(s->map.map,&s->map.tab,0,error))return 0;if(!s->image.owned){int e=ssx3_frontend_map_image_open(&s->image,s->map.textures);if(e){*error=e;return 0;}}
   struct ssx3_ui_object *v=node(s,"MapPic");if(!v||!v->definition||v->definition->node_kind!=1){*error=ENODATA;return 0;}s->map.sprite=(void *)v;ssx3_ui_object_set_visible(v,0);s->stage=5;}
  if(s->stage==5){struct ssx3_frontend_map_peaks peaks;if(!ssx3_frontend_map_refresh_peaks(&peaks,s->map.services,mode->selection.session,error))return 0;
-  memcpy(s->map.unavailable_peaks,peaks.unavailable,sizeof peaks.unavailable);s->map.unavailable_goals[0]=s->map.unavailable_goals[1]=s->map.unavailable_goals[2]=1;s->map.unavailable_goals[3]=0;s->stage=6;}
- if(s->stage==6){if(!ssx3_frontend_map_refresh_world_stage(&s->map,error))return 0;s->stage=7;}
+  memcpy(s->map.unavailable_peaks,peaks.unavailable,sizeof peaks.unavailable);s->map.unavailable_goals[0]=s->map.unavailable_goals[1]=1;s->map.unavailable_goals[2]=s->kind!=1;s->map.unavailable_goals[3]=0;s->stage=6;}
+ if(s->stage==6){if(!(s->kind==1?ssx3_frontend_map_refresh_stage(&s->map,error):ssx3_frontend_map_refresh_world_stage(&s->map,error)))return 0;s->stage=7;}
  if(s->stage==7){int e=ssx3_frontend_map_image_select(&s->image,s->map.textures,mode->map_stage,mode->map_peak);if(e){*error=e;return 0;}s->stage=8;}
- if(s->stage==8){if(!ssx3_frontend_map_refresh_world_confirmation(&s->map,error))return 0;s->stage=9;}
- if(s->stage==9){if(!ssx3_frontend_map_refresh_world_peak(s->map.map,s->map.background,s->map.catalog,s->map.services,s->map.locale,s->map.unavailable_peaks,mode->map_stage,s->map.confirming,error))return 0;s->stage=10;}
- if(s->stage==10){visible(s,"feart",0);visible(s,"title_title",1);visible(s,"PEAKno",0);visible(s,"pdaPEAKno back",0);visible(s,"fePEAKno back",0);visible(s,"SP_GameInfo",0);visible(s,"HelpText",0);s->stage=11;}
+ if(s->stage==8){if(!(s->kind==1?ssx3_frontend_map_refresh_confirmation(&s->map,error):ssx3_frontend_map_refresh_world_confirmation(&s->map,error)))return 0;s->stage=9;}
+ if(s->stage==9){if(s->kind!=1&&!ssx3_frontend_map_refresh_world_peak(s->map.map,s->map.background,s->map.catalog,s->map.services,s->map.locale,s->map.unavailable_peaks,mode->map_stage,s->map.confirming,error))return 0;s->stage=10;}
+ if(s->stage==10){if(s->kind==1){static const char *const names[]={"femaptab back","maptab","pdatitle","pdabuttons","locktab1","locktab2","PEAKno","pdaPEAKno back","fePEAKno back","SP_GameInfo","HelpText","peak1outline","peak2outline","peak3outline   ","P1you are here","P2you are here","P3you are here","SP_InfoDataTitle"};for(unsigned i=0;i<sizeof names/sizeof *names;i++)visible(s,names[i],0);}else{visible(s,"feart",0);visible(s,"title_title",1);visible(s,"PEAKno",0);visible(s,"pdaPEAKno back",0);visible(s,"fePEAKno back",0);visible(s,"SP_GameInfo",0);visible(s,"HelpText",0);}s->stage=11;}
  return 1;
 }
 static int transition(struct ssx3_ui_context *base,int requested,int *done,int *error)
-{struct world_map *s=(void *)base;*done=0;*error=0;if(s->abort_active){*error=EBUSY;return 0;}return !requested||ssx3_frontend_map_change_world_stage(&s->map,s->map.mode->map_stage,error);}
+{struct world_map *s=(void *)base;*done=0;*error=0;if(s->abort_active){*error=EBUSY;return 0;}return !requested||(s->kind==1?ssx3_frontend_map_change_stage(&s->map,s->map.mode->map_stage,error):ssx3_frontend_map_change_world_stage(&s->map,s->map.mode->map_stage,error));}
 static int apply(struct ssx3_ui_context *base,int value,int *error)
 {
  (void)value;struct world_map *s=(void *)base;*error=0;
  if(s->abort_active){*error=EBUSY;return 0;}
  if(!s->apply_stage){if(base->first_screen&&!ssx3_ui_screen_set_active(base->first_screen,1,error))return 0;s->apply_stage=1;}
- if(s->apply_stage==1){if(!ssx3_frontend_map_set_world_stage(&s->map,s->map.mode->map_stage,error))return 0;s->apply_stage=2;}
+ if(s->apply_stage==1){if(!(s->kind==1?ssx3_frontend_map_set_stage(&s->map,s->map.mode->map_stage,error):ssx3_frontend_map_set_world_stage(&s->map,s->map.mode->map_stage,error)))return 0;s->apply_stage=2;}
  if(s->apply_stage==2){struct ssx3_native_game_audio *audio=s->game->process->frontend->audio;if(!audio){*error=ENODEV;return 0;}
   int ok=ssx3_native_game_audio_map_enter_gameplay(audio,s,error);if(audio->map_owner==s)s->audio_started=1;if(!ok)return 0;s->apply_stage=0;}return 1;
 }
@@ -112,6 +118,9 @@ static void deactivate(struct ssx3_ui_context *base,int value){(void)base;(void)
 static int close_screens(struct ssx3_ui_context *base,int *error)
 {
  struct world_map *s=(void *)base;*error=0;struct ssx3_native_game_audio *audio=s->game->process->frontend->audio;
+ if(s->replay_stop_retained){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_native_replay_stop_abort_continue(s->game->replay,s->game,s,&child);
+  if(child.operation_error&&!s->failure)s->failure=child.operation_error;if(child.cleanup_error&&!s->close_error)s->close_error=child.cleanup_error;
+  if(!child.completed){*error=e?e:EBUSY;return 0;}s->replay_stop_pending=s->replay_stop_retained=0;}
  if(s->mode_start_owned){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_game_mode_start_selected_owned_abort_continue(&s->game->process->game_mode,s,&child);
   if(child.operation_error&&!s->failure)s->failure=child.operation_error;if(child.cleanup_error&&!s->close_error)s->close_error=child.cleanup_error;
   if(!child.completed){*error=e?e:EBUSY;return 0;}s->mode_start_owned=0;}
@@ -155,6 +164,9 @@ static int post_input(struct ssx3_native_ui_input *input,struct ssx3_ui_context 
  if(!ssx3_native_ui_input_action(input,0x72,&pressed)){*error=EIO;return 0;}
  if(!pressed&&!ssx3_native_ui_input_action(input,0x73,&pressed)){*error=EIO;return 0;}if(!pressed)return 1;
  struct ssx3_frontend_map_ui_state *m=&s->map;int stage=m->mode->map_stage;
+ if(s->kind==1){if(stage==0){if(!ssx3_frontend_map_refresh_peak(m->map,m->background,m->catalog,m->services,m->unavailable_peaks,stage,1,m->hidden,error))return 0;return ssx3_frontend_map_refresh_stage(m,error);}
+  if(stage==1){if(!ssx3_frontend_map_refresh_group(m->map,m->background,m->catalog,m->services,m->mode->map_peak,stage,1,error))return 0;return ssx3_frontend_map_refresh_stage(m,error);}
+  if(stage==2)return ssx3_frontend_map_refresh_location(m->map,m->background,m->catalog,m->services,m->mode,m->locale,m->mode->map_peak,m->mode->map_group,stage,1,m->hidden,m->unavailable,error);return 1;}
  if(stage==0){if(!ssx3_frontend_map_refresh_world_peak(m->map,m->background,m->catalog,m->services,m->locale,m->unavailable_peaks,stage,m->confirming,error))return 0;}
  else if(stage==1){if(!ssx3_frontend_map_refresh_world_group(m->map,m->background,m->catalog,m->services,m->locale,m->mode->map_peak,stage,error))return 0;}
  else if(stage==2)return ssx3_frontend_map_refresh_world_location(m->map,m->background,m->catalog,m->services,m->mode,m->locale,m->mode->map_peak,m->mode->map_group,stage,m->confirming,m->unavailable,m->completed,error);
@@ -188,7 +200,7 @@ static int perform(struct world_map *s)
    if(!ssx3_game_services_restore_active_selection_snapshot(services,&native))return native?native:EIO;}s->action_stage=4;}
  if(s->action_stage==4){mode->selected_event=s->selected.id;
   if(s->special){struct ssx3_character_process *c=NULL;struct ssx3_game_services_data *data=NULL;e=ssx3_game_services_player_state_borrow_marshaled(services,&c,&data);if(e)return e;
-   if(mode->selection.event!=12||(mode->selection.session!=0&&mode->selection.session!=1))return ENOTSUP;
+   if(mode->selection.event!=12||mode->selection.session<0||mode->selection.session>2)return ENOTSUP;
    int retained=0;struct ssx3_sound_cancel_outcome child={0};e=ssx3_game_mode_select_event_owned_continue(mode,12,g->players,services,c,data,s,&retained,&child);s->mode_start_owned=retained;
    if(child.operation_error&&!s->failure)s->failure=child.operation_error;if(child.cleanup_error&&!s->close_error)s->close_error=child.cleanup_error;
    if(e||!child.completed||s->failure||s->close_error)return e?e:s->failure?s->failure:s->close_error?s->close_error:EBUSY;}s->action_stage=5;}
@@ -197,7 +209,7 @@ static int perform(struct world_map *s)
  if(s->action_stage==6){if(s->kind==2){e=pop_stack(s);if(e)return e;if(!s->special)g->state_fourteen.ready=1;}s->action_stage=7;}
  if(s->action_stage==7){if(!s->special&&(s->selected.argument==5||s->selected.argument==6)){struct ssx3_character_process *c=NULL;struct ssx3_game_services_data *data=NULL;
    e=ssx3_game_services_player_state_borrow_marshaled(services,&c,&data);if(e)return e;
-   int event=mode->selection.event,session=mode->selection.session;if(session<0||session>2||(event!=4&&event!=5&&(session==2||event<6||event>11)))return ENOTSUP;
+   int event=mode->selection.event,session=mode->selection.session;if(session<0||session>2||event<0||event>=13)return ENOTSUP;
    int retained=0;struct ssx3_sound_cancel_outcome child={0};e=ssx3_game_mode_select_event_owned_continue(mode,event,g->players,services,c,data,s,&retained,&child);s->mode_start_owned=retained;
    if(child.operation_error&&!s->failure)s->failure=child.operation_error;if(child.cleanup_error&&!s->close_error)s->close_error=child.cleanup_error;
    if(e||!child.completed||s->failure||s->close_error)return e?e:s->failure?s->failure:s->close_error?s->close_error:EBUSY;}s->action_stage=8;}
@@ -219,6 +231,20 @@ static int notice(struct ssx3_ui_context *base,struct ssx3_ui_object *v,uint32_t
 {
  struct world_map *s=(void *)base;struct ssx3_frontend_map_ui_state *m=&s->map;*error=0;if(s->failure){*error=s->failure;return 0;}
  if(s->abort_active){*error=EBUSY;return 0;}
+ if(s->kind==1){
+  if(!s->action_stage){int next=0;int old=m->mode->selection.category;
+   if(!ssx3_frontend_map_notice(m,v,code,&next,error))return 0;if(!next)return 1;
+   if(code==5){if(old!=m->mode->selection.category)ssx3_frontend_rules_clear(&s->game->process->frontend->frontend_rules);s->action_stage=101;}
+   else {if(ssx3_ui_engine_request_close_primary(base->engine,1)!=SSX3_UI_ENGINE_OK){*error=EINVAL;return 0;}base->state_flags=(uint16_t)((base->state_flags&0xc7ffu)|0x780u);return 1;}}
+  if(s->action_stage==101){if(!s->game->replay){*error=ENODATA;return 0;}struct ssx3_native_replay_stop_outcome out={0};int e=ssx3_native_replay_stop_continue(s->game->replay,s->game,s,&out);
+   s->replay_stop_pending=out.pending;s->replay_stop_retained=out.retained;if(out.consumed)s->action_stage=102;if(e){if(!out.pending)s->failure=e;*error=e;return 0;}if(!out.consumed){*error=EBUSY;return 0;}}
+  if(s->action_stage==102){int e=ssx3_gameplay_state_request_deferred(s->game,6,0);if(e){*error=e;return 0;}s->action_stage=103;}
+  if(s->action_stage==103){struct ssx3_native_first_state_process *f=s->game->process->frontend;
+   if(!f->game_loop||!s->game->process->startup){*error=ENODATA;return 0;}if(f->game_loop->next){*error=EBUSY;return 0;}
+   struct ssx3_native_game_state *next=NULL;struct ssx3_native_startup_state_context context={s->game->process->startup,f,f->start_services};
+   if(!ssx3_native_loading_pre_game_construct(&next,&context,error)){s->failure=*error?*error:EIO;return 0;}f->game_loop->next=next;s->action_stage=104;}
+  if(s->action_stage==104){if(ssx3_ui_engine_request_close_primary(base->engine,1)!=SSX3_UI_ENGINE_OK){*error=EINVAL;return 0;}base->state_flags=(uint16_t)((base->state_flags&0xc7ffu)|0x780u);s->action_stage=105;}return 1;
+ }
  if(!ssx3_game_services_map_notice_access(m->services,error))return 0;if(!v)return 1;int stage=m->mode->map_stage;uint32_t choice=v->command;
  if(code==5){if(s->action_stage){int e=perform(s);if(e){if(!((e==EBUSY||e==EAGAIN)&&ssx3_gameplay_world_map_pending(base)))s->failure=e;*error=e==EAGAIN?EBUSY:e;return 0;}return 1;}
   if(m->confirming){if(!play(s,6,error))return 0;if(choice){m->confirming=0;return choose(s,stage,0,error)&&ssx3_frontend_map_refresh_world_confirmation(m,error);}
@@ -273,6 +299,7 @@ int ssx3_gameplay_world_map_is_context(const struct ssx3_ui_context *base){retur
 int ssx3_gameplay_world_map_pending(const struct ssx3_ui_context *base)
 {
  if(!ssx3_gameplay_world_map_is_context(base))return 0;const struct world_map *s=(const void *)base;
+ if(s->kind==1)return s->action_stage==101&&s->replay_stop_pending&&!s->failure;
  struct ssx3_native_game_audio *audio=s->game->process->frontend->audio;if(s->abort_active||s->failure||!audio||!audio->owner)return 0;
  if(s->action_stage==9)return s->stop_waiting||(s->stop_owned&&(audio->stop_phase||audio->music_loop_stop_phase)&&!audio->stop_resume_error&&!audio->stop_abort_error);
  if(s->action_stage==10)return s->prepare_owned&&audio->owner->gameplay_events.prepare_stage&&!audio->owner->gameplay_events.prepare_error;
@@ -289,6 +316,8 @@ static int world_map_open(struct ssx3_native_gameplay_state *g,struct ssx3_ui_co
 }
 int ssx3_gameplay_world_map_open(struct ssx3_native_gameplay_state *g,struct ssx3_ui_context **out)
 {return world_map_open(g,out,2);}
+int ssx3_gameplay_world_map_open_results(struct ssx3_native_gameplay_state *g,struct ssx3_ui_context **out)
+{return world_map_open(g,out,1);}
 int ssx3_gameplay_world_map_open_state14(struct ssx3_native_gameplay_state *g,struct ssx3_ui_context **slot)
 {if(!g||!g->process||!slot||*slot||!g->state_service.current_present||g->state_service.current!=14)return EINVAL;struct ssx3_game_mode_process *m=&g->process->game_mode;int course=m->selection.course;if(!m->prepared||course<0||course>=23)return EINVAL;int kind=m->map_catalog.course_id[course]>=17&&m->selection.category==4?3:4;return world_map_open(g,slot,kind);}
 int ssx3_gameplay_world_map_retire(struct ssx3_ui_context *base)

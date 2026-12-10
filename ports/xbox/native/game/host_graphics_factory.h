@@ -36,6 +36,7 @@ struct ssx3_host_graphics_plan {
 struct ssx3_host_graphics_options {
  uint32_t version,adapter,native_policy,maximum_resources;
  size_t maximum_gpu_bytes,maximum_readback_bytes;
+ uint32_t surface_width,surface_height;
 };
 struct ssx3_host_graphics_outcome {
  enum ssx3_host_graphics_code code;

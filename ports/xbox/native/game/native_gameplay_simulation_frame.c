@@ -36,6 +36,8 @@
 #include <stdatomic.h>
 #include <stdint.h>
 #include <string.h>
+#include <stdlib.h>
+#include <time.h>
 
 int ssx3_gameplay_cancellation_busy(const struct ssx3_native_gameplay_state *g)
 {
@@ -145,13 +147,59 @@ static int simulation_effect(struct ssx3_native_gameplay_state *g,unsigned bucke
   .rail=&g->process->rail,.render=g->world->render,.process=g->process,.delta=delta};
  return ssx3_game_effect_bucket_update(&g->process->effect_buckets,(int32_t)bucket,&c);
 }
+struct simulation_timing_call {uint64_t stages[32];uint64_t start;};
+struct simulation_timing_scope {struct simulation_timing_call *call;uint64_t start;unsigned stage;};
+static _Thread_local struct simulation_timing_call *simulation_timing_active;
+static _Thread_local int simulation_timing_enabled=-1;
+static uint64_t simulation_timing_now(void)
+{
+ struct timespec now;if(clock_gettime(CLOCK_MONOTONIC,&now))return 0;
+ return (uint64_t)now.tv_sec*UINT64_C(1000000000)+(uint64_t)now.tv_nsec;
+}
+#if defined(__GNUC__) || defined(__clang__)
+static struct simulation_timing_scope simulation_timing_begin(unsigned stage)
+{
+ struct simulation_timing_scope value={simulation_timing_active,0,stage};
+ if(value.call)value.start=simulation_timing_now();return value;
+}
+static void simulation_timing_end(struct simulation_timing_scope *scope)
+{
+ if(!scope->call||!scope->start||scope->stage>=32)return;
+ uint64_t now=simulation_timing_now();if(now<scope->start)return;
+ uint64_t delta=now-scope->start,*sum=&scope->call->stages[scope->stage];
+ *sum=UINT64_MAX-*sum<delta?UINT64_MAX:*sum+delta;
+}
+#define SIMULATION_TIMING(stage) struct simulation_timing_scope timing_scope __attribute__((cleanup(simulation_timing_end)))=simulation_timing_begin(stage)
+#else
+#define SIMULATION_TIMING(stage)
+#endif
 static int ssx3_gameplay_simulation_frame_run(struct ssx3_native_gameplay_state *,int *);
 int ssx3_gameplay_simulation_frame(struct ssx3_native_gameplay_state *g,int *completed)
 {
  if(!completed)return EINVAL;*completed=0;
  struct ssx3_native_actor_operation operation={0};
  int e=ssx3_replay_restore_frame_enter(g,&operation,SSX3_REPLAY_SOURCE_SIMULATION);if(e)return e;
- e=ssx3_gameplay_simulation_frame_run(g,completed);int ended=ssx3_replay_restore_frame_leave(g,&operation);return e?e:ended;
+ if(simulation_timing_enabled<0){const char *value=getenv("SSX3_PROFILE_FRAMES");simulation_timing_enabled=value&&!strcmp(value,"1");}
+ if(!simulation_timing_enabled){e=ssx3_gameplay_simulation_frame_run(g,completed);int ended=ssx3_replay_restore_frame_leave(g,&operation);return e?e:ended;}
+ struct simulation_timing_call timing={0};struct simulation_timing_call *prior=simulation_timing_active;
+ uint32_t before=0;unsigned before_known=g->field_a8_ready;
+ if(before_known)memcpy(&before,&g->field_a8,4);
+ timing.start=simulation_timing_now();simulation_timing_active=&timing;
+ e=ssx3_gameplay_simulation_frame_run(g,completed);
+ uint32_t after=0;unsigned after_known=g->field_a8_ready,stage=g->simulation_frame.stage;
+ if(after_known)memcpy(&after,&g->field_a8,4);
+ int ended=ssx3_replay_restore_frame_leave(g,&operation);
+ simulation_timing_active=prior;
+ if(timing.start){
+  uint64_t now=simulation_timing_now(),duration=now>=timing.start?now-timing.start:0;
+  int result=e?e:ended;
+  if(duration>=UINT64_C(16000000)||(before_known&&after_known&&after!=before&&after%120u==0)||(result&&result!=EBUSY&&result!=EAGAIN)){
+   char text[2048];int used=snprintf(text,sizeof text,"NATIVE_SIMULATION_TIMING frame_before=%u frame_after=%u frame_known=%u/%u monotonic_ns=%llu duration_ns=%llu result=%d completed=%d stage=%u stages_ns=",before,after,before_known,after_known,(unsigned long long)now,(unsigned long long)duration,result,*completed,stage);
+   for(unsigned i=0;i<32&&used>0&&(size_t)used<sizeof text;i++)if(timing.stages[i]){int n=snprintf(text+(size_t)used,sizeof text-(size_t)used,"%u:%llu,",i,(unsigned long long)timing.stages[i]);if(n<0)break;used+=n;}
+   if(used>0){size_t length=(size_t)used<sizeof text-1?(size_t)used:sizeof text-2;text[length++]='\n';(void)fwrite(text,1,length,stderr);}
+  }
+ }
+ return e?e:ended;
 }
 static int ssx3_gameplay_simulation_frame_run(struct ssx3_native_gameplay_state *g,int *completed)
 {
@@ -171,9 +219,9 @@ static int ssx3_gameplay_simulation_frame_run(struct ssx3_native_gameplay_state 
  if(!g->simulation_frame.stage){g->simulation_frame.prior_three=g->state_service.current_present&&g->state_service.current==3;g->simulation_frame.stage=1;
   e=simulation_script_acquire(g);if(e)return simulation_error(g,e);
   e=simulation_sound_acquire(g);if(e)return simulation_error(g,e);}
- if(g->simulation_frame.stage==1){e=ssx3_gameplay_input_gate_ready(g,&ready);if(e)return simulation_error(g,e);
+ if(g->simulation_frame.stage==1){SIMULATION_TIMING(1);e=ssx3_gameplay_input_gate_ready(g,&ready);if(e)return simulation_error(g,e);
   g->simulation_frame.stage=ready?2:5;}
- if(g->simulation_frame.stage==2){e=ssx3_gameplay_state_scheduler_frame(g);
+ if(g->simulation_frame.stage==2){SIMULATION_TIMING(2);e=ssx3_gameplay_state_scheduler_frame(g);
   if(e){static unsigned reports;if(reports++<16)fprintf(stderr,"STATE2_SCHEDULER_FAILURE error=%d current=%d pending=%d pending_arg=%d entry=%u phase=%u/%d mode=%d category=%d session=%d event=%d replay=%d flags=%u two_active=%u two_stage=%u one_stage=%u\n",e,g->state_service.current,g->state_service.pending,g->state_service.pending_argument,g->state_service.entry_incomplete,g->state_service.phase_present,g->state_service.phase_pending,g->state_service.state_one_mode,g->process->game_mode.selection.category,g->process->game_mode.selection.session,g->process->game_mode.selection.event,g->replay->state,g->process->camera.frame_flags,g->state_two.active,g->state_two.stage,g->state_service.state_one_update_stage);
    if((e==EBUSY||e==EAGAIN)&&(ssx3_gameplay_state_sixteen_pending(g)||simulation_startgate_pending(g)||simulation_state_five_pending(g)||(g->state_three_update.stage==8&&!g->state_three_update.error&&!g->state_three_update.cleanup_error&&g->state_three_update.music_owned&&g->state_three_update.music_pending)||
    (g->state_service.state_one_source_owner&&g->state_service.state_one_update_pending&&!g->state_service.state_one_update_error)||
@@ -197,46 +245,46 @@ static int ssx3_gameplay_simulation_frame_run(struct ssx3_native_gameplay_state 
    (((!g->state_fourteen.error&&g->state_fourteen.stage==4)||(!g->state_fifteen.error&&g->state_fifteen.entry_stage==4)||
       (!g->state_thirteen.error&&g->state_thirteen.stage==7))&&!g->course_restart.error&&g->course_restart.pending)))return e;return simulation_error(g,e);}
   g->simulation_frame.stage=3;}
- if(g->simulation_frame.stage==3){if(g->simulation_frame.prior_three){e=ssx3_game_effect_bucket_merge(&g->process->effect_buckets,1);if(e)return simulation_error(g,e);}g->simulation_frame.stage=4;}
- if(g->simulation_frame.stage==4){if(!(g->process->camera.frame_flags&1u)){e=ssx3_native_replay_frame(g->replay,g);if(e){if((e==EBUSY||e==EAGAIN)&&g->replay->timeline&&!g->replay->timeline->error)return e;return simulation_error(g,e);}}g->simulation_frame.stage=25;}
- if(g->simulation_frame.stage==25){g->simulation_frame.stage=(!ssx3_native_replay_skip_simulation(g->replay)&&!(g->process->camera.frame_flags&8u))?27:5;}
- if(g->simulation_frame.stage==27){e=simulation_script(g);if(e){struct ssx3_script_course *c=&g->script_channels->course;
+ if(g->simulation_frame.stage==3){SIMULATION_TIMING(3);if(g->simulation_frame.prior_three){e=ssx3_game_effect_bucket_merge(&g->process->effect_buckets,1);if(e)return simulation_error(g,e);}g->simulation_frame.stage=4;}
+ if(g->simulation_frame.stage==4){SIMULATION_TIMING(4);if(!(g->process->camera.frame_flags&1u)){e=ssx3_native_replay_frame(g->replay,g);if(e){if((e==EBUSY||e==EAGAIN)&&g->replay->timeline&&!g->replay->timeline->error)return e;return simulation_error(g,e);}}g->simulation_frame.stage=25;}
+ if(g->simulation_frame.stage==25){SIMULATION_TIMING(25);g->simulation_frame.stage=(!ssx3_native_replay_skip_simulation(g->replay)&&!(g->process->camera.frame_flags&8u))?27:5;}
+ if(g->simulation_frame.stage==27){SIMULATION_TIMING(27);e=simulation_script(g);if(e){struct ssx3_script_course *c=&g->script_channels->course;
    if((e==EBUSY||e==EAGAIN)&&c->phase_end_waiting&&!c->frame_error&&!c->phase_end_abort_error&&!c->phase_end_operation_error&&!c->phase_end_cleanup_error)return e;
    return simulation_error(g,c->frame_error?c->frame_error:c->phase_end_operation_error?c->phase_end_operation_error:
     c->phase_end_cleanup_error?c->phase_end_cleanup_error:c->phase_end_abort_error?c->phase_end_abort_error:e);}g->simulation_frame.stage=5;}
- if(g->simulation_frame.stage==5){flags=g->process->camera.frame_flags;if((flags&1u)||ssx3_native_replay_skip_simulation(g->replay))g->simulation_frame.stage=11;else g->simulation_frame.stage=6;}
- if(g->simulation_frame.stage==6){e=ssx3_gameplay_input_gate_consume(g,&ready);if(e)return simulation_error(g,e);
+ if(g->simulation_frame.stage==5){SIMULATION_TIMING(5);flags=g->process->camera.frame_flags;if((flags&1u)||ssx3_native_replay_skip_simulation(g->replay))g->simulation_frame.stage=11;else g->simulation_frame.stage=6;}
+ if(g->simulation_frame.stage==6){SIMULATION_TIMING(6);e=ssx3_gameplay_input_gate_consume(g,&ready);if(e)return simulation_error(g,e);
   if(!ready)g->simulation_frame.stage=11;else g->simulation_frame.stage=7;}
- if(g->simulation_frame.stage==7){int blocked=0;e=ssx3_native_gameplay_course_input_frame(g,&blocked);if(e)return simulation_error(g,e);
+ if(g->simulation_frame.stage==7){SIMULATION_TIMING(7);int blocked=0;e=ssx3_native_gameplay_course_input_frame(g,&blocked);if(e)return simulation_error(g,e);
   g->simulation_frame.stage=blocked?11:8;}
- if(g->simulation_frame.stage==8){if(!(g->process->camera.frame_flags&2u)){e=simulation_effect(g,1);if(e)return simulation_error(g,e);}g->simulation_frame.stage=9;}
- if(g->simulation_frame.stage==9){e=simulation_effect(g,5);if(e)return simulation_error(g,e);g->simulation_frame.stage=10;}
- if(g->simulation_frame.stage==10){e=simulation_effect(g,6);if(e)return simulation_error(g,e);g->simulation_frame.stage=12;}
- if(g->simulation_frame.stage==11){e=simulation_effect(g,5);if(e)return simulation_error(g,e);g->simulation_frame.stage=20;}
- if(g->simulation_frame.stage==12){if(!(g->process->camera.frame_flags&2u)){e=ssx3_game_effect_bucket_spatial(&g->process->effect_buckets,1);if(e)return simulation_error(g,e);}g->simulation_frame.stage=13;}
- if(g->simulation_frame.stage==13){e=ssx3_player_manager_frame(g->players,&done);
+ if(g->simulation_frame.stage==8){SIMULATION_TIMING(8);if(!(g->process->camera.frame_flags&2u)){e=simulation_effect(g,1);if(e)return simulation_error(g,e);}g->simulation_frame.stage=9;}
+ if(g->simulation_frame.stage==9){SIMULATION_TIMING(9);e=simulation_effect(g,5);if(e)return simulation_error(g,e);g->simulation_frame.stage=10;}
+ if(g->simulation_frame.stage==10){SIMULATION_TIMING(10);e=simulation_effect(g,6);if(e)return simulation_error(g,e);g->simulation_frame.stage=12;}
+ if(g->simulation_frame.stage==11){SIMULATION_TIMING(11);e=simulation_effect(g,5);if(e)return simulation_error(g,e);g->simulation_frame.stage=20;}
+ if(g->simulation_frame.stage==12){SIMULATION_TIMING(12);if(!(g->process->camera.frame_flags&2u)){e=ssx3_game_effect_bucket_spatial(&g->process->effect_buckets,1);if(e)return simulation_error(g,e);}g->simulation_frame.stage=13;}
+ if(g->simulation_frame.stage==13){SIMULATION_TIMING(13);e=ssx3_player_manager_frame(g->players,&done);
   if(e){if((e==EBUSY||e==EAGAIN)&&g->players->frame.active&&!g->players->frame.error)return e;return simulation_error(g,e);}
   if(!done)return EBUSY;g->simulation_frame.stage=14;}
- if(g->simulation_frame.stage==14){if(!(g->process->camera.frame_flags&16u)){e=simulation_effect(g,2);if(e)return simulation_error(g,e);}g->simulation_frame.stage=15;}
- if(g->simulation_frame.stage==15){if(!(g->process->camera.frame_flags&4u)){e=simulation_effect(g,3);if(e)return simulation_error(g,e);}g->simulation_frame.stage=16;}
- if(g->simulation_frame.stage==16){e=ssx3_wscript_process_frame(script,&g->world->parent.grid.world);
+ if(g->simulation_frame.stage==14){SIMULATION_TIMING(14);if(!(g->process->camera.frame_flags&16u)){e=simulation_effect(g,2);if(e)return simulation_error(g,e);}g->simulation_frame.stage=15;}
+ if(g->simulation_frame.stage==15){SIMULATION_TIMING(15);if(!(g->process->camera.frame_flags&4u)){e=simulation_effect(g,3);if(e)return simulation_error(g,e);}g->simulation_frame.stage=16;}
+ if(g->simulation_frame.stage==16){SIMULATION_TIMING(16);e=ssx3_wscript_process_frame(script,&g->world->parent.grid.world);
   if(e){if((e==EBUSY||e==EAGAIN)&&!script->frame_transition_error&&!script->mission_frame.error&&
     (script->frame_transition_stage||ssx3_native_gameplay_course_input_operation_pending(g)||script->vm_continuation||(script->frame_transition==4&&script->challenge_failure.stage&&!script->challenge_failure.error)))return e;return simulation_error(g,e);}g->simulation_frame.stage=17;}
- if(g->simulation_frame.stage==17){if(!g->crowd2d)return simulation_error(g,ENODATA);e=ssx3_grid_crowd2d_frame(g->crowd2d);if(e)return simulation_error(g,e);g->simulation_frame.stage=18;}
- if(g->simulation_frame.stage==18){if(!g->crowd3d)return simulation_error(g,ENODATA);e=ssx3_grid_crowd3d_frame(g->crowd3d);if(e)return simulation_error(g,e);g->simulation_frame.stage=19;}
- if(g->simulation_frame.stage==19){if(!g->effect_groups)return simulation_error(g,ENODATA);e=ssx3_grid_effect_groups_frame(g->effect_groups,g->process);if(e)return simulation_error(g,e);
+ if(g->simulation_frame.stage==17){SIMULATION_TIMING(17);if(!g->crowd2d)return simulation_error(g,ENODATA);e=ssx3_grid_crowd2d_frame(g->crowd2d);if(e)return simulation_error(g,e);g->simulation_frame.stage=18;}
+ if(g->simulation_frame.stage==18){SIMULATION_TIMING(18);if(!g->crowd3d)return simulation_error(g,ENODATA);e=ssx3_grid_crowd3d_frame(g->crowd3d);if(e)return simulation_error(g,e);g->simulation_frame.stage=19;}
+ if(g->simulation_frame.stage==19){SIMULATION_TIMING(19);if(!g->effect_groups)return simulation_error(g,ENODATA);e=ssx3_grid_effect_groups_frame(g->effect_groups,g->process);if(e)return simulation_error(g,e);
   e=ssx3_game_effect_bucket_merge(&g->process->effect_buckets,1);if(e)return simulation_error(g,e);g->simulation_frame.stage=21;}
- if(g->simulation_frame.stage==20){if(!(g->process->camera.frame_flags&4u)){e=simulation_effect(g,3);if(e)return simulation_error(g,e);}g->simulation_frame.stage=21;}
- if(g->simulation_frame.stage==21){e=simulation_effect(g,4);if(e)return simulation_error(g,e);g->simulation_frame.view=0;g->simulation_frame.stage=26;}
- if(g->simulation_frame.stage==26){int32_t state=g->replay->state;
+ if(g->simulation_frame.stage==20){SIMULATION_TIMING(20);if(!(g->process->camera.frame_flags&4u)){e=simulation_effect(g,3);if(e)return simulation_error(g,e);}g->simulation_frame.stage=21;}
+ if(g->simulation_frame.stage==21){SIMULATION_TIMING(21);e=simulation_effect(g,4);if(e)return simulation_error(g,e);g->simulation_frame.view=0;g->simulation_frame.stage=26;}
+ if(g->simulation_frame.stage==26){SIMULATION_TIMING(26);int32_t state=g->replay->state;
   g->simulation_frame.stage=state==3?24:22;}
- if(g->simulation_frame.stage==22){while(g->simulation_frame.view<g->views->active_count){
+ if(g->simulation_frame.stage==22){SIMULATION_TIMING(22);while(g->simulation_frame.view<g->views->active_count){
    if(g->views->active_count>2||g->views->active_count>g->views->camera_count)return simulation_error(g,ERANGE);
    struct ssx3_game_view *v=g->views->owned_views[g->simulation_frame.view];if(!v)return simulation_error(g,ENODATA);
    e=ssx3_game_view_update(v);if(e){if((e==EBUSY||e==EAGAIN)&&v->controller&&v->controller->frame_replay_op.stage&&!v->controller->frame_replay_op.error)return e;return simulation_error(g,e);}++g->simulation_frame.view;}
   g->simulation_frame.stage=24;}
- if(g->simulation_frame.stage==24){uint32_t bits=(uint32_t)g->field_a8+1u;memcpy(&g->field_a8,&bits,4);g->simulation_frame.view=0;g->simulation_frame.stage=23;}
- if(g->simulation_frame.stage==23){struct ssx3_native_game_audio *audio=g->process->frontend->audio;
+ if(g->simulation_frame.stage==24){SIMULATION_TIMING(24);uint32_t bits=(uint32_t)g->field_a8+1u;memcpy(&g->field_a8,&bits,4);g->simulation_frame.view=0;g->simulation_frame.stage=23;}
+ if(g->simulation_frame.stage==23){SIMULATION_TIMING(23);struct ssx3_native_game_audio *audio=g->process->frontend->audio;
   struct ssx3_world_audio_process *world_audio=audio&&audio->owner&&audio->owner->process?audio->owner->process->world_audio:NULL;
   if(!g->property_caches||!world_audio)return simulation_error(g,ENODATA);
   while(g->simulation_frame.view<g->views->active_count){unsigned i=g->simulation_frame.view;

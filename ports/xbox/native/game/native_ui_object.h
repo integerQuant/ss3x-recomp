@@ -15,6 +15,7 @@ struct ssx3_ui_node_ops {
  int (*input)(struct ssx3_ui_object *,struct ssx3_native_ui_input *,int *consumed,int *native_error);
  void (*extent)(const struct ssx3_ui_object *,float out[3]);
  void (*set_extent)(struct ssx3_ui_object *,const float value[3]);
+ void (*set_color)(struct ssx3_ui_object *,const float color[4]);
 };
 struct ssx3_ui_object {
  struct ssx3_ui_property_target property_target;
@@ -51,6 +52,8 @@ void ssx3_ui_object_update(struct ssx3_ui_object *,uint32_t frame);
 int ssx3_ui_node_input(struct ssx3_ui_object *,struct ssx3_native_ui_input *,int *consumed,int *native_error);
 /* Native +50 dispatch; the inherited B9D90 setter copies three cells. */
 void ssx3_ui_node_set_extent(struct ssx3_ui_object *,const float value[3]);
+/* Native +28 dispatch; inherited B9D20 copies color[0..3], UIMesh updates vertices. */
+void ssx3_ui_node_set_color(struct ssx3_ui_object *,const float color[4]);
 void ssx3_ui_node_update(struct ssx3_ui_object *,uint32_t frame);
 /* B9D00 / original virtual+20: display visibility, separate from input. */
 void ssx3_ui_object_set_visible(struct ssx3_ui_object *,int visible);

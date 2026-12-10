@@ -81,7 +81,7 @@ int ssx3_native_gameplay_return_from_challenge(struct ssx3_native_gameplay_state
  if(o->return_stage==8){
   struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
   e=ssx3_game_services_player_state_borrow_marshaled(services,&characters,&data);if(e)goto failed;int32_t event=mode->selection.event;
-  if(event!=0&&(event<1||event>5)&&event!=12){e=ENOTSUP;goto failed;}
+  if(event<0||event>=13){e=ENOTSUP;goto failed;}
   int retained=0;struct ssx3_sound_cancel_outcome child={0};e=ssx3_game_mode_select_event_owned_continue(mode,event,g->players,services,characters,data,o,&retained,&child);
   o->return_mode_owned=retained;if(e||child.operation_error||child.cleanup_error){if(!e)e=child.operation_error?child.operation_error:child.cleanup_error;goto failed;}if(!child.completed){e=EBUSY;goto failed;}o->return_stage=9;
  }

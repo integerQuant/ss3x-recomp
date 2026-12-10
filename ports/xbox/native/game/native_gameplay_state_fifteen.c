@@ -59,7 +59,7 @@ int ssx3_gameplay_state_abort_fifteen_continue(struct ssx3_native_gameplay_state
  if(g->state_fifteen.mode_start_owned){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_game_mode_start_selected_owned_abort_continue(&g->process->game_mode,&g->state_fifteen,&child);ssx3_runtime_cancel_join(c,&child);
   if(!child.completed)return ssx3_runtime_cancel_wait_child(c,out,e,&child);g->state_fifteen.mode_start_owned=0;}
  if(g->state_fifteen.select_stage==1&&(g->state_two.active||g->state_fourteen.active))return ssx3_runtime_cancel_pending(c,out,EBUSY);
- if(c->cursor==0){if(g->course_restart.stage||g->cancellations.restart.active){struct ssx3_sound_cancel_outcome child={0};
+ if(c->cursor==0){if(g->course_restart.stage||g->course_restart.input_owned||g->cancellations.restart.active){struct ssx3_sound_cancel_outcome child={0};
    int e=ssx3_gameplay_course_restart_abort_continue(g,&child);ssx3_runtime_cancel_join(c,&child);
    if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);}c->cursor=1;}
  if(g->state_fifteen.shape){struct ssx3_transition_manager *m=g->transition[0];

@@ -37,6 +37,7 @@ struct ssx3_audio_voice_group {
  uint8_t envelope_count,envelope_index;
  int8_t envelope_release;
  uint32_t handle;
+ int acquire_cleanup_error;
  int16_t bank_slot,base_pan,pan_secondary,base_cents,bend_range;
  int8_t bend_controller;
  struct ssx3_audio_gain_table pitch_modulation;

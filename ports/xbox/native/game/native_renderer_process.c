@@ -41,6 +41,7 @@ static unsigned retained_graphics_owners(const struct ssx3_graphics *g)
  count+=!!g->color_target+!!g->depth_target+!!g->pending_texture+!!g->retired_texture;
  for(unsigned i=0;i<3;i++)count+=!!g->draw_texture_hold[i];
  for(unsigned i=0;i<4;i++)count+=!!g->bound_texture[i];
+ count+=g->tex_cache_count;
  return count;
 }
 int ssx3_renderer_process_quiesce_failure(struct ssx3_renderer_process *p)

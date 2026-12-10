@@ -22,6 +22,7 @@ int ssx3_native_gameplay_course_input_start_mode(struct ssx3_native_gameplay_sta
 int ssx3_native_gameplay_course_input_operation_active(const struct ssx3_native_gameplay_state *);
 int ssx3_native_gameplay_course_input_operation_pending(const struct ssx3_native_gameplay_state *);
 int ssx3_native_gameplay_course_input_owns_operation(const struct ssx3_native_gameplay_state *);
+int ssx3_native_gameplay_course_input_is_restart_child(const struct ssx3_native_gameplay_state *,const void *);
 int ssx3_native_gameplay_course_input_abort_continue(struct ssx3_native_gameplay_state *,struct ssx3_sound_cancel_outcome *);
 int ssx3_native_gameplay_course_input_stop_mode(struct ssx3_native_gameplay_state *);
 int ssx3_native_gameplay_course_input_stop_recording(struct ssx3_native_gameplay_state *);

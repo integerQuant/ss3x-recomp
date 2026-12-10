@@ -125,6 +125,7 @@ struct ssx3_vk_runtime_draw_request {
  VkPrimitiveTopology topology;
  VkCullModeFlags cull_mode; VkFrontFace front_face;
  uint32_t width,height,scissor_x,scissor_y,scissor_width,scissor_height;
+ uint32_t logical_width,logical_height;
  VkViewport viewport;
  VkColorComponentFlags color_mask; uint32_t depth_enable,depth_write; VkCompareOp depth_func;
  uint32_t stencil_enable;VkStencilOpState stencil;
@@ -155,12 +156,14 @@ struct ssx3_vk_runtime_draw_target {
 /* Bounded owner-held prepared draws; callers retain exact target/texture
  * image owners and serialize all their mutations until close. Successful
  * append means prepared, not GPU submitted or completed. */
-#define SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT 8u
+#define SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT 2048u
 struct ssx3_vk_runtime_draw_batch;
 enum ssx3_vk_status ssx3_vk_runtime_draw_batch_open(struct ssx3_vk_context *,
  struct ssx3_vk_runtime_pipeline_cache **,struct ssx3_vk_runtime_draw_batch **,const struct ssx3_vk_runtime_draw_target *);
 enum ssx3_vk_status ssx3_vk_runtime_draw_batch_append(struct ssx3_vk_context *,
  struct ssx3_vk_runtime_draw_batch *,const struct ssx3_vk_runtime_draw_request *);
+enum ssx3_vk_status ssx3_vk_runtime_draw_batch_append_target(struct ssx3_vk_context *,
+ struct ssx3_vk_runtime_draw_batch *,const struct ssx3_vk_runtime_draw_target *,const struct ssx3_vk_runtime_draw_request *);
 enum ssx3_vk_status ssx3_vk_runtime_draw_batch_submit(struct ssx3_vk_context *,
  struct ssx3_vk_runtime_draw_batch *);
 enum ssx3_vk_status ssx3_vk_runtime_draw_batch_wait(struct ssx3_vk_context *,

@@ -51,7 +51,7 @@ static enum ssx3_vk_status idle(struct ssx3_vk_context*c,const char*op){
 /* Semantic emptiness does not depend on struct padding representations. */
 static int empty_image(const struct ssx3_vk_image*i){
  return i&&!i->original_self&&!i->owner&&!i->owner_cookie&&!i->image&&!i->view&&!i->memory&&!i->allocation_size&&!i->reserved_size&&
- !i->width&&!i->height&&!i->levels&&!i->format&&!i->usage&&!i->aspect&&!i->layout&&!i->layout_known&&!i->depth_encoding&&!i->registered&&!i->content_version&&!i->frame_users;
+ !i->width&&!i->height&&!i->levels&&!i->format&&!i->usage&&!i->aspect&&!i->layout&&!i->layout_known&&!i->depth_encoding&&!i->registered&&!i->image_id&&!i->content_version&&!i->frame_users;
 }
 static int empty_buffer(const struct ssx3_vk_buffer*b){
  return !b->original_self&&!b->owner&&!b->owner_cookie&&!b->buffer&&!b->memory&&!b->mapped&&!b->size&&!b->allocation_size&&!b->properties&&!b->registered;
@@ -93,7 +93,7 @@ enum ssx3_vk_status ssx3_vk_image_open(struct ssx3_vk_context*c,struct ssx3_vk_i
  VkImageFormatProperties limits;VkResult r=vkGetPhysicalDeviceImageFormatProperties(c->physical,f,VK_IMAGE_TYPE_2D,VK_IMAGE_TILING_OPTIMAL,usage,0,&limits);
  if(r!=VK_SUCCESS)return native(c,r,"vkGetPhysicalDeviceImageFormatProperties");
  if(w>limits.maxExtent.width||h>limits.maxExtent.height||levels>limits.maxMipLevels||!(limits.sampleCounts&VK_SAMPLE_COUNT_1_BIT))return refusef(c,SSX3_VK_LIMIT,"image_open","actual geometry=%ux%u/%u max=%ux%u/%u samples=%#x required sample1",w,h,levels,limits.maxExtent.width,limits.maxExtent.height,limits.maxMipLevels,limits.sampleCounts);
- s=ssx3_vk_child_open(c);if(s)return s;i->original_self=i;i->owner=c;i->owner_cookie=c->owner_cookie;i->registered=1;
+ s=ssx3_vk_child_open(c);if(s)return s;i->original_self=i;i->owner=c;i->owner_cookie=c->owner_cookie;i->registered=1;i->image_id=++c->next_image_id;
  i->width=w;i->height=h;i->levels=levels;i->format=f;i->usage=usage;i->aspect=aspect;i->depth_encoding=encoding;i->layout=VK_IMAGE_LAYOUT_UNDEFINED;i->layout_known=1;
  VkImageCreateInfo ci={.sType=VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,.imageType=VK_IMAGE_TYPE_2D,.format=f,.extent={w,h,1},.mipLevels=levels,.arrayLayers=1,.samples=VK_SAMPLE_COUNT_1_BIT,.tiling=VK_IMAGE_TILING_OPTIMAL,.usage=usage,.sharingMode=VK_SHARING_MODE_EXCLUSIVE,.initialLayout=VK_IMAGE_LAYOUT_UNDEFINED};
  VkImage created_image=VK_NULL_HANDLE;r=vkCreateImage(c->device,&ci,NULL,&created_image);if(r!=VK_SUCCESS)return native(c,r,"vkCreateImage");i->image=created_image;
@@ -318,8 +318,8 @@ done:
 }
 enum ssx3_vk_status ssx3_vk_viewport_record(struct ssx3_vk_context*c,const VkViewport*v,const VkRect2D*r,struct ssx3_vk_viewport_effects*out){
  enum ssx3_vk_status s=context(c,"viewport_record",0);if(s)return s;s=idle(c,"viewport_record");if(s)return s;
- if(!v||!r||!out||!isfinite(v->x)||!isfinite(v->y)||!isfinite(v->width)||!isfinite(v->height)||!isfinite(v->minDepth)||!isfinite(v->maxDepth)||v->x!=0||v->y!=0||v->width!=640||v->height!=480||v->minDepth!=0||v->maxDepth!=1||r->offset.x||r->offset.y||r->extent.width!=640||r->extent.height!=480)return refuse(c,SSX3_VK_PROFILE,"viewport_record","exact640x480 viewport/scissor depth0..1 required");
- if(c->properties.limits.maxViewportDimensions[0]<640||c->properties.limits.maxViewportDimensions[1]<480||c->properties.limits.viewportBoundsRange[0]>0||c->properties.limits.viewportBoundsRange[1]<640)return refuse(c,SSX3_VK_LIMIT,"viewport_record","actual viewport limits refused");
+ if(!v||!r||!out||!isfinite(v->x)||!isfinite(v->y)||!isfinite(v->width)||!isfinite(v->height)||!isfinite(v->minDepth)||!isfinite(v->maxDepth)||v->x!=0||v->y!=0||!((v->width==640&&v->height==480)||(v->width==1280&&v->height==960))||v->minDepth!=0||v->maxDepth!=1||r->offset.x||r->offset.y||r->extent.width!=(uint32_t)v->width||r->extent.height!=(uint32_t)v->height)return refuse(c,SSX3_VK_PROFILE,"viewport_record","supported viewport/scissor depth0..1 required");
+ if(c->properties.limits.maxViewportDimensions[0]<(uint32_t)v->width||c->properties.limits.maxViewportDimensions[1]<(uint32_t)v->height||c->properties.limits.viewportBoundsRange[0]>0||c->properties.limits.viewportBoundsRange[1]<v->width||c->properties.limits.viewportBoundsRange[1]<v->height)return refuse(c,SSX3_VK_LIMIT,"viewport_record","actual viewport limits refused");
  reset_error(c);struct ssx3_vk_viewport_effects e={0};e.viewport=*v;e.scissor=*r;e.attempted=1;
  s=ssx3_vk_command_begin(c);if(s)goto end;
  vkCmdSetViewport(c->command,0,1,v);vkCmdSetScissor(c->command,0,1,r);e.recorded=1;

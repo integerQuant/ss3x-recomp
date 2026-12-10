@@ -56,7 +56,7 @@ void ssx3_native_produce_animated_points(struct ssx3_renderer *r,struct ssx3_com
   cmd->target_origin[i]=in->target[0][i];
   for (unsigned j=0;j<3;j++) cmd->effect.target_basis[j][i]=in->target[j+1][i];
  }
- cmd->effect.size_envelope[3]=in->size_input[3];
+ cmd->effect.lifetime_gate[0]=in->size_input[3];
  uint32_t next_bits=(uint32_t)in->frame_index+1u;int32_t next;
  memcpy(&next,&next_bits,sizeof next);
  float next_frame=ssx3_native_original_i32_f32(next);
@@ -64,7 +64,7 @@ void ssx3_native_produce_animated_points(struct ssx3_renderer *r,struct ssx3_com
  cmd->effect.size_envelope[0]=ssx3_native_original_mul_f32(r->globals->effect_size_scale,in->size_input[2]);
  cmd->effect.size_envelope[1]=ssx3_native_original_mul_f32(r->globals->effect_size_scale,in->size_input[0]);
  cmd->effect.size_envelope[2]=ssx3_native_original_mul_f32(r->globals->effect_size_scale,in->size_input[4]);
- cmd->effect.lifetime_gate[0]=in->size_input[1];
+ cmd->effect.lifetime_gate[1]=in->size_input[1];
  cmd->effect.time_control[0]=ssx3_native_original_sub_product(in->phase_initial,frame,in->time_step);
  cmd->effect.time_control[1]=in->phase_step;
  cmd->effect.motion_curve[2]=0.0f;

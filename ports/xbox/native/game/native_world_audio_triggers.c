@@ -39,7 +39,7 @@ static int open_operation(struct ssx3_world_audio_process *process,
  if(!o->instances)o->instance_allocation_error=ENOMEM;
  for(size_t i=0;o->instances&&i<40;i++){
   struct ssx3_world_audio_instance *p=&o->instances[i];
-  p->active=p->secondary_active=p->stream_kind=p->playing=p->flag=p->flag2=p->grouped=0;
+  p->active=p->secondary_active=p->stream_kind=p->playing=p->flag=p->flag2=p->grouped=p->retrigger_pending=0;
   p->sound_handle=-1;p->gain=1.0f;p->attenuation=-1.0f;
   p->position.values[0]=p->position.values[1]=p->position.values[2]=0.0f;p->position.values[3]=1.0f;
   p->position.owner=&o->attachment_owner;p->position.vector=p->position.values;p->pending_a=p->pending_b=0;p->named_bank[0]=0;p->named_load_error=0;
@@ -257,7 +257,7 @@ int ssx3_world_audio_property_submit(struct ssx3_world_audio_process *process,st
  ++source->audio_borrows;
  free_slot->monitor=NULL;free_slot->launch_phase=0;free_slot->sound_handle=-1;
  free_slot->named_bank[0]=0;free_slot->named_load_error=0;
- free_slot->grouped=0;
+ free_slot->grouped=0;free_slot->flag2=0;free_slot->retrigger_pending=0;free_slot->attenuation=-1.0f;
  free_slot->object=object;free_slot->property_object=object;free_slot->source=source;free_slot->property_source=source;
  free_slot->property_shape_index=shape_index;free_slot->property_id=property_id;free_slot->property_listener=listener;
  free_slot->property_strength=strength;free_slot->property_mode=mode;
@@ -273,6 +273,11 @@ static int selected_contains(struct ssx3_world_audio_triggers *o,struct ssx3_gri
  o->previous=object;o->selection_cached=1;o->matched=0;
  for(int32_t i=o->selected_count;i>0;i--)if(o->selected[i-1]==object){o->matched=1;break;}
  return o->matched;
+}
+int ssx3_world_audio_object_selected(struct ssx3_world_audio_triggers *o,struct ssx3_grid_object *object)
+{
+ if(!o||!object)return 0;
+ return selected_contains(o,object);
 }
 int ssx3_world_audio_collision_resolve(struct ssx3_world_audio_process *process,struct ssx3_native_sound_process *sound,
  const struct ssx3_player_reset_services *services,struct ssx3_grid_object *object,int32_t event,struct ssx3_game_random *random,int32_t *effect,int32_t *instrument,int *found)

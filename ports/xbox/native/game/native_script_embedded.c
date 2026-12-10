@@ -41,6 +41,7 @@ void ssx3_native_script_embedded_construct(struct ssx3_native_script_embedded *o
 #include "native_script_sound_resources.h"
 #include "native_audio_voice_pool.h"
 #include "native_music_voice.h"
+#include "native_music_context.h"
 #include "native_speech_schedule.h"
 #include "native_script_pulse_value.h"
 #include "native_process_callbacks.h"
@@ -123,9 +124,32 @@ static int event_view(struct ssx3_native_script_scope *scope,struct ssx3_native_
  if(!scope||!scope->constructed||!scope->command||!scope->command->encoded_metadata||!scope->command->metadata_bytes){*error=ENODATA;return 0;}
  ssx3_native_script_scope_first_value(scope,v);
  if(v->kind!=2){*error=ENOTSUP;return 0;}
- /* Metadata byte 0 activates F7450's Player-dependent scheduling branch. */
- if(scope->command->encoded_metadata[0]){*error=ENOTSUP;return 0;}
  return 1;
+}
+static int channel_target(struct ssx3_native_script_composite *c,unsigned channel,struct ssx3_game_view_script_object **out)
+{
+ *out=NULL;if(channel>=2)return ENOTSUP;
+ int32_t selected=c->selectors[channel];if(selected<0)return 0;
+ if(selected>=2||!c->channel_targets[selected]||c->channel_targets[selected]->composite!=c)return EINVAL;
+ *out=c->channel_targets[selected];return 0;
+}
+static int composite_event(struct ssx3_native_script_composite *c,struct ssx3_native_script_scope *scope,
+ const struct ssx3_native_script_event_item *event,float time)
+{
+ if(!event||!event->extra||!event->extra_bytes)return ENODATA;
+ if(event->slot>=2)return ENOTSUP;
+ int8_t type;memcpy(&type,event->extra,1);
+ if(type>=7){int error=channel_apply(c,1u-event->slot,9);if(error)return error;}
+ else {struct ssx3_game_view_script_object *other=NULL;int error=channel_target(c,1u-event->slot,&other);if(error)return error;
+  if(other)other->weight=0.0f;}
+ int error=channel_apply(c,event->slot,event->kind);if(error)return error;
+ c->flags[0]=0;
+ if(type!=8&&event->parameter){
+  c->flags[0]=1;
+  if(type>0&&!c->transition)c->flags[0]=0;
+  else if(type>0)return ssx3_transition_script_event(c->transition,scope,event,time);
+ }
+ return 0;
 }
 static int composite_update(struct ssx3_native_script_handler *h,struct ssx3_native_script_scope *scope,float time,uint32_t changed,int *error)
 {
@@ -133,43 +157,86 @@ static int composite_update(struct ssx3_native_script_handler *h,struct ssx3_nat
  if(!(changed&12))return 1;
  struct ssx3_native_script_value_view v;if(!event_view(scope,&v,error))return 0;
  if((changed&4)&&v.current.count){
-  if(!v.extra.events){*error=ENODATA;return 0;}
-  const struct ssx3_native_script_event_item *event=v.extra.events;
-  if(event->slot>=2){*error=ENOTSUP;return 0;}
-  if(!event->extra||!event->extra_bytes){*error=ENODATA;return 0;}
-  const int8_t type=*(const int8_t *)event->extra;
-  /* F5480 visits the other channel first, then the selected channel. */
-  if(type>=7){*error=channel_apply(c,1u-event->slot,9);if(*error)return 0;}
-  *error=channel_apply(c,event->slot,event->kind);if(*error)return 0;
-  c->flags[0]=0;
-  if(type!=8&&event->parameter){
-   c->flags[0]=1;
-   if(type>0&&!c->transition)c->flags[0]=0;
-   else if(type>0){*error=ssx3_transition_script_event(c->transition,scope,event,time);if(*error)return 0;}
-  }
+  if(!v.extra.events||!v.extra.events->extra||!v.extra.events->extra_bytes){*error=ENODATA;return 0;}
+  int8_t type;memcpy(&type,v.extra.events->extra,1);
+  if(scope->command->encoded_metadata[0]&&v.current.count>1&&v.current.count<=INT32_MAX&&!c->flags[2]&&type==8)c->flags[1]=1;
+  else {*error=composite_event(c,scope,v.extra.events,time);if(*error)return 0;}
  }
- if((changed&8)&&!v.current.count){
-  if(c->transition){*error=ssx3_transition_script_stop(c->transition);if(*error)return 0;}
-  *error=channel_apply(c,0,9);if(*error)return 0;
-  *error=channel_apply(c,1,9);if(*error)return 0;
-  c->flags[0]=0;
+ if(changed&8){
+  if(!v.current.count){
+   if(c->transition){*error=ssx3_transition_script_stop(c->transition);if(*error)return 0;}
+   *error=channel_apply(c,0,9);if(*error)return 0;
+   *error=channel_apply(c,1,9);if(*error)return 0;
+   return 1;
+  }
+  if(c->flags[1]){*error=composite_event(c,scope,v.extra.events,time);if(*error)return 0;c->flags[1]=0;}
+  unsigned active=0;
+  for(const struct ssx3_native_script_event_item *event=v.extra.events;event;event=event->next){
+   if(event->slot>=2){*error=ENOTSUP;return 0;}active|=1u<<event->slot;
+  }
+  for(unsigned channel=0;channel<2;channel++)if(!(active&(1u<<channel))){*error=channel_apply(c,channel,9);if(*error)return 0;}
  }
  return 1;
 }
 static int composite_finish(struct ssx3_native_script_handler *h,struct ssx3_native_script_scope *scope,float time,float elapsed,uint32_t changed,int *error)
 {
- (void)time;(void)changed;struct ssx3_native_script_composite *c=primary_owner(h);*error=0;
+ (void)changed;struct ssx3_native_script_composite *c=primary_owner(h);*error=0;
  struct ssx3_native_script_value_view v;if(!event_view(scope,&v,error))return 0;
+ if(scope->command->encoded_metadata[0]){
+  c->flags[2]=0;
+  const struct ssx3_script_selection_services *services=c->runtime?c->runtime->frame_services:NULL;
+  if(!services||!services->sound){*error=ENODATA;return 0;}
+  struct ssx3_native_music_context *music=&services->sound->music;uint8_t enabled=0;float remaining;
+  *error=ssx3_native_music_context_beat_remaining(music,services->sound->inherited.clock.actor,&enabled,&remaining);if(*error)return 0;
+  if(enabled){
+   if(ssx3_native_original_compare_f32(remaining,c->limit)==SSX3_NUM_GREATER){
+    c->flags[2]=1;
+    if(c->flags[1]){*error=composite_event(c,scope,v.extra.events,time);if(*error)return 0;c->flags[1]=0;}
+   }
+   c->limit=remaining;
+  }else c->flags[2]=1;
+ }
  if(!v.current.count||!c->flags[0])return 1;
- if(!selectors_empty(c)){*error=ENOTSUP;return 0;}
- if(!v.extra.events||!v.extra.events->extra||!v.extra.events->extra_bytes){*error=ENODATA;return 0;}
- int8_t type=*(const int8_t *)v.extra.events->extra;
- if(type==0){c->flags[0]=0;return 1;} /* F5150 has no live channel target. */
+ const struct ssx3_native_script_event_item *event=v.extra.events;
+ if(!event||!event->extra||!event->extra_bytes){*error=ENODATA;return 0;}
+ int8_t type;memcpy(&type,event->extra,1);
  if(type<0||type>7)return 1;
- /* F5980 type1..6 advances F6A70 and then writes F49B0 through the
-  * selected channel. A negative selector yields a Source NULL dereference;
-  * the real active-handler route that supplies that channel is not admitted. */
- (void)elapsed;*error=ENOTSUP;return 0;
+ if(type==7){
+  if(!c->transition){*error=ENODATA;return 0;}
+  *error=ssx3_transition_script_advance(c->transition,elapsed);if(*error)return 0;
+  if((int32_t)c->transition->script.active_groups<=0)c->flags[0]=0;
+  return 1;
+ }
+ if(type==0){
+  float end=ssx3_native_original_u32_f32(event->start+event->parameter);
+  if(ssx3_native_original_compare_f32(time,end)==SSX3_NUM_GREATER)c->flags[0]=0;
+ }
+ struct ssx3_game_view_script_object *selected=NULL,*other=NULL;
+ *error=channel_target(c,event->slot,&selected);if(*error)return 0;
+ *error=channel_target(c,1u-event->slot,&other);if(*error)return 0;
+ if(type==0){
+  if(!other){c->flags[0]=0;return 1;}
+  float end=ssx3_native_original_u32_f32(event->start+event->parameter);
+  int expired=ssx3_native_original_compare_f32(time,end)==SSX3_NUM_GREATER;
+  if(expired)c->flags[0]=0;
+  if(!selected){*error=ENODATA;return 0;}
+  float weight=1.0f;
+  if(!expired){
+   int32_t start;memcpy(&start,&event->start,4);
+   double delta=ssx3_native_pc24_sub_memory_extended(ssx3_native_pc24_load_extended(time),ssx3_native_original_i32_f32(start));
+   weight=ssx3_native_pc24_store_extended(ssx3_native_pc24_divide_memory(delta,ssx3_native_original_u32_f32(event->parameter)));
+  }
+  selected->weight=weight;other->weight=ssx3_native_original_sub_f32(1.0f,weight);return 1;
+ }
+ if(!c->transition){*error=ENODATA;return 0;}
+ *error=ssx3_transition_script_advance(c->transition,elapsed);if(*error)return 0;
+ if((int32_t)c->transition->script.active_groups<=0)c->flags[0]=0;
+ if(!selected){*error=ENODATA;return 0;}
+ if(c->flags[0]&&other){
+  float end=ssx3_native_original_u32_f32(event->start+event->parameter);
+  if(ssx3_native_original_compare_f32(time,end)==SSX3_NUM_LESS){other->weight=1.0f;selected->weight=0.0f;return 1;}
+ }
+ if(other)other->weight=0.0f;selected->weight=1.0f;return 1;
 }
 #include "native_game_process_context.h"
 #include "native_gameplay_owner.h"
@@ -183,6 +250,8 @@ static int composite_finish(struct ssx3_native_script_handler *h,struct ssx3_nat
 #include "native_world_section_map.h"
 #include "native_game_splash.h"
 #include "native_sound_object_records.h"
+#include "native_sound_player_finish.h"
+#include "native_sound_gameplay_events.h"
 #include "native_fe_ui_context.h"
 #include <limits.h>
 /* 166CF0 does not have 166CA0's precheck: absent map/function is an
@@ -360,7 +429,19 @@ static int four_leave(struct ssx3_native_script_observer_module *module,struct s
  struct ssx3_sound_cancel_outcome out={0};int e=four_leave_continue(module,scope,id,&out);
  *error=out.completed&&out.operation_error?out.operation_error:e;return out.completed&&!*error;
 }
-static int four_dj2(const struct ssx3_script_selection_services *s)
+static int four_dj0(const struct ssx3_script_selection_services *s)
+{
+ if(!s||!s->sound)return ENODATA;
+ int consumed=0,e=ssx3_sound_gameplay_career_speech(s->sound,&consumed);
+ if(e||!consumed)return e?e:EBUSY;
+ if(s->sound->music.playlist_enabled)return 0;
+ struct ssx3_sound_song_choice choice={0};int done=0;
+ e=ssx3_sound_gameplay_choose_song(s->sound,&choice,&done);
+ if(e||!done)return e?e:EBUSY;
+ int committed=0;
+ return ssx3_sound_script_music_schedule(s->sound,10,3,1,&committed);
+}
+static int four_dj_char(const struct ssx3_script_selection_services *s,uint32_t event_id)
 {
  if(!s||!s->sound||!s->players||!s->service_data)return ENODATA;
  struct ssx3_native_sound_context *sound=s->sound;
@@ -369,14 +450,14 @@ static int four_dj2(const struct ssx3_script_selection_services *s)
  if(sound->process->published!=sound||sound->source_stopped||sound->process->retiring)return EBUSY;
  if(ssx3_native_float_equal(sound->settings.values[3].requested,0.0f))return 0;
  int e=ssx3_native_audio_actor_lock(sound->settings.actor);if(e)return e;
- int accepted=0;e=ssx3_sound_speech_register_mapping_attempt(&sound->speech,0,0x20c2,NULL,11,0,NULL,0,&accepted);
+ int accepted=0;e=ssx3_sound_speech_register_mapping_attempt(&sound->speech,0,(int32_t)event_id,NULL,11,0,NULL,0,&accepted);
  if(!e&&accepted){
   struct ssx3_game_configuration *config=NULL;int native=0;
   if(!ssx3_game_services_configuration(sound->process->services,&config,&native))e=native?native:EIO;
   else if(!config)e=ENODATA;
   if(!e){
    unsigned language=(config->current.flags>>22)&7u;
-   struct ssx3_speech_request request={.event_id=UINT32_C(0x010020c2),.parameter_count=2};
+   struct ssx3_speech_request request={.event_id=UINT32_C(0x01000000)|event_id,.parameter_count=2};
    request.parameters[0]=language==1?2:language==2?4:language==3?8:1;
    if(s->players->player_count<1||!s->players->players[0])e=ENODATA;
    else{
@@ -385,6 +466,61 @@ static int four_dj2(const struct ssx3_script_selection_services *s)
     if(!e)e=ssx3_player_speech_identity(sound->process->services,s->service_data,s->players->players[0],1,&variant);
     if(!e){request.parameters[1]=(int32_t)ssx3_player_speech_other_character_mask(character,variant);
      int queued=0;e=ssx3_speech_schedule_enqueue(&sound->process->speech_schedule,&request,&queued);}
+   }
+  }
+ }
+ int unlock=ssx3_native_audio_actor_unlock(sound->settings.actor);return e?e:unlock;
+}
+static int four_dj_course(const struct ssx3_script_selection_services *s,uint32_t pulse)
+{
+ if(!s||!s->sound)return ENODATA;
+ struct ssx3_native_sound_context *sound=s->sound;
+ if(!sound->process||!sound->process->callbacks||!sound->settings.actor)return ENODATA;
+ if(!ssx3_process_callbacks_is_actor(sound->process->callbacks))return EPERM;
+ if(sound->process->published!=sound||sound->source_stopped||sound->process->retiring)return EBUSY;
+ struct ssx3_native_game_process_context *process=ssx3_native_game_process_current();
+ if(!process)return ENODEV;
+ if(process->gameplay){
+  const struct ssx3_native_game_view_layout *views=NULL;const int32_t *state=NULL;
+  int e=ssx3_native_gameplay_sound_view(process->gameplay,&views,&state);if(e)return e;
+  (void)views;if(state&&*state!=0&&*state<10)return 0;
+ }
+ unsigned vol_slot=pulse==3?3u:2u;
+ if(ssx3_native_float_equal(sound->settings.values[vol_slot].requested,0.0f))return 0;
+ int present=0,e=ssx3_game_services_kind_access(sound->process->services,0,&present);if(e)return e;
+ if(!present)return ENODATA;
+ uint32_t event_id=pulse==3?0x20c3u:pulse==8?0x20c8u:pulse==10?0x20cau:pulse==12?0x20ccu:0x20bau;
+ int32_t channel=pulse==3?11:10;
+ e=ssx3_native_audio_actor_lock(sound->settings.actor);if(e)return e;
+ int accepted=0;e=ssx3_sound_speech_register_mapping_attempt(&sound->speech,0,(int32_t)event_id,NULL,channel,0,NULL,0,&accepted);
+ if(!e&&accepted){
+  struct ssx3_game_configuration *config=NULL;int native=0;
+  if(!ssx3_game_services_configuration(sound->process->services,&config,&native))e=native?native:EIO;
+  else if(!config)e=ENODATA;
+  if(!e){
+   int32_t ci=process->game_mode.selection.course;
+   if((uint32_t)ci>=23u)e=ERANGE;
+   else{
+    int32_t course=process->game_mode.map_catalog.course_id[ci];
+    static const uint32_t course_masks[17]={0x1u,0x2u,0x4u,0x8u,0x10u,0x40u,0x80u,0x100u,0x200u,0x400u,0x800u,0x1000u,0x2000u,0x4000u,0x8000u,0x10000u,0x20000u};
+    static const uint8_t peak_masks[22]={1,1,2,2,4,1,2,4,1,2,4,1,2,4,1,2,4,1,1,2,2,4};
+    unsigned language=(config->current.flags>>22)&7u;
+    struct ssx3_speech_request request={.event_id=UINT32_C(0x01000000)|event_id,.parameter_count=2};
+    request.parameters[0]=language==1?2:language==2?4:language==3?8:1;
+    if(pulse==3||pulse==12){
+     request.parameters[1]=(uint32_t)course<17u?(int32_t)course_masks[course]:0;
+     if(pulse==12){request.parameter_count=3;request.parameters[2]=3;}
+    }else if(pulse==10){
+     if(!s->players||!s->service_data||s->players->player_count<1||!s->players->players[0])e=ENODATA;
+     else{
+      int32_t character,variant;
+      e=ssx3_player_speech_identity(sound->process->services,s->service_data,s->players->players[0],0,&character);
+      if(!e)e=ssx3_player_speech_identity(sound->process->services,s->service_data,s->players->players[0],1,&variant);
+      if(!e){request.parameter_count=3;request.parameters[1]=(int32_t)ssx3_player_speech_other_character_mask(character,variant);
+       request.parameters[2]=(uint32_t)course<22u?(int32_t)peak_masks[course]:0;}
+     }
+    }else request.parameters[1]=(uint32_t)course<22u?(int32_t)peak_masks[course]:0;
+    if(!e){int queued=0;e=ssx3_speech_schedule_enqueue(&sound->process->speech_schedule,&request,&queued);}
    }
   }
  }
@@ -538,8 +674,19 @@ static int four_update(struct ssx3_native_script_handler *h,struct ssx3_native_s
  }
  for(uint32_t i=0;i<v[2].current.count;i++)if(v[2].extra.pulses[i].value!=17){
   uint32_t pulse=v[2].extra.pulses[i].value;
-  if(pulse!=2&&pulse!=7&&pulse!=15){*error=ENOTSUP;return 0;}
-  *error=pulse==2?four_dj2(s):pulse==7?four_dj7(s):four_dj15(s);if(*error)return 0;o->flags[0]=1;
+  if(pulse==16){o->flags[1]=1;continue;}
+  if(pulse==0)*error=four_dj0(s);
+  else if(pulse==1)*error=four_dj_char(s,0x20c1u);
+  else if(pulse==2)*error=four_dj_char(s,0x20c2u);
+  else if(pulse==3||pulse==8||pulse==10||pulse==12||pulse==14)*error=four_dj_course(s,pulse);
+  else if(pulse==5){
+   if(!s->players||s->players->player_count<1||!s->players->players[0]){*error=ENODATA;return 0;}
+   *error=ssx3_sound_finish_rank_speech(s->sound,s->players->players[0],1);
+  }
+  else if(pulse==7)*error=four_dj7(s);
+  else if(pulse==15)*error=four_dj15(s);
+  else *error=0;
+  if(*error)return 0;o->flags[0]=1;
  }
  if(changed&2u){
   for(unsigned i=0;i<4;i++)if(o->selectors[i][0]>=0)o->enabled[i]=1;

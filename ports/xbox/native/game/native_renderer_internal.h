@@ -342,6 +342,8 @@ struct ssx3_renderer {
     struct ssx3_quad_command *quad_pools[2], *quad_cursor;
     struct ssx3_weather_command *weather_pools[2], *weather_cursor;
     struct ssx3_patch_command *patch_pools[2], *patch_cursor;
+    struct ssx3_vk_patch_vertex *patch_scratch;
+    uint32_t patch_scratch_cap;
     struct ssx3_occlusion_command *occlusion_pools[2], *occlusion_cursor;
     struct ssx3_game_query_slot query_slots[512];
     uint32_t query_next;
@@ -350,6 +352,8 @@ struct ssx3_renderer {
     struct ssx3_target_command *texture_target_pools[2], *texture_target_cursor;
     struct ssx3_mesh_draw_command *mesh_draw_pools[2];
     struct ssx3_mesh_draw_command *mesh_draw_cursor;
+    struct ssx3_vk_mesh_vertex *mesh_scratch;
+    size_t mesh_scratch_cap;
     struct ssx3_animated_points_variant_command *animated_points_variant_pools[2];
     struct ssx3_animated_points_variant_command *animated_points_variant_cursor;
     struct ssx3_animated_points_command *animated_points_pools[2];

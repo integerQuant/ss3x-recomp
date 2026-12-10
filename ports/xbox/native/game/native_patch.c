@@ -15,6 +15,7 @@ int ssx3_renderer_patch_pools_open(struct ssx3_renderer *r)
 void ssx3_renderer_patch_pools_close(struct ssx3_renderer *r)
 {
  free(r->patch_pools[0]);r->patch_pools[0]=r->patch_pools[1]=NULL;r->patch_cursor=NULL;
+ free(r->patch_scratch);r->patch_scratch=NULL;r->patch_scratch_cap=0;
 }
 
 /* A selected stream stays leased until the source changes either logical

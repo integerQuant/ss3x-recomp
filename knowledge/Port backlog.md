@@ -10,15 +10,15 @@ accepted from a narrow component result. Item IDs remain stable.
 These can become immediate dependencies of Replay, normal title entry or the
 full event loop. Follow the complete native contract when that happens.
 
-- [ ] D1 — **Partial:** Script channel/task ownership, blending, interruption/skip, scenarios, builtins, seeks, reset and animation consumers.
-- [ ] D2 — **Partial:** active World Script, nonempty missions, authored triggers, transport streaming and dependent Sound behavior.
+- [ ] D1 — **Partial:** Script channel/task ownership, blending, interruption/skip, scenarios, builtins, seeks, reset, animation consumers, all 18 DJ speech pulses (0–17 + no-ops) and full Script music pulse playlist dispatch (source-reviewed and production-title compiled; runtime acceptance open).
+- [ ] D2 — **Partial:** active World Script, nonempty missions, authored triggers, transport streaming and dependent Sound behavior. Career challenge live-mode gates and prompt registration ownership are corrected in reviewed source; identifying the observed object and event-intro admission remains T7f5 in the [checklist](Work%20checklist.md).
 - [ ] D3 — **Blocked:** establish an authentic class 3 Script-camera input for qualification; its native constructor, producer binding, frame/reset, mixed pose and lifetime consumers are now integrated, unverified.
 - [ ] D4 — **Blocked:** genuine initialized first-use capture pixels, original capture order, GPU ownership and playback-dependent consumers.
 - [ ] D5 — **Blocked:** establish the unresolved original allocation/read and adjacent backing from historical scope 2.1.3.45; retain settled evidence and guards.
-- [ ] D6 — **Partial:** renderer/World lighting, geometry/category/stream publication, materials, pose/skinning, raster/numeric branches and queued-reader retirement. Normal gameplay now shows corrupt but recognizable geometry; [gameplay status](Gameplay%20status.md) defines the current development boundary.
-- [ ] D7 — **Partial:** remaining Player initial/submode producers, trail/wake/shadow and other effects, spatial consumers and full construction/reset/destruction. Typed cancellation and its missing child backing are integrated; full real-caller qualification remains open. Frame cancellation must join actual nearby-query and Sound ownership before reuse; see [riders/world](Riders%20and%20world.md).
-- [ ] D8 — **Partial:** remaining World objects, actor/controller families, Mission runtime maps and course/resource ownership through production callers.
-- [ ] D9 — **Partial:** complete spatial/player/camera audio, speech, pause, sends, pitch, music, real output timing and retirement beyond accepted components.
+- [ ] D6 — **Partial:** renderer/World lighting, geometry/category/stream publication, materials, pose/skinning, raster/numeric branches and queued-reader retirement. Confirm drain ownership across both command banks and preserved roots before World retirement; the current readiness query checks one parity bank, without establishing a cause for observed transient waits. Same-window native resizing is source-reviewed and production-title compiled; runtime qualification remains open and an internal-frame capture is still needed to separate rendering from fractional presentation sampling. Common Avalanche tint resolution now covers actual model callers and retained clone ancestry in reviewed, production-title compiled source; runtime variants remain T7g7. World textures/foliage, occlusion, chase camera and trick-boost shading have scoped evidence; whole-screen tiling, seams and ramp joins remain open; [gameplay status](Gameplay%20status.md) defines the current development boundary.
+- [ ] D7 — **Partial:** remaining Player initial/submode producers, trail/wake/shadow and other effects, spatial consumers and full construction/reset/destruction. The controlled Snow Jam evidence run reached an unsupported second physics phase while airborne; identify its actual child refusal before changing admission. Typed cancellation and its missing child backing are integrated; full real-caller qualification remains open. Frame cancellation must join actual nearby-query and Sound ownership before reuse; see [riders/world](Riders%20and%20world.md).
+- [ ] D8 — **Partial:** remaining World objects, actor/controller families, Mission runtime maps and course/resource ownership through production callers. Secondary curve graphs remain guarded: all 141 supplied retail curve resources have zero secondary, while the original nonzero branch requires unresolved nested pointer backing rather than the existing model-relative decoder. Snow Jam firework particle-constant correction is source-reviewed and compiled; activation/appearance/lifecycle qualification remains T7g4 in the [checklist](Work%20checklist.md).
+- [ ] D9 — **Partial:** complete spatial/player/camera audio, speech, pause, sends, pitch, music (including full Script music pulse playlist dispatch and stream-monitor pending reset, source-reviewed and production-title compiled; runtime acceptance open), real output timing and retirement beyond accepted components. The Metro City loop-pointer correction is integrated but unqualified; Career movie music/speech responsibilities are tracked by T7m1/T7f5 in the [checklist](Work%20checklist.md).
 - [ ] D10 — **Partial:** movie/playback scene, controller, file and bitstream producers; natural completion, skip, clock and audio/video synchronization.
 - [ ] D11 — **Partial:** remaining file/provider/async operations, device mappings/configuration and input ownership through actual game consumers. [Controller input](Controller%20input.md) now integrates capability/output and typed device retirement through all native consumers; full runtime lifecycle qualification remains open.
 - [ ] D12 — **Partial:** native tasks, timers and callbacks with original synchronization, cancellation and per-thread FP setup.
@@ -26,6 +26,10 @@ full event loop. Follow the complete native contract when that happens.
 
 Concrete defects stay in the relevant system note. Keep raw source analysis,
 receipt filenames and machine paths in ignored local context.
+
+## Native PC presentation
+
+- [ ] P1 — **Open, planned:** widescreen and native Settings → Video, including display/resolution/refresh, live Apply/Keep/Revert, independent render scale, AA, filtering, LOD and backed render distance. [Video plan](Development%20plan.md#pc-video-settings-and-widescreen) owns the design; PC0–PC14 in the [checklist](Work%20checklist.md#4-pc-video-settings-and-widescreen) own the implementation scope. Existing fixed targets, missing display rollback, menu graph/input and backend capabilities are real dependencies. No menu or new graphics mode is implemented by the plan.
 
 ## Whole-port qualification
 
@@ -40,14 +44,14 @@ actor families and one/two-player paths supported by the target game.
 - [ ] Q5 — **Open:** one native FP policy per thread, preserving required arithmetic widths/order/rounding without a guest FP machine.
 - [ ] Q6 — **Open:** every required typed service and caller preserves actual effects, errors and retirement.
 - [ ] Q7 — **Open:** retire compatibility/guards only after their complete native backing and consumers exist.
-- [ ] Q8 — **Open:** sustained stability and measured rendering, audio and movie timing against original behavior.
+- [ ] Q8 — **Open:** sustained stability and measured rendering, audio and movie timing against original behavior. Collect process resident/peak memory, per-process VRAM, Vulkan live/peak reservations and arena fallback with frame times before revising memory budgets; the owner proposes a provisional 2 GB RAM target. See [graphics presentation](Graphics%20presentation.md#resource-use-and-budgets).
 
 ## Release preparation
 
 - [ ] L1 — **Open:** reproducible candidate builds and local setup documentation, with original assets/dependencies supplied externally.
 - [ ] L2 — **Open:** controlled candidate install/update and save preservation after the complete title is qualified.
 - [ ] L3 — **Open:** dependency notices, supported configuration/known limitations and an accurately scoped release checkpoint.
-- [ ] L4 — **Deferred:** higher-refresh presentation and performance work after native correctness and original timing are established.
+- [ ] L4 — **Open, researched:** independent rendering above 60 fps with fixed 90 Hz physics, requested by the owner; see [timing research](Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics) and PC10–PC14. This requires explicit physics adaptation and Replay timing/version ownership, not changing display pacing alone. Monitor refresh selection remains P1; localized performance work remains T7n.
 
 This is a maintained backlog, not a claim that all missing work is already known.
 Add discoveries here or to the active checklist, link dependencies and commit updates.

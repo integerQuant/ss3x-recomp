@@ -25,16 +25,19 @@ int ssx3_grid_object_read_quad(const struct ssx3_grid_object *object,int32_t par
  if(!strip->indices||strip->index_count<4||strip->admitted_index_count<4)return ENODATA;
  struct ssx3_patch_tile_asset *primary=ssx3_patch_tile_acquire_primary(model->descriptor.primary_tile);
  if(!primary)return ENODATA;
- struct ssx3_patch_tile_asset *colors=ssx3_patch_tile_acquire_secondary(object->draw.secondary_tile);
+ struct ssx3_patch_tile_asset *colors=object->draw.variant>=0?
+  ssx3_patch_tile_acquire_secondary(object->draw.secondary_tile):
+  ssx3_patch_tile_acquire_primary(model->descriptor.primary_tile);
  if(!colors){ssx3_patch_tile_release(primary);return ENODATA;}
  int error=0;struct ssx3_grid_object_quad result;
  for(unsigned i=0;i<4;i++){
   size_t index=(size_t)model->descriptor.first_vertex+strip->indices[i];
-  if(index>=primary->tile.position_count||index>=primary->tile.texcoord_count||index>=colors->tile.normal_color_count||
+  size_t color_index=(object->draw.variant>=0?(size_t)object->draw.variant:(size_t)model->descriptor.first_vertex)+strip->indices[i];
+  if(index>=primary->tile.position_count||index>=primary->tile.texcoord_count||color_index>=colors->tile.normal_color_count||
      !primary->source_positions||!primary->source_texcoords||!colors->source_colors){error=ERANGE;break;}
   for(unsigned k=0;k<3;k++)result.position[i][k]=component(primary->source_positions[index][k],32768.0f,model->descriptor.scale[k]);
   for(unsigned k=0;k<2;k++)result.uv[i][k]=divided(primary->source_texcoords[index][k],4096.0f);
-  uint32_t color=colors->source_colors[index];
+  uint32_t color=colors->source_colors[color_index];
   for(unsigned k=0;k<4;k++)result.color[i][k]=divided((int32_t)((color>>(24-8*k))&255u),128.0f);
  }
  ssx3_patch_tile_release(colors);ssx3_patch_tile_release(primary);

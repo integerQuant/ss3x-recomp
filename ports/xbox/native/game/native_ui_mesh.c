@@ -15,7 +15,9 @@ static void mesh_extent_node(const struct ssx3_ui_object *o,float out[3])
 {ssx3_ui_mesh_extent((const struct ssx3_ui_mesh *)o,out);}
 static void mesh_set_extent_node(struct ssx3_ui_object *object,const float value[3])
 {ssx3_ui_mesh_set_extent((struct ssx3_ui_mesh *)object,value);}
-static const struct ssx3_ui_node_ops mesh_node_ops={.draw=mesh_draw_node,.destroy=mesh_destroy_node,.extent=mesh_extent_node,.set_extent=mesh_set_extent_node};
+static void mesh_set_color_node(struct ssx3_ui_object *object,const float color[4])
+{ssx3_ui_mesh_set_color((struct ssx3_ui_mesh *)object,color);}
+static const struct ssx3_ui_node_ops mesh_node_ops={.draw=mesh_draw_node,.destroy=mesh_destroy_node,.extent=mesh_extent_node,.set_extent=mesh_set_extent_node,.set_color=mesh_set_color_node};
 void ssx3_ui_mesh_extent(const struct ssx3_ui_mesh *mesh,float out[3])
 {
  if(!mesh->source_positions)return;
@@ -166,4 +168,18 @@ void ssx3_ui_mesh_set_extent(struct ssx3_ui_mesh *mesh,const float value[3])
   mesh->source_positions[2][1]=ssx3_native_original_add_f32(value[1],mesh->source_positions[2][1]);
  }
  mesh->object.parameters[0]=value[0];mesh->object.parameters[1]=value[1];mesh->object.parameters[2]=value[2];
+}
+/* 1B0180: store base object color[0..3], then scale each channel by 255.0f
+ * with x87 PC24 truncation and broadcast into every mesh vertex color. */
+void ssx3_ui_mesh_set_color(struct ssx3_ui_mesh *mesh,const float color[4])
+{
+ memcpy(mesh->object.color,color,sizeof mesh->object.color);
+ if(!mesh->colors||!mesh->vertex_count)return;
+ float scaled[4];
+ for(unsigned k=0;k<4;k++){
+  double product=ssx3_native_pc24_mul_pair_extended(color[k],255.0f);
+  int32_t integer=(int32_t)ssx3_native_pc24_integer_low_word(product);
+  scaled[k]=ssx3_native_original_i32_f32(integer);
+ }
+ for(size_t i=0;i<mesh->vertex_count;i++)memcpy(mesh->colors[i],scaled,sizeof scaled);
 }

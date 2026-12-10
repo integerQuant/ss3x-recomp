@@ -65,9 +65,11 @@ The preceding source checkpoint passed review and production-title compilation;
 its title run proves normal resume and identifies the State4 Restart refusal.
 Current State4 source passed Main/independent review and one immutable-source
 production-title compilation/link, with audits off and no warnings or errors.
-Runtime Restart, alternate Pause,
-quit/return and reentry remain open. Alternate Pause's nonzero mode flag is distinct
-from saved Playback; its real producer remains unknown. Full Replay stays open.
+Runtime Restart, quit/return and reentry remain open. Static analysis of the USA
+retail executable shows the alternate-Pause mode flag setter has zero callers or
+references (zeroed BSS); the defensive guard remains in place. Competition
+restart from State4 is now admitted alongside event restart (source-reviewed,
+unverified). Full Replay stays open.
 
 Code: [choice](../ports/xbox/native/game/native_gameplay_choice.c),
 [transitions](../ports/xbox/native/game/native_gameplay_state_transition.c),

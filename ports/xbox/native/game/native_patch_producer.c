@@ -6,6 +6,8 @@
 #include "native_renderer_owner.h"
 #include "native_renderer_matrix.h"
 #include "native_renderer_numeric.h"
+#include "native_avalanche_owner.h"
+#include <errno.h>
 #include <string.h>
 static uint32_t bits(float value){uint32_t b;memcpy(&b,&value,4);return b;}
 static float from_bits(uint32_t b){float value;memcpy(&value,&b,4);return value;}
@@ -93,7 +95,10 @@ int ssx3_renderer_produce_patch(struct ssx3_renderer *r,
    if(!light)goto failed;
    command->lighting=*light;
    if(object->transform_flags&2u) {
-    float tint[4];ssx3_native_patch_tint(object->tint,world->tint_fallback_argb,world->tint_scale,tint);
+    struct ssx3_patch_tint_source source;const struct ssx3_patch_tint_source *selected=object->tint;
+    if(!selected){int error=(!world->avalanche||!object->grid_owner)?ENODATA:ssx3_avalanche_object_tint(world->avalanche,object->grid_owner,&source);
+     if(error){if(!r->native_error)r->native_error=error;goto failed;}selected=&source;}
+    float tint[4];ssx3_native_patch_tint(selected,world->tint_fallback_argb,world->tint_scale,tint);
     ssx3_native_patch_lighting_tint(&command->lighting,tint);
    }
   }

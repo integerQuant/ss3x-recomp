@@ -53,4 +53,5 @@ int ssx3_grid_actor_contact(struct ssx3_grid_actor *,const struct ssx3_player_gr
 int ssx3_grid_actor_surface_velocity(struct ssx3_grid_actor *,struct ssx3_player_ground_contact *);
 int ssx3_grid_actor_impact_skip(const struct ssx3_grid_actor *,int *);
 int ssx3_grid_actor_is_rail(const struct ssx3_grid_actor *,int *);
+int ssx3_grid_actor_audio_phase(const struct ssx3_grid_actor *,float *);
 #endif

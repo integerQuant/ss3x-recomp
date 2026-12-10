@@ -6,6 +6,8 @@ int ssx3_gameplay_context_pause_allowed(struct ssx3_ui_context *,int *,int *);
 /* C4BE0(9) allocates and registers a derived context; activation is the
  * later real UI actor callback, not part of this constructor. */
 int ssx3_gameplay_screen10_is_context(const struct ssx3_native_gameplay_state *,const struct ssx3_ui_context *);
+int ssx3_gameplay_results_kind(struct ssx3_native_gameplay_state *,int records,int awards,unsigned *);
+int ssx3_gameplay_results_register_context(struct ssx3_native_gameplay_state *,unsigned,struct ssx3_ui_context **);
 int ssx3_gameplay_screen10_register_context(struct ssx3_native_gameplay_state *,struct ssx3_ui_context **);
 int ssx3_gameplay_screen9_register(struct ssx3_native_gameplay_state *);
 int ssx3_gameplay_screen21_register_context(struct ssx3_native_gameplay_state *,struct ssx3_ui_context **);

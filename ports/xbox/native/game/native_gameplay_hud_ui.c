@@ -111,10 +111,7 @@ int ssx3_gameplay_hud_select_state2_context(struct ssx3_native_gameplay_state *g
  if(selection->event==0)return ssx3_gameplay_screen8_register_context(g,created);
  if(selection->session==2)return ssx3_gameplay_screen21_register_context(g,created);
  if(selection->event>=4&&selection->event<=11)return ssx3_gameplay_screen20_register_context(g,created);
- if(selection->category>=1&&selection->category<=3&&(selection->session==0||selection->session==1)&&selection->event>=1&&selection->event<=3)
-  return ssx3_gameplay_screen9_register_context(g,created);
- /* Event 0 => 8; session 2 => 21; events 4..11 => 20. */
- return ENOTSUP;
+ return ssx3_gameplay_screen9_register_context(g,created);
 }
 
 int ssx3_gameplay_hud_select_state2(struct ssx3_native_gameplay_state *g)

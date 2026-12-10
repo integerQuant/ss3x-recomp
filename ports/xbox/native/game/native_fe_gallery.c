@@ -129,7 +129,7 @@ static int refresh(struct ssx3_fe_gallery *o,int *error)
   if(!v||!o->backgrounds[i]){*error=ENODATA;return 0;}int shown=index<total&&o->images.ready;
   ssx3_ui_object_set_visible(v,shown);ssx3_ui_object_set_visible(o->backgrounds[i],shown);if(!shown)continue;
   int unlocked=0;int32_t price=0,peak=0;if(!ssx3_fe_rewards_item(o->characters,o->player,(unsigned)o->character,o->kind,index,&unlocked,&price,&peak,error))return 0;
-  static const float dim[4]={0.6f,1,1,1};memcpy(v->color,dim,sizeof dim);
+  static const float dim[4]={0.6f,1,1,1};ssx3_ui_node_set_color(v,dim);
   if(!o->context.base.engine->textures){*error=ENODEV;return 0;}
   struct ssx3_ui_sprite *sprite=(void *)v;const struct ssx3_character_reward *r=&o->characters->rewards.categories[o->kind].items[index];
   if(unlocked){char key[5]={0};if(r->text[2]){size_t n=strlen(r->text[2]);if(n>4)n=4;memcpy(key,r->text[2],n);}
@@ -148,7 +148,7 @@ static int refresh(struct ssx3_fe_gallery *o,int *error)
   o->cursor->position[0]=ssx3_native_original_add_f32(pos[0],o->cursor_delta[0]);
   o->cursor->position[1]=ssx3_native_original_add_f32(pos[1],o->cursor_delta[1]);o->cursor->position[2]=pos[2];}
   ssx3_ui_object_set_visible(o->cursor,o->selected!=NULL&&o->images.ready);}
- if(o->selected){static const float white[4]={1,1,1,1};memcpy(o->selected->color,white,sizeof white);}
+ if(o->selected){static const float white[4]={1,1,1,1};ssx3_ui_node_set_color(o->selected,white);}
  char text[64];snprintf(text,sizeof text,"%u",pages);if(!text_literal(o->count,text,error))return 0;
  snprintf(text,sizeof text,"%zu",total);if(!text_literal(o->page,text,error))return 0;
  int has_page=0;if(!page_text(o,o->offset/4u+1u,page_count,&has_page,error))return 0;

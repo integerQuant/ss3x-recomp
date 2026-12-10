@@ -46,7 +46,7 @@ struct ssx3_frame_present_state {uint64_t owner_generation,publication_id,discar
  uint32_t width,height,window_id,active_views;unsigned paused,closing,candidate,pending_ack,active_alarms,active_gamma;
  unsigned candidate_present_accepted;
  uint32_t observed_window_flags;char driver[16];
- unsigned output_policy;uint32_t source_width,source_height;};
+ unsigned output_policy;uint32_t source_width,source_height;unsigned resize_pending;};
 struct ssx3_frame_present_error {enum ssx3_frame_present_code code;
  enum ssx3_frame_present_stage stage;enum ssx3_gpu_gl_status source;
  ssx3_frame_clock_outcome clock;char sdk_error[192];
@@ -98,9 +98,6 @@ struct ssx3_frame_present_error {enum ssx3_frame_present_code code;
  * views, settles native operations, releases source then clock ticket; failures retain remaining cleanup owner.
  * Retained output views are exact slots, immutable copied native readback bytes/provenance;
  * they deny replacement/resize/ACK/destroy. Copied descriptors never retain.
- * Pause/resume/resize/reset deny pending candidate/ACK; resize replaces hidden
- * device only after actual observed dimensions, invalidates old output only on
- * success. Creator must keep source producer alive while source remains retained.
  */
 enum ssx3_frame_present_code ssx3_host_frame_present_create(ssx3_host_frame_present **,
  const struct ssx3_frame_present_options *,struct ssx3_frame_present_error *);

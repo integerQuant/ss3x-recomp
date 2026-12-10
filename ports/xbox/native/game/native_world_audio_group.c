@@ -7,6 +7,12 @@
 #include "native_audio_voice_pool_actor.h"
 #include "native_game_random.h"
 #include "native_process_callbacks.h"
+#include "native_game_process_context.h"
+#include "native_gameplay_owner.h"
+#include "native_gameplay_sound_view.h"
+#include "native_sound_spatial.h"
+#include "native_player_owner.h"
+#include "native_player_contact_physics.h"
 #include <errno.h>
 #include <fenv.h>
 #include <stdlib.h>
@@ -302,7 +308,7 @@ int ssx3_world_audio_group_abort_play_continue(struct ssx3_world_audio_group_own
   if(g->midi_context_pushed){if(sound->inherited.context.depth!=g->midi_context_frame){error=EBUSY;goto pending;}error=ssx3_sound_context_pop(&sound->inherited.context);if(error)goto pending;g->midi_context_pushed=0;}
   g->midi_phase=0;g->midi_cue=NULL;owner->active_kind=0;owner->active_listener=-1;
  }
- *out=g->play_cancel;out->completed=1;g->play_cancel=(struct ssx3_sound_cancel_outcome){0};g->play_aborting=0;g->midi_error=0;return out->cleanup_error;
+ *out=g->play_cancel;out->completed=1;g->play_cancel=(struct ssx3_sound_cancel_outcome){0};g->play_aborting=0;g->midi_error=0;g->update_midi_launching=0;return out->cleanup_error;
 pending:
  *out=g->play_cancel;return error?error:EBUSY;
 }
@@ -351,6 +357,37 @@ int ssx3_world_audio_group_set_volume(struct ssx3_world_audio_group_owner *owner
 }
 static int32_t add_i32(int32_t a,int32_t b)
 {uint32_t bits=(uint32_t)a+(uint32_t)b;int32_t out;memcpy(&out,&bits,4);return out;}
+static int32_t mul_i32(int32_t a,int32_t b)
+{uint32_t bits=(uint32_t)a*(uint32_t)b;int32_t out;memcpy(&out,&bits,4);return out;}
+static int32_t sar12(int32_t v)
+{uint32_t u=(uint32_t)v;uint32_t r=(u>>12)|((u&UINT32_C(0x80000000))?UINT32_C(0xfff00000):0u);int32_t out;memcpy(&out,&r,4);return out;}
+/* 10FE20: classify airborne player trick tier for crowd air-tier MIDI cues.
+ * Leaves pitch/volume scales at their incoming 0x1000 default. */
+static int eval_group_air_tier(struct ssx3_native_sound_context *sound,int32_t viewport,
+ int32_t *pitch_scale,int32_t *vol_scale,int32_t *tier_out)
+{
+ (void)pitch_scale;(void)vol_scale;
+ struct ssx3_native_game_process_context *game=ssx3_native_game_process_current();
+ if(!game||!game->gameplay||!game->gameplay->players)return ENODATA;
+ const struct ssx3_native_game_view_layout *views=NULL;const int32_t *replay=NULL;
+ int error=ssx3_native_gameplay_sound_view(game->gameplay,&views,&replay);if(error)return error;
+ (void)views;struct ssx3_player *player=NULL;
+ error=ssx3_sound_select_player(game->gameplay->players,replay?*replay:15,viewport,&player);if(error)return error;
+ if(!player)return ENODATA;
+ if(player->physics.mode!=1){*tier_out=3;return 0;}
+ if(viewport<0||viewport>=2)return ERANGE;
+ float score=sound->player_trick_score[viewport];
+ const struct ssx3_player_contact_physics *contact=player->contact_physics;
+ if(!contact)return ENODATA;
+ if(contact->state!=1&&contact->state!=3){*tier_out=3;return 0;}
+ float diff=ssx3_native_original_sub_f32(contact->depth,contact->depth_reference);
+ enum ssx3_numeric_order depth_order=ssx3_native_original_compare_f32(diff,3.0f);
+ if(depth_order!=SSX3_NUM_LESS&&depth_order!=SSX3_NUM_EQUAL){*tier_out=3;return 0;}
+ if(ssx3_native_original_compare_f32(score,0.0f)!=SSX3_NUM_GREATER){*tier_out=3;return 0;}
+ if(ssx3_native_original_compare_f32(score,0.25f)==SSX3_NUM_LESS){*tier_out=0;return 0;}
+ if(ssx3_native_original_compare_f32(score,0.5f)==SSX3_NUM_LESS){*tier_out=1;return 0;}
+ *tier_out=2;return 0;
+}
 static void weighted_position(float out[4],const float in[4],int32_t incoming,int32_t previous)
 {
  float numerator=ssx3_native_original_i32_f32(incoming);
@@ -401,13 +438,16 @@ int ssx3_world_audio_group_update(struct ssx3_world_audio_group_owner *owner,uns
  int actor=source_actor(owner->sound);if(actor)return actor;
  if(owner->closing)return EBUSY;
  struct ssx3_world_audio_group *g=&owner->groups[listener];
- if(g->retire_phase||g->midi_phase||g->bend_pending||g->stop_pending)return EBUSY;
+ if(g->retire_phase||g->bend_pending||g->stop_pending||
+    (g->midi_phase&&!(g->update_phase==3&&g->update_midi_launching)))return EBUSY;
  if(!g->update_phase){
   if(owner->active_kind)return EBUSY;if(!g->count)return 0;
   int error=group_aggregate(g);if(error)return error;
-  g->update_cursor=0;g->update_phase=1;owner->active_kind=3;owner->active_listener=(int32_t)listener;
+  g->update_cursor=0;g->update_phase=1;g->update_midi_launching=0;
+  owner->active_kind=3;owner->active_listener=(int32_t)listener;
  }else if(owner->active_listener!=(int32_t)listener||
-  (owner->active_kind!=3&&!(owner->active_kind==1&&g->restarting)))return EBUSY;
+  (owner->active_kind!=3&&!(owner->active_kind==1&&g->restarting)&&
+   !(owner->active_kind==2&&g->update_midi_launching)))return EBUSY;
  while(g->update_phase==1&&g->update_cursor<3){
   unsigned cindex=g->update_cursor;struct ssx3_world_audio_group_cluster *c=&g->clusters[cindex];
   if(!c->count||c->handle<0){++g->update_cursor;continue;}
@@ -425,19 +465,87 @@ int ssx3_world_audio_group_update(struct ssx3_world_audio_group_owner *owner,uns
   int error=ssx3_world_audio_group_add(owner,listener,member->position,member->volume,c->event,&ignored);
   if(error)return error;g->restarting=0;owner->active_kind=3;owner->active_listener=(int32_t)listener;++g->update_cursor;
  }
- if(g->update_phase==1)g->update_phase=2;
- /* 10FE20 consumes the genuine gameplay player when this state is active.
-  * Its native producer is not admitted yet; the already-committed cluster
-  * effects stay owned here rather than being replayed. */
- if(g->state)return ENOTSUP;
+ if(g->update_phase==1){
+  g->update_pitch_scale=0x1000;g->update_vol_scale=0x1000;g->update_tier=3;g->update_phase=2;
+ }
+ if(g->update_phase==2){
+  if(g->state){
+   int32_t tier=3;
+   int error=eval_group_air_tier(owner->sound,g->viewport,&g->update_pitch_scale,&g->update_vol_scale,&tier);
+   if(error)return error;
+   if(tier>0&&tier<3)g->action=tier;
+   if(g->state==1&&tier!=3){g->update_tier=tier;g->update_phase=3;}
+   else g->update_phase=4;
+  }else g->update_phase=4;
+ }
+ if(g->update_phase==3){
+  struct ssx3_native_sound_context *sound=owner->sound;
+  if(!g->update_midi_launching){
+   if(ssx3_native_original_compare_f32(g->fade,0.25f)==SSX3_NUM_GREATER)g->fade=0.25f;
+   g->state=0;
+   if(g->midi_handle>=0){struct ssx3_sound_monitor_outcome outcome={0};
+    int error=ssx3_sound_inherited_stop_monitor(&sound->inherited,2,g->midi_handle,0.0f,&outcome);
+    if(error&&!outcome.backend_completed)return error;
+    g->midi_handle=-1;g->midi_monitor=NULL;if(error)return error;
+   }
+   if(g->update_tier<0||g->update_tier>=3)return EINVAL;
+   if(!sound->events.crowd.complete||!sound->process->random)return ENODATA;
+   struct ssx3_world_crowd_profile *p=&sound->events.crowd.profiles[g->update_tier];
+   size_t count=p->cue_count[2];
+   if(!count){g->update_phase=4;}
+   else{
+    g->midi_cue=&p->cues[2][ssx3_game_random_next(sound->process->random)%count];
+    g->midi_bank_slot=-1;g->midi_start_attempted=0;g->midi_kind=2;g->midi_phase=1;
+    g->update_midi_launching=1;owner->active_kind=2;owner->active_listener=(int32_t)listener;
+   }
+  }
+  if(g->update_midi_launching){
+   if(g->play_aborting)return EBUSY;
+   if(g->midi_error)return g->midi_error;
+   struct ssx3_sound_context *context=&sound->inherited.context;
+   if(g->midi_phase==1){int error=ssx3_sound_context_push(context);if(error)return error;g->midi_context_pushed=1;g->midi_context_frame=context->depth;
+    int frame=context->depth;context->attachment[frame]=&g->position;context->viewport[frame]=g->viewport;context->volume_control[frame]=g->volume_control;
+    context->external_volume[frame]=1;g->midi_volume=sar12(mul_i32(g->update_vol_scale,g->update_volume));context->base_volume[frame]=g->midi_volume;
+    int32_t volume=g->midi_volume<0?0:g->midi_volume>=127?127:g->midi_volume;
+    context->current[frame].layer.volume=(int8_t)volume;g->midi_phase=2;
+   }
+   if(g->midi_phase==2){
+    context->base_volume[context->depth]=0;context->current[context->depth].layer.volume=0;
+    g->midi_handle=-1;
+    if(g->bank>=0&&(size_t)g->bank<sound->inherited.effects.count){
+     struct ssx3_script_sound_effect *effect=&sound->inherited.effects.states[g->bank];
+     if(effect->state==1&&context->radius[context->depth]==0){
+      g->midi_bank_slot=effect->bank_slot;g->midi_start_attempted=1;
+      int error=ssx3_sound_midi_start(&sound->events.midi_tick,&sound->events.crowd,g->midi_cue,
+       (int16_t)g->midi_bank_slot,-1,&context->current[context->depth],&g->midi_handle);
+      g->midi_phase=3;if(error)return g->midi_error=error;
+     }else g->midi_phase=3;
+    }else g->midi_phase=3;
+   }
+   if(g->midi_phase==3){struct ssx3_sound_group_monitor_binding binding;
+    int error=ssx3_sound_midi_monitor_binding(&sound->events.midi_tick,&binding);if(error)return g->midi_error=error;
+    if(g->midi_start_attempted)binding.recipe=(struct ssx3_sound_midi_recipe){&sound->events.crowd,g->midi_cue,(int16_t)g->midi_bank_slot,-1};
+    error=ssx3_sound_monitor_open_group(&sound->inherited,g->midi_handle,&binding,g->midi_volume,&g->midi_monitor);
+    if(error)return g->midi_error=error;g->midi_phase=4;
+   }
+   if(g->midi_context_pushed){if(context->depth!=g->midi_context_frame)return EBUSY;int error=ssx3_sound_context_pop(context);if(error)return g->midi_error=error;g->midi_context_pushed=0;}
+   g->midi_cue=NULL;g->midi_phase=0;g->update_midi_launching=0;owner->active_kind=3;owner->active_listener=(int32_t)listener;
+   if(g->midi_handle>=0)g->state=2;
+   g->update_phase=4;
+  }
+ }
  if(g->midi_handle>=0){struct ssx3_sound_bank_monitor *monitor=NULL;
   int error=ssx3_sound_inherited_find_monitor(&owner->sound->inherited,2,g->midi_handle,&monitor);if(error)return error;
-  if(monitor)monitor->volume=g->update_volume;
-  else {if(ssx3_native_original_compare_f32(g->fade,0.25f)==SSX3_NUM_GREATER)g->fade=0.25f;
+  if(monitor){
+   if(g->state==2){
+    error=ssx3_sound_monitor_set_factor(&owner->sound->inherited,monitor,g->update_pitch_scale);if(error)return error;
+    monitor->volume=sar12(mul_i32(g->update_vol_scale,g->update_volume));
+   }else monitor->volume=g->update_volume;
+  }else {if(ssx3_native_original_compare_f32(g->fade,0.25f)==SSX3_NUM_GREATER)g->fade=0.25f;
    g->state=0;struct ssx3_sound_monitor_outcome outcome={0};
    error=ssx3_sound_inherited_stop_monitor(&owner->sound->inherited,2,g->midi_handle,0.0f,&outcome);
    if(error&&!outcome.backend_completed)return error;
-   g->midi_handle=-1;g->action=0;if(error)return error;}
+   g->midi_handle=-1;g->midi_monitor=NULL;g->action=0;if(error)return error;}
  }
  g->volume=g->update_volume;memcpy(g->position.values,g->update_position,sizeof g->position.values);
  g->update_phase=0;owner->active_kind=0;owner->active_listener=-1;return 0;
@@ -512,7 +620,7 @@ int ssx3_world_audio_group_quiesce_continue(struct ssx3_world_audio_group_owner 
  else if(owner->active_kind==2)error=ssx3_world_audio_group_abort_play_continue(owner,listener,out);
  else if(owner->active_kind==3){g->update_phase=0;owner->active_kind=0;owner->active_listener=-1;out->completed=1;}
  else return EINVAL;
- if(out->completed){g->restarting=0;g->update_phase=0;return out->cleanup_error;}return error?error:EBUSY;
+ if(out->completed){g->restarting=0;g->update_midi_launching=0;g->update_phase=0;return out->cleanup_error;}return error?error:EBUSY;
 }
 int ssx3_world_audio_group_quiesce(struct ssx3_world_audio_group_owner *owner,int *consumed)
 {

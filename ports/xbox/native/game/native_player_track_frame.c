@@ -28,9 +28,9 @@ int ssx3_player_track_reselect(struct ssx3_player *p,const struct ssx3_player_re
   const struct ssx3_player_track_path *path=paths[i];if(!path)return ENODATA;
   if(path==p->track.other_path&&skip_current)continue;
   float nearest[4],separation,distance;e=ssx3_player_track_nearest(path,query,nearest,&separation,1,&distance);if(e)return e;
-  if(!path->segment_count)return ENOTSUP;
   double limit=ssx3_native_pc24_sub_memory_extended(ssx3_native_pc24_load_extended(ssx3_player_track_length(path)),200.0f);
   if(ssx3_native_pc24_compare_registers(limit,ssx3_native_pc24_load_extended(distance))==SSX3_NUM_LESS)continue;
+  if(!path->segment_count)return ENOTSUP;
   float target=ssx3_native_original_add_f32(ahead,distance),next[4];
   e=ssx3_player_track_point(path,target,next,NULL);if(e)return e;
   float a=track_frame_squared(_mm_sub_ps(_mm_loadu_ps(p->motion.position),_mm_loadu_ps(nearest)));

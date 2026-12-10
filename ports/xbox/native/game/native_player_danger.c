@@ -47,6 +47,7 @@ static int actor_unavailable(struct ssx3_grid_actor *a,int *out)
     (a->kind==SSX3_GRID_ACTOR_CLASS15&&a->class15&&a->source_class==15)||
     (a->kind==SSX3_GRID_ACTOR_FLOAT_RAIL&&a->rail&&a->source_class==20)||
     (a->kind==SSX3_GRID_ACTOR_SPRING_RAIL&&a->rail&&a->source_class==21)||
+    (a->kind==SSX3_GRID_ACTOR_HIDDEN_PATHS&&a->hidden_paths)||
     (a->kind==SSX3_GRID_ACTOR_DISABLED&&a->disabled&&(a->source_class==6||a->source_class==7||a->source_class==8||a->source_class==10||a->source_class==11||a->source_class==16||a->source_class==19||a->source_class==22))){*out=1;return 0;}
  return ENOTSUP;
 }

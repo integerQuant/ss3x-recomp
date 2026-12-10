@@ -212,6 +212,7 @@ static size_t execute_loading(ssx3_host_graphics_service *s,const ssx3_graphics_
   struct ssx3_host_graphics_view *v=&j->source_view;
   f=ssx3_host_graphics_factory_loading_transport_retain(s->factory,s->resource,reg,j->token,v);
   size_t copied=0,expected=f.code?0:v->bytes;
+  uint32_t source_width=v->width,source_height=v->height,source_stride=v->row_stride;
   if(!f.code&&expected>s->options.queue.result_bytes_per_job)r->code=SSX3_GRAPHICS_SERVICE_RANGE;
   if(!f.code&&!r->code&&!s->scratch){s->scratch=malloc((size_t)s->options.queue.result_bytes_per_job);if(!s->scratch)r->code=SSX3_GRAPHICS_SERVICE_RESOURCES;}
   if(!f.code&&!r->code)f=ssx3_host_graphics_factory_loading_transport_copy(s->factory,v,reg,j->token,0,s->scratch,expected,&copied);
@@ -223,7 +224,7 @@ static size_t execute_loading(ssx3_host_graphics_service *s,const ssx3_graphics_
    m->service_generation=s->generation;m->factory_generation=s->factory_generation;m->resource_generation=s->resource_generation;
    m->publication=receipt->readback_publication;m->subresource_generation=receipt->after.color_generation[q->color_index];
    m->clear_generation=receipt->after.clear_generation;m->ticket=w->ticket;
-   m->width=640;m->height=480;m->row_stride=2560;m->color_index=q->color_index;m->bytes=copied;
+   m->width=source_width;m->height=source_height;m->row_stride=source_stride;m->color_index=q->color_index;m->bytes=copied;
    m->source_operation=7;m->source_opcode=q->opcode;m->frame_epoch=q->frame_epoch;m->source_bank_history_generation=q->source_bank_history_generation;
    m->content=receipt->after;m->present_content_policy=receipt->present_content_policy;
    m->pixel_defined=receipt->pixel_defined;m->pixel_oracle_checked=receipt->pixel_oracle_checked;m->source_transport_completed=receipt->source_transport_completed;

@@ -60,12 +60,10 @@ int ssx3_player_reselect_recovery_track(struct ssx3_player *p,const struct ssx3_
  for(size_t i=0;i<count;i++){
   float nearest[4],ahead[4],separation,along;
   e=ssx3_player_track_nearest(paths[i],p->motion.position,nearest,&separation,1,&along);if(e)return e;
-  /*EAFF0 leaves nearest untouched on an empty path. Authored recovery paths
-   * require actual segment backing before this consumer can be admitted. */
-  if(!paths[i]->segment_count)return ENOTSUP;
   float length=ssx3_player_track_length(paths[i]);
   if(!ssx3_player_view_icon_class(p)&&ssx3_native_pc24_compare_registers(
    ssx3_native_pc24_sub_memory_extended(length,200.0f),along)==SSX3_NUM_LESS)continue;
+  if(!paths[i]->segment_count)return ENOTSUP;
   float distance=ssx3_native_original_add_f32(t->recovery_track_ahead,along);
   e=ssx3_player_track_following(paths[i],&distance,ahead);if(e)return e;
   float cost=ssx3_native_original_add_f32(distance_squared(p->motion.position,ahead),distance_squared(p->motion.position,nearest));

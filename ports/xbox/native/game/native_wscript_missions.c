@@ -202,10 +202,8 @@ int ssx3_wscript_challenge_failure_request(struct ssx3_wscript_process *p,int32_
   if(p->challenge_failure.error)return p->challenge_failure.error;
  }else{
   if(p->vm_continuation||p->mission_frame.active||p->frame_transition_stage)return EBUSY;if(p->vm_depth)return ENOTSUP;
-  struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
   e=ssx3_game_services_kind_access(process->frontend->services,0,&present);if(e)return e;if(!present)return ENODATA;
-  e=ssx3_game_services_player_state_borrow_marshaled(process->frontend->services,&characters,&data);if(e)return e;
-  if((uint8_t)characters->active_selections[18]!=4||g->players->human_count!=1)return 0;
+  if(process->game_mode.selection.category!=4||g->players->human_count!=1)return 0;
   int32_t previous=p->selected_player;if(selection!=-1)p->selected_player=selection;
   struct ssx3_wscript_mission_node *node=id==-1?p->mission_current:p->mission_active;
   if(id!=-1)while(node&&node->definition.source_kind!=id)node=node->next;
@@ -418,6 +416,19 @@ int ssx3_wscript_mission_next(struct ssx3_wscript_process *p,int32_t id)
   if(child->state!=1){child->state=1;return ssx3_wscript_execute_child_program(p,child,&child->handlers[0]);}return 0;}
  return node->is_challenge?challenge_complete(p,node):stop_mission(p,node);
 }
+int ssx3_wscript_mission_command(struct ssx3_wscript_process *p,int32_t id,int32_t op)
+{
+ if(!p)return EINVAL;
+ if(op==2)return ssx3_wscript_mission_next(p,id);
+ if(op!=0&&op!=1&&op!=18)return 0;
+ struct ssx3_wscript_mission_node *node=id==-1?p->mission_current:(op==1?p->mission_standby:p->mission_active);
+ if(id!=-1)while(node&&node->definition.source_kind!=id)node=node->next;
+ if(!node)return 0;
+ if(op==0){struct ssx3_wscript_mission_node *saved=p->mission_current;p->mission_current=node;int e=stop_mission(p,node);p->mission_current=saved;return e;}
+ if(op==1){struct ssx3_wscript_mission_node *saved=p->mission_current;p->mission_current=node;int e=ssx3_wscript_mission_activate(p,node);p->mission_current=saved;return e;}
+ node->state=3;ssx3_wscript_mission_move_standby(p,node,0);ssx3_world_section_map_release(&node->runtime_values);
+ return 0;
+}
 int ssx3_wscript_challenge_request(struct ssx3_wscript_process *p,int32_t request,int32_t id,int *result)
 {
  if(!p||!result||!p->actor_services||!p->actor_services->process)return EINVAL;*result=0;
@@ -425,10 +436,9 @@ int ssx3_wscript_challenge_request(struct ssx3_wscript_process *p,int32_t reques
  struct ssx3_native_game_process_context *process=p->actor_services->process;struct ssx3_native_gameplay_state *g=process->gameplay;
  if(!process->frontend||!process->frontend->services)return ENODATA;
  int present=0,e=ssx3_game_services_kind_access(process->frontend->services,0,&present);if(e)return e;if(!present)return ENODATA;
- struct ssx3_character_process *c=NULL;struct ssx3_game_services_data *data=NULL;
- e=ssx3_game_services_player_state_borrow_marshaled(process->frontend->services,&c,&data);if(e)return e;
+ struct ssx3_character_process *c=NULL;
  if(request!=15&&request!=19){if(!g||!g->players)return ENODATA;
-  if((uint8_t)c->active_selections[18]!=4||g->players->human_count!=1)return 0;}
+  if(process->game_mode.selection.category!=4||g->players->human_count!=1)return 0;}
  if(request==8||request==9||request==11){
   if(!g->replay)return ENODATA;
   if((g->replay->state==0||g->replay->state>=10)){unsigned i=(unsigned)p->challenge_messages.write;
@@ -448,7 +458,10 @@ int ssx3_wscript_challenge_request(struct ssx3_wscript_process *p,int32_t reques
   else {unsigned bit=request==12?1u:request==13?0u:request==14?2u:3u;*result=(int)((raw->descriptors[index]>>bit)&1u);}
   return 0;
  }
- if(request!=0&&request!=1&&request!=2&&request!=3&&request!=4&&request!=18)return ENOTSUP;
+ if(request==6||request==7||request==10){
+  e=ssx3_game_services_kind_access(process->frontend->services,10,&present);return e?e:present?0:ENODATA;
+ }
+ if(request!=0&&request!=1&&request!=2&&request!=3&&request!=4&&request!=17&&request!=18)return ENOTSUP;
  /* Native40 activation/completion inside an authored VM needs a distinct
   * retained caller. The admitted final-child continuation is native47. */
  if(p->vm_depth&&(request==3||request==4))return ENOTSUP;
@@ -457,7 +470,7 @@ int ssx3_wscript_challenge_request(struct ssx3_wscript_process *p,int32_t reques
  else {
   struct ssx3_wscript_mission_node *head=request==1?p->mission_standby:p->mission_active;
   for(node=head;node;node=node->next)if(node->definition.source_kind==id)break;
-  if(!node&&request==3)for(node=p->mission_standby;node;node=node->next)if(node->definition.source_kind==id)break;
+  if(!node&&(request==3||request==17))for(node=p->mission_standby;node;node=node->next)if(node->definition.source_kind==id)break;
  }
  if(request<=2||request==18){
   if(node){
@@ -465,6 +478,14 @@ int ssx3_wscript_challenge_request(struct ssx3_wscript_process *p,int32_t reques
    else if(request==1){struct ssx3_wscript_mission_node *saved=p->mission_current;p->mission_current=node;e=ssx3_wscript_mission_activate(p,node);p->mission_current=saved;}
    else if(request==18){node->state=3;ssx3_wscript_mission_move_standby(p,node,0);ssx3_world_section_map_release(&node->runtime_values);}
    else if(request==2)e=ssx3_wscript_mission_next(p,id);
+   if(e)return e;
+  }
+  e=ssx3_game_services_kind_access(process->frontend->services,10,&present);return e?e:present?0:ENODATA;
+ }
+ if(request==17){
+  if(node){
+   if(!node->is_challenge)return ENOTSUP;
+   e=ssx3_wscript_execute_mission_program(p,node,&node->definition.challenge_handlers[3]);
    if(e)return e;
   }
   e=ssx3_game_services_kind_access(process->frontend->services,10,&present);return e?e:present?0:ENODATA;

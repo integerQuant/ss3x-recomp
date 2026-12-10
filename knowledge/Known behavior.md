@@ -15,8 +15,79 @@ still requires investigation before removing its guard.
 | AI missing-jump-marker output is unwritten | Correct absence handling under the owner’s documented bug-fix authorization; see Player input below |
 | Stream monitor speech names overwrite adjacent fields | Preserve meaningful original effects within established native bounds |
 | Original landing normalization can receive zero velocity | Preserve arithmetic; fix missing native production causes, not physics by guess |
+| Sound stream-volume gate | Its original clear/set producers and consumer are already connected; the old unconverted-producer comment is stale |
+| WScript native 82 | Preserve the empty result: every initialized original mode handler uses a no-op body |
+| Message-center nonzero request | The identified original producer writes zero, reset/consumption writes the sentinel; no nonzero writer was found, so retain admission limits |
+| Script observer replacement | Original selection excludes active handlers; do not infer required preemption from a native ownership guard |
 
 ## Authorized corrections
+
+- Resolve real world-object tint in the common lit patch producer. The native
+  static-only lookup left actor/crowd/sky callers without backing and a stale crowd
+  guard rejected the same operation. Preserve the drawn clone's own definition
+  index and retained source ancestry; queued commands copy the resulting lighting.
+  [Riders/world](Riders%20and%20world.md#world-object-tint) owns qualification.
+- Route Autoload through the existing original save-context draw contract rather
+  than its obsolete unconditional gameplay graphics refusal. Preserve engine/game
+  ownership and disconnect-mask admission; [UI lifetime](UI%20lifetime.md#autoload-draw-integration)
+  records the integration limit.
+- Preserve maximum measured radio-banner width while accumulating every row's
+  height. A missed original stack adjustment made the port overwrite width with
+  artist height and omit a row from total height. Original dynamic sizing now feeds
+  the existing background strips. [HUD/frontend](HUD%20and%20frontend.md#radio-banner-sizing)
+  owns the correction and acceptance limits.
+- Restore original Script music-beat deferral, active-event channel retirement and
+  camera/transition completion. The native metadata and active-channel guards
+  rejected behavior whose Sound/camera/transition dependencies now exist. Use real
+  playback and source weights/order; retain capture-backing and absent-owner guards.
+  [Gameplay frames](Gameplay%20frames.md#script-event-coordination) owns the contract.
+- Restore particle lifetime origin and step to their original shader constants
+  in both animated-point and track producers. Their misplaced fields made the
+  identified Snow Jam firework's zero-step gate zero, clipping its particles.
+  Authored effects and shader arithmetic stay unchanged. [Gameplay status](Gameplay%20status.md#current-owner-observations-and-source-boundary)
+  owns the trace and qualification limit.
+- Apply the original track-length rejection before the empty-segment guard in
+  ordinary reselection and non-icon recovery. This safely skips candidates that
+  cannot provide nearest coordinates. The icon branch remains guarded; no
+  replacement path or coordinates are fabricated. See [riders/world](Riders%20and%20world.md#track-candidate-admission).
+- Keep the SDL window through native presenter resizing. Replacing it discarded
+  window-manager placement and the event owner cancelled later same-window facts.
+  The connected continuation now retains actual partial GPU cleanup/construction,
+  keeps the binding and queued facts, and allows minimize/restore/shutdown. See
+  [graphics presentation](Graphics%20presentation.md#artifact-evidence) for limits.
+- Replace scene-sized nearby-query scratch allocations with the original result
+  capacities, retaining traversal, validation, order and reader ownership. This
+  removes ordinary whole-tree counting and allocation failures caused solely by
+  oversized temporary backing. Mesh normalization also retains exact integer RNE
+  while avoiding repeated shifts. [Graphics presentation](Graphics%20presentation.md#cpu-performance)
+  owns qualification; no gameplay FPS gain is inferred from these source changes.
+- Avoid redundant native inexact-exception library calls only when the actual
+  glibc x86 x87 state already has the required flag and no pending unmasked
+  exception. The prior calls were numerically correct but dominate sampled CPU
+  work in the captured Snow Jam interval. Arithmetic and observable exception
+  behavior are preserved; [graphics presentation](Graphics%20presentation.md#cpu-performance)
+  owns the implementation, qualification and remaining performance limits.
+- Read live game-mode category for Career challenge construction, requests and
+  failures, including return from Replay. The native gates incorrectly read a
+  separately copied character snapshot; the original reads the live mode. Keep
+  queued prompt ownership until UI context registration succeeds. These connected
+  corrections are source-reviewed and production-title compiled; the reported floating
+  tip and missing event intro are not yet established as fixed.
+- Restore the original shared first-channel base for looping stereo Microtalk
+  byte offsets. Per-channel bases rejected the authentic Metro City Sewer bank
+  before its event voice could start. Failed acquisition now retains any voice
+  that cleanup could not release and preserves its separate cleanup error.
+- Restore rider-effect flag argument order at scene submission. The previous
+  reversal assigned trick-boost special raster to the wrong mesh groups.
+- Store special unlock item values and accessory markers in reward columns 8/9.
+  Separate native arrays previously hid those real results from the original
+  count/list consumers. Native finish/results contexts consume those rows and
+  real mode/record data; closed result screens reset activation state before reuse.
+
+The audio-loop, rider-effect and reward corrections are source-reviewed,
+integrated and production-title compiled.
+Saved original-code/media evidence is indexed in ignored local context;
+no new game launch or visual acceptance is claimed.
 
 - Preserve native frame cancellation through actual Manager/state/WScript children
   and retain separate operation/cleanup failures. The prior aggregate could clear

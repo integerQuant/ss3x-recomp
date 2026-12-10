@@ -61,14 +61,14 @@ static void produce_tracks(struct ssx3_renderer *r,struct ssx3_command_banks *ba
   cmd->target_origin[i]=curve->target_origin[i];
   cmd->motion_origin[i]=curve->motion_origin[i];
  }
- cmd->effect.size_envelope[3]=curve->phase_origin;
+ cmd->effect.lifetime_gate[0]=curve->phase_origin;
  uint32_t next_bits=(uint32_t)curve->additional_copies+1u;int32_t next;
  memcpy(&next,&next_bits,sizeof next);
  cmd->effect.color_scale[1]=ssx3_native_original_i32_f32(next);
  cmd->effect.size_envelope[0]=ssx3_native_original_mul_f32(r->globals->effect_size_scale,curve->radius_origin);
  cmd->effect.size_envelope[1]=ssx3_native_original_mul_f32(r->globals->effect_size_scale,curve->radius);
  cmd->effect.size_envelope[2]=ssx3_native_original_mul_f32(r->globals->effect_size_scale,curve->radius_delta);
- cmd->effect.lifetime_gate[0]=curve->phase_step;
+ cmd->effect.lifetime_gate[1]=curve->phase_step;
  cmd->effect.time_control[0]=0.0f;
  cmd->effect.time_control[1]=curve->time_step;
  cmd->effect.motion_curve[2]=0.0f;

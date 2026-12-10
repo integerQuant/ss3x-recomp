@@ -66,7 +66,7 @@ int ssx3_renderer_submit_patch(struct ssx3_renderer *r,
  u.blend[0]=r->material_environment[1][3];
  memcpy(viewport.scale,r->uploaded_viewport_scale,sizeof viewport.scale);
  memcpy(viewport.bias,r->uploaded_viewport_bias,sizeof viewport.bias);
- if(!ssx3_native_patch_geometry_copy(&geometry,command,strip,selected))return 0;
+ if(!ssx3_native_patch_geometry_copy_scratch(&geometry,&r->patch_scratch,&r->patch_scratch_cap,command,strip,selected))return 0;
  if(!ssx3_renderer_draw_request(r,&q))goto failed;
  q.vertices=geometry.vertices;q.vertex_count=geometry.vertex_count;
  q.indices=strip->indices;q.index_count=strip->index_count;

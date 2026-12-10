@@ -6,6 +6,8 @@
 #include "native_first_state_owner.h"
 #include "native_game_music.h"
 #include "native_sound_process.h"
+#include "native_sound_object_records.h"
+#include "native_grid_script_actor_ops.h"
 #include "native_renderer_numeric.h"
 #include <errno.h>
 #include <stdio.h>
@@ -140,9 +142,27 @@ int ssx3_wscript_vm_execute(struct ssx3_wscript_process *process,const struct ss
 {
  if(!process||!program)return EINVAL;
  if(process->vm_depth==SIZE_MAX||!ssx3_wscript_program_retain(program))return EOVERFLOW;
+ const void *previous_owner=process->vm_native_owner;uint64_t previous_generation=process->vm_native_generation;
+ uint64_t own_generation=0;
+ if(!previous_owner){
+  if(process->vm_native_sequence==UINT64_MAX){ssx3_wscript_program_release(program);return EOVERFLOW;}
+  own_generation=++process->vm_native_sequence;
+  process->vm_native_owner=process;process->vm_native_generation=own_generation;
+ }
  ++process->vm_depth;
  int e=execute_frame(process,program,function,map,NULL,result,NULL,0);
- --process->vm_depth;ssx3_wscript_program_release(program);return e;
+ --process->vm_depth;
+ if(own_generation){
+  if(process->object_stop_borrowers&&process->actor_services&&process->actor_services->process&&
+     process->actor_services->process->frontend&&process->actor_services->process->frontend->audio&&
+     process->actor_services->process->frontend->audio->owner){
+   struct ssx3_sound_cancel_outcome stop_out={0};
+   int ae=ssx3_sound_object_stop_abort_owned_continue(process->actor_services->process->frontend->audio->owner,process,own_generation,&stop_out);
+   if(!e&&ae)e=ae;
+  }
+  process->vm_native_owner=previous_owner;process->vm_native_generation=previous_generation;
+ }
+ ssx3_wscript_program_release(program);return e;
 }
 
 void ssx3_wscript_vm_abort(struct ssx3_wscript_process *p)
@@ -151,10 +171,27 @@ void ssx3_wscript_vm_abort(struct ssx3_wscript_process *p)
 int ssx3_wscript_vm_resume(struct ssx3_wscript_process *p)
 {
  if(!p||!p->vm_continuation)return EINVAL;if(p->vm_depth==SIZE_MAX)return EOVERFLOW;struct ssx3_wscript_vm_continuation *c=p->vm_continuation;
+ const void *previous_owner=p->vm_native_owner;uint64_t previous_generation=p->vm_native_generation;
+ uint64_t own_generation=0;
+ if(!previous_owner){
+  if(p->vm_native_sequence==UINT64_MAX)return EOVERFLOW;
+  own_generation=++p->vm_native_sequence;
+  p->vm_native_owner=p;p->vm_native_generation=own_generation;
+ }
  struct ssx3_wscript_mission_child *saved=p->mission_child_current;p->mission_child_current=c->child;
  ++p->vm_depth;int e=ssx3_wscript_challenge_complete_resume(p,c->node);
  if(!e){struct ssx3_world_map_value result={0};e=execute_frame(p,c->program,c->function,c->regs[0].value.map,NULL,&result,c,0);
   ssx3_world_map_value_assign(&result,&(struct ssx3_world_map_value){0});}
  --p->vm_depth;p->mission_child_current=saved;
+ if(own_generation){
+  if(p->object_stop_borrowers&&p->actor_services&&p->actor_services->process&&
+     p->actor_services->process->frontend&&p->actor_services->process->frontend->audio&&
+     p->actor_services->process->frontend->audio->owner){
+   struct ssx3_sound_cancel_outcome stop_out={0};
+   int ae=ssx3_sound_object_stop_abort_owned_continue(p->actor_services->process->frontend->audio->owner,p,own_generation,&stop_out);
+   if(!e&&ae)e=ae;
+  }
+  p->vm_native_owner=previous_owner;p->vm_native_generation=previous_generation;
+ }
  if(e!=EBUSY&&p->vm_continuation)ssx3_wscript_vm_abort(p);return e;
 }

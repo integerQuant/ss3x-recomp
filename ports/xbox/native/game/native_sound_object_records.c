@@ -49,7 +49,8 @@ static int position(struct ssx3_sound_object_position *x,int32_t bone)
          o->actor->kind==SSX3_GRID_ACTOR_CLASS14){if(!o->actor->object)return ENODATA;
   e=ssx3_grid_actor_object_part_transform(o->actor->object,bone,matrix);}
  else if(o->actor->kind==SSX3_GRID_ACTOR_CLASS0||o->actor->kind==SSX3_GRID_ACTOR_CLASS15||
-         o->actor->kind==SSX3_GRID_ACTOR_CLASS5||o->actor->kind==SSX3_GRID_ACTOR_DISABLED||
+         o->actor->kind==SSX3_GRID_ACTOR_CLASS5||o->actor->kind==SSX3_GRID_ACTOR_CLASS9||
+         o->actor->kind==SSX3_GRID_ACTOR_DISABLED||o->actor->kind==SSX3_GRID_ACTOR_HIDDEN_PATHS||
          o->actor->kind==SSX3_GRID_ACTOR_FLOAT_RAIL||o->actor->kind==SSX3_GRID_ACTOR_SPRING_RAIL)
   {memcpy(matrix,o->draw.lighting_subject.transform,sizeof matrix);e=0;}
  else return ENOTSUP;

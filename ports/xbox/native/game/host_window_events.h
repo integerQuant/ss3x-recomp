@@ -38,12 +38,6 @@ struct ssx3_window_events_state {uint64_t owner_generation,binding_generation,se
  * BUSY/error keeps head and
  * exact order for explicit retry; discard explicitly cancels captured facts.
  *
- * Session resize replaces its actual SDL window. After positive verified new
- * ID, rebind actual SDK window locally, and CANCEL remaining captured old-ID
- * facts with count in receipt; never relabel/replay them to the new window.
- * SDL queued old-ID facts are left foreign. Duplicate same-size resize is a
- * checked no-op, avoiding an SDK SIZE_CHANGED feedback loop. External source
- * replacement/withdrawal denies action; explicit rebind requires empty queue.
  * Receipts are copied diagnostics of actual actions/cancellations, not leases
  * or physical/source authority. Close sticky until explicit rebind. Pending
  * facts BUSY before destroy; discard first. Own SDL window data cleared only

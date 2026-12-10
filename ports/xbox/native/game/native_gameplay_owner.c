@@ -162,19 +162,22 @@ int ssx3_native_gameplay_stream_pause_capture(struct ssx3_native_gameplay_state 
  struct ssx3_renderer *r=p->renderer;
  if(!r||!r->owner||!r->graphics||!r->capture_source||!r->default_color_target||!p->capture||p->texture<0)return ENODATA;
  struct ssx3_graphics *graphics=r->graphics;
- if(graphics->target_width!=640||graphics->target_height!=480)return ERANGE;
+ unsigned scale=graphics->default_scale;
+ if((scale!=1&&scale!=2)||graphics->target_width!=640u*scale||graphics->target_height!=480u*scale)return ERANGE;
  if(!ssx3_renderer_drain(r->owner))return r->native_error?r->native_error:EIO;
  r->clear_color_enabled=0;p->capture_clear_disabled=1;
- unsigned char *pixels=malloc(640u*480u*4u);if(!pixels)return ENOMEM;
+ size_t pixel_bytes=(size_t)graphics->target_width*graphics->target_height*4u;
+ unsigned char *pixels=malloc(pixel_bytes);if(!pixels)return ENOMEM;
  if(p->capture_front){free(pixels);return EBUSY;}
  int error=0,locked=0;
  if(!ssx3_renderer_frame_lock(r))error=EBUSY;else locked=1;
  if(!error&&!ssx3_texture_level_surface(graphics,r->capture_source,0,&p->capture_front))error=EIO;
  if(!error&&!ssx3_graphics_copy_color(graphics,r->default_color_target,p->capture_front))error=EIO;
- if(!error&&!ssx3_graphics_readback_color(graphics,p->capture_front,pixels,640u*480u*4u))error=EIO;
+ if(!error&&!ssx3_graphics_readback_color(graphics,p->capture_front,pixels,pixel_bytes))error=EIO;
  if(!error){
-  for(size_t y=0;y<256;y++)memcpy((unsigned char *)p->capture+y*256u*4u,
-   pixels+((y+223u)*640u+330u)*4u,256u*4u);
+  for(size_t y=0;y<256;y++)for(size_t x=0;x<256;x++)
+   memcpy((unsigned char *)p->capture+(y*256u+x)*4u,
+    pixels+(((y+223u)*scale+scale/2u)*graphics->target_width+(x+330u)*scale+scale/2u)*4u,4u);
   struct ssx3_vk_image_level level={(const unsigned char *)p->capture,256,256,256u*256u*4u,256u*4u};
   if(!ssx3_renderer_texture_update_level0(r,(unsigned)p->texture,&level))error=EIO;
  }
@@ -298,7 +301,7 @@ int ssx3_native_gameplay_patch_world(struct ssx3_native_gameplay_state *g,struct
  *out=(struct ssx3_patch_source_world){.disabled=(int32_t)r->globals->patch_disabled,
   .disable_reflection=(int32_t)r->globals->patch_reflection_disabled,.special_group=render->patch_special_group,
   .special_divisor_owner=&render->patch_special_divisor,.warp_enabled=r->warp_enabled,.warp=&render->warp,
-  .tint_scale=ssx3_avalanche_process_tuning()->particle_color_scale,.light_cache=&world->light_cache,
+  .tint_scale=ssx3_avalanche_process_tuning()->particle_color_scale,.avalanche=g->process?&g->process->avalanche:NULL,.light_cache=&world->light_cache,
   .light_regions=&world->light_regions,.setting_world=world->light_settings,.setting_query=&world->light_query,.frame=r->frame_number};
  memcpy(out->tint_fallback_argb,render->homogeneous_origin,sizeof out->tint_fallback_argb);
  return 0;

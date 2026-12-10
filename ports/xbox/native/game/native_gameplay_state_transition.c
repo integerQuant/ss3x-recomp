@@ -548,15 +548,15 @@ int ssx3_gameplay_state_enter_one(struct ssx3_native_gameplay_state *g)
   int from_thirteen=g->state_service.current_present&&g->state_service.current==13&&
    g->state_service.pending==1&&g->state_service.pending_argument==3&&g->state_thirteen.active&&g->state_thirteen.phase==3;
   if(!from_four&&!from_game&&!from_thirteen&&!from_fifteen&&(!g->state_service.current_present||g->state_service.current!=10||
-   (g->state_service.pending&&g->state_service.pending!=1)||g->state_service.pending_argument))return ENOTSUP;
+   (g->state_service.pending?g->state_service.pending!=1||(g->state_service.pending_argument!=0&&g->state_service.pending_argument!=1):g->state_service.pending_argument!=0)))return ENOTSUP;
   if(g->state_service.phase_present||g->state_service.phase_pending)return ENOTSUP;
   e=ssx3_game_services_kind_existing(services,7,&present);if(e)return e;
   if(!mode->replay_active&&g->state_service.state_block_214)return 0;
   if(!from_four&&!from_game&&!from_thirteen&&!from_fifteen&&!p->state10_exit_stage){e=ssx3_gameplay_state_update_ten(g);if(e)return e;
    if(!g->state_service.pending)return 0;
    if(g->state_service.pending==4&&!g->state_service.pending_argument)return select_four_from_three(g);
-   if(g->state_service.pending!=1||g->state_service.pending_argument)return ENOTSUP;}
-  g->state_service.state_one_entry_argument=from_thirteen?3:from_game?g->state_service.pending_argument:from_four?g->state_service.pending_argument:0;g->state_service.state_one_stage=1;
+   if(g->state_service.pending!=1||(g->state_service.pending_argument!=0&&g->state_service.pending_argument!=1))return ENOTSUP;}
+  g->state_service.state_one_entry_argument=from_thirteen?3:(from_game||from_four||g->state_service.current==10)?g->state_service.pending_argument:0;g->state_service.state_one_stage=1;
  }
  if(g->state_service.state_one_stage==1){
   if(g->state_service.current==10){e=ssx3_gameplay_state_exit_ten(g);if(e)return e;}
@@ -837,14 +837,15 @@ static int select_six(struct ssx3_native_gameplay_state *g)
  struct ssx3_native_first_state_process *f=g->process->frontend;
  if(!g->views||!g->world||!g->replay||!f->renderer)return ENODATA;
  if(!g->state_service.state_six_stage){
-  if(!g->state_service.current_present||(g->state_service.current!=2&&g->state_service.current!=3&&g->state_service.current!=4&&g->state_service.current!=14&&g->state_service.current!=16)||
-     (g->state_service.current==14&&!g->state_fourteen.active)||g->state_service.pending!=6||
+  if(!g->state_service.current_present||(g->state_service.current!=2&&g->state_service.current!=3&&g->state_service.current!=4&&g->state_service.current!=7&&g->state_service.current!=14&&g->state_service.current!=16)||
+     (g->state_service.current==14&&!g->state_fourteen.active)||(g->state_service.current==7&&!g->state_seven.active)||g->state_service.pending!=6||
      g->state_service.phase_present||g->state_service.phase_pending||g->state_service.entry_incomplete||g->state_service.hud_closing)return ENOTSUP;
   if(g->state_service.current==2){if(!g->state_two.active||g->state_two.stage!=25)return EBUSY;g->state_service.state_six_stage=10;}
   else g->state_service.state_six_stage=11;
  }
  if(g->state_service.state_six_stage==10){int e=ssx3_gameplay_state_exit_two(g);if(e)return e;g->state_service.state_six_stage=11;}
  if(g->state_service.state_six_stage==11){
+  if(g->state_service.current==7){int e=ssx3_native_ui_mark_primary_for_state(g->ui);if(e)return e;g->state_seven.active=0;}
   if(g->state_service.current==16){int e=ssx3_gameplay_state_exit_sixteen(g);if(e)return e;}
   if(g->state_service.current==14){int e=ssx3_gameplay_state_exit_fourteen(g);if(e)return e;}
   g->state_service.previous=g->state_service.current;g->state_service.previous_present=1;
@@ -1307,7 +1308,7 @@ int ssx3_gameplay_state_abort_fourteen_continue(struct ssx3_native_gameplay_stat
  if(g->state_fourteen.select_stage==1&&g->state_two.active)return ssx3_runtime_cancel_pending(c,out,EBUSY);
  if(c->cursor==1){if(g->state_fourteen.stack_owned){int e=state_fourteen_pop_stack(g);
    if(e)return ssx3_runtime_cancel_pending(c,out,e);}c->cursor=2;}
- if(c->cursor==2){if(g->course_restart.stage||g->cancellations.restart.active){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_gameplay_course_restart_abort_continue(g,&child);ssx3_runtime_cancel_join(c,&child);
+ if(c->cursor==2){if(g->course_restart.stage||g->course_restart.input_owned||g->cancellations.restart.active){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_gameplay_course_restart_abort_continue(g,&child);ssx3_runtime_cancel_join(c,&child);
   if(!child.completed)return ssx3_runtime_cancel_wait_child(c,out,e,&child);}c->cursor=3;}
  if(c->cursor==3){if(g->state_fourteen.queue.stage||g->state_fourteen.queue.aborting){
    {struct ssx3_sound_cancel_outcome child={0};int e=ssx3_script_course_transition_abort_continue(&g->state_fourteen.queue,&child);ssx3_runtime_cancel_join(c,&child);
@@ -1502,7 +1503,7 @@ int ssx3_gameplay_state_abort_thirteen_continue(struct ssx3_native_gameplay_stat
  if(c->cursor==0&&g->state_thirteen.exit_owned){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_gameplay_state_exit_two_owned_abort_continue(g,&g->state_thirteen,&child);ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_wait_child(c,out,e,&child);g->state_thirteen.exit_owned=0;}
  if(c->cursor==0&&g->state_thirteen.mode_start_owned){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_game_mode_start_selected_owned_abort_continue(&g->process->game_mode,&g->state_thirteen,&child);ssx3_runtime_cancel_join(c,&child);
   if(!child.completed)return ssx3_runtime_cancel_wait_child(c,out,e,&child);g->state_thirteen.mode_start_owned=0;}
- if(c->cursor==0){if(g->course_restart.stage||g->cancellations.restart.active){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_gameplay_course_restart_abort_continue(g,&child);ssx3_runtime_cancel_join(c,&child);
+ if(c->cursor==0){if(g->course_restart.stage||g->course_restart.input_owned||g->cancellations.restart.active){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_gameplay_course_restart_abort_continue(g,&child);ssx3_runtime_cancel_join(c,&child);
   if(!child.completed)return ssx3_runtime_cancel_wait_child(c,out,e,&child);}c->cursor=1;}
  if(g->state_thirteen.stage==10&&g->state_two.active)return ssx3_runtime_cancel_pending(c,out,EBUSY);
  if(c->cursor==1){if(g->state_thirteen.transition.stage||g->state_thirteen.transition.aborting){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_script_course_transition_abort_continue(&g->state_thirteen.transition,&child);ssx3_runtime_cancel_join(c,&child);
@@ -1690,30 +1691,12 @@ static int select_twelve(struct ssx3_native_gameplay_state *g)
   g->state_twelve.sound=NULL;g->state_twelve.select_stage=g->state_twelve.entry_stage=0;g->state_service.entry_incomplete=0;return 0;}
  return EINVAL;
 }
-static int select_seven_result10(struct ssx3_native_gameplay_state *g)
-{
- struct ssx3_game_services_owner *services=g->process->frontend->services;
- struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
- int e=ssx3_game_services_player_state_borrow_marshaled(services,&characters,&data);if(e)return e;(void)characters;
- struct ssx3_mode_award_words *award=NULL;e=ssx3_game_services_award_words_borrow_marshaled(services,&award);if(e)return e;
- if(!award||!award->initialized)return ENODATA;
- if(data->results.leaderboard_rank[0]>=0||data->results.leaderboard_rank[1]>=0)return ENOTSUP;
- int total=0;for(unsigned i=0;i<32;i++)for(unsigned j=0;j<10;j++)total+=(int8_t)g->process->rider_awards.counts[i][j];
- if(total>0||award->amount)return ENOTSUP;
- struct ssx3_game_mode_process *m=&g->process->game_mode;int32_t current,round,elapsed;uint8_t a,b;
- e=ssx3_game_mode_hud_state(m,&current,&round,&a,&elapsed,&b);if(e)return e;
- int32_t event=m->selection.event;if((event>=6&&event<=11)||event==0||event==4||event==5||current==3)return ENOTSUP;
- if(m->selection.category<1||m->selection.category>3)return ENOTSUP;
- return 0;
-}
 static int select_seven(struct ssx3_native_gameplay_state *g)
 {
  if(!g||!g->process||!g->process->frontend||!g->views||!g->world||!g->replay||!g->players||!g->script_channels)return ENODATA;
  struct ssx3_native_first_state_process *f=g->process->frontend;if(!f->renderer||!f->services)return ENODATA;
  if(!g->state_seven.select_stage){
   if(!g->state_service.current_present||(g->state_service.current!=5&&g->state_service.current!=12)||g->state_service.pending!=7||g->state_service.entry_incomplete)return ENOTSUP;
-  if(g->process->game_mode.selection.category!=4&&(g->replay->state==0||g->replay->state>=10)){
-   int e=select_seven_result10(g);if(e)return e;g->state_seven.result_kind=10;}
   g->state_seven.select_stage=1;
  }
  if(g->state_seven.select_stage==1){if(g->state_service.current==5){int e=ssx3_gameplay_state_five_exit(g);if(e)return e;}
@@ -1747,9 +1730,10 @@ static int select_seven(struct ssx3_native_gameplay_state *g)
   if(g->state_seven.select_stage==7)g->state_seven.select_stage=75;}
  if(g->state_seven.select_stage==71){int present=0,e=ssx3_game_services_kind_access(f->services,8,&present);if(e)return e;g->state_seven.select_stage=72;}
  if(g->state_seven.select_stage==72){int present=0,e=ssx3_game_services_kind_access(f->services,13,&present);if(e)return e;g->state_seven.select_stage=73;}
- if(g->state_seven.select_stage==73){int e=ssx3_native_replay_request_loop(g->replay);if(e)return e;g->state_seven.select_stage=74;}
- if(g->state_seven.select_stage==74){if(g->state_seven.result_kind!=10)return ENOTSUP;struct ssx3_ui_context *created=NULL;
-  int e=ssx3_gameplay_screen10_register_context(g,&created);if(e)return e;g->state_seven.select_stage=75;}
+ if(g->state_seven.select_stage==73){int e=ssx3_gameplay_results_kind(g,1,1,&g->state_seven.result_kind);if(e)return e;
+  int event=g->process->game_mode.selection.event;if(event<6||event>11){e=ssx3_native_replay_request_loop(g->replay);if(e)return e;}g->state_seven.select_stage=74;}
+ if(g->state_seven.select_stage==74){struct ssx3_ui_context *created=NULL;
+  int e=ssx3_gameplay_results_register_context(g,g->state_seven.result_kind,&created);if(e)return e;g->state_seven.select_stage=75;}
  if(g->state_seven.select_stage==75){g->state_seven.result_kind=0;g->state_service.entry_incomplete=0;g->state_seven.select_stage=0;return 0;}
  return EINVAL;
 }
@@ -1839,9 +1823,8 @@ int ssx3_gameplay_state_exit_sixteen(struct ssx3_native_gameplay_state *g)
  if(g->state_sixteen.exit_stage==1){e=ssx3_wscript_course_destroy_missions(p);if(e)return state_sixteen_error(g,p,e,0);g->state_sixteen.exit_stage=2;}
  if(g->state_sixteen.exit_stage==2){e=ssx3_native_gameplay_course_input_reset(g);if(e)return state_sixteen_error(g,p,e,0);g->state_sixteen.exit_stage=3;}
  if(g->state_sixteen.exit_stage==3){e=ssx3_game_services_kind_access(services,0,&present);if(e)return state_sixteen_error(g,p,e,0);if(!present)return state_sixteen_error(g,p,ENODATA,0);g->state_sixteen.exit_stage=4;}
- if(g->state_sixteen.exit_stage==4){struct ssx3_character_process *characters=NULL;struct ssx3_game_services_data *data=NULL;
-  e=ssx3_game_services_player_state_borrow_marshaled(services,&characters,&data);if(e)return state_sixteen_error(g,p,e,0);
-  if((int8_t)(uint8_t)characters->active_selections[18]==4&&g->players->human_count==1){e=ssx3_wscript_course_enter_challenges(p,g);if(e)return state_sixteen_error(g,p,e,0);}
+ if(g->state_sixteen.exit_stage==4){
+  if(g->process->game_mode.selection.category==4&&g->players->human_count==1){e=ssx3_wscript_course_enter_challenges(p,g);if(e)return state_sixteen_error(g,p,e,0);}
   g->state_sixteen.exit_stage=5;}
  if(g->state_sixteen.exit_stage==5){e=ssx3_wscript_course_exit_programs(p);if(e)return state_sixteen_error(g,p,e,0);g->state_sixteen.exit_stage=6;}
  if(g->state_sixteen.exit_stage==6){e=ssx3_wscript_course_finish_exit(p);if(e)return state_sixteen_error(g,p,e,0);
@@ -1969,6 +1952,7 @@ int ssx3_gameplay_state_step_course_transition(struct ssx3_native_gameplay_state
   int present=0,e=ssx3_game_services_kind_existing(g->process->frontend->services,7,&present);if(e)return e;
   if(!g->process->game_mode.replay_active&&g->state_service.state_block_214)return 0;
   if(g->state_seven.ready){e=ssx3_gameplay_state_request_deferred(g,14,2);if(e)return e;}
+  if(g->state_service.pending==6)return select_six(g);
   if(g->state_service.pending==13){int done=0;return ssx3_gameplay_state_request_thirteen_immediate(g,&done);}
   if(g->state_service.pending==14)return select_fourteen(g);
   return g->state_service.pending?ENOTSUP:0;

@@ -8,6 +8,9 @@ defines checkpoints; [backlog](Port%20backlog.md) holds wider work.
 
 `[x]` closes only the named deliverable. Unchecked statuses are **Active**, **Next**,
 **Partial**, **Blocked**, **Open** or **Deferred**. Preserve IDs and acceptance limits.
+An unchecked parent can contain implemented and compiled children; it is not a
+list of absent features. Checked implementation milestones below close source
+deliverables only; the parent retains its behavioral/runtime acceptance.
 Every responsibility includes initialization, real producers/consumers, required
 variants, ownership, failure, cancellation, shutdown and reuse. Implement complete
 native dependencies before review and minimal verification. Source review or a
@@ -34,6 +37,7 @@ The unchanged original checklist and receipts remain indexed in ignored local co
 Details: [Replay](Replay.md), [contract](Replay%20contract.md), [actor coverage](Replay%20actors.md).
 
 - [ ] R1 — **Active:** complete native Replay and its real caller map; Original-data and whole-service qualification remain open.
+- [x] R1a — Native Replay recording/history, actor codecs, restoration/timeline and UI/file source integrated into the production build. Source integration milestone; Original import limits and whole-service acceptance remain R1–R6.
 - [ ] R2 — **Partial:** recording/input history, capture and required Player/actor/controller codecs.
 - [ ] R3 — **Partial:** statistics/checkpoints, reset and active-frame coordination; integrated execution-scope changes remain unqualified.
 - [ ] R4 — **Partial:** restore/recovery and connected File/Movie/Save, World/Avalanche, Sound/Script/Player and UI/Module retirement; full Replay and gameplay close remain open.
@@ -47,11 +51,11 @@ Details: [gameplay status](Gameplay%20status.md), [runtime](Runtime%20and%20star
 
 - [ ] T1 — **Partial:** real profile/rider/device selection, confirmation and career entry. The unbacked circuit branch is separate from normal title entry; see [frontend selection](Frontend%20selection.md).
 - [ ] T2 — **Partial:** Single Event loading/activation reaches pre-event; career loading `EBUSY`, return/reentry and broader variants remain open.
-- [ ] T3 — **Partial:** Player/Manager, Focus/Danger, simulation/WScript and cancellation; owner confirms brief responsive gameplay and NPC models, not complete fidelity/stability.
+- [ ] T3 — **Partial:** Player/Manager, Focus/Danger, simulation/WScript and cancellation; GridActor hidden-paths/class9/disabled binding, query/danger/collision/replacement and WScript player/mission/actor/challenge-request-17 handlers implemented, source-reviewed and production-title compiled; broader runtime acceptance remains open. Owner confirms brief responsive gameplay and NPC models, not complete fidelity/stability.
 - [ ] T4 — **Partial:** authored pre-event/countdown entry and natural progression through complete frame scheduling.
-- [ ] T5 — **Partial:** sustained real-input riding, animation, physics, contacts, cameras, Script, Sound and effects.
+- [ ] T5 — **Partial:** sustained real-input riding, animation, physics, contacts (including class9/hidden-paths/disabled world-object contact and non-ranked proximity no-op, source-reviewed and production-title compiled), cameras, Script, Sound and effects.
 - [ ] T6 — **Partial:** moving-rider streaming/transitions and complete module abort, return, shutdown and reentry.
-- [ ] T6a — **Partial:** [UI lifetime](UI%20lifetime.md) and [Replay UI](Replay%20UI.md) allocation, HUD selection and cancellation; reviewed/compiled, runtime variants unqualified.
+- [ ] T6a — **Partial:** [UI lifetime](UI%20lifetime.md) and [Replay UI](Replay%20UI.md) allocation, HUD selection (full Original State2 Screen9 fallback, complete Screen9 Career Heat 1/2/Final Heat and Multiplayer header/row/pulse coverage, 16-state finish overlay, challenge UI non-9 no-op) and cancellation; source-reviewed and production-title compiled, broader runtime acceptance open.
 - [ ] T7 — **Active:** normal title → event → sustained riding → return qualification; old character-selection crash is cleared within T7a's scope.
 - [x] T7a — Actual title → Single Event → Zoe setup → Peak/Mode/Event menus through genuine software input.
 - [ ] T7b — **Partial:** My Rules, event loading and brief riding pass; sustained play, correct geometry and return remain open.
@@ -63,13 +67,25 @@ Details: [gameplay status](Gameplay%20status.md), [runtime](Runtime%20and%20star
 
 Details: [rider loading](Rider%20loading.md), [terrain rendering](Terrain%20rendering.md).
 
-- [ ] T7f — **Active:** complete retained reset and typed Scene/file/Manager loading; career `EBUSY`, abort and reuse remain unqualified.
+- [ ] T7f — **Partial:** Career intro playback and State 10 → State 1 admission are implemented/compiled. The later owner-run Career session loads into gameplay and reaches the Snow Jam finish; State 7 results, movie soundtrack, authored tip/event-intro interactions and full return remain open. See [gameplay status](Gameplay%20status.md).
 - [ ] T7f1 — **Partial:** incremental assets preserve file/attachment/decode failures and typed close waits using the module's actual loading context.
 - [ ] T7f2 — **Partial:** special reset uses published Human readiness; populated cancellation joins every Human scope before releasing slots.
 - [ ] T7f3 — **Partial:** populated loading receives actual Player-reset pending; service refusals remain terminal and autoload owners stay separate.
 - [ ] T7f4 — **Active:** teardown consumes completed failures, includes Mission scopes and continues after synchronous record errors. Reviewed/compiled repairs complete captured error retirement; career/variant/reentry qualification remains open.
-- [ ] T7g — **Active:** attribute corrupt geometry across World publication, camera/matrices, decoding, materials and pose/skinning.
-- [ ] T7g1 — **Partial:** terrain submission/readers, retirement/re-request and normal-table detach; lifecycle and visible geometry remain unqualified.
+- [ ] T7f5 — **Partial:** Career challenge construction/request/failure now use the original live game-mode category, including course entry and Replay return; prompt messages remain queued on failed UI registration. Connected source review and production-title compilation passed; runtime acceptance open. Authentic paired contact producers are identified, but the exact crossed object and missing event-intro cause remain unresolved. Movie music pause and post-movie Script queue ordering match the original; no new audio is invented. See [gameplay status](Gameplay%20status.md).
+- [x] T7f5a — Career live-mode challenge gates and failed prompt-registration ownership corrected, source-reviewed and production-title compiled. Observed tip/event-intro behavior remains T7f5.
+- [ ] T7g — **Partial:** Phase 3 Runs 09–11b verified world textures/foliage (`native_renderer_owner.c`), player occlusion (`native_grid_occlusion_volume.c`), frontend UI alpha-blending (`native_renderer_initial_raster.c`), ground/world-object occlusion (`sphere_blocked()` in `native_gameplay_lens_collect.c`), and chase-camera follow (`ssx3_game_view_adjust_transition` in `native_game_view_adjust.c`; retail audit also confirmed SSX3 has no gameplay right-analog camera orbit/look-behind). Run 11b exposed PS1-like mid-range terrain geometry shifting ("low quality until close"), and the owner also reported course-selection peak/track highlighting showing all mountain strips red instead of only the selected strip/group red and unselected strips orange/gold. Root-cause fixes for both are now **implemented, source-reviewed, and compiled (awaiting runtime verification)**: (1) fixed the right-edge vertex index typo in `edge_index()` (`native_renderer_grid_cache.c`, mapping column-7 right-edge vertices `15/31/39/55` instead of interior column-1 vertices `17/33/41/57` on 7 of 15 high-detail terrain strip families) and wired `ssx3_renderer_grid_set_fade()` before `ssx3_renderer_grid_enqueue()` (`native_gameplay_lens_collect.c`); (2) implemented retail virtual `set_color` on `struct ssx3_ui_node_ops` (`ssx3_ui_node_set_color` in `native_ui_object.h/.c`) and the `UIMesh` override (`ssx3_ui_mesh_set_color` in `native_ui_mesh.h/.c`, scaling `color[0..3]` by `255.0f` via x87 PC24 truncation and broadcasting into all `mesh->colors[i]`), routing `native_frontend_map_ui.c` (`ssx3_frontend_map_paths`, `ssx3_frontend_map_goal_style`, `ssx3_frontend_map_notice`) and other frontend color writers (`native_fe_equipment.c`, `native_fe_audio_menus.c`, `native_fe_gallery.c`, `native_fe_rider_uber.c`) through `ssx3_ui_node_set_color`. A codebase-wide x87 FP comparison audit across rendering, culling, camera, physics, avalanche, and sound found no additional inverted comparisons. Runtime verification remains open. Later owner clarification identifies trick-boost-pickup transparency/purple aura, square/tiling artifacts, texture seams and arrow-ramp gaps; the rider-effect flag reversal is source-corrected, production-title compiled and owner-confirmed for the trick-boost pickup; square artifacts/seams/ramp gaps remain unresolved in [gameplay status](Gameplay%20status.md#current-owner-observations-and-source-boundary).
+- [ ] T7g2 — **Partial:** owner-requested 1280×960 internal rendering and matching default window at 4:3, including logical viewport, loading UI, target budgets, captures and presentation. Compiled and owner-confirmed playable on Snow Jam and Metro City; broader capture/lifecycle and resolution variants remain unqualified.
+- [x] T7g2a — 1280×960 internal/default-window rendering at 4:3 implemented and compiled; owner confirms playable Snow Jam and Metro City. Wider lifecycle/resolution acceptance remains T7g2.
+- [ ] T7g3 — **Active:** owner identifies whole-screen tiling, especially the HUD progress arrow. The highlighted arrow notch/blocks are present in the original BC3 atlas; the broader pattern remains unattributed. The single authorized Snow Jam capture is complete; fractional window sampling prevented an isolated internal-frame comparison. See [graphics presentation](Graphics%20presentation.md#artifact-evidence).
+- [ ] T7g1 — **Partial:** terrain submission/readers, retirement/re-request and normal-table detach; lifecycle and visible geometry remain unqualified. Owner reports improved ground seams with residual sparse gray pixels along edges in some views; track separately from whole-screen tiling in [terrain rendering](Terrain%20rendering.md#evidence-and-remaining-work).
+- [ ] T7g4 — **Partial:** authentic first-ramp trigger/timer/pop chain is identified. Animated-point and track producers now write lifetime origin/step to the original shader constants; the old zero visibility gate clipped this authored firework. Source-reviewed and production-title compiled; activation/visible output/restart variants unqualified. See [gameplay status](Gameplay%20status.md#current-owner-observations-and-source-boundary).
+- [x] T7g4a — Original particle lifetime-constant layout restored in both affected producers, source-reviewed and production-title compiled. Firework activation/appearance acceptance remains T7g4.
+- [ ] T7g5 — **Partial:** same-window presenter rebuild and resize continuation are implemented across presenter, event owner and explicit resize caller. Queued same-window events survive; actual sizing, minimize/restore, partial close/open and shutdown preserve ownership. Source-reviewed and production-title compiled. Window runtime variants and genuine internal-frame capture remain unqualified/open. See [graphics presentation](Graphics%20presentation.md#artifact-evidence).
+- [x] T7g5a — Same-window presenter resize continuation, queued-event preservation and partial ownership implemented, reviewed and production-title compiled. Window runtime acceptance remains T7g5.
+- [ ] T7g6 — **Blocked, investigated:** all 164 supplied retail groups were scanned successfully; all 141 curve resources have zero secondary. Nonzero original nested pointer backing differs from the existing relative-offset model decoder. Preserve admission until authentic backing/lifetime/consumers are established; no reachable missing behavior was demonstrated in these assets.
+- [ ] T7g7 — **Partial:** real Avalanche tint is resolved in the shared lit patch producer for static/actor/crowd/sky callers. Drawn clone indices, retained source ancestry, registration changes, synchronous command copy and retirement are source-reviewed and production-title compiled; runtime variants unqualified. See [riders/world](Riders%20and%20world.md#world-object-tint).
+- [x] T7g7a — Common per-strip tint lookup, actual clone index/source-ancestry backing and animated/ordinary crowd admission implemented, independently reviewed and production-title compiled. Runtime appearance/lifecycle acceptance remains T7g7.
 
 ### Gameplay frames and presentation
 
@@ -82,13 +98,18 @@ Details: [gameplay frames](Gameplay%20frames.md), [CourseInput](Course%20input.m
 - [ ] T7h3 — **Partial:** Mission Scene scale, original update selection, Focus and physics effects; full entry depends on T7h8.
 - [ ] T7h4 — **Partial:** real Snow Jam reaches continued riding/Pause after repairs; later NPC input and full frame/return acceptance remain open.
 - [ ] T7h5 — **Partial:** Script phase-end resumes its real Sound child, preserves first failure and cancels before releasing loans.
-- [ ] T7h6 — **Open:** complete optional input-gate producer, ready/consume and lifetime. Factories recovered; authentic allocating/admitting producer unknown, guard retained.
+- [x] T7h6 — Optional input-gate ready/consume and lifetime statically closed for retail: its constructor and deleting destructor have zero callers or references in the USA retail executable, its per-frame hooks are no-ops, and the GameModule slot remains null; defensive guard retained.
 - [ ] T7h7 — **Partial:** empty rosters preserve Focus/Danger/tick order; reset/frame services use the real module context without requiring Human0.
 - [ ] T7h8 — **Partial:** native CourseInput decoding/frame execution, independent snapshot, Mission replacement, camera loans and WScript/UI callers; alternate producers and full qualification remain open.
 - [ ] T7h9 — **Partial:** Player reset admits only its exact executing Manager/Script operation; foreign/reentrant work remains refused.
-- [ ] T7h10 — **Partial:** complete conditional entry, timed announcements, deferred cues and interrupted Speech update/cancel; runtime qualification open.
+- [ ] T7h10 — **Partial:** complete conditional entry, timed announcements, deferred cues, interrupted Speech update/cancel, all 18 Script DJ speech pulses (0–17 and no-ops), full Script music pulse playlist dispatch, stream-monitor pending reset, complete Career/Replay startgate speech and music gating, ambient peak music admission, live-gameplay HUD event-5 music notification, and the crowd air-tier MIDI update in `ssx3_world_audio_group_update` (`native_world_audio_group.h/.c`, clearing Run 11b's `Sound_frame` `ENOTSUP` when airborne near active crowd triggers, plus `SOUND_FRAME_FAILURE` diagnostics in `native_sound_process.c`) are implemented, source-reviewed, and compiled; runtime qualification open.
 - [x] T7h10a — Empty deferred Speech declines before requiring gameplay; actual movie/frontend/event/racing regression passes. Full Speech excluded.
 - [x] T7h11 — Wake uses the World zero offset with real noise/color; normal title passes the captured `EINVAL`. Full effects/frame fidelity excluded.
+- [ ] T7h12 — **Deferred:** Uber combo activation and animation completion, at the owner's request while artifacts and frame drops take priority. Original state progression and authentic resolved clip markers permit release after entry; no supported correction found. Actual combo, release timing, interruption and landing remain unresolved.
+- [ ] T7h13 — **Partial:** music-synchronized Script event deferral and beat-wrap admission use the actual Sound playback query under its stable audio actor. Main/independent review and production-title compilation passed; runtime acceptance open. The former player-dependent description was incorrect.
+- [x] T7h13a — Music-beat query, deferred event admission and frame-service ownership implemented, independently reviewed and production-title compiled. Runtime sequence acceptance remains T7h13.
+- [ ] T7h14 — **Partial:** original composite channel selection, crossfade weights, linked-event retirement and transition completion are implemented, source-reviewed and production-title compiled; runtime acceptance open. Original type-7 capture backing remains guarded.
+- [x] T7h14a — Types 0–6 camera weights, linked-event channel retirement and actual transition advance/completion implemented, independently reviewed and production-title compiled. Capture and runtime acceptance remain T7h14.
 - [ ] T7i — **Partial:** presentation snapshot/retirement repairs reach title entry; complete lifecycle remains open.
 - [x] T7i1 — Preserve and report MAIN input cause before generic Source `STATE`; reviewed/compiled diagnostics do not establish gameplay stability.
 - [ ] T7i2 — **Active:** complete presentation retry/candidate, captured-frame/display replay and native disposal through real callers.
@@ -103,9 +124,17 @@ Details: [controller input](Controller%20input.md), [gameplay status](Gameplay%2
 - [ ] T7j2 — **Partial:** poll/output retirement, failed-open cleanup, reconnect mapping and feedback reservations; disconnect/reconnect and cleanup-failure qualification open.
 - [ ] T7k — **Active:** attribute the later Player-input `ENOTSUP`: input-pass1 and diagnostic frame0 do not identify its child. Original table dispatch/no-marker repairs compile; real producers and failure/cancel/reuse remain required.
 - [ ] T7k1 — **Active:** independent operation/cleanup outcomes through module, workers, process, input and title retirement. Repairs compile; failure/cancel/reuse open. Recorded World `EAGAIN` completed on retry, not by a proved World fix.
+- [ ] T7k2 — **Partial:** native track selection and non-icon recovery now apply the original length gate before rejecting empty-segment candidates; rejected candidates never read unwritten nearest coordinates. Icon recovery retains its guard. Source-reviewed and production-title compiled; the saved second-physics failure still has no identified child and is not attributed to this fix. See [riders/world](Riders%20and%20world.md).
+- [x] T7k2a — Original empty-track rejection order restored in ordinary selection and non-icon recovery, source-reviewed and production-title compiled. Captured crash attribution remains T7k2.
 - [x] T7l — Genuine software input reaches Zoe/Snow Jam timer40/course21% and Pause. This finite checkpoint excludes the later NPC stop, geometry, full event and return.
-- [ ] T7m — **Next:** implement the complete Original WorldAudio kind4 contract and connected native dependencies. Latest normal-run draw abort identifies property77/type4 `ENOTSUP`; see [gameplay status](Gameplay%20status.md).
-- [ ] T7n — **Open:** attribute progressive Snow Jam slowdown at the next major ready checkpoint using CPU/GPU frame times and memory/resource trends. Its cause and relationship to T7m remain unproven.
+- [x] T7m — Complete Original WorldAudio kind1–4, named-bank rejection, primary-condition selection, first-condition GridActor audio-phase virtual and generalized special-speech dispatch implemented, reviewed, compiled (0 warnings) and runtime-verified past 50 race seconds on Snow Jam with zero WorldAudio errors and clean audio for the frame rate. See [gameplay status](Gameplay%20status.md).
+- [ ] T7m1 — **Partial:** Metro City Sewer stereo Microtalk loop offsets now use the original shared first-channel base; failed voice acquisition retains its cleanup owner and diagnostic. Source-reviewed and production-title compiled; sustained Metro City, failure retirement and reuse remain unqualified. Preserve T7m's earlier scoped acceptance. See [gameplay status](Gameplay%20status.md).
+- [ ] T7n — **Active:** four-part optimization, reusable mesh scratch and equivalent shader bit-scan normalization are compiled. Owner confirms 2× Snow Jam near 60 fps except repeated hotspots; Metro City plays well but usually stays below 60. The completed single Snow Jam profile identifies redundant inexact-exception raising and full scene-tree counting as major sampled CPU costs. Both numeric copies avoid redundant raises; production compilation and old/new value/flag/trap differential qualification passed. The representative multiplication microbenchmark is about eight times faster, without a measured gameplay FPS gain. No per-frame timings establish the localized slowdown cause; sustained cross-course 60 fps remains open. No further game launch is authorized. See [gameplay status](Gameplay%20status.md).
+- [ ] T7n1 — **Partial:** process/resource sampling and Vulkan allocation counters retain prior component qualification. Optional CPU simulation-stage/call timing and real render/presenter GPU-command timestamps are now source-reviewed and production-title compiled; results require real fence retirement and add no GPU waits. Actual gameplay/GPU measurements and exact frame association remain unqualified; 2 GB RAM stays provisional. See [graphics presentation](Graphics%20presentation.md#resource-use-and-budgets).
+- [x] T7n1a — Optional CPU simulation-stage and renderer/presenter GPU-command timing implemented, lifecycle-reviewed and production-title compiled. Actual gameplay measurement and runtime acceptance remain T7n1.
+- [ ] T7n2 — **Partial:** nearby refresh uses fixed-capacity scratch, retaining full selected traversal, count/overflow refusal, result order, reader publication and rollback. Whole-scene counting now runs only for overflow diagnostics. Integer mesh normalization removes repeated shifts and exposes constant denominators without changing RNE. Production compilation passed; decoder matched baseline across 1,048,576 cases and 3,430 boundary cases, including FP flags. Native query boundary/ownership runtime variants and FPS benefit remain unqualified.
+- [x] T7n2a — Bounded nearby-query scratch and equivalent integer mesh normalization integrated and production-title compiled; decoder differential qualification passed. Query runtime ownership and measured FPS gain remain T7n2.
+- [ ] T7o — **Partial:** all 111 retail WScript native IDs are implemented/compiled; ID73 is runtime-cleared. Metro City now enters and the later run records no ID88 stop, but terminates on a separate WorldAudio failure. Full Crowd2D and sustained multi-course WScript qualification remain open. See [gameplay status](Gameplay%20status.md).
 
 ## 3. Complete event loop and presentation
 
@@ -113,18 +142,23 @@ Details: [HUD/frontend](HUD%20and%20frontend.md), [riders/world](Riders%20and%20
 [Pause and return](Pause%20and%20return.md).
 
 - [ ] E1 — **Partial:** HUD effects/draw, real text senders, formatting and payload lifetimes.
+- [ ] E1a — **Open, investigated:** HUD text events 12/14 retain typed copy handlers, but authentic senders/payload lifetimes remain unidentified. Expanded timer formatting already has a real native-76 WScript producer; no replacement writer is needed. See [HUD/frontend](HUD%20and%20frontend.md).
+- [ ] E1b — **Partial:** event-start radio layout preserves measured maximum width while accumulating every row height, correcting the original stack-adjustment translation error. Source-reviewed and production-title compiled; visible layout unqualified.
+- [x] E1b1 — Radio maximum-width and accumulated-height calculation corrected against original stack usage, reviewed and production-title compiled. Visual acceptance remains E1b.
 - [ ] E2 — **Partial:** genuine trick completion, landing/banked score and full Player effect update/draw.
-- [ ] E3 — **Partial:** event/mode handlers, genuine finish/results, records, awards and screen selection.
+- [ ] E3 — **Partial:** event/mode handlers, genuine finish/results, records, awards and screen selection. Finish-overlay dispatch is implemented/compiled; the complete results-selection contract remains open under E3a.
+- [ ] E3a — **Partial:** original State 7 records/rewards/standings/challenge selection and contexts 10/11/15/16/22 are integrated with real payloads, records save, results map/event loading, Replay and UI cancellation/retirement. Special unlock row storage and result-screen reuse are corrected. Production-title build passed; no new runtime qualification for either owner-run Snow Jam mode, failure variants or reentry. See [HUD/frontend](HUD%20and%20frontend.md).
+- [x] E3a1 — Native State7 records/rewards/standings/challenge selection, payload/save/map and Replay/UI retirement source integrated, reviewed and production-title compiled. Full results/return acceptance remains E3a/E8.
 - [ ] E4 — **Active:** complete Pause/options, restart/quit, profile, Lodge and transport with real commit/cancel.
 - [ ] E4a — **Partial:** caller-owned Replay/UI/profile continuations, controller identity and HUD ready; actual quit/return, cancellation and reentry remain open.
 - [ ] E4b — **Partial:** actor/clone retirement joins exact Sound/WorldAudio/Focus loans and preserves two error categories through streaming/shutdown; runtime variants open.
 - [ ] E4c — **Partial:** actual stream receipts reach music/restore/Replay; refusal, retained ownership and terminal UI failure stay distinct. Runtime failure/cancel/reuse open.
 - [ ] E4d — **Partial:** Pause/resume and event/competition restart source dependencies; full return/reentry and alternate-mode admission open.
 - [x] E4d1 — Caller-owned Pause/restart, Player reset/retirement, Script cancel and Countdown/startgate consumers integrated, independently reviewed and title-compiled. Implementation milestone only; runtime acceptance is E4d2.
-- [ ] E4d2 — **Partial:** normal resume passes; successful event/competition restart, quit/return, reentry and failure/reuse remain unqualified. The prior qualified binary refused State4 Restart.
+- [ ] E4d2 — **Partial:** normal Pause Resume (`E4d2a`) and **Pause Restart** (verified in Phase 3 Run 07) now work on Snow Jam; clean Quit/Return reentry, Competition Restart, and failure/reuse qualification remain open.
 - [x] E4d2a — Real Zoe/Snow Jam Pause Return advances timer10/course5% to timer13/course7%; audio fidelity, restart and full event/return excluded.
-- [ ] E4d3 — **Open:** recover the nonzero alternate-Pause producer and complete lifecycle before lifting its guard; distinct from saved Playback.
-- [ ] E4d4 — **Partial:** State4 restart reconstruction services are reviewed/title-compiled; active CourseInput restore and runtime restart/return acceptance remain open.
+- [x] E4d3 — Alternate-Pause mode flag statically closed for retail: its sole setter has zero callers or references in the USA retail executable (zeroed BSS, copied/restored only in snapshot); defensive guard retained.
+- [ ] E4d4 — **Partial:** State4 event and competition restart, active CourseInput nested ownership and Module preflight admission are implemented and source-reviewed; runtime restart/return acceptance remains open.
 
 Implementation milestones below passed source review and production-title compilation.
 Static findings are labeled separately; neither establishes runtime restart or full Replay.
@@ -133,18 +167,44 @@ Static findings are labeled separately; neither establishes runtime restart or f
 - [x] E4d4b — State4 admission and argument2 preserved through requests, State1 Script setup and checked abort.
 - [x] E4d4c — Failed selected-mode mutation/RNG and Root camera/Avalanche/error ownership integrated through all selection parents.
 - [ ] E4d4d — **Partial:** immutable-source combined build passed with audits off; remaining runtime acceptance is E4d2.
-- [ ] E4d4e — **Partial:** Root owns CourseInput stop and Mission/reset children before stage advance; active restore stays guarded pending E4d4j/k.
+- [ ] E4d4e — **Partial:** Root owns CourseInput stop and Mission/reset children before stage advance; active CourseInput nested scope and nonmutating Module admission are reviewed/title-compiled, runtime restart/restore acceptance remains open.
 - [x] E4d4f — Caller-owned WScript list/finish and Avalanche retirement, including reentry, abort, shutdown and reuse.
 - [x] E4d4g — Source rendezvous for Player/profile/score/award providers across gameplay UI/results, Script/Sound and Player callers, preserving getter admission/results.
 - [x] E4d4h — Computer rebuild owns State1/2/13, career and roster callers through partial construction, Mission retirement, cancellation and reuse.
 - [x] E4d4i — Original synchronous Mission polling with frequency-based alertable delay and real file/Scene/Player progress/error/cancel receipts. Full active-mode scope excluded.
 - [x] E4d4i1 — Original poll/delay conversion recovered; intermediate load states are not gameplay-frame yields. Static finding only.
-- [ ] E4d4j — **Open:** exact nested Replay/frame/parent ownership for Pause and States13/14/15, including stage-zero abort and reuse before active CourseInput admission.
-- [ ] E4d4k — **Open:** complete nonmutating Module admission and native state binding before destructive restore, including State2 Script/HUD/stack and State10 course/Script owners. Equal selectors are insufficient.
+- [ ] E4d4j — **Partial:** nested Replay/frame/parent ownership for Pause and States13/14/15, suspended-scope resume/abort and stage-zero abort/reuse implemented, reviewed and title-compiled; runtime acceptance remains open.
+- [ ] E4d4k — **Partial:** nonmutating Module preflight admission and live State2/State10 owner checks (including steady-state `course_phase` `entry_stage == 6`, `state10_select_stage == 3`, `state10_exit_stage == 7` admission) implemented, reviewed, compiled and verified through State 3/State 4 sustained riding; non-live transient binding stays guarded and Pause restart/return acceptance remains open.
 - [ ] E5 — **Partial:** progression, genuine personal bests, equipment/catalog reload and retained profiles.
 - [ ] E6 — **Partial:** real save/load and file/signing failures through game/frontend callers, preserving actual saves.
+- [ ] E6a — **Partial:** Autoload uses the original shared save-context draw and real disconnect overlay, preserving foreign-game guards. Source-reviewed and production-title compiled; runtime acceptance open.
+- [x] E6a1 — Autoload delegates its inherited draw to the existing owned save-context callback; original draw contract reviewed and production-title compiled. No gameplay Autoload constructor or runtime acceptance is added.
 - [ ] E7 — **Deferred:** physical-controller delivery; software-input evidence remains separately scoped.
 - [ ] E8 — **Open:** full event/results/save/load/return loop, failures, cancellation and reentry.
+
+## 4. PC video settings and widescreen
+
+Details and dependency order: [video plan](Development%20plan.md#pc-video-settings-and-widescreen).
+These are planned source responsibilities, not implemented features. Every exposed
+control must apply in the running process through actual native owners; the
+current binary remains the 2× 4:3 baseline. No new runtime execution is authorized.
+
+- [ ] PC0 — **Open, planned:** complete native Settings → Video entry, live settings and widescreen integration without restarting the title/event or reloading a save.
+- [ ] PC1 — **Next:** typed edited/requested/applied/confirmed configuration, actual monitor/mode/surface/device capabilities, checked budgets, defaults/migration and atomic host persistence separate from Xbox saves.
+- [ ] PC2 — **Next:** MAIN-owned window/display/refresh/present-mode transaction, real input/frame/fence retirement, previous-mode recreation on failure and host-timed Keep/Revert, including cancel/shutdown/reuse. Existing resize retries do not supply automatic rollback.
+- [ ] PC3 — **Open:** arbitrary render/drawable extents and independent render scale across targets, logical viewports, loading, uploads/readbacks, captures and retained frame versions.
+- [ ] PC4 — **Open:** actual widescreen projection/frustum/occlusion/lens behavior, per-view HUD anchors, menu/movie aspect policy and pause/Replay/capture dimensions; preserve original 4:3 behavior.
+- [ ] PC5 — **Open:** sixth main-menu row, owned native PC context/resources/locales, navigation/selectors and controller/keyboard/mouse input through the existing MAIN event owner; Apply/Back/defaults/confirmation and complete graph retirement.
+- [ ] PC6 — **Open:** live gamma, original/anisotropic texture filtering and explicit texture mip bias, with negotiated features, sampler cache keys, queued-reader retirement and supported limits.
+- [ ] PC7 — **Open:** reviewed visual LOD/fade and streaming-backed render-distance presets, preserving collision, actor activation and clocks.
+- [ ] PC8 — **Open:** complete AA backend choices: scene-before-HUD postprocess if provided, multisample color/depth/stencil/pipelines/resolves/captures and supported format/count combinations; no placeholder switches.
+- [ ] PC9 — **Open:** substantial authorized qualification after readiness: apply/revert/timeout/failure/reuse/close, modes and aspect variants, main menu/gameplay/Pause/Replay/movie/captures, memory and legacy/media timing, plus explicit 90 Hz physics qualification under PC10–PC14. No runtime acceptance is claimed by this plan.
+
+- [ ] PC10 — **Open, researched:** independent high-refresh rendering with fixed 90 Hz physics, original-unit legacy logic/media and explicit scheduler/input/event ownership. [Timing research](Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics) records the current 60 Hz coupling and required gameplay adaptation; no rate change is implemented.
+- [ ] PC11 — **Open:** complete physics/world/contact/animation dependency adaptation for 1/90 steps, discrete counter and damping/impulse classification, all-player order and pending/failure/cancel ownership; preserve the 60 Hz reference for comparison.
+- [ ] PC12 — **Open:** versioned native Replay rate/tick/phase/input/event/physics metadata and coherent restore/seek; retain original recording timing and Xbox formats.
+- [ ] PC13 — **Open:** retained coherent visual snapshots, presentation-only interpolation, removal of repeated draw/audio/RNG side effects and live render-cap integration; genuine command/resource/fence retirement.
+- [ ] PC14 — **Open:** later authorized cross-rate physics/gameplay/Replay/media and overload/lifecycle qualification; current research includes no build or runtime evidence.
 
 ## Foreseen work and historical mapping
 

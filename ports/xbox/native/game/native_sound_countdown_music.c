@@ -150,7 +150,7 @@ static int music_common(struct ssx3_native_sound_context *o,int startup,int32_t 
  }
  if(o->countdown_one.stage==6){
   int course=p->game_mode.selection.course,event=p->game_mode.selection.event;
-  if(o->settings.output_mode==2&&(startup<=2||startup==6)){
+  if(o->settings.output_mode==2&&(startup<=2||startup==4||startup==6)){
    o->countdown_one.ambient=1;
    if(!o->countdown_one.named_peak){static const uint8_t group[22]={1,1,2,2,4,1,2,4,1,2,4,1,2,4,1,2,4,1,1,2,2,4};
     int present=0;e=ssx3_game_services_kind_access(o->process->services,0,&present);if(e)return e;if(!present)return ENODATA;

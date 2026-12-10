@@ -130,4 +130,5 @@ int ssx3_script_course_transition_abort(struct ssx3_script_transition_operation 
 int ssx3_script_course_frame_abort_continue(struct ssx3_native_script_runtime *,struct ssx3_sound_cancel_outcome *);
 int ssx3_script_course_end_phase_abort_continue(struct ssx3_native_script_runtime *,struct ssx3_sound_cancel_outcome *);
 int ssx3_script_course_pause_abort_continue(struct ssx3_native_script_runtime *,unsigned,struct ssx3_sound_cancel_outcome *);
+int ssx3_script_course_wscript_command(struct ssx3_native_gameplay_state *,int32_t,int32_t);
 #endif

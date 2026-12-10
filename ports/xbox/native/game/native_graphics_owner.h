@@ -7,6 +7,12 @@
 #include "native_fog.h"
 #include "native_frame_packet.h"
 
+#define SSX3_GRAPHICS_TEX_CACHE_SIZE 512u
+struct ssx3_graphics_tex_cache_entry {
+    struct ssx3_native_texture *texture;
+    uint32_t bind_refs;
+    uint64_t last_used;
+};
 /* One native graphics owner is created with the live producer endpoint. The
  * renderer publishes semantic state here; each submitted draw snapshots it. */
 struct ssx3_graphics {
@@ -14,10 +20,14 @@ struct ssx3_graphics {
     struct ssx3_native_raster raster;
     int32_t viewport[4];
     uint32_t target_width, target_height;
+    uint32_t default_scale;
     float min_depth, max_depth;
     uint8_t fog_rgba[4];
     struct ssx3_native_fog_uniforms fog_state;
     struct ssx3_native_texture *bound_texture[4], *pending_texture, *retired_texture;
+    struct ssx3_graphics_tex_cache_entry tex_cache[SSX3_GRAPHICS_TEX_CACHE_SIZE];
+    uint64_t tex_cache_clock;
+    unsigned tex_cache_count;
     struct ssx3_native_surface *color_target, *depth_target;
     struct ssx3_native_surface *readback_surface,*copy_destination;
     struct ssx3_vk_transfer readback_transfer;
@@ -39,10 +49,13 @@ struct ssx3_graphics {
     struct ssx3_native_texture *draw_texture_hold[3];
     unsigned draw_active;
     struct ssx3_native_frame_packet *packets[SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT];
+    struct ssx3_native_frame_packet_arena packet_arena;
     unsigned packet_count,packet_active,packet_flushing,frame_bound;
     struct ssx3_native_render_frame_version *frame_candidate;
     struct ssx3_native_surface *packet_color,*packet_depth;
     struct ssx3_native_texture *packet_textures[3];
+    struct ssx3_native_texture *packet_draw_textures[SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT][3];
+    const struct ssx3_vk_runtime_draw_request *packet_requests[SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT];
     unsigned display_reset_active;
     unsigned present_active;
     unsigned visibility_available;
@@ -54,6 +67,8 @@ struct ssx3_graphics {
 };
 void ssx3_graphics_update_fog(struct ssx3_graphics *,const struct ssx3_native_fog_input *);
 int ssx3_graphics_retry_cleanup(struct ssx3_graphics *);
+int ssx3_graphics_clear_texture_bindings(struct ssx3_graphics *);
+int ssx3_graphics_evict_cached_texture(struct ssx3_graphics *,struct ssx3_native_texture *);
 int ssx3_renderer_bind_texture_target(struct ssx3_renderer *, struct ssx3_native_texture *);
 /* Each named input identifies an existing bound texture stage; unused inputs
  * are omitted by count. The leases survive until actual draw close. */

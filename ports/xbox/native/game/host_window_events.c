@@ -133,35 +133,35 @@ enum ssx3_window_events_code ssx3_host_window_events_step(ssx3_host_window_event
     receipt.fact=p->facts[0];
     if(receipt.fact.binding_generation!=p->state.binding_generation||receipt.fact.session_generation!=p->state.session_generation||receipt.fact.window_id!=p->state.window_id)
         return leave(p,SSX3_WINDOW_EVENTS_SOURCE);
-    enum ssx3_frame_present_code s=SSX3_FRAME_PRESENT_OK;unsigned resize=0;
+    enum ssx3_frame_present_code s=SSX3_FRAME_PRESENT_OK;unsigned resize=0;int actual_w=0,actual_h=0;
     if(receipt.fact.kind==SSX3_WINDOW_EVENT_RESIZE){
         if(receipt.fact.data1<=0||receipt.fact.data2<=0)return leave(p,SSX3_WINDOW_EVENTS_ARGUMENT);
-        receipt.no_operation=state.width==(uint32_t)receipt.fact.data1&&state.height==(uint32_t)receipt.fact.data2;
-        if(!receipt.no_operation){
-            if(p->state.binding_generation==UINT64_MAX)return leave(p,SSX3_WINDOW_EVENTS_LIMIT);
-            s=ssx3_host_frame_present_resize(p->session,(uint32_t)receipt.fact.data1,(uint32_t)receipt.fact.data2);resize=1;
+        SDL_GetWindowSize(p->window,&actual_w,&actual_h);
+        if(actual_w<=0||actual_h<=0||(SDL_GetWindowFlags(p->window)&SDL_WINDOW_MINIMIZED))receipt.no_operation=1;
+        else {
+            receipt.no_operation=!state.resize_pending&&state.width==(uint32_t)actual_w&&state.height==(uint32_t)actual_h;
+            s=ssx3_host_frame_present_resize(p->session,(uint32_t)actual_w,(uint32_t)actual_h);resize=1;
         }
     }else if(receipt.fact.kind==SSX3_WINDOW_EVENT_CLOSE&&p->cooperative_close){
-        /* The real close fact is applied while the current presentation owns
-         * its candidate or ACK; the caller retires that owner separately. */
     }else if(receipt.fact.kind==SSX3_WINDOW_EVENT_MINIMIZE||receipt.fact.kind==SSX3_WINDOW_EVENT_CLOSE){
         receipt.no_operation=state.paused;s=ssx3_host_frame_present_pause(p->session,1);
     }else if(receipt.fact.kind==SSX3_WINDOW_EVENT_RESTORE){
         receipt.no_operation=!state.paused;s=ssx3_host_frame_present_pause(p->session,0);
+        if(!s){SDL_GetWindowSize(p->window,&actual_w,&actual_h);
+            if(actual_w>0&&actual_h>0&&!(SDL_GetWindowFlags(p->window)&SDL_WINDOW_MINIMIZED)){
+                if(state.resize_pending||state.width!=(uint32_t)actual_w||state.height!=(uint32_t)actual_h)receipt.no_operation=0;
+                s=ssx3_host_frame_present_resize(p->session,(uint32_t)actual_w,(uint32_t)actual_h);resize=1;
+            }}
     }else return leave(p,SSX3_WINDOW_EVENTS_ARGUMENT);
     if(s)return leave(p,lower(p,s));
     if(resize){
         struct ssx3_frame_present_state fresh;s=ssx3_host_frame_present_get_state(p->session,&fresh);
         if(s)return leave(p,lower(p,s));
-        if(fresh.owner_generation!=p->state.session_generation||fresh.window_id==p->state.window_id||
-            fresh.width!=(uint32_t)receipt.fact.data1||fresh.height!=(uint32_t)receipt.fact.data2)
+        if(fresh.owner_generation!=p->state.session_generation||fresh.window_id!=p->state.window_id||
+            fresh.width!=(uint32_t)actual_w||fresh.height!=(uint32_t)actual_h)
             return leave(p,SSX3_WINDOW_EVENTS_SOURCE);
-        c=bind(p,p->session_owner);if(c)return leave(p,c);
-        receipt.cancelled_old_window_events=p->state.pending-1;
-        p->state.cancelled+=receipt.cancelled_old_window_events;p->state.pending=0;
-    }else{
-        p->state.pending--;memmove(p->facts,p->facts+1,p->state.pending*sizeof p->facts[0]);
     }
+    p->state.pending--;memmove(p->facts,p->facts+1,p->state.pending*sizeof p->facts[0]);
     if(receipt.fact.kind==SSX3_WINDOW_EVENT_CLOSE)p->state.close_requested=1;
     receipt.close_requested=p->state.close_requested;receipt.resulting_window_id=p->state.window_id;
     p->state.applied++;p->state.session_error=SSX3_FRAME_PRESENT_OK;
@@ -175,6 +175,9 @@ enum ssx3_window_events_code ssx3_host_window_events_discard(ssx3_host_window_ev
 }
 enum ssx3_window_events_code ssx3_host_window_events_rebind(ssx3_host_window_events *p,ssx3_host_frame_present **session){
     enum ssx3_window_events_code c=enter(p);if(c)return c;
+    if(session&&*session==p->session&&session==p->session_owner){
+        struct ssx3_frame_present_state state;c=source(p,&state);return leave(p,c);
+    }
     if(p->state.pending)return leave(p,SSX3_WINDOW_EVENTS_BUSY);
     return leave(p,bind(p,session));
 }

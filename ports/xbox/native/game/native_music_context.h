@@ -45,6 +45,8 @@ struct ssx3_native_music_context {
  * retained on failure; the enclosing owner performs real close before reuse. */
 int ssx3_native_music_context_open(struct ssx3_native_music_context *,struct ssx3_native_music_context **process_slot,struct ssx3_native_file_channel *,const int *live_priority);
 int ssx3_native_music_context_close(struct ssx3_native_music_context *);
+struct ssx3_audio_channel_actor;
+int ssx3_native_music_context_beat_remaining(struct ssx3_native_music_context *,struct ssx3_audio_channel_actor *,uint8_t *,float *);
 /* 103480: stop/join an earlier real load, then submit the async chunk chain
  * or execute one synchronous provider read into the same owned buffer. */
 int ssx3_native_music_context_load_sequence(struct ssx3_native_music_context *,const char *path,uint8_t synchronous);

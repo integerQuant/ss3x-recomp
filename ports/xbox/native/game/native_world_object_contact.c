@@ -6,6 +6,7 @@
 #include "native_grid_class14_owner.h"
 #include "native_grid_class0_owner.h"
 #include "native_grid_class5_owner.h"
+#include "native_grid_class9_owner.h"
 #include "native_grid_class14_transform.h"
 #include "native_grid_basic_owner.h"
 #include "native_grid_basic_variant.h"
@@ -94,8 +95,11 @@ static int static_contacts(struct ssx3_player_world_query *q,struct ssx3_grid_ob
   if(dynamic&&dynamic->retiring)return EBUSY;
   if(common&&(common->retiring||common->init_failure))return common->retiring?EBUSY:common->init_failure;
   if(common&&common->controller_error)return common->controller_error;if(common&&common->update_failure)return common->update_failure;
+  if(o->actor->kind==SSX3_GRID_ACTOR_CLASS9&&o->actor->class9&&(o->actor->class9->retiring||o->actor->class9->failure))return o->actor->class9->retiring?EBUSY:o->actor->class9->failure;
   if(!base&&!dynamic&&!common&&!(o->actor->kind==SSX3_GRID_ACTOR_CLASS15&&o->actor->class15)&&
-     !(o->actor->kind==SSX3_GRID_ACTOR_DISABLED&&o->actor->disabled&&(o->actor->source_class==7||o->actor->source_class==8||o->actor->source_class==10||o->actor->source_class==16))&&
+     !(o->actor->kind==SSX3_GRID_ACTOR_DISABLED&&o->actor->disabled)&&
+     !(o->actor->kind==SSX3_GRID_ACTOR_CLASS9&&o->actor->class9)&&
+     !(o->actor->kind==SSX3_GRID_ACTOR_HIDDEN_PATHS&&o->actor->hidden_paths)&&
      !(o->actor->rail&&(o->actor->kind==SSX3_GRID_ACTOR_FLOAT_RAIL||o->actor->kind==SSX3_GRID_ACTOR_SPRING_RAIL)))return ENOTSUP;
  }
  if(parts>SIZE_MAX/sizeof(float[16]))return EOVERFLOW;
@@ -229,7 +233,8 @@ int ssx3_world_object_collect(struct ssx3_player_world_query *q,struct ssx3_grid
    for(int i=0;i<3;i++)if(!(q->bounds.minimum[i]<=bounds->maximum[i])||!(bounds->minimum[i]<=q->bounds.maximum[i]))return 0;
    goto bounds_checked;
   }
-  if(!base){if((o->actor->kind==SSX3_GRID_ACTOR_CLASS15&&o->actor->class15)||(o->actor->rail&&(o->actor->kind==SSX3_GRID_ACTOR_FLOAT_RAIL||o->actor->kind==SSX3_GRID_ACTOR_SPRING_RAIL)))return 0;return ENOTSUP;}
+  if(o->actor->kind==SSX3_GRID_ACTOR_CLASS9&&o->actor->class9)return o->actor->class9->retiring?EBUSY:o->actor->class9->failure;
+  if(!base){if((o->actor->kind==SSX3_GRID_ACTOR_CLASS15&&o->actor->class15)||(o->actor->kind==SSX3_GRID_ACTOR_DISABLED&&o->actor->disabled)||(o->actor->kind==SSX3_GRID_ACTOR_HIDDEN_PATHS&&o->actor->hidden_paths)||(o->actor->rail&&(o->actor->kind==SSX3_GRID_ACTOR_FLOAT_RAIL||o->actor->kind==SSX3_GRID_ACTOR_SPRING_RAIL)))return 0;return ENOTSUP;}
   if(!base->attachments||!base->attachments->controller)return 0;
   int e=ssx3_grid_class4_controller_bounds(base->attachments->controller,&bounds);if(e)return e;
   /* 1F3BC0 uses inclusive comparisons and declines unordered values. */
@@ -261,7 +266,8 @@ int ssx3_world_object_collect(struct ssx3_player_world_query *q,struct ssx3_grid
   struct ssx3_grid_class4_actor *base=actor->kind==SSX3_GRID_ACTOR_CLASS4?actor->class4:
    actor->kind==SSX3_GRID_ACTOR_BASIC&&actor->basic?&actor->basic->base:NULL;
   if(!actor->lifetime)return ENOTSUP;
-  if(!base&&!(actor->kind==SSX3_GRID_ACTOR_CLASS0&&actor->class0)&&!(actor->kind==SSX3_GRID_ACTOR_CLASS14&&actor->class14)&&!(actor->kind==SSX3_GRID_ACTOR_CLASS15&&actor->class15)&&!(actor->kind==SSX3_GRID_ACTOR_DISABLED&&actor->disabled&&(actor->source_class==7||actor->source_class==8||actor->source_class==10||actor->source_class==16))&&!(actor->rail&&(actor->kind==SSX3_GRID_ACTOR_FLOAT_RAIL||actor->kind==SSX3_GRID_ACTOR_SPRING_RAIL)))return ENOTSUP;
+  if(actor->kind==SSX3_GRID_ACTOR_CLASS9&&actor->class9&&(actor->class9->retiring||actor->class9->failure))return actor->class9->retiring?EBUSY:actor->class9->failure;
+  if(!base&&!(actor->kind==SSX3_GRID_ACTOR_CLASS0&&actor->class0)&&!(actor->kind==SSX3_GRID_ACTOR_CLASS14&&actor->class14)&&!(actor->kind==SSX3_GRID_ACTOR_CLASS15&&actor->class15)&&!(actor->kind==SSX3_GRID_ACTOR_DISABLED&&actor->disabled)&&!(actor->kind==SSX3_GRID_ACTOR_CLASS9&&actor->class9)&&!(actor->kind==SSX3_GRID_ACTOR_HIDDEN_PATHS&&actor->hidden_paths)&&!(actor->rail&&(actor->kind==SSX3_GRID_ACTOR_FLOAT_RAIL||actor->kind==SSX3_GRID_ACTOR_SPRING_RAIL)))return ENOTSUP;
   if(actor->kind==SSX3_GRID_ACTOR_CLASS0&&actor->class0&&actor->class0->attachments&&actor->class0->attachments->controller&&
      actor->class0->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_TYPE2&&
      actor->class0->attachments->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_FIXED&&

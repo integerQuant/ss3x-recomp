@@ -26,7 +26,6 @@ static int custom_notify(struct ssx3_grid_class4_controller *c,struct ssx3_playe
  struct ssx3_player_manager *m=c->process->gameplay->players;
  if(!m->constructed||index<0||index>=6||!m->players[index])return ENODATA;
  struct ssx3_player *selected=m->players[index];if(selected->manager_owner!=m)return EINVAL;
- if(selected!=m->humans[0]&&selected!=m->humans[1])return ENOTSUP;
  if(selected->view_icon_class)c->custom_player=index;return 0;
 }
 /* 1DC4C0 uses the real process frequency and Source conversion. */
@@ -34,6 +33,7 @@ int ssx3_grid_actor_collision_delay(struct ssx3_grid_actor *actor,float seconds)
 {
  if(!actor||!actor->bound)return EINVAL;
  if(actor->kind==SSX3_GRID_ACTOR_DISABLED&&actor->disabled)return 0; /* 1D6970 */
+ if(actor->kind==SSX3_GRID_ACTOR_HIDDEN_PATHS&&actor->hidden_paths)return 0;
  if(actor->kind==SSX3_GRID_ACTOR_CLASS5&&actor->class5)return actor->class5->retiring?EBUSY:actor->class5->failure;
  if(actor->kind==SSX3_GRID_ACTOR_CLASS9&&actor->class9)return actor->class9->retiring?EBUSY:actor->class9->failure;
  if(actor->kind==SSX3_GRID_ACTOR_CLASS15&&actor->class15)return 0; /* 1D6970 */
@@ -62,6 +62,7 @@ int ssx3_grid_actor_collision_notify(struct ssx3_grid_actor *actor,struct ssx3_p
 {
  if(!actor||!actor->bound||!player)return EINVAL;
  if(actor->kind==SSX3_GRID_ACTOR_DISABLED&&actor->disabled)return 0; /* 1D6960 / 1D7500 */
+ if(actor->kind==SSX3_GRID_ACTOR_HIDDEN_PATHS&&actor->hidden_paths)return 0;
  if(actor->kind==SSX3_GRID_ACTOR_CLASS5&&actor->class5)return actor->class5->retiring?EBUSY:actor->class5->failure;
  if(actor->kind==SSX3_GRID_ACTOR_CLASS9&&actor->class9)return ssx3_grid_class9_notify(actor->class9,impact);
  if(actor->kind==SSX3_GRID_ACTOR_CLASS15&&actor->class15)return 0; /* 1D6960 */

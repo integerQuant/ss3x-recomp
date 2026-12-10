@@ -249,7 +249,8 @@ static void bar(struct ssx3_fe_equipment *o,const char *name,int32_t delta,int p
  if(predicted&&ssx3_native_original_compare_f32(fraction,1)==SSX3_NUM_GREATER)fraction=1;
  if(predicted){static const uint32_t red[4]={0x3f800000u,0x3f66e6e7u,0x3df0f0f1u,0x3df0f0f1u};
   static const uint32_t yellow[4]={0x3f800000u,0x3f5cdcddu,0x3eaeaeafu,0};
-  memcpy(v->color,total>3392?red:yellow,sizeof v->color);}
+  float color[4];memcpy(color,total>3392?red:yellow,sizeof color);
+  ssx3_ui_node_set_color(v,color);}
  ssx3_ui_object_set_visible(v,1);v->scale[0]=1;v->scale[1]=ssx3_native_original_negate_f32(fraction);v->scale[2]=1;
 }
 static int set_mode(struct ssx3_fe_equipment *o,int *error)

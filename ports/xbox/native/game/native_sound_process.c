@@ -15,6 +15,9 @@
 #include "native_player_manager.h"
 #include "native_player_lifecycle.h"
 #include "native_gameplay_owner.h"
+#include "native_ui_engine.h"
+#include "native_ui_context_lookup.h"
+#include "native_fe_ui_context.h"
 #include "native_sound_gameplay_begin_tail.h"
 #include "native_world_audio_group.h"
 #include "native_world_audio_event.h"
@@ -1060,12 +1063,17 @@ int ssx3_native_sound_context_first_state_load(struct ssx3_native_sound_context 
   owner->first_state_context_active=0;owner->first_state_load_phase=11;
  }
  if(owner->first_state_load_phase==11){
-  /* 10E4C0 only queries the HUD under a live gameplay state and positive
-   * music gain. Its native gameplay/UI operation is not yet connected. */
   if(ssx3_native_original_compare_f32(owner->settings.values[1].effective,0.0f)==SSX3_NUM_GREATER){
    struct ssx3_native_game_process_context *process=ssx3_native_game_process_current();
    if(!process){error=EFAULT;goto failed;}
-   if(process->gameplay)return ENOTSUP;
+   if(process->gameplay&&process->gameplay->ui){
+    struct ssx3_ui_context *hud=ssx3_ui_context_find_identity(process->gameplay->ui,(int32_t)ssx3_ui_name_id("hud"));
+    if(hud){
+     if(!hud->ops||!hud->ops->context_event){error=ENOTSUP;goto failed;}
+     int32_t result=0;int native=0;
+     if(!hud->ops->context_event(hud,5,0,&result,&native)){error=native?native:EIO;goto failed;}
+    }
+   }
   }
   owner->first_state_load_phase=12;
  }
@@ -1317,7 +1325,13 @@ int ssx3_native_sound_context_frame(struct ssx3_native_sound_context *owner,floa
   owner->source_update_active=owner->source_update_phase=owner->source_flash_state=owner->source_ffeb0_started=0;
  }
 done:owner->source_executing=0;if(owner->finish_dispatch.error&&!owner->source_frame_error)owner->source_frame_error=owner->finish_dispatch.error;
- if(error&&error!=EBUSY&&error!=EAGAIN&&!owner->source_frame_error)owner->source_frame_error=error;return owner->source_frame_error?owner->source_frame_error:error;
+ if(error&&error!=EBUSY&&error!=EAGAIN){
+  fprintf(stderr,"SOUND_FRAME_FAILURE error=%d phase=%u flash=%u group=%zu gameplay_phase=%u duck=%u deferred=%d dispatch=%d latched=%d\n",
+   error,owner->source_update_phase,owner->source_flash_state,owner->group_update_cursor,
+   owner->gameplay_frame_phase,owner->duck_active,owner->finish_deferred.error,owner->finish_dispatch.error,owner->source_frame_error);
+  if(!owner->source_frame_error)owner->source_frame_error=error;
+ }
+ return owner->source_frame_error?owner->source_frame_error:error;
 }
 int ssx3_native_sound_context_update_initial(struct ssx3_native_sound_context *owner)
 {

@@ -548,6 +548,13 @@ int ssx3_audio_voice_pool_set_factor_locked(struct ssx3_audio_voice_pool *p,uint
  }
  return 0;
 }
+static int acquire_abort(struct ssx3_audio_voice_pool *p,struct ssx3_audio_voice_group *g,
+ struct ssx3_audio_voice_group **out,int error)
+{
+ int cleanup=pool_release_locked(p,g);
+ if(cleanup){g->acquire_cleanup_error=cleanup;*out=g;}
+ return error;
+}
 int pool_acquire_locked(struct ssx3_audio_voice_pool *p,
  struct ssx3_script_sound_bank *bank,int16_t bank_slot,size_t instrument,size_t layer,
  size_t first,size_t end,int32_t priority,const struct ssx3_audio_layer_event *event,struct ssx3_audio_random *random,struct ssx3_audio_voice_group **out)
@@ -641,7 +648,7 @@ int pool_acquire_locked(struct ssx3_audio_voice_pool *p,
  g->layer_send=instrument_layer->send_level;g->event_send=event->send;
  int32_t duration=instrument_layer->envelope[0].duration;
  if(duration<0)duration=INT32_MAX;
- if(!duration){pool_release_locked(p,g);return ENOTSUP;}
+ if(!duration)return acquire_abort(p,g,out,ENOTSUP);
  uint32_t level=(uint32_t)(int32_t)instrument_layer->initial_level<<16;
  uint32_t numerator=((uint32_t)instrument_layer->envelope[0].value<<16)-level;
  int32_t signed_level,signed_numerator;
@@ -656,7 +663,7 @@ int pool_acquire_locked(struct ssx3_audio_voice_pool *p,
  if(instrument_layer->gain_random_phase)gain_phase=(uint8_t)(ssx3_audio_random_next(random)%
    (uint32_t)(int32_t)instrument_layer->gain_random_phase);
  if(instrument_layer->pitch_random_phase){
-  if(!g->pitch_period){pool_release_locked(p,g);return EINVAL;}
+  if(!g->pitch_period)return acquire_abort(p,g,out,EINVAL);
   g->pitch_phase=(uint8_t)(ssx3_audio_random_next(random)%g->pitch_period);
  }
  for(unsigned i=0;i<need;i++)g->component[i].gain_channel=(struct ssx3_audio_gain_channel){
@@ -664,7 +671,7 @@ int pool_acquire_locked(struct ssx3_audio_voice_pool *p,
  int voice_error=0;
  if(!(hardware_pcm?ssx3_audio_bank_voice_open_hardware_pcm(&g->voice,bank,&instrument_layer->sample,&voice_error):
       ssx3_audio_bank_voice_open(&g->voice,bank,instrument,layer,&voice_error))){
-  pool_release_locked(p,g);return voice_error?voice_error:ENOENT;
+  return acquire_abort(p,g,out,voice_error?voice_error:ENOENT);
  }
  if(!g->hardware_family)g->voice.software_actor=p->actor;
  /* 196E30 installs the real code-10 components and 192CD0 assigns the
@@ -679,7 +686,7 @@ int pool_acquire_locked(struct ssx3_audio_voice_pool *p,
  uint32_t scale_bits=0x3b808081u;float scale;memcpy(&scale,&scale_bits,sizeof scale);
  for(unsigned i=0;i<need;i++){
   if(!(g->hardware_family?ssx3_audio_bank_rate_open_hardware(&g->rate[i],&g->voice,i,p->actor->output_rate,pitch):ssx3_audio_bank_rate_open(&g->rate[i],&g->voice,i,p->actor->output_rate,pitch))){
-   pool_release_locked(p,g);return ENOTSUP;
+   return acquire_abort(p,g,out,ENOTSUP);
   }
   uint16_t pan=need==1?(uint16_t)parameters.pan:
    (uint16_t)(p->actor->stereo_pan_offset[i]+(p->actor->output_mode==2?0:instrument_layer->channel_pan_offset[i]));
@@ -687,16 +694,16 @@ int pool_acquire_locked(struct ssx3_audio_voice_pool *p,
   for(unsigned j=0;j<p->actor->pan_channels;j++)component->pan_gain[j]=
    ssx3_native_original_mul_f32((float)p->actor->pan_tables[j][pan>>8],scale);
   int filter_error=g->hardware_family?ssx3_audio_hardware_filter_set(&component->hardware_filter,event->filter_cutoff):ssx3_audio_lowpass_set(&component->lowpass,p->actor->output_rate,event->filter_cutoff);
-  if(filter_error){pool_release_locked(p,g);return filter_error;}
+  if(filter_error)return acquire_abort(p,g,out,filter_error);
   /* 1937A2's table spans remain borrowed through the live bank voice. */
   component->gain_channel_ready=1;
   component->active=1;
  }
  /* 193390's send target and 192860's bus targets precede 195F80, which
   * copies each target to the live component gains before starting it. */
- g->mixer_ready=1;int gain_error=update_gain(p,g);if(gain_error){pool_release_locked(p,g);return gain_error;}
+ g->mixer_ready=1;int gain_error=update_gain(p,g);if(gain_error)return acquire_abort(p,g,out,gain_error);
  int send_error=pool_update_send_locked(p,g);
- if(send_error){pool_release_locked(p,g);return send_error;}
+ if(send_error)return acquire_abort(p,g,out,send_error);
  for(unsigned i=0;i<need;i++){
   struct ssx3_audio_software_component *component=&g->component[i];
   component->mono_gain=component->next_mono_gain;
