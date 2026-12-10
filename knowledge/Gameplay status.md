@@ -92,6 +92,11 @@ Physical feedback, disconnect/reconnect and complete normal shutdown remain open
   in world BC mip chains, terrain interpolation, material uniforms, sampler state,
   default mip bias or framebuffer submission order. Non-native window scaling preserves 4:3
   with nearest-neighbor sampling; it does not establish the cause of the squares.
+- Snow Jam's first ramp is missing its firework VFX by owner report. The native
+  gameplay effect groups, actor-effect commands, particle emitters and Vulkan
+  particle drawing exist, but the exact authored placement/trigger has not been
+  identified. Trace the original producer through activation, update, culling and
+  drawing before attributing the absence to a missing shader or effect.
 - Uber animations require holding the combo by owner report. The original and
   native trick-state implementations both permit release after Uber entry and
   share the earlier held-combo entry condition. No supported latch correction
@@ -151,19 +156,11 @@ Full results, Metro City stability, visual fidelity and return remain open.
 
 ## Next complete responsibilities
 
-1. Complete State 7 result selection and required native result/award/record UI,
-   Replay and shutdown dependencies through genuine finish callers (`E3a`).
-   Review both Career and Single Event, required result variants, partial entry,
-   errors, cancellation, cleanup and reuse before a planned verification package.
-2. Repair Metro City's WorldAudio named-bank/event voice dependency through its
-   full decode, voice launch and failed-launch retirement contract (`T7m1`).
-3. Investigate Career tip/event-intro triggers and movie music/speech (`T7f5`),
-   Uber input/animation completion (`T7h12`), and remaining visual defects (`T7g`).
-4. Establish sustained 60 fps and frame pacing on Snow Jam and Metro City (`T7n`).
-   The owner has separately authorized 1280×960 rendering; performance at either
-   resolution remains unqualified.
-5. Qualify outstanding terrain LOD/course highlighting, crowd playback and broader
-   WScript variants, plus Competition Restart and Quit/Return (`E4d2`).
+The ordered [development plan](Development%20plan.md#current-work-sequence) covers
+terrain seams, Snow Jam's missing first-ramp firework, window/presentation isolation,
+performance and resource measurement, the second-physics failure, full event/Replay
+return, and outstanding Career/audio work. The [checklist](Work%20checklist.md)
+tracks implementation and qualification separately. Uber input remains deferred.
 
 Runtime/image checks follow the [workflow](../docs/active-workflow.md). Exact
 binaries, source snapshots, input receipts and captures remain in ignored local

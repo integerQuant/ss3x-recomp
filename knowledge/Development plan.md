@@ -11,27 +11,36 @@ One Main session owns source, dependencies, integration, verification and publis
 Use the [handoff](../docs/next-agent-handoff.md) for authorization; no independent
 worker or runtime session claims a separate scope. Bounded subagents follow AGENTS.
 
-The active responsibility is square/tiling artifacts and localized frame drops.
-The owner confirms 2× Snow Jam near 60 fps except repeated hotspots and Metro City
-usually below 60; trick-boost shading is correct. Uber tricks are deferred. Inspect
-the supplied screenshot and saved evidence first. The one authorized controlled
-Snow Jam run is complete; another game launch requires new authorization. The
-arrow notch is present in the original texture; whole-screen artifact attribution
-remains open. Profile-supported numeric exception overhead is corrected; old/new numeric and
-exception-context qualification and the production build passed. Gameplay FPS
-gain remains unmeasured. Preserve
-arithmetic, FP flags, traps, game clocks and presentation policy.
+The owner prioritizes remaining graphics defects, Snow Jam's missing first-ramp
+firework and localized frame drops. Uber tricks remain deferred. The 2× 4:3 build
+is owner-confirmed playable and trick-boost shading is correct. The latest numeric
+optimization passed production compilation and value/flag/trap qualification;
+its gameplay FPS benefit remains unmeasured.
 
-The finish/results and native UI/Replay/payload/lifecycle batch (`E3a`) is compiled,
-as are the Metro City loop-address correction and requested 2× rendering. Runtime
-acceptance remains open. Rendering/performance is active; Career authored
-interactions/movie soundtrack (`T7f5`) remains open and Uber input (`T7h12`) is deferred. Live Career
-eligibility and prompt registration ownership are corrected in reviewed source;
-the exact tip instance, event-intro cause, Uber release discrepancy and square
-artifact cause remain unresolved.
-Use [gameplay status](Gameplay%20status.md) for current observed limits. Full Replay,
-results/return/reentry and broader variants remain unqualified. Compile only after
-the connected readiness review; 1280×960 at 4:3 is separately authorized.
+The single authorized Snow Jam evidence run is complete. This work plan permits
+source/data investigation and implementation within the existing scope; it does
+not authorize another game launch. Preserve authentic assets, saves, clocks,
+arithmetic and synchronization. Use saved evidence before any new qualification.
+
+## Current work sequence
+
+| Order | Complete responsibility | Required outcome |
+| --- | --- | --- |
+| 1 | Ground seams and ramp joins (`T7g1`, `T7g`) | Identify the affected adjacent patches/objects; compare shared positions, all terrain detail-edge families, transforms, vertex snapping and raster coverage against the Original. Correct a demonstrated mismatch while preserving arithmetic and authored data. Gray ground-edge pixels and white arrow-ramp gaps remain separate observations. |
+| 2 | Snow Jam first-ramp firework (`T7g4`) | Identify the original placement and activation/timing producer. Trace course Script/WScript or actor initialization through emitter creation, enabled/lifetime state, update, visibility, texture/raster selection and Vulkan drawing. Implement missing joins with restart, streaming retirement and reuse; do not fabricate a replacement effect. |
+| 3 | Stable window resizing and exact image comparison (`T7g5`, `T7g3`) | Retain the visible window across swapchain resizing, preserve real in-flight ownership, failures and shutdown, and expose the genuine internal frame for comparison with presented output. Keep 1280×960 at 4:3 and establish actual 1:1 sampling. Attribute the whole-screen tiling independently of terrain cracks and original HUD texture blocks. |
+| 4 | Frame cost and memory use (`T7n`, `T7n1`, `T7n2`) | Measure CPU frame stages/waits, GPU frame duration, resident/peak RAM, per-process VRAM, Vulkan live/peak allocations and arena fallback together. Remove the profiled full-tree counting/allocation cost from nearby queries while preserving selected order, FP effects, bounds, reader ownership and errors. Review mesh normalization afterward. Change allocation/cache budgets only with pressure evidence; 2 GB RAM is a provisional target. |
+| 5 | Current gameplay failure (`T7k2`, `T7k1`) | Identify the actual unsupported child of Player second physics phase and implement its complete producer/consumer contract. Preserve operation/cleanup outcomes, cancellation and restart/reentry; keep the older NPC input failure distinct. |
+| 6 | Finish, Replay and return (`E3a`, `E4d2`) | Close remaining native Replay dependencies and review compiled results, rewards/records, save, stop/playback, Restart, Quit/Return and reentry through real callers. Preserve historical component evidence; compiled integration alone does not accept the event loop. |
+| 7 | Career interactions and outstanding audio (`T7f5`, `T7m1`) | Resolve the exact question-mark/event-intro producers and live mode admission. Follow actual movie/music/speech behavior rather than inventing a soundtrack. Retain the Metro City voice correction and qualify sustained playback, failed-launch retirement and reuse when runtime qualification is authorized. |
+
+Start with ground seams and the firework's authored producer. A dependency found
+in another row takes priority until its full native contract is complete. Review
+each connected component before the minimal build/check package; keep runtime-only
+acceptance pending until an authorized run. Uber combo/release/landing work
+(`T7h12`) remains on the backlog until the owner resumes it. Broader course, actor,
+multiplayer, streaming and lifecycle coverage remains in the
+[port backlog](Port%20backlog.md).
 
 For each responsibility: implement → identify missing dependency → implement that
 dependency natively → return. Establish its full original contract, not only the

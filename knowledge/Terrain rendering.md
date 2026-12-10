@@ -40,6 +40,18 @@ Ordinary category changes preserve the original global-table selection behavior.
 
 ## Evidence and remaining work
 
+The owner reports that recent geometry corrections improved ground seams, but
+some views still show sparse gray pixels along adjacent ground edges. Keep this
+minor terrain-seam defect distinct from the whole-screen tiling report. Neither
+window scaling nor a particular geometry/raster mismatch is established as its
+cause. Shared edge positions, detail transitions and raster coverage remain the
+relevant production paths to inspect using the actual affected patch pair.
+The corrected right-edge indices and current sixteen collapsed-edge families
+remain in place. The shared vertex helper also snaps window coordinates to a
+1/16-pixel grid before Vulkan clip conversion; matching patch-edge coverage and
+that snap policy have not been qualified for the reported sparse-pixel defect.
+Static review has not established a further correction.
+
 Original polynomial evaluation and vertex/index layouts were reviewed against the
 native implementation. Read-only analysis of thousands of authentic terrain patches
 supports the current coefficient layout; it does not establish rendering fidelity.

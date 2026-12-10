@@ -55,6 +55,9 @@ SDL window, losing its window-manager placement. Direct client captures therefor
 do not isolate the internal 1280×960 image from presentation sampling. Stable
 window/swapchain resizing and a genuine internal-frame capture remain open
 dependencies; neither establishes the cause of the reported tiles.
+The owner now suspects window scaling/resizing after comparing the clean captures;
+this remains a hypothesis. Residual sparse gray pixels at ground joins are tracked
+separately in [terrain rendering](Terrain%20rendering.md#evidence-and-remaining-work).
 
 ## CPU performance
 
@@ -77,6 +80,33 @@ to 33–35 ms with the same result checksum. This is an isolated numeric benchma
 any game-level performance gain remains unmeasured. Scene-tree counting and
 normalized mesh decoding remain profile-supported candidates for later complete
 contract review.
+
+## Resource use and budgets
+
+The saved moving-race interval, before the latest numeric optimization, averages
+about 0.39 CPU cores across all title threads and 15% device-wide GPU activity
+(2–22% sampled range). These interval averages do not measure the slow sections,
+prove frame headroom or describe the latest binary's consumption. Process RAM,
+peak working set and per-process VRAM were not collected; there is no current
+game process to sample. Low aggregate utilization can coexist with serialized
+work and the genuine waits visible in the thread samples.
+
+The title and manual launcher impose no process RAM limit or CPU affinity cap.
+The [Vulkan context](../ports/xbox/runtime/gpu_vulkan_core.h) does cap its tracked
+device-memory allocations at 256 MiB per context, including buffers and images;
+this is neither total process RAM nor measured dedicated VRAM. Normal title
+rendering and presentation share that context through the graphics service and
+window owner; this is not a separate allowance per frame or draw. Reusable geometry
+and uniform arenas check remaining allowance before allocation. Budget pressure
+could therefore affect that reuse even without an explicit allocation refusal;
+the saved run did not record reservation peaks or arena admission/fallback counts.
+
+The owner proposes a 2 GB RAM target. Treat it as a provisional working-set goal
+pending representative course measurements. Before changing allocation budgets,
+measure process resident/peak memory, Vulkan live/peak reservations, per-process
+VRAM and arena reuse/fallback alongside frame times. Extra capacity helps only
+when it supports useful retained work or removes demonstrated allocation/streaming
+pressure; it does not remove arithmetic or synchronization costs by itself.
 
 ## Snapshot preparation and retirement
 
