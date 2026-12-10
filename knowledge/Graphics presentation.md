@@ -44,82 +44,83 @@ and selectable video controls remain unfinished.
 
 ## Settings foundation
 
-Implementation has started on the planned [Settings menu and video backend](Development%20plan.md#pc-video-settings-and-widescreen).
-[Host preferences](../ports/xbox/native/game/host_video_preferences.c) provide a
-separate versioned window-size file in the application's per-user preference
-directory. Startup reads it; absent or malformed values use the 1280×960 output
-baseline without altering the file or Xbox saves. The writer validates existing
-versions, writes a private temporary file and atomically renames it; its committed
-result remains true if later durability fails. The live confirmation owner writes
-only after an accepted Keep decision; resize, timeout and Back do not save. External writers
-are not serialized; this is not a cross-process conflict-resolution contract.
+[Host preferences](../ports/xbox/native/game/host_video_preferences.c) keep video
+configuration separate from Xbox saves. Version 2 stores the monitor hint, window
+mode, output extent, fullscreen refresh/format and saved normal window geometry.
+Version 1 window sizes migrate in memory and bind to the actual startup display;
+only Keep writes the new format. Absent, invalid or unsupported files remain
+untouched. The private temporary writer atomically renames a validated file and
+reports commitment separately from later durability failure. External writers are
+not serialized; this is not a cross-process conflict-resolution contract.
 
-[Capabilities](../ports/xbox/native/game/host_video_capabilities.c) enumerate real
-displays, copied names, bounds and desktop/current/supported modes on demand under
-MAIN ownership. Partial allocations retire completely. Full mode enumeration is
-optional to ordinary startup. Usable desktop bounds are a preliminary logical-size
-check; actual window/drawable dimensions remain authoritative.
+[Capabilities](../ports/xbox/native/game/host_video_capabilities.c) copy actual
+monitor names, bounds, usable areas and desktop/current/enumerated modes on MAIN.
+Source receives owned snapshots with generations, never SDL access or borrowed
+arrays. Monitor selection uses the full-name hash, bounded prefix and bounds;
+indices are hints only. Ambiguous identical monitors are rejected. Snapshots refresh
+while the menu or an active confirmation/recovery needs them, and Apply validates
+fresh capabilities. Exclusive fullscreen requires an exact enumerated format,
+extent and positive refresh tuple. Borderless uses the selected desktop mode;
+windowed/borderless refresh is informational and does not change simulation.
 
-A loaded size which fails viewport-fit admission selects the validated startup
-baseline. A native creation failure can retry that baseline only after the unused
-partial window, presenter and shared graphics context retire. Cleanup/fallback
-failure keeps its real owner and both error categories; actual terminal loss
-prevents retry. Successful fallback publishes the actual recovered dimensions.
+[Presentation](../ports/xbox/native/game/host_frame_present.c) now separates logical
+window geometry from physical Vulkan drawable size. Windowed, borderless desktop
+and exclusive fullscreen changes retain the SDL window, events and input. Original
+normal geometry is retained through fullscreen. Failed activation/recreation restores
+the actual pre-operation mode and geometry, including maximization, or selects a
+supported visible window if that display or mode is gone. Original/recovery errors
+and fallback outcomes stay distinct. Explicit requests retain immutable identity;
+observed resize facts coalesce only in their own continuation. Minimize and real
+GPU/frame/gamma/reader retirement retain pending work. A two-second activation
+check starts after issuing the SDL change and never pretends disposal completed.
 
-Windowed resizing now retains a recovery operation. Failed activation, allocation
-or recreation restores the committed extent and recreates its presenter through
-real disposal. Explicit requests keep their target; observed window events can
-coalesce only within their own continuation. Oversized observed extents enter
-recovery, rather than leaving the old presenter at incompatible geometry.
-Restoration has a distinct result and receipt flag; it is not a successful apply
-of the rejected size. Original and recovery errors remain separate. Minimize and
-GPU retirement retain real pending work. The two-second window/open activation
-deadline requests recovery; it never grants GPU disposal or final completion.
+Output now has checked limits of 8192 per axis and 64 MiB per packed output image,
+plus actual Vulkan image/framebuffer/viewport limits and surface checks. This admits
+4K output, not arbitrary internal render targets. Source rendering remains
+1280×960 with a 640×480 logical view and aspect-preserving fit. Source image limits,
+FIFO pacing, widescreen projection and physics rate are unchanged.
 
-Main and independent source reviews and optimized Debug production-title
-compilation passed.
-No game/window/native test execution or image inspection was performed. Fullscreen/
-refresh, widescreen, quality controls and 90 Hz physics remain unfinished.
+The connected source passed Main and independent reviews and optimized Debug
+production-title compilation. No game/window/native test execution or
+image inspection was performed; runtime mode, hotplug and recovery acceptance remain open.
 
 ## Settings confirmation and UI
 
-The main menu now owns a sixth **Settings** row using its authored menu/text style.
-Its native modal Video screen reuses existing panel/font/sound resources and has
-controller navigation, window-resolution cycling, Apply, Back and Keep/Revert.
-The first choices change window output size only; internal rendering stays 2× 4:3.
-English strings provide the explicit fallback. Keyboard/mouse, translations,
-fullscreen/refresh, true widescreen and other quality controls are still open.
-The new text/node allocations, parent notification, failed activation and normal/
-forced frontend retirement keep their real native owners. Drawing uses cached
-text; update owns changes and allocation. Visual/controller behavior is unqualified.
+The owned sixth **Settings** main-menu row opens a native modal Video screen using
+existing panel/font/sound resources. Controller rows select **Display**, **Window
+mode**, **Resolution**, **Refresh**, **Apply** and **Back**. Windowed sizes include
+1080p/1440p/4K when admitted; fullscreen choices come from actual mode tuples.
+Borderless resolution and windowed/borderless refresh describe the desktop.
+English fallback strings and sanitized display labels are integrated. Keyboard/mouse,
+translations, present-mode selection, widescreen and quality controls remain open.
+New nodes, cached text, capability clones, activation failure and normal/forced
+frontend retirement retain their actual owners. Appearance/input is unqualified.
 
 [The settings owner](../ports/xbox/native/game/host_video_settings.c) separates
-edited, requested, applied and confirmed values with generation-checked actions.
-MAIN drains a real frame and reserves resizing while Source waits at an actual
-completed present. Pending lower work keeps its original target through cancel,
-failure and shutdown. Input remains attached. Source resumes after completion or
-a real host-close handoff; no queued work or GPU completion is fabricated.
+edited, requested, applied and confirmed configuration with generation-checked
+actions. MAIN reserves the full mode request while Source waits at a real completed
+frame; lower pending work retains its identity through cancellation and shutdown.
+Source resumes after completion or the actual host-close handoff. Cold startup
+applies saved modes through this same owner without rewriting preferences.
 
-A newer, defined, accepted presentation at the requested extent starts **15 seconds**
-of host-monotonic confirmation time. Keep after expiry or from an older generation
-is rejected. Back, Revert, activation failure or timeout restores the last confirmed
-extent. A separate activation deadline also handles no new frame. Minimize or a
-stalled renderer does not pause the clock; real window/GPU waits may delay service
-or completion of restoration. This is a software deadline, not a hard real-time
-hardware recovery guarantee. Keep writes host preferences atomically; a save error
-keeps the chosen runtime mode and reports that it could not be saved.
+A newer defined accepted presentation of the requested configuration starts
+**15 seconds** of host-monotonic confirmation. Late/stale Keep is refused. Back,
+Revert or timeout restores confirmed configuration; recovery revalidates a removed
+monitor and can choose a supported visible fallback. That fallback needs a new
+defined accepted frame before recovery is declared successful. Further display
+loss restarts recovery. Earlier recovery errors are archived separately when
+restoration succeeds. A separate activation deadline handles no new frame.
+Minimization/stalls do not pause the clock; real SDK/GPU waits can delay service or
+restoration. This is a software deadline, not hard real-time hardware recovery.
+Keep alone writes preferences; failed persistence retains the chosen runtime mode
+and reports that it could not be saved.
 
-Closing the real window while resize is pending is observed by the existing event
-owner, including a close behind queued resize facts. This observation consumes or
-reorders no event. MAIN wakes Source with actual closure, retains the pending native
-window for cleanup, and cancels captured facts only during final retirement. Existing
-image/surface retains needed by cleanup follow real refcount/lease validation through
-all lower owners. Core/window/image-call runtime headers forward to the canonical
-native definitions, removing older input/outcome/readback layout copies. The settings
-owner outlives frontend contexts and Source cleanup.
-
-Main and independent connected source reviews and optimized Debug production
-compilation passed. No game/window/test execution or image inspection accompanies this batch.
+Real window close behind pending resize facts is observed without consuming or
+reordering them. MAIN wakes Source for actual closure and retains the native window
+until cleanup; captured facts cancel only during final retirement. Real image,
+surface and frame leases survive through their consumers. The settings owner
+outlives frontend contexts and Source join. Runtime forwarding headers preserve
+canonical native Core/window/image-call layouts.
 
 ## Artifact evidence
 

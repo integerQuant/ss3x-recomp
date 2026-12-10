@@ -1,5 +1,6 @@
 #include "host_native_window.h"
 #include <errno.h>
+#include "host_video_settings.h"
 #include <SDL.h>
 #include <startup_title_input_window.h>
 #include <pthread.h>
@@ -350,5 +351,29 @@ int ssx3_host_native_window_video_capabilities(ssx3_host_native_window *p,struct
  enum ssx3_native_window_code c=enter(p);
  if(c)return c==SSX3_NATIVE_WINDOW_THREAD?EPERM:c==SSX3_NATIVE_WINDOW_BUSY?EBUSY:EINVAL;
  int e=p->closing||!p->session?EBUSY:ssx3_host_frame_present_video_capabilities(p->session,out);
+ pthread_mutex_unlock(&p->lock);return e;
+}
+
+int ssx3_host_native_window_video_observe(ssx3_host_native_window *p,struct ssx3_host_video_observation *out)
+{
+ enum ssx3_native_window_code c=enter(p);if(c)return c==SSX3_NATIVE_WINDOW_THREAD?EPERM:c==SSX3_NATIVE_WINDOW_BUSY?EAGAIN:EINVAL;
+ if(!destination(p,out,sizeof *out)){pthread_mutex_unlock(&p->lock);return EINVAL;}
+ int e=p->session?ssx3_host_frame_present_video_observe(p->session,out):ENODEV;
+ if(!e&&(p->closing))out->closing=1;
+ pthread_mutex_unlock(&p->lock);return e;
+}
+int ssx3_host_native_window_video_apply(ssx3_host_native_window *p,const struct ssx3_host_video_preferences *request,unsigned *restored)
+{
+ enum ssx3_native_window_code c=enter(p);if(c)return c==SSX3_NATIVE_WINDOW_THREAD?EPERM:c==SSX3_NATIVE_WINDOW_BUSY?EAGAIN:EINVAL;
+ if(!request||!destination(p,restored,sizeof *restored)){pthread_mutex_unlock(&p->lock);return EINVAL;}
+ *restored=0;
+ if(p->closing||!p->session||!p->events){pthread_mutex_unlock(&p->lock);return ECANCELED;}
+ if(p->input_slot){pthread_mutex_unlock(&p->lock);return EAGAIN;}
+ c=rebind(p);struct ssx3_native_window_state state={0};if(!c)c=states(p,&state);
+ if(c){pthread_mutex_unlock(&p->lock);return c==SSX3_NATIVE_WINDOW_BUSY?EAGAIN:EIO;}
+ if((state.events.pending&&(!state.frame.resize_pending||state.frame.resize_observed))||state.frame.active_views||state.frame.candidate||state.frame.pending_ack){pthread_mutex_unlock(&p->lock);return EAGAIN;}
+ if(state.events.close_requested){pthread_mutex_unlock(&p->lock);return ECANCELED;}
+ int e=ssx3_host_frame_present_video_apply(p->session,request,restored);
+ if(!e){p->needs_rebind=1;c=rebind(p);if(c)e=c==SSX3_NATIVE_WINDOW_BUSY?EAGAIN:EIO;}
  pthread_mutex_unlock(&p->lock);return e;
 }

@@ -2,6 +2,7 @@
 #include "host_graphics_service.h"
 #include "host_native_gpu_window.h"
 #include "host_video_settings.h"
+#include "host_video_capabilities.h"
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdlib.h>
@@ -346,24 +347,28 @@ int ssx3_host_native_gpu_window_video_observe(void *context,struct ssx3_host_vid
  ssx3_host_native_gpu_window *p=context;enum ssx3_native_gpu_window_code c=enter(p);
  if(c)return c==SSX3_NATIVE_GPU_WINDOW_THREAD?EPERM:c==SSX3_NATIVE_GPU_WINDOW_BUSY?EAGAIN:EINVAL;
  if(!destination(p,out,sizeof *out)||!p->owner||*p->owner!=p||!p->window){pthread_mutex_unlock(&p->lock);return EINVAL;}
- struct ssx3_native_window_state state={0};enum ssx3_native_window_code code=ssx3_host_native_window_get_state(p->window,&state);
- if(code){int error=video_window_error(p->window,code,NULL);pthread_mutex_unlock(&p->lock);return error;}
- *out=(struct ssx3_host_video_observation){.width=state.frame.width,.height=state.frame.height,
-  .publication=state.frame.publication_id,.presented=state.frame.presented_defined,.minimized=(state.frame.observed_window_flags&SDL_WINDOW_MINIMIZED)!=0,
-  .closing=p->closing||state.closing||state.frame.closing||state.events.close_requested,
-  .resize_pending=state.frame.resize_pending};
- refresh_terminal(p);pthread_mutex_unlock(&p->lock);return 0;
+ int error=ssx3_host_native_window_video_observe(p->window,out);
+ if(!error&&p->closing)out->closing=1;
+ refresh_terminal(p);pthread_mutex_unlock(&p->lock);return error;
 }
-int ssx3_host_native_gpu_window_video_resize(void *context,uint32_t w,uint32_t h,unsigned *restored)
+int ssx3_host_native_gpu_window_video_apply(void *context,const struct ssx3_host_video_preferences *request,unsigned *restored)
 {
  ssx3_host_native_gpu_window *p=context;enum ssx3_native_gpu_window_code c=enter(p);
  if(c)return c==SSX3_NATIVE_GPU_WINDOW_THREAD?EPERM:c==SSX3_NATIVE_GPU_WINDOW_BUSY?EAGAIN:EINVAL;
- if(!destination(p,restored,sizeof *restored)||!p->owner||*p->owner!=p||!p->window){pthread_mutex_unlock(&p->lock);return EINVAL;}
+ if(!request||!destination(p,restored,sizeof *restored)||!p->owner||*p->owner!=p||!p->window){pthread_mutex_unlock(&p->lock);return EINVAL;}
  *restored=0;
  if(p->closing||!window_current(p)){refresh_terminal(p);int error=p->cached_window_error.inner.terminal.kind!=SSX3_VK_PRESENT_TERMINAL_NONE?ENODEV:ECANCELED;pthread_mutex_unlock(&p->lock);return error;}
  if(p->loading){pthread_mutex_unlock(&p->lock);return EAGAIN;}
- enum ssx3_native_window_code code=ssx3_host_native_window_resize(p->window,w,h);
- int error=video_window_error(p->window,code,restored);refresh_terminal(p);pthread_mutex_unlock(&p->lock);return error;
+ int error=ssx3_host_native_window_video_apply(p->window,request,restored);
+ refresh_terminal(p);pthread_mutex_unlock(&p->lock);return error;
+}
+int ssx3_host_native_gpu_window_video_capabilities(void *context,struct ssx3_host_video_capabilities *out)
+{
+ ssx3_host_native_gpu_window *p=context;enum ssx3_native_gpu_window_code c=enter(p);
+ if(c)return c==SSX3_NATIVE_GPU_WINDOW_THREAD?EPERM:c==SSX3_NATIVE_GPU_WINDOW_BUSY?EAGAIN:EINVAL;
+ if(!destination(p,out,sizeof *out)||!p->owner||*p->owner!=p||!p->window){pthread_mutex_unlock(&p->lock);return EINVAL;}
+ int error=ssx3_host_native_window_video_capabilities(p->window,out);
+ pthread_mutex_unlock(&p->lock);return error;
 }
 int ssx3_host_native_gpu_window_video_close_pending(void *context,unsigned *out)
 {

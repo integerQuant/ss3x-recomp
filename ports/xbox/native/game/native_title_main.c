@@ -133,8 +133,8 @@ int main(int argc,char **argv)
  struct ssx3_host_video_preferences video_preferences;unsigned video_loaded=0;
  int video_error=ssx3_host_video_preferences_load(&video_preferences,&video_loaded);
  if(video_error)fprintf(stderr,"NATIVE_VIDEO_PREFERENCES_DEFAULTS error=%d\n",video_error);
- unsigned custom_video=video_loaded&&(video_preferences.width!=1280||video_preferences.height!=960);
  struct ssx3_native_title_inputs in={0};
+ in.video_preferences=video_preferences;in.video_preferences_loaded=video_loaded;
  in.filesystem=fs;in.executable=xbe;in.executable_bytes=xbe_size;in.settings=settings;in.settings_bytes=settings_size;
  in.save_dir_fd=save_fd;in.save_signature_key=save_key;in.save_signature_key_bytes=save_key_size;
  in.save_platform_key=platform_key;in.save_platform_key_bytes=platform_key_size;
@@ -150,9 +150,9 @@ int main(int argc,char **argv)
  in.graphics.native.service.factory=(struct ssx3_host_graphics_options){1,SSX3_GPU_GL_AMD,1,1,14745600,19660800,1280,960};
  ssx3_frame_clock_prepared pace={1,SSX3_FRAME_CLOCK_MONOTONIC_ABSOLUTE_V1,SSX3_FRAME_CLOCK_RATE,60,1};
  in.graphics.native.window=(struct ssx3_native_window_options){.version=1,.flags=SSX3_NATIVE_WINDOW_FIT_NEAREST_OPAQUE,
-  .event_capacity=32,.width=video_preferences.width,.height=video_preferences.height,.maximum_readback_bytes=16u*1024u*1024u,.pacing=pace,
-  .source_width=1280,.source_height=960,.maximum_source_bytes=4915200,.maximum_staging_bytes=16u*1024u*1024u,
-  .startup_fallback_width=custom_video?1280:0,.startup_fallback_height=custom_video?960:0};
+  .event_capacity=32,.width=video_preferences.window_width,.height=video_preferences.window_height,.maximum_readback_bytes=SSX3_HOST_VIDEO_OUTPUT_MAX_BYTES,.pacing=pace,
+  .source_width=1280,.source_height=960,.maximum_source_bytes=4915200,.maximum_staging_bytes=SSX3_HOST_VIDEO_OUTPUT_MAX_BYTES,
+  .startup_fallback_width=640,.startup_fallback_height=480};
  if(!ssx3_native_title_entry_open(&title,&in,&error))goto done;
  unsigned graphics_failure_reported=0;
  for(;;){

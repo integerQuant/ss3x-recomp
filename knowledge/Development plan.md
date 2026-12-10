@@ -42,14 +42,15 @@ legacy/media clocks and Replay implications. The menu label is **Settings**.
 
 - Current startup fixes render attachments to 1280×960 and logical rendering to
   640×480; several surface/loading/viewport checks accept only 640×480 or 1280×960.
-  Default scaling assumes an integer factor of one or two. Host fit/readback paths
-  also limit axes to 2048 and fix staging/source byte budgets. Arbitrary targets
+  Default scaling assumes an integer factor of one or two. Host output now permits checked 4K-capable extents; source byte budgets and
+  logical rendering remain fixed. Arbitrary internal targets
   require coordinated contracts and checked sizing, not wider validation alone.
 - [Presenter resizing](../ports/xbox/native/game/host_frame_present.c) retires the
   old presenter before opening its replacement. Windowed previous-size recovery
   and on-demand display enumeration are now integrated in the host foundation.
-  The windowed Settings model and confirmation flow are now source-integrated.
-  Fullscreen switching and broader display-mode transactions remain open.
+  The Settings model now includes monitor/window-mode/fullscreen/refresh changes,
+  actual drawable observation and supported fallback. This extension is independently reviewed and production-title compiled;
+  runtime qualification remains open. Present choices remain open.
 - Vulkan attachments, render passes and pipelines use one sample. Anisotropy is
   fixed to one and its device feature is not enabled. These are complete backend
   dependencies, rather than existing settings switches.
@@ -204,7 +205,7 @@ and [render-pass contracts](https://docs.vulkan.org/spec/latest/chapters/renderp
    qualified against its 60 Hz reference. No game or window launch is authorized now.
 
 The maintained PC checklist separates the integrated host foundation from pending
-menu, widescreen, quality and timing work. None has new runtime qualification.
+broader input/settings, widescreen, quality and timing work. None has new runtime qualification.
 
 ## Continued native gap audit
 

@@ -3,36 +3,34 @@
 One Main owns native Replay, gameplay, software input and runtime integration.
 Apply [workflow](active-workflow.md), [checklist](../knowledge/Work%20checklist.md),
 [plan](../knowledge/Development%20plan.md) and AGENTS. Local commits authorized.
-PR #2 is merged; work continues on the new Settings/widescreen/timing branch.
-No new game/window/native test execution or image inspection; Uber remains deferred.
+PR #2 is merged; Settings/widescreen/timing branch remains active.
+No game/window/native test execution or image inspection; Uber remains deferred.
 
 ## Active implementation
 
-[Settings confirmation](../knowledge/Graphics%20presentation.md#settings-confirmation-and-ui)
-now joins the sixth native Settings row, controller Video/modal confirmation UI,
-thread-safe staged/confirmed window model and MAIN Apply/Keep/Revert/persistence.
-A newer defined accepted presentation starts 15 host-monotonic seconds. Late Keep
-is refused; timeout, Back and Revert restore the last confirmed window extent.
-Native input remains attached. Source waits at a real completed frame for resize;
-pending lower work retains its original target and real cleanup through errors.
-Actual close while minimized/resizing wakes Source without consuming/reordering
-facts; captured cancellation occurs only during final native window retirement.
-Normal and forced UI teardown retain the model through Source join. Main and
-independent source reviews and optimized Debug production compilation passed. No runtime
-or visual/controller acceptance is claimed.
+[Settings display modes](../knowledge/Graphics%20presentation.md#settings-foundation)
+now connect Display/Window mode/Resolution/Refresh native controller selectors to
+MAIN-owned same-window monitor/windowed/borderless/exclusive fullscreen changes.
+Owned capability generations and exact tuple validation back v2 preferences with
+in-memory v1 migration. Physical drawable sizing and checked 64 MiB output budgets
+admit 4K output while internal rendering remains 1280×960 at 4:3.
+Keep requires a new defined accepted presentation, then 15 host-monotonic seconds;
+Back/timeout reverts, failed activation recreates the prior mode, and unavailable
+monitors recover to a supported visible window. Lower owners retain real disposal,
+Source/input/frame ownership and close/cancel through partial failures. Saved
+fullscreen applies through the same startup transaction; only Keep writes.
+Main and independent connected source reviews and production-title compilation
+passed. No runtime, visual, controller, fullscreen or hotplug acceptance is claimed.
 
-Next implement monitor/window-mode/fullscreen/refresh/present choices through the
-same transaction, then arbitrary render targets, widescreen and quality controls.
-Keyboard/mouse and translated Settings strings remain open; English fallback and
-controller navigation only. PC0–PC14 and [timing research](../knowledge/Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics)
-retain the full scope. Physics remains 60 Hz; preserve legacy/media timing.
+Next production checkpoint: present-mode capabilities/choices and arbitrary
+internal targets before widescreen and quality controls. Keyboard/mouse and translations remain open. PC0–PC14 retain
+full scope. [Timing research](../knowledge/Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics)
+defines future fixed 90 Hz physics; simulation is still 60 Hz.
 
 ## Preserve
 
-Host window preferences/capabilities and startup/live resize recovery remain
-integrated. Prior world tint/clone, Autoload, Script/camera/radio, particle, safe
-track, profiling, numeric/query/mesh and 2× 4:3 work retain their evidence limits.
-Tiling, sparse seams/ramp joins, saved physics child, unidentified HUD senders,
-secondary curve backing and full finish/Replay/return/Career/audio remain open.
-Keep unknown paths guarded; media/builds/saves/raw evidence stay outside Git.
-No further publishing requested.
+Prior tint/clone, Autoload, Script/camera/radio, particle, safe track, profiling,
+numeric/query/mesh and 2× 4:3 work retain their evidence limits. Tiling, sparse seams,
+ramp joins, saved physics child, unidentified HUD senders, secondary curve backing
+and finish/Replay/return/Career/audio remain open. Keep unknown paths guarded;
+media/builds/saves/raw evidence stay outside Git. No further publishing requested.

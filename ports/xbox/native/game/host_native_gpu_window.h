@@ -8,7 +8,10 @@
 typedef struct ssx3_host_native_gpu_window ssx3_host_native_gpu_window;
 struct ssx3_host_video_observation;
 int ssx3_host_native_gpu_window_video_observe(void *,struct ssx3_host_video_observation *);
-int ssx3_host_native_gpu_window_video_resize(void *,uint32_t,uint32_t,unsigned *);
+struct ssx3_host_video_preferences;
+struct ssx3_host_video_capabilities;
+int ssx3_host_native_gpu_window_video_apply(void *,const struct ssx3_host_video_preferences *,unsigned *);
+int ssx3_host_native_gpu_window_video_capabilities(void *,struct ssx3_host_video_capabilities *);
 int ssx3_host_native_gpu_window_video_close_pending(void *,unsigned *);
 enum ssx3_native_gpu_window_code {SSX3_NATIVE_GPU_WINDOW_OK=0,
  SSX3_NATIVE_GPU_WINDOW_ARGUMENT,SSX3_NATIVE_GPU_WINDOW_THREAD,

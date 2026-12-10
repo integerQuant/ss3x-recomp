@@ -1,6 +1,7 @@
 #include "gpu_vulkan_present.h"
 #include "gpu_vulkan_present_draw.h"
 #include "gpu_gl_surface.h"
+#include "host_video_limits.h"
 #include <SDL.h>
 #include <SDL_vulkan.h>
 #include <stdlib.h>
@@ -253,7 +254,12 @@ static enum ssx3_vk_status make_swapchain(ssx3_vk_present *p){
  return fence_open(p,&p->acquire,"vkCreateFence acquire");
 }
 enum ssx3_vk_status ssx3_vk_present_open(ssx3_vk_present **out,struct ssx3_vk_context *shared,SDL_Window *window,uint32_t w,uint32_t h){
- if(!out||*out||!shared||!window||!w||!h||w>2048||h>2048)return SSX3_VK_ARGUMENT;
+ if(!out||*out||!shared||!window||!w||!h||w>SSX3_HOST_VIDEO_OUTPUT_MAX_AXIS||h>SSX3_HOST_VIDEO_OUTPUT_MAX_AXIS||(uint64_t)w*h*4>SIZE_MAX||(uint64_t)w*h*4>SSX3_HOST_VIDEO_OUTPUT_MAX_BYTES||
+    w>shared->properties.limits.maxImageDimension2D||h>shared->properties.limits.maxImageDimension2D||
+    w>shared->properties.limits.maxFramebufferWidth||h>shared->properties.limits.maxFramebufferHeight||
+    w>shared->properties.limits.maxViewportDimensions[0]||h>shared->properties.limits.maxViewportDimensions[1]||
+    shared->properties.limits.viewportBoundsRange[0]>0.0f||
+    (float)w>shared->properties.limits.viewportBoundsRange[1]||(float)h>shared->properties.limits.viewportBoundsRange[1])return SSX3_VK_ARGUMENT;
  ssx3_vk_present *p=calloc(1,sizeof *p);if(!p)return SSX3_VK_NOMEM;
  p->owner=out;p->core=shared;p->thread=pthread_self();p->window=window;p->window_id=SDL_GetWindowID(window);p->width=w;p->height=h;p->bytes=(size_t)w*h*4;*out=p;
  const char *driver=SDL_GetCurrentVideoDriver();

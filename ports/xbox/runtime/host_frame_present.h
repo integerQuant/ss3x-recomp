@@ -70,12 +70,12 @@ struct ssx3_frame_present_error {enum ssx3_frame_present_code code;
  * CPU staging copies actual nearest source RGB and explicitly sets A255; bars
  * are(0,0,0,255), no blending or SDL scaling. Same-size upload/full readback
  * must equal stage. Real RAW source/records remain leased through ACK. Each of
- * sourceRGBA/staging/readback <=16MiB and its own explicit budget;2bounded frame
+ * sourceRGBA/staging/readback use their own explicit budgets;2bounded frame
  * slots own readback+stage, plus lower-source/driver storage. No clamp/fallback.
  * Receipt policy1/alpha1 identifies opaque nativefit with actual fixed source
  * and output viewport. State policy1/source axes configured. Default exact
  * profiles require appended fit options zero and leave fit metadata zero.
- * Explicit pacing policy; axes1..2048/readback<=16MiB, two bounded frame slots.
+ * Explicit pacing policy; two bounded frame slots.
  *
  * SEQUENCE kind uses genuine retain/release_sequence, never a legacy view.
  * Successful publication copies actual ordered1..8 draw records to the session;
@@ -164,6 +164,10 @@ enum ssx3_frame_present_code ssx3_host_frame_present_display_enable(ssx3_host_fr
 enum ssx3_frame_present_code ssx3_host_frame_present_display_pump(ssx3_host_frame_present *);
 enum ssx3_frame_present_code ssx3_host_frame_present_display_stop(ssx3_host_frame_present *);
 enum ssx3_frame_present_code ssx3_host_frame_present_display_command_owned(ssx3_host_frame_present *,unsigned *);
+struct ssx3_host_video_preferences;
+struct ssx3_host_video_observation;
+int ssx3_host_frame_present_video_apply(ssx3_host_frame_present *,const struct ssx3_host_video_preferences *,unsigned *);
+int ssx3_host_frame_present_video_observe(ssx3_host_frame_present *,struct ssx3_host_video_observation *);
 struct ssx3_host_video_capabilities;
 int ssx3_host_frame_present_video_capabilities(ssx3_host_frame_present *,struct ssx3_host_video_capabilities *);
 struct ssx3_vk_context;

@@ -71,7 +71,7 @@ struct ssx3_startup_native_graphics {
  /* MAIN-only: give a completed direct Source request its next service turn
   * before starting another replay of the previously presented scene. */
  unsigned direct_service_turn,display_enabled,direct_pump_skip;
- unsigned video_resize_gate,video_resize_wanted,video_terminal,video_close_seen;uint32_t video_resize_width,video_resize_height;
+ unsigned video_resize_gate,video_resize_wanted,video_terminal,video_close_seen;struct ssx3_host_video_preferences video_request;
  unsigned blank_owned,blank_input_focus;Uint32 blank_window_id;uint64_t blank_window_generation;
  atomic_uint_fast64_t viewport_epoch;
  struct ssx3_native_graphics_reset_loan reset;
@@ -1600,22 +1600,31 @@ int ssx3_startup_native_graphics_video_observe(void *context,struct ssx3_host_vi
   if(!q.code&&detail.inner.terminal.kind!=SSX3_VK_PRESENT_TERMINAL_NONE)video_terminal_handoff(c);}
  return error;
 }
-int ssx3_startup_native_graphics_video_resize(void *context,uint32_t width,uint32_t height,unsigned *restored)
+static int video_request_equal(const struct ssx3_host_video_preferences *a,const struct ssx3_host_video_preferences *b)
+{
+ return a->version==b->version&&a->width==b->width&&a->height==b->height&&a->mode==b->mode&&
+  a->refresh==b->refresh&&a->format==b->format&&a->display.name_hash==b->display.name_hash&&
+  !strncmp(a->display.name,b->display.name,sizeof a->display.name)&&a->display.x==b->display.x&&
+  a->display.y==b->display.y&&a->display.width==b->display.width&&a->display.height==b->display.height&&a->display.ordinal==b->display.ordinal&&
+  a->window_x==b->window_x&&a->window_y==b->window_y&&a->window_width==b->window_width&&
+  a->window_height==b->window_height&&a->window_positioned==b->window_positioned;
+}
+int ssx3_startup_native_graphics_video_apply(void *context,const struct ssx3_host_video_preferences *request,unsigned *restored)
 {
  ssx3_startup_native_graphics *c=context;
- if(!c||!restored||!width||!height)return EINVAL;if(!main_owner(c))return EPERM;
+ if(!c||!request||!restored)return EINVAL;if(!main_owner(c))return EPERM;
  *restored=0;
  if(!c->window||c->closing||c->cleanup_only||c->video_terminal){video_gate_release(c);return ECANCELED;}
- if(c->video_resize_wanted&&(c->video_resize_width!=width||c->video_resize_height!=height))return EBUSY;
+ if(c->video_resize_wanted&&!video_request_equal(&c->video_request,request))return EBUSY;
  if(!c->video_resize_gate){
   int e=pthread_mutex_lock(&c->mutex);if(e)return e;
-  c->video_resize_wanted=1;c->video_resize_width=width;c->video_resize_height=height;
+  c->video_resize_wanted=1;c->video_request=*request;
   int busy=c->opening||c->stopping||c->loading||c->display_query.pending||c->present.active||
    (c->producer&&(c->producer->op.active||c->producer->draw_active));
-  if(!busy){c->video_resize_gate=1;c->video_resize_width=width;c->video_resize_height=height;}
+  if(!busy)c->video_resize_gate=1;
   e=pthread_mutex_unlock(&c->mutex);if(e)return e;if(busy)return EAGAIN;
  }
- int error=ssx3_host_native_gpu_window_video_resize(c->window,width,height,restored);
+ int error=ssx3_host_native_gpu_window_video_apply(c->window,request,restored);
  if(!error){video_gate_release(c);return 0;}
  struct ssx3_native_gpu_window_state state={0};
  struct ssx3_native_gpu_window_outcome query=ssx3_host_native_gpu_window_get_state(c->window,&state);
@@ -1629,6 +1638,13 @@ int ssx3_startup_native_graphics_video_resize(void *context,uint32_t width,uint3
   if(error==EAGAIN||error==EBUSY)video_gate_unreserve(c);else video_gate_release(c);
  }
  return error;
+}
+int ssx3_startup_native_graphics_video_capabilities(void *context,struct ssx3_host_video_capabilities *out)
+{
+ ssx3_startup_native_graphics *c=context;
+ if(!c||!out)return EINVAL;if(!main_owner(c))return EPERM;
+ if(!c->window||c->closing||c->cleanup_only||c->video_terminal)return ECANCELED;
+ return ssx3_host_native_gpu_window_video_capabilities(c->window,out);
 }
 int ssx3_startup_native_graphics_video_cancel_wait(void *context)
 {

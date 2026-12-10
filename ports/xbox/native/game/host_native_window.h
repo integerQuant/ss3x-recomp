@@ -102,6 +102,10 @@ enum ssx3_native_window_code ssx3_host_native_window_gamma_release(
  ssx3_host_native_window *,struct ssx3_frame_gamma_receipt *);
 enum ssx3_native_window_code ssx3_host_native_window_gamma_runtime(
  ssx3_host_native_window *,const unsigned char[768],unsigned,unsigned *);
+struct ssx3_host_video_observation;
+struct ssx3_host_video_preferences;
+int ssx3_host_native_window_video_observe(ssx3_host_native_window *,struct ssx3_host_video_observation *);
+int ssx3_host_native_window_video_apply(ssx3_host_native_window *,const struct ssx3_host_video_preferences *,unsigned *);
 struct ssx3_host_video_capabilities;
 int ssx3_host_native_window_video_capabilities(ssx3_host_native_window *,struct ssx3_host_video_capabilities *);
 struct ssx3_vk_context;

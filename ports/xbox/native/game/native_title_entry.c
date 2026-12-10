@@ -391,9 +391,15 @@ int ssx3_native_title_entry_open(struct ssx3_native_title_entry **out,
  graphics=ssx3_startup_native_graphics_get_state(t->graphics_core,&state);
  if(graphics.code){t->graphics_error=graphics;*error=graphics.native_error?graphics.native_error:EIO;return 0;}
  struct ssx3_host_video_backend video={.observe=ssx3_startup_native_graphics_video_observe,
-  .resize=ssx3_startup_native_graphics_video_resize,.cancel=ssx3_startup_native_graphics_video_cancel_wait,.context=t->graphics_core};
+  .apply=ssx3_startup_native_graphics_video_apply,.cancel=ssx3_startup_native_graphics_video_cancel_wait,
+  .capabilities=ssx3_startup_native_graphics_video_capabilities,.context=t->graphics_core};
  e=ssx3_host_video_settings_create(&t->video_settings,&video);if(e){*error=e;return 0;}
  t->frontend.video_settings=t->video_settings;
+ if(in->video_preferences_loaded){
+  e=ssx3_host_video_settings_restore(t->video_settings,&in->video_preferences);
+  if(!e)e=ssx3_host_video_settings_pump(t->video_settings);
+  if(e){*error=e;return 0;}
+ }
  SDL_PumpEvents();SDL_Window *window=SDL_GetWindowFromID(state.native.window.frame.window_id);
  if(!window){*error=EIO;return 0;}
  Uint32 flags=SDL_GetWindowFlags(window);

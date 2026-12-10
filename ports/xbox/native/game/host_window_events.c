@@ -1,4 +1,5 @@
 #include "host_window_events.h"
+#include <SDL_vulkan.h>
 #include <SDL.h>
 #include <pthread.h>
 #include <stdatomic.h>
@@ -157,7 +158,8 @@ enum ssx3_window_events_code ssx3_host_window_events_step(ssx3_host_window_event
         SDL_GetWindowSize(p->window,&actual_w,&actual_h);
         if(actual_w<=0||actual_h<=0||(SDL_GetWindowFlags(p->window)&SDL_WINDOW_MINIMIZED))receipt.no_operation=1;
         else {
-            receipt.no_operation=!state.resize_pending&&state.width==(uint32_t)actual_w&&state.height==(uint32_t)actual_h;
+            int dw=0,dh=0;SDL_Vulkan_GetDrawableSize(p->window,&dw,&dh);
+            receipt.no_operation=!state.resize_pending&&dw>0&&dh>0&&state.width==(uint32_t)dw&&state.height==(uint32_t)dh;
             s=ssx3_host_frame_present_resize_observed(p->session,(uint32_t)actual_w,(uint32_t)actual_h);resize=1;
         }
     }else if(receipt.fact.kind==SSX3_WINDOW_EVENT_CLOSE&&p->cooperative_close){
@@ -167,7 +169,8 @@ enum ssx3_window_events_code ssx3_host_window_events_step(ssx3_host_window_event
         receipt.no_operation=!state.paused;s=ssx3_host_frame_present_pause(p->session,0);
         if(!s){SDL_GetWindowSize(p->window,&actual_w,&actual_h);
             if(actual_w>0&&actual_h>0&&!(SDL_GetWindowFlags(p->window)&SDL_WINDOW_MINIMIZED)){
-                if(state.resize_pending||state.width!=(uint32_t)actual_w||state.height!=(uint32_t)actual_h)receipt.no_operation=0;
+                int dw=0,dh=0;SDL_Vulkan_GetDrawableSize(p->window,&dw,&dh);
+                if(state.resize_pending||dw<=0||dh<=0||state.width!=(uint32_t)dw||state.height!=(uint32_t)dh)receipt.no_operation=0;
                 s=ssx3_host_frame_present_resize_observed(p->session,(uint32_t)actual_w,(uint32_t)actual_h);resize=1;
             }}
     }else return leave(p,SSX3_WINDOW_EVENTS_ARGUMENT);
@@ -182,8 +185,9 @@ enum ssx3_window_events_code ssx3_host_window_events_step(ssx3_host_window_event
         actual_w=final_w;actual_h=final_h;
         struct ssx3_frame_present_state fresh;s=ssx3_host_frame_present_get_state(p->session,&fresh);
         if(s)return leave(p,lower(p,s));
-        if(fresh.owner_generation!=p->state.session_generation||fresh.window_id!=p->state.window_id||
-            fresh.width!=(uint32_t)actual_w||fresh.height!=(uint32_t)actual_h)
+        int drawable_w=0,drawable_h=0;SDL_Vulkan_GetDrawableSize(p->window,&drawable_w,&drawable_h);
+        if(fresh.owner_generation!=p->state.session_generation||fresh.window_id!=p->state.window_id||drawable_w<=0||drawable_h<=0||
+            fresh.width!=(uint32_t)drawable_w||fresh.height!=(uint32_t)drawable_h)
             return leave(p,SSX3_WINDOW_EVENTS_SOURCE);
     }
     p->state.pending--;memmove(p->facts,p->facts+1,p->state.pending*sizeof p->facts[0]);

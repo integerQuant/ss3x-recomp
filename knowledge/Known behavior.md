@@ -337,6 +337,16 @@ old component-closure exception as permission to omit a production dependency.
   integrated and reviewed; production-title compiled, runtime unqualified. Original
   simulation/media timing is unchanged. See [Settings confirmation](Graphics%20presentation.md#settings-confirmation-and-ui).
 
+- Host display changes previously covered window extents only and assumed logical
+  window sizes matched Vulkan drawable pixels. The native extension now validates
+  actual monitor/mode tuples, observes physical drawable size and restores a prior
+  mode or supported visible fallback through real cleanup. Pending fallback keeps
+  its observed-event owner; successful recovery clears active error status while
+  retaining earlier diagnostics. Version-1 preferences migrate only in memory until
+  Keep. This requested host behavior leaves Xbox simulation/media unchanged.
+  Connected source-reviewed and production-title compiled; runtime qualification
+  remains open. See [Settings foundation](Graphics%20presentation.md#settings-foundation).
+
 ## Native cancellation and shutdown
 
 Interrupted native operations now retain their real children until retirement

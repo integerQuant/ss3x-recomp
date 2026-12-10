@@ -5,7 +5,10 @@
 typedef struct ssx3_startup_native_graphics ssx3_startup_native_graphics;
 struct ssx3_host_video_observation;
 int ssx3_startup_native_graphics_video_observe(void *,struct ssx3_host_video_observation *);
-int ssx3_startup_native_graphics_video_resize(void *,uint32_t,uint32_t,unsigned *);
+struct ssx3_host_video_preferences;
+struct ssx3_host_video_capabilities;
+int ssx3_startup_native_graphics_video_apply(void *,const struct ssx3_host_video_preferences *,unsigned *);
+int ssx3_startup_native_graphics_video_capabilities(void *,struct ssx3_host_video_capabilities *);
 int ssx3_startup_native_graphics_video_cancel_wait(void *);
 typedef struct ssx3_startup_native_graphics_producer ssx3_startup_native_graphics_producer;
 typedef enum {SSX3_NATIVE_GRAPHICS_OK=0,SSX3_NATIVE_GRAPHICS_ARGUMENT,
