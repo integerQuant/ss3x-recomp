@@ -30,6 +30,10 @@ struct ssx3_native_gpu_window_outcome {
  enum ssx3_native_window_code window;
  struct ssx3_native_controller_result input;
 };
+int ssx3_host_native_gpu_window_source_cancel(ssx3_host_native_gpu_window *);
+int ssx3_host_native_gpu_window_source_quiesce(ssx3_host_native_gpu_window *);
+int ssx3_host_native_gpu_window_source_extent(ssx3_host_native_gpu_window *,uint32_t,uint32_t);
+struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_source_change(ssx3_host_native_gpu_window *,const struct ssx3_host_graphics_configuration *,enum ssx3_graphics_service_source_action,struct ssx3_graphics_service_source_receipt *);
 /* event_applied alone reports successful application. On a refused step,
  * event.fact may contain the existing peeked head for diagnostics; the other
  * receipt fields remain unapplied and convey no action/close/ACK authority. */

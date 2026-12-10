@@ -1,3 +1,4 @@
+#include "host_render_limits.h"
 /* Vulkan images/transfer. Main freeze7be2770ed421ea79. */
 #include "gpu_vulkan_images.h"
 #include "native_render_image_version.h"
@@ -318,7 +319,7 @@ done:
 }
 enum ssx3_vk_status ssx3_vk_viewport_record(struct ssx3_vk_context*c,const VkViewport*v,const VkRect2D*r,struct ssx3_vk_viewport_effects*out){
  enum ssx3_vk_status s=context(c,"viewport_record",0);if(s)return s;s=idle(c,"viewport_record");if(s)return s;
- if(!v||!r||!out||!isfinite(v->x)||!isfinite(v->y)||!isfinite(v->width)||!isfinite(v->height)||!isfinite(v->minDepth)||!isfinite(v->maxDepth)||v->x!=0||v->y!=0||!((v->width==640&&v->height==480)||(v->width==1280&&v->height==960))||v->minDepth!=0||v->maxDepth!=1||r->offset.x||r->offset.y||r->extent.width!=(uint32_t)v->width||r->extent.height!=(uint32_t)v->height)return refuse(c,SSX3_VK_PROFILE,"viewport_record","supported viewport/scissor depth0..1 required");
+ if(!v||!r||!out||!isfinite(v->x)||!isfinite(v->y)||!isfinite(v->width)||!isfinite(v->height)||!isfinite(v->minDepth)||!isfinite(v->maxDepth)||v->x!=0||v->y!=0||v->width<1||v->height<1||v->width>SSX3_HOST_RENDER_MAX_AXIS||v->height>SSX3_HOST_RENDER_MAX_AXIS||floorf(v->width)!=v->width||floorf(v->height)!=v->height||(uint64_t)v->width*(uint64_t)v->height*4u>SSX3_HOST_RENDER_MAX_BYTES||v->minDepth!=0||v->maxDepth!=1||r->offset.x||r->offset.y||r->extent.width!=(uint32_t)v->width||r->extent.height!=(uint32_t)v->height)return refuse(c,SSX3_VK_PROFILE,"viewport_record","supported viewport/scissor depth0..1 required");
  if(c->properties.limits.maxViewportDimensions[0]<(uint32_t)v->width||c->properties.limits.maxViewportDimensions[1]<(uint32_t)v->height||c->properties.limits.viewportBoundsRange[0]>0||c->properties.limits.viewportBoundsRange[1]<v->width||c->properties.limits.viewportBoundsRange[1]<v->height)return refuse(c,SSX3_VK_LIMIT,"viewport_record","actual viewport limits refused");
  reset_error(c);struct ssx3_vk_viewport_effects e={0};e.viewport=*v;e.scissor=*r;e.attempted=1;
  s=ssx3_vk_command_begin(c);if(s)goto end;

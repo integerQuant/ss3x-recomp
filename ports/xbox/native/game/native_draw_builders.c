@@ -37,22 +37,21 @@ int ssx3_renderer_draw_request(struct ssx3_renderer *r,struct ssx3_vk_runtime_dr
     }
     int32_t x=g->viewport[0],y=g->viewport[1],width=g->viewport[2],height=g->viewport[3];
     if (width<0 || height<0 || !g->target_width || !g->target_height) return 0;
+    int logical=g->color_target==r->default_color_target;
+    uint32_t logical_width=logical?640u:g->target_width,logical_height=logical?480u:g->target_height;
     int64_t x0=x>0?x:0,y0=y>0?y:0;
     int64_t x1=(int64_t)x+width,y1=(int64_t)y+height;
-    if (x0>(int64_t)g->target_width) x0=g->target_width;
-    if (y0>(int64_t)g->target_height) y0=g->target_height;
+    if (x0>(int64_t)logical_width) x0=logical_width;
+    if (y0>(int64_t)logical_height) y0=logical_height;
     if (x1<0) x1=0;if (y1<0) y1=0;
-    if (x1>(int64_t)g->target_width) x1=g->target_width;
-    if (y1>(int64_t)g->target_height) y1=g->target_height;
-    unsigned scale=g->color_target==r->default_color_target&&g->target_width==1280&&g->target_height==960?2u:1u;
-    if(scale==2u){
-        if(x0>640)x0=640;if(y0>480)y0=480;
-        if(x1>640)x1=640;if(y1>480)y1=480;
-    }
+    if (x1>(int64_t)logical_width) x1=logical_width;
+    if (y1>(int64_t)logical_height) y1=logical_height;
+    if(x1<x0)x1=x0;if(y1<y0)y1=y0;
     q->width=g->target_width;q->height=g->target_height;
-    q->logical_width=g->target_width/scale;q->logical_height=g->target_height/scale;
-    q->scissor_x=(uint32_t)x0*scale;q->scissor_y=(uint32_t)y0*scale;
-    q->scissor_width=(uint32_t)(x1-x0)*scale;q->scissor_height=(uint32_t)(y1-y0)*scale;
+    q->logical_width=logical_width;q->logical_height=logical_height;
+    uint32_t px0=(uint32_t)((uint64_t)x0*g->target_width/logical_width),py0=(uint32_t)((uint64_t)y0*g->target_height/logical_height);
+    uint32_t px1=(uint32_t)((uint64_t)x1*g->target_width/logical_width),py1=(uint32_t)((uint64_t)y1*g->target_height/logical_height);
+    q->scissor_x=px0;q->scissor_y=py0;q->scissor_width=px1-px0;q->scissor_height=py1-py0;
     q->viewport=(VkViewport){0,0,(float)g->target_width,(float)g->target_height,0,1};
     q->fog_enabled=g->fog_state.control[0];
     q->fog_curve=(enum ssx3_vk_fog_curve)g->fog_state.control[1];

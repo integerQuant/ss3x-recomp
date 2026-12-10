@@ -10,7 +10,7 @@ struct ssx3_host_video_observation {
  struct ssx3_host_video_preferences current;
  uint32_t drawable_width,drawable_height,desktop_refresh;
  uint64_t publication;
- unsigned minimized,closing,resize_pending,presented,recovered_fallback;
+ unsigned minimized,closing,resize_pending,presented,recovered_fallback,render_ready;
 };
 struct ssx3_host_video_capabilities;
 struct ssx3_host_video_backend {

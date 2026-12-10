@@ -40,11 +40,11 @@ legacy/media clocks and Replay implications. The menu label is **Settings**.
 
 ### Concrete missing foundations
 
-- Current startup fixes render attachments to 1280×960 and logical rendering to
-  640×480; several surface/loading/viewport checks accept only 640×480 or 1280×960.
-  Default scaling assumes an integer factor of one or two. Host output now permits checked 4K-capable extents; source byte budgets and
-  logical rendering remain fixed. Arbitrary internal targets
-  require coordinated contracts and checked sizing, not wider validation alone.
+- Startup still defaults to 1280×960 rendering and 640×480 logical coordinates.
+  Live exact-4:3 internal extents now have recoverable bundle replacement, physical
+  viewport/scissor/loading/capture mapping and checked source/queue budgets. This
+  connected extension is independently reviewed and production-title compiled.
+  Wider aspect, projection and layout remain a separate responsibility.
 - [Presenter resizing](../ports/xbox/native/game/host_frame_present.c) retires the
   old presenter before opening its replacement. Windowed previous-size recovery
   and on-demand display enumeration are now integrated in the host foundation.

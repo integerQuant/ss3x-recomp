@@ -1,3 +1,4 @@
+#include "host_render_limits.h"
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
@@ -82,8 +83,8 @@ struct ssx3_host_graphics_outcome ssx3_host_graphics_factory_create(ssx3_host_gr
  if(!out||*out||!shared||!o)return result(SSX3_HOST_GRAPHICS_ARGUMENT);
  if(o->version!=1||o->native_policy!=1||(o->adapter!=SSX3_GPU_GL_AMD&&o->adapter!=SSX3_GPU_GL_RTX4080))return result(SSX3_HOST_GRAPHICS_PROFILE);
  if((o->surface_width==0)!=(o->surface_height==0))return result(SSX3_HOST_GRAPHICS_ARGUMENT);
- if(!o->maximum_resources||o->maximum_resources>4||!o->maximum_gpu_bytes||o->maximum_gpu_bytes>64u*1024u*1024u||
-  !o->maximum_readback_bytes||o->maximum_readback_bytes>64u*1024u*1024u||factory_count==8||generations==UINT64_MAX)return result(SSX3_HOST_GRAPHICS_LIMIT);
+ if(!o->maximum_resources||o->maximum_resources>4||!o->maximum_gpu_bytes||o->maximum_gpu_bytes>SSX3_HOST_RENDER_GPU_BUDGET||
+  !o->maximum_readback_bytes||o->maximum_readback_bytes>SSX3_HOST_RENDER_READBACK_BUDGET||factory_count==8||generations==UINT64_MAX)return result(SSX3_HOST_GRAPHICS_LIMIT);
  ssx3_host_graphics_factory*f=calloc(1,sizeof*f);if(!f)return result(SSX3_HOST_GRAPHICS_NOMEM);
  atomic_init(&f->operational,0);f->slot=out;f->thread=pthread_self();f->info.generation=++generations;f->info.options=*o;f->next_lease=1;
  f->next=factories;factories=f;factory_count++;*out=f;

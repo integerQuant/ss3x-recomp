@@ -17,9 +17,13 @@ struct ssx3_graphics_tex_cache_entry {
  * renderer publishes semantic state here; each submitted draw snapshots it. */
 struct ssx3_graphics {
     ssx3_startup_native_graphics_producer *producer;
+    void *live_targets_context;
     struct ssx3_native_raster raster;
     int32_t viewport[4];
     uint32_t target_width, target_height;
+    uint32_t default_width,default_height;
+    unsigned live_attach_stage;
+    struct ssx3_native_surface *live_front_check;
     uint32_t default_scale;
     float min_depth, max_depth;
     uint8_t fog_rgba[4];
@@ -88,4 +92,5 @@ int ssx3_graphics_draw_resume(struct ssx3_graphics *);
 int ssx3_graphics_draw_close(struct ssx3_graphics *);
 int ssx3_graphics_clear_finish(struct ssx3_graphics *);
 int ssx3_graphics_clear_dispose(struct ssx3_graphics *);
+int ssx3_graphics_forget_target_texture(struct ssx3_graphics *,struct ssx3_native_texture *);
 #endif

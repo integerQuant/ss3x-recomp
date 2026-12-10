@@ -26,12 +26,12 @@ static int same(const struct ssx3_host_video_preferences *a,const struct ssx3_ho
 {return ssx3_host_video_preferences_equal(a,b);}
 static int match(const struct ssx3_host_video_preferences *a,const struct ssx3_host_video_preferences *b)
 {
- return a->mode==b->mode&&a->presentation==b->presentation&&a->width==b->width&&a->height==b->height&&a->refresh==b->refresh&&a->format==b->format&&
+ return a->render_width==b->render_width&&a->render_height==b->render_height&&a->mode==b->mode&&a->presentation==b->presentation&&a->width==b->width&&a->height==b->height&&a->refresh==b->refresh&&a->format==b->format&&
   a->display.name_hash==b->display.name_hash&&!strncmp(a->display.name,b->display.name,sizeof a->display.name)&&a->display.x==b->display.x&&a->display.y==b->display.y;
 }
 static int applied_match(const struct ssx3_host_video_preferences *a,const struct ssx3_host_video_preferences *b)
 {
- return a->mode==b->mode&&a->presentation==b->presentation&&a->width==b->width&&a->height==b->height&&a->refresh==b->refresh&&a->format==b->format&&
+ return a->render_width==b->render_width&&a->render_height==b->render_height&&a->mode==b->mode&&a->presentation==b->presentation&&a->width==b->width&&a->height==b->height&&a->refresh==b->refresh&&a->format==b->format&&
   a->display.name_hash==b->display.name_hash&&!strncmp(a->display.name,b->display.name,sizeof a->display.name);
 }
 static void applied(struct ssx3_host_video_settings *s,const struct ssx3_host_video_observation *o)
@@ -49,7 +49,7 @@ static int unlock(struct ssx3_host_video_settings *s,int e)
 {int other=pthread_mutex_unlock(&s->mutex);return e?e:other;}
 static int caps_equal(const struct ssx3_host_video_capabilities *a,const struct ssx3_host_video_capabilities *b)
 {
- if(a->display_count!=b->display_count||a->presentation_mask!=b->presentation_mask)return 0;
+ if(a->display_count!=b->display_count||a->presentation_mask!=b->presentation_mask||a->render_max_width!=b->render_max_width||a->render_max_height!=b->render_max_height)return 0;
  for(size_t i=0;i<a->display_count;i++){
   const struct ssx3_host_video_display *x=&a->displays[i],*y=&b->displays[i];
   if(strcmp(x->name,y->name)||x->bounds.x!=y->bounds.x||x->bounds.y!=y->bounds.y||x->bounds.width!=y->bounds.width||x->bounds.height!=y->bounds.height||
@@ -83,6 +83,7 @@ static int prepare(struct ssx3_host_video_settings *s,struct ssx3_host_video_pre
  }else e=0;
  if(!e)e=ssx3_host_video_capabilities_validate_request(&s->capabilities,target);
  if(!e&&!(s->capabilities.presentation_mask&(UINT32_C(1)<<target->presentation)))e=ENOTSUP;
+ if(!e&&(target->render_width>s->capabilities.render_max_width||target->render_height>s->capabilities.render_max_height))e=ERANGE;
  if(e&&recovering&&s->capabilities.display_count){
   size_t index=0;
   if(current)ssx3_host_video_capabilities_resolve_display(&s->capabilities,&current->current.display,&index);
@@ -93,6 +94,7 @@ static int prepare(struct ssx3_host_video_settings *s,struct ssx3_host_video_pre
   e=ssx3_host_video_capabilities_bind_display(target,&s->capabilities,index);
   if(!e)e=ssx3_host_video_capabilities_validate_request(&s->capabilities,target);
   if(!e&&!(s->capabilities.presentation_mask&(UINT32_C(1)<<target->presentation)))e=ENOTSUP;
+  if(!e&&(target->render_width>s->capabilities.render_max_width||target->render_height>s->capabilities.render_max_height))e=ERANGE;
   if(!e)s->value.recovery_fallback=1;
  }
  return unlock(s,e);
@@ -196,6 +198,8 @@ int ssx3_host_video_settings_pump(struct ssx3_host_video_settings *s)
   return unlock(s,0);
  }
  if((phase==SSX3_HOST_VIDEO_APPLYING||phase==SSX3_HOST_VIDEO_WAIT_PRESENT)&&s->deadline&&now>=s->deadline){s->revert=1;if(!s->value.operation_error)s->value.operation_error=ETIMEDOUT;}
+ if(phase==SSX3_HOST_VIDEO_APPLYING&&s->cold_restore&&!s->started&&!observed&&!o.render_ready&&
+  (s->requested.render_width!=o.current.render_width||s->requested.render_height!=o.current.render_height))return unlock(s,0);
  if(phase==SSX3_HOST_VIDEO_APPLYING&&!s->deadline)s->deadline=now+15000u;
  if(phase==SSX3_HOST_VIDEO_WAIT_PRESENT&&s->revert){revert_begin(s);phase=s->value.phase;}
  if(!observed&&!o.resize_pending&&(s->stopping||(phase==SSX3_HOST_VIDEO_APPLYING&&s->revert))){

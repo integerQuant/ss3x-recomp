@@ -1,3 +1,4 @@
+#include "host_render_limits.h"
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
@@ -795,8 +796,10 @@ enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_resource_create(ssx3_gpu_gl_surface*
     if(s->closing)return leave(s,SSX3_GPU_GL_CLOSING);
     if(!out||!destination(s,out,sizeof *out)||*out||!o)return leave(s,SSX3_GPU_GL_ARGUMENT);
     if(o->profile!=1||o->color_format!=SSX3_GPU_GL_RESOURCE_RGBA8||o->depth_format!=SSX3_GPU_GL_RESOURCE_D24S8||o->samples!=1)return leave(s,SSX3_GPU_GL_PROFILE);
-    size_t n=(size_t)s->options.width*s->options.height*4;
-    if(o->width!=s->options.width||o->height!=s->options.height||o->maximum_gpu_bytes<n*3||o->maximum_readback_bytes<n*4||s->resource_count==4)return leave(s,SSX3_GPU_GL_LIMIT);
+    uint64_t packed=(uint64_t)o->width*o->height*4u;
+    if(!o->width||!o->height||o->width>SSX3_HOST_RENDER_MAX_AXIS||o->height>SSX3_HOST_RENDER_MAX_AXIS||packed>SSX3_HOST_RENDER_MAX_BYTES||packed>SIZE_MAX/4u)return leave(s,SSX3_GPU_GL_LIMIT);
+    size_t n=(size_t)packed;
+    if(o->maximum_gpu_bytes<n*3||o->maximum_readback_bytes<n*4||s->resource_count==4)return leave(s,SSX3_GPU_GL_LIMIT);
     for(ssx3_gpu_gl_resource *q=s->resources;q;q=q->next)if(q->info.closing)return leave(s,SSX3_GPU_GL_CLOSING);
     status=available(s);if(status)return leave(s,status);
     uint64_t g=resource_generation();if(!g)return leave(s,SSX3_GPU_GL_LIMIT);
@@ -1189,7 +1192,7 @@ enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_resource_viewport(ssx3_gpu_gl_surfac
     if(!r->info.ready||r->info.gpu_state_uncertain)return leave(s,SSX3_GPU_GL_NOT_READY);
     if(!q||!destination(s,out,sizeof *out))return leave(s,SSX3_GPU_GL_ARGUMENT);
     if(q->x||q->y||q->width!=640||q->height!=480||q->min_depth_bits||q->max_depth_bits!=0x3f800000u||
-       !((r->info.width==640&&r->info.height==480)||(r->info.width==1280&&r->info.height==960))||!r->color[0].image||!r->depth.image)return leave(s,SSX3_GPU_GL_PROFILE);
+       !r->info.width||!r->info.height||!r->color[0].image||!r->depth.image)return leave(s,SSX3_GPU_GL_PROFILE);
     status=available(s);if(status)return leave(s,status);
     r->pending_viewport=*q;
     struct ssx3_gpu_gl_viewport_receipt v={0};v.owner_generation=s->generation;v.resource_generation=r->info.resource_generation;

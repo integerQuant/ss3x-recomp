@@ -358,6 +358,18 @@ old component-closure exception as permission to omit a production dependency.
   acceptance remains pending. Original simulation/media clocks stay unchanged. See
   [live VSync](Graphics%20presentation.md#live-vsync-selection).
 
+- The port's default renderer previously accepted only original and 2× extents,
+  used an integer default-scale classification and destroyed targets before reset
+  allocation. Independent render resolution now prepares replacement backing first,
+  keeps both original owner slots stable, rebinds through a real Source frame
+  boundary and restores prior targets on failure. Scissors, loading, capture UVs
+  and stream-pause crops use actual dimensions; original 1×/2× mapping is retained.
+  Both new color images and depth/stencil receive real initialization clears.
+  Callback unbind and pending-clear retries retain their actual cleanup ownership.
+  Version 4 keeps render extent separate from output and migrates v1–v3 in memory.
+  Source-reviewed and production-title compiled; runtime acceptance remains pending. No game clock
+  or wider projection changes. See [render resolution](Graphics%20presentation.md#independent-render-resolution).
+
 ## Native cancellation and shutdown
 
 Interrupted native operations now retain their real children until retirement

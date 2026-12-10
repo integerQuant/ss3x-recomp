@@ -162,8 +162,7 @@ int ssx3_native_gameplay_stream_pause_capture(struct ssx3_native_gameplay_state 
  struct ssx3_renderer *r=p->renderer;
  if(!r||!r->owner||!r->graphics||!r->capture_source||!r->default_color_target||!p->capture||p->texture<0)return ENODATA;
  struct ssx3_graphics *graphics=r->graphics;
- unsigned scale=graphics->default_scale;
- if((scale!=1&&scale!=2)||graphics->target_width!=640u*scale||graphics->target_height!=480u*scale)return ERANGE;
+ if(!graphics->default_width||!graphics->default_height||graphics->target_width!=graphics->default_width||graphics->target_height!=graphics->default_height)return ERANGE;
  if(!ssx3_renderer_drain(r->owner))return r->native_error?r->native_error:EIO;
  r->clear_color_enabled=0;p->capture_clear_disabled=1;
  size_t pixel_bytes=(size_t)graphics->target_width*graphics->target_height*4u;
@@ -175,9 +174,12 @@ int ssx3_native_gameplay_stream_pause_capture(struct ssx3_native_gameplay_state 
  if(!error&&!ssx3_graphics_copy_color(graphics,r->default_color_target,p->capture_front))error=EIO;
  if(!error&&!ssx3_graphics_readback_color(graphics,p->capture_front,pixels,pixel_bytes))error=EIO;
  if(!error){
-  for(size_t y=0;y<256;y++)for(size_t x=0;x<256;x++)
+  for(size_t y=0;y<256;y++)for(size_t x=0;x<256;x++){
+   size_t source_y=(size_t)(((uint64_t)(2u*(y+223u)+1u)*graphics->target_height)/960u);
+   size_t source_x=(size_t)(((uint64_t)(2u*(x+330u)+1u)*graphics->target_width)/1280u);
    memcpy((unsigned char *)p->capture+(y*256u+x)*4u,
-    pixels+(((y+223u)*scale+scale/2u)*graphics->target_width+(x+330u)*scale+scale/2u)*4u,4u);
+    pixels+(source_y*graphics->target_width+source_x)*4u,4u);
+  }
   struct ssx3_vk_image_level level={(const unsigned char *)p->capture,256,256,256u*256u*4u,256u*4u};
   if(!ssx3_renderer_texture_update_level0(r,(unsigned)p->texture,&level))error=EIO;
  }

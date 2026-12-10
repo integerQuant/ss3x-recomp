@@ -279,6 +279,9 @@ ssx3_native_graphics_outcome ssx3_startup_native_graphics_draw_runtime(ssx3_star
 
 #include "native_image_call.h"
 struct ssx3_graphics;
+enum ssx3_native_targets_action {SSX3_NATIVE_TARGETS_DETACH=1,SSX3_NATIVE_TARGETS_ATTACH=2};
+int ssx3_startup_native_graphics_bind_targets(ssx3_startup_native_graphics_producer *,void *,int (*)(void *,unsigned,uint32_t,uint32_t));
+int ssx3_startup_native_graphics_unbind_targets(ssx3_startup_native_graphics_producer *,void *);
 int ssx3_startup_native_graphics_bind_frame(ssx3_startup_native_graphics_producer *,struct ssx3_graphics *,ssx3_native_graphics_outcome (*)(struct ssx3_graphics *,unsigned cleanup));
 int ssx3_startup_native_graphics_unbind_frame(ssx3_startup_native_graphics_producer *,struct ssx3_graphics *);
 ssx3_native_graphics_outcome ssx3_startup_native_graphics_image_call(

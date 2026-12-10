@@ -20,7 +20,7 @@ static struct ssx3_host_video_mode mode(const SDL_DisplayMode *value)
 int ssx3_host_video_capabilities_query(struct ssx3_host_video_capabilities *owner)
 {
  if(!owner)return EINVAL;
- if(owner->displays||owner->display_count||owner->presentation_mask)return EBUSY;
+ if(owner->displays||owner->display_count||owner->presentation_mask||owner->render_max_width||owner->render_max_height)return EBUSY;
  int count=SDL_GetNumVideoDisplays();if(count<0)return EIO;if(!count)return ENODEV;
  if((size_t)count>SIZE_MAX/sizeof(struct ssx3_host_video_display))return EOVERFLOW;
  struct ssx3_host_video_capabilities next={0};
@@ -66,10 +66,10 @@ static uint64_t display_hash(const char *name)
 }
 int ssx3_host_video_capabilities_clone(struct ssx3_host_video_capabilities *out,const struct ssx3_host_video_capabilities *src)
 {
- if(!out||!src||out==src)return EINVAL;if(out->displays||out->display_count||out->presentation_mask)return EBUSY;
+ if(!out||!src||out==src)return EINVAL;if(out->displays||out->display_count||out->presentation_mask||out->render_max_width||out->render_max_height)return EBUSY;
  if(src->display_count&&!src->displays)return EINVAL;
  if(src->display_count>SIZE_MAX/sizeof *src->displays)return EOVERFLOW;
- struct ssx3_host_video_capabilities next={0};next.presentation_mask=src->presentation_mask;if(!src->display_count){*out=next;return 0;}
+ struct ssx3_host_video_capabilities next={0};next.presentation_mask=src->presentation_mask;next.render_max_width=src->render_max_width;next.render_max_height=src->render_max_height;if(!src->display_count){*out=next;return 0;}
  next.displays=calloc(src->display_count,sizeof *next.displays);if(!next.displays)return ENOMEM;next.display_count=src->display_count;
  int e=0;for(size_t i=0;i<src->display_count;i++){
   const struct ssx3_host_video_display *a=&src->displays[i];struct ssx3_host_video_display *b=&next.displays[i];

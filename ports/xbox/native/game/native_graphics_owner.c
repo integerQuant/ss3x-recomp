@@ -1,6 +1,7 @@
 #include "native_graphics_owner.h"
 #include "native_graphics_wait.h"
 #include "native_graphics_display.h"
+#include "native_renderer_targets.h"
 #include <string.h>
 #include <errno.h>
 
@@ -86,6 +87,8 @@ int ssx3_renderer_frame_present(struct ssx3_renderer *r)
     struct ssx3_graphics *g=r->graphics;
     if(g->failed||g->present_active||g->display_reset_active||g->draw_active||g->clear_active)return 0;
     if(!ssx3_graphics_flush(g))return 0;
+    if(ssx3_startup_native_graphics_bind_targets(g->producer,r,ssx3_renderer_live_targets))return 0;
+    g->live_targets_context=r;
     if(ssx3_startup_native_graphics_operation_pending(g->producer)!=0)return 0;
     ssx3_native_graphics_receipt receipt={0};
     ssx3_native_graphics_outcome result=ssx3_graphics_join_operation(g->producer,
@@ -211,6 +214,19 @@ static void tex_cache_remove_slot(struct ssx3_graphics *g,unsigned idx)
         }
         cur=(cur+1u)&mask;
     }
+}
+int ssx3_graphics_forget_target_texture(struct ssx3_graphics *g,struct ssx3_native_texture *texture)
+{
+ if(!g||!texture)return 0;
+ int idx=tex_cache_find_index(g,texture);if(idx<0){for(unsigned i=0;i<4;i++)if(g->bound_texture[i]==texture)return EBUSY;return 0;}
+ for(unsigned i=0;i<4;i++)if(g->bound_texture[i]==texture){g->bound_texture[i]=NULL;if(g->tex_cache[idx].bind_refs)--g->tex_cache[idx].bind_refs;}
+ if(g->tex_cache[idx].bind_refs)return EBUSY;
+ struct ssx3_native_image_call q={.operation=SSX3_IMAGE_RELEASE,.texture_slot=&g->tex_cache[idx].texture};
+ ssx3_native_graphics_outcome o=ssx3_startup_native_graphics_image_call(g->producer,&q);
+ if(!g->tex_cache[idx].texture)tex_cache_remove_slot(g,(unsigned)idx);
+ if(o.code)return o.native_error?o.native_error:o.code==SSX3_NATIVE_GRAPHICS_BUSY?EBUSY:EIO;
+ if(q.status==SSX3_VK_OK)return 0;if(q.status==SSX3_VK_BUSY||q.status==SSX3_VK_TIMEOUT||q.status==SSX3_VK_NOT_READY)return EBUSY;
+ return q.status==SSX3_VK_MEMORY?ENOMEM:EIO;
 }
 static void tex_cache_insert(struct ssx3_graphics *g,struct ssx3_native_texture *t,uint32_t bind_refs)
 {
@@ -366,7 +382,7 @@ int ssx3_renderer_set_targets(struct ssx3_renderer *r, struct ssx3_native_surfac
     g->retired_color=g->color_target;g->retired_depth=g->depth_target;
     g->color_target=g->pending_color;g->depth_target=g->pending_depth;
     g->target_width=width;g->target_height=height;
-    if(color==r->default_color_target)g->default_scale=width==1280&&height==960?2u:1u;
+    if(color==r->default_color_target){g->default_width=width;g->default_height=height;g->default_scale=width==1280&&height==960?2u:1u;}
     g->pending_color=NULL;g->pending_depth=NULL;
     int ok=1;
     if (g->retired_color && !ssx3_surface_release(g,&g->retired_color)) ok=0;
@@ -653,7 +669,7 @@ static int retry_cleanup_pass(struct ssx3_graphics *g)
     if(g->readback_surface&&!ssx3_surface_release(g,&g->readback_surface))return 0;
     if(g->frame_candidate){struct ssx3_native_image_call q={.operation=SSX3_IMAGE_FRAME_ABORT,.frame_slot=&g->frame_candidate};if(!image_call(g,&q))return 0;}
     int ok=1;
-    struct ssx3_native_surface **slots[]={&g->temporary_surface,&g->pending_color,&g->pending_depth,
+    struct ssx3_native_surface **slots[]={&g->live_front_check,&g->temporary_surface,&g->pending_color,&g->pending_depth,
         &g->retired_color,&g->retired_depth,&g->draw_color_hold,&g->draw_depth_hold,
         &g->clear_color_hold,&g->clear_depth_hold,&g->color_target,&g->depth_target};
     for (unsigned i=0;i<sizeof slots/sizeof slots[0];i++)
@@ -678,6 +694,11 @@ int ssx3_graphics_retry_cleanup(struct ssx3_graphics *g)
  if(!g||g->cleanup_active)return 0;
  g->cleanup_active=1;g->cleanup_retryable=0;
  int ok=ssx3_graphics_flush(g);if(ok)ok=retry_cleanup_pass(g);
+ if(ok&&g->live_targets_context){
+  int e=ssx3_startup_native_graphics_unbind_targets(g->producer,g->live_targets_context);
+  if(e){ok=0;if(e==EBUSY||e==EAGAIN)g->cleanup_retryable=1;}
+  else g->live_targets_context=NULL;
+ }
  if(ok&&g->frame_bound){
   if(g->packet_count||g->packet_active||g->packet_flushing)ok=0;
   else {ok=ssx3_startup_native_graphics_unbind_frame(g->producer,g);if(ok)g->frame_bound=0;}

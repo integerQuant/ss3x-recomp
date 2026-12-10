@@ -348,7 +348,7 @@ static void execute_fullscreen_blit(struct ssx3_command *base,struct ssx3_render
     if (r->native_error) return;
     /* Texture object lifetime and selector validity are established when the
      * command is admitted. A missing native object is a real owner failure. */
-    if (!c->target || !r->capture_source) {ssx3_renderer_native_fail(r);return;}
+    if (!c->target || !r->capture_source||!g->default_width||!g->default_height) {ssx3_renderer_native_fail(r);return;}
     /* Source resolves the copied selector at execution. A removed/reused
      * selector is not replaced with the retained former native image. */
     if(c->target_selector>=2048u||r->textures.entry[c->target_selector]!=c->target){r->native_error=ENOTSUP;return;}
@@ -370,7 +370,8 @@ static void execute_fullscreen_blit(struct ssx3_command *base,struct ssx3_render
         int32_t width,height;
         memcpy(&width,&target->width,sizeof width);memcpy(&height,&target->height,sizeof height);
         ssx3_native_fullscreen_blit_vertices(vertices,width,height);
-        if(g->default_scale==2u)for(unsigned i=0;i<4;i++){vertices[i].u*=2.0f;vertices[i].v*=2.0f;}
+        float u=ssx3_native_original_u32_f32(g->default_width),v=ssx3_native_original_u32_f32(g->default_height);
+        vertices[1].u=vertices[3].u=u;vertices[2].v=vertices[3].v=v;
         ok=ssx3_renderer_submit_capture_blit(r,vertices);
     }
     if (bind_attempted && !ssx3_graphics_bind_texture(g,0,NULL)) ok=0;

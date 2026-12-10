@@ -628,3 +628,29 @@ struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_display_comman
  if(!destination(p,out,sizeof *out))return leave(p,result(SSX3_NATIVE_GPU_WINDOW_ARGUMENT));
  return leave(p,window_result(ssx3_host_native_window_display_command_owned(p->window,out)));
 }
+
+int ssx3_host_native_gpu_window_source_quiesce(ssx3_host_native_gpu_window *p)
+{
+ enum ssx3_native_gpu_window_code c=enter(p);if(c)return c==SSX3_NATIVE_GPU_WINDOW_BUSY?EAGAIN:EINVAL;
+ int e=p->closing?ECANCELED:p->window?ssx3_host_native_window_source_quiesce(p->window):ENODEV;
+ pthread_mutex_unlock(&p->lock);return e;
+}
+int ssx3_host_native_gpu_window_source_extent(ssx3_host_native_gpu_window *p,uint32_t w,uint32_t h)
+{
+ enum ssx3_native_gpu_window_code c=enter(p);if(c)return c==SSX3_NATIVE_GPU_WINDOW_BUSY?EAGAIN:EINVAL;
+ int e=p->closing?ECANCELED:p->window?ssx3_host_native_window_source_extent(p->window,w,h):ENODEV;
+ pthread_mutex_unlock(&p->lock);return e;
+}
+struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_source_change(ssx3_host_native_gpu_window *p,const struct ssx3_host_graphics_configuration *q,enum ssx3_graphics_service_source_action action,struct ssx3_graphics_service_source_receipt *out)
+{
+ enum ssx3_native_gpu_window_code c=enter(p);if(c)return result(c);
+ if(p->closing||!p->window||!p->service)return leave(p,result(SSX3_NATIVE_GPU_WINDOW_STATE));
+ return leave(p,service_result(ssx3_host_graphics_service_source_change(p->service,q,action,out)));
+}
+
+int ssx3_host_native_gpu_window_source_cancel(ssx3_host_native_gpu_window *p)
+{
+ enum ssx3_native_gpu_window_code c=enter_owner(p);if(c)return c==SSX3_NATIVE_GPU_WINDOW_BUSY?EAGAIN:EINVAL;
+ struct ssx3_graphics_service_outcome o={0};if(p->service)o=ssx3_host_graphics_service_source_cancel(p->service);
+ pthread_mutex_unlock(&p->lock);return !o.code?0:o.code==SSX3_GRAPHICS_SERVICE_BUSY?EAGAIN:EIO;
+}

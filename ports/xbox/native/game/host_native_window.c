@@ -377,3 +377,16 @@ int ssx3_host_native_window_video_apply(ssx3_host_native_window *p,const struct 
  if(!e){p->needs_rebind=1;c=rebind(p);if(c)e=c==SSX3_NATIVE_WINDOW_BUSY?EAGAIN:EIO;}
  pthread_mutex_unlock(&p->lock);return e;
 }
+
+int ssx3_host_native_window_source_quiesce(ssx3_host_native_window *p)
+{
+ enum ssx3_native_window_code c=enter(p);if(c)return c==SSX3_NATIVE_WINDOW_BUSY?EAGAIN:EINVAL;
+ int e=p->closing?ECANCELED:p->input_slot?EAGAIN:p->session?ssx3_host_frame_present_source_quiesce(p->session):ENODEV;
+ pthread_mutex_unlock(&p->lock);return e;
+}
+int ssx3_host_native_window_source_extent(ssx3_host_native_window *p,uint32_t w,uint32_t h)
+{
+ enum ssx3_native_window_code c=enter(p);if(c)return c==SSX3_NATIVE_WINDOW_BUSY?EAGAIN:EINVAL;
+ int e=p->closing?ECANCELED:p->input_slot?EAGAIN:p->session?ssx3_host_frame_present_source_extent(p->session,w,h):ENODEV;
+ pthread_mutex_unlock(&p->lock);return e;
+}

@@ -146,12 +146,12 @@ int main(int argc,char **argv)
  in.graphics.version=SSX3_STARTUP_NATIVE_GRAPHICS_V1;in.graphics.wait_ms=50;
  in.graphics.native.version=SSX3_NATIVE_GPU_WINDOW_V1;in.graphics.native.close_mode=SSX3_GRAPHICS_STOP_DRAIN;
  in.graphics.native.service.version=1;
- in.graphics.native.service.queue=(ssx3_graphics_jobs_limits){1,8,2,4,4915200,39321600};
- in.graphics.native.service.factory=(struct ssx3_host_graphics_options){1,SSX3_GPU_GL_AMD,1,1,14745600,19660800,1280,960};
+ in.graphics.native.service.queue=(ssx3_graphics_jobs_limits){1,8,2,4,19660800,157286400};
+ in.graphics.native.service.factory=(struct ssx3_host_graphics_options){1,SSX3_GPU_GL_AMD,1,2,SSX3_HOST_RENDER_GPU_BUDGET,SSX3_HOST_RENDER_READBACK_BUDGET,1280,960};
  ssx3_frame_clock_prepared pace={1,SSX3_FRAME_CLOCK_MONOTONIC_ABSOLUTE_V1,SSX3_FRAME_CLOCK_RATE,60,1};
  in.graphics.native.window=(struct ssx3_native_window_options){.version=1,.flags=SSX3_NATIVE_WINDOW_FIT_NEAREST_OPAQUE,
   .event_capacity=32,.width=video_preferences.window_width,.height=video_preferences.window_height,.maximum_readback_bytes=SSX3_HOST_VIDEO_OUTPUT_MAX_BYTES,.pacing=pace,
-  .source_width=1280,.source_height=960,.maximum_source_bytes=4915200,.maximum_staging_bytes=SSX3_HOST_VIDEO_OUTPUT_MAX_BYTES,
+  .source_width=1280,.source_height=960,.maximum_source_bytes=SSX3_HOST_RENDER_MAX_BYTES,.maximum_staging_bytes=SSX3_HOST_VIDEO_OUTPUT_MAX_BYTES,
   .startup_fallback_width=640,.startup_fallback_height=480};
  if(!ssx3_native_title_entry_open(&title,&in,&error))goto done;
  unsigned graphics_failure_reported=0;

@@ -23,8 +23,8 @@ failures separately; its report now includes the original MAIN cause.
 
 The owner-requested title default is 1280×960 internally and in the initial
 window, preserving 4:3. Cameras, projection and UI retain the original 640×480
-logical coordinates. Default attachments, Vulkan viewport/scissor and point sizes
-scale by two; authored offscreen targets retain their own dimensions.
+logical coordinates. The default still scales attachments, viewport/scissor and
+point sizes by two; authored offscreen targets retain their own dimensions.
 
 Loading UI, physical surface configuration, memory budgets, readback metadata and
 fullscreen capture sampling follow the actual extent. Stream-pause captures retain
@@ -39,15 +39,16 @@ that explains the reported square tiling. FIFO remains the default and the 60 Hz
 presentation mode does not establish the tiling cause or remove the frame cap.
 
 The [Settings and widescreen plan](Development%20plan.md#pc-video-settings-and-widescreen)
-now has an integrated host foundation below. Arbitrary render targets, widescreen
-and broader quality controls remain unfinished.
+now has an integrated host foundation below. Bounded live 4:3 render targets are integrated below; widescreen and broader
+quality controls remain unfinished.
 
 ## Settings foundation
 
 [Host preferences](../ports/xbox/native/game/host_video_preferences.c) keep video
-configuration separate from Xbox saves. Version 3 stores the monitor hint, window
-mode, output extent, fullscreen refresh/format, presentation mode and saved normal
-window geometry. Versions 1 and 2 migrate in memory with FIFO presentation;
+configuration separate from Xbox saves. Version 4 stores the monitor hint, window
+mode, output extent, fullscreen refresh/format, presentation mode, internal render extent and saved normal
+window geometry. Versions 1–3 migrate in memory to 1280×960 rendering; versions
+1 and 2 use FIFO presentation, while version 3 preserves its selected mode;
 version 1 window sizes bind to the actual startup display;
 only Keep writes the new format. Absent, invalid or unsupported files remain
 untouched. The private temporary writer atomically renames a validated file and
@@ -78,14 +79,69 @@ check starts after issuing the SDL change and never pretends disposal completed.
 Output now has checked limits of 8192 per axis and 64 MiB per packed output image,
 plus actual Vulkan image/framebuffer/viewport limits and surface checks. Device
 limits are checked after physical-device initialization, including first startup. This admits
-4K output, not arbitrary internal render targets. Source rendering remains
-1280×960 with a 640×480 logical view and aspect-preserving fit. Source image limits,
+4K output, not arbitrary internal render targets. Source rendering defaults to
+1280×960 with a 640×480 logical view and aspect-preserving fit.
 The default is FIFO; source frame pacing, widescreen projection and physics rate
 are unchanged.
 
 The connected source passed Main and independent reviews and optimized Debug
 production-title compilation. No game/window/native test execution or
 image inspection was performed; runtime mode, hotplug and recovery acceptance remain open.
+
+## Independent render resolution
+
+The native Video screen now stages **Render resolution** independently of output
+resolution: 640×480, 960×720, 1280×960, 1600×1200, 1920×1440 and 2560×1920, bounded
+by actual GPU image/framebuffer/viewport limits. These are 50–200% of the default
+2× rendering, with 4:3 preserved. Source logical coordinates, simulation and media
+clocks remain unchanged. This does not implement wider projection or HUD layout.
+
+[The graphics Core](../ports/xbox/native/game/startup_native_graphics.c) parks Source
+after an actual completed present, drains the prior display replay/frame-version
+owners and asks the service to allocate replacement backing while the old bundle
+remains selected. [The service](../ports/xbox/native/game/host_graphics_service.c)
+keeps two stable original owner slots; selecting one changes its actual generation,
+never copies an opaque owner pointer. Failed preparation retains old targets and
+any partial candidate until genuine cleanup. Legacy destructive reset is excluded
+while replacement is active.
+
+[The renderer callback](../ports/xbox/native/game/native_renderer_targets.c) runs on
+Source through the existing MAIN image rendezvous. It releases only the named
+default front/back/depth bindings, cache entries and captured-frame ownership,
+then adopts the selected bundle and verifies all dimensions. Real GPU clears
+initialize both new color images and shared depth/stencil before attachment
+succeeds; retries continue their exact clear/close stage. This initializes new
+resources without altering the game's clear-enable flag or inventing a presented
+frame. Failure detaches partial new bindings and reselects/rebinds the prior bundle.
+The nonselected resource retires only after its actual owners release it.
+
+The presenter changes source fit dimensions only after selection and real prior
+frame retirement; accepted publication remains required for confirmation. Source
+replacement advertises pending ownership through cancel and shutdown. Registration
+is owner-checked, survives partial cleanup and is unbound before renderer retirement;
+busy unbind remains retryable. Actual terminal close/device loss records cancellation
+intent before waking Source; its real queued teardown then drains both stable slots,
+including selection that committed before Source received its result. No normal
+transaction action follows that terminal wake. Cold saved sizes wait for the real renderer callback
+before their activation deadline starts, with no restart or synthetic initialization.
+
+Logical scissor edges use the actual physical ratio, capture-blit UVs use the real
+default extent and stream-pause cropping samples logical pixel centers, preserving
+the earlier 1×/2× choices. Loading viewport/readback and retained image versions
+use actual selected dimensions. Exposed sizes remain exactly 4:3 and at least the
+original 640×480; unsupported aspect/rate paths stay guarded.
+
+Checked source policy permits axes through 4096 and packed images through 64 MiB.
+The factory allows two bundles within 256 MiB logical GPU and 128 MiB readback
+quotas; actual allocation/device failures remain real failures. Title queue slots
+reserve 150 MiB total for eight 200%-size packed readbacks, with separate on-demand
+service scratch. Aggregate queue admission is bounded separately from its unchanged
+per-job ceiling. These are backing limits, not measured total RAM/VRAM consumption,
+a 2 GB reservation or a performance claim.
+
+Main and independent connected source reviews and optimized Debug production-title
+compilation passed. No game/window/test executable or image inspection. Runtime apply,
+rollback, captures, loading, reuse, memory and visual acceptance remain open.
 
 ## Live VSync selection
 
@@ -116,7 +172,7 @@ mode, timeout, failure, reuse and driver behavior remain unqualified.
 
 The owned sixth **Settings** main-menu row opens a native modal Video screen using
 existing panel/font/sound resources. Controller rows select **Display**, **Window
-mode**, **Resolution**, **Refresh**, **VSync**, **Apply** and **Back**. Windowed sizes include
+mode**, **Resolution**, **Refresh**, **VSync**, **Render resolution**, **Apply** and **Back**. Windowed sizes include
 1080p/1440p/4K when admitted; fullscreen choices come from actual mode tuples.
 Borderless resolution and windowed/borderless refresh describe the desktop.
 English fallback strings and sanitized display labels are integrated. Keyboard/mouse,

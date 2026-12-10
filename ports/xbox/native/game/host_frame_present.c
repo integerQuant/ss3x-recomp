@@ -2,6 +2,7 @@
 #include "host_video_capabilities.h"
 #include "host_video_settings.h"
 #include "host_video_limits.h"
+#include "host_render_limits.h"
 #include <SDL.h>
 #include <SDL_vulkan.h>
 #include "gpu_vulkan_present.h"
@@ -106,7 +107,7 @@ static int destination(ssx3_host_frame_present *p,const void *out,size_t n){
  * viewport is unsupported; never silently stretch/clamp a missing axis. */
 static int fit_viewport(const struct ssx3_frame_present_options *o,uint32_t w,uint32_t h,
  uint32_t *x,uint32_t *y,uint32_t *vw,uint32_t *vh){
-    if(!o->source_width||!o->source_height||o->source_width>2048||o->source_height>2048)return 0;
+    if(!o->source_width||!o->source_height||o->source_width>SSX3_HOST_RENDER_MAX_AXIS||o->source_height>SSX3_HOST_RENDER_MAX_AXIS)return 0;
     if((uint64_t)w*o->source_height<=(uint64_t)h*o->source_width){
         *vw=w;*vh=(uint32_t)((uint64_t)w*o->source_height/o->source_width);
     }else{*vh=h;*vw=(uint32_t)((uint64_t)h*o->source_width/o->source_height);}
@@ -197,6 +198,7 @@ static int video_capture(ssx3_host_frame_present *p,struct video_snapshot *out)
  SDL_Vulkan_GetDrawableSize(window,&dw,&dh);if(w<=0||h<=0)return EAGAIN;
  next.flags=SDL_GetWindowFlags(window);ssx3_host_video_preferences_defaults_geometry(&next.value,(uint32_t)w,(uint32_t)h);
  next.value.presentation=p->presentation;
+ if(p->options.flags&SSX3_FRAME_PRESENT_FIT_NEAREST_OPAQUE){next.value.render_width=p->options.source_width;next.value.render_height=p->options.source_height;}
  if((next.flags&SDL_WINDOW_FULLSCREEN_DESKTOP)==SDL_WINDOW_FULLSCREEN_DESKTOP){
   if(desktop.w<=0||desktop.h<=0)return EIO;
   next.value.mode=SSX3_HOST_VIDEO_BORDERLESS;next.value.width=(uint32_t)desktop.w;next.value.height=(uint32_t)desktop.h;
@@ -223,7 +225,7 @@ static int video_capture(ssx3_host_frame_present *p,struct video_snapshot *out)
 }
 static int video_controls_equal(const struct ssx3_host_video_preferences *a,const struct ssx3_host_video_preferences *b)
 {
- return a->mode==b->mode&&a->presentation==b->presentation&&a->width==b->width&&a->height==b->height&&a->refresh==b->refresh&&a->format==b->format&&
+ return a->render_width==b->render_width&&a->render_height==b->render_height&&a->mode==b->mode&&a->presentation==b->presentation&&a->width==b->width&&a->height==b->height&&a->refresh==b->refresh&&a->format==b->format&&
   a->display.name_hash==b->display.name_hash&&!strncmp(a->display.name,b->display.name,sizeof a->display.name)&&a->display.ordinal==b->display.ordinal;
 }
 static int video_request_equal(const struct ssx3_host_video_preferences *a,const struct ssx3_host_video_preferences *b)
@@ -244,7 +246,7 @@ static int video_plan(ssx3_host_frame_present *p,int reverting,size_t *index)
  e=reverting&&p->video_force_fallback?ENOTSUP:ssx3_host_video_capabilities_validate_request(&caps,&next);
  if(e&&reverting){
   if(!caps.display_count){ssx3_host_video_capabilities_clear(&caps);return ENODEV;}
-  ssx3_host_video_preferences_defaults_geometry(&next,640,480);next.window_positioned=0;
+  ssx3_host_video_preferences_defaults_geometry(&next,640,480);next.window_positioned=0;next.render_width=p->options.source_width;next.render_height=p->options.source_height;
   const struct ssx3_host_video_display *d=&caps.displays[0];
   if(d->usable.width>0&&(uint32_t)d->usable.width<next.width)next.width=next.window_width=(uint32_t)d->usable.width;
   if(d->usable.height>0&&(uint32_t)d->usable.height<next.height)next.height=next.window_height=(uint32_t)d->usable.height;
@@ -390,8 +392,8 @@ enum ssx3_frame_present_code ssx3_host_frame_present_create(ssx3_host_frame_pres
     if(o->version!=SSX3_FRAME_PRESENT_VULKAN_V1||(o->flags&~(SSX3_FRAME_PRESENT_WINDOWED|SSX3_FRAME_PRESENT_FIT_NEAREST_OPAQUE))||
         ((o->flags&SSX3_FRAME_PRESENT_FIT_NEAREST_OPAQUE)&&!(o->flags&SSX3_FRAME_PRESENT_WINDOWED)))return SSX3_FRAME_PRESENT_PROFILE;
     if(o->flags&SSX3_FRAME_PRESENT_FIT_NEAREST_OPAQUE){
-        if(!o->source_width||!o->source_height||o->source_width>2048||o->source_height>2048||
-            !o->maximum_source_bytes||o->maximum_source_bytes>16u*1024u*1024u||
+        if(!o->source_width||!o->source_height||o->source_width>SSX3_HOST_RENDER_MAX_AXIS||o->source_height>SSX3_HOST_RENDER_MAX_AXIS||
+            !o->maximum_source_bytes||o->maximum_source_bytes>SSX3_HOST_RENDER_MAX_BYTES||
             (size_t)o->source_width*o->source_height*4>o->maximum_source_bytes||
             !o->maximum_staging_bytes||o->maximum_staging_bytes>SSX3_HOST_VIDEO_OUTPUT_MAX_BYTES)return SSX3_FRAME_PRESENT_LIMIT;
     }else if(o->source_width||o->source_height||o->maximum_source_bytes||o->maximum_staging_bytes)return SSX3_FRAME_PRESENT_PROFILE;
@@ -529,9 +531,9 @@ static enum ssx3_frame_present_code attempt(ssx3_host_frame_present *p){
         }
         const struct ssx3_graphics_service_readback *j=&f->job;
         if(!j->service_generation||!j->factory_generation||!j->resource_generation||!j->subresource_generation||
-            !j->publication||j->color_index>1||!j->width||!j->height||j->width>2048||j->height>2048||
+            !j->publication||j->color_index>1||!j->width||!j->height||j->width>SSX3_HOST_RENDER_MAX_AXIS||j->height>SSX3_HOST_RENDER_MAX_AXIS||
             j->row_stride!=(uint64_t)j->width*4||j->bytes!=(uint64_t)j->width*j->height*4||
-            j->bytes>16u*1024u*1024u)
+            j->bytes>SSX3_HOST_RENDER_MAX_BYTES)
             return source_error(p,SSX3_GPU_GL_PROFILE,SSX3_FRAME_PRESENT_RETAIN);
         undefined=j->present_content_policy==SSX3_LOADING_FIRST_UNDEFINED_CONTENT;
         if(undefined){
@@ -925,14 +927,42 @@ int ssx3_host_frame_present_video_capabilities(ssx3_host_frame_present *p,struct
  if(c)return c==SSX3_FRAME_PRESENT_THREAD?EPERM:c==SSX3_FRAME_PRESENT_BUSY?EBUSY:EINVAL;
  int e=0;
  if(!destination(p,out,sizeof *out))e=EINVAL;
- else if(out->displays||out->display_count||out->presentation_mask)e=EBUSY;
+ else if(out->displays||out->display_count||out->presentation_mask||out->render_max_width||out->render_max_height)e=EBUSY;
  else if(p->closing||!p->video||p->resize_stage||!live(p->device))e=EBUSY;
  else {
   uint32_t mask=0;enum ssx3_vk_status v=ssx3_vk_present_modes(p->device->vulkan,&mask);
   if(v){if(v==SSX3_VK_BUSY||v==SSX3_VK_NOT_READY||v==SSX3_VK_TIMEOUT)e=EAGAIN;
    else{vk_error(p,p->device,v,SSX3_FRAME_PRESENT_CREATE);e=EIO;}}
-  else{e=ssx3_host_video_capabilities_query(out);if(!e)out->presentation_mask=mask;}
+  else{e=ssx3_host_video_capabilities_query(out);if(!e){out->presentation_mask=mask;
+   const VkPhysicalDeviceLimits *l=&p->shared.properties.limits;
+   uint32_t w=l->maxImageDimension2D,h=w;
+   if(w>l->maxFramebufferWidth)w=l->maxFramebufferWidth;if(h>l->maxFramebufferHeight)h=l->maxFramebufferHeight;
+   if(w>l->maxViewportDimensions[0])w=l->maxViewportDimensions[0];if(h>l->maxViewportDimensions[1])h=l->maxViewportDimensions[1];
+   if(w>2560)w=2560;if(h>1920)h=1920;out->render_max_width=w;out->render_max_height=h;}
+  }
  }
+ pthread_mutex_unlock(&p->lock);return e;
+}
+int ssx3_host_frame_present_source_quiesce(ssx3_host_frame_present *p)
+{
+ enum ssx3_frame_present_code c=enter(p);if(c)return c==SSX3_FRAME_PRESENT_BUSY?EAGAIN:EINVAL;
+ if(p->closing){leave(p,SSX3_FRAME_PRESENT_CLOSING);return ECANCELED;}
+ if(p->resize_stage||pending(p)||readers(p)||p->gamma_slot||p->gamma_pending||p->gamma_applied){leave(p,SSX3_FRAME_PRESENT_BUSY);return EAGAIN;}
+ c=retire_display(p,0);if(!c)c=retire_version(p,&p->retired_version);
+ if(!c&&p->current){if(p->current->render_version)ssx3_native_render_frame_version_swap(&p->retired_version,&p->current->render_version);free_frame(&p->current);}
+ if(!c)c=retire_version(p,&p->retired_version);leave(p,c);
+ return !c?0:c==SSX3_FRAME_PRESENT_BUSY?EAGAIN:EIO;
+}
+int ssx3_host_frame_present_source_extent(ssx3_host_frame_present *p,uint32_t w,uint32_t h)
+{
+ enum ssx3_frame_present_code c=enter(p);if(c)return c==SSX3_FRAME_PRESENT_BUSY?EAGAIN:EINVAL;
+ int e=0;
+ if(p->closing)e=ECANCELED;
+ else if(p->resize_stage||p->current||p->candidate||p->display_phase||p->retired_version||readers(p))e=EAGAIN;
+ else if(!(p->options.flags&SSX3_FRAME_PRESENT_FIT_NEAREST_OPAQUE)||!w||!h||w>SSX3_HOST_RENDER_MAX_AXIS||h>SSX3_HOST_RENDER_MAX_AXIS||
+  (uint64_t)w*h*4u>p->options.maximum_source_bytes)e=ERANGE;
+ else{struct ssx3_frame_present_options next=p->options;next.source_width=w;next.source_height=h;
+  uint32_t x,y,vw,vh;if(!fit_viewport(&next,next.width,next.height,&x,&y,&vw,&vh))e=ERANGE;else{p->options=next;p->video_committed.value.render_width=w;p->video_committed.value.render_height=h;}}
  pthread_mutex_unlock(&p->lock);return e;
 }
 enum ssx3_frame_present_code ssx3_host_frame_present_reset_clock(ssx3_host_frame_present *p,const ssx3_frame_clock_prepared *prepared){
