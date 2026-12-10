@@ -30,12 +30,53 @@ Loading UI, physical surface configuration, memory budgets, readback metadata an
 fullscreen capture sampling follow the actual extent. Stream-pause captures retain
 the original logical crop. Native Replay image versions already carry actual image
 dimensions; their representation is unchanged. Other window sizes preserve aspect
-with nearest-neighbor sampling. These changes passed the combined production-title build and have
-no new runtime or visible acceptance.
+with nearest-neighbor sampling. These changes passed the combined production-title
+build and the owner confirms playable 2× Snow Jam and Metro City. Broader capture,
+lifecycle and resolution variants remain unqualified.
 
 Static review found no demonstrated presentation/resize synchronization defect
 that explains the reported square tiling. FIFO presentation and the 60 Hz frame
 clock remain active; window scaling alone has not been established as its cause.
+
+## Artifact evidence
+
+The owner locates the square pattern across the frame, especially on the red HUD
+progress arrow. That arrow is one textured strip, using the original one-mip BC3
+HUD atlas. An independent decode of the original asset contains the same pale
+notch and darker red blocks visible in the supplied arrow crop. This identifies
+that particular feature as authored texture content; the reported whole-screen
+pattern remains unattributed. A sampled vertical line through the separate solid
+red progress fill is uniform in the controlled captures, a narrow observation
+that does not exclude artifacts elsewhere or at other times.
+
+The controlled captures include fractional window scaling. A requested exact
+1280×960 client size did not persist because the native resize path recreates the
+SDL window, losing its window-manager placement. Direct client captures therefore
+do not isolate the internal 1280×960 image from presentation sampling. Stable
+window/swapchain resizing and a genuine internal-frame capture remain open
+dependencies; neither establishes the cause of the reported tiles.
+
+## CPU performance
+
+The route-confirmed moving Snow Jam interval attributes about 38% of sampled
+user CPU work to `feraiseexcept` and 10% to full scene-tree counting for nearby
+queries. Coarse device-wide GPU utilization averaged 15% during that interval.
+These are neither frame-time shares nor a measurement of the specific slow
+sections; no Metro profile or per-frame CPU/GPU timings were captured.
+
+The [numeric implementation](../ports/xbox/native/game/native_renderer_numeric.c)
+now checks the actual x87 state before repeating an inexact exception raise. On
+glibc x86, an already-set precision flag with no pending unmasked exception needs
+no additional library call. Cleared flags, pending exceptions and other platforms
+retain the existing raise. Arithmetic, rounding, MXCSR and per-thread policy stay
+unchanged. Production compilation passed with no warnings. Both native numeric
+copies match the previous implementation across 25,088 public-API cases each; a
+192-case six-class exception matrix also matches normal and SIGFPE context. The
+representative five-million-call multiplication workload fell from about 273 ms
+to 33–35 ms with the same result checksum. This is an isolated numeric benchmark;
+any game-level performance gain remains unmeasured. Scene-tree counting and
+normalized mesh decoding remain profile-supported candidates for later complete
+contract review.
 
 ## Snapshot preparation and retirement
 
@@ -70,6 +111,7 @@ Source presentation abort followed it. [Controller input](Controller%20input.md)
 owns the concrete capability/lifetime correction. This does not qualify every
 snapshot timeout, native failure, cancellation or replay variant.
 
-New game runs are stopped. The specifically necessary MAIN-cause capture is complete;
-routine gameplay qualification remains deferred.
-Sustained riding, successful return/reentry and correct geometry remain open.
+The single authorized Snow Jam evidence run is complete. Its actual Player
+second-physics-phase refusal and cleanup outcome are recorded in
+[gameplay status](Gameplay%20status.md). No further game launch is authorized.
+Successful return/reentry and correct geometry remain open.

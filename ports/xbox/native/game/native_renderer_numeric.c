@@ -81,13 +81,25 @@ static double quiet_nan(double a, double b)
     return (x & F64_SIGN) ? b : a;
 }
 
+static void raise_inexact(void)
+{
+#if defined(__GLIBC__) && (defined(__x86_64__) || defined(__i386__))
+    unsigned short status, control;
+    __asm__ volatile("fnstsw %0" : "=am"(status) : : "memory");
+    __asm__ volatile("fnstcw %0" : "=m"(control) : : "memory");
+    if ((status & 0x20u) && !(status & 0x80u) &&
+        !(status & (unsigned short)~control & 0x3fu)) return;
+#endif
+    feraiseexcept(FE_INEXACT);
+}
+
 static double round_significand(double value)
 {
     uint64_t bits = double_bits(value);
     if ((bits & F64_EXP) == F64_EXP) return value;
     const uint64_t mask = (UINT64_C(1) << 29) - 1;
     if (!(bits & mask)) return value;
-    feraiseexcept(FE_INEXACT);
+    raise_inexact();
     bits += (UINT64_C(1) << 28) - 1 + ((bits >> 29) & 1);
     return bits_double(bits & ~mask);
 }
@@ -344,7 +356,7 @@ static double round_integral_f32(float value)
             rounded = bits_double((bits & F64_SIGN) |
                 (magnitude > UINT64_C(0x3fe0000000000000) ?
                  UINT64_C(0x3ff0000000000000) : 0));
-            feraiseexcept(FE_INEXACT);
+            raise_inexact();
         } else if (e < 23) {
             unsigned shift = (unsigned)(52 - e);
             uint64_t mask = (UINT64_C(1) << shift) - 1;
@@ -352,7 +364,7 @@ static double round_integral_f32(float value)
                 bits += (UINT64_C(1) << (shift - 1)) - 1 +
                         ((bits >> shift) & 1);
                 rounded = bits_double(bits & ~mask);
-                feraiseexcept(FE_INEXACT);
+                raise_inexact();
             }
         }
     }
@@ -849,14 +861,14 @@ static double clock_floor(double value)
  int exponent=(int)field-1023;
  if(exponent>=52||!(bits&~F64_SIGN))return value;
  if(exponent<0){
-  feraiseexcept(FE_INEXACT);
+  raise_inexact();
   return bits&F64_SIGN?-1.0:0.0;
  }
  uint64_t mask=(UINT64_C(1)<<(52-exponent))-1;
  if(!(bits&mask))return value;
  double integral=bits_double(bits&~mask);
  if(bits&F64_SIGN)__asm__ volatile("subsd %1,%0":"+x"(integral):"x"(1.0));
- feraiseexcept(FE_INEXACT);return integral;
+ raise_inexact();return integral;
 }
 int32_t ssx3_native_original_clock_step(float interval,float *remainder)
 {

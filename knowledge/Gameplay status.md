@@ -11,8 +11,15 @@ Metro City stops mid-course during a WorldAudio event voice launch. Both receipt
 retain cleanup `EBUSY`. Source corrections and completed native results dependencies
 are integrated and compiled in the production title. Runtime qualification remains
 open below.
-The owner requests no game launches or visual inspection during this work and has
-requested 1280×960 rendering with the original 4:3 aspect ratio.
+The owner confirms 1280×960 at 4:3 plays well: Snow Jam sustains about 60 fps
+except the same localized drops, while Metro City reaches 60 in some areas but is
+usually below it. Trick-boost shading is correct by owner report. Current work
+prioritizes persistent square/tiling artifacts and frame drops; tricks are deferred.
+The single authorized Snow Jam evidence run is complete. Normal frontend entry,
+countdown and real steering reached 64% course progress in saved captures. It
+stopped with `ENOTSUP` in the Player second physics phase; retirement preserved
+operation95 with cleanup0. This is distinct from the earlier finish/results stop.
+No further game launch is authorized.
 The owner subsequently launched that compiled 2× checkpoint through the existing
 wrapper and it exited with status zero. Its log includes three module-retirement
 query releases and transient World waits; it does not establish course coverage,
@@ -72,9 +79,14 @@ Physical feedback, disconnect/reconnect and complete normal shutdown remain open
   aura. A reversed pair of native rider-effect flags applied its special raster
   to the wrong mesh groups; their original argument order is restored. The
   speed-boost pickup and ordinary rider boost were not the reported problem.
-  Visible acceptance remains open.
+  The owner now confirms that this pickup shades correctly; wider effect variants
+  remain outside that acceptance.
 - Screen artifacts are **square/tiling**; texture seams and gaps between
-  arrow-textured ramp pieces remain unresolved. Static review found no demonstrated
+  arrow-textured ramp pieces remain unresolved. The owner identifies the pattern
+  across the frame and especially the HUD progress arrow. The highlighted arrow
+  notch and darker blocks also occur in the original BC3 atlas; this does not
+  resolve the broader report. [Graphics presentation](Graphics%20presentation.md#artifact-evidence)
+  owns that comparison and the window-scaling capture limits. Static review found no demonstrated
   defect in presentation resizing, FIFO synchronization, texture retirement or
   default Zoe texture mip/alpha handling. Further review found no supported defect
   in world BC mip chains, terrain interpolation, material uniforms, sampler state,

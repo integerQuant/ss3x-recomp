@@ -11,16 +11,27 @@ One Main session owns source, dependencies, integration, verification and publis
 Use the [handoff](../docs/next-agent-handoff.md) for authorization; no independent
 worker or runtime session claims a separate scope. Bounded subagents follow AGENTS.
 
+The active responsibility is square/tiling artifacts and localized frame drops.
+The owner confirms 2× Snow Jam near 60 fps except repeated hotspots and Metro City
+usually below 60; trick-boost shading is correct. Uber tricks are deferred. Inspect
+the supplied screenshot and saved evidence first. The one authorized controlled
+Snow Jam run is complete; another game launch requires new authorization. The
+arrow notch is present in the original texture; whole-screen artifact attribution
+remains open. Profile-supported numeric exception overhead is corrected; old/new numeric and
+exception-context qualification and the production build passed. Gameplay FPS
+gain remains unmeasured. Preserve
+arithmetic, FP flags, traps, game clocks and presentation policy.
+
 The finish/results and native UI/Replay/payload/lifecycle batch (`E3a`) is compiled,
 as are the Metro City loop-address correction and requested 2× rendering. Runtime
-acceptance remains open. Current work covers Career authored interactions/movie
-soundtrack (`T7f5`), Uber input (`T7h12`) and rendering/performance. Live Career
+acceptance remains open. Rendering/performance is active; Career authored
+interactions/movie soundtrack (`T7f5`) remains open and Uber input (`T7h12`) is deferred. Live Career
 eligibility and prompt registration ownership are corrected in reviewed source;
 the exact tip instance, event-intro cause, Uber release discrepancy and square
 artifact cause remain unresolved.
 Use [gameplay status](Gameplay%20status.md) for current observed limits. Full Replay,
-results/return/reentry and broader variants remain unqualified. The current owner request excludes game launches and image inspection. Compile
-only after the connected readiness review; 1280×960 at 4:3 is separately authorized.
+results/return/reentry and broader variants remain unqualified. Compile only after
+the connected readiness review; 1280×960 at 4:3 is separately authorized.
 
 For each responsibility: implement → identify missing dependency → implement that
 dependency natively → return. Establish its full original contract, not only the

@@ -18,6 +18,12 @@ still requires investigation before removing its guard.
 
 ## Authorized corrections
 
+- Avoid redundant native inexact-exception library calls only when the actual
+  glibc x86 x87 state already has the required flag and no pending unmasked
+  exception. The prior calls were numerically correct but dominate sampled CPU
+  work in the captured Snow Jam interval. Arithmetic and observable exception
+  behavior are preserved; [graphics presentation](Graphics%20presentation.md#cpu-performance)
+  owns the implementation, qualification and remaining performance limits.
 - Read live game-mode category for Career challenge construction, requests and
   failures, including return from Replay. The native gates incorrectly read a
   separately copied character snapshot; the original reads the live mode. Keep
