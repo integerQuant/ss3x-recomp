@@ -49,7 +49,7 @@ static int unlock(struct ssx3_host_video_settings *s,int e)
 {int other=pthread_mutex_unlock(&s->mutex);return e?e:other;}
 static int caps_equal(const struct ssx3_host_video_capabilities *a,const struct ssx3_host_video_capabilities *b)
 {
- if(a->max_anisotropy!=b->max_anisotropy||a->max_mip_bias_quarters!=b->max_mip_bias_quarters||a->display_count!=b->display_count||a->presentation_mask!=b->presentation_mask||a->render_max_width!=b->render_max_width||a->render_max_height!=b->render_max_height)return 0;
+ if(a->max_anisotropy!=b->max_anisotropy||a->max_mip_bias_quarters!=b->max_mip_bias_quarters||a->display_count!=b->display_count||a->presentation_mask!=b->presentation_mask||a->antialiasing_mask!=b->antialiasing_mask||a->render_max_width!=b->render_max_width||a->render_max_height!=b->render_max_height)return 0;
  for(size_t i=0;i<a->display_count;i++){
   const struct ssx3_host_video_display *x=&a->displays[i],*y=&b->displays[i];
   if(strcmp(x->name,y->name)||x->bounds.x!=y->bounds.x||x->bounds.y!=y->bounds.y||x->bounds.width!=y->bounds.width||x->bounds.height!=y->bounds.height||
@@ -82,6 +82,7 @@ static int prepare(struct ssx3_host_video_settings *s,struct ssx3_host_video_pre
   if(!e)e=ssx3_host_video_capabilities_bind_display(target,&s->capabilities,index);
  }else e=0;
  if(!e)e=ssx3_host_video_capabilities_validate_request(&s->capabilities,target);
+ if(!e&&!(s->capabilities.antialiasing_mask&(UINT32_C(1)<<(unsigned)target->quality.antialiasing)))e=ENOTSUP;
  if(!e&&!(s->capabilities.presentation_mask&(UINT32_C(1)<<target->presentation)))e=ENOTSUP;
  uint32_t render_width=0,render_height=0;if(!e)e=ssx3_host_video_render_extent(target,&render_width,&render_height);
  if(!e&&(render_width>s->capabilities.render_max_width||render_height>s->capabilities.render_max_height))e=ERANGE;
@@ -94,6 +95,7 @@ static int prepare(struct ssx3_host_video_settings *s,struct ssx3_host_video_pre
   if(d->usable.height>0&&(uint32_t)d->usable.height<target->height)target->height=target->window_height=(uint32_t)d->usable.height;
   e=ssx3_host_video_capabilities_bind_display(target,&s->capabilities,index);
   if(!e)e=ssx3_host_video_capabilities_validate_request(&s->capabilities,target);
+  if(!e&&!(s->capabilities.antialiasing_mask&(UINT32_C(1)<<(unsigned)target->quality.antialiasing)))e=ENOTSUP;
   if(!e&&!(s->capabilities.presentation_mask&(UINT32_C(1)<<target->presentation)))e=ENOTSUP;
   if(!e)e=ssx3_host_video_render_extent(target,&render_width,&render_height);
   if(!e&&(render_width>s->capabilities.render_max_width||render_height>s->capabilities.render_max_height))e=ERANGE;

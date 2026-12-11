@@ -135,7 +135,8 @@ Apply/rollback/reuse and cross-device qualification remain open.
 
 ## Anti-aliasing
 
-Image Quality offers Off and SSAA 2× (four samples per base pixel). The optional
+Image Quality offers Off, FXAA, SMAA 1x and SSAA 2× per axis. SSAA supplies four
+samples per base pixel. That optional
 PC policy renders at twice the selected Render resolution on both axes: a
 1920×1080 choice requests 3840×2160 backing. It increases geometry fill, sampled
 pixels and memory cost; it is not a measured performance preset or a tiling/seam
@@ -165,19 +166,49 @@ nearest mapping. Screenshot/readback output includes the filter; internal captur
 depth/stencil and retained frame versions keep their actual full-resolution data.
 They continue to use the existing single-sample formats and resource ownership.
 
-Version-8 Keep-only preferences retain AA; earlier canonical versions migrate
-without rewriting and default Off. Apply/Keep/Revert, host timeout, defaults,
-controller and scoped desktop controls share the existing native Settings owner.
-Main and independent connected source reviews found no remaining concrete blocker.
-The optimized Debug production title and changed GLSL/SPIR-V compiled. Isolated
-checks passed for 1,282 CPU resolve/reference cases, 45 preference/capability cases
-and real CPU queue transfer/read/retirement of 1080p-SSAA and full 64 MiB payloads,
-including view protection, cancellation and reuse. The unchanged resolve/preferences
-objects retain their earlier pass after the transport-budget correction. No game,
-window, GPU or live target transaction was run. GPU output, live recovery and
-reuse, visual variants and sustained memory/performance remain open. MSAA and
-scene-before-HUD postprocess AA remain
-unimplemented and unexposed.
+FXAA and SMAA are separate choices beside Off and SSAA. They run at the selected
+base render resolution. [FXAA 3.11](../ports/xbox/runtime/shaders/vulkan/aa_fxaa.frag)
+uses the reference quality preset 12 with RGB luminance;
+[SMAA 1x](../ports/xbox/runtime/gpu_vulkan_antialias.c) uses the reference High
+preset, luma edges, lookup-weight calculation and neighborhood blending. The
+original reference licenses and lossless lookup bytes are retained. Both preserve
+the source pixel alpha and leave depth/stencil intact.
+
+The [gameplay scene](../ports/xbox/native/game/native_gameplay_scene_draw.c)
+snapshots quality once per logical frame and records each actual camera viewport.
+A [bank-owned filter command](../ports/xbox/native/game/native_renderer_antialias.c)
+runs after scene commands and before HUD/UI commands. These two optional PC modes
+explicitly group scene, filter and UI; original sorting remains within each group.
+Some low-sort HUD work consequently moves from the early phase to the prior-frame
+tail. Banks without a filter retain original ordering. Deferred terrain retains
+its admission layer. Menu-only and movie-transition frames have no filter; movies
+retain their existing aspect-fit bars. Each split view gets isolated sampling,
+with its queued logical rectangle converted against the current default target
+when executed, including after resolution changes.
+
+The actual Vulkan format/usage/filter capabilities gate available choices. Filter
+snapshots, intermediate targets, pipelines and LUTs have reusable per-view owners
+within the existing allocation ledger. Source retains the color surface through
+actual fence completion; capture records the filter operation and Replay executes
+it against owned working images before replaying UI. Timeouts resume admitted
+work; failures and cancellation retire actual work without committing a normal
+frame. Resolution replacement closes finished filter caches after Source parking
+and presenter quiescence, before allocating replacement backing, while keeping the
+old target attached for recovery. Filtering allocation can still fail honestly.
+
+Version-9 Keep-only preferences retain all four choices. Canonical v1–v7 migrate
+with Off; v8 preserves Off/SSAA and rejects values that were invalid in that version.
+Migration does not rewrite the file. Apply/Keep/Revert, the 15-second timeout,
+defaults, controller and scoped desktop controls share the native Settings owner.
+
+The SSAA production-title/shader build, 1,282 isolated CPU resolve/reference cases,
+45 earlier preference/capability cases and full-source CPU queue ownership checks
+retain their recorded scope. FXAA/SMAA passed Main/independent source review and optimized Debug production-title
+and GLSL/SPIR-V compilation, 23 isolated preference/capability cases and 47 CPU
+command-comparator policy cases. Comparator checks do not execute real banks.
+No game/window/GPU or live target transaction has run for the new modes. Actual
+shader appearance, HUD phase changes, split views, capture/Replay, recovery/reuse
+and sustained memory/performance remain open. MSAA remains unimplemented.
 
 ## Desktop Settings input
 

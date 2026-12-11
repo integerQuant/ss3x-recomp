@@ -16,7 +16,8 @@ enum ssx3_native_image_operation {
     SSX3_IMAGE_SURFACE_INFO, SSX3_IMAGE_UPDATE_LEVEL, SSX3_IMAGE_PROGRAMS_PREPARE,
     SSX3_IMAGE_BATCH_DRAW, SSX3_IMAGE_BATCH_CLOSE,
     SSX3_IMAGE_FRAME_BEGIN, SSX3_IMAGE_FRAME_ABORT,
-    SSX3_IMAGE_READBACK, SSX3_IMAGE_READBACK_FINISH, SSX3_IMAGE_READBACK_CLOSE, SSX3_IMAGE_COPY_COLOR
+    SSX3_IMAGE_READBACK, SSX3_IMAGE_READBACK_FINISH, SSX3_IMAGE_READBACK_CLOSE, SSX3_IMAGE_COPY_COLOR,
+    SSX3_IMAGE_AA_BEGIN, SSX3_IMAGE_AA_FINISH, SSX3_IMAGE_AA_CLOSE
 };
 /* Real ownership completion/release stays available after an operational
  * failure. This classifies API admission once; it does not check memory
@@ -27,7 +28,8 @@ static inline int ssx3_native_image_operation_is_cleanup(enum ssx3_native_image_
         operation==SSX3_IMAGE_SURFACE_RELEASE || operation==SSX3_IMAGE_CLEAR_FINISH ||
         operation==SSX3_IMAGE_CLEAR_CLOSE || operation==SSX3_IMAGE_DRAW_RESUME ||
         operation==SSX3_IMAGE_DRAW_CLOSE || operation==SSX3_IMAGE_BATCH_CLOSE || operation==SSX3_IMAGE_FRAME_ABORT ||
-        operation==SSX3_IMAGE_READBACK_FINISH || operation==SSX3_IMAGE_READBACK_CLOSE;
+        operation==SSX3_IMAGE_READBACK_FINISH || operation==SSX3_IMAGE_READBACK_CLOSE ||
+        operation==SSX3_IMAGE_AA_FINISH || operation==SSX3_IMAGE_AA_CLOSE;
 }
 struct ssx3_native_image_clear;
 struct ssx3_native_render_frame_version;
@@ -47,6 +49,8 @@ struct ssx3_native_image_call {
     unsigned visibility_available;
     uint64_t visibility_samples;
     unsigned clear_active, clear_complete;
+    unsigned aa_mode,aa_index,aa_active,aa_cached;
+    uint32_t aa_viewport[4];
     struct { unsigned aspects; uint8_t rgba[4]; float depth; uint8_t stencil; } clear;
     struct ssx3_vk_transfer *readback_transfer;
     void *readback_pixels;

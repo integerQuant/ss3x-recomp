@@ -20,6 +20,7 @@ struct ssx3_native_render_frame_operation {
  struct ssx3_vk_image *source[FRAME_IMAGES];
  struct ssx3_native_frame_packet *packets[SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT];
  struct ssx3_native_render_frame_clear clear;
+ struct ssx3_native_render_frame_antialias antialias;
  unsigned count,cursor;uint32_t color_level;
 };
 struct ssx3_native_render_frame_version {
@@ -65,6 +66,12 @@ enum ssx3_vk_status ssx3_native_render_frame_capture_clear(struct ssx3_native_re
  if(!(clear->aspects&(SSX3_CLEAR_DEPTH|SSX3_CLEAR_STENCIL)))f->pending->source[1]=NULL;
  for(unsigned i=2;i<FRAME_IMAGES;i++)f->pending->source[i]=NULL;return ssx3_native_render_frame_capture_finish(f);
 }
+enum ssx3_vk_status ssx3_native_render_frame_capture_antialias(struct ssx3_native_render_frame_version *f,struct ssx3_vk_image *color,unsigned mode,const uint32_t viewport[4]){
+ if(!color||!viewport||(mode!=1&&mode!=2)||!viewport[2]||!viewport[3]||viewport[0]>color->width||viewport[1]>color->height||viewport[2]>color->width-viewport[0]||viewport[3]>color->height-viewport[1]||color->levels!=1||color->aspect!=VK_IMAGE_ASPECT_COLOR_BIT||color->format!=VK_FORMAT_R8G8B8A8_UNORM||(color->usage&(VK_IMAGE_USAGE_TRANSFER_SRC_BIT|VK_IMAGE_USAGE_TRANSFER_DST_BIT))!=(VK_IMAGE_USAGE_TRANSFER_SRC_BIT|VK_IMAGE_USAGE_TRANSFER_DST_BIT))return SSX3_VK_ARGUMENT;
+ struct ssx3_vk_runtime_draw_target target={.color=color};enum ssx3_vk_status s=begin(f,&target,SSX3_RENDER_FRAME_ANTIALIAS);if(s)return s;
+ f->pending->antialias.mode=mode;memcpy(f->pending->antialias.viewport,viewport,sizeof f->pending->antialias.viewport);
+ return ssx3_native_render_frame_capture_finish(f);
+}
 static enum ssx3_vk_status acquire(struct ssx3_native_render_frame_version *f,struct ssx3_vk_image *image,struct ssx3_native_render_frame_resource **out){
  struct ssx3_native_render_frame_resource *r=*out;
  if(!r){for(r=f->resources;r;r=r->next)if(r->current==image)break;
@@ -93,7 +100,7 @@ enum ssx3_vk_status ssx3_native_render_frame_capture_finish(struct ssx3_native_r
 enum ssx3_vk_status ssx3_native_render_frame_capture_commit(struct ssx3_native_render_frame_version *f,unsigned count){
  if(!owner(f)||!f->pending||f->pending->cursor!=FRAME_IMAGES||f->sealed)return SSX3_VK_ARGUMENT;
  struct ssx3_native_render_frame_operation *op=f->pending;
- if(op->kind==SSX3_RENDER_FRAME_CLEAR){if(count)return SSX3_VK_ARGUMENT;}
+ if(op->kind==SSX3_RENDER_FRAME_CLEAR||op->kind==SSX3_RENDER_FRAME_ANTIALIAS){if(count)return SSX3_VK_ARGUMENT;}
  else {if(!count||count>op->count)return SSX3_VK_ARGUMENT;for(unsigned i=count;i<op->count;i++)ssx3_native_frame_packet_destroy(&op->packets[i]);op->count=count;}
  f->pending=NULL;if(f->last)f->last->next=op;else f->first=op;f->last=op;return SSX3_VK_OK;
 }
@@ -160,6 +167,7 @@ const struct ssx3_native_render_frame_resource *ssx3_native_render_frame_resourc
 struct ssx3_vk_image *ssx3_native_render_frame_resource_initial(const struct ssx3_native_render_frame_resource *r){return r&&r->initial?ssx3_native_render_image_version_image(r->initial):NULL;}
 int ssx3_native_render_frame_resource_info(const struct ssx3_native_render_frame_resource *r,struct ssx3_native_render_frame_image_info *out){if(!r||!out)return 0;*out=r->info;return 1;}
 const struct ssx3_native_render_frame_clear *ssx3_native_render_frame_clear_value(const struct ssx3_native_render_frame_operation *op){return op&&op->kind==SSX3_RENDER_FRAME_CLEAR?&op->clear:NULL;}
+const struct ssx3_native_render_frame_antialias *ssx3_native_render_frame_antialias_value(const struct ssx3_native_render_frame_operation *op){return op&&op->kind==SSX3_RENDER_FRAME_ANTIALIAS?&op->antialias:NULL;}
 int ssx3_native_render_frame_color_level(const struct ssx3_native_render_frame_operation *op,uint32_t *out){if(!op||!out)return 0;*out=op->color_level;return 1;}
 enum ssx3_vk_status ssx3_native_render_frame_version_close(struct ssx3_native_render_frame_version **slot){
  if(!slot||!*slot)return SSX3_VK_ARGUMENT;struct ssx3_native_render_frame_version *f=*slot;if(!owner(f)||f->owner!=slot)return SSX3_VK_ARGUMENT;

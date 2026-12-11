@@ -1,5 +1,6 @@
 #include "native_render_frame_replay.h"
 #include "native_renderer_clear.h"
+#include "gpu_vulkan_antialias.h"
 #include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
@@ -15,6 +16,7 @@ struct replay_op {
  struct replay_op *next;
  const struct ssx3_native_render_frame_operation *source;
  struct ssx3_vk_runtime_draw_batch *batch;
+ struct ssx3_vk_antialias *aa;
  VkImageView level_view;
  unsigned prepared;
 };
@@ -31,7 +33,7 @@ struct ssx3_native_render_frame_replay {
  VkImageLayout source_layout;
  enum ssx3_vk_status failure;
 };
-enum { IDLE,RESTORE,COPY_WAIT,OPERATE,DRAW_WAIT,CLEAR_WAIT,FAILED };
+enum { IDLE,RESTORE,COPY_WAIT,OPERATE,DRAW_WAIT,CLEAR_WAIT,AA_WAIT,FAILED };
 static int owned(struct ssx3_native_render_frame_replay *r){return r&&r->slot&&*r->slot==r&&r->context&&r->context->original_self==r->context&&pthread_equal(r->context->creator,pthread_self());}
 static struct replay_image *find(struct ssx3_native_render_frame_replay *r,const struct ssx3_native_render_frame_resource *v){for(struct replay_image *i=r->images;i;i=i->next)if(i->resource==v)return i;return NULL;}
 static enum ssx3_vk_status add_image(struct ssx3_native_render_frame_replay *r,const struct ssx3_native_render_frame_resource *v,unsigned written){
@@ -124,10 +126,17 @@ enum ssx3_vk_status ssx3_native_render_frame_replay_finish(struct ssx3_native_re
   }
   if(r->phase==DRAW_WAIT){s=ssx3_vk_runtime_draw_batch_wait(c,r->cursor->batch);if(s)return failed(r,s);r->cursor=r->cursor->next;r->phase=OPERATE;continue;}
   if(r->phase==CLEAR_WAIT){s=ssx3_native_image_clear_finish(&r->clear);if(s)return failed(r,s);s=ssx3_native_image_clear_close(&r->clear);if(s)return failed(r,s);r->cursor=r->cursor->next;r->phase=OPERATE;continue;}
+  if(r->phase==AA_WAIT){s=ssx3_vk_antialias_finish(r->cursor->aa,SSX3_VK_WAIT_NS);if(s)return failed(r,s);r->cursor=r->cursor->next;r->phase=OPERATE;continue;}
   if(r->phase==OPERATE){
    if(c->submission_in_use||c->command_state!=SSX3_VK_IDLE)return SSX3_VK_BUSY;
    if(!r->cursor){r->phase=IDLE;r->complete=1;return SSX3_VK_OK;}
    struct replay_op *op=r->cursor;enum ssx3_native_render_frame_operation_kind k=ssx3_native_render_frame_kind(op->source);
+   if(k==SSX3_RENDER_FRAME_ANTIALIAS){
+    const struct ssx3_native_render_frame_antialias *a=ssx3_native_render_frame_antialias_value(op->source);
+    if(!a)return failed(r,SSX3_VK_ARGUMENT);
+    s=ssx3_vk_antialias_begin(c,&op->aa,image(r,ssx3_native_render_frame_resource(op->source,0)),(enum ssx3_vk_antialias_mode)a->mode,a->viewport);
+    if(s)return failed(r,s);r->phase=AA_WAIT;continue;
+   }
    if(k==SSX3_RENDER_FRAME_CLEAR){
     const struct ssx3_native_render_frame_clear *v=ssx3_native_render_frame_clear_value(op->source);uint32_t level;
     if(!v||!ssx3_native_render_frame_color_level(op->source,&level))return failed(r,SSX3_VK_ARGUMENT);
@@ -180,12 +189,13 @@ enum ssx3_vk_status ssx3_native_render_frame_replay_close(struct ssx3_native_ren
   if(!r->clear.active)return SSX3_VK_NATIVE;
   s=ssx3_native_image_clear_close(&r->clear);if(s)return s;
  }
+ if(r->cursor&&r->cursor->aa){s=ssx3_vk_antialias_close(&r->cursor->aa);if(s)return s;}
  /* Retire the actual currently submitted batch before visiting older
   * prepared batches: their close must not consume this later fence. */
  if(r->cursor&&r->cursor->batch){
   s=ssx3_vk_runtime_draw_batch_close(c,&r->cursor->batch);if(s)return s;
  }
- while(r->operations){struct replay_op *p=r->operations;if(p->batch){s=ssx3_vk_runtime_draw_batch_close(c,&p->batch);if(s)return s;}if(p->level_view)vkDestroyImageView(c->device,p->level_view,NULL);r->operations=p->next;free(p);}
+ while(r->operations){struct replay_op *p=r->operations;if(p->aa){s=ssx3_vk_antialias_close(&p->aa);if(s)return s;}if(p->batch){s=ssx3_vk_runtime_draw_batch_close(c,&p->batch);if(s)return s;}if(p->level_view)vkDestroyImageView(c->device,p->level_view,NULL);r->operations=p->next;free(p);}
  while(r->images){struct replay_image *i=r->images;if(i->owned_image){s=ssx3_vk_image_close(c,&i->image);if(s)return s;}r->images=i->next;free(i);}
  if(r->borrowed)ssx3_native_render_frame_version_release(r->frame);free(r);*slot=NULL;return SSX3_VK_OK;
 }

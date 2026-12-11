@@ -1552,7 +1552,8 @@ ssx3_native_graphics_outcome ssx3_startup_native_graphics_image_call(
  ssx3_startup_native_graphics_producer *p, struct ssx3_native_image_call *q)
 {
  if(!producer_owner(p)||!q)return result(SSX3_NATIVE_GRAPHICS_ARGUMENT);
- if(q->operation>SSX3_IMAGE_COPY_COLOR ||
+ if(q->operation>SSX3_IMAGE_AA_CLOSE ||
+    (q->operation==SSX3_IMAGE_AA_BEGIN&&(!q->color_surface||q->aa_index>=2||(q->aa_mode!=1&&q->aa_mode!=2))) ||
     ((q->operation==SSX3_IMAGE_COPY_COLOR)&&(!q->readback_transfer||!q->color_surface||!q->depth_surface)) ||
     ((q->operation==SSX3_IMAGE_READBACK||q->operation==SSX3_IMAGE_READBACK_FINISH||q->operation==SSX3_IMAGE_READBACK_CLOSE)&&(!q->readback_transfer||!q->color_surface)) ||
     ((q->operation==SSX3_IMAGE_FRAME_BEGIN||q->operation==SSX3_IMAGE_FRAME_ABORT)&&!q->frame_slot) ||
@@ -1725,12 +1726,23 @@ static int source_step(ssx3_startup_native_graphics *c)
   if(!atomic_load_explicit(&c->source_parked,memory_order_acquire))return EAGAIN;
   int e=pthread_mutex_lock(&c->mutex);if(e)return e;
   int busy=!c->producer||!c->producer->targets_action||c->opening||c->stopping||c->loading||c->display_query.pending||c->present.active||c->producer->op.active||c->producer->draw_active;
-  if(!busy){c->video_resize_gate=1;c->source_old_width=c->options.native.service.factory.surface_width;c->source_old_height=c->options.native.service.factory.surface_height;c->source_old_scale=c->source_scale;c->source_phase=2;}
+  if(!busy){c->video_resize_gate=1;c->source_old_width=c->options.native.service.factory.surface_width;c->source_old_height=c->options.native.service.factory.surface_height;c->source_old_scale=c->source_scale;c->source_phase=11;}
   pthread_mutex_unlock(&c->mutex);if(busy)return EAGAIN;
  }
  struct ssx3_host_graphics_configuration q;int e=source_plan(c,&q);if(e)return e;
+ if(c->source_phase==11){
+  e=ssx3_host_native_gpu_window_source_quiesce(c->window);
+  if(e==EAGAIN||e==EBUSY)return EAGAIN;
+  if(e){if(source_terminal(c))return ENODEV;c->source_error=e;c->source_phase=7;return e;}
+  c->source_phase=12;
+ }
+ if(c->source_phase==12){
+  e=source_command(c,SSX3_NATIVE_TARGETS_DISPOSE_AA,0,0);
+  if(e==EAGAIN||e==EBUSY)return EAGAIN;
+  if(e){if(c->video_terminal||source_terminal(c))return ENODEV;c->source_error=e;c->source_phase=7;return e;}
+  c->source_phase=2;
+ }
  if(c->source_phase==2){
-  e=ssx3_host_native_gpu_window_source_quiesce(c->window);if(e)return e!=EAGAIN&&e!=EBUSY&&source_terminal(c)?ENODEV:e;
   e=source_native_error(c,ssx3_host_native_gpu_window_source_change(c->window,&q,SSX3_GRAPHICS_SOURCE_PREPARE,&c->source_receipt));
   if(e==EAGAIN||e==EBUSY)return EAGAIN;
   if(c->video_terminal)return e?e:ENODEV;

@@ -61,10 +61,18 @@ static int live_surface_release(struct ssx3_graphics *g,struct ssx3_native_surfa
 {if(!*slot)return 0;struct ssx3_native_image_call q={.operation=SSX3_IMAGE_SURFACE_RELEASE,.surface_slot=slot};return live_call(g,&q);}
 static int live_image_release(struct ssx3_graphics *g,struct ssx3_native_texture **slot)
 {if(!*slot)return 0;int e=ssx3_graphics_forget_target_texture(g,*slot);if(e)return e;struct ssx3_native_image_call q={.operation=SSX3_IMAGE_RELEASE,.texture_slot=slot};return live_call(g,&q);}
+static int live_aa_dispose(struct ssx3_graphics *g)
+{
+ if(g->aa_active||g->aa_source_hold)return EBUSY;
+ if(g->aa_cached){struct ssx3_native_image_call q={.operation=SSX3_IMAGE_AA_CLOSE,.aa_active=g->aa_active,.aa_cached=g->aa_cached};int e=live_call(g,&q);g->aa_active=q.aa_active;g->aa_cached=q.aa_cached;if(e)return e;if(g->aa_active||g->aa_cached)return EBUSY;}
+ return 0;
+}
 static int live_detach(struct ssx3_renderer *r)
 {
  struct ssx3_graphics *g=r->graphics;struct ssx3_renderer_owner *owner=r->owner;int e;
  if(g->packet_count||g->packet_active||g->packet_flushing||g->draw_active||g->readback_surface||g->copy_destination||g->temporary_surface||g->pending_color||g->pending_depth||g->retired_color||g->retired_depth||g->pending_texture||g->retired_texture||g->draw_texture_hold[0]||g->draw_texture_hold[1]||g->draw_texture_hold[2])return EBUSY;
+ if(g->aa_active||g->aa_cached){struct ssx3_native_image_call q={.operation=SSX3_IMAGE_AA_CLOSE,.aa_active=g->aa_active,.aa_cached=g->aa_cached};e=live_call(g,&q);g->aa_active=q.aa_active;g->aa_cached=q.aa_cached;if(e)return e;if(g->aa_active||g->aa_cached)return EBUSY;}
+ if((e=live_surface_release(g,&g->aa_source_hold)))return e;
  if((g->color_target&&g->color_target!=r->default_color_target)||(g->depth_target&&g->depth_target!=r->default_depth_target))return EBUSY;
  if(g->clear_active){struct ssx3_native_image_call q={.operation=SSX3_IMAGE_CLEAR_CLOSE,.clear_work=&g->clear_work,.clear_active=g->clear_active};e=live_call(g,&q);g->clear_active=q.clear_active;if(e)return e;}
  if(g->clear_color_hold||g->clear_depth_hold||g->draw_color_hold||g->draw_depth_hold)return EBUSY;
@@ -123,5 +131,6 @@ int ssx3_renderer_live_targets(void *context,unsigned action,uint32_t width,uint
  struct ssx3_renderer *r=context;if(!r||!r->owner||!r->graphics)return EINVAL;if(r->graphics->failed||r->native_error)return EIO;
  if(action==SSX3_NATIVE_TARGETS_DETACH)return live_detach(r);
  if(action==SSX3_NATIVE_TARGETS_ATTACH)return live_attach(r,width,height);
+ if(action==SSX3_NATIVE_TARGETS_DISPOSE_AA)return live_aa_dispose(r->graphics);
  return EINVAL;
 }

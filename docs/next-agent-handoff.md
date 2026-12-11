@@ -7,33 +7,32 @@ PR #2 is merged; Settings/widescreen branch remains active. Uber is deferred.
 
 ## Current checkpoint
 
-Video Image Quality now stages Off/SSAA 2× per axis with v8 preferences, v1–v7
-migration, scaled-extent/device admission and live physical target/factor recovery.
-Admitted frames retain their resolve policy through CPU/GPU output, gamma repaint,
-Replay and captures. Loading results now accept the full source-image bound through
-eight 64 MiB slots and a checked 512 MiB CPU arena; Vulkan's 256 MiB ledger is unchanged.
-Main/independent source review and frozen optimized Debug production-title/shader
-compilation passed. 1,282 CPU resolve/reference and 45 preference/capability cases
-passed; their unchanged production objects retain those passes after the loading
-budget fix. Real CPU queue 1080p-SSAA/full-64-MiB copy/read/retirement, view protection,
-cancellation and reuse passed. No game/window/GPU or live target transaction ran.
-GPU output, recovery/reuse, visual variants and sustained memory/performance remain
-PC8/PC9; MSAA and scene-before-HUD postprocess AA remain unimplemented.
+Image Quality now offers Off, FXAA 3.11, SMAA 1x and SSAA 2× per axis. Version-9
+Keep-only preferences migrate v1–v7 with Off and preserve valid v8 Off/SSAA.
+FXAA/SMAA use explicit scene/filter/UI command grouping, frame-owned quality and
+logical per-view rectangles, isolated actual Vulkan passes and real fence ownership.
+Capture/Replay includes the filter operation. Finished caches retire after Source
+parking/presenter quiescence before replacement backing allocation. Partial owners,
+timeout continuation, cancellation, recovery and shutdown have source backing.
+Main/independent source reviews and frozen optimized Debug production-title plus
+GLSL/SPIR-V build passed. 23 isolated configuration/capability and 47 CPU comparator
+policy cases passed; these do not execute real banks or GPU work. No new game,
+window, GPU or live target transaction ran. Filter appearance, HUD phase changes,
+split/Replay/capture, live recovery/reuse and sustained memory/performance remain
+PC8/PC9. Menu-only/movie-transition frames have no postprocess filter. MSAA is open.
 
-Final visual terrain detail is connected to the existing deferred point worker,
-with original state/selectors, patch/cache loans, cancellation and bank/cache/pool
-retirement; prior title compilation and twelve CPU loan cases retain their scope.
-Its shader appearance, split execution and live retirement remain T7g9. Terrain
-presets, desktop input and prior image-quality build/component evidence retain
-scope. Prior finite 1080p UI/HUD/movie/controller evidence is not whole-UI acceptance.
-Source pacing and physics remain 60 Hz.
+Prior SSAA resolve and large loading-result queue checks retain scope: eight 64 MiB
+CPU result slots reserve 512 MiB; the actual Vulkan ledger stays 256 MiB. Final visual
+terrain detail and terrain/desktop quality components retain their earlier scoped
+build/CPU evidence; actual effect appearance/retirement remains T7g9. Prior finite
+1080p UI/HUD/movie/controller evidence is not whole-UI acceptance. Clocks stay 60 Hz.
 
 ## Next work
 
-Object LOD has no reached selector; distance requires independent visual residency
-and coordinated visual consumers. Broader keyboard/mouse, translations, Auto/
-ultrawide, split/Replay/movie/PDA, sustained memory and fixed90Hz/high-refresh remain.
+Object LOD has no reached selector; distance needs independent visual residency
+and coordinated consumers. Broader desktop input, translations, Auto/ultrawide,
+split/Replay/movie/PDA, resource qualification and fixed 90 Hz/high-refresh remain.
 Tiling, seams/ramp joins, firework variants, physics child, unknown HUD senders,
 secondary curves and finish/Replay/return/Career/audio remain open. Asset overrides
-are open; wrong-piece sky joins remain unresolved after static audit (T7g8).
+and wrong-piece sky joins are open after the static audit (T7g8).
 No new game runs or publishing requested. Media/builds/saves/evidence stay outside Git.

@@ -19,7 +19,7 @@ struct ssx3_host_video_display {
 struct ssx3_host_video_capabilities {
  struct ssx3_host_video_display *displays;
  size_t display_count;
- uint32_t presentation_mask,render_max_width,render_max_height;
+ uint32_t presentation_mask,render_max_width,render_max_height,antialiasing_mask;
  uint32_t max_anisotropy,max_mip_bias_quarters;
 };
 struct ssx3_host_video_preferences;

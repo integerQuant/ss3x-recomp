@@ -64,12 +64,14 @@ int ssx3_renderer_grid_scene_submit(struct ssx3_renderer_grid_cache *cache,
  if(!cache||!r||!r->owner||!banks||!cache->queue_entries||!r->current_draw_state||!r->globals||
     cache->world!=r->owner->world||cache->group.entry_count>cache->queue_capacity)return 0;
  if(r->native_error)return 0;
+ enum ssx3_render_layer layer=r->command_layer;
  *r->current_draw_state=r->globals->default_state;
  struct ssx3_native_geometry_entry *first=cache->queue_entries;
  struct ssx3_native_geometry_entry *entry=first+cache->group.entry_count;
  struct ssx3_renderer_grid_patch *held=NULL;
  while(entry!=first) {
   --entry;
+  r->command_layer=entry->layer;
   struct ssx3_renderer_grid_patch *object=(struct ssx3_renderer_grid_patch *)entry->object;
   if(!ssx3_renderer_grid_patch_retain_existing(object))goto failed;
   held=object;
@@ -119,8 +121,9 @@ int ssx3_renderer_grid_scene_submit(struct ssx3_renderer_grid_cache *cache,
  }
  /* 1C2820 is an immediate return for this concrete stream. */
  cache->group.mapped=0;cache->group.entry_count=0;cache->group.pending=0;
- return 1;
+ r->command_layer=layer;return 1;
 failed:
+ r->command_layer=layer;
  ssx3_renderer_grid_patch_release(&held);
  ssx3_renderer_native_fail(r);return 0;
 }

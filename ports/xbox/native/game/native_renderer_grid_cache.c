@@ -493,6 +493,7 @@ int ssx3_renderer_grid_enqueue(struct ssx3_renderer_grid_cache *cache,struct ssx
  entry->object=&patch->geometry;
  uint32_t bits=mask&0x08080808u;
  entry->grid_index=(uint8_t)(((bits>>24)|(bits>>17)|(bits>>10)|(bits>>3))&15u);
+ entry->layer=r->command_layer;
  entry->priority_class=(uint8_t)((r->current_draw_state->sort_mode>>26)&63u);
  entry->record_mode=(uint8_t)ssx3_renderer_select_state_snapshot(r);
  if(r->native_error){cache->group.pending=was_pending;entry->object=previous?&previous->geometry:NULL;ssx3_renderer_grid_patch_release(&patch);return 0;}

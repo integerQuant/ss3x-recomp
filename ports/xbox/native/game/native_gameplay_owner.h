@@ -121,7 +121,7 @@ struct ssx3_native_gameplay_state {
  struct ssx3_ui_engine *ui; /* actual +48; distinct from the frontend engine. */
  struct ssx3_native_game_view_layout *views; /* actual +84 */
  int production_draw_error;
- struct {unsigned stage,transition,retire_prepared,retiring,terrain_detail,terrain_detail_valid;float elapsed;struct ssx3_sound_cancel_outcome cancel;} scene_frame;
+ struct {unsigned stage,transition,retire_prepared,retiring,terrain_detail,terrain_detail_valid,antialiasing;float elapsed;struct ssx3_sound_cancel_outcome cancel;} scene_frame;
  int transition_view_draw_failure; /* retained partial D32F0 operation */
  struct ssx3_gameplay_viewport_effect *viewport_effect; /* actual +64, 140550 */
  struct ssx3_transition_manager *transition[2]; /* actual +5C/+60 */

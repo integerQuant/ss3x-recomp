@@ -52,6 +52,8 @@ struct ssx3_graphics {
     struct ssx3_native_surface *draw_color_hold, *draw_depth_hold;
     struct ssx3_native_texture *draw_texture_hold[3];
     unsigned draw_active;
+    struct ssx3_native_surface *aa_source_hold;
+    unsigned aa_active,aa_cached;
     struct ssx3_native_frame_packet *packets[SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT];
     struct ssx3_native_frame_packet_arena packet_arena;
     unsigned packet_count,packet_active,packet_flushing,frame_bound;
@@ -82,6 +84,8 @@ struct ssx3_graphics_material_inputs {
 };
 int ssx3_renderer_grid_material_inputs(enum ssx3_grid_material, struct ssx3_graphics_material_inputs *);
 int ssx3_graphics_flush(struct ssx3_graphics *);
+int ssx3_graphics_antialias(struct ssx3_graphics *,unsigned,unsigned,const uint32_t [4]);
+int ssx3_graphics_antialias_dispose(struct ssx3_graphics *);
 int ssx3_graphics_readback_color(struct ssx3_graphics *,struct ssx3_native_surface *,void *,size_t);
 int ssx3_graphics_copy_color(struct ssx3_graphics *,struct ssx3_native_surface *,struct ssx3_native_surface *);
 int ssx3_graphics_frame_capture_begin(struct ssx3_graphics *);

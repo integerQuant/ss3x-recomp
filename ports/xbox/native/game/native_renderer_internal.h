@@ -2,6 +2,7 @@
 #define SSX3_NATIVE_RENDERER_INTERNAL_H
 #include "native_renderer.h"
 #include "native_renderer_numeric.h"
+#include "native_command_order.h"
 #include "native_animated_points.h"
 #include "native_mesh_owner.h"
 #include "native_mesh_part_palette.h"
@@ -313,6 +314,7 @@ struct ssx3_renderer {
     int native_error;
     uint32_t player_draw_parameters[2][32];
     int32_t frame_number;
+    enum ssx3_render_layer command_layer;
     struct ssx3_matrix_slot *matrix_banks[2];
     struct ssx3_matrix_slot *selected_matrix;
     unsigned matrix_bank_enabled[2];
