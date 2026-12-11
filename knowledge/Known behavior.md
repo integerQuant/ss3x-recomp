@@ -28,6 +28,12 @@ still requires investigation before removing its guard.
 
 ## Authorized corrections
 
+- A fixed two-unit movement test would classify a rider moving 135 units per
+  second as stuck at 90 Hz and moving at 60 Hz. The timed mode-4 body contact
+  uses the original 120-unit-per-second boundary. Its directional relaxation
+  also uses the [step duration](Gameplay%20frames.md#explicit-player-step-duration).
+  The 60 Hz branch keeps the original arithmetic.
+
 - Normalizing or clamping on every 90 Hz step would apply the original ground
   correction 50 percent more often during continuous contact. The timed path
   retains two correction opportunities per three deadlines. The original path

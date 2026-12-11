@@ -166,9 +166,18 @@ Wall alignment receives explicit seconds. Contact prediction keeps its original
 simulation-rate conversion. Material angular integration preserves its original
 PC24 division at 60 Hz. Wind now scales its explicit velocity-gap relaxation by
 legacy-frame duration, retaining the original 60 Hz gain/order. This is an Euler
-conversion, not exact equality of trajectories across rates. Actor reaction
-accumulators, discrete counters, moving-world/rail motion and mode-4 movement
-thresholds remain separate adaptation work.
+conversion, not exact equality of trajectories across rates. Actor reactions and moving-world intervals have separate owners below.
+
+[Mode 4](../ports/xbox/native/game/native_player_mode4_frame.c) compares actual
+post-displacement travel with two units per original frame, or four thirds
+per 90 Hz sample. Only accepted body contacts update the position and timer.
+The strict half-second escape threshold and collision impulses stay unchanged.
+For a fixed unit normal the velocity correction preserves relative speed and
+multiplies the tangent-to-normal ratio by the residual. Applying the residual
+to the power of the step length in original frames preserves that ratio over
+equal time. Extrapolating blends outside the decay range retain discrete 60 Hz
+cadence. CPU checks cover matched time, moving surfaces, the travel boundary
+and escape. Changing normals and sparse contacts still need comparison.
 
 Player animation now receives independent absolute sampling and advancement
 inputs: kind 11 retains its original absolute sample while channel/fade clocks

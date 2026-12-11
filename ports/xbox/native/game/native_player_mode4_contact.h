@@ -1,6 +1,7 @@
 #ifndef SSX3_NATIVE_PLAYER_MODE4_CONTACT_H
 #define SSX3_NATIVE_PLAYER_MODE4_CONTACT_H
-struct ssx3_player;struct ssx3_render_world;struct ssx3_menu_mesh_scene;struct ssx3_player_reset_services;
+#include <stdint.h>
+struct ssx3_player_step_time;struct ssx3_player;struct ssx3_render_world;struct ssx3_menu_mesh_scene;struct ssx3_player_reset_services;
 /* Physics+D0's distinct mode-4 contact cells, shared by entry and frames. */
 struct ssx3_player_mode4_contact {
  float collision_axis_00[4]; /* 46E10 publishes the actual Physics+D0 vector. */
@@ -8,6 +9,8 @@ struct ssx3_player_mode4_contact {
  int path_id_24; /* 46E10 publishes the selected path ID, or -1. */
  float position_30[4],value_40; /* 47D30 accumulates a floating duration. */
 };
+int ssx3_player_mode4_progress(struct ssx3_player_mode4_contact *,const float [4],const struct ssx3_player_step_time *,int *);
+int ssx3_player_mode4_relax_velocity(float [4],const float [4],const float [4],float,float,const struct ssx3_player_step_time *,uint64_t);
 int ssx3_player_mode4_enter(struct ssx3_player_mode4_contact *,struct ssx3_player *,
  const struct ssx3_menu_mesh_scene *,const struct ssx3_render_world *);
 int ssx3_player_mode4_exit(struct ssx3_player *,float unused);

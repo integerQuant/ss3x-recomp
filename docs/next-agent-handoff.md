@@ -26,7 +26,8 @@ Title/lifecycle and delivery, pause, timing and order CPU scopes passed.
 Stream and simulation pending-state handback retains the owed Player suffix
 across skipped rows. Builds and CPU Replay admission/input checks passed.
 Manager replacement, recording, destructive transitions and actual gameplay
-remain unqualified. Complete remaining PC11 variants and qualify grounded motion.
+remain unqualified. Mode-4 travel and relative velocity corrections passed
+builds and numeric CPU checks. Qualify grounded motion and sparse contacts.
 Private Replay codec/input-track staging needs real post-suffix V1 production/proof,
 event receipts and actual save/load/input/seek consumers. Private decoder image
 work needs atomic group identity, clock anchors, imported views and rollback.
