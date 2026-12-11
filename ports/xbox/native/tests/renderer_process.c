@@ -1893,6 +1893,7 @@ int ssx3_test_causal_owner_retirement(void);
 int ssx3_test_basic_motion_receipt(void);
 int ssx3_test_menu_physics_pose(void);
 int ssx3_test_physics_epoch(void);
+int ssx3_test_player_pose_rejoin(void);
 static void check_player_step_cancellation(void)
 {
  struct ssx3_native_gameplay_state game={0};struct ssx3_player_manager manager={0};
@@ -1945,6 +1946,7 @@ int main(int argc,char **argv)
   if(!ssx3_native_numeric_thread_init())return 1;
   if(!ssx3_test_physics_epoch()){fprintf(stderr,"NATIVE_PHYSICS_EPOCH_FAILURE\n");return 1;}
   if(!ssx3_test_menu_physics_pose()){fprintf(stderr,"NATIVE_PHYSICS_POSE_FAILURE\n");return 1;}
+  if(!ssx3_test_player_pose_rejoin()){fprintf(stderr,"NATIVE_PLAYER_POSE_REJOIN_FAILURE\n");return 1;}
   check_player_step_cancellation();
   fprintf(stderr,"NATIVE_PHYSICS_POSE_PASS declared_completed_history_sampling_and_empty_owner_retirement\n");return 0;
  }

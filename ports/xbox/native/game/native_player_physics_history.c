@@ -43,6 +43,12 @@ int ssx3_player_step_poses_complete(struct ssx3_player_manager *m)
   if(!p||step->pose_scenes[i]!=ssx3_menu_scene_lifetime_scene(p->scene_lifetime))return EBUSY;
   e=ssx3_menu_scene_physics_admit(step->pose_scenes[i],&step->poses[i]);if(e)return e;
  }
- for(unsigned i=0;i<step->count;i++)ssx3_menu_scene_physics_commit(step->pose_scenes[i],&step->poses[i]);
+ for(unsigned i=0;i<step->count;i++){
+  struct ssx3_player *p=step->roster[i];
+  memcpy(p->physics_pose_position,p->motion.position,sizeof p->physics_pose_position);
+  memcpy(p->physics_pose_orientation,p->orientation,sizeof p->physics_pose_orientation);
+  p->physics_pose_matrix_generation=step->pose_scenes[i]->matrix_generation;
+  ssx3_menu_scene_physics_commit(step->pose_scenes[i],&step->poses[i]);
+ }
  ++m->physics_steps;return 0;
 }

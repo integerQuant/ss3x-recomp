@@ -2,6 +2,10 @@
 #include "native_menu_scene_pose.h"
 #include "native_menu_mesh_scene.h"
 #include "native_renderer_numeric.h"
+#include "native_player_owner.h"
+#include "native_menu_animation_owner.h"
+#include "native_mesh_hierarchy_asset.h"
+#include "native_renderer_owner.h"
 #include <errno.h>
 #include <math.h>
 #include <stdlib.h>
@@ -12,6 +16,65 @@ static int physics_pose_commit(struct ssx3_menu_mesh_scene *scene,struct ssx3_na
  if(!e)e=ssx3_menu_scene_physics_admit(scene,&candidate);
  if(!e)ssx3_menu_scene_physics_commit(scene,&candidate);
  if(candidate.pose){ssx3_menu_physics_pose_release(&candidate);return 0;}return !e;
+}
+int ssx3_test_player_pose_rejoin(void)
+{
+ struct ssx3_menu_mesh_scene *scene=NULL;struct ssx3_menu_animation_owner *animation=NULL;
+ struct ssx3_menu_pose_snapshot *held=NULL;struct ssx3_player player={0};int ok=0;
+ struct ssx3_mesh_hierarchy_node nodes[12]={0};
+ struct ssx3_mesh_hierarchy_asset hierarchy={.nodes=nodes,.count=12};
+ struct ssx3_menu_mesh_scene_group group={.hierarchy=&hierarchy,.weight_group=-1};
+ struct ssx3_render_world world={0};world.homogeneous_origin[3]=1.0f;
+ static const char *const names[12]={"lowerspine","head","bicepleft","forearmleft","bicepright","forearmright",
+  "thighleft","shinleft","thighright","shinright","boardroot","boardchild"};
+ const float identity[8]={0,0,0,1,0,0,0,1};
+ if(!ssx3_menu_mesh_scene_construct(&scene))goto done;
+ scene->groups=&group;scene->group_count=1;scene->pose_count=12;
+ scene->bone_positions=calloc(12,sizeof *scene->bone_positions);scene->bone_rotations=calloc(12,sizeof *scene->bone_rotations);
+ scene->bone_transforms=calloc(12,sizeof *scene->bone_transforms);scene->pose_current=calloc(12,sizeof *scene->pose_current);
+ scene->scaled_pose=calloc(12,sizeof *scene->scaled_pose);
+ if(!scene->bone_positions||!scene->bone_rotations||!scene->bone_transforms||!scene->pose_current||!scene->scaled_pose)goto done;
+ for(unsigned i=0;i<4;i++)scene->scale[i]=1.0f;
+ for(unsigned i=0;i<12;i++){
+  memcpy(nodes[i].name,names[i],strlen(names[i])+1);nodes[i].parent=i==0||i==10?-1:i==11?10:0;
+  nodes[i].transform_inputs[0][3]=1.0f;nodes[i].transform_inputs[1][3]=1.0f;
+ }
+ nodes[1].transform_inputs[0][2]=10.0f;scene->ready=1;
+ if(!ssx3_menu_animation_owner_create(&animation,scene,identity))goto done;
+ struct ssx3_menu_animation_node *node=ssx3_menu_animation_node_create(animation,2,5,identity);if(!node)goto done;
+ node->channel[0].time=3.0f;node->event_active=7;node->event_new=2;
+ struct ssx3_menu_animation_node saved=*node;
+ player.load_prefix.animation.animation=animation;player.load_prefix.binding.board_root=10;player.load_prefix.binding.board_child=11;
+ player.load_state=7;player.physics.constructed=1;player.physics.submode=13;player.orientation[3]=1.0f;
+ player.motion.position[0]=100.0f;player.motion.position[3]=1.0f;player.velocity[0]=12.0f;player.reset.value_36c=0.75f;
+ if(ssx3_player_rider_collision_open(&player.motion)||ssx3_player_rider_collision_setup(&player.motion,scene,1.0f))goto done;
+ if(ssx3_player_rejoin_pose(&player,scene,&world)||scene->bone_transforms[0][0]!=100.0f||scene->bone_transforms[1][2]!=10.0f||
+    scene->pose_snapshot->current[0][12]!=100.0f||!player.motion.rider->configured||player.motion.rider->root.center[0]!=100.0f||
+    scene->physics_history.current.pose||scene->physics_history.previous.pose||memcmp(node,&saved,sizeof saved))goto done;
+ held=ssx3_menu_scene_pose_borrow(scene);if(!held)goto done;
+ struct ssx3_native_physics_stamp time={1,1,1,90,0};if(!physics_pose_commit(scene,&time))goto done;
+ player.motion.position[0]=200.0f;
+ if(ssx3_player_rejoin_pose(&player,scene,&world)||scene->bone_transforms[0][0]!=200.0f||held->current[0][12]!=100.0f||
+    scene->physics_history.current.pose||scene->physics_history.previous.pose||player.velocity[0]!=12.0f||
+    player.reset.value_36c!=0.75f||player.orientation[3]!=1.0f||memcmp(node,&saved,sizeof saved))goto done;
+ float roots[2][8];memcpy(roots[0],identity,sizeof identity);memcpy(roots[1],identity,sizeof identity);
+ roots[0][0]=roots[1][0]=900.0f;
+ if(!ssx3_menu_scene_compose_pose(scene,(const float (*)[8])roots,&world))goto done;
+ player.effect_owner_active=1;
+ if(ssx3_player_rejoin_pose(&player,scene,&world)||scene->pose_snapshot->current[0][12]!=900.0f||
+    player.motion.rider->root.center[0]!=900.0f||player.motion.position[0]!=200.0f||memcmp(node,&saved,sizeof saved))goto done;
+ uint64_t cut=scene->physics_history.cut,generation=scene->matrix_generation;
+ if(ssx3_player_rejoin_pose(&player,scene,NULL)!=EINVAL||scene->physics_history.cut!=cut||scene->matrix_generation!=generation)goto done;
+ ssx3_player_rider_collision_close(&player.motion);
+ if(ssx3_player_rejoin_pose(&player,scene,&world)!=ENODATA||scene->physics_history.cut!=cut||scene->matrix_generation!=generation)goto done;
+ if(ssx3_player_rider_collision_open(&player.motion)||ssx3_player_rider_collision_setup(&player.motion,scene,1.0f)||
+    ssx3_player_rejoin_pose(&player,scene,&world)||scene->pose_snapshot->current[0][12]!=900.0f)goto done;
+ ok=1;
+done:
+ ssx3_player_rider_collision_close(&player.motion);ssx3_menu_animation_owner_destroy(&animation);
+ if(scene){ssx3_menu_mesh_scene_close(scene);free(scene);}
+ if(held&&held->current[0][12]!=100.0f)ok=0;
+ ssx3_menu_scene_pose_release(&held);return ok;
 }
 int ssx3_test_menu_physics_pose(void)
 {

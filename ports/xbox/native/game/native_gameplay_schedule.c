@@ -139,7 +139,7 @@ int ssx3_gameplay_schedule_legacy(struct ssx3_native_gameplay_state *g,int *comp
  if(s->stage){int done=0;e=ssx3_gameplay_schedule_step(g,&done);if(e)return e;if(!done)return EBUSY;}
  if(!g->players->frame.active||!g->players->frame.prefix_done){int ready=0;e=ssx3_player_manager_domain_begin(g->players,s,&ready);if(e)return e;if(!ready)return EBUSY;}
  e=ssx3_player_manager_domain_finish(g->players,s,completed);
- if(e==EAGAIN)return failed(g,ENOTSUP);
+ if(e&&g->players->frame.error)return failed(g,e);
  if(*completed)s->legacy=0;return e;
 }
 int ssx3_gameplay_schedule_abort_continue(struct ssx3_native_gameplay_state *g,struct ssx3_sound_cancel_outcome *out)

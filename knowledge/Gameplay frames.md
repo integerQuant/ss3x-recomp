@@ -472,10 +472,22 @@ A separate physics-only transaction now snapshots the actual roster without
 claiming that the legacy prefix ran. Its 90 Hz step requires a prepared deadline
 and actual completed World step; release preserves the legacy tick and decisions.
 The persistent count advances only on completed physics and resets at the genuine
-legacy suffix, joined cancellation or epoch cut. Legacy completion can use the
-latest committed pose only when its Scene stamp, roster and discontinuity cut
-still match. A stale/reset pose remains guarded; no future physics is advanced
-to finish an earlier legacy suffix. The ordinary facade remains 60 Hz.
+legacy suffix, joined cancellation or epoch cut. Legacy completion reuses a
+committed pose only when its Scene stamp, matrix generation, live Player position
+and orientation, roster and discontinuity cut still match. The zero-step/reset
+join evaluates current animation channels and composes actual Player geometry
+without advancing input, animation time, physical counters or deadline debt.
+Script-owned Players keep the geometry composed by their completed legacy Script
+producer and publish its actual matrices. Rejoined poses cut interpolation history
+without receiving a physical timestamp. A completed join stays owned across
+pending suffix callbacks; failures retain the frame and its actual child cleanup.
+No future physics is advanced to finish an earlier suffix. The ordinary facade
+remains 60 Hz. Main source review and optimized Debug title/lifecycle builds
+passed. Declared numeric CPU checks passed current-root/head composition, unchanged
+animation node/time/events and physical state, precomposed effect geometry,
+unstamped history cuts, retained immutable snapshots and collision close/refusal/
+reopen. Actual Manager/reset/Script, active authored animation and nonempty failure
+retirement remain unqualified.
 
 The [world domain](../ports/xbox/native/game/native_grid_actor_process.c) binds
 the real Source actor, caller identity, World, spatial/render owners and rail
@@ -550,9 +562,10 @@ spatial publication precede Player physics; the legacy prefix/suffix retain thei
 own continuation. Abort excludes an executing coupled step and joins Player/input
 then actual World retirement before releasing ownership.
 
-This route has no live activation producer yet. Reset/teleport pose rejoining,
-startup cases with no intervening physical pose, pause/resume and transition
-policy, literal Mission input and versioned Replay remain admission dependencies.
+This route has no live activation producer yet. Reset/teleport and initial
+zero-step pose rejoining have guarded source integration; actual reset/Script
+execution, pause/resume and transition policy, literal Mission input and versioned
+Replay remain admission dependencies.
 V1 Replay input/capture/restore still decline the 90 Hz session. Coherent camera,
 World/effects and read-only sampled rendering remain separate. Live gameplay and
 its original input/update/draw route stay at 60 Hz.

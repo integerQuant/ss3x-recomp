@@ -28,6 +28,13 @@ still requires investigation before removing its guard.
 
 ## Authorized corrections
 
+- The guarded cross-rate legacy suffix previously refused stale/reset or initial
+  zero-step poses. It now composes current geometry without earning a future
+  physics step, preserving live geometry proof, discontinuity cuts and pending
+  suffix ownership. Main source review, title/lifecycle builds and declared numeric
+  pose/state/lifetime checks passed; actual Manager/reset/Script execution is open.
+  [Manager domains](Gameplay%20frames.md#manager-and-moving-world-domains) owns scope.
+
 - Retain render interpolation history at actual completed Player steps rather
   than inferring time from Scene publications, which can include weight-only
   changes. Preserve discontinuities and generate separate presentation samples.

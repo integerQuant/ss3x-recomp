@@ -21,6 +21,7 @@
 #include "native_menu_scene_lifetime.h"
 #include "native_menu_animation_update.h"
 #include "native_menu_mesh_scene.h"
+#include "native_menu_scene_pose.h"
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
@@ -197,14 +198,37 @@ static int domain_leave(struct ssx3_player_manager *m,struct ssx3_native_actor_o
 {
  m->frame_executing=0;int ended=ssx3_native_actor_operation_end(operation);m->frame_operation=NULL;return e?e:ended;
 }
+static int player_physics_proof(const struct ssx3_player_manager *m,const struct ssx3_player *p,const struct ssx3_menu_mesh_scene *scene)
+{
+ if(!scene)return ENODATA;
+ const struct ssx3_menu_physics_history *h=&scene->physics_history;
+ if(!m->physics_steps||!h->current.pose)return ENODATA;
+ if(scene->pose_pending||!scene->pose_snapshot||h->current.cut!=h->cut||h->current.time.owner!=m->physics_generation||
+    h->current.time.epoch!=m->physics_epoch||h->current.time.step!=m->physics_steps||h->current.time.rate!=90||
+    h->current.pose->origin!=scene->pose_origin||h->current.pose->matrix_generation!=scene->matrix_generation||
+    p->physics_pose_matrix_generation!=scene->matrix_generation||
+    memcmp(p->physics_pose_position,p->motion.position,sizeof p->physics_pose_position)||
+    memcmp(p->physics_pose_orientation,p->orientation,sizeof p->physics_pose_orientation)||
+    memcmp(h->current.scale,scene->scale,sizeof h->current.scale))return ESTALE;
+ return 0;
+}
 static int current_physics_proof(struct ssx3_player_manager *m)
 {
- if(!m->physics_steps)return ENODATA;
  for(unsigned i=0;i<m->frame.count;i++){
   struct ssx3_player *p=m->frame.roster[i];struct ssx3_menu_mesh_scene *scene=ssx3_menu_scene_lifetime_scene(p->scene_lifetime);
-  if(!scene)return ENODATA;const struct ssx3_menu_physics_history *h=&scene->physics_history;
-  if(!h->current.pose||h->current.cut!=h->cut||h->current.time.owner!=m->physics_generation||
-     h->current.time.epoch!=m->physics_epoch||h->current.time.step!=m->physics_steps||h->current.time.rate!=90)return ESTALE;
+  int e=player_physics_proof(m,p,scene);if(e)return e;
+ }
+ return 0;
+}
+static int rejoin_physics_pose(struct ssx3_player_manager *m,const struct ssx3_player_reset_services *s)
+{
+ if(!s->render_world)return ENODATA;
+ for(unsigned i=0;i<m->frame.count;i++){
+  struct ssx3_player *p=m->frame.roster[i];
+  if(!ssx3_player_manager_frame_owns(m,i,p)||p->load_state!=7||p->load_reset_pending)return EBUSY;
+  struct ssx3_menu_mesh_scene *scene=ssx3_menu_scene_lifetime_scene(p->scene_lifetime);if(!scene)return ENODATA;
+  int e=player_physics_proof(m,p,scene);
+  if(e||p->effect_owner_active){if(e&&e!=ENODATA&&e!=ESTALE)return e;e=ssx3_player_rejoin_pose(p,scene,s->render_world);if(e)return e;}
  }
  return 0;
 }
@@ -280,7 +304,10 @@ int ssx3_player_manager_domain_finish(struct ssx3_player_manager *m,const void *
  if(m->domain_timing.prepared){e=EBUSY;goto out;}
  if(m->state3_pose_frame.stage||m->state3_pose_frame.executing){e=EBUSY;goto out;}
  if(m->frame.stage<3){e=EBUSY;goto out;}
- if(m->frame.stage==3&&m->domain_timing.owner){e=current_physics_proof(m);if(e==ENODATA||e==ESTALE){m->frame.pose_proven=0;e=EAGAIN;goto out;}if(e)goto out;m->frame.pose_proven=1;}
+ if(m->frame.stage==3&&!m->frame.pose_boundary&&m->domain_timing.owner){
+  struct ssx3_player_reset_services s={0};e=ssx3_player_manager_course_reset_inputs(m,&s);if(!e)e=rejoin_physics_pose(m,&s);
+  if(e){e=fail(m,e);goto out;}m->frame.pose_proven=1;
+ }
  if(m->frame.stage==3&&m->frame.count&&!m->frame.pose_count&&!m->frame.pose_proven){e=ENOTSUP;goto out;}
  if(m->frame.stage==3){m->frame.pose_boundary=1;struct ssx3_player_reset_services s={0};
   e=ssx3_player_manager_course_reset_inputs(m,&s);if(e){e=fail(m,e);goto out;}
