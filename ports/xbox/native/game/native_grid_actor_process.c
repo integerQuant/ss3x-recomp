@@ -4,6 +4,9 @@
 #include "native_game_process_context.h"
 #include "native_player_rail_update.h"
 #include "native_grid_actor_process.h"
+#include "native_player_step_time.h"
+#include "native_actor.h"
+#include "native_renderer_numeric.h"
 #include "native_grid_basic_owner.h"
 #include "native_grid_class15_owner.h"
 #include "native_grid_class14_owner.h"
@@ -13,6 +16,8 @@
 #include "native_grid_class9_owner.h"
 #include "native_grid_actor_binding.h"
 #include "native_grid_object.h"
+#include "native_grid_world.h"
+#include "native_scene_light_region.h"
 #include "native_grid_class4_owner.h"
 #include "native_grid_class4_attachments.h"
 #include "native_grid_class4_controller.h"
@@ -21,6 +26,7 @@
 #include <stdio.h>
 #include <stddef.h>
 #include <stdlib.h>
+#include <string.h>
 #include "native_grid_actor_counters.h"
 #include "native_game_effect_buckets.h"
 struct ssx3_grid_actor_cursor {
@@ -60,12 +66,13 @@ int ssx3_grid_actor_process_close(struct ssx3_grid_actor_process *p)
 {
  if(p&&p->danger_frame_borrowers)return EBUSY;
  if(!p||!p->changes)return EINVAL;
+ if(p->physics_running||p->physics_rate)return EBUSY;
  if(p->registry&&p->registry->traversals)return EBUSY;
  if(p->retirement_owned_active)return EBUSY;
  for(unsigned i=0;i<9;i++)if(p->buckets[i].active.first||p->buckets[i].pending.first||p->buckets[i].retiring||p->buckets[i].merge_active||p->buckets[i].merge_running||p->buckets[i].retirement_kind||p->buckets[i].cursors)return EBUSY;
  for(unsigned i=0;i<23;i++)if(p->class_count[i])return EBUSY;
  if(p->registry){p->registry->actor_owner[1]=NULL;p->registry->actor_owner[8]=NULL;p->registry=NULL;}
- p->source_counters=NULL;p->changes=NULL;return 0;
+ p->source_counters=NULL;p->source_actor=NULL;p->source_world=NULL;p->source_rail=NULL;p->changes=NULL;return 0;
 }
 static struct ssx3_grid_actor_list *list(struct ssx3_grid_actor *a)
 {
@@ -122,6 +129,7 @@ static void registry_place(struct ssx3_grid_actor *a)
 static int attach(struct ssx3_grid_actor_process *p,struct ssx3_grid_actor *a,unsigned bucket,unsigned cls,uint32_t id)
 {
  if(!p||!p->changes||!a||a->process||bucket>=9||cls>=23)return EINVAL;
+ if(p->physics_aborting)return EBUSY;
  if((p->buckets[bucket].retirement_kind&&!p->buckets[bucket].retirement_running)||(p->retirement_owned_active&&!p->buckets[1].retirement_running&&!p->buckets[8].retirement_running))return EBUSY;
  if(p->registry){
   if(bucket!=1&&(bucket!=8||cls!=6))return ENOTSUP;
@@ -179,12 +187,12 @@ static int actor_spatial(struct ssx3_grid_actor *a)
 static int registry_spatial(struct ssx3_game_effect_node *node)
 {
  struct ssx3_grid_actor *a=(struct ssx3_grid_actor *)((char *)node - offsetof(struct ssx3_grid_actor,registry_node));
- if(!a->process||a->process->danger_frame_borrowers||a->process->buckets[a->bucket].retirement_kind||a->process->retirement_owned_active)return EBUSY;
+ if(!a->process||a->process->physics_aborting||a->process->physics_running||a->process->danger_frame_borrowers||a->process->buckets[a->bucket].retirement_kind||a->process->retirement_owned_active)return EBUSY;
  return actor_spatial(a);
 }
 int ssx3_grid_actor_process_update_spatial(struct ssx3_grid_actor_process *p,unsigned bucket)
 {
- if(p&&p->danger_frame_borrowers)return EBUSY;
+ if(p&&(p->danger_frame_borrowers||p->physics_aborting))return EBUSY;
  if(!p||bucket>=9)return EINVAL;
  if(p->buckets[bucket].retiring||p->buckets[bucket].retirement_kind||p->retirement_owned_active)return EBUSY;
  return actor_traverse(p,bucket,NULL,NULL,NULL,1);
@@ -276,6 +284,7 @@ static int actor_process_flush(struct ssx3_grid_actor_process *p,unsigned bucket
 int ssx3_grid_actor_process_flush_continue(struct ssx3_grid_actor_process *p,unsigned bucket,const void *owner,int *pending)
 {
  if(!pending)return EINVAL;*pending=0;if(!p||bucket>=9||!owner)return EINVAL;
+ if(p->physics_aborting&&!p->physics_abort_running)return EBUSY;
  struct ssx3_grid_actor_bucket *b=&p->buckets[bucket];if(b->merge_owner&&b->merge_owner!=owner)return EBUSY;
  if(!b->merge_owner&&(b->merge_active||b->retiring))return EBUSY;b->merge_owner=owner;if(b->retiring)b->retiring->retire_pending=0;
  int e=actor_process_flush(p,bucket);if(e&&b->retiring&&b->retiring->retire_pending)*pending=1;
@@ -307,6 +316,14 @@ static int actor_update(struct ssx3_grid_actor *a,const struct ssx3_game_effect_
  struct ssx3_grid_world *world=c->world;struct ssx3_scene_spatial_owner *scene=c->scene;
  const struct ssx3_player_rail_process *coeff=c->rail;const struct ssx3_render_world *render=c->render;int e;
   if(!a->bound)return EINVAL;
+  if(a->process&&(a->process->physics_aborting||a->process->physics_running))return EBUSY;
+  if(a->process&&a->process->physics_rate){
+   if(a->process->physics_error)return a->process->physics_error;
+   if(a->kind==SSX3_GRID_ACTOR_BASIC)return ENOTSUP;
+   if(a->kind==SSX3_GRID_ACTOR_CLASS4&&a->class4)return ssx3_grid_class4_frame_effects(a->class4);
+   if(a->kind==SSX3_GRID_ACTOR_CLASS14&&a->class14)return ssx3_grid_class14_frame_effects(a->class14);
+   if(a->kind==SSX3_GRID_ACTOR_CLASS5||a->kind==SSX3_GRID_ACTOR_FLOAT_RAIL||a->kind==SSX3_GRID_ACTOR_SPRING_RAIL)return 0;
+  }
   if(a->kind==SSX3_GRID_ACTOR_HIDDEN_PATHS)e=0;
   else if(a->kind==SSX3_GRID_ACTOR_CLASS4&&a->class4)e=ssx3_grid_class4_frame(a->class4);
   else if(a->kind==SSX3_GRID_ACTOR_CLASS15&&a->class15)e=ssx3_grid_class15_frame(a->class15);
@@ -386,6 +403,7 @@ static int retire_actor(struct ssx3_grid_actor *a)
 int ssx3_grid_actor_retire_admit(const struct ssx3_grid_actor *a)
 {
  if(!a||!a->process)return 0;
+ if(a->process->physics_aborting&&!a->process->physics_abort_running)return EBUSY;
  if(a->process->danger_frame_borrowers)return EBUSY;
  const struct ssx3_grid_actor_bucket *b=&a->process->buckets[a->bucket];
  return b->merge_active&&b->merge_next==a&&!b->retirement_running?EBUSY:0;
@@ -463,6 +481,7 @@ static int retirement_sweep(struct ssx3_grid_actor_process *p,unsigned bucket,un
 static int retire_bucket_continue(struct ssx3_grid_actor_process *p,unsigned bucket,unsigned kind,unsigned category,const void *caller,struct ssx3_sound_cancel_outcome *out)
 {
  if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!p||bucket>=9||(kind==2&&category>255))return EINVAL;
+ if(p->physics_aborting&&!p->physics_abort_running)return EBUSY;
  int admitted=0,e=retirement_sweep(p,bucket,kind,category,caller,NULL,&admitted);struct ssx3_grid_actor_bucket *b=&p->buckets[bucket];
  if(admitted){out->operation_error=b->retirement_operation_error;out->cleanup_error=b->retirement_cleanup_error;}
  out->completed=admitted&&!b->retirement_kind;out->pending=admitted&&b->retirement_waiting&&!out->operation_error&&!out->cleanup_error;
@@ -493,7 +512,7 @@ int ssx3_grid_actor_process_owned_retired(const struct ssx3_grid_actor_process *
 {return p&&!p->retirement_owned_active&&ssx3_grid_actor_process_retired(p,1)&&ssx3_grid_actor_process_retired(p,8);}
 static int retire_owned_continue(struct ssx3_grid_actor_process *p,int *completed,struct ssx3_sound_cancel_outcome *out)
 {
- *completed=0;if(!p||!p->changes)return EINVAL;if(p->danger_frame_borrowers)return EBUSY;
+ *completed=0;if(!p||!p->changes)return EINVAL;if(p->physics_aborting||p->danger_frame_borrowers)return EBUSY;
  if((p->buckets[1].merge_owner&&p->buckets[1].merge_owner!=p)||(p->buckets[8].merge_owner&&p->buckets[8].merge_owner!=p))return EBUSY;
  if(p->buckets[1].cursors||p->buckets[8].cursors||(p->registry&&p->registry->traversals))return EBUSY;
  if(p->buckets[1].retirement_running||p->buckets[8].retirement_running)return EBUSY;
@@ -541,4 +560,140 @@ int ssx3_grid_actor_process_retirement_owned_handoff_error(struct ssx3_grid_acto
  for(unsigned i=0;i<2;i++){struct ssx3_grid_actor_bucket *b=&p->buckets[buckets[i]];
   if(!first)first=b->retirement_error;b->retirement_error=0;}
  p->retirement_owned_error=0;*diagnostic=first;return 0;
+}
+
+static struct ssx3_grid_class4_controller *physics_controller(const struct ssx3_grid_actor *a)
+{
+ struct ssx3_grid_class4_attachments *v=NULL;
+ if(a->kind==SSX3_GRID_ACTOR_CLASS4&&a->class4)v=a->class4->attachments;
+ else if(a->kind==SSX3_GRID_ACTOR_CLASS14&&a->class14)v=a->class14->attachments;
+ else if(a->kind==SSX3_GRID_ACTOR_CLASS0&&a->class0)v=a->class0->attachments;
+ return v?v->controller:NULL;
+}
+static int physics_supported(const struct ssx3_grid_actor *a)
+{
+ if(a->kind==SSX3_GRID_ACTOR_BASIC)return 0;
+ const struct ssx3_grid_class4_controller *c=physics_controller(a);
+ return !c||c->kind==SSX3_GRID_CLASS4_CONTROLLER_FIXED||c->kind==SSX3_GRID_CLASS4_CONTROLLER_TYPE2||c->kind==SSX3_GRID_CLASS4_CONTROLLER_PATH1;
+}
+static int physics_values_clear(const struct ssx3_grid_actor *a)
+{
+ if(a->kind==SSX3_GRID_ACTOR_CLASS4&&a->class4)return a->class4->force_4c==0.0f;
+ if(a->kind==SSX3_GRID_ACTOR_CLASS14&&a->class14){const struct ssx3_grid_class14_motion *m=&a->class14->motion;return m->force_40==0.0f&&m->torque_5c==0.0f&&m->torque_6c==0.0f;}
+ if(a->kind==SSX3_GRID_ACTOR_CLASS5&&a->class5){const struct ssx3_grid_deform_segments *s=&a->class5->segments;if(s->count<0||(!s->nodes&&s->count))return 0;for(int32_t i=0;i<s->count;i++){if(s->nodes[i].value_40!=0.0f)return 0;for(unsigned k=0;k<4;k++)if(s->nodes[i].force[k]!=0.0f)return 0;}return 1;}
+ if(a->rail&&(a->kind==SSX3_GRID_ACTOR_FLOAT_RAIL||a->kind==SSX3_GRID_ACTOR_SPRING_RAIL)){const struct ssx3_player_rail *r=a->rail;if(!r->nodes&&r->count)return 0;unsigned v=a->kind==SSX3_GRID_ACTOR_FLOAT_RAIL?0:3;for(size_t i=0;i<r->count;i++)for(unsigned k=0;k<4;k++)if(r->nodes[i].other_vectors[v][k]!=0.0f)return 0;}
+ return 1;
+}
+static int physics_clear(const struct ssx3_grid_actor *a)
+{return !a->contact_rate&&physics_values_clear(a);}
+int ssx3_grid_actor_physics_clean_actor(const struct ssx3_grid_actor *a)
+{return a&&physics_values_clear(a);}
+static int physics_world_admit(const struct ssx3_grid_actor_process *p)
+{
+ const struct ssx3_grid_world *w=p->source_world;
+ if(!w||!p->source_rail)return ENODATA;if(w->closing)return EBUSY;if(w->source_error)return w->source_error;
+ if(!w->world||!w->spatial_owner)return ENODATA;
+ if(w->world->grid_scene!=&w->scene||w->world->scene_spatial!=w->spatial_owner||!w->spatial_owner->world_owners)return ESTALE;
+ return 0;
+}
+int ssx3_grid_actor_physics_begin(struct ssx3_grid_actor_process *p,const void *owner,unsigned rate)
+{
+ if(!p||!p->changes||!owner)return EINVAL;if(rate!=90)return ENOTSUP;
+ if(!p->source_actor||!p->source_world||!p->source_rail)return ENODATA;if(!ssx3_native_actor_is_current(p->source_actor))return EPERM;
+ int e=physics_world_admit(p);if(e)return e;
+ if(p->physics_rate||p->physics_running||p->danger_frame_borrowers||p->retirement_owned_active||(p->registry&&p->registry->traversals))return EBUSY;
+ for(unsigned i=0;i<9;i++){struct ssx3_grid_actor_bucket *b=&p->buckets[i];if(b->pending.first||b->retiring||b->merge_active||b->retirement_kind||b->cursors)return EBUSY;
+  for(struct ssx3_grid_actor *a=b->active.first;a;a=a->next){if(!physics_supported(a))return ENOTSUP;if(!physics_clear(a))return EBUSY;}}
+ p->physics_error=0;p->physics_completed=0;p->physics_owner=owner;p->physics_rate=rate;return 0;
+}
+int ssx3_grid_actor_physics_end(struct ssx3_grid_actor_process *p,const void *owner,int *completed)
+{
+ if(!completed)return EINVAL;*completed=0;
+ if(!p||!p->changes||!owner||!p->physics_rate)return EINVAL;
+ if(p->physics_aborting)return EBUSY;
+ if(!p->source_actor)return ENODATA;if(!ssx3_native_actor_is_current(p->source_actor))return EPERM;if(p->physics_owner!=owner)return EBUSY;
+ if(p->physics_running||(p->registry&&p->registry->traversals))return EBUSY;
+ for(unsigned i=0;i<9;i++){struct ssx3_grid_actor_bucket *b=&p->buckets[i];if(b->pending.first||b->retiring||b->merge_active||b->retirement_kind||b->cursors)return EBUSY;
+  for(struct ssx3_grid_actor *a=b->active.first;a;a=a->next)if(!physics_clear(a))return EBUSY;}
+ for(unsigned i=0;i<9;i++)for(struct ssx3_grid_actor *a=p->buckets[i].active.first;a;a=a->next)
+  if(a->kind==SSX3_GRID_ACTOR_CLASS4&&a->class4&&a->class4->motion_rate==90){
+   a->class4->velocity_50=ssx3_native_original_mul_f32(a->class4->velocity_50,1.5f);
+   a->class4->motion_rate=0;a->class4->changed=1;
+  }
+ int error=p->physics_error;p->physics_rate=0;p->physics_error=0;p->physics_owner=NULL;*completed=1;return error;
+}
+int ssx3_grid_actor_physics_step(struct ssx3_grid_actor_process *p,const void *owner,struct ssx3_grid_world *world,struct ssx3_scene_spatial_owner *scene,const struct ssx3_player_rail_process *rail,const struct ssx3_render_world *render,const struct ssx3_player_step_time *time,int *completed)
+{
+ if(!completed)return EINVAL;*completed=0;int e=ssx3_player_step_time_validate(time);if(e)return e;
+ if(!p||!p->changes||!owner||!world||!scene||!rail||!render)return EINVAL;
+ if(p->physics_aborting)return EBUSY;
+ if(!p->source_actor)return ENODATA;if(!ssx3_native_actor_is_current(p->source_actor))return EPERM;if(p->physics_owner!=owner)return EBUSY;
+ e=physics_world_admit(p);if(e)return e;
+ if(world!=p->source_world||rail!=p->source_rail||world->spatial_owner!=scene||world->world!=render)return EINVAL;
+ if(!p->physics_rate||p->physics_rate!=time->rate)return EINVAL;if(p->physics_error)return p->physics_error;
+ if(p->physics_completed==UINT64_MAX)return EOVERFLOW;
+ if(p->physics_running||p->danger_frame_borrowers||p->retirement_owned_active||(p->registry&&p->registry->traversals))return EBUSY;
+ for(unsigned i=0;i<9;i++){struct ssx3_grid_actor_bucket *b=&p->buckets[i];if(b->pending.first||b->retiring||b->merge_active||b->retirement_kind||b->cursors)return EBUSY;
+  for(struct ssx3_grid_actor *a=b->active.first;a;a=a->next){
+   if(!physics_supported(a))return ENOTSUP;
+   struct ssx3_grid_class4_controller *controller=physics_controller(a);
+   if(controller&&(controller->scene!=scene||controller->render!=render))return EINVAL;
+   if(controller&&controller->kind==SSX3_GRID_CLASS4_CONTROLLER_TYPE2){int32_t count;memcpy(&count,&controller->activation_count,sizeof count);if(count<=0)return EBUSY;}
+   if(a->contact_rate&&a->contact_rate!=time->rate)return EBUSY;
+   if(!a->contact_rate&&!physics_clear(a))return EBUSY;
+   if(a->kind==SSX3_GRID_ACTOR_CLASS4&&a->class4&&(a->class4->scene!=scene||a->class4->render!=render))return EINVAL;
+   if(a->kind==SSX3_GRID_ACTOR_CLASS14&&a->class14&&(a->class14->scene!=scene||a->class14->render!=render))return EINVAL;
+   if(a->kind==SSX3_GRID_ACTOR_CLASS5&&a->class5&&(a->class5->scene!=scene||a->class5->render!=render))return EINVAL;
+   if(a->rail&&(a->kind==SSX3_GRID_ACTOR_FLOAT_RAIL||a->kind==SSX3_GRID_ACTOR_SPRING_RAIL)&&(a->rail->scene!=scene||a->rail->world!=world))return EINVAL;
+  }}
+ p->physics_running=1;
+ for(unsigned i=0;i<9&&!e;i++){struct ssx3_grid_actor_bucket *b=&p->buckets[i];struct ssx3_grid_actor_cursor cursor={.previous=b->cursors};b->cursors=&cursor;
+  for(struct ssx3_grid_actor *a=b->active.first;a&&!e;a=cursor.next){cursor.current=a;cursor.next=a->next;
+   if(!a->lifetime||!ssx3_scene_spatial_lifetime_retain(a->lifetime)){e=EBUSY;break;}
+   struct ssx3_grid_class4_controller *controller=physics_controller(a);
+   if(controller&&(controller->kind==SSX3_GRID_CLASS4_CONTROLLER_TYPE2||controller->kind==SSX3_GRID_CLASS4_CONTROLLER_PATH1)){int changed=0;e=ssx3_grid_class4_controller_update_time(controller,time,&changed);if(!e&&changed)a->source_flags|=1u;}
+   if(!e&&a->kind==SSX3_GRID_ACTOR_CLASS0&&controller)e=actor_spatial(a);
+   if(!e&&a->kind==SSX3_GRID_ACTOR_CLASS4&&a->class4){e=ssx3_grid_class4_integrate_time(a->class4,time);if(!e)e=actor_spatial(a);}
+   else if(!e&&a->kind==SSX3_GRID_ACTOR_CLASS14&&a->class14)e=ssx3_grid_class14_frame_time(a->class14,time);
+   else if(!e&&a->kind==SSX3_GRID_ACTOR_CLASS5&&a->class5)e=ssx3_grid_class5_frame_time(a->class5,time);
+   else if(!e&&a->kind==SSX3_GRID_ACTOR_FLOAT_RAIL&&a->rail)e=ssx3_player_float_rail_update_time(a->rail,world,scene,rail,render,time);
+   else if(!e&&a->kind==SSX3_GRID_ACTOR_SPRING_RAIL&&a->rail)e=ssx3_player_spring_rail_update_time(a->rail,scene,rail,render,time);
+   ssx3_scene_spatial_lifetime_release(a->lifetime);cursor.current=NULL;
+  }b->cursors=cursor.previous;
+ }
+ p->physics_running=0;if(e){p->physics_error=e;return e;}++p->physics_completed;*completed=1;return 0;
+}
+
+int ssx3_grid_actor_physics_abort_continue(struct ssx3_grid_actor_process *p,const void *owner,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};
+ if(!p||!p->changes||!owner||!p->physics_rate)return EINVAL;
+ if(!p->source_actor)return ENODATA;if(!ssx3_native_actor_is_current(p->source_actor))return EPERM;
+ if(p->physics_owner!=owner)return EBUSY;
+ if(p->physics_running||p->physics_abort_running||p->danger_frame_borrowers||(p->registry&&p->registry->traversals)||p->retirement_owned_active)return EBUSY;
+ p->physics_aborting=1;p->physics_abort_running=1;
+ int waiting=0,pending=0;
+ for(;;){int changed=0;
+  for(unsigned i=0;i<9;i++){
+   unsigned bit=1u<<i;if(p->physics_abort_done&bit)continue;
+   int admitted=0,e=retirement_sweep(p,i,1,0,p,&changed,&admitted);
+   struct ssx3_grid_actor_bucket *b=&p->buckets[i];
+   int child=b->retirement_operation_error?b->retirement_operation_error:b->retirement_cleanup_error;
+   if(!child&&b->retirement_error)child=b->retirement_error;
+   if(!child&&e&&e!=EBUSY&&e!=EAGAIN)child=e;
+   if(child&&!p->physics_abort_cleanup_error)p->physics_abort_cleanup_error=child;
+   if(admitted&&!b->retirement_kind&&ssx3_grid_actor_process_retired(p,i)){
+    p->physics_abort_done|=bit;b->retirement_operation_error=b->retirement_cleanup_error=0;continue;
+   }
+   if(!waiting||((waiting==EBUSY||waiting==EAGAIN)&&e&&e!=EBUSY&&e!=EAGAIN))waiting=e?e:EBUSY;
+   if(b->retirement_waiting)pending=1;
+  }
+  if(p->physics_abort_done==0x1ffu)break;
+  if(!changed){p->physics_abort_running=0;out->operation_error=p->physics_error;out->cleanup_error=p->physics_abort_cleanup_error;out->pending=pending!=0;return waiting?waiting:EBUSY;}
+  waiting=0;pending=0;
+ }
+ out->completed=1;out->operation_error=p->physics_error;out->cleanup_error=p->physics_abort_cleanup_error;
+ p->physics_abort_running=p->physics_aborting=p->physics_abort_done=0;
+ p->physics_rate=0;p->physics_owner=NULL;p->physics_error=p->physics_abort_cleanup_error=0;
+ return out->cleanup_error;
 }

@@ -1,5 +1,7 @@
 #include "native_grid_class14_motion.h"
 #include "native_renderer_numeric.h"
+#include "native_player_step_time.h"
+#include <errno.h>
 static float store(double x){return ssx3_native_pc24_store_extended(x);}
 static float clamp_angle(float x)
 {
@@ -36,4 +38,10 @@ void ssx3_grid_class14_integrate(struct ssx3_grid_class14_motion *m,int32_t freq
  m->velocity_68=store(ssx3_native_pc24_add_memory_extended(ssx3_native_pc24_mul_pair_extended(t,dt),m->velocity_68));
  m->angle_50=clamp_angle(m->angle_50);m->angle_60=clamp_angle(m->angle_60);
  m->force_40=m->torque_5c=m->torque_6c=0.0f;
+}
+
+int ssx3_grid_class14_integrate_time(struct ssx3_grid_class14_motion *m,const struct ssx3_player_step_time *time)
+{
+ if(!m)return EINVAL;int e=ssx3_player_step_time_validate(time);if(e)return e;
+ ssx3_grid_class14_integrate(m,(int32_t)time->rate);return 0;
 }

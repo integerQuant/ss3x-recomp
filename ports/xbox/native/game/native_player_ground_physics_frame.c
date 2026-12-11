@@ -690,7 +690,8 @@ static int ground_frame_after_surface(struct ssx3_player *p,const struct ssx3_pl
  if(found&&hit->object&&hit->object->actor){
   struct ssx3_player_ground_contact c={.object=hit->object,.material_part=hit->part,.segment=hit->triangle};
   memcpy(c.point,hit->point,16);memcpy(c.normal,hit->normal,16);memcpy(c.auxiliary0,hit->auxiliary0,16);memcpy(c.auxiliary1,hit->auxiliary1,16);
-  int e=ssx3_grid_actor_contact(hit->object->actor,&c,work->reaction);if(e)return e;
+  struct ssx3_player_step_time time;int e=ssx3_player_step_time_read(s,&time);if(e)return e;
+  e=ssx3_grid_actor_contact_time(hit->object->actor,&c,work->reaction,SSX3_GRID_CONTACT_FORCE,&time);if(e)return e;
  }
  int32_t material=p->surface_material_index;
  if(material!=2&&material!=3&&material!=13){

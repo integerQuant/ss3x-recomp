@@ -663,7 +663,7 @@ static int player_create_common(struct ssx3_player_lifetime **out,const struct s
   if(error)return record_error(life,error);
   life->constructed=1;return 0;
  }
- ssx3_player_human_initialize_measurements(human);
+ error=ssx3_player_human_initialize_measurements(human);if(error)return record_error(life,error);
  error=ssx3_player_human_acquire_replay_input(human,&game->replay->input);
  if(error)return record_error(life,error);
   life->constructed=1;return 0;
@@ -949,6 +949,7 @@ static int player_close_common_continue(struct ssx3_player_lifetime *life,struct
   ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_wait_child(c,out,e,&child);life->close_phase=2;
  }
  if(life->close_phase==2){
+  if(human){e=ssx3_native_input_delivery_retire(&human->input_delivery);if(e)return ssx3_runtime_cancel_pending(c,out,e);}
   if(life->input_owner){e=ssx3_native_game_actions_release_player(life->input_owner);if(e)return ssx3_runtime_cancel_pending(c,out,e);life->input_owner=NULL;p->input=NULL;}
   if(human){e=ssx3_player_human_release_replay_input(human);if(e)return ssx3_runtime_cancel_pending(c,out,e);}life->close_phase=3;
  }

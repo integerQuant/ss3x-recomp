@@ -52,7 +52,7 @@ struct ssx3_player_manager {
  unsigned frame_executing,contact_dispatching,physics_tick_present;
  uint32_t last_physics_tick;uint64_t contact_sequence,contact_completed,physics_generation;
  uint64_t physics_epoch,physics_steps;
- struct { unsigned active,stage,index,phase,count,prefix_done,paused; int error; uint32_t tick; struct ssx3_player *roster[6]; } frame;
+ struct { unsigned active,stage,index,phase,count,prefix_done,paused,domain,pose_boundary,animation_selected; uint64_t pose_count; int error; uint32_t tick; const void *domain_owner; struct ssx3_player *roster[6]; } frame;
  struct ssx3_player *players[6],*humans[2];
  struct ssx3_player_human *owned_humans[2];
  /* Native common views supplied by concrete AI constructors. Script target

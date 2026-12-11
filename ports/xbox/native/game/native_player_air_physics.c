@@ -355,7 +355,8 @@ static int air_physics_landing_surface(struct ssx3_player *p,const struct ssx3_p
   struct ssx3_player_ground_contact contact={.object=local->hit.object,.material_part=local->hit.part,.segment=local->hit.triangle};
   memcpy(contact.point,local->hit.point,16);memcpy(contact.normal,local->hit.normal,16);
   memcpy(contact.auxiliary0,local->hit.auxiliary0,16);memcpy(contact.auxiliary1,local->hit.auxiliary1,16);
-  e=ssx3_grid_actor_contact(local->hit.object->actor,&contact,impulse);if(e)return e;
+  struct ssx3_player_step_time time;e=ssx3_player_step_time_read(s,&time);if(e)return e;
+  e=ssx3_grid_actor_contact_time(local->hit.object->actor,&contact,impulse,SSX3_GRID_CONTACT_IMPULSE,&time);if(e)return e;
  }
  __m128 basis=_mm_loadu_ps(p->transform+4);
  __m128 tangent=air_physics_normalize(_mm_sub_ps(basis,_mm_mul_ps(normal,_mm_set1_ps(air_physics_dot(basis,normal)))),s->render_world);

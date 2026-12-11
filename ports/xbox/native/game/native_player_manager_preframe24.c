@@ -144,8 +144,10 @@ static int update_player(struct ssx3_player_manager *m,struct ssx3_player *p,con
  if(m->state3_preframe.phase==4){int e=ssx3_player_update_speed_limit(p);if(e)return e;m->state3_preframe.phase=5;}
  if(m->state3_preframe.phase==5){
   enum ssx3_numeric_order order=ssx3_native_original_compare_f32(p->contact_elapsed_4d0,0.0f);
-  if(order==SSX3_NUM_EQUAL||order==SSX3_NUM_GREATER)
-   p->contact_elapsed_4d0=ssx3_native_original_add_f32(p->contact_elapsed_4d0,0x1.111112p-6f);
+  if(order==SSX3_NUM_EQUAL||order==SSX3_NUM_GREATER){
+   float seconds=owner?owner->time.seconds:0x1.111112p-6f;
+   p->contact_elapsed_4d0=ssx3_native_original_add_f32(p->contact_elapsed_4d0,seconds);
+  }
   m->state3_preframe.phase=0;return 0;
  }
  return EINVAL;

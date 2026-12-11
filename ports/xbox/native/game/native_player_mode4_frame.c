@@ -238,7 +238,7 @@ static void mode4_contact_relax(struct ssx3_player *p,struct ssx3_player_process
 
 /* 473BD..47542: preserve the literal zero multiplication in the original
  * gravity/normal calculation and the actual actor +A8 callback. */
-static int mode4_contact_accelerate(struct ssx3_player *p,struct ssx3_player_process *process,
+static int mode4_contact_accelerate(struct ssx3_player *p,const struct ssx3_player_reset_services *s,struct ssx3_player_process *process,
  const struct ssx3_player_ground_contact *contact,float elapsed,float normal_speed)
 {
  __m128 normal=_mm_loadu_ps(contact->normal),gravity=_mm_loadu_ps(process->mode4_gravity);
@@ -253,7 +253,8 @@ static int mode4_contact_accelerate(struct ssx3_player *p,struct ssx3_player_pro
  }
  if(contact->object&&contact->object->actor){
   float impulse[4];_mm_storeu_ps(impulse,_mm_sub_ps(gravity,zero_term));
-  int e=ssx3_grid_actor_contact(contact->object->actor,contact,impulse);if(e)return e;
+  struct ssx3_player_step_time time;int e=ssx3_player_step_time_read(s,&time);if(e)return e;
+  e=ssx3_grid_actor_contact_time(contact->object->actor,contact,impulse,SSX3_GRID_CONTACT_FORCE,&time);if(e)return e;
  }
  __m128 velocity=_mm_add_ps(_mm_loadu_ps(p->velocity),_mm_mul_ps(acceleration,_mm_set1_ps(elapsed)));
  _mm_storeu_ps(p->velocity,velocity);
@@ -425,7 +426,7 @@ int ssx3_player_mode4_first_frame(struct ssx3_player *p,
   if(accepted){
    float offset,tilt;
    mode4_contact_relax(p,process,pose,&contact,elapsed,&offset,normal_speed);
-   e=mode4_contact_accelerate(p,process,&contact,elapsed,normal_speed);if(e)return e;
+   e=mode4_contact_accelerate(p,s,process,&contact,elapsed,normal_speed);if(e)return e;
    e=mode4_contact_steer(p,s,process,&contact,elapsed,offset,speed_term,speed_squared,&tilt);if(e)return e;
    e=mode4_contact_orientation(p,s,&contact,tilt);if(e)return e;
   }else mode4_contact_declined(p,pose,&contact);

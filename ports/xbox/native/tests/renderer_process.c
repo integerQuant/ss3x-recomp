@@ -1884,6 +1884,9 @@ int ssx3_test_player_wall_time(void);
 int ssx3_test_player_decay_time(void);
 int ssx3_test_control_snapshot(void);
 int ssx3_test_snapshot_input_packets(void);
+int ssx3_test_input_delivery(void);
+int ssx3_test_replay_input_origin(void);
+int ssx3_test_world_step_time(void);
 int ssx3_test_menu_physics_pose(void);
 int ssx3_test_physics_epoch(void);
 static void check_player_step_cancellation(void)
@@ -1903,6 +1906,17 @@ static void check_player_step_cancellation(void)
 }
 int main(int argc,char **argv)
 {
+ if(argc==2&&!strcmp(argv[1],"--world-step-time-only")){
+  if(!ssx3_native_numeric_thread_init())return 1;
+  if(!ssx3_test_world_step_time()){fprintf(stderr,"NATIVE_WORLD_STEP_TIME_FAILURE\n");return 1;}
+  fprintf(stderr,"NATIVE_WORLD_STEP_TIME_PASS declared_force_impulse_and_native_clamp_units\n");return 0;
+ }
+ if(argc==2&&!strcmp(argv[1],"--input-delivery-only")){
+  if(!ssx3_native_numeric_thread_init())return 1;
+  if(!ssx3_test_input_delivery()){fprintf(stderr,"NATIVE_INPUT_DELIVERY_FAILURE\n");return 1;}
+  if(!ssx3_test_replay_input_origin()){fprintf(stderr,"NATIVE_REPLAY_INPUT_ORIGIN_FAILURE\n");return 1;}
+  fprintf(stderr,"NATIVE_INPUT_DELIVERY_PASS declared_source_edges_held_ports_replay_and_retirement\n");return 0;
+ }
  if(argc==2&&!strcmp(argv[1],"--physics-pose-only")){
   if(!ssx3_native_numeric_thread_init())return 1;
   if(!ssx3_test_physics_epoch()){fprintf(stderr,"NATIVE_PHYSICS_EPOCH_FAILURE\n");return 1;}

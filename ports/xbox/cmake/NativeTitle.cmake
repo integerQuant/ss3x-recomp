@@ -69,6 +69,8 @@ if(BUILD_TESTING)
     "${_native_tests}/test_player_step_time.c" "${_native_tests}/test_player_step_ownership_time.c" "${_native_tests}/test_player_animation_timing.c"
     "${_native_tests}/test_player_boost_time.c" "${_native_tests}/test_player_control_time.c"
     "${_native_tests}/test_control_snapshot.c" "${_native_tests}/test_snapshot_input_packets.c"
+    "${_native_tests}/test_input_delivery.c"
+    "${_native_tests}/test_world_step_time.c"
     "${_native_tests}/test_menu_physics_pose.c" "${_native_tests}/test_physics_epoch.c"
     "${_native_tests}/test_grid_metadata.c" "${_native_tests}/test_grid_light.c"
     "${_native_tests}/test_grid_metadata_complete.c"

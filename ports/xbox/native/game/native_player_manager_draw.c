@@ -1,4 +1,5 @@
 #include "native_player_manager.h"
+#include "native_player_script_lifecycle.h"
 #include "native_player_lifecycle.h"
 #include "native_gameplay_course_input.h"
 #include "native_player_owner.h"
@@ -242,6 +243,7 @@ static int draw_model_prefix(struct ssx3_player *p,struct ssx3_native_gameplay_s
  int32_t bank=r->frame_number%2;if(bank<0)return ERANGE;
  unsigned slot=ssx3_renderer_select_state_snapshot(r);if(r->native_error||slot>=32)return EIO;
  r->player_draw_parameters[bank][slot]=g->process->player.draw_parameter_315ca0;
+ ssx3_player_script_pose_trace("draw",p,NULL);
  ssx3_menu_scene_draw(p->scene_lifetime,r,&r->owner->commands,(unsigned)p->effect_distance_class,second,first);
  if(r->native_error){r->player_draw_parameters[bank][slot]=0;return EIO;}
  slot=ssx3_renderer_select_state_snapshot(r);if(r->native_error||slot>=32)return EIO;

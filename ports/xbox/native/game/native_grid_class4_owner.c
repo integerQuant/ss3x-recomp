@@ -162,6 +162,7 @@ static void class4_get_value(void *v,const unsigned char *p)
 int ssx3_grid_class4_replay_write(const struct ssx3_grid_class4_actor *a,const struct ssx3_grid_world *w,struct ssx3_replay_frame *f)
 {
  if(!a||!w||!f||f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1||!a->actor.bound||a->actor.kind!=SSX3_GRID_ACTOR_CLASS4||a->actor.source_class!=4||!a->object||a->actor.object!=a->object)return EINVAL;
+ if(a->actor.process&&a->actor.process->physics_rate)return EBUSY;
  if(a->pending_controller||a->controller_error||a->update_failure)return EBUSY;
  unsigned char prefix[26]={0},tail[69]={0};class4_put(prefix,4u|((uint32_t)a->actor.source_flags<<16));class4_put(prefix+4,a->actor.source_id);
  class4_put(prefix+8,a->object->draw.lighting_subject.handle);class4_put(prefix+12,a->object->draw.lighting_subject.flags);
@@ -213,12 +214,12 @@ static int class4_replay_finish(struct ssx3_grid_class4_actor *a,const struct ss
 }
 int ssx3_grid_class4_replay_restore_begin(struct ssx3_grid_class4_actor **out,const struct ssx3_grid_script_actor_services *s,unsigned bucket,struct ssx3_replay_frame *f,struct ssx3_grid_replay_actor_stage *stage)
 {
- if(!stage)return EINVAL;if(stage->stage)return stage->error?stage->error:EBUSY;stage->stage=1;
+ if(!stage)return EINVAL;if(s&&s->actors&&s->actors->physics_rate)return EBUSY;if(stage->stage)return stage->error?stage->error:EBUSY;stage->stage=1;
  int e=class4_replay_begin(out,s,bucket,f,stage);if(e)return stage->error=e;stage->stage=2;return 0;
 }
 int ssx3_grid_class4_replay_restore_finish(struct ssx3_grid_class4_actor *a,const struct ssx3_grid_script_actor_services *s,struct ssx3_replay_frame *f,struct ssx3_grid_replay_actor_stage *stage)
 {
- if(!a||!a->object||!a->object->model||!s||!f||!stage)return EINVAL;if(stage->error)return stage->error;if(stage->stage!=2)return EINVAL;stage->stage=3;
+ if(!a||!a->object||!a->object->model||!s||!f||!stage)return EINVAL;if(s->actors&&s->actors->physics_rate)return EBUSY;if(stage->error)return stage->error;if(stage->stage!=2)return EINVAL;stage->stage=3;
  int e=class4_replay_finish(a,s,f,stage);if(e)return stage->error=e;stage->stage=4;return 0;
 }
 int ssx3_grid_class4_replay_restore(struct ssx3_grid_class4_actor **out,const struct ssx3_grid_script_actor_services *s,unsigned bucket,struct ssx3_replay_frame *f)

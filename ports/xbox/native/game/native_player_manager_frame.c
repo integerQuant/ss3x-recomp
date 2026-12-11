@@ -1,6 +1,7 @@
 #include "native_player_manager_frame.h"
 #include "native_player_manager.h"
 #include "native_player_step.h"
+#include "native_player_manager_state3_pose_frame.h"
 #include "native_player_owner.h"
 #include "native_player_lifecycle.h"
 #include "native_player_reset.h"
@@ -99,7 +100,51 @@ static int fail(struct ssx3_player_manager *m,int e)
  }
  return m->frame.error;
 }
-static int frame_continue(struct ssx3_player_manager *m,int *completed)
+static int frame_legacy_prefix(struct ssx3_player_manager *m,const struct ssx3_player_reset_services *s)
+{
+ int e;
+ if(m->frame.stage==1){ /*15440 then14400, once only. */
+  e=ssx3_player_manager_dispatch_state(m);if(e)return fail(m,e);
+  m->frame.stage=2;
+ }
+ if(m->frame.stage==2){
+  e=ssx3_player_manager_update_proximity(m,s);if(e)return fail(m,e);
+  e=snapshot(m);if(e)return fail(m,e);
+  m->frame.prefix_done=1;m->frame.paused=(m->gameplay->process->camera.frame_flags&1u)!=0;m->frame.stage=3;
+ }
+ return 0;
+}
+static int frame_player_update(struct ssx3_player_manager *m,const struct ssx3_player_reset_services *s)
+{
+ int e;
+ if(m->frame.stage==3){
+  if(!m->frame.count)m->frame.stage=5;
+  else if(m->frame.paused){
+   while(m->frame.index<m->frame.count){e=paused_player(m,s);if(e)return fail(m,e);++m->frame.index;}
+   m->frame.index=0;m->frame.stage=5;
+  }else{int done=0;e=ssx3_player_manager_state3_through_physics_effects(m,&done);
+   if(e){if(e==EBUSY&&!m->state3_post_effects.error&&(m->state3_post_effects.query_active||
+      (m->state3_course_progress.finish_stage==5&&!m->state3_course_progress.error&&!m->state3_effect_frame.error)))return e;return fail(m,e);}
+   if(!done)return EBUSY;m->frame.stage=4;
+  }
+ }
+ return 0;
+}
+static int frame_legacy_suffix(struct ssx3_player_manager *m,const struct ssx3_player_reset_services *s,int *completed)
+{
+ int e;
+ if(m->frame.stage==4){
+  while(m->frame.index<m->frame.count){e=ssx3_player_post_frame(m->frame.roster[m->frame.index],s,&m->frame.phase);if(e)return fail(m,e);++m->frame.index;}
+  m->frame.index=0;m->frame.stage=5;
+ }
+ if(m->frame.stage==5){int done=0;e=ssx3_player_focus_frame(m->focus,m,s,&done);if(e)return fail(m,e);if(!done)return EBUSY;m->frame.stage=6;}
+ if(m->frame.stage==6){e=ssx3_danger_frame(m->danger);if(e)return fail(m,e);m->frame.stage=7;}
+ /* Source12304..1230A: this is the only success publication. All native
+  * callbacks and their retained operations above have actually completed. */
+ if(m->frame.stage!=7||m->tick!=m->frame.tick)return fail(m,EBUSY);
+ ++m->tick;memset(&m->frame,0,sizeof m->frame);*completed=1;return 0;
+}
+static int frame_admit(struct ssx3_player_manager *m,int *completed,struct ssx3_player_reset_services *services)
 {
  if(!m||!completed||!m->constructed||!m->gameplay||!m->gameplay->process)return EINVAL;*completed=0;
  if(m->mission_construct.stage||m->populated_init.stage||m->shutdown_stage||m->course_reset_stage||m->transition_reset_stage)return EBUSY;
@@ -112,38 +157,18 @@ static int frame_continue(struct ssx3_player_manager *m,int *completed)
      m->state3_pose_frame.stage||m->state3_animation.stage||m->state3_control.stage||m->state3_input.stage||m->state3_preframe.stage||m->state3_prefix_stage)return EBUSY;
   m->frame.active=1;m->frame.stage=1;m->frame.tick=m->tick;
  }
- struct ssx3_player_reset_services s={0};int e=ssx3_player_manager_course_reset_inputs(m,&s);if(e)return fail(m,e);
- if(!s.render_world||!m->focus||!m->danger)return fail(m,ENODATA);
- if(m->frame.stage==1){ /*15440 then14400, once only. */
-  e=ssx3_player_manager_dispatch_state(m);if(e)return fail(m,e);
-  m->frame.stage=2;
- }
- if(m->frame.stage==2){
-  e=ssx3_player_manager_update_proximity(m,&s);if(e)return fail(m,e);
-  e=snapshot(m);if(e)return fail(m,e);
-  m->frame.prefix_done=1;m->frame.paused=(m->gameplay->process->camera.frame_flags&1u)!=0;m->frame.stage=3;
- }
- if(m->frame.stage==3){
-  if(!m->frame.count)m->frame.stage=5;
-  else if(m->frame.paused){
-   while(m->frame.index<m->frame.count){e=paused_player(m,&s);if(e)return fail(m,e);++m->frame.index;}
-   m->frame.index=0;m->frame.stage=5;
-  }else{int done=0;e=ssx3_player_manager_state3_through_physics_effects(m,&done);
-   if(e){if(e==EBUSY&&!m->state3_post_effects.error&&(m->state3_post_effects.query_active||
-      (m->state3_course_progress.finish_stage==5&&!m->state3_course_progress.error&&!m->state3_effect_frame.error)))return e;return fail(m,e);}
-   if(!done)return EBUSY;m->frame.stage=4;
-  }
- }
- if(m->frame.stage==4){
-  while(m->frame.index<m->frame.count){e=ssx3_player_post_frame(m->frame.roster[m->frame.index],&s,&m->frame.phase);if(e)return fail(m,e);++m->frame.index;}
-  m->frame.index=0;m->frame.stage=5;
- }
- if(m->frame.stage==5){int done=0;e=ssx3_player_focus_frame(m->focus,m,&s,&done);if(e)return fail(m,e);if(!done)return EBUSY;m->frame.stage=6;}
- if(m->frame.stage==6){e=ssx3_danger_frame(m->danger);if(e)return fail(m,e);m->frame.stage=7;}
- /* Source12304..1230A: this is the only success publication. All native
-  * callbacks and their retained operations above have actually completed. */
- if(m->frame.stage!=7||m->tick!=m->frame.tick)return fail(m,EBUSY);
- ++m->tick;memset(&m->frame,0,sizeof m->frame);*completed=1;return 0;
+ int e=ssx3_player_manager_course_reset_inputs(m,services);if(e)return fail(m,e);
+ if(!services->render_world||!m->focus||!m->danger)return fail(m,ENODATA);
+ return 0;
+}
+
+static int frame_continue(struct ssx3_player_manager *m,int *completed)
+{
+ if(m&&m->frame.active&&m->frame.domain){if(completed)*completed=0;return EBUSY;}
+ struct ssx3_player_reset_services s={0};int e=frame_admit(m,completed,&s);if(e)return e;
+ e=frame_legacy_prefix(m,&s);if(e)return e;
+ e=frame_player_update(m,&s);if(e)return e;
+ return frame_legacy_suffix(m,&s,completed);
 }
 int ssx3_player_manager_frame(struct ssx3_player_manager *m,int *completed)
 {
@@ -154,6 +179,63 @@ int ssx3_player_manager_frame(struct ssx3_player_manager *m,int *completed)
  int e=ssx3_native_actor_operation_begin(m->gameplay->process->callbacks->actor,&operation,NULL);if(e)return e;
  m->frame_operation=&operation;m->frame_executing=1;e=frame_continue(m,completed);m->frame_executing=0;
  int ended=ssx3_native_actor_operation_end(&operation);m->frame_operation=NULL;return e?e:ended;
+}
+static int domain_enter(struct ssx3_player_manager *m,struct ssx3_native_actor_operation *operation)
+{
+ if(!m||!m->constructed||!m->gameplay||!m->gameplay->process)return EINVAL;
+ if(m->frame_executing||m->frame_operation)return EBUSY;
+ if(!m->gameplay->process->callbacks)return ENODATA;
+ int e=ssx3_native_actor_operation_begin(m->gameplay->process->callbacks->actor,operation,NULL);if(e)return e;
+ m->frame_operation=operation;m->frame_executing=1;return 0;
+}
+static int domain_leave(struct ssx3_player_manager *m,struct ssx3_native_actor_operation *operation,int e)
+{
+ m->frame_executing=0;int ended=ssx3_native_actor_operation_end(operation);m->frame_operation=NULL;return e?e:ended;
+}
+int ssx3_player_manager_domain_begin(struct ssx3_player_manager *m,const void *owner,int *ready)
+{
+ if(!owner||!ready)return EINVAL;*ready=0;struct ssx3_native_actor_operation operation={0};
+ int e=domain_enter(m,&operation);if(e)return e;
+ if(m->frame.active&&(!m->frame.domain||m->frame.domain_owner!=owner)){e=EBUSY;goto out;}
+ struct ssx3_player_reset_services s={0};e=frame_admit(m,ready,&s);
+ if(m->frame.active&&!m->frame.domain){m->frame.domain=1;m->frame.domain_owner=owner;}
+ if(e)goto out;
+ if(m->frame.pose_boundary||m->frame.stage>3){e=EBUSY;goto out;}
+ e=frame_legacy_prefix(m,&s);if(e)goto out;
+ if(m->frame.paused){e=fail(m,ENOTSUP);goto out;}
+ *ready=1;
+out:return domain_leave(m,&operation,e);
+}
+int ssx3_player_manager_domain_step(struct ssx3_player_manager *m,const void *owner,unsigned rate,int *completed)
+{
+ if(!owner||!completed)return EINVAL;*completed=0;struct ssx3_native_actor_operation operation={0};
+ int e=domain_enter(m,&operation);if(e)return e;
+ if(!m->frame.active||!m->frame.domain||m->frame.domain_owner!=owner||m->frame.stage!=3||m->frame.pose_boundary){e=EBUSY;goto out;}
+ if(m->frame.error){e=m->frame.error;goto out;}
+ if(rate!=60){e=ENOTSUP;goto out;}
+ if(m->frame.pose_count||!m->frame.count){e=ENOTSUP;goto out;}
+ e=ssx3_player_manager_state3_through_pose(m,completed);
+ if(*completed)++m->frame.pose_count;
+ if(e&&e!=EBUSY)e=fail(m,e);
+out:return domain_leave(m,&operation,e);
+}
+int ssx3_player_manager_domain_finish(struct ssx3_player_manager *m,const void *owner,int *completed)
+{
+ if(!owner||!completed)return EINVAL;*completed=0;struct ssx3_native_actor_operation operation={0};
+ int e=domain_enter(m,&operation);if(e)return e;
+ if(!m->frame.active||!m->frame.domain||m->frame.domain_owner!=owner){e=EBUSY;goto out;}
+ if(m->frame.error){e=m->frame.error;goto out;}
+ if(m->state3_pose_frame.stage||m->state3_pose_frame.executing){e=EBUSY;goto out;}
+ if(m->frame.stage<3){e=EBUSY;goto out;}
+ if(m->frame.stage==3&&m->frame.count&&!m->frame.pose_count){e=ENOTSUP;goto out;}
+ if(m->frame.stage==3){m->frame.pose_boundary=1;struct ssx3_player_reset_services s={0};
+  e=ssx3_player_manager_course_reset_inputs(m,&s);if(e){e=fail(m,e);goto out;}
+  e=frame_player_update(m,&s);if(e)goto out;
+ }
+ {struct ssx3_player_reset_services s={0};e=ssx3_player_manager_course_reset_inputs(m,&s);if(e){e=fail(m,e);goto out;}
+  if(!s.render_world||!m->focus||!m->danger){e=fail(m,ENODATA);goto out;}
+  e=frame_legacy_suffix(m,&s,completed);}
+out:return domain_leave(m,&operation,e);
 }
 int ssx3_player_manager_frame_abort_continue(struct ssx3_player_manager *m,struct ssx3_sound_cancel_outcome *out)
 {

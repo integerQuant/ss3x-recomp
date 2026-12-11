@@ -26,6 +26,8 @@ void ssx3_native_control_snapshot_release(struct ssx3_native_control_snapshot **
  if(!slot||!*slot)return;struct ssx3_native_control_snapshot *p=*slot;*slot=NULL;
  if(atomic_fetch_sub_explicit(&p->references,1,memory_order_acq_rel)==1){release_origin(p->origin);free(p);}
 }
+int ssx3_native_control_snapshot_retain(struct ssx3_native_control_snapshot *snapshot)
+{return !snapshot?EINVAL:retain(&snapshot->references)?0:EOVERFLOW;}
 int ssx3_native_control_snapshot_owner_publish(struct ssx3_native_control_snapshot_owner *owner,const struct ssx3_native_game_controls *const channels[4])
 {
  if(!owner||!owner->origin||!channels)return EINVAL;if(owner->sequence==UINT64_MAX)return EOVERFLOW;

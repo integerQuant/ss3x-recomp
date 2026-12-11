@@ -138,4 +138,27 @@ observation separation through the action codec, existing packet references and
 empty-manager cancellation. Real Source/controller/Human/worker and mutex-failure
 execution remain unqualified. No game, media, window or GPU run occurred.
 This implements the current 60 Hz Source publication path; causal 90 Hz cutoffs,
-held-edge selection, event scheduling and versioned Replay remain unfinished.
+event scheduling and versioned Replay remain unfinished.
+
+## Input event delivery within physics steps
+
+The [Human reader](../ports/xbox/native/game/native_player_input.c) now has an
+owned delivery receipt for 90 Hz steps. A Source publication's first selected
+packet retains pressed/released/repeat; further reads hold values and control
+timers while clearing those edges. History is per Human and port, pins the actual
+publication and survives Source close. Retirement waits for a live loan; lifetime
+generation and tokens reject stale joins. The actual 60 Hz path retains the
+original frozen fields, including repeated reads of the same publication.
+
+Typed Replay input reports whether it supplied a playback packet or passed the
+Source packet through. Playback, including exhausted playback, does not consume
+the pending Source observation. Encoding errors release the loan unconsumed.
+Construction and partial/full Human shutdown own receipt initialization and
+retirement. This is event-delivery ownership, not timestamp selection: actual
+physics-deadline selection of the decoded raw timeline remains unfinished.
+
+Main/independent review and optimized Debug title/lifecycle compilation passed.
+CPU checks passed declared first/held/port observations, per-Human independence,
+Replay passthrough/playback/exhaustion, stale loans, abort/retire/reuse and retained
+Source data after close; existing packet references also passed. Actual 90 Hz
+Human/Source/device execution remains unqualified. No game or media ran.

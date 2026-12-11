@@ -44,9 +44,9 @@ int ssx3_player_step_inputs_validate(const struct ssx3_player_step *step)
  for(unsigned i=step->count;i<6;i++)if(step->inputs[i].binding||step->inputs[i].snapshot)return EBUSY;
  return 0;
 }
-int ssx3_player_step_input_view(const struct ssx3_player_manager *m,const struct ssx3_player *p,struct ssx3_native_ui_controller *out)
+int ssx3_player_step_input_view_snapshot(const struct ssx3_player_manager *m,const struct ssx3_player *p,struct ssx3_native_ui_controller *out,struct ssx3_native_control_snapshot **snapshot,unsigned *rate)
 {
- if(!p||!out)return EINVAL;
+ if(!p||!out||!snapshot||*snapshot||!rate)return EINVAL;
  if(!p->input||!p->input->source||!m||!m->state3_pose_frame.stage)return ENOENT;
  const struct ssx3_player_step *step=&m->state3_pose_frame;
  if(!step->executing||step->stage!=1||m->cancellations.pose.active||m->state3_input.stage!=2||
@@ -54,5 +54,8 @@ int ssx3_player_step_input_view(const struct ssx3_player_manager *m,const struct
  int e=ssx3_player_step_validate(m);if(e)return e;
  unsigned i=m->state3_input.index;
  *out=step->inputs[i].captured;out->controls=NULL;
- return ssx3_native_process_input_snapshot_view(out->source,step->inputs[i].snapshot,out->source_port,&out->controls);
+ e=ssx3_native_process_input_snapshot_view(out->source,step->inputs[i].snapshot,out->source_port,&out->controls);
+ if(!e){*snapshot=step->inputs[i].snapshot;*rate=step->time.rate;}return e;
 }
+int ssx3_player_step_input_view(const struct ssx3_player_manager *m,const struct ssx3_player *p,struct ssx3_native_ui_controller *out)
+{struct ssx3_native_control_snapshot *snapshot=NULL;unsigned rate;return ssx3_player_step_input_view_snapshot(m,p,out,&snapshot,&rate);}

@@ -1,4 +1,6 @@
 #include "native_grid_class4_controller.h"
+#include "native_player_step_time.h"
+#include "native_grid_actor_process.h"
 #include "native_grid_roller_controller.h"
 #include "native_grid_class4_motion.h"
 #include "native_grid_class4_owner.h"
@@ -80,7 +82,7 @@ int ssx3_grid_class4_controller_update_pose(struct ssx3_grid_class4_controller *
  c->pose_dirty=0;return 0;
 }
 /* Type-2 virtual +04 = 1E7AE0, followed by +40 = 1E6E80 false. */
-int ssx3_grid_class4_controller_update(struct ssx3_grid_class4_controller *c,int *pose_changed)
+static int controller_step(struct ssx3_grid_class4_controller *c,int *pose_changed,const float *interval)
 {
  if(!c||!pose_changed)return EINVAL;
  if(c->kind==SSX3_GRID_CLASS4_CONTROLLER_ROLLER){int e=ssx3_grid_roller_update(c);if(e)return e;*pose_changed=0;return 0;}
@@ -96,7 +98,7 @@ int ssx3_grid_class4_controller_update(struct ssx3_grid_class4_controller *c,int
    if(!m->constructed||c->custom_player>=6||!m->players[c->custom_player])return ENODATA;
    struct ssx3_player *p=m->players[c->custom_player];if(p->manager_owner!=m)return EINVAL;
    if(p!=m->humans[0]&&p!=m->humans[1])return ENOTSUP;
-   float step;int e=ssx3_native_game_process_step(c->process,&step);if(e)return e;
+   float step;int e=(interval?(step=*interval,0):ssx3_native_game_process_step(c->process,&step));if(e)return e;
    c->custom_elapsed=ssx3_native_pc24_add_store(ssx3_native_pc24_load_extended(step),c->custom_elapsed);
    __m128 delta=_mm_sub_ps(_mm_loadu_ps(p->motion.position),_mm_loadu_ps(c->fixed_position));
    __m128 sq=_mm_mul_ps(delta,delta);sq=_mm_add_ps(sq,_mm_shuffle_ps(sq,sq,0xb1));sq=_mm_add_ps(sq,_mm_shuffle_ps(sq,sq,0x4e));
@@ -117,13 +119,13 @@ int ssx3_grid_class4_controller_update(struct ssx3_grid_class4_controller *c,int
  if(c->kind==SSX3_GRID_CLASS4_CONTROLLER_PATH1){ /* 1E7820 */
   float step;int e;
   if(ssx3_native_original_compare_f32(c->path1_duration,0)==SSX3_NUM_GREATER){
-   e=ssx3_native_game_process_step(c->process,&step);if(e)return e;
+   e=(interval?(step=*interval,0):ssx3_native_game_process_step(c->process,&step));if(e)return e;
    c->path1_duration=ssx3_native_pc24_store_extended(ssx3_native_pc24_sub_extended(c->path1_duration,step));
-   e=ssx3_native_game_process_step(c->process,&step);if(e)return e;
+   e=(interval?(step=*interval,0):ssx3_native_game_process_step(c->process,&step));if(e)return e;
    c->speed=ssx3_native_pc24_add_store(ssx3_native_pc24_mul_pair_extended(step,c->path1_acceleration),c->speed);
   }
   if(c->enabled&&!c->path1_finished){
-   e=ssx3_native_game_process_step(c->process,&step);if(e)return e;
+   e=(interval?(step=*interval,0):ssx3_native_game_process_step(c->process,&step));if(e)return e;
    c->distance=ssx3_native_pc24_add_store(ssx3_native_pc24_mul_pair_extended(step,c->speed),c->distance);
    enum ssx3_numeric_order low=ssx3_native_original_compare_f32(c->distance,0);
    enum ssx3_numeric_order high=ssx3_native_original_compare_f32(c->distance,c->path.total);
@@ -145,7 +147,7 @@ int ssx3_grid_class4_controller_update(struct ssx3_grid_class4_controller *c,int
   *pose_changed=c->pose_dirty!=0;return 0;
  }
  if(c->kind!=SSX3_GRID_CLASS4_CONTROLLER_TYPE2||!c->process||!c->path.path)return EINVAL;
- float step;int e=ssx3_native_game_process_step(c->process,&step);if(e)return e;
+ float step;int e=(interval?(step=*interval,0):ssx3_native_game_process_step(c->process,&step));if(e)return e;
  double next=ssx3_native_pc24_mul_pair_extended(step,c->speed);
  float distance=ssx3_native_pc24_add_store(next,c->distance);c->distance=distance;
  enum ssx3_numeric_order low=ssx3_native_original_compare_f32(distance,0.0f);
@@ -153,6 +155,24 @@ int ssx3_grid_class4_controller_update(struct ssx3_grid_class4_controller *c,int
  else {enum ssx3_numeric_order high=ssx3_native_original_compare_f32(distance,c->path.total);
   if(high==SSX3_NUM_EQUAL||high==SSX3_NUM_GREATER)c->distance=ssx3_native_pc24_store_extended(ssx3_native_pc24_sub_extended(distance,c->path.total));}
  c->pose_dirty=1;*pose_changed=0;return 0;
+}
+int ssx3_grid_class4_controller_update(struct ssx3_grid_class4_controller *c,int *changed)
+{return controller_step(c,changed,NULL);}
+int ssx3_grid_class4_controller_update_time(struct ssx3_grid_class4_controller *c,const struct ssx3_player_step_time *time,int *changed)
+{
+ if(!c||!changed)return EINVAL;int e=ssx3_player_step_time_validate(time);if(e)return e;
+ struct ssx3_grid_actor_process *owner=c->actor?c->actor->actor.process:c->class14?c->class14->actor.process:c->class0?c->class0->actor.process:NULL;
+ if(time->rate==90&&(!owner||owner->physics_rate!=90||!owner->physics_running))return EBUSY;
+ if(c->kind!=SSX3_GRID_CLASS4_CONTROLLER_TYPE2&&c->kind!=SSX3_GRID_CLASS4_CONTROLLER_PATH1)return ENOTSUP;
+ return controller_step(c,changed,&time->seconds);
+}
+int ssx3_grid_class4_controller_update_effects(struct ssx3_grid_class4_controller *c,int *changed)
+{
+ if(!c||!changed)return EINVAL;
+ if(c->kind==SSX3_GRID_CLASS4_CONTROLLER_TYPE2){*changed=0;return 0;}
+ if(c->kind==SSX3_GRID_CLASS4_CONTROLLER_PATH1){*changed=c->pose_dirty!=0;return 0;}
+ if(c->kind==SSX3_GRID_CLASS4_CONTROLLER_FIXED)return controller_step(c,changed,NULL);
+ return ENOTSUP;
 }
 /* 1E39A0 → type-2 +0C 1E7BD0 forces the bound actor's +C8;
  * its +14 is the real 1E6DD0 false predicate. */

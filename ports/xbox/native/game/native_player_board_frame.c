@@ -166,7 +166,8 @@ static int board_apply_actor(struct ssx3_player *p,const struct ssx3_player_rese
  struct ssx3_player_ground_contact c={.object=hit->object,.material_part=hit->part,.segment=hit->triangle};
  memcpy(c.point,hit->point,16);memcpy(c.normal,hit->normal,16);
  memcpy(c.auxiliary0,hit->auxiliary0,16);memcpy(c.auxiliary1,hit->auxiliary1,16);
- return ssx3_grid_actor_contact(hit->object->actor,&c,force);
+ struct ssx3_player_step_time time;e=ssx3_player_step_time_read(s,&time);if(e)return e;
+ return ssx3_grid_actor_contact_time(hit->object->actor,&c,force,SSX3_GRID_CONTACT_IMPULSE,&time);
 }
 /* 49260: override Board collision, evaluated before the 4A540 branch.
  * Both snapshot vectors are the real query bounds and share the cells that
@@ -530,12 +531,14 @@ int ssx3_player_board_ground_motion(struct ssx3_player *p,const struct ssx3_play
   spray_strength,hit.material,0,&accepted);if(e)return e;}
  if(hit.object&&hit.object->actor){
   __m128 force=_mm_add_ps(_mm_sub_ps(relative,_mm_loadu_ps(p->velocity)),_mm_loadu_ps(p->reset.vector_430));
-  __m128 t=_mm_set1_ps(dt),r=_mm_rcp_ps(t);r=_mm_sub_ps(_mm_add_ps(r,r),_mm_mul_ps(_mm_mul_ps(t,r),r));
+  struct ssx3_player_step_time time;e=ssx3_player_step_time_read(s,&time);if(e)return e;
+  float reference_dt=time.rate==60?dt:ssx3_native_original_mul_f32(p->reset.value_36c,0x1.111112p-6f);
+  __m128 t=_mm_set1_ps(reference_dt),r=_mm_rcp_ps(t);r=_mm_sub_ps(_mm_add_ps(r,r),_mm_mul_ps(_mm_mul_ps(t,r),r));
   float force_vector[4];_mm_storeu_ps(force_vector,_mm_mul_ps(force,r));
   struct ssx3_player_ground_contact c={.object=hit.object,.material_part=hit.part,.segment=hit.triangle};
   memcpy(c.point,hit.point,16);memcpy(c.normal,hit.normal,16);
   memcpy(c.auxiliary0,hit.auxiliary0,16);memcpy(c.auxiliary1,hit.auxiliary1,16);
-  e=ssx3_grid_actor_contact(hit.object->actor,&c,force_vector);if(e)return e;
+  e=ssx3_grid_actor_contact_time(hit.object->actor,&c,force_vector,SSX3_GRID_CONTACT_IMPULSE,&time);if(e)return e;
  }
  if(hit.material<0||hit.material>=SSX3_SURFACE_PROPERTY_COUNT)return ENODATA;
  if(s->surfaces->rows[hit.material].flag44||(hit.patch&&(hit.patch->spatial.kind&UINT32_C(0x00020000)))){

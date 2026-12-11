@@ -33,6 +33,7 @@
 int ssx3_replay_restore_scope_begin(struct ssx3_replay_restore_scope *o,struct ssx3_native_gameplay_state *g,const void *owner)
 {
  if(!o||o->game||o->actor||o->owner||o->cancel||o->cancel_context||o->restore_users||o->cancelling||!g||!g->constructed||!owner)return EINVAL;
+ if(g->actor_registry&&g->actor_registry->actors.physics_rate)return EBUSY;
  if(g->replay_restore_scope||g->replay_restore_active)return EBUSY;
  int restart_child=ssx3_native_gameplay_course_input_is_restart_child(g,owner);
  if(g->course_restart.owner&&!restart_child)return EBUSY;
@@ -157,6 +158,7 @@ int ssx3_replay_restore_continue_scoped(struct ssx3_replay_restore *o,struct ssx
 {
  if(!o||!g||!g->constructed||!f||!renderer||!sound||!done)return EINVAL;
  *done=0;
+ if(g->actor_registry&&g->actor_registry->actors.physics_rate)return EBUSY;
  if(!g->module_parent||!g->module_parent->source_actor){fprintf(stderr,"REPLAY_RESTORE_ADMISSION_FAILURE provider=source_actor parent=%u actor=%u\n",g->module_parent!=NULL,g->module_parent&&g->module_parent->source_actor!=NULL);return ENODATA;}
  if(!ssx3_native_actor_is_current(g->module_parent->source_actor))return EPERM;
  if(o->stage&&(o->game!=g||o->frame!=f||o->renderer!=renderer||o->sound!=sound))return EBUSY;

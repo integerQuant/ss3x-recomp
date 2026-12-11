@@ -304,7 +304,7 @@ int ssx3_player_manager_clear_frame_gate(struct ssx3_player_manager *m,int actor
  if(m&&m->shutdown_stage)return EBUSY;
  if(!m||!m->constructed||(actors!=0&&actors!=1)||!m->gameplay||!m->gameplay->world||
     !m->gameplay->world->render||!m->gameplay->world->render->renderer)return EINVAL;
- if(m->populated_init.stage)return EBUSY;
+ if(m->populated_init.stage||(m->frame.active&&m->frame.domain))return EBUSY;
  if((m->state3_pose_frame.stage||m->cancellations.pose.active))return EBUSY;
  int32_t count=actors?m->computer_actor_count:m->computer_count;
  struct ssx3_player **players=actors?m->computer_actors:m->computers;

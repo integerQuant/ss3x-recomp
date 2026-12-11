@@ -20,15 +20,21 @@ struct ssx3_grid_class4_actor {
  float position_28,position_2c,previous_30,previous_34;
  float force_4c,velocity_50,scale_54,mode_58,lower_5c,upper_60,limit_64;
  float value_68,value_6c,value_70,acceleration_74;uint32_t mask_78;
+ unsigned motion_rate;
  unsigned dirty,changed;uint8_t replay_padding_39[3];uint8_t source_suppress_draw;int32_t countdown_1c;
 };
 float ssx3_grid_class4_motion_scale(const struct ssx3_grid_class4_actor *);
 int ssx3_grid_class4_surface_velocity(struct ssx3_grid_class4_actor *,struct ssx3_player_ground_contact *);
 int ssx3_grid_class4_contact(struct ssx3_grid_class4_actor *,const struct ssx3_player_ground_contact *,const float impulse[4]);
+int ssx3_grid_class4_contact_scaled(struct ssx3_grid_class4_actor *,const struct ssx3_player_ground_contact *,const float [4],float);
 int ssx3_grid_class4_part_transform(struct ssx3_grid_class4_actor *,int32_t part,float out[16]);
 int ssx3_grid_actor_object_part_transform(struct ssx3_grid_object *,int32_t part,float out[16]);
+int ssx3_grid_class4_frame_effects(struct ssx3_grid_class4_actor *);
+int ssx3_grid_class4_update_effects(struct ssx3_grid_class4_actor *);
 int ssx3_grid_class4_frame(struct ssx3_grid_class4_actor *);
 int ssx3_grid_class4_update(struct ssx3_grid_class4_actor *);
+struct ssx3_player_step_time;
+int ssx3_grid_class4_integrate_time(struct ssx3_grid_class4_actor *,const struct ssx3_player_step_time *);
 void ssx3_grid_class4_integrate(struct ssx3_grid_class4_actor *,float step);
 /* Shared 1EC4F0 animated-base storage; BASIC embeds it as its first member. */
 int ssx3_grid_animated_base_open(struct ssx3_grid_class4_actor **,

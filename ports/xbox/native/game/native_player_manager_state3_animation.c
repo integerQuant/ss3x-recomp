@@ -60,7 +60,7 @@ static int directional(struct ssx3_player *p,unsigned group,__m128 d,uint32_t *o
 }
 /* 219B0 consumes the real loaded Player scene and retained initial poses. */
 static int animation_219b0(struct ssx3_player *p,struct ssx3_player_manager *m,
- const struct ssx3_player_reset_services *s)
+ const struct ssx3_player_reset_services *s,int select)
 {
  struct ssx3_menu_animation_owner *a=p->load_prefix.animation.animation;
  if(!a||!a->lists||!s->render_world)return ENODATA;
@@ -75,6 +75,7 @@ static int animation_219b0(struct ssx3_player *p,struct ssx3_player_manager *m,
  else if(ssx3_native_original_compare_f32(scale,2.0f)==SSX3_NUM_GREATER)scale=2.0f;
  uint32_t bits;memcpy(&bits,&scale,sizeof bits);
  for(unsigned i=3;i<=5;i++)if(a->lists[i].head)a->lists[i].head->transform_parameter=bits;
+ if(!select)return 0;
  int32_t tick;memcpy(&tick,&m->tick,sizeof tick);
  if(tick%6!=p->selection_index)return 0;
  const uint8_t enabled[3]={p->load_prefix.binding.availability_900,
@@ -111,7 +112,7 @@ int ssx3_player_manager_state3_through_animation_owned(struct ssx3_player_manage
   struct ssx3_player_reset_services s={0};int e=ssx3_player_manager_course_reset_inputs(m,&s);
   struct ssx3_player_step_time timing;
   if(!e)e=ssx3_player_step_time_read(&s,&timing);
-  if(!e)e=animation_219b0(p,m,&s);
+  if(!e)e=animation_219b0(p,m,&s,!m->frame.domain||!m->frame.animation_selected);
   if(e){m->state3_animation.error=e;return e;}
   if(timing.rate==60)ssx3_player_channels_update(p->channels);
   else for(unsigned j=0;j<SSX3_PLAYER_CHANNEL_COUNT;j++){
@@ -121,6 +122,7 @@ int ssx3_player_manager_state3_through_animation_owned(struct ssx3_player_manage
   }
   ++m->state3_animation.index;
  }
+ if(m->frame.domain)m->frame.animation_selected=1;
  memset(&m->state3_animation,0,sizeof m->state3_animation);*completed=1;return 0;
 }
 int ssx3_player_manager_state3_through_animation_abort_continue(struct ssx3_player_manager *m,struct ssx3_sound_cancel_outcome *out)

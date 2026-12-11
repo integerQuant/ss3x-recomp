@@ -448,6 +448,52 @@ empty-manager epoch/cancellation/reuse. This is not authored skeletal, actual
 nonempty Player step, GPU, sustained high-refresh or 90 Hz gameplay acceptance.
 No game, media, window or GPU run occurred.
 
+### Manager and moving-world domains
+
+The [Manager frame](../ports/xbox/native/game/native_player_manager_frame.c)
+now exposes an owned begin/step/finish transaction over its real frozen roster
+and legacy tick. Admission, course/effect/post work, Focus and Danger remain
+legacy responsibilities. Course continuation accepts an explicitly completed pose
+boundary instead of advancing the pose twice. The original 60 Hz facade keeps
+its stage order. Foreign callers, facade reentry and roster-gate changes are
+rejected while a domain is retained; cancellation joins the existing child chain.
+The transaction currently admits one 60 Hz step. Multiple steps, 90 Hz, paused
+domain frames and nonempty zero-step frames remain guarded.
+
+The [world domain](../ports/xbox/native/game/native_grid_actor_process.c) binds
+the real Source actor, caller identity, World, spatial/render owners and rail
+coefficients. Body integration and spatial publication use the owned interval;
+Script, activation, finish and attachment effects retain their legacy boundary.
+Class 4/14 spring bodies, class 5 deforming geometry and float/spring rails have
+interval paths. Fixed and TYPE2/PATH1 controllers are admitted; class 15 retains
+its original UV/contact behavior. BASIC classes 1–3 and FOLLOW, CUSTOM, SNAPSHOT
+and ROLLER controllers remain unsupported in this domain. Their Script crossings,
+dependency ordering or fixed-step collision work still need dedicated ownership.
+
+Actual Player contacts distinguish sustained force from native-reference impulse.
+Impulse conversion follows original class-4 thresholds and spring-rail clamps;
+nonaccumulating actor callbacks receive the original reference vector. Pending
+accumulators retain their rate and cannot silently cross domains. Partial world
+errors are terminal; abort retires real actors across all buckets before releasing
+the domain. Registry shutdown joins that abort before unbinding Script services.
+Replay V1 capture and restore decline before payload mutation during the domain.
+This is guarded infrastructure, not an enabled 90 Hz gameplay loop.
+
+AI decisions remain a separate prerequisite. Start, shove and timed-action RNG
+use legacy ticks; other modes combine counters, stage changes, trick selection
+and live geometric steering in one packet producer. Consumers also mix held
+controls with sound, animation and mode transitions. Retaining packed words across
+submode changes would interpret a different packet schema. A semantic decision
+owner and per-consumer event/continuous split remain necessary before repeat
+admission; the existing AI producer remains on its original path.
+
+Main/independent source review and optimized Debug title/lifecycle builds passed.
+CPU declared-data checks passed original-60 class-14 equivalence, constant-force
+and impulse momentum at 60/90, malformed-interval refusal and spring-rail clamp
+order. Input delivery and existing packet references also passed. Actual nonempty
+World/Source/Manager/Human admission, class-4 model contacts, partial retirement
+failures and GPU execution remain unqualified. No game, media or window ran.
+
 ### What the current source establishes
 
 - [Game loop](../ports/xbox/native/game/native_game_loop.c) initializes 60 Hz and

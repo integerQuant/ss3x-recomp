@@ -146,5 +146,8 @@ local root channel mappings; those values still require the actual model, sample
 blend, scale and Player transform before establishing world tilt or floor clearance.
 The original loader also rebases board-group parent indices before the global
 pose lookup, matching the native path. No placement correction was demonstrated.
-Controlled runtime evidence requires
-separate authorization.
+Default-off existing equipment tracing now records successful Script entry,
+motion and visible draw with the actual actor/task, clip/time, local and Player
+transforms, Scene publication identity and live/published hips/board roots.
+This is diagnostic preparation; the clipping cause remains unresolved.
+Controlled runtime evidence requires separate authorization.

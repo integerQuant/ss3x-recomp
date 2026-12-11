@@ -1,3 +1,4 @@
+#include "native_player_step_time.h"
 #include "native_player_collision_response.h"
 #include "native_grid_actor_binding.h"
 #include "native_player_owner.h"
@@ -223,7 +224,8 @@ int ssx3_player_collision_ground_prefix(struct ssx3_player *p,const struct ssx3_
  int32_t frequency;e=ssx3_native_game_process_frequency(services->module->process,&frequency);if(e)return e;
  __m128 force=_mm_mul_ps(_mm_sub_ps(previous,velocity),_mm_set1_ps(ssx3_native_original_i32_f32(frequency)));
  if(contact.object&&contact.object->actor){float force_value[4];_mm_storeu_ps(force_value,force);
-  e=ssx3_grid_actor_contact(contact.object->actor,&contact,force_value);if(e)return e;}
+  struct ssx3_player_step_time time;e=ssx3_player_step_time_read(services,&time);if(e)return e;
+  e=ssx3_grid_actor_contact_time(contact.object->actor,&contact,force_value,SSX3_GRID_CONTACT_IMPULSE,&time);if(e)return e;}
  if(p->physics.mode==0){
   memcpy(source.normal,impact.axis,16);
   e=ssx3_player_collision_align(p,world,&source);if(e)return e;
