@@ -7,32 +7,33 @@ PR #2 is merged; Settings/widescreen branch remains active. Uber is deferred.
 
 ## Current checkpoint
 
-Final visual terrain detail now retains eligible patches and connects the existing
-deferred point worker with original state, per-view selectors and shared ordering.
-Actual cache-entry loans survive terrain consumption; bounded overflow, disabled/
-error clearing, explicit course cancellation, pending-consumer reopen protection
-and bank-before-cache/pool retirement are connected. Main/independent source
-reviews, frozen-source optimized Debug title compilation (parallel4/audits0) and
-twelve isolated CPU loan cases using an original media patch passed. No game,
-window, GPU or queued command execution was used. Shader appearance, split-view
-execution, live course retirement, seams and frame cost remain T7g9.
+Video Image Quality now stages Off/SSAA 2× per axis with v8 preferences, v1–v7
+migration, scaled-extent/device admission and live physical target/factor recovery.
+Admitted frames retain their resolve policy through CPU/GPU output, gamma repaint,
+Replay and captures. Loading results now accept the full source-image bound through
+eight 64 MiB slots and a checked 512 MiB CPU arena; Vulkan's 256 MiB ledger is unchanged.
+Main/independent source review and frozen optimized Debug production-title/shader
+compilation passed. 1,282 CPU resolve/reference and 45 preference/capability cases
+passed; their unchanged production objects retain those passes after the loading
+budget fix. Real CPU queue 1080p-SSAA/full-64-MiB copy/read/retirement, view protection,
+cancellation and reuse passed. No game/window/GPU or live target transaction ran.
+GPU output, recovery/reuse, visual variants and sustained memory/performance remain
+PC8/PC9; MSAA and scene-before-HUD postprocess AA remain unimplemented.
 
-World Detail Low/Original/High terrain geometry, v7 preferences/v1–v6 migration,
-scene snapshots and preserved Original eligibility/sort arithmetic passed prior
-production compilation, numeric/reference and preference checks. Desktop Settings
-and Image Quality retain prior scoped build/component evidence; actual input,
-GPU quality, recovery and cross-device qualification remain PC5/PC6/PC7/PC9.
-Prior finite 1080p menu/HUD/controller/timeout/movie-bar evidence keeps its limits.
-Whole-UI acceptance is open; source pacing and physics remain 60 Hz.
+Final visual terrain detail is connected to the existing deferred point worker,
+with original state/selectors, patch/cache loans, cancellation and bank/cache/pool
+retirement; prior title compilation and twelve CPU loan cases retain their scope.
+Its shader appearance, split execution and live retirement remain T7g9. Terrain
+presets, desktop input and prior image-quality build/component evidence retain
+scope. Prior finite 1080p UI/HUD/movie/controller evidence is not whole-UI acceptance.
+Source pacing and physics remain 60 Hz.
 
 ## Next work
 
-PC7 remains partial: object models have no reached distance LOD selector; extended
-distance needs independent visual residency and coordinated visual consumers.
-AA, broader keyboard/mouse, translations, Auto/ultrawide, split/Replay/movie/PDA,
-sustained memory and fixed90Hz/high-refresh work remain open. Tiling, ground seams/
-ramp joins, firework variants, physics child, unknown HUD senders, secondary curves
-and finish/Replay/return/Career/audio remain open. Original asset exports stay
-outside Git; replacement loading is open. Wrong-piece sky joins remain unresolved
-after static audit (T7g8); no sky fix exists. No new game runs or publishing requested.
-Media, builds, saves and raw evidence stay outside Git.
+Object LOD has no reached selector; distance requires independent visual residency
+and coordinated visual consumers. Broader keyboard/mouse, translations, Auto/
+ultrawide, split/Replay/movie/PDA, sustained memory and fixed90Hz/high-refresh remain.
+Tiling, seams/ramp joins, firework variants, physics child, unknown HUD senders,
+secondary curves and finish/Replay/return/Career/audio remain open. Asset overrides
+are open; wrong-piece sky joins remain unresolved after static audit (T7g8).
+No new game runs or publishing requested. Media/builds/saves/evidence stay outside Git.

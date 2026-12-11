@@ -107,6 +107,7 @@ struct ssx3_host_video_preferences;
 int ssx3_host_native_window_video_observe(ssx3_host_native_window *,struct ssx3_host_video_observation *);
 int ssx3_host_native_window_source_quiesce(ssx3_host_native_window *);
 int ssx3_host_native_window_source_extent(ssx3_host_native_window *,uint32_t,uint32_t);
+int ssx3_host_native_window_source_configuration(ssx3_host_native_window *,uint32_t,uint32_t,unsigned);
 int ssx3_host_native_window_video_apply(ssx3_host_native_window *,const struct ssx3_host_video_preferences *,unsigned *);
 struct ssx3_host_video_capabilities;
 int ssx3_host_native_window_video_capabilities(ssx3_host_native_window *,struct ssx3_host_video_capabilities *);

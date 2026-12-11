@@ -62,6 +62,9 @@ enum ssx3_vk_status ssx3_vk_present_execute_image(ssx3_vk_present *,struct ssx3_
 /* Caller admits genuinely defined image contents and retains their actual owner through the present fence. */
 enum ssx3_vk_status ssx3_vk_present_execute_native_image(ssx3_vk_present *,struct ssx3_vk_image *,const uint32_t [4],unsigned,const unsigned char *,struct ssx3_vk_present_effect *);
 enum ssx3_vk_status ssx3_vk_present_repaint_gamma(ssx3_vk_present *,const uint32_t [4],unsigned,const unsigned char [768],struct ssx3_vk_present_effect *);
+enum ssx3_vk_status ssx3_vk_present_execute_image_scaled(ssx3_vk_present *,struct ssx3_gpu_present_loan *,const uint32_t [4],unsigned,const unsigned char *,unsigned,struct ssx3_vk_present_effect *);
+enum ssx3_vk_status ssx3_vk_present_execute_native_image_scaled(ssx3_vk_present *,struct ssx3_vk_image *,const uint32_t [4],unsigned,const unsigned char *,unsigned,struct ssx3_vk_present_effect *);
+enum ssx3_vk_status ssx3_vk_present_repaint_gamma_scaled(ssx3_vk_present *,const uint32_t [4],unsigned,const unsigned char [768],unsigned,struct ssx3_vk_present_effect *);
 enum ssx3_vk_status ssx3_vk_present_capture_image(ssx3_vk_present *,void *,size_t);
 enum ssx3_vk_status ssx3_vk_present_settle(ssx3_vk_present *);
 /* Explicit disposal only. NONE on every refusal; OK with a non-NONE kind

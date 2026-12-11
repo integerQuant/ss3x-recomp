@@ -18,6 +18,7 @@ still requires investigation before removing its guard.
 | Sound stream-volume gate | Its original clear/set producers and consumer are already connected; the old unconverted-producer comment is stale |
 | WScript native 82 | Preserve the empty result: every initialized original mode handler uses a no-op body |
 | Final visual terrain detail | Replace the discarded-patch placeholder with the original deferred effect and retained native patch/cache loans. Bound the unchecked original queue at 512 with explicit overflow failure; preserve original eligibility independently of PC geometry presets. Implementation is reviewed, production-title compiled and CPU loan-qualified; visual/runtime parity remains open. See [world detail](Graphics%20presentation.md#world-detail) |
+| Native loading source transport | Size CPU result slots from the permitted source-image limit so high-resolution frames survive loading/transition transport; preserve queue ownership and actual allocation failures. See [anti-aliasing](Graphics%20presentation.md#anti-aliasing) |
 | Message-center nonzero request | The identified original producer writes zero, reset/consumption writes the sentinel; no nonzero writer was found, so retain admission limits |
 | Script observer replacement | Original selection excludes active handlers; do not infer required preemption from a native ownership guard |
 

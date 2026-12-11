@@ -26,6 +26,7 @@ struct ssx3_host_video_preferences {
 };
 void ssx3_host_video_preferences_defaults(struct ssx3_host_video_preferences *);
 int ssx3_host_video_preferences_validate(const struct ssx3_host_video_preferences *);
+int ssx3_host_video_render_extent(const struct ssx3_host_video_preferences *,uint32_t *,uint32_t *);
 int ssx3_host_video_preferences_equal(const struct ssx3_host_video_preferences *,const struct ssx3_host_video_preferences *);
 void ssx3_host_video_preferences_defaults_geometry(struct ssx3_host_video_preferences *,uint32_t,uint32_t);
 int ssx3_host_video_preferences_load(struct ssx3_host_video_preferences *,unsigned *loaded);

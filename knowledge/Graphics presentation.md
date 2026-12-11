@@ -45,9 +45,10 @@ quality controls remain unfinished.
 ## Settings foundation
 
 [Host preferences](../ports/xbox/native/game/host_video_preferences.c) keep video
-configuration separate from Xbox saves. Version 7 stores terrain and image
-quality alongside aspect, monitor hints, window mode, output extent, fullscreen
-refresh/format, presentation mode, internal extent and saved normal geometry. Versions 1–6 migrate with Original terrain detail; versions 1–5 use Original
+configuration separate from Xbox saves. Version 8 stores anti-aliasing, terrain and
+image quality alongside aspect, monitor hints, window mode, output extent, fullscreen
+refresh/format, presentation mode, internal extent and saved normal geometry. Versions
+1–7 migrate with anti-aliasing Off; version 7 retains terrain choices. Versions 1–6 migrate with Original terrain detail; versions 1–5 use Original
 image-quality settings and version 6 retains its authored PC quality choices. Versions 1–4
 use 4:3; version 5 retains its aspect. Version 4 retains its
 render extent and versions 1–3 use 1280×960 rendering. Versions
@@ -92,12 +93,13 @@ mode, hotplug and recovery acceptance remain open.
 
 ## Image quality
 
-Settings opens a native Video overview with separate Display and Image Quality
-pages, reusing the Options artwork, fonts, focus and controller hints. Edited
-values remain staged when moving between pages. Apply covers both pages; Keep
+Settings opens a native Video overview with Display, Image Quality and World
+Detail pages, reusing the Options artwork, fonts, focus and controller hints. Edited
+values remain staged when moving between pages. Apply covers all pages; Keep
 persists the whole configuration, while Revert/timeout restores it. Back from a
 subpage returns to Video; leaving Video discards unapplied edits. Restore Defaults
-on Image Quality stages only the three quality defaults.
+on Image Quality stages filtering, mip bias, brightness and anti-aliasing defaults,
+while preserving the staged terrain preset.
 
 Texture filtering offers Original and the enabled device's supported anisotropic
 levels through 16×. Original preserves authored filters. Anisotropy selects linear
@@ -130,6 +132,52 @@ v1–v5 migration without rewriting, v6 quality round-trips, malformed/unsupport
 file preservation and owned capability cloning/admission/limit rejection. No
 window, GPU or game was used by those checks. Live sampling, appearance, combined
 Apply/rollback/reuse and cross-device qualification remain open.
+
+## Anti-aliasing
+
+Image Quality offers Off and SSAA 2× (four samples per base pixel). The optional
+PC policy renders at twice the selected Render resolution on both axes: a
+1920×1080 choice requests 3840×2160 backing. It increases geometry fill, sampled
+pixels and memory cost; it is not a measured performance preset or a tiling/seam
+repair. The complete frame, including menus, HUD and movies, uses that backing.
+
+The [Core target transaction](../ports/xbox/native/game/startup_native_graphics.c)
+uses the physical extent for allocation, Source detach/adopt/clear and rollback.
+Factor changes also replace backing when the physical dimensions happen to match.
+Observation reports the selected base resolution and actual committed factor;
+cold startup waits for renderer binding. Original targets remain available during
+preparation, and failed allocation follows actual cleanup/recovery. Fresh image,
+framebuffer, viewport and color/depth format-usage limits bound choices, alongside
+the existing per-image and allocation budgets. Invalid combinations remain staged
+unchanged; actual target allocation failure follows the live recovery transaction.
+Loading transports use the same physical extent. Their CPU result queue now keeps
+eight 64 MiB slots, reserving a checked 512 MiB arena, so the 64 MiB source-image
+limit fits the transport as well. The prior 22.5 MiB slot could not hold 1080p SSAA.
+This CPU arena is separate from resident RAM measurements and the unchanged
+256 MiB Vulkan allocation ledger; larger targets can still exhaust real resources.
+
+Each admitted frame owns its factor through retries, display Replay and gamma
+repaint. [Vulkan presentation](../ports/xbox/runtime/gpu_vulkan_present_draw.c)
+and the [CPU resolve](../ports/xbox/native/game/host_video_resolve.c) map to base
+pixels, average each physical 2×2 block with nearest-even byte rounding, then
+apply the authored/PC gamma curve and opaque output. Off retains the prior exact
+nearest mapping. Screenshot/readback output includes the filter; internal captures,
+depth/stencil and retained frame versions keep their actual full-resolution data.
+They continue to use the existing single-sample formats and resource ownership.
+
+Version-8 Keep-only preferences retain AA; earlier canonical versions migrate
+without rewriting and default Off. Apply/Keep/Revert, host timeout, defaults,
+controller and scoped desktop controls share the existing native Settings owner.
+Main and independent connected source reviews found no remaining concrete blocker.
+The optimized Debug production title and changed GLSL/SPIR-V compiled. Isolated
+checks passed for 1,282 CPU resolve/reference cases, 45 preference/capability cases
+and real CPU queue transfer/read/retirement of 1080p-SSAA and full 64 MiB payloads,
+including view protection, cancellation and reuse. The unchanged resolve/preferences
+objects retain their earlier pass after the transport-budget correction. No game,
+window, GPU or live target transaction was run. GPU output, live recovery and
+reuse, visual variants and sustained memory/performance remain open. MSAA and
+scene-before-HUD postprocess AA remain
+unimplemented and unexposed.
 
 ## Desktop Settings input
 

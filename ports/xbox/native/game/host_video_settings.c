@@ -83,7 +83,8 @@ static int prepare(struct ssx3_host_video_settings *s,struct ssx3_host_video_pre
  }else e=0;
  if(!e)e=ssx3_host_video_capabilities_validate_request(&s->capabilities,target);
  if(!e&&!(s->capabilities.presentation_mask&(UINT32_C(1)<<target->presentation)))e=ENOTSUP;
- if(!e&&(target->render_width>s->capabilities.render_max_width||target->render_height>s->capabilities.render_max_height))e=ERANGE;
+ uint32_t render_width=0,render_height=0;if(!e)e=ssx3_host_video_render_extent(target,&render_width,&render_height);
+ if(!e&&(render_width>s->capabilities.render_max_width||render_height>s->capabilities.render_max_height))e=ERANGE;
  if(e&&recovering&&s->capabilities.display_count){
   size_t index=0;
   if(current)ssx3_host_video_capabilities_resolve_display(&s->capabilities,&current->current.display,&index);
@@ -94,7 +95,8 @@ static int prepare(struct ssx3_host_video_settings *s,struct ssx3_host_video_pre
   e=ssx3_host_video_capabilities_bind_display(target,&s->capabilities,index);
   if(!e)e=ssx3_host_video_capabilities_validate_request(&s->capabilities,target);
   if(!e&&!(s->capabilities.presentation_mask&(UINT32_C(1)<<target->presentation)))e=ENOTSUP;
-  if(!e&&(target->render_width>s->capabilities.render_max_width||target->render_height>s->capabilities.render_max_height))e=ERANGE;
+  if(!e)e=ssx3_host_video_render_extent(target,&render_width,&render_height);
+  if(!e&&(render_width>s->capabilities.render_max_width||render_height>s->capabilities.render_max_height))e=ERANGE;
   if(!e)s->value.recovery_fallback=1;
  }
  return unlock(s,e);
@@ -199,7 +201,7 @@ int ssx3_host_video_settings_pump(struct ssx3_host_video_settings *s)
  }
  if((phase==SSX3_HOST_VIDEO_APPLYING||phase==SSX3_HOST_VIDEO_WAIT_PRESENT)&&s->deadline&&now>=s->deadline){s->revert=1;if(!s->value.operation_error)s->value.operation_error=ETIMEDOUT;}
  if(phase==SSX3_HOST_VIDEO_APPLYING&&s->cold_restore&&!s->started&&!observed&&!o.render_ready&&
-  (s->requested.render_width!=o.current.render_width||s->requested.render_height!=o.current.render_height))return unlock(s,0);
+  (s->requested.render_width!=o.current.render_width||s->requested.render_height!=o.current.render_height||s->requested.quality.antialiasing!=o.current.quality.antialiasing))return unlock(s,0);
  if(phase==SSX3_HOST_VIDEO_APPLYING&&!s->deadline)s->deadline=now+15000u;
  if(phase==SSX3_HOST_VIDEO_WAIT_PRESENT&&s->revert){revert_begin(s);phase=s->value.phase;}
  if(!observed&&!o.resize_pending&&(s->stopping||(phase==SSX3_HOST_VIDEO_APPLYING&&s->revert))){

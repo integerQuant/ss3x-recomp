@@ -9,7 +9,7 @@
 #define SSX3_GRAPHICS_JOBS_MAX_PRODUCERS 64u
 #define SSX3_GRAPHICS_JOBS_MAX_VIEWS 8u
 #define SSX3_GRAPHICS_JOBS_MAX_BYTES UINT64_C(67108864)
-#define SSX3_GRAPHICS_JOBS_MAX_TOTAL_BYTES UINT64_C(268435456)
+#define SSX3_GRAPHICS_JOBS_MAX_TOTAL_BYTES UINT64_C(536870912)
 typedef struct ssx3_host_graphics_jobs ssx3_host_graphics_jobs;
 typedef struct ssx3_host_graphics_producer ssx3_host_graphics_producer;
 typedef enum {SSX3_GRAPHICS_JOBS_OK=0,SSX3_GRAPHICS_JOBS_ARGUMENT,

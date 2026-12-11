@@ -121,6 +121,8 @@ int ssx3_host_video_capabilities_validate_request(const struct ssx3_host_video_c
   if(i==d->mode_count)return ENOTSUP;
  }else return EINVAL;
  e=ssx3_host_video_preferences_validate(&next);if(e)return e;
+ uint32_t render_width,render_height;e=ssx3_host_video_render_extent(&next,&render_width,&render_height);if(e)return e;
+ if((c->render_max_width&&render_width>c->render_max_width)||(c->render_max_height&&render_height>c->render_max_height))return ENOTSUP;
  if(next.quality.anisotropy>c->max_anisotropy||(uint32_t)(next.quality.mip_bias_quarters<0?-next.quality.mip_bias_quarters:next.quality.mip_bias_quarters)>c->max_mip_bias_quarters)return ENOTSUP;
  e=ssx3_host_video_capabilities_bind_display(&next,c,index);if(e)return e;*p=next;return 0;
 }

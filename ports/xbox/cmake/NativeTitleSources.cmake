@@ -22,6 +22,7 @@ set(SSX3_NATIVE_TITLE_SOURCES
   "${SSX3_NATIVE_GAME_DIR}/host_window_events.c"
   "${SSX3_NATIVE_GAME_DIR}/host_video_capabilities.c"
   "${SSX3_NATIVE_GAME_DIR}/host_video_preferences.c"
+  "${SSX3_NATIVE_GAME_DIR}/host_video_resolve.c"
   "${SSX3_NATIVE_GAME_DIR}/host_video_settings.c"
   "${SSX3_NATIVE_GAME_DIR}/native_fe_video_settings.c"
   "${SSX3_NATIVE_GAME_DIR}/image_fs.c"

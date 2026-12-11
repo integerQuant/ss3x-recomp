@@ -110,7 +110,7 @@ static int editable(const struct video_context *v,const struct ssx3_host_video_p
  if(v->page==VIDEO_QUALITY){
   if(row==0)return v->capabilities.max_anisotropy>=2;
   if(row==1)return v->capabilities.max_mip_bias_quarters!=0;
-  return row==2;
+  return row==2||row==3;
  }
  if(row==0)return v->capabilities.display_count>1;
  if(row==2)return p->mode!=SSX3_HOST_VIDEO_BORDERLESS;
@@ -119,11 +119,11 @@ static int editable(const struct video_context *v,const struct ssx3_host_video_p
  return row<7;
 }
 static unsigned page_rows(const struct video_context *v)
-{return v->page==VIDEO_DISPLAY?9u:v->page==VIDEO_QUALITY?6u:v->page==VIDEO_WORLD?4u:5u;}
+{return v->page==VIDEO_DISPLAY?9u:v->page==VIDEO_QUALITY?7u:v->page==VIDEO_WORLD?4u:5u;}
 static unsigned page_values(const struct video_context *v)
-{return v->page==VIDEO_DISPLAY?7u:v->page==VIDEO_QUALITY?3u:v->page==VIDEO_WORLD?1u:0u;}
+{return v->page==VIDEO_DISPLAY?7u:v->page==VIDEO_QUALITY?4u:v->page==VIDEO_WORLD?1u:0u;}
 static unsigned apply_row(const struct video_context *v)
-{return v->page==VIDEO_DISPLAY?7u:v->page==VIDEO_QUALITY?4u:v->page==VIDEO_WORLD?2u:3u;}
+{return v->page==VIDEO_DISPLAY?7u:v->page==VIDEO_QUALITY?5u:v->page==VIDEO_WORLD?2u:3u;}
 static unsigned overview_row(const struct video_context *v)
 {return v->page==VIDEO_DISPLAY?0u:v->page==VIDEO_QUALITY?1u:2u;}
 static int line_update(struct video_context *v,unsigned index,const char *value,float x,float y,float size,float width,int white,int wrapped)
@@ -168,12 +168,12 @@ static int refresh(struct video_context *v,struct ssx3_host_video_snapshot *s)
  const char *labels[VIDEO_ROWS];for(unsigned i=0;i<VIDEO_ROWS;i++)labels[i]="";
  static const char *const display_labels[]={"Display","Window mode","Display resolution","Refresh rate","VSync","Render resolution","Aspect ratio","Apply","Back"};
  static const char *const display_help[]={"Choose the display used by the game.","Choose windowed, borderless or fullscreen display.","Choose the size of the game window or fullscreen display.","Choose the refresh rate used in fullscreen mode.","Synchronize presentation with the display.","Choose the resolution used to render the game.","Choose the shape of the game view.","Apply all selected video settings.","Return to Video. Changes remain staged."};
- static const char *const quality_labels[]={"Texture filtering","Texture mip bias","Brightness","Restore defaults","Apply","Back"};
- static const char *const quality_help[]={"Anisotropic filtering improves texture clarity at shallow angles.","Negative is sharper but may shimmer. Positive is softer. Original keeps the game's bias.","Adjust brightness while preserving the game's color curve. 100% is Original.","Restore Original filtering, mip bias and brightness. Select Apply to use them.","Apply all selected video settings.","Return to Video. Changes remain staged."};
+ static const char *const quality_labels[]={"Texture filtering","Texture mip bias","Brightness","Anti-aliasing","Restore defaults","Apply","Back"};
+ static const char *const quality_help[]={"Anisotropic filtering improves texture clarity at shallow angles.","Negative is sharper but may shimmer. Positive is softer. Original keeps the game's bias.","Adjust brightness while preserving the game's color curve. 100% is Original.","SSAA 2x renders twice as wide and high. Four samples per pixel; higher GPU and memory cost.","Restore Original image quality. Select Apply to use it.","Apply all selected video settings.","Return to Video. Changes remain staged."};
  static const char *const world_labels[]={"Terrain detail","Restore defaults","Apply","Back"};
  static const char *const world_help[]={"Low switches to coarse terrain sooner. High keeps fine terrain longer. Visibility distance is unchanged.","Restore the original terrain detail policy. Select Apply to use it.","Apply all selected video settings.","Return to Video. Changes remain staged."};
  static const char *const overview_labels[]={"Display","Image quality","World detail","Apply","Back"};
- static const char *const overview_help[]={"Display, resolution, aspect ratio and VSync settings.","Texture filtering, mip bias and brightness settings.","Choose terrain geometry detail.","Apply all selected video settings.","Return without applying changes."};
+ static const char *const overview_help[]={"Display, resolution, aspect ratio and VSync settings.","Texture filtering, mip bias, brightness and anti-aliasing settings.","Choose terrain geometry detail.","Apply all selected video settings.","Return without applying changes."};
  const char *const *page_labels=v->page==VIDEO_DISPLAY?display_labels:v->page==VIDEO_QUALITY?quality_labels:v->page==VIDEO_WORLD?world_labels:overview_labels;
  const char *const *page_help=v->page==VIDEO_DISPLAY?display_help:v->page==VIDEO_QUALITY?quality_help:v->page==VIDEO_WORLD?world_help:overview_help;
  unsigned rows=page_rows(v),value_count=page_values(v);
@@ -210,9 +210,12 @@ static int refresh(struct video_context *v,struct ssx3_host_video_snapshot *s)
   else snprintf(values[1],sizeof values[1],"Original");
   if(s->edited.quality.brightness==100)snprintf(values[2],sizeof values[2],"Original (100%%)");
   else snprintf(values[2],sizeof values[2],"%u%%",s->edited.quality.brightness);
+  snprintf(values[3],sizeof values[3],"%s",s->edited.quality.antialiasing==SSX3_HOST_AA_OFF?"Off":s->edited.quality.antialiasing==SSX3_HOST_AA_SSAA_2X?"SSAA 2x (4 samples)":"Unavailable");
   snprintf(section,sizeof section,"Image quality");
   if(v->selected==0&&v->capabilities.max_anisotropy<2)detail="Anisotropic filtering is unavailable on this device.";
   if(v->selected==1&&!v->capabilities.max_mip_bias_quarters)detail="Texture mip bias adjustment is unavailable on this device.";
+  if(v->selected==3&&s->edited.quality.antialiasing==SSX3_HOST_AA_OFF){struct ssx3_host_video_preferences trial=s->edited;uint32_t w,h;trial.quality.antialiasing=SSX3_HOST_AA_SSAA_2X;
+   if(ssx3_host_video_render_extent(&trial,&w,&h)||!v->capabilities.render_max_width||!v->capabilities.render_max_height||w>v->capabilities.render_max_width||h>v->capabilities.render_max_height)detail="SSAA 2x is unavailable at this render resolution.";}
  }else if(v->page==VIDEO_WORLD){
   static const char *const terrain[]={"Original","Low","High"};unsigned preset=(unsigned)s->edited.quality.terrain_detail;
   snprintf(values[0],sizeof values[0],"%s",preset<SSX3_HOST_TERRAIN_COUNT?terrain[preset]:"Unavailable");
@@ -243,6 +246,12 @@ static int refresh(struct video_context *v,struct ssx3_host_video_snapshot *s)
 }
 static size_t cycle(size_t current,size_t step,size_t count,int direction)
 {return direction<0?(current+count-step%count)%count:(current+step)%count;}
+static int render_choice_supported(const struct video_context *v,const struct ssx3_host_video_preferences *p)
+{
+ uint32_t width,height;
+ return v->capabilities.render_max_width&&v->capabilities.render_max_height&&
+  !ssx3_host_video_render_extent(p,&width,&height)&&width<=v->capabilities.render_max_width&&height<=v->capabilities.render_max_height;
+}
 static int change_choice(struct video_context *v,struct ssx3_host_video_preferences *p,unsigned row,int direction)
 {
  struct ssx3_host_video_preferences q=*p;
@@ -252,7 +261,8 @@ static int change_choice(struct video_context *v,struct ssx3_host_video_preferen
    enum ssx3_host_video_aspect aspect=(enum ssx3_host_video_aspect)cycle((size_t)q.aspect,step,SSX3_HOST_VIDEO_ASPECT_COUNT,direction);
    size_t selected=6;uint64_t distance=UINT64_MAX;
    for(size_t i=0;i<6;i++){uint32_t w=render_sizes[aspect][i][0],h=render_sizes[aspect][i][1];
-    if(w>v->capabilities.render_max_width||h>v->capabilities.render_max_height)continue;
+    struct ssx3_host_video_preferences trial=q;trial.render_width=w;trial.render_height=h;
+    if(!render_choice_supported(v,&trial))continue;
     uint32_t height=v->aspect_height_hint?v->aspect_height_hint:q.render_height;
     uint64_t delta=h>height?h-height:height-h;
     if(delta<distance){distance=delta;selected=i;}}
@@ -262,7 +272,8 @@ static int change_choice(struct video_context *v,struct ssx3_host_video_preferen
  if(row==5){size_t start=direction<0?0:5;
   for(size_t i=0;i<6;i++)if(q.render_width==render_sizes[q.aspect][i][0]&&q.render_height==render_sizes[q.aspect][i][1]){start=i;break;}
   for(size_t k=1;k<=6;k++){size_t i=cycle(start,k,6,direction);uint32_t w=render_sizes[q.aspect][i][0],h=render_sizes[q.aspect][i][1];
-   if(w>v->capabilities.render_max_width||h>v->capabilities.render_max_height)continue;
+   struct ssx3_host_video_preferences trial=q;trial.render_width=w;trial.render_height=h;
+   if(!render_choice_supported(v,&trial))continue;
    q.render_width=w;q.render_height=h;int e=ssx3_host_video_settings_edit(backend(v),&q);if(!e)v->aspect_height_hint=h;return e;}
   return ENOTSUP;
  }
@@ -352,11 +363,11 @@ static int video_actions(struct video_context *v,const struct ssx3_host_video_sn
   else if(v->selected==apply_row(v)){if(yes){struct ssx3_host_video_preferences q=s.edited;
    e=s.capabilities_error?s.capabilities_error:ssx3_host_video_capabilities_validate_request(&v->capabilities,&q);
    if(!e&&((unsigned)q.presentation>=SSX3_HOST_VIDEO_PRESENT_COUNT||!(v->capabilities.presentation_mask&(UINT32_C(1)<<(unsigned)q.presentation))))e=ENOTSUP;
-   if(!e&&(q.render_width>v->capabilities.render_max_width||q.render_height>v->capabilities.render_max_height))e=ERANGE;
+   if(!e&&!render_choice_supported(v,&q))e=ERANGE;
    if(!e)e=ssx3_host_video_settings_edit(backend(v),&q);
    if(!e)e=ssx3_host_video_settings_apply(backend(v),&v->generation);}}
   else if(v->page==VIDEO_OVERVIEW){if(yes){v->page=v->selected==0?VIDEO_DISPLAY:v->selected==1?VIDEO_QUALITY:VIDEO_WORLD;v->selected=0;}}
-  else if(v->page==VIDEO_QUALITY&&v->selected==3){if(yes){struct ssx3_host_video_preferences q=s.edited;enum ssx3_host_terrain_detail terrain=q.quality.terrain_detail;q.quality=ssx3_host_video_quality_defaults();q.quality.terrain_detail=terrain;e=ssx3_host_video_settings_edit(backend(v),&q);}}
+  else if(v->page==VIDEO_QUALITY&&v->selected==4){if(yes){struct ssx3_host_video_preferences q=s.edited;enum ssx3_host_terrain_detail terrain=q.quality.terrain_detail;q.quality=ssx3_host_video_quality_defaults();q.quality.terrain_detail=terrain;e=ssx3_host_video_settings_edit(backend(v),&q);}}
   else if(v->page==VIDEO_WORLD&&v->selected==1){if(yes){struct ssx3_host_video_preferences q=s.edited;q.quality.terrain_detail=SSX3_HOST_TERRAIN_ORIGINAL;e=ssx3_host_video_settings_edit(backend(v),&q);}}
   else if(editable(v,&s.edited,v->selected)){
    int direction=left&&!right&&!yes?-1:1;
@@ -371,8 +382,9 @@ static int video_actions(struct video_context *v,const struct ssx3_host_video_sn
      for(size_t k=1;k<=5;k++){size_t next=cycle(start,k,5,direction);if(levels[next]<=v->capabilities.max_anisotropy){q.quality.anisotropy=levels[next];break;}}}
     else if(v->selected==1){int32_t limit=(int32_t)v->capabilities.max_mip_bias_quarters;if(limit>8)limit=8;
      int32_t bias=q.quality.mip_bias_quarters+direction;if(bias>limit)bias=limit;if(bias< -limit)bias= -limit;q.quality.mip_bias_quarters=bias;}
-    else {int32_t value=(int32_t)q.quality.brightness+direction*5;if(value>150)value=150;if(value<50)value=50;q.quality.brightness=(uint32_t)value;}
-    e=ssx3_host_video_settings_edit(backend(v),&q);
+    else if(v->selected==2){int32_t value=(int32_t)q.quality.brightness+direction*5;if(value>150)value=150;if(value<50)value=50;q.quality.brightness=(uint32_t)value;}
+    else {q.quality.antialiasing=q.quality.antialiasing==SSX3_HOST_AA_OFF?SSX3_HOST_AA_SSAA_2X:SSX3_HOST_AA_OFF;if(!render_choice_supported(v,&q))e=ERANGE;}
+    if(!e)e=ssx3_host_video_settings_edit(backend(v),&q);
    }
   }
  }

@@ -13,7 +13,7 @@ struct ssx3_vk_present {
  struct ssx3_vk_context *core;struct ssx3_vk_timing timing;VkSurfaceKHR surface;VkSwapchainKHR swapchain;
  VkCommandPool command_pool;VkCommandBuffer command;VkFence command_fence;
  struct ssx3_vk_present_draw *draw,*current_draw;struct ssx3_gpu_present_loan *image_loan;struct ssx3_vk_image *image_source;unsigned capture_pending,cpu_ready;enum ssx3_vk_status draw_error,cpu_error;
- uint32_t image_viewport[4];unsigned image_opaque,image_gamma;unsigned char image_gamma_bytes[768];
+ uint32_t image_viewport[4];unsigned image_opaque,image_gamma,image_scale;unsigned char image_gamma_bytes[768];
  enum ssx3_vk_command_state command_state;unsigned command_in_use;
  uint64_t command_submitted;
  enum ssx3_host_video_presentation mode;
@@ -381,11 +381,11 @@ static void reset_attempt(ssx3_vk_present *p){
  p->acquire_in_use=p->present_in_use=0;p->has_acquire_retirement_result=p->has_present_retirement_result=0;
  memset(&p->effect,0,sizeof p->effect);p->effect.diagnostic_epoch=p->diagnostic_epoch;
 }
-static enum ssx3_vk_status execute(ssx3_vk_present *p,const unsigned char *data,size_t n,unsigned char *out,struct ssx3_vk_present_effect *effect,unsigned undefined,struct ssx3_gpu_present_loan *loan,struct ssx3_vk_image *repaint,const uint32_t *viewport,unsigned opaque,const unsigned char *gamma){
+static enum ssx3_vk_status execute(ssx3_vk_present *p,const unsigned char *data,size_t n,unsigned char *out,struct ssx3_vk_present_effect *effect,unsigned undefined,struct ssx3_gpu_present_loan *loan,struct ssx3_vk_image *repaint,const uint32_t *viewport,unsigned opaque,const unsigned char *gamma,unsigned scale){
  enum ssx3_vk_status s=check(p);if(s)return s;
  if(loan&&!loan->ready)return policy(p,SSX3_VK_NOT_READY,SSX3_VK_PRESENT_NONE,"present execute","image loan preparation has not completed");
  struct ssx3_vk_image *image=loan?loan->image:repaint;unsigned gpu=image!=NULL;
- if((!gpu&&(!data||(!undefined&&!out)||n!=p->bytes||n>UINTPTR_MAX-(uintptr_t)data||(!undefined&&(n>UINTPTR_MAX-(uintptr_t)out||((uintptr_t)data<(uintptr_t)out+n&&(uintptr_t)out<(uintptr_t)data+n)))))||(gpu&&(!viewport||(loan&&loan->device!=p->core)||image->owner!=p->core))||!effect)return policy(p,SSX3_VK_ARGUMENT,SSX3_VK_PRESENT_NONE,"present execute","required packed valid transport/effect, defined readback and exact byte count");
+ if((!gpu&&(!data||(!undefined&&!out)||n!=p->bytes||n>UINTPTR_MAX-(uintptr_t)data||(!undefined&&(n>UINTPTR_MAX-(uintptr_t)out||((uintptr_t)data<(uintptr_t)out+n&&(uintptr_t)out<(uintptr_t)data+n)))))||(gpu&&(!viewport||(loan&&loan->device!=p->core)||image->owner!=p->core||(scale!=1&&scale!=2)||(scale==2&&((image->width&1u)||(image->height&1u)))))||!effect)return policy(p,SSX3_VK_ARGUMENT,SSX3_VK_PRESENT_NONE,"present execute","required packed valid transport/effect, defined readback and exact byte count");
  p->has_cleanup_error=0;memset(&p->cleanup_error,0,sizeof p->cleanup_error);
  p->effect.diagnostic_epoch=p->diagnostic_epoch;
  if(p->terminal.kind!=SSX3_VK_PRESENT_TERMINAL_NONE){s=terminal_refusal(p);goto done;}
@@ -397,7 +397,7 @@ static enum ssx3_vk_status execute(ssx3_vk_present *p,const unsigned char *data,
  if(!gpu){s=cpu_transport_open(p);if(s)goto done;}
  if(p->finished){reset_attempt(p);p->effect.diagnostic_epoch=p->diagnostic_epoch;}
  if(p->attempt_policy&&p->attempt_policy!=(gpu?(loan?3u:4u):(undefined?2u:1u))){s=policy(p,SSX3_VK_ARGUMENT,SSX3_VK_PRESENT_NONE,"pending content policy","retry policy differs from frozen attempt");goto done;}
- if(gpu&&p->attempt_policy&&(p->image_loan!=loan||p->image_source!=image||memcmp(p->image_viewport,viewport,sizeof p->image_viewport)||p->image_opaque!=opaque||p->image_gamma!=(gamma!=NULL)||(gamma&&memcmp(p->image_gamma_bytes,gamma,768)))){s=policy(p,SSX3_VK_ARGUMENT,SSX3_VK_PRESENT_TRANSFER,"pending image","retry input changed");goto done;}
+ if(gpu&&p->attempt_policy&&(p->image_loan!=loan||p->image_source!=image||memcmp(p->image_viewport,viewport,sizeof p->image_viewport)||p->image_opaque!=opaque||p->image_scale!=scale||p->image_gamma!=(gamma!=NULL)||(gamma&&memcmp(p->image_gamma_bytes,gamma,768)))){s=policy(p,SSX3_VK_ARGUMENT,SSX3_VK_PRESENT_TRANSFER,"pending image","retry input changed");goto done;}
  if(undefined&&p->attempt_policy&&!gpu){
   unsigned same=1;
   for(size_t i=0;i<n;i+=4){const unsigned char *stored=p->conversion;
@@ -412,7 +412,7 @@ static enum ssx3_vk_status execute(ssx3_vk_present *p,const unsigned char *data,
   /* Freeze policy/input before the fresh native diagnostic boundary. A
    * preflight refusal never erases the previous attempt's first cause. */
   p->attempt_policy=gpu?(loan?3u:4u):(undefined?2u:1u);p->effect.content_defined=loan?loan->defined:(repaint?1:!undefined);
-  if(gpu){p->image_loan=loan;p->image_source=image;memcpy(p->image_viewport,viewport,sizeof p->image_viewport);p->image_opaque=opaque;p->image_gamma=gamma!=NULL;if(gamma)memcpy(p->image_gamma_bytes,gamma,768);}
+  if(gpu){p->image_loan=loan;p->image_source=image;memcpy(p->image_viewport,viewport,sizeof p->image_viewport);p->image_opaque=opaque;p->image_scale=scale;p->image_gamma=gamma!=NULL;if(gamma)memcpy(p->image_gamma_bytes,gamma,768);}
   if(undefined&&!gpu){if(p->format==VK_FORMAT_B8G8R8A8_UNORM)swizzle(p->conversion,data,n);else memcpy(p->conversion,data,n);}
   p->effect.diagnostic_epoch=++p->diagnostic_epoch;
   memset(&p->error,0,sizeof p->error);memset(&p->core->error,0,sizeof p->core->error);
@@ -438,7 +438,7 @@ static enum ssx3_vk_status execute(ssx3_vk_present *p,const unsigned char *data,
   }else {if(p->draw_error){s=p->draw_error;goto done;}if(!p->draw){s=lower(p,ssx3_vk_present_draw_open(&p->draw,p->core,p->width,p->height),SSX3_VK_PRESENT_OPEN,"present draw open");if(s){p->draw_error=s;goto done;}}}
   if(!p->ready[p->index]){s=semaphore_open(p,p->index);if(s)goto done;}
   s=command_begin(p);if(s)goto done;
-  if(gpu){s=lower(p,ssx3_vk_present_draw_record(p->draw,p->command,image,p->images[p->index],p->layouts[p->index]?VK_IMAGE_LAYOUT_PRESENT_SRC_KHR:VK_IMAGE_LAYOUT_UNDEFINED,viewport,opaque,gamma!=NULL,gamma),SSX3_VK_PRESENT_TRANSFER,"present draw record");if(s)goto done;}else record(p);
+  if(gpu){s=lower(p,ssx3_vk_present_draw_record(p->draw,p->command,image,p->images[p->index],p->layouts[p->index]?VK_IMAGE_LAYOUT_PRESENT_SRC_KHR:VK_IMAGE_LAYOUT_UNDEFINED,viewport,opaque,gamma!=NULL,gamma,scale),SSX3_VK_PRESENT_TRANSFER,"present draw record");if(s)goto done;}else record(p);
   s=command_submit(p,p->ready[p->index]);if(s)goto done;
   p->submitted=1;p->effect.submitted=1;p->effect.submission=p->command_submitted;
  }else if(!gpu){
@@ -479,21 +479,30 @@ done:
  *effect=p->effect;return s;
 }
 enum ssx3_vk_status ssx3_vk_present_execute(ssx3_vk_present *p,const unsigned char *data,size_t n,unsigned char *out,struct ssx3_vk_present_effect *effect){
- return execute(p,data,n,out,effect,0,NULL,NULL,NULL,0,NULL);
+ return execute(p,data,n,out,effect,0,NULL,NULL,NULL,0,NULL,1);
 }
 enum ssx3_vk_status ssx3_vk_present_execute_undefined(ssx3_vk_present *p,const unsigned char *data,size_t n,struct ssx3_vk_present_effect *effect){
- return execute(p,data,n,NULL,effect,1,NULL,NULL,NULL,0,NULL);
+ return execute(p,data,n,NULL,effect,1,NULL,NULL,NULL,0,NULL,1);
+}
+enum ssx3_vk_status ssx3_vk_present_execute_image_scaled(ssx3_vk_present *p,struct ssx3_gpu_present_loan *loan,const uint32_t viewport[4],unsigned opaque,const unsigned char *gamma,unsigned scale,struct ssx3_vk_present_effect *effect){
+ return execute(p,NULL,0,NULL,effect,0,loan,NULL,viewport,opaque,gamma,scale);
 }
 enum ssx3_vk_status ssx3_vk_present_execute_image(ssx3_vk_present *p,struct ssx3_gpu_present_loan *loan,const uint32_t viewport[4],unsigned opaque,const unsigned char *gamma,struct ssx3_vk_present_effect *effect){
- return execute(p,NULL,0,NULL,effect,0,loan,NULL,viewport,opaque,gamma);
+ return ssx3_vk_present_execute_image_scaled(p,loan,viewport,opaque,gamma,1,effect);
+}
+enum ssx3_vk_status ssx3_vk_present_execute_native_image_scaled(ssx3_vk_present *p,struct ssx3_vk_image *image,const uint32_t viewport[4],unsigned opaque,const unsigned char *gamma,unsigned scale,struct ssx3_vk_present_effect *effect){
+ if(!image)return SSX3_VK_ARGUMENT;
+ return execute(p,NULL,0,NULL,effect,0,NULL,image,viewport,opaque,gamma,scale);
 }
 enum ssx3_vk_status ssx3_vk_present_execute_native_image(ssx3_vk_present *p,struct ssx3_vk_image *image,const uint32_t viewport[4],unsigned opaque,const unsigned char *gamma,struct ssx3_vk_present_effect *effect){
- if(!image)return SSX3_VK_ARGUMENT;
- return execute(p,NULL,0,NULL,effect,0,NULL,image,viewport,opaque,gamma);
+ return ssx3_vk_present_execute_native_image_scaled(p,image,viewport,opaque,gamma,1,effect);
+}
+enum ssx3_vk_status ssx3_vk_present_repaint_gamma_scaled(ssx3_vk_present *p,const uint32_t viewport[4],unsigned opaque,const unsigned char gamma[768],unsigned scale,struct ssx3_vk_present_effect *effect){
+ if(!p||!p->current_draw||!gamma)return SSX3_VK_ARGUMENT;
+ return execute(p,NULL,0,NULL,effect,0,NULL,ssx3_vk_present_draw_source(p->current_draw),viewport,opaque,gamma,scale);
 }
 enum ssx3_vk_status ssx3_vk_present_repaint_gamma(ssx3_vk_present *p,const uint32_t viewport[4],unsigned opaque,const unsigned char gamma[768],struct ssx3_vk_present_effect *effect){
- if(!p||!p->current_draw||!gamma)return SSX3_VK_ARGUMENT;
- return execute(p,NULL,0,NULL,effect,0,NULL,ssx3_vk_present_draw_source(p->current_draw),viewport,opaque,gamma);
+ return ssx3_vk_present_repaint_gamma_scaled(p,viewport,opaque,gamma,1,effect);
 }
 enum ssx3_vk_status ssx3_vk_present_capture_image(ssx3_vk_present *p,void *out,size_t bytes){
  enum ssx3_vk_status s=check(p);if(s)return s;
