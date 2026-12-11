@@ -1910,6 +1910,12 @@ static void check_player_step_cancellation(void)
 }
 int main(int argc,char **argv)
 {
+ if(argc==2&&!strcmp(argv[1],"--world-deadline-only")){
+  if(!ssx3_native_numeric_thread_init())return 1;
+  if(!ssx3_test_basic_motion_receipt()){fprintf(stderr,"NATIVE_BASIC_MOTION_RECEIPT_FAILURE\n");return 1;}
+  check_execution_wait_until();
+  fprintf(stderr,"NATIVE_WORLD_DEADLINE_PASS declared_motion_ranges_and_real_cpu_wait_owners\n");return 0;
+ }
  if(argc==2&&!strcmp(argv[1],"--ai-world-causal-only")){
   if(!ssx3_native_numeric_thread_init())return 1;
   if(!ssx3_test_computer_intent()){fprintf(stderr,"NATIVE_COMPUTER_INTENT_FAILURE\n");return 1;}

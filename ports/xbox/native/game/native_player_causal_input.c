@@ -8,6 +8,7 @@
 #include "native_ui_input.h"
 #include "native_sound_cancel_outcome.h"
 #include "native_gameplay_owner.h"
+#include "native_replay_owner.h"
 #include "native_game_process_context.h"
 #include "native_process_callbacks.h"
 #include "native_actor.h"
@@ -88,6 +89,8 @@ int ssx3_player_causal_inputs_prepare(struct ssx3_player_manager *m,struct ssx3_
  for(unsigned i=0;i<m->frame.count;i++){
   struct ssx3_player *p=m->frame.roster[i];struct ssx3_player_human *h=NULL;
   e=ssx3_player_causal_human(p,&h);if(e)goto failed;if(!h)continue;
+  if(h->replay_input){if(!m->gameplay->replay||h->replay_input_owner!=&m->gameplay->replay->input){e=EINVAL;goto failed;}
+   e=ssx3_native_replay_input_admit90(m->gameplay->replay,h->replay_input);if(e)goto failed;}
   const struct ssx3_native_ui_controller *input=p->input;e=binding_check(input);if(e)goto failed;
   if(m->domain_timing.clock.active){unsigned k=0;while(k<6&&o->groups[k].source!=input->source)++k;
    if(k==6||!o->groups[k].reader){e=ESTALE;goto failed;}}

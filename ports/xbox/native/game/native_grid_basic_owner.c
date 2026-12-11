@@ -107,18 +107,25 @@ int ssx3_grid_basic_receipt_native(const struct ssx3_grid_basic_actor *a,float *
  if(!a||!first||!last||!present)return EINVAL;*present=0;
  if(a->physics_receipt_count>17)return ERANGE;
  if(!a->physics_segments_active)return 0;
- float start=0,end=0,previous=0;int have=0,direction=0,have_previous=0;
+ float lower[17],upper[17],zero=0;unsigned count=0;int have_zero=0,last_zero=0,last_direction=1;
  for(unsigned i=0;i<a->physics_receipt_count;i++){
   float x=a->physics_receipt[i][0],y=a->physics_receipt[i][1];uint32_t bits;memcpy(&bits,&x,4);
   if(bits==UINT32_C(0x501502f9))continue;
   if(!isfinite(x)||!isfinite(y))return ENOTSUP;
-  if(have_previous&&x!=previous)return ENOTSUP;previous=y;have_previous=1;
   enum ssx3_numeric_order order=ssx3_native_original_compare_f32(x,y);
-  if(!have){start=x;have=1;}end=y;
-  if(order==SSX3_NUM_EQUAL)continue;
-  int sign=order==SSX3_NUM_LESS?1:-1;if(direction&&direction!=sign)return ENOTSUP;direction=sign;
+  if(order==SSX3_NUM_EQUAL){zero=x;have_zero=last_zero=1;continue;}
+  last_zero=0;last_direction=order==SSX3_NUM_LESS?1:-1;
+  lower[count]=last_direction>0?x:y;upper[count]=last_direction>0?y:x;++count;
  }
- if(have){uint32_t bits;memcpy(&bits,&start,4);if(bits==UINT32_C(0x501502f9))return ENOTSUP;*first=start;*last=end;*present=1;}
+ if(!count){if(have_zero){*first=zero;*last=zero;*present=1;}return 0;}
+ if(last_zero)return ENOTSUP;
+ for(unsigned i=1;i<count;i++){float lo=lower[i],hi=upper[i];unsigned j=i;
+  while(j&&lower[j-1]>lo){lower[j]=lower[j-1];upper[j]=upper[j-1];--j;}lower[j]=lo;upper[j]=hi;}
+ float lo=lower[0],hi=upper[0];
+ for(unsigned i=1;i<count;i++){if(lower[i]>hi)return ENOTSUP;if(upper[i]>hi)hi=upper[i];}
+ float start=last_direction>0?lo:hi,end=last_direction>0?hi:lo;uint32_t bits;memcpy(&bits,&start,4);
+ if(bits==UINT32_C(0x501502f9)){start=end;end=last_direction>0?lo:hi;}
+ *first=start;*last=end;*present=1;
  return 0;
 }
 void ssx3_grid_basic_physics_rebase_endpoint(struct ssx3_grid_basic_actor *a)

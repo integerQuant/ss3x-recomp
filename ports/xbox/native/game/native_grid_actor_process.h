@@ -27,6 +27,7 @@ struct ssx3_grid_actor_process {
  unsigned danger_frame_borrowers,retirement_owned_active,retirement_owned_waiting,retirement_owned_running;
  unsigned physics_rate,physics_running,physics_aborting,physics_abort_running,physics_abort_done;
  int physics_error,physics_abort_cleanup_error;uint64_t physics_completed;
+ unsigned physics_stage;size_t physics_advanced,physics_resolved,physics_failed_index;
  const void *physics_owner;struct ssx3_native_actor *source_actor;
  struct ssx3_grid_world *source_world;const struct ssx3_player_rail_process *source_rail;
  int retirement_owned_error,retirement_owned_operation_error,retirement_owned_cleanup_error;

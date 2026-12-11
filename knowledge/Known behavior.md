@@ -48,8 +48,10 @@ still requires investigation before removing its guard.
 - Keep higher-rate physics from repeating legacy decisions or losing Script
   crossings. AI/ground choices have owned frame receipts; BASIC publishes native
   predicate ranges across substeps while its delay/budget/callback order stays
-  legacy. Shared causal Source loans preserve port coherence, baseline edges and
-  real deadline ownership. Original 60 Hz branches remain intact; actual 90 Hz
+  legacy. Higher-rate AI reconstruction now updates live deterministic controls
+  from retained choices instead of replaying stale packets, and publishes output
+  only on success. Newly required choices remain guarded. Shared causal Source
+  loans preserve port coherence, baseline edges and real deadline ownership. Original 60 Hz branches remain intact; actual 90 Hz
   admission is still guarded. [Timing](Gameplay%20frames.md#manager-and-moving-world-domains)
   and [input](Controller%20input.md#input-event-delivery-within-physics-steps) own
   the implementation, CPU evidence and remaining qualification limits.

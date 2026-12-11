@@ -1,4 +1,4 @@
-#define _POSIX_C_SOURCE 200809L
+#define _GNU_SOURCE
 #include "native_execution_manager.h"
 #include "native_fixed_clock.h"
 #include "host_frame_profile.h"
@@ -210,6 +210,28 @@ int ssx3_native_execution_manager_wait(struct ssx3_native_execution_manager *m,i
  if(!m||!error)return 0;*error=0;source_lock(m);
  while(!m->ack_signal&&!m->error){int e=source_wait(m,&m->ack);if(e){*error=e;source_unlock(m);return 0;}}
  if(m->ack_signal)m->ack_signal=0;*error=m->error;source_unlock(m);return !*error;
+}
+int ssx3_native_execution_manager_wait_until(struct ssx3_native_execution_manager *m,uint64_t deadline_ns,
+ enum ssx3_native_execution_wait_reason *reason,int *error)
+{
+ if(!m||!reason||!error)return 0;*error=0;
+ if(!pthread_equal(m->source_thread,pthread_self())){*error=EPERM;return 0;}
+ source_lock(m);
+ for(;;){
+  if(m->error){*error=m->error;source_unlock(m);return 0;}
+  if(m->ack_signal){m->ack_signal=0;*reason=SSX3_EXECUTION_WAIT_ACK;source_unlock(m);return 1;}
+  if(atomic_load(&m->stop_worker)||m->worker_exited||m->joined||m->timer_stopped){*reason=SSX3_EXECUTION_WAIT_CANCELLED;source_unlock(m);return 1;}
+  uint64_t now;int e=ssx3_native_fixed_clock_now(&now);if(e){*error=e;source_unlock(m);return 0;}
+  if(now>=deadline_ns){*reason=SSX3_EXECUTION_WAIT_DEADLINE;source_unlock(m);return 1;}
+  uint64_t wake=deadline_ns;if(wake-now>UINT64_C(1000000))wake=now+UINT64_C(1000000);
+  uint64_t seconds=wake/UINT64_C(1000000000);time_t sec=(time_t)seconds;
+  if(sec<0||(uint64_t)sec!=seconds){*error=EOVERFLOW;source_unlock(m);return 0;}
+  struct timespec until={sec,(long)(wake%UINT64_C(1000000000))};
+  e=pthread_cond_clockwait(&m->ack,&m->mutex,CLOCK_MONOTONIC,&until);
+  if(e&&e!=ETIMEDOUT){*error=e;source_unlock(m);return 0;}
+  source_unlock(m);int native=0;int ok=ssx3_native_actor_service_current(&native);source_lock(m);
+  if(!ok){*error=native?native:EIO;source_unlock(m);return 0;}
+ }
 }
 int ssx3_native_execution_manager_stop_timer(struct ssx3_native_execution_manager *m,int *error)
 {

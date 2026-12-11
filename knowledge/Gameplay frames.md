@@ -277,6 +277,17 @@ worker/actor/service retirement. This is CPU component evidence, not 90 Hz physi
 media/streaming compatibility, sustained rate or high-FPS gameplay acceptance.
 No game, media, window or GPU run occurred. See the [gap audit](Implementation%20gaps.md).
 
+Source now also has an absolute monotonic execution wait with separate real ACK,
+deadline and shutdown outcomes. A deadline neither creates nor consumes an ACK;
+an existing ACK wins over simultaneous expiry. Source actor servicing occurs
+outside the manager mutex, and errors remain distinct from cancellation. The
+legacy loop still calls its original wait: the production deadline continuation,
+60/90 event ordering and read-only presentation owner remain to be integrated. Main
+and independent source review and optimized Debug title/lifecycle compilation
+passed. A CPU check with real timer/worker owners passed expiry, ACK priority,
+foreign-thread refusal, shutdown and retirement/reopen. This does not qualify
+independent physics wakeups in the production loop.
+
 ### Input observations and contact retention
 
 [Raw capture](../ports/xbox/native/game/native_replay_input.c) records the actual
@@ -468,9 +479,12 @@ Class 4/14 spring bodies, class 5 deforming geometry and float/spring rails have
 interval paths. Fixed, TYPE2/PATH1, FOLLOW, CUSTOM and SNAPSHOT controllers have
 bounded joins; FOLLOW bodies advance after their actual target actors, while
 CUSTOM samples completed Player state and SNAPSHOT reads committed Avalanche data.
-A single ROLLER advances after other collidable bodies, with interval damping and
-native collision impulses. Multiple rollers and incompatible FOLLOW/ROLLER
-ordering remain guarded. Independent actors retain Source traversal order.
+The 90 Hz ROLLER path advances and publishes all bodies in dependency order,
+then resolves real contacts in Source registry order. Each correction republishes
+the roller and its transitive FOLLOW descendants before the next query. Stage
+receipts retain partial advances and contacts; errors require actual retirement
+without replaying the applied prefix. Cycles and foreign targets decline before
+advancement. The original 60 Hz roller path remains sequential.
 
 BASIC classes 1–3 separate actual motion/progress from legacy Script opportunities.
 Published threshold ranges retain all bounded substep intervals, including the
@@ -478,8 +492,11 @@ original unclamped predicate endpoint; Script predicate 51 reads those ranges
 without rerunning lane5. Delay, endpoint completion, class-2 remaining budget and
 post-Script enabled state keep their original legacy control order. Returning to
 60 Hz preflights exact native interval materialization; errors cannot partially
-switch rates. Wrap/reflection variants remain guarded. Registry traversal checks
-eligibility before callbacks, and later errors retain committed prefixes.
+switch rates. Wrap and reflection reuse the original motion producer and retain
+raw predicate intervals separately from wrapped geometry. Native end conversion
+accepts exactly representable interval unions; disjoint ranges and incompatible
+final zero-width fields retain the domain. Registry traversal checks eligibility
+before callbacks, and later errors retain committed prefixes.
 
 Actual Player contacts distinguish sustained force from native-reference impulse.
 Impulse conversion follows original class-4 thresholds and spring-rail clamps;
@@ -493,12 +510,17 @@ This is guarded infrastructure, not an enabled 90 Hz gameplay loop.
 The [AI receipt](../ports/xbox/native/game/native_player_computer_receipt.h)
 retains typed submode-specific intent after the first actual legacy decision in
 an owned frame. Repeated reads rebuild the packet without repeating counters,
-stage choices or RNG; proven read-only lean/jump steering can use current geometry.
-Original 60 Hz reads bypass it. Unsupported submode changes decline before output
-mutation. Ground animation choice, stance change and its RNG have a separate
-frame-owned receipt, while live channel blending remains step-driven. Both clear
-only after completed frames or fully joined cancellation. Reaction, button,
-animation and other consumer event cadence still need complete admission review.
+stage choices or RNG. Live steering, rotation/action resets, recovery predicates
+and matching jump-region outputs use current state with retained genuine choices.
+A newly required random decision without a matching receipt still declines;
+avoid/chase decisions and changed-to-ground-stage ownership remain unfinished.
+Original 60 Hz reads bypass this extension. Output packets publish only after
+successful higher-rate reconstruction. Ground animation choice, stance change and
+its RNG have a separate frame-owned receipt, while live channel blending remains step-driven. Both clear
+only after completed frames or fully joined cancellation. Nearby-reaction time
+advances at step rate, but its random selection runs at the first genuine legacy
+decision opportunity. Button, animation and other event consumers still need
+complete admission review.
 
 A [timing owner](../ports/xbox/native/game/native_player_domain_timing.c) now
 preflights shared causal input against real monotonic 90 Hz deadlines. Baseline
@@ -509,6 +531,9 @@ after physical/effect/focus/danger children; registry shutdown joins idle owners
 The preparation API is integrated, but actual 90 Hz steps remain ENOTSUP: complete
 consumer/world admission, the outer loop wake/order policy and versioned Replay
 still prevent activation. See [causal input](Controller%20input.md#input-event-delivery-within-physics-steps).
+Replay input admission also rejects active V1 RLE recording/playback before causal
+history preparation or Human packet mutation. A versioned stream and coherent
+scheduler snapshot are still required; no 90 Hz Replay format is admitted.
 
 Earlier optimized Debug title/lifecycle builds and CPU checks passed original-60
 class-14 equivalence, constant-force
@@ -523,7 +548,12 @@ field/range/error references, pre-epoch baseline and post-epoch deadline deliver
 BASIC raw/sentinel/zero-width/native-materialization ranges, genuine empty Manager
 frame-abort/reuse and existing packet references. Actual nonempty AI/Source/World,
 Script callbacks, contention, teardown failures and 90 Hz gameplay remain
-unqualified. No game, media, window or GPU ran.
+unqualified. The expanded wrap/reflection, multiple-ROLLER and AI branch batch
+also passed Main/independent source review and optimized Debug title/lifecycle
+compilation. Extended CPU range references passed overlapping/reflected unions,
+disjoint wraps and incompatible final zero-width refusal. New nonempty world
+contacts, AI decisions and retirement paths remain unqualified. No game, media,
+window or GPU ran.
 
 ### What the current source establishes
 

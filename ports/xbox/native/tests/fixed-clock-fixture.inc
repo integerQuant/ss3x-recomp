@@ -139,4 +139,37 @@ static void fc_integration(void)
 }
 static void check_fixed_clock(void)
 {fc_component();fc_integration();fprintf(stderr,"NATIVE_FIXED_CLOCK_PASS pure_component_and_cpu_timer_owners\n");}
+struct fc_wait_task {struct ssx3_native_execution_task task;atomic_int ran;};
+static void fc_wait_task_run(struct ssx3_native_execution_task *task)
+{struct fc_wait_task *t=(void *)task;atomic_store(&t->ran,1);}
+struct fc_wait_foreign {struct ssx3_native_execution_manager *manager;int ok,error;enum ssx3_native_execution_wait_reason reason;};
+static void *fc_wait_foreign_run(void *context)
+{struct fc_wait_foreign *f=context;f->ok=ssx3_native_execution_manager_wait_until(f->manager,0,&f->reason,&f->error);return NULL;}
+static void check_execution_wait_until(void)
+{
+ int e=0;struct ssx3_native_timer_service *timers=NULL;struct ssx3_native_execution_manager *execution=NULL;
+ struct fc_engine f={.engine={.ops=&fc_ops,.step=1.0f}};atomic_init(&f.updates,0);
+ FC_CHECK(ssx3_native_numeric_thread_init());FC_CHECK(ssx3_native_timer_service_open(&timers,&e));
+ FC_CHECK(ssx3_native_execution_manager_open(&execution,timers,&f.engine,1,&e));
+ enum ssx3_native_execution_wait_reason reason;uint64_t deadline=fc_now()+UINT64_C(5000000);
+ FC_CHECK(ssx3_native_execution_manager_wait_until(execution,deadline,&reason,&e)&&reason==SSX3_EXECUTION_WAIT_DEADLINE&&fc_now()>=deadline);
+ struct fc_wait_foreign foreign={.manager=execution};pthread_t thread;
+ FC_CHECK(!pthread_create(&thread,NULL,fc_wait_foreign_run,&foreign));FC_CHECK(!pthread_join(thread,NULL));FC_CHECK(!foreign.ok&&foreign.error==EPERM);
+ struct fc_wait_task task={.task={.run=fc_wait_task_run}};atomic_init(&task.ran,0);
+ FC_CHECK(ssx3_native_execution_manager_submit(execution,&task.task,&e));
+ uint64_t limit=fc_now()+UINT64_C(2000000000);
+ while(ssx3_native_execution_manager_pending(execution)&&fc_now()<limit)fc_sleep();
+ FC_CHECK(!ssx3_native_execution_manager_pending(execution)&&atomic_load(&task.ran));
+ FC_CHECK(ssx3_native_execution_manager_wait_until(execution,0,&reason,&e)&&reason==SSX3_EXECUTION_WAIT_ACK);
+ FC_CHECK(ssx3_native_execution_manager_wait_until(execution,0,&reason,&e)&&reason==SSX3_EXECUTION_WAIT_DEADLINE);
+ FC_CHECK(ssx3_native_execution_manager_wait_until(execution,limit,&reason,&e)&&reason==SSX3_EXECUTION_WAIT_ACK&&atomic_load(&f.updates)>0);
+ FC_CHECK(ssx3_native_execution_manager_stop_timer(execution,&e));
+ FC_CHECK(ssx3_native_execution_manager_wait_until(execution,0,&reason,&e)&&reason==SSX3_EXECUTION_WAIT_CANCELLED);
+ FC_CHECK(ssx3_native_execution_manager_close(&execution,&e)&&!execution);
+ FC_CHECK(ssx3_native_execution_manager_open(&execution,timers,&f.engine,1,&e));
+ FC_CHECK(ssx3_native_execution_manager_wait_until(execution,0,&reason,&e)&&reason==SSX3_EXECUTION_WAIT_DEADLINE);
+ FC_CHECK(ssx3_native_execution_manager_close(&execution,&e)&&!execution);
+ FC_CHECK(ssx3_native_timer_service_close(&timers,&e)&&!timers);
+ fprintf(stderr,"NATIVE_EXECUTION_WAIT_PASS cpu_timer_worker_owners\n");
+}
 #undef FC_CHECK

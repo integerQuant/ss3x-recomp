@@ -192,7 +192,7 @@ static int world_contact(struct ssx3_grid_class4_controller *c,const struct ssx3
 }
 int ssx3_grid_roller_reset(struct ssx3_grid_class4_controller *c,const struct ssx3_player_impact *impact)
 {
- if(!c||!c->roller||!impact)return EINVAL;struct ssx3_grid_roller_controller *r=c->roller;r->contact_time=0;
+ if(!c||!c->roller||!impact)return EINVAL;struct ssx3_grid_roller_controller *r=c->roller;if(r->physics_pending||r->physics_prepared)return EBUSY;r->contact_time=0;
  float up=store(ssx3_native_pc24_add_memory_extended(ssx3_native_pc24_divide_memory(ssx3_native_pc24_load_extended(5000),r->mass),100));
  if(ssx3_native_original_compare_f32(up,600)==SSX3_NUM_GREATER)up=600;
  __m128 two=_mm_set1_ps(2),inv=_mm_rcp_ps(two);inv=_mm_sub_ps(_mm_add_ps(inv,inv),_mm_mul_ps(_mm_mul_ps(inv,two),inv));
@@ -202,9 +202,9 @@ int ssx3_grid_roller_reset(struct ssx3_grid_class4_controller *c,const struct ss
  _mm_storeu_ps(angular,_mm_mul_ps(_mm_loadu_ps(impact->axis),_mm_set1_ps(10)));memcpy(r->angular_velocity,angular,16);
  matrix_vector(r->angular_momentum,inverse,angular);r->energy=store(energy(r));return 0;
 }
-static int roller_update(struct ssx3_grid_class4_controller *c,const struct ssx3_player_step_time *time)
+static int roller_update(struct ssx3_grid_class4_controller *c,const struct ssx3_player_step_time *time,int defer,int *due)
 {
- if(!c||!c->roller||!c->render)return EINVAL;struct ssx3_grid_roller_controller *r=c->roller;
+ if(!c||!c->roller||!c->render)return EINVAL;if(c->roller->physics_pending)return EBUSY;if(due)*due=0;struct ssx3_grid_roller_controller *r=c->roller;
  r->elapsed=ssx3_native_original_add_f32(r->elapsed,time->seconds);
  enum ssx3_numeric_order elapsed_order=ssx3_native_original_compare_f32(r->elapsed,11);
  if(elapsed_order==SSX3_NUM_LESS||elapsed_order==SSX3_NUM_UNORDERED){
@@ -226,7 +226,8 @@ static int roller_update(struct ssx3_grid_class4_controller *c,const struct ssx3
    _mm_storeu_ps(force,_mm_sub_ps(_mm_set_ps(0,gravity,0,0),_mm_mul_ps(_mm_loadu_ps(r->momentum),_mm_set1_ps(damping))));
    _mm_storeu_ps(torque,_mm_sub_ps(_mm_loadu_ps(c->render->zero_vector),_mm_mul_ps(_mm_loadu_ps(r->angular_momentum),_mm_set1_ps(damping))));
    integrate(c,force,torque,time->seconds);inertia(r);velocities(r);root_pose(c);
-   int e=ssx3_grid_collision_actor_transform(&r->collision,c->fixed_matrix,1);if(e)return e;e=world_contact(c,time);if(e)return e;root_pose(c);return 0;
+   int e=ssx3_grid_collision_actor_transform(&r->collision,c->fixed_matrix,1);if(e)return e;
+   if(defer){*due=1;return 0;}e=world_contact(c,time);if(e)return e;root_pose(c);return 0;
   }
   r->elapsed=11;memcpy(r->momentum,c->render->zero_vector,16);memcpy(r->angular_momentum,c->render->zero_vector,16);velocities(r);
  }else{enum ssx3_numeric_order order=ssx3_native_original_compare_f32(r->elapsed,16);
@@ -237,11 +238,45 @@ int ssx3_grid_roller_update_time(struct ssx3_grid_class4_controller *c,const str
 {
  int e=ssx3_player_step_time_validate(time);if(e)return e;if(!c||c->kind!=SSX3_GRID_CLASS4_CONTROLLER_ROLLER)return EINVAL;
  struct ssx3_grid_actor_process *owner=c->actor?c->actor->actor.process:c->class14?c->class14->actor.process:c->class0?c->class0->actor.process:NULL;
- if(time->rate==90&&(!owner||owner->physics_rate!=90||!owner->physics_running))return EBUSY;
- return roller_update(c,time);
+ if(time->rate==90)return ENOTSUP;
+ if((owner&&owner->physics_rate)||(c->roller&&(c->roller->physics_pending||c->roller->physics_prepared)))return EBUSY;
+ return roller_update(c,time,0,NULL);
+}
+int ssx3_grid_roller_admit(const struct ssx3_grid_class4_controller *c)
+{
+ if(!c||c->kind!=SSX3_GRID_CLASS4_CONTROLLER_ROLLER||!c->roller||!c->render||!c->scene)return EINVAL;
+ const struct ssx3_grid_roller_controller *r=c->roller;if(r->physics_pending||r->physics_prepared)return EBUSY;
+ if(!r->object||r->object->retired||!r->definition||!r->collision.levels||!r->collision.tree_data)return ENODATA;
+ const struct ssx3_grid_record12_output *d=ssx3_grid_record12_output(r->definition);
+ if(!d||d->subtype!=3||!d->value.actors||r->collision_index>=d->count||d->value.actors[r->collision_index].tree_data!=r->collision.tree_data)return ENODATA;
+ if(!c->process||!c->process->gameplay||!c->process->gameplay->player_world)return ENODEV;
+ const struct ssx3_player_world_owner *w=c->process->gameplay->player_world;
+ if(!w->world||w->world!=c->process->gameplay->world||w->world->closing||c->scene!=&w->world->spatial||c->render!=w->world->render||!w->surfaces.entries||!w->surfaces.hash)return ENODEV;
+ return 0;
+}
+int ssx3_grid_roller_prepare_time(struct ssx3_grid_class4_controller *c,const struct ssx3_player_step_time *time,int *due)
+{
+ if(!due)return EINVAL;*due=0;int e=ssx3_player_step_time_validate(time);if(e)return e;
+ if(!c||c->kind!=SSX3_GRID_CLASS4_CONTROLLER_ROLLER)return EINVAL;
+ struct ssx3_grid_actor_process *owner=c->actor?c->actor->actor.process:c->class14?c->class14->actor.process:c->class0?c->class0->actor.process:NULL;
+ if(time->rate!=90||!owner||owner->physics_rate!=90||!owner->physics_running)return EBUSY;
+ if(!c->roller)return EINVAL;if(c->roller->physics_pending||c->roller->physics_prepared)return EBUSY;
+ c->roller->physics_prepared=1;e=roller_update(c,time,1,due);if(!e&&*due)c->roller->physics_pending=1;return e;
+}
+int ssx3_grid_roller_resolve_time(struct ssx3_grid_class4_controller *c,const struct ssx3_player_step_time *time)
+{
+ int e=ssx3_player_step_time_validate(time);if(e)return e;
+ if(!c||c->kind!=SSX3_GRID_CLASS4_CONTROLLER_ROLLER||!c->roller)return EINVAL;
+ struct ssx3_grid_actor_process *owner=c->actor?c->actor->actor.process:c->class14?c->class14->actor.process:c->class0?c->class0->actor.process:NULL;
+ if(time->rate!=90||!owner||owner->physics_rate!=90||!owner->physics_running)return EBUSY;
+ if(!c->roller->physics_prepared||c->roller->physics_pending!=1)return EBUSY;c->roller->physics_pending=2;
+ e=world_contact(c,time);if(e)return e;root_pose(c);
+ e=ssx3_grid_collision_actor_transform(&c->roller->collision,c->fixed_matrix,1);if(!e)c->roller->physics_pending=0;return e;
 }
 int ssx3_grid_roller_update(struct ssx3_grid_class4_controller *c)
-{struct ssx3_player_step_time time;int e=ssx3_player_step_time_init(&time,60);return e?e:roller_update(c,&time);}
+{if(!c)return EINVAL;struct ssx3_grid_actor_process *o=c->actor?c->actor->actor.process:c->class14?c->class14->actor.process:c->class0?c->class0->actor.process:NULL;
+ if((o&&o->physics_rate)||(c->roller&&(c->roller->physics_pending||c->roller->physics_prepared)))return EBUSY;
+ struct ssx3_player_step_time time;int e=ssx3_player_step_time_init(&time,60);return e?e:roller_update(c,&time,0,NULL);}
 void ssx3_grid_roller_close(struct ssx3_grid_roller_controller **slot)
 {
  if(!slot||!*slot)return;struct ssx3_grid_roller_controller *r=*slot;
@@ -284,6 +319,8 @@ static float get(const unsigned char *p){uint32_t u=read_word(p);float v;memcpy(
 int ssx3_grid_controller_roller_replay_write(const struct ssx3_grid_class4_controller *c,struct ssx3_replay_frame *f)
 {
  if(!c||c->kind!=SSX3_GRID_CLASS4_CONTROLLER_ROLLER||!c->roller||!c->roller->object||!f||f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1)return EINVAL;
+ const struct ssx3_grid_actor_process *owner=c->actor?c->actor->actor.process:c->class14?c->class14->actor.process:c->class0?c->class0->actor.process:NULL;
+ if((owner&&owner->physics_rate)||c->roller->physics_pending||c->roller->physics_prepared)return EBUSY;
  const struct ssx3_grid_roller_controller *r=c->roller;
  const struct ssx3_grid_record12_output *definition=ssx3_grid_record12_output(r->definition);
  if(!definition||definition->subtype!=3||!definition->value.actors||r->collision_index>=definition->count||

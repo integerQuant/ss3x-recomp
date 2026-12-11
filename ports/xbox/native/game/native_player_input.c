@@ -112,6 +112,8 @@ int ssx3_player_human_read_input(struct ssx3_player_human *human,struct ssx3_rep
  int e=ssx3_player_step_input_view_snapshot(human->player.manager_owner,&human->player,&view,&snapshot,&rate);
  if(!e){
   if(rate==90){
+   if(human->replay_input){if(!game->replay||human->replay_input_owner!=&game->replay->input)return EINVAL;
+    e=ssx3_native_replay_input_admit90(game->replay,human->replay_input);if(e)return e;}
    uint64_t cutoff=0;e=ssx3_player_step_input_cutoff(human->player.manager_owner,&human->player,&cutoff);if(e)return e;
    e=ssx3_player_causal_input_view(human->player.manager_owner,&human->player,cutoff,&view);if(e)return e;
   }

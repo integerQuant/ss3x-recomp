@@ -77,6 +77,7 @@ int ssx3_native_replay_input(struct ssx3_native_replay *,struct ssx3_replay_inpu
  struct ssx3_replay_input_record *,int *result);
 struct ssx3_native_replay_input_outcome {int result;unsigned source_selected;};
 int ssx3_native_replay_input_typed(struct ssx3_native_replay *,struct ssx3_replay_input_channel *,struct ssx3_replay_input_record *,struct ssx3_native_replay_input_outcome *);
+int ssx3_native_replay_input_admit90(const struct ssx3_native_replay *,const struct ssx3_replay_input_channel *);
 /* Replay must outlive each real Human, including an unpublished failed one. */
 int ssx3_native_replay_acquire_player(struct ssx3_native_replay *);
 int ssx3_native_replay_release_player(struct ssx3_native_replay *);

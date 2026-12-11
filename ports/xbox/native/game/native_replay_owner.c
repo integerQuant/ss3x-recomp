@@ -309,6 +309,17 @@ void ssx3_native_replay_release_statistics(struct ssx3_native_replay *r)
   r->statistics[i].frame=NULL;
  }
 }
+int ssx3_native_replay_input_admit90(const struct ssx3_native_replay *owner,const struct ssx3_replay_input_channel *channel)
+{
+ if(!owner||!owner->constructed||!channel)return EINVAL;
+ if(owner->input.channels[0]!=channel&&owner->input.channels[1]!=channel)return EINVAL;
+ if(!channel->records)return 0;
+ switch(owner->state){
+ case 0:return !owner->input_gate_602&&!owner->input_gate_601&&!owner->input_capacity_stop?ENOTSUP:0;
+ case 1:case 2:case 4:return ENOTSUP;
+ default:return 0;
+ }
+}
 int ssx3_native_replay_input_typed(struct ssx3_native_replay *owner,struct ssx3_replay_input_channel *channel,
  struct ssx3_replay_input_record *packet,struct ssx3_native_replay_input_outcome *out)
 {

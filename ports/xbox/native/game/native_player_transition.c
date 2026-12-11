@@ -23,6 +23,7 @@
 #include "native_player_mode4_contact.h"
 #include "native_menu_scene_lifetime.h"
 #include "native_player_manager.h"
+#include "native_player_manager_frame.h"
 #include "native_rider_metrics_scores.h"
 #include "native_player_metric_speech.h"
 #include "native_player_service_scale.h"
@@ -960,11 +961,20 @@ int ssx3_player_update_nearby_reaction(struct ssx3_player *p,const struct ssx3_p
  if(!a||!a->lists||!s->animations||!s->module||!s->module->process)return ENODATA;
  if(!ssx3_animation_process_category(s->animations,a,1,&category))return EINVAL;
  struct ssx3_player_step_time time;int time_error=ssx3_player_step_time_read(s,&time);if(time_error)return time_error;
+ unsigned repeat=0;
+ if(time.rate==90){struct ssx3_player_manager *m=s->players;
+  if(!m||!m->frame.active||!m->frame.domain||m->frame.stage!=3||!m->frame.domain_owner||
+     s->physics_step!=&m->state3_pose_frame||!m->state3_pose_frame.executing)return EBUSY;
+  unsigned i=0;while(i<m->frame.count&&m->frame.roster[i]!=p)++i;
+  if(i>=m->frame.count||!ssx3_player_manager_frame_owns(m,i,p))return EBUSY;
+  repeat=m->frame.pose_count!=0;
+ }
  if(category){p->reset.physics_3bc=0.0f;return 0;}
  p->reset.physics_3bc=ssx3_native_original_add_f32(p->reset.physics_3bc,time.seconds);
  enum ssx3_numeric_order order=ssx3_native_original_compare_f32(p->reset.physics_3bc,1.0f);
  if(order==SSX3_NUM_LESS||order==SSX3_NUM_UNORDERED)return 0;
  if(!s->random||!s->players)return ENODATA;
+ if(repeat)return 0;
  const struct ssx3_player_process *t=&s->module->process->player;
  float heading=ssx3_action_atan2(p->transform[5],p->transform[4]);
  uint32_t selection=0;uint64_t mask=0;
