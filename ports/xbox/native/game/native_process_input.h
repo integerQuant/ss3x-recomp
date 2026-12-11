@@ -44,6 +44,7 @@ int ssx3_native_process_input_acquire_player(struct ssx3_native_process_input *)
 int ssx3_native_process_input_release_player(struct ssx3_native_process_input *);
 uint32_t ssx3_native_process_input_latest(struct ssx3_native_process_input *);
 int ssx3_native_process_input_consume(struct ssx3_native_process_input *);
+int ssx3_native_process_input_reader_open(struct ssx3_native_process_input *,struct ssx3_native_input_reader *,struct ssx3_native_input_timeline **);
 /* Borrow at the real action-owner transfer; session teardown follows all
  * Source/worker readers. The device handle itself is atomically published. */
 struct ssx3_native_controller *ssx3_native_process_input_motor_controller(struct ssx3_native_process_input *,const struct ssx3_native_controller *,int *native_error);

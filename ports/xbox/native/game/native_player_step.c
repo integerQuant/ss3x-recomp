@@ -126,6 +126,7 @@ int ssx3_player_step_run(struct ssx3_player_manager *m,int *completed)
   unsigned i=m->state3_pose_frame.index;struct ssx3_player *p=m->state3_pose_frame.roster[i];
   int valid=ssx3_player_step_validate(m);if(valid)return valid;
   int e=ssx3_player_nearby_complete(&p->nearby,m->gameplay->dynamic_objects);if(e)return e;
+  e=ssx3_player_impact_step_complete(&p->impact_publication);if(e)return e;
   valid=ssx3_player_step_validate(m);if(valid)return valid;
   ++m->state3_pose_frame.index;
  }

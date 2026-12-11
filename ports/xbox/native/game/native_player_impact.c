@@ -27,6 +27,8 @@
 #include "native_game_process_context.h"
 #include <errno.h>
 #include <string.h>
+#include <stdlib.h>
+#include "native_wscript_process.h"
 #include <xmmintrin.h>
 static float magnitude(float x)
 {uint32_t b;memcpy(&b,&x,4);b&=0x7fffffffu;memcpy(&x,&b,4);return x;}
@@ -364,6 +366,9 @@ int ssx3_player_impact_publish(struct ssx3_player_impact_publication *owner,
  const struct ssx3_world_contact *contact,const struct ssx3_player_impact *impact)
 {
  if(!owner||!contact||!impact||!contact->object)return EINVAL;
+ if(owner->dispatching)return EBUSY;
+ if(owner->notification_error)return owner->notification_error;
+ if(!owner->step_open&&(owner->first||(owner->sealed&&owner->contact.object&&owner->notification!=2)))return EBUSY;
  if(!!contact->collision_actor!=!!contact->collision_definition)return EINVAL;
  if(contact->collision_definition){const struct ssx3_grid_record12_output *definition=ssx3_grid_record12_output(contact->collision_definition);
   if(!definition||definition->subtype!=3||!definition->value.actors)return EINVAL;size_t i=0;while(i<definition->count&&contact->collision_actor!=&definition->value.actors[i])++i;if(i==definition->count)return EINVAL;
@@ -379,6 +384,7 @@ int ssx3_player_impact_publish(struct ssx3_player_impact_publication *owner,
  struct ssx3_scene_spatial_lifetime *old_object_lifetime=owner->object_lifetime,*old_actor_lifetime=owner->actor_lifetime;unsigned old_query=owner->query_owned;
  struct ssx3_world_contact next_contact=*contact;struct ssx3_player_impact next_impact=*impact;
  owner->contact=next_contact;owner->impact=next_impact;owner->query_owned=1;owner->object_lifetime=object_lifetime;owner->actor_lifetime=actor_lifetime;
+ owner->notification=0;owner->notification_error=0;owner->sealed=0;
  publication_release(old,old_definition,old_query,old_object_lifetime,old_actor_lifetime);return 0;
 }
 int ssx3_player_impact_complete(struct ssx3_player_impact_publication *owner,struct ssx3_grid_dynamic_object_pool *pool)
@@ -397,12 +403,101 @@ int ssx3_player_impact_complete(struct ssx3_player_impact_publication *owner,str
  if(old_actor_lifetime)ssx3_scene_spatial_lifetime_release(old_actor_lifetime);
  return 0;
 }
-void ssx3_player_impact_clear(struct ssx3_player_impact_publication *owner)
+struct ssx3_player_impact_event {
+ struct ssx3_player_impact_publication value;
+ struct ssx3_player_impact_event *next;
+};
+static void publication_forget(struct ssx3_player_impact_publication *owner)
 {
- if(!owner)return;
- struct ssx3_grid_object *object=owner->contact.object;struct ssx3_grid_record12 *definition=owner->contact.collision_definition;
- struct ssx3_scene_spatial_lifetime *object_lifetime=owner->object_lifetime,*actor_lifetime=owner->actor_lifetime;unsigned query_owned=owner->query_owned;
  owner->contact.object=NULL;owner->contact.collision_actor=NULL;owner->contact.collision_definition=NULL;
  owner->object_lifetime=NULL;owner->actor_lifetime=NULL;owner->query_owned=0;
+ owner->notification=0;owner->notification_error=0;owner->sealed=0;
+}
+static void publication_clear(struct ssx3_player_impact_publication *owner)
+{
+ struct ssx3_grid_object *object=owner->contact.object;struct ssx3_grid_record12 *definition=owner->contact.collision_definition;
+ struct ssx3_scene_spatial_lifetime *object_lifetime=owner->object_lifetime,*actor_lifetime=owner->actor_lifetime;unsigned query_owned=owner->query_owned;
+ publication_forget(owner);
  publication_release(object,definition,query_owned,object_lifetime,actor_lifetime);
+}
+int ssx3_player_impact_clear(struct ssx3_player_impact_publication *owner)
+{
+ if(!owner)return 0;if(owner->dispatching)return EBUSY;
+ while(owner->first){struct ssx3_player_impact_event *entry=owner->first;
+  owner->first=entry->next;publication_clear(&entry->value);free(entry);
+ }
+ owner->last=NULL;owner->queued=0;owner->step_open=0;owner->reset_pending=0;
+ publication_clear(owner);return 0;
+}
+int ssx3_player_impact_reset(struct ssx3_player_impact_publication *owner)
+{
+ if(!owner)return EINVAL;if(owner->dispatching){owner->reset_pending=1;return 0;}
+ unsigned step_open=owner->step_open;int e=ssx3_player_impact_clear(owner);if(e)return e;
+ owner->step_open=step_open;return 0;
+}
+int ssx3_player_impact_step_begin(struct ssx3_player_impact_publication *owner)
+{
+ if(!owner)return EINVAL;if(owner->step_open||owner->dispatching)return EBUSY;
+ if(owner->notification_error)return owner->notification_error;
+ if(owner->first&&owner->first->value.notification_error)return owner->first->value.notification_error;
+ if(owner->sealed&&owner->contact.object&&owner->notification!=2){
+  if(owner->queued>=64)return ENOBUFS;
+  struct ssx3_player_impact_event *entry=calloc(1,sizeof *entry);if(!entry)return ENOMEM;
+  entry->value.contact=owner->contact;entry->value.impact=owner->impact;
+  entry->value.object_lifetime=owner->object_lifetime;entry->value.actor_lifetime=owner->actor_lifetime;
+  entry->value.query_owned=owner->query_owned;entry->value.notification=owner->notification;
+  if(owner->last)owner->last->next=entry;else owner->first=entry;
+  owner->last=entry;++owner->queued;publication_forget(owner);
+ }else publication_clear(owner);
+ owner->step_open=1;return 0;
+}
+int ssx3_player_impact_step_complete(struct ssx3_player_impact_publication *owner)
+{
+ if(!owner)return EINVAL;if(!owner->step_open||owner->dispatching)return EBUSY;
+ owner->step_open=0;owner->sealed=1;return 0;
+}
+int ssx3_player_impact_pending(const struct ssx3_player_impact_publication *owner)
+{
+ return owner&&(owner->first||owner->step_open||owner->dispatching||owner->notification_error||
+  (owner->contact.object&&(owner->notification!=2||owner->notification_error)));
+}
+int ssx3_player_impact_borrows(const struct ssx3_player_impact_publication *owner,const struct ssx3_grid_object *object)
+{
+ if(!owner||!object)return 0;
+ if(owner->query_owned&&owner->contact.object==object)return 1;
+ for(const struct ssx3_player_impact_event *entry=owner->first;entry;entry=entry->next)
+  if(entry->value.query_owned&&entry->value.contact.object==object)return 1;
+ return 0;
+}
+static int publication_dispatch(struct ssx3_player_impact_publication *value,struct ssx3_player *p,
+ const struct ssx3_player_reset_services *s)
+{
+ if(value->notification_error)return value->notification_error;
+ if(!value->contact.object)return 0;
+ if(!value->notification){
+  int e=value->contact.object->actor?ssx3_grid_actor_collision_notify(value->contact.object->actor,p,&value->contact,&value->impact):
+   ssx3_wscript_object_collision(s->scripts,p,&value->contact,&value->impact,s->module);
+  if(e){value->notification_error=e;return e;}
+  value->notification=1;
+ }
+ if(value->notification==1){int e=ssx3_player_impact_complete(value,s->module->dynamic_objects);if(e)return e;value->notification=2;}
+ return 0;
+}
+int ssx3_player_impact_dispatch(struct ssx3_player *p,const struct ssx3_player_reset_services *s)
+{
+ if(!p||!s||!s->module||!s->scripts)return EINVAL;
+ struct ssx3_player_impact_publication *owner=&p->impact_publication;
+ if(owner->dispatching||owner->step_open)return EBUSY;
+ if(owner->notification_error)return owner->notification_error;
+ owner->dispatching=1;int e=0;
+ while(owner->first){struct ssx3_player_impact_event *entry=owner->first;
+  e=publication_dispatch(&entry->value,p,s);if(e||owner->reset_pending)goto out;
+  owner->first=entry->next;if(!owner->first)owner->last=NULL;
+  --owner->queued;publication_clear(&entry->value);free(entry);
+ }
+ e=publication_dispatch(owner,p,s);
+out:
+ owner->dispatching=0;
+ if(owner->reset_pending){int cleanup=ssx3_player_impact_clear(owner);if(!e)e=cleanup;owner->notification_error=e;}
+ return e;
 }

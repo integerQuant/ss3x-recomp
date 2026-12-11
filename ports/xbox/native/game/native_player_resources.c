@@ -44,7 +44,7 @@ int ssx3_player_resources_close_continue(struct ssx3_player *p,struct ssx3_playe
 {
  if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!p)return EINVAL;
  if(!p->resources_started){out->completed=1;return 0;}
- if(p->load_finalizing)return EBUSY;
+ if(p->load_finalizing||p->impact_publication.dispatching)return EBUSY;
  struct ssx3_runtime_cancel *c=&p->resource_cancel;ssx3_runtime_cancel_begin(c,p->load_error_is_cleanup?0:p->load_error);
  ssx3_runtime_cancel_cleanup(c,p->resource_retirement_error);
  if(c->cursor==0){ssx3_player_load_prefix_close(&p->load_prefix);c->cursor=1;}
@@ -61,7 +61,7 @@ int ssx3_player_resources_close_continue(struct ssx3_player *p,struct ssx3_playe
   ssx3_player_rider_collision_close(&p->motion);ssx3_player_board_collision_close(&p->motion);
   ssx3_player_contact_physics_destroy(&p->contact_physics);
   if(p->focus_box){int e=ssx3_player_retire_focus(p,focus);if(e)return ssx3_runtime_cancel_pending(c,out,e);}
-  ssx3_player_retire_metrics(p);ssx3_player_impact_clear(&p->impact_publication);
+  ssx3_player_retire_metrics(p);int e=ssx3_player_impact_clear(&p->impact_publication);if(e)return ssx3_runtime_cancel_pending(c,out,e);
   ssx3_player_nearby_close(&p->nearby);ssx3_player_intersect_hints_close(&p->intersect_hints);c->cursor=4;
  }
  if(c->cursor==4){if(p->bolt_on.player){int e=ssx3_player_bolt_on_close(&p->bolt_on);

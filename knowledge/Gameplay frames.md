@@ -146,9 +146,9 @@ not a new solver rate or an interpolated renderer. Main and independent review a
 A CPU-only check uses real gameplay/manager constructors, repeats no-step
 cancellation, verifies cleared cancellation ownership and retires both owners.
 It passed without media, window or gameplay execution. Positive physics/pose work,
-nonempty query loans and cross-rate behavior are not qualified by that check. Ordered
-contact/event delivery, current moving-world geometry, per-step continuous/discrete
-adaptation, rate-aware Replay and immutable visual sampling remain required below.
+nonempty query loans and cross-rate behavior are not qualified by that check. Cross-player contact/event ordering, current moving-world geometry, per-step
+continuous/discrete adaptation, rate-aware Replay and coherent visual sampling
+remain required below. Per-player retention is described below.
 
 ### Exact deadline ownership
 
@@ -176,9 +176,9 @@ its real engine method; cancelled polls create no controller sample or Source
 acknowledgement. One engine opportunity per timer callback yields shared timer
 service time. The original engine fraction/step arithmetic is retained, including
 its legitimate zero/multiple updates. A failure after partial engine mutation is
-terminal, not an atomic tick to retry. Input history, Source's binary acknowledgement
-and latest-input discard policies remain unchanged; timestamped cross-rate input
-and physics debt ownership are still required.
+terminal, not an atomic tick to retry. Source's binary acknowledgement and latest-input discard policies remain
+unchanged. Raw observations now have a separate retained transport below; decoded
+cross-rate input and physics debt ownership are still required.
 
 A real completion alone emits the tick acknowledgement; error/stop wakeups are
 separate. Failure notification keeps any registered timer handle until actual
@@ -203,6 +203,66 @@ completion snapshots, shared 90 Hz opportunity progress, 60 Hz reuse and final
 worker/actor/service retirement. This is CPU component evidence, not 90 Hz physics,
 media/streaming compatibility, sustained rate or high-FPS gameplay acceptance.
 No game, media, window or GPU run occurred. See the [gap audit](Implementation%20gaps.md).
+
+### Input observations and contact retention
+
+[Raw capture](../ports/xbox/native/game/native_replay_input.c) records the actual
+monotonic interval around polling all four controllers. The bounded
+[input history](../ports/xbox/native/game/native_input_timeline.c) assigns a native
+generation and ordered sequence to successful complete batches. This is a polling
+window, not the time a physical button changed. Zero sample count remains unknown;
+it does not become a fabricated release.
+
+Source can register an independent reader at the current tail. Each reader claims
+only records whose observation ends by its cutoff and acknowledges them in order.
+A claimed copy stays owed until acknowledgement or explicit reader cancellation.
+Readers independently retain history; a slow reader causes explicit capacity failure
+rather than overwrite. No readers retain no history. Registration pins the owner
+until cancellation, and retirement blocks new readers before stopping capture.
+Both batched and synchronous capture preserve their original error and row-release
+semantics. Failure after engine or row mutation remains terminal partial work.
+Legacy control decoding, Human packet encoding and recorded Xbox input words keep
+their existing meaning. Decoding every observed edge for a 90 Hz physics consumer
+and joining that consumer to Human input remain unfinished.
+
+[Contact publication](../ports/xbox/native/game/native_player_impact.c) preserves
+last-contact selection within one actual Player step. When another owned step
+begins before the legacy script consumer, the previous sealed contact transfers
+its real object/definition/lifetime loans into a bounded per-player FIFO. The
+[script consumer](../ports/xbox/native/game/native_player_contact_script.c) delivers
+those contacts in order before the current contact, retaining notification failure
+and preventing a successful notification from being dispatched again during
+completion handling. Completion errors remain terminal in the manager caller.
+Cancellation releases every queued loan; controller retirement checks queued
+borrowers too. Standalone precursors retain their original clear boundary and
+refuse pending owned steps. A synchronous scripted placement retains its active
+callback borrow, then cancels older queued contacts on return; a callback failure
+survives that deferred release. Native Replay V1 refuses unsaved pending contacts.
+
+This completes per-player retention, not global cross-player event ordering or
+moving-world advancement at physics substeps. Main and independent static reviews and optimized Debug title/lifecycle
+compilation passed. One isolated CPU input-history check passed: reader capacity,
+registration at tail, cutoff/claim/ack, unknown samples, backward-window refusal,
+bounded backpressure, independent retention, cancellation, close and generation
+reuse. This uses declared component observations, not real controller capture. Contact delivery, scripted placement,
+Replay, real controller capture and gameplay behavior remain runtime-unqualified.
+No game run is authorized for this work.
+
+### Immutable trail commands
+
+[Board-trail submission](../ports/xbox/native/game/native_player_board_trail_draw.c)
+previously retained mutable Player backing. Later per-view fading, index rebuilds,
+reset or emission could change already queued geometry. Each draw now copies its
+positions, colors, coordinates and selected index lists once; its actual passes
+share that immutable snapshot until their commands are destroyed. Partial
+submission and abort retain each attached command's own reference. Original
+per-view fading and pass order remain unchanged.
+
+This is one visual ownership dependency. Rider poses, cameras, moving-world
+objects, particles, movie consumption, deferred retirement and post-draw Sound
+still prevent treating repeated live drawing as independent rendering. Main and
+independent source review and optimized Debug title/lifecycle compilation passed;
+no visual, GPU or sustained performance qualification was performed.
 
 ### What the current source establishes
 

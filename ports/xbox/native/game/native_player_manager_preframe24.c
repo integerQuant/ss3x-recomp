@@ -97,7 +97,7 @@ static int effect_projection(struct ssx3_player_manager *m,struct ssx3_player *p
 }
 
 /* 24BA0, one Player at a time in the actual Manager-selected Human order. */
-static int update_player(struct ssx3_player_manager *m,struct ssx3_player *p)
+static int update_player(struct ssx3_player_manager *m,struct ssx3_player *p,const struct ssx3_player_step *owner)
 {
  struct ssx3_native_gameplay_state *g=m->gameplay;
  if(!p||p->manager_owner!=m||p->load_state!=7||p->load_reset_pending||!g||!g->world||!g->world->render)return ENODATA;
@@ -128,7 +128,13 @@ static int update_player(struct ssx3_player_manager *m,struct ssx3_player *p)
  if(m->state3_preframe.phase==3){
   memcpy(p->motion.position_990,g->world->render->particle_zero_37e0a0,sizeof p->motion.position_990);
   /* +9F0 is the retained contact object; preserve its other payload. */
-  ssx3_player_impact_clear(&p->impact_publication);
+  int e=0;
+  if(p->impact_publication.notification_error)e=p->impact_publication.notification_error;
+  else if(owner)e=ssx3_player_impact_step_begin(&p->impact_publication);
+  else if(p->impact_publication.first||p->impact_publication.step_open||
+   (p->impact_publication.sealed&&ssx3_player_impact_pending(&p->impact_publication)))e=EBUSY;
+  else e=ssx3_player_impact_clear(&p->impact_publication);
+  if(e)return e;
   p->collision_object_keys[0]=-1;m->state3_preframe.phase=4;
  }
  if(m->state3_preframe.phase==4){int e=ssx3_player_update_speed_limit(p);if(e)return e;m->state3_preframe.phase=5;}
@@ -168,7 +174,7 @@ int ssx3_player_manager_state3_preframe24_owned(struct ssx3_player_manager *m,in
  if(m->state3_preframe.stage==3){
   while(m->state3_preframe.index<ssx3_player_manager_frame_count(m)){unsigned i=m->state3_preframe.index;
    if(!ssx3_player_manager_frame_owns(m,i,ssx3_player_manager_frame_player(m,i))){m->state3_preframe.error=ENODATA;return ENODATA;}
-   int e=update_player(m,ssx3_player_manager_frame_player(m,i));if(e){m->state3_preframe.error=e;return e;}
+   int e=update_player(m,ssx3_player_manager_frame_player(m,i),owner);if(e){m->state3_preframe.error=e;return e;}
    ++m->state3_preframe.index;
   }
   m->state3_preframe.stage=0;m->state3_preframe.index=0;*completed=1;
@@ -192,6 +198,8 @@ int ssx3_player_manager_state3_preframe24_abort_continue_owned(struct ssx3_playe
    ssx3_runtime_cancel_cleanup(c,e);
    if(e)return ssx3_runtime_cancel_pending(c,out,e);
   }
+  if(player&&player->manager_owner==m){int e=ssx3_player_impact_clear(&player->impact_publication);
+   ssx3_runtime_cancel_cleanup(c,e);if(e)return ssx3_runtime_cancel_pending(c,out,e);}
  }
  memset(&m->state3_preframe,0,sizeof m->state3_preframe);
  return ssx3_runtime_cancel_complete(c,out);

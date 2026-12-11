@@ -178,6 +178,7 @@ int ssx3_replay_restore_continue_scoped(struct ssx3_replay_restore *o,struct ssx
      g->crowd2d->snapshot_active||ssx3_grid_crowd3d_snapshot_active(g->crowd3d)||ssx3_grid_effect_groups_snapshot_active(g->effect_groups)||
      g->actor_registry->actors.retirement_owned_active||g->actor_registry->actors.buckets[1].retirement_kind||g->actor_registry->actors.buckets[8].retirement_kind||
      g->actor_registry->actors.buckets[1].merge_running||g->actor_registry->actors.buckets[8].merge_running)return EBUSY;
+  for(unsigned i=0;i<6;i++)if(g->players->players[i]&&ssx3_player_impact_pending(&g->players->players[i]->impact_publication))return EBUSY;
   if(f->reference_borrowers==UINT_MAX)return EOVERFLOW;
   struct ssx3_replay_frame scan=*f;ssx3_replay_frame_rewind_read(&scan);
   int preflight=ssx3_game_services_replay_scan(g->process->frontend->services,&scan);if(preflight){fprintf(stderr,"REPLAY_RESTORE_PREFLIGHT_FAILURE phase=services error=%d cursor=%zu bytes=%u\n",preflight,(size_t)(scan.read_cursor-scan.payload),scan.bytes);return preflight;}
@@ -196,7 +197,7 @@ int ssx3_replay_restore_continue_scoped(struct ssx3_replay_restore *o,struct ssx
    if(g->players->player_count<0||g->players->player_count>6)return failed(o,ERANGE);
    for(int32_t i=0;i<g->players->player_count;i++){struct ssx3_player *p=g->players->players[i];if(!p||p->nearby.scene!=&g->world->spatial)return failed(o,ENODATA);}
    for(int32_t i=0;i<g->players->player_count;i++){struct ssx3_player *p=g->players->players[i];
-    ssx3_player_impact_clear(&p->impact_publication);
+    e=ssx3_player_impact_clear(&p->impact_publication);if(e)return failed(o,e);
     ssx3_player_nearby_close(&p->nearby);e=ssx3_player_nearby_open(&p->nearby,&g->world->spatial);if(e)return failed(o,e);
    }
    struct ssx3_player_focus_list *focus=g->players->focus;

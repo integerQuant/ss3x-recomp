@@ -14,7 +14,8 @@ int ssx3_player_reset_place(struct ssx3_player *p,const struct ssx3_player_reset
 {
  if(!p||!s||!s->world||!s->render_world||!s->placement_radius||!position||!direction)return EINVAL;
  const struct ssx3_render_world *w=s->render_world;
- int e=ssx3_player_place_geometry(p,s->world,position,direction,lift,*s->placement_radius,
+ int e=ssx3_player_impact_reset(&p->impact_publication);if(e)return e;
+ e=ssx3_player_place_geometry(p,s->world,position,direction,lift,*s->placement_radius,
   w->unit_axes[2],w->zero_vector,w->normalization_refinement,w->normalization_half);if(e)return e;
  memcpy(p->reset.vector_430,w->zero_vector,sizeof p->reset.vector_430);
  memcpy(p->reset.vector_440,w->zero_vector,sizeof p->reset.vector_440);

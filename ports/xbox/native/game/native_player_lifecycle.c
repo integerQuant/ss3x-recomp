@@ -180,10 +180,10 @@ int ssx3_player_quiesce_gameplay_continue(struct ssx3_player *p,struct ssx3_soun
 {
  if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!p)return EINVAL;
  struct ssx3_player_lifetime *life=p->lifecycle;if(!life){out->completed=1;return 0;}
- player_retirement_status(life,out);if(life->quiesced){out->completed=1;return out->cleanup_error;}
+ player_retirement_status(life,out);if(p->impact_publication.dispatching)return EBUSY;if(life->quiesced){out->completed=1;return out->cleanup_error;}
  struct ssx3_sound_cancel_outcome child={0};int e=player_retire_script_scope_continue(life,p,&child);player_retirement_join(life,&child);
  player_retirement_status(life,out);if(!child.completed)return e?e:EBUSY;
- life->closing=1;ssx3_player_impact_clear(&p->impact_publication);
+ e=ssx3_player_impact_clear(&p->impact_publication);if(e)return e;life->closing=1;
  memset(p->load_prefix.lights,0,sizeof p->load_prefix.lights);ssx3_player_nearby_close(&p->nearby);
  life->reset_services.world=NULL;life->reset_services.surfaces=NULL;life->reset_services.scripts=NULL;life->reset_services.track=NULL;
  life->quiesced=1;out->completed=1;return out->cleanup_error;

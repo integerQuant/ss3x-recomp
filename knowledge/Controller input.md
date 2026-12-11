@@ -69,3 +69,11 @@ expressions into the default layout is removed. Jump, menus, trick selection and
 encoded Replay packet meaning retain their original paths. No raw SDL button
 swap or user-save edit is needed. Source review and production-title
 compilation passed. Physical 8BitDo trigger/Uber behavior remains unqualified.
+
+## Cross-rate observations
+
+Complete raw capture now publishes a separately owned observation history.
+[Timing ownership](Gameplay%20frames.md#input-observations-and-contact-retention)
+owns the reader, polling-window, backpressure and qualification contracts.
+Live legacy control decoding and Human/Replay packet meanings remain unchanged;
+physics-time decoding and Human snapshot borrowing are still open.

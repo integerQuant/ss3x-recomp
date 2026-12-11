@@ -61,6 +61,8 @@ int ssx3_player_manager_state3_through_pose_abort_continue(struct ssx3_player_ma
    ssx3_runtime_cancel_cleanup(c,e);
    if(e){result=ssx3_runtime_cancel_pending(c,out,e);goto pending;}
   }
+  {int e=ssx3_player_impact_clear(&player->impact_publication);ssx3_runtime_cancel_cleanup(c,e);
+   if(e){result=ssx3_runtime_cancel_pending(c,out,e);goto pending;}}
  }
  for(unsigned i=0;i<6;i++){struct ssx3_player *player=m->players[i];
   if(player&&player->manager_owner==m&&player->nearby.functional_active){
@@ -69,6 +71,8 @@ int ssx3_player_manager_state3_through_pose_abort_continue(struct ssx3_player_ma
    ssx3_runtime_cancel_cleanup(c,e);
    if(e){result=ssx3_runtime_cancel_pending(c,out,e);goto pending;}
   }
+  if(player&&player->manager_owner==m){int e=ssx3_player_impact_clear(&player->impact_publication);ssx3_runtime_cancel_cleanup(c,e);
+   if(e){result=ssx3_runtime_cancel_pending(c,out,e);goto pending;}}
  }
  result=ssx3_runtime_cancel_complete(c,out);
  memset(&m->state3_pose_frame,0,sizeof m->state3_pose_frame);

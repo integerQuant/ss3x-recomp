@@ -59,7 +59,7 @@ The [implementation gap audit](Implementation%20gaps.md) distinguishes confirmed
 - [ ] L1 — **Open:** reproducible candidate builds and local setup documentation, with original assets/dependencies supplied externally.
 - [ ] L2 — **Open:** controlled candidate install/update and save preservation after the complete title is qualified.
 - [ ] L3 — **Open:** dependency notices, supported configuration/known limitations and an accurately scoped release checkpoint.
-- [ ] L4 — **Active, owned-step prerequisite:** independent rendering above 60 fps with fixed 90 Hz physics, authorized by the owner; see [timing research](Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics) and PC10–PC14. This requires explicit physics adaptation and Replay timing/version ownership, not changing display pacing alone. Monitor refresh selection remains P1; localized performance work remains T7n.
+- [ ] L4 — **Active, owned-step prerequisite:** independent rendering above 60 fps with fixed 90 Hz physics, authorized by the owner; see [timing research](Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics) and PC10–PC14. Owned deadlines, raw input retention, per-player contact loans and trail command snapshots are prerequisites; decoded physics input, global event/world ordering, explicit physics adaptation, Replay timing/version ownership and coherent visual interpolation remain required. Monitor refresh selection remains P1; localized performance work remains T7n.
 
 This is a maintained backlog, not a claim that all missing work is already known.
 Add discoveries here or to the active checklist, link dependencies and commit updates.
