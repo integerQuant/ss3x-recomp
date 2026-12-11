@@ -7,34 +7,34 @@ against main remain active; local commits and PR3 pushes authorized. No game run
 Preserve media, saves/config, recovery and unrelated sky/remaster documentation.
 
 ## Current checkpoint
-Continue 90 Hz simulation and independent rendering. Owned Player transactions,
-exact deadlines, raw/decoded input, ordered contacts/current-query loans and
-retained trail/pose/morph inputs remain integrated with their scoped evidence.
-Live physics still binds 60 Hz. Neither receipt nor Scene generation is game time.
+Continue 90 Hz simulation and independent rendering. Owned Player steps, exact
+deadlines, raw/decoded input, retained contacts/queries and trail/pose/morph inputs
+remain integrated. Explicit durations and direct physics/control timers retain
+their prior scoped checks. Live physics still binds 60 Hz.
 
-Explicit step duration now reaches continuous physics/animation and direct input
-control timers. Wind scales its velocity-gap Euler response; control attenuation
-uses a rate exponent, boost drain actual seconds and feet/effect approaches step
-units. Start/recovery/lean/wall/nearby timers are adapted. Stored channel steps
-retain legacy-frame units for their existing scaled consumer; absolute animation
-samples, contact prediction grid, thresholds and legacy tick deadlines stay original.
+Successful actual Source row decoding now publishes immutable four-port controls.
+Player steps borrow selected roster publications and validate binding/origin for
+Human packet encoding; legacy Replay, literal playback and AI virtuals stay intact.
+Bind rollback and full completion/abort retire real loans; count zero stays unknown.
+Publication identity is not a raw timestamp, deadline or physics-completion receipt.
+Checked consumption propagates consumed partial failure instead of no-data; Source
+errors are terminal. Source/worker ownership shares the process lock, with replay
+lock before process lock for publication/retirement. Typed lifecycle receipts let
+GameProcess retire completed operations even if later unlock fails, retaining errors.
 Main/independent review and optimized Debug title/lifecycle builds passed. CPU
-numeric 60/90 boost/wall/decay and invalid-duration checks passed, joining the prior
-board/animation/time-owner checks. No game/media/window/GPU run. Sound/recovery,
-manager-owned execution, wind/world contacts and cross-rate gameplay are unqualified.
-Frozen hashes, receipts and prior-binary recovery copies remain in ignored context.
-
-Metro intro placement was investigated in parallel using original task/spawn,
-relative transform/root/helper/alias and visible/gated scheduling evidence. No
-source mismatch or correction was established; the movie-skip path also omits
-Player draw. Actual task/character/clip/pose/floor and original outer gate remain
-open. See [rider poses](../knowledge/Riders%20and%20world.md#rider-pose-discrepancies).
+snapshot lifetime/unknown/reuse/invalid publish, real consumer decode/partial outcome,
+action separation/packet references and empty cancellation passed. Source/device/
+Human/worker and mutex-failure execution are unqualified. No media/window/GPU run.
+Frozen hashes, receipts and prior binaries remain in ignored local context.
+Metro intro investigation now matches the original outer script/Player gates and
+identifies the candidate's initial clip and original rider/board root mappings.
+No mismatch/fix established; actual actor/model/sample/pose/floor remain unknown.
+See [rider poses](../knowledge/Riders%20and%20world.md#rider-pose-discrepancies).
 
 ## Next production checkpoint
-Preserve causal observation/action order when selecting physics-time input; do
-not merge samples into invented combinations. Complete legacy event scheduling,
-actor reaction force/torque ownership and current/swept moving-world/rail timing,
-versioned Replay, timed camera/world/effect sampling and draw-side-effect separation
-before enabling 90 Hz or interpolated independent rendering/caps. X boost/LT remain
-unchanged. Replay Save ENODATA and trick-release snap remain open. Continue scoped
-CPU/build work and push ready batches to PR3; no new game runs.
+Select decoded input at causal 90 Hz cutoffs with separate held edges and ordered
+events; never merge observations into invented combinations. Complete legacy
+scheduling, actor/world force/torque and swept/rail timing, versioned Replay, timed
+camera/world/effect sampling and draw-side-effect separation before enabling 90 Hz
+or independent interpolated rendering/caps. X boost/LT remain unchanged. Replay
+Save ENODATA and trick-release snap remain open. Push ready PR3 batches; no game runs.

@@ -19,6 +19,7 @@ struct ssx3_native_game_process_input {
 };
 struct ssx3_native_game_process_input_result {
  int native_error;
+ struct ssx3_native_input_lifecycle_outcome input_lifecycle;
  struct ssx3_native_execution_retirement worker_retirement;
  ssx3_native_graphics_outcome lifecycle;
  struct ssx3_native_process_input_outcome input;

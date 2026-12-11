@@ -1882,6 +1882,8 @@ int ssx3_test_player_animation_timing(void);
 int ssx3_test_player_boost_time(void);
 int ssx3_test_player_wall_time(void);
 int ssx3_test_player_decay_time(void);
+int ssx3_test_control_snapshot(void);
+int ssx3_test_snapshot_input_packets(void);
 static void check_player_step_cancellation(void)
 {
  struct ssx3_native_gameplay_state game={0};struct ssx3_player_manager manager={0};
@@ -1899,6 +1901,14 @@ static void check_player_step_cancellation(void)
 }
 int main(int argc,char **argv)
 {
+ if(argc==2&&!strcmp(argv[1],"--control-snapshot-only")){
+  if(!ssx3_native_numeric_thread_init())return 1;
+  if(!ssx3_test_control_snapshot()){fprintf(stderr,"NATIVE_CONTROL_SNAPSHOT_FAILURE\n");return 1;}
+  if(!ssx3_test_snapshot_input_packets()){fprintf(stderr,"NATIVE_SNAPSHOT_INPUT_PACKET_FAILURE\n");return 1;}
+  int e=ssx3_test_player_input_codec();if(e){fprintf(stderr,"NATIVE_INPUT_CODEC_FAILURE error=%d\n",e);return 1;}
+  check_player_step_cancellation();
+  fprintf(stderr,"NATIVE_CONTROL_SNAPSHOT_PASS declared_controls_lifetime_consumer_partial_and_packet_reference\n");return 0;
+ }
  if(argc==2&&!strcmp(argv[1],"--player-control-time-only")){
   if(!ssx3_native_numeric_thread_init())return 1;
   if(!ssx3_test_player_boost_time()){fprintf(stderr,"NATIVE_PLAYER_BOOST_TIME_FAILURE\n");return 1;}

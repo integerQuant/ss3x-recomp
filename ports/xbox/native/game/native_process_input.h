@@ -3,11 +3,19 @@
 #include "startup_native_graphics.h"
 #include "native_input_consumer.h"
 #include "native_decoded_input.h"
+#include "native_control_snapshot.h"
 #include "native_execution_manager.h"
 struct ssx3_native_process_input;
 struct ssx3_host_menu_input;
 struct ssx3_host_menu_input *ssx3_native_process_input_menu_input(struct ssx3_native_process_input *);
 struct ssx3_native_process_input_outcome {int success,native_error,cleanup_error;ssx3_host_input_code host;struct ssx3_native_gpu_window_outcome window;};
+struct ssx3_native_input_lifecycle_outcome {unsigned completed;int error;};
+int ssx3_native_process_input_source_controls_prepare_continue(struct ssx3_native_process_input *,struct ssx3_native_input_lifecycle_outcome *);
+int ssx3_native_process_input_source_controls_init_continue(struct ssx3_native_process_input *,struct ssx3_native_input_lifecycle_outcome *);
+int ssx3_native_process_input_worker_controls_init_continue(struct ssx3_native_process_input *,struct ssx3_native_execution_task *,struct ssx3_native_input_lifecycle_outcome *);
+int ssx3_native_process_input_source_controls_close_continue(struct ssx3_native_process_input *,struct ssx3_native_input_lifecycle_outcome *);
+int ssx3_native_process_input_source_publish_continue(struct ssx3_native_process_input *,struct ssx3_native_input_lifecycle_outcome *);
+int ssx3_native_process_input_source_retire_continue(struct ssx3_native_process_input *,struct ssx3_native_input_lifecycle_outcome *);
 /* Source constructs the engine before the game's replay exists; its timer
  * can then run the original null-replay path during E1BA0 initialization. */
 int ssx3_native_process_input_source_create(struct ssx3_native_process_input **,ssx3_startup_native_graphics *,int *native_error);
@@ -45,6 +53,9 @@ int ssx3_native_process_input_acquire_player(struct ssx3_native_process_input *)
 int ssx3_native_process_input_release_player(struct ssx3_native_process_input *);
 uint32_t ssx3_native_process_input_latest(struct ssx3_native_process_input *);
 int ssx3_native_process_input_consume(struct ssx3_native_process_input *);
+int ssx3_native_process_input_consume_checked(struct ssx3_native_process_input *,int *);
+int ssx3_native_process_input_snapshot_borrow(struct ssx3_native_process_input *,struct ssx3_native_control_snapshot **);
+int ssx3_native_process_input_snapshot_view(struct ssx3_native_process_input *,const struct ssx3_native_control_snapshot *,unsigned,const struct ssx3_native_game_controls **);
 int ssx3_native_process_input_decoded_open(struct ssx3_native_process_input *,struct ssx3_native_decoded_input **);
 int ssx3_native_process_input_decoded_view(struct ssx3_native_process_input *,const struct ssx3_native_decoded_input *,const struct ssx3_native_decoded_loan *,const struct ssx3_native_decoded_snapshot **);
 int ssx3_native_process_input_reader_open(struct ssx3_native_process_input *,struct ssx3_native_input_reader *,struct ssx3_native_input_timeline **);

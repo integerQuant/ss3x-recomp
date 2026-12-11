@@ -138,5 +138,11 @@ of transform helpers, aliasing, root composition, scale and the ordinary visible
 update path found no demonstrated placement mismatch. A movie-overlay path can
 advance scripts while skipping Player updates, but its transition draw does not
 draw Players, so it does not establish a fix for the reported image. The actual
-runtime task, character, clip, pose and floor contact, and the original outer gate,
-remain unknown. Controlled runtime evidence requires separate authorization.
+runtime task, character, clip, pose and floor contact remain unknown. The inspected
+original outer script/Player gate conditions also match the native branches.
+The candidate's initial selection resolves deterministically in the original Player
+bank. Offline clip/model inspection identifies rider, morph and board groups and
+local root channel mappings; those values still require the actual model, sample,
+blend, scale and Player transform before establishing world tilt or floor clearance.
+No placement correction was demonstrated. Controlled runtime evidence requires
+separate authorization.

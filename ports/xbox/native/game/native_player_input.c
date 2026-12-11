@@ -6,6 +6,7 @@
 #include "native_ui_input.h"
 #include "native_renderer_numeric.h"
 #include "native_process_input.h"
+#include "native_player_step.h"
 #include <string.h>
 #include <errno.h>
 
@@ -104,7 +105,10 @@ int ssx3_player_human_read_input(struct ssx3_player_human *human,struct ssx3_rep
  if(!human||!packet)return EINVAL;
  int admission=ssx3_player_human_input_read_admit(human);if(admission)return admission;
  struct ssx3_native_gameplay_state *game=ssx3_player_human_gameplay(human);if(!game)return EBUSY;
- int e=ssx3_player_input_encode(human->player.input,human->player.physics.submode,packet);if(e)return e;
+ struct ssx3_native_ui_controller view;const struct ssx3_native_ui_controller *input=human->player.input;
+ int e=ssx3_player_step_input_view(human->player.manager_owner,&human->player,&view);
+ if(!e)input=&view;else if(e!=ENOENT)return e;
+ e=ssx3_player_input_encode(input,human->player.physics.submode,packet);if(e)return e;
  if(!human->replay_input)return 0;
  if(!game->replay||human->replay_input_owner!=&game->replay->input)return EINVAL;
  int result;return ssx3_native_replay_input(game->replay,human->replay_input,packet,&result);

@@ -51,6 +51,7 @@ int ssx3_player_step_bind(struct ssx3_player_manager *m)
  if(step->executing||m->contact_dispatching||m->cancellations.pose.active||m->state3_prefix_stage||m->state3_prefix_error||m->state3_preframe.stage||m->state3_preframe.error||
     m->state3_input.stage||m->state3_input.error||m->state3_control.stage||m->state3_control.error||
     m->state3_animation.stage||m->state3_animation.error)return EBUSY;
+ for(unsigned i=0;i<6;i++)if(step->inputs[i].binding||step->inputs[i].snapshot)return EBUSY;
  unsigned count=ssx3_player_manager_frame_count(m);
  if(count>6)return ERANGE;
  for(unsigned i=0;i<count;i++){
@@ -63,7 +64,6 @@ int ssx3_player_step_bind(struct ssx3_player_manager *m)
  }
  if(m->contact_sequence==UINT64_MAX)return EOVERFLOW;
  int e=ssx3_player_step_time_init(&step->time,60);if(e)return e;
- step->contact_sequence=++m->contact_sequence;
  step->fresh_queries=m->physics_tick_present&&m->last_physics_tick==m->tick;
  step->manager=m;step->tick=m->tick;step->count=count;step->frame_active=m->frame.active;
  for(unsigned i=0;i<count;i++)step->roster[i]=ssx3_player_manager_frame_player(m,i);
@@ -72,6 +72,9 @@ int ssx3_player_step_bind(struct ssx3_player_manager *m)
  for(unsigned i=0;i<5;i++){step->computers[i]=m->computers[i];step->computer_actors[i]=m->computer_actors[i];}
  step->mission=m->mission_riders[0];step->player_count=m->player_count;step->human_count=m->human_count;
  step->computer_count=m->computer_count;step->computer_actor_count=m->computer_actor_count;step->mission_count=m->mission_count;
+ e=ssx3_player_step_inputs_bind(step);
+ if(e){memset(step,0,sizeof *step);return e;}
+ step->contact_sequence=++m->contact_sequence;
  step->stage=1;return 0;
 }
 int ssx3_player_step_validate(const struct ssx3_player_manager *m)
@@ -91,7 +94,7 @@ int ssx3_player_step_validate(const struct ssx3_player_manager *m)
  for(unsigned i=0;i<6;i++)if(step->players[i]!=m->players[i])return EBUSY;
  for(unsigned i=0;i<2;i++)if(step->humans[i]!=m->humans[i])return EBUSY;
  for(unsigned i=0;i<5;i++)if(step->computers[i]!=m->computers[i]||step->computer_actors[i]!=m->computer_actors[i])return EBUSY;
- return 0;
+ return ssx3_player_step_inputs_validate(step);
 }
 int ssx3_player_step_run(struct ssx3_player_manager *m,int *completed)
 {

@@ -39,13 +39,16 @@ static int update(struct ssx3_native_game_controls *state,const struct ssx3_nati
  int e=prepare_controls(state,count);if(e)return e;
  for(uint32_t i=0;i<count;i++)update_control(&state->controls[i],ssx3_native_input_control_get(input,i));return 0;
 }
-int ssx3_native_input_consume(struct ssx3_native_input_consumer *consumer)
+int ssx3_native_input_consume_checked(struct ssx3_native_input_consumer *consumer,int *consumed)
 {
- struct ssx3_native_replay_input *r=*consumer->current_replay;if(!r||!ssx3_native_replay_input_advance(r))return 0;
+ if(!consumer||!consumer->current_replay||!consumed)return EINVAL;*consumed=0;
+ struct ssx3_native_replay_input *r=*consumer->current_replay;if(!r)return 0;if(!ssx3_native_replay_input_advance(r))return 0;*consumed=1;
  for(unsigned i=0;i<4;i++){
-  r=*consumer->current_replay;const struct ssx3_native_input_controls *controls=&ssx3_native_replay_input_current(r,i)->controls;
-  r=*consumer->current_replay;uint32_t count=atomic_load_explicit(&ssx3_native_replay_input_current(r,i)->count,memory_order_relaxed);
-  if(update(consumer->channels[i],controls,count))return 0;
+  r=*consumer->current_replay;if(!r)return ENODATA;const struct ssx3_native_input_controls *controls=&ssx3_native_replay_input_current(r,i)->controls;
+  r=*consumer->current_replay;if(!r)return ENODATA;uint32_t count=atomic_load_explicit(&ssx3_native_replay_input_current(r,i)->count,memory_order_relaxed);
+  int e=update(consumer->channels[i],controls,count);if(e)return e;
  }
- return 1;
+ return 0;
 }
+int ssx3_native_input_consume(struct ssx3_native_input_consumer *consumer)
+{int consumed=0;return !ssx3_native_input_consume_checked(consumer,&consumed)&&consumed;}

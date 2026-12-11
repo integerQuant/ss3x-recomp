@@ -103,3 +103,39 @@ release edges, malformed-row refusal and borrowed cancellation/retirement. Exist
 packet reference cases passed for every represented submode and numeric boundary.
 These use declared component data; real device/Human lifecycle and 90 Hz gameplay
 remain unqualified. No game, media, window or GPU run was performed.
+
+## Immutable controls for Player steps
+
+The [Source owner](../ports/xbox/native/game/native_process_input.c) now publishes
+an immutable four-port control snapshot after a real legacy row advances and all
+four decoders succeed. It copies only initialized control cells; count zero stays
+unknown. Publication sequence is a native identity, not a polling timestamp or
+physics completion. An unpublished owner declines borrowing. A held snapshot
+retains its private origin/data across later publications and owner close; a new
+owner cannot accept an older lifetime's snapshot.
+
+The actual [Player transaction](../ports/xbox/native/game/native_player_step_inputs.c)
+borrows the selected roster's Source snapshots before committing its step. It
+validates controller, port, action map and origin. The Human packet reader uses
+the frozen controls at its actual input index, retaining the existing submode
+codec and legacy Replay call. Literal playback controllers and AI virtual packets
+keep their existing paths. Bind failure releases acquired loans without publishing
+a step receipt; completion and abort release them after their real child joins.
+
+Checked consumption distinguishes no data from failure after advancing a row.
+Decode/publication failure retains the consumed outcome and stops further Source
+consumption; the game loop propagates the error instead of silently continuing.
+The old publication remains intact. Source/worker initialization, publication,
+borrowing and retirement share the process lock; capture/publication retirement
+uses replay-lock then process-lock order. Typed lifecycle receipts let the real
+GameProcess keep completed initialization/close flags even if a later unlock
+reports an error, preserving first retirement errors for the enclosing title.
+
+Main/independent source review and optimized Debug title/lifecycle builds passed.
+CPU checks passed declared snapshot copy/old-view/unknown/failed-publication/
+close/reuse, successful and partial real-consumer row decoding, held/pressed
+observation separation through the action codec, existing packet references and
+empty-manager cancellation. Real Source/controller/Human/worker and mutex-failure
+execution remain unqualified. No game, media, window or GPU run occurred.
+This implements the current 60 Hz Source publication path; causal 90 Hz cutoffs,
+held-edge selection, event scheduling and versioned Replay remain unfinished.

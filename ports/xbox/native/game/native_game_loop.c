@@ -155,7 +155,9 @@ static int loop_frame_run(struct ssx3_native_game_loop *g,int *running,int *erro
      if(!ssx3_native_execution_manager_submit(g->execution,&g->next->task,error))return 0;g->mode=1;}
     break;
    }
-   if(ssx3_native_process_input_consume(g->input))do{
+   int input_consumed=0;int input_error=ssx3_native_process_input_consume_checked(g->input,&input_consumed);
+   if(input_error){*error=input_error;return 0;}
+   while(input_consumed){
     if(!service(g,error))return 0;++iterations;
     if(signed_bits(iterations)>g->max_updates){iterations+=ssx3_native_process_input_latest(g->input);break;}
     if(g->input_sample_observer)g->input_sample_observer(g->input_sample_observer_context);
@@ -163,7 +165,9 @@ static int loop_frame_run(struct ssx3_native_game_loop *g,int *running,int *erro
     uint32_t frame=atomic_load_explicit(&g->game_updates,memory_order_relaxed);atomic_store_explicit(&g->game_updates,frame+1u,memory_order_relaxed);uint64_t profile_start=loop_profile_begin();struct ssx3_native_game_state_result update=g->current->ops->update(g->current);if(loop_profile_active)loop_profile_add(&loop_profile_active->update_ns,profile_start);if(!state_result(update,error))return 0;
     if(g->input_observer)g->input_observer(g->input_observer_context);
     if(!service(g,error))return 0;
-   }while(ssx3_native_process_input_consume(g->input));
+    input_error=ssx3_native_process_input_consume_checked(g->input,&input_consumed);
+    if(input_error){*error=input_error;return 0;}
+   }
    int should_draw=iterations!=0;
    if(should_draw){
     if(loop_profile_active){

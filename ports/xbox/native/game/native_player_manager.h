@@ -34,8 +34,11 @@ struct ssx3_native_game_action_owner;struct ssx3_native_file_channel;
 struct ssx3_course_input_controller;struct ssx3_native_ui_controller;
 struct ssx3_player_manager;
 #include "native_player_step_time.h"
+#include "native_ui_input.h"
+struct ssx3_native_control_snapshot;
 struct ssx3_player_step {
  struct ssx3_player_step_time time;
+ struct {const struct ssx3_native_ui_controller *binding;struct ssx3_native_ui_controller captured;struct ssx3_native_control_snapshot *snapshot;} inputs[6];
  unsigned stage,index,count,frame_active,executing,fresh_queries;int error;uint32_t tick;uint64_t contact_sequence;
  struct ssx3_player_manager *manager;struct ssx3_player *roster[6],*players[6],*humans[2],*computers[5],*computer_actors[5];
  struct ssx3_mission_rider *mission;int32_t player_count,human_count,computer_count,computer_actor_count,mission_count;

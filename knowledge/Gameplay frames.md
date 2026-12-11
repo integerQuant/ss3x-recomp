@@ -297,7 +297,10 @@ semantics. Failure after engine or row mutation remains terminal partial work.
 Legacy control decoding and recorded Xbox input words keep their existing meaning.
 The decoded reader, immutable packet view and validated Human candidate adapter
 are described in [controller input](Controller%20input.md#cross-rate-observations).
-Selecting and committing them at actual physics boundaries remains unfinished.
+The current 60 Hz Player step now borrows a completed immutable Source control
+publication for its Human packet read; [input ownership](Controller%20input.md#immutable-controls-for-player-steps)
+owns binding, rollback, lifecycle and qualification. Selecting and committing the
+separate decoded reader at causal 90 Hz boundaries remains unfinished.
 
 ### Completed-step contact order and current queries
 

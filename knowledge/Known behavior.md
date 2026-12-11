@@ -28,6 +28,11 @@ still requires investigation before removing its guard.
 
 ## Authorized corrections
 
+- Distinguish native input failure after a row advances from genuine no-data.
+  Retain the consumed outcome, stop the failed Source stream and preserve its
+  last complete immutable control publication. Lifecycle receipts keep committed
+  initialization/retirement visible alongside later errors. [Input ownership](Controller%20input.md#immutable-controls-for-player-steps)
+  records integration and CPU-only qualification limits.
 - Give continuous Player integration an explicit owned step duration for the
   requested 90 Hz extension. Keep absolute animation samples separate from
   advancing clocks, retain the original contact prediction grid and distinguish

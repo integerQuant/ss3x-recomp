@@ -26,7 +26,9 @@ ignored local context.
 [Owned Player steps and exact timer deadlines](Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics)
 now have raw input history, per-player contact retention and immutable trail command
 prerequisites. The decoded reader/Human adapter and retained skeletal poses are now
-implemented with scoped CPU evidence. Next select input at actual physics boundaries,
+implemented with scoped CPU evidence. Actual Human steps now borrow immutable
+legacy Source publications; causal 90 Hz decoded selection is still required. Next
+select input at actual physics boundaries,
 complete global event/current/swept moving-world scheduling beyond the implemented contact/query boundary, finish physics adaptation beyond continuous duration adapters and
 sampling, version native Replay, then publish immutable visual generations and
 connect independent caps/interpolation. Each dependency includes actual producers,
