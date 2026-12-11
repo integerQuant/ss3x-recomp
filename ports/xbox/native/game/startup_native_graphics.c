@@ -76,6 +76,7 @@ struct ssx3_startup_native_graphics {
  unsigned direct_service_turn,display_enabled,direct_pump_skip;
  unsigned video_resize_gate,video_resize_wanted,video_terminal,video_close_seen;struct ssx3_host_video_preferences video_request;
  unsigned source_phase,source_requested,source_command,source_command_done;
+ uint64_t video_wait_started,video_wait_last;
  uint32_t source_old_width,source_old_height,source_command_width,source_command_height;
  unsigned source_scale,source_old_scale;
  int source_result,source_error;
@@ -110,7 +111,39 @@ static ssx3_native_graphics_outcome result(ssx3_native_graphics_code c){ssx3_nat
 static ssx3_native_graphics_outcome posix_error(int e){ssx3_native_graphics_outcome r=result(SSX3_NATIVE_GRAPHICS_NATIVE);r.native_error=e;return r;}
 static ssx3_native_graphics_outcome host_closed(void){ssx3_native_graphics_outcome r=result(SSX3_NATIVE_GRAPHICS_HOST_CLOSED);r.native_error=ECANCELED;return r;}
 static void video_gate_release(ssx3_startup_native_graphics *c)
-{pthread_mutex_lock(&c->mutex);c->video_resize_gate=0;c->video_resize_wanted=0;c->source_requested=0;c->source_command=0;c->source_command_done=0;c->source_phase=0;c->source_error=0;pthread_cond_broadcast(&c->condition);pthread_mutex_unlock(&c->mutex);}
+{pthread_mutex_lock(&c->mutex);c->video_resize_gate=0;c->video_resize_wanted=0;c->source_requested=0;c->source_command=0;c->source_command_done=0;c->source_phase=0;c->source_error=0;c->video_wait_started=c->video_wait_last=0;pthread_cond_broadcast(&c->condition);pthread_mutex_unlock(&c->mutex);}
+static const char *video_wait_phase(unsigned phase)
+{
+ switch(phase){
+ case 0:return "window";case 1:return "source_park";case 2:return "allocate";
+ case 3:return "detach";case 4:return "select";case 5:return "attach";
+ case 6:return "retire_old";case 7:return "source_done";
+ case 8:return "recover_detach";case 9:return "recover_select";case 10:return "recover_attach";
+ case 11:return "display_quiesce";case 12:return "filter_dispose";
+ default:return "unknown";
+ }
+}
+static int video_apply_wait(ssx3_startup_native_graphics *c,int error)
+{
+ if(error!=EAGAIN&&error!=EBUSY)return error;
+ uint64_t now=SDL_GetTicks64();
+ if(pthread_mutex_lock(&c->mutex))return error;
+ if(!c->video_resize_wanted){pthread_mutex_unlock(&c->mutex);return error;}
+ if(!c->video_wait_started)c->video_wait_started=now;
+ if(now-c->video_wait_started<1000u||now-c->video_wait_last<2000u){pthread_mutex_unlock(&c->mutex);return error;}
+ c->video_wait_last=now;
+ uint64_t elapsed=now-c->video_wait_started;
+ unsigned phase=c->source_phase,gate=c->video_resize_gate,requested=c->source_requested;
+ unsigned command=c->source_command,done=c->source_command_done,query=c->display_query.pending;
+ unsigned draw=c->display_query.draw_kind,gamma=c->display_query.gamma_kind,present=c->present.active,loading=c->loading!=NULL;
+ unsigned parked=atomic_load_explicit(&c->source_parked,memory_order_acquire),dispatch=atomic_load_explicit(&c->source_dispatch,memory_order_acquire);
+ unsigned width=c->video_request.render_width,height=c->video_request.render_height,aa=(unsigned)c->video_request.quality.antialiasing;
+ unsigned actual_width=c->options.native.service.factory.surface_width,actual_height=c->options.native.service.factory.surface_height,scale=c->source_scale;
+ pthread_mutex_unlock(&c->mutex);
+ fprintf(stderr,"VIDEO_APPLY_WAIT phase=%s source_phase=%u elapsed_ms=%llu error=%d gate=%u requested=%u parked=%u command=%u/%u dispatch=%u query=%u draw=%u gamma=%u present=%u loading=%u requested_render=%ux%u aa=%u actual_source=%ux%u scale=%u\n",
+  video_wait_phase(phase),phase,(unsigned long long)elapsed,error,gate,requested,parked,command,done,dispatch,query,draw,gamma,present,loading,width,height,aa,actual_width,actual_height,scale);
+ return error;
+}
 static void video_gate_unreserve(ssx3_startup_native_graphics *c)
 {pthread_mutex_lock(&c->mutex);c->video_resize_gate=0;pthread_cond_broadcast(&c->condition);pthread_mutex_unlock(&c->mutex);}
 static int video_query_cleanup(const ssx3_startup_native_graphics *c)
@@ -1620,7 +1653,7 @@ ssx3_native_graphics_outcome ssx3_startup_native_graphics_display_enable(ssx3_st
 ssx3_native_graphics_outcome ssx3_startup_native_graphics_display_pump(ssx3_startup_native_graphics *c){
  if(!main_owner(c))return result(SSX3_NATIVE_GRAPHICS_THREAD);if(c->cleanup_only||!c->window)return result(SSX3_NATIVE_GRAPHICS_STATE);
  if(c->video_terminal)return host_closed();
- if(c->video_resize_gate&&!c->closing)return result(SSX3_NATIVE_GRAPHICS_BUSY);
+ if(c->video_resize_gate&&!c->closing){struct ssx3_native_gpu_window_outcome w=ssx3_host_native_gpu_window_display_drain(c->window);return w.code?window_result(c,w):result(SSX3_NATIVE_GRAPHICS_OK);}
  if(c->direct_service_turn){
   unsigned owned=0;struct ssx3_native_gpu_window_outcome q=ssx3_host_native_gpu_window_display_command_owned(c->window,&owned);
   if(q.code)return window_result(c,q);
@@ -1782,21 +1815,21 @@ int ssx3_startup_native_graphics_video_apply(void *context,const struct ssx3_hos
  int request_error=ssx3_host_video_preferences_validate(request);if(request_error)return request_error;
  uint32_t render_width,render_height;int extent_error=ssx3_host_video_render_extent(request,&render_width,&render_height);if(extent_error)return extent_error;
  if(!c->window||c->closing||c->cleanup_only||c->video_terminal){video_gate_release(c);return ECANCELED;}
- if(c->video_resize_wanted&&!video_request_equal(&c->video_request,request))return EBUSY;
+ if(c->video_resize_wanted&&!video_request_equal(&c->video_request,request))return video_apply_wait(c,EBUSY);
  if(!c->video_resize_wanted){
   int e=pthread_mutex_lock(&c->mutex);if(e)return e;c->video_request=*request;c->video_resize_wanted=1;
   unsigned scale=request->quality.antialiasing==SSX3_HOST_AA_SSAA_2X?2u:1u;
   if(render_width!=c->options.native.service.factory.surface_width||render_height!=c->options.native.service.factory.surface_height||scale!=c->source_scale){c->source_requested=1;c->source_phase=1;}
   pthread_mutex_unlock(&c->mutex);
  }
- if(c->source_phase){int e=source_step(c);if(e){if(c->source_phase==7)video_gate_release(c);return e;}}
+ if(c->source_phase){int e=source_step(c);if(e){if(c->source_phase==7)video_gate_release(c);return video_apply_wait(c,e);}}
  if(!c->video_resize_gate){
   int e=pthread_mutex_lock(&c->mutex);if(e)return e;
   c->video_resize_wanted=1;c->video_request=*request;
   int busy=c->opening||c->stopping||c->loading||c->display_query.pending||c->present.active||
    (c->producer&&(c->producer->op.active||c->producer->draw_active));
   if(!busy)c->video_resize_gate=1;
-  e=pthread_mutex_unlock(&c->mutex);if(e)return e;if(busy)return EAGAIN;
+  e=pthread_mutex_unlock(&c->mutex);if(e)return e;if(busy)return video_apply_wait(c,EAGAIN);
  }
  int error=ssx3_host_native_gpu_window_video_apply(c->window,request,restored);
  if(!error){if(!*restored)video_quality_publish(c,&request->quality);video_gate_release(c);return 0;}
@@ -1811,7 +1844,7 @@ int ssx3_startup_native_graphics_video_apply(void *context,const struct ssx3_hos
  if(!query.code&&(!state.window.frame.resize_pending||state.window.frame.resize_observed)){
   if(error==EAGAIN||error==EBUSY)video_gate_unreserve(c);else video_gate_release(c);
  }
- return error;
+ return video_apply_wait(c,error);
 }
 int ssx3_startup_native_graphics_video_capabilities(void *context,struct ssx3_host_video_capabilities *out)
 {
@@ -1825,7 +1858,7 @@ int ssx3_startup_native_graphics_video_cancel_wait(void *context)
  ssx3_startup_native_graphics *c=context;if(!c)return EINVAL;if(!main_owner(c))return EPERM;
  int e=pthread_mutex_lock(&c->mutex);if(e)return e;
  if(c->video_resize_gate){pthread_mutex_unlock(&c->mutex);return EBUSY;}
- c->video_resize_wanted=0;c->source_requested=0;c->source_phase=0;c->source_command=c->source_command_done=0;
+ c->video_resize_wanted=0;c->source_requested=0;c->source_phase=0;c->source_command=c->source_command_done=0;c->video_wait_started=c->video_wait_last=0;
  pthread_cond_broadcast(&c->condition);
  return pthread_mutex_unlock(&c->mutex);
 }

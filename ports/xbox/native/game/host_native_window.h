@@ -115,6 +115,7 @@ struct ssx3_vk_context;
 struct ssx3_vk_context *ssx3_host_native_window_shared_context(ssx3_host_native_window *);
 enum ssx3_native_window_code ssx3_host_native_window_display_enable(ssx3_host_native_window *);
 enum ssx3_native_window_code ssx3_host_native_window_display_pump(ssx3_host_native_window *);
+enum ssx3_native_window_code ssx3_host_native_window_display_drain(ssx3_host_native_window *);
 enum ssx3_native_window_code ssx3_host_native_window_display_stop(ssx3_host_native_window *);
 enum ssx3_native_window_code ssx3_host_native_window_display_command_owned(ssx3_host_native_window *,unsigned *);
 enum ssx3_native_window_code ssx3_host_native_window_gamma_finish_stopped(ssx3_host_native_window *,const unsigned char [768],unsigned *);

@@ -1271,10 +1271,11 @@ enum ssx3_frame_present_code ssx3_host_frame_present_display_enable(ssx3_host_fr
  ssx3_frame_clock_outcome r=ssx3_host_frame_clock_create(&p->display_clock,&rate);
  return leave(p,r.code?clock_error(p,r,SSX3_FRAME_PRESENT_CREATE):SSX3_FRAME_PRESENT_OK);
 }
-enum ssx3_frame_present_code ssx3_host_frame_present_display_pump(ssx3_host_frame_present *p){
+static enum ssx3_frame_present_code display_pump(ssx3_host_frame_present *p,unsigned drain){
  enum ssx3_frame_present_code c=enter(p);if(c)return c;
  if(p->resize_stage)return leave(p,SSX3_FRAME_PRESENT_BUSY);
- if(!p->display_clock||p->closing||p->paused)return leave(p,SSX3_FRAME_PRESENT_OK);
+ if(!p->display_clock||p->closing||(p->paused&&!p->display_phase))return leave(p,SSX3_FRAME_PRESENT_OK);
+ if(drain&&!p->display_phase)return leave(p,SSX3_FRAME_PRESENT_OK);
  if(readers(p)||(!p->display_phase&&p->candidate&&p->candidate->clock.receipt_id))return leave(p,SSX3_FRAME_PRESENT_BUSY);
  if(!p->display_phase&&p->gamma_pending){
   if(p->shared.submission_in_use||p->shared.command_state!=SSX3_VK_IDLE)return leave(p,SSX3_FRAME_PRESENT_BUSY);
@@ -1324,6 +1325,9 @@ enum ssx3_frame_present_code ssx3_host_frame_present_display_pump(ssx3_host_fram
  if(p->display_phase==4){ssx3_frame_clock_outcome t=ssx3_host_frame_clock_acknowledge(p->display_clock,&p->display_receipt);if(t.code)return leave(p,clock_error(p,t,SSX3_FRAME_PRESENT_ACK));p->display_phase=0;}
  return leave(p,SSX3_FRAME_PRESENT_OK);
 }
+
+enum ssx3_frame_present_code ssx3_host_frame_present_display_pump(ssx3_host_frame_present *p){return display_pump(p,0);}
+enum ssx3_frame_present_code ssx3_host_frame_present_display_drain(ssx3_host_frame_present *p){return display_pump(p,1);}
 
 enum ssx3_frame_present_code ssx3_host_frame_present_display_stop(ssx3_host_frame_present *p){
  enum ssx3_frame_present_code c=enter(p);if(c)return c;

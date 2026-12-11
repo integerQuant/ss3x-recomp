@@ -620,6 +620,11 @@ struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_display_pump(s
  return leave(p,window_result(ssx3_host_native_window_display_pump(p->window)));
 }
 
+struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_display_drain(ssx3_host_native_gpu_window *p){
+ enum ssx3_native_gpu_window_code c=enter(p);if(c)return result(c);if(!p->window)return leave(p,result(SSX3_NATIVE_GPU_WINDOW_STATE));
+ return leave(p,window_result(ssx3_host_native_window_display_drain(p->window)));
+}
+
 struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_display_stop(ssx3_host_native_gpu_window *p){
  enum ssx3_native_gpu_window_code c=enter_owner(p);if(c)return result(c);if(!p->window)return leave(p,result(SSX3_NATIVE_GPU_WINDOW_STATE));
  return leave(p,window_result(ssx3_host_native_window_display_stop(p->window)));

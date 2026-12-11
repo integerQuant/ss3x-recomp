@@ -396,14 +396,20 @@ old component-closure exception as permission to omit a production dependency.
   Source review, production-title compilation and finite 1080p alignment/ordinary
   close passed. Broader variants remain open in [HUD layout](HUD%20and%20frontend.md#widescreen-course-indicator).
 
-The owner-reported MSAA candidate introduced loading freeze and severe frame stalls
-in existing modes. The active native tree is restored as a complete unit to the
-prior owner-confirmed baseline; the candidate remains preserved for investigation.
-Its earlier source review, build and CPU configuration checks do not qualify GPU
-progress or launch behavior. The first display-gate correction did not resolve
-the owner's symptoms. Recovery production compilation passed and the executable is byte-for-byte
-identical to the prior successful owner-run binary. No agent game run was performed. The original Snow Jam finish failure
-and final ice-tunnel slowdown remain open.
+The MSAA candidate is withdrawn and preserved. Recovery compilation reproduced
+the prior successful owner-run executable byte for byte, yet the owner still
+reported cold-launch stalls with AA Off and World Detail Original. Settings alone
+have not explained the failure; saved telemetry shows little CPU/GPU activity.
+
+The restored baseline contains a source-resize wait cycle: quiescence waits for
+an admitted display operation, while the resize gate blocks its display pump.
+The isolated correction drains admitted work through real completion without
+starting new work. Sustained restore waits now log their actual phase and state.
+Source review and optimized Debug production-title compilation passed. Neither this static
+cycle nor close-time cancellation logs establish the cause of every observed
+stall. No new game run is authorized; startup/FPS recovery, the original Snow Jam
+finish failure and final ice-tunnel slowdown remain open. See
+[presentation](Graphics%20presentation.md#anti-aliasing).
 
 ## Native cancellation and shutdown
 

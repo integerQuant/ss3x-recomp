@@ -210,15 +210,25 @@ No game/window/GPU or live target transaction has run for the new modes. Actual
 shader appearance, HUD phase changes, split views, capture/Replay, recovery/reuse
 and sustained memory/performance remain open. MSAA remains unimplemented.
 
-The owner reported loading freezes and roughly five-second frame updates on the
-subsequent MSAA candidate, including its display-drain correction. Its successful
-compilation and isolated configuration checks did not establish runtime safety.
-The active native tree has been restored in full to the prior Off/FXAA/SMAA/SSAA
-baseline used for the owner's successful Snow Jam circuit. MSAA, the larger GPU
-budget, new target/resolve/cache ownership and the connected HUD/diagnostic changes
-are preserved in Git but excluded from this recovery build. No settings or saves
-are rewritten. The optimized Debug recovery title build passed, and its executable is byte-for-byte
-identical to the known-good owner-run binary. No new game run was performed. MSAA reintroduction
+The MSAA candidate was withdrawn after owner-reported loading freezes and severe
+frame stalls. Its code and larger GPU budget remain preserved in Git. Recovery
+compilation reproduced the successful owner-run executable byte for byte, but the
+owner still reported poor cold-launch progress, including with saved AA Off and
+World Detail Original at 1080p. Saved configuration was backed up before those two
+explicitly authorized changes. Saved telemetry shows little CPU/GPU work during
+the stall; it does not identify the initiating blocker.
+
+The isolated display-drain correction now lets already-admitted Replay or gamma
+work finish through real fences, presentation, output release and clock ACK while
+the source-resize gate is held. Idle drain admits no new work. Previously source
+quiescence waited for the display phase to finish while the same gate prevented
+its pump from advancing. The native window/GPU-window layers forward this contract;
+paused display work can finish, and normal shutdown retains its retirement owner.
+Rate-limited `VIDEO_APPLY_WAIT` logs expose actual source/restore phases, parked
+state, pending operations and requested/actual render extents after a sustained
+wait. This isolates synchronization from MSAA, target formats and GPU budgets.
+Source review and optimized Debug production-title compilation passed. No agent game run
+is authorized, and startup/FPS recovery remains unverified. MSAA reintroduction
 requires isolating the regression and qualifying the existing modes first.
 
 ## Desktop Settings input

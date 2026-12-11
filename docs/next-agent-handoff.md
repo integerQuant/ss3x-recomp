@@ -7,33 +7,29 @@ PR #2 merged; Settings/widescreen branch active. Uber deferred. No new game runs
 
 ## Current checkpoint
 
-Recovery takes priority. Owner reported loading freeze and roughly five-second
-frame updates after MSAA integration and its initial display-drain correction.
-The entire active native tree now exactly matches the prior owner-confirmed
-Off/FXAA/SMAA/SSAA baseline. The complete MSAA candidate, including GPU budget,
-resolve/capture/cache changes and its connected HUD/diagnostic changes, is preserved
-in Git and an ignored recovery archive; it is excluded from the active build.
-No preferences, original inputs, installed title or actual saves were changed.
+Recovery takes priority. MSAA candidate is withdrawn and preserved in Git plus
+ignored recovery archives. Recovery compilation reproduced the prior successful
+owner-run Off/FXAA/SMAA/SSAA executable byte for byte, but subsequent owner cold
+launches still stalled, including AA Off / World Detail Original at 1080p.
+The prior configuration is backed up. Saved telemetry shows little CPU/GPU work;
+close-time cancellation does not identify the initiating blocker.
 
-Main and independent whole-native-tree comparisons and frozen-source preflight
-passed. Owner closed the slow manual session and authorized recovery compilation.
-The optimized Debug title build passed, parallel 4/audits 0. Its executable is
-byte-for-byte identical to the successful owner-run binary. Exact
-baseline, hashes, archive and build receipt are in local context. No agent game
-run is authorized, and MSAA must not be described as available in recovery.
-
-The owner's successful prior fullscreen 1080p Snow Jam circuit had no tiling and
-60 FPS except the final ice-tunnel drop. Finish draw EIO remained unattributed.
-Those open defects are not fixed by this recovery. The new HUD margin changes
-and extra failure logs were rolled back together with the candidate for exact
-baseline identity. Existing scoped baseline CPU/build evidence retains its limits.
+The isolated display-drain repair advances admitted Replay/gamma work through
+real completion while the source-resize gate is held, and admits nothing idle.
+Previously quiescence waited for the display phase while its pump was gated.
+Rate-limited VIDEO_APPLY_WAIT logging exposes sustained restore phases/state.
+MSAA, resolve/cache/target/budget and HUD candidate changes remain excluded.
+Source review, frozen preflight and optimized Debug production compilation passed.
+No game/window/GPU run is authorized. Startup/FPS recovery is unverified.
 
 ## Next work
 
-Recovery compilation and exact executable identity are verified.
-MSAA is a preserved, unqualified candidate (PC8c);
-isolate its regression before integrating it again. Do not launch another game.
-Broader GPU/visual/lifecycle/resource/performance qualification, object LOD,
-independent visual residency/distance, desktop input, translations, Auto/ultrawide,
-fixed 90 Hz/high-refresh, seams/fireworks, lifecycle/audio and sky work remain open.
+The shared wrapper built the title, parallel 4/audits 0; source stayed frozen.
+The active repair includes its connected interfaces and maintained documentation. Local context records
+archives, telemetry, readiness, source/binary hashes and the build receipt.
+The owner-confirmed fullscreen 1080p circuit had no tiling and mostly 60 FPS;
+finish draw EIO and final ice-tunnel slowdown remain open. Isolate the MSAA
+regression before reintroduction. Broader GPU/visual/lifecycle qualification,
+object LOD, visual residency/distance, desktop input, translations, Auto/ultrawide,
+90 Hz/high-refresh, seams/fireworks, lifecycle/audio and sky work remain open.
 Media/builds/saves/evidence stay outside Git.

@@ -329,6 +329,11 @@ enum ssx3_native_window_code ssx3_host_native_window_display_pump(ssx3_host_nati
  return leave(p,frame_error(p,ssx3_host_frame_present_display_pump(p->session)));
 }
 
+enum ssx3_native_window_code ssx3_host_native_window_display_drain(ssx3_host_native_window *p){
+ enum ssx3_native_window_code c=enter(p);if(c)return c;c=active(p);if(c)return leave(p,c);
+ return leave(p,frame_error(p,ssx3_host_frame_present_display_drain(p->session)));
+}
+
 enum ssx3_native_window_code ssx3_host_native_window_display_stop(ssx3_host_native_window *p){
  enum ssx3_native_window_code c=enter(p);if(c)return c;if(!p->session)return leave(p,SSX3_NATIVE_WINDOW_STATE);
  return leave(p,frame_error(p,ssx3_host_frame_present_display_stop(p->session)));

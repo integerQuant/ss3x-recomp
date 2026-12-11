@@ -162,6 +162,7 @@ enum ssx3_frame_present_code ssx3_host_frame_present_gamma_runtime(
  ssx3_host_frame_present *,const unsigned char[768],unsigned,unsigned *);
 enum ssx3_frame_present_code ssx3_host_frame_present_display_enable(ssx3_host_frame_present *);
 enum ssx3_frame_present_code ssx3_host_frame_present_display_pump(ssx3_host_frame_present *);
+enum ssx3_frame_present_code ssx3_host_frame_present_display_drain(ssx3_host_frame_present *);
 enum ssx3_frame_present_code ssx3_host_frame_present_display_stop(ssx3_host_frame_present *);
 enum ssx3_frame_present_code ssx3_host_frame_present_display_command_owned(ssx3_host_frame_present *,unsigned *);
 struct ssx3_host_video_preferences;
