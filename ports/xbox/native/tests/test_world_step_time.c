@@ -6,6 +6,8 @@
 #include "native_renderer_numeric.h"
 #include <errno.h>
 #include <math.h>
+#include <float.h>
+#include "native_grid_actor_binding.h"
 #include <stdint.h>
 #include <string.h>
 
@@ -24,7 +26,7 @@ static int world_impulse(unsigned rate,float *velocity)
 {
  struct ssx3_player_step_time time;struct ssx3_grid_class14_motion motion={0};
  if(ssx3_player_step_time_init(&time,rate))return 0;
- motion.force_scale_30=1.0f;motion.force_40=rate==60?120.0f:180.0f;
+ motion.force_scale_30=1.0f;if(ssx3_grid_contact_retime(120.0f,60,rate,&motion.force_40))return 0;
  if(ssx3_grid_class14_integrate_time(&motion,&time)||motion.force_40!=0.0f)return 0;
  *velocity=motion.velocity_44;return 1;
 }
@@ -57,6 +59,11 @@ int ssx3_test_world_step_time(void)
  float f60,f90,i60,i90;
  if(!world_force(60,&f60)||!world_force(90,&f90)||!world_impulse(60,&i60)||!world_impulse(90,&i90))return 0;
  if(fabsf(f60-120.0f)>0.001f||fabsf(f90-120.0f)>0.001f||fabsf(i60-2.0f)>0.00001f||fabsf(i90-2.0f)>0.00001f)return 0;
+ float output=0;
+ if(ssx3_grid_contact_retime(-180.0f,90,60,&output)||output!=-120.0f)return 0;
+ if(ssx3_grid_contact_retime(FLT_MAX,60,90,&output)!=ERANGE||output!=-120.0f)return 0;
+ if(ssx3_grid_contact_retime(INFINITY,90,60,&output)!=ERANGE||output!=-120.0f)return 0;
+ if(ssx3_grid_contact_retime(90.0f,90,0,&output)!=ENOTSUP||output!=-120.0f)return 0;
  float small,clamped,scaled;
  if(!spring_sample(100.0f,1.5f,&small)||!spring_sample(400.0f,1.0f,&clamped)||!spring_sample(400.0f,1.5f,&scaled))return 0;
  if(fabsf(fabsf(small)-150.0f)>0.0001f||fabsf(fabsf(clamped)-200.0f)>0.0001f||fabsf(fabsf(scaled)-300.0f)>0.0001f)return 0;

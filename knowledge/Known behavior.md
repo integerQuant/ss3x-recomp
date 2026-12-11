@@ -28,9 +28,10 @@ still requires investigation before removing its guard.
 
 ## Authorized corrections
 
-- Ground suspension's stored channel rate was scaled as elapsed 90 Hz time and
-  then scaled again by the channel consumer. It now retains original-frame units;
-  static friction also uses the owned-duration decay service on its nonzero
+- Ground suspension, bend and twist rates previously applied elapsed time twice
+  at 90 Hz. Stored rates now retain original-frame units. Ground oscillation and
+  the side-slip turn increment previously advanced a full frame each step and
+  now scale with elapsed time. Static friction uses duration-aware decay on its nonzero
   branch. Original 60 Hz arithmetic, zero clamp and event/RNG boundaries remain.
   Source review, title/lifecycle builds and scoped CPU duration regressions passed;
   actual ground physics remains unqualified. See [gameplay domains](Gameplay%20frames.md#manager-and-moving-world-domains).

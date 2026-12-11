@@ -130,11 +130,25 @@ int ssx3_grid_basic_receipt_native(const struct ssx3_grid_basic_actor *a,float *
 }
 void ssx3_grid_basic_physics_rebase_endpoint(struct ssx3_grid_basic_actor *a)
 {if(a&&a->physics_started)a->physics_endpoint_armed=basic_at_endpoint(a);}
-void ssx3_grid_basic_physics_reset(struct ssx3_grid_basic_actor *a)
-{if(a){a->physics_started=a->physics_endpoint_armed=a->physics_step_seen=0;
- a->physics_script_due=a->physics_crossing_due=0;
- a->physics_segment_count=a->physics_receipt_count=a->physics_segments_active=a->physics_receipt_borrowed=0;
- memset(a->physics_segments,0,sizeof a->physics_segments);memset(a->physics_receipt,0,sizeof a->physics_receipt);}}
+int ssx3_grid_basic_handback(struct ssx3_grid_basic_actor *a,int commit)
+{
+ if(!a)return EINVAL;
+ if(a->physics_script_due||a->physics_crossing_due||a->physics_segment_count||a->physics_receipt_borrowed)return EBUSY;
+ if(!a->physics_segments_active)return a->physics_receipt_count||a->physics_started?ESTALE:0;
+ if(a->physics_receipt_count>17)return ERANGE;
+ for(unsigned i=0;i<a->physics_receipt_count;i++)
+  if(!isfinite(a->physics_receipt[i][0])||!isfinite(a->physics_receipt[i][1]))return ENOTSUP;
+ float first=0,last=0;int present=0;
+ int e=ssx3_grid_basic_receipt_native(a,&first,&last,&present);
+ if(e&&e!=ENOTSUP)return e;
+ if(!commit)return 0;
+ a->physics_started=a->physics_endpoint_armed=a->physics_step_seen=0;
+ if(e==ENOTSUP)return 0;
+ if(present){a->base.previous_30=first;a->base.previous_34=last;}
+ else {uint32_t sentinel=UINT32_C(0x501502f9);memcpy(&a->base.previous_30,&sentinel,4);memcpy(&a->base.previous_34,&sentinel,4);}
+ a->physics_receipt_count=a->physics_segments_active=0;
+ return 0;
+}
 int ssx3_grid_basic_physics_step(struct ssx3_grid_basic_actor *a,const struct ssx3_player_step_time *time)
 {
  if(!a||!a->base.actor.bound||a->base.actor.kind!=SSX3_GRID_ACTOR_BASIC||!a->base.object)return EINVAL;

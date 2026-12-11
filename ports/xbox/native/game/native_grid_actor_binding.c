@@ -21,6 +21,7 @@
 #include "native_player_rail_reaction.h"
 #include "native_player_rail_surface_velocity.h"
 #include <errno.h>
+#include <math.h>
 static int set_rail(struct ssx3_grid_actor *a,struct ssx3_player_rail *rail,
  struct ssx3_grid_object *object,enum ssx3_grid_actor_kind kind)
 {
@@ -183,6 +184,14 @@ int ssx3_grid_actor_audio_phase(const struct ssx3_grid_actor *a,float *out)
  return ENOTSUP;
 }
 
+int ssx3_grid_contact_retime(float value,unsigned from,unsigned to,float *out)
+{
+ if(!out)return EINVAL;
+ if((from!=60&&from!=90)||(to!=60&&to!=90))return ENOTSUP;
+ float v=from==to?value:ssx3_native_original_mul_f32(value,from==60?1.5f:0x1.555556p-1f);
+ if(!isfinite(v)||(value!=0.0f&&v==0.0f))return ERANGE;
+ *out=v;return 0;
+}
 int ssx3_grid_actor_contact_time(struct ssx3_grid_actor *a,const struct ssx3_player_ground_contact *c,const float v[4],enum ssx3_grid_contact_unit unit,const struct ssx3_player_step_time *time)
 {
  int e=ssx3_player_step_time_validate(time);if(e)return e;

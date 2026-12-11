@@ -11,23 +11,21 @@ Live physics remains 60 Hz; no live 90 Hz activation producer exists. Earlier
 Source/seed, coupled scheduling, pose rejoin and pause boundaries retain scoped
 build/CPU evidence. Nonempty gameplay and cross-rate qualification remain open.
 
-Main now integrates ordered literal Mission revisions with real Source-selected
-packet-read and held receipts, strong controller lifetime, native allocation
-failure and explicit cancellation counts retained by Manager. A completed legacy
-suffix can hand back real timing owners before a deferred transition, only after
-input/contact/domain preflight and existing World interval/rate conversion. Owed
-work, earlier UI/reset transitions and nonrepresentable intervals remain guarded.
-Ground suspension's double rate scaling and nonzero friction attenuation are
-corrected; nonlinear normalized ground-axis adaptation remains unsupported.
-Main/independent review, optimized Debug title/lifecycle builds and scoped CPU
-eligible-unread/loan/packet/duration regressions passed. Actual Mission/transition
-and nonempty failure variants remain unqualified.
+Ordered literal Mission input and guarded post-suffix handback are integrated.
+World rate boundaries now transfer tagged external reactions across class 4,
+class 14, deformable segments and both rail types. BASIC retains disjoint and
+terminal zero-width crossings through handback until native update. V1 refuses
+segmented records. Ground bend, twist, phase and side-slip use step duration.
+Optimized Debug title/lifecycle builds and CPU interval/impulse checks passed.
+Nonempty transfers, actual Mission and grounded trajectories are unqualified.
 
 ## Next production checkpoint
-Continue full transition owed-work and BASIC handback, backed nonlinear ground-axis
-adaptation and all other PC11 variants.
+Preserve owed input and Player impacts across deferred and earlier UI/reset/
+roster changes. Resolve normalized suspension-axis and clamped normal projection
+timing with backed behavior. Complete remaining PC11 variants.
 Private Replay codec/input-track staging needs real post-suffix V1 production/proof,
-event receipts, Source restoration and actual save/load/input/seek consumers.
+event receipts and actual save/load/input/seek consumers. Private decoder image
+work needs atomic group identity, clock anchors, imported views and rollback.
 Private sampled Player mesh/model/shadow APIs need coherent camera/World/effect,
 visibility/light/texture owners, read-only draw and real retirement before admission.
 These drafts are unintegrated and unverified; exact staging paths and worker

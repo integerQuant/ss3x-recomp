@@ -40,6 +40,7 @@ int ssx3_grid_actor_restore_rail(struct ssx3_grid_actor *,struct ssx3_player_rai
  struct ssx3_grid_object *,enum ssx3_grid_actor_kind,uint32_t saved_flags);
 struct ssx3_world_contact;struct ssx3_player_impact;struct ssx3_player;struct ssx3_player_step_time;
 enum ssx3_grid_contact_unit {SSX3_GRID_CONTACT_FORCE,SSX3_GRID_CONTACT_IMPULSE};
+int ssx3_grid_contact_retime(float,unsigned,unsigned,float *);
 int ssx3_grid_actor_contact_time(struct ssx3_grid_actor *,const struct ssx3_player_ground_contact *,const float [4],enum ssx3_grid_contact_unit,const struct ssx3_player_step_time *);
 int ssx3_grid_actor_collision_notify(struct ssx3_grid_actor *,struct ssx3_player *,const struct ssx3_world_contact *,const struct ssx3_player_impact *);
 int ssx3_grid_actor_collision_delay(struct ssx3_grid_actor *,float);

@@ -509,17 +509,24 @@ Published threshold ranges retain all bounded substep intervals, including the
 original unclamped predicate endpoint; Script predicate 51 reads those ranges
 without rerunning lane5. Delay, endpoint completion, class-2 remaining budget and
 post-Script enabled state keep their original legacy control order. Returning to
-60 Hz preflights exact native interval materialization; errors cannot partially
-switch rates. Wrap and reflection reuse the original motion producer and retain
+60 Hz preflights all actors before changing any rate. Wrap and reflection reuse the original motion producer and retain
 raw predicate intervals separately from wrapped geometry. Native end conversion
-accepts exactly representable interval unions; disjoint ranges and incompatible
-final zero-width fields retain the domain. Registry traversal checks eligibility
+materializes representable unions. Disjoint ranges and a final zero-width
+receipt following motion stay on the BASIC actor. Predicate 51 continues to
+use the complete set until the next native class 1, 2 or 3 update replaces it.
+Re-entry keeps the same receipt. V1 refuses a segmented record before writing
+its BASIC prefix because its two scalar fields cannot represent that history. Registry traversal checks eligibility
 before callbacks, and later errors retain committed prefixes.
 
 Actual Player contacts distinguish sustained force from native-reference impulse.
 Impulse conversion follows original class-4 thresholds and spring-rail clamps;
-nonaccumulating actor callbacks receive the original reference vector. Pending
-accumulators retain their rate and cannot silently cross domains. Partial world
+nonaccumulating actor callbacks receive the original reference vector. At a rate
+change the accumulated external force or torque is multiplied by the new rate
+divided by the old rate. This preserves the queued impulse for the next solver
+step. Class 4, class 14, deforming segments and both rail families transfer
+their own accumulators. Thresholds and clamps run once at contact production.
+The destination solver still uses its own interval for stiffness and damping.
+Untagged nonzero, foreign-rate and unrepresentable values block the switch. Partial world
 errors are terminal; abort retires real actors across all buckets before releasing
 the domain. Registry shutdown joins that abort before unbinding Script services.
 Replay V1 capture and restore decline before payload mutation during the domain.
@@ -586,21 +593,22 @@ retirement/reuse. Actual nonempty Source/Manager/UI pause/resume remains unquali
 Normal handback now has a real post-suffix caller when a deferred transition is
 pending. It first checks Player domain/actor admission, capture completion and
 all eligible unread input, literal revisions, contacts and completed legacy work.
-Only then may the existing World end convert real body rates and representable
-BASIC intervals; actual Player reader retirement follows. Pending child cleanup
-retains release ownership. Owed work and nonrepresentable intervals refuse before
-World mutation; no whole-World abort substitutes for transition conversion.
+World then converts body rates and queued reactions and preserves BASIC
+crossing history. Player reader retirement follows. Pending child cleanup
+retains release ownership. Unread input, unconsumed Player impacts and pending
+Script work still block conversion before World mutation.
 Earlier UI reset/roster transitions remain guarded until their handback can retain
 all owed work. Main/independent review and optimized Debug title/lifecycle builds
 passed, as did CPU eligible-unread/loan/packet regressions. Actual nonempty World
 conversion, Mission and transition/failure variants remain unqualified.
 
-Ground suspension now stores its channel rate in original-frame units before
-the timed channel consumer scales it; the 90 Hz path previously scaled twice.
+Suspension, bend and twist store channel rates in original-frame units so the
+timed consumer applies the interval once. Ground oscillation phase and the
+side-slip turn adjustment use the actual step duration.
 Nonzero static friction uses the existing duration-aware decay; the original
 zero clamp, predicates and exact 60 Hz factor remain. Collision-triggered damping
-and RNG retain their event boundary. The nonlinear normalized ground pose-axis
-approach still lacks a supported rate conversion and remains an admission gap.
+and RNG retain their event boundary. The normalized ground pose-axis
+approach and clamped normal-velocity correction still lack supported conversions.
 These corrections passed Main/independent source review and optimized Debug title/
 lifecycle builds. Scoped CPU duration/decay regressions passed; actual grounded
 physics and cross-rate trajectories remain unqualified.

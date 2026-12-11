@@ -678,6 +678,7 @@ static int ground_frame_turn(struct ssx3_player *p,const struct ssx3_player_rese
  double adjustment=ssx3_player_curve4_evaluate(t->ground_curve_cells[12]->point,argument);
  adjustment=ssx3_native_pc24_mul_extended(adjustment,p->channels[SSX3_PLAYER_BEND_260].current);
  adjustment=ssx3_native_pc24_mul_extended(adjustment,excess);
+ if(work->time.rate!=60)adjustment=ssx3_native_pc24_mul_extended(adjustment,work->time.legacy_frames);
  *turn=ssx3_native_pc24_store_extended(ssx3_native_pc24_subtract_reverse_memory(adjustment,*turn));
  if(ssx3_native_original_compare_f32(*turn,0.0f)!=SSX3_NUM_EQUAL)
   return ssx3_player_turn_axis(p,s->render_world,p->surface_normal,*turn);
@@ -737,7 +738,8 @@ static int ground_frame_after_surface(struct ssx3_player *p,const struct ssx3_pl
  uint32_t selection=animation->current[2];int special=p->physics.submode!=1&&(material==2||material==3);
  int enabled=!special&&category!=10&&category!=5&&selection!=0x16u&&selection!=2u;
  struct ssx3_player_channel *bend=&p->channels[SSX3_PLAYER_BEND_278],*twist=&p->channels[SSX3_PLAYER_TWIST_32C];
- float step=ssx3_native_original_mul_f32(work->elapsed,3.0f);
+ float channel_elapsed=work->time.rate==60?work->elapsed:ssx3_native_original_mul_f32(p->reset.value_36c,0x1.111112p-6f);
+ float step=ssx3_native_original_mul_f32(channel_elapsed,3.0f);
  if(special){
   if(!t->ground_curve_cells[0])return ENODATA;
   __m128 relative=_mm_loadu_ps(work->relative);float speed=_mm_cvtss_f32(_mm_sqrt_ss(_mm_set_ss(ground_frame_dot(relative,relative))));
@@ -745,7 +747,7 @@ static int ground_frame_after_surface(struct ssx3_player *p,const struct ssx3_pl
   bend->target=ssx3_native_pc24_store_extended(ssx3_player_curve4_evaluate(t->ground_curve_cells[0]->point,argument));
   float difference=ssx3_native_original_sub_f32(bend->current,bend->target);
   uint32_t difference_bits;memcpy(&difference_bits,&difference,4);difference_bits&=0x7fffffffu;memcpy(&difference,&difference_bits,4);
-  double increment=ssx3_native_pc24_mul_pair_extended(difference,work->elapsed);
+  double increment=ssx3_native_pc24_mul_pair_extended(difference,channel_elapsed);
   bend->step=ssx3_native_pc24_store_extended(ssx3_native_pc24_mul_extended(increment,3.0f));
  }else {bend->target=0.0f;bend->step=step;}
  twist->target=enabled?1.0f:0.0f;twist->step=step;
@@ -759,6 +761,7 @@ static int ground_frame_after_surface(struct ssx3_player *p,const struct ssx3_pl
  float sum=ssx3_native_pc24_store_extended(ssx3_native_pc24_add_memory_extended(intensity,0.1f));
  float magnitude=ssx3_native_original_mul_f32(speed_factor,sum);
  double phase=ssx3_native_pc24_mul_pair_extended(magnitude,0x1.533334p+1f);
+ if(work->time.rate!=60)phase=ssx3_native_pc24_mul_extended(phase,work->time.legacy_frames);
  p->physics.ground.value=ssx3_native_pc24_store_extended(ssx3_native_pc24_add_memory_extended(phase,p->physics.ground.value));
  enum ssx3_numeric_order phase_order=ssx3_native_original_compare_f32(p->physics.ground.value,0x1.921fb6p+2f);
  if(phase_order==SSX3_NUM_GREATER||phase_order==SSX3_NUM_EQUAL)
