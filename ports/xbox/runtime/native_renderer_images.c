@@ -106,7 +106,7 @@ enum ssx3_vk_status ssx3_native_texture_select_image(struct ssx3_native_texture 
   !image||image->original_self!=image||image->owner!=t->context||
   image->owner_cookie!=t->context->owner_cookie||!image->image||!image->view||!image->memory||
   image->levels!=1||image->width!=t->image->width||image->height!=t->image->height||
-  image->format!=t->image->format||image->aspect!=t->image->aspect||image->samples!=t->image->samples)return SSX3_VK_ARGUMENT;
+  image->format!=t->image->format||image->aspect!=t->image->aspect)return SSX3_VK_ARGUMENT;
  if(t->image==image)return SSX3_VK_OK;
  if(t->context->command_state!=SSX3_VK_IDLE||t->context->submission_in_use)return SSX3_VK_BUSY;
  /* Adopted one-level surfaces borrow the actual image view. No owned view or
@@ -139,7 +139,6 @@ enum ssx3_vk_status ssx3_native_texture_finish(struct ssx3_native_texture *t)
         }
         if (context->command_state != SSX3_VK_IDLE ||
             context->completed < t->upload.submission) return SSX3_VK_NOT_READY;
-        ssx3_vk_transfer_broadcast_complete(&t->upload);
         t->image->layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
         t->image->layout_known = 1;
         t->upload.active = 0; t->upload_pending = 0;
@@ -276,7 +275,7 @@ unsigned ssx3_native_texture_references(const struct ssx3_native_texture *t)
 struct ssx3_vk_context *ssx3_native_texture_context(struct ssx3_native_texture *t)
 { return t->context; }
 struct ssx3_vk_image *ssx3_native_texture_image(struct ssx3_native_texture *t)
-{ return ssx3_vk_image_resolved(t->image); }
+{ return t->image; }
 struct ssx3_vk_image *ssx3_native_surface_image(struct ssx3_native_surface *s)
 { return s->texture->image; }
 struct ssx3_native_texture *ssx3_native_surface_texture(struct ssx3_native_surface *s)

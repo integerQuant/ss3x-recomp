@@ -6,34 +6,34 @@ One Main owns native Replay, gameplay, software input and integration. Apply
 PR #2 merged; Settings/widescreen branch active. Uber deferred. No new game runs.
 
 ## Current checkpoint
-MSAA 2×/4× is implemented beside existing FXAA/SMAA/SSAA with v10 preferences,
-actual multisample color/depth/stencil plus 1x resolves, main/loading pipelines,
-canonical full capture/Replay, copy/import broadcast, real fences and retirement.
-Samples-only changes replace backing and recover actual old samples. GPU accounting
-now includes D32S8/resolve planes; factory/shared ceilings are 1 GiB without upfront
-allocation. CPU loading arena remains 512 MiB. Initial title/shader build and 34 CPU
-configuration/capability/extent/accounting cases passed; GPU acceptance is open.
 
-Owner's prior fullscreen 1080p Snow Jam circuit showed no tiling and 60 FPS except
-large final ice-tunnel drops; draw EIO after finish remains unattributed. The
-initial MSAA candidate then showed black-window startup; logs show close-time
-cancellation. Static review found a real saved-resolution restore cycle: resize
-quiescence waited for admitted display work while its gate blocked progression.
-Typed drain now finishes admitted Replay/gamma phases through real ACK, admits no
-new frame, and preserves gamma/reader/cleanup ownership. Agent runs explicitly
-denied again; do not launch or claim confirmed startup recovery.
+Recovery takes priority. Owner reported loading freeze and roughly five-second
+frame updates after MSAA integration and its initial display-drain correction.
+The entire active native tree now exactly matches the prior owner-confirmed
+Off/FXAA/SMAA/SSAA baseline. The complete MSAA candidate, including GPU budget,
+resolve/capture/cache changes and its connected HUD/diagnostic changes, is preserved
+in Git and an ignored recovery archive; it is excluded from the active build.
+No preferences, original inputs, installed title or actual saves were changed.
 
-Final frozen source passed optimized Debug production-title/shader compilation.
-It includes conservative tighter single-player wide HUD horizontal anchors and
-precise first draw/stream-pause/readiness/drain failure logs. Retail event-icon
-coordinate coupling, 4:3/split and vertical geometry remain unchanged. The finish
-crash and tunnel slowdown are NOT fixed. Readiness/hashes/review and actual receipts
-are in local context; unchanged configuration objects retain the 34-case pass.
+Main and independent whole-native-tree comparisons and frozen-source preflight
+passed. Owner closed the slow manual session and authorized recovery compilation.
+The optimized Debug title build passed, parallel 4/audits 0. Its executable is
+byte-for-byte identical to the successful owner-run binary. Exact
+baseline, hashes, archive and build receipt are in local context. No agent game
+run is authorized, and MSAA must not be described as available in recovery.
+
+The owner's successful prior fullscreen 1080p Snow Jam circuit had no tiling and
+60 FPS except the final ice-tunnel drop. Finish draw EIO remained unattributed.
+Those open defects are not fixed by this recovery. The new HUD margin changes
+and extra failure logs were rolled back together with the candidate for exact
+baseline identity. Existing scoped baseline CPU/build evidence retains its limits.
 
 ## Next work
-Continue from the recorded frozen qualification; no agent game run is authorized.
-Actual startup/MSAA/HUD/recovery/Replay/resource/performance qualification remains.
-Object LOD, independent visual distance/residency, broader desktop input, translations,
-Auto/ultrawide and fixed 90 Hz/high-refresh remain. Tiling window variants, seams,
-fireworks, physics child, unknown HUD senders, secondary curves, lifecycle/audio,
-asset overrides and sky joins remain open. Media/builds/saves/evidence outside Git.
+
+Recovery compilation and exact executable identity are verified.
+MSAA is a preserved, unqualified candidate (PC8c);
+isolate its regression before integrating it again. Do not launch another game.
+Broader GPU/visual/lifecycle/resource/performance qualification, object LOD,
+independent visual residency/distance, desktop input, translations, Auto/ultrawide,
+fixed 90 Hz/high-refresh, seams/fireworks, lifecycle/audio and sky work remain open.
+Media/builds/saves/evidence stay outside Git.

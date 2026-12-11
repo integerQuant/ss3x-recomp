@@ -240,11 +240,7 @@ enum ssx3_vk_status ssx3_vk_device_open(struct ssx3_vk_context *c,VkSurfaceKHR s
  if(c->driver.driverID!=VK_DRIVER_ID_MESA_RADV||strcmp(c->driver.driverName,"radv")||strcmp(c->properties.deviceName,"AMD Radeon RX 9060 XT (RADV GFX1200)")){
   char d[256];snprintf(d,sizeof d,"Required RADV RX9060XT GFX1200; actual driverID=%u driver=%.40s device=%.120s",c->driver.driverID,c->driver.driverName,c->properties.deviceName);free(extensions);return refuse(c,SSX3_VK_ADAPTER,"driver-identity",d);
  }
- unsigned resolve_available=driver_core||(extension(extensions,extension_count,VK_KHR_CREATE_RENDERPASS_2_EXTENSION_NAME)&&extension(extensions,extension_count,VK_KHR_DEPTH_STENCIL_RESOLVE_EXTENSION_NAME));
- VkPhysicalDeviceDepthStencilResolveProperties resolve_props={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DEPTH_STENCIL_RESOLVE_PROPERTIES};
- if(resolve_available){VkPhysicalDeviceProperties2 rp={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2,.pNext=&resolve_props};vkGetPhysicalDeviceProperties2(c->physical,&rp);}
- const char *enabled[5];uint32_t enabled_count=0;
- if(resolve_available&&!driver_core){enabled[enabled_count++]=VK_KHR_CREATE_RENDERPASS_2_EXTENSION_NAME;enabled[enabled_count++]=VK_KHR_DEPTH_STENCIL_RESOLVE_EXTENSION_NAME;}
+ const char *enabled[3];uint32_t enabled_count=0;
  if(!driver_core)enabled[enabled_count++]=VK_KHR_DRIVER_PROPERTIES_EXTENSION_NAME;
  VkPhysicalDeviceSwapchainMaintenance1FeaturesEXT maintenance={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SWAPCHAIN_MAINTENANCE_1_FEATURES_EXT};
  if(surface){
@@ -276,7 +272,6 @@ enum ssx3_vk_status ssx3_vk_device_open(struct ssx3_vk_context *c,VkSurfaceKHR s
  VkDeviceCreateInfo info={.sType=VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,.pNext=surface?&maintenance:NULL,.queueCreateInfoCount=1,.pQueueCreateInfos=&queue,.enabledExtensionCount=enabled_count,.ppEnabledExtensionNames=enabled,.pEnabledFeatures=&c->enabled_features};
  VkDevice device=VK_NULL_HANDLE;r=vkCreateDevice(c->physical,&info,NULL,&device);if(r!=VK_SUCCESS)return ssx3_vk_native_error(c,r,"vkCreateDevice",NULL);
  c->device=device;
- if(resolve_available){c->create_render_pass2=(PFN_vkCreateRenderPass2)vkGetDeviceProcAddr(device,driver_core?"vkCreateRenderPass2":"vkCreateRenderPass2KHR");c->depth_resolve_modes=resolve_props.supportedDepthResolveModes;c->stencil_resolve_modes=resolve_props.supportedStencilResolveModes;}
  c->wsi=surface!=VK_NULL_HANDLE;c->swapchain_maintenance_ext=c->wsi;
  vkGetDeviceQueue(c->device,c->queue_family,0,&c->queue);
  if(!c->queue)return refuse(c,SSX3_VK_NATIVE,"vkGetDeviceQueue","Native queue handle absent after device creation");
@@ -338,7 +333,7 @@ static enum ssx3_vk_status buffer_authority(struct ssx3_vk_context *c,struct ssx
 }
 enum ssx3_vk_status ssx3_vk_buffer_open(struct ssx3_vk_context *c,struct ssx3_vk_buffer *b,VkDeviceSize size,VkBufferUsageFlags usage,VkMemoryPropertyFlags required,VkMemoryPropertyFlags preferred){
  enum ssx3_vk_status s=usable(c);if(s)return s;
- if(!b||b->original_self||b->owner||b->buffer||b->memory||b->registered||!size||size>SSX3_VK_MEMORY_BUDGET||!usage)return refuse(c,SSX3_VK_ARGUMENT,"buffer-open","Required empty original buffer, usage and size1..1GiB");
+ if(!b||b->original_self||b->owner||b->buffer||b->memory||b->registered||!size||size>SSX3_VK_MEMORY_BUDGET||!usage)return refuse(c,SSX3_VK_ARGUMENT,"buffer-open","Required empty original buffer, usage and size1..256MiB");
  s=ssx3_vk_child_open(c);if(s)return s;
  memset(b,0,sizeof *b);b->original_self=b;b->owner=c;b->owner_cookie=c->owner_cookie;b->registered=1;b->size=size;accepted(c);
  VkBufferCreateInfo info={.sType=VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,.size=size,.usage=usage,.sharingMode=VK_SHARING_MODE_EXCLUSIVE};
@@ -481,28 +476,6 @@ enum ssx3_vk_status ssx3_vk_retire_for_cleanup(struct ssx3_vk_context *c){
  if(s==SSX3_VK_DEVICE_LOST&&!c->submission_in_use)return SSX3_VK_OK;
  return s;
 }
-enum ssx3_vk_status ssx3_vk_msaa_capabilities(struct ssx3_vk_context*c,uint32_t*out){
- enum ssx3_vk_status s=usable(c);if(s)return s;if(!out)return refuse(c,SSX3_VK_ARGUMENT,"msaa-capabilities","output required");
- if(c->msaa_mask_known){*out=c->msaa_mask;return SSX3_VK_OK;}
- uint32_t mask=0;
- if(c->create_render_pass2&&(c->depth_resolve_modes&VK_RESOLVE_MODE_SAMPLE_ZERO_BIT)&&(c->stencil_resolve_modes&VK_RESOLVE_MODE_SAMPLE_ZERO_BIT)){
-  VkImageFormatProperties color,depth;VkFormatProperties color_features,depth_features;
-  vkGetPhysicalDeviceFormatProperties(c->physical,VK_FORMAT_R8G8B8A8_UNORM,&color_features);
-  vkGetPhysicalDeviceFormatProperties(c->physical,VK_FORMAT_D32_SFLOAT_S8_UINT,&depth_features);
-  VkFormatFeatureFlags cf=VK_FORMAT_FEATURE_TRANSFER_SRC_BIT|VK_FORMAT_FEATURE_TRANSFER_DST_BIT|VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT|VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT|VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT;
-  VkFormatFeatureFlags df=VK_FORMAT_FEATURE_TRANSFER_SRC_BIT|VK_FORMAT_FEATURE_TRANSFER_DST_BIT|VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT;
-  VkResult a=vkGetPhysicalDeviceImageFormatProperties(c->physical,VK_FORMAT_R8G8B8A8_UNORM,VK_IMAGE_TYPE_2D,VK_IMAGE_TILING_OPTIMAL,VK_IMAGE_USAGE_TRANSFER_SRC_BIT|VK_IMAGE_USAGE_TRANSFER_DST_BIT|VK_IMAGE_USAGE_SAMPLED_BIT|VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,0,&color);
-  VkResult b=vkGetPhysicalDeviceImageFormatProperties(c->physical,VK_FORMAT_D32_SFLOAT_S8_UINT,VK_IMAGE_TYPE_2D,VK_IMAGE_TILING_OPTIMAL,VK_IMAGE_USAGE_TRANSFER_SRC_BIT|VK_IMAGE_USAGE_TRANSFER_DST_BIT|VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,0,&depth);
-  if(a!=VK_SUCCESS&&a!=VK_ERROR_FORMAT_NOT_SUPPORTED)return ssx3_vk_native_error(c,a,"msaa-color-format",NULL);
-  if(b!=VK_SUCCESS&&b!=VK_ERROR_FORMAT_NOT_SUPPORTED)return ssx3_vk_native_error(c,b,"msaa-depth-format",NULL);
-  if(a==VK_SUCCESS&&b==VK_SUCCESS&&(color_features.optimalTilingFeatures&cf)==cf&&(depth_features.optimalTilingFeatures&df)==df&&(color.sampleCounts&VK_SAMPLE_COUNT_1_BIT)&&(depth.sampleCounts&VK_SAMPLE_COUNT_1_BIT)){
-   VkSampleCountFlags counts=color.sampleCounts&depth.sampleCounts&c->properties.limits.framebufferColorSampleCounts&c->properties.limits.framebufferDepthSampleCounts&c->properties.limits.framebufferStencilSampleCounts;
-   if(counts&VK_SAMPLE_COUNT_2_BIT)mask|=1u<<2;
-   if(counts&VK_SAMPLE_COUNT_4_BIT)mask|=1u<<4;
-  }
- }
- c->msaa_mask=mask;c->msaa_mask_known=1;*out=mask;return SSX3_VK_OK;
-}
 enum ssx3_vk_status ssx3_vk_device_close(struct ssx3_vk_context *c){
  if(c&&!c->original_self&&!c->owner_cookie&&!c->initialized&&!c->instance&&!c->physical&&!c->device&&!c->queue&&!c->command_pool&&!c->command&&!c->fence&&!c->child_count&&!c->memory_reserved_bytes&&!c->submission_in_use){
   if(getpid()!=gettid())return SSX3_VK_THREAD;
@@ -521,7 +494,7 @@ enum ssx3_vk_status ssx3_vk_device_close(struct ssx3_vk_context *c){
   fprintf(stderr,"NATIVE_VULKAN_RESOURCES peak_reserved_bytes=%llu budget_bytes=%llu reserve_refusals=%llu geometry_arena_fallbacks=%llu uniform_arena_fallbacks=%llu\n",(unsigned long long)c->memory_peak_reserved_bytes,(unsigned long long)c->memory_budget_bytes,(unsigned long long)c->memory_reservation_refusals,(unsigned long long)c->geometry_arena_fallbacks,(unsigned long long)c->uniform_arena_fallbacks);
   vkDestroyDevice(c->device,NULL);c->device=VK_NULL_HANDLE;c->queue=VK_NULL_HANDLE;
  }
- c->wsi=0;c->swapchain_maintenance_ext=0;c->create_render_pass2=NULL;c->depth_resolve_modes=0;c->stencil_resolve_modes=0;c->msaa_mask=0;c->msaa_mask_known=0;return SSX3_VK_OK;
+ c->wsi=0;c->swapchain_maintenance_ext=0;return SSX3_VK_OK;
 }
 enum ssx3_vk_status ssx3_vk_instance_close(struct ssx3_vk_context *c){
  if(c&&!c->original_self&&!c->owner_cookie&&!c->initialized&&!c->instance&&!c->physical&&!c->device&&!c->queue&&!c->command_pool&&!c->command&&!c->fence&&!c->child_count&&!c->memory_reserved_bytes&&!c->submission_in_use){

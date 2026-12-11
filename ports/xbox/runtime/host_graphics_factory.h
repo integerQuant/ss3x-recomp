@@ -36,7 +36,6 @@ struct ssx3_host_graphics_plan {
 struct ssx3_host_graphics_options {
  uint32_t version,adapter,native_policy,maximum_resources;
  size_t maximum_gpu_bytes,maximum_readback_bytes;
- uint32_t surface_width,surface_height;
 };
 struct ssx3_host_graphics_outcome {
  enum ssx3_host_graphics_code code;
@@ -96,18 +95,17 @@ static inline struct ssx3_host_graphics_outcome ssx3_host_graphics_factory_plan(
  struct ssx3_host_graphics_outcome result={0};
  if(!r || !out || !r->width || !r->height){result.code=SSX3_HOST_GRAPHICS_ARGUMENT;return result;}
  if(r->color_format!=VK_FORMAT_R8G8B8A8_UNORM ||
-    r->depth_format!=VK_FORMAT_D32_SFLOAT_S8_UINT || (r->samples!=VK_SAMPLE_COUNT_1_BIT&&r->samples!=VK_SAMPLE_COUNT_2_BIT&&r->samples!=VK_SAMPLE_COUNT_4_BIT)){
+    r->depth_format!=VK_FORMAT_D32_SFLOAT_S8_UINT || r->samples!=VK_SAMPLE_COUNT_1_BIT){
   result.code=SSX3_HOST_GRAPHICS_PROFILE;return result;}
  if(r->width>UINT32_MAX/4u){result.code=SSX3_HOST_GRAPHICS_LIMIT;return result;}
  struct ssx3_host_graphics_plan p={0};p.config=*r;
  p.color_count=2;p.depth_count=1;p.pitch=r->width*4u;
  p.native_policy=SSX3_HOST_GRAPHICS_FACTORY_NATIVE_RGBA8_D24S8_1X;
- p.native_color_format=SSX3_GPU_GL_RESOURCE_RGBA8;p.native_depth_format=SSX3_GPU_GL_RESOURCE_D24S8;p.native_samples=(uint32_t)r->samples;
+ p.native_color_format=SSX3_GPU_GL_RESOURCE_RGBA8;p.native_depth_format=SSX3_GPU_GL_RESOURCE_D24S8;p.native_samples=1;
  p.surface_bytes=(uint64_t)p.pitch*r->height;
  if(p.surface_bytes>SIZE_MAX/4u){result.code=SSX3_HOST_GRAPHICS_LIMIT;return result;}
- uint64_t planes=(uint64_t)r->samples+(r->samples>1?1u:0u);
- p.color_bytes=p.surface_bytes*2u*planes;p.depth_bytes=p.surface_bytes*2u*planes;
- p.total_bytes=p.color_bytes+p.depth_bytes;p.readback_bytes=p.surface_bytes*2u;p.readback_charge=p.surface_bytes*4u;
+ p.color_bytes=p.surface_bytes*2u;p.depth_bytes=p.surface_bytes;
+ p.total_bytes=p.surface_bytes*3u;p.readback_bytes=p.surface_bytes*2u;p.readback_charge=p.surface_bytes*4u;
  *out=p;return result;
 }
 /* Direct actual Linux process MAIN pthread only, same creator for ALL APIs.

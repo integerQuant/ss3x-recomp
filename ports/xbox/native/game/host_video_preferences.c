@@ -15,7 +15,7 @@ static const char filename[]="video.conf";
 static _Atomic unsigned long sequence;
 
 void ssx3_host_video_preferences_defaults(struct ssx3_host_video_preferences *p)
-{if(p){memset(p,0,sizeof *p);p->version=10;p->quality=ssx3_host_video_quality_defaults();p->render_width=1280;p->render_height=960;p->width=p->window_width=1280;p->height=p->window_height=960;}}
+{if(p){memset(p,0,sizeof *p);p->version=9;p->quality=ssx3_host_video_quality_defaults();p->render_width=1280;p->render_height=960;p->width=p->window_width=1280;p->height=p->window_height=960;}}
 void ssx3_host_video_preferences_defaults_geometry(struct ssx3_host_video_preferences *p,uint32_t w,uint32_t h)
 {if(p){ssx3_host_video_preferences_defaults(p);p->width=p->window_width=w;p->height=p->window_height=h;}}
 static int extent(uint32_t w,uint32_t h)
@@ -31,7 +31,7 @@ int ssx3_host_video_render_extent(const struct ssx3_host_video_preferences *p,ui
 }
 int ssx3_host_video_preferences_validate(const struct ssx3_host_video_preferences *p)
 {
- if(!p)return EINVAL;if(p->version!=10)return ENOTSUP;
+ if(!p)return EINVAL;if(p->version!=9)return ENOTSUP;
  if(!ssx3_host_video_quality_valid(&p->quality))return ERANGE;
  if(!extent(p->width,p->height)||!extent(p->window_width,p->window_height))return ERANGE;
  if(p->render_width<640||p->render_height<480||p->render_width>SSX3_HOST_RENDER_MAX_AXIS||p->render_height>SSX3_HOST_RENDER_MAX_AXIS||
@@ -96,7 +96,7 @@ static int read_file(int dir,struct ssx3_host_video_preferences *out,unsigned *f
  if(!e&&used>2048)e=EFBIG;int c=close_fd(fd);if(!e)e=c;if(e)return e;buf[used]=0;
  struct ssx3_host_video_preferences p;ssx3_host_video_preferences_defaults(&p);char *cur=buf;int64_t value=0;
  e=number(&cur,"SSX3_VIDEO ",0,UINT32_MAX,&value);if(e)return e;uint32_t version=(uint32_t)value;
- if(version!=1&&version!=2&&version!=3&&version!=4&&version!=5&&version!=6&&version!=7&&version!=8&&version!=9&&version!=10)return ENOTSUP;
+ if(version!=1&&version!=2&&version!=3&&version!=4&&version!=5&&version!=6&&version!=7&&version!=8&&version!=9)return ENOTSUP;
  #define U(label,dest) do{e=number(&cur,label,0,UINT32_MAX,&value);if(e)return e;(dest)=(uint32_t)value;}while(0)
  #define S(label,dest) do{e=number(&cur,label,1,0,&value);if(e)return e;(dest)=(int32_t)value;}while(0)
  U("\nwidth ",p.width);U("\nheight ",p.height);
@@ -111,7 +111,6 @@ static int read_file(int dir,struct ssx3_host_video_preferences *out,unsigned *f
  #undef U
  #undef S
  if(version==8&&(unsigned)p.quality.antialiasing>SSX3_HOST_AA_SSAA_2X)return EINVAL;
- if(version==9&&(unsigned)p.quality.antialiasing>SSX3_HOST_AA_SMAA)return EINVAL;
  if(cur[0]!='\n'||cur[1]||((size_t)(cur+1-buf))!=used)return EINVAL;
  e=ssx3_host_video_preferences_validate(&p);if(e)return e;
  char canonical[2049];size_t length=0;
@@ -142,7 +141,7 @@ int ssx3_host_video_preferences_save(const struct ssx3_host_video_preferences *p
   if(fd>=0){created=1;break;}if(errno!=EEXIST){e=errno;break;}
  }
  if(fd<0){if(!e)e=EEXIST;goto done;}
- char data[2049];size_t size=0;e=emit(p,data,sizeof data,&size,10);
+ char data[2049];size_t size=0;e=emit(p,data,sizeof data,&size,9);
  for(size_t at=0;!e&&at<size;){ssize_t n=write(fd,data+at,size-at);
   if(n<0){if(errno==EINTR)continue;e=errno;}else if(!n)e=EIO;else at+=(size_t)n;}
  if(!e)e=sync_fd(fd);int c=close_fd(fd);if(!e)e=c;

@@ -329,11 +329,6 @@ enum ssx3_native_window_code ssx3_host_native_window_display_pump(ssx3_host_nati
  return leave(p,frame_error(p,ssx3_host_frame_present_display_pump(p->session)));
 }
 
-enum ssx3_native_window_code ssx3_host_native_window_display_drain(ssx3_host_native_window *p){
- enum ssx3_native_window_code c=enter(p);if(c)return c;c=active(p);if(c)return leave(p,c);
- return leave(p,frame_error(p,ssx3_host_frame_present_display_drain(p->session)));
-}
-
 enum ssx3_native_window_code ssx3_host_native_window_display_stop(ssx3_host_native_window *p){
  enum ssx3_native_window_code c=enter(p);if(c)return c;if(!p->session)return leave(p,SSX3_NATIVE_WINDOW_STATE);
  return leave(p,frame_error(p,ssx3_host_frame_present_display_stop(p->session)));
@@ -390,10 +385,10 @@ int ssx3_host_native_window_source_quiesce(ssx3_host_native_window *p)
  pthread_mutex_unlock(&p->lock);return e;
 }
 int ssx3_host_native_window_source_extent(ssx3_host_native_window *p,uint32_t w,uint32_t h)
-{return ssx3_host_native_window_source_configuration(p,w,h,1,1);}
-int ssx3_host_native_window_source_configuration(ssx3_host_native_window *p,uint32_t w,uint32_t h,unsigned scale,unsigned samples)
+{return ssx3_host_native_window_source_configuration(p,w,h,1);}
+int ssx3_host_native_window_source_configuration(ssx3_host_native_window *p,uint32_t w,uint32_t h,unsigned scale)
 {
  enum ssx3_native_window_code c=enter(p);if(c)return c==SSX3_NATIVE_WINDOW_BUSY?EAGAIN:EINVAL;
- int e=p->closing?ECANCELED:p->input_slot?EAGAIN:p->session?ssx3_host_frame_present_source_configuration(p->session,w,h,scale,samples):ENODEV;
+ int e=p->closing?ECANCELED:p->input_slot?EAGAIN:p->session?ssx3_host_frame_present_source_configuration(p->session,w,h,scale):ENODEV;
  pthread_mutex_unlock(&p->lock);return e;
 }

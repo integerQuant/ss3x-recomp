@@ -6,7 +6,7 @@ struct ssx3_native_render_image_version {
  struct ssx3_vk_context *context;
  struct ssx3_vk_image image,*source;
  struct ssx3_vk_image *cache_image;
- VkImageLayout source_layout,resolve_layout;
+ VkImageLayout source_layout;
  uint64_t attempt,submission;
  unsigned command_owned,submitted,complete;enum ssx3_vk_status failure;
 };
@@ -23,7 +23,6 @@ enum ssx3_vk_status ssx3_native_render_image_version_open(struct ssx3_vk_context
  /* Undefined content has no transferable prior value.  The frame owner must
   * represent its initializing clear rather than snapshot unspecified data. */
  if(source->layout==VK_IMAGE_LAYOUT_UNDEFINED)return SSX3_VK_NOT_READY;
- if(source->samples!=VK_SAMPLE_COUNT_1_BIT&&(!source->resolve||!source->resolve->layout_known||source->resolve->layout==VK_IMAGE_LAYOUT_UNDEFINED))return SSX3_VK_NOT_READY;
  if(c->device_lost)return SSX3_VK_DEVICE_LOST;
  if(source->content_version){struct ssx3_native_render_image_version *existing=source->content_version;
   if(!owner(existing)||existing->references==UINT32_MAX)return SSX3_VK_LIMIT;
@@ -33,7 +32,7 @@ enum ssx3_vk_status ssx3_native_render_image_version_open(struct ssx3_vk_context
  struct ssx3_native_render_image_version *v=calloc(1,sizeof *v);if(!v)return SSX3_VK_NOMEM;
  v->references=2;v->context=c;v->source=source;v->cache_image=source;v->source_layout=source->layout;source->content_version=v;*out=v;
  VkImageUsageFlags usage=source->usage|VK_IMAGE_USAGE_TRANSFER_SRC_BIT|VK_IMAGE_USAGE_TRANSFER_DST_BIT;
- enum ssx3_vk_status status=ssx3_vk_image_open_samples(c,&v->image,source->width,source->height,source->levels,source->format,usage,source->aspect,source->depth_encoding,source->samples);
+ enum ssx3_vk_status status=ssx3_vk_image_open(c,&v->image,source->width,source->height,source->levels,source->format,usage,source->aspect,source->depth_encoding);
  if(status){v->failure=status;return status;}
  v->command_owned=1;status=ssx3_vk_command_begin(c);if(status){v->failure=status;return status;}
  VkPipelineStageFlags old_stage=v->source_layout==VK_IMAGE_LAYOUT_UNDEFINED?VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT:VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
@@ -47,21 +46,12 @@ enum ssx3_vk_status ssx3_native_render_image_version_open(struct ssx3_vk_context
   regions[count++]=(VkImageCopy){.srcSubresource={aspects[a],level,0,1},.dstSubresource={aspects[a],level,0,1},.extent={w,h,1}};
  }
  vkCmdCopyImage(c->command,source->image,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,v->image.image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,count,regions);
- if(source->resolve){
-  struct ssx3_vk_image *from=source->resolve,*to=v->image.resolve;v->resolve_layout=from->layout;
-  barrier(c,from,v->resolve_layout,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_ACCESS_MEMORY_READ_BIT|VK_ACCESS_MEMORY_WRITE_BIT,VK_ACCESS_TRANSFER_READ_BIT);
-  barrier(c,to,VK_IMAGE_LAYOUT_UNDEFINED,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT,0,VK_ACCESS_TRANSFER_WRITE_BIT);
-  vkCmdCopyImage(c->command,from->image,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,to->image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,count,regions);
-  barrier(c,from,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,v->resolve_layout,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,VK_ACCESS_TRANSFER_READ_BIT,VK_ACCESS_MEMORY_READ_BIT|VK_ACCESS_MEMORY_WRITE_BIT);
-  barrier(c,to,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_IMAGE_LAYOUT_GENERAL,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,VK_ACCESS_TRANSFER_WRITE_BIT,VK_ACCESS_MEMORY_READ_BIT|VK_ACCESS_MEMORY_WRITE_BIT);
- }
  if(v->source_layout!=VK_IMAGE_LAYOUT_UNDEFINED)barrier(c,source,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,v->source_layout,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,VK_ACCESS_TRANSFER_READ_BIT,VK_ACCESS_MEMORY_READ_BIT|VK_ACCESS_MEMORY_WRITE_BIT);
  barrier(c,&v->image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_IMAGE_LAYOUT_GENERAL,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,VK_ACCESS_TRANSFER_WRITE_BIT,VK_ACCESS_MEMORY_READ_BIT|VK_ACCESS_MEMORY_WRITE_BIT);
  uint64_t before=c->attempted;status=ssx3_vk_command_submit(c,0,NULL,NULL,0,NULL);
  if(c->attempted!=before)v->attempt=c->attempted;
- if(status){if(c->submission_in_use){source->layout_known=0;v->image.layout_known=0;if(source->resolve){source->resolve->layout_known=0;v->image.resolve->layout_known=0;}}v->failure=status;return status;}
+ if(status){if(c->submission_in_use){source->layout_known=0;v->image.layout_known=0;}v->failure=status;return status;}
  v->submitted=1;v->submission=c->submitted;source->layout_known=0;v->image.layout_known=0;
- if(source->resolve){source->resolve->layout_known=0;v->image.resolve->layout_known=0;}
  return ssx3_native_render_image_version_finish(v);
 }
 enum ssx3_vk_status ssx3_native_render_image_version_finish(struct ssx3_native_render_image_version *v){
@@ -70,7 +60,6 @@ enum ssx3_vk_status ssx3_native_render_image_version_finish(struct ssx3_native_r
  if(!v->submitted||!v->attempt||v->attempt!=c->attempted||v->submission!=c->submitted)return SSX3_VK_NOT_READY;
  enum ssx3_vk_status status=ssx3_vk_command_wait(c,SSX3_VK_WAIT_NS);if(status){if(status!=SSX3_VK_TIMEOUT)v->failure=status;return status;}
  v->source->layout=v->source_layout==VK_IMAGE_LAYOUT_UNDEFINED?VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL:v->source_layout;v->source->layout_known=1;
- if(v->source->resolve){v->source->resolve->layout=v->resolve_layout;v->source->resolve->layout_known=1;v->image.resolve->layout=VK_IMAGE_LAYOUT_GENERAL;v->image.resolve->layout_known=1;}
  v->image.layout=VK_IMAGE_LAYOUT_GENERAL;v->image.layout_known=1;v->source=NULL;v->command_owned=0;v->complete=1;return SSX3_VK_OK;
 }
 struct ssx3_vk_image *ssx3_native_render_image_version_image(struct ssx3_native_render_image_version *v){return owner(v)&&v->complete?&v->image:NULL;}
@@ -88,14 +77,14 @@ enum ssx3_vk_status ssx3_native_render_image_version_close(struct ssx3_native_re
  if(!v->command_owned&&!c->device_lost&&c->command_state!=SSX3_VK_IDLE)return SSX3_VK_BUSY;
  if(v->command_owned){enum ssx3_vk_status status=ssx3_vk_retire_for_cleanup(c);if(status)return status;
   /* Cleanup may establish a real fence retirement, not a completed version. */
-  if(!c->device_lost&&v->submitted&&v->source){v->source->layout=v->source_layout==VK_IMAGE_LAYOUT_UNDEFINED?VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL:v->source_layout;v->source->layout_known=1;if(v->source->resolve){v->source->resolve->layout=v->resolve_layout;v->source->resolve->layout_known=1;}}
+  if(!c->device_lost&&v->submitted&&v->source){v->source->layout=v->source_layout==VK_IMAGE_LAYOUT_UNDEFINED?VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL:v->source_layout;v->source->layout_known=1;}
   v->command_owned=0;v->source=NULL;
  }
  enum ssx3_vk_status status=ssx3_vk_image_close(c,&v->image);if(status)return status;
  free(v);*slot=NULL;return SSX3_VK_OK;
 }
-static enum ssx3_vk_status invalidate_one(struct ssx3_vk_image *image){
- if(!image->content_version)return SSX3_VK_OK;
+enum ssx3_vk_status ssx3_native_render_image_version_invalidate(struct ssx3_vk_image *image){
+ if(!image)return SSX3_VK_ARGUMENT;if(!image->content_version)return SSX3_VK_OK;
  struct ssx3_native_render_image_version *v=image->content_version;
  if(!owner(v)||image->owner!=v->context)return SSX3_VK_ARGUMENT;
  /* Do not let a pending copy outlive its real source image. A terminal
@@ -105,17 +94,11 @@ static enum ssx3_vk_status invalidate_one(struct ssx3_vk_image *image){
   enum ssx3_vk_status status=ssx3_native_render_image_version_finish(v);
   if(status==SSX3_VK_TIMEOUT)return status;
   if(status){failure=status;if(v->command_owned){status=ssx3_vk_retire_for_cleanup(v->context);if(status)return status;
-    if(!v->context->device_lost&&v->submitted){image->layout=v->source_layout;image->layout_known=1;if(image->resolve){image->resolve->layout=v->resolve_layout;image->resolve->layout_known=1;}}
+    if(!v->context->device_lost&&v->submitted){image->layout=v->source_layout;image->layout_known=1;}
     v->command_owned=0;}
    v->source=NULL;
   }
  }
  enum ssx3_vk_status status=ssx3_native_render_image_version_close(&image->content_version);
  return status?status:failure;
-}
-enum ssx3_vk_status ssx3_native_render_image_version_invalidate(struct ssx3_vk_image *image){
- if(!image)return SSX3_VK_ARGUMENT;
- if(image->resolve_parent)image=image->resolve_parent;
- if(image->resolve){enum ssx3_vk_status s=invalidate_one(image->resolve);if(s)return s;}
- return invalidate_one(image);
 }

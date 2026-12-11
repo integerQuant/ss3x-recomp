@@ -126,7 +126,7 @@ struct ssx3_host_graphics_outcome ssx3_host_graphics_factory_resource_create(ssx
   plan.readback_charge>f->info.options.maximum_readback_bytes-f->info.charged_readback_bytes)return result(SSX3_HOST_GRAPHICS_LIMIT);
  ssx3_host_graphics_resource*r=calloc(1,sizeof*r);if(!r)return result(SSX3_HOST_GRAPHICS_NOMEM);
  r->slot=out;r->plan=plan;
- const struct ssx3_gpu_gl_resource_options o={1,plan.native_color_format,plan.native_depth_format,plan.native_samples,q->width,q->height,(size_t)plan.total_bytes,(size_t)plan.readback_charge};
+ const struct ssx3_gpu_gl_resource_options o={1,plan.native_color_format,plan.native_depth_format,1,q->width,q->height,(size_t)plan.total_bytes,(size_t)plan.readback_charge};
  enum ssx3_gpu_gl_status s=ssx3_gpu_gl_surface_resource_create(f->lower,&r->lower,&o);value=backend(f,s);
  if(!r->lower){free(r);return value;}
  r->next=f->resources;f->resources=r;f->info.resources++;f->info.charged_gpu_bytes+=(size_t)plan.total_bytes;

@@ -730,10 +730,6 @@ static uint64_t resource_generation(void){
 static void resource_error(ssx3_gpu_gl_surface*s,ssx3_gpu_gl_resource*r,enum ssx3_gpu_gl_status status){
     if(status&&!r->info.first_error.status)r->info.first_error=s->error;
 }
-static int native_image_layout_known(const struct ssx3_vk_image *image)
-{return image->layout_known&&(!image->resolve||image->resolve->layout_known);}
-static int native_resource_layout_known(const ssx3_gpu_gl_resource *r)
-{return native_image_layout_known(&r->color[0])&&native_image_layout_known(&r->color[1])&&native_image_layout_known(&r->depth);}
 static void resource_counts(ssx3_gpu_gl_resource *r){
     r->info.color_live=(r->color[0].image!=VK_NULL_HANDLE)+(r->color[1].image!=VK_NULL_HANDLE);
     r->info.depth_live=r->depth.image!=VK_NULL_HANDLE;r->info.framebuffers_live=0;
@@ -742,9 +738,6 @@ static void resource_counts(ssx3_gpu_gl_resource *r){
     r->info.color_views_live=(r->color[0].view!=VK_NULL_HANDLE)+(r->color[1].view!=VK_NULL_HANDLE);
     r->info.depth_view_live=r->depth.view!=VK_NULL_HANDLE;r->info.color_initialized[0]=r->color_initialized[0];r->info.color_initialized[1]=r->color_initialized[1];
     r->info.actual_allocation_bytes=(size_t)(r->color[0].allocation_size+r->color[1].allocation_size+r->depth.allocation_size);
-    if(r->color[0].resolve)r->info.actual_allocation_bytes+=(size_t)r->color[0].resolve->allocation_size;
-    if(r->color[1].resolve)r->info.actual_allocation_bytes+=(size_t)r->color[1].resolve->allocation_size;
-    if(r->depth.resolve)r->info.actual_allocation_bytes+=(size_t)r->depth.resolve->allocation_size;
     r->info.actual_staging_bytes=(size_t)r->transfer.staging.allocation_size;
     size_t ui_alloc=0,ui_staging=0;unsigned ui_fb=0;ssx3_vk_loading_ui_usage(r->loading_ui,&ui_alloc,&ui_staging,&ui_fb);
     r->info.actual_allocation_bytes+=ui_alloc;r->info.actual_staging_bytes+=ui_staging;r->info.framebuffers_live=ui_fb;
@@ -812,42 +805,29 @@ enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_resource_create(ssx3_gpu_gl_surface*
     wait_report_begin(s);
     if(s->closing)return leave(s,SSX3_GPU_GL_CLOSING);
     if(!out||!destination(s,out,sizeof *out)||*out||!o)return leave(s,SSX3_GPU_GL_ARGUMENT);
-    if(o->profile!=1||o->color_format!=SSX3_GPU_GL_RESOURCE_RGBA8||o->depth_format!=SSX3_GPU_GL_RESOURCE_D24S8||(o->samples!=1&&o->samples!=2&&o->samples!=4))return leave(s,SSX3_GPU_GL_PROFILE);
+    if(o->profile!=1||o->color_format!=SSX3_GPU_GL_RESOURCE_RGBA8||o->depth_format!=SSX3_GPU_GL_RESOURCE_D24S8||o->samples!=1)return leave(s,SSX3_GPU_GL_PROFILE);
     uint64_t packed=(uint64_t)o->width*o->height*4u;
-    if(!o->width||!o->height||o->width>SSX3_HOST_RENDER_MAX_AXIS||o->height>SSX3_HOST_RENDER_MAX_AXIS||packed>SSX3_HOST_RENDER_MAX_BYTES||packed>SIZE_MAX/(4u*(o->samples==1?1u:o->samples+1u)))return leave(s,SSX3_GPU_GL_LIMIT);
+    if(!o->width||!o->height||o->width>SSX3_HOST_RENDER_MAX_AXIS||o->height>SSX3_HOST_RENDER_MAX_AXIS||packed>SSX3_HOST_RENDER_MAX_BYTES||packed>SIZE_MAX/4u)return leave(s,SSX3_GPU_GL_LIMIT);
     size_t n=(size_t)packed;
-    size_t gpu=n*4u*(o->samples==1?1u:o->samples+1u);
-    if(o->maximum_gpu_bytes<gpu||o->maximum_readback_bytes<n*4||s->resource_count==4)return leave(s,SSX3_GPU_GL_LIMIT);
-    if(o->samples!=1){
-        const VkFormat formats[2]={VK_FORMAT_R8G8B8A8_UNORM,VK_FORMAT_D32_SFLOAT_S8_UINT};
-        const VkImageUsageFlags usages[2]={VK_IMAGE_USAGE_TRANSFER_SRC_BIT|VK_IMAGE_USAGE_TRANSFER_DST_BIT|VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT|VK_IMAGE_USAGE_SAMPLED_BIT,
-            VK_IMAGE_USAGE_TRANSFER_SRC_BIT|VK_IMAGE_USAGE_TRANSFER_DST_BIT|VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT};
-        for(unsigned i=0;i<2;i++){VkImageFormatProperties properties;
-            VkResult v=vkGetPhysicalDeviceImageFormatProperties(s->vk->physical,formats[i],VK_IMAGE_TYPE_2D,VK_IMAGE_TILING_OPTIMAL,usages[i],0,&properties);
-            if(v==VK_ERROR_FORMAT_NOT_SUPPORTED)return leave(s,SSX3_GPU_GL_UNSUPPORTED);
-            if(v!=VK_SUCCESS)return leave(s,native_status(s,ssx3_vk_native_error(s->vk,v,"resource samples","image format capability query"),SSX3_GPU_GL_UPLOAD));
-            if(!(properties.sampleCounts&(VkSampleCountFlagBits)o->samples))return leave(s,SSX3_GPU_GL_UNSUPPORTED);
-            if(o->width>properties.maxExtent.width||o->height>properties.maxExtent.height)return leave(s,SSX3_GPU_GL_LIMIT);
-        }
-    }
+    if(o->maximum_gpu_bytes<n*3||o->maximum_readback_bytes<n*4||s->resource_count==4)return leave(s,SSX3_GPU_GL_LIMIT);
     for(ssx3_gpu_gl_resource *q=s->resources;q;q=q->next)if(q->info.closing)return leave(s,SSX3_GPU_GL_CLOSING);
     status=available(s);if(status)return leave(s,status);
     uint64_t g=resource_generation();if(!g)return leave(s,SSX3_GPU_GL_LIMIT);
     ssx3_gpu_gl_resource *r=calloc(1,sizeof *r);if(!r)return leave(s,SSX3_GPU_GL_NOMEM);
     r->slot=out;r->next_lease=1;r->info.owner_generation=s->generation;r->info.resource_generation=g;
-    r->info.width=o->width;r->info.height=o->height;r->info.color_format=o->color_format;r->info.depth_format=o->depth_format;r->info.samples=o->samples;
+    r->info.width=o->width;r->info.height=o->height;r->info.color_format=o->color_format;r->info.depth_format=o->depth_format;r->info.samples=1;
     r->info.depth_readback_conversion=SSX3_GPU_DEPTH_READBACK_F32_TO_D24;
-    r->info.gpu_bytes=gpu;r->info.readback_bytes=n*2;r->next=s->resources;s->resources=r;s->resource_count++;*out=r;
+    r->info.gpu_bytes=n*3;r->info.readback_bytes=n*2;r->next=s->resources;s->resources=r;s->resource_count++;*out=r;
     for(unsigned i=0;i<2;i++){
-        status=resource_result(s,r,ssx3_vk_image_open_samples(s->vk,&r->color[i],o->width,o->height,1,VK_FORMAT_R8G8B8A8_UNORM,
+        status=resource_result(s,r,ssx3_vk_image_open(s->vk,&r->color[i],o->width,o->height,1,VK_FORMAT_R8G8B8A8_UNORM,
             VK_IMAGE_USAGE_TRANSFER_SRC_BIT|VK_IMAGE_USAGE_TRANSFER_DST_BIT|VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT|
-            VK_IMAGE_USAGE_SAMPLED_BIT,VK_IMAGE_ASPECT_COLOR_BIT,SSX3_VK_DEPTH_NONE,(VkSampleCountFlagBits)o->samples),SSX3_GPU_GL_UPLOAD);
+            VK_IMAGE_USAGE_SAMPLED_BIT,VK_IMAGE_ASPECT_COLOR_BIT,SSX3_VK_DEPTH_NONE),SSX3_GPU_GL_UPLOAD);
         if(status)return leave(s,status);
         r->info.color_generation[i]=resource_generation();if(!r->info.color_generation[i]){status=fail(s,SSX3_GPU_GL_LIMIT,SSX3_GPU_GL_UPLOAD);resource_error(s,r,status);return leave(s,status);}
     }
-    status=resource_result(s,r,ssx3_vk_image_open_samples(s->vk,&r->depth,o->width,o->height,1,VK_FORMAT_D32_SFLOAT_S8_UINT,
+    status=resource_result(s,r,ssx3_vk_image_open(s->vk,&r->depth,o->width,o->height,1,VK_FORMAT_D32_SFLOAT_S8_UINT,
         VK_IMAGE_USAGE_TRANSFER_SRC_BIT|VK_IMAGE_USAGE_TRANSFER_DST_BIT|VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,
-        VK_IMAGE_ASPECT_DEPTH_BIT|VK_IMAGE_ASPECT_STENCIL_BIT,SSX3_VK_DEPTH_LOGICAL_D24S8_FROM_F32,(VkSampleCountFlagBits)o->samples),SSX3_GPU_GL_UPLOAD);
+        VK_IMAGE_ASPECT_DEPTH_BIT|VK_IMAGE_ASPECT_STENCIL_BIT,SSX3_VK_DEPTH_LOGICAL_D24S8_FROM_F32),SSX3_GPU_GL_UPLOAD);
     if(status)return leave(s,status);
     r->info.depth_generation=resource_generation();if(!r->info.depth_generation){status=fail(s,SSX3_GPU_GL_LIMIT,SSX3_GPU_GL_UPLOAD);resource_error(s,r,status);return leave(s,status);}
     r->info.ready=1;fail(s,SSX3_GPU_GL_OK,SSX3_GPU_GL_NONE);return leave(s,SSX3_GPU_GL_OK);
@@ -1023,7 +1003,7 @@ enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_resource_clear(ssx3_gpu_gl_surface *
     status=resource_result(s,r,ssx3_vk_images_clear(s->vk,&r->transfer,&r->color[c->color_index],&r->depth,c->rgba,c->depth,c->stencil),SSX3_GPU_GL_CLEAR);
     if(!status)status=resource_result(s,r,ssx3_vk_transfer_close(s->vk,&r->transfer),SSX3_GPU_GL_DELETE);
     if(status){resource_pending(s,r,SSX3_GPU_RESOURCE_PENDING_CLEAR);return leave(s,status);}
-    r->info.clear_generation++;r->info.content_epoch++;r->info.color_content_epoch[c->color_index]=r->info.depth_content_epoch=r->info.content_epoch;r->info.depth_initialized=1;r->info.gpu_state_uncertain=!native_resource_layout_known(r);r->color_initialized[c->color_index]=1;
+    r->info.clear_generation++;r->info.content_epoch++;r->info.color_content_epoch[c->color_index]=r->info.depth_content_epoch=r->info.content_epoch;r->info.depth_initialized=1;r->info.gpu_state_uncertain=0;r->color_initialized[c->color_index]=1;
     fail(s,SSX3_GPU_GL_OK,SSX3_GPU_GL_NONE);return leave(s,SSX3_GPU_GL_OK);
 }
 enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_resource_clear_depth(ssx3_gpu_gl_surface *s,ssx3_gpu_gl_resource *p,uint32_t color){
@@ -1042,7 +1022,7 @@ enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_resource_clear_depth(ssx3_gpu_gl_sur
  if(!status)status=resource_result(s,r,ssx3_vk_transfer_close(s->vk,&r->transfer),SSX3_GPU_GL_DELETE);
  if(status){resource_pending(s,r,SSX3_GPU_RESOURCE_PENDING_CLEAR);return leave(s,status);}
  r->info.clear_generation++;r->info.content_epoch++;r->info.depth_content_epoch=r->info.content_epoch;
- r->info.depth_initialized=1;r->info.gpu_state_uncertain=!native_resource_layout_known(r);
+ r->info.depth_initialized=1;r->info.gpu_state_uncertain=0;
  fail(s,SSX3_GPU_GL_OK,SSX3_GPU_GL_NONE);return leave(s,SSX3_GPU_GL_OK);
 }
 enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_resource_import_initial(
@@ -1075,7 +1055,7 @@ enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_present_acquire(ssx3_gpu_gl_surface 
  if(!out||color>1)return leave(s,SSX3_GPU_GL_ARGUMENT);
  int resuming=r->present_preparing&&r->present_loan==out;
  if(out->surface&&!resuming)return leave(s,SSX3_GPU_GL_ARGUMENT);
- if(resuming&&(out->surface!=s||out->resource!=r||out->device!=s->vk||out->image!=ssx3_vk_image_resolved(&r->color[color])||
+ if(resuming&&(out->surface!=s||out->resource!=r||out->device!=s->vk||out->image!=&r->color[color]||
     out->color!=color||!out->captured_slot||out->captured_slot!=s->capture_slot||!*out->captured_slot))return leave(s,SSX3_GPU_GL_STALE);
  if(s->closing||r->info.closing)return leave(s,SSX3_GPU_GL_CLOSING);
  if(s->vk->device_lost)return leave(s,native_status(s,SSX3_VK_DEVICE_LOST,SSX3_GPU_GL_DEVICE));
@@ -1087,7 +1067,7 @@ enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_present_acquire(ssx3_gpu_gl_surface 
   if(r->present_loan||r->info.views||s->vk->command_state!=SSX3_VK_IDLE||s->vk->submission_in_use)return leave(s,SSX3_GPU_GL_BUSY);
   if(s->capture_slot&&(s->capture_pending||s->capture_failed))return leave(s,SSX3_GPU_GL_BUSY);
   r->present_loan=out;r->info.views++;
-  *out=(struct ssx3_gpu_present_loan){.surface=s,.resource=r,.device=s->vk,.image=ssx3_vk_image_resolved(&r->color[color]),
+  *out=(struct ssx3_gpu_present_loan){.surface=s,.resource=r,.device=s->vk,.image=&r->color[color],
    .width=r->info.width,.height=r->info.height,.color=color,.defined=r->color_initialized[color],.captured_slot=s->capture_slot};
   r->present_preparing=s->capture_slot!=NULL;
  }
@@ -1355,7 +1335,7 @@ static enum ssx3_gpu_gl_status loading_run(ssx3_gpu_gl_surface*s,ssx3_gpu_gl_res
   unsigned char rgba[4]={(unsigned char)(q->data.clear.argb>>16),(unsigned char)(q->data.clear.argb>>8),(unsigned char)q->data.clear.argb,(unsigned char)(q->data.clear.argb>>24)};
   if(!resume){
    if((q->data.clear.flags!=3&&q->data.clear.flags!=0xf3)||q->data.clear.depth_bits!=0x3f800000u||q->data.clear.stencil)return SSX3_GPU_GL_PROFILE;
-   if(q->data.clear.flags==3&&(!r->color_initialized[color]||!native_image_layout_known(&r->color[color])||r->color[color].layout==VK_IMAGE_LAYOUT_UNDEFINED))return SSX3_GPU_GL_NOT_READY;
+   if(q->data.clear.flags==3&&(!r->color_initialized[color]||!r->color[color].layout_known||r->color[color].layout==VK_IMAGE_LAYOUT_UNDEFINED))return SSX3_GPU_GL_NOT_READY;
    if(r->info.content_epoch==UINT64_MAX||r->info.clear_generation==UINT64_MAX)return SSX3_GPU_GL_LIMIT;
    /* Target facts change only after actual target work may have submitted. */
   }
@@ -1369,7 +1349,7 @@ static enum ssx3_gpu_gl_status loading_run(ssx3_gpu_gl_surface*s,ssx3_gpu_gl_res
    v=ssx3_vk_transfer_close(s->vk,&r->transfer);status=loading_status(s,r,v,SSX3_GPU_GL_DELETE);
    if(!status){r->info.readback_ready=0;r->info.content_epoch++;r->info.clear_generation++;r->info.depth_content_epoch=r->info.content_epoch;r->info.depth_initialized=1;
     if(q->data.clear.flags&0xf0){r->info.color_content_epoch[color]=r->info.content_epoch;r->color_initialized[color]=1;}
-    r->info.gpu_state_uncertain=!native_resource_layout_known(r);r->loading_receipt.effects|=SSX3_LOADING_CONTENT_COMMITTED;}
+    r->info.gpu_state_uncertain=0;r->loading_receipt.effects|=SSX3_LOADING_CONTENT_COMMITTED;}
   }
  }else if(q->opcode==SSX3_LOADING_DRAW_PREVIOUS||q->opcode==SSX3_LOADING_DRAW_CURRENT){
   struct ssx3_loading_native_receipt e={0};
@@ -1561,7 +1541,7 @@ static void native_default_effect_settle(struct native_default_effect *effect,
    }
    r->info.readback_ready=0;r->draw_snapshot_ready=0;
   }
-  r->info.gpu_state_uncertain=!native_resource_layout_known(r);
+  r->info.gpu_state_uncertain=!(r->color[0].layout_known&&r->color[1].layout_known&&r->depth.layout_known);
  }
  effect->committed=1;
 }
@@ -1693,7 +1673,7 @@ enum ssx3_vk_status ssx3_gpu_gl_surface_native_image(ssx3_gpu_gl_surface *s, ssx
     if (!status) switch (q->operation) {
     case SSX3_IMAGE_AA_BEGIN: {
         struct ssx3_vk_image *image=q->color_surface?ssx3_native_surface_image(q->color_surface):NULL;
-        if(s->aa_phase||q->aa_index>=2||(q->aa_mode!=SSX3_VK_AA_FXAA&&q->aa_mode!=SSX3_VK_AA_SMAA)||!image||image->samples!=VK_SAMPLE_COUNT_1_BIT||image->owner!=s->vk||ssx3_native_surface_level(q->color_surface)!=0||!q->aa_viewport[2]||!q->aa_viewport[3]||q->aa_viewport[0]>image->width||q->aa_viewport[1]>image->height||q->aa_viewport[2]>image->width-q->aa_viewport[0]||q->aa_viewport[3]>image->height-q->aa_viewport[1]){status=SSX3_VK_ARGUMENT;break;}
+        if(s->aa_phase||q->aa_index>=2||(q->aa_mode!=SSX3_VK_AA_FXAA&&q->aa_mode!=SSX3_VK_AA_SMAA)||!image||image->owner!=s->vk||ssx3_native_surface_level(q->color_surface)!=0||!q->aa_viewport[2]||!q->aa_viewport[3]||q->aa_viewport[0]>image->width||q->aa_viewport[1]>image->height||q->aa_viewport[2]>image->width-q->aa_viewport[0]||q->aa_viewport[3]>image->height-q->aa_viewport[1]){status=SSX3_VK_ARGUMENT;break;}
         if(s->capture_pending||s->capture_failed){status=SSX3_VK_BUSY;break;}
         s->aa_source=image;s->aa_index=q->aa_index;s->aa_mode=q->aa_mode;memcpy(s->aa_viewport,q->aa_viewport,sizeof s->aa_viewport);s->aa_phase=2;s->aa_attempted=0;aa_admitted=1;
         if(s->capture_slot){
@@ -1829,7 +1809,6 @@ enum ssx3_vk_status ssx3_gpu_gl_surface_native_image(ssx3_gpu_gl_surface *s, ssx
         unsigned level=ssx3_native_surface_level(*q->surface_slot);
         if (!image || image->owner!=s->vk || level>=image->levels) {status=SSX3_VK_ARGUMENT;break;}
         q->width=image->width>>level;q->height=image->height>>level;
-        q->samples=(uint32_t)image->samples;
         if (!q->width) q->width=1;if (!q->height) q->height=1;
         break;
     }

@@ -9,7 +9,7 @@
 extern "C" {
 #endif
 #define SSX3_VK_WAIT_NS UINT64_C(5000000000)
-#define SSX3_VK_MEMORY_BUDGET UINT64_C(1073741824)
+#define SSX3_VK_MEMORY_BUDGET UINT64_C(268435456)
 enum ssx3_vk_status {SSX3_VK_OK,SSX3_VK_ARGUMENT,SSX3_VK_PROFILE,
  SSX3_VK_LIMIT,SSX3_VK_NOMEM,SSX3_VK_SOFTWARE,SSX3_VK_ADAPTER,
  SSX3_VK_VERSION,SSX3_VK_EXTENSION,SSX3_VK_MEMORY,SSX3_VK_BUSY,
@@ -33,7 +33,6 @@ struct ssx3_vk_error {enum ssx3_vk_status status;VkResult result;
  * Host pointer spans must be valid/disjoint; caller quiesces raw users. This
  * API does not make arbitrary pointers safe or provide concurrent raw access. */
 struct ssx3_vk_context;
-struct ssx3_vk_runtime_pipeline_cache;
 struct ssx3_vk_timing {
  struct ssx3_vk_context *owner;uintptr_t cookie;VkQueryPool pool;
  uint64_t record_start,record_end,submit_ns,wait_ns,serial,generation,samples,total_ticks,max_ticks;
@@ -62,10 +61,6 @@ struct ssx3_vk_context {
  uint64_t timing_generations;struct ssx3_vk_timing timing;
  uint64_t next_image_id;
  unsigned surface_maintenance_ext,swapchain_maintenance_ext;
- PFN_vkCreateRenderPass2 create_render_pass2;
- VkResolveModeFlags depth_resolve_modes,stencil_resolve_modes;
- uint32_t msaa_mask;unsigned msaa_mask_known;
- struct ssx3_vk_runtime_pipeline_cache *runtime_caches;
  struct ssx3_vk_error error;
 };
 /* Partial handles remain owned on failure, including loader/native errors.
@@ -87,7 +82,6 @@ enum ssx3_vk_status ssx3_vk_timing_retire(struct ssx3_vk_context *,struct ssx3_v
 enum ssx3_vk_status ssx3_vk_timing_close(struct ssx3_vk_context *,struct ssx3_vk_timing *);
 enum ssx3_vk_status ssx3_vk_instance_open(struct ssx3_vk_context *,uint32_t,const char *const *);
 enum ssx3_vk_status ssx3_vk_device_open(struct ssx3_vk_context *,VkSurfaceKHR);
-enum ssx3_vk_status ssx3_vk_msaa_capabilities(struct ssx3_vk_context *,uint32_t *);
 enum ssx3_vk_status ssx3_vk_device_close(struct ssx3_vk_context *);
 enum ssx3_vk_status ssx3_vk_instance_close(struct ssx3_vk_context *);
 /* Bounded enumerate/retry, exact one qualifying GPU; no software fallback.

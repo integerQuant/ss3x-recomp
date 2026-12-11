@@ -135,7 +135,7 @@ Apply/rollback/reuse and cross-device qualification remain open.
 
 ## Anti-aliasing
 
-Image Quality offers Off, FXAA, SMAA 1x, MSAA 2×/4× and SSAA 2× per axis. SSAA supplies four
+Image Quality offers Off, FXAA, SMAA 1x and SSAA 2× per axis. SSAA supplies four
 samples per base pixel. That optional
 PC policy renders at twice the selected Render resolution on both axes: a
 1920×1080 choice requests 3840×2160 backing. It increases geometry fill, sampled
@@ -154,8 +154,8 @@ unchanged; actual target allocation failure follows the live recovery transactio
 Loading transports use the same physical extent. Their CPU result queue now keeps
 eight 64 MiB slots, reserving a checked 512 MiB arena, so the 64 MiB source-image
 limit fits the transport as well. The prior 22.5 MiB slot could not hold 1080p SSAA.
-This CPU arena is separate from resident RAM measurements and the Vulkan
-allocation ledger; larger targets can still exhaust real resources.
+This CPU arena is separate from resident RAM measurements and the unchanged
+256 MiB Vulkan allocation ledger; larger targets can still exhaust real resources.
 
 Each admitted frame owns its factor through retries, display Replay and gamma
 repaint. [Vulkan presentation](../ports/xbox/runtime/gpu_vulkan_present_draw.c)
@@ -196,9 +196,8 @@ frame. Resolution replacement closes finished filter caches after Source parking
 and presenter quiescence, before allocating replacement backing, while keeping the
 old target attached for recovery. Filtering allocation can still fail honestly.
 
-Version-10 Keep-only preferences retain all six choices. Canonical v1–v7 migrate
-with Off; v8 preserves Off/SSAA, and v9 preserves its four valid choices. Values
-that were invalid in each older version remain rejected.
+Version-9 Keep-only preferences retain all four choices. Canonical v1–v7 migrate
+with Off; v8 preserves Off/SSAA and rejects values that were invalid in that version.
 Migration does not rewrite the file. Apply/Keep/Revert, the 15-second timeout,
 defaults, controller and scoped desktop controls share the native Settings owner.
 
@@ -209,55 +208,18 @@ and GLSL/SPIR-V compilation, 23 isolated preference/capability cases and 47 CPU
 command-comparator policy cases. Comparator checks do not execute real banks.
 No game/window/GPU or live target transaction has run for the new modes. Actual
 shader appearance, HUD phase changes, split views, capture/Replay, recovery/reuse
-and sustained memory/performance remain open. That evidence predates the MSAA source checkpoint below.
+and sustained memory/performance remain open. MSAA remains unimplemented.
 
-MSAA 2×/4× is implemented, independently source-reviewed and production-title
-compiled; actual GPU and lifecycle qualification remains open. The owner corrected the request to MSAA; SMAA stays
-available. Version-10 preferences append the two MSAA values without changing older
-AA identities, migrate valid v1–v9 files without rewriting, and retain version-specific
-invalid-value rejection. Device format/usage/sample-count intersections and actual
-color plus sample-zero depth/stencil resolve support gate the choices.
-
-[Multisample images](../ports/xbox/runtime/gpu_vulkan_images.c) own actual 2×/4×
-attachments and paired single-sample resolved images. Main and loading draw passes
-use matching sample counts and color/depth/stencil resolves; original fragment,
-blend, alpha-test and stencil policy remains. Authoritative depth/stencil stays
-multisampled across draws. Presentation, texture sampling and buffer readback use
-the resolved images. Clear updates both owners; partial depth/stencil clear refuses
-an unknown retained aspect. Matching-sample color copies preserve each sample;
-cross-sample copies and imported color use a real full-coverage broadcast pass.
-Capture and Replay snapshot/restore both images with matched-sample copies and one
-canonical parent identity, including textures sampled after earlier writes.
-
-Sample count is part of physical default-target replacement, actual observation
-and rollback, including changes at unchanged dimensions. Old postprocess markers
-skip multisampled targets after actual rebinding. Registered framebuffer caches
-retire matching parent/resolve view users before image destruction; live leases and
-foreign recordings refuse retirement. All partial owners, timeout/error cleanup,
-reuse and normal completion remain tied to actual fences.
-
-Nominal target accounting now charges the physical eight-byte D32S8 format and all
-resolve planes; actual Vulkan allocations remain separately counted. The factory
-and shared Vulkan allocation ceiling is now 1 GiB, without upfront reservation or
-an increase to the 512 MiB CPU loading-result arena. A 1080p 4× bundle alone has a
-nominal 165,888,000-byte charge, before snapshots, Replay, textures and other work;
-the previous 256 MiB shared ceiling could not cover that normal ownership graph.
-The ceiling does not guarantee all resolutions and retained resources will fit.
-
-Frozen static preflight and the production-title/shader build passed, as did 34
-isolated CPU configuration/capability/extent/allocation-plan cases. This does not
-execute MSAA rendering. The owner reported black-window startup attempts on the
-first compiled candidate; saved logs contain only close-time cancellation. Source
-review identified a real saved-resolution restore deadlock: target replacement
-waited for the display phase to become idle while its resize gate prevented that
-phase from advancing. A typed drain now completes only already-admitted Replay or
-gamma work through the actual fence, output release and clock acknowledgement,
-then stops without admitting another frame. Paused admitted work can finish;
-Source gamma and real reader/retirement guards remain. The corrected optimized Debug production title and shader build passed. The 34
-CPU configuration/accounting cases retain their pass against unchanged production
-objects. No agent game/GPU run is authorized, and startup recovery is not
-runtime-qualified. Actual MSAA output, loading/split/Replay/capture, live recovery,
-resource cost and FPS remain open.
+The owner reported loading freezes and roughly five-second frame updates on the
+subsequent MSAA candidate, including its display-drain correction. Its successful
+compilation and isolated configuration checks did not establish runtime safety.
+The active native tree has been restored in full to the prior Off/FXAA/SMAA/SSAA
+baseline used for the owner's successful Snow Jam circuit. MSAA, the larger GPU
+budget, new target/resolve/cache ownership and the connected HUD/diagnostic changes
+are preserved in Git but excluded from this recovery build. No settings or saves
+are rewritten. The optimized Debug recovery title build passed, and its executable is byte-for-byte
+identical to the known-good owner-run binary. No new game run was performed. MSAA reintroduction
+requires isolating the regression and qualifying the existing modes first.
 
 ## Desktop Settings input
 
@@ -393,10 +355,11 @@ use actual selected dimensions. Exposed sizes are at least the original 640×480
 unsupported aspect/rate paths stay guarded.
 
 Checked source policy permits axes through 4096 and packed images through 64 MiB.
-The factory allows two bundles within a 1 GiB GPU accounting ceiling and 256 MiB
-readback quota; actual allocation/device failures remain real failures. Title queue
-slots reserve 512 MiB for eight 64 MiB packed results, with separate on-demand
-service scratch. Aggregate and per-job queue admission remain separately bounded. These are backing limits, not measured total RAM/VRAM consumption,
+The factory allows two bundles within 256 MiB logical GPU and 256 MiB readback
+quotas; actual allocation/device failures remain real failures. Title queue slots
+reserve 180 MiB total for eight largest-preset packed readbacks, with separate on-demand
+service scratch. Aggregate queue admission is bounded separately from its unchanged
+per-job ceiling. These are backing limits, not measured total RAM/VRAM consumption,
 a 2 GB reservation or a performance claim.
 
 Main and independent connected source reviews and optimized Debug production-title
@@ -589,9 +552,8 @@ offsets. Saved client captures do not isolate the internal 1280×960 image from
 presentation sampling. Genuine internal-frame capture and runtime qualification
 of resizing remain open; neither establishes the cause of the reported tiles.
 The owner subsequently reported no tiling during a complete Snow Jam circuit at
-1080p fullscreen on the prior compiled FXAA/SMAA/SSAA baseline. That is a confirmed
-user observation for that route, not proof of a universal window-scaling cause or
-qualification of the new MSAA build. Residual sparse gray pixels at ground joins are tracked
+1080p fullscreen on this recovery baseline. That is a scoped owner observation,
+not proof of a universal window-scaling cause. Residual sparse gray pixels at ground joins are tracked
 separately in [terrain rendering](Terrain%20rendering.md#evidence-and-remaining-work).
 
 ## CPU performance
@@ -639,15 +601,9 @@ refusals. These different memory categories must not be summed as unique memory.
 This short route does not measure the sustained slow sections or establish a
 performance gain or whole-game memory bound.
 
-The later owner-driven fullscreen Snow Jam circuit, before MSAA, reached about
-288 MiB reported peak process RSS, 257 MiB sampled client-resident VRAM and 18 MiB
-GTT, with no sampled swap. The owner reports 60 FPS almost everywhere, a repeated
-large drop in the final ice tunnel and failure after finishing. Neither the memory
-receipt nor that FPS report identifies the slow operation or crash cause.
-
 The title and manual launcher impose no process RAM limit or CPU affinity cap.
 The [Vulkan context](../ports/xbox/runtime/gpu_vulkan_core.h) does cap its tracked
-device-memory allocations at 1 GiB per context, including buffers and images;
+device-memory allocations at 256 MiB per context, including buffers and images;
 this is neither total process RAM nor measured dedicated VRAM. Normal title
 rendering and presentation share that context through the graphics service and
 window owner; this is not a separate allowance per frame or draw. Reusable geometry

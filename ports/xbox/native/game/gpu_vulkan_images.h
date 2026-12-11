@@ -11,8 +11,7 @@ extern "C" {
 struct ssx3_native_render_image_version;
 struct ssx3_native_render_frame_resource;
 struct ssx3_vk_image {
- struct ssx3_vk_image *original_self,*resolve,*resolve_parent;
- VkSampleCountFlagBits samples;
+ struct ssx3_vk_image *original_self;
  struct ssx3_vk_context *owner;uintptr_t owner_cookie;
  VkImage image;VkImageView view;VkDeviceMemory memory;
  VkDeviceSize allocation_size,reserved_size; /* Actual allocation vs ledger reservation. */
@@ -31,21 +30,15 @@ struct ssx3_vk_image {
  * Partial handles remain owned. Pending/uncertain native work blocks teardown. */
 enum ssx3_vk_status ssx3_vk_image_open(struct ssx3_vk_context *,struct ssx3_vk_image *,
  uint32_t,uint32_t,uint32_t,VkFormat,VkImageUsageFlags,VkImageAspectFlags,unsigned);
-enum ssx3_vk_status ssx3_vk_image_open_samples(struct ssx3_vk_context *,struct ssx3_vk_image *,
- uint32_t,uint32_t,uint32_t,VkFormat,VkImageUsageFlags,VkImageAspectFlags,unsigned,VkSampleCountFlagBits);
-struct ssx3_vk_image *ssx3_vk_image_resolved(struct ssx3_vk_image *);
 enum ssx3_vk_status ssx3_vk_image_close(struct ssx3_vk_context *,struct ssx3_vk_image *);
 /* Records full image barrier only. D1 commits layout_known after real fence;
  * submitted failure invalidates it. Explicit oldlayout/stages/access required. */
 enum ssx3_vk_status ssx3_vk_image_barrier(struct ssx3_vk_context *,const struct ssx3_vk_image *,
  VkImageLayout,VkImageLayout,VkPipelineStageFlags,VkPipelineStageFlags,VkAccessFlags,VkAccessFlags);
 struct ssx3_vk_image_level {const unsigned char *rgba;uint32_t width,height;size_t bytes,row_stride;};
-struct ssx3_vk_msaa_broadcast;
 struct ssx3_vk_transfer {
  struct ssx3_vk_transfer *original_self;
  struct ssx3_vk_context *owner;uintptr_t owner_cookie;
- struct ssx3_vk_msaa_broadcast *broadcast;
- struct ssx3_vk_image *extra_images[2];VkImageLayout extra_layouts[2];
  struct ssx3_vk_buffer staging;unsigned active,submitted;uint64_t submission,attempt;
  /* Dedicated loading operation continuation. No caller output pointer escapes.
   * kind1 selected clear, kind2 first-undefined color transport; stage2 means
@@ -60,7 +53,6 @@ struct ssx3_vk_transfer {
  * submitted image layouts stay unknown even after successful late settlement.
  * Close scratch before images. Cached device loss never proves disposal;
  * exact attempted fence retirement is qualified by retire_for_cleanup first. */
-void ssx3_vk_transfer_broadcast_complete(struct ssx3_vk_transfer *);
 enum ssx3_vk_status ssx3_vk_transfer_close(struct ssx3_vk_context *,struct ssx3_vk_transfer *);
 enum ssx3_vk_status ssx3_vk_image_upload_rgba(struct ssx3_vk_context *,struct ssx3_vk_transfer *,
  struct ssx3_vk_image *,uint32_t,const struct ssx3_vk_image_level *);

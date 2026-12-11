@@ -60,12 +60,10 @@ enum ssx3_vk_status ssx3_native_image_clear_finish(struct ssx3_native_image_clea
     if (work->color) {
         work->color->layout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
         work->color->layout_known = 1;
-        if (work->color->resolve) { work->color->resolve->layout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL; work->color->resolve->layout_known = 1; }
     }
     if (work->depth) {
         work->depth->layout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
         work->depth->layout_known = 1;
-        if (work->depth->resolve) { work->depth->resolve->layout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL; work->depth->resolve->layout_known = 1; }
     }
     work->complete = 1;
     work->command_owned = 0;
@@ -104,8 +102,6 @@ enum ssx3_vk_status ssx3_native_image_clear_begin(struct ssx3_vk_context *contex
         (selected_color->levels != 1 || level != 0)) return SSX3_VK_NOT_READY;
     if (selected_depth && !selected_depth->layout_known &&
         depth_aspects != selected_depth->aspect) return SSX3_VK_NOT_READY;
-    if (selected_color && selected_color->resolve && (!image_ready(context, selected_color->resolve) || (!selected_color->resolve->layout_known && (selected_color->levels != 1 || level != 0)))) return SSX3_VK_NOT_READY;
-    if (selected_depth && selected_depth->resolve && (!image_ready(context, selected_depth->resolve) || (!selected_depth->resolve->layout_known && depth_aspects != selected_depth->aspect))) return SSX3_VK_NOT_READY;
     if (context->device_lost) return SSX3_VK_DEVICE_LOST;
     if (context->closing || !context->device) return SSX3_VK_NOT_READY;
     if ((selected_color || selected_depth) &&
@@ -137,11 +133,6 @@ enum ssx3_vk_status ssx3_native_image_clear_begin(struct ssx3_vk_context *contex
         VkImageSubresourceRange range = {VK_IMAGE_ASPECT_COLOR_BIT, level, 1, 0, 1};
         vkCmdClearColorImage(context->command, selected_color->image,
             VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &value, 1, &range);
-        if (selected_color->resolve) {
-            status = transition(context, selected_color->resolve);
-            if (status) { work->failed = 1; return remember(work, status); }
-            vkCmdClearColorImage(context->command, selected_color->resolve->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &value, 1, &range);
-        }
     }
     if (selected_depth) {
         status = transition(context, selected_depth);
@@ -156,11 +147,6 @@ enum ssx3_vk_status ssx3_native_image_clear_begin(struct ssx3_vk_context *contex
         VkImageSubresourceRange range = {depth_aspects, 0, 1, 0, 1};
         vkCmdClearDepthStencilImage(context->command, selected_depth->image,
             VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &value, 1, &range);
-        if (selected_depth->resolve) {
-            status = transition(context, selected_depth->resolve);
-            if (status) { work->failed = 1; return remember(work, status); }
-            vkCmdClearDepthStencilImage(context->command, selected_depth->resolve->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &value, 1, &range);
-        }
     }
     uint64_t before = context->attempted;
     status = ssx3_vk_command_submit(context, 0, NULL, NULL, 0, NULL);
@@ -168,15 +154,15 @@ enum ssx3_vk_status ssx3_native_image_clear_begin(struct ssx3_vk_context *contex
     if (status) {
         if (context->command_state == SSX3_VK_PENDING ||
             context->command_state == SSX3_VK_POISONED) {
-            if (selected_color) { selected_color->layout_known = 0; if (selected_color->resolve) selected_color->resolve->layout_known = 0; }
-            if (selected_depth) { selected_depth->layout_known = 0; if (selected_depth->resolve) selected_depth->resolve->layout_known = 0; }
+            if (selected_color) selected_color->layout_known = 0;
+            if (selected_depth) selected_depth->layout_known = 0;
         }
         work->failed = 1;
         return remember(work, status);
     }
     work->submitted = 1; work->submission = context->submitted;
-    if (selected_color) { selected_color->layout_known = 0; if (selected_color->resolve) selected_color->resolve->layout_known = 0; }
-    if (selected_depth) { selected_depth->layout_known = 0; if (selected_depth->resolve) selected_depth->resolve->layout_known = 0; }
+    if (selected_color) selected_color->layout_known = 0;
+    if (selected_depth) selected_depth->layout_known = 0;
     return ssx3_native_image_clear_finish(work);
 }
 

@@ -108,7 +108,6 @@ static void lut_copy(struct ssx3_vk_antialias *a,struct ssx3_vk_image *image,VkD
 }
 enum ssx3_vk_status ssx3_vk_antialias_begin(struct ssx3_vk_context *c,struct ssx3_vk_antialias **slot,struct ssx3_vk_image *source,enum ssx3_vk_antialias_mode mode,const uint32_t viewport[4])
 {
- if(source&&source->samples!=VK_SAMPLE_COUNT_1_BIT)return SSX3_VK_ARGUMENT;
  if(!c||c->original_self!=c||!c->device||!c->physical||!slot||!source||source->original_self!=source||source->owner!=c||source->owner_cookie!=c->owner_cookie||source->aspect!=VK_IMAGE_ASPECT_COLOR_BIT||!source->registered||!source->image||!source->view||!source->memory||!source->layout_known||source->layout==VK_IMAGE_LAYOUT_UNDEFINED||source->format!=VK_FORMAT_R8G8B8A8_UNORM||source->levels!=1||!(source->usage&VK_IMAGE_USAGE_TRANSFER_SRC_BIT)||!(source->usage&VK_IMAGE_USAGE_TRANSFER_DST_BIT)||!viewport||!viewport[2]||!viewport[3]||viewport[0]>source->width||viewport[1]>source->height||viewport[2]>source->width-viewport[0]||viewport[3]>source->height-viewport[1]||(mode!=SSX3_VK_AA_FXAA&&mode!=SSX3_VK_AA_SMAA))return SSX3_VK_ARGUMENT;
  if(!pthread_equal(c->creator,pthread_self()))return SSX3_VK_THREAD;
  if(c->device_lost)return SSX3_VK_DEVICE_LOST;

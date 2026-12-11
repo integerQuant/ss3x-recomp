@@ -55,7 +55,7 @@ struct ssx3_native_image_call {
     struct ssx3_vk_transfer *readback_transfer;
     void *readback_pixels;
     size_t readback_bytes;
-    uint32_t width, height, levels, level, default_plane, back_index, samples;
+    uint32_t width, height, levels, level, default_plane, back_index;
     VkImageUsageFlags usage;
     const struct ssx3_vk_image_level *upload_levels;
     enum ssx3_vk_status status;
