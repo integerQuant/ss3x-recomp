@@ -1,5 +1,6 @@
 #include "native_player_causal_input.h"
 #include "native_player_manager.h"
+#include "native_player_manager_frame.h"
 #include "native_player_lifecycle.h"
 #include "native_player_human.h"
 #include "native_player_input.h"
@@ -31,7 +32,15 @@ struct causal_binding {
  struct ssx3_native_game_controls controls;
  uint64_t revision;
 };
+struct causal_route {
+ uint64_t generation;
+ const struct ssx3_native_ui_controller *binding;
+ const struct ssx3_native_action_map *actions;
+ unsigned port,group;
+ struct ssx3_native_input_backlog pending;
+};
 struct ssx3_player_causal_inputs {
+ struct causal_route routes[6];
  struct causal_group groups[6];struct causal_binding bindings[6];
  struct ssx3_player_manager *manager;const void *domain_owner;uint64_t generation,epoch;
  struct ssx3_player *roster[6];unsigned count;uint32_t tick;
@@ -114,10 +123,20 @@ int ssx3_player_causal_inputs_prepare(struct ssx3_player_manager *m,struct ssx3_
    continue;
   }
   e=binding_check(input);if(e)goto failed;
+  if(!h->input_delivery.generation||h->input_delivery.retiring){e=ECANCELED;goto failed;}
+  struct causal_route *route=&o->routes[i];
+  if(m->domain_timing.clock.active&&(route->generation!=h->input_delivery.generation||route->binding!=input||
+     route->actions!=input->actions||route->port!=input->source_port)){e=ESTALE;goto failed;}
+  if(!m->domain_timing.clock.active)*route=(struct causal_route){.generation=h->input_delivery.generation,
+   .binding=input,.actions=input->actions,.port=input->source_port};
   if(m->domain_timing.clock.active){unsigned k=0;while(k<6&&o->groups[k].source!=input->source)++k;
    if(k==6||!o->groups[k].reader){e=ESTALE;goto failed;}}
   o->bindings[i]=(struct causal_binding){input,input->actions,input->source,input->source_port,0};
   for(unsigned k=0;k<6;k++)if(o->groups[k].source==input->source)o->groups[k].used=1;
+ }
+ for(unsigned i=0;i<6;i++)if(o->routes[i].generation&&!o->bindings[i].source){
+  if(m->domain_timing.clock.active){e=ESTALE;goto failed;}
+  o->routes[i]=(struct causal_route){0};
  }
  for(unsigned i=0;i<6;i++)if(o->groups[i].source&&!o->groups[i].used){e=group_close(o,&o->groups[i]);if(e)goto failed;}
  if(o->operation_error){e=o->operation_error;goto failed;}if(o->cleanup_error){e=o->cleanup_error;goto failed;}
@@ -125,7 +144,8 @@ int ssx3_player_causal_inputs_prepare(struct ssx3_player_manager *m,struct ssx3_
   struct causal_binding *b=&o->bindings[i];unsigned k=0;
   while(k<6&&o->groups[k].source!=b->source)++k;
   if(k==6){k=0;while(k<6&&o->groups[k].source)++k;if(k==6){e=ENOSPC;goto failed;}o->groups[k].source=b->source;}
-  o->groups[k].used=1;b->group=k;
+  if(m->domain_timing.clock.active&&o->routes[i].group!=k){e=ESTALE;goto failed;}
+  o->groups[k].used=1;b->group=k;o->routes[i].group=k;
  }
  for(unsigned i=0;i<6;i++)if(o->groups[i].used&&!o->groups[i].reader){
   uint64_t end=0,row=0;e=ssx3_native_process_input_seed_end(o->groups[i].source,&end,&row);if(e)goto failed;
@@ -146,6 +166,11 @@ int ssx3_player_causal_inputs_prepare(struct ssx3_player_manager *m,struct ssx3_
   struct ssx3_native_ui_controller view=*b->input;
   if(b->literal)view.controls=&b->controls;
   else {e=ssx3_native_process_input_decoded_view(b->source,o->groups[b->group].reader,&o->groups[b->group].loan,&snapshot);if(e)goto failed;view.controls=&snapshot->channels[b->port];}
+  if(!b->literal){
+   struct ssx3_player_human *human=NULL;e=ssx3_player_causal_human(m->frame.roster[i],&human);if(e)goto failed;
+   if(!human){e=ESTALE;goto failed;}
+   if(human->input_delivery.backlog.first){e=ssx3_native_input_backlog_view(&human->input_delivery.backlog,&view);if(e)goto failed;}
+  }
   struct ssx3_replay_input_record packet;e=ssx3_player_input_encode(&view,m->frame.roster[i]->physics.submode,&packet);if(e)goto failed;
  }
  o->count=m->frame.count;o->tick=m->frame.tick;for(unsigned i=0;i<o->count;i++)o->roster[i]=m->frame.roster[i];
@@ -198,16 +223,67 @@ int ssx3_player_causal_inputs_commit(struct ssx3_player_manager *m,struct ssx3_p
   if(e){o->operation_error=e;return e;}}
  return ssx3_player_causal_inputs_release(o);
 }
-int ssx3_player_causal_inputs_quiescent(const struct ssx3_player_causal_inputs *o,uint64_t cutoff)
+int ssx3_player_causal_inputs_handoff(struct ssx3_player_causal_inputs *o,uint64_t cutoff)
 {
- if(!o)return EINVAL;if(o->operation_error)return o->operation_error;if(o->cleanup_error)return o->cleanup_error;
- if(o->prepared||o->closing)return EBUSY;
+ if(!o||!o->manager||!o->manager->gameplay)return EINVAL;
+ if(o->operation_error)return o->operation_error;if(o->cleanup_error)return o->cleanup_error;
+ struct ssx3_player_manager *m=o->manager;
+ if(o->prepared||o->closing||m->frame.active||m->domain_timing.inputs!=o)return EBUSY;
+ if(o->generation!=m->physics_generation||o->epoch!=m->physics_epoch||o->domain_owner!=&m->gameplay->schedule)return ESTALE;
+ struct ssx3_player *roster[6]={0};unsigned count=0;
+ int e=ssx3_player_manager_select_update_roster(m,roster,&count);if(e)return e;
+ struct ssx3_native_input_delivery *targets[6]={0};uint64_t rows[6]={0};
  for(unsigned i=0;i<6;i++){
+  struct causal_route *r=&o->routes[i];
+  if(r->generation){
+   if(i>=count||roster[i]->manager_owner!=m||roster[i]->input!=r->binding)return ESTALE;
+   struct ssx3_player_human *h=NULL;e=ssx3_player_causal_human(roster[i],&h);if(e)return e;
+   if(!h||h->input_delivery.generation!=r->generation||h->input_delivery.retiring||r->group>=6||
+      r->binding->source!=o->groups[r->group].source||r->binding->actions!=r->actions||r->binding->source_port!=r->port)return ESTALE;
+   e=binding_check(r->binding);if(e)return e;
+   targets[i]=&h->input_delivery;
+   for(unsigned j=0;j<i;j++)if(targets[j]==targets[i])return EEXIST;
+   if(targets[i]->active||targets[i]->token)return EBUSY;
+   if(targets[i]->backlog.first){struct ssx3_native_ui_controller view=*r->binding;
+    e=ssx3_native_input_backlog_view(&targets[i]->backlog,&view);if(e)return e;}
+  }
   if(o->groups[i].loan.token)return EBUSY;
-  if(o->groups[i].reader){int e=ssx3_native_process_input_capture_barrier(o->groups[i].source,cutoff);if(e)return e;
-   e=ssx3_native_decoded_input_quiescent(o->groups[i].reader,cutoff);if(e)return e;}
-  if(o->literals[i]){int e=ssx3_native_gameplay_course_input_literal_pending(o->literals[i],o);if(e)return e;}
+  if(o->groups[i].reader){
+   uint64_t end=0;e=ssx3_native_process_input_capture_barrier(o->groups[i].source,cutoff);if(e)return e;
+   e=ssx3_native_process_input_consumed_end(o->groups[i].source,&end,&rows[i]);
+   if(e==EBUSY&&!ssx3_native_process_input_consume_status(o->groups[i].source))return EAGAIN;
+   if(e)return e;
+   if(end!=cutoff||!rows[i])return ESTALE;
+  }
+  if(o->literals[i]){e=ssx3_native_gameplay_course_input_literal_transfer(m->gameplay,&o->literals[i],o,0);if(e)return e;}
  }
+ for(unsigned i=0;i<6;i++)if(o->groups[i].reader){
+  struct causal_group *g=&o->groups[i];
+  for(;;){
+   e=ssx3_native_decoded_input_claim(g->reader,cutoff,&g->loan);
+   if(e==EAGAIN)break;if(e)return o->operation_error=e;
+   const struct ssx3_native_decoded_snapshot *snapshot=NULL;
+   e=ssx3_native_process_input_decoded_view(g->source,g->reader,&g->loan,&snapshot);if(e)return o->operation_error=e;
+   if(snapshot->sequence>=rows[i]){
+    e=ssx3_native_decoded_input_release(g->reader,&g->loan);if(e)return o->cleanup_error=e;
+    break;
+   }
+   struct ssx3_native_input_backlog batch[6]={0};unsigned recipients=0;
+   for(unsigned j=0;j<6;j++)if(targets[j]&&o->routes[j].group==i){
+    struct causal_route *r=&o->routes[j];struct ssx3_native_ui_controller view=*r->binding;
+    view.controls=&snapshot->channels[r->port];
+    e=ssx3_native_input_backlog_push(&batch[j],&view);if(e)break;
+    ++recipients;
+   }
+   if(!e)e=recipients?ssx3_native_decoded_input_commit(g->reader,&g->loan):ESTALE;
+   for(unsigned j=0;j<6;j++){
+    if(e)ssx3_native_input_backlog_read(&batch[j],NULL);
+    else ssx3_native_input_backlog_move(&o->routes[j].pending,&batch[j]);
+   }
+   if(e)return o->operation_error=e;
+  }
+ }
+ for(unsigned i=0;i<6;i++)if(targets[i])ssx3_native_input_backlog_move(&targets[i]->backlog,&o->routes[i].pending);
  return 0;
 }
 int ssx3_player_causal_inputs_close(struct ssx3_player_causal_inputs **slot,struct ssx3_sound_cancel_outcome *out,uint64_t *cancelled)
@@ -218,11 +294,19 @@ int ssx3_player_causal_inputs_close(struct ssx3_player_causal_inputs **slot,stru
  {int e=ssx3_player_causal_inputs_release(o);if(e){out->operation_error=o->operation_error;out->cleanup_error=o->cleanup_error;return e;}}
  for(unsigned i=0;i<6;i++)if(o->groups[i].source||o->groups[i].reader||o->groups[i].loan.token){int e=group_close(o,&o->groups[i]);if(e&&!waiting)waiting=e;}
  for(unsigned i=0;i<6;i++)if(o->literals[i]){
-  uint64_t count=0;int e=ssx3_native_gameplay_course_input_literal_cancel(&o->literals[i],o,&count);o->cancelled_literals+=count;
+  struct ssx3_native_gameplay_state *g=o->manager->gameplay;uint64_t count=0;
+  int e=g&&o->domain_owner==&g->schedule&&g->schedule.releasing&&!g->schedule.aborting?
+   ssx3_native_gameplay_course_input_literal_transfer(g,&o->literals[i],o,1):
+   ssx3_native_gameplay_course_input_literal_cancel(&o->literals[i],o,&count);
+  o->cancelled_literals+=count;
   if(e){if(!o->cleanup_error)o->cleanup_error=e;if(!waiting)waiting=e;}
  }
  out->operation_error=o->operation_error;out->cleanup_error=o->cleanup_error;
  if(waiting){out->pending=!out->operation_error&&!out->cleanup_error&&(waiting==EBUSY||waiting==EAGAIN);return waiting;}
+ for(unsigned i=0;i<6;i++)if(o->routes[i].pending.first){
+  int e=ssx3_native_input_backlog_cancel(&o->routes[i].pending,&o->manager->deferred_controls_cancelled);
+  if(e){if(!o->cleanup_error)o->cleanup_error=e;out->cleanup_error=o->cleanup_error;return e;}
+ }
  *cancelled=o->cancelled_literals;out->completed=1;free(o);*slot=NULL;return out->cleanup_error;
 }
 int ssx3_player_causal_input_view(struct ssx3_player_manager *m,struct ssx3_player *p,uint64_t cutoff,struct ssx3_native_ui_controller *out)
@@ -247,7 +331,17 @@ int ssx3_player_causal_input_read(struct ssx3_player_manager *m,struct ssx3_play
  if(!m||!m->state3_pose_frame.executing||m->state3_pose_frame.time.rate!=90)return ssx3_player_literal_read_legacy(p);
  struct ssx3_player_causal_inputs *o=m->domain_timing.inputs;if(!o||!o->prepared)return EBUSY;
  int e=pass_valid(m,o);if(e)return e;unsigned i=m->state3_input.index;
- if(i>=o->count||o->roster[i]!=p)return EBUSY;struct causal_binding *b=&o->bindings[i];if(!b->literal)return 0;
+ if(i>=o->count||o->roster[i]!=p)return EBUSY;struct causal_binding *b=&o->bindings[i];
+ if(!b->literal){
+  struct ssx3_player_human *h=NULL;e=ssx3_player_causal_human(p,&h);if(e)return e;
+  if(!h||o->routes[i].generation!=h->input_delivery.generation)return ESTALE;
+  if(h->input_delivery.backlog.first){
+   struct causal_group *g=&o->groups[b->group];const struct ssx3_native_decoded_snapshot *snapshot=NULL;
+   e=ssx3_native_process_input_decoded_view(b->source,g->reader,&g->loan,&snapshot);if(e)return e;
+   ssx3_native_input_backlog_read(&h->input_delivery.backlog,g->loan.kind==1?&snapshot->channels[b->port]:NULL);
+  }
+  return 0;
+ }
  e=ssx3_native_gameplay_course_input_literal_read(b->literal,o,b->revision);
  if(!e)for(unsigned j=0;j<24;j++)b->controls.controls[j].pressed=b->controls.controls[j].released=b->controls.controls[j].repeat=0;
  return e;

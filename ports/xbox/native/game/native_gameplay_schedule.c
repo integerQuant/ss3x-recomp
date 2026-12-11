@@ -1,10 +1,12 @@
 #include "native_gameplay_schedule.h"
 #include "native_gameplay_owner.h"
+#include "native_gameplay_course_input.h"
 #include "native_gameplay_actor_registry.h"
 #include "native_gameplay_world.h"
 #include "native_game_process_context.h"
 #include "native_player_manager.h"
 #include "native_player_manager_frame.h"
+#include "native_player_manager_contacts.h"
 #include "native_player_step_time.h"
 #include "native_player_step.h"
 #include "native_player_owner.h"
@@ -58,7 +60,9 @@ int ssx3_gameplay_schedule_start90(struct ssx3_native_gameplay_state *g,int *rea
   if(!loop||loop->current!=g->module_parent||!s->boundary_known||s->boundary_tick!=atomic_load_explicit(&loop->game_updates,memory_order_relaxed))return EBUSY;
   uint64_t end=0,row=0;e=ssx3_native_process_input_seed_end(loop->input,&end,&row);if(e)return e;
   if(end!=s->boundary_input_end||row!=s->boundary_input_row||m->physics_generation!=s->boundary_generation||m->physics_epoch!=s->boundary_epoch)return ESTALE;
+  if(ssx3_native_gameplay_course_input_legacy_pending(g))return EAGAIN;
   e=native_boundary(m);if(e)return e;
+  e=ssx3_player_manager_contact_handoff(m);if(e)return e;
 
   e=ssx3_player_manager_physics_epoch(m);if(e)return e;s->starting=1;
  }
@@ -123,9 +127,10 @@ int ssx3_gameplay_schedule_release(struct ssx3_native_gameplay_state *g,struct s
   if(!s->row_active||!m->domain_timing.clock.paused||s->running||s->stage||s->legacy||m->frame.active||
      m->physics_since_legacy||m->domain_timing.prepared)return ENOTSUP;
   e=ssx3_player_manager_domain_end_admit(m,s);if(e)return e==EBUSY?ENOTSUP:e;
-  e=ssx3_player_causal_inputs_quiescent(m->domain_timing.inputs,s->input_end);
+  e=ssx3_player_manager_contact_handoff(m);if(e)return e==EBUSY?ENOTSUP:e;
+  e=ssx3_grid_actor_physics_end_admit(&g->actor_registry->actors,s);if(e)return e==EBUSY?ENOTSUP:e;
+  e=ssx3_player_causal_inputs_handoff(m->domain_timing.inputs,s->input_end);
   if(e){out->pending=e==EAGAIN;return e==EBUSY?ENOTSUP:e;}
-  for(unsigned i=0;i<6;i++)if(m->players[i]&&ssx3_player_impact_pending(&m->players[i]->impact_publication))return ENOTSUP;
   int done=0;e=ssx3_grid_actor_physics_end(&g->actor_registry->actors,s,&done);if(e)return e==EBUSY?ENOTSUP:e;if(!done)return EPROTO;
   s->releasing=1;s->release_stage=1;
  }

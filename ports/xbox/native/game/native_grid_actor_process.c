@@ -667,9 +667,8 @@ int ssx3_grid_actor_physics_begin(struct ssx3_grid_actor_process *p,const void *
  p->physics_error=0;p->physics_completed=0;p->physics_stage=0;p->physics_advanced=p->physics_resolved=0;p->physics_failed_index=SIZE_MAX;
  p->physics_owner=owner;p->physics_rate=rate;return 0;
 }
-int ssx3_grid_actor_physics_end(struct ssx3_grid_actor_process *p,const void *owner,int *completed)
+int ssx3_grid_actor_physics_end_admit(struct ssx3_grid_actor_process *p,const void *owner)
 {
- if(!completed)return EINVAL;*completed=0;
  if(!p||!p->changes||!owner||!p->physics_rate)return EINVAL;
  if(p->physics_aborting||p->danger_frame_borrowers||p->retirement_owned_active)return EBUSY;
  if(p->physics_rate!=90)return ENOTSUP;
@@ -687,6 +686,12 @@ int ssx3_grid_actor_physics_end(struct ssx3_grid_actor_process *p,const void *ow
    if(a->kind==SSX3_GRID_ACTOR_BASIC&&a->basic){
     int e=ssx3_grid_basic_handback(a->basic,0);if(e)return e;
    }}}
+ return 0;
+}
+int ssx3_grid_actor_physics_end(struct ssx3_grid_actor_process *p,const void *owner,int *completed)
+{
+ if(!completed)return EINVAL;*completed=0;
+ int admission=ssx3_grid_actor_physics_end_admit(p,owner);if(admission)return admission;
  for(unsigned i=0;i<9;i++)for(struct ssx3_grid_actor *a=p->buckets[i].active.first;a;a=a->next){
   int pending=transfer_contact(a,90,1);if(pending)return pending;
   if(a->kind==SSX3_GRID_ACTOR_CLASS4&&a->class4&&a->class4->motion_rate==90){

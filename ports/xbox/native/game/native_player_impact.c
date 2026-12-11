@@ -8,6 +8,8 @@
 #include "native_menu_animation_owner.h"
 #include "native_player_owner.h"
 #include "native_player_manager.h"
+#include "native_player_manager_contacts.h"
+#include "native_player_manager_frame.h"
 #include "native_player_reset.h"
 #include "native_player_transition.h"
 #include "native_player_initial_animation.h"
@@ -409,6 +411,55 @@ struct ssx3_player_impact_event {
  struct ssx3_player_impact_publication value;
  struct ssx3_player_impact_event *next;
 };
+static int impact_transferable(const struct ssx3_player_impact_publication *v,const struct ssx3_player_manager *m,unsigned slot,uint64_t previous)
+{
+ if(v->notification_error)return v->notification_error;
+ if(v->dispatching||v->step_open||v->reset_pending||v->notification>1)return EBUSY;
+ if(v->order.manager!=m||v->order.player!=slot||v->order.step<=previous||v->order.step>m->contact_completed)return ESTALE;
+ const struct ssx3_grid_object *object=v->contact.object;
+ if(!object||object->retired)return ESTALE;
+ if(v->query_owned){if(!object->query_readers)return ESTALE;}
+ else if(!v->object_lifetime||v->object_lifetime!=object->spatial.lifetime||
+    (object->actor&&(!v->actor_lifetime||v->actor_lifetime!=object->actor->lifetime)))return ESTALE;
+ if((v->object_lifetime&&!v->object_lifetime->references)||(v->actor_lifetime&&!v->actor_lifetime->references))return ESTALE;
+ if(v->contact.collision_definition&&!v->contact.collision_definition->metadata_readers)return ESTALE;
+ if(!!v->contact.collision_actor!=!!v->contact.collision_definition)return ESTALE;
+ return 0;
+}
+int ssx3_player_manager_contact_handoff(const struct ssx3_player_manager *m)
+{
+ if(!m||!m->constructed)return EINVAL;
+ if(m->contact_dispatching||m->state3_pose_frame.stage||m->state3_pose_frame.executing||m->state3_course_progress.stage||
+    m->cancellations.pose.active||m->frame.active||m->contact_sequence!=m->contact_completed)return EBUSY;
+ struct ssx3_player *roster[6]={0};unsigned count=0;
+ int e=ssx3_player_manager_select_update_roster(m,roster,&count);if(e)return e;
+ for(unsigned i=0;i<6;i++)if(m->players[i]&&ssx3_player_impact_pending(&m->players[i]->impact_publication)){
+  unsigned slot=0;while(slot<count&&roster[slot]!=m->players[i])++slot;
+  if(slot==count)return EBUSY;
+ }
+ for(unsigned slot=0;slot<count;slot++){
+  const struct ssx3_player *p=roster[slot];if(p->manager_owner!=m)return ESTALE;
+  for(unsigned j=0;j<slot;j++)if(roster[j]==p)return EEXIST;
+  const struct ssx3_player_impact_publication *v=&p->impact_publication;
+  if(v->notification_error)return v->notification_error;
+  if(v->dispatching||v->step_open||v->reset_pending)return EBUSY;
+  if(v->queued>64)return ERANGE;
+  unsigned seen=0;uint64_t previous=0;
+  const struct ssx3_player_impact_event *last=NULL;
+  for(const struct ssx3_player_impact_event *entry=v->first;entry;entry=entry->next){
+   if(++seen>v->queued)return ESTALE;
+   e=impact_transferable(&entry->value,m,slot,previous);if(e)return e;
+   previous=entry->value.order.step;last=entry;
+  }
+  if(seen!=v->queued||last!=v->last)return ESTALE;
+  if(v->contact.object&&v->notification!=2){
+   if(!v->sealed)return EBUSY;
+   e=impact_transferable(v,m,slot,previous);if(e)return e;
+   if(seen==64)return ENOBUFS;
+  }
+ }
+ return 0;
+}
 static void publication_forget(struct ssx3_player_impact_publication *owner)
 {
  owner->contact.object=NULL;owner->contact.collision_actor=NULL;owner->contact.collision_definition=NULL;

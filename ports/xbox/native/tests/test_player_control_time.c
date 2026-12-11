@@ -1,5 +1,6 @@
 #include "native_player_wall_submode.h"
 #include "native_player_step_time.h"
+#include "native_player_ground_physics_frame.h"
 #include "native_player_process.h"
 #include "native_player_owner.h"
 #include "native_replay_input_history.h"
@@ -33,10 +34,33 @@ int ssx3_test_player_wall_time(void)
  if(ssx3_player_wall_balance_timed(&p90,&process,&packet,&departed,&t90)!=EINVAL||memcmp(&legacy,&p90,sizeof p90))return 0;
  return 1;
 }
+static int ground_filter_time(const struct ssx3_player_step_time *sixty,const struct ssx3_player_step_time *ninety)
+{
+ int due=0;unsigned n=0;
+ if(ssx3_player_ground_filter_due(sixty,1,&due)!=EINVAL||ssx3_player_ground_filter_due(ninety,0,&due)!=EINVAL||
+    ssx3_player_ground_filter_due(sixty,0,&due)||!due)return 0;
+ const float normal[4]={0,0,1,0},refine[4]={3,3,3,3},half[4]={0.5f,0.5f,0.5f,0.5f};
+ float axis[4]={1,0,0,0},relative[4]={120,0,200,0},zero[4]={0};
+ ssx3_player_ground_filter_velocity(zero,normal);
+ if(zero[0]!=0.0f||zero[1]!=0.0f||zero[2]!=0.0f||zero[3]!=0.0f)return 0;
+ for(uint64_t step=1;step<=90;step++){
+  if(ssx3_player_ground_filter_due(ninety,step,&due))return 0;
+  if(due){
+   ++n;ssx3_player_ground_filter_axis(axis,normal,refine,half);
+   ssx3_player_ground_filter_velocity(relative,normal);
+   if(n==1&&(fabsf(axis[0]-0.89442719f)>1e-6f||fabsf(axis[2]-0.44721359f)>1e-6f||
+      fabsf(relative[2]/relative[0]-4.0f/3.0f)>1e-6f))return 0;
+  }
+  if(n!=step*60/90)return 0;
+ }
+ if(fabsf(axis[2]-1.0f)>1e-6f||fabsf(relative[2])>1e-4f||fabsf(relative[0]-sqrtf(54400.0f))>0.001f)return 0;
+ return !ssx3_player_ground_filter_due(ninety,UINT64_MAX,&due)&&due;
+}
 int ssx3_test_player_decay_time(void)
 {
  struct ssx3_player_step_time t60,t90;float result,other;
  if(ssx3_player_step_time_init(&t60,60)||ssx3_player_step_time_init(&t90,90))return 0;
+ if(!ground_filter_time(&t60,&t90))return 0;
  const float factors[]={0x1.f5c29p-1f,0x1.f4e81cp-1f,0x1.e978d4p-1f};
  for(unsigned i=0;i<sizeof factors/sizeof factors[0];i++){
   if(ssx3_player_step_time_decay(&t60,factors[i],&result)||memcmp(&result,&factors[i],sizeof result)||

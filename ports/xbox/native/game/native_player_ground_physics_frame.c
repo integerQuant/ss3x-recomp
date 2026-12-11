@@ -1,3 +1,6 @@
+#include "native_player_ground_physics_frame.h"
+#include "native_player_step_time.h"
+#include "native_player_manager.h"
 #include "native_player_owner.h"
 #include "native_player_reset.h"
 #include "native_player_ground_contact.h"
@@ -16,11 +19,25 @@
 #include <xmmintrin.h>
 static float ground_frame_dot(__m128 a,__m128 b)
 {__m128 q=_mm_mul_ps(a,b);q=_mm_add_ps(q,_mm_shuffle_ps(q,q,0xb1));return _mm_cvtss_f32(_mm_add_ps(q,_mm_shuffle_ps(q,q,0x4e)));}
-static __m128 ground_frame_normalize(__m128 a,const struct ssx3_render_world *w)
+static __m128 normalize_axis(__m128 a,const float refinement[4],const float half[4])
 {
  __m128 q=_mm_mul_ps(a,a);q=_mm_add_ps(q,_mm_shuffle_ps(q,q,0xb1));q=_mm_add_ps(q,_mm_shuffle_ps(q,q,0x4e));
- __m128 r=_mm_rsqrt_ps(q),factor=_mm_sub_ps(_mm_loadu_ps(w->normalization_refinement),_mm_mul_ps(_mm_mul_ps(q,r),r));
- return _mm_mul_ps(_mm_mul_ps(_mm_mul_ps(factor,r),_mm_loadu_ps(w->normalization_half)),a);
+ __m128 r=_mm_rsqrt_ps(q),factor=_mm_sub_ps(_mm_loadu_ps(refinement),_mm_mul_ps(_mm_mul_ps(q,r),r));
+ return _mm_mul_ps(_mm_mul_ps(_mm_mul_ps(factor,r),_mm_loadu_ps(half)),a);
+}
+static __m128 ground_frame_normalize(__m128 a,const struct ssx3_render_world *w)
+{return normalize_axis(a,w->normalization_refinement,w->normalization_half);}
+int ssx3_player_ground_filter_due(const struct ssx3_player_step_time *time,uint64_t sequence,int *due)
+{
+ if(!due)return EINVAL;
+ int e=ssx3_player_step_time_validate(time);if(e)return e;
+ if((time->rate==90)!=!!sequence)return EINVAL;
+ *due=time->rate==60||sequence%3!=1;return 0;
+}
+void ssx3_player_ground_filter_axis(float axis[4],const float normal[4],const float refinement[4],const float half[4])
+{
+ __m128 v=_mm_add_ps(_mm_loadu_ps(axis),_mm_mul_ps(_mm_loadu_ps(normal),_mm_set1_ps(0.5f)));
+ _mm_storeu_ps(axis,normalize_axis(v,refinement,half));
 }
 /* 45410: retained body query and actual surface impact. Its non-Human
  * early gates read the existing 36290 track separation and nearest point. */
@@ -87,7 +104,9 @@ int ssx3_player_ground_physics_second(struct ssx3_player *p,const struct ssx3_pl
 {
  if(!p||!s||!s->module||!s->module->process||!s->render_world||!p->scene_lifetime||!p->motion.rider)return EINVAL;
  struct ssx3_menu_mesh_scene *scene=ssx3_menu_scene_lifetime_scene(p->scene_lifetime);if(!scene)return ENODATA;
- int e=0;
+ struct ssx3_player_step_time time;int due;
+ int e=ssx3_player_step_time_read(s,&time);if(e)return e;
+ e=ssx3_player_ground_filter_due(&time,s->physics_step?s->physics_step->deadline_sequence:0,&due);if(e)return e;
  if(!p->physics.ground.flag){
   int32_t material=p->surface_material_index;
   if(material==0x12){
@@ -112,8 +131,7 @@ int ssx3_player_ground_physics_second(struct ssx3_player *p,const struct ssx3_pl
   struct ssx3_native_sound_context *sound;e=ssx3_player_sound_binding(p,&sound);if(e)return e;
   e=ssx3_sound_player_jump(sound,p,s);if(e)return e;
  }
- __m128 v=_mm_add_ps(_mm_loadu_ps(p->pose_twist_axis_3f0),_mm_mul_ps(_mm_loadu_ps(p->surface_normal),_mm_set1_ps(0.5f)));
- _mm_storeu_ps(p->pose_twist_axis_3f0,ground_frame_normalize(v,s->render_world));
+ if(due)ssx3_player_ground_filter_axis(p->pose_twist_axis_3f0,p->surface_normal,s->render_world->normalization_refinement,s->render_world->normalization_half);
  __m128 velocity=_mm_loadu_ps(p->velocity),square=_mm_mul_ps(velocity,velocity);
  square=_mm_add_ps(square,_mm_shuffle_ps(square,square,0xb1));square=_mm_add_ps(square,_mm_shuffle_ps(square,square,0x4e));
  float speed=_mm_cvtss_f32(_mm_sqrt_ss(square));
@@ -248,12 +266,11 @@ static int ground_frame_side_force(struct ssx3_player *p,const struct ssx3_playe
 
 #include "native_player_air_physics.h"
 #include "native_player_contact_force.h"
-#include "native_player_step_time.h"
 /* Live locals spanning the original 43D00 operation; no separate Player
  * state is introduced for the values kept in the source stack frame. */
 struct ground_frame_work {
  const struct ssx3_surface_properties *material;
- struct ssx3_player_step_time time;
+ struct ssx3_player_step_time time;int filter_due;
  float elapsed,speed,relative[4],normal_speed,forward_speed,side_speed,bend,normal_force;
  float reaction[4],position_projection;
 };
@@ -265,6 +282,7 @@ static int ground_frame_begin(struct ssx3_player *p,const struct ssx3_player_res
  if(!p||!s||!work||!s->render_world||!p->scene_lifetime)return EINVAL;
  int e=ssx3_player_step_elapsed(s,p->reset.value_36c,&work->elapsed);if(e)return e;
  e=ssx3_player_step_time_read(s,&work->time);if(e)return e;
+ e=ssx3_player_ground_filter_due(&work->time,s->physics_step?s->physics_step->deadline_sequence:0,&work->filter_due);if(e)return e;
  e=ssx3_player_environment_impulse(p,s);if(e)return e;
  struct ssx3_menu_mesh_scene *scene=ssx3_menu_scene_lifetime_scene(p->scene_lifetime);if(!scene)return ENODATA;
  __m128 velocity=_mm_loadu_ps(p->velocity),square=_mm_mul_ps(velocity,velocity);
@@ -687,6 +705,19 @@ static int ground_frame_turn(struct ssx3_player *p,const struct ssx3_player_rese
 
 /* 44E13..4538D: selected surface reaction, actual normal smoothing, channel
  * and Ground-phase publications. The final 1F050 remains in this operation. */
+void ssx3_player_ground_filter_velocity(float vector[4],const float surface[4])
+{
+  __m128 relative=_mm_loadu_ps(vector),normal=_mm_loadu_ps(surface);
+  float old_speed=_mm_cvtss_f32(_mm_sqrt_ss(_mm_set_ss(ground_frame_dot(relative,relative))));
+  float coefficient=ssx3_native_original_mul_f32(ground_frame_dot(relative,normal),-0x1.99999ap-2f);
+  __m128 correction=_mm_mul_ps(normal,_mm_set1_ps(coefficient));float lanes[4];_mm_storeu_ps(lanes,correction);
+  if(ssx3_native_original_compare_f32(lanes[2],-40.0f)==SSX3_NUM_LESS)lanes[2]=-40.0f;
+  relative=_mm_add_ps(relative,_mm_loadu_ps(lanes));
+  float speed=_mm_cvtss_f32(_mm_sqrt_ss(_mm_set_ss(ground_frame_dot(relative,relative))));
+  if(ssx3_native_original_compare_f32(speed,0.0f)!=SSX3_NUM_EQUAL)
+   relative=_mm_mul_ps(relative,_mm_set1_ps(ssx3_native_original_div_f32(old_speed,speed)));
+  _mm_storeu_ps(vector,relative);
+}
 static int ground_frame_after_surface(struct ssx3_player *p,const struct ssx3_player_reset_services *s,
  struct ground_frame_work *work,const struct ssx3_world_contact *hit,float perpendicular,int found)
 {
@@ -699,18 +730,9 @@ static int ground_frame_after_surface(struct ssx3_player *p,const struct ssx3_pl
   e=ssx3_grid_actor_contact_time(hit->object->actor,&c,work->reaction,SSX3_GRID_CONTACT_FORCE,&time);if(e)return e;
  }
  int32_t material=p->surface_material_index;
- if(material!=2&&material!=3&&material!=13){
-  __m128 relative=_mm_loadu_ps(work->relative),normal=_mm_loadu_ps(p->surface_normal);
-  float old_speed=_mm_cvtss_f32(_mm_sqrt_ss(_mm_set_ss(ground_frame_dot(relative,relative))));
-  float coefficient=ssx3_native_original_mul_f32(ground_frame_dot(relative,normal),-0x1.99999ap-2f);
-  __m128 correction=_mm_mul_ps(normal,_mm_set1_ps(coefficient));float lanes[4];_mm_storeu_ps(lanes,correction);
-  if(ssx3_native_original_compare_f32(lanes[2],-40.0f)==SSX3_NUM_LESS)lanes[2]=-40.0f;
-  relative=_mm_add_ps(relative,_mm_loadu_ps(lanes));
-  float speed=_mm_cvtss_f32(_mm_sqrt_ss(_mm_set_ss(ground_frame_dot(relative,relative))));
-  if(ssx3_native_original_compare_f32(speed,0.0f)!=SSX3_NUM_EQUAL)
-   relative=_mm_mul_ps(relative,_mm_set1_ps(ssx3_native_original_div_f32(old_speed,speed)));
-  _mm_storeu_ps(work->relative,relative);
-  _mm_storeu_ps(p->velocity,_mm_add_ps(_mm_loadu_ps(p->reset.vector_430),relative));
+ if(work->filter_due&&material!=2&&material!=3&&material!=13){
+  ssx3_player_ground_filter_velocity(work->relative,p->surface_normal);
+  _mm_storeu_ps(p->velocity,_mm_add_ps(_mm_loadu_ps(p->reset.vector_430),_mm_loadu_ps(work->relative)));
  }
  if(!found||ssx3_native_original_compare_f32(work->material->parameter10,p->surface_plane_offset_4b4)==SSX3_NUM_LESS){
   if(!found||p->effect_flag_374)p->physics.ground.flag=1;

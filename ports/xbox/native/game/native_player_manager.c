@@ -52,7 +52,7 @@ int ssx3_player_manager_construct(struct ssx3_player_manager *manager,struct ssx
  for(;;){if(generation==UINT64_MAX)return EOVERFLOW;
   if(atomic_compare_exchange_weak(&next_physics_generation,&generation,generation+1))break;}
  manager->physics_generation=generation;
- manager->physics_epoch=1;manager->physics_steps=0;manager->physics_since_legacy=0;manager->literal_inputs_cancelled=0;
+ manager->physics_epoch=1;manager->physics_steps=0;manager->physics_since_legacy=0;manager->literal_inputs_cancelled=manager->deferred_controls_cancelled=0;
  memset(&manager->domain_timing,0,sizeof manager->domain_timing);
  ssx3_player_computer_receipts_clear(manager);ssx3_player_ground_receipts_clear(manager);
  memset(&manager->cancellations,0,sizeof manager->cancellations);

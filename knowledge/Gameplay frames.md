@@ -597,6 +597,11 @@ World then converts body rates and queued reactions and preserves BASIC
 crossing history. Player reader retirement follows. Pending child cleanup
 retains release ownership. Unread input, unconsumed Player impacts and pending
 Script work still block conversion before World mutation.
+At the paused boundary after the Player suffix, the manager now validates the
+completed contact order, current roster, queue capacity and retained object and
+definition loans before World release. Pending callbacks stay on the owning
+Player for actual ordered course delivery. The input owner hands unread rows
+to the same Human or Mission controller. See [controller input](Controller%20input.md).
 Earlier UI reset/roster transitions remain guarded until their handback can retain
 all owed work. Main/independent review and optimized Debug title/lifecycle builds
 passed, as did CPU eligible-unread/loan/packet regressions. Actual nonempty World
@@ -608,7 +613,11 @@ side-slip turn adjustment use the actual step duration.
 Nonzero static friction uses the existing duration-aware decay; the original
 zero clamp, predicates and exact 60 Hz factor remain. Collision-triggered damping
 and RNG retain their event boundary. The normalized ground pose-axis
-approach and clamped normal-velocity correction still lack supported conversions.
+approach and clamped normal-velocity projection retain their discrete 60 Hz
+cadence. At 90 Hz the first deadline in each group of three skips the correction
+and the next two apply it. Motion and collision still use each physics step.
+This policy preserves correction count over complete groups. It does not
+establish trajectory agreement during changing ground contact.
 These corrections passed Main/independent source review and optimized Debug title/
 lifecycle builds. Scoped CPU duration/decay regressions passed; actual grounded
 physics and cross-rate trajectories remain unqualified.

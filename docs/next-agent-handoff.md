@@ -20,9 +20,11 @@ Optimized Debug title/lifecycle builds and CPU interval/impulse checks passed.
 Nonempty transfers, actual Mission and grounded trajectories are unqualified.
 
 ## Next production checkpoint
-Preserve owed input and Player impacts across deferred and earlier UI/reset/
-roster changes. Resolve normalized suspension-axis and clamped normal projection
-timing with backed behavior. Complete remaining PC11 variants.
+Post-suffix handback now transfers unread Human and Mission controls and checks
+retained impact ownership. Nonlinear ground filters retain discrete 60 Hz timing.
+Title/lifecycle and delivery, pause, timing and order CPU scopes passed.
+Handle earlier UI/reset/roster changes with completed physics still owed to the
+legacy suffix. Complete remaining PC11 variants and qualify grounded motion.
 Private Replay codec/input-track staging needs real post-suffix V1 production/proof,
 event receipts and actual save/load/input/seek consumers. Private decoder image
 work needs atomic group identity, clock anchors, imported views and rollback.

@@ -981,6 +981,12 @@ static int player_close_common_continue(struct ssx3_player_lifetime *life,struct
   ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_wait_child(c,out,e,&child);life->close_phase=2;
  }
  if(life->close_phase==2){
+  if(human&&human->input_delivery.backlog.first){
+   if(!game||!game->players)return ssx3_runtime_cancel_pending(c,out,ESTALE);
+   if(human->input_delivery.active||human->input_delivery.token)return ssx3_runtime_cancel_pending(c,out,EBUSY);
+   e=ssx3_native_input_backlog_cancel(&human->input_delivery.backlog,&game->players->deferred_controls_cancelled);
+   if(e)return ssx3_runtime_cancel_pending(c,out,e);
+  }
   if(human){e=ssx3_native_input_delivery_retire(&human->input_delivery);if(e)return ssx3_runtime_cancel_pending(c,out,e);}
   if(life->input_owner){e=ssx3_native_game_actions_release_player(life->input_owner);if(e)return ssx3_runtime_cancel_pending(c,out,e);life->input_owner=NULL;p->input=NULL;}
   if(human){e=ssx3_player_human_release_replay_input(human);if(e)return ssx3_runtime_cancel_pending(c,out,e);}life->close_phase=3;
@@ -1007,6 +1013,7 @@ static int player_close_common_continue(struct ssx3_player_lifetime *life,struct
  }
  if(life->world_loan){e=ssx3_gameplay_world_release_player(game->world);if(e)return ssx3_runtime_cancel_pending(c,out,e);life->world_loan=0;}
  if(life->replay_loan){e=ssx3_native_replay_release_player(game->replay);if(e)return ssx3_runtime_cancel_pending(c,out,e);life->replay_loan=0;}
+ if(life->is_computer==2){e=ssx3_native_gameplay_course_input_legacy_cancel(game,life->derived.mission.controller_loan);if(e)return ssx3_runtime_cancel_pending(c,out,e);}
  if(life->module_loan){e=ssx3_native_gameplay_owner_release_player(game);if(e)return ssx3_runtime_cancel_pending(c,out,e);life->module_loan=0;}
  if(life->is_computer==2){e=ssx3_native_gameplay_course_input_release_controller(&life->derived.mission.controller_loan);if(e)return ssx3_runtime_cancel_pending(c,out,e);}
  e=ssx3_runtime_cancel_complete(c,out);free(life);return e;

@@ -1,4 +1,5 @@
 #include "native_input_delivery.h"
+#include "native_ui_input.h"
 #include "native_control_snapshot.h"
 #include "native_input_consumer.h"
 #include "native_replay_owner.h"
@@ -13,8 +14,48 @@ static int held_matches(const struct ssx3_native_game_controls *actual,const str
  }
  return 1;
 }
+static int transferred_rows(void)
+{
+ struct ssx3_native_input_delivery delivery={0};struct ssx3_native_input_backlog pending={0};
+ struct ssx3_native_game_controls channels={.count=1};
+ struct ssx3_native_ui_controller view={.controls=&channels,.source_port=2};
+ int ok=0;uint64_t cancelled=0;if(ssx3_native_input_delivery_init(&delivery))return 0;
+ channels.controls[0].pressed=1;
+ if(ssx3_native_input_backlog_push(&pending,&view))goto done;
+ channels.controls[0].pressed=0;channels.controls[0].released=1;
+ if(ssx3_native_input_backlog_push(&pending,&view))goto done;
+ ssx3_native_input_backlog_move(&delivery.backlog,&pending);
+ if(pending.first||pending.last)goto done;
+ view.source_port=1;if(ssx3_native_input_backlog_view(&delivery.backlog,&view)!=ESTALE)goto done;
+ view.source_port=2;
+ if(ssx3_native_input_backlog_view(&delivery.backlog,&view)||!view.controls->controls[0].pressed)goto done;
+ if(ssx3_native_input_backlog_view(&delivery.backlog,&view)||!view.controls->controls[0].pressed)goto done;
+ channels.controls[0].released=0;channels.controls[0].repeat=1;
+ ssx3_native_input_backlog_read(&delivery.backlog,&channels);
+ if(ssx3_native_input_backlog_view(&delivery.backlog,&view)||!view.controls->controls[0].released)goto done;
+ ssx3_native_input_backlog_read(&delivery.backlog,NULL);
+ if(ssx3_native_input_backlog_view(&delivery.backlog,&view)||!view.controls->controls[0].repeat)goto done;
+ ssx3_native_input_backlog_read(&delivery.backlog,NULL);
+ if(ssx3_native_input_backlog_view(&delivery.backlog,&view)!=ENODATA)goto done;
+ view.controls=&channels;channels.controls[0].repeat=0;
+ if(ssx3_native_input_backlog_push(&delivery.backlog,&view))goto done;
+ channels.controls[0].change_age=7;
+ ssx3_native_input_backlog_read(&delivery.backlog,&channels);
+ if(delivery.backlog.first||delivery.backlog.last)goto done;
+ if(ssx3_native_input_backlog_push(&delivery.backlog,&view))goto done;
+ channels.controls[0].value=0.25f;
+ ssx3_native_input_backlog_read(&delivery.backlog,&channels);
+ if(!delivery.backlog.first||ssx3_native_input_delivery_retire(&delivery)!=EBUSY)goto done;
+ cancelled=UINT64_MAX;
+ if(ssx3_native_input_backlog_cancel(&delivery.backlog,&cancelled)!=EOVERFLOW||!delivery.backlog.first)goto done;
+ cancelled=0;ok=1;
+done:
+ if(ssx3_native_input_backlog_cancel(&pending,&cancelled)||ssx3_native_input_backlog_cancel(&delivery.backlog,&cancelled)||cancelled!=1)ok=0;
+ return !ssx3_native_input_delivery_retire(&delivery)&&!delivery.backlog.first&&!delivery.backlog.last&&ok;
+}
 int ssx3_test_input_delivery(void)
 {
+ if(!transferred_rows())return 0;
  int ok=0;struct ssx3_native_control_snapshot_owner *source=NULL;
  struct ssx3_native_control_snapshot *a=NULL,*b=NULL;
  struct ssx3_native_input_delivery delivery={0},other={0};

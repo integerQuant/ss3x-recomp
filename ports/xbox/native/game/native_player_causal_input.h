@@ -13,5 +13,5 @@ int ssx3_player_causal_inputs_commit(struct ssx3_player_manager *,struct ssx3_pl
 int ssx3_player_causal_inputs_close(struct ssx3_player_causal_inputs **,struct ssx3_sound_cancel_outcome *,uint64_t *);
 int ssx3_player_causal_input_view(struct ssx3_player_manager *,struct ssx3_player *,uint64_t,struct ssx3_native_ui_controller *);
 int ssx3_player_causal_input_read(struct ssx3_player_manager *,struct ssx3_player *);
-int ssx3_player_causal_inputs_quiescent(const struct ssx3_player_causal_inputs *,uint64_t);
+int ssx3_player_causal_inputs_handoff(struct ssx3_player_causal_inputs *,uint64_t);
 #endif

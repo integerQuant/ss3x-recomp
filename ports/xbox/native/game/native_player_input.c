@@ -119,6 +119,12 @@ int ssx3_player_human_read_input(struct ssx3_player_human *human,struct ssx3_rep
   }
   input=&view;
  }else if(e!=ENOENT)return e;else if(human->player.manager_owner&&human->player.manager_owner->domain_timing.inputs)return EBUSY;
+ const struct ssx3_native_game_controls *newer=NULL;
+ if(human->input_delivery.backlog.first){
+  if(!snapshot||!input||!input->source)return ESTALE;
+  newer=input->controls;
+  e=ssx3_native_input_backlog_view(&human->input_delivery.backlog,&view);if(e)return e;
+ }
  e=ssx3_player_input_encode(input,human->player.physics.submode,packet);
  int source_selected=1;
  if(!e&&human->replay_input){
@@ -126,7 +132,10 @@ int ssx3_player_human_read_input(struct ssx3_player_human *human,struct ssx3_rep
   else{struct ssx3_native_replay_input_outcome outcome={0};e=ssx3_native_replay_input_typed(game->replay,human->replay_input,packet,&outcome);source_selected=outcome.source_selected;}
  }
 
- return e?e:source_selected?ssx3_player_causal_input_read(human->player.manager_owner,&human->player):0;
+ if(e||!source_selected)return e;
+ e=ssx3_player_causal_input_read(human->player.manager_owner,&human->player);if(e)return e;
+ if(newer&&rate==60)ssx3_native_input_backlog_read(&human->input_delivery.backlog,newer);
+ return 0;
 }
 int ssx3_player_human_encode_decoded(struct ssx3_player_human *human,const struct ssx3_native_decoded_input *reader,
  const struct ssx3_native_decoded_loan *loan,struct ssx3_replay_input_record *packet)

@@ -215,3 +215,19 @@ release and loan retirement, alongside earlier baseline/deadline evidence; genui
 frame-abort/reuse and original packet references also passed. Source/device/
 multi-rider execution, capture contention, failure retirement and live cross-rate
 behavior remain unqualified. No game, media, window or GPU ran.
+
+## Returning from timed physics
+
+Before World release, the paused Source owner checks Human generations and
+bindings and the exact end of the currently consumed Source row. Shared
+decoder rows commit after all recipient copies succeed. Later rows with the
+same timestamp remain with Source. The selected Human read advances the
+deferred controls. Replay substitution leaves them pending. Identical adjacent
+held values without edges can drain the queue. Continuously changing input can
+remain delayed until a hold or a step without new data. Retirement counts
+cancelled observations before releasing the binding.
+
+Mission retains its authored FIFO on the controller. Course input exposes the
+oldest record until a selected read consumes it, then resumes the stream after
+the queue drains. Reset and close count cancellations. Scoped delivery and pause
+CPU checks passed. Live devices and authored Mission transitions remain untested.

@@ -11,6 +11,7 @@ int ssx3_test_contact_order(void)
  if(ssx3_player_manager_construct(&manager,&game)){ssx3_player_manager_close(&manager);ssx3_native_gameplay_owner_close(&game);return 0;}
  struct ssx3_player_contact_order keys[6]={{&manager,2,0},{&manager,1,1}};
  unsigned present[6]={1,1};int selected=-1,ok=0;
+ if(ssx3_player_manager_contact_handoff(&manager))goto done;
  if(ssx3_player_contact_order_select(&manager,2,0,keys,present,2,&selected)||selected!=1)goto done;
  present[0]=0;
  if(ssx3_player_contact_order_select(&manager,2,0,keys,present,2,&selected)||selected!=1)goto done;

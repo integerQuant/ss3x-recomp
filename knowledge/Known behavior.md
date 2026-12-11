@@ -28,6 +28,12 @@ still requires investigation before removing its guard.
 
 ## Authorized corrections
 
+- Normalizing or clamping on every 90 Hz step would apply the original ground
+  correction 50 percent more often during continuous contact. The timed path
+  retains two correction opportunities per three deadlines. The original path
+  applies both filters each frame. Numeric checks passed for cadence, clamp and
+  normalization. Grounded trajectories still need qualification.
+
 - Ground suspension, bend and twist rates previously applied elapsed time twice
   at 90 Hz. Stored rates now retain original-frame units. Ground oscillation and
   the side-slip turn increment previously advanced a full frame each step and
