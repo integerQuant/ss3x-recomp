@@ -1,39 +1,40 @@
 # Current handoff
 
-One Main owns native Replay, gameplay, software input and runtime integration.
-Apply [workflow](active-workflow.md), [checklist](../knowledge/Work%20checklist.md),
-[plan](../knowledge/Development%20plan.md) and AGENTS. Local commits only.
-No game/window/native test execution or image inspection; Uber remains deferred.
+One Main owns native Replay, gameplay and integration. Apply AGENTS,
+[workflow](active-workflow.md), [checklist](../knowledge/Work%20checklist.md) and
+[plan](../knowledge/Development%20plan.md). Settings/widescreen branch and draft PR3
+against main remain active; local commits and PR3 pushes authorized. No game runs.
+Preserve media, saves/config, recovery and unrelated sky/remaster documentation.
 
-## Current responsibility
+## Current checkpoint
+Live physics remains 60 Hz. Manager refuses 90/multiple steps; renderer sampling
+is not connected. Prior scoped pose/contact/input/deadline evidence remains valid.
+AI uses genuine legacy choices with live supported geometry/action/recovery and
+matching jump-region reconstruction. New decisions, changed-to-ground, avoid/
+chase and remaining button/animation/event consumers still block admission.
+Nearby-reaction time is step-driven; its RNG stays at the legacy opportunity.
 
-The owner requests widescreen and native Settings → Video planning, applied live.
-The [video plan](../knowledge/Development%20plan.md#pc-video-settings-and-widescreen)
-and PC0–PC14 checklist now define that proposed work. This checkpoint is planning
-only: no PC menu, widescreen mode, new setting or runtime acceptance is implemented.
+BASIC clamp/wrap/reflection keeps raw predicate receipts and legacy callbacks;
+native end accepts exactly representable unions, retaining incompatible history.
+Multiple ROLLER bodies publish motion in dependency order, resolve contacts in
+Source order and refresh FOLLOW descendants between queries. Partial errors are
+terminal and require real actor retirement. Cycles/unknown owners remain guarded.
+Causal input retains shared Source ports, real baseline/cutoffs and completed-step
+acknowledgment with joined lifecycle cleanup. Active V1 input RLE also declines.
 
-A real foundation gap is automatic last-working-mode restoration: existing
-same-window resizing retains retries after presenter replacement fails, but does
-not restore a usable old mode. Next implementation checkpoint is capability/
-configuration ownership plus a MAIN-owned live display transaction with actual
-retirement, rollback and host-timed Keep/Revert; then targets, widescreen, UI and quality.
-The label is **Settings**. Owner also requests >60 fps rendering and fixed 90 Hz
-physics; [timing research](../knowledge/Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics)
-records 60 Hz source coupling and planned scheduler/physics/Replay/render changes.
-Preserve legacy/media clocks and Xbox saves. No rate change or launch occurred.
+Absolute monotonic execution waits distinguish ACK/deadline/shutdown and preserve
+ACK priority. The production loop still uses its legacy wait and input-row update;
+no independent physics wake or repeated read-only draw is enabled.
 
-## Preserve
+Main/independent reviews and optimized Debug title/lifecycle builds passed. New
+CPU interval-union and real timer/worker deadline/ACK/thread/shutdown/reopen checks
+passed. New nonempty AI/World/contact/retirement behavior remains unqualified.
+Frozen source/binary receipts and recovery stay in ignored context. No game ran.
 
-The last code checkpoint completes common per-strip Avalanche tint and clone
-index/source ancestry, plus inherited Autoload save-context draw. Source and
-independent review and optimized Debug production-title compilation passed;
-runtime variants remain open. Stream-volume/message producers, WScript 82 and
-enabled menu particle-action updates already exist; do not invent replacements.
-
-Script beat deferral, camera weights/transition completion, radio banner sizing,
-particle constants, safe track rejection, profiling, 2× 4:3, same-window resize
-and numeric/query/mesh changes remain integrated. No new build for this plan.
-Whole-screen tiling, residual seams/ramp joins, saved physics child, unidentified
-HUD text senders, secondary curve backing and full finish/Replay/return/Career/
-audio acceptance remain open. Use saved evidence and preserve their guards.
-Keep raw evidence in ignored context; commit coherent work locally. No pushes.
+## Next production checkpoint
+Complete remaining decision/event admission and production deadline continuation:
+activate only at a whole committed 60 Hz boundary, order World/Player 90 Hz work
+and legacy callbacks without repeating prefixes or discarding debt, and release
+roster ownership before callbacks that can change it. Then version Replay timing
+and connect coherent camera/world/effects to immutable sampled rendering.
+Metro intro remains unresolved; diagnostics need a separately authorized run.

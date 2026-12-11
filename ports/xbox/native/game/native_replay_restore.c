@@ -33,6 +33,7 @@
 int ssx3_replay_restore_scope_begin(struct ssx3_replay_restore_scope *o,struct ssx3_native_gameplay_state *g,const void *owner)
 {
  if(!o||o->game||o->actor||o->owner||o->cancel||o->cancel_context||o->restore_users||o->cancelling||!g||!g->constructed||!owner)return EINVAL;
+ if((g->actor_registry&&g->actor_registry->actors.physics_rate)||(g->players&&g->players->domain_timing.owner))return EBUSY;
  if(g->replay_restore_scope||g->replay_restore_active)return EBUSY;
  int restart_child=ssx3_native_gameplay_course_input_is_restart_child(g,owner);
  if(g->course_restart.owner&&!restart_child)return EBUSY;
@@ -42,7 +43,7 @@ int ssx3_replay_restore_scope_begin(struct ssx3_replay_restore_scope *o,struct s
     (g->state_thirteen.stage==7||(g->restart_request.branch==14&&g->state_fourteen.select_stage==4&&g->state_fourteen.stage==4))));
   if(!admitted_parent)return EBUSY;
  }
- if(!g->module_parent||!g->module_parent->source_actor)return ENODATA;
+ if(!g->module_parent||!g->module_parent->source_actor){fprintf(stderr,"REPLAY_RESTORE_ADMISSION_FAILURE provider=source_actor parent=%u actor=%u\n",g->module_parent!=NULL,g->module_parent&&g->module_parent->source_actor!=NULL);return ENODATA;}
  struct ssx3_native_actor *actor=g->module_parent->source_actor;
  if(!ssx3_native_actor_is_current(actor))return EPERM;
  if(g->activation.stage||g->replay_draw_operation)return EBUSY;
@@ -157,7 +158,8 @@ int ssx3_replay_restore_continue_scoped(struct ssx3_replay_restore *o,struct ssx
 {
  if(!o||!g||!g->constructed||!f||!renderer||!sound||!done)return EINVAL;
  *done=0;
- if(!g->module_parent||!g->module_parent->source_actor)return ENODATA;
+ if((g->actor_registry&&g->actor_registry->actors.physics_rate)||(g->players&&g->players->domain_timing.owner))return EBUSY;
+ if(!g->module_parent||!g->module_parent->source_actor){fprintf(stderr,"REPLAY_RESTORE_ADMISSION_FAILURE provider=source_actor parent=%u actor=%u\n",g->module_parent!=NULL,g->module_parent&&g->module_parent->source_actor!=NULL);return ENODATA;}
  if(!ssx3_native_actor_is_current(g->module_parent->source_actor))return EPERM;
  if(o->stage&&(o->game!=g||o->frame!=f||o->renderer!=renderer||o->sound!=sound))return EBUSY;
  if(o->stage&&(scope!=o->scope_loan||!ssx3_replay_restore_scope_current(g)))return EBUSY;
@@ -165,17 +167,20 @@ int ssx3_replay_restore_continue_scoped(struct ssx3_replay_restore *o,struct ssx
  if(o->error)return o->error;o->pending=0;
  if(!o->stage){
   if(f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1)return ENOTSUP;
-  if(!g->process||!g->process->frontend||!g->process->frontend->services||!g->process->frontend->renderer_owner||!g->process->frontend->renderer_owner||!g->world||!g->players||!g->actor_registry||!g->actor_registry->script_loan||!g->crowd2d||!g->crowd3d||!g->effect_groups||!g->players->focus||!g->surface_effects)return ENODATA;
+  if(!g->process||!g->process->frontend||!g->process->frontend->services||!g->process->frontend->renderer_owner||!g->process->frontend->renderer_owner||!g->world||!g->players||!g->actor_registry||!g->actor_registry->script_loan||!g->crowd2d||!g->crowd3d||!g->effect_groups||!g->players->focus||!g->surface_effects){
+   struct ssx3_native_first_state_process *front=g->process?g->process->frontend:NULL;
+   fprintf(stderr,"REPLAY_RESTORE_ADMISSION_FAILURE process=%u frontend=%u services=%u renderer_owner=%u world=%u players=%u registry=%u script=%u crowd2d=%u crowd3d=%u effects=%u focus=%u surface=%u\n",g->process!=NULL,front!=NULL,front&&front->services!=NULL,front&&front->renderer_owner!=NULL,g->world!=NULL,g->players!=NULL,g->actor_registry!=NULL,g->actor_registry&&g->actor_registry->script_loan!=NULL,g->crowd2d!=NULL,g->crowd3d!=NULL,g->effect_groups!=NULL,g->players&&g->players->focus!=NULL,g->surface_effects!=NULL);return ENODATA;}
   if(scope){if(scope!=g->replay_restore_scope||scope->game!=g||scope->restore_users||!ssx3_replay_restore_scope_current(g))return EBUSY;}
   else if(g->replay_restore_active||g->replay_restore_scope)return EBUSY;
   if(g->state_service.module_snapshot_active||g->world->closing||g->module_stop_active||g->module_runtime_unpublished)return EBUSY;
   struct ssx3_wscript_process *script=g->actor_registry->script_loan;
-  if(g->players->frame.active||g->players->frame_executing||g->actor_registry->actors.danger_frame_borrowers||
+  if(g->players->contact_dispatching||g->players->frame.active||g->players->frame_executing||g->actor_registry->actors.danger_frame_borrowers||
      script->vm_depth||script->vm_continuation||script->current_contact||script->current_impact||
      g->players->focus->snapshot_active||g->players->focus->frame.stage||g->surface_effects->snapshot_active||g->surface_effects->retiring||
      g->crowd2d->snapshot_active||ssx3_grid_crowd3d_snapshot_active(g->crowd3d)||ssx3_grid_effect_groups_snapshot_active(g->effect_groups)||
      g->actor_registry->actors.retirement_owned_active||g->actor_registry->actors.buckets[1].retirement_kind||g->actor_registry->actors.buckets[8].retirement_kind||
      g->actor_registry->actors.buckets[1].merge_running||g->actor_registry->actors.buckets[8].merge_running)return EBUSY;
+  for(unsigned i=0;i<6;i++)if(g->players->players[i]&&ssx3_player_impact_pending(&g->players->players[i]->impact_publication))return EBUSY;
   if(f->reference_borrowers==UINT_MAX)return EOVERFLOW;
   struct ssx3_replay_frame scan=*f;ssx3_replay_frame_rewind_read(&scan);
   int preflight=ssx3_game_services_replay_scan(g->process->frontend->services,&scan);if(preflight){fprintf(stderr,"REPLAY_RESTORE_PREFLIGHT_FAILURE phase=services error=%d cursor=%zu bytes=%u\n",preflight,(size_t)(scan.read_cursor-scan.payload),scan.bytes);return preflight;}
@@ -194,7 +199,7 @@ int ssx3_replay_restore_continue_scoped(struct ssx3_replay_restore *o,struct ssx
    if(g->players->player_count<0||g->players->player_count>6)return failed(o,ERANGE);
    for(int32_t i=0;i<g->players->player_count;i++){struct ssx3_player *p=g->players->players[i];if(!p||p->nearby.scene!=&g->world->spatial)return failed(o,ENODATA);}
    for(int32_t i=0;i<g->players->player_count;i++){struct ssx3_player *p=g->players->players[i];
-    ssx3_player_impact_clear(&p->impact_publication);
+    e=ssx3_player_impact_clear(&p->impact_publication);if(e)return failed(o,e);
     ssx3_player_nearby_close(&p->nearby);e=ssx3_player_nearby_open(&p->nearby,&g->world->spatial);if(e)return failed(o,e);
    }
    struct ssx3_player_focus_list *focus=g->players->focus;

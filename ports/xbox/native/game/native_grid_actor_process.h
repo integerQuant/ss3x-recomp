@@ -5,7 +5,7 @@
 #include "native_sound_cancel_outcome.h"
 struct ssx3_game_effect_buckets;struct ssx3_grid_actor_counters;
 struct ssx3_grid_actor_cursor;struct ssx3_scene_spatial_lifetime;
-struct ssx3_grid_actor;struct ssx3_grid_world;struct ssx3_scene_spatial_owner;
+struct ssx3_grid_actor;struct ssx3_native_actor;struct ssx3_grid_world;struct ssx3_scene_spatial_owner;
 struct ssx3_player_rail_process;struct ssx3_render_world;struct ssx3_renderer;struct ssx3_patch_source_world;
 /* Source 37DD2C has nine buckets, each with an active and deferred list.
  * The two identifiers are the shared 37DCC8/37DCCC counters, not caches. */
@@ -25,12 +25,24 @@ struct ssx3_grid_actor_process {
  struct ssx3_grid_actor_counters *source_counters;
  uint32_t next_id,next_class6_id,class_count[23];
  unsigned danger_frame_borrowers,retirement_owned_active,retirement_owned_waiting,retirement_owned_running;
+ unsigned physics_rate,physics_running,physics_aborting,physics_abort_running,physics_abort_done;
+ int physics_error,physics_abort_cleanup_error;uint64_t physics_completed;
+ unsigned physics_stage;size_t physics_advanced,physics_resolved,physics_failed_index;
+ const void *physics_owner;struct ssx3_native_actor *source_actor;
+ struct ssx3_grid_world *source_world;const struct ssx3_player_rail_process *source_rail;
  int retirement_owned_error,retirement_owned_operation_error,retirement_owned_cleanup_error;
  struct ssx3_grid_actor_change_queue *changes; /* borrowed real GameModule owner */
 };
 /* CCaa6/CCab2: the real module constructs nine buckets then marks bucket1
  * deferred. Process storage and the separately owned queue outlive actors. */
 int ssx3_grid_actor_process_initialize(struct ssx3_grid_actor_process *,struct ssx3_grid_actor_change_queue *);
+struct ssx3_player_step_time;
+int ssx3_grid_actor_physics_clean_actor(const struct ssx3_grid_actor *);
+int ssx3_grid_actor_physics_legacy_admit(struct ssx3_grid_actor_process *,const void *);
+int ssx3_grid_actor_physics_begin(struct ssx3_grid_actor_process *,const void *,unsigned);
+int ssx3_grid_actor_physics_end(struct ssx3_grid_actor_process *,const void *,int *);
+int ssx3_grid_actor_physics_abort_continue(struct ssx3_grid_actor_process *,const void *,struct ssx3_sound_cancel_outcome *);
+int ssx3_grid_actor_physics_step(struct ssx3_grid_actor_process *,const void *,struct ssx3_grid_world *,struct ssx3_scene_spatial_owner *,const struct ssx3_player_rail_process *,const struct ssx3_render_world *,const struct ssx3_player_step_time *,int *);
 struct ssx3_game_effect_node;
 int ssx3_grid_actor_registry_admit(const struct ssx3_game_effect_node *);
 int ssx3_grid_actor_registry_acquire(struct ssx3_game_effect_node *,struct ssx3_scene_spatial_lifetime **);

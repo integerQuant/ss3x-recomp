@@ -123,11 +123,437 @@ passed. No game/window/test execution or visible sequence acceptance is claimed.
 
 ## High-refresh rendering and 90 Hz physics
 
-The owner requests research for rendering above 60 fps with physics fixed at
-90 Hz, capped independently of rendering. This is a proposed timing change, not
-implemented behavior. The original 60 Hz path remains the comparison reference;
-it is not a substitute for the requested actual 90 Hz physics target. No build,
-game/window/test execution or image inspection accompanies this research.
+The owner authorizes implementation of rendering above 60 fps with physics fixed
+at 90 Hz, capped independently of rendering. The original 60 Hz path remains the
+comparison reference; actual 90 Hz physics and independently sampled visual states
+are not yet enabled. The first connected package establishes owned Player step
+boundaries while preserving current cadence and original arithmetic.
+
+### Owned Player step
+
+[The Player step](../ports/xbox/native/game/native_player_step.c) binds the actual
+manager tick and selected roster for the existing first-physics, animation, pose,
+second-physics, matrix and nearby-loan retirement sequence. Human, Computer,
+actor and Mission selection retains its real frame admission; the standalone
+component route retains its existing two-Human boundary. Roster changes, reentry,
+reset and Replay snapshots cannot overtake retained work. The real enclosing
+manager publishes its legacy tick only after all its original later work completes.
+Cancellation joins precursor operations and actual query loans before releasing
+the bound roster; operation and cleanup failures remain distinct.
+
+This is a native ownership prerequisite for separating physics from legacy logic,
+not a new solver rate or an interpolated renderer. Main and independent review and optimized Debug title/lifecycle compilation passed.
+A CPU-only check uses real gameplay/manager constructors, repeats no-step
+cancellation, verifies cleared cancellation ownership and retires both owners.
+It passed without media, window or gameplay execution. Positive physics/pose work,
+nonempty query loans and cross-rate behavior are not qualified by that check. Cross-player contact/event ordering, current moving-world geometry, per-step
+continuous/discrete adaptation, rate-aware Replay and coherent visual sampling
+remain required below. Per-player retention is described below.
+
+### Explicit Player step duration
+
+The [step-time service](../ports/xbox/native/game/native_player_step_time.c)
+binds duration to the actual executing Player transaction, its roster/sequence
+and native manager lifetime. Stale, foreign, cancelled and unowned active-step
+requests decline. Reset services refresh this borrow from the real manager;
+completion/abort clears the step and manager reconstruction changes its lifetime.
+The production bind still selects 60 Hz. The numeric service also represents
+90 Hz for the completed adapters; no setting or scheduler activates it yet.
+
+Ground, air, board, mode-4 and wall continuous integration now read this duration.
+Wall alignment receives explicit seconds. Contact prediction keeps its original
+60 Hz internal sample grid and minimum-depth constants; changing those is not a
+simulation-rate conversion. Material angular integration preserves its original
+PC24 division at 60 Hz. Wind now scales its explicit velocity-gap relaxation by
+legacy-frame duration, retaining the original 60 Hz gain/order. This is an Euler
+conversion, not exact equality of trajectories across rates. Actor reaction
+accumulators, discrete counters, moving-world/rail motion and mode-4 movement
+thresholds remain separate adaptation work.
+
+Player animation now receives independent absolute sampling and advancement
+inputs: kind 11 retains its original absolute sample while channel/fade clocks
+advance by the step duration. Transient channel approach scales by legacy-frame
+units without rewriting stored rates; the 60 Hz path uses the original updater.
+Button intensity preserves its original extended multiply/divide order. Animation
+event/random ordering, tick-modulo selection and channel-rate producer units still
+need cross-rate classification before activation. Paused/Script callers retain
+the original animation wrapper.
+
+The actual board override entry delegates its existing numerical integration to
+a shared production routine. Main and independent source review and optimized Debug title/lifecycle builds
+passed. A scoped CPU check passed declared numeric
+60/90 Hz board motion, drag/gravity/damping, orientation and speed limits;
+animation absolute/delta separation and event crossing over three 90 Hz steps;
+and time-service refusal, legacy arithmetic and real empty-manager close/reuse.
+This is not asset, nonempty
+step, gameplay, GPU or independent-rendering acceptance. No game run is authorized.
+
+### Control rates and input timers
+
+The real input-mode callers now pass owned step time into
+[boost control](../ports/xbox/native/game/native_player_control.c). Drain uses
+actual seconds while original press/event, Sound begin/empty/end, failure and
+retirement behavior remain in place. The legacy entry retains 60 Hz. No control
+binding changed. The
+[control update](../ports/xbox/native/game/native_player_control22140.c) converts
+its per-step attenuation factors with the legacy-frame exponent at 90 Hz; 60 Hz
+uses the exact original constants. Direct effect and feet-weight approaches also
+use the step units, while geometric/intensity thresholds remain original.
+
+Start pumping and its smoothing timer, recovery phase, lean release/balance/turn
+and nearby-reaction elapsed time now read the step duration. Their authored
+legacy tick deadlines and discrete/random transitions have not been rescheduled.
+[Wall balance](../ports/xbox/native/game/native_player_wall_submode.c) separates
+direct timer/smoothing updates from stored channel steps: stored steps retain
+legacy-frame units because their actual manager consumer already scales them.
+Stale duration admission declines before the changed entry points mutate Player
+state. Existing Sound/recovery partial failures remain terminal at their owners.
+
+Main and independent source review, optimized Debug title/lifecycle builds and
+one CPU component check passed. Declared numeric cases cover original 60 Hz boost
+drain, one-second 60/90 Hz depletion, wall elapsed/smoothing and stored-step units,
+60 Hz identity and matched-elapsed 60/90 decay, and invalid-duration refusal before
+mutation. These do not establish Sound/asset branches, manager-owned execution,
+nonempty recovery, wind/world responses or cross-rate gameplay. No game, media,
+window or GPU run occurred.
+
+Physics-time input selection remains unfinished. Its consumer must preserve the
+ordered observations; combining control edges across different samples can create
+button combinations that were never observed together. Rate-aware Replay and
+ordered input/event delivery must share that boundary before the live 90 Hz path
+is enabled.
+
+### Exact deadline ownership
+
+[The fixed clock](../ports/xbox/native/game/native_fixed_clock.c) accounts for
+monotonic elapsed time with integer rational deadlines. Earned opportunities,
+actual completion, cancelled unstarted polling opportunities and remaining debt
+are distinct. The grid rounds deadlines upward to nanoseconds without accumulating
+fractional-period drift. Arithmetic overflow, backward observations and paying
+unearned debt decline without changing state. Pure pause/resume retains prior
+debt and fractional phase while excluding the paused interval; this API does not
+yet control live gameplay pause or physics.
+
+The real [callback scheduler](../ports/xbox/native/game/native_game_scheduler.c)
+uses this owner at 60/1 and retains elapsed debt instead of collapsing multiple
+notifications into one pending bit. Its existing public counters describe delivery
+before registered callbacks finish; the read-only clock snapshot distinguishes
+actual completion after those callbacks return. Registration changes and close
+refuse a currently borrowed callback/context.
+
+The [execution manager](../ports/xbox/native/game/native_execution_manager.c)
+also uses exact deadlines, at 60/1 for the actual input caller. It preserves the
+original bounded late-poll policy: retain at most three due opportunities and
+account for older unstarted polls as cancelled. Each admitted opportunity performs
+its real engine method; cancelled polls create no controller sample or Source
+acknowledgement. One engine opportunity per timer callback yields shared timer
+service time. The original engine fraction/step arithmetic is retained, including
+its legitimate zero/multiple updates. A failure after partial engine mutation is
+terminal, not an atomic tick to retry. Source's binary acknowledgement and latest-input discard policies remain
+unchanged. Raw observations now have a separate retained transport below; decoded
+cross-rate input and physics debt ownership are still required.
+
+A real completion alone emits the tick acknowledgement; error/stop wakeups are
+separate. Failure notification keeps any registered timer handle until actual
+cancellation and context join. Worker/actor cleanup preserves consumed failure
+outcomes. The live millisecond timer admits execution rates through 1000 Hz;
+that is a representable service bound, not sustained throughput or physics proof.
+When frame profiling is enabled, retirement records each clock's actual completed,
+cancelled and pending counts.
+
+This intentionally changes timer phase: the first 60 Hz opportunity is due at
+ceil(1/60 second), normally waking at 17 ms, rather than the earlier roughly
+15/16 ms lead. Global post-stall delivery also no longer coalesces elapsed ticks.
+These effects on movies, streaming, transitions and Source/input ordering require
+integrated qualification. Simulation still uses the original 60 Hz gameplay
+path; no independent visual interpolation or actual 90 Hz Player solver is enabled.
+Main and independent static reviews and optimized Debug title/lifecycle compilation
+passed. CPU checks confirm 60/90/144/60000:1001 arithmetic, full rational cycles,
+3:2 accounting, long debt, cancellation, overpayment refusal, backward clocks,
+pause/resume and overflow. Real timer owners passed capacity refusal, rearm failure
+after a completed engine operation, borrowed callback refusal, retained debt and
+completion snapshots, shared 90 Hz opportunity progress, 60 Hz reuse and final
+worker/actor/service retirement. This is CPU component evidence, not 90 Hz physics,
+media/streaming compatibility, sustained rate or high-FPS gameplay acceptance.
+No game, media, window or GPU run occurred. See the [gap audit](Implementation%20gaps.md).
+
+Source now also has an absolute monotonic execution wait with separate real ACK,
+deadline and shutdown outcomes. A deadline neither creates nor consumes an ACK;
+an existing ACK wins over simultaneous expiry. Source actor servicing occurs
+outside the manager mutex, and errors remain distinct from cancellation. The
+legacy loop still calls its original wait: the production deadline continuation,
+60/90 event ordering and read-only presentation owner remain to be integrated. Main
+and independent source review and optimized Debug title/lifecycle compilation
+passed. A CPU check with real timer/worker owners passed expiry, ACK priority,
+foreign-thread refusal, shutdown and retirement/reopen. This does not qualify
+independent physics wakeups in the production loop.
+
+### Input observations and contact retention
+
+[Raw capture](../ports/xbox/native/game/native_replay_input.c) records the actual
+monotonic interval around polling all four controllers. The bounded
+[input history](../ports/xbox/native/game/native_input_timeline.c) assigns a native
+generation and ordered sequence to successful complete batches. This is a polling
+window, not the time a physical button changed. Zero sample count remains unknown;
+it does not become a fabricated release.
+
+Source can register an independent reader at the current tail. Each reader claims
+only records whose observation ends by its cutoff and acknowledges them in order.
+A claimed copy stays owed until acknowledgement or explicit reader cancellation.
+Readers independently retain history; a slow reader causes explicit capacity failure
+rather than overwrite. No readers retain no history. Registration pins the owner
+until cancellation, and retirement blocks new readers before stopping capture.
+Both batched and synchronous capture preserve their original error and row-release
+semantics. Failure after engine or row mutation remains terminal partial work.
+Legacy control decoding and recorded Xbox input words keep their existing meaning.
+The decoded reader, immutable packet view and validated Human candidate adapter
+are described in [controller input](Controller%20input.md#cross-rate-observations).
+The current 60 Hz Player step now borrows a completed immutable Source control
+publication for its Human packet read; [input ownership](Controller%20input.md#immutable-controls-for-player-steps)
+owns binding, rollback, lifecycle and qualification. Selecting and committing the
+separate decoded reader at causal 90 Hz boundaries remains unfinished.
+
+### Completed-step contact order and current queries
+
+[Contact publication](../ports/xbox/native/game/native_player_impact.c) preserves
+last-contact selection within one actual Player step and retains sealed contacts
+with their real object/definition/lifetime loans. Each owned transaction receives
+a native ordering receipt. Cancellation may leave gaps; this is identity, not a
+game clock or claimed physics completion. The manager publishes completion only
+after the whole selected roster finishes its physics/pose/query retirement.
+
+The [shared dispatcher](../ports/xbox/native/game/native_player_manager_contacts.c)
+orders retained contacts by completed step and that step's actual roster position.
+It drains earlier steps across riders before the current rider's course work, then
+retains the original current-step contact/course interleaving. Ordinary single-step
+60 Hz order stays unchanged. A reset that clears the current rider's marker cannot
+bypass another rider's older contact. Uncommitted, duplicate and foreign receipts
+decline before dispatch. Actual callback borrowing excludes roster/resource/Replay
+mutation; scripted placement defers old-contact cancellation until callback return.
+Failures retain their state, and abort retires every actual loan without replaying
+a successful notification. Genuine standalone unowned helpers retain their boundary.
+
+A repeated completed step in the same legacy tick now rebuilds its query against
+actual current rider bounds and published world membership. The
+[fresh query](../ports/xbox/native/game/native_player_nearby_query.c) refuses a
+changed spatial revision at functional collision/light consumers. Reset refresh
+can rebuild it; stale completion/close still retires real loans. Teardown membership
+guards continue reporting held objects even when their revision is stale. The
+ordinary single-step cache cadence is unchanged; reset/restore invalidates only
+that cadence comparison. This does not freeze moving actors or provide swept
+motion between their existing world updates.
+
+Main and independent static review and optimized Debug title/lifecycle builds
+passed. CPU checks passed declared contact-order reference receipts, error refusal,
+real empty-query admission/refresh/complete/reuse and owner retirement. These are
+component checks, not nonempty game contacts. Actual Script/reset callbacks,
+streaming, Replay, moving-world motion and cross-rate gameplay remain unqualified.
+No game, media, window or GPU run was performed.
+
+### Immutable trail commands
+
+[Board-trail submission](../ports/xbox/native/game/native_player_board_trail_draw.c)
+previously retained mutable Player backing. Later per-view fading, index rebuilds,
+reset or emission could change already queued geometry. Each draw now copies its
+positions, colors, coordinates and selected index lists once; its actual passes
+share that immutable snapshot until their commands are destroyed. Partial
+submission and abort retain each attached command's own reference. Original
+per-view fading and pass order remain unchanged.
+
+This is one visual ownership dependency. Rider poses, cameras, moving-world
+objects, particles, movie consumption, deferred retirement and post-draw Sound
+still prevent treating repeated live drawing as independent rendering. Main and
+independent source review and optimized Debug title/lifecycle compilation passed;
+no visual, GPU or sustained performance qualification was performed.
+
+### Retained skeletal poses
+
+The actual [Scene matrix update](../ports/xbox/native/game/native_menu_scene_pose.c)
+publishes immutable scaled/unscaled matrices and bone transforms. Initialization
+copies the actual initialized arrays; later updates allocate before matrix mutation
+and retain current/previous publication generations. Generations identify native
+publications, not simulation ticks. A shared origin identifies one Scene lifetime
+and stays alive with borrowed poses, so Scene close/reuse cannot confuse old and
+new generations. Private backing exposes only const matrix views.
+
+Primary and secondary mesh draws borrow the current published pose while retaining
+the actual Scene for resource bindings. A directly translated intermediate pose
+cannot draw before its matrix update publishes it. Allocation/overflow failures
+retain the prior publication and propagate through Player/Replay callers; Scene
+close drops its references while external pose loans retain their own storage.
+Original scaled primary and unscaled secondary palette arithmetic stays unchanged.
+
+Main and independent source review and optimized Debug title/lifecycle compilation
+passed. A CPU check passed declared numeric pose updates, current/previous retention,
+immutable old values, lifetime origin, Scene close and empty reuse. It uses the real
+Scene constructor/update/close owners; it does not load an authored asset or draw.
+Camera, attached effects, moving-world state, draw-side updates,
+discontinuity/timestamp ownership and interpolation remain required before independent
+rendering. Morph ownership is described below. No game/media/window/GPU run was performed.
+
+### Morph publications and queued geometry
+
+Scene poses now retain actual morph weights and an initialized-value mask. Loader
+publication marks only prefixes written by real target construction; completed
+animation evaluation marks its actual group outputs. Unwritten tails are not
+presented as known values, and draws validate every target weight they consume.
+Evaluation checkpoints only Scene outputs: a failed evaluation/publication restores
+those outputs after the actual registry leave. It does not roll back enclosing
+animation advancement, RNG or external services; failed registry retirement retains
+the guard. Allocation/overflow errors propagate through errno-returning Player,
+Replay and WScript callers while existing eligibility mappings remain intact.
+
+Initial, weight-only and matrix publications have distinct kinds. Only actual
+matrix updates advance matrix generation. Weight-only menu/WScript changes retain
+the matrix values the original draw would use. Current/previous publications are
+not necessarily adjacent physics poses and cannot yet serve as a timed physics
+interpolation pair.
+
+Both mesh producers compute morphs from the sampled weight slice using the original
+math/cache order. Commands now own immutable copies of the resulting vertex stream;
+execution does not reread a later mutable active bank. Actual command destruction
+and existing frame/resource transfer own retirement, including partial submission.
+The zero-target path keeps its actual stable zero stream and original draw gates.
+
+Main and independent source reviews and optimized Debug title/lifecycle builds
+passed. CPU numeric checks passed real target/buffer construction and updates,
+known-prefix/unknown-tail publication, kind/matrix generation, zero-target behavior,
+copy retention after later rebuilds and original buffer/Scene close. Actual authored
+animation failure/registry recovery, mesh draw/GPU execution and sustained cost remain
+unqualified. No game/media/window/GPU run was performed.
+
+### Completed physics pose history and sampling
+
+The real Player transaction now assigns a native owner/epoch/completed-step/rate
+stamp. It retains each actual matrix publication after the pose phase, validates
+the whole selected roster after query/contact retirement, then transfers all
+candidate references and increments the completed-step counter without yielding.
+An error or abort retains/releases the actual candidates without publishing a
+completed physics step. First/second solver phases remain one update. These are
+logical simulation stamps; no wall-clock 90 Hz coordinator is enabled.
+
+[Scene physics history](../ports/xbox/native/game/native_menu_physics_pose.c)
+keeps completed poses separately from initial, weight-only and other Scene
+publications. Only consecutive stamps with matching owner, epoch, rate, cut,
+origin, shape and captured matrix scale form an interpolation pair. Duplicate or
+backward known stamps decline. Placement, Script entry, paused pose updates,
+Replay restore and manager reset cut history. Scene close/reuse releases its
+references while borrowed pairs remain independently owned. Mutable history
+operations require Source serialization; retained snapshots do not require the
+live Scene for their data lifetime.
+
+The presentation sampler creates a separate immutable sampled pose. Endpoints
+copy original bits; intermediate world-bone positions and known morph weights
+interpolate, rotations use normalized shortest-arc spherical interpolation, and
+the original affine builder plus captured row scales produces matrices. Unknown
+weight cells are never read. Sampled publications have their own kind and zero
+Scene generations; they neither mutate physics nor claim a simulation update.
+The renderer does not consume this sampler yet: camera/world/effect coherence,
+draw side effects and independently paced presentation remain open.
+
+Main/independent source review and optimized Debug title/lifecycle builds passed.
+One CPU check passed declared numeric matrix publication/history, weight-only
+exclusion, scale/stamp/cut refusal, 60/90 rate metadata, exact endpoints, middle
+translation/rotation/weights, antipodal quaternions, held-data close/reuse and real
+empty-manager epoch/cancellation/reuse. This is not authored skeletal, actual
+nonempty Player step, GPU, sustained high-refresh or 90 Hz gameplay acceptance.
+No game, media, window or GPU run occurred.
+
+### Manager and moving-world domains
+
+The [Manager frame](../ports/xbox/native/game/native_player_manager_frame.c)
+now exposes an owned begin/step/finish transaction over its real frozen roster
+and legacy tick. Admission, course/effect/post work, Focus and Danger remain
+legacy responsibilities. Course continuation accepts an explicitly completed pose
+boundary instead of advancing the pose twice. The original 60 Hz facade keeps
+its stage order. Foreign callers, facade reentry and roster-gate changes are
+rejected while a domain is retained; cancellation joins the existing child chain.
+The transaction currently admits one 60 Hz step. Multiple steps, 90 Hz, paused
+domain frames and nonempty zero-step frames remain guarded.
+
+The [world domain](../ports/xbox/native/game/native_grid_actor_process.c) binds
+the real Source actor, caller identity, World, spatial/render owners and rail
+coefficients. Body integration and spatial publication use the owned interval;
+Script, activation, finish and attachment effects retain their legacy boundary.
+Class 4/14 spring bodies, class 5 deforming geometry and float/spring rails have
+interval paths. Fixed, TYPE2/PATH1, FOLLOW, CUSTOM and SNAPSHOT controllers have
+bounded joins; FOLLOW bodies advance after their actual target actors, while
+CUSTOM samples completed Player state and SNAPSHOT reads committed Avalanche data.
+The 90 Hz ROLLER path advances and publishes all bodies in dependency order,
+then resolves real contacts in Source registry order. Each correction republishes
+the roller and its transitive FOLLOW descendants before the next query. Stage
+receipts retain partial advances and contacts; errors require actual retirement
+without replaying the applied prefix. Cycles and foreign targets decline before
+advancement. The original 60 Hz roller path remains sequential.
+
+BASIC classes 1–3 separate actual motion/progress from legacy Script opportunities.
+Published threshold ranges retain all bounded substep intervals, including the
+original unclamped predicate endpoint; Script predicate 51 reads those ranges
+without rerunning lane5. Delay, endpoint completion, class-2 remaining budget and
+post-Script enabled state keep their original legacy control order. Returning to
+60 Hz preflights exact native interval materialization; errors cannot partially
+switch rates. Wrap and reflection reuse the original motion producer and retain
+raw predicate intervals separately from wrapped geometry. Native end conversion
+accepts exactly representable interval unions; disjoint ranges and incompatible
+final zero-width fields retain the domain. Registry traversal checks eligibility
+before callbacks, and later errors retain committed prefixes.
+
+Actual Player contacts distinguish sustained force from native-reference impulse.
+Impulse conversion follows original class-4 thresholds and spring-rail clamps;
+nonaccumulating actor callbacks receive the original reference vector. Pending
+accumulators retain their rate and cannot silently cross domains. Partial world
+errors are terminal; abort retires real actors across all buckets before releasing
+the domain. Registry shutdown joins that abort before unbinding Script services.
+Replay V1 capture and restore decline before payload mutation during the domain.
+This is guarded infrastructure, not an enabled 90 Hz gameplay loop.
+
+The [AI receipt](../ports/xbox/native/game/native_player_computer_receipt.h)
+retains typed submode-specific intent after the first actual legacy decision in
+an owned frame. Repeated reads rebuild the packet without repeating counters,
+stage choices or RNG. Live steering, rotation/action resets, recovery predicates
+and matching jump-region outputs use current state with retained genuine choices.
+A newly required random decision without a matching receipt still declines;
+avoid/chase decisions and changed-to-ground-stage ownership remain unfinished.
+Original 60 Hz reads bypass this extension. Output packets publish only after
+successful higher-rate reconstruction. Ground animation choice, stance change and
+its RNG have a separate frame-owned receipt, while live channel blending remains step-driven. Both clear
+only after completed frames or fully joined cancellation. Nearby-reaction time
+advances at step rate, but its random selection runs at the first genuine legacy
+decision opportunity. Button, animation and other event consumers still need
+complete admission review.
+
+A [timing owner](../ports/xbox/native/game/native_player_domain_timing.c) now
+preflights shared causal input against real monotonic 90 Hz deadlines. Baseline
+capture and input-pass commit are distinct from physical completion. The actual
+Step stores and validates its immutable cutoff/sequence, and a completed pose
+transaction advances one earned deadline. Frame cancellation joins input cleanup
+after physical/effect/focus/danger children; registry shutdown joins idle owners.
+The preparation API is integrated, but actual 90 Hz steps remain ENOTSUP: complete
+consumer/world admission, the outer loop wake/order policy and versioned Replay
+still prevent activation. See [causal input](Controller%20input.md#input-event-delivery-within-physics-steps).
+Replay input admission also rejects active V1 RLE recording/playback before causal
+history preparation or Human packet mutation. A versioned stream and coherent
+scheduler snapshot are still required; no 90 Hz Replay format is admitted.
+
+Earlier optimized Debug title/lifecycle builds and CPU checks passed original-60
+class-14 equivalence, constant-force
+and impulse momentum at 60/90, malformed-interval refusal and spring-rail clamp
+order. Input delivery and existing packet references also passed. Actual nonempty
+World/Source/Manager/Human admission, class-4 model contacts, partial retirement
+failures and GPU execution remain unqualified. No game, media or window ran.
+
+Main/independent readiness review and optimized Debug title/lifecycle builds passed
+for the new AI/world/causal batch. CPU checks passed all 14 intent schemas, signed
+field/range/error references, pre-epoch baseline and post-epoch deadline delivery,
+BASIC raw/sentinel/zero-width/native-materialization ranges, genuine empty Manager
+frame-abort/reuse and existing packet references. Actual nonempty AI/Source/World,
+Script callbacks, contention, teardown failures and 90 Hz gameplay remain
+unqualified. The expanded wrap/reflection, multiple-ROLLER and AI branch batch
+also passed Main/independent source review and optimized Debug title/lifecycle
+compilation. Extended CPU range references passed overlapping/reflected unions,
+disjoint wraps and incompatible final zero-width refusal. New nonempty world
+contacts, AI decisions and retirement paths remain unqualified. No game, media,
+window or GPU ran.
 
 ### What the current source establishes
 
@@ -138,7 +564,8 @@ game/window/test execution or image inspection accompanies this research.
   rates with an independently paced, sustained real-time solver.
 - [Control](../ports/xbox/native/game/native_player_control.c),
   [ground physics](../ports/xbox/native/game/native_player_ground_physics_frame.c)
-  and air/contact paths use explicit 1/60 steps, per-tick rates and counters.
+  and air/contact paths now read explicit step duration at the adapted continuous
+  sites; control, per-call rates and discrete counters still need classification.
   [PlayerManager](../ports/xbox/native/game/native_player_manager_frame.c) publishes
   one successful tick after its full ordered roster/effects/Focus/Danger work.
   First and second physics phases belong to that update; they are not evidence

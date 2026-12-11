@@ -1,9 +1,14 @@
 #include "native_graphics_owner.h"
+#include "host_frame_profile.h"
 #include "native_graphics_wait.h"
 #include "native_graphics_display.h"
+#include "native_renderer_targets.h"
+#include "host_video_quality.h"
 #include <string.h>
 #include <errno.h>
 
+enum profile_flush_reason { PROFILE_FLUSH_OTHER, PROFILE_FLUSH_CAPACITY, PROFILE_FLUSH_TARGET, PROFILE_FLUSH_EVICTION, PROFILE_FLUSH_IMAGE };
+static int graphics_flush_reason(struct ssx3_graphics *,enum profile_flush_reason);
 static int image_call(struct ssx3_graphics *, struct ssx3_native_image_call *);
 static int retain_surface(struct ssx3_graphics *, struct ssx3_native_surface **);
 static int release_clear_holds(struct ssx3_graphics *);
@@ -81,20 +86,33 @@ int ssx3_renderer_clear(struct ssx3_renderer *r,const uint8_t rgba[4],float dept
     return ssx3_renderer_frame_clear_targets(r,&clear);
 }
 
-int ssx3_renderer_frame_present(struct ssx3_renderer *r)
+static int frame_present_run(struct ssx3_renderer *r,ssx3_native_graphics_receipt *profile_receipt)
 {
     struct ssx3_graphics *g=r->graphics;
-    if(g->failed||g->present_active||g->display_reset_active||g->draw_active||g->clear_active)return 0;
+    if(g->failed||g->present_active||g->display_reset_active||g->draw_active||g->clear_active||g->aa_active||g->aa_source_hold)return 0;
     if(!ssx3_graphics_flush(g))return 0;
+    if(ssx3_startup_native_graphics_bind_targets(g->producer,r,ssx3_renderer_live_targets))return 0;
+    g->live_targets_context=r;
     if(ssx3_startup_native_graphics_operation_pending(g->producer)!=0)return 0;
     ssx3_native_graphics_receipt receipt={0};
     ssx3_native_graphics_outcome result=ssx3_graphics_join_operation(g->producer,
         ssx3_startup_native_graphics_present(g->producer,0,&receipt),&receipt);
     g->present_active=ssx3_startup_native_graphics_operation_pending(g->producer)>0;
-    if (result.code == SSX3_NATIVE_GRAPHICS_OK && receipt.complete && !g->present_active) return 1;
+    if (result.code == SSX3_NATIVE_GRAPHICS_OK && receipt.complete && !g->present_active) {if(profile_receipt)*profile_receipt=receipt;return 1;}
     if (!result.code) result.code=SSX3_NATIVE_GRAPHICS_STATE;
     if (!g->failed) { g->first_failure=result; g->failed=1; }
     return 0;
+}
+
+int ssx3_renderer_frame_present(struct ssx3_renderer *r)
+{
+ if(!ssx3_frame_profile_enabled())return frame_present_run(r,NULL);
+ struct ssx3_frame_profile_stamp start=ssx3_frame_profile_now();ssx3_native_graphics_receipt receipt={0};
+ int ok=frame_present_run(r,&receipt);struct ssx3_frame_profile_stamp end=ssx3_frame_profile_now();
+ ssx3_frame_profile_log("NATIVE_SOURCE_FRAME renderer=%llu core=%llu owner=%llu publication=%llu cycle=%u frame_number=%d start_ns=%llu monotonic_ns=%llu wall_ns=%llu cpu_ns=%llu clock_valid=%u result=%d complete=%u acknowledged=%u\n",
+  (unsigned long long)(uintptr_t)r,(unsigned long long)receipt.core_generation,(unsigned long long)receipt.present.owner_generation,(unsigned long long)receipt.present.publication_id,r->frame_sequence,r->frame_number,
+  (unsigned long long)start.wall_ns,(unsigned long long)end.wall_ns,(unsigned long long)ssx3_frame_profile_delta(start.wall_ns,end.wall_ns),(unsigned long long)ssx3_frame_profile_delta(start.cpu_ns,end.cpu_ns),ssx3_frame_profile_valid(start,end),ok,receipt.complete,receipt.present_acknowledged);
+ return ok;
 }
 
 static int image_call(struct ssx3_graphics *g, struct ssx3_native_image_call *call)
@@ -111,6 +129,37 @@ static int image_call(struct ssx3_graphics *g, struct ssx3_native_image_call *ca
     }
     if (!g->failed) { g->failed=1;g->first_failure=outcome;g->first_image_failure=call->native_error; }
     return 0;
+}
+int ssx3_graphics_antialias(struct ssx3_graphics *g,unsigned mode,unsigned index,const uint32_t viewport[4])
+{
+ if(!g||!viewport||(mode!=1&&mode!=2)||index>=2||g->failed||g->aa_active||g->aa_source_hold||g->draw_active||g->clear_active||!g->color_target)return 0;
+ if(!ssx3_graphics_flush(g))return 0;
+ g->aa_source_hold=g->color_target;if(!retain_surface(g,&g->aa_source_hold))return 0;
+ struct ssx3_native_image_call q={.operation=SSX3_IMAGE_AA_BEGIN,.color_surface=g->aa_source_hold,.aa_mode=mode,.aa_index=index};memcpy(q.aa_viewport,viewport,sizeof q.aa_viewport);
+ for(;;){
+  ssx3_native_graphics_outcome outcome=ssx3_startup_native_graphics_image_call(g->producer,&q);
+  if(outcome.code==SSX3_NATIVE_GRAPHICS_OK){g->aa_active=q.aa_active;g->aa_cached=q.aa_cached;}
+  else g->aa_active=1;
+  if(outcome.code==SSX3_NATIVE_GRAPHICS_OK&&q.status==SSX3_VK_TIMEOUT&&g->aa_active){q.operation=SSX3_IMAGE_AA_FINISH;continue;}
+  if(outcome.code==SSX3_NATIVE_GRAPHICS_OK&&q.status==SSX3_VK_OK&&!g->aa_active){
+   if(!ssx3_surface_release(g,&g->aa_source_hold))return 0;
+   return 1;
+  }
+  if(!g->failed){g->failed=1;g->first_failure=outcome;g->first_image_failure=q.native_error;if(!outcome.code&&!q.status)g->first_failure.code=SSX3_NATIVE_GRAPHICS_STATE;}
+  if(!g->aa_active&&g->aa_source_hold)ssx3_surface_release(g,&g->aa_source_hold);
+  return 0;
+ }
+}
+int ssx3_graphics_antialias_dispose(struct ssx3_graphics *g)
+{
+ if(!g)return 0;
+ if(g->aa_active||g->aa_cached){
+  struct ssx3_native_image_call q={.operation=SSX3_IMAGE_AA_CLOSE,.aa_active=g->aa_active,.aa_cached=g->aa_cached};
+  int ok=image_call(g,&q);g->aa_active=q.aa_active;g->aa_cached=q.aa_cached;
+  if(!ok||g->aa_active||g->aa_cached)return 0;
+ }
+ if(g->aa_source_hold&&!ssx3_surface_release(g,&g->aa_source_hold))return 0;
+ return 1;
 }
 int ssx3_graphics_copy_color(struct ssx3_graphics *g,struct ssx3_native_surface *source,struct ssx3_native_surface *destination)
 {
@@ -212,6 +261,19 @@ static void tex_cache_remove_slot(struct ssx3_graphics *g,unsigned idx)
         cur=(cur+1u)&mask;
     }
 }
+int ssx3_graphics_forget_target_texture(struct ssx3_graphics *g,struct ssx3_native_texture *texture)
+{
+ if(!g||!texture)return 0;
+ int idx=tex_cache_find_index(g,texture);if(idx<0){for(unsigned i=0;i<4;i++)if(g->bound_texture[i]==texture)return EBUSY;return 0;}
+ for(unsigned i=0;i<4;i++)if(g->bound_texture[i]==texture){g->bound_texture[i]=NULL;if(g->tex_cache[idx].bind_refs)--g->tex_cache[idx].bind_refs;}
+ if(g->tex_cache[idx].bind_refs)return EBUSY;
+ struct ssx3_native_image_call q={.operation=SSX3_IMAGE_RELEASE,.texture_slot=&g->tex_cache[idx].texture};
+ ssx3_native_graphics_outcome o=ssx3_startup_native_graphics_image_call(g->producer,&q);
+ if(!g->tex_cache[idx].texture)tex_cache_remove_slot(g,(unsigned)idx);
+ if(o.code)return o.native_error?o.native_error:o.code==SSX3_NATIVE_GRAPHICS_BUSY?EBUSY:EIO;
+ if(q.status==SSX3_VK_OK)return 0;if(q.status==SSX3_VK_BUSY||q.status==SSX3_VK_TIMEOUT||q.status==SSX3_VK_NOT_READY)return EBUSY;
+ return q.status==SSX3_VK_MEMORY?ENOMEM:EIO;
+}
 static void tex_cache_insert(struct ssx3_graphics *g,struct ssx3_native_texture *t,uint32_t bind_refs)
 {
     const unsigned mask=SSX3_GRAPHICS_TEX_CACHE_SIZE-1u;
@@ -219,6 +281,7 @@ static void tex_cache_insert(struct ssx3_graphics *g,struct ssx3_native_texture 
     while (g->tex_cache[idx].texture) idx=(idx+1u)&mask;
     g->tex_cache[idx]=(struct ssx3_graphics_tex_cache_entry){.texture=t,.bind_refs=bind_refs,.last_used=++g->tex_cache_clock};
     g->tex_cache_count++;
+    if(ssx3_frame_profile_enabled()&&g->tex_cache_count>g->profile_cache_max)g->profile_cache_max=g->tex_cache_count;
 }
 static int tex_cache_evict_lru(struct ssx3_graphics *g)
 {
@@ -233,6 +296,7 @@ static int tex_cache_evict_lru(struct ssx3_graphics *g)
     if (victim<0) return 0;
     if (!release_texture(g,&g->tex_cache[victim].texture)) return 0;
     tex_cache_remove_slot(g,(unsigned)victim);
+    if(ssx3_frame_profile_enabled())g->profile_cache_evictions=ssx3_frame_profile_sum(g->profile_cache_evictions,1);
     return 1;
 }
 int ssx3_graphics_evict_cached_texture(struct ssx3_graphics *g,struct ssx3_native_texture *texture)
@@ -240,11 +304,12 @@ int ssx3_graphics_evict_cached_texture(struct ssx3_graphics *g,struct ssx3_nativ
     if (!g || !texture) return 1;
     int idx=tex_cache_find_index(g,texture);
     if (idx<0 || g->tex_cache[idx].bind_refs) return 1;
-    if (g->packet_count && !ssx3_graphics_flush(g)) return 0;
+    if (g->packet_count && !graphics_flush_reason(g,PROFILE_FLUSH_EVICTION)) return 0;
     idx=tex_cache_find_index(g,texture);
     if (idx<0 || g->tex_cache[idx].bind_refs) return 1;
     if (!release_texture(g,&g->tex_cache[idx].texture)) return 0;
     tex_cache_remove_slot(g,(unsigned)idx);
+    if(ssx3_frame_profile_enabled())g->profile_cache_evictions=ssx3_frame_profile_sum(g->profile_cache_evictions,1);
     return 1;
 }
 int ssx3_graphics_clear_texture_bindings(struct ssx3_graphics *g)
@@ -274,12 +339,13 @@ int ssx3_graphics_bind_texture(struct ssx3_graphics *g, unsigned stage,
     if (g->bound_texture[stage]==texture) return 1;
     if (texture) {
         int idx=tex_cache_find_index(g,texture);
+        if(ssx3_frame_profile_enabled()){if(idx>=0)g->profile_cache_hits=ssx3_frame_profile_sum(g->profile_cache_hits,1);else g->profile_cache_misses=ssx3_frame_profile_sum(g->profile_cache_misses,1);}
         if (idx>=0) {
             g->tex_cache[idx].bind_refs++;
             g->tex_cache[idx].last_used=++g->tex_cache_clock;
         } else {
             if (g->tex_cache_count>=(SSX3_GRAPHICS_TEX_CACHE_SIZE*3u)/4u) {
-                if (g->packet_count && !ssx3_graphics_flush(g)) return 0;
+                if (g->packet_count && !graphics_flush_reason(g,PROFILE_FLUSH_EVICTION)) return 0;
                 if (!tex_cache_evict_lru(g)) return 0;
             }
             g->pending_texture=texture;
@@ -339,7 +405,7 @@ int ssx3_renderer_set_targets(struct ssx3_renderer *r, struct ssx3_native_surfac
     struct ssx3_graphics *g=r->graphics;
     if (g->failed || g->clear_active || g->pending_color || g->pending_depth ||
         g->retired_color || g->retired_depth) return 0;
-    if (!ssx3_graphics_flush(g)) return 0;
+    if (!graphics_flush_reason(g,PROFILE_FLUSH_TARGET)) return 0;
     if (color) {
         g->pending_color=color;
         if (!retain_surface(g,&g->pending_color)) return 0;
@@ -352,7 +418,7 @@ int ssx3_renderer_set_targets(struct ssx3_renderer *r, struct ssx3_native_surfac
             return 0;
         }
     }
-    uint32_t width=0,height=0;
+    uint32_t width=0,height=0,samples=0;
     if (g->pending_color) {
         struct ssx3_native_image_call info={.operation=SSX3_IMAGE_SURFACE_INFO,
                                              .surface_slot=&g->pending_color};
@@ -361,12 +427,12 @@ int ssx3_renderer_set_targets(struct ssx3_renderer *r, struct ssx3_native_surfac
             if (g->pending_depth) ssx3_surface_release(g,&g->pending_depth);
             return 0;
         }
-        width=info.width;height=info.height;
+        width=info.width;height=info.height;samples=info.samples;
     }
     g->retired_color=g->color_target;g->retired_depth=g->depth_target;
     g->color_target=g->pending_color;g->depth_target=g->pending_depth;
-    g->target_width=width;g->target_height=height;
-    if(color==r->default_color_target)g->default_scale=width==1280&&height==960?2u:1u;
+    g->target_width=width;g->target_height=height;g->target_samples=samples;
+    if(color==r->default_color_target){g->default_width=width;g->default_height=height;g->default_scale=width==1280&&height==960?2u:1u;}
     g->pending_color=NULL;g->pending_depth=NULL;
     int ok=1;
     if (g->retired_color && !ssx3_surface_release(g,&g->retired_color)) ok=0;
@@ -404,6 +470,18 @@ static void snapshot_draw(struct ssx3_graphics *g,const struct ssx3_vk_runtime_d
                           struct ssx3_vk_runtime_draw_request *out)
 {
     struct ssx3_vk_runtime_draw_request snapshot=*request;
+    snapshot.texture_anisotropy=snapshot.texture_mip_bias=0.0f;
+    if(snapshot.texture_quality_eligible)switch(snapshot.vertex_layout){
+    case SSX3_VK_VERTEX_SPHERE:case SSX3_VK_VERTEX_GRID_STANDARD:case SSX3_VK_VERTEX_GRID_REFLECTED:
+    case SSX3_VK_VERTEX_GRID_PROJECTED:case SSX3_VK_VERTEX_MESH:case SSX3_VK_VERTEX_MESH_STRIP:
+    case SSX3_VK_VERTEX_INDEXED_STRIP:case SSX3_VK_VERTEX_MESH_SECONDARY:case SSX3_VK_VERTEX_PATCH:{
+        struct ssx3_host_video_quality quality;
+        ssx3_startup_native_graphics_texture_quality(g->producer,&quality);
+        snapshot.texture_anisotropy=(float)quality.anisotropy;
+        snapshot.texture_mip_bias=(float)quality.mip_bias_quarters*0.25f;
+        break;}
+    default:break;
+    }
     if(snapshot.vertex_layout==SSX3_VK_VERTEX_PATCH) {
         /* Preserve logical slots: an active detail input stays at binding2
          * when the base is absent. Retain only the real sampled owners. */
@@ -470,15 +548,16 @@ static void snapshot_draw(struct ssx3_graphics *g,const struct ssx3_vk_runtime_d
 }
 static void discard_packets(struct ssx3_graphics *g)
 {
- for(unsigned i=0;i<g->packet_count;i++)ssx3_native_frame_packet_destroy(&g->packets[i]);
+ for(unsigned i=0;i<g->packet_count;i++){ssx3_native_frame_packet_destroy(&g->packets[i]);g->packet_visibility_slots[i]=NULL;g->packet_visibility_results[i]=(struct ssx3_native_batch_visibility){0};}
  ssx3_native_frame_packet_arena_reset(&g->packet_arena);
  g->packet_count=0;g->packet_color=NULL;g->packet_depth=NULL;memset(g->packet_textures,0,sizeof g->packet_textures);
 }
-int ssx3_graphics_flush(struct ssx3_graphics *g)
+static int graphics_flush_reason(struct ssx3_graphics *g,enum profile_flush_reason reason)
 {
  if(!g)return 0;
  if(g->packet_flushing)return 1;
  if(!g->packet_count&&!g->packet_active)return 1;
+ if(g->aa_active&&!g->cleanup_active)return 0;
  g->packet_flushing=1;
  if(g->failed||g->cleanup_active){
   if(g->packet_active){struct ssx3_native_image_call close={.operation=SSX3_IMAGE_BATCH_CLOSE};
@@ -490,14 +569,33 @@ int ssx3_graphics_flush(struct ssx3_graphics *g)
  }
  int ok=1;
  if(g->packet_count){
+  if(ssx3_frame_profile_enabled()){g->profile_flush_batches=ssx3_frame_profile_sum(g->profile_flush_batches,1);g->profile_flush_packets=ssx3_frame_profile_sum(g->profile_flush_packets,g->packet_count);g->profile_flush_reason[reason]=ssx3_frame_profile_sum(g->profile_flush_reason[reason],1);}
   for(unsigned i=0;i<g->packet_count;i++)g->packet_requests[i]=ssx3_native_frame_packet_request(g->packets[i]);
+  memset(g->packet_visibility_results,0,g->packet_count*sizeof g->packet_visibility_results[0]);
   struct ssx3_native_image_call q={.operation=SSX3_IMAGE_BATCH_DRAW,.color_surface=g->packet_color,.depth_surface=g->packet_depth,
    .draw_texture=g->packet_textures[0],.draw_lightmap=g->packet_textures[1],.draw_reflection=g->packet_textures[2],
-   .batch_requests=g->packet_requests,.batch_textures=(struct ssx3_native_texture *const (*)[3])g->packet_draw_textures,.batch_count=g->packet_count};
+   .batch_requests=g->packet_requests,.batch_textures=(struct ssx3_native_texture *const (*)[3])g->packet_draw_textures,.batch_count=g->packet_count,.batch_visibility=g->packet_visibility_results};
   ok=image_call(g,&q);g->packet_active=q.batch_active;
+  for(unsigned i=0;i<g->packet_count;i++)if(g->packet_visibility_slots[i]){
+   if(g->packet_visibility_results[i].available){
+    g->packet_visibility_slots[i]->samples=(uint32_t)g->packet_visibility_results[i].samples;g->packet_visibility_slots[i]->available=1;
+   }else if(ok){g->failed=1;g->first_failure.code=SSX3_NATIVE_GRAPHICS_STATE;ok=0;}
+  }
   if(ok&&!g->packet_active)discard_packets(g);else if(ok){g->failed=1;g->first_failure.code=SSX3_NATIVE_GRAPHICS_STATE;ok=0;}
  }
  g->packet_flushing=0;return ok;
+}
+int ssx3_graphics_flush(struct ssx3_graphics *g)
+{return graphics_flush_reason(g,PROFILE_FLUSH_OTHER);}
+void ssx3_graphics_profile_snapshot(struct ssx3_graphics *g,const struct ssx3_renderer *r,uint32_t cycle)
+{
+ if(!g||!ssx3_frame_profile_enabled())return;
+ ssx3_startup_native_graphics_profile_snapshot(g->producer,r,cycle);
+ struct ssx3_frame_profile_stamp now=ssx3_frame_profile_now();
+ ssx3_frame_profile_log("NATIVE_GRAPHICS_COUNTS graphics=%llu renderer=%llu cycle=%u monotonic_ns=%llu batches=%llu packets=%llu other=%llu capacity=%llu target=%llu eviction=%llu image=%llu cache_hits=%llu cache_misses=%llu cache_evictions=%llu cache_count=%u cache_max=%u\n",
+  (unsigned long long)(uintptr_t)g,(unsigned long long)(uintptr_t)r,cycle,(unsigned long long)now.wall_ns,(unsigned long long)g->profile_flush_batches,(unsigned long long)g->profile_flush_packets,
+  (unsigned long long)g->profile_flush_reason[0],(unsigned long long)g->profile_flush_reason[1],(unsigned long long)g->profile_flush_reason[2],(unsigned long long)g->profile_flush_reason[3],(unsigned long long)g->profile_flush_reason[4],
+  (unsigned long long)g->profile_cache_hits,(unsigned long long)g->profile_cache_misses,(unsigned long long)g->profile_cache_evictions,g->tex_cache_count,g->profile_cache_max);
 }
 /* The producer needs the actual failing flush outcome, including an exact
  * host-close refusal, rather than a boolean that erases its origin. */
@@ -511,7 +609,7 @@ static ssx3_native_graphics_outcome frame_flush_outcome(struct ssx3_graphics *g,
   * actual failed owner may abandon queued packets on their cleanup path. */
  unsigned own_cleanup=cleanup&&g->failed&&!g->cleanup_active;
  if(own_cleanup){g->cleanup_active=1;g->cleanup_retryable=0;}
- int ok=0;if(!g->failed||g->cleanup_active)ok=ssx3_graphics_flush(g);
+ int ok=0;if(!g->failed||g->cleanup_active)ok=graphics_flush_reason(g,PROFILE_FLUSH_IMAGE);
  if(own_cleanup)g->cleanup_active=0;
  if(ok)return out;
  if(g->cleanup_retryable){out.code=SSX3_NATIVE_GRAPHICS_BUSY;return out;}
@@ -535,17 +633,19 @@ static ssx3_native_graphics_outcome frame_flush_outcome(struct ssx3_graphics *g,
  out.code=SSX3_NATIVE_GRAPHICS_STATE;
  return out;
 }
-int ssx3_graphics_queue_draw(struct ssx3_graphics *g,const struct ssx3_vk_runtime_draw_request *request,
-                             const struct ssx3_graphics_material_inputs *inputs)
+static int queue_draw(struct ssx3_graphics *g,const struct ssx3_vk_runtime_draw_request *request,
+                             const struct ssx3_graphics_material_inputs *inputs,struct ssx3_game_query_slot *visibility)
 {
- if(!g||g->failed)return 0;
- if(g->draw_active||g->packet_active||!g->color_target||!request||!inputs||inputs->count>3||request->measure_visibility||request->source_readback){
+ if(!g||g->failed||g->packet_flushing)return 0;
+ if(g->aa_active||g->aa_source_hold||g->draw_active||g->packet_active||!g->color_target||!request||!inputs||inputs->count>3||request->measure_visibility!=(visibility!=NULL)||request->source_readback||(visibility&&inputs->count)){
   if(g->packet_count&&!ssx3_graphics_flush(g))return 0;return 0;
  }
  struct ssx3_native_texture *sampled[3]={NULL,NULL,NULL};
+ if(g->packet_count&&ssx3_native_frame_packet_request(g->packets[0])->measure_visibility!=request->measure_visibility)
+  if(!ssx3_graphics_flush(g))return 0;
  for(unsigned i=0;i<inputs->count;i++){if(inputs->stage[i]>=4){if(g->packet_count&&!ssx3_graphics_flush(g))return 0;return 0;}sampled[i]=g->bound_texture[inputs->stage[i]];}
  if(g->packet_count&&(g->packet_color!=g->color_target||g->packet_depth!=g->depth_target||g->packet_count==SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT))
-  if(!ssx3_graphics_flush(g))return 0;
+  if(!graphics_flush_reason(g,g->packet_count==SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT?PROFILE_FLUSH_CAPACITY:PROFILE_FLUSH_TARGET))return 0;
  if(!ssx3_startup_native_graphics_bind_frame(g->producer,g,frame_flush_outcome))return 0;
  g->frame_bound=1;
  struct ssx3_vk_runtime_draw_request snapshot;snapshot_draw(g,request,inputs,sampled,&snapshot);
@@ -557,7 +657,18 @@ int ssx3_graphics_queue_draw(struct ssx3_graphics *g,const struct ssx3_vk_runtim
  }
  if(!g->packet_count){g->packet_color=g->color_target;g->packet_depth=g->depth_target;memcpy(g->packet_textures,sampled,sizeof sampled);}
  memcpy(g->packet_draw_textures[g->packet_count],sampled,sizeof sampled);
+ g->packet_visibility_slots[g->packet_count]=visibility;
  g->packets[g->packet_count++]=packet;return 1;
+}
+int ssx3_graphics_queue_draw(struct ssx3_graphics *g,const struct ssx3_vk_runtime_draw_request *request,
+ const struct ssx3_graphics_material_inputs *inputs)
+{return queue_draw(g,request,inputs,NULL);}
+int ssx3_graphics_queue_occlusion(struct ssx3_graphics *g,const struct ssx3_vk_runtime_draw_request *request,struct ssx3_game_query_slot *slot)
+{
+ if(!g||!slot||g->packet_flushing)return 0;
+ for(unsigned i=0;i<g->packet_count;i++)if(g->packet_visibility_slots[i]==slot){if(!ssx3_graphics_flush(g))return 0;break;}
+ const struct ssx3_graphics_material_inputs inputs={0};
+ slot->available=0;int ok=queue_draw(g,request,&inputs,slot);if(ok)slot->available=0;return ok;
 }
 int ssx3_graphics_draw_begin_material(struct ssx3_graphics *g,
                              const struct ssx3_vk_runtime_draw_request *request,
@@ -642,6 +753,7 @@ static int retry_cleanup_pass(struct ssx3_graphics *g)
          * target release. It never replays present or reports a game frame. */
     }
     if (g->display_reset_active && !ssx3_graphics_settle_display_reset(g)) return 0;
+    if (!ssx3_graphics_antialias_dispose(g)) return 0;
     if (g->draw_active && !ssx3_graphics_draw_close(g)) return 0;
     if (g->clear_active && !ssx3_graphics_clear_dispose(g)) return 0;
     if(g->readback_transfer.original_self){
@@ -653,7 +765,7 @@ static int retry_cleanup_pass(struct ssx3_graphics *g)
     if(g->readback_surface&&!ssx3_surface_release(g,&g->readback_surface))return 0;
     if(g->frame_candidate){struct ssx3_native_image_call q={.operation=SSX3_IMAGE_FRAME_ABORT,.frame_slot=&g->frame_candidate};if(!image_call(g,&q))return 0;}
     int ok=1;
-    struct ssx3_native_surface **slots[]={&g->temporary_surface,&g->pending_color,&g->pending_depth,
+    struct ssx3_native_surface **slots[]={&g->live_front_check,&g->temporary_surface,&g->pending_color,&g->pending_depth,
         &g->retired_color,&g->retired_depth,&g->draw_color_hold,&g->draw_depth_hold,
         &g->clear_color_hold,&g->clear_depth_hold,&g->color_target,&g->depth_target};
     for (unsigned i=0;i<sizeof slots/sizeof slots[0];i++)
@@ -678,6 +790,11 @@ int ssx3_graphics_retry_cleanup(struct ssx3_graphics *g)
  if(!g||g->cleanup_active)return 0;
  g->cleanup_active=1;g->cleanup_retryable=0;
  int ok=ssx3_graphics_flush(g);if(ok)ok=retry_cleanup_pass(g);
+ if(ok&&g->live_targets_context){
+  int e=ssx3_startup_native_graphics_unbind_targets(g->producer,g->live_targets_context);
+  if(e){ok=0;if(e==EBUSY||e==EAGAIN)g->cleanup_retryable=1;}
+  else g->live_targets_context=NULL;
+ }
  if(ok&&g->frame_bound){
   if(g->packet_count||g->packet_active||g->packet_flushing)ok=0;
   else {ok=ssx3_startup_native_graphics_unbind_frame(g->producer,g);if(ok)g->frame_bound=0;}

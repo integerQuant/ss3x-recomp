@@ -7,6 +7,7 @@
 #include "native_fe_lodge_stats.h"
 #include "native_fe_character_select.h"
 #include "native_fe_main_menu.h"
+#include "native_fe_video_settings.h"
 #include "native_fe_bonus.h"
 #include "native_fe_help.h"
 #include "native_fe_game_options.h"
@@ -225,6 +226,7 @@ int ssx3_native_first_state_ui_input_install(struct ssx3_native_first_state *s)
  struct ssx3_native_ui_input *input=calloc(1,sizeof *input);
  if(!input)return 1;
  input->controllers=s->process->actions->controller_slots;
+ input->desktop=ssx3_native_process_input_menu_input(s->process->actions->input);
  s->ui_input=input;return 1;
 }
 void ssx3_native_first_state_ui_input_release(struct ssx3_native_first_state *s)
@@ -264,6 +266,7 @@ int ssx3_native_first_state_destroy_context(struct ssx3_native_first_state *s,st
   * same live UI engine is the process ownership boundary; concrete owners
   * verify their receiver and retain any unconsumed child on failure. */
  if(!s||!s->ui_engine||!context||context->engine!=s->ui_engine||!context->allocation_owner||!context->destroy_allocation)return 0;
+ if(ssx3_fe_video_settings_is_context(context)&&ssx3_fe_video_settings_prepare_retire(context))return 0;
  struct ssx3_ui_engine *engine=s->ui_engine;
  if(engine->pending_primary&&engine->pending_primary!=context)return 0;
  /* Root cleanup consumes the real allocation without replaying a failed
@@ -388,6 +391,11 @@ int ssx3_native_first_state_ui_destroy(struct ssx3_native_first_state *s,int *er
 {
  if(!s||!s->ui_engine||!error){if(error)*error=EINVAL;return 0;}
  *error=0;
+ if(s->main_menu&&s->main_menu->video_settings_context){
+  struct ssx3_ui_context *video=s->main_menu->video_settings_context;
+  int e=ssx3_fe_video_settings_prepare_retire(video);if(e){*error=e;return 0;}
+  if(!ssx3_native_first_state_destroy_context(s,video)){*error=EBUSY;return 0;}
+ }
  /* 1A78A0 destroys FEUIInput before any transition-context allocation. */
  if(s->ui_teardown_phase==0){
   if(s->ui_engine->delegate&&(!s->fe_delegate||s->ui_engine->delegate!=&s->fe_delegate->base)){*error=ENOTSUP;return 0;}

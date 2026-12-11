@@ -21,6 +21,7 @@ int ssx3_grid_class4_controller_bounds(struct ssx3_grid_class4_controller *,cons
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 struct temporary {struct ssx3_grid_object *objects[64];struct ssx3_renderer_grid_patch *patches[64];
  struct ssx3_scene_spatial_item *other[512];size_t count[3];const struct ssx3_scene_spatial_box *bounds;};
 static int add_size(size_t *value,size_t amount)
@@ -172,7 +173,19 @@ static int valid_counts(const struct ssx3_player_nearby_query *q)
 int ssx3_player_nearby_functional(const struct ssx3_player_nearby_query *q)
 {
  int e=valid_counts(q);if(e)return e;if(!q->functional_active)return EBUSY;
+ if(q->fresh_active&&q->revision!=q->scene->revision)return ESTALE;
  for(int32_t i=0;i<q->object_count;i++)if(!q->objects[i]||!q->object_query_owned[i])return ENODATA;
+ return 0;
+}
+int ssx3_player_nearby_begin_fresh(struct ssx3_player_nearby_query *q,struct ssx3_grid_dynamic_object_pool *pool,const struct ssx3_scene_spatial_box *bounds)
+{
+ if(!q||!q->scene||!bounds)return EINVAL;
+ if(q->functional_active)return EBUSY;
+ for(unsigned i=0;i<3;i++)if(!isfinite(bounds->minimum[i])||!isfinite(bounds->maximum[i])||bounds->minimum[i]>bounds->maximum[i])return EINVAL;
+ int e=ssx3_player_nearby_refresh(q,bounds);if(e)return e;
+ int rebuilt=0;e=ssx3_player_nearby_begin(q,pool,bounds,&rebuilt);if(e)return e;
+ q->fresh_active=1;
+ if(q->revision!=q->scene->revision){e=ssx3_player_nearby_complete(q,pool);return e?e:ESTALE;}
  return 0;
 }
 int ssx3_player_nearby_functional_member(const struct ssx3_player_nearby_query *q,const struct ssx3_grid_object *object)
@@ -225,7 +238,7 @@ int ssx3_player_nearby_complete(struct ssx3_player_nearby_query *q,struct ssx3_g
  int e=valid_counts(q);if(e)return e;
  if(!pool||!pool->slots){
   for(int32_t i=0;i<q->object_count;i++)if(!q->objects[i]||(!q->object_query_owned[i]&&!q->object_lifetimes[i]))return ENODATA;
-  q->functional_active=0;return 0;
+  q->functional_active=0;q->fresh_active=0;return 0;
  }
  struct ssx3_scene_spatial_lifetime *objects[64]={0},*actors[64]={0};
  for(int32_t i=0;i<q->object_count;i++){
@@ -242,7 +255,7 @@ int ssx3_player_nearby_complete(struct ssx3_player_nearby_query *q,struct ssx3_g
   ssx3_grid_object_query_release(q->objects[i]);
   if(old_object)ssx3_scene_spatial_lifetime_release(old_object);if(old_actor)ssx3_scene_spatial_lifetime_release(old_actor);
  }
- q->functional_active=0;return 0;
+ q->functional_active=0;q->fresh_active=0;return 0;
 fail:
  for(int32_t i=0;i<q->object_count;i++){
   if(objects[i])ssx3_scene_spatial_lifetime_release(objects[i]);if(actors[i])ssx3_scene_spatial_lifetime_release(actors[i]);
@@ -261,7 +274,7 @@ int ssx3_player_nearby_open(struct ssx3_player_nearby_query *q,struct ssx3_scene
 void ssx3_player_nearby_close(struct ssx3_player_nearby_query *q)
 {
  if(!q||!q->scene)return;
- release_owned(q);--q->scene->query_owners;q->scene=NULL;q->functional_active=0;
+ release_owned(q);--q->scene->query_owners;q->scene=NULL;q->functional_active=0;q->fresh_active=0;
 }
 int ssx3_player_nearby_refresh(struct ssx3_player_nearby_query *q,const struct ssx3_scene_spatial_box *bounds)
 {
@@ -283,6 +296,7 @@ int ssx3_player_nearby_refresh(struct ssx3_player_nearby_query *q,const struct s
  for(;!error&&held[0]<t.count[0];held[0]++)if(!ssx3_grid_object_query_retain(t.objects[held[0]])){error=EBUSY;break;}
  for(;!error&&held[1]<t.count[1];held[1]++)if(!ssx3_renderer_grid_patch_retain_new(t.patches[held[1]])){error=EBUSY;break;}
  for(;!error&&held[2]<t.count[2];held[2]++)if(!ssx3_scene_spatial_lifetime_retain(t.other[held[2]]->lifetime)){error=EBUSY;break;}
+ if(!error&&q->fresh_active&&revision!=scene->revision)error=ESTALE;
  if(!error){
   release_owned(q);q->revision=revision;
   if(t.count[0]){memcpy(q->objects,t.objects,t.count[0]*sizeof *t.objects);memset(q->object_query_owned,1,t.count[0]);}
@@ -300,6 +314,7 @@ int ssx3_player_nearby_select_lights(const struct ssx3_player_nearby_query *q,
  const float position[4],const struct ssx3_scene_light *out[8])
 {
  if(!q||!q->scene||!position||!out)return EINVAL;
+ if(q->fresh_active&&q->revision!=q->scene->revision)return ESTALE;
  if(q->other_count<0)return ENODATA;
  const struct ssx3_scene_light *lights[512];uint32_t count=0;
  for(int32_t i=0;i<q->other_count;i++)if(q->other[i]->kind==6)

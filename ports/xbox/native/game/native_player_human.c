@@ -48,8 +48,9 @@ static int update_vibration(struct ssx3_player *p,struct ssx3_native_gameplay_st
 static const struct ssx3_player_class human_class={.apply_impulse=ssx3_player_common_apply_impulse,.track_class=track_class,.track_cost=track_cost,.reset_after_placement=reset_after_placement,.read_input=read_input,.observe_maximum=observe_maximum,.set_measurement=set_measurement,.update_vibration=update_vibration};
 void ssx3_player_human_reset_measurements(struct ssx3_player_human *human)
 {human->maximum_measurement=0.0f;human->current_measurement=0.0f;}
-void ssx3_player_human_initialize_measurements(struct ssx3_player_human *human)
+int ssx3_player_human_initialize_measurements(struct ssx3_player_human *human)
 {
+ if(!human)return EINVAL;int e=ssx3_native_input_delivery_init(&human->input_delivery);if(e)return e;
  human->player.player_class=&human_class;
  /* 1CC30 clears the action binding before manager supplies the real input. */
  human->player.input=NULL;
@@ -58,6 +59,7 @@ void ssx3_player_human_initialize_measurements(struct ssx3_player_human *human)
   * This is the actual Human class byte, not a second native field or a
   * reason to leave the base Player's no-sound branch enabled. */
  ssx3_player_view_set_icon_class(&human->player);
+ return 0;
 }
 void ssx3_player_human_observe_maximum(struct ssx3_player_human *human,float value)
 {

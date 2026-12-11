@@ -9,6 +9,7 @@
 #include "native_gameplay_owner.h"
 #include "native_game_process_context.h"
 #include "native_player_effect_process.h"
+#include "native_player_step_time.h"
 #include <errno.h>
 #include <stdint.h>
 #include <string.h>
@@ -42,7 +43,9 @@ int ssx3_player_environment_impulse(struct ssx3_player *p,const struct ssx3_play
  float projected=air_physics_dot(_mm_loadu_ps(p->velocity),direction);
  float remaining=ssx3_native_original_sub_f32(magnitude,projected);
  if(ssx3_native_original_compare_f32(remaining,0.0f)!=SSX3_NUM_GREATER)return 0;
- __m128 impulse=_mm_mul_ps(_mm_mul_ps(direction,_mm_set1_ps(remaining)),_mm_set1_ps(0x1.eb852p-7f));
+ struct ssx3_player_step_time time;int e=ssx3_player_step_time_read(s,&time);if(e)return e;
+ float gain=time.rate==60?0x1.eb852p-7f:ssx3_native_original_mul_f32(0x1.eb852p-7f,time.legacy_frames);
+ __m128 impulse=_mm_mul_ps(_mm_mul_ps(direction,_mm_set1_ps(remaining)),_mm_set1_ps(gain));
  float lanes[4];_mm_storeu_ps(lanes,impulse);
  if(!p->player_class||!p->player_class->apply_impulse)return ENOTSUP;
  return p->player_class->apply_impulse(p,s,lanes);
@@ -51,10 +54,11 @@ int ssx3_player_environment_impulse(struct ssx3_player *p,const struct ssx3_play
 int ssx3_player_air_physics_first(struct ssx3_player *p,const struct ssx3_player_reset_services *s)
 {
  if(!p||!s||!s->world||!s->render_world||!p->contact_physics)return EINVAL;
- int e=ssx3_player_environment_impulse(p,s);if(e)return e;
+ float elapsed;int e=ssx3_player_step_elapsed(s,p->reset.value_36c,&elapsed);if(e)return e;
+ struct ssx3_player_step_time time;e=ssx3_player_step_time_read(s,&time);if(e)return e;
+ e=ssx3_player_environment_impulse(p,s);if(e)return e;
  const struct ssx3_render_world *w=s->render_world;
  struct ssx3_player_contact_physics *contact=p->contact_physics;
- float elapsed=ssx3_native_original_mul_f32(p->reset.value_36c,0x1.111112p-6f);
  e=ssx3_player_contact_physics_sample(contact,s->world,w,elapsed,p->motion.position,p->velocity);if(e)return e;
  memcpy(p->surface_normal,p->board_transform+8,16);
  memcpy(p->reset.vector_430,w->zero_vector,16);
@@ -78,7 +82,7 @@ int ssx3_player_air_physics_first(struct ssx3_player *p,const struct ssx3_player
      _mm_storeu_ps(adjusted,v);direction=adjusted;
     }
    }
-   e=ssx3_player_wall_align(p,w,contact->axis,direction,rate,limit);if(e)return e;
+   e=ssx3_player_wall_align_timed(p,w,contact->axis,direction,rate,limit,time.seconds);if(e)return e;
   }
  }
  return ssx3_player_update_transform(p,w->normalization_refinement,w->normalization_half);
@@ -351,7 +355,8 @@ static int air_physics_landing_surface(struct ssx3_player *p,const struct ssx3_p
   struct ssx3_player_ground_contact contact={.object=local->hit.object,.material_part=local->hit.part,.segment=local->hit.triangle};
   memcpy(contact.point,local->hit.point,16);memcpy(contact.normal,local->hit.normal,16);
   memcpy(contact.auxiliary0,local->hit.auxiliary0,16);memcpy(contact.auxiliary1,local->hit.auxiliary1,16);
-  e=ssx3_grid_actor_contact(local->hit.object->actor,&contact,impulse);if(e)return e;
+  struct ssx3_player_step_time time;e=ssx3_player_step_time_read(s,&time);if(e)return e;
+  e=ssx3_grid_actor_contact_time(local->hit.object->actor,&contact,impulse,SSX3_GRID_CONTACT_IMPULSE,&time);if(e)return e;
  }
  __m128 basis=_mm_loadu_ps(p->transform+4);
  __m128 tangent=air_physics_normalize(_mm_sub_ps(basis,_mm_mul_ps(normal,_mm_set1_ps(air_physics_dot(basis,normal)))),s->render_world);

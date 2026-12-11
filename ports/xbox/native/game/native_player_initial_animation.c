@@ -59,7 +59,8 @@ int ssx3_player_initial_animation_apply(struct ssx3_player_initial_animation *ow
 {
  int error=ssx3_player_initial_animation_select(owner,process,catalog,random,player_selection_mask,5,identity);
  if(error)return error;
- return ssx3_menu_animation_evaluate(owner->animation)==SSX3_MENU_ANIMATION_EVAL_OK?0:EIO;
+ enum ssx3_menu_animation_eval_result evaluated=ssx3_menu_animation_evaluate(owner->animation);
+ return ssx3_menu_animation_eval_error(owner->animation,evaluated,EIO,EIO);
 }
 void ssx3_player_initial_animation_close(struct ssx3_player_initial_animation *owner)
 {

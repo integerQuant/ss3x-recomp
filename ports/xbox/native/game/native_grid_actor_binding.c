@@ -1,4 +1,7 @@
 #include "native_grid_actor_binding.h"
+#include "native_player_step_time.h"
+#include "native_actor.h"
+#include "native_grid_actor_process.h"
 #include "native_grid_object.h"
 #include "native_grid_class4_owner.h"
 #include "native_grid_basic_owner.h"
@@ -66,7 +69,7 @@ void ssx3_grid_actor_destroy_binding(struct ssx3_grid_actor *a)
  }
  a->object=NULL;a->rail=NULL;a->class4=NULL;a->basic=NULL;a->class15=NULL;a->class14=NULL;a->class0=NULL;a->disabled=NULL;a->class5=NULL;a->class9=NULL;a->hidden_paths=NULL;a->bound=0;
 }
-int ssx3_grid_actor_contact(struct ssx3_grid_actor *a,const struct ssx3_player_ground_contact *contact,const float impulse[4])
+static int actor_contact(struct ssx3_grid_actor *a,const struct ssx3_player_ground_contact *contact,const float impulse[4])
 {
  if(!a||!a->bound||!a->object||a->object->actor!=a||!contact||!impulse)return EINVAL;
  if(a->kind==SSX3_GRID_ACTOR_DISABLED&&a->disabled)return 0; /* 1D6990 */
@@ -86,6 +89,15 @@ int ssx3_grid_actor_contact(struct ssx3_grid_actor *a,const struct ssx3_player_g
  }
  if(a->rail&&(a->kind==SSX3_GRID_ACTOR_FLOAT_RAIL||a->kind==SSX3_GRID_ACTOR_SPRING_RAIL))return ssx3_player_rail_contact_reaction(a->rail,contact,impulse);
  return ENOTSUP;
+}
+
+static int actor_accumulates(const struct ssx3_grid_actor *a)
+{return a&&(a->kind==SSX3_GRID_ACTOR_CLASS4||a->kind==SSX3_GRID_ACTOR_CLASS5||a->kind==SSX3_GRID_ACTOR_CLASS14||a->kind==SSX3_GRID_ACTOR_FLOAT_RAIL||a->kind==SSX3_GRID_ACTOR_SPRING_RAIL);}
+int ssx3_grid_actor_contact(struct ssx3_grid_actor *a,const struct ssx3_player_ground_contact *c,const float v[4])
+{
+ if(a&&actor_accumulates(a)&&a->process&&a->process->physics_rate)return EBUSY;
+ if(a&&a->contact_rate&&a->contact_rate!=60)return EBUSY;
+ int e=actor_contact(a,c,v);if(!e&&actor_accumulates(a))a->contact_rate=ssx3_grid_actor_physics_clean_actor(a)?0:60;return e;
 }
 
 int ssx3_grid_class4_controller_contact_velocity(struct ssx3_grid_class4_controller *,struct ssx3_player_ground_contact *);
@@ -169,4 +181,25 @@ int ssx3_grid_actor_audio_phase(const struct ssx3_grid_actor *a,float *out)
     (a->kind==SSX3_GRID_ACTOR_HIDDEN_PATHS&&a->hidden_paths)||
     (a->rail&&(a->kind==SSX3_GRID_ACTOR_FLOAT_RAIL||a->kind==SSX3_GRID_ACTOR_SPRING_RAIL))){*out=0.0f;return 0;}
  return ENOTSUP;
+}
+
+int ssx3_grid_actor_contact_time(struct ssx3_grid_actor *a,const struct ssx3_player_ground_contact *c,const float v[4],enum ssx3_grid_contact_unit unit,const struct ssx3_player_step_time *time)
+{
+ int e=ssx3_player_step_time_validate(time);if(e)return e;
+ if(!a||!a->bound||!a->object||a->object->actor!=a||!c||!v)return EINVAL;
+ if(unit!=SSX3_GRID_CONTACT_FORCE&&unit!=SSX3_GRID_CONTACT_IMPULSE)return EINVAL;
+ if(time->rate==90&&(!a->process||a->process->physics_rate!=90||a->process->physics_error||a->process->physics_aborting||a->process->physics_running))return EBUSY;
+ if(time->rate==90&&(!a->process->source_actor||!ssx3_native_actor_is_current(a->process->source_actor)))return EPERM;
+ if(actor_accumulates(a)){
+  if(time->rate==60&&a->process&&a->process->physics_rate)return EBUSY;
+  if(!a->contact_rate&&time->rate==90&&!ssx3_grid_actor_physics_clean_actor(a))return EBUSY;
+ }
+ if(a->contact_rate&&a->contact_rate!=time->rate)return EBUSY;
+ if(!actor_accumulates(a))return actor_contact(a,c,v);
+ if(time->rate==60||unit==SSX3_GRID_CONTACT_FORCE){e=actor_contact(a,c,v);if(!e&&actor_accumulates(a))a->contact_rate=ssx3_grid_actor_physics_clean_actor(a)?0:time->rate;return e;}
+ float factor=1.5f;
+ if(a->kind==SSX3_GRID_ACTOR_CLASS4&&a->class4){e=ssx3_grid_class4_contact_scaled(a->class4,c,v,factor);if(!e&&actor_accumulates(a))a->contact_rate=ssx3_grid_actor_physics_clean_actor(a)?0:time->rate;return e;}
+ if(a->rail&&(a->kind==SSX3_GRID_ACTOR_FLOAT_RAIL||a->kind==SSX3_GRID_ACTOR_SPRING_RAIL)){e=ssx3_player_rail_contact_reaction_scaled(a->rail,c,v,factor);if(!e&&actor_accumulates(a))a->contact_rate=ssx3_grid_actor_physics_clean_actor(a)?0:time->rate;return e;}
+ float scaled[4];for(unsigned i=0;i<4;i++)scaled[i]=ssx3_native_original_mul_f32(v[i],factor);
+ e=actor_contact(a,c,scaled);if(!e&&actor_accumulates(a))a->contact_rate=ssx3_grid_actor_physics_clean_actor(a)?0:time->rate;return e;
 }

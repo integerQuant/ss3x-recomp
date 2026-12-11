@@ -216,7 +216,7 @@ int ssx3_renderer_owner_free_storage(struct ssx3_renderer_owner **slot)
 {
  if(!slot||!*slot)return 1;
  struct ssx3_renderer_owner *owner=*slot;struct ssx3_renderer *r=&owner->renderer;
- if(r->graphics->draw_active||r->graphics->clear_active||r->capture_source||r->effect_geometry||owner->palette_storage||r->buffer_groups||
+ if(r->graphics->draw_active||r->graphics->clear_active||r->graphics->packet_count||r->graphics->packet_active||r->graphics->packet_flushing||r->capture_source||r->effect_geometry||owner->palette_storage||r->buffer_groups||
   r->mesh_secondary_pools[0]||r->animated_points_variant_pools[0]||
   r->default_color_target||r->default_depth_target||owner->default_back_image||owner->default_depth_image||
   r->textures.static_count||r->textures.dynamic_count||r->textures.retired||r->quad_streams[0]||r->quad_streams[1]||r->quad_streams[2])return 0;
@@ -233,7 +233,7 @@ int ssx3_renderer_owner_free_storage(struct ssx3_renderer_owner **slot)
  ssx3_renderer_grid_pools_close(r);
  ssx3_renderer_quad_batch_pools_close(r);ssx3_renderer_wrapped_points_pools_close(r);
  if(!ssx3_renderer_mesh_draw_pools_close(r))return 0;
- ssx3_renderer_animated_points_pools_close(r);ssx3_renderer_weather_pools_close(r);
+ ssx3_renderer_animated_points_pools_close(r);
  ssx3_renderer_patch_pools_close(r);
  ssx3_renderer_occlusion_pools_close(r);
  ssx3_renderer_quad_pools_close(r);
@@ -241,6 +241,7 @@ int ssx3_renderer_owner_free_storage(struct ssx3_renderer_owner **slot)
  ssx3_renderer_mesh_strip_pools_close(r);
  ssx3_renderer_mesh_strip_instances_close(r);
  if(!ssx3_command_banks_destroy(&owner->commands))return 0;
+ ssx3_native_weather_dispose(&owner->world->weather);if(!ssx3_renderer_weather_pools_close(r))return 0;
  if(owner->patch_tiles.slots&&!ssx3_patch_tile_registry_close(&owner->patch_tiles))return 0;
  if(r->target_slots==r->owned_target_slots)for(size_t i=0;i<r->target_slot_count;i++)ssx3_renderer_texture_release_reader(&r->target_slots[i].target_hold);
  free(r->owned_target_slots);r->owned_target_slots=r->target_slots=NULL;r->target_slot_count=0;

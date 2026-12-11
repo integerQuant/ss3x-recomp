@@ -126,12 +126,15 @@ struct ssx3_vk_runtime_draw_request {
  VkCullModeFlags cull_mode; VkFrontFace front_face;
  uint32_t width,height,scissor_x,scissor_y,scissor_width,scissor_height;
  uint32_t logical_width,logical_height;
+ float canvas_x_scale,projection_x_scale;
  VkViewport viewport;
  VkColorComponentFlags color_mask; uint32_t depth_enable,depth_write; VkCompareOp depth_func;
  uint32_t stencil_enable;VkStencilOpState stencil;
  uint32_t blend_enable; VkBlendFactor blend_src,blend_dst; VkBlendOp blend_equation;
  VkSamplerAddressMode address_u,address_v; VkFilter min_filter,mag_filter; VkSamplerMipmapMode mip_filter;
  float min_lod,max_lod,lod_bias;
+ float texture_anisotropy,texture_mip_bias;
+ unsigned texture_quality_eligible;
  struct ssx3_vk_draw_sampler lightmap_sampler,reflection_sampler;
  enum ssx3_vk_fragment_kind fragment_kind;uint32_t alpha_discard;
  uint32_t alpha_test,alpha_reference;VkCompareOp alpha_compare;
@@ -192,6 +195,7 @@ enum ssx3_vk_status ssx3_vk_runtime_draw_begin_cached(struct ssx3_vk_context *,
  * failure retains real modules for retry/normal cache teardown. */
 enum ssx3_vk_status ssx3_vk_runtime_programs_prepare(struct ssx3_vk_context *,
  struct ssx3_vk_runtime_pipeline_cache **);
+enum ssx3_vk_status ssx3_vk_runtime_pipeline_caches_forget_image(struct ssx3_vk_context *,struct ssx3_vk_image *);
 enum ssx3_vk_status ssx3_vk_runtime_pipeline_cache_close(struct ssx3_vk_context *,
  struct ssx3_vk_runtime_pipeline_cache **);
 enum ssx3_vk_status ssx3_vk_runtime_draw_resume(struct ssx3_vk_context *,struct ssx3_vk_runtime_draw *);

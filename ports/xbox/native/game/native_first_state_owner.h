@@ -32,7 +32,9 @@ struct ssx3_native_game_process_context;
 struct ssx3_native_save_manager;
 struct ssx3_save_context_base;
 struct ssx3_native_save_device;
+struct ssx3_host_video_settings;
 struct ssx3_native_first_state_process {
+ struct ssx3_host_video_settings *video_settings;
  struct ssx3_native_game_process_context *process_context;
  struct ssx3_native_scene_lookup *lookup;
  /* Live process vector 37E018; actual process owner outlives the worker. */

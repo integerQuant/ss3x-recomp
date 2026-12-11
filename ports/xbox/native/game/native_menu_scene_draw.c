@@ -1,4 +1,5 @@
 #include "native_menu_scene_draw.h"
+#include "native_menu_scene_pose.h"
 #include "native_mesh_palette_page.h"
 #include "native_mesh_producer.h"
 #include "native_renderer_internal.h"
@@ -16,12 +17,13 @@ void ssx3_menu_scene_draw(struct ssx3_menu_scene_lifetime *actor_owner,
  if(!ssx3_menu_scene_lifetime_retain(borrow)){ssx3_renderer_native_fail(r);return;}
  struct ssx3_menu_mesh_scene *scene=ssx3_menu_scene_lifetime_scene(borrow);
  struct ssx3_render_world *world=r->owner->world;
- if(!scene||!scene->ready||scene->inverse_bind.count>64||
-    scene->inverse_bind.count>scene->pose_count||
-    (scene->inverse_bind.count&&(!scene->pose_current||!scene->inverse_bind.inverse_bind)))goto failed;
+ struct ssx3_menu_pose_snapshot *pose=scene?ssx3_menu_scene_pose_borrow(scene):NULL;
+ if(!scene||!scene->ready||scene->pose_pending||scene->inverse_bind.count>64||
+    scene->inverse_bind.count>scene->pose_count||!pose||scene->inverse_bind.count>pose->count||
+    (scene->inverse_bind.count&&!scene->inverse_bind.inverse_bind))goto failed;
  /* 149B10 uses the live pose as left source and inverse bind as right. */
  for(size_t i=0;i<scene->inverse_bind.count;i++) {
-  memcpy(world->menu_mesh_scratch[i],scene->pose_current[i],sizeof world->menu_mesh_scratch[i]);
+  memcpy(world->menu_mesh_scratch[i],pose->scaled[i],sizeof world->menu_mesh_scratch[i]);
   ssx3_native_matrix_multiply(world->menu_mesh_scratch[i],scene->inverse_bind.inverse_bind[i]);
  }
  if(!scene->separate_variants) {
@@ -40,7 +42,12 @@ void ssx3_menu_scene_draw(struct ssx3_menu_scene_lifetime *actor_owner,
      !ssx3_renderer_mesh_palette_build(r,(const float (*)[16])world->menu_mesh_scratch,
        scene->inverse_bind.count,call->local_influences,call->local_count,
        world->mesh_packed_influences,world->mesh_packed_store_variant))goto failed;
+  if(group->morph_weight_count<0||group->first_weight>pose->weight_count||
+     (size_t)group->morph_weight_count>pose->weight_count-group->first_weight)goto failed;
+  if(call->mesh.mesh.morph.target_count<0||(size_t)call->mesh.mesh.morph.target_count>(size_t)group->morph_weight_count)goto failed;
+  for(int i=0;i<call->mesh.mesh.morph.target_count;i++)if(!pose->weight_initialized[group->first_weight+(size_t)i])goto failed;
   struct ssx3_mesh_draw_input input={.scene_owner=borrow,.mesh=&call->mesh.mesh,
+    .morph_weights=pose->weights+group->first_weight,.morph_weight_count=(size_t)group->morph_weight_count,
     .material_selector=scene->material_selector,
     .special_raster=group->sort_key==2?type2_mode:other_mode,
     .raster_mode=0};
@@ -51,5 +58,6 @@ void ssx3_menu_scene_draw(struct ssx3_menu_scene_lifetime *actor_owner,
 failed:
  ssx3_renderer_native_fail(r);
 done:
+ ssx3_menu_scene_pose_release(&pose);
  ssx3_menu_scene_lifetime_release(&borrow);
 }

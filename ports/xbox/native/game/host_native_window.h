@@ -11,7 +11,7 @@ enum ssx3_native_window_code {SSX3_NATIVE_WINDOW_OK=0,SSX3_NATIVE_WINDOW_ARGUMEN
  SSX3_NATIVE_WINDOW_STATE,SSX3_NATIVE_WINDOW_CLOSING};
 struct ssx3_native_window_options {unsigned version,flags,event_capacity;
  uint32_t width,height;size_t maximum_readback_bytes;ssx3_frame_clock_prepared pacing;
- uint32_t source_width,source_height;size_t maximum_source_bytes,maximum_staging_bytes;};
+ uint32_t source_width,source_height;size_t maximum_source_bytes,maximum_staging_bytes;uint32_t startup_fallback_width,startup_fallback_height;};
 struct ssx3_native_window_state {uint64_t owner_generation,minimize_requests,restore_requests;
  struct ssx3_frame_present_state frame;struct ssx3_window_events_state events;
  unsigned needs_rebind,closing;};
@@ -55,6 +55,7 @@ struct ssx3_native_window_error {enum ssx3_native_window_code code;
  * positive cleanup. No Vulkan/source ownership transfer or expanded device grant.
  */
 enum ssx3_native_window_code ssx3_host_native_window_cooperative_close(ssx3_host_native_window *);
+enum ssx3_native_window_code ssx3_host_native_window_close_pending(ssx3_host_native_window *,unsigned *);
 enum ssx3_native_window_code ssx3_host_native_window_create(ssx3_host_native_window **,
  const struct ssx3_native_window_options *,struct ssx3_native_window_error *);
 enum ssx3_native_window_code ssx3_host_native_window_submit(ssx3_host_native_window *,
@@ -101,10 +102,20 @@ enum ssx3_native_window_code ssx3_host_native_window_gamma_release(
  ssx3_host_native_window *,struct ssx3_frame_gamma_receipt *);
 enum ssx3_native_window_code ssx3_host_native_window_gamma_runtime(
  ssx3_host_native_window *,const unsigned char[768],unsigned,unsigned *);
+struct ssx3_host_video_observation;
+struct ssx3_host_video_preferences;
+int ssx3_host_native_window_video_observe(ssx3_host_native_window *,struct ssx3_host_video_observation *);
+int ssx3_host_native_window_source_quiesce(ssx3_host_native_window *);
+int ssx3_host_native_window_source_extent(ssx3_host_native_window *,uint32_t,uint32_t);
+int ssx3_host_native_window_source_configuration(ssx3_host_native_window *,uint32_t,uint32_t,unsigned,unsigned);
+int ssx3_host_native_window_video_apply(ssx3_host_native_window *,const struct ssx3_host_video_preferences *,unsigned *);
+struct ssx3_host_video_capabilities;
+int ssx3_host_native_window_video_capabilities(ssx3_host_native_window *,struct ssx3_host_video_capabilities *);
 struct ssx3_vk_context;
 struct ssx3_vk_context *ssx3_host_native_window_shared_context(ssx3_host_native_window *);
 enum ssx3_native_window_code ssx3_host_native_window_display_enable(ssx3_host_native_window *);
 enum ssx3_native_window_code ssx3_host_native_window_display_pump(ssx3_host_native_window *);
+enum ssx3_native_window_code ssx3_host_native_window_display_drain(ssx3_host_native_window *);
 enum ssx3_native_window_code ssx3_host_native_window_display_stop(ssx3_host_native_window *);
 enum ssx3_native_window_code ssx3_host_native_window_display_command_owned(ssx3_host_native_window *,unsigned *);
 enum ssx3_native_window_code ssx3_host_native_window_gamma_finish_stopped(ssx3_host_native_window *,const unsigned char [768],unsigned *);

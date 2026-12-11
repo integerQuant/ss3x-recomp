@@ -62,5 +62,5 @@ void main() {
  /* Original unwritten primary result defaults to (0,0,0,1). */
  primary=vec4(0.0,0.0,0.0,1.0);
  fog_distance=native_fog_factor(clip_w,grid.fog_parameters,grid.fog_control);
- gl_Position=native_gpu_window_clip(window,clip_w,grid.target_extent.xy);
+ gl_Position=native_gpu_window_clip(window,clip_w,grid.target_extent);
 }

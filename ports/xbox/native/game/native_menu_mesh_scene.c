@@ -1,8 +1,10 @@
 #include "native_menu_mesh_scene.h"
+#include "native_menu_scene_pose.h"
 #include "native_renderer_owner.h"
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
+#include <errno.h>
 struct ssx3_menu_hierarchy_lease {
     struct ssx3_mesh_hierarchy_asset *value;
     int owned;
@@ -88,18 +90,24 @@ static int admit_scalar_map(struct ssx3_menu_mesh_scene_group *group)
 void ssx3_menu_mesh_scene_close(struct ssx3_menu_mesh_scene *scene)
 {
     if(!scene)return;
+    ssx3_menu_physics_pose_release(&scene->physics_history.current);
+    ssx3_menu_physics_pose_release(&scene->physics_history.previous);
+    scene->physics_history.cut=0;
     for(size_t g=0;g<scene->group_count;g++) {
         free(scene->groups[g].animation_scalar_map);
         scene->groups[g].animation_scalar_map=NULL;
         scene->groups[g].animation_scalar_count=0;
         scene->groups[g].animation_scalar_max=0;
     }
+    ssx3_menu_scene_pose_release(&scene->pose_snapshot);
+    ssx3_menu_scene_pose_release(&scene->previous_pose_snapshot);
+    ssx3_menu_scene_pose_origin_release(&scene->pose_origin);scene->pose_generation=scene->matrix_generation=0;scene->pose_error=0;scene->pose_pending=0;
     ssx3_mesh_palette_close(&scene->inverse_bind);
     free(scene->pose_current);free(scene->scaled_pose);free(scene->bone_transforms);
     free(scene->bone_positions);free(scene->bone_rotations);free(scene->bone_channel_offsets);
     scene->pose_current=scene->scaled_pose=NULL;scene->bone_transforms=NULL;
     scene->bone_positions=scene->bone_rotations=NULL;scene->bone_channel_offsets=NULL;scene->pose_count=0;
-    free(scene->weights);scene->weights=NULL;scene->weight_count=0;scene->matrix_mask=0;
+    free(scene->weights);free(scene->weight_initialized);scene->weights=NULL;scene->weight_initialized=NULL;scene->weight_count=0;scene->matrix_mask=0;
     for(size_t i=0;i<scene->hierarchy_count;i++)if(scene->hierarchies[i].owned) {
         ssx3_mesh_hierarchy_close(scene->hierarchies[i].value);
         free(scene->hierarchies[i].value);
@@ -251,7 +259,8 @@ enum ssx3_menu_mesh_scene_result ssx3_menu_mesh_scene_load(
         scene->pose_count=matrix_count;
     }
     scene->weights=weight_count?malloc(weight_count*sizeof *scene->weights):NULL;
-    if(weight_count&&!scene->weights){free(offsets);return SSX3_MENU_SCENE_NOMEM;}
+    scene->weight_initialized=weight_count?calloc(weight_count,1):NULL;
+    if(weight_count&&(!scene->weights||!scene->weight_initialized)){free(offsets);return SSX3_MENU_SCENE_NOMEM;}
     scene->weight_count=weight_count;
     for(size_t g=0;g<scene->group_count;g++) {
         struct ssx3_menu_mesh_scene_group *group=&scene->groups[g];
@@ -284,6 +293,8 @@ enum ssx3_menu_mesh_scene_result ssx3_menu_mesh_scene_load(
                     (size_t)group->morph_weight_count,&local,
                     renderer,registry,environment,outcome,partial_texture)!=SSX3_MENU_MESH_OK)
                     {free(offsets);return SSX3_MENU_SCENE_MESH_FAILED;}
+                if(call->mesh.mesh.morph.target_count>0)
+                    memset(scene->weight_initialized+group->first_weight,1,(size_t)call->mesh.mesh.morph.target_count);
                 if(scene->separate_variants) {
                     if(!snapshot(&call->local_influences,&call->local_count,&local)){free(offsets);return SSX3_MENU_SCENE_NOMEM;}
                     local.count=0;
@@ -313,5 +324,6 @@ enum ssx3_menu_mesh_scene_result ssx3_menu_mesh_scene_load(
                registry->count*sizeof *scene->saved_texture_cache);
         scene->saved_texture_count=registry->count;
     }
+    if(!ssx3_menu_scene_publish_pose(scene))return scene->pose_error==ENOMEM?SSX3_MENU_SCENE_NOMEM:SSX3_MENU_SCENE_INVALID;
     scene->ready=1;return SSX3_MENU_SCENE_OK;
 }

@@ -1,4 +1,5 @@
 #include "native_grid_class5_owner.h"
+#include "native_player_step_time.h"
 #include "native_grid_script_actor_ops.h"
 #include "native_grid_actor_process.h"
 #include "native_grid_actor_change_queue.h"
@@ -86,8 +87,18 @@ int ssx3_grid_class5_open(struct ssx3_grid_class5_actor **out,const struct ssx3_
 int ssx3_grid_class5_frame(struct ssx3_grid_class5_actor *a)
 {
  if(!a||!a->actor.bound)return EINVAL;if(a->retiring)return EBUSY;if(a->failure)return a->failure;
+ if(a->actor.contact_rate&&a->actor.contact_rate!=60)return EBUSY;
  int32_t frequency;int e=ssx3_native_game_process_frequency(a->process,&frequency);if(e)return e;
- e=ssx3_grid_deform_segments_frame(&a->segments,frequency,a->render->zero_vector);if(!e)e=publish(a);
+ e=ssx3_grid_deform_segments_frame(&a->segments,frequency,a->render->zero_vector);if(!e){a->actor.contact_rate=0;e=publish(a);}
+ if(e)a->failure=e;return e;
+}
+int ssx3_grid_class5_frame_time(struct ssx3_grid_class5_actor *a,const struct ssx3_player_step_time *time)
+{
+ int e=ssx3_player_step_time_validate(time);if(e)return e;
+ if(!a||!a->actor.bound)return EINVAL;if(a->retiring)return EBUSY;if(a->failure)return a->failure;
+ if(time->rate==90&&(!a->actor.process||a->actor.process->physics_rate!=90||!a->actor.process->physics_running))return EBUSY;
+ if(a->actor.contact_rate&&a->actor.contact_rate!=time->rate)return EBUSY;
+ e=ssx3_grid_deform_segments_frame_time(&a->segments,time,a->render->zero_vector);if(!e){a->actor.contact_rate=0;e=publish(a);}
  if(e)a->failure=e;return e;
 }
 int ssx3_grid_class5_close(struct ssx3_grid_class5_actor **slot)
@@ -123,6 +134,7 @@ static void replay_put(unsigned char *p,uint32_t word)
 int ssx3_grid_class5_replay_write(const struct ssx3_grid_class5_actor *a,struct ssx3_replay_frame *f)
 {
  if(!a||!f||f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1||!a->actor.bound||a->actor.source_class!=5||a->actor.kind!=SSX3_GRID_ACTOR_CLASS5)return EINVAL;
+ if(a->actor.process&&a->actor.process->physics_rate)return EBUSY;
  if(a->failure)return a->failure;if(a->retiring)return EBUSY;
  if(!a->object||a->actor.object!=a->object||a->object->actor!=&a->actor||a->object->retired||!a->strip||!a->packed_positions||!a->segments.nodes)return ENODATA;
  int32_t count=a->segments.count;int admission=ssx3_grid_deform_geometry_count(count);if(admission)return admission;
@@ -140,6 +152,7 @@ int ssx3_grid_class5_replay_write(const struct ssx3_grid_class5_actor *a,struct 
 int ssx3_grid_class5_replay_restore(struct ssx3_grid_class5_actor **out,const struct ssx3_grid_script_actor_services *s,unsigned bucket,struct ssx3_replay_frame *f)
 {
  if(!out||*out||!s||!s->actors||!s->actors->changes||!s->world||!s->scene||!s->process||!s->render||!s->render->renderer||!f||f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1||bucket!=1)return EINVAL;
+ if(s->actors->physics_rate)return EBUSY;
  if(s->world->closing||s->world->world!=s->render)return EBUSY;
  unsigned char base[16];int e=ssx3_replay_frame_read(f,base,sizeof base);if(e)return e;
  uint32_t type=replay_word(base),id=replay_word(base+4),handle=replay_word(base+8),flags=replay_word(base+12);if((type&0xffffu)!=5)return EINVAL;

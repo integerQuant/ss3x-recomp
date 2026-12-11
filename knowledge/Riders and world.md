@@ -109,3 +109,45 @@ Implement missing original producers and callers instead.
 Code: [rider initialization](../ports/xbox/native/game/native_player_process.c), [path regions](../ports/xbox/native/game/native_player_track_regions.c),
 [course progress](../ports/xbox/native/game/native_player_manager_state3_course_progress.c), [course transitions](../ports/xbox/native/game/native_gameplay_state_transition.c).
 See [Replay](Replay.md), [HUD/frontend](HUD%20and%20frontend.md) and [evidence](Evidence.md).
+
+## Rider pose discrepancies
+
+The owner reports feet clipping the snowboard, misplaced floor-clipping riders in
+the Metro City intro with an approximately 45-degree tilt, and occasional airborne
+trick-release snaps to neutral. These are separate observations without a reliable
+transition-specific reproduction.
+
+The primary skinned mesh draw incorrectly used unscaled bone matrices. Original
+pose generation produces both unscaled and scaled matrices; its primary palette
+multiplies the scaled matrices by inverse binds. Native now uses that same source
+and multiplication order for shared/separate mesh variants. The secondary draw
+intentionally retains its original unscaled source. Matrix allocation, initial
+identity scale, rider scale and pose-matrix update consumers were reviewed.
+This is a candidate for the foot/board discrepancy, not verified visual repair.
+Production-title compilation passed; runtime appearance qualification is pending.
+
+Reviewed marker angle extraction, relative-frame composition, board-relative foot
+IK, trick phases, ordinary animation-event intervals/advancement and the examined
+completion callback match original evidence. No demonstrated intro-placement or
+trick-exit defect follows from those matches; the exact actor/marker/animation and
+transition state remain open. No guessed offsets or replacement blend were added.
+
+An original Metro intro candidate positions riders relative to the first Human's
+authored spawn; the examined race-spawn directions are horizontal. Static review
+of transform helpers, aliasing, root composition, scale and the ordinary visible
+update path found no demonstrated placement mismatch. A movie-overlay path can
+advance scripts while skipping Player updates, but its transition draw does not
+draw Players, so it does not establish a fix for the reported image. The actual
+runtime task, character, clip, pose and floor contact remain unknown. The inspected
+original outer script/Player gate conditions also match the native branches.
+The candidate's initial selection resolves deterministically in the original Player
+bank. Offline clip/model inspection identifies rider, morph and board groups and
+local root channel mappings; those values still require the actual model, sample,
+blend, scale and Player transform before establishing world tilt or floor clearance.
+The original loader also rebases board-group parent indices before the global
+pose lookup, matching the native path. No placement correction was demonstrated.
+Default-off existing equipment tracing now records successful Script entry,
+motion and visible draw with the actual actor/task, clip/time, local and Player
+transforms, Scene publication identity and live/published hips/board roots.
+This is diagnostic preparation; the clipping cause remains unresolved.
+Controlled runtime evidence requires separate authorization.

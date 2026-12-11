@@ -1,0 +1,105 @@
+#define _POSIX_C_SOURCE 200809L
+#include "native_fixed_clock.h"
+#include <errno.h>
+#include <time.h>
+#define SECOND UINT64_C(1000000000)
+static int valid(const struct ssx3_native_fixed_clock *c)
+{
+ return c&&c->active==1&&c->paused<=1&&c->numerator&&c->numerator<=SECOND&&
+  c->denominator&&c->denominator<=SECOND&&c->last_ns>=c->origin_ns&&
+  (!c->paused||(c->pause_ns>=c->origin_ns&&c->pause_ns<=c->last_ns));
+}
+int ssx3_native_fixed_clock_now(uint64_t *out)
+{
+ if(!out)return EINVAL;
+ struct timespec t;if(clock_gettime(CLOCK_MONOTONIC,&t))return errno;
+ if(t.tv_sec<0||t.tv_nsec<0||t.tv_nsec>=1000000000L)return ERANGE;
+ if((uint64_t)t.tv_sec>(UINT64_MAX-(uint64_t)t.tv_nsec)/SECOND)return EOVERFLOW;
+ *out=(uint64_t)t.tv_sec*SECOND+(uint64_t)t.tv_nsec;return 0;
+}
+int ssx3_native_fixed_clock_start(struct ssx3_native_fixed_clock *c,uint64_t now,uint32_t numerator,uint32_t denominator)
+{
+ if(!c||!numerator||numerator>SECOND||!denominator||denominator>SECOND)return EINVAL;
+ if(c->active)return EBUSY;
+ uint64_t period=SECOND*denominator;
+ if(period>(uint64_t)numerator*10*SECOND)return ERANGE;
+ *c=(struct ssx3_native_fixed_clock){.origin_ns=now,.last_ns=now,.numerator=numerator,.denominator=denominator,.active=1};return 0;
+}
+int ssx3_native_fixed_clock_pending(const struct ssx3_native_fixed_clock *c,uint64_t *out)
+{
+ if(!valid(c)||!out)return EINVAL;
+ uint64_t elapsed=(c->paused?c->pause_ns:c->last_ns)-c->origin_ns;
+ __uint128_t earned=(__uint128_t)elapsed*c->numerator/(SECOND*c->denominator);
+ if(c->cancelled>UINT64_MAX-c->completed||earned>UINT64_MAX||earned<c->completed+c->cancelled)return EOVERFLOW;
+ *out=(uint64_t)earned-c->completed-c->cancelled;return 0;
+}
+int ssx3_native_fixed_clock_observe(struct ssx3_native_fixed_clock *c,uint64_t now,uint64_t *out)
+{
+ if(!valid(c)||!out)return EINVAL;
+ if(now<c->last_ns)return ERANGE;
+ struct ssx3_native_fixed_clock next=*c;next.last_ns=now;
+ uint64_t pending;int e=ssx3_native_fixed_clock_pending(&next,&pending);if(e)return e;
+ *c=next;*out=pending;return 0;
+}
+int ssx3_native_fixed_clock_complete(struct ssx3_native_fixed_clock *c,uint64_t count)
+{
+ uint64_t pending;int e=ssx3_native_fixed_clock_pending(c,&pending);if(e)return e;
+ if(count>pending)return EAGAIN;
+ c->completed+=count;return 0;
+}
+int ssx3_native_fixed_clock_cancel(struct ssx3_native_fixed_clock *c,uint64_t count)
+{
+ uint64_t pending;int e=ssx3_native_fixed_clock_pending(c,&pending);if(e)return e;
+ if(count>pending)return EAGAIN;
+ c->cancelled+=count;return 0;
+}
+static int deadline_after(const struct ssx3_native_fixed_clock *c,uint64_t index,uint64_t *out)
+{
+ if(!valid(c)||!out)return EINVAL;
+ if(c->paused)return EBUSY;
+ if(index==UINT64_MAX)return EOVERFLOW;
+ __uint128_t offset=((__uint128_t)(index+1)*SECOND*c->denominator+c->numerator-1)/c->numerator;
+ if(offset>UINT64_MAX-c->origin_ns)return EOVERFLOW;
+ *out=c->origin_ns+(uint64_t)offset;return 0;
+}
+int ssx3_native_fixed_clock_deadline(const struct ssx3_native_fixed_clock *c,uint64_t *out)
+{
+ uint64_t pending;int e=ssx3_native_fixed_clock_pending(c,&pending);if(e)return e;
+ return deadline_after(c,c->completed+c->cancelled,out);
+}
+static int delay_ms(const struct ssx3_native_fixed_clock *c,uint64_t index,uint32_t *out)
+{
+ if(!out)return EINVAL;
+ uint64_t deadline;int e=deadline_after(c,index,&deadline);if(e)return e;
+ uint64_t delta=deadline>c->last_ns?deadline-c->last_ns:0;
+ uint64_t ms=delta/1000000+(delta%1000000!=0);
+ if(ms>UINT32_MAX)return EOVERFLOW;
+ *out=ms?(uint32_t)ms:1;return 0;
+}
+int ssx3_native_fixed_clock_delay_ms(const struct ssx3_native_fixed_clock *c,uint32_t *out)
+{
+ uint64_t pending;int e=ssx3_native_fixed_clock_pending(c,&pending);if(e)return e;
+ return delay_ms(c,c->completed+c->cancelled,out);
+}
+int ssx3_native_fixed_clock_poll_delay_ms(const struct ssx3_native_fixed_clock *c,uint32_t *out)
+{
+ uint64_t pending;int e=ssx3_native_fixed_clock_pending(c,&pending);if(e)return e;
+ return delay_ms(c,c->completed+c->cancelled+pending,out);
+}
+int ssx3_native_fixed_clock_pause(struct ssx3_native_fixed_clock *c,uint64_t now)
+{
+ uint64_t pending;struct ssx3_native_fixed_clock next;
+ if(!valid(c))return EINVAL;next=*c;
+ int e=ssx3_native_fixed_clock_observe(&next,now,&pending);if(e)return e;
+ if(!next.paused){next.pause_ns=now;next.paused=1;}
+ *c=next;return 0;
+}
+int ssx3_native_fixed_clock_resume(struct ssx3_native_fixed_clock *c,uint64_t now)
+{
+ if(!valid(c))return EINVAL;
+ if(!c->paused)return EBUSY;
+ if(now<c->last_ns)return ERANGE;
+ uint64_t paused=now-c->pause_ns;
+ if(paused>UINT64_MAX-c->origin_ns)return EOVERFLOW;
+ c->origin_ns+=paused;c->last_ns=now;c->pause_ns=0;c->paused=0;return 0;
+}

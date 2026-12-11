@@ -53,3 +53,125 @@ Snow Jam run then reached 40 seconds/21% progress and opened Pause without the
 previous MAIN input failure. It later stopped in Player input processing, a separate
 consumer boundary. Physical feedback, disconnect/reconnect and runtime failure/reuse
 remain unqualified. No further game runs are planned; see [gameplay status](Gameplay%20status.md).
+
+## Boost binding
+
+The owner requests the default boost button to remain X, with the Uber board-grab
+modifier on LT. The authentic default action map already separates BoostPressed/
+BoostHeld from Tweak: boost uses X and Tweak uses the left trigger. The native
+input encoder writes Tweak into the airborne packet's held bit; trick progression
+uses that bit for its modified/Uber phases alongside the selected trick action.
+Face-button trick selection remains separate from the modifier.
+
+The action owner now retains each original map's own boost expressions. The
+incorrect native override that copied the alternate layout's left-trigger boost
+expressions into the default layout is removed. Jump, menus, trick selection and
+encoded Replay packet meaning retain their original paths. No raw SDL button
+swap or user-save edit is needed. Source review and production-title
+compilation passed. Physical 8BitDo trigger/Uber behavior remains unqualified.
+
+## Cross-rate observations
+
+[Timing ownership](Gameplay%20frames.md#input-observations-and-contact-retention)
+owns raw polling windows, retained history and qualification. The native process
+now opens a [decoded reader](../ports/xbox/native/game/native_decoded_input.c)
+through its actual Source registration gate and calibration. Allocation precedes
+registration; any published cursor remains owned after a later registration error.
+
+The reader stages one ordered observation ending by its cutoff. A validated loan
+keeps decoded controls immutable until release or commit; only acknowledgement
+installs decoder history. Held views clear transient edges without advancing
+repeat/debounce or creating samples. Zero-count observations remain unknown and
+use the original count-zero update, so reconnect restarts the original debounce
+without inventing a release. Cancellation blocks new work and joins any borrowed
+view before unregistering the actual cursor. Each reader requires serialized use;
+calibration is captured at open time.
+
+The real [Player packet encoder](../ports/xbox/native/game/native_player_input.c)
+now copies its current controls once before action evaluation. Existing legacy
+and Mission playback values, evaluation order, X boost/LT modifier and two-word
+Replay meaning remain unchanged. A separate Human candidate encoder accepts a
+validated decoded loan only from its actual process/port/controller binding.
+Unknown channels decline; playback controllers cannot masquerade as live input.
+This adapter does not record new-rate input into old Replay data. Selecting and
+committing these observations on actual physics steps still requires the rate split.
+
+Main and independent source review and optimized Debug title/lifecycle builds
+passed. Isolated CPU checks passed real reader-capacity refusal, ordered queued
+observations, cutoff/held/stale-loan handling, original reconnect timing, press and
+release edges, malformed-row refusal and borrowed cancellation/retirement. Existing
+packet reference cases passed for every represented submode and numeric boundary.
+These use declared component data; real device/Human lifecycle and 90 Hz gameplay
+remain unqualified. No game, media, window or GPU run was performed.
+
+## Immutable controls for Player steps
+
+The [Source owner](../ports/xbox/native/game/native_process_input.c) now publishes
+an immutable four-port control snapshot after a real legacy row advances and all
+four decoders succeed. It copies only initialized control cells; count zero stays
+unknown. Publication sequence is a native identity, not a polling timestamp or
+physics completion. An unpublished owner declines borrowing. A held snapshot
+retains its private origin/data across later publications and owner close; a new
+owner cannot accept an older lifetime's snapshot.
+
+The actual [Player transaction](../ports/xbox/native/game/native_player_step_inputs.c)
+borrows the selected roster's Source snapshots before committing its step. It
+validates controller, port, action map and origin. The Human packet reader uses
+the frozen controls at its actual input index, retaining the existing submode
+codec and legacy Replay call. Literal playback controllers and AI virtual packets
+keep their existing paths. Bind failure releases acquired loans without publishing
+a step receipt; completion and abort release them after their real child joins.
+
+Checked consumption distinguishes no data from failure after advancing a row.
+Decode/publication failure retains the consumed outcome and stops further Source
+consumption; the game loop propagates the error instead of silently continuing.
+The old publication remains intact. Source/worker initialization, publication,
+borrowing and retirement share the process lock; capture/publication retirement
+uses replay-lock then process-lock order. Typed lifecycle receipts let the real
+GameProcess keep completed initialization/close flags even if a later unlock
+reports an error, preserving first retirement errors for the enclosing title.
+
+Main/independent source review and optimized Debug title/lifecycle builds passed.
+CPU checks passed declared snapshot copy/old-view/unknown/failed-publication/
+close/reuse, successful and partial real-consumer row decoding, held/pressed
+observation separation through the action codec, existing packet references and
+empty-manager cancellation. Real Source/controller/Human/worker and mutex-failure
+execution remain unqualified. No game, media, window or GPU run occurred.
+This implements the current 60 Hz Source publication path; causal 90 Hz cutoffs,
+event scheduling and versioned Replay remain unfinished.
+
+## Input event delivery within physics steps
+
+The [shared causal owner](../ports/xbox/native/game/native_player_causal_input.c)
+registers one real decoded reader per Source before physics admission. Riders on
+that Source use the same immutable four-port observation at a step cutoff;
+separate readers cannot select different captured batches for those ports.
+Preparation opens all required readers, closes unused Sources and validates
+current device, controls, action-map and roster identity before a Step prefix.
+Eligible zero-count channels remain genuine unknown input and use the ordinary
+zero-control encoder. EAGAIN means no eligible captured observation exists.
+
+A nonblocking replay-mutex barrier verifies that capture/publication has completed
+through the cutoff and that actual monotonic time is strictly later. It never
+waits while the capture worker may need MAIN. Before starting the physics clock,
+a baseline drains real observations through the exact epoch without delivering
+pre-epoch edges as gameplay. Later new observations retain their edges; extra
+physics reads hold the last committed state without repeating edges or aging
+controls again. Finite timeline capacity remains a real backpressure boundary.
+
+The [Human reader](../ports/xbox/native/game/native_player_input.c) borrows that
+shared loan only at its validated owned input index/cutoff. The whole input pass
+acknowledges each Source once after all actual packet consumers finish, including
+Replay substitution. Partial commits and first operation/cleanup errors remain
+terminal and retained; abort releases remaining loans and cancels real readers.
+No Human pointers survive a prepared pass. Original 60 Hz frozen publications
+and packet fields keep their existing path. The earlier publication-delivery
+receipt retains scoped CPU evidence; it does not activate this causal route.
+
+Actual 90 Hz execution remains guarded pending outer-loop, consumer/event, world
+and versioned Replay integration. Main/independent review and optimized Debug
+title/lifecycle builds passed. CPU declared-data checks passed baseline edge
+retirement, held input and post-epoch deadline delivery; genuine empty Manager
+frame-abort/reuse and original packet references also passed. Source/device/
+multi-rider execution, capture contention, failure retirement and live cross-rate
+behavior remain unqualified. No game, media, window or GPU ran.

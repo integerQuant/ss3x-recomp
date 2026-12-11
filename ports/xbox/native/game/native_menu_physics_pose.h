@@ -1,0 +1,15 @@
+#ifndef SSX3_NATIVE_MENU_PHYSICS_POSE_H
+#define SSX3_NATIVE_MENU_PHYSICS_POSE_H
+#include "native_physics_stamp.h"
+#include <stdint.h>
+struct ssx3_menu_mesh_scene;struct ssx3_menu_pose_snapshot;
+struct ssx3_menu_physics_pose {struct ssx3_native_physics_stamp time;uint64_t cut;struct ssx3_menu_pose_snapshot *pose;float scale[4];};
+struct ssx3_menu_physics_history {struct ssx3_menu_physics_pose current,previous;uint64_t cut;};
+int ssx3_menu_scene_physics_prepare(struct ssx3_menu_mesh_scene *,const struct ssx3_native_physics_stamp *,struct ssx3_menu_physics_pose *);
+int ssx3_menu_scene_physics_admit(struct ssx3_menu_mesh_scene *,const struct ssx3_menu_physics_pose *);
+void ssx3_menu_scene_physics_commit(struct ssx3_menu_mesh_scene *,struct ssx3_menu_physics_pose *);
+void ssx3_menu_physics_pose_release(struct ssx3_menu_physics_pose *);
+int ssx3_menu_scene_physics_cut(struct ssx3_menu_mesh_scene *);
+int ssx3_menu_scene_physics_pair(struct ssx3_menu_mesh_scene *,struct ssx3_menu_physics_pose *,struct ssx3_menu_physics_pose *);
+int ssx3_menu_physics_sample(const struct ssx3_menu_physics_pose *,const struct ssx3_menu_physics_pose *,float,struct ssx3_menu_pose_snapshot **);
+#endif

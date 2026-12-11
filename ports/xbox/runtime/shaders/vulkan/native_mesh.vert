@@ -66,5 +66,5 @@ void main() {
                     native_gpu_dot(vector,mesh.projected_normal_rows[1]));
  } else reflected_uv=vec2(0.0);
  fog_factor=native_fog_factor(clip.w,raster.fog_parameters,raster.fog_control);
- gl_Position=native_gpu_window_clip(window,clip.w,raster.target_extent.xy);
+ gl_Position=native_gpu_window_clip(window,clip.w,raster.target_extent);
 }

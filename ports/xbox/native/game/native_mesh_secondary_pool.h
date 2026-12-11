@@ -5,6 +5,7 @@
 #include <stdint.h>
 struct ssx3_renderer;
 struct ssx3_native_mesh;
+struct ssx3_mesh_morph_snapshot;
 struct ssx3_menu_scene_lifetime;
 struct ssx3_command_banks;
 /* 1CD0C0 reads the live mesh and selected renderer palette, and uploads the
@@ -13,6 +14,7 @@ struct ssx3_mesh_secondary_command {
  struct ssx3_command base;
  struct ssx3_menu_scene_lifetime *scene_owner;
  struct ssx3_native_mesh *mesh;
+ struct ssx3_mesh_morph_snapshot *morph_snapshot;
  uint32_t palette_selector;
  struct ssx3_mesh_part_palette *part_palettes;size_t part_palette_count;
  float draw_vector[4];
@@ -25,5 +27,5 @@ int ssx3_renderer_mesh_secondary_pools_close(struct ssx3_renderer *);
  * this operation; the caller also holds a strong scene operation loan.
  * Additional callers require their own real backing owner. */
 void ssx3_native_produce_mesh_secondary(struct ssx3_renderer *,struct ssx3_command_banks *,
- struct ssx3_menu_scene_lifetime *,struct ssx3_native_mesh *,const float draw_vector[4]);
+ struct ssx3_menu_scene_lifetime *,struct ssx3_native_mesh *,const float *,size_t,const float draw_vector[4]);
 #endif

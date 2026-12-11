@@ -8,6 +8,7 @@ struct ssx3_character_process;struct ssx3_game_services_data;struct ssx3_game_mo
 struct ssx3_frontend_map_catalog;struct ssx3_animation_process;struct ssx3_menu_animation_catalog;
 struct ssx3_game_random;struct ssx3_course_progress;struct ssx3_surface_properties_cache;
 struct ssx3_wscript_process;
+struct ssx3_player_step;
 /* Shared Player fields written by 25610/264E0, not a second packed Player.
  * A failed native reset is terminal until real destruction; it must not replay
  * preceding geometry, random selection, authored Sound events or WScript work. */
@@ -25,6 +26,7 @@ struct ssx3_player_reset_state {
 /* Actual stable owner borrows for one serialized Source operation. Tuning
  * pointers refer to live process cells. PlayerManager owns the game tick. */
 struct ssx3_player_reset_services {
+ const struct ssx3_player_step *physics_step;uint64_t physics_step_sequence,physics_step_generation;
  struct ssx3_player_world_owner *world;
  struct ssx3_renderer *renderer;const struct ssx3_render_world *render_world;
  const struct ssx3_player_effects_process *effects;

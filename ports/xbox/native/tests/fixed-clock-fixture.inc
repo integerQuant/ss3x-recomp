@@ -1,0 +1,175 @@
+#include "native_fixed_clock.h"
+#include "native_game_scheduler.h"
+#include "native_execution_manager.h"
+#include "native_engine_tick.h"
+#include "native_process_callbacks.h"
+#include "native_timer_service.h"
+#define FC_CHECK(x) do { if(!(x)){fprintf(stderr,"FIXED_CLOCK_FAILURE line=%d: %s\n",__LINE__,#x);exit(1);} } while(0)
+
+static uint64_t fc_now(void)
+{uint64_t n=0;FC_CHECK(!ssx3_native_fixed_clock_now(&n));return n;}
+static void fc_sleep(void)
+{struct timespec t={0,1000000};nanosleep(&t,NULL);}
+static void fc_empty_timer(void *p){(void)p;}
+struct fc_engine {struct ssx3_native_engine_tick engine;atomic_uint updates;};
+static void fc_update(struct ssx3_native_engine_tick *engine)
+{struct fc_engine *f=(struct fc_engine *)engine;atomic_fetch_add(&f->updates,1);}
+static const struct ssx3_native_engine_tick_ops fc_ops={fc_update};
+struct fc_rearm_engine {struct ssx3_native_engine_tick engine;pthread_mutex_t mutex;pthread_cond_t cond;int entered,released;atomic_uint updates;};
+static void fc_rearm_update(struct ssx3_native_engine_tick *engine)
+{
+ struct fc_rearm_engine *f=(struct fc_rearm_engine *)engine;atomic_fetch_add(&f->updates,1);
+ FC_CHECK(!pthread_mutex_lock(&f->mutex));f->entered=1;FC_CHECK(!pthread_cond_broadcast(&f->cond));
+ while(!f->released)FC_CHECK(!pthread_cond_wait(&f->cond,&f->mutex));
+ FC_CHECK(!pthread_mutex_unlock(&f->mutex));
+}
+static const struct ssx3_native_engine_tick_ops fc_rearm_ops={fc_rearm_update};
+static void fc_rearm_failure(struct ssx3_native_timer_service *timers)
+{
+ struct fc_rearm_engine f={.engine={.ops=&fc_rearm_ops,.step=1.0f}};
+ struct ssx3_native_execution_manager *execution=NULL;struct ssx3_native_timer_handle handles[62];int e=0;
+ FC_CHECK(!pthread_mutex_init(&f.mutex,NULL));FC_CHECK(!pthread_cond_init(&f.cond,NULL));atomic_init(&f.updates,0);
+ FC_CHECK(ssx3_native_execution_manager_open(&execution,timers,&f.engine,90,&e));
+ uint64_t deadline=fc_now()+UINT64_C(1500000000);int entered=0;
+ while(fc_now()<deadline){FC_CHECK(!pthread_mutex_lock(&f.mutex));entered=f.entered;FC_CHECK(!pthread_mutex_unlock(&f.mutex));if(entered)break;fc_sleep();}
+ FC_CHECK(entered);
+ for(unsigned i=0;i<62;i++)FC_CHECK(ssx3_native_timer_arm_one_shot(timers,60000,fc_empty_timer,NULL,NULL,&handles[i],&e));
+ FC_CHECK(!pthread_mutex_lock(&f.mutex));f.released=1;FC_CHECK(!pthread_cond_broadcast(&f.cond));FC_CHECK(!pthread_mutex_unlock(&f.mutex));
+ int status=0;while(fc_now()<deadline){status=ssx3_native_execution_manager_status(execution);if(status)break;fc_sleep();}
+ FC_CHECK(status==ENOSPC);
+ struct ssx3_native_execution_retirement out={0};
+ FC_CHECK(!ssx3_native_execution_manager_close_continue(&execution,&e,&out));
+ FC_CHECK(!execution&&e==ENOSPC&&out.completed&&out.operation_error==ENOSPC&&!out.cleanup_error);
+ FC_CHECK(f.engine.count==1&&atomic_load(&f.updates)==1);
+ for(unsigned i=0;i<62;i++)FC_CHECK(ssx3_native_timer_cancel(timers,handles[i],&e));
+ FC_CHECK(!pthread_cond_destroy(&f.cond));FC_CHECK(!pthread_mutex_destroy(&f.mutex));
+}
+struct fc_gate {pthread_mutex_t mutex;pthread_cond_t cond;int entered,released;atomic_uint returned;struct ssx3_native_game_scheduler *scheduler;uint64_t completed;};
+static void fc_tick(void *p)
+{
+ struct fc_gate *g=p;FC_CHECK(!pthread_mutex_lock(&g->mutex));
+ if(!g->entered){struct ssx3_native_fixed_clock clock={0};FC_CHECK(!ssx3_native_game_scheduler_clock_snapshot(g->scheduler,&clock));g->completed=clock.completed;
+  g->entered=1;FC_CHECK(!pthread_cond_broadcast(&g->cond));while(!g->released)FC_CHECK(!pthread_cond_wait(&g->cond,&g->mutex));}
+ FC_CHECK(!pthread_mutex_unlock(&g->mutex));atomic_fetch_add(&g->returned,1);
+}
+static void fc_component(void)
+{
+ const uint32_t rates[][2]={{60,1},{90,1},{144,1},{60000,1001}};
+ for(unsigned i=0;i<4;i++){
+  struct ssx3_native_fixed_clock c={0};uint64_t n=0,d=0;const uint64_t origin=123456789;
+  FC_CHECK(!ssx3_native_fixed_clock_start(&c,origin,rates[i][0],rates[i][1]));
+  uint64_t period=UINT64_C(1000000000)*rates[i][1];
+  uint64_t first=(period+rates[i][0]-1)/rates[i][0];
+  FC_CHECK(!ssx3_native_fixed_clock_deadline(&c,&d)&&d==origin+first);
+  FC_CHECK(!ssx3_native_fixed_clock_observe(&c,d-1,&n)&&n==0);
+  FC_CHECK(!ssx3_native_fixed_clock_observe(&c,d,&n)&&n==1);
+  FC_CHECK(!ssx3_native_fixed_clock_complete(&c,1));
+  FC_CHECK(!ssx3_native_fixed_clock_deadline(&c,&d)&&d==origin+(2*period+rates[i][0]-1)/rates[i][0]);
+  FC_CHECK(!ssx3_native_fixed_clock_observe(&c,origin+period,&n)&&n==rates[i][0]-1);
+  FC_CHECK(!ssx3_native_fixed_clock_complete(&c,n));
+  FC_CHECK(!ssx3_native_fixed_clock_deadline(&c,&d)&&d==origin+period+first);
+ }
+ struct ssx3_native_fixed_clock a={0},b={0};uint64_t n=0,d=0;
+ FC_CHECK(!ssx3_native_fixed_clock_start(&a,0,60,1));FC_CHECK(!ssx3_native_fixed_clock_start(&b,0,90,1));
+ FC_CHECK(!ssx3_native_fixed_clock_observe(&a,100000000,&n)&&n==6);
+ FC_CHECK(!ssx3_native_fixed_clock_observe(&b,100000000,&n)&&n==9);
+ FC_CHECK(!ssx3_native_fixed_clock_complete(&a,6));FC_CHECK(!ssx3_native_fixed_clock_complete(&b,9));
+ FC_CHECK(!ssx3_native_fixed_clock_deadline(&a,&d)&&d==116666667);
+ FC_CHECK(!ssx3_native_fixed_clock_deadline(&b,&d)&&d==111111112);
+ struct ssx3_native_fixed_clock c={0};FC_CHECK(!ssx3_native_fixed_clock_start(&c,100,90,1));
+ FC_CHECK(!ssx3_native_fixed_clock_observe(&c,UINT64_C(3600000000100),&n)&&n==324000);
+ uint32_t delay=0;FC_CHECK(!ssx3_native_fixed_clock_delay_ms(&c,&delay)&&delay==1);
+ FC_CHECK(!ssx3_native_fixed_clock_poll_delay_ms(&c,&delay)&&delay==12);
+ FC_CHECK(!ssx3_native_fixed_clock_complete(&c,100));FC_CHECK(!ssx3_native_fixed_clock_cancel(&c,200));
+ FC_CHECK(c.completed==100&&c.cancelled==200);
+ FC_CHECK(!ssx3_native_fixed_clock_pending(&c,&n)&&n==323700);
+ struct ssx3_native_fixed_clock saved=c;
+ FC_CHECK(ssx3_native_fixed_clock_complete(&c,n+1)==EAGAIN&&!memcmp(&c,&saved,sizeof c));
+ FC_CHECK(ssx3_native_fixed_clock_cancel(&c,n+1)==EAGAIN&&!memcmp(&c,&saved,sizeof c));
+ FC_CHECK(ssx3_native_fixed_clock_observe(&c,c.last_ns-1,&n)==ERANGE&&!memcmp(&c,&saved,sizeof c));
+ FC_CHECK(!ssx3_native_fixed_clock_pause(&c,c.last_ns));
+ FC_CHECK(!ssx3_native_fixed_clock_observe(&c,c.last_ns+1000000000,&n)&&n==323700);
+ FC_CHECK(!ssx3_native_fixed_clock_resume(&c,c.last_ns));FC_CHECK(!ssx3_native_fixed_clock_pending(&c,&n)&&n==323700);
+ struct ssx3_native_fixed_clock edge={0};FC_CHECK(!ssx3_native_fixed_clock_start(&edge,UINT64_MAX-10,60,1));
+ FC_CHECK(ssx3_native_fixed_clock_deadline(&edge,&d)==EOVERFLOW);
+ FC_CHECK(!ssx3_native_fixed_clock_pause(&edge,UINT64_MAX-10));
+ FC_CHECK(!ssx3_native_fixed_clock_resume(&edge,UINT64_MAX));
+ FC_CHECK(ssx3_native_fixed_clock_deadline(&edge,&d)==EOVERFLOW);
+}
+static void fc_integration(void)
+{
+ int e=0;struct ssx3_native_timer_service *timers=NULL;struct ssx3_native_game_scheduler *scheduler=NULL;
+ struct ssx3_native_execution_manager *execution=NULL;struct ssx3_process_callbacks callbacks;
+ struct ssx3_native_timer_handle handles[63];
+ struct fc_engine f={.engine={.ops=&fc_ops,.step=1.0f}};atomic_init(&f.updates,0);
+ FC_CHECK(ssx3_native_numeric_thread_init());FC_CHECK(ssx3_native_timer_service_open(&timers,&e));
+ for(unsigned i=0;i<63;i++)FC_CHECK(ssx3_native_timer_arm_one_shot(timers,60000,fc_empty_timer,NULL,NULL,&handles[i],&e));
+ ssx3_process_callbacks_init(&callbacks,NULL);
+ FC_CHECK(!ssx3_native_game_scheduler_open(&scheduler,&callbacks,timers,&e)&&e==ENOSPC&&!scheduler);
+ FC_CHECK(!ssx3_native_execution_manager_open(&execution,timers,&f.engine,90,&e)&&e==ENOSPC&&!execution);
+ for(unsigned i=0;i<63;i++)FC_CHECK(ssx3_native_timer_cancel(timers,handles[i],&e));
+ fc_rearm_failure(timers);
+ ssx3_process_callbacks_init(&callbacks,NULL);FC_CHECK(ssx3_native_game_scheduler_open(&scheduler,&callbacks,timers,&e));
+ struct fc_gate gate={.scheduler=scheduler};FC_CHECK(!pthread_mutex_init(&gate.mutex,NULL));FC_CHECK(!pthread_cond_init(&gate.cond,NULL));atomic_init(&gate.returned,0);
+ FC_CHECK(ssx3_native_game_scheduler_set_tick_callback(scheduler,0,fc_tick,&gate));
+ FC_CHECK(ssx3_native_execution_manager_open(&execution,timers,&f.engine,90,&e));
+ uint64_t deadline=fc_now()+UINT64_C(1500000000);int entered=0;
+ while(fc_now()<deadline){FC_CHECK(!pthread_mutex_lock(&gate.mutex));entered=gate.entered;FC_CHECK(!pthread_mutex_unlock(&gate.mutex));if(entered&&atomic_load(&f.updates)>=12)break;fc_sleep();}
+ FC_CHECK(entered&&atomic_load(&f.updates)>=12);
+ struct ssx3_native_fixed_clock held={0};uint64_t retained=0;
+ FC_CHECK(!ssx3_native_game_scheduler_clock_snapshot(scheduler,&held));
+ FC_CHECK(!ssx3_native_fixed_clock_pending(&held,&retained)&&retained>=5);
+ FC_CHECK(held.completed==gate.completed);
+ FC_CHECK(ssx3_native_game_scheduler_elapsed_ticks(scheduler)==(uint32_t)(held.completed+1));
+ FC_CHECK(!ssx3_native_game_scheduler_set_tick_callback(scheduler,0,fc_tick,&gate));
+ FC_CHECK(!ssx3_native_game_scheduler_set_tick_callback(scheduler,0,NULL,NULL));
+ FC_CHECK(!ssx3_native_game_scheduler_close(&scheduler,&e)&&e==EBUSY&&scheduler);
+ FC_CHECK(!pthread_mutex_lock(&gate.mutex));gate.released=1;FC_CHECK(!pthread_cond_broadcast(&gate.cond));FC_CHECK(!pthread_mutex_unlock(&gate.mutex));
+ uint64_t pending=1;struct ssx3_native_fixed_clock drained={0};
+ while(fc_now()<deadline){FC_CHECK(!ssx3_native_game_scheduler_clock_snapshot(scheduler,&drained));FC_CHECK(!ssx3_native_fixed_clock_pending(&drained,&pending));if(!pending&&drained.completed>=held.completed+retained)break;fc_sleep();}
+ FC_CHECK(!pending&&drained.completed>=held.completed+retained&&atomic_load(&gate.returned)>=retained);
+ int removed=0;while(fc_now()<deadline){if(ssx3_native_game_scheduler_set_tick_callback(scheduler,0,NULL,NULL)){removed=1;break;}fc_sleep();}FC_CHECK(removed);
+ FC_CHECK(ssx3_native_execution_manager_stop_timer(execution,&e));FC_CHECK(ssx3_native_execution_manager_close(&execution,&e)&&!execution);
+ unsigned before=atomic_load(&f.updates);FC_CHECK(ssx3_native_execution_manager_open(&execution,timers,&f.engine,60,&e));
+ while(fc_now()<deadline&&atomic_load(&f.updates)<before+2)fc_sleep();FC_CHECK(atomic_load(&f.updates)>=before+2);
+ FC_CHECK(ssx3_native_execution_manager_close(&execution,&e)&&!execution);
+ FC_CHECK(ssx3_native_game_scheduler_close(&scheduler,&e)&&!scheduler);
+ FC_CHECK(ssx3_native_timer_service_close(&timers,&e)&&!timers);
+ FC_CHECK(!pthread_cond_destroy(&gate.cond));FC_CHECK(!pthread_mutex_destroy(&gate.mutex));
+}
+static void check_fixed_clock(void)
+{fc_component();fc_integration();fprintf(stderr,"NATIVE_FIXED_CLOCK_PASS pure_component_and_cpu_timer_owners\n");}
+struct fc_wait_task {struct ssx3_native_execution_task task;atomic_int ran;};
+static void fc_wait_task_run(struct ssx3_native_execution_task *task)
+{struct fc_wait_task *t=(void *)task;atomic_store(&t->ran,1);}
+struct fc_wait_foreign {struct ssx3_native_execution_manager *manager;int ok,error;enum ssx3_native_execution_wait_reason reason;};
+static void *fc_wait_foreign_run(void *context)
+{struct fc_wait_foreign *f=context;f->ok=ssx3_native_execution_manager_wait_until(f->manager,0,&f->reason,&f->error);return NULL;}
+static void check_execution_wait_until(void)
+{
+ int e=0;struct ssx3_native_timer_service *timers=NULL;struct ssx3_native_execution_manager *execution=NULL;
+ struct fc_engine f={.engine={.ops=&fc_ops,.step=1.0f}};atomic_init(&f.updates,0);
+ FC_CHECK(ssx3_native_numeric_thread_init());FC_CHECK(ssx3_native_timer_service_open(&timers,&e));
+ FC_CHECK(ssx3_native_execution_manager_open(&execution,timers,&f.engine,1,&e));
+ enum ssx3_native_execution_wait_reason reason;uint64_t deadline=fc_now()+UINT64_C(5000000);
+ FC_CHECK(ssx3_native_execution_manager_wait_until(execution,deadline,&reason,&e)&&reason==SSX3_EXECUTION_WAIT_DEADLINE&&fc_now()>=deadline);
+ struct fc_wait_foreign foreign={.manager=execution};pthread_t thread;
+ FC_CHECK(!pthread_create(&thread,NULL,fc_wait_foreign_run,&foreign));FC_CHECK(!pthread_join(thread,NULL));FC_CHECK(!foreign.ok&&foreign.error==EPERM);
+ struct fc_wait_task task={.task={.run=fc_wait_task_run}};atomic_init(&task.ran,0);
+ FC_CHECK(ssx3_native_execution_manager_submit(execution,&task.task,&e));
+ uint64_t limit=fc_now()+UINT64_C(2000000000);
+ while(ssx3_native_execution_manager_pending(execution)&&fc_now()<limit)fc_sleep();
+ FC_CHECK(!ssx3_native_execution_manager_pending(execution)&&atomic_load(&task.ran));
+ FC_CHECK(ssx3_native_execution_manager_wait_until(execution,0,&reason,&e)&&reason==SSX3_EXECUTION_WAIT_ACK);
+ FC_CHECK(ssx3_native_execution_manager_wait_until(execution,0,&reason,&e)&&reason==SSX3_EXECUTION_WAIT_DEADLINE);
+ FC_CHECK(ssx3_native_execution_manager_wait_until(execution,limit,&reason,&e)&&reason==SSX3_EXECUTION_WAIT_ACK&&atomic_load(&f.updates)>0);
+ FC_CHECK(ssx3_native_execution_manager_stop_timer(execution,&e));
+ FC_CHECK(ssx3_native_execution_manager_wait_until(execution,0,&reason,&e)&&reason==SSX3_EXECUTION_WAIT_CANCELLED);
+ FC_CHECK(ssx3_native_execution_manager_close(&execution,&e)&&!execution);
+ FC_CHECK(ssx3_native_execution_manager_open(&execution,timers,&f.engine,1,&e));
+ FC_CHECK(ssx3_native_execution_manager_wait_until(execution,0,&reason,&e)&&reason==SSX3_EXECUTION_WAIT_DEADLINE);
+ FC_CHECK(ssx3_native_execution_manager_close(&execution,&e)&&!execution);
+ FC_CHECK(ssx3_native_timer_service_close(&timers,&e)&&!timers);
+ fprintf(stderr,"NATIVE_EXECUTION_WAIT_PASS cpu_timer_worker_owners\n");
+}
+#undef FC_CHECK

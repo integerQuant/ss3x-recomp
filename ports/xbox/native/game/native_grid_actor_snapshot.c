@@ -67,7 +67,7 @@ static int record_size(const struct ssx3_grid_actor *a,size_t *size)
 int ssx3_grid_actor_snapshot_write(struct ssx3_grid_actor_process *p,unsigned bucket,struct ssx3_replay_frame *frame,uint32_t *written)
 {
  if(!p||!p->changes||bucket>=9||!frame||!written)return EINVAL;
- *written=0;
+ *written=0;if(p->physics_rate)return EBUSY;
  struct ssx3_grid_actor_bucket *b=&p->buckets[bucket];
  if(b->retiring||b->merge_active||b->merge_running||b->retirement_kind||p->retirement_owned_active)return EBUSY;
  uint32_t count=0;int first_unsupported=0;
@@ -113,7 +113,7 @@ int ssx3_grid_actor_snapshot_write(struct ssx3_grid_actor_process *p,unsigned bu
 }
 int ssx3_grid_actor_snapshot_bucket8_write(struct ssx3_grid_actor_process *p,struct ssx3_replay_frame *frame,uint32_t *written)
 {
- if(!p||!p->changes||!frame||!written)return EINVAL;*written=0;
+ if(!p||!p->changes||!frame||!written)return EINVAL;*written=0;if(p->physics_rate)return EBUSY;
  struct ssx3_grid_actor_bucket *b=&p->buckets[8];if(b->retiring||b->merge_active||b->merge_running||b->retirement_kind||p->retirement_owned_active)return EBUSY;
  uint32_t count=0;for(struct ssx3_grid_actor *a=b->active.first;a;a=a->next){
   if(a->process!=p||a->bucket!=8||a->pending||!a->bound||!a->object)return EINVAL;
@@ -248,13 +248,13 @@ static int restore_saved(struct ssx3_grid_actor_snapshot_restore *o)
 int ssx3_grid_actor_snapshot_restore_producers(struct ssx3_grid_actor_snapshot_restore *o,const struct ssx3_grid_script_actor_services *s,
  unsigned bucket,struct ssx3_replay_frame *frame,int *completed)
 {
- if(!completed)return EINVAL;*completed=0;int e=restore_prepare(o,s,bucket,frame);if(e)return e;
+ if(!completed)return EINVAL;*completed=0;if(s&&s->actors&&s->actors->physics_rate)return EBUSY;int e=restore_prepare(o,s,bucket,frame);if(e)return e;
  e=restore_producers(o);if(e)return e;*completed=1;return 0;
 }
 int ssx3_grid_actor_snapshot_restore(struct ssx3_grid_actor_snapshot_restore *o,const struct ssx3_grid_script_actor_services *s,
  unsigned bucket,struct ssx3_replay_frame *frame,int *completed)
 {
- if(!completed)return EINVAL;*completed=0;if(o&&s&&(!o->stage||(o->frame==frame&&o->services.actors==s->actors&&o->services.world==s->world&&o->bucket==bucket))&&!o->aborting&&!o->error)o->flush_pending=0;int e=restore_prepare(o,s,bucket,frame);if(e)return e;
+ if(!completed)return EINVAL;*completed=0;if(s&&s->actors&&s->actors->physics_rate)return EBUSY;if(o&&s&&(!o->stage||(o->frame==frame&&o->services.actors==s->actors&&o->services.world==s->world&&o->bucket==bucket))&&!o->aborting&&!o->error)o->flush_pending=0;int e=restore_prepare(o,s,bucket,frame);if(e)return e;
  e=restore_producers(o);if(e)return e;e=restore_saved(o);if(e)return e;
  o->stage=3;
  struct ssx3_sound_cancel_outcome child={0};e=ssx3_grid_actor_process_flush_outcome(o->services.actors,bucket,o,&child);o->flush_pending=child.pending;
@@ -269,7 +269,7 @@ int ssx3_grid_actor_snapshot_restore(struct ssx3_grid_actor_snapshot_restore *o,
 int ssx3_grid_actor_snapshot_bucket8_restore(struct ssx3_grid_actor_snapshot_restore *o,const struct ssx3_grid_script_actor_services *s,
  struct ssx3_replay_frame *frame,int *completed)
 {
- if(!o||!s||!s->world||!s->actors||!frame||!completed)return EINVAL;*completed=0;
+ if(!o||!s||!s->world||!s->actors||!frame||!completed)return EINVAL;*completed=0;if(s->actors->physics_rate)return EBUSY;
  if(o->stage&&(o->frame!=frame||o->services.actors!=s->actors||o->services.world!=s->world||o->bucket!=8))return EBUSY;
  if(o->aborting)return EBUSY;if(o->error)return o->error;
  if(!o->stage){o->services=*s;o->frame=frame;o->bucket=8;o->stage=1;}

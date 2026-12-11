@@ -3,6 +3,8 @@
 #include "native_sound_cancel_outcome.h"
 #include "native_player_manager_cancel.h"
 #include "native_player_manager_animation.h"
+#include "native_player_computer_receipt.h"
+#include "native_player_ground_receipt.h"
 #include "native_player_focus.h"
 #include <stdint.h>
 #include "native_player_track_data.h"
@@ -32,11 +34,32 @@ struct ssx3_danger_manager {
 struct ssx3_player_reset_services;struct ssx3_player_lifecycle_inputs;
 struct ssx3_native_game_action_owner;struct ssx3_native_file_channel;
 struct ssx3_course_input_controller;struct ssx3_native_ui_controller;
+struct ssx3_player_manager;
+#include "native_player_step_time.h"
+#include "native_player_domain_timing.h"
+#include "native_ui_input.h"
+#include "native_menu_physics_pose.h"
+struct ssx3_native_control_snapshot;
+struct ssx3_player_step {
+ struct ssx3_player_step_time time;
+ uint64_t cutoff_ns,deadline_sequence;
+ struct ssx3_native_physics_stamp stamp;
+ struct ssx3_menu_physics_pose poses[6];struct ssx3_menu_mesh_scene *pose_scenes[6];
+ struct {const struct ssx3_native_ui_controller *binding;struct ssx3_native_ui_controller captured;struct ssx3_native_control_snapshot *snapshot;} inputs[6];
+ unsigned stage,index,count,frame_active,executing,fresh_queries;int error;uint32_t tick;uint64_t contact_sequence;
+ struct ssx3_player_manager *manager;struct ssx3_player *roster[6],*players[6],*humans[2],*computers[5],*computer_actors[5];
+ struct ssx3_mission_rider *mission;int32_t player_count,human_count,computer_count,computer_actor_count,mission_count;
+};
 struct ssx3_player_manager {
  struct ssx3_player_manager_cancellations cancellations;
+ struct ssx3_player_computer_receipt computer_receipts[6];
+ struct ssx3_player_ground_receipt ground_receipts[6];
  struct ssx3_native_actor_operation *frame_operation;
- unsigned frame_executing;
- struct { unsigned active,stage,index,phase,count,prefix_done,paused; int error; uint32_t tick; struct ssx3_player *roster[6]; } frame;
+ unsigned frame_executing,contact_dispatching,physics_tick_present;
+ uint32_t last_physics_tick;uint64_t contact_sequence,contact_completed,physics_generation;
+ uint64_t physics_epoch,physics_steps;
+ struct ssx3_player_domain_timing domain_timing;
+ struct { unsigned active,stage,index,phase,count,prefix_done,paused,domain,pose_boundary,animation_selected,step_rate; uint64_t pose_count; int error; uint32_t tick; const void *domain_owner; struct ssx3_player *roster[6]; } frame;
  struct ssx3_player *players[6],*humans[2];
  struct ssx3_player_human *owned_humans[2];
  /* Native common views supplied by concrete AI constructors. Script target
@@ -82,7 +105,7 @@ struct ssx3_player_manager {
  struct {unsigned stage,index;int error;} state3_input;
  struct {unsigned stage,index;int error;} state3_control;
  struct {unsigned stage,index;int error;} state3_animation;
- struct {unsigned stage,index;int error;} state3_pose_frame;
+ struct ssx3_player_step state3_pose_frame;
  struct {unsigned stage,index;int error;} state3_effect_frame;
  struct {unsigned stage,index,query_active,aborting;int error;struct ssx3_sound_cancel_outcome cancel;} state3_post_effects;
  struct {unsigned stage,index;int error;} state3_wake_frame;

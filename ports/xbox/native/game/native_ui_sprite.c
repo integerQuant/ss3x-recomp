@@ -4,6 +4,8 @@
 #include "native_renderer_internal.h"
 #include "native_renderer_owner.h"
 #include "native_strip_producer.h"
+#include "native_graphics_owner.h"
+#include "native_widescreen.h"
 #include <string.h>
 static void sprite_draw(struct ssx3_ui_object *,struct ssx3_renderer *,struct ssx3_command_banks *,float,float);
 static void sprite_destroy(struct ssx3_ui_object *object){ssx3_ui_object_destroy_base(object);}
@@ -230,6 +232,19 @@ static void sprite_draw(struct ssx3_ui_object *object,struct ssx3_renderer *rend
  if(!ssx3_ui_sprite_positions(sprite,parent_x,parent_y,positions)){
   ssx3_renderer_native_fail(renderer);return;
  }
+ if(renderer->graphics&&renderer->graphics->color_target==renderer->default_color_target){
+  float margin=ssx3_widescreen_margin(renderer->graphics->default_width,renderer->graphics->default_height);
+  unsigned corners=0;int full=margin>0.0f;
+  for(unsigned i=0;i<4&&full;i++){float x=positions[i][0],y=positions[i][1];
+   if((x!=0.0f&&x!=640.0f)||(y!=0.0f&&y!=480.0f))full=0;
+   else corners|=1u<<((x==640.0f?1u:0u)|(y==480.0f?2u:0u));}
+  if(full&&corners==15u){float left=-margin,right=640.0f+margin,top=0.0f,bottom=480.0f;
+   if(renderer->camera&&renderer->camera->projection==0.0f&&renderer->camera->vector[2]>0.0f){
+    margin*=renderer->camera->vector[2]/640.0f;left=renderer->camera->vector[0]-margin;right=renderer->camera->vector[0]+renderer->camera->vector[2]+margin;
+    if(renderer->camera->vector[3]>0.0f){top=renderer->camera->vector[1];bottom=top+renderer->camera->vector[3];}}
+   for(unsigned i=0;i<4;i++){positions[i][0]=positions[i][0]==0.0f?left:right;positions[i][1]=positions[i][1]==0.0f?top:bottom;}
+  }
+ }
  ssx3_ui_sprite_colors(sprite,color);
  struct ssx3_native_strip_vertex vertices[4];
  for(unsigned i=0;i<4;i++){
@@ -248,5 +263,24 @@ static void sprite_draw(struct ssx3_ui_object *object,struct ssx3_renderer *rend
  next->sort_mode=(next->sort_mode&UINT32_C(0x03ffffff))|
   ((((object->flags>>8)&31u)+10u)<<26);
  ssx3_native_produce_strip(renderer,banks,4,vertices);
+ if(!ssx3_renderer_has_error(renderer)&&renderer->graphics&&renderer->graphics->color_target==renderer->default_color_target){
+  int left=object->identifier==UINT32_C(0x055b6514)||object->identifier==UINT32_C(0x0d5d60b4);
+  int right=object->identifier==UINT32_C(0x05bc1154)||object->identifier==UINT32_C(0x05dc4a54);
+  float margin=ssx3_widescreen_margin(renderer->graphics->default_width,renderer->graphics->default_height);
+  if((left||right)&&margin>0.0f&&positions[0][0]==(left?0.0f:383.0f)&&positions[1][0]==(left?256.0f:639.0f)&&
+     positions[2][0]==positions[0][0]&&positions[3][0]==positions[1][0]&&positions[0][1]==positions[1][1]&&positions[2][1]==positions[3][1]){
+   float edge=left?-margin:640.0f+margin;
+   if(renderer->camera&&renderer->camera->projection==0.0f&&renderer->camera->vector[2]>0.0f){
+    margin*=renderer->camera->vector[2]/640.0f;
+    edge=left?renderer->camera->vector[0]-margin:renderer->camera->vector[0]+renderer->camera->vector[2]+margin;
+   }
+   struct ssx3_native_strip_vertex extension[4];
+   if(left){extension[0]=extension[1]=vertices[0];extension[2]=extension[3]=vertices[2];extension[0].position[0]=extension[2].position[0]=edge;}
+   else {extension[0]=extension[1]=vertices[1];extension[2]=extension[3]=vertices[3];extension[1].position[0]=extension[3].position[0]=edge;}
+   if(object->identifier==UINT32_C(0x0d5d60b4)&&sprite->texture&&uv[0][0]==0.001953125f&&uv[1][0]==0.998046875f&&uv[2][0]==uv[0][0]&&uv[3][0]==uv[1][0])
+    for(unsigned i=0;i<4;i++)extension[i].u=0.005859375f;
+   ssx3_native_produce_strip(renderer,banks,4,extension);
+  }
+ }
  renderer->current_draw_state--;
 }

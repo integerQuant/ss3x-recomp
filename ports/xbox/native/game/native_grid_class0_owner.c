@@ -356,7 +356,7 @@ int ssx3_grid_class0_frame(struct ssx3_grid_class0_actor *a)
      if(!e&&mode==0){struct ssx3_grid_disabled_actor *disabled=NULL;e=ssx3_grid_disabled_actor_open(&disabled,process,o,6);}
      ssx3_grid_object_query_release(o);}goto done;}}
   controller=a->attachments?a->attachments->controller:NULL;
-  if(controller){int changed=0;e=ssx3_grid_class4_controller_update(controller,&changed);if(e)goto done;
+  if(controller){int changed=0;e=a->actor.process&&a->actor.process->physics_rate?ssx3_grid_class4_controller_update_effects(controller,&changed):ssx3_grid_class4_controller_update(controller,&changed);if(e)goto done;
    if(changed)a->actor.source_flags|=1u;}}
  e=ssx3_grid_attachment_preframe(a->attachments);if(e||!a->actor.bound||!a->object)goto done;
  controller=a->attachments?a->attachments->controller:NULL;

@@ -26,7 +26,7 @@ struct ssx3_grid_actor {
  struct ssx3_grid_class0_actor *class0;struct ssx3_grid_disabled_actor *disabled;
  struct ssx3_grid_class5_actor *class5;struct ssx3_grid_class9_actor *class9;
  float draw_blend; /* 1DC2C0 +20, changed by native84/1DBEB0 */
- unsigned bound;
+ unsigned bound,contact_rate;
  struct ssx3_grid_actor_process *process;
  struct ssx3_scene_spatial_lifetime *lifetime; /* owner retained by cached dynamic query */
  struct ssx3_grid_actor *previous,*next;
@@ -38,7 +38,9 @@ int ssx3_grid_actor_bind_rail(struct ssx3_grid_actor *,struct ssx3_player_rail *
  * binding object+88 to the newly restored actor. */
 int ssx3_grid_actor_restore_rail(struct ssx3_grid_actor *,struct ssx3_player_rail *,
  struct ssx3_grid_object *,enum ssx3_grid_actor_kind,uint32_t saved_flags);
-struct ssx3_world_contact;struct ssx3_player_impact;struct ssx3_player;
+struct ssx3_world_contact;struct ssx3_player_impact;struct ssx3_player;struct ssx3_player_step_time;
+enum ssx3_grid_contact_unit {SSX3_GRID_CONTACT_FORCE,SSX3_GRID_CONTACT_IMPULSE};
+int ssx3_grid_actor_contact_time(struct ssx3_grid_actor *,const struct ssx3_player_ground_contact *,const float [4],enum ssx3_grid_contact_unit,const struct ssx3_player_step_time *);
 int ssx3_grid_actor_collision_notify(struct ssx3_grid_actor *,struct ssx3_player *,const struct ssx3_world_contact *,const struct ssx3_player_impact *);
 int ssx3_grid_actor_collision_delay(struct ssx3_grid_actor *,float);
 void ssx3_grid_actor_unbind(struct ssx3_grid_actor *);

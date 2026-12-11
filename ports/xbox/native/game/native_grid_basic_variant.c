@@ -23,21 +23,21 @@ int ssx3_grid_basic_common_event(struct ssx3_grid_basic_actor *b,int32_t event,f
   float f=ssx3_native_original_i32_f32(frequency);
   if(event==100){uint32_t bits=ssx3_native_pc24_integer_low_word(ssx3_native_pc24_mul_extended(ssx3_native_pc24_load_extended(f),value));memcpy(&b->motion.delay,&bits,4);return 0;}
   float scaled=ssx3_native_pc24_store_extended(ssx3_native_pc24_divide_memory(ssx3_native_pc24_load_extended(value),30.0f));
-  b->motion.step=ssx3_native_pc24_store_extended(ssx3_native_pc24_divide_memory(ssx3_native_pc24_load_extended(scaled),f));return 0;
+  b->motion.step=ssx3_native_pc24_store_extended(ssx3_native_pc24_divide_memory(ssx3_native_pc24_load_extended(scaled),f));ssx3_grid_basic_physics_rebase_endpoint(b);return 0;
  }
  if(event==101||event==103||event==104){
   float v=ssx3_native_pc24_store_extended(ssx3_native_pc24_divide_memory(ssx3_native_pc24_load_extended(value),30.0f));
   if(event==101){enum ssx3_numeric_order lo=ssx3_native_original_compare_f32(v,b->motion.lower),hi=ssx3_native_original_compare_f32(v,b->motion.upper);
-   if((lo==SSX3_NUM_EQUAL||lo==SSX3_NUM_GREATER)&&(hi==SSX3_NUM_EQUAL||hi==SSX3_NUM_LESS))b->base.position_28=v;
+   if((lo==SSX3_NUM_EQUAL||lo==SSX3_NUM_GREATER)&&(hi==SSX3_NUM_EQUAL||hi==SSX3_NUM_LESS)){b->base.position_28=v;ssx3_grid_basic_physics_rebase_endpoint(b);}
    return 0;
   }
   if(ssx3_native_original_compare_f32(v,b->base.object->model->model.source_2c)==SSX3_NUM_GREATER)v=b->base.object->model->model.source_2c;
   if(ssx3_native_original_compare_f32(v,0.0f)==SSX3_NUM_LESS)v=0.0f;
   if(event==103){b->motion.upper=v;if(ssx3_native_original_compare_f32(b->base.position_28,v)==SSX3_NUM_GREATER)b->base.position_28=v;}
   else {b->motion.lower=v;if(ssx3_native_original_compare_f32(b->base.position_28,v)==SSX3_NUM_LESS)b->base.position_28=v;}
-  return 0;
+  ssx3_grid_basic_physics_rebase_endpoint(b);return 0;
  }
- if(event==105){b->motion.mode=0;return 0;}
+ if(event==105){b->motion.mode=0;ssx3_grid_basic_physics_rebase_endpoint(b);return 0;}
  /* 1DCF70 -> 1E3A70: the admitted container owns the controller at +0.
   * Splines at +1C are not visited by this command traversal. Other child
   * slots remain unadmitted at their actual construction boundaries. */
@@ -53,6 +53,7 @@ int ssx3_grid_basic_class2_event(struct ssx3_grid_basic_class2 *a,int32_t event,
 int ssx3_grid_basic_class2_update(struct ssx3_grid_basic_class2 *a,int *alive)
 {
  if(!a||!alive)return EINVAL;struct ssx3_grid_basic_actor *b=&a->basic;
+ b->physics_segments_active=0;b->physics_receipt_count=0;
  uint32_t sentinel=0x501502f9u;memcpy(&b->base.previous_30,&sentinel,4);memcpy(&b->base.previous_34,&sentinel,4);
  *alive=1;if(b->motion.finished)return 0;
  if(ssx3_native_original_compare_f32(a->remaining,0.0f)!=SSX3_NUM_GREATER){
@@ -107,6 +108,7 @@ int ssx3_grid_basic_class3_event(struct ssx3_grid_basic_class3 *a,int32_t event,
  if(!a||!a->basic.base.object||!a->basic.base.object->model)return EINVAL;
  if(event!=0x82)return ssx3_grid_basic_common_event(&a->basic,event,value);
  if(a->active||a->finished)return 0;
+ if(a->basic.physics_crossing_due)return EBUSY;
  struct ssx3_grid_class4_actor *b=&a->basic.base;
  for(size_t i=0;i<b->part_count;i++)if(b->object->model->model.parts[i].secondary){
   if(!b->motions[i].local_ready)return ENODATA;
@@ -119,6 +121,7 @@ int ssx3_grid_basic_class3_event(struct ssx3_grid_basic_class3 *a,int32_t event,
 int ssx3_grid_basic_class3_update(struct ssx3_grid_basic_class3 *a,int *alive)
 {
  if(!a||!alive)return EINVAL;struct ssx3_grid_basic_actor *b=&a->basic;
+ b->physics_segments_active=0;b->physics_receipt_count=0;
  uint32_t sentinel=0x501502f9u;memcpy(&b->base.previous_30,&sentinel,4);memcpy(&b->base.previous_34,&sentinel,4);
  *alive=1;if(a->finished)return 0;
  if(!a->active){int ignored=1;return ssx3_grid_basic_update(b,&ignored);}

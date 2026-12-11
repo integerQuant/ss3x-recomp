@@ -20,7 +20,7 @@ static int owner(struct ssx3_player *p,struct ssx3_gameplay_world *w,struct ssx3
  struct ssx3_player_script *s=NULL;int e=ssx3_player_script_owned(p,&s);if(e)return e;
  if(!p->manager_owner||!p->manager_owner->gameplay||p->manager_owner->gameplay->players!=p->manager_owner||p->manager_owner->gameplay->world!=w)return ENODATA;
  if(!w->constructing||!w->parent.constructed||!w->render||p->load_state!=7||!p->physics.constructed)return ENODATA;
- return w->closing?EBUSY:0;
+ return w->closing||ssx3_player_impact_pending(&p->impact_publication)?EBUSY:0;
 }
 int ssx3_player_replay_write(struct ssx3_player *p,struct ssx3_gameplay_world *w,struct ssx3_replay_frame *f)
 {

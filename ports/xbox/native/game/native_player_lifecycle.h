@@ -26,6 +26,7 @@ struct ssx3_native_file_channel;
 struct ssx3_player_script_lifecycle_inputs;
 struct ssx3_player_script;
 int ssx3_player_script_owned(struct ssx3_player *,struct ssx3_player_script **);
+int ssx3_player_causal_human(struct ssx3_player *,struct ssx3_player_human **);
 /* Bind Player-owned Source callback borrows at the actual observer entry. */
 int ssx3_player_script_bind_owned(struct ssx3_player_script *);
 void ssx3_player_script_unbind_owned(struct ssx3_player_script *);

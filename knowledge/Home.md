@@ -6,6 +6,7 @@ The port is incomplete. The current handoff defines work authorization.
 ## Understand the port
 
 - [Port status](Port%20status.md): what exists and what remains unproven.
+- [Implementation gaps](Implementation%20gaps.md): bounded missing-function searches and confirmed remaining contracts.
 - [Gameplay status](Gameplay%20status.md): current normal-entry evidence, failures and development entry points.
 - [Gameplay frames](Gameplay%20frames.md): frame ownership, source repairs and open dependencies.
 - [Gameplay speech](Gameplay%20speech.md): course announcements, reset ownership and interrupted updates.

@@ -24,6 +24,7 @@ int ssx3_native_game_actions_attach(struct ssx3_native_game_action_owner *owner,
   owner->controllers[i].controls=controls[i];
   owner->controllers[i].device=devices[i];
   owner->controllers[i].actions=&owner->binding[0].map;
+  owner->controllers[i].source=input;owner->controllers[i].source_port=i;
   owner->controller_slots[i]=&owner->controllers[i];
  }
   owner->input=input;owner->attached=1;
@@ -36,7 +37,7 @@ int ssx3_native_game_actions_close(struct ssx3_native_game_action_owner *owner)
  if(!ssx3_native_action_binding_close(&owner->binding[0]))return 0;
  if(!ssx3_native_action_binding_close(&owner->binding[1]))return 0;
  for(unsigned i=0;i<4;i++){
-  owner->controller_slots[i]=NULL;owner->controllers[i].controls=NULL;owner->controllers[i].device=NULL;owner->controllers[i].actions=NULL;
+  owner->controller_slots[i]=NULL;owner->controllers[i].controls=NULL;owner->controllers[i].device=NULL;owner->controllers[i].actions=NULL;owner->controllers[i].source=NULL;owner->controllers[i].source_port=0;
  }
   owner->input=NULL;owner->attached=0;return 1;
 }

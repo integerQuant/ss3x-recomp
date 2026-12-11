@@ -1,5 +1,6 @@
 #define _GNU_SOURCE
 #include "native_title_entry.h"
+#include "host_video_preferences.h"
 #include "native_save_signing.h"
 #include "native_system_timezone.h"
 #include "startup_file.h"
@@ -129,7 +130,11 @@ int main(int argc,char **argv)
  int title_argc=1+argc-game_arguments;
  title_argv=calloc((size_t)title_argc+1,sizeof *title_argv);if(!title_argv){error=ENOMEM;goto done;}
  title_argv[0]=argv[2];for(int i=game_arguments;i<argc;i++)title_argv[1+i-game_arguments]=argv[i];
+ struct ssx3_host_video_preferences video_preferences;unsigned video_loaded=0;
+ int video_error=ssx3_host_video_preferences_load(&video_preferences,&video_loaded);
+ if(video_error)fprintf(stderr,"NATIVE_VIDEO_PREFERENCES_DEFAULTS error=%d\n",video_error);
  struct ssx3_native_title_inputs in={0};
+ in.video_preferences=video_preferences;in.video_preferences_loaded=video_loaded;
  in.filesystem=fs;in.executable=xbe;in.executable_bytes=xbe_size;in.settings=settings;in.settings_bytes=settings_size;
  in.save_dir_fd=save_fd;in.save_signature_key=save_key;in.save_signature_key_bytes=save_key_size;
  in.save_platform_key=platform_key;in.save_platform_key_bytes=platform_key_size;
@@ -141,12 +146,13 @@ int main(int argc,char **argv)
  in.graphics.version=SSX3_STARTUP_NATIVE_GRAPHICS_V1;in.graphics.wait_ms=50;
  in.graphics.native.version=SSX3_NATIVE_GPU_WINDOW_V1;in.graphics.native.close_mode=SSX3_GRAPHICS_STOP_DRAIN;
  in.graphics.native.service.version=1;
- in.graphics.native.service.queue=(ssx3_graphics_jobs_limits){1,8,2,4,4915200,39321600};
- in.graphics.native.service.factory=(struct ssx3_host_graphics_options){1,SSX3_GPU_GL_AMD,1,1,14745600,19660800,1280,960};
+ in.graphics.native.service.queue=(ssx3_graphics_jobs_limits){1,8,2,4,SSX3_HOST_RENDER_MAX_BYTES,UINT64_C(8)*SSX3_HOST_RENDER_MAX_BYTES};
+ in.graphics.native.service.factory=(struct ssx3_host_graphics_options){1,SSX3_GPU_GL_AMD,1,2,SSX3_HOST_RENDER_GPU_BUDGET,SSX3_HOST_RENDER_READBACK_BUDGET,1280,960};
  ssx3_frame_clock_prepared pace={1,SSX3_FRAME_CLOCK_MONOTONIC_ABSOLUTE_V1,SSX3_FRAME_CLOCK_RATE,60,1};
  in.graphics.native.window=(struct ssx3_native_window_options){.version=1,.flags=SSX3_NATIVE_WINDOW_FIT_NEAREST_OPAQUE,
-  .event_capacity=32,.width=1280,.height=960,.maximum_readback_bytes=16u*1024u*1024u,.pacing=pace,
-  .source_width=1280,.source_height=960,.maximum_source_bytes=4915200,.maximum_staging_bytes=16u*1024u*1024u};
+  .event_capacity=32,.width=video_preferences.window_width,.height=video_preferences.window_height,.maximum_readback_bytes=SSX3_HOST_VIDEO_OUTPUT_MAX_BYTES,.pacing=pace,
+  .source_width=1280,.source_height=960,.maximum_source_bytes=SSX3_HOST_RENDER_MAX_BYTES,.maximum_staging_bytes=SSX3_HOST_VIDEO_OUTPUT_MAX_BYTES,
+  .startup_fallback_width=640,.startup_fallback_height=480};
  if(!ssx3_native_title_entry_open(&title,&in,&error))goto done;
  unsigned graphics_failure_reported=0;
  for(;;){

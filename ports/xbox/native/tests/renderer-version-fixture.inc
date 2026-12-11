@@ -51,14 +51,29 @@ static void check_render_redraw(struct ssx3_vk_context *context)
  q.operands[SSX3_MAT_FINAL_C]=(struct ssx3_material_operand){SSX3_MAT_STAGE,0,SSX3_MATERIAL_MAP_UNSIGNED};
  q.operands[SSX3_MAT_FINAL_ALPHA]=(struct ssx3_material_operand){SSX3_MAT_STAGE,1,SSX3_MATERIAL_MAP_UNSIGNED};
  struct ssx3_vk_runtime_draw_target target={.color=&color};
- const struct ssx3_vk_runtime_draw_request *request=&q;
- assert(ssx3_native_render_frame_capture_draw(frame,&target,&request,1)==SSX3_VK_OK);
+ struct ssx3_vk_runtime_draw_request q2=q,plain=q;q2.scissor_width=2;plain.measure_visibility=0;
+ const struct ssx3_vk_runtime_draw_request *requests[3]={&q,&q2,&q};
+ const struct ssx3_vk_runtime_draw_request *mixed[2]={&q,&plain};
+ assert(ssx3_native_render_frame_capture_draw(frame,&target,mixed,2)==SSX3_VK_ARGUMENT);
  struct ssx3_vk_runtime_draw_batch *batch=NULL;struct ssx3_vk_runtime_pipeline_cache *cache=NULL;
+ uint64_t baseline[2]={0};unsigned available=0;
+ for(unsigned i=0;i<2;i++){
+  assert(ssx3_vk_runtime_draw_batch_open(context,&cache,&batch,&target)==SSX3_VK_OK);
+  assert(ssx3_vk_runtime_draw_batch_append(context,batch,requests[i])==SSX3_VK_OK);
+  assert(ssx3_vk_runtime_draw_batch_submit(context,batch)==SSX3_VK_OK);
+  assert(ssx3_vk_runtime_draw_batch_wait(context,batch)==SSX3_VK_OK);
+  assert(ssx3_vk_runtime_draw_batch_visibility(context,batch,0,&baseline[i],&available)==SSX3_VK_OK&&available);
+  assert(ssx3_vk_runtime_draw_batch_close(context,&batch)==SSX3_VK_OK);
+ }
+ assert(baseline[0]==16&&baseline[1]==8);
+ assert(ssx3_native_render_frame_capture_draw(frame,&target,requests,3)==SSX3_VK_OK);
  assert(ssx3_vk_runtime_draw_batch_open(context,&cache,&batch,&target)==SSX3_VK_OK);
- assert(ssx3_vk_runtime_draw_batch_append(context,batch,&q)==SSX3_VK_OK);
+ for(unsigned i=0;i<2;i++)assert(ssx3_vk_runtime_draw_batch_append(context,batch,requests[i])==SSX3_VK_OK);
  assert(ssx3_vk_runtime_draw_batch_submit(context,batch)==SSX3_VK_OK);
  assert(ssx3_vk_runtime_draw_batch_wait(context,batch)==SSX3_VK_OK);
- assert(ssx3_native_render_frame_capture_commit(frame,1)==SSX3_VK_OK);
+ for(unsigned i=0;i<2;i++){uint64_t samples=0;available=0;
+  assert(ssx3_vk_runtime_draw_batch_visibility(context,batch,i,&samples,&available)==SSX3_VK_OK&&available&&samples==baseline[i]);}
+ assert(ssx3_native_render_frame_capture_commit(frame,2)==SSX3_VK_OK);
  assert(ssx3_vk_runtime_draw_batch_close(context,&batch)==SSX3_VK_OK);
  assert(ssx3_native_render_frame_prepare_output(frame,&color)==SSX3_VK_OK);
  assert(ssx3_native_render_frame_version_seal(frame));
@@ -74,7 +89,12 @@ static void check_render_redraw(struct ssx3_vk_context *context)
   assert(ssx3_native_render_frame_replay_execute(replay)==SSX3_VK_OK);
   uint64_t samples=0;unsigned available=0;
   assert(ssx3_native_render_frame_replay_visibility(replay,1,&samples,&available)==SSX3_VK_OK);
-  assert(available&&samples==16);
+  assert(available&&samples==baseline[0]);
+  samples=0;available=0;
+  assert(ssx3_native_render_frame_replay_visibility_at(replay,1,1,&samples,&available)==SSX3_VK_OK);
+  assert(available&&samples==baseline[1]);
+  assert(ssx3_native_render_frame_replay_visibility_at(replay,1,2,&samples,&available)==SSX3_VK_ARGUMENT);
+  assert(ssx3_native_render_frame_replay_visibility_at(replay,0,0,&samples,&available)==SSX3_VK_ARGUMENT);
   struct ssx3_vk_image *output=NULL;
   assert(ssx3_native_render_frame_replay_output_borrow(replay,&output)==SSX3_VK_OK);
   version_pixels(context,output,red);

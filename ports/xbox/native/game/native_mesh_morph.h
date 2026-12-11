@@ -1,6 +1,7 @@
 #ifndef SSX3_NATIVE_MESH_MORPH_H
 #define SSX3_NATIVE_MESH_MORPH_H
 #include <stdint.h>
+#include "native_stream_types.h"
 /* Loader owns the weight arrays, both vertex buffers and every sparse delta
  * through all enqueued consumers. Vertex indices and sizes are admitted at
  * loading/ownership transfer, before the direct native traversal below. */
@@ -15,4 +16,10 @@ struct ssx3_mesh_morph {
     uint32_t active, dirty;
 };
 void ssx3_mesh_morph_update(struct ssx3_mesh_morph *);
+void ssx3_mesh_morph_update_weights(struct ssx3_mesh_morph *,const float *);
+struct ssx3_mesh_morph_snapshot;
+struct ssx3_mesh_morph_snapshot *ssx3_mesh_morph_snapshot_create(const struct ssx3_native_stream *);
+int ssx3_mesh_morph_snapshot_retain(struct ssx3_mesh_morph_snapshot *);
+void ssx3_mesh_morph_snapshot_release(struct ssx3_mesh_morph_snapshot **);
+const struct ssx3_native_stream *ssx3_mesh_morph_snapshot_stream(const struct ssx3_mesh_morph_snapshot *);
 #endif

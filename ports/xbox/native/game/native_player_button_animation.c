@@ -1,6 +1,7 @@
 #include "native_player_button_animation.h"
 #include "native_player_owner.h"
 #include "native_player_reset.h"
+#include "native_player_step_time.h"
 #include "native_player_initial_animation.h"
 #include "native_menu_animation_owner.h"
 #include "native_animation_process.h"
@@ -72,7 +73,9 @@ int ssx3_player_update_button_animation(struct ssx3_player *p,const struct ssx3_
    }
    uint32_t base_kind;e=category(s,a,0,&base_kind);if(e)goto failed;
    if(base_kind==13){
-    float step=ssx3_native_original_mul_div_f32(p->reset.value_36c,0x1.111112p-6f,1.5f);
+    struct ssx3_player_step_time timing;e=ssx3_player_step_time_read(s,&timing);if(e)goto failed;
+    float interval=timing.rate==60?0x1.111112p-6f:timing.seconds;
+    float step=ssx3_native_original_mul_div_f32(p->reset.value_36c,interval,1.5f);
     p->effect_intensity_3b0=ssx3_player_channel_approach(p->effect_intensity_3b0,1.0f,step);
     struct ssx3_menu_animation_node *base=a->lists[0].head;if(!base){e=ENODATA;goto failed;}
     base->gain=base->target_gain=p->effect_intensity_3b0;

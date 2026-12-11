@@ -9,6 +9,7 @@
 #define SSX3_GRAPHICS_JOBS_MAX_PRODUCERS 64u
 #define SSX3_GRAPHICS_JOBS_MAX_VIEWS 8u
 #define SSX3_GRAPHICS_JOBS_MAX_BYTES UINT64_C(67108864)
+#define SSX3_GRAPHICS_JOBS_MAX_TOTAL_BYTES UINT64_C(536870912)
 typedef struct ssx3_host_graphics_jobs ssx3_host_graphics_jobs;
 typedef struct ssx3_host_graphics_producer ssx3_host_graphics_producer;
 typedef enum {SSX3_GRAPHICS_JOBS_OK=0,SSX3_GRAPHICS_JOBS_ARGUMENT,
@@ -125,6 +126,8 @@ ssx3_graphics_jobs_outcome ssx3_host_graphics_jobs_producer_close(
  * queued execution. No native executor callback runs under queue mutex. Work
  * is copied; caller does actual service work/cleanup OUTSIDE this component. */
 ssx3_graphics_jobs_outcome ssx3_host_graphics_jobs_owner_next(
+ ssx3_host_graphics_jobs *,ssx3_graphics_job_work *);
+ssx3_graphics_jobs_outcome ssx3_host_graphics_jobs_owner_retire(
  ssx3_host_graphics_jobs *,ssx3_graphics_job_work *);
 ssx3_graphics_jobs_outcome ssx3_host_graphics_jobs_owner_wait(
  ssx3_host_graphics_jobs *,uint32_t timeout_ms);

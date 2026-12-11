@@ -1,3 +1,4 @@
+#include "native_player_step_time.h"
 #include "native_player_ground_reaction.h"
 #include "native_grid_actor_binding.h"
 #include "native_grid_object.h"
@@ -90,7 +91,8 @@ int ssx3_player_ground_reaction(struct ssx3_player *p,const struct ssx3_player_r
  if(contact.object&&contact.object->actor){
   /* 2B3B3 subtracts the velocity delta from process 37E140 before A8. */
   float force[4];_mm_storeu_ps(force,_mm_sub_ps(_mm_loadu_ps(process->impact_zero_direction),_mm_loadu_ps(delta)));
-  e=ssx3_grid_actor_contact(contact.object->actor,&contact,force);if(e)return fail(p,e);
+  struct ssx3_player_step_time time;e=ssx3_player_step_time_read(s,&time);if(e)return fail(p,e);
+  e=ssx3_grid_actor_contact_time(contact.object->actor,&contact,force,SSX3_GRID_CONTACT_IMPULSE,&time);if(e)return fail(p,e);
  }
  int32_t root=p->load_prefix.binding.board_root;
  if(root<0||(size_t)root>=scene->pose_count||!scene->bone_transforms)return fail(p,ENODATA);

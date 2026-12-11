@@ -36,6 +36,7 @@ int ssx3_renderer_process_open(struct ssx3_renderer_process *p,struct ssx3_rende
 static unsigned retained_graphics_owners(const struct ssx3_graphics *g)
 {
  unsigned count=!!g->present_active+!!g->display_reset_active+!!g->draw_active+!!g->clear_active+!!g->packet_count+!!g->packet_active;
+ count+=!!g->aa_active+!!g->aa_cached+!!g->aa_source_hold;
  count+=!!g->temporary_surface+!!g->pending_color+!!g->pending_depth+!!g->retired_color+!!g->retired_depth;
  count+=!!g->draw_color_hold+!!g->draw_depth_hold+!!g->clear_color_hold+!!g->clear_depth_hold;
  count+=!!g->color_target+!!g->depth_target+!!g->pending_texture+!!g->retired_texture;
@@ -90,6 +91,7 @@ int ssx3_renderer_process_close(struct ssx3_renderer_process *p)
  /* Real GPU work is joined and traversal has stopped. Retire the final CPU
   * command owner before its grid-backed reader loans can be freed. */
  if(p->renderer&&!ssx3_command_banks_destroy(&p->renderer->commands))return EBUSY;
+ if(p->world)ssx3_native_weather_dispose(&p->world->weather);
  /* CC972 -> 1B2E70 retires the real deferred owner. Native GPU and CPU
   * command readers must first finish, while strip buffer groups and their
   * renderer remain alive for the queue's actual destructors. */

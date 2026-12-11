@@ -151,6 +151,7 @@ struct simulation_timing_call {uint64_t stages[32];uint64_t start;};
 struct simulation_timing_scope {struct simulation_timing_call *call;uint64_t start;unsigned stage;};
 static _Thread_local struct simulation_timing_call *simulation_timing_active;
 static _Thread_local int simulation_timing_enabled=-1;
+static _Thread_local uint64_t simulation_timing_last_report;
 static uint64_t simulation_timing_now(void)
 {
  struct timespec now;if(clock_gettime(CLOCK_MONOTONIC,&now))return 0;
@@ -193,7 +194,9 @@ int ssx3_gameplay_simulation_frame(struct ssx3_native_gameplay_state *g,int *com
  if(timing.start){
   uint64_t now=simulation_timing_now(),duration=now>=timing.start?now-timing.start:0;
   int result=e?e:ended;
-  if(duration>=UINT64_C(16000000)||(before_known&&after_known&&after!=before&&after%120u==0)||(result&&result!=EBUSY&&result!=EAGAIN)){
+  unsigned periodic=now&&(!simulation_timing_last_report||(now>=simulation_timing_last_report&&now-simulation_timing_last_report>=UINT64_C(1000000000)));
+  if(periodic)simulation_timing_last_report=now;
+  if(duration>=UINT64_C(16000000)||periodic||(result&&result!=EBUSY&&result!=EAGAIN)){
    char text[2048];int used=snprintf(text,sizeof text,"NATIVE_SIMULATION_TIMING frame_before=%u frame_after=%u frame_known=%u/%u monotonic_ns=%llu duration_ns=%llu result=%d completed=%d stage=%u stages_ns=",before,after,before_known,after_known,(unsigned long long)now,(unsigned long long)duration,result,*completed,stage);
    for(unsigned i=0;i<32&&used>0&&(size_t)used<sizeof text;i++)if(timing.stages[i]){int n=snprintf(text+(size_t)used,sizeof text-(size_t)used,"%u:%llu,",i,(unsigned long long)timing.stages[i]);if(n<0)break;used+=n;}
    if(used>0){size_t length=(size_t)used<sizeof text-1?(size_t)used:sizeof text-2;text[length++]='\n';(void)fwrite(text,1,length,stderr);}
@@ -305,7 +308,10 @@ int ssx3_gameplay_simulation_frame_abort_continue(struct ssx3_native_gameplay_st
  ssx3_runtime_cancel_begin(c,g->simulation_frame.error);
  struct ssx3_wscript_process *script=g->actor_registry?g->actor_registry->script_loan:NULL;
  if(c->cursor==0&&!g->simulation_frame.stage&&!g->simulation_frame.error&&!g->simulation_frame.sound&&!g->simulation_frame.script)c->cursor=100;
- if(c->cursor==100){if(g->replay&&(g->replay->recording_pending||g->replay->recording_frame_error)){
+ if(c->cursor==100){if(g->players&&g->players->domain_timing.owner){struct ssx3_sound_cancel_outcome child={0};
+   int e=ssx3_player_manager_frame_abort_continue(g->players,&child);ssx3_runtime_cancel_join(c,&child);
+   if(!child.completed)return ssx3_runtime_cancel_wait_child(c,out,e,&child);}
+  if(g->replay&&(g->replay->recording_pending||g->replay->recording_frame_error)){
    struct ssx3_sound_cancel_outcome child={0};int e=ssx3_native_replay_frame_abort_continue(g->replay,&child);
    ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_wait_child(c,out,e,&child);}
   return ssx3_runtime_cancel_complete(c,out);}

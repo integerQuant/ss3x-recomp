@@ -42,6 +42,7 @@ static int update_rates(struct ssx3_grid_class4_actor *a)
 {
  if(a->part_count){float pose[16];int e=ssx3_grid_class4_part_transform(a,0,pose);if(e)return e;}
  int32_t frequency;int e=ssx3_native_game_process_frequency(a->process,&frequency);if(e)return e;
+ if(a->actor.kind==SSX3_GRID_ACTOR_CLASS4&&a->motion_rate)frequency=(int32_t)a->motion_rate;
  float scale=ssx3_grid_class4_motion_scale(a);
  float frequency_value=ssx3_native_original_i32_f32(frequency);
  float linear_scale=ssx3_native_original_mul_f32(frequency_value,scale);

@@ -49,8 +49,8 @@ static void barrier(VkCommandBuffer cmd,VkImage image,VkImageLayout old,VkImageL
  VkImageMemoryBarrier b={.sType=VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,.srcAccessMask=src,.dstAccessMask=dst,.oldLayout=old,.newLayout=next,.srcQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED,.dstQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED,.image=image,.subresourceRange={VK_IMAGE_ASPECT_COLOR_BIT,0,1,0,1}};
  vkCmdPipelineBarrier(cmd,src_stage,dst_stage,0,0,NULL,0,NULL,1,&b);
 }
-enum ssx3_vk_status ssx3_vk_present_draw_record(struct ssx3_vk_present_draw *p,VkCommandBuffer cmd,struct ssx3_vk_image *source,VkImage target,VkImageLayout target_layout,const uint32_t viewport[4],unsigned opaque,unsigned gamma_enabled,const unsigned char *gamma){
- if(!p||!cmd||!source||source->owner!=p->core||!source->image||!source->view||!(source->usage&VK_IMAGE_USAGE_SAMPLED_BIT)||!source->layout_known||!target||!viewport||!viewport[2]||!viewport[3]||viewport[0]>p->width||viewport[1]>p->height||viewport[2]>p->width-viewport[0]||viewport[3]>p->height-viewport[1]||opaque>1||gamma_enabled>1||(gamma_enabled&&!gamma))return SSX3_VK_ARGUMENT;
+enum ssx3_vk_status ssx3_vk_present_draw_record(struct ssx3_vk_present_draw *p,VkCommandBuffer cmd,struct ssx3_vk_image *source,VkImage target,VkImageLayout target_layout,const uint32_t viewport[4],unsigned opaque,unsigned gamma_enabled,const unsigned char *gamma,unsigned scale){
+ if(!p||!cmd||!source||source->owner!=p->core||!source->image||!source->view||!(source->usage&VK_IMAGE_USAGE_SAMPLED_BIT)||!source->layout_known||!target||!viewport||!viewport[2]||!viewport[3]||viewport[0]>p->width||viewport[1]>p->height||viewport[2]>p->width-viewport[0]||viewport[3]>p->height-viewport[1]||opaque>1||gamma_enabled>1||(scale!=1&&scale!=2)||(scale==2&&((source->width&1u)||(source->height&1u)))||(gamma_enabled&&!gamma))return SSX3_VK_ARGUMENT;
  if(p->raw_error)return p->raw_error;
  if(p->raw_ready&&(p->raw.width!=source->width||p->raw.height!=source->height)){
   enum ssx3_vk_status close=ssx3_vk_image_close(p->core,&p->raw);if(close)return close;p->raw_ready=0;
@@ -69,7 +69,7 @@ enum ssx3_vk_status ssx3_vk_present_draw_record(struct ssx3_vk_present_draw *p,V
  if(source->layout!=VK_IMAGE_LAYOUT_UNDEFINED)barrier(cmd,source->image,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,source->layout,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,VK_ACCESS_TRANSFER_READ_BIT,VK_ACCESS_MEMORY_READ_BIT|VK_ACCESS_MEMORY_WRITE_BIT);
  VkRenderPassBeginInfo begin={.sType=VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO,.renderPass=p->pass,.framebuffer=p->framebuffer,.renderArea={{0,0},{p->width,p->height}}};vkCmdBeginRenderPass(cmd,&begin,VK_SUBPASS_CONTENTS_INLINE);
  vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,p->pipeline);vkCmdBindDescriptorSets(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,p->layout,0,1,&p->set,0,NULL);
- struct {int32_t viewport[4],width,height,gamma,opaque;} push={{(int32_t)viewport[0],(int32_t)viewport[1],(int32_t)viewport[2],(int32_t)viewport[3]},(int32_t)source->width,(int32_t)source->height,(int32_t)gamma_enabled,(int32_t)opaque};
+ struct {int32_t viewport[4],width,height,gamma,opaque;} push={{(int32_t)viewport[0],(int32_t)viewport[1],(int32_t)viewport[2],(int32_t)viewport[3]},(int32_t)source->width,(int32_t)source->height,(int32_t)gamma_enabled,(int32_t)(opaque|(scale==2?2u:0u))};
  vkCmdPushConstants(cmd,p->layout,VK_SHADER_STAGE_FRAGMENT_BIT,0,sizeof push,&push);vkCmdDraw(cmd,3,1,0,0);vkCmdEndRenderPass(cmd);
  barrier(cmd,target,target_layout,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT,0,VK_ACCESS_TRANSFER_WRITE_BIT);
  VkImageBlit blit={.srcSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1},.srcOffsets={{0,0,0},{(int32_t)p->width,(int32_t)p->height,1}},.dstSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1},.dstOffsets={{0,0,0},{(int32_t)p->width,(int32_t)p->height,1}}};

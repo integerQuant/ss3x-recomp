@@ -1,5 +1,6 @@
 #include "native_player_manager_replay.h"
 #include "native_player_manager.h"
+#include "native_player_step.h"
 #include "native_player_owner.h"
 #include "native_player_human.h"
 #include "native_player_lifecycle.h"
@@ -20,7 +21,8 @@ static int admission(struct ssx3_player_manager *m,struct ssx3_replay_frame *f)
  if(!m->gameplay->world->constructing||!m->gameplay->world->parent.constructed||!m->gameplay->world->render||m->gameplay->effect_settings!=&m->gameplay->world->render->player_effects)return ENODATA;
  if(m->gameplay->world->closing)return EBUSY;
  if(m->human_count<0||m->human_count>2||m->computer_count<0||m->computer_count>5||m->computer_actor_count<0||m->computer_actor_count>5)return ERANGE;
- if(m->shutdown_stage||m->frame.active||m->phase_construct.kind||m->phase_retire_kind||m->mission_construct.stage||m->course_reset_stage||m->transition_reset_stage||m->populated_init.stage)return EBUSY;
+ if(m->domain_timing.owner||m->contact_dispatching||m->shutdown_stage||m->frame.active||(m->state3_pose_frame.stage||m->cancellations.pose.active)||m->phase_construct.kind||m->phase_retire_kind||m->mission_construct.stage||m->course_reset_stage||m->transition_reset_stage||m->populated_init.stage)return EBUSY;
+ for(unsigned i=0;i<6;i++)if(m->players[i]&&ssx3_player_impact_pending(&m->players[i]->impact_publication))return EBUSY;
  return 0;
 }
 static int block(struct ssx3_player_manager *m,struct ssx3_replay_frame *f,int restore)
@@ -66,6 +68,8 @@ int ssx3_player_manager_replay_restore(struct ssx3_player_manager *m,struct ssx3
 {
  int e=admission(m,f);if(e)return e;
  if(!r||!r->owner||r->owner->world!=m->gameplay->world->render||t!=&m->gameplay->world->render->player_effects_tuning)return EINVAL;
+ e=ssx3_player_manager_physics_epoch(m);if(e)return e;
+ m->physics_tick_present=0;
  e=block(m,f,1);if(e)return e;e=roster(m,f,r,t,1);if(e)return e;
  return ssx3_player_effect_replay_restore(m->gameplay->effect_settings,f);
 }

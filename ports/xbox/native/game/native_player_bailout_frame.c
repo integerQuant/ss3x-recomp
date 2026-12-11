@@ -1,6 +1,7 @@
 #include "native_player_ground_frame.h"
 #include "native_player_owner.h"
 #include "native_player_reset.h"
+#include "native_player_step_time.h"
 #include "native_player_process.h"
 #include "native_player_control.h"
 #include "native_player_recovery.h"
@@ -108,14 +109,15 @@ int ssx3_player_bailout_frame(struct ssx3_player *p,const struct ssx3_player_res
  if(!p->physics.constructed||p->load_state!=7||p->physics.submode!=8)return EBUSY;
  if(p->physics.input_failure)return p->physics.input_failure;
  const struct ssx3_player_process *t=&s->module->process->player;
- int e=ssx3_player_control_boost(p,t,0,0);if(e)goto done;
+ struct ssx3_player_step_time time;int e=ssx3_player_step_time_read(s,&time);if(e)return e;
+ e=ssx3_player_control_boost_step(p,t,0,0,s);if(e)goto done;
  int taken;e=ssx3_player_recovery_handoff(p,s,(uint8_t)((packet->first>>12)&1u),0,&taken);if(e||taken)goto done;
  if(p->physics.bailout.phase!=3){
-  float step=ssx3_native_original_mul_f32(t->bailout_rate_decay,0x1.111112p-6f);
+  float step=ssx3_native_original_mul_f32(t->bailout_rate_decay,time.seconds);
   p->physics.bailout.value_70=ssx3_player_channel_approach(p->physics.bailout.value_70,0.0f,step);
   if(packet->first&0x2000u){
    int32_t state=p->effect_value_ac8;unsigned row=state==0?0u:state==2?2u:1u;
-   double next=ssx3_native_pc24_mul_pair_extended(t->bailout_rate_boost[row],0x1.111112p-6f);
+   double next=ssx3_native_pc24_mul_pair_extended(t->bailout_rate_boost[row],time.seconds);
    p->physics.bailout.value_70=ssx3_native_pc24_add_store(next,p->physics.bailout.value_70);
    struct ssx3_native_sound_context *sound;e=ssx3_player_sound_binding(p,&sound);if(e)goto done;
    enum ssx3_numeric_order order=ssx3_native_original_compare_f32(p->physics.bailout.value_70,1.0f);

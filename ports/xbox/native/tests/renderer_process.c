@@ -2,6 +2,9 @@
 #include <SDL.h>
 #include "native_ui_context_registration.h"
 #include "native_game_music.h"
+#include "native_player_manager.h"
+#include "native_player_manager_state3_pose_frame.h"
+#include "native_gameplay_owner.h"
 #include "native_fe_character_select.h"
 #include "native_fe_bonus.h"
 #include "native_sound_process.h"
@@ -1865,8 +1868,128 @@ static int check_close_after_present(const ssx3_native_graphics_options *options
  return 0;
 }
 #include "renderer-version-fixture.inc"
+#include "fixed-clock-fixture.inc"
+#include "input-timeline-fixture.inc"
+#include "decoded-input-fixture.inc"
+int ssx3_test_player_input_codec(void);
+int ssx3_test_pose_snapshot(void);
+int ssx3_test_morph_snapshot(void);
+int ssx3_test_contact_order(void);
+int ssx3_test_fresh_query(void);
+int ssx3_test_player_step_time(void);
+int ssx3_test_player_board_time(void);
+int ssx3_test_player_animation_timing(void);
+int ssx3_test_player_boost_time(void);
+int ssx3_test_player_wall_time(void);
+int ssx3_test_player_decay_time(void);
+int ssx3_test_control_snapshot(void);
+int ssx3_test_snapshot_input_packets(void);
+int ssx3_test_input_delivery(void);
+int ssx3_test_replay_input_origin(void);
+int ssx3_test_world_step_time(void);
+int ssx3_test_computer_intent(void);
+int ssx3_test_causal_baseline(void);
+int ssx3_test_causal_owner_retirement(void);
+int ssx3_test_basic_motion_receipt(void);
+int ssx3_test_menu_physics_pose(void);
+int ssx3_test_physics_epoch(void);
+static void check_player_step_cancellation(void)
+{
+ struct ssx3_native_gameplay_state game={0};struct ssx3_player_manager manager={0};
+ assert(ssx3_native_gameplay_owner_construct(&game)==0);
+ assert(ssx3_player_manager_construct(&manager,&game)==0);
+ for(unsigned i=0;i<2;i++){
+  struct ssx3_sound_cancel_outcome out={0};
+  assert(ssx3_player_manager_state3_through_pose_abort_continue(&manager,&out)==0);
+  assert(out.completed&&!out.operation_error&&!out.cleanup_error);
+  assert(!ssx3_player_manager_cancellation_busy(&manager));
+ }
+ assert(ssx3_player_manager_close(&manager)==0);
+ assert(ssx3_native_gameplay_owner_close(&game)==0);
+ fprintf(stderr,"NATIVE_PLAYER_STEP_PASS no_step_cancel_repeat_retirement\n");
+}
 int main(int argc,char **argv)
 {
+ if(argc==2&&!strcmp(argv[1],"--world-deadline-only")){
+  if(!ssx3_native_numeric_thread_init())return 1;
+  if(!ssx3_test_basic_motion_receipt()){fprintf(stderr,"NATIVE_BASIC_MOTION_RECEIPT_FAILURE\n");return 1;}
+  check_execution_wait_until();
+  fprintf(stderr,"NATIVE_WORLD_DEADLINE_PASS declared_motion_ranges_and_real_cpu_wait_owners\n");return 0;
+ }
+ if(argc==2&&!strcmp(argv[1],"--ai-world-causal-only")){
+  if(!ssx3_native_numeric_thread_init())return 1;
+  if(!ssx3_test_computer_intent()){fprintf(stderr,"NATIVE_COMPUTER_INTENT_FAILURE\n");return 1;}
+  if(!ssx3_test_causal_baseline()){fprintf(stderr,"NATIVE_CAUSAL_BASELINE_FAILURE\n");return 1;}
+  if(!ssx3_test_basic_motion_receipt()){fprintf(stderr,"NATIVE_BASIC_MOTION_RECEIPT_FAILURE\n");return 1;}
+  if(!ssx3_test_causal_owner_retirement()){fprintf(stderr,"NATIVE_CAUSAL_OWNER_RETIREMENT_FAILURE\n");return 1;}
+  fprintf(stderr,"NATIVE_AI_WORLD_CAUSAL_PASS declared_intent_schemas_baseline_deadlines_motion_ranges_and_empty_retirement\n");return 0;
+ }
+ if(argc==2&&!strcmp(argv[1],"--world-step-time-only")){
+  if(!ssx3_native_numeric_thread_init())return 1;
+  if(!ssx3_test_world_step_time()){fprintf(stderr,"NATIVE_WORLD_STEP_TIME_FAILURE\n");return 1;}
+  fprintf(stderr,"NATIVE_WORLD_STEP_TIME_PASS declared_force_impulse_and_native_clamp_units\n");return 0;
+ }
+ if(argc==2&&!strcmp(argv[1],"--input-delivery-only")){
+  if(!ssx3_native_numeric_thread_init())return 1;
+  if(!ssx3_test_input_delivery()){fprintf(stderr,"NATIVE_INPUT_DELIVERY_FAILURE\n");return 1;}
+  if(!ssx3_test_replay_input_origin()){fprintf(stderr,"NATIVE_REPLAY_INPUT_ORIGIN_FAILURE\n");return 1;}
+  fprintf(stderr,"NATIVE_INPUT_DELIVERY_PASS declared_source_edges_held_ports_replay_and_retirement\n");return 0;
+ }
+ if(argc==2&&!strcmp(argv[1],"--physics-pose-only")){
+  if(!ssx3_native_numeric_thread_init())return 1;
+  if(!ssx3_test_physics_epoch()){fprintf(stderr,"NATIVE_PHYSICS_EPOCH_FAILURE\n");return 1;}
+  if(!ssx3_test_menu_physics_pose()){fprintf(stderr,"NATIVE_PHYSICS_POSE_FAILURE\n");return 1;}
+  check_player_step_cancellation();
+  fprintf(stderr,"NATIVE_PHYSICS_POSE_PASS declared_completed_history_sampling_and_empty_owner_retirement\n");return 0;
+ }
+ if(argc==2&&!strcmp(argv[1],"--control-snapshot-only")){
+  if(!ssx3_native_numeric_thread_init())return 1;
+  if(!ssx3_test_control_snapshot()){fprintf(stderr,"NATIVE_CONTROL_SNAPSHOT_FAILURE\n");return 1;}
+  if(!ssx3_test_snapshot_input_packets()){fprintf(stderr,"NATIVE_SNAPSHOT_INPUT_PACKET_FAILURE\n");return 1;}
+  int e=ssx3_test_player_input_codec();if(e){fprintf(stderr,"NATIVE_INPUT_CODEC_FAILURE error=%d\n",e);return 1;}
+  check_player_step_cancellation();
+  fprintf(stderr,"NATIVE_CONTROL_SNAPSHOT_PASS declared_controls_lifetime_consumer_partial_and_packet_reference\n");return 0;
+ }
+ if(argc==2&&!strcmp(argv[1],"--player-control-time-only")){
+  if(!ssx3_native_numeric_thread_init())return 1;
+  if(!ssx3_test_player_boost_time()){fprintf(stderr,"NATIVE_PLAYER_BOOST_TIME_FAILURE\n");return 1;}
+  if(!ssx3_test_player_wall_time()){fprintf(stderr,"NATIVE_PLAYER_WALL_TIME_FAILURE\n");return 1;}
+  if(!ssx3_test_player_decay_time()){fprintf(stderr,"NATIVE_PLAYER_DECAY_TIME_FAILURE\n");return 1;}
+  fprintf(stderr,"NATIVE_PLAYER_CONTROL_TIME_PASS numeric_60_90_boost_wall_and_decay_units\n");return 0;
+ }
+ if(argc==2&&!strcmp(argv[1],"--player-step-time-only")){
+  if(!ssx3_native_numeric_thread_init())return 1;
+  if(!ssx3_test_player_step_time()){fprintf(stderr,"NATIVE_PLAYER_STEP_TIME_FAILURE\n");return 1;}
+  if(!ssx3_test_player_board_time()){fprintf(stderr,"NATIVE_PLAYER_BOARD_TIME_FAILURE\n");return 1;}
+  if(!ssx3_test_player_animation_timing()){fprintf(stderr,"NATIVE_PLAYER_ANIMATION_TIME_FAILURE\n");return 1;}
+  fprintf(stderr,"NATIVE_PLAYER_STEP_TIME_PASS numeric_60_90_board_animation_and_time_owner_retirement\n");return 0;
+ }
+ if(argc==2&&!strcmp(argv[1],"--step-order-morph-only")){
+  if(!ssx3_native_numeric_thread_init())return 1;
+  if(!ssx3_test_contact_order()){fprintf(stderr,"NATIVE_CONTACT_ORDER_FAILURE\n");return 1;}
+  if(!ssx3_test_fresh_query()){fprintf(stderr,"NATIVE_FRESH_QUERY_FAILURE\n");return 1;}
+  if(!ssx3_test_morph_snapshot()){fprintf(stderr,"NATIVE_MORPH_SNAPSHOT_FAILURE\n");return 1;}
+  fprintf(stderr,"NATIVE_STEP_ORDER_MORPH_PASS declared_order_receipts_empty_query_and_numeric_morph_lifetime\n");return 0;
+ }
+ if(argc==2&&!strcmp(argv[1],"--decoded-input-pose-only")){
+  if(!ssx3_native_numeric_thread_init())return 1;
+  check_decoded_input();
+  int e=ssx3_test_player_input_codec();if(e){fprintf(stderr,"NATIVE_INPUT_CODEC_FAILURE error=%d\n",e);return 1;}
+  if(!ssx3_test_pose_snapshot()){fprintf(stderr,"NATIVE_POSE_SNAPSHOT_FAILURE\n");return 1;}
+  fprintf(stderr,"NATIVE_DECODED_INPUT_POSE_PASS original_packet_reference_and_numeric_pose_lifetime\n");return 0;
+ }
+ if(argc==2&&!strcmp(argv[1],"--input-timeline-only")){
+  check_input_timeline();return 0;
+ }
+ if(argc==2&&!strcmp(argv[1],"--fixed-clock-only")){
+  check_fixed_clock();return 0;
+ }
+ if(argc==2&&!strcmp(argv[1],"--player-step-ownership-only")){
+  check_player_step_cancellation();return 0;
+ }
+ if(argc==2&&!strcmp(argv[1],"--render-versions-only")){
+  check_render_versions();fprintf(stderr,"NATIVE_RENDER_VERSIONS_PASS offscreen_queries_prefix_replay_retirement\n");return 0;
+ }
  const char *bam_path=NULL,*save_path=NULL,*platform_path=NULL,*signature_path=NULL;int invalid=argc<4;
  for(int i=4;i<argc&&!invalid;i++){
   const char **option=NULL;

@@ -30,7 +30,7 @@ void main() {
   float coordinate=native_gpu_dot(p,strip.transform[i]);
   window[i]=native_gpu_add(native_gpu_mul(native_gpu_mul(coordinate,raster.viewport_scale[i]),reciprocal),raster.viewport_bias[i]);
  }
- gl_Position=native_gpu_window_clip(window,w,raster.target_extent.xy);
+ gl_Position=native_gpu_window_clip(window,w,raster.target_extent);
  primary=vec4(color_in.bgr,strip.alpha.x);
  uv=vec2(native_gpu_add(uv_in.x,strip.uv_offset.x),native_gpu_add(uv_in.y,strip.uv_offset.y));
  fog_factor=native_fog_factor(w,raster.fog_parameters,raster.fog_control);

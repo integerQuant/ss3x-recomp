@@ -1,0 +1,78 @@
+#include "native_input_timeline.h"
+#include <errno.h>
+#include <pthread.h>
+#include <stdatomic.h>
+#include <stdlib.h>
+#define INPUT_CAPACITY 128u
+#define INPUT_READERS 8u
+struct cursor {uint64_t next,token;unsigned active,claimed;};
+struct ssx3_native_input_timeline {
+ pthread_mutex_t lock;uint64_t generation,base,next,token,last_end;struct cursor readers[INPUT_READERS];
+ struct ssx3_native_input_observation records[INPUT_CAPACITY];
+};
+static atomic_uint_fast64_t next_generation=1;
+static void reclaim(struct ssx3_native_input_timeline *t)
+{
+ uint64_t minimum=t->next;
+ for(unsigned i=0;i<INPUT_READERS;i++)if(t->readers[i].active&&t->readers[i].next<minimum)minimum=t->readers[i].next;
+ t->base=minimum;
+}
+static struct cursor *find(struct ssx3_native_input_timeline *t,struct ssx3_native_input_reader r)
+{
+ if(r.generation!=t->generation||!r.token||r.slot>=INPUT_READERS)return NULL;
+ struct cursor *c=&t->readers[r.slot];return c->active&&c->token==r.token?c:NULL;
+}
+int ssx3_native_input_timeline_open(struct ssx3_native_input_timeline **out)
+{
+ if(!out||*out)return EINVAL;
+ struct ssx3_native_input_timeline *t=calloc(1,sizeof *t);if(!t)return ENOMEM;
+ int e=pthread_mutex_init(&t->lock,NULL);if(e){free(t);return e;}
+ uint_fast64_t generation=atomic_load(&next_generation);
+ for(;;){if(!generation||generation==UINT64_MAX){pthread_mutex_destroy(&t->lock);free(t);return EOVERFLOW;}
+  if(atomic_compare_exchange_weak(&next_generation,&generation,generation+1))break;}
+ t->generation=generation;*out=t;return 0;
+}
+int ssx3_native_input_timeline_publish(struct ssx3_native_input_timeline *t,const struct ssx3_native_input_observation *o)
+{
+ if(!t||!o||o->end_ns<o->begin_ns)return EINVAL;
+ int e=pthread_mutex_lock(&t->lock);if(e)return e;reclaim(t);
+ if(t->next&&o->end_ns<t->last_end)e=ERANGE;
+ else if(t->next==UINT64_MAX)e=EOVERFLOW;
+ else if(t->next-t->base>=INPUT_CAPACITY)e=ENOBUFS;
+ else{struct ssx3_native_input_observation *p=&t->records[t->next%INPUT_CAPACITY];*p=*o;p->generation=t->generation;p->sequence=t->next++;t->last_end=o->end_ns;reclaim(t);}
+ int u=pthread_mutex_unlock(&t->lock);return e?e:u;
+}
+int ssx3_native_input_timeline_register(struct ssx3_native_input_timeline *t,struct ssx3_native_input_reader *r)
+{
+ if(!t||!r)return EINVAL;int e=pthread_mutex_lock(&t->lock);if(e)return e;
+ unsigned i;for(i=0;i<INPUT_READERS&&t->readers[i].active;i++);
+ if(i==INPUT_READERS)e=ENOSPC;else if(t->token==UINT64_MAX)e=EOVERFLOW;
+ else{uint64_t token=++t->token;t->readers[i]=(struct cursor){.next=t->next,.token=token,.active=1};*r=(struct ssx3_native_input_reader){t->generation,token,i};}
+ int u=pthread_mutex_unlock(&t->lock);return e?e:u;
+}
+int ssx3_native_input_timeline_claim(struct ssx3_native_input_timeline *t,struct ssx3_native_input_reader r,uint64_t cutoff,struct ssx3_native_input_observation *out)
+{
+ if(!t||!out)return EINVAL;int e=pthread_mutex_lock(&t->lock);if(e)return e;
+ struct cursor *c=find(t,r);if(!c)e=EINVAL;else if(c->claimed)e=EBUSY;else if(c->next==t->next)e=EAGAIN;
+ else {struct ssx3_native_input_observation *p=&t->records[c->next%INPUT_CAPACITY];if(p->end_ns>cutoff)e=EAGAIN;else {*out=*p;c->claimed=1;}}
+ int u=pthread_mutex_unlock(&t->lock);return e?e:u;
+}
+int ssx3_native_input_timeline_ack(struct ssx3_native_input_timeline *t,struct ssx3_native_input_reader r,uint64_t sequence)
+{
+ if(!t)return EINVAL;int e=pthread_mutex_lock(&t->lock);if(e)return e;
+ struct cursor *c=find(t,r);if(!c)e=EINVAL;else if(!c->claimed||c->next!=sequence)e=EINVAL;else{c->claimed=0;++c->next;reclaim(t);}
+ int u=pthread_mutex_unlock(&t->lock);return e?e:u;
+}
+int ssx3_native_input_timeline_cancel(struct ssx3_native_input_timeline *t,struct ssx3_native_input_reader r)
+{
+ if(!t)return EINVAL;int e=pthread_mutex_lock(&t->lock);if(e)return e;
+ struct cursor *c=find(t,r);if(!c)e=EINVAL;else{*c=(struct cursor){0};reclaim(t);}
+ int u=pthread_mutex_unlock(&t->lock);return e?e:u;
+}
+int ssx3_native_input_timeline_close(struct ssx3_native_input_timeline **owner)
+{
+ if(!owner||!*owner)return EINVAL;struct ssx3_native_input_timeline *t=*owner;
+ int e=pthread_mutex_lock(&t->lock);if(e)return e;
+ for(unsigned i=0;i<INPUT_READERS;i++)if(t->readers[i].active){pthread_mutex_unlock(&t->lock);return EBUSY;}
+ e=pthread_mutex_unlock(&t->lock);if(e)return e;e=pthread_mutex_destroy(&t->lock);if(e)return e;free(t);*owner=NULL;return 0;
+}

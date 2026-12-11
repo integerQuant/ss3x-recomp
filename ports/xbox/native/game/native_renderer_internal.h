@@ -2,6 +2,7 @@
 #define SSX3_NATIVE_RENDERER_INTERNAL_H
 #include "native_renderer.h"
 #include "native_renderer_numeric.h"
+#include "native_command_order.h"
 #include "native_animated_points.h"
 #include "native_mesh_owner.h"
 #include "native_mesh_part_palette.h"
@@ -137,10 +138,12 @@ int ssx3_renderer_draw_animated_points_variant(struct ssx3_renderer *, const str
 int ssx3_renderer_unbind_animated_points_variant(struct ssx3_renderer *);
 /* 1C0660 captures lighting and camera-dependent values, while mesh and
  * palette resources remain the native live owners through execution. */
+struct ssx3_mesh_morph_snapshot;
 struct ssx3_mesh_draw_command {
     struct ssx3_command base;
     struct ssx3_menu_scene_lifetime *scene_owner;
     struct ssx3_native_mesh *mesh;
+    struct ssx3_mesh_morph_snapshot *morph_snapshot;
     uint32_t part_index;
     float camera_relative[4],viewport[4];
     uint32_t render_parameters[4];
@@ -299,6 +302,7 @@ struct ssx3_renderer_target_slot {
  * field scales weather; the four remaining values are copied raw into a
  * newly selected matrix snapshot for fog/environment consumers. */
 struct ssx3_renderer_view {
+    int32_t detail_selector_index;
     float effect_density;
     uint32_t fog_snapshot[4];
     uint32_t course_auto;float far_depth,fog_start,fog_end,flash_color[3],secondary_color[3];
@@ -312,6 +316,7 @@ struct ssx3_renderer {
     int native_error;
     uint32_t player_draw_parameters[2][32];
     int32_t frame_number;
+    enum ssx3_render_layer command_layer;
     struct ssx3_matrix_slot *matrix_banks[2];
     struct ssx3_matrix_slot *selected_matrix;
     unsigned matrix_bank_enabled[2];
@@ -419,6 +424,8 @@ struct ssx3_renderer {
     float base_transform[16], second_transform[16], combined_transform[16];
     float transposed_base[16];
     float first_transform[16], final_transform[16], transposed_final[16];
+    unsigned actual_projection_known,actual_projection_ortho,actual_projection_default,actual_projection_full_frame;
+    uint32_t actual_projection_width,actual_projection_height;
     float transform_vector[4];
     float environment_dimensions[2];
     struct ssx3_native_surface *default_color_target, *default_depth_target;
@@ -437,12 +444,16 @@ struct ssx3_matrix_key {
 };
 int ssx3_matrix_key_equal(const struct ssx3_matrix_key *,
                           const struct ssx3_matrix_key *);
+enum ssx3_native_projection_kind {SSX3_PROJECTION_UNKNOWN,SSX3_PROJECTION_ORTHOGRAPHIC,SSX3_PROJECTION_PERSPECTIVE,SSX3_PROJECTION_ORTHOGRAPHIC_FRAME};
 struct ssx3_camera_state {
     float first_transform[16];
     float viewport[4];
     float additional_viewport[4];
     float vector[4];
     float projection, raw_field_of_view, near_depth, far_depth;
+    uint32_t aspect_width,aspect_height;
+    float perspective_base_aspect;
+    unsigned perspective_default,perspective_depth_mode,projection_kind;
 };
 /* F32-only conversion: matches the original helper's low word; exception
  * fidelity remains contingent on the fixed per-thread FP policy. */
@@ -453,6 +464,8 @@ int32_t ssx3_float_to_game_int(float);
 float ssx3_native_original_mul_f32(float, float);
 struct ssx3_matrix_slot {
     struct ssx3_matrix_key key;
+    uint32_t aspect_width,aspect_height;
+    unsigned perspective_default,projection_kind;
     float first_transform[16];
     float transformed_vector[4];
     float snapshot_parameter;
@@ -461,6 +474,7 @@ struct ssx3_matrix_slot {
 };
 int ssx3_graphics_set_viewport(struct ssx3_graphics *, const int32_t[4], float, float);
 void ssx3_renderer_set_first_transform(struct ssx3_renderer *, const float[16]);
+void ssx3_renderer_set_first_projection(struct ssx3_renderer *,const float[16],unsigned,uint32_t,uint32_t,unsigned);
 void ssx3_renderer_set_second_transform(struct ssx3_renderer *, const float[16]);
 void ssx3_renderer_set_transform_vector(struct ssx3_renderer *, const float[4]);
 enum ssx3_matrix_lookup_result {

@@ -11,6 +11,7 @@
 #include "native_process_startup.h"
 #include "native_view_matrix_stack.h"
 #include "native_camera.h"
+#include "native_widescreen.h"
 #include <xmmintrin.h>
 #include "native_grid_dynamic_object_pool.h"
 #include "native_grid_surface_effect_manager.h"
@@ -162,8 +163,7 @@ int ssx3_native_gameplay_stream_pause_capture(struct ssx3_native_gameplay_state 
  struct ssx3_renderer *r=p->renderer;
  if(!r||!r->owner||!r->graphics||!r->capture_source||!r->default_color_target||!p->capture||p->texture<0)return ENODATA;
  struct ssx3_graphics *graphics=r->graphics;
- unsigned scale=graphics->default_scale;
- if((scale!=1&&scale!=2)||graphics->target_width!=640u*scale||graphics->target_height!=480u*scale)return ERANGE;
+ if(!graphics->default_width||!graphics->default_height||graphics->target_width!=graphics->default_width||graphics->target_height!=graphics->default_height)return ERANGE;
  if(!ssx3_renderer_drain(r->owner))return r->native_error?r->native_error:EIO;
  r->clear_color_enabled=0;p->capture_clear_disabled=1;
  size_t pixel_bytes=(size_t)graphics->target_width*graphics->target_height*4u;
@@ -175,11 +175,18 @@ int ssx3_native_gameplay_stream_pause_capture(struct ssx3_native_gameplay_state 
  if(!error&&!ssx3_graphics_copy_color(graphics,r->default_color_target,p->capture_front))error=EIO;
  if(!error&&!ssx3_graphics_readback_color(graphics,p->capture_front,pixels,pixel_bytes))error=EIO;
  if(!error){
-  for(size_t y=0;y<256;y++)for(size_t x=0;x<256;x++)
+  for(size_t y=0;y<256&&!error;y++)for(size_t x=0;x<256;x++){
+   size_t source_y=(size_t)(((uint64_t)(2u*(y+223u)+1u)*graphics->target_height)/960u);
+   size_t source_x;
+   if((uint64_t)graphics->target_width*3u==(uint64_t)graphics->target_height*4u)
+    source_x=(size_t)(((uint64_t)(2u*(x+330u)+1u)*graphics->target_width)/1280u);
+   else source_x=(size_t)(((uint64_t)graphics->target_width*480u+(uint64_t)(2u*(x+330u)+1u-640u)*graphics->target_height)/960u);
+   if(source_x>=graphics->target_width||source_y>=graphics->target_height){error=ERANGE;break;}
    memcpy((unsigned char *)p->capture+(y*256u+x)*4u,
-    pixels+(((y+223u)*scale+scale/2u)*graphics->target_width+(x+330u)*scale+scale/2u)*4u,4u);
+    pixels+(source_y*graphics->target_width+source_x)*4u,4u);
+  }
   struct ssx3_vk_image_level level={(const unsigned char *)p->capture,256,256,256u*256u*4u,256u*4u};
-  if(!ssx3_renderer_texture_update_level0(r,(unsigned)p->texture,&level))error=EIO;
+  if(!error&&!ssx3_renderer_texture_update_level0(r,(unsigned)p->texture,&level))error=EIO;
  }
  if(p->capture_front&&!ssx3_surface_release(graphics,&p->capture_front)&&!error)error=EIO;
  if(locked&&!ssx3_renderer_frame_unlock(r)&&!error)error=EIO;
@@ -806,6 +813,17 @@ int ssx3_native_gameplay_lens_begin(struct ssx3_native_gameplay_state *g,unsigne
  }
  return 0;
 }
+static float lens_scale(const struct ssx3_renderer *r)
+{
+ const struct ssx3_graphics *g=r->graphics;
+ if(!g||!g->color_target||g->color_target!=r->default_color_target)return 1.0f;
+ return ssx3_widescreen_scale(g->default_width,g->default_height);
+}
+static float lens_x(const struct ssx3_renderer *r,float x)
+{
+ float scale=lens_scale(r);if(scale==1.0f)return x;
+ return ssx3_native_original_add_f32(320.0f,ssx3_native_original_div_f32(ssx3_native_original_sub_f32(x,320.0f),scale));
+}
 static unsigned lens_project(struct ssx3_renderer *r,const float point[4],float screen[4],int always)
 {
  float view[4],clip[4];
@@ -826,6 +844,7 @@ static unsigned lens_project(struct ssx3_renderer *r,const float point[4],float 
  double xvalue=ssx3_native_pc24_add_memory_extended(ssx3_native_pc24_load_extended(x),1.0f);
  xvalue=ssx3_native_pc24_mul_extended(xvalue,hx);
  screen[0]=ssx3_native_pc24_store_extended(ssx3_native_pc24_add_memory_extended(xvalue,camera->viewport[0]));
+ screen[0]=lens_x(r,screen[0]);
  double yvalue=ssx3_native_pc24_mul_pair_extended(y,hy);
  yvalue=ssx3_native_pc24_add_memory_extended(yvalue,camera->viewport[1]);
  screen[1]=ssx3_native_pc24_store_extended(ssx3_native_pc24_sub_memory_extended(yvalue,hy));
@@ -877,9 +896,9 @@ int ssx3_native_gameplay_lens_prepare_sun(struct ssx3_native_gameplay_state *g,u
  child->entry.rectangle[0]=ssx3_native_original_sub_f32(screen[0],8.0f);
  child->entry.rectangle[1]=ssx3_native_original_sub_f32(screen[1],8.0f);
  child->entry.rectangle[2]=child->entry.rectangle[3]=16.0f;
- float right=ssx3_native_original_sub_f32(ssx3_native_original_add_f32(r->camera->viewport[2],r->camera->viewport[0]),16.0f);
+ float right=ssx3_native_original_sub_f32(lens_x(r,ssx3_native_original_add_f32(r->camera->viewport[2],r->camera->viewport[0])),16.0f);
  float bottom=ssx3_native_original_sub_f32(ssx3_native_original_add_f32(r->camera->viewport[3],r->camera->viewport[0]),16.0f);
- child->entry.clamped[0]=lens_clamp(0,x,right);child->entry.clamped[1]=lens_clamp(0,y,bottom);
+ child->entry.clamped[0]=lens_clamp(lens_scale(r)==1.0f?0.0f:lens_x(r,r->camera->viewport[0]),x,right);child->entry.clamped[1]=lens_clamp(0,y,bottom);
  child->entry.clamped[2]=child->entry.clamped[3]=16.0f;
  child->entry.depth=screen[2];
  child->entry.selector=ssx3_native_produce_occlusion(r,&r->owner->commands,child->entry.rectangle,child->entry.depth);
@@ -913,16 +932,17 @@ int ssx3_native_gameplay_lens_prepare_markers(struct ssx3_native_gameplay_state 
   entry->rectangle[1]=ssx3_native_original_sub_f32(screen[1],ssx3_native_original_i32_f32(height/2));
   entry->rectangle[2]=ssx3_native_original_i32_f32(width);entry->rectangle[3]=ssx3_native_original_i32_f32(height);
   float clamp_x=ssx3_native_original_sub_f32(screen[0],8.0f),clamp_y=ssx3_native_original_sub_f32(screen[1],4.0f);
-  float right=ssx3_native_original_sub_f32(ssx3_native_original_add_f32(r->camera->viewport[0],r->camera->viewport[2]),16.0f);
+  float right=ssx3_native_original_sub_f32(lens_x(r,ssx3_native_original_add_f32(r->camera->viewport[0],r->camera->viewport[2])),16.0f);
   float bottom=ssx3_native_original_sub_f32(ssx3_native_original_add_f32(r->camera->viewport[1],r->camera->viewport[3]),8.0f);
-  entry->clamped[0]=lens_clamp(0,clamp_x,right);entry->clamped[1]=lens_clamp(0,clamp_y,bottom);
+  entry->clamped[0]=lens_clamp(lens_scale(r)==1.0f?0.0f:lens_x(r,r->camera->viewport[0]),clamp_x,right);entry->clamped[1]=lens_clamp(0,clamp_y,bottom);
   entry->clamped[2]=16.0f;entry->clamped[3]=8.0f;
   float radius=0;switch(marker->flags&0x70u){case 0x10:radius=ssx3_grid_spatial_marker_tuning.query_radius[0];break;case 0x20:radius=ssx3_grid_spatial_marker_tuning.query_radius[1];break;case 0x40:radius=ssx3_grid_spatial_marker_tuning.query_radius[2];break;}
   for(unsigned k=0;k<3;k++)point[k]=ssx3_native_original_sub_f32(marker->position[k],ssx3_native_original_mul_f32(r->camera_matrix[4*k+2],radius));
   float back[4];(void)lens_project(r,point,back,1);entry->depth=back[2];
-  float relative=ssx3_native_original_sub_f32(screen[0],r->camera->viewport[0]);
+  float relative=ssx3_native_original_sub_f32(screen[0],lens_x(r,r->camera->viewport[0]));
   double angle=ssx3_native_pc24_add_registers(ssx3_native_pc24_load_extended(relative),ssx3_native_pc24_load_extended(relative));
-  angle=ssx3_native_pc24_divide_memory(angle,r->camera->viewport[2]);
+  float angle_width=r->camera->viewport[2];float scale=lens_scale(r);if(scale!=1.0f)angle_width=ssx3_native_original_div_f32(angle_width,scale);
+  angle=ssx3_native_pc24_divide_memory(angle,angle_width);
   float normalized=ssx3_native_pc24_store_extended(ssx3_native_pc24_sub_memory_extended(angle,1.0f));
   entry->angle=ssx3_native_original_mul_f32(normalized,0x1.921fb6p+0f);
   entry->selector=ssx3_native_produce_occlusion(r,&r->owner->commands,entry->rectangle,entry->depth);
@@ -966,6 +986,7 @@ int ssx3_native_gameplay_lens_draw_sun(struct ssx3_native_gameplay_state *g,unsi
  state->texture_id[0]=(int16_t)(uint16_t)r->effect_assets->selectors[45];
  float width=ssx3_native_original_div_f32(ssx3_native_original_u32_f32(ssx3_renderer_frame_width(r)),2.0f);
  float height=ssx3_native_original_div_f32(ssx3_native_original_u32_f32(ssx3_renderer_frame_height(r)),2.0f);
+ if(lens_scale(r)!=1.0f){width=lens_x(r,ssx3_native_original_add_f32(viewport[0],ssx3_native_original_mul_f32(viewport[2],0.5f)));height=ssx3_native_original_add_f32(viewport[1],ssx3_native_original_mul_f32(viewport[3],0.5f));}
  float dx=ssx3_native_original_sub_f32(child->entry.screen[0],width);
  float dy=ssx3_native_original_sub_f32(child->entry.screen[1],height);
  for(unsigned i=0;i<child->count&&!ssx3_renderer_has_error(r);i++){

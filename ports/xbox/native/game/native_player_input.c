@@ -5,6 +5,11 @@
 #include "native_replay_owner.h"
 #include "native_ui_input.h"
 #include "native_renderer_numeric.h"
+#include "native_process_input.h"
+#include "native_player_step.h"
+#include "native_player_manager.h"
+#include "native_player_causal_input.h"
+#include <string.h>
 #include <errno.h>
 
 enum field_kind {TEST,AXIS,FIRST_FOUR,FIRST_FIFTEEN,DIRECTION};
@@ -81,6 +86,13 @@ int ssx3_player_input_encode(const struct ssx3_native_ui_controller *input,int32
  if(!packet)return EINVAL;*packet=(struct ssx3_replay_input_record){0};
  if((uint32_t)submode>=sizeof modes/sizeof *modes)return 0;
  const struct input_fields *row=&modes[submode];
+ struct ssx3_native_ui_controller view;struct ssx3_native_game_controls controls={0};
+ if(row->count){
+  if(!input||!input->actions||!input->controls)return ENODATA;
+  int32_t count=input->controls->count;if(count<0||count>24)return EINVAL;
+  controls.count=count;if(count)memcpy(controls.controls,input->controls->controls,(size_t)count*sizeof *controls.controls);
+  view=*input;view.controls=&controls;input=&view;
+ }
  for(unsigned i=0;i<row->count;i++){
   const struct input_field *f=&row->fields[i];uint32_t value;
   int e=field_value(input,f,&value);if(e)return e;
@@ -95,10 +107,41 @@ int ssx3_player_human_read_input(struct ssx3_player_human *human,struct ssx3_rep
  if(!human||!packet)return EINVAL;
  int admission=ssx3_player_human_input_read_admit(human);if(admission)return admission;
  struct ssx3_native_gameplay_state *game=ssx3_player_human_gameplay(human);if(!game)return EBUSY;
- int e=ssx3_player_input_encode(human->player.input,human->player.physics.submode,packet);if(e)return e;
- if(!human->replay_input)return 0;
- if(!game->replay||human->replay_input_owner!=&game->replay->input)return EINVAL;
- int result;return ssx3_native_replay_input(game->replay,human->replay_input,packet,&result);
+ struct ssx3_native_ui_controller view;const struct ssx3_native_ui_controller *input=human->player.input;
+ struct ssx3_native_control_snapshot *snapshot=NULL;unsigned rate=0;
+ int e=ssx3_player_step_input_view_snapshot(human->player.manager_owner,&human->player,&view,&snapshot,&rate);
+ if(!e){
+  if(rate==90){
+   if(human->replay_input){if(!game->replay||human->replay_input_owner!=&game->replay->input)return EINVAL;
+    e=ssx3_native_replay_input_admit90(game->replay,human->replay_input);if(e)return e;}
+   uint64_t cutoff=0;e=ssx3_player_step_input_cutoff(human->player.manager_owner,&human->player,&cutoff);if(e)return e;
+   e=ssx3_player_causal_input_view(human->player.manager_owner,&human->player,cutoff,&view);if(e)return e;
+  }
+  input=&view;
+ }else if(e!=ENOENT)return e;else if(human->player.manager_owner&&human->player.manager_owner->domain_timing.inputs)return EBUSY;
+ e=ssx3_player_input_encode(input,human->player.physics.submode,packet);
+ if(!e&&human->replay_input){
+  if(!game->replay||human->replay_input_owner!=&game->replay->input)e=EINVAL;
+  else{struct ssx3_native_replay_input_outcome outcome={0};e=ssx3_native_replay_input_typed(game->replay,human->replay_input,packet,&outcome);}
+ }
+
+ return e;
+}
+int ssx3_player_human_encode_decoded(struct ssx3_player_human *human,const struct ssx3_native_decoded_input *reader,
+ const struct ssx3_native_decoded_loan *loan,struct ssx3_replay_input_record *packet)
+{
+ if(!human||!reader||!loan||!packet)return EINVAL;
+ *packet=(struct ssx3_replay_input_record){0};
+ int e=ssx3_player_human_input_read_admit(human);if(e)return e;
+ const struct ssx3_native_ui_controller *input=human->player.input;
+ if(!input||!input->source||input->source_port>=4)return ENOTSUP;
+ if(input->device!=ssx3_native_process_input_controller(input->source,input->source_port)||
+    input->controls!=ssx3_native_process_input_controls(input->source,input->source_port))return EINVAL;
+ const struct ssx3_native_decoded_snapshot *snapshot=NULL;
+ e=ssx3_native_process_input_decoded_view(input->source,reader,loan,&snapshot);if(e)return e;
+ if(!snapshot->known[input->source_port])return ENODATA;
+ struct ssx3_native_ui_controller view=*input;view.controls=&snapshot->channels[input->source_port];
+ return ssx3_player_input_encode(&view,human->player.physics.submode,packet);
 }
 int ssx3_player_read_input(struct ssx3_player *player,struct ssx3_replay_input_record *packet)
 {

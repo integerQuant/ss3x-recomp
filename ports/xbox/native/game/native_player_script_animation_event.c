@@ -86,7 +86,7 @@ int ssx3_player_script_start_animation_event(struct ssx3_player_script *script,
  struct ssx3_menu_animation_node *node=animation->lists[2].head;if(!node)return ENODATA;
  error=ssx3_player_script_animation_time(node,0,start);if(error)return error;
  enum ssx3_menu_animation_eval_result eval=ssx3_menu_animation_evaluate(animation);
- if(eval!=SSX3_MENU_ANIMATION_EVAL_OK)return eval==SSX3_MENU_ANIMATION_EVAL_CLIPS_UNJOINED?ENOTSUP:EINVAL;
+ if(eval!=SSX3_MENU_ANIMATION_EVAL_OK)return ssx3_menu_animation_eval_error(animation,eval,EINVAL,ENOTSUP);
  animation->transform_parameter=UINT32_C(0x3f800000);
  return 0;
 }

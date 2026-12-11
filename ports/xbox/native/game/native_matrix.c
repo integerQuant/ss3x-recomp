@@ -84,7 +84,7 @@ int ssx3_renderer_select_matrix(struct ssx3_renderer *r, unsigned selector)
     struct ssx3_matrix_slot *slot = &r->matrix_banks[bank][selector];
     r->selected_matrix = slot;
     if (!ssx3_graphics_set_viewport(r->graphics, slot->viewport, 0.0f, 1.0f)) return 0;
-    ssx3_renderer_set_first_transform(r, slot->first_transform);
+    ssx3_renderer_set_first_projection(r,slot->first_transform,slot->projection_kind,slot->aspect_width,slot->aspect_height,slot->perspective_default);
     ssx3_renderer_set_second_transform(r, slot->key.matrix);
     ssx3_renderer_set_transform_vector(r, slot->transformed_vector);
     if (!ssx3_renderer_reset_derived_state(r)) return 0;
@@ -111,11 +111,22 @@ static void transpose_rows(float out[4][4], const float in[16])
 /* 1BB220: update the projection and its derived shader matrices. */
 void ssx3_renderer_set_first_transform(struct ssx3_renderer *r, const float in[16])
 {
+    r->actual_projection_known=0;r->actual_projection_ortho=0;r->actual_projection_default=0;r->actual_projection_full_frame=0;
+    r->actual_projection_width=r->actual_projection_height=0;
     memmove(r->first_transform, in, sizeof r->first_transform);
     ssx3_matrix_multiply(r->final_transform, r->first_transform,
                           r->combined_transform);
     transpose(r->transposed_final, r->final_transform);
     transpose_rows(r->glyph_constants+4, r->first_transform);
+}
+void ssx3_renderer_set_first_projection(struct ssx3_renderer *r,const float in[16],unsigned kind,uint32_t width,uint32_t height,unsigned target_default)
+{
+    ssx3_renderer_set_first_transform(r,in);
+    if(kind!=SSX3_PROJECTION_ORTHOGRAPHIC&&kind!=SSX3_PROJECTION_PERSPECTIVE&&kind!=SSX3_PROJECTION_ORTHOGRAPHIC_FRAME)return;
+    r->actual_projection_known=1;r->actual_projection_ortho=kind==SSX3_PROJECTION_ORTHOGRAPHIC||kind==SSX3_PROJECTION_ORTHOGRAPHIC_FRAME;
+    r->actual_projection_full_frame=kind==SSX3_PROJECTION_ORTHOGRAPHIC_FRAME;
+    r->actual_projection_default=kind==SSX3_PROJECTION_PERSPECTIVE&&target_default;
+    r->actual_projection_width=width;r->actual_projection_height=height;
 }
 
 /* 1BB040: update the second matrix and recompute both products and their
@@ -168,14 +179,21 @@ unsigned ssx3_renderer_select_state_snapshot(struct ssx3_renderer *r)
     if (bank < 0) { r->native_error = 1; return r->matrix_previous; }
     struct ssx3_matrix_slot *slots = r->matrix_banks[bank];
     const struct ssx3_camera_state *camera = r->camera;
+    uint32_t aspect_width=camera->aspect_width?camera->aspect_width:4;
+    uint32_t aspect_height=camera->aspect_height?camera->aspect_height:3;
     for (unsigned i = 0; i < 32; ++i) {
         struct ssx3_matrix_slot *slot = &slots[i];
-        if (camera_matches(&slot->key, camera, r->camera_matrix)) {
+        if (slot->projection_kind==camera->projection_kind&&slot->perspective_default==camera->perspective_default&&
+            (uint64_t)slot->aspect_width*aspect_height==(uint64_t)aspect_width*slot->aspect_height&&
+            slot->aspect_height&&camera_matches(&slot->key, camera, r->camera_matrix)) {
             r->matrix_previous = i;
             r->matrix_dirty = 0;
             return i;
         }
         if (!ssx3_native_float_equal(slot->key.projection, -1.0f)) continue;
+        slot->aspect_width=aspect_width;slot->aspect_height=aspect_height;
+        slot->perspective_default=camera->perspective_default;
+        slot->projection_kind=camera->projection_kind;
         slot->key.projection = camera->projection;
         slot->key.near_depth = camera->near_depth;
         slot->key.far_depth = camera->far_depth;

@@ -5,9 +5,10 @@
 struct ssx3_native_render_frame_version;
 struct ssx3_native_render_frame_operation;
 struct ssx3_native_render_frame_resource;
-enum ssx3_native_render_frame_operation_kind {SSX3_RENDER_FRAME_INVALID=-1,SSX3_RENDER_FRAME_CLEAR,SSX3_RENDER_FRAME_DRAW,SSX3_RENDER_FRAME_QUERY};
+enum ssx3_native_render_frame_operation_kind {SSX3_RENDER_FRAME_INVALID=-1,SSX3_RENDER_FRAME_CLEAR,SSX3_RENDER_FRAME_DRAW,SSX3_RENDER_FRAME_QUERY,SSX3_RENDER_FRAME_ANTIALIAS};
 struct ssx3_native_render_frame_clear {unsigned aspects;uint8_t rgba[4];float depth;uint8_t stencil;};
-struct ssx3_native_render_frame_image_info {uint32_t width,height,levels;VkFormat format;VkImageUsageFlags usage;VkImageAspectFlags aspect;unsigned depth_encoding;int undefined;};
+struct ssx3_native_render_frame_antialias {unsigned mode;uint32_t viewport[4];};
+struct ssx3_native_render_frame_image_info {uint32_t width,height,levels;VkFormat format;VkImageUsageFlags usage;VkImageAspectFlags aspect;unsigned depth_encoding;int undefined;VkSampleCountFlagBits samples;};
 /* MAIN owns the frame and admits actual operations in GPU execution order.
  * Source images remain borrowed until capture_finish/abort has retired copies.
  * Each distinct content version has one immutable initial image. Operations
@@ -16,6 +17,7 @@ struct ssx3_native_render_frame_image_info {uint32_t width,height,levels;VkForma
 enum ssx3_vk_status ssx3_native_render_frame_version_open(struct ssx3_native_render_frame_version **,struct ssx3_vk_context *);
 enum ssx3_vk_status ssx3_native_render_frame_capture_draw(struct ssx3_native_render_frame_version *,const struct ssx3_vk_runtime_draw_target *,const struct ssx3_vk_runtime_draw_request *const *,unsigned);
 enum ssx3_vk_status ssx3_native_render_frame_capture_clear(struct ssx3_native_render_frame_version *,const struct ssx3_vk_runtime_draw_target *,const struct ssx3_native_render_frame_clear *);
+enum ssx3_vk_status ssx3_native_render_frame_capture_antialias(struct ssx3_native_render_frame_version *,struct ssx3_vk_image *,unsigned,const uint32_t [4]);
 enum ssx3_vk_status ssx3_native_render_frame_capture_finish(struct ssx3_native_render_frame_version *);
 enum ssx3_vk_status ssx3_native_render_frame_capture_commit(struct ssx3_native_render_frame_version *,unsigned);
 enum ssx3_vk_status ssx3_native_render_frame_capture_abort(struct ssx3_native_render_frame_version *);
@@ -47,6 +49,7 @@ const struct ssx3_native_render_frame_resource *ssx3_native_render_frame_resourc
 struct ssx3_vk_image *ssx3_native_render_frame_resource_initial(const struct ssx3_native_render_frame_resource *);
 int ssx3_native_render_frame_resource_info(const struct ssx3_native_render_frame_resource *,struct ssx3_native_render_frame_image_info *);
 const struct ssx3_native_render_frame_clear *ssx3_native_render_frame_clear_value(const struct ssx3_native_render_frame_operation *);
+const struct ssx3_native_render_frame_antialias *ssx3_native_render_frame_antialias_value(const struct ssx3_native_render_frame_operation *);
 int ssx3_native_render_frame_color_level(const struct ssx3_native_render_frame_operation *,uint32_t *);
 enum ssx3_vk_status ssx3_native_render_frame_version_close(struct ssx3_native_render_frame_version **);
 #endif

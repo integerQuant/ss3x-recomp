@@ -286,7 +286,7 @@ void ssx3_renderer_pop_camera(struct ssx3_renderer *r)
 {
     /* Stack ownership and nonempty admission are established by caller. */
     --r->camera;
-    ssx3_renderer_set_first_transform(r,r->camera->first_transform);
+    ssx3_renderer_set_first_projection(r,r->camera->first_transform,r->camera->projection_kind,r->camera->aspect_width,r->camera->aspect_height,r->camera->perspective_default);
     r->matrix_dirty=1;
 }
 

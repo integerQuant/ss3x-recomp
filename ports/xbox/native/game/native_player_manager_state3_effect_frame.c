@@ -19,7 +19,7 @@ int ssx3_player_manager_state3_through_effects(struct ssx3_player_manager *m,int
  if(ssx3_player_manager_cancellation_busy(m))return EBUSY;
  if(m->state3_effect_frame.error)return m->state3_effect_frame.error;
  if(!m->state3_effect_frame.stage)m->state3_effect_frame.stage=1;
- if(m->state3_effect_frame.stage==1){int done=0;int e=ssx3_player_manager_state3_course_progress_prefix(m,&done);
+ if(m->state3_effect_frame.stage==1){int done=0;int e=m->frame.domain?ssx3_player_manager_state3_course_progress_after_pose(m,&done):ssx3_player_manager_state3_course_progress_prefix(m,&done);
   if(done)m->state3_effect_frame.stage=2;if(e){if(!(e==EBUSY&&m->state3_course_progress.finish_stage==5&&!m->state3_course_progress.error))m->state3_effect_frame.error=e;return e;}if(!done)return EBUSY;}
  while(m->state3_effect_frame.index<ssx3_player_manager_frame_count(m)){unsigned i=m->state3_effect_frame.index;
   struct ssx3_player *p=ssx3_player_manager_frame_player(m,i);struct ssx3_native_gameplay_state *g=m->gameplay;

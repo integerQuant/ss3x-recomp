@@ -135,6 +135,8 @@ struct ssx3_command_record {
  unsigned char allocation_bank;
  unsigned char bank;
  unsigned char balance, flag23;
+ enum ssx3_render_layer layer;
+ unsigned order_group;
 };
 
 struct ssx3_mesh_retirement_entry {
@@ -250,6 +252,7 @@ struct ssx3_command_record *ssx3_command_bank_reserve(struct ssx3_renderer *rend
  /* 1CDCF0 uses frame-bank end pointers, not traversal selection. Copy before
   * snapshot; callbacks can alter a bank end or frame while it is running. */
  unsigned bank=(unsigned)(renderer->frame_number%2);
+ enum ssx3_render_layer layer=renderer->command_layer;
  if (bank>1 || !b->bank[bank].records ||
      b->bank[bank].used>=(2u-bank)*SSX3_RENDER_COMMAND_CAPACITY) return 0;
  b->bank[bank].records[b->bank[bank].used].state=*state;
@@ -287,6 +290,7 @@ struct ssx3_command_record *ssx3_command_bank_reserve(struct ssx3_renderer *rend
   patch_reader_release(&record->patch_owner);
  }
  record->command=NULL;
+ record->layer=layer;record->order_group=0;
  record->allocation_bank=(unsigned char)bank;record->renderer=renderer;
  return record;
 }
@@ -485,6 +489,13 @@ void ssx3_command_bank_sort(struct ssx3_renderer *renderer,struct ssx3_command_b
  if (frame>1) {ssx3_renderer_native_fail(renderer);return;}
  size_t position=(size_t)frame*SSX3_RENDER_COMMAND_CAPACITY;
  size_t end=(size_t)frame*SSX3_RENDER_COMMAND_CAPACITY+b->bank[frame].used;
+ if(end>2u*SSX3_RENDER_COMMAND_CAPACITY){ssx3_renderer_native_fail(renderer);return;}
+ unsigned layered=0;
+ for(size_t i=position;i<end;i++)if(b->bank[0].records[i].layer==SSX3_RENDER_LAYER_POSTPROCESS)layered=1;
+ for(size_t i=position;i<end;i++){
+  struct ssx3_command_record *record=&b->bank[0].records[i];
+  record->order_group=ssx3_command_order_group(layered,record->layer,&record->state);
+ }
  while (position<end) {
   if (position>=2u*SSX3_RENDER_COMMAND_CAPACITY) {ssx3_renderer_native_fail(renderer);return;}
   struct ssx3_command_record *r=&b->bank[0].records[position++];
@@ -624,7 +635,7 @@ static void ssx3_command_bank_insert_original(struct ssx3_renderer *renderer,str
   set_root(renderer,b,n); n->left=n->right=n->parent=n->equal_next=NULL; n->balance=1;
   b->sort_context->last_inserted=n; return;
  }
- if (!ssx3_render_state_compare(&n->state,&b->sort_context->last_inserted->state)) {
+ if (!ssx3_command_order_compare(&n->state,n->order_group,&b->sort_context->last_inserted->state,b->sort_context->last_inserted->order_group)) {
   prepend_equal(b->sort_context->last_inserted,n); return;
  }
  if (p->balance==6) {
@@ -632,7 +643,7 @@ static void ssx3_command_bank_insert_original(struct ssx3_renderer *renderer,str
  }
  for (;;) {
   if (p->balance==6) {
-   int cmp=ssx3_render_state_compare(&n->state,&p->state);
+   int cmp=ssx3_command_order_compare(&n->state,n->order_group,&p->state,p->order_group);
    if (!cmp) { prepend_equal(p,n); return; }
    next=active_link(b,cmp<0?p->left:p->right);
    l=active_link(b,p->left); r=active_link(b,p->right); parent=active_link(b,p->parent);
@@ -678,7 +689,7 @@ static void ssx3_command_bank_insert_original(struct ssx3_renderer *renderer,str
    }
    p=next;
   }
-  int cmp=ssx3_render_state_compare(&n->state,&p->state);
+  int cmp=ssx3_command_order_compare(&n->state,n->order_group,&p->state,p->order_group);
   if (!cmp) { prepend_equal(p,n); return; }
   if (cmp>0) {
    if (p->right) { p=active_link(b,p->right); continue; }

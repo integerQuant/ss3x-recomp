@@ -1,4 +1,5 @@
 #include "native_player_script_motion.h"
+#include "native_player_script_lifecycle.h"
 #include "native_player_script.h"
 #include "native_player_script_animation_event.h"
 #include "native_player_script_effect_event.h"
@@ -63,6 +64,7 @@ int ssx3_player_script_finish(struct ssx3_player_script *o,struct ssx3_native_sc
  struct ssx3_native_script_value_view values[9];int error=ssx3_native_script_scope_read_values(scope,values,9);
  if(error)return error;
  error=motion(o,values,time,elapsed,changed,in);if(error)return error;
+ ssx3_player_script_pose_trace("motion",o->player,scope);
  if(values[1].kind!=1)return EINVAL;
  return ssx3_player_script_effect_events(o,in->sound,values[1].extra.events,time,changed);
 }

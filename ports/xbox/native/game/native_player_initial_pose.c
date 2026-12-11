@@ -51,8 +51,9 @@ int ssx3_player_initial_pose_capture(struct ssx3_player_initial_pose *out,
  uint32_t selected,result;
  enum ssx3_menu_animation_select_result select=ssx3_menu_animation_select(catalog,5,mask,random,&selected);
  if(select!=SSX3_MENU_ANIMATION_SELECTED){out->failure=select==SSX3_MENU_ANIMATION_DIVIDE_BY_ZERO?EDOM:EINVAL;return out->failure;}
- if(!ssx3_animation_process_apply(process,rider->animation,5,selected,0,-1.0f,identity,&result)||
-    ssx3_menu_animation_evaluate(rider->animation)!=SSX3_MENU_ANIMATION_EVAL_OK){out->failure=EIO;return out->failure;}
+ if(!ssx3_animation_process_apply(process,rider->animation,5,selected,0,-1.0f,identity,&result)){out->failure=EIO;return out->failure;}
+ enum ssx3_menu_animation_eval_result evaluated=ssx3_menu_animation_evaluate(rider->animation);
+ if(evaluated!=SSX3_MENU_ANIMATION_EVAL_OK){out->failure=ssx3_menu_animation_eval_error(rider->animation,evaluated,EIO,EIO);return out->failure;}
  if(!ssx3_menu_scene_compose_pose(scene,(const float (*)[8])roots,world)){out->failure=EIO;return out->failure;}
  conjugate(out->turned_head_inverse,scene->bone_transforms[bones[3]]+4);
  conjugate(out->turned_spine_inverse,scene->bone_transforms[bones[4]]+4);

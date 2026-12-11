@@ -4,6 +4,7 @@
 #include "native_replay_saved.h"
 #include "native_replay_timeline.h"
 #include "native_gameplay_owner.h"
+#include "native_gameplay_actor_registry.h"
 #include "native_player_manager.h"
 #include "native_player_owner.h"
 #include "native_renderer_numeric.h"
@@ -76,6 +77,7 @@ int ssx3_native_replay_frame(struct ssx3_native_replay *r,struct ssx3_native_gam
  if(!r||!r->constructed)return EINVAL;
  if(g&&g->replay!=r)return EINVAL;
  if(r->state==14||r->state==15)return 0;
+ if(g&&((g->actor_registry&&g->actor_registry->actors.physics_rate)||(g->players&&g->players->domain_timing.owner)))return EBUSY;
  if(r->recording_frame_error)return r->recording_frame_error;if(r->recording_pending)return EBUSY;
  if((r->seek&&!r->timeline)||r->control_exit_pending)return EBUSY;
  if(!r->timeline){
@@ -307,10 +309,22 @@ void ssx3_native_replay_release_statistics(struct ssx3_native_replay *r)
   r->statistics[i].frame=NULL;
  }
 }
-int ssx3_native_replay_input(struct ssx3_native_replay *owner,struct ssx3_replay_input_channel *channel,
- struct ssx3_replay_input_record *packet,int *result)
+int ssx3_native_replay_input_admit90(const struct ssx3_native_replay *owner,const struct ssx3_replay_input_channel *channel)
 {
- if(!owner||!owner->constructed||!channel||!packet||!result)return EINVAL;
+ if(!owner||!owner->constructed||!channel)return EINVAL;
+ if(owner->input.channels[0]!=channel&&owner->input.channels[1]!=channel)return EINVAL;
+ if(!channel->records)return 0;
+ switch(owner->state){
+ case 0:return !owner->input_gate_602&&!owner->input_gate_601&&!owner->input_capacity_stop?ENOTSUP:0;
+ case 1:case 2:case 4:return ENOTSUP;
+ default:return 0;
+ }
+}
+int ssx3_native_replay_input_typed(struct ssx3_native_replay *owner,struct ssx3_replay_input_channel *channel,
+ struct ssx3_replay_input_record *packet,struct ssx3_native_replay_input_outcome *out)
+{
+ if(!owner||!owner->constructed||!channel||!packet||!out)return EINVAL;
+ *out=(struct ssx3_native_replay_input_outcome){.source_selected=1};int *result=&out->result;
  *result=0;if(!channel->records)return 0;
  *result=1;
  switch(owner->state){
@@ -319,10 +333,16 @@ int ssx3_native_replay_input(struct ssx3_native_replay *owner,struct ssx3_replay
    int e=ssx3_replay_input_record(channel,owner,packet);if(e)return e;*result=0;
   }
   return 0;
- case 1:case 2:case 4:return ssx3_replay_input_read(channel,packet,result);
+ case 1:case 2:case 4:out->source_selected=0;return ssx3_replay_input_read(channel,packet,result);
  case 10:case 11:case 12:case 14:*result=0;return 0;
  default:return 0;
  }
+}
+int ssx3_native_replay_input(struct ssx3_native_replay *owner,struct ssx3_replay_input_channel *channel,
+ struct ssx3_replay_input_record *packet,int *result)
+{
+ if(!owner||!owner->constructed||!channel||!packet||!result)return EINVAL;
+ struct ssx3_native_replay_input_outcome out;int e=ssx3_native_replay_input_typed(owner,channel,packet,&out);*result=out.result;return e;
 }
 int ssx3_native_replay_acquire_player(struct ssx3_native_replay *owner)
 {
@@ -380,6 +400,7 @@ int ssx3_native_replay_stop(struct ssx3_native_replay *r,struct ssx3_native_game
 int ssx3_native_replay_save_frame(struct ssx3_native_replay *r,struct ssx3_native_gameplay_state *g)
 {
  if(!r||!r->constructed||!g||!g->constructed||g->replay!=r)return EINVAL;
+ if((g->actor_registry&&g->actor_registry->actors.physics_rate)||(g->players&&g->players->domain_timing.owner))return EBUSY;
  if(r->saved_frame)return 0;
  if(r->saved_restore||r->seek||r->recording_pending||r->recording_frame_error||(g->replay_restore_active&&!ssx3_replay_restore_scope_current(g))||g->replay_restore_damaged)return EBUSY;
  if(!r->recording_initialized)return ENODATA;

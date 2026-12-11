@@ -71,4 +71,5 @@ void main() {
     precise float normalized_z = window_position.z / source.native_extent.z;
     precise float clip_z = normalized_z * clip.w;
     gl_Position = vec4(clip_xy, clip_z, clip.w);
+    if(source.native_extent.w!=1.0)gl_Position.x=gl_Position.x*source.native_extent.w;
 }

@@ -1,3 +1,5 @@
+#include "native_player_step.h"
+#include "native_player_causal_input.h"
 #include "native_player_manager_frame.h"
 #include "native_player_manager_state3_input.h"
 #include "native_player_manager_preframe24.h"
@@ -13,8 +15,11 @@
 #include <string.h>
 
 int ssx3_player_manager_state3_through_input(struct ssx3_player_manager *m,int *completed)
+{return ssx3_player_manager_state3_through_input_owned(m,completed,NULL);}
+int ssx3_player_manager_state3_through_input_owned(struct ssx3_player_manager *m,int *completed,const struct ssx3_player_step *owner)
 {
  if(!m||!completed||!m->constructed||!m->gameplay||!m->gameplay->process)return EINVAL;*completed=0;
+ if(ssx3_player_step_admit(m,owner))return EBUSY;
  if(ssx3_player_manager_cancellation_busy(m))return EBUSY;
  if(m->populated_init.stage||m->mission_construct.stage)return EBUSY;
  struct ssx3_native_gameplay_state *g=m->gameplay;
@@ -25,7 +30,7 @@ int ssx3_player_manager_state3_through_input(struct ssx3_player_manager *m,int *
   if(!m->frame.active&&(m->human_count!=2||m->player_count!=2||m->computer_count||m->computer_actor_count||m->mission_count))return ENOTSUP;
   m->state3_input.stage=1;
  }
- if(m->state3_input.stage==1){int done=0;int e=ssx3_player_manager_state3_preframe24(m,&done);
+ if(m->state3_input.stage==1){int done=0;int e=ssx3_player_manager_state3_preframe24_owned(m,&done,owner);
   if(done)m->state3_input.stage=2;if(e){m->state3_input.error=e;return e;}if(!done)return EBUSY;}
  if(m->state3_input.stage==2){
   while(m->state3_input.index<ssx3_player_manager_frame_count(m)){unsigned i=m->state3_input.index;
@@ -49,16 +54,20 @@ int ssx3_player_manager_state3_through_input(struct ssx3_player_manager *m,int *
    if(e){m->state3_input.error=e;return e;}
    ++m->state3_input.index;
   }
+  if(owner&&owner->time.rate==90){int e=ssx3_player_causal_inputs_commit(m,m->domain_timing.inputs);if(e){m->state3_input.error=e;return e;}}
   memset(&m->state3_input,0,sizeof m->state3_input);*completed=1;
  }
  return 0;
 }
 int ssx3_player_manager_state3_through_input_abort_continue(struct ssx3_player_manager *m,struct ssx3_sound_cancel_outcome *out)
+{return ssx3_player_manager_state3_through_input_abort_continue_owned(m,out,NULL);}
+int ssx3_player_manager_state3_through_input_abort_continue_owned(struct ssx3_player_manager *m,struct ssx3_sound_cancel_outcome *out,const struct ssx3_player_step *owner)
 {
  if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!m)return EINVAL;
+ if(ssx3_player_step_admit(m,owner))return EBUSY;
  struct ssx3_runtime_cancel *c=&m->cancellations.input;
  ssx3_runtime_cancel_begin(c,m->state3_input.error);
- {struct ssx3_sound_cancel_outcome child={0};int e=ssx3_player_manager_state3_preframe24_abort_continue(m,&child);
+ {struct ssx3_sound_cancel_outcome child={0};int e=ssx3_player_manager_state3_preframe24_abort_continue_owned(m,&child,owner);
   ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);}
  memset(&m->state3_input,0,sizeof m->state3_input);
  return ssx3_runtime_cancel_complete(c,out);
@@ -71,13 +80,16 @@ int ssx3_player_manager_state3_through_input_abort(struct ssx3_player_manager *m
 
 #include "native_player_control22140.h"
 int ssx3_player_manager_state3_through_control(struct ssx3_player_manager *m,int *completed)
+{return ssx3_player_manager_state3_through_control_owned(m,completed,NULL);}
+int ssx3_player_manager_state3_through_control_owned(struct ssx3_player_manager *m,int *completed,const struct ssx3_player_step *owner)
 {
  if(!m||!completed||!m->constructed||!m->gameplay||!m->gameplay->process)return EINVAL;*completed=0;
+ if(ssx3_player_step_admit(m,owner))return EBUSY;
  if(ssx3_player_manager_cancellation_busy(m))return EBUSY;
  if(m->populated_init.stage||m->mission_construct.stage)return EBUSY;
  if(m->state3_control.error)return m->state3_control.error;
  if(!m->state3_control.stage)m->state3_control.stage=1;
- if(m->state3_control.stage==1){int done=0;int e=ssx3_player_manager_state3_through_input(m,&done);
+ if(m->state3_control.stage==1){int done=0;int e=ssx3_player_manager_state3_through_input_owned(m,&done,owner);
   if(done)m->state3_control.stage=2;if(e){m->state3_control.error=e;return e;}if(!done)return EBUSY;}
  if(m->state3_control.stage==2){
   while(m->state3_control.index<ssx3_player_manager_frame_count(m)){unsigned i=m->state3_control.index;
@@ -91,11 +103,14 @@ int ssx3_player_manager_state3_through_control(struct ssx3_player_manager *m,int
  return 0;
 }
 int ssx3_player_manager_state3_through_control_abort_continue(struct ssx3_player_manager *m,struct ssx3_sound_cancel_outcome *out)
+{return ssx3_player_manager_state3_through_control_abort_continue_owned(m,out,NULL);}
+int ssx3_player_manager_state3_through_control_abort_continue_owned(struct ssx3_player_manager *m,struct ssx3_sound_cancel_outcome *out,const struct ssx3_player_step *owner)
 {
  if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!m)return EINVAL;
+ if(ssx3_player_step_admit(m,owner))return EBUSY;
  struct ssx3_runtime_cancel *c=&m->cancellations.control;
  ssx3_runtime_cancel_begin(c,m->state3_control.error);
- {struct ssx3_sound_cancel_outcome child={0};int e=ssx3_player_manager_state3_through_input_abort_continue(m,&child);
+ {struct ssx3_sound_cancel_outcome child={0};int e=ssx3_player_manager_state3_through_input_abort_continue_owned(m,&child,owner);
   ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);}
  memset(&m->state3_control,0,sizeof m->state3_control);
  return ssx3_runtime_cancel_complete(c,out);

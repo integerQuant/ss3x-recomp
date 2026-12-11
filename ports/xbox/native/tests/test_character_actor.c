@@ -9,6 +9,7 @@
 #include "native_renderer_owner.h"
 #include "native_renderer_frame.h"
 #include "native_menu_mesh_scene.h"
+#include "native_menu_scene_pose.h"
 #include "native_mesh_secondary_pool.h"
 #include "native_scene_asset_poll.h"
 #include "native_scene_light_palette_file.h"
@@ -352,17 +353,22 @@ int ssx3_test_character_actor(struct ssx3_native_first_state *state,struct ssx3_
    if(banks->bank[bank].used<=queued_before){error=EIO;break;}
    /* Use the same last group/variant whose real draw produced the live
     * palette, and enqueue the real secondary consumer as well. */
-   struct ssx3_native_mesh *secondary=NULL;
+   struct ssx3_native_mesh *secondary=NULL;struct ssx3_menu_mesh_scene_group *secondary_group=NULL;
    for(size_t g=0;g<actor->scene->group_count;g++){
     struct ssx3_menu_mesh_scene_group *group=&actor->scene->groups[g];
     size_t variant=actor->scene->separate_variants?group->selected_variant:0;
     if(group->draw_enabled[0]&&variant<group->pass_count[0]&&group->passes[0]&&group->passes[0][variant].mesh.ready)
-     secondary=&group->passes[0][variant].mesh.mesh;
+     {secondary=&group->passes[0][variant].mesh.mesh;secondary_group=group;}
    }
    if(!secondary||secondary->part_count<=0){error=EIO;break;}
    static const float draw_vector[4]={1.0f,1.0f,1.0f,1.0f};
    queued_before=banks->bank[bank].used;
-   ssx3_native_produce_mesh_secondary(p->renderer,banks,actor->lifetime,secondary,draw_vector);
+   struct ssx3_menu_pose_snapshot *pose=ssx3_menu_scene_pose_borrow(actor->scene);
+   if(!pose||!secondary_group||secondary_group->morph_weight_count<0||secondary_group->first_weight>pose->weight_count||
+      (size_t)secondary_group->morph_weight_count>pose->weight_count-secondary_group->first_weight){ssx3_menu_scene_pose_release(&pose);error=EIO;break;}
+   ssx3_native_produce_mesh_secondary(p->renderer,banks,actor->lifetime,secondary,pose->weights+secondary_group->first_weight,
+    (size_t)secondary_group->morph_weight_count,draw_vector);
+   ssx3_menu_scene_pose_release(&pose);
    if(ssx3_renderer_has_error(p->renderer)||banks->bank[bank].used<=queued_before){error=p->renderer->native_error?p->renderer->native_error:EIO;break;}
    stage="old root ownership";
    if(!ssx3_renderer_frame_lock(p->renderer)){error=EIO;break;}
