@@ -499,7 +499,10 @@ static int ground_frame_integrate(struct ssx3_player *p,const struct ssx3_player
  if(ssx3_native_original_compare_f32(control,0.5f)==SSX3_NUM_GREATER&&
     ssx3_native_pc24_compare_registers(threshold,ssx3_native_pc24_load_extended(squared))==SSX3_NUM_GREATER&&
     ssx3_native_original_compare_f32(p->surface_normal[2],0x1.bb7176p-1f)==SSX3_NUM_GREATER){
-  float factor=ssx3_native_original_compare_f32(squared,2.0f)==SSX3_NUM_LESS?0.0f:0x1.ccccccp-1f;
+  float factor=0.0f;
+  if(ssx3_native_original_compare_f32(squared,2.0f)!=SSX3_NUM_LESS){
+   int e=ssx3_player_step_time_decay(&work->time,0x1.ccccccp-1f,&factor);if(e)return e;
+  }
   _mm_storeu_ps(p->velocity,_mm_add_ps(_mm_loadu_ps(p->reset.vector_430),_mm_mul_ps(relative,_mm_set1_ps(factor))));
   value=_mm_loadu_ps(w->zero_vector);
  }
@@ -537,7 +540,8 @@ static int ground_frame_suspension(struct ssx3_player *p,const struct ssx3_playe
  uint32_t category;if(!animation||!ssx3_animation_process_category(s->animations,animation,2,&category))return ENODATA;
  if(category==10||category==4||category==5||animation->current[2]==0x16u)target=0.0f;
  p->channels[SSX3_PLAYER_CHANNEL_18].target=ssx3_native_original_mul_f32(target,scene->scale[0]);
- p->channels[SSX3_PLAYER_CHANNEL_18].step=ssx3_native_original_mul_f32(work->elapsed,100.0f);
+ float channel_elapsed=work->time.rate==60?work->elapsed:ssx3_native_original_mul_f32(p->reset.value_36c,0x1.111112p-6f);
+ p->channels[SSX3_PLAYER_CHANNEL_18].step=ssx3_native_original_mul_f32(channel_elapsed,100.0f);
  *relative_speed=_mm_cvtss_f32(_mm_sqrt_ss(_mm_set_ss(ground_frame_dot(_mm_loadu_ps(work->relative),_mm_loadu_ps(work->relative)))));
  return 0;
 }

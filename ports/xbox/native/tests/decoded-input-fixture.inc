@@ -137,8 +137,12 @@ static void check_paused_input_seed(void)
  struct ssx3_native_decoded_snapshot seed={.sequence=1,.begin_ns=10,.end_ns=20};
  seed.known[0]=1;seed.channels[0].count=24;
  seed.channels[0].controls[0]=(struct ssx3_native_game_control){.value=1.0f,.pressed=1,.active=1,.repeat=1,.repeat_delay=8,.change_age=3};
+ DI_CHECK(!ssx3_native_decoded_input_quiescent(reader,9));
+ DI_CHECK(ssx3_native_decoded_input_quiescent(reader,10)==EBUSY);
  DI_CHECK(!ssx3_native_decoded_input_rebase_source(reader,&seed));
  DI_CHECK(!ssx3_native_decoded_input_rebase_source(reader,&seed));
+ DI_CHECK(!ssx3_native_decoded_input_quiescent(reader,19));
+ DI_CHECK(ssx3_native_decoded_input_quiescent(reader,20)==EBUSY);
  DI_CHECK(!ssx3_native_decoded_input_held(reader,20,&loan));
  DI_CHECK(loan.snapshot->sequence==1&&loan.snapshot->channels[0].controls[0].active&&
   !loan.snapshot->channels[0].controls[0].pressed&&!loan.snapshot->channels[0].controls[0].repeat);
@@ -147,6 +151,7 @@ static void check_paused_input_seed(void)
  DI_CHECK(loan.sequence==2&&loan.snapshot->channels[0].controls[0].released);
  DI_CHECK(!ssx3_native_decoded_input_commit(reader,&loan));
  DI_CHECK(!ssx3_native_decoded_input_rebase_source(reader,&seed));
+ DI_CHECK(!ssx3_native_decoded_input_quiescent(reader,20));
  DI_CHECK(!ssx3_native_decoded_input_held(reader,20,&loan));
  DI_CHECK(loan.snapshot->sequence==2&&!loan.snapshot->channels[0].controls[0].active&&!loan.snapshot->channels[0].controls[0].released);
  DI_CHECK(!ssx3_native_decoded_input_release(reader,&loan));

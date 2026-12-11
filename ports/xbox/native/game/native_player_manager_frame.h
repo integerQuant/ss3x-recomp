@@ -8,6 +8,7 @@ int ssx3_player_manager_physics_begin(struct ssx3_player_manager *,const void *,
 int ssx3_player_manager_physics_step(struct ssx3_player_manager *,const void *,int *completed);
 int ssx3_player_manager_physics_end(struct ssx3_player_manager *,const void *,int *completed);
 int ssx3_player_manager_domain_end90(struct ssx3_player_manager *,const void *,struct ssx3_sound_cancel_outcome *);
+int ssx3_player_manager_domain_end_admit(struct ssx3_player_manager *,const void *);
 int ssx3_player_manager_domain_begin(struct ssx3_player_manager *,const void *,int *ready);
 int ssx3_player_manager_domain_step(struct ssx3_player_manager *,const void *,unsigned rate,int *completed);
 int ssx3_player_manager_domain_finish(struct ssx3_player_manager *,const void *,int *completed);

@@ -21,6 +21,7 @@ int ssx3_native_decoded_input_held(struct ssx3_native_decoded_input *,uint64_t,s
 int ssx3_native_decoded_input_view(const struct ssx3_native_decoded_input *,const struct ssx3_native_decoded_loan *,const struct ssx3_native_decoded_snapshot **);
 int ssx3_native_decoded_input_uses_timeline(const struct ssx3_native_decoded_input *,const struct ssx3_native_input_timeline *);
 int ssx3_native_decoded_input_status(const struct ssx3_native_decoded_input *);
+int ssx3_native_decoded_input_quiescent(const struct ssx3_native_decoded_input *,uint64_t);
 int ssx3_native_decoded_input_close(struct ssx3_native_decoded_input **);
 int ssx3_native_decoded_input_cancel(struct ssx3_native_decoded_input **);
 #endif

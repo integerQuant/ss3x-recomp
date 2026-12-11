@@ -763,6 +763,23 @@ int ssx3_player_causal_human(struct ssx3_player *p,struct ssx3_player_human **ou
  struct ssx3_player_human *h=life->is_computer==2?&life->derived.mission.human:&life->derived.human;
  if(&h->player!=p)return EINVAL;*out=h;return 0;
 }
+int ssx3_player_causal_literal(struct ssx3_player *p,struct ssx3_course_input_controller **controller,
+ struct ssx3_native_game_controls *controls,uint64_t *revision)
+{
+ if(!p||!p->lifecycle||!controller||!controls||!revision)return EINVAL;*controller=NULL;*revision=0;
+ struct ssx3_player_lifetime *life=p->lifecycle;
+ if(!life->constructed||life->closing||life->close_phase)return ECANCELED;
+ if(life->is_computer!=2)return ENOENT;
+ struct ssx3_mission_rider *mission=&life->derived.mission;if(&mission->human.player!=p)return EINVAL;
+ int e=ssx3_native_gameplay_course_input_snapshot(life->parents.gameplay,mission->controller_loan,p->input,controls,revision);
+ if(!e)*controller=mission->controller_loan;return e;
+}
+int ssx3_player_literal_read_legacy(struct ssx3_player *p)
+{
+ if(!p||!p->lifecycle)return 0;struct ssx3_player_lifetime *life=p->lifecycle;
+ if(life->is_computer!=2)return 0;
+ return ssx3_native_gameplay_course_input_literal_read(life->derived.mission.controller_loan,NULL,0);
+}
 int ssx3_player_human_input_read_admit(const struct ssx3_player_human *h)
 {
  if(!h||!h->player.lifecycle)return EINVAL;

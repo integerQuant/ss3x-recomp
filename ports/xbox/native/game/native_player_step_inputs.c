@@ -3,6 +3,7 @@
 #include "native_player_owner.h"
 #include "native_process_input.h"
 #include "native_control_snapshot.h"
+#include "native_player_causal_input.h"
 #include <errno.h>
 #include <string.h>
 int ssx3_player_step_input_cutoff(const struct ssx3_player_manager *m,const struct ssx3_player *p,uint64_t *out)
@@ -57,11 +58,16 @@ int ssx3_player_step_inputs_validate(const struct ssx3_player_step *step)
 int ssx3_player_step_input_view_snapshot(const struct ssx3_player_manager *m,const struct ssx3_player *p,struct ssx3_native_ui_controller *out,struct ssx3_native_control_snapshot **snapshot,unsigned *rate)
 {
  if(!p||!out||!snapshot||*snapshot||!rate)return EINVAL;
- if(!p->input||!p->input->source||!m||!m->state3_pose_frame.stage)return ENOENT;
+ if(!p->input||!m||!m->state3_pose_frame.stage)return ENOENT;
  const struct ssx3_player_step *step=&m->state3_pose_frame;
  if(!step->executing||step->stage!=1||m->cancellations.pose.active||m->state3_input.stage!=2||
     m->state3_input.index>=step->count||step->roster[m->state3_input.index]!=p)return EBUSY;
  int e=ssx3_player_step_validate(m);if(e)return e;
+ if(!p->input->source){
+  if(step->time.rate!=90)return ENOENT;
+  e=ssx3_player_causal_input_view((struct ssx3_player_manager *)m,(struct ssx3_player *)p,step->cutoff_ns,out);
+  if(!e)*rate=90;return e;
+ }
  unsigned i=m->state3_input.index;
  *out=step->inputs[i].captured;out->controls=NULL;
  e=ssx3_native_process_input_snapshot_view(out->source,step->inputs[i].snapshot,out->source_port,&out->controls);

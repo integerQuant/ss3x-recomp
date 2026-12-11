@@ -58,6 +58,7 @@ struct ssx3_player_manager {
  unsigned frame_executing,contact_dispatching,physics_tick_present;
  uint32_t last_physics_tick;uint64_t contact_sequence,contact_completed,physics_generation;
  uint64_t physics_epoch,physics_steps,physics_since_legacy;
+ uint64_t literal_inputs_cancelled;
  struct ssx3_player_domain_timing domain_timing;
  struct { unsigned active,stage,index,phase,count,prefix_done,paused,domain,physics_only,pose_proven,pose_boundary,animation_selected,step_rate,error_cleanup; uint64_t pose_count; int error; uint32_t tick; const void *domain_owner; struct ssx3_player *roster[6]; } frame;
  struct ssx3_player *players[6],*humans[2];

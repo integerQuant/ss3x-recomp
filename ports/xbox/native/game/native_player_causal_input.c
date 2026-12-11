@@ -12,6 +12,7 @@
 #include "native_game_process_context.h"
 #include "native_process_callbacks.h"
 #include "native_actor.h"
+#include "native_gameplay_course_input.h"
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
@@ -26,12 +27,17 @@ struct causal_binding {
  const struct ssx3_native_action_map *actions;
  struct ssx3_native_process_input *source;
  unsigned port,group;
+ struct ssx3_course_input_controller *literal;
+ struct ssx3_native_game_controls controls;
+ uint64_t revision;
 };
 struct ssx3_player_causal_inputs {
  struct causal_group groups[6];struct causal_binding bindings[6];
  struct ssx3_player_manager *manager;const void *domain_owner;uint64_t generation,epoch;
  struct ssx3_player *roster[6];unsigned count;uint32_t tick;
  uint64_t cutoff;unsigned prepared,closing;int operation_error,cleanup_error;
+ struct ssx3_course_input_controller *literals[6];
+ uint64_t cancelled_literals;
 };
 static int frame_valid(const struct ssx3_player_manager *m)
 {
@@ -73,6 +79,10 @@ int ssx3_player_causal_inputs_release(struct ssx3_player_causal_inputs *o)
 {
  if(!o)return EINVAL;int first=0;
  for(unsigned i=0;i<6;i++)if(o->groups[i].loan.token){int e=ssx3_native_decoded_input_release(o->groups[i].reader,&o->groups[i].loan);if(e&&!first)first=e;}
+ for(unsigned i=0;i<6;i++)if(o->bindings[i].literal&&o->bindings[i].revision){
+  int e=ssx3_native_gameplay_course_input_literal_release(o->bindings[i].literal,o,o->bindings[i].revision);
+  if(e){if(!first)first=e;}else o->bindings[i].revision=0;
+ }
  if(first){if(!o->cleanup_error)o->cleanup_error=first;return first;}
  memset(o->bindings,0,sizeof o->bindings);memset(o->roster,0,sizeof o->roster);o->count=0;o->tick=0;o->prepared=0;o->cutoff=0;return 0;
 }
@@ -93,7 +103,17 @@ int ssx3_player_causal_inputs_prepare(struct ssx3_player_manager *m,struct ssx3_
   e=ssx3_player_causal_human(p,&h);if(e)goto failed;if(!h)continue;
   if(h->replay_input){if(!m->gameplay->replay||h->replay_input_owner!=&m->gameplay->replay->input){e=EINVAL;goto failed;}
    e=ssx3_native_replay_input_admit90(m->gameplay->replay,h->replay_input);if(e)goto failed;}
-  const struct ssx3_native_ui_controller *input=p->input;e=binding_check(input);if(e)goto failed;
+  const struct ssx3_native_ui_controller *input=p->input;
+  if(input&&!input->source){
+   struct causal_binding *b=&o->bindings[i];b->input=input;b->actions=input->actions;
+   e=ssx3_player_causal_literal(p,&b->literal,&b->controls,&b->revision);if(e)goto failed;
+   b->revision=0;
+   if(o->literals[i]&&o->literals[i]!=b->literal){e=ESTALE;goto failed;}
+   e=ssx3_native_gameplay_course_input_literal_begin(m->gameplay,b->literal,input,o,cutoff,&b->controls,&b->revision);if(e)goto failed;
+   o->literals[i]=b->literal;
+   continue;
+  }
+  e=binding_check(input);if(e)goto failed;
   if(m->domain_timing.clock.active){unsigned k=0;while(k<6&&o->groups[k].source!=input->source)++k;
    if(k==6||!o->groups[k].reader){e=ESTALE;goto failed;}}
   o->bindings[i]=(struct causal_binding){input,input->actions,input->source,input->source_port,0};
@@ -101,7 +121,7 @@ int ssx3_player_causal_inputs_prepare(struct ssx3_player_manager *m,struct ssx3_
  }
  for(unsigned i=0;i<6;i++)if(o->groups[i].source&&!o->groups[i].used){e=group_close(o,&o->groups[i]);if(e)goto failed;}
  if(o->operation_error){e=o->operation_error;goto failed;}if(o->cleanup_error){e=o->cleanup_error;goto failed;}
- for(unsigned i=0;i<m->frame.count;i++)if(o->bindings[i].input){
+ for(unsigned i=0;i<m->frame.count;i++)if(o->bindings[i].input&&!o->bindings[i].literal){
   struct causal_binding *b=&o->bindings[i];unsigned k=0;
   while(k<6&&o->groups[k].source!=b->source)++k;
   if(k==6){k=0;while(k<6&&o->groups[k].source)++k;if(k==6){e=ENOSPC;goto failed;}o->groups[k].source=b->source;}
@@ -123,8 +143,9 @@ int ssx3_player_causal_inputs_prepare(struct ssx3_player_manager *m,struct ssx3_
  }
  for(unsigned i=0;i<m->frame.count;i++)if(o->bindings[i].input){
   struct causal_binding *b=&o->bindings[i];const struct ssx3_native_decoded_snapshot *snapshot=NULL;
-  e=ssx3_native_process_input_decoded_view(b->source,o->groups[b->group].reader,&o->groups[b->group].loan,&snapshot);if(e)goto failed;
-  struct ssx3_native_ui_controller view=*b->input;view.controls=&snapshot->channels[b->port];
+  struct ssx3_native_ui_controller view=*b->input;
+  if(b->literal)view.controls=&b->controls;
+  else {e=ssx3_native_process_input_decoded_view(b->source,o->groups[b->group].reader,&o->groups[b->group].loan,&snapshot);if(e)goto failed;view.controls=&snapshot->channels[b->port];}
   struct ssx3_replay_input_record packet;e=ssx3_player_input_encode(&view,m->frame.roster[i]->physics.submode,&packet);if(e)goto failed;
  }
  o->count=m->frame.count;o->tick=m->frame.tick;for(unsigned i=0;i<o->count;i++)o->roster[i]=m->frame.roster[i];
@@ -175,16 +196,34 @@ int ssx3_player_causal_inputs_commit(struct ssx3_player_manager *m,struct ssx3_p
  for(unsigned i=0;i<6;i++)if(o->groups[i].loan.token){struct causal_group *g=&o->groups[i];
   int e=g->loan.kind==1?ssx3_native_decoded_input_commit(g->reader,&g->loan):ssx3_native_decoded_input_release(g->reader,&g->loan);
   if(e){o->operation_error=e;return e;}}
- memset(o->bindings,0,sizeof o->bindings);memset(o->roster,0,sizeof o->roster);o->count=0;o->tick=0;o->prepared=0;o->cutoff=0;return 0;
+ return ssx3_player_causal_inputs_release(o);
 }
-int ssx3_player_causal_inputs_close(struct ssx3_player_causal_inputs **slot,struct ssx3_sound_cancel_outcome *out)
+int ssx3_player_causal_inputs_quiescent(const struct ssx3_player_causal_inputs *o,uint64_t cutoff)
 {
+ if(!o)return EINVAL;if(o->operation_error)return o->operation_error;if(o->cleanup_error)return o->cleanup_error;
+ if(o->prepared||o->closing)return EBUSY;
+ for(unsigned i=0;i<6;i++){
+  if(o->groups[i].loan.token)return EBUSY;
+  if(o->groups[i].reader){int e=ssx3_native_process_input_capture_barrier(o->groups[i].source,cutoff);if(e)return e;
+   e=ssx3_native_decoded_input_quiescent(o->groups[i].reader,cutoff);if(e)return e;}
+  if(o->literals[i]){int e=ssx3_native_gameplay_course_input_literal_pending(o->literals[i],o);if(e)return e;}
+ }
+ return 0;
+}
+int ssx3_player_causal_inputs_close(struct ssx3_player_causal_inputs **slot,struct ssx3_sound_cancel_outcome *out,uint64_t *cancelled)
+{
+ if(!cancelled)return EINVAL;*cancelled=0;
  if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!slot)return EINVAL;
  struct ssx3_player_causal_inputs *o=*slot;if(!o){out->completed=1;return 0;}o->closing=1;int waiting=0;
+ {int e=ssx3_player_causal_inputs_release(o);if(e){out->operation_error=o->operation_error;out->cleanup_error=o->cleanup_error;return e;}}
  for(unsigned i=0;i<6;i++)if(o->groups[i].source||o->groups[i].reader||o->groups[i].loan.token){int e=group_close(o,&o->groups[i]);if(e&&!waiting)waiting=e;}
+ for(unsigned i=0;i<6;i++)if(o->literals[i]){
+  uint64_t count=0;int e=ssx3_native_gameplay_course_input_literal_cancel(&o->literals[i],o,&count);o->cancelled_literals+=count;
+  if(e){if(!o->cleanup_error)o->cleanup_error=e;if(!waiting)waiting=e;}
+ }
  out->operation_error=o->operation_error;out->cleanup_error=o->cleanup_error;
  if(waiting){out->pending=!out->operation_error&&!out->cleanup_error&&(waiting==EBUSY||waiting==EAGAIN);return waiting;}
- out->completed=1;free(o);*slot=NULL;return out->cleanup_error;
+ *cancelled=o->cancelled_literals;out->completed=1;free(o);*slot=NULL;return out->cleanup_error;
 }
 int ssx3_player_causal_input_view(struct ssx3_player_manager *m,struct ssx3_player *p,uint64_t cutoff,struct ssx3_native_ui_controller *out)
 {
@@ -194,7 +233,22 @@ int ssx3_player_causal_input_view(struct ssx3_player_manager *m,struct ssx3_play
  valid=ssx3_player_step_input_cutoff(m,p,&actual);if(valid)return valid;if(actual!=cutoff)return EBUSY;
  unsigned i=0;while(i<m->frame.count&&m->frame.roster[i]!=p)++i;if(i>=m->frame.count)return EBUSY;
  struct causal_binding *b=&o->bindings[i];if(!b->input||p->input!=b->input||b->input->actions!=b->actions||b->input->source!=b->source||b->input->source_port!=b->port)return EBUSY;
+ if(b->literal){struct ssx3_course_input_controller *controller=NULL;struct ssx3_native_game_controls controls;uint64_t revision=0;
+  int e=ssx3_player_causal_literal(p,&controller,&controls,&revision);if(e)return e;
+  if(controller!=b->literal||revision<b->revision)return ESTALE;*out=*b->input;out->controls=&b->controls;return 0;
+ }
  int e=binding_check(b->input);if(e)return e;struct causal_group *g=&o->groups[b->group];
  const struct ssx3_native_decoded_snapshot *snapshot=NULL;e=ssx3_native_process_input_decoded_view(b->source,g->reader,&g->loan,&snapshot);if(e)return e;
  if(snapshot->end_ns>cutoff)return EBUSY;*out=*b->input;out->controls=&snapshot->channels[b->port];return 0;
+}
+int ssx3_player_causal_input_read(struct ssx3_player_manager *m,struct ssx3_player *p)
+{
+ if(!p)return EINVAL;
+ if(!m||!m->state3_pose_frame.executing||m->state3_pose_frame.time.rate!=90)return ssx3_player_literal_read_legacy(p);
+ struct ssx3_player_causal_inputs *o=m->domain_timing.inputs;if(!o||!o->prepared)return EBUSY;
+ int e=pass_valid(m,o);if(e)return e;unsigned i=m->state3_input.index;
+ if(i>=o->count||o->roster[i]!=p)return EBUSY;struct causal_binding *b=&o->bindings[i];if(!b->literal)return 0;
+ e=ssx3_native_gameplay_course_input_literal_read(b->literal,o,b->revision);
+ if(!e)for(unsigned j=0;j<24;j++)b->controls.controls[j].pressed=b->controls.controls[j].released=b->controls.controls[j].repeat=0;
+ return e;
 }

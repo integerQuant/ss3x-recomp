@@ -8,6 +8,7 @@ struct ssx3_gameplay_schedule {
  uint32_t boundary_tick;uint64_t boundary_input_end,boundary_input_row,boundary_generation,boundary_epoch;
  uint64_t cutoff_ns,sequence,world_before,committed;
  uint64_t input_end,input_row;
+ unsigned releasing,release_stage;
  int error;
  struct ssx3_sound_cancel_outcome retirement;
 };
@@ -17,5 +18,6 @@ int ssx3_gameplay_schedule_step(struct ssx3_native_gameplay_state *,int *);
 int ssx3_gameplay_schedule_legacy(struct ssx3_native_gameplay_state *,int *);
 int ssx3_gameplay_schedule_input_begin(struct ssx3_native_gameplay_state *);
 int ssx3_gameplay_schedule_input_end(struct ssx3_native_gameplay_state *,int);
+int ssx3_gameplay_schedule_release(struct ssx3_native_gameplay_state *,struct ssx3_sound_cancel_outcome *);
 int ssx3_gameplay_schedule_abort_continue(struct ssx3_native_gameplay_state *,struct ssx3_sound_cancel_outcome *);
 #endif

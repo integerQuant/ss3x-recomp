@@ -122,6 +122,11 @@ int ssx3_native_decoded_input_uses_timeline(const struct ssx3_native_decoded_inp
 {return o&&timeline&&o->timeline==timeline;}
 int ssx3_native_decoded_input_status(const struct ssx3_native_decoded_input *o)
 {return o?o->terminal:EINVAL;}
+int ssx3_native_decoded_input_quiescent(const struct ssx3_native_decoded_input *o,uint64_t cutoff)
+{
+ if(!o)return EINVAL;if(o->terminal)return o->terminal;if(o->retiring)return ECANCELED;if(o->borrowed||o->has_pending)return EBUSY;
+ int pending=0,e=ssx3_native_input_timeline_pending_before(o->timeline,o->reader,cutoff,&pending);return e?e:pending?EBUSY:0;
+}
 static int close_owned(struct ssx3_native_decoded_input **owner,int cancel)
 {
  if(!owner||!*owner)return EINVAL;struct ssx3_native_decoded_input *o=*owner;

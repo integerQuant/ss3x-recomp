@@ -35,11 +35,18 @@
 /* Native lifetime for EE1A0's two allocated controller objects. The Source
  * parent can retire before the Mission destructor; retain their physical
  * storage and actual action-binding loan until the final native borrower. */
+struct literal_revision {struct literal_revision *next;uint64_t revision,end;struct ssx3_native_game_controls controls;};
 struct ssx3_course_input_controller {
  struct ssx3_native_ui_controller view;
  struct ssx3_native_game_controls *record;
  struct ssx3_native_game_action_owner *actions;
  unsigned references,source_active;
+ uint64_t revision;
+ uint64_t read_revision,loan_revision,last_end;
+ const void *reader;
+ uint64_t cancelled_revisions;
+ struct ssx3_native_game_controls held;
+ struct literal_revision *first,*last;
 };
 /* EE1A0: +64 and the second member of +6C are copies of the real
  * Human's two input-owner references, not copies of a controller object. */
@@ -139,7 +146,7 @@ int ssx3_native_gameplay_open_course_input(struct ssx3_native_gameplay_state *g)
  o->record=malloc(sizeof *o->record);if(!o->record)return ENOMEM;
  ssx3_native_game_controls_init(o->record);
  o->controller=malloc(sizeof *o->controller);if(!o->controller)return ENOMEM;
- *o->controller=(struct ssx3_course_input_controller){.record=o->record,.references=1,.source_active=1};
+ *o->controller=(struct ssx3_course_input_controller){.record=o->record,.references=1,.source_active=1,.revision=1};
  struct ssx3_native_game_action_owner *actions=g->process->frontend->actions;
  if(!actions)return ENODATA;
  struct course_input_bind_call bind={.input=o,.actions=actions,.human_input=h->player.input};
@@ -333,7 +340,21 @@ int ssx3_native_gameplay_course_input_mode(const struct ssx3_native_gameplay_sta
 int ssx3_native_gameplay_course_input_frame(struct ssx3_native_gameplay_state *g,int *blocked)
 {
  if(!blocked)return EINVAL;*blocked=0;struct course_input *o=NULL;int e=playback_actor(g,&o);if(e)return e;
- return ssx3_course_input_stream_frame(o->current_frame,o->mode_70,o->source_controls,o->record,blocked);
+ int advances=o->mode_70==1||o->mode_70==3;
+ if(advances&&o->controller->revision==UINT64_MAX)return EOVERFLOW;
+ if(advances&&o->controller->reader){
+  if(o->mode_70==3)return ENOTSUP;
+  if(!g->schedule.active||!g->schedule.row_active)return EBUSY;
+  if(g->schedule.input_end<o->controller->last_end)return ERANGE;
+ }
+ struct literal_revision *pending=NULL;
+ if(advances&&o->controller->reader){pending=malloc(sizeof *pending);if(!pending)return ENOMEM;}
+ e=ssx3_course_input_stream_frame(o->current_frame,o->mode_70,o->source_controls,o->record,blocked);
+ if(!e&&advances&&!*blocked){struct ssx3_course_input_controller *c=o->controller;++c->revision;
+  if(c->reader){*pending=(struct literal_revision){.revision=c->revision,.end=g->schedule.input_end,.controls=*c->record};
+   if(c->last)c->last->next=pending;else c->first=pending;c->last=pending;pending=NULL;c->last_end=g->schedule.input_end;
+  }
+ }free(pending);return e;
 }
 int ssx3_native_gameplay_course_input_select_playback(struct ssx3_native_gameplay_state *g,int32_t identifier,int *loaded)
 {
@@ -396,6 +417,62 @@ int ssx3_native_gameplay_course_input_acquire_controller(struct ssx3_native_game
 }
 int ssx3_native_gameplay_course_input_controller_live(const struct ssx3_course_input_controller *c)
 {return c&&c->references&&c->source_active;}
+int ssx3_native_gameplay_course_input_snapshot(struct ssx3_native_gameplay_state *g,const struct ssx3_course_input_controller *c,
+ const struct ssx3_native_ui_controller *binding,struct ssx3_native_game_controls *out,uint64_t *revision)
+{
+ if(!g||!g->process||!out||!revision||!binding)return EINVAL;
+ if(!ssx3_process_callbacks_is_actor(g->process->callbacks))return EPERM;
+ if(!ssx3_native_gameplay_course_input_ready(g))return ECANCELED;
+ const struct course_input *o=g->course_input;
+ if(c!=o->controller||binding!=&c->view||!c->references||!c->source_active||!c->revision||
+    c->view.controls!=c->record||c->view.actions!=o->actions||c->view.source||c->record->count<0||c->record->count>24)return ESTALE;
+ *out=*c->record;*revision=c->revision;return 0;
+}
+int ssx3_native_gameplay_course_input_literal_begin(struct ssx3_native_gameplay_state *g,struct ssx3_course_input_controller *c,
+ const struct ssx3_native_ui_controller *binding,const void *reader,uint64_t cutoff,struct ssx3_native_game_controls *out,uint64_t *revision)
+{
+ if(!reader)return EINVAL;struct ssx3_native_game_controls current;uint64_t produced=0;
+ int e=ssx3_native_gameplay_course_input_snapshot(g,c,binding,&current,&produced);if(e)return e;
+ if(!c->reader){
+  if(c->read_revision!=c->revision)return EAGAIN;
+  if(c->references==UINT_MAX)return EOVERFLOW;
+  if(c->first||c->last)return EBUSY;
+  ++c->references;c->reader=reader;c->held=current;c->last_end=cutoff;
+ }
+ if(c->reader!=reader||c->loan_revision)return EBUSY;
+ if(c->first&&c->first->end<=cutoff){*out=c->first->controls;*revision=c->first->revision;}
+ else {*out=c->held;*revision=c->read_revision;for(unsigned i=0;i<24;i++)out->controls[i].pressed=out->controls[i].released=out->controls[i].repeat=0;}
+ c->loan_revision=*revision;return 0;
+}
+int ssx3_native_gameplay_course_input_literal_read(struct ssx3_course_input_controller *c,const void *reader,uint64_t revision)
+{
+ if(!c||!c->references||!c->source_active)return ECANCELED;
+ if(!reader){if(c->reader)return EBUSY;c->read_revision=c->revision;return 0;}
+ if(c->reader!=reader||c->loan_revision!=revision)return ESTALE;
+ if(c->first&&c->first->revision==revision){struct literal_revision *done=c->first;
+  c->held=done->controls;c->first=done->next;if(!c->first)c->last=NULL;free(done);
+ }
+ c->read_revision=revision;return 0;
+}
+int ssx3_native_gameplay_course_input_literal_release(struct ssx3_course_input_controller *c,const void *reader,uint64_t revision)
+{
+ if(!c||c->reader!=reader||c->loan_revision!=revision)return ESTALE;
+ c->loan_revision=0;return 0;
+}
+int ssx3_native_gameplay_course_input_literal_pending(const struct ssx3_course_input_controller *c,const void *reader)
+{if(!c||c->reader!=reader)return ESTALE;if(!c->source_active)return ECANCELED;return c->first||c->loan_revision?EBUSY:0;}
+int ssx3_native_gameplay_course_input_literal_cancel(struct ssx3_course_input_controller **loan,const void *reader,uint64_t *cancelled)
+{
+ if(!cancelled)return EINVAL;*cancelled=0;
+ if(!loan||!*loan||!reader)return EINVAL;struct ssx3_course_input_controller *c=*loan;
+ if(c->reader!=reader||c->loan_revision)return EBUSY;
+ struct literal_revision *first=c->first,*last=c->last;uint64_t count=0;
+ for(struct literal_revision *r=first;r;r=r->next){if(count==UINT64_MAX-c->cancelled_revisions)return EOVERFLOW;++count;}
+ c->reader=NULL;c->first=c->last=NULL;c->cancelled_revisions+=count;
+ int e=ssx3_native_gameplay_course_input_release_controller(loan);
+ if(e){c->reader=reader;c->first=first;c->last=last;c->cancelled_revisions-=count;return e;}
+ while(first){struct literal_revision *next=first->next;free(first);first=next;}*cancelled=count;return 0;
+}
 int ssx3_native_gameplay_course_input_release_controller(struct ssx3_course_input_controller **loan)
 {
  if(!loan)return EINVAL;if(!*loan)return 0;

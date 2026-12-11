@@ -174,10 +174,12 @@ int ssx3_player_domain_timing_abort(struct ssx3_player_manager *m,const void *ow
  struct ssx3_player_domain_timing *o=&m->domain_timing;
  if(!o->owner){out->completed=1;return 0;}
  int e=source(m);if(e)return e;if(owner!=o->owner||m->gameplay->schedule.running||
-    (owner==&m->gameplay->schedule&&(m->gameplay->schedule.active||m->gameplay->schedule.starting)&&!m->gameplay->schedule.aborting))return EBUSY;
+    (owner==&m->gameplay->schedule&&(m->gameplay->schedule.active||m->gameplay->schedule.starting)&&!m->gameplay->schedule.aborting&&!m->gameplay->schedule.releasing))return EBUSY;
  if(m->state3_pose_frame.stage||m->state3_pose_frame.executing||m->contact_dispatching)return EBUSY;
  o->closing=1;if(o->error&&!o->retirement.operation_error)o->retirement.operation_error=o->error;
- struct ssx3_sound_cancel_outcome child={0};e=ssx3_player_causal_inputs_close(&o->inputs,&child);
+ uint64_t cancelled=0;struct ssx3_sound_cancel_outcome child={0};e=ssx3_player_causal_inputs_close(&o->inputs,&child,&cancelled);
+ if(child.completed){if(cancelled>UINT64_MAX-m->literal_inputs_cancelled){if(!o->retirement.cleanup_error)o->retirement.cleanup_error=EOVERFLOW;}
+  else m->literal_inputs_cancelled+=cancelled;}
  if(child.operation_error&&!o->retirement.operation_error)o->retirement.operation_error=child.operation_error;
  if(child.cleanup_error&&!o->retirement.cleanup_error)o->retirement.cleanup_error=child.cleanup_error;
  *out=o->retirement;if(!child.completed){out->pending=child.pending&&!out->operation_error&&!out->cleanup_error;return e?e:EBUSY;}

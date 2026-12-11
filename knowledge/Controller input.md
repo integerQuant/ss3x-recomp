@@ -181,6 +181,21 @@ passed exact-row sync/retry, held controls, later and already-committed equal-ti
 samples, sustained capacity and held-reader failure/retirement/reuse. Actual Source
 pause/device/contention remains unqualified.
 
+Literal Mission controls now retain actual CourseInput revisions in an owned
+FIFO after genuine legacy packet-read admission. Authored playback still advances
+at its original legacy call; physical reads select the oldest eligible revision,
+then hold it without repeating edges. Each successful Source-selected Human
+packet read acknowledges exactly that revision before later Source ACK failures.
+Replay substitution leaves it owed. A strong controller reference outlives Source
+retirement; release without a read keeps the row, allocation failure precedes
+producer mutation, and abort cancellation transfers its count to the Manager.
+Normal timing handback refuses queued or borrowed literal input. The unbacked
+mode-3 causal recording producer remains guarded. Main and independent source
+review and optimized Debug title/lifecycle builds passed. CPU eligible-unread,
+held/equal-time, control/packet and empty-owner retirement regressions passed;
+actual Mission/control publication, nonempty partial failures and authored playback
+remain unqualified.
+
 The [Human reader](../ports/xbox/native/game/native_player_input.c) borrows that
 shared loan only at its validated owned input index/cutoff. The whole input pass
 acknowledges each Source once after all actual packet consumers finish, including

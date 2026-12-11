@@ -28,6 +28,18 @@ still requires investigation before removing its guard.
 
 ## Authorized corrections
 
+- Ground suspension's stored channel rate was scaled as elapsed 90 Hz time and
+  then scaled again by the channel consumer. It now retains original-frame units;
+  static friction also uses the owned-duration decay service on its nonzero
+  branch. Original 60 Hz arithmetic, zero clamp and event/RNG boundaries remain.
+  Source review, title/lifecycle builds and scoped CPU duration regressions passed;
+  actual ground physics remains unqualified. See [gameplay domains](Gameplay%20frames.md#manager-and-moving-world-domains).
+- Literal Mission revisions now retain ordered authored controls rather than
+  rejecting their non-device input or replacing unread edges with the latest
+  row. Real packet-read, held and cancellation ownership remain distinct, with
+  Replay substitution preserving owed revisions. Source review passed; actual
+  Mission execution remains unqualified. See [input delivery](Controller%20input.md#input-event-delivery-within-physics-steps).
+
 - Timed Source consumption previously published controls without recording its
   completed-row decoder seed. It now uses the same successful, lock-owned seed
   producer as checked legacy consumption. Guarded physics pause/resume follows

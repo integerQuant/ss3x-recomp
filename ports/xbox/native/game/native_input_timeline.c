@@ -80,6 +80,13 @@ int ssx3_native_input_timeline_rebase(struct ssx3_native_input_timeline *t,struc
  }
  int u=pthread_mutex_unlock(&t->lock);return e?e:u;
 }
+int ssx3_native_input_timeline_pending_before(struct ssx3_native_input_timeline *t,struct ssx3_native_input_reader r,uint64_t cutoff,int *pending)
+{
+ if(!t||!pending)return EINVAL;*pending=0;int e=pthread_mutex_lock(&t->lock);if(e)return e;
+ struct cursor *c=find(t,r);if(!c)e=EINVAL;else if(c->claimed)e=EBUSY;
+ else if(c->next<t->next)*pending=t->records[c->next%INPUT_CAPACITY].end_ns<=cutoff;
+ int u=pthread_mutex_unlock(&t->lock);return e?e:u;
+}
 int ssx3_native_input_timeline_cancel(struct ssx3_native_input_timeline *t,struct ssx3_native_input_reader r)
 {
  if(!t)return EINVAL;int e=pthread_mutex_lock(&t->lock);if(e)return e;

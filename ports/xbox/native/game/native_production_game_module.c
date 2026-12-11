@@ -189,6 +189,11 @@ static int update_frame(struct production_module *m,int *completed)
  if(g->update_frame.stage==9){e=ssx3_native_gameplay_tick_timer(g);if(e)return update_frame_error(g,e,0);
   g->update_frame.stage=10;}
  if(g->update_frame.stage==10){
+  if(g->schedule.releasing||(g->schedule.active&&g->state_service.pending&&g->update_frame.physics_allowed)){
+   struct ssx3_sound_cancel_outcome out={0};e=ssx3_gameplay_schedule_release(g,&out);
+   if(e)return update_frame_error(g,e,out.pending&&!out.operation_error&&!out.cleanup_error);
+   if(!out.completed)return EBUSY;
+  }
   int allow=g->update_frame.physics_allowed&&!(p->camera.frame_flags&1u)&&!loop->next;
   e=ssx3_gameplay_schedule_input_end(g,allow);if(e)return update_frame_error(g,e,(e==EAGAIN||e==EBUSY)&&!g->schedule.error);
   g->update_frame.stage=g->update_frame.physics_allowed=0;*completed=1;return 0;}

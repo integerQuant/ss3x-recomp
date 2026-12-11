@@ -120,12 +120,13 @@ int ssx3_player_human_read_input(struct ssx3_player_human *human,struct ssx3_rep
   input=&view;
  }else if(e!=ENOENT)return e;else if(human->player.manager_owner&&human->player.manager_owner->domain_timing.inputs)return EBUSY;
  e=ssx3_player_input_encode(input,human->player.physics.submode,packet);
+ int source_selected=1;
  if(!e&&human->replay_input){
   if(!game->replay||human->replay_input_owner!=&game->replay->input)e=EINVAL;
-  else{struct ssx3_native_replay_input_outcome outcome={0};e=ssx3_native_replay_input_typed(game->replay,human->replay_input,packet,&outcome);}
+  else{struct ssx3_native_replay_input_outcome outcome={0};e=ssx3_native_replay_input_typed(game->replay,human->replay_input,packet,&outcome);source_selected=outcome.source_selected;}
  }
 
- return e;
+ return e?e:source_selected?ssx3_player_causal_input_read(human->player.manager_owner,&human->player):0;
 }
 int ssx3_player_human_encode_decoded(struct ssx3_player_human *human,const struct ssx3_native_decoded_input *reader,
  const struct ssx3_native_decoded_loan *loan,struct ssx3_replay_input_record *packet)

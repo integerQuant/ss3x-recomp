@@ -583,6 +583,28 @@ checks passed declared late-observation boundaries, retained debt/fraction, seed
 held/equal-time behavior, sustained paused-row capacity and real reader failure/
 retirement/reuse. Actual nonempty Source/Manager/UI pause/resume remains unqualified.
 
+Normal handback now has a real post-suffix caller when a deferred transition is
+pending. It first checks Player domain/actor admission, capture completion and
+all eligible unread input, literal revisions, contacts and completed legacy work.
+Only then may the existing World end convert real body rates and representable
+BASIC intervals; actual Player reader retirement follows. Pending child cleanup
+retains release ownership. Owed work and nonrepresentable intervals refuse before
+World mutation; no whole-World abort substitutes for transition conversion.
+Earlier UI reset/roster transitions remain guarded until their handback can retain
+all owed work. Main/independent review and optimized Debug title/lifecycle builds
+passed, as did CPU eligible-unread/loan/packet regressions. Actual nonempty World
+conversion, Mission and transition/failure variants remain unqualified.
+
+Ground suspension now stores its channel rate in original-frame units before
+the timed channel consumer scales it; the 90 Hz path previously scaled twice.
+Nonzero static friction uses the existing duration-aware decay; the original
+zero clamp, predicates and exact 60 Hz factor remain. Collision-triggered damping
+and RNG retain their event boundary. The nonlinear normalized ground pose-axis
+approach still lacks a supported rate conversion and remains an admission gap.
+These corrections passed Main/independent source review and optimized Debug title/
+lifecycle builds. Scoped CPU duration/decay regressions passed; actual grounded
+physics and cross-rate trajectories remain unqualified.
+
 This route has no live activation producer yet. Reset/teleport and initial
 zero-step pose rejoining have guarded source integration; actual reset/Script
 execution, pause/resume qualification and destructive transition policy, literal Mission input and versioned

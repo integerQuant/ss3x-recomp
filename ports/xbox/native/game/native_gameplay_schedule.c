@@ -15,6 +15,7 @@
 #include "native_actor.h"
 #include "native_game_loop.h"
 #include "native_first_state_owner.h"
+#include "native_player_causal_input.h"
 #include <errno.h>
 #include <string.h>
 static int source(struct ssx3_native_gameplay_state *g)
@@ -112,6 +113,29 @@ int ssx3_gameplay_schedule_input_end(struct ssx3_native_gameplay_state *g,int al
  if(!allow&&!s->suspended){e=ssx3_player_domain_timing_cut(g->players,s);if(e)return failed(g,e);}
  if(allow){e=ssx3_player_domain_timing_resume(g->players,s,s->input_end);if(e)return failed(g,e);}
  s->suspended=!allow;s->row_active=0;return 0;
+}
+int ssx3_gameplay_schedule_release(struct ssx3_native_gameplay_state *g,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};int e=source(g);if(e)return e;
+ struct ssx3_gameplay_schedule *s=&g->schedule;struct ssx3_player_manager *m=g->players;
+ if(!s->active&&!s->releasing){out->completed=1;return 0;}if(s->error)return s->error;
+ if(!s->releasing){
+  if(!s->row_active||!m->domain_timing.clock.paused||s->running||s->stage||s->legacy||m->frame.active||
+     m->physics_since_legacy||m->domain_timing.prepared)return ENOTSUP;
+  e=ssx3_player_manager_domain_end_admit(m,s);if(e)return e==EBUSY?ENOTSUP:e;
+  e=ssx3_player_causal_inputs_quiescent(m->domain_timing.inputs,s->input_end);
+  if(e){out->pending=e==EAGAIN;return e==EBUSY?ENOTSUP:e;}
+  for(unsigned i=0;i<6;i++)if(m->players[i]&&ssx3_player_impact_pending(&m->players[i]->impact_publication))return ENOTSUP;
+  int done=0;e=ssx3_grid_actor_physics_end(&g->actor_registry->actors,s,&done);if(e)return e==EBUSY?ENOTSUP:e;if(!done)return EPROTO;
+  s->releasing=1;s->release_stage=1;
+ }
+ if(s->release_stage==1){struct ssx3_sound_cancel_outcome child={0};e=ssx3_player_manager_domain_end90(m,s,&child);
+  if(child.operation_error&&!s->retirement.operation_error)s->retirement.operation_error=child.operation_error;
+  if(child.cleanup_error&&!s->retirement.cleanup_error)s->retirement.cleanup_error=child.cleanup_error;
+  *out=s->retirement;if(!child.completed){out->pending=child.pending&&!out->operation_error&&!out->cleanup_error;return e?e:EBUSY;}
+  if(e&&!child.operation_error&&!child.cleanup_error&&!s->retirement.cleanup_error)s->retirement.cleanup_error=e;
+ }
+ *out=s->retirement;out->completed=1;memset(s,0,sizeof *s);return out->operation_error?out->operation_error:out->cleanup_error;
 }
 static int schedule_step_run(struct ssx3_native_gameplay_state *g,int *completed)
 {

@@ -333,6 +333,17 @@ int ssx3_player_manager_domain_prepare90(struct ssx3_player_manager *m,const voi
  else e=ssx3_player_domain_timing_prepare(m,owner,cutoff,ready);
  return domain_leave(m,&operation,e);
 }
+int ssx3_player_manager_domain_end_admit(struct ssx3_player_manager *m,const void *owner)
+{
+ if(!owner)return EINVAL;struct ssx3_native_actor_operation operation={0};int e=domain_enter(m,&operation);if(e)return e;
+ const struct ssx3_player_domain_timing *o=&m->domain_timing;
+ if(o->owner!=owner||o->generation!=m->physics_generation||o->epoch!=m->physics_epoch)e=ESTALE;
+ else if(o->error)e=o->error;
+ else if(o->input_terminal){struct ssx3_player_causal_status status=ssx3_player_causal_inputs_status(o->inputs);e=status.operation_error?status.operation_error:status.cleanup_error?status.cleanup_error:EIO;}
+ else if(!o->clock.active||!o->clock.paused||o->closing||o->prepared||o->world||m->frame.active||m->contact_dispatching||
+    m->state3_pose_frame.stage||m->state3_pose_frame.executing)e=EBUSY;
+ return domain_leave(m,&operation,e);
+}
 int ssx3_player_manager_domain_end90(struct ssx3_player_manager *m,const void *owner,struct ssx3_sound_cancel_outcome *out)
 {
  if(!owner||!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};struct ssx3_native_actor_operation operation={0};
