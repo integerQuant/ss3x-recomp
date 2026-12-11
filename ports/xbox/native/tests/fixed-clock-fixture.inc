@@ -96,6 +96,38 @@ static void fc_component(void)
  FC_CHECK(!ssx3_native_fixed_clock_resume(&edge,UINT64_MAX));
  FC_CHECK(ssx3_native_fixed_clock_deadline(&edge,&d)==EOVERFLOW);
 }
+static void check_pause_boundaries(void)
+{
+ struct ssx3_native_fixed_clock c={0};uint64_t pending=0,deadline=0;
+ FC_CHECK(!ssx3_native_fixed_clock_start(&c,0,90,1));
+ FC_CHECK(!ssx3_native_fixed_clock_observe(&c,100000000,&pending)&&pending==9);
+ FC_CHECK(!ssx3_native_fixed_clock_complete(&c,2));
+ struct ssx3_native_fixed_clock before=c;
+ FC_CHECK(ssx3_native_fixed_clock_pause_at(&c,10000000)==EOVERFLOW&&!memcmp(&c,&before,sizeof c));
+ FC_CHECK(!ssx3_native_fixed_clock_pause_at(&c,30000000));
+ FC_CHECK(c.completed==2&&!c.cancelled&&c.last_ns==100000000&&c.pause_ns==30000000);
+ FC_CHECK(!ssx3_native_fixed_clock_pending(&c,&pending)&&!pending);
+ FC_CHECK(!ssx3_native_fixed_clock_pause_at(&c,40000000)&&c.pause_ns==30000000);
+ before=c;FC_CHECK(ssx3_native_fixed_clock_resume_at(&c,20000000)==ERANGE&&!memcmp(&c,&before,sizeof c));
+ FC_CHECK(!ssx3_native_fixed_clock_resume_at(&c,80000000)&&c.origin_ns==50000000);
+ FC_CHECK(!ssx3_native_fixed_clock_deadline(&c,&deadline)&&deadline==83333334);
+ FC_CHECK(!ssx3_native_fixed_clock_pending(&c,&pending)&&pending==2);
+ FC_CHECK(!ssx3_native_fixed_clock_complete(&c,2));
+ FC_CHECK(!ssx3_native_fixed_clock_deadline(&c,&deadline)&&deadline==105555556);
+ FC_CHECK(!ssx3_native_fixed_clock_pause_at(&c,100000000));
+ FC_CHECK(!ssx3_native_fixed_clock_resume_at(&c,200000000));
+ FC_CHECK(!ssx3_native_fixed_clock_deadline(&c,&deadline)&&deadline==205555556);
+ FC_CHECK(!ssx3_native_fixed_clock_observe(&c,deadline,&pending)&&pending==1);
+ FC_CHECK(!ssx3_native_fixed_clock_complete(&c,1)&&c.completed==5&&!c.cancelled);
+ c=(struct ssx3_native_fixed_clock){0};
+ FC_CHECK(!ssx3_native_fixed_clock_start(&c,0,90,1));
+ FC_CHECK(!ssx3_native_fixed_clock_observe(&c,100000000,&pending));
+ FC_CHECK(!ssx3_native_fixed_clock_complete(&c,2));
+ FC_CHECK(!ssx3_native_fixed_clock_pause_at(&c,50000000));
+ FC_CHECK(!ssx3_native_fixed_clock_pending(&c,&pending)&&pending==2);
+ FC_CHECK(!ssx3_native_fixed_clock_resume_at(&c,150000000));
+ FC_CHECK(!ssx3_native_fixed_clock_pending(&c,&pending)&&pending==2&&c.completed==2&&!c.cancelled);
+}
 static void fc_integration(void)
 {
  int e=0;struct ssx3_native_timer_service *timers=NULL;struct ssx3_native_game_scheduler *scheduler=NULL;

@@ -28,6 +28,15 @@ still requires investigation before removing its guard.
 
 ## Authorized corrections
 
+- Timed Source consumption previously published controls without recording its
+  completed-row decoder seed. It now uses the same successful, lock-owned seed
+  producer as checked legacy consumption. Guarded physics pause/resume follows
+  the consumed row timestamp and synchronizes menu input without replaying edges.
+  Main review, title/lifecycle builds and scoped CPU clock/input checks passed;
+  actual Source/Manager/UI pause/resume remains unqualified.
+  [Input delivery](Controller%20input.md#input-event-delivery-within-physics-steps)
+  and [Manager domains](Gameplay%20frames.md#manager-and-moving-world-domains) own scope.
+
 - The guarded cross-rate legacy suffix previously refused stale/reset or initial
   zero-step poses. It now composes current geometry without earning a future
   physics step, preserving live geometry proof, discontinuity cuts and pending

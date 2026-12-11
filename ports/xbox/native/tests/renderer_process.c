@@ -1911,6 +1911,12 @@ static void check_player_step_cancellation(void)
 }
 int main(int argc,char **argv)
 {
+ if(argc==2&&!strcmp(argv[1],"--pause-input-only")){
+  if(!ssx3_native_numeric_thread_init())return 1;
+  check_pause_boundaries();check_decoded_seed();check_paused_input_seed();
+  if(!ssx3_test_causal_owner_retirement()){fprintf(stderr,"NATIVE_CAUSAL_OWNER_RETIREMENT_FAILURE\n");return 1;}
+  fprintf(stderr,"NATIVE_PAUSE_INPUT_PASS declared_boundaries_debt_seed_edges_and_empty_owner_retirement\n");return 0;
+ }
  if(argc==2&&!strcmp(argv[1],"--scheduler-input-only")){
   if(!ssx3_native_numeric_thread_init())return 1;
   check_replay_row_identity();check_decoded_seed();

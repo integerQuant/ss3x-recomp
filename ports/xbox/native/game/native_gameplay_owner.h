@@ -111,7 +111,7 @@ struct ssx3_native_gameplay_state {
  struct ssx3_grid_dynamic_object_pool *dynamic_objects; /* CCC0B / GameModule +88 */
  struct ssx3_native_replay *replay;   /* actual +28 */
  struct {unsigned stage,view,prior_three;int error;struct ssx3_native_sound_context *sound;struct ssx3_native_script_runtime *script;} simulation_frame;
- struct {unsigned stage;int error;} update_frame;
+ struct {unsigned stage,physics_allowed;int error;} update_frame;
  struct {unsigned stage,old_flag,abort_stage;int error,abort_error;struct ssx3_sound_cancel_outcome retirement;struct ssx3_ui_context *retire_context;} ui_frame;
  struct {unsigned stage,pending,retained,aborting;int error;struct ssx3_sound_cancel_outcome retirement;} hud_stop;
  struct {const void *owner;unsigned kind,branch;int32_t argument;int error;} restart_request;

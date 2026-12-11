@@ -122,4 +122,53 @@ static void check_decoded_input(void)
  DI_CHECK(!ssx3_native_input_timeline_close(&timeline)&&!timeline);
  fprintf(stderr,"NATIVE_DECODED_INPUT_PASS staged_loans_unknown_cutoff\n");
 }
+static void check_paused_input_seed(void)
+{
+ struct ssx3_native_input_timeline *timeline=NULL;struct ssx3_native_input_reader cursor={0};
+ struct ssx3_native_decoded_input *reader=NULL;struct ssx3_native_decoded_loan loan={0};
+ struct ssx3_native_input_calibration calibration[24];ssx3_native_input_calibration_default(calibration);
+ DI_CHECK(!ssx3_native_input_timeline_open(&timeline));
+ DI_CHECK(!ssx3_native_input_timeline_register(timeline,&cursor));
+ DI_CHECK(!ssx3_native_decoded_input_adopt(&reader,timeline,&cursor,calibration));
+ struct ssx3_native_input_observation observation={.begin_ns=0,.end_ns=10};
+ DI_CHECK(!ssx3_native_input_timeline_publish(timeline,&observation));
+ observation.begin_ns=10;observation.end_ns=20;DI_CHECK(!ssx3_native_input_timeline_publish(timeline,&observation));
+ observation.begin_ns=20;observation.result[0].sample_count=24;DI_CHECK(!ssx3_native_input_timeline_publish(timeline,&observation));
+ struct ssx3_native_decoded_snapshot seed={.sequence=1,.begin_ns=10,.end_ns=20};
+ seed.known[0]=1;seed.channels[0].count=24;
+ seed.channels[0].controls[0]=(struct ssx3_native_game_control){.value=1.0f,.pressed=1,.active=1,.repeat=1,.repeat_delay=8,.change_age=3};
+ DI_CHECK(!ssx3_native_decoded_input_rebase_source(reader,&seed));
+ DI_CHECK(!ssx3_native_decoded_input_rebase_source(reader,&seed));
+ DI_CHECK(!ssx3_native_decoded_input_held(reader,20,&loan));
+ DI_CHECK(loan.snapshot->sequence==1&&loan.snapshot->channels[0].controls[0].active&&
+  !loan.snapshot->channels[0].controls[0].pressed&&!loan.snapshot->channels[0].controls[0].repeat);
+ DI_CHECK(!ssx3_native_decoded_input_release(reader,&loan));
+ DI_CHECK(!ssx3_native_decoded_input_claim(reader,20,&loan));
+ DI_CHECK(loan.sequence==2&&loan.snapshot->channels[0].controls[0].released);
+ DI_CHECK(!ssx3_native_decoded_input_commit(reader,&loan));
+ DI_CHECK(!ssx3_native_decoded_input_rebase_source(reader,&seed));
+ DI_CHECK(!ssx3_native_decoded_input_held(reader,20,&loan));
+ DI_CHECK(loan.snapshot->sequence==2&&!loan.snapshot->channels[0].controls[0].active&&!loan.snapshot->channels[0].controls[0].released);
+ DI_CHECK(!ssx3_native_decoded_input_release(reader,&loan));
+ for(unsigned i=0;i<256;i++){
+  observation.begin_ns=20+i;observation.end_ns=21+i;observation.result[0].sample_count=0;
+  DI_CHECK(!ssx3_native_input_timeline_publish(timeline,&observation));
+  seed=(struct ssx3_native_decoded_snapshot){.sequence=3+i,.begin_ns=20+i,.end_ns=21+i};
+  DI_CHECK(!ssx3_native_decoded_input_rebase_source(reader,&seed));
+ }
+ DI_CHECK(!ssx3_native_decoded_input_held(reader,276,&loan));
+ DI_CHECK(!loan.snapshot->known[0]&&loan.snapshot->channels[0].count==0);
+ DI_CHECK(ssx3_native_decoded_input_rebase_source(reader,&seed)==EBUSY&&ssx3_native_decoded_input_status(reader)==EBUSY);
+ DI_CHECK(ssx3_native_decoded_input_cancel(&reader)==EBUSY&&reader);
+ DI_CHECK(!ssx3_native_decoded_input_release(reader,&loan));
+ DI_CHECK(ssx3_native_decoded_input_cancel(&reader)==EBUSY&&!reader);
+ DI_CHECK(!ssx3_native_input_timeline_register(timeline,&cursor));
+ DI_CHECK(!ssx3_native_decoded_input_adopt(&reader,timeline,&cursor,calibration));
+ observation.begin_ns=276;observation.end_ns=277;
+ DI_CHECK(!ssx3_native_input_timeline_publish(timeline,&observation));
+ seed=(struct ssx3_native_decoded_snapshot){.sequence=259,.begin_ns=276,.end_ns=278};
+ DI_CHECK(ssx3_native_decoded_input_rebase_source(reader,&seed)==ESTALE);
+ DI_CHECK(ssx3_native_decoded_input_cancel(&reader)==ESTALE&&!reader);
+ DI_CHECK(!ssx3_native_input_timeline_close(&timeline)&&!timeline);
+}
 #undef DI_CHECK

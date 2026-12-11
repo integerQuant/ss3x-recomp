@@ -562,9 +562,30 @@ spatial publication precede Player physics; the legacy prefix/suffix retain thei
 own continuation. Abort excludes an executing coupled step and joins Player/input
 then actual World retirement before releasing ownership.
 
+The guarded module update now freezes physics at the actual consumed Source row
+while legacy callbacks run. Rows that reach the unpaused Manager resume at that
+same boundary; UI, stream or simulation gates retain the first paused boundary
+until normal simulation returns. Host observation can be ahead of a queued row,
+so boundary clock operations exclude the real paused interval without rewinding
+completed work. All physics deadlines through the entering row must already be
+completed; a remaining owed deadline refuses the gate rather than being cancelled.
+Fractional phase and completion counts remain owned. The first suspended row cuts
+real Player pose histories without changing the physics epoch or completed-step
+count, so resume rejoins current geometry before another physical publication.
+A suspended deadline mode
+keeps Source rows ordered without latest-row discard or physics wakeups, using
+the existing execution wait and actual callback service. Row begin/end ownership
+survives pending UI/Source work; timer publication is not repeated during an end
+retry. Paused input synchronization uses the actual consumed decoder state; see
+[input delivery](Controller%20input.md#input-event-delivery-within-physics-steps).
+Main source review and optimized Debug title/lifecycle compilation passed. CPU
+checks passed declared late-observation boundaries, retained debt/fraction, seed/
+held/equal-time behavior, sustained paused-row capacity and real reader failure/
+retirement/reuse. Actual nonempty Source/Manager/UI pause/resume remains unqualified.
+
 This route has no live activation producer yet. Reset/teleport and initial
 zero-step pose rejoining have guarded source integration; actual reset/Script
-execution, pause/resume and transition policy, literal Mission input and versioned
+execution, pause/resume qualification and destructive transition policy, literal Mission input and versioned
 Replay remain admission dependencies.
 V1 Replay input/capture/restore still decline the 90 Hz session. Coherent camera,
 World/effects and read-only sampled rendering remain separate. Live gameplay and

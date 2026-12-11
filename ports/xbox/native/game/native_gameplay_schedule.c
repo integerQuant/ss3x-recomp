@@ -73,7 +73,7 @@ int ssx3_gameplay_schedule_start90(struct ssx3_native_gameplay_state *g,int *rea
   e=ssx3_grid_actor_physics_begin(&g->actor_registry->actors,s,90);if(e)return failed(g,e);
  }
  int done=0;e=ssx3_player_manager_physics_end(m,s,&done);if(e)return e;if(!done)return EBUSY;
- s->starting=0;s->active=1;*ready=1;return 0;
+ s->starting=0;s->active=1;s->input_end=m->domain_timing.baseline_ns;s->input_row=m->domain_timing.baseline_row;*ready=1;return 0;
 }
 int ssx3_gameplay_schedule_deadline(struct ssx3_native_gameplay_state *g,uint64_t *deadline,int *armed)
 {
@@ -81,14 +81,44 @@ int ssx3_gameplay_schedule_deadline(struct ssx3_native_gameplay_state *g,uint64_
  struct ssx3_gameplay_schedule *s=&g->schedule;if(s->error)return s->error;if(s->aborting)return ECANCELED;
  if(!s->active)return 0;
  if(g->players->domain_timing.owner!=s||!g->players->domain_timing.clock.active||g->actor_registry->actors.physics_owner!=s)return ESTALE;
+ if(s->row_active||s->suspended){if(!g->players->domain_timing.clock.paused)return ESTALE;*armed=SSX3_DEADLINE_SUSPENDED;return 0;}
+ if(g->players->domain_timing.clock.paused||g->process->camera.frame_flags)return ENOTSUP;
  e=ssx3_native_fixed_clock_deadline(&g->players->domain_timing.clock,deadline);if(!e)*armed=1;return e;
+}
+int ssx3_gameplay_schedule_input_begin(struct ssx3_native_gameplay_state *g)
+{
+ if(!g)return EINVAL;if(!g->schedule.active&&!g->schedule.starting&&!g->schedule.aborting)return 0;
+ int e=source(g);if(e)return e;struct ssx3_gameplay_schedule *s=&g->schedule;
+ if(!s->active)return s->starting||s->aborting?EBUSY:0;if(s->error)return s->error;
+ if(s->running||s->stage||s->legacy||g->players->frame.active)return failed(g,EBUSY);
+ struct ssx3_native_game_loop *loop=g->process->frontend?g->process->frontend->game_loop:NULL;if(!loop||!loop->input)return failed(g,ENODATA);
+ uint64_t end=0,row=0;e=ssx3_native_process_input_consumed_end(loop->input,&end,&row);
+ if(e)return !ssx3_native_process_input_consume_status(loop->input)&&(e==EAGAIN||e==EBUSY)?e:failed(g,e);
+ if(s->row_active)return row==s->input_row&&end==s->input_end?0:failed(g,ESTALE);
+ if(row<=s->input_row||end<s->input_end)return failed(g,ESTALE);
+ struct ssx3_grid_actor_process *world=&g->actor_registry->actors;
+ if(world->physics_owner!=s||world->physics_running||world->physics_stage||world->physics_aborting||world->physics_error)return failed(g,EBUSY);
+ e=ssx3_player_domain_timing_pause(g->players,s,end);if(e)return failed(g,e);
+ s->input_end=end;s->input_row=row;s->row_active=1;return 0;
+}
+int ssx3_gameplay_schedule_input_end(struct ssx3_native_gameplay_state *g,int allow)
+{
+ if(!g)return EINVAL;if(!g->schedule.active&&!g->schedule.starting&&!g->schedule.aborting)return 0;
+ int e=source(g);if(e)return e;struct ssx3_gameplay_schedule *s=&g->schedule;
+ if(!s->active)return s->starting||s->aborting?EBUSY:0;if(s->error)return s->error;
+ if(!s->row_active||s->stage||s->legacy||g->players->frame.active)return failed(g,EBUSY);
+ if(!allow||s->suspended){e=ssx3_player_domain_timing_sync(g->players,s,s->input_end);
+  if(e)return !g->players->domain_timing.input_terminal&&(e==EAGAIN||e==EBUSY)?e:failed(g,e);}
+ if(!allow&&!s->suspended){e=ssx3_player_domain_timing_cut(g->players,s);if(e)return failed(g,e);}
+ if(allow){e=ssx3_player_domain_timing_resume(g->players,s,s->input_end);if(e)return failed(g,e);}
+ s->suspended=!allow;s->row_active=0;return 0;
 }
 static int schedule_step_run(struct ssx3_native_gameplay_state *g,int *completed)
 {
  if(!completed)return EINVAL;*completed=0;int e=source(g);if(e)return e;
  struct ssx3_gameplay_schedule *s=&g->schedule;struct ssx3_player_manager *m=g->players;
  struct ssx3_grid_actor_process *world=&g->actor_registry->actors;
- if(!s->active||s->aborting)return EBUSY;if(s->error)return s->error;
+ if(!s->active||s->aborting||s->row_active||s->suspended)return EBUSY;if(s->error)return s->error;
  if(g->module_stop_active||g->module_runtime_unpublished||g->pause_restart_inflight||g->process->camera.frame_flags)return ENOTSUP;
  int done=0;
  if(!s->stage){

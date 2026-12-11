@@ -55,6 +55,20 @@ int ssx3_native_decoded_input_seed_source(struct ssx3_native_decoded_input *o,co
  for(unsigned i=0;i<4;i++)o->decoder[i]=seed->channels[i];
  o->committed=*seed;o->committed.generation=o->reader.generation;o->has_committed=1;return 0;
 }
+int ssx3_native_decoded_input_rebase_source(struct ssx3_native_decoded_input *o,const struct ssx3_native_decoded_snapshot *seed)
+{
+ if(!o||!seed||seed->generation||seed->end_ns<seed->begin_ns||seed->sequence==UINT64_MAX)return EINVAL;
+ if(o->retiring)return ECANCELED;if(o->terminal)return o->terminal;
+ if(o->borrowed||o->has_pending)return terminal(o,EBUSY);
+ for(unsigned i=0;i<4;i++)if(seed->channels[i].count<0||seed->channels[i].count>24||seed->known[i]!=(seed->channels[i].count!=0))return terminal(o,EINVAL);
+ if(o->has_committed&&o->committed.sequence>seed->sequence){
+  return o->committed.end_ns==seed->end_ns?0:terminal(o,ESTALE);
+ }
+ if(o->has_committed&&o->committed.end_ns>seed->end_ns)return terminal(o,ESTALE);
+ int e=ssx3_native_input_timeline_rebase(o->timeline,o->reader,seed->sequence+1,seed->begin_ns,seed->end_ns);
+ if(e)return terminal(o,e);
+ memcpy(o->decoder,seed->channels,sizeof o->decoder);o->committed=*seed;o->committed.generation=o->reader.generation;o->has_committed=1;return 0;
+}
 int ssx3_native_decoded_input_claim(struct ssx3_native_decoded_input *o,uint64_t cutoff,struct ssx3_native_decoded_loan *out)
 {
  if(!o||!out||out->token||out->snapshot||out->kind)return EINVAL;if(o->retiring)return ECANCELED;if(o->terminal)return o->terminal;if(o->borrowed)return EBUSY;

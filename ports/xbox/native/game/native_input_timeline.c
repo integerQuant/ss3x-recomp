@@ -68,6 +68,18 @@ int ssx3_native_input_timeline_ack(struct ssx3_native_input_timeline *t,struct s
  struct cursor *c=find(t,r);if(!c)e=EINVAL;else if(!c->claimed||c->next!=sequence)e=EINVAL;else{c->claimed=0;++c->next;reclaim(t);}
  int u=pthread_mutex_unlock(&t->lock);return e?e:u;
 }
+int ssx3_native_input_timeline_rebase(struct ssx3_native_input_timeline *t,struct ssx3_native_input_reader r,uint64_t next,uint64_t begin,uint64_t end)
+{
+ if(!t||!next||end<begin)return EINVAL;int e=pthread_mutex_lock(&t->lock);if(e)return e;
+ struct cursor *c=find(t,r);
+ if(!c)e=EINVAL;else if(c->claimed)e=EBUSY;else if(next<c->next)e=EALREADY;else if(next>t->next)e=ERANGE;
+ else {
+  const struct ssx3_native_input_observation *o=&t->records[(next-1)%INPUT_CAPACITY];
+  if((next>c->next&&next-1<t->base)||o->generation!=t->generation||o->sequence!=next-1||o->begin_ns!=begin||o->end_ns!=end)e=ESTALE;
+  else {c->next=next;reclaim(t);}
+ }
+ int u=pthread_mutex_unlock(&t->lock);return e?e:u;
+}
 int ssx3_native_input_timeline_cancel(struct ssx3_native_input_timeline *t,struct ssx3_native_input_reader r)
 {
  if(!t)return EINVAL;int e=pthread_mutex_lock(&t->lock);if(e)return e;

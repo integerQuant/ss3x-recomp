@@ -88,7 +88,10 @@ static int input_phase(struct ssx3_native_game_loop *g,int *consumed,int *timed,
  if(g->current->ops->deadline){
   int e=g->current->ops->deadline(g->current,wake,timed);if(e){*error=e;return 0;}
  }
- if(!*timed){int e=ssx3_native_process_input_consume_checked(g->input,consumed);if(e){*error=e;return 0;}return 1;}
+ if(*timed<SSX3_DEADLINE_NONE||*timed>SSX3_DEADLINE_SUSPENDED){*error=EPROTO;return 0;}
+ if(*timed==SSX3_DEADLINE_SUSPENDED){int e=ssx3_native_process_input_consume_before(g->input,UINT64_MAX,consumed);
+  if(e&&((e!=EAGAIN&&e!=EBUSY)||*consumed||ssx3_native_process_input_consume_status(g->input))){*error=e;return 0;}return 1;}
+ if(*timed==SSX3_DEADLINE_NONE){int e=ssx3_native_process_input_consume_checked(g->input,consumed);if(e){*error=e;return 0;}return 1;}
  if(!g->current->ops->physics){*error=ENOSYS;return 0;}
  uint64_t now;int e=ssx3_native_fixed_clock_now(&now);if(e){*error=e;return 0;}
  if(now>=*wake){
@@ -101,7 +104,7 @@ static int input_phase(struct ssx3_native_game_loop *g,int *consumed,int *timed,
  if(e&&e!=EAGAIN){*error=e;return 0;}
  if(!e&&row<*wake){
   e=ssx3_native_process_input_consume_before(g->input,*wake-1,consumed);
-  if(e&&e!=EAGAIN&&e!=EBUSY){*error=e;return 0;}return 1;
+  if(e&&((e!=EAGAIN&&e!=EBUSY)||*consumed||ssx3_native_process_input_consume_status(g->input))){*error=e;return 0;}return 1;
  }
  if(now<*wake)return 1;
  uint64_t start=loop_profile_begin();struct ssx3_native_game_state_timing_result result=g->current->ops->physics(g->current);
@@ -226,7 +229,7 @@ static int loop_frame_run(struct ssx3_native_game_loop *g,int *running,int *erro
     g->rate=(cmp==SSX3_NUM_GREATER)?ssx3_native_original_frame_rate_smooth(g->rate_weight,g->frequency,g->scale,signed_bits(iterations),g->rate):ssx3_native_original_frame_rate_initial(g->frequency,g->scale,signed_bits(iterations));
     return 1;
    }
-   if(timed){if(!timed_wait(g,wake,error))return 0;}
+   if(timed==SSX3_DEADLINE_PHYSICS){if(!timed_wait(g,wake,error))return 0;}
    else if(!wait_service(g,error))return 0;
   }
 }

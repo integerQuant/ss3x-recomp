@@ -17,4 +17,6 @@ int ssx3_native_fixed_clock_delay_ms(const struct ssx3_native_fixed_clock *,uint
 int ssx3_native_fixed_clock_poll_delay_ms(const struct ssx3_native_fixed_clock *,uint32_t *);
 int ssx3_native_fixed_clock_pause(struct ssx3_native_fixed_clock *,uint64_t);
 int ssx3_native_fixed_clock_resume(struct ssx3_native_fixed_clock *,uint64_t);
+int ssx3_native_fixed_clock_pause_at(struct ssx3_native_fixed_clock *,uint64_t);
+int ssx3_native_fixed_clock_resume_at(struct ssx3_native_fixed_clock *,uint64_t);
 #endif

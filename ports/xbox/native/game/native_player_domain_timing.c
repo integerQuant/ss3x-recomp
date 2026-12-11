@@ -12,6 +12,8 @@
 #include "native_game_process_context.h"
 #include "native_process_callbacks.h"
 #include "native_actor.h"
+#include "native_menu_scene_lifetime.h"
+#include "native_menu_mesh_scene.h"
 #include <errno.h>
 #include <string.h>
 static int source(const struct ssx3_player_manager *m)
@@ -66,6 +68,7 @@ int ssx3_player_domain_timing_prepare(struct ssx3_player_manager *m,const void *
  int e=frame(m,owner);if(e)return e;
  struct ssx3_player_domain_timing *o=&m->domain_timing;
  if(o->error)return o->error;if(o->input_terminal)return input_result(m,0);
+ if(o->clock.paused)return EBUSY;
  if(m->state3_pose_frame.stage||m->state3_pose_frame.executing)return EBUSY;
  if(o->prepared){e=ssx3_player_domain_timing_validate(m,o->cutoff_ns,o->sequence);if(e)return e;*cutoff=o->cutoff_ns;*ready=1;return 0;}
  int started=0;e=ssx3_player_domain_timing_start(m,owner,&started);if(e)return e;if(!started)return EAGAIN;
@@ -85,7 +88,7 @@ int ssx3_player_domain_timing_validate(const struct ssx3_player_manager *m,uint6
  if(o->input_terminal){struct ssx3_player_causal_status status=ssx3_player_causal_inputs_status(o->inputs);
   return status.operation_error?status.operation_error:status.cleanup_error?status.cleanup_error:EIO;}
 
- if(!o->owner||o->closing||!o->prepared||!o->clock.active||!m->frame.active||!m->frame.domain||m->frame.domain_owner!=o->owner||
+ if(!o->owner||o->closing||!o->prepared||!o->clock.active||o->clock.paused||!m->frame.active||!m->frame.domain||m->frame.domain_owner!=o->owner||
     o->generation!=m->physics_generation||o->epoch!=m->physics_epoch||!cutoff||cutoff!=o->cutoff_ns||!sequence||sequence!=o->sequence||
     !o->expected_step||(m->physics_steps!=o->expected_step-1&&m->physics_steps!=o->expected_step))return EBUSY;
  uint64_t deadline,pending;e=ssx3_native_fixed_clock_deadline(&o->clock,&deadline);if(e)return e;
@@ -124,6 +127,46 @@ int ssx3_player_domain_timing_complete(struct ssx3_player_manager *m)
  e=input_result(m,release_inputs(m));if(e)return e;
  e=ssx3_native_fixed_clock_complete(&o->clock,1);if(e)return o->error=e;
  o->prepared=0;o->cutoff_ns=o->sequence=o->expected_step=0;o->world=NULL;o->world_expected=0;o->world_ready=0;return 0;
+}
+static int boundary(struct ssx3_player_manager *m,const void *owner)
+{
+ int e=source(m);if(e)return e;struct ssx3_player_domain_timing *o=&m->domain_timing;
+ if(o->error)return o->error;if(o->input_terminal)return input_result(m,0);
+ if(!owner||o->owner!=owner||!o->clock.active||o->closing||o->prepared||o->world||m->frame.active||
+    m->state3_pose_frame.stage||m->state3_pose_frame.executing||m->frame_executing||m->contact_dispatching)return EBUSY;
+ if(o->generation!=m->physics_generation||o->epoch!=m->physics_epoch)return ESTALE;
+ return 0;
+}
+int ssx3_player_domain_timing_pause(struct ssx3_player_manager *m,const void *owner,uint64_t at)
+{
+ int e=boundary(m,owner);if(e)return e;struct ssx3_player_domain_timing *o=&m->domain_timing;
+ struct ssx3_native_fixed_clock next=o->clock;e=ssx3_native_fixed_clock_pause_at(&next,at);if(e)return o->error=e;
+ uint64_t pending;e=ssx3_native_fixed_clock_pending(&next,&pending);if(e)return o->error=e;
+ if(pending)return o->error=EPROTO;o->clock=next;return 0;
+}
+int ssx3_player_domain_timing_resume(struct ssx3_player_manager *m,const void *owner,uint64_t at)
+{
+ int e=boundary(m,owner);if(e)return e;struct ssx3_player_domain_timing *o=&m->domain_timing;
+ e=ssx3_native_fixed_clock_resume_at(&o->clock,at);if(e)o->error=e;return e;
+}
+int ssx3_player_domain_timing_sync(struct ssx3_player_manager *m,const void *owner,uint64_t at)
+{
+ int e=boundary(m,owner);if(e)return e;struct ssx3_player_domain_timing *o=&m->domain_timing;
+ if(!o->clock.paused||!o->inputs)return EBUSY;
+ return input_result(m,ssx3_player_causal_inputs_sync(m,o->inputs,at));
+}
+int ssx3_player_domain_timing_cut(struct ssx3_player_manager *m,const void *owner)
+{
+ int e=boundary(m,owner);if(e)return e;if(!m->domain_timing.clock.paused)return EBUSY;
+ struct ssx3_menu_mesh_scene *scenes[6]={0};unsigned count=0;
+ for(unsigned i=0;i<6;i++)if(m->players[i]){
+  if(m->players[i]->manager_owner!=m)return ESTALE;
+  struct ssx3_menu_mesh_scene *scene=ssx3_menu_scene_lifetime_scene(m->players[i]->scene_lifetime);if(!scene)continue;
+  unsigned seen=0;for(unsigned j=0;j<count;j++)if(scenes[j]==scene)seen=1;
+  if(!seen){if(scene->physics_history.cut==UINT64_MAX)return EOVERFLOW;scenes[count++]=scene;}
+ }
+ for(unsigned i=0;i<count;i++){e=ssx3_menu_scene_physics_cut(scenes[i]);if(e)return e;}
+ return 0;
 }
 int ssx3_player_domain_timing_abort(struct ssx3_player_manager *m,const void *owner,struct ssx3_sound_cancel_outcome *out)
 {

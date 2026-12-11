@@ -146,6 +146,25 @@ int ssx3_player_causal_inputs_baseline(struct ssx3_player_manager *m,struct ssx3
  }
  return ssx3_player_causal_inputs_release(o);
 }
+int ssx3_player_causal_inputs_sync(struct ssx3_player_manager *m,struct ssx3_player_causal_inputs *o,uint64_t cutoff)
+{
+ if(!m||!o||!m->constructed||!m->gameplay||!m->gameplay->process||!m->gameplay->process->callbacks)return EINVAL;
+ if(!ssx3_process_callbacks_is_actor(m->gameplay->process->callbacks))return EPERM;
+ if(o->manager!=m||o->domain_owner!=m->domain_timing.owner||o->generation!=m->physics_generation||o->epoch!=m->physics_epoch)return ESTALE;
+ if(o->closing||m->domain_timing.closing)return ECANCELED;
+ if(o->operation_error)return o->operation_error;if(o->cleanup_error)return o->cleanup_error;
+ if(o->prepared)return o->operation_error=EBUSY;
+ if(m->frame.active||m->state3_pose_frame.stage||m->state3_pose_frame.executing)return EBUSY;
+ for(unsigned i=0;i<6;i++)if(o->groups[i].reader){struct causal_group *g=&o->groups[i];
+  if(g->loan.token)return o->operation_error=EBUSY;
+  int e=ssx3_native_process_input_decoded_sync(g->source,g->reader,cutoff);
+  int retained=ssx3_native_decoded_input_status(g->reader);
+  if(!retained)retained=ssx3_native_process_input_consume_status(g->source);
+  if(retained&&!o->operation_error)o->operation_error=retained;
+  if(e){if(e!=EAGAIN&&e!=EBUSY&&!o->operation_error)o->operation_error=e;return o->operation_error?o->operation_error:e;}
+ }
+ return 0;
+}
 int ssx3_player_causal_inputs_commit(struct ssx3_player_manager *m,struct ssx3_player_causal_inputs *o)
 {
  if(!o||!o->prepared||o->closing)return EINVAL;int valid=pass_valid(m,o);if(valid)return valid;

@@ -59,6 +59,9 @@ int ssx3_native_process_input_consume_before(struct ssx3_native_process_input *,
 int ssx3_native_process_input_snapshot_borrow(struct ssx3_native_process_input *,struct ssx3_native_control_snapshot **);
 int ssx3_native_process_input_snapshot_view(struct ssx3_native_process_input *,const struct ssx3_native_control_snapshot *,unsigned,const struct ssx3_native_game_controls **);
 int ssx3_native_process_input_seed_end(struct ssx3_native_process_input *,uint64_t *,uint64_t *);
+int ssx3_native_process_input_consumed_end(struct ssx3_native_process_input *,uint64_t *,uint64_t *);
+int ssx3_native_process_input_consume_status(const struct ssx3_native_process_input *);
+int ssx3_native_process_input_decoded_sync(struct ssx3_native_process_input *,struct ssx3_native_decoded_input *,uint64_t);
 int ssx3_native_process_input_decoded_open_seeded(struct ssx3_native_process_input *,uint64_t,uint64_t,struct ssx3_native_decoded_input **);
 int ssx3_native_process_input_decoded_open(struct ssx3_native_process_input *,struct ssx3_native_decoded_input **);
 int ssx3_native_process_input_capture_barrier(struct ssx3_native_process_input *,uint64_t);

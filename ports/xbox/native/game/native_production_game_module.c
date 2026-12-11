@@ -117,7 +117,7 @@ static const char *update_frame_owner(unsigned stage)
  case 0:return "admission_and_draw_policy";case 1:return "Script_publication";
  case 2:return "fade";case 3:return "next_module";case 4:return "streaming";
  case 5:return "UI";case 6:return "simulation";case 60:return "vibration";
- case 7:return "MapTextures";case 8:return "MessageCenter";case 9:return "timer";
+ case 7:return "MapTextures";case 8:return "MessageCenter";case 9:return "timer";case 10:return "physics_pause_handoff";
  default:return "invalid_stage";
  }
 }
@@ -143,6 +143,8 @@ static int update_frame(struct production_module *m,int *completed)
  if(g->update_frame.error)return g->update_frame.error;
  struct ssx3_native_game_loop *loop=p->frontend->game_loop;int e=0,advance=0,done=0;
  if(!g->update_frame.stage){
+  e=ssx3_gameplay_schedule_input_begin(g);if(e)return update_frame_error(g,e,(e==EAGAIN||e==EBUSY)&&!g->schedule.error);
+  g->update_frame.physics_allowed=0;
   g->schedule.boundary_known=0;
   if(g->views->active_count>1)loop->draw_policy=1;
   else {struct ssx3_player_effect_setting *setting=g->effect_settings->records[6].settings[4];if(!setting||setting->kind!=8)return ENODATA;
@@ -185,7 +187,11 @@ static int update_frame(struct production_module *m,int *completed)
   e=ssx3_gameplay_message_center_maintenance(g,tick);if(e)return update_frame_error(g,e,0);g->update_frame.stage=9;
  }
  if(g->update_frame.stage==9){e=ssx3_native_gameplay_tick_timer(g);if(e)return update_frame_error(g,e,0);
-  g->update_frame.stage=0;*completed=1;return 0;}
+  g->update_frame.stage=10;}
+ if(g->update_frame.stage==10){
+  int allow=g->update_frame.physics_allowed&&!(p->camera.frame_flags&1u)&&!loop->next;
+  e=ssx3_gameplay_schedule_input_end(g,allow);if(e)return update_frame_error(g,e,(e==EAGAIN||e==EBUSY)&&!g->schedule.error);
+  g->update_frame.stage=g->update_frame.physics_allowed=0;*completed=1;return 0;}
  return update_frame_error(g,EINVAL,0);
 }
 static void module_capture_operation(struct production_module *m,int error)

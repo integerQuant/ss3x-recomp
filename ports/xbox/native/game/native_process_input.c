@@ -238,11 +238,13 @@ int ssx3_native_process_input_next_row_end(struct ssx3_native_process_input *p,u
 int ssx3_native_process_input_consume_before(struct ssx3_native_process_input *p,uint64_t cutoff,int *consumed)
 {
  if(!p||!consumed)return EINVAL;*consumed=0;int e=input_timed_enter(p);if(e)return e;
+ uint64_t before=p->current?atomic_load_explicit(&p->current->read_sequence,memory_order_relaxed):0;
  uint64_t end=0;e=input_next_row_end_locked(p,&end);if(!e&&end>cutoff)e=EAGAIN;
  if(!e)e=ssx3_native_input_consume_checked(&p->consumer,consumed);
  if(!e&&!*consumed)e=EPROTO;
  if(!e){const struct ssx3_native_game_controls *channels[4]={p->consumer.channels[0],p->consumer.channels[1],p->consumer.channels[2],p->consumer.channels[3]};
   e=ssx3_native_control_snapshot_owner_publish(p->control_snapshots,channels);}
+ if(*consumed)input_record_seed(p,before,1,!e);
  if(e&&*consumed)p->consume_error=e;
  return input_timed_leave(p,e,*consumed);
 }
@@ -287,7 +289,7 @@ static int decoded_register_seeded(void *context,struct ssx3_native_input_timeli
  int e=ssx3_native_input_timeline_register_at(p->current->timeline,p->seed_row,reader);
  if(reader->token)*timeline=p->current->timeline;return e;
 }
-static int input_seed_validate_locked(struct ssx3_native_process_input *p)
+static int input_seed_validate_locked(struct ssx3_native_process_input *p,int tail)
 {
  if(p->consume_error)return p->consume_error;
  if(p->retired||p->closing||p->observations_retiring)return ECANCELED;
@@ -295,7 +297,7 @@ static int input_seed_validate_locked(struct ssx3_native_process_input *p)
  struct ssx3_native_replay_input *r=p->current;
  if(!p->seed_valid||!p->seed_row||p->last_consumed_row!=p->seed_row||
     atomic_load_explicit(&r->read_sequence,memory_order_relaxed)!=p->seed_row||
-    atomic_load_explicit(&r->published_sequence,memory_order_relaxed)!=p->seed_row)return ESTALE;
+    (tail&&atomic_load_explicit(&r->published_sequence,memory_order_relaxed)!=p->seed_row))return ESTALE;
  uint32_t row=atomic_load_explicit(&r->read_row,memory_order_relaxed);
  if(atomic_load_explicit(&r->row_sequence[row],memory_order_relaxed)!=p->seed_row||
     !atomic_load_explicit(&r->row_timed[row],memory_order_relaxed)||
@@ -306,19 +308,36 @@ static int input_seed_validate_locked(struct ssx3_native_process_input *p)
 int ssx3_native_process_input_seed_end(struct ssx3_native_process_input *p,uint64_t *end,uint64_t *sequence)
 {
  if(!p||!end||!sequence)return EINVAL;*end=*sequence=0;
- int e=input_timed_enter(p);if(e)return e;e=input_seed_validate_locked(p);
+ int e=input_timed_enter(p);if(e)return e;e=input_seed_validate_locked(p,1);
  if(!e){*end=p->seed.end_ns;*sequence=p->seed_row;}
  return input_timed_leave(p,e,0);
 }
 int ssx3_native_process_input_decoded_open_seeded(struct ssx3_native_process_input *p,uint64_t end,uint64_t sequence,struct ssx3_native_decoded_input **out)
 {
  if(!p||!out||*out||!sequence)return EINVAL;
- int e=input_timed_enter(p);if(e)return e;e=input_seed_validate_locked(p);
+ int e=input_timed_enter(p);if(e)return e;e=input_seed_validate_locked(p,1);
  if(!e&&(p->seed.end_ns!=end||p->seed_row!=sequence))e=ESTALE;
  if(!e)e=ssx3_native_decoded_input_open(out,p->calibration,decoded_register_seeded,p);
  if(!e){struct ssx3_native_decoded_snapshot seed=p->seed;
   e=ssx3_native_decoded_input_seed_source(*out,&seed);
  }
+ return input_timed_leave(p,e,0);
+}
+int ssx3_native_process_input_consumed_end(struct ssx3_native_process_input *p,uint64_t *end,uint64_t *sequence)
+{
+ if(!p||!end||!sequence)return EINVAL;*end=*sequence=0;
+ int e=input_timed_enter(p);if(e)return e;e=input_seed_validate_locked(p,0);
+ if(!e){*end=p->seed.end_ns;*sequence=p->seed_row;}
+ return input_timed_leave(p,e,0);
+}
+int ssx3_native_process_input_consume_status(const struct ssx3_native_process_input *p)
+{return p?atomic_load_explicit(&p->consume_error,memory_order_relaxed):EINVAL;}
+int ssx3_native_process_input_decoded_sync(struct ssx3_native_process_input *p,struct ssx3_native_decoded_input *reader,uint64_t cutoff)
+{
+ if(!p||!reader)return EINVAL;int e=input_timed_enter(p);if(e)return e;
+ e=input_seed_validate_locked(p,0);
+ if(!e&&(p->seed.end_ns!=cutoff||!ssx3_native_decoded_input_uses_timeline(reader,p->current->timeline)))e=ESTALE;
+ if(!e)e=ssx3_native_decoded_input_rebase_source(reader,&p->seed);
  return input_timed_leave(p,e,0);
 }
 int ssx3_native_process_input_capture_barrier(struct ssx3_native_process_input *p,uint64_t cutoff)

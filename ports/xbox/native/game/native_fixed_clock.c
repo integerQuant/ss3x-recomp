@@ -103,3 +103,22 @@ int ssx3_native_fixed_clock_resume(struct ssx3_native_fixed_clock *c,uint64_t no
  if(paused>UINT64_MAX-c->origin_ns)return EOVERFLOW;
  c->origin_ns+=paused;c->last_ns=now;c->pause_ns=0;c->paused=0;return 0;
 }
+int ssx3_native_fixed_clock_pause_at(struct ssx3_native_fixed_clock *c,uint64_t boundary)
+{
+ if(!valid(c)||boundary<c->origin_ns)return EINVAL;
+ if(c->paused)return boundary>=c->pause_ns?0:ERANGE;
+ struct ssx3_native_fixed_clock next=*c;
+ next.pause_ns=boundary;next.paused=1;if(next.last_ns<boundary)next.last_ns=boundary;
+ uint64_t pending;int e=ssx3_native_fixed_clock_pending(&next,&pending);if(e)return e;
+ *c=next;return 0;
+}
+int ssx3_native_fixed_clock_resume_at(struct ssx3_native_fixed_clock *c,uint64_t boundary)
+{
+ if(!valid(c)||!c->paused)return EINVAL;
+ if(boundary<c->pause_ns)return ERANGE;
+ uint64_t duration=boundary-c->pause_ns;if(duration>UINT64_MAX-c->origin_ns)return EOVERFLOW;
+ struct ssx3_native_fixed_clock next=*c;next.origin_ns+=duration;
+ if(next.last_ns<boundary)next.last_ns=boundary;next.pause_ns=0;next.paused=0;
+ uint64_t pending;int e=ssx3_native_fixed_clock_pending(&next,&pending);if(e)return e;
+ *c=next;return 0;
+}

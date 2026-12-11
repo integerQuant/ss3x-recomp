@@ -8,6 +8,7 @@ struct ssx3_player_causal_status ssx3_player_causal_inputs_status(const struct s
 int ssx3_player_causal_inputs_prepare(struct ssx3_player_manager *,struct ssx3_player_causal_inputs **,uint64_t);
 int ssx3_player_causal_inputs_release(struct ssx3_player_causal_inputs *);
 int ssx3_player_causal_inputs_baseline(struct ssx3_player_manager *,struct ssx3_player_causal_inputs *);
+int ssx3_player_causal_inputs_sync(struct ssx3_player_manager *,struct ssx3_player_causal_inputs *,uint64_t);
 int ssx3_player_causal_inputs_commit(struct ssx3_player_manager *,struct ssx3_player_causal_inputs *);
 int ssx3_player_causal_inputs_close(struct ssx3_player_causal_inputs **,struct ssx3_sound_cancel_outcome *);
 int ssx3_player_causal_input_view(struct ssx3_player_manager *,struct ssx3_player *,uint64_t,struct ssx3_native_ui_controller *);

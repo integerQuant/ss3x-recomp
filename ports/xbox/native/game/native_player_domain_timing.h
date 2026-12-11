@@ -22,4 +22,8 @@ int ssx3_player_domain_timing_world_complete(struct ssx3_player_manager *,struct
 int ssx3_player_domain_timing_complete(struct ssx3_player_manager *);
 int ssx3_player_domain_timing_abort(struct ssx3_player_manager *,const void *,struct ssx3_sound_cancel_outcome *);
 int ssx3_player_domain_timing_validate(const struct ssx3_player_manager *,uint64_t,uint64_t);
+int ssx3_player_domain_timing_pause(struct ssx3_player_manager *,const void *,uint64_t);
+int ssx3_player_domain_timing_resume(struct ssx3_player_manager *,const void *,uint64_t);
+int ssx3_player_domain_timing_sync(struct ssx3_player_manager *,const void *,uint64_t);
+int ssx3_player_domain_timing_cut(struct ssx3_player_manager *,const void *);
 #endif

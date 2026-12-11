@@ -267,7 +267,7 @@ static int ssx3_gameplay_simulation_frame_run(struct ssx3_native_gameplay_state 
  if(g->simulation_frame.stage==12){SIMULATION_TIMING(12);if(!(g->process->camera.frame_flags&2u)){e=ssx3_game_effect_bucket_spatial(&g->process->effect_buckets,1);if(e)return simulation_error(g,e);}g->simulation_frame.stage=13;}
  if(g->simulation_frame.stage==13){SIMULATION_TIMING(13);e=g->schedule.active?ssx3_gameplay_schedule_legacy(g,&done):ssx3_player_manager_frame(g->players,&done);
   if(e){if((e==EBUSY||e==EAGAIN)&&g->players->frame.active&&!g->players->frame.error)return e;return simulation_error(g,e);}
-  if(!done)return EBUSY;g->simulation_frame.stage=14;}
+  if(!done)return EBUSY;g->update_frame.physics_allowed=1;g->simulation_frame.stage=14;}
  if(g->simulation_frame.stage==14){SIMULATION_TIMING(14);if(!(g->process->camera.frame_flags&16u)){e=simulation_effect(g,2);if(e)return simulation_error(g,e);}g->simulation_frame.stage=15;}
  if(g->simulation_frame.stage==15){SIMULATION_TIMING(15);if(!(g->process->camera.frame_flags&4u)){e=simulation_effect(g,3);if(e)return simulation_error(g,e);}g->simulation_frame.stage=16;}
  if(g->simulation_frame.stage==16){SIMULATION_TIMING(16);e=ssx3_wscript_process_frame(script,&g->world->parent.grid.world);

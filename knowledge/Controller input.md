@@ -166,6 +166,21 @@ silently discarding input. Later new observations retain their edges; extra
 physics reads hold the last committed state without repeating edges or aging
 controls again. Finite timeline capacity remains a real backpressure boundary.
 
+Timed Source consumption now records the same actual completed-row decoder seed
+as the legacy checked path. Pause/resume synchronization validates that consumed
+row under the capture owner even when later rows are queued; opening an initial
+reader still requires the exact caught-up history tail. An existing paused reader
+can move forward only through the named row with matching timestamps and copied
+Source decoder history. Menu edges become held state; unconsumed later samples,
+including equal-time rows, stay owed. An already committed later equal-time sample
+is preserved. Synchronization releases timeline capacity without inventing input
+or updating controls twice. Pending capture ownership yields; retained decoder or
+Source-consumption failures remain terminal through reader retirement. The source
+join passed Main review and title/lifecycle compilation. Declared-data CPU cases
+passed exact-row sync/retry, held controls, later and already-committed equal-time
+samples, sustained capacity and held-reader failure/retirement/reuse. Actual Source
+pause/device/contention remains unqualified.
+
 The [Human reader](../ports/xbox/native/game/native_player_input.c) borrows that
 shared loan only at its validated owned input index/cutoff. The whole input pass
 acknowledges each Source once after all actual packet consumers finish, including
@@ -177,8 +192,8 @@ receipt retains scoped CPU evidence; it does not activate this causal route.
 
 The loop can order actual legacy row timestamps against physics deadlines using
 nonblocking cutoff consumption; an overwritten or untimed row declines before
-decoding. Actual 90 Hz activation still needs reset/pause/transition, consumer
-qualification and versioned Replay integration. Main/independent review and optimized Debug
+decoding. Actual 90 Hz activation still needs reset/pause/consumer qualification,
+destructive transition handback and versioned Replay integration. Main/independent review and optimized Debug
 title/lifecycle builds passed. CPU declared-data checks passed row identity/wrap/
 overwrite, exact-tail registration, seeded decoder/held edges, next equal-time
 release and loan retirement, alongside earlier baseline/deadline evidence; genuine empty Manager
