@@ -222,7 +222,7 @@ static void execute_mesh_draw(struct ssx3_command *base,struct ssx3_renderer *r)
     first=mesh->first_stream;
     if(!mesh_command_load(command,&morph_loan,&mesh))goto failed;
     if(mesh->morph.active>1)goto failed;
-    morph=mesh->second_stream[mesh->morph.active];
+    morph=command->morph_snapshot?ssx3_mesh_morph_snapshot_stream(command->morph_snapshot):mesh->second_stream[mesh->morph.active];
     stride=mesh->morph.target_count?12u:0u;
     uint32_t index=command->part_index;
     if(!mesh_command_load(command,&part_loan,&mesh))goto failed;

@@ -40,13 +40,13 @@ int ssx3_player_manager_state3_through_pose(struct ssx3_player_manager *m,int *c
  if(e)step->error=e;
 out:
  step->executing=0;
- if(*completed)memset(step,0,sizeof *step);
+ if(*completed){m->contact_completed=step->contact_sequence;m->last_physics_tick=step->tick;m->physics_tick_present=1;memset(step,0,sizeof *step);}
  return e;
 }
 int ssx3_player_manager_state3_through_pose_abort_continue(struct ssx3_player_manager *m,struct ssx3_sound_cancel_outcome *out)
 {
  if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!m)return EINVAL;
- if(m->state3_pose_frame.executing)return EBUSY;
+ if(m->state3_pose_frame.executing||m->contact_dispatching)return EBUSY;
  m->state3_pose_frame.executing=1;
  struct ssx3_runtime_cancel *c=&m->cancellations.pose;
  int result=0;

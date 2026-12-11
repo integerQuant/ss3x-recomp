@@ -114,8 +114,12 @@ static int update_player(struct ssx3_player_manager *m,struct ssx3_player *p,con
   struct ssx3_menu_mesh_scene *scene=ssx3_menu_scene_lifetime_scene(p->scene_lifetime);
   int32_t hips=p->load_prefix.binding.hips;
   if(!scene||!scene->bone_transforms||hips<0||(size_t)hips>=scene->pose_count)return ENODATA;
-  if(refresh){int e=ssx3_player_nearby_refresh(&p->nearby,&bounds);if(e)return e;}
-  int rebuilt=0,e=ssx3_player_nearby_begin(&p->nearby,g->dynamic_objects,&bounds,&rebuilt);if(e)return e;
+  int fresh=owner&&owner->fresh_queries;
+  if(refresh&&!fresh){int e=ssx3_player_nearby_refresh(&p->nearby,&bounds);if(e)return e;}
+  int rebuilt=0,e=0;
+  if(fresh){e=ssx3_player_nearby_begin_fresh(&p->nearby,g->dynamic_objects,&bounds);rebuilt=!e;}
+  else e=ssx3_player_nearby_begin(&p->nearby,g->dynamic_objects,&bounds,&rebuilt);
+  if(e)return e;
   if(refresh||rebuilt){
    e=ssx3_player_nearby_select_lights(&p->nearby,scene->bone_transforms[hips],p->load_prefix.lights);if(e)return e;
   }
@@ -130,7 +134,7 @@ static int update_player(struct ssx3_player_manager *m,struct ssx3_player *p,con
   /* +9F0 is the retained contact object; preserve its other payload. */
   int e=0;
   if(p->impact_publication.notification_error)e=p->impact_publication.notification_error;
-  else if(owner)e=ssx3_player_impact_step_begin(&p->impact_publication);
+  else if(owner)e=ssx3_player_impact_step_begin_ordered(&p->impact_publication,m,owner->contact_sequence,m->state3_preframe.index);
   else if(p->impact_publication.first||p->impact_publication.step_open||
    (p->impact_publication.sealed&&ssx3_player_impact_pending(&p->impact_publication)))e=EBUSY;
   else e=ssx3_player_impact_clear(&p->impact_publication);

@@ -64,7 +64,7 @@ int ssx3_player_replay_finish_restore(struct ssx3_player *p)
  if(!p->scene_lifetime||r->animation->scene!=ssx3_menu_scene_lifetime_scene(p->scene_lifetime))return ENODATA;
  ssx3_player_publish_focus(p);
  enum ssx3_menu_animation_eval_result result=ssx3_menu_animation_evaluate_filtered(r->animation,0);
- if(result!=SSX3_MENU_ANIMATION_EVAL_OK)return result==SSX3_MENU_ANIMATION_EVAL_CLIPS_UNJOINED?ENOTSUP:EIO;
+ if(result!=SSX3_MENU_ANIMATION_EVAL_OK)return ssx3_menu_animation_eval_error(r->animation,result,EIO,ENOTSUP);
  if(!ssx3_menu_scene_update_pose_matrices(r->animation->scene))return r->animation->scene->pose_error?r->animation->scene->pose_error:EIO;
  return ssx3_player_rider_collision_refresh(&p->motion);
 }

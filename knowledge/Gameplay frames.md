@@ -226,28 +226,42 @@ The decoded reader, immutable packet view and validated Human candidate adapter
 are described in [controller input](Controller%20input.md#cross-rate-observations).
 Selecting and committing them at actual physics boundaries remains unfinished.
 
-[Contact publication](../ports/xbox/native/game/native_player_impact.c) preserves
-last-contact selection within one actual Player step. When another owned step
-begins before the legacy script consumer, the previous sealed contact transfers
-its real object/definition/lifetime loans into a bounded per-player FIFO. The
-[script consumer](../ports/xbox/native/game/native_player_contact_script.c) delivers
-those contacts in order before the current contact, retaining notification failure
-and preventing a successful notification from being dispatched again during
-completion handling. Completion errors remain terminal in the manager caller.
-Cancellation releases every queued loan; controller retirement checks queued
-borrowers too. Standalone precursors retain their original clear boundary and
-refuse pending owned steps. A synchronous scripted placement retains its active
-callback borrow, then cancels older queued contacts on return; a callback failure
-survives that deferred release. Native Replay V1 refuses unsaved pending contacts.
+### Completed-step contact order and current queries
 
-This completes per-player retention, not global cross-player event ordering or
-moving-world advancement at physics substeps. Main and independent static reviews and optimized Debug title/lifecycle
-compilation passed. One isolated CPU input-history check passed: reader capacity,
-registration at tail, cutoff/claim/ack, unknown samples, backward-window refusal,
-bounded backpressure, independent retention, cancellation, close and generation
-reuse. This uses declared component observations, not real controller capture. Contact delivery, scripted placement,
-Replay, real controller capture and gameplay behavior remain runtime-unqualified.
-No game run is authorized for this work.
+[Contact publication](../ports/xbox/native/game/native_player_impact.c) preserves
+last-contact selection within one actual Player step and retains sealed contacts
+with their real object/definition/lifetime loans. Each owned transaction receives
+a native ordering receipt. Cancellation may leave gaps; this is identity, not a
+game clock or claimed physics completion. The manager publishes completion only
+after the whole selected roster finishes its physics/pose/query retirement.
+
+The [shared dispatcher](../ports/xbox/native/game/native_player_manager_contacts.c)
+orders retained contacts by completed step and that step's actual roster position.
+It drains earlier steps across riders before the current rider's course work, then
+retains the original current-step contact/course interleaving. Ordinary single-step
+60 Hz order stays unchanged. A reset that clears the current rider's marker cannot
+bypass another rider's older contact. Uncommitted, duplicate and foreign receipts
+decline before dispatch. Actual callback borrowing excludes roster/resource/Replay
+mutation; scripted placement defers old-contact cancellation until callback return.
+Failures retain their state, and abort retires every actual loan without replaying
+a successful notification. Genuine standalone unowned helpers retain their boundary.
+
+A repeated completed step in the same legacy tick now rebuilds its query against
+actual current rider bounds and published world membership. The
+[fresh query](../ports/xbox/native/game/native_player_nearby_query.c) refuses a
+changed spatial revision at functional collision/light consumers. Reset refresh
+can rebuild it; stale completion/close still retires real loans. Teardown membership
+guards continue reporting held objects even when their revision is stale. The
+ordinary single-step cache cadence is unchanged; reset/restore invalidates only
+that cadence comparison. This does not freeze moving actors or provide swept
+motion between their existing world updates.
+
+Main and independent static review and optimized Debug title/lifecycle builds
+passed. CPU checks passed declared contact-order reference receipts, error refusal,
+real empty-query admission/refresh/complete/reuse and owner retirement. These are
+component checks, not nonempty game contacts. Actual Script/reset callbacks,
+streaming, Replay, moving-world motion and cross-rate gameplay remain unqualified.
+No game, media, window or GPU run was performed.
 
 ### Immutable trail commands
 
@@ -286,9 +300,40 @@ Main and independent source review and optimized Debug title/lifecycle compilati
 passed. A CPU check passed declared numeric pose updates, current/previous retention,
 immutable old values, lifetime origin, Scene close and empty reuse. It uses the real
 Scene constructor/update/close owners; it does not load an authored asset or draw.
-Camera, morph weights, attached effects, moving-world state, draw-side updates,
+Camera, attached effects, moving-world state, draw-side updates,
 discontinuity/timestamp ownership and interpolation remain required before independent
-rendering. No game/media/window/GPU run was performed.
+rendering. Morph ownership is described below. No game/media/window/GPU run was performed.
+
+### Morph publications and queued geometry
+
+Scene poses now retain actual morph weights and an initialized-value mask. Loader
+publication marks only prefixes written by real target construction; completed
+animation evaluation marks its actual group outputs. Unwritten tails are not
+presented as known values, and draws validate every target weight they consume.
+Evaluation checkpoints only Scene outputs: a failed evaluation/publication restores
+those outputs after the actual registry leave. It does not roll back enclosing
+animation advancement, RNG or external services; failed registry retirement retains
+the guard. Allocation/overflow errors propagate through errno-returning Player,
+Replay and WScript callers while existing eligibility mappings remain intact.
+
+Initial, weight-only and matrix publications have distinct kinds. Only actual
+matrix updates advance matrix generation. Weight-only menu/WScript changes retain
+the matrix values the original draw would use. Current/previous publications are
+not necessarily adjacent physics poses and cannot yet serve as a timed physics
+interpolation pair.
+
+Both mesh producers compute morphs from the sampled weight slice using the original
+math/cache order. Commands now own immutable copies of the resulting vertex stream;
+execution does not reread a later mutable active bank. Actual command destruction
+and existing frame/resource transfer own retirement, including partial submission.
+The zero-target path keeps its actual stable zero stream and original draw gates.
+
+Main and independent source reviews and optimized Debug title/lifecycle builds
+passed. CPU numeric checks passed real target/buffer construction and updates,
+known-prefix/unknown-tail publication, kind/matrix generation, zero-target behavior,
+copy retention after later rebuilds and original buffer/Scene close. Actual authored
+animation failure/registry recovery, mesh draw/GPU execution and sustained cost remain
+unqualified. No game/media/window/GPU run was performed.
 
 ### What the current source establishes
 

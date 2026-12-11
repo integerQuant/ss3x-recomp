@@ -385,7 +385,7 @@ int ssx3_player_animation_update(struct ssx3_menu_animation_owner *owner,
   }
  }
   enum ssx3_menu_animation_eval_result evaluated=ssx3_menu_animation_evaluate_filtered(owner,filter);
-  if(evaluated!=SSX3_MENU_ANIMATION_EVAL_OK)return evaluated==SSX3_MENU_ANIMATION_EVAL_CLIPS_UNJOINED?ENOTSUP:EIO;
+  if(evaluated!=SSX3_MENU_ANIMATION_EVAL_OK)return ssx3_menu_animation_eval_error(owner,evaluated,EIO,ENOTSUP);
  struct {struct ssx3_menu_animation_node *node;unsigned list;} pending[32];size_t used=0;
  for(unsigned l=0;l<6;l++)for(struct ssx3_menu_animation_node *n=owner->lists[l].head;n;n=n->next)
   if(n->event_active&(UINT64_C(1)<<63)){

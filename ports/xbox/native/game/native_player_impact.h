@@ -11,9 +11,12 @@ struct ssx3_render_world;
 /* 2C36D..2C46B, after the caller's selected/projection-adjusted contact. */
 int ssx3_player_impact_construct(const struct ssx3_player *,const struct ssx3_render_world *,
  const float zero_direction[4],const struct ssx3_world_contact *,struct ssx3_player_impact *);
+struct ssx3_player_manager;
+struct ssx3_player_contact_order {const struct ssx3_player_manager *manager;uint64_t step;unsigned player;};
 struct ssx3_player_impact_event;
 struct ssx3_player_impact_publication {
  struct ssx3_world_contact contact;struct ssx3_player_impact impact;
+ struct ssx3_player_contact_order order;
  struct ssx3_scene_spatial_lifetime *object_lifetime,*actor_lifetime;unsigned query_owned;
  struct ssx3_player_impact_event *first,*last;
  unsigned queued,step_open,sealed,dispatching,reset_pending,notification;int notification_error;
@@ -24,6 +27,9 @@ int ssx3_player_impact_complete(struct ssx3_player_impact_publication *,struct s
 int ssx3_player_impact_clear(struct ssx3_player_impact_publication *);
 int ssx3_player_impact_reset(struct ssx3_player_impact_publication *);
 int ssx3_player_impact_step_begin(struct ssx3_player_impact_publication *);
+int ssx3_player_impact_step_begin_ordered(struct ssx3_player_impact_publication *,const struct ssx3_player_manager *,uint64_t,unsigned);
+int ssx3_player_impact_order_peek(const struct ssx3_player_impact_publication *,struct ssx3_player_contact_order *,int *);
+int ssx3_player_impact_dispatch_ordered(struct ssx3_player *,const struct ssx3_player_reset_services *,const struct ssx3_player_contact_order *);
 int ssx3_player_impact_step_complete(struct ssx3_player_impact_publication *);
 int ssx3_player_impact_pending(const struct ssx3_player_impact_publication *);
 int ssx3_player_impact_borrows(const struct ssx3_player_impact_publication *,const struct ssx3_grid_object *);

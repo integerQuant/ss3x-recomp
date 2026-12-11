@@ -343,7 +343,8 @@ int ssx3_player_spawn_animation(struct ssx3_player *player,struct ssx3_animation
  if(error)return error;
  error=ssx3_player_initial_animation_select(&player->load_prefix.animation,process,catalog,random,
   player->load_prefix.character_mask,selection,identity);if(error)return error;
- if(ssx3_menu_animation_evaluate(anim)!=SSX3_MENU_ANIMATION_EVAL_OK)return EIO;
+ enum ssx3_menu_animation_eval_result evaluated=ssx3_menu_animation_evaluate(anim);
+ if(evaluated!=SSX3_MENU_ANIMATION_EVAL_OK)return ssx3_menu_animation_eval_error(anim,evaluated,EIO,EIO);
  /* 1F0B0 calls 20E4F0(1, Player +AC5), followed by RiderAnim's 20E2E0. */
  return ssx3_player_animation_update(anim,process,catalog,random,player->load_prefix.character_mask,
                                      player->animation_filter,1.0f,identity,player);

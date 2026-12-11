@@ -39,6 +39,7 @@ static int state10_live(const struct ssx3_native_gameplay_state *g)
 static int admitted(struct ssx3_native_gameplay_state *g)
 {
  if(g->process&&g->process->game_mode.selected_start.caller)return EBUSY;
+ if(g->players&&g->players->contact_dispatching)return EBUSY;
  if(g->players)for(unsigned i=0;i<6;i++)if(g->players->players[i]&&ssx3_player_impact_pending(&g->players->players[i]->impact_publication))return EBUSY;
  int course_restart_pause=g->pause_restart_inflight&&g->course_restart.running&&g->course_restart.owner&&
   g->course_restart.owner!=g&&!g->course_restart.stage&&ssx3_native_gameplay_course_input_owns_operation(g)&&

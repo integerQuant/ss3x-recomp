@@ -7,6 +7,7 @@
 #include "native_player_landing.h"
 #include "native_menu_animation_owner.h"
 #include "native_player_owner.h"
+#include "native_player_manager.h"
 #include "native_player_reset.h"
 #include "native_player_transition.h"
 #include "native_player_initial_animation.h"
@@ -385,6 +386,7 @@ int ssx3_player_impact_publish(struct ssx3_player_impact_publication *owner,
  struct ssx3_world_contact next_contact=*contact;struct ssx3_player_impact next_impact=*impact;
  owner->contact=next_contact;owner->impact=next_impact;owner->query_owned=1;owner->object_lifetime=object_lifetime;owner->actor_lifetime=actor_lifetime;
  owner->notification=0;owner->notification_error=0;owner->sealed=0;
+ if(!owner->step_open)owner->order=(struct ssx3_player_contact_order){0};
  publication_release(old,old_definition,old_query,old_object_lifetime,old_actor_lifetime);return 0;
 }
 int ssx3_player_impact_complete(struct ssx3_player_impact_publication *owner,struct ssx3_grid_dynamic_object_pool *pool)
@@ -411,7 +413,7 @@ static void publication_forget(struct ssx3_player_impact_publication *owner)
 {
  owner->contact.object=NULL;owner->contact.collision_actor=NULL;owner->contact.collision_definition=NULL;
  owner->object_lifetime=NULL;owner->actor_lifetime=NULL;owner->query_owned=0;
- owner->notification=0;owner->notification_error=0;owner->sealed=0;
+ owner->notification=0;owner->notification_error=0;owner->sealed=0;owner->order=(struct ssx3_player_contact_order){0};
 }
 static void publication_clear(struct ssx3_player_impact_publication *owner)
 {
@@ -432,10 +434,11 @@ int ssx3_player_impact_clear(struct ssx3_player_impact_publication *owner)
 int ssx3_player_impact_reset(struct ssx3_player_impact_publication *owner)
 {
  if(!owner)return EINVAL;if(owner->dispatching){owner->reset_pending=1;return 0;}
- unsigned step_open=owner->step_open;int e=ssx3_player_impact_clear(owner);if(e)return e;
- owner->step_open=step_open;return 0;
+ unsigned step_open=owner->step_open;struct ssx3_player_contact_order order=owner->order;
+ int e=ssx3_player_impact_clear(owner);if(e)return e;
+ owner->step_open=step_open;if(step_open)owner->order=order;return 0;
 }
-int ssx3_player_impact_step_begin(struct ssx3_player_impact_publication *owner)
+static int step_begin(struct ssx3_player_impact_publication *owner)
 {
  if(!owner)return EINVAL;if(owner->step_open||owner->dispatching)return EBUSY;
  if(owner->notification_error)return owner->notification_error;
@@ -443,13 +446,39 @@ int ssx3_player_impact_step_begin(struct ssx3_player_impact_publication *owner)
  if(owner->sealed&&owner->contact.object&&owner->notification!=2){
   if(owner->queued>=64)return ENOBUFS;
   struct ssx3_player_impact_event *entry=calloc(1,sizeof *entry);if(!entry)return ENOMEM;
-  entry->value.contact=owner->contact;entry->value.impact=owner->impact;
+  entry->value.contact=owner->contact;entry->value.impact=owner->impact;entry->value.order=owner->order;
   entry->value.object_lifetime=owner->object_lifetime;entry->value.actor_lifetime=owner->actor_lifetime;
   entry->value.query_owned=owner->query_owned;entry->value.notification=owner->notification;
   if(owner->last)owner->last->next=entry;else owner->first=entry;
   owner->last=entry;++owner->queued;publication_forget(owner);
  }else publication_clear(owner);
  owner->step_open=1;return 0;
+}
+int ssx3_player_impact_step_begin(struct ssx3_player_impact_publication *owner)
+{
+ if(!owner)return EINVAL;
+ if(ssx3_player_impact_pending(owner)&&(owner->order.manager||(owner->first&&owner->first->value.order.manager)))return EBUSY;
+ return step_begin(owner);
+}
+int ssx3_player_impact_step_begin_ordered(struct ssx3_player_impact_publication *owner,const struct ssx3_player_manager *manager,uint64_t sequence,unsigned player)
+{
+ if(!owner||!manager||!sequence||player>=6)return EINVAL;
+ const struct ssx3_player_step *step=&manager->state3_pose_frame;
+ if(!step->executing||step->stage!=1||step->manager!=manager||step->contact_sequence!=sequence||player>=step->count||
+    !step->roster[player]||owner!=&step->roster[player]->impact_publication)return EBUSY;
+ if(owner->order.manager&&owner->order.manager!=manager&&ssx3_player_impact_pending(owner))return EBUSY;
+ int e=step_begin(owner);if(e)return e;
+ owner->order=(struct ssx3_player_contact_order){manager,sequence,player};return 0;
+}
+int ssx3_player_impact_order_peek(const struct ssx3_player_impact_publication *owner,struct ssx3_player_contact_order *order,int *present)
+{
+ if(!owner||!order||!present)return EINVAL;*present=0;
+ if(owner->step_open||owner->dispatching)return EBUSY;
+ if(owner->notification_error)return owner->notification_error;
+ const struct ssx3_player_impact_publication *value=owner->first?&owner->first->value:owner;
+ if(value->notification_error)return value->notification_error;
+ if(value->contact.object&&value->notification!=2){*order=value->order;*present=1;}
+ return 0;
 }
 int ssx3_player_impact_step_complete(struct ssx3_player_impact_publication *owner)
 {
@@ -489,7 +518,9 @@ int ssx3_player_impact_dispatch(struct ssx3_player *p,const struct ssx3_player_r
  struct ssx3_player_impact_publication *owner=&p->impact_publication;
  if(owner->dispatching||owner->step_open)return EBUSY;
  if(owner->notification_error)return owner->notification_error;
- owner->dispatching=1;int e=0;
+ struct ssx3_player_contact_order order={0};int present=0;
+ int e=ssx3_player_impact_order_peek(owner,&order,&present);if(e)return e;if(present&&order.manager)return EBUSY;
+ owner->dispatching=1;
  while(owner->first){struct ssx3_player_impact_event *entry=owner->first;
   e=publication_dispatch(&entry->value,p,s);if(e||owner->reset_pending)goto out;
   owner->first=entry->next;if(!owner->first)owner->last=NULL;
@@ -497,6 +528,23 @@ int ssx3_player_impact_dispatch(struct ssx3_player *p,const struct ssx3_player_r
  }
  e=publication_dispatch(owner,p,s);
 out:
+ owner->dispatching=0;
+ if(owner->reset_pending){int cleanup=ssx3_player_impact_clear(owner);if(!e)e=cleanup;owner->notification_error=e;}
+ return e;
+}
+int ssx3_player_impact_dispatch_ordered(struct ssx3_player *p,const struct ssx3_player_reset_services *s,const struct ssx3_player_contact_order *expected)
+{
+ if(!p||!s||!s->module||!s->scripts||!expected||!expected->manager||p->manager_owner!=expected->manager)return EINVAL;
+ struct ssx3_player_impact_publication *owner=&p->impact_publication;
+ struct ssx3_player_contact_order order={0};int present=0;
+ int e=ssx3_player_impact_order_peek(owner,&order,&present);if(e)return e;
+ if(!present||order.manager!=expected->manager||order.step!=expected->step||order.player!=expected->player)return ESTALE;
+ if(!order.manager->contact_dispatching||order.step>order.manager->contact_completed)return EBUSY;
+ owner->dispatching=1;
+ struct ssx3_player_impact_event *entry=owner->first;
+ e=publication_dispatch(entry?&entry->value:owner,p,s);
+ if(!e&&!owner->reset_pending&&entry){owner->first=entry->next;if(!owner->first)owner->last=NULL;
+  --owner->queued;publication_clear(&entry->value);free(entry);}
  owner->dispatching=0;
  if(owner->reset_pending){int cleanup=ssx3_player_impact_clear(owner);if(!e)e=cleanup;owner->notification_error=e;}
  return e;

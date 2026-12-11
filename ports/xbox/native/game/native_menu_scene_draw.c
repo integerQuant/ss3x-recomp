@@ -42,7 +42,12 @@ void ssx3_menu_scene_draw(struct ssx3_menu_scene_lifetime *actor_owner,
      !ssx3_renderer_mesh_palette_build(r,(const float (*)[16])world->menu_mesh_scratch,
        scene->inverse_bind.count,call->local_influences,call->local_count,
        world->mesh_packed_influences,world->mesh_packed_store_variant))goto failed;
+  if(group->morph_weight_count<0||group->first_weight>pose->weight_count||
+     (size_t)group->morph_weight_count>pose->weight_count-group->first_weight)goto failed;
+  if(call->mesh.mesh.morph.target_count<0||(size_t)call->mesh.mesh.morph.target_count>(size_t)group->morph_weight_count)goto failed;
+  for(int i=0;i<call->mesh.mesh.morph.target_count;i++)if(!pose->weight_initialized[group->first_weight+(size_t)i])goto failed;
   struct ssx3_mesh_draw_input input={.scene_owner=borrow,.mesh=&call->mesh.mesh,
+    .morph_weights=pose->weights+group->first_weight,.morph_weight_count=(size_t)group->morph_weight_count,
     .material_selector=scene->material_selector,
     .special_raster=group->sort_key==2?type2_mode:other_mode,
     .raster_mode=0};

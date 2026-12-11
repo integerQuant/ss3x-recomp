@@ -172,7 +172,7 @@ int ssx3_replay_restore_continue_scoped(struct ssx3_replay_restore *o,struct ssx
   else if(g->replay_restore_active||g->replay_restore_scope)return EBUSY;
   if(g->state_service.module_snapshot_active||g->world->closing||g->module_stop_active||g->module_runtime_unpublished)return EBUSY;
   struct ssx3_wscript_process *script=g->actor_registry->script_loan;
-  if(g->players->frame.active||g->players->frame_executing||g->actor_registry->actors.danger_frame_borrowers||
+  if(g->players->contact_dispatching||g->players->frame.active||g->players->frame_executing||g->actor_registry->actors.danger_frame_borrowers||
      script->vm_depth||script->vm_continuation||script->current_contact||script->current_impact||
      g->players->focus->snapshot_active||g->players->focus->frame.stage||g->surface_effects->snapshot_active||g->surface_effects->retiring||
      g->crowd2d->snapshot_active||ssx3_grid_crowd3d_snapshot_active(g->crowd3d)||ssx3_grid_effect_groups_snapshot_active(g->effect_groups)||

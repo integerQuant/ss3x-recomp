@@ -25,7 +25,7 @@ void ssx3_renderer_mesh_draw_pool_reset(struct ssx3_renderer *r,unsigned bank)
 static void destroy_mesh_snapshot(struct ssx3_command *base)
 {
  struct ssx3_mesh_draw_command *owned=(struct ssx3_mesh_draw_command *)base;
- ssx3_menu_scene_lifetime_release(&owned->scene_owner);free(owned);
+ ssx3_menu_scene_lifetime_release(&owned->scene_owner);ssx3_mesh_morph_snapshot_release(&owned->morph_snapshot);free(owned);
 }
 void ssx3_native_produce_mesh(struct ssx3_renderer *r,struct ssx3_command_banks *banks,
  const struct ssx3_mesh_draw_input *in)
@@ -36,11 +36,14 @@ void ssx3_native_produce_mesh(struct ssx3_renderer *r,struct ssx3_command_banks 
  struct ssx3_mesh_draw_input input=*in;
  struct ssx3_menu_scene_lifetime *borrow=input.scene_owner;
  if(!ssx3_menu_scene_lifetime_retain_existing(borrow)){ssx3_renderer_native_fail(r);return;}
- struct ssx3_native_mesh *mesh=input.mesh;
+ struct ssx3_native_mesh *mesh=input.mesh;struct ssx3_mesh_morph_snapshot *morph=NULL;
  if(mesh->lifetime!=borrow){ssx3_renderer_native_fail(r);goto done;}
- ssx3_mesh_morph_update(&mesh->morph);
+ if(mesh->morph.target_count<0||(size_t)mesh->morph.target_count>input.morph_weight_count||
+    (mesh->morph.target_count&&!input.morph_weights)){ssx3_renderer_native_fail(r);goto done;}
+ ssx3_mesh_morph_update_weights(&mesh->morph,input.morph_weights);
  unsigned slot=ssx3_renderer_select_state_snapshot(r);
  if (r->native_error || r->globals->mesh_disable_flags || mesh->part_count<=0) goto done;
+ if(mesh->morph.target_count){if(mesh->morph.active>1||(morph=ssx3_mesh_morph_snapshot_create(mesh->second_stream[mesh->morph.active]))==NULL){ssx3_renderer_native_fail(r);goto done;}}
  const struct ssx3_mesh_part *part=mesh->parts;
  uint32_t index=0;
  do {
@@ -85,13 +88,15 @@ void ssx3_native_produce_mesh(struct ssx3_renderer *r,struct ssx3_command_banks 
   } else state->raster=(state->raster&0xffffff97u)|0x14u;
   struct ssx3_mesh_draw_command *owned=malloc(sizeof *owned);
   if(!owned){ssx3_renderer_native_fail(r);goto done;}
-  *owned=*cmd;
-  if(!ssx3_menu_scene_lifetime_retain_existing(owned->scene_owner)){free(owned);ssx3_renderer_native_fail(r);goto done;}
+  *owned=*cmd;owned->morph_snapshot=morph;
+  if(morph&&!ssx3_mesh_morph_snapshot_retain(morph)){free(owned);ssx3_renderer_native_fail(r);goto done;}
+  if(!ssx3_menu_scene_lifetime_retain_existing(owned->scene_owner)){ssx3_mesh_morph_snapshot_release(&owned->morph_snapshot);free(owned);ssx3_renderer_native_fail(r);goto done;}
   if(!ssx3_command_record_attach_owned_mesh(record,&owned->base,owned->scene_owner,destroy_mesh_snapshot)){
    destroy_mesh_snapshot(&owned->base);ssx3_renderer_native_fail(r);goto done;
   }
   ++part;++index;
  } while ((int32_t)index<(int32_t)mesh->part_count);
 done:
+ ssx3_mesh_morph_snapshot_release(&morph);
  ssx3_menu_scene_lifetime_release(&borrow);
 }

@@ -138,10 +138,12 @@ int ssx3_renderer_draw_animated_points_variant(struct ssx3_renderer *, const str
 int ssx3_renderer_unbind_animated_points_variant(struct ssx3_renderer *);
 /* 1C0660 captures lighting and camera-dependent values, while mesh and
  * palette resources remain the native live owners through execution. */
+struct ssx3_mesh_morph_snapshot;
 struct ssx3_mesh_draw_command {
     struct ssx3_command base;
     struct ssx3_menu_scene_lifetime *scene_owner;
     struct ssx3_native_mesh *mesh;
+    struct ssx3_mesh_morph_snapshot *morph_snapshot;
     uint32_t part_index;
     float camera_relative[4],viewport[4];
     uint32_t render_parameters[4];

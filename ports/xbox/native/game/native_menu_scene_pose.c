@@ -117,9 +117,12 @@ static struct ssx3_menu_pose_snapshot *pose_allocate(struct ssx3_menu_mesh_scene
 {
  if(!scene)return NULL;
  if(scene->pose_generation==UINT64_MAX||scene->pose_count>(SIZE_MAX-sizeof(struct pose_snapshot_storage))/(40*sizeof(float))){scene->pose_error=EOVERFLOW;return NULL;}
+ size_t pose_bytes=scene->pose_count*40*sizeof(float);
+ if(scene->weight_count>(SIZE_MAX-sizeof(struct pose_snapshot_storage)-pose_bytes)/(sizeof(float)+1)){scene->pose_error=EOVERFLOW;return NULL;}
+ if(scene->weight_count&&(!scene->weights||!scene->weight_initialized)){scene->pose_error=EINVAL;return NULL;}
  if(scene->pose_count&&(!scene->bone_transforms||!scene->pose_current||!scene->scaled_pose)){scene->pose_error=EINVAL;return NULL;}
  size_t n=scene->pose_count;
- struct pose_snapshot_storage *storage=malloc(sizeof *storage+n*40*sizeof(float));if(!storage){scene->pose_error=ENOMEM;return NULL;}
+ struct pose_snapshot_storage *storage=malloc(sizeof *storage+pose_bytes+scene->weight_count*(sizeof(float)+1));if(!storage){scene->pose_error=ENOMEM;return NULL;}
  struct ssx3_menu_pose_snapshot *p=&storage->view;
  struct ssx3_menu_pose_origin *origin=scene->pose_origin;
  if(!origin){origin=malloc(sizeof *origin);if(!origin){free(p);scene->pose_error=ENOMEM;return NULL;}
@@ -127,24 +130,33 @@ static struct ssx3_menu_pose_snapshot *pose_allocate(struct ssx3_menu_mesh_scene
  size_t refs=atomic_load_explicit(&origin->refs,memory_order_relaxed);
  while(refs&&refs<SIZE_MAX&&!atomic_compare_exchange_weak_explicit(&origin->refs,&refs,refs+1,memory_order_relaxed,memory_order_relaxed)){}
  if(!refs||refs==SIZE_MAX){free(p);scene->pose_error=EOVERFLOW;return NULL;}
- scene->pose_error=0;atomic_init(&p->refs,1);p->origin=origin;p->count=n;p->generation=scene->pose_generation+1;
- p->current=(const float (*)[16])storage->data;p->scaled=(const float (*)[16])(storage->data+n*16);p->bones=(const float (*)[8])(storage->data+n*32);return p;
+ scene->pose_error=0;atomic_init(&p->refs,1);p->origin=origin;p->count=n;p->weight_count=scene->weight_count;p->generation=scene->pose_generation+1;
+ p->current=(const float (*)[16])storage->data;p->scaled=(const float (*)[16])(storage->data+n*16);p->bones=(const float (*)[8])(storage->data+n*32);p->weights=storage->data+n*40;p->weight_initialized=(const unsigned char *)(storage->data+n*40+scene->weight_count);return p;
 }
-static void pose_commit(struct ssx3_menu_mesh_scene *scene,struct ssx3_menu_pose_snapshot *p)
+static void pose_commit(struct ssx3_menu_mesh_scene *scene,struct ssx3_menu_pose_snapshot *p,enum ssx3_menu_pose_publication_kind kind)
 {
  size_t n=p->count;struct pose_snapshot_storage *storage=(struct pose_snapshot_storage *)p;
  if(n){memcpy(storage->data,scene->pose_current,n*16*sizeof(float));
   memcpy(storage->data+n*16,scene->scaled_pose,n*16*sizeof(float));
   memcpy(storage->data+n*32,scene->bone_transforms,n*8*sizeof(float));}
+ if(p->weight_count){unsigned char *valid=(unsigned char *)(storage->data+n*40+p->weight_count);
+  memcpy(valid,scene->weight_initialized,p->weight_count);
+  for(size_t i=0;i<p->weight_count;i++)if(valid[i])memcpy(storage->data+n*40+i,scene->weights+i,sizeof(float));}
+ p->kind=kind;p->matrix_generation=scene->matrix_generation;
  ssx3_menu_scene_pose_release(&scene->previous_pose_snapshot);
  scene->previous_pose_snapshot=scene->pose_snapshot;scene->pose_snapshot=p;scene->pose_generation=p->generation;scene->pose_pending=0;
 }
 int ssx3_menu_scene_publish_pose(struct ssx3_menu_mesh_scene *scene)
 {
- struct ssx3_menu_pose_snapshot *p=pose_allocate(scene);if(!p)return 0;pose_commit(scene,p);return 1;
+ struct ssx3_menu_pose_snapshot *p=pose_allocate(scene);if(!p)return 0;pose_commit(scene,p,SSX3_MENU_POSE_INITIAL);return 1;
+}
+int ssx3_menu_scene_publish_weights(struct ssx3_menu_mesh_scene *scene)
+{
+ struct ssx3_menu_pose_snapshot *p=pose_allocate(scene);if(!p)return 0;pose_commit(scene,p,SSX3_MENU_POSE_WEIGHTS);return 1;
 }
 int ssx3_menu_scene_update_pose_matrices(struct ssx3_menu_mesh_scene *scene)
 {
+ if(scene&&scene->matrix_generation==UINT64_MAX){scene->pose_error=EOVERFLOW;return 0;}
  struct ssx3_menu_pose_snapshot *p=pose_allocate(scene);if(!p)return 0;
  for(size_t i=0;i<scene->pose_count;i++) {
   ssx3_native_mesh_local_transform(scene->pose_current[i],scene->bone_transforms[i],scene->bone_transforms[i]+4);
@@ -153,5 +165,5 @@ int ssx3_menu_scene_update_pose_matrices(struct ssx3_menu_mesh_scene *scene)
    _mm_storeu_ps(scene->scaled_pose[i]+row*4,mul4(_mm_loadu_ps(scene->pose_current[i]+row*4),_mm_set1_ps(scalar)));
   }
  }
- pose_commit(scene,p);return 1;
+ ++scene->matrix_generation;pose_commit(scene,p,SSX3_MENU_POSE_MATRICES);return 1;
 }

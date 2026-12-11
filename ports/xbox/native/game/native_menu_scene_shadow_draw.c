@@ -30,7 +30,12 @@ void ssx3_menu_scene_draw_secondary(struct ssx3_menu_scene_lifetime *actor_owner
   struct ssx3_menu_mesh_call *call=&group->passes[pass][selected];if(!call->mesh.ready)continue;
   if(scene->separate_variants&&!ssx3_renderer_mesh_palette_build(r,(const float (*)[16])world->menu_mesh_scratch,
    scene->inverse_bind.count,call->local_influences,call->local_count,world->mesh_packed_influences,world->mesh_packed_store_variant))goto failed;
-  ssx3_native_produce_mesh_secondary(r,banks,loan,&call->mesh.mesh,(group->sort_key==1||group->sort_key==2)?first:second);
+  if(group->morph_weight_count<0||group->first_weight>pose->weight_count||
+     (size_t)group->morph_weight_count>pose->weight_count-group->first_weight)goto failed;
+  if(call->mesh.mesh.morph.target_count<0||(size_t)call->mesh.mesh.morph.target_count>(size_t)group->morph_weight_count)goto failed;
+  for(int i=0;i<call->mesh.mesh.morph.target_count;i++)if(!pose->weight_initialized[group->first_weight+(size_t)i])goto failed;
+  ssx3_native_produce_mesh_secondary(r,banks,loan,&call->mesh.mesh,pose->weights+group->first_weight,
+   (size_t)group->morph_weight_count,(group->sort_key==1||group->sort_key==2)?first:second);
   if(r->native_error)goto done;
  }
  goto done;

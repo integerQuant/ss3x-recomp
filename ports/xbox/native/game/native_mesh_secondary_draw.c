@@ -99,7 +99,7 @@ static void execute_secondary(struct ssx3_command *base,struct ssx3_renderer *r)
  const struct ssx3_native_stream *first=mesh->first_stream;
  if(!load_mesh(c,&morph_loan,&mesh))goto failed;
  if(mesh->morph.active>1)goto failed;
- const struct ssx3_native_stream *morph=mesh->second_stream[mesh->morph.active];
+ const struct ssx3_native_stream *morph=c->morph_snapshot?ssx3_mesh_morph_snapshot_stream(c->morph_snapshot):mesh->second_stream[mesh->morph.active];
  size_t stride=mesh->morph.target_count?12u:0u;
  if(!load_mesh(c,&parts_loan,&mesh))goto failed;
  const struct ssx3_mesh_part *parts=mesh->parts;

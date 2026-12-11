@@ -1,5 +1,6 @@
 #include "native_player_resources.h"
 #include "native_player_owner.h"
+#include "native_player_manager.h"
 #include "native_player_contact_physics.h"
 #include "native_menu_scene_lifetime.h"
 #include "native_renderer_owner.h"
@@ -44,7 +45,7 @@ int ssx3_player_resources_close_continue(struct ssx3_player *p,struct ssx3_playe
 {
  if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!p)return EINVAL;
  if(!p->resources_started){out->completed=1;return 0;}
- if(p->load_finalizing||p->impact_publication.dispatching)return EBUSY;
+ if(p->load_finalizing||p->impact_publication.dispatching||(p->manager_owner&&p->manager_owner->contact_dispatching))return EBUSY;
  struct ssx3_runtime_cancel *c=&p->resource_cancel;ssx3_runtime_cancel_begin(c,p->load_error_is_cleanup?0:p->load_error);
  ssx3_runtime_cancel_cleanup(c,p->resource_retirement_error);
  if(c->cursor==0){ssx3_player_load_prefix_close(&p->load_prefix);c->cursor=1;}

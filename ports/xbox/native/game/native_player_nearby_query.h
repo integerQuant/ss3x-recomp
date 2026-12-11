@@ -20,12 +20,13 @@ struct ssx3_player_nearby_query {
  struct ssx3_scene_spatial_item *other[512];int32_t other_count;
  struct ssx3_scene_spatial_lifetime *object_lifetimes[64],*actor_lifetimes[64];
  uint8_t object_query_owned[64];
- unsigned functional_active;
+ unsigned functional_active,fresh_active;
 };
 /* As with 24320, open is admitted only for fresh or closed Player storage. */
 int ssx3_player_nearby_open(struct ssx3_player_nearby_query *,struct ssx3_scene_spatial_owner *);
 int ssx3_player_nearby_refresh(struct ssx3_player_nearby_query *,const struct ssx3_scene_spatial_box *);
 int ssx3_player_nearby_begin(struct ssx3_player_nearby_query *,struct ssx3_grid_dynamic_object_pool *,const struct ssx3_scene_spatial_box *,int *);
+int ssx3_player_nearby_begin_fresh(struct ssx3_player_nearby_query *,struct ssx3_grid_dynamic_object_pool *,const struct ssx3_scene_spatial_box *);
 int ssx3_player_nearby_complete(struct ssx3_player_nearby_query *,struct ssx3_grid_dynamic_object_pool *);
 int ssx3_player_nearby_functional(const struct ssx3_player_nearby_query *);
 int ssx3_player_nearby_functional_member(const struct ssx3_player_nearby_query *,const struct ssx3_grid_object *);

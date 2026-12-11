@@ -1873,6 +1873,9 @@ static int check_close_after_present(const ssx3_native_graphics_options *options
 #include "decoded-input-fixture.inc"
 int ssx3_test_player_input_codec(void);
 int ssx3_test_pose_snapshot(void);
+int ssx3_test_morph_snapshot(void);
+int ssx3_test_contact_order(void);
+int ssx3_test_fresh_query(void);
 static void check_player_step_cancellation(void)
 {
  struct ssx3_native_gameplay_state game={0};struct ssx3_player_manager manager={0};
@@ -1890,6 +1893,13 @@ static void check_player_step_cancellation(void)
 }
 int main(int argc,char **argv)
 {
+ if(argc==2&&!strcmp(argv[1],"--step-order-morph-only")){
+  if(!ssx3_native_numeric_thread_init())return 1;
+  if(!ssx3_test_contact_order()){fprintf(stderr,"NATIVE_CONTACT_ORDER_FAILURE\n");return 1;}
+  if(!ssx3_test_fresh_query()){fprintf(stderr,"NATIVE_FRESH_QUERY_FAILURE\n");return 1;}
+  if(!ssx3_test_morph_snapshot()){fprintf(stderr,"NATIVE_MORPH_SNAPSHOT_FAILURE\n");return 1;}
+  fprintf(stderr,"NATIVE_STEP_ORDER_MORPH_PASS declared_order_receipts_empty_query_and_numeric_morph_lifetime\n");return 0;
+ }
  if(argc==2&&!strcmp(argv[1],"--decoded-input-pose-only")){
   if(!ssx3_native_numeric_thread_init())return 1;
   check_decoded_input();

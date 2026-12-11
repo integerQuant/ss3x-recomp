@@ -51,10 +51,11 @@ struct ssx3_menu_mesh_scene {
     size_t pose_count;
     struct ssx3_menu_pose_snapshot *pose_snapshot,*previous_pose_snapshot;
     struct ssx3_menu_pose_origin *pose_origin;
-    uint64_t pose_generation;
+    uint64_t pose_generation,matrix_generation;
     int pose_error;
     unsigned pose_pending;
     float *weights;
+    unsigned char *weight_initialized;
     size_t weight_count;
     uint64_t matrix_mask;
     /* 209C70 mask for the original optional animation filter. */

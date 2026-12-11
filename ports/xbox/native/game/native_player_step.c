@@ -37,7 +37,7 @@ static int translate_scene(struct ssx3_menu_mesh_scene *scene,const float delta[
 }
 int ssx3_player_step_admit(const struct ssx3_player_manager *m,const struct ssx3_player_step *owner)
 {
- if(!m)return EINVAL;
+ if(!m)return EINVAL;if(m->contact_dispatching)return EBUSY;
  if(!m->state3_pose_frame.stage){
   if(m->state3_pose_frame.executing)return owner==&m->state3_pose_frame?0:EBUSY;
   return owner||m->cancellations.pose.active?EBUSY:0;
@@ -48,7 +48,7 @@ int ssx3_player_step_bind(struct ssx3_player_manager *m)
 {
  if(!m||m->state3_pose_frame.stage)return EINVAL;
  struct ssx3_player_step *step=&m->state3_pose_frame;
- if(step->executing||m->cancellations.pose.active||m->state3_prefix_stage||m->state3_prefix_error||m->state3_preframe.stage||m->state3_preframe.error||
+ if(step->executing||m->contact_dispatching||m->cancellations.pose.active||m->state3_prefix_stage||m->state3_prefix_error||m->state3_preframe.stage||m->state3_preframe.error||
     m->state3_input.stage||m->state3_input.error||m->state3_control.stage||m->state3_control.error||
     m->state3_animation.stage||m->state3_animation.error)return EBUSY;
  unsigned count=ssx3_player_manager_frame_count(m);
@@ -57,6 +57,13 @@ int ssx3_player_step_bind(struct ssx3_player_manager *m)
   struct ssx3_player *p=ssx3_player_manager_frame_player(m,i);
   if(!ssx3_player_manager_frame_owns(m,i,p))return ENODATA;
  }
+ for(unsigned i=0;i<6;i++)if(m->players[i]&&ssx3_player_impact_pending(&m->players[i]->impact_publication)){
+  unsigned found=0;for(unsigned j=0;j<count;j++)if(ssx3_player_manager_frame_player(m,j)==m->players[i])found=1;
+  if(!found)return EBUSY;
+ }
+ if(m->contact_sequence==UINT64_MAX)return EOVERFLOW;
+ step->contact_sequence=++m->contact_sequence;
+ step->fresh_queries=m->physics_tick_present&&m->last_physics_tick==m->tick;
  step->manager=m;step->tick=m->tick;step->count=count;step->frame_active=m->frame.active;
  for(unsigned i=0;i<count;i++)step->roster[i]=ssx3_player_manager_frame_player(m,i);
  for(unsigned i=0;i<6;i++)step->players[i]=m->players[i];
@@ -70,7 +77,7 @@ int ssx3_player_step_validate(const struct ssx3_player_manager *m)
 {
  if(!m)return EINVAL;
  const struct ssx3_player_step *step=&m->state3_pose_frame;
- if(step->manager!=m||!step->stage||step->tick!=m->tick||
+ if(step->manager!=m||!step->stage||!step->contact_sequence||step->contact_sequence!=m->contact_sequence||step->contact_sequence<=m->contact_completed||step->tick!=m->tick||
     step->frame_active!=m->frame.active||step->count!=ssx3_player_manager_frame_count(m)||step->count>6)return EBUSY;
  if(step->frame_active&&m->frame.tick!=step->tick)return EBUSY;
  if(step->mission!=m->mission_riders[0]||step->player_count!=m->player_count||step->human_count!=m->human_count||
