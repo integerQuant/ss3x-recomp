@@ -35,9 +35,12 @@ struct ssx3_course_input_controller;struct ssx3_native_ui_controller;
 struct ssx3_player_manager;
 #include "native_player_step_time.h"
 #include "native_ui_input.h"
+#include "native_menu_physics_pose.h"
 struct ssx3_native_control_snapshot;
 struct ssx3_player_step {
  struct ssx3_player_step_time time;
+ struct ssx3_native_physics_stamp stamp;
+ struct ssx3_menu_physics_pose poses[6];struct ssx3_menu_mesh_scene *pose_scenes[6];
  struct {const struct ssx3_native_ui_controller *binding;struct ssx3_native_ui_controller captured;struct ssx3_native_control_snapshot *snapshot;} inputs[6];
  unsigned stage,index,count,frame_active,executing,fresh_queries;int error;uint32_t tick;uint64_t contact_sequence;
  struct ssx3_player_manager *manager;struct ssx3_player *roster[6],*players[6],*humans[2],*computers[5],*computer_actors[5];
@@ -48,6 +51,7 @@ struct ssx3_player_manager {
  struct ssx3_native_actor_operation *frame_operation;
  unsigned frame_executing,contact_dispatching,physics_tick_present;
  uint32_t last_physics_tick;uint64_t contact_sequence,contact_completed,physics_generation;
+ uint64_t physics_epoch,physics_steps;
  struct { unsigned active,stage,index,phase,count,prefix_done,paused; int error; uint32_t tick; struct ssx3_player *roster[6]; } frame;
  struct ssx3_player *players[6],*humans[2];
  struct ssx3_player_human *owned_humans[2];

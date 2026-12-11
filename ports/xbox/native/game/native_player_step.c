@@ -52,6 +52,7 @@ int ssx3_player_step_bind(struct ssx3_player_manager *m)
     m->state3_input.stage||m->state3_input.error||m->state3_control.stage||m->state3_control.error||
     m->state3_animation.stage||m->state3_animation.error)return EBUSY;
  for(unsigned i=0;i<6;i++)if(step->inputs[i].binding||step->inputs[i].snapshot)return EBUSY;
+ for(unsigned i=0;i<6;i++)if(step->poses[i].pose||step->pose_scenes[i])return EBUSY;
  unsigned count=ssx3_player_manager_frame_count(m);
  if(count>6)return ERANGE;
  for(unsigned i=0;i<count;i++){
@@ -63,7 +64,9 @@ int ssx3_player_step_bind(struct ssx3_player_manager *m)
   if(!found)return EBUSY;
  }
  if(m->contact_sequence==UINT64_MAX)return EOVERFLOW;
+ if(m->physics_steps==UINT64_MAX||!m->physics_epoch||!m->physics_generation)return EOVERFLOW;
  int e=ssx3_player_step_time_init(&step->time,60);if(e)return e;
+ step->stamp=(struct ssx3_native_physics_stamp){m->physics_generation,m->physics_epoch,m->physics_steps+1,step->time.rate,m->tick};
  step->fresh_queries=m->physics_tick_present&&m->last_physics_tick==m->tick;
  step->manager=m;step->tick=m->tick;step->count=count;step->frame_active=m->frame.active;
  for(unsigned i=0;i<count;i++)step->roster[i]=ssx3_player_manager_frame_player(m,i);
@@ -81,6 +84,9 @@ int ssx3_player_step_validate(const struct ssx3_player_manager *m)
 {
  if(!m)return EINVAL;
  const struct ssx3_player_step *step=&m->state3_pose_frame;
+ int stamp_error=ssx3_native_physics_stamp_validate(&step->stamp);if(stamp_error)return stamp_error;
+ if(m->physics_steps==UINT64_MAX||step->stamp.owner!=m->physics_generation||step->stamp.epoch!=m->physics_epoch||
+    step->stamp.step!=m->physics_steps+1||step->stamp.rate!=step->time.rate||step->stamp.legacy_tick!=m->tick)return EBUSY;
  struct ssx3_player_step_time expected;
  int e=ssx3_player_step_time_init(&expected,step->time.rate);if(e)return e;
  if(expected.seconds!=step->time.seconds||expected.legacy_frames!=step->time.legacy_frames)return EINVAL;
@@ -133,6 +139,8 @@ int ssx3_player_step_run(struct ssx3_player_manager *m,int *completed)
    if(!e&&m->state3_pose_frame.stage==6){
     struct ssx3_menu_mesh_scene *scene=ssx3_menu_scene_lifetime_scene(p->scene_lifetime);
     if(!scene)e=ENODATA;else if(!ssx3_menu_scene_update_pose_matrices(scene))e=scene->pose_error?scene->pose_error:EIO;
+    if(!e){e=ssx3_menu_scene_physics_prepare(scene,&m->state3_pose_frame.stamp,&m->state3_pose_frame.poses[i]);
+     if(!e)m->state3_pose_frame.pose_scenes[i]=scene;}
    }
    if(e)return e;
    valid=ssx3_player_step_validate(m);if(valid)return valid;
@@ -148,5 +156,6 @@ int ssx3_player_step_run(struct ssx3_player_manager *m,int *completed)
   valid=ssx3_player_step_validate(m);if(valid)return valid;
   ++m->state3_pose_frame.index;
  }
+ int e=ssx3_player_step_poses_complete(m);if(e)return e;
  *completed=1;return 0;
 }

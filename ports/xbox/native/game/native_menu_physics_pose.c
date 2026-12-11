@@ -1,0 +1,69 @@
+#include "native_menu_physics_pose.h"
+#include "native_menu_mesh_scene.h"
+#include "native_menu_scene_pose.h"
+#include <errno.h>
+#include <string.h>
+static int valid_stamp(const struct ssx3_native_physics_stamp *time)
+{return time&&!ssx3_native_physics_stamp_validate(time);}
+static int adjacent(const struct ssx3_menu_physics_pose *a,const struct ssx3_menu_physics_pose *b)
+{
+ if(!a||!b||!a->pose||!b->pose||a->pose->kind!=SSX3_MENU_POSE_MATRICES||b->pose->kind!=SSX3_MENU_POSE_MATRICES||!valid_stamp(&a->time)||!valid_stamp(&b->time))return 0;
+ return a->time.owner==b->time.owner&&a->time.epoch==b->time.epoch&&a->time.rate==b->time.rate&&
+  a->time.step!=UINT64_MAX&&a->time.step+1==b->time.step&&a->cut==b->cut&&
+  a->pose->origin==b->pose->origin&&a->pose->count==b->pose->count&&a->pose->weight_count==b->pose->weight_count&&
+  !memcmp(a->scale,b->scale,sizeof a->scale)&&!memcmp(a->pose->scale,a->scale,sizeof a->scale)&&
+  !memcmp(b->pose->scale,b->scale,sizeof b->scale);
+}
+void ssx3_menu_physics_pose_release(struct ssx3_menu_physics_pose *record)
+{if(!record)return;ssx3_menu_scene_pose_release(&record->pose);memset(record,0,sizeof *record);}
+int ssx3_menu_scene_physics_prepare(struct ssx3_menu_mesh_scene *scene,const struct ssx3_native_physics_stamp *time,struct ssx3_menu_physics_pose *out)
+{
+ if(!scene||!time||!out||out->pose||out==&scene->physics_history.current||out==&scene->physics_history.previous||!valid_stamp(time))return EINVAL;
+ if(!scene->ready||scene->pose_pending||!scene->pose_snapshot)return EBUSY;
+ if(scene->pose_snapshot->kind!=SSX3_MENU_POSE_MATRICES)return ENODATA;
+ if(memcmp(scene->pose_snapshot->scale,scene->scale,sizeof scene->scale))return ESTALE;
+ struct ssx3_menu_pose_snapshot *pose=ssx3_menu_scene_pose_borrow(scene);if(!pose)return EOVERFLOW;
+ *out=(struct ssx3_menu_physics_pose){.time=*time,.cut=scene->physics_history.cut,.pose=pose};memcpy(out->scale,scene->scale,sizeof out->scale);return 0;
+}
+int ssx3_menu_scene_physics_admit(struct ssx3_menu_mesh_scene *scene,const struct ssx3_menu_physics_pose *record)
+{
+ if(!scene||!record||record==&scene->physics_history.current||record==&scene->physics_history.previous||!record->pose||!valid_stamp(&record->time))return EINVAL;
+ if(!scene->ready||scene->pose_pending)return EBUSY;
+ if(record->cut!=scene->physics_history.cut||record->pose!=scene->pose_snapshot||record->pose->origin!=scene->pose_origin||
+    record->pose->kind!=SSX3_MENU_POSE_MATRICES||memcmp(record->scale,scene->scale,sizeof record->scale)||
+    memcmp(record->pose->scale,record->scale,sizeof record->scale))return ESTALE;
+ const struct ssx3_menu_physics_pose *current=&scene->physics_history.current;
+ if(current->pose&&current->time.owner==record->time.owner&&
+    (record->time.epoch<current->time.epoch||
+     (record->time.epoch==current->time.epoch&&record->time.step<=current->time.step)))return ESTALE;
+ return 0;
+}
+void ssx3_menu_scene_physics_commit(struct ssx3_menu_mesh_scene *scene,struct ssx3_menu_physics_pose *record)
+{
+ if(ssx3_menu_scene_physics_admit(scene,record))return;
+ struct ssx3_menu_physics_history *history=&scene->physics_history;
+ ssx3_menu_physics_pose_release(&history->previous);
+ if(adjacent(&history->current,record)){history->previous=history->current;memset(&history->current,0,sizeof history->current);}
+ else ssx3_menu_physics_pose_release(&history->current);
+ history->current=*record;memset(record,0,sizeof *record);
+}
+int ssx3_menu_scene_physics_cut(struct ssx3_menu_mesh_scene *scene)
+{
+ if(!scene)return EINVAL;if(scene->physics_history.cut==UINT64_MAX)return EOVERFLOW;
+ ssx3_menu_physics_pose_release(&scene->physics_history.previous);ssx3_menu_physics_pose_release(&scene->physics_history.current);
+ ++scene->physics_history.cut;return 0;
+}
+int ssx3_menu_scene_physics_pair(struct ssx3_menu_mesh_scene *scene,struct ssx3_menu_physics_pose *previous,struct ssx3_menu_physics_pose *current)
+{
+ if(!scene||!previous||!current||previous==current||previous==&scene->physics_history.previous||previous==&scene->physics_history.current||
+    current==&scene->physics_history.previous||current==&scene->physics_history.current||previous->pose||current->pose)return EINVAL;
+ struct ssx3_menu_physics_history *h=&scene->physics_history;if(!adjacent(&h->previous,&h->current))return EAGAIN;
+ if(!ssx3_menu_scene_pose_retain(h->previous.pose))return EOVERFLOW;
+ if(!ssx3_menu_scene_pose_retain(h->current.pose)){struct ssx3_menu_pose_snapshot *p=h->previous.pose;ssx3_menu_scene_pose_release(&p);return EOVERFLOW;}
+ *previous=h->previous;*current=h->current;return 0;
+}
+int ssx3_menu_physics_sample(const struct ssx3_menu_physics_pose *previous,const struct ssx3_menu_physics_pose *current,float alpha,struct ssx3_menu_pose_snapshot **out)
+{
+ if(!adjacent(previous,current))return EINVAL;
+ return ssx3_menu_pose_sample_create(previous,current,alpha,out);
+}

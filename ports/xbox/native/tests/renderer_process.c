@@ -1884,6 +1884,8 @@ int ssx3_test_player_wall_time(void);
 int ssx3_test_player_decay_time(void);
 int ssx3_test_control_snapshot(void);
 int ssx3_test_snapshot_input_packets(void);
+int ssx3_test_menu_physics_pose(void);
+int ssx3_test_physics_epoch(void);
 static void check_player_step_cancellation(void)
 {
  struct ssx3_native_gameplay_state game={0};struct ssx3_player_manager manager={0};
@@ -1901,6 +1903,13 @@ static void check_player_step_cancellation(void)
 }
 int main(int argc,char **argv)
 {
+ if(argc==2&&!strcmp(argv[1],"--physics-pose-only")){
+  if(!ssx3_native_numeric_thread_init())return 1;
+  if(!ssx3_test_physics_epoch()){fprintf(stderr,"NATIVE_PHYSICS_EPOCH_FAILURE\n");return 1;}
+  if(!ssx3_test_menu_physics_pose()){fprintf(stderr,"NATIVE_PHYSICS_POSE_FAILURE\n");return 1;}
+  check_player_step_cancellation();
+  fprintf(stderr,"NATIVE_PHYSICS_POSE_PASS declared_completed_history_sampling_and_empty_owner_retirement\n");return 0;
+ }
  if(argc==2&&!strcmp(argv[1],"--control-snapshot-only")){
   if(!ssx3_native_numeric_thread_init())return 1;
   if(!ssx3_test_control_snapshot()){fprintf(stderr,"NATIVE_CONTROL_SNAPSHOT_FAILURE\n");return 1;}

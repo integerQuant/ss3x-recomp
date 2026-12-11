@@ -3,6 +3,7 @@
 #include "native_menu_mesh_owner.h"
 #include "native_mesh_palette_asset.h"
 #include "native_scene_backing.h"
+#include "native_menu_physics_pose.h"
 /* Each call is a real mesh/header pair and its scene-owned weight span. */
 struct ssx3_menu_mesh_call {
     struct ssx3_scene_asset_entry *asset;
@@ -50,6 +51,7 @@ struct ssx3_menu_mesh_scene {
     uint32_t *bone_channel_offsets;
     size_t pose_count;
     struct ssx3_menu_pose_snapshot *pose_snapshot,*previous_pose_snapshot;
+    struct ssx3_menu_physics_history physics_history;
     struct ssx3_menu_pose_origin *pose_origin;
     uint64_t pose_generation,matrix_generation;
     int pose_error;

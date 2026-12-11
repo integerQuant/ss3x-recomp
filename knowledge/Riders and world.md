@@ -144,5 +144,7 @@ The candidate's initial selection resolves deterministically in the original Pla
 bank. Offline clip/model inspection identifies rider, morph and board groups and
 local root channel mappings; those values still require the actual model, sample,
 blend, scale and Player transform before establishing world tilt or floor clearance.
-No placement correction was demonstrated. Controlled runtime evidence requires
+The original loader also rebases board-group parent indices before the global
+pose lookup, matching the native path. No placement correction was demonstrated.
+Controlled runtime evidence requires
 separate authorization.

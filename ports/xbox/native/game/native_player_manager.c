@@ -5,6 +5,7 @@
 #include "native_gameplay_course.h"
 #include "native_ai_paths.h"
 #include "native_player_manager.h"
+#include "native_player_step.h"
 #include "native_actor.h"
 #include "native_player_manager_empty.h"
 #include "native_gameplay_owner.h"
@@ -49,6 +50,7 @@ int ssx3_player_manager_construct(struct ssx3_player_manager *manager,struct ssx
  for(;;){if(generation==UINT64_MAX)return EOVERFLOW;
   if(atomic_compare_exchange_weak(&next_physics_generation,&generation,generation+1))break;}
  manager->physics_generation=generation;
+ manager->physics_epoch=1;manager->physics_steps=0;
  memset(&manager->cancellations,0,sizeof manager->cancellations);
  manager->contact_dispatching=manager->physics_tick_present=0;manager->last_physics_tick=0;manager->contact_sequence=manager->contact_completed=0;
  manager->constructed=1;manager->construction_error=0;manager->gameplay=gameplay;manager->vibration_error=0;manager->frame_executing=0;manager->frame_operation=NULL;
@@ -720,6 +722,7 @@ static int reset_for_course(struct ssx3_player_manager *m,struct ssx3_game_servi
  if(m->mission_construct.stage||m->phase_construct.kind||m->phase_retire_kind)return EBUSY;
  unsigned kind=full?3u:(unsigned)ranking+1;
  if(!m->course_reset_stage){
+  int history_error=ssx3_player_manager_physics_epoch(m);if(history_error)return history_error;
   int e=ssx3_player_manager_initialize_proximity(m);if(e)return e; /*143F0 ->14030*/
   m->physics_tick_present=0;m->tick=0;if(full)m->state_ticks=0;m->source_1c=0;m->source_18=-1;
   m->course_reset_kind=kind;m->course_reset_index=0;m->course_reset_error=0;m->course_reset_out=(struct ssx3_sound_cancel_outcome){0};m->course_reset_owner=caller;m->course_reset_stage=1;

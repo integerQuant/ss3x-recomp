@@ -1,5 +1,6 @@
 #include "native_player_manager_empty.h"
 #include "native_player_manager.h"
+#include "native_player_step.h"
 #include "native_player_proximity.h"
 #include "native_player_reset.h"
 #include "native_gameplay_owner.h"
@@ -80,6 +81,7 @@ int ssx3_player_manager_initialize_empty(struct ssx3_player_manager *m,
  }
  int native=0;if(!ssx3_game_services_restore_active_selection_snapshot(s->service_data->owner,&native)){e=native?native:EIO;goto failed;}
  e=ssx3_player_manager_initialize_proximity(m);if(e)goto failed;
+ e=ssx3_player_manager_physics_epoch(m);if(e)goto failed;
  m->physics_tick_present=0;m->tick=0;m->state_ticks=0;m->source_1c=0;m->source_18=-1;
  m->source_20=m->source_24=0;m->empty_init_complete=1;return 0;
  failed:m->empty_init_failure=e;return e;

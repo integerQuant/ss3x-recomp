@@ -1,5 +1,6 @@
 #include "native_player_manager_replay.h"
 #include "native_player_manager.h"
+#include "native_player_step.h"
 #include "native_player_owner.h"
 #include "native_player_human.h"
 #include "native_player_lifecycle.h"
@@ -67,6 +68,7 @@ int ssx3_player_manager_replay_restore(struct ssx3_player_manager *m,struct ssx3
 {
  int e=admission(m,f);if(e)return e;
  if(!r||!r->owner||r->owner->world!=m->gameplay->world->render||t!=&m->gameplay->world->render->player_effects_tuning)return EINVAL;
+ e=ssx3_player_manager_physics_epoch(m);if(e)return e;
  m->physics_tick_present=0;
  e=block(m,f,1);if(e)return e;e=roster(m,f,r,t,1);if(e)return e;
  return ssx3_player_effect_replay_restore(m->gameplay->effect_settings,f);

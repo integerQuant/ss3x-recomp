@@ -28,6 +28,11 @@ still requires investigation before removing its guard.
 
 ## Authorized corrections
 
+- Retain render interpolation history at actual completed Player steps rather
+  than inferring time from Scene publications, which can include weight-only
+  changes. Preserve discontinuities and generate separate presentation samples.
+  [Pose sampling](Gameplay%20frames.md#completed-physics-pose-history-and-sampling)
+  owns implementation and the remaining renderer integration/qualification.
 - Distinguish native input failure after a row advances from genuine no-data.
   Retain the consumed outcome, stop the failed Source stream and preserve its
   last complete immutable control publication. Lifecycle receipts keep committed

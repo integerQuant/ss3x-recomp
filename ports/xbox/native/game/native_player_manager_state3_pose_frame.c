@@ -41,7 +41,7 @@ int ssx3_player_manager_state3_through_pose(struct ssx3_player_manager *m,int *c
 out:
  step->executing=0;
  if(*completed){m->contact_completed=step->contact_sequence;m->last_physics_tick=step->tick;m->physics_tick_present=1;
-  ssx3_player_step_inputs_release(step);memset(step,0,sizeof *step);}
+  ssx3_player_step_inputs_release(step);ssx3_player_step_poses_release(step);memset(step,0,sizeof *step);}
  return e;
 }
 int ssx3_player_manager_state3_through_pose_abort_continue(struct ssx3_player_manager *m,struct ssx3_sound_cancel_outcome *out)
@@ -77,6 +77,7 @@ int ssx3_player_manager_state3_through_pose_abort_continue(struct ssx3_player_ma
  }
  result=ssx3_runtime_cancel_complete(c,out);
  ssx3_player_step_inputs_release(&m->state3_pose_frame);
+ ssx3_player_step_poses_release(&m->state3_pose_frame);
  memset(&m->state3_pose_frame,0,sizeof m->state3_pose_frame);
  return result;
 pending:

@@ -411,6 +411,43 @@ copy retention after later rebuilds and original buffer/Scene close. Actual auth
 animation failure/registry recovery, mesh draw/GPU execution and sustained cost remain
 unqualified. No game/media/window/GPU run was performed.
 
+### Completed physics pose history and sampling
+
+The real Player transaction now assigns a native owner/epoch/completed-step/rate
+stamp. It retains each actual matrix publication after the pose phase, validates
+the whole selected roster after query/contact retirement, then transfers all
+candidate references and increments the completed-step counter without yielding.
+An error or abort retains/releases the actual candidates without publishing a
+completed physics step. First/second solver phases remain one update. These are
+logical simulation stamps; no wall-clock 90 Hz coordinator is enabled.
+
+[Scene physics history](../ports/xbox/native/game/native_menu_physics_pose.c)
+keeps completed poses separately from initial, weight-only and other Scene
+publications. Only consecutive stamps with matching owner, epoch, rate, cut,
+origin, shape and captured matrix scale form an interpolation pair. Duplicate or
+backward known stamps decline. Placement, Script entry, paused pose updates,
+Replay restore and manager reset cut history. Scene close/reuse releases its
+references while borrowed pairs remain independently owned. Mutable history
+operations require Source serialization; retained snapshots do not require the
+live Scene for their data lifetime.
+
+The presentation sampler creates a separate immutable sampled pose. Endpoints
+copy original bits; intermediate world-bone positions and known morph weights
+interpolate, rotations use normalized shortest-arc spherical interpolation, and
+the original affine builder plus captured row scales produces matrices. Unknown
+weight cells are never read. Sampled publications have their own kind and zero
+Scene generations; they neither mutate physics nor claim a simulation update.
+The renderer does not consume this sampler yet: camera/world/effect coherence,
+draw side effects and independently paced presentation remain open.
+
+Main/independent source review and optimized Debug title/lifecycle builds passed.
+One CPU check passed declared numeric matrix publication/history, weight-only
+exclusion, scale/stamp/cut refusal, 60/90 rate metadata, exact endpoints, middle
+translation/rotation/weights, antipodal quaternions, held-data close/reuse and real
+empty-manager epoch/cancellation/reuse. This is not authored skeletal, actual
+nonempty Player step, GPU, sustained high-refresh or 90 Hz gameplay acceptance.
+No game, media, window or GPU run occurred.
+
 ### What the current source establishes
 
 - [Game loop](../ports/xbox/native/game/native_game_loop.c) initializes 60 Hz and

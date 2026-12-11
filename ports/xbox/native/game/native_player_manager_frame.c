@@ -1,5 +1,6 @@
 #include "native_player_manager_frame.h"
 #include "native_player_manager.h"
+#include "native_player_step.h"
 #include "native_player_owner.h"
 #include "native_player_lifecycle.h"
 #include "native_player_reset.h"
@@ -73,6 +74,7 @@ static int snapshot(struct ssx3_player_manager *m)
 static int paused_player(struct ssx3_player_manager *m,const struct ssx3_player_reset_services *s)
 {
  struct ssx3_player *p=m->frame.roster[m->frame.index];
+ if(m->frame.phase==0){int e=ssx3_player_physics_discontinuity(p);if(e)return e;}
  if(m->frame.phase==0){int e=ssx3_player_update_transform(p,s->render_world->normalization_refinement,s->render_world->normalization_half);if(e)return e;m->frame.phase=1;}
  if(!p->effect_owner_active){
   if(m->frame.phase==1){int e=ssx3_player_animation_update(p->load_prefix.animation.animation,s->animations,s->catalog,s->random,
