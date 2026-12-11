@@ -13,6 +13,7 @@
 #include "native_player_manager.h"
 #include "native_player_service_scale.h"
 #include "native_player_transition.h"
+#include "native_player_step_time.h"
 #include "native_menu_animation_owner.h"
 #include "native_renderer_owner.h"
 #include "native_renderer_numeric.h"
@@ -26,10 +27,10 @@ void ssx3_player_set_start_delay(struct ssx3_player *p,int delay){p->start_delay
 static int less(float a,float b){return ssx3_native_original_compare_f32(a,b)==SSX3_NUM_LESS;}
 static float magnitude(float value)
 {uint32_t bits;memcpy(&bits,&value,4);bits&=0x7fffffffu;memcpy(&value,&bits,4);return value;}
-static float step(float amount,float rate)
+static float step(float amount,float rate,float seconds)
 {
  double x=ssx3_native_pc24_mul_pair_extended(amount,rate);
- return ssx3_native_pc24_store_extended(ssx3_native_pc24_mul_extended(x,0x1.111112p-6f));
+ return ssx3_native_pc24_store_extended(ssx3_native_pc24_mul_extended(x,seconds));
 }
 static int select_animation(struct ssx3_player *p,const struct ssx3_player_reset_services *s,uint32_t selection)
 {
@@ -76,8 +77,9 @@ int ssx3_player_start_input(struct ssx3_player *p,const struct ssx3_replay_input
  if(!p||!packet||!s||!t||!s->players||!s->render_world||
     !p->physics.constructed||p->physics.submode!=6)return EINVAL;
  struct ssx3_menu_animation_owner *a=p->load_prefix.animation.animation;if(!a||!a->lists)return ENODATA;
+ struct ssx3_player_step_time time;int e=ssx3_player_step_time_read(s,&time);if(e)return e;
  /*399D0 calls the same real2CBC0(0,0), including its conditional Sound end. */
- int e=ssx3_player_control_boost(p,t,0,0);if(e)return e;
+ e=ssx3_player_control_boost_step(p,t,0,0,s);if(e)return e;
  int32_t state=p->physics.animation_state.selection_state;
  if(state==2){
   if(greater(input_axis(packet),0.0f)){
@@ -92,7 +94,7 @@ int ssx3_player_start_input(struct ssx3_player *p,const struct ssx3_replay_input
  float amount;
  if(state==1){
   p->physics.animation_state.current=ssx3_player_channel_approach(old,1.0f,
-   step(t->start_minimum_step,t->start_response));
+   step(t->start_minimum_step,t->start_response,time.seconds));
   ssx3_player_control_pose_channels(p,t,1.0f,0.0f);
    enum ssx3_numeric_order ready=ssx3_native_original_compare_f32(p->physics.animation_state.current,t->start_input_level);
    if(p->physics.mode==3&&(ready==SSX3_NUM_GREATER||ready==SSX3_NUM_EQUAL)){
@@ -110,9 +112,9 @@ int ssx3_player_start_input(struct ssx3_player *p,const struct ssx3_replay_input
  float change=ssx3_native_original_sub_f32(amount,old),distance=magnitude(change);
  if(greater(t->start_minimum_step,distance))distance=t->start_minimum_step;
  float rate=ssx3_native_original_mul_f32(distance,t->start_response);
- float next=ssx3_player_channel_approach(old,amount,ssx3_native_original_mul_f32(rate,0x1.111112p-6f));
+ float next=ssx3_player_channel_approach(old,amount,ssx3_native_original_mul_f32(rate,time.seconds));
  p->physics.animation_state.current=next;
- p->physics.animation_state.elapsed=ssx3_native_original_add_f32(p->physics.animation_state.elapsed,0x1.111112p-6f);
+ p->physics.animation_state.elapsed=ssx3_native_original_add_f32(p->physics.animation_state.elapsed,time.seconds);
  if(!ssx3_native_float_equal(old,next)){
   p->physics.animation_state.elapsed=0.0f;
   if(less(old,next))p->physics.animation_state.high=next;else p->physics.animation_state.low=next;

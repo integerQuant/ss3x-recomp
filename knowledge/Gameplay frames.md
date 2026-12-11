@@ -164,9 +164,11 @@ Ground, air, board, mode-4 and wall continuous integration now read this duratio
 Wall alignment receives explicit seconds. Contact prediction keeps its original
 60 Hz internal sample grid and minimum-depth constants; changing those is not a
 simulation-rate conversion. Material angular integration preserves its original
-PC24 division at 60 Hz. Per-call wind impulses, actor reaction scaling, discrete
-counters, moving-world/rail motion and mode-4 movement thresholds remain separate
-adaptation work.
+PC24 division at 60 Hz. Wind now scales its explicit velocity-gap relaxation by
+legacy-frame duration, retaining the original 60 Hz gain/order. This is an Euler
+conversion, not exact equality of trajectories across rates. Actor reaction
+accumulators, discrete counters, moving-world/rail motion and mode-4 movement
+thresholds remain separate adaptation work.
 
 Player animation now receives independent absolute sampling and advancement
 inputs: kind 11 retains its original absolute sample while channel/fade clocks
@@ -185,6 +187,41 @@ animation absolute/delta separation and event crossing over three 90 Hz steps;
 and time-service refusal, legacy arithmetic and real empty-manager close/reuse.
 This is not asset, nonempty
 step, gameplay, GPU or independent-rendering acceptance. No game run is authorized.
+
+### Control rates and input timers
+
+The real input-mode callers now pass owned step time into
+[boost control](../ports/xbox/native/game/native_player_control.c). Drain uses
+actual seconds while original press/event, Sound begin/empty/end, failure and
+retirement behavior remain in place. The legacy entry retains 60 Hz. No control
+binding changed. The
+[control update](../ports/xbox/native/game/native_player_control22140.c) converts
+its per-step attenuation factors with the legacy-frame exponent at 90 Hz; 60 Hz
+uses the exact original constants. Direct effect and feet-weight approaches also
+use the step units, while geometric/intensity thresholds remain original.
+
+Start pumping and its smoothing timer, recovery phase, lean release/balance/turn
+and nearby-reaction elapsed time now read the step duration. Their authored
+legacy tick deadlines and discrete/random transitions have not been rescheduled.
+[Wall balance](../ports/xbox/native/game/native_player_wall_submode.c) separates
+direct timer/smoothing updates from stored channel steps: stored steps retain
+legacy-frame units because their actual manager consumer already scales them.
+Stale duration admission declines before the changed entry points mutate Player
+state. Existing Sound/recovery partial failures remain terminal at their owners.
+
+Main and independent source review, optimized Debug title/lifecycle builds and
+one CPU component check passed. Declared numeric cases cover original 60 Hz boost
+drain, one-second 60/90 Hz depletion, wall elapsed/smoothing and stored-step units,
+60 Hz identity and matched-elapsed 60/90 decay, and invalid-duration refusal before
+mutation. These do not establish Sound/asset branches, manager-owned execution,
+nonempty recovery, wind/world responses or cross-rate gameplay. No game, media,
+window or GPU run occurred.
+
+Physics-time input selection remains unfinished. Its consumer must preserve the
+ordered observations; combining control edges across different samples can create
+button combinations that were never observed together. Rate-aware Replay and
+ordered input/event delivery must share that boundary before the live 90 Hz path
+is enabled.
 
 ### Exact deadline ownership
 

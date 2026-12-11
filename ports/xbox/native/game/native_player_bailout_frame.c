@@ -108,7 +108,7 @@ int ssx3_player_bailout_frame(struct ssx3_player *p,const struct ssx3_player_res
  if(!p->physics.constructed||p->load_state!=7||p->physics.submode!=8)return EBUSY;
  if(p->physics.input_failure)return p->physics.input_failure;
  const struct ssx3_player_process *t=&s->module->process->player;
- int e=ssx3_player_control_boost(p,t,0,0);if(e)goto done;
+ int e=ssx3_player_control_boost_step(p,t,0,0,s);if(e)goto done;
  int taken;e=ssx3_player_recovery_handoff(p,s,(uint8_t)((packet->first>>12)&1u),0,&taken);if(e||taken)goto done;
  if(p->physics.bailout.phase!=3){
   float step=ssx3_native_original_mul_f32(t->bailout_rate_decay,0x1.111112p-6f);

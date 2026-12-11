@@ -43,7 +43,9 @@ int ssx3_player_environment_impulse(struct ssx3_player *p,const struct ssx3_play
  float projected=air_physics_dot(_mm_loadu_ps(p->velocity),direction);
  float remaining=ssx3_native_original_sub_f32(magnitude,projected);
  if(ssx3_native_original_compare_f32(remaining,0.0f)!=SSX3_NUM_GREATER)return 0;
- __m128 impulse=_mm_mul_ps(_mm_mul_ps(direction,_mm_set1_ps(remaining)),_mm_set1_ps(0x1.eb852p-7f));
+ struct ssx3_player_step_time time;int e=ssx3_player_step_time_read(s,&time);if(e)return e;
+ float gain=time.rate==60?0x1.eb852p-7f:ssx3_native_original_mul_f32(0x1.eb852p-7f,time.legacy_frames);
+ __m128 impulse=_mm_mul_ps(_mm_mul_ps(direction,_mm_set1_ps(remaining)),_mm_set1_ps(gain));
  float lanes[4];_mm_storeu_ps(lanes,impulse);
  if(!p->player_class||!p->player_class->apply_impulse)return ENOTSUP;
  return p->player_class->apply_impulse(p,s,lanes);

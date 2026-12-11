@@ -1,4 +1,5 @@
 #include "native_player_recovery.h"
+#include "native_player_step_time.h"
 #include "native_player_owner.h"
 #include "native_player_reset.h"
 #include "native_player_transition.h"
@@ -87,9 +88,11 @@ int ssx3_player_recovery_frame(struct ssx3_player *p,const struct ssx3_player_re
  if(p->reset.failure)return p->reset.failure;
  if(p->physics.input_failure)return p->physics.input_failure;
  float old=p->physics.recovery.phase;
+ float increment=ssx3_native_original_mul_f32(p->reset.value_36c,0x1.99999cp-6f);
+ int e=ssx3_player_step_frames(s,increment,&increment);if(e)return e;
  p->physics.recovery.phase=ssx3_player_channel_approach(old,1.0f,
-  ssx3_native_original_mul_f32(p->reset.value_36c,0x1.99999cp-6f));
- int e=0;enum ssx3_numeric_order c=ssx3_native_original_compare_f32(old,0.5f);
+  increment);
+ e=0;enum ssx3_numeric_order c=ssx3_native_original_compare_f32(old,0.5f);
  if((c==SSX3_NUM_LESS||c==SSX3_NUM_EQUAL)&&
     ssx3_native_original_compare_f32(p->physics.recovery.phase,0.5f)==SSX3_NUM_GREATER){
   e=ssx3_player_reselect_recovery_track(p,s);if(e)goto done;

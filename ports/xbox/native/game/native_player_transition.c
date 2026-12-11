@@ -28,6 +28,7 @@
 #include "native_player_service_scale.h"
 #include "native_sound_player_jump.h"
 #include "native_transition_manager.h"
+#include "native_player_step_time.h"
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
@@ -475,13 +476,14 @@ int ssx3_player_ground_lean_release(struct ssx3_player *p,const struct ssx3_play
  if(p->reset.failure)return p->reset.failure;
  if(p->physics.input_failure)return p->physics.input_failure;
  if(p->physics.submode!=1||p->physics.ground_lean.phase!=1)return EINVAL;
+ struct ssx3_player_step_time time;int time_error=ssx3_player_step_time_read(s,&time);if(time_error)return time_error;
  float forward=ssx3_player_input_axis6(packet->second,0);
  float side=ssx3_player_input_axis6(packet->second,6);
  uint32_t bits;memcpy(&bits,&side,4);bits&=0x7fffffffu;memcpy(&side,&bits,4);
  enum ssx3_numeric_order half=ssx3_native_original_compare_f32(side,0.5f);
  if(ssx3_native_float_equal(forward,0.0f)&&(half==SSX3_NUM_LESS||half==SSX3_NUM_EQUAL)){
   /*Source stores the product only after adding the prior elapsed value. */
-  double elapsed=ssx3_native_pc24_mul_pair_extended(p->reset.value_36c,0x1.111112p-6f);
+  double elapsed=ssx3_native_pc24_mul_pair_extended(p->reset.value_36c,time.seconds);
   p->physics.ground_lean.third=ssx3_native_pc24_add_store(elapsed,p->physics.ground_lean.third);
  }else p->physics.ground_lean.third=0.0f;
  int release=ssx3_native_original_compare_f32(p->physics.ground_lean.third,0.5f)==SSX3_NUM_GREATER;
@@ -560,7 +562,7 @@ int ssx3_player_ground_lean_balance(struct ssx3_player *p,const struct ssx3_play
  if(!s->module||!s->module->process)return ENODATA;
  struct ssx3_player_process *t=&s->module->process->player;
  struct ssx3_player_channel *wake=&p->channels[SSX3_PLAYER_WAKE_2E4];
- float dt=ssx3_native_original_mul_f32(p->reset.value_36c,0x1.111112p-6f);
+ float dt;int time_error=ssx3_player_step_elapsed(s,p->reset.value_36c,&dt);if(time_error)return time_error;
  p->physics.ground_lean.first=ssx3_native_original_add_f32(dt,p->physics.ground_lean.first);
  if(ssx3_native_float_equal(wake->current,1.0f))
   p->physics.ground_lean.second=ssx3_native_original_add_f32(dt,p->physics.ground_lean.second);
@@ -679,6 +681,7 @@ int ssx3_player_ground_lean_steer(struct ssx3_player *p,const struct ssx3_player
  if(p->reset.failure)return p->reset.failure;
  if(p->physics.input_failure)return p->physics.input_failure;
  if(p->physics.submode!=1||p->physics.ground_lean.phase!=1)return EINVAL;
+ struct ssx3_player_step_time time;int time_error=ssx3_player_step_time_read(s,&time);if(time_error)return time_error;
  struct ssx3_menu_animation_owner *a=p->load_prefix.animation.animation;
  if(!a||!a->lists||!s->render_world||!s->module||!s->module->process)return ENODATA;
  struct ssx3_player_channel *balance=&p->channels[SSX3_PLAYER_CHANNEL_12];
@@ -714,7 +717,8 @@ int ssx3_player_ground_lean_steer(struct ssx3_player *p,const struct ssx3_player
    balance->target=balance->current=ssx3_native_original_compare_f32(difference,0.0f)==SSX3_NUM_GREATER?-0.85f:0.85f;
   else balance->target=balance->current=ssx3_native_original_compare_f32(difference,0.0f)==SSX3_NUM_LESS?-0.15f:0.15f;
  }else{
-  double delta=ssx3_native_pc24_mul_pair_extended(p->reset.value_36c,0x1.111112p-5f);
+  float interval=time.rate==60?0x1.111112p-5f:ssx3_native_original_add_f32(time.seconds,time.seconds);
+  double delta=ssx3_native_pc24_mul_pair_extended(p->reset.value_36c,interval);
   float change=ssx3_native_pc24_store_extended(ssx3_native_pc24_mul_extended(delta,difference));
   double next=ssx3_native_pc24_add_memory_extended(ssx3_native_pc24_load_extended(change),old_angle);
   if(ssx3_native_original_compare_f32(old_angle,0.0f)==SSX3_NUM_LESS&&ssx3_native_original_compare_f32(change,0.0f)==SSX3_NUM_GREATER)
@@ -955,8 +959,9 @@ int ssx3_player_update_nearby_reaction(struct ssx3_player *p,const struct ssx3_p
  uint32_t category;
  if(!a||!a->lists||!s->animations||!s->module||!s->module->process)return ENODATA;
  if(!ssx3_animation_process_category(s->animations,a,1,&category))return EINVAL;
+ struct ssx3_player_step_time time;int time_error=ssx3_player_step_time_read(s,&time);if(time_error)return time_error;
  if(category){p->reset.physics_3bc=0.0f;return 0;}
- p->reset.physics_3bc=ssx3_native_original_add_f32(p->reset.physics_3bc,0x1.111112p-6f);
+ p->reset.physics_3bc=ssx3_native_original_add_f32(p->reset.physics_3bc,time.seconds);
  enum ssx3_numeric_order order=ssx3_native_original_compare_f32(p->reset.physics_3bc,1.0f);
  if(order==SSX3_NUM_LESS||order==SSX3_NUM_UNORDERED)return 0;
  if(!s->random||!s->players)return ENODATA;

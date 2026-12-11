@@ -4,6 +4,7 @@
 #include "native_player_step.h"
 #include "native_renderer_numeric.h"
 #include <errno.h>
+#include <math.h>
 int ssx3_player_step_time_init(struct ssx3_player_step_time *out,unsigned rate)
 {
  if(!out)return EINVAL;
@@ -12,6 +13,18 @@ int ssx3_player_step_time_init(struct ssx3_player_step_time *out,unsigned rate)
  else if(rate==90)*out=(struct ssx3_player_step_time){90,0x1.6c16c2p-7f,0x1.555556p-1f};
  else return ENOTSUP;
  return 0;
+}
+int ssx3_player_step_time_validate(const struct ssx3_player_step_time *time)
+{
+ if(!time)return EINVAL;
+ struct ssx3_player_step_time expected;int e=ssx3_player_step_time_init(&expected,time->rate);if(e)return e;
+ return time->seconds==expected.seconds&&time->legacy_frames==expected.legacy_frames?0:EINVAL;
+}
+int ssx3_player_step_time_decay(const struct ssx3_player_step_time *time,float factor,float *out)
+{
+ if(!out||!isfinite(factor)||factor<0.0f||factor>1.0f)return EINVAL;
+ int e=ssx3_player_step_time_validate(time);if(e)return e;
+ *out=time->rate==60?factor:powf(factor,time->legacy_frames);return 0;
 }
 int ssx3_player_step_time_read(const struct ssx3_player_reset_services *s,struct ssx3_player_step_time *out)
 {

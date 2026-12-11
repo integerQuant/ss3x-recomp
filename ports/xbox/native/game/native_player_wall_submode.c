@@ -21,6 +21,7 @@
 #include "native_grid_object.h"
 #include "native_renderer_owner.h"
 #include "native_renderer_numeric.h"
+#include "native_player_step_time.h"
 #include <errno.h>
 #include <string.h>
 #include <xmmintrin.h>
@@ -79,14 +80,16 @@ static float absolute(float x)
 {uint32_t b;memcpy(&b,&x,4);b&=0x7fffffffu;memcpy(&x,&b,4);return x;}
 static int less(float a,float b){return ssx3_native_original_compare_f32(a,b)==SSX3_NUM_LESS;}
 static int greater(float a,float b){return ssx3_native_original_compare_f32(a,b)==SSX3_NUM_GREATER;}
-int ssx3_player_wall_balance(struct ssx3_player *p,const struct ssx3_player_process *t,
- const struct ssx3_replay_input_record *packet,int *departed)
+int ssx3_player_wall_balance_timed(struct ssx3_player *p,const struct ssx3_player_process *t,
+ const struct ssx3_replay_input_record *packet,int *departed,const struct ssx3_player_step_time *time)
 {
  if(!p||!t||!packet||!departed)return EINVAL;
+ int e=ssx3_player_step_time_validate(time);if(e)return e;
  struct ssx3_player_wall_submode *o=&p->physics.wall_submode;
  struct ssx3_player_channel *roll=&p->channels[SSX3_PLAYER_ROLL_2C0],*axis=&p->channels[SSX3_PLAYER_CHANNEL_7];
  float dt=ssx3_native_original_mul_f32(p->reset.value_36c,0x1.111112p-6f);
- o->duration=ssx3_native_original_add_f32(o->duration,dt);*departed=0;
+ float elapsed=time->rate==60?dt:ssx3_native_original_mul_f32(p->reset.value_36c,time->seconds);
+ o->duration=ssx3_native_original_add_f32(o->duration,elapsed);*departed=0;
  if(!(packet->first&0x2000u)||!less(absolute(roll->current),1.0f)){
   p->reset.value_394=o->object_flag&&less(absolute(roll->current),0.25f)?6:
    less(roll->current,-0.05f)?4:5;*departed=1;return 0;
@@ -95,7 +98,7 @@ int ssx3_player_wall_balance(struct ssx3_player *p,const struct ssx3_player_proc
  if(p->current_stance)input=ssx3_native_original_negate_f32(input);
  if(o->reverse==1)input=ssx3_native_original_negate_f32(input);
  axis->target=input;axis->step=ssx3_native_original_mul_f32(dt,5.0f);
- o->elapsed=ssx3_player_channel_approach(o->elapsed,input,ssx3_native_original_mul_f32(t->wall_balance[6],dt));
+ o->elapsed=ssx3_player_channel_approach(o->elapsed,input,ssx3_native_original_mul_f32(t->wall_balance[6],elapsed));
  float sign=o->elapsed;
  if(less(sign,0.0f))sign=-1.0f;
  else if(greater(sign,0.0f))sign=1.0f;
@@ -115,6 +118,12 @@ int ssx3_player_wall_balance(struct ssx3_player *p,const struct ssx3_player_proc
  double second=ssx3_native_pc24_mul_pair_extended(high,amount);
  float rate=ssx3_native_pc24_store_extended(ssx3_native_pc24_add_registers(first,second));
  roll->target=sign;roll->step=ssx3_native_original_mul_f32(rate,dt);return 0;
+}
+int ssx3_player_wall_balance(struct ssx3_player *p,const struct ssx3_player_process *t,
+ const struct ssx3_replay_input_record *packet,int *departed)
+{
+ struct ssx3_player_step_time time;int e=ssx3_player_step_time_init(&time,60);if(e)return e;
+ return ssx3_player_wall_balance_timed(p,t,packet,departed,&time);
 }
 static int select_wall_return(struct ssx3_player *p,const struct ssx3_player_reset_services *s,uint32_t choice)
 {return ssx3_player_initial_animation_select(&p->load_prefix.animation,s->animations,s->catalog,s->random,
@@ -137,7 +146,8 @@ int ssx3_player_wall_submode_frame(struct ssx3_player *p,const struct ssx3_playe
   o->duration=0.0f;goto done;
  }
  if(p->reset.value_394==2){
-  e=ssx3_player_wall_balance(p,&s->module->process->player,packet,&taken);if(e||!taken)goto done;
+  struct ssx3_player_step_time time;e=ssx3_player_step_time_read(s,&time);if(e)goto done;
+  e=ssx3_player_wall_balance_timed(p,&s->module->process->player,packet,&taken,&time);if(e||!taken)goto done;
   if(!a->scene){e=ENODATA;goto done;}
   float root[8];e=ssx3_player_bent_root(p,a->scene,s->render_world,root);if(e)goto done;
   memcpy(p->motion.position,root,4*sizeof(float));memcpy(p->orientation,root+4,4*sizeof(float));

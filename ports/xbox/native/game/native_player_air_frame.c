@@ -233,7 +233,7 @@ static int air_input_prefix(struct ssx3_player *p,const struct ssx3_player_reset
   p->animation_state_398=(current==SSX3_NUM_LESS||
    (current==SSX3_NUM_EQUAL&&axes->direction<0))?2:1;
  }
- e=ssx3_player_control_boost(p,t,0,0);if(e)return e;
+ e=ssx3_player_control_boost_step(p,t,0,0,s);if(e)return e;
  axes->previous_state=r->state;
  if(trick)axes->aux_first=axes->aux_second=0.0f;
  if(!trick&&r->state==3){

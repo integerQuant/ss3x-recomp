@@ -67,6 +67,7 @@ if(BUILD_TESTING)
     "${_native_tests}/test_grid_setting.c" "${_native_tests}/test_grid_stream.c" "${_native_tests}/test_script_scope.c" "${_native_tests}/test_player_world.c" "${_native_tests}/test_player_wake.c"
     "${_native_tests}/test_pose_snapshot.c" "${_native_tests}/test_morph_snapshot.c" "${_native_tests}/test_contact_order.c"
     "${_native_tests}/test_player_step_time.c" "${_native_tests}/test_player_step_ownership_time.c" "${_native_tests}/test_player_animation_timing.c"
+    "${_native_tests}/test_player_boost_time.c" "${_native_tests}/test_player_control_time.c"
     "${_native_tests}/test_grid_metadata.c" "${_native_tests}/test_grid_light.c"
     "${_native_tests}/test_grid_metadata_complete.c"
     "${_native_tests}/test_grid_property.c" "${_native_tests}/test_group_audio.c" "${_native_tests}/test_bank_loop.c" "${_native_tests}/test_fe_bonus.c" "${_native_tests}/test_fe_profile.c" "${_native_tests}/test_fe_save_load.c" "${_native_tests}/test_fe_lodge.c" "${_native_tests}/test_character_actor.c" "${_native_tests}/test_animation_source.c" "${_native_tests}/test_exact_menu_influences.c"

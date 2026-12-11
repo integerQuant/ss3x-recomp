@@ -30,7 +30,9 @@ still requires investigation before removing its guard.
 
 - Give continuous Player integration an explicit owned step duration for the
   requested 90 Hz extension. Keep absolute animation samples separate from
-  advancing clocks, and retain the original contact prediction grid. The live
+  advancing clocks, retain the original contact prediction grid and distinguish
+  direct control durations from stored channel rates. Boost drain and decay
+  now have explicit step units; actor/world reactions remain separate. The live
   bind remains 60 Hz; [step duration](Gameplay%20frames.md#explicit-player-step-duration)
   records the adapters and unresolved cross-rate behavior.
 - Use exact rational monotonic deadlines in the native callback and execution

@@ -131,3 +131,12 @@ IK, trick phases, ordinary animation-event intervals/advancement and the examine
 completion callback match original evidence. No demonstrated intro-placement or
 trick-exit defect follows from those matches; the exact actor/marker/animation and
 transition state remain open. No guessed offsets or replacement blend were added.
+
+An original Metro intro candidate positions riders relative to the first Human's
+authored spawn; the examined race-spawn directions are horizontal. Static review
+of transform helpers, aliasing, root composition, scale and the ordinary visible
+update path found no demonstrated placement mismatch. A movie-overlay path can
+advance scripts while skipping Player updates, but its transition draw does not
+draw Players, so it does not establish a fix for the reported image. The actual
+runtime task, character, clip, pose and floor contact, and the original outer gate,
+remain unknown. Controlled runtime evidence requires separate authorization.

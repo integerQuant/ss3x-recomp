@@ -136,7 +136,7 @@ int ssx3_player_ground_frame(struct ssx3_player *p,const struct ssx3_player_rese
  e=ssx3_player_ground_lean(p,s,packet,&taken);if(e||taken)goto done;
  e=ssx3_player_update_button_animation(p,s,(packet->first>>18)&1u,(packet->first>>19)&1u,&taken);if(e)goto done;
  if(taken)steer=clamp(steer,-0.5f,0.5f);
- e=ssx3_player_control_boost(p,t,(packet->first>>17)&1u,(packet->first>>16)&1u);if(e)goto done;
+ e=ssx3_player_control_boost_step(p,t,(packet->first>>17)&1u,(packet->first>>16)&1u,s);if(e)goto done;
  ssx3_player_control_steer_channel(p,t,steer);ssx3_player_control_pose_channels(p,t,posture,normal);
  e=ssx3_player_update_reaction(p,s);if(e)goto done;
  e=ssx3_player_update_nearby_reaction(p,s);if(e)goto done;
@@ -155,7 +155,7 @@ int ssx3_player_ground_lean_frame(struct ssx3_player *p,const struct ssx3_player
  e=ssx3_player_ground_reaction(p,s,t,&taken);if(e||taken)goto done;
  e=ssx3_player_ground_lean_air(p,s,&taken);if(e||taken)goto done;
  e=ssx3_player_jump_buttons(p,s,(uint8_t)(packet->first>>15)&1u,(uint8_t)(packet->first>>16)&1u,&taken);if(e||taken)goto done;
- e=ssx3_player_control_boost(p,t,(packet->first>>14)&1u,(packet->first>>13)&1u);if(e)goto done;
+ e=ssx3_player_control_boost_step(p,t,(packet->first>>14)&1u,(packet->first>>13)&1u,s);if(e)goto done;
  ssx3_player_control_pose_channels(p,t,0.0f,0.0f);
  if(p->reset.value_390){
   float input=clamp(ssx3_player_input_axis6(packet->first,24),-0.5f,0.5f);
@@ -190,10 +190,10 @@ int ssx3_player_trick_return_frame(struct ssx3_player *p,const struct ssx3_playe
  e=ssx3_player_recovery_handoff(p,s,(packet->first>>12)&1u,0,&taken);if(e||taken)goto done;
  e=ssx3_player_ground_reaction(p,s,t,&taken);if(e||taken)goto done;
  if(p->physics.mode==1){
-  e=ssx3_player_control_boost(p,t,0,0);if(e)goto done;
+  e=ssx3_player_control_boost_step(p,t,0,0,s);if(e)goto done;
   ssx3_player_control_steer_channel(p,t,0.0f);
  }else{
-  e=ssx3_player_control_boost(p,t,(packet->first>>14)&1u,(packet->first>>13)&1u);if(e)goto done;
+  e=ssx3_player_control_boost_step(p,t,(packet->first>>14)&1u,(packet->first>>13)&1u,s);if(e)goto done;
   if(p->physics.mode==4)ssx3_player_control_channel_29c(p,t,ssx3_player_input_axis6(packet->first,21));
   else{
    float steer=ssx3_player_input_axis6(packet->first,15);
@@ -238,7 +238,7 @@ int ssx3_player_air_input_frame(struct ssx3_player *p,const struct ssx3_player_r
  float x=ssx3_player_input_axis6(packet->first,24),y=ssx3_player_input_axis6(packet->second,0);
  if(packet->first&0x2000u){e=ssx3_player_wall_attempt(p,s,&taken);if(e||taken)goto done;y=1.0f;}
  e=ssx3_player_ground_reaction(p,s,t,&taken);if(e||taken)goto done;
- e=ssx3_player_control_boost(p,t,0,0);if(e)goto done;
+ e=ssx3_player_control_boost_step(p,t,0,0,s);if(e)goto done;
  int32_t input_index=(int8_t)(packet->first>>16);
  if(p->physics.special_motion.phase&&p->physics.special_motion.index==-1)p->physics.special_motion.index=input_index;
  if(input_index!=p->physics.special_motion.index||input_index==-1)p->physics.special_motion.phase=0;
@@ -296,7 +296,7 @@ int ssx3_player_contact_recovery_frame(struct ssx3_player *p,const struct ssx3_p
   }
   if(p->physics.mode!=0)goto done;
   ssx3_player_control_steer_channel(p,t,ssx3_native_original_compare_f32(p->channels[SSX3_PLAYER_BEND_260].current,0.0f)==SSX3_NUM_GREATER?0.1f:-0.1f);
-  e=ssx3_player_control_boost(p,t,0,0);if(e)goto done;
+  e=ssx3_player_control_boost_step(p,t,0,0,s);if(e)goto done;
   p->rotation_348=0.0f;choice=0xbu;
   if(ssx3_native_original_compare_f32(p->surface_normal[2],0.8f)==SSX3_NUM_LESS)
    ssx3_player_control_pose_channels(p,t,0.0f,0.0f);
@@ -405,7 +405,7 @@ int ssx3_player_landing_frame(struct ssx3_player *p,const struct ssx3_player_res
   }
  }
  p->physics.landing.index=index;
- e=ssx3_player_control_boost(p,t,(packet->first>>16)&1u,(packet->first>>15)&1u);if(e)goto done;
+ e=ssx3_player_control_boost_step(p,t,(packet->first>>16)&1u,(packet->first>>15)&1u,s);if(e)goto done;
  ssx3_player_control_channel_29c(p,t,ssx3_player_input_axis6(packet->first,25));
  ssx3_player_control_pose_channels(p,t,0.0f,0.0f);
  e=ssx3_player_update_reaction(p,s);if(e)goto done;
@@ -453,7 +453,7 @@ int ssx3_player_special_trick_frame(struct ssx3_player *p,const struct ssx3_play
    p->load_prefix.character_mask,row[6],s->render_world->identity_transform);
   goto done;
  }
- e=ssx3_player_control_boost(p,t,(packet->first>>14)&1u,(packet->first>>13)&1u);if(e)goto done;
+ e=ssx3_player_control_boost_step(p,t,(packet->first>>14)&1u,(packet->first>>13)&1u,s);if(e)goto done;
  ssx3_player_control_channel_29c(p,t,ssx3_player_input_axis6(packet->first,23));
  ssx3_player_control_pose_channels(p,t,0.0f,0.0f);
  struct ssx3_player_channel *c=&p->channels[SSX3_PLAYER_CHANNEL_6];
