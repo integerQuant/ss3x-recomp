@@ -122,6 +122,7 @@ static int empty_danger(const struct ssx3_danger_manager *d)
 static int32_t signed_word(uint32_t x){int32_t n;memcpy(&n,&x,4);return n;}
 int ssx3_player_manager_frame_empty(struct ssx3_player_manager *m,const struct ssx3_player_reset_services *s)
 {
+ if(m&&(m->state3_pose_frame.stage||m->cancellations.pose.active))return EBUSY;
  if(m&&m->danger&&m->danger->registration_error)return m->danger->registration_error;
  if(m&&(m->shutdown_stage||(m->danger&&m->danger->frame_stage)))return EBUSY;
  if(!m||!s||!m->constructed||m->construction_error||s->players!=m||s->module!=m->gameplay||
@@ -183,7 +184,7 @@ int ssx3_player_manager_begin_populated(struct ssx3_player_manager *m,
     m->phase_retire_kind||m->phase_rebuild_stage||m->phase_append_stage||m->course_reset_stage||
     m->transition_reset_stage||m->sound_start_borrowers||m->actor_registry_borrowers||
     m->state3_prefix_stage||m->state3_preframe.stage||m->state3_input.stage||m->state3_control.stage||
-    m->state3_animation.stage||m->state3_pose_frame.stage||m->state3_course_progress.stage||
+    m->state3_animation.stage||(m->state3_pose_frame.stage||m->cancellations.pose.active)||m->state3_course_progress.stage||
     m->state3_effect_frame.stage||m->state3_post_effects.stage||m->state3_wake_frame.stage||m->state3_spark_frame.stage||m->mission_construct.stage||m->frame.active||m->state3_physics_effects.active||m->state3_through_physics_effects.stage)return EBUSY;
  if(m->gameplay->views||m->gameplay->course_input||m->gameplay->state_two.active||
     m->gameplay->state_three.stage||m->gameplay->state_three_update.stage||

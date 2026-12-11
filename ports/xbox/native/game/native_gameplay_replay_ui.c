@@ -189,8 +189,10 @@ static int replay_input_continue(struct replay_context *s,int *consumed,int *err
   }
   int e=replay_stack_pop(s);if(e){*error=e;return 0;}s->popup=0;s->input_stage=0;return 1;
  }
- if(s->input_stage==4){int done=0;int e=replay_stop_continue(s,1,&done);if(!done){*error=e?e:EBUSY;return 0;}if(e){*error=e;return 0;}s->input_stage=5;}
- if(s->input_stage==5){int e=ssx3_gameplay_replay_save_open(s->game,&s->save_child);if(e){*error=e;return 0;}
+ if(s->input_stage==4){int done=0;int e=replay_stop_continue(s,1,&done);if(!done){if(e&&!s->stop_pending){struct ssx3_native_replay_timeline *t=r->timeline;
+   fprintf(stderr,"REPLAY_SAVE_FAILURE phase=stop error=%d state=%d timeline=%u saved=%u restore=%u camera=%u view=%u retained=%u\n",e,r->state,t?t->stage:0,t?t->saved.stage:0,t?t->saved.restore.stage:0,t?t->camera.stage:0,t?t->view:0,s->stop_retained);}
+   *error=e?e:EBUSY;return 0;}if(e){*error=e;return 0;}s->input_stage=5;}
+ if(s->input_stage==5){int e=ssx3_gameplay_replay_save_open(s->game,&s->save_child);if(e){fprintf(stderr,"REPLAY_SAVE_FAILURE phase=open error=%d child=%u\n",e,s->save_child!=NULL);*error=e;return 0;}
   if(!s->save_child||!s->save_child->registered){*error=EIO;return 0;}s->save_child=NULL;s->input_stage=6;}
  if(s->input_stage==6){int e=replay_stack_pop(s);if(e){*error=e;return 0;}s->input_stage=0;return 1;}
  *error=EINVAL;return 0;

@@ -42,7 +42,7 @@ int ssx3_replay_restore_scope_begin(struct ssx3_replay_restore_scope *o,struct s
     (g->state_thirteen.stage==7||(g->restart_request.branch==14&&g->state_fourteen.select_stage==4&&g->state_fourteen.stage==4))));
   if(!admitted_parent)return EBUSY;
  }
- if(!g->module_parent||!g->module_parent->source_actor)return ENODATA;
+ if(!g->module_parent||!g->module_parent->source_actor){fprintf(stderr,"REPLAY_RESTORE_ADMISSION_FAILURE provider=source_actor parent=%u actor=%u\n",g->module_parent!=NULL,g->module_parent&&g->module_parent->source_actor!=NULL);return ENODATA;}
  struct ssx3_native_actor *actor=g->module_parent->source_actor;
  if(!ssx3_native_actor_is_current(actor))return EPERM;
  if(g->activation.stage||g->replay_draw_operation)return EBUSY;
@@ -157,7 +157,7 @@ int ssx3_replay_restore_continue_scoped(struct ssx3_replay_restore *o,struct ssx
 {
  if(!o||!g||!g->constructed||!f||!renderer||!sound||!done)return EINVAL;
  *done=0;
- if(!g->module_parent||!g->module_parent->source_actor)return ENODATA;
+ if(!g->module_parent||!g->module_parent->source_actor){fprintf(stderr,"REPLAY_RESTORE_ADMISSION_FAILURE provider=source_actor parent=%u actor=%u\n",g->module_parent!=NULL,g->module_parent&&g->module_parent->source_actor!=NULL);return ENODATA;}
  if(!ssx3_native_actor_is_current(g->module_parent->source_actor))return EPERM;
  if(o->stage&&(o->game!=g||o->frame!=f||o->renderer!=renderer||o->sound!=sound))return EBUSY;
  if(o->stage&&(scope!=o->scope_loan||!ssx3_replay_restore_scope_current(g)))return EBUSY;
@@ -165,7 +165,9 @@ int ssx3_replay_restore_continue_scoped(struct ssx3_replay_restore *o,struct ssx
  if(o->error)return o->error;o->pending=0;
  if(!o->stage){
   if(f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1)return ENOTSUP;
-  if(!g->process||!g->process->frontend||!g->process->frontend->services||!g->process->frontend->renderer_owner||!g->process->frontend->renderer_owner||!g->world||!g->players||!g->actor_registry||!g->actor_registry->script_loan||!g->crowd2d||!g->crowd3d||!g->effect_groups||!g->players->focus||!g->surface_effects)return ENODATA;
+  if(!g->process||!g->process->frontend||!g->process->frontend->services||!g->process->frontend->renderer_owner||!g->process->frontend->renderer_owner||!g->world||!g->players||!g->actor_registry||!g->actor_registry->script_loan||!g->crowd2d||!g->crowd3d||!g->effect_groups||!g->players->focus||!g->surface_effects){
+   struct ssx3_native_first_state_process *front=g->process?g->process->frontend:NULL;
+   fprintf(stderr,"REPLAY_RESTORE_ADMISSION_FAILURE process=%u frontend=%u services=%u renderer_owner=%u world=%u players=%u registry=%u script=%u crowd2d=%u crowd3d=%u effects=%u focus=%u surface=%u\n",g->process!=NULL,front!=NULL,front&&front->services!=NULL,front&&front->renderer_owner!=NULL,g->world!=NULL,g->players!=NULL,g->actor_registry!=NULL,g->actor_registry&&g->actor_registry->script_loan!=NULL,g->crowd2d!=NULL,g->crowd3d!=NULL,g->effect_groups!=NULL,g->players&&g->players->focus!=NULL,g->surface_effects!=NULL);return ENODATA;}
   if(scope){if(scope!=g->replay_restore_scope||scope->game!=g||scope->restore_users||!ssx3_replay_restore_scope_current(g))return EBUSY;}
   else if(g->replay_restore_active||g->replay_restore_scope)return EBUSY;
   if(g->state_service.module_snapshot_active||g->world->closing||g->module_stop_active||g->module_runtime_unpublished)return EBUSY;

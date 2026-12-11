@@ -1,0 +1,25 @@
+#ifndef SSX3_NATIVE_PLAYER_STEP_H
+#define SSX3_NATIVE_PLAYER_STEP_H
+struct ssx3_player_manager;
+struct ssx3_player_step;
+struct ssx3_sound_cancel_outcome;
+struct ssx3_player_reset_services;
+int ssx3_player_manager_dispatch_countdown_owned(struct ssx3_player_manager *,const struct ssx3_player_step *);
+int ssx3_player_manager_update_proximity_owned(struct ssx3_player_manager *,const struct ssx3_player_reset_services *,const struct ssx3_player_step *);
+int ssx3_player_manager_proximity_abort_continue_owned(struct ssx3_player_manager *,struct ssx3_sound_cancel_outcome *,const struct ssx3_player_step *);
+int ssx3_player_step_admit(const struct ssx3_player_manager *,const struct ssx3_player_step *);
+int ssx3_player_manager_state3_prefix_owned(struct ssx3_player_manager *,int *,const struct ssx3_player_step *);
+int ssx3_player_manager_state3_prefix_abort_continue_owned(struct ssx3_player_manager *,struct ssx3_sound_cancel_outcome *,const struct ssx3_player_step *);
+int ssx3_player_manager_state3_preframe24_owned(struct ssx3_player_manager *,int *,const struct ssx3_player_step *);
+int ssx3_player_manager_state3_preframe24_abort_continue_owned(struct ssx3_player_manager *,struct ssx3_sound_cancel_outcome *,const struct ssx3_player_step *);
+int ssx3_player_manager_state3_through_input_owned(struct ssx3_player_manager *,int *,const struct ssx3_player_step *);
+int ssx3_player_manager_state3_through_input_abort_continue_owned(struct ssx3_player_manager *,struct ssx3_sound_cancel_outcome *,const struct ssx3_player_step *);
+int ssx3_player_manager_state3_through_control_owned(struct ssx3_player_manager *,int *,const struct ssx3_player_step *);
+int ssx3_player_manager_state3_through_control_abort_continue_owned(struct ssx3_player_manager *,struct ssx3_sound_cancel_outcome *,const struct ssx3_player_step *);
+int ssx3_player_manager_state3_through_animation_owned(struct ssx3_player_manager *,int *,const struct ssx3_player_step *);
+int ssx3_player_manager_state3_through_animation_abort_continue_owned(struct ssx3_player_manager *,struct ssx3_sound_cancel_outcome *,const struct ssx3_player_step *);
+
+int ssx3_player_step_bind(struct ssx3_player_manager *);
+int ssx3_player_step_validate(const struct ssx3_player_manager *);
+int ssx3_player_step_run(struct ssx3_player_manager *,int *completed);
+#endif

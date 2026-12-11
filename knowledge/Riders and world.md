@@ -109,3 +109,25 @@ Implement missing original producers and callers instead.
 Code: [rider initialization](../ports/xbox/native/game/native_player_process.c), [path regions](../ports/xbox/native/game/native_player_track_regions.c),
 [course progress](../ports/xbox/native/game/native_player_manager_state3_course_progress.c), [course transitions](../ports/xbox/native/game/native_gameplay_state_transition.c).
 See [Replay](Replay.md), [HUD/frontend](HUD%20and%20frontend.md) and [evidence](Evidence.md).
+
+## Rider pose discrepancies
+
+The owner reports feet clipping the snowboard, misplaced floor-clipping riders in
+the Metro City intro with an approximately 45-degree tilt, and occasional airborne
+trick-release snaps to neutral. These are separate observations without a reliable
+transition-specific reproduction.
+
+The primary skinned mesh draw incorrectly used unscaled bone matrices. Original
+pose generation produces both unscaled and scaled matrices; its primary palette
+multiplies the scaled matrices by inverse binds. Native now uses that same source
+and multiplication order for shared/separate mesh variants. The secondary draw
+intentionally retains its original unscaled source. Matrix allocation, initial
+identity scale, rider scale and pose-matrix update consumers were reviewed.
+This is a candidate for the foot/board discrepancy, not verified visual repair.
+Production-title compilation passed; runtime appearance qualification is pending.
+
+Reviewed marker angle extraction, relative-frame composition, board-relative foot
+IK, trick phases, ordinary animation-event intervals/advancement and the examined
+completion callback match original evidence. No demonstrated intro-placement or
+trick-exit defect follows from those matches; the exact actor/marker/animation and
+transition state remain open. No guessed offsets or replacement blend were added.

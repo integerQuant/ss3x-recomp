@@ -123,11 +123,32 @@ passed. No game/window/test execution or visible sequence acceptance is claimed.
 
 ## High-refresh rendering and 90 Hz physics
 
-The owner requests research for rendering above 60 fps with physics fixed at
-90 Hz, capped independently of rendering. This is a proposed timing change, not
-implemented behavior. The original 60 Hz path remains the comparison reference;
-it is not a substitute for the requested actual 90 Hz physics target. No build,
-game/window/test execution or image inspection accompanies this research.
+The owner authorizes implementation of rendering above 60 fps with physics fixed
+at 90 Hz, capped independently of rendering. The original 60 Hz path remains the
+comparison reference; actual 90 Hz physics and independently sampled visual states
+are not yet enabled. The first connected package establishes owned Player step
+boundaries while preserving current cadence and original arithmetic.
+
+### Owned Player step
+
+[The Player step](../ports/xbox/native/game/native_player_step.c) binds the actual
+manager tick and selected roster for the existing first-physics, animation, pose,
+second-physics, matrix and nearby-loan retirement sequence. Human, Computer,
+actor and Mission selection retains its real frame admission; the standalone
+component route retains its existing two-Human boundary. Roster changes, reentry,
+reset and Replay snapshots cannot overtake retained work. The real enclosing
+manager publishes its legacy tick only after all its original later work completes.
+Cancellation joins precursor operations and actual query loans before releasing
+the bound roster; operation and cleanup failures remain distinct.
+
+This is a native ownership prerequisite for separating physics from legacy logic,
+not a new solver rate or an interpolated renderer. Main and independent review and optimized Debug title/lifecycle compilation passed.
+A CPU-only check uses real gameplay/manager constructors, repeats no-step
+cancellation, verifies cleared cancellation ownership and retires both owners.
+It passed without media, window or gameplay execution. Positive physics/pose work,
+nonempty query loans and cross-rate behavior are not qualified by that check. Ordered
+contact/event delivery, current moving-world geometry, per-step continuous/discrete
+adaptation, rate-aware Replay and immutable visual sampling remain required below.
 
 ### What the current source establishes
 

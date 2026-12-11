@@ -60,7 +60,7 @@ int ssx3_player_manager_set_ranking(struct ssx3_player_manager *m,int32_t kind)
  if(m&&m->shutdown_stage)return EBUSY;
  if(!m||!m->constructed)return EINVAL;
  if(m->populated_init.stage)return EBUSY;
- if(m->state3_preframe.stage||m->state3_input.stage||m->state3_control.stage||m->state3_animation.stage||m->state3_pose_frame.stage||m->state3_course_progress.stage||m->state3_effect_frame.stage||m->state3_post_effects.stage||m->state3_wake_frame.stage||m->state3_spark_frame.stage||m->mission_construct.stage||m->frame.active||m->state3_physics_effects.active||m->state3_through_physics_effects.stage)return EBUSY;
+ if(m->state3_preframe.stage||m->state3_input.stage||m->state3_control.stage||m->state3_animation.stage||(m->state3_pose_frame.stage||m->cancellations.pose.active)||m->state3_course_progress.stage||m->state3_effect_frame.stage||m->state3_post_effects.stage||m->state3_wake_frame.stage||m->state3_spark_frame.stage||m->mission_construct.stage||m->frame.active||m->state3_physics_effects.active||m->state3_through_physics_effects.stage)return EBUSY;
  if(m->player_count<0||m->player_count>6)return ERANGE;
  m->ranking_kind=kind;
  for(int32_t i=0;i<m->player_count;i++){if(!m->players[i])return ENODATA;m->players[i]->course_rank_164=kind?i:0;}
@@ -86,7 +86,7 @@ int ssx3_player_manager_adopt_human(struct ssx3_player_manager *m,struct ssx3_pl
 {
  if(m&&m->shutdown_stage)return EBUSY;
  if(!m||!slot||!*slot||!m->constructed||m->construction_error)return EINVAL;
- if(m->populated_init.stage||m->sound_start_borrowers||m->state3_preframe.stage||m->state3_input.stage||m->state3_control.stage||m->state3_animation.stage||m->state3_pose_frame.stage||m->state3_course_progress.stage||m->state3_effect_frame.stage||m->state3_post_effects.stage||m->state3_wake_frame.stage||m->state3_spark_frame.stage||m->mission_construct.stage||m->frame.active||m->state3_physics_effects.active||m->state3_through_physics_effects.stage)return EBUSY;
+ if(m->populated_init.stage||m->sound_start_borrowers||m->state3_preframe.stage||m->state3_input.stage||m->state3_control.stage||m->state3_animation.stage||(m->state3_pose_frame.stage||m->cancellations.pose.active)||m->state3_course_progress.stage||m->state3_effect_frame.stage||m->state3_post_effects.stage||m->state3_wake_frame.stage||m->state3_spark_frame.stage||m->mission_construct.stage||m->frame.active||m->state3_physics_effects.active||m->state3_through_physics_effects.stage)return EBUSY;
  struct ssx3_player_human *h=*slot;struct ssx3_player *p=&h->player;
  if(ssx3_player_human_gameplay(h)!=m->gameplay)return EINVAL;
  if(p->manager_owner||p->load_state!=7||p->load_reset_pending||p->load_error||p->reset.failure||!p->input)return EBUSY;
@@ -104,7 +104,7 @@ int ssx3_player_manager_retire_human_continue(struct ssx3_player_manager *m,unsi
  if(m&&m->shutdown_stage)return EBUSY;
  if(!m||i>=2||!m->owned_humans[i])return EINVAL;
  if(m->populated_init.stage)return EBUSY;
- if(m->sound_start_borrowers||m->state3_prefix_stage||m->state3_preframe.stage||m->state3_input.stage||m->state3_control.stage||m->state3_animation.stage||m->state3_pose_frame.stage||m->state3_course_progress.stage||m->state3_effect_frame.stage||m->state3_post_effects.stage||m->state3_wake_frame.stage||m->state3_spark_frame.stage||m->mission_construct.stage||m->frame.active||m->state3_physics_effects.active||m->state3_through_physics_effects.stage||m->transition_reset_stage||m->course_reset_stage||(m->gameplay&&(m->gameplay->state_two.active||m->gameplay->state_three.stage||m->gameplay->state_three_update.stage||m->gameplay->state_service.state_four_stage))||(m->gameplay&&(m->gameplay->state_service.state_one_stage||m->gameplay->state_service.state_one_update_stage))||(i==0&&m->gameplay&&m->gameplay->course_input))return EBUSY;
+ if(m->sound_start_borrowers||m->state3_prefix_stage||m->state3_preframe.stage||m->state3_input.stage||m->state3_control.stage||m->state3_animation.stage||(m->state3_pose_frame.stage||m->cancellations.pose.active)||m->state3_course_progress.stage||m->state3_effect_frame.stage||m->state3_post_effects.stage||m->state3_wake_frame.stage||m->state3_spark_frame.stage||m->mission_construct.stage||m->frame.active||m->state3_physics_effects.active||m->state3_through_physics_effects.stage||m->transition_reset_stage||m->course_reset_stage||(m->gameplay&&(m->gameplay->state_two.active||m->gameplay->state_three.stage||m->gameplay->state_three_update.stage||m->gameplay->state_service.state_four_stage))||(m->gameplay&&(m->gameplay->state_service.state_one_stage||m->gameplay->state_service.state_one_update_stage))||(i==0&&m->gameplay&&m->gameplay->course_input))return EBUSY;
  struct ssx3_player *p=&m->owned_humans[i]->player;int32_t n=p->selection_index;
  if(m->human_count!=(int32_t)i+1||m->player_count!=n+1||n<0||n>=6||
     m->humans[i]!=p||m->players[n]!=p)return EBUSY;
@@ -136,6 +136,7 @@ int ssx3_player_manager_commit_and_reset_metrics(struct ssx3_player_manager *m,s
 {
  if(!m||!m->constructed||!services||!index||!phase)return EINVAL;
  if(m->shutdown_stage||m->populated_init.stage)return EBUSY;
+ if((m->state3_pose_frame.stage||m->cancellations.pose.active)&&!m->frame.active)return EBUSY;
  if(m->frame.active){
   if(!m->frame_executing||m->frame.error||!m->frame_operation||!m->gameplay||!m->gameplay->process||
      !m->gameplay->process->callbacks||!ssx3_process_callbacks_is_actor(m->gameplay->process->callbacks)||
@@ -251,7 +252,7 @@ int ssx3_player_manager_close(struct ssx3_player_manager *manager)
  if(manager->shutdown_stage)return EBUSY;
  if(manager->populated_init.stage)return EBUSY;
  if((manager->gameplay&&(manager->gameplay->course_input||manager->gameplay->state_service.state_one_stage||manager->gameplay->state_service.state_one_update_stage))||manager->course_reset_stage||manager->mission_construct.stage||manager->phase_construct.kind||manager->phase_retire_kind||manager->phase_rebuild_owner||manager->mission_retire_owner||manager->mission_construct_owner||manager->phase_rebuild_stage||manager->phase_append_stage||
-    manager->sound_start_borrowers||manager->state3_prefix_stage||manager->state3_preframe.stage||manager->state3_input.stage||manager->state3_control.stage||manager->state3_animation.stage||manager->state3_pose_frame.stage||manager->state3_course_progress.stage||manager->state3_effect_frame.stage||manager->state3_post_effects.stage||manager->state3_wake_frame.stage||manager->state3_spark_frame.stage||manager->mission_construct.stage||manager->frame.active||manager->state3_physics_effects.active||manager->state3_through_physics_effects.stage||manager->transition_reset_stage||(manager->gameplay&&(manager->gameplay->state_two.active||manager->gameplay->state_three.stage||manager->gameplay->state_three_update.stage||manager->gameplay->state_service.state_four_stage))||manager->actor_registry_borrowers||(manager->gameplay&&manager->gameplay->player_borrowers)||
+    manager->sound_start_borrowers||manager->state3_prefix_stage||manager->state3_preframe.stage||manager->state3_input.stage||manager->state3_control.stage||manager->state3_animation.stage||(manager->state3_pose_frame.stage||manager->cancellations.pose.active)||manager->state3_course_progress.stage||manager->state3_effect_frame.stage||manager->state3_post_effects.stage||manager->state3_wake_frame.stage||manager->state3_spark_frame.stage||manager->mission_construct.stage||manager->frame.active||manager->state3_physics_effects.active||manager->state3_through_physics_effects.stage||manager->transition_reset_stage||(manager->gameplay&&(manager->gameplay->state_two.active||manager->gameplay->state_three.stage||manager->gameplay->state_three_update.stage||manager->gameplay->state_service.state_four_stage))||manager->actor_registry_borrowers||(manager->gameplay&&manager->gameplay->player_borrowers)||
     manager->player_count||manager->human_count||manager->computer_count||
     manager->computer_actor_count||manager->mission_count)return EBUSY;
  for(unsigned i=0;i<6;i++)if(manager->players[i])return EBUSY;
@@ -269,6 +270,7 @@ int ssx3_player_manager_initialize_proximity(struct ssx3_player_manager *m)
 {
  if(m&&m->shutdown_stage)return EBUSY;
  if(!m||!m->constructed)return EINVAL;
+ if((m->state3_pose_frame.stage||m->cancellations.pose.active))return EBUSY;
  if(m->player_count<0||m->player_count>6)return ERANGE;
  for(int32_t i=0;i<m->player_count;i++)if(!m->players[i])return ENODATA;
  for(int32_t i=0;i<m->player_count;i++){
@@ -294,6 +296,7 @@ int ssx3_player_manager_clear_frame_gate(struct ssx3_player_manager *m,int actor
  if(!m||!m->constructed||(actors!=0&&actors!=1)||!m->gameplay||!m->gameplay->world||
     !m->gameplay->world->render||!m->gameplay->world->render->renderer)return EINVAL;
  if(m->populated_init.stage)return EBUSY;
+ if((m->state3_pose_frame.stage||m->cancellations.pose.active))return EBUSY;
  int32_t count=actors?m->computer_actor_count:m->computer_count;
  struct ssx3_player **players=actors?m->computer_actors:m->computers;
  if(count<0||count>5)return ERANGE;
@@ -502,7 +505,7 @@ static int rebuild_computers(struct ssx3_player_manager *m,struct ssx3_game_serv
  if(m&&m->shutdown_stage)return EBUSY;
  if(!m||!m->constructed||!m->gameplay||!m->gameplay->process||!services)return EINVAL;
  if(m->populated_init.stage)return EBUSY;
- if(m->sound_start_borrowers||m->state3_preframe.stage||m->state3_input.stage||m->state3_control.stage||m->state3_animation.stage||m->state3_pose_frame.stage||m->state3_course_progress.stage||m->state3_effect_frame.stage||m->state3_post_effects.stage||m->state3_wake_frame.stage||m->state3_spark_frame.stage||m->mission_construct.stage||m->frame.active||m->state3_physics_effects.active||m->state3_through_physics_effects.stage)return EBUSY;
+ if(m->sound_start_borrowers||m->state3_preframe.stage||m->state3_input.stage||m->state3_control.stage||m->state3_animation.stage||(m->state3_pose_frame.stage||m->cancellations.pose.active)||m->state3_course_progress.stage||m->state3_effect_frame.stage||m->state3_post_effects.stage||m->state3_wake_frame.stage||m->state3_spark_frame.stage||m->mission_construct.stage||m->frame.active||m->state3_physics_effects.active||m->state3_through_physics_effects.stage)return EBUSY;
  int e,present,native;
  if(!m->phase_rebuild_stage){m->source_90=0;m->phase_rebuild_stage=1;}
  if(m->phase_rebuild_stage==1){
@@ -551,7 +554,7 @@ int ssx3_player_manager_append_actors(struct ssx3_player_manager *m,struct ssx3_
  if(m&&m->shutdown_stage)return EBUSY;
  if(!m||!m->constructed||!m->gameplay||!m->gameplay->process||!services)return EINVAL;
  if(m->populated_init.stage)return EBUSY;
- if(m->sound_start_borrowers||m->state3_preframe.stage||m->state3_input.stage||m->state3_control.stage||m->state3_animation.stage||m->state3_pose_frame.stage||m->state3_course_progress.stage||m->state3_effect_frame.stage||m->state3_post_effects.stage||m->state3_wake_frame.stage||m->state3_spark_frame.stage||m->mission_construct.stage||m->frame.active||m->state3_physics_effects.active||m->state3_through_physics_effects.stage)return EBUSY;
+ if(m->sound_start_borrowers||m->state3_preframe.stage||m->state3_input.stage||m->state3_control.stage||m->state3_animation.stage||(m->state3_pose_frame.stage||m->cancellations.pose.active)||m->state3_course_progress.stage||m->state3_effect_frame.stage||m->state3_post_effects.stage||m->state3_wake_frame.stage||m->state3_spark_frame.stage||m->mission_construct.stage||m->frame.active||m->state3_physics_effects.active||m->state3_through_physics_effects.stage)return EBUSY;
  int e,present,native;
  if(!m->phase_append_stage){e=ssx3_game_services_kind_access(services,0,&present);if(e)return e;if(!present)return ENODATA;
   if(m->gameplay->process->game_mode.selection.session!=0)return 0;
@@ -637,6 +640,7 @@ int ssx3_player_manager_load_first_pending(struct ssx3_player_manager *m)
  if(m&&m->shutdown_stage)return EBUSY;
  if(!m||!m->constructed||!m->gameplay||!m->gameplay->process||!m->gameplay->world)return EINVAL;
  if(m->populated_init.stage)return EBUSY;
+ if((m->state3_pose_frame.stage||m->cancellations.pose.active))return EBUSY;
  if(m->mission_construct.stage||m->phase_construct.kind||m->phase_retire_kind)return EBUSY;
  if(m->player_count<0||m->player_count>6)return ERANGE;
  struct ssx3_player *p=NULL;
@@ -697,7 +701,7 @@ int ssx3_player_manager_course_reset_inputs(struct ssx3_player_manager *m,struct
 static int reset_for_course(struct ssx3_player_manager *m,struct ssx3_game_services_owner *services,int ranking,int full,const void *caller,int *pending)
 {
  if(pending)*pending=0;
- if(m&&(m->mission_construct.stage||m->frame.active||m->state3_physics_effects.active||m->state3_through_physics_effects.stage))return EBUSY;
+ if(m&&(m->mission_construct.stage||m->frame.active||(m->state3_pose_frame.stage||m->cancellations.pose.active)||m->state3_physics_effects.active||m->state3_through_physics_effects.stage))return EBUSY;
  if(m&&(m->shutdown_stage||m->phase_rebuild_owner))return EBUSY;
  if(!m||!m->constructed||!m->gameplay||!m->gameplay->process||!services||!caller||(ranking!=0&&ranking!=1))return EINVAL;
  if(m->course_reset_owner&&m->course_reset_owner!=caller)return EBUSY;
@@ -801,7 +805,7 @@ int ssx3_player_manager_transition_reset_owned_attempt(struct ssx3_player_manage
  if(m&&(m->shutdown_stage||m->phase_rebuild_owner))return EBUSY;
  if(!m||!m->constructed||!m->gameplay||!services||!m->focus||!m->danger)return EINVAL;
  if(m->populated_init.stage)return EBUSY;
- if(m->state3_preframe.stage||m->state3_input.stage||m->state3_control.stage||m->state3_animation.stage||m->state3_pose_frame.stage||m->state3_course_progress.stage||m->state3_effect_frame.stage||m->state3_post_effects.stage||m->state3_wake_frame.stage||m->state3_spark_frame.stage||m->mission_construct.stage||m->frame.active||m->state3_physics_effects.active||m->state3_through_physics_effects.stage)return EBUSY;
+ if(m->state3_preframe.stage||m->state3_input.stage||m->state3_control.stage||m->state3_animation.stage||(m->state3_pose_frame.stage||m->cancellations.pose.active)||m->state3_course_progress.stage||m->state3_effect_frame.stage||m->state3_post_effects.stage||m->state3_wake_frame.stage||m->state3_spark_frame.stage||m->mission_construct.stage||m->frame.active||m->state3_physics_effects.active||m->state3_through_physics_effects.stage)return EBUSY;
  if(!m->transition_reset_stage){
   struct ssx3_gameplay_actor_registry *a=m->gameplay->actor_registry;
   if(!a||a->manager!=m||a->changes.focus!=m->focus)return ENODATA;

@@ -855,8 +855,10 @@ existing offscreen Vulkan check confirms individual and batched counts of 16 and
 out-of-range rejection, unchanged output pixels and final retirement. The fixture's
 stale empty-detail assertion now reads the actual weather collection. This checks
 the backend/capture/Replay component; the complete Source/Main gameplay path and
-late-region FPS benefit after batching remain unqualified. No further game/window
-run is scoped.
+late-region FPS benefit was initially unqualified. The owner subsequently reports
+the framerate drop seems fixed on the batched-query build. That is finite manual
+acceptance of the reported slowdown, without a new post-batching time series or
+cross-course performance/stability claim. No further game/window run is scoped.
 
 Optional attribution records original policy/value/views, last query coordinates,
 current layer, draw attempts/declines, flush reasons, cache activity and aggregated

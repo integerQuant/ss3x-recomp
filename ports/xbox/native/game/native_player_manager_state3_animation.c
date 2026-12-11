@@ -1,3 +1,4 @@
+#include "native_player_step.h"
 #include "native_player_manager_frame.h"
 #include "native_player_manager_state3_animation.h"
 #include "native_player_manager_state3_input.h"
@@ -92,13 +93,16 @@ static int animation_219b0(struct ssx3_player *p,struct ssx3_player_manager *m,
  return 0;
 }
 int ssx3_player_manager_state3_through_animation(struct ssx3_player_manager *m,int *completed)
+{return ssx3_player_manager_state3_through_animation_owned(m,completed,NULL);}
+int ssx3_player_manager_state3_through_animation_owned(struct ssx3_player_manager *m,int *completed,const struct ssx3_player_step *owner)
 {
  if(!m||!completed||!m->constructed)return EINVAL;*completed=0;
+ if(ssx3_player_step_admit(m,owner))return EBUSY;
  if(m->populated_init.stage||m->mission_construct.stage)return EBUSY;
  if(ssx3_player_manager_cancellation_busy(m))return EBUSY;
  if(m->state3_animation.error)return m->state3_animation.error;
  if(!m->state3_animation.stage)m->state3_animation.stage=1;
- if(m->state3_animation.stage==1){int done=0;int e=ssx3_player_manager_state3_through_control(m,&done);
+ if(m->state3_animation.stage==1){int done=0;int e=ssx3_player_manager_state3_through_control_owned(m,&done,owner);
   if(done)m->state3_animation.stage=2;if(e){m->state3_animation.error=e;return e;}if(!done)return EBUSY;}
  while(m->state3_animation.index<ssx3_player_manager_frame_count(m)){unsigned i=m->state3_animation.index;
   struct ssx3_player *p=ssx3_player_manager_frame_player(m,i);
@@ -111,11 +115,14 @@ int ssx3_player_manager_state3_through_animation(struct ssx3_player_manager *m,i
  memset(&m->state3_animation,0,sizeof m->state3_animation);*completed=1;return 0;
 }
 int ssx3_player_manager_state3_through_animation_abort_continue(struct ssx3_player_manager *m,struct ssx3_sound_cancel_outcome *out)
+{return ssx3_player_manager_state3_through_animation_abort_continue_owned(m,out,NULL);}
+int ssx3_player_manager_state3_through_animation_abort_continue_owned(struct ssx3_player_manager *m,struct ssx3_sound_cancel_outcome *out,const struct ssx3_player_step *owner)
 {
  if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!m)return EINVAL;
+ if(ssx3_player_step_admit(m,owner))return EBUSY;
  struct ssx3_runtime_cancel *c=&m->cancellations.animation;
  ssx3_runtime_cancel_begin(c,m->state3_animation.error);
- {struct ssx3_sound_cancel_outcome child={0};int e=ssx3_player_manager_state3_through_control_abort_continue(m,&child);
+ {struct ssx3_sound_cancel_outcome child={0};int e=ssx3_player_manager_state3_through_control_abort_continue_owned(m,&child,owner);
   ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);}
  memset(&m->state3_animation,0,sizeof m->state3_animation);
  return ssx3_runtime_cancel_complete(c,out);

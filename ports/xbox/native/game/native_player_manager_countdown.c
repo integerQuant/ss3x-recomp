@@ -1,3 +1,4 @@
+#include "native_player_step.h"
 #include "native_player_manager_countdown.h"
 #include "native_player_manager.h"
 #include <stdio.h>
@@ -9,16 +10,22 @@
 #include "native_gameplay_owner.h"
 #include "native_gameplay_state_transition.h"
 int ssx3_player_manager_countdown_enter(struct ssx3_player_manager *m)
-{if(!m||!m->constructed)return EINVAL;if(m->state!=4)return EBUSY;m->source_1c=180;return 0;}
-int ssx3_player_manager_countdown_update(struct ssx3_player_manager *m)
+{if(!m||!m->constructed)return EINVAL;if((m->state3_pose_frame.stage||m->cancellations.pose.active)||m->state!=4)return EBUSY;m->source_1c=180;return 0;}
+static int countdown_update(struct ssx3_player_manager *m,const struct ssx3_player_step *owner)
 {
  if(!m||!m->constructed)return EINVAL;if(m->state!=4)return EBUSY;
+ if(ssx3_player_step_admit(m,owner))return EBUSY;
  if(m->source_1c>0)--m->source_1c;else ssx3_player_manager_set_state(m,5);
  return 0;
 }
+int ssx3_player_manager_countdown_update(struct ssx3_player_manager *m)
+{return countdown_update(m,NULL);}
 
 int ssx3_player_manager_dispatch_countdown(struct ssx3_player_manager *m)
+{return ssx3_player_manager_dispatch_countdown_owned(m,NULL);}
+int ssx3_player_manager_dispatch_countdown_owned(struct ssx3_player_manager *m,const struct ssx3_player_step *owner)
 {
+ if(m&&ssx3_player_step_admit(m,owner)){return EBUSY;}
  if(!m||!m->constructed)return EINVAL;
  if(m->state!=4||m->current_phase!=4)return ENOTSUP;
  if(m->previous_state!=m->state){
@@ -27,7 +34,7 @@ int ssx3_player_manager_dispatch_countdown(struct ssx3_player_manager *m)
   m->state_ticks=0;m->state_three_field_b4=0;
   m->source_1c=180;m->previous_state=m->state;m->previous_phase=0;
  }
- return ssx3_player_manager_countdown_update(m);
+ return countdown_update(m,owner);
 }
 
 /* 15440 and the seven Source state vtables at27CCD4..27CD27. State
@@ -35,6 +42,7 @@ int ssx3_player_manager_dispatch_countdown(struct ssx3_player_manager *m)
 int ssx3_player_manager_dispatch_state(struct ssx3_player_manager *m)
 {
  if(!m||!m->constructed||!m->gameplay)return EINVAL;
+ if((m->state3_pose_frame.stage||m->cancellations.pose.active))return EBUSY;
  if(m->state<1||m->state>7||m->current_phase!=m->state)return ENOTSUP;
  if(m->previous_state!=m->state){
   /* The only effectful exit is Countdown's15640. */

@@ -24,6 +24,19 @@ still requires investigation before removing its guard.
 
 ## Authorized corrections
 
+- Use left-trigger boost in the default native control scheme at the owner's
+  request. Original Xbox shares X between boost and a grab; native substitutes
+  only the alternate map's boost expressions, retaining Jump/UI/grabs/Tweak and
+  recorded Replay packet meaning. [Controller input](Controller%20input.md#boost-binding)
+  owns implementation and acceptance.
+- Restore the omitted Pause opening instrument through the existing Sound voice
+  and monitor path after real pause completion. Preserve exactly-once submission,
+  uncertain admission and retirement errors. [Pause](Pause%20and%20return.md#opening-sound)
+  owns evidence and audible qualification.
+- Use the original scaled bone matrices for the primary skinned mesh palette;
+  retain the secondary draw's original unscaled source. This corrects a demonstrated
+  source mismatch; [riders/world](Riders%20and%20world.md#rider-pose-discrepancies)
+  tracks the reported foot clipping and other unqualified visual effects.
 - Remove the original automatic two-update draw restriction from the native loop.
   Retail applies it in authored camera regions or with multiple views, imposing a
   nominal 30 Hz draw cadence despite 60 Hz updates. The owner requests its removal;

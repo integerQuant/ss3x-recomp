@@ -32,6 +32,12 @@ struct ssx3_danger_manager {
 struct ssx3_player_reset_services;struct ssx3_player_lifecycle_inputs;
 struct ssx3_native_game_action_owner;struct ssx3_native_file_channel;
 struct ssx3_course_input_controller;struct ssx3_native_ui_controller;
+struct ssx3_player_manager;
+struct ssx3_player_step {
+ unsigned stage,index,count,frame_active,executing;int error;uint32_t tick;
+ struct ssx3_player_manager *manager;struct ssx3_player *roster[6],*players[6],*humans[2],*computers[5],*computer_actors[5];
+ struct ssx3_mission_rider *mission;int32_t player_count,human_count,computer_count,computer_actor_count,mission_count;
+};
 struct ssx3_player_manager {
  struct ssx3_player_manager_cancellations cancellations;
  struct ssx3_native_actor_operation *frame_operation;
@@ -82,7 +88,7 @@ struct ssx3_player_manager {
  struct {unsigned stage,index;int error;} state3_input;
  struct {unsigned stage,index;int error;} state3_control;
  struct {unsigned stage,index;int error;} state3_animation;
- struct {unsigned stage,index;int error;} state3_pose_frame;
+ struct ssx3_player_step state3_pose_frame;
  struct {unsigned stage,index;int error;} state3_effect_frame;
  struct {unsigned stage,index,query_active,aborting;int error;struct ssx3_sound_cancel_outcome cancel;} state3_post_effects;
  struct {unsigned stage,index;int error;} state3_wake_frame;

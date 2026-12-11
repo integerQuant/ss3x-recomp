@@ -1,0 +1,133 @@
+#include "native_player_manager_frame.h"
+#include "native_player_step.h"
+#include "native_player_manager_state3_animation.h"
+#include "native_player_manager.h"
+#include "native_player_owner.h"
+#include "native_player_reset.h"
+#include "native_player_physics_frame.h"
+#include "native_menu_animation_update.h"
+#include "native_menu_animation_owner.h"
+#include "native_menu_scene_lifetime.h"
+#include "native_menu_mesh_scene.h"
+#include "native_mesh_hierarchy_asset.h"
+#include "native_menu_scene_pose.h"
+#include "native_gameplay_owner.h"
+#include "native_renderer_numeric.h"
+#include <xmmintrin.h>
+#include "native_renderer_owner.h"
+#include <errno.h>
+#include <string.h>
+
+
+static int translate_scene(struct ssx3_menu_mesh_scene *scene,const float delta[4])
+{
+ if(!scene||!scene->groups||!scene->bone_transforms||!scene->pose_current||!scene->scaled_pose)return ENODATA;
+ for(size_t g=0;g<scene->group_count;g++){
+  const struct ssx3_menu_mesh_scene_group *group=&scene->groups[g];
+  if(!group->hierarchy||group->first_matrix>scene->pose_count||group->hierarchy->count>scene->pose_count-group->first_matrix)return ENODATA;
+  for(size_t j=0;j<group->hierarchy->count;j++){
+   size_t i=group->first_matrix+j;__m128 v=_mm_loadu_ps(delta);
+   _mm_storeu_ps(scene->bone_transforms[i],_mm_add_ps(_mm_loadu_ps(scene->bone_transforms[i]),v));
+   _mm_storeu_ps(scene->pose_current[i]+12,_mm_add_ps(_mm_loadu_ps(scene->pose_current[i]+12),v));
+   _mm_storeu_ps(scene->scaled_pose[i]+12,_mm_add_ps(_mm_loadu_ps(scene->scaled_pose[i]+12),v));
+  }
+ }
+ return 0;
+}
+int ssx3_player_step_admit(const struct ssx3_player_manager *m,const struct ssx3_player_step *owner)
+{
+ if(!m)return EINVAL;
+ if(!m->state3_pose_frame.stage){
+  if(m->state3_pose_frame.executing)return owner==&m->state3_pose_frame?0:EBUSY;
+  return owner||m->cancellations.pose.active?EBUSY:0;
+ }
+ return owner==&m->state3_pose_frame&&owner->executing?0:EBUSY;
+}
+int ssx3_player_step_bind(struct ssx3_player_manager *m)
+{
+ if(!m||m->state3_pose_frame.stage)return EINVAL;
+ struct ssx3_player_step *step=&m->state3_pose_frame;
+ if(step->executing||m->cancellations.pose.active||m->state3_prefix_stage||m->state3_prefix_error||m->state3_preframe.stage||m->state3_preframe.error||
+    m->state3_input.stage||m->state3_input.error||m->state3_control.stage||m->state3_control.error||
+    m->state3_animation.stage||m->state3_animation.error)return EBUSY;
+ unsigned count=ssx3_player_manager_frame_count(m);
+ if(count>6)return ERANGE;
+ for(unsigned i=0;i<count;i++){
+  struct ssx3_player *p=ssx3_player_manager_frame_player(m,i);
+  if(!ssx3_player_manager_frame_owns(m,i,p))return ENODATA;
+ }
+ step->manager=m;step->tick=m->tick;step->count=count;step->frame_active=m->frame.active;
+ for(unsigned i=0;i<count;i++)step->roster[i]=ssx3_player_manager_frame_player(m,i);
+ for(unsigned i=0;i<6;i++)step->players[i]=m->players[i];
+ for(unsigned i=0;i<2;i++)step->humans[i]=m->humans[i];
+ for(unsigned i=0;i<5;i++){step->computers[i]=m->computers[i];step->computer_actors[i]=m->computer_actors[i];}
+ step->mission=m->mission_riders[0];step->player_count=m->player_count;step->human_count=m->human_count;
+ step->computer_count=m->computer_count;step->computer_actor_count=m->computer_actor_count;step->mission_count=m->mission_count;
+ step->stage=1;return 0;
+}
+int ssx3_player_step_validate(const struct ssx3_player_manager *m)
+{
+ if(!m)return EINVAL;
+ const struct ssx3_player_step *step=&m->state3_pose_frame;
+ if(step->manager!=m||!step->stage||step->tick!=m->tick||
+    step->frame_active!=m->frame.active||step->count!=ssx3_player_manager_frame_count(m)||step->count>6)return EBUSY;
+ if(step->frame_active&&m->frame.tick!=step->tick)return EBUSY;
+ if(step->mission!=m->mission_riders[0]||step->player_count!=m->player_count||step->human_count!=m->human_count||
+    step->computer_count!=m->computer_count||step->computer_actor_count!=m->computer_actor_count||step->mission_count!=m->mission_count)return EBUSY;
+ for(unsigned i=0;i<step->count;i++)
+  if(!ssx3_player_manager_frame_owns(m,i,step->roster[i]))return EBUSY;
+ for(unsigned i=0;i<6;i++)if(step->players[i]!=m->players[i])return EBUSY;
+ for(unsigned i=0;i<2;i++)if(step->humans[i]!=m->humans[i])return EBUSY;
+ for(unsigned i=0;i<5;i++)if(step->computers[i]!=m->computers[i]||step->computer_actors[i]!=m->computer_actors[i])return EBUSY;
+ return 0;
+}
+int ssx3_player_step_run(struct ssx3_player_manager *m,int *completed)
+{
+ if(!m||!completed)return EINVAL;*completed=0;
+ if(!m->state3_pose_frame.executing)return EBUSY;
+ int validation=ssx3_player_step_validate(m);if(validation)return validation;
+ if(m->state3_pose_frame.stage<2||m->state3_pose_frame.stage>7)return EINVAL;
+ while(m->state3_pose_frame.stage<=6){
+  while(m->state3_pose_frame.index<m->state3_pose_frame.count){unsigned i=m->state3_pose_frame.index;
+   struct ssx3_player *p=m->state3_pose_frame.roster[i];
+   int valid=ssx3_player_step_validate(m);if(valid)return valid;
+   struct ssx3_player_reset_services s={0};int e=ssx3_player_manager_course_reset_inputs(m,&s);
+   if(!e&&m->state3_pose_frame.stage==2)e=ssx3_player_physics_first_phase(p,&s);
+   if(!e&&m->state3_pose_frame.stage==3&&!p->effect_owner_active){
+    if(!p->load_prefix.animation.animation||!s.render_world)e=ENODATA;
+    else e=ssx3_player_animation_update(p->load_prefix.animation.animation,s.animations,s.catalog,s.random,
+     p->load_prefix.character_mask,p->animation_filter,p->reset.value_36c,s.render_world->identity_transform,p);
+   }
+   if(!e&&m->state3_pose_frame.stage==4&&!p->effect_owner_active){
+    struct ssx3_menu_mesh_scene *scene=ssx3_menu_scene_lifetime_scene(p->scene_lifetime);
+    if(!scene||!s.render_world)e=ENODATA;else e=ssx3_player_compose_pose(p,scene,s.render_world);
+   }
+   if(!e&&m->state3_pose_frame.stage==5){
+    e=ssx3_player_physics_second_phase(p,&s);
+    if(!e){
+     if(!s.render_world)e=ENODATA;
+     else {int differs=0;for(unsigned k=0;k<4;k++)
+      if(ssx3_native_original_compare_f32(p->motion.position_990[k],s.render_world->particle_zero_37e0a0[k])!=SSX3_NUM_EQUAL)differs=1;
+      if(differs)e=translate_scene(ssx3_menu_scene_lifetime_scene(p->scene_lifetime),p->motion.position_990);
+     }
+    }
+   }
+   if(!e&&m->state3_pose_frame.stage==6){
+    struct ssx3_menu_mesh_scene *scene=ssx3_menu_scene_lifetime_scene(p->scene_lifetime);
+    if(!scene)e=ENODATA;else if(!ssx3_menu_scene_update_pose_matrices(scene))e=EIO;
+   }
+   if(e)return e;
+   valid=ssx3_player_step_validate(m);if(valid)return valid;
+   ++m->state3_pose_frame.index;
+  }
+  ++m->state3_pose_frame.stage;m->state3_pose_frame.index=0;
+ }
+ while(m->state3_pose_frame.index<m->state3_pose_frame.count){
+  unsigned i=m->state3_pose_frame.index;struct ssx3_player *p=m->state3_pose_frame.roster[i];
+  int valid=ssx3_player_step_validate(m);if(valid)return valid;
+  int e=ssx3_player_nearby_complete(&p->nearby,m->gameplay->dynamic_objects);if(e)return e;
+  valid=ssx3_player_step_validate(m);if(valid)return valid;
+  ++m->state3_pose_frame.index;
+ }
+ *completed=1;return 0;
+}

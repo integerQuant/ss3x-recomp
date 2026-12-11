@@ -18,10 +18,10 @@ void ssx3_menu_scene_draw(struct ssx3_menu_scene_lifetime *actor_owner,
  struct ssx3_render_world *world=r->owner->world;
  if(!scene||!scene->ready||scene->inverse_bind.count>64||
     scene->inverse_bind.count>scene->pose_count||
-    (scene->inverse_bind.count&&(!scene->pose_current||!scene->inverse_bind.inverse_bind)))goto failed;
+    (scene->inverse_bind.count&&(!scene->scaled_pose||!scene->inverse_bind.inverse_bind)))goto failed;
  /* 149B10 uses the live pose as left source and inverse bind as right. */
  for(size_t i=0;i<scene->inverse_bind.count;i++) {
-  memcpy(world->menu_mesh_scratch[i],scene->pose_current[i],sizeof world->menu_mesh_scratch[i]);
+  memcpy(world->menu_mesh_scratch[i],scene->scaled_pose[i],sizeof world->menu_mesh_scratch[i]);
   ssx3_native_matrix_multiply(world->menu_mesh_scratch[i],scene->inverse_bind.inverse_bind[i]);
  }
  if(!scene->separate_variants) {

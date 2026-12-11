@@ -2,6 +2,9 @@
 #include <SDL.h>
 #include "native_ui_context_registration.h"
 #include "native_game_music.h"
+#include "native_player_manager.h"
+#include "native_player_manager_state3_pose_frame.h"
+#include "native_gameplay_owner.h"
 #include "native_fe_character_select.h"
 #include "native_fe_bonus.h"
 #include "native_sound_process.h"
@@ -1865,8 +1868,26 @@ static int check_close_after_present(const ssx3_native_graphics_options *options
  return 0;
 }
 #include "renderer-version-fixture.inc"
+static void check_player_step_cancellation(void)
+{
+ struct ssx3_native_gameplay_state game={0};struct ssx3_player_manager manager={0};
+ assert(ssx3_native_gameplay_owner_construct(&game)==0);
+ assert(ssx3_player_manager_construct(&manager,&game)==0);
+ for(unsigned i=0;i<2;i++){
+  struct ssx3_sound_cancel_outcome out={0};
+  assert(ssx3_player_manager_state3_through_pose_abort_continue(&manager,&out)==0);
+  assert(out.completed&&!out.operation_error&&!out.cleanup_error);
+  assert(!ssx3_player_manager_cancellation_busy(&manager));
+ }
+ assert(ssx3_player_manager_close(&manager)==0);
+ assert(ssx3_native_gameplay_owner_close(&game)==0);
+ fprintf(stderr,"NATIVE_PLAYER_STEP_PASS no_step_cancel_repeat_retirement\n");
+}
 int main(int argc,char **argv)
 {
+ if(argc==2&&!strcmp(argv[1],"--player-step-ownership-only")){
+  check_player_step_cancellation();return 0;
+ }
  if(argc==2&&!strcmp(argv[1],"--render-versions-only")){
   check_render_versions();fprintf(stderr,"NATIVE_RENDER_VERSIONS_PASS offscreen_queries_prefix_replay_retirement\n");return 0;
  }

@@ -64,7 +64,7 @@ struct choice_context {
  unsigned kind,stage,close_stage,viewport_resume,hud_inhibited,pda_owned,positive,action_stage,pause_variant,pause_count;
  unsigned retiring;struct ssx3_sound_cancel_outcome retire_out;
  unsigned pause_commands[8];
- int32_t action_event,action_course;int action_error;float mail_alpha,mail_delta;uint8_t allowed[14],icon_dirty,pause_committed;
+ int32_t action_event,action_course;int action_error,pause_cue_error;float mail_alpha,mail_delta;uint8_t allowed[14],icon_dirty,pause_committed;
  struct ssx3_ui_event *icon_event;
  struct ssx3_ui_menu *pending_menu;struct ssx3_ui_object *pending_item,*pending_selected;
  unsigned pending_action,pending_index,pending_window,profile_controller,replay_stop_pending,replay_stop_retained,reset_pending,reset_retained,restart_pending,restart_retained,request_pending,request_retained,mode_start_retained;
@@ -244,6 +244,10 @@ static int choice_activate_operation(struct ssx3_ui_context *base,int *completed
   if(e){*error=e;return 0;}s->stage=6;
  }
  if(s->kind==5&&s->stage==5)s->stage=6;
+ if(s->kind==5&&s->stage==6){struct ssx3_native_game_audio *audio=s->game->process->frontend->audio;
+  s->stage=7;if(!ssx3_native_game_audio_pause_cue(audio,error)){s->pause_cue_error=*error?*error:EIO;
+   if(!s->retire_out.operation_error)s->retire_out.operation_error=s->pause_cue_error;return 0;}}
+ if(s->kind==5&&s->pause_cue_error){*error=s->pause_cue_error;return 0;}
  *completed=1;return 1;
 }
 static int choice_activate(struct ssx3_ui_context *base,int *error)
@@ -276,7 +280,7 @@ static int choice_close(struct ssx3_ui_context *base,int *error)
  if(!s->close_stage){if(s->viewport_resume){int e=ssx3_native_gameplay_viewport_enable(s->game);if(e){*error=e;return 0;}s->viewport_resume=0;}s->close_stage=1;}
  if(s->close_stage==1){if(s->hud_inhibited&&!choice_hud(s,4,error))return 0;s->hud_inhibited=0;s->close_stage=2;}
  if(s->close_stage==2){if(s->positive){int e=ssx3_gameplay_pda_close(s->game);if(e){*error=e;return 0;}s->pda_owned=0;}s->close_stage=3;}
- s->icon_event=NULL;ssx3_ui_context_close_screens(base);s->screen=NULL;s->stage=0;s->close_stage=0;s->pause_committed=0;s->positive=0;s->action_stage=0;s->action_error=0;return 1;
+ s->icon_event=NULL;ssx3_ui_context_close_screens(base);s->screen=NULL;s->stage=0;s->close_stage=0;s->pause_committed=0;s->positive=0;s->action_stage=0;s->action_error=0;s->pause_cue_error=0;return 1;
 }
 static int choice_destroy(struct ssx3_ui_context_owner *owner,struct ssx3_ui_context *base)
 {
