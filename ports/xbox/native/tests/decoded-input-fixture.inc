@@ -4,8 +4,39 @@ static int decoded_fixture_register(void *context,struct ssx3_native_input_timel
 {
  int e=ssx3_native_input_timeline_register(context,reader);if(reader->token)*timeline=context;return e;
 }
+static void check_decoded_seed(void)
+{
+ struct ssx3_native_input_timeline *timeline=NULL;struct ssx3_native_input_reader cursor={0};
+ struct ssx3_native_decoded_input *reader=NULL;struct ssx3_native_decoded_loan loan={0};
+ struct ssx3_native_input_calibration calibration[24];ssx3_native_input_calibration_default(calibration);
+ DI_CHECK(!ssx3_native_input_timeline_open(&timeline));
+ DI_CHECK(ssx3_native_input_timeline_register_at(timeline,1,&cursor)==ESTALE&&!cursor.token);
+ struct ssx3_native_input_observation observation={.begin_ns=10,.end_ns=20};
+ DI_CHECK(!ssx3_native_input_timeline_publish(timeline,&observation));
+ DI_CHECK(!ssx3_native_input_timeline_register_at(timeline,1,&cursor));
+ DI_CHECK(!ssx3_native_decoded_input_adopt(&reader,timeline,&cursor,calibration));
+ struct ssx3_native_decoded_snapshot seed={.begin_ns=10,.end_ns=20};
+ seed.known[0]=1;seed.channels[0].count=24;
+ seed.channels[0].controls[0]=(struct ssx3_native_game_control){.value=1.0f,.pressed=1,.active=1,.repeat=1,.repeat_delay=8,.change_age=3};
+ DI_CHECK(!ssx3_native_decoded_input_seed_source(reader,&seed));
+ DI_CHECK(ssx3_native_decoded_input_seed_source(reader,&seed)==EBUSY);
+ DI_CHECK(ssx3_native_decoded_input_held(reader,19,&loan)==EAGAIN);
+ DI_CHECK(!ssx3_native_decoded_input_held(reader,20,&loan));
+ DI_CHECK(loan.snapshot->end_ns==20&&loan.snapshot->known[0]&&!loan.snapshot->known[1]);
+ DI_CHECK(loan.snapshot->channels[0].controls[0].active&&!loan.snapshot->channels[0].controls[0].pressed&&!loan.snapshot->channels[0].controls[0].repeat);
+ DI_CHECK(ssx3_native_decoded_input_close(&reader)==EBUSY);
+ DI_CHECK(!ssx3_native_decoded_input_release(reader,&loan));
+ observation=(struct ssx3_native_input_observation){.begin_ns=20,.end_ns=20};observation.result[0].sample_count=24;
+ DI_CHECK(!ssx3_native_input_timeline_publish(timeline,&observation));
+ DI_CHECK(!ssx3_native_decoded_input_claim(reader,20,&loan));
+ DI_CHECK(loan.snapshot->channels[0].controls[0].released&&!loan.snapshot->channels[0].controls[0].active);
+ DI_CHECK(!ssx3_native_decoded_input_commit(reader,&loan));
+ DI_CHECK(!ssx3_native_decoded_input_close(&reader)&&!reader);
+ DI_CHECK(!ssx3_native_input_timeline_close(&timeline)&&!timeline);
+}
 static void check_decoded_input(void)
 {
+ check_decoded_seed();
  struct ssx3_native_input_timeline *timeline=NULL;struct ssx3_native_input_reader cursor={0};
  struct ssx3_native_decoded_input *reader=NULL;struct ssx3_native_decoded_loan loan={0},stale={0};
  struct ssx3_native_input_calibration calibration[24];ssx3_native_input_calibration_default(calibration);

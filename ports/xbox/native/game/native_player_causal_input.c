@@ -76,6 +76,8 @@ int ssx3_player_causal_inputs_release(struct ssx3_player_causal_inputs *o)
  if(first){if(!o->cleanup_error)o->cleanup_error=first;return first;}
  memset(o->bindings,0,sizeof o->bindings);memset(o->roster,0,sizeof o->roster);o->count=0;o->tick=0;o->prepared=0;o->cutoff=0;return 0;
 }
+struct ssx3_player_causal_status ssx3_player_causal_inputs_status(const struct ssx3_player_causal_inputs *o)
+{return o?(struct ssx3_player_causal_status){o->operation_error,o->cleanup_error}:(struct ssx3_player_causal_status){0};}
 int ssx3_player_causal_inputs_prepare(struct ssx3_player_manager *m,struct ssx3_player_causal_inputs **slot,uint64_t cutoff)
 {
  if(!slot)return EINVAL;int admission=frame_valid(m);if(admission)return admission;
@@ -106,14 +108,17 @@ int ssx3_player_causal_inputs_prepare(struct ssx3_player_manager *m,struct ssx3_
   o->groups[k].used=1;b->group=k;
  }
  for(unsigned i=0;i<6;i++)if(o->groups[i].used&&!o->groups[i].reader){
-  e=ssx3_native_process_input_decoded_open(o->groups[i].source,&o->groups[i].reader);if(e)goto failed;
+  uint64_t end=0,row=0;e=ssx3_native_process_input_seed_end(o->groups[i].source,&end,&row);if(e)goto failed;
+  if(end!=cutoff){e=ESTALE;goto failed;}
+  e=ssx3_native_process_input_decoded_open_seeded(o->groups[i].source,end,row,&o->groups[i].reader);if(e)goto failed;
  }
  for(unsigned i=0;i<6;i++)if(o->groups[i].used){
   e=ssx3_native_process_input_capture_barrier(o->groups[i].source,cutoff);if(e)goto failed;
  }
  for(unsigned i=0;i<6;i++)if(o->groups[i].used){struct causal_group *g=&o->groups[i];
-  e=ssx3_native_decoded_input_claim(g->reader,cutoff,&g->loan);
-  if(e==EAGAIN){e=ssx3_native_decoded_input_held(g->reader,cutoff,&g->loan);if(e==ENODATA)e=EAGAIN;}
+  if(!m->domain_timing.clock.active)e=ssx3_native_decoded_input_held(g->reader,cutoff,&g->loan);
+  else {e=ssx3_native_decoded_input_claim(g->reader,cutoff,&g->loan);
+   if(e==EAGAIN){e=ssx3_native_decoded_input_held(g->reader,cutoff,&g->loan);if(e==ENODATA)e=EAGAIN;}}
   if(e)goto failed;
  }
  for(unsigned i=0;i<m->frame.count;i++)if(o->bindings[i].input){
@@ -139,15 +144,7 @@ int ssx3_player_causal_inputs_baseline(struct ssx3_player_manager *m,struct ssx3
   if(e){if(e!=EAGAIN&&e!=EBUSY&&!o->operation_error)o->operation_error=e;
    int released=ssx3_player_causal_inputs_release(o);return released?released:e;}
  }
- for(unsigned i=0;i<6;i++)if(o->groups[i].used){struct causal_group *g=&o->groups[i];
-  for(;;){
-   if(!g->loan.token){e=ssx3_native_decoded_input_claim(g->reader,o->cutoff,&g->loan);if(e==EAGAIN)break;if(e){o->operation_error=e;return e;}}
-   if(g->loan.kind==1)e=ssx3_native_decoded_input_commit(g->reader,&g->loan);
-   else e=ssx3_native_decoded_input_release(g->reader,&g->loan);
-   if(e){o->operation_error=e;return e;}
-  }
- }
- memset(o->bindings,0,sizeof o->bindings);memset(o->roster,0,sizeof o->roster);o->count=0;o->tick=0;o->prepared=0;o->cutoff=0;return 0;
+ return ssx3_player_causal_inputs_release(o);
 }
 int ssx3_player_causal_inputs_commit(struct ssx3_player_manager *m,struct ssx3_player_causal_inputs *o)
 {

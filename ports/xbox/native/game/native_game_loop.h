@@ -10,6 +10,7 @@ struct ssx3_native_game_state;
 /* ready/draw return the original low-byte value. Destroy reports whether
  * it actually consumed the owner even if a later native cleanup failed. */
 struct ssx3_native_game_state_result {int native_error;unsigned char value,consumed,stopped;};
+struct ssx3_native_game_state_timing_result {int native_error;unsigned completed,pending;};
 struct ssx3_native_game_state_ops {
  struct ssx3_native_game_state_result (*destroy)(struct ssx3_native_game_state *);
  struct ssx3_native_game_state_result (*stop)(struct ssx3_native_game_state *);
@@ -17,6 +18,8 @@ struct ssx3_native_game_state_ops {
  struct ssx3_native_game_state_result (*start)(struct ssx3_native_game_state *);
  struct ssx3_native_game_state_result (*update)(struct ssx3_native_game_state *);
  struct ssx3_native_game_state_result (*draw)(struct ssx3_native_game_state *);
+ int (*deadline)(struct ssx3_native_game_state *,uint64_t *,int *);
+ struct ssx3_native_game_state_timing_result (*physics)(struct ssx3_native_game_state *);
 };
 struct ssx3_native_game_state {
  struct ssx3_native_execution_task task;

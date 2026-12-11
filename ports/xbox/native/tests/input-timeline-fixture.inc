@@ -1,7 +1,34 @@
 #include "native_input_timeline.h"
+#include "native_replay_input.h"
 #define IT_CHECK(x) do {if(!(x)){fprintf(stderr,"INPUT_TIMELINE_FAILURE line=%d: %s\n",__LINE__,#x);exit(1);}} while(0)
+static void check_replay_row_identity(void)
+{
+ struct ssx3_native_replay_input r={0};uint64_t end=99;
+ atomic_init(&r.read_row,29);atomic_init(&r.write_row,0);
+ atomic_init(&r.read_sequence,0);atomic_init(&r.published_sequence,0);
+ for(unsigned i=0;i<30;i++){atomic_init(&r.row_sequence[i],0);atomic_init(&r.row_end_ns[i],0);atomic_init(&r.row_timed[i],0);}
+ IT_CHECK(ssx3_native_replay_input_next_row_end(&r,&end)==EAGAIN&&end==0);
+ atomic_store(&r.row_sequence[0],1);atomic_store(&r.row_end_ns[0],101);atomic_store(&r.row_timed[0],1);
+ atomic_store(&r.row_sequence[1],2);atomic_store(&r.row_end_ns[1],107);atomic_store(&r.row_timed[1],1);
+ atomic_store(&r.published_sequence,2);atomic_store(&r.write_row,2);
+ IT_CHECK(!ssx3_native_replay_input_next_row_end(&r,&end)&&end==101);
+ IT_CHECK(ssx3_native_replay_input_advance(&r));
+ IT_CHECK(!ssx3_native_replay_input_next_row_end(&r,&end)&&end==107);
+ atomic_store(&r.row_timed[1],0);IT_CHECK(ssx3_native_replay_input_next_row_end(&r,&end)==EPROTO);
+ atomic_store(&r.row_timed[1],1);atomic_store(&r.row_sequence[1],32);
+ IT_CHECK(ssx3_native_replay_input_next_row_end(&r,&end)==EOVERFLOW);
+ atomic_store(&r.row_sequence[1],2);atomic_store(&r.published_sequence,31);
+ IT_CHECK(ssx3_native_replay_input_next_row_end(&r,&end)==EOVERFLOW);
+ atomic_store(&r.published_sequence,2);IT_CHECK(ssx3_native_replay_input_advance(&r));
+ IT_CHECK(ssx3_native_replay_input_next_row_end(&r,&end)==EAGAIN);
+ atomic_store(&r.read_row,29);atomic_store(&r.read_sequence,30);atomic_store(&r.write_row,1);
+ atomic_store(&r.row_sequence[0],31);atomic_store(&r.row_end_ns[0],205);atomic_store(&r.row_timed[0],1);atomic_store(&r.published_sequence,31);
+ IT_CHECK(!ssx3_native_replay_input_next_row_end(&r,&end)&&end==205);
+ IT_CHECK(ssx3_native_replay_input_advance(&r));IT_CHECK(ssx3_native_replay_input_next_row_end(&r,&end)==EAGAIN);
+}
 static void check_input_timeline(void)
 {
+ check_replay_row_identity();
  struct ssx3_native_input_timeline *t=NULL;struct ssx3_native_input_reader a={0},b={0};
  struct ssx3_native_input_observation in={.begin_ns=10,.end_ns=20},out={0};
  IT_CHECK(!ssx3_native_input_timeline_open(&t));

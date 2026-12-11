@@ -137,8 +137,9 @@ close/reuse, successful and partial real-consumer row decoding, held/pressed
 observation separation through the action codec, existing packet references and
 empty-manager cancellation. Real Source/controller/Human/worker and mutex-failure
 execution remain unqualified. No game, media, window or GPU run occurred.
-This implements the current 60 Hz Source publication path; causal 90 Hz cutoffs,
-event scheduling and versioned Replay remain unfinished.
+The ordinary 60 Hz publication path remains active. Causal selection and schedule
+callbacks are integrated behind the inactive higher-rate route; complete event,
+lifecycle and versioned Replay admission remain unfinished.
 
 ## Input event delivery within physics steps
 
@@ -153,9 +154,15 @@ zero-control encoder. EAGAIN means no eligible captured observation exists.
 
 A nonblocking replay-mutex barrier verifies that capture/publication has completed
 through the cutoff and that actual monotonic time is strictly later. It never
-waits while the capture worker may need MAIN. Before starting the physics clock,
-a baseline drains real observations through the exact epoch without delivering
-pre-epoch edges as gameplay. Later new observations retain their edges; extra
+waits while the capture worker may need MAIN. Successful Source consumption can
+retain the exact completed row identity/window and decoder history under that
+same lock; an unlocked legacy consume preserves its behavior and conservatively
+invalidates seed eligibility. Startup accepts only a contiguous, caught-up seed
+whose raw history position matches registration. It copies actual initialized
+controls, ages and repeat counters, then borrows an edge-cleared held view as the
+baseline. It never drains later captures, including equal-end observations.
+An unread row, skipped identity or changed history tail declines rather than
+silently discarding input. Later new observations retain their edges; extra
 physics reads hold the last committed state without repeating edges or aging
 controls again. Finite timeline capacity remains a real backpressure boundary.
 
@@ -168,10 +175,13 @@ No Human pointers survive a prepared pass. Original 60 Hz frozen publications
 and packet fields keep their existing path. The earlier publication-delivery
 receipt retains scoped CPU evidence; it does not activate this causal route.
 
-Actual 90 Hz execution remains guarded pending outer-loop, consumer/event, world
-and versioned Replay integration. Main/independent review and optimized Debug
-title/lifecycle builds passed. CPU declared-data checks passed baseline edge
-retirement, held input and post-epoch deadline delivery; genuine empty Manager
+The loop can order actual legacy row timestamps against physics deadlines using
+nonblocking cutoff consumption; an overwritten or untimed row declines before
+decoding. Actual 90 Hz activation still needs reset/pause/transition, consumer
+qualification and versioned Replay integration. Main/independent review and optimized Debug
+title/lifecycle builds passed. CPU declared-data checks passed row identity/wrap/
+overwrite, exact-tail registration, seeded decoder/held edges, next equal-time
+release and loan retirement, alongside earlier baseline/deadline evidence; genuine empty Manager
 frame-abort/reuse and original packet references also passed. Source/device/
 multi-rider execution, capture contention, failure retirement and live cross-rate
 behavior remain unqualified. No game, media, window or GPU ran.

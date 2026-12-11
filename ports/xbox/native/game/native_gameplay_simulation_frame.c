@@ -265,7 +265,7 @@ static int ssx3_gameplay_simulation_frame_run(struct ssx3_native_gameplay_state 
  if(g->simulation_frame.stage==10){SIMULATION_TIMING(10);e=simulation_effect(g,6);if(e)return simulation_error(g,e);g->simulation_frame.stage=12;}
  if(g->simulation_frame.stage==11){SIMULATION_TIMING(11);e=simulation_effect(g,5);if(e)return simulation_error(g,e);g->simulation_frame.stage=20;}
  if(g->simulation_frame.stage==12){SIMULATION_TIMING(12);if(!(g->process->camera.frame_flags&2u)){e=ssx3_game_effect_bucket_spatial(&g->process->effect_buckets,1);if(e)return simulation_error(g,e);}g->simulation_frame.stage=13;}
- if(g->simulation_frame.stage==13){SIMULATION_TIMING(13);e=ssx3_player_manager_frame(g->players,&done);
+ if(g->simulation_frame.stage==13){SIMULATION_TIMING(13);e=g->schedule.active?ssx3_gameplay_schedule_legacy(g,&done):ssx3_player_manager_frame(g->players,&done);
   if(e){if((e==EBUSY||e==EAGAIN)&&g->players->frame.active&&!g->players->frame.error)return e;return simulation_error(g,e);}
   if(!done)return EBUSY;g->simulation_frame.stage=14;}
  if(g->simulation_frame.stage==14){SIMULATION_TIMING(14);if(!(g->process->camera.frame_flags&16u)){e=simulation_effect(g,2);if(e)return simulation_error(g,e);}g->simulation_frame.stage=15;}
@@ -306,6 +306,11 @@ int ssx3_gameplay_simulation_frame_abort_continue(struct ssx3_native_gameplay_st
  if(!ssx3_process_callbacks_is_actor(g->process->callbacks))return EPERM;
  struct ssx3_runtime_cancel *c=&g->cancellations.simulation;
  ssx3_runtime_cancel_begin(c,g->simulation_frame.error);
+ if(g->schedule.active||g->schedule.starting||g->schedule.aborting){struct ssx3_sound_cancel_outcome child={0};
+  int joined=ssx3_gameplay_schedule_abort_continue(g,&child);ssx3_runtime_cancel_join(c,&child);
+  if(!child.completed)return ssx3_runtime_cancel_wait_child(c,out,joined,&child);
+ }
+
  struct ssx3_wscript_process *script=g->actor_registry?g->actor_registry->script_loan:NULL;
  if(c->cursor==0&&!g->simulation_frame.stage&&!g->simulation_frame.error&&!g->simulation_frame.sound&&!g->simulation_frame.script)c->cursor=100;
  if(c->cursor==100){if(g->players&&g->players->domain_timing.owner){struct ssx3_sound_cancel_outcome child={0};

@@ -46,6 +46,15 @@ int ssx3_native_decoded_input_adopt(struct ssx3_native_decoded_input **out,struc
  o->timeline=timeline;o->reader=*reader;memcpy(o->calibration,calibration,sizeof o->calibration);
  *reader=(struct ssx3_native_input_reader){0};*out=o;return 0;
 }
+int ssx3_native_decoded_input_seed_source(struct ssx3_native_decoded_input *o,const struct ssx3_native_decoded_snapshot *seed)
+{
+ if(!o||!seed||seed->generation||seed->end_ns<seed->begin_ns)return EINVAL;
+ if(o->retiring)return ECANCELED;if(o->terminal)return o->terminal;
+ if(o->borrowed||o->has_committed||o->has_pending)return EBUSY;
+ for(unsigned i=0;i<4;i++)if(seed->channels[i].count<0||seed->channels[i].count>24||seed->known[i]!=(seed->channels[i].count!=0))return EINVAL;
+ for(unsigned i=0;i<4;i++)o->decoder[i]=seed->channels[i];
+ o->committed=*seed;o->committed.generation=o->reader.generation;o->has_committed=1;return 0;
+}
 int ssx3_native_decoded_input_claim(struct ssx3_native_decoded_input *o,uint64_t cutoff,struct ssx3_native_decoded_loan *out)
 {
  if(!o||!out||out->token||out->snapshot||out->kind)return EINVAL;if(o->retiring)return ECANCELED;if(o->terminal)return o->terminal;if(o->borrowed)return EBUSY;

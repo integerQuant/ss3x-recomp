@@ -1,5 +1,6 @@
 #include "native_player_owner.h"
 #include "native_player_reset.h"
+#include "native_player_step_time.h"
 #include "native_player_transition.h"
 #include "native_player_ground_frame.h"
 #include "native_renderer_numeric.h"
@@ -258,7 +259,7 @@ static float air_abs(float value)
 {uint32_t bits;memcpy(&bits,&value,4);bits&=UINT32_C(0x7fffffff);memcpy(&value,&bits,4);return value;}
 /* Rotation phase selection before 3E039. Each named F32 store corresponds to
  * the original owner cell or stack temporary; full solver follows this. */
-static int air_rotation_state(struct ssx3_player *p,const struct ssx3_player_reset_services *s,struct air_axes *a)
+static int air_rotation_state(struct ssx3_player *p,const struct ssx3_player_reset_services *s,struct air_axes *a,float seconds)
 {
  struct ssx3_player_rotation_pose *r=&p->physics.rotation_pose;
  const struct ssx3_player_process *t=&s->module->process->player;
@@ -279,7 +280,7 @@ static int air_rotation_state(struct ssx3_player *p,const struct ssx3_player_res
  }else if(r->state==1){
   if(zero){
    float goal1=r->angle_goal[1],goal0=r->angle_goal[0];
-   r->neutral_hold_time=ssx3_native_original_add_f32(r->neutral_hold_time,0x1.111112p-6f);
+   r->neutral_hold_time=ssx3_native_original_add_f32(r->neutral_hold_time,seconds);
    if(ssx3_native_original_compare_f32(air_abs(ssx3_native_original_sub_f32(goal1,r->angle_history[1])),0x1.921fb6p+1f)==SSX3_NUM_GREATER){
     float offset=ssx3_native_original_compare_f32(r->angle_goal[1],0.0f)==SSX3_NUM_LESS?0x1.921fb6p+1f:-0x1.921fb6p+1f;
     goal1=ssx3_native_original_add_f32(offset,goal1);
@@ -295,8 +296,8 @@ static int air_rotation_state(struct ssx3_player *p,const struct ssx3_player_res
    if((d1==SSX3_NUM_LESS||d1==SSX3_NUM_EQUAL)&&(d0==SSX3_NUM_LESS||d0==SSX3_NUM_EQUAL))r->state=2;
   }else{
    r->neutral_hold_time=0.0f;
-   r->hold_time[0]=ssx3_native_float_equal(a->first,0.0f)?0.0f:ssx3_native_original_add_f32(r->hold_time[0],0x1.111112p-6f);
-   r->hold_time[1]=ssx3_native_float_equal(a->second,0.0f)?0.0f:ssx3_native_original_add_f32(r->hold_time[1],0x1.111112p-6f);
+   r->hold_time[0]=ssx3_native_float_equal(a->first,0.0f)?0.0f:ssx3_native_original_add_f32(r->hold_time[0],seconds);
+   r->hold_time[1]=ssx3_native_float_equal(a->second,0.0f)?0.0f:ssx3_native_original_add_f32(r->hold_time[1],seconds);
    float d1=air_abs(ssx3_native_original_sub_f32(r->angle_history[1],r->angle_goal[1]));
    enum ssx3_numeric_order d1_order=ssx3_native_original_compare_f32(d1,t->air_tuning_42c);
    if(d1_order==SSX3_NUM_LESS||d1_order==SSX3_NUM_EQUAL){
@@ -408,7 +409,7 @@ static float air_clamp(float value,float low,float high)
 }
 /* 3E4CD..3E7E1: offset relaxation and the coupled history/goal update. */
 static void air_offset_axis(float input,float bound,float denominator,float rate,float speed,
- const float *positive_limit,float *offset,float *history,float goal,float *current)
+ const float *positive_limit,float *offset,float *history,float goal,float *current,float seconds)
 {
  enum ssx3_numeric_order sign=ssx3_native_original_compare_f32(input,0.0f);
  float target=sign==SSX3_NUM_LESS?ssx3_native_original_negate_f32(bound):sign==SSX3_NUM_GREATER?bound:*offset;
@@ -419,7 +420,7 @@ static void air_offset_axis(float input,float bound,float denominator,float rate
  float scale=air_clamp(ssx3_native_pc24_store_extended(ssx3_native_pc24_divide_memory(ratio,denominator)),0.1f,1.0f);
  double step=ssx3_native_pc24_add_memory_extended(ssx3_native_pc24_load_extended(air_abs(input)),1.0f);
  step=ssx3_native_pc24_mul_extended(step,0.5f);step=ssx3_native_pc24_mul_extended(step,scale);
- step=ssx3_native_pc24_mul_extended(step,rate);step=ssx3_native_pc24_mul_extended(step,0x1.111112p-6f);
+ step=ssx3_native_pc24_mul_extended(step,rate);step=ssx3_native_pc24_mul_extended(step,seconds);
  float previous_offset=*offset,new_offset=ssx3_player_channel_approach(previous_offset,target,ssx3_native_pc24_store_extended(step));
  *offset=new_offset;
  enum ssx3_numeric_order relation=ssx3_native_original_compare_f32(*history,goal);
@@ -431,11 +432,11 @@ static void air_offset_axis(float input,float bound,float denominator,float rate
   else *history=compare==SSX3_NUM_GREATER?value:goal;
  }
  float old_history=*history;
- float next=ssx3_player_channel_approach(old_history,goal,ssx3_native_original_mul_f32(speed,0x1.111112p-6f));
+ float next=ssx3_player_channel_approach(old_history,goal,ssx3_native_original_mul_f32(speed,seconds));
  *history=next;
  *current=ssx3_native_pc24_add_store(ssx3_native_pc24_sub_extended(next,old_history),*current);
 }
-static int air_rotation_integrate(struct ssx3_player *p,const struct ssx3_player_reset_services *s,struct air_axes *a)
+static int air_rotation_integrate(struct ssx3_player *p,const struct ssx3_player_reset_services *s,struct air_axes *a,float seconds)
 {
  struct ssx3_player_rotation_pose *r=&p->physics.rotation_pose;
  const struct ssx3_player_process *t=&s->module->process->player;
@@ -443,9 +444,9 @@ static int air_rotation_integrate(struct ssx3_player *p,const struct ssx3_player
  if(ssx3_native_original_compare_f32(air_abs(a->aux_first),0.2f)==SSX3_NUM_LESS)a->aux_first=0.0f;
  float old1=r->angle_history[1],old0=r->angle_history[0];
  air_offset_axis(a->aux_second,t->air_tuning_434,t->air_tuning_434,t->air_tuning_418,p->rotation_348,
-  NULL,&r->angle_offset[0],&r->angle_history[1],r->angle_goal[1],&r->angle_current[0]);
+  NULL,&r->angle_offset[0],&r->angle_history[1],r->angle_goal[1],&r->angle_current[0],seconds);
  air_offset_axis(a->aux_first,a->forced_step,t->air_tuning_438,t->air_tuning_41c,p->rotation_34c,
-  &t->air_tuning_448,&r->angle_offset[1],&r->angle_history[0],r->angle_goal[0],&r->angle_current[1]);
+  &t->air_tuning_448,&r->angle_offset[1],&r->angle_history[0],r->angle_goal[0],&r->angle_current[1],seconds);
  r->phase_value[0]=ssx3_native_pc24_add_store(ssx3_native_pc24_sub_extended(r->angle_history[1],old1),r->phase_value[0]);
  r->phase_value[1]=ssx3_native_pc24_add_store(ssx3_native_pc24_sub_extended(r->angle_history[0],old0),r->phase_value[1]);
  if(!p->metrics)return ENODATA;
@@ -604,11 +605,12 @@ int ssx3_player_rotation_frame(struct ssx3_player *p,const struct ssx3_player_re
  if(!p||!s||!packet||!s->module||!s->module->process||!s->render_world)return EINVAL;
  if(!p->physics.constructed||p->load_state!=7||p->physics.submode!=5)return EBUSY;
  if(p->physics.input_failure)return p->physics.input_failure;
+ struct ssx3_player_step_time time;int e=ssx3_player_step_time_read(s,&time);if(e)return e;
  struct air_axes axes={0};int finished=0;
- int e=air_input_prefix(p,s,packet,&axes,&finished);if(e||finished)goto done;
- e=air_rotation_state(p,s,&axes);if(e)goto done;
+ e=air_input_prefix(p,s,packet,&axes,&finished);if(e||finished)goto done;
+ e=air_rotation_state(p,s,&axes,time.seconds);if(e)goto done;
  e=air_rotation_rates(p,s,&axes);if(e)goto done;
- e=air_rotation_integrate(p,s,&axes);if(e)goto done;
+ e=air_rotation_integrate(p,s,&axes,time.seconds);if(e)goto done;
  e=air_animation_tail(p,s,&axes);
 done:
  if(e)p->physics.input_failure=e;return e;

@@ -111,6 +111,7 @@ set(SSX3_NATIVE_TITLE_SOURCES
   "${SSX3_NATIVE_GAME_DIR}/native_gameplay_ui_runtime.c"
   "${SSX3_NATIVE_GAME_DIR}/native_gameplay_stream_frame.c"
   "${SSX3_NATIVE_GAME_DIR}/native_gameplay_simulation_frame.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_gameplay_schedule.c"
   "${SSX3_NATIVE_GAME_DIR}/native_player_manager_countdown.c"
   "${SSX3_NATIVE_GAME_DIR}/native_player_manager_state3_prefix.c"
   "${SSX3_NATIVE_GAME_DIR}/native_player_manager_preframe24.c"

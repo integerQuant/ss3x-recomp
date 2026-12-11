@@ -12,6 +12,7 @@ struct ssx3_native_decoded_loan {const struct ssx3_native_decoded_snapshot *snap
 typedef int (*ssx3_native_decoded_register)(void *,struct ssx3_native_input_timeline **,struct ssx3_native_input_reader *);
 int ssx3_native_decoded_input_open(struct ssx3_native_decoded_input **,const struct ssx3_native_input_calibration [24],ssx3_native_decoded_register,void *);
 int ssx3_native_decoded_input_adopt(struct ssx3_native_decoded_input **,struct ssx3_native_input_timeline *,struct ssx3_native_input_reader *,const struct ssx3_native_input_calibration [24]);
+int ssx3_native_decoded_input_seed_source(struct ssx3_native_decoded_input *,const struct ssx3_native_decoded_snapshot *);
 int ssx3_native_decoded_input_claim(struct ssx3_native_decoded_input *,uint64_t,struct ssx3_native_decoded_loan *);
 int ssx3_native_decoded_input_release(struct ssx3_native_decoded_input *,struct ssx3_native_decoded_loan *);
 int ssx3_native_decoded_input_commit(struct ssx3_native_decoded_input *,struct ssx3_native_decoded_loan *);

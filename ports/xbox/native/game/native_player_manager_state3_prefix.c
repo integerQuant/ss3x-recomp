@@ -17,7 +17,8 @@ int ssx3_player_manager_state3_prefix_owned(struct ssx3_player_manager *m,int *c
  if(ssx3_player_step_admit(m,owner))return EBUSY;
  if(m->populated_init.stage||m->mission_construct.stage)return EBUSY;
  if(ssx3_player_manager_cancellation_busy(m))return EBUSY;
- if(m->frame.active){if(!m->frame.prefix_done||m->frame.stage!=3)return EBUSY;*completed=1;return 0;}
+ if(m->frame.active){if(m->frame.stage!=3||(!m->frame.prefix_done&&
+    !(m->frame.physics_only&&owner==&m->state3_pose_frame&&owner->executing&&owner->time.rate==90)))return EBUSY;*completed=1;return 0;}
  struct ssx3_native_gameplay_state *g=m->gameplay;
  if(!g->state_service.current_present||g->state_service.current!=3||g->state_service.entry_incomplete||
     g->process->game_mode.selection.session!=1||g->process->game_mode.selection.category!=3||g->process->game_mode.selection.event!=1)return ENOTSUP;

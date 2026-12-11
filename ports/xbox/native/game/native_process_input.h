@@ -54,8 +54,12 @@ int ssx3_native_process_input_release_player(struct ssx3_native_process_input *)
 uint32_t ssx3_native_process_input_latest(struct ssx3_native_process_input *);
 int ssx3_native_process_input_consume(struct ssx3_native_process_input *);
 int ssx3_native_process_input_consume_checked(struct ssx3_native_process_input *,int *);
+int ssx3_native_process_input_next_row_end(struct ssx3_native_process_input *,uint64_t *);
+int ssx3_native_process_input_consume_before(struct ssx3_native_process_input *,uint64_t,int *);
 int ssx3_native_process_input_snapshot_borrow(struct ssx3_native_process_input *,struct ssx3_native_control_snapshot **);
 int ssx3_native_process_input_snapshot_view(struct ssx3_native_process_input *,const struct ssx3_native_control_snapshot *,unsigned,const struct ssx3_native_game_controls **);
+int ssx3_native_process_input_seed_end(struct ssx3_native_process_input *,uint64_t *,uint64_t *);
+int ssx3_native_process_input_decoded_open_seeded(struct ssx3_native_process_input *,uint64_t,uint64_t,struct ssx3_native_decoded_input **);
 int ssx3_native_process_input_decoded_open(struct ssx3_native_process_input *,struct ssx3_native_decoded_input **);
 int ssx3_native_process_input_capture_barrier(struct ssx3_native_process_input *,uint64_t);
 int ssx3_native_process_input_decoded_view(struct ssx3_native_process_input *,const struct ssx3_native_decoded_input *,const struct ssx3_native_decoded_loan *,const struct ssx3_native_decoded_snapshot **);

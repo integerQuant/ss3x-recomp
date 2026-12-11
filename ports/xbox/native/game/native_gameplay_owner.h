@@ -2,6 +2,7 @@
 #define SSX3_NATIVE_GAMEPLAY_OWNER_H
 #include "native_sound_cancel_outcome.h"
 #include "native_gameplay_cancel.h"
+#include "native_gameplay_schedule.h"
 #include "native_gameplay_course_phase.h"
 #include "native_script_course.h"
 #include "native_ui_locale.h"
@@ -46,6 +47,7 @@ struct ssx3_native_game_state;
 struct ssx3_native_game_state_fade;
 struct ssx3_native_gameplay_state {
  struct ssx3_gameplay_cancellations cancellations;
+ struct ssx3_gameplay_schedule schedule;
  struct ssx3_native_game_state *module_parent; /* native production allocation */
  /* CA830, actual Source start continuation, only while its owner is live. */
  struct {unsigned stage,canceling;int error;struct ssx3_sound_cancel_outcome cancel;struct ssx3_native_script_runtime *script;

@@ -1,0 +1,165 @@
+#include "native_gameplay_schedule.h"
+#include "native_gameplay_owner.h"
+#include "native_gameplay_actor_registry.h"
+#include "native_gameplay_world.h"
+#include "native_game_process_context.h"
+#include "native_player_manager.h"
+#include "native_player_manager_frame.h"
+#include "native_player_step_time.h"
+#include "native_player_step.h"
+#include "native_player_owner.h"
+#include "native_menu_scene_lifetime.h"
+#include "native_menu_mesh_scene.h"
+#include "native_grid_actor_process.h"
+#include "native_process_callbacks.h"
+#include "native_actor.h"
+#include "native_game_loop.h"
+#include "native_first_state_owner.h"
+#include <errno.h>
+#include <string.h>
+static int source(struct ssx3_native_gameplay_state *g)
+{
+ if(!g||!g->constructed||!g->process||!g->process->callbacks||!g->players||!g->actor_registry||!g->world)return EINVAL;
+ return ssx3_process_callbacks_is_actor(g->process->callbacks)?0:EPERM;
+}
+static int native_boundary(const struct ssx3_player_manager *m)
+{
+ struct ssx3_player *roster[6]={0};unsigned count=0;
+ int e=ssx3_player_manager_select_update_roster(m,roster,&count);if(e)return e;
+ if(!count||!m->physics_steps)return ENODATA;
+ for(unsigned i=0;i<count;i++){
+  if(roster[i]->manager_owner!=m||roster[i]->load_state!=7||roster[i]->load_reset_pending||roster[i]->load_error)return ENODATA;
+  const struct ssx3_menu_mesh_scene *scene=ssx3_menu_scene_lifetime_scene(roster[i]->scene_lifetime);if(!scene)return ENODATA;
+  const struct ssx3_menu_physics_history *history=&scene->physics_history;
+  if(!history->current.pose||history->current.cut!=history->cut||history->current.time.owner!=m->physics_generation||
+     history->current.time.epoch!=m->physics_epoch||history->current.time.step!=m->physics_steps||
+     history->current.time.rate!=60||history->current.time.legacy_tick!=m->tick-1u)return ESTALE;
+ }
+ return 0;
+}
+static int failed(struct ssx3_native_gameplay_state *g,int e)
+{
+ struct ssx3_gameplay_schedule *s=&g->schedule;
+ if(e&&!s->error){s->error=e;s->input_failure=g->players->domain_timing.input_terminal;}
+ return s->error;
+}
+int ssx3_gameplay_schedule_start90(struct ssx3_native_gameplay_state *g,int *ready)
+{
+ if(!ready)return EINVAL;*ready=0;int e=source(g);if(e)return e;
+ struct ssx3_gameplay_schedule *s=&g->schedule;struct ssx3_player_manager *m=g->players;
+ if(s->aborting)return ECANCELED;if(s->error)return s->error;
+ if(s->active){*ready=1;return 0;}
+ if(!s->starting){
+  if(g->update_frame.stage||g->simulation_frame.stage||g->scene_frame.stage||g->module_stop_active||g->module_runtime_unpublished||
+     g->pause_restart_inflight||g->process->camera.frame_flags||m->frame.active||m->state!=3||m->domain_timing.owner)return EBUSY;
+  if(g->replay_restore_active||g->replay_restore_damaged)return EBUSY;
+  struct ssx3_native_game_loop *loop=g->process->frontend?g->process->frontend->game_loop:NULL;
+  if(!loop||loop->current!=g->module_parent||!s->boundary_known||s->boundary_tick!=atomic_load_explicit(&loop->game_updates,memory_order_relaxed))return EBUSY;
+  uint64_t end=0,row=0;e=ssx3_native_process_input_seed_end(loop->input,&end,&row);if(e)return e;
+  if(end!=s->boundary_input_end||row!=s->boundary_input_row||m->physics_generation!=s->boundary_generation||m->physics_epoch!=s->boundary_epoch)return ESTALE;
+  e=native_boundary(m);if(e)return e;
+
+  e=ssx3_player_manager_physics_epoch(m);if(e)return e;s->starting=1;
+ }
+ if(s->starting==1){
+  e=ssx3_player_manager_physics_begin(m,s,ready);
+  if(m->frame.active&&m->frame.domain_owner==s)s->starting=2;
+  if(e)return e==EBUSY&&!m->frame.error?e:failed(g,e);*ready=0;
+ }
+ e=ssx3_player_manager_domain_start90(m,s,ready);
+ if(e&&((m->domain_timing.error||m->domain_timing.input_terminal)||(e!=EAGAIN&&e!=EBUSY)))return failed(g,e);
+ if(!m->domain_timing.clock.active)return e?e:EAGAIN;
+ if(g->actor_registry->actors.physics_owner!=s){
+  e=ssx3_grid_actor_physics_begin(&g->actor_registry->actors,s,90);if(e)return failed(g,e);
+ }
+ int done=0;e=ssx3_player_manager_physics_end(m,s,&done);if(e)return e;if(!done)return EBUSY;
+ s->starting=0;s->active=1;*ready=1;return 0;
+}
+int ssx3_gameplay_schedule_deadline(struct ssx3_native_gameplay_state *g,uint64_t *deadline,int *armed)
+{
+ if(!deadline||!armed)return EINVAL;*deadline=0;*armed=0;int e=source(g);if(e)return e;
+ struct ssx3_gameplay_schedule *s=&g->schedule;if(s->error)return s->error;if(s->aborting)return ECANCELED;
+ if(!s->active)return 0;
+ if(g->players->domain_timing.owner!=s||!g->players->domain_timing.clock.active||g->actor_registry->actors.physics_owner!=s)return ESTALE;
+ e=ssx3_native_fixed_clock_deadline(&g->players->domain_timing.clock,deadline);if(!e)*armed=1;return e;
+}
+static int schedule_step_run(struct ssx3_native_gameplay_state *g,int *completed)
+{
+ if(!completed)return EINVAL;*completed=0;int e=source(g);if(e)return e;
+ struct ssx3_gameplay_schedule *s=&g->schedule;struct ssx3_player_manager *m=g->players;
+ struct ssx3_grid_actor_process *world=&g->actor_registry->actors;
+ if(!s->active||s->aborting)return EBUSY;if(s->error)return s->error;
+ if(g->module_stop_active||g->module_runtime_unpublished||g->pause_restart_inflight||g->process->camera.frame_flags)return ENOTSUP;
+ int done=0;
+ if(!s->stage){
+  if(s->committed==UINT64_MAX)return failed(g,EOVERFLOW);
+  if(m->frame.active){if(!s->legacy||!m->frame.domain||m->frame.domain_owner!=s||m->frame.physics_only||!m->frame.prefix_done)return EBUSY;}
+  else {e=ssx3_player_manager_physics_begin(m,s,&done);if(e)return e;if(!done)return EBUSY;}
+  s->stage=1;
+ }
+ if(s->stage==1){
+  e=ssx3_player_manager_domain_prepare90(m,s,&s->cutoff_ns,&done);
+  if(e)return !m->domain_timing.error&&!m->domain_timing.input_terminal&&(e==EAGAIN||e==EBUSY)?e:failed(g,e);if(!done)return EAGAIN;
+  s->sequence=m->domain_timing.sequence;s->world_before=world->physics_completed;
+  e=ssx3_player_domain_timing_world_prepare(m,world);if(e)return failed(g,e);s->stage=2;
+ }
+ if(s->stage==2){
+  if(m->domain_timing.cutoff_ns!=s->cutoff_ns||m->domain_timing.sequence!=s->sequence||world->physics_completed!=s->world_before)return failed(g,ESTALE);
+  struct ssx3_player_step_time time;e=ssx3_player_step_time_init(&time,90);if(e)return failed(g,e);
+  e=ssx3_grid_actor_physics_step(world,s,&g->world->parent.grid.world,g->world->parent.grid.world.spatial_owner,
+   &g->process->rail,g->world->render,&time,&done);
+  if(e)return failed(g,e);if(!done)return failed(g,EIO);
+  e=ssx3_player_domain_timing_world_complete(m,world);if(e)return failed(g,e);s->stage=3;
+ }
+ if(s->stage==3){
+  e=s->legacy?ssx3_player_manager_domain_step(m,s,90,&done):ssx3_player_manager_physics_step(m,s,&done);
+  if(e)return e==EBUSY&&!m->frame.error&&!m->state3_pose_frame.error?e:failed(g,e);if(!done)return EBUSY;
+  if(m->domain_timing.prepared||world->physics_completed!=s->world_before+1)return failed(g,ESTALE);
+  s->stage=4;
+ }
+ if(s->stage==4){
+  if(!s->legacy){e=ssx3_player_manager_physics_end(m,s,&done);if(e)return failed(g,e);if(!done)return EBUSY;}
+  ++s->committed;s->stage=0;s->cutoff_ns=s->sequence=s->world_before=0;*completed=1;return 0;
+ }
+ return failed(g,EINVAL);
+}
+int ssx3_gameplay_schedule_step(struct ssx3_native_gameplay_state *g,int *completed)
+{
+ if(!completed)return EINVAL;*completed=0;int e=source(g);if(e)return e;
+ if(g->schedule.running)return EBUSY;struct ssx3_native_actor_operation operation={0};
+ e=ssx3_native_actor_operation_begin(g->process->callbacks->actor,&operation,NULL);if(e)return e;
+ g->schedule.running=1;e=schedule_step_run(g,completed);g->schedule.running=0;
+ int ended=ssx3_native_actor_operation_end(&operation);return e?e:ended;
+}
+int ssx3_gameplay_schedule_legacy(struct ssx3_native_gameplay_state *g,int *completed)
+{
+ if(!completed)return EINVAL;*completed=0;int e=source(g);if(e)return e;
+ struct ssx3_gameplay_schedule *s=&g->schedule;if(!s->active||s->aborting)return EBUSY;if(s->error)return s->error;
+ if(!s->legacy){if(s->stage||g->players->frame.active)return EBUSY;s->legacy=1;}
+ if(s->stage){int done=0;e=ssx3_gameplay_schedule_step(g,&done);if(e)return e;if(!done)return EBUSY;}
+ if(!g->players->frame.active||!g->players->frame.prefix_done){int ready=0;e=ssx3_player_manager_domain_begin(g->players,s,&ready);if(e)return e;if(!ready)return EBUSY;}
+ e=ssx3_player_manager_domain_finish(g->players,s,completed);
+ if(e==EAGAIN)return failed(g,ENOTSUP);
+ if(*completed)s->legacy=0;return e;
+}
+int ssx3_gameplay_schedule_abort_continue(struct ssx3_native_gameplay_state *g,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};int e=source(g);if(e)return e;
+ struct ssx3_gameplay_schedule *s=&g->schedule;if(s->running){out->pending=1;return EBUSY;}if(!s->active&&!s->starting&&!s->aborting){out->completed=1;return 0;}
+ s->aborting=1;if(s->error&&!s->input_failure&&!s->retirement.operation_error)s->retirement.operation_error=s->error;
+ struct ssx3_sound_cancel_outcome child={0};
+ if(!s->retire_stage){e=ssx3_player_manager_frame_abort_continue(g->players,&child);
+  if(child.operation_error&&!s->retirement.operation_error)s->retirement.operation_error=child.operation_error;
+  if(child.cleanup_error&&!s->retirement.cleanup_error)s->retirement.cleanup_error=child.cleanup_error;
+  if(!child.completed){*out=s->retirement;out->pending=child.pending&&!out->operation_error&&!out->cleanup_error;return e?e:EBUSY;}
+  if(e&&!child.operation_error&&!child.cleanup_error&&!s->retirement.cleanup_error)s->retirement.cleanup_error=e;
+  s->retire_stage=1;
+ }
+ if(s->retire_stage==1&&g->actor_registry->actors.physics_owner==s){child=(struct ssx3_sound_cancel_outcome){0};e=ssx3_grid_actor_physics_abort_continue(&g->actor_registry->actors,s,&child);
+  if(child.operation_error&&!s->retirement.operation_error)s->retirement.operation_error=child.operation_error;
+  if(child.cleanup_error&&!s->retirement.cleanup_error)s->retirement.cleanup_error=child.cleanup_error;
+  if(!child.completed){*out=s->retirement;out->pending=child.pending&&!out->operation_error&&!out->cleanup_error;return e?e:EBUSY;}
+  if(e&&!child.operation_error&&!child.cleanup_error&&!s->retirement.cleanup_error)s->retirement.cleanup_error=e;
+ }
+ *out=s->retirement;out->completed=1;memset(s,0,sizeof *s);return out->cleanup_error;
+}

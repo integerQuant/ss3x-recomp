@@ -96,7 +96,6 @@ static int start_packet(struct ssx3_player_computer *c,const struct ssx3_player_
  if(order==SSX3_NUM_GREATER&&p->selection_index<3){
   packet->first=(packet->first&~UINT32_C(0x1e000))|UINT32_C(0x21000);return 0;
  }
- if(!decide&&tick%20==0)return ENOTSUP;
  if(decide&&tick%20==0){
   if(!s->random)return ENODATA;
   uint32_t draw=ssx3_game_random_next(s->random);
@@ -1086,6 +1085,105 @@ int ssx3_player_computer_intent_encode(int32_t mode,const struct ssx3_player_com
 }
 void ssx3_player_computer_receipts_clear(struct ssx3_player_manager *m)
 {if(m)memset(m->computer_receipts,0,sizeof m->computer_receipts);}
+void ssx3_player_computer_jump_consumed(struct ssx3_player *p,const struct ssx3_player_reset_services *s)
+{
+ if(!p||!s||!s->physics_step||!s->players||s->physics_step->time.rate!=90)return;
+ struct ssx3_player_manager *m=s->players;
+ if(!m->frame.active||!m->frame.domain||!m->frame.domain_owner||m->frame.tick!=m->tick||
+    s->physics_step!=&m->state3_pose_frame||!m->state3_pose_frame.executing)return;
+ unsigned i=0;while(i<m->frame.count&&m->frame.roster[i]!=p)++i;if(i>=m->frame.count||i>=6)return;
+ struct ssx3_player_computer_receipt *r=&m->computer_receipts[i];
+ if(r->active&&r->complete&&!r->error&&r->submode==0&&r->player==p&&r->owner==m->frame.domain_owner&&
+    r->generation==m->physics_generation&&r->epoch==m->physics_epoch&&r->tick==m->tick)r->mode0_jump_consumed=1;
+}
+void ssx3_player_computer_shove_consumed(struct ssx3_player *p,const struct ssx3_player_reset_services *s)
+{
+ if(!p||!s||!s->physics_step||!s->players||s->physics_step->time.rate!=90)return;
+ struct ssx3_player_manager *m=s->players;
+ if(!m->frame.active||!m->frame.domain||!m->frame.domain_owner||m->frame.tick!=m->tick||
+    s->physics_step!=&m->state3_pose_frame||!m->state3_pose_frame.executing)return;
+ unsigned i=0;while(i<m->frame.count&&m->frame.roster[i]!=p)++i;if(i>=m->frame.count||i>=6)return;
+ struct ssx3_player_computer_receipt *r=&m->computer_receipts[i];
+ if(r->active&&r->complete&&!r->error&&r->submode==0&&r->player==p&&r->owner==m->frame.domain_owner&&
+    r->generation==m->physics_generation&&r->epoch==m->physics_epoch&&r->tick==m->tick){if(r->intent.buttons[6]!=r->intent.buttons[7])r->mode0_shove_consumed=1;}
+}
+static int ai_turn_region_identity(const struct ssx3_player *p,struct ssx3_player_track_region *out)
+{
+ if(!p||!p->track.other_path||!out)return 0;
+ struct ssx3_player_track_region rows[12];
+ float end=ssx3_native_pc24_add_store(ssx3_native_pc24_load_extended(p->track.other_distance),50.0f);
+ size_t n=ssx3_player_track_enumerate_regions(p->track.other_path,p->track.other_distance_previous,end,rows);
+ for(size_t i=0;i<n;i++)if(rows[i].kind==19){*out=rows[i];return 1;}
+ return 0;
+}
+static int mode_zero_held(struct ssx3_player_computer *c,const struct ssx3_player_reset_services *s,
+ struct ssx3_player_process *process,const struct ssx3_player_computer_receipt *receipt,
+ struct ssx3_replay_input_record *packet)
+{
+ struct ssx3_player *p=&c->player;if(!s->render_world||!s->players||!p->track.other_path||!c->input_stage_fa8)return ENODATA;
+ if(c->value_f96>3||c->input_stage_fa8!=process->computer_stages[c->value_f96])return EBUSY;
+ if(receipt){int e=ssx3_player_computer_intent_encode(0,&receipt->intent,packet);if(e)return e;
+  if(receipt->mode0_jump_consumed)packet->first&=~UINT32_C(0xc000);
+  if(receipt->mode0_shove_consumed)packet->first&=~UINT32_C(0xc0000);
+ }else if(ssx3_native_original_compare_f32(c->value_f90,0.0f)==SSX3_NUM_GREATER&&c->value_f94)packet->first|=UINT32_C(0xc0000);
+ packet->first&=~UINT32_C(0xfff32000);packet->second&=~UINT32_C(0xfff);
+ int e=mode_eight(c,process->computer_tuning,packet,0);if(e)return e;
+ float steer=0.0f;uint32_t stage=c->value_f96;
+ if(stage==0||stage==1){
+  steer=ai_steer(p,s->render_world,process->computer_steering_tuning);
+  if(stage==1){int found=0;uint8_t passed=0;float target=0.0f;
+   e=ai_speed_region(p,&found,&target,&passed);if(e)return e;
+   if(found){float speed=ai_length(_mm_loadu_ps(p->velocity));
+    double upper=ssx3_native_pc24_add_memory_extended(ssx3_native_pc24_load_extended(target),0x1.15c71cp+7f);
+    if(ssx3_native_pc24_compare_registers(upper,ssx3_native_pc24_load_extended(speed))==SSX3_NUM_LESS){if(passed)packet->second=(packet->second&~UINT32_C(0x3f))|UINT32_C(0x1f);}
+    else {double lower=ssx3_native_pc24_sub_extended(target,0x1.15c71cp+7f);
+     if(ssx3_native_pc24_compare_registers(lower,ssx3_native_pc24_load_extended(speed))==SSX3_NUM_GREATER){if(passed)ai_brake_boost(c,packet);else ai_accelerate(c,process,packet);}}
+    c->value_e70=target;
+   }else {uint8_t direction=0;e=ai_turn_region(p,&found,&direction);if(e)return e;
+    if(found){struct ssx3_player_track_region region;
+     if(receipt&&receipt->mode0_turn_valid&&receipt->mode0_turn_path==p->track.other_path&&ai_turn_region_identity(p,&region)&&
+        region.value==receipt->mode0_turn_value&&!memcmp(&region.begin,&receipt->mode0_turn_begin,sizeof(float))&&
+        !memcmp(&region.end,&receipt->mode0_turn_end,sizeof(float)))
+      packet->second|=((uint32_t)(int32_t)receipt->intent.axes[3]&63u)<<6;
+    }
+    else {int intensity=ssx3_native_original_compare_f32(p->effect_scalar_364,0.9f);
+     if((intensity==SSX3_NUM_EQUAL||intensity==SSX3_NUM_GREATER)&&ssx3_native_original_compare_f32(p->effect_intensity_35c,0.0f)==SSX3_NUM_GREATER&&
+        ssx3_native_original_compare_f32(c->value_e78,process->computer_brake_threshold_2ef768)==SSX3_NUM_GREATER)packet->first|=UINT32_C(0x20000);
+     ai_accelerate(c,process,packet);}}
+  }else {float speed=ai_length(_mm_loadu_ps(p->velocity));
+   double low=ssx3_native_pc24_sub_extended(c->value_e70,0x1.15c71cp+7f);
+   if(ssx3_native_pc24_compare_registers(low,ssx3_native_pc24_load_extended(speed))==SSX3_NUM_GREATER)ai_brake_boost(c,packet);
+   else {double high=ssx3_native_pc24_add_memory_extended(ssx3_native_pc24_load_extended(c->value_e70),0x1.15c71cp+7f);
+    if(ssx3_native_pc24_compare_registers(high,ssx3_native_pc24_load_extended(speed))==SSX3_NUM_LESS)packet->second=(packet->second&~UINT32_C(0x3f))|UINT32_C(0x1f);}}
+ }else {
+  if(c->value_ed0<0||c->value_ed0>=s->players->player_count)return ENODATA;
+  struct ssx3_player *other=s->players->players[c->value_ed0];if(!other)return ENODATA;
+  float delta=ssx3_native_pc24_store_extended(ssx3_native_pc24_sub_extended(p->proximity[c->value_ed0].heading,p->track.other_heading));
+  float angle=ssx3_action_wrap_angle(delta),absolute;uint32_t bits;memcpy(&bits,&angle,4);bits&=0x7fffffffu;memcpy(&absolute,&bits,4);
+  uint32_t right_bits=0x3fc90fdbu;float right;memcpy(&right,&right_bits,4);
+  float own_speed=ai_length(_mm_loadu_ps(p->velocity)),other_speed=ai_length(_mm_loadu_ps(other->velocity));
+  if(stage==2){
+   if(ssx3_native_original_compare_f32(absolute,right)==SSX3_NUM_GREATER){steer=ai_steer(p,s->render_world,process->computer_steering_tuning);
+    if(ssx3_native_original_compare_f32(own_speed,other_speed)==SSX3_NUM_LESS)ai_brake_boost(c,packet);else ai_accelerate(c,process,packet);
+   }else {float cone=ssx3_action_atan2(150.0f,p->proximity[c->value_ed0].distance);
+    int co=ssx3_native_original_compare_f32(cone,absolute),so=ssx3_native_original_compare_f32(other_speed,own_speed);
+    if((co==SSX3_NUM_GREATER||co==SSX3_NUM_EQUAL||co==SSX3_NUM_UNORDERED)&&(so==SSX3_NUM_LESS||so==SSX3_NUM_UNORDERED)){
+     if(!other->player_class||!other->player_class->track_class)return ENODATA;
+     if(other->player_class->track_class(other)){steer=ai_steer(p,s->render_world,process->computer_steering_tuning);ai_accelerate(c,process,packet);}
+    }else {steer=ai_steer(p,s->render_world,process->computer_steering_tuning);ai_accelerate(c,process,packet);}}
+  }else if(ssx3_native_original_compare_f32(absolute,right)==SSX3_NUM_GREATER){steer=ai_steer(p,s->render_world,process->computer_steering_tuning);
+   if(ssx3_native_original_compare_f32(p->proximity[c->value_ed0].distance,200.0f)==SSX3_NUM_GREATER&&ssx3_native_original_compare_f32(other_speed,own_speed)==SSX3_NUM_LESS)
+    packet->second=(packet->second&~UINT32_C(0x3f))|UINT32_C(0x1f);
+  }else {uint32_t low_bits=0x3e860a92u,high_bits=0x3f5f66f3u;float low,high;memcpy(&low,&low_bits,4);memcpy(&high,&high_bits,4);
+   int ho=ssx3_native_original_compare_f32(absolute,high);
+   if(ho==SSX3_NUM_LESS){int lo=ssx3_native_original_compare_f32(absolute,low);if(lo==SSX3_NUM_LESS)ai_brake_boost(c,packet);else ai_accelerate(c,process,packet);}
+   else {int order=ssx3_native_original_compare_f32(other_speed,own_speed);if(order==SSX3_NUM_GREATER)ai_accelerate(c,process,packet);else if(order==SSX3_NUM_LESS)packet->second=(packet->second&~UINT32_C(0x3f))|UINT32_C(0x1f);}
+   __m128 projected=_mm_add_ps(_mm_loadu_ps(other->motion.position),_mm_mul_ps(ai_normalize(_mm_loadu_ps(other->velocity),s->render_world),_mm_set1_ps(300.0f)));
+   steer=ai_steer_to(p,s->render_world,process->computer_steering_tuning,projected);
+  }
+ }
+ ai_pack(&packet->first,UINT32_C(0x03f00000),20,steer);c->flags_e88_e8e[4]=0;return 0;
+}
 static int mode_four_held(struct ssx3_player_computer *c,const struct ssx3_player_reset_services *s,
  const struct ssx3_player_process *process,struct ssx3_replay_input_record *packet,const struct ssx3_player_computer_receipt *receipt)
 {
@@ -1094,9 +1192,9 @@ static int mode_four_held(struct ssx3_player_computer *c,const struct ssx3_playe
  if(contact->state==1||contact->state==3)distance=ssx3_native_pc24_store_extended(ssx3_native_pc24_sub_extended(contact->depth,contact->depth_reference));
  unsigned first=ssx3_native_original_compare_f32(1.0f,distance)==SSX3_NUM_LESS;
  unsigned second=ssx3_native_original_compare_f32(3.0f,distance)==SSX3_NUM_LESS;
- if((first&&(!receipt||!(receipt->mode4_decisions&1u)))||(second&&(!receipt||!(receipt->mode4_decisions&2u))))return ENOTSUP;
- c->flags_e88_e8e[0]=(uint8_t)!!first;c->flags_e88_e8e[1]=0;c->flags_e88_e8e[2]=1;c->flags_e88_e8e[4]=0;c->action_e84=-1;
- c->value_e9c=first?receipt->mode4_axis[0]:0.0f;c->value_ea0=second?receipt->mode4_axis[1]:0.0f;
+ int ready=(!first||(receipt&&(receipt->mode4_decisions&1u)))&&(!second||(receipt&&(receipt->mode4_decisions&2u)));
+ if(ready){c->flags_e88_e8e[0]=(uint8_t)!!first;c->flags_e88_e8e[1]=0;c->flags_e88_e8e[2]=1;c->flags_e88_e8e[4]=0;c->action_e84=-1;
+  c->value_e9c=first?receipt->mode4_axis[0]:0.0f;c->value_ea0=second?receipt->mode4_axis[1]:0.0f;}
  if(ssx3_native_original_compare_f32(distance,0.5f)==SSX3_NUM_LESS){
   float steer=ssx3_native_original_negate_f32(ai_steer(p,s->render_world,process->computer_steering_tuning));
   ai_pack(&packet->first,UINT32_C(0x3f000000),24,steer);
@@ -1124,7 +1222,7 @@ static int mode_five_held(struct ssx3_player_computer *c,const struct ssx3_playe
       ssx3_native_original_compare_f32(distance,remaining)==SSX3_NUM_LESS){uint32_t category=0;
     if(!s->animations||!p->load_prefix.animation.animation)return ENODATA;
     if(!ssx3_animation_process_category(s->animations,p->load_prefix.animation.animation,2,&category))return ENODATA;
-    if(category!=20)return ENOTSUP;
+    if(category!=20)goto held_publish;
    }
    if(flags[4]&&ssx3_native_original_compare_f32(1.0f,distance)==SSX3_NUM_GREATER){action=-1;flags[6]=0;}
    else {double barrier=ssx3_native_pc24_add_memory_extended(ssx3_native_pc24_load_extended(c->value_e90),0.3f);
@@ -1135,7 +1233,8 @@ static int mode_five_held(struct ssx3_player_computer *c,const struct ssx3_playe
      clear=order2==SSX3_NUM_GREATER&&!flags[5];}
     if(clear){action=-1;flags[6]=flags[5]=0;}}
   }
- }else if(ssx3_native_float_equal(y,0.0f)&&action==-1)return ENOTSUP;
+ }
+held_publish:
  p->computer_wait_4e4=wait;c->value_e9c=x;c->value_ea0=y;c->value_e98=remaining;c->action_e84=action;
  memcpy(c->flags_e88_e8e,flags,sizeof flags);
  ai_pack(&packet->first,UINT32_C(0x3f000000),24,x);ai_pack(&packet->second,UINT32_C(0x3f),0,y);
@@ -1152,19 +1251,25 @@ static int mode_seven_held(struct ssx3_player_computer *c,const struct ssx3_play
  struct ssx3_player_track_region rows[12];
  float end=ssx3_native_pc24_add_store(ssx3_native_pc24_load_extended(p->track.other_distance),300.0f);
  size_t count=ssx3_player_track_enumerate_regions(p->track.other_path,p->track.other_distance_previous,end,rows);
+ int jump_found=0;uint8_t jump_special=0;float jump_speed=0.0f,jump_begin[4],jump_end[4];
  for(size_t i=0;i<count;i++)if(rows[i].kind==16){
   int order=ssx3_native_original_compare_f32(rows[i].begin,p->track.other_distance);
-  if(!receipt||!receipt->mode7_decision||(order!=SSX3_NUM_LESS&&order!=SSX3_NUM_EQUAL)||
-     rows[i].value!=receipt->mode7_value||memcmp(&rows[i].begin,&receipt->mode7_begin,sizeof(float))||
-     memcmp(&rows[i].end,&receipt->mode7_end,sizeof(float)))return ENOTSUP;
-  float begin[4],finish[4];int e=ssx3_player_track_point(p->track.other_path,rows[i].begin,begin,NULL);if(e)return e;
-  e=ssx3_player_track_point(p->track.other_path,rows[i].end,finish,NULL);if(e)return e;
+  int passed=order==SSX3_NUM_LESS||order==SSX3_NUM_EQUAL;
+  int retained=receipt&&receipt->mode7_decision&&rows[i].value==receipt->mode7_value&&
+   !memcmp(&rows[i].begin,&receipt->mode7_begin,sizeof(float))&&!memcmp(&rows[i].end,&receipt->mode7_end,sizeof(float));
+  int e=ssx3_player_track_point(p->track.other_path,rows[i].begin,jump_begin,NULL);if(e)return e;
+  e=ssx3_player_track_point(p->track.other_path,rows[i].end,jump_end,NULL);if(e)return e;
   int32_t shifted=rows[i].value>>4;uint32_t bits=0x41de38e3u;float factor;memcpy(&factor,&bits,4);
-  float speed=ssx3_native_pc24_store_extended(ssx3_native_pc24_mul_pair_extended(ssx3_native_pc24_store_extended((double)shifted),factor));
-  c->value_e70=speed;memcpy(c->vector_eb0,begin,sizeof begin);memcpy(c->vector_ec0,finish,sizeof finish);
-  memcpy(c->flags_e88_e8e,receipt->mode7_flags,sizeof receipt->mode7_flags);c->action_e84=-1;
-  if(receipt->mode7_flags[0]){c->value_e9c=receipt->mode7_axis[0];c->value_ea0=receipt->mode7_axis[1];}
-  packet->first|=UINT32_C(0x1fe6000);return 0;
+  jump_speed=ssx3_native_pc24_store_extended(ssx3_native_pc24_mul_pair_extended(ssx3_native_pc24_store_extended((double)shifted),factor));
+  jump_found=1;jump_special=(uint8_t)(((uint32_t)rows[i].value>>2)&1u);
+  if(passed){c->value_e70=jump_speed;memcpy(c->vector_eb0,jump_begin,sizeof jump_begin);memcpy(c->vector_ec0,jump_end,sizeof jump_end);
+   c->flags_e88_e8e[4]=jump_special;packet->first|=UINT32_C(0x1fe0000);
+   if(retained){memcpy(c->flags_e88_e8e,receipt->mode7_flags,sizeof receipt->mode7_flags);c->action_e84=-1;
+    if(receipt->mode7_flags[0]){c->value_e9c=receipt->mode7_axis[0];c->value_ea0=receipt->mode7_axis[1];}
+    packet->first|=UINT32_C(0x6000);}
+   return 0;
+  }
+  break;
  }
  packet->first|=UINT32_C(0x1fe0000);
  float tilt=ssx3_native_pc24_store_extended(ssx3_native_pc24_add_registers(
@@ -1189,7 +1294,8 @@ static int mode_seven_held(struct ssx3_player_computer *c,const struct ssx3_play
    if(ssx3_native_pc24_compare_registers(limit,ssx3_native_pc24_load_extended(ai_length(_mm_loadu_ps(p->velocity))))==SSX3_NUM_GREATER)packet->first|=UINT32_C(0x10000);}
   break;
  }
- c->flags_e88_e8e[4]=0;if(target_present)c->value_e70=target_value;return 0;
+ if(jump_found){c->value_e70=jump_speed;memcpy(c->vector_eb0,jump_begin,sizeof jump_begin);memcpy(c->vector_ec0,jump_end,sizeof jump_end);}
+ c->flags_e88_e8e[4]=jump_special;if(target_present)c->value_e70=target_value;return 0;
 }
 int ssx3_player_computer_read_input(struct ssx3_player *p,struct ssx3_replay_input_record *packet)
 {
@@ -1212,11 +1318,12 @@ int ssx3_player_computer_read_input(struct ssx3_player *p,struct ssx3_replay_inp
    int32_t mode=p->physics.submode;struct ssx3_replay_input_record next={0};
    struct ssx3_player_computer *c=(struct ssx3_player_computer *)p;
    if(mode==3||mode==9||mode==10||mode==11||mode==12||mode==13){c->value_e98=0.0f;*packet=next;return 0;}
-   if(mode!=1&&mode!=2&&mode!=4&&mode!=5&&mode!=6&&mode!=7&&mode!=8)return ENOTSUP;
+   if(mode!=0&&mode!=1&&mode!=2&&mode!=4&&mode!=5&&mode!=6&&mode!=7&&mode!=8)return ENOTSUP;
    struct ssx3_player_reset_services s={0};e=ssx3_player_manager_course_reset_inputs(m,&s);if(e){r->error=e;return e;}
    if(!m->gameplay||!m->gameplay->process){r->error=ENODATA;return ENODATA;}
    struct ssx3_player_process *process=&m->gameplay->process->player;
-   if(mode==1)e=mode_one(c,&s,process,&next);else if(mode==2)e=mode_two(c,&s,process,&next);
+   if(mode==0)e=mode_zero_held(c,&s,process,NULL,&next);
+   else if(mode==1)e=mode_one(c,&s,process,&next);else if(mode==2)e=mode_two(c,&s,process,&next);
    else if(mode==4)e=mode_four_held(c,&s,process,&next,NULL);
    else if(mode==5)e=mode_five_held(c,&s,process,&next);
    else if(mode==6)e=start_packet(c,&s,process->computer_tuning,&next,0);
@@ -1224,12 +1331,10 @@ int ssx3_player_computer_read_input(struct ssx3_player *p,struct ssx3_replay_inp
    if(e){r->error=e;return e;}if(mode!=5)c->value_e98=0.0f;*packet=next;return 0;
   }
   if(r->submode==0){struct ssx3_player_computer *c=(struct ssx3_player_computer *)p;
-   if(!c->input_stage_fa8||c->value_f96>1)return ENOTSUP;
    struct ssx3_player_reset_services s={0};e=ssx3_player_manager_course_reset_inputs(m,&s);if(e){r->error=e;return e;}
-   if(!s.render_world||!m->gameplay||!m->gameplay->process){r->error=ENODATA;return ENODATA;}
-   struct ssx3_replay_input_record next={0};e=ssx3_player_computer_intent_encode(0,&r->intent,&next);if(e){r->error=e;return e;}
-   float steer=ai_steer(p,s.render_world,m->gameplay->process->player.computer_steering_tuning);
-   ai_pack(&next.first,UINT32_C(0x03f00000),20,steer);*packet=next;return 0;
+   if(!m->gameplay||!m->gameplay->process){r->error=ENODATA;return ENODATA;}
+   struct ssx3_replay_input_record next={0};e=mode_zero_held(c,&s,&m->gameplay->process->player,r,&next);
+   if(e){r->error=e;return e;}*packet=next;return 0;
   }
   if(r->submode==4||r->submode==5||r->submode==7||r->submode==8){struct ssx3_player_reset_services s={0};e=ssx3_player_manager_course_reset_inputs(m,&s);if(e){r->error=e;return e;}
    if(!m->gameplay||!m->gameplay->process){r->error=ENODATA;return ENODATA;}
@@ -1270,5 +1375,8 @@ int ssx3_player_computer_read_input(struct ssx3_player *p,struct ssx3_replay_inp
   r->mode7_decision=1;r->mode7_begin=mode7_region.begin;r->mode7_end=mode7_region.end;r->mode7_value=mode7_region.value;
   r->mode7_axis[0]=c->value_e9c;r->mode7_axis[1]=c->value_ea0;memcpy(r->mode7_flags,c->flags_e88_e8e,sizeof r->mode7_flags);}
  if(!e)e=ssx3_player_computer_intent_decode(r->submode,&produced,&r->intent);
+ if(!e&&r->submode==0&&r->intent.axes[3]){struct ssx3_player_track_region region;
+  if(ai_turn_region_identity(p,&region)){r->mode0_turn_valid=1;r->mode0_turn_path=p->track.other_path;
+   r->mode0_turn_begin=region.begin;r->mode0_turn_end=region.end;r->mode0_turn_value=region.value;}}
  if(e){r->error=e;return e;}r->complete=1;*packet=produced;return 0;
 }

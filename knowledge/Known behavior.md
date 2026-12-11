@@ -50,7 +50,9 @@ still requires investigation before removing its guard.
   predicate ranges across substeps while its delay/budget/callback order stays
   legacy. Higher-rate AI reconstruction now updates live deterministic controls
   from retained choices instead of replaying stale packets, and publishes output
-  only on success. Newly required choices remain guarded. Shared causal Source
+  only on success. New decisions wait for the next legacy opportunity; jump and
+  shove receipts acknowledge actual effects so preemption loses no event and
+  later mode reentry repeats none. Cruise preserves its actual turn branch. Shared causal Source
   loans preserve port coherence, baseline edges and real deadline ownership. Original 60 Hz branches remain intact; actual 90 Hz
   admission is still guarded. [Timing](Gameplay%20frames.md#manager-and-moving-world-domains)
   and [input](Controller%20input.md#input-event-delivery-within-physics-steps) own

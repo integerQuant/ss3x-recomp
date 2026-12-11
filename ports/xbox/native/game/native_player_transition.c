@@ -23,6 +23,7 @@
 #include "native_player_mode4_contact.h"
 #include "native_menu_scene_lifetime.h"
 #include "native_player_manager.h"
+#include "native_player_computer_receipt.h"
 #include "native_player_manager_frame.h"
 #include "native_rider_metrics_scores.h"
 #include "native_player_metric_speech.h"
@@ -967,7 +968,7 @@ int ssx3_player_update_nearby_reaction(struct ssx3_player *p,const struct ssx3_p
      s->physics_step!=&m->state3_pose_frame||!m->state3_pose_frame.executing)return EBUSY;
   unsigned i=0;while(i<m->frame.count&&m->frame.roster[i]!=p)++i;
   if(i>=m->frame.count||!ssx3_player_manager_frame_owns(m,i,p))return EBUSY;
-  repeat=m->frame.pose_count!=0;
+  repeat=m->physics_since_legacy!=0;
  }
  if(category){p->reset.physics_3bc=0.0f;return 0;}
  p->reset.physics_3bc=ssx3_native_original_add_f32(p->reset.physics_3bc,time.seconds);
@@ -1050,11 +1051,13 @@ int ssx3_player_jump_buttons(struct ssx3_player *p,const struct ssx3_player_rese
  if(!taken)return EINVAL;*taken=0;
  if(!p||!s||!p->physics.constructed||p->load_state!=7)return EINVAL;
  if(p->reset.failure)return p->reset.failure;if(p->physics.input_failure)return p->physics.input_failure;
- if(second)ssx3_player_special_event(&p->physics.effects.special,1);
+ int mode0=p->physics.submode==0;
+ if(second){ssx3_player_special_event(&p->physics.effects.special,1);if(mode0)ssx3_player_computer_jump_consumed(p,s);}
  if((!ssx3_native_float_equal(p->reset.physics_3c0,0.0f)||!first)&&!second){p->reset.physics_3c0=1.0f;return 0;}
  int e=0;
  if(p->physics.submode==1){e=ssx3_player_ground_lean_end(p,s);if(e)goto failed;}
  e=ssx3_player_physics_change_submode(p,s,2);if(e)goto failed;
+ if(mode0&&(first||second))ssx3_player_computer_jump_consumed(p,s);
  *taken=1;return 0;
 failed:p->physics.input_failure=e;return e;
 }

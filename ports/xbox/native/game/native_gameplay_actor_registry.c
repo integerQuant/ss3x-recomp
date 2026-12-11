@@ -68,12 +68,19 @@ int ssx3_native_gameplay_close_actor_registry_continue(struct ssx3_native_gamepl
  if(!g||!g->constructed)return EINVAL;
  struct ssx3_gameplay_actor_registry *o=g->actor_registry;if(o)*out=o->retirement;
  if(g->simulation_frame.stage||g->stream_frame.stage)return EBUSY;
- if(g->players&&(g->players->mission_construct.stage||g->players->frame.active))return EBUSY;
+ if(g->players&&(g->players->mission_construct.stage||(g->players->frame.active&&!g->schedule.active&&!g->schedule.starting&&!g->schedule.aborting)))return EBUSY;
  if((g->state_two.active||g->state_three.stage||g->state_three_update.stage||g->state_service.state_four_stage)||g->category_retirement_stage||g->section_release_pending)return EBUSY;
  if(!o){out->completed=1;return 0;}
  if(o->changes.focus&&o->changes.focus->snapshot_active)return EBUSY;
  if(o->script_loan&&(o->script_loan->paired_scope_borrowers||o->script_loan->object_stop_borrowers||
     ssx3_wscript_continuation_busy(o->script_loan)))return EBUSY;
+ if(g->schedule.active||g->schedule.starting||g->schedule.aborting){struct ssx3_sound_cancel_outcome child={0};
+  int e=ssx3_gameplay_schedule_abort_continue(g,&child);
+  if(child.operation_error&&!o->retirement.operation_error)o->retirement.operation_error=child.operation_error;
+  if(child.cleanup_error&&!o->retirement.cleanup_error)o->retirement.cleanup_error=child.cleanup_error;
+  *out=o->retirement;if(!child.completed){out->pending=child.pending&&!out->operation_error&&!out->cleanup_error;return e?e:EBUSY;}
+  if(e&&!child.operation_error&&!child.cleanup_error&&!o->retirement.cleanup_error)o->retirement.cleanup_error=e;
+ }
  if(g->players&&g->players->domain_timing.owner){
   struct ssx3_sound_cancel_outcome child={0};int e=ssx3_player_domain_timing_abort(g->players,g->players->domain_timing.owner,&child);
   if(child.operation_error&&!o->retirement.operation_error)o->retirement.operation_error=child.operation_error;
@@ -139,7 +146,7 @@ int ssx3_native_gameplay_section_loaded(struct ssx3_native_gameplay_state *g,uin
 {
  (void)category;
  if(!g||!g->constructed)return EINVAL;
- if(g->players&&(g->players->mission_construct.stage||g->players->frame.active))return EBUSY;
+ if(g->players&&(g->players->mission_construct.stage||(g->players->frame.active&&!g->schedule.active&&!g->schedule.starting&&!g->schedule.aborting)))return EBUSY;
  if(g->players&&g->players->focus){if(g->players->focus->snapshot_active)return EBUSY;g->players->focus->current=-1;}
  return 0;
 }

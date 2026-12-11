@@ -281,8 +281,8 @@ Source now also has an absolute monotonic execution wait with separate real ACK,
 deadline and shutdown outcomes. A deadline neither creates nor consumes an ACK;
 an existing ACK wins over simultaneous expiry. Source actor servicing occurs
 outside the manager mutex, and errors remain distinct from cancellation. The
-legacy loop still calls its original wait: the production deadline continuation,
-60/90 event ordering and read-only presentation owner remain to be integrated. Main
+default loop keeps its original wait. Optional state deadline callbacks now use
+this wait for the guarded scheduling route; read-only presentation is still open. Main
 and independent source review and optimized Debug title/lifecycle compilation
 passed. A CPU check with real timer/worker owners passed expiry, ACK priority,
 foreign-thread refusal, shutdown and retirement/reopen. This does not qualify
@@ -468,8 +468,14 @@ legacy responsibilities. Course continuation accepts an explicitly completed pos
 boundary instead of advancing the pose twice. The original 60 Hz facade keeps
 its stage order. Foreign callers, facade reentry and roster-gate changes are
 rejected while a domain is retained; cancellation joins the existing child chain.
-The transaction currently admits one 60 Hz step. Multiple steps, 90 Hz, paused
-domain frames and nonempty zero-step frames remain guarded.
+A separate physics-only transaction now snapshots the actual roster without
+claiming that the legacy prefix ran. Its 90 Hz step requires a prepared deadline
+and actual completed World step; release preserves the legacy tick and decisions.
+The persistent count advances only on completed physics and resets at the genuine
+legacy suffix, joined cancellation or epoch cut. Legacy completion can use the
+latest committed pose only when its Scene stamp, roster and discontinuity cut
+still match. A stale/reset pose remains guarded; no future physics is advanced
+to finish an earlier legacy suffix. The ordinary facade remains 60 Hz.
 
 The [world domain](../ports/xbox/native/game/native_grid_actor_process.c) binds
 the real Source actor, caller identity, World, spatial/render owners and rail
@@ -508,52 +514,58 @@ Replay V1 capture and restore decline before payload mutation during the domain.
 This is guarded infrastructure, not an enabled 90 Hz gameplay loop.
 
 The [AI receipt](../ports/xbox/native/game/native_player_computer_receipt.h)
-retains typed submode-specific intent after the first actual legacy decision in
-an owned frame. Repeated reads rebuild the packet without repeating counters,
-stage choices or RNG. Live steering, rotation/action resets, recovery predicates
-and matching jump-region outputs use current state with retained genuine choices.
-A newly required random decision without a matching receipt still declines;
-avoid/chase decisions and changed-to-ground-stage ownership remain unfinished.
-Original 60 Hz reads bypass this extension. Output packets publish only after
-successful higher-rate reconstruction. Ground animation choice, stance change and
-its RNG have a separate frame-owned receipt, while live channel blending remains step-driven. Both clear
-only after completed frames or fully joined cancellation. Nearby-reaction time
-advances at step rate, but its random selection runs at the first genuine legacy
-decision opportunity. Button, animation and other event consumers still need
-complete admission review.
+separates actual legacy decisions from physical control reconstruction for all
+represented submodes. Current geometry drives cruise/jump/avoid/chase steering,
+rotation/action resets, recovery and region outputs; unearned new RNG and stage
+choices wait for the next legacy opportunity. Cruise retains the actual turn
+branch output and matching region identity rather than inferring direction from
+its already-updated counter. Jump and one-sided shove decisions remain owed after
+preemption and are consumed only at their real effects; timed held actions stay
+held. Original 60 Hz calls bypass these receipts. Ground choices/stance/RNG also
+retain legacy ownership, including late eligibility using a real current node.
+Nearby-reaction RNG stays legacy while its timer and air rotation holds/approaches
+use the physical interval. Authored event consumers preserve sequential input
+then animation stages; full nonempty event qualification remains open.
 
-A [timing owner](../ports/xbox/native/game/native_player_domain_timing.c) now
-preflights shared causal input against real monotonic 90 Hz deadlines. Baseline
-capture and input-pass commit are distinct from physical completion. The actual
-Step stores and validates its immutable cutoff/sequence, and a completed pose
-transaction advances one earned deadline. Frame cancellation joins input cleanup
-after physical/effect/focus/danger children; registry shutdown joins idle owners.
-The preparation API is integrated, but actual 90 Hz steps remain ENOTSUP: complete
-consumer/world admission, the outer loop wake/order policy and versioned Replay
-still prevent activation. See [causal input](Controller%20input.md#input-event-delivery-within-physics-steps).
-Replay input admission also rejects active V1 RLE recording/playback before causal
-history preparation or Human packet mutation. A versioned stream and coherent
-scheduler snapshot are still required; no 90 Hz Replay format is admitted.
+The [timing owner](../ports/xbox/native/game/native_player_domain_timing.c) binds
+real causal input cutoffs and immutable step/deadline sequences. Startup uses the
+exact Source row/decoder state associated with a completed 60 Hz module update,
+with unchanged generation/epoch, actual tick/physics progress and Scene proof.
+It retains one epoch cut across pending initialization. Reader registration must
+match that Source row's history position; later observations are never drained as
+baseline, even when timestamps are equal. World completion is proved before
+Player binding, and only the actual completed pose acknowledges the deadline.
+Joined cancellation keeps partial body work, readers and first errors owned.
+Retained input failures remain terminal even when their errno is EBUSY; typed
+operation and cleanup errors keep their origin through retirement.
+See [causal input](Controller%20input.md#input-event-delivery-within-physics-steps).
 
-Earlier optimized Debug title/lifecycle builds and CPU checks passed original-60
-class-14 equivalence, constant-force
-and impulse momentum at 60/90, malformed-interval refusal and spring-rail clamp
-order. Input delivery and existing packet references also passed. Actual nonempty
-World/Source/Manager/Human admission, class-4 model contacts, partial retirement
-failures and GPU execution remain unqualified. No game, media or window ran.
+The [schedule](../ports/xbox/native/game/native_gameplay_schedule.c) and native
+state callbacks now connect timestamped Source updates, independent physics
+transactions and monotonic deadline waits. The loop compares the oldest complete
+legacy row against the next earned physics deadline; physics wins exact ties.
+Capture contention yields to actual Source/MAIN servicing. Timed mode neither
+uses the old latest-row discard nor cancels physics debt. World integration and
+spatial publication precede Player physics; the legacy prefix/suffix retain their
+own continuation. Abort excludes an executing coupled step and joins Player/input
+then actual World retirement before releasing ownership.
 
-Main/independent readiness review and optimized Debug title/lifecycle builds passed
-for the new AI/world/causal batch. CPU checks passed all 14 intent schemas, signed
-field/range/error references, pre-epoch baseline and post-epoch deadline delivery,
-BASIC raw/sentinel/zero-width/native-materialization ranges, genuine empty Manager
-frame-abort/reuse and existing packet references. Actual nonempty AI/Source/World,
-Script callbacks, contention, teardown failures and 90 Hz gameplay remain
-unqualified. The expanded wrap/reflection, multiple-ROLLER and AI branch batch
-also passed Main/independent source review and optimized Debug title/lifecycle
-compilation. Extended CPU range references passed overlapping/reflected unions,
-disjoint wraps and incompatible final zero-width refusal. New nonempty world
-contacts, AI decisions and retirement paths remain unqualified. No game, media,
-window or GPU ran.
+This route has no live activation producer yet. Reset/teleport pose rejoining,
+startup cases with no intervening physical pose, pause/resume and transition
+policy, literal Mission input and versioned Replay remain admission dependencies.
+V1 Replay input/capture/restore still decline the 90 Hz session. Coherent camera,
+World/effects and read-only sampled rendering remain separate. Live gameplay and
+its original input/update/draw route stay at 60 Hz.
+
+Earlier Main/independent reviews, title/lifecycle builds and scoped CPU evidence
+cover intent schemas, clocks, controls, force/impulse units, interval unions and
+pose/loan lifetime. The scheduling/seed/consumer batch passed Main/independent review and optimized
+Debug title/lifecycle compilation. CPU checks passed declared row identity,
+expected-tail registration, seeded decoder/held edges, subsequent equal-time
+release and genuine empty Manager abort/reuse.
+Actual Source devices/contention, nonempty AI/World/Player/Script, coupled failure
+retirement, reset/pause/Replay and GPU behavior remain unqualified. No game,
+media, window or GPU ran for this batch.
 
 ### What the current source establishes
 

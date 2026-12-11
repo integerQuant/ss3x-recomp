@@ -1,6 +1,7 @@
 #include "native_game_loop.h"
 #include "host_frame_profile.h"
 #include "native_actor.h"
+#include "native_fixed_clock.h"
 #include "native_renderer_numeric.h"
 #include <errno.h>
 #include <stdio.h>
@@ -73,6 +74,46 @@ static int pump_and_wait(struct ssx3_native_game_loop *g,int *error)
 }
 static int wait_service(struct ssx3_native_game_loop *g,int *error)
 {if(!execution_wait(g,error))return 0;return service(g,error);}
+static int timed_wait(struct ssx3_native_game_loop *g,uint64_t deadline,int *error)
+{
+ enum ssx3_native_execution_wait_reason reason;
+ uint64_t start=loop_profile_begin();int ok=ssx3_native_execution_manager_wait_until(g->execution,deadline,&reason,error);
+ if(loop_profile_active)loop_profile_add(&loop_profile_active->wait_ns,start);
+ if(!ok)return 0;if(reason==SSX3_EXECUTION_WAIT_CANCELLED){*error=ECANCELED;return 0;}
+ return service(g,error);
+}
+static int input_phase(struct ssx3_native_game_loop *g,int *consumed,int *timed,int *physical,uint64_t *wake,int *error)
+{
+ *consumed=*timed=*physical=0;*wake=0;
+ if(g->current->ops->deadline){
+  int e=g->current->ops->deadline(g->current,wake,timed);if(e){*error=e;return 0;}
+ }
+ if(!*timed){int e=ssx3_native_process_input_consume_checked(g->input,consumed);if(e){*error=e;return 0;}return 1;}
+ if(!g->current->ops->physics){*error=ENOSYS;return 0;}
+ uint64_t now;int e=ssx3_native_fixed_clock_now(&now);if(e){*error=e;return 0;}
+ if(now>=*wake){
+  e=ssx3_native_process_input_capture_barrier(g->input,*wake);
+  if(e==EAGAIN||e==EBUSY){if(now>UINT64_MAX-UINT64_C(1000000)){*error=EOVERFLOW;return 0;}*wake=now+UINT64_C(1000000);return 1;}
+  if(e){*error=e;return 0;}
+ }
+ uint64_t row=0;e=ssx3_native_process_input_next_row_end(g->input,&row);
+ if(e==EBUSY){if(now>UINT64_MAX-UINT64_C(1000000)){*error=EOVERFLOW;return 0;}*wake=now+UINT64_C(1000000);return 1;}
+ if(e&&e!=EAGAIN){*error=e;return 0;}
+ if(!e&&row<*wake){
+  e=ssx3_native_process_input_consume_before(g->input,*wake-1,consumed);
+  if(e&&e!=EAGAIN&&e!=EBUSY){*error=e;return 0;}return 1;
+ }
+ if(now<*wake)return 1;
+ uint64_t start=loop_profile_begin();struct ssx3_native_game_state_timing_result result=g->current->ops->physics(g->current);
+ if(loop_profile_active)loop_profile_add(&loop_profile_active->update_ns,start);
+ if(result.native_error){*error=result.native_error;return 0;}
+ if(result.completed&&result.pending){*error=EPROTO;return 0;}
+ if(result.completed){*physical=1;return service(g,error);}
+ if(!result.pending){*error=EIO;return 0;}
+ e=ssx3_native_fixed_clock_now(&now);if(e){*error=e;return 0;}
+ if(now>UINT64_MAX-UINT64_C(1000000)){*error=EOVERFLOW;return 0;}
+ *wake=now+UINT64_C(1000000);return 1;
+}
 static int state_result(struct ssx3_native_game_state_result result,int *error)
 {if(result.native_error){*error=result.native_error;return 0;}return 1;}
 static int destroy_current(struct ssx3_native_game_loop *g,int *error)
@@ -155,18 +196,20 @@ static int loop_frame_run(struct ssx3_native_game_loop *g,int *running,int *erro
      if(!ssx3_native_execution_manager_submit(g->execution,&g->next->task,error))return 0;g->mode=1;}
     break;
    }
-   int input_consumed=0;int input_error=ssx3_native_process_input_consume_checked(g->input,&input_consumed);
-   if(input_error){*error=input_error;return 0;}
-   while(input_consumed){
+   int timed=0;uint64_t wake=0;
+   for(;;){
+    int input_consumed=0,physical=0;
+    if(!input_phase(g,&input_consumed,&timed,&physical,&wake,error))return 0;
+    if(physical){if(!dispatch(g,error))return 0;continue;}
+    if(!input_consumed)break;
     if(!service(g,error))return 0;++iterations;
-    if(signed_bits(iterations)>g->max_updates){iterations+=ssx3_native_process_input_latest(g->input);break;}
+    if(!timed&&signed_bits(iterations)>g->max_updates){iterations+=ssx3_native_process_input_latest(g->input);break;}
     if(g->input_sample_observer)g->input_sample_observer(g->input_sample_observer_context);
     if(ssx3_native_actor_scope_suspended(g->callbacks->actor)&&!dispatch(g,error))return 0;
     uint32_t frame=atomic_load_explicit(&g->game_updates,memory_order_relaxed);atomic_store_explicit(&g->game_updates,frame+1u,memory_order_relaxed);uint64_t profile_start=loop_profile_begin();struct ssx3_native_game_state_result update=g->current->ops->update(g->current);if(loop_profile_active)loop_profile_add(&loop_profile_active->update_ns,profile_start);if(!state_result(update,error))return 0;
     if(g->input_observer)g->input_observer(g->input_observer_context);
     if(!service(g,error))return 0;
-    input_error=ssx3_native_process_input_consume_checked(g->input,&input_consumed);
-    if(input_error){*error=input_error;return 0;}
+    if(timed&&signed_bits(iterations)>=g->max_updates)break;
    }
    int should_draw=iterations!=0;
    if(should_draw){
@@ -183,7 +226,8 @@ static int loop_frame_run(struct ssx3_native_game_loop *g,int *running,int *erro
     g->rate=(cmp==SSX3_NUM_GREATER)?ssx3_native_original_frame_rate_smooth(g->rate_weight,g->frequency,g->scale,signed_bits(iterations),g->rate):ssx3_native_original_frame_rate_initial(g->frequency,g->scale,signed_bits(iterations));
     return 1;
    }
-   if(!wait_service(g,error))return 0;
+   if(timed){if(!timed_wait(g,wake,error))return 0;}
+   else if(!wait_service(g,error))return 0;
   }
 }
 int ssx3_native_game_loop_frame(struct ssx3_native_game_loop *g,int *running,int *error)

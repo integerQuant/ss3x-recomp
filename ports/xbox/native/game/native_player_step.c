@@ -67,7 +67,7 @@ int ssx3_player_step_bind(struct ssx3_player_manager *m)
  if(m->physics_steps==UINT64_MAX||!m->physics_epoch||!m->physics_generation)return EOVERFLOW;
  unsigned rate=m->frame.domain&&m->frame.step_rate?m->frame.step_rate:60;
  if(rate==60&&m->domain_timing.owner)return EBUSY;
- if(rate==90){int e=ssx3_player_domain_timing_validate(m,m->domain_timing.cutoff_ns,m->domain_timing.sequence);if(e)return e;}
+ if(rate==90){if(!m->domain_timing.world_ready)return EBUSY;int e=ssx3_player_domain_timing_validate(m,m->domain_timing.cutoff_ns,m->domain_timing.sequence);if(e)return e;}
  int e=ssx3_player_step_time_init(&step->time,rate);if(e)return e;
  if(rate==90){step->cutoff_ns=m->domain_timing.cutoff_ns;step->deadline_sequence=m->domain_timing.sequence;}
  step->stamp=(struct ssx3_native_physics_stamp){m->physics_generation,m->physics_epoch,m->physics_steps+1,step->time.rate,m->tick};

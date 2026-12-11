@@ -25,7 +25,7 @@ int ssx3_player_manager_physics_epoch(struct ssx3_player_manager *m)
   if(!seen){if(scene->physics_history.cut==UINT64_MAX)return EOVERFLOW;scenes[count++]=scene;}
  }
  for(unsigned i=0;i<count;i++){int e=ssx3_menu_scene_physics_cut(scenes[i]);if(e)return e;}
- ++m->physics_epoch;m->physics_steps=0;return 0;
+ ++m->physics_epoch;m->physics_steps=0;m->physics_since_legacy=0;return 0;
 }
 void ssx3_player_step_poses_release(struct ssx3_player_step *step)
 {

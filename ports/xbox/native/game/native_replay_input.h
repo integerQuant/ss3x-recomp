@@ -9,6 +9,8 @@ struct ssx3_native_replay_input {
  int32_t source_count;_Atomic(uint32_t) read_row,write_row;
  struct ssx3_native_input_calibration *calibration;
  struct ssx3_native_input_timeline *timeline;
+ _Atomic(uint64_t) row_sequence[30],row_begin_ns[30],row_end_ns[30],published_sequence,read_sequence;
+ _Atomic(unsigned) row_timed[30];
 };
 int ssx3_native_replay_input_init(struct ssx3_native_replay_input *,struct ssx3_native_replay_cell (*)[4],struct ssx3_native_controller *const *,size_t,struct ssx3_native_input_calibration [24]);
 int ssx3_native_replay_input_init_checked(struct ssx3_native_replay_input *,struct ssx3_native_replay_cell (*)[4],struct ssx3_native_controller *const *,size_t,struct ssx3_native_input_calibration [24]);
@@ -21,6 +23,7 @@ struct ssx3_native_replay_batch {struct ssx3_native_controller_state state[4];st
 void ssx3_native_replay_input_capture_raw(struct ssx3_native_replay_input *,struct ssx3_native_replay_batch *);
 int ssx3_native_replay_input_capture_finish(struct ssx3_native_replay_input *,const struct ssx3_native_replay_batch *,struct ssx3_native_controller_result *);
 int ssx3_native_replay_input_capture(struct ssx3_native_replay_input *,struct ssx3_native_controller_result *);
+int ssx3_native_replay_input_next_row_end(const struct ssx3_native_replay_input *,uint64_t *);
 int ssx3_native_replay_input_advance(struct ssx3_native_replay_input *);
 uint32_t ssx3_native_replay_input_select_latest(struct ssx3_native_replay_input *);
 /* Channel must be admitted by the owning input graph. Values are meaningful

@@ -40,10 +40,10 @@ static void facing(struct ssx3_player *p,const struct ssx3_render_world *w,int r
  if(reverse)ssx3_native_sse_sub4(p->reset.vector_3a0,w->zero_vector,p->transform);
  else memcpy(p->reset.vector_3a0,p->transform,sizeof p->reset.vector_3a0);
 }
-int ssx3_player_update_button_animation(struct ssx3_player *p,const struct ssx3_player_reset_services *s,
- uint8_t first,uint8_t second,int *active)
+int ssx3_player_update_button_animation_outcome(struct ssx3_player *p,const struct ssx3_player_reset_services *s,
+ uint8_t first,uint8_t second,int *active,int *selected)
 {
- if(!active)return EINVAL;*active=0;
+ if(!active||!selected)return EINVAL;*active=0;*selected=0;
  if(!p||!s||!p->physics.constructed||p->load_state!=7)return EINVAL;
  if(p->reset.failure)return p->reset.failure;if(p->physics.input_failure)return p->physics.input_failure;
  struct ssx3_menu_animation_owner *a=p->load_prefix.animation.animation;
@@ -54,7 +54,7 @@ int ssx3_player_update_button_animation(struct ssx3_player *p,const struct ssx3_
   if(first&&second){
    if((n->event_active&n->event_new)&UINT64_C(4)){
     n->transform_parameter=0;
-    e=select_masked(p,s,0x145u,0);if(e)goto failed;
+    e=select_masked(p,s,0x145u,0);if(e)goto failed;*selected=1;
     n=a->lists[1].head;struct ssx3_menu_animation_node *base=a->lists[0].head;
     if(!n||!base){e=ENODATA;goto failed;}
     float gain=n->gain,target=n->target_gain,duration=n->transition_remaining;
@@ -69,7 +69,7 @@ int ssx3_player_update_button_animation(struct ssx3_player *p,const struct ssx3_
   uint32_t selection=a->current[1];int was_first=selection==0x144u-p->current_stance;
   if((!first&&second&&!was_first)||(first&&!second&&was_first)){
    if((n->event_active&n->event_new)&UINT64_C(4)){
-    n->transform_parameter=0;e=select_masked(p,s,selection==0x143u?0x146u:0x147u,0);if(e)goto failed;
+    n->transform_parameter=0;e=select_masked(p,s,selection==0x143u?0x146u:0x147u,0);if(e)goto failed;*selected=1;
    }
    uint32_t base_kind;e=category(s,a,0,&base_kind);if(e)goto failed;
    if(base_kind==13){
@@ -90,7 +90,7 @@ int ssx3_player_update_button_animation(struct ssx3_player *p,const struct ssx3_
    if((n->event_active&UINT64_C(1))&&!(n->event_active&UINT64_C(2))){*active=1;return 0;}}
   e=category(s,a,1,&kind);if(e)goto failed;
   if(kind==3){if(!n){e=ENODATA;goto failed;}if(!(n->event_active&UINT64_C(2))){*active=1;return 0;}}
-  e=select_masked(p,s,0x142u,1);if(e)goto failed;p->effect_intensity_3b0=0.0f;
+  e=select_masked(p,s,0x142u,1);if(e)goto failed;*selected=1;p->effect_intensity_3b0=0.0f;
  }else if(first||second){
   e=category(s,a,1,&kind);if(e)goto failed;
   struct ssx3_menu_animation_node *n=a->lists[1].head;
@@ -99,10 +99,14 @@ int ssx3_player_update_button_animation(struct ssx3_player *p,const struct ssx3_
   if(kind==13){if(!n){e=ENODATA;goto failed;}if(!(n->event_active&UINT64_C(2))){*active=1;return 0;}}
   facing(p,s->render_world,first!=0);
   uint32_t selection=first?0x144u-p->current_stance:0x143u+p->current_stance;
-  e=select_masked(p,s,selection,1);if(e)goto failed;p->effect_intensity_3b0=0.0f;
+  e=select_masked(p,s,selection,1);if(e)goto failed;*selected=1;p->effect_intensity_3b0=0.0f;
  }
  e=category(s,a,1,&kind);if(e)goto failed;
  if(kind==3||kind==13){*active=1;return 0;}
  return 0;
 failed:p->physics.input_failure=e;return e;
 }
+
+int ssx3_player_update_button_animation(struct ssx3_player *p,const struct ssx3_player_reset_services *s,
+ uint8_t first,uint8_t second,int *active)
+{int selected=0;return ssx3_player_update_button_animation_outcome(p,s,first,second,active,&selected);}

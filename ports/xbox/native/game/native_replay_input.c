@@ -16,6 +16,8 @@ int ssx3_native_replay_input_init_checked(struct ssx3_native_replay_input *r,str
   atomic_init(&rows[row][channel].count,0);
   for(unsigned i=0;i<24;i++)atomic_init(&rows[row][channel].controls.bits[i],0);
  }
+ for(unsigned row=0;row<30;row++){atomic_init(&r->row_sequence[row],0);atomic_init(&r->row_begin_ns[row],0);atomic_init(&r->row_end_ns[row],0);atomic_init(&r->row_timed[row],0);}
+ atomic_init(&r->published_sequence,0);atomic_init(&r->read_sequence,0);
  r->rows=rows;r->source_count=(int32_t)count;atomic_init(&r->read_row,29);atomic_init(&r->write_row,0);
  for(size_t i=0;i<4;i++)r->controllers[i]=i<count?controllers[i]:NULL;
  r->calibration=calibration;return 0;
@@ -43,6 +45,7 @@ void ssx3_native_replay_input_capture_raw(struct ssx3_native_replay_input *r,str
 int ssx3_native_replay_input_capture_finish(struct ssx3_native_replay_input *r,const struct ssx3_native_replay_batch *batch,struct ssx3_native_controller_result *result)
 {
  memset(result,0,sizeof *result);int failed=0;
+ if(atomic_load_explicit(&r->published_sequence,memory_order_relaxed)==UINT64_MAX){result->native_error=EOVERFLOW;return 0;}
  if(batch->observation_error){result->native_error=batch->observation_error;return 0;}
  int admissible=batch->okay&&batch->completed==(unsigned)r->source_count;struct ssx3_native_input_observation observation={0};
  if(admissible){
@@ -68,11 +71,18 @@ int ssx3_native_replay_input_capture_finish(struct ssx3_native_replay_input *r,c
   else if(!failed&&result->rumble==SSX3_HOST_INPUT_OK&&current->rumble!=SSX3_HOST_INPUT_OK)*result=*current;
  }
  uint32_t row=atomic_load_explicit(&r->write_row,memory_order_relaxed);
+ uint64_t sequence=atomic_load_explicit(&r->published_sequence,memory_order_relaxed)+1;
+ atomic_store_explicit(&r->row_begin_ns[row],admissible?batch->observation_begin_ns:0,memory_order_relaxed);
+ atomic_store_explicit(&r->row_end_ns[row],admissible?batch->observation_end_ns:0,memory_order_relaxed);
+ atomic_store_explicit(&r->row_timed[row],admissible,memory_order_relaxed);
+ atomic_store_explicit(&r->row_sequence[row],sequence,memory_order_relaxed);
+ atomic_store_explicit(&r->published_sequence,sequence,memory_order_relaxed);
  atomic_store_explicit(&r->write_row,(row+1u)%30u,memory_order_release);return !failed;
 }
 int ssx3_native_replay_input_capture(struct ssx3_native_replay_input *r,struct ssx3_native_controller_result *result)
 {
  if(!r||!result)return 0;memset(result,0,sizeof *result);int failed=0;
+ if(atomic_load_explicit(&r->published_sequence,memory_order_relaxed)==UINT64_MAX){result->native_error=EOVERFLOW;return 0;}
  struct ssx3_native_input_observation observation={0};
  int e=ssx3_native_fixed_clock_now(&observation.begin_ns);if(e){result->native_error=e;return 0;}
  for(int32_t i=0;i<r->source_count;i++){
@@ -92,13 +102,33 @@ int ssx3_native_replay_input_capture(struct ssx3_native_replay_input *r,struct s
  if(observation.end_ns<observation.begin_ns){result->native_error=ERANGE;return 0;}
  if(!failed){e=ssx3_native_input_timeline_publish(r->timeline,&observation);if(e){result->native_error=e;return 0;}}
  uint32_t row=atomic_load_explicit(&r->write_row,memory_order_relaxed);
+ uint64_t sequence=atomic_load_explicit(&r->published_sequence,memory_order_relaxed)+1;
+ atomic_store_explicit(&r->row_begin_ns[row],failed?0:observation.begin_ns,memory_order_relaxed);
+ atomic_store_explicit(&r->row_end_ns[row],failed?0:observation.end_ns,memory_order_relaxed);
+ atomic_store_explicit(&r->row_timed[row],!failed,memory_order_relaxed);
+ atomic_store_explicit(&r->row_sequence[row],sequence,memory_order_relaxed);
+ atomic_store_explicit(&r->published_sequence,sequence,memory_order_relaxed);
  atomic_store_explicit(&r->write_row,(row+1u)%30u,memory_order_release);return !failed;
 }
+int ssx3_native_replay_input_next_row_end(const struct ssx3_native_replay_input *r,uint64_t *end)
+{
+ if(!r||!end)return EINVAL;*end=0;
+ uint64_t read=atomic_load_explicit(&r->read_sequence,memory_order_relaxed);
+ uint64_t published=atomic_load_explicit(&r->published_sequence,memory_order_relaxed);
+ if(published<read)return EPROTO;
+ if(published-read>=30)return EOVERFLOW;
+ if(published==read)return EAGAIN;
+ uint32_t row=(atomic_load_explicit(&r->read_row,memory_order_relaxed)+1u)%30u;
+ if(atomic_load_explicit(&r->row_sequence[row],memory_order_relaxed)!=read+1)return EOVERFLOW;
+ if(!atomic_load_explicit(&r->row_timed[row],memory_order_relaxed))return EPROTO;
+ *end=atomic_load_explicit(&r->row_end_ns[row],memory_order_relaxed);return 0;
+}
 int ssx3_native_replay_input_advance(struct ssx3_native_replay_input *r)
-{uint32_t next=(atomic_load_explicit(&r->read_row,memory_order_relaxed)+1u)%30u;if(next==atomic_load_explicit(&r->write_row,memory_order_acquire))return 0;atomic_store_explicit(&r->read_row,next,memory_order_relaxed);return 1;}
+{uint32_t next=(atomic_load_explicit(&r->read_row,memory_order_relaxed)+1u)%30u;if(next==atomic_load_explicit(&r->write_row,memory_order_acquire))return 0;atomic_store_explicit(&r->read_row,next,memory_order_relaxed);atomic_store_explicit(&r->read_sequence,atomic_load_explicit(&r->row_sequence[next],memory_order_relaxed),memory_order_relaxed);return 1;}
 uint32_t ssx3_native_replay_input_select_latest(struct ssx3_native_replay_input *r)
 {
  uint32_t before=atomic_load_explicit(&r->read_row,memory_order_relaxed),write=atomic_load_explicit(&r->write_row,memory_order_acquire);atomic_store_explicit(&r->read_row,(write+29u)%30u,memory_order_relaxed);
+ atomic_store_explicit(&r->read_sequence,atomic_load_explicit(&r->row_sequence[(write+29u)%30u],memory_order_relaxed),memory_order_relaxed);
  return (write+30u-before)%30u;
 }
 const struct ssx3_native_replay_cell *ssx3_native_replay_input_current(const struct ssx3_native_replay_input *r,unsigned channel)

@@ -143,6 +143,7 @@ static int update_frame(struct production_module *m,int *completed)
  if(g->update_frame.error)return g->update_frame.error;
  struct ssx3_native_game_loop *loop=p->frontend->game_loop;int e=0,advance=0,done=0;
  if(!g->update_frame.stage){
+  g->schedule.boundary_known=0;
   if(g->views->active_count>1)loop->draw_policy=1;
   else {struct ssx3_player_effect_setting *setting=g->effect_settings->records[6].settings[4];if(!setting||setting->kind!=8)return ENODATA;
    loop->draw_policy=ssx3_native_original_compare_f32(setting->current[0],0x1.ccccccp-1f)==SSX3_NUM_GREATER;}
@@ -228,7 +229,7 @@ static int update_frame_abort(struct production_module *m,struct ssx3_sound_canc
  if(g->state_service.state_four_stage>=100){struct ssx3_sound_cancel_outcome child={0};e=ssx3_gameplay_state_abort_four_from_three_continue(g,&child);
   module_frame_abort_child(m,&child);if(!child.completed)return module_frame_abort_wait_child(m,out,e,&child);
   if(g->state_service.current_present&&g->state_service.current==4)g->state_service.entry_incomplete=0;}
- if(g->simulation_frame.stage||g->simulation_frame.error||(g->players&&g->players->domain_timing.owner)){struct ssx3_sound_cancel_outcome child={0};e=ssx3_gameplay_simulation_frame_abort_continue(g,&child);
+ if(g->simulation_frame.stage||g->simulation_frame.error||g->schedule.active||g->schedule.starting||g->schedule.aborting||(g->players&&g->players->domain_timing.owner)){struct ssx3_sound_cancel_outcome child={0};e=ssx3_gameplay_simulation_frame_abort_continue(g,&child);
   module_frame_abort_child(m,&child);if(!child.completed)return module_frame_abort_wait_child(m,out,e,&child);}
  if(g->course&&(g->state_service.course_transition_stage||g->state_service.course_entry_stage||g->state_service.course_caller_stage||
     g->course_phase.transport_loan||(g->state_fourteen.active&&g->state_fourteen.preload_owned))){struct ssx3_sound_cancel_outcome child={0};
@@ -288,6 +289,11 @@ static struct ssx3_native_game_state_result update(struct ssx3_native_game_state
 {
  struct ssx3_native_game_state_result r=admit(s);if(r.native_error){fprintf(stderr,"native gameplay frame refused: method=update owner=Source_actor error=%d\n",r.native_error);return r;}
  struct production_module *m=module(s);const char *boundary="operation_admission";
+ uint32_t manager_before=m->gameplay.players?m->gameplay.players->tick:0;
+ uint64_t physics_before=m->gameplay.players?m->gameplay.players->physics_steps:0;
+ uint64_t generation_before=m->gameplay.players?m->gameplay.players->physics_generation:0;
+ uint64_t epoch_before=m->gameplay.players?m->gameplay.players->physics_epoch:0;
+
  if(!m->activated||m->stop_stage){r.native_error=EBUSY;fprintf(stderr,"native gameplay frame refused: method=update owner=module_admission error=%d\n",r.native_error);return r;}
  struct ssx3_native_actor_operation operation={0};
  int e=ssx3_native_actor_operation_begin(s->source_actor,&operation,NULL);if(e){r.native_error=e;report_frame_failure(m,"update","operation_admission",e);return r;}
@@ -304,6 +310,13 @@ static struct ssx3_native_game_state_result update(struct ssx3_native_game_state
  if(!m->frame_error)m->frame_error=e?e:EIO;r.native_error=m->frame_error;
 release:if(m->gameplay.replay_update_operation==&operation)m->gameplay.replay_update_operation=NULL;
  e=ssx3_native_actor_operation_end(&operation);if(e&&!r.native_error){r.native_error=e;if(!m->frame_error)m->frame_error=e;boundary="operation_release";}
+ if(!r.native_error&&!m->gameplay.update_frame.stage&&!m->gameplay.simulation_frame.stage&&m->gameplay.players&&
+    physics_before!=UINT64_MAX&&m->gameplay.players->physics_steps==physics_before+1&&m->gameplay.players->tick==manager_before+1u&&
+    m->gameplay.players->physics_generation==generation_before&&m->gameplay.players->physics_epoch==epoch_before){
+  m->gameplay.schedule.boundary_tick=atomic_load_explicit(&m->process->frontend->game_loop->game_updates,memory_order_relaxed);
+  uint64_t end=0,row=0;int seeded=ssx3_native_process_input_seed_end(m->process->frontend->game_loop->input,&end,&row);
+  if(!seeded){m->gameplay.schedule.boundary_generation=generation_before;m->gameplay.schedule.boundary_epoch=epoch_before;m->gameplay.schedule.boundary_input_end=end;m->gameplay.schedule.boundary_input_row=row;m->gameplay.schedule.boundary_known=1;}
+ }
  report_frame_failure(m,"update",boundary,r.native_error);return r;
 }
 static struct ssx3_native_game_state_result start(struct ssx3_native_game_state *s)
@@ -567,8 +580,27 @@ release:if(m->gameplay.replay_draw_operation==&operation)m->gameplay.replay_draw
  e=ssx3_native_actor_operation_end(&operation);if(e&&!r.native_error){r.native_error=e;if(!m->frame_error)m->frame_error=e;boundary="operation_release";}
  report_frame_failure(m,"draw",boundary,r.native_error);return r;
 }
+static int deadline(struct ssx3_native_game_state *s,uint64_t *value,int *armed)
+{
+ struct ssx3_native_game_state_result r=admit(s);if(r.native_error)return r.native_error;
+ struct production_module *m=module(s);
+ if(!value||!armed)return EINVAL;*value=0;*armed=0;
+ if(!m->activated||m->stop_stage)return 0;
+ return ssx3_gameplay_schedule_deadline(&m->gameplay,value,armed);
+}
+static struct ssx3_native_game_state_timing_result physics(struct ssx3_native_game_state *s)
+{
+ struct ssx3_native_game_state_timing_result result={0};
+ struct ssx3_native_game_state_result r=admit(s);if(r.native_error){result.native_error=r.native_error;return result;}
+ struct production_module *m=module(s);int done=0,e=activation_status(m);
+ if(!e)e=ssx3_gameplay_schedule_step(&m->gameplay,&done);
+ result.completed=done;
+ if((e==EAGAIN||e==EBUSY)&&!m->gameplay.schedule.error&&!m->gameplay.players->frame.error)result.pending=1;
+ else result.native_error=e;
+ return result;
+}
 static const struct ssx3_native_game_state_ops ops={
- .destroy=destroy,.stop=stop,.ready=ready,.start=start,.update=update,.draw=draw};
+ .destroy=destroy,.stop=stop,.ready=ready,.start=start,.update=update,.draw=draw,.deadline=deadline,.physics=physics};
 
 int ssx3_native_production_game_module_is(struct ssx3_native_game_state *s)
 {return s&&s->ops==&ops;}

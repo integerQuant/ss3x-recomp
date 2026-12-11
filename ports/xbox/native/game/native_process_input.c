@@ -16,6 +16,7 @@ struct ssx3_native_process_input {
  struct ssx3_native_replay_cell cells[30][4];struct ssx3_native_replay_input replay,*current;
  struct ssx3_native_game_controls controls[4];struct ssx3_native_input_consumer consumer;
  struct ssx3_native_control_snapshot_owner *control_snapshots;_Atomic int consume_error;
+ struct ssx3_native_decoded_snapshot seed;uint64_t seed_row,last_consumed_row;unsigned seed_valid;
  struct ssx3_native_input_engine engine;struct ssx3_native_execution_manager *execution;
  _Atomic unsigned player_borrowers;
 };
@@ -63,7 +64,7 @@ int ssx3_native_process_input_source_controls_prepare_continue(struct ssx3_nativ
  int e=pthread_mutex_lock(&p->lock);if(e){*error=e;return 0;}
  if(!p->current||p->controls_prepared||p->observations_retiring||p->closing||p->retired)e=EINVAL;
  else if(!(e=ssx3_native_control_snapshot_owner_open(&p->control_snapshots))){
-  p->consume_error=0;for(unsigned i=0;i<4;i++){ssx3_native_game_controls_init(&p->controls[i]);p->consumer.channels[i]=&p->controls[i];}p->controls_prepared=1;out->completed=1;
+  p->consume_error=0;p->seed_valid=0;p->last_consumed_row=0;for(unsigned i=0;i<4;i++){ssx3_native_game_controls_init(&p->controls[i]);p->consumer.channels[i]=&p->controls[i];}p->controls_prepared=1;out->completed=1;
  }
  int u=pthread_mutex_unlock(&p->lock);*error=e?e:u;return !*error;
 }
@@ -101,7 +102,7 @@ int ssx3_native_process_input_source_controls_close_continue(struct ssx3_native_
  if(!out)return 0;*out=(struct ssx3_native_input_lifecycle_outcome){0};int *error=&out->error;if(!p){*error=EINVAL;return 0;}if(!on_source(p)){*error=EPERM;return 0;}
  int e=pthread_mutex_lock(&p->lock);if(e){*error=e;return 0;}
  if(!p->controls_ready)e=EINVAL;else if(p->player_borrowers)e=EBUSY;
- else{if(p->control_snapshots)e=ssx3_native_control_snapshot_owner_close(&p->control_snapshots);if(!e){p->controls_ready=0;out->completed=1;}}
+ else{if(p->control_snapshots)e=ssx3_native_control_snapshot_owner_close(&p->control_snapshots);if(!e){p->controls_ready=0;p->seed_valid=0;p->last_consumed_row=0;out->completed=1;}}
  int u=pthread_mutex_unlock(&p->lock);*error=e?e:u;return !*error;
 }
 int ssx3_native_process_input_source_controls_close(struct ssx3_native_process_input *p,int *error)
@@ -172,17 +173,78 @@ int ssx3_native_process_input_source_stop(struct ssx3_native_process_input *p,in
 {struct ssx3_native_execution_retirement out={0};return ssx3_native_process_input_source_stop_continue(p,error,&out);}
 struct ssx3_native_execution_manager *ssx3_native_process_input_execution(struct ssx3_native_process_input *p){return p?p->execution:NULL;}
 uint32_t ssx3_native_process_input_latest(struct ssx3_native_process_input *p){return p&&p->current?ssx3_native_replay_input_select_latest(p->current):0;}
+static void input_record_seed(struct ssx3_native_process_input *p,uint64_t before,int locked,int success)
+{
+ struct ssx3_native_replay_input *r=p->current;p->seed_valid=0;
+ if(!r)return;
+ uint64_t after=atomic_load_explicit(&r->read_sequence,memory_order_relaxed);
+ uint64_t previous=p->last_consumed_row;p->last_consumed_row=after;
+ if(!locked||!success||before!=previous||before==UINT64_MAX||after!=before+1)return;
+ uint32_t row=atomic_load_explicit(&r->read_row,memory_order_relaxed);
+ if(atomic_load_explicit(&r->row_sequence[row],memory_order_relaxed)!=after||!atomic_load_explicit(&r->row_timed[row],memory_order_relaxed))return;
+ struct ssx3_native_decoded_snapshot seed={0};
+ seed.begin_ns=atomic_load_explicit(&r->row_begin_ns[row],memory_order_relaxed);
+ seed.end_ns=atomic_load_explicit(&r->row_end_ns[row],memory_order_relaxed);
+ if(seed.end_ns<seed.begin_ns)return;
+ seed.sequence=after-1;
+ for(unsigned i=0;i<4;i++){
+  int32_t count=p->controls[i].count;if(count!=0&&count!=24)return;
+  seed.channels[i].count=count;seed.known[i]=(uint8_t)(count!=0);
+  if(count)memcpy(seed.channels[i].controls,p->controls[i].controls,(size_t)count*sizeof seed.channels[i].controls[0]);
+ }
+ p->seed=seed;p->seed_row=after;p->seed_valid=1;
+}
 int ssx3_native_process_input_consume_checked(struct ssx3_native_process_input *p,int *consumed)
 {
  if(!p||!consumed)return EINVAL;*consumed=0;if(!on_source(p))return EPERM;
- int e=pthread_mutex_lock(&p->lock);if(e)return e;
+ int locked=0;if(p->replay_lock_live){int attempt=pthread_mutex_trylock(&p->replay_lock);if(!attempt)locked=1;else if(attempt!=EBUSY)return attempt;}
+ int e=pthread_mutex_lock(&p->lock);if(e){if(locked)pthread_mutex_unlock(&p->replay_lock);return e;}
+ uint64_t before=p->current?atomic_load_explicit(&p->current->read_sequence,memory_order_relaxed):0;
  if(p->consume_error)e=p->consume_error;
  else if(p->retired||p->closing||p->observations_retiring)e=ECANCELED;
  else if(p->current&&p->controls_prepared&&p->control_snapshots)e=ssx3_native_input_consume_checked(&p->consumer,consumed);
  if(!e&&*consumed){const struct ssx3_native_game_controls *channels[4]={p->consumer.channels[0],p->consumer.channels[1],p->consumer.channels[2],p->consumer.channels[3]};
   e=ssx3_native_control_snapshot_owner_publish(p->control_snapshots,channels);}
+ if(*consumed)input_record_seed(p,before,locked,!e);
  if(e&&*consumed)p->consume_error=e;
- int u=pthread_mutex_unlock(&p->lock);if(u&&*consumed){int expected=0;atomic_compare_exchange_strong(&p->consume_error,&expected,u);}return e?e:u;
+ int u=pthread_mutex_unlock(&p->lock),v=locked?pthread_mutex_unlock(&p->replay_lock):0;
+ int result=e?e:u?u:v;if(result&&*consumed){int expected=0;atomic_compare_exchange_strong(&p->consume_error,&expected,result);}return result;
+}
+static int input_next_row_end_locked(struct ssx3_native_process_input *p,uint64_t *end)
+{
+ if(p->consume_error)return p->consume_error;
+ if(p->retired||p->closing||p->observations_retiring)return ECANCELED;
+ if(!p->current||!p->controls_prepared||!p->control_snapshots)return EAGAIN;
+ return ssx3_native_replay_input_next_row_end(p->current,end);
+}
+static int input_timed_enter(struct ssx3_native_process_input *p)
+{
+ if(!on_source(p))return EPERM;
+ if(!p->replay_lock_live)return ECANCELED;
+ int e=pthread_mutex_trylock(&p->replay_lock);if(e)return e;
+ e=pthread_mutex_lock(&p->lock);if(e){int u=pthread_mutex_unlock(&p->replay_lock);return e?e:u;}return 0;
+}
+static int input_timed_leave(struct ssx3_native_process_input *p,int error,int consumed)
+{
+ int u=pthread_mutex_unlock(&p->lock);int v=pthread_mutex_unlock(&p->replay_lock);
+ int e=error==EAGAIN&&(u||v)?(u?u:v):error?error:u?u:v;
+ if(e&&consumed){int expected=0;atomic_compare_exchange_strong(&p->consume_error,&expected,e);}return e;
+}
+int ssx3_native_process_input_next_row_end(struct ssx3_native_process_input *p,uint64_t *end)
+{
+ if(!p||!end)return EINVAL;*end=0;int e=input_timed_enter(p);if(e)return e;
+ e=input_next_row_end_locked(p,end);return input_timed_leave(p,e,0);
+}
+int ssx3_native_process_input_consume_before(struct ssx3_native_process_input *p,uint64_t cutoff,int *consumed)
+{
+ if(!p||!consumed)return EINVAL;*consumed=0;int e=input_timed_enter(p);if(e)return e;
+ uint64_t end=0;e=input_next_row_end_locked(p,&end);if(!e&&end>cutoff)e=EAGAIN;
+ if(!e)e=ssx3_native_input_consume_checked(&p->consumer,consumed);
+ if(!e&&!*consumed)e=EPROTO;
+ if(!e){const struct ssx3_native_game_controls *channels[4]={p->consumer.channels[0],p->consumer.channels[1],p->consumer.channels[2],p->consumer.channels[3]};
+  e=ssx3_native_control_snapshot_owner_publish(p->control_snapshots,channels);}
+ if(e&&*consumed)p->consume_error=e;
+ return input_timed_leave(p,e,*consumed);
 }
 int ssx3_native_process_input_consume(struct ssx3_native_process_input *p)
 {int consumed=0;return !ssx3_native_process_input_consume_checked(p,&consumed)&&consumed;}
@@ -218,6 +280,46 @@ int ssx3_native_process_input_decoded_open(struct ssx3_native_process_input *p,s
  if(!p->controls_ready||!p->replay_ready||p->observations_retiring||p->closing||p->retired)e=EBUSY;
  int u=pthread_mutex_unlock(&p->lock);if(e||u)return e?e:u;
  return ssx3_native_decoded_input_open(out,p->calibration,decoded_register,p);
+}
+static int decoded_register_seeded(void *context,struct ssx3_native_input_timeline **timeline,struct ssx3_native_input_reader *reader)
+{
+ struct ssx3_native_process_input *p=context;
+ int e=ssx3_native_input_timeline_register_at(p->current->timeline,p->seed_row,reader);
+ if(reader->token)*timeline=p->current->timeline;return e;
+}
+static int input_seed_validate_locked(struct ssx3_native_process_input *p)
+{
+ if(p->consume_error)return p->consume_error;
+ if(p->retired||p->closing||p->observations_retiring)return ECANCELED;
+ if(!p->current||!p->controls_ready||!p->replay_ready||!p->control_snapshots)return ESTALE;
+ struct ssx3_native_replay_input *r=p->current;
+ if(!p->seed_valid||!p->seed_row||p->last_consumed_row!=p->seed_row||
+    atomic_load_explicit(&r->read_sequence,memory_order_relaxed)!=p->seed_row||
+    atomic_load_explicit(&r->published_sequence,memory_order_relaxed)!=p->seed_row)return ESTALE;
+ uint32_t row=atomic_load_explicit(&r->read_row,memory_order_relaxed);
+ if(atomic_load_explicit(&r->row_sequence[row],memory_order_relaxed)!=p->seed_row||
+    !atomic_load_explicit(&r->row_timed[row],memory_order_relaxed)||
+    atomic_load_explicit(&r->row_begin_ns[row],memory_order_relaxed)!=p->seed.begin_ns||
+    atomic_load_explicit(&r->row_end_ns[row],memory_order_relaxed)!=p->seed.end_ns)return ESTALE;
+ return 0;
+}
+int ssx3_native_process_input_seed_end(struct ssx3_native_process_input *p,uint64_t *end,uint64_t *sequence)
+{
+ if(!p||!end||!sequence)return EINVAL;*end=*sequence=0;
+ int e=input_timed_enter(p);if(e)return e;e=input_seed_validate_locked(p);
+ if(!e){*end=p->seed.end_ns;*sequence=p->seed_row;}
+ return input_timed_leave(p,e,0);
+}
+int ssx3_native_process_input_decoded_open_seeded(struct ssx3_native_process_input *p,uint64_t end,uint64_t sequence,struct ssx3_native_decoded_input **out)
+{
+ if(!p||!out||*out||!sequence)return EINVAL;
+ int e=input_timed_enter(p);if(e)return e;e=input_seed_validate_locked(p);
+ if(!e&&(p->seed.end_ns!=end||p->seed_row!=sequence))e=ESTALE;
+ if(!e)e=ssx3_native_decoded_input_open(out,p->calibration,decoded_register_seeded,p);
+ if(!e){struct ssx3_native_decoded_snapshot seed=p->seed;
+  e=ssx3_native_decoded_input_seed_source(*out,&seed);
+ }
+ return input_timed_leave(p,e,0);
 }
 int ssx3_native_process_input_capture_barrier(struct ssx3_native_process_input *p,uint64_t cutoff)
 {

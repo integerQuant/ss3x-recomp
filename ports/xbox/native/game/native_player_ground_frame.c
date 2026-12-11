@@ -17,6 +17,7 @@
 #include "native_animation_process.h"
 #include "native_player_initial_animation.h"
 #include "native_player_button_animation.h"
+#include "native_player_computer_receipt.h"
 #include "native_game_random.h"
 #include "native_player_wall_contact.h"
 #include "native_player_landing_animation.h"
@@ -120,6 +121,18 @@ choose:
 }
 void ssx3_player_ground_receipts_clear(struct ssx3_player_manager *m)
 {if(m)memset(m->ground_receipts,0,sizeof m->ground_receipts);}
+static int ground_retain_current(const struct ssx3_player *p,const struct ssx3_player_reset_services *s,struct ssx3_player_ground_receipt *r)
+{
+ if(!s->animations)return EINVAL;
+ struct ssx3_menu_animation_owner *a=p->load_prefix.animation.animation;
+ if(!a||!a->lists)return ENODATA;
+ uint32_t choice=a->current[2],category;
+ if(choice==0x1b6u||!ssx3_animation_process_category(s->animations,a,2,&category))return ENODATA;
+ struct ssx3_menu_animation_node *node=a->lists[2].head;
+ while(node&&node->identifier!=choice)node=node->next;
+ if(!node)return ENODATA;
+ r->choice=choice;r->has_choice=1;return 0;
+}
 int ssx3_player_ground_select_animation(struct ssx3_player *p,const struct ssx3_player_reset_services *s,float posture,float steer)
 {
  if(!p||!s)return EINVAL;
@@ -136,11 +149,12 @@ int ssx3_player_ground_select_animation(struct ssx3_player *p,const struct ssx3_
  if(r->active){
   if(r->player!=p||r->owner!=m->frame.domain_owner||r->generation!=m->physics_generation||r->epoch!=m->physics_epoch||r->tick!=m->tick)return EBUSY;
   if(r->error)return r->error;if(!r->complete)return EBUSY;
-  e=ground_select(p,s,posture,steer,r,1);if(e)r->error=e;return e;
+  e=ground_retain_current(p,s,r);if(!e)e=ground_select(p,s,posture,steer,r,1);if(e)r->error=e;return e;
  }
- if(m->frame.pose_count)return ENOTSUP;
+ int repeat=m->physics_since_legacy!=0;
  r->active=1;r->player=p;r->owner=m->frame.domain_owner;r->generation=m->physics_generation;r->epoch=m->physics_epoch;r->tick=m->tick;
- e=ground_select(p,s,posture,steer,r,0);if(e){r->error=e;return e;}r->complete=1;return 0;
+ if(repeat)e=ground_retain_current(p,s,r);
+ if(!e)e=ground_select(p,s,posture,steer,r,repeat);if(e){r->error=e;return e;}r->complete=1;return 0;
 }
 int ssx3_player_ground_frame(struct ssx3_player *p,const struct ssx3_player_reset_services *s,const struct ssx3_replay_input_record *packet)
 {
@@ -164,7 +178,8 @@ int ssx3_player_ground_frame(struct ssx3_player *p,const struct ssx3_player_rese
  e=ssx3_player_jump_buttons(p,s,(packet->first>>15)&1u,(packet->first>>14)&1u,&taken);if(e||taken)goto done;
  if(packet->first&0x8000u){posture=1.0f;normal=0.0f;}
  e=ssx3_player_ground_lean(p,s,packet,&taken);if(e||taken)goto done;
- e=ssx3_player_update_button_animation(p,s,(packet->first>>18)&1u,(packet->first>>19)&1u,&taken);if(e)goto done;
+ int selected=0;e=ssx3_player_update_button_animation_outcome(p,s,(packet->first>>18)&1u,(packet->first>>19)&1u,&taken,&selected);
+ if(selected)ssx3_player_computer_shove_consumed(p,s);if(e)goto done;
  if(taken)steer=clamp(steer,-0.5f,0.5f);
  e=ssx3_player_control_boost_step(p,t,(packet->first>>17)&1u,(packet->first>>16)&1u,s);if(e)goto done;
  ssx3_player_control_steer_channel(p,t,steer);ssx3_player_control_pose_channels(p,t,posture,normal);
