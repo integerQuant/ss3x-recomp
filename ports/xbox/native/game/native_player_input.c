@@ -7,6 +7,8 @@
 #include "native_renderer_numeric.h"
 #include "native_process_input.h"
 #include "native_player_step.h"
+#include "native_player_manager.h"
+#include "native_player_causal_input.h"
 #include <string.h>
 #include <errno.h>
 
@@ -106,20 +108,22 @@ int ssx3_player_human_read_input(struct ssx3_player_human *human,struct ssx3_rep
  int admission=ssx3_player_human_input_read_admit(human);if(admission)return admission;
  struct ssx3_native_gameplay_state *game=ssx3_player_human_gameplay(human);if(!game)return EBUSY;
  struct ssx3_native_ui_controller view;const struct ssx3_native_ui_controller *input=human->player.input;
- struct ssx3_native_control_snapshot *snapshot=NULL;struct ssx3_native_game_controls controls;
- struct ssx3_native_input_delivery_loan loan={0};unsigned source_selected=1,rate=0;
+ struct ssx3_native_control_snapshot *snapshot=NULL;unsigned rate=0;
  int e=ssx3_player_step_input_view_snapshot(human->player.manager_owner,&human->player,&view,&snapshot,&rate);
  if(!e){
-  if(rate==90){e=ssx3_native_input_delivery_begin(&human->input_delivery,snapshot,view.source_port,&controls,&loan);if(e)return e;view.controls=&controls;}
+  if(rate==90){
+   uint64_t cutoff=0;e=ssx3_player_step_input_cutoff(human->player.manager_owner,&human->player,&cutoff);if(e)return e;
+   e=ssx3_player_causal_input_view(human->player.manager_owner,&human->player,cutoff,&view);if(e)return e;
+  }
   input=&view;
- }else if(e!=ENOENT)return e;
+ }else if(e!=ENOENT)return e;else if(human->player.manager_owner&&human->player.manager_owner->domain_timing.inputs)return EBUSY;
  e=ssx3_player_input_encode(input,human->player.physics.submode,packet);
  if(!e&&human->replay_input){
   if(!game->replay||human->replay_input_owner!=&game->replay->input)e=EINVAL;
-  else{struct ssx3_native_replay_input_outcome outcome={0};e=ssx3_native_replay_input_typed(game->replay,human->replay_input,packet,&outcome);source_selected=outcome.source_selected;}
+  else{struct ssx3_native_replay_input_outcome outcome={0};e=ssx3_native_replay_input_typed(game->replay,human->replay_input,packet,&outcome);}
  }
- int joined=loan.snapshot?ssx3_native_input_delivery_finish(&human->input_delivery,&loan,!e&&source_selected):0;
- return e?e:joined;
+
+ return e;
 }
 int ssx3_player_human_encode_decoded(struct ssx3_player_human *human,const struct ssx3_native_decoded_input *reader,
  const struct ssx3_native_decoded_loan *loan,struct ssx3_replay_input_record *packet)

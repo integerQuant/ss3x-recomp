@@ -37,6 +37,7 @@ int ssx3_player_manager_state3_through_pose(struct ssx3_player_manager *m,int *c
   if(!done){e=EBUSY;goto out;}
  }
  e=ssx3_player_step_run(m,completed);
+ if(*completed&&step->time.rate==90){int joined=ssx3_player_domain_timing_complete(m);if(joined&&!e)e=joined;}
  if(e)step->error=e;
 out:
  step->executing=0;

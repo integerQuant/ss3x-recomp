@@ -15,6 +15,7 @@
 #include "native_grid_script_actor_ops.h"
 #include "native_grid_object.h"
 #include "native_grid_actor_binding.h"
+#include "native_grid_actor_process.h"
 #include "native_renderer_owner.h"
 #include "native_replay_frames.h"
 #include <errno.h>
@@ -48,7 +49,8 @@ failed:
 
 int ssx3_grid_basic_replay_write(const struct ssx3_grid_basic_actor *b,const struct ssx3_grid_world *world,struct ssx3_replay_frame *f)
 {
- if(!b||!world||!f)return EINVAL;int e=ssx3_grid_basic_replay_write_prefix(b,f);if(e)return e;
+ if(!b||!world||!f)return EINVAL;if(b->base.actor.process&&b->base.actor.process->physics_rate)return EBUSY;
+ int e=ssx3_grid_basic_replay_write_prefix(b,f);if(e)return e;
  if(b->base.attachments){e=ssx3_grid_replay_attachments_write(b->base.attachments,b->base.object,world,f);if(e)return e;}
  e=ssx3_grid_basic_replay_write_suffix(b,f);if(e)return e;
  if(b->base.actor.source_class==2)return ssx3_replay_frame_write(f,&((const struct ssx3_grid_basic_class2 *)b)->remaining,4);
@@ -108,6 +110,7 @@ int ssx3_grid_replay_attachments_restore(struct ssx3_grid_class4_attachments **a
 int ssx3_grid_basic_replay_restore_begin(struct ssx3_grid_basic_actor **out,const struct ssx3_grid_script_actor_services *s,unsigned bucket,struct ssx3_replay_frame *f,struct ssx3_grid_replay_actor_stage *stage)
 {
  if(!out||*out||!s||!f||!s->render||!s->world||!s->process||!stage)return EINVAL;
+ if(s->actors&&s->actors->physics_rate)return EBUSY;
  if(stage->stage)return stage->error?stage->error:EBUSY;stage->stage=1;
  struct ssx3_grid_basic_replay_prefix p;int e=ssx3_grid_basic_replay_read_prefix(&p,f);if(e)return stage->error=e;
  e=ssx3_grid_basic_replay_open(out,s,bucket,&p);if(e)return stage->error=e;struct ssx3_grid_basic_actor *b=*out;struct ssx3_grid_class4_actor *base=&b->base;
@@ -117,7 +120,7 @@ int ssx3_grid_basic_replay_restore_begin(struct ssx3_grid_basic_actor **out,cons
 }
 int ssx3_grid_basic_replay_restore_finish(struct ssx3_grid_basic_actor *b,const struct ssx3_grid_script_actor_services *s,struct ssx3_replay_frame *f,struct ssx3_grid_replay_actor_stage *stage)
 {
- if(!b||!s||!f||!stage)return EINVAL;if(stage->error)return stage->error;if(stage->stage!=2)return EINVAL;stage->stage=3;
+ if(!b||!s||!f||!stage)return EINVAL;if(s->actors&&s->actors->physics_rate)return EBUSY;if(stage->error)return stage->error;if(stage->stage!=2)return EINVAL;stage->stage=3;
  struct ssx3_grid_class4_actor *base=&b->base;int e;
  if(stage->attached){e=ssx3_grid_replay_attachments_restore_finish(base->attachments,base->object,s,f,&stage->attachments);if(e)return stage->error=e;}
  base->actor.source_flags|=1u;struct ssx3_grid_basic_replay_suffix suffix;e=ssx3_grid_basic_replay_read_suffix(&suffix,f);if(e)return stage->error=e;

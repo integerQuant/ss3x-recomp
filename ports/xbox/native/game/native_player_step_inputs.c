@@ -5,6 +5,16 @@
 #include "native_control_snapshot.h"
 #include <errno.h>
 #include <string.h>
+int ssx3_player_step_input_cutoff(const struct ssx3_player_manager *m,const struct ssx3_player *p,uint64_t *out)
+{
+ if(!m||!p||!out)return EINVAL;
+ const struct ssx3_player_step *step=&m->state3_pose_frame;
+ if(!step->executing||step->stage!=1||m->cancellations.pose.active||m->state3_input.stage!=2||
+    m->state3_input.index>=step->count||step->roster[m->state3_input.index]!=p)return EBUSY;
+ int e=ssx3_player_step_validate(m);if(e)return e;if(step->time.rate!=90)return ENOTSUP;
+ e=ssx3_player_domain_timing_validate(m,step->cutoff_ns,step->deadline_sequence);if(e)return e;
+ *out=step->cutoff_ns;return 0;
+}
 void ssx3_player_step_inputs_release(struct ssx3_player_step *step)
 {
  if(!step)return;

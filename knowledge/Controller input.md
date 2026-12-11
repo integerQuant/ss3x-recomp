@@ -142,23 +142,36 @@ event scheduling and versioned Replay remain unfinished.
 
 ## Input event delivery within physics steps
 
-The [Human reader](../ports/xbox/native/game/native_player_input.c) now has an
-owned delivery receipt for 90 Hz steps. A Source publication's first selected
-packet retains pressed/released/repeat; further reads hold values and control
-timers while clearing those edges. History is per Human and port, pins the actual
-publication and survives Source close. Retirement waits for a live loan; lifetime
-generation and tokens reject stale joins. The actual 60 Hz path retains the
-original frozen fields, including repeated reads of the same publication.
+The [shared causal owner](../ports/xbox/native/game/native_player_causal_input.c)
+registers one real decoded reader per Source before physics admission. Riders on
+that Source use the same immutable four-port observation at a step cutoff;
+separate readers cannot select different captured batches for those ports.
+Preparation opens all required readers, closes unused Sources and validates
+current device, controls, action-map and roster identity before a Step prefix.
+Eligible zero-count channels remain genuine unknown input and use the ordinary
+zero-control encoder. EAGAIN means no eligible captured observation exists.
 
-Typed Replay input reports whether it supplied a playback packet or passed the
-Source packet through. Playback, including exhausted playback, does not consume
-the pending Source observation. Encoding errors release the loan unconsumed.
-Construction and partial/full Human shutdown own receipt initialization and
-retirement. This is event-delivery ownership, not timestamp selection: actual
-physics-deadline selection of the decoded raw timeline remains unfinished.
+A nonblocking replay-mutex barrier verifies that capture/publication has completed
+through the cutoff and that actual monotonic time is strictly later. It never
+waits while the capture worker may need MAIN. Before starting the physics clock,
+a baseline drains real observations through the exact epoch without delivering
+pre-epoch edges as gameplay. Later new observations retain their edges; extra
+physics reads hold the last committed state without repeating edges or aging
+controls again. Finite timeline capacity remains a real backpressure boundary.
 
-Main/independent review and optimized Debug title/lifecycle compilation passed.
-CPU checks passed declared first/held/port observations, per-Human independence,
-Replay passthrough/playback/exhaustion, stale loans, abort/retire/reuse and retained
-Source data after close; existing packet references also passed. Actual 90 Hz
-Human/Source/device execution remains unqualified. No game or media ran.
+The [Human reader](../ports/xbox/native/game/native_player_input.c) borrows that
+shared loan only at its validated owned input index/cutoff. The whole input pass
+acknowledges each Source once after all actual packet consumers finish, including
+Replay substitution. Partial commits and first operation/cleanup errors remain
+terminal and retained; abort releases remaining loans and cancels real readers.
+No Human pointers survive a prepared pass. Original 60 Hz frozen publications
+and packet fields keep their existing path. The earlier publication-delivery
+receipt retains scoped CPU evidence; it does not activate this causal route.
+
+Actual 90 Hz execution remains guarded pending outer-loop, consumer/event, world
+and versioned Replay integration. Main/independent review and optimized Debug
+title/lifecycle builds passed. CPU declared-data checks passed baseline edge
+retirement, held input and post-epoch deadline delivery; genuine empty Manager
+frame-abort/reuse and original packet references also passed. Source/device/
+multi-rider execution, capture contention, failure retirement and live cross-rate
+behavior remain unqualified. No game, media, window or GPU ran.

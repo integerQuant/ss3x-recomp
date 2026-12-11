@@ -1,6 +1,8 @@
 #include "native_player_computer_input.h"
 #include "native_player_computer.h"
 #include "native_player_manager.h"
+#include "native_player_manager_frame.h"
+#include "native_player_step.h"
 #include "native_player_proximity.h"
 #include "native_player_reset.h"
 #include "native_game_process_context.h"
@@ -990,7 +992,7 @@ static int mode_zero(struct ssx3_player_computer *c,const struct ssx3_player_res
  if(!c->input_stage_fa8)return ENODATA;
  return c->input_stage_fa8(c,packet);
 }
-int ssx3_player_computer_read_input(struct ssx3_player *p,struct ssx3_replay_input_record *packet)
+static int computer_read_legacy(struct ssx3_player *p,struct ssx3_replay_input_record *packet)
 {
  if(!p||!packet||!p->manager_owner||p->load_state!=7||!p->physics.constructed)return EINVAL;
  struct ssx3_player_computer *c=(struct ssx3_player_computer *)p;
@@ -1013,4 +1015,100 @@ int ssx3_player_computer_read_input(struct ssx3_player *p,struct ssx3_replay_inp
  if(mode==7){e=mode_seven(c,&s,&m->gameplay->process->player,packet);if(e)return e;}
  if(mode==8){e=mode_eight(c,t,packet);if(e)return e;}
  if(mode!=5)c->value_e98=0.0f;return 0;
+}
+struct intent_field {uint8_t word,shift,width,kind,index;};
+enum {INTENT_BUTTON,INTENT_AXIS,INTENT_SELECTION,INTENT_DIRECTION};
+#define IB(s,i) {0,s,1,INTENT_BUTTON,i}
+#define IA(w,s,i) {w,s,6,INTENT_AXIS,i}
+#define IS(s) {0,s,8,INTENT_SELECTION,0}
+#define ID(w,s) {w,s,2,INTENT_DIRECTION,0}
+static const struct intent_field intent0[]={IB(12,0),IB(13,1),IB(14,2),IB(15,3),IB(16,4),IB(17,5),IB(18,6),IB(19,7),IA(0,20,0),IA(0,26,1),IA(1,0,2),IA(1,6,3)};
+static const struct intent_field intent1[]={IB(12,0),IB(13,1),IB(14,2),IB(15,3),IB(16,4),IB(17,5),IA(0,18,0),IA(0,24,1),IA(1,0,2),IA(1,6,3)};
+static const struct intent_field intent2[]={IB(12,0),IB(13,1),IB(14,2),IA(0,15,0),IA(0,21,1),IA(1,0,2),IA(1,6,3)};
+static const struct intent_field intent3[]={IB(12,0),IB(13,1),IB(14,2),IA(0,15,0),IA(0,21,1)};
+static const struct intent_field intent4[]={IB(12,0),IB(13,1),IB(14,2),IB(15,3),IS(16),IA(0,24,0),IA(1,0,1)};
+static const struct intent_field intent5[]={IB(12,0),IB(13,1),IB(14,2),IB(15,3),IS(16),IA(0,24,0),IA(1,0,1),IA(1,6,2),IA(1,12,3),ID(1,18)};
+static const struct intent_field intent6[]={IA(0,12,0)};
+static const struct intent_field intent7[]={IB(12,0),IB(13,1),IB(14,2),IB(15,3),IB(16,4),IS(17),IA(0,25,0),IA(1,0,1),IA(1,6,2)};
+static const struct intent_field intent8[]={IB(12,0),IB(13,1)};
+static const struct intent_field intent10[]={IA(0,12,0)};
+static const struct intent_field intent11[]={IB(12,0),IB(13,1),IA(0,14,0)};
+static const struct intent_field intent12[]={IB(12,0),IB(13,1),IB(14,2),IS(15),IA(0,23,0)};
+#undef IB
+#undef IA
+#undef IS
+#undef ID
+struct intent_row {const struct intent_field *fields;unsigned count;};
+#define IR(n) {intent##n,sizeof intent##n/sizeof *intent##n}
+static const struct intent_row intent_rows[]={IR(0),IR(1),IR(2),IR(3),IR(4),IR(5),IR(6),IR(7),IR(8),{0},IR(10),IR(11),IR(12),{0}};
+#undef IR
+int ssx3_player_computer_intent_decode(int32_t mode,const struct ssx3_replay_input_record *packet,struct ssx3_player_computer_intent *intent)
+{
+ if(!packet||!intent)return EINVAL;
+ if((uint32_t)mode>=sizeof intent_rows/sizeof *intent_rows)return ENOTSUP;
+ struct ssx3_player_computer_intent value_out={0};
+ const struct intent_row *row=&intent_rows[mode];uint32_t known[2]={0,0},words[2]={packet->first,packet->second};
+ for(unsigned i=0;i<row->count;i++){const struct intent_field *f=&row->fields[i];uint32_t mask=(1u<<f->width)-1u;
+  uint32_t value=(words[f->word]>>f->shift)&mask;known[f->word]|=mask<<f->shift;
+  if(f->kind==INTENT_BUTTON)value_out.buttons[f->index]=(uint8_t)value;
+  else if(f->kind==INTENT_AXIS)value_out.axes[f->index]=(int8_t)((value&32u)?(int)value-64:(int)value);
+  else if(f->kind==INTENT_SELECTION)value_out.selection=(int16_t)((value&128u)?(int)value-256:(int)value);
+  else value_out.direction=(int8_t)((value&2u)?(int)value-4:(int)value);
+ }
+ if((words[0]&~known[0])||(words[1]&~known[1]))return ENOTSUP;*intent=value_out;return 0;
+}
+int ssx3_player_computer_intent_encode(int32_t mode,const struct ssx3_player_computer_intent *intent,struct ssx3_replay_input_record *packet)
+{
+ if(!intent||!packet)return EINVAL;if((uint32_t)mode>=sizeof intent_rows/sizeof *intent_rows)return ENOTSUP;
+ const struct intent_row *row=&intent_rows[mode];unsigned buttons=0,axes=0,selection=0,direction=0;
+ for(unsigned i=0;i<row->count;i++){const struct intent_field *f=&row->fields[i];
+  if(f->kind==INTENT_BUTTON)buttons|=1u<<f->index;
+  else if(f->kind==INTENT_AXIS)axes|=1u<<f->index;
+  else if(f->kind==INTENT_SELECTION)selection=1;else direction=1;
+ }
+ for(unsigned i=0;i<8;i++)if(intent->buttons[i]>1||(!(buttons&(1u<<i))&&intent->buttons[i]))return EINVAL;
+ for(unsigned i=0;i<4;i++)if(intent->axes[i]<-32||intent->axes[i]>31||(!(axes&(1u<<i))&&intent->axes[i]))return EINVAL;
+ if(intent->selection<-128||intent->selection>127||(!selection&&intent->selection))return EINVAL;
+ if(intent->direction<-2||intent->direction>1||(!direction&&intent->direction))return EINVAL;
+ struct ssx3_replay_input_record result={0};
+ for(unsigned i=0;i<row->count;i++){const struct intent_field *f=&row->fields[i];uint32_t value;
+  if(f->kind==INTENT_BUTTON)value=intent->buttons[f->index];
+  else if(f->kind==INTENT_AXIS)value=(uint32_t)(int32_t)intent->axes[f->index];
+  else if(f->kind==INTENT_SELECTION)value=(uint32_t)(int32_t)intent->selection;
+  else value=(uint32_t)(int32_t)intent->direction;
+  uint32_t *word=f->word?&result.second:&result.first;*word|=(value&((1u<<f->width)-1u))<<f->shift;
+ }
+ *packet=result;return 0;
+}
+void ssx3_player_computer_receipts_clear(struct ssx3_player_manager *m)
+{if(m)memset(m->computer_receipts,0,sizeof m->computer_receipts);}
+int ssx3_player_computer_read_input(struct ssx3_player *p,struct ssx3_replay_input_record *packet)
+{
+ if(!p||!packet||!p->manager_owner)return EINVAL;struct ssx3_player_manager *m=p->manager_owner;
+ struct ssx3_player_step *step=&m->state3_pose_frame;
+ if(!step->executing){if(m->frame.domain)return EBUSY;return computer_read_legacy(p,packet);}
+ if(step->time.rate==60)return computer_read_legacy(p,packet);
+ if(step->time.rate!=90)return ENOTSUP;
+ if(!m->frame.domain)return EBUSY;
+ if(!m->frame.active||m->frame.stage!=3||!m->frame.domain_owner||m->frame.tick!=m->tick)return EBUSY;
+ int e=ssx3_player_step_validate(m);if(e)return e;
+ unsigned index=0;while(index<m->frame.count&&m->frame.roster[index]!=p)++index;
+ if(index==m->frame.count||index>=6||!ssx3_player_manager_frame_owns(m,index,p))return ENODATA;
+ if(step->stage!=1||m->state3_input.stage!=2||m->state3_input.index!=index)return EBUSY;
+ struct ssx3_player_computer_receipt *r=&m->computer_receipts[index];
+ if(r->active){
+  if(r->player!=p||r->owner!=m->frame.domain_owner||r->generation!=m->physics_generation||r->epoch!=m->physics_epoch||r->tick!=m->tick)return EBUSY;
+  if(r->error)return r->error;if(!r->complete)return EBUSY;if(r->submode!=p->physics.submode)return ENOTSUP;
+  if(r->submode==1||r->submode==2){struct ssx3_player_reset_services s={0};e=ssx3_player_manager_course_reset_inputs(m,&s);if(e){r->error=e;return e;}
+   if(!m->gameplay||!m->gameplay->process){r->error=ENODATA;return ENODATA;}*packet=(struct ssx3_replay_input_record){0};
+   struct ssx3_player_computer *c=(struct ssx3_player_computer *)p;struct ssx3_player_process *process=&m->gameplay->process->player;
+   e=r->submode==1?mode_one(c,&s,process,packet):mode_two(c,&s,process,packet);
+   if(e)r->error=e;return e;
+  }
+  return ssx3_player_computer_intent_encode(r->submode,&r->intent,packet);
+ }
+ r->active=1;r->player=p;r->owner=m->frame.domain_owner;r->generation=m->physics_generation;r->epoch=m->physics_epoch;r->tick=m->tick;r->submode=p->physics.submode;
+ e=computer_read_legacy(p,packet);if(!e&&p->physics.submode!=r->submode)e=ENOTSUP;
+ if(!e)e=ssx3_player_computer_intent_decode(r->submode,packet,&r->intent);
+ if(e){r->error=e;return e;}r->complete=1;return 0;
 }

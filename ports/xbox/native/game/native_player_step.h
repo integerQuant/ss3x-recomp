@@ -1,11 +1,13 @@
 #ifndef SSX3_NATIVE_PLAYER_STEP_H
 #define SSX3_NATIVE_PLAYER_STEP_H
+#include <stdint.h>
 struct ssx3_player_manager;
 struct ssx3_player_step;
 struct ssx3_sound_cancel_outcome;
 struct ssx3_player_reset_services;
 struct ssx3_player;struct ssx3_native_ui_controller;
 struct ssx3_native_control_snapshot;
+int ssx3_player_step_input_cutoff(const struct ssx3_player_manager *,const struct ssx3_player *,uint64_t *);
 int ssx3_player_step_input_view_snapshot(const struct ssx3_player_manager *,const struct ssx3_player *,struct ssx3_native_ui_controller *,struct ssx3_native_control_snapshot **,unsigned *);
 int ssx3_player_physics_discontinuity(struct ssx3_player *);
 int ssx3_player_manager_physics_epoch(struct ssx3_player_manager *);

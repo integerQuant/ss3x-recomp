@@ -65,7 +65,11 @@ int ssx3_player_step_bind(struct ssx3_player_manager *m)
  }
  if(m->contact_sequence==UINT64_MAX)return EOVERFLOW;
  if(m->physics_steps==UINT64_MAX||!m->physics_epoch||!m->physics_generation)return EOVERFLOW;
- int e=ssx3_player_step_time_init(&step->time,60);if(e)return e;
+ unsigned rate=m->frame.domain&&m->frame.step_rate?m->frame.step_rate:60;
+ if(rate==60&&m->domain_timing.owner)return EBUSY;
+ if(rate==90){int e=ssx3_player_domain_timing_validate(m,m->domain_timing.cutoff_ns,m->domain_timing.sequence);if(e)return e;}
+ int e=ssx3_player_step_time_init(&step->time,rate);if(e)return e;
+ if(rate==90){step->cutoff_ns=m->domain_timing.cutoff_ns;step->deadline_sequence=m->domain_timing.sequence;}
  step->stamp=(struct ssx3_native_physics_stamp){m->physics_generation,m->physics_epoch,m->physics_steps+1,step->time.rate,m->tick};
  step->fresh_queries=m->physics_tick_present&&m->last_physics_tick==m->tick;
  step->manager=m;step->tick=m->tick;step->count=count;step->frame_active=m->frame.active;
@@ -90,6 +94,8 @@ int ssx3_player_step_validate(const struct ssx3_player_manager *m)
  struct ssx3_player_step_time expected;
  int e=ssx3_player_step_time_init(&expected,step->time.rate);if(e)return e;
  if(expected.seconds!=step->time.seconds||expected.legacy_frames!=step->time.legacy_frames)return EINVAL;
+ if(step->time.rate==90){e=ssx3_player_domain_timing_validate(m,step->cutoff_ns,step->deadline_sequence);if(e)return e;}
+ else if(step->cutoff_ns||step->deadline_sequence)return EINVAL;
  if(step->manager!=m||!step->stage||!step->contact_sequence||step->contact_sequence!=m->contact_sequence||step->contact_sequence<=m->contact_completed||step->tick!=m->tick||
     step->frame_active!=m->frame.active||step->count!=ssx3_player_manager_frame_count(m)||step->count>6)return EBUSY;
  if(step->frame_active&&m->frame.tick!=step->tick)return EBUSY;

@@ -1,6 +1,7 @@
 #define _GNU_SOURCE
 #include "native_process_input.h"
 #include "native_input_engine.h"
+#include "native_fixed_clock.h"
 #include <errno.h>
 #include <pthread.h>
 #include <stdatomic.h>
@@ -217,6 +218,14 @@ int ssx3_native_process_input_decoded_open(struct ssx3_native_process_input *p,s
  if(!p->controls_ready||!p->replay_ready||p->observations_retiring||p->closing||p->retired)e=EBUSY;
  int u=pthread_mutex_unlock(&p->lock);if(e||u)return e?e:u;
  return ssx3_native_decoded_input_open(out,p->calibration,decoded_register,p);
+}
+int ssx3_native_process_input_capture_barrier(struct ssx3_native_process_input *p,uint64_t cutoff)
+{
+ if(!p)return EINVAL;if(!on_source(p))return EPERM;
+ if(!p->replay_lock_live||!p->current||p->observations_retiring||p->closing||p->retired)return EBUSY;
+ int e=pthread_mutex_trylock(&p->replay_lock);if(e==EBUSY)return EAGAIN;if(e)return e;
+ uint64_t now=0;e=ssx3_native_fixed_clock_now(&now);if(!e&&now<=cutoff)e=EAGAIN;
+ int u=pthread_mutex_unlock(&p->replay_lock);return e?e:u;
 }
 int ssx3_native_process_input_decoded_view(struct ssx3_native_process_input *p,const struct ssx3_native_decoded_input *reader,
  const struct ssx3_native_decoded_loan *loan,const struct ssx3_native_decoded_snapshot **out)

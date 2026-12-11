@@ -46,6 +46,7 @@ int ssx3_player_manager_initialize_empty(struct ssx3_player_manager *m,
  const struct ssx3_player_reset_services *s,struct ssx3_animation_runtime *animation,
  struct ssx3_native_file_channel *files,const int *priority)
 {
+ if(m&&m->domain_timing.owner)return EBUSY;
  if(m&&(m->shutdown_stage||(m->danger&&m->danger->frame_stage)))return EBUSY;
  if(!m||!s||!animation||!files||!priority||!m->constructed||m->construction_error||
     s->players!=m||s->module!=m->gameplay||!s->module||!s->module->process||
@@ -170,6 +171,7 @@ int ssx3_player_manager_begin_populated(struct ssx3_player_manager *m,
  struct ssx3_native_game_action_owner *actions,struct ssx3_animation_runtime *animation,
  struct ssx3_native_file_channel *files,const int *priority)
 {
+ if(m&&m->domain_timing.owner)return EBUSY;
  if(m&&(m->shutdown_stage||(m->danger&&m->danger->frame_stage)))return EBUSY;
  if(!m||!s||!parents||!actions||!animation||!files||!priority||!m->constructed||m->construction_error||
     !m->gameplay||m->gameplay->players!=m||!m->gameplay->world||!m->gameplay->process||!m->gameplay->process->frontend||
@@ -218,6 +220,7 @@ int ssx3_player_manager_step_populated(struct ssx3_player_manager *m,int *ready)
 {
  if(m&&(m->shutdown_stage||(m->danger&&m->danger->frame_stage)))return EBUSY;
  if(!m||!ready)return EINVAL;*ready=0;
+ if(m->domain_timing.owner)return EBUSY;
  if(!m->populated_init.stage)return EINVAL;
  if(m->populated_init.cancelling)return EBUSY;
  if(m->populated_init.failure)return m->populated_init.failure;
@@ -286,6 +289,7 @@ int ssx3_player_manager_step_populated(struct ssx3_player_manager *m,int *ready)
 int ssx3_player_manager_cancel_populated_continue(struct ssx3_player_manager *m,struct ssx3_sound_cancel_outcome *out)
 {
  if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!m)return EINVAL;
+ if(m->domain_timing.owner&&(m->populated_init.stage||m->cancellations.populated.active))return EBUSY;
  if(m->shutdown_stage||(m->danger&&m->danger->frame_stage))return EBUSY;
  if(m->populated_init.stage){struct ssx3_native_gameplay_state *g=m->gameplay;
   if(!g||!g->process||!g->process->callbacks)return EINVAL;

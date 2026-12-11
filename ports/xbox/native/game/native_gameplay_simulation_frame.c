@@ -308,7 +308,10 @@ int ssx3_gameplay_simulation_frame_abort_continue(struct ssx3_native_gameplay_st
  ssx3_runtime_cancel_begin(c,g->simulation_frame.error);
  struct ssx3_wscript_process *script=g->actor_registry?g->actor_registry->script_loan:NULL;
  if(c->cursor==0&&!g->simulation_frame.stage&&!g->simulation_frame.error&&!g->simulation_frame.sound&&!g->simulation_frame.script)c->cursor=100;
- if(c->cursor==100){if(g->replay&&(g->replay->recording_pending||g->replay->recording_frame_error)){
+ if(c->cursor==100){if(g->players&&g->players->domain_timing.owner){struct ssx3_sound_cancel_outcome child={0};
+   int e=ssx3_player_manager_frame_abort_continue(g->players,&child);ssx3_runtime_cancel_join(c,&child);
+   if(!child.completed)return ssx3_runtime_cancel_wait_child(c,out,e,&child);}
+  if(g->replay&&(g->replay->recording_pending||g->replay->recording_frame_error)){
    struct ssx3_sound_cancel_outcome child={0};int e=ssx3_native_replay_frame_abort_continue(g->replay,&child);
    ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_wait_child(c,out,e,&child);}
   return ssx3_runtime_cancel_complete(c,out);}

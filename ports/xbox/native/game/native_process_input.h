@@ -57,6 +57,7 @@ int ssx3_native_process_input_consume_checked(struct ssx3_native_process_input *
 int ssx3_native_process_input_snapshot_borrow(struct ssx3_native_process_input *,struct ssx3_native_control_snapshot **);
 int ssx3_native_process_input_snapshot_view(struct ssx3_native_process_input *,const struct ssx3_native_control_snapshot *,unsigned,const struct ssx3_native_game_controls **);
 int ssx3_native_process_input_decoded_open(struct ssx3_native_process_input *,struct ssx3_native_decoded_input **);
+int ssx3_native_process_input_capture_barrier(struct ssx3_native_process_input *,uint64_t);
 int ssx3_native_process_input_decoded_view(struct ssx3_native_process_input *,const struct ssx3_native_decoded_input *,const struct ssx3_native_decoded_loan *,const struct ssx3_native_decoded_snapshot **);
 int ssx3_native_process_input_reader_open(struct ssx3_native_process_input *,struct ssx3_native_input_reader *,struct ssx3_native_input_timeline **);
 /* Borrow at the real action-owner transfer; session teardown follows all

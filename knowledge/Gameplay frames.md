@@ -465,10 +465,21 @@ the real Source actor, caller identity, World, spatial/render owners and rail
 coefficients. Body integration and spatial publication use the owned interval;
 Script, activation, finish and attachment effects retain their legacy boundary.
 Class 4/14 spring bodies, class 5 deforming geometry and float/spring rails have
-interval paths. Fixed and TYPE2/PATH1 controllers are admitted; class 15 retains
-its original UV/contact behavior. BASIC classes 1–3 and FOLLOW, CUSTOM, SNAPSHOT
-and ROLLER controllers remain unsupported in this domain. Their Script crossings,
-dependency ordering or fixed-step collision work still need dedicated ownership.
+interval paths. Fixed, TYPE2/PATH1, FOLLOW, CUSTOM and SNAPSHOT controllers have
+bounded joins; FOLLOW bodies advance after their actual target actors, while
+CUSTOM samples completed Player state and SNAPSHOT reads committed Avalanche data.
+A single ROLLER advances after other collidable bodies, with interval damping and
+native collision impulses. Multiple rollers and incompatible FOLLOW/ROLLER
+ordering remain guarded. Independent actors retain Source traversal order.
+
+BASIC classes 1–3 separate actual motion/progress from legacy Script opportunities.
+Published threshold ranges retain all bounded substep intervals, including the
+original unclamped predicate endpoint; Script predicate 51 reads those ranges
+without rerunning lane5. Delay, endpoint completion, class-2 remaining budget and
+post-Script enabled state keep their original legacy control order. Returning to
+60 Hz preflights exact native interval materialization; errors cannot partially
+switch rates. Wrap/reflection variants remain guarded. Registry traversal checks
+eligibility before callbacks, and later errors retain committed prefixes.
 
 Actual Player contacts distinguish sustained force from native-reference impulse.
 Impulse conversion follows original class-4 thresholds and spring-rail clamps;
@@ -479,20 +490,40 @@ the domain. Registry shutdown joins that abort before unbinding Script services.
 Replay V1 capture and restore decline before payload mutation during the domain.
 This is guarded infrastructure, not an enabled 90 Hz gameplay loop.
 
-AI decisions remain a separate prerequisite. Start, shove and timed-action RNG
-use legacy ticks; other modes combine counters, stage changes, trick selection
-and live geometric steering in one packet producer. Consumers also mix held
-controls with sound, animation and mode transitions. Retaining packed words across
-submode changes would interpret a different packet schema. A semantic decision
-owner and per-consumer event/continuous split remain necessary before repeat
-admission; the existing AI producer remains on its original path.
+The [AI receipt](../ports/xbox/native/game/native_player_computer_receipt.h)
+retains typed submode-specific intent after the first actual legacy decision in
+an owned frame. Repeated reads rebuild the packet without repeating counters,
+stage choices or RNG; proven read-only lean/jump steering can use current geometry.
+Original 60 Hz reads bypass it. Unsupported submode changes decline before output
+mutation. Ground animation choice, stance change and its RNG have a separate
+frame-owned receipt, while live channel blending remains step-driven. Both clear
+only after completed frames or fully joined cancellation. Reaction, button,
+animation and other consumer event cadence still need complete admission review.
 
-Main/independent source review and optimized Debug title/lifecycle builds passed.
-CPU declared-data checks passed original-60 class-14 equivalence, constant-force
+A [timing owner](../ports/xbox/native/game/native_player_domain_timing.c) now
+preflights shared causal input against real monotonic 90 Hz deadlines. Baseline
+capture and input-pass commit are distinct from physical completion. The actual
+Step stores and validates its immutable cutoff/sequence, and a completed pose
+transaction advances one earned deadline. Frame cancellation joins input cleanup
+after physical/effect/focus/danger children; registry shutdown joins idle owners.
+The preparation API is integrated, but actual 90 Hz steps remain ENOTSUP: complete
+consumer/world admission, the outer loop wake/order policy and versioned Replay
+still prevent activation. See [causal input](Controller%20input.md#input-event-delivery-within-physics-steps).
+
+Earlier optimized Debug title/lifecycle builds and CPU checks passed original-60
+class-14 equivalence, constant-force
 and impulse momentum at 60/90, malformed-interval refusal and spring-rail clamp
 order. Input delivery and existing packet references also passed. Actual nonempty
 World/Source/Manager/Human admission, class-4 model contacts, partial retirement
 failures and GPU execution remain unqualified. No game, media or window ran.
+
+Main/independent readiness review and optimized Debug title/lifecycle builds passed
+for the new AI/world/causal batch. CPU checks passed all 14 intent schemas, signed
+field/range/error references, pre-epoch baseline and post-epoch deadline delivery,
+BASIC raw/sentinel/zero-width/native-materialization ranges, genuine empty Manager
+frame-abort/reuse and existing packet references. Actual nonempty AI/Source/World,
+Script callbacks, contention, teardown failures and 90 Hz gameplay remain
+unqualified. No game, media, window or GPU ran.
 
 ### What the current source establishes
 

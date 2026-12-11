@@ -8,33 +8,33 @@ Preserve media, saves/config, recovery and unrelated sky/remaster documentation.
 
 ## Current checkpoint
 Continue 90 Hz physics and independent rendering. Live physics remains 60 Hz;
-the renderer does not consume the completed-pose sampler. Prior scoped pose,
-contact/query, immutable command/input and exact-deadline evidence remains valid.
+Manager still refuses 90/multiple steps, and renderer sampling is not connected.
+Prior scoped pose/contact/input/deadline evidence remains valid.
+AI retains typed per-submode decisions once per real owned frame; proven steering
+and ground blending can stay live while ground choice/stance/RNG is retained.
+Unsupported submode changes and other consumer/reaction/event cadence remain gaps.
 
-Manager begin/step/finish now retains actual owner/roster/legacy tick and an
-explicit completed-pose course boundary. Ordinary 60 Hz order is preserved.
-Owned admission remains one 60 Hz step; multiple/90, paused and nonempty zero-step
-paths stay guarded. AI semantic decisions and consumer cadence remain unfinished.
+BASIC clamp/transition work retains native threshold ranges across substeps,
+legacy delay/budget/Script/finish order and exact native end conversion. FOLLOW,
+CUSTOM, SNAPSHOT and a bounded single ROLLER now have interval joins. Source
+setters/Replay and graph lifecycle are joined. BASIC wrap/reflection, multiple
+rollers and incompatible dependency ordering stay explicitly guarded.
 
-Human delivery receipts apply only to owned 90 Hz reads: first selected Source
-publication/port retains edges; repeated reads hold values without repeating edges.
-Replay substitution leaves live observations unconsumed. Real Human lifecycle joins
-init/retire; actual 60 Hz fields remain unchanged. Causal cutoff selection is open.
-
-Source/caller/World-owned intervals connect class 4/14/5 bodies, rails and fixed/
-TYPE2/PATH1 controllers to actual spatial publication. Force versus impulse units,
-native thresholds/clamps and accumulator rate are explicit. BASIC and FOLLOW/
-CUSTOM/SNAPSHOT/ROLLER remain guarded. Terminal abort retires real actors before
-release; registry close joins it. Replay V1 declines before mutation during domain.
+Causal input is shared per Source, including real zero-count rows. Baseline drains
+pre-epoch samples; nonblocking capture barriers establish a strict real cutoff.
+Step cutoff/sequence, whole-input-pass acknowledgment and actual completed-pose
+proof connect to the Manager clock. No Human pointers persist across passes.
+Reader errors and abort cleanup are retained. Session retirement precedes roster/
+source changes; Module/prefix/roster/registry close joins it. Replay V1 declines.
 
 Main/independent review and optimized Debug title/lifecycle builds passed. CPU
-input delivery/Replay origin/retirement/reuse, constant-force/impulse 60/90 momentum,
-original-60 reference, invalid interval and spring-clamp checks passed. Nonempty
-Source/Human/Manager/World, class-4 contacts, failure retirement and GPU remain
-unqualified. Frozen receipts/hashes and prior binaries remain in ignored context.
+intent/schema/error, decoder/clock baseline, BASIC range/materialization, genuine
+empty-frame abort/reuse and existing packet reference checks passed. Nonempty
+AI/Source/Human/World/Script, contention, failure retirement and GPU remain
+unqualified. Frozen source/binary receipts and recovery stay in ignored context.
 
-Metro intro remains unresolved: static placement/pose evidence shows no mismatch.
-Existing default-off equipment tracing now captures entry/motion/draw identities.
-Next: complete AI/consumer cadence and remaining world variants; wire causal 90 Hz
-loop deadlines/input; version Replay; connect coherent camera/world/effects and
-read-only interpolated rendering. Maintain checklist and push ready PR3 batches.
+## Next production checkpoint
+Complete consumer/submode/event admission and outer-loop 90 Hz wake/order,
+remaining world cases and versioned Replay; then coherent camera/world/effects
+and read-only sampled rendering. Keep actual 90 admission guarded until backed.
+Metro intro remains unresolved; diagnostics need a separately authorized run.

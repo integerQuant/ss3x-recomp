@@ -1,4 +1,5 @@
 #include "native_player_step.h"
+#include "native_player_causal_input.h"
 #include "native_player_manager_frame.h"
 #include "native_player_manager_state3_input.h"
 #include "native_player_manager_preframe24.h"
@@ -53,6 +54,7 @@ int ssx3_player_manager_state3_through_input_owned(struct ssx3_player_manager *m
    if(e){m->state3_input.error=e;return e;}
    ++m->state3_input.index;
   }
+  if(owner&&owner->time.rate==90){int e=ssx3_player_causal_inputs_commit(m,m->domain_timing.inputs);if(e){m->state3_input.error=e;return e;}}
   memset(&m->state3_input,0,sizeof m->state3_input);*completed=1;
  }
  return 0;

@@ -35,7 +35,8 @@ static int animated_frame(struct ssx3_grid_class4_actor *a,struct ssx3_grid_basi
  e=ssx3_grid_attachment_preframe(a->attachments);if(e||!a->actor.bound||!a->object)goto done;
  int alive=1;
  if(basic){
-  if(a->actor.source_class==2)e=ssx3_grid_basic_class2_update((void *)basic,&alive);
+  if(effects_only)e=ssx3_grid_basic_update_effects(basic,&alive);
+  else if(a->actor.source_class==2)e=ssx3_grid_basic_class2_update((void *)basic,&alive);
   else if(a->actor.source_class==3)e=ssx3_grid_basic_class3_update((void *)basic,&alive);
   else if(a->actor.source_class==1)e=ssx3_grid_basic_update(basic,&alive);
   else e=ENOTSUP;
@@ -59,3 +60,5 @@ int ssx3_grid_class4_frame(struct ssx3_grid_class4_actor *a){return animated_fra
 int ssx3_grid_basic_frame(struct ssx3_grid_basic_actor *a){return a?animated_frame(&a->base,a,0):EINVAL;}
 
 int ssx3_grid_class4_frame_effects(struct ssx3_grid_class4_actor *a){return animated_frame(a,NULL,1);}
+
+int ssx3_grid_basic_frame_effects(struct ssx3_grid_basic_actor *a){return a?animated_frame(&a->base,a,1):EINVAL;}

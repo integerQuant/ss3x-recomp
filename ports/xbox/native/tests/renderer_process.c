@@ -1887,6 +1887,10 @@ int ssx3_test_snapshot_input_packets(void);
 int ssx3_test_input_delivery(void);
 int ssx3_test_replay_input_origin(void);
 int ssx3_test_world_step_time(void);
+int ssx3_test_computer_intent(void);
+int ssx3_test_causal_baseline(void);
+int ssx3_test_causal_owner_retirement(void);
+int ssx3_test_basic_motion_receipt(void);
 int ssx3_test_menu_physics_pose(void);
 int ssx3_test_physics_epoch(void);
 static void check_player_step_cancellation(void)
@@ -1906,6 +1910,14 @@ static void check_player_step_cancellation(void)
 }
 int main(int argc,char **argv)
 {
+ if(argc==2&&!strcmp(argv[1],"--ai-world-causal-only")){
+  if(!ssx3_native_numeric_thread_init())return 1;
+  if(!ssx3_test_computer_intent()){fprintf(stderr,"NATIVE_COMPUTER_INTENT_FAILURE\n");return 1;}
+  if(!ssx3_test_causal_baseline()){fprintf(stderr,"NATIVE_CAUSAL_BASELINE_FAILURE\n");return 1;}
+  if(!ssx3_test_basic_motion_receipt()){fprintf(stderr,"NATIVE_BASIC_MOTION_RECEIPT_FAILURE\n");return 1;}
+  if(!ssx3_test_causal_owner_retirement()){fprintf(stderr,"NATIVE_CAUSAL_OWNER_RETIREMENT_FAILURE\n");return 1;}
+  fprintf(stderr,"NATIVE_AI_WORLD_CAUSAL_PASS declared_intent_schemas_baseline_deadlines_motion_ranges_and_empty_retirement\n");return 0;
+ }
  if(argc==2&&!strcmp(argv[1],"--world-step-time-only")){
   if(!ssx3_native_numeric_thread_init())return 1;
   if(!ssx3_test_world_step_time()){fprintf(stderr,"NATIVE_WORLD_STEP_TIME_FAILURE\n");return 1;}

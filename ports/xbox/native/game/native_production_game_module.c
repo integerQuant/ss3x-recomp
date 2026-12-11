@@ -228,7 +228,7 @@ static int update_frame_abort(struct production_module *m,struct ssx3_sound_canc
  if(g->state_service.state_four_stage>=100){struct ssx3_sound_cancel_outcome child={0};e=ssx3_gameplay_state_abort_four_from_three_continue(g,&child);
   module_frame_abort_child(m,&child);if(!child.completed)return module_frame_abort_wait_child(m,out,e,&child);
   if(g->state_service.current_present&&g->state_service.current==4)g->state_service.entry_incomplete=0;}
- if(g->simulation_frame.stage||g->simulation_frame.error){struct ssx3_sound_cancel_outcome child={0};e=ssx3_gameplay_simulation_frame_abort_continue(g,&child);
+ if(g->simulation_frame.stage||g->simulation_frame.error||(g->players&&g->players->domain_timing.owner)){struct ssx3_sound_cancel_outcome child={0};e=ssx3_gameplay_simulation_frame_abort_continue(g,&child);
   module_frame_abort_child(m,&child);if(!child.completed)return module_frame_abort_wait_child(m,out,e,&child);}
  if(g->course&&(g->state_service.course_transition_stage||g->state_service.course_entry_stage||g->state_service.course_caller_stage||
     g->course_phase.transport_loan||(g->state_fourteen.active&&g->state_fourteen.preload_owned))){struct ssx3_sound_cancel_outcome child={0};

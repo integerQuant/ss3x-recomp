@@ -15,6 +15,7 @@ int ssx3_player_physics_discontinuity(struct ssx3_player *p)
 int ssx3_player_manager_physics_epoch(struct ssx3_player_manager *m)
 {
  if(!m||!m->constructed)return EINVAL;
+ if(m->domain_timing.owner)return EBUSY;
  if(m->state3_pose_frame.stage||m->state3_pose_frame.executing||m->contact_dispatching)return EBUSY;
  if(m->physics_epoch==UINT64_MAX)return EOVERFLOW;
  struct ssx3_menu_mesh_scene *scenes[6]={0};unsigned count=0;

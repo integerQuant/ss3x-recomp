@@ -114,6 +114,7 @@ int ssx3_grid_script_create_class4(const struct ssx3_grid_script_actor_services 
 
 int ssx3_grid_basic_replay_open(struct ssx3_grid_basic_actor **out,const struct ssx3_grid_script_actor_services *s,unsigned bucket,const struct ssx3_grid_basic_replay_prefix *p)
 {
+ if(s&&s->actors&&s->actors->physics_rate)return EBUSY;
  if(!out||*out||!s||!s->world||!s->scene||!s->actors||!s->actors->changes||!s->render||!s->process||!s->script||!p)return EINVAL;
  unsigned cls=p->type&0xffffu;if(cls<1||cls>3)return EINVAL;
  struct ssx3_grid_object *object=ssx3_grid_replay_object(s->world,s->object_pool,p->object);
@@ -137,6 +138,7 @@ int ssx3_grid_basic_replay_open(struct ssx3_grid_basic_actor **out,const struct 
 int ssx3_grid_basic_replay_finish(struct ssx3_grid_basic_actor *b,const struct ssx3_grid_basic_replay_suffix *p)
 {
  if(!b||!p||!b->base.object||!b->base.object->model)return EINVAL;struct ssx3_grid_class4_actor *a=&b->base;
+ if(a->actor.process&&a->actor.process->physics_rate)return EBUSY;
  if(a->motions||a->part_world||a->part_velocity)return EBUSY;
  const struct ssx3_patch_model *model=&a->object->model->model;
  if(model->part_count<0||(size_t)model->part_count>model->part_capacity||(!model->parts&&model->part_count))return EINVAL;

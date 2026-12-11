@@ -24,7 +24,7 @@
 int ssx3_replay_snapshot_write(struct ssx3_native_gameplay_state *g,struct ssx3_replay_frame *f)
 {
  if(!g||!g->constructed||!g->process||!g->process->frontend||!g->process->frontend->services||!g->world||!g->players||!g->actor_registry||!g->actor_registry->script_loan||!g->crowd2d||!g->crowd3d||!g->effect_groups||!g->players->focus||!f||f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1)return EINVAL;
- if(g->actor_registry->actors.physics_rate)return EBUSY;
+ if(g->actor_registry->actors.physics_rate||g->players->domain_timing.owner)return EBUSY;
  if(!g->process->callbacks||!ssx3_process_callbacks_is_actor(g->process->callbacks))return EPERM;
  int admission=ssx3_replay_restore_admit_frame(g);if(admission)return admission;
  if(g->replay_restore_scope&&g->replay_restore_scope->restore_users)return EBUSY;
@@ -65,7 +65,7 @@ failed:
 int ssx3_replay_snapshot_refresh(struct ssx3_replay_snapshot_refresh *o,struct ssx3_native_gameplay_state *g,int *done)
 {
  if(!o||!g||!g->actor_registry||!g->players||!g->world||!g->views||!done)return EINVAL;*done=0;
- if(g->actor_registry->actors.physics_rate)return EBUSY;
+ if(g->actor_registry->actors.physics_rate||g->players->domain_timing.owner)return EBUSY;
  if(o->stage&&o->game!=g)return EBUSY;if(o->cancelling)return EBUSY;if(o->error)return o->error;
  if(!o->stage){o->game=g;o->stage=1;}
  int e;

@@ -142,7 +142,7 @@ static int frame_legacy_suffix(struct ssx3_player_manager *m,const struct ssx3_p
  /* Source12304..1230A: this is the only success publication. All native
   * callbacks and their retained operations above have actually completed. */
  if(m->frame.stage!=7||m->tick!=m->frame.tick)return fail(m,EBUSY);
- ++m->tick;memset(&m->frame,0,sizeof m->frame);*completed=1;return 0;
+ ++m->tick;ssx3_player_computer_receipts_clear(m);ssx3_player_ground_receipts_clear(m);memset(&m->frame,0,sizeof m->frame);*completed=1;return 0;
 }
 static int frame_admit(struct ssx3_player_manager *m,int *completed,struct ssx3_player_reset_services *services)
 {
@@ -164,7 +164,7 @@ static int frame_admit(struct ssx3_player_manager *m,int *completed,struct ssx3_
 
 static int frame_continue(struct ssx3_player_manager *m,int *completed)
 {
- if(m&&m->frame.active&&m->frame.domain){if(completed)*completed=0;return EBUSY;}
+ if(m&&((m->frame.active&&m->frame.domain)||m->domain_timing.owner)){if(completed)*completed=0;return EBUSY;}
  struct ssx3_player_reset_services s={0};int e=frame_admit(m,completed,&s);if(e)return e;
  e=frame_legacy_prefix(m,&s);if(e)return e;
  e=frame_player_update(m,&s);if(e)return e;
@@ -196,6 +196,7 @@ int ssx3_player_manager_domain_begin(struct ssx3_player_manager *m,const void *o
 {
  if(!owner||!ready)return EINVAL;*ready=0;struct ssx3_native_actor_operation operation={0};
  int e=domain_enter(m,&operation);if(e)return e;
+ if(m->domain_timing.owner&&m->domain_timing.owner!=owner){e=EBUSY;goto out;}
  if(m->frame.active&&(!m->frame.domain||m->frame.domain_owner!=owner)){e=EBUSY;goto out;}
  struct ssx3_player_reset_services s={0};e=frame_admit(m,ready,&s);
  if(m->frame.active&&!m->frame.domain){m->frame.domain=1;m->frame.domain_owner=owner;}
@@ -213,7 +214,9 @@ int ssx3_player_manager_domain_step(struct ssx3_player_manager *m,const void *ow
  if(!m->frame.active||!m->frame.domain||m->frame.domain_owner!=owner||m->frame.stage!=3||m->frame.pose_boundary){e=EBUSY;goto out;}
  if(m->frame.error){e=m->frame.error;goto out;}
  if(rate!=60){e=ENOTSUP;goto out;}
+ if(m->domain_timing.owner){e=EBUSY;goto out;}
  if(m->frame.pose_count||!m->frame.count){e=ENOTSUP;goto out;}
+ m->frame.step_rate=rate;
  e=ssx3_player_manager_state3_through_pose(m,completed);
  if(*completed)++m->frame.pose_count;
  if(e&&e!=EBUSY)e=fail(m,e);
@@ -225,6 +228,7 @@ int ssx3_player_manager_domain_finish(struct ssx3_player_manager *m,const void *
  int e=domain_enter(m,&operation);if(e)return e;
  if(!m->frame.active||!m->frame.domain||m->frame.domain_owner!=owner){e=EBUSY;goto out;}
  if(m->frame.error){e=m->frame.error;goto out;}
+ if(m->domain_timing.prepared){e=EBUSY;goto out;}
  if(m->state3_pose_frame.stage||m->state3_pose_frame.executing){e=EBUSY;goto out;}
  if(m->frame.stage<3){e=EBUSY;goto out;}
  if(m->frame.stage==3&&m->frame.count&&!m->frame.pose_count){e=ENOTSUP;goto out;}
@@ -237,12 +241,29 @@ int ssx3_player_manager_domain_finish(struct ssx3_player_manager *m,const void *
   e=frame_legacy_suffix(m,&s,completed);}
 out:return domain_leave(m,&operation,e);
 }
+int ssx3_player_manager_domain_prepare90(struct ssx3_player_manager *m,const void *owner,uint64_t *cutoff,int *ready)
+{
+ if(!owner||!cutoff||!ready)return EINVAL;*cutoff=0;*ready=0;struct ssx3_native_actor_operation operation={0};
+ int e=domain_enter(m,&operation);if(e)return e;
+ if((m->frame.pose_count&&m->frame.step_rate!=90)||m->frame.error)e=m->frame.error?m->frame.error:ENOTSUP;
+ else e=ssx3_player_domain_timing_prepare(m,owner,cutoff,ready);
+ return domain_leave(m,&operation,e);
+}
+int ssx3_player_manager_domain_end90(struct ssx3_player_manager *m,const void *owner,struct ssx3_sound_cancel_outcome *out)
+{
+ if(!owner||!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};struct ssx3_native_actor_operation operation={0};
+ int e=domain_enter(m,&operation);if(e)return e;
+ if(m->frame.active)e=EBUSY;
+ else e=ssx3_player_domain_timing_abort(m,owner,out);
+ return domain_leave(m,&operation,e);
+}
 int ssx3_player_manager_frame_abort_continue(struct ssx3_player_manager *m,struct ssx3_sound_cancel_outcome *out)
 {
  if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!m)return EINVAL;
  if(m->frame_executing||m->frame_operation)return EBUSY;
  struct ssx3_runtime_cancel *c=&m->cancellations.frame;ssx3_runtime_cancel_begin(c,m->frame.error);
  if(m->frame.active)m->frame.stage=8;
+ if(c->cursor==0){
  {struct ssx3_sound_cancel_outcome child={0};
   int e=ssx3_player_manager_state3_through_physics_effects_abort_continue(m,&child);ssx3_runtime_cancel_join(c,&child);
   if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);
@@ -257,6 +278,12 @@ int ssx3_player_manager_frame_abort_continue(struct ssx3_player_manager *m,struc
  if(m->danger){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_danger_frame_abort_continue(m->danger,&child);
   ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);
  }
+ c->cursor=1;
+ }
+ if(c->cursor==1){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_player_domain_timing_abort(m,m->domain_timing.owner,&child);
+  ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_wait_child(c,out,e,&child);c->cursor=2;}
+ if(c->cursor!=2)return ssx3_runtime_cancel_pending(c,out,EINVAL);
+ ssx3_player_computer_receipts_clear(m);ssx3_player_ground_receipts_clear(m);
  memset(&m->frame,0,sizeof m->frame);return ssx3_runtime_cancel_complete(c,out);
 }
 int ssx3_player_manager_frame_abort(struct ssx3_player_manager *m)

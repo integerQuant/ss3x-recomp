@@ -37,6 +37,7 @@ struct ssx3_grid_actor_process {
 int ssx3_grid_actor_process_initialize(struct ssx3_grid_actor_process *,struct ssx3_grid_actor_change_queue *);
 struct ssx3_player_step_time;
 int ssx3_grid_actor_physics_clean_actor(const struct ssx3_grid_actor *);
+int ssx3_grid_actor_physics_legacy_admit(struct ssx3_grid_actor_process *,const void *);
 int ssx3_grid_actor_physics_begin(struct ssx3_grid_actor_process *,const void *,unsigned);
 int ssx3_grid_actor_physics_end(struct ssx3_grid_actor_process *,const void *,int *);
 int ssx3_grid_actor_physics_abort_continue(struct ssx3_grid_actor_process *,const void *,struct ssx3_sound_cancel_outcome *);

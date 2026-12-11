@@ -16,6 +16,8 @@ struct ssx3_grid_roller_controller {
  uint32_t collision_index;
 };
 int ssx3_grid_controller_open_roller(struct ssx3_grid_class4_controller **,const struct ssx3_grid_script_actor_services *,struct ssx3_grid_actor *,const struct ssx3_grid_script_roller_parameters *,const struct ssx3_world_contact *,const struct ssx3_player_impact *);
+struct ssx3_player_step_time;
+int ssx3_grid_roller_update_time(struct ssx3_grid_class4_controller *,const struct ssx3_player_step_time *);
 int ssx3_grid_roller_update(struct ssx3_grid_class4_controller *);
 int ssx3_grid_roller_reset(struct ssx3_grid_class4_controller *,const struct ssx3_player_impact *);
 void ssx3_grid_roller_close(struct ssx3_grid_roller_controller **);

@@ -311,7 +311,8 @@ int ssx3_wscript_invoke_native(struct ssx3_wscript_process *p,unsigned index,con
    if((actor->kind==SSX3_GRID_ACTOR_CLASS4||actor->kind==SSX3_GRID_ACTOR_BASIC)&&!animated)return EINVAL;
    if(animated){uint32_t previous;memcpy(&previous,&animated->previous_30,4);float argument;memcpy(&argument,&words[1],4);
     float threshold=ssx3_native_original_mul_f32(argument,0x1.111112p-5f);float a=animated->previous_30,b=animated->previous_34;
-    if(previous!=UINT32_C(0x501502f9)){enum ssx3_numeric_order order=ssx3_native_original_compare_f32(a,b);
+    if(actor->kind==SSX3_GRID_ACTOR_BASIC&&actor->basic&&actor->basic->physics_segments_active)result=ssx3_grid_basic_crossed(actor->basic,threshold);
+    else if(previous!=UINT32_C(0x501502f9)){enum ssx3_numeric_order order=ssx3_native_original_compare_f32(a,b);
      if(order==SSX3_NUM_LESS){enum ssx3_numeric_order lower=ssx3_native_original_compare_f32(threshold,a);
       if(lower!=SSX3_NUM_LESS&&lower!=SSX3_NUM_UNORDERED)result=ssx3_native_original_compare_f32(threshold,b)==SSX3_NUM_LESS;
      }else{enum ssx3_numeric_order lower=ssx3_native_original_compare_f32(threshold,b);

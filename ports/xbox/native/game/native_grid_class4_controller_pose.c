@@ -82,7 +82,7 @@ int ssx3_grid_class4_controller_update_pose(struct ssx3_grid_class4_controller *
  c->pose_dirty=0;return 0;
 }
 /* Type-2 virtual +04 = 1E7AE0, followed by +40 = 1E6E80 false. */
-static int controller_step(struct ssx3_grid_class4_controller *c,int *pose_changed,const float *interval)
+static int controller_step(struct ssx3_grid_class4_controller *c,int *pose_changed,const float *interval,const float *frames)
 {
  if(!c||!pose_changed)return EINVAL;
  if(c->kind==SSX3_GRID_CLASS4_CONTROLLER_ROLLER){int e=ssx3_grid_roller_update(c);if(e)return e;*pose_changed=0;return 0;}
@@ -106,6 +106,7 @@ static int controller_step(struct ssx3_grid_class4_controller *c,int *pose_chang
    if(ssx3_native_original_compare_f32(distance,50.0f)==SSX3_NUM_LESS){c->custom_arrived=1;c->pose_dirty=1;*pose_changed=1;return 0;}
    double ratio=ssx3_native_pc24_divide_memory(ssx3_native_pc24_load_extended(c->speed),distance);
    float scale=ssx3_native_pc24_store_extended(ssx3_native_pc24_mul_extended(ratio,c->custom_elapsed));
+   if(frames)scale=ssx3_native_original_mul_f32(scale,*frames);
    __m128 move=_mm_mul_ps(delta,_mm_set1_ps(scale));sq=_mm_mul_ps(move,move);
    sq=_mm_add_ps(sq,_mm_shuffle_ps(sq,sq,0xb1));sq=_mm_add_ps(sq,_mm_shuffle_ps(sq,sq,0x4e));
    float length=_mm_cvtss_f32(_mm_sqrt_ps(sq));
@@ -157,21 +158,22 @@ static int controller_step(struct ssx3_grid_class4_controller *c,int *pose_chang
  c->pose_dirty=1;*pose_changed=0;return 0;
 }
 int ssx3_grid_class4_controller_update(struct ssx3_grid_class4_controller *c,int *changed)
-{return controller_step(c,changed,NULL);}
+{return controller_step(c,changed,NULL,NULL);}
 int ssx3_grid_class4_controller_update_time(struct ssx3_grid_class4_controller *c,const struct ssx3_player_step_time *time,int *changed)
 {
  if(!c||!changed)return EINVAL;int e=ssx3_player_step_time_validate(time);if(e)return e;
  struct ssx3_grid_actor_process *owner=c->actor?c->actor->actor.process:c->class14?c->class14->actor.process:c->class0?c->class0->actor.process:NULL;
  if(time->rate==90&&(!owner||owner->physics_rate!=90||!owner->physics_running))return EBUSY;
- if(c->kind!=SSX3_GRID_CLASS4_CONTROLLER_TYPE2&&c->kind!=SSX3_GRID_CLASS4_CONTROLLER_PATH1)return ENOTSUP;
- return controller_step(c,changed,&time->seconds);
+ if(c->kind==SSX3_GRID_CLASS4_CONTROLLER_ROLLER){e=ssx3_grid_roller_update_time(c,time);if(!e)*changed=1;return e;}
+ if(c->kind!=SSX3_GRID_CLASS4_CONTROLLER_TYPE2&&c->kind!=SSX3_GRID_CLASS4_CONTROLLER_PATH1&&c->kind!=SSX3_GRID_CLASS4_CONTROLLER_CUSTOM&&c->kind!=SSX3_GRID_CLASS4_CONTROLLER_SNAPSHOT)return ENOTSUP;
+ return controller_step(c,changed,&time->seconds,time->rate==60?NULL:&time->legacy_frames);
 }
 int ssx3_grid_class4_controller_update_effects(struct ssx3_grid_class4_controller *c,int *changed)
 {
  if(!c||!changed)return EINVAL;
- if(c->kind==SSX3_GRID_CLASS4_CONTROLLER_TYPE2){*changed=0;return 0;}
- if(c->kind==SSX3_GRID_CLASS4_CONTROLLER_PATH1){*changed=c->pose_dirty!=0;return 0;}
- if(c->kind==SSX3_GRID_CLASS4_CONTROLLER_FIXED)return controller_step(c,changed,NULL);
+ if(c->kind==SSX3_GRID_CLASS4_CONTROLLER_TYPE2||c->kind==SSX3_GRID_CLASS4_CONTROLLER_ROLLER){*changed=0;return 0;}
+ if(c->kind==SSX3_GRID_CLASS4_CONTROLLER_PATH1||c->kind==SSX3_GRID_CLASS4_CONTROLLER_CUSTOM){*changed=c->pose_dirty!=0;return 0;}
+ if(c->kind==SSX3_GRID_CLASS4_CONTROLLER_FIXED||c->kind==SSX3_GRID_CLASS4_CONTROLLER_FOLLOW||c->kind==SSX3_GRID_CLASS4_CONTROLLER_SNAPSHOT)return controller_step(c,changed,NULL,NULL);
  return ENOTSUP;
 }
 /* 1E39A0 → type-2 +0C 1E7BD0 forces the bound actor's +C8;

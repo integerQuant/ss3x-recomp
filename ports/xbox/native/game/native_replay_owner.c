@@ -77,7 +77,7 @@ int ssx3_native_replay_frame(struct ssx3_native_replay *r,struct ssx3_native_gam
  if(!r||!r->constructed)return EINVAL;
  if(g&&g->replay!=r)return EINVAL;
  if(r->state==14||r->state==15)return 0;
- if(g&&g->actor_registry&&g->actor_registry->actors.physics_rate)return EBUSY;
+ if(g&&((g->actor_registry&&g->actor_registry->actors.physics_rate)||(g->players&&g->players->domain_timing.owner)))return EBUSY;
  if(r->recording_frame_error)return r->recording_frame_error;if(r->recording_pending)return EBUSY;
  if((r->seek&&!r->timeline)||r->control_exit_pending)return EBUSY;
  if(!r->timeline){
@@ -389,7 +389,7 @@ int ssx3_native_replay_stop(struct ssx3_native_replay *r,struct ssx3_native_game
 int ssx3_native_replay_save_frame(struct ssx3_native_replay *r,struct ssx3_native_gameplay_state *g)
 {
  if(!r||!r->constructed||!g||!g->constructed||g->replay!=r)return EINVAL;
- if(g->actor_registry&&g->actor_registry->actors.physics_rate)return EBUSY;
+ if((g->actor_registry&&g->actor_registry->actors.physics_rate)||(g->players&&g->players->domain_timing.owner))return EBUSY;
  if(r->saved_frame)return 0;
  if(r->saved_restore||r->seek||r->recording_pending||r->recording_frame_error||(g->replay_restore_active&&!ssx3_replay_restore_scope_current(g))||g->replay_restore_damaged)return EBUSY;
  if(!r->recording_initialized)return ENODATA;

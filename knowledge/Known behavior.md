@@ -45,6 +45,14 @@ still requires investigation before removing its guard.
   now have explicit step units; actor/world reactions remain separate. The live
   bind remains 60 Hz; [step duration](Gameplay%20frames.md#explicit-player-step-duration)
   records the adapters and unresolved cross-rate behavior.
+- Keep higher-rate physics from repeating legacy decisions or losing Script
+  crossings. AI/ground choices have owned frame receipts; BASIC publishes native
+  predicate ranges across substeps while its delay/budget/callback order stays
+  legacy. Shared causal Source loans preserve port coherence, baseline edges and
+  real deadline ownership. Original 60 Hz branches remain intact; actual 90 Hz
+  admission is still guarded. [Timing](Gameplay%20frames.md#manager-and-moving-world-domains)
+  and [input](Controller%20input.md#input-event-delivery-within-physics-steps) own
+  the implementation, CPU evidence and remaining qualification limits.
 - Use exact rational monotonic deadlines in the native callback and execution
   timer owners as a prerequisite for the requested timing extension. Retain actual
   completion and cancelled polling opportunities separately, preserve bounded

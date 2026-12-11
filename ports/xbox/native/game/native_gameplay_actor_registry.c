@@ -74,6 +74,13 @@ int ssx3_native_gameplay_close_actor_registry_continue(struct ssx3_native_gamepl
  if(o->changes.focus&&o->changes.focus->snapshot_active)return EBUSY;
  if(o->script_loan&&(o->script_loan->paired_scope_borrowers||o->script_loan->object_stop_borrowers||
     ssx3_wscript_continuation_busy(o->script_loan)))return EBUSY;
+ if(g->players&&g->players->domain_timing.owner){
+  struct ssx3_sound_cancel_outcome child={0};int e=ssx3_player_domain_timing_abort(g->players,g->players->domain_timing.owner,&child);
+  if(child.operation_error&&!o->retirement.operation_error)o->retirement.operation_error=child.operation_error;
+  if(child.cleanup_error&&!o->retirement.cleanup_error)o->retirement.cleanup_error=child.cleanup_error;
+  *out=o->retirement;if(!child.completed){out->pending=child.pending&&!out->operation_error&&!out->cleanup_error;return e?e:EBUSY;}
+  if(e&&!o->retirement.operation_error&&!o->retirement.cleanup_error)o->retirement.cleanup_error=e;
+ }
  if(o->actors_open){
   if(o->actors.physics_rate){
    struct ssx3_sound_cancel_outcome child={0};int e=ssx3_grid_actor_physics_abort_continue(&o->actors,o->actors.physics_owner,&child);
