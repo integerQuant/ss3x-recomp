@@ -24,6 +24,12 @@ still requires investigation before removing its guard.
 
 ## Authorized corrections
 
+- Use exact rational monotonic deadlines in the native callback and execution
+  timer owners as a prerequisite for the requested timing extension. Retain actual
+  completion and cancelled polling opportunities separately, preserve bounded
+  real input sampling and close borrowed timer/callback owners explicitly.
+  [Timing](Gameplay%20frames.md#exact-deadline-ownership) records the intentional
+  first-tick/global-debt changes and incomplete gameplay qualification.
 - Restore each original control map's own boost expressions. The mistaken native
   override moved default boost from X to LT; the owner specifies X boost and LT
   for the Uber board-grab modifier. The original Tweak-to-airborne-held-bit path

@@ -52,6 +52,8 @@ actor families and one/two-player paths supported by the target game.
 - [ ] Q7 — **Open:** retire compatibility/guards only after their complete native backing and consumers exist.
 - [ ] Q8 — **Open:** sustained stability and measured rendering, audio and movie timing against original behavior. Controlled Metro profiling confirms the first draw-cap fix at about 59.9 FPS and identifies late lens-flare query serialization. Ordered query batching is integrated/reviewed and the owner reports the drop seems fixed; a post-batching time series and broader performance acceptance remain open. Source/API time series, renderer/loop/image/cache attribution, MangoHud and process/DRM evidence are retained. Exact GPU-content mapping and broader sustained memory acceptance remain open; the owner proposes a provisional 2 GB RAM target. See [performance evidence](Graphics%20presentation.md#metro-city-performance-evidence) and [resources](Graphics%20presentation.md#resource-use-and-budgets).
 
+The [implementation gap audit](Implementation%20gaps.md) distinguishes confirmed cross-rate contracts from conditional Original branches and unverified integration. No search result establishes whole-port parity.
+
 ## Release preparation
 
 - [ ] L1 — **Open:** reproducible candidate builds and local setup documentation, with original assets/dependencies supplied externally.

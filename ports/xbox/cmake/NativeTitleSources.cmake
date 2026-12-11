@@ -366,6 +366,7 @@ set(SSX3_NATIVE_TITLE_SOURCES
   "${SSX3_NATIVE_GAME_DIR}/native_game_save_encode.c"
   "${SSX3_NATIVE_GAME_DIR}/native_game_save_restore.c"
   "${SSX3_NATIVE_GAME_DIR}/native_game_scheduler.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_fixed_clock.c"
   "${SSX3_NATIVE_GAME_DIR}/native_game_score_defaults.c"
   "${SSX3_NATIVE_GAME_DIR}/native_game_services.c"
   "${SSX3_NATIVE_GAME_DIR}/native_game_services_data.c"

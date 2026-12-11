@@ -1868,6 +1868,7 @@ static int check_close_after_present(const ssx3_native_graphics_options *options
  return 0;
 }
 #include "renderer-version-fixture.inc"
+#include "fixed-clock-fixture.inc"
 static void check_player_step_cancellation(void)
 {
  struct ssx3_native_gameplay_state game={0};struct ssx3_player_manager manager={0};
@@ -1885,6 +1886,9 @@ static void check_player_step_cancellation(void)
 }
 int main(int argc,char **argv)
 {
+ if(argc==2&&!strcmp(argv[1],"--fixed-clock-only")){
+  check_fixed_clock();return 0;
+ }
  if(argc==2&&!strcmp(argv[1],"--player-step-ownership-only")){
   check_player_step_cancellation();return 0;
  }

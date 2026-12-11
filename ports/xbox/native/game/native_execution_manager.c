@@ -1,5 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "native_execution_manager.h"
+#include "native_fixed_clock.h"
+#include "host_frame_profile.h"
 #include "native_renderer_numeric.h"
 #include "native_actor.h"
 #include <errno.h>
@@ -16,7 +18,7 @@ struct ssx3_native_execution_manager {
  struct ssx3_native_execution_task *task;void (*source_callback)(void *);void *source_context;struct ssx3_native_timer_handle timer;
  atomic_int stop_timer,stop_worker;int work_signal,ack_signal,timer_live,ready,error,joined,worker_exited,timer_stopped;
  int cleanup_request,cleanup_done,cleanup_error,operation_error,retirement_error,ack_destroyed,work_destroyed;
- uint32_t previous_ms;float interval,debt;int source_running;
+ struct ssx3_native_fixed_clock clock;int source_running;
 };
 /* Once a real task stack is borrowed, broken mutex ownership cannot be
  * unwound safely by releasing that stack or inventing request completion. */
@@ -40,8 +42,6 @@ static int source_wait(struct ssx3_native_execution_manager *m,pthread_cond_t *c
  source_unlock(m);int native=0;int ok=ssx3_native_actor_service_current(&native);source_lock(m);
  return ok?0:native?native:EIO;
 }
-static int now_ms(uint32_t *out)
-{struct timespec t;if(clock_gettime(CLOCK_MONOTONIC,&t))return errno;*out=(uint32_t)((uint64_t)t.tv_sec*1000u+(unsigned)t.tv_nsec/1000000u);return 0;}
 static void signal_ack(struct ssx3_native_execution_manager *m)
 {m->ack_signal=1;source_ack_broadcast(m);}
 static void operation_failure(struct ssx3_native_execution_manager *m,int e)
@@ -49,27 +49,32 @@ static void operation_failure(struct ssx3_native_execution_manager *m,int e)
 static void retirement_failure(struct ssx3_native_execution_manager *m,int e)
 {if(e&&!m->retirement_error)m->retirement_error=e;}
 static void timer_failed(void *context,int error)
-{struct ssx3_native_execution_manager *m=context;source_lock(m);m->error=error;operation_failure(m,error);signal_ack(m);source_unlock(m);}
+{struct ssx3_native_execution_manager *m=context;source_lock(m);if(!m->error)m->error=error;operation_failure(m,error);signal_ack(m);source_unlock(m);}
 static void timer_callback(void *context)
 {
- struct ssx3_native_execution_manager *m=context;source_lock(m);m->timer_live=0;source_unlock(m);
- while(!atomic_load(&m->stop_timer)) {
-  if(!ssx3_native_engine_tick_advance(m->engine)){source_lock(m);m->error=m->engine->native_error;operation_failure(m,m->error);signal_ack(m);source_unlock(m);return;}
-  /* 205472's engine+C virtual+10 resolves through the concrete manager
-   * vtable2E9E74 to205D80: set the real Source acknowledgement after every
-   * completed engine tick, even when its unsigned update count was zero.
-   * This is the actual timer event, not worker/task completion. */
-  source_lock(m);signal_ack(m);source_unlock(m);
-  uint32_t now;int e=now_ms(&now);if(e){source_lock(m);m->error=e;operation_failure(m,e);signal_ack(m);source_unlock(m);return;}
-  uint32_t elapsed=now-m->previous_ms;m->previous_ms=now;
-  m->debt=ssx3_native_original_interval_debt(m->interval,ssx3_native_original_u32_f32(elapsed),m->debt);
-  float minimum=ssx3_native_original_mul_f32(m->interval,-2.0f);
-  if(ssx3_native_original_compare_f32(m->debt,minimum)==SSX3_NUM_LESS)m->debt=minimum;
-  int32_t delay=ssx3_native_original_sum_int(m->debt,m->interval);
-  if(delay>2){source_lock(m);int error=0;
-   if(!ssx3_native_timer_arm_one_shot(m->timers,(uint32_t)delay,timer_callback,timer_failed,m,&m->timer,&error)){m->error=error;operation_failure(m,error);signal_ack(m);}else m->timer_live=1;
+ struct ssx3_native_execution_manager *m=context;source_lock(m);m->timer_live=0;
+ if(m->error){signal_ack(m);source_unlock(m);return;}source_unlock(m);
+ if(!atomic_load(&m->stop_timer)){
+  uint64_t now,pending;int e=ssx3_native_fixed_clock_now(&now);
+  if(!e)e=ssx3_native_fixed_clock_observe(&m->clock,now,&pending);
+  if(e){timer_failed(m,e);return;}
+  if(pending>3){e=ssx3_native_fixed_clock_cancel(&m->clock,pending-3);if(e){timer_failed(m,e);return;}}
+  if(pending){
+   if(!ssx3_native_engine_tick_advance(m->engine)){timer_failed(m,m->engine->native_error?m->engine->native_error:EIO);return;}
+   e=ssx3_native_fixed_clock_complete(&m->clock,1);if(e){timer_failed(m,e);return;}
+   source_lock(m);signal_ack(m);source_unlock(m);
+  }
+  e=ssx3_native_fixed_clock_now(&now);
+  if(!e)e=ssx3_native_fixed_clock_observe(&m->clock,now,&pending);
+  uint32_t delay;if(!e)e=ssx3_native_fixed_clock_delay_ms(&m->clock,&delay);
+  if(e){timer_failed(m,e);return;}
+  source_lock(m);
+  if(!atomic_load(&m->stop_timer)&&!m->error){
+   int armed=ssx3_native_timer_arm_one_shot(m->timers,delay,timer_callback,timer_failed,m,&m->timer,&e);
+   if(!armed){if(!m->error)m->error=e;operation_failure(m,e);signal_ack(m);}else m->timer_live=1;
    source_unlock(m);return;
   }
+  source_unlock(m);
  }
  atomic_store(&m->stop_timer,0);source_lock(m);signal_ack(m);source_unlock(m);
 }
@@ -104,16 +109,17 @@ static void *task_worker(void *context)
 }
 int ssx3_native_execution_manager_open(struct ssx3_native_execution_manager **out,struct ssx3_native_timer_service *timers,struct ssx3_native_engine_tick *engine,int32_t frequency,int *error)
 {
- if(!out||*out||!timers||!engine||!engine->ops||!engine->ops->update||frequency<=0||!error)return 0;*error=0;
+ if(!out||*out||!timers||!engine||!engine->ops||!engine->ops->update||!error)return 0;*error=0;
+ if(frequency<=0||frequency>1000){*error=EINVAL;return 0;}
  struct ssx3_native_execution_manager *m=calloc(1,sizeof *m);if(!m){*error=ENOMEM;return 0;}
  m->timers=timers;m->engine=engine;m->source_thread=pthread_self();atomic_init(&m->stop_timer,0);atomic_init(&m->stop_worker,0);
  int e=pthread_mutex_init(&m->mutex,NULL);if(e)goto fail_alloc;e=pthread_cond_init(&m->work,NULL);if(e)goto fail_mutex;
  e=pthread_cond_init(&m->ack,NULL);if(e)goto fail_work;e=pthread_create(&m->thread,NULL,task_worker,m);if(e)goto fail_ack;
  source_lock(m);while(!m->ready){e=source_wait(m,&m->ack);if(e)break;}if(!e)e=m->error;source_unlock(m);
  if(e)goto fail_thread;
- m->interval=ssx3_native_original_div_f32(1000.0f,ssx3_native_original_i32_f32(frequency));e=now_ms(&m->previous_ms);if(e)goto fail_thread;
- int32_t delay=ssx3_float_to_game_int(m->interval);
- source_lock(m);int armed=ssx3_native_timer_arm_one_shot(timers,(uint32_t)delay,timer_callback,timer_failed,m,&m->timer,&e);
+ uint64_t now;e=ssx3_native_fixed_clock_now(&now);if(!e)e=ssx3_native_fixed_clock_start(&m->clock,now,(uint32_t)frequency,1);if(e)goto fail_thread;
+ uint32_t delay;e=ssx3_native_fixed_clock_delay_ms(&m->clock,&delay);if(e)goto fail_thread;
+ source_lock(m);int armed=ssx3_native_timer_arm_one_shot(timers,delay,timer_callback,timer_failed,m,&m->timer,&e);
  if(armed)m->timer_live=1;source_unlock(m);if(!armed)goto fail_thread;
  *out=m;return 1;
 fail_thread:
@@ -267,6 +273,8 @@ int ssx3_native_execution_manager_close_continue(struct ssx3_native_execution_ma
  if(!m->ack_destroyed){e=pthread_cond_destroy(&m->ack);if(e)goto retained;m->ack_destroyed=1;}
  if(!m->work_destroyed){e=pthread_cond_destroy(&m->work);if(e)goto retained;m->work_destroyed=1;}
  e=pthread_mutex_destroy(&m->mutex);if(e)goto retained;
+ if(ssx3_frame_profile_enabled()&&m->clock.active){uint64_t pending=0;int e=ssx3_native_fixed_clock_pending(&m->clock,&pending);
+  ssx3_frame_profile_log("NATIVE_FIXED_CLOCK owner=engine numerator=%u denominator=%u completed=%llu cancelled=%llu pending=%llu state_error=%d error=%d\n",m->clock.numerator,m->clock.denominator,(unsigned long long)m->clock.completed,(unsigned long long)m->clock.cancelled,(unsigned long long)pending,e,failure);}
  free(m);*owner=NULL;out->completed=1;*error=failure;return !failure;
 retained:
  source_lock(m);retirement_failure(m,e);out->operation_error=m->operation_error;out->cleanup_error=m->retirement_error;source_unlock(m);

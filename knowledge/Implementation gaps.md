@@ -1,0 +1,37 @@
+# Implementation gaps
+
+Ten bounded source audits covered the areas below using current native callers,
+maintained notes and saved original evidence. They did not establish a new
+production-reachable retail function as absent with both known eligibility and an
+original contract. This is a search result, not a whole-port completeness claim:
+many integrated paths still lack runtime qualification, and conditional branches
+still need authentic producer or asset evidence. Raw individual reports remain in
+ignored local context.
+
+| Area | Established boundary or next evidence |
+| --- | --- |
+| Player physics | Actual 90 Hz integration/contact/prediction units and discrete timing remain unimplemented; current first/second phases are real implementations, not two half-steps. See [timing](Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics). |
+| Animation and placement | No additional defect established. Metro intro placement and trick-release snap need the actual actor/marker/clip/transition state; the primary scaled-palette correction retains its own qualification limits. See [riders/world](Riders%20and%20world.md#rider-pose-discrepancies). |
+| Rendering | No additional proven missing variant. Crowd model identity, model/material admission and actor draw kinds need authentic eligibility before expanding guards; existing particle/light producers are present. |
+| Audio and media | Examined crowd, HUD music and special-cue routes have concrete backing. Ducking still needs an authentic producer; an unrelated public guard does not prove the active caller is missing. |
+| Replay | Conditional alternate-mode roster/Human input backing is absent, but its producer and recording semantics remain unidentified. It is distinct from saved Playback and not demonstrated as the Save Replay failure. See [Replay](Replay.md). |
+| UI/HUD/Settings | No new proven retail gap. Keyboard player-category input, signed-byte glyphs and localization formats need their original eligibility/assets. Known HUD/circuit and native video extension gaps stay in the [checklist](Work%20checklist.md). |
+| Script and events | The expected Career intro/contact remains unresolved. Examined asynchronous prepare and completion guards do not establish additional missing opcode bodies. See [gameplay status](Gameplay%20status.md). |
+| World and actors | Ordered cross-rate impact delivery, current moving-object responses and step-fresh spatial query loans are missing contracts for 90/60 operation; current 60 Hz synchronous reactions are implemented. |
+| Platform and lifetime | Save scan during retained I/O, zero-offset archive members and removable-device mapping need evidence for their guarded variants. Device capability or unsupported rumble alone is not a missing function. |
+| Presentation timing | Independent sampled poses/cameras/world/effects, separation of draw-side updates, rate-aware simulation Replay and independent render-cap admission remain required. Existing retained GPU command redraw repeats a captured pose. |
+
+## Implementation order
+
+[Owned Player steps and exact timer deadlines](Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics)
+are prerequisites. Next establish timestamped input and ordered contact/event
+ownership with current moving-world/query backing, adapt all physics modes and
+sampling, version native Replay, then publish immutable visual generations and
+connect independent caps/interpolation. Each dependency includes actual producers,
+consumers, partial work, cancellation, retirement and reuse. Keep the original
+60 Hz interpretation for existing recordings and original files.
+
+Do not remove an eligibility guard by inventing state or assets. An implemented
+function is not runtime acceptance; a bounded search that finds no defect does
+not establish parity. [Backlog](Port%20backlog.md) owns wider work, while each linked
+system note owns its implementation and qualification details.

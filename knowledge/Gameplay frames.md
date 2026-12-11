@@ -150,6 +150,60 @@ nonempty query loans and cross-rate behavior are not qualified by that check. Or
 contact/event delivery, current moving-world geometry, per-step continuous/discrete
 adaptation, rate-aware Replay and immutable visual sampling remain required below.
 
+### Exact deadline ownership
+
+[The fixed clock](../ports/xbox/native/game/native_fixed_clock.c) accounts for
+monotonic elapsed time with integer rational deadlines. Earned opportunities,
+actual completion, cancelled unstarted polling opportunities and remaining debt
+are distinct. The grid rounds deadlines upward to nanoseconds without accumulating
+fractional-period drift. Arithmetic overflow, backward observations and paying
+unearned debt decline without changing state. Pure pause/resume retains prior
+debt and fractional phase while excluding the paused interval; this API does not
+yet control live gameplay pause or physics.
+
+The real [callback scheduler](../ports/xbox/native/game/native_game_scheduler.c)
+uses this owner at 60/1 and retains elapsed debt instead of collapsing multiple
+notifications into one pending bit. Its existing public counters describe delivery
+before registered callbacks finish; the read-only clock snapshot distinguishes
+actual completion after those callbacks return. Registration changes and close
+refuse a currently borrowed callback/context.
+
+The [execution manager](../ports/xbox/native/game/native_execution_manager.c)
+also uses exact deadlines, at 60/1 for the actual input caller. It preserves the
+original bounded late-poll policy: retain at most three due opportunities and
+account for older unstarted polls as cancelled. Each admitted opportunity performs
+its real engine method; cancelled polls create no controller sample or Source
+acknowledgement. One engine opportunity per timer callback yields shared timer
+service time. The original engine fraction/step arithmetic is retained, including
+its legitimate zero/multiple updates. A failure after partial engine mutation is
+terminal, not an atomic tick to retry. Input history, Source's binary acknowledgement
+and latest-input discard policies remain unchanged; timestamped cross-rate input
+and physics debt ownership are still required.
+
+A real completion alone emits the tick acknowledgement; error/stop wakeups are
+separate. Failure notification keeps any registered timer handle until actual
+cancellation and context join. Worker/actor cleanup preserves consumed failure
+outcomes. The live millisecond timer admits execution rates through 1000 Hz;
+that is a representable service bound, not sustained throughput or physics proof.
+When frame profiling is enabled, retirement records each clock's actual completed,
+cancelled and pending counts.
+
+This intentionally changes timer phase: the first 60 Hz opportunity is due at
+ceil(1/60 second), normally waking at 17 ms, rather than the earlier roughly
+15/16 ms lead. Global post-stall delivery also no longer coalesces elapsed ticks.
+These effects on movies, streaming, transitions and Source/input ordering require
+integrated qualification. Simulation still uses the original 60 Hz gameplay
+path; no independent visual interpolation or actual 90 Hz Player solver is enabled.
+Main and independent static reviews and optimized Debug title/lifecycle compilation
+passed. CPU checks confirm 60/90/144/60000:1001 arithmetic, full rational cycles,
+3:2 accounting, long debt, cancellation, overpayment refusal, backward clocks,
+pause/resume and overflow. Real timer owners passed capacity refusal, rearm failure
+after a completed engine operation, borrowed callback refusal, retained debt and
+completion snapshots, shared 90 Hz opportunity progress, 60 Hz reuse and final
+worker/actor/service retirement. This is CPU component evidence, not 90 Hz physics,
+media/streaming compatibility, sustained rate or high-FPS gameplay acceptance.
+No game, media, window or GPU run occurred. See the [gap audit](Implementation%20gaps.md).
+
 ### What the current source establishes
 
 - [Game loop](../ports/xbox/native/game/native_game_loop.c) initializes 60 Hz and

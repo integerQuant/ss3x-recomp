@@ -28,6 +28,7 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [ ] I3 — **Partial:** integrated title reaches frontend and passes normal frontend close; full Replay UI/file lifecycle remains unqualified.
 - [x] I4 — Substantial source/documentation checkpoint records build results, observed failures and remaining work.
 - [x] I5 — Validation wrapper selects and hashes the actual target; build-only mode refuses preparation/execution. Runtime acceptance excluded.
+- [x] I6 — Ten owner-requested Terra 6.1 medium bounded source audits completed. Established 90 Hz/presentation contract gaps and conditional original leads are separated from implemented/unverified paths; this closes the search deliverable, not retail parity. See [implementation gaps](Implementation%20gaps.md).
 
 [Component history](Component%20history.md) preserves earlier accepted scopes.
 The unchanged original checklist and receipts remain indexed in ignored local context.
@@ -235,10 +236,11 @@ internal rendering defaults to 2× 4:3, with live resolution and explicit 4:3/16
 
 - [ ] PC10 — **Active, owned-step prerequisite:** independent high-refresh rendering with fixed 90 Hz physics and original-unit legacy/media logic is authorized. The Player physics/pose transaction is integrated and reviewed with real roster/tick, precursor tokens, mutation/reentry, completion/cancel and Replay admission ownership; production-title/lifecycle compilation and CPU no-step cancellation/retirement verification pass. Actual physics remains 60 Hz; rational scheduler/input/event/world and visual-snapshot integration still required. See [timing](Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics).
 - [x] PC10a — Extract real owned Player physics/pose step and propagate precursor/cancel tokens, mutation and Replay snapshot admission. Main/independent review, production-title/lifecycle compilation and real empty-owner repeated cancellation/retirement check passed. This is an ownership milestone; nonempty physics/lifecycle and actual 90 Hz remain PC10–PC14.
+- [x] PC10b — Exact rational deadline owner and real callback/input timer integration implemented, reviewed and title/lifecycle compiled. CPU arithmetic/capacity/rearm-after-completion/borrow/debt/snapshot/reuse/retirement checks pass; completed and cancelled opportunities remain distinct. Actual 90 Hz physics and independent sampled rendering remain PC10–PC14. See [deadline ownership](Gameplay%20frames.md#exact-deadline-ownership).
 - [ ] PC11 — **Open:** complete physics/world/contact/animation dependency adaptation for 1/90 steps, discrete counter and damping/impulse classification, all-player order and pending/failure/cancel ownership; preserve the 60 Hz reference for comparison.
 - [ ] PC12 — **Open:** versioned native Replay rate/tick/phase/input/event/physics metadata and coherent restore/seek; retain original recording timing and Xbox formats.
 - [ ] PC13 — **Open:** retained coherent visual snapshots, presentation-only interpolation, removal of repeated draw/audio/RNG side effects and live render-cap integration; genuine command/resource/fence retirement.
-- [ ] PC14 — **Open:** later authorized cross-rate physics/gameplay/Replay/media and overload/lifecycle qualification; current research includes no build or runtime evidence.
+- [ ] PC14 — **Open:** later authorized cross-rate physics/gameplay/Replay/media and overload/lifecycle qualification; earlier ownership evidence and pending deadline checks are scoped components, with no cross-rate gameplay qualification.
 
 ## Foreseen work and historical mapping
 
