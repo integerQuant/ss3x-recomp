@@ -12,10 +12,10 @@ T7n3 accepts the reported regional symptoms; broader performance/stability remai
 open. Owner resumes actual 90 Hz physics/decoupled rendering and new bug work.
 
 Current frozen source restores Pause instrument0 after actual Sound pause; uses
-scaled matrices for primary skinning (secondary remains unscaled); and moves only
-default BoostPressed/Held to authentic left-trigger expressions for the owner's
-8BitDo Pro3. Jump/UI/grabs/Tweak and encoded Replay packet meaning are preserved.
-These fixes pass review and title compilation; physical/audible/visual acceptance pending.
+scaled matrices for primary skinning (secondary remains unscaled). Owner corrects
+control intent: X stays boost; LT is only the Uber board-grab modifier. The mistaken
+boost override is removed, retaining original Tweak/airborne held-bit mapping.
+This correction passes review/title compilation; physical/Uber qualification open.
 
 A real typed Player physics/pose step now owns roster/tick, phase-major work,
 precursor tokens, mutation/reentry, nearby-loan retirement and cancellation. Replay

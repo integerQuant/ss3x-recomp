@@ -56,21 +56,16 @@ remain unqualified. No further game runs are planned; see [gameplay status](Game
 
 ## Boost binding
 
-The owner uses an 8BitDo Pro 3 and requests left-trigger boost, separate from the
-face-button grab. The original default Xbox action map intentionally binds X to
-both boost and one grab. The alternate Xbox map already provides left-trigger
-boost, but also changes Jump and trick combinations; selecting that whole scheme
-would change more controls than requested.
+The owner requests the default boost button to remain X, with the Uber board-grab
+modifier on LT. The authentic default action map already separates BoostPressed/
+BoostHeld from Tweak: boost uses X and Tweak uses the left trigger. The native
+input encoder writes Tweak into the airborne packet's held bit; trick progression
+uses that bit for its modified/Uber phases alongside the selected trick action.
+Face-button trick selection remains separate from the modifier.
 
-The native action owner now uses only the alternate map's BoostPressed and
-BoostHeld expressions in the default map. Jump, face-button tricks, menus and
-left-trigger tweak keep their existing assignments. Both real instruction
-allocations remain owned through controller/Player loans and ordered close;
-validation precedes attachment publication. No raw SDL button remap is applied.
-
-Human input records the evaluated gameplay packet before Replay history stores
-it. Playback consumes the recorded packet, so existing boost bits retain their
-meaning. Original-file import retains its separate qualification limits. The
-binding change passed source review and production-title compilation; physical
-trigger behavior remains unqualified. Linux reporting an 8BitDo mode as a Nintendo controller alone
-does not establish a host mapping defect.
+The action owner now retains each original map's own boost expressions. The
+incorrect native override that copied the alternate layout's left-trigger boost
+expressions into the default layout is removed. Jump, menus, trick selection and
+encoded Replay packet meaning retain their original paths. No raw SDL button
+swap or user-save edit is needed. Source review and production-title
+compilation passed. Physical 8BitDo trigger/Uber behavior remains unqualified.

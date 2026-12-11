@@ -13,7 +13,6 @@ int ssx3_native_game_actions_attach(struct ssx3_native_game_action_owner *owner,
   struct ssx3_native_process_input *input)
 {
  if(!owner||!input||owner->attached||!owner->binding[0].map.instructions||!owner->binding[1].map.instructions)return 0;
- for(unsigned i=0;i<2;i++)if(!owner->binding[i].map.actions[0x13]||!owner->binding[i].map.actions[0x14])return 0;
  const struct ssx3_native_game_controls *controls[4];
  const struct ssx3_native_controller *devices[4];
  for(unsigned i=0;i<4;i++){
@@ -21,8 +20,6 @@ int ssx3_native_game_actions_attach(struct ssx3_native_game_action_owner *owner,
   devices[i]=ssx3_native_process_input_controller(input,i);
   if(!controls[i]||!devices[i])return 0;
  }
- owner->binding[0].map.actions[0x13]=owner->binding[1].map.actions[0x13];
- owner->binding[0].map.actions[0x14]=owner->binding[1].map.actions[0x14];
  for(unsigned i=0;i<4;i++){
   owner->controllers[i].controls=controls[i];
   owner->controllers[i].device=devices[i];

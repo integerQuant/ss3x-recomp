@@ -24,11 +24,11 @@ still requires investigation before removing its guard.
 
 ## Authorized corrections
 
-- Use left-trigger boost in the default native control scheme at the owner's
-  request. Original Xbox shares X between boost and a grab; native substitutes
-  only the alternate map's boost expressions, retaining Jump/UI/grabs/Tweak and
-  recorded Replay packet meaning. [Controller input](Controller%20input.md#boost-binding)
-  owns implementation and acceptance.
+- Restore each original control map's own boost expressions. The mistaken native
+  override moved default boost from X to LT; the owner specifies X boost and LT
+  for the Uber board-grab modifier. The original Tweak-to-airborne-held-bit path
+  remains separate from face-button trick selection. [Controller input](Controller%20input.md#boost-binding)
+  owns implementation and physical qualification.
 - Restore the omitted Pause opening instrument through the existing Sound voice
   and monitor path after real pause completion. Preserve exactly-once submission,
   uncertain admission and retirement errors. [Pause](Pause%20and%20return.md#opening-sound)
