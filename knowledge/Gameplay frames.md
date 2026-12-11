@@ -150,6 +150,42 @@ nonempty query loans and cross-rate behavior are not qualified by that check. Cr
 continuous/discrete adaptation, rate-aware Replay and coherent visual sampling
 remain required below. Per-player retention is described below.
 
+### Explicit Player step duration
+
+The [step-time service](../ports/xbox/native/game/native_player_step_time.c)
+binds duration to the actual executing Player transaction, its roster/sequence
+and native manager lifetime. Stale, foreign, cancelled and unowned active-step
+requests decline. Reset services refresh this borrow from the real manager;
+completion/abort clears the step and manager reconstruction changes its lifetime.
+The production bind still selects 60 Hz. The numeric service also represents
+90 Hz for the completed adapters; no setting or scheduler activates it yet.
+
+Ground, air, board, mode-4 and wall continuous integration now read this duration.
+Wall alignment receives explicit seconds. Contact prediction keeps its original
+60 Hz internal sample grid and minimum-depth constants; changing those is not a
+simulation-rate conversion. Material angular integration preserves its original
+PC24 division at 60 Hz. Per-call wind impulses, actor reaction scaling, discrete
+counters, moving-world/rail motion and mode-4 movement thresholds remain separate
+adaptation work.
+
+Player animation now receives independent absolute sampling and advancement
+inputs: kind 11 retains its original absolute sample while channel/fade clocks
+advance by the step duration. Transient channel approach scales by legacy-frame
+units without rewriting stored rates; the 60 Hz path uses the original updater.
+Button intensity preserves its original extended multiply/divide order. Animation
+event/random ordering, tick-modulo selection and channel-rate producer units still
+need cross-rate classification before activation. Paused/Script callers retain
+the original animation wrapper.
+
+The actual board override entry delegates its existing numerical integration to
+a shared production routine. Main and independent source review and optimized Debug title/lifecycle builds
+passed. A scoped CPU check passed declared numeric
+60/90 Hz board motion, drag/gravity/damping, orientation and speed limits;
+animation absolute/delta separation and event crossing over three 90 Hz steps;
+and time-service refusal, legacy arithmetic and real empty-manager close/reuse.
+This is not asset, nonempty
+step, gameplay, GPU or independent-rendering acceptance. No game run is authorized.
+
 ### Exact deadline ownership
 
 [The fixed clock](../ports/xbox/native/game/native_fixed_clock.c) accounts for
@@ -344,7 +380,8 @@ unqualified. No game/media/window/GPU run was performed.
   rates with an independently paced, sustained real-time solver.
 - [Control](../ports/xbox/native/game/native_player_control.c),
   [ground physics](../ports/xbox/native/game/native_player_ground_physics_frame.c)
-  and air/contact paths use explicit 1/60 steps, per-tick rates and counters.
+  and air/contact paths now read explicit step duration at the adapted continuous
+  sites; control, per-call rates and discrete counters still need classification.
   [PlayerManager](../ports/xbox/native/game/native_player_manager_frame.c) publishes
   one successful tick after its full ordered roster/effects/Focus/Danger work.
   First and second physics phases belong to that update; they are not evidence

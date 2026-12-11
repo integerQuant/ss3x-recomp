@@ -5,6 +5,7 @@
 #include "native_player_manager.h"
 #include "native_player_owner.h"
 #include "native_player_reset.h"
+#include "native_player_step_time.h"
 #include "native_player_initial_animation.h"
 #include "native_player_channels.h"
 #include "native_menu_animation_owner.h"
@@ -108,9 +109,17 @@ int ssx3_player_manager_state3_through_animation_owned(struct ssx3_player_manage
   struct ssx3_player *p=ssx3_player_manager_frame_player(m,i);
   if(!ssx3_player_manager_frame_owns(m,i,p)){m->state3_animation.error=ENODATA;return ENODATA;}
   struct ssx3_player_reset_services s={0};int e=ssx3_player_manager_course_reset_inputs(m,&s);
+  struct ssx3_player_step_time timing;
+  if(!e)e=ssx3_player_step_time_read(&s,&timing);
   if(!e)e=animation_219b0(p,m,&s);
   if(e){m->state3_animation.error=e;return e;}
-  ssx3_player_channels_update(p->channels);++m->state3_animation.index;
+  if(timing.rate==60)ssx3_player_channels_update(p->channels);
+  else for(unsigned j=0;j<SSX3_PLAYER_CHANNEL_COUNT;j++){
+   struct ssx3_player_channel *channel=&p->channels[j];
+   float step=ssx3_native_original_mul_f32(channel->step,timing.legacy_frames);
+   channel->current=ssx3_player_channel_approach(channel->current,channel->target,step);
+  }
+  ++m->state3_animation.index;
  }
  memset(&m->state3_animation,0,sizeof m->state3_animation);*completed=1;return 0;
 }

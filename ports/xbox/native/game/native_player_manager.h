@@ -33,7 +33,9 @@ struct ssx3_player_reset_services;struct ssx3_player_lifecycle_inputs;
 struct ssx3_native_game_action_owner;struct ssx3_native_file_channel;
 struct ssx3_course_input_controller;struct ssx3_native_ui_controller;
 struct ssx3_player_manager;
+#include "native_player_step_time.h"
 struct ssx3_player_step {
+ struct ssx3_player_step_time time;
  unsigned stage,index,count,frame_active,executing,fresh_queries;int error;uint32_t tick;uint64_t contact_sequence;
  struct ssx3_player_manager *manager;struct ssx3_player *roster[6],*players[6],*humans[2],*computers[5],*computer_actors[5];
  struct ssx3_mission_rider *mission;int32_t player_count,human_count,computer_count,computer_actor_count,mission_count;
@@ -42,7 +44,7 @@ struct ssx3_player_manager {
  struct ssx3_player_manager_cancellations cancellations;
  struct ssx3_native_actor_operation *frame_operation;
  unsigned frame_executing,contact_dispatching,physics_tick_present;
- uint32_t last_physics_tick;uint64_t contact_sequence,contact_completed;
+ uint32_t last_physics_tick;uint64_t contact_sequence,contact_completed,physics_generation;
  struct { unsigned active,stage,index,phase,count,prefix_done,paused; int error; uint32_t tick; struct ssx3_player *roster[6]; } frame;
  struct ssx3_player *players[6],*humans[2];
  struct ssx3_player_human *owned_humans[2];

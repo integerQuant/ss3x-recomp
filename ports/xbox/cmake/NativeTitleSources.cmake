@@ -119,6 +119,7 @@ set(SSX3_NATIVE_TITLE_SOURCES
   "${SSX3_NATIVE_GAME_DIR}/native_player_manager_state3_animation.c"
   "${SSX3_NATIVE_GAME_DIR}/native_player_manager_state3_pose_frame.c"
   "${SSX3_NATIVE_GAME_DIR}/native_player_step.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_player_step_time.c"
   "${SSX3_NATIVE_GAME_DIR}/native_player_manager_contacts.c"
   "${SSX3_NATIVE_GAME_DIR}/native_player_manager_state3_course_progress.c"
   "${SSX3_NATIVE_GAME_DIR}/native_player_track_regions.c"

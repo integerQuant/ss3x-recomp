@@ -11,6 +11,7 @@
 #include "native_player_world_owner.h"
 #include "native_player_nearby_impact.h"
 #include "native_player_impact.h"
+#include "native_player_step_time.h"
 #include <errno.h>
 #include <string.h>
 #include <xmmintrin.h>
@@ -35,6 +36,7 @@ int ssx3_player_mode4_collision_frame(struct ssx3_player *p,
 {
  if(!p||!s||!s->world||!s->render_world||!s->module||!s->module->process||!p->motion.rider)return EINVAL;
  if(p->physics.submode==9)return 0;
+ struct ssx3_player_step_time time;int time_error=ssx3_player_step_time_read(s,&time);if(time_error)return time_error;
  struct ssx3_player_mode4_contact *state=&p->physics.mode4_contact;
  const struct ssx3_render_world *w=s->render_world;
  const float *zero=s->module->process->player.impact_zero_direction;
@@ -60,7 +62,7 @@ int ssx3_player_mode4_collision_frame(struct ssx3_player *p,
  order=ssx3_native_original_compare_f32(traveled,2.0f);
  if(order==SSX3_NUM_GREATER)state->value_40=0.0f;
  else {
-  state->value_40=ssx3_native_original_add_f32(state->value_40,0x1.111112p-6f);
+  state->value_40=ssx3_native_original_add_f32(state->value_40,time.seconds);
   if(ssx3_native_original_compare_f32(state->value_40,0.5f)==SSX3_NUM_GREATER){
    __m128 forward=_mm_loadu_ps(p->transform+4);
    float d=mode4_dot(forward,normal);
@@ -148,6 +150,7 @@ static int mode4_ground_input(struct ssx3_player *p,const struct ssx3_player_res
 {
  struct ssx3_player_mode4_contact *state=&p->physics.mode4_contact;
  const struct ssx3_render_world *w=s->render_world;
+ int time_error=ssx3_player_step_elapsed(s,p->reset.value_36c,elapsed);if(time_error)return time_error;
  struct ssx3_menu_mesh_scene *scene=ssx3_menu_scene_lifetime_scene(p->scene_lifetime);
  if(!scene||!scene->bone_transforms)return ENODATA;
  int32_t bone=p->load_prefix.binding.board_root;
@@ -159,7 +162,6 @@ static int mode4_ground_input(struct ssx3_player *p,const struct ssx3_player_res
   float ratio=ssx3_native_original_div_f32(p->speed_limit_350,speed);
   _mm_storeu_ps(p->velocity,_mm_mul_ps(velocity,_mm_set1_ps(ratio)));
  }
- *elapsed=ssx3_native_original_mul_f32(p->reset.value_36c,0x1.111112p-6f);
  state->flag_20=1;p->camera_flag_609=0;
  *found=0;*accepted=0;
  int e=ssx3_player_nearby_nearest_ground(&p->nearby,w,pose,300.0f,1,contact,found);
@@ -344,6 +346,7 @@ static int mode4_contact_orientation(struct ssx3_player *p,const struct ssx3_pla
 {
  struct ssx3_player_mode4_contact *state=&p->physics.mode4_contact;
  const struct ssx3_render_world *w=s->render_world;
+ struct ssx3_player_step_time time;int time_error=ssx3_player_step_time_read(s,&time);if(time_error)return time_error;
  float axis_values[4],cos_angle,sin_angle,cos_tilt,sin_tilt;
  if(!ssx3_native_original_sincos_f32(state->angle_10,&cos_angle,&sin_angle))return EDOM;
  int e=ssx3_player_mode4_axis(state,p,w,contact->normal,axis_values);if(e)return e;
@@ -362,7 +365,7 @@ static int mode4_contact_orientation(struct ssx3_player *p,const struct ssx3_pla
  float gain=ssx3_native_pc24_store_extended(ssx3_native_pc24_add_registers(scaled,remaining));
  float rate=ssx3_native_original_mul_f32(gain,p->reset.value_36c);
  float orientation[4],reference[4];_mm_storeu_ps(orientation,rotated);_mm_storeu_ps(reference,direction);
- return ssx3_player_wall_align(p,w,orientation,reference,rate,0x1.2a05f2p+33f);
+ return ssx3_player_wall_align_timed(p,w,orientation,reference,rate,0x1.2a05f2p+33f,time.seconds);
 }
 
 /* 1D450: the source's vector divide uses RCP plus one refinement. */

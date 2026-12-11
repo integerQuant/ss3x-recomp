@@ -1876,6 +1876,9 @@ int ssx3_test_pose_snapshot(void);
 int ssx3_test_morph_snapshot(void);
 int ssx3_test_contact_order(void);
 int ssx3_test_fresh_query(void);
+int ssx3_test_player_step_time(void);
+int ssx3_test_player_board_time(void);
+int ssx3_test_player_animation_timing(void);
 static void check_player_step_cancellation(void)
 {
  struct ssx3_native_gameplay_state game={0};struct ssx3_player_manager manager={0};
@@ -1893,6 +1896,13 @@ static void check_player_step_cancellation(void)
 }
 int main(int argc,char **argv)
 {
+ if(argc==2&&!strcmp(argv[1],"--player-step-time-only")){
+  if(!ssx3_native_numeric_thread_init())return 1;
+  if(!ssx3_test_player_step_time()){fprintf(stderr,"NATIVE_PLAYER_STEP_TIME_FAILURE\n");return 1;}
+  if(!ssx3_test_player_board_time()){fprintf(stderr,"NATIVE_PLAYER_BOARD_TIME_FAILURE\n");return 1;}
+  if(!ssx3_test_player_animation_timing()){fprintf(stderr,"NATIVE_PLAYER_ANIMATION_TIME_FAILURE\n");return 1;}
+  fprintf(stderr,"NATIVE_PLAYER_STEP_TIME_PASS numeric_60_90_board_animation_and_time_owner_retirement\n");return 0;
+ }
  if(argc==2&&!strcmp(argv[1],"--step-order-morph-only")){
   if(!ssx3_native_numeric_thread_init())return 1;
   if(!ssx3_test_contact_order()){fprintf(stderr,"NATIVE_CONTACT_ORDER_FAILURE\n");return 1;}

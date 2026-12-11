@@ -2,6 +2,7 @@
  * dispatchers.  This private translation remains unadmitted until both
  * complete dispatch paths and their callers have been joined. */
 #include "native_player_owner.h"
+#include "native_player_board_frame.h"
 #include "native_player_reset.h"
 #include "native_player_contact_physics.h"
 #include "native_player_wall_contact.h"
@@ -10,6 +11,7 @@
 #include "native_game_process_context.h"
 #include "native_player_process.h"
 #include "native_renderer_numeric.h"
+#include "native_player_step_time.h"
 #include <errno.h>
 #include <xmmintrin.h>
 
@@ -21,8 +23,9 @@ int ssx3_player_board_flight_frame(struct ssx3_player *p,
  if(!p||!s||!s->world||!s->render_world||!p->contact_physics)return EINVAL;
  struct ssx3_player_contact_physics *c=p->contact_physics;
  const struct ssx3_render_world *w=s->render_world;
- float dt=ssx3_native_original_mul_f32(p->reset.value_36c,0x1.111112p-6f);
- int e=ssx3_player_contact_physics_sample(c,s->world,w,dt,p->motion.position,p->velocity);
+ float dt;int e=ssx3_player_step_elapsed(s,p->reset.value_36c,&dt);if(e)return e;
+ struct ssx3_player_step_time time;e=ssx3_player_step_time_read(s,&time);if(e)return e;
+ e=ssx3_player_contact_physics_sample(c,s->world,w,dt,p->motion.position,p->velocity);
  if(e)return e;
  if(c->state==1||c->state==3){
   float depth=ssx3_native_original_sub_f32(c->depth,c->depth_reference);
@@ -31,7 +34,7 @@ int ssx3_player_board_flight_frame(struct ssx3_player *p,
    depth=0x1.111112p-6f;
   float rate=ssx3_native_original_div_f32(p->reset.value_36c,depth);
   float limit=ssx3_native_original_mul_f32(p->reset.value_36c,0x1.a876cep+2f);
-  e=ssx3_player_wall_align(p,w,c->axis,c->origin,rate,limit);
+  e=ssx3_player_wall_align_timed(p,w,c->axis,c->origin,rate,limit,time.seconds);
   if(e)return e;
  }
  float attenuation=ssx3_native_pc24_store_extended(
@@ -79,7 +82,13 @@ int ssx3_player_board_override_frame(struct ssx3_player *p,
  if(!p->pose_override)return 0;
  if(!s->render_world||!s->module||!s->module->process)return ENODATA;
  const struct ssx3_render_world *w=s->render_world;
- float dt=ssx3_native_original_mul_f32(p->reset.value_36c,0x1.111112p-6f);
+ float dt;int e=ssx3_player_step_elapsed(s,p->reset.value_36c,&dt);if(e)return e;
+ return ssx3_player_board_override_advance(p,w,s->module->process->player.board_contact_extent,dt);
+}
+int ssx3_player_board_override_advance(struct ssx3_player *p,const struct ssx3_render_world *w,
+ float board_contact_extent,float dt)
+{
+ if(!p||!w)return EINVAL;if(!p->pose_override)return 0;
  __m128 pos=_mm_loadu_ps(p->pose_override_transform);
  __m128 impulse=_mm_loadu_ps(p->physics.board.impulse);
  _mm_storeu_ps(p->pose_override_transform,_mm_add_ps(pos,_mm_mul_ps(impulse,_mm_set1_ps(dt))));
@@ -91,7 +100,7 @@ int ssx3_player_board_override_frame(struct ssx3_player *p,
  __m128 n=_mm_mul_ps(impulse,impulse);n=_mm_add_ps(n,_mm_shuffle_ps(n,n,0xb1));
  n=_mm_add_ps(n,_mm_shuffle_ps(n,n,0x4e));
  float speed=_mm_cvtss_f32(_mm_sqrt_ss(n));
- float maximum=ssx3_native_original_mul_f32(s->module->process->player.board_contact_extent,0x1.bc71c8p+4f);
+ float maximum=ssx3_native_original_mul_f32(board_contact_extent,0x1.bc71c8p+4f);
  if(ssx3_native_original_compare_f32(speed,maximum)==SSX3_NUM_GREATER)
   impulse=_mm_mul_ps(impulse,_mm_set1_ps(ssx3_native_original_div_f32(maximum,speed)));
  _mm_storeu_ps(p->physics.board.impulse,impulse);
@@ -423,7 +432,8 @@ int ssx3_player_board_ground_motion(struct ssx3_player *p,const struct ssx3_play
  if(!p||!s||!s->render_world||!s->module||!s->module->process||!s->world||!p->scene_lifetime)return EINVAL;
  const struct ssx3_render_world *w=s->render_world;
  struct ssx3_menu_mesh_scene *scene=ssx3_menu_scene_lifetime_scene(p->scene_lifetime);if(!scene)return ENODATA;
- float dt=ssx3_native_original_mul_f32(p->reset.value_36c,0x1.111112p-6f);
+ float dt;int e=ssx3_player_step_elapsed(s,p->reset.value_36c,&dt);if(e)return e;
+ struct ssx3_player_step_time time;e=ssx3_player_step_time_read(s,&time);if(e)return e;
  __m128 velocity=_mm_loadu_ps(p->velocity),angular=_mm_loadu_ps(p->physics.board.release_angular_velocity);
  float speed=board_length(velocity),angular_speed=board_length(angular);
  float target=ssx3_native_original_div_f32(speed,80.0f);
@@ -485,7 +495,7 @@ int ssx3_player_board_ground_motion(struct ssx3_player *p,const struct ssx3_play
  float direction[4];_mm_storeu_ps(direction,_mm_mul_ps(_mm_mul_ps(_mm_mul_ps(norm,inv),_mm_loadu_ps(w->normalization_half)),forward));
  float align_rate=ssx3_native_original_add_f32(p->reset.value_36c,p->reset.value_36c);
  float align_limit=ssx3_native_original_mul_f32(p->reset.value_36c,0x1.a876cep+2f);
- int e=ssx3_player_wall_align(p,w,p->surface_normal,direction,align_rate,align_limit);if(e)return e;
+ e=ssx3_player_wall_align_timed(p,w,p->surface_normal,direction,align_rate,align_limit,time.seconds);if(e)return e;
  struct ssx3_world_contact hit;int found=0;e=board_sweep_contact(p,s,p->surface_normal,&hit,&found);if(e)return e;
  if(!found){e=board_configure_flight(p,s);if(e)return e;return ssx3_player_update_transform(p,w->normalization_refinement,w->normalization_half);}
  memcpy(p->reset.vector_430,hit.auxiliary0,16);memcpy(p->surface_normal,hit.normal,16);

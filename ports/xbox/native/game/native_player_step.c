@@ -62,6 +62,7 @@ int ssx3_player_step_bind(struct ssx3_player_manager *m)
   if(!found)return EBUSY;
  }
  if(m->contact_sequence==UINT64_MAX)return EOVERFLOW;
+ int e=ssx3_player_step_time_init(&step->time,60);if(e)return e;
  step->contact_sequence=++m->contact_sequence;
  step->fresh_queries=m->physics_tick_present&&m->last_physics_tick==m->tick;
  step->manager=m;step->tick=m->tick;step->count=count;step->frame_active=m->frame.active;
@@ -77,6 +78,9 @@ int ssx3_player_step_validate(const struct ssx3_player_manager *m)
 {
  if(!m)return EINVAL;
  const struct ssx3_player_step *step=&m->state3_pose_frame;
+ struct ssx3_player_step_time expected;
+ int e=ssx3_player_step_time_init(&expected,step->time.rate);if(e)return e;
+ if(expected.seconds!=step->time.seconds||expected.legacy_frames!=step->time.legacy_frames)return EINVAL;
  if(step->manager!=m||!step->stage||!step->contact_sequence||step->contact_sequence!=m->contact_sequence||step->contact_sequence<=m->contact_completed||step->tick!=m->tick||
     step->frame_active!=m->frame.active||step->count!=ssx3_player_manager_frame_count(m)||step->count>6)return EBUSY;
  if(step->frame_active&&m->frame.tick!=step->tick)return EBUSY;
@@ -103,8 +107,11 @@ int ssx3_player_step_run(struct ssx3_player_manager *m,int *completed)
    if(!e&&m->state3_pose_frame.stage==2)e=ssx3_player_physics_first_phase(p,&s);
    if(!e&&m->state3_pose_frame.stage==3&&!p->effect_owner_active){
     if(!p->load_prefix.animation.animation||!s.render_world)e=ENODATA;
-    else e=ssx3_player_animation_update(p->load_prefix.animation.animation,s.animations,s.catalog,s.random,
-     p->load_prefix.character_mask,p->animation_filter,p->reset.value_36c,s.render_world->identity_transform,p);
+    else {float delta;
+     e=ssx3_player_step_elapsed(&s,p->reset.value_36c,&delta);
+     if(!e)e=ssx3_player_animation_update_timed(p->load_prefix.animation.animation,s.animations,s.catalog,s.random,
+      p->load_prefix.character_mask,p->animation_filter,p->reset.value_36c,delta,s.render_world->identity_transform,p);
+    }
    }
    if(!e&&m->state3_pose_frame.stage==4&&!p->effect_owner_active){
     struct ssx3_menu_mesh_scene *scene=ssx3_menu_scene_lifetime_scene(p->scene_lifetime);

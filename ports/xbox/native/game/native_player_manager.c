@@ -27,6 +27,8 @@
 #include <string.h>
 #include <errno.h>
 #include <stdlib.h>
+#include <stdatomic.h>
+static atomic_uint_fast64_t next_physics_generation=1;
 static void danger_construct(struct ssx3_danger_manager *danger,struct ssx3_player_manager *manager)
 {
  danger->frame_cancel=(struct ssx3_runtime_cancel){0};
@@ -43,6 +45,10 @@ int ssx3_player_manager_construct(struct ssx3_player_manager *manager,struct ssx
 {
  if(!manager||!gameplay||!gameplay->constructed)return EINVAL;
  if(manager->constructed)return EBUSY;
+ uint_fast64_t generation=atomic_load(&next_physics_generation);
+ for(;;){if(generation==UINT64_MAX)return EOVERFLOW;
+  if(atomic_compare_exchange_weak(&next_physics_generation,&generation,generation+1))break;}
+ manager->physics_generation=generation;
  memset(&manager->cancellations,0,sizeof manager->cancellations);
  manager->contact_dispatching=manager->physics_tick_present=0;manager->last_physics_tick=0;manager->contact_sequence=manager->contact_completed=0;
  manager->constructed=1;manager->construction_error=0;manager->gameplay=gameplay;manager->vibration_error=0;manager->frame_executing=0;manager->frame_operation=NULL;
@@ -691,6 +697,11 @@ int ssx3_player_manager_course_reset_inputs(struct ssx3_player_manager *m,struct
     borrowed->characters!=parents.characters||borrowed->service_data!=parents.service_data||
     !borrowed->animations||!borrowed->catalog||!borrowed->scripts)return ENODATA;
  *out=*borrowed;out->renderer=render->renderer;out->render_world=render;out->effects=&render->player_effects_tuning;
+ out->physics_step=NULL;out->physics_step_sequence=out->physics_step_generation=0;
+ if(m->state3_pose_frame.executing&&m->state3_pose_frame.stage){
+  out->physics_step=&m->state3_pose_frame;out->physics_step_sequence=m->state3_pose_frame.contact_sequence;
+  out->physics_step_generation=m->physics_generation;
+ }
  out->settings=g->world->light_settings;out->track=&process->ai_paths.data;
  out->mode=&process->game_mode.selection;out->courses=&process->game_mode.map_catalog;
  out->random=&process->gameplay_random;out->course_progress=&process->course_progress;out->surfaces=g->surfaces;

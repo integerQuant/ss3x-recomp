@@ -248,10 +248,12 @@ static int ground_frame_side_force(struct ssx3_player *p,const struct ssx3_playe
 
 #include "native_player_air_physics.h"
 #include "native_player_contact_force.h"
+#include "native_player_step_time.h"
 /* Live locals spanning the original 43D00 operation; no separate Player
  * state is introduced for the values kept in the source stack frame. */
 struct ground_frame_work {
  const struct ssx3_surface_properties *material;
+ struct ssx3_player_step_time time;
  float elapsed,speed,relative[4],normal_speed,forward_speed,side_speed,bend,normal_force;
  float reaction[4],position_projection;
 };
@@ -261,7 +263,9 @@ static int ground_frame_begin(struct ssx3_player *p,const struct ssx3_player_res
  struct ground_frame_work *work)
 {
  if(!p||!s||!work||!s->render_world||!p->scene_lifetime)return EINVAL;
- int e=ssx3_player_environment_impulse(p,s);if(e)return e;
+ int e=ssx3_player_step_elapsed(s,p->reset.value_36c,&work->elapsed);if(e)return e;
+ e=ssx3_player_step_time_read(s,&work->time);if(e)return e;
+ e=ssx3_player_environment_impulse(p,s);if(e)return e;
  struct ssx3_menu_mesh_scene *scene=ssx3_menu_scene_lifetime_scene(p->scene_lifetime);if(!scene)return ENODATA;
  __m128 velocity=_mm_loadu_ps(p->velocity),square=_mm_mul_ps(velocity,velocity);
  square=_mm_add_ps(square,_mm_shuffle_ps(square,square,0xb1));square=_mm_add_ps(square,_mm_shuffle_ps(square,square,0x4e));
@@ -270,7 +274,6 @@ static int ground_frame_begin(struct ssx3_player *p,const struct ssx3_player_res
   float factor=ssx3_native_original_div_f32(p->speed_limit_350,work->speed);
   velocity=_mm_mul_ps(velocity,_mm_set1_ps(factor));_mm_storeu_ps(p->velocity,velocity);
  }
- work->elapsed=ssx3_native_original_mul_f32(p->reset.value_36c,0x1.111112p-6f);
  int32_t index=p->surface_material_index;
  if(!s->surfaces||!s->surfaces->rows||index<0||index>=SSX3_SURFACE_PROPERTY_COUNT)return ENODATA;
  work->material=&s->surfaces->rows[index];
@@ -717,7 +720,8 @@ static int ground_frame_after_surface(struct ssx3_player *p,const struct ssx3_pl
    axis=ground_frame_divide_vector(axis,length);
    float input=ssx3_native_original_compare_f32(1.0f,length)==SSX3_NUM_LESS?1.0f:length;
    float arc=ground_frame_asin(input);
-   double angle=ssx3_native_pc24_divide_memory(ssx3_native_pc24_load_extended(work->material->parameter38),60.0f);
+   double angle=work->time.rate==60?ssx3_native_pc24_divide_memory(ssx3_native_pc24_load_extended(work->material->parameter38),60.0f):
+    ssx3_native_pc24_mul_pair_extended(work->material->parameter38,work->time.seconds);
    angle=ssx3_native_pc24_mul_extended(angle,arc);
    float stored=ssx3_native_pc24_store_extended(-angle),lanes[4];_mm_storeu_ps(lanes,axis);
    int e=ssx3_player_turn_axis(p,w,lanes,stored);if(e)return e;

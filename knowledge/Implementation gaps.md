@@ -10,7 +10,7 @@ ignored local context.
 
 | Area | Established boundary or next evidence |
 | --- | --- |
-| Player physics | Actual 90 Hz integration/contact/prediction units and discrete timing remain unimplemented; current first/second phases are real implementations, not two half-steps. See [timing](Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics). |
+| Player physics | Owned duration and continuous ground/air/board/mode-4/wall adapters are source-reviewed and compiled; board/animation components have scoped numeric evidence. Live binding remains 60 Hz. Forces/reactions, discrete/event units and complete world integration remain open. Contact prediction retains its original internal grid. Current first/second phases are one update, not two half-steps. See [timing](Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics). |
 | Animation and placement | No additional defect established. Metro intro placement and trick-release snap need the actual actor/marker/clip/transition state; the primary scaled-palette correction retains its own qualification limits. See [riders/world](Riders%20and%20world.md#rider-pose-discrepancies). |
 | Rendering | No additional proven missing variant. Crowd model identity, model/material admission and actor draw kinds need authentic eligibility before expanding guards; existing particle/light producers are present. |
 | Audio and media | Examined crowd, HUD music and special-cue routes have concrete backing. Ducking still needs an authentic producer; an unrelated public guard does not prove the active caller is missing. |
@@ -27,7 +27,7 @@ ignored local context.
 now have raw input history, per-player contact retention and immutable trail command
 prerequisites. The decoded reader/Human adapter and retained skeletal poses are now
 implemented with scoped CPU evidence. Next select input at actual physics boundaries,
-complete global event/current/swept moving-world scheduling beyond the implemented contact/query boundary, adapt all physics modes and
+complete global event/current/swept moving-world scheduling beyond the implemented contact/query boundary, finish physics adaptation beyond continuous duration adapters and
 sampling, version native Replay, then publish immutable visual generations and
 connect independent caps/interpolation. Each dependency includes actual producers,
 consumers, partial work, cancellation, retirement and reuse. Keep the original

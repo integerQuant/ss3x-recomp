@@ -18,6 +18,7 @@
 #include "native_animation_process.h"
 #include "native_menu_animation_owner.h"
 #include <errno.h>
+#include "native_player_step_time.h"
 #include <string.h>
 #include <xmmintrin.h>
 static __m128 sum4(__m128 v)
@@ -153,8 +154,8 @@ static int rotate_orientation(float q[4],const float axis[4],float angle)
  float rotation[4],result[4];int e=ssx3_animation_quaternion_from_axis(rotation,axis,angle);if(e)return e;
  ssx3_animation_quaternion_product(result,rotation,q);memcpy(q,result,sizeof result);return 0;
 }
-int ssx3_player_wall_align(struct ssx3_player *p,const struct ssx3_render_world *w,
- const float normal[4],const float direction[4],float rate,float limit)
+int ssx3_player_wall_align_timed(struct ssx3_player *p,const struct ssx3_render_world *w,
+ const float normal[4],const float direction[4],float rate,float limit,float seconds)
 {
  if(!p||!w||!normal||!direction)return EINVAL;
  float target[4],up[4];memcpy(target,p->orientation,sizeof target);third_axis(up,p->orientation);
@@ -180,10 +181,13 @@ int ssx3_player_wall_align(struct ssx3_player *p,const struct ssx3_render_world 
  ssx3_animation_quaternion_product(delta,target,inverse);ssx3_animation_quaternion_to_axis(delta,&angle,unit,w->unit_axes[0]);
  angle=ssx3_native_original_mul_f32(angle,rate);
  if(ssx3_native_original_compare_f32(angle,limit)!=SSX3_NUM_LESS)angle=limit;
- angle=ssx3_native_original_mul_f32(angle,0x1.111112p-6f);
+ angle=ssx3_native_original_mul_f32(angle,seconds);
  e=rotate_orientation(p->orientation,unit,angle);if(e)return e;
  return ssx3_player_update_transform(p,w->normalization_refinement,w->normalization_half);
 }
+int ssx3_player_wall_align(struct ssx3_player *p,const struct ssx3_render_world *w,
+ const float normal[4],const float direction[4],float rate,float limit)
+{return ssx3_player_wall_align_timed(p,w,normal,direction,rate,limit,0x1.111112p-6f);}
 int ssx3_player_wall_frame(struct ssx3_player *p,const struct ssx3_player_reset_services *s)
 {
  if(!p||!s||!s->render_world||!s->world||!s->module||!s->module->process||p->load_state!=7||p->physics.mode!=5)return EINVAL;
@@ -191,9 +195,10 @@ int ssx3_player_wall_frame(struct ssx3_player *p,const struct ssx3_player_reset_
  struct ssx3_player_wall_contact *o=&p->physics.wall_contact;
  struct ssx3_player_contact_physics *c=p->contact_physics;if(!c)return ENODATA;
  const struct ssx3_render_world *w=s->render_world;const struct ssx3_player_process *t=&s->module->process->player;
- float dt=ssx3_native_original_mul_f32(p->reset.value_36c,0x1.111112p-6f);
+ float dt;int e=ssx3_player_step_elapsed(s,p->reset.value_36c,&dt);if(e)return e;
+ struct ssx3_player_step_time time;e=ssx3_player_step_time_read(s,&time);if(e)return e;
  o->elapsed=ssx3_native_original_add_f32(dt,o->elapsed);
- enum ssx3_numeric_order before=ssx3_native_original_compare_f32(o->elapsed,o->duration);int e=0;
+ enum ssx3_numeric_order before=ssx3_native_original_compare_f32(o->elapsed,o->duration);e=0;
  if(before==SSX3_NUM_LESS||before==SSX3_NUM_EQUAL){
   float fraction=ssx3_native_original_div_f32(o->elapsed,o->duration);
   float ease=ssx3_native_pc24_store_extended(ssx3_native_pc24_mul_extended(ssx3_native_pc24_sub_extended(fraction,2.0f),fraction));
@@ -217,7 +222,7 @@ int ssx3_player_wall_frame(struct ssx3_player *p,const struct ssx3_player_reset_
   }else if(c->state==1||c->state==3){
    float dot=_mm_cvtss_f32(sum4(_mm_mul_ps(_mm_loadu_ps(c->axis),_mm_loadu_ps(o->exit_velocity))));
    if(ssx3_native_original_compare_f32(dot,0.0f)==SSX3_NUM_GREATER){
-    e=ssx3_player_wall_align(p,w,c->axis,c->origin,ssx3_native_original_mul_f32(p->reset.value_36c,0x1.a876cep+2f),ssx3_native_original_add_f32(p->reset.value_36c,p->reset.value_36c));if(e)goto done;
+    e=ssx3_player_wall_align_timed(p,w,c->axis,c->origin,ssx3_native_original_mul_f32(p->reset.value_36c,0x1.a876cep+2f),ssx3_native_original_add_f32(p->reset.value_36c,p->reset.value_36c),time.seconds);if(e)goto done;
    }
   }else{e=ssx3_player_contact_physics_sample(c,s->world,w,0x1.111112p-6f,o->flight_position,o->flight_direction);if(e)goto done;}
  }

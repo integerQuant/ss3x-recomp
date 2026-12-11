@@ -28,6 +28,11 @@ still requires investigation before removing its guard.
 
 ## Authorized corrections
 
+- Give continuous Player integration an explicit owned step duration for the
+  requested 90 Hz extension. Keep absolute animation samples separate from
+  advancing clocks, and retain the original contact prediction grid. The live
+  bind remains 60 Hz; [step duration](Gameplay%20frames.md#explicit-player-step-duration)
+  records the adapters and unresolved cross-rate behavior.
 - Use exact rational monotonic deadlines in the native callback and execution
   timer owners as a prerequisite for the requested timing extension. Retain actual
   completion and cancelled polling opportunities separately, preserve bounded

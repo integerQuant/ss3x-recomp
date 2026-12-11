@@ -23,6 +23,7 @@ int ssx3_player_wall_exit(struct ssx3_player_wall_contact *,struct ssx3_player *
  const struct ssx3_render_world *,const struct ssx3_player_process *);
 /*1F440: align the actual Player orientation with the sampled contact. */
 int ssx3_player_wall_align(struct ssx3_player *,const struct ssx3_render_world *,const float normal[4],const float direction[4],float rate,float limit);
+int ssx3_player_wall_align_timed(struct ssx3_player *,const struct ssx3_render_world *,const float normal[4],const float direction[4],float rate,float limit,float seconds);
 /*46660's entire mode5 operation, including real15010/World sampling. */
 int ssx3_player_wall_frame(struct ssx3_player *,const struct ssx3_player_reset_services *);
 /*29660's actual query/predicates and13→11→5 handoff. */
