@@ -11,5 +11,6 @@ void ssx3_menu_scene_physics_commit(struct ssx3_menu_mesh_scene *,struct ssx3_me
 void ssx3_menu_physics_pose_release(struct ssx3_menu_physics_pose *);
 int ssx3_menu_scene_physics_cut(struct ssx3_menu_mesh_scene *);
 int ssx3_menu_scene_physics_pair(struct ssx3_menu_mesh_scene *,struct ssx3_menu_physics_pose *,struct ssx3_menu_physics_pose *);
+int ssx3_menu_scene_physics_sample_acquire(struct ssx3_menu_mesh_scene *,const struct ssx3_native_physics_stamp *,const struct ssx3_native_physics_stamp *,uint64_t,float,struct ssx3_menu_pose_snapshot **);
 int ssx3_menu_physics_sample(const struct ssx3_menu_physics_pose *,const struct ssx3_menu_physics_pose *,float,struct ssx3_menu_pose_snapshot **);
 #endif

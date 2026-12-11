@@ -13,9 +13,9 @@ static void destroy_secondary_snapshot(struct ssx3_command *base)
 }
 /* 1C0D10: morph and snapshot occur even when drawing is suppressed. The
  * caller owns the live mesh and its backing through execution/discard. */
-void ssx3_native_produce_mesh_secondary(struct ssx3_renderer *r,
+static void produce_secondary(struct ssx3_renderer *r,
  struct ssx3_command_banks *banks,struct ssx3_menu_scene_lifetime *owner,
- struct ssx3_native_mesh *mesh,const float *weights,size_t weight_count,const float draw_vector[4])
+ struct ssx3_native_mesh *mesh,const float *weights,size_t weight_count,const float draw_vector[4],unsigned sampled)
 {
  if(!r)return;
  if(r->native_error)return;
@@ -26,7 +26,7 @@ void ssx3_native_produce_mesh_secondary(struct ssx3_renderer *r,
  if(mesh->lifetime!=borrow){ssx3_renderer_native_fail(r);goto done;}
  if(mesh->morph.target_count<0||(size_t)mesh->morph.target_count>weight_count||
     (mesh->morph.target_count&&!weights)){ssx3_renderer_native_fail(r);goto done;}
- ssx3_mesh_morph_update_weights(&mesh->morph,weights);
+ if(!sampled)ssx3_mesh_morph_update_weights(&mesh->morph,weights);
  (void)ssx3_renderer_select_state_snapshot(r);
  if(r->native_error)goto done;
  struct ssx3_render_state *state=r->current_draw_state;
@@ -34,7 +34,12 @@ void ssx3_native_produce_mesh_secondary(struct ssx3_renderer *r,
  uint32_t key=((uint32_t)(int32_t)r->target_sort_id<<8)|0x32u;
  key<<=5;mode^=(key^mode)&0x00ffffe0u;state->sort_mode=mode;
  if(r->globals->mesh_disable_flags)goto done;
- if(mesh->morph.target_count){if(mesh->morph.active>1||(morph=ssx3_mesh_morph_snapshot_create(mesh->second_stream[mesh->morph.active]))==NULL){ssx3_renderer_native_fail(r);goto done;}}
+ if(mesh->morph.target_count){
+  if(mesh->morph.active>1){ssx3_renderer_native_fail(r);goto done;}
+  morph=sampled?ssx3_mesh_morph_snapshot_sample(&mesh->morph,weights,weight_count):
+   ssx3_mesh_morph_snapshot_create(mesh->second_stream[mesh->morph.active]);
+  if(!morph){ssx3_renderer_native_fail(r);goto done;}
+ }
  if(!r->mesh_secondary_cursor || !r->mesh_secondary_pools[0] ||
     r->mesh_secondary_cursor>=r->mesh_secondary_pools[0]+0x200) {
   ssx3_renderer_native_fail(r);goto done;
@@ -69,3 +74,11 @@ done:
  free(local.part_palettes);
  ssx3_menu_scene_lifetime_release(&borrow);
 }
+
+void ssx3_native_produce_mesh_secondary(struct ssx3_renderer *r,struct ssx3_command_banks *banks,
+ struct ssx3_menu_scene_lifetime *owner,struct ssx3_native_mesh *mesh,const float *weights,size_t count,const float vector[4])
+{produce_secondary(r,banks,owner,mesh,weights,count,vector,0);}
+
+void ssx3_native_produce_mesh_secondary_sample(struct ssx3_renderer *r,struct ssx3_command_banks *banks,
+ struct ssx3_menu_scene_lifetime *owner,struct ssx3_native_mesh *mesh,const float *weights,size_t count,const float vector[4])
+{produce_secondary(r,banks,owner,mesh,weights,count,vector,1);}

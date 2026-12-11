@@ -28,4 +28,6 @@ int ssx3_renderer_mesh_secondary_pools_close(struct ssx3_renderer *);
  * Additional callers require their own real backing owner. */
 void ssx3_native_produce_mesh_secondary(struct ssx3_renderer *,struct ssx3_command_banks *,
  struct ssx3_menu_scene_lifetime *,struct ssx3_native_mesh *,const float *,size_t,const float draw_vector[4]);
+void ssx3_native_produce_mesh_secondary_sample(struct ssx3_renderer *,struct ssx3_command_banks *,
+ struct ssx3_menu_scene_lifetime *,struct ssx3_native_mesh *,const float *,size_t,const float [4]);
 #endif

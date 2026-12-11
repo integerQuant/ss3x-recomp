@@ -12,6 +12,7 @@ struct ssx3_mesh_draw_input {
  uint32_t material_selector;
  uint8_t special_raster;
  int32_t raster_mode;
+ unsigned sampled;
 };
 int ssx3_renderer_mesh_draw_pools_open(struct ssx3_renderer *);
 int ssx3_renderer_mesh_draw_pools_close(struct ssx3_renderer *);

@@ -19,4 +19,9 @@ int ssx3_native_fixed_clock_pause(struct ssx3_native_fixed_clock *,uint64_t);
 int ssx3_native_fixed_clock_resume(struct ssx3_native_fixed_clock *,uint64_t);
 int ssx3_native_fixed_clock_pause_at(struct ssx3_native_fixed_clock *,uint64_t);
 int ssx3_native_fixed_clock_resume_at(struct ssx3_native_fixed_clock *,uint64_t);
+struct ssx3_native_present_time {
+ uint64_t slot,next_ns,step;
+ float alpha;
+};
+int ssx3_native_fixed_clock_presentation(const struct ssx3_native_fixed_clock *,uint64_t,uint32_t,uint32_t,struct ssx3_native_present_time *);
 #endif

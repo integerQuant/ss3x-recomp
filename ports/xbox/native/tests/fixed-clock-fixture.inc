@@ -52,8 +52,45 @@ static void fc_tick(void *p)
   g->entered=1;FC_CHECK(!pthread_cond_broadcast(&g->cond));while(!g->released)FC_CHECK(!pthread_cond_wait(&g->cond,&g->mutex));}
  FC_CHECK(!pthread_mutex_unlock(&g->mutex));atomic_fetch_add(&g->returned,1);
 }
+static void fc_presentation(void)
+{
+ const uint32_t rates[]={30,60,90,120,144,165,180,240};
+ const uint64_t origin=123456789,second=1000000000;
+ for(unsigned i=0;i<sizeof rates/sizeof *rates;i++){
+  uint32_t rate=rates[i];struct ssx3_native_fixed_clock c={0};
+  FC_CHECK(!ssx3_native_fixed_clock_start(&c,origin,90,1));
+  for(uint64_t slot=1;slot<=rate*60;slot++){
+   uint64_t now=origin+(slot*second+rate-1)/rate,pending;
+   struct ssx3_native_present_time t={0};
+   FC_CHECK(!ssx3_native_fixed_clock_observe(&c,now,&pending));
+   if(pending)FC_CHECK(ssx3_native_fixed_clock_presentation(&c,now,rate,1,&t)==EAGAIN);
+   FC_CHECK(!ssx3_native_fixed_clock_complete(&c,pending));
+   struct ssx3_native_fixed_clock before;memcpy(&before,&c,sizeof before);
+   FC_CHECK(!ssx3_native_fixed_clock_presentation(&c,now,rate,1,&t));
+   FC_CHECK(!memcmp(&before,&c,sizeof c)&&t.slot==slot&&t.step==slot*90/rate);
+   FC_CHECK(t.next_ns==origin+((slot+1)*second+rate-1)/rate);
+   double error=(double)t.alpha-(double)(slot*90%rate)/rate;
+   FC_CHECK(error>=-0.0000002&&error<=0.0000002);
+   if(rate==180)FC_CHECK(pending==(slot%2==0));
+  }
+  FC_CHECK(c.completed==5400&&!c.cancelled);
+ }
+ struct ssx3_native_fixed_clock c={0};struct ssx3_native_present_time t={0};
+ FC_CHECK(!ssx3_native_fixed_clock_start(&c,origin,90,1));
+ FC_CHECK(!ssx3_native_fixed_clock_pause(&c,origin+6000000));
+ FC_CHECK(ssx3_native_fixed_clock_presentation(&c,c.last_ns,180,1,&t)==EBUSY);
+ FC_CHECK(!ssx3_native_fixed_clock_resume(&c,origin+second+6000000));
+ FC_CHECK(!ssx3_native_fixed_clock_presentation(&c,c.last_ns,180,1,&t)&&t.slot==1&&t.next_ns==origin+second+11111112);
+ FC_CHECK(ssx3_native_fixed_clock_presentation(&c,c.last_ns-1,180,1,&t)==ERANGE);
+ FC_CHECK(ssx3_native_fixed_clock_presentation(&c,c.last_ns,0,1,&t)==EINVAL);
+ FC_CHECK(ssx3_native_fixed_clock_presentation(&c,c.last_ns,180,0,&t)==EINVAL);
+ c=(struct ssx3_native_fixed_clock){0};
+ FC_CHECK(!ssx3_native_fixed_clock_start(&c,UINT64_MAX-1,90,1));
+ FC_CHECK(ssx3_native_fixed_clock_presentation(&c,UINT64_MAX,180,1,&t)==EOVERFLOW);
+}
 static void fc_component(void)
 {
+ fc_presentation();
  const uint32_t rates[][2]={{60,1},{90,1},{144,1},{60000,1001}};
  for(unsigned i=0;i<4;i++){
   struct ssx3_native_fixed_clock c={0};uint64_t n=0,d=0;const uint64_t origin=123456789;
@@ -102,7 +139,7 @@ static void check_pause_boundaries(void)
  FC_CHECK(!ssx3_native_fixed_clock_start(&c,0,90,1));
  FC_CHECK(!ssx3_native_fixed_clock_observe(&c,100000000,&pending)&&pending==9);
  FC_CHECK(!ssx3_native_fixed_clock_complete(&c,2));
- struct ssx3_native_fixed_clock before=c;
+ struct ssx3_native_fixed_clock before;memcpy(&before,&c,sizeof before);
  FC_CHECK(ssx3_native_fixed_clock_pause_at(&c,10000000)==EOVERFLOW&&!memcmp(&c,&before,sizeof c));
  FC_CHECK(!ssx3_native_fixed_clock_pause_at(&c,30000000));
  FC_CHECK(c.completed==2&&!c.cancelled&&c.last_ns==100000000&&c.pause_ns==30000000);

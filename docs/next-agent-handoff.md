@@ -25,9 +25,12 @@ Compose the private packet writer and timing envelope against canonical input
 and version 4 storage. Keep V1 recording and input guards until real post-suffix
 capture, actors, contacts, Mission FIFO, deferred controls, AI/RNG and event
 receipts are covered. Resolve clock origins through pause, bounded track history,
-actual save/load dispatch, seek and rollback. The sampled Player mesh, model
-and shadow drafts need coherent camera, World, light and effect snapshots,
-read-only draw and genuine resource retirement. Private drafts are unbuilt.
+actual save/load dispatch, seek and rollback. PC13e added a bounded rider
+presentation owner and sampled mesh commands. CPU checks passed at eight
+rates including 180 FPS. There is no live presentation caller. Connect camera,
+World, light, shadow setup and effect snapshots, preserve audio and other
+side effects once per original boundary and verify resource retirement.
+Remaining private drafts are unbuilt. Avoid reapplying superseded mesh changes.
 Staging and recovery paths are in ignored local context.
 Only enable 90 Hz after these contracts exist. Metro diagnostics and game,
 window and GPU runs need separate authorization.

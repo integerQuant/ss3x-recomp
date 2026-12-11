@@ -6,9 +6,9 @@
 #include "native_renderer_owner.h"
 #include "native_renderer_matrix.h"
 #include <string.h>
-void ssx3_menu_scene_draw(struct ssx3_menu_scene_lifetime *actor_owner,
+static void draw_pose(struct ssx3_menu_scene_lifetime *actor_owner,
  struct ssx3_renderer *r,struct ssx3_command_banks *banks,unsigned pass,
- unsigned char type2_mode,unsigned char other_mode)
+ unsigned char type2_mode,unsigned char other_mode,struct ssx3_menu_pose_snapshot *supplied)
 {
  if(!r)return;
  if(r->native_error)return;
@@ -17,9 +17,11 @@ void ssx3_menu_scene_draw(struct ssx3_menu_scene_lifetime *actor_owner,
  if(!ssx3_menu_scene_lifetime_retain(borrow)){ssx3_renderer_native_fail(r);return;}
  struct ssx3_menu_mesh_scene *scene=ssx3_menu_scene_lifetime_scene(borrow);
  struct ssx3_render_world *world=r->owner->world;
- struct ssx3_menu_pose_snapshot *pose=scene?ssx3_menu_scene_pose_borrow(scene):NULL;
+ struct ssx3_menu_pose_snapshot *pose=NULL;
+ if(supplied){if(ssx3_menu_scene_pose_retain(supplied))pose=supplied;}
+ else if(scene)pose=ssx3_menu_scene_pose_borrow(scene);
  if(!scene||!scene->ready||scene->pose_pending||scene->inverse_bind.count>64||
-    scene->inverse_bind.count>scene->pose_count||!pose||scene->inverse_bind.count>pose->count||
+    scene->inverse_bind.count>scene->pose_count||!pose||pose->origin!=scene->pose_origin||scene->inverse_bind.count>pose->count||
     (scene->inverse_bind.count&&!scene->inverse_bind.inverse_bind))goto failed;
  /* 149B10 uses the live pose as left source and inverse bind as right. */
  for(size_t i=0;i<scene->inverse_bind.count;i++) {
@@ -50,7 +52,7 @@ void ssx3_menu_scene_draw(struct ssx3_menu_scene_lifetime *actor_owner,
     .morph_weights=pose->weights+group->first_weight,.morph_weight_count=(size_t)group->morph_weight_count,
     .material_selector=scene->material_selector,
     .special_raster=group->sort_key==2?type2_mode:other_mode,
-    .raster_mode=0};
+    .raster_mode=0,.sampled=supplied!=NULL};
   ssx3_native_produce_mesh(r,banks,&input);
   if(r->native_error)goto done;
  }
@@ -61,3 +63,8 @@ done:
  ssx3_menu_scene_pose_release(&pose);
  ssx3_menu_scene_lifetime_release(&borrow);
 }
+
+void ssx3_menu_scene_draw(struct ssx3_menu_scene_lifetime *owner,struct ssx3_renderer *r,struct ssx3_command_banks *banks,unsigned pass,unsigned char type2,unsigned char other)
+{draw_pose(owner,r,banks,pass,type2,other,NULL);}
+void ssx3_menu_scene_draw_pose(struct ssx3_menu_scene_lifetime *owner,struct ssx3_renderer *r,struct ssx3_command_banks *banks,unsigned pass,unsigned char type2,unsigned char other,struct ssx3_menu_pose_snapshot *pose)
+{if(!pose){if(r)ssx3_renderer_native_fail(r);return;}draw_pose(owner,r,banks,pass,type2,other,pose);}

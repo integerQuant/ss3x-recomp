@@ -97,6 +97,12 @@ int ssx3_test_menu_physics_pose(void)
  scene->weights[0]=0.8f;scene->weight_initialized[1]=1;scene->weights[1]=0.5f;
  time.step=2;if(!ssx3_menu_scene_update_pose_matrices(scene)||!physics_pose_commit(scene,&time))goto done;
  if(ssx3_menu_scene_physics_pair(scene,&old,&current))goto done;
+ struct ssx3_native_physics_stamp mismatch=current.time;++mismatch.legacy_tick;
+ if(ssx3_menu_scene_physics_sample_acquire(scene,&old.time,&mismatch,current.cut,0.5f,&sample)!=ESTALE||sample)goto done;
+ if(ssx3_menu_scene_physics_sample_acquire(scene,&old.time,&current.time,current.cut+1,0.5f,&sample)!=ESTALE||sample)goto done;
+ if(ssx3_menu_scene_physics_sample_acquire(scene,&old.time,&current.time,current.cut,0.5f,&sample)||
+    !sample||fabsf(sample->bones[0][0]-5.0f)>0.0001f)goto done;
+ ssx3_menu_scene_pose_release(&sample);
  if(ssx3_menu_physics_sample(&old,&current,0.0f,&sample)||sample->kind!=SSX3_MENU_POSE_SAMPLED||sample->generation||
   memcmp(sample->current,old.pose->current,16*sizeof(float))||memcmp(sample->bones,old.pose->bones,8*sizeof(float))||sample->weights[0]!=0.2f||sample->weight_initialized[1])goto done;
  ssx3_menu_scene_pose_release(&sample);

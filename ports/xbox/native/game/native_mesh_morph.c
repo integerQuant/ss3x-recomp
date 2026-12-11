@@ -4,6 +4,23 @@
 #include <stdlib.h>
 #include <stdatomic.h>
 
+static void evaluate(const struct ssx3_mesh_morph *mesh,const float *weights,float (*destination)[3])
+{
+    memset(destination,0,(size_t)mesh->vertex_count*sizeof *destination);
+    for (int i=0;i<mesh->target_count;i++) {
+        if (ssx3_native_original_compare_f32(weights[i],0.0010000000474974513f)!=SSX3_NUM_GREATER) continue;
+        float scale=ssx3_native_original_div_f32(weights[i],256.0f);
+        const struct ssx3_mesh_morph_target *target=&mesh->targets[i];
+        for (int32_t j=0;j<target->count;j++) {
+            const struct ssx3_mesh_morph_delta *d=&target->delta[j];
+            for (unsigned axis=0;axis<3;axis++) {
+                float delta=ssx3_native_original_i32_f32(d->xyz[axis]);
+                destination[d->vertex][axis]=ssx3_native_original_mul_add_f32(delta,scale,destination[d->vertex][axis]);
+            }
+        }
+    }
+}
+
 /* 1BAB40: the owner admits nonnegative counts, two complete float3 buffers,
  * weight and target arrays, and all sparse vertex indices before entry. */
 void ssx3_mesh_morph_update_weights(struct ssx3_mesh_morph *mesh,const float *weights)
@@ -19,30 +36,27 @@ void ssx3_mesh_morph_update_weights(struct ssx3_mesh_morph *mesh,const float *we
     mesh->active^=1u;
     memcpy(mesh->previous_weights,weights,(size_t)mesh->target_count*sizeof(float));
     float (*destination)[3]=mesh->positions[mesh->active];
-    memset(destination,0,(size_t)mesh->vertex_count*sizeof *destination);
-    for (int i=0;i<mesh->target_count;i++) {
-        if (ssx3_native_original_compare_f32(weights[i],0.0010000000474974513f)!=SSX3_NUM_GREATER) continue;
-        float scale=ssx3_native_original_div_f32(weights[i],256.0f);
-        const struct ssx3_mesh_morph_target *target=&mesh->targets[i];
-        for (int32_t j=0;j<target->count;j++) {
-            const struct ssx3_mesh_morph_delta *d=&target->delta[j];
-            for (unsigned axis=0;axis<3;axis++) {
-                float delta=ssx3_native_original_i32_f32(d->xyz[axis]);
-                destination[d->vertex][axis]=ssx3_native_original_mul_add_f32(delta,scale,destination[d->vertex][axis]);
-            }
-        }
-    }
+    evaluate(mesh,weights,destination);
     mesh->dirty=0;
 }
 
 void ssx3_mesh_morph_update(struct ssx3_mesh_morph *mesh)
 {ssx3_mesh_morph_update_weights(mesh,mesh->weights);}
-struct ssx3_mesh_morph_snapshot { _Atomic size_t refs;struct ssx3_native_stream stream;unsigned char data[]; };
+struct ssx3_mesh_morph_snapshot { _Atomic size_t refs;struct ssx3_native_stream stream;float data[][3]; };
 struct ssx3_mesh_morph_snapshot *ssx3_mesh_morph_snapshot_create(const struct ssx3_native_stream *stream)
 {
- if(!stream||!stream->bytes||stream->size>SIZE_MAX-sizeof(struct ssx3_mesh_morph_snapshot))return NULL;
- struct ssx3_mesh_morph_snapshot *p=malloc(sizeof *p+stream->size);if(!p)return NULL;
- atomic_init(&p->refs,1);p->stream=(struct ssx3_native_stream){p->data,stream->size};memcpy(p->data,stream->bytes,stream->size);return p;
+ if(!stream||!stream->bytes||stream->size>SIZE_MAX-sizeof(struct ssx3_mesh_morph_snapshot)-(sizeof(float[3])-1))return NULL;
+ size_t rows=stream->size/sizeof(float[3])+(stream->size%sizeof(float[3])!=0);
+ struct ssx3_mesh_morph_snapshot *p=malloc(sizeof *p+rows*sizeof *p->data);if(!p)return NULL;
+ atomic_init(&p->refs,1);p->stream=(struct ssx3_native_stream){(unsigned char *)p->data,stream->size};memcpy(p->data,stream->bytes,stream->size);return p;
+}
+struct ssx3_mesh_morph_snapshot *ssx3_mesh_morph_snapshot_sample(const struct ssx3_mesh_morph *mesh,const float *weights,size_t count)
+{
+ if(!mesh||!weights||mesh->target_count<=0||(size_t)mesh->target_count>count||mesh->vertex_count<=0||!mesh->targets)return NULL;
+ size_t size=(size_t)mesh->vertex_count*sizeof(float[3]);
+ struct ssx3_mesh_morph_snapshot *p=malloc(sizeof *p+size);if(!p)return NULL;
+ atomic_init(&p->refs,1);p->stream=(struct ssx3_native_stream){(unsigned char *)p->data,size};
+ evaluate(mesh,weights,p->data);return p;
 }
 int ssx3_mesh_morph_snapshot_retain(struct ssx3_mesh_morph_snapshot *p)
 {

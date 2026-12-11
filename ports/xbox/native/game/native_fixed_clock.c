@@ -122,3 +122,21 @@ int ssx3_native_fixed_clock_resume_at(struct ssx3_native_fixed_clock *c,uint64_t
  uint64_t pending;int e=ssx3_native_fixed_clock_pending(&next,&pending);if(e)return e;
  *c=next;return 0;
 }
+int ssx3_native_fixed_clock_presentation(const struct ssx3_native_fixed_clock *physics,uint64_t now,
+ uint32_t numerator,uint32_t denominator,struct ssx3_native_present_time *out)
+{
+ if(!out||!valid(physics))return EINVAL;
+ if(physics->paused)return EBUSY;
+ struct ssx3_native_fixed_clock observed=*physics,render={0};
+ uint64_t debt,slot;
+ int e=ssx3_native_fixed_clock_observe(&observed,now,&debt);if(e)return e;
+ if(debt)return EAGAIN;
+ e=ssx3_native_fixed_clock_start(&render,physics->origin_ns,numerator,denominator);if(e)return e;
+ e=ssx3_native_fixed_clock_observe(&render,now,&slot);if(e)return e;
+ uint64_t next;e=deadline_after(&render,slot,&next);if(e)return e;
+ uint64_t period=SECOND*physics->denominator;
+ uint64_t phase=(__uint128_t)(now-physics->origin_ns)*physics->numerator%period;
+ *out=(struct ssx3_native_present_time){.slot=slot,.next_ns=next,.step=physics->completed,
+  .alpha=(float)((double)phase/(double)period)};
+ return 0;
+}

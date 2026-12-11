@@ -6,16 +6,18 @@
 #include "native_renderer_owner.h"
 #include "native_renderer_matrix.h"
 #include <string.h>
-void ssx3_menu_scene_draw_secondary(struct ssx3_menu_scene_lifetime *actor_owner,
- struct ssx3_renderer *r,struct ssx3_command_banks *banks,unsigned pass,const float first[4],const float second[4])
+static void draw_secondary_pose(struct ssx3_menu_scene_lifetime *actor_owner,
+ struct ssx3_renderer *r,struct ssx3_command_banks *banks,unsigned pass,const float first[4],const float second[4],struct ssx3_menu_pose_snapshot *supplied)
 {
  if(!r||r->native_error)return;
  if(!actor_owner||!r->owner||!r->owner->world||!banks||pass>=4||!first||!second){ssx3_renderer_native_fail(r);return;}
  struct ssx3_menu_scene_lifetime *loan=actor_owner;
  if(!ssx3_menu_scene_lifetime_retain(loan)){ssx3_renderer_native_fail(r);return;}
  struct ssx3_menu_mesh_scene *scene=ssx3_menu_scene_lifetime_scene(loan);struct ssx3_render_world *world=r->owner->world;
- struct ssx3_menu_pose_snapshot *pose=scene?ssx3_menu_scene_pose_borrow(scene):NULL;
- if(!scene||!scene->ready||scene->pose_pending||scene->inverse_bind.count>64||scene->inverse_bind.count>scene->pose_count||!pose||scene->inverse_bind.count>pose->count||
+ struct ssx3_menu_pose_snapshot *pose=NULL;
+ if(supplied){if(ssx3_menu_scene_pose_retain(supplied))pose=supplied;}
+ else if(scene)pose=ssx3_menu_scene_pose_borrow(scene);
+ if(!scene||!scene->ready||scene->pose_pending||scene->inverse_bind.count>64||scene->inverse_bind.count>scene->pose_count||!pose||pose->origin!=scene->pose_origin||scene->inverse_bind.count>pose->count||
   (scene->inverse_bind.count&&!scene->inverse_bind.inverse_bind))goto failed;
  for(size_t i=0;i<scene->inverse_bind.count;i++){
   memcpy(world->menu_mesh_scratch[i],pose->current[i],sizeof world->menu_mesh_scratch[i]);
@@ -34,7 +36,7 @@ void ssx3_menu_scene_draw_secondary(struct ssx3_menu_scene_lifetime *actor_owner
      (size_t)group->morph_weight_count>pose->weight_count-group->first_weight)goto failed;
   if(call->mesh.mesh.morph.target_count<0||(size_t)call->mesh.mesh.morph.target_count>(size_t)group->morph_weight_count)goto failed;
   for(int i=0;i<call->mesh.mesh.morph.target_count;i++)if(!pose->weight_initialized[group->first_weight+(size_t)i])goto failed;
-  ssx3_native_produce_mesh_secondary(r,banks,loan,&call->mesh.mesh,pose->weights+group->first_weight,
+  (supplied?ssx3_native_produce_mesh_secondary_sample:ssx3_native_produce_mesh_secondary)(r,banks,loan,&call->mesh.mesh,pose->weights+group->first_weight,
    (size_t)group->morph_weight_count,(group->sort_key==1||group->sort_key==2)?first:second);
   if(r->native_error)goto done;
  }
@@ -45,3 +47,8 @@ done:
  ssx3_menu_scene_pose_release(&pose);
  ssx3_menu_scene_lifetime_release(&loan);
 }
+
+void ssx3_menu_scene_draw_secondary(struct ssx3_menu_scene_lifetime *owner,struct ssx3_renderer *r,struct ssx3_command_banks *banks,unsigned pass,const float first[4],const float second[4])
+{draw_secondary_pose(owner,r,banks,pass,first,second,NULL);}
+void ssx3_menu_scene_draw_secondary_pose(struct ssx3_menu_scene_lifetime *owner,struct ssx3_renderer *r,struct ssx3_command_banks *banks,unsigned pass,const float first[4],const float second[4],struct ssx3_menu_pose_snapshot *pose)
+{if(!pose){if(r)ssx3_renderer_native_fail(r);return;}draw_secondary_pose(owner,r,banks,pass,first,second,pose);}

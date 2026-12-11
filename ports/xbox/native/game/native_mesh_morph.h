@@ -18,6 +18,7 @@ struct ssx3_mesh_morph {
 void ssx3_mesh_morph_update(struct ssx3_mesh_morph *);
 void ssx3_mesh_morph_update_weights(struct ssx3_mesh_morph *,const float *);
 struct ssx3_mesh_morph_snapshot;
+struct ssx3_mesh_morph_snapshot *ssx3_mesh_morph_snapshot_sample(const struct ssx3_mesh_morph *,const float *,size_t);
 struct ssx3_mesh_morph_snapshot *ssx3_mesh_morph_snapshot_create(const struct ssx3_native_stream *);
 int ssx3_mesh_morph_snapshot_retain(struct ssx3_mesh_morph_snapshot *);
 void ssx3_mesh_morph_snapshot_release(struct ssx3_mesh_morph_snapshot **);

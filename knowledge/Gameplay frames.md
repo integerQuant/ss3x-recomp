@@ -457,8 +457,31 @@ interpolate, rotations use normalized shortest-arc spherical interpolation, and
 the original affine builder plus captured row scales produces matrices. Unknown
 weight cells are never read. Sampled publications have their own kind and zero
 Scene generations; they neither mutate physics nor claim a simulation update.
-The renderer does not consume this sampler yet: camera/world/effect coherence,
-draw side effects and independently paced presentation remain open.
+The [presentation clock](../ports/xbox/native/game/native_fixed_clock.c) reads
+a copy of the physics clock. It uses active time since the pause-adjusted origin
+for both the fractional phase and the absolute render deadline. Missed render
+slots coalesce. Overdue physics takes priority and retains its full debt.
+The [rider presentation owner](../ports/xbox/native/game/native_player_presentation.h)
+accepts a prior frame to suppress duplicate slots at the same rate and epoch.
+It returns the earlier physics or render wake time. It requires two adjacent
+completed poses for the full draw roster. Every entry must agree on the previous
+and current step stamps, including the legacy ticks. Failed acquisition releases
+the whole candidate. New history cuts invalidate further submissions.
+
+Primary and secondary mesh commands can consume the same sampled Scene.
+They evaluate sparse morph deltas into command-owned storage without advancing
+the live double buffer or changing cached weights. Commands retain Scene and
+morph resources independently after release of the presentation frame.
+Live draw continues to use the original path. The whole-scene caller, camera,
+World, effects, light and shadow setup, independent host pacing, repeated draw
+side effects and actual GPU retirement still need integration or qualification.
+
+The optimized Debug title and lifecycle builds passed. CPU timing checks used
+60 seconds of declared deadlines per rate at 30, 60, 90, 120, 144, 165, 180 and
+240 FPS. Each finished 5,400 physics steps. At 180 FPS the 10,800 deadlines
+alternated zero and one step. Checks also covered pause, debt, overflow, stale
+pose refusal and sampled morph output with unchanged live backing. These are
+numeric and lifetime checks. No window, game or GPU ran.
 
 Main/independent source review and optimized Debug title/lifecycle builds passed.
 One CPU check passed declared numeric matrix publication/history, weight-only

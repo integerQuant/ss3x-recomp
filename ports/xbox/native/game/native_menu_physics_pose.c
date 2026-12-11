@@ -67,3 +67,14 @@ int ssx3_menu_physics_sample(const struct ssx3_menu_physics_pose *previous,const
  if(!adjacent(previous,current))return EINVAL;
  return ssx3_menu_pose_sample_create(previous,current,alpha,out);
 }
+
+static int same_stamp(const struct ssx3_native_physics_stamp *a,const struct ssx3_native_physics_stamp *b)
+{return a->owner==b->owner&&a->epoch==b->epoch&&a->step==b->step&&a->rate==b->rate&&a->legacy_tick==b->legacy_tick;}
+int ssx3_menu_scene_physics_sample_acquire(struct ssx3_menu_mesh_scene *scene,const struct ssx3_native_physics_stamp *previous,const struct ssx3_native_physics_stamp *current,uint64_t cut,float alpha,struct ssx3_menu_pose_snapshot **out)
+{
+ if(!scene||!previous||!current||!out||*out||!valid_stamp(previous)||!valid_stamp(current))return EINVAL;
+ struct ssx3_menu_physics_pose a={0},b={0};int e=ssx3_menu_scene_physics_pair(scene,&a,&b);if(e)return e;
+ if(a.cut!=cut||b.cut!=cut||!same_stamp(&a.time,previous)||!same_stamp(&b.time,current))e=ESTALE;
+ else e=ssx3_menu_physics_sample(&a,&b,alpha,out);
+ ssx3_menu_physics_pose_release(&a);ssx3_menu_physics_pose_release(&b);return e;
+}

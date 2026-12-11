@@ -1,3 +1,7 @@
+#include "native_player_presentation.h"
+#include "native_menu_scene_pose.h"
+#include "native_process_callbacks.h"
+#include "native_game_loop.h"
 #include "native_player_manager.h"
 #include "native_player_script_lifecycle.h"
 #include "native_player_lifecycle.h"
@@ -310,4 +314,115 @@ int ssx3_player_manager_draw(struct ssx3_player_manager *m)
  for(int32_t i=0;i<count;i++){struct ssx3_player *p=roster[i];if(p->effect_draw_visible){int e=ssx3_player_forearm_glow_draw(&p->physics.effects.glow,r,&r->owner->commands);if(e){fprintf(stderr,"PLAYER_DRAW_FAILURE stage=glow index=%d error=%d view=%u visible=%u frame=%d native=%d\n",i,e,g->views->current_view,roster[i]->effect_draw_visible,r->frame_number,r->native_error);return e;}}}
  for(int32_t i=0;i<count;i++){struct ssx3_player *p=roster[i];if(!p->attached_effects.collection)return ENODATA;ssx3_menu_particles_draw(p->attached_effects.collection,r,&r->owner->commands,&modes);if(r->native_error){fprintf(stderr,"PLAYER_DRAW_FAILURE stage=attached index=%d error=%d view=%u visible=%u frame=%d\n",i,r->native_error,g->views->current_view,p->effect_draw_visible,r->frame_number);return r->native_error;}}
  return 0;
+}
+struct ssx3_player_presentation_entry {
+ struct ssx3_menu_scene_lifetime *owner;
+ struct ssx3_menu_pose_snapshot *pose;
+ uint64_t cut;
+};
+struct ssx3_player_presentation {
+ struct ssx3_native_present_time time;
+ uint32_t numerator,denominator;
+ struct ssx3_native_physics_stamp previous,current;
+ unsigned count;
+ struct ssx3_player_presentation_entry entries[6];
+};
+void ssx3_player_presentation_release(struct ssx3_player_presentation **slot)
+{
+ if(!slot||!*slot)return;
+ struct ssx3_player_presentation *frame=*slot;*slot=NULL;
+ while(frame->count){
+  struct ssx3_player_presentation_entry *entry=&frame->entries[--frame->count];
+  ssx3_menu_scene_pose_release(&entry->pose);
+  ssx3_menu_scene_lifetime_release(&entry->owner);
+ }
+ free(frame);
+}
+int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32_t numerator,uint32_t denominator,
+ const struct ssx3_player_presentation *last,struct ssx3_player_presentation **out,uint64_t *wake)
+{
+ if(!g||!g->constructed||!g->players||!g->process||!g->process->callbacks||!out||*out||!wake)return EINVAL;
+ *wake=0;
+ if(!ssx3_process_callbacks_is_actor(g->process->callbacks))return EPERM;
+ struct ssx3_player_manager *m=g->players;
+ const struct ssx3_gameplay_schedule *s=&g->schedule;
+ const struct ssx3_player_domain_timing *domain=&m->domain_timing;
+ uint64_t deadline;int armed;
+ int e=ssx3_gameplay_schedule_deadline(g,&deadline,&armed);if(e)return e;
+ if(armed!=SSX3_DEADLINE_PHYSICS||s->running||s->stage||s->legacy||s->releasing||
+    g->scene_frame.stage||g->simulation_frame.stage||g->update_frame.stage||
+    g->module_stop_active||g->module_runtime_unpublished||g->pause_restart_inflight||g->replay_restore_active||g->replay_restore_damaged||
+    m->frame.active||m->state3_pose_frame.stage||m->state3_pose_frame.executing||m->contact_dispatching||
+    domain->prepared||domain->closing||domain->input_terminal)return EBUSY;
+ if(domain->error)return domain->error;
+ if(!m->constructed||m->gameplay!=g||domain->generation!=m->physics_generation||domain->epoch!=m->physics_epoch||
+    domain->clock.numerator!=90||domain->clock.denominator!=1||domain->clock.cancelled||
+    domain->clock.completed!=s->committed||s->committed!=m->physics_steps)return ESTALE;
+ uint64_t now;e=ssx3_native_fixed_clock_now(&now);if(e)return e;
+ struct ssx3_native_present_time time;
+ e=ssx3_native_fixed_clock_presentation(&domain->clock,now,numerator,denominator,&time);
+ if(e){if(e==EAGAIN)*wake=deadline;return e;}
+ *wake=time.next_ns<deadline?time.next_ns:deadline;
+ if(time.step<2||!time.slot)return EAGAIN;
+ if(last&&last->current.owner==domain->generation&&last->current.epoch==domain->epoch&&
+    last->numerator==numerator&&last->denominator==denominator&&last->time.slot>=time.slot)return EAGAIN;
+ struct ssx3_player *roster[6];int32_t count=0;e=draw_roster(m,roster,&count);if(e)return e;
+ if(!count)return ENODATA;
+ struct ssx3_player_presentation *frame=calloc(1,sizeof *frame);if(!frame)return ENOMEM;
+ frame->time=time;frame->numerator=numerator;frame->denominator=denominator;
+ for(int32_t i=0;i<count;i++){
+  struct ssx3_player *p=roster[i];
+  if(p->manager_owner!=m||p->load_state!=7||p->load_reset_pending||p->load_error||!p->scene_lifetime){e=ENODATA;goto fail;}
+  if(!ssx3_menu_scene_lifetime_retain(p->scene_lifetime)){e=EBUSY;goto fail;}
+  struct ssx3_player_presentation_entry *entry=&frame->entries[frame->count++];
+  entry->owner=p->scene_lifetime;
+  struct ssx3_menu_mesh_scene *scene=ssx3_menu_scene_lifetime_scene(entry->owner);
+  if(!scene||!scene->ready||scene->pose_pending){e=EBUSY;goto fail;}
+  const struct ssx3_menu_physics_history *history=&scene->physics_history;
+  if(!history->previous.pose||!history->current.pose){e=EAGAIN;goto fail;}
+  if(!i){
+   frame->previous=history->previous.time;frame->current=history->current.time;
+   if(frame->current.owner!=domain->generation||frame->current.epoch!=domain->epoch||
+      frame->current.step!=time.step||frame->current.rate!=90){e=ESTALE;goto fail;}
+  }
+  entry->cut=history->cut;
+  e=ssx3_menu_scene_physics_sample_acquire(scene,&frame->previous,&frame->current,entry->cut,time.alpha,&entry->pose);
+  if(e)goto fail;
+ }
+ *out=frame;return 0;
+fail:
+ ssx3_player_presentation_release(&frame);return e;
+}
+unsigned ssx3_player_presentation_count(const struct ssx3_player_presentation *frame)
+{return frame?frame->count:0;}
+static int presentation_entry(const struct ssx3_player_presentation *frame,unsigned index,
+ const struct ssx3_player_presentation_entry **out)
+{
+ if(!frame||index>=frame->count)return EINVAL;
+ const struct ssx3_player_presentation_entry *entry=&frame->entries[index];
+ struct ssx3_menu_mesh_scene *scene=ssx3_menu_scene_lifetime_scene(entry->owner);
+ if(!scene||!scene->ready||scene->pose_pending||scene->physics_history.cut!=entry->cut||
+    scene->pose_origin!=entry->pose->origin||memcmp(scene->scale,entry->pose->scale,sizeof scene->scale))return ESTALE;
+ const struct ssx3_native_physics_stamp *stamp=&scene->physics_history.current.time;
+ if(!scene->physics_history.current.pose||stamp->owner!=frame->current.owner||stamp->epoch!=frame->current.epoch||
+    stamp->step!=frame->current.step||stamp->legacy_tick!=frame->current.legacy_tick||stamp->rate!=frame->current.rate)return ESTALE;
+ *out=entry;return 0;
+}
+int ssx3_player_presentation_model(const struct ssx3_player_presentation *frame,unsigned index,struct ssx3_renderer *r,
+ struct ssx3_command_banks *banks,unsigned pass,unsigned char type2,unsigned char other)
+{
+ if(!r||!banks||pass>=3)return EINVAL;
+ const struct ssx3_player_presentation_entry *entry;
+ int e=presentation_entry(frame,index,&entry);if(e)return e;
+ ssx3_menu_scene_draw_pose(entry->owner,r,banks,pass,type2,other,entry->pose);
+ return r->native_error?EIO:0;
+}
+int ssx3_player_presentation_shadow(const struct ssx3_player_presentation *frame,unsigned index,struct ssx3_renderer *r,
+ struct ssx3_command_banks *banks,const float first[4],const float second[4])
+{
+ if(!r||!banks||!first||!second)return EINVAL;
+ const struct ssx3_player_presentation_entry *entry;
+ int e=presentation_entry(frame,index,&entry);if(e)return e;
+ ssx3_menu_scene_draw_secondary_pose(entry->owner,r,banks,3,first,second,entry->pose);
+ return r->native_error?EIO:0;
 }
