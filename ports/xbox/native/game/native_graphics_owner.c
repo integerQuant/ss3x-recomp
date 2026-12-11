@@ -1,4 +1,5 @@
 #include "native_graphics_owner.h"
+#include "host_frame_profile.h"
 #include "native_graphics_wait.h"
 #include "native_graphics_display.h"
 #include "native_renderer_targets.h"
@@ -83,7 +84,7 @@ int ssx3_renderer_clear(struct ssx3_renderer *r,const uint8_t rgba[4],float dept
     return ssx3_renderer_frame_clear_targets(r,&clear);
 }
 
-int ssx3_renderer_frame_present(struct ssx3_renderer *r)
+static int frame_present_run(struct ssx3_renderer *r,ssx3_native_graphics_receipt *profile_receipt)
 {
     struct ssx3_graphics *g=r->graphics;
     if(g->failed||g->present_active||g->display_reset_active||g->draw_active||g->clear_active||g->aa_active||g->aa_source_hold)return 0;
@@ -95,10 +96,21 @@ int ssx3_renderer_frame_present(struct ssx3_renderer *r)
     ssx3_native_graphics_outcome result=ssx3_graphics_join_operation(g->producer,
         ssx3_startup_native_graphics_present(g->producer,0,&receipt),&receipt);
     g->present_active=ssx3_startup_native_graphics_operation_pending(g->producer)>0;
-    if (result.code == SSX3_NATIVE_GRAPHICS_OK && receipt.complete && !g->present_active) return 1;
+    if (result.code == SSX3_NATIVE_GRAPHICS_OK && receipt.complete && !g->present_active) {if(profile_receipt)*profile_receipt=receipt;return 1;}
     if (!result.code) result.code=SSX3_NATIVE_GRAPHICS_STATE;
     if (!g->failed) { g->first_failure=result; g->failed=1; }
     return 0;
+}
+
+int ssx3_renderer_frame_present(struct ssx3_renderer *r)
+{
+ if(!ssx3_frame_profile_enabled())return frame_present_run(r,NULL);
+ struct ssx3_frame_profile_stamp start=ssx3_frame_profile_now();ssx3_native_graphics_receipt receipt={0};
+ int ok=frame_present_run(r,&receipt);struct ssx3_frame_profile_stamp end=ssx3_frame_profile_now();
+ ssx3_frame_profile_log("NATIVE_SOURCE_FRAME renderer=%llu core=%llu owner=%llu publication=%llu cycle=%u frame_number=%d start_ns=%llu monotonic_ns=%llu wall_ns=%llu cpu_ns=%llu clock_valid=%u result=%d complete=%u acknowledged=%u\n",
+  (unsigned long long)(uintptr_t)r,(unsigned long long)receipt.core_generation,(unsigned long long)receipt.present.owner_generation,(unsigned long long)receipt.present.publication_id,r->frame_sequence,r->frame_number,
+  (unsigned long long)start.wall_ns,(unsigned long long)end.wall_ns,(unsigned long long)ssx3_frame_profile_delta(start.wall_ns,end.wall_ns),(unsigned long long)ssx3_frame_profile_delta(start.cpu_ns,end.cpu_ns),ssx3_frame_profile_valid(start,end),ok,receipt.complete,receipt.present_acknowledged);
+ return ok;
 }
 
 static int image_call(struct ssx3_graphics *g, struct ssx3_native_image_call *call)

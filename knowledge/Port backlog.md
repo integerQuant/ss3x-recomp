@@ -50,7 +50,7 @@ actor families and one/two-player paths supported by the target game.
 - [ ] Q5 — **Open:** one native FP policy per thread, preserving required arithmetic widths/order/rounding without a guest FP machine.
 - [ ] Q6 — **Open:** every required typed service and caller preserves actual effects, errors and retirement.
 - [ ] Q7 — **Open:** retire compatibility/guards only after their complete native backing and consumers exist.
-- [ ] Q8 — **Open:** sustained stability and measured rendering, audio and movie timing against original behavior. Metro City now has scoped CPU call-stack and real retired-command GPU interval evidence, but exact frame association remains open. Process/DRM samplers lost coverage before racing; collect sustained resident/peak memory, per-process VRAM and frame-critical waits before revising memory budgets; the owner proposes a provisional 2 GB RAM target. See [graphics presentation](Graphics%20presentation.md#resource-use-and-budgets).
+- [ ] Q8 — **Open:** sustained stability and measured rendering, audio and movie timing against original behavior. Metro City now has actual Source/API frame-series, renderer/loop stages, course-position bins, MangoHud CSV, CPU call stacks and complete process/DRM sampling. Two sustained slow regions are measured; original draw-policy activation and late renderer handoff/batch costs need attribution before optimization. Exact GPU-content mapping and broader sustained memory acceptance remain open; the owner proposes a provisional 2 GB RAM target. See [graphics presentation](Graphics%20presentation.md#resource-use-and-budgets).
 
 ## Release preparation
 

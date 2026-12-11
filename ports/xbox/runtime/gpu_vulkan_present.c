@@ -2,6 +2,7 @@
 #include "gpu_vulkan_present_draw.h"
 #include "gpu_gl_surface.h"
 #include "host_video_limits.h"
+#include "host_frame_profile.h"
 #include <SDL.h>
 #include <SDL_vulkan.h>
 #include <stdlib.h>
@@ -462,7 +463,13 @@ static enum ssx3_vk_status execute(ssx3_vk_present *p,const unsigned char *data,
   VkSwapchainPresentFenceInfoEXT f={.sType=VK_STRUCTURE_TYPE_SWAPCHAIN_PRESENT_FENCE_INFO_EXT,.swapchainCount=1,.pFences=&p->retired[p->index]};
   VkPresentInfoKHR info={.sType=VK_STRUCTURE_TYPE_PRESENT_INFO_KHR,.pNext=&f,.waitSemaphoreCount=1,.pWaitSemaphores=&p->ready[p->index],.swapchainCount=1,.pSwapchains=&p->swapchain,.pImageIndices=&p->index};
   p->present_in_use=1;p->has_present_retirement_result=0;
-  VkResult r=vkQueuePresentKHR(p->core->queue,&info);p->effect.present_invoked=1;p->effect.present_result=r;
+  unsigned profiling=ssx3_frame_profile_enabled();
+  struct ssx3_frame_profile_stamp start={0},end={0};if(profiling)start=ssx3_frame_profile_now();
+  VkResult r=vkQueuePresentKHR(p->core->queue,&info);
+  if(profiling){end=ssx3_frame_profile_now();ssx3_frame_profile_log("NATIVE_PRESENT_TIMING context=%llu presenter=%p submission=%llu start_ns=%llu monotonic_ns=%llu wall_ns=%llu cpu_ns=%llu clock_valid=%u result=%d accepted=%u\n",
+   (unsigned long long)p->core->owner_cookie,(void *)p,(unsigned long long)p->effect.submission,(unsigned long long)start.wall_ns,(unsigned long long)end.wall_ns,
+   (unsigned long long)ssx3_frame_profile_delta(start.wall_ns,end.wall_ns),(unsigned long long)ssx3_frame_profile_delta(start.cpu_ns,end.cpu_ns),ssx3_frame_profile_valid(start,end),(int)r,(unsigned)(r==VK_SUCCESS||r==VK_SUBOPTIMAL_KHR));}
+  p->effect.present_invoked=1;p->effect.present_result=r;
   if(r==VK_SUCCESS||r==VK_SUBOPTIMAL_KHR||r==VK_ERROR_OUT_OF_DATE_KHR||r==VK_ERROR_SURFACE_LOST_KHR||r==VK_ERROR_FULL_SCREEN_EXCLUSIVE_MODE_LOST_EXT||r==VK_ERROR_PRESENT_TIMING_QUEUE_FULL_EXT){
    p->queued=1;p->acquired=0;p->present_pending[p->index]=1;
    p->effect.present_accepted=r==VK_SUCCESS||r==VK_SUBOPTIMAL_KHR;p->effect.suboptimal|=r==VK_SUBOPTIMAL_KHR;

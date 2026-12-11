@@ -668,6 +668,14 @@ parsing/deduplication, actual process RSS collection, preserved zero/nonzero exi
 timeout cleanup and nonfatal log I/O failure. No new game resource measurements
 or exact game-frame GPU timings are established by those monitoring checks.
 
+The later frame time-series Metro City route has complete half-second process/DRM
+sampling: reported process RSS high-water about 284 MiB, sampled per-process
+resident VRAM about 257 MiB and GTT about 19 MiB, with no swap. Vulkan tracked
+reservations peaked near 254 MiB with no budget refusals or arena fallbacks.
+These are finite-run measurements, include overlay/profiling overhead, and remain
+distinct categories rather than additive unique memory. They do not establish a
+whole-game memory bound or exclude short-lived pressure between samples.
+
 The owner proposes a 2 GB RAM target. Treat it as a provisional working-set goal
 pending representative course measurements. Before changing allocation budgets,
 measure process resident/peak memory, Vulkan live/peak reservations, per-process
@@ -701,7 +709,8 @@ record/submit/wait samples. They exclude unavailable queries and invalid CPU
 clocks; saturated counters and zero timestamps must not be differenced. The
 streams share a queue and must not be summed as exclusive GPU activity. Exact
 game-frame association remains open. The corrected CPU periodic trigger is
-source-reviewed and production-title compiled; its new emission was not rerun.
+source-reviewed, production-title compiled and exercised in the frame time-series
+capture below.
 
 This implementation follows the [Vulkan query contract](https://docs.vulkan.org/spec/latest/chapters/queries.html).
 Source and independent lifecycle reviews and production-title compilation passed.
@@ -754,35 +763,73 @@ second-physics-phase refusal and cleanup outcome are recorded in
 [gameplay status](Gameplay%20status.md). No further game launch is authorized.
 Successful return/reentry and correct geometry remain open.
 
+## Frame time-series capture
+
+`SSX3_PROFILE_TIMESERIES=1` adds integer-only, errno-preserving monotonic and thread
+CPU diagnostics. [The Source loop](../ports/xbox/native/game/native_game_loop.c)
+records complete calls and nested dispatch/service/wait/update/draw durations.
+[Renderer cycles](../ports/xbox/native/game/native_renderer_frame.c) record prepare,
+lock, prior-tail, present, capture, clear/fog, sort, early-current, flush, texture
+reap and unlock costs. Default play leaves tracing disabled; no waits, clocks,
+GPU completion or game arithmetic are substituted.
+
+[Source present markers](../ports/xbox/native/game/native_graphics_owner.c) copy
+only actual completed publication/ACK receipts. [Vulkan API markers](../ports/xbox/runtime/gpu_vulkan_present.c)
+surround actual queue-present attempts, retaining success/suboptimal acceptance
+and real failures. API presents can include retained Replay; an ACK is not a
+scanout timestamp. Renderer cycles also span work across publications, so their
+sequence number is not invented as a rendered-content identity.
+
+Completed scene calls publish raw course-distance and position bits for actual
+human roster entries. Floating-point conversion and course percentages occur
+offline. The [analyzer](../ports/xbox/scripts/frame_timeseries.py) emits CSV,
+PNG/SVG plots and course-bin median/p95/p99/max intervals. It deduplicates valid
+ACK identities, retains separate clock domains, excludes invalid clocks and
+clipped intervals, and attaches only matching-renderer past course markers with
+an explicit age limit. Dirty/unknown/transition boundaries split course epochs.
+Nested loop phases and command/wait spans overlap and must not be added as
+exclusive frame costs. MangoHud CSV stays on its own logging-relative time axis.
+
+Use `--native-log`, optional `--mangohud`, `--output-dir` and optional monotonic
+`--begin`/`--end` with the analyzer. Enable MangoHud at the actual title command,
+using the installed wrapper and a capture-specific writable logging directory;
+keep presentation/FPS/filter overrides unset. Run through the shared validation
+workflow and preserve executable identity. Per-frame logging, queries, overlay
+and CPU sampling add overhead. Main/independent source reviews, nine isolated
+parser/plot boundary cases, production-title compilation and the real capture
+below passed. Exact GPU-command-to-content-frame identity remains open.
+
 ## Metro City performance evidence
 
-One controlled Single Event route reached 41% before ordinary close and full
-retirement succeeded. The measured configuration was 1920×1080 borderless output,
-SSAA with 3840×2160 backing, High terrain and 16× anisotropy. Three intervals
-exclude capture boundaries; source and executable remained frozen for the run.
-This is partial-course evidence with profiling overhead, not whole-course 60 FPS
-acceptance or MSAA rendering qualification.
+The latest controlled capture measured about 236 seconds of ordinary single-player
+riding from 4.1% through 98.4% course progress, then ordinary close/retirement exited
+0. Settings were 1920×1080 borderless output, SSAA with 3840×2160 backing, High
+terrain, 16× anisotropy and FIFO. Source stayed frozen. Native Source ACK and
+accepted Vulkan API counts both equal 13,213 for the selected interval; MangoHud
+also recorded its own frame series. This does not qualify MSAA or finish/results.
 
-The leading sampled user CPU leaves were numeric `raise_inexact` about 6.3%,
-`runtime_draw_prepare` 6.1% and mesh vertex decoding 5.5%. Callers connect the
-numeric work to rider/pose simulation, draw preparation to native Vulkan object
-setup, and mesh normalization to command-bank mesh submission. These are shares
-of sampled on-CPU userspace, not frame wall-time. No single dominant compute
-routine was established; kernel time and off-CPU waits are outside that sample.
+Two sustained regions are measured:
 
-Across the early/middle/tunnel intervals, the renderer stream accumulated about
-200/236/243 ms of GPU command span per wall second, with 236/267/271 ms of CPU
-fence waiting. The presenter separately accumulated about 14–15 ms of GPU span
-per second. Queries had no unavailable results. These command spans include
-copies and Replay and share a queue; their time and CPU waiting overlap. They do
-not establish exclusive GPU occupancy, exact game-frame cost or the cause of each
-missed frame. Next attribution needs game-frame identity across Source/Main,
-command submission, Replay and presentation pacing before selecting a wait fix.
-Repeated mesh decoding and draw setup are measured CPU optimization candidates.
+| Course progress | Measured interval / cadence | Connected evidence |
+| --- | --- | --- |
+| 10.2–22.5% | Mean 33.34 ms, 30.0 FPS over 26.6 seconds | Every loop consumed two update ticks per draw. Mean loop wait was 19.0 ms, draw 13.1 ms and Source thread CPU 2.8 ms. Game update ticks continued near 60/s. |
+| 93.0–98.4% | Mean 22.96 ms, 43.6 FPS over 9.0 seconds | Early-current command-bank execution averaged 18.3 ms wall and 2.6 ms Source CPU. The complete renderer cycle averaged 21.8 ms; the loop had no ordinary execution wait. |
 
-Vulkan tracked reservations peaked near 254 MiB, with no budget refusals or arena
-fallbacks. Process/DRM and supplemental thread samplers stopped on a storage I/O
-failure before the race; their peaks do not describe race RAM/VRAM or CPU use.
-The failed initial menu profile is excluded; the later course CPU capture has
-zero lost samples. Raw coverage, exact binaries and preservation/recovery details
-remain in local context. No further game run is authorized.
+Most intervening frames stay near 16.7 ms. The first region's fixed two-update
+cadence is consistent with the original spatial draw-rate gate: for one view,
+a camera setting above 0.9 selects drawing only after more than one update.
+The native branch matches original code. The capture did not log that policy,
+setting value or view count, so its activation in this window remains an
+inference. Observe those values before changing this original policy.
+
+The late region has a renderer submission/execution cost beyond the 60 FPS
+budget; Source is mostly blocked inside that stage rather than doing simulation
+arithmetic. Continue through mesh submission, Main image rendezvous, batch work
+and real fences to isolate the waits and reduce repeated work. It is not yet
+attributed to one shader, CPU routine or Vulkan operation. The short late CPU
+sample has 135 samples and is a lead, not a per-routine bottleneck proof.
+
+Resource collection completed in this capture; see [resources](#resource-use-and-budgets).
+Raw CSV/perf data, plots, binaries, parser evidence, original-policy proof and
+preservation records remain outside Git in local context. The requested capture
+is complete and no further game run is scoped.

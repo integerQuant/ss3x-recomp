@@ -1,4 +1,6 @@
 #include "native_gameplay_scene_draw.h"
+#include "host_frame_profile.h"
+#include "native_player_owner.h"
 #include "native_gameplay_owner.h"
 #include "native_gameplay_world.h"
 #include "native_gameplay_world_draw.h"
@@ -241,8 +243,27 @@ int ssx3_native_gameplay_scene_draw(struct ssx3_native_gameplay_state *g)
  struct ssx3_renderer_process *rp=g&&g->process&&g->process->startup?g->process->startup->renderer_process:NULL;
  struct ssx3_renderer *r=rp&&rp->renderer?&rp->renderer->renderer:NULL;
  enum ssx3_render_layer layer=r?r->command_layer:SSX3_RENDER_LAYER_SCENE;
+ struct ssx3_frame_profile_stamp start=ssx3_frame_profile_now();
  int e=scene_draw_frame(g);if(r)r->command_layer=layer;
  if(e&&g&&!g->scene_frame.stage)g->scene_frame.antialiasing=g->scene_frame.terrain_detail=g->scene_frame.terrain_detail_valid=0;
+ if(start.wall_ns&&g&&g->constructed&&g->process&&r){
+  struct ssx3_frame_profile_stamp end=ssx3_frame_profile_now();
+  ssx3_frame_profile_log("NATIVE_SCENE_FRAME gameplay=%llu renderer=%llu cycle=%u monotonic_ns=%llu start_ns=%llu wall_ns=%llu cpu_ns=%llu clock_valid=%u result=%d stage=%u transition=%u player_tick=%u\n",
+   (unsigned long long)(uintptr_t)g,(unsigned long long)(uintptr_t)r,r->frame_sequence,(unsigned long long)end.wall_ns,(unsigned long long)start.wall_ns,
+   (unsigned long long)ssx3_frame_profile_delta(start.wall_ns,end.wall_ns),(unsigned long long)ssx3_frame_profile_delta(start.cpu_ns,end.cpu_ns),ssx3_frame_profile_valid(start,end),e,g->scene_frame.stage,g->scene_frame.transition,g->players?g->players->tick:0);
+  if(!e&&g->players&&g->process&&g->players->player_count>=0&&g->players->player_count<=6){
+   const struct ssx3_course_progress *progress=&g->process->course_progress;
+   for(int32_t i=0;i<g->players->player_count;i++){
+    const struct ssx3_player *player=g->players->players[i];if(!player||(player!=g->players->humans[0]&&player!=g->players->humans[1]))continue;
+    unsigned known=progress->enabled&&!progress->reset_pending&&progress->geometry!=NULL;
+    uint32_t total=0,distance=0,remaining=0,position[3]={0};int32_t segment=-1;
+    if(known){memcpy(&total,&progress->geometry->total_distance,4);memcpy(&distance,&progress->rows[i].distance,4);segment=progress->rows[i].segment;}
+    memcpy(&remaining,&player->track.course_remaining,4);memcpy(position,player->motion.position,sizeof position);
+    ssx3_frame_profile_log("NATIVE_COURSE_MARKER gameplay=%llu renderer=%llu course=%llu cycle=%u monotonic_ns=%llu player=%d player_tick=%u manager_state=%d transition=%u progress_known=%u progress_dirty=%u segment=%d total_bits=%08x distance_bits=%08x remaining_bits=%08x x_bits=%08x y_bits=%08x z_bits=%08x\n",
+     (unsigned long long)(uintptr_t)g,(unsigned long long)(uintptr_t)r,(unsigned long long)(uintptr_t)g->course,r->frame_sequence,(unsigned long long)end.wall_ns,i,g->players->tick,g->players->state,g->scene_frame.transition,known,progress->rows[i].dirty,segment,total,distance,remaining,position[0],position[1],position[2]);
+   }
+  }
+ }
  return e;
 }
 

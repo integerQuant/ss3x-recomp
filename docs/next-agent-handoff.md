@@ -7,33 +7,32 @@ PR #2 merged; Settings/widescreen branch active. Uber deferred. No further runs.
 
 ## Current checkpoint
 
-The authorized single Metro City profile reached 41% and ordinary close/retirement
-exited 0. Actual settings: 1080p borderless output, SSAA 3840×2160 backing, High
-terrain, 16× anisotropy, FIFO. Source stayed frozen. CPU perf lost no samples;
-real GPU command cumulative totals were exercised with no unavailable queries.
-Leading sampled user CPU leaves are numeric exception work (~6.3%), Vulkan draw
-preparation (~6.1%) and mesh decode (~5.5%). GPU spans are ~200–243 ms/s, with
-renderer CPU fence waits ~236–271 ms/s. These are not exclusive GPU busy or frame
-wall-times. Full game-frame critical-path attribution and FPS cause remain open.
+The requested native/MangoHud frame-series capture is complete. One Metro City
+run reached 98.4% and ordinary close/retirement exited 0. Source stayed frozen;
+current 1080p borderless/SSAA3840×2160/High/16×AF/FIFO, copied sparse saves and
+isolated correct SDL preferences. Original media/saves/video config are preserved.
+Source ACK/API counts both 13,213 across 236 seconds; MangoHud CSV, course/raw
+position markers, loop wall/thread CPU, renderer stages, GPU intervals and perf
+are retained. Nine parser/plot cases and optimized Debug title build passed,
+parallel 4/audits 0. Actual resource sampling completed; no swap/budget refusals.
 
-Storage filled before racing because the save copy expanded sparse images.
-Restoring zero holes preserved bytes and freed the copied allocation before the
-course recording. Original saves/settings/media are unchanged. Initial menu perf
-and incomplete resource sampling are excluded; no race RAM/VRAM claim. Recovery
-binary is back in persistent local archive. Raw evidence/hashes are in context.
-
-The simulation periodic logger used a counter reset by scene draw and emitted
-no rows; fixed to monotonic 1 Hz individual-call sampling. Final title build and
-frozen preflight passed, parallel 4/audits 0. That logger correction was not run.
-MSAA remains reintegrated; this SSAA route does not qualify MSAA output.
+Measured slow regions: 10.2–22.5% ~33.34ms/30FPS, every loop2updates with ~19ms
+execution wait; game ticks remain ~60/s. The original kind8 camera-map draw gate
+could cause this cadence, but policy/value/view count were not recorded: inference
+only. At 93.0–98.4%, ~22.96ms/43.6FPS, early-current execution costs ~18.3ms wall
+and ~2.6ms Source CPU; renderer cycle ~21.8ms and loop execution wait zero.
+Most intervening frames are near16.7ms. Full plots/CSV/bins and original/static
+proof, hashes, current binary and exact receipts are in local context.
 
 ## Next work
 
-Trace game-frame identity through Source/Main, draw/capture/Replay submissions,
-fence retirement and presentation deadlines. Then evaluate measured mesh decode
-and Vulkan object reuse while preserving native FP/ownership and original clocks.
-Export audit confirms highest mip in selected single-mip Xbox records. No larger
-same-named course-art alternative found; differently named/streamed alternatives
-remain open. Pillow/native RGB565 rounding differs by at most one channel level.
+Observe actual draw_policy/kind8 value/view count before changing the retail
+region gate. Trace late early-current mesh submission, Main image rendezvous,
+GPU batch/real fence costs and reduce demonstrated repeated work. No FPS fix has
+been applied or qualified. Exact GPU-content identity remains open; renderer
+cycles span publications, API can replay, ACK/API timestamps are not scanout.
+Nested CPU phases and GPU/CPU wait spans overlap. Mango CSV has its own origin.
+Commit coherent source/docs after final staged review. Capture authorization is
+consumed. MSAA remains reintegrated; SSAA recording does not qualify its output.
 Broader LOD/distance/input/90 Hz, seams/fireworks, finish/ice-tunnel, lifecycle/audio
 and sky work remain open. Media/builds/saves/evidence stay outside Git.
