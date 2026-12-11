@@ -7,7 +7,7 @@
 #include <string.h>
 /* 2055E0 uses the reconstructed native CRT exp and its real error effects.
  * Complete game-state/input callers remain required before activation. */
-struct loop_profile {uint64_t dispatch_ns,service_ns,wait_ns,update_ns,draw_ns;unsigned valid;};
+struct loop_profile {uint64_t dispatch_ns,service_ns,wait_ns,update_ns,draw_ns,draw_attempts,draw_declines,retail_gate_bypasses;unsigned valid;};
 static _Thread_local struct loop_profile *loop_profile_active;
 static uint64_t loop_profile_begin(void)
 {return loop_profile_active?ssx3_frame_profile_clock(CLOCK_MONOTONIC):0;}
@@ -164,8 +164,15 @@ static int loop_frame_run(struct ssx3_native_game_loop *g,int *running,int *erro
     if(g->input_observer)g->input_observer(g->input_observer_context);
     if(!service(g,error))return 0;
    }while(ssx3_native_process_input_consume(g->input));
-   int should_draw=(g->draw_policy==1&&signed_bits(iterations)>1)||(g->draw_policy==0&&iterations!=0);
-   if(should_draw){uint64_t profile_start=loop_profile_begin();struct ssx3_native_game_state_result draw=g->current->ops->draw(g->current);if(loop_profile_active)loop_profile_add(&loop_profile_active->draw_ns,profile_start);if(!state_result(draw,error))return 0;should_draw=draw.value;}
+   int should_draw=iterations!=0;
+   if(should_draw){
+    if(loop_profile_active){
+     loop_profile_active->draw_attempts=ssx3_frame_profile_sum(loop_profile_active->draw_attempts,1);
+     if(g->draw_policy==1&&signed_bits(iterations)<=1)loop_profile_active->retail_gate_bypasses=ssx3_frame_profile_sum(loop_profile_active->retail_gate_bypasses,1);
+    }
+    uint64_t profile_start=loop_profile_begin();struct ssx3_native_game_state_result draw=g->current->ops->draw(g->current);if(loop_profile_active)loop_profile_add(&loop_profile_active->draw_ns,profile_start);if(!state_result(draw,error))return 0;should_draw=draw.value;
+    if(loop_profile_active&&!should_draw)loop_profile_active->draw_declines=ssx3_frame_profile_sum(loop_profile_active->draw_declines,1);
+   }
    if(should_draw){
     if(!service(g,error))return 0;
     enum ssx3_numeric_order cmp=ssx3_native_original_compare_f32(g->rate,0.0f);
@@ -182,10 +189,11 @@ int ssx3_native_game_loop_frame(struct ssx3_native_game_loop *g,int *running,int
  struct ssx3_frame_profile_stamp start=ssx3_frame_profile_now();
  uint32_t before=atomic_load_explicit(&g->game_updates,memory_order_relaxed),mode=g->mode;uintptr_t state=(uintptr_t)g->current;
  int ok=loop_frame_run(g,running,error);struct ssx3_frame_profile_stamp end=ssx3_frame_profile_now();loop_profile_active=prior;
- ssx3_frame_profile_log("NATIVE_LOOP_FRAME loop=%llu state_before=%llu state_after=%llu mode_before=%u mode_after=%u updates_before=%u updates_after=%u start_ns=%llu monotonic_ns=%llu wall_ns=%llu cpu_ns=%llu clock_valid=%u phases_valid=%u result=%d running=%d error=%d dispatch_ns=%llu service_ns=%llu wait_ns=%llu update_ns=%llu draw_ns=%llu\n",
+ ssx3_frame_profile_log("NATIVE_LOOP_FRAME loop=%llu state_before=%llu state_after=%llu mode_before=%u mode_after=%u updates_before=%u updates_after=%u start_ns=%llu monotonic_ns=%llu wall_ns=%llu cpu_ns=%llu clock_valid=%u phases_valid=%u result=%d running=%d error=%d dispatch_ns=%llu service_ns=%llu wait_ns=%llu update_ns=%llu draw_ns=%llu retail_draw_policy=%u draw_attempts=%llu draw_declines=%llu retail_gate_bypasses=%llu\n",
   (unsigned long long)(uintptr_t)g,(unsigned long long)state,(unsigned long long)(uintptr_t)g->current,mode,g->mode,before,atomic_load_explicit(&g->game_updates,memory_order_relaxed),
   (unsigned long long)start.wall_ns,(unsigned long long)end.wall_ns,(unsigned long long)ssx3_frame_profile_delta(start.wall_ns,end.wall_ns),(unsigned long long)ssx3_frame_profile_delta(start.cpu_ns,end.cpu_ns),ssx3_frame_profile_valid(start,end),profile.valid,ok,ok?*running:0,*error,
-  (unsigned long long)profile.dispatch_ns,(unsigned long long)profile.service_ns,(unsigned long long)profile.wait_ns,(unsigned long long)profile.update_ns,(unsigned long long)profile.draw_ns);
+  (unsigned long long)profile.dispatch_ns,(unsigned long long)profile.service_ns,(unsigned long long)profile.wait_ns,(unsigned long long)profile.update_ns,(unsigned long long)profile.draw_ns,g->draw_policy,
+  (unsigned long long)profile.draw_attempts,(unsigned long long)profile.draw_declines,(unsigned long long)profile.retail_gate_bypasses);
  return ok;
 }
 int ssx3_native_game_loop_run(struct ssx3_native_game_loop *g,struct ssx3_native_game_state *first,int *error)

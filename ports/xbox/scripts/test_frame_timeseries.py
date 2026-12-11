@@ -3,7 +3,7 @@ from pathlib import Path
 import struct
 import unittest
 
-from frame_timeseries import analyze, attach_course, course_markers, gpu_intervals, intervals, read_mangohud, read_native
+from frame_timeseries import GRAPHICS_COUNTERS, IMAGE_COUNTERS, analyze, attach_course, course_markers, gpu_intervals, graphics_intervals, image_intervals, image_operations, intervals, read_mangohud, read_native
 
 
 def bits(value):
@@ -129,6 +129,63 @@ class FrameTimeseriesTests(unittest.TestCase):
                            'monotonic_ns=0 clock_valid=0 result=1 complete=1 acknowledged=1\n')
             with self.assertRaisesRegex(ValueError, 'valid clock'):
                 analyze(log, Path(folder) / 'output', plots=False)
+
+    def test_graphics_counter_resets_gaps_owners_and_saturation(self):
+        def row(time, cycle, value, graphics=1):
+            return dict.fromkeys(GRAPHICS_COUNTERS, value) | {'graphics': graphics, 'renderer': 2,
+                    'monotonic_ns': time, 'cycle': cycle, 'cache_count': 384, 'cache_max': 384}
+        values = graphics_intervals([row(1, 1, 10), row(2, 2, 20), row(3, 3, 1),
+                                     row(4, 5, 3), row(5, 6, 4, graphics=5),
+                                     row(6, 6, (1 << 64) - 1), row(7, 1, 0)])
+        self.assertEqual(len(values), 2)
+        self.assertEqual(values[0]['batches'], 10)
+        self.assertEqual(values[0]['packets_per_batch'], 1)
+        self.assertTrue(values[0]['continuous'])
+        self.assertFalse(values[1]['continuous'])
+        self.assertEqual(values[1]['batches'], 2)
+
+    def test_image_sparse_operations_owners_errors_and_saturation(self):
+        def row(time, value, operation=17, factory=4):
+            return dict.fromkeys(IMAGE_COUNTERS, value) | {'core': 1, 'core_generation': 2,
+                    'factory': factory, 'renderer': 3, 'operation': operation, 'monotonic_ns': time}
+        rows = [row(1, 0), row(10, 2), row(11, 0, operation=2), row(12, 7),
+                row(13, 9, factory=5), row(14, 1), row(15, (1 << 64) - 1)]
+        values = image_intervals(rows)
+        self.assertEqual(len(values), 2)
+        self.assertEqual(values[0]['source_calls'], 2)
+        self.assertEqual(values[1]['source_calls'], 5)
+        self.assertEqual(values[1]['interval_start_ns'], 10)
+        totals = image_operations(values)
+        self.assertEqual(totals[0]['source_calls'], 7)
+        self.assertEqual(totals[0]['transport_errors'], 7)
+        self.assertEqual(totals[0]['main_status_nonzero'], 7)
+        self.assertAlmostEqual(totals[0]['main_wall_mean_ms'], .000001)
+
+    def test_attribution_exports_and_clipped_counter_exclusion(self):
+        import csv
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            log = root / 'attribution.log'
+            def totals(time, value):
+                fields = ' '.join(f'{key}={value}' for key in IMAGE_COUNTERS)
+                return (f'NATIVE_IMAGE_TOTALS core=1 core_generation=2 factory=4 renderer=2 '
+                        f'operation=17 monotonic_ns={time} {fields}\n')
+            log.write_text('NATIVE_SOURCE_FRAME renderer=2 core=3 owner=4 publication=1 '
+                           'monotonic_ns=3000000000 clock_valid=3 result=1 complete=1 acknowledged=1\n'
+                           'NATIVE_DRAW_POLICY loop=1 renderer=2 monotonic_ns=2000000000 '
+                           'setting_known=1 setting_bits=3f800000 query_x_bits=41200000 query_y_bits=41a00000 retail_draw_policy=1\n'
+                           + totals(1_000_000_000, 0) + totals(2_000_000_000, 10) + totals(3_000_000_000, 20))
+            result = analyze(log, root / 'output', begin=1.5, plots=False)
+            self.assertEqual(len(result['image_operations']), 1)
+            self.assertEqual(result['image_operations'][0]['source_calls'], 10)
+            with (root / 'output/image-intervals.csv').open() as stream:
+                intervals = list(csv.DictReader(stream))
+            self.assertEqual(len(intervals), 1)
+            self.assertEqual(intervals[0]['interval_start_ns'], '2000000000')
+            with (root / 'output/draw-policy.csv').open() as stream:
+                policy = list(csv.DictReader(stream))
+            self.assertEqual(policy[0]['setting_value'], '1.0')
+            self.assertEqual(policy[0]['query_y'], '20.0')
 
 
 if __name__ == '__main__':

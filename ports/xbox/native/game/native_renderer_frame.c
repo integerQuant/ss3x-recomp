@@ -137,6 +137,7 @@ void ssx3_native_renderer_frame(struct ssx3_renderer *r,struct ssx3_command_bank
  if(!ssx3_frame_profile_enabled()){renderer_frame_run(r,banks,NULL);return;}
  struct renderer_profile profile={.valid=3};profile.start=profile.last=ssx3_frame_profile_now();
  uint32_t before=r->frame_sequence;renderer_frame_run(r,banks,&profile);renderer_profile_stage(&profile,11);
+ ssx3_graphics_profile_snapshot(r->graphics,r,before);
  ssx3_frame_profile_log("NATIVE_RENDERER_FRAME renderer=%llu cycle_before=%u cycle_after=%u frame_number=%d start_ns=%llu monotonic_ns=%llu wall_ns=%llu cpu_ns=%llu clock_valid=%u result=%d prepare_ns=%llu lock_ns=%llu tail_ns=%llu present_ns=%llu capture_ns=%llu clear_ns=%llu sort_ns=%llu early_ns=%llu flush_ns=%llu reap_ns=%llu unlock_ns=%llu prepare_cpu_ns=%llu lock_cpu_ns=%llu tail_cpu_ns=%llu present_cpu_ns=%llu capture_cpu_ns=%llu clear_cpu_ns=%llu sort_cpu_ns=%llu early_cpu_ns=%llu flush_cpu_ns=%llu reap_cpu_ns=%llu unlock_cpu_ns=%llu\n",
   (unsigned long long)(uintptr_t)r,before,r->frame_sequence,r->frame_number,(unsigned long long)profile.start.wall_ns,(unsigned long long)profile.last.wall_ns,
   (unsigned long long)ssx3_frame_profile_delta(profile.start.wall_ns,profile.last.wall_ns),(unsigned long long)ssx3_frame_profile_delta(profile.start.cpu_ns,profile.last.cpu_ns),profile.valid,r->native_error,

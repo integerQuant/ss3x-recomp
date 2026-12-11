@@ -2,6 +2,7 @@
 #include "native_sound_script_music.h"
 #include "native_gameplay_scene_draw.h"
 #include "native_production_game_module.h"
+#include "host_frame_profile.h"
 #include "native_game_loop.h"
 #include "native_gameplay_loader.h"
 #include "native_gameplay_owner.h"
@@ -145,6 +146,14 @@ static int update_frame(struct production_module *m,int *completed)
   if(g->views->active_count>1)loop->draw_policy=1;
   else {struct ssx3_player_effect_setting *setting=g->effect_settings->records[6].settings[4];if(!setting||setting->kind!=8)return ENODATA;
    loop->draw_policy=ssx3_native_original_compare_f32(setting->current[0],0x1.ccccccp-1f)==SSX3_NUM_GREATER;}
+  if(ssx3_frame_profile_enabled()){
+   struct ssx3_player_effect_setting *setting=g->effect_settings->records[6].settings[4];
+   unsigned known=setting&&setting->kind==8;uint32_t value=0,position[2]={0};
+   if(known){memcpy(&value,&setting->current[0],4);memcpy(&position[0],&setting->previous_x,4);memcpy(&position[1],&setting->previous_y,4);}
+   ssx3_frame_profile_log("NATIVE_DRAW_POLICY loop=%llu gameplay=%llu renderer=%llu monotonic_ns=%llu updates=%u views=%zu retail_draw_policy=%u setting_known=%u setting_bits=%08x query_x_bits=%08x query_y_bits=%08x layer_now_known=%u layer_now=%u\n",
+    (unsigned long long)(uintptr_t)loop,(unsigned long long)(uintptr_t)g,(unsigned long long)(uintptr_t)p->frontend->renderer,(unsigned long long)ssx3_frame_profile_clock(CLOCK_MONOTONIC),atomic_load_explicit(&loop->game_updates,memory_order_relaxed),
+    (size_t)g->views->active_count,loop->draw_policy,known,value,position[0],position[1],known&&setting->world!=NULL,known&&setting->world?setting->world->current_layer:0);
+  }
   g->update_frame.stage=1;
  }
  if(g->update_frame.stage==1){struct ssx3_native_file_result result={0};int native=0;

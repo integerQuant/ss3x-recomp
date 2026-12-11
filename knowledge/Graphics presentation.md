@@ -815,19 +815,48 @@ Two sustained regions are measured:
 | 10.2–22.5% | Mean 33.34 ms, 30.0 FPS over 26.6 seconds | Every loop consumed two update ticks per draw. Mean loop wait was 19.0 ms, draw 13.1 ms and Source thread CPU 2.8 ms. Game update ticks continued near 60/s. |
 | 93.0–98.4% | Mean 22.96 ms, 43.6 FPS over 9.0 seconds | Early-current command-bank execution averaged 18.3 ms wall and 2.6 ms Source CPU. The complete renderer cycle averaged 21.8 ms; the loop had no ordinary execution wait. |
 
-Most intervening frames stay near 16.7 ms. The first region's fixed two-update
-cadence is consistent with the original spatial draw-rate gate: for one view,
-a camera setting above 0.9 selects drawing only after more than one update.
-The native branch matches original code. The capture did not log that policy,
-setting value or view count, so its activation in this window remains an
-inference. Observe those values before changing this original policy.
+Most intervening frames stay near 16.7 ms. Original code has an explicit regional
+draw-rate gate: for one view, camera channel 8 above 0.9 requires more than one
+update before drawing; multiple views also request it. A read-only decode of the
+authentic Metro City map finds zero-transition values 1 and 0. Saved **player**
+positions enter/leave the value-1 area at 10.08%/22.42%, closely matching the
+measured slowdown. This strengthens the gate explanation, but camera position,
+selected layer and actual policy were not logged, so runtime activation remains
+unproven. Two updates per draw alone do not prove a gate.
+
+Under the owner's request to remove this restriction, the native loop now permits
+drawing after any nonzero consumed update. The original camera policy is still
+calculated for optional diagnostics. Input sampling, 60 Hz simulation, catch-up,
+renderer readiness, real draw declines, state transitions and error/close handling
+remain in place. This is an intentional departure from retail throttling, not
+independent rendering or the proposed 90 Hz physics adaptation. Source review is
+complete and the optimized Debug production title compiles. Twelve offline
+analysis cases pass; gameplay cadence/FPS qualification remains pending.
 
 The late region has a renderer submission/execution cost beyond the 60 FPS
 budget; Source is mostly blocked inside that stage rather than doing simulation
-arithmetic. Continue through mesh submission, Main image rendezvous, batch work
-and real fences to isolate the waits and reduce repeated work. It is not yet
-attributed to one shader, CPU routine or Vulkan operation. The short late CPU
-sample has 135 samples and is a lead, not a per-routine bottleneck proof.
+arithmetic. Saved core command-buffer totals show approximately 53 submissions
+per Source loop versus 6.5 in the fast-middle window. These estimates divide
+fully contained counter-interval rates by the observed loop rate; they are not
+exact content-frame associations. GPU command spans do not establish saturation.
+Texture eviction, target changes, immediate operations and packet capacity are
+possible boundaries; the old capture cannot distinguish them. No fence removal,
+cache enlargement or same-target shortcut follows from this evidence.
+
+The connected optional attribution records original policy/value/view count,
+last setting-query coordinates and current layer, actual draw attempts/declines,
+packet-flush reasons and texture-cache activity. Query coordinates and current
+layer are observations at different moments and do not prove the layer that
+produced the scalar. Per-operation cumulative Source/Main timings, validity
+counts and statuses
+separate rendezvous waiting from native execution. Main publishes observations
+through the existing request mutex; Source emits aggregates at renderer-cycle
+boundaries. This avoids log writes during every synchronous operation. Counter
+analysis rejects resets/saturation and clipped intervals; first observations
+are baselines, so one-off operations and unsnapshotted tail work may be absent.
+Default play leaves diagnostics disabled. Attribution still needs a scoped
+capture before choosing the late renderer correction. The short late CPU sample
+has 135 samples and is not per-routine bottleneck proof.
 
 Resource collection completed in this capture; see [resources](#resource-use-and-budgets).
 Raw CSV/perf data, plots, binaries, parser evidence, original-policy proof and

@@ -12,8 +12,12 @@ import struct
 KINDS = {
     'NATIVE_SOURCE_FRAME', 'NATIVE_PRESENT_TIMING', 'NATIVE_RENDERER_FRAME',
     'NATIVE_LOOP_FRAME', 'NATIVE_SCENE_FRAME', 'NATIVE_COURSE_MARKER',
-    'NATIVE_GPU_TIMING_TOTALS',
+    'NATIVE_GPU_TIMING_TOTALS', 'NATIVE_DRAW_POLICY', 'NATIVE_GRAPHICS_COUNTS',
+    'NATIVE_IMAGE_TOTALS',
 }
+
+GRAPHICS_COUNTERS = ('batches', 'packets', 'other', 'capacity', 'target', 'eviction',
+                     'image', 'cache_hits', 'cache_misses', 'cache_evictions')
 
 
 def read_native(path):
@@ -191,6 +195,78 @@ def read_mangohud(path):
     return rows
 
 
+def graphics_intervals(rows):
+    output, previous = [], {}
+    for row in rows:
+        key = (row.get('graphics'), row.get('renderer'))
+        now = row.get('monotonic_ns', 0)
+        if now <= 0:
+            continue
+        prior = previous.get(key)
+        previous[key] = row
+        if prior is None or now <= prior['monotonic_ns']:
+            continue
+        if (not isinstance(row.get('cycle'), int) or not isinstance(prior.get('cycle'), int)
+                or row['cycle'] <= prior['cycle']):
+            continue
+        if any(not isinstance(row.get(k), int) or not isinstance(prior.get(k), int)
+               or prior[k] < 0 or row[k] < prior[k] or row[k] == (1 << 64) - 1
+               for k in GRAPHICS_COUNTERS):
+            continue
+        item = {k: row.get(k) for k in ('graphics', 'renderer', 'cycle', 'monotonic_ns', 'cache_count', 'cache_max')}
+        item.update(interval_start_ns=prior['monotonic_ns'], continuous=row['cycle'] == prior['cycle'] + 1)
+        item.update({k: row[k] - prior[k] for k in GRAPHICS_COUNTERS})
+        item['packets_per_batch'] = item['packets'] / item['batches'] if item['batches'] else None
+        output.append(item)
+    return output
+
+
+IMAGE_COUNTERS = ('source_calls', 'source_wall_valid', 'source_cpu_valid', 'source_wall_ns',
+                  'source_cpu_ns', 'main_calls', 'main_wall_valid', 'main_cpu_valid',
+                  'main_wall_ns', 'main_cpu_ns', 'status_nonzero', 'transport_errors',
+                  'main_status_nonzero', 'packets')
+
+
+def image_intervals(rows):
+    output, previous = [], {}
+    for row in rows:
+        key = tuple(row.get(k) for k in ('core', 'core_generation', 'factory', 'renderer', 'operation'))
+        now = row.get('monotonic_ns', 0)
+        if now <= 0:
+            continue
+        prior = previous.get(key)
+        previous[key] = row
+        if prior is None or now <= prior['monotonic_ns']:
+            continue
+        if any(not isinstance(row.get(k), int) or not isinstance(prior.get(k), int)
+               or prior[k] < 0 or row[k] < prior[k] or row[k] == (1 << 64) - 1
+               for k in IMAGE_COUNTERS):
+            continue
+        item = {k: row.get(k) for k in ('core', 'core_generation', 'factory', 'renderer',
+                                       'cycle', 'operation', 'monotonic_ns')}
+        item['interval_start_ns'] = prior['monotonic_ns']
+        item.update({k: row[k] - prior[k] for k in IMAGE_COUNTERS})
+        output.append(item)
+    return output
+
+
+def image_operations(rows):
+    operations = {}
+    for row in rows:
+        operations.setdefault(row['operation'], []).append(row)
+    output = []
+    for operation, values in sorted(operations.items()):
+        totals = {k: sum(row[k] for row in values) for k in IMAGE_COUNTERS}
+        output.append({'operation': operation, **totals,
+                       'source_wall_total_ms': totals['source_wall_ns'] / 1e6,
+                       'main_wall_total_ms': totals['main_wall_ns'] / 1e6,
+                       'source_wall_mean_ms': totals['source_wall_ns'] / 1e6 / totals['source_wall_valid']
+                       if totals['source_wall_valid'] else None,
+                       'main_wall_mean_ms': totals['main_wall_ns'] / 1e6 / totals['main_wall_valid']
+                       if totals['main_wall_valid'] else None})
+    return output
+
+
 def percentile(values, fraction):
     values = sorted(values)
     if not values:
@@ -290,7 +366,14 @@ def analyze(native, out, mango_path=None, player=0, bin_width=5, plots=True, beg
     if not any(row['accepted_frame'] for row in source + presented):
         raise ValueError('No completed Source ACK or accepted API present with a valid clock')
     markers = course_markers(data['NATIVE_COURSE_MARKER'], player)
-    for rows in (source, presented, data['NATIVE_LOOP_FRAME'], data['NATIVE_RENDERER_FRAME']):
+    for row in data['NATIVE_DRAW_POLICY']:
+        if row.get('setting_known') == 1:
+            row['setting_value'] = f32(row.get('setting_bits'))
+            row['query_x'] = f32(row.get('query_x_bits'))
+            row['query_y'] = f32(row.get('query_y_bits'))
+    graphics = graphics_intervals(data['NATIVE_GRAPHICS_COUNTS'])
+    images = image_intervals(data['NATIVE_IMAGE_TOTALS'])
+    for rows in (source, presented, data['NATIVE_LOOP_FRAME'], data['NATIVE_RENDERER_FRAME'], graphics, images, data['NATIVE_DRAW_POLICY']):
         attach_course(rows, markers)
     previous = {}
     for row in source:
@@ -313,8 +396,11 @@ def analyze(native, out, mango_path=None, player=0, bin_width=5, plots=True, beg
             row['interval_ms'] = None
             row['continuous'] = False
             row['course_continuous'] = False
-    for kind in ('NATIVE_LOOP_FRAME', 'NATIVE_RENDERER_FRAME', 'NATIVE_SCENE_FRAME'):
+    for kind in ('NATIVE_LOOP_FRAME', 'NATIVE_RENDERER_FRAME', 'NATIVE_SCENE_FRAME',
+                 'NATIVE_DRAW_POLICY', 'NATIVE_GRAPHICS_COUNTS', 'NATIVE_IMAGE_TOTALS'):
         data[kind] = [row for row in data[kind] if in_window(row)]
+    graphics = [row for row in graphics if in_window(row) and (begin is None or row['interval_start_ns'] / 1e9 >= begin)]
+    images = [row for row in images if in_window(row) and (begin is None or row['interval_start_ns'] / 1e9 >= begin)]
     markers = [row for row in markers if in_window(row)]
     gpu = [row for row in gpu if in_window(row) and (begin is None or row['interval_start_ns'] / 1e9 >= begin)]
     if not any(row['accepted_frame'] for row in source + presented):
@@ -324,8 +410,13 @@ def analyze(native, out, mango_path=None, player=0, bin_width=5, plots=True, beg
     out.mkdir(parents=True, exist_ok=True)
     for name, rows in (('source-frames', source), ('api-presents', presented), ('course-markers', markers),
                        ('loop-calls', data['NATIVE_LOOP_FRAME']), ('renderer-cycles', data['NATIVE_RENDERER_FRAME']),
-                       ('scene-calls', data['NATIVE_SCENE_FRAME']), ('gpu-intervals', gpu), ('mangohud', mango)):
+                       ('scene-calls', data['NATIVE_SCENE_FRAME']), ('gpu-intervals', gpu), ('mangohud', mango),
+                       ('draw-policy', data['NATIVE_DRAW_POLICY']), ('graphics-counts', data['NATIVE_GRAPHICS_COUNTS']),
+                       ('graphics-intervals', graphics), ('image-totals', data['NATIVE_IMAGE_TOTALS']),
+                       ('image-intervals', images)):
         write_csv(out / (name + '.csv'), rows)
+    operations = image_operations(images)
+    write_csv(out / 'image-operations.csv', operations)
     bins = hotspots(source, bin_width)
     spikes = sorted((row for row in source if row.get('course_continuous') and row.get('interval_ms') is not None
                      and row.get('course_percent') is not None), key=lambda row: row['interval_ms'], reverse=True)[:50]
@@ -333,11 +424,15 @@ def analyze(native, out, mango_path=None, player=0, bin_width=5, plots=True, beg
                'source_publications': sum(row['accepted_frame'] for row in source),
                'accepted_api_presents': sum(row['accepted_frame'] for row in presented), 'mangohud_rows': len(mango),
                'course_bins': bins, 'largest_source_intervals': spikes,
+               'image_operations': operations,
                'limits': ['Source ACK and Vulkan API cadence are separate from physical scanout.',
                           'API presents can repeat retained Replay; renderer cycle IDs are not content frame IDs.',
                           'Course positions are preceding human markers, with explicit age and a two-second attachment limit.',
                           'Nested loop phases overlap; do not sum dispatch, service, waits, update and draw as exclusive time.',
                           'GPU command spans and CPU waits overlap; separate streams share a queue.',
+                          'Image Source transport contains Main execution; their durations must not be added.',
+                          'Image counters are cumulative per producer operation; first observations and clipped deltas are excluded.',
+                          'Graphics counter deltas cover renderer cycles, not displayed content frames; attempts are not completions.',
                           'MangoHud uses its own logging-relative clock; it is not silently aligned to native monotonic time.',
                           'Profiling clocks, logging, GPU queries and external sampling add measurement overhead.']}
     (out / 'summary.json').write_text(json.dumps(summary, indent=2, allow_nan=False) + '\n')

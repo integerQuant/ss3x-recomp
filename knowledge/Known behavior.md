@@ -24,6 +24,13 @@ still requires investigation before removing its guard.
 
 ## Authorized corrections
 
+- Remove the original automatic two-update draw restriction from the native loop.
+  Retail applies it in authored camera regions or with multiple views, imposing a
+  nominal 30 Hz draw cadence despite 60 Hz updates. The owner requests its removal;
+  the port now attempts a draw after any consumed update, retaining real renderer
+  readiness, declines, simulation timing and failure handling. Authored Metro City
+  flags closely match the observed first slowdown, but their runtime activation
+  and the changed FPS remain unqualified. See [performance evidence](Graphics%20presentation.md#metro-city-performance-evidence).
 - Resolve real world-object tint in the common lit patch producer. The native
   static-only lookup left actor/crowd/sky callers without backing and a stale crowd
   guard rejected the same operation. Preserve the drawn clone's own definition

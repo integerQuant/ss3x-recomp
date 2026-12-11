@@ -32,6 +32,9 @@ struct ssx3_graphics {
     struct ssx3_graphics_tex_cache_entry tex_cache[SSX3_GRAPHICS_TEX_CACHE_SIZE];
     uint64_t tex_cache_clock;
     unsigned tex_cache_count;
+    uint64_t profile_flush_batches,profile_flush_packets,profile_flush_reason[5];
+    uint64_t profile_cache_hits,profile_cache_misses,profile_cache_evictions;
+    unsigned profile_cache_max;
     struct ssx3_native_surface *color_target, *depth_target;
     struct ssx3_native_surface *readback_surface,*copy_destination;
     struct ssx3_vk_transfer readback_transfer;
@@ -71,6 +74,7 @@ struct ssx3_graphics {
     unsigned failed;
 
 };
+void ssx3_graphics_profile_snapshot(struct ssx3_graphics *,const struct ssx3_renderer *,uint32_t);
 void ssx3_graphics_update_fog(struct ssx3_graphics *,const struct ssx3_native_fog_input *);
 int ssx3_graphics_retry_cleanup(struct ssx3_graphics *);
 int ssx3_graphics_clear_texture_bindings(struct ssx3_graphics *);

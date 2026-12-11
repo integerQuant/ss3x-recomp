@@ -288,6 +288,7 @@ int ssx3_startup_native_graphics_bind_targets(ssx3_startup_native_graphics_produ
 int ssx3_startup_native_graphics_unbind_targets(ssx3_startup_native_graphics_producer *,void *);
 int ssx3_startup_native_graphics_bind_frame(ssx3_startup_native_graphics_producer *,struct ssx3_graphics *,ssx3_native_graphics_outcome (*)(struct ssx3_graphics *,unsigned cleanup));
 int ssx3_startup_native_graphics_unbind_frame(ssx3_startup_native_graphics_producer *,struct ssx3_graphics *);
+void ssx3_startup_native_graphics_profile_snapshot(ssx3_startup_native_graphics_producer *,const void *,uint32_t);
 ssx3_native_graphics_outcome ssx3_startup_native_graphics_image_call(
  ssx3_startup_native_graphics_producer *, struct ssx3_native_image_call *);
 ssx3_native_graphics_outcome ssx3_startup_native_graphics_display_enable(ssx3_startup_native_graphics *);
