@@ -35,6 +35,7 @@ set_target_properties(ssx3_vulkan_loader PROPERTIES IMPORTED_LOCATION "${_ssx3_v
 set(SSX3_VULKAN_GENERATED_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated/vulkan")
 set(_ssx3_vk_shader_root "${CMAKE_CURRENT_LIST_DIR}/../runtime/shaders/vulkan")
 set(_ssx3_vk_shader_inputs
+ "${_ssx3_vk_shader_root}/msaa_broadcast.frag"
  "${_ssx3_vk_shader_root}/aa_fxaa.frag"
  "${_ssx3_vk_shader_root}/aa_smaa_edge.frag"
  "${_ssx3_vk_shader_root}/aa_smaa_weights.frag"
@@ -135,6 +136,7 @@ add_custom_target(ssx3_vulkan_shaders DEPENDS
  "${SSX3_VULKAN_GENERATED_DIR}/artifacts.json")
 add_library(ssx3_vulkan_backend STATIC
  "${CMAKE_CURRENT_LIST_DIR}/../runtime/gpu_vulkan_core.c"
+ "${CMAKE_CURRENT_LIST_DIR}/../runtime/gpu_vulkan_msaa_broadcast.c"
  "${CMAKE_CURRENT_LIST_DIR}/../runtime/gpu_vulkan_antialias.c"
  "${CMAKE_CURRENT_LIST_DIR}/../runtime/gpu_vulkan_images.c"
  "${CMAKE_CURRENT_LIST_DIR}/../runtime/native_renderer_images.c"

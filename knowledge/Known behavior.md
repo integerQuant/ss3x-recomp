@@ -396,6 +396,35 @@ old component-closure exception as permission to omit a production dependency.
   Source review, production-title compilation and finite 1080p alignment/ordinary
   close passed. Broader variants remain open in [HUD layout](HUD%20and%20frontend.md#widescreen-course-indicator).
 
+Multisample integration exposed missing resolved-plane accounting and cached
+framebuffer retirement. The original factory charged logical four-byte depth and
+cached framebuffers could outlive their attachment views. The source correction
+charges physical D32S8 plus every resolved allocation, includes parent/child layout
+uncertainty, and retires cache references before view destruction while refusing
+live uses. Loading UI also admits the actual configured render extent instead of
+two fixed sizes. These changes are source-reviewed and initially production-title compiled, with
+actual runtime qualification open;
+[anti-aliasing](Graphics%20presentation.md#anti-aliasing) owns their implementation
+and pending verification scope.
+
+Saved display restoration could deadlock when a Replay/display phase was admitted
+before the source resize gate: quiescence waited for idle while the gate blocked
+its completion. The source fix drains only that admitted phase through actual
+fence/output/clock ownership, admitting no new replay. First-candidate launch logs
+show cancellation after the owner's black-window report; this static cycle is a
+concrete defect, without proving it was the sole observed cause. The corrected production-title build
+passed; startup recovery has not been runtime-qualified and no new game run is authorized.
+
+The owner-reported Snow Jam finish failure first reports draw EIO; later world
+EAGAIN and cleanup EBUSY are retirement outcomes. Its initiating operation remains
+unknown. First-failure diagnostics now retain draw, stream-pause capture/restore,
+fade, renderer readiness and drain provenance with existing native errors. They
+preserve failures and do not establish a finish-crash fix. Tighter single-player
+wide HUD anchors move outward about 30 pixels at 1080p while preserving the whole
+course-progress group, 4:3/split and vertical layout. The original event-icon
+coordinate coupling remains; its row keeps the prior inset. These source changes are production-title compiled; actual visual/failure evidence
+remains pending.
+
 ## Native cancellation and shutdown
 
 Interrupted native operations now retain their real children until retirement

@@ -1,4 +1,6 @@
 #include "native_hud_draw.h"
+#include "native_gameplay_owner.h"
+#include "native_game_view_layout.h"
 #include "native_font_resource.h"
 #include "native_renderer_internal.h"
 #include "native_renderer_numeric.h"
@@ -93,7 +95,10 @@ int ssx3_hud_notice_draw_skip(struct ssx3_hud_notice *h,struct ssx3_renderer *r,
   float margin=ssx3_widescreen_margin(r->graphics->default_width,r->graphics->default_height);
   if(margin>0.0f&&r->camera&&r->camera->projection==0.0f&&r->camera->vector[2]>0.0f)
    margin*=r->camera->vector[2]/640.0f;
-  if(margin>0.0f)position[0]+=margin;
+  if(margin>0.0f){
+   if(h->game&&h->game->views&&h->game->views->active_count==1)margin*=1.125f;
+   position[0]+=margin;
+  }
  }
  return ssx3_hud_text_draw(t,r,banks,position,scale,color,1,1,28);
 }

@@ -3,36 +3,37 @@
 One Main owns native Replay, gameplay, software input and integration. Apply
 [workflow](active-workflow.md), [checklist](../knowledge/Work%20checklist.md),
 [plan](../knowledge/Development%20plan.md) and AGENTS. Local commits authorized.
-PR #2 is merged; Settings/widescreen branch remains active. Uber is deferred.
+PR #2 merged; Settings/widescreen branch active. Uber deferred. No new game runs.
 
 ## Current checkpoint
+MSAA 2×/4× is implemented beside existing FXAA/SMAA/SSAA with v10 preferences,
+actual multisample color/depth/stencil plus 1x resolves, main/loading pipelines,
+canonical full capture/Replay, copy/import broadcast, real fences and retirement.
+Samples-only changes replace backing and recover actual old samples. GPU accounting
+now includes D32S8/resolve planes; factory/shared ceilings are 1 GiB without upfront
+allocation. CPU loading arena remains 512 MiB. Initial title/shader build and 34 CPU
+configuration/capability/extent/accounting cases passed; GPU acceptance is open.
 
-Image Quality now offers Off, FXAA 3.11, SMAA 1x and SSAA 2× per axis. Version-9
-Keep-only preferences migrate v1–v7 with Off and preserve valid v8 Off/SSAA.
-FXAA/SMAA use explicit scene/filter/UI command grouping, frame-owned quality and
-logical per-view rectangles, isolated actual Vulkan passes and real fence ownership.
-Capture/Replay includes the filter operation. Finished caches retire after Source
-parking/presenter quiescence before replacement backing allocation. Partial owners,
-timeout continuation, cancellation, recovery and shutdown have source backing.
-Main/independent source reviews and frozen optimized Debug production-title plus
-GLSL/SPIR-V build passed. 23 isolated configuration/capability and 47 CPU comparator
-policy cases passed; these do not execute real banks or GPU work. No new game,
-window, GPU or live target transaction ran. Filter appearance, HUD phase changes,
-split/Replay/capture, live recovery/reuse and sustained memory/performance remain
-PC8/PC9. Menu-only/movie-transition frames have no postprocess filter. MSAA is open.
+Owner's prior fullscreen 1080p Snow Jam circuit showed no tiling and 60 FPS except
+large final ice-tunnel drops; draw EIO after finish remains unattributed. The
+initial MSAA candidate then showed black-window startup; logs show close-time
+cancellation. Static review found a real saved-resolution restore cycle: resize
+quiescence waited for admitted display work while its gate blocked progression.
+Typed drain now finishes admitted Replay/gamma phases through real ACK, admits no
+new frame, and preserves gamma/reader/cleanup ownership. Agent runs explicitly
+denied again; do not launch or claim confirmed startup recovery.
 
-Prior SSAA resolve and large loading-result queue checks retain scope: eight 64 MiB
-CPU result slots reserve 512 MiB; the actual Vulkan ledger stays 256 MiB. Final visual
-terrain detail and terrain/desktop quality components retain their earlier scoped
-build/CPU evidence; actual effect appearance/retirement remains T7g9. Prior finite
-1080p UI/HUD/movie/controller evidence is not whole-UI acceptance. Clocks stay 60 Hz.
+Final frozen source passed optimized Debug production-title/shader compilation.
+It includes conservative tighter single-player wide HUD horizontal anchors and
+precise first draw/stream-pause/readiness/drain failure logs. Retail event-icon
+coordinate coupling, 4:3/split and vertical geometry remain unchanged. The finish
+crash and tunnel slowdown are NOT fixed. Readiness/hashes/review and actual receipts
+are in local context; unchanged configuration objects retain the 34-case pass.
 
 ## Next work
-
-Object LOD has no reached selector; distance needs independent visual residency
-and coordinated consumers. Broader desktop input, translations, Auto/ultrawide,
-split/Replay/movie/PDA, resource qualification and fixed 90 Hz/high-refresh remain.
-Tiling, seams/ramp joins, firework variants, physics child, unknown HUD senders,
-secondary curves and finish/Replay/return/Career/audio remain open. Asset overrides
-and wrong-piece sky joins are open after the static audit (T7g8).
-No new game runs or publishing requested. Media/builds/saves/evidence stay outside Git.
+Continue from the recorded frozen qualification; no agent game run is authorized.
+Actual startup/MSAA/HUD/recovery/Replay/resource/performance qualification remains.
+Object LOD, independent visual distance/residency, broader desktop input, translations,
+Auto/ultrawide and fixed 90 Hz/high-refresh remain. Tiling window variants, seams,
+fireworks, physics child, unknown HUD senders, secondary curves, lifecycle/audio,
+asset overrides and sky joins remain open. Media/builds/saves/evidence outside Git.

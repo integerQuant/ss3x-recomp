@@ -210,7 +210,7 @@ static int refresh(struct video_context *v,struct ssx3_host_video_snapshot *s)
   else snprintf(values[1],sizeof values[1],"Original");
   if(s->edited.quality.brightness==100)snprintf(values[2],sizeof values[2],"Original (100%%)");
   else snprintf(values[2],sizeof values[2],"%u%%",s->edited.quality.brightness);
-  static const char *const aa[]={"Off","SSAA 2x (4 samples)","FXAA","SMAA"};unsigned aa_index=(unsigned)s->edited.quality.antialiasing;
+  static const char *const aa[]={"Off","SSAA 2x (4 samples)","FXAA","SMAA","MSAA 2x","MSAA 4x"};unsigned aa_index=(unsigned)s->edited.quality.antialiasing;
   snprintf(values[3],sizeof values[3],"%s",aa_index<SSX3_HOST_AA_COUNT?aa[aa_index]:"Unavailable");
   snprintf(section,sizeof section,"Image quality");
   if(v->selected==0&&v->capabilities.max_anisotropy<2)detail="Anisotropic filtering is unavailable on this device.";
@@ -384,7 +384,7 @@ static int video_actions(struct video_context *v,const struct ssx3_host_video_sn
     else if(v->selected==1){int32_t limit=(int32_t)v->capabilities.max_mip_bias_quarters;if(limit>8)limit=8;
      int32_t bias=q.quality.mip_bias_quarters+direction;if(bias>limit)bias=limit;if(bias< -limit)bias= -limit;q.quality.mip_bias_quarters=bias;}
     else if(v->selected==2){int32_t value=(int32_t)q.quality.brightness+direction*5;if(value>150)value=150;if(value<50)value=50;q.quality.brightness=(uint32_t)value;}
-    else {static const enum ssx3_host_antialiasing modes[]={SSX3_HOST_AA_OFF,SSX3_HOST_AA_FXAA,SSX3_HOST_AA_SMAA,SSX3_HOST_AA_SSAA_2X};size_t current=0;int found=0;
+    else {static const enum ssx3_host_antialiasing modes[]={SSX3_HOST_AA_OFF,SSX3_HOST_AA_FXAA,SSX3_HOST_AA_SMAA,SSX3_HOST_AA_MSAA_2X,SSX3_HOST_AA_MSAA_4X,SSX3_HOST_AA_SSAA_2X};size_t current=0;int found=0;
      for(size_t i=0;i<SSX3_HOST_AA_COUNT;i++)if(modes[i]==q.quality.antialiasing)current=i;
      for(size_t k=1;k<=SSX3_HOST_AA_COUNT;k++){enum ssx3_host_antialiasing next=modes[cycle(current,k,SSX3_HOST_AA_COUNT,direction)];
       if(!(v->capabilities.antialiasing_mask&(UINT32_C(1)<<(unsigned)next)))continue;

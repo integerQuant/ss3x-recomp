@@ -63,6 +63,7 @@
 #include <errno.h>
 #include <limits.h>
 #include <stdlib.h>
+#include <stdio.h>
 
 int ssx3_native_gameplay_owner_construct(struct ssx3_native_gameplay_state *owner)
 {
@@ -155,6 +156,20 @@ int ssx3_native_gameplay_open_stream_pause(struct ssx3_native_gameplay_state *g)
  if(!p->name_result)return EIO;
  return 0;
 }
+static int gameplay_draw_failure(struct ssx3_native_gameplay_state *g,const char *phase,int error,
+ struct ssx3_native_game_state_fade *fade,int stream_ready)
+{
+ struct ssx3_renderer *r=g->process&&g->process->frontend?g->process->frontend->renderer:NULL;
+ struct ssx3_graphics *graphics=r?r->graphics:NULL;
+ struct ssx3_gameplay_stream_pause *p=g->stream_pause;
+ uint32_t fade_bits=0;if(fade)memcpy(&fade_bits,&fade->phase,sizeof fade_bits);
+ fprintf(stderr,"GAMEPLAY_DRAW_FAILURE phase=%s error=%d renderer_error=%d frame=%d replay=%d restore=%u/%u stream_ready=%d stream_flags=%u/%u pause=%u/%u clear_disabled=%d fade_bits=%08x fade_stopping=%u graphics_failed=%u graphics_code=%d graphics_native=%d image_status=%d image_result=%d\n",
+  phase,error,r?r->native_error:0,r?r->frame_number:0,g->replay?g->replay->state:-1,g->replay_restore_active,g->replay_restore_damaged,stream_ready,(unsigned)g->field_9c,(unsigned)g->field_9d,
+  p?(unsigned)p->active:0u,p?(unsigned)p->cooldown:0u,p?p->capture_clear_disabled:0,fade_bits,fade?(unsigned)fade->stopping:0u,graphics?graphics->failed:0,
+  graphics?(int)graphics->first_failure.code:0,graphics?graphics->first_failure.native_error:0,
+  graphics?(int)graphics->first_image_failure.status:0,graphics?(int)graphics->first_image_failure.result:0);
+ return g->production_draw_error=error;
+}
 int ssx3_native_gameplay_stream_pause_capture(struct ssx3_native_gameplay_state *g)
 {
  if(!g||!g->stream_pause||!g->process||!g->process->callbacks)return EINVAL;
@@ -164,16 +179,16 @@ int ssx3_native_gameplay_stream_pause_capture(struct ssx3_native_gameplay_state 
  if(!r||!r->owner||!r->graphics||!r->capture_source||!r->default_color_target||!p->capture||p->texture<0)return ENODATA;
  struct ssx3_graphics *graphics=r->graphics;
  if(!graphics->default_width||!graphics->default_height||graphics->target_width!=graphics->default_width||graphics->target_height!=graphics->default_height)return ERANGE;
- if(!ssx3_renderer_drain(r->owner))return r->native_error?r->native_error:EIO;
+ if(!ssx3_renderer_drain(r->owner)){int e=r->native_error?r->native_error:EIO;fprintf(stderr,"STREAM_PAUSE_FAILURE phase=capture_drain error=%d\n",e);return e;}
  r->clear_color_enabled=0;p->capture_clear_disabled=1;
  size_t pixel_bytes=(size_t)graphics->target_width*graphics->target_height*4u;
  unsigned char *pixels=malloc(pixel_bytes);if(!pixels)return ENOMEM;
  if(p->capture_front){free(pixels);return EBUSY;}
- int error=0,locked=0;
+ int error=0,locked=0;const char *phase="lock";
  if(!ssx3_renderer_frame_lock(r))error=EBUSY;else locked=1;
- if(!error&&!ssx3_texture_level_surface(graphics,r->capture_source,0,&p->capture_front))error=EIO;
- if(!error&&!ssx3_graphics_copy_color(graphics,r->default_color_target,p->capture_front))error=EIO;
- if(!error&&!ssx3_graphics_readback_color(graphics,p->capture_front,pixels,pixel_bytes))error=EIO;
+ if(!error){phase="surface";if(!ssx3_texture_level_surface(graphics,r->capture_source,0,&p->capture_front))error=EIO;}
+ if(!error){phase="copy";if(!ssx3_graphics_copy_color(graphics,r->default_color_target,p->capture_front))error=EIO;}
+ if(!error){phase="readback";if(!ssx3_graphics_readback_color(graphics,p->capture_front,pixels,pixel_bytes))error=EIO;}
  if(!error){
   for(size_t y=0;y<256&&!error;y++)for(size_t x=0;x<256;x++){
    size_t source_y=(size_t)(((uint64_t)(2u*(y+223u)+1u)*graphics->target_height)/960u);
@@ -181,15 +196,16 @@ int ssx3_native_gameplay_stream_pause_capture(struct ssx3_native_gameplay_state 
    if((uint64_t)graphics->target_width*3u==(uint64_t)graphics->target_height*4u)
     source_x=(size_t)(((uint64_t)(2u*(x+330u)+1u)*graphics->target_width)/1280u);
    else source_x=(size_t)(((uint64_t)graphics->target_width*480u+(uint64_t)(2u*(x+330u)+1u-640u)*graphics->target_height)/960u);
-   if(source_x>=graphics->target_width||source_y>=graphics->target_height){error=ERANGE;break;}
+   if(source_x>=graphics->target_width||source_y>=graphics->target_height){phase="crop";error=ERANGE;break;}
    memcpy((unsigned char *)p->capture+(y*256u+x)*4u,
     pixels+(source_y*graphics->target_width+source_x)*4u,4u);
   }
   struct ssx3_vk_image_level level={(const unsigned char *)p->capture,256,256,256u*256u*4u,256u*4u};
-  if(!error&&!ssx3_renderer_texture_update_level0(r,(unsigned)p->texture,&level))error=EIO;
+  if(!error){phase="upload";if(!ssx3_renderer_texture_update_level0(r,(unsigned)p->texture,&level))error=EIO;}
  }
- if(p->capture_front&&!ssx3_surface_release(graphics,&p->capture_front)&&!error)error=EIO;
- if(locked&&!ssx3_renderer_frame_unlock(r)&&!error)error=EIO;
+ if(p->capture_front&&!ssx3_surface_release(graphics,&p->capture_front)&&!error){phase="surface_release";error=EIO;}
+ if(locked&&!ssx3_renderer_frame_unlock(r)&&!error){phase="unlock";error=EIO;}
+ if(error)fprintf(stderr,"STREAM_PAUSE_FAILURE phase=capture_%s error=%d\n",phase,error);
  free(pixels);return error;
 }
 int ssx3_native_gameplay_timer_draw(struct ssx3_native_gameplay_state *g,struct ssx3_renderer_process *rp)
@@ -285,11 +301,11 @@ int ssx3_native_gameplay_stream_pause_draw(struct ssx3_native_gameplay_state *g,
  struct ssx3_gameplay_stream_pause *p=g->stream_pause;struct ssx3_native_game_loop *loop=g->process->frontend->game_loop;
  *advance=0;
  if(!ready){
-  if(!p->active){int e=ssx3_native_gameplay_stream_pause_capture(g);if(e)return e;
+  if(!p->active){int e=ssx3_native_gameplay_stream_pause_capture(g);if(e){fprintf(stderr,"STREAM_PAUSE_FAILURE phase=capture error=%d\n",e);return e;}
    p->active=1;p->cooldown=1;p->pause_tick=atomic_load_explicit(&loop->game_updates,memory_order_relaxed);g->timer->flags|=1u;}
-  return stream_pause_overlay(g);
+  int e=stream_pause_overlay(g);if(e)fprintf(stderr,"STREAM_PAUSE_FAILURE phase=overlay error=%d\n",e);return e;
  }
- if(p->active){int e=stream_pause_restore(p);if(e)return e;p->active=0;}
+ if(p->active){int e=stream_pause_restore(p);if(e){fprintf(stderr,"STREAM_PAUSE_FAILURE phase=restore error=%d\n",e);return e;}p->active=0;}
  if(p->cooldown){
   uint32_t bits=atomic_load_explicit(&loop->game_updates,memory_order_relaxed)-p->pause_tick;int32_t elapsed;memcpy(&elapsed,&bits,4);
   float frequency=ssx3_native_original_i32_f32(loop->frequency);
@@ -334,20 +350,20 @@ int ssx3_gameplay_draw_frame(struct ssx3_native_gameplay_state *g,struct ssx3_na
  struct ssx3_renderer_process *rp=g->process->startup->renderer_process;
  if(!owner||!frontend->renderer||frontend->renderer!=&owner->renderer||!rp||rp->renderer!=owner||!g->views||!g->stream_pause)return ENODATA;
  unsigned char ready=0;
- if(!ssx3_renderer_frame_ready(owner,&ready))return g->production_draw_error=frontend->renderer->native_error?frontend->renderer->native_error:EIO;
+ if(!ssx3_renderer_frame_ready(owner,&ready))return gameplay_draw_failure(g,"frame_ready",frontend->renderer->native_error?frontend->renderer->native_error:EIO,fade,-1);
  if(!ready)return 0;
- int e=ssx3_game_view_layout_stream_update(g->views);if(e)return g->production_draw_error=e;
+ int e=ssx3_game_view_layout_stream_update(g->views);if(e)return gameplay_draw_failure(g,"stream_update",e,fade,-1);
  int stream_ready=0;
  if(!g->field_9c){
-  e=ssx3_game_view_layout_stream_ready(g->views,&stream_ready);if(e)return g->production_draw_error=e;
+  e=ssx3_game_view_layout_stream_ready(g->views,&stream_ready);if(e)return gameplay_draw_failure(g,"stream_ready",e,fade,stream_ready);
   if(!stream_ready)g->field_9c=g->field_9d=1;
  }
  int advance=0;e=ssx3_native_gameplay_stream_pause_draw(g,stream_ready,&advance);
- if(e)return g->production_draw_error=e;
+ if(e)return gameplay_draw_failure(g,"stream_pause",e,fade,stream_ready);
  if(!advance){*value=1;return 0;}
  int opaque=0,native=0;
  if(!ssx3_native_game_state_fade_draw(fade,frontend->renderer,&owner->commands,&rp->view,&opaque,&native))
-  return g->production_draw_error=native?native:EIO;
+  return gameplay_draw_failure(g,"fade_draw",native?native:EIO,fade,stream_ready);
  if(opaque){*value=1;return 0;}
  return gameplay_scene_frame(g,value);
 }

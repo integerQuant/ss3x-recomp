@@ -34,7 +34,7 @@ struct ssx3_native_gpu_window_outcome {
 int ssx3_host_native_gpu_window_source_cancel(ssx3_host_native_gpu_window *);
 int ssx3_host_native_gpu_window_source_quiesce(ssx3_host_native_gpu_window *);
 int ssx3_host_native_gpu_window_source_extent(ssx3_host_native_gpu_window *,uint32_t,uint32_t);
-int ssx3_host_native_gpu_window_source_configuration(ssx3_host_native_gpu_window *,uint32_t,uint32_t,unsigned);
+int ssx3_host_native_gpu_window_source_configuration(ssx3_host_native_gpu_window *,uint32_t,uint32_t,unsigned,unsigned);
 struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_source_change(ssx3_host_native_gpu_window *,const struct ssx3_host_graphics_configuration *,enum ssx3_graphics_service_source_action,struct ssx3_graphics_service_source_receipt *);
 /* event_applied alone reports successful application. On a refused step,
  * event.fact may contain the existing peeked head for diagnostics; the other
@@ -208,6 +208,7 @@ struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_draw(ssx3_host
 enum ssx3_vk_status ssx3_host_native_gpu_window_native_image(ssx3_host_native_gpu_window *, struct ssx3_native_image_call *);
 struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_display_enable(ssx3_host_native_gpu_window *);
 struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_display_pump(ssx3_host_native_gpu_window *);
+struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_display_drain(ssx3_host_native_gpu_window *);
 struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_display_stop(ssx3_host_native_gpu_window *);
 struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_display_command_owned(ssx3_host_native_gpu_window *,unsigned *);
 #endif

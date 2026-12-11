@@ -14,6 +14,7 @@ static void antialias_execute(struct ssx3_command *base,struct ssx3_renderer *r)
 {
  struct antialias_command *c=(void *)base;struct ssx3_graphics *g=r->graphics;
  if(!g||!r->default_color_target||!ssx3_renderer_set_targets(r,r->default_color_target,r->default_depth_target))goto failed;
+ if(g->target_samples>1)return;
  for(unsigned i=0;i<c->count;i++){
   int64_t x0=c->viewport[i][0],y0=c->viewport[i][1];
   int64_t x1=x0+c->viewport[i][2],y1=y0+c->viewport[i][3];

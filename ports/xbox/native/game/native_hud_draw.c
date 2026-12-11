@@ -90,10 +90,12 @@ int ssx3_hud_notice_draw_prefix(struct ssx3_hud_notice *h,struct ssx3_renderer *
  if(margin>0.0f&&r->camera&&r->camera->projection==0.0f&&r->camera->vector[2]>0.0f)
   margin*=r->camera->vector[2]/640.0f;
  if(margin>0.0f){
+  float original_margin=margin;
+  if(active_views==1)margin*=1.125f;
   memcpy(adapted,authored,sizeof adapted);
   for(unsigned i=0;i<80;i++){
    int x=adapted[i].position[0];float delta=0.0f;
-   if(active_views==1){if(x<=160)delta=-margin;else if(x>=480)delta=margin;}
+   if(active_views==1){float shift=i==69?original_margin:margin;if(x<=160)delta=-shift;else if(x>=480)delta=shift;}
    else if(active_views==2){if(x<=80)delta=-margin;else if(x<240)delta=-margin*0.5f;}
    if(delta!=0.0f){int value=x+(int)(delta+(delta<0.0f?-0.5f:0.5f));
     if(value<INT16_MIN)value=INT16_MIN;if(value>INT16_MAX)value=INT16_MAX;

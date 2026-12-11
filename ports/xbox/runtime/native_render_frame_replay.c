@@ -30,7 +30,7 @@ struct ssx3_native_render_frame_replay {
  struct ssx3_native_image_clear clear;
  uint64_t attempt,submission;
  unsigned copy_owned,copy_submitted,phase,output_loans,borrowed,complete,initialized;
- VkImageLayout source_layout;
+ VkImageLayout source_layout,source_resolve_layout;
  enum ssx3_vk_status failure;
 };
 enum { IDLE,RESTORE,COPY_WAIT,OPERATE,DRAW_WAIT,CLEAR_WAIT,AA_WAIT,FAILED };
@@ -59,7 +59,7 @@ enum ssx3_vk_status ssx3_native_render_frame_replay_create(struct ssx3_native_re
  s=add_image(r,ssx3_native_render_frame_output(f),0);if(s)return s;
  for(struct replay_image *i=r->images;i;i=i->next)if((i->owned_image=i->written||i->info.undefined)){
   struct ssx3_native_render_frame_image_info *a=&i->info;
-  s=ssx3_vk_image_open(c,&i->image,a->width,a->height,a->levels,a->format,a->usage|VK_IMAGE_USAGE_TRANSFER_DST_BIT|VK_IMAGE_USAGE_TRANSFER_SRC_BIT,a->aspect,a->depth_encoding);if(s)return s;
+  s=ssx3_vk_image_open_samples(c,&i->image,a->width,a->height,a->levels,a->format,a->usage|VK_IMAGE_USAGE_TRANSFER_DST_BIT|VK_IMAGE_USAGE_TRANSFER_SRC_BIT,a->aspect,a->depth_encoding,a->samples);if(s)return s;
  }
  r->initialized=1;return SSX3_VK_OK;
 }
@@ -70,6 +70,7 @@ static void barrier(struct ssx3_vk_context *c,struct ssx3_vk_image *i,VkImageLay
 static enum ssx3_vk_status copy_begin(struct ssx3_native_render_frame_replay *r,struct replay_image *i){
  struct ssx3_vk_context *c=r->context;struct ssx3_vk_image *src=ssx3_native_render_frame_resource_initial(i->resource),*dst=&i->image;
  if(!src||!src->layout_known||!dst->layout_known)return SSX3_VK_NOT_READY;
+ if(src->resolve&&(!dst->resolve||!src->resolve->layout_known||!dst->resolve->layout_known))return SSX3_VK_NOT_READY;
  if(c->command_state!=SSX3_VK_IDLE||c->submission_in_use)return SSX3_VK_BUSY;
  r->copy_owned=1;enum ssx3_vk_status s=ssx3_vk_command_begin(c);if(s)return s;
  VkImageLayout sl=src->layout,dl=dst->layout;r->source_layout=sl;
@@ -80,16 +81,20 @@ static enum ssx3_vk_status copy_begin(struct ssx3_native_render_frame_replay *r,
   regions[n++]=(VkImageCopy){.srcSubresource={aspects[a],l,0,1},.dstSubresource={aspects[a],l,0,1},.extent={w,h,1}};
  }
  vkCmdCopyImage(c->command,src->image,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,dst->image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,n,regions);
+ if(src->resolve){struct ssx3_vk_image *a=src->resolve,*b=dst->resolve;r->source_resolve_layout=a->layout;
+  barrier(c,a,a->layout,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);barrier(c,b,b->layout,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+  vkCmdCopyImage(c->command,a->image,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,b->image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,n,regions);
+  barrier(c,a,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,r->source_resolve_layout);barrier(c,b,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_IMAGE_LAYOUT_GENERAL);}
  barrier(c,src,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,sl);barrier(c,dst,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_IMAGE_LAYOUT_GENERAL);
  uint64_t before=c->attempted;s=ssx3_vk_command_submit(c,0,NULL,NULL,0,NULL);if(c->attempted!=before)r->attempt=c->attempted;
- if(s){if(c->submission_in_use){src->layout_known=0;dst->layout_known=0;}return s;}
- r->submission=c->submitted;r->copy_submitted=1;src->layout_known=0;dst->layout_known=0;r->phase=COPY_WAIT;return SSX3_VK_OK;
+ if(s){if(c->submission_in_use){src->layout_known=0;dst->layout_known=0;if(src->resolve){src->resolve->layout_known=0;dst->resolve->layout_known=0;}}return s;}
+ r->submission=c->submitted;r->copy_submitted=1;src->layout_known=0;dst->layout_known=0;if(src->resolve){src->resolve->layout_known=0;dst->resolve->layout_known=0;}r->phase=COPY_WAIT;return SSX3_VK_OK;
 }
 static enum ssx3_vk_status prepare_draw(struct ssx3_native_render_frame_replay *r,struct replay_op *op){
  const struct ssx3_native_render_frame_operation *source=op->source;
  struct ssx3_vk_runtime_draw_target t={0};
  t.color=image(r,ssx3_native_render_frame_resource(source,0));t.depth=image(r,ssx3_native_render_frame_resource(source,1));
- t.texture=image(r,ssx3_native_render_frame_resource(source,2));t.lightmap=image(r,ssx3_native_render_frame_resource(source,3));t.reflection=image(r,ssx3_native_render_frame_resource(source,4));
+ t.texture=ssx3_vk_image_resolved(image(r,ssx3_native_render_frame_resource(source,2)));t.lightmap=ssx3_vk_image_resolved(image(r,ssx3_native_render_frame_resource(source,3)));t.reflection=ssx3_vk_image_resolved(image(r,ssx3_native_render_frame_resource(source,4)));
  if(!t.color||!ssx3_native_render_frame_color_level(source,&t.color_level))return SSX3_VK_ARGUMENT;
  if(t.color->levels>1){
   VkImageViewCreateInfo v={.sType=VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,.image=t.color->image,.viewType=VK_IMAGE_VIEW_TYPE_2D,.format=t.color->format,.components={VK_COMPONENT_SWIZZLE_IDENTITY,VK_COMPONENT_SWIZZLE_IDENTITY,VK_COMPONENT_SWIZZLE_IDENTITY,VK_COMPONENT_SWIZZLE_IDENTITY},.subresourceRange={VK_IMAGE_ASPECT_COLOR_BIT,t.color_level,1,0,1}};
@@ -115,13 +120,14 @@ enum ssx3_vk_status ssx3_native_render_frame_replay_finish(struct ssx3_native_re
    s=ssx3_vk_command_wait(c,SSX3_VK_WAIT_NS);if(s)return failed(r,s);
    struct ssx3_vk_image *src=ssx3_native_render_frame_resource_initial(r->restore->resource);
    src->layout=r->source_layout;src->layout_known=1;r->restore->image.layout=VK_IMAGE_LAYOUT_GENERAL;r->restore->image.layout_known=1;
+   if(src->resolve){src->resolve->layout=r->source_resolve_layout;src->resolve->layout_known=1;r->restore->image.resolve->layout=VK_IMAGE_LAYOUT_GENERAL;r->restore->image.resolve->layout_known=1;}
    r->copy_owned=r->copy_submitted=0;r->restore=r->restore->next;r->phase=RESTORE;
   }
   if(r->phase==RESTORE){
    if(c->submission_in_use||c->command_state!=SSX3_VK_IDLE)return SSX3_VK_BUSY;
    while(r->restore&&!r->restore->owned_image)r->restore=r->restore->next;
    if(!r->restore){r->cursor=r->operations;r->phase=OPERATE;continue;}
-   if(r->restore->info.undefined){r->restore->image.layout=VK_IMAGE_LAYOUT_UNDEFINED;r->restore->image.layout_known=1;r->restore=r->restore->next;continue;}
+   if(r->restore->info.undefined){r->restore->image.layout=VK_IMAGE_LAYOUT_UNDEFINED;r->restore->image.layout_known=1;if(r->restore->image.resolve){r->restore->image.resolve->layout=VK_IMAGE_LAYOUT_UNDEFINED;r->restore->image.resolve->layout_known=1;}r->restore=r->restore->next;continue;}
    s=copy_begin(r,r->restore);if(s)return failed(r,s);continue;
   }
   if(r->phase==DRAW_WAIT){s=ssx3_vk_runtime_draw_batch_wait(c,r->cursor->batch);if(s)return failed(r,s);r->cursor=r->cursor->next;r->phase=OPERATE;continue;}
@@ -177,13 +183,14 @@ enum ssx3_vk_status ssx3_native_render_frame_replay_visibility(struct ssx3_nativ
 enum ssx3_vk_status ssx3_native_render_frame_replay_output_borrow(struct ssx3_native_render_frame_replay *r,struct ssx3_vk_image **out){
  if(!owned(r)||!out||*out||!r->complete||r->phase!=IDLE)return SSX3_VK_ARGUMENT;
  struct ssx3_vk_image *i=image(r,ssx3_native_render_frame_output(r->frame));if(!i||!i->layout_known||i->layout==VK_IMAGE_LAYOUT_UNDEFINED)return SSX3_VK_NOT_READY;
+ i=ssx3_vk_image_resolved(i);if(!i||!i->layout_known||i->layout==VK_IMAGE_LAYOUT_UNDEFINED)return SSX3_VK_NOT_READY;
  if(r->output_loans==UINT32_MAX)return SSX3_VK_LIMIT;++r->output_loans;*out=i;return SSX3_VK_OK;
 }
-void ssx3_native_render_frame_replay_output_release(struct ssx3_native_render_frame_replay *r,struct ssx3_vk_image *i){if(owned(r)&&r->output_loans&&i==image(r,ssx3_native_render_frame_output(r->frame)))--r->output_loans;}
+void ssx3_native_render_frame_replay_output_release(struct ssx3_native_render_frame_replay *r,struct ssx3_vk_image *i){if(owned(r)&&r->output_loans&&i==ssx3_vk_image_resolved(image(r,ssx3_native_render_frame_output(r->frame))))--r->output_loans;}
 enum ssx3_vk_status ssx3_native_render_frame_replay_close(struct ssx3_native_render_frame_replay **slot){
  if(!slot||!*slot)return SSX3_VK_ARGUMENT;struct ssx3_native_render_frame_replay *r=*slot;if(!owned(r)||r->slot!=slot)return SSX3_VK_ARGUMENT;
  if(r->output_loans)return SSX3_VK_BUSY;struct ssx3_vk_context *c=r->context;enum ssx3_vk_status s;
- if(r->copy_owned){if(c->submission_in_use&&r->attempt!=c->attempted)return SSX3_VK_BUSY;s=ssx3_vk_retire_for_cleanup(c);if(s)return s;if(r->copy_submitted&&!c->device_lost){struct ssx3_vk_image *src=ssx3_native_render_frame_resource_initial(r->restore->resource);if(src){src->layout=r->source_layout;src->layout_known=1;}}r->copy_owned=0;}
+ if(r->copy_owned){if(c->submission_in_use&&r->attempt!=c->attempted)return SSX3_VK_BUSY;s=ssx3_vk_retire_for_cleanup(c);if(s)return s;if(r->copy_submitted&&!c->device_lost){struct ssx3_vk_image *src=ssx3_native_render_frame_resource_initial(r->restore->resource);if(src){src->layout=r->source_layout;src->layout_known=1;if(src->resolve){src->resolve->layout=r->source_resolve_layout;src->resolve->layout_known=1;}}}r->copy_owned=0;}
  if(r->clear.active||r->clear.context||r->clear.command_owned||r->clear.submitted||r->clear.failed){
   /* Active is published together with context before command acquisition. */
   if(!r->clear.active)return SSX3_VK_NATIVE;
