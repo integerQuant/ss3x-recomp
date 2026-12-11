@@ -7,33 +7,32 @@ widescreen branch active; PR #2 merged. Uber deferred. No fresh game run scoped.
 
 ## Current checkpoint
 
-Owner requests identifying and removing Metro City slowdown causes. The prior
-236-second capture reached 98.4%, then ordinary close exited 0. Current settings:
-1080p borderless, SSAA 3840×2160, High terrain, 16× AF, FIFO. Media, saves and
-preferences are preserved; native/MangoHud/CPU/GPU/course evidence is retained.
+Owner requests identifying and removing Metro City slowdown causes. One approved
+profiling pass is complete through 98.8%; ordinary close/retirement exited 0.
+Current capture settings: 1080p borderless, SSAA 3840×2160, High terrain, 16× AF,
+FIFO. Source/executable stayed frozen. Original media, saves/config and profiled
+binary are preserved; raw captures/receipts/hashes are in ignored local context.
 
-At 10.2–22.5%, every loop consumed two updates, drawing at 30 FPS. Authentic kind-8
-map flags cover player positions at 10.08–22.42%. The original camera/view policy
-requires two updates before drawing, but runtime policy activation was unlogged.
-The native loop now bypasses that restriction while retaining original policy
-for observation, 60 Hz updates, catch-up and actual renderer readiness.
-At 93.0–98.4%, early commands cost 18.3 ms wall and 2.6 ms Source CPU. Saved core
-counter rates imply about 53 submissions per loop versus 6.5 in the fast middle.
-The packet/image/cache boundary causing this fragmentation remains unmeasured.
+At 10.2–22.5%, runtime original-policy activation and 1,928 bypasses confirm the
+retail two-update draw gate. Removing it restores about 30→59.9 FPS while keeping
+60 Hz simulation, catch-up and real readiness/declines. At 93–98.5%, about 35
+immediate lens-flare queries/frame dominate early command time; about 40.8 FPS
+remains before batching. Cache eviction/capacity flushes are zero, peak entries 221.
+See [performance evidence](../knowledge/Graphics%20presentation.md#metro-city-performance-evidence).
 
-Optional diagnostics cover original policy/value/views, last query coordinates,
-current layer, draw attempts/declines, flush reasons, cache activity and separate
-Source/Main image-operation costs/status. Image counters aggregate per cycle.
-Main and independent reviews, optimized Debug title compilation and twelve offline
-analysis checks passed. No FPS benefit is qualified. Raw evidence, exact build
-receipt, binary identity and preserved previous executable are in local context.
+Ordered query batching is now integrated across copied Source packets, Main image
+transport, actual Vulkan query results and captured-frame Replay. Review covers
+partial prefixes, first errors, cancel, same-slot reuse, reentrant admission and
+retirement. Title/lifecycle compilation and offscreen real 16/8 counts, committed
+prefix, repeated per-query Replay and retirement pass. The existing test fixture's
+stale detail assertion now checks the actual weather collection. The updated
+manual executable is built; post-batching gameplay FPS is unqualified.
 
 ## Next work
 
-Fresh single-pass Metro profiling approval is pending. Keep source frozen during
-qualification. Observe policy/bypass and late image/cache/flush costs, then fix
-that demonstrated boundary with full ownership/errors/cancel/reuse preserved.
-Do not bypass real GPU waits. Maintain checklist/known behavior and keep unrelated
-static sky audit unstaged. Broader 90 Hz/LOD/distance/input, seams/fireworks,
-finish/ice-tunnel, lifecycle/audio and sky parity remain open. Evidence, builds,
-saves and media stay outside Git.
+No further game/window run is scoped. A future approved manual/profile route should
+measure late FPS and real Source/Main visibility batching; offscreen acceptance
+covers backend/capture/Replay only. Keep maintained checklist/known behavior and
+preserve unrelated static sky audit unstaged. Broader 90 Hz/LOD/distance/input,
+seams/fireworks, finish/ice-tunnel, lifecycle/audio and sky parity remain open.
+Evidence, builds, saves and media stay outside Git.

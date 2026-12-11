@@ -28,9 +28,15 @@ still requires investigation before removing its guard.
   Retail applies it in authored camera regions or with multiple views, imposing a
   nominal 30 Hz draw cadence despite 60 Hz updates. The owner requests its removal;
   the port now attempts a draw after any consumed update, retaining real renderer
-  readiness, declines, simulation timing and failure handling. Authored Metro City
-  flags closely match the observed first slowdown, but their runtime activation
-  and the changed FPS remain unqualified. See [performance evidence](Graphics%20presentation.md#metro-city-performance-evidence).
+  readiness, declines, simulation timing and failure handling. Controlled Metro
+  profiling confirms policy activation and about 30→59.9 FPS in the affected region.
+  See [performance evidence](Graphics%20presentation.md#metro-city-performance-evidence).
+- Batch ordered lens-flare visibility draws through the native packet owner.
+  Per-query synchronous submissions and surface requests dominate Metro City's
+  late slowdown. Each query retains its actual count and next-frame consumer;
+  completed prefixes, errors, slot reuse and resource retirement remain explicit.
+  [Graphics presentation](Graphics%20presentation.md#metro-city-performance-evidence)
+  owns evidence and qualification limits.
 - Resolve real world-object tint in the common lit patch producer. The native
   static-only lookup left actor/crowd/sky callers without backing and a stale crowd
   guard rejected the same operation. Preserve the drawn clone's own definition

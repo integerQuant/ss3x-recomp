@@ -216,7 +216,7 @@ int ssx3_renderer_owner_free_storage(struct ssx3_renderer_owner **slot)
 {
  if(!slot||!*slot)return 1;
  struct ssx3_renderer_owner *owner=*slot;struct ssx3_renderer *r=&owner->renderer;
- if(r->graphics->draw_active||r->graphics->clear_active||r->capture_source||r->effect_geometry||owner->palette_storage||r->buffer_groups||
+ if(r->graphics->draw_active||r->graphics->clear_active||r->graphics->packet_count||r->graphics->packet_active||r->graphics->packet_flushing||r->capture_source||r->effect_geometry||owner->palette_storage||r->buffer_groups||
   r->mesh_secondary_pools[0]||r->animated_points_variant_pools[0]||
   r->default_color_target||r->default_depth_target||owner->default_back_image||owner->default_depth_image||
   r->textures.static_count||r->textures.dynamic_count||r->textures.retired||r->quad_streams[0]||r->quad_streams[1]||r->quad_streams[2])return 0;

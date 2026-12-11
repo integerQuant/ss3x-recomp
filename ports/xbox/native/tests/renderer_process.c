@@ -1867,6 +1867,9 @@ static int check_close_after_present(const ssx3_native_graphics_options *options
 #include "renderer-version-fixture.inc"
 int main(int argc,char **argv)
 {
+ if(argc==2&&!strcmp(argv[1],"--render-versions-only")){
+  check_render_versions();fprintf(stderr,"NATIVE_RENDER_VERSIONS_PASS offscreen_queries_prefix_replay_retirement\n");return 0;
+ }
  const char *bam_path=NULL,*save_path=NULL,*platform_path=NULL,*signature_path=NULL;int invalid=argc<4;
  for(int i=4;i<argc&&!invalid;i++){
   const char **option=NULL;

@@ -50,10 +50,11 @@ static enum ssx3_vk_status begin(struct ssx3_native_render_frame_version *f,cons
 }
 enum ssx3_vk_status ssx3_native_render_frame_capture_draw(struct ssx3_native_render_frame_version *f,const struct ssx3_vk_runtime_draw_target *target,const struct ssx3_vk_runtime_draw_request *const *requests,unsigned count){
  if(!target||!target->color||!requests||!count||count>SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT)return SSX3_VK_ARGUMENT;
- enum ssx3_vk_status status=begin(f,target,count==1&&requests[0]&&requests[0]->measure_visibility?SSX3_RENDER_FRAME_QUERY:SSX3_RENDER_FRAME_DRAW);if(status)return status;
+ if(!requests[0])return SSX3_VK_ARGUMENT;unsigned query=requests[0]->measure_visibility!=0;
+ for(unsigned i=1;i<count;i++)if(!requests[i]||!!requests[i]->measure_visibility!=query)return SSX3_VK_ARGUMENT;
+ enum ssx3_vk_status status=begin(f,target,query?SSX3_RENDER_FRAME_QUERY:SSX3_RENDER_FRAME_DRAW);if(status)return status;
  struct ssx3_native_render_frame_operation *op=f->pending;unsigned samples=0;
  for(unsigned i=0;i<count;i++){
-  if(!requests[i]||(requests[i]->measure_visibility&&count!=1))return SSX3_VK_ARGUMENT;
   samples|=ssx3_vk_runtime_sample_mask(requests[i]);
   int error=ssx3_native_frame_packet_create(&op->packets[i],requests[i]);if(error)return error==ENOMEM?SSX3_VK_NOMEM:SSX3_VK_ARGUMENT;op->count++;
  }

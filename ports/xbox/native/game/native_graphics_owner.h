@@ -65,6 +65,8 @@ struct ssx3_graphics {
     struct ssx3_native_texture *packet_textures[3];
     struct ssx3_native_texture *packet_draw_textures[SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT][3];
     const struct ssx3_vk_runtime_draw_request *packet_requests[SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT];
+    struct ssx3_game_query_slot *packet_visibility_slots[SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT];
+    struct ssx3_native_batch_visibility packet_visibility_results[SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT];
     unsigned display_reset_active;
     unsigned present_active;
     unsigned visibility_available;
@@ -94,6 +96,7 @@ int ssx3_graphics_readback_color(struct ssx3_graphics *,struct ssx3_native_surfa
 int ssx3_graphics_copy_color(struct ssx3_graphics *,struct ssx3_native_surface *,struct ssx3_native_surface *);
 int ssx3_graphics_frame_capture_begin(struct ssx3_graphics *);
 int ssx3_graphics_queue_draw(struct ssx3_graphics *,const struct ssx3_vk_runtime_draw_request *,const struct ssx3_graphics_material_inputs *);
+int ssx3_graphics_queue_occlusion(struct ssx3_graphics *,const struct ssx3_vk_runtime_draw_request *,struct ssx3_game_query_slot *);
 int ssx3_graphics_draw_begin_material(struct ssx3_graphics *, const struct ssx3_vk_runtime_draw_request *, const struct ssx3_graphics_material_inputs *);
 int ssx3_graphics_draw_begin(struct ssx3_graphics *, const struct ssx3_vk_runtime_draw_request *, unsigned);
 int ssx3_graphics_draw_resume(struct ssx3_graphics *);

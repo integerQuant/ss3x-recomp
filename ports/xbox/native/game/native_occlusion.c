@@ -27,15 +27,5 @@ int ssx3_renderer_submit_occlusion(struct ssx3_renderer *r,
  request.fragment_kind=SSX3_VK_FRAGMENT_OCCLUSION;
  request.topology=VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
  request.measure_visibility=1;
- const struct ssx3_graphics_material_inputs material={0};
- command->slot->available=0;
- if(!ssx3_graphics_draw_begin_material(r->graphics,&request,&material))return 0;
- /* Publish only the actual result produced after the ordinary GPU fence.
-  * Native close/discard alone never manufactures an available count. The
-  * game's stored counter is intentionally 32-bit, like its source report. */
- if(!r->graphics->visibility_available)return 0;
- uint32_t samples=(uint32_t)r->graphics->visibility_samples;
- if(!ssx3_graphics_draw_close(r->graphics))return 0;
- command->slot->samples=samples;command->slot->available=1;
- return 1;
+ return ssx3_graphics_queue_occlusion(r->graphics,&request,command->slot);
 }

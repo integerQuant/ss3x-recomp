@@ -13,6 +13,7 @@ int ssx3_native_render_frame_replay_has_draw(const struct ssx3_native_render_fra
 int ssx3_native_render_frame_replay_failed(const struct ssx3_native_render_frame_replay *);
 /* Results belong to this actual redraw and are available only after its fence. */
 enum ssx3_vk_status ssx3_native_render_frame_replay_visibility(struct ssx3_native_render_frame_replay *,unsigned,uint64_t *,unsigned *);
+enum ssx3_vk_status ssx3_native_render_frame_replay_visibility_at(struct ssx3_native_render_frame_replay *,unsigned,unsigned,uint64_t *,unsigned *);
 enum ssx3_vk_status ssx3_native_render_frame_replay_output_borrow(struct ssx3_native_render_frame_replay *,struct ssx3_vk_image **);
 void ssx3_native_render_frame_replay_output_release(struct ssx3_native_render_frame_replay *,struct ssx3_vk_image *);
 enum ssx3_vk_status ssx3_native_render_frame_replay_close(struct ssx3_native_render_frame_replay **);

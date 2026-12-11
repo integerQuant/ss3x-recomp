@@ -174,11 +174,14 @@ int ssx3_native_render_frame_replay_has_draw(const struct ssx3_native_render_fra
  }
  return 0;
 }
-enum ssx3_vk_status ssx3_native_render_frame_replay_visibility(struct ssx3_native_render_frame_replay *r,unsigned index,uint64_t *samples,unsigned *available){
+enum ssx3_vk_status ssx3_native_render_frame_replay_visibility_at(struct ssx3_native_render_frame_replay *r,unsigned index,unsigned draw_index,uint64_t *samples,unsigned *available){
  if(!owned(r)||!samples||!available||!r->complete||r->phase!=IDLE)return SSX3_VK_ARGUMENT;
  struct replay_op *p=r->operations;while(p&&index){p=p->next;--index;}
  if(!p||ssx3_native_render_frame_kind(p->source)!=SSX3_RENDER_FRAME_QUERY||!p->batch)return SSX3_VK_ARGUMENT;
- return ssx3_vk_runtime_draw_batch_visibility(r->context,p->batch,0,samples,available);
+ return ssx3_vk_runtime_draw_batch_visibility(r->context,p->batch,draw_index,samples,available);
+}
+enum ssx3_vk_status ssx3_native_render_frame_replay_visibility(struct ssx3_native_render_frame_replay *r,unsigned index,uint64_t *samples,unsigned *available){
+ return ssx3_native_render_frame_replay_visibility_at(r,index,0,samples,available);
 }
 enum ssx3_vk_status ssx3_native_render_frame_replay_output_borrow(struct ssx3_native_render_frame_replay *r,struct ssx3_vk_image **out){
  if(!owned(r)||!out||*out||!r->complete||r->phase!=IDLE)return SSX3_VK_ARGUMENT;
