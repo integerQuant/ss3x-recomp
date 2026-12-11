@@ -262,6 +262,12 @@ int ssx3_player_manager_physics_end(struct ssx3_player_manager *m,const void *ow
  memset(&m->frame,0,sizeof m->frame);*completed=1;
 out:return domain_leave(m,&operation,e);
 }
+static int needs_timed_pose(const struct ssx3_player_manager *m,const void *owner)
+{
+ const struct ssx3_native_gameplay_state *g=m->gameplay;
+ return m->domain_timing.owner||(owner==&g->schedule&&g->update_frame.handoff_generation&&
+    g->update_frame.handoff_generation==m->physics_generation&&g->update_frame.stage==6&&g->simulation_frame.stage==13);
+}
 int ssx3_player_manager_domain_begin(struct ssx3_player_manager *m,const void *owner,int *ready)
 {
  if(!owner||!ready)return EINVAL;*ready=0;struct ssx3_native_actor_operation operation={0};
@@ -274,7 +280,7 @@ int ssx3_player_manager_domain_begin(struct ssx3_player_manager *m,const void *o
  if(m->frame.pose_boundary||m->frame.stage>3){e=EBUSY;goto out;}
  e=frame_legacy_prefix(m,&s);if(e)goto out;
  if(m->frame.paused){e=fail(m,ENOTSUP);goto out;}
- if(m->domain_timing.owner){m->frame.pose_count=m->physics_since_legacy;m->frame.pose_proven=current_physics_proof(m)==0;}
+ if(needs_timed_pose(m,owner)){m->frame.pose_count=m->physics_since_legacy;m->frame.pose_proven=current_physics_proof(m)==0;}
  *ready=1;
 out:return domain_leave(m,&operation,e);
 }
@@ -287,7 +293,7 @@ int ssx3_player_manager_domain_step(struct ssx3_player_manager *m,const void *ow
  if(!m->frame.prefix_done||!m->frame.count){e=ENOTSUP;goto out;}
  if(rate==90){if(m->physics_since_legacy==UINT64_MAX){e=EOVERFLOW;goto out;}
   e=ssx3_player_domain_timing_validate(m,m->domain_timing.cutoff_ns,m->domain_timing.sequence);if(e)goto out;}
- else if(rate==60){if(m->domain_timing.owner){e=EBUSY;goto out;}if(m->frame.pose_count){e=ENOTSUP;goto out;}}
+ else if(rate==60){if(needs_timed_pose(m,owner)){e=EBUSY;goto out;}if(m->frame.pose_count){e=ENOTSUP;goto out;}}
  else {e=ENOTSUP;goto out;}
  m->frame.step_rate=rate;
  e=ssx3_player_manager_state3_through_pose(m,completed);
@@ -304,7 +310,7 @@ int ssx3_player_manager_domain_finish(struct ssx3_player_manager *m,const void *
  if(m->domain_timing.prepared){e=EBUSY;goto out;}
  if(m->state3_pose_frame.stage||m->state3_pose_frame.executing){e=EBUSY;goto out;}
  if(m->frame.stage<3){e=EBUSY;goto out;}
- if(m->frame.stage==3&&!m->frame.pose_boundary&&m->domain_timing.owner){
+ if(m->frame.stage==3&&!m->frame.pose_boundary&&needs_timed_pose(m,owner)){
   struct ssx3_player_reset_services s={0};e=ssx3_player_manager_course_reset_inputs(m,&s);if(!e)e=rejoin_physics_pose(m,&s);
   if(e){e=fail(m,e);goto out;}m->frame.pose_proven=1;
  }

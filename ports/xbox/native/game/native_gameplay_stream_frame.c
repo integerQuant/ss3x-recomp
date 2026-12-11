@@ -91,7 +91,9 @@ static int ssx3_gameplay_stream_frame_run(struct ssx3_native_gameplay_state *g,i
   }
   g->stream_frame.stage=g->course->requests.ready_for_frame?7:5;
  }
- if(g->stream_frame.stage==5){e=ssx3_gameplay_state_scheduler_frame(g);if(e)return stream_error(g,e);g->stream_frame.stage=6;}
+ if(g->stream_frame.stage==5){
+  int pending=0;e=ssx3_gameplay_schedule_before_state(g,&pending);if(e)return pending?e:stream_error(g,e);
+  e=ssx3_gameplay_state_scheduler_frame(g);if(e)return stream_error(g,e);g->stream_frame.stage=6;}
  if(g->stream_frame.stage==6){e=ssx3_course_requests_tick(&g->course->requests);if(e)return stream_error(g,e);g->stream_frame.stage=7;}
  if(g->stream_frame.stage==7){
   if(!g->field_9c){e=ssx3_game_view_layout_stream_ready(g->views,&ready);if(e)return stream_error(g,e);if(!ready)g->field_9d=1;}

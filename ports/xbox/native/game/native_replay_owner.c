@@ -72,12 +72,25 @@ int ssx3_native_replay_frame_abort(struct ssx3_native_replay *r)
  struct ssx3_sound_cancel_outcome out={0};int error=ssx3_native_replay_frame_abort_continue(r,&out);
  return out.completed?(out.operation_error?out.operation_error:out.cleanup_error):error;
 }
+int ssx3_native_replay_frame_admit90(const struct ssx3_native_replay *r)
+{
+ if(!r||!r->constructed)return EINVAL;
+ if(r->recording_frame_error)return r->recording_frame_error;
+ if(r->recording_pending||r->seek||r->timeline||r->control_exit_pending||r->saved_restore||r->file_capture)return ENOTSUP;
+ if(r->state==14||r->state==15)return 0;
+ if(r->reset_608==7)return ENOTSUP;
+ if(r->state==10||r->state==13)return 0;
+ if(r->state==0&&r->input_gate_602&&r->input_gate_601&&!r->saved_frame)return 0;
+ return ENOTSUP;
+}
 int ssx3_native_replay_frame(struct ssx3_native_replay *r,struct ssx3_native_gameplay_state *g)
 {
  if(!r||!r->constructed)return EINVAL;
  if(g&&g->replay!=r)return EINVAL;
  if(r->state==14||r->state==15)return 0;
- if(g&&((g->actor_registry&&g->actor_registry->actors.physics_rate)||(g->players&&g->players->domain_timing.owner)))return EBUSY;
+ if(g&&(g->update_frame.handoff_generation||(g->actor_registry&&g->actor_registry->actors.physics_rate)||(g->players&&g->players->domain_timing.owner))){
+  int admission=ssx3_native_replay_frame_admit90(r);if(admission)return admission;
+ }
  if(r->recording_frame_error)return r->recording_frame_error;if(r->recording_pending)return EBUSY;
  if((r->seek&&!r->timeline)||r->control_exit_pending)return EBUSY;
  if(!r->timeline){
@@ -400,7 +413,7 @@ int ssx3_native_replay_stop(struct ssx3_native_replay *r,struct ssx3_native_game
 int ssx3_native_replay_save_frame(struct ssx3_native_replay *r,struct ssx3_native_gameplay_state *g)
 {
  if(!r||!r->constructed||!g||!g->constructed||g->replay!=r)return EINVAL;
- if((g->actor_registry&&g->actor_registry->actors.physics_rate)||(g->players&&g->players->domain_timing.owner))return EBUSY;
+ if(g->update_frame.handoff_generation||(g->actor_registry&&g->actor_registry->actors.physics_rate)||(g->players&&g->players->domain_timing.owner))return EBUSY;
  if(r->saved_frame)return 0;
  if(r->saved_restore||r->seek||r->recording_pending||r->recording_frame_error||(g->replay_restore_active&&!ssx3_replay_restore_scope_current(g))||g->replay_restore_damaged)return EBUSY;
  if(!r->recording_initialized)return ENODATA;

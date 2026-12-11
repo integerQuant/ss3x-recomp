@@ -23,8 +23,10 @@ Nonempty transfers, actual Mission and grounded trajectories are unqualified.
 Post-suffix handback now transfers unread Human and Mission controls and checks
 retained impact ownership. Nonlinear ground filters retain discrete 60 Hz timing.
 Title/lifecycle and delivery, pause, timing and order CPU scopes passed.
-Handle earlier UI/reset/roster changes with completed physics still owed to the
-legacy suffix. Complete remaining PC11 variants and qualify grounded motion.
+Stream and simulation pending-state handback retains the owed Player suffix
+across skipped rows. Builds and CPU Replay admission/input checks passed.
+Manager replacement, recording, destructive transitions and actual gameplay
+remain unqualified. Complete remaining PC11 variants and qualify grounded motion.
 Private Replay codec/input-track staging needs real post-suffix V1 production/proof,
 event receipts and actual save/load/input/seek consumers. Private decoder image
 work needs atomic group identity, clock anchors, imported views and rollback.

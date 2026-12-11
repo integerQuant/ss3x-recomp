@@ -115,7 +115,18 @@ int ssx3_test_replay_input_origin(void)
  struct ssx3_replay_input_record packet=live;int ok=0;
  if(ssx3_native_replay_construct(&replay)||ssx3_replay_input_history_acquire(&replay.input,&channel)||!channel)goto done;
  if(ssx3_native_replay_input_typed(&replay,channel,&packet,&outcome)||!outcome.source_selected||memcmp(&packet,&live,sizeof packet))goto done;
- replay.state=0;
+ if(ssx3_native_replay_frame_admit90(&replay))goto done;
+ for(int state=0;state<=15;state++){
+  replay.state=state;
+  int expected=state==10||state==13||state==14||state==15?0:ENOTSUP;
+  if(ssx3_native_replay_frame_admit90(&replay)!=expected||replay.state!=state)goto done;
+ }
+ replay.state=10;replay.reset_608=7;
+ if(ssx3_native_replay_frame_admit90(&replay)!=ENOTSUP)goto done;
+ replay.reset_608=0;replay.input_gate_602=replay.input_gate_601=1;replay.state=0;
+ if(ssx3_native_replay_frame_admit90(&replay))goto done;
+ replay.input_gate_601=0;if(ssx3_native_replay_frame_admit90(&replay)!=ENOTSUP)goto done;
+ replay.input_gate_602=0;
  if(ssx3_native_replay_input_typed(&replay,channel,&packet,&outcome)||!outcome.source_selected||outcome.result||channel->count!=1)goto done;
  const int passthrough[]={10,11,12,14,15,3};
  for(unsigned i=0;i<sizeof passthrough/sizeof *passthrough;i++){

@@ -224,7 +224,9 @@ static int ssx3_gameplay_simulation_frame_run(struct ssx3_native_gameplay_state 
   e=simulation_sound_acquire(g);if(e)return simulation_error(g,e);}
  if(g->simulation_frame.stage==1){SIMULATION_TIMING(1);e=ssx3_gameplay_input_gate_ready(g,&ready);if(e)return simulation_error(g,e);
   g->simulation_frame.stage=ready?2:5;}
- if(g->simulation_frame.stage==2){SIMULATION_TIMING(2);e=ssx3_gameplay_state_scheduler_frame(g);
+ if(g->simulation_frame.stage==2){SIMULATION_TIMING(2);
+  int pending=0;e=ssx3_gameplay_schedule_before_state(g,&pending);if(e)return pending?e:simulation_error(g,e);
+  e=ssx3_gameplay_state_scheduler_frame(g);
   if(e){static unsigned reports;if(reports++<16)fprintf(stderr,"STATE2_SCHEDULER_FAILURE error=%d current=%d pending=%d pending_arg=%d entry=%u phase=%u/%d mode=%d category=%d session=%d event=%d replay=%d flags=%u two_active=%u two_stage=%u one_stage=%u\n",e,g->state_service.current,g->state_service.pending,g->state_service.pending_argument,g->state_service.entry_incomplete,g->state_service.phase_present,g->state_service.phase_pending,g->state_service.state_one_mode,g->process->game_mode.selection.category,g->process->game_mode.selection.session,g->process->game_mode.selection.event,g->replay->state,g->process->camera.frame_flags,g->state_two.active,g->state_two.stage,g->state_service.state_one_update_stage);
    if((e==EBUSY||e==EAGAIN)&&(ssx3_gameplay_state_sixteen_pending(g)||simulation_startgate_pending(g)||simulation_state_five_pending(g)||(g->state_three_update.stage==8&&!g->state_three_update.error&&!g->state_three_update.cleanup_error&&g->state_three_update.music_owned&&g->state_three_update.music_pending)||
    (g->state_service.state_one_source_owner&&g->state_service.state_one_update_pending&&!g->state_service.state_one_update_error)||
@@ -265,7 +267,7 @@ static int ssx3_gameplay_simulation_frame_run(struct ssx3_native_gameplay_state 
  if(g->simulation_frame.stage==10){SIMULATION_TIMING(10);e=simulation_effect(g,6);if(e)return simulation_error(g,e);g->simulation_frame.stage=12;}
  if(g->simulation_frame.stage==11){SIMULATION_TIMING(11);e=simulation_effect(g,5);if(e)return simulation_error(g,e);g->simulation_frame.stage=20;}
  if(g->simulation_frame.stage==12){SIMULATION_TIMING(12);if(!(g->process->camera.frame_flags&2u)){e=ssx3_game_effect_bucket_spatial(&g->process->effect_buckets,1);if(e)return simulation_error(g,e);}g->simulation_frame.stage=13;}
- if(g->simulation_frame.stage==13){SIMULATION_TIMING(13);e=g->schedule.active?ssx3_gameplay_schedule_legacy(g,&done):ssx3_player_manager_frame(g->players,&done);
+ if(g->simulation_frame.stage==13){SIMULATION_TIMING(13);e=(g->schedule.active||g->update_frame.handoff_generation)?ssx3_gameplay_schedule_legacy(g,&done):ssx3_player_manager_frame(g->players,&done);
   if(e){if((e==EBUSY||e==EAGAIN)&&g->players->frame.active&&!g->players->frame.error)return e;return simulation_error(g,e);}
   if(!done)return EBUSY;g->update_frame.physics_allowed=1;g->simulation_frame.stage=14;}
  if(g->simulation_frame.stage==14){SIMULATION_TIMING(14);if(!(g->process->camera.frame_flags&16u)){e=simulation_effect(g,2);if(e)return simulation_error(g,e);}g->simulation_frame.stage=15;}
@@ -313,7 +315,8 @@ int ssx3_gameplay_simulation_frame_abort_continue(struct ssx3_native_gameplay_st
 
  struct ssx3_wscript_process *script=g->actor_registry?g->actor_registry->script_loan:NULL;
  if(c->cursor==0&&!g->simulation_frame.stage&&!g->simulation_frame.error&&!g->simulation_frame.sound&&!g->simulation_frame.script)c->cursor=100;
- if(c->cursor==100){if(g->players&&g->players->domain_timing.owner){struct ssx3_sound_cancel_outcome child={0};
+ if(c->cursor==100){if(g->players&&(g->players->domain_timing.owner||
+    (g->update_frame.handoff_generation&&g->update_frame.handoff_generation==g->players->physics_generation))){struct ssx3_sound_cancel_outcome child={0};
    int e=ssx3_player_manager_frame_abort_continue(g->players,&child);ssx3_runtime_cancel_join(c,&child);
    if(!child.completed)return ssx3_runtime_cancel_wait_child(c,out,e,&child);}
   if(g->replay&&(g->replay->recording_pending||g->replay->recording_frame_error)){

@@ -18,6 +18,7 @@ int ssx3_gameplay_schedule_step(struct ssx3_native_gameplay_state *,int *);
 int ssx3_gameplay_schedule_legacy(struct ssx3_native_gameplay_state *,int *);
 int ssx3_gameplay_schedule_input_begin(struct ssx3_native_gameplay_state *);
 int ssx3_gameplay_schedule_input_end(struct ssx3_native_gameplay_state *,int);
+int ssx3_gameplay_schedule_before_state(struct ssx3_native_gameplay_state *,int *);
 int ssx3_gameplay_schedule_release(struct ssx3_native_gameplay_state *,struct ssx3_sound_cancel_outcome *);
 int ssx3_gameplay_schedule_abort_continue(struct ssx3_native_gameplay_state *,struct ssx3_sound_cancel_outcome *);
 #endif

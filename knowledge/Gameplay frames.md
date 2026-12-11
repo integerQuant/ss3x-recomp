@@ -602,8 +602,14 @@ completed contact order, current roster, queue capacity and retained object and
 definition loans before World release. Pending callbacks stay on the owning
 Player for actual ordered course delivery. The input owner hands unread rows
 to the same Human or Mission controller. See [controller input](Controller%20input.md).
-Earlier UI reset/roster transitions remain guarded until their handback can retain
-all owed work. Main/independent review and optimized Debug title/lifecycle builds
+Pending state changes in streaming and simulation use the same transfer before
+the state scheduler runs. The update owner retains the Manager generation and
+consumed row through stream-only or camera-gated updates. Source remains on
+timed row consumption with physics suspended. The next actual Player update
+rejoins the current pose and executes the legacy suffix without another step.
+A newly advanced Mission revision waits for its first selected read. Completion
+and cancellation release the handoff. Replacing the Manager during this interval
+is unsupported. Nonempty transitions and destructive resets need qualification. Main/independent review and optimized Debug title/lifecycle builds
 passed, as did CPU eligible-unread/loan/packet regressions. Actual nonempty World
 conversion, Mission and transition/failure variants remain unqualified.
 

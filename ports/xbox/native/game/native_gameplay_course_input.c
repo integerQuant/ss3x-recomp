@@ -377,11 +377,15 @@ int ssx3_native_gameplay_course_input_frame(struct ssx3_native_gameplay_state *g
   if(g->schedule.input_end<o->controller->last_end)return ERANGE;
  }
  struct literal_revision *pending=NULL;
- if(advances&&o->controller->reader){pending=malloc(sizeof *pending);if(!pending)return ENOMEM;}
+ int defer=g->update_frame.handoff_generation&&!controller->reader&&o->mode_70==1&&o->manager->mission_count;
+ if(defer&&(!controller->source_active||!o->manager->mission_riders[0]||o->manager->mission_riders[0]->controller_loan!=controller))return ESTALE;
+ if(advances&&(o->controller->reader||defer)){pending=malloc(sizeof *pending);if(!pending)return ENOMEM;}
  e=ssx3_course_input_stream_frame(o->current_frame,o->mode_70,o->source_controls,o->record,blocked);
  if(!e&&advances&&!*blocked){struct ssx3_course_input_controller *c=o->controller;++c->revision;
-  if(c->reader){*pending=(struct literal_revision){.revision=c->revision,.end=g->schedule.input_end,.controls=*c->record};
-   if(c->last)c->last->next=pending;else c->first=pending;c->last=pending;pending=NULL;c->last_end=g->schedule.input_end;
+  if(c->reader||defer){*pending=(struct literal_revision){.revision=c->revision,.end=defer?g->update_frame.handoff_end:g->schedule.input_end,.controls=*c->record};
+   if(c->last)c->last->next=pending;else c->first=pending;c->last=pending;pending=NULL;
+   if(defer){c->legacy=*c->record;c->legacy_revision=c->revision;c->view.controls=&c->legacy;}
+   else c->last_end=g->schedule.input_end;
   }
  }free(pending);return e;
 }

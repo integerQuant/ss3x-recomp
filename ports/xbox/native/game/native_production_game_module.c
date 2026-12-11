@@ -196,6 +196,7 @@ static int update_frame(struct production_module *m,int *completed)
   }
   int allow=g->update_frame.physics_allowed&&!(p->camera.frame_flags&1u)&&!loop->next;
   e=ssx3_gameplay_schedule_input_end(g,allow);if(e)return update_frame_error(g,e,(e==EAGAIN||e==EBUSY)&&!g->schedule.error);
+  if(g->update_frame.physics_allowed)g->update_frame.handoff_generation=g->update_frame.handoff_end=g->update_frame.handoff_row=0;
   g->update_frame.stage=g->update_frame.physics_allowed=0;*completed=1;return 0;}
  return update_frame_error(g,EINVAL,0);
 }
@@ -240,8 +241,9 @@ static int update_frame_abort(struct production_module *m,struct ssx3_sound_canc
  if(g->state_service.state_four_stage>=100){struct ssx3_sound_cancel_outcome child={0};e=ssx3_gameplay_state_abort_four_from_three_continue(g,&child);
   module_frame_abort_child(m,&child);if(!child.completed)return module_frame_abort_wait_child(m,out,e,&child);
   if(g->state_service.current_present&&g->state_service.current==4)g->state_service.entry_incomplete=0;}
- if(g->simulation_frame.stage||g->simulation_frame.error||g->schedule.active||g->schedule.starting||g->schedule.aborting||(g->players&&g->players->domain_timing.owner)){struct ssx3_sound_cancel_outcome child={0};e=ssx3_gameplay_simulation_frame_abort_continue(g,&child);
-  module_frame_abort_child(m,&child);if(!child.completed)return module_frame_abort_wait_child(m,out,e,&child);}
+ if(g->simulation_frame.stage||g->simulation_frame.error||g->update_frame.handoff_generation||g->schedule.active||g->schedule.starting||g->schedule.aborting||(g->players&&g->players->domain_timing.owner)){struct ssx3_sound_cancel_outcome child={0};e=ssx3_gameplay_simulation_frame_abort_continue(g,&child);
+  module_frame_abort_child(m,&child);if(!child.completed)return module_frame_abort_wait_child(m,out,e,&child);
+  g->update_frame.handoff_generation=g->update_frame.handoff_end=g->update_frame.handoff_row=0;}
  if(g->course&&(g->state_service.course_transition_stage||g->state_service.course_entry_stage||g->state_service.course_caller_stage||
     g->course_phase.transport_loan||(g->state_fourteen.active&&g->state_fourteen.preload_owned))){struct ssx3_sound_cancel_outcome child={0};
   e=ssx3_gameplay_state_abort_course_transport_continue(g,&child);module_frame_abort_child(m,&child);if(!child.completed)return module_frame_abort_wait_child(m,out,e,&child);
@@ -292,7 +294,7 @@ static int update_frame_abort(struct production_module *m,struct ssx3_sound_canc
   module_frame_abort_child(m,&child);if(!child.completed)return module_frame_abort_wait_child(m,out,e,&child);}
  if(g->stream_frame.stage||g->stream_frame.error||(g->course&&(g->course->requests.active_pass||g->course->requests.budget_pending||g->course->requests.release_pending||g->course->requests.retirement.operation_error||g->course->requests.retirement.cleanup_error))){struct ssx3_sound_cancel_outcome child={0};e=ssx3_gameplay_stream_frame_abort_continue(g,&child);
   module_frame_abort_child(m,&child);if(!child.completed)return module_frame_abort_wait_child(m,out,e,&child);}
- g->update_frame.stage=0;g->update_frame.error=0;out->completed=1;
+ g->update_frame.physics_allowed=0;g->update_frame.stage=0;g->update_frame.error=0;out->completed=1;
  out->operation_error=m->frame_abort_operation_error;out->cleanup_error=m->frame_abort_cleanup_error;
  m->frame_abort_active=0;m->frame_abort_operation_error=m->frame_abort_cleanup_error=0;return out->cleanup_error;
 }

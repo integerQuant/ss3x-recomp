@@ -272,6 +272,7 @@ int ssx3_player_causal_inputs_handoff(struct ssx3_player_causal_inputs *o,uint64
    for(unsigned j=0;j<6;j++)if(targets[j]&&o->routes[j].group==i){
     struct causal_route *r=&o->routes[j];struct ssx3_native_ui_controller view=*r->binding;
     view.controls=&snapshot->channels[r->port];
+    struct ssx3_replay_input_record packet;e=ssx3_player_input_encode(&view,roster[j]->physics.submode,&packet);if(e)break;
     e=ssx3_native_input_backlog_push(&batch[j],&view);if(e)break;
     ++recipients;
    }

@@ -4,6 +4,17 @@ Replay owns recording, Player/actor snapshots, retained frames, statistics,
 restoration, timeline playback and file capture. Rider frames, event transitions,
 course changes and result screens consume the real service.
 
+## Timed physics admission
+
+The [Replay owner](../ports/xbox/native/game/native_replay_owner.c) checks for a
+non-recording path before the physics epoch changes or a pending state takes
+ownership. States 14 and 15 retain their original return. States 10 and 13 and
+the fully gated state 0 run their existing bookkeeping when no timeline, seek,
+capture or forced transition intervenes. The V1 snapshot and restore paths
+remain closed through the deferred Player suffix. Admission checks have scoped
+CPU coverage. Ordinary 90 Hz recording and playback still require a versioned
+format, event ownership and synchronized restore.
+
 ## Current implementation
 
 The work branch integrates recording/input history, frame/statistics ownership,
