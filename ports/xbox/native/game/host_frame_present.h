@@ -169,7 +169,7 @@ struct ssx3_host_video_preferences;
 struct ssx3_host_video_observation;
 int ssx3_host_frame_present_source_quiesce(ssx3_host_frame_present *);
 int ssx3_host_frame_present_source_extent(ssx3_host_frame_present *,uint32_t,uint32_t);
-int ssx3_host_frame_present_source_configuration(ssx3_host_frame_present *,uint32_t,uint32_t,unsigned);
+int ssx3_host_frame_present_source_configuration(ssx3_host_frame_present *,uint32_t,uint32_t,unsigned,unsigned);
 int ssx3_host_frame_present_video_apply(ssx3_host_frame_present *,const struct ssx3_host_video_preferences *,unsigned *);
 int ssx3_host_frame_present_video_observe(ssx3_host_frame_present *,struct ssx3_host_video_observation *);
 struct ssx3_host_video_capabilities;

@@ -8,7 +8,7 @@ struct ssx3_native_render_frame_resource;
 enum ssx3_native_render_frame_operation_kind {SSX3_RENDER_FRAME_INVALID=-1,SSX3_RENDER_FRAME_CLEAR,SSX3_RENDER_FRAME_DRAW,SSX3_RENDER_FRAME_QUERY,SSX3_RENDER_FRAME_ANTIALIAS};
 struct ssx3_native_render_frame_clear {unsigned aspects;uint8_t rgba[4];float depth;uint8_t stencil;};
 struct ssx3_native_render_frame_antialias {unsigned mode;uint32_t viewport[4];};
-struct ssx3_native_render_frame_image_info {uint32_t width,height,levels;VkFormat format;VkImageUsageFlags usage;VkImageAspectFlags aspect;unsigned depth_encoding;int undefined;};
+struct ssx3_native_render_frame_image_info {uint32_t width,height,levels;VkFormat format;VkImageUsageFlags usage;VkImageAspectFlags aspect;unsigned depth_encoding;int undefined;VkSampleCountFlagBits samples;};
 /* MAIN owns the frame and admits actual operations in GPU execution order.
  * Source images remain borrowed until capture_finish/abort has retired copies.
  * Each distinct content version has one immutable initial image. Operations

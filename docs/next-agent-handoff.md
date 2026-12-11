@@ -7,29 +7,27 @@ PR #2 merged; Settings/widescreen branch active. Uber deferred. No new game runs
 
 ## Current checkpoint
 
-Recovery takes priority. MSAA candidate is withdrawn and preserved in Git plus
-ignored recovery archives. Recovery compilation reproduced the prior successful
-owner-run Off/FXAA/SMAA/SSAA executable byte for byte, but subsequent owner cold
-launches still stalled, including AA Off / World Detail Original at 1080p.
-The prior configuration is backed up. Saved telemetry shows little CPU/GPU work;
-close-time cancellation does not identify the initiating blocker.
-
-The isolated display-drain repair advances admitted Replay/gamma work through
-real completion while the source-resize gate is held, and admits nothing idle.
-Previously quiescence waited for the display phase while its pump was gated.
-Rate-limited VIDEO_APPLY_WAIT logging exposes sustained restore phases/state.
-MSAA, resolve/cache/target/budget and HUD candidate changes remain excluded.
-Source review, frozen preflight and optimized Debug production compilation passed.
-No game/window/GPU run is authorized. Startup/FPS recovery is unverified.
+The owner reports entering fullscreen resolved the latest windowed stall and
+requests MSAA reintegration. Tiling causality and windowed root attribution are
+not established. Prior exact-baseline recovery and AA Off also stalled windowed.
+MSAA 2×/4×, v10 choices/migration, targets/resolves, capture/Replay, sample-aware
+source replacement and actual GPU accounting are restored from the preserved
+candidate. The current display-drain repair and restore-wait diagnostics remain.
+Separate HUD margin/gameplay diagnostic changes are excluded.
+Main/independent review, frozen preflight and title/shader compilation passed.
+Unchanged preference/capability objects retain the prior 34 CPU-case pass.
+Owner manual sessions ended normally before the shared build lock was acquired.
+No new agent game/window/GPU run is authorized. Saves/preferences remain preserved.
 
 ## Next work
 
-The shared wrapper built the title, parallel 4/audits 0; source stayed frozen.
-The active repair includes its connected interfaces and maintained documentation. Local context records
-archives, telemetry, readiness, source/binary hashes and the build receipt.
-The owner-confirmed fullscreen 1080p circuit had no tiling and mostly 60 FPS;
-finish draw EIO and final ice-tunnel slowdown remain open. Isolate the MSAA
-regression before reintroduction. Broader GPU/visual/lifecycle qualification,
-object LOD, visual residency/distance, desktop input, translations, Auto/ultrawide,
+The shared wrapper built optimized Debug/parallel 4/audits 0 with frozen source.
+The usual manual launcher now uses the reintegrated MSAA build; choices are under
+Settings → Video → Image Quality. Saved AA choice was not changed by integration.
+Local context records prior executable recovery, integration and evidence hashes.
+Actual MSAA output, loading/split views, capture/Replay, Apply/Revert/reuse, resource
+cost/FPS and windowed presentation stalls remain unqualified. Prior fullscreen
+1080p Snow Jam had no tiling and mostly 60 FPS; finish failure and final ice-tunnel
+slowdown remain open. Broader LOD/distance, input/translations, Auto/ultrawide,
 90 Hz/high-refresh, seams/fireworks, lifecycle/audio and sky work remain open.
 Media/builds/saves/evidence stay outside Git.

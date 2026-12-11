@@ -643,11 +643,11 @@ int ssx3_host_native_gpu_window_source_quiesce(ssx3_host_native_gpu_window *p)
  pthread_mutex_unlock(&p->lock);return e;
 }
 int ssx3_host_native_gpu_window_source_extent(ssx3_host_native_gpu_window *p,uint32_t w,uint32_t h)
-{return ssx3_host_native_gpu_window_source_configuration(p,w,h,1);}
-int ssx3_host_native_gpu_window_source_configuration(ssx3_host_native_gpu_window *p,uint32_t w,uint32_t h,unsigned scale)
+{return ssx3_host_native_gpu_window_source_configuration(p,w,h,1,1);}
+int ssx3_host_native_gpu_window_source_configuration(ssx3_host_native_gpu_window *p,uint32_t w,uint32_t h,unsigned scale,unsigned samples)
 {
  enum ssx3_native_gpu_window_code c=enter(p);if(c)return c==SSX3_NATIVE_GPU_WINDOW_BUSY?EAGAIN:EINVAL;
- int e=p->closing?ECANCELED:p->window?ssx3_host_native_window_source_configuration(p->window,w,h,scale):ENODEV;
+ int e=p->closing?ECANCELED:p->window?ssx3_host_native_window_source_configuration(p->window,w,h,scale,samples):ENODEV;
  pthread_mutex_unlock(&p->lock);return e;
 }
 struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_source_change(ssx3_host_native_gpu_window *p,const struct ssx3_host_graphics_configuration *q,enum ssx3_graphics_service_source_action action,struct ssx3_graphics_service_source_receipt *out)

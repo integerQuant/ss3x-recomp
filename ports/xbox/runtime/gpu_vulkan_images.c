@@ -1,6 +1,8 @@
 #include "host_render_limits.h"
 /* Vulkan images/transfer. Main freeze7be2770ed421ea79. */
 #include "gpu_vulkan_images.h"
+#include "gpu_vulkan_runtime_draw.h"
+#include "gpu_vulkan_msaa_broadcast.h"
 #include "native_render_image_version.h"
 #include "native_render_frame_version.h"
 #include "gpu_depth_logical_pack.h"
@@ -51,27 +53,32 @@ static enum ssx3_vk_status idle(struct ssx3_vk_context*c,const char*op){
 }
 /* Semantic emptiness does not depend on struct padding representations. */
 static int empty_image(const struct ssx3_vk_image*i){
- return i&&!i->original_self&&!i->owner&&!i->owner_cookie&&!i->image&&!i->view&&!i->memory&&!i->allocation_size&&!i->reserved_size&&
+ return i&&!i->original_self&&!i->resolve&&!i->samples&&!i->owner&&!i->owner_cookie&&!i->image&&!i->view&&!i->memory&&!i->allocation_size&&!i->reserved_size&&
  !i->width&&!i->height&&!i->levels&&!i->format&&!i->usage&&!i->aspect&&!i->layout&&!i->layout_known&&!i->depth_encoding&&!i->registered&&!i->image_id&&!i->content_version&&!i->frame_users;
 }
 static int empty_buffer(const struct ssx3_vk_buffer*b){
  return !b->original_self&&!b->owner&&!b->owner_cookie&&!b->buffer&&!b->memory&&!b->mapped&&!b->size&&!b->allocation_size&&!b->properties&&!b->registered;
 }
 static int empty_transfer(const struct ssx3_vk_transfer*t){
- return t&&!t->original_self&&!t->owner&&!t->owner_cookie&&empty_buffer(&t->staging)&&!t->active&&!t->submitted&&!t->submission&&!t->attempt&&
+ return t&&!t->broadcast&&!t->extra_images[0]&&!t->extra_images[1]&&!t->extra_layouts[0]&&!t->extra_layouts[1]&&!t->original_self&&!t->owner&&!t->owner_cookie&&empty_buffer(&t->staging)&&!t->active&&!t->submitted&&!t->submission&&!t->attempt&&
  !t->loading_kind&&!t->loading_stage&&!t->loading_mask&&!t->loading_a&&!t->loading_b&&
  !t->loading_rgba[0]&&!t->loading_rgba[1]&&!t->loading_rgba[2]&&!t->loading_rgba[3]&&!t->loading_depth&&!t->loading_stencil;
 }
 static int image_owner(struct ssx3_vk_context*c,const struct ssx3_vk_image*i){return i&&i->original_self==i&&i->owner==c&&i->owner_cookie==c->owner_cookie&&i->registered;}
-static int image_ready(struct ssx3_vk_context*c,const struct ssx3_vk_image*i){return image_owner(c,i)&&i->image&&i->view&&i->memory;}
+static int image_ready(struct ssx3_vk_context*c,const struct ssx3_vk_image*i){
+ if(!image_owner(c,i)||!i->image||!i->view||!i->memory)return 0;
+ if(i->samples==VK_SAMPLE_COUNT_1_BIT)return !i->resolve;
+ return (i->samples==VK_SAMPLE_COUNT_2_BIT||i->samples==VK_SAMPLE_COUNT_4_BIT)&&i->resolve&&i->resolve->resolve_parent==i&&i->resolve->samples==VK_SAMPLE_COUNT_1_BIT&&i->resolve->width==i->width&&i->resolve->height==i->height&&i->resolve->format==i->format&&image_ready(c,i->resolve);
+}
 static int transfer_owner(struct ssx3_vk_context*c,const struct ssx3_vk_transfer*t){return t&&t->original_self==t&&t->owner==c&&t->owner_cookie==c->owner_cookie;}
 static void reset_error(struct ssx3_vk_context*c){memset(&c->error,0,sizeof c->error);}
 static enum ssx3_vk_status native(struct ssx3_vk_context*c,VkResult r,const char*op){return ssx3_vk_native_error(c,r,op,NULL);}
 static int overlap(const void*a,size_t an,const void*b,size_t bn){uintptr_t av=(uintptr_t)a,bv=(uintptr_t)b;return an&&bn&&(av<=bv?bv-av<an:av-bv<bn);}
-enum ssx3_vk_status ssx3_vk_image_open(struct ssx3_vk_context*c,struct ssx3_vk_image*i,uint32_t w,uint32_t h,uint32_t levels,VkFormat f,VkImageUsageFlags usage,VkImageAspectFlags aspect,unsigned encoding){
+static enum ssx3_vk_status image_open_one(struct ssx3_vk_context*c,struct ssx3_vk_image*i,uint32_t w,uint32_t h,uint32_t levels,VkFormat f,VkImageUsageFlags usage,VkImageAspectFlags aspect,unsigned encoding,VkSampleCountFlagBits samples){
  enum ssx3_vk_status s=context(c,"image_open",0);if(s)return s;s=idle(c,"image_open");if(s)return s;
  if(!empty_image(i))return refuse(c,SSX3_VK_ARGUMENT,"image_open","semantically empty original image required");
  unsigned maxlevels=1;for(uint32_t n=w>h?w:h;n>1;n>>=1)maxlevels++;
+ if((samples!=VK_SAMPLE_COUNT_1_BIT&&samples!=VK_SAMPLE_COUNT_2_BIT&&samples!=VK_SAMPLE_COUNT_4_BIT)||(samples!=VK_SAMPLE_COUNT_1_BIT&&levels!=1))return refuse(c,SSX3_VK_PROFILE,"image_open","unsupported sample count or multisample mip levels");
  if(!w||!h||w>8192||h>8192||!levels||levels>maxlevels||levels>14)return refusef(c,SSX3_VK_LIMIT,"image_open","geometry actual=%ux%u levels=%u; axes required1..8192 levels required1..%u",w,h,levels,maxlevels);
  VkImageUsageFlags allowed=VK_IMAGE_USAGE_TRANSFER_SRC_BIT|VK_IMAGE_USAGE_TRANSFER_DST_BIT|VK_IMAGE_USAGE_SAMPLED_BIT|VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT|VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
  if(!usage||(usage&~allowed))return refusef(c,SSX3_VK_PROFILE,"image_open","usage actual=%#x required nonzero subset=%#x",usage,allowed);
@@ -93,10 +100,10 @@ enum ssx3_vk_status ssx3_vk_image_open(struct ssx3_vk_context*c,struct ssx3_vk_i
  if((props.optimalTilingFeatures&required)!=required){char d[192];snprintf(d,sizeof d,"format=%d optimal=%#x required=%#x",f,props.optimalTilingFeatures,required);return refuse(c,SSX3_VK_PROFILE,"vkGetPhysicalDeviceFormatProperties",d);}
  VkImageFormatProperties limits;VkResult r=vkGetPhysicalDeviceImageFormatProperties(c->physical,f,VK_IMAGE_TYPE_2D,VK_IMAGE_TILING_OPTIMAL,usage,0,&limits);
  if(r!=VK_SUCCESS)return native(c,r,"vkGetPhysicalDeviceImageFormatProperties");
- if(w>limits.maxExtent.width||h>limits.maxExtent.height||levels>limits.maxMipLevels||!(limits.sampleCounts&VK_SAMPLE_COUNT_1_BIT))return refusef(c,SSX3_VK_LIMIT,"image_open","actual geometry=%ux%u/%u max=%ux%u/%u samples=%#x required sample1",w,h,levels,limits.maxExtent.width,limits.maxExtent.height,limits.maxMipLevels,limits.sampleCounts);
+ if(w>limits.maxExtent.width||h>limits.maxExtent.height||levels>limits.maxMipLevels||!(limits.sampleCounts&samples))return refusef(c,SSX3_VK_LIMIT,"image_open","actual geometry=%ux%u/%u max=%ux%u/%u samples=%#x required sample1",w,h,levels,limits.maxExtent.width,limits.maxExtent.height,limits.maxMipLevels,limits.sampleCounts);
  s=ssx3_vk_child_open(c);if(s)return s;i->original_self=i;i->owner=c;i->owner_cookie=c->owner_cookie;i->registered=1;i->image_id=++c->next_image_id;
- i->width=w;i->height=h;i->levels=levels;i->format=f;i->usage=usage;i->aspect=aspect;i->depth_encoding=encoding;i->layout=VK_IMAGE_LAYOUT_UNDEFINED;i->layout_known=1;
- VkImageCreateInfo ci={.sType=VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,.imageType=VK_IMAGE_TYPE_2D,.format=f,.extent={w,h,1},.mipLevels=levels,.arrayLayers=1,.samples=VK_SAMPLE_COUNT_1_BIT,.tiling=VK_IMAGE_TILING_OPTIMAL,.usage=usage,.sharingMode=VK_SHARING_MODE_EXCLUSIVE,.initialLayout=VK_IMAGE_LAYOUT_UNDEFINED};
+ i->samples=samples;i->width=w;i->height=h;i->levels=levels;i->format=f;i->usage=usage;i->aspect=aspect;i->depth_encoding=encoding;i->layout=VK_IMAGE_LAYOUT_UNDEFINED;i->layout_known=1;
+ VkImageCreateInfo ci={.sType=VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,.imageType=VK_IMAGE_TYPE_2D,.format=f,.extent={w,h,1},.mipLevels=levels,.arrayLayers=1,.samples=samples,.tiling=VK_IMAGE_TILING_OPTIMAL,.usage=usage,.sharingMode=VK_SHARING_MODE_EXCLUSIVE,.initialLayout=VK_IMAGE_LAYOUT_UNDEFINED};
  VkImage created_image=VK_NULL_HANDLE;r=vkCreateImage(c->device,&ci,NULL,&created_image);if(r!=VK_SUCCESS)return native(c,r,"vkCreateImage");i->image=created_image;
  VkMemoryRequirements req;vkGetImageMemoryRequirements(c->device,i->image,&req);uint32_t type;
  s=ssx3_vk_memory_type(c,req.memoryTypeBits,VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,0,&type);if(s)return s;
@@ -108,6 +115,16 @@ enum ssx3_vk_status ssx3_vk_image_open(struct ssx3_vk_context*c,struct ssx3_vk_i
  VkImageViewCreateInfo vi={.sType=VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,.image=i->image,.viewType=VK_IMAGE_VIEW_TYPE_2D,.format=f,.components={VK_COMPONENT_SWIZZLE_IDENTITY,VK_COMPONENT_SWIZZLE_IDENTITY,VK_COMPONENT_SWIZZLE_IDENTITY,VK_COMPONENT_SWIZZLE_IDENTITY},.subresourceRange={aspect,0,levels,0,1}};
  VkImageView created_view=VK_NULL_HANDLE;r=vkCreateImageView(c->device,&vi,NULL,&created_view);if(r!=VK_SUCCESS)return native(c,r,"vkCreateImageView");i->view=created_view;return SSX3_VK_OK;
 }
+enum ssx3_vk_status ssx3_vk_image_open(struct ssx3_vk_context*c,struct ssx3_vk_image*i,uint32_t w,uint32_t h,uint32_t levels,VkFormat f,VkImageUsageFlags usage,VkImageAspectFlags aspect,unsigned encoding){
+ return image_open_one(c,i,w,h,levels,f,usage,aspect,encoding,VK_SAMPLE_COUNT_1_BIT);
+}
+enum ssx3_vk_status ssx3_vk_image_open_samples(struct ssx3_vk_context*c,struct ssx3_vk_image*i,uint32_t w,uint32_t h,uint32_t levels,VkFormat f,VkImageUsageFlags usage,VkImageAspectFlags aspect,unsigned encoding,VkSampleCountFlagBits samples){
+ enum ssx3_vk_status s=image_open_one(c,i,w,h,levels,f,usage,aspect,encoding,samples);if(s||samples==VK_SAMPLE_COUNT_1_BIT)return s;
+ i->resolve=calloc(1,sizeof *i->resolve);if(!i->resolve)return refuse(c,SSX3_VK_NOMEM,"image_open","resolve owner allocation failed");
+ s=image_open_one(c,i->resolve,w,h,levels,f,usage,aspect,encoding,VK_SAMPLE_COUNT_1_BIT);
+ if(i->resolve->original_self==i->resolve)i->resolve->resolve_parent=i;return s;
+}
+struct ssx3_vk_image *ssx3_vk_image_resolved(struct ssx3_vk_image*i){return i&&i->resolve?i->resolve:i;}
 enum ssx3_vk_status ssx3_vk_image_close(struct ssx3_vk_context*c,struct ssx3_vk_image*i){
  if(!i)return SSX3_VK_ARGUMENT;
  if(empty_image(i))return SSX3_VK_OK;
@@ -119,6 +136,8 @@ enum ssx3_vk_status ssx3_vk_image_close(struct ssx3_vk_context*c,struct ssx3_vk_
  /* Actual attempted-submit fence retirement, including cached loss, must
   * qualify disposal BEFORE the first native view/image/memory destruction. */
  s=ssx3_vk_retire_for_cleanup(c);if(s)return s;
+ s=ssx3_vk_runtime_pipeline_caches_forget_image(c,i);if(s)return s;
+ if(i->resolve){s=ssx3_vk_image_close(c,i->resolve);if(s)return s;free(i->resolve);i->resolve=NULL;}
  if(i->view){vkDestroyImageView(c->device,i->view,NULL);i->view=VK_NULL_HANDLE;}
  if(i->image){vkDestroyImage(c->device,i->image,NULL);i->image=VK_NULL_HANDLE;}
  if(i->memory){vkFreeMemory(c->device,i->memory,NULL);i->memory=VK_NULL_HANDLE;i->allocation_size=0;}
@@ -150,6 +169,7 @@ enum ssx3_vk_status ssx3_vk_transfer_close(struct ssx3_vk_context*c,struct ssx3_
   * disposal only. A current timeout/error retains the whole owner prefix. */
  s=ssx3_vk_retire_for_cleanup(c);if(s)return s;
  if(!c->device_lost){s=idle(c,"transfer_close");if(s)return s;}
+ if(t->broadcast){s=ssx3_vk_msaa_broadcast_close(&t->broadcast);if(s)return s;}
  s=ssx3_vk_buffer_close(c,&t->staging);if(s)return s;
  memset(t,0,sizeof*t);if(prior.status)c->error=prior;return SSX3_VK_OK;
 }
@@ -167,41 +187,54 @@ static enum ssx3_vk_status begin(struct ssx3_vk_context*c,struct ssx3_vk_transfe
   * EXECUTABLE state. Explicit close then discards that exact native prefix. */
  t->active=1;return ssx3_vk_command_begin(c);
 }
+void ssx3_vk_transfer_broadcast_complete(struct ssx3_vk_transfer *t)
+{if(t&&t->original_self==t&&t->owner&&t->submitted&&t->attempt==t->owner->attempted&&t->owner->command_state==SSX3_VK_IDLE&&t->owner->completed>=t->submission)ssx3_vk_msaa_broadcast_complete(t->broadcast);}
 static enum ssx3_vk_status submit(struct ssx3_vk_context*c,struct ssx3_vk_transfer*t,struct ssx3_vk_image*a,struct ssx3_vk_image*b,VkImageLayout next){
  uint64_t before=c->attempted;
  enum ssx3_vk_status s=ssx3_vk_command_submit(c,0,NULL,NULL,0,NULL);
- if(c->attempted!=before)t->attempt=c->attempted; /* Actual QueueSubmit call, not accepted success. */
- if(s){if(c->command_state==SSX3_VK_PENDING||c->command_state==SSX3_VK_POISONED){a->layout_known=0;if(b)b->layout_known=0;}return s;}
- t->submitted=1;t->submission=c->submitted;a->layout_known=0;if(b)b->layout_known=0;
+ if(c->attempted!=before)t->attempt=c->attempted;
+ if(!s||c->command_state==SSX3_VK_PENDING||c->command_state==SSX3_VK_POISONED){
+  a->layout_known=0;if(b)b->layout_known=0;
+  for(unsigned n=0;n<2;n++)if(t->extra_images[n])t->extra_images[n]->layout_known=0;
+  ssx3_vk_msaa_broadcast_pending(t->broadcast);
+ }
+ if(s)return s;
+ t->submitted=1;t->submission=c->submitted;
  s=ssx3_vk_command_wait(c,SSX3_VK_WAIT_NS);if(s)return s;
- a->layout=next;a->layout_known=1;if(b){b->layout=next;b->layout_known=1;}t->active=0;return SSX3_VK_OK;
+ a->layout=next;a->layout_known=1;if(b){b->layout=next;b->layout_known=1;}
+ for(unsigned n=0;n<2;n++)if(t->extra_images[n]){t->extra_images[n]->layout=t->extra_layouts[n];t->extra_images[n]->layout_known=1;}
+ ssx3_vk_transfer_broadcast_complete(t);t->active=0;return SSX3_VK_OK;
 }
 static enum ssx3_vk_status to_transfer(struct ssx3_vk_context*c,struct ssx3_vk_image*i,VkImageLayout next,VkAccessFlags access,unsigned discard){
  if(!i->layout_known&&!discard)return refuse(c,SSX3_VK_NOT_READY,"image_transition","uncertain layout; explicit fresh wholeclear required");
  VkImageLayout old=i->layout_known?i->layout:VK_IMAGE_LAYOUT_UNDEFINED;
  return ssx3_vk_image_barrier(c,i,old,next,old==VK_IMAGE_LAYOUT_UNDEFINED?VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT:VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT,old==VK_IMAGE_LAYOUT_UNDEFINED?0:VK_ACCESS_MEMORY_READ_BIT|VK_ACCESS_MEMORY_WRITE_BIT,access);
 }
-enum ssx3_vk_status ssx3_vk_images_copy_color(struct ssx3_vk_context*c,struct ssx3_vk_transfer*t,
- struct ssx3_vk_image*source,struct ssx3_vk_image*destination){
+enum ssx3_vk_status ssx3_vk_images_copy_color(struct ssx3_vk_context*c,struct ssx3_vk_transfer*t,struct ssx3_vk_image*source,struct ssx3_vk_image*destination){
  enum ssx3_vk_status s=context(c,"copy color",0);if(s)return s;
- if(!image_ready(c,source)||!image_ready(c,destination)||source==destination||
-    source->format!=VK_FORMAT_R8G8B8A8_UNORM||destination->format!=source->format||
-    !(source->usage&VK_IMAGE_USAGE_TRANSFER_SRC_BIT)||!(destination->usage&VK_IMAGE_USAGE_TRANSFER_DST_BIT)||
-    source->width!=destination->width||source->height!=destination->height||!source->layout_known)
-  return refuse(c,SSX3_VK_ARGUMENT,"copy color","distinct same-sized color images with transfer usage required");
- s=ssx3_native_render_image_version_invalidate(destination);if(s)return s;
- ssx3_native_render_frame_image_detach(destination);
+ if(!image_ready(c,source)||!image_ready(c,destination)||source==destination||source->format!=VK_FORMAT_R8G8B8A8_UNORM||destination->format!=source->format||!(source->usage&VK_IMAGE_USAGE_TRANSFER_SRC_BIT)||!(destination->usage&VK_IMAGE_USAGE_TRANSFER_DST_BIT)||source->width!=destination->width||source->height!=destination->height||!source->layout_known)return SSX3_VK_ARGUMENT;
+ struct ssx3_vk_image *a=ssx3_vk_image_resolved(source),*b=ssx3_vk_image_resolved(destination);
+ if(!a||!b||a==b)return SSX3_VK_ARGUMENT;
+ if(!a->layout_known||a->layout==VK_IMAGE_LAYOUT_UNDEFINED)return SSX3_VK_NOT_READY;
+ s=ssx3_native_render_image_version_invalidate(destination);if(s)return s;ssx3_native_render_frame_image_detach(destination);if(b!=destination)ssx3_native_render_frame_image_detach(b);
  s=prepare(c,t,"copy color");if(s)return s;
+ unsigned exact=source->samples>1&&source->samples==destination->samples;
+ if(destination->samples>1&&!exact){s=ssx3_vk_msaa_broadcast_prepare(c,&t->broadcast,destination);if(s)return s;}
  s=begin(c,t);if(s)return s;
- s=to_transfer(c,source,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,VK_ACCESS_TRANSFER_READ_BIT,0);if(s)return s;
- s=to_transfer(c,destination,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_ACCESS_TRANSFER_WRITE_BIT,1);if(s)return s;
- VkImageCopy region={.srcSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1},
-  .dstSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1},.extent={source->width,source->height,1}};
- vkCmdCopyImage(c->command,source->image,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,destination->image,
-  VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,1,&region);
- s=submit(c,t,source,destination,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
- if(!s)destination->layout=VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
- return s;
+ VkImageCopy region={.srcSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1},.dstSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1},.extent={source->width,source->height,1}};
+ if(exact){
+  s=to_transfer(c,source,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,VK_ACCESS_TRANSFER_READ_BIT,0);if(s)return s;
+  s=to_transfer(c,destination,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_ACCESS_TRANSFER_WRITE_BIT,1);if(s)return s;
+  vkCmdCopyImage(c->command,source->image,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,destination->image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,1,&region);
+  s=ssx3_vk_image_barrier(c,destination,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_ACCESS_TRANSFER_WRITE_BIT,VK_ACCESS_TRANSFER_READ_BIT);if(s)return s;
+  t->extra_images[0]=source;t->extra_images[1]=destination;t->extra_layouts[0]=t->extra_layouts[1]=VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+ }
+ s=to_transfer(c,a,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,VK_ACCESS_TRANSFER_READ_BIT,0);if(s)return s;
+ s=to_transfer(c,b,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_ACCESS_TRANSFER_WRITE_BIT,1);if(s)return s;
+ vkCmdCopyImage(c->command,a->image,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,b->image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,1,&region);
+ s=ssx3_vk_image_barrier(c,b,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_ACCESS_TRANSFER_WRITE_BIT,VK_ACCESS_TRANSFER_READ_BIT);if(s)return s;
+ if(t->broadcast){s=ssx3_vk_msaa_broadcast_record(t->broadcast,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);if(s)return s;}
+ return submit(c,t,a,b,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
 }
 static void buffer_barrier(struct ssx3_vk_context*c,struct ssx3_vk_buffer*b,unsigned upload){
  VkBufferMemoryBarrier x={.sType=VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER,.srcAccessMask=upload?VK_ACCESS_HOST_WRITE_BIT:VK_ACCESS_TRANSFER_WRITE_BIT,.dstAccessMask=upload?VK_ACCESS_TRANSFER_READ_BIT:VK_ACCESS_HOST_READ_BIT,.srcQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED,.dstQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED,.buffer=b->buffer,.offset=0,.size=VK_WHOLE_SIZE};
@@ -209,6 +242,7 @@ static void buffer_barrier(struct ssx3_vk_context*c,struct ssx3_vk_buffer*b,unsi
 }
 static enum ssx3_vk_status image_upload_rgba_range(struct ssx3_vk_context*c,struct ssx3_vk_transfer*t,struct ssx3_vk_image*i,uint32_t first,uint32_t count,const struct ssx3_vk_image_level*levels){
  enum ssx3_vk_status s=context(c,"upload_rgba",0);if(s)return s;
+ struct ssx3_vk_image *parent=i;i=ssx3_vk_image_resolved(i);
  if(!image_ready(c,i)||i->format!=VK_FORMAT_R8G8B8A8_UNORM||!(i->usage&VK_IMAGE_USAGE_TRANSFER_DST_BIT)||!(i->usage&VK_IMAGE_USAGE_SAMPLED_BIT)||!i->layout_known)return refuse(c,SSX3_VK_ARGUMENT,"upload_rgba","same-core known-layout RGBA sampled/transfer destination required");
  if(!levels||!count||count>14||first>=i->levels||count>i->levels-first)return refusef(c,SSX3_VK_ARGUMENT,"upload_rgba","supplied first=%u count=%u available=%u nonnull=%u",first,count,i->levels,levels!=NULL);
  VkBufferImageCopy regions[14];memset(regions,0,sizeof regions);size_t total=0;uint32_t w=i->width>>first,h=i->height>>first;
@@ -218,15 +252,17 @@ static enum ssx3_vk_status image_upload_rgba_range(struct ssx3_vk_context*c,stru
   if(!levels[n].rgba||levels[n].width!=w||levels[n].height!=h||levels[n].row_stride!=(size_t)w*4||levels[n].bytes!=bytes||bytes>64u*1024u*1024u-total)return refusef(c,SSX3_VK_LIMIT,"upload_rgba","level=%u actual=%ux%u bytes=%zu stride=%zu nonnull=%u; required=%ux%u bytes=%zu stride=%zu total<=67108864",n,levels[n].width,levels[n].height,levels[n].bytes,levels[n].row_stride,levels[n].rgba!=NULL,w,h,bytes,(size_t)w*4);
   regions[n]=(VkBufferImageCopy){.bufferOffset=total,.imageSubresource={VK_IMAGE_ASPECT_COLOR_BIT,first+n,0,1},.imageExtent={w,h,1}};total+=bytes;w=w>1?w/2:1;h=h>1?h/2:1;
  }
- s=ssx3_native_render_image_version_invalidate(i);if(s)return s;
- ssx3_native_render_frame_image_detach(i);
+ s=ssx3_native_render_image_version_invalidate(parent);if(s)return s;
+ ssx3_native_render_frame_image_detach(parent);if(i!=parent)ssx3_native_render_frame_image_detach(i);
  s=prepare(c,t,"upload_rgba");if(s)return s;
+ if(parent!=i){s=ssx3_vk_msaa_broadcast_prepare(c,&t->broadcast,parent);if(s)return s;}
  s=ssx3_vk_buffer_open(c,&t->staging,total,VK_BUFFER_USAGE_TRANSFER_SRC_BIT,VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT,VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);if(s)return s;
  for(uint32_t n=0;n<count;n++){s=ssx3_vk_buffer_write(c,&t->staging,regions[n].bufferOffset,levels[n].rgba,levels[n].bytes);if(s)return s;}
  s=begin(c,t);if(s)return s;buffer_barrier(c,&t->staging,1);
  s=to_transfer(c,i,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_ACCESS_TRANSFER_WRITE_BIT,0);if(s)return s;
  vkCmdCopyBufferToImage(c->command,t->staging.buffer,i->image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,count,regions);
  s=ssx3_vk_image_barrier(c,i,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,VK_ACCESS_TRANSFER_WRITE_BIT,VK_ACCESS_SHADER_READ_BIT);if(s)return s;
+ if(t->broadcast){s=ssx3_vk_msaa_broadcast_record(t->broadcast,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);if(s)return s;}
  return submit(c,t,i,NULL,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 }
 enum ssx3_vk_status ssx3_vk_image_upload_rgba(struct ssx3_vk_context*c,struct ssx3_vk_transfer*t,struct ssx3_vk_image*i,uint32_t count,const struct ssx3_vk_image_level*levels){
@@ -239,14 +275,16 @@ enum ssx3_vk_status ssx3_vk_image_upload_rgba_level(struct ssx3_vk_context*c,str
 enum ssx3_vk_status ssx3_vk_image_upload_initial_color(struct ssx3_vk_context*c,
  struct ssx3_vk_transfer*t,struct ssx3_vk_image*i,const void*rgba,size_t bytes){
  enum ssx3_vk_status s=context(c,"initial_color",0);if(s)return s;
+ struct ssx3_vk_image *parent=i;i=ssx3_vk_image_resolved(i);
  if(!image_ready(c,i)||i->format!=VK_FORMAT_R8G8B8A8_UNORM||i->levels!=1||
     !(i->usage&VK_IMAGE_USAGE_TRANSFER_DST_BIT)||!i->layout_known||
     i->layout!=VK_IMAGE_LAYOUT_UNDEFINED||!rgba||
     bytes!=(size_t)i->width*i->height*4)
   return refuse(c,SSX3_VK_ARGUMENT,"initial_color","fresh actual color and exact source required");
- s=ssx3_native_render_image_version_invalidate(i);if(s)return s;
- ssx3_native_render_frame_image_detach(i);
+ s=ssx3_native_render_image_version_invalidate(parent);if(s)return s;
+ ssx3_native_render_frame_image_detach(parent);if(i!=parent)ssx3_native_render_frame_image_detach(i);
  s=prepare(c,t,"initial_color");if(s)return s;
+ if(parent!=i){s=ssx3_vk_msaa_broadcast_prepare(c,&t->broadcast,parent);if(s)return s;}
  s=ssx3_vk_buffer_open(c,&t->staging,bytes,VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
   VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT,VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);if(s)return s;
  s=ssx3_vk_buffer_write(c,&t->staging,0,rgba,bytes);if(s)return s;
@@ -255,6 +293,7 @@ enum ssx3_vk_status ssx3_vk_image_upload_initial_color(struct ssx3_vk_context*c,
  VkBufferImageCopy region={.imageSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1},
   .imageExtent={i->width,i->height,1}};
  vkCmdCopyBufferToImage(c->command,t->staging.buffer,i->image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,1,&region);
+ if(t->broadcast){s=ssx3_vk_msaa_broadcast_record(t->broadcast,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);if(s)return s;}
  return submit(c,t,i,NULL,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
 }
 static int pair(struct ssx3_vk_context*c,struct ssx3_vk_image*color,struct ssx3_vk_image*depth,VkImageUsageFlags usage){
@@ -276,12 +315,16 @@ enum ssx3_vk_status ssx3_vk_images_clear(struct ssx3_vk_context*c,struct ssx3_vk
  s=prepare(c,t,"images_clear");if(s)return s;s=begin(c,t);if(s)return s;
  s=to_transfer(c,color,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_ACCESS_TRANSFER_WRITE_BIT,1);if(s)return s;
  VkImageSubresourceRange cr={VK_IMAGE_ASPECT_COLOR_BIT,0,1,0,1};vkCmdClearColorImage(c->command,color->image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,&cv,1,&cr);
- if(depth){s=to_transfer(c,depth,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_ACCESS_TRANSFER_WRITE_BIT,1);if(s)return s;VkClearDepthStencilValue dv={actual,stencil};VkImageSubresourceRange dr={depth->aspect,0,1,0,1};vkCmdClearDepthStencilImage(c->command,depth->image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,&dv,1,&dr);}
- return submit(c,t,color,depth,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+ if(color->resolve){s=to_transfer(c,color->resolve,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_ACCESS_TRANSFER_WRITE_BIT,1);if(s)return s;vkCmdClearColorImage(c->command,color->resolve->image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,&cv,1,&cr);}
+ if(depth){s=to_transfer(c,depth,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_ACCESS_TRANSFER_WRITE_BIT,1);if(s)return s;VkClearDepthStencilValue dv={actual,stencil};VkImageSubresourceRange dr={depth->aspect,0,1,0,1};vkCmdClearDepthStencilImage(c->command,depth->image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,&dv,1,&dr);if(depth->resolve){s=to_transfer(c,depth->resolve,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_ACCESS_TRANSFER_WRITE_BIT,1);if(s)return s;vkCmdClearDepthStencilImage(c->command,depth->resolve->image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,&dv,1,&dr);}}
+ if(color->resolve)color->resolve->layout_known=0;if(depth&&depth->resolve)depth->resolve->layout_known=0;
+ s=submit(c,t,color,depth,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+ if(!s){if(color->resolve){color->resolve->layout=VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;color->resolve->layout_known=1;}if(depth&&depth->resolve){depth->resolve->layout=VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;depth->resolve->layout_known=1;}}return s;
 }
 
 enum ssx3_vk_status ssx3_vk_images_readback(struct ssx3_vk_context*c,struct ssx3_vk_transfer*t,struct ssx3_vk_image*color,struct ssx3_vk_image*depth,void*rgba,size_t rgba_bytes,void*depth_out,size_t depth_bytes){
  enum ssx3_vk_status s=context(c,"images_readback",0);if(s)return s;
+ color=ssx3_vk_image_resolved(color);depth=depth?ssx3_vk_image_resolved(depth):NULL;
  if(!pair(c,color,depth,VK_IMAGE_USAGE_TRANSFER_SRC_BIT)||!color->layout_known||color->layout==VK_IMAGE_LAYOUT_UNDEFINED||(depth&&(!depth->layout_known||depth->layout==VK_IMAGE_LAYOUT_UNDEFINED)))return refuse(c,SSX3_VK_NOT_READY,"images_readback","complete initialized known-layout source images required");
  size_t pixels=(size_t)color->width*color->height,n=pixels*4,total=n;unsigned recorded_here=0;
  if(!rgba||rgba_bytes!=n||(depth?(!depth_out||depth_bytes!=n):depth_out||depth_bytes)||overlap(rgba,n,depth_out,depth_bytes))return refuse(c,SSX3_VK_ARGUMENT,"images_readback","exact disjoint color/depth output spans required");
@@ -345,6 +388,7 @@ static enum ssx3_vk_status loading_transfer_finish(struct ssx3_vk_context*c,
   return refuse(c,SSX3_VK_NATIVE,"loading transfer resume","normal fence completion absent");
  t->loading_a->layout=layout;t->loading_a->layout_known=1;
  if(t->loading_b){t->loading_b->layout=layout;t->loading_b->layout_known=1;}
+ if(t->loading_kind==1){if(t->loading_a->resolve){t->loading_a->resolve->layout=layout;t->loading_a->resolve->layout_known=1;}if(t->loading_b&&t->loading_b->resolve){t->loading_b->resolve->layout=layout;t->loading_b->resolve->layout_known=1;}}
  t->active=0;t->loading_stage=2;reset_error(c);return SSX3_VK_OK;
 }
 enum ssx3_vk_status ssx3_vk_images_clear_selected(struct ssx3_vk_context*c,
@@ -374,15 +418,19 @@ enum ssx3_vk_status ssx3_vk_images_clear_selected(struct ssx3_vk_context*c,
   VkClearColorValue cv={.float32={rgba[0]/255.0f,rgba[1]/255.0f,rgba[2]/255.0f,rgba[3]/255.0f}};
   VkImageSubresourceRange range={VK_IMAGE_ASPECT_COLOR_BIT,0,1,0,1};
   vkCmdClearColorImage(c->command,color->image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,&cv,1,&range);
+  if(color->resolve){status=to_transfer(c,color->resolve,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_ACCESS_TRANSFER_WRITE_BIT,1);if(status)return status;vkCmdClearColorImage(c->command,color->resolve->image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,&cv,1,&range);}
  }
  status=to_transfer(c,depth,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_ACCESS_TRANSFER_WRITE_BIT,1);if(status)return status;
  VkClearDepthStencilValue dv={1.0f,0};VkImageSubresourceRange range={depth->aspect,0,1,0,1};
  vkCmdClearDepthStencilImage(c->command,depth->image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,&dv,1,&range);
+ if(depth->resolve){status=to_transfer(c,depth->resolve,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_ACCESS_TRANSFER_WRITE_BIT,1);if(status)return status;vkCmdClearDepthStencilImage(c->command,depth->resolve->image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,&dv,1,&range);}
+ if(a->resolve)a->resolve->layout_known=0;if(b&&b->resolve)b->resolve->layout_known=0;
  status=submit(c,t,a,b,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
- if(!status)t->loading_stage=2;return status;
+ if(!status){if(a->resolve){a->resolve->layout=VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;a->resolve->layout_known=1;}if(b&&b->resolve){b->resolve->layout=VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;b->resolve->layout_known=1;}t->loading_stage=2;}return status;
 }
 enum ssx3_vk_status ssx3_vk_image_transport_undefined_rgba(struct ssx3_vk_context*c,
  struct ssx3_vk_transfer*t,struct ssx3_vk_image*color,void*rgba,size_t bytes){
+ color=ssx3_vk_image_resolved(color);
  enum ssx3_vk_status status=context(c,"undefined color transport",0);if(status)return status;
  if(!pair(c,color,NULL,VK_IMAGE_USAGE_TRANSFER_SRC_BIT)||!rgba||bytes!=(size_t)color->width*color->height*4)
   return refuse(c,SSX3_VK_ARGUMENT,"undefined color transport","same-core RGBA37/exact owned output required");
@@ -412,6 +460,7 @@ enum ssx3_vk_status ssx3_vk_images_readback_finish(struct ssx3_vk_context*c,
  struct ssx3_vk_transfer*t,struct ssx3_vk_image*color,struct ssx3_vk_image*depth,
  void*rgba,size_t bytes,void*packed,size_t depth_bytes){
  enum ssx3_vk_status status=context(c,"readback continuation",0);if(status)return status;
+ color=ssx3_vk_image_resolved(color);depth=depth?ssx3_vk_image_resolved(depth):NULL;
  if(!color)return SSX3_VK_ARGUMENT;
  size_t pixels=(size_t)color->width*color->height,n=pixels*4,total=depth?n*2+pixels:n;
  if(!pair(c,color,depth,VK_IMAGE_USAGE_TRANSFER_SRC_BIT)||!transfer_owner(c,t)||t->loading_kind||!t->submitted||

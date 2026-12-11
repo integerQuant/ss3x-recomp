@@ -396,19 +396,18 @@ old component-closure exception as permission to omit a production dependency.
   Source review, production-title compilation and finite 1080p alignment/ordinary
   close passed. Broader variants remain open in [HUD layout](HUD%20and%20frontend.md#widescreen-course-indicator).
 
-The MSAA candidate is withdrawn and preserved. Recovery compilation reproduced
-the prior successful owner-run executable byte for byte, yet the owner still
-reported cold-launch stalls with AA Off and World Detail Original. Settings alone
-have not explained the failure; saved telemetry shows little CPU/GPU activity.
+The owner reports that entering fullscreen restored progress after the latest
+windowed stall, and requests MSAA reintegration. This supports a presentation or
+resize dependency; visible tiling is not established as its cause. The same stalls
+occurred with the prior successful executable and AA Off. Saved low CPU/GPU
+activity and close-time cancellation do not identify the initiating blocker.
 
-The restored baseline contains a source-resize wait cycle: quiescence waits for
-an admitted display operation, while the resize gate blocks its display pump.
-The isolated correction drains admitted work through real completion without
-starting new work. Sustained restore waits now log their actual phase and state.
-Source review and optimized Debug production-title compilation passed. Neither this static
-cycle nor close-time cancellation logs establish the cause of every observed
-stall. No new game run is authorized; startup/FPS recovery, the original Snow Jam
-finish failure and final ice-tunnel slowdown remain open. See
+The source-resize wait cycle has an isolated repair: already-admitted display
+work can complete while the resize gate is held, without admitting new work.
+Sustained restore waits log their real phase and state. MSAA reintegration retains
+both changes; source review and optimized Debug production compilation passed. No new
+agent game run is authorized. MSAA runtime acceptance, remaining windowed stalls,
+Snow Jam finish failure and final ice-tunnel slowdown remain open. See
 [presentation](Graphics%20presentation.md#anti-aliasing).
 
 ## Native cancellation and shutdown

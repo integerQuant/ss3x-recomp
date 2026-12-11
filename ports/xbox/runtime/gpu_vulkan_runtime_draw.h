@@ -195,6 +195,7 @@ enum ssx3_vk_status ssx3_vk_runtime_draw_begin_cached(struct ssx3_vk_context *,
  * failure retains real modules for retry/normal cache teardown. */
 enum ssx3_vk_status ssx3_vk_runtime_programs_prepare(struct ssx3_vk_context *,
  struct ssx3_vk_runtime_pipeline_cache **);
+enum ssx3_vk_status ssx3_vk_runtime_pipeline_caches_forget_image(struct ssx3_vk_context *,struct ssx3_vk_image *);
 enum ssx3_vk_status ssx3_vk_runtime_pipeline_cache_close(struct ssx3_vk_context *,
  struct ssx3_vk_runtime_pipeline_cache **);
 enum ssx3_vk_status ssx3_vk_runtime_draw_resume(struct ssx3_vk_context *,struct ssx3_vk_runtime_draw *);

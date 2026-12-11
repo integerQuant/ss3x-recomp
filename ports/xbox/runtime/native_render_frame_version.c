@@ -32,6 +32,7 @@ struct ssx3_native_render_frame_version {
  unsigned sealed,closing,borrows;
 };
 static int owner(const struct ssx3_native_render_frame_version *f){return f&&f->owner&&*f->owner==f&&f->context&&f->context->original_self==f->context&&pthread_equal(f->context->creator,pthread_self());}
+static struct ssx3_vk_image *identity(struct ssx3_vk_image *image){return image&&image->resolve_parent?image->resolve_parent:image;}
 enum ssx3_vk_status ssx3_native_render_frame_version_open(struct ssx3_native_render_frame_version **out,struct ssx3_vk_context *c){
  if(!out||*out||!c||c->original_self!=c||!c->device)return SSX3_VK_ARGUMENT;
  if(!pthread_equal(c->creator,pthread_self()))return SSX3_VK_THREAD;
@@ -43,7 +44,7 @@ static enum ssx3_vk_status begin(struct ssx3_native_render_frame_version *f,cons
  if(!owner(f)||!target||(!target->color&&!target->depth)||f->sealed||f->closing||f->pending||f->output_ready)return SSX3_VK_ARGUMENT;
  if((target->color&&target->color->owner!=f->context)||(target->depth&&target->depth->owner!=f->context)||(target->color&&target->color_level>=target->color->levels))return SSX3_VK_ARGUMENT;
  struct ssx3_native_render_frame_operation *op=calloc(1,sizeof *op);if(!op)return SSX3_VK_NOMEM;
- op->kind=kind;op->source[0]=target->color;op->source[1]=target->depth;op->source[2]=target->texture;op->source[3]=target->lightmap;op->source[4]=target->reflection;op->color_level=target->color_level;
+ op->kind=kind;op->source[0]=target->color;op->source[1]=target->depth;op->source[2]=identity(target->texture);op->source[3]=identity(target->lightmap);op->source[4]=identity(target->reflection);op->color_level=target->color_level;
  for(unsigned i=2;i<FRAME_IMAGES;i++)if(op->source[i]&&op->source[i]->owner!=f->context){free(op);return SSX3_VK_ARGUMENT;}
  f->pending=op;return SSX3_VK_OK;
 }
@@ -78,7 +79,7 @@ static enum ssx3_vk_status acquire(struct ssx3_native_render_frame_version *f,st
   if(!r){if(image->original_self!=image||image->owner!=f->context||!image->image||!image->view||!image->memory||!(image->usage&VK_IMAGE_USAGE_TRANSFER_SRC_BIT))return SSX3_VK_ARGUMENT;
    if(!image->layout_known)return SSX3_VK_NOT_READY;
    r=calloc(1,sizeof *r);if(!r)return SSX3_VK_NOMEM;
-   r->current=image;r->frame=f;r->info=(struct ssx3_native_render_frame_image_info){image->width,image->height,image->levels,image->format,image->usage,image->aspect,image->depth_encoding,image->layout==VK_IMAGE_LAYOUT_UNDEFINED};
+   r->current=image;r->frame=f;r->info=(struct ssx3_native_render_frame_image_info){image->width,image->height,image->levels,image->format,image->usage,image->aspect,image->depth_encoding,image->layout==VK_IMAGE_LAYOUT_UNDEFINED,image->samples};
    r->next=f->resources;f->resources=r;r->image_next=image->frame_users;image->frame_users=r;
   }
   *out=r;
@@ -111,6 +112,7 @@ static void unlink_image(struct ssx3_native_render_frame_resource *r){
  r->current=NULL;r->image_next=NULL;
 }
 void ssx3_native_render_frame_image_detach(struct ssx3_vk_image *image){
+ image=identity(image);
  if(image)while(image->frame_users){struct ssx3_native_render_frame_resource *r=image->frame_users;
   if(r->frame->output==r){r->frame->output=NULL;r->frame->output_ready=0;}unlink_image(r);}
 }
@@ -133,12 +135,14 @@ enum ssx3_vk_status ssx3_native_render_frame_capture_abort(struct ssx3_native_re
  free_operation(f->pending);f->pending=NULL;return SSX3_VK_OK;
 }
 enum ssx3_vk_status ssx3_native_render_frame_external_write(struct ssx3_native_render_frame_version *f,struct ssx3_vk_image *image){
+ image=identity(image);
  if(!owner(f)||!image||image->original_self!=image||image->owner!=f->context||f->pending||f->sealed||f->closing)return SSX3_VK_ARGUMENT;
  enum ssx3_vk_status status=ssx3_native_render_image_version_invalidate(image);if(status)return status;
  for(struct ssx3_native_render_frame_resource *r=f->resources;r;r=r->next)if(r->current==image){if(f->output==r){f->output=NULL;f->output_ready=0;}unlink_image(r);}
  return SSX3_VK_OK;
 }
 enum ssx3_vk_status ssx3_native_render_frame_prepare_output(struct ssx3_native_render_frame_version *f,struct ssx3_vk_image *image){
+ image=identity(image);
  if(!owner(f)||!image||f->sealed||f->closing||f->pending||f->output_ready)return SSX3_VK_ARGUMENT;
  if(f->output&&f->output->current!=image)return SSX3_VK_ARGUMENT;
  enum ssx3_vk_status status=acquire(f,image,&f->output);if(!status)f->output_ready=1;return status;

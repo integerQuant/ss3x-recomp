@@ -135,7 +135,7 @@ Apply/rollback/reuse and cross-device qualification remain open.
 
 ## Anti-aliasing
 
-Image Quality offers Off, FXAA, SMAA 1x and SSAA 2× per axis. SSAA supplies four
+Image Quality offers Off, FXAA, SMAA 1x, MSAA 2×/4× and SSAA 2× per axis. SSAA supplies four
 samples per base pixel. That optional
 PC policy renders at twice the selected Render resolution on both axes: a
 1920×1080 choice requests 3840×2160 backing. It increases geometry fill, sampled
@@ -196,8 +196,9 @@ frame. Resolution replacement closes finished filter caches after Source parking
 and presenter quiescence, before allocating replacement backing, while keeping the
 old target attached for recovery. Filtering allocation can still fail honestly.
 
-Version-9 Keep-only preferences retain all four choices. Canonical v1–v7 migrate
-with Off; v8 preserves Off/SSAA and rejects values that were invalid in that version.
+Version-10 Keep-only preferences retain all six choices. Canonical v1–v7 migrate
+with Off; v8 preserves Off/SSAA and v9 preserves its four choices. Values invalid
+in the original file version remain rejected.
 Migration does not rewrite the file. Apply/Keep/Revert, the 15-second timeout,
 defaults, controller and scoped desktop controls share the native Settings owner.
 
@@ -208,28 +209,56 @@ and GLSL/SPIR-V compilation, 23 isolated preference/capability cases and 47 CPU
 command-comparator policy cases. Comparator checks do not execute real banks.
 No game/window/GPU or live target transaction has run for the new modes. Actual
 shader appearance, HUD phase changes, split views, capture/Replay, recovery/reuse
-and sustained memory/performance remain open. MSAA remains unimplemented.
+and sustained memory/performance remain open. MSAA has the backing described below.
 
-The MSAA candidate was withdrawn after owner-reported loading freezes and severe
-frame stalls. Its code and larger GPU budget remain preserved in Git. Recovery
-compilation reproduced the successful owner-run executable byte for byte, but the
-owner still reported poor cold-launch progress, including with saved AA Off and
-World Detail Original at 1080p. Saved configuration was backed up before those two
-explicitly authorized changes. Saved telemetry shows little CPU/GPU work during
-the stall; it does not identify the initiating blocker.
+MSAA 2×/4× is reintegrated at the owner's request after entering fullscreen
+restored progress in the latest manual session. This supports a windowed
+presentation/resize dependency; it does not establish that visible tiling caused
+the stall or qualify MSAA rendering. Exact baseline recovery and AA Off had also
+stalled in windowed use. Device format/usage/sample-count intersections and actual
+color plus sample-zero depth/stencil resolve support gate the MSAA choices.
 
-The isolated display-drain correction now lets already-admitted Replay or gamma
-work finish through real fences, presentation, output release and clock ACK while
-the source-resize gate is held. Idle drain admits no new work. Previously source
-quiescence waited for the display phase to finish while the same gate prevented
-its pump from advancing. The native window/GPU-window layers forward this contract;
-paused display work can finish, and normal shutdown retains its retirement owner.
-Rate-limited `VIDEO_APPLY_WAIT` logs expose actual source/restore phases, parked
-state, pending operations and requested/actual render extents after a sustained
-wait. This isolates synchronization from MSAA, target formats and GPU budgets.
-Source review and optimized Debug production-title compilation passed. No agent game run
-is authorized, and startup/FPS recovery remains unverified. MSAA reintroduction
-requires isolating the regression and qualifying the existing modes first.
+[Multisample images](../ports/xbox/runtime/gpu_vulkan_images.c) own actual 2×/4×
+attachments and paired single-sample resolved images. Main and loading draw passes
+use matching sample counts and color/depth/stencil resolves; original fragment,
+blend, alpha-test and stencil policy remains. Authoritative depth/stencil stays
+multisampled across draws. Presentation, texture sampling and buffer readback use
+the resolved images. Clear updates both owners; partial depth/stencil clear refuses
+an unknown retained aspect. Matching-sample color copies preserve each sample;
+cross-sample copies and imported color use a real full-coverage broadcast pass.
+Capture and Replay snapshot/restore both images with matched-sample copies and one
+canonical parent identity, including textures sampled after earlier writes.
+
+Sample count is part of physical default-target replacement, actual observation
+and rollback, including changes at unchanged dimensions. Old postprocess markers
+skip multisampled targets after actual rebinding. Registered framebuffer caches
+retire matching parent/resolve view users before image destruction; live leases and
+foreign recordings refuse retirement. All partial owners, timeout/error cleanup,
+reuse and normal completion remain tied to actual fences.
+
+Nominal target accounting now charges the physical eight-byte D32S8 format and all
+resolve planes; actual Vulkan allocations remain separately counted. The factory
+and shared Vulkan allocation ceiling is now 1 GiB, without upfront reservation or
+an increase to the 512 MiB CPU loading-result arena. A 1080p 4× bundle alone has a
+nominal 165,888,000-byte charge, before snapshots, Replay, textures and other work;
+the previous 256 MiB shared ceiling could not cover that normal ownership graph.
+The ceiling does not guarantee all resolutions and retained resources will fit.
+
+
+The display-drain repair and rate-limited `VIDEO_APPLY_WAIT` diagnostics are retained.
+Source quiescence previously waited for an admitted display phase while the resize
+gate suppressed its pump. Drain advances only admitted Replay/gamma through real
+fences, presentation, output release and clock ACK, then stops at idle. Paused
+admitted work can finish; normal failure/shutdown retains its retirement owner.
+The logs expose actual restore phase, parked state, pending work and render extents.
+
+Main and independent review cover the restored MSAA source and its current joins.
+Previous production-title/shader and 34 CPU configuration/capability/accounting
+passes retain their scope. Current frozen preflight and optimized Debug title/shader
+compilation passed; unchanged preference/capability objects retain the 34-case pass.
+No new game/window/GPU run is authorized. Actual MSAA appearance, loading/split
+views, capture/Replay, live recovery/reuse, memory/FPS and windowed stalls remain
+open. The unrelated HUD margin changes remain outside this reintegration.
 
 ## Desktop Settings input
 

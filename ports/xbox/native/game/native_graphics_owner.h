@@ -20,7 +20,7 @@ struct ssx3_graphics {
     void *live_targets_context;
     struct ssx3_native_raster raster;
     int32_t viewport[4];
-    uint32_t target_width, target_height;
+    uint32_t target_width, target_height, target_samples;
     uint32_t default_width,default_height;
     unsigned live_attach_stage;
     struct ssx3_native_surface *live_front_check;

@@ -80,7 +80,7 @@ static int live_detach(struct ssx3_renderer *r)
  if((e=live_surface_release(g,&g->live_front_check))||(e=live_surface_release(g,&g->color_target))||(e=live_surface_release(g,&g->depth_target))||
     (e=live_surface_release(g,&r->default_color_target))||(e=live_surface_release(g,&r->default_depth_target)))return e;
  if((e=live_image_release(g,&owner->default_back_image))||(e=live_image_release(g,&owner->default_depth_image))||(e=live_image_release(g,&r->capture_source)))return e;
- g->target_width=g->target_height=g->default_width=g->default_height=g->default_scale=0;g->live_attach_stage=0;return 0;
+ g->target_width=g->target_height=g->target_samples=g->default_width=g->default_height=g->default_scale=0;g->live_attach_stage=0;return 0;
 }
 static int live_adopt(struct ssx3_graphics *g,struct ssx3_native_texture **slot,unsigned plane)
 {if(*slot)return 0;struct ssx3_native_image_call q={.operation=SSX3_IMAGE_ADOPT_DEFAULT,.texture_slot=slot,.default_plane=plane};return live_call(g,&q);}
@@ -103,11 +103,11 @@ static int live_attach(struct ssx3_renderer *r,uint32_t width,uint32_t height)
  struct ssx3_native_image_call front={.operation=SSX3_IMAGE_SURFACE_INFO,.surface_slot=&g->live_front_check};
  e=live_call(g,&front);if(e)return e;if(front.width!=width||front.height!=height)return ERANGE;
  struct ssx3_native_image_call info={.operation=SSX3_IMAGE_SURFACE_INFO,.surface_slot=&r->default_color_target};
- e=live_call(g,&info);if(e)return e;if(info.width!=width||info.height!=height)return ERANGE;
+ e=live_call(g,&info);if(e)return e;if(info.width!=width||info.height!=height||info.samples!=front.samples)return ERANGE;
  info=(struct ssx3_native_image_call){.operation=SSX3_IMAGE_SURFACE_INFO,.surface_slot=&r->default_depth_target};
- e=live_call(g,&info);if(e)return e;if(info.width!=width||info.height!=height)return ERANGE;
+ e=live_call(g,&info);if(e)return e;if(info.width!=width||info.height!=height||info.samples!=front.samples)return ERANGE;
  if((e=live_retain(g,&g->color_target,r->default_color_target))||(e=live_retain(g,&g->depth_target,r->default_depth_target)))return e;
- g->target_width=g->default_width=width;g->target_height=g->default_height=height;g->default_scale=width==1280&&height==960?2:1;
+ g->target_width=g->default_width=width;g->target_height=g->default_height=height;g->target_samples=front.samples;g->default_scale=width==1280&&height==960?2:1;
   int32_t viewport[4]={0,0,640,480};memcpy(g->viewport,viewport,sizeof viewport);g->min_depth=0.0f;g->max_depth=1.0f;
   uint32_t red=ssx3_native_original_color_component(r->clear_color_rgb[0]),green=ssx3_native_original_color_component(r->clear_color_rgb[1])&255u,blue=ssx3_native_original_color_component(r->clear_color_rgb[2])&255u;
   uint32_t packed=((((red<<8)|green)<<8)|blue)&0xffffffu;packed|=r->globals->clear_alpha<<24;
