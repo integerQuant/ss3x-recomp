@@ -104,19 +104,21 @@ int ssx3_test_replay_storage(const char *directory)
  uint32_t crc=ssx3_game_save_checksum(payload,SSX3_GAME_SAVE_STATE_BYTES-4);
  memcpy(h-4,&crc,4);memcpy(h,"SSX3RP01",8);h[12]=1;h[52]=1;h[56]=2;
  const size_t overhead=SSX3_GAME_SAVE_STATE_BYTES+8;
- CHECK(!ssx3_replay_payload_valid(SSX3_REPLAY_MIB)&&!ssx3_replay_payload_valid(UINT64_MAX));
+ CHECK(!ssx3_replay_payload_valid(SSX3_REPLAY_LEGACY_BYTES-1)&&!ssx3_replay_payload_valid(UINT64_MAX));
  CHECK(!ssx3_replay_payload_size(SIZE_MAX));
  CHECK(ssx3_native_replay_file_seal(payload,SSX3_REPLAY_MAX_BYTES,SSX3_REPLAY_MAX_BYTES-overhead+1,&size)==ENOSPC);
- for(unsigned i=1;i<=6;i++){
-  size_t expected=i==1?SSX3_REPLAY_LEGACY_BYTES:i*SSX3_REPLAY_MIB;
-  size_t prior=i==2?SSX3_REPLAY_LEGACY_BYTES:(i-1)*SSX3_REPLAY_MIB;
-  CHECK(ssx3_replay_payload_size(prior+1)==expected&&ssx3_replay_payload_size(expected)==expected);
+ const size_t sizes[]={SSX3_REPLAY_LEGACY_BYTES,SSX3_REPLAY_LEGACY_BYTES+1,SSX3_REPLAY_MIB,
+   2*SSX3_REPLAY_MIB+173,5*SSX3_REPLAY_MIB-31,6*SSX3_REPLAY_MIB+1,SSX3_REPLAY_MAX_BYTES};
+ CHECK(ssx3_replay_payload_size(1)==SSX3_REPLAY_LEGACY_BYTES);
+ for(unsigned i=0;i<sizeof sizes/sizeof *sizes;i++){
+  size_t expected=sizes[i];
+  CHECK(ssx3_replay_payload_size(expected)==expected);
   CHECK(!ssx3_native_replay_file_seal(payload,SSX3_REPLAY_MAX_BYTES,expected-overhead,&size)&&size==expected);
-  CHECK(h[8]==(i==1?3:4)&&!ssx3_native_replay_file_peek(payload,size,&header)&&header.frames==1);
+  CHECK(h[8]==(i?4:3)&&!ssx3_native_replay_file_peek(payload,size,&header)&&header.frames==1);
   CHECK(ssx3_native_replay_file_peek(payload,size-1,&header)!=0);
   payload[size-9]^=1;CHECK(ssx3_native_replay_file_peek(payload,size,&header)==EBADMSG);payload[size-9]^=1;
   CHECK(ssx3_game_services_data_stream_open(data,size,&buffer)&&ssx3_game_services_data_stream_capacity(data)==size);
-  if(i!=2&&i!=6)continue;
+  if(i!=1&&i!=3&&i!=4)continue;
   CHECK(!ssx3_native_save_device_set_read_progress(device,NULL,NULL));
   CHECK(!ssx3_native_save_device_begin_data(device,name,SSX3_SAVE_STORE_DATA,signature,payload,size,NULL,NULL));
   CHECK(!finish_write_stage(device)&&!wait_result(device,&result));
@@ -128,6 +130,15 @@ int ssx3_test_replay_storage(const char *directory)
   CHECK(!state.bad&&state.delivered==size&&!result.native_error&&!result.short_io&&!result.progress_error&&
     result.signature_checked&&result.signature_valid&&result.payload_bytes==size&&!memcmp(buffer,payload,size));
  }
+ CHECK(!ssx3_native_replay_file_seal(payload,SSX3_REPLAY_MAX_BYTES,SSX3_REPLAY_MIB-overhead,&size));
+ uint32_t sum,tail=(uint32_t)(2*SSX3_REPLAY_MIB-overhead);
+ memcpy(&sum,payload+size-4,4);
+ memset(payload+size-8,0,SSX3_REPLAY_MIB);
+ memcpy(payload+2*SSX3_REPLAY_MIB-8,&tail,4);
+ memcpy(payload+2*SSX3_REPLAY_MIB-4,&sum,4);
+ CHECK(!ssx3_native_replay_file_peek(payload,2*SSX3_REPLAY_MIB,&header));
+ payload[size]=1;payload[size+1]=255;
+ CHECK(ssx3_native_replay_file_peek(payload,2*SSX3_REPLAY_MIB,&header)==EILSEQ);
  CHECK(ssx3_game_services_data_stream_open(data,SSX3_REPLAY_LEGACY_BYTES,&buffer));
  CHECK(ssx3_game_services_data_stream_capacity(data)==SSX3_REPLAY_LEGACY_BYTES);
 cleanup:

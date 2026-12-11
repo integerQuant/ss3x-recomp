@@ -74,7 +74,17 @@ static int native_header(const void *data,size_t bytes,const unsigned char **hea
  if(memcmp(p,"SSX3RP01",8))return bytes==SSX3_REPLAY_LEGACY_BYTES?ENOTSUP:EILSEQ;
  unsigned version=get32(p+8);
  if((version==4)!=(bytes!=SSX3_REPLAY_LEGACY_BYTES))return EILSEQ;
- if(version==4&&(get32(p+48)>bytes-FILE_PREFIX-8||ssx3_replay_payload_size(FILE_PREFIX+(size_t)get32(p+48)+8)!=bytes))return EILSEQ;
+ if(version==4){
+  size_t used=get32(p+48);
+  if(used>bytes-FILE_PREFIX-8)return EILSEQ;
+  size_t required=FILE_PREFIX+used+8;
+  if(required<=SSX3_REPLAY_LEGACY_BYTES)return EILSEQ;
+  if(required!=bytes){
+   if(bytes<2*SSX3_REPLAY_MIB||bytes>6*SSX3_REPLAY_MIB||bytes%SSX3_REPLAY_MIB||
+      (bytes>2*SSX3_REPLAY_MIB&&required<=bytes-SSX3_REPLAY_MIB))return EILSEQ;
+   for(size_t i=used;i<bytes-FILE_PREFIX-8;i++)if(p[i])return EILSEQ;
+  }
+ }
  if(version<1||version>4||get32(p+52)!=1||get32(p+56)!=(version>=3?2u:1u)||(version<3&&get32(p+60)))return ENOTSUP;
  size_t tail=bytes-FILE_PREFIX-8;
  if(get32((const unsigned char *)data+bytes-8)!=tail||get32((const unsigned char *)data+bytes-4)!=checksum(p,tail))return EBADMSG;

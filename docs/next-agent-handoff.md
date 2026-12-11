@@ -14,8 +14,8 @@ Nonlinear ground filters retain discrete cadence. Mode-4 travel and direction
 use step duration. Nonempty World, reset, Mission, AI and trajectory checks
 remain open. Preserve the unsupported guards.
 
-Native Replay storage uses 512 KiB when it fits and version 4 tiers of 2–6 MiB
-when needed. The original Xbox format stays unchanged. Title and lifecycle
+Native Replay storage uses 512 KiB when it fits and exact version 4 lengths
+above that. The 2–6 MiB range is a guideline with an 8 MiB safety limit. The original Xbox format stays unchanged. Title and lifecycle
 builds and CPU sizing, checksum and signed device transfers passed. Full UI,
 overwrite and autoload are unqualified. This storage change does not enable
 timed Replay or alter recording cadence.
