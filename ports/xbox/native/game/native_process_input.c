@@ -137,10 +137,26 @@ uint32_t ssx3_native_process_input_latest(struct ssx3_native_process_input *p){r
 int ssx3_native_process_input_consume(struct ssx3_native_process_input *p){return p&&p->current&&p->controls_prepared?ssx3_native_input_consume(&p->consumer):0;}
 int ssx3_native_process_input_reader_open(struct ssx3_native_process_input *p,struct ssx3_native_input_reader *reader,struct ssx3_native_input_timeline **out)
 {
- if(!p||!reader||!out||*out||!on_source(p)||!p->current||!p->current->timeline)return EINVAL;
+ if(!p||!reader||reader->token||reader->generation||!out||*out||!on_source(p)||!p->current||!p->current->timeline)return EINVAL;
  if(p->observations_retiring||p->closing||p->retired)return EBUSY;
- int e=ssx3_native_input_timeline_register(p->current->timeline,reader);if(e)return e;
- *out=p->current->timeline;return 0;
+ int e=ssx3_native_input_timeline_register(p->current->timeline,reader);
+ if(reader->token)*out=p->current->timeline;return e;
+}
+static int decoded_register(void *context,struct ssx3_native_input_timeline **timeline,struct ssx3_native_input_reader *reader)
+{return ssx3_native_process_input_reader_open(context,reader,timeline);}
+int ssx3_native_process_input_decoded_open(struct ssx3_native_process_input *p,struct ssx3_native_decoded_input **out)
+{
+ if(!p||!out||*out)return EINVAL;if(!on_source(p))return EPERM;
+ if(!p->controls_ready||!p->replay_ready||p->observations_retiring||p->closing||p->retired)return EBUSY;
+ return ssx3_native_decoded_input_open(out,p->calibration,decoded_register,p);
+}
+int ssx3_native_process_input_decoded_view(struct ssx3_native_process_input *p,const struct ssx3_native_decoded_input *reader,
+ const struct ssx3_native_decoded_loan *loan,const struct ssx3_native_decoded_snapshot **out)
+{
+ if(!p||!reader||!loan||!out)return EINVAL;if(!on_source(p))return EPERM;
+ if(!p->current||p->observations_retiring||p->closing||p->retired)return EBUSY;
+ if(!ssx3_native_decoded_input_uses_timeline(reader,p->current->timeline))return EINVAL;
+ return ssx3_native_decoded_input_view(reader,loan,out);
 }
 struct ssx3_native_controller *ssx3_native_process_input_motor_controller(struct ssx3_native_process_input *owner,const struct ssx3_native_controller *device,int *error)
 {

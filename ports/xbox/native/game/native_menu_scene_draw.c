@@ -1,4 +1,5 @@
 #include "native_menu_scene_draw.h"
+#include "native_menu_scene_pose.h"
 #include "native_mesh_palette_page.h"
 #include "native_mesh_producer.h"
 #include "native_renderer_internal.h"
@@ -16,12 +17,13 @@ void ssx3_menu_scene_draw(struct ssx3_menu_scene_lifetime *actor_owner,
  if(!ssx3_menu_scene_lifetime_retain(borrow)){ssx3_renderer_native_fail(r);return;}
  struct ssx3_menu_mesh_scene *scene=ssx3_menu_scene_lifetime_scene(borrow);
  struct ssx3_render_world *world=r->owner->world;
- if(!scene||!scene->ready||scene->inverse_bind.count>64||
-    scene->inverse_bind.count>scene->pose_count||
-    (scene->inverse_bind.count&&(!scene->scaled_pose||!scene->inverse_bind.inverse_bind)))goto failed;
+ struct ssx3_menu_pose_snapshot *pose=scene?ssx3_menu_scene_pose_borrow(scene):NULL;
+ if(!scene||!scene->ready||scene->pose_pending||scene->inverse_bind.count>64||
+    scene->inverse_bind.count>scene->pose_count||!pose||scene->inverse_bind.count>pose->count||
+    (scene->inverse_bind.count&&!scene->inverse_bind.inverse_bind))goto failed;
  /* 149B10 uses the live pose as left source and inverse bind as right. */
  for(size_t i=0;i<scene->inverse_bind.count;i++) {
-  memcpy(world->menu_mesh_scratch[i],scene->scaled_pose[i],sizeof world->menu_mesh_scratch[i]);
+  memcpy(world->menu_mesh_scratch[i],pose->scaled[i],sizeof world->menu_mesh_scratch[i]);
   ssx3_native_matrix_multiply(world->menu_mesh_scratch[i],scene->inverse_bind.inverse_bind[i]);
  }
  if(!scene->separate_variants) {
@@ -51,5 +53,6 @@ void ssx3_menu_scene_draw(struct ssx3_menu_scene_lifetime *actor_owner,
 failed:
  ssx3_renderer_native_fail(r);
 done:
+ ssx3_menu_scene_pose_release(&pose);
  ssx3_menu_scene_lifetime_release(&borrow);
 }

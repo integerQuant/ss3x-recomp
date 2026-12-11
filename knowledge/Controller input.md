@@ -72,8 +72,34 @@ compilation passed. Physical 8BitDo trigger/Uber behavior remains unqualified.
 
 ## Cross-rate observations
 
-Complete raw capture now publishes a separately owned observation history.
 [Timing ownership](Gameplay%20frames.md#input-observations-and-contact-retention)
-owns the reader, polling-window, backpressure and qualification contracts.
-Live legacy control decoding and Human/Replay packet meanings remain unchanged;
-physics-time decoding and Human snapshot borrowing are still open.
+owns raw polling windows, retained history and qualification. The native process
+now opens a [decoded reader](../ports/xbox/native/game/native_decoded_input.c)
+through its actual Source registration gate and calibration. Allocation precedes
+registration; any published cursor remains owned after a later registration error.
+
+The reader stages one ordered observation ending by its cutoff. A validated loan
+keeps decoded controls immutable until release or commit; only acknowledgement
+installs decoder history. Held views clear transient edges without advancing
+repeat/debounce or creating samples. Zero-count observations remain unknown and
+use the original count-zero update, so reconnect restarts the original debounce
+without inventing a release. Cancellation blocks new work and joins any borrowed
+view before unregistering the actual cursor. Each reader requires serialized use;
+calibration is captured at open time.
+
+The real [Player packet encoder](../ports/xbox/native/game/native_player_input.c)
+now copies its current controls once before action evaluation. Existing legacy
+and Mission playback values, evaluation order, X boost/LT modifier and two-word
+Replay meaning remain unchanged. A separate Human candidate encoder accepts a
+validated decoded loan only from its actual process/port/controller binding.
+Unknown channels decline; playback controllers cannot masquerade as live input.
+This adapter does not record new-rate input into old Replay data. Selecting and
+committing these observations on actual physics steps still requires the rate split.
+
+Main and independent source review and optimized Debug title/lifecycle builds
+passed. Isolated CPU checks passed real reader-capacity refusal, ordered queued
+observations, cutoff/held/stale-loan handling, original reconnect timing, press and
+release edges, malformed-row refusal and borrowed cancellation/retirement. Existing
+packet reference cases passed for every represented submode and numeric boundary.
+These use declared component data; real device/Human lifecycle and 90 Hz gameplay
+remain unqualified. No game, media, window or GPU run was performed.

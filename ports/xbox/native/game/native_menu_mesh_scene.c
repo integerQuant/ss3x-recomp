@@ -1,8 +1,10 @@
 #include "native_menu_mesh_scene.h"
+#include "native_menu_scene_pose.h"
 #include "native_renderer_owner.h"
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
+#include <errno.h>
 struct ssx3_menu_hierarchy_lease {
     struct ssx3_mesh_hierarchy_asset *value;
     int owned;
@@ -94,6 +96,9 @@ void ssx3_menu_mesh_scene_close(struct ssx3_menu_mesh_scene *scene)
         scene->groups[g].animation_scalar_count=0;
         scene->groups[g].animation_scalar_max=0;
     }
+    ssx3_menu_scene_pose_release(&scene->pose_snapshot);
+    ssx3_menu_scene_pose_release(&scene->previous_pose_snapshot);
+    ssx3_menu_scene_pose_origin_release(&scene->pose_origin);scene->pose_generation=0;scene->pose_error=0;scene->pose_pending=0;
     ssx3_mesh_palette_close(&scene->inverse_bind);
     free(scene->pose_current);free(scene->scaled_pose);free(scene->bone_transforms);
     free(scene->bone_positions);free(scene->bone_rotations);free(scene->bone_channel_offsets);
@@ -313,5 +318,6 @@ enum ssx3_menu_mesh_scene_result ssx3_menu_mesh_scene_load(
                registry->count*sizeof *scene->saved_texture_cache);
         scene->saved_texture_count=registry->count;
     }
+    if(!ssx3_menu_scene_publish_pose(scene))return scene->pose_error==ENOMEM?SSX3_MENU_SCENE_NOMEM:SSX3_MENU_SCENE_INVALID;
     scene->ready=1;return SSX3_MENU_SCENE_OK;
 }

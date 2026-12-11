@@ -1,4 +1,5 @@
 #include "native_menu_scene_draw.h"
+#include "native_menu_scene_pose.h"
 #include "native_mesh_palette_page.h"
 #include "native_mesh_secondary_pool.h"
 #include "native_renderer_internal.h"
@@ -13,10 +14,11 @@ void ssx3_menu_scene_draw_secondary(struct ssx3_menu_scene_lifetime *actor_owner
  struct ssx3_menu_scene_lifetime *loan=actor_owner;
  if(!ssx3_menu_scene_lifetime_retain(loan)){ssx3_renderer_native_fail(r);return;}
  struct ssx3_menu_mesh_scene *scene=ssx3_menu_scene_lifetime_scene(loan);struct ssx3_render_world *world=r->owner->world;
- if(!scene||!scene->ready||scene->inverse_bind.count>64||scene->inverse_bind.count>scene->pose_count||
-  (scene->inverse_bind.count&&(!scene->pose_current||!scene->inverse_bind.inverse_bind)))goto failed;
+ struct ssx3_menu_pose_snapshot *pose=scene?ssx3_menu_scene_pose_borrow(scene):NULL;
+ if(!scene||!scene->ready||scene->pose_pending||scene->inverse_bind.count>64||scene->inverse_bind.count>scene->pose_count||!pose||scene->inverse_bind.count>pose->count||
+  (scene->inverse_bind.count&&!scene->inverse_bind.inverse_bind))goto failed;
  for(size_t i=0;i<scene->inverse_bind.count;i++){
-  memcpy(world->menu_mesh_scratch[i],scene->pose_current[i],sizeof world->menu_mesh_scratch[i]);
+  memcpy(world->menu_mesh_scratch[i],pose->current[i],sizeof world->menu_mesh_scratch[i]);
   ssx3_native_matrix_multiply(world->menu_mesh_scratch[i],scene->inverse_bind.inverse_bind[i]);
  }
  if(!scene->separate_variants&&!ssx3_renderer_mesh_palette_build(r,(const float (*)[16])world->menu_mesh_scratch,
@@ -35,5 +37,6 @@ void ssx3_menu_scene_draw_secondary(struct ssx3_menu_scene_lifetime *actor_owner
 failed:
  ssx3_renderer_native_fail(r);
 done:
+ ssx3_menu_scene_pose_release(&pose);
  ssx3_menu_scene_lifetime_release(&loan);
 }

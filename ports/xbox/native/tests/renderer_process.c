@@ -1870,6 +1870,9 @@ static int check_close_after_present(const ssx3_native_graphics_options *options
 #include "renderer-version-fixture.inc"
 #include "fixed-clock-fixture.inc"
 #include "input-timeline-fixture.inc"
+#include "decoded-input-fixture.inc"
+int ssx3_test_player_input_codec(void);
+int ssx3_test_pose_snapshot(void);
 static void check_player_step_cancellation(void)
 {
  struct ssx3_native_gameplay_state game={0};struct ssx3_player_manager manager={0};
@@ -1887,6 +1890,13 @@ static void check_player_step_cancellation(void)
 }
 int main(int argc,char **argv)
 {
+ if(argc==2&&!strcmp(argv[1],"--decoded-input-pose-only")){
+  if(!ssx3_native_numeric_thread_init())return 1;
+  check_decoded_input();
+  int e=ssx3_test_player_input_codec();if(e){fprintf(stderr,"NATIVE_INPUT_CODEC_FAILURE error=%d\n",e);return 1;}
+  if(!ssx3_test_pose_snapshot()){fprintf(stderr,"NATIVE_POSE_SNAPSHOT_FAILURE\n");return 1;}
+  fprintf(stderr,"NATIVE_DECODED_INPUT_POSE_PASS original_packet_reference_and_numeric_pose_lifetime\n");return 0;
+ }
  if(argc==2&&!strcmp(argv[1],"--input-timeline-only")){
   check_input_timeline();return 0;
  }

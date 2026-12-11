@@ -2,6 +2,7 @@
 #define SSX3_NATIVE_PROCESS_INPUT_H
 #include "startup_native_graphics.h"
 #include "native_input_consumer.h"
+#include "native_decoded_input.h"
 #include "native_execution_manager.h"
 struct ssx3_native_process_input;
 struct ssx3_host_menu_input;
@@ -44,6 +45,8 @@ int ssx3_native_process_input_acquire_player(struct ssx3_native_process_input *)
 int ssx3_native_process_input_release_player(struct ssx3_native_process_input *);
 uint32_t ssx3_native_process_input_latest(struct ssx3_native_process_input *);
 int ssx3_native_process_input_consume(struct ssx3_native_process_input *);
+int ssx3_native_process_input_decoded_open(struct ssx3_native_process_input *,struct ssx3_native_decoded_input **);
+int ssx3_native_process_input_decoded_view(struct ssx3_native_process_input *,const struct ssx3_native_decoded_input *,const struct ssx3_native_decoded_loan *,const struct ssx3_native_decoded_snapshot **);
 int ssx3_native_process_input_reader_open(struct ssx3_native_process_input *,struct ssx3_native_input_reader *,struct ssx3_native_input_timeline **);
 /* Borrow at the real action-owner transfer; session teardown follows all
  * Source/worker readers. The device handle itself is atomically published. */

@@ -910,6 +910,7 @@ set(SSX3_NATIVE_TITLE_SOURCES
   "${SSX3_NATIVE_GAME_DIR}/native_renderer_antialias.c"
   "${SSX3_NATIVE_GAME_DIR}/native_replay_input.c"
   "${SSX3_NATIVE_GAME_DIR}/native_input_timeline.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_decoded_input.c"
   "${SSX3_NATIVE_GAME_DIR}/native_rotated_quad.c"
   "${SSX3_NATIVE_GAME_DIR}/native_save_creation.c"
   "${SSX3_NATIVE_GAME_DIR}/native_save_device.c"

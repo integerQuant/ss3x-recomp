@@ -30,6 +30,8 @@ struct ssx3_menu_mesh_scene_group {
     struct ssx3_scene_backing *canonical_backing;
 };
 struct ssx3_menu_hierarchy_lease;
+struct ssx3_menu_pose_snapshot;
+struct ssx3_menu_pose_origin;
 struct ssx3_menu_mesh_scene {
     struct ssx3_menu_mesh_scene_group *groups;
     size_t group_count,group_capacity,group_initial_weight_capacity;
@@ -47,6 +49,11 @@ struct ssx3_menu_mesh_scene {
     float (*bone_transforms)[8],(*bone_positions)[4],(*bone_rotations)[4];
     uint32_t *bone_channel_offsets;
     size_t pose_count;
+    struct ssx3_menu_pose_snapshot *pose_snapshot,*previous_pose_snapshot;
+    struct ssx3_menu_pose_origin *pose_origin;
+    uint64_t pose_generation;
+    int pose_error;
+    unsigned pose_pending;
     float *weights;
     size_t weight_count;
     uint64_t matrix_mask;

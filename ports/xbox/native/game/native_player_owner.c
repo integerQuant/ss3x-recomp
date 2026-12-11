@@ -356,7 +356,7 @@ int ssx3_player_finish_placement_pose(struct ssx3_player *player,
  if(!player||!scene||!world||!course_progress||!player->player_class||
     !player->player_class->reset_after_placement)return EINVAL;
  int error=ssx3_player_compose_placement_pose(player,scene,world,physics_submode);if(error)return error;
- if(!ssx3_menu_scene_update_pose_matrices(scene))return EIO;
+ if(!ssx3_menu_scene_update_pose_matrices(scene))return scene->pose_error?scene->pose_error:EIO;
  ssx3_player_update_bounds(&player->motion,player->bounds_center,player->transform,
   player->transform+4,player->transform+8,NULL);
  struct ssx3_scene_spatial_box box;

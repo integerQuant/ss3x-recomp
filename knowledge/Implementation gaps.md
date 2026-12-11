@@ -19,14 +19,15 @@ ignored local context.
 | Script and events | The expected Career intro/contact remains unresolved. Examined asynchronous prepare and completion guards do not establish additional missing opcode bodies. See [gameplay status](Gameplay%20status.md). |
 | World and actors | Per-player contact retention is reviewed and compiled; global cross-player impact delivery, current moving-object responses and step-fresh spatial query loans remain missing contracts for 90/60 operation; current 60 Hz synchronous reactions are implemented. |
 | Platform and lifetime | Save scan during retained I/O, zero-offset archive members and removable-device mapping need evidence for their guarded variants. Device capability or unsupported rumble alone is not a missing function. |
-| Presentation timing | Independent sampled poses/cameras/world/effects, separation of draw-side updates, rate-aware simulation Replay and independent render-cap admission remain required. Trail commands now own immutable geometry; coherent poses/cameras/world/effects are still required. Existing retained GPU command redraw repeats a captured pose. |
+| Presentation timing | Independent sampled poses/cameras/world/effects, separation of draw-side updates, rate-aware simulation Replay and independent render-cap admission remain required. Trail commands and primary/secondary skeletal draws now use immutable data; coherent camera/world/effect/morph sampling and discontinuity/timestamp ownership are still required. Existing retained GPU command redraw repeats a captured pose. |
 
 ## Implementation order
 
 [Owned Player steps and exact timer deadlines](Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics)
 now have raw input history, per-player contact retention and immutable trail command
-prerequisites. Next decode timestamped input for Human/physics consumers, establish
-global contact/event order with current moving-world/query backing, adapt all physics modes and
+prerequisites. The decoded reader/Human adapter and retained skeletal poses are now
+implemented with scoped CPU evidence. Next select input at actual physics boundaries,
+establish global contact/event order with current moving-world/query backing, adapt all physics modes and
 sampling, version native Replay, then publish immutable visual generations and
 connect independent caps/interpolation. Each dependency includes actual producers,
 consumers, partial work, cancellation, retirement and reuse. Keep the original

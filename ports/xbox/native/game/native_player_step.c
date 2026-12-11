@@ -22,6 +22,7 @@
 static int translate_scene(struct ssx3_menu_mesh_scene *scene,const float delta[4])
 {
  if(!scene||!scene->groups||!scene->bone_transforms||!scene->pose_current||!scene->scaled_pose)return ENODATA;
+ scene->pose_pending=1;
  for(size_t g=0;g<scene->group_count;g++){
   const struct ssx3_menu_mesh_scene_group *group=&scene->groups[g];
   if(!group->hierarchy||group->first_matrix>scene->pose_count||group->hierarchy->count>scene->pose_count-group->first_matrix)return ENODATA;
@@ -114,7 +115,7 @@ int ssx3_player_step_run(struct ssx3_player_manager *m,int *completed)
    }
    if(!e&&m->state3_pose_frame.stage==6){
     struct ssx3_menu_mesh_scene *scene=ssx3_menu_scene_lifetime_scene(p->scene_lifetime);
-    if(!scene)e=ENODATA;else if(!ssx3_menu_scene_update_pose_matrices(scene))e=EIO;
+    if(!scene)e=ENODATA;else if(!ssx3_menu_scene_update_pose_matrices(scene))e=scene->pose_error?scene->pose_error:EIO;
    }
    if(e)return e;
    valid=ssx3_player_step_validate(m);if(valid)return valid;

@@ -6,6 +6,8 @@
 #include "native_renderer_numeric.h"
 #include <xmmintrin.h>
 #include <string.h>
+#include <stdlib.h>
+#include <errno.h>
 static __m128 mul4(__m128 a,__m128 b)
 {__asm__ volatile("mulps %1,%0":"+x"(a):"x"(b));return a;}
 static __m128 add4(__m128 a,__m128 b)
@@ -89,9 +91,61 @@ int ssx3_menu_scene_compose_pose(struct ssx3_menu_mesh_scene *scene,const float 
  }
  return 1;
 }
+struct ssx3_menu_pose_origin { _Atomic size_t refs; };
+struct pose_snapshot_storage { struct ssx3_menu_pose_snapshot view;float data[]; };
+void ssx3_menu_scene_pose_origin_release(struct ssx3_menu_pose_origin **slot)
+{
+ if(!slot||!*slot)return;struct ssx3_menu_pose_origin *p=*slot;*slot=NULL;
+ if(atomic_fetch_sub_explicit(&p->refs,1,memory_order_acq_rel)==1)free(p);
+}
+void ssx3_menu_scene_pose_release(struct ssx3_menu_pose_snapshot **slot)
+{
+ if(!slot||!*slot)return;struct ssx3_menu_pose_snapshot *p=*slot;*slot=NULL;
+ if(atomic_fetch_sub_explicit(&p->refs,1,memory_order_acq_rel)==1){
+  struct ssx3_menu_pose_origin *origin=(struct ssx3_menu_pose_origin *)p->origin;
+  ssx3_menu_scene_pose_origin_release(&origin);free(p);}
+}
+struct ssx3_menu_pose_snapshot *ssx3_menu_scene_pose_borrow(struct ssx3_menu_mesh_scene *scene)
+{
+ if(!scene||!scene->pose_snapshot)return NULL;
+ struct ssx3_menu_pose_snapshot *p=scene->pose_snapshot;
+ size_t n=atomic_load_explicit(&p->refs,memory_order_relaxed);
+ while(n&&n<SIZE_MAX){if(atomic_compare_exchange_weak_explicit(&p->refs,&n,n+1,memory_order_relaxed,memory_order_relaxed))return p;}
+ return NULL;
+}
+static struct ssx3_menu_pose_snapshot *pose_allocate(struct ssx3_menu_mesh_scene *scene)
+{
+ if(!scene)return NULL;
+ if(scene->pose_generation==UINT64_MAX||scene->pose_count>(SIZE_MAX-sizeof(struct pose_snapshot_storage))/(40*sizeof(float))){scene->pose_error=EOVERFLOW;return NULL;}
+ if(scene->pose_count&&(!scene->bone_transforms||!scene->pose_current||!scene->scaled_pose)){scene->pose_error=EINVAL;return NULL;}
+ size_t n=scene->pose_count;
+ struct pose_snapshot_storage *storage=malloc(sizeof *storage+n*40*sizeof(float));if(!storage){scene->pose_error=ENOMEM;return NULL;}
+ struct ssx3_menu_pose_snapshot *p=&storage->view;
+ struct ssx3_menu_pose_origin *origin=scene->pose_origin;
+ if(!origin){origin=malloc(sizeof *origin);if(!origin){free(p);scene->pose_error=ENOMEM;return NULL;}
+  atomic_init(&origin->refs,1);scene->pose_origin=origin;}
+ size_t refs=atomic_load_explicit(&origin->refs,memory_order_relaxed);
+ while(refs&&refs<SIZE_MAX&&!atomic_compare_exchange_weak_explicit(&origin->refs,&refs,refs+1,memory_order_relaxed,memory_order_relaxed)){}
+ if(!refs||refs==SIZE_MAX){free(p);scene->pose_error=EOVERFLOW;return NULL;}
+ scene->pose_error=0;atomic_init(&p->refs,1);p->origin=origin;p->count=n;p->generation=scene->pose_generation+1;
+ p->current=(const float (*)[16])storage->data;p->scaled=(const float (*)[16])(storage->data+n*16);p->bones=(const float (*)[8])(storage->data+n*32);return p;
+}
+static void pose_commit(struct ssx3_menu_mesh_scene *scene,struct ssx3_menu_pose_snapshot *p)
+{
+ size_t n=p->count;struct pose_snapshot_storage *storage=(struct pose_snapshot_storage *)p;
+ if(n){memcpy(storage->data,scene->pose_current,n*16*sizeof(float));
+  memcpy(storage->data+n*16,scene->scaled_pose,n*16*sizeof(float));
+  memcpy(storage->data+n*32,scene->bone_transforms,n*8*sizeof(float));}
+ ssx3_menu_scene_pose_release(&scene->previous_pose_snapshot);
+ scene->previous_pose_snapshot=scene->pose_snapshot;scene->pose_snapshot=p;scene->pose_generation=p->generation;scene->pose_pending=0;
+}
+int ssx3_menu_scene_publish_pose(struct ssx3_menu_mesh_scene *scene)
+{
+ struct ssx3_menu_pose_snapshot *p=pose_allocate(scene);if(!p)return 0;pose_commit(scene,p);return 1;
+}
 int ssx3_menu_scene_update_pose_matrices(struct ssx3_menu_mesh_scene *scene)
 {
- if(!scene||(scene->pose_count&&(!scene->bone_transforms||!scene->pose_current||!scene->scaled_pose)))return 0;
+ struct ssx3_menu_pose_snapshot *p=pose_allocate(scene);if(!p)return 0;
  for(size_t i=0;i<scene->pose_count;i++) {
   ssx3_native_mesh_local_transform(scene->pose_current[i],scene->bone_transforms[i],scene->bone_transforms[i]+4);
   for(unsigned row=0;row<4;row++) {
@@ -99,5 +153,5 @@ int ssx3_menu_scene_update_pose_matrices(struct ssx3_menu_mesh_scene *scene)
    _mm_storeu_ps(scene->scaled_pose[i]+row*4,mul4(_mm_loadu_ps(scene->pose_current[i]+row*4),_mm_set1_ps(scalar)));
   }
  }
- return 1;
+ pose_commit(scene,p);return 1;
 }

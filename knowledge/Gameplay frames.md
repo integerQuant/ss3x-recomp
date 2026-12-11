@@ -221,9 +221,10 @@ rather than overwrite. No readers retain no history. Registration pins the owner
 until cancellation, and retirement blocks new readers before stopping capture.
 Both batched and synchronous capture preserve their original error and row-release
 semantics. Failure after engine or row mutation remains terminal partial work.
-Legacy control decoding, Human packet encoding and recorded Xbox input words keep
-their existing meaning. Decoding every observed edge for a 90 Hz physics consumer
-and joining that consumer to Human input remain unfinished.
+Legacy control decoding and recorded Xbox input words keep their existing meaning.
+The decoded reader, immutable packet view and validated Human candidate adapter
+are described in [controller input](Controller%20input.md#cross-rate-observations).
+Selecting and committing them at actual physics boundaries remains unfinished.
 
 [Contact publication](../ports/xbox/native/game/native_player_impact.c) preserves
 last-contact selection within one actual Player step. When another owned step
@@ -263,6 +264,31 @@ objects, particles, movie consumption, deferred retirement and post-draw Sound
 still prevent treating repeated live drawing as independent rendering. Main and
 independent source review and optimized Debug title/lifecycle compilation passed;
 no visual, GPU or sustained performance qualification was performed.
+
+### Retained skeletal poses
+
+The actual [Scene matrix update](../ports/xbox/native/game/native_menu_scene_pose.c)
+publishes immutable scaled/unscaled matrices and bone transforms. Initialization
+copies the actual initialized arrays; later updates allocate before matrix mutation
+and retain current/previous publication generations. Generations identify native
+publications, not simulation ticks. A shared origin identifies one Scene lifetime
+and stays alive with borrowed poses, so Scene close/reuse cannot confuse old and
+new generations. Private backing exposes only const matrix views.
+
+Primary and secondary mesh draws borrow the current published pose while retaining
+the actual Scene for resource bindings. A directly translated intermediate pose
+cannot draw before its matrix update publishes it. Allocation/overflow failures
+retain the prior publication and propagate through Player/Replay callers; Scene
+close drops its references while external pose loans retain their own storage.
+Original scaled primary and unscaled secondary palette arithmetic stays unchanged.
+
+Main and independent source review and optimized Debug title/lifecycle compilation
+passed. A CPU check passed declared numeric pose updates, current/previous retention,
+immutable old values, lifetime origin, Scene close and empty reuse. It uses the real
+Scene constructor/update/close owners; it does not load an authored asset or draw.
+Camera, morph weights, attached effects, moving-world state, draw-side updates,
+discontinuity/timestamp ownership and interpolation remain required before independent
+rendering. No game/media/window/GPU run was performed.
 
 ### What the current source establishes
 

@@ -3,11 +3,13 @@
 #include "native_action_map.h"
 #include "native_ui_context.h"
 struct ssx3_native_controller;
+struct ssx3_native_process_input;
 struct ssx3_host_menu_input;
 struct ssx3_native_ui_controller {
  const struct ssx3_native_action_map *actions;
  const struct ssx3_native_game_controls *controls;
  const struct ssx3_native_controller *device;
+ struct ssx3_native_process_input *source;unsigned source_port;
 };
 /* The process owns these four live controller references. The FE input owner
  * keeps the selected controller, just as 75D50 does on each slot visit. */

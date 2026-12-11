@@ -3,38 +3,38 @@
 One Main owns native Replay, gameplay and integration. Apply AGENTS,
 [workflow](active-workflow.md), [checklist](../knowledge/Work%20checklist.md) and
 [plan](../knowledge/Development%20plan.md). Settings/widescreen branch active;
-local commits authorized. Owner explicitly forbids new game runs. Preserve media,
-saves/config, recovery binaries and unrelated static sky audit unstaged.
+local commits, branch publishing and a PR against main are authorized. Owner forbids
+new game runs. Preserve media, saves/config, recovery and unrelated sky audit unstaged.
 
 ## Current checkpoint
+Continue 90 Hz simulation and independent rendering. All ten bounded missing-function
+audits are complete; [gaps](../knowledge/Implementation%20gaps.md) records the findings.
+Owned Player steps, exact timer deadlines, raw input history, per-player contact
+loans and immutable trail commands are integrated. New decoded input stages each
+ordered observation through original conversion/debounce/repeat; held loans do not
+create edges or age state. Unknown count-zero/reconnect follows original controls.
+Real Source factory owns calibration/cursor/partial errors; cancellation joins
+borrowed snapshots before retirement. Existing Human codec copies current controls
+once; a provenance-checked candidate adapter accepts decoded loans without changing
+legacy Replay or Mission playback. Actual physics-time input selection stays open.
 
-Continue 90 Hz simulation and independent rendering. The ten missing-function
-audits are complete; see [gaps](../knowledge/Implementation%20gaps.md).
-Typed Player steps and exact rational timer owners are integrated. New raw input
-history records actual polling windows, generation/sequence and per-reader ordered
-cutoff/claim/ack/cancel; backpressure and real retirement are explicit. Both capture
-variants are connected. Existing control decoding and Replay packet words persist.
-Per-player sealed contact FIFO retains real loans, script notification/error state,
-precursor/abort/reset/retirement and Replay V1 admission. Scripted placement defers
-old-contact cancellation until its callback borrow ends. Completion errors remain
-terminal in the manager. Global cross-player event order is still unfinished.
-BoardTrail commands share copied immutable geometry/index lists through actual
-destruction; original per-view fade and pass order stay unchanged.
+Scene initialization/matrix updates now publish immutable current/previous skeletal
+poses with retained lifetime origin. Primary/secondary palettes borrow actual
+published matrices. Typed failures, intermediate-pose guard and close/reuse are joined.
+Camera/world/effect/morph snapshots and interpolation remain unfinished.
 
-Main/independent static reviews and optimized Debug title/lifecycle builds passed.
-One pure CPU input-history check passed reader capacity/order/cutoff/backpressure,
-unknown/backward observations, cancel/close and generation reuse. No game/media/
-window/GPU run. Contact delivery/placement/Replay, real capture and trail rendering
-remain runtime-unqualified. Raw readiness/frozen hashes/receipts/recovery index are
-in ignored local context. Physics remains 60 Hz; no interpolated renderer enabled.
+Main/independent static reviews, optimized Debug title/lifecycle builds and one scoped
+CPU check passed: real decoded constructor capacity, ordered/cutoff/held/unknown/
+reconnect/edges/loans/error/cancel/retirement, existing packet references and numeric
+pose retention/origin/Scene-close/reuse. No game/media/window/GPU run. Real input,
+assets, Human lifecycle, Replay and visual behavior remain unqualified. Frozen hashes,
+receipts and recovery index are in ignored local context. Physics remains 60 Hz.
 
 ## Next production checkpoint
 
-Decode observed input for actual Human/physics consumers without changing legacy
-or recorded semantics; establish global event order and current moving-world/query
-loans, adapt all physics modes, version simulation Replay, publish coherent visual
-poses/cameras/world/effects and separate draw side effects before independent caps.
-X remains boost; LT is the Uber modifier. Pause cue and primary scaled-palette
-corrections are compiled but audible/physical/visual qualification remains open.
-Replay Save ENODATA, Metro intro placement and airborne trick-release snap remain
-open. No game run is authorized; continue implementation and scoped CPU/build work.
+Select decoded input on actual physics steps; establish global event order and
+current moving-world/query loans, adapt every physics mode, version simulation
+Replay, complete visual sampling and separate draw side effects before render caps.
+X remains boost; LT is the Uber modifier. Pause cue and scaled-palette correction
+retain their qualification limits. Replay Save ENODATA, Metro intro placement and
+trick-release snap remain open. Continue implementation and scoped CPU/build work.
