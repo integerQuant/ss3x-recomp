@@ -15,6 +15,29 @@ remain closed through the deferred Player suffix. Admission checks have scoped
 CPU coverage. Ordinary 90 Hz recording and playback still require a versioned
 format, event ownership and synchronized restore.
 
+## Replay storage
+
+Xbox and native file versions 1 through 3 retain 512 KiB payloads. The
+[native encoder](../ports/xbox/native/game/native_replay_file.c) keeps version 3
+when the packed data fits. Version 4 preserves the native frame layout and uses
+the smallest fitting whole MiB from 2 to 6. A 20-byte signature follows the
+payload. The encoder rejects larger output and limits aggregate uncompressed
+native blocks to 32 MiB. Frame and input record limits are unchanged.
+
+The save manager captures before overwrite and checks the selected entry again
+before crediting its space. On load the inspected size determines the signature
+offset and the size of the borrowed buffer. Extended files require a complete
+signed read and valid header and checksums before applying the leading state.
+The original path retains early prefix handling. File publication still owns
+dictionary import and validation. The device retains the existing delete and
+replace sequence, so an interrupted overwrite can lose the previous slot.
+
+Title and lifecycle builds passed. The CPU storage check covered size boundaries,
+checksum rejection, buffer reuse and signed 2 and 6 MiB device round trips.
+Actual UI save, overwrite, autoload and course restore remain unqualified.
+Version 4 alone carries no 90 Hz timing. The private timed envelope and packet
+writer still need the recording, event and restore owners.
+
 ## Current implementation
 
 The work branch integrates recording/input history, frame/statistics ownership,

@@ -24,10 +24,8 @@ struct ssx3_game_services_data {
 /* Real service construction over typed process data; no guest addresses. */
 /* 54ED0 releases the native save snapshot allocation when one exists. */
 void ssx3_game_services_data_snapshot_close(struct ssx3_game_services_data *);
-/* 54B40: return the actual owned 0x80000-byte serialized save backing,
- * reusing an existing allocation. Its admitted file operation must be joined
- * before the owner is closed. */
-int ssx3_game_services_data_stream_open(struct ssx3_game_services_data *,uint8_t **);
+int ssx3_game_services_data_stream_open(struct ssx3_game_services_data *,size_t,uint8_t **);
+size_t ssx3_game_services_data_stream_capacity(const struct ssx3_game_services_data *);
 void ssx3_game_services_data_stream_close(struct ssx3_game_services_data *);
 struct ssx3_game_save_stream *ssx3_game_services_data_stream_unpublish(struct ssx3_game_services_data *);
 int ssx3_game_services_data_initialize(struct ssx3_game_services_data *,struct ssx3_character_process *,unsigned kind);

@@ -10,7 +10,7 @@ struct ssx3_autoload_state_stream {
  struct ssx3_native_first_state_process *process;
  struct ssx3_native_save_device *device;
  uint8_t *bytes;
- size_t delivered,requested,last_range,pending_admission;
+ size_t capacity,delivered,requested,last_range,pending_admission;
  unsigned char signature[20];
  unsigned active,committed,crc_declined,complete,cancel_requested,range_ready,branch_admitted;
  int callback_error;
@@ -18,7 +18,7 @@ struct ssx3_autoload_state_stream {
  struct ssx3_native_save_result retired_result;
 };
 int ssx3_autoload_state_stream_begin(struct ssx3_autoload_state_stream *,
- struct ssx3_native_first_state_process *,struct ssx3_native_save_device *,const uint16_t *name,int *native_error);
+ struct ssx3_native_first_state_process *,struct ssx3_native_save_device *,const uint16_t *name,size_t capacity,int *native_error);
 int ssx3_autoload_state_stream_poll(struct ssx3_autoload_state_stream *,int *done,
  struct ssx3_native_save_result *,int *native_error);
 int ssx3_autoload_state_stream_cancel(struct ssx3_autoload_state_stream *,int *accepted,int *native_error);

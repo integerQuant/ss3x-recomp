@@ -1,3 +1,4 @@
+#include "native_replay_file.h"
 #include "native_player_manager_selection.h"
 #include "native_game_services.h"
 #include "native_game_mode.h"
@@ -103,14 +104,15 @@ int ssx3_game_services_restore_state(struct ssx3_game_services_owner *owner,
  int okay=ssx3_game_save_restore_state(owner->characters,owner->data,rules,bytes,length,accepted,error);
  --owner->active_calls;return okay;
 }
-int ssx3_game_services_state_buffer_open(struct ssx3_game_services_owner *owner,uint8_t **bytes,int *error)
+int ssx3_game_services_state_buffer_open(struct ssx3_game_services_owner *owner,size_t size,uint8_t **bytes,int *error)
 {
  if(!error||!bytes)return 0;*error=0;*bytes=NULL;
  if(!owner){*error=EINVAL;return 0;}
  if(!pthread_equal(owner->source_thread,pthread_self())){*error=EPERM;return 0;}
  if(!owner->ready||owner->closing){*error=EBUSY;return 0;}
  if(owner->state_load_loan||owner->replay_file_borrower){*error=EBUSY;return 0;}
- if(!ssx3_game_services_data_stream_open(owner->data,bytes)){*error=ENOMEM;return 0;}
+ if(!ssx3_replay_payload_valid(size)){*error=EINVAL;return 0;}
+ if(!ssx3_game_services_data_stream_open(owner->data,size,bytes)){*error=ENOMEM;return 0;}
  owner->state_load_loan=1;++owner->active_calls;
  return 1;
 }
@@ -2228,7 +2230,7 @@ int ssx3_game_services_state_buffer_delivered(struct ssx3_game_services_owner *o
 {
  if(!o||!pthread_equal(o->source_thread,pthread_self()))return EPERM;
  if(!o->ready||o->closing||!o->state_load_loan||!o->data||!o->data->save_stream)return EBUSY;
- if(size>0x80000u||size<o->data->save_stream_bytes)return ERANGE;o->data->save_stream_bytes=size;return 0;
+ if(size>ssx3_game_services_data_stream_capacity(o->data)||size<o->data->save_stream_bytes)return ERANGE;o->data->save_stream_bytes=size;return 0;
 }
 struct replay_file_service_call {struct services_call base;const void *borrower;const void **bytes;size_t *size;int release;};
 static void replay_file_on_source(void *context)

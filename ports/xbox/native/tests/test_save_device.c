@@ -1,5 +1,7 @@
 /* Private helper for the renderer-process fixture. No game state is mocked. */
 #include "native_save_device.h"
+#include "native_game_save_restore.h"
+#include "native_replay_file.h"
 #include "native_save_creation.h"
 #include "native_file_channel.h"
 #include <openssl/sha.h>
@@ -30,7 +32,7 @@ static int profile_seen(void *opaque,const uint16_t *name,const char *directory)
 static int progress(void *opaque,size_t offset,const void *bytes,size_t count)
 {
  struct fixture_progress *p=opaque;int accepted=0;
- size_t expected=p->calls?0x4000:0xbb90;
+ size_t expected=p->calls?(p->total>SSX3_REPLAY_LEGACY_BYTES?0x10000:0x4000):0xbb90;
  if(expected>p->total-p->delivered)expected=p->total-p->delivered;
  if(offset!=p->delivered||count!=expected||memcmp(bytes,p->expected+offset,count))p->bad=1;
  if(!p->calls)p->reentry=ssx3_native_save_device_cancel(p->device,&accepted);
@@ -66,7 +68,7 @@ static int drive_read(struct ssx3_native_save_device *device,struct fixture_prog
  struct ssx3_native_save_result *result)
 {
  while(state->delivered<state->total){
-  size_t requested=state->calls?0x4000:0xbb90;
+  size_t requested=state->calls?(state->total>SSX3_REPLAY_LEGACY_BYTES?0x10000:0x4000):0xbb90;
   if(requested>state->total-state->delivered)requested=state->total-state->delivered;
   int error=ssx3_native_save_device_admit_read(device,requested);if(error)return error;
   if(ssx3_native_save_device_admit_read(device,requested)!=EBUSY)return EINVAL;
@@ -80,6 +82,61 @@ static int drive_read(struct ssx3_native_save_device *device,struct fixture_prog
   if(state->calls!=previous+1)return ETIMEDOUT;
  }
  return wait_result(device,result);
+}
+int ssx3_test_replay_storage(const char *directory)
+{
+ static const uint16_t name[]={'R','P',0};
+ static const unsigned char key[16]={4,7,8,3,2,9,2,8,5,1,8,4,3,7,9,0};
+ struct ssx3_native_save_device *device=NULL;
+ struct ssx3_game_services_data *data=calloc(1,sizeof *data);
+ struct ssx3_native_save_result result={0};
+ struct ssx3_replay_file_header header;
+ struct fixture_progress state={0};
+ int error=0,root=-1,created=0;
+ unsigned char *payload=calloc(1,SSX3_REPLAY_MAX_BYTES),*buffer=NULL,signature[20];
+ size_t size=0;
+ CHECK(data&&payload&&directory);
+ root=open(directory,O_RDONLY|O_DIRECTORY|O_CLOEXEC|O_NOFOLLOW);CHECK(root>=0);
+ CHECK(!ssx3_native_save_device_open(&device,root));
+ CHECK(!ssx3_native_save_device_set_signature_key(device,key));
+ CHECK(!ssx3_native_save_device_create_profile(device,name,&created)&&created);
+ unsigned char *h=payload+SSX3_GAME_SAVE_STATE_BYTES;
+ uint32_t crc=ssx3_game_save_checksum(payload,SSX3_GAME_SAVE_STATE_BYTES-4);
+ memcpy(h-4,&crc,4);memcpy(h,"SSX3RP01",8);h[12]=1;h[52]=1;h[56]=2;
+ const size_t overhead=SSX3_GAME_SAVE_STATE_BYTES+8;
+ CHECK(!ssx3_replay_payload_valid(SSX3_REPLAY_MIB)&&!ssx3_replay_payload_valid(UINT64_MAX));
+ CHECK(!ssx3_replay_payload_size(SIZE_MAX));
+ CHECK(ssx3_native_replay_file_seal(payload,SSX3_REPLAY_MAX_BYTES,SSX3_REPLAY_MAX_BYTES-overhead+1,&size)==ENOSPC);
+ for(unsigned i=1;i<=6;i++){
+  size_t expected=i==1?SSX3_REPLAY_LEGACY_BYTES:i*SSX3_REPLAY_MIB;
+  size_t prior=i==2?SSX3_REPLAY_LEGACY_BYTES:(i-1)*SSX3_REPLAY_MIB;
+  CHECK(ssx3_replay_payload_size(prior+1)==expected&&ssx3_replay_payload_size(expected)==expected);
+  CHECK(!ssx3_native_replay_file_seal(payload,SSX3_REPLAY_MAX_BYTES,expected-overhead,&size)&&size==expected);
+  CHECK(h[8]==(i==1?3:4)&&!ssx3_native_replay_file_peek(payload,size,&header)&&header.frames==1);
+  CHECK(ssx3_native_replay_file_peek(payload,size-1,&header)!=0);
+  payload[size-9]^=1;CHECK(ssx3_native_replay_file_peek(payload,size,&header)==EBADMSG);payload[size-9]^=1;
+  CHECK(ssx3_game_services_data_stream_open(data,size,&buffer)&&ssx3_game_services_data_stream_capacity(data)==size);
+  if(i!=2&&i!=6)continue;
+  CHECK(!ssx3_native_save_device_set_read_progress(device,NULL,NULL));
+  CHECK(!ssx3_native_save_device_begin_data(device,name,SSX3_SAVE_STORE_DATA,signature,payload,size,NULL,NULL));
+  CHECK(!finish_write_stage(device)&&!wait_result(device,&result));
+  CHECK(!result.native_error&&result.signature_valid&&result.payload_bytes==size&&result.header_bytes==20);
+  state=(struct fixture_progress){.device=device,.expected=payload,.total=size};
+  CHECK(!ssx3_native_save_device_set_read_progress(device,progress,&state));
+  CHECK(!ssx3_native_save_device_begin_data(device,name,SSX3_SAVE_LOAD_DATA,signature,buffer,size,NULL,NULL));
+  CHECK(!drive_read(device,&state,&result));
+  CHECK(!state.bad&&state.delivered==size&&!result.native_error&&!result.short_io&&!result.progress_error&&
+    result.signature_checked&&result.signature_valid&&result.payload_bytes==size&&!memcmp(buffer,payload,size));
+ }
+ CHECK(ssx3_game_services_data_stream_open(data,SSX3_REPLAY_LEGACY_BYTES,&buffer));
+ CHECK(ssx3_game_services_data_stream_capacity(data)==SSX3_REPLAY_LEGACY_BYTES);
+cleanup:
+ if(device&&ssx3_native_save_device_busy(device)){
+  int accepted=0;if(ssx3_native_save_device_cancel(device,&accepted)||ssx3_native_save_device_retire(device,&result))_Exit(1);
+ }
+ if(device&&ssx3_native_save_device_close(&device))_Exit(1);
+ if(root>=0)close(root);
+ ssx3_game_services_data_stream_close(data);free(data);free(payload);return error;
 }
 int ssx3_test_save_device(struct ssx3_native_file_channel *files)
 {

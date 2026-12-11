@@ -1,4 +1,5 @@
 #include "native_save_manager.h"
+#include "native_replay_file.h"
 #include "native_autoload_context.h"
 #include "native_save_context_base.h"
 #include "native_first_state_owner.h"
@@ -144,7 +145,7 @@ static int set_kind(struct ssx3_native_save_manager *m,enum ssx3_save_manager_ki
  if(!m||!m->context||(unsigned)kind>SSX3_SAVE_MANAGER_SETTINGS)return EINVAL;
  m->kind=(unsigned)kind;ssx3_native_save_manager_set_mode(m,1);
  m->operation_active=(unsigned)saving;m->selected_entry=saving?slot:-1;
- m->payload_size=kind==SSX3_SAVE_MANAGER_REPLAY?0x80000:kind==SSX3_SAVE_MANAGER_PROFILE?0x9b61:0xa4c;
+ m->payload_size=kind==SSX3_SAVE_MANAGER_REPLAY?SSX3_REPLAY_LEGACY_BYTES:kind==SSX3_SAVE_MANAGER_PROFILE?0x9b61:0xa4c;
  return refresh_name(m,kind);
 }
 int ssx3_native_save_manager_set_kind(struct ssx3_native_save_manager *m,enum ssx3_save_manager_kind kind)
@@ -198,8 +199,8 @@ static int scan_entry(void *opaque,const uint16_t *name,const char *directory,co
  size_t n=strlen(directory);if(n>=sizeof entry->directory)return ENAMETOOLONG;
  memcpy(entry->directory,directory,n+1);entry->files=*files;entry->present=1;
  entry->valid=files->metadata_present&&files->image_present&&
-  (uint32_t)files->image_size<=0x1000&&files->data_present&&
-  (uint32_t)files->data_size==(uint32_t)(m->payload_size+20);
+  files->image_size<=0x1000&&files->data_present&&files->data_size>=20&&
+  (m->kind==SSX3_SAVE_MANAGER_REPLAY?ssx3_replay_payload_valid(files->data_size-20):files->data_size-20==m->payload_size);
  ++m->entry_count;return 0;
 }
 int ssx3_native_save_manager_scan_filter(struct ssx3_native_save_manager *m,const uint16_t *filter)
@@ -279,6 +280,11 @@ static int begin_io(struct ssx3_native_save_manager *m,unsigned slot,unsigned pr
  if(m->cancel_requested)return ECANCELED;
  if(m->io_owned||manager_busy(m))return EBUSY;
  if(write&&!m->transaction_active)return ENOTSUP;
+ if(!write&&m->kind==SSX3_SAVE_MANAGER_REPLAY&&m->callbacks_installed){
+  uint64_t file=m->entries[slot].files.data_size;
+  if(file<20||!ssx3_replay_payload_valid(file-20))return EILSEQ;
+  m->payload_size=m->total_size=(uint32_t)(file-20);
+ }
  m->selected=slot;m->profile=profile;m->io_write=(unsigned)write;m->io_cancelled=m->write_final_done=0;
  m->timer=write?0xb4:0x78;
  int error=0;
@@ -862,6 +868,26 @@ int ssx3_native_save_manager_update(struct ssx3_native_save_manager *m)
  }
  if(m->event==0x0d){
   if(m->selected>=6)return EINVAL;
+  if(m->callbacks_installed&&m->kind==SSX3_SAVE_MANAGER_REPLAY&&ssx3_native_save_device_mounted(m->device,m->applied_device)){
+   if(manager_busy(m))return 0;
+   int e=ssx3_autoload_context_prepare_replay(m->context,m->profile);if(e)return save_error(m,e);
+   if(m->payload_size>SSX3_REPLAY_LEGACY_BYTES){
+    e=ssx3_native_save_manager_refresh_capacity(m,m->applied_device);if(e)return e;
+    if(m->capacity_error[m->applied_device])return ssx3_native_save_manager_dispatch(m,0x14);
+    const struct ssx3_save_manager_entry *old=&m->entries[m->selected];
+    int32_t needed=ssx3_native_save_required_blocks((int32_t)m->payload_size);
+    if(old->present&&old->valid&&old->name[0]){
+     struct ssx3_native_save_entry_files actual={0};
+     e=ssx3_native_save_device_inspect(m->device,old->directory,&actual);
+     if(e||!actual.data_present||!actual.image_present||!actual.metadata_present||
+        actual.data_size!=old->files.data_size||actual.last_write_time!=old->files.last_write_time||
+        actual.data_size<20||!ssx3_replay_payload_valid(actual.data_size-20))
+      return ssx3_native_save_manager_dispatch(m,0x14);
+     needed-=ssx3_native_save_required_blocks((int32_t)(actual.data_size-20));
+    }
+    if(needed>m->free_blocks[m->applied_device])return ssx3_native_save_manager_dispatch(m,0x17);
+   }
+  }
   struct ssx3_save_manager_entry *entry=&m->entries[m->selected];
   return ssx3_native_save_manager_dispatch(m,
    !entry->name[0]&&(!entry->present||entry->valid)?0x0f:0x0e);

@@ -7,32 +7,27 @@ installed title, recovery and unrelated sky/remaster documentation. Local commit
 are authorized. Two bounded Terra workers have completed private staging/review.
 
 ## Current checkpoint
-Live physics remains 60 Hz; no live 90 Hz activation producer exists. Earlier
-Source/seed, coupled scheduling, pose rejoin and pause boundaries retain scoped
-build/CPU evidence. Nonempty gameplay and cross-rate qualification remain open.
+Live gameplay remains at 60 Hz. There is no activation producer for 90 Hz.
+The guarded Source and World scheduler, Player timing, pose rejoin, input and
+contact handback, and pending state changes have scoped integration evidence.
+Nonlinear ground filters retain discrete cadence. Mode-4 travel and direction
+use step duration. Nonempty World, reset, Mission, AI and trajectory checks
+remain open. Preserve the unsupported guards.
 
-Ordered literal Mission input and guarded post-suffix handback are integrated.
-World rate boundaries now transfer tagged external reactions across class 4,
-class 14, deformable segments and both rail types. BASIC retains disjoint and
-terminal zero-width crossings through handback until native update. V1 refuses
-segmented records. Ground bend, twist, phase and side-slip use step duration.
-Optimized Debug title/lifecycle builds and CPU interval/impulse checks passed.
-Nonempty transfers, actual Mission and grounded trajectories are unqualified.
+Native Replay storage uses 512 KiB when it fits and version 4 tiers of 2–6 MiB
+when needed. The original Xbox format stays unchanged. Title and lifecycle
+builds and CPU sizing, checksum and signed device transfers passed. Full UI,
+overwrite and autoload are unqualified. This storage change does not enable
+timed Replay or alter recording cadence.
 
 ## Next production checkpoint
-Post-suffix handback now transfers unread Human and Mission controls and checks
-retained impact ownership. Nonlinear ground filters retain discrete 60 Hz timing.
-Title/lifecycle and delivery, pause, timing and order CPU scopes passed.
-Stream and simulation pending-state handback retains the owed Player suffix
-across skipped rows. Builds and CPU Replay admission/input checks passed.
-Manager replacement, recording, destructive transitions and actual gameplay
-remain unqualified. Mode-4 travel and relative velocity corrections passed
-builds and numeric CPU checks. Qualify grounded motion and sparse contacts.
-Private Replay codec/input-track staging needs real post-suffix V1 production/proof,
-event receipts and actual save/load/input/seek consumers. Private decoder image
-work needs atomic group identity, clock anchors, imported views and rollback.
-Private sampled Player mesh/model/shadow APIs need coherent camera/World/effect,
-visibility/light/texture owners, read-only draw and real retirement before admission.
-These drafts are unintegrated and unverified; exact staging paths and worker
-reviews are in ignored local context. Only enable 90 Hz after all these contracts
-exist. Metro diagnostics and game/window/GPU runs need separate authorization.
+Compose the private packet writer and timing envelope against canonical input
+and version 4 storage. Keep V1 recording and input guards until real post-suffix
+capture, actors, contacts, Mission FIFO, deferred controls, AI/RNG and event
+receipts are covered. Resolve clock origins through pause, bounded track history,
+actual save/load dispatch, seek and rollback. The sampled Player mesh, model
+and shadow drafts need coherent camera, World, light and effect snapshots,
+read-only draw and genuine resource retirement. Private drafts are unbuilt.
+Staging and recovery paths are in ignored local context.
+Only enable 90 Hz after these contracts exist. Metro diagnostics and game,
+window and GPU runs need separate authorization.

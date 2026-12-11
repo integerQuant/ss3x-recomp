@@ -1045,6 +1045,7 @@ failed:
  return error;
 }
 int ssx3_test_save_device(struct ssx3_native_file_channel *);
+int ssx3_test_replay_storage(const char *);
 int ssx3_test_movie_audio(struct ssx3_native_file_channel *);
 #include "native_audio_output_settings.h"
 int ssx3_test_sequence_audio(struct ssx3_native_file_channel *,struct ssx3_native_game_scheduler *,const ssx3_native_output_settings *);
@@ -1911,6 +1912,10 @@ static void check_player_step_cancellation(void)
 }
 int main(int argc,char **argv)
 {
+ if(argc==3&&!strcmp(argv[1],"--replay-storage-only")){
+  int e=ssx3_test_replay_storage(argv[2]);if(e){fprintf(stderr,"NATIVE_REPLAY_STORAGE_FAILURE line=%d\n",e);return 1;}
+  fprintf(stderr,"NATIVE_REPLAY_STORAGE_PASS tiers_header_checksum_signed_device_ranges_and_retirement\n");return 0;
+ }
  if(argc==2&&!strcmp(argv[1],"--pause-input-only")){
   if(!ssx3_native_numeric_thread_init())return 1;
   check_pause_boundaries();check_decoded_seed();check_paused_input_seed();
