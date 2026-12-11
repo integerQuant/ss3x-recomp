@@ -143,6 +143,7 @@ static enum ssx3_vk_status command_submit(ssx3_vk_present *p,VkSemaphore signal)
  r=vkQueueSubmit(p->core->queue,1,&i,p->command_fence);
  uint64_t timing_after=ssx3_vk_timing_clock(&p->timing);
  if(timing_submit&&timing_after>=timing_submit)p->timing.submit_ns=timing_after-timing_submit;
+ else if(timing_submit)p->timing.clock_failed=1;
  if(r!=VK_SUCCESS){
   if(r==VK_ERROR_OUT_OF_HOST_MEMORY||r==VK_ERROR_OUT_OF_DEVICE_MEMORY){p->command_in_use=0;p->timing.pending=0;}
   else p->command_state=SSX3_VK_POISONED;

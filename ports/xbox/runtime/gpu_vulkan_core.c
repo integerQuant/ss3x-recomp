@@ -127,6 +127,15 @@ void ssx3_vk_timing_end(struct ssx3_vk_timing *t,VkCommandBuffer command)
  vkCmdWriteTimestamp(command,VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,t->pool,1);
  t->record_end=ssx3_vk_timing_clock(t);
 }
+static uint64_t timing_sum(uint64_t total,uint64_t value)
+{return UINT64_MAX-total<value?UINT64_MAX:total+value;}
+static void timing_totals(struct ssx3_vk_context *c,struct ssx3_vk_timing *t,uint64_t now)
+{
+ fprintf(stderr,"NATIVE_GPU_TIMING_TOTALS context=%llu stream=%u generation=%llu monotonic_ns=%llu samples=%llu total_ticks=%llu max_ticks=%llu period_f32_bits=%08x cpu_samples=%llu cpu_record_ns=%llu cpu_submit_ns=%llu cpu_wait_ns=%llu\n",
+  (unsigned long long)c->owner_cookie,t->stream,(unsigned long long)t->generation,(unsigned long long)now,(unsigned long long)t->samples,(unsigned long long)t->total_ticks,(unsigned long long)t->max_ticks,t->period_bits,
+  (unsigned long long)t->cpu_samples,(unsigned long long)t->total_record_ns,(unsigned long long)t->total_submit_ns,(unsigned long long)t->total_wait_ns);
+ t->last_report_ns=now;
+}
 enum ssx3_vk_status ssx3_vk_timing_retire(struct ssx3_vk_context *c,
  struct ssx3_vk_timing *t,VkResult retirement)
 {
@@ -150,8 +159,15 @@ enum ssx3_vk_status ssx3_vk_timing_retire(struct ssx3_vk_context *c,
  if(t->samples<UINT64_MAX)t->samples++;
  t->total_ticks=UINT64_MAX-t->total_ticks<ticks?UINT64_MAX:t->total_ticks+ticks;
  if(ticks>t->max_ticks)t->max_ticks=ticks;
- if(t->serial>8&&t->serial%120u&&t->wait_ns<UINT64_C(5000000)&&recording<UINT64_C(5000000)&&t->submit_ns<UINT64_C(5000000))return SSX3_VK_OK;
  uint64_t now=ssx3_vk_timing_clock(t);
+ if(!t->clock_failed&&t->record_start&&t->record_end>=t->record_start&&now){
+  t->cpu_samples=timing_sum(t->cpu_samples,1);
+  t->total_record_ns=timing_sum(t->total_record_ns,recording);
+  t->total_submit_ns=timing_sum(t->total_submit_ns,t->submit_ns);
+  t->total_wait_ns=timing_sum(t->total_wait_ns,t->wait_ns);
+ }
+ if(now&&(!t->last_report_ns||(now>=t->last_report_ns&&now-t->last_report_ns>=UINT64_C(1000000000))))timing_totals(c,t,now);
+ if(t->serial>8&&t->serial%120u&&t->wait_ns<UINT64_C(5000000)&&recording<UINT64_C(5000000)&&t->submit_ns<UINT64_C(5000000))return SSX3_VK_OK;
  fprintf(stderr,"NATIVE_GPU_TIMING context=%llu stream=%u generation=%llu serial=%llu monotonic_ns=%llu gpu_begin=%llu gpu_end=%llu gpu_ticks=%llu valid_bits=%u period_f32_bits=%08x cpu_record_ns=%llu cpu_submit_ns=%llu cpu_wait_ns=%llu cpu_clock_valid=%u\n",(unsigned long long)c->owner_cookie,t->stream,(unsigned long long)t->generation,(unsigned long long)t->serial,(unsigned long long)now,(unsigned long long)(values[0]&mask),(unsigned long long)(values[2]&mask),(unsigned long long)((values[2]-values[0])&mask),t->valid_bits,t->period_bits,(unsigned long long)recording,(unsigned long long)t->submit_ns,(unsigned long long)t->wait_ns,!t->clock_failed);
  return SSX3_VK_OK;
 }
@@ -163,6 +179,7 @@ enum ssx3_vk_status ssx3_vk_timing_close(struct ssx3_vk_context *c,struct ssx3_v
  if(t->owner&&(t->owner!=c||t->cookie!=c->owner_cookie))return SSX3_VK_ARGUMENT;
  if(t->pool&&!c->device)return SSX3_VK_NOT_READY;
  if(t->pool){
+  timing_totals(c,t,ssx3_vk_timing_clock(t));
   fprintf(stderr,"NATIVE_GPU_TIMING_SUMMARY context=%llu stream=%u generation=%llu samples=%llu total_ticks=%llu max_ticks=%llu period_f32_bits=%08x\n",(unsigned long long)c->owner_cookie,t->stream,(unsigned long long)t->generation,(unsigned long long)t->samples,(unsigned long long)t->total_ticks,(unsigned long long)t->max_ticks,t->period_bits);
   vkDestroyQueryPool(c->device,t->pool,NULL);t->pool=VK_NULL_HANDLE;
  }
@@ -423,6 +440,7 @@ enum ssx3_vk_status ssx3_vk_command_submit(struct ssx3_vk_context *c,uint32_t wa
  r=vkQueueSubmit(c->queue,1,&info,c->fence);
  uint64_t timing_after=ssx3_vk_timing_clock(&c->timing);
  if(timing_submit&&timing_after>=timing_submit)c->timing.submit_ns=timing_after-timing_submit;
+ else if(timing_submit)c->timing.clock_failed=1;
  if(r!=VK_SUCCESS){
   if(r==VK_ERROR_OUT_OF_HOST_MEMORY||r==VK_ERROR_OUT_OF_DEVICE_MEMORY){c->submission_in_use=0;c->timing.pending=0;}
   else c->command_state=SSX3_VK_POISONED;

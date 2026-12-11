@@ -37,6 +37,7 @@ struct ssx3_vk_runtime_pipeline_cache;
 struct ssx3_vk_timing {
  struct ssx3_vk_context *owner;uintptr_t cookie;VkQueryPool pool;
  uint64_t record_start,record_end,submit_ns,wait_ns,serial,generation,samples,total_ticks,max_ticks;
+ uint64_t cpu_samples,total_record_ns,total_submit_ns,total_wait_ns,last_report_ns;
  uint32_t valid_bits,period_bits;unsigned stream,recorded,pending,clock_failed;
 };
 struct ssx3_vk_context {

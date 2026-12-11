@@ -394,10 +394,10 @@ use actual selected dimensions. Exposed sizes are at least the original 640×480
 unsupported aspect/rate paths stay guarded.
 
 Checked source policy permits axes through 4096 and packed images through 64 MiB.
-The factory allows two bundles within 256 MiB logical GPU and 256 MiB readback
+The factory allows two bundles within 1 GiB logical GPU and 256 MiB readback
 quotas; actual allocation/device failures remain real failures. Title queue slots
-reserve 180 MiB total for eight largest-preset packed readbacks, with separate on-demand
-service scratch. Aggregate queue admission is bounded separately from its unchanged
+reserve 512 MiB for eight 64 MiB packed readbacks, with separate on-demand service
+scratch. Aggregate queue admission is bounded separately from its unchanged
 per-job ceiling. These are backing limits, not measured total RAM/VRAM consumption,
 a 2 GB reservation or a performance claim.
 
@@ -642,7 +642,7 @@ performance gain or whole-game memory bound.
 
 The title and manual launcher impose no process RAM limit or CPU affinity cap.
 The [Vulkan context](../ports/xbox/runtime/gpu_vulkan_core.h) does cap its tracked
-device-memory allocations at 256 MiB per context, including buffers and images;
+device-memory allocations at 1 GiB per context, including buffers and images;
 this is neither total process RAM nor measured dedicated VRAM. Normal title
 rendering and presentation share that context through the graphics service and
 window owner; this is not a separate allowance per frame or draw. Reusable geometry
@@ -666,7 +666,7 @@ Fallback counts include pooled-buffer reuse and do not count missed frames.
 Production compilation and pure monitoring checks passed: unit-labelled DRM
 parsing/deduplication, actual process RSS collection, preserved zero/nonzero exits,
 timeout cleanup and nonfatal log I/O failure. No new game resource measurements
-or per-frame GPU timings exist.
+or exact game-frame GPU timings are established by those monitoring checks.
 
 The owner proposes a 2 GB RAM target. Treat it as a provisional working-set goal
 pending representative course measurements. Before changing allocation budgets,
@@ -681,7 +681,10 @@ pressure; it does not remove arithmetic or synchronization costs by itself.
 queries for the renderer and presenter command streams. Normal play leaves these
 diagnostics disabled. Host wall-time logs preserve the existing frame counter, stage and
 completion outcome, including pending/error returns; time between separate calls
-is not charged to a stage; synchronous waits inside a call are included. Slow calls and periodic frame advances are sampled.
+is not charged to a stage; synchronous waits inside a call are included. Slow/error
+calls and roughly one call per wall-clock second are sampled. The
+logged update counter resets after each scene draw and is not a global frame ID;
+the earlier modulo-120 periodic trigger therefore normally emitted no rows.
 
 GPU queries bracket actual command recording and are read only after the existing
 fence reports completion. There is no query WAIT flag or added GPU wait. Unsupported
@@ -691,11 +694,19 @@ never treated as completion. CPU record/submit/wait durations, raw GPU ticks,
 valid timestamp bits and the raw period encoding avoid new game-thread FP work.
 Renderer and presenter have separate timing generations; sampled command rows and
 closing aggregates are command spans, not physical display or exclusive GPU busy
-measurements. Exact game-frame association and runtime validation remain open.
+measurements. Cumulative totals emit about once a second after real query retirement
+and once
+at close, allowing monotonic interval differences for GPU ticks and valid CPU
+record/submit/wait samples. They exclude unavailable queries and invalid CPU
+clocks; saturated counters and zero timestamps must not be differenced. The
+streams share a queue and must not be summed as exclusive GPU activity. Exact
+game-frame association remains open. The corrected CPU periodic trigger is
+source-reviewed and production-title compiled; its new emission was not rerun.
 
 This implementation follows the [Vulkan query contract](https://docs.vulkan.org/spec/latest/chapters/queries.html).
 Source and independent lifecycle reviews and production-title compilation passed.
-No profiling-enabled game or window run is authorized or performed.
+The single authorized Metro City profile below is complete; no further game run
+is authorized.
 
 The shared vertex library now marks position output invariant across matching
 shader calculations, following the [GLSL invariance contract](https://docs.vulkan.org/glsl/latest/chapters/variables.html).
@@ -742,3 +753,36 @@ The single authorized Snow Jam evidence run is complete. Its actual Player
 second-physics-phase refusal and cleanup outcome are recorded in
 [gameplay status](Gameplay%20status.md). No further game launch is authorized.
 Successful return/reentry and correct geometry remain open.
+
+## Metro City performance evidence
+
+One controlled Single Event route reached 41% before ordinary close and full
+retirement succeeded. The measured configuration was 1920×1080 borderless output,
+SSAA with 3840×2160 backing, High terrain and 16× anisotropy. Three intervals
+exclude capture boundaries; source and executable remained frozen for the run.
+This is partial-course evidence with profiling overhead, not whole-course 60 FPS
+acceptance or MSAA rendering qualification.
+
+The leading sampled user CPU leaves were numeric `raise_inexact` about 6.3%,
+`runtime_draw_prepare` 6.1% and mesh vertex decoding 5.5%. Callers connect the
+numeric work to rider/pose simulation, draw preparation to native Vulkan object
+setup, and mesh normalization to command-bank mesh submission. These are shares
+of sampled on-CPU userspace, not frame wall-time. No single dominant compute
+routine was established; kernel time and off-CPU waits are outside that sample.
+
+Across the early/middle/tunnel intervals, the renderer stream accumulated about
+200/236/243 ms of GPU command span per wall second, with 236/267/271 ms of CPU
+fence waiting. The presenter separately accumulated about 14–15 ms of GPU span
+per second. Queries had no unavailable results. These command spans include
+copies and Replay and share a queue; their time and CPU waiting overlap. They do
+not establish exclusive GPU occupancy, exact game-frame cost or the cause of each
+missed frame. Next attribution needs game-frame identity across Source/Main,
+command submission, Replay and presentation pacing before selecting a wait fix.
+Repeated mesh decoding and draw setup are measured CPU optimization candidates.
+
+Vulkan tracked reservations peaked near 254 MiB, with no budget refusals or arena
+fallbacks. Process/DRM and supplemental thread samplers stopped on a storage I/O
+failure before the race; their peaks do not describe race RAM/VRAM or CPU use.
+The failed initial menu profile is excluded; the later course CPU capture has
+zero lost samples. Raw coverage, exact binaries and preservation/recovery details
+remain in local context. No further game run is authorized.

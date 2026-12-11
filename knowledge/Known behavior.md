@@ -410,6 +410,13 @@ agent game run is authorized. MSAA runtime acceptance, remaining windowed stalls
 Snow Jam finish failure and final ice-tunnel slowdown remain open. See
 [presentation](Graphics%20presentation.md#anti-aliasing).
 
+The optional simulation profiler used the updates-since-draw counter for periodic
+logging, although scene drawing resets that counter. Normal gameplay therefore
+could emit no periodic stage rows. Sampling now uses the existing monotonic clock
+once a second, retaining slow/error rows and actual call completion. The fix is
+source-reviewed and production-title compiled; no second title run was performed.
+It changes diagnostics only. See [timing](Graphics%20presentation.md#optional-detailed-timing).
+
 ## Native cancellation and shutdown
 
 Interrupted native operations now retain their real children until retirement

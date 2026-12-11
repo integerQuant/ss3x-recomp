@@ -61,6 +61,19 @@ gameplay overlay, game/frontend loading and startup archives have separate LUI
 layout/texture tables. Local reference exports contain RGBA atlas pages and named
 sprite crops from their actual UVs; the manifest records source identities, hashes,
 formats, dimensions and coordinates. Raw archives and exports stay outside Git.
+The selected UI, sky and course-art records contain a single mip; exports use
+that full source level, not a lower mip. UI atlases are 128–512 pixels per axis,
+sky pieces mostly 256×128, and course/map pictures 256×256. A bounded scan of 27
+BIG archive directories found no same-named alternate course,
+map or character members; 449 direct XSH entries had no matching texture-key page
+larger than 256 pixels. Differently named artwork and anonymous streamed sky
+resources are outside that conclusion.
+Gallery thumbnails and rectangular sprite crops are reference views; the game
+also filters and composes textures with geometry, masks, tint and lighting.
+The Pillow exporter and native RGB565 endpoint arithmetic differ by up to one
+channel value out of 255, so decoded PNGs are not asserted pixel-identical to
+native output. Original blocks and full-atlas coordinates remain the authority.
+
 Some backgrounds are colored geometry rather than image files. PNG edits currently
 have no replacement loader; an original-preserving override owner is future work.
 

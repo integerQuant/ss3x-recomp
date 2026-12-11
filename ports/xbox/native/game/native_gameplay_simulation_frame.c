@@ -151,6 +151,7 @@ struct simulation_timing_call {uint64_t stages[32];uint64_t start;};
 struct simulation_timing_scope {struct simulation_timing_call *call;uint64_t start;unsigned stage;};
 static _Thread_local struct simulation_timing_call *simulation_timing_active;
 static _Thread_local int simulation_timing_enabled=-1;
+static _Thread_local uint64_t simulation_timing_last_report;
 static uint64_t simulation_timing_now(void)
 {
  struct timespec now;if(clock_gettime(CLOCK_MONOTONIC,&now))return 0;
@@ -193,7 +194,9 @@ int ssx3_gameplay_simulation_frame(struct ssx3_native_gameplay_state *g,int *com
  if(timing.start){
   uint64_t now=simulation_timing_now(),duration=now>=timing.start?now-timing.start:0;
   int result=e?e:ended;
-  if(duration>=UINT64_C(16000000)||(before_known&&after_known&&after!=before&&after%120u==0)||(result&&result!=EBUSY&&result!=EAGAIN)){
+  unsigned periodic=now&&(!simulation_timing_last_report||(now>=simulation_timing_last_report&&now-simulation_timing_last_report>=UINT64_C(1000000000)));
+  if(periodic)simulation_timing_last_report=now;
+  if(duration>=UINT64_C(16000000)||periodic||(result&&result!=EBUSY&&result!=EAGAIN)){
    char text[2048];int used=snprintf(text,sizeof text,"NATIVE_SIMULATION_TIMING frame_before=%u frame_after=%u frame_known=%u/%u monotonic_ns=%llu duration_ns=%llu result=%d completed=%d stage=%u stages_ns=",before,after,before_known,after_known,(unsigned long long)now,(unsigned long long)duration,result,*completed,stage);
    for(unsigned i=0;i<32&&used>0&&(size_t)used<sizeof text;i++)if(timing.stages[i]){int n=snprintf(text+(size_t)used,sizeof text-(size_t)used,"%u:%llu,",i,(unsigned long long)timing.stages[i]);if(n<0)break;used+=n;}
    if(used>0){size_t length=(size_t)used<sizeof text-1?(size_t)used:sizeof text-2;text[length++]='\n';(void)fwrite(text,1,length,stderr);}
