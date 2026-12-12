@@ -2,12 +2,15 @@
 #define SSX3_NATIVE_GAMEPLAY_SCHEDULE_H
 #include "native_sound_cancel_outcome.h"
 #include <stdint.h>
+#include "native_game_view_snapshot.h"
 struct ssx3_native_gameplay_state;
 struct ssx3_gameplay_schedule {
  unsigned active,starting,stage,legacy,aborting,retire_stage,boundary_known,running,input_failure,row_active,suspended;
  uint32_t boundary_tick;uint64_t boundary_input_end,boundary_input_row,boundary_generation,boundary_epoch;
  uint64_t cutoff_ns,sequence,world_before,committed;
  uint64_t input_end,input_row;
+ struct ssx3_game_view_history cameras;
+ unsigned camera_mask;
  unsigned releasing,release_stage;
  int error;
  struct ssx3_sound_cancel_outcome retirement;

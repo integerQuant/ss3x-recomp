@@ -174,8 +174,9 @@ int ssx3_menu_scene_update_pose_matrices(struct ssx3_menu_mesh_scene *scene)
  }
  ++scene->matrix_generation;pose_commit(scene,p,SSX3_MENU_POSE_MATRICES);return 1;
 }
-static int sample_quaternion(const float a[4],const float b[4],float alpha,float out[4])
+int ssx3_pose_sample_quaternion(const float a[4],const float b[4],float alpha,float out[4])
 {
+ if(!a||!b||!out||!isfinite(alpha)||alpha<0||alpha>1)return EINVAL;
  double qa[4],qb[4],aa=0.0,bb=0.0,dot=0.0;
  for(unsigned i=0;i<4;i++){if(!isfinite(a[i])||!isfinite(b[i]))return EDOM;qa[i]=a[i];qb[i]=b[i];aa+=qa[i]*qa[i];bb+=qb[i]*qb[i];}
  if(!(aa>0.0)||!(bb>0.0)||!isfinite(aa)||!isfinite(bb))return EDOM;
@@ -200,7 +201,7 @@ int ssx3_rider_pose_sample(const struct ssx3_rider_pose *a,const struct ssx3_rid
  if(!a->valid||!b->valid||a->override!=b->override)return EAGAIN;
  if(alpha==0.0f||alpha==1.0f){*out=alpha==0.0f?*a:*b;return 0;}
  struct ssx3_rider_pose result={.valid=1,.override=a->override};
- int e=sample_quaternion(a->orientation,b->orientation,alpha,result.orientation);if(e)return e;
+ int e=ssx3_pose_sample_quaternion(a->orientation,b->orientation,alpha,result.orientation);if(e)return e;
  sample_coordinates(result.position,a->position,b->position,4,alpha);
  sample_coordinates(result.minimum,a->minimum,b->minimum,3,alpha);
  sample_coordinates(result.maximum,a->maximum,b->maximum,3,alpha);
@@ -243,7 +244,7 @@ int ssx3_menu_pose_sample_create(const struct ssx3_menu_physics_pose *previous,c
   for(size_t i=0;i<p->count;i++){
    for(unsigned j=0;j<4;j++){if(!isfinite(a->bones[i][j])||!isfinite(b->bones[i][j])){e=EDOM;goto fail;}
     bones[i][j]=(float)((double)a->bones[i][j]+((double)b->bones[i][j]-a->bones[i][j])*alpha);}
-   e=sample_quaternion(a->bones[i]+4,b->bones[i]+4,alpha,bones[i]+4);if(e)goto fail;
+   e=ssx3_pose_sample_quaternion(a->bones[i]+4,b->bones[i]+4,alpha,bones[i]+4);if(e)goto fail;
    ssx3_native_mesh_local_transform(matrices[i],bones[i],bones[i]+4);
    for(unsigned row=0;row<4;row++)_mm_storeu_ps(scaled[i]+row*4,mul4(_mm_loadu_ps(matrices[i]+row*4),_mm_set1_ps(current->scale[row])));
   }

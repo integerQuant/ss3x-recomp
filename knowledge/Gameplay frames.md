@@ -509,6 +509,15 @@ invalid indices. Real wake construction, advance, emission, wrap and close
 passed at 20 and 30 columns with independent vertex copies. The sampled
 marker, live effects and GPU output remain unqualified.
 
+PC13h repaired the missing board capture call during frame acquisition.
+[Camera history](../ports/xbox/native/game/native_game_view_frame.c) stores
+complete view sets on the pause-adjusted input timeline. The sampled pass
+uses 1/60 second of history for both cameras and riders. Three completed
+poses cover both adjacent 90 Hz intervals. Cuts and missing brackets require
+new history. Sampling avoids advancing camera control or shake. CPU checks
+covered 1,795 two-view samples across ten seconds at 180 FPS, both rider
+intervals and changes in camera layout. Whole-scene submission remains open.
+
 The optimized Debug title and lifecycle builds passed. CPU timing checks used
 60 seconds of declared deadlines per rate at 30, 60, 90, 120, 144, 165, 180 and
 240 FPS. Each finished 5,400 physics steps. At 180 FPS the 10,800 deadlines

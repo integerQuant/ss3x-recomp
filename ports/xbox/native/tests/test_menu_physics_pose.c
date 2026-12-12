@@ -1,3 +1,4 @@
+#include "native_game_view_snapshot.h"
 #include "native_player_board_presentation.h"
 #include "native_particle_noise.h"
 #include "native_player_shadow.h"
@@ -79,6 +80,48 @@ done:
  if(held&&held->current[0][12]!=100.0f)ok=0;
  ssx3_menu_scene_pose_release(&held);return ok;
 }
+static int sampled_views(void)
+{
+ const float basis[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
+ struct ssx3_game_view_snapshot views={.count=2,.controller={2,2}};
+ struct ssx3_game_view_history history={0};
+ struct ssx3_game_view_presentation_time sample={0};
+ for(unsigned i=0;i<2;i++){
+  views.camera[i].orientation[3]=1;
+  views.camera[i].projection[1]=1;views.camera[i].projection[2]=1000;
+  views.viewport[i][0]=0.5f*i;
+ }
+ if(ssx3_game_view_history_sample(&history,0,&sample)!=EAGAIN)return 0;
+ unsigned earlier=0,later=0;
+ for(uint64_t frame=0;frame<=1800;frame++){
+  uint64_t now=(frame*1000000000+179)/180;
+  if(!(frame%3)){
+   for(unsigned i=0;i<2;i++){
+    struct ssx3_native_game_camera *c=&views.camera[i];
+    c->position[0]=(float)(frame+10*i);c->projection[0]=1.0f+(float)frame*0.0001f;
+    c->orientation[3]=-c->orientation[3];ssx3_native_game_camera_update_view(c,basis);
+   }
+   if(ssx3_game_view_history_publish(&history,&views,now,basis))return 0;
+  }
+  if(frame<6)continue;
+  if(ssx3_game_view_history_sample(&history,now,&sample))return 0;
+  if(sample.step!=(frame-3)/2||fabsf(sample.alpha-((frame-3)%2)*0.5f)>0.000001f)return 0;
+  if(frame/2-sample.step==2)++earlier;else if(frame/2-sample.step==1)++later;else return 0;
+  for(unsigned i=0;i<2;i++){
+   struct ssx3_native_game_camera *c=&sample.views.camera[i];
+   if(fabsf(c->position[0]-(float)(frame-3+10*i))>0.0002f||fabsf(c->orientation[3])!=1.0f||
+      fabsf(c->projection[0]-(1.0f+(float)(frame-3)*0.0001f))>0.000001f||!isfinite(c->view[12]))return 0;
+  }
+ }
+ if(!earlier||!later||history.count!=3||ssx3_game_view_history_publish(&history,&views,1,basis)!=ERANGE)return 0;
+ if(ssx3_game_view_history_sample(&history,UINT64_MAX,&sample)!=EAGAIN)return 0;
+ views.controller[1]=3;
+ if(ssx3_game_view_history_publish(&history,&views,10000000000ULL,basis)||history.count!=1)return 0;
+ if(ssx3_game_view_history_publish(&history,&views,10000000000ULL,basis)||history.count!=1)return 0;
+ if(ssx3_game_view_history_publish(&history,&views,10016666667ULL,basis)||history.count!=2)return 0;
+ views.viewport[0][0]=0.5f;
+ return !ssx3_game_view_history_publish(&history,&views,10033333334ULL,basis)&&history.count==1;
+}
 static int board_sampling(void)
 {
  struct ssx3_trail_sample trail={0};
@@ -146,7 +189,7 @@ int ssx3_test_menu_physics_pose(void)
 {
  struct ssx3_menu_mesh_scene *scene=NULL;struct ssx3_menu_physics_pose old={0},current={0},stale={0},next={0};
  struct ssx3_menu_pose_snapshot *sample=NULL;int ok=0;
- if(!ssx3_native_numeric_thread_init()||!rider_sampling()||!board_sampling()||!ssx3_menu_mesh_scene_construct(&scene))goto done;
+ if(!ssx3_native_numeric_thread_init()||!sampled_views()||!rider_sampling()||!board_sampling()||!ssx3_menu_mesh_scene_construct(&scene))goto done;
  scene->pose_count=1;scene->pose_current=calloc(1,sizeof *scene->pose_current);scene->scaled_pose=calloc(1,sizeof *scene->scaled_pose);
  scene->bone_transforms=calloc(1,sizeof *scene->bone_transforms);scene->weight_count=2;
  scene->weights=calloc(2,sizeof *scene->weights);scene->weight_initialized=calloc(2,1);
@@ -202,6 +245,16 @@ int ssx3_test_menu_physics_pose(void)
  if(!ssx3_menu_scene_update_pose_matrices(scene)||!physics_pose_commit(scene,&time))goto done;
  if(ssx3_menu_scene_physics_pair(scene,&stale,&next)||ssx3_menu_physics_sample(&stale,&next,0.5f,&sample)||fabsf(sample->bones[0][0]-15.0f)>0.0001f)goto done;
  ssx3_menu_scene_pose_release(&sample);ssx3_menu_physics_pose_release(&stale);ssx3_menu_physics_pose_release(&next);
+ time.step=3;scene->bone_transforms[0][0]=30.0f;
+ if(!ssx3_menu_scene_update_pose_matrices(scene)||!physics_pose_commit(scene,&time))goto done;
+ struct ssx3_menu_physics_history *h=&scene->physics_history;
+ if(!h->older.pose||h->older.time.step!=1||h->previous.time.step!=2||h->current.time.step!=3)goto done;
+ if(ssx3_menu_scene_physics_sample_acquire(scene,&h->older.time,&h->previous.time,h->cut,0.5f,&sample)||
+    fabsf(sample->bones[0][0]-15.0f)>0.0001f)goto done;
+ ssx3_menu_scene_pose_release(&sample);
+ if(ssx3_menu_scene_physics_sample_acquire(scene,&h->previous.time,&h->current.time,h->cut,0.5f,&sample)||
+    fabsf(sample->bones[0][0]-25.0f)>0.0001f)goto done;
+ ssx3_menu_scene_pose_release(&sample);
  time.step=1;if(ssx3_menu_scene_physics_prepare(scene,&time,&stale)||ssx3_menu_scene_physics_admit(scene,&stale)!=ESTALE)goto done;
  ssx3_menu_physics_pose_release(&stale);
  ssx3_menu_mesh_scene_close(scene);

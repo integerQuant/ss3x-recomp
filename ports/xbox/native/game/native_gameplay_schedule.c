@@ -4,6 +4,7 @@
 #include "native_gameplay_course_input.h"
 #include "native_gameplay_actor_registry.h"
 #include "native_gameplay_world.h"
+#include "native_renderer_owner.h"
 #include "native_game_process_context.h"
 #include "native_player_manager.h"
 #include "native_player_manager_frame.h"
@@ -115,7 +116,7 @@ int ssx3_gameplay_schedule_input_begin(struct ssx3_native_gameplay_state *g)
  struct ssx3_grid_actor_process *world=&g->actor_registry->actors;
  if(world->physics_owner!=s||world->physics_running||world->physics_stage||world->physics_aborting||world->physics_error)return failed(g,EBUSY);
  e=ssx3_player_domain_timing_pause(g->players,s,end);if(e)return failed(g,e);
- s->input_end=end;s->input_row=row;s->row_active=1;return 0;
+ s->camera_mask=0;s->input_end=end;s->input_row=row;s->row_active=1;return 0;
 }
 int ssx3_gameplay_schedule_input_end(struct ssx3_native_gameplay_state *g,int allow)
 {
@@ -127,7 +128,16 @@ int ssx3_gameplay_schedule_input_end(struct ssx3_native_gameplay_state *g,int al
   if(e)return !g->players->domain_timing.input_terminal&&(e==EAGAIN||e==EBUSY)?e:failed(g,e);}
  if(!allow&&!s->suspended){e=ssx3_player_domain_timing_cut(g->players,s);if(e)return failed(g,e);}
  if(allow){e=ssx3_player_domain_timing_resume(g->players,s,s->input_end);if(e)return failed(g,e);}
- s->suspended=!allow;s->row_active=0;return 0;
+ if(allow&&s->camera_mask){
+  struct ssx3_game_view_snapshot views;
+  e=ssx3_game_view_snapshot_capture(g->views,&views);
+  const struct ssx3_native_fixed_clock *clock=&g->players->domain_timing.clock;
+  if(!e&&g->world->render&&views.count&&s->camera_mask==((1u<<views.count)-1u)&&s->input_end>=clock->origin_ns)
+   e=ssx3_game_view_history_publish(&s->cameras,&views,s->input_end-clock->origin_ns,g->world->render->game_camera_basis);
+  else s->cameras.count=0;
+  if(e)s->cameras.count=0;
+ }else s->cameras.count=0;
+ s->camera_mask=0;s->suspended=!allow;s->row_active=0;return 0;
 }
 static int release_schedule(struct ssx3_native_gameplay_state *g,struct ssx3_sound_cancel_outcome *out,int before_state)
 {

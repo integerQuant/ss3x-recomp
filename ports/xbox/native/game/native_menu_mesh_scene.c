@@ -92,6 +92,7 @@ void ssx3_menu_mesh_scene_close(struct ssx3_menu_mesh_scene *scene)
     if(!scene)return;
     ssx3_menu_physics_pose_release(&scene->physics_history.current);
     ssx3_menu_physics_pose_release(&scene->physics_history.previous);
+    ssx3_menu_physics_pose_release(&scene->physics_history.older);
     scene->physics_history.cut=0;
     for(size_t g=0;g<scene->group_count;g++) {
         free(scene->groups[g].animation_scalar_map);

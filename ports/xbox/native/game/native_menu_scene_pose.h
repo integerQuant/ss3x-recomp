@@ -27,6 +27,7 @@ int ssx3_menu_scene_publish_pose(struct ssx3_menu_mesh_scene *);
 int ssx3_menu_scene_publish_weights(struct ssx3_menu_mesh_scene *);
 struct ssx3_menu_pose_snapshot *ssx3_menu_scene_pose_borrow(struct ssx3_menu_mesh_scene *);
 int ssx3_menu_scene_pose_retain(struct ssx3_menu_pose_snapshot *);
+int ssx3_pose_sample_quaternion(const float [4],const float [4],float,float [4]);
 int ssx3_menu_pose_sample_create(const struct ssx3_menu_physics_pose *,const struct ssx3_menu_physics_pose *,float,struct ssx3_menu_pose_snapshot **);
 void ssx3_menu_scene_pose_release(struct ssx3_menu_pose_snapshot **);
 void ssx3_menu_scene_pose_origin_release(struct ssx3_menu_pose_origin **);

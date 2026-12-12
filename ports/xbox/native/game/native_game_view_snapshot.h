@@ -10,4 +10,17 @@ struct ssx3_game_view_snapshot {
  uint32_t count;
 };
 int ssx3_game_view_snapshot_capture(const struct ssx3_native_game_view_layout *,struct ssx3_game_view_snapshot *);
+struct ssx3_game_view_history {
+ struct ssx3_game_view_snapshot frames[3];
+ uint64_t elapsed[3];
+ float basis[16];
+ unsigned count;
+};
+struct ssx3_game_view_presentation_time {
+ struct ssx3_game_view_snapshot views;
+ uint64_t step;
+ float alpha;
+};
+int ssx3_game_view_history_publish(struct ssx3_game_view_history *,const struct ssx3_game_view_snapshot *,uint64_t,const float [16]);
+int ssx3_game_view_history_sample(const struct ssx3_game_view_history *,uint64_t,struct ssx3_game_view_presentation_time *);
 #endif

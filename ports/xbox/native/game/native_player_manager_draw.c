@@ -1,3 +1,4 @@
+#include "native_camera.h"
 #include "native_player_board_presentation.h"
 #include "native_game_view_snapshot.h"
 #include "native_player_presentation.h"
@@ -364,7 +365,8 @@ struct ssx3_player_presentation_entry {
  uint64_t cut;
 };
 struct ssx3_player_presentation {
- struct ssx3_game_view_snapshot cameras;
+ struct ssx3_game_view_snapshot cameras,source_cameras;
+ struct ssx3_native_physics_stamp latest;
  uint64_t input_row;
  unsigned submitted;
  struct ssx3_game_texture *targets[6],*effects[3];
@@ -449,8 +451,12 @@ int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32
     last->numerator==numerator&&last->denominator==denominator&&last->time.slot>=time.slot)return EAGAIN;
  struct ssx3_player *roster[6];int32_t count=0;e=draw_roster(m,roster,&count);if(e)return e;
  if(!count)return ENODATA;
+ struct ssx3_game_view_presentation_time sample;
+ e=ssx3_game_view_history_sample(&s->cameras,now-domain->clock.origin_ns,&sample);if(e)return e;
+ if(!sample.step||sample.step>=time.step||time.step-sample.step>2)return EAGAIN;
  struct ssx3_player_presentation *frame=calloc(1,sizeof *frame);if(!frame)return ENOMEM;
- e=ssx3_game_view_snapshot_capture(g->views,&frame->cameras);if(e)goto fail;
+ frame->source_cameras=s->cameras.frames[s->cameras.count-1];
+ frame->cameras=sample.views;
  if(!frame->cameras.count){e=ENODATA;goto fail;}
  if(!g->world||!g->world->render){e=ENODATA;goto fail;}
  frame->renderer=g->world->render->renderer;
@@ -465,16 +471,19 @@ int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32
   struct ssx3_menu_mesh_scene *scene=ssx3_menu_scene_lifetime_scene(entry->owner);
   if(!scene||!scene->ready||scene->pose_pending){e=EBUSY;goto fail;}
   const struct ssx3_menu_physics_history *history=&scene->physics_history;
-  if(!history->previous.pose||!history->current.pose){e=EAGAIN;goto fail;}
-  if(!i){
-   frame->previous=history->previous.time;frame->current=history->current.time;
-   if(frame->current.owner!=domain->generation||frame->current.epoch!=domain->epoch||
-      frame->current.step!=time.step||frame->current.rate!=90){e=ESTALE;goto fail;}
-  }
+  const struct ssx3_menu_physics_pose *a=&history->previous,*b=&history->current;
+  if(time.step-sample.step==2){a=&history->older;b=&history->previous;}
+  if(!a->pose||!b->pose||!history->current.pose){e=EAGAIN;goto fail;}
+  const struct ssx3_native_physics_stamp *latest=&history->current.time;
+  if(latest->owner!=domain->generation||latest->epoch!=domain->epoch||latest->step!=time.step||
+     latest->rate!=90||a->time.step!=sample.step||b->time.step!=sample.step+1||
+     (i&&latest->legacy_tick!=frame->latest.legacy_tick)){e=ESTALE;goto fail;}
+  if(!i){frame->previous=a->time;frame->current=b->time;frame->latest=*latest;}
   entry->cut=history->cut;
-  e=ssx3_rider_pose_sample(&history->previous.rider,&history->current.rider,time.alpha,&entry->rider);if(e)goto fail;
-  e=ssx3_menu_scene_physics_sample_acquire(scene,&frame->previous,&frame->current,entry->cut,time.alpha,&entry->pose);
+  e=ssx3_rider_pose_sample(&a->rider,&b->rider,sample.alpha,&entry->rider);if(e)goto fail;
+  e=ssx3_menu_scene_physics_sample_acquire(scene,&frame->previous,&frame->current,entry->cut,sample.alpha,&entry->pose);
   if(e)goto fail;
+  e=capture_board_effects(frame,entry,p,g);if(e)goto fail;
  }
  *out=frame;return 0;
 fail:
@@ -492,7 +501,7 @@ static int presentation_entry(const struct ssx3_player_presentation *frame,unsig
     scene->pose_origin!=entry->pose->origin||memcmp(scene->scale,entry->pose->scale,sizeof scene->scale))return ESTALE;
  const struct ssx3_native_physics_stamp *stamp=&scene->physics_history.current.time;
  if(!scene->physics_history.current.pose||stamp->owner!=frame->current.owner||stamp->epoch!=frame->current.epoch||
-    stamp->step!=frame->current.step||stamp->legacy_tick!=frame->current.legacy_tick||stamp->rate!=frame->current.rate)return ESTALE;
+    stamp->step!=frame->latest.step||stamp->legacy_tick!=frame->latest.legacy_tick||stamp->rate!=frame->current.rate)return ESTALE;
  *out=entry;return 0;
 }
 struct rider_draw {
@@ -545,7 +554,7 @@ int ssx3_player_presentation_draw_view(struct ssx3_player_presentation *frame,st
     g->schedule.releasing||g->schedule.aborting||g->schedule.error||m->frame.active||m->state3_pose_frame.stage||
     g->module_stop_active||g->module_runtime_unpublished||g->replay_restore_active||g->replay_restore_damaged||
     g->update_frame.stage||g->simulation_frame.stage||g->scene_frame.stage)return EBUSY;
- if(g->schedule.input_row!=frame->input_row||m->domain_timing.owner!=&g->schedule||m->gameplay!=g||
+ if(!g->schedule.cameras.count||g->schedule.input_row!=frame->input_row||m->domain_timing.owner!=&g->schedule||m->gameplay!=g||
     m->physics_generation!=frame->current.owner||m->physics_epoch!=frame->current.epoch||
     m->physics_steps!=frame->time.step||g->schedule.committed!=frame->time.step)return ESTALE;
  struct ssx3_renderer_process *rp=g->process->startup->renderer_process;
@@ -558,9 +567,14 @@ int ssx3_player_presentation_draw_view(struct ssx3_player_presentation *frame,st
  struct ssx3_game_view_snapshot cameras;int e=ssx3_game_view_snapshot_capture(g->views,&cameras);if(e)return e;
  if(cameras.count!=frame->cameras.count||cameras.controller[view]!=frame->cameras.controller[view]||
     memcmp(cameras.viewport[view],frame->cameras.viewport[view],sizeof cameras.viewport[view])||
-    memcmp(&cameras.camera[view],&frame->cameras.camera[view],sizeof cameras.camera[view]))return ESTALE;
+    memcmp(&cameras.camera[view],&frame->source_cameras.camera[view],sizeof cameras.camera[view]))return ESTALE;
  struct ssx3_player *roster[6];int32_t count=0;e=draw_roster(m,roster,&count);if(e)return e;
  if((unsigned)count!=frame->count)return ESTALE;
+ const struct ssx3_native_game_camera *camera=&frame->cameras.camera[view];
+ if(!ssx3_renderer_set_camera_viewport(r,frame->cameras.viewport[view],1)||
+    !ssx3_renderer_view_stack_set(r,&rp->view,camera->view)||
+    !ssx3_renderer_set_perspective(r,camera->projection[0],camera->projection[1],camera->projection[2]))
+  return frame->error=r->native_error?r->native_error:EIO;
  float matrix[16];memcpy(matrix,r->first_transform,sizeof matrix);ssx3_native_matrix_multiply(matrix,r->camera_matrix);
  struct rider_draw draws[6]={0};
  for(unsigned i=0;i<frame->count;i++){
