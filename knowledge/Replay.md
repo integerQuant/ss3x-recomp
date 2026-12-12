@@ -107,6 +107,33 @@ restored the expected clock, packet position and Mission input. This size
 covers declared component data only. Evidence is in
 `.local/context/replay-mission-reader-20261211`.
 
+## World timing and contact reactions
+
+PC12e pairs the [World timing image](../ports/xbox/native/game/native_grid_actor_timing.c)
+with the input checkpoint after the Player suffix. SSX3PT03 requires both
+sections on every checkpoint. Either both decode for the same epoch, step,
+World count, pause offset, legacy tick and roster or the cursor stays put.
+Input-only callers reject the paired format. SSX3PT01 and SSX3PT02 still
+decode independently. Releasing or trimming the packet also drops both images.
+
+The World image tracks the ordered actor inventory, counter namespaces,
+controller pose flags, class 4 motion units and pending class 4, class 5,
+class 14 and rail reactions. BASIC actors preserve pending segments separately
+from already published crossings and retain their script and endpoint flags.
+Reapplication requires a matching reconstructed World. The Source owner checks
+all actors and node counts before changing any of them. V1 guards still apply.
+The matching actor bodies, script and collision dictionaries, Player impacts
+and AI and event state remain separate requirements for live restore.
+
+Both native targets built. CPU tests covered wrapped crossings, both rail
+classes, deformation, motion and torque values, duplicate identities,
+malformed data and rejection of a different World step. The signed storage
+test restored ten paired checkpoints with declared reaction values and
+60,000 six-rider rows in 4,428,148 bytes. A corrupted World section left
+the cursor, clock and readers unpublished. Evidence is in
+`.local/context/replay-world-timing-20261211`. Populated course capture
+and reapplication remain unqualified.
+
 ## Replay storage
 
 Xbox and native file versions 1 through 3 retain 512 KiB payloads. The

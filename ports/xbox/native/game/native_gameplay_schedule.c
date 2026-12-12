@@ -1,5 +1,6 @@
 #include "native_gameplay_schedule.h"
 #include "native_player_causal_replay.h"
+#include "native_grid_actor_timing.h"
 #include <stdlib.h>
 #include "native_player_presentation.h"
 #include "native_gameplay_owner.h"
@@ -141,7 +142,10 @@ static int capture_suffix(struct ssx3_native_gameplay_state *g)
     step->paused_ns!=t->clock.origin_ns-t->baseline_ns||s->input_end<t->baseline_ns)return ESTALE;
  struct ssx3_player_causal_replay_image *image=calloc(1,sizeof *image);if(!image)return ENOMEM;
  int e=ssx3_player_causal_replay_capture(m,s,s->input_end,image);
- if(!e)e=ssx3_replay_timing_capture(&r->physical_inputs,s->checkpoint_tick,s->input_end-t->baseline_ns,s->input_row,image);
+ struct ssx3_grid_timing_image grid={0};
+ if(!e)e=ssx3_grid_timing_capture(world,s,step,&grid);
+ if(!e)e=ssx3_replay_timing_capture_world(&r->physical_inputs,s->checkpoint_tick,s->input_end-t->baseline_ns,s->input_row,image,&grid);
+ ssx3_grid_timing_close(&grid);
  ssx3_player_causal_replay_image_close(image);free(image);
  if(!e)s->checkpoint_due=0;
  return e;

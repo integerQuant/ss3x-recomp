@@ -437,6 +437,7 @@ set(SSX3_NATIVE_TITLE_SOURCES
   "${SSX3_NATIVE_GAME_DIR}/native_grid_class14_owner.c"
   "${SSX3_NATIVE_GAME_DIR}/native_grid_class9_owner.c"
   "${SSX3_NATIVE_GAME_DIR}/native_grid_actor_snapshot.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_grid_actor_timing.c"
   "${SSX3_NATIVE_GAME_DIR}/native_grid_actor_restore_plan.c"
   "${SSX3_NATIVE_GAME_DIR}/native_grid_class9_motion.c"
   "${SSX3_NATIVE_GAME_DIR}/native_grid_class5_owner.c"

@@ -64,6 +64,13 @@ static int record_size(const struct ssx3_grid_actor *a,size_t *size)
  if((a->source_class==0||a->source_class==13||a->source_class==17)&&a->kind==SSX3_GRID_ACTOR_CLASS0&&a->class0){*size=0;return 0;}
  return ENOTSUP;
 }
+int ssx3_grid_actor_snapshot_supported(const struct ssx3_grid_actor *a)
+{
+ if(!a)return EINVAL;
+ if(a->bucket==8)return a->source_class==6&&a->kind==SSX3_GRID_ACTOR_DISABLED&&a->object?0:ENOTSUP;
+ if(a->bucket!=1)return ENOTSUP;
+ size_t bytes;return record_size(a,&bytes);
+}
 int ssx3_grid_actor_snapshot_write(struct ssx3_grid_actor_process *p,unsigned bucket,struct ssx3_replay_frame *frame,uint32_t *written)
 {
  if(!p||!p->changes||bucket>=9||!frame||!written)return EINVAL;

@@ -2,6 +2,7 @@
 #include "native_replay_file.h"
 #include "native_player_causal_replay.h"
 #include "native_fixed_clock.h"
+#include "native_grid_actor_timing.h"
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
@@ -113,7 +114,7 @@ int ssx3_replay_timing_advance(struct ssx3_replay_timing_stream *s)
 }
 static void discard(struct ssx3_replay_timing_stream *s,unsigned i)
 {
- free(s->checkpoints[i].bytes);
+ free(s->checkpoints[i].bytes);free(s->checkpoints[i].world);
  --s->checkpoint_count;
  memmove(s->checkpoints+i,s->checkpoints+i+1,(s->checkpoint_count-i)*sizeof *s->checkpoints);
  s->checkpoints[s->checkpoint_count]=(struct ssx3_replay_input_checkpoint){0};
@@ -154,8 +155,12 @@ static int checkpoint_order(const struct ssx3_replay_timing_stream *s,const stru
 }
 int ssx3_replay_timing_capture(struct ssx3_replay_timing_stream *s,uint32_t tick,uint64_t elapsed,uint64_t row,
  const struct ssx3_player_causal_replay_image *image)
+{return ssx3_replay_timing_capture_world(s,tick,elapsed,row,image,NULL);}
+int ssx3_replay_timing_capture_world(struct ssx3_replay_timing_stream *s,uint32_t tick,uint64_t elapsed,uint64_t row,
+ const struct ssx3_player_causal_replay_image *image,const struct ssx3_grid_timing_image *world)
 {
  if(!valid(s)||!s->count||!image)return EINVAL;
+ if(s->checkpoint_count&&!!s->checkpoints[0].world!=!!world)return ESTALE;
  if(s->pending_active||s->read_mask||s->cursor)return EBUSY;
  if(s->checkpoint_count>=SSX3_INPUT_CHECKPOINTS)return ENOSPC;
  struct ssx3_replay_input_checkpoint cp={.index=s->count-1,.tick=tick,.elapsed_ns=elapsed,.input_row=row};
@@ -163,20 +168,32 @@ int ssx3_replay_timing_capture(struct ssx3_replay_timing_stream *s,uint32_t tick
  e=ssx3_player_causal_replay_validate(image);if(e)return e;
  e=matches(s->steps+cp.index,&cp,image);if(e)return e;
  e=ssx3_player_causal_replay_encode(image,&cp.bytes,&cp.size);if(e)return e;
- size_t total=cp.size;
- for(unsigned i=0;i<s->checkpoint_count;i++)total+=s->checkpoints[i].size;
- if(total>SSX3_REPLAY_MAX_BYTES){free(cp.bytes);return ENOSPC;}
+ if(world){
+  e=ssx3_grid_timing_encode(world,s->steps+cp.index,&cp.world,&cp.world_size);
+  if(e){free(cp.bytes);return e;}
+ }
+ size_t total=cp.size+cp.world_size;
+ for(unsigned i=0;i<s->checkpoint_count;i++)total+=s->checkpoints[i].size+s->checkpoints[i].world_size;
+ if(total>SSX3_REPLAY_MAX_BYTES){free(cp.bytes);free(cp.world);return ENOSPC;}
  s->checkpoints[s->checkpoint_count++]=cp;return 0;
 }
 int ssx3_replay_timing_restore(struct ssx3_replay_timing_stream *s,uint32_t tick,uint64_t anchor,
  struct ssx3_native_fixed_clock *clock,struct ssx3_player_causal_replay_image *image,struct ssx3_causal_replay_readers *readers)
 {
+ return ssx3_replay_timing_restore_world(s,tick,anchor,clock,image,readers,NULL);
+}
+int ssx3_replay_timing_restore_world(struct ssx3_replay_timing_stream *s,uint32_t tick,uint64_t anchor,
+ struct ssx3_native_fixed_clock *clock,struct ssx3_player_causal_replay_image *image,
+ struct ssx3_causal_replay_readers *readers,struct ssx3_grid_timing_image *world)
+{
  if(!valid(s)||!clock||!image||!readers)return EINVAL;
+ if(world&&(world->actors||world->epoch||world->count))return EBUSY;
  if(clock->active||image->version||readers->literal||s->pending_active||s->read_mask)return EBUSY;
  for(unsigned i=0;i<6;i++)if(readers->group[i])return EBUSY;
  for(unsigned i=0;i<s->checkpoint_count;i++){
   const struct ssx3_replay_input_checkpoint *cp=s->checkpoints+i;
   if(cp->tick!=tick)continue;
+  if(!!world!=!!cp->world)return ENOTSUP;
   int e=checkpoint_order(s,cp,i);if(e)return e;
   const struct ssx3_replay_timing_step *step=s->steps+cp->index;
   if(cp->elapsed_ns>UINT64_MAX-anchor||step->paused_ns>UINT64_MAX-anchor)return EOVERFLOW;
@@ -185,8 +202,12 @@ int ssx3_replay_timing_restore(struct ssx3_replay_timing_stream *s,uint32_t tick
   e=ssx3_native_fixed_clock_pause_at(&next,anchor+cp->elapsed_ns);if(e)return e;
   e=ssx3_native_fixed_clock_complete(&next,step->step);if(e)return e;
   e=ssx3_player_causal_replay_decode(cp->bytes,cp->size,image);if(e)return e;
-  e=matches(step,cp,image);if(!e)e=ssx3_player_causal_replay_restore(readers,image,anchor);
-  if(e){ssx3_player_causal_replay_image_close(image);return e;}
+  struct ssx3_grid_timing_image grid={0};
+  e=matches(step,cp,image);
+  if(!e&&world)e=ssx3_grid_timing_decode(cp->world,cp->world_size,step,&grid);
+  if(!e)e=ssx3_player_causal_replay_restore(readers,image,anchor);
+  if(e){ssx3_grid_timing_close(&grid);ssx3_player_causal_replay_image_close(image);return e;}
+  if(world)*world=grid;
   *clock=next;s->cursor=cp->index+1;return 0;
  }
  return ENOENT;
@@ -253,12 +274,15 @@ int ssx3_replay_timing_encode(const struct ssx3_replay_timing_stream *s,void **o
  for(unsigned i=0;i<s->checkpoint_count;i++){
   const struct ssx3_replay_input_checkpoint *cp=s->checkpoints+i;
   int e=checkpoint_order(s,cp,i);if(e)return e;
-  if(!cp->bytes||!cp->size)return EILSEQ;
-  if(bytes>SSX3_REPLAY_MAX_BYTES-28||cp->size>SSX3_REPLAY_MAX_BYTES-bytes-28)return ENOSPC;
-  bytes+=28+cp->size;
+  if(!cp->bytes||!cp->size||!!cp->world!=!!cp->world_size||!!cp->world!=!!s->checkpoints[0].world)return EILSEQ;
+  size_t header=cp->world?32:28;
+  if(bytes>SSX3_REPLAY_MAX_BYTES-header||cp->size>SSX3_REPLAY_MAX_BYTES-bytes-header)return ENOSPC;
+  bytes+=header+cp->size;
+  if(cp->world_size>SSX3_REPLAY_MAX_BYTES-bytes)return ENOSPC;
+  bytes+=cp->world_size;
  }
  unsigned char *p=malloc(bytes);if(!p)return ENOMEM;
- memcpy(p,s->checkpoint_count?"SSX3PT02":"SSX3PT01",8);put32(p+8,90);put32(p+12,(uint32_t)s->count);put32(p+16,(uint32_t)bytes);
+ memcpy(p,!s->checkpoint_count?"SSX3PT01":s->checkpoints[0].world?"SSX3PT03":"SSX3PT02",8);put32(p+8,90);put32(p+12,(uint32_t)s->count);put32(p+16,(uint32_t)bytes);
  size_t at=HEADER;
  for(size_t i=0;i<s->count;i++){
   const struct ssx3_replay_timing_step *r=s->steps+i;
@@ -276,7 +300,9 @@ int ssx3_replay_timing_encode(const struct ssx3_replay_timing_stream *s,void **o
   const struct ssx3_replay_input_checkpoint *cp=s->checkpoints+i;
   put32(p+at,(uint32_t)cp->index);put32(p+at+4,cp->tick);put64(p+at+8,cp->elapsed_ns);
   put64(p+at+16,cp->input_row);put32(p+at+24,(uint32_t)cp->size);at+=28;
+  if(cp->world){put32(p+at,(uint32_t)cp->world_size);at+=4;}
   memcpy(p+at,cp->bytes,cp->size);at+=cp->size;
+  if(cp->world){memcpy(p+at,cp->world,cp->world_size);at+=cp->world_size;}
  }
  put32(p+20,digest(p+HEADER,bytes-HEADER));*out=p;*length=bytes;return 0;
 }
@@ -285,7 +311,8 @@ int ssx3_replay_timing_decode(const void *data,size_t bytes,struct ssx3_replay_t
  if(!data||!valid(out)||out->checkpoint_count||out->capacity||out->pending_active||out->read_mask)return EINVAL;
  const unsigned char *p=data;
  if(bytes<HEADER||bytes>SSX3_REPLAY_MAX_BYTES)return EILSEQ;
- int extended=!memcmp(p,"SSX3PT02",8);
+ int world=!memcmp(p,"SSX3PT03",8);
+ int extended=world||!memcmp(p,"SSX3PT02",8);
  if((!extended&&memcmp(p,"SSX3PT01",8))||get32(p+8)!=90||get32(p+16)!=bytes)return EILSEQ;
  size_t count=get32(p+12);
  if(!count||count>MAX_STEPS||count>(bytes-HEADER)/16)return EILSEQ;
@@ -312,10 +339,11 @@ int ssx3_replay_timing_decode(const void *data,size_t bytes,struct ssx3_replay_t
  if(extended!=(at<bytes))goto bad;
  struct ssx3_replay_timing_stream tmp={.steps=rows,.count=count,.capacity=count};
  while(at<bytes){
-  if(bytes-at<28||tmp.checkpoint_count>=SSX3_INPUT_CHECKPOINTS){ssx3_replay_timing_close(&tmp);return EILSEQ;}
+  if(bytes-at<(world?32u:28u)||tmp.checkpoint_count>=SSX3_INPUT_CHECKPOINTS){ssx3_replay_timing_close(&tmp);return EILSEQ;}
   struct ssx3_replay_input_checkpoint cp={.index=get32(p+at),.tick=get32(p+at+4),.elapsed_ns=get64(p+at+8),
    .input_row=get64(p+at+16),.size=get32(p+at+24)};at+=28;
-  if(cp.size>bytes-at||checkpoint_order(&tmp,&cp,tmp.checkpoint_count)){ssx3_replay_timing_close(&tmp);return EILSEQ;}
+  if(world){cp.world_size=get32(p+at);at+=4;}
+  if(cp.size>bytes-at||cp.world_size>bytes-at-cp.size||checkpoint_order(&tmp,&cp,tmp.checkpoint_count)){ssx3_replay_timing_close(&tmp);return EILSEQ;}
   struct ssx3_player_causal_replay_image *image=calloc(1,sizeof *image);
   if(!image){ssx3_replay_timing_close(&tmp);return ENOMEM;}
   int e=ssx3_player_causal_replay_decode(p+at,cp.size,image);
@@ -324,6 +352,15 @@ int ssx3_replay_timing_decode(const void *data,size_t bytes,struct ssx3_replay_t
   if(e){ssx3_replay_timing_close(&tmp);return e;}
   cp.bytes=malloc(cp.size);if(!cp.bytes){ssx3_replay_timing_close(&tmp);return ENOMEM;}
   memcpy(cp.bytes,p+at,cp.size);at+=cp.size;
+  if(world){
+   struct ssx3_grid_timing_image grid={0};
+   e=ssx3_grid_timing_decode(p+at,cp.world_size,rows+cp.index,&grid);
+   ssx3_grid_timing_close(&grid);
+   if(e){free(cp.bytes);ssx3_replay_timing_close(&tmp);return e;}
+   cp.world=malloc(cp.world_size);
+   if(!cp.world){free(cp.bytes);ssx3_replay_timing_close(&tmp);return ENOMEM;}
+   memcpy(cp.world,p+at,cp.world_size);at+=cp.world_size;
+  }
   tmp.checkpoints[tmp.checkpoint_count++]=cp;
  }
  *out=tmp;return 0;

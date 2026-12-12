@@ -3,6 +3,7 @@
 #include "native_game_save_restore.h"
 #include "native_replay_file.h"
 #include "native_replay_timing.h"
+#include "native_grid_actor_timing.h"
 #include "native_player_causal_replay.h"
 #include "native_fixed_clock.h"
 #include "native_action_map.h"
@@ -103,6 +104,7 @@ int ssx3_test_replay_storage(const char *directory)
  struct ssx3_native_action_map actions={0};
  struct ssx3_replay_literal_loan loan={0};
  size_t checkpoint_bytes=0;
+ struct ssx3_grid_timing_image grid={0};
  void *timed=NULL,*restored=NULL;size_t packed=0,base=0;
  unsigned char *payload=calloc(1,SSX3_REPLAY_MAX_BYTES),*buffer=NULL,signature[20];
  size_t size=0;
@@ -169,8 +171,14 @@ int ssx3_test_replay_storage(const char *directory)
    if(trial&&track.count%6000==0){
     uint64_t end=0;CHECK(!ssx3_replay_timing_cutoff(&row,&end));
     literal->rows[0].revision=row.step;literal->rows[1].revision=row.step+1;literal->rows[1].end_ns=end;
-    CHECK(!ssx3_replay_timing_capture(&track,row.legacy_tick,end,row.step,saved));
-    checkpoint_bytes+=28+track.checkpoints[track.checkpoint_count-1].size;
+    float forces[3]={-0.25f,1.0f,(float)row.step};
+    struct ssx3_grid_actor_timing reaction={.bucket=1,.source_class=14,.source_id=8,.contact_rate=90,.values=forces};
+    struct ssx3_grid_timing_image state90={.epoch=row.epoch,.step=row.step,.world_step=row.world_step,.next_id=9,
+     .legacy_tick=row.legacy_tick,.roster=row.roster,.count=1,.actors=&reaction};
+    CHECK(!ssx3_replay_timing_capture_world(&track,row.legacy_tick,end,row.step,saved,&state90));
+    if(track.count==60000)CHECK(ssx3_replay_timing_capture_world(&track,row.legacy_tick,end,row.step,saved,&state90)==ENOSPC);
+    const struct ssx3_replay_input_checkpoint *last=track.checkpoints+track.checkpoint_count-1;
+    checkpoint_bytes+=32+last->size+last->world_size;
    }
   }
   CHECK(ssx3_native_replay_file_timing_pack(payload,size,&track,&timed,&packed)==ENOSPC&&!timed);
@@ -204,11 +212,22 @@ int ssx3_test_replay_storage(const char *directory)
         !memcmp(decoded.steps,track.steps,track.count*sizeof *track.steps));
   CHECK(decoded.checkpoint_count==(trial?10u:0u));
   if(trial){
-   CHECK(ssx3_replay_timing_capture(&track,UINT32_MAX,UINT64_MAX,UINT64_MAX,saved)==ENOSPC);
+   CHECK(!memcmp(buffer+size+64,"SSX3PT03",8));
+   CHECK(ssx3_replay_timing_capture(&track,UINT32_MAX,UINT64_MAX,UINT64_MAX,saved)==ESTALE);
    for(unsigned i=0;i<decoded.checkpoint_count;i++){
     const struct ssx3_replay_input_checkpoint *cp=decoded.checkpoints+i;
     struct ssx3_native_fixed_clock clock={0};
-    CHECK(!ssx3_replay_timing_restore(&decoded,cp->tick,800,&clock,opened,&readers));
+    size_t cursor=decoded.cursor;
+    CHECK(ssx3_replay_timing_restore(&decoded,cp->tick,800,&clock,opened,&readers)==ENOTSUP);
+    unsigned char *world_bytes=cp->world;
+    world_bytes[cp->world_size-1]^=1;
+    CHECK(ssx3_replay_timing_restore_world(&decoded,cp->tick,800,&clock,opened,&readers,&grid)==EBADMSG);
+    CHECK(!grid.actors&&!clock.active&&!opened->version&&!readers.literal&&decoded.cursor==cursor);
+    world_bytes[cp->world_size-1]^=1;
+    CHECK(!ssx3_replay_timing_restore_world(&decoded,cp->tick,800,&clock,opened,&readers,&grid));
+    CHECK(grid.world_step==clock.completed&&grid.count==1&&grid.actors[0].source_id==8&&
+          grid.actors[0].contact_rate==90&&grid.actors[0].values[2]==(float)clock.completed);
+    ssx3_grid_timing_close(&grid);
     CHECK(decoded.cursor==6000*(i+1)&&clock.completed==decoded.cursor&&clock.pause_ns==800+cp->elapsed_ns);
     ssx3_player_causal_replay_image_close(opened);
     CHECK(!ssx3_replay_literal_claim(readers.literal,5,5,&actions,clock.pause_ns,&loan));
@@ -238,6 +257,7 @@ cleanup:
  }
  if(device&&ssx3_native_save_device_close(&device))_Exit(1);
  if(root>=0)close(root);
+ ssx3_grid_timing_close(&grid);
  if(loan.token)ssx3_replay_literal_finish(readers.literal,&loan,0);
  ssx3_player_causal_replay_readers_close(&readers);
  ssx3_player_causal_replay_image_close(saved);ssx3_player_causal_replay_image_close(opened);

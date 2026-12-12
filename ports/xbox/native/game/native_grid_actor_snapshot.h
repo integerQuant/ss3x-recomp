@@ -26,6 +26,8 @@ struct ssx3_grid_actor_snapshot_restore {
  unsigned bucket,stage,flush_pending,flush_handed_off;
  int error;struct ssx3_sound_cancel_outcome cancel;unsigned cancel_running;
 };
+struct ssx3_grid_actor;
+int ssx3_grid_actor_snapshot_supported(const struct ssx3_grid_actor *);
 int ssx3_grid_actor_snapshot_bucket8_write(struct ssx3_grid_actor_process *,struct ssx3_replay_frame *,uint32_t *);
 int ssx3_grid_actor_snapshot_bucket8_restore(struct ssx3_grid_actor_snapshot_restore *,const struct ssx3_grid_script_actor_services *,struct ssx3_replay_frame *,int *);
 int ssx3_grid_actor_snapshot_write(struct ssx3_grid_actor_process *,unsigned,struct ssx3_replay_frame *,uint32_t *);
