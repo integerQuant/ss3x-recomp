@@ -549,6 +549,17 @@ History and readers share ownership until retirement. Numeric checks covered
 65 paired and 43 colored entries, independent copies and capacity rejection.
 Real emitter submission and GPU texture retirement remain unqualified.
 
+PC13m connects the [sampled scene entry](../ports/xbox/native/game/native_gameplay_scene_draw.c)
+to the player frame owner, sky, World collection, effects, riders, objects,
+fog, lens and terrain. The schedule retains the delivered slot without
+keeping scene loans. Extra draws skip deferred advancement and use temporary
+lens projections over held markers. They issue no lens queries. Renderer
+tail callbacks distinguish sampled frames from original query banks. CPU
+checks covered seven rates from 60 through 240 FPS, duplicate requests,
+split-view bank reuse and counter wrap. The entry queues only 3D commands.
+Host dispatch, overlay reuse, actual renderer submission, World effect side
+effects, query retirement and shutdown remain open.
+
 The optimized Debug title and lifecycle builds passed. CPU timing checks used
 60 seconds of declared deadlines per rate at 30, 60, 90, 120, 144, 165, 180 and
 240 FPS. Each finished 5,400 physics steps. At 180 FPS the 10,800 deadlines

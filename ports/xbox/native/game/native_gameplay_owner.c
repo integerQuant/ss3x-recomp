@@ -740,6 +740,8 @@ struct ssx3_gameplay_lens {
  struct ssx3_gameplay_world *world;struct ssx3_renderer *renderer;
  struct cc370_lens_entry entries[1024];struct cc370_lens_child child[4];
  uint32_t per_view_count[4],view_count;
+ unsigned last[2],published;
+ struct ssx3_lens_banks banks;
  int draw_error;
  unsigned drawing;
  uint8_t disabled;
@@ -766,11 +768,30 @@ static int lens_read_visibility(struct ssx3_renderer *r,struct cc370_lens_entry 
  float denominator=ssx3_native_original_i32_f32(entry->samples);
  *value=ssx3_native_original_div_f32(count,denominator);slot->state=0;return 0;
 }
+int ssx3_lens_banks_select(struct ssx3_lens_banks *banks,unsigned physical,uint32_t cycle,unsigned sampled)
+{
+ if(!banks||physical>=2||sampled>1)return EINVAL;
+ if(banks->valid&&banks->cycle==cycle&&(sampled||banks->sampled[physical]))return EBUSY;
+ banks->valid=1;banks->cycle=cycle;
+ banks->sampled[physical]=sampled;
+ if(sampled)banks->offset^=1u;
+ else banks->source[physical]=banks->selected=physical^banks->offset;
+ return 0;
+}
+int ssx3_lens_banks_tail(struct ssx3_lens_banks *banks,unsigned physical,unsigned *source)
+{
+ if(!banks||physical>=2||!source)return EINVAL;
+ if(banks->sampled[physical]){banks->sampled[physical]=0;return EAGAIN;}
+ *source=banks->source[physical];return 0;
+}
 static void cc370_lens_frame(void *context)
 {
  struct ssx3_gameplay_lens *lens=context;struct ssx3_renderer *r=lens->renderer;
  if(lens->disabled)return;
  int32_t bank=r->frame_number%2;if(bank<0||lens->view_count>2){ssx3_renderer_native_fail(r);return;}
+ unsigned source;
+ if(ssx3_lens_banks_tail(&lens->banks,(unsigned)bank,&source))return;
+ bank=(int32_t)source;
  for(uint32_t view=0;view<lens->view_count;view++){
   unsigned index=(unsigned)bank*2u+view,other=((unsigned)bank^1u)*2u+view;
   struct cc370_lens_child *child=&lens->child[index];
@@ -801,7 +822,9 @@ int ssx3_native_gameplay_lens_begin(struct ssx3_native_gameplay_state *g,unsigne
  if(lens->draw_error)return lens->draw_error;
  if(lens->drawing||view>=g->views->active_count||g->views->active_count>2||count>256)return EINVAL;
  int32_t bank=r->frame_number%2;if(bank<0)return ERANGE;
- unsigned index=(unsigned)bank*2u+view;
+ int e=ssx3_lens_banks_select(&lens->banks,(unsigned)bank,r->frame_sequence,0);if(e)return e;
+ if(!view)lens->published=0;
+ unsigned index=lens->banks.selected*2u+view;
  lens->disabled=1;lens->drawing=1;lens->view_count=g->views->active_count;
  lens->per_view_count[index]=0;
  for(size_t i=0;i<count;i++){
@@ -865,16 +888,21 @@ static float lens_clamp(float low,float value,float high)
  if(a==SSX3_NUM_GREATER)return high;
  return value;
 }
-int ssx3_native_gameplay_lens_prepare_sun(struct ssx3_native_gameplay_state *g,unsigned view)
+struct lens_projection {
+ struct cc370_lens_child sun;
+ struct cc370_lens_entry entries[256];
+ unsigned count;
+};
+static int lens_prepare_sun(struct ssx3_native_gameplay_state *g,unsigned view,struct lens_projection *sample)
 {
  if(!g||!g->lens||!g->views||!g->effect_settings||!g->effect_settings->constructed)return EINVAL;
  struct ssx3_gameplay_lens *lens=g->lens;struct ssx3_renderer *r=lens->renderer;
- if(!lens->drawing||lens->draw_error||view>=lens->view_count||!r->camera||!r->camera_matrix)return EINVAL;
+ if((!sample&&!lens->drawing)||lens->draw_error||view>=lens->view_count||!r->camera||!r->camera_matrix)return EINVAL;
  struct ssx3_player_effect_setting *first=g->effect_settings->records[6].settings[5];
  struct ssx3_player_effect_setting *setting=g->effect_settings->records[6+view].settings[5];
  if(!first||!setting||first->kind!=9||setting->kind!=9)return ENODATA;
  int32_t bank=r->frame_number%2;if(bank<0)return ERANGE;
- struct cc370_lens_child *child=&lens->child[(unsigned)bank*2u+view];
+ struct cc370_lens_child *child=sample?&sample->sun:&lens->child[lens->banks.selected*2u+view];
  if(first->integer==-1){child->entry.visible=child->entry.onscreen=0;return 0;}
  float yaw=ssx3_native_original_mul_f32(setting->current[1],0x1.1df46ap-6f);
  float pitch=ssx3_native_original_mul_f32(setting->current[0],0x1.1df46ap-6f);
@@ -902,20 +930,23 @@ int ssx3_native_gameplay_lens_prepare_sun(struct ssx3_native_gameplay_state *g,u
  child->entry.clamped[0]=lens_clamp(lens_scale(r)==1.0f?0.0f:lens_x(r,r->camera->viewport[0]),x,right);child->entry.clamped[1]=lens_clamp(0,y,bottom);
  child->entry.clamped[2]=child->entry.clamped[3]=16.0f;
  child->entry.depth=screen[2];
+ if(sample)return 0;
  child->entry.selector=ssx3_native_produce_occlusion(r,&r->owner->commands,child->entry.rectangle,child->entry.depth);
  child->entry.samples=256;
  if(ssx3_renderer_has_error(r))return lens->draw_error=r->native_error?r->native_error:EIO;
  return 0;
 }
-int ssx3_native_gameplay_lens_prepare_markers(struct ssx3_native_gameplay_state *g,unsigned view)
+static int lens_prepare_markers(struct ssx3_native_gameplay_state *g,unsigned view,struct lens_projection *sample)
 {
  if(!g||!g->lens||!g->views)return EINVAL;
  struct ssx3_gameplay_lens *lens=g->lens;struct ssx3_renderer *r=lens->renderer;
- if(!lens->drawing||lens->draw_error||!r->camera||!r->camera_matrix||view>=lens->view_count)return EINVAL;
+ if((!sample&&!lens->drawing)||lens->draw_error||!r->camera||!r->camera_matrix||view>=lens->view_count)return EINVAL;
  int32_t bank=r->frame_number%2;if(bank<0)return ERANGE;
- unsigned index=(unsigned)bank*2u+view;
- for(uint32_t i=0;i<lens->per_view_count[index];i++){
-  struct cc370_lens_entry *entry=&lens->entries[index*256u+i];struct ssx3_grid_spatial_marker *marker=entry->owner;
+ unsigned index=lens->banks.selected*2u+view;
+ unsigned count=sample?sample->count:lens->per_view_count[index];
+ struct cc370_lens_entry *entries=sample?sample->entries:&lens->entries[index*256u];
+ for(uint32_t i=0;i<count;i++){
+  struct cc370_lens_entry *entry=&entries[i];struct ssx3_grid_spatial_marker *marker=entry->owner;
   float point[4]={marker->position[0],marker->position[1],marker->position[2],1.0f};
   float screen[4];unsigned clipped=lens_project(r,point,screen,0);
   if(clipped){entry->visible=entry->onscreen=0;continue;}
@@ -946,19 +977,20 @@ int ssx3_native_gameplay_lens_prepare_markers(struct ssx3_native_gameplay_state 
   angle=ssx3_native_pc24_divide_memory(angle,angle_width);
   float normalized=ssx3_native_pc24_store_extended(ssx3_native_pc24_sub_memory_extended(angle,1.0f));
   entry->angle=ssx3_native_original_mul_f32(normalized,0x1.921fb6p+0f);
+  if(sample)continue;
   entry->selector=ssx3_native_produce_occlusion(r,&r->owner->commands,entry->rectangle,entry->depth);
   if(ssx3_renderer_has_error(r))return lens->draw_error=r->native_error?r->native_error:EIO;
   entry->samples=width*height;
  }
  return 0;
 }
-int ssx3_native_gameplay_lens_draw_sun(struct ssx3_native_gameplay_state *g,unsigned view)
+static int lens_draw_sun(struct ssx3_native_gameplay_state *g,unsigned view,struct lens_projection *sample)
 {
  if(!g||!g->lens||!g->process||!g->process->startup||!g->effect_settings||view>=2)return EINVAL;
  struct ssx3_gameplay_lens *lens=g->lens;struct ssx3_renderer *r=lens->renderer;
- if(!lens->drawing||lens->draw_error||view>=lens->view_count||!r->camera||!r->effect_assets||!ssx3_renderer_state_scope_available(r))return EINVAL;
+ if((!sample&&!lens->drawing)||lens->draw_error||view>=lens->view_count||!r->camera||!r->effect_assets||!ssx3_renderer_state_scope_available(r))return EINVAL;
  int32_t bank=r->frame_number%2;if(bank<0)return ERANGE;
- struct cc370_lens_child *child=&lens->child[(unsigned)bank*2u+view];if(!child->entry.visible||!lens->world->render->lens_enabled)return 0;
+ struct cc370_lens_child *child=sample?&sample->sun:&lens->child[lens->banks.selected*2u+view];if(!child->entry.visible||!lens->world->render->lens_enabled)return 0;
  struct ssx3_player_effect_setting *setting=g->effect_settings->records[6+view].settings[5];
  struct ssx3_player_effect_setting *first=g->effect_settings->records[6].settings[5];
  if(!setting||!first||setting->kind!=9||first->kind!=9)return ENODATA;
@@ -1008,20 +1040,22 @@ int ssx3_native_gameplay_lens_draw_sun(struct ssx3_native_gameplay_state *g,unsi
  if(!ok||ssx3_renderer_has_error(r))return lens->draw_error=r->native_error?r->native_error:EIO;
  return 0;
 }
-int ssx3_native_gameplay_lens_draw_markers(struct ssx3_native_gameplay_state *g,unsigned view)
+static int lens_draw_markers(struct ssx3_native_gameplay_state *g,unsigned view,struct lens_projection *sample)
 {
  if(!g||!g->lens||!g->views)return EINVAL;
  struct ssx3_gameplay_lens *lens=g->lens;struct ssx3_renderer *r=lens->renderer;
- if(!lens->drawing||lens->draw_error||view>=lens->view_count||!r->effect_assets||!ssx3_renderer_state_scope_available(r))return EINVAL;
+ if((!sample&&!lens->drawing)||lens->draw_error||view>=lens->view_count||!r->effect_assets||!ssx3_renderer_state_scope_available(r))return EINVAL;
  int32_t bank=r->frame_number%2;if(bank<0)return ERANGE;
  struct ssx3_render_state *prior=r->current_draw_state;prior[1]=prior[0];r->current_draw_state=prior+1;
  struct ssx3_render_state *state=r->current_draw_state;*state=r->globals->default_state;
  state->raster|=0x20000u;state->sort_mode=(state->sort_mode&0xfeffffffu)|0x02000000u;
  state->sort_mode&=0xff00001fu;state->raster=(state->raster&0xffffff9fu)|0x1cu;
  state->sort_mode=(state->sort_mode&0x03ffffffu)|0x1c000000u;
- unsigned index=(unsigned)bank*2u+view;
- for(uint32_t i=0;i<lens->per_view_count[index];i++){
-  struct cc370_lens_entry *entry=&lens->entries[index*256u+i];if(!entry->visible)continue;
+ unsigned index=lens->banks.selected*2u+view;
+ unsigned count=sample?sample->count:lens->per_view_count[index];
+ struct cc370_lens_entry *entries=sample?sample->entries:&lens->entries[index*256u];
+ for(uint32_t i=0;i<count;i++){
+  struct cc370_lens_entry *entry=&entries[i];if(!entry->visible)continue;
   struct ssx3_grid_spatial_marker *marker=entry->owner;
   double a=ssx3_native_pc24_mul_pair_extended(marker->color[0],marker->color[0]);
   double b=ssx3_native_pc24_mul_pair_extended(marker->color[1],marker->color[1]);
@@ -1049,6 +1083,14 @@ int ssx3_native_gameplay_lens_draw_markers(struct ssx3_native_gameplay_state *g,
  }
  r->current_draw_state=prior;return 0;
 }
+int ssx3_native_gameplay_lens_prepare_sun(struct ssx3_native_gameplay_state *g,unsigned view)
+{return lens_prepare_sun(g,view,NULL);}
+int ssx3_native_gameplay_lens_prepare_markers(struct ssx3_native_gameplay_state *g,unsigned view)
+{return lens_prepare_markers(g,view,NULL);}
+int ssx3_native_gameplay_lens_draw_sun(struct ssx3_native_gameplay_state *g,unsigned view)
+{return lens_draw_sun(g,view,NULL);}
+int ssx3_native_gameplay_lens_draw_markers(struct ssx3_native_gameplay_state *g,unsigned view)
+{return lens_draw_markers(g,view,NULL);}
 int ssx3_native_gameplay_lens_end(struct ssx3_native_gameplay_state *g)
 {
  if(!g||!g->lens||!g->process||!g->process->callbacks)return EINVAL;
@@ -1065,7 +1107,40 @@ int ssx3_native_gameplay_lens_draw_view(struct ssx3_native_gameplay_state *g,uns
  error=ssx3_native_gameplay_lens_prepare_markers(g,view);if(error)return g->lens->draw_error=error;
  error=ssx3_native_gameplay_lens_draw_sun(g,view);if(error)return g->lens->draw_error=error;
  error=ssx3_native_gameplay_lens_draw_markers(g,view);if(error)return g->lens->draw_error=error;
- return ssx3_native_gameplay_lens_end(g);
+ error=ssx3_native_gameplay_lens_end(g);if(error)return error;
+ struct ssx3_gameplay_lens *lens=g->lens;
+ lens->last[view]=lens->banks.selected*2u+view;
+ lens->published|=1u<<view;
+ return 0;
+}
+int ssx3_gameplay_lens_sample_begin(struct ssx3_native_gameplay_state *g,struct ssx3_renderer *r,unsigned count)
+{
+ if(!g||!g->lens||!r||!count||count>2||!g->process||!g->process->callbacks)return EINVAL;
+ if(!ssx3_process_callbacks_is_actor(g->process->callbacks))return EPERM;
+ struct ssx3_gameplay_lens *lens=g->lens;
+ if(lens->draw_error)return lens->draw_error;
+ if(lens->drawing||lens->disabled||lens->renderer!=r||r->frame_number%2<0)return EBUSY;
+ if(lens->view_count!=count||lens->published!=((1u<<count)-1u))return EAGAIN;
+ return ssx3_lens_banks_select(&lens->banks,(unsigned)(r->frame_number%2),r->frame_sequence,1);
+}
+int ssx3_gameplay_lens_sample_draw(struct ssx3_native_gameplay_state *g,unsigned view,
+ struct ssx3_grid_spatial_marker *const *markers,size_t count)
+{
+ if(!g||!g->lens||view>=2||count>256||(!markers&&count)||!g->process||!g->process->callbacks)return EINVAL;
+ if(!ssx3_process_callbacks_is_actor(g->process->callbacks))return EPERM;
+ struct ssx3_gameplay_lens *lens=g->lens;
+ struct ssx3_renderer *r=lens->renderer;
+ if(!r||lens->drawing||lens->disabled||!(lens->published&(1u<<view))||
+    lens->banks.cycle!=r->frame_sequence||!lens->banks.sampled[(unsigned)r->frame_number&1u])return EBUSY;
+ struct lens_projection sample={.sun=lens->child[lens->last[view]],.count=(unsigned)count};
+ for(size_t i=0;i<count;i++){
+  if(!markers[i]||!markers[i]->ready)return ESTALE;
+  sample.entries[i].owner=markers[i];sample.entries[i].selector=-1;
+ }
+ int e=lens_prepare_sun(g,view,&sample);if(e)return e;
+ e=lens_prepare_markers(g,view,&sample);if(e)return e;
+ e=lens_draw_sun(g,view,&sample);if(e)return e;
+ return lens_draw_markers(g,view,&sample);
 }
 struct lens_install_call {struct ssx3_native_gameplay_state *game;struct ssx3_gameplay_lens *lens;int error;};
 static void lens_install_source(void *argument)
@@ -1087,6 +1162,7 @@ int ssx3_native_gameplay_open_lens(struct ssx3_native_gameplay_state *g)
  if(w->tail_effect_borrowers==UINT_MAX)return EOVERFLOW;
  struct ssx3_gameplay_lens *lens=calloc(1,sizeof *lens);if(!lens)return ENOMEM;
  lens->world=w;lens->renderer=r;
+ lens->banks.source[1]=1;
  for(unsigned i=0;i<1024;i++)lens->entries[i].selector=-1;
  static const int32_t kinds[9]={1,3,0,2,0,0,1,3,1};
  for(unsigned i=0;i<4;i++){

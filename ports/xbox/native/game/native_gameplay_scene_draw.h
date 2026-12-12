@@ -1,6 +1,8 @@
 #ifndef SSX3_NATIVE_GAMEPLAY_SCENE_DRAW_H
 #define SSX3_NATIVE_GAMEPLAY_SCENE_DRAW_H
 #include "native_sound_cancel_outcome.h"
+#include <stdint.h>
+#include <stddef.h>
 struct ssx3_native_game_process_context;
 struct ssx3_native_gameplay_state;
 struct ssx3_renderer_process;
@@ -20,4 +22,15 @@ int ssx3_native_gameplay_scene_prepare_retire_continue(struct ssx3_native_gamepl
 int ssx3_native_gameplay_scene_abort_continue(struct ssx3_native_gameplay_state *,struct ssx3_sound_cancel_outcome *);
 int ssx3_native_movie_overlay_abort_continue(struct ssx3_native_game_process_context *,struct ssx3_sound_cancel_outcome *);
 int ssx3_native_movie_overlay_close_continue(struct ssx3_native_game_process_context *,struct ssx3_sound_cancel_outcome *);
+struct ssx3_lens_banks {
+ unsigned sampled[2],source[2],offset,selected,valid;
+ uint32_t cycle;
+};
+int ssx3_lens_banks_select(struct ssx3_lens_banks *,unsigned,uint32_t,unsigned);
+int ssx3_lens_banks_tail(struct ssx3_lens_banks *,unsigned,unsigned *);
+struct ssx3_renderer;
+struct ssx3_grid_spatial_marker;
+int ssx3_gameplay_lens_sample_begin(struct ssx3_native_gameplay_state *,struct ssx3_renderer *,unsigned);
+int ssx3_gameplay_lens_sample_draw(struct ssx3_native_gameplay_state *,unsigned,struct ssx3_grid_spatial_marker *const *,size_t);
+int ssx3_native_gameplay_scene_sample(struct ssx3_native_gameplay_state *,uint32_t,uint32_t,uint64_t *);
 #endif

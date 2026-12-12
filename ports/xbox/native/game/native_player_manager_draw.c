@@ -446,6 +446,8 @@ struct effect_row {
 };
 struct ssx3_player_effect_history {
  struct effect_row rows[3];
+ uint64_t owner,epoch,slot;
+ uint32_t numerator,denominator;
  unsigned latest;
 };
 static void clear_row(struct effect_row *row)
@@ -550,7 +552,7 @@ static int capture_board_effects(struct ssx3_player_presentation *frame,struct s
  return capture_ribbons(entry,p,&src->ribbons,frame->renderer);
 }
 int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32_t numerator,uint32_t denominator,
- const struct ssx3_player_presentation *last,struct ssx3_player_presentation **out,uint64_t *wake)
+ struct ssx3_player_presentation **out,uint64_t *wake)
 {
  if(!g||!g->constructed||!g->players||!g->views||!g->process||!g->process->callbacks||!out||*out||!wake)return EINVAL;
  *wake=0;
@@ -576,8 +578,9 @@ int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32
  if(e){if(e==EAGAIN)*wake=deadline;return e;}
  *wake=time.next_ns<deadline?time.next_ns:deadline;
  if(time.step<2||!time.slot)return EAGAIN;
- if(last&&last->submitted==((1u<<last->cameras.count)-1u)&&last->current.owner==domain->generation&&last->current.epoch==domain->epoch&&
-    last->numerator==numerator&&last->denominator==denominator&&last->time.slot>=time.slot)return EAGAIN;
+ const struct ssx3_player_effect_history *last=s->effects;
+ if(last&&last->owner==domain->generation&&last->epoch==domain->epoch&&
+    last->numerator==numerator&&last->denominator==denominator&&last->slot>=time.slot)return EAGAIN;
  struct ssx3_player *roster[6];int32_t count=0;e=draw_roster(m,roster,&count);if(e)return e;
  if(!count)return ENODATA;
  struct ssx3_game_view_presentation_time sample;
@@ -672,6 +675,22 @@ static int prepare_rider_view(struct rider_draw *draw,struct ssx3_player *p,stru
  return ssx3_player_shadow_prepare_pose(&draw->shadow,entry->pose->current,entry->pose->count,
   p->load_prefix.binding.left_foot,p->load_prefix.binding.right_foot,pose->up,g->process->player.shadow_padding_30a458);
 }
+int ssx3_player_presentation_cameras(const struct ssx3_player_presentation *frame,
+ struct ssx3_native_gameplay_state *g,struct ssx3_game_view_snapshot *out)
+{
+ if(!frame||!g||!g->views||!out||!g->world||!g->world->render)return EINVAL;
+ if(frame->submitted||frame->error||frame->renderer!=g->world->render->renderer||
+    frame->input_row!=g->schedule.input_row||!g->schedule.effects)return ESTALE;
+ struct ssx3_game_view_snapshot actual;
+ int e=ssx3_game_view_snapshot_capture(g->views,&actual);if(e)return e;
+ if(actual.count!=frame->cameras.count)return ESTALE;
+ for(unsigned i=0;i<actual.count;i++){
+  if(actual.controller[i]!=frame->cameras.controller[i]||
+     memcmp(actual.viewport[i],frame->cameras.viewport[i],sizeof actual.viewport[i])||
+     memcmp(&actual.camera[i],&frame->source_cameras.camera[i],sizeof actual.camera[i]))return ESTALE;
+ }
+ *out=frame->cameras;return 0;
+}
 int ssx3_player_presentation_draw_view(struct ssx3_player_presentation *frame,struct ssx3_native_gameplay_state *g)
 {
  if(!frame||!g||!g->constructed||!g->players||!g->views||!g->occlusion||!g->process||!g->process->callbacks||
@@ -685,7 +704,7 @@ int ssx3_player_presentation_draw_view(struct ssx3_player_presentation *frame,st
     g->schedule.releasing||g->schedule.aborting||g->schedule.error||m->frame.active||m->state3_pose_frame.stage||
     g->module_stop_active||g->module_runtime_unpublished||g->replay_restore_active||g->replay_restore_damaged||
     g->update_frame.stage||g->simulation_frame.stage||g->scene_frame.stage)return EBUSY;
- if(!g->schedule.cameras.count||g->schedule.input_row!=frame->input_row||m->domain_timing.owner!=&g->schedule||m->gameplay!=g||
+ if(!g->schedule.effects||!g->schedule.cameras.count||g->schedule.input_row!=frame->input_row||m->domain_timing.owner!=&g->schedule||m->gameplay!=g||
     m->physics_generation!=frame->current.owner||m->physics_epoch!=frame->current.epoch||
     m->physics_steps!=frame->time.step||g->schedule.committed!=frame->time.step)return ESTALE;
  struct ssx3_renderer_process *rp=g->process->startup->renderer_process;
@@ -701,11 +720,6 @@ int ssx3_player_presentation_draw_view(struct ssx3_player_presentation *frame,st
     memcmp(&cameras.camera[view],&frame->source_cameras.camera[view],sizeof cameras.camera[view]))return ESTALE;
  struct ssx3_player *roster[6];int32_t count=0;e=draw_roster(m,roster,&count);if(e)return e;
  if((unsigned)count!=frame->count)return ESTALE;
- const struct ssx3_native_game_camera *camera=&frame->cameras.camera[view];
- if(!ssx3_renderer_set_camera_viewport(r,frame->cameras.viewport[view],1)||
-    !ssx3_renderer_view_stack_set(r,&rp->view,camera->view)||
-    !ssx3_renderer_set_perspective(r,camera->projection[0],camera->projection[1],camera->projection[2]))
-  return frame->error=r->native_error?r->native_error:EIO;
  float matrix[16];memcpy(matrix,r->first_transform,sizeof matrix);ssx3_native_matrix_multiply(matrix,r->camera_matrix);
  struct rider_draw draws[6]={0};
  for(unsigned i=0;i<frame->count;i++){
@@ -757,7 +771,12 @@ int ssx3_player_presentation_draw_view(struct ssx3_player_presentation *frame,st
   if(e)goto failed;
  }
  frame->cycle=r->frame_sequence;frame->submitted|=1u<<view;
- if(view+1==frame->cameras.count)release_view_targets(frame);
+ if(view+1==frame->cameras.count){
+  struct ssx3_player_effect_history *last=g->schedule.effects;
+  last->owner=frame->current.owner;last->epoch=frame->current.epoch;
+  last->numerator=frame->numerator;last->denominator=frame->denominator;last->slot=frame->time.slot;
+  release_view_targets(frame);
+ }
  goto done;
 failed:
  frame->error=e;release_view_targets(frame);

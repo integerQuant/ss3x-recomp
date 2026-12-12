@@ -1,3 +1,4 @@
+#include "native_gameplay_scene_draw.h"
 #include "native_player_particle_presentation.h"
 #include "native_player_ribbon_presentation.h"
 #include "native_game_view_snapshot.h"
@@ -82,6 +83,33 @@ done:
  if(scene){ssx3_menu_mesh_scene_close(scene);free(scene);}
  if(held&&held->current[0][12]!=100.0f)ok=0;
  ssx3_menu_scene_pose_release(&held);return ok;
+}
+static int lens_timing(void)
+{
+ const unsigned rates[]={60,90,120,144,165,180,240};
+ for(unsigned rate=0;rate<sizeof rates/sizeof rates[0];rate++){
+  struct ssx3_lens_banks banks={.source={0,1}};
+  unsigned updates=0,consumed=0,last=0;
+  for(unsigned frame=0;frame<=rates[rate]*10;frame++){
+   unsigned physical=frame&1u,repeat=frame*60/rates[rate]<updates;
+   uint32_t cycle=UINT32_MAX-32u+frame;
+   if(ssx3_lens_banks_select(&banks,physical,cycle,repeat))return 0;
+   if(ssx3_lens_banks_select(&banks,physical,cycle,1)!=EBUSY)return 0;
+   if(!repeat){
+    if(ssx3_lens_banks_select(&banks,physical,cycle,0)||banks.selected!=(updates&1u))return 0;
+    ++updates;
+   }
+   if(frame){
+    unsigned bank=2;
+    int e=ssx3_lens_banks_tail(&banks,physical^1u,&bank);
+    if(last){if(e!=EAGAIN||bank!=2)return 0;}
+    else if(e||bank!=(consumed++&1u))return 0;
+   }
+   last=repeat;
+  }
+  if(consumed!=600||updates!=601)return 0;
+ }
+ return 1;
 }
 static int sampled_views(void)
 {
@@ -268,7 +296,7 @@ int ssx3_test_menu_physics_pose(void)
 {
  struct ssx3_menu_mesh_scene *scene=NULL;struct ssx3_menu_physics_pose old={0},current={0},stale={0},next={0};
  struct ssx3_menu_pose_snapshot *sample=NULL;int ok=0;
- if(!ssx3_native_numeric_thread_init()||!sampled_views()||!rider_sampling()||!board_sampling()||!ribbon_sampling()||!particle_sampling()||!ssx3_menu_mesh_scene_construct(&scene))goto done;
+ if(!ssx3_native_numeric_thread_init()||!lens_timing()||!sampled_views()||!rider_sampling()||!board_sampling()||!ribbon_sampling()||!particle_sampling()||!ssx3_menu_mesh_scene_construct(&scene))goto done;
  scene->pose_count=1;scene->pose_current=calloc(1,sizeof *scene->pose_current);scene->scaled_pose=calloc(1,sizeof *scene->scaled_pose);
  scene->bone_transforms=calloc(1,sizeof *scene->bone_transforms);scene->weight_count=2;
  scene->weights=calloc(2,sizeof *scene->weights);scene->weight_initialized=calloc(2,1);
