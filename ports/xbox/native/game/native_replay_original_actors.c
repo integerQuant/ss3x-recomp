@@ -75,7 +75,6 @@ static int actor(struct actor_import *o)
  unsigned char prefix[26];int e=take(o,prefix,8);if(e)return e;uint32_t kind=word(prefix)&65535u;
  if(kind==18){e=put(o,prefix,8);if(e)return e;return copy(o,512);}
  if(kind==6||kind==12||kind>22)return ENOTSUP;
- if(kind==22)return ENOTSUP;
  e=take(o,prefix+8,8);if(e)return e;
  if(kind==0||(kind>=1&&kind<=4)||kind==13||kind==14||kind==17){
   e=take(o,prefix+16,10);if(e)return e;e=put(o,prefix,sizeof prefix);if(e)return e;
@@ -86,6 +85,7 @@ static int actor(struct actor_import *o)
   return kind==2?copy(o,4):kind==3?copy(o,24):0;
  }
  e=put(o,prefix,16);if(e)return e;
+ if(kind==22){o->to->xbox_fade_records=1;return 0;}
  if(kind==5){unsigned char head[36];e=take(o,head,sizeof head);if(e)return e;uint32_t count=word(head);
   if(count>INT32_MAX)return ERANGE;e=ssx3_grid_deform_geometry_count((int32_t)count);if(e)return e;
   uint32_t available;e=ssx3_replay_frame_remaining(o->from,&available);if(e)return e;if((uint64_t)count*80u+48u>available)return ENODATA;

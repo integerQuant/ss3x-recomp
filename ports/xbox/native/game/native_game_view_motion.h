@@ -4,6 +4,7 @@
 #include "native_game_view_curve.h"
 /* Process-owned live 2F79F0..2F7AAC: authored camera curve key pairs. */
 struct ssx3_game_view_motion_keys {float time,value;};
+float ssx3_game_view_remap(float low,float high,float value);
 float ssx3_game_view_smooth_remap(float low,float high,float value);
 struct ssx3_game_view_motion_tuning {
  struct ssx3_game_view_motion_keys first[12],second[12];

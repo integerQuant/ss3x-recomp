@@ -746,11 +746,28 @@ int ssx3_grid_fade_replay_write(const struct ssx3_grid_disabled_actor *a,struct 
  }
  return 0;
 }
+static int restore_xbox_fade(const struct ssx3_grid_script_actor_services *s,struct ssx3_replay_frame *f)
+{
+ unsigned char header[16];int e=ssx3_replay_frame_read(f,header,sizeof header);if(e)return e;
+ uint32_t type=debris_read32(header);if((type&65535u)!=22)return EILSEQ;
+ uint32_t handle=debris_read32(header+8);if(handle==UINT32_MAX)return ENODATA;
+ struct ssx3_grid_object *object=ssx3_grid_replay_object(s->world,s->object_pool,handle);
+ if(!object)return ENODATA;
+ if(object->retired||(object->actor&&object->actor->object==object))return EBUSY;
+ struct ssx3_grid_actor actor={.source_class=22,.source_flags=(uint16_t)(type>>16),.source_id=debris_read32(header+4),
+  .object=object,.kind=SSX3_GRID_ACTOR_DISABLED,.bound=1};
+ uint32_t old=object->draw.lighting_subject.flags,saved=debris_read32(header+12);
+ object->actor=&actor;
+ object->draw.lighting_subject.flags=old^((saved^old)&0xfcffu);
+ ssx3_grid_actor_destroy_binding(&actor);
+ return 0;
+}
 int ssx3_grid_fade_replay_restore(struct ssx3_grid_disabled_actor **out,const struct ssx3_grid_script_actor_services *s,unsigned bucket,struct ssx3_replay_frame *f)
 {
  if(!out||*out||!s||!s->world||!s->actors||!s->actors->changes||!s->process||!s->render||!f||f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1)return EINVAL;
  if(bucket!=1||s->world->closing)return EBUSY;
  if(s->world->world!=s->render||!s->process->gameplay||!s->process->gameplay->world||&s->process->gameplay->world->parent.grid.world!=s->world)return ENODATA;
+ if(f->xbox_fade_records)return restore_xbox_fade(s,f);
  unsigned char header[44],part[64];int e=ssx3_replay_frame_read(f,header,sizeof header);if(e)return e;
  uint32_t type=debris_read32(header);if((type&0xffffu)!=22)return EINVAL;
  struct ssx3_grid_object *object=ssx3_grid_replay_object(s->world,s->object_pool,debris_read32(header+8));

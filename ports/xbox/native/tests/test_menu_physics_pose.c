@@ -1,3 +1,8 @@
+#include "native_game_view.h"
+#include "native_game_view_layout.h"
+#include "native_gameplay_owner.h"
+#include "native_player_manager.h"
+#include "native_player_course_trigger_event.h"
 #include "native_gameplay_overlay.h"
 #include "native_loading_ui.h"
 #include "native_player_contact_physics.h"
@@ -45,6 +50,7 @@
 #include <errno.h>
 #include <math.h>
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 static int physics_pose_commit(struct ssx3_menu_mesh_scene *scene,struct ssx3_native_physics_stamp *time)
 {
@@ -698,6 +704,81 @@ static int loading_layout(void)
 done:
  free(r);free(g);return ok;
 }
+static int replay_trigger_views(struct ssx3_render_world *w,struct ssx3_game_view_process *p,struct ssx3_player *rider)
+{
+ static const int32_t selections[][2]={{32,32},{4,7},{13,13},{18,18}};
+ struct ssx3_native_gameplay_state *game=calloc(1,sizeof *game);
+ struct ssx3_player_manager *players=calloc(1,sizeof *players);
+ struct ssx3_game_view_chase chase={0};struct ssx3_game_view_chase_controller controller={0};
+ struct ssx3_native_game_view_layout views={.controllers={&controller},.camera_count=1};
+ struct ssx3_game_view view={.game=game};struct ssx3_game_splash_views splash={0};
+ struct ssx3_game_view_replay_operation op={0};
+ int ok=0,finished=0;
+ if(!game||!players)goto done;
+ game->views=&views;game->players=players;
+ if(ssx3_game_view_chase_construct(&chase,rider,p,w,w->normalization_refinement,w->normalization_half)||
+    ssx3_game_view_controller_construct(&controller,&chase,&view,&splash,0))goto done;
+ for(size_t i=0;i<sizeof selections/sizeof selections[0];i++){
+  struct ssx3_course_trigger_event event={.selection=selections[i][0]};
+  players->tick+=4;
+  if(ssx3_game_view_controller_replay_override(&op,&controller,94,players->tick,&finished)||!finished||
+     ssx3_course_trigger_event_dispatch(&event,rider,game)||controller.last_added!=94||
+     controller.requested!=selections[i][1]||controller.algorithms->count!=1||
+     ssx3_game_view_controller_replay_override(&op,&controller,93,players->tick+1,&finished)||!finished||
+     controller.last_added!=selections[i][1]||ssx3_game_view_algorithms_frame(controller.algorithms,players->tick+2))goto done;
+  event.selection=42;
+  if(ssx3_course_trigger_event_dispatch(&event,rider,game)||controller.last_added!=p->preferred_camera[0]||
+     controller.algorithms->count!=1||controller.pending_algorithm||controller.replay_busy)goto done;
+ }
+ ok=1;
+done:
+ if(op.stage)ssx3_game_view_controller_replay_abort(&op,&finished);
+ if(ssx3_game_view_controller_close(&controller)||ssx3_game_view_chase_close(&chase)||rider->camera_borrowers)ok=0;
+ free(players);free(game);return ok;
+}
+static int replay_camera_motion(struct ssx3_render_world *w,struct ssx3_game_view_process *process)
+{
+ static const int32_t ids[]={7,9,10,13,18,19,20,21,22,23,24,25,32,33,34,35,36,37,38,39,40,41};
+ struct ssx3_player rider={0},second={0};
+ float head[1][8]={{10,20,120,1,0,0,0,1}};
+ struct ssx3_menu_mesh_scene scene={.pose_count=1,.bone_transforms=head};
+ rider.scene_load.scene=&scene;rider.transform[5]=1.0f;rider.velocity[1]=600.0f;
+ if(!replay_trigger_views(w,process,&rider))return 0;
+ second.scene_load.scene=&scene;second.transform[5]=1.0f;second.velocity[1]=500.0f;second.selection_index=1;
+ struct ssx3_game_view_algorithm_list list={0};struct ssx3_game_view_algorithm *camera=NULL;
+ struct ssx3_game_view_algorithm_sample a={0},b={0};
+ int ok=0;float right=0;
+ for(size_t i=0;i<sizeof ids/sizeof ids[0];i++){
+  int32_t id=ids[i];head[0][1]=20;
+  if(ssx3_game_view_algorithm_create_replay_selection(&rider,process,w,w->normalization_refinement,w->normalization_half,id,&camera)||
+     ssx3_game_view_algorithm_selection(camera)!=(id==10?9:id)||
+     ssx3_game_view_algorithms_insert(&list,&camera,i?0.5f:1.0f,1,0)||camera||
+     ssx3_game_view_algorithm_reset(list.first->algorithm,0)||ssx3_game_view_algorithms_frame(&list,1)||
+     ssx3_game_view_algorithms_pose(&list,w,&a)||list.count!=(i?2u:1u)||rider.camera_borrowers!=list.count||
+     ssx3_game_view_algorithms_frame(&list,2)||list.count!=1||
+     ssx3_game_view_algorithm_sample(list.first->algorithm,w,&a))goto done;
+  for(unsigned j=0;j<4;j++)if(!isfinite(a.position[j])||!isfinite(a.target[j])||!isfinite(a.orientation[j]))goto done;
+  if(!isfinite(a.projection[0])||a.projection[0]<=0)goto done;
+  if(id==9)right=a.position[0]-head[0][0];
+  if(id==10&&right*(a.position[0]-head[0][0])>=0)goto done;
+  if(id==18&&(a.position[0]>=a.target[0]||fabsf(a.position[1]-a.target[1])>0.01f))goto done;
+  if(id==32&&a.position[1]<=a.target[1])goto done;
+  head[0][1]+=65;
+  if(ssx3_game_view_algorithms_frame(&list,3)||ssx3_game_view_algorithm_sample(list.first->algorithm,w,&b)||
+     !isfinite(b.target[1])||a.target[1]==b.target[1])goto done;
+  if(id==7&&(memcmp(a.position,b.position,sizeof a.position)||b.target[1]!=head[0][1]))goto done;
+  if(id==13&&(b.position[1]==a.position[1]||b.position[1]-a.position[1]>=65))goto done;
+  if(ssx3_game_view_algorithm_retarget(list.first->algorithm,&rider,&second)||rider.camera_borrowers||second.camera_borrowers!=1||
+     ssx3_game_view_algorithm_reset_player(list.first->algorithm,1,4)||
+     ssx3_game_view_algorithm_retarget(list.first->algorithm,&second,&rider)||second.camera_borrowers)goto done;
+ }
+ ok=1;
+done:
+ if(!ok&&list.first)fprintf(stderr,"REPLAY_CAMERA_MOTION selection=%d count=%u\n",ssx3_game_view_algorithm_selection(list.first->algorithm),list.count);
+ if(camera&&ssx3_game_view_algorithm_destroy(&camera))ok=0;
+ if(ssx3_game_view_algorithms_close(&list)||rider.camera_borrowers||second.camera_borrowers)ok=0;
+ return ok;
+}
 static int replay_chase_cameras(void)
 {
  struct ssx3_render_world w={0};ssx3_render_world_initialize(&w);
@@ -710,7 +791,7 @@ static int replay_chase_cameras(void)
   if(e||!camera||rider.camera_borrowers!=1||ssx3_game_view_algorithm_selection(camera)!=selections[i][1])return 0;
   if(ssx3_game_view_algorithm_destroy(&camera)||camera||rider.camera_borrowers)return 0;
  }
- return ssx3_game_view_algorithm_selection_preflight(&rider,&process,0x45)==ENOTSUP;
+ return ssx3_game_view_algorithm_selection_preflight(&rider,&process,0x45)==ENOTSUP&&replay_camera_motion(&w,&process);
 }
 static int flight_samples(void)
 {

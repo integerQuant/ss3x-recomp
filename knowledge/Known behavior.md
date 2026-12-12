@@ -169,7 +169,30 @@ rejected those aliases. Both admission and creation now resolve them,
 including the standard chase camera for zero. Failures record the camera
 and step. Check the crossing and return from results in an owner run.
 Two other Snow Jam triggers request [Look Back and Idle](Implementation%20gaps.md#replay-cameras).
-Both remain unsupported. They are separate from this crossing.
+The factory used to reject both. It now admits them, including requests
+deferred by a Replay override. Both passed component dispatch and motion
+checks. They are separate from the selection-zero crossing.
+
+## World Script player statistics
+
+The Xbox reads distinct statistics for selectors 16 and 17 in calls 50 and
+79. The [native queries](../ports/xbox/native/game/native_wscript_native_actor.c)
+previously checked for metrics and returned zero. They now read the selected
+rider’s fields. Reset clears both. [Xbox import](../ports/xbox/native/game/native_replay_original_player_aux.c)
+copies the saved words. [Native Replay](../ports/xbox/native/game/native_player_replay_aux.c)
+uses previously zeroed space in the same fixed-size record and retains earlier
+field positions. A CPU check passed reset, native round-trip and both calls
+with distinct values. No nonzero writer during live play or immediate script
+caller was identified. Computed arguments still need investigation.
+
+## Streaming pause capture
+
+A failed capture could leave color clearing disabled until shutdown. The
+[streaming pause owner](../ports/xbox/native/game/native_gameplay_owner.c)
+now disables it only after successful allocation, readback, upload, surface
+release and unlock. The renderer consumes the flag on the subsequent frame.
+A second capture while one is held is refused. Both builds passed. Device
+failure and teardown with a real interrupted capture remain unverified.
 
 ## Three-step disturbance in flight
 

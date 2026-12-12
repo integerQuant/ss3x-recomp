@@ -360,7 +360,8 @@ int ssx3_wscript_invoke_native(struct ssx3_wscript_process *p,unsigned index,con
     result=category==(words[0]==5?0x12u:words[0]==6?0x13u:0x14u);}break;
    case 8:if(!player->metrics)return ENODATA;result=player->metrics->statistics.base_score;break;
    case 9:if(!player->metrics)return ENODATA;memcpy(&result,&player->metrics->statistics.total_score,4);break;
-   case 16:case 17:if(!player->metrics)return ENODATA;break;
+   case 16:if(!player->metrics)return ENODATA;result=player->metrics->statistics.source_130;break;
+   case 17:if(!player->metrics)return ENODATA;result=player->metrics->statistics.source_134;break;
    case 18:{struct ssx3_menu_animation_owner *a=player->load_prefix.animation.animation;
     struct ssx3_player_reset_services reset={0};int e=ssx3_player_manager_course_reset_inputs(m,&reset);
     if(e)return e;if(!a||!a->lists||!reset.animations)return ENODATA;

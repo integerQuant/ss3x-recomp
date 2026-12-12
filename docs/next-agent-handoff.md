@@ -9,21 +9,19 @@ and unrelated sky documentation. Local commits only.
 
 ## Current checkpoint
 
-The [static audit](../knowledge/Implementation%20gaps.md) found four unsupported
-Replay cameras in 19 authored triggers. All 52 shader slots with direct reads
-have native draw families. Indirect use of 11 distinct definitions remains open.
-
-The owner reports smooth play at the latest [timing checkpoint](../knowledge/Gameplay%20status.md#independent-timing).
-The optimized Debug build extends [shadow reach](../knowledge/Graphics%20presentation.md#rider-shadow-distance),
-tests world lights against depth and corrects the animated particle
-trajectory. Both builds and scoped pose and Vulkan checks passed.
-The audit changed documentation only. No gameplay was run.
+All 22 [chase selections](../knowledge/Implementation%20gaps.md#replay-cameras)
+and [Xbox fade cleanup](../knowledge/Replay%20actors.md#original-fade-records)
+are integrated. Both optimized builds passed with scoped camera, actor,
+statistics and signed storage checks. No gameplay was run.
+No missing shader was tied to a draw in the [renderer review](../knowledge/Implementation%20gaps.md#shader-coverage).
 
 ## Next checkpoint
 
-Prioritize [Look Back](../knowledge/Implementation%20gaps.md#replay-cameras)
-for 16 entries, then Idle, Lazy and Direction N. Preserve standard chase
-aliases and recover each camera’s motion, blend and lifetime from Xbox.
+Check Look Back and Idle on Snow Jam, including overrides and return to
+preferred view. Check Lazy and Direction N where those triggers occur.
+Qualify original class 22 import, re-save and reload with an authentic file.
+Trace [player statistics](../knowledge/Known%20behavior.md#world-script-player-statistics)
+and check interrupted streaming capture.
 
 Check [Snow Jam fireworks](../knowledge/Known%20behavior.md#audible-fireworks-without-a-visible-burst)
 at the first ramp and after restart. Check lights behind scenery as the camera

@@ -24,18 +24,18 @@ static void release_references(struct ssx3_replay_frame *f)
 int ssx3_replay_frame_reset_metadata(struct ssx3_replay_frame *f)
 {
  if(!f)return EINVAL;if(f->reference_borrowers||f->reference_owner)return EBUSY;int e=references_valid(f);if(e)return e;release_references(f);
- f->timed_source=NULL;f->timing=SSX3_FRAME_STANDARD;f->flags=0;f->tick=0;f->sequence=-1;for(unsigned i=0;i<4;i++)f->offsets[i]=-1;
+ f->timed_source=NULL;f->timing=SSX3_FRAME_STANDARD;f->xbox_fade_records=0;f->flags=0;f->tick=0;f->sequence=-1;for(unsigned i=0;i<4;i++)f->offsets[i]=-1;
  f->write_cursor=f->read_cursor=NULL;f->bytes=0;return 0;
 }
 void ssx3_replay_frame_initialize(struct ssx3_replay_frame *f)
 {
- f->next=f->previous=NULL;f->payload=NULL;f->capacity=0;f->encoding=SSX3_REPLAY_FRAME_UNSET;f->program_refs=NULL;f->program_count=f->program_capacity=0;f->collision_refs=NULL;f->collision_count=f->collision_capacity=0;f->reference_owner=NULL;f->reference_borrowers=f->borrowed_bytes=0;f->timed_source=NULL;f->timing=SSX3_FRAME_STANDARD;f->flags=0;f->tick=0;f->sequence=-1;for(unsigned i=0;i<4;i++)f->offsets[i]=-1;f->write_cursor=f->read_cursor=NULL;f->bytes=0;
+ f->next=f->previous=NULL;f->payload=NULL;f->capacity=0;f->encoding=SSX3_REPLAY_FRAME_UNSET;f->program_refs=NULL;f->program_count=f->program_capacity=0;f->collision_refs=NULL;f->collision_count=f->collision_capacity=0;f->reference_owner=NULL;f->reference_borrowers=f->borrowed_bytes=0;f->timed_source=NULL;f->timing=SSX3_FRAME_STANDARD;f->xbox_fade_records=0;f->flags=0;f->tick=0;f->sequence=-1;for(unsigned i=0;i<4;i++)f->offsets[i]=-1;f->write_cursor=f->read_cursor=NULL;f->bytes=0;
 }
 int ssx3_replay_frame_allocate(struct ssx3_replay_frame *f,uint32_t capacity)
 {
  if(!f||!capacity)return EINVAL;if(f->payload||f->program_refs||f->collision_refs||f->reference_owner||f->reference_borrowers)return EBUSY;
  unsigned char *bytes=malloc(capacity);if(!bytes)return ENOMEM;
- f->payload=f->write_cursor=f->read_cursor=bytes;f->capacity=capacity;f->bytes=0;f->borrowed_bytes=0;f->encoding=SSX3_REPLAY_FRAME_NATIVE_V1;return 0;
+ f->payload=f->write_cursor=f->read_cursor=bytes;f->capacity=capacity;f->bytes=0;f->borrowed_bytes=0;f->xbox_fade_records=0;f->encoding=SSX3_REPLAY_FRAME_NATIVE_V1;return 0;
 }
 int ssx3_replay_frame_bind(struct ssx3_replay_frame *f,unsigned char *bytes,uint32_t count)
 {
@@ -49,18 +49,18 @@ int ssx3_replay_frame_bind_native(struct ssx3_replay_frame *f,struct ssx3_replay
  if(f->payload||f->program_refs||f->collision_refs||f->reference_owner||f->reference_borrowers)return EBUSY;
  uintptr_t base=(uintptr_t)owner->payload,ptr=(uintptr_t)bytes;if(ptr<base||ptr-base>owner->bytes||count>owner->bytes-(ptr-base))return ERANGE;
  if(owner->reference_borrowers==UINT_MAX)return EOVERFLOW;++owner->reference_borrowers;
- f->payload=f->read_cursor=bytes;f->write_cursor=NULL;f->capacity=f->bytes=count;f->borrowed_bytes=1;f->reference_owner=owner;f->encoding=SSX3_REPLAY_FRAME_NATIVE_V1;return 0;
+ f->payload=f->read_cursor=bytes;f->write_cursor=NULL;f->capacity=f->bytes=count;f->borrowed_bytes=1;f->reference_owner=owner;f->xbox_fade_records=owner->xbox_fade_records;f->encoding=SSX3_REPLAY_FRAME_NATIVE_V1;return 0;
 }
 int ssx3_replay_frame_close(struct ssx3_replay_frame *f)
 {
  if(!f)return EINVAL;if(f->reference_borrowers)return EBUSY;int e=references_valid(f);if(e)return e;
  if(f->reference_owner){if(!f->reference_owner->reference_borrowers)return EINVAL;--f->reference_owner->reference_borrowers;f->reference_owner=NULL;}
  release_references(f);if(!f->borrowed_bytes)free(f->payload);f->payload=f->write_cursor=f->read_cursor=NULL;
- f->capacity=0;f->bytes=0;f->borrowed_bytes=0;f->timed_source=NULL;f->timing=SSX3_FRAME_STANDARD;f->encoding=SSX3_REPLAY_FRAME_UNSET;return 0;
+ f->capacity=0;f->bytes=0;f->borrowed_bytes=0;f->timed_source=NULL;f->timing=SSX3_FRAME_STANDARD;f->xbox_fade_records=0;f->encoding=SSX3_REPLAY_FRAME_UNSET;return 0;
 }
 void ssx3_replay_frame_rewind_read(struct ssx3_replay_frame *f){f->read_cursor=f->payload;}
 int ssx3_replay_frame_rewind_write(struct ssx3_replay_frame *f)
-{if(!f||!f->payload)return EINVAL;if(f->reference_borrowers||f->reference_owner)return EBUSY;int e=references_valid(f);if(e)return e;if(f->capacity>UINTPTR_MAX-(uintptr_t)f->payload)return EOVERFLOW;release_references(f);f->write_cursor=f->payload;f->bytes=0;return 0;}
+{if(!f||!f->payload)return EINVAL;if(f->reference_borrowers||f->reference_owner)return EBUSY;int e=references_valid(f);if(e)return e;if(f->capacity>UINTPTR_MAX-(uintptr_t)f->payload)return EOVERFLOW;release_references(f);f->xbox_fade_records=0;f->write_cursor=f->payload;f->bytes=0;return 0;}
 int ssx3_replay_frame_program_id(struct ssx3_replay_frame *f,const struct ssx3_wscript_program *program,uint32_t *id)
 {
  if(!f||!f->payload||!program||!program->catalog_owner||!id||f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1)return EINVAL;if(f->reference_owner||f->reference_borrowers)return EBUSY;

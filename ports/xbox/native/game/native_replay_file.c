@@ -23,6 +23,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+enum {FRAME_STANDARD_TAG=0x11111113,FRAME_TIMED_TAG=0x11111114,FRAME_XBOX_FADE_TAG=0x11111115};
 enum {EXPANSION_LIMIT=32*SSX3_REPLAY_MIB,FILE_PREFIX=SSX3_GAME_SAVE_STATE_BYTES,FRAME_CAPACITY=0x14000,INPUT_CAPACITY=4096};
 struct ssx3_replay_file_capture {struct ssx3_replay_frame *loans[16];unsigned count;unsigned char *bytes;const struct ssx3_wscript_program **programs;size_t program_count,program_capacity;struct ssx3_grid_record12 **collisions;size_t collision_count,collision_capacity;int error;};
 struct ssx3_replay_file_image {struct ssx3_replay_timed_state *candidate;struct ssx3_replay_original_file *original;struct ssx3_wscript_program_catalog *catalog;const struct ssx3_wscript_program **programs;size_t program_count;uint32_t *program_uses,*program_identities;struct ssx3_grid_record12 **collisions;size_t collision_count;uint32_t *collision_uses;struct ssx3_replay_frame frames[16];struct ssx3_replay_input_record *input[2];uint32_t counts[2],frame_count;int error;unsigned failed;};
@@ -200,6 +201,7 @@ int ssx3_native_replay_file_encode(struct ssx3_native_replay *r,struct ssx3_nati
  struct ssx3_replay_file_capture *c=calloc(1,sizeof *c);if(!c)return ENOMEM;r->file_capture=c;int e=0;
  for(struct ssx3_replay_frame *f=r->frames.recorded.first;f;f=f->next){if(f==r->saved_frame)continue;
   if(c->count>=10||f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1||!f->payload||!f->bytes||f->bytes>(timed?SSX3_REPLAY_TIMED_FRAME_CAPACITY:FRAME_CAPACITY)||f->bytes>f->capacity||f->reference_borrowers==UINT_MAX){e=EILSEQ;goto fail;}
+  if(timed&&f->xbox_fade_records){e=EILSEQ;goto fail;}
   if(timed){e=ssx3_replay_timed_state_validate(f,&r->physical_inputs,c->count);if(e)goto fail;}
   else if(f->timing!=SSX3_FRAME_STANDARD){e=ENOTSUP;goto fail;}
   c->loans[c->count++]=f;++f->reference_borrowers;
@@ -219,7 +221,7 @@ int ssx3_native_replay_file_encode(struct ssx3_native_replay *r,struct ssx3_nati
   e=write32(&w,source.world_identity);if(!e)e=write32(&w,source.category);if(!e)e=write32(&w,source.offset);if(!e)e=write32(&w,source.active);if(!e)e=write32(&w,identity);if(!e)e=write32(&w,(uint32_t)code_bytes);if(!e)e=write_block(&w,code,code_bytes);free(code);if(e)goto fail;}
  for(size_t i=0;i<c->collision_count;i++){uint32_t selector;const void *body=NULL;size_t size=0;e=ssx3_grid_record12_replay_export(c->collisions[i],&selector,&body,&size);if(e)goto fail;
   if(size>UINT32_MAX){e=EOVERFLOW;goto fail;}e=write32(&w,selector);if(!e)e=write32(&w,(uint32_t)size);if(!e)e=write_block(&w,body,size);if(e)goto fail;}
- for(unsigned i=0;i<c->count;i++){struct ssx3_replay_frame *f=c->loans[i];const struct ssx3_replay_frame *dictionary=f->reference_owner?f->reference_owner:f;e=write32(&w,timed?0x11111114:0x11111113);if(!e)e=write32(&w,f->bytes);if(!e)e=write32(&w,(uint32_t)f->tick);if(!e)e=write32(&w,(uint32_t)f->sequence);if(!e)e=write32(&w,f->flags);for(unsigned j=0;!e&&j<4;j++)e=write32(&w,(uint32_t)f->offsets[j]);if(!e)e=write32(&w,(uint32_t)dictionary->program_count);
+ for(unsigned i=0;i<c->count;i++){struct ssx3_replay_frame *f=c->loans[i];const struct ssx3_replay_frame *dictionary=f->reference_owner?f->reference_owner:f;e=write32(&w,timed?FRAME_TIMED_TAG:f->xbox_fade_records?FRAME_XBOX_FADE_TAG:FRAME_STANDARD_TAG);if(!e)e=write32(&w,f->bytes);if(!e)e=write32(&w,(uint32_t)f->tick);if(!e)e=write32(&w,(uint32_t)f->sequence);if(!e)e=write32(&w,f->flags);for(unsigned j=0;!e&&j<4;j++)e=write32(&w,(uint32_t)f->offsets[j]);if(!e)e=write32(&w,(uint32_t)dictionary->program_count);
   for(size_t j=0;!e&&j<dictionary->program_count;j++){uint32_t id;e=program_id(c,dictionary->program_refs[j],&id);if(!e)e=write32(&w,id);}if(!e)e=write32(&w,(uint32_t)dictionary->collision_count);
   for(size_t j=0;!e&&j<dictionary->collision_count;j++){uint32_t id;e=collision_id(c,dictionary->collision_refs[j],&id);if(!e)e=write32(&w,id);}if(!e)e=write_block(&w,f->payload,f->bytes);if(e)goto fail;}
  for(unsigned i=0;i<2;i++){struct ssx3_replay_input_channel *ch=NULL;e=ssx3_native_replay_human_channel(r,g,i,&ch);if(e)goto fail;
@@ -295,8 +297,8 @@ static int read_native_image(struct ssx3_replay_file_image *image,const unsigned
    if(raw<16||raw>EXPANSION_LIMIT-q.expanded||q.at>q.size||q.size-q.at<12){e=EILSEQ;goto fail;}uint32_t stored=get32(q.bytes+q.at),codec=get32(q.bytes+q.at+8);
    if(stored>q.size-q.at-12||(codec==0&&stored!=raw)||(codec==1&&(uint64_t)raw>(uint64_t)stored*257u)||codec>1){e=EILSEQ;goto fail;}
    void *body=malloc(raw);if(!body){e=ENOMEM;goto fail;}e=read_block(&q,body,raw);if(!e)e=ssx3_grid_record12_replay_import(&image->collisions[i],cache,selector,body,raw);free(body);if(e)goto fail;image->collision_count++;}}
- for(unsigned i=0;i<image->frame_count;i++){uint32_t magic,n,word,refs;struct ssx3_replay_frame *f=&image->frames[i];e=read32(&q,&magic);if(!e)e=read32(&q,&n);if(e)goto fail;if(magic!=(track?0x11111114u:0x11111113u)||!n||n>(track?SSX3_REPLAY_TIMED_FRAME_CAPACITY:FRAME_CAPACITY)){e=EILSEQ;goto fail;}
-  e=ssx3_replay_frame_allocate(f,track?SSX3_REPLAY_TIMED_FRAME_CAPACITY:FRAME_CAPACITY);if(e)goto fail;f->encoding=SSX3_REPLAY_FRAME_NATIVE_V1;f->timing=track?SSX3_FRAME_SPLIT:SSX3_FRAME_STANDARD;
+ for(unsigned i=0;i<image->frame_count;i++){uint32_t magic,n,word,refs;struct ssx3_replay_frame *f=&image->frames[i];e=read32(&q,&magic);if(!e)e=read32(&q,&n);if(e)goto fail;if((track?magic!=FRAME_TIMED_TAG:magic!=FRAME_STANDARD_TAG&&magic!=FRAME_XBOX_FADE_TAG)||!n||n>(track?SSX3_REPLAY_TIMED_FRAME_CAPACITY:FRAME_CAPACITY)){e=EILSEQ;goto fail;}
+  e=ssx3_replay_frame_allocate(f,track?SSX3_REPLAY_TIMED_FRAME_CAPACITY:FRAME_CAPACITY);if(e)goto fail;f->encoding=SSX3_REPLAY_FRAME_NATIVE_V1;f->timing=track?SSX3_FRAME_SPLIT:SSX3_FRAME_STANDARD;f->xbox_fade_records=magic==FRAME_XBOX_FADE_TAG;
   e=read32(&q,&word);if(!e)memcpy(&f->tick,&word,4);if(!e)e=read32(&q,&word);if(!e)memcpy(&f->sequence,&word,4);if(!e)e=read32(&q,&f->flags);for(unsigned j=0;!e&&j<4;j++){e=read32(&q,&word);if(!e)memcpy(f->offsets+j,&word,4);}if(!e)e=read32(&q,&refs);if(e)goto fail;
   if(refs>count||refs>(q.size-q.at)/4){e=EILSEQ;goto fail;}for(uint32_t j=0;j<refs;j++){uint32_t id,local;e=read32(&q,&id);if(e)goto fail;if(id>=count){e=EILSEQ;goto fail;}++image->program_uses[id];e=ssx3_replay_frame_program_id(f,image->programs[id],&local);if(e)goto fail;if(local!=j+1u){e=EILSEQ;goto fail;}}
   if(version>=3){uint32_t collision_refs;e=read32(&q,&collision_refs);if(e)goto fail;if(collision_refs>image->collision_count||q.at>q.size||collision_refs>(q.size-q.at)/4){e=EILSEQ;goto fail;}

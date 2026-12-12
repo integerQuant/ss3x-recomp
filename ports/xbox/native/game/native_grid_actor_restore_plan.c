@@ -121,7 +121,8 @@ static int actor(struct scan *s)
   if(count<3||count>INT32_MAX)return ERANGE;const unsigned char *nodes;
   e=take(s,(uint64_t)count*(kind==20?80u:96u),&nodes);if(e)return e;
   if(kind==20)for(uint32_t i=0;i<count;i++){e=reference(s,word(nodes+(size_t)i*80u+64u),0);if(e)return e;}
- }else if(kind==22){const unsigned char *header;e=take(s,28,&header);if(e)return e;e=take(s,(uint64_t)word(header+24)*64u,NULL);}
+ }else if(kind==22&&s->plan->backing.xbox_fade_records)e=0;
+ else if(kind==22){const unsigned char *header;e=take(s,28,&header);if(e)return e;e=take(s,(uint64_t)word(header+24)*64u,NULL);}
  else return ENOTSUP;
  if(e)return e;a->record.bytes=s->at-a->record.offset;return 0;
 }
@@ -203,6 +204,7 @@ int ssx3_grid_actor_restore_plan_open(struct ssx3_replay_frame *frame,unsigned b
  uint32_t remaining;int e=ssx3_replay_frame_remaining(frame,&remaining);if(e)return e;if(remaining<8)return ENODATA;
  struct ssx3_grid_actor_restore_plan *plan=calloc(1,sizeof *plan);if(!plan)return ENOMEM;
  struct ssx3_replay_frame *owner=frame->reference_owner?frame->reference_owner:frame;
+ if(owner->xbox_fade_records&&owner->timing!=SSX3_FRAME_STANDARD){free(plan);return EILSEQ;}
  e=ssx3_replay_frame_bind_native(&plan->backing,owner,frame->payload,frame->bytes);if(e){free(plan);return e;}
  plan->start=frame->bytes-remaining;
  struct scan s={.plan=plan,.payload=plan->backing.payload,.at=plan->start,.end=plan->backing.bytes};

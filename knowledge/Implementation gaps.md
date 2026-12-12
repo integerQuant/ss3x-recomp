@@ -1,19 +1,18 @@
 # Implementation gaps
 
-The strongest confirmed gap is in Replay. Shipped course data requests four
-chase cameras the native factory rejects. Two World Script queries also differ
-from the Xbox code, with no confirmed caller yet. The renderer review found a
-native draw family for every shader slot with a direct read in the Xbox code.
-
-This static review compared the USA Xbox executable, course and asset data,
-native callers and Vulkan sources. It did not measure gameplay or rendered output.
+The review compared the USA Xbox executable, course and asset data, native
+callers and Vulkan sources. The native port now handles the chase camera
+selections and statistics reads identified here. Original fade records and
+streaming capture failures have dedicated handling. Component checks cover
+specific paths. Gameplay, original saved files and rendered output still need
+qualification.
 
 ## Replay cameras
 
 Of 846 version 7 trigger records decoded from `bam.big`, 832 match the
 [Replay mask](../ports/xbox/native/game/native_replay_timeline.c). In 11 course
-sections, 19 of those records request unsupported cameras on entry. No direct
-exit request in this set selects an unsupported camera. Identifiers are local
+sections, 19 of those records request one of four previously missing cameras
+on entry. No direct exit request in this set selects one of them. IDs are local
 to a section. The [event decoder](../ports/xbox/native/game/native_player_course_trigger_event.c)
 translates the stored value before calling the controller.
 
@@ -27,22 +26,31 @@ translates the stored value before calling the controller.
 A [trigger](../ports/xbox/native/game/native_player_course_trigger.c) requires
 an eligible local rider with view and animation events enabled to enter the
 volume. A [controller override](../ports/xbox/native/game/native_game_view_controller.c)
-can defer the request. When the [camera factory](../ports/xbox/native/game/native_game_view_algorithm.c)
-receives one of these selections, it returns `ENOTSUP` and the trigger update
-retains the error. The counts describe authored requests. Actual crossings
-and any playback interruptions still need observation.
+can defer the request. The [camera factory](../ports/xbox/native/game/native_game_view_algorithm.c)
+resolves all four requests, including the stored value 4 that maps to Idle.
+Event types 1 and 2 have their own camera implementation. Returning to the
+preferred camera and the [Snow Jam selection zero](Known%20behavior.md#snow-jam-automatic-replay-camera)
+remain separate paths.
 
-The 98-entry Xbox dispatch table also has chase constructors for Mid Right and
-Mid Left (9–10), the other compass directions (19–25), eight relative directions
-(33–40) and Matrix (41). Together with the four above, 22 chase selections lack
-native support. The other 18 need caller evidence. Event types 1 and 2 have
-their own camera implementation. Returning to the preferred camera and the
-[Snow Jam selection zero](Known%20behavior.md#snow-jam-automatic-replay-camera)
-already have native handling.
+The Xbox table includes another 18 chase selections. All 22 now have
+[process settings](../ports/xbox/native/game/native_game_view_process.c) and
+use the existing target, blend, retirement and retargeting logic.
 
-Start with Look Back. Recover its original target, initialization, reset,
-motion, blending, interruption and retirement. Follow with Idle, Lazy and
-Direction N using their own behavior. Preserve the existing chase aliases.
+| Selections | Motion |
+| --- | --- |
+| Idle (7) | Keeps the eye fixed and changes the field of view with rider distance. |
+| Mid Right and Mid Left (9–10) | Shift the eye and target to opposite sides of the chase path. Both publish ID 9 on Xbox. |
+| Lazy (13) | Follows the head with distance-dependent smoothing. |
+| Compass (18–25) | Rotates horizontal separation around world up in 45-degree increments. |
+| Look Back (32) | Moves the eye past the target and projects the head onto the new sight line. |
+| Relative (33–40) | Reuses the velocity-relative orbit with eight different angles. |
+| Matrix (41) | Advances a rotating view with its own radius, height and angular rate. |
+
+The [CPU checks](../ports/xbox/native/tests/test_menu_physics_pose.c) exercised
+all 22 through motion, blending, target replacement, reset and release.
+The four shipped values also passed event dispatch with a deferred request,
+return to automatic mode and restoration of the preferred camera. Actual
+volume crossings, the other 18 callers and visual agreement remain open.
 
 ## Shader coverage
 
@@ -65,9 +73,13 @@ in the [draw dispatcher](../ports/xbox/runtime/gpu_vulkan_runtime_draw.c).
 
 The remaining seven vertex and eight pixel slots have no direct read in the
 examined code. Three pixel definitions exactly match directly referenced ones.
-Two more match each other. That leaves **11 distinct definitions** to trace for
-indirect use. The separate disk files `patchvs.xvu` and `patchps.xpu` have
-no identified loader caller. Neither search establishes a missing active shader.
+Two more match each other. That leaves **11 distinct definitions** without
+an identified draw. A scan of the mapped image found no additional slot
+access through the examined indexed loads, definition pointers or tables.
+The two disk helpers have no direct caller or stored function address in the
+examined image. Neither `patchvs.xvu` nor `patchps.xpu` appeared there by
+name or complete byte content. A computed reference remains possible.
+Require a draw or loader caller before adding a shader.
 
 One apparent omission is the separate surface blend program. With reflection
 disabled, the Xbox and native patch producers both select the same surface
@@ -80,11 +92,13 @@ for the actual verification scope of lighting, animated points and shadows.
 
 ## Conditional differences
 
-| Area | Evidence and next step |
-| --- | --- |
-| World Script player statistics | For native calls 50 and 79, selectors 16 and 17 read two distinct statistics on Xbox. The [native query](../ports/xbox/native/game/native_wscript_native_actor.c) checks that metrics exist and leaves the result at zero. No immediate use of either selector appeared in the reviewed calls. Trace computed arguments and the original field writers. |
-| Original Replay import | The [actor importer](../ports/xbox/native/game/native_replay_original_actors.c) rejects class 22. Original serialization lacks the extra fade state used by live native snapshots. Establish reconstruction from an authentic save and original initialization. Alternate-mode roster and Human input recording also need a producer. See [Replay](Replay.md) for timed Autoload and roster limits. |
-| Streaming pause | [Capture](../ports/xbox/native/game/native_gameplay_owner.c) disables color clearing before allocation and readback. A failure can leave it disabled until teardown. The error stops further updates and teardown restores clearing. Review recovery before permitting retries. No visible failure was established. |
+- [Player statistics and capture failures](Known%20behavior.md#world-script-player-statistics)
+  have native handling. The statistics still need evidence of a nonzero live
+  writer and a shipped script using either selector.
+- [Xbox fade records](Replay%20actors.md#original-fade-records) need a genuine
+  saved file for end-to-end qualification. Alternate-mode roster and Human
+  input recording also need an identified producer. See [Replay](Replay.md)
+  for timed Autoload and roster limits.
 
 ## Other evidence and limits
 

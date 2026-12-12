@@ -518,7 +518,7 @@ NativeV1 files have an explicit native format; Original files use their authenti
 Huffman decoder and typed conversion before native restoration. Player/Focus,
 module, Script, service, actor and scalar conversion are integrated. Complete
 Roller physics, controller, query and rendering consumers are integrated, unverified.
-Actor/consumer staging is integrated; Original fade data lacks required state.
+Actor staging includes [original fade cleanup](Replay%20actors.md#original-fade-records).
 Original data that lost meaningful state cannot acquire invented replacement values.
 
 Save cancellation retires the real context/device and manager write owners

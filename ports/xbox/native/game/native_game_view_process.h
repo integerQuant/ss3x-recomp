@@ -5,7 +5,10 @@
 #include "native_game_view_recovery.h"
 /*609E0/60A90/60D60 share calculation code, not their mutable class data.
  * Keys and common heading/mode5 settings remain shared process producers. */
+enum ssx3_chase_path {SSX3_CHASE_STANDARD,SSX3_CHASE_COMPASS,SSX3_CHASE_LOOK_BACK};
 struct ssx3_game_view_chase_tuning {
+ enum ssx3_chase_path path;
+ float side_offset,target_shift;
  struct ssx3_game_view_distance_tuning distance;
  struct ssx3_game_view_height_tuning height;
  struct ssx3_game_view_fov_tuning fov;
@@ -38,6 +41,11 @@ struct ssx3_game_view_process {
  struct ssx3_game_view_mode5_tuning mode5;
  struct ssx3_game_view_motion_tuning motion;
  struct ssx3_game_view_chase_tuning close_chase,default_chase,far_chase;
+ struct ssx3_game_view_chase_tuning mid_chase,compass_chase,look_back_chase;
+ struct {float target_height,eye_height,zoom,span;} idle;
+ struct {float target_height,range,near_limit,far_limit,far_retention,near_retention;} lazy;
+ struct {float height,distance,rate,target_height;} matrix_orbit;
+ float look_back_extension;
  float recovery_keys[7];
  float filter_p,filter_i,filter_d;
  float height_smoothing,motion_retention,flag_retention;

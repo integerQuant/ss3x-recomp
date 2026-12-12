@@ -165,10 +165,10 @@ int ssx3_native_gameplay_stream_pause_capture(struct ssx3_native_gameplay_state 
  struct ssx3_graphics *graphics=r->graphics;
  if(!graphics->default_width||!graphics->default_height||graphics->target_width!=graphics->default_width||graphics->target_height!=graphics->default_height)return ERANGE;
  if(!ssx3_renderer_drain(r->owner))return r->native_error?r->native_error:EIO;
- r->clear_color_enabled=0;p->capture_clear_disabled=1;
+ if(p->capture_front||p->capture_clear_disabled||p->active)return EBUSY;
+ if(graphics->target_width>SIZE_MAX/4u/graphics->target_height)return EOVERFLOW;
  size_t pixel_bytes=(size_t)graphics->target_width*graphics->target_height*4u;
  unsigned char *pixels=malloc(pixel_bytes);if(!pixels)return ENOMEM;
- if(p->capture_front){free(pixels);return EBUSY;}
  int error=0,locked=0;
  if(!ssx3_renderer_frame_lock(r))error=EBUSY;else locked=1;
  if(!error&&!ssx3_texture_level_surface(graphics,r->capture_source,0,&p->capture_front))error=EIO;
@@ -190,7 +190,9 @@ int ssx3_native_gameplay_stream_pause_capture(struct ssx3_native_gameplay_state 
  }
  if(p->capture_front&&!ssx3_surface_release(graphics,&p->capture_front)&&!error)error=EIO;
  if(locked&&!ssx3_renderer_frame_unlock(r)&&!error)error=EIO;
- free(pixels);return error;
+ free(pixels);
+ if(!error){r->clear_color_enabled=0;p->capture_clear_disabled=1;}
+ return error;
 }
 int ssx3_native_gameplay_timer_draw(struct ssx3_native_gameplay_state *g,struct ssx3_renderer_process *rp)
 {

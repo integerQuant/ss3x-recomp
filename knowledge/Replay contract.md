@@ -53,8 +53,8 @@ separate alternate-mode guards remain. Qualification still includes real
 timeline/cameras/music and Replay/save UI, signed Native file round-trip and
 saved Playback admission. No genuine Original saved Replay input was established in preserved workspace inputs.
 MenuSys nonempty admission and authentic camera-three input remain explicit
-producer/coverage boundaries; do not invent inputs. Original Fade import refuses
-meaningful state omitted by the original format. Historical class-zero recovery
+producer and coverage boundaries. [Original fade import](Replay%20actors.md#original-fade-records)
+preserves the Xbox restore and cleanup sequence. Historical class-zero recovery
 timeout remains unresolved runtime evidence until the major check.
 
 ## Readiness checkpoint

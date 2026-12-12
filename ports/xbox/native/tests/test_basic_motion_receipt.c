@@ -1,3 +1,17 @@
+#include "native_game_process_context.h"
+#include "native_gameplay_owner.h"
+#include "native_gameplay_world.h"
+#include "native_renderer_owner.h"
+#include "native_grid_actor_change_queue.h"
+#include "native_grid_disabled_actor.h"
+#include "native_player_manager.h"
+#include "native_player_owner.h"
+#include "native_player_replay_aux.h"
+#include "native_process_callbacks.h"
+#include "native_replay_original_actors.h"
+#include "native_rider_metrics.h"
+#include "native_world_resource_slots.h"
+#include "native_wscript_vm.h"
 #include "native_grid_basic_owner.h"
 #include "native_grid_basic_variant.h"
 #include "native_grid_actor_process.h"
@@ -177,12 +191,83 @@ done:
  if(plan&&ssx3_grid_actor_restore_plan_close(&plan))ok=0;
  return !ssx3_replay_frame_close(&frame)&&ok;
 }
+struct replay_import_check {
+ struct ssx3_native_actor *actor;
+ struct ssx3_native_game_process_context process;
+ struct ssx3_native_gameplay_state game;
+ struct ssx3_gameplay_world world;
+ struct ssx3_render_world render;
+ struct ssx3_player_manager players;
+ struct ssx3_player player;
+ int ok;
+};
+static void replay_import_check(void *context)
+{
+ struct replay_import_check *c=context;
+ struct ssx3_replay_frame frame={0},from={0},view={0};struct ssx3_grid_actor_restore_plan *plan=NULL;
+ struct ssx3_grid_actor_restore_record record={0};
+ struct ssx3_process_callbacks callbacks;ssx3_process_callbacks_init(&callbacks,c->actor);
+ struct ssx3_grid_actor_change_queue changes={0};struct ssx3_grid_actor_process actors={.changes=&changes};
+ struct ssx3_grid_object object={0};struct ssx3_world_resource_slot slot={.object=&object};
+ struct ssx3_world_resource_collection shared={0};shared.slots[3]=&slot;shared.count[3]=1;
+ struct ssx3_grid_world *world=&c->world.parent.grid.world;world->shared=&shared;world->world=&c->render;
+ struct ssx3_grid_script_actor_services services={.world=world,.actors=&actors,.process=&c->process,.render=&c->render};
+ c->process.gameplay=&c->game;c->process.callbacks=&callbacks;c->game.process=&c->process;c->game.world=&c->world;
+ uint32_t source[]={2,0,22,37,255,0x3500,19,44,255,0xa500,0,0};
+ if(ssx3_replay_frame_allocate(&frame,512)||ssx3_replay_frame_bind(&from,(unsigned char *)source,sizeof source)||
+    ssx3_replay_original_actors(&c->game,&from,&frame)||!frame.xbox_fade_records||
+    frame.bytes!=sizeof source||memcmp(frame.payload,source,sizeof source))goto done;
+ struct ssx3_grid_disabled_actor *fade=NULL;
+ frame.xbox_fade_records=0;
+ if(ssx3_grid_actor_restore_plan_open(&frame,1,&plan)!=ENODATA||plan||frame.reference_borrowers)goto done;
+ frame.xbox_fade_records=1;
+ if(ssx3_grid_actor_restore_plan_open(&frame,1,&plan)||ssx3_grid_actor_restore_plan_end(plan)!=40||
+    ssx3_grid_actor_restore_plan_count(plan)!=2||ssx3_grid_actor_restore_plan_saved_record(plan,1,&record)||
+    record.offset!=24||record.source_class!=19||record.source_id!=44||
+    ssx3_grid_actor_restore_plan_bind_saved_record(plan,0,&view)||view.bytes!=16||!view.xbox_fade_records)goto done;
+ object.draw.lighting_subject.flags=0x80450211u;object.retired=1;
+ if(ssx3_grid_fade_replay_restore(&fade,&services,1,&view)!=EBUSY||fade||object.actor||
+    object.draw.lighting_subject.flags!=0x80450211u)goto done;
+ object.retired=0;ssx3_replay_frame_rewind_read(&view);
+ if(ssx3_grid_fade_replay_restore(&fade,&services,1,&view)||fade||object.actor||
+    view.read_cursor!=view.payload+16||object.draw.lighting_subject.flags!=0xffff8247u||
+    object.spatial.kind!=object.draw.lighting_subject.flags||ssx3_replay_frame_close(&view)||
+    ssx3_grid_actor_restore_plan_close(&plan)||frame.reference_borrowers||ssx3_replay_frame_rewind_write(&frame)||
+    frame.xbox_fade_records)goto done;
+ struct ssx3_rider_metrics metrics={0};
+ struct ssx3_wscript_process script={.actor_services=&services};
+ c->game.players=&c->players;c->players.player_count=1;c->players.players[0]=&c->player;
+ c->player.manager_owner=&c->players;c->player.metrics=&metrics;
+ metrics.statistics.source_130=0x89876543u;metrics.statistics.source_134=0x34567891u;
+ metrics.filtered_speed=64.25f;
+ if(ssx3_player_replay_metrics_write(&frame,&metrics)||frame.bytes!=0x1a4)goto done;
+ ssx3_game_result_initialize(&metrics.statistics,0);metrics.filtered_speed=0;
+ ssx3_replay_frame_rewind_read(&frame);
+ if(metrics.statistics.source_130||metrics.statistics.source_134||ssx3_player_replay_metrics_read(&frame,&metrics)||
+    metrics.filtered_speed!=64.25f)goto done;
+ for(unsigned i=0;i<4;i++){
+  struct ssx3_wscript_vm_argument arg={.slot=0,.value={.type=1,.value.bits=16+(i&1u)}};
+  struct ssx3_world_map_value out={0};
+  if(ssx3_wscript_invoke_native(&script,i<2?50:79,&arg,1,&out)||out.type!=1||
+     out.value.bits!=((i&1u)?0x34567891u:0x89876543u))goto done;
+ }
+ c->ok=1;
+done:
+ if(ssx3_replay_frame_close(&view)||ssx3_grid_actor_restore_plan_close(&plan)||
+    ssx3_replay_frame_close(&frame)||ssx3_replay_frame_close(&from))c->ok=0;
+}
 int ssx3_test_basic_motion_receipt(void)
 {
  if(!ssx3_native_numeric_thread_init())return 0;
  struct ssx3_native_actor *actor=NULL;int error=0;
  if(!ssx3_native_actor_open(&actor,&error))return 0;
- int activated=basic_activation(1)&&basic_activation(2)&&basic_activation(3);
+ struct replay_import_check *check=calloc(1,sizeof *check);
+ int activated=0;
+ if(check){
+  check->actor=actor;
+  activated=ssx3_native_actor_call(actor,replay_import_check,check,&error)&&check->ok&&basic_activation(1)&&basic_activation(2)&&basic_activation(3);
+  free(check);
+ }
  if(!ssx3_native_actor_close(&actor,&error)||!activated)return 0;
  struct ssx3_grid_basic_actor a={0};a.physics_segments_active=1;a.physics_receipt_count=2;
  a.physics_receipt[0][0]=1.0f;a.physics_receipt[0][1]=2.0f;
