@@ -90,7 +90,9 @@ static int input_phase(struct ssx3_native_game_loop *g,int *consumed,int *timed,
   int e=g->current->ops->deadline(g->current,wake,timed);if(e){*error=e;return 0;}
  }
  if(*timed<SSX3_DEADLINE_NONE||*timed>SSX3_DEADLINE_SUSPENDED){*error=EPROTO;return 0;}
- if(*timed==SSX3_DEADLINE_SUSPENDED){int e=ssx3_native_process_input_consume_before(g->input,UINT64_MAX,consumed);
+ if(*timed==SSX3_DEADLINE_SUSPENDED||*timed==SSX3_DEADLINE_SEEDED){
+  if(*timed==SSX3_DEADLINE_SEEDED)*timed=SSX3_DEADLINE_NONE;
+  int e=ssx3_native_process_input_consume_before(g->input,UINT64_MAX,consumed);
   if(e&&((e!=EAGAIN&&e!=EBUSY)||*consumed||ssx3_native_process_input_consume_status(g->input))){*error=e;return 0;}return 1;}
  if(*timed==SSX3_DEADLINE_NONE){int e=ssx3_native_process_input_consume_checked(g->input,consumed);if(e){*error=e;return 0;}return 1;}
  if(!g->current->ops->physics){*error=ENOSYS;return 0;}
@@ -244,7 +246,7 @@ static int loop_frame_run(struct ssx3_native_game_loop *g,int *running,int *erro
     g->rate=(cmp==SSX3_NUM_GREATER)?ssx3_native_original_frame_rate_smooth(g->rate_weight,g->frequency,g->scale,signed_bits(iterations),g->rate):ssx3_native_original_frame_rate_initial(g->frequency,g->scale,signed_bits(iterations));
     return 1;
    }
-   if(phase==PHYSICS_IDLE&&!iterations&&!g->mode&&!g->next&&g->current->ops->present){
+   if((phase==PHYSICS_IDLE||timed==SSX3_DEADLINE_NONE)&&!iterations&&!g->mode&&!g->next&&g->current->ops->present){
     uint64_t next=0,begin=loop_profile_begin();int submitted=0;
     int e=g->current->ops->present(g->current,&next,&submitted);
     if(loop_profile_active){
@@ -253,9 +255,13 @@ static int loop_frame_run(struct ssx3_native_game_loop *g,int *running,int *erro
     }
     if(e){*error=e;return 0;}
     if(submitted){if(!service(g,error))return 0;continue;}
-    if(next&&next<wake)wake=next;
+    if(next&&(!wake||next<wake)){
+     uint64_t now=0;int clock_error=ssx3_native_fixed_clock_now(&now);
+     if(clock_error){*error=clock_error;return 0;}
+     if(next>now)wake=next;
+    }
    }
-   if(timed==SSX3_DEADLINE_PHYSICS||timed==SSX3_DEADLINE_REPLAY_STEP||(timed==SSX3_DEADLINE_REPLAY_ROW&&phase==PHYSICS_IDLE)){if(!timed_wait(g,wake,error))return 0;}
+   if((timed==SSX3_DEADLINE_NONE&&wake)||timed==SSX3_DEADLINE_PHYSICS||timed==SSX3_DEADLINE_REPLAY_STEP||(timed==SSX3_DEADLINE_REPLAY_ROW&&phase==PHYSICS_IDLE)){if(!timed_wait(g,wake,error))return 0;}
    else if(!wait_service(g,error))return 0;
   }
 }

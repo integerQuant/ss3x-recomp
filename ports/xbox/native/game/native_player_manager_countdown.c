@@ -28,6 +28,11 @@ int ssx3_player_manager_timed_race(const struct ssx3_player_manager *m,int categ
 {
  int e=ssx3_player_manager_timed_phase(m);if(e)return e;
  if(m->source_1c)return ENOTSUP;
+ return ssx3_player_manager_timed_roster(m,category);
+}
+int ssx3_player_manager_timed_roster(const struct ssx3_player_manager *m,int category)
+{
+ if(!m||!m->constructed)return EINVAL;
  if(category!=4&&!(m->mission_count&&m->human_count)&&
     ((!m->state_flag_15&&m->computer_count)||(m->state_flag_8c&&m->computer_actor_count)))return ENOTSUP;
  return 0;

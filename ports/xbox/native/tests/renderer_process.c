@@ -1894,6 +1894,7 @@ int ssx3_test_causal_owner_retirement(void);
 int ssx3_test_basic_motion_receipt(void);
 int ssx3_test_menu_physics_pose(void);
 int ssx3_test_physics_epoch(void);
+int ssx3_test_video_preferences(void);
 int ssx3_test_player_pose_rejoin(void);
 static void check_player_step_cancellation(void)
 {
@@ -1912,6 +1913,10 @@ static void check_player_step_cancellation(void)
 }
 int main(int argc,char **argv)
 {
+ if(argc==2&&!strcmp(argv[1],"--video-preferences-only")){
+  int e=ssx3_test_video_preferences();if(e){fprintf(stderr,"NATIVE_VIDEO_PREFERENCES_FAILURE line=%d\n",e);return 1;}
+  fprintf(stderr,"NATIVE_VIDEO_PREFERENCES_PASS migration_roundtrip_rates_layout_and_pointer_mapping\n");return 0;
+ }
  if(argc==3&&!strcmp(argv[1],"--replay-storage-only")){
   int e=ssx3_test_replay_storage(argv[2]);if(e){fprintf(stderr,"NATIVE_REPLAY_STORAGE_FAILURE line=%d\n",e);return 1;}
   fprintf(stderr,"NATIVE_REPLAY_STORAGE_PASS tiers_header_checksum_signed_device_ranges_and_retirement\n");return 0;

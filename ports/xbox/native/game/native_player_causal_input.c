@@ -150,7 +150,7 @@ int ssx3_player_causal_inputs_prepare(struct ssx3_player_manager *m,struct ssx3_
   o->groups[k].used=1;b->group=k;o->routes[i].group=k;
  }
  for(unsigned i=0;i<6;i++)if(o->groups[i].used&&!o->groups[i].reader){
-  uint64_t end=0,row=0;e=ssx3_native_process_input_seed_end(o->groups[i].source,&end,&row);if(e)goto failed;
+  uint64_t end=0,row=0;e=ssx3_native_process_input_consumed_end(o->groups[i].source,&end,&row);if(e)goto failed;
   if(end!=cutoff){e=ESTALE;goto failed;}
   e=ssx3_native_process_input_decoded_open_seeded(o->groups[i].source,end,row,&o->groups[i].reader);if(e)goto failed;
  }

@@ -62,7 +62,7 @@ install(TARGETS ssx3_native_title RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 if(BUILD_TESTING)
   set(_native_tests "${CMAKE_CURRENT_LIST_DIR}/../native/tests")
   add_executable(ssx3_native_lifecycle_test
-    "${_native_tests}/renderer_process.c" "${_native_tests}/test_save_device.c"
+    "${_native_tests}/renderer_process.c" "${_native_tests}/test_video_preferences.c" "${_native_tests}/test_save_device.c"
     "${_native_tests}/test_movie_audio.c" "${_native_tests}/test_sequence_audio.c"
     "${_native_tests}/test_grid_setting.c" "${_native_tests}/test_grid_stream.c" "${_native_tests}/test_script_scope.c" "${_native_tests}/test_player_world.c" "${_native_tests}/test_player_wake.c"
     "${_native_tests}/test_pose_snapshot.c" "${_native_tests}/test_morph_snapshot.c" "${_native_tests}/test_contact_order.c"

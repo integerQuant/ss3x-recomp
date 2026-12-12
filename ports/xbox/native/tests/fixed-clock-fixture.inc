@@ -56,9 +56,20 @@ static void fc_presentation(void)
 {
  const uint32_t rates[]={30,60,90,120,144,165,180,240};
  const uint64_t origin=123456789,second=1000000000;
- for(unsigned i=0;i<sizeof rates/sizeof *rates;i++){
+ struct ssx3_native_fixed_clock anchored={0};
+ FC_CHECK(!ssx3_native_fixed_clock_from_step(&anchored,origin+16666667,1,60));
+ FC_CHECK(anchored.origin_ns==origin&&anchored.completed==1&&anchored.numerator==60);
+ uint64_t next_step=0;FC_CHECK(!ssx3_native_fixed_clock_deadline(&anchored,&next_step)&&next_step==origin+33333334);
+ FC_CHECK(!ssx3_native_fixed_clock_from_step(&anchored,origin+second,60,60));
+ FC_CHECK(anchored.origin_ns==origin&&anchored.completed==60);
+ FC_CHECK(ssx3_native_fixed_clock_from_step(&anchored,second,0,60)==EINVAL);
+ FC_CHECK(ssx3_native_fixed_clock_from_step(&anchored,second,1,0)==EINVAL);
+ FC_CHECK(ssx3_native_fixed_clock_from_step(&anchored,16666666,1,60)==ERANGE);
+ FC_CHECK(ssx3_native_fixed_clock_from_step(&anchored,UINT64_MAX,UINT64_MAX,60)==ERANGE);
+ FC_CHECK(anchored.origin_ns==origin&&anchored.completed==60);
+ for(uint32_t physics=60;physics<=90;physics+=30)for(unsigned i=0;i<sizeof rates/sizeof *rates;i++){
   uint32_t rate=rates[i];struct ssx3_native_fixed_clock c={0};
-  FC_CHECK(!ssx3_native_fixed_clock_start(&c,origin,90,1));
+  FC_CHECK(!ssx3_native_fixed_clock_start(&c,origin,physics,1));
   for(uint64_t slot=1;slot<=rate*60;slot++){
    uint64_t now=origin+(slot*second+rate-1)/rate,pending;
    struct ssx3_native_present_time t={0};
@@ -74,13 +85,13 @@ static void fc_presentation(void)
    FC_CHECK(!ssx3_native_fixed_clock_complete(&c,pending));
    struct ssx3_native_fixed_clock before;memcpy(&before,&c,sizeof before);
    FC_CHECK(!ssx3_native_fixed_clock_presentation(&c,now,rate,1,&t));
-   FC_CHECK(!memcmp(&before,&c,sizeof c)&&t.slot==slot&&t.step==slot*90/rate&&t.elapsed_ns==now-origin);
+   FC_CHECK(!memcmp(&before,&c,sizeof c)&&t.slot==slot&&t.step==slot*physics/rate&&t.elapsed_ns==now-origin);
    FC_CHECK(t.next_ns==origin+((slot+1)*second+rate-1)/rate);
-   double error=(double)t.alpha-(double)(slot*90%rate)/rate;
+   double error=(double)t.alpha-(double)(slot*physics%rate)/rate;
    FC_CHECK(error>=-0.0000002&&error<=0.0000002);
-   if(rate==180)FC_CHECK(pending==(slot%2==0));
+   if(rate==180&&physics==90)FC_CHECK(pending==(slot%2==0));
   }
-  FC_CHECK(c.completed==5400&&!c.cancelled);
+  FC_CHECK(c.completed==physics*60&&!c.cancelled);
  }
  struct ssx3_native_fixed_clock c={0};struct ssx3_native_present_time t={0};
  FC_CHECK(!ssx3_native_fixed_clock_start(&c,origin,90,1));

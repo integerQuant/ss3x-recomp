@@ -11,6 +11,7 @@ struct ssx3_native_input_observation {
 struct ssx3_native_input_reader {uint64_t generation,token;unsigned slot;};
 int ssx3_native_input_timeline_open(struct ssx3_native_input_timeline **);
 int ssx3_native_input_timeline_publish(struct ssx3_native_input_timeline *,const struct ssx3_native_input_observation *);
+int ssx3_native_input_timeline_register_after(struct ssx3_native_input_timeline *,uint64_t,uint64_t,uint64_t,struct ssx3_native_input_reader *);
 int ssx3_native_input_timeline_register_at(struct ssx3_native_input_timeline *,uint64_t,struct ssx3_native_input_reader *);
 int ssx3_native_input_timeline_register(struct ssx3_native_input_timeline *,struct ssx3_native_input_reader *);
 int ssx3_native_input_timeline_claim(struct ssx3_native_input_timeline *,struct ssx3_native_input_reader,uint64_t,struct ssx3_native_input_observation *);

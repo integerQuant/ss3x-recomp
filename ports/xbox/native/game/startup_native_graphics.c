@@ -1715,7 +1715,7 @@ int ssx3_startup_native_graphics_video_observe(void *context,struct ssx3_host_vi
 }
 static int video_request_equal(const struct ssx3_host_video_preferences *a,const struct ssx3_host_video_preferences *b)
 {
- return ssx3_host_video_quality_equal(&a->quality,&b->quality)&&a->version==b->version&&a->width==b->width&&a->height==b->height&&a->aspect==b->aspect&&a->render_width==b->render_width&&a->render_height==b->render_height&&a->mode==b->mode&&a->presentation==b->presentation&&
+ return a->physics_hz==b->physics_hz&&a->frame_limit==b->frame_limit&&ssx3_host_video_quality_equal(&a->quality,&b->quality)&&a->version==b->version&&a->width==b->width&&a->height==b->height&&a->aspect==b->aspect&&a->render_width==b->render_width&&a->render_height==b->render_height&&a->mode==b->mode&&a->presentation==b->presentation&&
   a->refresh==b->refresh&&a->format==b->format&&a->display.name_hash==b->display.name_hash&&
   !strncmp(a->display.name,b->display.name,sizeof a->display.name)&&a->display.x==b->display.x&&
   a->display.y==b->display.y&&a->display.width==b->display.width&&a->display.height==b->display.height&&a->display.ordinal==b->display.ordinal&&

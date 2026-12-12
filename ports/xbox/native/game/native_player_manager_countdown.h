@@ -2,6 +2,7 @@
 #define SSX3_NATIVE_PLAYER_MANAGER_COUNTDOWN_H
 struct ssx3_player_manager;
 int ssx3_player_manager_timed_phase(const struct ssx3_player_manager *);
+int ssx3_player_manager_timed_roster(const struct ssx3_player_manager *,int);
 int ssx3_player_manager_timed_race(const struct ssx3_player_manager *,int);
 /* 15610/15620: real Manager state4 entry and per-dispatch callback.
  * The actual 15440 Manager transition/update caller owns their invocation;

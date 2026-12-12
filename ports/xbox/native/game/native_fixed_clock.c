@@ -122,6 +122,18 @@ int ssx3_native_fixed_clock_resume_at(struct ssx3_native_fixed_clock *c,uint64_t
  uint64_t pending;int e=ssx3_native_fixed_clock_pending(&next,&pending);if(e)return e;
  *c=next;return 0;
 }
+int ssx3_native_fixed_clock_from_step(struct ssx3_native_fixed_clock *out,uint64_t end,uint64_t step,uint32_t rate)
+{
+ if(!out||!step||!rate||rate>SECOND)return EINVAL;
+ __uint128_t elapsed=((__uint128_t)step*SECOND+rate-1)/rate;
+ if(elapsed>end)return ERANGE;
+ struct ssx3_native_fixed_clock clock={0};
+ int e=ssx3_native_fixed_clock_start(&clock,end-(uint64_t)elapsed,rate,1);if(e)return e;
+ uint64_t due=0;e=ssx3_native_fixed_clock_observe(&clock,end,&due);if(e)return e;
+ if(due!=step)return ESTALE;
+ e=ssx3_native_fixed_clock_complete(&clock,step);if(e)return e;
+ *out=clock;return 0;
+}
 int ssx3_native_fixed_clock_frame(const struct ssx3_native_fixed_clock *physics,uint64_t now,
  uint32_t numerator,uint32_t denominator,int source,struct ssx3_native_present_time *out)
 {

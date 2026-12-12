@@ -3,6 +3,7 @@
 #include "native_gameplay_scene_draw.h"
 #include "native_production_game_module.h"
 #include "host_frame_profile.h"
+#include "host_video_settings.h"
 #include "native_game_loop.h"
 #include "native_gameplay_loader.h"
 #include "native_gameplay_owner.h"
@@ -65,6 +66,8 @@ struct production_module {
  int start_error,stop_error,cleanup_error,abort_error,abort_followup_error,frame_error,stop_pump_operation_error;
  int independent_operation_error;
  unsigned frame_host_cancelled;
+ uint32_t physics_request;
+ int timing_deferred;
  unsigned stop_admission_error,stop_error_operation,abort_renderer_failure,frame_abort_active;int frame_abort_operation_error,frame_abort_cleanup_error;
  struct ssx3_renderer_owner *stop_failed_renderer;
 };
@@ -145,6 +148,10 @@ static int update_frame(struct production_module *m,int *completed)
  struct ssx3_native_game_loop *loop=p->frontend->game_loop;int e=0,advance=0,done=0;
  if(!g->update_frame.stage){
   e=ssx3_gameplay_schedule_input_begin(g);if(e)return update_frame_error(g,e,(e==EAGAIN||e==EBUSY)&&!g->schedule.error);
+  if(!g->schedule.active&&!g->schedule.starting&&!g->update_frame.handoff_generation&&g->schedule.frame_limit>60){
+   g->schedule.presentation_active=g->schedule.row_active=1;
+   g->schedule.camera_mask=g->schedule.aligned=0;
+  }
   g->update_frame.physics_allowed=0;
   g->schedule.boundary_known=0;
   if(g->views->active_count>1)loop->draw_policy=1;
@@ -303,6 +310,7 @@ static int update_frame_abort(struct production_module *m,struct ssx3_sound_canc
   module_frame_abort_child(m,&child);if(!child.completed)return module_frame_abort_wait_child(m,out,e,&child);}
  if(g->stream_frame.stage||g->stream_frame.error||(g->course&&(g->course->requests.active_pass||g->course->requests.budget_pending||g->course->requests.release_pending||g->course->requests.retirement.operation_error||g->course->requests.retirement.cleanup_error))){struct ssx3_sound_cancel_outcome child={0};e=ssx3_gameplay_stream_frame_abort_continue(g,&child);
   module_frame_abort_child(m,&child);if(!child.completed)return module_frame_abort_wait_child(m,out,e,&child);}
+ ssx3_gameplay_presentation_reset(&g->schedule);
  g->update_frame.physics_allowed=0;g->update_frame.stage=0;g->update_frame.error=0;out->completed=1;
  out->operation_error=m->frame_abort_operation_error;out->cleanup_error=m->frame_abort_cleanup_error;
  m->frame_abort_active=0;m->frame_abort_operation_error=m->frame_abort_cleanup_error=0;return out->cleanup_error;
@@ -355,6 +363,47 @@ static int join_replay(struct ssx3_native_gameplay_state *g)
  if(e==EAGAIN&&!s->active&&!s->starting)return 0;
  return e?e:ready?0:EPROTO;
 }
+static int timing_boundary(struct production_module *m,int completed)
+{
+ struct ssx3_native_gameplay_state *g=&m->gameplay;
+ struct ssx3_gameplay_schedule *s=&g->schedule;
+ struct ssx3_native_game_loop *loop=m->process->frontend->game_loop;
+ struct ssx3_native_replay *r=g->replay;
+ if(s->active||s->starting||s->aborting||s->releasing)return 0;
+ if(m->physics_request==90&&r&&r->state==0&&!r->physical_inputs.count&&!m->timing_deferred&&
+    r->recording_initialized&&!r->input_gate_601&&!r->input_gate_602&&!r->timed_position&&!r->resume_epoch){
+  fprintf(stderr,"NATIVE_SIM_DEFERRED requested=90 phase=%d replay=%d reason=recording_already_open\n",g->players->state,r->state);
+  m->timing_deferred=1;
+ }
+ if(!completed||!r||loop->next||g->state_service.pending||g->state_service.entry_incomplete||
+    g->pause_restart_inflight||g->process->camera.frame_flags||g->update_frame.handoff_generation||
+    g->replay_restore_damaged||g->replay_restore_active||r->timed_position||r->resume_epoch){
+  ssx3_gameplay_presentation_reset(s);return 0;
+ }
+ uint64_t end=0,row=0;
+ int e=ssx3_native_process_input_consumed_end(loop->input,&end,&row);
+ if(e){ssx3_gameplay_presentation_reset(s);return e==EBUSY||e==EAGAIN||e==ESTALE?0:e;}
+ s->boundary_tick=atomic_load_explicit(&loop->game_updates,memory_order_relaxed);
+ s->boundary_generation=g->players->physics_generation;s->boundary_epoch=g->players->physics_epoch;
+ s->boundary_input_end=end;s->boundary_input_row=row;s->boundary_known=1;
+ int eligible=m->physics_request==90&&g->state_service.current_present&&
+   (g->state_service.current==2||g->state_service.current==3||g->state_service.current==4)&&
+   (r->state==12||(g->state_service.current==4&&(r->state==14||r->state==15)))&&!r->input_gate_601&&!r->input_gate_602;
+ if(eligible){
+  ssx3_gameplay_presentation_reset(s);
+  int ready=0;e=ssx3_gameplay_schedule_start90(g,&ready);
+  if(ssx3_frame_profile_enabled())ssx3_frame_profile_log("NATIVE_SIM_START requested=%u limit=%u phase=%d replay=%d row=%llu ready=%d pending=%u error=%d\n",
+   m->physics_request,s->frame_limit,g->players->state,r->state,(unsigned long long)row,ready,s->starting,e);
+  if(ready&&!e){m->timing_deferred=0;return 0;}
+  if(s->error||g->players->frame.error)return e?e:EPROTO;
+  if(s->starting)return e==EBUSY||e==EAGAIN?0:e?e:EPROTO;
+  if(e!=EBUSY&&e!=ENODATA&&e!=ESTALE&&e!=ENOTSUP&&e!=EAGAIN)return e?e:EPROTO;
+  if(!m->timing_deferred)fprintf(stderr,"NATIVE_SIM_DEFERRED requested=90 phase=%d replay=%d reason=%d\n",g->players->state,r->state,e);
+  m->timing_deferred=1;
+ }
+ if(s->frame_limit>60)ssx3_gameplay_presentation_update(g,end,row);
+ return 0;
+}
 static struct ssx3_native_game_state_result update(struct ssx3_native_game_state *s)
 {
  struct ssx3_native_game_state_result r=admit(s);if(r.native_error){fprintf(stderr,"native gameplay frame refused: method=update owner=Source_actor error=%d\n",r.native_error);return r;}
@@ -380,14 +429,17 @@ static struct ssx3_native_game_state_result update(struct ssx3_native_game_state
  if(!m->frame_error)m->frame_error=e?e:EIO;r.native_error=m->frame_error;
 release:if(m->gameplay.replay_update_operation==&operation)m->gameplay.replay_update_operation=NULL;
  e=ssx3_native_actor_operation_end(&operation);if(e&&!r.native_error){r.native_error=e;if(!m->frame_error)m->frame_error=e;boundary="operation_release";}
- if(!r.native_error&&!m->gameplay.update_frame.stage&&!m->gameplay.simulation_frame.stage&&m->gameplay.players&&
-    physics_before!=UINT64_MAX&&m->gameplay.players->physics_steps==physics_before+1&&m->gameplay.players->tick==manager_before+1u&&
-    m->gameplay.players->physics_generation==generation_before&&m->gameplay.players->physics_epoch==epoch_before){
-  m->gameplay.schedule.boundary_tick=atomic_load_explicit(&m->process->frontend->game_loop->game_updates,memory_order_relaxed);
-  uint64_t end=0,row=0;int seeded=ssx3_native_process_input_seed_end(m->process->frontend->game_loop->input,&end,&row);
-  if(!seeded){m->gameplay.schedule.boundary_generation=generation_before;m->gameplay.schedule.boundary_epoch=epoch_before;m->gameplay.schedule.boundary_input_end=end;m->gameplay.schedule.boundary_input_row=row;m->gameplay.schedule.boundary_known=1;}
+ if(!r.native_error&&(m->physics_request==90||m->gameplay.schedule.frame_limit>60)){
+  const struct ssx3_player_manager *players=m->gameplay.players;
+  int complete=!m->gameplay.update_frame.stage&&!m->gameplay.simulation_frame.stage&&players&&players->physics_steps&&
+    players->physics_tick_present&&players->last_physics_tick==players->tick-1u&&
+    (players->physics_generation!=generation_before||players->physics_epoch!=epoch_before||
+     (physics_before!=UINT64_MAX&&players->physics_steps==physics_before+1&&players->tick==manager_before+1u));
+  boundary="timing_boundary";r.native_error=timing_boundary(m,complete);
+  if(r.native_error&&!m->frame_error)m->frame_error=r.native_error;
  }
  if(!r.native_error&&m->gameplay.replay&&(m->gameplay.replay->timed_position||m->gameplay.replay->resume_epoch)){
+  ssx3_gameplay_presentation_reset(&m->gameplay.schedule);
   boundary="Replay_rejoin";r.native_error=join_replay(&m->gameplay);
   if(r.native_error&&!m->frame_error)m->frame_error=r.native_error;
  }
@@ -405,7 +457,18 @@ static struct ssx3_native_game_state_result start(struct ssx3_native_game_state 
  for(;;){
   e=activation_status(m);if(e)break;
   int completed=0;e=ssx3_native_gameplay_activate(&m->gameplay,&completed);
-  if(completed){m->activated=1;if(!e)e=activation_status(m);if(e)break;return r;}
+  if(completed){
+   m->activated=1;if(!e)e=activation_status(m);if(e)break;
+   m->physics_request=m->gameplay.schedule.physics_hz=m->gameplay.schedule.frame_limit=60;
+   if(m->process->frontend->video_settings){
+    struct ssx3_host_video_snapshot video;
+    e=ssx3_host_video_settings_snapshot(m->process->frontend->video_settings,&video);if(e)break;
+    m->physics_request=video.confirmed.physics_hz;
+    m->gameplay.schedule.frame_limit=video.confirmed.frame_limit;
+   }
+   if(ssx3_frame_profile_enabled())ssx3_frame_profile_log("NATIVE_COURSE_TIMING requested=%u limit=%u\n",m->physics_request,m->gameplay.schedule.frame_limit);
+   return r;
+  }
   if(e&&!(e==EBUSY&&m->gameplay.activation.stage&&!m->gameplay.activation.error))break;
   if(!m->gameplay.activation.stage){e=e?e:EIO;break;}
   int native=0;
@@ -664,14 +727,25 @@ static int deadline(struct ssx3_native_game_state *s,uint64_t *value,int *armed)
  struct production_module *m=module(s);
  if(!value||!armed)return EINVAL;*value=0;*armed=0;
  if(!m->activated||m->stop_stage)return 0;
- return ssx3_gameplay_schedule_deadline(&m->gameplay,value,armed);
+ int e=ssx3_gameplay_schedule_deadline(&m->gameplay,value,armed);
+ if(!e&&*armed==SSX3_DEADLINE_NONE&&m->physics_request==90)*armed=SSX3_DEADLINE_SEEDED;
+ return e;
 }
 static struct ssx3_native_game_state_timing_result physics(struct ssx3_native_game_state *s)
 {
  struct ssx3_native_game_state_timing_result result={0};
  struct ssx3_native_game_state_result r=admit(s);if(r.native_error){result.native_error=r.native_error;return result;}
  struct production_module *m=module(s);int done=0,e=activation_status(m);
+ struct ssx3_frame_profile_stamp begin=ssx3_frame_profile_now();
  if(!e)e=ssx3_gameplay_schedule_step(&m->gameplay,&done);
+ if(ssx3_frame_profile_enabled()){
+  struct ssx3_frame_profile_stamp end=ssx3_frame_profile_now();
+  const struct ssx3_native_gameplay_state *g=&m->gameplay;
+  ssx3_frame_profile_log("NATIVE_SIM_STEP monotonic_ns=%llu step=%llu world=%llu tick=%u row=%llu wall_ns=%llu cpu_ns=%llu done=%d error=%d\n",
+   (unsigned long long)end.wall_ns,(unsigned long long)g->schedule.committed,(unsigned long long)g->actor_registry->actors.physics_completed,
+   g->players->tick,(unsigned long long)g->schedule.input_row,(unsigned long long)ssx3_frame_profile_delta(begin.wall_ns,end.wall_ns),
+   (unsigned long long)ssx3_frame_profile_delta(begin.cpu_ns,end.cpu_ns),done,e);
+ }
  result.completed=done;
  if((e==EAGAIN||e==EBUSY)&&!m->gameplay.schedule.error&&!m->gameplay.players->frame.error)result.pending=1;
  else result.native_error=e;
@@ -684,15 +758,21 @@ static int present(struct ssx3_native_game_state *s,uint64_t *wake,int *submitte
  struct ssx3_native_game_state_result r=admit(s);if(r.native_error)return r.native_error;
  struct production_module *m=module(s);struct ssx3_native_gameplay_state *g=&m->gameplay;
  if(m->frame_error)return m->frame_error;
- if(!m->activated||m->stop_stage||!g->schedule.active||g->schedule.suspended||
+ if(!m->activated||m->stop_stage||(!g->schedule.active&&!g->schedule.presentation_active)||g->schedule.frame_limit<=60||g->schedule.suspended||
     g->replay_draw_operation||g->replay_restore_active||!g->schedule.effects)return 0;
  int e=activation_status(m);if(e)return e;
  struct ssx3_native_actor_operation operation={0};
  e=ssx3_native_actor_operation_begin(s->source_actor,&operation,NULL);if(e)return e;
  g->replay_draw_operation=&operation;
- e=ssx3_native_gameplay_scene_sample(g,SSX3_GAMEPLAY_PRESENT_HZ,1,wake);
+ e=ssx3_native_gameplay_scene_sample(g,g->schedule.frame_limit,1,wake);
+ if(ssx3_frame_profile_enabled())ssx3_frame_profile_log("NATIVE_EXTRA_FRAME monotonic_ns=%llu physics=%u limit=%u step=%llu row=%llu submitted=%d result=%d history_error=%d\n",
+  (unsigned long long)ssx3_frame_profile_clock(CLOCK_MONOTONIC),g->schedule.physics_hz,g->schedule.frame_limit,
+  (unsigned long long)g->schedule.committed,(unsigned long long)g->schedule.input_row,!e,e,g->schedule.presentation_error);
  if(!e)*submitted=1;
- else if((e==EBUSY||e==EAGAIN)&&!g->production_draw_error&&!g->schedule.presentation_error)e=0;
+ else if((e==EBUSY||e==EAGAIN||e==ESTALE||e==ENODATA||e==ENOTSUP)&&!g->production_draw_error){
+  if(g->schedule.presentation_error)*wake=0;
+  e=0;
+ }
  g->replay_draw_operation=NULL;
  int end=ssx3_native_actor_operation_end(&operation);if(!e)e=end;
  if(e){draw_failure(m,e);report_frame_failure(m,"present","sampled_scene",e);}

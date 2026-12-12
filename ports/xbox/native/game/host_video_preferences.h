@@ -19,6 +19,7 @@ struct ssx3_host_video_preferences {
  enum ssx3_host_video_presentation presentation;
  enum ssx3_host_video_aspect aspect;
  uint32_t refresh,format,render_width,render_height;
+ uint32_t physics_hz,frame_limit;
  struct ssx3_host_video_quality quality;
  struct ssx3_host_video_display_hint display;
  int32_t window_x,window_y;

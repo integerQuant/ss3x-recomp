@@ -51,13 +51,12 @@ static int add_video_row(struct ssx3_fe_main_menu *owner,int *error)
  if(!description||!ssx3_ui_text_is(description)){t->object.node_ops->destroy(&t->object);free(t);*error=ENODATA;return 0;}
  struct ssx3_ui_text *reference=(struct ssx3_ui_text *)description,*detail=calloc(1,sizeof *detail);
  if(!detail){t->object.node_ops->destroy(&t->object);free(t);*error=ENOMEM;return 0;}
- const float detail_position[3]={48.0f,235.0f,0.0f};
+ const float detail_position[3]={48.0f,160.0f,0.0f};
  ssx3_ui_text_construct(detail,owner->screen,detail_position,reference->default_first);ssx3_ui_text_bind_node(detail);
  detail->object.flags=(detail->object.flags&~UINT32_C(0x7ff00))|(reference->object.flags&UINT32_C(0x7ff00));
  detail->object.flags&=~UINT32_C(0x40);detail->object.scale[0]=detail->object.scale[1]=0.6f;
  memcpy(detail->object.color,reference->object.color,sizeof detail->object.color);memcpy(detail->default_second,reference->default_second,sizeof detail->default_second);detail->text_flags=reference->text_flags;
- static const uint16_t label[]={'D','i','s','p','l','a','y',' ','a','n','d',' ','v','i','d','e','o',' ','s','e','t','t','i','n','g','s',' ','(','F','1','0',')',0};
- if(!ssx3_ui_text_set_wide(detail,label,32,&ssx3_native_process_ui_text.separator,error)||!ssx3_ui_screen_append_dynamic(owner->screen,&detail->object)){
+ if(!ssx3_ui_screen_append_dynamic(owner->screen,&detail->object)){
   if(!*error)*error=EINVAL;detail->object.node_ops->destroy(&detail->object);free(detail);t->object.node_ops->destroy(&t->object);free(t);return 0;}
  owner->video_settings_description=&detail->object;
  ssx3_ui_group_append(&menu->group,&t->object);++menu->item_count;++menu->selection_limit;owner->video_settings_row=&t->object;return 1;
@@ -149,6 +148,11 @@ static int prepare_draw(struct ssx3_fe_main_menu *menu,int *error)
   struct ssx3_ui_menu *list=(struct ssx3_ui_menu *)ssx3_ui_graph_find(&menu->screen->graph,ssx3_ui_name_id("Menu"));
   int selected=list->selected==row;
   if(menu->video_settings_description){struct ssx3_ui_object *detail=menu->video_settings_description;
+   struct ssx3_ui_text *help=(struct ssx3_ui_text *)detail;
+   if(selected&&!help->text_buffer){
+    int e=ssx3_fe_video_settings_help(help,"Display, graphics and performance (F10)",207.0f);
+    if(e&&e!=EAGAIN){*error=e;return 0;}
+   }
    detail->flags=(detail->flags&~UINT32_C(0x40))|(selected?UINT32_C(0x40):0);if(selected){detail->color[0]=1.0f;detail->color[1]=detail->color[2]=detail->color[3]=1.0f;}}
   row->color[0]=1.0f;row->color[1]=row->color[2]=row->color[3]=selected?1.0f:0.0f;
   if(selected){

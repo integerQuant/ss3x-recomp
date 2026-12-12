@@ -5,6 +5,25 @@ reversible, including gameplay fixes. Record the original behavior, defect, chan
 and evidence; preserve original inputs and a Git path to revert. Unknown behavior
 still requires investigation before removing its guard.
 
+## Menu descriptions and display recovery
+
+The native Settings entry copied its description as a single line across
+the main menu divider. The main entry and settings footer now wrap with the
+loaded font and measured column width. One isolated menu run showed two
+lines in the main column, three in the image quality footer and a clean
+return to the original help. Keep saved each rate pair and Revert restored
+the previously confirmed pair.
+
+The compositor constrained the window during startup. Display restoration
+kept retrying and its old error hid contextual help until Apply. Floating
+the window allowed that same process to continue. Recovery now accepts a
+valid windowed size after the rollback timeout when the other controls match.
+Navigation dismisses completed notices for that generation. The subsequent
+widescreen pass adapts the focus bar, guides, value and help widths, input
+bounds, footer artwork and main menu gradient. CPU checks covered layout and
+pointer mapping at all three supported aspects. Visual verification of these
+last changes and live recovery remains open.
+
 ## Preserve or investigate
 
 | Behavior | Decision |

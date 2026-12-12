@@ -123,11 +123,24 @@ passed. No game/window/test execution or visible sequence acceptance is claimed.
 
 ## High-refresh rendering and 90 Hz physics
 
-The owner authorizes implementation of rendering above 60 fps with physics fixed
-at 90 Hz, capped independently of rendering. The original 60 Hz path remains the
-comparison reference; actual 90 Hz physics and independently sampled visual states
-are not yet enabled. The first connected package establishes owned Player step
-boundaries while preserving current cadence and original arithmetic.
+Settings → Performance offers 60 or 90 Hz physics and frame limits of 60, 90,
+120, 144, 165, 180 or 240 FPS. Version 11 stores both choices. Earlier profiles
+default to 60 for each. [GameModule](../ports/xbox/native/game/native_production_game_module.c)
+reads the confirmed pair at course activation. The original pair bypasses
+extra sampling. A higher limit can also use the regular 60 Hz Player path.
+The latter anchors its camera and effect history to real completed pose steps
+and the consumed input row. A discontinuity invalidates interpolation history.
+
+The [schedule](../ports/xbox/native/game/native_gameplay_schedule.c) admits a
+90 Hz clock after a completed update with an owned roster, matching poses,
+an actual input seed and eligible [Replay](Replay.md#timed-physics-admission).
+Incompatible starts keep regular timing before ownership transfers. The game
+loop dispatches earned steps independently of legacy updates. Extra draws
+require matched camera, rider, effect and HUD data and renderer readiness.
+The frame limit is a target. Refresh, VSync and work per frame affect delivery.
+Frame profiling distinguishes requested timing, admission, completed steps and
+extra submissions. CPU checks cover clock arithmetic, pose sampling, delivery,
+pause, storage and preferences. Populated behavior and frame rates are unverified.
 
 ### Owned Player step
 
@@ -157,8 +170,7 @@ binds duration to the actual executing Player transaction, its roster/sequence
 and native manager lifetime. Stale, foreign, cancelled and unowned active-step
 requests decline. Reset services refresh this borrow from the real manager;
 completion/abort clears the step and manager reconstruction changes its lifetime.
-The production bind still selects 60 Hz. The numeric service also represents
-90 Hz for the completed adapters; no setting or scheduler activates it yet.
+Regular Player updates bind 60 Hz. The separate physics schedule binds 90 Hz.
 
 Ground, air, board, mode-4 and wall continuous integration now read this duration.
 Wall alignment receives explicit seconds. Contact prediction keeps its original
@@ -274,8 +286,7 @@ This intentionally changes timer phase: the first 60 Hz opportunity is due at
 ceil(1/60 second), normally waking at 17 ms, rather than the earlier roughly
 15/16 ms lead. Global post-stall delivery also no longer coalesces elapsed ticks.
 These effects on movies, streaming, transitions and Source/input ordering require
-integrated qualification. Simulation still uses the original 60 Hz gameplay
-path; no independent visual interpolation or actual 90 Hz Player solver is enabled.
+integrated qualification at both rates.
 Main and independent static reviews and optimized Debug title/lifecycle compilation
 passed. CPU checks confirm 60/90/144/60000:1001 arithmetic, full rational cycles,
 3:2 accounting, long debt, cancellation, overpayment refusal, backward clocks,
@@ -319,8 +330,8 @@ The decoded reader, immutable packet view and validated Human candidate adapter
 are described in [controller input](Controller%20input.md#cross-rate-observations).
 The current 60 Hz Player step now borrows a completed immutable Source control
 publication for its Human packet read; [input ownership](Controller%20input.md#immutable-controls-for-player-steps)
-owns binding, rollback, lifecycle and qualification. Selecting and committing the
-separate decoded reader at causal 90 Hz boundaries remains unfinished.
+owns binding, rollback, lifecycle and qualification. The separate decoded reader
+starts after the consumed seed and preserves later queued observations.
 
 ### Completed-step contact order and current queries
 
@@ -490,9 +501,8 @@ loans remain independent. Release the frame on the Source actor on abandonment.
 captures the committed cameras, viewports and controller selectors before
 submitting either view. Audio continuation runs after visual submission at
 the original boundary. A retry resumes the pending audio stage with the
-original elapsed time. Camera interpolation, whole-scene sampling, independent
-pacing and once-only delivery of remaining effects are open. The sampled rider
-pass has no live caller. CPU checks covered root interpolation, override cuts,
+original elapsed time. The sampled scene reuses eligible overlays and skips
+extra frames when a coherent sample is unavailable. CPU checks covered root interpolation, override cuts,
 shadow origin, projection, viewport, invalid bones and stale preparation.
 Actual split-screen, texture and audio retries remain unqualified.
 
@@ -709,7 +719,7 @@ PC12b binds the [physical packet writer](Replay.md#physical-input-track)
 before World mutation and checks the selected roster and actual reads at step
 completion. The inactive modes retain no packet data. Recording admission
 still requires post-suffix capture and event history.
-This is guarded infrastructure, not an enabled 90 Hz gameplay loop.
+The recording entry uses the same scheduler as the live World and Player.
 
 The [AI receipt](../ports/xbox/native/game/native_player_computer_receipt.h)
 separates actual legacy decisions from physical control reconstruction for all
@@ -807,13 +817,9 @@ These corrections passed Main/independent source review and optimized Debug titl
 lifecycle builds. Scoped CPU duration/decay regressions passed; actual grounded
 physics and cross-rate trajectories remain unqualified.
 
-This route has no live activation producer yet. Reset/teleport and initial
-zero-step pose rejoining have guarded source integration; actual reset/Script
-execution, pause/resume qualification and destructive transition policy, literal Mission input and versioned
-Replay remain admission dependencies.
-V1 Replay input/capture/restore still decline the 90 Hz session. Coherent camera,
-World/effects and read-only sampled rendering remain separate. Live gameplay and
-its original input/update/draw route stay at 60 Hz.
+Reset and teleport rejoin, paused input handback, destructive transitions and
+literal Mission input require populated qualification. V1 snapshot transfers
+remain guarded during a timed session.
 
 Earlier Main/independent reviews, title/lifecycle builds and scoped CPU evidence
 cover intent schemas, clocks, controls, force/impulse units, interval unions and

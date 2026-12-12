@@ -148,8 +148,27 @@ static void check_decoded_seed(void)
  DI_CHECK(!ssx3_native_decoded_input_close(&reader)&&!reader);
  DI_CHECK(!ssx3_native_input_timeline_close(&timeline)&&!timeline);
 }
+static void check_queued_seed(void)
+{
+ struct ssx3_native_input_timeline *t=NULL;struct ssx3_native_input_reader r={0};
+ struct ssx3_native_input_observation row={.begin_ns=10,.end_ns=20};
+ DI_CHECK(!ssx3_native_input_timeline_open(&t));
+ DI_CHECK(!ssx3_native_input_timeline_publish(t,&row));
+ row.begin_ns=20;row.end_ns=30;DI_CHECK(!ssx3_native_input_timeline_publish(t,&row));
+ DI_CHECK(ssx3_native_input_timeline_register_at(t,1,&r)==ESTALE&&!r.token);
+ DI_CHECK(ssx3_native_input_timeline_register_after(t,1,10,21,&r)==ESTALE&&!r.token);
+ DI_CHECK(!ssx3_native_input_timeline_register_after(t,1,10,20,&r));
+ DI_CHECK(ssx3_native_input_timeline_claim(t,r,29,&row)==EAGAIN);
+ DI_CHECK(!ssx3_native_input_timeline_claim(t,r,30,&row)&&row.sequence==1&&row.end_ns==30);
+ DI_CHECK(!ssx3_native_input_timeline_ack(t,r,1));
+ DI_CHECK(!ssx3_native_input_timeline_cancel(t,r));r=(struct ssx3_native_input_reader){0};
+ for(unsigned i=2;i<=SSX3_NATIVE_INPUT_TIMELINE_CAPACITY;i++)DI_CHECK(!ssx3_native_input_timeline_publish(t,&row));
+ DI_CHECK(ssx3_native_input_timeline_register_after(t,1,10,20,&r)==ESTALE&&!r.token);
+ DI_CHECK(!ssx3_native_input_timeline_close(&t));
+}
 static void check_decoded_input(void)
 {
+ check_queued_seed();
  check_decoded_seed();
  struct ssx3_native_input_timeline *timeline=NULL;struct ssx3_native_input_reader cursor={0};
  struct ssx3_native_decoded_input *reader=NULL;struct ssx3_native_decoded_loan loan={0},stale={0};

@@ -6,14 +6,13 @@ course changes and result screens consume the real service.
 
 ## Timed physics admission
 
-The [Replay owner](../ports/xbox/native/game/native_replay_owner.c) checks for a
-non-recording path before the physics epoch changes or a pending state takes
-ownership. States 14 and 15 retain their original return. States 10 and 13 and
+The [Replay owner](../ports/xbox/native/game/native_replay_owner.c) checks clean
+recording entry or inactive Replay before changing the physics epoch. States 14 and 15 retain their original return. States 10 and 13 and
 the fully gated state 0 run their existing bookkeeping when no timeline, seek,
 capture or forced transition intervenes. The V1 snapshot and restore paths
 remain closed through the deferred Player suffix. Admission checks have scoped
-CPU coverage. Ordinary 90 Hz recording and playback still require complete
-post-suffix checkpoints, event ownership and synchronized restore.
+CPU coverage. Populated timed recording, playback and synchronized restore
+still require owner qualification.
 
 ## Physical input track
 
@@ -26,7 +25,9 @@ requires the same roster, physics stamp, World count and all selected reads.
 Clock completion is checked on a copy. The writer publishes only after releasing
 the causal input loans. Abort drops the pending row. Reset, close and V1 file
 transfer respect writer ownership. Gated states retain no packet bytes.
-The existing admission checks still block ordinary 90 Hz recording.
+During live recording, an early row waits for a real due physics step. Its
+checkpoint time cannot precede that step. The consumed row timestamp stays
+separate for input synchronization. Playback uses its recorded grouping.
 
 The SSX3PT01 section preserves both input words for each of up to six riders.
 The first retained row and subsequent epoch starts carry absolute step, World
@@ -383,7 +384,9 @@ The scheduler retains the Replay owner and Player tick through a pending
 start. It checks the human channels again after the new epoch, World and
 Player clock share the same input boundary. Only then can the first physical
 packet start a recording at Replay tick zero. Abort releases the schedule.
-There is no automatic request for this path from ordinary gameplay.
+A confirmed 90 Hz request can enter here automatically. A countdown that
+would replace the roster stays on the regular path. Timed file Autoload
+remains guarded before any save prefix mutation.
 
 Both builds and isolated input, pose and signed storage checks passed.
 The Replay component covered the original start transition, one and two

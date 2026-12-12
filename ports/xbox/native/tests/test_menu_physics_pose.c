@@ -227,6 +227,38 @@ static int sampled_views(void)
  views.viewport[0][0]=0.5f;
  return !ssx3_game_view_history_publish(&history,&views,10033333334ULL,basis)&&history.count==1;
 }
+static int sampled_view_rates(void)
+{
+ const uint32_t rates[]={90,120,144,165,180,240};
+ const uint64_t second=1000000000;
+ const float basis[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
+ for(uint32_t physics=60;physics<=90;physics+=30)for(unsigned r=0;r<sizeof rates/sizeof *rates;r++){
+  uint32_t rate=rates[r];uint64_t row=0;
+  struct ssx3_game_view_history history={0};
+  struct ssx3_game_view_snapshot views={.count=1};
+  views.camera[0].orientation[3]=1;views.camera[0].projection[1]=1;views.camera[0].projection[2]=1000;
+  for(uint64_t slot=0;slot<=rate*10;slot++){
+   uint64_t now=(slot*second+rate-1)/rate;
+   while((row*second+59)/60<=now){
+    uint64_t stamp=(row*second+59)/60;
+    views.camera[0].position[0]=(float)((double)stamp/second);
+    ssx3_native_game_camera_update_view(&views.camera[0],basis);
+    if(ssx3_game_view_history_publish(&history,&views,stamp,basis))return 0;
+    ++row;
+   }
+   if(now<100000000)continue;
+   uint64_t completed=(__uint128_t)now*physics/second;
+   struct ssx3_game_view_presentation_time sample;
+   if(ssx3_game_view_history_frame_rate(&history,now,0,physics,completed,0,0,&sample))return 0;
+   __uint128_t time=((__uint128_t)now*60-second)*physics;
+   uint64_t period=60*second;
+   if(sample.step!=(uint64_t)(time/period)||
+      fabsf(sample.alpha-(float)((double)(time%period)/(double)period))>0.000001f||
+      fabsf(sample.views.camera[0].position[0]-(float)((double)now/second-1.0/60.0))>0.00001f)return 0;
+  }
+ }
+ return 1;
+}
 static int particle_sampling(void)
 {
  float first[65][4],second[65][4],color[65][4];
@@ -359,7 +391,7 @@ int ssx3_test_menu_physics_pose(void)
 {
  struct ssx3_menu_mesh_scene *scene=NULL;struct ssx3_menu_physics_pose old={0},current={0},stale={0},next={0};
  struct ssx3_menu_pose_snapshot *sample=NULL;int ok=0;
- if(!ssx3_native_numeric_thread_init()||!overlay_indices()||!snowfall_sampling()||!frame_timing()||!lens_timing()||!sampled_views()||!rider_sampling()||!board_sampling()||!ribbon_sampling()||!particle_sampling()||!ssx3_menu_mesh_scene_construct(&scene))goto done;
+ if(!ssx3_native_numeric_thread_init()||!overlay_indices()||!snowfall_sampling()||!frame_timing()||!lens_timing()||!sampled_views()||!sampled_view_rates()||!rider_sampling()||!board_sampling()||!ribbon_sampling()||!particle_sampling()||!ssx3_menu_mesh_scene_construct(&scene))goto done;
  scene->pose_count=1;scene->pose_current=calloc(1,sizeof *scene->pose_current);scene->scaled_pose=calloc(1,sizeof *scene->scaled_pose);
  scene->bone_transforms=calloc(1,sizeof *scene->bone_transforms);scene->weight_count=2;
  scene->weights=calloc(2,sizeof *scene->weights);scene->weight_initialized=calloc(2,1);

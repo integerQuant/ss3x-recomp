@@ -569,8 +569,6 @@ void ssx3_command_bank_execute_before(struct ssx3_command_banks *b,
    if(patch&&(!patch->active||!patch_reader_retain(patch))){ssx3_renderer_native_fail(renderer);grid_reader_release(&grid);owned_mesh_release(&owned);command_texture_release(&texture);goto done;}
    /* State application is already part of the actual command consumer and
     * may reenter Source. Its live tile changes must remain observable. */
-   patch_reader_consume(patch);
-   grid_reader_consume_textures(grid);
    if(texture&&texture->apply_captured)ssx3_renderer_apply_state_captured(renderer,&q->state,texture->textures);
    else ssx3_renderer_apply_state(renderer,&q->state);
    if (ssx3_renderer_has_error(renderer)){grid_reader_release(&grid);patch_reader_release(&patch);owned_mesh_release(&owned);command_texture_release(&texture);goto done;}
@@ -594,7 +592,7 @@ void ssx3_command_bank_execute_before(struct ssx3_command_banks *b,
    patch_reader_consume_model_textures(patch);
    owned_mesh_release(&owned);
    ssx3_menu_scene_lifetime_release(&borrow);
-   if(!ssx3_renderer_has_error(renderer)){patch_reader_consume_models(patch);grid_reader_consume(grid);command_texture_consume(texture);}
+   if(!ssx3_renderer_has_error(renderer)){patch_reader_consume(patch);patch_reader_consume_models(patch);grid_reader_consume(grid);command_texture_consume(texture);}
    grid_reader_release(&grid);
    patch_reader_release(&patch);
    command_texture_release(&texture);

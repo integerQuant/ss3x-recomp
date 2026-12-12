@@ -286,7 +286,7 @@ int ssx3_native_process_input_decoded_open(struct ssx3_native_process_input *p,s
 static int decoded_register_seeded(void *context,struct ssx3_native_input_timeline **timeline,struct ssx3_native_input_reader *reader)
 {
  struct ssx3_native_process_input *p=context;
- int e=ssx3_native_input_timeline_register_at(p->current->timeline,p->seed_row,reader);
+ int e=ssx3_native_input_timeline_register_after(p->current->timeline,p->seed_row,p->seed.begin_ns,p->seed.end_ns,reader);
  if(reader->token)*timeline=p->current->timeline;return e;
 }
 static int input_seed_validate_locked(struct ssx3_native_process_input *p,int tail)
@@ -315,7 +315,7 @@ int ssx3_native_process_input_seed_end(struct ssx3_native_process_input *p,uint6
 int ssx3_native_process_input_decoded_open_seeded(struct ssx3_native_process_input *p,uint64_t end,uint64_t sequence,struct ssx3_native_decoded_input **out)
 {
  if(!p||!out||*out||!sequence)return EINVAL;
- int e=input_timed_enter(p);if(e)return e;e=input_seed_validate_locked(p,1);
+ int e=input_timed_enter(p);if(e)return e;e=input_seed_validate_locked(p,0);
  if(!e&&(p->seed.end_ns!=end||p->seed_row!=sequence))e=ESTALE;
  if(!e)e=ssx3_native_decoded_input_open(out,p->calibration,decoded_register_seeded,p);
  if(!e){struct ssx3_native_decoded_snapshot seed=p->seed;

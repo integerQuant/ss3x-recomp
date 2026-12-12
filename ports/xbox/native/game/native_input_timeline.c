@@ -42,19 +42,29 @@ int ssx3_native_input_timeline_publish(struct ssx3_native_input_timeline *t,cons
  else{struct ssx3_native_input_observation *p=&t->records[t->next%INPUT_CAPACITY];*p=*o;p->generation=t->generation;p->sequence=t->next++;t->last_end=o->end_ns;reclaim(t);}
  int u=pthread_mutex_unlock(&t->lock);return e?e:u;
 }
-static int register_reader(struct ssx3_native_input_timeline *t,uint64_t expected,int check,struct ssx3_native_input_reader *r)
+static int register_reader(struct ssx3_native_input_timeline *t,uint64_t expected,int check,uint64_t begin,uint64_t end,struct ssx3_native_input_reader *r)
 {
  if(!t||!r)return EINVAL;int e=pthread_mutex_lock(&t->lock);if(e)return e;
  unsigned i;for(i=0;i<INPUT_READERS&&t->readers[i].active;i++);
- if(check&&t->next!=expected)e=ESTALE;
- else if(i==INPUT_READERS)e=ENOSPC;else if(t->token==UINT64_MAX)e=EOVERFLOW;
- else{uint64_t token=++t->token;t->readers[i]=(struct cursor){.next=t->next,.token=token,.active=1};*r=(struct ssx3_native_input_reader){t->generation,token,i};}
+ uint64_t start=t->next;
+ if(check==2){
+  if(!expected||expected>t->next||t->next-expected>=INPUT_CAPACITY)e=ESTALE;
+  else{
+   const struct ssx3_native_input_observation *seed=&t->records[(expected-1)%INPUT_CAPACITY];
+   if(seed->sequence!=expected-1||seed->generation!=t->generation||seed->begin_ns!=begin||seed->end_ns!=end)e=ESTALE;
+   else start=expected;
+  }
+ }else if(check&&t->next!=expected)e=ESTALE;
+ if(!e&&(i==INPUT_READERS||t->token==UINT64_MAX))e=i==INPUT_READERS?ENOSPC:EOVERFLOW;
+ if(!e){uint64_t token=++t->token;t->readers[i]=(struct cursor){.next=start,.token=token,.active=1};*r=(struct ssx3_native_input_reader){t->generation,token,i};reclaim(t);}
  int u=pthread_mutex_unlock(&t->lock);return e?e:u;
 }
 int ssx3_native_input_timeline_register(struct ssx3_native_input_timeline *t,struct ssx3_native_input_reader *r)
-{return register_reader(t,0,0,r);}
+{return register_reader(t,0,0,0,0,r);}
 int ssx3_native_input_timeline_register_at(struct ssx3_native_input_timeline *t,uint64_t expected,struct ssx3_native_input_reader *r)
-{return register_reader(t,expected,1,r);}
+{return register_reader(t,expected,1,0,0,r);}
+int ssx3_native_input_timeline_register_after(struct ssx3_native_input_timeline *t,uint64_t expected,uint64_t begin,uint64_t end,struct ssx3_native_input_reader *r)
+{return register_reader(t,expected,2,begin,end,r);}
 int ssx3_native_input_timeline_claim(struct ssx3_native_input_timeline *t,struct ssx3_native_input_reader r,uint64_t cutoff,struct ssx3_native_input_observation *out)
 {
  if(!t||!out)return EINVAL;int e=pthread_mutex_lock(&t->lock);if(e)return e;

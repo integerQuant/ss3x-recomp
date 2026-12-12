@@ -55,7 +55,7 @@ int ssx3_player_domain_timing_start(struct ssx3_player_manager *m,const void *ow
  if(!o->baseline_row){
   struct ssx3_native_game_loop *loop=m->gameplay->process->frontend?m->gameplay->process->frontend->game_loop:NULL;
   if(!loop||!loop->input)return ENODATA;
-  e=ssx3_native_process_input_seed_end(loop->input,&o->baseline_ns,&o->baseline_row);if(e)return e;
+  e=ssx3_native_process_input_consumed_end(loop->input,&o->baseline_ns,&o->baseline_row);if(e)return e;
   if(o->owner==&m->gameplay->schedule&&(!m->gameplay->schedule.boundary_known||
      o->baseline_ns!=m->gameplay->schedule.boundary_input_end||o->baseline_row!=m->gameplay->schedule.boundary_input_row))return ESTALE;
  }

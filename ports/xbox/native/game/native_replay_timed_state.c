@@ -239,7 +239,7 @@ int ssx3_replay_timed_attach(struct ssx3_native_gameplay_state *g,uint64_t end,u
  *domain=(struct ssx3_player_domain_timing){.clock=clock,.playback=o,.owner=s,.generation=m->physics_generation,
   .epoch=m->physics_epoch,.baseline_ns=clock.origin_ns,.baseline_row=row};
  m->physics_steps=clock.completed;m->physics_tick_present=1;m->last_physics_tick=o->step.legacy_tick;
- s->active=1;s->input_row=row;s->input_end=end;s->committed=clock.completed;o->domain=domain;
+ s->physics_hz=90;s->active=1;s->input_row=row;s->input_end=end;s->committed=clock.completed;o->domain=domain;
  return 0;
 }
 static int finish_loans(struct ssx3_replay_timed_state *o,int commit)

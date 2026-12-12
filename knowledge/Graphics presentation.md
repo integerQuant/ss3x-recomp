@@ -454,15 +454,21 @@ The owner rejected the previous menu and Settings presentation. The Video page n
 uses the original Options screen with owned label/value columns, its orange focus
 mesh, native A/B glyphs and contextual footer help. Only the skin's real initialization
 and decorative animation actions run; the original Options Menu stays inactive.
-Main remains owned but is hidden while its child is drawable. Up/Down selects a row;
+Main remains owned but is hidden while its child is drawable.
+The overview shows staged values. The [layout](../ports/xbox/native/game/native_fe_video_layout.h)
+uses applied dimensions for the focus bar, guides, full-row pointer targets,
+prompts and measured help width. Changing an unconfirmed aspect in the list
+does not move the pointer targets. A committed surface change reflows the
+footer. See [menu corrections](Known%20behavior.md#menu-descriptions-and-display-recovery). Up/Down selects a row;
 Left/Right changes its supported value. Text, icons, capability clones and partial
 activation retain normal owned teardown and Back/reopen behavior.
 
 Full-canvas gradients and the authenticated Options grid fill the calibrated wide
 camera. Vertical fades on title, autoload, radio, character and related frontend
 screens extend horizontally while retaining their live vertical colors and bounds.
-The horizontal frontend white gradient extends its live right-edge color, preserving
-the original gradient and artwork. The PDA background recognizes its complete live
+The horizontal white fade reaches the right camera edge. The six-vertex
+footer carries its left notch to the wide edge. Both use transient draw
+vertices and preserve the original artwork and animation data. The PDA background recognizes its complete live
 opening-animation rectangle; its outer metal-frame pieces extend their original
 edge UVs while the central device retains its proportions. The left footer samples
 the adjacent metallic texel for its extension because its outer atlas column is black.
