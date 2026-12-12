@@ -769,6 +769,36 @@ second-physics-phase refusal and cleanup outcome are recorded in
 [gameplay status](Gameplay%20status.md). No further game launch is authorized.
 Successful return/reentry and correct geometry remain open.
 
+## High-refresh draw costs
+
+The last owner race before the window pacing change had a median of 688
+draw packets across six batches. Over 5,428 frames after the start gate,
+renderer time excluding presentation was 4.92 ms at the median and 7.87 ms
+at the 95th percentile. Presentation took another 9.78 ms at the median.
+A completed physics step took 0.47 ms at the median. The trace predates the
+optimizations below. Compare a new owner run with the same course and settings
+before drawing conclusions about FPS.
+
+The [Vulkan backend](../ports/xbox/runtime/gpu_vulkan_runtime_draw.c) sets
+all dynamic state on the first draw and emits changes in order after that.
+Identical uniform data can reuse an immutable offset within the batch.
+Descriptor reuse also requires matching layouts, buffers, images and samplers.
+An exclusive batch shares a query pool and reads the completed results once.
+Resubmission resets the used slots. Other batches keep independent queries.
+
+[Overlay commands](../ports/xbox/native/game/native_command_banks.c) share
+storage within a capture or submission. Each record keeps its texture readers.
+The renderer skips HUD capture when extra frames are disabled. Sampled views
+allocate entries for the current roster and pack the active particle tracks
+into one allocation per rider. [Packet lifetimes](Known%20behavior.md#replay-restore-and-draw-storage)
+cover both frame storage and deferred drawing.
+
+A 64-draw [offscreen check](../ports/xbox/native/tests/renderer-version-fixture.inc)
+needed 16 uniform writes of 256 bytes each, down from one per draw. It checked
+alpha rejection, viewport and scissor changes, unmeasured draws, query order,
+a second open batch and resubmission. Separate retained-frame checks verified
+the output pixels. The component check excludes window pacing and game content.
+
 ## Frame time-series capture
 
 `SSX3_PROFILE_TIMESERIES=1` adds integer-only, errno-preserving monotonic and thread

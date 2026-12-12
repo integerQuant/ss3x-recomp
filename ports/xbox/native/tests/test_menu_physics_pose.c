@@ -1,4 +1,8 @@
 #include "native_gameplay_overlay.h"
+#include "native_frame_packet.h"
+#include "native_glyph_producer.h"
+#include "native_graphics_owner.h"
+#include "native_texture_table.h"
 #include "host_frame_clock.h"
 #include "native_renderer_frame.h"
 #include "native_patch_warp.h"
@@ -88,6 +92,83 @@ done:
  if(scene){ssx3_menu_mesh_scene_close(scene);free(scene);}
  if(held&&held->current[0][12]!=100.0f)ok=0;
  ssx3_menu_scene_pose_release(&held);return ok;
+}
+static int packet_lifetime(void)
+{
+ struct ssx3_native_frame_packet_arena arena={0};
+ struct ssx3_native_frame_packet *held=NULL,*local=NULL;
+ struct ssx3_glyph_vertex vertices[3]={{.x=7}};
+ uint16_t indices[3]={2,1,0};
+ struct ssx3_vk_glyph_uniforms uniforms={.viewport_scale={3}};
+ struct ssx3_vk_runtime_draw_request q={.vertex_layout=SSX3_VK_VERTEX_GLYPH,.vertices=vertices,.vertex_count=3,
+  .indices=indices,.index_count=3,.glyph_uniforms=&uniforms};
+ int ok=0;
+ if(ssx3_native_frame_packet_create(&held,&q)||ssx3_native_frame_packet_create_arena(&arena,&local,&q))goto done;
+ vertices[0].x=9;indices[0]=0;uniforms.viewport_scale[0]=5;
+ for(unsigned i=0;i<2;i++){
+  const struct ssx3_vk_runtime_draw_request *copy=ssx3_native_frame_packet_request(i?held:local);
+  if(!copy||!copy->vertices||!copy->indices||!copy->glyph_uniforms||copy->glyph_uniforms->viewport_scale[0]!=3||
+     copy->indices[0]!=2||((const struct ssx3_glyph_vertex *)copy->vertices)->x!=7||
+     ((uintptr_t)copy->vertices&15u)||((uintptr_t)copy->glyph_uniforms&15u))goto done;
+  if(!i){
+   ssx3_native_frame_packet_destroy(&local);ssx3_native_frame_packet_arena_reset(&arena);
+   q.indices=NULL;q.index_count=0;
+   if(ssx3_native_frame_packet_create_arena(&arena,&local,&q)||ssx3_native_frame_packet_request(local)->indices)goto done;
+  }
+ }
+ ok=1;
+done:
+ ssx3_native_frame_packet_destroy(&local);ssx3_native_frame_packet_arena_close(&arena);
+ ssx3_native_frame_packet_destroy(&held);return ok;
+}
+static int overlay_lifetime(void)
+{
+ struct ssx3_renderer_owner *owner=calloc(1,sizeof *owner);
+ struct ssx3_graphics *graphics=calloc(1,sizeof *graphics);
+ struct ssx3_gameplay_overlay *overlay=NULL;
+ struct ssx3_command_sort_context sort={0};
+ struct ssx3_game_texture texture={0};
+ struct ssx3_matrix_slot slots[2][32]={0};
+ struct ssx3_glyph_vertex vertices[32]={{.x=13}};
+ struct ssx3_glyph_command second={.base.ops=&ssx3_glyph_command_ops,.first_vertex=4};
+ struct ssx3_glyph_command glyph={.base.ops=&ssx3_glyph_command_ops,.next=&second};
+ struct ssx3_line_command line={.base.ops=&ssx3_line_command_ops,.first_vertex=8,.vertex_count=2};
+ struct ssx3_render_state state={.texture_id={3,-1,-1,-1}};
+ int ok=0;
+ if(!owner||!graphics)goto done;
+ struct ssx3_renderer *r=&owner->renderer;
+ struct ssx3_command_banks *banks=&owner->commands;
+ r->owner=owner;r->graphics=graphics;r->command_layer=SSX3_RENDER_LAYER_UI;
+ graphics->default_width=640;graphics->default_height=480;
+ r->matrix_banks[0]=slots[0];r->matrix_banks[1]=slots[1];
+ r->mapped_quad_vertices=vertices;r->quad_vertices_used=10;r->textures.entry[3]=&texture;
+ if(!ssx3_command_banks_init(banks,&sort))goto done;
+ for(unsigned i=0;i<2;i++){
+  struct ssx3_command_record *record=ssx3_command_bank_reserve(r,banks,&state);
+  if(!record||!ssx3_command_record_attach_live_textures(record,i?&line.base:&glyph.base))goto done;
+ }
+ if(ssx3_gameplay_overlay_capture(&overlay,r,banks,0,0,9)||texture.command_readers!=2||
+    ssx3_gameplay_overlay_ready(overlay,r,8)!=EAGAIN)goto done;
+ r->textures.entry[3]=NULL;
+ if(ssx3_gameplay_overlay_ready(overlay,r,9)!=ESTALE)goto done;
+ r->textures.entry[3]=&texture;r->frame_number=1;r->quad_vertices_used=1;
+ vertices[0].x=0;glyph.next=NULL;
+ if(ssx3_gameplay_overlay_ready(overlay,r,9)||ssx3_gameplay_overlay_submit(overlay,r,banks)!=ENOSPC||
+    r->quad_vertices_used!=1||banks->bank[1].used||r->matrix_bank_enabled[1])goto done;
+ slots[1][2].key.projection=slots[1][5].key.projection=-1;
+ for(unsigned i=0;i<2;i++)if(ssx3_gameplay_overlay_submit(overlay,r,banks))goto done;
+ ssx3_gameplay_overlay_release(&overlay);
+ if(texture.command_readers||texture.queued_readers!=6||banks->bank[1].used!=4||r->quad_vertices_used!=22)goto done;
+ if(vertices[2].x!=13||vertices[12].x!=13||r->matrix_bank_enabled[1]!=2||
+    slots[1][2].key.projection!=0||slots[1][5].key.projection!=0||
+    (ssx3_command_record_state(banks->bank[1].records)->sort_mode&31u)!=2)goto done;
+ ssx3_command_bank_select(banks,1);ssx3_command_bank_sort(r,banks);
+ if(r->native_error||!ssx3_command_bank_reset(banks,1))goto done;
+ ok=1;
+done:
+ ssx3_gameplay_overlay_release(&overlay);
+ if(owner&&!ssx3_command_banks_destroy(&owner->commands))ok=0;
+ free(graphics);free(owner);return ok&&!texture.queued_readers&&!texture.command_readers;
 }
 static int overlay_indices(void)
 {
@@ -324,12 +405,13 @@ static int particle_selector_changes(void)
  float tracks[2][4]={{0}};
  struct ssx3_menu_particle_effect base={0},track={.first_track=tracks,.second_track=tracks+1,
   .active_entries=1,.track_count=1,.track_capacity=1,.enabled=1,.texture_selector_base=12};
- struct ssx3_game_derived_particle spark={.base=&base};
+ struct ssx3_game_derived_particle spark={.base=&track,.extra_track=tracks};
  struct ssx3_player_anger_view anger[2]={0};anger[1].intensity=1.0f;
  player.physics.effects.anger.views=anger;player.physics.effects.glow.active=1;
  player.attached_effects.collection=&list;list.effect[0]=&track;
  player.physics.effects.spark.emitter=&spark;
  for(unsigned i=0;i<10;i++)player.physics.effects.spray.emitter[i].base=&base;
+ player.physics.effects.spray.emitter[9]=spark;list.effect[9]=&track;
  struct ssx3_player_particle_sample *sample=NULL;
  struct ssx3_particle_readers readers={0};
  int ok=0;
@@ -350,16 +432,16 @@ static int particle_sampling(void)
  for(unsigned i=0;i<65;i++)for(unsigned j=0;j<4;j++){
   first[i][j]=4*i+j;second[i][j]=first[i][j]+300;color[i][j]=second[i][j]+300;
  }
- float (*copy)[4]=NULL;
- if(ssx3_particle_tracks_copy(&copy,first,second,NULL,64,65)!=EINVAL||copy||
-    ssx3_particle_tracks_copy(&copy,first,second,color,65,0)!=EINVAL||copy)return 0;
- if(ssx3_particle_tracks_copy(&copy,first,second,NULL,65,65))return 0;
+ float copy[130][4];
+ if(ssx3_particle_tracks_copy(copy,130,first,second,NULL,64,65)!=EINVAL||
+    ssx3_particle_tracks_copy(copy,130,first,second,color,65,0)!=EINVAL||
+    ssx3_particle_tracks_copy(copy,128,first,second,color,65,43)!=ENOSPC)return 0;
+ if(ssx3_particle_tracks_copy(copy,130,first,second,NULL,65,65))return 0;
  int ok=!memcmp(copy,first,sizeof first)&&!memcmp(copy+65,second,sizeof second);
- free(copy);copy=NULL;
- if(!ok||ssx3_particle_tracks_copy(&copy,first,second,color,65,43))return 0;
+ if(!ok||ssx3_particle_tracks_copy(copy,129,first,second,color,65,43))return 0;
  first[42][3]=second[42][3]=color[42][3]=0;
  ok=copy[0][0]==0&&copy[42][3]==171&&copy[85][3]==471&&copy[128][3]==771;
- free(copy);return ok&&particle_selector_changes();
+ return ok&&particle_selector_changes();
 }
 static int ribbon_sampling(void)
 {
@@ -476,7 +558,7 @@ int ssx3_test_menu_physics_pose(void)
 {
  struct ssx3_menu_mesh_scene *scene=NULL;struct ssx3_menu_physics_pose old={0},current={0},stale={0},next={0};
  struct ssx3_menu_pose_snapshot *sample=NULL;int ok=0;
- if(!ssx3_native_numeric_thread_init()||!overlay_indices()||!snowfall_sampling()||!window_pacing()||!frame_timing()||!lens_timing()||!sampled_views()||!sampled_view_rates()||!coupled_views()||!rider_sampling()||!board_sampling()||!ribbon_sampling()||!particle_sampling()||!ssx3_menu_mesh_scene_construct(&scene))goto done;
+ if(!ssx3_native_numeric_thread_init()||!overlay_indices()||!packet_lifetime()||!overlay_lifetime()||!snowfall_sampling()||!window_pacing()||!frame_timing()||!lens_timing()||!sampled_views()||!sampled_view_rates()||!coupled_views()||!rider_sampling()||!board_sampling()||!ribbon_sampling()||!particle_sampling()||!ssx3_menu_mesh_scene_construct(&scene))goto done;
  scene->pose_count=1;scene->pose_current=calloc(1,sizeof *scene->pose_current);scene->scaled_pose=calloc(1,sizeof *scene->scaled_pose);
  scene->bone_transforms=calloc(1,sizeof *scene->bone_transforms);scene->weight_count=2;
  scene->weights=calloc(2,sizeof *scene->weights);scene->weight_initialized=calloc(2,1);

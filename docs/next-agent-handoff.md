@@ -21,7 +21,10 @@ The owner's 2–6 MiB range is a guideline.
 the restart failure and the measured 60 FPS ceiling. [Restart and pacing](../knowledge/Known%20behavior.md#course-restart-and-frame-pacing)
 changes passed both optimized Debug builds and scoped CPU checks. The
 manual launcher enables MangoHud and summarizes Vulkan acceptance, camera
-fallbacks and intro visibility. Recovery and reports stay in local context.
+fallbacks and intro visibility. [Draw optimizations](../knowledge/Graphics%20presentation.md#high-refresh-draw-costs)
+and [restore guards](../knowledge/Known%20behavior.md#replay-restore-and-draw-storage)
+passed scoped verification. Host library versions differ from the saved Vulkan
+record. See backlog L1. Recovery and reports stay in local context.
 
 ## Next checkpoint
 

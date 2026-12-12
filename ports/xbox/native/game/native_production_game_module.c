@@ -711,8 +711,7 @@ static struct ssx3_native_game_state_result draw(struct ssx3_native_game_state *
  m->gameplay.replay_draw_operation=&operation;
  for(;;){int value=0;boundary="activation_status";e=activation_status(m);if(e){if(!m->frame_error)m->frame_error=e;r.native_error=e;break;}
   boundary="Replay_frame_admission";
-  if(m->gameplay.replay_restore_active)e=EBUSY;
-  else {if(m->gameplay.replay_restore_damaged){r.native_error=ENOTRECOVERABLE;if(!m->frame_error)m->frame_error=r.native_error;break;}boundary="scene_admission_and_draw";e=ssx3_gameplay_draw_frame(&m->gameplay,&m->fade,&value);r.value=value;
+  if(!m->gameplay.replay_restore_active){if(m->gameplay.replay_restore_damaged){r.native_error=ENOTRECOVERABLE;if(!m->frame_error)m->frame_error=r.native_error;break;}boundary="scene_admission_and_draw";e=ssx3_gameplay_draw_frame(&m->gameplay,&m->fade,&value);r.value=value;
    if(m->gameplay.scene_frame.stage==1)boundary="Sound_frame";else if(m->gameplay.scene_frame.stage==2)boundary="world_audio_frame";
    if(!((e==EBUSY||e==EAGAIN)&&m->gameplay.scene_frame.stage&&!m->gameplay.production_draw_error)){
     draw_failure(m,e);

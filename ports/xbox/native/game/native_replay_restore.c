@@ -188,11 +188,15 @@ int ssx3_replay_restore_continue_scoped(struct ssx3_replay_restore *o,struct ssx
  if(o->stage&&(scope!=o->scope_loan||!ssx3_replay_restore_scope_current(g)))return EBUSY;
  if(o->aborting)return EBUSY;
  if(o->error)return o->error;o->pending=0;
+ if(!o->stage&&(f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1||f->timing==SSX3_FRAME_SPLIT))return ENOTSUP;
+ struct ssx3_native_first_state_process *front=g->process?g->process->frontend:NULL;
+ if(!front||!front->services||!front->renderer_owner||!g->world||!g->world->render||!g->players||
+    !g->actor_registry||!g->actor_registry->script_loan||!g->crowd2d||!g->crowd3d||
+    !g->effect_groups||!g->players->focus||!g->surface_effects){
+  fprintf(stderr,"REPLAY_RESTORE_ADMISSION_FAILURE process=%u frontend=%u services=%u renderer_owner=%u world=%u render=%u players=%u registry=%u script=%u crowd2d=%u crowd3d=%u effects=%u focus=%u surface=%u\n",g->process!=NULL,front!=NULL,front&&front->services!=NULL,front&&front->renderer_owner!=NULL,g->world!=NULL,g->world&&g->world->render!=NULL,g->players!=NULL,g->actor_registry!=NULL,g->actor_registry&&g->actor_registry->script_loan!=NULL,g->crowd2d!=NULL,g->crowd3d!=NULL,g->effect_groups!=NULL,g->players&&g->players->focus!=NULL,g->surface_effects!=NULL);
+  return o->stage?failed(o,ESTALE):ENODATA;
+ }
  if(!o->stage){
-  if(f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1||f->timing==SSX3_FRAME_SPLIT)return ENOTSUP;
-  if(!g->process||!g->process->frontend||!g->process->frontend->services||!g->process->frontend->renderer_owner||!g->process->frontend->renderer_owner||!g->world||!g->players||!g->actor_registry||!g->actor_registry->script_loan||!g->crowd2d||!g->crowd3d||!g->effect_groups||!g->players->focus||!g->surface_effects){
-   struct ssx3_native_first_state_process *front=g->process?g->process->frontend:NULL;
-   fprintf(stderr,"REPLAY_RESTORE_ADMISSION_FAILURE process=%u frontend=%u services=%u renderer_owner=%u world=%u players=%u registry=%u script=%u crowd2d=%u crowd3d=%u effects=%u focus=%u surface=%u\n",g->process!=NULL,front!=NULL,front&&front->services!=NULL,front&&front->renderer_owner!=NULL,g->world!=NULL,g->players!=NULL,g->actor_registry!=NULL,g->actor_registry&&g->actor_registry->script_loan!=NULL,g->crowd2d!=NULL,g->crowd3d!=NULL,g->effect_groups!=NULL,g->players&&g->players->focus!=NULL,g->surface_effects!=NULL);return ENODATA;}
   if(scope){if(scope!=g->replay_restore_scope||scope->game!=g||scope->restore_users||!ssx3_replay_restore_scope_current(g))return EBUSY;}
   else if(g->replay_restore_active||g->replay_restore_scope)return EBUSY;
   if(g->state_service.module_snapshot_active||g->world->closing||g->module_stop_active||g->module_runtime_unpublished)return EBUSY;
@@ -294,7 +298,11 @@ static int restore_wait(struct ssx3_replay_restore *o,struct ssx3_sound_cancel_o
 int ssx3_replay_restore_abort_continue(struct ssx3_replay_restore *o,struct ssx3_sound_cancel_outcome *out)
 {
  if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!o||!o->stage)return EINVAL;
- if(!ssx3_replay_restore_scope_current(o->game))return EBUSY;if(o->cancel_running)return EBUSY;o->cancel_running=1;
+ if(!ssx3_replay_restore_scope_current(o->game))return EBUSY;if(o->cancel_running)return EBUSY;
+ if(!o->game->actor_registry||(o->actor_domain&&(!o->game->players||!o->game->players->focus))||
+    (o->crowd_started&&!o->game->crowd2d)||(o->crowd3d_started&&!o->game->crowd3d)||
+    (o->effects_started&&!o->game->effect_groups))return ESTALE;
+ o->cancel_running=1;
  if(!o->aborting){if(!o->cancel.operation_error)o->cancel.operation_error=o->error;
   if(o->stage==2&&o->game->actor_registry->actors.retirement_owned_active){int diagnostic=0,e=ssx3_grid_actor_process_retirement_owned_handoff_error(&o->game->actor_registry->actors,&diagnostic);
    if(diagnostic&&!o->cancel.operation_error)o->cancel.operation_error=diagnostic;if(e)return restore_wait(o,out,e);}

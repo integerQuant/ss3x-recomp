@@ -136,10 +136,11 @@ int ssx3_native_gameplay_scene_sample(struct ssx3_native_gameplay_state *g,uint3
  if(!rp||!rp->initialized||!rp->renderer)return ENODATA;
  struct ssx3_renderer *r=&rp->renderer->renderer;
  if(r->native_error)return r->native_error;
+ struct ssx3_gameplay_overlay **slot=ssx3_player_overlay_slot(g->schedule.effects);
+ if(!slot||!*slot)return EAGAIN;
  struct ssx3_player_presentation *frame=NULL;
  int e=ssx3_player_presentation_acquire(g,numerator,denominator,0,&frame,wake);if(e)return e;
- struct ssx3_gameplay_overlay **slot=ssx3_player_overlay_slot(g->schedule.effects);
- e=ssx3_gameplay_overlay_ready(slot?*slot:NULL,r,g->schedule.input_row);
+ e=ssx3_gameplay_overlay_ready(*slot,r,g->schedule.input_row);
  if(e){ssx3_player_presentation_release(&frame);return e;}
  unsigned char ready=0;
  if(!ssx3_renderer_frame_ready(rp->renderer,&ready)||!ready){
@@ -296,7 +297,7 @@ static int scene_submit_visuals(struct ssx3_native_gameplay_state *g)
  struct ssx3_gameplay_overlay **overlay=ssx3_player_overlay_slot(g->schedule.effects);
  if(overlay)ssx3_gameplay_overlay_release(overlay);
  unsigned bank=(unsigned)(r->frame_number%2);
- int capture=(g->schedule.active||g->schedule.presentation_active)&&overlay&&!g->scene_frame.transition&&!g->schedule.suspended&&
+ int capture=g->schedule.frame_limit>60&&(g->schedule.active||g->schedule.presentation_active)&&overlay&&!g->scene_frame.transition&&!g->schedule.suspended&&
   bank<2&&!rp->renderer->commands.bank[bank].used;
   if(g->scene_frame.transition)e=ssx3_native_gameplay_draw_transition_views(g);else e=ssx3_native_gameplay_scene_views(g);if(e){fprintf(stderr,"SCENE_DRAW_FAILURE line=%d error=%d transition=%u stage=%u native=%d\n",__LINE__,e,g->scene_frame.transition,g->scene_frame.stage,r->native_error);return e;}
   size_t begin=capture?rp->renderer->commands.bank[bank].used:0;

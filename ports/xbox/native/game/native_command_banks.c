@@ -763,7 +763,8 @@ struct ssx3_gameplay_overlay {
  uint32_t width,height,start,vertices,mask;
  struct ssx3_matrix_slot matrices[32];
  struct ssx3_glyph_vertex *data;
- size_t count;
+ union overlay_node *nodes;
+ size_t count,node_count;
  struct overlay_record records[];
 };
 void ssx3_gameplay_overlay_release(struct ssx3_gameplay_overlay **slot)
@@ -773,9 +774,8 @@ void ssx3_gameplay_overlay_release(struct ssx3_gameplay_overlay **slot)
  for(size_t i=0;i<p->count;i++){
   struct overlay_record *record=&p->records[i];
   for(unsigned j=0;j<4;j++)ssx3_renderer_texture_release_command(&record->textures[j]);
-  free(record->nodes);
  }
- free(p->data);free(p);
+ free(p->nodes);free(p->data);free(p);
 }
 int ssx3_overlay_vertex_index(uint32_t index,uint32_t count,uint32_t start,uint32_t length,uint32_t destination,
  unsigned billboard,uint32_t *out)
@@ -794,7 +794,7 @@ static const struct ssx3_command *overlay_next(const struct ssx3_command *cmd)
  if(cmd->ops==&ssx3_line_command_ops)return (const void *)((const struct ssx3_line_command *)cmd)->next;
  return (const void *)((const struct ssx3_strip_chain_command *)cmd)->next;
 }
-static int overlay_copy_chain(struct overlay_record *dst,const struct ssx3_command *cmd,size_t *remaining)
+static int overlay_measure_chain(struct overlay_record *dst,const struct ssx3_command *cmd,size_t *remaining)
 {
  if(!cmd||(cmd->ops!=&ssx3_glyph_command_ops&&cmd->ops!=&ssx3_line_command_ops&&
     cmd->ops!=&ssx3_strip_chain_command_ops))return ENOTSUP;
@@ -802,7 +802,10 @@ static int overlay_copy_chain(struct overlay_record *dst,const struct ssx3_comma
   if(!*remaining||c->ops!=cmd->ops)return EILSEQ;
   --*remaining;++dst->count;
  }
- dst->nodes=calloc(dst->count,sizeof *dst->nodes);if(!dst->nodes)return ENOMEM;
+ return 0;
+}
+static void overlay_copy_chain(struct overlay_record *dst,const struct ssx3_command *cmd)
+{
  for(size_t i=0;i<dst->count;i++,cmd=overlay_next(cmd)){
   union overlay_node *n=&dst->nodes[i];
   if(cmd->ops==&ssx3_glyph_command_ops){
@@ -813,14 +816,13 @@ static int overlay_copy_chain(struct overlay_record *dst,const struct ssx3_comma
    n->strip=*(const struct ssx3_strip_chain_command *)cmd;n->strip.next=NULL;
   }
  }
- return 0;
 }
 static int overlay_rebase(const struct ssx3_gameplay_overlay *p,const struct overlay_record *record,
  uint32_t destination,union overlay_node *nodes)
 {
  for(size_t i=0;i<record->count;i++){
   union overlay_node *n=&nodes[i],*next=i+1<record->count?n+1:NULL;
-  *n=record->nodes[i];
+  if(nodes!=record->nodes)*n=record->nodes[i];
   uint32_t first;
   if(n->glyph.base.ops==&ssx3_glyph_command_ops){
    int e=ssx3_overlay_vertex_index((uint32_t)n->glyph.first_vertex,4,p->start,p->vertices,destination,n->glyph.mode,&first);
@@ -870,8 +872,18 @@ int ssx3_gameplay_overlay_capture(struct ssx3_gameplay_overlay **out,struct ssx3
    if((record->textures[j]&&record->textures[j]->movie_image)||
       (src->texture_owner&&src->texture_owner->textures[j]!=record->textures[j])){e=ESTALE;goto fail;}
   }
-  e=overlay_copy_chain(record,src->command,&remaining);if(e)goto fail;
-  e=overlay_rebase(p,record,p->start,record->nodes);if(e)goto fail;
+  e=overlay_measure_chain(record,src->command,&remaining);if(e)goto fail;
+ }
+ p->node_count=0x8000u-remaining;
+ if(p->node_count){
+  p->nodes=calloc(p->node_count,sizeof *p->nodes);if(!p->nodes){e=ENOMEM;goto fail;}
+  union overlay_node *nodes=p->nodes;
+  for(size_t i=0;i<p->count;i++){
+   struct overlay_record *record=&p->records[i];
+   record->nodes=nodes;nodes+=record->count;
+   overlay_copy_chain(record,banks->bank[bank].records[begin+i].command);
+   e=overlay_rebase(p,record,p->start,record->nodes);if(e)goto fail;
+  }
  }
  *out=p;return 0;
 fail:
@@ -898,12 +910,24 @@ int ssx3_gameplay_overlay_submit(const struct ssx3_gameplay_overlay *p,struct ss
  if(bank>1||!r->matrix_banks[bank]||banks->bank[bank].used>SSX3_RENDER_COMMAND_CAPACITY-p->count)return ENOSPC;
  uint32_t dest=(r->quad_vertices_used+1u)&~1u;
  if(r->quad_vertices_used>=0x8000u||p->vertices>0x8000u-dest)return ENOSPC;
- struct ssx3_matrix_slot *slots=r->matrix_banks[bank];unsigned remap[32]={0};
+ struct ssx3_matrix_slot *slots=r->matrix_banks[bank];unsigned remap[32]={0},next=0;
  for(unsigned i=0;i<32;i++)if(p->mask&(1u<<i)){
-  unsigned j=0;
-  while(j<32&&!ssx3_native_float_equal(slots[j].key.projection,-1.0f))++j;
-  if(j==32)return ENOSPC;
-  slots[j]=p->matrices[i];remap[i]=j;++r->matrix_bank_enabled[bank];
+  while(next<32&&!ssx3_native_float_equal(slots[next].key.projection,-1.0f))++next;
+  if(next==32)return ENOSPC;
+  remap[i]=next++;
+ }
+ if(!p->nodes||!p->node_count||!p->data||!p->vertices)return EINVAL;
+ union overlay_node *nodes=malloc(p->node_count*sizeof *nodes);if(!nodes)return ENOMEM;
+ struct ssx3_owned_mesh_command *held=malloc(sizeof *held);
+ if(!held){free(nodes);return ENOMEM;}
+ *held=(struct ssx3_owned_mesh_command){(struct ssx3_command *)nodes,overlay_destroy,1};
+ for(size_t i=0;i<p->count;i++){
+  const struct overlay_record *record=&p->records[i];
+  int error=overlay_rebase(p,record,dest,nodes+(record->nodes-p->nodes));
+  if(error){owned_mesh_release(&held);return error;}
+ }
+ for(unsigned i=0;i<32;i++)if(p->mask&(1u<<i)){
+  slots[remap[i]]=p->matrices[i];++r->matrix_bank_enabled[bank];
  }
  memcpy((struct ssx3_glyph_vertex *)r->mapped_quad_vertices+dest,p->data,p->vertices*sizeof *p->data);
  r->quad_vertices_used=dest+p->vertices;
@@ -911,13 +935,15 @@ int ssx3_gameplay_overlay_submit(const struct ssx3_gameplay_overlay *p,struct ss
  int e=0;
  for(size_t i=0;i<p->count;i++){
   const struct overlay_record *record=&p->records[i];
-  union overlay_node *copy=malloc(record->count*sizeof *copy);if(!copy){e=ENOMEM;break;}
-  e=overlay_rebase(p,record,dest,copy);if(e){free(copy);break;}
+  union overlay_node *copy=nodes+(record->nodes-p->nodes);
   r->matrix_previous=remap[record->state.sort_mode&31u];r->matrix_dirty=0;
   struct ssx3_command_record *queued=ssx3_command_bank_reserve(r,banks,&record->state);
-  if(!queued||!ssx3_command_record_attach_owned(queued,(struct ssx3_command *)copy,overlay_destroy)){
-   free(copy);e=r->native_error?r->native_error:EIO;break;
+  if(!queued||queued->owned_mesh||queued->mesh_lifetime||queued->grid_owner||queued->patch_owner||
+     queued->loan_sequence==UINT64_MAX||!ssx3_command_record_attach_live_textures(queued,(struct ssx3_command *)copy)){
+   e=r->native_error?r->native_error:EIO;break;
   }
+  ++held->refs;++queued->loan_sequence;queued->owned_mesh=held;
  }
+ owned_mesh_release(&held);
  r->matrix_previous=prior;r->matrix_dirty=dirty;return e;
 }

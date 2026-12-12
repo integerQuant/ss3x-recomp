@@ -179,7 +179,7 @@ static int special_unbind(struct ssx3_native_gameplay_state *g,int32_t target)
   g->state_fifteen.active=g->state_fifteen.snapshot_bound=g->state_fifteen.entry_stage=0;}
  else return EINVAL;return 0;
 }
-int ssx3_gameplay_module_replay_preflight(struct ssx3_native_gameplay_state *g,const struct ssx3_replay_frame *f)
+static int preflight_target(struct ssx3_native_gameplay_state *g,const struct ssx3_replay_frame *f,int32_t *target)
 {
  if(!g||!g->constructed||!g->state_service.source_fields_initialized||!f)return EINVAL;
  if(f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1)return ENOTSUP;
@@ -215,8 +215,11 @@ int ssx3_gameplay_module_replay_preflight(struct ssx3_native_gameplay_state *g,c
    else if(to==15&&(!g->state_fifteen.active||g->state_fifteen.entry_stage!=8))e=ENOTSUP;
   }
  }
+ if(!e&&target)*target=saved->state_service.current;
  free(saved);return e;
 }
+int ssx3_gameplay_module_replay_preflight(struct ssx3_native_gameplay_state *g,const struct ssx3_replay_frame *f)
+{return preflight_target(g,f,NULL);}
 int ssx3_gameplay_module_replay_write(struct ssx3_native_gameplay_state *g,struct ssx3_replay_frame *f)
 {
  if(!g||!g->constructed||!g->state_service.source_fields_initialized||!f)return EINVAL;
@@ -232,9 +235,8 @@ int ssx3_gameplay_module_replay_prepare(struct ssx3_gameplay_module_replay_resto
  *done=0;if(f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1)return ENOTSUP;
  if(r->stage&&(r->game!=g||r->frame!=f))return EBUSY;
  if(r->aborting)return EBUSY;if(r->error)return r->error;
- if(!r->stage){if(g->state_service.module_snapshot_active)return EBUSY;int e=admitted(g,0);if(e)return e;e=ssx3_gameplay_module_replay_preflight(g,f);if(e)return e;
-  struct ssx3_native_gameplay_state *saved=malloc(sizeof *saved);if(!saved)return ENOMEM;
-  e=scan_module_fields(g,f,saved);int32_t target=saved->state_service.current;free(saved);if(e)return e;
+ if(!r->stage){
+  int32_t target;int e=preflight_target(g,f,&target);if(e)return e;
   if(target==5&&!g->state_five.active){e=ssx3_gameplay_state_five_bind(g);
    r->five_bound_here=g->state_five.snapshot_bound;
    if(e){if(r->five_bound_here){g->state_service.module_snapshot_active=1;r->game=g;r->frame=f;r->stage=1;r->error=e;}return e;}}

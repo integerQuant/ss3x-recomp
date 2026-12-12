@@ -405,6 +405,7 @@ static int release_schedule(struct ssx3_native_gameplay_state *g,struct ssx3_sou
    if(before_state||!s->suffix_complete)return ESTALE;
    e=capture_suffix(g);if(e){out->pending=e==EAGAIN||e==EBUSY;return e;}
   }
+  if(s->finishing&&!g->replay)return ESTALE;
   if(s->finishing&&g->replay->state!=13){
    e=ssx3_native_replay_record_stop(g);if(e)return e;
   }

@@ -66,6 +66,41 @@ static void check_render_redraw(struct ssx3_vk_context *context)
   assert(ssx3_vk_runtime_draw_batch_close(context,&batch)==SSX3_VK_OK);
  }
  assert(baseline[0]==16&&baseline[1]==8);
+ struct ssx3_vk_runtime_draw_request narrow=q,rejected=q;
+ rejected.alpha_test=1;rejected.alpha_compare=VK_COMPARE_OP_NEVER;
+ narrow.viewport.width=2;narrow.blend_constant_rgba[0]=128;
+ const struct ssx3_vk_runtime_draw_request *sequence[]={&plain,&q,&q,&narrow,&q2,&q2,&q,&rejected};
+ struct ssx3_vk_runtime_draw_batch *other=NULL;
+ assert(ssx3_vk_runtime_draw_batch_open(context,&cache,&batch,&target)==SSX3_VK_OK);
+ assert(ssx3_vk_runtime_draw_batch_open(context,&cache,&other,&target)==SSX3_VK_OK);
+ assert(ssx3_vk_runtime_draw_batch_append(context,other,&q2)==SSX3_VK_OK);
+ for(unsigned i=0;i<64;i++)assert(ssx3_vk_runtime_draw_batch_append(context,batch,sequence[i%8])==SSX3_VK_OK);
+ unsigned count=0;size_t bytes=0;
+ ssx3_vk_runtime_draw_batch_info(batch,NULL,NULL,&count,&bytes,NULL);
+ assert(count==64&&bytes>=64*sizeof vertices);
+ if(!context->geometry_arena_fallbacks&&!context->uniform_arena_fallbacks)
+  assert(bytes==64*sizeof vertices+16*256u);
+ for(unsigned pass=0;pass<2;pass++){
+  uint64_t result=0;
+  if(pass)assert(ssx3_vk_runtime_draw_batch_rearm(context,batch)==SSX3_VK_OK);
+  assert(ssx3_vk_runtime_draw_batch_visibility(context,batch,1,&result,&available)==SSX3_VK_NOT_READY&&!available);
+  assert(ssx3_vk_runtime_draw_batch_submit(context,batch)==SSX3_VK_OK);
+  assert(ssx3_vk_runtime_draw_batch_wait(context,batch)==SSX3_VK_OK);
+  for(unsigned j=0;j<64;j++){
+   unsigned i=pass?j:63-j;
+   const struct ssx3_vk_runtime_draw_request *request=sequence[i%8];
+   assert(ssx3_vk_runtime_draw_batch_visibility(context,batch,i,&result,&available)==SSX3_VK_OK);
+   assert(available==request->measure_visibility);
+   if(available)assert(result==(request==&rejected?0:baseline[request!=&q]));
+  }
+  if(!pass){
+   assert(ssx3_vk_runtime_draw_batch_submit(context,other)==SSX3_VK_OK);
+   assert(ssx3_vk_runtime_draw_batch_wait(context,other)==SSX3_VK_OK);
+   assert(ssx3_vk_runtime_draw_batch_visibility(context,other,0,&result,&available)==SSX3_VK_OK&&available&&result==8);
+   assert(ssx3_vk_runtime_draw_batch_close(context,&other)==SSX3_VK_OK);
+  }
+ }
+ assert(ssx3_vk_runtime_draw_batch_close(context,&batch)==SSX3_VK_OK);
  assert(ssx3_native_render_frame_capture_draw(frame,&target,requests,3)==SSX3_VK_OK);
  assert(ssx3_vk_runtime_draw_batch_open(context,&cache,&batch,&target)==SSX3_VK_OK);
  for(unsigned i=0;i<2;i++)assert(ssx3_vk_runtime_draw_batch_append(context,batch,requests[i])==SSX3_VK_OK);

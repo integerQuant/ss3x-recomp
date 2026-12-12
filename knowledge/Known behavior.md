@@ -38,6 +38,26 @@ rebuilding the pair, changing particle, anger and glow selectors and releasing
 readers. Live verification remains open. Further sampled draw failures log
 the stage, view, rider, effect pass and physics interval.
 
+## Replay restore and draw storage
+
+Replay must validate the recorded state before selecting a course handler.
+Native [module restore](../ports/xbox/native/game/native_gameplay_module_replay.c)
+decoded the same state twice and read the second result before checking for
+an error. It now takes the target directly from a successful preflight.
+[Restore](../ports/xbox/native/game/native_replay_restore.c) checks its required
+owners on continuation as well as entry. Finishing a timed recording with
+a missing Replay owner reports stale state. Static analysis identified these
+paths. CPU checks covered storage, timing and retirement. Restore through a
+populated course remains open.
+
+A [draw packet](../ports/xbox/native/game/native_frame_packet.c) must retain its
+geometry and shader inputs after the producer reuses its memory. The arena
+reserved space for the selected shader while the C object declared storage
+for the largest shader. Both arena and retained packets now use a variable
+uniform area and aligned inline geometry. CPU checks changed the source,
+reset the arena and verified the retained data. Offscreen Vulkan also checked
+pixel output after capture and replay.
+
 ## Course restart and frame pacing
 
 The original restart resets the players before the next course entry.

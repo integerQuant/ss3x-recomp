@@ -542,6 +542,7 @@ static enum ssx3_frame_present_code attempt_image(ssx3_host_frame_present *p){
  if(f->receipt.attempts==UINT32_MAX)return fail(p,SSX3_FRAME_PRESENT_LIMIT,SSX3_FRAME_PRESENT_NONE);
  f->receipt.attempts++;
  if(!f->image){struct ssx3_graphics_service_outcome j=ssx3_host_graphics_service_present_image(f->service,&f->job_ticket,&f->image);if(j.code)return job_error(p,j,SSX3_FRAME_PRESENT_RETAIN);}
+ if(!f->image)return source_error(p,SSX3_GPU_GL_STALE,SSX3_FRAME_PRESENT_RETAIN);
  uint32_t x=0,y=0,w=p->options.width,h=p->options.height;
  if(p->options.flags&SSX3_FRAME_PRESENT_FIT_NEAREST_OPAQUE){
   if(f->image->width!=p->options.source_width||f->image->height!=p->options.source_height||!fit_viewport(&p->options,w,h,&x,&y,&w,&h))return source_error(p,SSX3_GPU_GL_PROFILE,SSX3_FRAME_PRESENT_RETAIN);
@@ -656,7 +657,7 @@ static enum ssx3_frame_present_code attempt(ssx3_host_frame_present *p){
     if(p->options.flags&SSX3_FRAME_PRESENT_FIT_NEAREST_OPAQUE){
         if(bytes>p->options.maximum_source_bytes)return source_error(p,SSX3_GPU_GL_LIMIT,SSX3_FRAME_PRESENT_RETAIN);
         enum ssx3_frame_present_code c=stage_fit(p,f,data);if(c)return c;
-        data=f->staged;w=p->options.width;h=p->options.height;bytes=f->staged_bytes;stride=(size_t)w*4;
+        data=f->staged;w=p->options.width;h=p->options.height;bytes=f->staged_bytes;
     }
     if(!live(p->device))return fail(p,SSX3_FRAME_PRESENT_SDL,SSX3_FRAME_PRESENT_CREATE);
     if(output_gamma(p)){

@@ -19,7 +19,7 @@ struct ssx3_particle_readers {
  struct ssx3_game_texture *textures[21*4+2*4+2];
  unsigned count;
 };
-int ssx3_particle_tracks_copy(float (**)[4],const float (*)[4],const float (*)[4],const float (*)[4],size_t,int32_t);
+int ssx3_particle_tracks_copy(float (*)[4],size_t,const float (*)[4],const float (*)[4],const float (*)[4],size_t,int32_t);
 int ssx3_player_particle_capture(const struct ssx3_player *,const struct ssx3_player_effects_process *,
  struct ssx3_renderer *,struct ssx3_player_particle_sample **);
 void ssx3_player_particle_release(struct ssx3_player_particle_sample **);

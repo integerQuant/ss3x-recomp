@@ -339,7 +339,9 @@ int ssx3_native_first_state_draw_frontend(struct ssx3_native_first_state *s,stru
  struct ssx3_host_video_snapshot video;
  int capture=!s->fade.stopping&&s->fade.phase<=0&&p->video_settings&&
   !ssx3_host_video_settings_snapshot(p->video_settings,&video)&&video.applied.frame_limit>60;
- size_t begin=banks->bank[r->frame_number%2].used;
+ unsigned bank=(unsigned)(r->frame_number%2);
+ if(bank>1)return ERANGE;
+ size_t begin=capture?banks->bank[bank].used:0;
  uint32_t first=r->quad_vertices_used;
  enum ssx3_render_layer layer=r->command_layer;
  if(capture)r->command_layer=SSX3_RENDER_LAYER_UI;

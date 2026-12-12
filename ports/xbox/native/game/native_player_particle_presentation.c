@@ -25,45 +25,45 @@ struct ssx3_player_particle_sample {
  struct ssx3_player_spark spark;
  struct ssx3_particle_curve curve;
  struct ssx3_player_spark_tuning tuning;
+ struct particle_copy entries[];
 };
-int ssx3_particle_tracks_copy(float (**out)[4],const float (*a)[4],const float (*b)[4],
+int ssx3_particle_tracks_copy(float (*out)[4],size_t rows,const float (*a)[4],const float (*b)[4],
  const float (*color)[4],size_t capacity,int32_t count)
 {
- if(!out||*out||!a||!b||count<=0||(size_t)count>capacity)return EINVAL;
+ if(!out||!a||!b||count<=0||(size_t)count>capacity)return EINVAL;
  size_t n=(size_t)count,tracks=color?3:2;
- if(n>SIZE_MAX/sizeof **out/tracks)return EOVERFLOW;
- float (*copy)[4]=malloc(tracks*n*sizeof *copy);if(!copy)return ENOMEM;
- memcpy(copy,a,n*sizeof *copy);memcpy(copy+n,b,n*sizeof *copy);
- if(color)memcpy(copy+2*n,color,n*sizeof *copy);
- *out=copy;return 0;
+ if(n>SIZE_MAX/sizeof *out/tracks)return EOVERFLOW;
+ if(n>rows/tracks)return ENOSPC;
+ memcpy(out,a,n*sizeof *out);memcpy(out+n,b,n*sizeof *out);
+ if(color)memcpy(out+2*n,color,n*sizeof *out);
+ return 0;
 }
-static int capture_track(struct particle_copy **out,const struct ssx3_menu_particle_effect *e,
- const struct ssx3_game_derived_particle *d,unsigned active,const struct ssx3_renderer *r)
+struct particle_source {
+ const struct ssx3_menu_particle_effect *effect;
+ const float (*color)[4];
+ int32_t index,selector;
+ unsigned active;
+};
+static int measure_track(struct particle_source *src,const struct ssx3_menu_particle_effect *e,
+ const struct ssx3_game_derived_particle *d,unsigned active,const struct ssx3_renderer *r,size_t *count,size_t *rows)
 {
  if(!e||!e->enabled||!e->active_entries)return 0;
  uint32_t bits=(uint32_t)ssx3_float_to_game_int(e->texture_frame)+(uint32_t)e->texture_selector_base;
  if(bits>=SSX3_EFFECT_ASSET_COUNT)return ERANGE;
  int32_t selector=r->effect_assets->selectors[bits];if(selector<0)return 0;
  if(d&&(!d->extra_track||d->base!=e))return ENODATA;
- struct particle_copy *copy=calloc(1,sizeof *copy);if(!copy)return ENOMEM;
- float (*tracks)[4]=NULL;
- int error=ssx3_particle_tracks_copy(&tracks,e->first_track,e->second_track,d?d->extra_track:NULL,e->track_capacity,e->track_count);
- if(error){free(copy);return error;}
- copy->index=(int32_t)bits;copy->selector=selector;copy->colored=d!=NULL;
- copy->effect=*e;copy->effect.ops=NULL;copy->effect.preset=NULL;copy->effect.derived_owner=NULL;
- copy->effect.first_track=tracks;copy->effect.second_track=tracks+e->track_count;
- copy->effect.track_capacity=(size_t)e->track_count;copy->effect.owner_active=active;
- *out=copy;return 0;
+ if(!e->first_track||!e->second_track||e->track_count<=0||(size_t)e->track_count>e->track_capacity)return EINVAL;
+ size_t tracks=d?3:2;
+ if((size_t)e->track_count>(SIZE_MAX-*rows)/tracks)return EOVERFLOW;
+ *rows+=(size_t)e->track_count*tracks;++*count;
+ *src=(struct particle_source){e,d?d->extra_track:NULL,(int32_t)bits,selector,active};
+ return 0;
 }
 void ssx3_player_particle_release(struct ssx3_player_particle_sample **slot)
 {
  if(!slot||!*slot)return;
  struct ssx3_player_particle_sample *s=*slot;*slot=NULL;
- if(--s->refs)return;
- for(unsigned i=0;i<21;i++)if(s->tracks[i]){
-  free(s->tracks[i]->effect.first_track);free(s->tracks[i]);
- }
- free(s);
+ if(!--s->refs)free(s);
 }
 int ssx3_player_particle_capture(const struct ssx3_player *p,const struct ssx3_player_effects_process *t,
  struct ssx3_renderer *r,struct ssx3_player_particle_sample **out)
@@ -72,8 +72,21 @@ int ssx3_player_particle_capture(const struct ssx3_player *p,const struct ssx3_p
  const struct ssx3_player_effects *fx=&p->physics.effects;
  const struct ssx3_menu_particle_collection *list=p->attached_effects.collection;
  if(!list||list->player!=p||list->actor||list->close_phase||list->close_busy||
-    !fx->spark.emitter||!fx->spark.emitter->base||(!p->view_icon_class&&!fx->anger.views))return ENODATA;
- struct ssx3_player_particle_sample *s=calloc(1,sizeof *s);if(!s)return ENOMEM;
+    !fx->spark.emitter||!fx->spark.emitter->base||(!p->view_icon_class&&!fx->anger.views)||
+    (fx->spark.flags[0]&&!fx->spark.board_spark))return ENODATA;
+ struct particle_source src[21]={0};size_t count=0,rows=0;
+ const struct ssx3_game_derived_particle *d=fx->spark.emitter;
+ int e=measure_track(&src[0],d->base,d,0,r,&count,&rows);if(e)return e;
+ unsigned active=p->effect_owner_active||(list->view&&list->view->owner_active);
+ for(unsigned i=0;i<10;i++){
+  d=&fx->spray.emitter[i];if(!d->base)return ENODATA;
+  e=measure_track(&src[1+i],d->base,d,0,r,&count,&rows);if(e)return e;
+  e=measure_track(&src[11+i],list->effect[i],NULL,active,r,&count,&rows);if(e)return e;
+ }
+ size_t bytes=sizeof(struct ssx3_player_particle_sample)+count*sizeof(struct particle_copy);
+ if(rows>(SIZE_MAX-bytes)/sizeof(float[4]))return EOVERFLOW;
+ struct ssx3_player_particle_sample *s=malloc(bytes+rows*sizeof(float[4]));if(!s)return ENOMEM;
+ memset(s,0,sizeof *s);
  s->refs=1;s->head=p->load_prefix.binding.head;
  s->glow=fx->glow;s->glow_texture=r->effect_assets->selectors[24];
  if(!p->view_icon_class){
@@ -81,23 +94,24 @@ int ssx3_player_particle_capture(const struct ssx3_player *p,const struct ssx3_p
  }
  s->spark=fx->spark;s->spark.emitter=NULL;s->spark.emitter_data=NULL;s->spark.board_spark=NULL;
  s->tuning=t->spark;
- int e=ENODATA;
  if(s->spark.flags[0]){
-  if(!fx->spark.board_spark)goto fail;
   s->curve=*fx->spark.board_spark;s->spark.board_spark=&s->curve;
  }
- const struct ssx3_game_derived_particle *d=fx->spark.emitter;
- e=capture_track(&s->tracks[0],d->base,d,0,r);if(e)goto fail;
  s->attached_visible=list->view&&list->view->effects_visible;
- unsigned active=p->effect_owner_active||(list->view&&list->view->owner_active);
- for(unsigned i=0;i<10;i++){
-  d=&fx->spray.emitter[i];if(!d->base){e=ENODATA;goto fail;}
-  e=capture_track(&s->tracks[1+i],d->base,d,0,r);if(e)goto fail;
-  e=capture_track(&s->tracks[11+i],list->effect[i],NULL,active,r);if(e)goto fail;
+ float (*tracks)[4]=(void *)((unsigned char *)s+bytes);
+ struct particle_copy *copy=s->entries;
+ for(unsigned i=0;i<21;i++)if(src[i].effect){
+  const struct ssx3_menu_particle_effect *base=src[i].effect;
+  e=ssx3_particle_tracks_copy(tracks,rows,base->first_track,base->second_track,src[i].color,base->track_capacity,base->track_count);
+  if(e){free(s);return e;}
+  copy->index=src[i].index;copy->selector=src[i].selector;copy->colored=src[i].color!=NULL;
+  copy->effect=*base;copy->effect.ops=NULL;copy->effect.preset=NULL;copy->effect.derived_owner=NULL;
+  copy->effect.first_track=tracks;copy->effect.second_track=tracks+base->track_count;
+  copy->effect.track_capacity=(size_t)base->track_count;copy->effect.owner_active=src[i].active;
+  size_t used=(size_t)base->track_count*(copy->colored?3u:2u);rows-=used;tracks+=used;
+  s->tracks[i]=copy++;
  }
  *out=s;return 0;
-fail:
- ssx3_player_particle_release(&s);return e;
 }
 void ssx3_player_particle_drop(struct ssx3_particle_readers *readers)
 {

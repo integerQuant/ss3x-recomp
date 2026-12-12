@@ -404,7 +404,7 @@ struct ssx3_player_presentation {
  uint32_t numerator,denominator;
  struct ssx3_native_physics_stamp previous,current;
  unsigned count;
- struct ssx3_player_presentation_entry entries[6];
+ struct ssx3_player_presentation_entry entries[];
 };
 static void release_view_targets(struct ssx3_player_presentation *frame)
 {
@@ -630,7 +630,7 @@ int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32
  if(e)return e;
  const struct effect_row *effects=find_effects(s->effects,sample.source_ns);
  if(!effects||effects->count!=count||effects->generation!=generation||effects->epoch!=epoch)return EAGAIN;
- struct ssx3_player_presentation *frame=calloc(1,sizeof *frame);if(!frame)return ENOMEM;
+ struct ssx3_player_presentation *frame=calloc(1,sizeof *frame+(size_t)count*sizeof *frame->entries);if(!frame)return ENOMEM;
  frame->source_cameras=s->cameras.frames[s->cameras.count-1];
  frame->cameras=sample.views;
  if(!frame->cameras.count){e=ENODATA;goto fail;}
@@ -755,12 +755,13 @@ int ssx3_player_presentation_draw_view(struct ssx3_player_presentation *frame,st
  if(cameras.count!=frame->cameras.count||cameras.controller[view]!=frame->cameras.controller[view]||
     memcmp(cameras.viewport[view],frame->cameras.viewport[view],sizeof cameras.viewport[view])||
     memcmp(&cameras.camera[view],&frame->source_cameras.camera[view],sizeof cameras.camera[view]))return sample_failure(frame,view,"camera",-1,-1,ESTALE);
- struct ssx3_player *roster[6];int32_t count=0;e=draw_roster(m,roster,&count);if(e)return e;
- if((unsigned)count!=frame->count)return sample_failure(frame,view,"roster",-1,-1,ESTALE);
+ struct ssx3_player *roster[6]={0};int32_t count=0;e=draw_roster(m,roster,&count);if(e)return e;
+ const unsigned riders=(unsigned)count;
+ if(!riders||riders>6||riders!=frame->count)return sample_failure(frame,view,"roster",-1,-1,ESTALE);
  float matrix[16];memcpy(matrix,r->first_transform,sizeof matrix);ssx3_native_matrix_multiply(matrix,r->camera_matrix);
  if(frame->source){e=mark_frames(m,r);if(e)return e;}
  struct rider_draw draws[6]={0};const char *stage="entry";int rider=-1,particle=-1;
- for(unsigned i=0;i<frame->count;i++){
+ for(unsigned i=0;i<riders;i++){
   stage="entry";rider=(int)i;
   e=presentation_entry(frame,i,roster[i],m);if(e)goto done;
   draws[i].entry=&frame->entries[i];
@@ -776,14 +777,14 @@ int ssx3_player_presentation_draw_view(struct ssx3_player_presentation *frame,st
   if(draws[i].visible&&frame->targets[i]&&(frame->targets[i]!=draws[i].hold||
      draws[i].shadow.selector!=frame->captures[i].selector)){stage="shadow_target";e=ESTALE;goto done;}
  }
- for(unsigned i=0;i<frame->count;i++)if(draws[i].visible){
+ for(unsigned i=0;i<riders;i++)if(draws[i].visible){
   struct rider_draw *d=&draws[i];
   stage="model";rider=(int)i;
   e=model_submit(r,d->entry->owner,d->entry->pose,&d->light,g->process->player.draw_parameter_315ca0,d->pass,d->first,d->second,frame->source?roster[i]:NULL);
   if(e)goto failed;
   if(frame->source&&(!view||roster[i]->effect_draw_suppressed))roster[i]->effect_draw_suppressed=d->pass==2;
  }
- for(unsigned i=0;i<frame->count;i++)if(draws[i].visible){
+ for(unsigned i=0;i<riders;i++)if(draws[i].visible){
   struct rider_draw *d=&draws[i];
   stage="shadow";rider=(int)i;
   if(frame->source&&!roster[i]->frame_flag_a64){
@@ -796,7 +797,7 @@ int ssx3_player_presentation_draw_view(struct ssx3_player_presentation *frame,st
   }
   e=shadow_publish(&frame->captures[i],r);if(e)goto failed;
  }
- for(unsigned i=0;i<frame->count;i++){
+ for(unsigned i=0;i<riders;i++){
   stage="trail";rider=(int)i;
   if(frame->source){
    if(!r->effect_assets||r->effect_assets->trail_selector_index<0||r->effect_assets->trail_selector_index>=SSX3_EFFECT_ASSET_COUNT){e=ERANGE;goto failed;}
@@ -806,32 +807,32 @@ int ssx3_player_presentation_draw_view(struct ssx3_player_presentation *frame,st
   }
   e=ssx3_trail_sample_draw(frame->entries[i].trail,r,&rp->renderer->commands);if(e)goto failed;
  }
- for(unsigned i=0;i<frame->count;i++){
+ for(unsigned i=0;i<riders;i++){
   stage="pulse";rider=(int)i;
   e=ssx3_pulse_sample_draw(&frame->entries[i].pulse,view,r,&rp->renderer->commands);if(e)goto failed;
  }
- for(unsigned i=0;i<frame->count;i++){
+ for(unsigned i=0;i<riders;i++){
   stage="wake";rider=(int)i;
   e=ssx3_wake_sample_draw(&frame->entries[i].wake,r,&rp->renderer->commands);if(e)goto failed;
  }
- for(unsigned i=0;i<frame->count;i++){
+ for(unsigned i=0;i<riders;i++){
   const struct ssx3_player_presentation_entry *entry=&frame->entries[i];
   stage="air";rider=(int)i;
   e=ssx3_air_sample_draw(&entry->air,entry->selectors[0],r,&rp->renderer->commands);if(e)goto failed;
  }
- for(unsigned i=0;i<frame->count;i++){
+ for(unsigned i=0;i<riders;i++){
   const struct ssx3_player_presentation_entry *entry=&frame->entries[i];
   stage="boost";rider=(int)i;
   e=ssx3_boost_sample_draw(&entry->boost,entry->selectors[1],r,&rp->renderer->commands);if(e)goto failed;
  }
- for(unsigned i=0;i<frame->count;i++){
+ for(unsigned i=0;i<riders;i++){
   const struct ssx3_player_presentation_entry *entry=&frame->entries[i];
   stage="planes";rider=(int)i;
   if(entry->planes.count<=1)continue;
   if(!r->effect_assets||entry->selectors[2]!=(int16_t)(uint16_t)r->effect_assets->selectors[62]){e=ESTALE;goto failed;}
   e=ssx3_player_air_planes_draw(&entry->planes,r,&rp->renderer->commands);if(e)goto failed;
  }
- for(unsigned pass=0;pass<SSX3_PASS_COUNT;pass++)for(unsigned i=0;i<frame->count;i++){
+ for(unsigned pass=0;pass<SSX3_PASS_COUNT;pass++)for(unsigned i=0;i<riders;i++){
   const struct ssx3_player_presentation_entry *entry=&frame->entries[i];
   stage="particle";rider=(int)i;particle=(int)pass;
   if(frame->source){e=ssx3_player_particle_advance(roster[i],pass,r,&modes);if(e)goto failed;}
@@ -850,6 +851,6 @@ failed:
  frame->error=e;release_view_targets(frame);
 done:
  if(e)sample_failure(frame,view,stage,rider,particle,e);
- for(unsigned i=0;i<frame->count;i++)ssx3_renderer_texture_release_reader(&draws[i].hold);
+ for(unsigned i=0;i<riders;i++)ssx3_renderer_texture_release_reader(&draws[i].hold);
  return e;
 }

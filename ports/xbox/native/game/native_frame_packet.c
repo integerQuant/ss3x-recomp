@@ -18,21 +18,7 @@ struct ssx3_native_frame_packet {
  void *vertices;uint16_t *indices;
  unsigned from_arena;
  struct ssx3_vk_shader_viewport viewport;
- union {
-  struct ssx3_vk_glyph_uniforms glyph;
-  struct ssx3_vk_sphere_uniforms sphere;
-  struct ssx3_vk_grid_uniforms grid;
-  struct ssx3_vk_mesh_uniforms mesh;
-  struct ssx3_vk_mesh_secondary_uniforms secondary;
-  struct ssx3_vk_patch_uniforms patch;
-  struct ssx3_vk_particle_track_uniforms track;
-  struct ssx3_vk_weather_point_uniforms weather;
-  struct ssx3_vk_particle_color_uniforms particle;
-  struct ssx3_vk_wrapped_uniforms wrapped;
-  struct ssx3_vk_animated_point_uniforms animated;
-  struct ssx3_vk_mesh_strip_uniforms mesh_strip;
-  struct ssx3_vk_indexed_strip_uniforms indexed_strip;
- } uniforms;
+ _Alignas(16) unsigned char uniforms[];
 };
 
 static size_t packet_uniform_size(enum ssx3_vk_vertex_layout layout){
@@ -91,19 +77,19 @@ static void populate_packet(struct ssx3_native_frame_packet *p,const struct ssx3
  p->request.wrapped_point_uniforms=NULL;p->request.animated_point_uniforms=NULL;p->request.mesh_strip_uniforms=NULL;
  p->request.indexed_strip_uniforms=NULL;p->request.shader_viewport=NULL;
  switch(q->vertex_layout){
- case SSX3_VK_VERTEX_GLYPH:case SSX3_VK_VERTEX_BILLBOARD:p->uniforms.glyph=*q->glyph_uniforms;p->request.glyph_uniforms=&p->uniforms.glyph;break;
- case SSX3_VK_VERTEX_SPHERE:p->uniforms.sphere=*q->sphere_uniforms;p->request.sphere_uniforms=&p->uniforms.sphere;break;
- case SSX3_VK_VERTEX_GRID_STANDARD:case SSX3_VK_VERTEX_GRID_REFLECTED:case SSX3_VK_VERTEX_GRID_PROJECTED:p->uniforms.grid=*q->grid_uniforms;p->request.grid_uniforms=&p->uniforms.grid;break;
- case SSX3_VK_VERTEX_MESH:p->uniforms.mesh=*q->mesh_uniforms;p->request.mesh_uniforms=&p->uniforms.mesh;break;
- case SSX3_VK_VERTEX_MESH_SECONDARY:p->uniforms.secondary=*q->mesh_secondary_uniforms;p->request.mesh_secondary_uniforms=&p->uniforms.secondary;break;
- case SSX3_VK_VERTEX_PATCH:p->uniforms.patch=*q->patch_uniforms;p->request.patch_uniforms=&p->uniforms.patch;break;
- case SSX3_VK_VERTEX_PARTICLE_TRACKS:p->uniforms.track=*q->particle_track_uniforms;p->request.particle_track_uniforms=&p->uniforms.track;break;
- case SSX3_VK_VERTEX_WEATHER:p->uniforms.weather=*q->weather_uniforms;p->request.weather_uniforms=&p->uniforms.weather;break;
- case SSX3_VK_VERTEX_PARTICLE_COLORS:p->uniforms.particle=*q->particle_color_uniforms;p->request.particle_color_uniforms=&p->uniforms.particle;break;
- case SSX3_VK_VERTEX_WRAPPED_POINTS:p->uniforms.wrapped=*q->wrapped_point_uniforms;p->request.wrapped_point_uniforms=&p->uniforms.wrapped;break;
- case SSX3_VK_VERTEX_ANIMATED_POINTS:p->uniforms.animated=*q->animated_point_uniforms;p->request.animated_point_uniforms=&p->uniforms.animated;break;
- case SSX3_VK_VERTEX_MESH_STRIP:p->uniforms.mesh_strip=*q->mesh_strip_uniforms;p->request.mesh_strip_uniforms=&p->uniforms.mesh_strip;break;
- case SSX3_VK_VERTEX_INDEXED_STRIP:p->uniforms.indexed_strip=*q->indexed_strip_uniforms;p->request.indexed_strip_uniforms=&p->uniforms.indexed_strip;break;
+ case SSX3_VK_VERTEX_GLYPH:case SSX3_VK_VERTEX_BILLBOARD:memcpy(p->uniforms,q->glyph_uniforms,sizeof *q->glyph_uniforms);p->request.glyph_uniforms=(const void *)p->uniforms;break;
+ case SSX3_VK_VERTEX_SPHERE:memcpy(p->uniforms,q->sphere_uniforms,sizeof *q->sphere_uniforms);p->request.sphere_uniforms=(const void *)p->uniforms;break;
+ case SSX3_VK_VERTEX_GRID_STANDARD:case SSX3_VK_VERTEX_GRID_REFLECTED:case SSX3_VK_VERTEX_GRID_PROJECTED:memcpy(p->uniforms,q->grid_uniforms,sizeof *q->grid_uniforms);p->request.grid_uniforms=(const void *)p->uniforms;break;
+ case SSX3_VK_VERTEX_MESH:memcpy(p->uniforms,q->mesh_uniforms,sizeof *q->mesh_uniforms);p->request.mesh_uniforms=(const void *)p->uniforms;break;
+ case SSX3_VK_VERTEX_MESH_SECONDARY:memcpy(p->uniforms,q->mesh_secondary_uniforms,sizeof *q->mesh_secondary_uniforms);p->request.mesh_secondary_uniforms=(const void *)p->uniforms;break;
+ case SSX3_VK_VERTEX_PATCH:memcpy(p->uniforms,q->patch_uniforms,sizeof *q->patch_uniforms);p->request.patch_uniforms=(const void *)p->uniforms;break;
+ case SSX3_VK_VERTEX_PARTICLE_TRACKS:memcpy(p->uniforms,q->particle_track_uniforms,sizeof *q->particle_track_uniforms);p->request.particle_track_uniforms=(const void *)p->uniforms;break;
+ case SSX3_VK_VERTEX_WEATHER:memcpy(p->uniforms,q->weather_uniforms,sizeof *q->weather_uniforms);p->request.weather_uniforms=(const void *)p->uniforms;break;
+ case SSX3_VK_VERTEX_PARTICLE_COLORS:memcpy(p->uniforms,q->particle_color_uniforms,sizeof *q->particle_color_uniforms);p->request.particle_color_uniforms=(const void *)p->uniforms;break;
+ case SSX3_VK_VERTEX_WRAPPED_POINTS:memcpy(p->uniforms,q->wrapped_point_uniforms,sizeof *q->wrapped_point_uniforms);p->request.wrapped_point_uniforms=(const void *)p->uniforms;break;
+ case SSX3_VK_VERTEX_ANIMATED_POINTS:memcpy(p->uniforms,q->animated_point_uniforms,sizeof *q->animated_point_uniforms);p->request.animated_point_uniforms=(const void *)p->uniforms;break;
+ case SSX3_VK_VERTEX_MESH_STRIP:memcpy(p->uniforms,q->mesh_strip_uniforms,sizeof *q->mesh_strip_uniforms);p->request.mesh_strip_uniforms=(const void *)p->uniforms;break;
+ case SSX3_VK_VERTEX_INDEXED_STRIP:memcpy(p->uniforms,q->indexed_strip_uniforms,sizeof *q->indexed_strip_uniforms);p->request.indexed_strip_uniforms=(const void *)p->uniforms;break;
  default:break;
  }
  if(q->vertex_layout==SSX3_VK_VERTEX_PATCH||q->vertex_layout==SSX3_VK_VERTEX_MESH_STRIP||q->vertex_layout==SSX3_VK_VERTEX_INDEXED_STRIP){p->viewport=*q->shader_viewport;p->request.shader_viewport=&p->viewport;}
@@ -138,20 +124,11 @@ static void *arena_alloc(struct ssx3_native_frame_packet_arena *a,size_t size){
 }
 
 int ssx3_native_frame_packet_create(struct ssx3_native_frame_packet **out,const struct ssx3_vk_runtime_draw_request *q){
- if(!out||*out)return EINVAL;
- size_t bytes=0,index_bytes=0;
- int err=validate_packet_request(q,&bytes,&index_bytes);
- if(err)return err;
- struct ssx3_native_frame_packet *p=calloc(1,sizeof *p);if(!p)return ENOMEM;
- p->vertices=malloc(bytes);if(!p->vertices){free(p);return ENOMEM;}
- if(index_bytes){p->indices=malloc(index_bytes);if(!p->indices){free(p->vertices);free(p);return ENOMEM;}}
- populate_packet(p,q,bytes,index_bytes);
- *out=p;return 0;
+ return ssx3_native_frame_packet_create_arena(NULL,out,q);
 }
 
 int ssx3_native_frame_packet_create_arena(struct ssx3_native_frame_packet_arena *arena,
  struct ssx3_native_frame_packet **out,const struct ssx3_vk_runtime_draw_request *q){
- if(!arena)return ssx3_native_frame_packet_create(out,q);
  if(!out||*out)return EINVAL;
  size_t bytes=0,index_bytes=0;
  int err=validate_packet_request(q,&bytes,&index_bytes);
@@ -163,11 +140,10 @@ int ssx3_native_frame_packet_create_arena(struct ssx3_native_frame_packet_arena 
  size_t index_aligned=(index_bytes+15u)&~(size_t)15u;
  if(header_aligned>SIZE_MAX-bytes_aligned||header_aligned+bytes_aligned>SIZE_MAX-index_aligned)return EOVERFLOW;
  size_t total=header_aligned+bytes_aligned+index_aligned;
- unsigned char *mem=arena_alloc(arena,total);
+ unsigned char *mem=arena?arena_alloc(arena,total):malloc(total);
  if(!mem)return ENOMEM;
  struct ssx3_native_frame_packet *p=(struct ssx3_native_frame_packet *)mem;
- memset(p,0,offsetof(struct ssx3_native_frame_packet,uniforms));
- p->from_arena=1;
+ p->from_arena=arena!=NULL;
  p->vertices=mem+header_aligned;
  p->indices=index_bytes?(uint16_t *)(mem+header_aligned+bytes_aligned):NULL;
  populate_packet(p,q,bytes,index_bytes);
@@ -191,7 +167,7 @@ const struct ssx3_vk_runtime_draw_request *ssx3_native_frame_packet_request(cons
 
 void ssx3_native_frame_packet_destroy(struct ssx3_native_frame_packet **p){
  if(p&&*p){
-  if(!(*p)->from_arena){free((*p)->indices);free((*p)->vertices);free(*p);}
+  if(!(*p)->from_arena)free(*p);
   *p=NULL;
  }
 }
