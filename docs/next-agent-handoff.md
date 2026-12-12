@@ -21,11 +21,11 @@ overwrite and autoload are unqualified. This storage change does not enable
 timed Replay or alter recording cadence.
 
 ## Next production checkpoint
-PC12e–m join paired timed checkpoints, seeks, row scheduling, native file
-publication and local return. Both builds and scoped CPU checks passed.
-See Replay.md. Timed Autoload and ordinary recording stay guarded. Rejoin
-recording from a real input boundary with the first complete row of a new
-epoch. Finish events and qualify populated import, save and rollback. PC13e–f
+PC12e–n join paired checkpoints, seeks, row scheduling, file publication,
+local return and guarded recording restart. Both builds and scoped CPU checks
+passed. See Replay.md. Timed Autoload and ordinary recording stay guarded.
+Resolve event ownership across a pending suffix, highlight and course end.
+Qualify populated import, save, restart and rollback. PC13e–f
 added bounded rider sampling, visibility, lighting and shadows,
 committed camera copies and a separate audio continuation. CPU rider sampling
 and shadow math passed. PC13h wired PC13g board capture and samples cameras

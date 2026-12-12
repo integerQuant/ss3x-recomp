@@ -11,7 +11,7 @@ struct ssx3_native_game_state;
  * it actually consumed the owner even if a later native cleanup failed. */
 struct ssx3_native_game_state_result {int native_error;unsigned char value,consumed,stopped;};
 struct ssx3_native_game_state_timing_result {int native_error;unsigned completed,pending;};
-enum ssx3_native_game_deadline_mode {SSX3_DEADLINE_NONE,SSX3_DEADLINE_PHYSICS,SSX3_DEADLINE_REPLAY_STEP,SSX3_DEADLINE_REPLAY_ROW,SSX3_DEADLINE_SUSPENDED};
+enum ssx3_native_game_deadline_mode {SSX3_DEADLINE_NONE,SSX3_DEADLINE_PHYSICS,SSX3_DEADLINE_REPLAY_STEP,SSX3_DEADLINE_REPLAY_ROW,SSX3_DEADLINE_STARTING,SSX3_DEADLINE_SUSPENDED};
 struct ssx3_native_game_state_ops {
  struct ssx3_native_game_state_result (*destroy)(struct ssx3_native_game_state *);
  struct ssx3_native_game_state_result (*stop)(struct ssx3_native_game_state *);

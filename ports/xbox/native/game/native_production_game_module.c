@@ -299,10 +299,31 @@ static int update_frame_abort(struct production_module *m,struct ssx3_sound_canc
  out->operation_error=m->frame_abort_operation_error;out->cleanup_error=m->frame_abort_cleanup_error;
  m->frame_abort_active=0;m->frame_abort_operation_error=m->frame_abort_cleanup_error=0;return out->cleanup_error;
 }
+static int resume_recording(struct ssx3_native_gameplay_state *g)
+{
+ struct ssx3_gameplay_schedule *s=&g->schedule;
+ struct ssx3_native_game_loop *loop=g->process->frontend->game_loop;
+ if(!loop||!loop->input)return ENODATA;
+ if(loop->next||g->state_service.pending||g->process->camera.frame_flags||g->module_stop_active||
+    g->pause_restart_inflight||g->replay_restore_active||g->replay->file_capture||g->replay->control_exit_pending)return 0;
+ if(s->active||s->starting||s->aborting||s->releasing||!g->players)return ESTALE;
+ uint64_t end=0,row=0;
+ int e=ssx3_native_process_input_next_row_end(loop->input,&end);
+ if(!e)return 0;
+ if(e!=EAGAIN)return e;
+ e=ssx3_native_process_input_seed_end(loop->input,&end,&row);if(e)return e;
+ s->boundary_tick=atomic_load_explicit(&loop->game_updates,memory_order_relaxed);
+ s->boundary_generation=g->replay->physical_generation;s->boundary_epoch=g->replay->resume_epoch;
+ s->boundary_input_end=end;s->boundary_input_row=row;s->boundary_known=1;
+ int ready=0;e=ssx3_gameplay_schedule_start90(g,&ready);
+ if((e==EAGAIN||e==EBUSY)&&!s->error&&!g->players->frame.error&&(s->starting||e==EAGAIN))return 0;
+ return e?e:ready?0:EPROTO;
+}
 static int join_replay(struct ssx3_native_gameplay_state *g)
 {
  struct ssx3_native_replay *r=g->replay;
  struct ssx3_gameplay_schedule *s=&g->schedule;
+ if(r&&r->resume_epoch)return resume_recording(g);
  if(!r||!r->timed_position||s->active||s->starting||s->releasing||s->aborting||
     r->timeline||r->seek||r->timed_request||r->control_exit_pending||r->reset_608||
     (r->state!=1&&r->state!=2&&r->state!=4)||g->state_service.pending||g->process->camera.frame_flags||
@@ -358,7 +379,7 @@ release:if(m->gameplay.replay_update_operation==&operation)m->gameplay.replay_up
   uint64_t end=0,row=0;int seeded=ssx3_native_process_input_seed_end(m->process->frontend->game_loop->input,&end,&row);
   if(!seeded){m->gameplay.schedule.boundary_generation=generation_before;m->gameplay.schedule.boundary_epoch=epoch_before;m->gameplay.schedule.boundary_input_end=end;m->gameplay.schedule.boundary_input_row=row;m->gameplay.schedule.boundary_known=1;}
  }
- if(!r.native_error&&m->gameplay.replay&&m->gameplay.replay->timed_position){
+ if(!r.native_error&&m->gameplay.replay&&(m->gameplay.replay->timed_position||m->gameplay.replay->resume_epoch)){
   boundary="Replay_rejoin";r.native_error=join_replay(&m->gameplay);
   if(r.native_error&&!m->frame_error)m->frame_error=r.native_error;
  }

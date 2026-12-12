@@ -319,6 +319,8 @@ int ssx3_replay_timed_stop(struct ssx3_native_gameplay_state *g,enum ssx3_replay
   if(!e){o->transition=index+1;return 0;}
   if(e!=ENODATA)return e;
  }
+ if(kind==SSX3_REPLAY_END&&r->state==2&&r->statistics_gate_60d&&r->timed_return&&
+    !r->input_gate_601&&!r->input_gate_602&&r->reset_480==r->reset_3c8&&r->reset_3c4==r->reset_3c8)return 0;
  if(kind!=SSX3_REPLAY_END||!r->statistics_gate_60c||r->state!=1)r->state=3;
  return 0;
 }

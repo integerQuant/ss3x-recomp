@@ -340,11 +340,25 @@ and return propagate pending work from the native restore. On completion
 Replay closes the detached readers and clears the packet cursor. The recorded
 frames and input checkpoints stay paired for saving and subsequent playback.
 
-Both optimized builds and isolated AI, input and signed storage checks passed.
-Populated return, cancellation, recording restart and save-menu operation
-remain unqualified. A recording with physical packets cannot append ordinary
-input records after a return. Starting a new recording epoch and capturing its
-first complete row remain open.
+Only a completed local return to recording can carry the restored Manager tick
+and new physics epoch through camera and trigger restoration. The
+[Source update](../ports/xbox/native/game/native_production_game_module.c)
+waits for the last published input row. The
+[scheduler](../ports/xbox/native/game/native_gameplay_schedule.c) checks the
+Manager generation, loaded roster, cleared pose history, input boundary and
+previous recording before opening new readers. Pending startup keeps the row
+until the readers and World are ready. It uses the epoch created by restore.
+Ordinary recording startup remains guarded.
+
+The first complete row of each epoch or rider change requires a paired frame,
+including between regular capture ticks. The recorder captures before pause
+or release, checks the proposed layout and protects those frames during
+pruning and recycling. Exhausting eligible slots reports a capacity error.
+
+Both optimized builds and isolated AI, scheduler, input, pause and signed
+storage checks passed. Numeric cases include tick wrap, a two-step restart,
+a rider change and rejection of partial rows. Populated return, restart,
+cancellation and save-menu operation remain unqualified.
 
 ## Replay storage
 

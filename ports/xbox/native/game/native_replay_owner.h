@@ -35,7 +35,8 @@ struct ssx3_native_replay {
  struct ssx3_replay_input_history input;
  struct ssx3_replay_timing_stream physical_inputs;
  const struct ssx3_player_domain_timing *physical_writer;
- uint64_t physical_generation;
+ uint64_t physical_generation,resume_epoch;
+ uint32_t resume_tick;
  uint8_t input_gate_601,input_gate_602,input_capacity_stop; /* Actual F0060 recording gates. */
  int32_t input_stop_delay; /* EFF60/ EFEF0 write180 at capacity stop. */
  /*EF210's two actual ED140 snapshots, with native frame loans. */

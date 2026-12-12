@@ -136,6 +136,26 @@ int ssx3_replay_timing_boundary(const struct ssx3_replay_timing_stream *s,uint32
  }else *out=next->legacy_tick==tick+1u?SSX3_REPLAY_ROW:SSX3_REPLAY_GAP;
  return 0;
 }
+int ssx3_replay_timing_anchor(const struct ssx3_replay_timing_stream *s,size_t index,int *required)
+{
+ if(!valid(s)||!required||index>=s->count)return EINVAL;
+ if(s->pending_active||s->read_mask)return EBUSY;
+ const struct ssx3_replay_timing_step *last=s->steps+index;
+ int e=follows(NULL,last);if(e)return e;
+ if(index+1<s->count&&last[1].epoch==last->epoch&&last[1].legacy_tick==last->legacy_tick)return EILSEQ;
+ while(index){
+  const struct ssx3_replay_timing_step *prior=s->steps+index-1;
+  e=follows(prior,prior+1);if(e)return e;
+  if(prior->epoch!=last->epoch){*required=1;return 0;}
+  if(prior->legacy_tick!=last->legacy_tick){
+   if(prior->legacy_tick+1u!=last->legacy_tick)return ENOTSUP;
+   *required=prior->roster!=last->roster;return 0;
+  }
+  if(prior->roster!=last->roster)return EILSEQ;
+  --index;
+ }
+ *required=1;return 0;
+}
 int ssx3_replay_timing_transition(const struct ssx3_replay_timing_stream *s,uint32_t replay_tick,unsigned *index)
 {
  if(!valid(s)||!s->cursor||!index)return EINVAL;

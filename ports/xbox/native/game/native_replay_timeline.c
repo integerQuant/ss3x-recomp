@@ -28,6 +28,7 @@ static int32_t signed_word(uint32_t bits)
 int ssx3_native_replay_skip_simulation(const struct ssx3_native_replay *r)
 {
  if(!r||!r->constructed)return 0;
+ if(r->resume_epoch)return 1;
  if(r->timed_position)return !r->timed_position->domain||!r->timed_position->suffix_pending;
  int32_t cursor=signed_word(r->reset_480),end=signed_word(r->reset_3c8);
  switch(r->state){
@@ -170,7 +171,7 @@ static int timeline_finish(struct ssx3_native_replay *r)
  r->timeline=NULL;free(o);return 0;
 }
 int ssx3_native_replay_request_loop(struct ssx3_native_replay *r)
-{if(!r||!r->constructed)return EINVAL;if(r->timeline||r->control_exit_pending)return EBUSY;if(!r->statistics_gate_60c&&r->state!=9)r->state=9;return 0;}
+{if(!r||!r->constructed)return EINVAL;if(r->timeline||r->control_exit_pending||r->resume_epoch)return EBUSY;if(!r->statistics_gate_60c&&r->state!=9)r->state=9;return 0;}
 static int timeline_start(struct ssx3_native_replay *,struct ssx3_native_replay_timeline *);
 static int timeline_begin_step(struct ssx3_native_replay *,struct ssx3_native_gameplay_state *,const void *);
 int ssx3_native_replay_timeline_begin_owned(struct ssx3_native_replay *r,struct ssx3_native_gameplay_state *g,const void *caller,
@@ -178,7 +179,7 @@ int ssx3_native_replay_timeline_begin_owned(struct ssx3_native_replay *r,struct 
 {
  if(!caller)return EINVAL;int e=timeline_ready(r,g);if(e)return e;if(r->state==14||r->state==15)return r->timeline?EBUSY:0;
  if(r->timeline){struct ssx3_native_replay_timeline *o=r->timeline;if(o->kind!=1||o->game!=g||o->begin_owner!=caller||o->target!=target||o->highlight!=highlight||o->no_music!=no_music||o->final_state!=final_state)return EBUSY;if(o->error)return o->error;if(o->abort_stage)return EBUSY;return timeline_begin_step(r,g,caller);}
- if(r->control_exit_pending)return EBUSY;
+ if(r->control_exit_pending||r->resume_epoch)return EBUSY;
  if(highlight>1||no_music>1||(final_state!=1&&final_state!=2&&final_state!=3&&final_state!=7))return EINVAL;
  if(!r->frames.recorded.first)return ENODATA;
  if(target){struct ssx3_replay_frame *f=r->frames.recorded.first;while(f&&f!=target)f=f->next;if(!f)return EINVAL;}
@@ -413,6 +414,7 @@ static int timeline_stop(struct ssx3_native_replay *r,struct ssx3_native_gamepla
  if(o->stage==31){if(o->music_leave){o->music_attempt=1;int ready=0;e=ssx3_sound_chartune_leave(g->process->frontend->audio->owner,&ready);if(e)return timeline_error(o,e);if(!ready)return EBUSY;}o->stage=32;}
  if(o->stage==32){r->statistics_gate_60c=r->statistics_gate_60d=r->statistics_request_60e=0;
   if(r->input_gate_601){if(o->resume_record){if(!g->players->humans[0]||!g->players->humans[0]->metrics)return timeline_error(o,ENODATA);ssx3_rider_metrics_clear_hud(g->players->humans[0]->metrics);r->state=0;}e=timeline_finish(r);if(e)return e;*done=1;return 0;}
+  o->timed_return=r->timed_return!=NULL;
   o->return_frame=r->timed_return?NULL:r->saved_frame;o->saved.on_restored=r->timeline_observer;o->saved.observer_context=r->timeline_observer_context;o->stage=33;}
  if(o->stage==33){int ready=0;e=ssx3_native_replay_restore_saved(&o->saved,r,g,g->process->frontend->renderer,g->process->frontend->audio->owner,&ready);if(e){if(e!=EBUSY&&e!=EAGAIN)fprintf(stderr,"REPLAY_STOP_FAILURE phase=saved_restore error=%d saved_frame=%u recorded=%u saved_stage=%u restore_stage=%u\n",e,r->saved_frame!=NULL,r->frames.recorded.first!=NULL,o->saved.stage,o->saved.restore.stage);return timeline_error(o,e);}if(!ready)return EBUSY;o->tick=g->players->tick;o->stage=34;}
  if(o->stage==34){e=ssx3_player_course_trigger_publish_mask(&g->process->player.course_triggers,2,&o->trigger_cursor);if(e)return timeline_error(o,e);o->stage=35;}
@@ -420,7 +422,12 @@ static int timeline_stop(struct ssx3_native_replay *r,struct ssx3_native_gamepla
    int ready=0;e=ssx3_game_view_controller_replay_restore(&o->camera,g->views->controllers[o->view],o->tick,&ready);if(e)return timeline_error(o,e);if(!ready)return EBUSY;++o->view;}
   r->reset_614=0;r->state=r->input_gate_602?13:0;r->selected_frame=NULL;
   if(o->resume_record){if(!g->players->humans[0]||!g->players->humans[0]->metrics)return timeline_error(o,ENODATA);ssx3_rider_metrics_clear_hud(g->players->humans[0]->metrics);r->state=0;}
-  e=timeline_finish(r);if(e)return e;*done=1;return 0;}
+  int resume=o->timed_return&&r->state==0;
+  if(resume&&(o->tick!=g->players->tick||!g->players->physics_epoch||g->players->physics_steps||
+     g->players->physics_tick_present||r->physical_generation!=g->players->physics_generation))return timeline_error(o,ESTALE);
+  e=timeline_finish(r);if(e)return e;
+  if(resume){r->resume_tick=g->players->tick;r->resume_epoch=g->players->physics_epoch;}
+  *done=1;return 0;}
  return EINVAL;
 }
 int ssx3_native_replay_timeline_stop_retained(const struct ssx3_native_replay *r,const struct ssx3_native_gameplay_state *g,const void *caller)
