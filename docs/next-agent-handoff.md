@@ -32,7 +32,7 @@ committed camera copies and a separate audio continuation. CPU rider sampling
 and shadow math passed. PC13h wired PC13g board capture and samples cameras
 and riders with a shared 1/60 second delay. Two-view CPU timing passed at 180 FPS.
 PC13i and PC13j added air and boost geometry, planes and delayed effect history.
-PC13k–m connect sky, particles and sampled 3D scenes. Check World effects, overlays and host pacing.
+PC13k–n connect sampled 3D scenes and weather. Check World commands, overlays and host pacing.
 Remaining private drafts are unbuilt. Avoid reapplying superseded mesh changes.
 Staging and recovery paths are in ignored local context.
 Only enable 90 Hz after these contracts exist. Metro diagnostics and game,

@@ -56,7 +56,8 @@ int ssx3_native_gameplay_draw_effect_components(struct ssx3_native_gameplay_stat
  int e=ssx3_game_effect_draw_six(&g->process->effect_buckets,context);if(e){fprintf(stderr,"EFFECT_COMPONENT_FAILURE line=%d error=%d\n",__LINE__,e);return e;}
  if(g->crowd2d){e=ssx3_grid_crowd2d_draw(g->crowd2d,context->renderer,context->banks);if(e){fprintf(stderr,"EFFECT_COMPONENT_FAILURE line=%d error=%d\n",__LINE__,e);return e;}}
  if(g->crowd3d){e=ssx3_grid_crowd3d_draw(g->crowd3d,context->renderer,context->world);if(e){fprintf(stderr,"EFFECT_COMPONENT_FAILURE line=%d error=%d\n",__LINE__,e);return e;}}
- e=ssx3_native_gameplay_draw_effect_groups(g,context->renderer);if(e)fprintf(stderr,"EFFECT_COMPONENT_FAILURE stage=groups error=%d\n",e);return e;
+ e=context->sample_camera?ssx3_grid_effect_groups_sample(g->effect_groups,context->renderer):
+  ssx3_native_gameplay_draw_effect_groups(g,context->renderer);if(e)fprintf(stderr,"EFFECT_COMPONENT_FAILURE stage=groups error=%d\n",e);return e;
 }
 
 /* CCBBF constructor, CC1D9 frame and CC76F retirement. */

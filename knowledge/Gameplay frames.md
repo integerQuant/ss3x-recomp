@@ -560,6 +560,14 @@ split-view bank reuse and counter wrap. The entry queues only 3D commands.
 Host dispatch, overlay reuse, actual renderer submission, World effect side
 effects, query retirement and shutdown remain open.
 
+PC13n supplies the sampled camera through the World effect context.
+Snow and rain use temporary wrapped origins relative to the last original
+draw. Grouped emitters submit private per-object bounds and targets.
+Sampled draws skip scripted splash resets and wait for pending transition
+captures. CPU checks covered repeated offsets, wrap crossings and both
+boundary signs. Dynamic actor and terrain weather commands still need
+qualification across real command banks.
+
 The optimized Debug title and lifecycle builds passed. CPU timing checks used
 60 seconds of declared deadlines per rate at 30, 60, 90, 120, 144, 165, 180 and
 240 FPS. Each finished 5,400 physics steps. At 180 FPS the 10,800 deadlines

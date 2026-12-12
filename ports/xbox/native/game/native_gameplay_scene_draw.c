@@ -1,4 +1,5 @@
 #include "native_player_presentation.h"
+#include "native_transition_manager.h"
 #include "native_game_view_snapshot.h"
 #include "native_gameplay_scene_draw.h"
 #include "host_frame_profile.h"
@@ -68,6 +69,7 @@ static int scene_views(struct ssx3_native_gameplay_state *g,struct ssx3_player_p
  int32_t aa_viewport[2][4]={{0}};
  for(uint32_t i=0;i<cameras.count;i++){
   const struct ssx3_native_game_camera *camera=&cameras.camera[i];
+  effects.sample_camera=sample?camera:NULL;
   r->current_view=i;ssx3_player_shadow_reset_view(r);views->current_view=i;
   if(!ssx3_renderer_set_camera_viewport(r,cameras.viewport[i],1)||!ssx3_renderer_view_stack_set(r,&rp->view,camera->view)||!ssx3_renderer_set_perspective(r,camera->projection[0],1.0f,camera->projection[2]))return r->native_error?r->native_error:EIO;
   if(!r->graphics)return ENODATA;memcpy(aa_viewport[i],r->graphics->viewport,sizeof aa_viewport[i]);
@@ -102,6 +104,7 @@ int ssx3_native_gameplay_scene_sample(struct ssx3_native_gameplay_state *g,uint3
  if(!g->process->callbacks||!ssx3_process_callbacks_is_actor(g->process->callbacks))return EPERM;
  if(g->production_draw_error)return g->production_draw_error;
  if(g->process->movie_overlay.active||g->scene_frame.stage)return EBUSY;
+ for(unsigned i=0;i<2;i++)if(g->transition[i]&&g->transition[i]->active&&g->transition[i]->capture_pending_draw)return EBUSY;
  struct ssx3_renderer_process *rp=g->process->startup->renderer_process;
  if(!rp||!rp->initialized||!rp->renderer)return ENODATA;
  struct ssx3_renderer *r=&rp->renderer->renderer;

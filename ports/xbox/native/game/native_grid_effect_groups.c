@@ -94,18 +94,24 @@ static struct ssx3_grid_object *resolve(struct ssx3_grid_effect_groups *g,uint32
  struct ssx3_world_resource_collection *c=category==255?w->shared:category<w->category_count?w->categories[category]:NULL;
  return c&&c->slots[3]&&index<c->count[3]?c->slots[3][index].object:NULL;
 }
-int ssx3_grid_effect_groups_draw(struct ssx3_grid_effect_groups *g,struct ssx3_renderer *r)
+static int draw_groups(struct ssx3_grid_effect_groups *g,struct ssx3_renderer *r,int sampled)
 {
  if(!g||!g->constructed||!r)return EINVAL;if(g->snapshot_stage)return EBUSY;if(!g->world||!g->world->world)return ENODATA;if(g->failure)return g->failure;
  for(unsigned i=0;i<4;i++){struct ssx3_grid_effect_group *v=g->slots[i];if(!v)continue;
   for(int32_t j=0;j<v->count;j++){struct ssx3_grid_object *o=v->entries[j].dynamic_loan?v->entries[j].dynamic_loan:resolve(g,v->entries[j].handle);if(!o)continue;
+   struct ssx3_particle_emitter local,*emitter=&v->emitter;
+   if(sampled){local=v->emitter;emitter=&local;}
    __m128 pos=_mm_loadu_ps(o->draw.lighting_subject.transform+12);
-   _mm_storeu_ps(v->emitter.bounds.minimum,_mm_add_ps(_mm_loadu_ps(v->initial_bounds.minimum),pos));
-   _mm_storeu_ps(v->emitter.bounds.maximum,_mm_add_ps(_mm_loadu_ps(v->initial_bounds.maximum),pos));
-   _mm_storeu_ps(v->emitter.curve.target_origin,_mm_add_ps(_mm_loadu_ps(v->initial_target),pos));
-   int e=ssx3_particle_emitter_draw(&v->emitter,g->render,r);if(e)return g->failure=e;
+   _mm_storeu_ps(emitter->bounds.minimum,_mm_add_ps(_mm_loadu_ps(v->initial_bounds.minimum),pos));
+   _mm_storeu_ps(emitter->bounds.maximum,_mm_add_ps(_mm_loadu_ps(v->initial_bounds.maximum),pos));
+   _mm_storeu_ps(emitter->curve.target_origin,_mm_add_ps(_mm_loadu_ps(v->initial_target),pos));
+   int e=ssx3_particle_emitter_draw(emitter,g->render,r);if(e){if(!sampled)g->failure=e;return e;}
   }}return 0;
 }
+int ssx3_grid_effect_groups_draw(struct ssx3_grid_effect_groups *g,struct ssx3_renderer *r)
+{return draw_groups(g,r,0);}
+int ssx3_grid_effect_groups_sample(struct ssx3_grid_effect_groups *g,struct ssx3_renderer *r)
+{return draw_groups(g,r,1);}
 int ssx3_grid_effect_groups_restart(struct ssx3_grid_effect_groups *g)
 {
  if(!g||!g->constructed)return EINVAL;if(g->snapshot_stage)return EBUSY;if(g->failure)return g->failure;
