@@ -33,7 +33,7 @@
 #include <string.h>
 int ssx3_replay_restore_scope_begin(struct ssx3_replay_restore_scope *o,struct ssx3_native_gameplay_state *g,const void *owner)
 {
- if(!o||o->game||o->actor||o->owner||o->cancel||o->cancel_context||o->restore_users||o->cancelling||!g||!g->constructed||!owner)return EINVAL;
+ if(!o||o->game||o->actor||o->owner||o->cancel||o->cancel_context||o->timed_seek||o->timed_frame||o->restore_users||o->cancelling||!g||!g->constructed||!owner)return EINVAL;
  if(g->update_frame.handoff_generation||(g->actor_registry&&g->actor_registry->actors.physics_rate)||(g->players&&g->players->domain_timing.owner))return EBUSY;
  if(g->replay_restore_scope||g->replay_restore_active)return EBUSY;
  int restart_child=ssx3_native_gameplay_course_input_is_restart_child(g,owner);
@@ -127,7 +127,7 @@ int ssx3_replay_restore_scope_end(struct ssx3_replay_restore_scope *o)
 {
  if(!o||!o->game||!o->actor||!o->owner)return EINVAL;
  if(o->game->replay_restore_scope!=o||!o->game->replay_restore_active)return EINVAL;
- if(o->restore_users)return EBUSY;
+ if(o->restore_users||o->timed_seek||o->timed_frame)return EBUSY;
  int e=ssx3_native_actor_scope_end(o->actor,o);if(e)return e;
  o->game->replay_restore_scope=NULL;o->game->replay_restore_active=0;memset(o,0,sizeof *o);return 0;
 }
@@ -183,6 +183,8 @@ int ssx3_replay_restore_continue_scoped(struct ssx3_replay_restore *o,struct ssx
      g->actor_registry->actors.buckets[1].merge_running||g->actor_registry->actors.buckets[8].merge_running)return EBUSY;
   for(unsigned i=0;i<6;i++)if(g->players->players[i]&&ssx3_player_impact_pending(&g->players->players[i]->impact_publication))return EBUSY;
   if(f->reference_borrowers==UINT_MAX)return EOVERFLOW;
+  if(scope&&scope->timed_seek&&scope->timed_frame!=f)return EBUSY;
+  if(f->timing!=SSX3_FRAME_STANDARD&&(!scope||!scope->timed_seek||scope->timed_frame!=f))return ENOTSUP;
   if(f->timing==SSX3_FRAME_ASSEMBLED){
    if(!scope)return ENOTSUP;
    int admitted=ssx3_replay_timed_state_preflight(g,f);if(admitted)return admitted;

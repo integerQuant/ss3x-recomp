@@ -16,7 +16,7 @@ struct ssx3_replay_frame {
  struct ssx3_replay_frame *reference_owner;unsigned reference_borrowers,borrowed_bytes;
  struct ssx3_replay_frame *next,*previous;
  struct ssx3_replay_timed_state *timed_source;
- enum {SSX3_FRAME_STANDARD,SSX3_FRAME_SPLIT,SSX3_FRAME_ASSEMBLED} timing;
+ enum {SSX3_FRAME_STANDARD,SSX3_FRAME_SPLIT,SSX3_FRAME_ASSEMBLED,SSX3_FRAME_RECOVERY} timing;
  uint32_t flags;
  int32_t offsets[4],tick,sequence;
 };

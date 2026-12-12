@@ -32,14 +32,14 @@ static int block(struct ssx3_player_manager *m,struct ssx3_replay_frame *f,int r
  if(!restore){
   memcpy(b,&m->state,4);memcpy(b+4,&m->previous_state,4);memcpy(b+8,&m->tick,4);memcpy(b+12,&m->state_ticks,4);
   b[16]=m->state_flag_14;b[17]=m->state_flag_15;b[18]=b[19]=0;
-  if(m->gameplay->schedule.checkpoint_writer==f){b[18]=m->state_flag_8c;b[19]=m->state_flag_8d;}
+  if(f->timing==SSX3_FRAME_RECOVERY||m->gameplay->schedule.checkpoint_writer==f){b[18]=m->state_flag_8c;b[19]=m->state_flag_8d;}
   memcpy(b+20,&m->source_18,4);memcpy(b+24,&m->source_1c,4);memcpy(b+28,&m->source_20,4);memcpy(b+32,&m->source_24,4);
   return ssx3_replay_frame_write(f,b,sizeof b);
  }
  e=ssx3_replay_frame_read(f,b,sizeof b);if(e)return e;
  memcpy(&m->state,b,4);memcpy(&m->previous_state,b+4,4);memcpy(&m->tick,b+8,4);memcpy(&m->state_ticks,b+12,4);
  m->state_flag_14=b[16];m->state_flag_15=b[17];
- if(f->timing==SSX3_FRAME_ASSEMBLED){
+ if(f->timing==SSX3_FRAME_ASSEMBLED||f->timing==SSX3_FRAME_RECOVERY){
   if(b[18]>1||b[19]>1)return EILSEQ;
   m->state_flag_8c=b[18];m->state_flag_8d=b[19];
  }
@@ -63,7 +63,7 @@ static int roster(struct ssx3_player_manager *m,struct ssx3_replay_frame *f,stru
    if(e){fprintf(stderr,"REPLAY_ROSTER_FAILURE group=%u index=%d error=%d bytes=%u restore=%d\n",group,i,e,f->bytes,restore);return e;}
   }
  }
- if((restore?f->timing==SSX3_FRAME_ASSEMBLED:m->gameplay->schedule.checkpoint_writer==f)&&m->mission_count){
+ if((f->timing==SSX3_FRAME_RECOVERY||(restore?f->timing==SSX3_FRAME_ASSEMBLED:m->gameplay->schedule.checkpoint_writer==f))&&m->mission_count){
   if(m->mission_count!=1||!m->mission_riders[0])return ESTALE;
   struct ssx3_player *p=ssx3_player_mission_player(m->mission_riders[0]);
   if(!p||p->manager_owner!=m)return ESTALE;

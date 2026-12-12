@@ -112,6 +112,39 @@ int ssx3_replay_timing_advance(struct ssx3_replay_timing_stream *s)
  if(s->cursor==s->count||s->read_mask!=mask(s->steps[s->cursor].roster))return ENODATA;
  ++s->cursor;s->read_mask=0;return 0;
 }
+static int next_clock(const struct ssx3_replay_timing_stream *s,const struct ssx3_native_fixed_clock *clock,
+ struct ssx3_native_fixed_clock *next,uint64_t *deadline)
+{
+ if(!valid(s)||!clock||!next||!deadline||!s->cursor||clock->numerator!=90||clock->denominator!=1||
+    !clock->paused||clock->cancelled)return EINVAL;
+ if(s->pending_active)return EBUSY;
+ if(s->cursor==s->count)return ENODATA;
+ const struct ssx3_replay_timing_step *row=s->steps+s->cursor,*prior=row-1;
+ if(row->epoch!=prior->epoch)return EXDEV;
+ int e=follows(prior,row);if(e)return e;
+ if(prior->step!=clock->completed||clock->origin_ns<prior->paused_ns)return ESTALE;
+ uint64_t delta=row->paused_ns-prior->paused_ns;
+ if(clock->pause_ns>UINT64_MAX-delta)return EOVERFLOW;
+ *next=*clock;e=ssx3_native_fixed_clock_resume_at(next,clock->pause_ns+delta);if(e)return e;
+ uint64_t due,offset;e=ssx3_native_fixed_clock_deadline(next,&due);if(e)return e;
+ e=ssx3_replay_timing_cutoff(row,&offset);if(e)return e;
+ if(due<offset||due-offset!=clock->origin_ns-prior->paused_ns||due<=clock->pause_ns+delta)return ESTALE;
+ *deadline=due;return 0;
+}
+int ssx3_replay_timing_deadline(const struct ssx3_replay_timing_stream *s,const struct ssx3_native_fixed_clock *clock,uint64_t *deadline)
+{
+ struct ssx3_native_fixed_clock next;return next_clock(s,clock,&next,deadline);
+}
+int ssx3_replay_timing_finish(struct ssx3_replay_timing_stream *s,struct ssx3_native_fixed_clock *clock,uint64_t cutoff)
+{
+ struct ssx3_native_fixed_clock next;uint64_t due;
+ int e=next_clock(s,clock,&next,&due);if(e)return e;
+ if(due!=cutoff)return ESTALE;
+ e=ssx3_native_fixed_clock_pause_at(&next,due);if(e)return e;
+ e=ssx3_native_fixed_clock_complete(&next,1);if(e)return e;
+ e=ssx3_replay_timing_advance(s);if(e)return e;
+ *clock=next;return 0;
+}
 static void discard(struct ssx3_replay_timing_stream *s,unsigned i)
 {
  free(s->checkpoints[i].bytes);free(s->checkpoints[i].world);
@@ -182,9 +215,9 @@ int ssx3_replay_timing_restore(struct ssx3_replay_timing_stream *s,uint32_t tick
 {
  return ssx3_replay_timing_restore_world(s,tick,anchor,clock,image,readers,NULL);
 }
-int ssx3_replay_timing_restore_world(struct ssx3_replay_timing_stream *s,uint32_t tick,uint64_t anchor,
+static int restore_at(struct ssx3_replay_timing_stream *s,uint32_t tick,uint64_t anchor,
  struct ssx3_native_fixed_clock *clock,struct ssx3_player_causal_replay_image *image,
- struct ssx3_causal_replay_readers *readers,struct ssx3_grid_timing_image *world)
+ struct ssx3_causal_replay_readers *readers,struct ssx3_grid_timing_image *world,int rebase)
 {
  if(!valid(s)||!clock||!image||!readers)return EINVAL;
  if(world&&(world->actors||world->bodies||world->epoch||world->count))return EBUSY;
@@ -196,14 +229,18 @@ int ssx3_replay_timing_restore_world(struct ssx3_replay_timing_stream *s,uint32_
   if(!!world!=!!cp->world)return ENOTSUP;
   int e=checkpoint_order(s,cp,i);if(e)return e;
   const struct ssx3_replay_timing_step *step=s->steps+cp->index;
-  if(cp->elapsed_ns>UINT64_MAX-anchor||step->paused_ns>UINT64_MAX-anchor)return EOVERFLOW;
-  struct ssx3_native_fixed_clock next={0};
-  e=ssx3_native_fixed_clock_start(&next,anchor+step->paused_ns,90,1);if(e)return e;
-  e=ssx3_native_fixed_clock_pause_at(&next,anchor+cp->elapsed_ns);if(e)return e;
-  e=ssx3_native_fixed_clock_complete(&next,step->step);if(e)return e;
   e=ssx3_player_causal_replay_decode(cp->bytes,cp->size,image);if(e)return e;
+  if(rebase){
+   anchor=anchor>=cp->elapsed_ns?anchor-cp->elapsed_ns:0;
+   for(unsigned j=0;j<image->group_count;j++)if(anchor<image->groups[j].lead_ns)anchor=image->groups[j].lead_ns;
+  }
+  struct ssx3_native_fixed_clock next={0};
   struct ssx3_grid_timing_image grid={0};
-  e=matches(step,cp,image);
+  if(cp->elapsed_ns>UINT64_MAX-anchor||step->paused_ns>UINT64_MAX-anchor)e=EOVERFLOW;
+  if(!e)e=ssx3_native_fixed_clock_start(&next,anchor+step->paused_ns,90,1);
+  if(!e)e=ssx3_native_fixed_clock_pause_at(&next,anchor+cp->elapsed_ns);
+  if(!e)e=ssx3_native_fixed_clock_complete(&next,step->step);
+  if(!e)e=matches(step,cp,image);
   if(!e&&world)e=ssx3_grid_timing_decode(cp->world,cp->world_size,step,&grid);
   if(!e)e=ssx3_player_causal_replay_restore(readers,image,anchor);
   if(e){ssx3_grid_timing_close(&grid);ssx3_player_causal_replay_image_close(image);return e;}
@@ -212,6 +249,14 @@ int ssx3_replay_timing_restore_world(struct ssx3_replay_timing_stream *s,uint32_
  }
  return ENOENT;
 }
+int ssx3_replay_timing_restore_world(struct ssx3_replay_timing_stream *s,uint32_t tick,uint64_t anchor,
+ struct ssx3_native_fixed_clock *clock,struct ssx3_player_causal_replay_image *image,
+ struct ssx3_causal_replay_readers *readers,struct ssx3_grid_timing_image *world)
+{return restore_at(s,tick,anchor,clock,image,readers,world,0);}
+int ssx3_replay_timing_restore_position(struct ssx3_replay_timing_stream *s,uint32_t tick,uint64_t anchor,
+ struct ssx3_native_fixed_clock *clock,struct ssx3_player_causal_replay_image *image,
+ struct ssx3_causal_replay_readers *readers,struct ssx3_grid_timing_image *world)
+{return restore_at(s,tick,anchor,clock,image,readers,world,1);}
 int ssx3_replay_timing_truncate(struct ssx3_replay_timing_stream *s,uint64_t epoch,uint64_t step)
 {
  size_t index;int e=locate(s,epoch,step,&index);if(e)return e;

@@ -3,6 +3,7 @@
 #include "native_control_snapshot.h"
 #include "native_input_consumer.h"
 #include "native_replay_owner.h"
+#include "native_replay_timed_state.h"
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
@@ -140,6 +141,13 @@ static int packet_history(void)
  ((unsigned char *)bytes)[length-1]^=1;
  if(ssx3_replay_timing_decode(bytes,length,&decoded)||decoded.count!=261||
     memcmp(decoded.steps,s.steps,s.count*sizeof *s.steps))goto done;
+ struct ssx3_native_fixed_clock clock={0};
+ if(ssx3_native_fixed_clock_start(&clock,100,90,1)||ssx3_native_fixed_clock_pause_at(&clock,22222323)||
+    ssx3_native_fixed_clock_complete(&clock,2)||ssx3_replay_timing_seek(&decoded,3,3)||
+    ssx3_replay_timing_deadline(&decoded,&clock,&ns)||ns!=1033333434||
+    ssx3_replay_timing_read_input(&decoded,0,0,&out)||ssx3_replay_timing_read_input(&decoded,1,5,&out)||
+    ssx3_replay_timing_finish(&decoded,&clock,ns)||clock.completed!=3||clock.origin_ns!=1000000100||
+    ssx3_replay_timing_seek(&decoded,4,1)||ssx3_replay_timing_deadline(&decoded,&clock,&ns)!=EXDEV)goto done;
  if(ssx3_replay_timing_seek(&decoded,3,259)||ssx3_replay_timing_seek(&decoded,3,261)!=ENOENT||decoded.cursor!=258||
     ssx3_replay_timing_read_input(&decoded,0,1,&out)!=ESTALE||ssx3_replay_timing_read_input(&decoded,0,0,&out)||
     memcmp(&out,&input,sizeof out)||ssx3_replay_timing_advance(&decoded)!=ENODATA||
@@ -194,6 +202,12 @@ int ssx3_test_replay_input_origin(void)
  if(ssx3_native_replay_input_typed(&replay,channel,&packet,&outcome)||!outcome.source_selected||!outcome.result||channel->count!=1)goto done;
  int result=-1;replay.state=15;
  if(ssx3_native_replay_input(&replay,channel,&packet,&result)||result!=1||memcmp(&packet,&live,sizeof packet))goto done;
+ if(ssx3_native_replay_initialize_recording(&replay,1))goto done;
+ struct ssx3_replay_frame *working=replay.frames.available.first;
+ if(!working||ssx3_replay_frame_close(working)||
+    ssx3_replay_frame_allocate(working,SSX3_REPLAY_TIMED_FRAME_CAPACITY))goto done;
+ if(ssx3_native_replay_reset_recording(&replay,1)||working->capacity!=replay.frames.frame_capacity||
+    replay.frames.available.count!=10||replay.frames.recorded.count||replay.timed_position||replay.timed_request)goto done;
  ok=1;
 done:
  ssx3_replay_input_history_release(&replay.input,&channel);

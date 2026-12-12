@@ -15,6 +15,8 @@ struct ssx3_replay_restore_scope {
  const void *owner;
  int (*cancel)(void *,struct ssx3_sound_cancel_outcome *);
  void *cancel_context;
+ struct ssx3_replay_timed_seek *timed_seek;
+ const struct ssx3_replay_frame *timed_frame;
  unsigned restore_users,cancelling;
 };
 enum ssx3_replay_source_frame {SSX3_REPLAY_SOURCE_STREAM=1,SSX3_REPLAY_SOURCE_UI,SSX3_REPLAY_SOURCE_SIMULATION};

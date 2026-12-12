@@ -10,6 +10,7 @@
 #include "native_grid_object.h"
 #include "native_grid_record12.h"
 #include "native_replay_frames.h"
+#include "native_replay_restore.h"
 #include "native_replay_timing.h"
 #include <errno.h>
 #include <stdint.h>
@@ -80,14 +81,10 @@ static int roster(struct ssx3_player_manager *m,const struct ssx3_replay_timing_
  }
  return bits==step->roster?0:ESTALE;
 }
-int ssx3_player_impact_replay_capture(struct ssx3_player_manager *m,const struct ssx3_replay_timing_step *step,
- struct ssx3_replay_frame *dictionary,void **out,size_t *length)
+static int describe(struct ssx3_player_manager *m,struct ssx3_player *const *players,unsigned count,
+ struct ssx3_replay_frame *dictionary,struct ssx3_player_impact_queue *queues)
 {
- if(!out||!length)return EINVAL;*out=NULL;*length=0;if(!step||!dictionary)return EINVAL;
- struct ssx3_player *players[6]={0};unsigned count=0;int e=roster(m,step,players,&count);if(e)return e;
- if(!m->contact_completed||m->contact_sequence!=m->contact_completed||m->physics_epoch!=step->epoch||
-    m->physics_steps!=step->step||!m->physics_tick_present||m->last_physics_tick!=step->legacy_tick)return EBUSY;
- struct ssx3_player_impact_queue *queues=calloc(count,sizeof *queues);if(!queues)return ENOMEM;
+ int e=0;
  struct ssx3_grid_world *world=&m->gameplay->world->parent.grid.world;
  for(unsigned i=0;i<count;i++){
   const struct ssx3_player_impact_publication *v=&players[i]->impact_publication;
@@ -110,6 +107,17 @@ int ssx3_player_impact_replay_capture(struct ssx3_player_manager *m,const struct
    queues[i].entries[j]=r;
   }
  }
+fail:return e;
+}
+int ssx3_player_impact_replay_capture(struct ssx3_player_manager *m,const struct ssx3_replay_timing_step *step,
+ struct ssx3_replay_frame *dictionary,void **out,size_t *length)
+{
+ if(!out||!length)return EINVAL;*out=NULL;*length=0;if(!step||!dictionary)return EINVAL;
+ struct ssx3_player *players[6]={0};unsigned count=0;int e=roster(m,step,players,&count);if(e)return e;
+ if(!m->contact_completed||m->contact_sequence!=m->contact_completed||m->physics_epoch!=step->epoch||
+    m->physics_steps!=step->step||!m->physics_tick_present||m->last_physics_tick!=step->legacy_tick)return EBUSY;
+ struct ssx3_player_impact_queue *queues=calloc(count,sizeof *queues);if(!queues)return ENOMEM;
+ e=describe(m,players,count,dictionary,queues);if(e)goto fail;
  e=ssx3_player_impact_replay_pack(queues,count,m->contact_completed,step,out,length);
 fail:free(queues);return e;
 }
@@ -184,6 +192,23 @@ static int unchanged(struct ssx3_player_impact_replay_transaction *t)
  for(unsigned i=0;i<count;i++)if(players[i]!=t->players[i]||memcmp(&players[i]->impact_publication,&t->expected[i],sizeof t->expected[i]))return ESTALE;
  return 0;
 }
+static int rebind(struct ssx3_player_impact_replay_transaction *t,struct ssx3_grid_world *world,
+ const struct ssx3_replay_frame *dictionary,struct ssx3_player_impact_record r,unsigned i,unsigned tail)
+{
+ struct ssx3_player_manager *m=t->manager;int e=0;
+   struct ssx3_grid_object *object=ssx3_grid_replay_object(world,m->gameplay->dynamic_objects,r.object);
+   if(!object||object->retired||object->draw.lighting_subject.handle!=r.object){e=ESTALE;goto fail;}
+   r.contact.object=object;
+   if(r.definition){
+    struct ssx3_grid_record12 *definition=NULL;e=ssx3_replay_frame_collision_get(dictionary,r.definition,&definition);if(e)goto fail;
+    const struct ssx3_grid_record12_output *d=ssx3_grid_record12_output(definition);
+    if(!d||d->subtype!=3||!d->value.actors||r.index>=d->count){e=ESTALE;goto fail;}
+    r.contact.collision_definition=definition;r.contact.collision_actor=&d->value.actors[r.index];
+   }
+   struct ssx3_player_contact_order order={m,r.order,i};
+   e=ssx3_player_impact_replay_append(&t->staged[i],&r.contact,&r.impact,&order,r.notification,tail);if(e)goto fail;
+fail:return e;
+}
 int ssx3_player_impact_replay_prepare(struct ssx3_player_manager *m,const struct ssx3_replay_timing_step *step,
  const struct ssx3_replay_frame *dictionary,const void *data,size_t length,struct ssx3_player_impact_replay_transaction **out)
 {
@@ -202,17 +227,7 @@ int ssx3_player_impact_replay_prepare(struct ssx3_player_manager *m,const struct
   if((int32_t)selection!=players[i]->selection_index){e=ESTALE;goto fail;}
   for(unsigned j=0;j<queued+tail;j++){
    struct ssx3_player_impact_record r={0};e=record_io(&c,&r,0);if(e)goto fail;
-   struct ssx3_grid_object *object=ssx3_grid_replay_object(world,m->gameplay->dynamic_objects,r.object);
-   if(!object||object->retired||object->draw.lighting_subject.handle!=r.object){e=ESTALE;goto fail;}
-   r.contact.object=object;
-   if(r.definition){
-    struct ssx3_grid_record12 *definition=NULL;e=ssx3_replay_frame_collision_get(dictionary,r.definition,&definition);if(e)goto fail;
-    const struct ssx3_grid_record12_output *d=ssx3_grid_record12_output(definition);
-    if(!d||d->subtype!=3||!d->value.actors||r.index>=d->count){e=ESTALE;goto fail;}
-    r.contact.collision_definition=definition;r.contact.collision_actor=&d->value.actors[r.index];
-   }
-   struct ssx3_player_contact_order order={m,r.order,i};
-   e=ssx3_player_impact_replay_append(&t->staged[i],&r.contact,&r.impact,&order,r.notification,j>=queued);if(e)goto fail;
+   e=rebind(t,world,dictionary,r,i,j>=queued);if(e)goto fail;
   }
  }
  e=unchanged(t);if(e)goto fail;*out=t;return 0;
@@ -244,4 +259,72 @@ int ssx3_player_impact_replay_close(struct ssx3_player_impact_replay_transaction
  }
  for(unsigned i=0;i<t->count;i++){int e=ssx3_player_impact_clear(&t->staged[i]);if(e)return e;}
  free(t);*owner=NULL;return 0;
+}
+
+struct ssx3_player_impact_backup {
+ struct ssx3_player_manager *manager;
+ struct ssx3_replay_frame dictionary;
+ struct ssx3_player_impact_replay_transaction *parked;
+ struct ssx3_player_impact_queue queues[MAX_PLAYERS];
+ uint64_t sequence,generation;
+ unsigned count,retired,restored;
+};
+static int empty_exchange(struct ssx3_player_manager *m,struct ssx3_player_impact_replay_transaction **out)
+{
+ if(!m||!m->gameplay||!m->gameplay->world||m->gameplay->world->closing||m->gameplay->players!=m||
+    !ssx3_replay_restore_scope_current(m->gameplay)||m->domain_timing.owner)return EBUSY;
+ int e=ssx3_player_manager_contact_handoff(m);if(e)return e;
+ struct ssx3_player_impact_replay_transaction *t=calloc(1,sizeof *t);if(!t)return ENOMEM;
+ e=ssx3_player_manager_select_update_roster(m,t->players,&t->count);
+ if(e||!t->count||t->count>MAX_PLAYERS){free(t);return e?e:ENODATA;}
+ t->manager=m;t->old_sequence=m->contact_sequence;t->old_completed=t->new_sequence=m->contact_completed;
+ for(unsigned i=0;i<t->count;i++)memcpy(t->expected+i,&t->players[i]->impact_publication,sizeof t->expected[i]);
+ *out=t;return 0;
+}
+int ssx3_player_impact_backup_close(struct ssx3_player_impact_backup **slot)
+{
+ if(!slot)return EINVAL;struct ssx3_player_impact_backup *b=*slot;if(!b)return 0;
+ int e=ssx3_player_impact_replay_close(&b->parked);if(e)return e;
+ e=ssx3_replay_frame_close(&b->dictionary);if(e)return e;
+ free(b);*slot=NULL;return 0;
+}
+int ssx3_player_impact_backup_park(struct ssx3_player_manager *m,struct ssx3_player_impact_backup **out)
+{
+ if(!out||*out)return EINVAL;
+ struct ssx3_player_impact_backup *b=calloc(1,sizeof *b);if(!b)return ENOMEM;
+ int e=empty_exchange(m,&b->parked);if(e)goto fail;
+ b->manager=m;b->generation=m->physics_generation;b->sequence=m->contact_completed;b->count=b->parked->count;
+ e=ssx3_replay_frame_allocate(&b->dictionary,1);if(e)goto fail;
+ e=describe(m,b->parked->players,b->count,&b->dictionary,b->queues);if(e)goto fail;
+ e=ssx3_player_impact_replay_commit(b->parked);if(e)goto fail;
+ *out=b;return 0;
+fail:ssx3_player_impact_backup_close(&b);return e;
+}
+int ssx3_player_impact_backup_retire(struct ssx3_player_impact_backup *b)
+{
+ if(!b||!b->parked||b->retired||!ssx3_replay_restore_scope_current(b->manager->gameplay))return EINVAL;
+ int e=ssx3_player_impact_replay_finish(b->parked);if(e)return e;
+ b->retired=1;return ssx3_player_impact_replay_close(&b->parked);
+}
+int ssx3_player_impact_backup_restore(struct ssx3_player_impact_backup *b)
+{
+ if(!b||!b->retired||b->restored||b->parked)return EINVAL;
+ struct ssx3_player_manager *m=b->manager;
+ if(m->physics_generation!=b->generation)return ESTALE;
+ struct ssx3_player_impact_replay_transaction *t=NULL;
+ int e=empty_exchange(m,&t);if(e)return e;
+ if(t->count!=b->count){e=ESTALE;goto done;}
+ t->new_sequence=b->sequence;
+ for(unsigned i=0;i<t->count;i++){
+  const struct ssx3_player_impact_queue *q=b->queues+i;
+  if((uint32_t)t->players[i]->selection_index!=q->selection){e=ESTALE;goto done;}
+  for(unsigned j=0;j<q->queued+q->tail;j++){
+   e=rebind(t,&m->gameplay->world->parent.grid.world,&b->dictionary,q->entries[j],i,j>=q->queued);
+   if(e)goto done;
+  }
+ }
+ e=ssx3_player_impact_replay_commit(t);if(e)goto done;
+ e=ssx3_player_impact_replay_finish(t);if(!e)b->restored=1;
+done:
+ {int closed=ssx3_player_impact_replay_close(&t);if(closed)b->parked=t;return closed?closed:e;}
 }

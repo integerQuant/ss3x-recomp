@@ -24,6 +24,8 @@ struct ssx3_player_ai_image {
  int32_t speed[6];uint32_t effect[6];
  struct ssx3_player_ai_record records[6];
 };
+int ssx3_player_ai_snapshot(struct ssx3_player_manager *,struct ssx3_player_ai_image *);
+int ssx3_player_ai_apply(struct ssx3_player_manager *,const struct ssx3_player_ai_image *,int);
 int ssx3_player_ai_timing_pack(const struct ssx3_player_ai_image *,const struct ssx3_replay_timing_step *,void **,size_t *);
 int ssx3_player_ai_timing_unpack(const void *,size_t,const struct ssx3_replay_timing_step *,struct ssx3_player_ai_image *);
 int ssx3_player_ai_timing_capture(struct ssx3_player_manager *,const struct ssx3_replay_timing_step *,void **,size_t *);

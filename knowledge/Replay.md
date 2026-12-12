@@ -193,8 +193,7 @@ Reconstruction requires an external restore scope. The reader validates
 roster and binding identity, rebuilds private controller backlogs, checks the
 rebuilt actor inventory and restores AI after native reconstruction. Releasing
 the live timeline, applying World timing and installing the replay clock and
-readers together still require a coordinated handoff. Old impact loans block
-destructive replacement. A full rollback must cover the base game state too.
+readers together still require a coordinated handoff. PC12h coordinates old impact retirement and native recovery below.
 
 Both builds and the isolated input, World and signed storage checks passed.
 Numeric cases cover all four decision stages, common fields, full contact
@@ -203,6 +202,34 @@ are isolated from gameplay restore and user-facing save and load.
 The numeric blobs were 1,352 and 10,888 bytes. The separate signed PT03
 storage case remained 4,428,696 bytes and excluded these blobs.
 Evidence is in `.local/context/replay-full-state-20261211`.
+
+## Timed seek and recovery
+
+PC12h connects the [timeline](../ports/xbox/native/game/native_replay_timeline.c)
+to the [timed seek](../ports/xbox/native/game/native_replay_timed_seek.c).
+Selection keeps the old frame and packet cursor until acceptance. Under the
+external restore scope, the seek parks outgoing impacts, retains their collision
+definitions and captures a recovery frame including Mission, AI and RNG.
+Only a successful capture releases old object loans. Preparation restores
+the chosen frame and keeps the new queue exchange reversible. Acceptance
+retains a private position with the rebased paused clock, World image,
+reader groups, backlogs and Mission revisions. It advances to the packet
+after the completed suffix and releases the recorded frame loan.
+
+Cancellation first undoes the new impact exchange. After destructive work
+it joins native abort and restores the recovery frame before rebinding old
+impacts by object handle and definition index. Failed recovery marks the game
+damaged. The restore scope remains held until cleanup completes. This path
+requires a quiescent Manager and closed physics domain. Runtime cancellation,
+populated imports, actor replacement, events and exact World reapplication
+remain unqualified. File publication and ordinary recording stay guarded.
+
+Both optimized builds and the isolated delivery, decoded input and signed
+storage checks passed. Reset accepts the larger timed buffer and restores
+the standard write limit. Numeric coverage includes a one-second pause,
+a rejected epoch crossing and nine 6,000-step checkpoint intervals. Each
+step checks six packet pairs and rejects an early cutoff before advancing
+the clock and cursor together. See `.local/context/replay-timed-seek-20261211`.
 
 ## Replay storage
 

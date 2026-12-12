@@ -121,7 +121,10 @@ int ssx3_replay_timed_state_open(struct ssx3_replay_timed_state **out,struct ssx
  struct ssx3_replay_frame actors;ssx3_replay_frame_initialize(&actors);
  struct ssx3_replay_timing_stream staged=*s;
  e=ssx3_replay_frame_bind_native(&o->loan,f,f->payload,f->bytes);if(e)goto done;
- e=ssx3_replay_timing_restore_world(&staged,cp->tick,anchor,&o->clock,&o->image,&o->readers,&o->grid);if(e)goto done;
+ e=ssx3_replay_timing_restore_position(&staged,cp->tick,anchor,&o->clock,&o->image,&o->readers,&o->grid);if(e)goto done;
+ if(staged.cursor<staged.count&&staged.steps[staged.cursor].epoch==staged.steps[cp->index].epoch){
+  uint64_t deadline;e=ssx3_replay_timing_deadline(&staged,&o->clock,&deadline);if(e)goto done;
+ }
  e=ssx3_grid_timing_open_bodies(&o->grid,cache,&actors);if(e)goto done;
  e=assemble(o,&parts,&actors);if(e)goto done;
  o->step=s->steps[cp->index];o->cursor=staged.cursor;o->elapsed_ns=cp->elapsed_ns;o->input_row=cp->input_row;

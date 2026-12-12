@@ -1,4 +1,6 @@
 #include "native_replay_timeline.h"
+#include "native_replay_timed_seek.h"
+#include "native_replay_timed_state.h"
 #include "native_replay_owner.h"
 #include "native_replay_frames.h"
 #include "native_gameplay_owner.h"
@@ -40,6 +42,11 @@ int ssx3_native_replay_select_frame(struct ssx3_native_replay *r,struct ssx3_rep
  if(!target)target=r->frames.recorded.first;
  if(!target)return ENODATA;
  struct ssx3_replay_frame *p=r->frames.recorded.first;while(p&&p!=target)p=p->next;if(!p)return EINVAL;
+ if(target->timing==SSX3_FRAME_SPLIT){
+  if(r->seek||r->physical_writer||r->physical_inputs.pending_active||r->physical_inputs.read_mask)return EBUSY;
+  r->timed_request=target;return 0;
+ }
+ if(r->timed_position||r->timed_request)return ENOTSUP;
  r->frame_flag_600=0;r->selected_frame=target;memcpy(&r->reset_480,&target->tick,4);
  for(unsigned i=0;i<2;i++)if(r->input.channels[i]){int found=0;int e=ssx3_replay_input_seek(r->input.channels[i],r->reset_480,&found);if(e)return e;}
  return 0;
@@ -48,21 +55,23 @@ static int seek_cancel(void *context,struct ssx3_sound_cancel_outcome *out)
 {return ssx3_native_replay_seek_abort_continue(context,out);}
 static int seek_finish(struct ssx3_native_replay_seek *o)
 {
+ if(o->displaced){int e=ssx3_replay_timed_state_close(&o->displaced);if(e)return e;}
  if(o->frame_loan){if(!o->frame->reference_borrowers)return EINVAL;--o->frame->reference_borrowers;o->frame_loan=0;}
  if(o->owns_scope){int e=ssx3_replay_restore_scope_end(&o->scope);if(e)return e;}
+ if(o->owner->timed_request==o->frame)o->owner->timed_request=NULL;
  o->owner->seek=NULL;memset(o,0,sizeof *o);return 0;
 }
 int ssx3_native_replay_seek_frame(struct ssx3_native_replay_seek *o,struct ssx3_native_replay *r,
  struct ssx3_native_gameplay_state *g,struct ssx3_renderer *renderer,struct ssx3_native_sound_context *sound,int *done)
 {
  if(!o||!r||!r->constructed||!g||g->replay!=r||!renderer||!sound||!done)return EINVAL;*done=0;
- if(o->stage){if(o->owner!=r||o->game!=g||o->frame!=r->selected_frame||r->seek!=o)return EBUSY;
+ if(o->stage){if(o->owner!=r||o->game!=g||o->frame!=(r->timed_request?r->timed_request:r->selected_frame)||r->seek!=o)return EBUSY;
   if(!ssx3_replay_restore_scope_current(g)||g->replay_restore_scope!=o->scope_loan)return EBUSY;}
  if(o->cancelling)return EBUSY;if(o->error)return o->error;
  if(!o->stage){
   if(r->seek||r->saved_restore)return EBUSY;
   if(!r->frames.recorded.first)return ENODATA;
-  struct ssx3_replay_frame *f=ssx3_replay_frame_list_find(&r->frames.recorded,signed_word(r->reset_480));
+  struct ssx3_replay_frame *f=r->timed_request?r->timed_request:ssx3_replay_frame_list_find(&r->frames.recorded,signed_word(r->reset_480));
   if(f&&f==r->saved_frame)f=f->previous;
   if(!f)return ENODATA;if(f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1)return ENOTSUP;
   if(f->reference_borrowers==UINT_MAX)return EOVERFLOW;
@@ -70,7 +79,26 @@ int ssx3_native_replay_seek_frame(struct ssx3_native_replay_seek *o,struct ssx3_
   else {int e=ssx3_replay_restore_scope_begin(&o->scope,g,o);if(e)return e;o->owns_scope=1;o->scope_loan=&o->scope;
    e=ssx3_replay_restore_scope_set_cancel(&o->scope,seek_cancel,o);if(e){ssx3_replay_restore_scope_end(&o->scope);memset(o,0,sizeof *o);return e;}}
   o->owner=r;o->game=g;o->frame=f;o->frame_loan=1;++f->reference_borrowers;r->seek=o;o->stage=1;
-  r->selected_frame=f;memcpy(&r->reset_480,&f->tick,4);
+  if(f->timing==SSX3_FRAME_SPLIT){r->timed_request=f;o->stage=4;}
+  else {r->selected_frame=f;memcpy(&r->reset_480,&f->tick,4);}
+ }
+ if(o->stage==4){
+  uint64_t now=0;int e=ssx3_native_fixed_clock_now(&now);if(e)return o->error=e;
+  e=ssx3_replay_timed_seek_start(&o->timed,g,o->frame,renderer,sound,now);
+  if(e){if(o->timed||(e!=EBUSY&&e!=EAGAIN))o->error=e;return e;}
+  o->stage=5;
+ }
+ if(o->stage==5){
+  int prepared=0,e=ssx3_replay_timed_seek_continue(o->timed,&prepared);
+  if(e){if(ssx3_replay_timed_seek_error(o->timed)||(e!=EBUSY&&e!=EAGAIN))o->error=e;return e;}if(!prepared)return EBUSY;
+  o->stage=6;
+ }
+ if(o->stage==6){
+  struct ssx3_replay_timed_state *next=NULL;
+  int e=ssx3_replay_timed_seek_accept(&o->timed,&next);
+  if(e)return o->error=e;
+  o->displaced=r->timed_position;r->timed_position=next;
+  r->frame_flag_600=0;o->stage=3;
  }
  if(o->stage==1){while(o->input<2){struct ssx3_replay_input_channel *ch=r->input.channels[o->input];
    if(ch){int found=0,e=ssx3_replay_input_seek(ch,r->reset_480,&found);if(e){o->error=e;return e;}}++o->input;}o->stage=2;
@@ -85,7 +113,15 @@ int ssx3_native_replay_seek_abort_continue(struct ssx3_native_replay_seek *o,str
  if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!o||!o->stage)return EINVAL;
  if(!ssx3_replay_restore_scope_current(o->game)||o->game->replay_restore_scope!=o->scope_loan)return EBUSY;
  if(o->cancel_running)return EBUSY;o->cancel_running=1;if(!o->cancelling){o->cancelling=1;o->cancel.operation_error=o->error;}
- int error=0;if(o->restore.stage){struct ssx3_sound_cancel_outcome child={0};error=ssx3_replay_restore_abort_continue(&o->restore,&child);
+ int error=0;
+ if(o->timed){
+  struct ssx3_sound_cancel_outcome child={0};
+  error=ssx3_replay_timed_seek_abort_continue(&o->timed,&child);
+  if(!o->cancel.operation_error)o->cancel.operation_error=child.operation_error;
+  if(!o->cancel.cleanup_error)o->cancel.cleanup_error=child.cleanup_error;
+  if(!child.completed)goto pending;
+ }
+ if(o->restore.stage){struct ssx3_sound_cancel_outcome child={0};error=ssx3_replay_restore_abort_continue(&o->restore,&child);
   if(child.operation_error&&!o->cancel.operation_error)o->cancel.operation_error=child.operation_error;
   if(child.cleanup_error&&!o->cancel.cleanup_error)o->cancel.cleanup_error=child.cleanup_error;if(!child.completed)goto pending;}
  *out=o->cancel;error=seek_finish(o);if(error){o->cancel_running=0;return error;}out->completed=1;return out->cleanup_error;

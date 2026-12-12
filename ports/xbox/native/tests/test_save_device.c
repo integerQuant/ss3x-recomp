@@ -291,7 +291,8 @@ int ssx3_test_replay_storage(const char *directory)
     CHECK(ssx3_replay_timing_restore_world(&decoded,cp->tick,800,&clock,opened,&readers,&grid)==EBADMSG);
     CHECK(!grid.actors&&!clock.active&&!opened->version&&!readers.literal&&decoded.cursor==cursor);
     world_bytes[cp->world_size-1]^=1;
-    CHECK(!ssx3_replay_timing_restore_world(&decoded,cp->tick,800,&clock,opened,&readers,&grid));
+    if(i&1)CHECK(!ssx3_replay_timing_restore_position(&decoded,cp->tick,cp->elapsed_ns+800,&clock,opened,&readers,&grid));
+    else CHECK(!ssx3_replay_timing_restore_world(&decoded,cp->tick,800,&clock,opened,&readers,&grid));
     CHECK(grid.world_step==clock.completed&&grid.count==1);
     if(!i){
      CHECK(grid.actors[0].source_class==18&&grid.bodies);
@@ -308,6 +309,25 @@ int ssx3_test_replay_storage(const char *directory)
      ssx3_grid_timing_close(&grid);
     }
     CHECK(decoded.cursor==6000*(i+1)&&clock.completed==decoded.cursor&&clock.pause_ns==800+cp->elapsed_ns);
+    struct ssx3_native_fixed_clock playback=clock;
+    struct ssx3_replay_timing_stream run=decoded;uint64_t due=0;
+    if(run.cursor==run.count)CHECK(ssx3_replay_timing_deadline(&run,&playback,&due)==ENODATA);
+    else {
+     CHECK(!ssx3_replay_timing_deadline(&run,&playback,&due));
+     CHECK(ssx3_replay_timing_finish(&run,&playback,due)==ENODATA&&run.cursor==decoded.cursor&&playback.completed==clock.completed);
+     while(run.cursor<decoded.cursor+6000){
+      const struct ssx3_replay_timing_step *current=run.steps+run.cursor;
+      CHECK(!ssx3_replay_timing_deadline(&run,&playback,&due));
+      CHECK(due==800+(current->step*UINT64_C(1000000000)+89)/90);
+      for(unsigned j=0;j<6;j++){
+       struct ssx3_replay_input_record words;
+       CHECK(!ssx3_replay_timing_read_input(&run,j,j,&words));
+       CHECK(words.first==(uint32_t)current->step+j&&words.second==UINT32_MAX-j);
+      }
+      CHECK(ssx3_replay_timing_finish(&run,&playback,due-1)==ESTALE&&run.read_mask==63);
+      CHECK(!ssx3_replay_timing_finish(&run,&playback,due)&&playback.completed==current->step&&!run.read_mask);
+     }
+    }
     ssx3_player_causal_replay_image_close(opened);
     CHECK(!ssx3_replay_literal_claim(readers.literal,5,5,&actions,clock.pause_ns,&loan));
     CHECK(loan.revision==clock.completed+1&&loan.controls.controls[0].pressed);

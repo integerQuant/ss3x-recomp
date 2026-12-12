@@ -24,7 +24,9 @@
 static int snapshot(struct ssx3_native_gameplay_state *g,struct ssx3_replay_frame *f,uint32_t *split)
 {
  if(!g||!g->constructed||!g->process||!g->process->frontend||!g->process->frontend->services||!g->world||!g->players||!g->actor_registry||!g->actor_registry->script_loan||!g->crowd2d||!g->crowd3d||!g->effect_groups||!g->players->focus||!f||f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1)return EINVAL;
- if(f->timing!=SSX3_FRAME_STANDARD)return EINVAL;
+ if(f->timing==SSX3_FRAME_RECOVERY){
+  if(split||!ssx3_replay_restore_scope_current(g))return EBUSY;
+ }else if(f->timing!=SSX3_FRAME_STANDARD)return EINVAL;
  if(split){
   if(g->schedule.checkpoint_writer!=f||g->players->domain_timing.owner!=&g->schedule||
      g->actor_registry->actors.physics_owner!=&g->schedule||!g->schedule.suffix_complete||

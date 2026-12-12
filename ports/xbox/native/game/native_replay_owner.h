@@ -22,6 +22,8 @@ struct ssx3_native_replay {
  struct ssx3_replay_file_capture *file_capture;struct ssx3_replay_file_image *file_image;int file_publish_error;unsigned file_publish_wait;
  struct ssx3_native_replay_saved_restore *saved_restore;struct ssx3_native_replay_seek *seek;
  uint32_t reset_480,reset_608,reset_610,reset_614,reset_618;
+ struct ssx3_replay_timed_state *timed_position;
+ struct ssx3_replay_frame *timed_request;
  struct ssx3_replay_frame *selected_frame;struct ssx3_native_replay_timeline *timeline;
  ssx3_replay_timeline_observer timeline_observer;void *timeline_observer_context;
  uint32_t reset_61c_660[18]; /* EE890 skips index14 / +654 */

@@ -7,6 +7,8 @@
 #include <stdint.h>
 struct ssx3_native_replay;
 struct ssx3_native_replay_seek {
+ struct ssx3_replay_timed_seek *timed;
+ struct ssx3_replay_timed_state *displaced;
  struct ssx3_replay_restore restore;
  struct ssx3_replay_restore_scope scope;struct ssx3_replay_restore_scope *scope_loan;
  struct ssx3_native_replay *owner;

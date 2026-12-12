@@ -63,9 +63,9 @@ static void transfer(struct ssx3_player_computer *c,struct ssx3_player_ai_record
  F(value_f96);F(value_f90);F(value_f94);
 #undef F
 }
-static int boundary(struct ssx3_player_manager *m,const struct ssx3_replay_timing_step *s)
+static int boundary(struct ssx3_player_manager *m)
 {
- if(!m||!s||!m->constructed||!m->gameplay||m->gameplay->players!=m||!m->gameplay->process)return ENODATA;
+ if(!m||!m->constructed||!m->gameplay||m->gameplay->players!=m||!m->gameplay->process)return ENODATA;
  if(ssx3_player_manager_cancellation_busy(m)||m->proximity_failure||m->proximity_rank_launch||m->proximity_queue_evict||
     m->shutdown_stage||m->frame.active||m->frame_executing||m->contact_dispatching||m->state3_pose_frame.stage||
     m->state3_pose_frame.executing||m->phase_construct.kind||m->phase_retire_kind||m->mission_construct.stage||
@@ -117,7 +117,7 @@ int ssx3_player_ai_timing_validate(const void *data,size_t length,const struct s
 }
 int ssx3_player_ai_timing_capture(struct ssx3_player_manager *m,const struct ssx3_replay_timing_step *s,void **out,size_t *length)
 {
- if(!out||!length)return EINVAL;*out=NULL;*length=0;int e=boundary(m,s);if(e)return e;
+ if(!out||!length||!s)return EINVAL;*out=NULL;*length=0;int e=boundary(m);if(e)return e;
  if(m->tick!=s->legacy_tick+1u||m->physics_epoch!=s->epoch||m->physics_steps!=s->step||
     !m->domain_timing.owner||m->domain_timing.generation!=m->physics_generation||m->domain_timing.epoch!=s->epoch||
     m->domain_timing.prepared||m->domain_timing.packet_owner||!m->domain_timing.clock.active||
@@ -129,19 +129,25 @@ int ssx3_player_ai_timing_capture(struct ssx3_player_manager *m,const struct ssx
   if(id>6||id>(unsigned)m->player_count||!m->players[id-1]||
      m->players[id-1]->manager_owner!=m||m->players[id-1]->selection_index!=(int32_t)(id-1))return ESTALE;
  }
- struct ssx3_player_ai_image *v=calloc(1,sizeof *v);if(!v)return ENOMEM;
+ struct ssx3_player_ai_image value;
+ e=ssx3_player_ai_snapshot(m,&value);if(e)return e;
+ return ssx3_player_ai_timing_pack(&value,s,out,length);
+}
+int ssx3_player_ai_snapshot(struct ssx3_player_manager *m,struct ssx3_player_ai_image *v)
+{
+ if(!v)return EINVAL;int e=boundary(m);if(e)return e;
+ memset(v,0,sizeof *v);
  v->players=(unsigned)m->player_count;v->mission=(unsigned)m->mission_count;
  v->flag_8c=m->state_flag_8c;v->flag_8d=m->state_flag_8d;
  for(unsigned i=0;i<v->players;i++){v->speed[i]=m->players[i]->speed_stat_override_adc;v->effect[i]=m->players[i]->effect_value_ad4;}
  v->random=m->gameplay->process->gameplay_random;
  for(unsigned g=0;g<2;g++)for(int i=0;i<(g?m->computer_actor_count:m->computer_count);i++){
-  struct ssx3_player_computer *c;e=owner(m,g,(unsigned)i,&c);if(e)goto fail;
+  struct ssx3_player_computer *c;e=owner(m,g,(unsigned)i,&c);if(e)return e;
   struct ssx3_player_ai_record *r=&v->records[v->count++];r->group=g;r->index=(unsigned)i;r->selection=(unsigned)c->player.selection_index;
   r->stage=c->value_f96;transfer(c,r,0);
-  if(r->value_ed0>=0&&(r->value_ed0>=m->player_count||!m->players[r->value_ed0])){e=ESTALE;goto fail;}
+  if(r->value_ed0>=0&&(r->value_ed0>=m->player_count||!m->players[r->value_ed0]))return ESTALE;
  }
- e=ssx3_player_ai_timing_pack(v,s,out,length);
-fail:free(v);return e;
+ return 0;
 }
 int ssx3_player_ai_timing_pack(const struct ssx3_player_ai_image *value,const struct ssx3_replay_timing_step *s,void **out,size_t *length)
 {
@@ -166,12 +172,19 @@ int ssx3_player_ai_timing_restore(struct ssx3_player_manager *m,const struct ssx
 {
  if(commit!=0&&commit!=1)return EINVAL;
  struct ssx3_player_ai_image v;int e=ssx3_player_ai_timing_unpack(data,length,s,&v);if(e)return e;
- e=boundary(m,s);if(e)return e;
+ return ssx3_player_ai_apply(m,&v,commit);
+}
+int ssx3_player_ai_apply(struct ssx3_player_manager *m,const struct ssx3_player_ai_image *image,int commit)
+{
+ if(!image||(commit!=0&&commit!=1))return EINVAL;
+ int e=boundary(m);if(e)return e;
+ struct ssx3_player_ai_image v=*image;
  if(v.players!=(unsigned)m->player_count||v.mission!=(unsigned)m->mission_count||v.count!=(unsigned)(m->computer_count+m->computer_actor_count))return ESTALE;
- struct ssx3_player_computer *owners[10];
+ struct ssx3_player_computer *owners[6];unsigned indices[2]={0};
  for(unsigned i=0;i<v.count;i++){
   struct ssx3_player_ai_record *r=&v.records[i];
-  if(r->index>=(unsigned)(r->group?m->computer_actor_count:m->computer_count))return ESTALE;
+  if(r->group>1||r->index!=indices[r->group]++||r->stage>3||r->stage!=r->value_f96||
+     r->index>=(unsigned)(r->group?m->computer_actor_count:m->computer_count))return ESTALE;
   e=owner(m,r->group,r->index,&owners[i]);if(e)return e;
   if((unsigned)owners[i]->player.selection_index!=r->selection||
      !m->gameplay->process->player.computer_stages[r->stage]||
