@@ -63,12 +63,18 @@ int ssx3_gameplay_schedule_start90(struct ssx3_native_gameplay_state *g,int *rea
   if(g->update_frame.stage||g->simulation_frame.stage||g->scene_frame.stage||g->module_stop_active||g->module_runtime_unpublished||
      g->pause_restart_inflight||g->process->camera.frame_flags||m->frame.active||m->state!=3||m->domain_timing.owner)return EBUSY;
   if(g->replay_restore_active||g->replay_restore_damaged||g->update_frame.handoff_generation)return EBUSY;
-  e=ssx3_native_replay_frame_admit90(g->replay);if(e)return e;
+  int playback=g->replay&&g->replay->timed_position;
+  if(!playback){e=ssx3_native_replay_frame_admit90(g->replay);if(e)return e;}
   struct ssx3_native_game_loop *loop=g->process->frontend?g->process->frontend->game_loop:NULL;
   if(!loop||loop->current!=g->module_parent||!s->boundary_known||s->boundary_tick!=atomic_load_explicit(&loop->game_updates,memory_order_relaxed))return EBUSY;
   uint64_t end=0,row=0;e=ssx3_native_process_input_seed_end(loop->input,&end,&row);if(e)return e;
   if(end!=s->boundary_input_end||row!=s->boundary_input_row||m->physics_generation!=s->boundary_generation||m->physics_epoch!=s->boundary_epoch)return ESTALE;
   if(ssx3_native_gameplay_course_input_legacy_pending(g))return EAGAIN;
+  if(playback){
+   e=ssx3_replay_timed_attach(g,end,row);
+   if(!e)*ready=1;
+   return e;
+  }
   e=native_boundary(m);if(e)return e;
   e=ssx3_player_manager_contact_handoff(m);if(e)return e;
 
@@ -188,7 +194,10 @@ static int release_schedule(struct ssx3_native_gameplay_state *g,struct ssx3_sou
   e=ssx3_player_manager_domain_end_admit(m,s);if(e)return e==EBUSY?ENOTSUP:e;
   e=ssx3_player_manager_contact_handoff(m);if(e)return e==EBUSY?ENOTSUP:e;
   e=ssx3_grid_actor_physics_end_admit(&g->actor_registry->actors,s);if(e)return e==EBUSY?ENOTSUP:e;
-  e=ssx3_player_causal_inputs_handoff(m->domain_timing.inputs,s->input_end);
+  if(m->domain_timing.playback){
+   if(before_state||m->domain_timing.playback->domain!=&m->domain_timing||m->domain_timing.playback->recorded_cutoff)return ENOTSUP;
+   e=0;
+  }else e=ssx3_player_causal_inputs_handoff(m->domain_timing.inputs,s->input_end);
   if(e){out->pending=e==EAGAIN;return e==EBUSY?ENOTSUP:e;}
   int done=0;e=ssx3_grid_actor_physics_end(&g->actor_registry->actors,s,&done);if(e)return e==EBUSY?ENOTSUP:e;if(!done)return EPROTO;
   s->releasing=1;s->release_stage=1;

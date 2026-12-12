@@ -8,6 +8,7 @@ struct ssx3_grid_actor_process;
 struct ssx3_player_domain_timing {
  struct ssx3_native_fixed_clock clock;
  struct ssx3_player_causal_inputs *inputs;
+ struct ssx3_replay_timed_state *playback;
  struct ssx3_native_replay *packet_owner;
  uint32_t packet_roster,packet_mask;
  unsigned packet_recording;
@@ -20,7 +21,7 @@ struct ssx3_player_domain_timing {
 };
 struct ssx3_player;
 struct ssx3_replay_input_record;
-int ssx3_player_domain_packet(struct ssx3_player_manager *,struct ssx3_player *,const struct ssx3_replay_input_record *);
+int ssx3_player_domain_packet(struct ssx3_player_manager *,struct ssx3_player *,struct ssx3_replay_input_record *);
 int ssx3_player_domain_timing_start(struct ssx3_player_manager *,const void *,int *);
 int ssx3_player_domain_timing_prepare(struct ssx3_player_manager *,const void *,uint64_t *,int *);
 int ssx3_player_domain_timing_world_prepare(struct ssx3_player_manager *,struct ssx3_grid_actor_process *);

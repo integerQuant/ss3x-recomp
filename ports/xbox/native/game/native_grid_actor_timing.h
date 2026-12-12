@@ -29,6 +29,7 @@ struct ssx3_grid_timing_image {
 int ssx3_grid_basic_timing_capture(const struct ssx3_grid_basic_actor *,struct ssx3_grid_basic_timing *);
 int ssx3_grid_basic_timing_restore(struct ssx3_grid_basic_actor *,const struct ssx3_grid_basic_timing *);
 int ssx3_grid_timing_capture(struct ssx3_grid_actor_process *,const void *,const struct ssx3_replay_timing_step *,struct ssx3_grid_timing_image *);
+int ssx3_grid_actor_physics_rejoin(struct ssx3_grid_actor_process *,const void *,const struct ssx3_replay_timing_step *,const struct ssx3_grid_timing_image *);
 int ssx3_grid_timing_rebuilt(struct ssx3_grid_actor_process *,const struct ssx3_replay_timing_step *,const struct ssx3_grid_timing_image *);
 int ssx3_grid_timing_restore(struct ssx3_grid_actor_process *,const void *,const struct ssx3_replay_timing_step *,const struct ssx3_grid_timing_image *,int);
 int ssx3_grid_timing_encode(const struct ssx3_grid_timing_image *,const struct ssx3_replay_timing_step *,void **,size_t *);

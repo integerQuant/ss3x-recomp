@@ -231,6 +231,37 @@ a rejected epoch crossing and nine 6,000-step checkpoint intervals. Each
 step checks six packet pairs and rejects an early cutoff before advancing
 the clock and cursor together. See `.local/context/replay-timed-seek-20261211`.
 
+## Rejoining timed physics
+
+PC12i gives the [gameplay schedule](../ports/xbox/native/game/native_gameplay_schedule.c)
+a guarded path for an accepted seek. It checks the newly bound Manager,
+consumed input boundary, actor inventory, packet position and next legacy
+tick before adopting a paused checkpoint. The [World process](../ports/xbox/native/game/native_grid_actor_process.c)
+reapplies saved contact units, motion, counters and BASIC crossing state.
+Only a normal entry converts forces from the previous tick rate.
+
+The [Player step](../ports/xbox/native/game/native_player_domain_timing.c)
+uses recorded packets for Human and Mission riders. It still executes AI
+decisions and requires their packets to match. Shared decoded groups and
+Mission revisions are borrowed from private readers. Live controller
+snapshots stay outside playback. A successful final pose and World step
+commit the ordered inputs, recorded clock and cursor. Abort releases loans
+and rolls back the partial read mask. The position remains owned by Replay
+until replacement, reset or shutdown.
+
+This covers continuous steps within one epoch and an unchanged roster.
+The live entry producer and timed file publication are still closed.
+Explicit replay actions, end-of-track handling, a transition across epochs,
+return to recording and event ownership need integration and qualification.
+
+Both native builds and the isolated input, pose, World and signed storage
+checks passed. The recorded-clock check sampled 108,000 presentation slots
+across 54,000 steps at 180 FPS. Each interval had an initial and a halfway
+sample, and the next deadline required physics completion before presentation.
+This is CPU scheduling evidence. It does not establish GPU performance,
+live trajectory equivalence or populated playback. Evidence is in
+`.local/context/replay-step-join-20261211`.
+
 ## Replay storage
 
 Xbox and native file versions 1 through 3 retain 512 KiB payloads. The

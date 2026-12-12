@@ -20,7 +20,11 @@ struct ssx3_replay_timed_state {
  uint64_t elapsed_ns,input_row;
  struct ssx3_native_input_backlog backlog[6];
  struct ssx3_player_impact_replay_transaction *transaction;
- unsigned rebuilt;
+ struct ssx3_player_domain_timing *domain;
+ struct ssx3_native_decoded_loan decoded[6];
+ struct ssx3_replay_literal_loan literal;
+ uint64_t recorded_cutoff,generation,epoch;
+ unsigned rebuilt,advanced;
 };
 int ssx3_native_replay_record_suffix(struct ssx3_native_gameplay_state *,uint64_t,uint64_t,
  const struct ssx3_player_causal_replay_image *,const struct ssx3_grid_timing_image *);
@@ -30,5 +34,8 @@ int ssx3_replay_timed_state_open(struct ssx3_replay_timed_state **,struct ssx3_r
  const struct ssx3_replay_timing_stream *,uint64_t,struct ssx3_grid_collision_cache *);
 int ssx3_replay_timed_state_preflight(struct ssx3_native_gameplay_state *,struct ssx3_replay_frame *);
 int ssx3_replay_timed_state_rebuilt(struct ssx3_native_gameplay_state *,struct ssx3_replay_frame *);
+int ssx3_replay_timed_attach(struct ssx3_native_gameplay_state *,uint64_t,uint64_t);
+int ssx3_replay_timed_inputs_begin(struct ssx3_native_gameplay_state *,uint32_t,uint64_t);
+int ssx3_replay_timed_inputs_end(struct ssx3_native_gameplay_state *,int);
 int ssx3_replay_timed_state_close(struct ssx3_replay_timed_state **);
 #endif

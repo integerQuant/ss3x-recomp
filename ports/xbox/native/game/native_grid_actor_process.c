@@ -4,6 +4,8 @@
 #include "native_game_process_context.h"
 #include "native_player_rail_update.h"
 #include "native_grid_actor_process.h"
+#include "native_grid_actor_timing.h"
+#include "native_replay_timing.h"
 #include "native_gameplay_owner.h"
 #include "native_player_manager.h"
 #include "native_player_owner.h"
@@ -653,20 +655,35 @@ static int transfer_contact(struct ssx3_grid_actor *a,unsigned from,int commit)
  if(!e&&commit)a->contact_rate=from==60?90:60;
  return e;
 }
-int ssx3_grid_actor_physics_begin(struct ssx3_grid_actor_process *p,const void *owner,unsigned rate)
+static int physics_begin(struct ssx3_grid_actor_process *p,const void *owner,unsigned rate,
+ const struct ssx3_replay_timing_step *step,const struct ssx3_grid_timing_image *image)
 {
  if(!p||!p->changes||!owner)return EINVAL;if(rate!=90)return ENOTSUP;
  if(!p->source_actor||!p->source_world||!p->source_rail)return ENODATA;if(!ssx3_native_actor_is_current(p->source_actor))return EPERM;
  int e=ssx3_grid_actor_physics_world_admit(p);if(e)return e;
  if(p->physics_rate||p->physics_running||p->danger_frame_borrowers||p->retirement_owned_active||(p->registry&&p->registry->traversals))return EBUSY;
  for(unsigned i=0;i<9;i++){struct ssx3_grid_actor_bucket *b=&p->buckets[i];if(b->pending.first||b->retiring||b->merge_active||b->retirement_kind||b->cursors)return EBUSY;
-  for(struct ssx3_grid_actor *a=b->active.first;a;a=a->next){if(!physics_supported(a))return ENOTSUP;e=transfer_contact(a,60,0);if(e)return e;
+  for(struct ssx3_grid_actor *a=b->active.first;a;a=a->next){if(!physics_supported(a))return ENOTSUP;if(!image){e=transfer_contact(a,60,0);if(e)return e;}
    struct ssx3_grid_class4_controller *c=ssx3_grid_actor_physics_controller(a);if(c&&c->kind==SSX3_GRID_CLASS4_CONTROLLER_ROLLER){int e=ssx3_grid_roller_admit(c);if(e)return e;}}}
- for(unsigned i=0;i<9;i++)for(struct ssx3_grid_actor *a=p->buckets[i].active.first;a;a=a->next){
+ if(image){
+  if(!step||!step->world_step||p->physics_owner)return EINVAL;
+  uint64_t previous=p->physics_completed;
+  p->physics_owner=owner;p->physics_rate=rate;p->physics_completed=step->world_step;
+  e=ssx3_grid_timing_restore(p,owner,step,image,1);
+  if(e){p->physics_owner=NULL;p->physics_rate=0;p->physics_completed=previous;return e;}
+ }else for(unsigned i=0;i<9;i++)for(struct ssx3_grid_actor *a=p->buckets[i].active.first;a;a=a->next){
   e=transfer_contact(a,60,1);if(e)return e;
  }
- p->physics_error=0;p->physics_completed=0;p->physics_stage=0;p->physics_advanced=p->physics_resolved=0;p->physics_failed_index=SIZE_MAX;
+ p->physics_error=0;p->physics_completed=image?step->world_step:0;p->physics_stage=0;p->physics_advanced=p->physics_resolved=0;p->physics_failed_index=SIZE_MAX;
  p->physics_owner=owner;p->physics_rate=rate;return 0;
+}
+int ssx3_grid_actor_physics_begin(struct ssx3_grid_actor_process *p,const void *owner,unsigned rate)
+{return physics_begin(p,owner,rate,NULL,NULL);}
+int ssx3_grid_actor_physics_rejoin(struct ssx3_grid_actor_process *p,const void *owner,
+ const struct ssx3_replay_timing_step *step,const struct ssx3_grid_timing_image *image)
+{
+ if(!step||!image||!image->bodies)return EINVAL;
+ return physics_begin(p,owner,90,step,image);
 }
 int ssx3_grid_actor_physics_end_admit(struct ssx3_grid_actor_process *p,const void *owner)
 {

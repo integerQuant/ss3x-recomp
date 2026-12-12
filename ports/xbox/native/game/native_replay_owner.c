@@ -140,7 +140,12 @@ int ssx3_native_replay_frame(struct ssx3_native_replay *r,struct ssx3_native_gam
  if(g&&g->replay!=r)return EINVAL;
  if(r->state==14||r->state==15)return 0;
  if(g&&(g->update_frame.handoff_generation||(g->actor_registry&&g->actor_registry->actors.physics_rate)||(g->players&&g->players->domain_timing.owner))){
-  int admission=ssx3_native_replay_frame_admit90(r);if(admission)return admission;
+  if(r->timed_position&&g->players&&g->schedule.active&&!g->update_frame.handoff_generation&&g->players->domain_timing.playback==r->timed_position&&
+     r->timed_position->domain==&g->players->domain_timing){
+   if((r->state!=1&&r->state!=2&&r->state!=4)||r->physical_writer||r->seek||r->timeline||r->reset_608||r->control_exit_pending||
+      r->physical_inputs.read_mask||r->physical_inputs.pending_active||r->file_capture||r->saved_restore||r->timed_request||
+      (r->state==2&&(!r->reset_3c4||r->reset_480>=r->reset_3c4-1u)))return ENOTSUP;
+  }else {int admission=ssx3_native_replay_frame_admit90(r);if(admission)return admission;}
  }
  if(r->recording_frame_error)return r->recording_frame_error;if(r->recording_pending)return EBUSY;
  if((r->seek&&!r->timeline)||r->control_exit_pending)return EBUSY;

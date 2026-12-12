@@ -319,6 +319,14 @@ int ssx3_test_replay_storage(const char *directory)
       const struct ssx3_replay_timing_step *current=run.steps+run.cursor;
       CHECK(!ssx3_replay_timing_deadline(&run,&playback,&due));
       CHECK(due==800+(current->step*UINT64_C(1000000000)+89)/90);
+      struct ssx3_native_fixed_clock display=playback;
+      CHECK(!ssx3_native_fixed_clock_resume_at(&display,display.pause_ns));
+      struct ssx3_native_present_time first,half;
+      CHECK(!ssx3_native_fixed_clock_presentation(&display,display.last_ns,180,1,&first));
+      CHECK(first.step==current->step-1&&first.slot==2*first.step&&first.next_ns<due&&first.alpha<0.000001f);
+      CHECK(!ssx3_native_fixed_clock_presentation(&display,first.next_ns,180,1,&half));
+      CHECK(half.step==first.step&&half.slot==first.slot+1&&half.next_ns==due&&half.alpha>=0.5f&&half.alpha<0.500001f);
+      CHECK(ssx3_native_fixed_clock_presentation(&display,due,180,1,&half)==EAGAIN);
       for(unsigned j=0;j<6;j++){
        struct ssx3_replay_input_record words;
        CHECK(!ssx3_replay_timing_read_input(&run,j,j,&words));
@@ -334,6 +342,7 @@ int ssx3_test_replay_storage(const char *directory)
     CHECK(!ssx3_replay_literal_finish(readers.literal,&loan,1));
     CHECK(!ssx3_player_causal_replay_readers_close(&readers));
    }
+   fprintf(stderr,"NATIVE_REPLAY_PRESENT_PASS intervals=54000 samples=108000 rate=180\n");
    fprintf(stderr,"NATIVE_REPLAY_CHECKPOINT_PASS bytes=%zu checkpoints=%u steps=%zu\n",packed,decoded.checkpoint_count,decoded.count);
   }
   ssx3_replay_timing_close(&decoded);free(restored);restored=NULL;free(timed);timed=NULL;

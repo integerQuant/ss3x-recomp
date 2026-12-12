@@ -34,6 +34,7 @@ int ssx3_player_step_inputs_bind(struct ssx3_player_step *step)
   if(binding->source_port>=4||binding->device!=ssx3_native_process_input_controller(binding->source,binding->source_port)||
      binding->controls!=ssx3_native_process_input_controls(binding->source,binding->source_port)){e=EINVAL;break;}
   step->inputs[i].binding=binding;step->inputs[i].captured=*binding;
+  if(step->time.rate==90&&step->manager->domain_timing.playback)continue;
   e=ssx3_native_process_input_snapshot_borrow(binding->source,&step->inputs[i].snapshot);if(e)break;
  }
  if(e)ssx3_player_step_inputs_release(step);return e;
@@ -45,10 +46,12 @@ int ssx3_player_step_inputs_validate(const struct ssx3_player_step *step)
   const struct ssx3_player *p=step->roster[i];if(!p)return EINVAL;
   const struct ssx3_native_ui_controller *binding=p->input;
   if(!step->inputs[i].binding){if(step->inputs[i].snapshot||(binding&&binding->source))return EBUSY;continue;}
-  if(binding!=step->inputs[i].binding||!step->inputs[i].snapshot)return EBUSY;
+  int recorded=step->time.rate==90&&step->manager&&step->manager->domain_timing.playback;
+  if(binding!=step->inputs[i].binding||(recorded?!!step->inputs[i].snapshot:!step->inputs[i].snapshot))return EBUSY;
   const struct ssx3_native_ui_controller *saved=&step->inputs[i].captured;
   if(binding->source!=saved->source||binding->source_port!=saved->source_port||binding->device!=saved->device||
      binding->controls!=saved->controls||binding->actions!=saved->actions)return EBUSY;
+  if(recorded)continue;
   const struct ssx3_native_game_controls *channels=NULL;
   int e=ssx3_native_process_input_snapshot_view(saved->source,step->inputs[i].snapshot,saved->source_port,&channels);if(e)return e;
  }
@@ -59,6 +62,7 @@ int ssx3_player_step_input_view_snapshot(const struct ssx3_player_manager *m,con
 {
  if(!p||!out||!snapshot||*snapshot||!rate)return EINVAL;
  if(!p->input||!m||!m->state3_pose_frame.stage)return ENOENT;
+ if(m->domain_timing.playback)return ENOTSUP;
  const struct ssx3_player_step *step=&m->state3_pose_frame;
  if(!step->executing||step->stage!=1||m->cancellations.pose.active||m->state3_input.stage!=2||
     m->state3_input.index>=step->count||step->roster[m->state3_input.index]!=p)return EBUSY;

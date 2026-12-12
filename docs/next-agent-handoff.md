@@ -24,8 +24,8 @@ timed Replay or alter recording cadence.
 PC12e–g pair World, input, script, Player, impact and AI state at the suffix.
 Both builds and isolated storage, World and input checks passed. See Replay.md.
 PC12h adds guarded seek and recovery. Input delivery and signed storage passed.
-Join World and reader installation with playback, event ownership and publication.
-Qualify populated imports and rollback before activation. PC13e added a bounded rider
+PC12i joins guarded playback steps and samples 180 FPS. Finish timeline actions,
+events, epoch changes and publication. Qualify rollback. PC13e added a bounded rider
 presentation owner and sampled mesh commands. CPU checks passed at eight
 rates including 180 FPS. PC13f added rider visibility, lighting and shadows,
 committed camera copies and a separate audio continuation. CPU rider sampling

@@ -54,7 +54,9 @@ int ssx3_player_manager_state3_through_input_owned(struct ssx3_player_manager *m
    if(e){m->state3_input.error=e;return e;}
    ++m->state3_input.index;
   }
-  if(owner&&owner->time.rate==90){int e=ssx3_player_causal_inputs_commit(m,m->domain_timing.inputs);if(e){m->state3_input.error=e;return e;}}
+  if(owner&&owner->time.rate==90){
+   int e=m->domain_timing.playback?(m->domain_timing.packet_mask==(1u<<owner->count)-1u?0:ENODATA):
+    ssx3_player_causal_inputs_commit(m,m->domain_timing.inputs);if(e){m->state3_input.error=e;return e;}}
   memset(&m->state3_input,0,sizeof m->state3_input);*completed=1;
  }
  return 0;

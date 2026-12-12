@@ -11,6 +11,7 @@
 #include "native_player_human.h"
 #include "native_player_lifecycle.h"
 #include "native_player_manager_frame.h"
+#include "native_player_manager_contacts.h"
 #include "native_ui_input.h"
 #include <errno.h>
 #include <stdlib.h>
@@ -98,7 +99,7 @@ int ssx3_replay_timed_state_close(struct ssx3_replay_timed_state **owner)
 {
  if(!owner)return EINVAL;
  struct ssx3_replay_timed_state *o=*owner;if(!o)return 0;
- if(o->frame.reference_borrowers||o->loan.reference_borrowers)return EBUSY;
+ if(o->domain||o->frame.reference_borrowers||o->loan.reference_borrowers)return EBUSY;
  int e=ssx3_player_impact_replay_close(&o->transaction);if(e)return e;
  uint64_t cancelled=0;
  for(unsigned i=0;i<6;i++){e=ssx3_native_input_backlog_cancel(o->backlog+i,&cancelled);if(e)return e;}
@@ -194,6 +195,114 @@ int ssx3_replay_timed_state_rebuilt(struct ssx3_native_gameplay_state *g,struct 
  e=ssx3_player_impact_replay_commit(o->transaction);if(e)return e;
  e=ssx3_player_ai_timing_restore(m,&o->step,o->ai,o->ai_size,1);
  if(e){int closed=ssx3_player_impact_replay_close(&o->transaction);return closed?closed:e;}
- o->rebuilt=1;
+ o->generation=m->physics_generation;o->epoch=m->physics_epoch;o->rebuilt=1;
  return 0;
+}
+
+int ssx3_replay_timed_attach(struct ssx3_native_gameplay_state *g,uint64_t end,uint64_t row)
+{
+ if(!g||!g->players||!g->replay||!g->actor_registry||!row)return EINVAL;
+ struct ssx3_native_replay *r=g->replay;
+ struct ssx3_player_manager *m=g->players;
+ struct ssx3_replay_timed_state *o=r->timed_position;
+ struct ssx3_player_domain_timing *domain=&m->domain_timing;
+ struct ssx3_gameplay_schedule *s=&g->schedule;
+ if(!o||o->domain||o->advanced||!o->rebuilt||o->transaction||domain->owner||domain->inputs||domain->clock.active||
+    s->active||s->starting||s->stage||s->row_active||s->aborting||s->running||s->releasing||
+    m->state!=3||m->frame.active||m->physics_since_legacy||m->physics_steps||m->contact_dispatching||
+    g->replay_restore_active||g->replay_restore_damaged||r->physical_writer||r->seek||r->timeline||
+    r->physical_inputs.read_mask||r->physical_inputs.pending_active||r->timed_request||r->file_capture)return EBUSY;
+ if(r->state!=1&&r->state!=2&&r->state!=4)return ENOTSUP;
+ if(o->generation!=m->physics_generation||o->epoch!=m->physics_epoch||
+    r->physical_inputs.cursor!=o->cursor||o->step.legacy_tick+1u!=m->tick||!o->clock.paused||
+    o->clock.completed!=o->step.step||o->clock.pause_ns<o->clock.origin_ns)return ESTALE;
+ uint64_t due=0;int e=ssx3_replay_timing_deadline(&r->physical_inputs,&o->clock,&due);if(e)return e;
+ const struct ssx3_replay_timing_step *next=r->physical_inputs.steps+o->cursor;
+ if(next->roster!=o->step.roster||next->legacy_tick!=m->tick)return ENOTSUP;
+ struct ssx3_player *selected[6]={0};unsigned count=0;
+ e=ssx3_player_manager_select_update_roster(m,selected,&count);if(e)return e;
+ if(count!=o->image.roster_count)return ESTALE;
+ for(unsigned i=0;i<count;i++)if(!selected[i]||selected[i]->selection_index!=o->image.roster[i].selection||
+    selected[i]->manager_owner!=m||selected[i]->load_state!=7||selected[i]->load_reset_pending||selected[i]->load_error)return ESTALE;
+ e=bindings(m,o,0);if(e)return e;
+ e=ssx3_player_manager_contact_handoff(m);if(e)return e;
+ uint64_t age=o->clock.pause_ns-o->clock.origin_ns;
+ if(age>end)return ERANGE;
+ struct ssx3_native_fixed_clock clock={0};
+ e=ssx3_native_fixed_clock_start(&clock,end-age,90,1);if(e)return e;
+ uint64_t earned;e=ssx3_native_fixed_clock_observe(&clock,end,&earned);if(e)return e;
+ if(earned!=o->clock.completed)return ESTALE;
+ e=ssx3_native_fixed_clock_complete(&clock,earned);if(e)return e;
+ e=ssx3_grid_actor_physics_rejoin(&g->actor_registry->actors,s,&o->step,&o->grid);if(e)return e;
+ *domain=(struct ssx3_player_domain_timing){.clock=clock,.playback=o,.owner=s,.generation=m->physics_generation,
+  .epoch=m->physics_epoch,.baseline_ns=clock.origin_ns,.baseline_row=row};
+ m->physics_steps=clock.completed;m->physics_tick_present=1;m->last_physics_tick=o->step.legacy_tick;
+ s->active=1;s->input_row=row;s->input_end=end;s->committed=clock.completed;o->domain=domain;
+ return 0;
+}
+static int finish_loans(struct ssx3_replay_timed_state *o,int commit)
+{
+ for(unsigned i=0;i<o->image.group_count;i++)if(o->decoded[i].token){
+  int e=commit?ssx3_native_decoded_input_commit(o->readers.group[i],o->decoded+i):
+   ssx3_native_decoded_input_release(o->readers.group[i],o->decoded+i);
+  if(e)return e;
+ }
+ if(o->literal.token)return ssx3_replay_literal_finish(o->readers.literal,&o->literal,commit);
+ return 0;
+}
+int ssx3_replay_timed_inputs_begin(struct ssx3_native_gameplay_state *g,uint32_t roster,uint64_t world)
+{
+ if(!g||!g->players||!g->replay)return EINVAL;
+ struct ssx3_player_manager *m=g->players;struct ssx3_native_replay *r=g->replay;
+ struct ssx3_replay_timed_state *o=m->domain_timing.playback;
+ struct ssx3_replay_timing_stream *s=&r->physical_inputs;
+ if(!o||o!=r->timed_position||o->domain!=&m->domain_timing||o->recorded_cutoff||o->cursor!=s->cursor||
+    s->read_mask||s->pending_active||r->physical_writer||r->seek||r->timeline||r->timed_request)return EBUSY;
+ if(r->state!=1&&r->state!=2&&r->state!=4)return ENOTSUP;
+ uint64_t cutoff=0;int e=ssx3_replay_timing_deadline(s,&o->clock,&cutoff);if(e)return e;
+ const struct ssx3_replay_timing_step *next=s->steps+s->cursor;
+ if(next->world_step!=world||next->step!=m->domain_timing.expected_step||next->legacy_tick!=m->tick||
+    next->roster!=roster||roster!=o->step.roster||o->image.roster_count!=m->frame.count)return ESTALE;
+ e=bindings(m,o,0);if(e)return e;
+ for(unsigned i=0;i<o->image.group_count;i++){
+  e=ssx3_native_decoded_input_claim(o->readers.group[i],cutoff,o->decoded+i);
+  if(e&&e!=EAGAIN)goto failed;
+ }
+ for(unsigned i=0;i<o->image.roster_count;i++){
+  const struct ssx3_player_causal_replay_roster *v=o->image.roster+i;
+  if(v->group!=SSX3_REPLAY_LITERAL_GROUP)continue;
+  e=ssx3_replay_literal_claim(o->readers.literal,i,(unsigned)v->selection,m->frame.roster[i]->input->actions,cutoff,&o->literal);
+  if(e)goto failed;
+ }
+ o->recorded_cutoff=cutoff;return 0;
+failed:
+ {int closed=finish_loans(o,0);return closed?closed:e;}
+}
+int ssx3_replay_timed_inputs_end(struct ssx3_native_gameplay_state *g,int commit)
+{
+ if(!g||!g->players||!g->replay)return EINVAL;
+ struct ssx3_replay_timed_state *o=g->players->domain_timing.playback;
+ struct ssx3_replay_timing_stream *s=&g->replay->physical_inputs;
+ if(!o||o!=g->replay->timed_position||o->domain!=&g->players->domain_timing||o->cursor!=s->cursor)return ESTALE;
+ if(!commit){
+  int e=finish_loans(o,0);if(e)return e;
+  ssx3_replay_timing_rollback(s);o->recorded_cutoff=0;return 0;
+ }
+ struct ssx3_replay_timing_stream staged=*s;struct ssx3_native_fixed_clock clock=o->clock;
+ int e=ssx3_replay_timing_finish(&staged,&clock,o->recorded_cutoff);if(e)return e;
+ struct ssx3_native_game_controls newer[6];unsigned carry=0;
+ for(unsigned i=0;i<o->image.roster_count;i++)if(o->backlog[i].first){
+  const struct ssx3_player_causal_replay_roster *v=o->image.roster+i;
+  if(v->group>=o->image.group_count||v->port>=4)return ESTALE;
+  if(o->decoded[v->group].token){
+   const struct ssx3_native_decoded_snapshot *snapshot=NULL;
+   e=ssx3_native_decoded_input_view(o->readers.group[v->group],o->decoded+v->group,&snapshot);if(e)return e;
+   newer[i]=snapshot->channels[v->port];carry|=1u<<i;
+  }
+ }
+ e=finish_loans(o,1);if(e)return e;
+ for(unsigned i=0;i<o->image.roster_count;i++)if(o->backlog[i].first)
+  ssx3_native_input_backlog_read(o->backlog+i,(carry&(1u<<i))?newer+i:NULL);
+ o->clock=clock;o->step=s->steps[s->cursor];s->cursor=o->cursor=staged.cursor;s->read_mask=0;
+ o->advanced=1;o->recorded_cutoff=0;return 0;
 }

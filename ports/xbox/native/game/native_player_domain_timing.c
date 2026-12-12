@@ -1,5 +1,7 @@
 #include "native_player_domain_timing.h"
 #include "native_replay_owner.h"
+#include "native_replay_timed_state.h"
+#include "native_player_input.h"
 #include "native_player_manager.h"
 #include "native_player_manager_frame.h"
 #include "native_player_owner.h"
@@ -79,7 +81,8 @@ int ssx3_player_domain_timing_prepare(struct ssx3_player_manager *m,const void *
  if(!pending)return EAGAIN;
  uint64_t deadline;e=ssx3_native_fixed_clock_deadline(&o->clock,&deadline);if(e)return o->error=e;
  if(m->physics_steps==UINT64_MAX||o->clock.completed==UINT64_MAX||o->clock.cancelled>=UINT64_MAX-o->clock.completed)return o->error=EOVERFLOW;
- e=prepare_inputs(m,deadline);if(e){if(!o->inputs&&e!=EAGAIN&&e!=EBUSY)o->error=e;return e;}
+ if(!o->playback)e=prepare_inputs(m,deadline);
+ if(e){if(!o->inputs&&e!=EAGAIN&&e!=EBUSY)o->error=e;return e;}
  o->cutoff_ns=deadline;o->sequence=o->clock.completed+o->clock.cancelled+1;o->expected_step=m->physics_steps+1;o->prepared=1;
  *cutoff=deadline;*ready=1;return 0;
 }
@@ -117,7 +120,9 @@ static int packet_begin(struct ssx3_player_manager *m,uint64_t world_step)
  if(!r||!r->constructed)return ENODATA;
  if(o->packet_owner||r->physical_writer||r->physical_inputs.pending_active||r->physical_inputs.read_mask)return EBUSY;
  uint32_t roster;int e=packet_roster(m,&roster);if(e)return e;
- if(recording(r)){
+ if(o->playback){
+  e=ssx3_replay_timed_inputs_begin(m->gameplay,roster,world_step);if(e)return e;
+ }else if(recording(r)){
   if(!r->recording_initialized||r->recording_frame_error||r->file_capture||r->file_image||r->saved_restore||
      r->seek||r->timeline||r->recording_pending||r->control_exit_pending||r->reset_608==7||r->saved_frame||
      r->statistics_request_60e)return EBUSY;
@@ -145,6 +150,14 @@ static int packet_validate(const struct ssx3_player_manager *m)
     step->stamp.legacy_tick!=m->tick||step->time.rate!=90)return ESTALE;
  uint32_t roster;int e=packet_roster(m,&roster);if(e)return e;
  if(roster!=o->packet_roster)return ESTALE;
+ if(o->playback){
+  const struct ssx3_replay_timing_stream *stream=&r->physical_inputs;
+  if(o->playback!=r->timed_position||o->playback->domain!=o||!o->playback->recorded_cutoff||
+     stream->cursor!=o->playback->cursor||stream->cursor>=stream->count||stream->read_mask!=o->packet_mask||
+     stream->steps[stream->cursor].roster!=roster||stream->steps[stream->cursor].world_step!=o->world_expected||
+     stream->steps[stream->cursor].step!=o->expected_step||stream->steps[stream->cursor].legacy_tick!=m->tick)return ESTALE;
+  return 0;
+ }
  if(!o->packet_recording)return ssx3_native_replay_frame_admit90(r);
  const struct ssx3_replay_timing_stream *s=&r->physical_inputs;
  if(!s->pending_active||s->written!=o->packet_mask||s->pending.roster!=roster||s->pending.epoch!=o->epoch||
@@ -152,7 +165,7 @@ static int packet_validate(const struct ssx3_player_manager *m)
     s->pending.paused_ns!=o->clock.origin_ns-o->baseline_ns||s->pending.legacy_tick!=m->tick)return ESTALE;
  return 0;
 }
-int ssx3_player_domain_packet(struct ssx3_player_manager *m,struct ssx3_player *p,const struct ssx3_replay_input_record *packet)
+int ssx3_player_domain_packet(struct ssx3_player_manager *m,struct ssx3_player *p,struct ssx3_replay_input_record *packet)
 {
  if(!p||!packet)return EINVAL;
  int e=source(m);if(e)return e;
@@ -161,7 +174,16 @@ int ssx3_player_domain_packet(struct ssx3_player_manager *m,struct ssx3_player *
  unsigned slot=m->state3_input.index;
  if(m->state3_input.stage!=2||slot>=m->frame.count||!ssx3_player_manager_frame_owns(m,slot,p)||
     m->state3_pose_frame.roster[slot]!=p||o->packet_mask!=(1u<<slot)-1u)return ESTALE;
- if(o->packet_recording){
+ if(o->playback){
+  struct ssx3_player_human *human=NULL;
+  e=ssx3_player_causal_human(p,&human);if(e)return e;
+  struct ssx3_replay_input_record generated={0};
+  if(human)e=ssx3_player_human_input_read_admit(human);
+  else e=ssx3_player_read_input(p,&generated);
+  if(e)return e;
+  e=ssx3_replay_timing_read_input(&o->packet_owner->physical_inputs,slot,(unsigned)p->selection_index,packet);if(e)return e;
+  if(!human&&(generated.first!=packet->first||generated.second!=packet->second))return EILSEQ;
+ }else if(o->packet_recording){
   e=ssx3_replay_timing_record_input(&o->packet_owner->physical_inputs,slot,packet);if(e)return e;
  }
  o->packet_mask|=1u<<slot;return 0;
@@ -205,7 +227,9 @@ int ssx3_player_domain_timing_complete(struct ssx3_player_manager *m)
  struct ssx3_native_fixed_clock next=o->clock;
  e=ssx3_native_fixed_clock_complete(&next,1);if(e)return o->error=e;
  e=input_result(m,release_inputs(m));if(e)return e;
- if(o->packet_recording){
+ if(o->playback){
+  e=ssx3_replay_timed_inputs_end(m->gameplay,1);if(e)return o->error=e;
+ }else if(o->packet_recording){
   e=ssx3_replay_timing_commit(&o->packet_owner->physical_inputs);if(e)return o->error=e;
   o->packet_owner->physical_generation=o->generation;
  }
@@ -236,6 +260,7 @@ int ssx3_player_domain_timing_resume(struct ssx3_player_manager *m,const void *o
 int ssx3_player_domain_timing_sync(struct ssx3_player_manager *m,const void *owner,uint64_t at)
 {
  int e=boundary(m,owner);if(e)return e;struct ssx3_player_domain_timing *o=&m->domain_timing;
+ if(o->playback)return o->clock.paused&&o->playback->domain==o&&!o->packet_owner?0:EBUSY;
  if(!o->clock.paused||!o->inputs)return EBUSY;
  return input_result(m,ssx3_player_causal_inputs_sync(m,o->inputs,at));
 }
@@ -260,6 +285,11 @@ int ssx3_player_domain_timing_abort(struct ssx3_player_manager *m,const void *ow
  int e=source(m);if(e)return e;if(owner!=o->owner||m->gameplay->schedule.running||
     (owner==&m->gameplay->schedule&&(m->gameplay->schedule.active||m->gameplay->schedule.starting)&&!m->gameplay->schedule.aborting&&!m->gameplay->schedule.releasing))return EBUSY;
  if(m->state3_pose_frame.stage||m->state3_pose_frame.executing||m->contact_dispatching)return EBUSY;
+ if(o->playback){
+  if(o->packet_owner&&(m->gameplay->replay!=o->packet_owner||o->packet_owner->physical_writer!=o))return ESTALE;
+  e=ssx3_replay_timed_inputs_end(m->gameplay,0);if(e)return e;
+  o->playback->domain=NULL;o->playback=NULL;
+ }
  if(o->packet_owner){
   if(m->gameplay->replay!=o->packet_owner||o->packet_owner->physical_writer!=o)return ESTALE;
   if(o->packet_recording)ssx3_replay_timing_cancel(&o->packet_owner->physical_inputs);
