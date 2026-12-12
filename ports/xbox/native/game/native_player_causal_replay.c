@@ -135,28 +135,56 @@ static int action_index(const struct ssx3_native_action_map *map,const struct ss
  uintptr_t delta=at-base;if(delta%sizeof *p||delta/sizeof *p>=map->instruction_count)return EILSEQ;
  *out=(uint32_t)(delta/sizeof *p);return 0;
 }
+static int action_size(const struct ssx3_native_action_map *map,size_t *length)
+{
+ if(!map)return EINVAL;
+ if(!map->instructions||!map->instruction_count||
+    map->instruction_count>(SSX3_REPLAY_MAX_BYTES-4-SSX3_GAME_ACTION_COUNT*4u)/16u)return EILSEQ;
+ *length=4+SSX3_GAME_ACTION_COUNT*4u+map->instruction_count*16u;return 0;
+}
+static int action_words(const struct ssx3_native_action_map *map,unsigned char *dst,const unsigned char *expected)
+{
+ size_t at=4;
+ if(dst)put(dst,(uint32_t)map->instruction_count);
+ else if(word(expected)!=map->instruction_count)return ESTALE;
+ for(unsigned i=0;i<SSX3_GAME_ACTION_COUNT;i++){
+  uint32_t index;int e=action_index(map,map->actions[i],&index);if(e)return e;
+  if(dst)put(dst+at,index);else if(word(expected+at)!=index)return ESTALE;
+  at+=4;
+ }
+ for(size_t i=0;i<map->instruction_count;i++){
+  const struct ssx3_action_instruction *ins=&map->instructions[i];uint32_t target,bits;
+  int e=action_index(map,ins->target,&target);if(e)return e;
+  if((ins->opcode==2||ins->opcode==3)!=(target!=UINT32_MAX))return EILSEQ;
+  memcpy(&bits,&ins->immediate,4);
+  uint32_t data[4]={ins->opcode|((uint32_t)ins->destination<<8),ins->left|((uint32_t)ins->right<<16),bits,target};
+  for(unsigned j=0;j<4;j++,at+=4){
+   if(dst)put(dst+at,data[j]);else if(word(expected+at)!=data[j])return ESTALE;
+  }
+ }
+ return 0;
+}
+int ssx3_player_causal_replay_match(const struct ssx3_native_action_map *map,const unsigned char *bytes,size_t length)
+{
+ if(!bytes)return EINVAL;
+ size_t n=0;int e=action_size(map,&n);if(e)return e;
+ return n==length?action_words(map,NULL,bytes):ESTALE;
+}
 int ssx3_player_causal_replay_actions(const struct ssx3_native_action_map *map,void **out,size_t *length)
 {
- if(!map||!out||*out||!length)return EINVAL;
- if(!map->instructions||!map->instruction_count||map->instruction_count>UINT32_MAX||map->instruction_count>(SIZE_MAX-4-SSX3_GAME_ACTION_COUNT*4u)/16u)return EILSEQ;
- size_t n=4+SSX3_GAME_ACTION_COUNT*4u+map->instruction_count*16u;if(n>SSX3_REPLAY_MAX_BYTES)return ENOSPC;
+ if(!out||*out||!length)return EINVAL;
+ size_t n=0;int e=action_size(map,&n);if(e)return e;
  unsigned char *bytes=malloc(n);if(!bytes)return ENOMEM;
- put(bytes,(uint32_t)map->instruction_count);size_t at=4;int e=0;
- for(unsigned i=0;i<SSX3_GAME_ACTION_COUNT;i++){uint32_t index;e=action_index(map,map->actions[i],&index);if(e)goto failed;put(bytes+at,index);at+=4;}
- for(size_t i=0;i<map->instruction_count;i++){const struct ssx3_action_instruction *ins=&map->instructions[i];uint32_t target,bits;
-  e=action_index(map,ins->target,&target);if(e)goto failed;if((ins->opcode==2||ins->opcode==3)!=(target!=UINT32_MAX)){e=EILSEQ;goto failed;}
-  memcpy(&bits,&ins->immediate,4);put(bytes+at,(uint32_t)ins->opcode|((uint32_t)ins->destination<<8));put(bytes+at+4,(uint32_t)ins->left|((uint32_t)ins->right<<16));put(bytes+at+8,bits);put(bytes+at+12,target);at+=16;
- }
- if(!action_blob_valid(bytes,n)){e=EILSEQ;goto failed;}
+ e=action_words(map,bytes,NULL);
+ if(e||!action_blob_valid(bytes,n)){free(bytes);return e?e:EILSEQ;}
  *out=bytes;*length=n;return 0;
-failed:free(bytes);return e;
 }
 void ssx3_player_causal_replay_image_close(struct ssx3_player_causal_replay_image *image)
 {if(image){for(unsigned i=0;i<6;i++){free(image->roster[i].actions);free(image->roster[i].rows);}memset(image,0,sizeof *image);}}
 int ssx3_player_causal_replay_readers_close(struct ssx3_causal_replay_readers *readers)
 {
  if(!readers)return EINVAL;
- int first=0;
+ int first=ssx3_replay_literal_close(&readers->literal);if(first)return first;
  for(unsigned i=0;i<6;i++)if(readers->group[i]){
   int e=ssx3_native_decoded_input_cancel(readers->group+i);if(e&&!first)first=e;
  }
@@ -166,9 +194,10 @@ int ssx3_player_causal_replay_restore(struct ssx3_causal_replay_readers *out,
  const struct ssx3_player_causal_replay_image *image,uint64_t anchor)
 {
  if(!out)return EINVAL;
+ if(out->literal)return EBUSY;
  for(unsigned i=0;i<6;i++)if(out->group[i])return EBUSY;
- int e=ssx3_player_causal_replay_validate(image);if(e)return e;
  struct ssx3_causal_replay_readers readers={0};
+ int e=ssx3_replay_literal_restore(&readers.literal,image,anchor);if(e)return e;
  for(unsigned i=0;i<image->group_count;i++){
   e=ssx3_native_decoded_input_replay_restore(readers.group+i,image->groups+i,anchor);
   if(e){ssx3_player_causal_replay_readers_close(&readers);return e;}

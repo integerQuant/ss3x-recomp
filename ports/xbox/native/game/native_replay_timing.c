@@ -172,7 +172,7 @@ int ssx3_replay_timing_restore(struct ssx3_replay_timing_stream *s,uint32_t tick
  struct ssx3_native_fixed_clock *clock,struct ssx3_player_causal_replay_image *image,struct ssx3_causal_replay_readers *readers)
 {
  if(!valid(s)||!clock||!image||!readers)return EINVAL;
- if(clock->active||image->version||s->pending_active||s->read_mask)return EBUSY;
+ if(clock->active||image->version||readers->literal||s->pending_active||s->read_mask)return EBUSY;
  for(unsigned i=0;i<6;i++)if(readers->group[i])return EBUSY;
  for(unsigned i=0;i<s->checkpoint_count;i++){
   const struct ssx3_replay_input_checkpoint *cp=s->checkpoints+i;

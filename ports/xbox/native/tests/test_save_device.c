@@ -3,6 +3,9 @@
 #include "native_game_save_restore.h"
 #include "native_replay_file.h"
 #include "native_replay_timing.h"
+#include "native_player_causal_replay.h"
+#include "native_fixed_clock.h"
+#include "native_action_map.h"
 #include "native_save_creation.h"
 #include "native_file_channel.h"
 #include <openssl/sha.h>
@@ -95,10 +98,30 @@ int ssx3_test_replay_storage(const char *directory)
  struct fixture_progress state={0};
  int error=0,root=-1,created=0;
  struct ssx3_replay_timing_stream track={0},decoded={0};
+ struct ssx3_player_causal_replay_image *saved=calloc(1,sizeof *saved),*opened=calloc(1,sizeof *opened);
+ struct ssx3_causal_replay_readers readers={0};
+ struct ssx3_native_action_map actions={0};
+ struct ssx3_replay_literal_loan loan={0};
+ size_t checkpoint_bytes=0;
  void *timed=NULL,*restored=NULL;size_t packed=0,base=0;
  unsigned char *payload=calloc(1,SSX3_REPLAY_MAX_BYTES),*buffer=NULL,signature[20];
  size_t size=0;
- CHECK(data&&payload&&directory);
+ CHECK(data&&payload&&directory&&saved&&opened);
+ saved->version=1;saved->roster_count=6;
+ for(unsigned i=0;i<6;i++){
+  saved->roster[i].selection=(int32_t)i;
+  saved->roster[i].group=saved->roster[i].port=UINT32_MAX;
+ }
+ struct ssx3_player_causal_replay_roster *literal=saved->roster+5;
+ literal->group=SSX3_REPLAY_LITERAL_GROUP;
+ uint32_t offsets[SSX3_GAME_ACTION_COUNT],words[]={5u|(97u<<12)|(104u<<22),32u};
+ for(unsigned i=0;i<SSX3_GAME_ACTION_COUNT;i++)offsets[i]=UINT32_MAX;
+ offsets[0]=0;CHECK(ssx3_native_action_decode(&actions,words,2,offsets));
+ void *identity=NULL;
+ CHECK(!ssx3_player_causal_replay_actions(&actions,&identity,&literal->actions_size));
+ literal->actions=identity;literal->count=2;literal->rows=calloc(2,sizeof *literal->rows);CHECK(literal->rows);
+ literal->rows[0].controls.count=literal->rows[1].controls.count=24;
+ literal->rows[1].controls.controls[0]=(struct ssx3_native_game_control){.active=1,.pressed=1,.value=1.0f};
  root=open(directory,O_RDONLY|O_DIRECTORY|O_CLOEXEC|O_NOFOLLOW);CHECK(root>=0);
  CHECK(!ssx3_native_save_device_open(&device,root));
  CHECK(!ssx3_native_save_device_set_signature_key(device,key));
@@ -143,12 +166,18 @@ int ssx3_test_replay_storage(const char *directory)
     CHECK(!ssx3_replay_timing_record_input(&track,j,&words));
    }
    CHECK(!ssx3_replay_timing_commit(&track));
+   if(trial&&track.count%6000==0){
+    uint64_t end=0;CHECK(!ssx3_replay_timing_cutoff(&row,&end));
+    literal->rows[0].revision=row.step;literal->rows[1].revision=row.step+1;literal->rows[1].end_ns=end;
+    CHECK(!ssx3_replay_timing_capture(&track,row.legacy_tick,end,row.step,saved));
+    checkpoint_bytes+=28+track.checkpoints[track.checkpoint_count-1].size;
+   }
   }
   CHECK(ssx3_native_replay_file_timing_pack(payload,size,&track,&timed,&packed)==ENOSPC&&!timed);
   size_t used=trial?SSX3_REPLAY_MIB-overhead:64;
   CHECK(!ssx3_native_replay_file_seal(payload,SSX3_REPLAY_MAX_BYTES,used,&size));
   CHECK(!ssx3_native_replay_file_timing_pack(payload,size,&track,&timed,&packed));
-  CHECK(packed==size+64+24+32+track.count*56+4+8&&packed>SSX3_REPLAY_LEGACY_BYTES);
+  CHECK(packed==size+64+24+32+track.count*56+4+8+checkpoint_bytes&&packed>SSX3_REPLAY_LEGACY_BYTES);
   CHECK(((unsigned char *)timed)[SSX3_GAME_SAVE_STATE_BYTES+8]==4);
   CHECK(ssx3_native_replay_file_peek(timed,packed,&header)==ENOTSUP);
   CHECK(ssx3_game_services_data_stream_open(data,packed,&buffer)&&ssx3_game_services_data_stream_capacity(data)==packed);
@@ -173,6 +202,22 @@ int ssx3_test_replay_storage(const char *directory)
   CHECK(!ssx3_native_replay_file_timing_open(buffer,packed,&decoded,&restored,&base)&&base==size&&!memcmp(restored,payload,size)&&
         decoded.count==track.count&&
         !memcmp(decoded.steps,track.steps,track.count*sizeof *track.steps));
+  CHECK(decoded.checkpoint_count==(trial?10u:0u));
+  if(trial){
+   CHECK(ssx3_replay_timing_capture(&track,UINT32_MAX,UINT64_MAX,UINT64_MAX,saved)==ENOSPC);
+   for(unsigned i=0;i<decoded.checkpoint_count;i++){
+    const struct ssx3_replay_input_checkpoint *cp=decoded.checkpoints+i;
+    struct ssx3_native_fixed_clock clock={0};
+    CHECK(!ssx3_replay_timing_restore(&decoded,cp->tick,800,&clock,opened,&readers));
+    CHECK(decoded.cursor==6000*(i+1)&&clock.completed==decoded.cursor&&clock.pause_ns==800+cp->elapsed_ns);
+    ssx3_player_causal_replay_image_close(opened);
+    CHECK(!ssx3_replay_literal_claim(readers.literal,5,5,&actions,clock.pause_ns,&loan));
+    CHECK(loan.revision==clock.completed+1&&loan.controls.controls[0].pressed);
+    CHECK(!ssx3_replay_literal_finish(readers.literal,&loan,1));
+    CHECK(!ssx3_player_causal_replay_readers_close(&readers));
+   }
+   fprintf(stderr,"NATIVE_REPLAY_CHECKPOINT_PASS bytes=%zu checkpoints=%u steps=%zu\n",packed,decoded.checkpoint_count,decoded.count);
+  }
   ssx3_replay_timing_close(&decoded);free(restored);restored=NULL;free(timed);timed=NULL;
   CHECK(!ssx3_native_replay_file_seal(payload,SSX3_REPLAY_MAX_BYTES,SSX3_REPLAY_MAX_BYTES-overhead,&size));
  }
@@ -193,6 +238,10 @@ cleanup:
  }
  if(device&&ssx3_native_save_device_close(&device))_Exit(1);
  if(root>=0)close(root);
+ if(loan.token)ssx3_replay_literal_finish(readers.literal,&loan,0);
+ ssx3_player_causal_replay_readers_close(&readers);
+ ssx3_player_causal_replay_image_close(saved);ssx3_player_causal_replay_image_close(opened);
+ free(saved);free(opened);ssx3_native_action_close(&actions);
  ssx3_replay_timing_close(&decoded);ssx3_replay_timing_close(&track);free(restored);free(timed);
  ssx3_game_services_data_stream_close(data);free(data);free(payload);return error;
 }

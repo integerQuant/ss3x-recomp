@@ -89,6 +89,24 @@ restore, trim and branch truncation. Evidence is in
 actor and contact state, AI, RNG, events, save dispatch and coordinated
 gameplay rollback remain open.
 
+## Restored Mission controls
+
+PC12d restores an independent Mission reader with its own held controls,
+ordered revisions and action identity. It shares the live controller's
+[selection and consumption logic](../ports/xbox/native/game/native_gameplay_course_input.c).
+A skipped read preserves the next revision. A selected read drains at most
+one eligible revision, including at equal timestamps. Held reads clear edges.
+A stale loan cannot consume a newer selection. The reader owns its queue
+after the decoded image closes. Live installation still needs a matching
+Mission producer and the coordinated World restore.
+
+Both native builds and the CPU input and signed storage checks passed.
+The isolated device round trip retained ten checkpoints in a 4,427,108 byte
+slot with 60,000 six-rider packet rows and a 1 MiB base payload. All ten
+restored the expected clock, packet position and Mission input. This size
+covers declared component data only. Evidence is in
+`.local/context/replay-mission-reader-20261211`.
+
 ## Replay storage
 
 Xbox and native file versions 1 through 3 retain 512 KiB payloads. The

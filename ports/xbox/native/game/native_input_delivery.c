@@ -125,10 +125,7 @@ int ssx3_native_input_backlog_restore(struct ssx3_native_input_backlog *q,
  if(!q||!input||!r||r->group>=6||r->port!=input->source_port||!r->actions||
     !!r->count!=!!r->rows||r->count>SSX3_REPLAY_MAX_BYTES/sizeof *r->rows)return EINVAL;
  if(q->first||q->last)return EBUSY;
- void *actions=NULL;size_t n=0;
- int e=ssx3_player_causal_replay_actions(input->actions,&actions,&n);if(e)return e;
- if(n!=r->actions_size||memcmp(actions,r->actions,n))e=ESTALE;
- free(actions);if(e)return e;
+ int e=ssx3_player_causal_replay_match(input->actions,r->actions,r->actions_size);if(e)return e;
  struct ssx3_native_input_backlog pending={0};
  struct ssx3_native_ui_controller view=*input;
  for(size_t i=0;i<r->count;i++){
