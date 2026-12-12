@@ -303,6 +303,26 @@ The outer file check still blocks timed Autoload before prefix application.
 Populated publication, events, camera controls, exit and return to recording
 need qualification before opening this path.
 
+## Timed camera controls and file exit
+
+The [timeline](../ports/xbox/native/game/native_replay_timeline.c) can cycle
+cameras and redraw a paused view while the current Source row owns a paused
+physics clock. Its restricted actor scope checks the Player and World owners,
+generation and packet cursor. It cannot restore a snapshot or seek. A camera
+cut clears camera interpolation. Cancelling drains the view work without
+restoring the saved game. A partial camera exchange marks the session damaged.
+
+The [Replay menu](../ports/xbox/native/game/native_gameplay_replay_ui.c)
+releases the popup pause on confirmed file exit. The current row completes
+any outstanding Player work and releases the schedule. The menu continues
+on the next Source update even if the initiating controller is unavailable.
+A close can withdraw an outstanding request. The existing file stop and
+frontend transition retain their own cancellation and retry paths.
+
+Both native builds and isolated pause, input and pose checks passed. These
+cover clock debt, input lifetime and pose cuts. The menu and camera exchange
+still require an authorized run.
+
 ## Replay storage
 
 Xbox and native file versions 1 through 3 retain 512 KiB payloads. The

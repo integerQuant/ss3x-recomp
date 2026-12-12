@@ -168,6 +168,7 @@ int ssx3_native_replay_frame(struct ssx3_native_replay *r,struct ssx3_native_gam
  }
  if(r->timed_position&&!r->timeline){
   if(r->timed_position->domain)return ESTALE;
+  if(r->timed_position->exit_file)return 0;
   if(r->state==0||r->state==11||r->state==12)return ENOTSUP;
   if(!r->timed_position->transition&&(r->state==1||r->state==2||r->state==4)&&r->reset_480!=r->reset_3c8&&
      !(r->reset_608>=1&&r->reset_608<=4))return 0;
@@ -482,6 +483,7 @@ int ssx3_native_replay_stop_continue(struct ssx3_native_replay *r,struct ssx3_na
  if(!out)return EINVAL;*out=(struct ssx3_native_replay_stop_outcome){0};
  if(!r||!r->constructed||!g||!g->constructed||!caller||g->replay!=r)return EINVAL;
  out->retained=ssx3_native_replay_timeline_stop_retained(r,g,caller);
+ if(r->timed_position&&r->timed_position->domain)return EBUSY;
  if(r->timeline&&r->timeline->kind==4&&r->timeline->stop_owner!=caller)return EBUSY;
  if(r->seek&&!r->timeline)return EBUSY;
  if(r->timeline&&(r->state==14||r->state==15))return EBUSY;

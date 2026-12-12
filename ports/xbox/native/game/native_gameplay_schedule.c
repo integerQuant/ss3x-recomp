@@ -191,6 +191,9 @@ int ssx3_gameplay_schedule_input_end(struct ssx3_native_gameplay_state *g,int al
  struct ssx3_replay_timed_state *o=g->players->domain_timing.playback;
  uint64_t resume_at=s->input_end;
  if(o){
+  if(o->exit_file&&!g->players->physics_since_legacy&&!o->suffix_pending){
+   o->retire=1;g->replay->state=3;g->replay->reset_608=0;
+  }
   if(o->retire){
    if(o->suffix_pending||g->players->physics_since_legacy)return failed(g,ESTALE);
    struct ssx3_sound_cancel_outcome out={0};e=ssx3_gameplay_schedule_release(g,&out);

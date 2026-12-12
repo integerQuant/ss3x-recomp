@@ -80,7 +80,7 @@ int ssx3_replay_timed_seek_start(struct ssx3_replay_timed_seek **out,struct ssx3
  struct ssx3_replay_frame *f,struct ssx3_renderer *renderer,struct ssx3_native_sound_context *sound,uint64_t anchor)
 {
  if(!out||*out||!g||!g->players||!g->world||!g->actor_registry||!g->replay||!f||!renderer||!sound)return EINVAL;
- if(!ssx3_replay_restore_scope_current(g)||g->replay_restore_damaged||g->replay_restore_scope->restore_users||
+ if(!ssx3_replay_restore_scope_current(g)||g->replay_restore_damaged||g->replay_restore_scope->views_only||g->replay_restore_scope->restore_users||
     g->replay_restore_scope->timed_seek||g->replay_restore_scope->timed_frame||g->replay_restore_scope->cancelling||
     g->update_frame.handoff_generation||g->actor_registry->actors.physics_rate||g->players->domain_timing.owner)return EBUSY;
  struct ssx3_native_replay *r=g->replay;

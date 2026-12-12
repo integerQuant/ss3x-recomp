@@ -1,5 +1,6 @@
 #include "native_replay_restore.h"
 #include "native_replay_timed_state.h"
+#include "native_replay_owner.h"
 #include "native_gameplay_owner.h"
 #include "native_gameplay_course_input.h"
 #include "native_startup_states.h"
@@ -31,10 +32,27 @@
 #include <stdio.h>
 #include <limits.h>
 #include <string.h>
-int ssx3_replay_restore_scope_begin(struct ssx3_replay_restore_scope *o,struct ssx3_native_gameplay_state *g,const void *owner)
+static int scope_begin(struct ssx3_replay_restore_scope *o,struct ssx3_native_gameplay_state *g,const void *owner,int views)
 {
  if(!o||o->game||o->actor||o->owner||o->cancel||o->cancel_context||o->timed_seek||o->timed_frame||o->restore_users||o->cancelling||!g||!g->constructed||!owner)return EINVAL;
- if(g->update_frame.handoff_generation||(g->actor_registry&&g->actor_registry->actors.physics_rate)||(g->players&&g->players->domain_timing.owner))return EBUSY;
+ if(g->update_frame.handoff_generation||o->views_only)return EBUSY;
+ if(views){
+  const struct ssx3_gameplay_schedule *s=&g->schedule;
+  if(!g->replay||!g->replay->timed_position||!g->players||!g->actor_registry||!g->replay_frame_operation||
+     !s->active||!s->row_active||s->running||s->starting||s->stage||s->legacy||s->error||s->aborting||s->releasing||
+     g->replay_restore_damaged||g->players->frame.active||g->players->contact_dispatching||g->players->state3_pose_frame.stage||
+     g->replay->timeline||g->replay->seek||g->replay->physical_writer||g->replay->physical_inputs.read_mask||
+     g->replay->physical_inputs.pending_active||g->replay->timed_request)return EBUSY;
+  const struct ssx3_player_domain_timing *domain=&g->players->domain_timing;
+  const struct ssx3_grid_actor_process *world=&g->actor_registry->actors;
+  if(domain->owner!=s||!domain->clock.paused||domain->playback!=g->replay->timed_position||
+     domain->playback->domain!=domain||domain->playback->recorded_cutoff||domain->clock.completed!=s->committed||
+     domain->playback->exit_file||domain->playback->retire||domain->playback->cursor!=g->replay->physical_inputs.cursor||
+     domain->generation!=g->players->physics_generation||domain->epoch!=g->players->physics_epoch||
+     domain->prepared||domain->closing||domain->packet_owner||domain->error||domain->world||
+     world->physics_owner!=s||world->physics_rate!=90||world->physics_running||world->physics_stage||
+     world->physics_aborting||world->physics_error)return ESTALE;
+ }else if((g->actor_registry&&g->actor_registry->actors.physics_rate)||(g->players&&g->players->domain_timing.owner))return EBUSY;
  if(g->replay_restore_scope||g->replay_restore_active)return EBUSY;
  int restart_child=ssx3_native_gameplay_course_input_is_restart_child(g,owner);
  if(g->course_restart.owner&&!restart_child)return EBUSY;
@@ -57,8 +75,12 @@ int ssx3_replay_restore_scope_begin(struct ssx3_replay_restore_scope *o,struct s
   operation=g->replay_update_operation;
  }else if(g->update_frame.stage||g->stream_frame.stage||g->ui_frame.stage||g->simulation_frame.stage)return EBUSY;
  int e=operation?ssx3_native_actor_scope_begin_operation(actor,o,operation):ssx3_native_actor_scope_begin(actor,o);if(e)return e;
- o->game=g;o->actor=actor;o->owner=owner;g->replay_restore_scope=o;g->replay_restore_active=1;return 0;
+ o->game=g;o->actor=actor;o->owner=owner;o->views_only=views;g->replay_restore_scope=o;g->replay_restore_active=1;return 0;
 }
+int ssx3_replay_restore_scope_begin(struct ssx3_replay_restore_scope *o,struct ssx3_native_gameplay_state *g,const void *owner)
+{return scope_begin(o,g,owner,0);}
+int ssx3_replay_view_scope_begin(struct ssx3_replay_restore_scope *o,struct ssx3_native_gameplay_state *g,const void *owner)
+{return scope_begin(o,g,owner,1);}
 int ssx3_replay_restore_scope_current(const struct ssx3_native_gameplay_state *g)
 {
  return g&&g->replay_restore_scope&&g->replay_restore_active&&
@@ -158,7 +180,7 @@ int ssx3_replay_restore_continue(struct ssx3_replay_restore *o,struct ssx3_nativ
 int ssx3_replay_restore_continue_scoped(struct ssx3_replay_restore *o,struct ssx3_native_gameplay_state *g,struct ssx3_replay_frame *f,struct ssx3_renderer *renderer,struct ssx3_native_sound_context *sound,struct ssx3_replay_restore_scope *scope,int *done)
 {
  if(!o||!g||!g->constructed||!f||!renderer||!sound||!done)return EINVAL;
- *done=0;
+ *done=0;if(scope&&scope->views_only)return ENOTSUP;
  if(g->update_frame.handoff_generation||(g->actor_registry&&g->actor_registry->actors.physics_rate)||(g->players&&g->players->domain_timing.owner))return EBUSY;
  if(!g->module_parent||!g->module_parent->source_actor){fprintf(stderr,"REPLAY_RESTORE_ADMISSION_FAILURE provider=source_actor parent=%u actor=%u\n",g->module_parent!=NULL,g->module_parent&&g->module_parent->source_actor!=NULL);return ENODATA;}
  if(!ssx3_native_actor_is_current(g->module_parent->source_actor))return EPERM;
