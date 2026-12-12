@@ -26,7 +26,7 @@ struct ssx3_replay_timed_state {
  uint64_t recorded_cutoff,generation,epoch;
  enum ssx3_replay_boundary boundary;
  uint64_t suspended_at;
- unsigned rebuilt,advanced,suffix_pending,retire,resume,transition,exit_file;
+ unsigned rebuilt,advanced,suffix_pending,retire,resume,transition,stop_requested;
 };
 int ssx3_native_replay_record_suffix(struct ssx3_native_gameplay_state *,uint64_t,uint64_t,
  const struct ssx3_player_causal_replay_image *,const struct ssx3_grid_timing_image *);

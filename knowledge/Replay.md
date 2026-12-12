@@ -313,7 +313,7 @@ cut clears camera interpolation. Cancelling drains the view work without
 restoring the saved game. A partial camera exchange marks the session damaged.
 
 The [Replay menu](../ports/xbox/native/game/native_gameplay_replay_ui.c)
-releases the popup pause on confirmed file exit. The current row completes
+releases the popup pause for save or exit. The current row completes
 any outstanding Player work and releases the schedule. The menu continues
 on the next Source update even if the initiating controller is unavailable.
 A close can withdraw an outstanding request. The existing file stop and
@@ -322,6 +322,29 @@ frontend transition retain their own cancellation and retry paths.
 Both native builds and isolated pause, input and pose checks passed. These
 cover clock debt, input lifetime and pose cuts. The menu and camera exchange
 still require an authorized run.
+
+## Local return from timed Replay
+
+The [saved-frame owner](../ports/xbox/native/game/native_replay_owner.c)
+keeps a local return frame outside the ten recorded slots. It requires
+a completed row and released physics ownership. The
+[timed seek](../ports/xbox/native/game/native_replay_timed_seek.c) captures
+Mission and Player state, the World, scripts, AI and random state. It holds
+collision definitions while temporarily parking pending impact queues.
+Capture puts the queues back before playback starts.
+
+Returning from a local save or exit captures the outgoing playback position
+for rollback and releases its object loans. Native restore checks the original
+Manager generation and tick before applying AI and rebinding impacts. Seek
+and return propagate pending work from the native restore. On completion
+Replay closes the detached readers and clears the packet cursor. The recorded
+frames and input checkpoints stay paired for saving and subsequent playback.
+
+Both optimized builds and isolated AI, input and signed storage checks passed.
+Populated return, cancellation, recording restart and save-menu operation
+remain unqualified. A recording with physical packets cannot append ordinary
+input records after a return. Starting a new recording epoch and capturing its
+first complete row remain open.
 
 ## Replay storage
 

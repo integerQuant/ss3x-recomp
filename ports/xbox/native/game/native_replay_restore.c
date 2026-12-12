@@ -47,7 +47,7 @@ static int scope_begin(struct ssx3_replay_restore_scope *o,struct ssx3_native_ga
   const struct ssx3_grid_actor_process *world=&g->actor_registry->actors;
   if(domain->owner!=s||!domain->clock.paused||domain->playback!=g->replay->timed_position||
      domain->playback->domain!=domain||domain->playback->recorded_cutoff||domain->clock.completed!=s->committed||
-     domain->playback->exit_file||domain->playback->retire||domain->playback->cursor!=g->replay->physical_inputs.cursor||
+     domain->playback->stop_requested||domain->playback->retire||domain->playback->cursor!=g->replay->physical_inputs.cursor||
      domain->generation!=g->players->physics_generation||domain->epoch!=g->players->physics_epoch||
      domain->prepared||domain->closing||domain->packet_owner||domain->error||domain->world||
      world->physics_owner!=s||world->physics_rate!=90||world->physics_running||world->physics_stage||

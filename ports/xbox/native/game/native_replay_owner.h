@@ -19,6 +19,7 @@ struct ssx3_native_replay {
  int32_t recording_load_error;unsigned recording_load_attempted,recording_initialized;
  uint32_t reset_1c,reset_24,reset_3a8,reset_3c4,reset_3c8;
  struct ssx3_replay_frame *saved_frame;
+ struct ssx3_replay_timed_return *timed_return;
  struct ssx3_replay_file_capture *file_capture;struct ssx3_replay_file_image *file_image;int file_publish_error;unsigned file_publish_wait;
  struct ssx3_native_replay_saved_restore *saved_restore;struct ssx3_native_replay_seek *seek;
  uint32_t reset_480,reset_608,reset_610,reset_614,reset_618;

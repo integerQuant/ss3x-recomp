@@ -21,12 +21,11 @@ overwrite and autoload are unqualified. This storage change does not enable
 timed Replay or alter recording cadence.
 
 ## Next production checkpoint
-PC12e–g pair World, input, script, Player, impact and AI state at the suffix.
-Both builds and isolated storage, World and input checks passed. See Replay.md.
-PC12h adds guarded seek and recovery. Input delivery and signed storage passed.
-PC12i–j connect accepted playback, 180 FPS samples and recorded row boundaries.
-PC12k–l add paired publication, camera scope and file exit. Capture a complete
-return position, rejoin recording and events, then qualify import and rollback. PC13e–f
+PC12e–m join paired timed checkpoints, seeks, row scheduling, native file
+publication and local return. Both builds and scoped CPU checks passed.
+See Replay.md. Timed Autoload and ordinary recording stay guarded. Rejoin
+recording from a real input boundary with the first complete row of a new
+epoch. Finish events and qualify populated import, save and rollback. PC13e–f
 added bounded rider sampling, visibility, lighting and shadows,
 committed camera copies and a separate audio continuation. CPU rider sampling
 and shadow math passed. PC13h wired PC13g board capture and samples cameras

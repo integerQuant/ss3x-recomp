@@ -340,7 +340,7 @@ int ssx3_replay_timed_frame(struct ssx3_native_gameplay_state *g)
  r->frame_flag_600=0;
  if(!m->physics_since_legacy){
   if(!g->schedule.suspended||r->state!=3||o->step.legacy_tick+1u!=m->tick)return ESTALE;
-  if(o->exit_file){o->retire=1;r->reset_608=0;return 0;}
+  if(o->stop_requested){o->retire=1;r->reset_608=0;return 0;}
   if(r->reset_608>=1&&r->reset_608<=4){o->retire=1;return 0;}
   if(r->reset_608==5||r->reset_608==6){r->state=r->reset_608==5?4:1;o->resume=1;}
   r->reset_608=0;return 0;
@@ -361,7 +361,7 @@ int ssx3_replay_timed_suffix(struct ssx3_native_gameplay_state *g)
     o->step.legacy_tick+1u!=m->tick||m->physics_since_legacy||o->cursor!=r->physical_inputs.cursor||
     m->physics_steps!=o->step.step||!g->schedule.row_active)return ESTALE;
  ++r->reset_480;o->suffix_pending=0;
- if(o->exit_file){o->retire=1;r->state=3;r->reset_608=0;return 0;}
+ if(o->stop_requested){o->retire=1;r->state=3;r->reset_608=0;return 0;}
  if(r->reset_608>=1&&r->reset_608<=4){o->retire=1;r->state=3;return 0;}
  if(r->reset_608==6||r->reset_608==7||r->state==4)r->state=3;
  else if(r->reset_608==5)r->state=4;

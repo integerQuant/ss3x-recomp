@@ -14,6 +14,7 @@ struct ssx3_player_impact_queue {
 };
 struct ssx3_player_impact_backup;
 int ssx3_player_impact_backup_park(struct ssx3_player_manager *,struct ssx3_player_impact_backup **);
+int ssx3_player_impact_backup_resume(struct ssx3_player_impact_backup *);
 int ssx3_player_impact_backup_retire(struct ssx3_player_impact_backup *);
 int ssx3_player_impact_backup_restore(struct ssx3_player_impact_backup *);
 int ssx3_player_impact_backup_close(struct ssx3_player_impact_backup **);

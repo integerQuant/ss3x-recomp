@@ -300,6 +300,12 @@ int ssx3_player_impact_backup_park(struct ssx3_player_manager *m,struct ssx3_pla
  *out=b;return 0;
 fail:ssx3_player_impact_backup_close(&b);return e;
 }
+int ssx3_player_impact_backup_resume(struct ssx3_player_impact_backup *b)
+{
+ if(!b||!b->parked||b->retired||!ssx3_replay_restore_scope_current(b->manager->gameplay))return EINVAL;
+ int e=ssx3_player_impact_replay_close(&b->parked);if(e)return e;
+ b->retired=1;return 0;
+}
 int ssx3_player_impact_backup_retire(struct ssx3_player_impact_backup *b)
 {
  if(!b||!b->parked||b->retired||!ssx3_replay_restore_scope_current(b->manager->gameplay))return EINVAL;

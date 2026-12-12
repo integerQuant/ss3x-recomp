@@ -5,6 +5,7 @@
 struct ssx3_native_replay;
 struct ssx3_native_replay_saved_restore {
  struct ssx3_replay_restore restore;
+ struct ssx3_replay_timed_seek *timed;
  struct ssx3_replay_restore_scope scope;struct ssx3_replay_restore_scope *scope_loan;unsigned owns_scope;
  struct ssx3_native_replay *owner;
  struct ssx3_native_gameplay_state *game;
