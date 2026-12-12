@@ -31,7 +31,8 @@ rates including 180 FPS. PC13f added rider visibility, lighting and shadows,
 committed camera copies and a separate audio continuation. CPU rider sampling
 and shadow math passed. PC13h wired PC13g board capture and samples cameras
 and riders with a shared 1/60 second delay. Two-view CPU timing passed at 180 FPS.
-Connect World and remaining effects, preserve once-only delivery and verify GPU retirement.
+PC13i added air and boost geometry and air planes. Ring and step checks passed.
+Align effect history, connect World and particles, verify once-only delivery and GPU retirement.
 Remaining private drafts are unbuilt. Avoid reapplying superseded mesh changes.
 Staging and recovery paths are in ignored local context.
 Only enable 90 Hz after these contracts exist. Metro diagnostics and game,

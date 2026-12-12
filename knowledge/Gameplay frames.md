@@ -518,6 +518,15 @@ new history. Sampling avoids advancing camera control or shake. CPU checks
 covered 1,795 two-view samples across ten seconds at 180 FPS, both rider
 intervals and changes in camera layout. Whole-scene submission remains open.
 
+[Air and boost samples](../ports/xbox/native/game/native_player_ribbon_presentation.h)
+build bounded vertex copies from the available rings and sampled hips,
+board and rider axes. Air planes copy the three-slot owner by value. Each
+rider retains the selected textures across views. The geometry builders
+also serve the original draws. CPU checks covered both air styles, full
+ring wrap, unwritten boost entries, edge-only output and independent storage.
+Effect histories still come from acquisition time. Delayed effect alignment,
+actual plane submission and GPU retirement remain unverified.
+
 The optimized Debug title and lifecycle builds passed. CPU timing checks used
 60 seconds of declared deadlines per rate at 30, 60, 90, 120, 144, 165, 180 and
 240 FPS. Each finished 5,400 physics steps. At 180 FPS the 10,800 deadlines

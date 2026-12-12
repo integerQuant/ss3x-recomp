@@ -1,3 +1,4 @@
+#include "native_player_ribbon_presentation.h"
 #include "native_game_view_snapshot.h"
 #include "native_player_board_presentation.h"
 #include "native_particle_noise.h"
@@ -122,6 +123,42 @@ static int sampled_views(void)
  views.viewport[0][0]=0.5f;
  return !ssx3_game_view_history_publish(&history,&views,10033333334ULL,basis)&&history.count==1;
 }
+static int ribbon_sampling(void)
+{
+ const float hips[4]={10,0,0,1},side[4]={1,0,0,0};
+ struct ssx3_player_air_vertex_pair air_ring[25]={0};
+ struct ssx3_player_air_streamer air={.trail=air_ring,.count=25,.limit=25,.phase=0.5f};
+ struct ssx3_player_air_tuning at={.shade=1};
+ struct ssx3_air_sample as;
+ air_ring[24].first[0]=2;air_ring[1].second[0]=6;
+ if(ssx3_air_sample_capture(&air,&at,0,hips,side,&as)||as.count!=50||!as.textured||
+    as.strips[0][2].position[0]!=1.5f||as.strips[1][49].position[0]!=20.5f||as.strips[0][0].v!=0)return 0;
+ air_ring[24].first[0]=4;
+ if(as.strips[0][2].position[0]!=1.5f||ssx3_air_sample_capture(&air,&at,1,hips,side,&as)||
+    as.textured||as.strips[0][2].position[0]!=-7.75f||as.strips[0][0].v!=0.5f)return 0;
+ air.cursor=25;
+ if(ssx3_air_sample_capture(&air,&at,1,hips,side,&as)!=ENODATA||as.count)return 0;
+ air.count=1;
+ if(ssx3_air_sample_capture(&air,&at,1,NULL,NULL,&as)||as.count)return 0;
+ struct ssx3_player_speed_boost_pair ring[20]={0};
+ struct ssx3_player_speed_boost b={.length=4,.opacity=1,.width=2,.total_distance=4,.ribbon=ring,
+  .ribbon_count=20,.edge_cursor=29,.edge_count=30};
+ struct ssx3_player_speed_boost_tuning bt={.ribbon_draw=1};
+ struct ssx3_boost_sample bs;
+ memset(b.ribbon_written,1,sizeof b.ribbon_written);
+ b.ribbon_written[1]=0;
+ if(ssx3_boost_sample_capture(&b,&bt,hips,side,&bs)!=ENODATA||bs.count||bs.edges)return 0;
+ b.ribbon_written[1]=1;ring[19].first[0]=3;ring[1].second[0]=12;
+ b.edges[0].distance=1;b.edges[29].first[0]=15;b.edges[28].second[0]=17;
+ if(ssx3_boost_sample_capture(&b,&bt,hips,side,&bs)||bs.count!=40||bs.edges!=60||
+    bs.strips[0][2].position[0]!=9||bs.strips[1][39].position[0]!=20||
+    bs.edge[0].position[0]!=15||bs.edge[59].position[0]!=17||bs.edge[0].v!=0.25f)return 0;
+ ring[19].first[0]=0;b.edges[29].first[0]=0;b.ribbon_count=1;
+ if(bs.strips[0][2].position[0]!=9||bs.edge[0].position[0]!=15||
+    ssx3_boost_sample_capture(&b,&bt,hips,side,&bs)||bs.count||bs.edges!=60)return 0;
+ b.length=2;
+ return !ssx3_boost_sample_capture(&b,&bt,NULL,NULL,&bs)&&!bs.count&&!bs.edges;
+}
 static int board_sampling(void)
 {
  struct ssx3_trail_sample trail={0};
@@ -189,7 +226,7 @@ int ssx3_test_menu_physics_pose(void)
 {
  struct ssx3_menu_mesh_scene *scene=NULL;struct ssx3_menu_physics_pose old={0},current={0},stale={0},next={0};
  struct ssx3_menu_pose_snapshot *sample=NULL;int ok=0;
- if(!ssx3_native_numeric_thread_init()||!sampled_views()||!rider_sampling()||!board_sampling()||!ssx3_menu_mesh_scene_construct(&scene))goto done;
+ if(!ssx3_native_numeric_thread_init()||!sampled_views()||!rider_sampling()||!board_sampling()||!ribbon_sampling()||!ssx3_menu_mesh_scene_construct(&scene))goto done;
  scene->pose_count=1;scene->pose_current=calloc(1,sizeof *scene->pose_current);scene->scaled_pose=calloc(1,sizeof *scene->scaled_pose);
  scene->bone_transforms=calloc(1,sizeof *scene->bone_transforms);scene->weight_count=2;
  scene->weights=calloc(2,sizeof *scene->weights);scene->weight_initialized=calloc(2,1);
