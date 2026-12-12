@@ -32,6 +32,7 @@ enum ssx3_replay_boundary {
  SSX3_REPLAY_MORE,SSX3_REPLAY_ROW,SSX3_REPLAY_END,SSX3_REPLAY_EPOCH,SSX3_REPLAY_ROSTER,SSX3_REPLAY_GAP
 };
 int ssx3_replay_timing_boundary(const struct ssx3_replay_timing_stream *,uint32_t,enum ssx3_replay_boundary *);
+int ssx3_replay_timing_group(const struct ssx3_replay_timing_stream *,uint64_t,uint32_t,uint64_t,uint64_t,uint64_t);
 int ssx3_replay_timing_anchor(const struct ssx3_replay_timing_stream *,size_t,int *);
 int ssx3_replay_timing_transition(const struct ssx3_replay_timing_stream *,uint32_t,unsigned *);
 int ssx3_replay_timing_row_time(const struct ssx3_native_fixed_clock *,uint64_t,uint64_t *);

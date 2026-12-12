@@ -31,6 +31,7 @@ int ssx3_player_causal_replay_validate(const struct ssx3_player_causal_replay_im
 int ssx3_player_causal_replay_match(const struct ssx3_native_action_map *,const unsigned char *,size_t);
 int ssx3_player_causal_replay_actions(const struct ssx3_native_action_map *,void **,size_t *);
 void ssx3_player_causal_replay_image_close(struct ssx3_player_causal_replay_image *);
+int ssx3_player_causal_replay_recheck(struct ssx3_player_manager *,const void *,uint64_t,const struct ssx3_player_causal_replay_image *);
 int ssx3_player_causal_replay_capture(struct ssx3_player_manager *,const void *,uint64_t,struct ssx3_player_causal_replay_image *);
 int ssx3_player_causal_replay_restore(struct ssx3_causal_replay_readers *,const struct ssx3_player_causal_replay_image *,uint64_t);
 int ssx3_player_causal_replay_readers_close(struct ssx3_causal_replay_readers *);

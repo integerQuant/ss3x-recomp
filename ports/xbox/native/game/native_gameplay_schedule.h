@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include "native_game_view_snapshot.h"
 struct ssx3_native_gameplay_state;
+enum ssx3_gameplay_finish {SSX3_FINISH_NONE,SSX3_FINISH_ROW,SSX3_FINISH_EMPTY};
 struct ssx3_gameplay_schedule {
  unsigned active,starting,stage,legacy,aborting,retire_stage,boundary_known,running,input_failure,row_active,suspended;
  uint32_t boundary_tick;uint64_t boundary_input_end,boundary_input_row,boundary_generation,boundary_epoch;
@@ -14,6 +15,10 @@ struct ssx3_gameplay_schedule {
  const struct ssx3_replay_frame *checkpoint_writer;
  unsigned camera_mask,aligned,suffix_complete,checkpoint_due;
  uint32_t checkpoint_tick;
+ enum ssx3_gameplay_finish finishing;
+ unsigned recording_row;
+ uint64_t recording_steps,held_end,held_row;
+ struct ssx3_player_causal_replay_image *held_inputs;
  uint64_t live_step,live_camera_ns;
  int presentation_error;
  unsigned releasing,release_stage;

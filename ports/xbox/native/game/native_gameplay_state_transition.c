@@ -1654,6 +1654,10 @@ static int select_five(struct ssx3_native_gameplay_state *g)
  if(!g||!g->process||!g->process->frontend||!g->views||!g->world||!g->replay||!g->process->frontend->renderer)return ENODATA;
  if(!g->state_five.select_stage){
   if(!g->state_service.current_present||(g->state_service.current!=3&&g->state_service.current!=4)||g->state_service.pending!=5||g->state_service.entry_incomplete||g->state_service.phase_present||g->state_service.phase_pending)return ENOTSUP;
+  if(g->schedule.active&&g->replay->state==0&&!g->replay->input_gate_601){
+   int e=ssx3_native_replay_finish_admit(g);if(e)return e;
+   g->schedule.finishing=g->players->physics_since_legacy?SSX3_FINISH_ROW:SSX3_FINISH_EMPTY;
+  }
   g->state_five.select_stage=1;
  }
  if(g->state_five.select_stage==1){g->state_service.previous=g->state_service.current;g->state_service.previous_present=1;

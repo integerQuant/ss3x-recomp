@@ -381,7 +381,24 @@ Both builds and isolated input, scheduler and signed storage checks passed.
 The numeric recording check covered two packets sharing a frame, rejection
 of a generation change, cancellation and pool reuse. Actual rider scores,
 highlight selection and course finish still need populated qualification.
-Finish transitions before the Player update remain guarded.
+The [state scheduler](../ports/xbox/native/game/native_gameplay_state_transition.c)
+can select the finish before Player runs, either from streaming or in
+simulation. The original recording gate closes on entry. If physics has
+already run, the [schedule](../ports/xbox/native/game/native_gameplay_schedule.c)
+keeps that work through the final Player update. Replay advances once at
+completion. It then captures the terminal checkpoint and releases the
+schedule. A finish with no new steps uses the previous completed range.
+
+If the update is suspended, Replay holds the decoded inputs, Mission revisions
+and row time from the first paused boundary while live input continues to
+synchronize. Publication checks the roster, controls and input sources again.
+Abort and normal retirement release the held image.
+
+Both builds and isolated input, pause and signed storage checks passed.
+The packet checks cover partial rows, mixed riders, clock changes, stale World
+steps and overlapping checkpoints. The mapped original Replay methods clear
+and consume the highlight pointer. No nonzero assignment has been identified
+there. Highlight selection requires evidence from an actual producer.
 
 ## Replay storage
 

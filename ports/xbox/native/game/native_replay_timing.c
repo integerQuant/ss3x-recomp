@@ -136,6 +136,27 @@ int ssx3_replay_timing_boundary(const struct ssx3_replay_timing_stream *s,uint32
  }else *out=next->legacy_tick==tick+1u?SSX3_REPLAY_ROW:SSX3_REPLAY_GAP;
  return 0;
 }
+int ssx3_replay_timing_group(const struct ssx3_replay_timing_stream *s,uint64_t epoch,uint32_t tick,
+ uint64_t step,uint64_t world,uint64_t count)
+{
+ if(!valid(s)||!epoch)return EINVAL;
+ if(s->pending_active||s->read_mask||s->cursor)return EBUSY;
+ if(!count||count>s->count||count>step||count>world)return ESTALE;
+ const struct ssx3_replay_timing_step *last=s->steps+s->count-1;
+ if(last->epoch!=epoch||last->legacy_tick!=tick||last->step!=step||last->world_step!=world)return ESTALE;
+ size_t start=s->count-(size_t)count;
+ for(size_t i=start;i<s->count;i++){
+  const struct ssx3_replay_timing_step *p=s->steps+i;
+  if(p->epoch!=epoch||p->legacy_tick!=tick||p->roster!=last->roster||p->paused_ns!=last->paused_ns)return EILSEQ;
+  int e=follows(i?p-1:NULL,p);if(e)return e;
+ }
+ if(start){
+  const struct ssx3_replay_timing_step *prior=s->steps+start-1;
+  if(prior->epoch==epoch&&prior->legacy_tick+1u!=tick)return EILSEQ;
+ }
+ if(s->checkpoint_count&&s->checkpoints[s->checkpoint_count-1].index>=start)return EILSEQ;
+ return 0;
+}
 int ssx3_replay_timing_anchor(const struct ssx3_replay_timing_stream *s,size_t index,int *required)
 {
  if(!valid(s)||!required||index>=s->count)return EINVAL;

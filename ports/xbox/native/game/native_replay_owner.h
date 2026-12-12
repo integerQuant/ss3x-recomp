@@ -78,6 +78,9 @@ int ssx3_native_replay_finish_statistics(struct ssx3_native_replay *,const struc
 int ssx3_native_replay_cancel_statistics(struct ssx3_native_replay *,const struct ssx3_player_manager *,int32_t selection);
 /*ED180/EF190: remove only each snapshot's original frame bit and loan. */
 void ssx3_native_replay_release_statistics(struct ssx3_native_replay *);
+int ssx3_native_replay_finish_admit(const struct ssx3_native_gameplay_state *);
+int ssx3_native_replay_record_advance(struct ssx3_native_gameplay_state *);
+int ssx3_native_replay_record_stop(struct ssx3_native_gameplay_state *);
 int ssx3_native_replay_record_finish(struct ssx3_native_gameplay_state *);
 int ssx3_native_replay_record_begin(struct ssx3_native_replay *,uint64_t);
 int ssx3_native_replay_frame_admit90(const struct ssx3_native_replay *);

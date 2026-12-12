@@ -349,10 +349,10 @@ int ssx3_player_causal_input_read(struct ssx3_player_manager *m,struct ssx3_play
  if(!e)for(unsigned j=0;j<24;j++)b->controls.controls[j].pressed=b->controls.controls[j].released=b->controls.controls[j].repeat=0;
  return e;
 }
-int ssx3_player_causal_replay_capture(struct ssx3_player_manager *m,const void *owner,uint64_t cutoff,
- struct ssx3_player_causal_replay_image *out)
+static int checkpoint_inputs(struct ssx3_player_manager *m,const void *owner,uint64_t cutoff,
+ struct ssx3_player_causal_replay_image *out,const struct ssx3_player_causal_replay_image *held)
 {
- if(!m||!owner||!out||!m->gameplay||!m->gameplay->process||!m->gameplay->process->callbacks)return EINVAL;
+ if(!m||!owner||(!out&&!held)||!m->gameplay||!m->gameplay->process||!m->gameplay->process->callbacks)return EINVAL;
  if(!ssx3_native_actor_is_current(m->gameplay->process->callbacks->actor))return EPERM;
  struct ssx3_player_domain_timing *t=&m->domain_timing;
  struct ssx3_player_causal_inputs *o=t->inputs;
@@ -364,7 +364,7 @@ int ssx3_player_causal_replay_capture(struct ssx3_player_manager *m,const void *
  int e=ssx3_player_manager_select_update_roster(m,roster,&count);if(e)return e;
  if(!count||count>6)return ESTALE;
  for(unsigned i=0;i<6;i++){
-  if(out->roster[i].actions||out->roster[i].rows||o->groups[i].loan.token||o->routes[i].pending.first)return EBUSY;
+  if((out&&(out->roster[i].actions||out->roster[i].rows))||o->groups[i].loan.token||o->routes[i].pending.first)return EBUSY;
   if(!!o->groups[i].reader!=!!o->groups[i].source||(i>=count&&(o->literals[i]||o->routes[i].generation)))return ESTALE;
  }
  struct ssx3_player_causal_replay_image *image=calloc(1,sizeof *image);if(!image)return ENOMEM;
@@ -375,14 +375,17 @@ int ssx3_player_causal_replay_capture(struct ssx3_player_manager *m,const void *
    o->groups[i].source,o->groups[i].reader,image->groups+groups};++groups;
  }
  image->group_count=groups;
+ if(held&&(count!=held->roster_count||groups!=held->group_count)){e=ESTALE;goto done;}
  for(unsigned i=0;i<count;i++){
   struct ssx3_player *p=roster[i];struct ssx3_player_human *h=NULL;
   if(!p||p->manager_owner!=m){e=ESTALE;goto done;}
   struct ssx3_player_causal_replay_roster *r=image->roster+i;
   r->selection=p->selection_index;r->group=r->port=UINT32_MAX;
+  const struct ssx3_player_causal_replay_roster *before=held?held->roster+i:NULL;
+  if(before&&before->selection!=r->selection){e=ESTALE;goto done;}
   const struct causal_route *route=o->routes+i;
   e=ssx3_player_causal_human(p,&h);if(e)goto done;
-  if(!h){if(route->generation||o->literals[i]){e=ESTALE;goto done;}continue;}
+  if(!h){if(route->generation||o->literals[i]||(before&&before->group!=UINT32_MAX)){e=ESTALE;goto done;}continue;}
   const struct ssx3_native_ui_controller *input=p->input;
   if(h->replay_input){
    struct ssx3_native_replay *replay=m->gameplay->replay;
@@ -391,12 +394,17 @@ int ssx3_player_causal_replay_capture(struct ssx3_player_manager *m,const void *
    if(h->replay_input->count||h->replay_input->cursor||h->replay_input->remaining){e=ENOTSUP;goto done;}
   }
   if(!input||h->input_delivery.active||h->input_delivery.token||h->input_delivery.retiring){e=EBUSY;goto done;}
-  void *actions=NULL;e=ssx3_player_causal_replay_actions(input->actions,&actions,&r->actions_size);if(e)goto done;
-  r->actions=actions;
+  if(before){
+   e=ssx3_player_causal_replay_match(input->actions,before->actions,before->actions_size);if(e)goto done;
+  }else{
+   void *actions=NULL;e=ssx3_player_causal_replay_actions(input->actions,&actions,&r->actions_size);if(e)goto done;
+   r->actions=actions;
+  }
   if(!input->source){
    struct ssx3_course_input_controller *literal=NULL;struct ssx3_native_game_controls v;uint64_t revision;
    e=ssx3_player_causal_literal(p,&literal,&v,&revision);if(e)goto done;
    if(route->generation||o->literals[i]!=literal||h->input_delivery.backlog.first){e=ESTALE;goto done;}
+   if(before){if(before->group!=SSX3_REPLAY_LITERAL_GROUP){e=ESTALE;goto done;}continue;}
    r->group=SSX3_REPLAY_LITERAL_GROUP;
    e=ssx3_native_course_literal_capture(m->gameplay,literal,input,o,t->baseline_ns,r);if(e)goto done;
   }else{
@@ -405,11 +413,19 @@ int ssx3_player_causal_replay_capture(struct ssx3_player_manager *m,const void *
       route->group>=6||route->binding!=input||route->actions!=input->actions||
       route->port!=input->source_port||o->groups[route->group].source!=input->source){e=ESTALE;goto done;}
    r->group=index[route->group];r->port=route->port;
+   if(before){if(before->group!=r->group||before->port!=r->port){e=ESTALE;goto done;}continue;}
    e=ssx3_native_input_backlog_capture(&h->input_delivery.backlog,input,r);if(e)goto done;
   }
  }
+ if(held)goto done;
  if(groups)e=ssx3_native_process_input_decoded_replay_capture_batch(items,groups,t->baseline_ns,cutoff);
  if(!e)e=ssx3_player_causal_replay_validate(image);
  if(!e){*out=*image;memset(image,0,sizeof *image);}
 done:ssx3_player_causal_replay_image_close(image);free(image);return e;
 }
+int ssx3_player_causal_replay_capture(struct ssx3_player_manager *m,const void *owner,uint64_t cutoff,
+ struct ssx3_player_causal_replay_image *out)
+{return checkpoint_inputs(m,owner,cutoff,out,NULL);}
+int ssx3_player_causal_replay_recheck(struct ssx3_player_manager *m,const void *owner,uint64_t cutoff,
+ const struct ssx3_player_causal_replay_image *held)
+{return checkpoint_inputs(m,owner,cutoff,NULL,held);}
