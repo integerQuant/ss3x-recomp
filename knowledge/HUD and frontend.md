@@ -40,18 +40,24 @@ a hard vertical seam at the right of Setup Character. The original
 Select Mode also parks an inactive marker just beyond its 4:3 viewport.
 Wider projections exposed it.
 
-[Menu layout](../ports/xbox/native/game/native_ui_context.c) adds room
-for Main, Options and Setup Character. Row text, highlight, guides and
-the desktop Settings target share the new spacing. Draw changes are
-temporary so authored actions retain their geometry. The footer moves
-the prompts together, raises help contrast and keeps the slope clear.
-Background coverage includes the character gradient. Only the offstage
-map marker is suppressed. Its position follows the live event selection.
+[Widescreen layout](../ports/xbox/native/game/native_fe_menu_layout.h)
+moves the title, frame and help left and the actions, character stats and
+map panel right. Rows, highlights, guides and desktop targets follow the
+same offsets. Select Event keeps markers attached to the map. Game Options
+moves the selector arrows with the values. Settings uses its own measured
+columns. Actions retain their authored geometry between draws. The original
+4:3 positions are unchanged.
 
-The isolated review covered the main menu, Settings subpages and
-confirmation, character selection and setup, Options, Peak, Mode and
-Event. The map showed the active markers on Snow Jam and Metro City.
-Desktop hit tests cover 4:3, 16:10 and 16:9. Visual checks used 16:9.
+Pause moves the icon strip and list together, widens the help backing and
+places the prompts toward the right. Pause Options separates labels from
+values and keeps arrows with the controls. These changes have source and
+CPU layout evidence. Live pause visuals need owner review.
+
+Menu inspection covered Main, Settings, Options, Game Options, character
+selection and setup, Peak, Mode and Event at 16:10 and 16:9. The isolated
+display change returned to the frontend after Keep. CPU pointer checks
+cover both shapes and 4:3.
+
 The [event menu shutdown](Known%20behavior.md#closing-from-event-selection)
 uses the live renderer to retire map textures.
 

@@ -9,6 +9,7 @@
 #include "native_ui_fonts.h"
 #include "native_game_splash.h"
 #include "native_player_reset.h"
+#include "native_player_shadow.h"
 #include "native_player_manager_transition_pose.h"
 #include "native_character_transition_relationship.h"
 #include <stdint.h>
@@ -123,7 +124,15 @@ struct ssx3_native_gameplay_state {
  struct ssx3_ui_engine *ui; /* actual +48; distinct from the frontend engine. */
  struct ssx3_native_game_view_layout *views; /* actual +84 */
  int production_draw_error;
- struct {struct ssx3_gameplay_overlay *pause_overlay;uint64_t pause_row,pause_slot;unsigned stage,transition,retire_prepared,retiring,terrain_detail,terrain_detail_valid,antialiasing;float elapsed;struct ssx3_sound_cancel_outcome cancel;} scene_frame;
+ struct ssx3_event_history *event_history;
+ struct ssx3_countdown_shadow {
+  struct ssx3_game_texture *target;
+  struct ssx3_player_shadow capture;
+  uintptr_t player,scene;
+  uint64_t cut,row,epoch;
+  int mode;
+ } countdown_shadows[6];
+ struct {unsigned event_state;uint64_t update_serial;struct ssx3_gameplay_overlay *interval_overlay;uint64_t interval_row,interval_slot;unsigned stage,transition,retire_prepared,retiring,terrain_detail,terrain_detail_valid,antialiasing;float elapsed;struct ssx3_sound_cancel_outcome cancel;} scene_frame;
  int transition_view_draw_failure; /* retained partial D32F0 operation */
  struct ssx3_gameplay_viewport_effect *viewport_effect; /* actual +64, 140550 */
  struct ssx3_transition_manager *transition[2]; /* actual +5C/+60 */

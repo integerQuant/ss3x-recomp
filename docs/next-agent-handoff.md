@@ -9,24 +9,25 @@ and unrelated sky documentation. Local commits only.
 
 ## Current checkpoint
 
-Settings stores 60 or 90 Hz physics separately from the frame limit
-through 400 FPS. Original profiles retain the original pair. Internal
-resolution reaches 3840×2160 for 16:9 where supported. The debug launcher
-uses the optimized Debug build, private preferences, profiling and MangoHud.
-[Menu measurements](../knowledge/Graphics%20presentation.md#air-motion-and-vulkan-pacing)
-cover direct queue wakeups at 4K internal resolution. Both builds, scoped
-CPU and Vulkan checks and [16:9 menus](../knowledge/HUD%20and%20frontend.md#widescreen-menus)
-passed. No gameplay was launched in this pass.
+The optimized Debug title and lifecycle target include [event presentation](../knowledge/Known%20behavior.md#event-presentation-gaps),
+[countdown shadow reuse](../knowledge/Graphics%20presentation.md#starting-wall-draw-cost),
+[Maximum terrain](../knowledge/Graphics%20presentation.md#world-detail) and
+[widescreen layouts](../knowledge/HUD%20and%20frontend.md#widescreen-menus).
+Pose, renderer, clock and preference checks passed. Isolated frontend
+navigation covered 16:10 and 16:9 through event selection. The owner runs
+gameplay. The debug launcher selects Maximum and reports each event phase.
 
 ## Next checkpoint
 
-The [owner profiles](../knowledge/Gameplay%20status.md#independent-timing)
-precede these fixes. Confirm [automatic Replay](../knowledge/Known%20behavior.md#snow-jam-automatic-replay-camera)
-crosses the trigger at tick 3,441 and returns to results and Next Event.
-Keep distinct camera classes guarded until their contracts are implemented.
-Compare [flight](../knowledge/Gameplay%20frames.md#airborne-presentation),
-landing and rotation at both rates. Measure racing deadlines, render sizes,
-visibility waits and missed frames at 144 and 400 FPS. Check starting wall
-poses, pause and restart in owner runs. Preserve roster and timed Autoload
-guards and the [Replay storage](../knowledge/Replay.md#replay-storage)
-guideline of 2–6 MiB. See L1 for host library differences.
+Compare the next [owner profile](../knowledge/Gameplay%20status.md#independent-timing)
+at High and Maximum. Check event capture and extra submissions, camera cuts,
+wall shadows and accepted frame intervals at 144 FPS. Inspect pause spacing,
+resume and retained cleanup after a paused countdown exit. Compare 4K cost
+and missed deadlines at higher limits up to 400 FPS.
+
+Confirm [automatic Replay](../knowledge/Known%20behavior.md#snow-jam-automatic-replay-camera)
+crosses tick 3,441 and returns to results. Next Event worked earlier in
+playback. Compare flight and landings at both physics rates. Keep distinct
+camera classes, roster changes and timed Autoload guarded. Preserve the
+[Replay storage](../knowledge/Replay.md#replay-storage) guideline of 2–6 MiB.
+See L1 for host library differences.

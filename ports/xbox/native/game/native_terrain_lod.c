@@ -13,7 +13,7 @@ int ssx3_terrain_lod_init(struct ssx3_terrain_lod *out,float near,enum ssx3_host
  double product=ssx3_native_pc24_mul_pair_extended(slope,near_square);
  float offset=ssx3_native_pc24_store_extended(ssx3_native_pc24_subtract_reverse_memory(product,2.0f));
  out->slope=slope;out->offset=offset;out->detail_slope=slope;out->detail_offset=offset;out->detail=detail;
- if(detail!=SSX3_HOST_TERRAIN_ORIGINAL){
+ if(detail==SSX3_HOST_TERRAIN_LOW||detail==SSX3_HOST_TERRAIN_HIGH){
   float detail_near=ssx3_native_original_mul_f32(near,detail==SSX3_HOST_TERRAIN_LOW?0.5f:1.5f);
   float detail_far=ssx3_native_original_add_f32(detail_near,1.0f);
   float detail_near_square=ssx3_native_pc24_store_extended(ssx3_native_pc24_add_registers(ssx3_native_pc24_mul_pair_extended(detail_near,detail_near),ssx3_native_pc24_mul_pair_extended(detail_near,detail_near)));
@@ -48,5 +48,6 @@ void ssx3_terrain_lod_select(const struct ssx3_terrain_lod *lod,const float deta
 {
  *original_mask=terrain_mask(detail,origin,lod->slope,lod->offset,original_fade);
  *geometry_mask=*original_mask;
- if(lod->detail!=SSX3_HOST_TERRAIN_ORIGINAL){float ignored;*geometry_mask=terrain_mask(detail,origin,lod->detail_slope,lod->detail_offset,&ignored);}
+ if(lod->detail==SSX3_HOST_TERRAIN_MAXIMUM)*geometry_mask=UINT32_C(0x08080808);
+ else if(lod->detail!=SSX3_HOST_TERRAIN_ORIGINAL){float ignored;*geometry_mask=terrain_mask(detail,origin,lod->detail_slope,lod->detail_offset,&ignored);}
 }

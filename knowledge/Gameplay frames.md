@@ -546,8 +546,15 @@ still needs a comparison under live collisions, rotations and landings.
 each view at the physics step it observed. At 90 Hz cameras can arrive one
 or two steps apart. Regular and extra draws sample both camera and rider two
 steps behind, about 22.2 ms. At 60 Hz they keep one step of history. A live
-fallback sets a lower bound for reentry. Cuts require fresh history. Scripted
-intros keep their live view.
+fallback sets a lower bound for reentry. Cuts require fresh history.
+
+Before the start gate and after the finish, [scene draws](../ports/xbox/native/game/native_gameplay_scene_draw.c)
+use the last two completed event updates. The camera and riders share one
+step of delay. An ownership, projection, view, roster or pose discontinuity
+starts a fresh pair. Unavailable scene data leaves the regular draw in place.
+Extra frames reuse captured HUD commands. They do not run scripts or
+advance effects, Replay, input or audio. Pause uses the frozen scene.
+The next update retires the overlay. Exit releases both pose histories.
 
 [Player steps](../ports/xbox/native/game/native_player_step.c) record the
 rider transform, stance, clip and trick phase when composing the skeleton.

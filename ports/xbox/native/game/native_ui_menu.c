@@ -209,6 +209,8 @@ void ssx3_ui_menu_draw(struct ssx3_ui_menu *menu,struct ssx3_renderer *renderer,
   if(child->flags&0x40u){
    float child_y=ssx3_native_original_add_f32(y,menu->group.object.position[1]);
    float child_x=ssx3_native_original_add_f32(x,menu->group.object.position[0]);
+   if(menu->group.object.screen&&menu->group.object.screen->asset_id==0x083df9d4&&
+      child->definition&&child->definition->node_kind==7)child_x-=0.26f*ssx3_fe_menu_margin(renderer);
    child->node_ops->draw(child,renderer,banks,child_x,child_y);
   }
  }

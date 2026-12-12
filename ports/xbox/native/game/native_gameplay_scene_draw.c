@@ -102,14 +102,21 @@ int ssx3_native_gameplay_scene_views(struct ssx3_native_gameplay_state *g)
  struct ssx3_gameplay_schedule *s=&g->schedule;
  struct ssx3_player_presentation *frame=NULL;uint64_t wake=0;
  int e=0;s->aligned=0;
- if((s->active||s->presentation_active)&&!s->suspended&&s->cameras.count>3)e=EILSEQ;
+ if(g->scene_frame.event_state){
+  e=ssx3_player_presentation_interval(g,1,&frame);
+  if(e&&ssx3_frame_profile_enabled())ssx3_frame_profile_log("NATIVE_EVENT_FALLBACK state=%u result=%d\n",g->scene_frame.event_state,e);
+  if(e==EAGAIN||e==EBUSY||e==ENODATA||e==ESTALE||e==ENOTSUP){
+   ssx3_player_event_history_release(g);
+   g->scene_frame.event_state=0;e=0;
+  }
+ }else if((s->active||s->presentation_active)&&!s->suspended&&s->cameras.count>3)e=EILSEQ;
  else if((s->active||s->presentation_active)&&!s->suspended&&!s->presentation_error&&s->cameras.count>=2){
   e=ssx3_player_presentation_acquire(g,s->frame_limit,1,1,&frame,&wake);
   if(e&&ssx3_frame_profile_enabled())ssx3_frame_profile_log("NATIVE_SCENE_FALLBACK step=%llu result=%d\n",(unsigned long long)s->committed,e);
   if((e==EAGAIN||e==EBUSY||e==ENODATA||e==ESTALE)&&!s->presentation_error)e=0;
  }
  if(!e)e=scene_views(g,frame,NULL);
- if(!e&&(s->active||s->presentation_active)){
+ if(!e&&!g->scene_frame.event_state&&(s->active||s->presentation_active)){
   s->aligned=frame!=NULL;
   if(frame){
    if(s->committed>=s->live_step&&s->committed-s->live_step>=2)s->live_step=s->live_camera_ns=0;
@@ -129,13 +136,14 @@ int ssx3_native_gameplay_scene_sample(struct ssx3_native_gameplay_state *g,uint3
  *wake=0;
  if(!g->process->callbacks||!ssx3_process_callbacks_is_actor(g->process->callbacks))return EPERM;
  if(g->production_draw_error)return g->production_draw_error;
- int paused=g->scene_frame.pause_overlay!=NULL;
+ int interval=g->scene_frame.interval_overlay!=NULL;
  uint64_t present_slot=0;
- if(paused){
-  if(!g->pause_frame.stack_owned||!(g->process->camera.frame_flags&1u)||g->pause_restart_inflight)return EBUSY;
+ if(interval){
+  if(g->pause_restart_inflight)return EBUSY;
+  if(!g->scene_frame.event_state&&(!g->pause_frame.stack_owned||!(g->process->camera.frame_flags&1u)))return EBUSY;
   int clock_error=ssx3_native_present_slot(g->schedule.frame_limit,&present_slot,wake);
   if(clock_error)return clock_error;
-  if(present_slot<=g->scene_frame.pause_slot)return EAGAIN;
+  if(present_slot<=g->scene_frame.interval_slot)return EAGAIN;
  }else if(!g->schedule.aligned||g->schedule.presentation_error)return EAGAIN;
  if(g->process->movie_overlay.active||g->process->movie_overlay.retiring||g->scene_frame.stage||
     g->scene_frame.retiring||g->scene_frame.retire_prepared||g->activation.stage||g->stream_frame.stage||g->field_9d||g->schedule.row_active)return EBUSY;
@@ -144,11 +152,11 @@ int ssx3_native_gameplay_scene_sample(struct ssx3_native_gameplay_state *g,uint3
  if(!rp||!rp->initialized||!rp->renderer)return ENODATA;
  struct ssx3_renderer *r=&rp->renderer->renderer;
  if(r->native_error)return r->native_error;
- struct ssx3_gameplay_overlay **slot=paused?&g->scene_frame.pause_overlay:ssx3_player_overlay_slot(g->schedule.effects);
+ struct ssx3_gameplay_overlay **slot=interval?&g->scene_frame.interval_overlay:ssx3_player_overlay_slot(g->schedule.effects);
  if(!slot||!*slot)return EAGAIN;
  struct ssx3_player_presentation *frame=NULL;
- int e=paused?ssx3_player_presentation_paused(g,&frame):ssx3_player_presentation_acquire(g,numerator,denominator,0,&frame,wake);if(e)return e;
- e=ssx3_gameplay_overlay_ready(*slot,r,paused?g->scene_frame.pause_row:g->schedule.input_row);
+ int e=interval?ssx3_player_presentation_interval(g,0,&frame):ssx3_player_presentation_acquire(g,numerator,denominator,0,&frame,wake);if(e)return e;
+ e=ssx3_gameplay_overlay_ready(*slot,r,interval?g->scene_frame.interval_row:g->schedule.input_row);
  if(e){ssx3_player_presentation_release(&frame);return e;}
  unsigned char ready=0;
  if(!ssx3_renderer_frame_ready(rp->renderer,&ready)||!ready){
@@ -163,7 +171,7 @@ int ssx3_native_gameplay_scene_sample(struct ssx3_native_gameplay_state *g,uint3
   ssx3_native_renderer_sample_frame(r,&rp->renderer->commands);
   e=r->native_error;
  }
- if(!e&&paused)g->scene_frame.pause_slot=present_slot;
+ if(!e&&interval)g->scene_frame.interval_slot=present_slot;
  if(e&&admitted){
   if(e==EAGAIN||e==EBUSY)e=EIO;
   g->production_draw_error=e;
@@ -305,11 +313,21 @@ static int scene_submit_visuals(struct ssx3_native_gameplay_state *g)
  g->scene_frame.transition=g->process->movie_overlay.active!=0;
  struct ssx3_gameplay_overlay **overlay=ssx3_player_overlay_slot(g->schedule.effects);
  if(overlay)ssx3_gameplay_overlay_release(overlay);
- ssx3_gameplay_overlay_release(&g->scene_frame.pause_overlay);
+ ssx3_gameplay_overlay_release(&g->scene_frame.interval_overlay);
  int paused=g->pause_frame.stack_owned&&(g->process->camera.frame_flags&1u)&&!g->pause_restart_inflight;
- if(paused)overlay=&g->scene_frame.pause_overlay;
+ int event=!paused&&g->players&&(g->players->state==3||g->players->state==6)&&
+   !g->pause_frame.stack_owned&&!g->pause_restart_inflight&&!g->scene_frame.transition&&
+   !g->replay_restore_active&&!g->replay_restore_damaged&&!g->state_service.pending&&g->schedule.frame_limit>60;
+ g->scene_frame.event_state=event?(unsigned)g->players->state:0;
+ if(!event)ssx3_player_event_history_release(g);
+ int interval_error=0;
+ if(paused||event){
+  overlay=&g->scene_frame.interval_overlay;
+  uint64_t wake=0;
+  interval_error=ssx3_native_present_slot(g->schedule.frame_limit,&g->scene_frame.interval_slot,&wake);
+ }
  unsigned bank=(unsigned)(r->frame_number%2);
- int capture=g->schedule.frame_limit>60&&(paused||((g->schedule.active||g->schedule.presentation_active)&&!g->schedule.suspended))&&overlay&&!g->scene_frame.transition&&
+ int capture=g->schedule.frame_limit>60&&(paused||event||((g->schedule.active||g->schedule.presentation_active)&&!g->schedule.suspended))&&overlay&&!g->scene_frame.transition&&
   bank<2&&!rp->renderer->commands.bank[bank].used;
   if(g->scene_frame.transition)e=ssx3_native_gameplay_draw_transition_views(g);else e=ssx3_native_gameplay_scene_views(g);if(e){fprintf(stderr,"SCENE_DRAW_FAILURE line=%d error=%d transition=%u stage=%u native=%d\n",__LINE__,e,g->scene_frame.transition,g->scene_frame.stage,r->native_error);return e;}
   size_t begin=capture?rp->renderer->commands.bank[bank].used:0;
@@ -324,13 +342,13 @@ static int scene_submit_visuals(struct ssx3_native_gameplay_state *g)
   }
   if(g->scene_frame.transition){memset(r->clear_color_rgb,0,sizeof r->clear_color_rgb);int32_t saved=g->process->debug_enable_30a5c4;g->process->debug_enable_30a5c4=0;ssx3_native_renderer_frame(r,&rp->renderer->commands);g->process->debug_enable_30a5c4=saved;}
   else{
-   if(capture&&(paused||g->schedule.aligned)&&!r->native_error){
-    uint64_t wake=0;
-    int error=paused?ssx3_native_present_slot(g->schedule.frame_limit,&g->scene_frame.pause_slot,&wake):0;
-    if(!error)error=ssx3_gameplay_overlay_capture(overlay,r,&rp->renderer->commands,begin,first,paused?++g->scene_frame.pause_row:g->schedule.input_row);
-    if(paused){
-     if(ssx3_frame_profile_enabled())ssx3_frame_profile_log("NATIVE_PAUSE_FRAME row=%llu limit=%u result=%d\n",
-      (unsigned long long)g->scene_frame.pause_row,g->schedule.frame_limit,error);
+   int interval=paused||g->scene_frame.event_state;
+   if(capture&&(interval||(!event&&g->schedule.aligned))&&!r->native_error){
+    int error=interval_error;
+    if(!error)error=ssx3_gameplay_overlay_capture(overlay,r,&rp->renderer->commands,begin,first,interval?++g->scene_frame.interval_row:g->schedule.input_row);
+    if(interval){
+     if(ssx3_frame_profile_enabled())ssx3_frame_profile_log(paused?"NATIVE_PAUSE_FRAME row=%llu limit=%u result=%d\n":"NATIVE_EVENT_FRAME row=%llu limit=%u result=%d\n",
+      (unsigned long long)g->scene_frame.interval_row,g->schedule.frame_limit,error);
     }else if(error){g->schedule.presentation_error=error;g->schedule.aligned=0;}
    }
    ssx3_native_renderer_frame(r,&rp->renderer->commands);

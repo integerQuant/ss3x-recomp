@@ -19,7 +19,13 @@ static int video_layout(void)
   struct ssx3_fe_video_layout layout=ssx3_fe_video_layout(width,height);
   float span=layout.right-layout.left;
   if(!i&&(layout.left!=70.0f||span!=522.0f||layout.value_x!=378.0f||layout.help_width!=326.0f))return __LINE__;
-  if(span<=prior||layout.left<40.0f||layout.value_x<=373.0f||layout.right-layout.value_x<214.0f||
+  float margin=ssx3_widescreen_margin(width,height);
+  float menu=ssx3_fe_menu_offset(0x08065fde,0x53c55,margin);
+  float pause=ssx3_fe_menu_offset(0x05a57e05,0x53c55,margin);
+  if(menu!=ssx3_fe_menu_offset(0x08065fde,0x6ec,margin)||pause!=ssx3_fe_menu_offset(0x05a57e05,0x064e4980,margin)||
+     (!i&&(menu!=0||pause!=0))||(i&&(menu<=0||pause>=0||ssx3_fe_menu_offset(0x05a57e05,0x09cbb693,margin)<=0||
+     ssx3_fe_menu_offset(0x08065fde,0x04a4bda3,margin)>=0||span<522+margin*1.7f)))return __LINE__;
+  if(span<=prior||layout.left<40.0f-margin||layout.right>608.0f+margin||layout.value_x<=373.0f||layout.right-layout.value_x<214.0f||
      layout.help_x+layout.help_width>layout.button_x-30.0f||layout.button_x+143.0f>layout.right)return __LINE__;
   if(i){
    if(layout.label_x>=368||layout.value_x<=378||layout.row_scale<=0.6f)return __LINE__;
@@ -65,6 +71,7 @@ int ssx3_test_video_preferences(void)
  size_t at=0;while(at<sizeof legacy-1){ssize_t n=write(fd,legacy+at,sizeof legacy-1-at);if(n<0&&errno==EINTR)continue;if(n<=0){close(fd);return __LINE__;}at+=(size_t)n;}
  if(close(fd))return __LINE__;
  unsigned loaded=0;if(ssx3_host_video_preferences_load(&q,&loaded)||!loaded||q.physics_hz!=60||q.frame_limit!=60||!ssx3_host_video_preferences_equal(&p,&q))return __LINE__;
+ q.quality.terrain_detail=SSX3_HOST_TERRAIN_MAXIMUM;
  q.physics_hz=90;q.frame_limit=400;unsigned committed=0;
  if(ssx3_host_video_preferences_save(&q,&committed)||!committed)return __LINE__;
  loaded=0;if(ssx3_host_video_preferences_load(&p,&loaded)||!loaded||!ssx3_host_video_preferences_equal(&p,&q))return __LINE__;

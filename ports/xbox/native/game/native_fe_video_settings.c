@@ -193,7 +193,7 @@ static int refresh(struct video_context *v,struct ssx3_host_video_snapshot *s)
  static const char *const quality_labels[]={"Texture filtering","Texture mip bias","Brightness","Anti-aliasing","Restore defaults","Apply","Back"};
  static const char *const quality_help[]={"Anisotropic filtering improves texture clarity at shallow angles.","Negative is sharper but may shimmer. Positive is softer. Original keeps the game's bias.","Adjust brightness while preserving the game's color curve. 100% is Original.","Choose an available edge smoothing method.","Restore Original image quality. Select Apply to use it.","Try these settings before saving them.","Back to Settings. Changes stay pending."};
  static const char *const world_labels[]={"Terrain detail","Restore defaults","Apply","Back"};
- static const char *const world_help[]={"High keeps detailed terrain visible farther away. Low reduces detail sooner.","Restore the original terrain detail policy. Select Apply to use it.","Try these settings before saving them.","Back to Settings. Changes stay pending."};
+ static const char *const world_help[]={"Maximum keeps full detail on all visible terrain. High extends the detail range.","Restore the original terrain detail policy. Select Apply to use it.","Try these settings before saving them.","Back to Settings. Changes stay pending."};
  static const char *const performance_labels[]={"Physics rate","Frame limit","Apply","Back"};
  static const char *const performance_help[]={"60 Hz is the original rate. Changes start on the next course.","Set the gameplay FPS limit. VSync can cap it at the display refresh rate.","Try these settings before saving them.","Back to Settings. Changes stay pending."};
  static const char *const overview_labels[]={"Display","Image quality","World detail","Performance","Apply","Back"};
@@ -203,7 +203,7 @@ static int refresh(struct video_context *v,struct ssx3_host_video_snapshot *s)
  unsigned rows=page_rows(v),value_count=page_values(v);
  if(v->selected>=rows)v->selected=0;
  for(unsigned i=0;i<rows;i++)labels[i]=page_labels[i];
- static const char *const terrain[]={"Original","Low","High"};
+ static const char *const terrain[]={"Original","Low","High","Maximum"};
  static const char *const aa[]={"Off","SSAA 2x (4 samples)","FXAA","SMAA","MSAA 2x","MSAA 4x"};
  unsigned preset=(unsigned)s->edited.quality.terrain_detail,aa_index=(unsigned)s->edited.quality.antialiasing;
  const char *detail=page_help[v->selected];
@@ -280,7 +280,7 @@ static int refresh(struct video_context *v,struct ssx3_host_video_snapshot *s)
   else if(v->error)detail=strings[VIDEO_ERROR];
   else if(s->phase!=SSX3_HOST_VIDEO_IDLE)detail=strings[VIDEO_APPLYING];
  }
- e=line_update(v,0,confirming?"Keep video settings?":"Settings",68,43,0.85f,500,1,0);if(e)return e;
+ e=line_update(v,0,confirming?"Keep video settings?":"Settings",layout.help_x,43,0.85f,500,1,0);if(e)return e;
  for(unsigned i=0;i<VIDEO_ROWS;i++){float y=ssx3_fe_video_row_y(&layout,i)+(layout.pitch-24.0f)*0.5f;
   e=line_update(v,1+i,labels[i],layout.label_x,y,layout.row_scale,layout.label_x-layout.left-5.0f,i==v->selected,0);if(e)return e;
   if(i<VIDEO_VALUES){char value[128];
@@ -436,7 +436,7 @@ static int video_actions(struct video_context *v,const struct ssx3_host_video_sn
     else {size_t current=0;for(size_t i=0;i<SSX3_FRAME_LIMIT_COUNT;i++)if(rates[i]==q.frame_limit)current=i;q.frame_limit=rates[cycle(current,1,SSX3_FRAME_LIMIT_COUNT,direction)];}
     e=ssx3_host_video_settings_edit(backend(v),&q);}
    else if(v->page==VIDEO_WORLD){struct ssx3_host_video_preferences q=s.edited;
-    static const enum ssx3_host_terrain_detail levels[]={SSX3_HOST_TERRAIN_LOW,SSX3_HOST_TERRAIN_ORIGINAL,SSX3_HOST_TERRAIN_HIGH};size_t current=0;
+    static const enum ssx3_host_terrain_detail levels[]={SSX3_HOST_TERRAIN_LOW,SSX3_HOST_TERRAIN_ORIGINAL,SSX3_HOST_TERRAIN_HIGH,SSX3_HOST_TERRAIN_MAXIMUM};size_t current=0;
     for(size_t i=0;i<SSX3_HOST_TERRAIN_COUNT;i++)if(levels[i]==q.quality.terrain_detail)current=i;
     q.quality.terrain_detail=levels[cycle(current,1,SSX3_HOST_TERRAIN_COUNT,direction)];e=ssx3_host_video_settings_edit(backend(v),&q);}
    else {struct ssx3_host_video_preferences q=s.edited;

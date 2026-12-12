@@ -1,5 +1,6 @@
 #include "native_ui_group.h"
 #include "native_ui_context.h"
+#include "native_fe_menu_layout.h"
 #include "native_ui_screen.h"
 #include "native_renderer_numeric.h"
 #include "native_renderer.h"
@@ -9,8 +10,9 @@ static void draw(struct ssx3_ui_object *object,struct ssx3_renderer *renderer,
 {
  struct ssx3_ui_group *group=(struct ssx3_ui_group *)object;
  float margin=ssx3_fe_menu_margin(renderer);
- float spread=0.62f*margin;
- if(spread>0.0f&&object->position[0]>=420.0f&&object->position[0]<=435.0f&&object->position[1]==370.0f&&
+ float left=ssx3_fe_menu_left(margin),spread=ssx3_fe_menu_right(margin);
+ uint32_t asset=object->screen?object->screen->asset_id:0;
+ if(spread>0.0f&&asset!=0x05a57e05&&asset!=0x061777d3&&object->position[0]>=420.0f&&object->position[0]<=435.0f&&object->position[1]==370.0f&&
     (object->identifier==UINT32_C(0x06196af3)||object->identifier==UINT32_C(0x0069acf4)||
      object->identifier==UINT32_C(0x09cbb693)||object->identifier==UINT32_C(0x09cb6f33)))x+=spread;
  for(struct ssx3_ui_object *child=group->first;child;child=child->next){
@@ -22,22 +24,46 @@ static void draw(struct ssx3_ui_object *object,struct ssx3_renderer *renderer,
     uint32_t id=child->identifier;
     if(object->identifier==UINT32_C(0x0f92bfd3)&&id==UINT32_C(0x0af96be2)&&
        child_x+child->position[0]>=640.0f)continue;
-    if(object->identifier==UINT32_C(0x0a7f2263)){
-     if(id==UINT32_C(0x01e3c8b4))child->scale[0]*=1.0f+spread/325.0f;
-     if(id==UINT32_C(0x06884d63)&&child->position[0]>400.0f)child_x+=spread;
+    if(object->identifier==0x0a7f2263){
+     if(id==0x0d678c27||id==0x0a1e9894)child_x+=left;
+     if(id==0x01e3c8b4||id==0x0c972085){
+      child_x+=left;child->scale[0]*=1.0f+(spread-left)/(id==0x01e3c8b4?325.0f:436.0f);
+     }
+     if(id==0x06884d63)child_x+=child->position[0]>400.0f?spread:left;
+     if(id==0x0122a8e5&&asset==0x08065fde){
+      child_x+=left;child->scale[0]+=(ssx3_fe_menu_split(margin)-left)/300.0f;
+     }
     }
-    uint32_t asset=object->screen?object->screen->asset_id:0;
-    if(object->identifier==UINT32_C(0x0b626874)&&asset!=UINT32_C(0x0ca31fa2)&&
-       asset!=UINT32_C(0x08065fde)&&asset!=UINT32_C(0x0437fec5)){
-     if(id==UINT32_C(0x00acd7a5))child->scale[0]*=1.0f+spread/241.0f;
-     if(id==UINT32_C(0x0aba3a9f)||id==UINT32_C(0x0cf89245))child_x+=spread;
+    if(object->identifier==0x0b626874){
+     if(id==0x0a791585)child_x+=left;
+     if(id==0x00acd7a5){child_x+=left;child->scale[0]*=1.0f+(spread-left)/241.0f;}
+     if(id==0x0aba3a9f||id==0x0cf89245)child_x+=spread;
+    }
+    if(asset==0x083df9d4&&object->screen->context&&object->screen->context->identity==28){
+     if(object->identifier==0x0c5b56f4){
+      if(id==0x6ec){child_x+=left;child->scale[0]*=1.0f+(spread-left)/522.0f;}
+      if(id==0x046fd665)child_x+=0.44f*margin;
+     }
+     if(object->identifier==0x05c5de78){
+      float ratio=(spread-left)/522.0f;
+      child_x+=left+(child->position[0]-5.0f)*ratio;child->scale[0]*=1.0f+ratio;
+     }
+    }
+    if(((asset==0x067aafb3||asset==0x063496a4)&&object->identifier==0x6894)||
+       (asset==0x5380&&object->identifier==0x006cb894)||
+       (asset==0x0cee25e5&&object->identifier==0x687))
+     child_x+=ssx3_fe_menu_offset(asset,id,margin);
+    if(asset==0x0cee25e5&&object->identifier==0x0b5245f4){
+     if(id==0x07a122e7){child_x-=margin;child->scale[0]*=1.0f+margin/456.0f;}
+     if(id==0x0cbb69a7){float ratio=margin/314.0f;child_x-=345.0f*ratio;child->scale[0]*=1.0f+ratio;}
     }
     if(object->identifier==UINT32_C(0x0e75f658)&&asset==UINT32_C(0x067aafb3)){
      float ratio=margin*0.0021f;
      child_y+=(child_y+child->position[1]-80.0f)*ratio;child->scale[1]*=1.0f+ratio;
     }
-    if(object->identifier==UINT32_C(0x05c5de78)&&asset==UINT32_C(0x08065fde)){
-     float ratio=margin*0.0015f*309.0f/518.0f;
+    if(object->identifier==0x05c5de78&&(asset==0x08065fde||asset==0x0c23e1a2||asset==0x0437fec5)){
+     float extra=asset==0x08065fde?ssx3_fe_menu_split(margin)+margin*0.0015f*309.0f:0.72f*margin;
+     float ratio=(extra-left)/(asset==0x0437fec5?578.0f:518.0f);
      child_x+=(child->position[0]-5.0f)*ratio;child->scale[0]*=1.0f+ratio;
     }
    }

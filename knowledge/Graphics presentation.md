@@ -298,20 +298,18 @@ handoff, recovery and shutdown qualification remain open.
 
 ## World detail
 
-The terrain geometry path has an existing distance-based selector with sixteen
-neighbor-edge index families. World Detail adds Low, Original and High presets
-without increasing visibility distance. Original keeps the authored threshold and
-arithmetic; Low uses half that threshold and High one-and-a-half. These are PC
-policy choices, not newly identified retail modes or measured performance presets.
-The existing fine/coarse grid families and asset/cache readers remain responsible
-for geometry. No collision mesh, actor activation, stream request or clock changes.
+[Terrain detail](../ports/xbox/native/game/native_terrain_lod.c) selects one
+of sixteen edge patterns on the existing grid. Original uses the authored
+distance. Low halves it and High extends it by half. Maximum selects the
+finest pattern on every visible patch, including the farthest loaded terrain.
+The camera, fog, streaming, collision and actor activation keep their ranges.
+Maximum can increase triangle cost.
 
-A scene-frame snapshot fixes the selected preset across all views and pending
-continuations. Geometry uses the selected threshold; the original squared-distance
-sort priority and effect-eligibility mask remain separate. Shared cached vertices
-are independent of the selected index family and need no quality invalidation.
-The native World Detail page shares staged Apply/Keep/Revert and version-7 host
-persistence. World defaults restore terrain only; Image Quality defaults preserve it.
+Every view of a scene uses the same preset. Sorting and effect eligibility
+use the original distance and mask. The cached vertices serve every pattern.
+World Detail shares Apply, Keep and Revert with the other display settings.
+Existing profile values keep their meanings. World defaults restore Original.
+Image Quality defaults leave terrain alone.
 
 The final visual detail effect now connects the [gameplay manager](../ports/xbox/native/game/native_gameplay_final_managers.c)
 to the existing [deferred point worker](../ports/xbox/native/game/native_weather.c).
@@ -814,6 +812,24 @@ input and menu logic on their existing clocks. Movie transitions and
 unavailable snapshots can still decline a redraw. The local launcher reports
 pause captures, extra submissions and Vulkan acceptance separately. Compare
 the next owner profile at the same settings before claiming an FPS gain.
+
+## Starting wall draw cost
+
+At a 144 FPS target the first 90 Hz countdown in an owner trace averaged
+136.7 Vulkan presentations per second. Replay averaged 123.0. The wall
+typically required seven target changes and nine batches per draw with
+six riders. The one-rider section used two changes and four batches.
+The early draw stage took about 3.24 ms at the wall and 1.26 ms away.
+
+The [player renderer](../ports/xbox/native/game/native_player_manager_draw.c)
+retains the opponent shadow images and their projections between regular
+updates at a single-player start gate. Extra draws check the input row,
+epoch, rider, scene, cut, mode, renderer and image identity before reuse.
+A miss captures a fresh shadow. Release occurs on replacement, update
+or shutdown. Rider meshes and the human shadow still render every frame.
+Split views and racing keep independent captures. The debug report separates
+event phases and counts actual reuse. The performance change requires
+a new owner measurement.
 
 ## Air motion and Vulkan pacing
 

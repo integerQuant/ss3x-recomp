@@ -8,6 +8,7 @@
 #include "native_hud_layout.h"
 #include "native_fixed_clock.h"
 #include "native_widescreen.h"
+#include "native_terrain_lod.h"
 #include "native_frame_packet.h"
 #include "native_glyph_producer.h"
 #include "native_graphics_owner.h"
@@ -292,6 +293,24 @@ static int lens_timing(void)
  }
  return 1;
 }
+static int maximum_terrain(void)
+{
+ struct ssx3_terrain_lod original,maximum;
+ if(!ssx3_terrain_lod_init(&original,6000,SSX3_HOST_TERRAIN_ORIGINAL)||
+    !ssx3_terrain_lod_init(&maximum,6000,SSX3_HOST_TERRAIN_MAXIMUM))return 0;
+ float origin[4]={0,0,0,1};
+ for(unsigned i=0;i<3;i++){
+  float x=i==0?0.0f:i==1?6000.0f:40000.0f;
+  float corners[12]={x,0,0,x,100,0,x+100,100,0,x+100,0,0};
+  float original_fade,fade;
+  uint32_t original_visual,original_geometry,visual,geometry;
+  ssx3_terrain_lod_select(&original,corners,origin,&original_geometry,&original_visual,&original_fade);
+  ssx3_terrain_lod_select(&maximum,corners,origin,&geometry,&visual,&fade);
+  if(visual!=original_visual||visual!=original_geometry||fade!=original_fade||geometry!=0x08080808u||
+     (!i&&geometry!=visual)||(i==2&&geometry==visual))return 0;
+ }
+ return 1;
+}
 static int sampled_views(void)
 {
  const float basis[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
@@ -313,6 +332,16 @@ static int sampled_views(void)
   views.camera[i].projection[1]=1;views.camera[i].projection[2]=1000;
   views.viewport[i][0]=0.5f*i;
  }
+ struct ssx3_game_view_snapshot end=views,blended;
+ end.camera[1].position[0]=80;end.camera[0].orientation[3]=-1;
+ if(ssx3_game_view_snapshot_blend(&views,&end,basis,0.25f,&blended)||blended.camera[1].position[0]!=20||
+    fabsf(blended.camera[0].orientation[3])!=1.0f||views.camera[1].position[0]!=0)return 0;
+ end.controller[1]++;
+ if(ssx3_game_view_snapshot_blend(&views,&end,basis,0.5f,&blended)!=ESTALE)return 0;
+ end=views;end.viewport[0][0]=0.1f;
+ if(ssx3_game_view_snapshot_blend(&views,&end,basis,0.5f,&blended)!=ESTALE)return 0;
+ end=views;end.camera[0].target_projection[0]=2;
+ if(ssx3_game_view_snapshot_blend(&views,&end,basis,0.5f,&blended)!=ESTALE)return 0;
  if(ssx3_game_view_history_sample(&history,0,&sample)!=EAGAIN)return 0;
  unsigned earlier=0,later=0;
  for(uint64_t frame=0;frame<=1800;frame++){
@@ -757,7 +786,7 @@ int ssx3_test_menu_physics_pose(void)
 {
  struct ssx3_menu_mesh_scene *scene=NULL;struct ssx3_menu_physics_pose old={0},current={0},stale={0},next={0};
  struct ssx3_menu_pose_snapshot *sample=NULL;int ok=0;
- if(!ssx3_native_numeric_thread_init()||!flight_samples()||!replay_chase_cameras()||!loading_layout()||!scripted_wall()||!wide_hud()||!overlay_indices()||!packet_lifetime()||!overlay_lifetime()||!snowfall_sampling()||!window_pacing()||!frame_timing()||!lens_timing()||!sampled_views()||!sampled_view_rates()||!coupled_views()||!rider_sampling()||!board_sampling()||!ribbon_sampling()||!particle_sampling()||!ssx3_menu_mesh_scene_construct(&scene))goto done;
+ if(!ssx3_native_numeric_thread_init()||!flight_samples()||!replay_chase_cameras()||!maximum_terrain()||!loading_layout()||!scripted_wall()||!wide_hud()||!overlay_indices()||!packet_lifetime()||!overlay_lifetime()||!snowfall_sampling()||!window_pacing()||!frame_timing()||!lens_timing()||!sampled_views()||!sampled_view_rates()||!coupled_views()||!rider_sampling()||!board_sampling()||!ribbon_sampling()||!particle_sampling()||!ssx3_menu_mesh_scene_construct(&scene))goto done;
  scene->pose_count=1;scene->pose_current=calloc(1,sizeof *scene->pose_current);scene->scaled_pose=calloc(1,sizeof *scene->scaled_pose);
  scene->bone_transforms=calloc(1,sizeof *scene->bone_transforms);scene->weight_count=2;
  scene->weights=calloc(2,sizeof *scene->weights);scene->weight_initialized=calloc(2,1);

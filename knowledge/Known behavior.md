@@ -171,6 +171,18 @@ middle step of each three-step cycle loses 5.56 ms of travel. The next
 step catches up. [Flight sampling](Gameplay%20frames.md#airborne-presentation)
 now includes that fraction at 90 Hz. The original 60 Hz rule is intact.
 
+## Event presentation gaps
+
+The Xbox event script and results logic run on the original game clock.
+The port previously offered independent draws during racing and pause
+but lost them before the start gate and after the finish. One owner trace
+showed 60.05 and 60.29 draws per second in those phases at a limit of 144.
+
+[Scene presentation](Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics)
+now draws between these updates when a complete scene is available. The
+original 60 FPS setting bypasses the new path. Check both phases and
+[countdown cost](Graphics%20presentation.md#starting-wall-draw-cost) in play.
+
 ## Starting wall riders
 
 The owner saw missing riders in Snow Jam and riders tilted into the floor

@@ -225,7 +225,9 @@ void ssx3_ui_mesh_draw(struct ssx3_ui_mesh *m,struct ssx3_renderer *r,
        (m->object.identifier==UINT32_C(0x007df0a5)&&v[0][0]==460.0f&&v[1][0]==661.0f&&
         v[0][1]==-270.0f&&v[2][1]==229.0f&&ox>=-24.0f&&ox<=0.0f))&&
       v[2][0]==v[1][0]&&v[3][0]==v[0][0]&&v[1][1]==v[0][1]&&v[3][1]==v[2][1]){
-    v[1][0]=v[2][0]=right-ox;
+    float extension=margin<108.0f?margin:108.0f;
+    v[0][0]=v[3][0]=v[0][0]+extension*0.46f;
+    v[1][0]=v[2][0]=right-ox+extension*1.5f;
    }
    static const uint8_t footer[]={1,0,5,3,2,1,4,3,1,4,1,5};
    if(m->object.identifier==UINT32_C(0x01702662)&&m->vertex_count==6&&m->triangle_count==4&&

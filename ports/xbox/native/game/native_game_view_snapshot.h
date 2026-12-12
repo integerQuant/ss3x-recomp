@@ -9,6 +9,7 @@ struct ssx3_game_view_snapshot {
  int32_t controller[2];
  uint32_t count;
 };
+int ssx3_game_view_snapshot_blend(const struct ssx3_game_view_snapshot *,const struct ssx3_game_view_snapshot *,const float [16],float,struct ssx3_game_view_snapshot *);
 int ssx3_game_view_snapshot_capture(const struct ssx3_native_game_view_layout *,struct ssx3_game_view_snapshot *);
 struct ssx3_game_view_history {
  struct ssx3_game_view_snapshot frames[3];

@@ -31,6 +31,10 @@ static void draw(struct ssx3_ui_object *object,struct ssx3_renderer *renderer,
   struct ssx3_ui_object *child=i?pair->second:pair->first;
   if(child){float translated_y=ssx3_native_original_add_f32(y,object->position[1]);
    float translated_x=ssx3_native_original_add_f32(x,object->position[0]);
+   if(object->screen&&object->screen->asset_id==0x083df9d4)
+    translated_x+=(i?0.44f:-0.26f)*ssx3_fe_menu_margin(renderer);
+   if(object->screen&&object->screen->asset_id==0x061777d3)
+    translated_x+=(i?0.52f:-0.52f)*ssx3_fe_menu_margin(renderer);
    child->node_ops->draw(child,renderer,banks,translated_x,translated_y);
    if(ssx3_renderer_has_error(renderer))return;
   }

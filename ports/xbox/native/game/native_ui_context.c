@@ -1,4 +1,5 @@
 #include "native_ui_context.h"
+#include "native_fe_menu_layout.h"
 #include "native_ui_screen.h"
 #include "native_ui_menu.h"
 #include "native_ui_text.h"
@@ -42,9 +43,15 @@ static void restore_row(struct menu_row row)
 }
 int ssx3_fe_menu_row_bounds(struct ssx3_ui_object *object,unsigned index,const struct ssx3_renderer *r,float bounds[4])
 {
- struct menu_row row=place_row(object,index,ssx3_fe_menu_margin(r));
+ float margin=ssx3_fe_menu_margin(r);
+ struct menu_row row=place_row(object,index,margin);
  int ok=ssx3_ui_text_line_bounds((const struct ssx3_ui_text *)object,bounds);
- restore_row(row);return ok;
+ restore_row(row);
+ if(ok&&margin>0.0f&&object->screen&&object->parent){
+  float shift=ssx3_fe_menu_offset(object->screen->asset_id,object->parent->identifier,margin);
+  bounds[0]+=shift;bounds[2]+=shift;
+ }
+ return ok;
 }
 
 static void draw_menu(struct ssx3_ui_screen *s,struct ssx3_renderer *r,struct ssx3_command_banks *banks)
