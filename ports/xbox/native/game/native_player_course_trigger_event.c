@@ -7,6 +7,7 @@
 #include "native_game_view_controller.h"
 #include "native_renderer_numeric.h"
 #include <errno.h>
+#include <stdio.h>
 static int32_t selection(int32_t value)
 {
  static const int8_t first[11]={0,2,1,4,7,5,6,3,8,10,9};
@@ -34,7 +35,9 @@ int ssx3_course_trigger_event_dispatch(const struct ssx3_course_trigger_event *e
   double ratio=ssx3_native_pc24_divide_memory(ssx3_native_pc24_load_extended(1.0f),duration);
   blend=ssx3_native_pc24_store_extended(ssx3_native_pc24_mul_extended(ratio,0x1.111112p-6f));
  }
- if(event->type==1||event->type==2)
-  return ssx3_game_view_controller_select_event(controller,event->type==1?0x5b:0x5c,event,blend,g->players->tick);
- return ssx3_game_view_controller_select(controller,selection(event->selection),0,blend,g->players->tick);
+ int32_t camera=event->type==1?0x5b:event->type==2?0x5c:selection(event->selection);
+ int e=event->type?ssx3_game_view_controller_select_event(controller,camera,event,blend,g->players->tick):
+  ssx3_game_view_controller_select(controller,camera,0,blend,g->players->tick);
+ if(e)fprintf(stderr,"COURSE_CAMERA_FAILURE tick=%u rider=%d type=%d camera=%d error=%d\n",g->players->tick,p->selection_index,event->type,camera,e);
+ return e;
 }

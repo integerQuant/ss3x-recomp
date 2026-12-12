@@ -2,6 +2,7 @@
 #include "native_world_audio_event.h"
 #include "native_world_audio_group.h"
 #include "native_game_process_context.h"
+#include "native_map_textures.h"
 #include "native_first_state_owner.h"
 #include "native_game_process_input.h"
 #include "native_process_startup.h"
@@ -167,6 +168,10 @@ int ssx3_native_outer_process_retire_renderer(struct ssx3_native_outer_process *
     if(!child.completed)return error?error:EBUSY;}
    /* Failed load/cleanup retains real process-owned file/backing here. No
     * frontend, worker or scene borrower remains at this shutdown boundary. */
+   if(in->process->map_textures){
+    error=ssx3_map_textures_release_all(in->process->map_textures);if(error)return error;
+    error=ssx3_map_textures_reset(in->process->map_textures);if(error)return error;
+   }
    if(o->light_palette.asset.opened||o->light_palette.source.bytes||o->light_palette.source.file){
     if(!ssx3_scene_light_palette_file_close(&o->light_palette,in->files))
      return o->light_palette.source.result.native_error?o->light_palette.source.result.native_error:EIO;

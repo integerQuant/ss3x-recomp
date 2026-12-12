@@ -59,7 +59,7 @@ int ssx3_player_air_physics_first(struct ssx3_player *p,const struct ssx3_player
  e=ssx3_player_environment_impulse(p,s);if(e)return e;
  const struct ssx3_render_world *w=s->render_world;
  struct ssx3_player_contact_physics *contact=p->contact_physics;
- e=ssx3_player_contact_physics_sample(contact,s->world,w,elapsed,p->motion.position,p->velocity);if(e)return e;
+ e=ssx3_player_contact_physics_sample(contact,s->world,w,time.rate,elapsed,p->motion.position,p->velocity);if(e)return e;
  memcpy(p->surface_normal,p->board_transform+8,16);
  memcpy(p->reset.vector_430,w->zero_vector,16);
  if(contact->state==1||contact->state==3){

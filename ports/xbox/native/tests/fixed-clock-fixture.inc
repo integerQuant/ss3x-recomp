@@ -54,7 +54,7 @@ static void fc_tick(void *p)
 }
 static void fc_presentation(void)
 {
- const uint32_t rates[]={30,60,90,120,144,165,180,240};
+ const uint32_t rates[]={30,60,90,120,144,165,180,240,400};
  const uint64_t origin=123456789,second=1000000000;
  struct ssx3_native_fixed_clock anchored={0};
  FC_CHECK(!ssx3_native_fixed_clock_from_step(&anchored,origin+16666667,1,60));

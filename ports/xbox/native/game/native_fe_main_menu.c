@@ -212,7 +212,7 @@ static int desktop_main(struct ssx3_fe_main_menu *menu,struct ssx3_native_ui_inp
  else if(event.kind==SSX3_MENU_ACCEPT){activate=list->selected==child;}
  else if(event.kind==SSX3_MENU_POINTER||event.kind==SSX3_MENU_CLICK){
   float bounds[4],x,y,px,py;if(!prepare_draw(menu,error))return 0;
-  if(!ssx3_ui_text_line_bounds((const struct ssx3_ui_text *)child,bounds))return 1;
+  if(!ssx3_fe_menu_row_bounds(child,index-list->window_start,menu->frontend->process->renderer,bounds))return 1;
   bounds[0]-=12.0f;bounds[2]+=12.0f;bounds[1]-=4.0f;bounds[3]+=4.0f;
   if(ssx3_ui_pointer_map(menu->frontend->process->renderer,&event,event.x,event.y,&x,&y))return 1;
   if(x>=bounds[0]&&x<=bounds[2]&&y>=bounds[1]&&y<=bounds[3]){

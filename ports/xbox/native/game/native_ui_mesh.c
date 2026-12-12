@@ -208,7 +208,8 @@ void ssx3_ui_mesh_draw(struct ssx3_ui_mesh *m,struct ssx3_renderer *r,
   }
  }
  if(m->triangles&&m->colors&&m->triangle_indices&&r->graphics&&r->graphics->color_target==r->default_color_target&&
-    (m->object.identifier==UINT32_C(0x00ab3c45)||m->object.identifier==UINT32_C(0x01702662))){
+    (m->object.identifier==UINT32_C(0x00ab3c45)||m->object.identifier==UINT32_C(0x007df0a5)||
+     m->object.identifier==UINT32_C(0x01702662))){
   float margin=ssx3_widescreen_margin(r->graphics->default_width,r->graphics->default_height);
   if(margin>0.0f){
    float left=-margin,right=640.0f+margin;
@@ -218,8 +219,11 @@ void ssx3_ui_mesh_draw(struct ssx3_ui_mesh *m,struct ssx3_renderer *r,
    }
    float ox=parent_x+m->object.position[0],oy=parent_y+m->object.position[1];
    float (*v)[3]=m->scaled_positions;
-   if(m->object.identifier==UINT32_C(0x00ab3c45)&&m->vertex_count==4&&m->triangle_count==2&&right>641.0f&&
-      v[0][0]+ox==361.0f&&v[1][0]+ox==641.0f&&v[0][1]+oy==0.0f&&v[2][1]+oy==480.0f&&
+   if(m->vertex_count==4&&m->triangle_count==2&&right>v[1][0]+ox&&
+      ((m->object.identifier==UINT32_C(0x00ab3c45)&&v[0][0]+ox==361.0f&&v[1][0]+ox==641.0f&&
+        v[0][1]+oy==0.0f&&v[2][1]+oy==480.0f)||
+       (m->object.identifier==UINT32_C(0x007df0a5)&&v[0][0]==460.0f&&v[1][0]==661.0f&&
+        v[0][1]==-270.0f&&v[2][1]==229.0f&&ox>=-24.0f&&ox<=0.0f))&&
       v[2][0]==v[1][0]&&v[3][0]==v[0][0]&&v[1][1]==v[0][1]&&v[3][1]==v[2][1]){
     v[1][0]=v[2][0]=right-ox;
    }
@@ -228,6 +232,8 @@ void ssx3_ui_mesh_draw(struct ssx3_ui_mesh *m,struct ssx3_renderer *r,
       !memcmp(m->triangle_indices,footer,sizeof footer)&&ox<=0.0f&&ox>=-64.0f&&left<ox&&
       v[0][0]==0.0f&&v[1][0]==26.0f&&v[5][0]==0.0f&&v[2][0]==513.0f&&v[3][0]==444.0f&&v[4][0]==57.0f){
     v[0][0]=v[5][0]=left-ox;v[1][0]=left-ox+26.0f;
+    float extra=0.36f*(margin>108.0f?108.0f:margin);
+    v[2][0]+=extra;v[3][0]+=extra;
    }
   }
  }

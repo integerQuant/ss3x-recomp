@@ -354,10 +354,11 @@ frame cost, live recovery and broader world/effect parity remain open.
 
 ## Independent render resolution
 
-The native Video screen now stages **Render resolution** independently of output
-resolution: 640×480, 960×720, 1280×960, 1600×1200, 1920×1440 and 2560×1920, bounded
-by actual GPU image/framebuffer/viewport limits. These are 50–200% of the default
-2× rendering for the 4:3 reference. Aspect-specific sizes are described below.
+Settings → Display stages **Render resolution** independently of output
+resolution. The 4:3 presets are 640×480, 960×720, 1280×960, 1600×1200,
+1920×1440, 2560×1920 and 2880×2160. Image, framebuffer and viewport limits
+apply after accounting for supersampling.
+
 Source logical coordinates, simulation and media clocks remain unchanged.
 
 [The graphics Core](../ports/xbox/native/game/startup_native_graphics.c) parks Source
@@ -409,9 +410,10 @@ Live Apply/rollback, broader captures, loading, reuse and memory acceptance rema
 
 ## Widescreen layout
 
-**Aspect ratio** now selects 4:3, 16:10 or 16:9 in Settings → Video. Each choice
-has six capability-bounded internal sizes: the 4:3 reference above, 768×480 through
-3072×1920 for 16:10, and 960×540 through 3200×1800 for 16:9. Changing aspect picks
+**Aspect ratio** selects 4:3, 16:10 or 16:9. Each has up to seven internal
+sizes including 3456×2160 at 16:10 and 3840×2160 at 16:9. The latter is a
+4K render target with SSAA off. See [menu placement](HUD%20and%20frontend.md#widescreen-menus).
+Changing aspect picks
 the supported preset nearest the last explicitly chosen render height. Cycling away
 and back therefore retains that height preference; a successful Keep or restoration
 rebases it to the resulting configuration. Output resolution stays independent;
@@ -832,14 +834,40 @@ constrain how much work can run ahead.
 In the same profiles, the last draw batch after the early command bank
 took a median 1.38 and 2.10 ms to submit and finish. At higher direct
 rates the [renderer](../ports/xbox/native/game/native_renderer_frame.c)
-can return to CPU work with one ordinary batch in flight. The
+can return to CPU work with one batch in flight, including visibility queries. The
 [graphics owner](../ports/xbox/native/game/native_graphics_owner.c) keeps
 its packets and image references until the next dependent operation
 or shutdown. The [Vulkan surface](../ports/xbox/native/game/gpu_gl_surface.c)
 waits on the real fence before settling writes and releasing those images.
-Visibility queries, captures, separate display and texture retirement
-keep synchronous completion. The profile counts overlapped batches and
-reports the remaining wait at close. Only part of the batch cost can overlap.
+Visibility results stay with the packets. Lens reads and query slot reuse
+resolve outstanding work before using the result. Captures, separate
+display and texture retirement retain their synchronization. Offscreen
+Vulkan checks cover mixed submission, rejecting an incomplete request
+list, publication and reuse.
+
+The latest [owner profiles](Gameplay%20status.md#independent-timing) used
+a 144 FPS limit and a 3840×2160 render target. In the 90 Hz segment,
+3,932 regular frames with visibility work took a median 1.54 ms at the
+final flush. Another 2,349 without that wait took 0.41 ms. The difference
+includes scene cost. Measure the remaining wait when work closes and
+compare deadlines and output at matched settings. A 400 FPS target allows
+2.5 ms per frame. Choosing it raises the software limit. FIFO VSync still
+paces output to the display and Settings shows the selected refresh rate
+when it would constrain this choice.
+
+The [graphics queue](../ports/xbox/native/game/startup_native_graphics.c)
+used to wake the main thread for direct requests only. Normal job tickets
+and acknowledgements could wait for its 1 ms idle timeout. Both now
+notify the same condition, including loading work. Retiring one job
+with another operation active prompts a recheck. Completion still
+requires the original result, fence and acknowledgement.
+
+At 3840×2160 internal resolution with AA and VSync off, the 400 FPS limit
+and 1920×1080 desktop output, Settings rose from 279 to 400 GPU output
+passes per second and character selection from 217 to 397. The final
+43-second menu interval averaged 399.3. These counts measure GPU output
+work during menu navigation. They exclude racing and cannot establish
+how many frames reached display scanout.
 
 For direct output above 60 FPS the [presenter](../ports/xbox/native/game/host_frame_present.c)
 now submits the GPU scaling and gamma pass before the frame clock wait.

@@ -25,7 +25,7 @@ int ssx3_player_board_flight_frame(struct ssx3_player *p,
  const struct ssx3_render_world *w=s->render_world;
  float dt;int e=ssx3_player_step_elapsed(s,p->reset.value_36c,&dt);if(e)return e;
  struct ssx3_player_step_time time;e=ssx3_player_step_time_read(s,&time);if(e)return e;
- e=ssx3_player_contact_physics_sample(c,s->world,w,dt,p->motion.position,p->velocity);
+ e=ssx3_player_contact_physics_sample(c,s->world,w,time.rate,dt,p->motion.position,p->velocity);
  if(e)return e;
  if(c->state==1||c->state==3){
   float depth=ssx3_native_original_sub_f32(c->depth,c->depth_reference);

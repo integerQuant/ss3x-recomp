@@ -844,9 +844,19 @@ static struct ssx3_native_gameplay_state *replay_camera_game(struct ssx3_player 
  struct ssx3_native_gameplay_state *g=p&&p->manager_owner?p->manager_owner->gameplay:NULL;
  return g&&g->constructed&&g->process&& &g->process->camera==process?g:NULL;
 }
+static int32_t camera_constructor(int32_t selection)
+{
+ if(selection==1)return 0x3e;
+ if(selection==2)return 0x3c;
+ if(selection==0||(selection>=3&&selection<=6)||selection==8||selection==12||
+    (selection>=14&&selection<=17)||(selection>=26&&selection<=31)||
+    (selection>=42&&selection<=59)||(selection>=63&&selection<=65)||selection==0x4a)return 0x3d;
+ return selection;
+}
 int ssx3_game_view_algorithm_selection_preflight(struct ssx3_player *p,struct ssx3_game_view_process *process,int32_t selection)
 {
  if(!p||!process)return EINVAL;
+ selection=camera_constructor(selection);
  if((selection>=0x3c&&selection<=0x3e)||selection==0x42||selection==0x44||selection==0x5e||selection==0x5f||selection==0x60||selection==0x61)return 0;
  if(selection!=0x0b)return ENOTSUP;
  struct ssx3_native_gameplay_state *g=replay_camera_game(p,process);
@@ -973,6 +983,7 @@ int ssx3_game_view_algorithm_create_replay_selection(struct ssx3_player *player,
 {
  if(!out||*out||!world||!refinement||!half)return EINVAL;
  int e=ssx3_game_view_algorithm_selection_preflight(player,process,selection);if(e)return e;
+ selection=camera_constructor(selection);
  if(selection>=0x3c&&selection<=0x3e)return ssx3_game_view_algorithm_create_chase_selection(player,process,world,refinement,half,selection,out);
  if(selection==0x42)return ssx3_game_view_algorithm_create_mode42(player,process,world,refinement,half,out);
  if(selection==0x44)return ssx3_game_view_algorithm_create_mode44(player,process,world,refinement,half,out);

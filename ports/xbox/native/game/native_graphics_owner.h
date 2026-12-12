@@ -95,6 +95,7 @@ int ssx3_graphics_readback_color(struct ssx3_graphics *,struct ssx3_native_surfa
 int ssx3_graphics_copy_color(struct ssx3_graphics *,struct ssx3_native_surface *,struct ssx3_native_surface *);
 int ssx3_graphics_frame_capture_begin(struct ssx3_graphics *);
 int ssx3_graphics_queue_draw(struct ssx3_graphics *,const struct ssx3_vk_runtime_draw_request *,const struct ssx3_graphics_material_inputs *);
+int ssx3_graphics_resolve_query(struct ssx3_graphics *,const struct ssx3_game_query_slot *);
 int ssx3_graphics_queue_occlusion(struct ssx3_graphics *,const struct ssx3_vk_runtime_draw_request *,struct ssx3_game_query_slot *);
 int ssx3_graphics_draw_begin_material(struct ssx3_graphics *, const struct ssx3_vk_runtime_draw_request *, const struct ssx3_graphics_material_inputs *);
 int ssx3_graphics_draw_begin(struct ssx3_graphics *, const struct ssx3_vk_runtime_draw_request *, unsigned);

@@ -84,9 +84,20 @@ static void check_early_overlap(struct ssx3_vk_context *context,
  draw.batch_overlap=0;
  assert(!ssx3_gpu_gl_surface_native_image(surface,NULL,&draw)&&!draw.batch_active&&!draw.batch_pending);
  struct ssx3_native_batch_visibility result={0};
- requests[0]=query;draw.batch_overlap=1;draw.batch_visibility=&result;
+ requests[0]=query;draw.batch_visibility=&result;
  assert(!ssx3_gpu_gl_surface_native_image(surface,NULL,&draw)&&!draw.batch_active&&!draw.batch_pending);
  assert(result.available&&result.samples==16&&!context->submission_in_use);
+ const struct ssx3_vk_runtime_draw_request *mixed[]={plain,query,plain,query};
+ struct ssx3_native_batch_visibility results[4]={0};
+ draw.batch_requests=mixed;draw.batch_count=4;draw.batch_overlap=1;draw.batch_visibility=results;
+ assert(!ssx3_gpu_gl_surface_native_image(surface,NULL,&draw)&&draw.batch_active&&draw.batch_pending);
+ assert(!results[1].available&&!results[3].available&&context->submission_in_use);
+ struct ssx3_native_image_call close={.operation=SSX3_IMAGE_BATCH_CLOSE};
+ assert(ssx3_gpu_gl_surface_native_image(surface,NULL,&close)==SSX3_VK_ARGUMENT&&close.batch_pending);
+ close.batch_count=4;close.batch_requests=mixed;close.batch_visibility=results;
+ assert(!ssx3_gpu_gl_surface_native_image(surface,NULL,&close)&&!close.batch_active&&!close.batch_pending);
+ assert(!results[0].available&&!results[2].available&&results[1].available&&results[3].available);
+ assert(results[1].samples==16&&results[3].samples==16&&!context->submission_in_use);
  assert(!ssx3_native_surface_release(&front)&&!ssx3_native_texture_release(&color));
  assert(!ssx3_gpu_gl_surface_destroy(&surface));
 }
@@ -141,7 +152,8 @@ static void check_render_redraw(struct ssx3_vk_context *context)
  call.batch_visibility=results;
  assert(ssx3_native_image_batch_queries(&call,0,&queries)&&queries==7);
  call.batch_overlap=1;
- assert(!ssx3_native_image_batch_can_overlap(&call,0,queries));
+ assert(ssx3_native_image_batch_can_overlap(&call,0,queries));
+ assert(!ssx3_native_image_batch_can_overlap(&call,1,queries));
  assert(!ssx3_native_image_batch_can_overlap(&call,1,0));
  assert(ssx3_native_image_batch_can_overlap(&call,0,0));
  call.batch_overlap=0;

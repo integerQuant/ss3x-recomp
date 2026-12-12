@@ -760,9 +760,8 @@ static int lens_read_visibility(struct ssx3_renderer *r,struct cc370_lens_entry 
  struct ssx3_game_query_slot *slot=&r->query_slots[entry->selector];
  if(slot->state!=2)return 0;
  if(!slot->available){
-  unsigned remaining=0x100000u;
-  while(remaining&&!( *(volatile unsigned *)&slot->available))--remaining;
-  if(!remaining){*pending=1;return 0;}
+  if(!ssx3_graphics_resolve_query(r->graphics,slot))return EIO;
+  if(!slot->available){*pending=1;return 0;}
  }
  float count=ssx3_native_original_u32_f32(slot->samples);
  float denominator=ssx3_native_original_i32_f32(entry->samples);

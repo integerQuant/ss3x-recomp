@@ -1,5 +1,6 @@
 #include "native_ui_text.h"
 #include "native_ui_screen.h"
+#include "native_ui_group.h"
 #include "native_renderer_numeric.h"
 #include "native_ui_locale.h"
 #include "native_ui_fonts.h"
@@ -255,6 +256,10 @@ static void text_node_draw(struct ssx3_ui_object *object,struct ssx3_renderer *r
   ((((object->flags>>8)&31u)+10u)<<26);
  float y=ssx3_native_original_add_f32(parent_y,object->position[1]);
  float x=ssx3_native_original_add_f32(parent_x,object->position[0]);
+ uint32_t group=object->list_group?object->list_group->object.identifier:0;
+ int footer=(group==UINT32_C(0x03253174)||group==UINT32_C(0x03277174)||object->identifier==UINT32_C(0x0c35a534))&&
+  y>=395.0f&&y<=402.0f&&ssx3_fe_menu_margin(renderer)>0.0f;
+ if(footer)y+=6.0f;
  for(int32_t i=0;i<text->line_count;i++){
   const uint16_t *line=i?text->line_starts[i]:text->text_buffer;
   if(locale&&(locale->mode_flags&8u))line=globals->debug_w_text;
@@ -282,7 +287,11 @@ static void text_node_draw(struct ssx3_ui_object *object,struct ssx3_renderer *r
    next=ssx3_native_pc24_add_memory_extended(next,y);
    y=ssx3_native_pc24_add_store(next,3.0f);
   }
-  ssx3_native_font_draw16(renderer,banks,&font->style,point[0],point[1],line);
+  if(footer){
+   struct ssx3_native_font_instance style=font->style;
+   style.color[1]=style.color[2]=style.color[3]=1.0f;
+   ssx3_native_font_draw16(renderer,banks,&style,point[0],point[1],line);
+  }else ssx3_native_font_draw16(renderer,banks,&font->style,point[0],point[1],line);
   free(temporary);
   if(shortened||ssx3_renderer_has_error(renderer))return;
  }

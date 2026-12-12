@@ -216,7 +216,7 @@ int ssx3_player_wall_frame(struct ssx3_player *p,const struct ssx3_player_reset_
     memcpy(o->flight_direction,o->exit_velocity,sizeof o->flight_direction);
     ssx3_player_contact_physics_configure(c,o->flight_position,o->flight_direction,ssx3_native_original_mul_f32(t->wall_flight_speed,0x1.bc71c8p+4f),w->zero_vector,w->unit_axes[2],w->contact_coordinates_default);
     unsigned count=0;while(count<8||(c->state!=1&&c->state!=3)){
-     e=ssx3_player_contact_physics_sample(c,s->world,w,0x1.111112p-6f,o->flight_position,o->flight_direction);if(e)goto done;++count;
+     e=ssx3_player_contact_physics_sample(c,s->world,w,60,0x1.111112p-6f,o->flight_position,o->flight_direction);if(e)goto done;++count;
     }
    }
   }else if(c->state==1||c->state==3){
@@ -224,7 +224,7 @@ int ssx3_player_wall_frame(struct ssx3_player *p,const struct ssx3_player_reset_
    if(ssx3_native_original_compare_f32(dot,0.0f)==SSX3_NUM_GREATER){
     e=ssx3_player_wall_align_timed(p,w,c->axis,c->origin,ssx3_native_original_mul_f32(p->reset.value_36c,0x1.a876cep+2f),ssx3_native_original_add_f32(p->reset.value_36c,p->reset.value_36c),time.seconds);if(e)goto done;
    }
-  }else{e=ssx3_player_contact_physics_sample(c,s->world,w,0x1.111112p-6f,o->flight_position,o->flight_direction);if(e)goto done;}
+  }else{e=ssx3_player_contact_physics_sample(c,s->world,w,60,0x1.111112p-6f,o->flight_position,o->flight_direction);if(e)goto done;}
  }
  e=ssx3_player_update_transform(p,w->normalization_refinement,w->normalization_half);
 done:if(e)p->physics.input_failure=e;return e;

@@ -1,5 +1,8 @@
 #include "native_gameplay_overlay.h"
 #include "native_loading_ui.h"
+#include "native_player_contact_physics.h"
+#include "native_game_view_algorithm.h"
+#include "native_game_view_process.h"
 #include "native_ui_screen.h"
 #include "native_ui_context.h"
 #include "native_hud_layout.h"
@@ -212,7 +215,7 @@ static int window_pacing(void)
 {
  uint64_t slot,wake,before,after;
  if(ssx3_native_present_slot(0,&slot,&wake)!=EINVAL)return 0;
- const uint32_t rates[]={60,90,120,144,165,180,240};
+ const uint32_t rates[]={60,90,120,144,165,180,240,400};
  for(unsigned i=0;i<sizeof rates/sizeof rates[0];i++){
   uint32_t hz=rates[i];
   if(ssx3_native_fixed_clock_now(&before)||ssx3_native_present_slot(hz,&slot,&wake)||ssx3_native_fixed_clock_now(&after))return 0;
@@ -264,7 +267,7 @@ static int frame_timing(void)
 }
 static int lens_timing(void)
 {
- const unsigned rates[]={60,90,120,144,165,180,240};
+ const unsigned rates[]={60,90,120,144,165,180,240,400};
  for(unsigned rate=0;rate<sizeof rates/sizeof rates[0];rate++){
   struct ssx3_lens_banks banks={.source={0,1}};
   unsigned updates=0,consumed=0,last=0;
@@ -351,7 +354,7 @@ static int sampled_views(void)
 }
 static int coupled_views(void)
 {
- const uint32_t rates[]={60,90,120,144,165,180,240};
+ const uint32_t rates[]={60,90,120,144,165,180,240,400};
  const uint64_t second=1000000000;
  const float basis[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
  for(uint32_t physics=60;physics<=90;physics+=30)for(unsigned r=0;r<sizeof rates/sizeof *rates;r++){
@@ -384,7 +387,7 @@ static int coupled_views(void)
 }
 static int sampled_view_rates(void)
 {
- const uint32_t rates[]={90,120,144,165,180,240};
+ const uint32_t rates[]={90,120,144,165,180,240,400};
  const uint64_t second=1000000000;
  const float basis[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
  for(uint32_t physics=60;physics<=90;physics+=30)for(unsigned r=0;r<sizeof rates/sizeof *rates;r++){
@@ -642,6 +645,43 @@ static int loading_layout(void)
 done:
  free(r);free(g);return ok;
 }
+static int replay_chase_cameras(void)
+{
+ struct ssx3_render_world w={0};ssx3_render_world_initialize(&w);
+ struct ssx3_game_view_process process;ssx3_game_view_process_construct(&process);
+ struct ssx3_player rider={0};
+ static const int32_t selections[][2]={{0,61},{1,62},{2,60},{3,61},{6,61},{12,61},{16,61},{28,61},{42,61},{59,61},{60,60},{61,61},{62,62},{64,61},{74,61}};
+ for(unsigned i=0;i<sizeof selections/sizeof *selections;i++){
+  struct ssx3_game_view_algorithm *camera=NULL;
+  int e=ssx3_game_view_algorithm_create_replay_selection(&rider,&process,&w,w.normalization_refinement,w.normalization_half,selections[i][0],&camera);
+  if(e||!camera||rider.camera_borrowers!=1||ssx3_game_view_algorithm_selection(camera)!=selections[i][1])return 0;
+  if(ssx3_game_view_algorithm_destroy(&camera)||camera||rider.camera_borrowers)return 0;
+ }
+ return ssx3_game_view_algorithm_selection_preflight(&rider,&process,0x45)==ENOTSUP;
+}
+static int flight_samples(void)
+{
+ const float origin[4]={-207121.64f,29468.80f,-299451.97f,1},velocity[4]={-2700,180,600,0};
+ const float zero[4]={0},axis[4]={0,0,1,0},defaults[2]={0};
+ struct ssx3_player_contact_physics contact={0};
+ float position[4],speed[4];
+ ssx3_player_contact_physics_configure(&contact,origin,velocity,10000,zero,axis,defaults);
+ if(ssx3_player_contact_advance(&contact,60,1.0f/180,position,speed)||memcmp(position,origin,sizeof origin)||memcmp(speed,velocity,sizeof velocity))return 0;
+ for(unsigned rate=60;rate<=90;rate+=30){
+  ssx3_player_contact_physics_configure(&contact,origin,velocity,10000,zero,axis,defaults);
+  float reference[4],direction[4];memcpy(reference,origin,sizeof reference);memcpy(direction,velocity,sizeof direction);
+  float last=origin[0];
+  for(unsigned i=1;i<=rate*2;i++){
+   if(ssx3_player_contact_advance(&contact,rate,1.0f/rate,position,speed))return 0;
+   if(fabsf((position[0]-last)-direction[0]/rate)>0.15f)return 0;
+   last=position[0];
+   if((i*60)/rate>((i-1)*60)/rate)ssx3_player_contact_integrate(&contact,reference,direction,reference,direction);
+   if(!(i*60%rate))for(unsigned k=0;k<4;k++)
+    if(fabsf(reference[k]-position[k])>0.06f||fabsf(direction[k]-speed[k])>0.02f)return 0;
+  }
+ }
+ return 1;
+}
 static int scripted_wall(void)
 {
  struct ssx3_render_world world={0};ssx3_render_world_initialize(&world);
@@ -717,7 +757,7 @@ int ssx3_test_menu_physics_pose(void)
 {
  struct ssx3_menu_mesh_scene *scene=NULL;struct ssx3_menu_physics_pose old={0},current={0},stale={0},next={0};
  struct ssx3_menu_pose_snapshot *sample=NULL;int ok=0;
- if(!ssx3_native_numeric_thread_init()||!loading_layout()||!scripted_wall()||!wide_hud()||!overlay_indices()||!packet_lifetime()||!overlay_lifetime()||!snowfall_sampling()||!window_pacing()||!frame_timing()||!lens_timing()||!sampled_views()||!sampled_view_rates()||!coupled_views()||!rider_sampling()||!board_sampling()||!ribbon_sampling()||!particle_sampling()||!ssx3_menu_mesh_scene_construct(&scene))goto done;
+ if(!ssx3_native_numeric_thread_init()||!flight_samples()||!replay_chase_cameras()||!loading_layout()||!scripted_wall()||!wide_hud()||!overlay_indices()||!packet_lifetime()||!overlay_lifetime()||!snowfall_sampling()||!window_pacing()||!frame_timing()||!lens_timing()||!sampled_views()||!sampled_view_rates()||!coupled_views()||!rider_sampling()||!board_sampling()||!ribbon_sampling()||!particle_sampling()||!ssx3_menu_mesh_scene_construct(&scene))goto done;
  scene->pose_count=1;scene->pose_current=calloc(1,sizeof *scene->pose_current);scene->scaled_pose=calloc(1,sizeof *scene->scaled_pose);
  scene->bone_transforms=calloc(1,sizeof *scene->bone_transforms);scene->weight_count=2;
  scene->weights=calloc(2,sizeof *scene->weights);scene->weight_initialized=calloc(2,1);

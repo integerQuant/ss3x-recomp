@@ -35,6 +35,7 @@ float ssx3_player_contact_integrate(const struct ssx3_player_contact_physics *,c
 int ssx3_player_contact_physics_update(struct ssx3_player_contact_physics *,
  struct ssx3_player_world_owner *,const float refinement[4],const float half[4],const float up[4]);
 /*15010: real World queries, trajectory integration and original sample mix. */
-int ssx3_player_contact_physics_sample(struct ssx3_player_contact_physics *,struct ssx3_player_world_owner *,const struct ssx3_render_world *,float elapsed,float position[4],float direction[4]);
+int ssx3_player_contact_physics_sample(struct ssx3_player_contact_physics *,struct ssx3_player_world_owner *,const struct ssx3_render_world *,unsigned rate,float elapsed,float position[4],float direction[4]);
+int ssx3_player_contact_advance(struct ssx3_player_contact_physics *,unsigned rate,float elapsed,float position[4],float direction[4]);
 void ssx3_player_contact_physics_destroy(struct ssx3_player_contact_physics **);
 #endif

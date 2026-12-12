@@ -2,8 +2,16 @@
 
 ## Independent timing
 
-The owner passed countdown and rode at 90 Hz with a 144 FPS limit.
-The latest run completed 7,459 physics steps averaging 0.461 ms each.
+Two newer owner runs rendered 1920×1080 with 2× SSAA on each axis
+and a 144 FPS limit. Vulkan accepted 139.8 frames per second during
+241 full racing seconds in the first run. Automatic Replay then stopped
+at a likely [camera trigger](Known%20behavior.md#snow-jam-automatic-replay-camera).
+The second run averaged 140.3 FPS at 60 Hz over 117 seconds and 142.4
+FPS at 90 Hz over 104 seconds. It exited cleanly. The owner still saw
+[airborne judder](Known%20behavior.md#three-step-disturbance-in-flight).
+These runs precede the sampling, camera and query changes.
+
+An earlier run passed countdown at 90 Hz with a 144 FPS limit. It completed 7,459 physics steps averaging 0.461 ms each.
 Vulkan accepted 60 frames per second throughout the measured course
 interval. No extra draws reached submission. The owner saw vibrating
 riders and missing characters during the intro. Restart stopped in

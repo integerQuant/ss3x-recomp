@@ -114,10 +114,22 @@ static atomic_uint_fast64_t next_generation=ATOMIC_VAR_INIT(1),next_birth=ATOMIC
 static _Thread_local uint64_t thread_birth;
 static uint64_t identity(atomic_uint_fast64_t *a){uint_fast64_t n=atomic_load(a);
  while(n<UINT64_MAX){if(atomic_compare_exchange_weak(a,&n,n+1))return n;}return 0;}
+static void advance_work_locked(ssx3_startup_native_graphics *c){
+ if(c->work_sequence!=UINT64_MAX)++c->work_sequence;
+}
+static void queued_work_locked(ssx3_startup_native_graphics *c){
+ advance_work_locked(c);
+ pthread_cond_broadcast(&c->condition);
+}
+static void queued_work(ssx3_startup_native_graphics *c){
+ pthread_mutex_lock(&c->mutex);
+ queued_work_locked(c);
+ pthread_mutex_unlock(&c->mutex);
+}
 /* Called under c->mutex for each real direct request publication. */
 static void request_enqueued_locked(ssx3_startup_native_graphics *c){
  c->display_query.pending=1;
- if(c->work_sequence!=UINT64_MAX)++c->work_sequence;
+ advance_work_locked(c);
 }
 static ssx3_native_graphics_outcome result(ssx3_native_graphics_code c){ssx3_native_graphics_outcome r={0};r.code=c;return r;}
 static ssx3_native_graphics_outcome posix_error(int e){ssx3_native_graphics_outcome r=result(SSX3_NATIVE_GRAPHICS_NATIVE);r.native_error=e;return r;}
@@ -372,6 +384,7 @@ ssx3_native_graphics_outcome ssx3_startup_native_graphics_resume(ssx3_startup_na
    if(terminal&&!cleanup)o->active=0;pthread_mutex_unlock(&c->mutex);
    if(wait_error){r=posix_error(wait_error);break;}if(terminal&&!cleanup){r=host_closed();break;}}
   if(!o->submitted){request_for(p);memset(&o->ticket,0,sizeof o->ticket);ssx3_graphics_jobs_outcome q=ssx3_host_graphics_jobs_submit(p->endpoint,&o->request,&o->ticket);
+   if(o->ticket.job_generation)queued_work(c);
    if(q.code){
     if(o->ticket.job_generation)o->submitted=1;
     else if(q.code==SSX3_GRAPHICS_JOBS_FULL){
@@ -393,7 +406,9 @@ ssx3_native_graphics_outcome ssx3_startup_native_graphics_resume(ssx3_startup_na
   if(o->kind==SSX3_NATIVE_GRAPHICS_PRESENT&&!o->view.result.code&&!o->receipt.present_acknowledged&&!o->failed){r=wait_present(p);if(r.code&&!o->failed)break;}
   if(!o->released){ssx3_graphics_jobs_outcome q=ssx3_host_native_gpu_window_result_release(c->window,&o->view);if(q.code){if(q.consumed)o->released=1;r=queue_result(c,q);break;}o->released=1;}
   if(!o->acked){ssx3_graphics_jobs_outcome q=ssx3_host_graphics_jobs_wait(p->endpoint,&o->ticket,SSX3_GRAPHICS_WAIT_ACKABLE,c->options.wait_ms);
-   if(q.code){r=queue_result(c,q);break;}q=ssx3_host_graphics_jobs_ack(p->endpoint,&o->ticket);if(q.code){if(q.consumed)o->acked=1;r=queue_result(c,q);break;}o->acked=1;}
+   if(q.code){r=queue_result(c,q);break;}q=ssx3_host_graphics_jobs_ack(p->endpoint,&o->ticket);
+   if(!q.code||q.consumed){o->acked=1;queued_work(c);}
+   if(q.code){r=queue_result(c,q);break;}}
   if(o->failed){
    /* A BUSY resource-destroy result is emitted before a lower effect; prior
       acknowledged jobs may still hold the real resource until MAIN retires
@@ -901,7 +916,12 @@ ssx3_native_graphics_outcome ssx3_startup_native_graphics_pump(ssx3_startup_nati
  if(p.native.gpu.readback_retained||p.native.gpu.image_retained){pthread_mutex_lock(&c->mutex);
   if(c->present.active||!c->producer||!c->producer->op.active||c->producer->op.kind!=SSX3_NATIVE_GRAPHICS_PRESENT){pthread_mutex_unlock(&c->mutex);return result(SSX3_NATIVE_GRAPHICS_STATE);}
   memset(&c->present,0,sizeof c->present);c->present.active=1;c->present.ticket=p.native.gpu.ticket;pthread_cond_broadcast(&c->condition);pthread_mutex_unlock(&c->mutex);}
- pthread_mutex_lock(&c->mutex);p.present_ready=c->present.active&&!c->present.done&&!c->present.aborted;if(p.present_ready)p.present_ticket=c->present.ticket;pthread_mutex_unlock(&c->mutex);
+ pthread_mutex_lock(&c->mutex);
+ if(!w.code&&p.native.gpu.worked&&p.native.gpu.kind==SSX3_GRAPHICS_JOB_RETIRE&&
+    c->producer&&c->producer->op.active)advance_work_locked(c);
+ p.present_ready=c->present.active&&!c->present.done&&!c->present.aborted;
+ if(p.present_ready)p.present_ticket=c->present.ticket;
+ pthread_mutex_unlock(&c->mutex);
  *out=p;return w.code?window_result(c,w):result(SSX3_NATIVE_GRAPHICS_OK);
 }
 static ssx3_native_graphics_outcome present_attempt(ssx3_startup_native_graphics *c,const ssx3_graphics_job_ticket *t,unsigned acknowledge){
@@ -1395,7 +1415,7 @@ static enum ssx3_loading_registry_code loading_resolve(void *opaque,const struct
 static void loading_publish(void *opaque,const struct ssx3_loading_registration *reg,uint64_t token,const ssx3_graphics_job_ticket *ticket,const struct ssx3_loading_native_receipt *receipt,const struct ssx3_host_graphics_outcome *outcome){
  ssx3_startup_loading_graphics *l=opaque;if(!main_owner(l->core)||reg!=&l->registration||!ticket||!receipt||!outcome)return;
  pthread_mutex_lock(&l->core->mutex);struct loading_slot *s=loading_find(l,token);
- if(s&&!s->published&&!s->retired&&ticket_same(&s->ticket,ticket)){s->ticket=*ticket;s->receipt=*receipt;s->receipt.child_generation=l->generation;s->receipt.frame_epoch=s->request.frame_epoch;s->receipt.token=token;s->receipt.source_sequence=s->request.source.sequence;s->receipt.opcode=s->request.opcode;s->receipt.color_index=s->request.color_index;s->receipt.complete=0;
+ if(s&&!s->published&&!s->retired&&ticket_same(&s->ticket,ticket)){s->receipt=*receipt;s->receipt.child_generation=l->generation;s->receipt.frame_epoch=s->request.frame_epoch;s->receipt.token=token;s->receipt.source_sequence=s->request.source.sequence;s->receipt.opcode=s->request.opcode;s->receipt.color_index=s->request.color_index;s->receipt.complete=0;
   s->native_outcome=*outcome;s->failed=outcome->code!=0;s->published=1;
   if(!outcome->code)l->content=receipt->after;
   pthread_cond_broadcast(&l->core->condition);
@@ -1471,11 +1491,17 @@ static ssx3_native_graphics_outcome loading_wait(ssx3_startup_loading_producer *
 ssx3_native_graphics_outcome ssx3_startup_loading_graphics_resume(ssx3_startup_loading_producer *p,struct ssx3_loading_native_receipt *out){
  if(!loading_source(p))return result(SSX3_NATIVE_GRAPHICS_THREAD);if(!out||!p->slot)return result(SSX3_NATIVE_GRAPHICS_ARGUMENT);
  ssx3_startup_loading_graphics *l=p->child;struct loading_slot *s=p->slot;ssx3_native_graphics_outcome r=result(SSX3_NATIVE_GRAPHICS_OK);ssx3_graphics_jobs_outcome q;
- if(!p->submitted){q=ssx3_host_graphics_jobs_submit(p->endpoint,&s->envelope,&s->ticket);if(q.code){r=queue_result(l->core,q);goto done;}p->submitted=1;}
+ if(!p->submitted){
+  q=ssx3_host_graphics_jobs_submit(p->endpoint,&s->envelope,&s->ticket);
+  if(s->ticket.job_generation){p->submitted=1;queued_work(l->core);}
+  if(q.code){r=queue_result(l->core,q);goto done;}
+ }
  if(!p->acquired){q=ssx3_host_graphics_jobs_wait(p->endpoint,&s->ticket,SSX3_GRAPHICS_WAIT_RESULT,l->core->options.wait_ms);if(q.code){r=queue_result(l->core,q);goto done;}q=ssx3_host_graphics_jobs_result_acquire(p->endpoint,&s->ticket,&p->view);if(q.code){r=queue_result(l->core,q);goto done;}p->acquired=1;p->result=p->view.result;}
  if(!p->result.code&&s->request.opcode==SSX3_LOADING_PRESENT_PREVIOUS&&!p->released){r=loading_wait(p,0);if(r.code)goto done;}
  if(!p->released){q=ssx3_host_native_gpu_window_result_release(l->core->window,&p->view);if(q.code){r=queue_result(l->core,q);goto done;}p->released=1;}
- if(!p->acked){q=ssx3_host_graphics_jobs_wait(p->endpoint,&s->ticket,SSX3_GRAPHICS_WAIT_ACKABLE,l->core->options.wait_ms);if(q.code){r=queue_result(l->core,q);goto done;}pthread_mutex_lock(&l->core->mutex);q=ssx3_host_graphics_jobs_ack(p->endpoint,&s->ticket);if(!q.code)p->acked=1;pthread_mutex_unlock(&l->core->mutex);if(q.code){r=queue_result(l->core,q);goto done;}}
+ if(!p->acked){q=ssx3_host_graphics_jobs_wait(p->endpoint,&s->ticket,SSX3_GRAPHICS_WAIT_ACKABLE,l->core->options.wait_ms);if(q.code){r=queue_result(l->core,q);goto done;}pthread_mutex_lock(&l->core->mutex);q=ssx3_host_graphics_jobs_ack(p->endpoint,&s->ticket);
+  if(!q.code||q.consumed){p->acked=1;queued_work_locked(l->core);}
+  pthread_mutex_unlock(&l->core->mutex);if(q.code){r=queue_result(l->core,q);goto done;}}
  r=loading_wait(p,1);if(r.code)goto done;
  pthread_mutex_lock(&l->core->mutex);*out=s->receipt;
  if(p->result.code||s->failed||!s->receipt.complete){r=result(SSX3_NATIVE_GRAPHICS_NATIVE);r.native_result=p->result;l->cleanup_only=1;}

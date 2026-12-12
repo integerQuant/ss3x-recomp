@@ -124,7 +124,7 @@ passed. No game/window/test execution or visible sequence acceptance is claimed.
 ## High-refresh rendering and 90 Hz physics
 
 Settings → Performance offers 60 or 90 Hz physics and frame limits of 60, 90,
-120, 144, 165, 180 or 240 FPS. Version 11 stores both choices. Earlier profiles
+120, 144, 165, 180, 240 or 400 FPS. Version 11 stores both choices. Earlier profiles
 default to 60 for each. [GameModule](../ports/xbox/native/game/native_production_game_module.c)
 reads the confirmed pair at course activation. The original pair bypasses
 extra sampling. A higher limit can also use the regular 60 Hz Player path.
@@ -532,6 +532,15 @@ passed at 20 and 30 columns with independent vertex copies. The sampled
 marker, live effects and GPU output remain unqualified.
 
 ### Airborne presentation
+
+[Board and flight sampling](../ports/xbox/native/game/native_player_contact_sample.c)
+keeps the original trajectory integrator. The 90 Hz sampler now applies the
+fraction of each interval to position and velocity as a delta from its
+last complete state. Rebasing replaces that time origin. The old 10 ms
+cutoff remains on the 60 Hz path, including wall prediction. CPU checks
+cover two seconds of samples at both rates and agreement where steps meet.
+The [reported judder](Known%20behavior.md#three-step-disturbance-in-flight)
+still needs a comparison under live collisions, rotations and landings.
 
 [Camera history](../ports/xbox/native/game/native_game_view_frame.c) stores
 each view at the physics step it observed. At 90 Hz cameras can arrive one

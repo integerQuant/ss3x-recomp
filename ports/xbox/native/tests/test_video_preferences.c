@@ -21,11 +21,16 @@ static int video_layout(void)
   if(!i&&(layout.left!=70.0f||span!=522.0f||layout.value_x!=378.0f||layout.help_width!=326.0f))return __LINE__;
   if(span<=prior||layout.left<40.0f||layout.value_x<=373.0f||layout.right-layout.value_x<214.0f||
      layout.help_x+layout.help_width>layout.button_x-30.0f||layout.button_x+143.0f>layout.right)return __LINE__;
+  if(i){
+   if(layout.label_x>=368||layout.value_x<=378||layout.row_scale<=0.6f)return __LINE__;
+   struct ssx3_fe_video_layout short_page=layout;short_page.pitch=28.0f;
+   for(unsigned j=0;j<7;j++)if(ssx3_fe_video_row_hit(&short_page,7,layout.label_x,ssx3_fe_video_row_y(&short_page,j)+22)!=(int)j)return __LINE__;
+  }
   prior=span;
   struct ssx3_host_menu_input_event event={.geometry={.window_width=1280,.window_height=720,
    .drawable_width=2560,.drawable_height=1440,.source_width=width,.source_height=height,.focused=1}};
   for(unsigned row=0;row<9;row++){
-   float y=ssx3_fe_video_row_y(row)+10.0f;
+   float y=ssx3_fe_video_row_y(&layout,row)+10.0f;
    for(unsigned side=0;side<2;side++){
     float x=side?layout.right-1.0f:layout.left+1.0f,px,py;
     if(ssx3_host_menu_input_map(&event,(int32_t)(640.0f+(x-320.0f)*1.5f),(int32_t)(y*1.5f),&px,&py))return __LINE__;
@@ -43,7 +48,7 @@ int ssx3_test_video_preferences(void)
  const char *xdg=getenv("XDG_DATA_HOME");if(!xdg||xdg[0]!='/')return __LINE__;
  struct ssx3_host_video_preferences p,q;ssx3_host_video_preferences_defaults(&p);
  if(p.physics_hz!=60||p.frame_limit!=60||ssx3_host_video_preferences_validate(&p))return __LINE__;
- static const uint32_t rates[]={60,90,120,144,165,180,240};
+ static const uint32_t rates[]={60,90,120,144,165,180,240,400};
  for(size_t i=0;i<sizeof rates/sizeof rates[0];i++){
   q=p;q.physics_hz=90;q.frame_limit=rates[i];
   if(ssx3_host_video_preferences_validate(&q)||ssx3_host_video_preferences_equal(&p,&q))return __LINE__;
@@ -60,7 +65,7 @@ int ssx3_test_video_preferences(void)
  size_t at=0;while(at<sizeof legacy-1){ssize_t n=write(fd,legacy+at,sizeof legacy-1-at);if(n<0&&errno==EINTR)continue;if(n<=0){close(fd);return __LINE__;}at+=(size_t)n;}
  if(close(fd))return __LINE__;
  unsigned loaded=0;if(ssx3_host_video_preferences_load(&q,&loaded)||!loaded||q.physics_hz!=60||q.frame_limit!=60||!ssx3_host_video_preferences_equal(&p,&q))return __LINE__;
- q.physics_hz=90;q.frame_limit=240;unsigned committed=0;
+ q.physics_hz=90;q.frame_limit=400;unsigned committed=0;
  if(ssx3_host_video_preferences_save(&q,&committed)||!committed)return __LINE__;
  loaded=0;if(ssx3_host_video_preferences_load(&p,&loaded)||!loaded||!ssx3_host_video_preferences_equal(&p,&q))return __LINE__;
  return 0;

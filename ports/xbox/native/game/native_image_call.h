@@ -78,7 +78,7 @@ static inline int ssx3_native_image_batch_queries(const struct ssx3_native_image
 }
 static inline int ssx3_native_image_batch_can_overlap(const struct ssx3_native_image_call *q,unsigned capturing,unsigned queries)
 {
- return q->operation==SSX3_IMAGE_BATCH_DRAW&&q->batch_overlap&&!capturing&&!queries;
+ return q->operation==SSX3_IMAGE_BATCH_DRAW&&q->batch_overlap&&!capturing&&(!queries||q->batch_visibility);
 }
 static inline int ssx3_native_image_call_is_cleanup(const struct ssx3_native_image_call *q)
 {

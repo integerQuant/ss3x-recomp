@@ -26,6 +26,8 @@ struct ssx3_host_video_preferences {
  uint32_t window_width,window_height,window_positioned;
 };
 void ssx3_host_video_preferences_defaults(struct ssx3_host_video_preferences *);
+enum { SSX3_FRAME_LIMIT_COUNT=8 };
+extern const uint32_t ssx3_host_video_frame_limits[SSX3_FRAME_LIMIT_COUNT];
 int ssx3_host_video_frame_limit_valid(uint32_t);
 int ssx3_host_video_preferences_validate(const struct ssx3_host_video_preferences *);
 int ssx3_host_video_render_extent(const struct ssx3_host_video_preferences *,uint32_t *,uint32_t *);

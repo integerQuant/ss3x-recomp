@@ -33,6 +33,28 @@ the frame flag and two arguments; the active Mission HUD consumes them, selects
 timer mode 2 and sets its hundredths-format flag. This is existing implementation,
 with authored activation still unqualified.
 
+## Widescreen menus
+
+The 16:9 review found cramped prompts, dark help on a dark footer and
+a hard vertical seam at the right of Setup Character. The original
+Select Mode also parks an inactive marker just beyond its 4:3 viewport.
+Wider projections exposed it.
+
+[Menu layout](../ports/xbox/native/game/native_ui_context.c) adds room
+for Main, Options and Setup Character. Row text, highlight, guides and
+the desktop Settings target share the new spacing. Draw changes are
+temporary so authored actions retain their geometry. The footer moves
+the prompts together, raises help contrast and keeps the slope clear.
+Background coverage includes the character gradient. Only the offstage
+map marker is suppressed. Its position follows the live event selection.
+
+The isolated review covered the main menu, Settings subpages and
+confirmation, character selection and setup, Options, Peak, Mode and
+Event. The map showed the active markers on Snow Jam and Metro City.
+Desktop hit tests cover 4:3, 16:10 and 16:9. Visual checks used 16:9.
+The [event menu shutdown](Known%20behavior.md#closing-from-event-selection)
+uses the live renderer to retire map textures.
+
 ## Widescreen HUD spacing
 
 The gameplay camera expands the 640 × 480 canvas by 40 units per side. After

@@ -147,6 +147,30 @@ physics steps. The camera and rider now use the same step timeline.
 CPU checks covered constant relative motion at both physics rates, paused
 rate changes and outstanding frame receipts.
 
+## Snow Jam automatic Replay camera
+
+Playback stopped during airborne motion at tick 3,441. The race and
+Replay positions agreed at the last two steps. The next recorded step
+crosses the boundary of a Replay camera trigger which selects camera
+zero. The error was an unsupported operation. The original log did
+not record the requested camera, so this is the likely cause.
+
+The Xbox dispatch table sends several selections to the same three
+chase camera constructors. The native [camera factory](../ports/xbox/native/game/native_game_view_algorithm.c)
+rejected those aliases. Both admission and creation now resolve them,
+including the standard chase camera for zero. Failures record the camera
+and step. Check the crossing and return from results in an owner run.
+Other camera classes still require their own implementations.
+
+## Three-step disturbance in flight
+
+At 90 Hz the owner saw a persistent judder during flight and tricks.
+The original flight sampler ignores a remainder of 10 ms or less.
+With an 11.11 ms player step and 16.67 ms trajectory intervals, the
+middle step of each three-step cycle loses 5.56 ms of travel. The next
+step catches up. [Flight sampling](Gameplay%20frames.md#airborne-presentation)
+now includes that fraction at 90 Hz. The original 60 Hz rule is intact.
+
 ## Starting wall riders
 
 The owner saw missing riders in Snow Jam and riders tilted into the floor
@@ -174,6 +198,17 @@ The desktop overlay used literal CPU and GPU labels from another system.
 The debug launcher builds a private MangoHud configuration for each run
 with local hardware names and the overlay frame limiter disabled. It uses
 generic labels when identification is ambiguous. Desktop settings stay intact.
+
+## Closing from event selection
+
+Closing the window with the course map visible left the map texture
+service busy. Ordinary release schedules the image for removal fourteen
+frames later. Shutdown destroyed the renderer before those frames could
+run. The [outer process](../ports/xbox/native/game/native_outer_process.c)
+now joins pending map reads and retires released images after the final
+borrower exits, while the renderer is available. Live reservations still
+block cleanup. Two window closes from Metro City selection completed with
+no retained owner.
 
 ## Menu descriptions and display recovery
 

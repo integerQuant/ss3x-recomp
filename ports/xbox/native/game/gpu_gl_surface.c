@@ -114,7 +114,7 @@ struct ssx3_gpu_gl_surface {
     struct ssx3_vk_runtime_draw_batch *native_packet_batch;
     struct ssx3_native_surface *packet_color,*packet_depth;
     struct ssx3_native_texture *packet_textures[SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT*3u];
-    unsigned packet_texture_count,packet_pending_count;
+    unsigned packet_texture_count,packet_pending_count,packet_pending_queries;
     struct ssx3_native_texture *packet_tex_seen_key[PACKET_TEX_SEEN_SLOTS];
     uint32_t packet_tex_seen_gen[PACKET_TEX_SEEN_SLOTS];
     uint32_t packet_tex_gen;
@@ -1625,13 +1625,21 @@ static enum ssx3_vk_status native_aa_continue(ssx3_gpu_gl_surface *s)
 /* Native image work runs under the real MAIN/Vulkan owner and retains the
  * surface/context lock for the complete operation. A pending upload keeps its
  * own texture and exact fence; unrelated active draw batches are never skipped. */
-static enum ssx3_vk_status native_packet_close(ssx3_gpu_gl_surface *s)
+static enum ssx3_vk_status native_packet_visibility(ssx3_gpu_gl_surface *,const struct ssx3_native_image_call *,unsigned);
+static enum ssx3_vk_status native_packet_close(ssx3_gpu_gl_surface *s,const struct ssx3_native_image_call *q)
 {
  if(s->packet_pending_count){
+  unsigned queries=s->packet_pending_queries;
+  if(queries&&(!q||q->batch_count!=s->packet_pending_count||
+     !ssx3_native_image_batch_queries(q,0,&queries)||queries!=s->packet_pending_queries))return SSX3_VK_ARGUMENT;
   enum ssx3_vk_status wait=ssx3_vk_runtime_draw_batch_wait(s->vk,s->native_packet_batch);
   for(unsigned i=0;i<s->packet_pending_count;i++)native_default_effect_settle(&s->native_packet_effect[i],wait,1);
-  s->packet_pending_count=0;
+  s->packet_pending_count=s->packet_pending_queries=0;
   if(wait)return wait;
+  if(queries){
+   enum ssx3_vk_status status=native_packet_visibility(s,q,q->batch_count);
+   if(status)return status;
+  }
  }
  enum ssx3_vk_status status=ssx3_vk_runtime_draw_batch_close(s->vk,&s->native_packet_batch);
  if(status)return status;
@@ -1940,14 +1948,14 @@ enum ssx3_vk_status ssx3_gpu_gl_surface_native_image(ssx3_gpu_gl_surface *s, ssx
                 uint64_t before=s->vk->attempted;enum ssx3_vk_status prefix=ssx3_vk_runtime_draw_batch_submit(s->vk,s->native_packet_batch);
                 if(!prefix)prefix=ssx3_vk_runtime_draw_batch_wait(s->vk,s->native_packet_batch);
                 for(unsigned i=0;i<prepared;i++)native_default_effect_settle(&s->native_packet_effect[i],prefix,s->vk->attempted!=before);
-                if(!prefix){if(visibility)(void)native_packet_visibility(s,q,prepared);(void)native_packet_close(s);}
+                if(!prefix){if(visibility)(void)native_packet_visibility(s,q,prepared);(void)native_packet_close(s,NULL);}
             }
             s->vk->error=first_error;status=first;break;
         }
         uint64_t before=s->vk->attempted;
         status=ssx3_vk_runtime_draw_batch_submit(s->vk,s->native_packet_batch);
         if(!status&&ssx3_native_image_batch_can_overlap(q,s->capture_slot!=NULL,visibility)){
-            s->packet_pending_count=q->batch_count;
+            s->packet_pending_count=q->batch_count;s->packet_pending_queries=visibility;
             break;
         }
         if(!status)status=ssx3_vk_runtime_draw_batch_wait(s->vk,s->native_packet_batch);
@@ -1955,13 +1963,13 @@ enum ssx3_vk_status ssx3_gpu_gl_surface_native_image(ssx3_gpu_gl_surface *s, ssx
         if(!status){
             enum ssx3_vk_status query_status=visibility?native_packet_visibility(s,q,q->batch_count):SSX3_VK_OK;
             struct ssx3_vk_error query_error=s->vk->error;
-            enum ssx3_vk_status close_status=native_packet_close(s);
+            enum ssx3_vk_status close_status=native_packet_close(s,NULL);
             if(query_status){s->vk->error=query_error;status=query_status;}else status=close_status;
         }
         break;
     }
     case SSX3_IMAGE_BATCH_CLOSE:
-        status=native_packet_close(s);break;
+        status=native_packet_close(s,q);break;
     case SSX3_IMAGE_DRAW_BEGIN: {
         struct ssx3_vk_image *color=q->color_surface?ssx3_native_surface_image(q->color_surface):NULL;
         struct ssx3_vk_image *depth=q->depth_surface?ssx3_native_surface_image(q->depth_surface):NULL;
