@@ -705,6 +705,10 @@ Untagged nonzero, foreign-rate and unrepresentable values block the switch. Part
 errors are terminal; abort retires real actors across all buckets before releasing
 the domain. Registry shutdown joins that abort before unbinding Script services.
 Replay V1 capture and restore decline before payload mutation during the domain.
+PC12b binds the [physical packet writer](Replay.md#physical-input-track)
+before World mutation and checks the selected roster and actual reads at step
+completion. The inactive modes retain no packet data. Recording admission
+still requires post-suffix capture and event history.
 This is guarded infrastructure, not an enabled 90 Hz gameplay loop.
 
 The [AI receipt](../ports/xbox/native/game/native_player_computer_receipt.h)

@@ -13,6 +13,9 @@ static inline size_t ssx3_replay_payload_size(size_t needed)
 }
 struct ssx3_native_replay;struct ssx3_native_gameplay_state;struct ssx3_replay_file_capture;struct ssx3_replay_file_image;
 struct ssx3_replay_file_header {int32_t humans,participants[2];uint32_t frames;};
+struct ssx3_replay_timing_stream;
+int ssx3_native_replay_file_timing_pack(const void *,size_t,const struct ssx3_replay_timing_stream *,void **,size_t *);
+int ssx3_native_replay_file_timing_open(const void *,size_t,struct ssx3_replay_timing_stream *,void **,size_t *);
 int ssx3_native_replay_file_seal(unsigned char *,size_t,size_t,size_t *);
 int ssx3_native_replay_file_peek(const void *,size_t,struct ssx3_replay_file_header *);
 int ssx3_native_replay_file_encode(struct ssx3_native_replay *,struct ssx3_native_gameplay_state *,void **,size_t *);

@@ -16,6 +16,8 @@ int ssx3_native_replay_construct(struct ssx3_native_replay *owner)
 {
  if(!owner)return EINVAL;
  if(owner->constructed)return EBUSY;
+ owner->physical_inputs=(struct ssx3_replay_timing_stream){0};
+ owner->physical_writer=NULL;owner->physical_generation=0;
  ssx3_replay_frames_construct(&owner->frames);
  ssx3_replay_input_history_construct(&owner->input);
  owner->recording_load_attempted=owner->recording_initialized=0;owner->recording_load_error=0;
@@ -135,6 +137,7 @@ int ssx3_native_replay_frame(struct ssx3_native_replay *r,struct ssx3_native_gam
 int ssx3_native_replay_reset_recording(struct ssx3_native_replay *r,int32_t human_count)
 {
  if(!r||!r->constructed)return EINVAL;
+ if(r->physical_writer||r->physical_inputs.pending_active||r->physical_inputs.read_mask)return EBUSY;
  if(r->state==14||r->state==15)return 0;
  if(r->file_capture||r->timeline||r->saved_restore||r->seek||r->control_exit_pending||r->recording_pending||r->recording_frame_error)return EBUSY;
  if(r->recording_load_error)return r->recording_load_error;
@@ -143,6 +146,7 @@ int ssx3_native_replay_reset_recording(struct ssx3_native_replay *r,int32_t huma
  for(unsigned i=0;i<10;i++)if(!r->frames.frame[i].payload||r->frames.frame[i].capacity!=0x14000u)return ENODATA;
  int error=ssx3_replay_frames_can_close(&r->frames);if(error)return error;
  r->file_publish_error=0;r->file_publish_wait=0;
+ ssx3_replay_timing_close(&r->physical_inputs);r->physical_generation=0;
  r->checkpoint_mask[0]=r->checkpoint_mask[1]=0;
  r->recording_previous_state=15;r->state=10;
  r->input_gate_602=r->input_capacity_stop=0;r->input_stop_delay=0;
@@ -343,6 +347,7 @@ int ssx3_native_replay_input_typed(struct ssx3_native_replay *owner,struct ssx3_
  switch(owner->state){
  case 0:
   if(!owner->input_gate_602&&!owner->input_gate_601&&!owner->input_capacity_stop){
+   if(owner->physical_writer||owner->physical_inputs.count)return ENOTSUP;
    int e=ssx3_replay_input_record(channel,owner,packet);if(e)return e;*result=0;
   }
   return 0;
@@ -372,12 +377,14 @@ int ssx3_native_replay_close(struct ssx3_native_replay *owner)
 {
  if(!owner)return EINVAL;
  if(!owner->constructed)return 0;
+ if(owner->physical_writer||owner->physical_inputs.pending_active||owner->physical_inputs.read_mask)return EBUSY;
  if(owner->file_capture||owner->saved_restore||owner->seek||owner->timeline||owner->control_exit_pending||owner->timeline_observer||owner->player_borrowers||owner->recording_pending||owner->recording_frame_error)return EBUSY;
  int error=ssx3_replay_frames_can_close(&owner->frames);if(error)return error;
  error=ssx3_replay_input_history_close(&owner->input);if(error)return error;
  ssx3_native_replay_release_statistics(owner);
  error=ssx3_replay_frames_close(&owner->frames);if(error)return error;
  error=ssx3_native_replay_file_image_close(owner);if(error)return error;
+ ssx3_replay_timing_close(&owner->physical_inputs);owner->physical_generation=0;
  owner->saved_frame=NULL;owner->selected_frame=NULL;owner->highlight_active=NULL;owner->constructed=0;return 0;
 }
 

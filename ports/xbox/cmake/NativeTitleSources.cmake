@@ -553,6 +553,7 @@ set(SSX3_NATIVE_TITLE_SOURCES
   "${SSX3_NATIVE_GAME_DIR}/native_replay_snapshot.c"
   "${SSX3_NATIVE_GAME_DIR}/native_replay_restore.c"
   "${SSX3_NATIVE_GAME_DIR}/native_replay_owner.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_replay_timing.c"
   "${SSX3_NATIVE_GAME_DIR}/native_replay_timeline.c"
   "${SSX3_NATIVE_GAME_DIR}/native_sound_player_special.c"
   "${SSX3_NATIVE_GAME_DIR}/native_sound_player_stop.c"

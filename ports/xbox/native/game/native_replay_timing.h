@@ -1,0 +1,32 @@
+#ifndef SSX3_NATIVE_REPLAY_TIMING_H
+#define SSX3_NATIVE_REPLAY_TIMING_H
+#include "native_replay_input_history.h"
+#include <stddef.h>
+#include <stdint.h>
+
+struct ssx3_replay_timing_step {
+ uint64_t epoch,step,world_step,paused_ns;
+ uint32_t legacy_tick,roster;
+ struct ssx3_replay_input_record input[6];
+};
+struct ssx3_replay_timing_stream {
+ struct ssx3_replay_timing_step *steps;
+ size_t count,capacity,cursor;
+ struct ssx3_replay_timing_step pending;
+ unsigned pending_active,written,read_mask;
+};
+int ssx3_replay_timing_cutoff(const struct ssx3_replay_timing_step *,uint64_t *);
+int ssx3_replay_timing_begin(struct ssx3_replay_timing_stream *,const struct ssx3_replay_timing_step *);
+int ssx3_replay_timing_record_input(struct ssx3_replay_timing_stream *,unsigned,const struct ssx3_replay_input_record *);
+int ssx3_replay_timing_commit(struct ssx3_replay_timing_stream *);
+void ssx3_replay_timing_cancel(struct ssx3_replay_timing_stream *);
+int ssx3_replay_timing_seek(struct ssx3_replay_timing_stream *,uint64_t,uint64_t);
+int ssx3_replay_timing_read_input(struct ssx3_replay_timing_stream *,unsigned,unsigned,struct ssx3_replay_input_record *);
+void ssx3_replay_timing_rollback(struct ssx3_replay_timing_stream *);
+int ssx3_replay_timing_advance(struct ssx3_replay_timing_stream *);
+int ssx3_replay_timing_truncate(struct ssx3_replay_timing_stream *,uint64_t,uint64_t);
+int ssx3_replay_timing_trim(struct ssx3_replay_timing_stream *,uint64_t,uint64_t);
+int ssx3_replay_timing_encode(const struct ssx3_replay_timing_stream *,void **,size_t *);
+int ssx3_replay_timing_decode(const void *,size_t,struct ssx3_replay_timing_stream *);
+void ssx3_replay_timing_close(struct ssx3_replay_timing_stream *);
+#endif

@@ -4,6 +4,7 @@
 #include "native_input_consumer.h"
 #include "native_replay_owner.h"
 #include <errno.h>
+#include <stdlib.h>
 #include <string.h>
 static int held_matches(const struct ssx3_native_game_controls *actual,const struct ssx3_native_game_controls *source)
 {
@@ -107,13 +108,60 @@ done:
  if(source&&ssx3_native_control_snapshot_owner_close(&source))ok=0;
  return ok;
 }
+static int packet_history(void)
+{
+ struct ssx3_replay_timing_stream s={0},decoded={0};
+ struct ssx3_replay_timing_step row={.epoch=3,.step=1,.world_step=91,.legacy_tick=UINT32_MAX,.roster=1u|(6u<<3)};
+ struct ssx3_replay_input_record input={UINT32_MAX,7},second={0,UINT32_MAX},out={0};
+ void *bytes=NULL;size_t length=0;int ok=0;uint64_t ns;
+ if(ssx3_replay_timing_cutoff(&row,&ns)||ns!=11111112||ssx3_replay_timing_begin(&s,&row))goto done;
+ if(ssx3_replay_timing_begin(&s,&row)!=EBUSY||ssx3_replay_timing_record_input(&s,1,&second)!=EPROTO||
+    ssx3_replay_timing_record_input(&s,0,&input)||ssx3_replay_timing_record_input(&s,0,&input)!=EALREADY||
+    ssx3_replay_timing_commit(&s)!=ENODATA||s.count||ssx3_replay_timing_encode(&s,&bytes,&length)!=EBUSY)goto done;
+ ssx3_replay_timing_cancel(&s);
+ if(s.count||s.pending_active||s.written)goto done;
+ for(unsigned i=0;i<260;i++){
+  row.step=i+1;row.world_step=i+91;row.legacy_tick=UINT32_MAX+2u*i/3u;
+  if(i==2){row.paused_ns=1000000000;if(ssx3_replay_timing_cutoff(&row,&ns)||ns!=1033333334)goto done;}
+  if(ssx3_replay_timing_begin(&s,&row)||ssx3_replay_timing_record_input(&s,0,&input)||
+     ssx3_replay_timing_record_input(&s,1,&second)||ssx3_replay_timing_commit(&s))goto done;
+ }
+ if(ssx3_replay_timing_begin(&s,&row)!=EILSEQ)goto done;
+ row.epoch++;row.step=row.world_step=1;row.paused_ns=0;row.roster=1u|(1u<<3);
+ if(ssx3_replay_timing_begin(&s,&row)!=EILSEQ)goto done;
+ row.roster=0;
+ for(unsigned i=0;i<6;i++)row.roster|=(6u-i)<<(3*i);
+ if(ssx3_replay_timing_begin(&s,&row))goto done;
+ for(unsigned i=0;i<6;i++)if(ssx3_replay_timing_record_input(&s,i,i&1?&input:&second))goto done;
+ if(ssx3_replay_timing_commit(&s)||ssx3_replay_timing_encode(&s,&bytes,&length))goto done;
+ if(ssx3_replay_timing_decode(bytes,length-1,&decoded)!=EILSEQ||decoded.steps)goto done;
+ ((unsigned char *)bytes)[length-1]^=1;
+ if(ssx3_replay_timing_decode(bytes,length,&decoded)!=EBADMSG||decoded.steps)goto done;
+ ((unsigned char *)bytes)[length-1]^=1;
+ if(ssx3_replay_timing_decode(bytes,length,&decoded)||decoded.count!=261||
+    memcmp(decoded.steps,s.steps,s.count*sizeof *s.steps))goto done;
+ if(ssx3_replay_timing_seek(&decoded,3,259)||ssx3_replay_timing_seek(&decoded,3,261)!=ENOENT||decoded.cursor!=258||
+    ssx3_replay_timing_read_input(&decoded,0,1,&out)!=ESTALE||ssx3_replay_timing_read_input(&decoded,0,0,&out)||
+    memcmp(&out,&input,sizeof out)||ssx3_replay_timing_advance(&decoded)!=ENODATA||
+    ssx3_replay_timing_seek(&decoded,3,1)!=EBUSY||ssx3_replay_timing_truncate(&decoded,3,1)!=EBUSY)goto done;
+ ssx3_replay_timing_rollback(&decoded);
+ if(ssx3_replay_timing_read_input(&decoded,0,0,&out)||ssx3_replay_timing_read_input(&decoded,1,5,&out)||
+    memcmp(&out,&second,sizeof out)||ssx3_replay_timing_advance(&decoded)||decoded.cursor!=259||
+    ssx3_replay_timing_trim(&decoded,3,258)||decoded.cursor!=2||decoded.count!=4||
+    ssx3_replay_timing_truncate(&decoded,3,259)||decoded.count!=2||decoded.cursor||
+    ssx3_replay_timing_seek(&decoded,4,1)!=ENOENT)goto done;
+ row.step=UINT64_MAX;if(ssx3_replay_timing_cutoff(&row,&ns)!=EOVERFLOW)goto done;
+ ok=1;
+done:
+ free(bytes);ssx3_replay_timing_close(&s);ssx3_replay_timing_close(&decoded);return ok;
+}
 int ssx3_test_replay_input_origin(void)
 {
  struct ssx3_native_replay replay={0};struct ssx3_replay_input_channel *channel=NULL;
  struct ssx3_native_replay_input_outcome outcome={0};
  const struct ssx3_replay_input_record live={UINT32_C(0x12345000),UINT32_C(0x34567890)};
  struct ssx3_replay_input_record packet=live;int ok=0;
- if(ssx3_native_replay_construct(&replay)||ssx3_replay_input_history_acquire(&replay.input,&channel)||!channel)goto done;
+ if(!packet_history()||ssx3_native_replay_construct(&replay)||ssx3_replay_input_history_acquire(&replay.input,&channel)||!channel)goto done;
  if(ssx3_native_replay_input_typed(&replay,channel,&packet,&outcome)||!outcome.source_selected||memcmp(&packet,&live,sizeof packet))goto done;
  if(ssx3_native_replay_frame_admit90(&replay))goto done;
  for(int state=0;state<=15;state++){

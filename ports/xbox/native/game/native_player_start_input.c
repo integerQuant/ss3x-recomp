@@ -1,4 +1,5 @@
 #include "native_player_start_input.h"
+#include "native_player_domain_timing.h"
 #include "native_player_ground_frame.h"
 #include "native_player_jump_frame.h"
 #include "native_player_wall_submode.h"
@@ -146,6 +147,7 @@ int ssx3_player_update_input(struct ssx3_player *p,const struct ssx3_player_rese
  if(p->physics.input_failure)return p->physics.input_failure;
  int32_t mode_before=p->physics.mode,submode_before=p->physics.submode;
  struct ssx3_replay_input_record packet;int e=ssx3_player_read_input(p,&packet);
+ if(!e&&s->physics_step&&s->physics_step->time.rate==90)e=ssx3_player_domain_packet(s->players,p,&packet);
  if(e)fprintf(stderr,"PLAYER_INPUT_FAILURE selection=%d stage=read error=%d mode=%d submode=%d mode_after=%d submode_after=%d\n",
   p->selection_index,e,mode_before,submode_before,p->physics.mode,p->physics.submode);
  int read_error=e;

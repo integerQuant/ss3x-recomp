@@ -2,6 +2,7 @@
 #define SSX3_NATIVE_REPLAY_OWNER_H
 #include "native_sound_cancel_outcome.h"
 #include "native_replay_input_history.h"
+#include "native_replay_timing.h"
 #include "native_replay_frames.h"
 #include "native_game_result.h"
 #include <stddef.h>
@@ -29,6 +30,9 @@ struct ssx3_native_replay {
  struct ssx3_replay_frame *recording_pending,*recording_recycle_cursor;
  int recording_frame_error;int32_t recording_keyframe_interval;
  struct ssx3_replay_input_history input;
+ struct ssx3_replay_timing_stream physical_inputs;
+ const struct ssx3_player_domain_timing *physical_writer;
+ uint64_t physical_generation;
  uint8_t input_gate_601,input_gate_602,input_capacity_stop; /* Actual F0060 recording gates. */
  int32_t input_stop_delay; /* EFF60/ EFEF0 write180 at capacity stop. */
  /*EF210's two actual ED140 snapshots, with native frame loans. */

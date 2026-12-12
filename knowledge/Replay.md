@@ -12,8 +12,49 @@ ownership. States 14 and 15 retain their original return. States 10 and 13 and
 the fully gated state 0 run their existing bookkeeping when no timeline, seek,
 capture or forced transition intervenes. The V1 snapshot and restore paths
 remain closed through the deferred Player suffix. Admission checks have scoped
-CPU coverage. Ordinary 90 Hz recording and playback still require a versioned
-format, event ownership and synchronized restore.
+CPU coverage. Ordinary 90 Hz recording and playback still require complete
+post-suffix checkpoints, event ownership and synchronized restore.
+
+## Physical input track
+
+PC12b connects the [Player clock](../ports/xbox/native/game/native_player_domain_timing.c)
+to the [packet track](../ports/xbox/native/game/native_replay_timing.c).
+World preparation binds the Replay owner and the selected roster. The recording
+branch reserves the next row before World mutation. Each actual virtual input
+read must arrive once, in roster order, before its submode runs. Completion
+requires the same roster, physics stamp, World count and all selected reads.
+Clock completion is checked on a copy. The writer publishes only after releasing
+the causal input loans. Abort drops the pending row. Reset, close and V1 file
+transfer respect writer ownership. Gated states retain no packet bytes.
+The existing admission checks still block ordinary 90 Hz recording.
+
+The SSX3PT01 section preserves both input words for each of up to six riders.
+The first retained row and subsequent epoch starts carry absolute step, World
+step and accumulated pause duration within that epoch. Contiguous steps store
+pause changes, the original tick and ordered roster. The cutoff uses the
+ceiling of step times one second divided by 90, plus paused nanoseconds.
+Allocation is bounded by an 8 MiB row budget. Capacity failure preserves the
+retained rows. Stream seek, ordered reads, rollback, prefix trimming and branch
+truncation operate on packet history. Keyframe retention still needs to drive
+these operations.
+
+The SSX3RT01 envelope contains a native version 3 or 4 payload and a packet
+section. It shares the leading save record and preserves every original byte.
+Timed slots always use exact extended lengths, so the original 512 KiB early
+prefix restore cannot precede timed format admission. The decoder checks the
+outer and nested headers, lengths, checksums and track digest before publishing
+either output. Gameplay inspection and publication return ENOTSUP for a valid
+timed slot until full restore exists. The packet section alone cannot establish
+dictionary, snapshot or event consistency.
+
+Both native builds passed. CPU checks exercised missing and duplicate reads,
+roster changes, pause and tick rollover, cancellation, seek, trim and rollback.
+Signed device transfers of 524,476 and 4,408,708 bytes round-tripped the original
+storage test payloads and one and 60,000 six-rider rows respectively. A swapped
+byte pair preserved the outer sum and failed track validation. These are codec
+and device checks. No gameplay recording, UI or restore was exercised.
+Evidence is in `.local/context/replay-track-20261211` and
+`.local/context/timed-slot-20261211` as well as their validation logs.
 
 ## Replay storage
 
