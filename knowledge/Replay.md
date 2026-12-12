@@ -35,8 +35,8 @@ pause changes, the original tick and ordered roster. The cutoff uses the
 ceiling of step times one second divided by 90, plus paused nanoseconds.
 Allocation is bounded by an 8 MiB row budget. Capacity failure preserves the
 retained rows. Stream seek, ordered reads, rollback, prefix trimming and branch
-truncation operate on packet history. Keyframe retention still needs to drive
-these operations.
+truncation operate on packet history. Full keyframe retention still needs to
+drive these operations.
 
 The SSX3RT01 envelope contains a native version 3 or 4 payload and a packet
 section. It shares the leading save record and preserves every original byte.
@@ -55,6 +55,39 @@ byte pair preserved the outer sum and failed track validation. These are codec
 and device checks. No gameplay recording, UI or restore was exercised.
 Evidence is in `.local/context/replay-track-20261211` and
 `.local/context/timed-slot-20261211` as well as their validation logs.
+
+## Input checkpoints
+
+PC12c adds the input part of a timed checkpoint. The regular recording frame
+marks the tick. The [schedule](../ports/xbox/native/game/native_gameplay_schedule.c)
+requires the completed Player suffix and paused row before capture. It checks
+the recording generation, step number, ordered roster, World count, legacy tick
+and pause offset against the last committed packet. The existing V1 snapshot
+guard still prevents timed recording. A V1 frame precedes the suffix and cannot
+supply the matching timed actor state.
+
+The [input image](../ports/xbox/native/game/native_player_causal_replay.c)
+stores one reader per shared Source, port assignments, action bindings by
+instruction index, deferred controls, and the held and queued Mission revisions.
+The decoder preserves calibration, repeat counters, committed controls, any
+claimed sample and remaining observations. A relative lead time preserves
+intervals starting before the clock baseline. Restored readers use private
+timelines with fresh generations. Live controllers remain untouched.
+
+SSX3PT02 appends up to ten checksummed input images to the packet rows.
+SSX3PT01 remains the packet-only representation. Frame recycling drops the
+matching tick. Trim rebases retained indices and truncation drops later images.
+Successful restore reconstructs a paused clock and positions the packet cursor
+after the completed step. A failed reader restore leaves the cursor unchanged.
+The 8 MiB packed limit applies to the whole timed slot.
+
+Both native builds and the decoded input, delivery and timeline CPU checks
+passed. Declared input rows exercised a pending release followed by another
+unread row, a new clock origin, invalid revision order, corruption, failed
+restore, trim and branch truncation. Evidence is in
+`.local/context/replay-input-image-20261211`. Live Mission installation,
+actor and contact state, AI, RNG, events, save dispatch and coordinated
+gameplay rollback remain open.
 
 ## Replay storage
 

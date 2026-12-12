@@ -61,6 +61,8 @@ int ssx3_native_process_input_snapshot_view(struct ssx3_native_process_input *,c
 int ssx3_native_process_input_seed_end(struct ssx3_native_process_input *,uint64_t *,uint64_t *);
 int ssx3_native_process_input_consumed_end(struct ssx3_native_process_input *,uint64_t *,uint64_t *);
 int ssx3_native_process_input_consume_status(const struct ssx3_native_process_input *);
+struct ssx3_native_process_input_replay_capture {struct ssx3_native_process_input *source;struct ssx3_native_decoded_input *reader;struct ssx3_native_decoded_replay_image *image;};
+int ssx3_native_process_input_decoded_replay_capture_batch(const struct ssx3_native_process_input_replay_capture *,size_t,uint64_t,uint64_t);
 int ssx3_native_process_input_decoded_sync(struct ssx3_native_process_input *,struct ssx3_native_decoded_input *,uint64_t);
 int ssx3_native_process_input_decoded_open_seeded(struct ssx3_native_process_input *,uint64_t,uint64_t,struct ssx3_native_decoded_input **);
 int ssx3_native_process_input_decoded_open(struct ssx3_native_process_input *,struct ssx3_native_decoded_input **);

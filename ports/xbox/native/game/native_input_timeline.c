@@ -3,7 +3,7 @@
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdlib.h>
-#define INPUT_CAPACITY 128u
+#define INPUT_CAPACITY SSX3_NATIVE_INPUT_TIMELINE_CAPACITY
 #define INPUT_READERS 8u
 struct cursor {uint64_t next,token;unsigned active,claimed;};
 struct ssx3_native_input_timeline {
@@ -99,4 +99,36 @@ int ssx3_native_input_timeline_close(struct ssx3_native_input_timeline **owner)
  int e=pthread_mutex_lock(&t->lock);if(e)return e;
  for(unsigned i=0;i<INPUT_READERS;i++)if(t->readers[i].active){pthread_mutex_unlock(&t->lock);return EBUSY;}
  e=pthread_mutex_unlock(&t->lock);if(e)return e;e=pthread_mutex_destroy(&t->lock);if(e)return e;free(t);*owner=NULL;return 0;
+}
+int ssx3_native_input_timeline_snapshot(struct ssx3_native_input_timeline *t,struct ssx3_native_input_reader r,struct ssx3_native_input_timeline_image *out)
+{
+ if(!t||!out)return EINVAL;int e=pthread_mutex_lock(&t->lock);if(e)return e;
+ struct cursor *c=find(t,r);
+ if(!c)e=EINVAL;
+ else if(c->next<t->base||c->next>t->next||t->next-c->next>INPUT_CAPACITY||(c->claimed&&c->next==t->next))e=EILSEQ;
+ else {out->next_sequence=c->next;out->count=(uint32_t)(t->next-c->next);out->claimed=c->claimed;out->has_last_end=t->next!=0;out->last_end=out->has_last_end?t->last_end:0;
+  for(uint32_t i=0;i<out->count;i++){out->records[i]=t->records[(c->next+i)%INPUT_CAPACITY];out->records[i].generation=0;}}
+ int u=pthread_mutex_unlock(&t->lock);return e?e:u;
+}
+int ssx3_native_input_timeline_image_validate(const struct ssx3_native_input_timeline_image *image)
+{
+ if(!image)return EINVAL;
+ if(image->count>INPUT_CAPACITY||image->claimed>1||image->has_last_end>1||(image->claimed&&!image->count)||image->count>UINT64_MAX-image->next_sequence)return EILSEQ;
+ if(image->has_last_end!=(image->next_sequence+image->count!=0)||(!image->has_last_end&&image->last_end))return EILSEQ;
+ for(uint32_t i=0;i<image->count;i++){
+  const struct ssx3_native_input_observation *v=&image->records[i];
+  if(v->generation||v->sequence!=image->next_sequence+i||v->begin_ns>v->end_ns||(i&&v->end_ns<image->records[i-1].end_ns))return EILSEQ;
+  for(unsigned p=0;p<4;p++)if(v->result[p].sample_count!=0&&v->result[p].sample_count!=24)return EILSEQ;
+ }
+ if(image->count&&image->last_end!=image->records[image->count-1].end_ns)return EILSEQ;
+ return 0;
+}
+int ssx3_native_input_timeline_restore(struct ssx3_native_input_timeline **out,struct ssx3_native_input_reader *reader,const struct ssx3_native_input_timeline_image *image)
+{
+ if(!out||*out||!reader||reader->token||reader->generation)return EINVAL;int e=ssx3_native_input_timeline_image_validate(image);if(e)return e;
+ struct ssx3_native_input_timeline *t=NULL;e=ssx3_native_input_timeline_open(&t);if(e)return e;
+ t->base=t->next=image->next_sequence;t->token=1;t->readers[0]=(struct cursor){.next=image->next_sequence,.token=1,.active=1,.claimed=image->claimed};
+ for(uint32_t i=0;i<image->count;i++){struct ssx3_native_input_observation *v=&t->records[(image->next_sequence+i)%INPUT_CAPACITY];*v=image->records[i];v->generation=t->generation;}
+ t->next+=image->count;if(image->has_last_end)t->last_end=image->last_end;
+ *reader=(struct ssx3_native_input_reader){t->generation,1,0};*out=t;return 0;
 }

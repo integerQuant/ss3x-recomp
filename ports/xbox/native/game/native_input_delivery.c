@@ -1,3 +1,5 @@
+#include "native_player_causal_replay.h"
+#include "native_replay_file.h"
 #include "native_input_delivery.h"
 #include "native_control_snapshot.h"
 #include "native_input_consumer.h"
@@ -100,4 +102,42 @@ int ssx3_native_input_delivery_retire(struct ssx3_native_input_delivery *o)
  if(!o)return EINVAL;o->retiring=1;if(o->token||o->active)return EBUSY;
  if(o->backlog.first||o->backlog.last)return EBUSY;
  for(unsigned i=0;i<4;i++)ssx3_native_control_snapshot_release(&o->seen[i]);return 0;
+}
+int ssx3_native_input_backlog_capture(const struct ssx3_native_input_backlog *q,
+ const struct ssx3_native_ui_controller *input,struct ssx3_player_causal_replay_roster *r)
+{
+ if(!q||!input||!r||r->rows||r->count)return EINVAL;
+ size_t n=0;const struct ssx3_native_input_deferred *last=NULL;
+ for(const struct ssx3_native_input_deferred *p=q->first;p;p=p->next){
+  if(!same_binding(&p->binding,input))return ESTALE;
+  if(++n>SSX3_REPLAY_MAX_BYTES/sizeof *r->rows)return ENOSPC;
+  last=p;
+ }
+ if(last!=q->last)return ESTALE;
+ if(!n)return 0;
+ r->rows=calloc(n,sizeof *r->rows);if(!r->rows)return ENOMEM;
+ for(const struct ssx3_native_input_deferred *p=q->first;p;p=p->next)r->rows[r->count++].controls=p->controls;
+ return 0;
+}
+int ssx3_native_input_backlog_restore(struct ssx3_native_input_backlog *q,
+ const struct ssx3_native_ui_controller *input,const struct ssx3_player_causal_replay_roster *r)
+{
+ if(!q||!input||!r||r->group>=6||r->port!=input->source_port||!r->actions||
+    !!r->count!=!!r->rows||r->count>SSX3_REPLAY_MAX_BYTES/sizeof *r->rows)return EINVAL;
+ if(q->first||q->last)return EBUSY;
+ void *actions=NULL;size_t n=0;
+ int e=ssx3_player_causal_replay_actions(input->actions,&actions,&n);if(e)return e;
+ if(n!=r->actions_size||memcmp(actions,r->actions,n))e=ESTALE;
+ free(actions);if(e)return e;
+ struct ssx3_native_input_backlog pending={0};
+ struct ssx3_native_ui_controller view=*input;
+ for(size_t i=0;i<r->count;i++){
+  unsigned char packed[SSX3_REPLAY_CONTROLS_BYTES];
+  view.controls=&r->rows[i].controls;
+  e=ssx3_native_replay_controls_pack(view.controls,packed);
+  if(!e&&(r->rows[i].revision||r->rows[i].end_ns))e=EILSEQ;
+  if(!e)e=ssx3_native_input_backlog_push(&pending,&view);
+  if(e){uint64_t discarded=0;ssx3_native_input_backlog_cancel(&pending,&discarded);return e;}
+ }
+ ssx3_native_input_backlog_move(q,&pending);return 0;
 }

@@ -21,11 +21,11 @@ overwrite and autoload are unqualified. This storage change does not enable
 timed Replay or alter recording cadence.
 
 ## Next production checkpoint
-PC12b integrates the guarded packet writer and extended timed envelope.
-Bind post-suffix checkpoints and keyframe retention to packet history.
-Keep V1 guards until actors, contacts, Mission FIFO, deferred controls,
-AI/RNG and event receipts are covered. Compose the private decoder image,
-save/load dispatch, seek and rollback. PC13e added a bounded rider
+PC12c adds guarded input checkpoints, Mission revisions, deferred controls
+and private reader and clock restore to PC12b packets. Both builds and three
+CPU checks passed. V1 frames precede the suffix. Keep guards and capture
+matching actors, World, contacts, AI/RNG and event receipts after the suffix.
+Install queues with full restore, keyframe retention, file dispatch and rollback. PC13e added a bounded rider
 presentation owner and sampled mesh commands. CPU checks passed at eight
 rates including 180 FPS. PC13f added rider visibility, lighting and shadows,
 committed camera copies and a separate audio continuation. CPU rider sampling

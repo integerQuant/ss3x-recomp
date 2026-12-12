@@ -332,6 +332,27 @@ int ssx3_native_process_input_consumed_end(struct ssx3_native_process_input *p,u
 }
 int ssx3_native_process_input_consume_status(const struct ssx3_native_process_input *p)
 {return p?atomic_load_explicit(&p->consume_error,memory_order_relaxed):EINVAL;}
+int ssx3_native_process_input_decoded_replay_capture_batch(const struct ssx3_native_process_input_replay_capture *items,size_t count,uint64_t anchor,uint64_t cutoff)
+{
+ if(!items||!count||count>6)return EINVAL;
+ unsigned order[6];for(unsigned i=0;i<count;i++){
+  if(!items[i].source||!items[i].reader||!items[i].image)return EINVAL;
+  if(!on_source(items[i].source))return EPERM;
+  order[i]=i;for(unsigned j=0;j<i;j++)if(items[j].source==items[i].source||items[j].image==items[i].image)return EINVAL;
+ }
+ for(unsigned i=1;i<count;i++){unsigned j=i,k=order[i];while(j&&(uintptr_t)items[order[j-1]].source>(uintptr_t)items[k].source){order[j]=order[j-1];--j;}order[j]=k;}
+ struct ssx3_native_decoded_replay_image *images=calloc(count,sizeof *images);if(!images)return ENOMEM;
+ size_t locked=0;int e=0;
+ for(;locked<count;locked++){e=input_timed_enter(items[order[locked]].source);if(e)break;}
+ if(!e){uint64_t now=0;e=ssx3_native_fixed_clock_now(&now);if(!e&&now<=cutoff)e=EAGAIN;}
+ for(unsigned i=0;!e&&i<count;i++){struct ssx3_native_process_input *p=items[i].source;
+  if(p->consume_error)e=p->consume_error;else if(p->retired||p->closing||p->observations_retiring)e=ECANCELED;
+  else if(!p->current||!ssx3_native_decoded_input_uses_timeline(items[i].reader,p->current->timeline))e=ESTALE;
+  else e=ssx3_native_decoded_input_replay_capture(items[i].reader,anchor,&images[i]);
+ }
+ while(locked){--locked;int u=input_timed_leave(items[order[locked]].source,0,0);if(!e&&u)e=u;}
+ if(!e)for(unsigned i=0;i<count;i++)*items[i].image=images[i];free(images);return e;
+}
 int ssx3_native_process_input_decoded_sync(struct ssx3_native_process_input *p,struct ssx3_native_decoded_input *reader,uint64_t cutoff)
 {
  if(!p||!reader)return EINVAL;int e=input_timed_enter(p);if(e)return e;

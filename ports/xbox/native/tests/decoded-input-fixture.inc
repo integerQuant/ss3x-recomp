@@ -1,8 +1,91 @@
 #include "native_decoded_input.h"
+#include "native_player_causal_replay.h"
+#include "native_replay_timing.h"
+#include "native_input_delivery.h"
+#include "native_ui_input.h"
+#include "native_fixed_clock.h"
 #define DI_CHECK(x) do {if(!(x)){fprintf(stderr,"DECODED_INPUT_FAILURE line=%d: %s\n",__LINE__,#x);exit(1);}} while(0)
 static int decoded_fixture_register(void *context,struct ssx3_native_input_timeline **timeline,struct ssx3_native_input_reader *reader)
 {
  int e=ssx3_native_input_timeline_register(context,reader);if(reader->token)*timeline=context;return e;
+}
+static void check_replay_checkpoint(struct ssx3_native_decoded_input *reader,struct ssx3_native_decoded_loan *live)
+{
+ struct ssx3_player_causal_replay_image *image=calloc(1,sizeof *image),*opened=calloc(1,sizeof *opened);
+ DI_CHECK(image&&opened);
+ uint64_t generation=live->generation;
+ DI_CHECK(ssx3_native_decoded_input_replay_capture(reader,20,image->groups)==EBUSY);
+ DI_CHECK(!ssx3_native_decoded_input_release(reader,live));
+ DI_CHECK(!ssx3_native_decoded_input_replay_capture(reader,20,image->groups));
+ DI_CHECK(image->groups[0].lead_ns==10&&image->groups[0].timeline.count==2&&image->groups[0].has_pending);
+ image->version=1;image->roster_count=2;image->group_count=1;
+ struct ssx3_native_action_map map={0};
+ uint32_t offsets[SSX3_GAME_ACTION_COUNT],words[]={5u|(97u<<12)|(104u<<22),32u};
+ for(unsigned i=0;i<SSX3_GAME_ACTION_COUNT;i++)offsets[i]=UINT32_MAX;
+ offsets[0]=0;DI_CHECK(ssx3_native_action_decode(&map,words,2,offsets));
+ for(unsigned i=0;i<2;i++){
+  void *actions=NULL;struct ssx3_player_causal_replay_roster *r=image->roster+i;
+  DI_CHECK(!ssx3_player_causal_replay_actions(&map,&actions,&r->actions_size));
+  r->actions=actions;r->selection=(int32_t)i;
+ }
+ struct ssx3_native_input_backlog q={0};
+ struct ssx3_native_ui_controller view={.actions=&map,.controls=image->groups[0].committed.channels};
+ DI_CHECK(!ssx3_native_input_backlog_push(&q,&view));
+ DI_CHECK(!ssx3_native_input_backlog_capture(&q,&view,image->roster));
+ ssx3_native_input_backlog_read(&q,NULL);
+ struct ssx3_player_causal_replay_roster *literal=image->roster+1;
+ literal->group=SSX3_REPLAY_LITERAL_GROUP;literal->port=UINT32_MAX;
+ literal->count=2;literal->rows=calloc(2,sizeof *literal->rows);DI_CHECK(literal->rows);
+ literal->rows[0]=(struct ssx3_causal_replay_row){9,0,*view.controls};
+ literal->rows[1]=(struct ssx3_causal_replay_row){11,1,image->groups[0].pending.channels[0]};
+ DI_CHECK(ssx3_player_causal_replay_validate(image)==EILSEQ);
+ literal->rows[1].revision=10;
+ struct ssx3_replay_timing_stream track={0},decoded={0};
+ struct ssx3_replay_timing_step step={.epoch=1,.world_step=20,.step=1,.paused_ns=500,.roster=1|(2<<3)};
+ struct ssx3_replay_input_record packet={7,8};
+ for(unsigned i=0;i<3;i++){
+  uint64_t end;DI_CHECK(!ssx3_replay_timing_cutoff(&step,&end));
+  DI_CHECK(!ssx3_replay_timing_begin(&track,&step));
+  for(unsigned j=0;j<2;j++)DI_CHECK(!ssx3_replay_timing_record_input(&track,j,&packet));
+  DI_CHECK(!ssx3_replay_timing_commit(&track));
+  DI_CHECK(ssx3_replay_timing_capture(&track,60*i,end-1,i+1,image)==EILSEQ);
+  DI_CHECK(!ssx3_replay_timing_capture(&track,60*i,end+1,i+1,image));
+  DI_CHECK(ssx3_replay_timing_capture(&track,60*i,end+1,i+1,image)==EEXIST);
+  ++step.world_step;++step.step;++step.legacy_tick;
+ }
+ void *data=NULL;size_t bytes=0;
+ DI_CHECK(!ssx3_replay_timing_encode(&track,&data,&bytes)&&!memcmp(data,"SSX3PT02",8));
+ ((unsigned char *)data)[bytes-1]^=1;
+ DI_CHECK(ssx3_replay_timing_decode(data,bytes,&decoded)==EBADMSG&&!decoded.count);
+ ((unsigned char *)data)[bytes-1]^=1;
+ DI_CHECK(!ssx3_replay_timing_decode(data,bytes,&decoded)&&decoded.checkpoint_count==3);
+ free(data);
+ struct ssx3_native_fixed_clock clock={0};struct ssx3_causal_replay_readers readers={0};
+ DI_CHECK(ssx3_replay_timing_restore(&decoded,60,9,&clock,opened,&readers)==ERANGE);
+ DI_CHECK(!clock.active&&!decoded.cursor&&!readers.group[0]&&!opened->roster[0].rows);
+ DI_CHECK(!ssx3_replay_timing_restore(&decoded,60,200,&clock,opened,&readers));
+ DI_CHECK(clock.completed==2&&clock.paused&&clock.origin_ns==700&&decoded.cursor==2);
+ DI_CHECK(opened->roster[1].rows[1].revision==10&&opened->roster[1].rows[1].controls.controls[0].released);
+ DI_CHECK(!ssx3_native_input_backlog_restore(&q,&view,opened->roster));
+ DI_CHECK(!ssx3_native_input_backlog_view(&q,&view)&&view.controls->controls[0].pressed);
+ ssx3_native_input_backlog_read(&q,NULL);DI_CHECK(!q.first);
+ struct ssx3_native_decoded_loan loan={0};struct ssx3_native_decoded_input *copy=readers.group[0];
+ DI_CHECK(ssx3_native_decoded_input_claim(copy,199,&loan)==EAGAIN);
+ DI_CHECK(!ssx3_native_decoded_input_claim(copy,200,&loan)&&loan.generation!=generation);
+ DI_CHECK(loan.snapshot->channels[0].controls[0].released&&loan.snapshot->sequence==1);
+ DI_CHECK(!ssx3_native_decoded_input_commit(copy,&loan));
+ DI_CHECK(ssx3_native_decoded_input_claim(copy,209,&loan)==EAGAIN);
+ DI_CHECK(!ssx3_native_decoded_input_claim(copy,210,&loan)&&loan.snapshot->sequence==2);
+ DI_CHECK(!loan.snapshot->channels[0].controls[0].released);
+ DI_CHECK(!ssx3_native_decoded_input_commit(copy,&loan));
+ DI_CHECK(!ssx3_player_causal_replay_readers_close(&readers));
+ DI_CHECK(!ssx3_replay_timing_trim(&decoded,1,2)&&decoded.checkpoint_count==2&&decoded.checkpoints[0].index==0);
+ DI_CHECK(!ssx3_replay_timing_truncate(&decoded,1,2)&&decoded.checkpoint_count==1);
+ ssx3_replay_timing_forget(&decoded,60);DI_CHECK(!decoded.checkpoint_count);
+ ssx3_replay_timing_close(&decoded);ssx3_replay_timing_close(&track);
+ ssx3_player_causal_replay_image_close(image);ssx3_player_causal_replay_image_close(opened);
+ free(image);free(opened);ssx3_native_action_close(&map);
+ DI_CHECK(!ssx3_native_decoded_input_claim(reader,20,live)&&live->generation==generation);
 }
 static void check_decoded_seed(void)
 {
@@ -29,6 +112,9 @@ static void check_decoded_seed(void)
  observation=(struct ssx3_native_input_observation){.begin_ns=20,.end_ns=20};observation.result[0].sample_count=24;
  DI_CHECK(!ssx3_native_input_timeline_publish(timeline,&observation));
  DI_CHECK(!ssx3_native_decoded_input_claim(reader,20,&loan));
+ observation.end_ns=30;
+ DI_CHECK(!ssx3_native_input_timeline_publish(timeline,&observation));
+ check_replay_checkpoint(reader,&loan);
  DI_CHECK(loan.snapshot->channels[0].controls[0].released&&!loan.snapshot->channels[0].controls[0].active);
  DI_CHECK(!ssx3_native_decoded_input_commit(reader,&loan));
  DI_CHECK(!ssx3_native_decoded_input_close(&reader)&&!reader);

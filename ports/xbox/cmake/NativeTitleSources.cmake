@@ -377,6 +377,7 @@ set(SSX3_NATIVE_TITLE_SOURCES
   "${SSX3_NATIVE_GAME_DIR}/native_input_delivery.c"
   "${SSX3_NATIVE_GAME_DIR}/native_player_domain_timing.c"
   "${SSX3_NATIVE_GAME_DIR}/native_player_causal_input.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_player_causal_replay.c"
   "${SSX3_NATIVE_GAME_DIR}/native_fixed_clock.c"
   "${SSX3_NATIVE_GAME_DIR}/native_game_score_defaults.c"
   "${SSX3_NATIVE_GAME_DIR}/native_game_services.c"

@@ -1,3 +1,5 @@
+#include "native_player_causal_replay.h"
+#include "native_replay_file.h"
 #include "native_gameplay_course_input.h"
 #include "native_gameplay_owner.h"
 #include "native_gameplay_course.h"
@@ -803,3 +805,25 @@ pending:o->operation.executing=0;o->operation.cancel_running=0;*out=o->operation
 }
 int ssx3_native_gameplay_course_input_abort_continue(struct ssx3_native_gameplay_state *g,struct ssx3_sound_cancel_outcome *out)
 {if(!g||!g->course_input){if(out)*out=(struct ssx3_sound_cancel_outcome){.completed=1};return out?0:EINVAL;}return ssx3_native_gameplay_course_input_abort_owned_continue(g,g->course_input,out);}
+int ssx3_native_course_literal_capture(struct ssx3_native_gameplay_state *g,const struct ssx3_course_input_controller *c,
+ const struct ssx3_native_ui_controller *binding,const void *reader,uint64_t anchor,struct ssx3_player_causal_replay_roster *r)
+{
+ if(!c||!reader||!r||r->rows||r->count)return EINVAL;
+ struct ssx3_native_game_controls current;uint64_t produced=0;
+ int e=ssx3_native_gameplay_course_input_snapshot(g,c,binding,&current,&produced);if(e)return e;
+ if(c->reader!=reader||c->loan_revision||c->legacy_revision)return EBUSY;
+ if(!c->read_revision||produced<c->read_revision||c->last_end<anchor||c->last_end>g->schedule.input_end)return ESTALE;
+ uint64_t pending=produced-c->read_revision;
+ if(pending>=SSX3_REPLAY_MAX_BYTES/sizeof *r->rows)return ENOSPC;
+ size_t n=(size_t)pending+1;
+ struct ssx3_causal_replay_row *rows=calloc(n,sizeof *rows);if(!rows)return ENOMEM;
+ rows[0]=(struct ssx3_causal_replay_row){c->read_revision,pending?0:c->last_end-anchor,c->held};
+ const struct literal_revision *last=NULL;size_t i=1;
+ for(const struct literal_revision *p=c->first;p;p=p->next){
+  if(i>=n||p->revision!=c->read_revision+i||p->end<anchor||p->end>c->last_end||
+     (last&&last->end>p->end)){free(rows);return ESTALE;}
+  rows[i++]=(struct ssx3_causal_replay_row){p->revision,p->end-anchor,p->controls};last=p;
+ }
+ if(i!=n||last!=c->last||rows[n-1].end_ns!=c->last_end-anchor){free(rows);return ESTALE;}
+ r->rows=rows;r->count=n;return 0;
+}

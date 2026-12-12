@@ -9,12 +9,28 @@ struct ssx3_replay_timing_step {
  uint32_t legacy_tick,roster;
  struct ssx3_replay_input_record input[6];
 };
+struct ssx3_player_causal_replay_image;
+struct ssx3_causal_replay_readers;
+struct ssx3_native_fixed_clock;
+enum { SSX3_INPUT_CHECKPOINTS=10 };
+struct ssx3_replay_input_checkpoint {
+ size_t index,size;
+ uint64_t elapsed_ns,input_row;
+ uint32_t tick;
+ void *bytes;
+};
 struct ssx3_replay_timing_stream {
+ struct ssx3_replay_input_checkpoint checkpoints[SSX3_INPUT_CHECKPOINTS];
+ unsigned checkpoint_count;
  struct ssx3_replay_timing_step *steps;
  size_t count,capacity,cursor;
  struct ssx3_replay_timing_step pending;
  unsigned pending_active,written,read_mask;
 };
+int ssx3_replay_timing_capture(struct ssx3_replay_timing_stream *,uint32_t,uint64_t,uint64_t,const struct ssx3_player_causal_replay_image *);
+void ssx3_replay_timing_forget(struct ssx3_replay_timing_stream *,uint32_t);
+int ssx3_replay_timing_restore(struct ssx3_replay_timing_stream *,uint32_t,uint64_t,struct ssx3_native_fixed_clock *,
+ struct ssx3_player_causal_replay_image *,struct ssx3_causal_replay_readers *);
 int ssx3_replay_timing_cutoff(const struct ssx3_replay_timing_step *,uint64_t *);
 int ssx3_replay_timing_begin(struct ssx3_replay_timing_stream *,const struct ssx3_replay_timing_step *);
 int ssx3_replay_timing_record_input(struct ssx3_replay_timing_stream *,unsigned,const struct ssx3_replay_input_record *);

@@ -35,8 +35,10 @@ int ssx3_native_replay_construct(struct ssx3_native_replay *owner)
 }
 static int replay_release_frame(struct ssx3_native_replay *r,struct ssx3_replay_frame *f)
 {
- if(f->reference_borrowers||f->reference_owner)return EBUSY;
+ if(f->reference_borrowers||f->reference_owner||r->physical_writer||r->physical_inputs.pending_active||r->physical_inputs.read_mask)return EBUSY;
+ uint32_t tick=(uint32_t)f->tick;
  int e=ssx3_replay_frame_reset_metadata(f);if(e)return e;
+ ssx3_replay_timing_forget(&r->physical_inputs,tick);
  if(r->highlight_active==f)r->highlight_active=NULL;if(r->selected_frame==f)r->selected_frame=NULL;
  ssx3_replay_frame_list_remove(&r->frames.recorded,f);
  ssx3_replay_frame_list_append(&r->frames.available,f);return 0;
@@ -128,6 +130,9 @@ int ssx3_native_replay_frame(struct ssx3_native_replay *r,struct ssx3_native_gam
    f->flags=(tick==0||(r->recording_keyframe_interval&&tick%r->recording_keyframe_interval==0))?1u:0u;
    e=ssx3_replay_snapshot_write(g,f);if(e)return r->recording_frame_error=e;
    f->tick=tick;ssx3_replay_frame_list_append(&r->frames.recorded,f);r->recording_pending=NULL;
+   if(g->schedule.active&&g->schedule.row_active){
+    g->schedule.checkpoint_due=1;g->schedule.checkpoint_tick=(uint32_t)tick;
+   }
   }
   ++r->reset_3c8;
  }

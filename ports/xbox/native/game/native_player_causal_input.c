@@ -1,3 +1,5 @@
+#include "native_player_causal_replay.h"
+#include "native_replay_file.h"
 #include "native_player_causal_input.h"
 #include "native_player_manager.h"
 #include "native_player_manager_frame.h"
@@ -346,4 +348,62 @@ int ssx3_player_causal_input_read(struct ssx3_player_manager *m,struct ssx3_play
  e=ssx3_native_gameplay_course_input_literal_read(b->literal,o,b->revision);
  if(!e)for(unsigned j=0;j<24;j++)b->controls.controls[j].pressed=b->controls.controls[j].released=b->controls.controls[j].repeat=0;
  return e;
+}
+int ssx3_player_causal_replay_capture(struct ssx3_player_manager *m,const void *owner,uint64_t cutoff,
+ struct ssx3_player_causal_replay_image *out)
+{
+ if(!m||!owner||!out||!m->gameplay||!m->gameplay->process||!m->gameplay->process->callbacks)return EINVAL;
+ if(!ssx3_native_actor_is_current(m->gameplay->process->callbacks->actor))return EPERM;
+ struct ssx3_player_domain_timing *t=&m->domain_timing;
+ struct ssx3_player_causal_inputs *o=t->inputs;
+ if(!o||o->manager!=m||owner!=&m->gameplay->schedule||o->domain_owner!=owner||t->owner!=owner||
+    o->generation!=m->physics_generation||o->epoch!=m->physics_epoch)return ESTALE;
+ if(o->operation_error)return o->operation_error;if(o->cleanup_error)return o->cleanup_error;
+ if(o->closing||o->prepared||m->frame.active||t->prepared||!t->clock.paused||t->clock.pause_ns!=cutoff)return EBUSY;
+ struct ssx3_player *roster[6]={0};unsigned count=0,groups=0,index[6]={0};
+ int e=ssx3_player_manager_select_update_roster(m,roster,&count);if(e)return e;
+ if(!count||count>6)return ESTALE;
+ for(unsigned i=0;i<6;i++){
+  if(out->roster[i].actions||out->roster[i].rows||o->groups[i].loan.token||o->routes[i].pending.first)return EBUSY;
+  if(!!o->groups[i].reader!=!!o->groups[i].source||(i>=count&&(o->literals[i]||o->routes[i].generation)))return ESTALE;
+ }
+ struct ssx3_player_causal_replay_image *image=calloc(1,sizeof *image);if(!image)return ENOMEM;
+ image->version=1;image->roster_count=count;
+ struct ssx3_native_process_input_replay_capture items[6]={0};
+ for(unsigned i=0;i<6;i++)if(o->groups[i].reader){
+  index[i]=groups;items[groups]=(struct ssx3_native_process_input_replay_capture){
+   o->groups[i].source,o->groups[i].reader,image->groups+groups};++groups;
+ }
+ image->group_count=groups;
+ for(unsigned i=0;i<count;i++){
+  struct ssx3_player *p=roster[i];struct ssx3_player_human *h=NULL;
+  if(!p||p->manager_owner!=m){e=ESTALE;goto done;}
+  struct ssx3_player_causal_replay_roster *r=image->roster+i;
+  r->selection=p->selection_index;r->group=r->port=UINT32_MAX;
+  const struct causal_route *route=o->routes+i;
+  e=ssx3_player_causal_human(p,&h);if(e)goto done;
+  if(!h){if(route->generation||o->literals[i]){e=ESTALE;goto done;}continue;}
+  const struct ssx3_native_ui_controller *input=p->input;
+  if(!input||h->replay_input||h->input_delivery.active||h->input_delivery.token||h->input_delivery.retiring){e=EBUSY;goto done;}
+  void *actions=NULL;e=ssx3_player_causal_replay_actions(input->actions,&actions,&r->actions_size);if(e)goto done;
+  r->actions=actions;
+  if(!input->source){
+   struct ssx3_course_input_controller *literal=NULL;struct ssx3_native_game_controls v;uint64_t revision;
+   e=ssx3_player_causal_literal(p,&literal,&v,&revision);if(e)goto done;
+   if(route->generation||o->literals[i]!=literal||h->input_delivery.backlog.first){e=ESTALE;goto done;}
+   r->group=SSX3_REPLAY_LITERAL_GROUP;
+   e=ssx3_native_course_literal_capture(m->gameplay,literal,input,o,t->baseline_ns,r);if(e)goto done;
+  }else{
+   e=binding_check(input);if(e)goto done;
+   if(!route->generation||route->generation!=h->input_delivery.generation||o->literals[i]||
+      route->group>=6||route->binding!=input||route->actions!=input->actions||
+      route->port!=input->source_port||o->groups[route->group].source!=input->source){e=ESTALE;goto done;}
+   r->group=index[route->group];r->port=route->port;
+   e=ssx3_native_input_backlog_capture(&h->input_delivery.backlog,input,r);if(e)goto done;
+  }
+ }
+ if(groups)e=ssx3_native_process_input_decoded_replay_capture_batch(items,groups,t->baseline_ns,cutoff);
+ if(!e)e=ssx3_player_causal_replay_validate(image);
+ if(!e){*out=*image;memset(image,0,sizeof *image);}
+done:ssx3_player_causal_replay_image_close(image);free(image);return e;
 }
