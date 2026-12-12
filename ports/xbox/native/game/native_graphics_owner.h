@@ -35,6 +35,10 @@ struct ssx3_graphics {
     uint64_t profile_flush_batches,profile_flush_packets,profile_flush_reason[5],profile_mixed_batches,profile_overlapped_batches;
     uint64_t profile_cache_hits,profile_cache_misses,profile_cache_evictions;
     unsigned profile_cache_max;
+    struct {
+        unsigned mesh,shadow,grid,patch;
+        uint64_t vertices,skipped;
+    } frame_geometry;
     struct ssx3_native_surface *color_target, *depth_target;
     struct ssx3_native_surface *readback_surface,*copy_destination;
     struct ssx3_vk_transfer readback_transfer;

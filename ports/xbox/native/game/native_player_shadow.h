@@ -19,5 +19,6 @@ int ssx3_player_shadow_allocate(struct ssx3_player_shadow *);
 /* 1B2070: live model bone indices for the later native shadow producer. */
 void ssx3_player_shadow_set_bones(struct ssx3_player_shadow *,const int32_t bones[6]);
 int ssx3_player_shadow_close(struct ssx3_player_shadow *);
+void ssx3_player_shadow_colors(int,float [4],float [4]);
 int ssx3_player_shadow_prepare_pose(struct ssx3_player_shadow *,const float (*)[16],size_t,int32_t,int32_t,const float [3],float);
 #endif

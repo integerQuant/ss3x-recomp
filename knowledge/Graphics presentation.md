@@ -815,23 +815,37 @@ the next owner profile at the same settings before claiming an FPS gain.
 
 ## Starting wall draw cost
 
-Six riders typically required seven target changes and nine batches per
-draw in the [owner profile](Gameplay%20status.md#independent-timing).
-The countdown reused five opponent shadows on each of 490 extra views
-across the race and automatic Replay. Its extra draws typically used two
-target changes and four batches. The early drawing stage took 1.89 ms
-on these draws during the first countdown. The intro still used seven
-changes, nine batches and 3.47 ms for the same stage.
-
 The [player renderer](../ports/xbox/native/game/native_player_manager_draw.c)
-now retains each opponent's shadow image and projection in both phases
-at a single-player wall. An extra view skips shadow preparation and capture
-only for the same update, phase, input row, generation, epoch, controller,
-rider, scene, cut, mode, renderer and target. A miss captures a fresh shadow.
-Replacement, update and shutdown release image readers. All rider meshes
-and the human shadow render on each draw. Split views and racing keep
-independent captures. The debug report counts reuse separately for the
-intro and countdown. Measure the intro again with the new path.
+retains each opponent's shadow image and projection at a single-player
+wall. An extra view skips preparation and capture only for the same
+update, phase, input row, generation, epoch, controller, rider, scene,
+cut, mode, renderer and target. Replacement, update and shutdown release
+image readers. Visible rider meshes and the human shadow still render
+on each draw. Split views and racing keep independent captures.
+
+In two [owner intros](Gameplay%20status.md#independent-timing), every
+extra view reused all five opponent shadows. The first intro still had
+a median 1,034 draws and 0.94 ms in Vulkan batch submission per extra
+view. Countdown used 651 draws and 0.53 ms. In the second pair the
+counts were 975 and 577. The debug summary now separates mesh, shadow,
+terrain and patch draws and reports mesh vertices submitted and skipped.
+
+## Rider mesh uploads
+
+Each part formerly decoded the entire vertex stream up to its highest
+index on every draw. A scan of 842 high-detail rider meshes found
+428,973 vertices across those prefixes and 206,254 in the actual part
+ranges. The [mesh owner](../ports/xbox/native/game/native_menu_mesh_owner.c)
+now prepares [immutable vertices and part ranges](../ports/xbox/native/game/native_mesh_decode.c)
+once after material and palette resolution. Both the primary and shadow
+draws use local strip indices. The original palette and strip remain
+intact. A changed stream takes the checked decoder path.
+
+Each animated draw applies the selected morph deltas starting at the
+part's first vertex. Packets own the selected data before renderer scratch
+or scene storage can retire. An asset scan checked 985,901 index references
+across 4,310 high, medium, low and shadow strips. This measures redundant
+work in the assets. Frame timings after this change still need an owner run.
 
 ## Air motion and Vulkan pacing
 

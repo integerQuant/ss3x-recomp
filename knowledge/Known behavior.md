@@ -189,10 +189,25 @@ showed 60.05 and 60.29 draws per second in those phases at a limit of 144.
 [Scene presentation](Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics)
 now draws between these updates when a complete scene is available. The
 original 60 FPS setting bypasses the new path. The [owner profile](Gameplay%20status.md#independent-timing)
-showed extra draws during both phases with no event fallback. The
-[wall intro](Graphics%20presentation.md#starting-wall-draw-cost) still
-captured every rider shadow on each extra draw. Those draws can now
-reuse the opponents' shadows until the next update.
+showed extra draws during both phases with no event fallback. During the
+[wall intro](Graphics%20presentation.md#starting-wall-draw-cost), extra
+draws reused five opponent shadows per view. Intro performance still
+fell below the 144 FPS target.
+
+## Missing rider shadows
+
+The owner could see a board shadow without the rider. The original Xbox
+capture assigns a strength of 0.3 to the rider. The port sent zero in
+the three color channels for every body part. The terrain blend multiplies
+the destination by one minus the sampled color, so the body left the
+surface unchanged.
+
+[Shadow capture](../ports/xbox/native/game/native_player_manager_draw.c)
+now uses the original [rider strength](../ports/xbox/native/game/native_player_shadow.c)
+for both regular and sampled poses. Bindings and board flex retain their
+mode-dependent value. Both use the same original geometry and terrain
+projection. Confirm contact, the airborne silhouette and the start wall
+in an owner run.
 
 ## Starting wall riders
 

@@ -2,6 +2,15 @@
 
 ## Independent timing
 
+With [opponent shadow reuse](Graphics%20presentation.md#starting-wall-draw-cost),
+two 90 Hz intros averaged 134.8 FPS over 5.50 seconds and 136.4 FPS over
+8.56 seconds. The 95th percentile intervals were 8.75 and 8.56 ms.
+Their countdowns averaged 143.1 and 143.7 FPS. A third brief intro
+averaged 123.4 FPS over 0.99 seconds. The longest racing segment averaged
+143.9 FPS over 108 full seconds. These measurements precede the
+[rider mesh changes](Graphics%20presentation.md#rider-mesh-uploads)
+and [shadow correction](Known%20behavior.md#missing-rider-shadows).
+
 At 90 Hz physics, Maximum terrain and a 144 FPS limit, an owner run
 rendered 3840×2160 with 2× SSAA. Vulkan accepted 143.8 FPS over 185
 full racing seconds. The 95th percentile racing interval was 7.09 ms.

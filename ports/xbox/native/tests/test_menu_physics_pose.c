@@ -25,9 +25,12 @@
 #include "native_player_board_presentation.h"
 #include "native_particle_noise.h"
 #include "native_player_shadow.h"
+#include "native_renderer.h"
 #include "native_menu_physics_pose.h"
 #include "native_menu_scene_pose.h"
 #include "native_mesh_palette_asset.h"
+#include "native_mesh_decode.h"
+#include "native_mesh_secondary_shader.h"
 #include "native_menu_mesh_scene.h"
 #include "native_renderer_numeric.h"
 #include "native_player_owner.h"
@@ -711,8 +714,73 @@ static int flight_samples(void)
  }
  return 1;
 }
+static int rider_geometry(void)
+{
+ unsigned char data[5*24]={0},deltas[5*12]={0},zero[12]={0};
+ uint16_t words[]={0,2,4,3,3,2};
+ struct ssx3_mesh_part part={.palette_count=1,.index_count=5,.palette_and_strip_indices=words,.palette_and_strip_count=6};
+ struct ssx3_native_stream first={data,sizeof data},morph={deltas,sizeof deltas},constant={zero,sizeof zero};
+ struct ssx3_native_mesh mesh={.parts=&part,.part_count=1,.first_stream=&first};
+ struct ssx3_vk_mesh_vertex expected[5],*scratch=NULL;
+ struct ssx3_mesh_geometry view;
+ struct ssx3_native_frame_packet *packets[2]={0};
+ struct ssx3_vk_mesh_uniforms primary={0};
+ struct ssx3_vk_mesh_secondary_uniforms secondary={0};
+ size_t capacity=0;
+ int ok=0;
+ for(unsigned i=0;i<5;i++){
+  float p[3]={(float)i,2.5f,-4.0f};
+  uint32_t normal=0x80030400u+i,uv=0x7fff8000u+i;
+  memcpy(data+24*i,p,12);memcpy(data+24*i+12,&normal,4);memcpy(data+24*i+16,&uv,4);
+  memcpy(deltas+12*i,p,12);
+ }
+ if(!ssx3_mesh_vertex_cache_open(&mesh)||ssx3_mesh_vertex_cache_open(&mesh))goto done;
+ for(unsigned pass=0;pass<2;pass++){
+  const struct ssx3_native_stream *m=pass?&morph:&constant;
+  size_t stride=pass?12:0;
+  if(!ssx3_native_mesh_decode_vertices(expected,5,data,sizeof data,m->bytes,m->size,stride)||
+     !ssx3_mesh_geometry_select(&mesh,0,&part,&first,m,stride,&scratch,&capacity,&view)||
+     view.first!=2||view.count!=3||(!pass&&scratch)||(pass&&scratch!=view.vertices))goto done;
+  for(unsigned i=0;i<5;i++)if(view.indices[i]+2!=words[i+1]||
+     memcmp(&view.vertices[view.indices[i]],&expected[words[i+1]],sizeof *expected))goto done;
+  struct ssx3_vk_runtime_draw_request q={.vertex_layout=pass?SSX3_VK_VERTEX_MESH_SECONDARY:SSX3_VK_VERTEX_MESH,
+   .vertices=view.vertices,.vertex_count=view.count,.indices=view.indices,.index_count=5,
+   .mesh_uniforms=pass?NULL:&primary,.mesh_secondary_uniforms=pass?&secondary:NULL};
+  if(ssx3_native_frame_packet_create(&packets[pass],&q))goto done;
+ }
+ morph.size--;
+ if(ssx3_mesh_geometry_select(&mesh,0,&part,&first,&morph,12,&scratch,&capacity,&view))goto done;
+ morph.size++;
+ ssx3_mesh_vertex_cache_close(&mesh);
+ if(!ssx3_mesh_geometry_select(&mesh,0,&part,&first,&morph,12,&scratch,&capacity,&view)||
+    view.first||view.count!=5||memcmp(view.vertices,expected,sizeof expected))goto done;
+ words[2]=5;
+ if(ssx3_mesh_geometry_select(&mesh,0,&part,&first,&morph,12,&scratch,&capacity,&view))goto done;
+ words[2]=4;
+ float invalid=4.0f;memcpy(data+24*4+20,&invalid,4);
+ if(ssx3_mesh_geometry_select(&mesh,0,&part,&first,&morph,12,&scratch,&capacity,&view))goto done;
+ for(unsigned i=0;i<2;i++){
+  const struct ssx3_vk_runtime_draw_request *q=ssx3_native_frame_packet_request(packets[i]);
+  if(!q||q->vertex_count!=3||q->indices[1]!=2||q->indices[4]!=0)goto done;
+  const struct ssx3_vk_mesh_vertex *v=q->vertices;
+  if(v[2].position[0]!=4.0f||v[2].morph_delta[0]!=(i?4.0f:0.0f))goto done;
+ }
+ ok=1;
+done:
+ ssx3_native_frame_packet_destroy(&packets[0]);ssx3_native_frame_packet_destroy(&packets[1]);
+ ssx3_mesh_vertex_cache_close(&mesh);free(scratch);return ok;
+}
 static int start_shadows(void)
 {
+ struct ssx3_native_raster receiver={0};
+ ssx3_native_raster_word(&receiver,0,0x24u);
+ if(receiver.blend_source!=VK_BLEND_FACTOR_ZERO||receiver.blend_destination!=VK_BLEND_FACTOR_ONE_MINUS_SRC_COLOR)return 0;
+ for(int mode=0;mode<=1;mode++){
+  float board[4],rider[4];
+  ssx3_player_shadow_colors(mode,board,rider);
+  if(board[0]!=1.0f||rider[0]!=1.0f)return 0;
+  for(unsigned i=1;i<4;i++)if(rider[i]!=0.3f||board[i]!=(mode?0.3f:0.0f))return 0;
+ }
  for(int state=3;state<=4;state++){
   struct ssx3_start_shadow_key a={.state=state,.player=1,.scene=2,.cut=3,.serial=4,.epoch=5,.generation=6,.row=7,.mode=1};
   struct ssx3_start_shadow_key b=a;
@@ -806,7 +874,7 @@ int ssx3_test_menu_physics_pose(void)
 {
  struct ssx3_menu_mesh_scene *scene=NULL;struct ssx3_menu_physics_pose old={0},current={0},stale={0},next={0};
  struct ssx3_menu_pose_snapshot *sample=NULL;int ok=0;
- if(!ssx3_native_numeric_thread_init()||!flight_samples()||!replay_chase_cameras()||!maximum_terrain()||!loading_layout()||!start_shadows()||!scripted_wall()||!wide_hud()||!overlay_indices()||!packet_lifetime()||!overlay_lifetime()||!snowfall_sampling()||!window_pacing()||!frame_timing()||!lens_timing()||!sampled_views()||!sampled_view_rates()||!coupled_views()||!rider_sampling()||!board_sampling()||!ribbon_sampling()||!particle_sampling()||!ssx3_menu_mesh_scene_construct(&scene))goto done;
+ if(!ssx3_native_numeric_thread_init()||!flight_samples()||!replay_chase_cameras()||!maximum_terrain()||!loading_layout()||!rider_geometry()||!start_shadows()||!scripted_wall()||!wide_hud()||!overlay_indices()||!packet_lifetime()||!overlay_lifetime()||!snowfall_sampling()||!window_pacing()||!frame_timing()||!lens_timing()||!sampled_views()||!sampled_view_rates()||!coupled_views()||!rider_sampling()||!board_sampling()||!ribbon_sampling()||!particle_sampling()||!ssx3_menu_mesh_scene_construct(&scene))goto done;
  scene->pose_count=1;scene->pose_current=calloc(1,sizeof *scene->pose_current);scene->scaled_pose=calloc(1,sizeof *scene->scaled_pose);
  scene->bone_transforms=calloc(1,sizeof *scene->bone_transforms);scene->weight_count=2;
  scene->weights=calloc(2,sizeof *scene->weights);scene->weight_initialized=calloc(2,1);

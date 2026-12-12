@@ -577,10 +577,13 @@ void ssx3_graphics_profile_snapshot(struct ssx3_graphics *g,const struct ssx3_re
  if(!g||!ssx3_frame_profile_enabled())return;
  ssx3_startup_native_graphics_profile_snapshot(g->producer,r,cycle);
  struct ssx3_frame_profile_stamp now=ssx3_frame_profile_now();
- ssx3_frame_profile_log("NATIVE_GRAPHICS_COUNTS graphics=%llu renderer=%llu cycle=%u monotonic_ns=%llu batches=%llu packets=%llu other=%llu capacity=%llu target=%llu eviction=%llu image=%llu cache_hits=%llu cache_misses=%llu cache_evictions=%llu cache_count=%u cache_max=%u mixed=%llu overlapped=%llu\n",
+ ssx3_frame_profile_log("NATIVE_GRAPHICS_COUNTS graphics=%llu renderer=%llu cycle=%u monotonic_ns=%llu batches=%llu packets=%llu other=%llu capacity=%llu target=%llu eviction=%llu image=%llu cache_hits=%llu cache_misses=%llu cache_evictions=%llu cache_count=%u cache_max=%u mixed=%llu overlapped=%llu mesh_draws=%u shadow_draws=%u grid_draws=%u patch_draws=%u mesh_vertices=%llu mesh_skipped=%llu\n",
   (unsigned long long)(uintptr_t)g,(unsigned long long)(uintptr_t)r,cycle,(unsigned long long)now.wall_ns,(unsigned long long)g->profile_flush_batches,(unsigned long long)g->profile_flush_packets,
   (unsigned long long)g->profile_flush_reason[0],(unsigned long long)g->profile_flush_reason[1],(unsigned long long)g->profile_flush_reason[2],(unsigned long long)g->profile_flush_reason[3],(unsigned long long)g->profile_flush_reason[4],
-  (unsigned long long)g->profile_cache_hits,(unsigned long long)g->profile_cache_misses,(unsigned long long)g->profile_cache_evictions,g->tex_cache_count,g->profile_cache_max,(unsigned long long)g->profile_mixed_batches,(unsigned long long)g->profile_overlapped_batches);
+  (unsigned long long)g->profile_cache_hits,(unsigned long long)g->profile_cache_misses,(unsigned long long)g->profile_cache_evictions,g->tex_cache_count,g->profile_cache_max,(unsigned long long)g->profile_mixed_batches,(unsigned long long)g->profile_overlapped_batches,
+  g->frame_geometry.mesh,g->frame_geometry.shadow,g->frame_geometry.grid,g->frame_geometry.patch,
+  (unsigned long long)g->frame_geometry.vertices,(unsigned long long)g->frame_geometry.skipped);
+ memset(&g->frame_geometry,0,sizeof g->frame_geometry);
 }
 /* The producer needs the actual failing flush outcome, including an exact
  * host-close refusal, rather than a boolean that erases its origin. */
@@ -644,7 +647,17 @@ static int queue_draw(struct ssx3_graphics *g,const struct ssx3_vk_runtime_draw_
  if(!g->packet_count){g->packet_color=g->color_target;g->packet_depth=g->depth_target;memcpy(g->packet_textures,sampled,sizeof sampled);}
  memcpy(g->packet_draw_textures[g->packet_count],sampled,sizeof sampled);
  g->packet_visibility_slots[g->packet_count]=visibility;
- g->packets[g->packet_count++]=packet;return 1;
+ g->packets[g->packet_count++]=packet;
+ if(ssx3_frame_profile_enabled()){
+  switch(snapshot.vertex_layout){
+   case SSX3_VK_VERTEX_GRID_STANDARD:case SSX3_VK_VERTEX_GRID_REFLECTED:case SSX3_VK_VERTEX_GRID_PROJECTED:++g->frame_geometry.grid;break;
+   case SSX3_VK_VERTEX_PATCH:++g->frame_geometry.patch;break;
+   case SSX3_VK_VERTEX_MESH:++g->frame_geometry.mesh;g->frame_geometry.vertices+=snapshot.vertex_count;break;
+   case SSX3_VK_VERTEX_MESH_SECONDARY:++g->frame_geometry.shadow;g->frame_geometry.vertices+=snapshot.vertex_count;break;
+   default:break;
+  }
+ }
+ return 1;
 }
 int ssx3_graphics_queue_draw(struct ssx3_graphics *g,const struct ssx3_vk_runtime_draw_request *request,
  const struct ssx3_graphics_material_inputs *inputs)

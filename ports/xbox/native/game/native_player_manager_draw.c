@@ -226,10 +226,10 @@ static int shadow_capture(struct ssx3_renderer_process *rp,const struct ssx3_pla
   target=1;float clear[4]={0,0,0,0};
   if(!ssx3_native_produce_clear(r,&rp->renderer->commands,clear)){e=r->native_error?r->native_error:EIO;goto cleanup;}
   if(!ssx3_renderer_view_stack_set(r,&rp->view,shadow->draw_capture)){e=EIO;goto cleanup;}
-  float shade=mode?0.3f:0.0f;
-  float first[4]={1.0f,shade,shade,shade},second[4]={1.0f,0,0,0};
-  if(pose)ssx3_menu_scene_draw_secondary_pose(owner,r,&rp->renderer->commands,3,first,second,pose);
-  else ssx3_menu_scene_draw_secondary(owner,r,&rp->renderer->commands,3,first,second);
+  float board[4],rider[4];
+  ssx3_player_shadow_colors(mode,board,rider);
+  if(pose)ssx3_menu_scene_draw_secondary_pose(owner,r,&rp->renderer->commands,3,board,rider,pose);
+  else ssx3_menu_scene_draw_secondary(owner,r,&rp->renderer->commands,3,board,rider);
   if(r->native_error){e=EIO;goto cleanup;}
   if(!ssx3_native_produce_default_target(r,&rp->renderer->commands)){e=r->native_error?r->native_error:EIO;goto cleanup;}
   target=0;

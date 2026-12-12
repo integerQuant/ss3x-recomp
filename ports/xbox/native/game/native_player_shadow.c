@@ -25,6 +25,14 @@ int ssx3_player_shadow_allocate(struct ssx3_player_shadow *o)
   result.native_status==SSX3_VK_MEMORY?ENOMEM:EIO;
  return o->allocation_failure;
 }
+void ssx3_player_shadow_colors(int mode,float board[4],float rider[4])
+{
+ board[0]=rider[0]=1.0f;
+ for(unsigned i=1;i<4;i++){
+  rider[i]=0.3f;
+  board[i]=mode?rider[i]:0.0f;
+ }
+}
 int ssx3_player_shadow_close(struct ssx3_player_shadow *o)
 {
  if(!o)return EINVAL;
