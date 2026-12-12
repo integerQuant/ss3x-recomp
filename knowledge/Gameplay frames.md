@@ -568,6 +568,19 @@ captures. CPU checks covered repeated offsets, wrap crossings and both
 boundary signs. Dynamic actor and terrain weather commands still need
 qualification across real command banks.
 
+PC13o extends the guarded scene entry through renderer submission. The
+[command banks](../ports/xbox/native/game/native_command_banks.c) copy the
+original UI and timer commands before sorting. Glyph, billboard, line and
+strip chains keep their vertex spans, matrix slots and texture references.
+Each extra frame uses independent command ownership and aligned vertex
+offsets. A stale row, changed display size, texture replacement, pre-scene
+fade commands or unsupported UI commands prevent reuse. The packet retires
+on replacement or schedule close. Numeric checks covered both strides and
+out-of-range offsets. UI callbacks, sound and timer updates remain on the
+original path. The host does not dispatch this entry yet. Align original
+scene draws with the sampled timeline before enabling mixed cadence.
+Real HUD capture, presentation and shutdown need qualification.
+
 The optimized Debug title and lifecycle builds passed. CPU timing checks used
 60 seconds of declared deadlines per rate at 30, 60, 90, 120, 144, 165, 180 and
 240 FPS. Each finished 5,400 physics steps. At 180 FPS the 10,800 deadlines

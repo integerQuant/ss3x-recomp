@@ -1,3 +1,4 @@
+#include "native_gameplay_overlay.h"
 #include "native_gameplay_snowfall.h"
 #include "native_gameplay_scene_draw.h"
 #include "native_player_particle_presentation.h"
@@ -84,6 +85,20 @@ done:
  if(scene){ssx3_menu_mesh_scene_close(scene);free(scene);}
  if(held&&held->current[0][12]!=100.0f)ok=0;
  ssx3_menu_scene_pose_release(&held);return ok;
+}
+static int overlay_indices(void)
+{
+ uint32_t index;
+ for(uint32_t i=0;i<0x8000u-16;i++){
+  uint32_t dest=i+(i&1u);
+  if(ssx3_overlay_vertex_index(11,4,10,12,dest,0,&index)||index!=dest+1)return 0;
+  if(ssx3_overlay_vertex_index(7,4,10,12,dest,1,&index)||index!=dest/2+2)return 0;
+ }
+ return ssx3_overlay_vertex_index(7,4,10,11,0,1,&index)==ERANGE&&
+  ssx3_overlay_vertex_index(4,4,10,12,0,1,&index)==ERANGE&&
+  ssx3_overlay_vertex_index(7,4,10,12,1,1,&index)==EINVAL&&
+  ssx3_overlay_vertex_index(UINT32_MAX,4,0,8,0,1,&index)==ERANGE&&
+  ssx3_overlay_vertex_index(0,4,0,8,0x7ff9,0,&index)==EINVAL;
 }
 static int snowfall_sampling(void)
 {
@@ -311,7 +326,7 @@ int ssx3_test_menu_physics_pose(void)
 {
  struct ssx3_menu_mesh_scene *scene=NULL;struct ssx3_menu_physics_pose old={0},current={0},stale={0},next={0};
  struct ssx3_menu_pose_snapshot *sample=NULL;int ok=0;
- if(!ssx3_native_numeric_thread_init()||!snowfall_sampling()||!lens_timing()||!sampled_views()||!rider_sampling()||!board_sampling()||!ribbon_sampling()||!particle_sampling()||!ssx3_menu_mesh_scene_construct(&scene))goto done;
+ if(!ssx3_native_numeric_thread_init()||!overlay_indices()||!snowfall_sampling()||!lens_timing()||!sampled_views()||!rider_sampling()||!board_sampling()||!ribbon_sampling()||!particle_sampling()||!ssx3_menu_mesh_scene_construct(&scene))goto done;
  scene->pose_count=1;scene->pose_current=calloc(1,sizeof *scene->pose_current);scene->scaled_pose=calloc(1,sizeof *scene->scaled_pose);
  scene->bone_transforms=calloc(1,sizeof *scene->bone_transforms);scene->weight_count=2;
  scene->weights=calloc(2,sizeof *scene->weights);scene->weight_initialized=calloc(2,1);

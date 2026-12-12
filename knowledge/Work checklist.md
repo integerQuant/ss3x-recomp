@@ -276,6 +276,7 @@ internal rendering defaults to 2× 4:3, with live resolution and explicit 4:3/16
 - [ ] PC13l — Sampled rider particles, spark geometry, glow and anger joined the per-view draws. Builds and CPU track, pose and step-order checks passed. Real particle submissions need qualification.
 - [ ] PC13m — Guarded sampled 3D scene entry, deferred isolation and independent lens history landed. Builds and CPU clock, pose and seven-rate lens bank tests passed. Verify World draw side effects and connect overlay ownership and host dispatch.
 - [ ] PC13n — Sampled snow, rain and grouped emitters leave original positions intact. Splash resets and pending transition captures stay with original draws. Builds and numeric origin and step checks passed. Verify actual World command ownership.
+- [ ] PC13o — Sampled scenes can submit captured UI and timer geometry through the renderer. Builds and CPU vertex range, clock and pose checks passed. Align original and extra draws, bind host pacing and qualify actual command retirement.
 - [ ] PC14 — **Open:** later authorized cross-rate physics/gameplay/Replay/media and overload/lifecycle qualification; earlier ownership and deadline evidence are scoped components, with no cross-rate gameplay qualification.
 
 ## Foreseen work and historical mapping

@@ -1,3 +1,4 @@
+#include "native_gameplay_overlay.h"
 #include "native_player_particle_presentation.h"
 #include "native_player_ribbon_presentation.h"
 #include "native_mesh_palette_asset.h"
@@ -446,10 +447,13 @@ struct effect_row {
 };
 struct ssx3_player_effect_history {
  struct effect_row rows[3];
+ struct ssx3_gameplay_overlay *overlay;
  uint64_t owner,epoch,slot;
  uint32_t numerator,denominator;
  unsigned latest;
 };
+struct ssx3_gameplay_overlay **ssx3_player_overlay_slot(struct ssx3_player_effect_history *h)
+{return h?&h->overlay:NULL;}
 static void clear_row(struct effect_row *row)
 {
  for(unsigned i=0;i<6;i++){
@@ -461,6 +465,7 @@ static void clear_row(struct effect_row *row)
 void ssx3_player_effect_history_release(struct ssx3_player_effect_history **slot)
 {
  if(!slot||!*slot)return;
+ ssx3_gameplay_overlay_release(&(*slot)->overlay);
  for(unsigned i=0;i<3;i++)clear_row(&(*slot)->rows[i]);
  free(*slot);*slot=NULL;
 }
