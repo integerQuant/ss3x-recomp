@@ -522,6 +522,7 @@ set(SSX3_NATIVE_TITLE_SOURCES
   "${SSX3_NATIVE_GAME_DIR}/native_gameplay_replay_view.c"
   "${SSX3_NATIVE_GAME_DIR}/native_player_manager.c"
   "${SSX3_NATIVE_GAME_DIR}/native_player_manager_draw.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_player_particle_presentation.c"
   "${SSX3_NATIVE_GAME_DIR}/native_menu_scene_shadow_draw.c"
   "${SSX3_NATIVE_GAME_DIR}/native_player_speed_boost_draw.c"
   "${SSX3_NATIVE_GAME_DIR}/native_player_air_streamer_draw.c"

@@ -540,6 +540,15 @@ near and far depth changes. The scene still takes its snapshot from the
 active view layout. A complete sampled scene needs the remaining particles,
 deferred work and lens updates to respect their original update cadence.
 
+PC13l connects [sampled rider particles](../ports/xbox/native/game/native_player_particle_presentation.c)
+to the effect rows. Active pairs and color tracks copy their full rings.
+Each draw uses private emitter state and the original track producers.
+Spark geometry, per-view anger indicators at the sampled head, spray,
+forearm glow and attached effects follow the original roster pass order.
+History and readers share ownership until retirement. Numeric checks covered
+65 paired and 43 colored entries, independent copies and capacity rejection.
+Real emitter submission and GPU texture retirement remain unqualified.
+
 The optimized Debug title and lifecycle builds passed. CPU timing checks used
 60 seconds of declared deadlines per rate at 30, 60, 90, 120, 144, 165, 180 and
 240 FPS. Each finished 5,400 physics steps. At 180 FPS the 10,800 deadlines

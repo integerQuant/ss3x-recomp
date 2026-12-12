@@ -1,3 +1,4 @@
+#include "native_player_particle_presentation.h"
 #include "native_player_ribbon_presentation.h"
 #include "native_game_view_snapshot.h"
 #include "native_grid_view_frustum.h"
@@ -135,6 +136,23 @@ static int sampled_views(void)
  views.viewport[0][0]=0.5f;
  return !ssx3_game_view_history_publish(&history,&views,10033333334ULL,basis)&&history.count==1;
 }
+static int particle_sampling(void)
+{
+ float first[65][4],second[65][4],color[65][4];
+ for(unsigned i=0;i<65;i++)for(unsigned j=0;j<4;j++){
+  first[i][j]=4*i+j;second[i][j]=first[i][j]+300;color[i][j]=second[i][j]+300;
+ }
+ float (*copy)[4]=NULL;
+ if(ssx3_particle_tracks_copy(&copy,first,second,NULL,64,65)!=EINVAL||copy||
+    ssx3_particle_tracks_copy(&copy,first,second,color,65,0)!=EINVAL||copy)return 0;
+ if(ssx3_particle_tracks_copy(&copy,first,second,NULL,65,65))return 0;
+ int ok=!memcmp(copy,first,sizeof first)&&!memcmp(copy+65,second,sizeof second);
+ free(copy);copy=NULL;
+ if(!ok||ssx3_particle_tracks_copy(&copy,first,second,color,65,43))return 0;
+ first[42][3]=second[42][3]=color[42][3]=0;
+ ok=copy[0][0]==0&&copy[42][3]==171&&copy[85][3]==471&&copy[128][3]==771;
+ free(copy);return ok;
+}
 static int ribbon_sampling(void)
 {
  const float hips[4]={10,0,0,1},side[4]={1,0,0,0};
@@ -250,7 +268,7 @@ int ssx3_test_menu_physics_pose(void)
 {
  struct ssx3_menu_mesh_scene *scene=NULL;struct ssx3_menu_physics_pose old={0},current={0},stale={0},next={0};
  struct ssx3_menu_pose_snapshot *sample=NULL;int ok=0;
- if(!ssx3_native_numeric_thread_init()||!sampled_views()||!rider_sampling()||!board_sampling()||!ribbon_sampling()||!ssx3_menu_mesh_scene_construct(&scene))goto done;
+ if(!ssx3_native_numeric_thread_init()||!sampled_views()||!rider_sampling()||!board_sampling()||!ribbon_sampling()||!particle_sampling()||!ssx3_menu_mesh_scene_construct(&scene))goto done;
  scene->pose_count=1;scene->pose_current=calloc(1,sizeof *scene->pose_current);scene->scaled_pose=calloc(1,sizeof *scene->scaled_pose);
  scene->bone_transforms=calloc(1,sizeof *scene->bone_transforms);scene->weight_count=2;
  scene->weights=calloc(2,sizeof *scene->weights);scene->weight_initialized=calloc(2,1);

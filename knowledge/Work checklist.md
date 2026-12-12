@@ -273,6 +273,7 @@ internal rendering defaults to 2× 4:3, with live resolution and explicit 4:3/16
 - [ ] PC13i — Air streamers, boost ribbons and edges, and air planes joined the sampled pass. Both builds, CPU geometry, pose and step-order checks passed. Resolve effect timing and remaining particle owners.
 - [ ] PC13j — Board, marker, wake, air and boost effects use the delayed camera timeline. Both builds and CPU timing and ring copy checks passed. Verify roster turnover and texture lifetime with real submissions.
 - [ ] PC13k — Sky placement and World occlusion now use the scene camera snapshot. Both builds and CPU frustum, clock and pose checks passed. Connect sampled scene ownership after deferred, lens and particle updates are separated.
+- [ ] PC13l — Sampled rider particles, spark geometry, glow and anger joined the per-view draws. Builds and CPU track, pose and step-order checks passed. Real particle submissions need qualification.
 - [ ] PC14 — **Open:** later authorized cross-rate physics/gameplay/Replay/media and overload/lifecycle qualification; earlier ownership and deadline evidence are scoped components, with no cross-rate gameplay qualification.
 
 ## Foreseen work and historical mapping

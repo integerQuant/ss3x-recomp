@@ -1,3 +1,4 @@
+#include "native_player_particle_presentation.h"
 #include "native_player_ribbon_presentation.h"
 #include "native_mesh_palette_asset.h"
 #include "native_camera.h"
@@ -293,6 +294,8 @@ static int draw_model_prefix(struct ssx3_player *p,struct ssx3_native_gameplay_s
   p->effect_draw_suppressed=p->effect_distance_class==2;
  return 0;
 }
+static const uint32_t mode_values[7]={7,5,9,1,1,1,UINT32_MAX};
+static const struct ssx3_menu_particle_modes modes={mode_values,7};
 static int draw_roster(struct ssx3_player_manager *m,struct ssx3_player *out[6],int32_t *count)
 {
  if(m->human_count<0||m->human_count>2||m->computer_count<0||m->computer_count>5||
@@ -349,7 +352,7 @@ int ssx3_player_manager_draw(struct ssx3_player_manager *m)
  for(int32_t i=0;i<count;i++){struct ssx3_player *p=roster[i];int e=ssx3_player_air_draw(&p->physics.effects.air,p,r,&r->owner->commands,&g->world->render->player_effects_tuning.air);if(e){fprintf(stderr,"PLAYER_DRAW_FAILURE stage=air index=%d error=%d view=%u visible=%u frame=%d native=%d\n",i,e,g->views->current_view,roster[i]->effect_draw_visible,r->frame_number,r->native_error);return e;}}
  for(int32_t i=0;i<count;i++){struct ssx3_player *p=roster[i];int e=ssx3_player_speed_boost_draw(&p->physics.effects.boost,p,&g->world->render->player_effects_tuning.boost,r,&r->owner->commands);if(e){fprintf(stderr,"PLAYER_DRAW_FAILURE stage=boost index=%d error=%d view=%u visible=%u frame=%d native=%d\n",i,e,g->views->current_view,roster[i]->effect_draw_visible,r->frame_number,r->native_error);return e;}}
  for(int32_t i=0;i<count;i++){int e=ssx3_player_air_planes_draw(&roster[i]->physics.effects.planes,r,&r->owner->commands);if(e){fprintf(stderr,"PLAYER_DRAW_FAILURE stage=planes index=%d error=%d view=%u visible=%u frame=%d native=%d\n",i,e,g->views->current_view,roster[i]->effect_draw_visible,r->frame_number,r->native_error);return e;}}
- static const uint32_t mode_values[7]={7,5,9,1,1,1,UINT32_MAX};const struct ssx3_menu_particle_modes modes={mode_values,7};
+
  for(int32_t i=0;i<count;i++){struct ssx3_player *p=roster[i];if(p->effect_draw_visible){int e=ssx3_player_spark_draw(&p->physics.effects.spark,&g->world->render->player_effects_tuning.spark,r,&r->owner->commands,&modes);if(e){fprintf(stderr,"PLAYER_DRAW_FAILURE stage=spark index=%d error=%d view=%u visible=%u frame=%d native=%d\n",i,e,g->views->current_view,roster[i]->effect_draw_visible,r->frame_number,r->native_error);return e;}}}
  for(int32_t i=0;i<count;i++){struct ssx3_player *p=roster[i];if(p->effect_draw_visible){int e=ssx3_player_anger_draw(&p->physics.effects.anger,p,g,r,&r->owner->commands);if(e){fprintf(stderr,"PLAYER_DRAW_FAILURE stage=anger index=%d error=%d view=%u visible=%u frame=%d native=%d\n",i,e,g->views->current_view,p->effect_draw_visible,r->frame_number,r->native_error);return e;}}}
  for(int32_t i=0;i<count;i++){struct ssx3_player *p=roster[i];if(p->effect_draw_visible){int e=ssx3_player_spray_draw(&p->physics.effects.spray,p,r,&r->owner->commands,&modes);if(e){fprintf(stderr,"PLAYER_DRAW_FAILURE stage=spray index=%d error=%d view=%u visible=%u frame=%d native=%d\n",i,e,g->views->current_view,roster[i]->effect_draw_visible,r->frame_number,r->native_error);return e;}}}
@@ -364,6 +367,7 @@ struct ssx3_player_presentation_entry {
  struct ssx3_air_sample air;
  struct ssx3_boost_sample boost;
  struct ssx3_player_air_planes planes;
+ struct ssx3_particle_readers particles;
  struct ssx3_game_texture *ribbons[3];
  int32_t selectors[3];
  struct ssx3_pulse_sample pulse;
@@ -390,6 +394,7 @@ struct ssx3_player_presentation {
 static void release_view_targets(struct ssx3_player_presentation *frame)
 {
  for(unsigned i=0;i<frame->count;i++){
+  ssx3_player_particle_drop(&frame->entries[i].particles);
   ssx3_renderer_texture_release_reader(&frame->targets[i]);
   for(unsigned j=0;j<3;j++)ssx3_renderer_texture_release_reader(&frame->entries[i].ribbons[j]);
  }
@@ -432,6 +437,7 @@ struct rider_effects {
  struct ssx3_pulse_sample pulse;
  struct ssx3_wake_sample wake;
  struct ssx3_ribbon_history_entry ribbons;
+ struct ssx3_player_particle_sample *particles;
 };
 struct effect_row {
  struct rider_effects riders[6];
@@ -444,7 +450,10 @@ struct ssx3_player_effect_history {
 };
 static void clear_row(struct effect_row *row)
 {
- for(unsigned i=0;i<6;i++)ssx3_trail_sample_release(&row->riders[i].trail);
+ for(unsigned i=0;i<6;i++){
+  ssx3_player_particle_release(&row->riders[i].particles);
+  ssx3_trail_sample_release(&row->riders[i].trail);
+ }
  row->count=0;
 }
 void ssx3_player_effect_history_release(struct ssx3_player_effect_history **slot)
@@ -469,6 +478,7 @@ static int record_effects(struct rider_effects *dst,const struct ssx3_player *p,
  dst->wake=(struct ssx3_wake_sample){0};
  e=ssx3_wake_sample_capture(&fx->board_wake,g->process->player.wake_disabled_378c38,
   r->effect_assets->selectors[56],&dst->wake);if(e)return e;
+ e=ssx3_player_particle_capture(p,t,r,&dst->particles);if(e)return e;
  return ssx3_ribbon_history_capture(&dst->ribbons,&fx->air,&fx->boost,&fx->planes,&t->air,&t->boost,p->air_stream_intensity);
 }
 int ssx3_player_effect_history_publish(struct ssx3_native_gameplay_state *g)
@@ -536,6 +546,7 @@ static int capture_board_effects(struct ssx3_player_presentation *frame,struct s
  }
  entry->wake=src->wake;
  if(entry->wake.used>1){e=retain_effect(frame,2,entry->wake.selector);if(e)return e;}
+ e=ssx3_player_particle_acquire(&entry->particles,src->particles,frame->renderer);if(e)return e;
  return capture_ribbons(entry,p,&src->ribbons,frame->renderer);
 }
 int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32_t numerator,uint32_t denominator,
@@ -739,6 +750,11 @@ int ssx3_player_presentation_draw_view(struct ssx3_player_presentation *frame,st
   if(entry->planes.count<=1)continue;
   if(!r->effect_assets||entry->selectors[2]!=(int16_t)(uint16_t)r->effect_assets->selectors[62]){e=ESTALE;goto failed;}
   e=ssx3_player_air_planes_draw(&entry->planes,r,&rp->renderer->commands);if(e)goto failed;
+ }
+ for(unsigned pass=0;pass<SSX3_PASS_COUNT;pass++)for(unsigned i=0;i<frame->count;i++){
+  const struct ssx3_player_presentation_entry *entry=&frame->entries[i];
+  e=ssx3_player_particle_submit(&entry->particles,pass,view,draws[i].visible,entry->pose,r,&rp->renderer->commands,&modes);
+  if(e)goto failed;
  }
  frame->cycle=r->frame_sequence;frame->submitted|=1u<<view;
  if(view+1==frame->cameras.count)release_view_targets(frame);

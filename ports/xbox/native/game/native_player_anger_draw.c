@@ -1,3 +1,4 @@
+#include "native_player_particle_presentation.h"
 #include "native_player_anger.h"
 #include "native_player_owner.h"
 #include "native_gameplay_owner.h"
@@ -28,11 +29,22 @@ int ssx3_player_anger_draw(const struct ssx3_player_anger *anger,const struct ss
  struct ssx3_menu_scene_lifetime *loan=p->scene_lifetime;if(!ssx3_menu_scene_lifetime_retain(loan))return EBUSY;
  struct ssx3_menu_mesh_scene *scene=ssx3_menu_scene_lifetime_scene(loan);int error=0;int32_t head=p->load_prefix.binding.head;
  if(!scene||head<0||(size_t)head>=scene->pose_count||!scene->pose_current){error=ENODATA;goto done;}
- const float *head_position=scene->pose_current[head]+12;float projected[4];ssx3_native_project_vector(projected,head_position,r->camera_matrix);
+ error=ssx3_player_anger_submit(view,scene->pose_current[head]+12,r,banks);
+done:ssx3_menu_scene_lifetime_release(&loan);return error;
+}
+int ssx3_player_anger_submit(const struct ssx3_player_anger_view *view,const float *head_position,
+ struct ssx3_renderer *r,struct ssx3_command_banks *banks)
+{
+ if(!view||!head_position||!r||!banks)return EINVAL;
+ if(ssx3_native_float_equal(view->intensity,0.0f))return 0;
+ if(!r->camera_matrix||!r->owner||!r->globals||!r->effect_assets||
+    !r->current_draw_state||!ssx3_renderer_state_scope_available(r))return ENODATA;
+ int error=0;
+ float projected[4];ssx3_native_project_vector(projected,head_position,r->camera_matrix);
  enum ssx3_numeric_order order=ssx3_native_original_compare_f32(projected[2],0.0f);
- if(order==SSX3_NUM_LESS||order==SSX3_NUM_EQUAL)goto done;
+ if(order==SSX3_NUM_LESS||order==SSX3_NUM_EQUAL)return 0;
  order=ssx3_native_original_compare_f32(projected[2],2000.0f);
- if(order==SSX3_NUM_GREATER||order==SSX3_NUM_EQUAL)goto done;
+ if(order==SSX3_NUM_GREATER||order==SSX3_NUM_EQUAL)return 0;
  float depth=ssx3_native_original_mul_f32(projected[2],0.003f);
  float width=ssx3_native_original_add_f32(depth,view->scale[0]);
  float height=ssx3_native_original_add_f32(depth,view->scale[1]);
@@ -61,5 +73,5 @@ int ssx3_player_anger_draw(const struct ssx3_player_anger *anger,const struct ss
  state->texture_id[0]=(int16_t)(uint16_t)r->effect_assets->selectors[23];
  ssx3_native_produce_strip(r,banks,4,vertices);if(r->native_error)error=r->native_error;
  r->current_draw_state=saved;
-done:ssx3_menu_scene_lifetime_release(&loan);return error;
+ return error;
 }

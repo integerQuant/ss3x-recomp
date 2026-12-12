@@ -1,3 +1,4 @@
+#include "native_player_particle_presentation.h"
 #include "native_player_spark.h"
 #include "native_game_derived_particle.h"
 #include "native_menu_particles.h"
@@ -12,6 +13,12 @@ int ssx3_player_spark_draw(struct ssx3_player_spark *spark,const struct ssx3_pla
 {
  if(!spark||!tuning||!r||!banks||!spark->emitter||!spark->emitter->base)return EINVAL;
  if(spark->emitter->base->active_entries>0){int e=ssx3_game_derived_particle_draw(spark->emitter,7,r,banks,modes);if(e)return e;}
+ return ssx3_player_spark_geometry(spark,tuning,r,banks);
+}
+int ssx3_player_spark_geometry(const struct ssx3_player_spark *spark,const struct ssx3_player_spark_tuning *tuning,
+ struct ssx3_renderer *r,struct ssx3_command_banks *banks)
+{
+ if(!spark||!tuning||!r||!banks)return EINVAL;
  if(spark->flags[0]){
   if(!spark->board_spark||!r->current_draw_state||!ssx3_renderer_state_scope_available(r))return ENODATA;
   struct ssx3_render_state *saved=r->current_draw_state;saved[1]=saved[0];r->current_draw_state=saved+1;*r->current_draw_state=spark->state[0];

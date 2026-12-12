@@ -1,0 +1,182 @@
+#include "native_player_particle_presentation.h"
+#include "native_player_owner.h"
+#include "native_menu_particles.h"
+#include "native_menu_scene_pose.h"
+#include "native_renderer_owner.h"
+#include "native_renderer_internal.h"
+#include "native_renderer_numeric.h"
+#include "native_texture_table.h"
+#include <errno.h>
+#include <stdlib.h>
+#include <string.h>
+
+struct particle_copy {
+ struct ssx3_menu_particle_effect effect;
+ int32_t index,selector;
+ unsigned colored;
+};
+struct ssx3_player_particle_sample {
+ size_t refs;
+ unsigned attached_visible;
+ struct particle_copy *tracks[21];
+ struct ssx3_player_forearm_glow glow;
+ struct ssx3_player_anger_view anger[2];
+ int32_t head,anger_texture,glow_texture;
+ struct ssx3_player_spark spark;
+ struct ssx3_particle_curve curve;
+ struct ssx3_player_spark_tuning tuning;
+};
+int ssx3_particle_tracks_copy(float (**out)[4],const float (*a)[4],const float (*b)[4],
+ const float (*color)[4],size_t capacity,int32_t count)
+{
+ if(!out||*out||!a||!b||count<=0||(size_t)count>capacity)return EINVAL;
+ size_t n=(size_t)count,tracks=color?3:2;
+ if(n>SIZE_MAX/sizeof **out/tracks)return EOVERFLOW;
+ float (*copy)[4]=malloc(tracks*n*sizeof *copy);if(!copy)return ENOMEM;
+ memcpy(copy,a,n*sizeof *copy);memcpy(copy+n,b,n*sizeof *copy);
+ if(color)memcpy(copy+2*n,color,n*sizeof *copy);
+ *out=copy;return 0;
+}
+static int capture_track(struct particle_copy **out,const struct ssx3_menu_particle_effect *e,
+ const struct ssx3_game_derived_particle *d,unsigned active,const struct ssx3_renderer *r)
+{
+ if(!e||!e->enabled||!e->active_entries)return 0;
+ uint32_t bits=(uint32_t)ssx3_float_to_game_int(e->texture_frame)+(uint32_t)e->texture_selector_base;
+ if(bits>=SSX3_EFFECT_ASSET_COUNT)return ERANGE;
+ int32_t selector=r->effect_assets->selectors[bits];if(selector<0)return 0;
+ if(d&&(!d->extra_track||d->base!=e))return ENODATA;
+ struct particle_copy *copy=calloc(1,sizeof *copy);if(!copy)return ENOMEM;
+ float (*tracks)[4]=NULL;
+ int error=ssx3_particle_tracks_copy(&tracks,e->first_track,e->second_track,d?d->extra_track:NULL,e->track_capacity,e->track_count);
+ if(error){free(copy);return error;}
+ copy->index=(int32_t)bits;copy->selector=selector;copy->colored=d!=NULL;
+ copy->effect=*e;copy->effect.ops=NULL;copy->effect.preset=NULL;copy->effect.derived_owner=NULL;
+ copy->effect.first_track=tracks;copy->effect.second_track=tracks+e->track_count;
+ copy->effect.track_capacity=(size_t)e->track_count;copy->effect.owner_active=active;
+ *out=copy;return 0;
+}
+void ssx3_player_particle_release(struct ssx3_player_particle_sample **slot)
+{
+ if(!slot||!*slot)return;
+ struct ssx3_player_particle_sample *s=*slot;*slot=NULL;
+ if(--s->refs)return;
+ for(unsigned i=0;i<21;i++)if(s->tracks[i]){
+  free(s->tracks[i]->effect.first_track);free(s->tracks[i]);
+ }
+ free(s);
+}
+int ssx3_player_particle_capture(const struct ssx3_player *p,const struct ssx3_player_effects_process *t,
+ struct ssx3_renderer *r,struct ssx3_player_particle_sample **out)
+{
+ if(!p||!t||!r||!r->effect_assets||!out||*out)return EINVAL;
+ const struct ssx3_player_effects *fx=&p->physics.effects;
+ const struct ssx3_menu_particle_collection *list=p->attached_effects.collection;
+ if(!list||list->player!=p||list->actor||list->close_phase||list->close_busy||
+    !fx->spark.emitter||!fx->spark.emitter->base||(!p->view_icon_class&&!fx->anger.views))return ENODATA;
+ struct ssx3_player_particle_sample *s=calloc(1,sizeof *s);if(!s)return ENOMEM;
+ s->refs=1;s->head=p->load_prefix.binding.head;
+ s->glow=fx->glow;s->glow_texture=r->effect_assets->selectors[24];
+ if(!p->view_icon_class){
+  memcpy(s->anger,fx->anger.views,sizeof s->anger);s->anger_texture=r->effect_assets->selectors[23];
+ }
+ s->spark=fx->spark;s->spark.emitter=NULL;s->spark.emitter_data=NULL;s->spark.board_spark=NULL;
+ s->tuning=t->spark;
+ int e=ENODATA;
+ if(s->spark.flags[0]){
+  if(!fx->spark.board_spark)goto fail;
+  s->curve=*fx->spark.board_spark;s->spark.board_spark=&s->curve;
+ }
+ const struct ssx3_game_derived_particle *d=fx->spark.emitter;
+ e=capture_track(&s->tracks[0],d->base,d,0,r);if(e)goto fail;
+ s->attached_visible=list->view&&list->view->effects_visible;
+ unsigned active=p->effect_owner_active||(list->view&&list->view->owner_active);
+ for(unsigned i=0;i<10;i++){
+  d=&fx->spray.emitter[i];if(!d->base){e=ENODATA;goto fail;}
+  e=capture_track(&s->tracks[1+i],d->base,d,0,r);if(e)goto fail;
+  e=capture_track(&s->tracks[11+i],list->effect[i],NULL,active,r);if(e)goto fail;
+ }
+ *out=s;return 0;
+fail:
+ ssx3_player_particle_release(&s);return e;
+}
+void ssx3_player_particle_drop(struct ssx3_particle_readers *readers)
+{
+ if(!readers)return;
+ while(readers->count)ssx3_renderer_texture_release_reader(&readers->textures[--readers->count]);
+ ssx3_player_particle_release(&readers->sample);
+}
+static int hold(struct ssx3_particle_readers *readers,struct ssx3_renderer *r,int32_t selector)
+{
+ if(selector<0)return 0;
+ if(selector>=2048||readers->count>=sizeof readers->textures/sizeof readers->textures[0])return ERANGE;
+ for(unsigned i=0;i<readers->count;i++)if(readers->textures[i]==r->textures.entry[selector])return 0;
+ struct ssx3_game_texture **slot=&readers->textures[readers->count];
+ if(!ssx3_renderer_texture_retain_reader(r,selector,slot)||!*slot)return ENODATA;
+ ++readers->count;return 0;
+}
+int ssx3_player_particle_acquire(struct ssx3_particle_readers *readers,struct ssx3_player_particle_sample *s,struct ssx3_renderer *r)
+{
+ if(!readers||readers->sample||readers->count||!s||!r||!r->effect_assets)return EINVAL;
+ if(s->refs==SIZE_MAX)return EOVERFLOW;
+ ++s->refs;readers->sample=s;
+ int e=0;
+ for(unsigned i=0;i<21;i++)if(s->tracks[i]){
+  const struct particle_copy *copy=s->tracks[i];
+  e=hold(readers,r,copy->selector);if(e)goto fail;
+  for(unsigned j=1;j<4;j++){
+   e=hold(readers,r,copy->effect.state.texture_id[j]);if(e)goto fail;
+  }
+ }
+ for(unsigned i=0;i<2;i++)if(s->spark.flags[i])for(unsigned j=0;j<4;j++){
+  e=hold(readers,r,s->spark.state[i].texture_id[j]);if(e)goto fail;
+ }
+ if(s->glow.active){e=hold(readers,r,s->glow_texture);if(e)goto fail;}
+ if(!ssx3_native_float_equal(s->anger[0].intensity,0)||!ssx3_native_float_equal(s->anger[1].intensity,0)){
+  e=hold(readers,r,s->anger_texture);if(e)goto fail;
+ }
+ return 0;
+fail:
+ ssx3_player_particle_drop(readers);return e;
+}
+static int submit_track(const struct particle_copy *copy,struct ssx3_renderer *r,struct ssx3_command_banks *banks,
+ const struct ssx3_menu_particle_modes *modes)
+{
+ if(!copy)return 0;
+ if(r->effect_assets->selectors[copy->index]!=copy->selector)return ESTALE;
+ struct ssx3_menu_particle_effect effect=copy->effect;
+ if(copy->colored){
+  struct ssx3_game_derived_particle d={.base=&effect,.extra_track=effect.second_track+effect.track_count};
+  return ssx3_game_derived_particle_draw(&d,7,r,banks,modes);
+ }
+ ssx3_menu_particle_draw_effect(&effect,7,r,banks,modes);
+ return r->native_error;
+}
+int ssx3_player_particle_submit(const struct ssx3_particle_readers *readers,enum ssx3_particle_pass pass,unsigned view,unsigned visible,
+ const struct ssx3_menu_pose_snapshot *pose,struct ssx3_renderer *r,struct ssx3_command_banks *banks,
+ const struct ssx3_menu_particle_modes *modes)
+{
+ if(!readers||!readers->sample||!pose||!r||!r->effect_assets||!banks||!modes||view>=2)return EINVAL;
+ const struct ssx3_player_particle_sample *s=readers->sample;
+ if(!visible&&!(pass==SSX3_PASS_ATTACHED&&s->attached_visible))return 0;
+ int e;
+ switch(pass){
+ case SSX3_PASS_SPARK:
+  e=submit_track(s->tracks[0],r,banks,modes);if(e)return e;
+  return ssx3_player_spark_geometry(&s->spark,&s->tuning,r,banks);
+ case SSX3_PASS_ANGER:
+  if(ssx3_native_float_equal(s->anger[view].intensity,0))return 0;
+  if(s->head<0||(size_t)s->head>=pose->count||!pose->current)return ENODATA;
+  if(r->effect_assets->selectors[23]!=s->anger_texture)return ESTALE;
+  return ssx3_player_anger_submit(&s->anger[view],pose->current[s->head]+12,r,banks);
+ case SSX3_PASS_GLOW:
+  if(s->glow.active&&r->effect_assets->selectors[24]!=s->glow_texture)return ESTALE;
+  return ssx3_player_forearm_glow_draw(&s->glow,r,banks);
+ case SSX3_PASS_SPRAY:
+ case SSX3_PASS_ATTACHED:
+  for(unsigned i=0;i<10;i++){
+   e=submit_track(s->tracks[(pass==SSX3_PASS_SPRAY?1:11)+i],r,banks,modes);if(e)return e;
+  }
+  return 0;
+ default:return EINVAL;
+ }
+}
