@@ -524,8 +524,13 @@ board and rider axes. Air planes copy the three-slot owner by value. Each
 rider retains the selected textures across views. The geometry builders
 also serve the original draws. CPU checks covered both air styles, full
 ring wrap, unwritten boost entries, edge-only output and independent storage.
-Effect histories still come from acquisition time. Delayed effect alignment,
-actual plane submission and GPU retirement remain unverified.
+PC13j keeps three completed effect updates alongside the camera timestamps.
+Each presentation takes discrete values from the last row at or before
+the delayed time rounded up to a nanosecond. The marker and ribbon anchors
+use the interpolated pose. Trail geometry has separate history, frame and
+command references. A missing row or failed publication blocks sampling.
+CPU checks verified row selection at 180 FPS and independent ring copies.
+Live roster changes, texture rebinding and GPU retirement remain unverified.
 
 The optimized Debug title and lifecycle builds passed. CPU timing checks used
 60 seconds of declared deadlines per rate at 30, 60, 90, 120, 144, 165, 180 and

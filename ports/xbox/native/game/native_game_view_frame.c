@@ -196,6 +196,7 @@ int ssx3_game_view_history_sample(const struct ssx3_game_view_history *history,u
  if(a->count!=b->count||!a->count||a->count>2)return EILSEQ;
  struct ssx3_game_view_presentation_time sample={.views=*b,.step=(uint64_t)(time/(2*second)),
   .alpha=(float)((double)(time%(2*second))/(double)(2*second))};
+ sample.source_ns=history->elapsed[(time+179)/180>=history->elapsed[i]?i:i-1];
  for(unsigned j=0;j<b->count;j++){
   int e=sample_camera(&a->camera[j],&b->camera[j],history->basis,alpha,&sample.views.camera[j]);if(e)return e;
  }

@@ -271,6 +271,7 @@ internal rendering defaults to 2× 4:3, with live resolution and explicit 4:3/16
 - [ ] PC13g — The sampled rider pass owns trail, pulse and wake data. Optimized Debug builds and CPU trail indices, seam, fade and wake wrap/lifetime checks passed. Full effects, repeated submission, actual pulse output and GPU remain open.
 - [ ] PC13h — Shared camera and rider timing, third pose ownership and board capture wiring landed. Both builds and CPU fixed-clock and pose checks passed. Verify complete scene and effect submission.
 - [ ] PC13i — Air streamers, boost ribbons and edges, and air planes joined the sampled pass. Both builds, CPU geometry, pose and step-order checks passed. Resolve effect timing and remaining particle owners.
+- [ ] PC13j — Board, marker, wake, air and boost effects use the delayed camera timeline. Both builds and CPU timing and ring copy checks passed. Verify roster turnover and texture lifetime with real submissions.
 - [ ] PC14 — **Open:** later authorized cross-rate physics/gameplay/Replay/media and overload/lifecycle qualification; earlier ownership and deadline evidence are scoped components, with no cross-rate gameplay qualification.
 
 ## Foreseen work and historical mapping

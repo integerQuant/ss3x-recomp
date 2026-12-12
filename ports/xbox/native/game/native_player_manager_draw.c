@@ -425,19 +425,92 @@ static int retain_ribbon(struct ssx3_player_presentation_entry *entry,struct ssx
  entry->selectors[slot]=selector;
  return 0;
 }
-static int capture_ribbons(struct ssx3_player_presentation_entry *entry,const struct ssx3_player *p,
- const struct ssx3_player_effects_process *t,struct ssx3_renderer *r)
+struct rider_effects {
+ uintptr_t player,scene;
+ uint64_t cut;
+ struct ssx3_trail_sample *trail;
+ struct ssx3_pulse_sample pulse;
+ struct ssx3_wake_sample wake;
+ struct ssx3_ribbon_history_entry ribbons;
+};
+struct effect_row {
+ struct rider_effects riders[6];
+ uint64_t elapsed,epoch,generation;
+ int32_t count;
+};
+struct ssx3_player_effect_history {
+ struct effect_row rows[3];
+ unsigned latest;
+};
+static void clear_row(struct effect_row *row)
 {
+ for(unsigned i=0;i<6;i++)ssx3_trail_sample_release(&row->riders[i].trail);
+ row->count=0;
+}
+void ssx3_player_effect_history_release(struct ssx3_player_effect_history **slot)
+{
+ if(!slot||!*slot)return;
+ for(unsigned i=0;i<3;i++)clear_row(&(*slot)->rows[i]);
+ free(*slot);*slot=NULL;
+}
+static int record_effects(struct rider_effects *dst,const struct ssx3_player *p,const struct ssx3_native_gameplay_state *g)
+{
+ const struct ssx3_menu_mesh_scene *scene=ssx3_menu_scene_lifetime_scene(p->scene_lifetime);
+ if(!scene||p->manager_owner!=g->players||p->load_state!=7||p->load_error||p->load_reset_pending)return ENODATA;
+ dst->player=(uintptr_t)p;dst->scene=(uintptr_t)p->scene_lifetime;dst->cut=scene->physics_history.cut;
  const struct ssx3_player_effects *fx=&p->physics.effects;
+ const struct ssx3_player_effects_process *t=&g->world->render->player_effects_tuning;
+ struct ssx3_renderer *r=g->world->render->renderer;
+ if(!r||!r->effect_assets)return ENODATA;
+ if(r->effect_assets->trail_selector_index<0||r->effect_assets->trail_selector_index>=SSX3_EFFECT_ASSET_COUNT)return ERANGE;
+ struct ssx3_player_board_trail_draw_inputs trail;trail_parameters(g,r,&trail);
+ int e=ssx3_trail_sample_capture(&fx->board_trail,&trail,&dst->trail);if(e)return e;
+ e=ssx3_pulse_sample_capture(p,g,r->effect_assets->selectors[43],&dst->pulse);if(e)return e;
+ dst->wake=(struct ssx3_wake_sample){0};
+ e=ssx3_wake_sample_capture(&fx->board_wake,g->process->player.wake_disabled_378c38,
+  r->effect_assets->selectors[56],&dst->wake);if(e)return e;
+ return ssx3_ribbon_history_capture(&dst->ribbons,&fx->air,&fx->boost,&fx->planes,&t->air,&t->boost,p->air_stream_intensity);
+}
+int ssx3_player_effect_history_publish(struct ssx3_native_gameplay_state *g)
+{
+ if(!g||!g->players||!g->world||!g->world->render||!g->process)return EINVAL;
+ struct ssx3_gameplay_schedule *s=&g->schedule;
+ if(!s->active||!s->row_active||!s->cameras.count||s->cameras.count>3)return EBUSY;
+ struct ssx3_player *roster[6];int32_t count=0;
+ int e=draw_roster(g->players,roster,&count);if(e||!count)return e?e:ENODATA;
+ if(!s->effects){s->effects=calloc(1,sizeof *s->effects);if(!s->effects)return ENOMEM;}
+ struct ssx3_player_effect_history *h=s->effects;
+ uint64_t elapsed=s->cameras.elapsed[s->cameras.count-1];
+ if(s->cameras.count==1){
+  for(unsigned i=0;i<3;i++)clear_row(&h->rows[i]);
+  h->latest=0;
+ }else if(h->rows[h->latest].elapsed!=elapsed)h->latest=(h->latest+1)%3;
+ struct effect_row *row=&h->rows[h->latest];clear_row(row);
+ for(int32_t i=0;i<count;i++){
+  e=record_effects(&row->riders[i],roster[i],g);
+  if(e){clear_row(row);return e;}
+ }
+ row->elapsed=elapsed;row->count=count;
+ row->generation=g->players->physics_generation;row->epoch=g->players->physics_epoch;
+ return 0;
+}
+static const struct effect_row *find_effects(const struct ssx3_player_effect_history *h,uint64_t elapsed)
+{
+ if(h)for(unsigned i=0;i<3;i++)if(h->rows[i].count&&h->rows[i].elapsed==elapsed)return &h->rows[i];
+ return NULL;
+}
+static int capture_ribbons(struct ssx3_player_presentation_entry *entry,const struct ssx3_player *p,
+ const struct ssx3_ribbon_history_entry *fx,struct ssx3_renderer *r)
+{
  const struct ssx3_menu_pose_snapshot *pose=entry->pose;
  int32_t hips=p->load_prefix.binding.hips,board=p->load_prefix.binding.board_child;
  const float *origin=hips>=0&&(size_t)hips<pose->count?pose->current[hips]+12:NULL;
  const float *side=board>=0&&(size_t)board<pose->count?pose->scaled[board]+8:NULL;
- int e=ssx3_air_sample_capture(&fx->air,&t->air,p->air_stream_intensity,origin,side,&entry->air);if(e)return e;
+ int e=ssx3_air_sample_capture(&fx->air,&fx->air_tuning,fx->intensity,origin,side,&entry->air);if(e)return e;
  if(entry->air.count){e=retain_ribbon(entry,r,0,entry->air.textured?63:61);if(e)return e;}
  float transform[16];
  ssx3_native_mesh_local_transform(transform,entry->rider.position,entry->rider.orientation);
- e=ssx3_boost_sample_capture(&fx->boost,&t->boost,origin,transform,&entry->boost);if(e)return e;
+ e=ssx3_boost_sample_capture(&fx->boost,&fx->boost_tuning,origin,transform,&entry->boost);if(e)return e;
  if(entry->boost.count||entry->boost.edges){e=retain_ribbon(entry,r,1,fx->boost.texture);if(e)return e;}
  if(fx->planes.count<=1)return 0;
  if(fx->planes.count>3||fx->planes.cursor<0||fx->planes.cursor>=3)return ERANGE;
@@ -445,20 +518,25 @@ static int capture_ribbons(struct ssx3_player_presentation_entry *entry,const st
  return retain_ribbon(entry,r,2,62);
 }
 static int capture_board_effects(struct ssx3_player_presentation *frame,struct ssx3_player_presentation_entry *entry,
- const struct ssx3_player *p,const struct ssx3_native_gameplay_state *g)
+ const struct ssx3_player *p,const struct rider_effects *src)
 {
- struct ssx3_renderer *r=frame->renderer;
- if(!r||!r->effect_assets)return ENODATA;
- if(r->effect_assets->trail_selector_index<0||r->effect_assets->trail_selector_index>=SSX3_EFFECT_ASSET_COUNT)return ERANGE;
- struct ssx3_player_board_trail_draw_inputs trail;trail_parameters(g,r,&trail);
- int e=ssx3_trail_sample_capture(&p->physics.effects.board_trail,&trail,&entry->trail);if(e)return e;
- if(entry->trail){e=retain_effect(frame,0,trail.texture_selector);if(e)return e;}
- e=ssx3_pulse_sample_capture(p,g,entry->pose,r->effect_assets->selectors[43],&entry->pulse);if(e)return e;
- if(entry->pulse.views){e=retain_effect(frame,1,entry->pulse.selector);if(e)return e;}
- e=ssx3_wake_sample_capture(&p->physics.effects.board_wake,g->process->player.wake_disabled_378c38,
-  r->effect_assets->selectors[56],&entry->wake);if(e)return e;
+ if(!frame->renderer||!frame->renderer->effect_assets)return ENODATA;
+ if(src->player!=(uintptr_t)p||src->scene!=(uintptr_t)entry->owner||src->cut!=entry->cut)return ESTALE;
+ int e;
+ if(src->trail){
+  e=retain_effect(frame,0,src->trail->selector);if(e)return e;
+  atomic_fetch_add_explicit(&src->trail->refs,1,memory_order_relaxed);entry->trail=src->trail;
+ }
+ entry->pulse=src->pulse;
+ if(entry->pulse.views){
+  int32_t head=p->load_prefix.binding.head;
+  if(head<0||(size_t)head>=entry->pose->count||!entry->pose->current)return ENODATA;
+  memcpy(entry->pulse.position,entry->pose->current[head]+12,sizeof entry->pulse.position);
+  e=retain_effect(frame,1,entry->pulse.selector);if(e)return e;
+ }
+ entry->wake=src->wake;
  if(entry->wake.used>1){e=retain_effect(frame,2,entry->wake.selector);if(e)return e;}
- return capture_ribbons(entry,p,&g->world->render->player_effects_tuning,r);
+ return capture_ribbons(entry,p,&src->ribbons,frame->renderer);
 }
 int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32_t numerator,uint32_t denominator,
  const struct ssx3_player_presentation *last,struct ssx3_player_presentation **out,uint64_t *wake)
@@ -477,6 +555,7 @@ int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32
     m->frame.active||m->state3_pose_frame.stage||m->state3_pose_frame.executing||m->contact_dispatching||
     domain->prepared||domain->closing||domain->input_terminal)return EBUSY;
  if(domain->error)return domain->error;
+ if(s->presentation_error)return s->presentation_error;
  if(!m->constructed||m->gameplay!=g||domain->generation!=m->physics_generation||domain->epoch!=m->physics_epoch||
     domain->clock.numerator!=90||domain->clock.denominator!=1||domain->clock.cancelled||
     domain->clock.completed!=s->committed||s->committed!=m->physics_steps)return ESTALE;
@@ -493,6 +572,8 @@ int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32
  struct ssx3_game_view_presentation_time sample;
  e=ssx3_game_view_history_sample(&s->cameras,now-domain->clock.origin_ns,&sample);if(e)return e;
  if(!sample.step||sample.step>=time.step||time.step-sample.step>2)return EAGAIN;
+ const struct effect_row *effects=find_effects(s->effects,sample.source_ns);
+ if(!effects||effects->count!=count||effects->generation!=domain->generation||effects->epoch!=domain->epoch)return EAGAIN;
  struct ssx3_player_presentation *frame=calloc(1,sizeof *frame);if(!frame)return ENOMEM;
  frame->source_cameras=s->cameras.frames[s->cameras.count-1];
  frame->cameras=sample.views;
@@ -522,7 +603,7 @@ int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32
   e=ssx3_rider_pose_sample(&a->rider,&b->rider,sample.alpha,&entry->rider);if(e)goto fail;
   e=ssx3_menu_scene_physics_sample_acquire(scene,&frame->previous,&frame->current,entry->cut,sample.alpha,&entry->pose);
   if(e)goto fail;
-  e=capture_board_effects(frame,entry,p,g);if(e)goto fail;
+  e=capture_board_effects(frame,entry,p,&effects->riders[i]);if(e)goto fail;
  }
  *out=frame;return 0;
 fail:

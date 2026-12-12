@@ -18,7 +18,7 @@ struct ssx3_game_view_history {
 };
 struct ssx3_game_view_presentation_time {
  struct ssx3_game_view_snapshot views;
- uint64_t step;
+ uint64_t step,source_ns;
  float alpha;
 };
 int ssx3_game_view_history_publish(struct ssx3_game_view_history *,const struct ssx3_game_view_snapshot *,uint64_t,const float [16]);

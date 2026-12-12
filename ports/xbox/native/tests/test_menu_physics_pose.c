@@ -106,6 +106,7 @@ static int sampled_views(void)
   }
   if(frame<6)continue;
   if(ssx3_game_view_history_sample(&history,now,&sample))return 0;
+  if(sample.source_ns!=(((frame-3)/3)*1000000000+59)/60)return 0;
   if(sample.step!=(frame-3)/2||fabsf(sample.alpha-((frame-3)%2)*0.5f)>0.000001f)return 0;
   if(frame/2-sample.step==2)++earlier;else if(frame/2-sample.step==1)++later;else return 0;
   for(unsigned i=0;i<2;i++){
@@ -153,7 +154,19 @@ static int ribbon_sampling(void)
  if(ssx3_boost_sample_capture(&b,&bt,hips,side,&bs)||bs.count!=40||bs.edges!=60||
     bs.strips[0][2].position[0]!=9||bs.strips[1][39].position[0]!=20||
     bs.edge[0].position[0]!=15||bs.edge[59].position[0]!=17||bs.edge[0].v!=0.25f)return 0;
+ struct ssx3_ribbon_history_entry row={0};
+ struct ssx3_player_air_planes planes={.count=2,.cursor=2};
+ planes.endpoints[0][0]=3;
+ air.cursor=0;air.count=25;
+ b.ribbon_written[1]=0;
+ if(ssx3_ribbon_history_capture(&row,&air,&b,&planes,&at,&bt,1)!=ENODATA)return 0;
+ b.ribbon_written[1]=1;
+ if(ssx3_ribbon_history_capture(&row,&air,&b,&planes,&at,&bt,1))return 0;
  ring[19].first[0]=0;b.edges[29].first[0]=0;b.ribbon_count=1;
+ air_ring[24].first[0]=0;planes.endpoints[0][0]=0;
+ if(row.planes.endpoints[0][0]!=3||row.air.trail!=row.trail||row.boost.ribbon!=row.ribbon||
+    ssx3_air_sample_capture(&row.air,&row.air_tuning,row.intensity,hips,side,&as)||as.strips[0][2].position[0]!=-7.75f||
+    ssx3_boost_sample_capture(&row.boost,&row.boost_tuning,hips,side,&bs)||bs.count!=40)return 0;
  if(bs.strips[0][2].position[0]!=9||bs.edge[0].position[0]!=15||
     ssx3_boost_sample_capture(&b,&bt,hips,side,&bs)||bs.count||bs.edges!=60)return 0;
  b.length=2;

@@ -57,18 +57,15 @@ static int pulse_submit(const float position[4],const float color[4],int32_t sel
  return error;
 }
 int ssx3_pulse_sample_capture(const struct ssx3_player *p,const struct ssx3_native_gameplay_state *g,
- const struct ssx3_menu_pose_snapshot *pose,int32_t selector,struct ssx3_pulse_sample *out)
+ int32_t selector,struct ssx3_pulse_sample *out)
 {
- if(!p||!g||!g->views||!g->players||!pose||!out||g->views->active_count>2)return EINVAL;
+ if(!p||!g||!g->views||!g->players||!out||g->views->active_count>2)return EINVAL;
  struct ssx3_pulse_sample next={.selector=selector};
  for(unsigned i=0;i<g->views->active_count;i++){
   int visible=0;int e=pulse_visible(p,g,NULL,i,1,&visible);if(e)return e;
   if(visible)next.views|=1u<<i;
  }
  if(next.views){
-  int32_t head=p->load_prefix.binding.head;
-  if(head<0||(size_t)head>=pose->count||!pose->current)return ENODATA;
-  memcpy(next.position,pose->current[head]+12,sizeof next.position);
   memcpy(next.color,p->physics.effects.pulse.current,sizeof next.color);
  }
  *out=next;return 0;

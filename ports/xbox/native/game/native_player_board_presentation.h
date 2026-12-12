@@ -32,6 +32,6 @@ int ssx3_trail_sample_draw(struct ssx3_trail_sample *,struct ssx3_renderer *,str
 int ssx3_wake_sample_capture(const struct ssx3_player_board_wake *,uint32_t,int32_t,struct ssx3_wake_sample *);
 int ssx3_wake_sample_draw(const struct ssx3_wake_sample *,struct ssx3_renderer *,struct ssx3_command_banks *);
 int ssx3_pulse_sample_capture(const struct ssx3_player *,const struct ssx3_native_gameplay_state *,
- const struct ssx3_menu_pose_snapshot *,int32_t,struct ssx3_pulse_sample *);
+ int32_t,struct ssx3_pulse_sample *);
 int ssx3_pulse_sample_draw(const struct ssx3_pulse_sample *,unsigned,struct ssx3_renderer *,struct ssx3_command_banks *);
 #endif

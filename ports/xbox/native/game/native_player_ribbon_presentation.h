@@ -3,6 +3,20 @@
 #include "native_strip_producer.h"
 #include "native_player_air_streamer.h"
 #include "native_player_speed_boost.h"
+#include "native_player_air_planes.h"
+struct ssx3_ribbon_history_entry {
+ struct ssx3_player_air_streamer air;
+ struct ssx3_player_air_vertex_pair trail[25];
+ struct ssx3_player_speed_boost boost;
+ struct ssx3_player_speed_boost_pair ribbon[20];
+ struct ssx3_player_air_planes planes;
+ struct ssx3_player_air_tuning air_tuning;
+ struct ssx3_player_speed_boost_tuning boost_tuning;
+ float intensity;
+};
+int ssx3_ribbon_history_capture(struct ssx3_ribbon_history_entry *,const struct ssx3_player_air_streamer *,
+ const struct ssx3_player_speed_boost *,const struct ssx3_player_air_planes *,
+ const struct ssx3_player_air_tuning *,const struct ssx3_player_speed_boost_tuning *,float);
 struct ssx3_air_sample {
  int32_t count,textured;
  struct ssx3_native_strip_vertex strips[2][50];

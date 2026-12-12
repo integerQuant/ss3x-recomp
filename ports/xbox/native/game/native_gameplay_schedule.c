@@ -1,4 +1,5 @@
 #include "native_gameplay_schedule.h"
+#include "native_player_presentation.h"
 #include "native_gameplay_owner.h"
 #include "native_replay_owner.h"
 #include "native_gameplay_course_input.h"
@@ -135,8 +136,10 @@ int ssx3_gameplay_schedule_input_end(struct ssx3_native_gameplay_state *g,int al
   if(!e&&g->world->render&&views.count&&s->camera_mask==((1u<<views.count)-1u)&&s->input_end>=clock->origin_ns)
    e=ssx3_game_view_history_publish(&s->cameras,&views,s->input_end-clock->origin_ns,g->world->render->game_camera_basis);
   else s->cameras.count=0;
+  if(!e&&s->cameras.count)e=ssx3_player_effect_history_publish(g);
+  s->presentation_error=e;
   if(e)s->cameras.count=0;
- }else s->cameras.count=0;
+ }else {s->presentation_error=0;s->cameras.count=0;}
  s->camera_mask=0;s->suspended=!allow;s->row_active=0;return 0;
 }
 static int release_schedule(struct ssx3_native_gameplay_state *g,struct ssx3_sound_cancel_outcome *out,int before_state)
@@ -161,6 +164,7 @@ static int release_schedule(struct ssx3_native_gameplay_state *g,struct ssx3_sou
   *out=s->retirement;if(!child.completed){out->pending=child.pending&&!out->operation_error&&!out->cleanup_error;return e?e:EBUSY;}
   if(e&&!child.operation_error&&!child.cleanup_error&&!s->retirement.cleanup_error)s->retirement.cleanup_error=e;
  }
+ ssx3_player_effect_history_release(&s->effects);
  *out=s->retirement;out->completed=1;memset(s,0,sizeof *s);return out->operation_error?out->operation_error:out->cleanup_error;
 }
 int ssx3_gameplay_schedule_release(struct ssx3_native_gameplay_state *g,struct ssx3_sound_cancel_outcome *out)
@@ -267,5 +271,6 @@ int ssx3_gameplay_schedule_abort_continue(struct ssx3_native_gameplay_state *g,s
   if(!child.completed){*out=s->retirement;out->pending=child.pending&&!out->operation_error&&!out->cleanup_error;return e?e:EBUSY;}
   if(e&&!child.operation_error&&!child.cleanup_error&&!s->retirement.cleanup_error)s->retirement.cleanup_error=e;
  }
+ ssx3_player_effect_history_release(&s->effects);
  *out=s->retirement;out->completed=1;memset(s,0,sizeof *s);return out->cleanup_error;
 }

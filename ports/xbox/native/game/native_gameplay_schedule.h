@@ -10,7 +10,9 @@ struct ssx3_gameplay_schedule {
  uint64_t cutoff_ns,sequence,world_before,committed;
  uint64_t input_end,input_row;
  struct ssx3_game_view_history cameras;
+ struct ssx3_player_effect_history *effects;
  unsigned camera_mask;
+ int presentation_error;
  unsigned releasing,release_stage;
  int error;
  struct ssx3_sound_cancel_outcome retirement;

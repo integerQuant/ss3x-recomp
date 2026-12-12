@@ -19,6 +19,27 @@ static int boost_visible(const struct ssx3_player_speed_boost *b,const struct ss
  return b->ribbon_count&&ssx3_native_original_compare_f32(b->length,3.0f)!=SSX3_NUM_LESS&&
   ssx3_native_original_compare_f32(b->opacity,0x1.99999ap-5f)!=SSX3_NUM_LESS&&t->ribbon_draw;
 }
+int ssx3_ribbon_history_capture(struct ssx3_ribbon_history_entry *out,const struct ssx3_player_air_streamer *air,
+ const struct ssx3_player_speed_boost *boost,const struct ssx3_player_air_planes *planes,
+ const struct ssx3_player_air_tuning *at,const struct ssx3_player_speed_boost_tuning *bt,float intensity)
+{
+ if(!out||!air||!boost||!planes||!at||!bt)return EINVAL;
+ if(air->count>=2&&(!air->trail||air->count>25||air->cursor<0||air->cursor>=25))return ENODATA;
+ if(planes->count>1&&(planes->count>3||planes->cursor<0||planes->cursor>=3))return ERANGE;
+ int visible=boost_visible(boost,bt);
+ if(visible&&ssx3_player_speed_boost_ribbon_admit(boost))return ENODATA;
+ out->intensity=intensity;out->air_tuning=*at;out->boost_tuning=*bt;
+ out->air=*air;out->air.trail=out->trail;
+ if(air->count>=2)for(int i=0;i<air->count;i++){
+  int j=(air->cursor+25-i)%25;out->trail[j]=air->trail[j];
+ }
+ out->boost=*boost;out->boost.ribbon=out->ribbon;
+ if(visible)for(int i=0;i<boost->ribbon_count;i++){
+  int j=(boost->ribbon_cursor+20-i)%20;out->ribbon[j]=boost->ribbon[j];
+ }
+ out->planes=*planes;
+ return 0;
+}
 int ssx3_boost_sample_capture(const struct ssx3_player_speed_boost *b,const struct ssx3_player_speed_boost_tuning *t,
  const float *hips,const float *axis,struct ssx3_boost_sample *out)
 {
