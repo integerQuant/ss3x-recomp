@@ -148,7 +148,7 @@ int main(int argc,char **argv)
  in.graphics.native.service.version=1;
  in.graphics.native.service.queue=(ssx3_graphics_jobs_limits){1,8,2,4,SSX3_HOST_RENDER_MAX_BYTES,UINT64_C(8)*SSX3_HOST_RENDER_MAX_BYTES};
  in.graphics.native.service.factory=(struct ssx3_host_graphics_options){1,SSX3_GPU_GL_AMD,1,2,SSX3_HOST_RENDER_GPU_BUDGET,SSX3_HOST_RENDER_READBACK_BUDGET,1280,960};
- ssx3_frame_clock_prepared pace={1,SSX3_FRAME_CLOCK_MONOTONIC_ABSOLUTE_V1,SSX3_FRAME_CLOCK_RATE,60,1};
+ ssx3_frame_clock_prepared pace={1,SSX3_FRAME_CLOCK_MONOTONIC_ABSOLUTE_V1,SSX3_FRAME_CLOCK_RATE,video_preferences.frame_limit,1};
  in.graphics.native.window=(struct ssx3_native_window_options){.version=1,.flags=SSX3_NATIVE_WINDOW_FIT_NEAREST_OPAQUE,
   .event_capacity=32,.width=video_preferences.window_width,.height=video_preferences.window_height,.maximum_readback_bytes=SSX3_HOST_VIDEO_OUTPUT_MAX_BYTES,.pacing=pace,
   .source_width=1280,.source_height=960,.maximum_source_bytes=SSX3_HOST_RENDER_MAX_BYTES,.maximum_staging_bytes=SSX3_HOST_VIDEO_OUTPUT_MAX_BYTES,

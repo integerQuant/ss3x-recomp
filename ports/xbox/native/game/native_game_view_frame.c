@@ -164,6 +164,14 @@ int ssx3_game_view_history_publish(struct ssx3_game_view_history *history,const 
  if(!n)memcpy(history->basis,basis,sizeof history->basis);
  history->frames[n]=next;history->elapsed[n]=elapsed;history->count=n+1;return 0;
 }
+int ssx3_game_view_history_publish_step(struct ssx3_game_view_history *history,const struct ssx3_game_view_snapshot *views,
+ uint64_t step,uint32_t rate,const float basis[16])
+{
+ if(rate!=60&&rate!=90)return EINVAL;
+ __uint128_t elapsed=((__uint128_t)step*1000000000u+rate-1)/rate;
+ if(elapsed>UINT64_MAX)return EOVERFLOW;
+ return ssx3_game_view_history_publish(history,views,(uint64_t)elapsed,basis);
+}
 static int sample_camera(const struct ssx3_native_game_camera *a,const struct ssx3_native_game_camera *b,
  const float basis[16],float alpha,struct ssx3_native_game_camera *c)
 {
@@ -187,7 +195,10 @@ static int history_sample(const struct ssx3_game_view_history *history,uint64_t 
  if(history->count<2||time<second)return EAGAIN;
  time-=second;
  __uint128_t latest=(__uint128_t)history->elapsed[history->count-1]*60;
- if(source&&time>latest)time=latest;
+ if(time>latest){
+  if(!source&&(time-latest)*rate>second*60)return EAGAIN;
+  time=latest;
+ }
  unsigned i=1;
  while(i<history->count&&time>(__uint128_t)history->elapsed[i]*60)++i;
  if(i==history->count||time<(__uint128_t)history->elapsed[i-1]*60)return EAGAIN;
@@ -215,10 +226,16 @@ int ssx3_game_view_history_frame_rate(const struct ssx3_game_view_history *histo
 {
  if(!out)return EINVAL;
  struct ssx3_game_view_presentation_time sample;
+ if(source&&live_step&&(rate==60||rate==90)){
+  __uint128_t floor=((__uint128_t)live_step*1000000000u+rate-1)/rate;
+  if(floor<live_camera_ns)floor=live_camera_ns;
+  floor+=16666667u;
+  if(floor>UINT64_MAX)return EOVERFLOW;
+  if(elapsed<floor)elapsed=(uint64_t)floor;
+ }
  int e=history_sample(history,elapsed,source,rate,&sample);if(e)return e;
  if(!sample.step||sample.step>=completed||completed-sample.step>2||
     sample.step<live_step||sample.source_ns<live_camera_ns)return EAGAIN;
- if(!source&&sample.source_ns==history->elapsed[history->count-1])return EAGAIN;
  *out=sample;return 0;
 }
 

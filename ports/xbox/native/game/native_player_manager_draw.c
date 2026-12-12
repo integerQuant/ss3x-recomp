@@ -1,4 +1,5 @@
 #include "native_gameplay_overlay.h"
+#include "host_frame_profile.h"
 #include "native_player_particle_presentation.h"
 #include "native_player_ribbon_presentation.h"
 #include "native_mesh_palette_asset.h"
@@ -343,6 +344,14 @@ int ssx3_player_manager_draw(struct ssx3_player_manager *m)
  for(int32_t i=0;i<count;i++){
   if(!roster[i])return ENODATA;int e=visibility(roster[i],g,matrix);if(e){fprintf(stderr,"PLAYER_DRAW_FAILURE stage=visibility index=%d error=%d view=%u visible=%u frame=%d native=%d\n",i,e,g->views->current_view,roster[i]->effect_draw_visible,r->frame_number,r->native_error);return e;}
  }
+ if(m->state==3&&ssx3_frame_profile_enabled()){
+  for(int32_t i=0;i<count;i++){
+   const struct ssx3_player *p=roster[i];
+   ssx3_frame_profile_log("NATIVE_INTRO_RIDER frame=%d view=%u index=%d roster=%d loaded=%d reset=%u error=%d enabled=%u scripted=%u hidden=%u visible=%u position=%.3f,%.3f,%.3f center=%.3f,%.3f,%.3f\n",
+    r->source_frame_number,g->views->current_view,i,count,p->load_state,p->load_reset_pending,p->load_error,p->source_flag_84c,p->effect_owner_active,p->effect_flag_a87,p->effect_draw_visible,
+    p->motion.position[0],p->motion.position[1],p->motion.position[2],p->bounds_center[0],p->bounds_center[1],p->bounds_center[2]);
+  }
+ }
  for(int32_t i=0;i<count;i++)if(roster[i]->effect_draw_visible){
   int e=draw_lighting(roster[i],g,r);if(e){fprintf(stderr,"PLAYER_DRAW_FAILURE stage=lighting index=%d error=%d view=%u visible=%u frame=%d native=%d\n",i,e,g->views->current_view,roster[i]->effect_draw_visible,r->frame_number,r->native_error);return e;}
  }
@@ -614,9 +623,10 @@ int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32
     last->numerator==numerator&&last->denominator==denominator&&last->slot>=time.slot)return EAGAIN;
  struct ssx3_player *roster[6];int32_t count=0;e=draw_roster(m,roster,&count);if(e)return e;
  if(!count)return ENODATA;
+ for(int32_t i=0;i<count;i++)if(roster[i]->effect_owner_active)return EAGAIN;
  struct ssx3_game_view_presentation_time sample;
  e=ssx3_game_view_history_frame_rate(&s->cameras,time.elapsed_ns,source,s->physics_hz,time.step,
-  source?0:s->live_step,source?0:s->live_camera_ns,&sample);
+  s->live_step,s->live_camera_ns,&sample);
  if(e)return e;
  const struct effect_row *effects=find_effects(s->effects,sample.source_ns);
  if(!effects||effects->count!=count||effects->generation!=generation||effects->epoch!=epoch)return EAGAIN;

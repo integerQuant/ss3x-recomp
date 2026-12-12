@@ -47,6 +47,7 @@ ssx3_frame_clock_outcome ssx3_host_frame_clock_poll(ssx3_host_frame_clock *,ssx3
 ssx3_frame_clock_outcome ssx3_host_frame_clock_acknowledge(ssx3_host_frame_clock *,ssx3_frame_clock_frame *);
 ssx3_frame_clock_outcome ssx3_host_frame_clock_pause(ssx3_host_frame_clock *);
 ssx3_frame_clock_outcome ssx3_host_frame_clock_resume(ssx3_host_frame_clock *);
+ssx3_frame_clock_outcome ssx3_host_frame_clock_set_rate(ssx3_host_frame_clock *,const ssx3_frame_clock_prepared *);
 ssx3_frame_clock_outcome ssx3_host_frame_clock_reset(ssx3_host_frame_clock *,const ssx3_frame_clock_prepared *);
 ssx3_frame_clock_outcome ssx3_host_frame_clock_destroy(ssx3_host_frame_clock **);
 /* Creator mints an exact-slot child of this SAME clock, without changing its

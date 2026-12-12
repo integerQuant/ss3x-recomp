@@ -104,12 +104,15 @@ int ssx3_native_gameplay_scene_views(struct ssx3_native_gameplay_state *g)
  if((s->active||s->presentation_active)&&!s->suspended&&s->cameras.count>3)e=EILSEQ;
  else if((s->active||s->presentation_active)&&!s->suspended&&!s->presentation_error&&s->cameras.count>=2){
   e=ssx3_player_presentation_acquire(g,s->frame_limit,1,1,&frame,&wake);
+  if(e&&ssx3_frame_profile_enabled())ssx3_frame_profile_log("NATIVE_SCENE_FALLBACK step=%llu result=%d\n",(unsigned long long)s->committed,e);
   if((e==EAGAIN||e==EBUSY||e==ENODATA||e==ESTALE)&&!s->presentation_error)e=0;
  }
  if(!e)e=scene_views(g,frame,NULL);
  if(!e&&(s->active||s->presentation_active)){
   s->aligned=frame!=NULL;
-  if(frame){s->live_step=0;s->live_camera_ns=0;}
+  if(frame){
+   if(s->committed>=s->live_step&&s->committed-s->live_step>=2)s->live_step=s->live_camera_ns=0;
+  }
   else{
    s->live_step=s->committed;
    s->live_camera_ns=s->cameras.count&&s->cameras.count<=3?s->cameras.elapsed[s->cameras.count-1]:0;
@@ -347,9 +350,10 @@ int ssx3_native_gameplay_scene_draw(struct ssx3_native_gameplay_state *g)
  if(e&&g&&!g->scene_frame.stage)g->scene_frame.antialiasing=g->scene_frame.terrain_detail=g->scene_frame.terrain_detail_valid=0;
  if(start.wall_ns&&g&&g->constructed&&g->process&&r){
   struct ssx3_frame_profile_stamp end=ssx3_frame_profile_now();
-  ssx3_frame_profile_log("NATIVE_SCENE_FRAME gameplay=%llu renderer=%llu cycle=%u monotonic_ns=%llu start_ns=%llu wall_ns=%llu cpu_ns=%llu clock_valid=%u result=%d stage=%u transition=%u player_tick=%u\n",
+  ssx3_frame_profile_log("NATIVE_SCENE_FRAME gameplay=%llu renderer=%llu cycle=%u monotonic_ns=%llu start_ns=%llu wall_ns=%llu cpu_ns=%llu clock_valid=%u result=%d stage=%u transition=%u player_tick=%u history=%u history_error=%d aligned=%u limit=%u\n",
    (unsigned long long)(uintptr_t)g,(unsigned long long)(uintptr_t)r,r->frame_sequence,(unsigned long long)end.wall_ns,(unsigned long long)start.wall_ns,
-   (unsigned long long)ssx3_frame_profile_delta(start.wall_ns,end.wall_ns),(unsigned long long)ssx3_frame_profile_delta(start.cpu_ns,end.cpu_ns),ssx3_frame_profile_valid(start,end),e,g->scene_frame.stage,g->scene_frame.transition,g->players?g->players->tick:0);
+   (unsigned long long)ssx3_frame_profile_delta(start.wall_ns,end.wall_ns),(unsigned long long)ssx3_frame_profile_delta(start.cpu_ns,end.cpu_ns),ssx3_frame_profile_valid(start,end),e,g->scene_frame.stage,g->scene_frame.transition,g->players?g->players->tick:0,
+   g->schedule.cameras.count,g->schedule.presentation_error,g->schedule.aligned,g->schedule.frame_limit);
   if(!e&&g->players&&g->process&&g->players->player_count>=0&&g->players->player_count<=6){
    const struct ssx3_course_progress *progress=&g->process->course_progress;
    for(int32_t i=0;i<g->players->player_count;i++){

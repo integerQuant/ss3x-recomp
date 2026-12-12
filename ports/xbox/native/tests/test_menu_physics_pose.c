@@ -1,4 +1,5 @@
 #include "native_gameplay_overlay.h"
+#include "host_frame_clock.h"
 #include "native_renderer_frame.h"
 #include "native_patch_warp.h"
 #include "native_gameplay_snowfall.h"
@@ -116,6 +117,25 @@ static int snowfall_sampling(void)
  ssx3_snowfall_view_origin(base,first,8,b);
  return !memcmp(a,b,sizeof a)&&!memcmp(base,original,sizeof base);
 }
+static int window_pacing(void)
+{
+ ssx3_host_frame_clock *clock=NULL;
+ ssx3_frame_clock_prepared p={1,SSX3_FRAME_CLOCK_MONOTONIC_ABSOLUTE_V1,SSX3_FRAME_CLOCK_RATE,60,1};
+ ssx3_frame_clock_state state={0};
+ if(ssx3_host_frame_clock_create(&clock,&p).code||ssx3_host_frame_clock_pause(clock).code)return 0;
+ p.rate_numerator=180;
+ int ok=!ssx3_host_frame_clock_set_rate(clock,&p).code&&!ssx3_host_frame_clock_get_state(clock,&state).code&&
+  state.paused&&state.prepared.rate_numerator==180&&!ssx3_host_frame_clock_resume(clock).code;
+ ssx3_frame_clock_frame receipt={0};
+ if(ok&&!ssx3_host_frame_clock_wait(clock,&receipt).code){
+  p.rate_numerator=60;
+  ok=ssx3_host_frame_clock_set_rate(clock,&p).code==SSX3_FRAME_CLOCK_BUSY;
+  if(ssx3_host_frame_clock_acknowledge(clock,&receipt).code)ok=0;
+  if(ssx3_host_frame_clock_set_rate(clock,&p).code||ssx3_host_frame_clock_get_state(clock,&state).code||
+     state.paused||state.prepared.rate_numerator!=60||state.next_schedule_index!=1)ok=0;
+ }else ok=0;
+ return !ssx3_host_frame_clock_destroy(&clock).code&&ok;
+}
 static int frame_timing(void)
 {
  const float basis[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1},axis[3]={0,0,1};
@@ -215,10 +235,12 @@ static int sampled_views(void)
  }
  if(!earlier||!later||history.count!=3||ssx3_game_view_history_publish(&history,&views,1,basis)!=ERANGE)return 0;
  if(ssx3_game_view_history_sample(&history,UINT64_MAX,&sample)!=EAGAIN)return 0;
- if(ssx3_game_view_history_frame(&history,10022222222ULL,0,901,0,0,&sample)!=EAGAIN)return 0;
+ if(ssx3_game_view_history_frame(&history,10022222222ULL,0,901,0,0,&sample)||
+    sample.step!=900||sample.alpha!=0||sample.source_ns!=10000000000ULL)return 0;
+ if(ssx3_game_view_history_frame(&history,10033333334ULL,0,902,0,0,&sample)!=EAGAIN)return 0;
  if(ssx3_game_view_history_frame(&history,10022222222ULL,1,901,0,0,&sample)||
     sample.step!=900||sample.alpha!=0||sample.source_ns!=10000000000ULL||sample.views.camera[1].position[0]!=1810)return 0;
- if(ssx3_game_view_history_frame(&history,10000000000ULL,1,900,899,0,&sample)!=EAGAIN||
+ if(ssx3_game_view_history_frame(&history,10000000000ULL,1,900,899,0,&sample)||sample.step!=899||
     ssx3_game_view_history_frame(&history,10000000000ULL,1,900,0,10000000000ULL,&sample)!=EAGAIN)return 0;
  views.controller[1]=3;
  if(ssx3_game_view_history_publish(&history,&views,10000000000ULL,basis)||history.count!=1)return 0;
@@ -226,6 +248,38 @@ static int sampled_views(void)
  if(ssx3_game_view_history_publish(&history,&views,10016666667ULL,basis)||history.count!=2)return 0;
  views.viewport[0][0]=0.5f;
  return !ssx3_game_view_history_publish(&history,&views,10033333334ULL,basis)&&history.count==1;
+}
+static int coupled_views(void)
+{
+ const uint32_t rates[]={60,90,120,144,165,180,240};
+ const uint64_t second=1000000000;
+ const float basis[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
+ for(uint32_t physics=60;physics<=90;physics+=30)for(unsigned r=0;r<sizeof rates/sizeof *rates;r++){
+  uint32_t rate=rates[r];uint64_t row=0;
+  struct ssx3_game_view_history history={0};
+  struct ssx3_game_view_snapshot views={.count=1};
+  views.camera[0].orientation[3]=1;views.camera[0].projection[1]=1;views.camera[0].projection[2]=1000;
+  double prior=0;
+  for(uint64_t slot=0;slot<=rate*10;slot++){
+   uint64_t now=(slot*second+rate-1)/rate;
+   int source=0;
+   while((row*second+59)/60<=now){
+    uint64_t step=row*physics/60;
+    views.camera[0].position[0]=(float)step-5;
+    ssx3_native_game_camera_update_view(&views.camera[0],basis);
+    if(ssx3_game_view_history_publish_step(&history,&views,step,physics,basis))return 0;
+    ++row;source=1;
+   }
+   if(now<100000000)continue;
+   uint64_t completed=now*physics/second;
+   struct ssx3_game_view_presentation_time sample;
+   if(ssx3_game_view_history_frame_rate(&history,now,source,physics,completed,0,0,&sample))return 0;
+   double position=(double)sample.step+sample.alpha;
+   if(position<prior||fabs(position-sample.views.camera[0].position[0]-5)>0.0001)return 0;
+   prior=position;
+  }
+ }
+ return 1;
 }
 static int sampled_view_rates(void)
 {
@@ -422,7 +476,7 @@ int ssx3_test_menu_physics_pose(void)
 {
  struct ssx3_menu_mesh_scene *scene=NULL;struct ssx3_menu_physics_pose old={0},current={0},stale={0},next={0};
  struct ssx3_menu_pose_snapshot *sample=NULL;int ok=0;
- if(!ssx3_native_numeric_thread_init()||!overlay_indices()||!snowfall_sampling()||!frame_timing()||!lens_timing()||!sampled_views()||!sampled_view_rates()||!rider_sampling()||!board_sampling()||!ribbon_sampling()||!particle_sampling()||!ssx3_menu_mesh_scene_construct(&scene))goto done;
+ if(!ssx3_native_numeric_thread_init()||!overlay_indices()||!snowfall_sampling()||!window_pacing()||!frame_timing()||!lens_timing()||!sampled_views()||!sampled_view_rates()||!coupled_views()||!rider_sampling()||!board_sampling()||!ribbon_sampling()||!particle_sampling()||!ssx3_menu_mesh_scene_construct(&scene))goto done;
  scene->pose_count=1;scene->pose_current=calloc(1,sizeof *scene->pose_current);scene->scaled_pose=calloc(1,sizeof *scene->scaled_pose);
  scene->bone_transforms=calloc(1,sizeof *scene->bone_transforms);scene->weight_count=2;
  scene->weights=calloc(2,sizeof *scene->weights);scene->weight_initialized=calloc(2,1);

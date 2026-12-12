@@ -477,7 +477,10 @@ enum ssx3_frame_present_code ssx3_host_frame_present_create(ssx3_host_frame_pres
     }
     o=&selected;
     ssx3_host_frame_present *p=calloc(1,sizeof *p);if(!p)return SSX3_FRAME_PRESENT_RESOURCES;
-    p->physics_hz=p->frame_limit=60;p->source_scale=p->source_samples=1;p->quality=ssx3_host_video_quality_defaults();rebuild_gamma(p);
+    p->physics_hz=60;
+    p->frame_limit=o->pacing.mode==SSX3_FRAME_CLOCK_RATE&&o->pacing.rate_denominator==1&&
+     ssx3_host_video_frame_limit_valid(o->pacing.rate_numerator)?o->pacing.rate_numerator:60;
+    p->source_scale=p->source_samples=1;p->quality=ssx3_host_video_quality_defaults();rebuild_gamma(p);
     uint_fast64_t gen=atomic_load(&generations);
     do{if(gen==UINT64_MAX){free(p);return SSX3_FRAME_PRESENT_LIMIT;}}while(!atomic_compare_exchange_weak(&generations,&gen,gen+1));
     if(pthread_mutex_init(&p->lock,NULL)){free(p);return SSX3_FRAME_PRESENT_RESOURCES;}
@@ -845,6 +848,14 @@ static enum ssx3_frame_present_code resize_leave(ssx3_host_frame_present *p,enum
  if(p->resize_reverting){p->error=p->resize_error;p->error.terminal=p->terminal;}
  return leave(p,c);
 }
+static enum ssx3_frame_present_code video_pacing(ssx3_host_frame_present *p)
+{
+ if(p->frame_limit==p->video_target.frame_limit)return SSX3_FRAME_PRESENT_OK;
+ ssx3_frame_clock_prepared next={1,SSX3_FRAME_CLOCK_MONOTONIC_ABSOLUTE_V1,SSX3_FRAME_CLOCK_RATE,p->video_target.frame_limit,1};
+ ssx3_frame_clock_outcome r=ssx3_host_frame_clock_set_rate(p->clock,&next);
+ if(r.code)return clock_error(p,r,SSX3_FRAME_PRESENT_WAIT);
+ p->options.pacing=next;return SSX3_FRAME_PRESENT_OK;
+}
 static enum ssx3_frame_present_code resize_begin_revert(ssx3_host_frame_present *p,enum ssx3_frame_present_code c)
 {
  if(c==SSX3_FRAME_PRESENT_BUSY)return c;
@@ -891,6 +902,7 @@ static enum ssx3_frame_present_code video_apply_request(ssx3_host_frame_present 
   int same=video_controls_equal(&actual.value,&p->video_target)&&actual.drawable_width==p->options.width&&actual.drawable_height==p->options.height;
   if(same&&(!request->window_positioned||request->mode!=SSX3_HOST_VIDEO_WINDOWED||
     (request->window_x==actual.value.window_x&&request->window_y==actual.value.window_y))){
+   c=video_pacing(p);if(c)return resize_leave(p,c);
    p->video_committed.value.physics_hz=p->physics_hz=p->video_target.physics_hz;
    p->video_committed.value.frame_limit=p->frame_limit=p->video_target.frame_limit;
    return resize_leave(p,SSX3_FRAME_PRESENT_OK);
@@ -968,6 +980,7 @@ static enum ssx3_frame_present_code video_apply_request(ssx3_host_frame_present 
   if(v){if(p->device->vulkan)p->resize_stage=6;
    if(v==SSX3_VK_BUSY||v==SSX3_VK_TIMEOUT||v==SSX3_VK_NOT_READY)return resize_leave(p,SSX3_FRAME_PRESENT_BUSY);
    c=vk_error(p,p->device,v,SSX3_FRAME_PRESENT_CREATE);return resize_leave(p,resize_begin_revert(p,c));}
+  c=video_pacing(p);if(c){p->resize_stage=6;return resize_leave(p,resize_begin_revert(p,c));}
   p->physics_hz=actual.value.physics_hz=p->video_target.physics_hz;
   p->frame_limit=actual.value.frame_limit=p->video_target.frame_limit;
   p->presentation=actual.value.presentation=p->video_target.presentation;

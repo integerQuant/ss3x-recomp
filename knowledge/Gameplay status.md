@@ -2,13 +2,14 @@
 
 ## Independent timing
 
-The owner's 90 Hz run with a 144 FPS limit passed countdown and completed
-9,306 physics steps. The last successful view showed about 55% course
-progress. From schedule activation, 6,201 regular views and three extra
-submissions covered roughly 103 seconds. Presentation stayed near 60 FPS.
-The next draw stopped at the rider stage with `ESTALE`. The [sample
-correction](Known%20behavior.md#stale-rider-data-during-a-race) needs
-live confirmation.
+The owner passed countdown and rode at 90 Hz with a 144 FPS limit.
+The latest run completed 7,459 physics steps averaging 0.461 ms each.
+Vulkan accepted 60 frames per second throughout the measured course
+interval. No extra draws reached submission. The owner saw vibrating
+riders and missing characters during the intro. Restart stopped in
+the course reset with `EBUSY`. The [timing and restart changes](Known%20behavior.md#course-restart-and-frame-pacing)
+need owner confirmation. The earlier [stale rider failure](Known%20behavior.md#stale-rider-data-during-a-race)
+did not recur in this interval.
 
 ## Earlier course evidence
 

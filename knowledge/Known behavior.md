@@ -38,6 +38,28 @@ rebuilding the pair, changing particle, anger and glow selectors and releasing
 readers. Live verification remains open. Further sampled draw failures log
 the stage, view, rider, effect pass and physics interval.
 
+## Course restart and frame pacing
+
+The original restart resets the players before the next course entry.
+Immediate restart bypassed the pending state change that releases the
+independent physics schedule. The previous race still owned the players,
+so reset refused to proceed. [Restart](../ports/xbox/native/game/native_gameplay_state_transition.c)
+now returns surviving World actors to regular timing and closes the old
+player schedule after script cleanup and before resetting the roster.
+
+The native window kept its original 60 FPS wait even at higher settings.
+Menus also had no extra draw between updates. [Frame pacing](Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics)
+now follows the selected limit in both paths. Camera samples previously
+used row times even when consecutive rows covered different numbers of
+physics steps. The camera and rider now use the same step timeline.
+CPU checks covered constant relative motion at both physics rates, paused
+rate changes and outstanding frame receipts.
+
+The [owner report](Gameplay%20status.md#independent-timing) lacks intro
+visibility data. Scripted scenes now use live poses. Profiling records
+loading, script visibility and culling outcomes. The cause of the missing
+characters and the live effect of these changes remain unconfirmed.
+
 ## Menu descriptions and display recovery
 
 The native Settings entry copied its description as a single line across

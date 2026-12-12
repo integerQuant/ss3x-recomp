@@ -1,4 +1,8 @@
 #include "native_first_state_owner.h"
+#include "native_gameplay_overlay.h"
+#include "native_fixed_clock.h"
+#include "host_video_settings.h"
+#include "host_frame_profile.h"
 #include "native_movie_owner.h"
 #include "native_sound_process.h"
 #include "native_frontend_sequence.h"
@@ -171,6 +175,7 @@ struct ssx3_native_game_state_result ssx3_native_first_state_update(struct ssx3_
  struct ssx3_native_first_state_process *p=s->process;
  if(!p||!p->process_context||!p->process_context->callbacks||
     !ssx3_process_callbacks_is_actor(p->process_context->callbacks)||!p->movie_requests){result.native_error=EINVAL;return result;}
+ ssx3_gameplay_overlay_release(&s->overlay);
  if(s->movie_error){result.native_error=s->movie_error;return result;}
  if(s->movie_update_suppressed)return result;
  ssx3_native_game_state_fade_update(&s->fade);
@@ -244,7 +249,7 @@ static int draw_waiting_movie(struct ssx3_renderer *r,struct ssx3_command_banks 
  return popped&&!ssx3_renderer_has_error(r)?0:EIO;
 }
 /* 805AB..806A9: state-owned camera, actual pair and UI, then frame. */
-int ssx3_native_first_state_draw_actors(struct ssx3_native_first_state *s,struct ssx3_renderer_process *render)
+static int draw_actors(struct ssx3_native_first_state *s,struct ssx3_renderer_process *render,int sample)
 {
  struct ssx3_native_first_state_process *p=s->process;
  struct ssx3_renderer *r=p->renderer;struct ssx3_command_banks *banks=&p->renderer_owner->commands;
@@ -275,7 +280,7 @@ int ssx3_native_first_state_draw_actors(struct ssx3_native_first_state *s,struct
  const struct ssx3_menu_particle_modes modes={raster_modes,sizeof raster_modes/sizeof *raster_modes};
  const struct ssx3_scene_light_palette *palette=p->light_palette?&p->light_palette->asset.palette:NULL;
  for(unsigned i=0;i<2;i++)if(s->actors[i].effects_visible){
-  ssx3_menu_actor_draw(&s->actors[i],r,banks,palette,&modes);
+  ssx3_menu_actor_draw(&s->actors[i],r,banks,palette,&modes,sample);
   if(ssx3_renderer_has_error(r)){error=r->native_error?r->native_error:EIO;break;}
  }
  r->current_draw_state=state;
@@ -285,6 +290,44 @@ restore_camera:
  if(error){fprintf(stderr,"first-state draw camera/actors: error=%d\n",error);return error;}
  return 0;
 }
+int ssx3_native_first_state_draw_actors(struct ssx3_native_first_state *s,struct ssx3_renderer_process *render)
+{return draw_actors(s,render,0);}
+static int present_slot(uint32_t rate,uint64_t *slot,uint64_t *wake)
+{
+ uint64_t now;int e=ssx3_native_fixed_clock_now(&now);if(e)return e;
+ *slot=(uint64_t)((__uint128_t)now*rate/1000000000u);
+ __uint128_t next=((__uint128_t)(*slot+1)*1000000000u+rate-1)/rate;
+ if(next>UINT64_MAX)return EOVERFLOW;
+ *wake=(uint64_t)next;return 0;
+}
+int ssx3_native_first_state_present(struct ssx3_native_game_state *base,uint64_t *wake,int *submitted)
+{
+ if(!base||!wake||!submitted)return EINVAL;
+ *wake=0;*submitted=0;
+ struct ssx3_native_first_state *s=(void *)base;
+ if(!s->overlay||s->present_rate<=60||s->fade.stopping||s->movie)return 0;
+ struct ssx3_native_first_state_process *p=s->process;
+ if(!p||!p->process_context||!p->process_context->startup||
+    !ssx3_process_callbacks_is_actor(p->process_context->callbacks))return EPERM;
+ struct ssx3_renderer *r=p->renderer;
+ struct ssx3_renderer_process *render=p->process_context->startup->renderer_process;
+ if(!render||render->renderer!=p->renderer_owner||!r||!p->movie_requests||*p->movie_requests)return 0;
+ uint64_t slot;int e=present_slot(s->present_rate,&slot,wake);if(e)return e;
+ if(slot<=s->present_slot)return 0;
+ if(ssx3_gameplay_overlay_ready(s->overlay,r,s->overlay_row)){
+  ssx3_gameplay_overlay_release(&s->overlay);*wake=0;return 0;
+ }
+ unsigned char ready=0;
+ if(!ssx3_renderer_frame_ready(p->renderer_owner,&ready))return r->native_error?r->native_error:EIO;
+ if(!ready)return 0;
+ struct ssx3_command_banks *banks=&p->renderer_owner->commands;
+ e=draw_actors(s,render,1);if(e)return e;
+ enum ssx3_render_layer layer=r->command_layer;r->command_layer=SSX3_RENDER_LAYER_UI;
+ e=ssx3_gameplay_overlay_submit(s->overlay,r,banks);r->command_layer=layer;if(e)return e;
+ ssx3_native_renderer_sample_frame(r,banks);
+ if(ssx3_renderer_has_error(r))return r->native_error?r->native_error:EIO;
+ s->present_slot=slot;*submitted=1;return 0;
+}
 int ssx3_native_first_state_draw_frontend(struct ssx3_native_first_state *s,struct ssx3_renderer_process *render)
 {
  int error=ssx3_native_first_state_draw_actors(s,render);
@@ -292,8 +335,24 @@ int ssx3_native_first_state_draw_frontend(struct ssx3_native_first_state *s,stru
  struct ssx3_native_first_state_process *p=s->process;
  struct ssx3_renderer *r=p->renderer;struct ssx3_command_banks *banks=&p->renderer_owner->commands;
  struct ssx3_native_view_matrix_stack *view=&render->view;
- if(!ssx3_ui_engine_draw(s->ui_engine,r,banks,view)){
+ ssx3_gameplay_overlay_release(&s->overlay);
+ struct ssx3_host_video_snapshot video;
+ int capture=!s->fade.stopping&&s->fade.phase<=0&&p->video_settings&&
+  !ssx3_host_video_settings_snapshot(p->video_settings,&video)&&video.applied.frame_limit>60;
+ size_t begin=banks->bank[r->frame_number%2].used;
+ uint32_t first=r->quad_vertices_used;
+ enum ssx3_render_layer layer=r->command_layer;
+ if(capture)r->command_layer=SSX3_RENDER_LAYER_UI;
+ int drawn=ssx3_ui_engine_draw(s->ui_engine,r,banks,view);r->command_layer=layer;
+ if(!drawn){
   error=r->native_error?r->native_error:EIO;fprintf(stderr,"first-state UI draw: error=%d\n",error);return error;
+ }
+ if(capture){
+  uint64_t wake;s->present_rate=video.applied.frame_limit;
+  int e=present_slot(s->present_rate,&s->present_slot,&wake);
+  if(!e)e=ssx3_gameplay_overlay_capture(&s->overlay,r,banks,begin,first,++s->overlay_row);
+  if(ssx3_frame_profile_enabled())ssx3_frame_profile_log("NATIVE_MENU_FRAME row=%llu rate=%u capture=%d\n",
+   (unsigned long long)s->overlay_row,s->present_rate,e);
  }
  ssx3_native_renderer_frame(r,banks);
  if(ssx3_renderer_has_error(r)){error=r->native_error?r->native_error:EIO;fprintf(stderr,"first-state renderer frame: error=%d\n",error);return error;}

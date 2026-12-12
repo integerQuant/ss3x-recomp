@@ -104,5 +104,5 @@ int ssx3_menu_actor_consume_character_audio(struct ssx3_menu_actor *,struct ssx3
 /* Real 82420 draw; palette and mode table belong to process owners. */
 void ssx3_menu_actor_draw(struct ssx3_menu_actor *,struct ssx3_renderer *,
  struct ssx3_command_banks *,const struct ssx3_scene_light_palette *,
- const struct ssx3_menu_particle_modes *);
+ const struct ssx3_menu_particle_modes *,int);
 #endif

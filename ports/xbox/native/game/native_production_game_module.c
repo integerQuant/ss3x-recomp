@@ -148,10 +148,12 @@ static int update_frame(struct production_module *m,int *completed)
  struct ssx3_native_game_loop *loop=p->frontend->game_loop;int e=0,advance=0,done=0;
  if(!g->update_frame.stage){
   e=ssx3_gameplay_schedule_input_begin(g);if(e)return update_frame_error(g,e,(e==EAGAIN||e==EBUSY)&&!g->schedule.error);
-  if(!g->schedule.active&&!g->schedule.starting&&!g->update_frame.handoff_generation&&g->schedule.frame_limit>60){
+  if(!g->schedule.active&&!g->schedule.starting&&!g->update_frame.handoff_generation&&g->schedule.frame_limit>60&&
+     g->state_service.current_present&&!g->state_service.pending&&!g->state_service.entry_incomplete&&
+     (g->state_service.current==3||g->state_service.current==4)&&(g->players->state==4||g->players->state==5)){
    g->schedule.presentation_active=g->schedule.row_active=1;
    g->schedule.camera_mask=g->schedule.aligned=0;
-  }
+  }else if(!g->schedule.active)ssx3_gameplay_presentation_reset(&g->schedule);
   g->update_frame.physics_allowed=0;
   g->schedule.boundary_known=0;
   if(g->views->active_count>1)loop->draw_policy=1;

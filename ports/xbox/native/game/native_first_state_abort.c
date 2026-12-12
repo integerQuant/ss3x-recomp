@@ -1,5 +1,6 @@
 #include "native_first_state_abort.h"
 #include "native_first_state_owner.h"
+#include "native_gameplay_overlay.h"
 #include "native_game_process_context.h"
 #include "native_process_callbacks.h"
 #include "native_animation_runtime.h"
@@ -18,6 +19,7 @@ struct ssx3_native_game_state_result ssx3_native_first_state_abort_for_process_c
   result.native_error=EPERM;return result;
  }
  struct ssx3_native_first_state_process *p=s->process;
+ ssx3_gameplay_overlay_release(&s->overlay);
  if(s->movie){
   int error=0;
   if(!ssx3_native_movie_close(&s->movie,&error)){

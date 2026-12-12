@@ -17,18 +17,17 @@ clean recording entry, input grouping and unsupported timed file import.
 Native storage keeps the 512 KiB tier, exact larger lengths and 8 MiB ceiling.
 The owner's 2–6 MiB range is a guideline.
 
-[Owner timing](../knowledge/Gameplay%20status.md#independent-timing) confirms
-countdown and sustained riding. A stale rider draw ended the run. The
-[correction](../knowledge/Known%20behavior.md#stale-rider-data-during-a-race)
-passed both optimized Debug builds and CPU pose checks. The manual launcher
-enables MangoHud for the title by default. Dry runs and isolated argument
-checks passed. Receipts, profile and recovery remain in local context.
+[Owner timing](../knowledge/Gameplay%20status.md#independent-timing) covers
+the restart failure and the measured 60 FPS ceiling. [Restart and pacing](../knowledge/Known%20behavior.md#course-restart-and-frame-pacing)
+changes passed both optimized Debug builds and scoped CPU checks. The
+manual launcher enables MangoHud and summarizes Vulkan acceptance, camera
+fallbacks and intro visibility. Recovery and reports stay in local context.
 
 ## Next checkpoint
 
-Check the next owner report for continued riding through board transitions,
-`PLAYER_SAMPLE_FAILURE` and retirement. Investigate sparse extra submissions
-at the 144 FPS limit. Verify original behavior, World, AI, Mission, contacts,
-finish, pause, reset and Replay at both rates. Keep guards for incompatible
-roster changes and timed Autoload. Check widescreen geometry, display
-rollback and the overlay with owner evidence.
+Use the next owner report to qualify restart through a second countdown,
+camera stability, menu captures and course throughput. Check `NATIVE_INTRO_RIDER`
+against script flags and culling. The missing intro characters still need
+a demonstrated cause. Verify board transitions, contacts, finish and Replay
+at both rates. Keep guards for incompatible roster changes and timed Autoload.
+Check widescreen geometry and display rollback with owner evidence.

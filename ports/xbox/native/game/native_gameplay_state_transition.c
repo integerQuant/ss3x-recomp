@@ -950,7 +950,22 @@ static int course_restart_body(struct ssx3_native_gameplay_state *g)
   if(!child.completed){g->course_restart.pending=child.pending&&!g->course_restart.retirement.operation_error&&!g->course_restart.retirement.cleanup_error;return e?e:EBUSY;}
   if(!b->first_error)b->first_error=child.operation_error?child.operation_error:child.cleanup_error?child.cleanup_error:e;
   ++g->course_restart.stage;if(e||child.operation_error||child.cleanup_error){g->course_restart.error=child.operation_error?child.operation_error:child.cleanup_error?child.cleanup_error:e;return g->course_restart.error;}}
- if(g->course_restart.stage==5){ssx3_player_manager_set_state(g->players,3);g->course_restart.stage=6;}
+ if(g->course_restart.stage==5){
+  if(g->schedule.active||g->schedule.starting||g->schedule.aborting){
+   if(!g->schedule.aborting&&g->actor_registry->actors.physics_owner==&g->schedule){
+    if(g->schedule.running||g->schedule.stage||g->schedule.legacy)return EBUSY;
+    int done=0;e=ssx3_grid_actor_physics_end(&g->actor_registry->actors,&g->schedule,&done);
+    if(e||!done)return e?e:EPROTO;
+   }
+   struct ssx3_sound_cancel_outcome child={0};e=ssx3_gameplay_schedule_abort_continue(g,&child);
+   if(child.operation_error&&!g->course_restart.retirement.operation_error)g->course_restart.retirement.operation_error=child.operation_error;
+   if(child.cleanup_error&&!g->course_restart.retirement.cleanup_error)g->course_restart.retirement.cleanup_error=child.cleanup_error;
+   if(!child.completed){g->course_restart.pending=child.pending&&!child.operation_error&&!child.cleanup_error;return e?e:EBUSY;}
+   if(e||child.operation_error||child.cleanup_error)return child.operation_error?child.operation_error:child.cleanup_error?child.cleanup_error:e;
+  }
+  ssx3_gameplay_presentation_reset(&g->schedule);
+  ssx3_player_manager_set_state(g->players,3);g->course_restart.stage=6;
+ }
  if(g->course_restart.stage==6){int retained=0;struct ssx3_sound_cancel_outcome child={0};
   e=ssx3_avalanche_clear_definitions_owned_continue(&g->process->avalanche,&g->course_restart,&retained,&child);g->course_restart.avalanche_owned=retained;
   if(child.operation_error&&!g->course_restart.retirement.operation_error)g->course_restart.retirement.operation_error=child.operation_error;
@@ -1056,6 +1071,11 @@ static int course_restart_abort_continue(struct ssx3_native_gameplay_state *g,st
  ssx3_runtime_cancel_begin(c,operation_error);
  ssx3_runtime_cancel_join(c,&g->course_restart.retirement);
 
+ if(c->cursor==0&&g->course_restart.stage==5&&g->schedule.aborting){
+  struct ssx3_sound_cancel_outcome child={0};
+  int e=ssx3_gameplay_schedule_abort_continue(g,&child);ssx3_runtime_cancel_join(c,&child);
+  if(!child.completed)return ssx3_runtime_cancel_wait_child(c,out,e,&child);
+ }
  if(c->cursor==0&&g->course_restart.input_owned){struct ssx3_sound_cancel_outcome child={0};
   int e=ssx3_native_gameplay_course_input_abort_owned_continue(g,&g->course_restart,&child);ssx3_runtime_cancel_join(c,&child);
   if(!child.completed)return ssx3_runtime_cancel_wait_child(c,out,e,&child);g->course_restart.input_owned=0;}

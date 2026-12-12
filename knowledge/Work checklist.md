@@ -302,7 +302,9 @@ internal rendering defaults to 2× 4:3, with live resolution and explicit 4:3/16
 - [ ] PC13p — The guarded host loop schedules 180 FPS between physics steps. Regular and extra draws share delayed samples. Native builds and CPU clock and two-view checks passed. Qualify actual dispatch, World and HUD ownership and shutdown.
 - [ ] PC13q — Regular draw count now drives warp and model, grid, map and capture waits. Bank rotation remains per submission. Title and lifecycle builds and CPU warp and counter checks passed. Live reuse and retirement remain open.
 - [x] PC13r — Added selectable frame limits through 240 FPS and regular-step sampling. Both builds and scoped CPU clock and pose checks passed. [Owner timing](Gameplay%20status.md#independent-timing) shows limited extra submissions.
-- [x] PC13s — Check rider history, board transitions, camera and particle bindings before drawing sampled views. Builds and CPU pose checks passed. Verify the [mid-course draw correction](Known%20behavior.md#stale-rider-data-during-a-race) during owner play.
+- [x] PC13s — Check rider history, board transitions, camera and particle bindings before drawing sampled views. Builds and CPU pose checks passed. [Board transition qualification](Known%20behavior.md#stale-rider-data-during-a-race) remains open.
+- [x] PC13t — Connect window pacing to the frame limit, redraw eligible menus, align camera and rider time, and release the race schedule on immediate restart. Both optimized Debug builds and scoped CPU checks passed.
+- [ ] PC13u — Verify [restart, motion and intro visibility](Known%20behavior.md#course-restart-and-frame-pacing) in owner runs. Compare accepted frames, sampling fallbacks and menu capture with the requested limit.
 - [ ] PC14 — **Open:** later authorized cross-rate physics/gameplay/Replay/media and overload/lifecycle qualification; earlier ownership and deadline evidence are scoped components, with no cross-rate gameplay qualification.
 
 ## Foreseen work and historical mapping

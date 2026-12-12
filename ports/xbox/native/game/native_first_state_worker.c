@@ -1,6 +1,7 @@
 /* Typed first-state worker and Source lifecycle. Publication uses the
  * authenticated283718 callbacks after the actual constructor succeeds. */
 #include "native_first_state_owner.h"
+#include "native_gameplay_overlay.h"
 #include "native_game_process_context.h"
 #include "native_game_services.h"
 #include "native_character_process.h"
@@ -22,7 +23,7 @@ struct first_state_audio_load_call {struct ssx3_native_game_audio *audio;struct 
 static const struct ssx3_native_game_state_ops first_state_ops={
  .destroy=ssx3_native_first_state_destroy,.stop=ssx3_native_first_state_unload,
  .ready=ssx3_native_first_state_ready,.start=ssx3_native_first_state_start,
- .update=ssx3_native_first_state_update,.draw=ssx3_native_first_state_draw
+ .present=ssx3_native_first_state_present,.update=ssx3_native_first_state_update,.draw=ssx3_native_first_state_draw
 };
 static void first_state_audio_load_on_source(void *argument)
 {
@@ -162,6 +163,7 @@ struct ssx3_native_game_state_result ssx3_native_first_state_unload(struct ssx3_
  struct ssx3_native_first_state_process *p=s->process;
  struct ssx3_native_game_state_result result={0};
  if(!p||!p->renderer_owner||!p->animation||!p->files){result.native_error=EINVAL;return result;}
+ ssx3_gameplay_overlay_release(&s->overlay);
  if(s->unload_phase==0){if(!ssx3_renderer_drain(p->renderer_owner)){result.native_error=EIO;return result;}s->unload_phase=1;}
  if(s->unload_phase==1){if(ssx3_animation_runtime_unload_front_end(p->animation,p->files)!=SSX3_ANIMATION_RUNTIME_OK){result.native_error=p->animation->native_error?p->animation->native_error:EIO;return result;}s->unload_phase=2;}
  if(s->unload_phase==2){if(!ssx3_menu_actor_pair_stop(s->actors,p->renderer)){result.native_error=EBUSY;return result;}s->unload_phase=3;}

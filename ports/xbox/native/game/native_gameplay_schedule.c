@@ -53,7 +53,7 @@ static void publish_views(struct ssx3_native_gameplay_state *g,const struct ssx3
  struct ssx3_game_view_snapshot views;
  int e=ssx3_game_view_snapshot_capture(g->views,&views);
  if(!e&&g->world&&g->world->render&&views.count&&s->camera_mask==((1u<<views.count)-1u)&&at>=clock->origin_ns)
-  e=ssx3_game_view_history_publish(&s->cameras,&views,at-clock->origin_ns,g->world->render->game_camera_basis);
+  e=ssx3_game_view_history_publish_step(&s->cameras,&views,clock->completed,s->physics_hz,g->world->render->game_camera_basis);
  else s->cameras.count=0;
  if(!e&&s->cameras.count)e=ssx3_player_effect_history_publish(g);
  s->presentation_error=e;

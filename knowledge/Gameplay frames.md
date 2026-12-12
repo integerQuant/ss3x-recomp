@@ -131,6 +131,14 @@ extra sampling. A higher limit can also use the regular 60 Hz Player path.
 The latter anchors its camera and effect history to real completed pose steps
 and the consumed input row. A discontinuity invalidates interpolation history.
 
+The [window presenter](../ports/xbox/native/game/host_frame_present.c) uses
+the configured rate from startup. Applying or reverting a limit starts a new
+pacing interval while retaining pause state. Pending receipts must retire first.
+[Frontend draws](../ports/xbox/native/game/native_first_state_frame.c) can
+redraw the actors and submit a captured UI between updates. The next update
+or teardown releases the capture. Movies and fades keep their own timing.
+Extra draws leave UI actions, sound, animation and input at their original cadence.
+
 The [schedule](../ports/xbox/native/game/native_gameplay_schedule.c) admits a
 90 Hz clock after a completed update with an owned roster, matching poses,
 an actual input seed and eligible [Replay](Replay.md#timed-physics-admission).
@@ -483,9 +491,8 @@ Primary and secondary mesh commands can consume the same sampled Scene.
 They evaluate sparse morph deltas into command-owned storage without advancing
 the live double buffer or changing cached weights. Commands retain Scene and
 morph resources independently after release of the presentation frame.
-Live draw continues to use the original path. The whole-scene caller, camera
-timing, World, remaining effects, independent host pacing, repeated draw
-side effects and actual GPU retirement still need integration or qualification.
+Live draws use the original path. Repeated draws, moving World objects,
+effects and GPU retirement still need live qualification.
 
 Each completed rider pose now includes position, orientation, shadow direction,
 visibility bounds, occlusion sphere and the board bounds for override poses.
@@ -526,8 +533,10 @@ marker, live effects and GPU output remain unqualified.
 
 PC13h repaired the missing board capture call during frame acquisition.
 [Camera history](../ports/xbox/native/game/native_game_view_frame.c) stores
-complete view sets on the pause-adjusted input timeline. The sampled pass
-uses 1/60 second of history for both cameras and riders. Three completed
+complete view sets at the physics step each camera observed. The sampled
+pass uses 1/60 second of history for both cameras and riders. It holds the
+last camera across short gaps. After drawing live, a delayed sample cannot
+precede that live pose. Scripted intros draw from the live scene. Three completed
 poses cover both adjacent 90 Hz intervals. Cuts and missing brackets require
 new history. Sampling avoids advancing camera control or shake. CPU checks
 covered 1,795 two-view samples across ten seconds at 180 FPS, both rider
