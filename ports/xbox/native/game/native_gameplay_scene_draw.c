@@ -59,15 +59,16 @@ static int scene_views(struct ssx3_native_gameplay_state *g,struct ssx3_player_p
  int32_t selector=r->effect_assets->particle_selector_index;
  int32_t next=r->effect_assets->particle_next_index;
  if(selector<0||selector>=SSX3_EFFECT_ASSET_COUNT||next<0||next>=SSX3_EFFECT_ASSET_COUNT)return ERANGE;
- if(sample){
+ int extra=admitted!=NULL;
+ if(extra){
   if(g->world->render->deferred.draining)return EBUSY;
   int ready=ssx3_gameplay_lens_sample_begin(g,r,cameras.count);if(ready)return ready;
   *admitted=1;
  }else if(!ssx3_deferred_advance(&g->world->render->deferred))return EBUSY;
  r->effect_assets->particle_current_selector=r->effect_assets->selectors[selector];r->effect_assets->particle_next_selector=r->effect_assets->selectors[next];
- int e=sample?0:ssx3_native_gameplay_lens_set_view_count(g,cameras.count);if(e){fprintf(stderr,"SCENE_VIEW_FAILURE stage=lens_view_count error=%d active=%u camera_count=%u\n",e,cameras.count,views->camera_count);return e;}r->view_count=cameras.count;
+ int e=extra?0:ssx3_native_gameplay_lens_set_view_count(g,cameras.count);if(e){fprintf(stderr,"SCENE_VIEW_FAILURE stage=lens_view_count error=%d active=%u camera_count=%u\n",e,cameras.count,views->camera_count);return e;}r->view_count=cameras.count;
  struct ssx3_patch_source_world patch={0};e=ssx3_native_gameplay_patch_world(g,&patch);if(e){fprintf(stderr,"SCENE_VIEW_FAILURE stage=patch_world error=%d active=%u camera_count=%u\n",e,cameras.count,views->camera_count);return e;}
- struct ssx3_game_effect_draw_context effects={.gameplay=g,.renderer=r,.banks=&rp->renderer->commands,.view=&rp->view,.world=&patch};
+ struct ssx3_game_effect_draw_context effects={.gameplay=g,.renderer=r,.banks=&rp->renderer->commands,.view=&rp->view,.world=&patch,.extra=extra};
  int32_t aa_viewport[2][4]={{0}};
  for(uint32_t i=0;i<cameras.count;i++){
   const struct ssx3_native_game_camera *camera=&cameras.camera[i];
@@ -85,7 +86,7 @@ static int scene_views(struct ssx3_native_gameplay_state *g,struct ssx3_player_p
   if(!e){s->sort_mode=(s->sort_mode&0x03ffffffu)|0x10000000u;stage="players";e=sample?ssx3_player_presentation_draw_view(sample,g):ssx3_player_manager_draw(g->players);}
   if(!e){stage="objects";e=ssx3_native_gameplay_world_draw_objects(g,&draw);}
   if(!e){stage="fog";e=ssx3_native_gameplay_world_draw_fog(g,&draw);}
-  if(!e){stage="lens";e=sample?ssx3_gameplay_lens_sample_draw(g,i,draw.markers,draw.marker_count):ssx3_native_gameplay_world_draw_lens(g,i,&draw);}
+  if(!e){stage="lens";e=extra?ssx3_gameplay_lens_sample_draw(g,i,draw.markers,draw.marker_count):ssx3_native_gameplay_world_draw_lens(g,i,&draw);}
   if(!e){s->sort_mode=(s->sort_mode&0x03ffffffu)|0x08000000u;stage="terrain";e=ssx3_native_gameplay_world_draw_terrain(g,&draw);}
   if(e)fprintf(stderr,"SCENE_VIEW_FAILURE stage=%s error=%d view=%u patches=%zu/%zu objects=%zu/%zu curves=%zu/%zu markers=%zu\n",stage,e,i,draw.patch_count[0],draw.patch_count[1],draw.object_count[0],draw.object_count[1],draw.curve_count[0],draw.curve_count[1],draw.marker_count);ssx3_native_gameplay_world_draw_end(&draw);if(e)return e;
  }
@@ -97,7 +98,24 @@ int ssx3_native_gameplay_scene_views(struct ssx3_native_gameplay_state *g)
  struct ssx3_renderer *r=rp&&rp->renderer?&rp->renderer->renderer:NULL;
  if(!r)return ENODATA;
  enum ssx3_render_layer layer=r->command_layer;r->command_layer=SSX3_RENDER_LAYER_SCENE;
- int e=scene_views(g,NULL,NULL);r->command_layer=layer;return e;
+ struct ssx3_gameplay_schedule *s=&g->schedule;
+ struct ssx3_player_presentation *frame=NULL;uint64_t wake=0;
+ int e=0;s->aligned=0;
+ if(s->active&&!s->suspended&&s->cameras.count>3)e=EILSEQ;
+ else if(s->active&&!s->suspended&&s->cameras.count>=2){
+  e=ssx3_player_presentation_acquire(g,SSX3_GAMEPLAY_PRESENT_HZ,1,1,&frame,&wake);
+  if(e==EAGAIN&&!s->presentation_error)e=0;
+ }
+ if(!e)e=scene_views(g,frame,NULL);
+ if(!e&&s->active){
+  s->aligned=frame!=NULL;
+  if(!frame){
+   s->live_step=s->committed;
+   s->live_camera_ns=s->cameras.count&&s->cameras.count<=3?s->cameras.elapsed[s->cameras.count-1]:0;
+  }
+ }
+ ssx3_player_presentation_release(&frame);
+ r->command_layer=layer;return e;
 }
 static int scene_overlay_setup(struct ssx3_renderer_process *);
 int ssx3_native_gameplay_scene_sample(struct ssx3_native_gameplay_state *g,uint32_t numerator,uint32_t denominator,uint64_t *wake)
@@ -106,6 +124,7 @@ int ssx3_native_gameplay_scene_sample(struct ssx3_native_gameplay_state *g,uint3
  *wake=0;
  if(!g->process->callbacks||!ssx3_process_callbacks_is_actor(g->process->callbacks))return EPERM;
  if(g->production_draw_error)return g->production_draw_error;
+ if(!g->schedule.aligned)return EAGAIN;
  if(g->process->movie_overlay.active||g->process->movie_overlay.retiring||g->scene_frame.stage||
     g->scene_frame.retiring||g->scene_frame.retire_prepared||g->activation.stage||g->stream_frame.stage||g->field_9d||g->schedule.row_active)return EBUSY;
  for(unsigned i=0;i<2;i++)if(g->transition[i]&&g->transition[i]->active&&g->transition[i]->capture_pending_draw)return EBUSY;
@@ -114,7 +133,7 @@ int ssx3_native_gameplay_scene_sample(struct ssx3_native_gameplay_state *g,uint3
  struct ssx3_renderer *r=&rp->renderer->renderer;
  if(r->native_error)return r->native_error;
  struct ssx3_player_presentation *frame=NULL;
- int e=ssx3_player_presentation_acquire(g,numerator,denominator,&frame,wake);if(e)return e;
+ int e=ssx3_player_presentation_acquire(g,numerator,denominator,0,&frame,wake);if(e)return e;
  struct ssx3_gameplay_overlay **slot=ssx3_player_overlay_slot(g->schedule.effects);
  e=ssx3_gameplay_overlay_ready(slot?*slot:NULL,r,g->schedule.input_row);
  if(e){ssx3_player_presentation_release(&frame);return e;}
@@ -288,7 +307,7 @@ static int scene_submit_visuals(struct ssx3_native_gameplay_state *g)
   }
   if(g->scene_frame.transition){memset(r->clear_color_rgb,0,sizeof r->clear_color_rgb);int32_t saved=g->process->debug_enable_30a5c4;g->process->debug_enable_30a5c4=0;ssx3_native_renderer_frame(r,&rp->renderer->commands);g->process->debug_enable_30a5c4=saved;}
   else{
-   if(capture&&!r->native_error){
+   if(capture&&g->schedule.aligned&&!r->native_error){
     int error=ssx3_gameplay_overlay_capture(overlay,r,&rp->renderer->commands,begin,first,g->schedule.input_row);
     if(error)g->schedule.presentation_error=error;
    }

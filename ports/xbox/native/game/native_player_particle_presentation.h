@@ -25,6 +25,7 @@ int ssx3_player_particle_capture(const struct ssx3_player *,const struct ssx3_pl
 void ssx3_player_particle_release(struct ssx3_player_particle_sample **);
 int ssx3_player_particle_acquire(struct ssx3_particle_readers *,struct ssx3_player_particle_sample *,struct ssx3_renderer *);
 void ssx3_player_particle_drop(struct ssx3_particle_readers *);
+int ssx3_player_particle_advance(struct ssx3_player *,enum ssx3_particle_pass,struct ssx3_renderer *,const struct ssx3_menu_particle_modes *);
 int ssx3_player_particle_submit(const struct ssx3_particle_readers *,enum ssx3_particle_pass,unsigned,unsigned,
  const struct ssx3_menu_pose_snapshot *,struct ssx3_renderer *,struct ssx3_command_banks *,const struct ssx3_menu_particle_modes *);
 int ssx3_player_spark_geometry(const struct ssx3_player_spark *,const struct ssx3_player_spark_tuning *,

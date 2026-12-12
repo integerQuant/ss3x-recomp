@@ -3,6 +3,7 @@
 #include "native_sound_cancel_outcome.h"
 #include <stdint.h>
 #include <stddef.h>
+enum { SSX3_GAMEPLAY_PRESENT_HZ=180 };
 struct ssx3_native_game_process_context;
 struct ssx3_native_gameplay_state;
 struct ssx3_renderer_process;

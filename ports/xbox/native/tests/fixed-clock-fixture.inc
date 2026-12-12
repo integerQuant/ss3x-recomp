@@ -63,11 +63,18 @@ static void fc_presentation(void)
    uint64_t now=origin+(slot*second+rate-1)/rate,pending;
    struct ssx3_native_present_time t={0};
    FC_CHECK(!ssx3_native_fixed_clock_observe(&c,now,&pending));
-   if(pending)FC_CHECK(ssx3_native_fixed_clock_presentation(&c,now,rate,1,&t)==EAGAIN);
+   if(pending){
+    FC_CHECK(ssx3_native_fixed_clock_presentation(&c,now,rate,1,&t)==EAGAIN);
+    uint64_t deadline;FC_CHECK(!ssx3_native_fixed_clock_deadline(&c,&deadline));
+    struct ssx3_native_fixed_clock held;memcpy(&held,&c,sizeof held);
+    FC_CHECK(!ssx3_native_fixed_clock_frame(&c,now,rate,1,1,&t));
+    FC_CHECK(!memcmp(&held,&c,sizeof c)&&t.step==held.completed&&t.slot==slot);
+    FC_CHECK(origin+t.elapsed_ns+1==deadline&&deadline<=now&&t.next_ns>now);
+   }
    FC_CHECK(!ssx3_native_fixed_clock_complete(&c,pending));
    struct ssx3_native_fixed_clock before;memcpy(&before,&c,sizeof before);
    FC_CHECK(!ssx3_native_fixed_clock_presentation(&c,now,rate,1,&t));
-   FC_CHECK(!memcmp(&before,&c,sizeof c)&&t.slot==slot&&t.step==slot*90/rate);
+   FC_CHECK(!memcmp(&before,&c,sizeof c)&&t.slot==slot&&t.step==slot*90/rate&&t.elapsed_ns==now-origin);
    FC_CHECK(t.next_ns==origin+((slot+1)*second+rate-1)/rate);
    double error=(double)t.alpha-(double)(slot*90%rate)/rate;
    FC_CHECK(error>=-0.0000002&&error<=0.0000002);

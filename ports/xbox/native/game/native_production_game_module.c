@@ -566,6 +566,13 @@ static struct ssx3_native_game_state_result destroy_common(struct ssx3_native_ga
 }
 static struct ssx3_native_game_state_result destroy(struct ssx3_native_game_state *s)
 {return destroy_common(s,0,NULL);}
+static void draw_failure(struct production_module *m,int e)
+{
+    if(e&&!m->frame_error){m->frame_error=e;
+     struct ssx3_renderer *renderer=m->process&&m->process->frontend?m->process->frontend->renderer:NULL;
+     if(e==ECANCELED&&m->gameplay.production_draw_error==ECANCELED&&renderer&&renderer->native_error==ECANCELED&&renderer->graphics&&renderer->graphics->failed&&
+        renderer->graphics->first_failure.code==SSX3_NATIVE_GRAPHICS_HOST_CLOSED)m->frame_host_cancelled=1;}
+}
 static struct ssx3_native_game_state_result draw(struct ssx3_native_game_state *s)
 {
  struct ssx3_native_game_state_result r=admit(s);if(r.native_error){fprintf(stderr,"native gameplay frame refused: method=draw owner=Source_actor error=%d\n",r.native_error);return r;}
@@ -582,10 +589,7 @@ static struct ssx3_native_game_state_result draw(struct ssx3_native_game_state *
   else {if(m->gameplay.replay_restore_damaged){r.native_error=ENOTRECOVERABLE;if(!m->frame_error)m->frame_error=r.native_error;break;}boundary="scene_admission_and_draw";e=ssx3_gameplay_draw_frame(&m->gameplay,&m->fade,&value);r.value=value;
    if(m->gameplay.scene_frame.stage==1)boundary="Sound_frame";else if(m->gameplay.scene_frame.stage==2)boundary="world_audio_frame";
    if(!((e==EBUSY||e==EAGAIN)&&m->gameplay.scene_frame.stage&&!m->gameplay.production_draw_error)){
-    if(e&&!m->frame_error){m->frame_error=e;
-     struct ssx3_renderer *renderer=m->process&&m->process->frontend?m->process->frontend->renderer:NULL;
-     if(e==ECANCELED&&m->gameplay.production_draw_error==ECANCELED&&renderer&&renderer->native_error==ECANCELED&&renderer->graphics&&renderer->graphics->failed&&
-        renderer->graphics->first_failure.code==SSX3_NATIVE_GRAPHICS_HOST_CLOSED)m->frame_host_cancelled=1;}
+    draw_failure(m,e);
     r.native_error=e;break;}}
   boundary="file_callback_pump";int native=0;if(!ssx3_native_file_pump_actor(m->gameplay.process->frontend->files,&native)){r.native_error=native?native:EIO;if(!m->frame_error)m->frame_error=r.native_error;break;}
  }
@@ -612,8 +616,29 @@ static struct ssx3_native_game_state_timing_result physics(struct ssx3_native_ga
  else result.native_error=e;
  return result;
 }
+static int present(struct ssx3_native_game_state *s,uint64_t *wake,int *submitted)
+{
+ if(!wake||!submitted)return EINVAL;
+ *wake=0;*submitted=0;
+ struct ssx3_native_game_state_result r=admit(s);if(r.native_error)return r.native_error;
+ struct production_module *m=module(s);struct ssx3_native_gameplay_state *g=&m->gameplay;
+ if(m->frame_error)return m->frame_error;
+ if(!m->activated||m->stop_stage||!g->schedule.active||g->schedule.suspended||
+    g->replay_draw_operation||g->replay_restore_active||!g->schedule.effects)return 0;
+ int e=activation_status(m);if(e)return e;
+ struct ssx3_native_actor_operation operation={0};
+ e=ssx3_native_actor_operation_begin(s->source_actor,&operation,NULL);if(e)return e;
+ g->replay_draw_operation=&operation;
+ e=ssx3_native_gameplay_scene_sample(g,SSX3_GAMEPLAY_PRESENT_HZ,1,wake);
+ if(!e)*submitted=1;
+ else if((e==EBUSY||e==EAGAIN)&&!g->production_draw_error&&!g->schedule.presentation_error)e=0;
+ g->replay_draw_operation=NULL;
+ int end=ssx3_native_actor_operation_end(&operation);if(!e)e=end;
+ if(e){draw_failure(m,e);report_frame_failure(m,"present","sampled_scene",e);}
+ return e;
+}
 static const struct ssx3_native_game_state_ops ops={
- .destroy=destroy,.stop=stop,.ready=ready,.start=start,.update=update,.draw=draw,.deadline=deadline,.physics=physics};
+ .destroy=destroy,.stop=stop,.ready=ready,.start=start,.update=update,.draw=draw,.deadline=deadline,.physics=physics,.present=present};
 
 int ssx3_native_production_game_module_is(struct ssx3_native_game_state *s)
 {return s&&s->ops==&ops;}

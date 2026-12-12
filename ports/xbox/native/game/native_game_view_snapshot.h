@@ -23,4 +23,5 @@ struct ssx3_game_view_presentation_time {
 };
 int ssx3_game_view_history_publish(struct ssx3_game_view_history *,const struct ssx3_game_view_snapshot *,uint64_t,const float [16]);
 int ssx3_game_view_history_sample(const struct ssx3_game_view_history *,uint64_t,struct ssx3_game_view_presentation_time *);
+int ssx3_game_view_history_frame(const struct ssx3_game_view_history *,uint64_t,int,uint64_t,uint64_t,uint64_t,struct ssx3_game_view_presentation_time *);
 #endif

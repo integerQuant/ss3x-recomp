@@ -5,23 +5,31 @@
 #include "native_renderer_owner.h"
 #include "native_renderer_numeric.h"
 #include <string.h>
+#include <errno.h>
 
 /* 1CAC00. Explicit admission applies to the decoded effect asset and its
  * actual process-owned mode table. Selection/state writes occur in source order. */
+int ssx3_menu_particle_prepare(struct ssx3_menu_particle_effect *e,int32_t priority,
+ struct ssx3_renderer *r,const struct ssx3_menu_particle_modes *modes,int *draw)
+{
+ if(!e||!r||!draw)return EINVAL;
+ *draw=0;
+ if(!e->enabled||!e->active_entries)return 0;
+ uint32_t bits=(uint32_t)ssx3_float_to_game_int(e->texture_frame)+(uint32_t)e->texture_selector_base;
+ int32_t index;memcpy(&index,&bits,sizeof index);
+ if(index<0||index>=SSX3_EFFECT_ASSET_COUNT||!r->effect_assets){ssx3_renderer_native_fail(r);return EINVAL;}
+ int32_t selector=r->effect_assets->selectors[index];if(selector<0)return 0;
+ if(!modes||!modes->values||e->raster_mode<0||(size_t)e->raster_mode>=modes->count){ssx3_renderer_native_fail(r);return EINVAL;}
+ e->state.raster=(e->state.raster&~0x7cu)|((modes->values[e->raster_mode]<<2)&0x7cu);
+ e->state.sort_mode=(e->state.sort_mode&0x03ffffffu)|((uint32_t)priority<<26);
+ e->state.texture_id[0]=(int16_t)(uint16_t)selector;
+ *draw=1;return 0;
+}
 void ssx3_menu_particle_draw_effect(struct ssx3_menu_particle_effect *e,int32_t priority,
  struct ssx3_renderer *r,struct ssx3_command_banks *banks,
  const struct ssx3_menu_particle_modes *modes)
 {
- if(!e->enabled||!e->active_entries)return;
- uint32_t bits=(uint32_t)ssx3_float_to_game_int(e->texture_frame)+(uint32_t)e->texture_selector_base;
- int32_t index;memcpy(&index,&bits,sizeof index);
- if(index<0||index>=SSX3_EFFECT_ASSET_COUNT||!r->effect_assets){ssx3_renderer_native_fail(r);return;}
- int32_t selector=r->effect_assets->selectors[index];
- if(selector<0)return;
- if(!modes||!modes->values||e->raster_mode<0||(size_t)e->raster_mode>=modes->count){ssx3_renderer_native_fail(r);return;}
- e->state.raster=(e->state.raster&~0x7cu)|((modes->values[e->raster_mode]<<2)&0x7cu);
- e->state.sort_mode=(e->state.sort_mode&0x03ffffffu)|((uint32_t)priority<<26);
- e->state.texture_id[0]=(int16_t)(uint16_t)selector;
+ int draw=0;if(ssx3_menu_particle_prepare(e,priority,r,modes,&draw)||!draw)return;
  if(!r->owner||!ssx3_renderer_state_scope_available(r)){ssx3_renderer_native_fail(r);return;}
  struct ssx3_render_state *state=r->current_draw_state;
  state[1]=state[0];r->current_draw_state=state+1;

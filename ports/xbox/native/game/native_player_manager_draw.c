@@ -323,16 +323,21 @@ static void trail_parameters(const struct ssx3_native_gameplay_state *g,const st
   .pass_parameter=g->world->render->player_effects_tuning.trail.draw_parameter,
   .texture_selector=(int16_t)(uint16_t)r->effect_assets->selectors[r->effect_assets->trail_selector_index]};
 }
-int ssx3_player_manager_draw(struct ssx3_player_manager *m)
+static int mark_frames(struct ssx3_player_manager *m,struct ssx3_renderer *r)
 {
- if(!m||!m->constructed||!m->gameplay||!m->gameplay->world||!m->gameplay->world->render||!m->gameplay->occlusion)return EINVAL;
- struct ssx3_native_gameplay_state *g=m->gameplay;struct ssx3_renderer *r=g->world->render->renderer;
- if(!r||!r->camera_matrix||!r->camera||!r->current_draw_state)return ENODATA;
  if(m->player_count<0||m->player_count>6)return ERANGE;
  for(int32_t i=0;i<m->player_count;i++){
   struct ssx3_player *p=m->players[i];if(!p)return ENODATA;
   if(!p->source_flag_84c&&p->source_frame_850==-1){uint32_t bits=(uint32_t)r->frame_number+4u;memcpy(&p->source_frame_850,&bits,4);}
  }
+ return 0;
+}
+int ssx3_player_manager_draw(struct ssx3_player_manager *m)
+{
+ if(!m||!m->constructed||!m->gameplay||!m->gameplay->world||!m->gameplay->world->render||!m->gameplay->occlusion)return EINVAL;
+ struct ssx3_native_gameplay_state *g=m->gameplay;struct ssx3_renderer *r=g->world->render->renderer;
+ if(!r||!r->camera_matrix||!r->camera||!r->current_draw_state)return ENODATA;
+ int mark=mark_frames(m,r);if(mark)return mark;
  struct ssx3_player *roster[6];int32_t count=0;int roster_error=draw_roster(m,roster,&count);if(roster_error)return roster_error;
  float matrix[16];memcpy(matrix,r->first_transform,sizeof matrix);ssx3_native_matrix_multiply(matrix,r->camera_matrix);
  for(int32_t i=0;i<count;i++){
@@ -380,7 +385,7 @@ struct ssx3_player_presentation {
  struct ssx3_game_view_snapshot cameras,source_cameras;
  struct ssx3_native_physics_stamp latest;
  uint64_t input_row;
- unsigned submitted;
+ unsigned submitted,source;
  struct ssx3_game_texture *targets[6],*effects[3];
  struct ssx3_renderer *renderer;
  struct ssx3_player_shadow captures[6];
@@ -556,7 +561,7 @@ static int capture_board_effects(struct ssx3_player_presentation *frame,struct s
  e=ssx3_player_particle_acquire(&entry->particles,src->particles,frame->renderer);if(e)return e;
  return capture_ribbons(entry,p,&src->ribbons,frame->renderer);
 }
-int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32_t numerator,uint32_t denominator,
+int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32_t numerator,uint32_t denominator,int source,
  struct ssx3_player_presentation **out,uint64_t *wake)
 {
  if(!g||!g->constructed||!g->players||!g->views||!g->process||!g->process->callbacks||!out||*out||!wake)return EINVAL;
@@ -579,18 +584,18 @@ int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32
     domain->clock.completed!=s->committed||s->committed!=m->physics_steps)return ESTALE;
  uint64_t now;e=ssx3_native_fixed_clock_now(&now);if(e)return e;
  struct ssx3_native_present_time time;
- e=ssx3_native_fixed_clock_presentation(&domain->clock,now,numerator,denominator,&time);
+ e=ssx3_native_fixed_clock_frame(&domain->clock,now,numerator,denominator,source,&time);
  if(e){if(e==EAGAIN)*wake=deadline;return e;}
  *wake=time.next_ns<deadline?time.next_ns:deadline;
  if(time.step<2||!time.slot)return EAGAIN;
  const struct ssx3_player_effect_history *last=s->effects;
- if(last&&last->owner==domain->generation&&last->epoch==domain->epoch&&
+ if(!source&&last&&last->owner==domain->generation&&last->epoch==domain->epoch&&
     last->numerator==numerator&&last->denominator==denominator&&last->slot>=time.slot)return EAGAIN;
  struct ssx3_player *roster[6];int32_t count=0;e=draw_roster(m,roster,&count);if(e)return e;
  if(!count)return ENODATA;
  struct ssx3_game_view_presentation_time sample;
- e=ssx3_game_view_history_sample(&s->cameras,now-domain->clock.origin_ns,&sample);if(e)return e;
- if(!sample.step||sample.step>=time.step||time.step-sample.step>2)return EAGAIN;
+ e=ssx3_game_view_history_frame(&s->cameras,time.elapsed_ns,source,time.step,s->live_step,s->live_camera_ns,&sample);
+ if(e)return e;
  const struct effect_row *effects=find_effects(s->effects,sample.source_ns);
  if(!effects||effects->count!=count||effects->generation!=domain->generation||effects->epoch!=domain->epoch)return EAGAIN;
  struct ssx3_player_presentation *frame=calloc(1,sizeof *frame);if(!frame)return ENOMEM;
@@ -600,7 +605,7 @@ int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32
  if(!g->world||!g->world->render){e=ENODATA;goto fail;}
  frame->renderer=g->world->render->renderer;
  frame->input_row=s->input_row;
- frame->time=time;frame->numerator=numerator;frame->denominator=denominator;
+ frame->source=source;frame->time=time;frame->numerator=numerator;frame->denominator=denominator;
  for(int32_t i=0;i<count;i++){
   struct ssx3_player *p=roster[i];
   if(p->manager_owner!=m||p->load_state!=7||p->load_reset_pending||p->load_error||!p->scene_lifetime){e=ENODATA;goto fail;}
@@ -726,20 +731,32 @@ int ssx3_player_presentation_draw_view(struct ssx3_player_presentation *frame,st
  struct ssx3_player *roster[6];int32_t count=0;e=draw_roster(m,roster,&count);if(e)return e;
  if((unsigned)count!=frame->count)return ESTALE;
  float matrix[16];memcpy(matrix,r->first_transform,sizeof matrix);ssx3_native_matrix_multiply(matrix,r->camera_matrix);
+ if(frame->source){e=mark_frames(m,r);if(e)return e;}
  struct rider_draw draws[6]={0};
  for(unsigned i=0;i<frame->count;i++){
   e=presentation_entry(frame,i,&draws[i].entry);if(e)goto done;
   e=prepare_rider_view(&draws[i],roster[i],g,r,matrix);if(e)goto done;
+  if(frame->source){
+   roster[i]->effect_draw_visible=draws[i].visible;
+   if(draws[i].visible){
+    roster[i]->draw_lighting=draws[i].light;
+    roster[i]->effect_distance_class=draws[i].pass;
+   }
+  }
   if(draws[i].visible&&frame->targets[i]&&(frame->targets[i]!=draws[i].hold||
      draws[i].shadow.selector!=frame->captures[i].selector)){e=ESTALE;goto done;}
  }
  for(unsigned i=0;i<frame->count;i++)if(draws[i].visible){
   struct rider_draw *d=&draws[i];
-  e=model_submit(r,d->entry->owner,d->entry->pose,&d->light,g->process->player.draw_parameter_315ca0,d->pass,d->first,d->second,NULL);
+  e=model_submit(r,d->entry->owner,d->entry->pose,&d->light,g->process->player.draw_parameter_315ca0,d->pass,d->first,d->second,frame->source?roster[i]:NULL);
   if(e)goto failed;
+  if(frame->source&&(!view||roster[i]->effect_draw_suppressed))roster[i]->effect_draw_suppressed=d->pass==2;
  }
  for(unsigned i=0;i<frame->count;i++)if(draws[i].visible){
   struct rider_draw *d=&draws[i];
+  if(frame->source&&!roster[i]->frame_flag_a64){
+   roster[i]->shadow=d->shadow;roster[i]->frame_flag_a64=1;
+  }
   if(!frame->targets[i]){
    e=shadow_capture(rp,&d->shadow,d->entry->owner,d->entry->pose,d->mode);if(e)goto failed;
    frame->targets[i]=d->hold;d->hold=NULL;
@@ -748,6 +765,12 @@ int ssx3_player_presentation_draw_view(struct ssx3_player_presentation *frame,st
   e=shadow_publish(&frame->captures[i],r);if(e)goto failed;
  }
  for(unsigned i=0;i<frame->count;i++){
+  if(frame->source){
+   if(!r->effect_assets||r->effect_assets->trail_selector_index<0||r->effect_assets->trail_selector_index>=SSX3_EFFECT_ASSET_COUNT){e=ERANGE;goto failed;}
+   struct ssx3_player_board_trail_draw_inputs trail;trail_parameters(g,r,&trail);
+   struct ssx3_player_board_trail_indices indices;
+   e=ssx3_player_board_trail_advance(&roster[i]->physics.effects.board_trail,r,&trail,&indices);if(e)goto failed;
+  }
   e=ssx3_trail_sample_draw(frame->entries[i].trail,r,&rp->renderer->commands);if(e)goto failed;
  }
  for(unsigned i=0;i<frame->count;i++){
@@ -772,6 +795,7 @@ int ssx3_player_presentation_draw_view(struct ssx3_player_presentation *frame,st
  }
  for(unsigned pass=0;pass<SSX3_PASS_COUNT;pass++)for(unsigned i=0;i<frame->count;i++){
   const struct ssx3_player_presentation_entry *entry=&frame->entries[i];
+  if(frame->source){e=ssx3_player_particle_advance(roster[i],pass,r,&modes);if(e)goto failed;}
   e=ssx3_player_particle_submit(&entry->particles,pass,view,draws[i].visible,entry->pose,r,&rp->renderer->commands,&modes);
   if(e)goto failed;
  }

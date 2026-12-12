@@ -46,6 +46,8 @@ struct ssx3_renderer;struct ssx3_command_banks;
 struct ssx3_player_board_trail_draw_inputs {
  uint32_t disabled;int32_t fade_count,history_limit;float pass_parameter;int16_t texture_selector;
 };
+int ssx3_player_board_trail_advance(struct ssx3_player_board_trail *,struct ssx3_renderer *,
+ const struct ssx3_player_board_trail_draw_inputs *,struct ssx3_player_board_trail_indices *);
 int ssx3_player_board_trail_draw(struct ssx3_player_board_trail *,struct ssx3_renderer *,
  struct ssx3_command_banks *,const struct ssx3_player_board_trail_draw_inputs *);
 int ssx3_player_board_trail_storage_matches(const struct ssx3_player_board_trail *);

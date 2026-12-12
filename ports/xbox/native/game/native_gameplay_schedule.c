@@ -117,7 +117,7 @@ int ssx3_gameplay_schedule_input_begin(struct ssx3_native_gameplay_state *g)
  struct ssx3_grid_actor_process *world=&g->actor_registry->actors;
  if(world->physics_owner!=s||world->physics_running||world->physics_stage||world->physics_aborting||world->physics_error)return failed(g,EBUSY);
  e=ssx3_player_domain_timing_pause(g->players,s,end);if(e)return failed(g,e);
- s->camera_mask=0;s->input_end=end;s->input_row=row;s->row_active=1;return 0;
+ s->aligned=0;s->camera_mask=0;s->input_end=end;s->input_row=row;s->row_active=1;return 0;
 }
 int ssx3_gameplay_schedule_input_end(struct ssx3_native_gameplay_state *g,int allow)
 {

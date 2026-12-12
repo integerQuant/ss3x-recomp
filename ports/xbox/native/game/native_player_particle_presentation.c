@@ -151,6 +151,32 @@ static int submit_track(const struct particle_copy *copy,struct ssx3_renderer *r
  ssx3_menu_particle_draw_effect(&effect,7,r,banks,modes);
  return r->native_error;
 }
+int ssx3_player_particle_advance(struct ssx3_player *p,enum ssx3_particle_pass pass,struct ssx3_renderer *r,
+ const struct ssx3_menu_particle_modes *modes)
+{
+ if(!p||!r||!modes)return EINVAL;
+ struct ssx3_player_effects *fx=&p->physics.effects;
+ struct ssx3_menu_particle_collection *list=p->attached_effects.collection;
+ int draw;
+ if(pass==SSX3_PASS_ATTACHED){
+  if(!list||list->player!=p||list->actor||list->close_phase||list->close_busy)return ENODATA;
+  if(!p->effect_draw_visible&&!(list->view&&list->view->effects_visible))return 0;
+  unsigned active=p->effect_owner_active||(list->view&&list->view->owner_active);
+  for(unsigned i=0;i<10;i++)if(list->effect[i]){
+   list->effect[i]->owner_active=active;
+   int e=ssx3_menu_particle_prepare(list->effect[i],7,r,modes,&draw);if(e)return e;
+  }
+ }else if(p->effect_draw_visible&&(pass==SSX3_PASS_SPARK||pass==SSX3_PASS_SPRAY)){
+  for(unsigned i=0;i<(pass==SSX3_PASS_SPARK?1u:10u);i++){
+   struct ssx3_game_derived_particle *d=pass==SSX3_PASS_SPARK?fx->spark.emitter:&fx->spray.emitter[i];
+   if(!d||!d->base)return ENODATA;
+   if(d->base->active_entries>0){
+    int e=ssx3_menu_particle_prepare(d->base,7,r,modes,&draw);if(e)return e;
+   }
+  }
+ }
+ return 0;
+}
 int ssx3_player_particle_submit(const struct ssx3_particle_readers *readers,enum ssx3_particle_pass pass,unsigned view,unsigned visible,
  const struct ssx3_menu_pose_snapshot *pose,struct ssx3_renderer *r,struct ssx3_command_banks *banks,
  const struct ssx3_menu_particle_modes *modes)

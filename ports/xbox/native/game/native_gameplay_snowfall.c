@@ -118,7 +118,7 @@ static int draw(struct ssx3_game_effect_node *node,const struct ssx3_game_effect
     context->view->capacity-context->view->current<=1||r->camera_matrix!=context->view->matrices[context->view->current])return EBUSY;
  const struct ssx3_native_game_camera *camera=context->sample_camera?context->sample_camera:g->views->cameras[index];
  float delta[4];_mm_storeu_ps(delta,_mm_sub_ps(_mm_loadu_ps(camera->position),_mm_loadu_ps(s->position[index])));
- if(!context->sample_camera)memcpy(s->position[index],camera->position,sizeof s->position[index]);
+ if(!context->extra)memcpy(s->position[index],camera->position,sizeof s->position[index]);
  struct ssx3_render_state *previous=r->current_draw_state;
  if(!ssx3_renderer_view_stack_push(r,context->view))return EBUSY;
  float camera_basis[16];memcpy(camera_basis,r->camera_matrix,12*sizeof(float));
@@ -134,7 +134,7 @@ static int draw(struct ssx3_game_effect_node *node,const struct ssx3_game_effect
  int error=0;
  for(unsigned i=0;i<12&&!error;i++){struct snowfall_child *c=s->children[i];if(!c||c->view!=(int32_t)index)continue;
   float origin[4];ssx3_snowfall_view_origin(c->origin,delta,c->distance,origin);
-  if(!context->sample_camera)memcpy(c->origin,origin,sizeof origin);
+  if(!context->extra)memcpy(c->origin,origin,sizeof origin);
   if(!c->field_08)continue;
   struct ssx3_wrapped_points_input in={0};
   __m128 distance=_mm_set1_ps(c->distance),approx=_mm_rcp_ps(distance);

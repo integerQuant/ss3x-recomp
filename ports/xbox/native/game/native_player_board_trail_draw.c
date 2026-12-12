@@ -109,16 +109,23 @@ int ssx3_trail_sample_draw(struct ssx3_trail_sample *snapshot,struct ssx3_render
 done:
  return e;
 }
-int ssx3_player_board_trail_draw(struct ssx3_player_board_trail *o,struct ssx3_renderer *r,
- struct ssx3_command_banks *banks,const struct ssx3_player_board_trail_draw_inputs *in)
+int ssx3_player_board_trail_advance(struct ssx3_player_board_trail *o,struct ssx3_renderer *r,
+ const struct ssx3_player_board_trail_draw_inputs *in,struct ssx3_player_board_trail_indices *index)
 {
- if(!o||!r||!banks||!in)return EINVAL;
+ if(!o||!r||!index||!in)return EINVAL;
+ *index=(struct ssx3_player_board_trail_indices){0};
  if(in->disabled||o->used<2)return 0;
  if(!ssx3_player_board_trail_storage_matches(o)||in->fade_count==INT32_MAX)return EINVAL;
  if(!ssx3_renderer_state_scope_available(r))return ENOSPC;
  ssx3_player_board_trail_fade(o,in->fade_count);
+ return ssx3_player_board_trail_indices(o,in->history_limit,index);
+}
+int ssx3_player_board_trail_draw(struct ssx3_player_board_trail *o,struct ssx3_renderer *r,
+ struct ssx3_command_banks *banks,const struct ssx3_player_board_trail_draw_inputs *in)
+{
+ if(!banks)return EINVAL;
  struct ssx3_player_board_trail_indices index;
- int e=ssx3_player_board_trail_indices(o,in->history_limit,&index);if(e)return e;
+ int e=ssx3_player_board_trail_advance(o,r,in,&index);if(e)return e;
  if(!index.wide_count)return 0;
  if(index.strip_count>132||index.wide_count>910||index.seam_count>294)return EINVAL;
  struct ssx3_trail_sample *snapshot=trail_geometry(o,in);if(!snapshot)return ENOMEM;

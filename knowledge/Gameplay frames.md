@@ -581,6 +581,28 @@ original path. The host does not dispatch this entry yet. Align original
 scene draws with the sampled timeline before enabling mixed cadence.
 Real HUD capture, presentation and shutdown need qualification.
 
+PC13p connects the production module to the idle Source loop. The guarded
+schedule targets 180 FPS. A due input row or physics step takes priority.
+A pending physics continuation waits before any draw. An idle submission
+services callbacks and returns to dispatch without counting another update
+or changing the original rate smoothing. The next wait uses the earlier
+presentation or physics deadline.
+
+Regular draws and idle submissions share the delayed two-view camera, rider
+and effect samples. When late, the regular draw keeps the current render slot
+and limits sampling to the committed physics window and newest camera.
+A live fallback sets minimum camera and rider times for reentry. Extra draws
+need a matching aligned overlay. Only regular draws advance the roster,
+shadow flags, trail fade and indices, live emitters, lens queries, weather,
+deferred retirement, UI and audio. The supplemental path holds an actor
+operation through submission and treats failure after admission as terminal.
+
+Optimized Debug title and lifecycle builds passed. CPU checks covered eight
+rates including 180 FPS, unchanged outstanding physics debt, two-camera
+alignment, fallback bounds and late draws. These checks did not exercise the
+host loop, command retirement or actual presentation. Evidence is in
+`.local/context/present-loop-20261211`.
+
 The optimized Debug title and lifecycle builds passed. CPU timing checks used
 60 seconds of declared deadlines per rate at 30, 60, 90, 120, 144, 165, 180 and
 240 FPS. Each finished 5,400 physics steps. At 180 FPS the 10,800 deadlines

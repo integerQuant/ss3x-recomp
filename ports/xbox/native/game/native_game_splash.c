@@ -24,7 +24,7 @@ static struct ssx3_game_effect_result destroy(struct ssx3_game_effect_node *node
 /* Original 14DFD0 destroy, CA300/CA310 false ordering predicates. */
 static int draw_node(struct ssx3_game_effect_node *n,const struct ssx3_game_effect_draw_context *c)
 {
- if(c->sample_camera&&ssx3_splash_draw_globals.script_reset)return 0;
+ if(c->extra&&ssx3_splash_draw_globals.script_reset)return 0;
  struct ssx3_game_splash_manager *m=(struct ssx3_game_splash_manager *)((char *)n - offsetof(struct ssx3_game_splash_manager,node));
  return ssx3_game_splash_draw(m,c->gameplay,c->renderer,c->view);
 }

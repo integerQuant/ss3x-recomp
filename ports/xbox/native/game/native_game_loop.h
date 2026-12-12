@@ -21,6 +21,7 @@ struct ssx3_native_game_state_ops {
  struct ssx3_native_game_state_result (*draw)(struct ssx3_native_game_state *);
  int (*deadline)(struct ssx3_native_game_state *,uint64_t *,int *);
  struct ssx3_native_game_state_timing_result (*physics)(struct ssx3_native_game_state *);
+ int (*present)(struct ssx3_native_game_state *,uint64_t *,int *);
 };
 struct ssx3_native_game_state {
  struct ssx3_native_execution_task task;

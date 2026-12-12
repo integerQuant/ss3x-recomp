@@ -179,13 +179,15 @@ static int sample_camera(const struct ssx3_native_game_camera *a,const struct ss
  for(unsigned i=0;i<3;i++)c->reference_vector[i]=c->view[4*i+2];
  c->reference_vector[3]=0;return 0;
 }
-int ssx3_game_view_history_sample(const struct ssx3_game_view_history *history,uint64_t elapsed,struct ssx3_game_view_presentation_time *out)
+static int history_sample(const struct ssx3_game_view_history *history,uint64_t elapsed,int source,struct ssx3_game_view_presentation_time *out)
 {
  if(!history||!out||history->count>3)return EINVAL;
  const uint64_t second=1000000000;
  __uint128_t time=(__uint128_t)elapsed*180;
  if(history->count<2||time<3*second)return EAGAIN;
  time-=3*second;
+ __uint128_t latest=(__uint128_t)history->elapsed[history->count-1]*180;
+ if(source&&time>latest)time=latest;
  unsigned i=1;
  while(i<history->count&&time>(__uint128_t)history->elapsed[i]*180)++i;
  if(i==history->count||time<(__uint128_t)history->elapsed[i-1]*180)return EAGAIN;
@@ -200,5 +202,20 @@ int ssx3_game_view_history_sample(const struct ssx3_game_view_history *history,u
  for(unsigned j=0;j<b->count;j++){
   int e=sample_camera(&a->camera[j],&b->camera[j],history->basis,alpha,&sample.views.camera[j]);if(e)return e;
  }
+ *out=sample;return 0;
+}
+int ssx3_game_view_history_sample(const struct ssx3_game_view_history *history,uint64_t elapsed,struct ssx3_game_view_presentation_time *out)
+{
+ return history_sample(history,elapsed,0,out);
+}
+int ssx3_game_view_history_frame(const struct ssx3_game_view_history *history,uint64_t elapsed,int source,
+ uint64_t completed,uint64_t live_step,uint64_t live_camera_ns,struct ssx3_game_view_presentation_time *out)
+{
+ if(!out)return EINVAL;
+ struct ssx3_game_view_presentation_time sample;
+ int e=history_sample(history,elapsed,source,&sample);if(e)return e;
+ if(!sample.step||sample.step>=completed||completed-sample.step>2||
+    sample.step<live_step||sample.source_ns<live_camera_ns)return EAGAIN;
+ if(!source&&sample.source_ns==history->elapsed[history->count-1])return EAGAIN;
  *out=sample;return 0;
 }

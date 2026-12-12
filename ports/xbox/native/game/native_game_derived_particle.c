@@ -81,15 +81,7 @@ int ssx3_game_derived_particle_draw(struct ssx3_game_derived_particle *d,int32_t
 {
  if(!d||!d->base||!r||!banks)return EINVAL;
  struct ssx3_menu_particle_effect *e=d->base;
- if(!e->enabled||!e->active_entries)return 0;
- uint32_t bits=(uint32_t)ssx3_float_to_game_int(e->texture_frame)+(uint32_t)e->texture_selector_base;
- int32_t index;memcpy(&index,&bits,sizeof index);
- if(index<0||index>=SSX3_EFFECT_ASSET_COUNT||!r->effect_assets){ssx3_renderer_native_fail(r);return EINVAL;}
- int32_t selector=r->effect_assets->selectors[index];if(selector<0)return 0;
- if(!modes||!modes->values||e->raster_mode<0||(size_t)e->raster_mode>=modes->count){ssx3_renderer_native_fail(r);return EINVAL;}
- e->state.raster=(e->state.raster&~0x7cu)|((modes->values[e->raster_mode]<<2)&0x7cu);
- e->state.sort_mode=(e->state.sort_mode&0x03ffffffu)|((uint32_t)priority<<26);
- e->state.texture_id[0]=(int16_t)(uint16_t)selector;
+ int draw=0,error=ssx3_menu_particle_prepare(e,priority,r,modes,&draw);if(error||!draw)return error;
  if(!r->owner||!ssx3_renderer_state_scope_available(r)){ssx3_renderer_native_fail(r);return EINVAL;}
  struct ssx3_render_state *state=r->current_draw_state;state[1]=state[0];r->current_draw_state=state+1;
  *r->current_draw_state=e->state;
