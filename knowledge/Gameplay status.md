@@ -1,5 +1,16 @@
 # Gameplay status
 
+## Independent timing
+
+With 90 Hz physics and a 144 FPS limit, the owner's countdown completed
+269 physics steps and 180 regular scene draws in about three seconds.
+The two full seconds contained 91 and 89 physics steps. Scene draws averaged
+60 FPS with no extra submissions during that interval. The game exited at
+the [start gate](Known%20behavior.md#countdown-exit-at-90-hz). The corrected
+build needs owner evidence through the transition and into racing.
+
+## Earlier course evidence
+
 Normal Single Event reaches sustained Zoe/Snow Jam gameplay and the finish.
 The four-part performance batch has partial runtime evidence: Snow Jam ran near
 60 fps with one localized dip; Metro City entered but the owner reports much

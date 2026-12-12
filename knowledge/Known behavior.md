@@ -5,6 +5,23 @@ reversible, including gameplay fixes. Record the original behavior, defect, chan
 and evidence; preserve original inputs and a Git path to revert. Unknown behavior
 still requires investigation before removing its guard.
 
+## Countdown exit at 90 Hz
+
+When the countdown ends, the game merges newly active World objects before
+updating their effects. The split scheduler required every moving BASIC
+object to have completed a physics step, including objects added after the
+last deadline. The owner's run ended at tick 180 with `EAGAIN` in the first
+effects bucket, before any callback reported failure. The original report
+does not identify the individual object.
+
+[World updates](Gameplay%20frames.md#manager-and-moving-world-domains) now
+accept a clean first update and wait for the next physical interval to move
+the object. They retain completed transitions until Script consumes them.
+CPU checks cover all three classes before and after two substeps, borrowed
+ranges and Replay validation. The manual profile records object and step
+counts and the effects result when leaving countdown. Live confirmation
+remains open.
+
 ## Menu descriptions and display recovery
 
 The native Settings entry copied its description as a single line across

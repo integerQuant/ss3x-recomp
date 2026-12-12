@@ -22,6 +22,8 @@
 #include "native_wscript_process.h"
 #include "native_game_services.h"
 #include "native_grid_actor_process.h"
+#include "native_grid_basic_owner.h"
+#include "host_frame_profile.h"
 #include "native_grid_crowd2d.h"
 #include "native_grid_crowd3d.h"
 #include "native_grid_effect_groups.h"
@@ -145,7 +147,18 @@ static int simulation_effect(struct ssx3_native_gameplay_state *g,unsigned bucke
  int e=ssx3_native_game_process_step(g->process,&delta);if(e)return e;
  struct ssx3_game_effect_frame_context c={.world=world,.scene=world->spatial_owner,
   .rail=&g->process->rail,.render=g->world->render,.process=g->process,.delta=delta};
- return ssx3_game_effect_bucket_update(&g->process->effect_buckets,(int32_t)bucket,&c);
+ if(bucket!=1||!g->simulation_frame.prior_three||g->state_service.current!=4||!ssx3_frame_profile_enabled())
+  return ssx3_game_effect_bucket_update(&g->process->effect_buckets,(int32_t)bucket,&c);
+ const struct ssx3_grid_actor_process *actors=&g->actor_registry->actors;
+ unsigned basic=0,stepped=0;
+ for(const struct ssx3_grid_actor *a=actors->buckets[1].active.first;a;a=a->next){
+  if(a->kind!=SSX3_GRID_ACTOR_BASIC||!a->basic)continue;
+  ++basic;stepped+=a->basic->physics_step_seen!=0;
+ }
+ e=ssx3_game_effect_bucket_update(&g->process->effect_buckets,1,&c);
+ ssx3_frame_profile_log("NATIVE_START_GATE_EFFECTS tick=%u world=%llu basic=%u stepped=%u error=%d\n",
+  g->players->tick,(unsigned long long)actors->physics_completed,basic,stepped,e);
+ return e;
 }
 struct simulation_timing_call {uint64_t stages[32];uint64_t start;};
 struct simulation_timing_scope {struct simulation_timing_call *call;uint64_t start;unsigned stage;};

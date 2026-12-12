@@ -155,7 +155,10 @@ int ssx3_grid_basic_physics_step(struct ssx3_grid_basic_actor *a,const struct ss
  int e=ssx3_player_step_time_validate(time);if(e)return e;
  struct ssx3_grid_actor_process *p=a->base.actor.process;
  if(time->rate==90&&(!p||p->physics_rate!=90||!p->physics_running))return EBUSY;
- if(a->base.update_failure)return a->base.update_failure;if(a->physics_crossing_due)return EBUSY;if(a->physics_segment_count>=16)return EAGAIN;
+ if(a->base.update_failure)return a->base.update_failure;
+ e=ssx3_grid_basic_effects_admit(a);if(e)return e;
+ if(a->physics_crossing_due)return 0;
+ if(a->physics_segment_count>=16)return EAGAIN;
  unsigned cls=a->base.actor.source_class;if(cls<1||cls>3)return ENOTSUP;
  struct ssx3_grid_class4_actor *b=&a->base;struct ssx3_grid_basic_motion *m=&a->motion;
  basic_physics_start(a);a->physics_step_seen=1;
@@ -190,18 +193,22 @@ int ssx3_grid_basic_crossed(const struct ssx3_grid_basic_actor *a,float threshol
  }
  return 0;
 }
-int ssx3_grid_basic_needs_physics(const struct ssx3_grid_basic_actor *a)
+int ssx3_grid_basic_effects_admit(const struct ssx3_grid_basic_actor *a)
 {
- if(!a||a->physics_step_seen||a->physics_crossing_due||a->motion.delay!=0)return 0;
- unsigned cls=a->base.actor.source_class;
- if(cls==3){const struct ssx3_grid_basic_class3 *v=(const void *)a;if(v->finished)return 0;if(v->active)return 1;}
- if(a->motion.finished)return 0;
- if(cls==2)return ssx3_native_original_compare_f32(((const struct ssx3_grid_basic_class2 *)a)->remaining,0.0f)==SSX3_NUM_GREATER;
- return a->motion.enabled!=0;
+ if(!a)return EINVAL;
+ if(a->physics_receipt_borrowed)return EBUSY;
+ if(a->physics_segment_count>16||a->physics_receipt_count>17)return ERANGE;
+ if(a->physics_crossing_due){
+  if(a->base.actor.source_class!=3||!a->physics_script_due||((const struct ssx3_grid_basic_class3 *)a)->active)return ESTALE;
+ }else if(!a->physics_step_seen&&(a->physics_script_due||a->physics_segment_count))return ESTALE;
+ if((a->physics_script_due||a->physics_step_seen)&&(!a->physics_started||!a->physics_segments_active))return ESTALE;
+ return 0;
 }
 int ssx3_grid_basic_update_effects(struct ssx3_grid_basic_actor *a,int *alive)
 {
  if(!a||!alive||!a->base.object||!a->base.script)return EINVAL;
+ int admission=ssx3_grid_basic_effects_admit(a);if(admission)return admission;
+ unsigned stepped=a->physics_step_seen;
  struct ssx3_grid_class4_actor *b=&a->base;*alive=1;a->physics_step_seen=0;
  unsigned cls=b->actor.source_class;basic_physics_start(a);
  uint32_t sentinel=0x501502f9u;memcpy(&b->previous_30,&sentinel,4);memcpy(&b->previous_34,&sentinel,4);
@@ -217,7 +224,7 @@ int ssx3_grid_basic_update_effects(struct ssx3_grid_basic_actor *a,int *alive)
  else if(cls==2){
   struct ssx3_grid_basic_class2 *v=(void *)a;
   if(ssx3_native_original_compare_f32(v->remaining,0.0f)!=SSX3_NUM_GREATER){if(a->motion.delay>0)--a->motion.delay;skip=1;}
-  else if(a->motion.delay<0)skip=1;
+  else if(a->motion.delay<0||(!stepped&&a->motion.delay==0&&a->motion.enabled))skip=1;
   else {if(a->motion.delay==0){uint32_t bits;float magnitude;memcpy(&bits,&a->motion.step,4);bits&=0x7fffffffu;memcpy(&magnitude,&bits,4);
     v->remaining=ssx3_native_original_sub_f32(v->remaining,magnitude);
     if(ssx3_native_original_compare_f32(v->remaining,0.0f)==SSX3_NUM_LESS)v->remaining=0.0f;}

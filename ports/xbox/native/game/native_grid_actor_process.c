@@ -327,9 +327,7 @@ static int actor_update(struct ssx3_grid_actor *a,const struct ssx3_game_effect_
   if(a->process&&(a->process->physics_aborting||a->process->physics_running))return EBUSY;
   if(a->process&&a->process->physics_rate){
    if(a->process->physics_error)return a->process->physics_error;
-   if(a->kind==SSX3_GRID_ACTOR_BASIC&&a->basic){
-    if(ssx3_grid_basic_needs_physics(a->basic))return EAGAIN;
-    return ssx3_grid_basic_frame_effects(a->basic);}
+   if(a->kind==SSX3_GRID_ACTOR_BASIC&&a->basic)return ssx3_grid_basic_frame_effects(a->basic);
    if(a->kind==SSX3_GRID_ACTOR_CLASS4&&a->class4)return ssx3_grid_class4_frame_effects(a->class4);
    if(a->kind==SSX3_GRID_ACTOR_CLASS14&&a->class14)return ssx3_grid_class14_frame_effects(a->class14);
    if(a->kind==SSX3_GRID_ACTOR_CLASS5||a->kind==SSX3_GRID_ACTOR_FLOAT_RAIL||a->kind==SSX3_GRID_ACTOR_SPRING_RAIL)return 0;
@@ -616,8 +614,7 @@ int ssx3_grid_actor_physics_legacy_admit(struct ssx3_grid_actor_process *p,const
  if(p->physics_owner!=owner||p->physics_running||p->physics_aborting)return EBUSY;if(p->physics_error)return p->physics_error;
  for(unsigned i=0;i<9;i++)for(struct ssx3_grid_actor *a=p->buckets[i].active.first;a;a=a->next){
   if(!physics_supported(a))return ENOTSUP;
-  if(a->kind==SSX3_GRID_ACTOR_BASIC&&a->basic&&a->basic->physics_receipt_borrowed)return EBUSY;
-  if(a->kind==SSX3_GRID_ACTOR_BASIC&&a->basic&&ssx3_grid_basic_needs_physics(a->basic))return EAGAIN;
+  if(a->kind==SSX3_GRID_ACTOR_BASIC){int e=ssx3_grid_basic_effects_admit(a->basic);if(e)return e;}
  }
  return 0;
 }
@@ -738,8 +735,10 @@ int ssx3_grid_actor_physics_step(struct ssx3_grid_actor_process *p,const void *o
  for(unsigned i=0;i<9;i++){struct ssx3_grid_actor_bucket *b=&p->buckets[i];if(b->pending.first||b->retiring||b->merge_active||b->retirement_kind||b->cursors)return EBUSY;
   for(struct ssx3_grid_actor *a=b->active.first;a;a=a->next){
    if(!physics_supported(a))return ENOTSUP;
-   if(a->kind==SSX3_GRID_ACTOR_BASIC&&a->basic&&a->basic->physics_crossing_due)return EBUSY;
-   if(a->kind==SSX3_GRID_ACTOR_BASIC&&a->basic&&a->basic->physics_segment_count>=16)return EAGAIN;
+   if(a->kind==SSX3_GRID_ACTOR_BASIC){
+    e=ssx3_grid_basic_effects_admit(a->basic);if(e)return e;
+    if(!a->basic->physics_crossing_due&&a->basic->physics_segment_count>=16)return EAGAIN;
+   }
    struct ssx3_grid_class4_controller *controller=ssx3_grid_actor_physics_controller(a);
    if(controller&&(controller->scene!=scene||(controller->render&&controller->render!=render)))return EINVAL;
    if(controller&&controller->kind==SSX3_GRID_CLASS4_CONTROLLER_ROLLER){int e=ssx3_grid_roller_admit(controller);if(e)return e;}

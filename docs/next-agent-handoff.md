@@ -17,20 +17,18 @@ clean recording entry, input grouping and unsupported timed file import.
 Native storage keeps the 512 KiB tier, exact larger lengths and 8 MiB ceiling.
 The owner's 2–6 MiB range is a guideline.
 
-Both optimized Debug builds passed. CPU checks covered preferences and layout,
-clock, pose, decoded controls, input delivery, pause, AI and signed storage.
-One isolated menu run confirmed wrapping, Keep and Revert with both pairs,
-keyboard and controller navigation and normal close. Window recovery required
-floating the title. Subsequent recovery and widescreen changes have build and
-component evidence only. See [Known behavior](../knowledge/Known%20behavior.md).
-The manual launcher, frozen sources, receipts and screenshots are in local context.
+The owner reached tick 180 at 90 Hz with a 144 FPS limit. The first effects
+bucket refused a BASIC object without a prior step. The [gate correction](../knowledge/Known%20behavior.md#countdown-exit-at-90-hz)
+passed both optimized Debug builds, World deadline and signed Replay CPU
+checks. The manual command selects this build. Receipts, profile and recovery
+are in local context. The final widescreen pass has component evidence only.
 
 ## Next checkpoint
 
-Review the owner's timing logs for course admission, physical steps and extra
-draw submissions. Verify actual 60 Hz behavior, populated World, AI, Mission,
-contacts, start gate, finish, pause, reset, Replay and retirement at both rates.
-Retain guards for incompatible roster changes and timed Autoload. Resolve those
-dependencies before expanding coverage. Check final widescreen geometry, display
-rollback and overlay behavior with owner evidence. Do not infer gameplay parity,
-achieved FPS or full Replay support from clock or menu tests.
+Check the owner's next log for `NATIVE_START_GATE_EFFECTS`, sustained riding
+and retirement. [Gameplay status](../knowledge/Gameplay%20status.md) records
+the baseline. Investigate the absence of extra frames through the countdown.
+Verify original behavior, populated World, AI, Mission, contacts, finish,
+pause, reset and Replay at both rates. Keep guards for incompatible roster
+changes and timed Autoload. Check final widescreen geometry and display
+rollback with owner evidence.

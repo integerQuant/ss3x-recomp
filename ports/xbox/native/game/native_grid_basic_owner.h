@@ -18,7 +18,7 @@ int ssx3_grid_basic_handback(struct ssx3_grid_basic_actor *,int);
 void ssx3_grid_basic_physics_rebase_endpoint(struct ssx3_grid_basic_actor *);
 int ssx3_grid_basic_physics_step(struct ssx3_grid_basic_actor *,const struct ssx3_player_step_time *);
 int ssx3_grid_basic_crossed(const struct ssx3_grid_basic_actor *,float);
-int ssx3_grid_basic_needs_physics(const struct ssx3_grid_basic_actor *);
+int ssx3_grid_basic_effects_admit(const struct ssx3_grid_basic_actor *);
 int ssx3_grid_basic_update_effects(struct ssx3_grid_basic_actor *,int *);
 int ssx3_grid_basic_frame_effects(struct ssx3_grid_basic_actor *);
 int ssx3_grid_basic_update(struct ssx3_grid_basic_actor *,int *);

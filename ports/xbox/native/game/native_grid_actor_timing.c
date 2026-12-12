@@ -29,6 +29,7 @@ static int basic_valid(const struct ssx3_grid_basic_timing *v)
  if(!v->active&&(v->receipt_count||v->started))return EILSEQ;
  if(!v->started&&(v->segment_count||v->script_due||v->crossing_due||v->endpoint_armed||v->step_seen))return EILSEQ;
  if(v->crossing_due&&!v->script_due)return EILSEQ;
+ if(!v->step_seen&&!v->crossing_due&&(v->script_due||v->segment_count))return EILSEQ;
  for(unsigned i=0;i<v->segment_count;i++)if(!isfinite(v->segments[i][0])||!isfinite(v->segments[i][1]))return EILSEQ;
  for(unsigned i=0;i<v->receipt_count;i++)if(!isfinite(v->receipts[i][0])||!isfinite(v->receipts[i][1]))return EILSEQ;
  return 0;

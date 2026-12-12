@@ -1,4 +1,11 @@
 #include "native_grid_basic_owner.h"
+#include "native_grid_basic_variant.h"
+#include "native_grid_actor_process.h"
+#include "native_actor.h"
+#include "native_grid_object.h"
+#include "native_game_world_parent.h"
+#include "native_wscript_process.h"
+#include "native_player_step_time.h"
 #include "native_grid_actor_timing.h"
 #include "native_replay_timing.h"
 #include <stdlib.h>
@@ -6,6 +13,46 @@
 #include <errno.h>
 #include <math.h>
 #include <string.h>
+
+static int basic_activation(unsigned cls)
+{
+ struct ssx3_grid_basic_actor one={0};
+ struct ssx3_grid_basic_class2 two={.remaining=6.0f};
+ struct ssx3_grid_basic_class3 three={.active=1,.rate=3.0f,.upper=1.0f,.stop_at_end=1};
+ struct ssx3_grid_basic_actor *a=cls==1?&one:cls==2?&two.basic:&three.basic;
+ struct ssx3_grid_actor_change_queue changes={0};
+ struct ssx3_grid_actor_process actors={.physics_rate=90,.physics_owner=&actors,.source_actor=ssx3_native_actor_current()};
+ if(ssx3_grid_actor_process_initialize(&actors,&changes))return 0;
+ actors.buckets[1].active.first=actors.buckets[1].active.last=&a->base.actor;
+ struct ssx3_grid_object object={.actor=&a->base.actor};
+ struct ssx3_wscript_process script={0};
+ a->base.actor.kind=SSX3_GRID_ACTOR_BASIC;a->base.actor.source_class=cls;a->base.actor.bound=1;
+ a->base.actor.basic=a;a->base.actor.bucket=1;a->base.actor.process=&actors;a->base.object=&object;a->base.script=&script;
+ a->motion=(struct ssx3_grid_basic_motion){.enabled=1,.step=3.0f,.upper=20.0f};
+ int alive=0;struct ssx3_player_step_time time;
+ if(ssx3_player_step_time_init(&time,90)||ssx3_grid_actor_physics_legacy_admit(&actors,&actors)||
+    ssx3_grid_basic_update_effects(a,&alive)||!alive||a->physics_step_seen||a->physics_script_due||
+    a->physics_receipt_count||a->base.position_28!=0.0f||two.remaining!=6.0f||three.progress!=0.0f)return 0;
+ a->physics_receipt_borrowed=1;
+ if(ssx3_grid_actor_physics_legacy_admit(&actors,&actors)!=EBUSY)return 0;
+ a->physics_receipt_borrowed=0;actors.physics_running=1;
+ if(ssx3_grid_basic_physics_step(a,&time)||!a->physics_step_seen||!a->physics_script_due||
+    ssx3_grid_basic_physics_step(a,&time))return 0;
+ if(cls==3){
+  if(!a->physics_crossing_due||!three.finished||three.active||three.progress!=1.0f||a->base.position_28!=0.0f)return 0;
+ }else if(a->physics_segment_count!=2||a->base.position_28!=4.0f)return 0;
+ struct ssx3_grid_metadata_slot slot={0};
+ struct ssx3_game_world_parent parent={.metadata={.count=1,.slots=&slot}};
+ struct ssx3_game_world_map_process map={.parent=&parent};
+ actors.physics_running=0;
+ if(ssx3_grid_actor_physics_legacy_admit(&actors,&actors)||ssx3_wscript_bind_map(&script,&map)||ssx3_grid_basic_update_effects(a,&alive)||!alive||
+    a->physics_step_seen||a->physics_script_due||a->physics_crossing_due||a->physics_segment_count||
+    ssx3_grid_actor_physics_legacy_admit(&actors,&actors)||ssx3_wscript_unbind_map(&script))return 0;
+ if(cls==3)return a->physics_receipt_count==1&&three.progress==1.0f;
+ if(a->physics_receipt_count!=2||!ssx3_grid_basic_crossed(a,3.0f)||(cls==2&&two.remaining!=3.0f))return 0;
+ return !ssx3_grid_basic_update_effects(a,&alive)&&alive&&!a->physics_receipt_count&&
+        a->base.position_28==4.0f&&(cls!=2||two.remaining==3.0f);
+}
 
 static int world_timing_ranges(struct ssx3_grid_basic_actor *wrap)
 {
@@ -36,7 +83,9 @@ static int world_timing_ranges(struct ssx3_grid_basic_actor *wrap)
  if(ssx3_grid_timing_encode(&image,&step,&bytes,&size)!=EEXIST||bytes)goto done;
  rows[2].source_id=2;basic.receipt_count=18;
  if(ssx3_grid_timing_encode(&image,&step,&bytes,&size)!=EILSEQ||bytes)goto done;
- basic.receipt_count=2;
+ basic.receipt_count=2;basic.step_seen=0;
+ if(ssx3_grid_timing_encode(&image,&step,&bytes,&size)!=EILSEQ||bytes)goto done;
+ basic.step_seen=1;
  if(ssx3_grid_timing_encode(&image,&step,&bytes,&size))goto done;
  ++step.world_step;
  if(ssx3_grid_timing_decode(bytes,size,&step,&decoded)!=ESTALE||decoded.actors)goto done;
@@ -61,6 +110,10 @@ done:
 int ssx3_test_basic_motion_receipt(void)
 {
  if(!ssx3_native_numeric_thread_init())return 0;
+ struct ssx3_native_actor *actor=NULL;int error=0;
+ if(!ssx3_native_actor_open(&actor,&error))return 0;
+ int activated=basic_activation(1)&&basic_activation(2)&&basic_activation(3);
+ if(!ssx3_native_actor_close(&actor,&error)||!activated)return 0;
  struct ssx3_grid_basic_actor a={0};a.physics_segments_active=1;a.physics_receipt_count=2;
  a.physics_receipt[0][0]=1.0f;a.physics_receipt[0][1]=2.0f;
  a.physics_receipt[1][0]=2.0f;a.physics_receipt[1][1]=4.0f;
