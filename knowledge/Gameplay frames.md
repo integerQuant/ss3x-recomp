@@ -489,8 +489,13 @@ side effects and actual GPU retirement still need integration or qualification.
 
 Each completed rider pose now includes position, orientation, shadow direction,
 visibility bounds, occlusion sphere and the board bounds for override poses.
-The sampled view pass uses the same phase as the skeleton. It declines across
-override changes, missing poses and stale roster or camera data. Lighting is
+The sampled view pass uses the same phase as the skeleton. Board separation
+and reattachment discard both earlier poses. Before scene commands start,
+[frame acquisition](../ports/xbox/native/game/native_player_manager_draw.c)
+checks the selected pair against the current rider, scene, effects and cameras.
+A discontinuity uses the current scene for a regular draw and defers an extra
+draw. Once commands begin, each view still checks its readers and reports
+failures without repeating work. Lighting is
 evaluated at the sampled hips. Visibility and detail selection stay local to
 the draw. Only the original path writes gameplay visibility and suppression.
 The sampled shadow uses both feet and the six bound bones. The first visible

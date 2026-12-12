@@ -259,6 +259,37 @@ static int sampled_view_rates(void)
  }
  return 1;
 }
+static int particle_selector_changes(void)
+{
+ struct ssx3_player player={0};
+ struct ssx3_menu_particle_collection list={.player=&player};
+ struct ssx3_player_effects_process tuning={0};
+ struct ssx3_effect_assets assets={0};
+ struct ssx3_renderer *renderer=calloc(1,sizeof *renderer);if(!renderer)return 0;
+ renderer->effect_assets=&assets;
+ float tracks[2][4]={{0}};
+ struct ssx3_menu_particle_effect base={0},track={.first_track=tracks,.second_track=tracks+1,
+  .active_entries=1,.track_count=1,.track_capacity=1,.enabled=1,.texture_selector_base=12};
+ struct ssx3_game_derived_particle spark={.base=&base};
+ struct ssx3_player_anger_view anger[2]={0};anger[1].intensity=1.0f;
+ player.physics.effects.anger.views=anger;player.physics.effects.glow.active=1;
+ player.attached_effects.collection=&list;list.effect[0]=&track;
+ player.physics.effects.spark.emitter=&spark;
+ for(unsigned i=0;i<10;i++)player.physics.effects.spray.emitter[i].base=&base;
+ struct ssx3_player_particle_sample *sample=NULL;
+ struct ssx3_particle_readers readers={0};
+ int ok=0;
+ if(ssx3_player_particle_capture(&player,&tuning,renderer,&sample))goto done;
+ const unsigned slots[]={12,23,24};
+ for(unsigned i=0;i<3;i++){
+  assets.selectors[slots[i]]=1;
+  if(ssx3_player_particle_acquire(&readers,sample,renderer)!=ESTALE||readers.sample||readers.count)goto done;
+  assets.selectors[slots[i]]=0;
+ }
+ ok=1;
+done:
+ ssx3_player_particle_drop(&readers);ssx3_player_particle_release(&sample);free(renderer);return ok;
+}
 static int particle_sampling(void)
 {
  float first[65][4],second[65][4],color[65][4];
@@ -274,7 +305,7 @@ static int particle_sampling(void)
  if(!ok||ssx3_particle_tracks_copy(&copy,first,second,color,65,43))return 0;
  first[42][3]=second[42][3]=color[42][3]=0;
  ok=copy[0][0]==0&&copy[42][3]==171&&copy[85][3]==471&&copy[128][3]==771;
- free(copy);return ok;
+ free(copy);return ok&&particle_selector_changes();
 }
 static int ribbon_sampling(void)
 {
@@ -457,6 +488,19 @@ int ssx3_test_menu_physics_pose(void)
  if(ssx3_menu_scene_physics_sample_acquire(scene,&h->previous.time,&h->current.time,h->cut,0.5f,&sample)||
     fabsf(sample->bones[0][0]-25.0f)>0.0001f)goto done;
  ssx3_menu_scene_pose_release(&sample);
+ for(unsigned i=0;i<7;i++){
+  time.step=4+i;
+  if(!ssx3_menu_scene_update_pose_matrices(scene)||ssx3_menu_scene_physics_prepare(scene,&time,&stale))goto done;
+  stale.rider.valid=1;stale.rider.override=i>=2&&i<5;
+  ssx3_menu_scene_physics_commit(scene,&stale);if(stale.pose)goto done;
+  if(i==0||i==2||i==5){
+   if(h->older.pose||h->previous.pose||ssx3_menu_scene_physics_pair(scene,&stale,&next)!=EAGAIN)goto done;
+  }else{
+   if(ssx3_menu_scene_physics_sample_acquire(scene,&h->previous.time,&h->current.time,h->cut,0.5f,&sample))goto done;
+   ssx3_menu_scene_pose_release(&sample);
+   if(i==4&&!h->older.pose)goto done;
+  }
+ }
  time.step=1;if(ssx3_menu_scene_physics_prepare(scene,&time,&stale)||ssx3_menu_scene_physics_admit(scene,&stale)!=ESTALE)goto done;
  ssx3_menu_physics_pose_release(&stale);
  ssx3_menu_mesh_scene_close(scene);

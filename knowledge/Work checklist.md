@@ -53,7 +53,7 @@ Details: [gameplay status](Gameplay%20status.md), [runtime](Runtime%20and%20star
 - [ ] T1 — **Partial:** real profile/rider/device selection, confirmation and career entry. The unbacked circuit branch is separate from normal title entry; see [frontend selection](Frontend%20selection.md).
 - [ ] T2 — **Partial:** Single Event loading/activation reaches pre-event; career loading `EBUSY`, return/reentry and broader variants remain open.
 - [ ] T3 — **Partial:** Player/Manager, Focus/Danger, simulation/WScript and cancellation; GridActor hidden-paths/class9/disabled binding, query/danger/collision/replacement and WScript player/mission/actor/challenge-request-17 handlers implemented, source-reviewed and production-title compiled; broader runtime acceptance remains open. Owner confirms brief responsive gameplay and NPC models, not complete fidelity/stability.
-- [ ] T4 — **Partial:** The owner reached countdown expiry at 90 Hz. Qualify the corrected [start gate](Known%20behavior.md#countdown-exit-at-90-hz) and continued racing.
+- [ ] T4 — **Partial:** The owner passed the corrected [start gate](Known%20behavior.md#countdown-exit-at-90-hz) and reached sustained riding at 90 Hz. Verify other events, rider lists and restart.
 - [ ] T5 — **Partial:** sustained real-input riding, animation, physics, contacts (including class9/hidden-paths/disabled world-object contact and non-ranked proximity no-op, source-reviewed and production-title compiled), cameras, Script, Sound and effects.
 - [ ] T6 — **Partial:** moving-rider streaming/transitions and complete module abort, return, shutdown and reentry.
 - [ ] T6a — **Partial:** [UI lifetime](UI%20lifetime.md) and [Replay UI](Replay%20UI.md) allocation, HUD selection (full Original State2 Screen9 fallback, complete Screen9 Career Heat 1/2/Final Heat and Multiplayer header/row/pulse coverage, 16-state finish overlay, challenge UI non-9 no-op) and cancellation; source-reviewed and production-title compiled, broader runtime acceptance open.
@@ -301,7 +301,8 @@ internal rendering defaults to 2× 4:3, with live resolution and explicit 4:3/16
 - [ ] PC13o — Sampled scenes can submit captured UI and timer geometry through the renderer. Builds and CPU vertex range, clock and pose checks passed. Real command retirement remains open.
 - [ ] PC13p — The guarded host loop schedules 180 FPS between physics steps. Regular and extra draws share delayed samples. Native builds and CPU clock and two-view checks passed. Qualify actual dispatch, World and HUD ownership and shutdown.
 - [ ] PC13q — Regular draw count now drives warp and model, grid, map and capture waits. Bank rotation remains per submission. Title and lifecycle builds and CPU warp and counter checks passed. Live reuse and retirement remain open.
-- [x] PC13r — Added selectable frame limits through 240 FPS and regular-step sampling. Both builds and scoped CPU clock and pose checks passed. Measured throughput remains open.
+- [x] PC13r — Added selectable frame limits through 240 FPS and regular-step sampling. Both builds and scoped CPU clock and pose checks passed. [Owner timing](Gameplay%20status.md#independent-timing) shows limited extra submissions.
+- [x] PC13s — Check rider history, board transitions, camera and particle bindings before drawing sampled views. Builds and CPU pose checks passed. Verify the [mid-course draw correction](Known%20behavior.md#stale-rider-data-during-a-race) during owner play.
 - [ ] PC14 — **Open:** later authorized cross-rate physics/gameplay/Replay/media and overload/lifecycle qualification; earlier ownership and deadline evidence are scoped components, with no cross-rate gameplay qualification.
 
 ## Foreseen work and historical mapping

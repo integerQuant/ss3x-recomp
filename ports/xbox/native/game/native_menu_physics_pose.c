@@ -10,6 +10,7 @@ static int adjacent(const struct ssx3_menu_physics_pose *a,const struct ssx3_men
  if(!a||!b||!a->pose||!b->pose||a->pose->kind!=SSX3_MENU_POSE_MATRICES||b->pose->kind!=SSX3_MENU_POSE_MATRICES||!valid_stamp(&a->time)||!valid_stamp(&b->time))return 0;
  return a->time.owner==b->time.owner&&a->time.epoch==b->time.epoch&&a->time.rate==b->time.rate&&
   a->time.step!=UINT64_MAX&&a->time.step+1==b->time.step&&a->cut==b->cut&&
+  a->rider.valid==b->rider.valid&&(!a->rider.valid||a->rider.override==b->rider.override)&&
   a->pose->origin==b->pose->origin&&a->pose->count==b->pose->count&&a->pose->weight_count==b->pose->weight_count&&
   !memcmp(a->scale,b->scale,sizeof a->scale)&&!memcmp(a->pose->scale,a->scale,sizeof a->scale)&&
   !memcmp(b->pose->scale,b->scale,sizeof b->scale);

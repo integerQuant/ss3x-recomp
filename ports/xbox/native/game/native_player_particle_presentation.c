@@ -118,6 +118,13 @@ int ssx3_player_particle_acquire(struct ssx3_particle_readers *readers,struct ss
 {
  if(!readers||readers->sample||readers->count||!s||!r||!r->effect_assets)return EINVAL;
  if(s->refs==SIZE_MAX)return EOVERFLOW;
+ for(unsigned i=0;i<21;i++){
+  const struct particle_copy *copy=s->tracks[i];
+  if(copy&&r->effect_assets->selectors[copy->index]!=copy->selector)return ESTALE;
+ }
+ if(s->glow.active&&r->effect_assets->selectors[24]!=s->glow_texture)return ESTALE;
+ int anger=!ssx3_native_float_equal(s->anger[0].intensity,0)||!ssx3_native_float_equal(s->anger[1].intensity,0);
+ if(anger&&r->effect_assets->selectors[23]!=s->anger_texture)return ESTALE;
  ++s->refs;readers->sample=s;
  int e=0;
  for(unsigned i=0;i<21;i++)if(s->tracks[i]){
@@ -131,7 +138,7 @@ int ssx3_player_particle_acquire(struct ssx3_particle_readers *readers,struct ss
   e=hold(readers,r,s->spark.state[i].texture_id[j]);if(e)goto fail;
  }
  if(s->glow.active){e=hold(readers,r,s->glow_texture);if(e)goto fail;}
- if(!ssx3_native_float_equal(s->anger[0].intensity,0)||!ssx3_native_float_equal(s->anger[1].intensity,0)){
+ if(anger){
   e=hold(readers,r,s->anger_texture);if(e)goto fail;
  }
  return 0;

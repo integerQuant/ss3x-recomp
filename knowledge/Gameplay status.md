@@ -2,12 +2,13 @@
 
 ## Independent timing
 
-With 90 Hz physics and a 144 FPS limit, the owner's countdown completed
-269 physics steps and 180 regular scene draws in about three seconds.
-The two full seconds contained 91 and 89 physics steps. Scene draws averaged
-60 FPS with no extra submissions during that interval. The game exited at
-the [start gate](Known%20behavior.md#countdown-exit-at-90-hz). The corrected
-build needs owner evidence through the transition and into racing.
+The owner's 90 Hz run with a 144 FPS limit passed countdown and completed
+9,306 physics steps. The last successful view showed about 55% course
+progress. From schedule activation, 6,201 regular views and three extra
+submissions covered roughly 103 seconds. Presentation stayed near 60 FPS.
+The next draw stopped at the rider stage with `ESTALE`. The [sample
+correction](Known%20behavior.md#stale-rider-data-during-a-race) needs
+live confirmation.
 
 ## Earlier course evidence
 

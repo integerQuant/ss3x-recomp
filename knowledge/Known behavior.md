@@ -19,8 +19,24 @@ accept a clean first update and wait for the next physical interval to move
 the object. They retain completed transitions until Script consumes them.
 CPU checks cover all three classes before and after two substeps, borrowed
 ranges and Replay validation. The manual profile records object and step
-counts and the effects result when leaving countdown. Live confirmation
-remains open.
+counts and the effects result when leaving countdown. The owner's next run
+passed that update with 20 BASIC actors, eight of which had stepped.
+
+## Stale rider data during a race
+
+The original draw uses the current rider and board. With sampled drawing,
+an older pair of matching poses could survive a subsequent board separation
+or reattachment. The renderer could then reject the sample after scene
+commands had begun. Particle texture changes had a similar late check.
+The owner log identifies the rider stage and `ESTALE` but cannot distinguish
+the individual check.
+
+[Pose history](../ports/xbox/native/game/native_menu_physics_pose.c) now
+drops the old pair on either transition. Frame acquisition checks the live
+rider and effect bindings before submission. CPU checks covered losing and
+rebuilding the pair, changing particle, anger and glow selectors and releasing
+readers. Live verification remains open. Further sampled draw failures log
+the stage, view, rider, effect pass and physics interval.
 
 ## Menu descriptions and display recovery
 

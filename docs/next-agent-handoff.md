@@ -17,18 +17,18 @@ clean recording entry, input grouping and unsupported timed file import.
 Native storage keeps the 512 KiB tier, exact larger lengths and 8 MiB ceiling.
 The owner's 2–6 MiB range is a guideline.
 
-The owner reached tick 180 at 90 Hz with a 144 FPS limit. The first effects
-bucket refused a BASIC object without a prior step. The [gate correction](../knowledge/Known%20behavior.md#countdown-exit-at-90-hz)
-passed both optimized Debug builds, World deadline and signed Replay CPU
-checks. The manual command selects this build. Receipts, profile and recovery
-are in local context. The final widescreen pass has component evidence only.
+[Owner timing](../knowledge/Gameplay%20status.md#independent-timing) confirms
+countdown and sustained riding. A stale rider draw ended the run. The
+[correction](../knowledge/Known%20behavior.md#stale-rider-data-during-a-race)
+passed both optimized Debug builds and CPU pose checks. The manual launcher
+enables MangoHud for the title by default. Dry runs and isolated argument
+checks passed. Receipts, profile and recovery remain in local context.
 
 ## Next checkpoint
 
-Check the owner's next log for `NATIVE_START_GATE_EFFECTS`, sustained riding
-and retirement. [Gameplay status](../knowledge/Gameplay%20status.md) records
-the baseline. Investigate the absence of extra frames through the countdown.
-Verify original behavior, populated World, AI, Mission, contacts, finish,
-pause, reset and Replay at both rates. Keep guards for incompatible roster
-changes and timed Autoload. Check final widescreen geometry and display
-rollback with owner evidence.
+Check the next owner report for continued riding through board transitions,
+`PLAYER_SAMPLE_FAILURE` and retirement. Investigate sparse extra submissions
+at the 144 FPS limit. Verify original behavior, World, AI, Mission, contacts,
+finish, pause, reset and Replay at both rates. Keep guards for incompatible
+roster changes and timed Autoload. Check widescreen geometry, display
+rollback and the overlay with owner evidence.
