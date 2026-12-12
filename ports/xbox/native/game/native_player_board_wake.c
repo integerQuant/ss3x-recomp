@@ -1,3 +1,4 @@
+#include "native_player_board_presentation.h"
 #include "native_player_board_wake.h"
 #include "native_renderer_numeric.h"
 #include <errno.h>
@@ -164,23 +165,37 @@ void ssx3_player_board_wake_close(struct ssx3_player_board_wake *o)
 #include "native_renderer_internal.h"
 #include "native_renderer_owner.h"
 #include "native_command_banks.h"
-int ssx3_player_board_wake_draw(struct ssx3_player_board_wake *o,struct ssx3_renderer *r,
- struct ssx3_command_banks *banks,const uint32_t *disabled,const int32_t *texture_selector)
+static int wake_valid(int32_t capacity,int32_t tracks,int32_t used,int32_t cursor)
+{return capacity>0&&capacity<=30&&tracks>=2&&tracks<=5&&used>0&&used<=capacity&&cursor>=0&&cursor<capacity;}
+int ssx3_wake_sample_capture(const struct ssx3_player_board_wake *o,uint32_t disabled,int32_t selector,struct ssx3_wake_sample *out)
 {
- if(!o||!r||!banks||!disabled||!texture_selector||!o->lines||!o->strips)return EINVAL;
- if(*disabled||!o->used)return 0;
- if(!r->owner||!ssx3_renderer_state_scope_available(r))return EINVAL;
- if(o->capacity<=0||o->capacity>30||o->tracks<2||o->tracks>5||o->used<0||o->used>o->capacity||o->cursor<0||o->cursor>=o->capacity)return EINVAL;
+ if(!o||!out||!o->lines||!o->strips)return EINVAL;
+ out->used=0;if(disabled||!o->used)return 0;
+ if(!wake_valid(o->capacity,o->tracks,o->used,o->cursor))return EINVAL;
+ out->tracks=o->tracks;out->cursor=o->cursor;out->capacity=o->capacity;
+ out->selector=selector;out->lifetime=o->lifetime;
+ out->age=o->lines[(o->cursor+o->used-1)%o->capacity].age;
+ int32_t first=o->capacity-o->cursor;if(first>o->used)first=o->used;
+ for(int32_t i=0;i<o->tracks;i++){
+  memcpy(out->strips[i]+o->cursor,o->strips[i]+o->cursor,(size_t)first*sizeof o->strips[i][0]);
+  if(first<o->used)memcpy(out->strips[i],o->strips[i],(size_t)(o->used-first)*sizeof o->strips[i][0]);
+ }
+ out->used=o->used;return 0;
+}
+int ssx3_wake_sample_draw(const struct ssx3_wake_sample *o,struct ssx3_renderer *r,struct ssx3_command_banks *banks)
+{
+ if(!o||!r||!banks)return EINVAL;
+ if(!o->used)return 0;
+ if(!wake_valid(o->capacity,o->tracks,o->used,o->cursor)||!r->owner||!ssx3_renderer_state_scope_available(r))return EINVAL;
  struct ssx3_render_state *saved=r->current_draw_state; saved[1]=saved[0];r->current_draw_state=saved+1;
  struct ssx3_render_state *state=r->current_draw_state;*state=r->globals->default_state;
- state->texture_id[0]=(int16_t)(uint16_t)*texture_selector;
+ state->texture_id[0]=(int16_t)(uint16_t)o->selector;
  state->flags&=~3u;state->raster|=0x20000u;
  state->raster=(state->raster&~(0x1c0000u|0x18000u|0x7f80u))|(20u<<7);
  state->sort_mode=(state->sort_mode&0xfeffffffu)|0x02000000u;
  state->sort_mode&=0xff00001fu;state->sort_mode=(state->sort_mode&0x03ffffffu)|0x1c000000u;
  state->raster=(state->raster&0xffffff97u)|0x14u;
- int32_t oldest=(o->cursor+o->used-1)%o->capacity;
- double difference=ssx3_native_pc24_sub_extended(o->lifetime,o->lines[oldest].age);
+ double difference=ssx3_native_pc24_sub_extended(o->lifetime,o->age);
  float fade=ssx3_native_pc24_store_extended(ssx3_native_pc24_divide_memory(difference,o->lifetime));
  enum ssx3_numeric_order order=ssx3_native_original_compare_f32(fade,0.8f);
  if(order==SSX3_NUM_GREATER)fade=1.0f;else fade=ssx3_native_original_div_f32(fade,0.8f);
@@ -195,6 +210,15 @@ int ssx3_player_board_wake_draw(struct ssx3_player_board_wake *o,struct ssx3_ren
   ssx3_native_produce_strip_grid(r,banks,&grid);
  }
  r->current_draw_state=saved;return r->native_error?EIO:0;
+}
+
+int ssx3_player_board_wake_draw(struct ssx3_player_board_wake *o,struct ssx3_renderer *r,
+ struct ssx3_command_banks *banks,const uint32_t *disabled,const int32_t *texture_selector)
+{
+ if(!r||!banks||!disabled||!texture_selector)return EINVAL;
+ struct ssx3_wake_sample sample;
+ int e=ssx3_wake_sample_capture(o,*disabled,*texture_selector,&sample);
+ return e?e:ssx3_wake_sample_draw(&sample,r,banks);
 }
 
 /* Scalar load/rounding stages in 13EB20 are expressed using the same PC24

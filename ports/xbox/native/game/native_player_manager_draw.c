@@ -1,3 +1,4 @@
+#include "native_player_board_presentation.h"
 #include "native_game_view_snapshot.h"
 #include "native_player_presentation.h"
 #include "native_menu_scene_pose.h"
@@ -307,6 +308,14 @@ static int draw_roster(struct ssx3_player_manager *m,struct ssx3_player *out[6],
  for(int32_t i=0;i<*count;i++)if(!out[i])return ENODATA;
  return 0;
 }
+static void trail_parameters(const struct ssx3_native_gameplay_state *g,const struct ssx3_renderer *r,
+ struct ssx3_player_board_trail_draw_inputs *out)
+{
+ *out=(struct ssx3_player_board_trail_draw_inputs){.disabled=g->process->player.trail_disabled_378c28,
+  .fade_count=g->world->render->player_effects_tuning.trail.fade_count,.history_limit=g->world->render->player_effects_tuning.trail.history_limit,
+  .pass_parameter=g->world->render->player_effects_tuning.trail.draw_parameter,
+  .texture_selector=(int16_t)(uint16_t)r->effect_assets->selectors[r->effect_assets->trail_selector_index]};
+}
 int ssx3_player_manager_draw(struct ssx3_player_manager *m)
 {
  if(!m||!m->constructed||!m->gameplay||!m->gameplay->world||!m->gameplay->world->render||!m->gameplay->occlusion)return EINVAL;
@@ -329,10 +338,7 @@ int ssx3_player_manager_draw(struct ssx3_player_manager *m)
  for(int32_t i=0;i<count;i++){int e=shadow_draw(roster[i],g,r);if(e){fprintf(stderr,"PLAYER_DRAW_FAILURE stage=shadow index=%d error=%d view=%u visible=%u frame=%d native=%d\n",i,e,g->views->current_view,roster[i]->effect_draw_visible,r->frame_number,r->native_error);return e;}}
  if(!g->process||!r->effect_assets)return ENODATA;
  if(r->effect_assets->trail_selector_index<0||r->effect_assets->trail_selector_index>=SSX3_EFFECT_ASSET_COUNT)return ERANGE;
- struct ssx3_player_board_trail_draw_inputs trail={.disabled=g->process->player.trail_disabled_378c28,
-  .fade_count=g->world->render->player_effects_tuning.trail.fade_count,.history_limit=g->world->render->player_effects_tuning.trail.history_limit,
-  .pass_parameter=g->world->render->player_effects_tuning.trail.draw_parameter,
-  .texture_selector=(int16_t)(uint16_t)r->effect_assets->selectors[r->effect_assets->trail_selector_index]};
+ struct ssx3_player_board_trail_draw_inputs trail;trail_parameters(g,r,&trail);
  for(int32_t i=0;i<count;i++){int e=ssx3_player_board_trail_draw(&roster[i]->physics.effects.board_trail,r,&r->owner->commands,&trail);if(e){fprintf(stderr,"PLAYER_DRAW_FAILURE stage=trail index=%d error=%d view=%u visible=%u frame=%d native=%d\n",i,e,g->views->current_view,roster[i]->effect_draw_visible,r->frame_number,r->native_error);return e;}}
  for(int32_t i=0;i<count;i++){struct ssx3_player *p=roster[i];int e=ssx3_player_color_pulse_draw(&p->physics.effects.pulse,p,g,NULL,r,&r->owner->commands);if(e){fprintf(stderr,"PLAYER_DRAW_FAILURE stage=pulse index=%d error=%d view=%u visible=%u frame=%d native=%d\n",i,e,g->views->current_view,roster[i]->effect_draw_visible,r->frame_number,r->native_error);return e;}}
  if(!g->process||!r->effect_assets)return ENODATA;
@@ -350,6 +356,9 @@ int ssx3_player_manager_draw(struct ssx3_player_manager *m)
 }
 struct ssx3_player_presentation_entry {
  struct ssx3_rider_pose rider;
+ struct ssx3_trail_sample *trail;
+ struct ssx3_wake_sample wake;
+ struct ssx3_pulse_sample pulse;
  struct ssx3_menu_scene_lifetime *owner;
  struct ssx3_menu_pose_snapshot *pose;
  uint64_t cut;
@@ -358,7 +367,8 @@ struct ssx3_player_presentation {
  struct ssx3_game_view_snapshot cameras;
  uint64_t input_row;
  unsigned submitted;
- struct ssx3_game_texture *targets[6];
+ struct ssx3_game_texture *targets[6],*effects[3];
+ struct ssx3_renderer *renderer;
  struct ssx3_player_shadow captures[6];
  uint32_t cycle;
  int error;
@@ -368,21 +378,46 @@ struct ssx3_player_presentation {
  unsigned count;
  struct ssx3_player_presentation_entry entries[6];
 };
-static void release_shadow_targets(struct ssx3_player_presentation *frame)
+static void release_view_targets(struct ssx3_player_presentation *frame)
 {
  for(unsigned i=0;i<frame->count;i++)ssx3_renderer_texture_release_reader(&frame->targets[i]);
+ for(unsigned i=0;i<3;i++)ssx3_renderer_texture_release_reader(&frame->effects[i]);
 }
 void ssx3_player_presentation_release(struct ssx3_player_presentation **slot)
 {
  if(!slot||!*slot)return;
  struct ssx3_player_presentation *frame=*slot;*slot=NULL;
- release_shadow_targets(frame);
+ release_view_targets(frame);
  while(frame->count){
   struct ssx3_player_presentation_entry *entry=&frame->entries[--frame->count];
+  ssx3_trail_sample_release(&entry->trail);
   ssx3_menu_scene_pose_release(&entry->pose);
   ssx3_menu_scene_lifetime_release(&entry->owner);
  }
  free(frame);
+}
+static int retain_effect(struct ssx3_player_presentation *frame,unsigned slot,int32_t selector)
+{
+ if(selector<0||selector>=2048)return ENODATA;
+ struct ssx3_renderer *r=frame->renderer;
+ if(frame->effects[slot])return frame->effects[slot]==r->textures.entry[selector]?0:ESTALE;
+ if(!ssx3_renderer_texture_retain_reader(r,selector,&frame->effects[slot])||!frame->effects[slot])return ENODATA;
+ return 0;
+}
+static int capture_board_effects(struct ssx3_player_presentation *frame,struct ssx3_player_presentation_entry *entry,
+ const struct ssx3_player *p,const struct ssx3_native_gameplay_state *g)
+{
+ struct ssx3_renderer *r=frame->renderer;
+ if(!r||!r->effect_assets)return ENODATA;
+ if(r->effect_assets->trail_selector_index<0||r->effect_assets->trail_selector_index>=SSX3_EFFECT_ASSET_COUNT)return ERANGE;
+ struct ssx3_player_board_trail_draw_inputs trail;trail_parameters(g,r,&trail);
+ int e=ssx3_trail_sample_capture(&p->physics.effects.board_trail,&trail,&entry->trail);if(e)return e;
+ if(entry->trail){e=retain_effect(frame,0,trail.texture_selector);if(e)return e;}
+ e=ssx3_pulse_sample_capture(p,g,entry->pose,r->effect_assets->selectors[43],&entry->pulse);if(e)return e;
+ if(entry->pulse.views){e=retain_effect(frame,1,entry->pulse.selector);if(e)return e;}
+ e=ssx3_wake_sample_capture(&p->physics.effects.board_wake,g->process->player.wake_disabled_378c38,
+  r->effect_assets->selectors[56],&entry->wake);if(e)return e;
+ return entry->wake.used>1?retain_effect(frame,2,entry->wake.selector):0;
 }
 int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32_t numerator,uint32_t denominator,
  const struct ssx3_player_presentation *last,struct ssx3_player_presentation **out,uint64_t *wake)
@@ -417,6 +452,8 @@ int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32
  struct ssx3_player_presentation *frame=calloc(1,sizeof *frame);if(!frame)return ENOMEM;
  e=ssx3_game_view_snapshot_capture(g->views,&frame->cameras);if(e)goto fail;
  if(!frame->cameras.count){e=ENODATA;goto fail;}
+ if(!g->world||!g->world->render){e=ENODATA;goto fail;}
+ frame->renderer=g->world->render->renderer;
  frame->input_row=s->input_row;
  frame->time=time;frame->numerator=numerator;frame->denominator=denominator;
  for(int32_t i=0;i<count;i++){
@@ -514,7 +551,7 @@ int ssx3_player_presentation_draw_view(struct ssx3_player_presentation *frame,st
  struct ssx3_renderer_process *rp=g->process->startup->renderer_process;
  if(!rp||!rp->initialized||!rp->renderer)return ENODATA;
  struct ssx3_renderer *r=&rp->renderer->renderer;
- if(r!=g->world->render->renderer||!r->camera_matrix||!r->camera||!r->current_draw_state||r->owner!=rp->renderer||r->native_error)return ENODATA;
+ if(r!=frame->renderer||r!=g->world->render->renderer||!r->camera_matrix||!r->camera||!r->current_draw_state||r->owner!=rp->renderer||r->native_error)return ENODATA;
  unsigned view=g->views->current_view;
  if(view>=frame->cameras.count||view!=r->current_view||frame->submitted!=((1u<<view)-1u))return EBUSY;
  if(frame->submitted&&frame->cycle!=r->frame_sequence)return ESTALE;
@@ -546,11 +583,20 @@ int ssx3_player_presentation_draw_view(struct ssx3_player_presentation *frame,st
   }
   e=shadow_publish(&frame->captures[i],r);if(e)goto failed;
  }
+ for(unsigned i=0;i<frame->count;i++){
+  e=ssx3_trail_sample_draw(frame->entries[i].trail,r,&rp->renderer->commands);if(e)goto failed;
+ }
+ for(unsigned i=0;i<frame->count;i++){
+  e=ssx3_pulse_sample_draw(&frame->entries[i].pulse,view,r,&rp->renderer->commands);if(e)goto failed;
+ }
+ for(unsigned i=0;i<frame->count;i++){
+  e=ssx3_wake_sample_draw(&frame->entries[i].wake,r,&rp->renderer->commands);if(e)goto failed;
+ }
  frame->cycle=r->frame_sequence;frame->submitted|=1u<<view;
- if(view+1==frame->cameras.count)release_shadow_targets(frame);
+ if(view+1==frame->cameras.count)release_view_targets(frame);
  goto done;
 failed:
- frame->error=e;release_shadow_targets(frame);
+ frame->error=e;release_view_targets(frame);
 done:
  for(unsigned i=0;i<frame->count;i++)ssx3_renderer_texture_release_reader(&draws[i].hold);
  return e;

@@ -472,8 +472,8 @@ Primary and secondary mesh commands can consume the same sampled Scene.
 They evaluate sparse morph deltas into command-owned storage without advancing
 the live double buffer or changing cached weights. Commands retain Scene and
 morph resources independently after release of the presentation frame.
-Live draw continues to use the original path. The whole-scene caller, camera,
-World, effects, light and shadow setup, independent host pacing, repeated draw
+Live draw continues to use the original path. The whole-scene caller, camera
+timing, World, remaining effects, independent host pacing, repeated draw
 side effects and actual GPU retirement still need integration or qualification.
 
 Each completed rider pose now includes position, orientation, shadow direction,
@@ -495,6 +495,19 @@ pacing and once-only delivery of remaining effects are open. The sampled rider
 pass has no live caller. CPU checks covered root interpolation, override cuts,
 shadow origin, projection, viewport, invalid bones and stale preparation.
 Actual split-screen, texture and audio retries remain unqualified.
+
+[Board presentation](../ports/xbox/native/game/native_player_board_presentation.h)
+captures trails, rider markers and wakes in the sampled rider frame. Trail
+colors fade in private storage and indices use separate strip and seam arrays.
+The original draw still updates its own colors and index banks. Both paths use
+the same index builder and command holds. Wakes copy the active columns and
+oldest age from the actual ring. The marker uses the sampled head and a view
+mask from the current mode. Frame texture readers cover submission through
+both views or discard. The renderer owns queued commands independently.
+Numeric checks covered the wrapped trail, every seam slot, truncation and
+invalid indices. Real wake construction, advance, emission, wrap and close
+passed at 20 and 30 columns with independent vertex copies. The sampled
+marker, live effects and GPU output remain unqualified.
 
 The optimized Debug title and lifecycle builds passed. CPU timing checks used
 60 seconds of declared deadlines per rate at 30, 60, 90, 120, 144, 165, 180 and

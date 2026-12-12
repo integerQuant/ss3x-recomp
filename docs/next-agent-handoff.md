@@ -29,8 +29,9 @@ actual save/load dispatch, seek and rollback. PC13e added a bounded rider
 presentation owner and sampled mesh commands. CPU checks passed at eight
 rates including 180 FPS. PC13f added rider visibility, lighting and shadows,
 committed camera copies and a separate audio continuation. CPU rider sampling
-and shadow math passed. No live presentation caller. Connect camera timing,
-World and effects, preserve once-only delivery and verify GPU retirement.
+and shadow math passed. PC13g added sampled trail, pulse and wake data with
+CPU trail and wake checks. No live presentation caller. Connect camera timing,
+World and remaining effects, preserve once-only delivery and verify GPU retirement.
 Remaining private drafts are unbuilt. Avoid reapplying superseded mesh changes.
 Staging and recovery paths are in ignored local context.
 Only enable 90 Hz after these contracts exist. Metro diagnostics and game,

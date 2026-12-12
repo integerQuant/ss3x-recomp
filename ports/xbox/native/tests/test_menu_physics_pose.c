@@ -1,3 +1,5 @@
+#include "native_player_board_presentation.h"
+#include "native_particle_noise.h"
 #include "native_player_shadow.h"
 #include "native_menu_physics_pose.h"
 #include "native_menu_scene_pose.h"
@@ -77,6 +79,40 @@ done:
  if(held&&held->current[0][12]!=100.0f)ok=0;
  ssx3_menu_scene_pose_release(&held);return ok;
 }
+static int board_sampling(void)
+{
+ struct ssx3_trail_sample trail={0};
+ int16_t seams[48];for(unsigned i=0;i<48;i++)seams[i]=(int16_t)i;
+ trail.colors[0][3]=0xff123456u;trail.colors[0][4]=0xffabcdefu;
+ if(ssx3_trail_sample_geometry(&trail,2,64,seams,2,0)||trail.index.strip_count!=124||
+    trail.index.wide_count!=854||trail.index.seam_count!=294||trail.index.strip!=trail.strip||
+    trail.strip[0]!=5||trail.wide[0]!=133||trail.seams[288]!=5)return 0;
+ for(unsigned i=0;i<6;i++)if(trail.colors[i][3]!=trail.colors[0][3]||
+    (trail.colors[i][3]&0xffffffu)!=0x123456u||trail.colors[i][4]!=0xffabcdefu)return 0;
+ if(ssx3_trail_sample_geometry(&trail,2,64,seams,2,64)||trail.index.wide_count)return 0;
+ seams[47]=64;if(ssx3_trail_sample_geometry(&trail,2,64,seams,2,0)!=ERANGE)return 0;
+ struct ssx3_particle_noise noise;ssx3_particle_noise_initialize(&noise);
+ struct ssx3_player_board_wake wake={0};
+ const float zero[4]={0},direction[4]={1,0,0,0},color[4]={1,1,1,1};
+ for(int player=-1;player<=0;player++){
+  struct ssx3_wake_sample sample={0};
+  if(ssx3_player_board_wake_open(&wake,player,1.0f,zero))goto fail;
+  int capacity=player<0?20:30;
+  for(int i=0;i<=capacity;i++){
+   const float point[4]={(float)i,2,3,1};
+   if(ssx3_player_board_wake_advance(&wake,0.5f,0.2f,color)||
+      ssx3_player_board_wake_emit(&wake,&noise,0.1f,point,zero,zero,direction,point,1.0f))goto fail;
+  }
+  if(ssx3_wake_sample_capture(&wake,0,56,&sample)||sample.used!=capacity||sample.cursor!=capacity-1||
+     sample.tracks!=(player<0?4:5)||sample.selector!=56||sample.age!=0.0f)goto fail;
+  for(int i=0;i<sample.tracks;i++)if(memcmp(sample.strips[i],wake.strips[i],(size_t)capacity*sizeof wake.strips[i][0]))goto fail;
+  ssx3_player_board_wake_close(&wake);
+  if(sample.strips[0][capacity-1].position[0]!=(float)capacity-5||sample.strips[0][0].position[0]!=(float)capacity-6)return 0;
+ }
+ return 1;
+fail:
+ ssx3_player_board_wake_close(&wake);return 0;
+}
 static int rider_sampling(void)
 {
  struct ssx3_rider_pose a={.valid=1,.orientation={0,0,0,1},.up={0,0,1},.position={2,0,0,1},
@@ -110,7 +146,7 @@ int ssx3_test_menu_physics_pose(void)
 {
  struct ssx3_menu_mesh_scene *scene=NULL;struct ssx3_menu_physics_pose old={0},current={0},stale={0},next={0};
  struct ssx3_menu_pose_snapshot *sample=NULL;int ok=0;
- if(!ssx3_native_numeric_thread_init()||!rider_sampling()||!ssx3_menu_mesh_scene_construct(&scene))goto done;
+ if(!ssx3_native_numeric_thread_init()||!rider_sampling()||!board_sampling()||!ssx3_menu_mesh_scene_construct(&scene))goto done;
  scene->pose_count=1;scene->pose_current=calloc(1,sizeof *scene->pose_current);scene->scaled_pose=calloc(1,sizeof *scene->scaled_pose);
  scene->bone_transforms=calloc(1,sizeof *scene->bone_transforms);scene->weight_count=2;
  scene->weights=calloc(2,sizeof *scene->weights);scene->weight_initialized=calloc(2,1);
