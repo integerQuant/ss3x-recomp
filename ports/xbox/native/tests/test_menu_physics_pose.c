@@ -1,5 +1,6 @@
 #include "native_player_ribbon_presentation.h"
 #include "native_game_view_snapshot.h"
+#include "native_grid_view_frustum.h"
 #include "native_player_board_presentation.h"
 #include "native_particle_noise.h"
 #include "native_player_shadow.h"
@@ -84,6 +85,16 @@ done:
 static int sampled_views(void)
 {
  const float basis[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
+ float lo[4],hi[4],depths[3]={1,2,8};
+ if(ssx3_grid_frustum_bounds(basis,basis,depths,lo,hi)||fabsf(lo[0]+8)>0.001f||fabsf(hi[1]-8)>0.001f||
+    fabsf(lo[2])>0.001f||fabsf(hi[2]-8)>0.001f||lo[3]!=1||hi[3]!=1)return 0;
+ float offset[16];memcpy(offset,basis,sizeof offset);offset[14]=-3;
+ if(ssx3_grid_frustum_bounds(basis,offset,depths,lo,hi)||fabsf(lo[2]-6)>0.001f||fabsf(hi[2]-32)>0.001f)return 0;
+ depths[1]=1;
+ if(ssx3_grid_frustum_bounds(basis,offset,depths,lo,hi)||fabsf(lo[2]-3)>0.001f||fabsf(hi[2]-32)>0.001f)return 0;
+ depths[2]=16;
+ if(ssx3_grid_frustum_bounds(basis,basis,depths,lo,hi)||fabsf(hi[0]-16)>0.001f||
+    fabsf(lo[1]+16)>0.001f||fabsf(hi[2]-16)>0.001f)return 0;
  struct ssx3_game_view_snapshot views={.count=2,.controller={2,2}};
  struct ssx3_game_view_history history={0};
  struct ssx3_game_view_presentation_time sample={0};

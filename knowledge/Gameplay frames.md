@@ -532,6 +532,14 @@ command references. A missing row or failed publication blocks sampling.
 CPU checks verified row selection at 180 FPS and independent ring copies.
 Live roster changes, texture rebinding and GPU retirement remain unverified.
 
+PC13k passes the scene camera snapshot to the sky transform and to World
+visibility collection. Frustum bounds use the supplied camera depths with
+the active renderer matrices. Direct callers retain their selected-view path.
+Numeric checks covered translated and identity matrices and independent
+near and far depth changes. The scene still takes its snapshot from the
+active view layout. A complete sampled scene needs the remaining particles,
+deferred work and lens updates to respect their original update cadence.
+
 The optimized Debug title and lifecycle builds passed. CPU timing checks used
 60 seconds of declared deadlines per rate at 30, 60, 90, 120, 144, 165, 180 and
 240 FPS. Each finished 5,400 physics steps. At 180 FPS the 10,800 deadlines

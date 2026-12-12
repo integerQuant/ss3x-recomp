@@ -162,6 +162,11 @@ failed:ssx3_native_gameplay_world_draw_end(draw);return EBUSY;
 }
 int ssx3_native_gameplay_world_draw_begin(struct ssx3_native_gameplay_state *g,unsigned view,struct ssx3_native_gameplay_world_draw *out)
 {
+ return ssx3_native_gameplay_world_draw_begin_camera(g,view,NULL,out);
+}
+int ssx3_native_gameplay_world_draw_begin_camera(struct ssx3_native_gameplay_state *g,unsigned view,
+ const struct ssx3_native_game_camera *selected,struct ssx3_native_gameplay_world_draw *out)
+{
  if(!g||!out||!g->world||!g->world->render||!g->occlusion||!g->views||view>=g->views->active_count||view>=2)return EINVAL;
  if(out->active||!g->world->constructing||g->world->closing)return EBUSY;
  memset(out,0,sizeof *out);out->world=g->world;
@@ -172,7 +177,12 @@ int ssx3_native_gameplay_world_draw_begin(struct ssx3_native_gameplay_state *g,u
  if(g->scene_frame.terrain_detail_valid)quality.terrain_detail=(enum ssx3_host_terrain_detail)g->scene_frame.terrain_detail;
  else if(r->graphics)ssx3_startup_native_graphics_texture_quality(r->graphics->producer,&quality);
  out->terrain_detail=(unsigned)quality.terrain_detail;
- int e=ssx3_grid_occlusion_view_selected(g->occlusion,r,camera);if(e){fprintf(stderr,"WORLD_DRAW_BEGIN_FAILURE stage=occlusion view=%u error=%d\n",view,e);return e;}
+ if(!camera->constructed||!camera->frame_ready)return EINVAL;
+ if(!selected)selected=&camera->camera;
+ float minimum[4],maximum[4];
+ int e=ssx3_grid_frustum_bounds(r->first_transform,r->camera_matrix,selected->projection,minimum,maximum);
+ if(!e)e=ssx3_grid_occlusion_view(g->occlusion,r,minimum,maximum);
+ if(e){fprintf(stderr,"WORLD_DRAW_BEGIN_FAILURE stage=occlusion view=%u error=%d\n",view,e);return e;}
  struct lens_groups groups={.occlusion=g->occlusion};memcpy(groups.matrix,r->first_transform,sizeof groups.matrix);
  ssx3_native_matrix_multiply(groups.matrix,r->camera_matrix);
  for(unsigned i=0;i<8;i++){

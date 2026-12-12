@@ -22,4 +22,7 @@ int ssx3_native_gameplay_world_draw_terrain(struct ssx3_native_gameplay_state *,
 int ssx3_native_gameplay_world_draw_objects(struct ssx3_native_gameplay_state *,const struct ssx3_native_gameplay_world_draw *);
 int ssx3_native_gameplay_world_draw_fog(struct ssx3_native_gameplay_state *,const struct ssx3_native_gameplay_world_draw *);
 void ssx3_native_gameplay_world_draw_end(struct ssx3_native_gameplay_world_draw *);
+struct ssx3_native_game_camera;
+int ssx3_native_gameplay_world_draw_begin_camera(struct ssx3_native_gameplay_state *,unsigned,
+ const struct ssx3_native_game_camera *,struct ssx3_native_gameplay_world_draw *);
 #endif

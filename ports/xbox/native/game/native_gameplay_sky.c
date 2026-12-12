@@ -68,6 +68,11 @@ int ssx3_native_gameplay_select_sky(struct ssx3_native_gameplay_state *g,int32_t
  * camera comes from the same GameViewMan as Source 12B740/12B700. */
 int ssx3_native_gameplay_draw_sky(struct ssx3_native_gameplay_state *g,struct ssx3_patch_source_world *world)
 {
+ return ssx3_native_gameplay_draw_sky_camera(g,world,NULL);
+}
+int ssx3_native_gameplay_draw_sky_camera(struct ssx3_native_gameplay_state *g,struct ssx3_patch_source_world *world,
+ const struct ssx3_native_game_camera *camera)
+{
  if(!g||!g->sky)return EINVAL;
  struct ssx3_native_sky *s=g->sky;
  if(s->draw_error)return s->draw_error;
@@ -82,7 +87,8 @@ int ssx3_native_gameplay_draw_sky(struct ssx3_native_gameplay_state *g,struct ss
  if(!r||!r->owner||!r->current_draw_state||!s->object->model)return ENODATA;
  if(!ssx3_renderer_state_scope_available(r))return EBUSY;
  float transform[16];memcpy(transform,render->identity_matrix,sizeof transform);
- memcpy(transform+12,views->cameras[views->current_view]->position,4*sizeof(float));
+ if(!camera)camera=views->cameras[views->current_view];
+ memcpy(transform+12,camera->position,4*sizeof(float));
  struct ssx3_render_state *previous=r->current_draw_state,*state=previous+1;
  *state=*previous;r->current_draw_state=state;
  state->sort_mode&=0x03ffffffu;

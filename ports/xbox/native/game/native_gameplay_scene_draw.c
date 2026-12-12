@@ -67,11 +67,11 @@ static int scene_views(struct ssx3_native_gameplay_state *g)
   if(!ssx3_renderer_set_camera_viewport(r,cameras.viewport[i],1)||!ssx3_renderer_view_stack_set(r,&rp->view,camera->view)||!ssx3_renderer_set_perspective(r,camera->projection[0],1.0f,camera->projection[2]))return r->native_error?r->native_error:EIO;
   if(!r->graphics)return ENODATA;memcpy(aa_viewport[i],r->graphics->viewport,sizeof aa_viewport[i]);
   struct ssx3_render_state *s=r->current_draw_state;s->raster=(s->raster&0xffe3ffffu)|0x40000u;s->raster=(s->raster&0xfffe7fffu)|0x18000u;s->raster=(s->raster&0xffff8a7fu)|0x680u;
-  e=ssx3_native_gameplay_draw_sky(g,&patch);if(e){fprintf(stderr,"SCENE_VIEW_FAILURE stage=sky error=%d active=%u camera_count=%u\n",e,cameras.count,views->camera_count);return e;}
+  e=ssx3_native_gameplay_draw_sky_camera(g,&patch,camera);if(e){fprintf(stderr,"SCENE_VIEW_FAILURE stage=sky error=%d active=%u camera_count=%u\n",e,cameras.count,views->camera_count);return e;}
   if(!ssx3_renderer_set_perspective(r,camera->projection[0],camera->projection[1],camera->projection[2]))return r->native_error?r->native_error:EIO;
   s->sort_mode=(s->sort_mode&0x03ffffffu)|0x10000000u;uint16_t texture=(uint16_t)r->effect_assets->selectors[selector];memcpy(&s->texture_id[1],&texture,sizeof texture);
   s->raster=(s->raster&0xfffff3ffu)|0x380u;s->flags|=0xcu;s->raster=(s->raster&0xffe3ffffu)|0x40000u;s->raster=(s->raster&0xfffe7fffu)|0x18000u;s->raster=(s->raster&0xffff8a7fu)|0x680u;s->sort_mode=(s->sort_mode&0x03ffffffu)|0x10000000u;
-  struct ssx3_native_gameplay_world_draw draw={0};e=ssx3_native_gameplay_world_draw_begin(g,i,&draw);if(e){fprintf(stderr,"SCENE_VIEW_FAILURE stage=world_begin error=%d view=%u\n",e,i);ssx3_native_gameplay_world_draw_end(&draw);return e;}draw.terrain_detail=(unsigned)quality.terrain_detail;
+  struct ssx3_native_gameplay_world_draw draw={0};e=ssx3_native_gameplay_world_draw_begin_camera(g,i,camera,&draw);if(e){fprintf(stderr,"SCENE_VIEW_FAILURE stage=world_begin error=%d view=%u\n",e,i);ssx3_native_gameplay_world_draw_end(&draw);return e;}draw.terrain_detail=(unsigned)quality.terrain_detail;
   const char *stage="effects";e=ssx3_native_gameplay_draw_effect_components(g,&effects);
   if(!e){s->sort_mode=(s->sort_mode&0x03ffffffu)|0x10000000u;stage="players";e=ssx3_player_manager_draw(g->players);}
   if(!e){stage="objects";e=ssx3_native_gameplay_world_draw_objects(g,&draw);}

@@ -67,10 +67,15 @@ static void include(float lo[4],float hi[4],__m128 value)
 int ssx3_grid_view_frustum_bounds(const struct ssx3_renderer *r,const struct ssx3_game_view *view,float lo[4],float hi[4])
 {
  if(!r||!view||!view->constructed||!view->frame_ready||!r->camera_matrix||!lo||!hi)return EINVAL;
- float m[16];memcpy(m,r->first_transform,sizeof m);ssx3_native_matrix_multiply(m,r->camera_matrix);inverse(m);
+ return ssx3_grid_frustum_bounds(r->first_transform,r->camera_matrix,view->camera.projection,lo,hi);
+}
+int ssx3_grid_frustum_bounds(const float projection[16],const float view[16],const float depths[3],float lo[4],float hi[4])
+{
+ if(!projection||!view||!depths||!lo||!hi)return EINVAL;
+ float m[16];memcpy(m,projection,sizeof m);ssx3_native_matrix_multiply(m,view);inverse(m);
  __m128 a=_mm_loadu_ps(m),b=_mm_loadu_ps(m+4),z=_mm_loadu_ps(m+8),w=_mm_loadu_ps(m+12);
- __m128 near=_mm_set1_ps(ssx3_native_original_load_store_f32(view->camera.projection[1]));
- __m128 far=_mm_set1_ps(ssx3_native_original_load_store_f32(view->camera.projection[2]));
+ __m128 near=_mm_set1_ps(ssx3_native_original_load_store_f32(depths[1]));
+ __m128 far=_mm_set1_ps(ssx3_native_original_load_store_f32(depths[2]));
  __m128 wa=add(w,a),v=multiply(add(wa,b),near);float seed[4];_mm_storeu_ps(seed,v);
  memcpy(lo,seed,3*sizeof(float));memcpy(hi,seed,3*sizeof(float));lo[3]=hi[3]=1.0f;
  include(lo,hi,multiply(sub(wa,b),near));
