@@ -12,7 +12,7 @@ struct ssx3_native_action_binding {
  int native_error;
 };
 int ssx3_native_action_binding_open(struct ssx3_native_action_binding *,
- struct ssx3_native_file_channel *,const int32_t *priority,const char *path);
+ struct ssx3_native_file_channel *,const int32_t *priority,const char *path,int method_on_lt);
 /* If a file retirement fails, keep the owner and retry this operation. */
 int ssx3_native_action_binding_close(struct ssx3_native_action_binding *);
 #endif

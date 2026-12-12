@@ -191,27 +191,26 @@ static int history_sample(const struct ssx3_game_view_history *history,uint64_t 
 {
  if(!history||!out||history->count>3||(rate!=60&&rate!=90))return EINVAL;
  const uint64_t second=1000000000;
- __uint128_t time=(__uint128_t)elapsed*60;
- if(history->count<2||time<second)return EAGAIN;
- time-=second;
- __uint128_t latest=(__uint128_t)history->elapsed[history->count-1]*60;
+ __uint128_t time=(__uint128_t)elapsed*rate;
+ uint64_t delay=rate==90?2*second:second;
+ if(history->count<2||time<delay)return EAGAIN;
+ time-=delay;
+ __uint128_t latest=(__uint128_t)history->elapsed[history->count-1]*rate;
  if(time>latest){
-  if(!source&&(time-latest)*rate>second*60)return EAGAIN;
+  if(!source&&time-latest>second)return EAGAIN;
   time=latest;
  }
  unsigned i=1;
- while(i<history->count&&time>(__uint128_t)history->elapsed[i]*60)++i;
- if(i==history->count||time<(__uint128_t)history->elapsed[i-1]*60)return EAGAIN;
+ while(i<history->count&&time>(__uint128_t)history->elapsed[i]*rate)++i;
+ if(i==history->count||time<(__uint128_t)history->elapsed[i-1]*rate)return EAGAIN;
  uint64_t span=history->elapsed[i]-history->elapsed[i-1];
  if(!span||history->elapsed[i]<history->elapsed[i-1])return EILSEQ;
- float alpha=(float)((double)(time-(__uint128_t)history->elapsed[i-1]*60)/((double)span*60));
+ float alpha=(float)((double)(time-(__uint128_t)history->elapsed[i-1]*rate)/((double)span*rate));
  const struct ssx3_game_view_snapshot *a=&history->frames[i-1],*b=&history->frames[i];
  if(a->count!=b->count||!a->count||a->count>2)return EILSEQ;
- __uint128_t step_time=time*rate;
- uint64_t step_period=60*second;
- struct ssx3_game_view_presentation_time sample={.views=*b,.step=(uint64_t)(step_time/step_period),
-  .alpha=(float)((double)(step_time%step_period)/(double)step_period)};
- sample.source_ns=history->elapsed[(time+59)/60>=history->elapsed[i]?i:i-1];
+ struct ssx3_game_view_presentation_time sample={.views=*b,.step=(uint64_t)(time/second),
+  .alpha=(float)((double)(time%second)/(double)second)};
+ sample.source_ns=history->elapsed[(time+rate-1)/rate>=history->elapsed[i]?i:i-1];
  for(unsigned j=0;j<b->count;j++){
   int e=sample_camera(&a->camera[j],&b->camera[j],history->basis,alpha,&sample.views.camera[j]);if(e)return e;
  }
@@ -229,7 +228,7 @@ int ssx3_game_view_history_frame_rate(const struct ssx3_game_view_history *histo
  if(source&&live_step&&(rate==60||rate==90)){
   __uint128_t floor=((__uint128_t)live_step*1000000000u+rate-1)/rate;
   if(floor<live_camera_ns)floor=live_camera_ns;
-  floor+=16666667u;
+  floor+=rate==90?22222223u:16666667u;
   if(floor>UINT64_MAX)return EOVERFLOW;
   if(elapsed<floor)elapsed=(uint64_t)floor;
  }

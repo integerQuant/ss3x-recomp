@@ -698,6 +698,11 @@ int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32
   if(e)goto fail;
   e=presentation_entry(frame,(unsigned)i,p,m);if(e)goto fail;
   e=capture_board_effects(frame,entry,p,&effects->riders[i]);if(e)goto fail;
+  if(!i&&ssx3_frame_profile_enabled()&&(a->submode==5||b->submode==5||a->settle||b->settle))
+   ssx3_frame_profile_log("NATIVE_AIR_SAMPLE epoch=%llu cut=%llu physics=%u source=%u slot=%llu step=%llu alpha_ppm=%u mode=%u clip=%u settle=%u\n",
+    (unsigned long long)latest->epoch,(unsigned long long)history->cut,s->physics_hz,(unsigned)source,
+    (unsigned long long)time.slot,(unsigned long long)sample.step,(unsigned)(sample.alpha*1000000.0f),
+    b->submode,b->clip,b->settle);
  }
  struct ssx3_game_view_snapshot checked;
  e=ssx3_player_presentation_cameras(frame,g,&checked);if(e)goto fail;

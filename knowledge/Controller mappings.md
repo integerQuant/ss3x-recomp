@@ -24,33 +24,35 @@ RB to Black, LT to the left trigger and RT to the right trigger.
 | Balance on a rail | Left stick left/right | Left stick or D-pad left/right with RT released |
 | Spin on a rail | D-pad left/right | Left stick or D-pad up/down with little sideways input |
 | Balance a handplant | Left stick left/right | Left stick or D-pad left/right |
-| Tweak a grab | LT | LT |
+| Tweak a grab or perform an eligible Über trick | X | LT |
 | Über grind inputs 1 through 4 | B, Y, RT, LT | B, Y, A, X |
 | Reset path | Back or View | Same |
 | Pause | Start or Menu | Same |
 
 ## Grabs
 
-Press the listed buttons together in the air. The names follow the labels in
-the game maps. The current trick set and rider state determine the animation.
+On **Default**, holding X through takeoff keeps the modifier held. X alone
+leaves the board free. Press LT for Method and hold X with LT to tweak it.
+The rider's trick set and current boost state determine which moves are available.
+Press the buttons in each combination together.
 
 | Grab | Default | Pro |
 | --- | --- | --- |
-| Method | X | X |
+| Method | LT | X |
 | Mute | Y | Y |
 | Stalefish | RT | A |
 | Indy | B | B |
-| Nose | X + RT | X + Y |
-| Melancholy | X + Y | X + A |
-| Stiffy | X + B | X + B |
+| Nose | LT + RT | X + Y |
+| Melancholy | LT + Y | X + A |
+| Stiffy | LT + B | X + B |
 | Lein | Y + RT | Y + A |
 | Swiss Cheese | Y + B | Y + B |
 | Tail | RT + B | A + B |
-| Stalemasky | X + Y + RT | X + Y + A |
-| Seatbelt | X + Y + B | X + Y + B |
-| Chicken Salad | X + RT + B | X + A + B |
+| Stalemasky | LT + Y + RT | X + Y + A |
+| Seatbelt | LT + Y + B | X + Y + B |
+| Chicken Salad | LT + RT + B | X + A + B |
 | Spaghetti | Y + RT + B | Y + A + B |
-| Shifty | X + Y + RT + B | X + Y + A + B |
+| Shifty | LT + Y + RT + B | X + Y + A + B |
 
 ## Menus, camera and Replay
 
@@ -71,6 +73,7 @@ or camera mode.
 The [SDL controller reader](../ports/xbox/native/game/native_controller.c)
 and [input sampler](../ports/xbox/native/game/native_input_sample.c) supply the
 [game action owner](../ports/xbox/native/game/native_game_action_owner.c).
-The tables follow the original US Xbox files `data/config/input.map` and
-`data/config/input2.map`. The [controller options](../ports/xbox/native/game/native_fe_controller_options.c)
+The native [Default air bindings](Controller%20input.md#boost-binding)
+swap X and LT for the grab combinations and modifier in `data/config/input.map`.
+Pro uses the original `data/config/input2.map` expressions. The [controller options](../ports/xbox/native/game/native_fe_controller_options.c)
 select a scheme for each player. The launcher leaves that setting to the game.

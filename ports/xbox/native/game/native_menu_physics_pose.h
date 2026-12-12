@@ -8,8 +8,9 @@ struct ssx3_rider_pose {
  unsigned valid,override;
 };
 int ssx3_rider_pose_sample(const struct ssx3_rider_pose *,const struct ssx3_rider_pose *,float,struct ssx3_rider_pose *);
-struct ssx3_menu_physics_pose {struct ssx3_rider_pose rider;struct ssx3_native_physics_stamp time;uint64_t cut;struct ssx3_menu_pose_snapshot *pose;float scale[4];};
+struct ssx3_menu_physics_pose {struct ssx3_rider_pose rider;struct ssx3_native_physics_stamp time;uint64_t cut;struct ssx3_menu_pose_snapshot *pose,*display;float scale[4];unsigned submode,clip,settle;};
 struct ssx3_menu_physics_history {struct ssx3_menu_physics_pose current,previous,older;uint64_t cut;};
+int ssx3_menu_physics_pose_settle(const struct ssx3_menu_physics_pose *,struct ssx3_menu_physics_pose *);
 int ssx3_menu_scene_physics_prepare(struct ssx3_menu_mesh_scene *,const struct ssx3_native_physics_stamp *,struct ssx3_menu_physics_pose *);
 int ssx3_menu_scene_physics_admit(struct ssx3_menu_mesh_scene *,const struct ssx3_menu_physics_pose *);
 void ssx3_menu_scene_physics_commit(struct ssx3_menu_mesh_scene *,struct ssx3_menu_physics_pose *);

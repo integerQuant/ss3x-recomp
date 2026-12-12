@@ -4,6 +4,7 @@
 #include "native_gameplay_replay_ui.h"
 #include "native_gameplay_replay_save.h"
 #include "native_replay_timeline.h"
+#include "native_replay_timed_state.h"
 #include "native_gameplay_state_transition.h"
 #include "native_hud_notice.h"
 #include "native_game_configuration.h"
@@ -1337,6 +1338,16 @@ int ssx3_gameplay_hud_ready_pending(struct ssx3_native_gameplay_state *g)
  }
  return 0;
 }
+static int request_results_exit(struct ssx3_native_gameplay_state *g)
+{
+ struct ssx3_native_replay *r=g->replay;
+ if(!r->statistics_gate_60c||r->input_gate_601||!r->timed_return||!r->saved_frame)return ESTALE;
+ int pending=r->timed_position->stop_requested;
+ int e=ssx3_replay_timed_request_stop(g);if(e)return e;
+ if(!pending)fprintf(stderr,"REPLAY_RESULTS_EXIT tick=%u step=%llu state=%d selection=%d\n",
+  g->players->tick,(unsigned long long)g->schedule.committed,r->state,g->process->hud.screen_selection);
+ return 0;
+}
 static int screen9_replay_stop(struct screen9 *s,int *consumed)
 {
  struct ssx3_native_replay_stop_outcome result={0};int e=ssx3_native_replay_stop_continue(s->game->replay,s->game,s,&result);
@@ -1439,6 +1450,8 @@ int ssx3_gameplay_hud_ready_tick(struct ssx3_native_gameplay_state *g)
  }
  if(p->screen_selection==1&&head&&(((struct screen9 *)head)->kind==10||((struct screen9 *)head)->kind==11||((struct screen9 *)head)->kind==22)){
   struct screen9 *s=(void *)head;unsigned command=s->result10_command;int e=0;
+  if(g->replay->timed_position&&g->replay->timed_position->domain&&
+     (command==2||(s->kind!=22&&(command==1||command==3||command==6))))return request_results_exit(g);
   if(command==6&&s->kind!=22)return result_replay_start(s);
   if(command==5||command==8){struct ssx3_ui_context *created=NULL;
    if(command==5)p->choice_from_pause=0;
@@ -1448,7 +1461,11 @@ int ssx3_gameplay_hud_ready_tick(struct ssx3_native_gameplay_state *g)
   if((command!=1&&command!=2&&command!=3)||(s->kind==22&&command!=2))return ENOTSUP;
   if(s->result10_stop_error)return s->result10_stop_error;
   if(!s->result10_stop_done){int consumed=0;e=screen9_replay_stop(s,&consumed);
-   if(consumed)s->result10_stop_done=1;if(e){if(!s->result10_stop_pending)s->result10_stop_error=e;return e;}
+   if(consumed){
+    s->result10_stop_done=1;
+    fprintf(stderr,"REPLAY_RESULTS_STOP command=%u state=%d error=%d\n",command,g->replay->state,e);
+   }
+   if(e){if(!s->result10_stop_pending)s->result10_stop_error=e;return e;}
    if(!consumed){s->result10_stop_error=EIO;return EIO;}}
   if(command==2){p->screen_selection=4;return 0;}
   if(command==3){struct ssx3_ui_context *created=NULL;e=ssx3_gameplay_world_map_open_results(g,&created);if(!e)p->screen_selection=0;return e;}
@@ -1460,6 +1477,7 @@ int ssx3_gameplay_hud_ready_tick(struct ssx3_native_gameplay_state *g)
   p->screen_selection=2; /* actual kind9 dispatch, C6282 */
   return 0;
  }
+ if(g->replay->timed_position&&g->replay->timed_position->domain)return request_results_exit(g);
  p->screen_selection=0;
  g->hud_stop.stage=1;return hud_final_stop(g);
 }

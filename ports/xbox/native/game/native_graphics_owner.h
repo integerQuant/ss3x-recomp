@@ -32,7 +32,7 @@ struct ssx3_graphics {
     struct ssx3_graphics_tex_cache_entry tex_cache[SSX3_GRAPHICS_TEX_CACHE_SIZE];
     uint64_t tex_cache_clock;
     unsigned tex_cache_count;
-    uint64_t profile_flush_batches,profile_flush_packets,profile_flush_reason[5];
+    uint64_t profile_flush_batches,profile_flush_packets,profile_flush_reason[5],profile_mixed_batches;
     uint64_t profile_cache_hits,profile_cache_misses,profile_cache_evictions;
     unsigned profile_cache_max;
     struct ssx3_native_surface *color_target, *depth_target;

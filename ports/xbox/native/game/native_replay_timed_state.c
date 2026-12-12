@@ -333,6 +333,18 @@ int ssx3_replay_timed_stop(struct ssx3_native_gameplay_state *g,enum ssx3_replay
  return 0;
 }
 
+int ssx3_replay_timed_request_stop(struct ssx3_native_gameplay_state *g)
+{
+ if(!g||!g->players||!g->replay)return EINVAL;
+ struct ssx3_native_replay *r=g->replay;
+ struct ssx3_replay_timed_state *o=r->timed_position;
+ struct ssx3_gameplay_schedule *s=&g->schedule;
+ if(!o||o->domain!=&g->players->domain_timing||o->domain->owner!=s||o->domain->playback!=o||
+    r->seek||r->timeline||r->timed_request||!s->active||!s->row_active||!o->domain->clock.paused||
+    s->aborting||s->releasing||s->error||s->running||s->stage||
+    o->cursor!=r->physical_inputs.cursor||o->recorded_cutoff)return ESTALE;
+ o->stop_requested=1;return 0;
+}
 int ssx3_replay_timed_frame(struct ssx3_native_gameplay_state *g)
 {
  if(!g||!g->players||!g->replay)return EINVAL;

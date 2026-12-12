@@ -1,12 +1,60 @@
 #include "native_input_delivery.h"
+#include "native_player_input.h"
+#include "native_action_codegen.h"
+#include <stdio.h>
 #include "native_ui_input.h"
 #include "native_control_snapshot.h"
 #include "native_input_consumer.h"
 #include "native_replay_owner.h"
 #include "native_replay_timed_state.h"
+#include "native_gameplay_owner.h"
+#include "native_player_manager.h"
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
+static int check_air_map(const struct ssx3_native_action_map *map,unsigned pro)
+{
+ static const unsigned buttons[2][4]={{14,11,15,9},{10,11,8,9}};
+ static const unsigned order[2][16]={{255,0,1,5,2,4,7,10,3,6,8,11,9,12,13,14},
+                                    {255,0,1,4,2,5,7,10,3,6,8,11,9,12,13,14}};
+ struct ssx3_native_game_controls controls={.count=24};
+ struct ssx3_native_ui_controller input={.actions=map,.controls=&controls};
+ struct ssx3_replay_input_record packet;
+ const struct ssx3_native_game_control down={.pressed=1,.active=1,.value=1};
+ unsigned boost=pro?14:10;
+ controls.controls[boost]=down;
+ if(ssx3_player_input_encode(&input,0,&packet)||((packet.first>>14)&63)!=12)return 0;
+ controls.controls[boost].pressed=0;
+ if(ssx3_player_input_encode(&input,5,&packet)||((packet.first>>16)&255)!=255||!(packet.first&(1u<<14)))return 0;
+ memset(controls.controls,0,sizeof controls.controls);
+ controls.controls[buttons[pro][0]]=down;
+ if(ssx3_player_input_encode(&input,0,&packet)||((packet.first>>14)&63)!=16)return 0;
+ for(unsigned mask=0;mask<16;mask++)for(unsigned tweak=0;tweak<2;tweak++){
+  memset(controls.controls,0,sizeof controls.controls);
+  for(unsigned i=0;i<4;i++)if(mask&(1u<<i))controls.controls[buttons[pro][i]]=down;
+  if(tweak)controls.controls[boost]=down;
+  for(int mode=4;mode<=5;mode++){
+   if(ssx3_player_input_encode(&input,mode,&packet)||((packet.first>>16)&255)!=order[pro][mask]||
+      (mode==5&&((packet.first>>14)&1)!=tweak))return 0;
+  }
+ }
+ return 1;
+}
+int ssx3_test_air_controls(const char *path,unsigned pro)
+{
+ if(!path||pro>1)return 0;
+ FILE *file=fopen(path,"rb");if(!file)return 0;
+ struct ssx3_native_action_map map={0};
+ struct ssx3_action_parser *parser=calloc(1,sizeof *parser);
+ unsigned char *data=NULL;int ok=0;
+ if(!parser||fseek(file,0,SEEK_END))goto done;
+ long size=ftell(file);if(size<=0||fseek(file,0,SEEK_SET))goto done;
+ data=malloc((size_t)size);if(!data||fread(data,1,(size_t)size,file)!=(size_t)size)goto done;
+ ssx3_action_parser_initialize(parser,data,(size_t)size);
+ ok=ssx3_action_parse_program(parser)&&ssx3_action_compile_map(parser,&map,!pro)&&check_air_map(&map,pro);
+done:
+ ssx3_native_action_close(&map);free(parser);free(data);fclose(file);return ok;
+}
 static int held_matches(const struct ssx3_native_game_controls *actual,const struct ssx3_native_game_controls *source)
 {
  if(actual->count!=source->count)return 0;
@@ -163,13 +211,40 @@ static int packet_history(void)
 done:
  free(bytes);ssx3_replay_timing_close(&s);ssx3_replay_timing_close(&decoded);return ok;
 }
+static int timed_results_stop(void)
+{
+ struct ssx3_native_gameplay_state *g=calloc(1,sizeof *g);
+ struct ssx3_player_manager *m=calloc(1,sizeof *m);
+ struct ssx3_replay_timed_state *o=calloc(1,sizeof *o);
+ struct ssx3_native_replay replay={0};int ok=0;
+ if(!g||!m||!o||ssx3_native_replay_construct(&replay))goto done;
+ g->players=m;g->replay=&replay;
+ g->schedule.active=1;g->schedule.row_active=1;
+ o->domain=&m->domain_timing;o->domain->owner=&g->schedule;o->domain->playback=o;
+ replay.timed_position=o;replay.state=1;replay.statistics_gate_60c=1;
+ if(ssx3_replay_timed_request_stop(g)!=ESTALE||o->stop_requested)goto done;
+ o->domain->clock.paused=1;
+ m->physics_since_legacy=1;m->physics_steps=o->step.step=599;m->tick=o->step.legacy_tick=400;
+ o->boundary=SSX3_REPLAY_ROW;replay.reset_480=400;replay.reset_3c8=600;
+ if(ssx3_replay_timed_request_stop(g)||!o->stop_requested||o->retire||replay.state!=1||
+    ssx3_replay_timed_frame(g)||!o->suffix_pending||o->retire||ssx3_replay_timed_request_stop(g))goto done;
+ m->physics_since_legacy=0;++m->tick;
+ if(ssx3_replay_timed_suffix(g)||o->suffix_pending||!o->retire||replay.reset_480!=401||replay.state!=3)goto done;
+ o->retire=o->stop_requested=0;g->schedule.suspended=1;
+ if(ssx3_replay_timed_request_stop(g)||ssx3_replay_timed_frame(g)||!o->retire||replay.reset_480!=401)goto done;
+ ok=1;
+done:
+ replay.timed_position=NULL;
+ if(replay.constructed&&ssx3_native_replay_close(&replay))ok=0;
+ free(o);free(m);free(g);return ok;
+}
 int ssx3_test_replay_input_origin(void)
 {
  struct ssx3_native_replay replay={0};struct ssx3_replay_input_channel *channel=NULL,*second_channel=NULL;
  struct ssx3_native_replay_input_outcome outcome={0};
  const struct ssx3_replay_input_record live={UINT32_C(0x12345000),UINT32_C(0x34567890)};
  struct ssx3_replay_input_record packet=live;int ok=0;
- if(!packet_history()||ssx3_native_replay_construct(&replay)||ssx3_replay_input_history_acquire(&replay.input,&channel)||!channel)goto done;
+ if(!packet_history()||!timed_results_stop()||ssx3_native_replay_construct(&replay)||ssx3_replay_input_history_acquire(&replay.input,&channel)||!channel)goto done;
  if(ssx3_native_replay_input_typed(&replay,channel,&packet,&outcome)||!outcome.source_selected||memcmp(&packet,&live,sizeof packet))goto done;
  if(ssx3_native_replay_frame_admit90(&replay))goto done;
  for(int state=0;state<=15;state++){

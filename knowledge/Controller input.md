@@ -56,19 +56,22 @@ remain unqualified. No further game runs are planned; see [gameplay status](Game
 
 ## Boost binding
 
-The owner requests the default boost button to remain X, with the Uber board-grab
-modifier on LT. The authentic default action map already separates BoostPressed/
-BoostHeld from Tweak: boost uses X and Tweak uses the left trigger. The native
-input encoder writes Tweak into the airborne packet's held bit; trick progression
-uses that bit for its modified/Uber phases alongside the selected trick action.
-Face-button trick selection remains separate from the modifier.
+The original Default map used X for both boost and Method. Holding boost
+through takeoff could select a grab. At the owner's request, the
+[action compiler](../ports/xbox/native/game/native_action_codegen.c) exchanges
+X and LT in every positive and negative term of the 15 Default grab expressions
+and in Tweak. Ground boost stays on X and left punch stays on LT. Pro retains
+its original expressions. Menu input, raw device events and Replay packet
+fields are unchanged. See [both presets](Controller%20mappings.md).
 
-The action owner now retains each original map's own boost expressions. The
-incorrect native override that copied the alternate layout's left-trigger boost
-expressions into the default layout is removed. Jump, menus, trick selection and
-encoded Replay packet meaning retain their original paths. No raw SDL button
-swap or user-save edit is needed. Source review and production-title
-compilation passed. Physical 8BitDo trigger/Uber behavior remains unqualified.
+The [input encoder](../ports/xbox/native/game/native_player_input.c) reads
+the first matching grab in modes 4 and 5. Mode 5 also supplies the held
+modifier to [trick progression](../ports/xbox/native/game/native_player_air_frame.c).
+The modifier alone cannot select a grab. With an active grab, the game uses
+the trick group, rider loadout and current effects to choose the next clip.
+The CPU check compiled both Xbox maps and checked boost, punch, held boost
+across takeoff and every grab with and without the modifier. Physical
+controller and Über trick qualification remain open.
 
 ## Cross-rate observations
 

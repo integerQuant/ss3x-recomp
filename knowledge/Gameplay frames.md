@@ -531,16 +531,30 @@ invalid indices. Real wake construction, advance, emission, wrap and close
 passed at 20 and 30 columns with independent vertex copies. The sampled
 marker, live effects and GPU output remain unqualified.
 
-PC13h repaired the missing board capture call during frame acquisition.
+### Airborne presentation
+
 [Camera history](../ports/xbox/native/game/native_game_view_frame.c) stores
-complete view sets at the physics step each camera observed. The sampled
-pass uses 1/60 second of history for both cameras and riders. It holds the
-last camera across short gaps. After drawing live, a delayed sample cannot
-precede that live pose. Scripted intros draw from the live scene. Three completed
-poses cover both adjacent 90 Hz intervals. Cuts and missing brackets require
-new history. Sampling avoids advancing camera control or shake. CPU checks
-covered 1,795 two-view samples across ten seconds at 180 FPS, both rider
-intervals and changes in camera layout. Whole-scene submission remains open.
+each view at the physics step it observed. At 90 Hz cameras can arrive one
+or two steps apart. Regular and extra draws sample both camera and rider two
+steps behind, about 22.2 ms. At 60 Hz they keep one step of history. A live
+fallback sets a lower bound for reentry. Cuts require fresh history. Scripted
+intros keep their live view.
+
+The [pose history](../ports/xbox/native/game/native_menu_physics_pose.c)
+keeps the completed physics snapshot intact. On return to a neutral or
+landing clip and on ground contact, it also stores a display pose eased over
+four steps at 60 Hz or six at 90 Hz. The previous display pose follows the
+rider's translation and rotation. On the first ground step it follows only
+translation because the rotation exit has already applied the spin to the
+rider. A detached board, incompatible skeleton, scale change or history cut
+prevents carryover. Rendering samples both endpoints using the same time as
+the view. The CPU checks cover fixed-speed camera and rider progression from
+60 to 240 FPS, turns, landing and retained snapshots after cuts.
+
+The debug profile records the first rider's airborne and return sample time
+in `NATIVE_AIR_SAMPLE`. Check the held and backward counts across adjacent
+draws. An unavailable optional blend records `NATIVE_AIR_BLEND_SKIP` and
+leaves the completed pose available.
 
 [Air and boost samples](../ports/xbox/native/game/native_player_ribbon_presentation.h)
 build bounded vertex copies from the available rings and sampled hips,

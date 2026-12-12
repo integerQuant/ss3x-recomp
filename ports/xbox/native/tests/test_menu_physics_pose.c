@@ -20,6 +20,7 @@
 #include "native_player_shadow.h"
 #include "native_menu_physics_pose.h"
 #include "native_menu_scene_pose.h"
+#include "native_mesh_palette_asset.h"
 #include "native_menu_mesh_scene.h"
 #include "native_renderer_numeric.h"
 #include "native_player_owner.h"
@@ -315,23 +316,23 @@ static int sampled_views(void)
    }
    if(ssx3_game_view_history_publish(&history,&views,now,basis))return 0;
   }
-  if(frame<6)continue;
+  if(frame<8)continue;
   if(ssx3_game_view_history_frame(&history,now,frame%3==0,frame/2,1,16666667,&sample))return 0;
-  if(sample.source_ns!=(((frame-3)/3)*1000000000+59)/60)return 0;
-  if(sample.step!=(frame-3)/2||fabsf(sample.alpha-((frame-3)%2)*0.5f)>0.000001f)return 0;
+  if(sample.source_ns!=(((frame-4)/3)*1000000000+59)/60)return 0;
+  if(sample.step!=(frame-4)/2||fabsf(sample.alpha-((frame-4)%2)*0.5f)>0.000001f)return 0;
   if(frame/2-sample.step==2)++earlier;else if(frame/2-sample.step==1)++later;else return 0;
   for(unsigned i=0;i<2;i++){
    struct ssx3_native_game_camera *c=&sample.views.camera[i];
-   if(fabsf(c->position[0]-(float)(frame-3+10*i))>0.0002f||fabsf(c->orientation[3])!=1.0f||
-      fabsf(c->projection[0]-(1.0f+(float)(frame-3)*0.0001f))>0.000001f||!isfinite(c->view[12]))return 0;
+   if(fabsf(c->position[0]-(float)(frame-4+10*i))>0.0002f||fabsf(c->orientation[3])!=1.0f||
+      fabsf(c->projection[0]-(1.0f+(float)(frame-4)*0.0001f))>0.000001f||!isfinite(c->view[12]))return 0;
   }
  }
- if(!earlier||!later||history.count!=3||ssx3_game_view_history_publish(&history,&views,1,basis)!=ERANGE)return 0;
+ if(!earlier||later||history.count!=3||ssx3_game_view_history_publish(&history,&views,1,basis)!=ERANGE)return 0;
  if(ssx3_game_view_history_sample(&history,UINT64_MAX,&sample)!=EAGAIN)return 0;
- if(ssx3_game_view_history_frame(&history,10022222222ULL,0,901,0,0,&sample)||
+ if(ssx3_game_view_history_frame(&history,10022222223ULL,0,901,0,0,&sample)||
     sample.step!=900||sample.alpha!=0||sample.source_ns!=10000000000ULL)return 0;
  if(ssx3_game_view_history_frame(&history,10033333334ULL,0,902,0,0,&sample)!=EAGAIN)return 0;
- if(ssx3_game_view_history_frame(&history,10022222222ULL,1,901,0,0,&sample)||
+ if(ssx3_game_view_history_frame(&history,10022222223ULL,1,901,0,0,&sample)||
     sample.step!=900||sample.alpha!=0||sample.source_ns!=10000000000ULL||sample.views.camera[1].position[0]!=1810)return 0;
  if(ssx3_game_view_history_frame(&history,10000000000ULL,1,900,899,0,&sample)||sample.step!=899||
     ssx3_game_view_history_frame(&history,10000000000ULL,1,900,0,10000000000ULL,&sample)!=EAGAIN)return 0;
@@ -368,7 +369,8 @@ static int coupled_views(void)
    struct ssx3_game_view_presentation_time sample;
    if(ssx3_game_view_history_frame_rate(&history,now,source,physics,completed,0,0,&sample))return 0;
    double position=(double)sample.step+sample.alpha;
-   if(position<prior||fabs(position-sample.views.camera[0].position[0]-5)>0.0001)return 0;
+   if((prior&&fabs(position-prior-(double)physics/rate)>0.00001)||
+      fabs(position-sample.views.camera[0].position[0]-5)>0.0001)return 0;
    prior=position;
   }
  }
@@ -397,11 +399,12 @@ static int sampled_view_rates(void)
    uint64_t completed=(__uint128_t)now*physics/second;
    struct ssx3_game_view_presentation_time sample;
    if(ssx3_game_view_history_frame_rate(&history,now,0,physics,completed,0,0,&sample))return 0;
-   __uint128_t time=((__uint128_t)now*60-second)*physics;
-   uint64_t period=60*second;
+   uint64_t delay=physics==90?2:1;
+   __uint128_t time=(__uint128_t)now*physics-delay*second;
+   uint64_t period=second;
    if(sample.step!=(uint64_t)(time/period)||
       fabsf(sample.alpha-(float)((double)(time%period)/(double)period))>0.000001f||
-      fabsf(sample.views.camera[0].position[0]-(float)((double)now/second-1.0/60.0))>0.00001f)return 0;
+      fabsf(sample.views.camera[0].position[0]-(float)((double)now/second-(double)delay/physics))>0.00001f)return 0;
   }
  }
  return 1;
@@ -586,6 +589,40 @@ static int wide_hud(void)
  }
  return 1;
 }
+static int trick_return(struct ssx3_menu_mesh_scene *scene,unsigned rate,unsigned landing)
+{
+ struct ssx3_menu_physics_pose record={0},a={0},b={0};
+ struct ssx3_menu_pose_snapshot *sample=NULL;
+ struct ssx3_native_physics_stamp time={.owner=1,.epoch=3,.rate=rate,.legacy_tick=9};
+ unsigned span=rate==90?6:4;
+ int ok=0;
+ if(ssx3_menu_scene_physics_cut(scene))return 0;
+ for(unsigned i=0;i<=span;i++){
+  time.step=i+1;
+  float x=10.0f*i;
+  float bone[8]={i?x:landing?-1:1,0,0,1,0,0,i||landing?1:0,i||landing?0:1};
+  memcpy(scene->bone_transforms[0],bone,sizeof bone);
+  if(!ssx3_menu_scene_update_pose_matrices(scene)||ssx3_menu_scene_physics_prepare(scene,&time,&record))goto done;
+  record.rider.valid=1;record.rider.position[0]=x;record.rider.orientation[i?2:3]=1;
+  record.submode=i&&landing?0:5;record.clip=i?0x11fu:0x10du;
+  if(ssx3_menu_physics_pose_settle(&scene->physics_history.current,&record))goto done;
+  if(i&&i<span){
+   float t=(float)i/span,expected=x-(1-t)*(1-t)*(1+2*t);
+   if(!record.display||record.settle!=i||fabsf(record.display->bones[0][0]-expected)>0.0001f||
+      fabsf(fabsf(record.display->bones[0][6])-1)>0.0001f||record.pose->bones[0][0]!=x||
+      record.pose!=scene->pose_snapshot||scene->bone_transforms[0][0]!=x)goto done;
+  }else if(record.display||record.settle)goto done;
+  ssx3_menu_scene_physics_commit(scene,&record);if(record.pose)goto done;
+  if(i==2&&ssx3_menu_scene_physics_pair(scene,&a,&b))goto done;
+ }
+ if(ssx3_menu_scene_physics_cut(scene)||!a.display||!b.display||
+    ssx3_menu_physics_sample(&a,&b,0.5f,&sample)||
+    fabsf(sample->bones[0][0]-(a.display->bones[0][0]+b.display->bones[0][0])*0.5f)>0.0001f)goto done;
+ ok=1;
+done:
+ ssx3_menu_scene_pose_release(&sample);ssx3_menu_physics_pose_release(&record);
+ ssx3_menu_physics_pose_release(&a);ssx3_menu_physics_pose_release(&b);return ok;
+}
 int ssx3_test_menu_physics_pose(void)
 {
  struct ssx3_menu_mesh_scene *scene=NULL;struct ssx3_menu_physics_pose old={0},current={0},stale={0},next={0};
@@ -622,6 +659,9 @@ int ssx3_test_menu_physics_pose(void)
   fabsf(sample->bones[0][0]-5.0f)>0.00001f||fabsf(sample->bones[0][6]-0.70710678f)>0.0001f||
   fabsf(sample->bones[0][7]-0.70710678f)>0.0001f||fabsf(sample->weights[0]-0.5f)>0.00001f||
   fabsf(sample->scaled[0][12]-10.0f)>0.0001f)goto done;
+ float reference[16];
+ ssx3_native_mesh_local_transform(reference,sample->bones[0],sample->bones[0]+4);
+ for(unsigned i=0;i<16;i++)if(fabsf(reference[i]-sample->current[0][i])>0.000001f)goto done;
  ssx3_menu_scene_pose_release(&sample);
  if(ssx3_menu_physics_sample(&old,&current,NAN,&sample)!=EINVAL||sample)goto done;
  time.step=3;if(ssx3_menu_scene_physics_prepare(scene,&time,&stale))goto done;
@@ -671,6 +711,7 @@ int ssx3_test_menu_physics_pose(void)
  }
  time.step=1;if(ssx3_menu_scene_physics_prepare(scene,&time,&stale)||ssx3_menu_scene_physics_admit(scene,&stale)!=ESTALE)goto done;
  ssx3_menu_physics_pose_release(&stale);
+ if(!trick_return(scene,60,0)||!trick_return(scene,60,1)||!trick_return(scene,90,0)||!trick_return(scene,90,1))goto done;
  ssx3_menu_mesh_scene_close(scene);
  if(old.pose->bones[0][0]!=0.0f||current.pose->bones[0][0]!=10.0f||
     ssx3_menu_physics_sample(&old,&current,0.5f,&sample)||fabsf(sample->bones[0][0]-5.0f)>0.0001f)goto done;

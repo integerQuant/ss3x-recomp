@@ -65,6 +65,32 @@ and the pair `REPLAY_LOOP_ROLLBACK` and `REPLAY_LOOP_RECOVERED`. Verify both
 normal playback and return with owner evidence. A rollback is still a
 playback defect.
 
+## Next Event during results playback
+
+The next owner trace reached automatic playback. Choosing Next Event stopped
+the UI update with `EBUSY` while Replay was playing, before restoration began.
+[Results](../ports/xbox/native/game/native_gameplay_screen9.c) tried to stop
+the timeline while the physics scheduler still owned the playback position.
+
+Results now keeps the selected command and requests a stop at the paused
+input boundary. [Timed playback](../ports/xbox/native/game/native_replay_timed_state.c)
+finishes any pending row, then the scheduler releases the physics owners.
+The next UI update can restore the saved state and dispatch the command.
+The same rule covers results restart, map, Replay and final HUD exits.
+The CPU check covers stale ownership, repeated requests, pending completion
+and a suspended row. Check `REPLAY_RESULTS_EXIT` and `REPLAY_RESULTS_STOP`
+against an owner run through the next event.
+
+## Airborne motion and landing
+
+At 90 Hz a single 60 Hz interval of presentation delay could leave the camera
+short of a second sample for part of a physics step. The renderer held the
+newest sample until another camera arrived. [Presentation timing](Gameplay%20frames.md#airborne-presentation)
+now covers the largest regular gap. An abrupt return to a resting clip
+or ground pose also gets a short visual blend. Input, contact, animation
+events and scoring retain their simulation timing. Owner review of fast
+spins and landings is pending.
+
 ## Replay restore and draw storage
 
 Replay must validate the recorded state before selecting a course handler.
@@ -226,11 +252,11 @@ last changes and live recovery remains open.
   real input sampling and close borrowed timer/callback owners explicitly.
   [Timing](Gameplay%20frames.md#exact-deadline-ownership) records the intentional
   first-tick/global-debt changes and incomplete gameplay qualification.
-- Restore each original control map's own boost expressions. The mistaken native
-  override moved default boost from X to LT; the owner specifies X boost and LT
-  for the Uber board-grab modifier. The original Tweak-to-airborne-held-bit path
-  remains separate from face-button trick selection. [Controller input](Controller%20input.md#boost-binding)
-  owns implementation and physical qualification.
+- Restore each original control map's own boost expressions. The mistaken
+  override moved Default boost from X to LT. The owner's later air layout
+  keeps X boost and moves Method to LT. [Controller input](Controller%20input.md#boost-binding)
+  covers the full grab swap and qualification.
+
 - Restore the omitted Pause opening instrument through the existing Sound voice
   and monitor path after real pause completion. Preserve exactly-once submission,
   uncertain admission and retirement errors. [Pause](Pause%20and%20return.md#opening-sound)

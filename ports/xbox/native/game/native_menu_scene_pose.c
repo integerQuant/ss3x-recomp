@@ -180,16 +180,19 @@ int ssx3_pose_sample_quaternion(const float a[4],const float b[4],float alpha,fl
  double qa[4],qb[4],aa=0.0,bb=0.0,dot=0.0;
  for(unsigned i=0;i<4;i++){if(!isfinite(a[i])||!isfinite(b[i]))return EDOM;qa[i]=a[i];qb[i]=b[i];aa+=qa[i]*qa[i];bb+=qb[i]*qb[i];}
  if(!(aa>0.0)||!(bb>0.0)||!isfinite(aa)||!isfinite(bb))return EDOM;
- aa=sqrt(aa);bb=sqrt(bb);
- for(unsigned i=0;i<4;i++){qa[i]/=aa;qb[i]/=bb;dot+=qa[i]*qb[i];}
+ aa=1.0/sqrt(aa);bb=1.0/sqrt(bb);
+ for(unsigned i=0;i<4;i++){qa[i]*=aa;qb[i]*=bb;dot+=qa[i]*qb[i];}
  if(dot<0.0){dot=-dot;for(unsigned i=0;i<4;i++)qb[i]=-qb[i];}
  if(dot>1.0)dot=1.0;
  double wa,wb;
  if(dot>0.9995){wa=1.0-(double)alpha;wb=alpha;}
- else{double theta=acos(dot),denom=sin(theta);if(!(denom>0.0))return EDOM;wa=sin((1.0-(double)alpha)*theta)/denom;wb=sin((double)alpha*theta)/denom;}
+ else{
+  double angle=(double)alpha*acos(dot);
+  wb=sin(angle)/sqrt((1.0-dot)*(1.0+dot));wa=cos(angle)-dot*wb;
+ }
  double norm=0.0,value[4];for(unsigned i=0;i<4;i++){value[i]=wa*qa[i]+wb*qb[i];norm+=value[i]*value[i];}
- if(!(norm>0.0)||!isfinite(norm))return EDOM;norm=sqrt(norm);
- for(unsigned i=0;i<4;i++)out[i]=(float)(value[i]/norm);return 0;
+ if(!(norm>0.0)||!isfinite(norm))return EDOM;norm=1.0/sqrt(norm);
+ for(unsigned i=0;i<4;i++)out[i]=(float)(value[i]*norm);return 0;
 }
 static void sample_coordinates(float *out,const float *a,const float *b,unsigned count,float alpha)
 {
@@ -213,10 +216,30 @@ int ssx3_rider_pose_sample(const struct ssx3_rider_pose *a,const struct ssx3_rid
  float matrix[16];ssx3_native_mesh_local_transform(matrix,result.position,result.orientation);
  memcpy(result.up,matrix+8,sizeof result.up);*out=result;return 0;
 }
-int ssx3_menu_pose_sample_create(const struct ssx3_menu_physics_pose *previous,const struct ssx3_menu_physics_pose *current,float alpha,struct ssx3_menu_pose_snapshot **out)
+static void sampled_bone_matrix(float out[16],const float bone[8])
+{
+ float x=bone[4],y=bone[5],z=bone[6],w=bone[7];
+ float xx=(x+x)*x,yy=(y+y)*y,zz=(z+z)*z,xy=(y+y)*x,xz=(z+z)*x,yz=(z+z)*y;
+ float wx=(x+x)*w,wy=(y+y)*w,wz=(z+z)*w;
+ _mm_storeu_ps(out,_mm_setr_ps(1-yy-zz,wz+xy,xz-wy,0));
+ _mm_storeu_ps(out+4,_mm_setr_ps(xy-wz,1-xx-zz,wx+yz,0));
+ _mm_storeu_ps(out+8,_mm_setr_ps(wy+xz,yz-wx,1-xx-yy,0));
+ _mm_storeu_ps(out+12,_mm_setr_ps(bone[0],bone[1],bone[2],1));
+}
+static int sample_pose(const struct ssx3_menu_physics_pose *previous,const struct ssx3_menu_physics_pose *current,float alpha,int returning,struct ssx3_menu_pose_snapshot **out)
 {
  if(!previous||!current||!previous->pose||!current->pose||!out||*out||!isfinite(alpha)||alpha<0.0f||alpha>1.0f)return EINVAL;
- const struct ssx3_menu_pose_snapshot *a=previous->pose,*b=current->pose;
+ const struct ssx3_menu_pose_snapshot *a=previous->display?previous->display:previous->pose;
+ const struct ssx3_menu_pose_snapshot *b=current->display?current->display:current->pose;
+ float rotation[4]={0,0,0,1};
+ int turn=returning&&previous->submode==current->submode;
+ if(turn){
+  float from[4],to[4];
+  int e=ssx3_pose_sample_quaternion(previous->rider.orientation,current->rider.orientation,0,from);if(e)return e;
+  e=ssx3_pose_sample_quaternion(previous->rider.orientation,current->rider.orientation,1,to);if(e)return e;
+  for(unsigned i=0;i<3;i++)from[i]=-from[i];
+  quaternion_product(rotation,to,from);
+ }
  if(!a->origin||a->origin!=b->origin||a->count!=b->count||a->weight_count!=b->weight_count||memcmp(previous->scale,current->scale,sizeof previous->scale))return EINVAL;
  if(a->count>(SIZE_MAX-sizeof(struct pose_snapshot_storage))/(40*sizeof(float)))return EOVERFLOW;
  size_t bytes=a->count*40*sizeof(float);
@@ -242,10 +265,24 @@ int ssx3_menu_pose_sample_create(const struct ssx3_menu_physics_pose *previous,c
  }else{
   for(unsigned row=0;row<4;row++)if(!isfinite(current->scale[row])){e=EDOM;goto fail;}
   for(size_t i=0;i<p->count;i++){
-   for(unsigned j=0;j<4;j++){if(!isfinite(a->bones[i][j])||!isfinite(b->bones[i][j])){e=EDOM;goto fail;}
-    bones[i][j]=(float)((double)a->bones[i][j]+((double)b->bones[i][j]-a->bones[i][j])*alpha);}
-   e=ssx3_pose_sample_quaternion(a->bones[i]+4,b->bones[i]+4,alpha,bones[i]+4);if(e)goto fail;
-   ssx3_native_mesh_local_transform(matrices[i],bones[i],bones[i]+4);
+   const float *start=a->bones[i];float carried[8];
+   if(returning){
+    float offset[4]={0};
+    for(unsigned j=0;j<3;j++)offset[j]=start[j]-previous->rider.position[j];
+    if(turn){
+     rotate(carried,rotation,offset);
+     quaternion_product(carried+4,rotation,start+4);
+    }else{
+     memcpy(carried,offset,sizeof offset);memcpy(carried+4,start+4,4*sizeof(float));
+    }
+    for(unsigned j=0;j<3;j++)carried[j]+=current->rider.position[j];
+    carried[3]=start[3];
+    start=carried;
+   }
+   for(unsigned j=0;j<4;j++)if(!isfinite(start[j])||!isfinite(b->bones[i][j])){e=EDOM;goto fail;}
+   sample_coordinates(bones[i],start,b->bones[i],4,alpha);
+   e=ssx3_pose_sample_quaternion(start+4,b->bones[i]+4,alpha,bones[i]+4);if(e)goto fail;
+   sampled_bone_matrix(matrices[i],bones[i]);
    for(unsigned row=0;row<4;row++)_mm_storeu_ps(scaled[i]+row*4,mul4(_mm_loadu_ps(matrices[i]+row*4),_mm_set1_ps(current->scale[row])));
   }
   for(size_t i=0;i<p->weight_count;i++)if(a->weight_initialized[i]&&b->weight_initialized[i]){
@@ -255,4 +292,11 @@ int ssx3_menu_pose_sample_create(const struct ssx3_menu_physics_pose *previous,c
  }
  *out=p;return 0;
 fail:ssx3_menu_scene_pose_release(&p);return e;
+}
+int ssx3_menu_pose_sample_create(const struct ssx3_menu_physics_pose *a,const struct ssx3_menu_physics_pose *b,float alpha,struct ssx3_menu_pose_snapshot **out)
+{return sample_pose(a,b,alpha,0,out);}
+int ssx3_menu_pose_return_create(const struct ssx3_menu_physics_pose *a,const struct ssx3_menu_physics_pose *b,float alpha,struct ssx3_menu_pose_snapshot **out)
+{
+ if(!(alpha>0&&alpha<1))return EINVAL;
+ return sample_pose(a,b,alpha,1,out);
 }

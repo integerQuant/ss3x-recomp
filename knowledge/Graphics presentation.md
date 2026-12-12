@@ -804,6 +804,23 @@ unavailable snapshots can still decline a redraw. The local launcher reports
 pause captures, extra submissions and Vulkan acceptance separately. Compare
 the next owner profile at the same settings before claiming an FPS gain.
 
+## Air motion and Vulkan pacing
+
+Before the launcher and batching changes, the owner's 90 Hz run with AA
+disabled averaged 139.0 Vulkan presentations per second over 197 full racing
+seconds. The median interval of 7.14 ms matches the external 140 FPS limit.
+The local debug launcher keeps MangoHud and disables its limiter for that
+process. The in-game frame limit still applies.
+
+A separate 60 Hz run averaged 121.3 FPS over 45 racing seconds. The four
+seconds at or below 105 FPS had a median of 11 batches, 7.00 ms in rendering
+outside presentation and 3.49 ms off CPU in batch processing. At 125 FPS
+or higher the corresponding figures were four batches, 3.78 ms and 2.19 ms.
+Course, settings and scene load can all affect this comparison. The launcher
+reports frame intervals and batch timing for future comparisons. Vulkan
+acceptance measures host submissions. Display refresh and sustained 144 FPS
+still need owner verification.
+
 ## High-refresh draw costs
 
 The last owner race before the window pacing change had a median of 688
@@ -906,9 +923,10 @@ peaks at 221, below the 384-entry eviction threshold; zero packet flushes are
 caused by eviction or capacity. Enlarging memory budgets is not supported by this
 capture.
 
-Visibility draws now use the existing ordered packet batch path. Query-only and
-ordinary draws remain separate batches; target changes and frame completion flush
-in order. Packets own their copied vertices and retain each real result sink until
+Direct Vulkan submissions can mix visibility queries and ordinary draws on
+one target. This removes a batch and fence wait at each change between the
+two. Target changes, result slot reuse and frame completion still flush in
+order. Frame capture retains its separate query and ordinary operations. Packets own their copied vertices and retain each real result sink until
 completion. A repeated sink flushes its older pending query before reuse, and
 renderer storage cannot retire pending sinks. Main shares submission and fence
 completion across each query group, then publishes individual actual counts.
@@ -922,7 +940,7 @@ prefixes and expose each query's actual result during Replay. Static Main and
 independent reviews cover ordering, partial completion, abort, reuse and retirement.
 Optimized Debug production-title and lifecycle-target compilation passed. An
 existing offscreen Vulkan check confirms individual and batched counts of 16 and
-8 samples, mixed-batch rejection, two-draw committed prefixes, repeated Replay,
+8 samples, mixed-batch rejection during capture, two-draw committed prefixes, repeated Replay,
 out-of-range rejection, unchanged output pixels and final retirement. The fixture's
 stale empty-detail assertion now reads the actual weather collection. This checks
 the backend/capture/Replay component; the complete Source/Main gameplay path and

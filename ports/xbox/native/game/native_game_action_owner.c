@@ -1,12 +1,13 @@
 #include "native_game_action_owner.h"
 #include <errno.h>
+#include "host_frame_profile.h"
 
 int ssx3_native_game_actions_load(struct ssx3_native_game_action_owner *owner,
  struct ssx3_native_file_channel *channel,const int32_t *priority)
 {
  if(!owner||!channel||!priority||owner->binding[0].channel||owner->binding[1].channel)return 0;
- if(!ssx3_native_action_binding_open(&owner->binding[0],channel,priority,"data/config/input.map"))return 0;
- if(!ssx3_native_action_binding_open(&owner->binding[1],channel,priority,"data/config/input2.map"))return 0;
+ if(!ssx3_native_action_binding_open(&owner->binding[0],channel,priority,"data/config/input.map",1))return 0;
+ if(!ssx3_native_action_binding_open(&owner->binding[1],channel,priority,"data/config/input2.map",0))return 0;
  return 1;
 }
 int ssx3_native_game_actions_attach(struct ssx3_native_game_action_owner *owner,
@@ -48,6 +49,8 @@ int ssx3_native_game_actions_acquire_player(struct ssx3_native_game_action_owner
  if(!o->attached||!o->input||!o->binding[scheme].map.instructions||o->player_borrowers==UINT32_MAX)return ENODATA;
  int e=ssx3_native_process_input_acquire_player(o->input);if(e)return e;
  ++o->player_borrowers;o->controllers[port].actions=&o->binding[scheme].map;
+ if(ssx3_frame_profile_enabled())ssx3_frame_profile_log("NATIVE_CONTROLS port=%u scheme=%s method=%s tweak=%s\n",
+  port,scheme?"Pro":"Default",scheme?"X":"LT",scheme?"LT":"X");
  *out=&o->controllers[port];return 0;
 }
 int ssx3_native_game_actions_release_player(struct ssx3_native_game_action_owner *o)

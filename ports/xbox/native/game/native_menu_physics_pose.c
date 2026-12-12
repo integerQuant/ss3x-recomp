@@ -2,6 +2,7 @@
 #include "native_menu_mesh_scene.h"
 #include "native_menu_scene_pose.h"
 #include <errno.h>
+#include "host_frame_profile.h"
 #include <string.h>
 static int valid_stamp(const struct ssx3_native_physics_stamp *time)
 {return time&&!ssx3_native_physics_stamp_validate(time);}
@@ -15,11 +16,38 @@ static int adjacent(const struct ssx3_menu_physics_pose *a,const struct ssx3_men
   !memcmp(a->scale,b->scale,sizeof a->scale)&&!memcmp(a->pose->scale,a->scale,sizeof a->scale)&&
   !memcmp(b->pose->scale,b->scale,sizeof b->scale);
 }
+int ssx3_menu_physics_pose_settle(const struct ssx3_menu_physics_pose *previous,struct ssx3_menu_physics_pose *next)
+{
+ if(!previous||!next||next->display||next->settle)return EINVAL;
+ if(!adjacent(previous,next)||!next->rider.valid||next->rider.override)return 0;
+ unsigned span=next->time.rate==90?6:4;
+ unsigned landing=previous->submode==5&&next->submode==0;
+ unsigned returning=previous->submode==5&&next->submode==5&&previous->clip!=next->clip&&
+  (next->clip==0x11fu||(next->clip>=0x131u&&next->clip<=0x139u));
+ int continuing=previous->settle&&next->submode==previous->submode&&
+  (next->submode==0||next->clip==previous->clip);
+ unsigned step=landing||returning?1:continuing?previous->settle+1:0;
+ if(!step||step>=span)return 0;
+ float t=(float)step/span,u=(float)(step-1)/span;
+ float before=(1-u)*(1-u)*(1+2*u),after=(1-t)*(1-t)*(1+2*t);
+ int e=ssx3_menu_pose_return_create(previous,next,1-after/before,&next->display);
+ if(e==ENOMEM||e==EDOM){
+  ssx3_frame_profile_log("NATIVE_AIR_BLEND_SKIP step=%llu error=%d\n",(unsigned long long)next->time.step,e);
+  return 0;
+ }
+ if(!e)next->settle=step;
+ return e;
+}
 void ssx3_menu_physics_pose_release(struct ssx3_menu_physics_pose *record)
-{if(!record)return;ssx3_menu_scene_pose_release(&record->pose);memset(record,0,sizeof *record);}
+{
+ if(!record)return;
+ ssx3_menu_scene_pose_release(&record->display);
+ ssx3_menu_scene_pose_release(&record->pose);
+ memset(record,0,sizeof *record);
+}
 int ssx3_menu_scene_physics_prepare(struct ssx3_menu_mesh_scene *scene,const struct ssx3_native_physics_stamp *time,struct ssx3_menu_physics_pose *out)
 {
- if(!scene||!time||!out||out->pose||out==&scene->physics_history.current||out==&scene->physics_history.older||out==&scene->physics_history.previous||!valid_stamp(time))return EINVAL;
+ if(!scene||!time||!out||out->pose||out->display||out==&scene->physics_history.current||out==&scene->physics_history.older||out==&scene->physics_history.previous||!valid_stamp(time))return EINVAL;
  if(!scene->ready||scene->pose_pending||!scene->pose_snapshot)return EBUSY;
  if(scene->pose_snapshot->kind!=SSX3_MENU_POSE_MATRICES)return ENODATA;
  if(memcmp(scene->pose_snapshot->scale,scene->scale,sizeof scene->scale))return ESTALE;
@@ -64,10 +92,13 @@ int ssx3_menu_scene_physics_cut(struct ssx3_menu_mesh_scene *scene)
 int ssx3_menu_scene_physics_pair(struct ssx3_menu_mesh_scene *scene,struct ssx3_menu_physics_pose *previous,struct ssx3_menu_physics_pose *current)
 {
  if(!scene||!previous||!current||previous==current||previous==&scene->physics_history.older||previous==&scene->physics_history.previous||previous==&scene->physics_history.current||
-    current==&scene->physics_history.older||current==&scene->physics_history.previous||current==&scene->physics_history.current||previous->pose||current->pose)return EINVAL;
+    current==&scene->physics_history.older||current==&scene->physics_history.previous||current==&scene->physics_history.current||previous->pose||current->pose||previous->display||current->display)return EINVAL;
  struct ssx3_menu_physics_history *h=&scene->physics_history;if(!adjacent(&h->previous,&h->current))return EAGAIN;
- if(!ssx3_menu_scene_pose_retain(h->previous.pose))return EOVERFLOW;
- if(!ssx3_menu_scene_pose_retain(h->current.pose)){struct ssx3_menu_pose_snapshot *p=h->previous.pose;ssx3_menu_scene_pose_release(&p);return EOVERFLOW;}
+ struct ssx3_menu_pose_snapshot *refs[]={h->previous.pose,h->current.pose,h->previous.display,h->current.display};
+ for(unsigned i=0;i<4;i++)if(refs[i]&&!ssx3_menu_scene_pose_retain(refs[i])){
+  while(i)ssx3_menu_scene_pose_release(&refs[--i]);
+  return EOVERFLOW;
+ }
  *previous=h->previous;*current=h->current;return 0;
 }
 int ssx3_menu_physics_sample(const struct ssx3_menu_physics_pose *previous,const struct ssx3_menu_physics_pose *current,float alpha,struct ssx3_menu_pose_snapshot **out)

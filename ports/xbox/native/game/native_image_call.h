@@ -64,6 +64,18 @@ struct ssx3_native_image_call {
     enum ssx3_vk_status status;
     struct ssx3_vk_error native_error;
 };
+static inline int ssx3_native_image_batch_queries(const struct ssx3_native_image_call *q,int capturing,unsigned *queries)
+{
+ if(!q||!queries||!q->batch_requests||!q->batch_count||q->batch_count>SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT)return 0;
+ unsigned count=0;
+ for(unsigned i=0;i<q->batch_count;i++){
+  const struct ssx3_vk_runtime_draw_request *draw=q->batch_requests[i];
+  if(!draw||draw->source_readback||draw->measure_visibility>1||draw->defer_submit!=1)return 0;
+  count+=draw->measure_visibility;
+ }
+ if(count&&(!q->batch_visibility||(capturing&&count!=q->batch_count)))return 0;
+ *queries=count;return 1;
+}
 static inline int ssx3_native_image_call_is_cleanup(const struct ssx3_native_image_call *q)
 {
  return q&&(ssx3_native_image_operation_is_cleanup(q->operation)||
