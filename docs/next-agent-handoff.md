@@ -24,8 +24,9 @@ timed Replay or alter recording cadence.
 PC12e–n join paired checkpoints, seeks, row scheduling, file publication,
 local return and guarded recording restart. Both builds and scoped CPU checks
 passed. See Replay.md. Timed Autoload and ordinary recording stay guarded.
-Resolve event ownership across a pending suffix, highlight and course end.
-Qualify populated import, save, restart and rollback. PC13e–f
+PC12o owns pending frame events and post-update finish capture. Resolve the
+earlier state-five handoff and highlight selection. Qualify populated import,
+save, restart and rollback. PC13e–f
 added bounded rider sampling, visibility, lighting and shadows,
 committed camera copies and a separate audio continuation. CPU rider sampling
 and shadow math passed. PC13h wired PC13g board capture and samples cameras

@@ -787,3 +787,15 @@ roster reconstruction also retain exact callers, separate child waits from refus
 and preserve operation/cleanup errors through cancellation. Reached gameplay/UI
 service borrows now rendezvous with Source. [Pause and return](Pause%20and%20return.md)
 owns the implementation and current verification boundary.
+
+## Replay event weights
+
+Ordinary Replay associates score changes with the last recording frame.
+A timed checkpoint publishes after the Player update, so using the last
+published frame during that update would change the preceding checkpoint.
+[Replay](Replay.md#recording-events) now keeps the pending frame through the
+row and transfers its loans on publication. During development an optimized
+copy of all four offsets faulted on an aligned load. The backup now walks
+the recorded frames and copies the two mutable weights separately. The
+isolated two-step cancellation check passed after the change. Populated
+score comparisons remain open.

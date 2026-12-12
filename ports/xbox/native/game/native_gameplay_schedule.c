@@ -272,6 +272,10 @@ static int release_schedule(struct ssx3_native_gameplay_state *g,struct ssx3_sou
  if(!s->releasing){
   if(!s->row_active||!m->domain_timing.clock.paused||s->running||s->stage||s->legacy||m->frame.active||
      (!before_state&&m->physics_since_legacy)||m->domain_timing.prepared)return ENOTSUP;
+  if(!before_state&&g->state_service.pending==5&&g->replay&&!g->replay->state&&
+     !m->domain_timing.playback&&g->replay->physical_inputs.count){
+   e=ssx3_native_replay_record_finish(g);if(e)return e;
+  }
   if(s->checkpoint_due){
    if(before_state||s->suspended||!s->suffix_complete)return ESTALE;
    e=capture_suffix(g);if(e){out->pending=e==EAGAIN||e==EBUSY;return e;}

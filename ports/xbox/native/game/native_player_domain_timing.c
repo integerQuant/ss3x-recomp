@@ -123,7 +123,7 @@ int ssx3_player_domain_channel(const struct ssx3_player_manager *m,const struct 
  const struct ssx3_player_domain_timing *o=&m->domain_timing;
  if(!r->recording_initialized||r->recording_frame_error||r->timed_position||r->timed_request||
     r->seek||r->timeline||r->saved_restore||r->saved_frame||r->file_image||r->file_capture||
-    r->recording_pending||r->control_exit_pending||r->reset_608==7||r->statistics_request_60e||
+    (r->recording_pending&&!r->events)||r->control_exit_pending||r->reset_608==7||
     r->physical_inputs.read_mask||r->physical_inputs.cursor||channel->count||
     (r->physical_inputs.count&&r->physical_generation!=o->generation)||
     !o->owner||o->playback||o->owner!=m->frame.domain_owner||o->generation!=m->physics_generation||
@@ -142,8 +142,8 @@ static int packet_begin(struct ssx3_player_manager *m,uint64_t world_step)
   e=ssx3_replay_timed_inputs_begin(m->gameplay,roster,world_step);if(e)return e;
  }else if(recording(r)){
   if(!r->recording_initialized||r->recording_frame_error||r->file_capture||r->file_image||r->saved_restore||
-     r->seek||r->timeline||r->recording_pending||r->control_exit_pending||r->reset_608==7||r->saved_frame||
-     r->statistics_request_60e)return EBUSY;
+     r->seek||r->timeline||(r->recording_pending&&!r->events)||r->control_exit_pending||r->reset_608==7||r->saved_frame||
+     (r->statistics_request_60e&&!r->highlight_active))return EBUSY;
   if(!roster||o->clock.origin_ns<o->baseline_ns||o->clock.cancelled||o->expected_step!=o->sequence||
      (r->physical_inputs.count&&r->physical_generation!=o->generation))return ESTALE;
   for(unsigned i=0;i<2;i++)if(r->input.channels[i]&&r->input.channels[i]->count)return ENOTSUP;
@@ -152,6 +152,8 @@ static int packet_begin(struct ssx3_player_manager *m,uint64_t world_step)
   uint64_t offset;e=ssx3_replay_timing_cutoff(&row,&offset);if(e)return e;
   if(o->cutoff_ns<o->baseline_ns||o->cutoff_ns-o->baseline_ns!=offset)return ESTALE;
   e=ssx3_replay_timing_begin(&r->physical_inputs,&row);if(e)return e;
+  e=ssx3_native_replay_record_begin(r,o->generation);
+  if(e){ssx3_replay_timing_cancel(&r->physical_inputs);return e;}
  }else{
   e=ssx3_native_replay_frame_admit90(r);if(e)return e;
  }

@@ -360,6 +360,29 @@ storage checks passed. Numeric cases include tick wrap, a two-step restart,
 a rider change and rejection of partial rows. Populated return, restart,
 cancellation and save-menu operation remain unqualified.
 
+## Recording events
+
+The [Player packet owner](../ports/xbox/native/game/native_player_domain_timing.c)
+opens a pending recording frame before the first World step of a checkpoint
+row. Further steps on that row share the frame. The
+[Replay owner](../ports/xbox/native/game/native_replay_owner.c) applies
+course checkpoint bits, rider score weights and cancellations there. Existing
+statistics loans still refer to their original frame. Weight selection
+includes the pending frame once, after the published frames.
+
+Publication moves active references to the retained slot. Until then, save,
+seek and reset cannot borrow the pending frame. Abort restores the earlier
+masks, weights and statistics and drops the unfinished row’s packets.
+Highlight requests wait for row completion and schedule release. A finish
+requested after the Player update retains the final row before release.
+The recording stop gate checks the final packet and frame together.
+
+Both builds and isolated input, scheduler and signed storage checks passed.
+The numeric recording check covered two packets sharing a frame, rejection
+of a generation change, cancellation and pool reuse. Actual rider scores,
+highlight selection and course finish still need populated qualification.
+Finish transitions before the Player update remain guarded.
+
 ## Replay storage
 
 Xbox and native file versions 1 through 3 retain 512 KiB payloads. The

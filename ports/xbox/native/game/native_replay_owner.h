@@ -13,6 +13,7 @@
  * are separate consumers; constructing Replay does not execute their modes. */
 struct ssx3_replay_file_capture;struct ssx3_replay_file_image;struct ssx3_native_replay_seek;struct ssx3_native_replay_saved_restore;struct ssx3_native_replay_timeline;struct ssx3_native_gameplay_state;
 typedef void (*ssx3_replay_timeline_observer)(void *,struct ssx3_native_gameplay_state *,struct ssx3_replay_frame *,unsigned);
+struct ssx3_replay_statistic {int32_t index;struct ssx3_game_result value;struct ssx3_replay_frame *frame;};
 struct ssx3_native_replay {
  int32_t state; /* EE370; actual EF210 construction selects15. */
  int32_t recording_previous_state,recording_mode; /* +04/+10, EE890 */
@@ -40,7 +41,8 @@ struct ssx3_native_replay {
  uint8_t input_gate_601,input_gate_602,input_capacity_stop; /* Actual F0060 recording gates. */
  int32_t input_stop_delay; /* EFF60/ EFEF0 write180 at capacity stop. */
  /*EF210's two actual ED140 snapshots, with native frame loans. */
- struct {int32_t index;struct ssx3_game_result value;struct ssx3_replay_frame *frame;} statistics[2];
+ struct ssx3_replay_statistic statistics[2];
+ struct ssx3_replay_event_stage *events;
  uint8_t statistics_gate_60c,statistics_gate_60d,statistics_request_60e;
  int32_t statistics_limit; /* Source+0C, actual producer remains separate. */
  int32_t highlight_score,highlight_cost; /*Source470/478 baseline. */
@@ -76,6 +78,8 @@ int ssx3_native_replay_finish_statistics(struct ssx3_native_replay *,const struc
 int ssx3_native_replay_cancel_statistics(struct ssx3_native_replay *,const struct ssx3_player_manager *,int32_t selection);
 /*ED180/EF190: remove only each snapshot's original frame bit and loan. */
 void ssx3_native_replay_release_statistics(struct ssx3_native_replay *);
+int ssx3_native_replay_record_finish(struct ssx3_native_gameplay_state *);
+int ssx3_native_replay_record_begin(struct ssx3_native_replay *,uint64_t);
 int ssx3_native_replay_frame_admit90(const struct ssx3_native_replay *);
 int ssx3_native_replay_frame(struct ssx3_native_replay *,struct ssx3_native_gameplay_state *);
 int ssx3_native_replay_frame_abort(struct ssx3_native_replay *);
