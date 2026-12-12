@@ -1,5 +1,7 @@
 #include "native_main_input_session.h"
 #include "host_menu_input.h"
+#include "native_sdl_input_queue.h"
+#include "host_frame_profile.h"
 #include <SDL_vulkan.h>
 #include <errno.h>
 #include <pthread.h>
@@ -9,7 +11,8 @@ struct ssx3_native_main_input_session {
  pthread_t actor;ssx3_host_input *host;SDL_Window *window;Uint32 window_id;
  struct ssx3_native_sdl_input_bridge *bridge;struct ssx3_native_controller *controller[4];int focus_known,focused;
  struct ssx3_host_menu_input *menu;uint32_t source_width,source_height;unsigned blocked,pressed,filter_blocked,neutral;
- uint64_t input_generation;
+ uint64_t input_generation,joystick,controller_events,motion,last_report_ns;
+ unsigned peak_retained;
  int32_t press_x,press_y,mouse_x,mouse_y;struct ssx3_host_menu_input_geometry geometry;
 };
 static int on_main(struct ssx3_native_main_input_session *s)
@@ -90,6 +93,7 @@ int ssx3_native_main_input_dispatch(struct ssx3_native_main_input_session *s,str
  SDL_PumpEvents();int mx=0,my=0;SDL_GetMouseState(&mx,&my);s->mouse_x=mx;s->mouse_y=my;int window_valid=SDL_GetWindowFromID(s->window_id)==s->window;
  Uint32 flags=window_valid?SDL_GetWindowFlags(s->window):0;
  unsigned focused=window_valid&&(SDL_GetKeyboardFocus()==s->window)&&(flags&SDL_WINDOW_SHOWN)&&!(flags&(SDL_WINDOW_HIDDEN|SDL_WINDOW_MINIMIZED));
+ unsigned collecting=0;
  if(s->menu){int w=0,h=0,dw=0,dh=0;if(window_valid){SDL_GetWindowSize(s->window,&w,&h);SDL_Vulkan_GetDrawableSize(s->window,&dw,&dh);}
   struct ssx3_host_menu_input_geometry g={.window_id=s->window_id,.window_width=w>0?(uint32_t)w:0,.window_height=h>0?(uint32_t)h:0,
    .drawable_width=dw>0?(uint32_t)dw:0,.drawable_height=dh>0?(uint32_t)dh:0,.source_width=s->source_width,.source_height=s->source_height,
@@ -98,7 +102,18 @@ int ssx3_native_main_input_dispatch(struct ssx3_native_main_input_session *s,str
   if(a->window_id!=g.window_id||a->window_width!=g.window_width||a->window_height!=g.window_height||a->drawable_width!=g.drawable_width||a->drawable_height!=g.drawable_height||a->source_width!=g.source_width||a->source_height!=g.source_height||a->focused!=g.focused||a->blocked!=g.blocked){s->pressed=0;s->geometry=g;}
   int error=ssx3_host_menu_input_configure(s->menu,&g);if(error){result->native_error=error;return 0;}
   unsigned active=0;uint64_t generation=0;error=ssx3_host_menu_input_active(s->menu,&active,&generation);if(error){result->native_error=error;return 0;}
-  if(active&&g.focused&&!g.blocked){s->neutral=generation!=s->input_generation;if(s->neutral)s->pressed=0;s->input_generation=generation;s->filter_blocked=0;SDL_FilterEvents(collect_menu_event,s);s->neutral=0;}
+  if(active&&g.focused&&!g.blocked){collecting=1;s->neutral=generation!=s->input_generation;if(s->neutral)s->pressed=0;s->input_generation=generation;s->filter_blocked=0;SDL_FilterEvents(collect_menu_event,s);s->neutral=0;}
+ }
+ struct ssx3_native_input_notifications events=ssx3_native_sdl_input_collect(collecting?0:s->window_id);
+ if(ssx3_frame_profile_enabled()){
+  s->joystick+=events.joystick;s->controller_events+=events.controller;s->motion+=events.motion;
+  if(s->peak_retained<events.retained)s->peak_retained=events.retained;
+  uint64_t now=ssx3_frame_profile_clock(CLOCK_MONOTONIC);
+  if(now-s->last_report_ns>=1000000000u){
+   ssx3_frame_profile_log("NATIVE_INPUT_QUEUE joystick=%llu controller=%llu motion=%llu retained=%u peak=%u\n",
+    (unsigned long long)s->joystick,(unsigned long long)s->controller_events,(unsigned long long)s->motion,events.retained,s->peak_retained);
+   s->last_report_ns=now;
+  }
  }
  ssx3_host_input_code focus_error=ssx3_host_input_set_focus(s->host,focused);
  if(focus_error==SSX3_HOST_INPUT_OK){if(!focused&&(!s->focus_known||s->focused))for(unsigned i=0;i<4;i++)ssx3_native_controller_focus_withdrawn(s->controller[i]);s->focused=focused;s->focus_known=1;}

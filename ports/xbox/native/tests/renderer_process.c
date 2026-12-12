@@ -1893,6 +1893,7 @@ int ssx3_test_causal_baseline(void);
 int ssx3_test_causal_owner_retirement(void);
 int ssx3_test_basic_motion_receipt(void);
 int ssx3_test_menu_physics_pose(void);
+int ssx3_test_input_notifications(void);
 int ssx3_test_air_controls(const char *,unsigned);
 int ssx3_test_physics_epoch(void);
 int ssx3_test_video_preferences(void);
@@ -1958,6 +1959,10 @@ int main(int argc,char **argv)
   if(!ssx3_test_input_delivery()){fprintf(stderr,"NATIVE_INPUT_DELIVERY_FAILURE\n");return 1;}
   if(!ssx3_test_replay_input_origin()){fprintf(stderr,"NATIVE_REPLAY_INPUT_ORIGIN_FAILURE\n");return 1;}
   fprintf(stderr,"NATIVE_INPUT_DELIVERY_PASS declared_source_edges_held_ports_replay_and_retirement\n");return 0;
+ }
+ if(argc==2&&!strcmp(argv[1],"--input-queue-only")){
+  if(!ssx3_test_input_notifications()){fprintf(stderr,"NATIVE_INPUT_QUEUE_FAILURE\n");return 1;}
+  fprintf(stderr,"NATIVE_INPUT_QUEUE_PASS sustained_device_reports_full_queue_retry_and_preserved_events\n");return 0;
  }
  if(argc==4&&!strcmp(argv[1],"--air-controls-only")){
   if(!ssx3_native_numeric_thread_init())return 1;

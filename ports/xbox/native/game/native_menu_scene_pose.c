@@ -232,11 +232,11 @@ static int sample_pose(const struct ssx3_menu_physics_pose *previous,const struc
  const struct ssx3_menu_pose_snapshot *a=previous->display?previous->display:previous->pose;
  const struct ssx3_menu_pose_snapshot *b=current->display?current->display:current->pose;
  float rotation[4]={0,0,0,1};
- int turn=returning&&previous->submode==current->submode;
+ int turn=returning&&previous->anchor.submode==current->anchor.submode&&previous->anchor.stance==current->anchor.stance;
  if(turn){
   float from[4],to[4];
-  int e=ssx3_pose_sample_quaternion(previous->rider.orientation,current->rider.orientation,0,from);if(e)return e;
-  e=ssx3_pose_sample_quaternion(previous->rider.orientation,current->rider.orientation,1,to);if(e)return e;
+  int e=ssx3_pose_sample_quaternion(previous->anchor.orientation,current->anchor.orientation,0,from);if(e)return e;
+  e=ssx3_pose_sample_quaternion(previous->anchor.orientation,current->anchor.orientation,1,to);if(e)return e;
   for(unsigned i=0;i<3;i++)from[i]=-from[i];
   quaternion_product(rotation,to,from);
  }
@@ -268,14 +268,14 @@ static int sample_pose(const struct ssx3_menu_physics_pose *previous,const struc
    const float *start=a->bones[i];float carried[8];
    if(returning){
     float offset[4]={0};
-    for(unsigned j=0;j<3;j++)offset[j]=start[j]-previous->rider.position[j];
+    for(unsigned j=0;j<3;j++)offset[j]=start[j]-previous->anchor.position[j];
     if(turn){
      rotate(carried,rotation,offset);
      quaternion_product(carried+4,rotation,start+4);
     }else{
      memcpy(carried,offset,sizeof offset);memcpy(carried+4,start+4,4*sizeof(float));
     }
-    for(unsigned j=0;j<3;j++)carried[j]+=current->rider.position[j];
+    for(unsigned j=0;j<3;j++)carried[j]+=current->anchor.position[j];
     carried[3]=start[3];
     start=carried;
    }

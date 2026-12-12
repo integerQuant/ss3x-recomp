@@ -1,4 +1,5 @@
 #include "host_frame_present.h"
+#include "host_frame_profile.h"
 #include "host_video_capabilities.h"
 #include "host_video_settings.h"
 #include "host_video_limits.h"
@@ -537,7 +538,19 @@ static void gamma_transform(const unsigned char table[768],const unsigned char *
         output[i+3]=source[i+3];
     }
 }
+static enum ssx3_frame_present_code image_progress(ssx3_host_frame_present *p,struct frame *f,const uint32_t vp[4],unsigned submit,struct ssx3_vk_present_effect *effect){
+ unsigned opaque=(p->options.flags&SSX3_FRAME_PRESENT_FIT_NEAREST_OPAQUE)!=0;
+ enum ssx3_vk_status native=submit?
+  ssx3_vk_present_submit_image_scaled(p->device->vulkan,f->image,vp,opaque,output_gamma(p),f->source_scale,effect):
+  ssx3_vk_present_execute_image_scaled(p->device->vulkan,f->image,vp,opaque,output_gamma(p),f->source_scale,effect);
+ if(effect->present_accepted)f->present_accepted=1;
+ if(effect->diagnostic_epoch>p->device->diagnostic_epoch){p->device->diagnostic_epoch=effect->diagnostic_epoch;memset(&p->error.native_error,0,sizeof p->error.native_error);}
+ sync_terminal(p,p->device);if(native==SSX3_VK_TIMEOUT)return SSX3_FRAME_PRESENT_BUSY;if(native)return vk_error(p,p->device,native,vk_stage(effect->stage));
+ return SSX3_FRAME_PRESENT_OK;
+}
 static enum ssx3_frame_present_code attempt_image(ssx3_host_frame_present *p){
+ unsigned profiling=ssx3_frame_profile_enabled();
+ uint64_t start=profiling?ssx3_frame_profile_clock(CLOCK_MONOTONIC):0;
  struct frame *f=p->candidate;
  if(f->receipt.attempts==UINT32_MAX)return fail(p,SSX3_FRAME_PRESENT_LIMIT,SSX3_FRAME_PRESENT_NONE);
  f->receipt.attempts++;
@@ -549,14 +562,31 @@ static enum ssx3_frame_present_code attempt_image(ssx3_host_frame_present *p){
  }else if(f->image->width!=w||f->image->height!=h)return source_error(p,SSX3_GPU_GL_PROFILE,SSX3_FRAME_PRESENT_RETAIN);
  if(!live(p->device))return fail(p,SSX3_FRAME_PRESENT_SDL,SSX3_FRAME_PRESENT_CREATE);
  if(p->gamma_window_id&&p->gamma_window_id!=p->device->id)return fail(p,SSX3_FRAME_PRESENT_STALE,SSX3_FRAME_PRESENT_UPLOAD);
+ const uint32_t vp[4]={x,y,w,h};struct ssx3_vk_present_effect effect={0};
+ unsigned early=0;
+ if(p->frame_limit>60&&!p->display_clock&&!p->display_phase&&!p->paused&&!f->clock.receipt_id){
+  ssx3_frame_clock_state state={0};
+  ssx3_frame_clock_outcome status=ssx3_host_frame_clock_get_state(p->clock,&state);
+  if(status.code)return clock_error(p,status,SSX3_FRAME_PRESENT_WAIT);
+  if(!state.pending&&!state.paused&&state.prepared.mode==SSX3_FRAME_CLOCK_RATE){
+   enum ssx3_frame_present_code c=image_progress(p,f,vp,1,&effect);if(c)return c;
+   early=1;
+  }
+ }
+ uint64_t prepared=profiling?ssx3_frame_profile_clock(CLOCK_MONOTONIC):0;
  if(!f->clock.receipt_id){ssx3_frame_clock_outcome c=p->display_clock?ssx3_host_frame_clock_poll(p->clock,&f->clock):ssx3_host_frame_clock_wait(p->clock,&f->clock);if(c.code==SSX3_FRAME_CLOCK_BUSY)return SSX3_FRAME_PRESENT_BUSY;if(c.code)return clock_error(p,c,SSX3_FRAME_PRESENT_WAIT);}
  {enum ssx3_frame_present_code c=retire_display(p,0);if(c)return c;}
  if(p->display_clock&&!f->display_clock.receipt_id){ssx3_frame_clock_outcome t=ssx3_host_frame_clock_poll(p->display_clock,&f->display_clock);if(t.code==SSX3_FRAME_CLOCK_BUSY)return SSX3_FRAME_PRESENT_BUSY;if(t.code)return clock_error(p,t,SSX3_FRAME_PRESENT_WAIT);}
- const uint32_t vp[4]={x,y,w,h};struct ssx3_vk_present_effect effect={0};
- enum ssx3_vk_status native=ssx3_vk_present_execute_image_scaled(p->device->vulkan,f->image,vp,(p->options.flags&SSX3_FRAME_PRESENT_FIT_NEAREST_OPAQUE)!=0,output_gamma(p),f->source_scale,&effect);
- if(effect.present_accepted)f->present_accepted=1;
- if(effect.diagnostic_epoch>p->device->diagnostic_epoch){p->device->diagnostic_epoch=effect.diagnostic_epoch;memset(&p->error.native_error,0,sizeof p->error.native_error);}
- sync_terminal(p,p->device);if(native==SSX3_VK_TIMEOUT)return SSX3_FRAME_PRESENT_BUSY;if(native)return vk_error(p,p->device,native,vk_stage(effect.stage));
+ uint64_t ready=profiling?ssx3_frame_profile_clock(CLOCK_MONOTONIC):0;
+ {enum ssx3_frame_present_code c=image_progress(p,f,vp,0,&effect);if(c)return c;}
+ if(profiling){
+  uint64_t end=ssx3_frame_profile_clock(CLOCK_MONOTONIC);
+  ssx3_frame_profile_log("NATIVE_FRAME_PACING monotonic_ns=%llu limit=%u early=%u attempts=%u width=%u height=%u scale=%u prepare_ns=%llu wait_ns=%llu late_ns=%llu missed=%llu finish_ns=%llu\n",
+   (unsigned long long)end,p->frame_limit,early,f->receipt.attempts,f->image->width,f->image->height,f->source_scale,
+   (unsigned long long)ssx3_frame_profile_delta(start,prepared),
+   (unsigned long long)f->clock.wait_duration_ns,(unsigned long long)f->clock.lateness_ns,
+   (unsigned long long)f->clock.missed_deadlines,(unsigned long long)ssx3_frame_profile_delta(ready,end));
+ }
  f->receipt.present_content_policy=effect.content_defined?SSX3_LOADING_DEFINED_CONTENT:SSX3_LOADING_FIRST_UNDEFINED_CONTENT;
  f->receipt.pixel_defined=effect.content_defined;f->receipt.vulkan_acquired=effect.acquired;f->receipt.vulkan_submitted=effect.submitted;
  f->receipt.vulkan_transfer_completed=effect.transfer_completed;f->receipt.vulkan_present_accepted=effect.present_accepted;f->receipt.vulkan_present_retired=effect.present_retired;f->receipt.vulkan_suboptimal=effect.suboptimal;

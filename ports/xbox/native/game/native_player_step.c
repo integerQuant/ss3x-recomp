@@ -117,6 +117,7 @@ int ssx3_player_step_run(struct ssx3_player_manager *m,int *completed)
  while(m->state3_pose_frame.stage<=6){
   while(m->state3_pose_frame.index<m->state3_pose_frame.count){unsigned i=m->state3_pose_frame.index;
    struct ssx3_player *p=m->state3_pose_frame.roster[i];
+   struct ssx3_menu_pose_anchor *anchor=&m->state3_pose_frame.poses[i].anchor;
    int valid=ssx3_player_step_validate(m);if(valid)return valid;
    struct ssx3_player_reset_services s={0};int e=ssx3_player_manager_course_reset_inputs(m,&s);
    if(!e&&m->state3_pose_frame.stage==2)e=ssx3_player_physics_first_phase(p,&s);
@@ -131,6 +132,13 @@ int ssx3_player_step_run(struct ssx3_player_manager *m,int *completed)
    if(!e&&m->state3_pose_frame.stage==4&&!p->effect_owner_active){
     struct ssx3_menu_mesh_scene *scene=ssx3_menu_scene_lifetime_scene(p->scene_lifetime);
     if(!scene||!s.render_world)e=ENODATA;else e=ssx3_player_compose_pose(p,scene,s.render_world);
+    if(!e){
+     memcpy(anchor->position,p->motion.position,sizeof anchor->position);
+     memcpy(anchor->orientation,p->orientation,sizeof anchor->orientation);
+     anchor->valid=1;anchor->submode=p->physics.submode;anchor->stance=p->current_stance;
+     anchor->trick_phase=p->physics.rotation_pose.trick_phase;
+     if(p->load_prefix.animation.animation)anchor->clip=p->load_prefix.animation.animation->current[2];
+    }
    }
    if(!e&&m->state3_pose_frame.stage==5){
     e=ssx3_player_physics_second_phase(p,&s);
@@ -138,15 +146,21 @@ int ssx3_player_step_run(struct ssx3_player_manager *m,int *completed)
      if(!s.render_world)e=ENODATA;
      else {int differs=0;for(unsigned k=0;k<4;k++)
       if(ssx3_native_original_compare_f32(p->motion.position_990[k],s.render_world->particle_zero_37e0a0[k])!=SSX3_NUM_EQUAL)differs=1;
-      if(differs)e=translate_scene(ssx3_menu_scene_lifetime_scene(p->scene_lifetime),p->motion.position_990);
+      if(differs){
+       e=translate_scene(ssx3_menu_scene_lifetime_scene(p->scene_lifetime),p->motion.position_990);
+       if(!e&&anchor->valid)_mm_storeu_ps(anchor->position,_mm_add_ps(_mm_loadu_ps(anchor->position),_mm_loadu_ps(p->motion.position_990)));
+      }
      }
     }
    }
    if(!e&&m->state3_pose_frame.stage==6){
     struct ssx3_menu_mesh_scene *scene=ssx3_menu_scene_lifetime_scene(p->scene_lifetime);
     if(!scene)e=ENODATA;else if(!ssx3_menu_scene_update_pose_matrices(scene))e=scene->pose_error?scene->pose_error:EIO;
-    if(!e){e=ssx3_menu_scene_physics_prepare(scene,&m->state3_pose_frame.stamp,&m->state3_pose_frame.poses[i]);
-     if(!e)m->state3_pose_frame.pose_scenes[i]=scene;}
+    if(!e){
+     struct ssx3_menu_pose_anchor composed=*anchor;
+     e=ssx3_menu_scene_physics_prepare(scene,&m->state3_pose_frame.stamp,&m->state3_pose_frame.poses[i]);
+     if(!e){*anchor=composed;m->state3_pose_frame.pose_scenes[i]=scene;}
+    }
    }
    if(e)return e;
    valid=ssx3_player_step_validate(m);if(valid)return valid;

@@ -1,16 +1,63 @@
 #include "native_sdl_input_bridge.h"
+#include "native_sdl_input_queue.h"
+#include "host_frame_profile.h"
 #include <SDL.h>
 #include <errno.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <pthread.h>
 struct ssx3_native_sdl_input_bridge {struct ssx3_native_input_owner *owner;ssx3_host_input_sdl *sdl;Uint32 event_type;pthread_t actor;ssx3_host_input_selection ports[4];uint64_t tokens[4];};
+struct notification_scan {struct ssx3_native_input_notifications counts;Uint32 inactive;};
+static const Uint32 reports[][2]={
+ {SDL_JOYAXISMOTION,SDL_JOYBUTTONUP},
+ {SDL_CONTROLLERAXISMOTION,SDL_CONTROLLERBUTTONUP},
+ {SDL_CONTROLLERTOUCHPADDOWN,SDL_CONTROLLERSENSORUPDATE}
+};
+static int SDLCALL collect_notification(void *context,SDL_Event *event)
+{
+ struct notification_scan *s=context;
+ for(unsigned i=0;i<sizeof reports/sizeof *reports;i++){
+  if(event->type>=reports[i][0]&&event->type<=reports[i][1]){
+   if(i)++s->counts.controller;else ++s->counts.joystick;
+   return 0;
+  }
+ }
+ if(s->inactive&&event->type==SDL_MOUSEMOTION&&event->motion.windowID==s->inactive){++s->counts.motion;return 0;}
+ ++s->counts.retained;return 1;
+}
+struct ssx3_native_input_notifications ssx3_native_sdl_input_collect(uint32_t inactive)
+{
+ struct notification_scan s={.inactive=inactive};
+ SDL_FilterEvents(collect_notification,&s);
+ return s.counts;
+}
+int ssx3_native_sdl_input_notify(uint32_t type,int *error)
+{
+ if(!error)return 0;
+ if(type<SDL_USEREVENT||type>SDL_LASTEVENT){*error=EINVAL;return 0;}
+ SDL_Event event={0};event.type=type;
+ int n=SDL_PushEvent(&event);
+ if(n<0){
+  SDL_Event removed[32];
+  for(unsigned i=0;i<sizeof reports/sizeof *reports;i++){
+   int count=SDL_PeepEvents(removed,32,SDL_GETEVENT,reports[i][0],reports[i][1]);
+   if(count<0)break;
+   if(!count)continue;
+   n=SDL_PushEvent(&event);
+   ssx3_frame_profile_log("NATIVE_INPUT_RETRY reclaimed=%d result=%d\n",count,n);
+   break;
+  }
+ }
+ if(n!=1){
+  fprintf(stderr,"native input wake failed: result=%d type=%u SDL=%s\n",n,(unsigned)type,n<0?SDL_GetError():"event filtered");
+  *error=EIO;return 0;
+ }
+ *error=0;return 1;
+}
 static int wake_main(void *context,int *error)
 {
- struct ssx3_native_sdl_input_bridge *b=context;SDL_Event event={0};event.type=b->event_type;
- int n=SDL_PushEvent(&event);if(n!=1){
-  fprintf(stderr,"native input wake failed: result=%d type=%u SDL=%s\n",n,(unsigned)b->event_type,n<0?SDL_GetError():"event filtered");
-  *error=EIO;return 0;}*error=0;return 1;
+ struct ssx3_native_sdl_input_bridge *b=context;
+ return ssx3_native_sdl_input_notify(b->event_type,error);
 }
 static ssx3_host_input_code describe_open(void *context,const ssx3_host_input_selection *selection,ssx3_host_input_sdl_profile *profile)
 {return ssx3_host_input_sdl_describe(((struct ssx3_native_sdl_input_bridge *)context)->sdl,selection,profile);}

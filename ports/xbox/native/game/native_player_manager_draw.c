@@ -698,11 +698,15 @@ int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32
   if(e)goto fail;
   e=presentation_entry(frame,(unsigned)i,p,m);if(e)goto fail;
   e=capture_board_effects(frame,entry,p,&effects->riders[i]);if(e)goto fail;
-  if(!i&&ssx3_frame_profile_enabled()&&(a->submode==5||b->submode==5||a->settle||b->settle))
-   ssx3_frame_profile_log("NATIVE_AIR_SAMPLE epoch=%llu cut=%llu physics=%u source=%u slot=%llu step=%llu alpha_ppm=%u mode=%u clip=%u settle=%u\n",
+  if(!i&&ssx3_frame_profile_enabled()&&(a->anchor.submode==5||b->anchor.submode==5||a->settle||b->settle)){
+   int32_t board=p->load_prefix.binding.board_root;
+   const float *bone=board>=0&&(size_t)board<entry->pose->count&&entry->pose->bones?entry->pose->bones[board]:NULL;
+   ssx3_frame_profile_log("NATIVE_AIR_SAMPLE epoch=%llu cut=%llu physics=%u source=%u slot=%llu step=%llu alpha_ppm=%u mode=%u clip=%u settle=%u stance=%u trick=%u board=%u xyz=%.9g,%.9g,%.9g quat=%.8g,%.8g,%.8g,%.8g\n",
     (unsigned long long)latest->epoch,(unsigned long long)history->cut,s->physics_hz,(unsigned)source,
     (unsigned long long)time.slot,(unsigned long long)sample.step,(unsigned)(sample.alpha*1000000.0f),
-    b->submode,b->clip,b->settle);
+    b->anchor.submode,b->anchor.clip,b->settle,b->anchor.stance,b->anchor.trick_phase,(unsigned)(bone!=NULL),
+    bone?bone[0]:0,bone?bone[1]:0,bone?bone[2]:0,bone?bone[4]:0,bone?bone[5]:0,bone?bone[6]:0,bone?bone[7]:0);
+  }
  }
  struct ssx3_game_view_snapshot checked;
  e=ssx3_player_presentation_cameras(frame,g,&checked);if(e)goto fail;

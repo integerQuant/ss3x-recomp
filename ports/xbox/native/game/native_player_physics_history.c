@@ -3,7 +3,6 @@
 #include "native_player_manager.h"
 #include "native_player_owner.h"
 #include "native_menu_mesh_scene.h"
-#include "native_menu_animation_owner.h"
 #include "native_menu_scene_lifetime.h"
 #include "native_menu_physics_pose.h"
 #include <errno.h>
@@ -64,8 +63,6 @@ int ssx3_player_step_poses_complete(struct ssx3_player_manager *m)
   struct ssx3_player *p=step->roster[i];
   struct ssx3_menu_physics_pose *record=&step->poses[i];
   ssx3_player_capture_rider_pose(p,&record->rider);
-  record->submode=p->physics.submode;
-  if(p->load_prefix.animation.animation)record->clip=p->load_prefix.animation.animation->current[2];
   e=ssx3_menu_physics_pose_settle(&step->pose_scenes[i]->physics_history.current,record);if(e)return e;
  }
  for(unsigned i=0;i<step->count;i++){

@@ -262,11 +262,13 @@ open. The unrelated HUD margin changes remain outside this reintegration.
 
 ## Desktop Settings input
 
-The existing MAIN input session captures eligible desktop events for the owned
-Main/Settings consumer. It retains foreign-window, controller, lifecycle, quit and
-unrecognized/modified-key events. Outside that consumer, desktop events remain
-with SDL. A bounded shared queue preserves action order and applies backpressure;
-adjacent pointer motion can coalesce. Source receives copied values and performs
+[Main input](../ports/xbox/native/game/native_main_input_session.c) delivers
+eligible desktop events to the active menu. It leaves foreign-window,
+lifecycle, quit, hotplug, user and unrecognized key events in SDL. It clears
+[redundant device reports](Known%20behavior.md#input-queue-exhaustion-during-racing)
+and stale pointer motion for the title window when no menu takes input.
+A bounded queue preserves action order and applies backpressure. Adjacent
+pointer motion can coalesce. Source receives copied values and performs
 no SDL calls. Focus, geometry and context/page/confirmation changes invalidate
 stale actions; a new consumer neutral-arms before accepting input. Only the current
 primary menu accepts desktop actions, so real modal children retain priority. Core owns the
@@ -806,20 +808,30 @@ the next owner profile at the same settings before claiming an FPS gain.
 
 ## Air motion and Vulkan pacing
 
-Before the launcher and batching changes, the owner's 90 Hz run with AA
-disabled averaged 139.0 Vulkan presentations per second over 197 full racing
-seconds. The median interval of 7.14 ms matches the external 140 FPS limit.
-The local debug launcher keeps MangoHud and disables its limiter for that
-process. The in-game frame limit still applies.
+The debug launcher keeps MangoHud and disables its external limiter for
+the process. The game still paces output. At 144 FPS each frame has 6.94 ms.
+Before the input drain and early GPU submission, two 60 Hz races averaged
+137.6 and 118.4 Vulkan presentations per second over 177 and 156 full racing
+seconds. Median intervals were 7.05 and 8.41 ms. The two courses and scene
+loads may differ. The old trace lacks per-frame supersampling dimensions.
 
-A separate 60 Hz run averaged 121.3 FPS over 45 racing seconds. The four
-seconds at or below 105 FPS had a median of 11 batches, 7.00 ms in rendering
-outside presentation and 3.49 ms off CPU in batch processing. At 125 FPS
-or higher the corresponding figures were four batches, 3.78 ms and 2.19 ms.
-Course, settings and scene load can all affect this comparison. The launcher
-reports frame intervals and batch timing for future comparisons. Vulkan
-acceptance measures host submissions. Display refresh and sustained 144 FPS
-still need owner verification.
+Vulkan timestamps covered about 1.76 and 2.35 ms per accepted frame across
+drawing and output. Main spent about 2.13 and 2.73 ms in command fence waits
+over the corresponding sampling intervals. GPU execution overlaps those
+waits. The drawing path submitted about 6.4 and 6.8 command buffers per
+accepted frame. Shared command storage, visibility results and image loans
+constrain how much work can run ahead.
+
+For direct output above 60 FPS the [presenter](../ports/xbox/native/game/host_frame_present.c)
+now submits the GPU scaling and gamma pass before the frame clock wait.
+[Vulkan](../ports/xbox/runtime/gpu_vulkan_present.c) resumes the same frozen
+image, viewport and output settings. It checks transfer completion before
+queueing presentation and waits for retirement before publishing. Cancellation
+settles pending work before returning the loan. CPU readback and separate
+display pacing keep their existing sequence. `NATIVE_FRAME_PACING` separates
+preparation, wait, lateness and finish time and records source dimensions.
+The offscreen check covers resource retirement. Window pacing, scanout and
+sustained 144 FPS still need owner verification.
 
 ## High-refresh draw costs
 

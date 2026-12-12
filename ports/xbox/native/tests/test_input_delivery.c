@@ -2,6 +2,8 @@
 #include "native_player_input.h"
 #include "native_action_codegen.h"
 #include <stdio.h>
+#include "native_sdl_input_queue.h"
+#include <SDL.h>
 #include "native_ui_input.h"
 #include "native_control_snapshot.h"
 #include "native_input_consumer.h"
@@ -12,6 +14,49 @@
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
+int ssx3_test_input_notifications(void)
+{
+ if(SDL_InitSubSystem(SDL_INIT_EVENTS))return 0;
+ int ok=0,error=0;Uint32 type=SDL_RegisterEvents(2);
+ if(type==(Uint32)-1)goto done;
+ SDL_Event preserve[]={
+  {.type=SDL_QUIT},
+  {.window={.type=SDL_WINDOWEVENT,.windowID=9,.event=SDL_WINDOWEVENT_CLOSE}},
+  {.type=SDL_CONTROLLERDEVICEADDED},{.type=SDL_JOYDEVICEREMOVED},
+  {.key={.type=SDL_KEYDOWN,.windowID=9}},
+  {.motion={.type=SDL_MOUSEMOTION,.windowID=7}},
+  {.type=type+1}
+ };
+ for(size_t i=0;i<sizeof preserve/sizeof *preserve;i++)if(SDL_PushEvent(&preserve[i])!=1)goto done;
+ SDL_Event mouse={.motion={.type=SDL_MOUSEMOTION,.windowID=9}};
+ if(SDL_PushEvent(&mouse)!=1||ssx3_native_sdl_input_collect(0).motion||!SDL_HasEvent(SDL_MOUSEMOTION))goto done;
+ SDL_Event events[256]={0};
+ for(unsigned i=0;i<256;i++){
+  static const Uint32 types[]={SDL_JOYAXISMOTION,SDL_JOYBUTTONUP,SDL_CONTROLLERAXISMOTION,SDL_CONTROLLERBUTTONUP,
+   SDL_JOYHATMOTION,SDL_JOYBALLMOTION,SDL_CONTROLLERTOUCHPADMOTION,SDL_CONTROLLERSENSORUPDATE};
+  events[i].type=types[i%8];
+ }
+ for(unsigned pass=0;pass<512;pass++){
+  if(SDL_PeepEvents(events,256,SDL_ADDEVENT,0,0)!=256)goto done;
+  struct ssx3_native_input_notifications n=ssx3_native_sdl_input_collect(9);
+  if(n.joystick!=128||n.controller!=128||n.motion!=(pass==0)||n.retained!=7)goto done;
+ }
+ unsigned pushed=0;
+ while(pushed<131072){
+  int n=SDL_PeepEvents(events,256,SDL_ADDEVENT,0,0);
+  if(n<=0)break;
+  pushed+=(unsigned)n;
+ }
+ if(!pushed||!ssx3_native_sdl_input_notify(type,&error)||error)goto done;
+ struct ssx3_native_input_notifications n=ssx3_native_sdl_input_collect(9);
+ if(n.retained!=8||!n.joystick||!n.controller||n.joystick+n.controller>=pushed)goto done;
+ if(SDL_PeepEvents(events,256,SDL_GETEVENT,SDL_FIRSTEVENT,SDL_LASTEVENT)!=8)goto done;
+ for(unsigned i=0;i<7;i++)if(events[i].type!=preserve[i].type)goto done;
+ if(events[1].window.event!=SDL_WINDOWEVENT_CLOSE||events[5].motion.windowID!=7||events[7].type!=type)goto done;
+ ok=1;
+done:
+ SDL_QuitSubSystem(SDL_INIT_EVENTS);return ok;
+}
 static int check_air_map(const struct ssx3_native_action_map *map,unsigned pro)
 {
  static const unsigned buttons[2][4]={{14,11,15,9},{10,11,8,9}};

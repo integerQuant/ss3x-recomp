@@ -78,8 +78,24 @@ finishes any pending row, then the scheduler releases the physics owners.
 The next UI update can restore the saved state and dispatch the command.
 The same rule covers results restart, map, Replay and final HUD exits.
 The CPU check covers stale ownership, repeated requests, pending completion
-and a suspended row. Check `REPLAY_RESULTS_EXIT` and `REPLAY_RESULTS_STOP`
-against an owner run through the next event.
+and a suspended row. In an owner run, the map command stopped playback
+without an error and a second race began. Direct Next Event still needs review.
+
+## Input queue exhaustion during racing
+
+The owner trace ended during the second race when the input worker could
+no longer wake Main. SDL reported 65,535 queued events. The port reads
+controller state directly but left the matching device notifications queued.
+Each filtered event scan could then revisit the entire backlog. The original
+profile did not record the mix of events.
+
+[Main input](../ports/xbox/native/game/native_main_input_session.c) now clears
+redundant device reports after menu handling on each dispatch. The
+[SDL bridge](../ports/xbox/native/game/native_sdl_input_bridge.c) can reclaim
+up to 32 reports and retry a failed wake once. Other failures still surface.
+A headless SDL check covered 131,072 reports, a full queue, wake delivery and
+preservation of unrelated events in order. Check `NATIVE_INPUT_QUEUE` for
+retained depth and `NATIVE_INPUT_RETRY` for actual retries during a long run.
 
 ## Airborne motion and landing
 
@@ -88,8 +104,11 @@ short of a second sample for part of a physics step. The renderer held the
 newest sample until another camera arrived. [Presentation timing](Gameplay%20frames.md#airborne-presentation)
 now covers the largest regular gap. An abrupt return to a resting clip
 or ground pose also gets a short visual blend. Input, contact, animation
-events and scoring retain their simulation timing. Owner review of fast
-spins and landings is pending.
+events and scoring retain their simulation timing. In two 60 Hz races the
+owner reported smoother tricks with occasional flips. All 15,979 recorded
+air and return samples advanced within their histories, but 17 clip or mode
+changes ended an active blend early. The revised carry and stance handling
+need visual review. The trace cannot tie each visible flip to a blend exit.
 
 ## Replay restore and draw storage
 

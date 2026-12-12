@@ -21,12 +21,13 @@ int ssx3_menu_physics_pose_settle(const struct ssx3_menu_physics_pose *previous,
  if(!previous||!next||next->display||next->settle)return EINVAL;
  if(!adjacent(previous,next)||!next->rider.valid||next->rider.override)return 0;
  unsigned span=next->time.rate==90?6:4;
- unsigned landing=previous->submode==5&&next->submode==0;
- unsigned returning=previous->submode==5&&next->submode==5&&previous->clip!=next->clip&&
-  (next->clip==0x11fu||(next->clip>=0x131u&&next->clip<=0x139u));
- int continuing=previous->settle&&next->submode==previous->submode&&
-  (next->submode==0||next->clip==previous->clip);
- unsigned step=landing||returning?1:continuing?previous->settle+1:0;
+ const struct ssx3_menu_pose_anchor *a=&previous->anchor,*b=&next->anchor;
+ if(!a->valid||!b->valid||(b->submode>5&&b->submode!=7))return 0;
+ int landing=a->submode==5&&b->submode!=5;
+ int returning=a->submode==5&&b->submode==5&&
+  (a->stance!=b->stance||(a->trick_phase!=5&&b->trick_phase==5)||
+   (a->clip!=b->clip&&(b->clip==0x11fu||b->clip==0x120u||(b->clip>=0x131u&&b->clip<=0x139u))));
+ unsigned step=landing?1:previous->settle?previous->settle+1:returning?1:0;
  if(!step||step>=span)return 0;
  float t=(float)step/span,u=(float)(step-1)/span;
  float before=(1-u)*(1-u)*(1+2*u),after=(1-t)*(1-t)*(1+2*t);

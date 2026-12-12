@@ -540,21 +540,25 @@ steps behind, about 22.2 ms. At 60 Hz they keep one step of history. A live
 fallback sets a lower bound for reentry. Cuts require fresh history. Scripted
 intros keep their live view.
 
-The [pose history](../ports/xbox/native/game/native_menu_physics_pose.c)
-keeps the completed physics snapshot intact. On return to a neutral or
-landing clip and on ground contact, it also stores a display pose eased over
-four steps at 60 Hz or six at 90 Hz. The previous display pose follows the
-rider's translation and rotation. On the first ground step it follows only
-translation because the rotation exit has already applied the spin to the
-rider. A detached board, incompatible skeleton, scale change or history cut
-prevents carryover. Rendering samples both endpoints using the same time as
-the view. The CPU checks cover fixed-speed camera and rider progression from
-60 to 240 FPS, turns, landing and retained snapshots after cuts.
+[Player steps](../ports/xbox/native/game/native_player_step.c) record the
+rider transform, stance, clip and trick phase when composing the skeleton.
+A later contact correction moves its reference point with the bones. Changes
+to the rider after composition still reach physics and visibility independently.
 
-The debug profile records the first rider's airborne and return sample time
-in `NATIVE_AIR_SAMPLE`. Check the held and backward counts across adjacent
-draws. An unavailable optional blend records `NATIVE_AIR_BLEND_SKIP` and
-leaves the completed pose available.
+[Pose history](../ports/xbox/native/game/native_menu_physics_pose.c) eases
+the displayed skeleton through trick release, stance reversal and landing
+over four steps at 60 Hz or six at 90 Hz. An intervening clip or immediate
+jump can finish the blend. A landing starts from the last displayed pose.
+The previous pose follows translation each step. It follows rotation only
+within the same stance and movement mode, avoiding a second half turn.
+A detached board, wipeout, incompatible skeleton, scale change or history
+cut prevents carryover. Rendering samples both endpoints at the view time.
+CPU checks cover both rates, early clip changes, stance reversal, release,
+landing, immediate jump, wipeout and retained snapshots after a cut.
+
+`NATIVE_AIR_SAMPLE` records time, stance, trick phase and sampled board
+transform for the first rider. Compare consecutive samples within one
+history. `NATIVE_AIR_BLEND_SKIP` leaves the completed pose available.
 
 [Air and boost samples](../ports/xbox/native/game/native_player_ribbon_presentation.h)
 build bounded vertex copies from the available rings and sampled hips,
