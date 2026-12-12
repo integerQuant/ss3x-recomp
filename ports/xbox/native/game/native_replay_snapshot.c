@@ -21,10 +21,15 @@
 #include "native_player_focus_replay.h"
 #include <errno.h>
 #include <stdio.h>
-int ssx3_replay_snapshot_write(struct ssx3_native_gameplay_state *g,struct ssx3_replay_frame *f)
+static int snapshot(struct ssx3_native_gameplay_state *g,struct ssx3_replay_frame *f,uint32_t *split)
 {
  if(!g||!g->constructed||!g->process||!g->process->frontend||!g->process->frontend->services||!g->world||!g->players||!g->actor_registry||!g->actor_registry->script_loan||!g->crowd2d||!g->crowd3d||!g->effect_groups||!g->players->focus||!f||f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1)return EINVAL;
- if(g->update_frame.handoff_generation||g->actor_registry->actors.physics_rate||g->players->domain_timing.owner)return EBUSY;
+ if(f->timing!=SSX3_FRAME_STANDARD)return EINVAL;
+ if(split){
+  if(g->schedule.checkpoint_writer!=f||g->players->domain_timing.owner!=&g->schedule||
+     g->actor_registry->actors.physics_owner!=&g->schedule||!g->schedule.suffix_complete||
+     !g->schedule.checkpoint_due||!g->players->domain_timing.clock.paused)return EBUSY;
+ }else if(g->schedule.checkpoint_writer||g->update_frame.handoff_generation||g->actor_registry->actors.physics_rate||g->players->domain_timing.owner)return EBUSY;
  if(!g->process->callbacks||!ssx3_process_callbacks_is_actor(g->process->callbacks))return EPERM;
  int admission=ssx3_replay_restore_admit_frame(g);if(admission)return admission;
  if(g->replay_restore_scope&&g->replay_restore_scope->restore_users)return EBUSY;
@@ -32,7 +37,7 @@ int ssx3_replay_snapshot_write(struct ssx3_native_gameplay_state *g,struct ssx3_
  struct ssx3_game_services_owner *services=g->process->frontend->services;struct ssx3_gameplay_actor_registry *a=g->actor_registry;
  int e;const char *stage;
 #define SNAPSHOT_STEP(label,call) do {stage=label;e=(call);if(e)goto failed;} while(0)
- SNAPSHOT_STEP("rewind",ssx3_replay_frame_rewind_write(f));
+ if(!split)SNAPSHOT_STEP("rewind",ssx3_replay_frame_rewind_write(f));
  SNAPSHOT_STEP("process",ssx3_game_services_replay_process_write(services,f));
  SNAPSHOT_STEP("services",ssx3_game_services_replay_write(services,f));
  SNAPSHOT_STEP("module",ssx3_gameplay_module_replay_write(g,f));
@@ -43,8 +48,9 @@ int ssx3_replay_snapshot_write(struct ssx3_native_gameplay_state *g,struct ssx3_
  SNAPSHOT_STEP("crowd2d",ssx3_grid_crowd2d_snapshot_write(g->crowd2d,f));
  SNAPSHOT_STEP("crowd3d",ssx3_grid_crowd3d_snapshot_write(g->crowd3d,f));
  SNAPSHOT_STEP("effect_groups",ssx3_grid_effect_groups_snapshot_write(g->effect_groups,f));
- uint32_t written=0;SNAPSHOT_STEP("bucket1",ssx3_grid_actor_snapshot_write(&a->actors,1,f,&written));
- SNAPSHOT_STEP("bucket8",ssx3_grid_actor_snapshot_bucket8_write(&a->actors,f,&written));
+ if(split)*split=f->bytes;
+ else {uint32_t written=0;SNAPSHOT_STEP("bucket1",ssx3_grid_actor_snapshot_write(&a->actors,1,f,&written));
+ SNAPSHOT_STEP("bucket8",ssx3_grid_actor_snapshot_bucket8_write(&a->actors,f,&written));}
  SNAPSHOT_STEP("focus",ssx3_player_focus_replay_write(g->players->focus,&a->changes,f));
 #undef SNAPSHOT_STEP
  return 0;
@@ -52,6 +58,11 @@ failed:
  fprintf(stderr,"REPLAY_SNAPSHOT_FAILURE stage=%s error=%d bytes=%u encoding=%d state=%d current=%d current_phase=%d players=%d human=%d computer=%d computer_actor=%d focus_count=%zu focus_objects=%u\n",stage,e,f->bytes,(int)f->encoding,g->state_service.current,g->players->state,g->players->current_phase,g->players->player_count,g->players->human_count,g->players->computer_count,g->players->computer_actor_count,g->players->focus->count,g->players->focus->state);
  return e;
 }
+
+int ssx3_replay_snapshot_write(struct ssx3_native_gameplay_state *g,struct ssx3_replay_frame *f)
+{return snapshot(g,f,NULL);}
+int ssx3_replay_snapshot_split(struct ssx3_native_gameplay_state *g,struct ssx3_replay_frame *f,uint32_t *split)
+{return split?snapshot(g,f,split):EINVAL;}
 
 #include "native_player_owner.h"
 #include "native_player_nearby_query.h"

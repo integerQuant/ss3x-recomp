@@ -411,6 +411,39 @@ struct ssx3_player_impact_event {
  struct ssx3_player_impact_publication value;
  struct ssx3_player_impact_event *next;
 };
+int ssx3_player_impact_replay_get(const struct ssx3_player_impact_publication *owner,unsigned index,
+ const struct ssx3_player_impact_publication **out)
+{
+ if(!owner||!out)return EINVAL;*out=NULL;
+ if(owner->dispatching||owner->step_open||owner->reset_pending||owner->notification_error)return EBUSY;
+ const struct ssx3_player_impact_event *entry=owner->first;
+ while(entry&&index){entry=entry->next;--index;}
+ if(entry){*out=&entry->value;return 0;}
+ if(index)return ERANGE;
+ if(owner->contact.object&&owner->notification!=2){*out=owner;return 0;}
+ return ENOENT;
+}
+int ssx3_player_impact_replay_append(struct ssx3_player_impact_publication *owner,
+ const struct ssx3_world_contact *contact,const struct ssx3_player_impact *impact,
+ const struct ssx3_player_contact_order *order,unsigned notification,unsigned tail)
+{
+ if(!owner||!contact||!impact||!order||!order->manager||!order->step||order->player>=6||notification>1||tail>1)return EINVAL;
+ if(owner->dispatching||owner->step_open||owner->reset_pending||owner->contact.object||owner->queued>=64)return EBUSY;
+ struct ssx3_player_impact_publication temp={0},*value=&temp;struct ssx3_player_impact_event *entry=NULL;
+ if(!tail){entry=calloc(1,sizeof *entry);if(!entry)return ENOMEM;value=&entry->value;}
+ int e=ssx3_player_impact_publish(value,contact,impact);
+ if(e){free(entry);return e;}
+ value->order=*order;value->notification=notification;value->sealed=1;
+ if(entry){if(owner->last)owner->last->next=entry;else owner->first=entry;owner->last=entry;++owner->queued;}
+ else {struct ssx3_player_impact_event *first=owner->first,*last=owner->last;unsigned queued=owner->queued;*owner=temp;owner->first=first;owner->last=last;owner->queued=queued;}
+ return 0;
+}
+int ssx3_player_impact_replay_swap(struct ssx3_player_impact_publication *live,struct ssx3_player_impact_publication *staged)
+{
+ if(!live||!staged||live==staged)return EINVAL;
+ if(live->dispatching||live->step_open||live->reset_pending||staged->dispatching||staged->step_open||staged->reset_pending)return EBUSY;
+ struct ssx3_player_impact_publication old=*live;*live=*staged;*staged=old;return 0;
+}
 static int impact_transferable(const struct ssx3_player_impact_publication *v,const struct ssx3_player_manager *m,unsigned slot,uint64_t previous)
 {
  if(v->notification_error)return v->notification_error;

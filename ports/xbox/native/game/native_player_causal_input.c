@@ -384,7 +384,13 @@ int ssx3_player_causal_replay_capture(struct ssx3_player_manager *m,const void *
   e=ssx3_player_causal_human(p,&h);if(e)goto done;
   if(!h){if(route->generation||o->literals[i]){e=ESTALE;goto done;}continue;}
   const struct ssx3_native_ui_controller *input=p->input;
-  if(!input||h->replay_input||h->input_delivery.active||h->input_delivery.token||h->input_delivery.retiring){e=EBUSY;goto done;}
+  if(h->replay_input){
+   struct ssx3_native_replay *replay=m->gameplay->replay;
+   if(!replay||h->replay_input_owner!=&replay->input||
+      (replay->input.channels[0]!=h->replay_input&&replay->input.channels[1]!=h->replay_input)){e=ESTALE;goto done;}
+   if(h->replay_input->count||h->replay_input->cursor||h->replay_input->remaining){e=ENOTSUP;goto done;}
+  }
+  if(!input||h->input_delivery.active||h->input_delivery.token||h->input_delivery.retiring){e=EBUSY;goto done;}
   void *actions=NULL;e=ssx3_player_causal_replay_actions(input->actions,&actions,&r->actions_size);if(e)goto done;
   r->actions=actions;
   if(!input->source){

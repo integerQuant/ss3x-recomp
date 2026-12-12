@@ -251,11 +251,12 @@ int ssx3_grid_timing_decode(const void *data,size_t size,const struct ssx3_repla
  if(e){ssx3_grid_timing_close(&v);return e;}
  *out=v;return 0;
 }
-static int inventory(struct ssx3_grid_actor_process *p,const void *owner,const struct ssx3_replay_timing_step *step,size_t *count)
+static int inventory(struct ssx3_grid_actor_process *p,const void *owner,const struct ssx3_replay_timing_step *step,size_t *count,int rebuilt)
 {
  if(!p||!owner||!step||!p->source_actor||!p->changes)return EINVAL;
  if(!ssx3_native_actor_is_current(p->source_actor))return EPERM;
- if(p->physics_owner!=owner||p->physics_rate!=90||p->physics_completed!=step->world_step)return ESTALE;
+ if(rebuilt){if(p->physics_owner||p->physics_rate)return EBUSY;}
+ else if(p->physics_owner!=owner||p->physics_rate!=90||p->physics_completed!=step->world_step)return ESTALE;
  if(p->physics_error)return p->physics_error;
  int admission=ssx3_grid_actor_physics_world_admit(p);if(admission)return admission;
  if(p->timing_writer||p->physics_stage||p->physics_running||p->physics_aborting||p->danger_frame_borrowers||
@@ -344,7 +345,7 @@ int ssx3_grid_timing_capture(struct ssx3_grid_actor_process *p,const void *owner
  const struct ssx3_replay_timing_step *step,struct ssx3_grid_timing_image *out)
 {
  if(!out||out->epoch||out->actors||out->bodies||out->count)return EINVAL;
- size_t count;int e=inventory(p,owner,step,&count);if(e)return e;
+ size_t count;int e=inventory(p,owner,step,&count,0);if(e)return e;
  struct ssx3_grid_timing_image v={.epoch=step->epoch,.step=step->step,.world_step=step->world_step,
   .paused_ns=step->paused_ns,.legacy_tick=step->legacy_tick,.roster=step->roster,
   .next_id=p->source_counters?p->source_counters->next_id:p->next_id,
@@ -371,11 +372,11 @@ int ssx3_grid_timing_capture(struct ssx3_grid_actor_process *p,const void *owner
  *out=v;return 0;
 fail:ssx3_grid_timing_close(&v);return e;
 }
-int ssx3_grid_timing_restore(struct ssx3_grid_actor_process *p,const void *owner,
- const struct ssx3_replay_timing_step *step,const struct ssx3_grid_timing_image *v,int commit)
+static int restore(struct ssx3_grid_actor_process *p,const void *owner,
+ const struct ssx3_replay_timing_step *step,const struct ssx3_grid_timing_image *v,int commit,int rebuilt)
 {
  if(commit!=0&&commit!=1)return EINVAL;
- size_t count,length;int e=inventory(p,owner,step,&count);if(e)return e;
+ size_t count,length;int e=inventory(p,owner,step,&count,rebuilt);if(e)return e;
  e=image_size(v,step,&length);if(e)return e;
  if(!v->bodies)return ENODATA;
  if(count!=v->count)return ESTALE;
@@ -402,6 +403,12 @@ int ssx3_grid_timing_restore(struct ssx3_grid_actor_process *p,const void *owner
  return 0;
 }
 
+int ssx3_grid_timing_restore(struct ssx3_grid_actor_process *p,const void *owner,
+ const struct ssx3_replay_timing_step *step,const struct ssx3_grid_timing_image *v,int commit)
+{return restore(p,owner,step,v,commit,0);}
+int ssx3_grid_timing_rebuilt(struct ssx3_grid_actor_process *p,const struct ssx3_replay_timing_step *step,
+ const struct ssx3_grid_timing_image *v)
+{return restore(p,p,step,v,0,1);}
 struct ssx3_grid_timing_writer {
  const struct ssx3_replay_frame *frame;
  const void *owner;

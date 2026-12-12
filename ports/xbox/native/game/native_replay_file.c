@@ -1,4 +1,5 @@
 #include "native_replay_file.h"
+#include "native_replay_timed_state.h"
 #include "native_replay_file_codec.h"
 #include "native_replay_original_file.h"
 #include "native_replay_original.h"
@@ -193,13 +194,17 @@ int ssx3_native_replay_file_encode(struct ssx3_native_replay *r,struct ssx3_nati
 {
  if(!r||!r->constructed||!g||g->replay!=r||!g->players||!g->wscript_queue||!g->process||!g->process->frontend||!g->process->frontend->services||!bytes||!length)return EINVAL;*bytes=NULL;*length=0;
  if(r->physical_writer||r->physical_inputs.pending_active)return EBUSY;
- if(r->physical_inputs.count)return ENOTSUP;
+ int timed=r->physical_inputs.count!=0;
+ if(timed&&(!r->physical_inputs.checkpoint_count||r->physical_inputs.checkpoint_count!=r->frames.recorded.count||
+    r->physical_inputs.read_mask||r->physical_inputs.cursor||r->saved_frame))return ENOTSUP;
  if(r->file_capture)return r->file_capture->error?r->file_capture->error:EBUSY;
  if(r->timeline||r->seek||r->saved_restore||r->control_exit_pending||r->recording_pending||r->recording_frame_error||(r->file_image&&r->file_image->failed)||g->replay_restore_active)return EBUSY;
  if(g->players->human_count<0||g->players->human_count>2)return ERANGE;
  struct ssx3_replay_file_capture *c=calloc(1,sizeof *c);if(!c)return ENOMEM;r->file_capture=c;int e=0;
  for(struct ssx3_replay_frame *f=r->frames.recorded.first;f;f=f->next){if(f==r->saved_frame)continue;
-  if(c->count>=10||f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1||!f->payload||!f->bytes||f->bytes>FRAME_CAPACITY||f->bytes>f->capacity||f->reference_borrowers==UINT_MAX){e=EILSEQ;goto fail;}
+  if(c->count>=10||f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1||!f->payload||!f->bytes||f->bytes>(timed?SSX3_REPLAY_TIMED_FRAME_CAPACITY:FRAME_CAPACITY)||f->bytes>f->capacity||f->reference_borrowers==UINT_MAX){e=EILSEQ;goto fail;}
+  if(timed){e=ssx3_replay_timed_state_validate(f,&r->physical_inputs,c->count);if(e)goto fail;}
+  else if(f->timing!=SSX3_FRAME_STANDARD){e=ENOTSUP;goto fail;}
   c->loans[c->count++]=f;++f->reference_borrowers;
   const struct ssx3_replay_frame *dictionary=f->reference_owner?f->reference_owner:f;
   if(dictionary->reference_owner||dictionary->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1||dictionary->program_count>UINT32_MAX||(dictionary->program_count&&!dictionary->program_refs)||dictionary->program_count>dictionary->program_capacity){e=EILSEQ;goto fail;}
@@ -217,14 +222,19 @@ int ssx3_native_replay_file_encode(struct ssx3_native_replay *r,struct ssx3_nati
   e=write32(&w,source.world_identity);if(!e)e=write32(&w,source.category);if(!e)e=write32(&w,source.offset);if(!e)e=write32(&w,source.active);if(!e)e=write32(&w,identity);if(!e)e=write32(&w,(uint32_t)code_bytes);if(!e)e=write_block(&w,code,code_bytes);free(code);if(e)goto fail;}
  for(size_t i=0;i<c->collision_count;i++){uint32_t selector;const void *body=NULL;size_t size=0;e=ssx3_grid_record12_replay_export(c->collisions[i],&selector,&body,&size);if(e)goto fail;
   if(size>UINT32_MAX){e=EOVERFLOW;goto fail;}e=write32(&w,selector);if(!e)e=write32(&w,(uint32_t)size);if(!e)e=write_block(&w,body,size);if(e)goto fail;}
- for(unsigned i=0;i<c->count;i++){struct ssx3_replay_frame *f=c->loans[i];const struct ssx3_replay_frame *dictionary=f->reference_owner?f->reference_owner:f;e=write32(&w,0x11111113);if(!e)e=write32(&w,f->bytes);if(!e)e=write32(&w,(uint32_t)f->tick);if(!e)e=write32(&w,(uint32_t)f->sequence);if(!e)e=write32(&w,f->flags);for(unsigned j=0;!e&&j<4;j++)e=write32(&w,(uint32_t)f->offsets[j]);if(!e)e=write32(&w,(uint32_t)dictionary->program_count);
+ for(unsigned i=0;i<c->count;i++){struct ssx3_replay_frame *f=c->loans[i];const struct ssx3_replay_frame *dictionary=f->reference_owner?f->reference_owner:f;e=write32(&w,timed?0x11111114:0x11111113);if(!e)e=write32(&w,f->bytes);if(!e)e=write32(&w,(uint32_t)f->tick);if(!e)e=write32(&w,(uint32_t)f->sequence);if(!e)e=write32(&w,f->flags);for(unsigned j=0;!e&&j<4;j++)e=write32(&w,(uint32_t)f->offsets[j]);if(!e)e=write32(&w,(uint32_t)dictionary->program_count);
   for(size_t j=0;!e&&j<dictionary->program_count;j++){uint32_t id;e=program_id(c,dictionary->program_refs[j],&id);if(!e)e=write32(&w,id);}if(!e)e=write32(&w,(uint32_t)dictionary->collision_count);
   for(size_t j=0;!e&&j<dictionary->collision_count;j++){uint32_t id;e=collision_id(c,dictionary->collision_refs[j],&id);if(!e)e=write32(&w,id);}if(!e)e=write_block(&w,f->payload,f->bytes);if(e)goto fail;}
  for(unsigned i=0;i<2;i++){struct ssx3_replay_input_channel *ch=NULL;e=human_channel(r,g,i,&ch);if(e)goto fail;
-  uint32_t count=ch?(uint32_t)ch->count:0;if(count>INPUT_CAPACITY||(count&&!ch->records)){e=EILSEQ;goto fail;}
+  uint32_t count=ch?(uint32_t)ch->count:0;if((timed&&count)||count>INPUT_CAPACITY||(count&&!ch->records)){e=EILSEQ;goto fail;}
   unsigned char records[INPUT_CAPACITY*8];for(uint32_t j=0;j<count;j++){if(!(ch->records[j].first&4095u)){e=EILSEQ;goto fail;}put32(records+8*j,ch->records[j].first);put32(records+8*j+4,ch->records[j].second);}
   e=write32(&w,i);if(!e)e=write32(&w,count);if(!e)e=write_block(&w,records,(size_t)count*8);if(e)goto fail;}
  size_t size=0;e=ssx3_native_replay_file_seal(c->bytes,SSX3_REPLAY_MAX_BYTES,w.at,&size);if(e)goto fail;
+ if(timed){
+  void *slot=NULL;size_t n=0;
+  e=ssx3_native_replay_file_timing_pack(c->bytes,size,&r->physical_inputs,&slot,&n);if(e)goto fail;
+  free(c->bytes);c->bytes=slot;size=n;
+ }
  void *trimmed=realloc(c->bytes,size);
  *bytes=trimmed?trimmed:c->bytes;*length=size;c->bytes=NULL;int done=0;e=ssx3_native_replay_file_capture_close(r,&done);if(e||!done){free(*bytes);*bytes=NULL;*length=0;return e?e:EBUSY;}return 0;
 fail:c->error=e;return e;
@@ -249,13 +259,14 @@ int ssx3_native_replay_file_publish_pending(const struct ssx3_native_replay *r,i
 {return r&&r->file_publish_wait&&!r->file_publish_error&&(error==EBUSY||error==EAGAIN);}
 static int publish_failure(struct ssx3_native_replay *r,int e)
 {r->file_publish_wait=0;r->file_publish_error=e;return e;}
-int ssx3_native_replay_file_publish(struct ssx3_native_replay *r,struct ssx3_native_gameplay_state *g,const void *bytes,size_t size,int *accepted)
+static int publish(struct ssx3_native_replay *r,struct ssx3_native_gameplay_state *g,const void *bytes,size_t size,int *accepted,
+ const struct ssx3_replay_timing_stream *track)
 {
  if(!r||!r->constructed||!g||g->replay!=r||!g->players||!g->wscript_queue||!accepted)return EINVAL;*accepted=0;
  r->file_publish_wait=0;if(r->file_publish_error)return r->file_publish_error;
  if(r->physical_writer||r->physical_inputs.pending_active||r->physical_inputs.read_mask){r->file_publish_wait=1;return EBUSY;}
  if(r->physical_inputs.count)return publish_failure(r,ENOTSUP);
- if(timed_slot(bytes,size))return publish_failure(r,timed_admission(bytes,size));
+ if(track&&(!track->checkpoint_count||track->checkpoint_count>SSX3_INPUT_CHECKPOINTS))return publish_failure(r,ENOTSUP);
  const unsigned char *h=NULL;struct ssx3_replay_file_header file_header;int e=decode_header(bytes,size,&h,0),original=0;
  if(e==ENOTSUP){e=ssx3_replay_original_file_peek(bytes,size,&file_header);if(!e){original=1;h=(const unsigned char *)bytes+FILE_PREFIX;}}else if(!e)e=ssx3_native_replay_file_peek(bytes,size,&file_header);if(e)return publish_failure(r,e);
  if(r->file_image)return publish_failure(r,EBUSY);
@@ -265,6 +276,7 @@ int ssx3_native_replay_file_publish(struct ssx3_native_replay *r,struct ssx3_nat
  if(r->file_capture||r->timeline||r->seek||r->saved_restore||r->recording_pending||r->control_exit_pending||g->replay_restore_active){r->file_publish_wait=1;return EBUSY;}
  if(!r->recording_initialized||r->frames.frame_count!=10)return publish_failure(r,ENODATA);
  e=ssx3_replay_frames_can_close(&r->frames);if(e){if(e==EBUSY||e==EAGAIN){r->file_publish_wait=1;return e;}return publish_failure(r,e);}
+ if(track&&(original||file_header.frames!=track->checkpoint_count))return publish_failure(r,EILSEQ);
  if(file_header.humans!=g->players->human_count||file_header.participants[0]!=g->players->source_20||file_header.participants[1]!=g->players->source_24)return publish_failure(r,EILSEQ);
  struct ssx3_replay_file_image *image=calloc(1,sizeof *image);if(!image)return publish_failure(r,ENOMEM);image->catalog=&g->wscript_queue->programs;image->frame_count=file_header.frames;size_t count=original?0:get32(h+44);
  if(original){e=ssx3_replay_original_file_open(&image->original,bytes,size);if(e)goto fail;
@@ -284,18 +296,27 @@ int ssx3_native_replay_file_publish(struct ssx3_native_replay *r,struct ssx3_nat
    if(raw<16||raw>EXPANSION_LIMIT-q.expanded||q.at>q.size||q.size-q.at<12){e=EILSEQ;goto fail;}uint32_t stored=get32(q.bytes+q.at),codec=get32(q.bytes+q.at+8);
    if(stored>q.size-q.at-12||(codec==0&&stored!=raw)||(codec==1&&(uint64_t)raw>(uint64_t)stored*257u)||codec>1){e=EILSEQ;goto fail;}
    void *body=malloc(raw);if(!body){e=ENOMEM;goto fail;}e=read_block(&q,body,raw);if(!e)e=ssx3_grid_record12_replay_import(&image->collisions[i],current_collision_cache(g),selector,body,raw);free(body);if(e)goto fail;image->collision_count++;}}
- for(unsigned i=0;i<image->frame_count;i++){uint32_t magic,n,word,refs;struct ssx3_replay_frame *f=&image->frames[i];e=read32(&q,&magic);if(!e)e=read32(&q,&n);if(e)goto fail;if(magic!=0x11111113||!n||n>FRAME_CAPACITY){e=EILSEQ;goto fail;}
-  e=ssx3_replay_frame_allocate(f,FRAME_CAPACITY);if(e)goto fail;f->encoding=SSX3_REPLAY_FRAME_NATIVE_V1;
+ for(unsigned i=0;i<image->frame_count;i++){uint32_t magic,n,word,refs;struct ssx3_replay_frame *f=&image->frames[i];e=read32(&q,&magic);if(!e)e=read32(&q,&n);if(e)goto fail;if(magic!=(track?0x11111114u:0x11111113u)||!n||n>(track?SSX3_REPLAY_TIMED_FRAME_CAPACITY:FRAME_CAPACITY)){e=EILSEQ;goto fail;}
+  e=ssx3_replay_frame_allocate(f,track?SSX3_REPLAY_TIMED_FRAME_CAPACITY:FRAME_CAPACITY);if(e)goto fail;f->encoding=SSX3_REPLAY_FRAME_NATIVE_V1;f->timing=track?SSX3_FRAME_SPLIT:SSX3_FRAME_STANDARD;
   e=read32(&q,&word);if(!e)memcpy(&f->tick,&word,4);if(!e)e=read32(&q,&word);if(!e)memcpy(&f->sequence,&word,4);if(!e)e=read32(&q,&f->flags);for(unsigned j=0;!e&&j<4;j++){e=read32(&q,&word);if(!e)memcpy(f->offsets+j,&word,4);}if(!e)e=read32(&q,&refs);if(e)goto fail;
   if(refs>count||refs>(q.size-q.at)/4){e=EILSEQ;goto fail;}for(uint32_t j=0;j<refs;j++){uint32_t id,local;e=read32(&q,&id);if(e)goto fail;if(id>=count){e=EILSEQ;goto fail;}++image->program_uses[id];e=ssx3_replay_frame_program_id(f,image->programs[id],&local);if(e)goto fail;if(local!=j+1u){e=EILSEQ;goto fail;}}
   if(version>=3){uint32_t collision_refs;e=read32(&q,&collision_refs);if(e)goto fail;if(collision_refs>image->collision_count||q.at>q.size||collision_refs>(q.size-q.at)/4){e=EILSEQ;goto fail;}
    for(uint32_t j=0;j<collision_refs;j++){uint32_t id,local;e=read32(&q,&id);if(e)goto fail;if(id>=image->collision_count){e=EILSEQ;goto fail;}++image->collision_uses[id];e=ssx3_replay_frame_collision_id(f,image->collisions[id],&local);if(e)goto fail;if(local!=j+1u){e=EILSEQ;goto fail;}}}
   e=read_block(&q,f->payload,n);if(e)goto fail;f->bytes=n;f->write_cursor=f->payload+n;f->read_cursor=f->payload;if(i&&f->tick<image->frames[i-1].tick){e=EILSEQ;goto fail;}}
- for(unsigned i=0;i<2;i++){uint32_t slot,n;e=read32(&q,&slot);if(!e)e=read32(&q,&n);if(e)goto fail;if(slot!=i||n>INPUT_CAPACITY||(i>=get32(h+32)&&n)){e=EILSEQ;goto fail;}image->counts[i]=n;
+ for(unsigned i=0;i<2;i++){uint32_t slot,n;e=read32(&q,&slot);if(!e)e=read32(&q,&n);if(e)goto fail;if(slot!=i||(track&&n)||n>INPUT_CAPACITY||(i>=get32(h+32)&&n)){e=EILSEQ;goto fail;}image->counts[i]=n;
   unsigned char records[INPUT_CAPACITY*8];e=read_block(&q,records,(size_t)n*8);if(e)goto fail;if(n){image->input[i]=malloc((size_t)n*sizeof *image->input[i]);if(!image->input[i]){e=ENOMEM;goto fail;}for(uint32_t j=0;j<n;j++){image->input[i][j].first=get32(records+8*j);image->input[i][j].second=get32(records+8*j+4);if(!(image->input[i][j].first&4095u)){e=EILSEQ;goto fail;}}}}
  for(size_t i=0;i<count;i++)if(!image->program_uses[i]){e=EILSEQ;goto fail;}
  for(size_t i=0;i<image->collision_count;i++)if(!image->collision_uses[i]){e=EILSEQ;goto fail;}
  if(q.at!=q.size||get32(h+20)>1){e=EILSEQ;goto fail;}
+ if(track){
+  for(unsigned i=0;i<image->frame_count;i++){
+   struct ssx3_replay_timed_state *state=NULL;
+   e=ssx3_replay_timed_state_validate(&image->frames[i],track,i);if(e)goto fail;
+   e=ssx3_replay_timed_state_open(&state,&image->frames[i],track,1,current_collision_cache(g));if(e)goto fail;
+   e=ssx3_replay_timed_state_close(&state);if(e)goto fail;
+  }
+  e=ENOTSUP;goto fail;
+ }
 parsed:;
  struct ssx3_replay_input_channel *channels[2]={NULL,NULL};for(unsigned i=0;i<2;i++){e=human_channel(r,g,i,&channels[i]);if(e)goto fail;if(channels[i]&&!channels[i]->records){e=ENODATA;goto fail;}}
  e=ssx3_native_replay_reset_recording(r,g->players->human_count);if(e)goto fail;
@@ -306,4 +327,16 @@ parsed:;
  uint32_t interval=get32(h+(original?8:16));memcpy(&r->recording_keyframe_interval,&interval,4);r->input_gate_601=1;r->input_capacity_stop=(uint8_t)get32(h+(original?12:20));r->reset_3c4=get32(h+(original?16:24));r->reset_3c8=get32(h+(original?20:28));r->state=8;r->reset_608=1;r->file_image=image;*accepted=1;return 0;
 committed_fail:image->error=e;image->failed=1;r->file_image=image;g->replay_restore_damaged=1;return publish_failure(r,e);
 fail:{int first=e;int close=image_close(image);if(close){image->error=first?first:close;image->failed=1;r->file_image=image;}return publish_failure(r,first?first:close);}
+}
+
+int ssx3_native_replay_file_publish(struct ssx3_native_replay *r,struct ssx3_native_gameplay_state *g,const void *bytes,size_t size,int *accepted)
+{
+ if(!timed_slot(bytes,size))return publish(r,g,bytes,size,accepted,NULL);
+ if(!r||!r->constructed||!g||g->replay!=r||!g->players||!g->wscript_queue||!accepted)return EINVAL;
+ *accepted=0;if(r->file_publish_error)return r->file_publish_error;
+ struct ssx3_replay_timing_stream track={0};size_t n=0;void *base=NULL;
+ int e=ssx3_native_replay_file_timing_open(bytes,size,&track,&base,&n);
+ if(!e)e=publish(r,g,base,n,accepted,&track);
+ else e=publish_failure(r,e);
+ free(base);ssx3_replay_timing_close(&track);return e;
 }

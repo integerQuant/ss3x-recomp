@@ -1,4 +1,5 @@
 #include "native_replay_restore.h"
+#include "native_replay_timed_state.h"
 #include "native_gameplay_owner.h"
 #include "native_gameplay_course_input.h"
 #include "native_startup_states.h"
@@ -166,7 +167,7 @@ int ssx3_replay_restore_continue_scoped(struct ssx3_replay_restore *o,struct ssx
  if(o->aborting)return EBUSY;
  if(o->error)return o->error;o->pending=0;
  if(!o->stage){
-  if(f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1)return ENOTSUP;
+  if(f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1||f->timing==SSX3_FRAME_SPLIT)return ENOTSUP;
   if(!g->process||!g->process->frontend||!g->process->frontend->services||!g->process->frontend->renderer_owner||!g->process->frontend->renderer_owner||!g->world||!g->players||!g->actor_registry||!g->actor_registry->script_loan||!g->crowd2d||!g->crowd3d||!g->effect_groups||!g->players->focus||!g->surface_effects){
    struct ssx3_native_first_state_process *front=g->process?g->process->frontend:NULL;
    fprintf(stderr,"REPLAY_RESTORE_ADMISSION_FAILURE process=%u frontend=%u services=%u renderer_owner=%u world=%u players=%u registry=%u script=%u crowd2d=%u crowd3d=%u effects=%u focus=%u surface=%u\n",g->process!=NULL,front!=NULL,front&&front->services!=NULL,front&&front->renderer_owner!=NULL,g->world!=NULL,g->players!=NULL,g->actor_registry!=NULL,g->actor_registry&&g->actor_registry->script_loan!=NULL,g->crowd2d!=NULL,g->crowd3d!=NULL,g->effect_groups!=NULL,g->players&&g->players->focus!=NULL,g->surface_effects!=NULL);return ENODATA;}
@@ -182,6 +183,10 @@ int ssx3_replay_restore_continue_scoped(struct ssx3_replay_restore *o,struct ssx
      g->actor_registry->actors.buckets[1].merge_running||g->actor_registry->actors.buckets[8].merge_running)return EBUSY;
   for(unsigned i=0;i<6;i++)if(g->players->players[i]&&ssx3_player_impact_pending(&g->players->players[i]->impact_publication))return EBUSY;
   if(f->reference_borrowers==UINT_MAX)return EOVERFLOW;
+  if(f->timing==SSX3_FRAME_ASSEMBLED){
+   if(!scope)return ENOTSUP;
+   int admitted=ssx3_replay_timed_state_preflight(g,f);if(admitted)return admitted;
+  }
   struct ssx3_replay_frame scan=*f;ssx3_replay_frame_rewind_read(&scan);
   int preflight=ssx3_game_services_replay_scan(g->process->frontend->services,&scan);if(preflight){fprintf(stderr,"REPLAY_RESTORE_PREFLIGHT_FAILURE phase=services error=%d cursor=%zu bytes=%u\n",preflight,(size_t)(scan.read_cursor-scan.payload),scan.bytes);return preflight;}
   preflight=ssx3_gameplay_module_replay_preflight(g,&scan);if(preflight){fprintf(stderr,"REPLAY_RESTORE_PREFLIGHT_FAILURE phase=module error=%d cursor=%zu bytes=%u\n",preflight,(size_t)(scan.read_cursor-scan.payload),scan.bytes);return preflight;}
@@ -247,6 +252,10 @@ int ssx3_replay_restore_continue_scoped(struct ssx3_replay_restore *o,struct ssx
  if(o->stage==22){e=ssx3_player_focus_replay_restore(&o->focus,g->players->focus,&a->changes,&a->services,f,&ready);if(e){if(o->focus.error)return failed(o,o->focus.error);return failed(o,e);}if(!ready)return failed(o,EIO);o->stage=23;}
  if(o->stage==23){e=ssx3_replay_snapshot_refresh(&o->refresh,g,&ready);if(e)return failed(o,e);if(!ready)return failed(o,EIO);o->stage=24;}
 
+ if(o->stage==24&&f->timing==SSX3_FRAME_ASSEMBLED){
+  e=ssx3_replay_timed_state_rebuilt(g,f);if(e)return failed(o,e);
+  o->stage=25;
+ }
  e=release(o);if(e)return failed(o,e);g->replay_restore_damaged=0;*done=1;return 0;
 }
 int ssx3_replay_restore_pending(const struct ssx3_replay_restore *o)

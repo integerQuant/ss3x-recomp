@@ -11,6 +11,7 @@ struct ssx3_gameplay_schedule {
  uint64_t input_end,input_row;
  struct ssx3_game_view_history cameras;
  struct ssx3_player_effect_history *effects;
+ const struct ssx3_replay_frame *checkpoint_writer;
  unsigned camera_mask,aligned,suffix_complete,checkpoint_due;
  uint32_t checkpoint_tick;
  uint64_t live_step,live_camera_ns;

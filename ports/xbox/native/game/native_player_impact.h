@@ -22,6 +22,9 @@ struct ssx3_player_impact_publication {
  unsigned queued,step_open,sealed,dispatching,reset_pending,notification;int notification_error;
 };
 /*2C1C0 publishes one real object loan;24C78/retirement releases it. */
+int ssx3_player_impact_replay_get(const struct ssx3_player_impact_publication *,unsigned,const struct ssx3_player_impact_publication **);
+int ssx3_player_impact_replay_append(struct ssx3_player_impact_publication *,const struct ssx3_world_contact *,const struct ssx3_player_impact *,const struct ssx3_player_contact_order *,unsigned,unsigned);
+int ssx3_player_impact_replay_swap(struct ssx3_player_impact_publication *,struct ssx3_player_impact_publication *);
 int ssx3_player_impact_publish(struct ssx3_player_impact_publication *,const struct ssx3_world_contact *,const struct ssx3_player_impact *);
 int ssx3_player_impact_complete(struct ssx3_player_impact_publication *,struct ssx3_grid_dynamic_object_pool *);
 int ssx3_player_impact_clear(struct ssx3_player_impact_publication *);

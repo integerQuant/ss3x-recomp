@@ -36,11 +36,11 @@ static int state10_live(const struct ssx3_native_gameplay_state *g)
     g->course_phase.retire_pending||g->course_phase.retirement_error||g->course_phase.retirement_operation_error)return 0;
  return 1;
 }
-static int admitted(struct ssx3_native_gameplay_state *g)
+static int admitted(struct ssx3_native_gameplay_state *g,int timed)
 {
  if(g->process&&g->process->game_mode.selected_start.caller)return EBUSY;
  if(g->players&&g->players->contact_dispatching)return EBUSY;
- if(g->players)for(unsigned i=0;i<6;i++)if(g->players->players[i]&&ssx3_player_impact_pending(&g->players->players[i]->impact_publication))return EBUSY;
+ if(!timed&&g->players)for(unsigned i=0;i<6;i++)if(g->players->players[i]&&ssx3_player_impact_pending(&g->players->players[i]->impact_publication))return EBUSY;
  int course_restart_pause=g->pause_restart_inflight&&g->course_restart.running&&g->course_restart.owner&&
   g->course_restart.owner!=g&&!g->course_restart.stage&&ssx3_native_gameplay_course_input_owns_operation(g)&&
   g->state_service.current_present&&(g->state_service.current==2||g->state_service.current==3||g->state_service.current==4)&&
@@ -183,7 +183,7 @@ int ssx3_gameplay_module_replay_preflight(struct ssx3_native_gameplay_state *g,c
  if(!g||!g->constructed||!g->state_service.source_fields_initialized||!f)return EINVAL;
  if(f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1)return ENOTSUP;
  if(g->state_service.module_snapshot_active||g->state_service.module_snapshot_damaged)return EBUSY;
- int e=admitted(g);if(e)return e;
+ int e=admitted(g,0);if(e)return e;
  struct ssx3_native_gameplay_state *saved=malloc(sizeof *saved);if(!saved)return ENOMEM;
  e=scan_module_fields(g,f,saved);
  if(!e){
@@ -221,7 +221,7 @@ int ssx3_gameplay_module_replay_write(struct ssx3_native_gameplay_state *g,struc
  if(!g||!g->constructed||!g->state_service.source_fields_initialized||!f)return EINVAL;
  if(f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1)return ENOTSUP;
  if(g->state_service.module_snapshot_active||g->state_service.module_snapshot_damaged)return EBUSY;
- int e=admitted(g);if(e)return e;
+ int e=admitted(g,g->schedule.checkpoint_writer==f);if(e)return e;
  e=ssx3_gameplay_snapshot_prefix_write(g,f);if(e)return e;
  return fields(g,f,0);
 }
@@ -231,7 +231,7 @@ int ssx3_gameplay_module_replay_prepare(struct ssx3_gameplay_module_replay_resto
  *done=0;if(f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1)return ENOTSUP;
  if(r->stage&&(r->game!=g||r->frame!=f))return EBUSY;
  if(r->aborting)return EBUSY;if(r->error)return r->error;
- if(!r->stage){if(g->state_service.module_snapshot_active)return EBUSY;int e=admitted(g);if(e)return e;e=ssx3_gameplay_module_replay_preflight(g,f);if(e)return e;
+ if(!r->stage){if(g->state_service.module_snapshot_active)return EBUSY;int e=admitted(g,0);if(e)return e;e=ssx3_gameplay_module_replay_preflight(g,f);if(e)return e;
   struct ssx3_native_gameplay_state *saved=malloc(sizeof *saved);if(!saved)return ENOMEM;
   e=scan_module_fields(g,f,saved);int32_t target=saved->state_service.current;free(saved);if(e)return e;
   if(target==5&&!g->state_five.active){e=ssx3_gameplay_state_five_bind(g);

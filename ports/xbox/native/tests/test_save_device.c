@@ -3,6 +3,8 @@
 #include "native_game_save_restore.h"
 #include "native_replay_file.h"
 #include "native_replay_timing.h"
+#include "native_player_ai_timing.h"
+#include "native_player_impact_replay.h"
 #include "native_grid_actor_timing.h"
 #include "native_grid_actor_process.h"
 #include "native_grid_actor_snapshot.h"
@@ -101,6 +103,8 @@ int ssx3_test_replay_storage(const char *directory)
  struct ssx3_replay_file_header header;
  struct fixture_progress state={0};
  int error=0,root=-1,created=0;
+ void *intent=NULL,*impact=NULL;
+ struct ssx3_player_impact_queue *queues=NULL;
  struct ssx3_replay_timing_stream track={0},decoded={0};
  struct ssx3_player_causal_replay_image *saved=calloc(1,sizeof *saved),*opened=calloc(1,sizeof *opened);
  struct ssx3_causal_replay_readers readers={0};
@@ -183,6 +187,42 @@ int ssx3_test_replay_storage(const char *directory)
     struct ssx3_grid_timing_image state90={.epoch=row.epoch,.step=row.step,.world_step=row.world_step,.next_id=9,
      .legacy_tick=row.legacy_tick,.roster=row.roster,.count=1,.actors=&reaction};
     if(track.count==6000){
+     struct ssx3_player_ai_image value={.count=4,.players=6,.flag_8c=1,.random={1,2,3,4,5,6}},decoded_ai={0};
+     for(unsigned j=0;j<4;j++){
+      struct ssx3_player_ai_record *record=value.records+j;
+      record->group=j/2;record->index=j%2;record->selection=j+2;
+      record->value_ed0=-1;record->stage=record->value_f96=j;record->value_e70=-2.5f;
+      record->samples_edc[14]=0xaabbccddu+j;record->flags_e88_e8e[6]=17;
+     }
+     value.speed[1]=-1;value.effect[5]=UINT32_MAX;
+     size_t ni=0,nc=0;
+     CHECK(!ssx3_player_ai_timing_pack(&value,&row,&intent,&ni));
+     CHECK(!ssx3_player_ai_timing_unpack(intent,ni,&row,&decoded_ai));
+     CHECK(decoded_ai.count==4&&decoded_ai.players==6&&decoded_ai.speed[1]==-1&&decoded_ai.effect[5]==UINT32_MAX&&
+      decoded_ai.random.counter==6&&decoded_ai.records[3].stage==3&&decoded_ai.records[3].value_e70==-2.5f&&
+      decoded_ai.records[2].samples_edc[14]==0xaabbccdfu&&decoded_ai.records[0].flags_e88_e8e[6]==17);
+     struct ssx3_replay_timing_step other=row;other.paused_ns++;
+     CHECK(ssx3_player_ai_timing_validate(intent,ni,&other)==EBADMSG);
+     CHECK(ssx3_player_ai_timing_validate(intent,ni-1,&row)==EBADMSG);
+     free(intent);intent=NULL;value.records[3].selection=2;
+     CHECK(ssx3_player_ai_timing_pack(&value,&row,&intent,&ni)==EBADMSG&&!intent);
+     queues=calloc(6,sizeof *queues);CHECK(queues);
+     for(unsigned j=0;j<6;j++)queues[j].selection=j;
+     queues[2].queued=63;queues[2].tail=1;
+     for(unsigned j=0;j<64;j++){
+      struct ssx3_player_impact_record *record=queues[2].entries+j;
+      record->order=1+j;record->notification=j%2;record->object=0x20+j;
+      record->impact.axis[1]=-1.25f;record->contact.triangle=-1;
+     }
+     CHECK(!ssx3_player_impact_replay_pack(queues,6,64,&row,&impact,&nc));
+     CHECK(!ssx3_player_impact_replay_validate(impact,nc,&row));
+     CHECK(ssx3_player_impact_replay_validate(impact,nc,&other)==EILSEQ);
+     CHECK(ssx3_player_impact_replay_validate(impact,nc-1,&row)==EILSEQ);
+     free(impact);impact=NULL;queues[2].entries[63].order=63;
+     CHECK(ssx3_player_impact_replay_pack(queues,6,64,&row,&impact,&nc)==EILSEQ&&!impact);
+     queues[2].queued=64;
+     CHECK(ssx3_player_impact_replay_pack(queues,6,65,&row,&impact,&nc)==ERANGE&&!impact);
+     fprintf(stderr,"NATIVE_REPLAY_OWNERS_PASS ai=%zu impacts=%zu\n",ni,nc);
      CHECK(!ssx3_grid_actor_process_initialize(&actors,&changes));
      CHECK(!ssx3_grid_hidden_paths_open(&paths,&actors));
      CHECK(!ssx3_grid_actor_process_flush(&actors,1));
@@ -299,6 +339,7 @@ cleanup:
  ssx3_grid_timing_close(&grid);
  if(paths&&ssx3_grid_hidden_paths_close(paths))_Exit(1);
  if(actors.changes&&ssx3_grid_actor_process_close(&actors))_Exit(1);
+ free(queues);free(intent);free(impact);
  if(ssx3_replay_frame_close(&reopened)||ssx3_replay_frame_close(&bodies))_Exit(1);
  ssx3_grid_timing_close(&inventory);
  if(loan.token)ssx3_replay_literal_finish(readers.literal,&loan,0);

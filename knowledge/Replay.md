@@ -160,6 +160,50 @@ closed. Mismatched ID and corrupt body checks passed. Evidence is in
 `.local/context/replay-actor-bodies-20261211`. Other actor types, populated
 collision imports, live replacement and the coordinated rollback are unqualified.
 
+## Timed Player and script state
+
+PC12g moves the timed keyframe decision ahead of the ordinary snapshot.
+The [schedule](../ports/xbox/native/game/native_gameplay_schedule.c) waits
+for a completed suffix and paused clock. The [recording owner](../ports/xbox/native/game/native_replay_owner.c)
+stages the next frame and matching checkpoint before releasing unprotected
+frames. Each surviving frame must match the same ordered checkpoint. Timed
+frames have a 256 KiB working limit. The file still uses compressed sections
+and the existing 8 MiB bound.
+
+The [split frame](../ports/xbox/native/game/native_replay_timed_state.c)
+uses SSX3ST01. Its prefix carries the native process, services, module,
+Player roster including Mission, avalanche, WScript programs, crowds and effects.
+Focus follows the prefix. WT02 owns both actor buckets. Reconstruction inserts
+those bytes before focus and retains their collision definitions separately
+from the Player impact dictionary. Raw split frames cannot enter V1 restore.
+The enclosing native file distinguishes timed records by their record type.
+Timed import checks each pair and closes the detached result before refusing
+publication. This leaves the existing Replay timeline untouched.
+
+The [AI data](../ports/xbox/native/game/native_player_ai_timing.c) preserves
+Computer and Computer Actor decisions, stage indices, sampling history, the
+shared gameplay random stream and common Player speed and effect fields.
+Outstanding decision receipts block capture. The [impact data](../ports/xbox/native/game/native_player_impact_replay.c)
+preserves Manager order, object handles, collision definitions and indices,
+notification progress and the sealed tail. Restored contacts retain real
+objects and definitions. Closing an unaccepted exchange restores the prior
+queues and counters.
+
+Reconstruction requires an external restore scope. The reader validates
+roster and binding identity, rebuilds private controller backlogs, checks the
+rebuilt actor inventory and restores AI after native reconstruction. Releasing
+the live timeline, applying World timing and installing the replay clock and
+readers together still require a coordinated handoff. Old impact loans block
+destructive replacement. A full rollback must cover the base game state too.
+
+Both builds and the isolated input, World and signed storage checks passed.
+Numeric cases cover all four decision stages, common fields, full contact
+queues, truncation, wrong pause offsets and invalid ordering. These checks
+are isolated from gameplay restore and user-facing save and load.
+The numeric blobs were 1,352 and 10,888 bytes. The separate signed PT03
+storage case remained 4,428,696 bytes and excluded these blobs.
+Evidence is in `.local/context/replay-full-state-20261211`.
+
 ## Replay storage
 
 Xbox and native file versions 1 through 3 retain 512 KiB payloads. The
