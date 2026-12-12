@@ -23,7 +23,7 @@ full event loop. Follow the complete native contract when that happens.
 - [ ] D11 — **Partial:** remaining file/provider/async operations, device mappings/configuration and input ownership through actual game consumers. [Controller input](Controller%20input.md) now integrates capability/output and typed device retirement through all native consumers; full runtime lifecycle qualification remains open.
 - [ ] D12 — **Partial:** native tasks, timers and callbacks with original synchronization, cancellation and per-thread FP setup.
 - [ ] D13 — **Blocked, circuit branch only:** establish authentic multiplayer-circuit screen/actions and a circuit-choice producer for remaining frontend coverage. None was recovered from the supplied build; preserve admission guards. This does not establish a blocker for normal T1 title entry. [Frontend selection](Frontend%20selection.md) records the boundary.
-- [ ] D14 — Resolve the remaining [failure paths and timing questions](Implementation%20gaps.md#failure-paths-and-timing) for draw rejection, voice registration, delayed input, shadow capture and sound buffer reuse. Qualify [numbered saves](Known%20behavior.md#numbered-replay-saves) through the menu and protect existing slots during interrupted replacement.
+- [ ] D14 — Qualify the [draw, timing and audio repairs](Implementation%20gaps.md#failure-paths-and-timing) through the full renderer, menus and World transitions. Qualify [numbered saves](Known%20behavior.md#numbered-replay-saves) through the menu and protect existing slots during interrupted replacement.
 
 Concrete defects stay in the relevant system note. Keep raw source analysis,
 receipt filenames and machine paths in ignored local context.

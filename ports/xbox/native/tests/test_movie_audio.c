@@ -5,6 +5,8 @@
 #include "native_audio_bank_remove.h"
 #include "native_audio_bank_notify.h"
 #include "native_script_sound_bank.h"
+#include "native_script_sound_effects.h"
+#include "native_sound_speech.h"
 #include "native_audio_master_gain.h"
 #include "native_audio_output_owner.h"
 #include "native_audio_stream_registry.h"
@@ -19,6 +21,63 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+int ssx3_test_audio_ownership(void)
+{
+ struct ssx3_audio_voice_process_state process={0};
+ struct ssx3_audio_output_owner *output=NULL;
+ struct ssx3_script_sound_registry banks={0};
+ struct ssx3_script_sound_effects effects={0};
+ struct ssx3_sound_speech speech={0},other={0};
+ struct ssx3_sound_speech_publication publication={0};
+ int error=0,accepted=0,failed=0;
+#define AUDIO_CHECK(x) do {if(!(x)){failed=__LINE__;goto done;}}while(0)
+ AUDIO_CHECK(!ssx3_audio_output_owner_prepare(&output,&process));
+ struct ssx3_audio_channel_actor *actor=ssx3_audio_output_owner_prepared_actor(output);
+ AUDIO_CHECK(actor&&!ssx3_native_audio_actor_finish_default(actor));
+ struct ssx3_audio_bank_notifications notifications={.actor=actor};
+ AUDIO_CHECK(ssx3_script_sound_registry_open(&banks,actor,16,&error));
+ AUDIO_CHECK(ssx3_script_sound_effects_open(&effects,&banks,actor->effect_pool,&notifications,27,&error));
+ const size_t ids[]={3,12},sizes[]={0x19000,0x6a400};
+ for(unsigned i=0;i<2;i++){
+  size_t id=ids[i];
+  struct ssx3_script_sound_effect *slot=&effects.states[id];
+  AUDIO_CHECK(ssx3_script_sound_effects_prepare_mode1(&effects,id,SIZE_MAX)==EINVAL);
+  AUDIO_CHECK(ssx3_script_sound_effects_prepare_mode1(&effects,id,SIZE_MAX-sizeof(struct ssx3_sound_effect_buffer))==ENOMEM);
+  AUDIO_CHECK(!slot->mode&&!slot->mode1_buffer&&slot->bank_slot==-1);
+  AUDIO_CHECK(!ssx3_script_sound_effects_prepare_mode1(&effects,id,sizes[i]));
+  AUDIO_CHECK(slot->mode==1&&slot->mode1_buffer&&slot->mode1_buffer->size==sizes[i]);
+  AUDIO_CHECK(ssx3_script_sound_effects_prepare_mode1(&effects,id,sizes[i])==EBUSY);
+ }
+ for(unsigned i=0;i<2;i++){
+  int released=0;
+  AUDIO_CHECK(!ssx3_script_sound_effects_release_mode1_continue(&effects,ids[i],&released)&&released);
+  AUDIO_CHECK(!ssx3_script_sound_effects_prepare_mode1(&effects,ids[i],sizes[i]));
+ }
+ AUDIO_CHECK(!ssx3_sound_speech_construct(&speech,&publication));
+ AUDIO_CHECK(ssx3_sound_speech_construct(&other,&publication)==EBUSY&&publication.current==&speech&&!other.publication&&!other.voices);
+ for(int32_t event=1;event<=10;event++){
+  AUDIO_CHECK(!ssx3_sound_speech_register_mapping_attempt(&speech,0,event,NULL,3,0,NULL,1,&accepted)&&accepted);
+ }
+ AUDIO_CHECK(!ssx3_sound_speech_register_mapping_attempt(&speech,0,11,NULL,3,0,NULL,1,&accepted)&&!accepted);
+ ssx3_sound_speech_tick_timers(&speech);
+ AUDIO_CHECK(!ssx3_sound_speech_register_mapping_attempt(&speech,0,1,NULL,4,0,NULL,1,&accepted)&&accepted);
+ AUDIO_CHECK(speech.timers[0].remaining==180&&speech.timers[0].category==3&&speech.timers[1].remaining==179);
+ AUDIO_CHECK(!ssx3_sound_speech_close(&speech)&&!publication.current);
+ AUDIO_CHECK(ssx3_sound_speech_register_mapping_attempt(&speech,0,1,NULL,3,0,NULL,1,&accepted)==EINVAL&&!accepted);
+ AUDIO_CHECK(!ssx3_sound_speech_construct(&other,&publication)&&publication.current==&other);
+done:
+ if(other.publication&&ssx3_sound_speech_close(&other))return __LINE__;
+ if(speech.publication&&ssx3_sound_speech_close(&speech))return __LINE__;
+ if(effects.states){
+  for(size_t i=0;i<effects.count;i++)if(!ssx3_script_sound_effects_destroy_entry(&effects,i,&error))return __LINE__;
+  if(!ssx3_script_sound_effects_close(&effects,&error))return __LINE__;
+ }
+ if(banks.slots&&!ssx3_script_sound_registry_close(&banks,&error))return __LINE__;
+ if(output&&ssx3_audio_output_owner_close(&output))return __LINE__;
+ return failed;
+#undef AUDIO_CHECK
+}
 
 static uint32_t read_le32(const unsigned char *p)
 {return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;}

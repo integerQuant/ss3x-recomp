@@ -127,6 +127,34 @@ static void check_early_overlap(struct ssx3_vk_context *context,
   assert(!ssx3_vk_transfer_close(context,&transfer));
   for(unsigned i=0;i<16;i++)assert(!memcmp(pixels+i*4,i%4<2?red:background,4));
  }
+ struct ssx3_vk_runtime_draw_request rejected=*plain;rejected.texture_quality_eligible=2;
+ const struct ssx3_vk_runtime_draw_request *prefix[]={&partial,&rejected};
+ for(unsigned count=0;count<=2;count++){
+  uint8_t background[4]={33,157,42,(uint8_t)(count*64)},red[4]={255,0,0,255},pixels[64];
+  uint64_t before=context->submitted;
+  if(!count){
+   struct ssx3_native_frame_packet_arena arena={0};
+   struct ssx3_native_frame_packet *packet=NULL;
+   struct ssx3_vk_runtime_draw_request invalid=*plain;invalid.vertices=NULL;
+   assert(ssx3_native_frame_packet_create_arena(&arena,&packet,&invalid)==EINVAL&&!packet);
+   ssx3_native_frame_packet_arena_close(&arena);
+   struct ssx3_native_image_call single={.operation=SSX3_IMAGE_CLEAR_BEGIN,.color_surface=front,
+    .clear_work=&work,.close_completed_clear=1,.clear.aspects=SSX3_CLEAR_COLOR};
+   memcpy(single.clear.rgba,background,4);
+   assert(!ssx3_gpu_gl_surface_native_image(surface,NULL,&single)&&!single.clear_active);
+  }else{
+   draw.batch_count=count;draw.batch_requests=prefix+2-count;draw.batch_overlap=1;
+   memcpy(draw.clear.rgba,background,4);
+   assert(ssx3_gpu_gl_surface_native_image(surface,NULL,&draw)==SSX3_VK_ARGUMENT);
+   assert(draw.native_error.status==SSX3_VK_ARGUMENT&&!draw.batch_pending&&!draw.batch_active);
+  }
+  assert(context->submitted==before+1&&context->completed==before+1&&!context->submission_in_use);
+  assert(ssx3_native_texture_references(color)==2);
+  struct ssx3_vk_transfer transfer={0};
+  assert(!ssx3_vk_images_readback(context,&transfer,ssx3_native_surface_image(front),NULL,pixels,sizeof pixels,NULL,0));
+  assert(!ssx3_vk_transfer_close(context,&transfer));
+  for(unsigned i=0;i<16;i++)assert(!memcmp(pixels+i*4,count==2&&i%4<2?red:background,4));
+ }
  assert(!ssx3_native_surface_release(&front)&&!ssx3_native_texture_release(&color));
  assert(!ssx3_gpu_gl_surface_destroy(&surface));
 }

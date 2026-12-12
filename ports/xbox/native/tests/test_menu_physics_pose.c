@@ -635,7 +635,9 @@ static int rider_sampling(void)
  if(ssx3_native_box_visibility(receiver,receiver,shadow.draw_projection)!=1)return 0;
  shadow.bone_indices[5]=6;
  if(ssx3_player_shadow_prepare_pose(&shadow,matrices,6,1,3,sample.up,0.25f)!=ENODATA||shadow.draw_prepared)return 0;
- return ssx3_player_shadow_prepare_pose(&shadow,matrices,6,-1,3,sample.up,0.25f)==EINVAL;
+ if(ssx3_player_shadow_prepare_pose(&shadow,matrices,6,-1,3,sample.up,0.25f)!=EINVAL||shadow.draw_prepared)return 0;
+ shadow.bone_indices[5]=5;
+ return !ssx3_player_shadow_prepare_pose(&shadow,matrices,6,1,3,sample.up,0.25f)&&shadow.draw_prepared;
 }
 static int wide_hud(void)
 {

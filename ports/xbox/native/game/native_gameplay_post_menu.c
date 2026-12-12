@@ -79,8 +79,8 @@ int ssx3_gameplay_post_menu_step(struct ssx3_gameplay_post_menu *o,int *ready)
  if(o->stage==5){e=ssx3_gameplay_snowfall_open(g);if(e)return fail(o,e);o->stage=6;}
  if(o->stage==6){g->field_a8=0;g->field_a8_ready=1;o->stage=7;}
  if(o->stage==7){e=ssx3_native_sound_context_load_world(o->sound,&o->roster->reset);
-  if(o->sound->world_start.load_stage||o->sound->world_start.error)o->sound_started=1;
-  if(e){if((e==EBUSY||e==EAGAIN)&&!o->sound->world_start.error&&o->sound->world_start.load_stage<11&&
+  if(o->sound->world_start.load_stage||o->sound->world_start.error||o->sound->world_buffer_error)o->sound_started=1;
+  if(e){if((e==EBUSY||e==EAGAIN)&&!o->sound->world_start.error&&!o->sound->world_buffer_error&&o->sound->world_start.load_stage<11&&
     !o->sound->source_stopped&&!o->sound->process->retiring&&!o->sound->world_start.retire_stage&&!o->sound->world_crowd_phase)return 0;return fail(o,e);}o->stage=8;}
  if(o->stage==8){struct ssx3_native_game_loop *loop=g->process->frontend->game_loop;
   ssx3_native_game_transition_set_target(&loop->transition,99.0f,&loop->game_updates);o->stage=9;}

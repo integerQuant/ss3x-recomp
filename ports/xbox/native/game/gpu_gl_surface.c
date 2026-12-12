@@ -112,6 +112,7 @@ struct ssx3_gpu_gl_surface {
     struct ssx3_vk_runtime_draw *native_draw;
     struct ssx3_vk_transfer *native_readback;
     struct ssx3_vk_runtime_draw_batch *native_packet_batch;
+    struct ssx3_native_image_clear packet_clear;
     struct ssx3_native_surface *packet_color,*packet_depth;
     struct ssx3_native_texture *packet_textures[SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT*3u];
     unsigned packet_texture_count,packet_pending_count,packet_pending_queries;
@@ -1628,6 +1629,14 @@ static enum ssx3_vk_status native_aa_continue(ssx3_gpu_gl_surface *s)
 static enum ssx3_vk_status native_packet_visibility(ssx3_gpu_gl_surface *,const struct ssx3_native_image_call *,unsigned);
 static enum ssx3_vk_status native_packet_close(ssx3_gpu_gl_surface *s,const struct ssx3_native_image_call *q)
 {
+ if(s->packet_clear.active){
+  if(s->packet_clear.submitted&&!s->packet_clear.complete&&!s->packet_clear.failed){
+   enum ssx3_vk_status finish=ssx3_native_image_clear_finish(&s->packet_clear);
+   if(finish==SSX3_VK_TIMEOUT)return finish;
+  }
+  enum ssx3_vk_status clear=ssx3_native_image_clear_close(&s->packet_clear);
+  if(clear)return clear;
+ }
  if(s->packet_pending_count){
   unsigned queries=s->packet_pending_queries;
   if(queries&&(!q||q->batch_count!=s->packet_pending_count||
@@ -1671,7 +1680,7 @@ enum ssx3_vk_status ssx3_gpu_gl_surface_native_image(ssx3_gpu_gl_surface *s, ssx
     enum ssx3_gpu_gl_status entered=enter_native_owner(s);
     if (entered) return entered==SSX3_GPU_GL_THREAD ? SSX3_VK_THREAD : SSX3_VK_BUSY;
     enum ssx3_vk_status status=SSX3_VK_OK;
-    unsigned aa_admitted=0;
+    unsigned aa_admitted=0,clear_pending=0;
     int cleanup=ssx3_native_image_call_is_cleanup(q);
     if (!s->backend_ready || (s->closing&&!cleanup)) status=SSX3_VK_NOT_READY;
     else if (s->aa_phase && q->operation!=SSX3_IMAGE_AA_FINISH && q->operation!=SSX3_IMAGE_AA_CLOSE) status=SSX3_VK_BUSY;
@@ -1872,6 +1881,10 @@ enum ssx3_vk_status ssx3_gpu_gl_surface_native_image(ssx3_gpu_gl_surface *s, ssx
         struct ssx3_vk_image *depth=q->depth_surface?ssx3_native_surface_image(q->depth_surface):NULL;
         struct ssx3_vk_image *textures[3]={q->draw_texture?ssx3_native_texture_image(q->draw_texture):NULL,q->draw_lightmap?ssx3_native_texture_image(q->draw_lightmap):NULL,q->draw_reflection?ssx3_native_texture_image(q->draw_reflection):NULL};
         if(!color||color->owner!=s->vk||(depth&&depth->owner!=s->vk)){status=SSX3_VK_ARGUMENT;break;}
+        if(q->clear.aspects){
+            status=ssx3_native_surface_retain(q->color_surface);if(status)break;
+            s->packet_color=q->color_surface;clear_pending=1;
+        }
         for(unsigned i=0;i<3;i++)if(textures[i]&&textures[i]->owner!=s->vk){status=SSX3_VK_ARGUMENT;break;}
         if(!status&&q->batch_textures)for(unsigned d=0;d<q->batch_count&&!status;d++)for(unsigned i=0;i<3;i++){
             struct ssx3_vk_image *ti=q->batch_textures[d][i]?ssx3_native_texture_image(q->batch_textures[d][i]):NULL;
@@ -1908,7 +1921,9 @@ enum ssx3_vk_status ssx3_gpu_gl_surface_native_image(ssx3_gpu_gl_surface *s, ssx
             if(status)break;
         }
         if(status)break;
-        status=ssx3_native_surface_retain(q->color_surface);if(status)break;s->packet_color=q->color_surface;
+        if(!s->packet_color){
+            status=ssx3_native_surface_retain(q->color_surface);if(status)break;s->packet_color=q->color_surface;
+        }
         if(q->depth_surface){status=ssx3_native_surface_retain(q->depth_surface);if(status)break;s->packet_depth=q->depth_surface;}
         if(q->batch_textures){
             uint32_t gen=++s->packet_tex_gen;
@@ -1946,6 +1961,7 @@ enum ssx3_vk_status ssx3_gpu_gl_surface_native_image(ssx3_gpu_gl_surface *s, ssx
             status=ssx3_vk_runtime_draw_batch_append_target(s->vk,s->native_packet_batch,&dt,q->batch_requests[prepared]);
             if(status)break;
         }
+        if(prepared)clear_pending=0;
         if(status){
             /* A later preparation failure cannot erase earlier draws that the
              * original per-draw stream would already have submitted. */
@@ -2055,6 +2071,15 @@ enum ssx3_vk_status ssx3_gpu_gl_surface_native_image(ssx3_gpu_gl_surface *s, ssx
         if(!s->native_clear)memset(&s->native_clear_effect,0,sizeof s->native_clear_effect);
         break;
     default: status=SSX3_VK_ARGUMENT; break;
+    }
+    if(status&&clear_pending&&!s->vk->device_lost&&!s->vk->submission_in_use&&s->vk->command_state==SSX3_VK_IDLE){
+        struct ssx3_vk_error first=s->vk->error;
+        ssx3_native_graphics_clear request={.aspects=SSX3_CLEAR_COLOR};
+        memcpy(request.rgba,q->clear.rgba,4);
+        enum ssx3_vk_status cleared=ssx3_native_image_clear_begin(s->vk,&s->packet_clear,
+            ssx3_native_surface_image(s->packet_color),0,NULL,&request);
+        if(!cleared)(void)native_packet_close(s,NULL);
+        s->vk->error=first;
     }
     if(s->capture_slot&&s->capture_pending){
         int relevant=(s->capture_pending==1&&(q->operation==SSX3_IMAGE_BATCH_DRAW||q->operation==SSX3_IMAGE_DRAW_BEGIN||q->operation==SSX3_IMAGE_DRAW_RESUME))||

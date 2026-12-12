@@ -388,8 +388,8 @@ static int timing_boundary(struct production_module *m,int completed)
     g->replay_restore_damaged||g->replay_restore_active||r->timed_position||r->resume_epoch){
   ssx3_gameplay_presentation_reset(s);return 0;
  }
- uint64_t end=0,row=0;
- int e=ssx3_native_process_input_consumed_end(loop->input,&end,&row);
+ uint64_t end=0,row=0,deadline=0;
+ int e=ssx3_native_process_input_consumed_timing(loop->input,&end,&row,&deadline);
  if(e){ssx3_gameplay_presentation_reset(s);return e==EBUSY||e==EAGAIN||e==ESTALE?0:e;}
  s->boundary_tick=atomic_load_explicit(&loop->game_updates,memory_order_relaxed);
  s->boundary_generation=g->players->physics_generation;s->boundary_epoch=g->players->physics_epoch;
@@ -409,7 +409,7 @@ static int timing_boundary(struct production_module *m,int completed)
   if(!m->timing_deferred)fprintf(stderr,"NATIVE_SIM_DEFERRED requested=90 phase=%d replay=%d reason=%d\n",g->players->state,r->state,e);
   m->timing_deferred=1;
  }
- if(s->frame_limit>60)ssx3_gameplay_presentation_update(g,end,row);
+ if(s->frame_limit>60)ssx3_gameplay_presentation_update(g,end,row,deadline);
  return 0;
 }
 static struct ssx3_native_game_state_result update(struct ssx3_native_game_state *s)

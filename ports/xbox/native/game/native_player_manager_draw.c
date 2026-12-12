@@ -183,7 +183,6 @@ static int shadow_prefix(struct ssx3_player *p,struct ssx3_native_gameplay_state
  struct ssx3_menu_mesh_scene *scene=ssx3_menu_scene_lifetime_scene(loan);int error=0;
  int32_t right=p->load_prefix.binding.right_foot,left=p->load_prefix.binding.left_foot;
  if(!scene||right<0||left<0||(size_t)right>=scene->pose_count||(size_t)left>=scene->pose_count||!scene->pose_current){error=ENODATA;goto done;}
- p->frame_flag_a64=1;
  error=ssx3_player_shadow_prepare_pose(&p->shadow,(const float (*)[16])scene->pose_current,scene->pose_count,left,right,p->transform+8,g->process->player.shadow_padding_30a458);
 done:
  ssx3_menu_scene_lifetime_release(&loan);return error;
@@ -251,6 +250,7 @@ static int shadow_draw(struct ssx3_player *p,struct ssx3_native_gameplay_state *
  if(!p->frame_flag_a64){
   int e=shadow_prefix(p,g);if(e)return e;
   e=shadow_capture(rp,&p->shadow,p->scene_lifetime,NULL,ssx3_player_physics_mode(&p->physics));if(e)return e;
+  p->frame_flag_a64=1;
  }
  return shadow_publish(&p->shadow,r);
 }
@@ -974,9 +974,6 @@ int ssx3_player_presentation_draw_view(struct ssx3_player_presentation *frame,st
  for(unsigned i=0;i<riders;i++)if(draws[i].visible){
   struct rider_draw *d=&draws[i];
   stage="shadow";rider=(int)i;
-  if(frame->source&&!roster[i]->frame_flag_a64){
-   roster[i]->shadow=d->shadow;roster[i]->frame_flag_a64=1;
-  }
   if(!frame->targets[i]){
    if(d->reused)++reused;
    else {
@@ -985,6 +982,9 @@ int ssx3_player_presentation_draw_view(struct ssx3_player_presentation *frame,st
    }
    frame->targets[i]=d->hold;d->hold=NULL;
    frame->captures[i]=d->shadow;
+  }
+  if(frame->source&&!roster[i]->frame_flag_a64){
+   roster[i]->shadow=frame->captures[i];roster[i]->frame_flag_a64=1;
   }
   e=shadow_publish(&frame->captures[i],r);if(e)goto failed;
  }

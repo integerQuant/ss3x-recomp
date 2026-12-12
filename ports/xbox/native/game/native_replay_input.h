@@ -9,13 +9,13 @@ struct ssx3_native_replay_input {
  int32_t source_count;_Atomic(uint32_t) read_row,write_row;
  struct ssx3_native_input_calibration *calibration;
  struct ssx3_native_input_timeline *timeline;
- _Atomic(uint64_t) row_sequence[30],row_begin_ns[30],row_end_ns[30],published_sequence,read_sequence;
+ _Atomic(uint64_t) row_sequence[30],row_begin_ns[30],row_end_ns[30],row_deadline_ns[30],published_sequence,read_sequence;
  _Atomic(unsigned) row_timed[30];
 };
 int ssx3_native_replay_input_init(struct ssx3_native_replay_input *,struct ssx3_native_replay_cell (*)[4],struct ssx3_native_controller *const *,size_t,struct ssx3_native_input_calibration [24]);
 int ssx3_native_replay_input_init_checked(struct ssx3_native_replay_input *,struct ssx3_native_replay_cell (*)[4],struct ssx3_native_controller *const *,size_t,struct ssx3_native_input_calibration [24]);
 int ssx3_native_replay_input_close(struct ssx3_native_replay_input *);
-struct ssx3_native_replay_batch {struct ssx3_native_controller_state state[4];struct ssx3_native_controller_result result[4];uint64_t observation_begin_ns,observation_end_ns;unsigned completed;int okay,observation_error;};
+struct ssx3_native_replay_batch {struct ssx3_native_controller_state state[4];struct ssx3_native_controller_result result[4];uint64_t observation_begin_ns,observation_end_ns,deadline_ns;unsigned completed;int okay,observation_error;};
 /* MAIN performs device operations in port order, stopping at the original
  * hard failure. The timer performs FP conversion in that same order and
  * publishes the row only after all admitted samples have completed. Until

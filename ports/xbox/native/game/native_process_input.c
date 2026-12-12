@@ -323,13 +323,22 @@ int ssx3_native_process_input_decoded_open_seeded(struct ssx3_native_process_inp
  }
  return input_timed_leave(p,e,0);
 }
-int ssx3_native_process_input_consumed_end(struct ssx3_native_process_input *p,uint64_t *end,uint64_t *sequence)
+int ssx3_native_process_input_consumed_timing(struct ssx3_native_process_input *p,uint64_t *end,uint64_t *sequence,uint64_t *deadline)
 {
  if(!p||!end||!sequence)return EINVAL;*end=*sequence=0;
+ if(deadline)*deadline=0;
  int e=input_timed_enter(p);if(e)return e;e=input_seed_validate_locked(p,0);
- if(!e){*end=p->seed.end_ns;*sequence=p->seed_row;}
+ if(!e){
+  *end=p->seed.end_ns;*sequence=p->seed_row;
+  if(deadline){
+   uint32_t row=atomic_load_explicit(&p->current->read_row,memory_order_relaxed);
+   *deadline=atomic_load_explicit(&p->current->row_deadline_ns[row],memory_order_relaxed);
+  }
+ }
  return input_timed_leave(p,e,0);
 }
+int ssx3_native_process_input_consumed_end(struct ssx3_native_process_input *p,uint64_t *end,uint64_t *sequence)
+{return ssx3_native_process_input_consumed_timing(p,end,sequence,NULL);}
 int ssx3_native_process_input_consume_status(const struct ssx3_native_process_input *p)
 {return p?atomic_load_explicit(&p->consume_error,memory_order_relaxed):EINVAL;}
 int ssx3_native_process_input_decoded_replay_capture_batch(const struct ssx3_native_process_input_replay_capture *items,size_t count,uint64_t anchor,uint64_t cutoff)

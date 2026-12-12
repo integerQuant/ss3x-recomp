@@ -295,7 +295,7 @@ int ssx3_native_surface_batch_clear(const struct ssx3_native_surface *s)
  const struct ssx3_vk_image *i=t->image;
  return i==&t->owned_image&&t->image_created&&!t->upload_failed&&!t->upload_pending&&!t->closing&&
   i->samples==VK_SAMPLE_COUNT_1_BIT&&!i->resolve&&i->layout_known&&i->layout!=VK_IMAGE_LAYOUT_UNDEFINED&&
-  i->format==VK_FORMAT_R8G8B8A8_UNORM&&(i->usage&VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT);
+  i->format==VK_FORMAT_R8G8B8A8_UNORM&&(i->usage&VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT)&&(i->usage&VK_IMAGE_USAGE_TRANSFER_DST_BIT);
 }
 enum ssx3_vk_status ssx3_native_targets_change(struct ssx3_vk_context *context,struct ssx3_native_target_change *q)
 {

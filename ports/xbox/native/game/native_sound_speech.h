@@ -63,9 +63,6 @@ int ssx3_sound_speech_voice_ready(struct ssx3_sound_speech *,unsigned,int *ready
 int ssx3_sound_speech_first_category_gain(struct ssx3_sound_speech *,int32_t,struct ssx3_native_music_voice_gain_snapshot *);
 int ssx3_sound_speech_character_active(struct ssx3_sound_speech *,int32_t character,int *);
 int ssx3_sound_speech_interrupt_character(struct ssx3_sound_speech *,int32_t character,int *);
-int ssx3_sound_speech_register_mapping(struct ssx3_sound_speech *,int32_t voice,int32_t event,
- struct ssx3_native_speech_entity *,int32_t category,int32_t parameter,
- struct ssx3_native_speech_completion *,uint8_t refresh);
 int ssx3_sound_speech_register_mapping_attempt(struct ssx3_sound_speech *,int32_t voice,int32_t event,
  struct ssx3_native_speech_entity *,int32_t category,int32_t parameter,struct ssx3_native_speech_completion *,uint8_t refresh,int *accepted);
 int ssx3_sound_speech_clear_mapping(struct ssx3_sound_speech *,int32_t voice,int32_t event,int *completed);

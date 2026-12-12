@@ -1047,6 +1047,7 @@ failed:
 int ssx3_test_save_device(struct ssx3_native_file_channel *);
 int ssx3_test_replay_storage(const char *);
 int ssx3_test_movie_audio(struct ssx3_native_file_channel *);
+int ssx3_test_audio_ownership(void);
 #include "native_audio_output_settings.h"
 int ssx3_test_sequence_audio(struct ssx3_native_file_channel *,struct ssx3_native_game_scheduler *,const ssx3_native_output_settings *);
 int ssx3_test_dynamic_audio_begin(struct ssx3_native_file_channel *,struct ssx3_native_game_scheduler *,struct ssx3_game_services_owner *,struct ssx3_game_random *,const int *,const ssx3_native_output_settings *,int (*)(struct ssx3_native_sound_context *,void *),void *);
@@ -2020,6 +2021,11 @@ int main(int argc,char **argv)
  }
  if(argc==2&&!strcmp(argv[1],"--fixed-clock-only")){
   check_fixed_clock();return 0;
+ }
+ if(argc==2&&!strcmp(argv[1],"--audio-ownership-only")){
+  if(!ssx3_native_numeric_thread_init())return 1;
+  int line=ssx3_test_audio_ownership();if(line){fprintf(stderr,"NATIVE_AUDIO_OWNERSHIP_FAILURE line=%d\n",line);return 1;}
+  fprintf(stderr,"NATIVE_AUDIO_OWNERSHIP_PASS world_buffer_failure_reuse_and_speech_mapping\n");return 0;
  }
  if(argc==2&&!strcmp(argv[1],"--player-step-ownership-only")){
   check_player_step_cancellation();return 0;

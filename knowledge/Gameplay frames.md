@@ -128,8 +128,14 @@ Settings → Performance offers 60 or 90 Hz physics and frame limits of 60, 90,
 default to 60 for each. [GameModule](../ports/xbox/native/game/native_production_game_module.c)
 reads the confirmed pair at course activation. The original pair bypasses
 extra sampling. A higher limit can also use the regular 60 Hz Player path.
-The latter anchors its camera and effect history to real completed pose steps
-and the consumed input row. A discontinuity invalidates interpolation history.
+The [execution manager](../ports/xbox/native/game/native_execution_manager.c)
+records the scheduled deadline before the controller poll. The [input ring](../ports/xbox/native/game/native_replay_input.c)
+publishes it alongside the actual observation times. Regular presentation
+matches the consumed row to its completed pose step and keeps one clock
+origin across consecutive deadlines. Independent rounding of the two tick
+sequences can differ by one nanosecond. A missed deadline sequence, changed
+epoch or row gap starts new camera and effect history. Decoding, Replay
+and the independent physics clock still use actual input observations.
 
 The [window presenter](../ports/xbox/native/game/host_frame_present.c) uses
 the configured rate from startup. Applying or reverting a limit starts a new

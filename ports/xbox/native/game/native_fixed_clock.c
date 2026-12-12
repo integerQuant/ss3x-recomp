@@ -134,6 +134,23 @@ int ssx3_native_fixed_clock_from_step(struct ssx3_native_fixed_clock *out,uint64
  e=ssx3_native_fixed_clock_complete(&clock,step);if(e)return e;
  *out=clock;return 0;
 }
+int ssx3_native_fixed_clock_present_step(struct ssx3_native_fixed_clock *clock,uint64_t deadline,
+ uint64_t observed,uint64_t step,uint32_t rate,int *restarted)
+{
+ if(!clock||!restarted||!deadline||deadline>observed)return EINVAL;
+ struct ssx3_native_fixed_clock next={0};
+ int e=ssx3_native_fixed_clock_from_step(&next,deadline,step,rate);if(e)return e;
+ int continuous=valid(clock)&&clock->numerator==rate&&clock->denominator==1&&!clock->paused&&
+  !clock->cancelled&&clock->completed==step-1&&observed>=clock->last_ns;
+ if(continuous){
+  uint64_t expected;e=ssx3_native_fixed_clock_deadline(clock,&expected);if(e)return e;
+  uint64_t difference=expected>deadline?expected-deadline:deadline-expected;
+  continuous=difference<=1&&expected<=observed;
+  if(continuous)next.origin_ns=clock->origin_ns;
+ }
+ next.last_ns=observed;
+ *clock=next;*restarted=!continuous;return 0;
+}
 int ssx3_native_fixed_clock_frame(const struct ssx3_native_fixed_clock *physics,uint64_t now,
  uint32_t numerator,uint32_t denominator,int source,struct ssx3_native_present_time *out)
 {

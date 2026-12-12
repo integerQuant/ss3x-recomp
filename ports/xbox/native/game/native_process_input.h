@@ -60,6 +60,7 @@ int ssx3_native_process_input_snapshot_borrow(struct ssx3_native_process_input *
 int ssx3_native_process_input_snapshot_view(struct ssx3_native_process_input *,const struct ssx3_native_control_snapshot *,unsigned,const struct ssx3_native_game_controls **);
 int ssx3_native_process_input_seed_end(struct ssx3_native_process_input *,uint64_t *,uint64_t *);
 int ssx3_native_process_input_consumed_end(struct ssx3_native_process_input *,uint64_t *,uint64_t *);
+int ssx3_native_process_input_consumed_timing(struct ssx3_native_process_input *,uint64_t *,uint64_t *,uint64_t *);
 int ssx3_native_process_input_consume_status(const struct ssx3_native_process_input *);
 struct ssx3_native_process_input_replay_capture {struct ssx3_native_process_input *source;struct ssx3_native_decoded_input *reader;struct ssx3_native_decoded_replay_image *image;};
 int ssx3_native_process_input_decoded_replay_capture_batch(const struct ssx3_native_process_input_replay_capture *,size_t,uint64_t,uint64_t);

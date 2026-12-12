@@ -62,17 +62,23 @@ static void publish_views(struct ssx3_native_gameplay_state *g,const struct ssx3
  s->presentation_error=e;
  if(e)s->cameras.count=0;
 }
-void ssx3_gameplay_presentation_update(struct ssx3_native_gameplay_state *g,uint64_t end,uint64_t row)
+void ssx3_gameplay_presentation_update(struct ssx3_native_gameplay_state *g,uint64_t end,uint64_t row,uint64_t deadline)
 {
  struct ssx3_gameplay_schedule *s=&g->schedule;
  struct ssx3_player_manager *m=g->players;
  if(!s->presentation_active)return;
- if(!m||!row||!end||!s->camera_mask||m->domain_timing.owner||!m->physics_steps||
-    ssx3_native_fixed_clock_from_step(&s->presentation_clock,end,m->physics_steps,60)){
+ if(!m||!row||!end||!s->camera_mask||m->domain_timing.owner||!m->physics_steps){
   ssx3_gameplay_presentation_reset(s);return;
  }
  if(s->presentation_generation!=m->physics_generation||s->presentation_epoch!=m->physics_epoch||
-    s->committed+1!=m->physics_steps||s->input_row+1!=row){
+    s->committed+1!=m->physics_steps||s->input_row+1!=row)
+  s->presentation_clock=(struct ssx3_native_fixed_clock){0};
+ int restarted=0;
+ if(ssx3_native_fixed_clock_present_step(&s->presentation_clock,deadline,end,m->physics_steps,60,&restarted)){
+  ssx3_gameplay_presentation_reset(s);return;
+ }
+ if(restarted){
+  ssx3_player_effect_history_release(&s->effects);
   s->cameras.count=0;s->live_step=s->live_camera_ns=0;
  }
  s->presentation_generation=m->physics_generation;s->presentation_epoch=m->physics_epoch;

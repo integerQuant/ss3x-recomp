@@ -34,7 +34,7 @@ struct ssx3_gameplay_schedule {
  struct ssx3_sound_cancel_outcome retirement;
 };
 void ssx3_gameplay_presentation_reset(struct ssx3_gameplay_schedule *);
-void ssx3_gameplay_presentation_update(struct ssx3_native_gameplay_state *,uint64_t,uint64_t);
+void ssx3_gameplay_presentation_update(struct ssx3_native_gameplay_state *,uint64_t,uint64_t,uint64_t);
 int ssx3_gameplay_schedule_start90(struct ssx3_native_gameplay_state *,int *);
 int ssx3_gameplay_schedule_deadline(struct ssx3_native_gameplay_state *,uint64_t *,int *);
 int ssx3_gameplay_schedule_step(struct ssx3_native_gameplay_state *,int *);

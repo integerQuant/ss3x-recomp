@@ -16,7 +16,7 @@ int ssx3_native_replay_input_init_checked(struct ssx3_native_replay_input *r,str
   atomic_init(&rows[row][channel].count,0);
   for(unsigned i=0;i<24;i++)atomic_init(&rows[row][channel].controls.bits[i],0);
  }
- for(unsigned row=0;row<30;row++){atomic_init(&r->row_sequence[row],0);atomic_init(&r->row_begin_ns[row],0);atomic_init(&r->row_end_ns[row],0);atomic_init(&r->row_timed[row],0);}
+ for(unsigned row=0;row<30;row++){atomic_init(&r->row_sequence[row],0);atomic_init(&r->row_begin_ns[row],0);atomic_init(&r->row_end_ns[row],0);atomic_init(&r->row_deadline_ns[row],0);atomic_init(&r->row_timed[row],0);}
  atomic_init(&r->published_sequence,0);atomic_init(&r->read_sequence,0);
  r->rows=rows;r->source_count=(int32_t)count;atomic_init(&r->read_row,29);atomic_init(&r->write_row,0);
  for(size_t i=0;i<4;i++)r->controllers[i]=i<count?controllers[i]:NULL;
@@ -74,6 +74,7 @@ int ssx3_native_replay_input_capture_finish(struct ssx3_native_replay_input *r,c
  uint64_t sequence=atomic_load_explicit(&r->published_sequence,memory_order_relaxed)+1;
  atomic_store_explicit(&r->row_begin_ns[row],admissible?batch->observation_begin_ns:0,memory_order_relaxed);
  atomic_store_explicit(&r->row_end_ns[row],admissible?batch->observation_end_ns:0,memory_order_relaxed);
+ atomic_store_explicit(&r->row_deadline_ns[row],admissible?batch->deadline_ns:0,memory_order_relaxed);
  atomic_store_explicit(&r->row_timed[row],admissible,memory_order_relaxed);
  atomic_store_explicit(&r->row_sequence[row],sequence,memory_order_relaxed);
  atomic_store_explicit(&r->published_sequence,sequence,memory_order_relaxed);
@@ -105,6 +106,7 @@ int ssx3_native_replay_input_capture(struct ssx3_native_replay_input *r,struct s
  uint64_t sequence=atomic_load_explicit(&r->published_sequence,memory_order_relaxed)+1;
  atomic_store_explicit(&r->row_begin_ns[row],failed?0:observation.begin_ns,memory_order_relaxed);
  atomic_store_explicit(&r->row_end_ns[row],failed?0:observation.end_ns,memory_order_relaxed);
+ atomic_store_explicit(&r->row_deadline_ns[row],0,memory_order_relaxed);
  atomic_store_explicit(&r->row_timed[row],!failed,memory_order_relaxed);
  atomic_store_explicit(&r->row_sequence[row],sequence,memory_order_relaxed);
  atomic_store_explicit(&r->published_sequence,sequence,memory_order_relaxed);

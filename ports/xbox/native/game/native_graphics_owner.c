@@ -642,18 +642,27 @@ static ssx3_native_graphics_outcome frame_flush_outcome(struct ssx3_graphics *g,
  out.code=SSX3_NATIVE_GRAPHICS_STATE;
  return out;
 }
+static int reject_draw(struct ssx3_graphics *g,int error)
+{
+ if(!ssx3_graphics_flush(g))return 0;
+ if(error){
+  g->failed=1;g->first_failure.code=error==ENOMEM?SSX3_NATIVE_GRAPHICS_RESOURCES:SSX3_NATIVE_GRAPHICS_ARGUMENT;
+  g->first_failure.native_error=error;
+ }
+ return 0;
+}
 static int queue_draw(struct ssx3_graphics *g,const struct ssx3_vk_runtime_draw_request *request,
                              const struct ssx3_graphics_material_inputs *inputs,struct ssx3_game_query_slot *visibility)
 {
  if(!g||g->failed||g->packet_flushing)return 0;
  if(g->packet_active&&!ssx3_graphics_flush(g))return 0;
  if(g->aa_active||g->aa_source_hold||g->draw_active||g->packet_active||!g->color_target||!request||!inputs||inputs->count>3||request->measure_visibility!=(visibility!=NULL)||request->source_readback||(visibility&&inputs->count)){
-  if(g->packet_count&&!ssx3_graphics_flush(g))return 0;return 0;
+  return reject_draw(g,0);
  }
  struct ssx3_native_texture *sampled[3]={NULL,NULL,NULL};
  if(g->frame_candidate&&g->packet_count&&ssx3_native_frame_packet_request(g->packets[0])->measure_visibility!=request->measure_visibility)
   if(!ssx3_graphics_flush(g))return 0;
- for(unsigned i=0;i<inputs->count;i++){if(inputs->stage[i]>=4){if(g->packet_count&&!ssx3_graphics_flush(g))return 0;return 0;}sampled[i]=g->bound_texture[inputs->stage[i]];}
+ for(unsigned i=0;i<inputs->count;i++){if(inputs->stage[i]>=4)return reject_draw(g,0);sampled[i]=g->bound_texture[inputs->stage[i]];}
  if(g->packet_count&&(g->packet_color!=g->color_target||g->packet_depth!=g->depth_target||g->packet_count==SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT))
   if(!graphics_flush_reason(g,g->packet_count==SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT?PROFILE_FLUSH_CAPACITY:PROFILE_FLUSH_TARGET))return 0;
  if(!ssx3_startup_native_graphics_bind_frame(g->producer,g,frame_flush_outcome))return 0;
@@ -661,10 +670,7 @@ static int queue_draw(struct ssx3_graphics *g,const struct ssx3_vk_runtime_draw_
  struct ssx3_vk_runtime_draw_request snapshot;snapshot_draw(g,request,inputs,sampled,&snapshot);
  snapshot.defer_submit=1; /* This caller admits an owned deferred batch draw. */
  struct ssx3_native_frame_packet *packet=NULL;int error=ssx3_native_frame_packet_create_arena(&g->packet_arena,&packet,&snapshot);
- if(error){
-  if(g->packet_count&&!ssx3_graphics_flush(g))return 0;
-  g->failed=1;g->first_failure.code=error==ENOMEM?SSX3_NATIVE_GRAPHICS_RESOURCES:SSX3_NATIVE_GRAPHICS_ARGUMENT;g->first_failure.native_error=error;return 0;
- }
+ if(error)return reject_draw(g,error);
  if(!g->packet_count){g->packet_color=g->color_target;g->packet_depth=g->depth_target;memcpy(g->packet_textures,sampled,sizeof sampled);}
  memcpy(g->packet_draw_textures[g->packet_count],sampled,sizeof sampled);
  g->packet_visibility_slots[g->packet_count]=visibility;

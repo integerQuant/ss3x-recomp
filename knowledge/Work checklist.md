@@ -327,7 +327,8 @@ internal rendering defaults to 2× 4:3, with live resolution and explicit 4:3/16
 - [x] PC13am — Correct [moving object admission](Known%20behavior.md#leaving-a-moving-object-at-90-hz) and combine [texture clears and draws](Graphics%20presentation.md#racing-at-a-400-fps-limit). Both optimized builds, World deadline and offscreen Vulkan checks passed.
 - [ ] PC13an — Check the second race beyond tick 9,121 at 90 Hz. Compare GPU submissions, waits and frame times with the 1080p baseline. Confirm moving objects exit correctly and rider shadows remain clear.
 - [x] PC13ao — Review [failure paths and timing](Implementation%20gaps.md#failure-paths-and-timing) and check script and streaming leads against [shipped World records](Implementation%20gaps.md#shipped-world-records).
-- [ ] PC13ap — Preserve an accepted texture clear through first-draw rejection. Check error propagation, pixel contents and fence retirement.
+- [x] PC13ap — Repair [draw rejection, timing and audio ownership](Known%20behavior.md#draw-rejection-input-timing-and-sound-recovery). Both builds passed. Offscreen checks covered rejected draws and clear pixels. CPU checks covered uneven input deadlines, shadow pose recovery, speech mapping and World buffer reuse.
+- [ ] PC13aq — Check repeated shadow views, motion after input delays and pauses, character selection during audio retirement and interrupted World loading through the full owners.
 - [ ] PC14 — **Open:** later authorized cross-rate physics/gameplay/Replay/media and overload/lifecycle qualification; earlier ownership and deadline evidence are scoped components, with no cross-rate gameplay qualification.
 
 ## Foreseen work and historical mapping

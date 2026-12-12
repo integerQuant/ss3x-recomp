@@ -116,19 +116,21 @@ static int activate(struct ssx3_ui_context *base,int *error)
   if(!p->renderer||!p->renderer->owner||!p->renderer->owner->world){*error=EINVAL;return 0;}
   if(!ssx3_fe_character_camera_start(&o->frontend->camera,p->renderer->owner->world)){*error=ERANGE;return 0;}
   {uint32_t bits=UINT32_C(0x3edf66f3);memcpy(&o->frontend->camera.projection[0],&bits,sizeof bits);}
-  o->pose.visible=1;o->pose.initial_animation=1;
-  if(!ssx3_fe_setup_update_pose(o->frontend,o->player,&o->pose,error))return 0;
-  o->activate_phase=3;
+  o->pose=(struct ssx3_fe_setup_pose){.initial_animation=1,.visible=1};o->activate_phase=3;
  }
- if(o->activate_phase==3){int32_t character;
+ if(o->activate_phase==3){
+  if(!ssx3_fe_setup_update_pose(o->frontend,o->player,&o->pose,error))return 0;
+  o->activate_phase=4;
+ }
+ if(o->activate_phase==4){int32_t character;
   if(!ssx3_game_services_current_character(p->services,o->player,&character,error)||
      !ssx3_game_services_capture_current_selection(p->services,error))return 0;
   ssx3_menu_actor_request_active(&o->frontend->actors[o->player],0);
   ssx3_menu_actor_request_model(&o->frontend->actors[o->player],character,0,p->renderer->source_frame_number);
-  o->activate_phase=4;
+  o->activate_phase=5;
  }
- if(o->activate_phase==4){if(!p->audio||!ssx3_native_game_audio_set_mode(p->audio,1,error))return 0;o->activate_phase=5;}
- if(o->activate_phase==5){
+ if(o->activate_phase==5){if(!p->audio||!ssx3_native_game_audio_set_mode(p->audio,1,error))return 0;o->activate_phase=6;}
+ if(o->activate_phase==6){
   if(o->rider_detail){struct ssx3_character_process *characters=NULL;int32_t character;unsigned count;
    if(!ssx3_game_services_characters(p->services,&characters,error)||
       !ssx3_game_services_current_character(p->services,o->player,&character,error))return 0;
@@ -145,7 +147,7 @@ static int activate(struct ssx3_ui_context *base,int *error)
     if(node){if(i==4){node->flags&=~UINT32_C(0x40);node->flags|=UINT32_C(0x20);}
      else {node->flags|=UINT32_C(0x40);node->command=i;}}}
   }
-  o->activate_phase=6;
+  o->activate_phase=7;
  }
  return 1;
 }
@@ -184,7 +186,7 @@ static int close_screens(struct ssx3_ui_context *base,int *error)
  if(!ssx3_ui_keyboard_close(&o->keyboard,error)||!ssx3_fe_cheat_character_close(&o->cheat,error))return 0;
  o->keyboard_phase=0;
  ssx3_menu_actor_request_active(&o->frontend->actors[o->player],0);
- o->pose.visible=0;o->pose.initial_animation=1;
+ o->pose=(struct ssx3_fe_setup_pose){.initial_animation=1};
  ssx3_ui_context_close_screens(base);o->screen=NULL;o->activate_phase=0;o->activate_error=0;return 1;
 }
 static int parent_notify(struct ssx3_ui_context *base,struct ssx3_ui_context *child,uint32_t event,int *error)
@@ -259,7 +261,7 @@ static int open_rider_name(struct ssx3_fe_character_setup *o,int *error)
   o->keyboard_phase=4;
  }else {*error=EBUSY;return 0;}
  ssx3_menu_actor_request_active(&o->frontend->actors[o->player],0);
- o->pose.visible=0;o->pose.initial_animation=1;return 1;
+ o->pose=(struct ssx3_fe_setup_pose){.initial_animation=1};return 1;
 }
 static int notice(struct ssx3_ui_context *base,struct ssx3_ui_object *object,uint32_t code,int *error)
 {
@@ -273,11 +275,11 @@ static int notice(struct ssx3_ui_context *base,struct ssx3_ui_object *object,uin
   if(!ssx3_game_services_characters(o->frontend->process->services,&characters,error)||
      !ssx3_game_services_current_character(o->frontend->process->services,o->player,&character,error))return 0;
   if(character<0||!ssx3_character_rider_detail_count(characters,o->player,(unsigned)character,&rewards)){*error=EINVAL;return 0;}
-  if(!rewards){ssx3_menu_actor_request_active(&o->frontend->actors[o->player],0);o->pose.visible=0;o->pose.initial_animation=1;return 1;}
+  if(!rewards){ssx3_menu_actor_request_active(&o->frontend->actors[o->player],0);o->pose=(struct ssx3_fe_setup_pose){.initial_animation=1};return 1;}
   if(!ssx3_fe_cheat_character_construct(&o->cheat,o->frontend,base,o->player,character,error))return 0;
   enum ssx3_ui_engine_status st=ssx3_ui_engine_register_modal(base->engine,ssx3_fe_cheat_character_context(o->cheat));
   if(st!=SSX3_UI_ENGINE_OK){*error=base->engine->native_error?base->engine->native_error:EINVAL;return 0;}
-  ssx3_menu_actor_request_active(&o->frontend->actors[o->player],0);o->pose.visible=0;o->pose.initial_animation=1;return 1;
+  ssx3_menu_actor_request_active(&o->frontend->actors[o->player],0);o->pose=(struct ssx3_fe_setup_pose){.initial_animation=1};return 1;
  }
  if(code==5||code==6){struct ssx3_ui_context *next=NULL;
   int okay=code==5?ssx3_fe_delegate_create_next(o->frontend,base,object->command,&next,error):
@@ -285,7 +287,7 @@ static int notice(struct ssx3_ui_context *base,struct ssx3_ui_object *object,uin
   if(!okay)return 0;if(code==6&&!next)return 1;
   if(next){enum ssx3_ui_engine_status status=ssx3_ui_engine_register_primary(base->engine,next);
    if(status!=SSX3_UI_ENGINE_OK){*error=base->engine->native_error?base->engine->native_error:EINVAL;return 0;}}
-  ssx3_menu_actor_request_active(&o->frontend->actors[o->player],0);o->pose.visible=0;o->pose.initial_animation=1;
+  ssx3_menu_actor_request_active(&o->frontend->actors[o->player],0);o->pose=(struct ssx3_fe_setup_pose){.initial_animation=1};
   return 1;
  }
  if(code==7){

@@ -92,17 +92,14 @@ for the actual verification scope of lighting, animated points and shadows.
 
 ## Failure paths and timing
 
-The [numbered Replay save](Known%20behavior.md#numbered-replay-saves)
-correction has isolated storage coverage. The remaining cases below come
-from source review. None identifies the cause of the reported racing stop.
+The [draw, timing and audio repairs](Known%20behavior.md#draw-rejection-input-timing-and-sound-recovery)
+have component coverage. Check character selection during audio retirement,
+World load cancellation, repeated rider views and motion with uneven input.
+Compare a second race against the [last stop](Known%20behavior.md#leaving-a-moving-object-at-90-hz).
+The component checks do not establish its cause.
 
-| Owner | Trigger and consequence | Next check |
-| --- | --- | --- |
-| [Texture clear](../ports/xbox/native/game/native_graphics_owner.c) and [batch submission](../ports/xbox/native/game/gpu_gl_surface.c) | A clear can be accepted and moved into a draw batch. If the first draw fails preparation, there are zero prepared draws and the failure path skips submission of the clear. | Preserve the clear on recoverable rejection while returning the original draw error. Check pixels and retirement with a rejected first draw and a rejected later draw. |
-| [Character voice](../ports/xbox/native/game/native_menu_character_audio.c) and [speech](../ports/xbox/native/game/native_sound_speech.c) | The boolean registration wrapper treats a native error like a normal decline. The menu then clears the pending request. | Separate failure from refusal and trace whether a selection can coincide with speech retirement or an aborted update. |
-| [Presentation clock](../ports/xbox/native/game/native_gameplay_schedule.c) and [sampling](../ports/xbox/native/game/native_fixed_clock.c) | At 60 Hz physics with higher output rates, every row derives the clock origin from the actual input observation end. A late row shifts the origin and interpolation phase. The independent 90 Hz clock follows a separate path. | Compare sample times, source draws and extra draws under uneven rows, pause and resume before changing the clock. Visible jitter or lost output is unproven. |
-| [Rider shadows](../ports/xbox/native/game/native_player_manager_draw.c) | The ordinary draw marks a rider processed before pose preparation and capture finish. A busy view stack can refuse capture. A same-frame retry would skip capture and publish a stale target. | Trace which failures can actually retry through [scene drawing](../ports/xbox/native/game/native_gameplay_scene_draw.c). Check the second view and sampled fallback separately. |
-| [World sound buffers](../ports/xbox/native/game/native_script_sound_effects.c) | Failed allocation can leave mode 1 set with no buffer. A second preparation would refuse the slot until cleanup. | [World teardown](../ports/xbox/native/game/native_sound_process.c) releases both slots. Check failed startup and reuse before attributing any persistent failure to this state. |
+[Numbered Replay saves](Known%20behavior.md#numbered-replay-saves) passed
+isolated storage checks. Menu overwrite and interrupted replacement remain open.
 
 ## Shipped World records
 

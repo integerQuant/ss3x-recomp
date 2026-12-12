@@ -5,6 +5,62 @@ reversible, including gameplay fixes. Record the original behavior, defect, chan
 and evidence; preserve original inputs and a Git path to revert. Unknown behavior
 still requires investigation before removing its guard.
 
+## Draw rejection, input timing and sound recovery
+
+### Texture clears and rider shadows
+
+A texture clear precedes the draw that uses it. Combining them could lose
+the clear if the CPU rejected the first packet or Vulkan rejected the first
+draw during preparation. The [queue](../ports/xbox/native/game/native_graphics_owner.c)
+now flushes earlier work before reporting a packet error. With a usable
+device, the [image owner](../ports/xbox/native/game/gpu_gl_surface.c)
+submits a standalone clear when preparation rejects the first draw. A later
+rejection submits the clear and the prepared draws together. The owner
+retains the target through retirement and reports the original draw error.
+
+[Offscreen checks](../ports/xbox/native/tests/renderer-version-fixture.inc)
+verified exact pixels, submission counts and released references for both
+draw rejections. The check exercised CPU packet rejection and the standalone
+clear separately. Live transport failure and device loss remain untested.
+
+The game shares one rider shadow capture across views. Both ordinary and
+sampled draws could mark it complete before a usable target existed.
+[Drawing](../ports/xbox/native/game/native_player_manager_draw.c) now sets
+the marker after capture or confirmed reuse. The pose check recovered
+after invalid bone data. A production same-frame retry and split-screen
+target reuse still need observation.
+
+### Controller timing and animation
+
+At higher frame limits the regular physics path used each controller poll's
+finish time to place the latest step. Uneven polls moved the interpolation
+clock. [Scheduled deadlines](Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics)
+now determine presentation phase. CPU checks at 144, 180 and 400 FPS covered
+uneven arrival, overdue samples, gaps and recovery. Compare motion in play
+before drawing conclusions about visible jitter.
+
+### Character speech and World buffers
+
+Character selection can legitimately decline speech when all ten mapping
+slots are occupied. The menu treated a native registration failure the same
+way and discarded the request. [Character audio](../ports/xbox/native/game/native_menu_character_audio.c)
+now reports errors while keeping uncommitted requests. [Pose setup](../ports/xbox/native/game/native_fe_setup_pose.c)
+can resume audio without selecting another animation. [Speech construction](../ports/xbox/native/game/native_sound_speech.c)
+also checks for an existing owner and allocates voice storage before publishing.
+
+Xbox allocates World sound buffers in slots 3 and 12 and releases both on
+exit. A failed native allocation could mark an empty slot occupied.
+[Effects](../ports/xbox/native/game/native_script_sound_effects.c) commit
+the mode with the buffer. A failure before the first standalone allocation
+also left an error that World cleanup could never consume. [Sound startup
+and shutdown](../ports/xbox/native/game/native_sound_process.c) preserve
+the first error through retirement and allow the next load to start cleanly.
+
+[Audio checks](../ports/xbox/native/tests/test_movie_audio.c) covered both
+slots through allocation failure, retry, release and reuse. They also covered
+exclusive speech publication, mapping refresh, a full table and a closed
+owner. Menu playback and failure during a full World load remain open.
+
 ## Numbered Replay saves
 
 Xbox uses the localized Replay name followed by the selected slot number

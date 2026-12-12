@@ -60,6 +60,7 @@ static void timer_callback(void *context)
   if(e){timer_failed(m,e);return;}
   if(pending>3){e=ssx3_native_fixed_clock_cancel(&m->clock,pending-3);if(e){timer_failed(m,e);return;}}
   if(pending){
+   e=ssx3_native_fixed_clock_deadline(&m->clock,&m->engine->deadline_ns);if(e){timer_failed(m,e);return;}
    if(!ssx3_native_engine_tick_advance(m->engine)){timer_failed(m,m->engine->native_error?m->engine->native_error:EIO);return;}
    e=ssx3_native_fixed_clock_complete(&m->clock,1);if(e){timer_failed(m,e);return;}
    source_lock(m);signal_ack(m);source_unlock(m);

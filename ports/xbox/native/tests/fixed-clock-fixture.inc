@@ -13,7 +13,11 @@ static void fc_sleep(void)
 static void fc_empty_timer(void *p){(void)p;}
 struct fc_engine {struct ssx3_native_engine_tick engine;atomic_uint updates;};
 static void fc_update(struct ssx3_native_engine_tick *engine)
-{struct fc_engine *f=(struct fc_engine *)engine;atomic_fetch_add(&f->updates,1);}
+{
+ struct fc_engine *f=(struct fc_engine *)engine;
+ FC_CHECK(engine->deadline_ns&&engine->deadline_ns<=fc_now());
+ atomic_fetch_add(&f->updates,1);
+}
 static const struct ssx3_native_engine_tick_ops fc_ops={fc_update};
 struct fc_rearm_engine {struct ssx3_native_engine_tick engine;pthread_mutex_t mutex;pthread_cond_t cond;int entered,released;atomic_uint updates;};
 static void fc_rearm_update(struct ssx3_native_engine_tick *engine)
@@ -51,6 +55,40 @@ static void fc_tick(void *p)
  if(!g->entered){struct ssx3_native_fixed_clock clock={0};FC_CHECK(!ssx3_native_game_scheduler_clock_snapshot(g->scheduler,&clock));g->completed=clock.completed;
   g->entered=1;FC_CHECK(!pthread_cond_broadcast(&g->cond));while(!g->released)FC_CHECK(!pthread_cond_wait(&g->cond,&g->mutex));}
  FC_CHECK(!pthread_mutex_unlock(&g->mutex));atomic_fetch_add(&g->returned,1);
+}
+static void fc_input_deadlines(void)
+{
+ const uint64_t origin=123456789,second=1000000000;
+ const uint32_t rates[]={144,180,400};
+ for(unsigned j=0;j<sizeof rates/sizeof *rates;j++){
+  uint32_t rate=rates[j];
+  struct ssx3_native_fixed_clock c={0};
+  uint64_t base=0,last=0;int restarted=0;
+  for(uint64_t i=1;i<=180;i++){
+   uint64_t deadline=origin+((i+1)*second+59)/60;
+   uint64_t observed=deadline+(i%2?3200000:100000);
+   FC_CHECK(!ssx3_native_fixed_clock_present_step(&c,deadline,observed,i,60,&restarted));
+   if(i==1)base=c.origin_ns;
+   FC_CHECK(restarted==(i==1)&&c.origin_ns==base&&c.last_ns==observed&&c.completed==i);
+   struct ssx3_native_present_time t={0};
+   FC_CHECK(!ssx3_native_fixed_clock_frame(&c,observed,rate,1,1,&t));
+   FC_CHECK(t.elapsed_ns==observed-base&&t.slot>last&&t.slot==(observed-base)*rate/second);
+   last=t.slot;
+   FC_CHECK(!ssx3_native_fixed_clock_presentation(&c,t.next_ns,rate,1,&t));
+   FC_CHECK(t.slot==last+1&&t.step==i);last=t.slot;
+  }
+  uint64_t deadline=origin+(182*second+59)/60;
+  FC_CHECK(!ssx3_native_fixed_clock_present_step(&c,deadline,deadline+22000000,181,60,&restarted)&&!restarted);
+  struct ssx3_native_present_time t={0};
+  FC_CHECK(ssx3_native_fixed_clock_presentation(&c,c.last_ns,rate,1,&t)==EAGAIN);
+  FC_CHECK(!ssx3_native_fixed_clock_frame(&c,c.last_ns,rate,1,1,&t)&&t.step==181&&t.elapsed_ns+1==(182*second+59)/60);
+  deadline=origin+(185*second+59)/60;
+  FC_CHECK(!ssx3_native_fixed_clock_present_step(&c,deadline,deadline+1000,182,60,&restarted)&&restarted);
+  FC_CHECK(c.origin_ns!=base&&c.completed==182);
+  struct ssx3_native_fixed_clock held=c;
+  FC_CHECK(ssx3_native_fixed_clock_present_step(&c,deadline,deadline-1,183,60,&restarted)==EINVAL&&!memcmp(&held,&c,sizeof c));
+  FC_CHECK(ssx3_native_fixed_clock_present_step(&c,0,deadline,183,60,&restarted)==EINVAL&&!memcmp(&held,&c,sizeof c));
+ }
 }
 static void fc_presentation(void)
 {
@@ -109,6 +147,7 @@ static void fc_presentation(void)
 static void fc_component(void)
 {
  fc_presentation();
+ fc_input_deadlines();
  const uint32_t rates[][2]={{60,1},{90,1},{144,1},{60000,1001}};
  for(unsigned i=0;i<4;i++){
   struct ssx3_native_fixed_clock c={0};uint64_t n=0,d=0;const uint64_t origin=123456789;

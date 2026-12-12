@@ -8,13 +8,13 @@ saves, installed title, recovery and unrelated sky notes. Local commits only.
 
 ## Current checkpoint
 
-[Numbered Replay saves](../knowledge/Known%20behavior.md#numbered-replay-saves)
-passed both builds and isolated checks. Test UI overwrites on disposable slots.
+[Draw, timing and audio repairs](../knowledge/Known%20behavior.md#draw-rejection-input-timing-and-sound-recovery)
+passed both builds and component checks. The racing stop remains unconfirmed.
 
 ## Next checkpoint
 
-Resolve [first-draw rejection](../knowledge/Implementation%20gaps.md#failure-paths-and-timing)
-and check pixels, error and retirement. The racing refusal remains unconfirmed.
+Check motion with delayed input, pause and resume, repeated shadow views,
+character speech retries and World audio teardown. Test [disposable Replay slots](../knowledge/Known%20behavior.md#numbered-replay-saves).
 
 Compare a second race past tick 9,121 at 90 Hz, 1080p, no AA and a 400 FPS
 limit. Check `NATIVE_SIM_FAILURE`, moving object exits, shadows, combined

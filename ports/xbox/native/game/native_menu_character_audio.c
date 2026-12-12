@@ -53,8 +53,10 @@ static int character_event(struct ssx3_native_sound_context *sound,int32_t chara
  }
  error=ssx3_native_audio_actor_lock(actor);if(error)return error;
  uint32_t event=confirmed?UINT32_C(0x20bd):UINT32_C(0x20bc);
- if(!ssx3_sound_speech_register_mapping(&sound->speech,0,(int32_t)event,NULL,
-    character,0,NULL,1)){*complete=1;goto out;}
+ int accepted=0;
+ error=ssx3_sound_speech_register_mapping_attempt(&sound->speech,0,(int32_t)event,NULL,character,0,NULL,1,&accepted);
+ if(error)goto out;
+ if(!accepted){*complete=1;goto out;}
  /* 116430's original character switch, with ECX=0. */
  static const int32_t masks[10]={4,16,512,2,32,256,1,64,8,128};
  struct ssx3_speech_request request={.event_id=UINT32_C(0x01000000)|event,.parameter_count=1};
