@@ -820,21 +820,28 @@ fail:
 }
 unsigned ssx3_player_presentation_count(const struct ssx3_player_presentation *frame)
 {return frame?frame->count:0;}
-void ssx3_player_countdown_shadows_release(struct ssx3_native_gameplay_state *g)
+void ssx3_player_start_shadows_release(struct ssx3_native_gameplay_state *g)
 {
- for(unsigned i=0;i<6;i++)ssx3_renderer_texture_release_reader(&g->countdown_shadows[i].target);
+ for(unsigned i=0;i<6;i++)ssx3_renderer_texture_release_reader(&g->start_shadows[i].target);
+}
+int ssx3_player_start_shadow_matches(const struct ssx3_start_shadow_key *a,const struct ssx3_start_shadow_key *b)
+{
+ return a&&b&&(a->state==3||a->state==4)&&a->state==b->state&&a->serial==b->serial&&
+  a->row==b->row&&a->generation==b->generation&&a->epoch==b->epoch&&a->controller==b->controller&&
+  a->player==b->player&&a->scene==b->scene&&a->cut==b->cut&&a->mode==b->mode;
 }
 struct rider_draw {
  const struct ssx3_player_presentation_entry *entry;
  struct ssx3_quadratic_lighting light;
  struct ssx3_player_shadow shadow;
  struct ssx3_game_texture *hold;
- unsigned visible,pass;
+ struct ssx3_start_shadow_key key;
+ unsigned visible,pass,reused;
  unsigned char first,second;
  int mode;
 };
 static int prepare_rider_view(struct rider_draw *draw,struct ssx3_player *p,struct ssx3_native_gameplay_state *g,
- struct ssx3_renderer *r,const float matrix[16])
+ struct ssx3_renderer *r,const float matrix[16],const struct ssx3_player_presentation *frame,unsigned index,int wall)
 {
  const struct ssx3_player_presentation_entry *entry=draw->entry;
  const struct ssx3_rider_pose *pose=&entry->rider;
@@ -856,6 +863,16 @@ static int prepare_rider_view(struct rider_draw *draw,struct ssx3_player *p,stru
  if(p->shadow.renderer!=r||p->shadow.selector<0||p->shadow.selector>=2048||p->shadow.allocation_failure)return ENODATA;
  draw->shadow=p->shadow;
  if(!ssx3_renderer_texture_retain_reader(r,draw->shadow.selector,&draw->hold)||!draw->hold)return ENODATA;
+ if(wall&&index){
+  const struct ssx3_start_shadow *saved=&g->start_shadows[index];
+  draw->key=(struct ssx3_start_shadow_key){.player=(uintptr_t)p,.scene=(uintptr_t)entry->owner,
+   .cut=entry->cut,.row=frame->input_row,.epoch=frame->current.epoch,.generation=frame->current.owner,
+   .serial=g->scene_frame.update_serial,.mode=draw->mode,.state=wall,.controller=frame->cameras.controller[0]};
+  if(!frame->source&&saved->target==draw->hold&&saved->capture.renderer==r&&
+     saved->capture.selector==draw->shadow.selector&&ssx3_player_start_shadow_matches(&saved->key,&draw->key)){
+   draw->shadow=saved->capture;draw->reused=1;return 0;
+  }
+ }
  return ssx3_player_shadow_prepare_pose(&draw->shadow,entry->pose->current,entry->pose->count,
   p->load_prefix.binding.left_foot,p->load_prefix.binding.right_foot,pose->up,g->process->player.shadow_padding_30a458);
 }
@@ -922,13 +939,16 @@ int ssx3_player_presentation_draw_view(struct ssx3_player_presentation *frame,st
  if(!riders||riders>6||riders!=frame->count)return sample_failure(frame,view,"roster",-1,-1,ESTALE);
  float matrix[16];memcpy(matrix,r->first_transform,sizeof matrix);ssx3_native_matrix_multiply(matrix,r->camera_matrix);
  if(frame->source){e=mark_frames(m,r);if(e)return e;}
+ int wall=0;
+ if(riders>1&&m->human_count==1&&frame->cameras.count==1&&!g->pause_frame.stack_owned&&
+    ((m->state==3&&frame->interval&&frame->event_state==3)||(m->state==4&&!frame->interval)))wall=m->state;
  struct rider_draw draws[6]={0};const char *stage="entry";int rider=-1,particle=-1;
  for(unsigned i=0;i<riders;i++){
   stage="entry";rider=(int)i;
   e=presentation_entry(frame,i,roster[i],m);if(e)goto done;
   draws[i].entry=&frame->entries[i];
   stage="visibility";
-  e=prepare_rider_view(&draws[i],roster[i],g,r,matrix);if(e)goto done;
+  e=prepare_rider_view(&draws[i],roster[i],g,r,matrix,frame,i,wall);if(e)goto done;
   if(frame->source){
    roster[i]->effect_draw_visible=draws[i].visible;
    if(draws[i].visible){
@@ -940,7 +960,6 @@ int ssx3_player_presentation_draw_view(struct ssx3_player_presentation *frame,st
      draws[i].shadow.selector!=frame->captures[i].selector)){stage="shadow_target";e=ESTALE;goto done;}
  }
  if(frame->source)profile_intro(m,r,roster,count);
- int wall=m->state==4&&m->human_count==1&&frame->cameras.count==1&&!frame->interval&&!g->pause_frame.stack_owned;
  unsigned reused=0;
  for(unsigned i=0;i<riders;i++)if(draws[i].visible){
   struct rider_draw *d=&draws[i];
@@ -956,14 +975,9 @@ int ssx3_player_presentation_draw_view(struct ssx3_player_presentation *frame,st
    roster[i]->shadow=d->shadow;roster[i]->frame_flag_a64=1;
   }
   if(!frame->targets[i]){
-   struct ssx3_countdown_shadow *saved=&g->countdown_shadows[i];
-   if(wall&&i&&!frame->source&&saved->target==d->hold&&saved->capture.renderer==r&&
-      saved->capture.selector==d->shadow.selector&&saved->mode==d->mode&&saved->player==(uintptr_t)roster[i]&&
-      saved->scene==(uintptr_t)d->entry->owner&&saved->cut==d->entry->cut&&
-      saved->row==frame->input_row&&saved->epoch==frame->current.epoch){
-    d->shadow=saved->capture;++reused;
-   }else{
-    ssx3_renderer_texture_release_reader(&saved->target);
+   if(d->reused)++reused;
+   else {
+    ssx3_renderer_texture_release_reader(&g->start_shadows[i].target);
     e=shadow_capture(rp,&d->shadow,d->entry->owner,d->entry->pose,d->mode);if(e)goto failed;
    }
    frame->targets[i]=d->hold;d->hold=NULL;
@@ -1015,16 +1029,15 @@ int ssx3_player_presentation_draw_view(struct ssx3_player_presentation *frame,st
  }
  frame->cycle=r->frame_sequence;frame->submitted|=1u<<view;
  if(view+1==frame->cameras.count){
-  if(frame->interval){release_view_targets(frame);goto done;}
   if(wall&&frame->source){
    for(unsigned i=1;i<riders;i++)if(frame->targets[i]){
-    g->countdown_shadows[i]=(struct ssx3_countdown_shadow){
-     .target=frame->targets[i],.capture=frame->captures[i],.mode=draws[i].mode,.player=(uintptr_t)roster[i],
-     .scene=(uintptr_t)draws[i].entry->owner,.cut=draws[i].entry->cut,.row=frame->input_row,.epoch=frame->current.epoch};
+    g->start_shadows[i]=(struct ssx3_start_shadow){
+     .target=frame->targets[i],.capture=frame->captures[i],.key=draws[i].key};
     frame->targets[i]=NULL;
    }
-  }else if(wall&&ssx3_frame_profile_enabled())ssx3_frame_profile_log("NATIVE_COUNTDOWN_SHADOWS row=%llu riders=%u reused=%u\n",
-    (unsigned long long)frame->input_row,riders,reused);
+  }else if(wall&&ssx3_frame_profile_enabled())ssx3_frame_profile_log("NATIVE_%s_SHADOWS row=%llu serial=%llu riders=%u reused=%u\n",
+    wall==3?"INTRO":"COUNTDOWN",(unsigned long long)frame->input_row,(unsigned long long)g->scene_frame.update_serial,riders,reused);
+  if(frame->interval){release_view_targets(frame);goto done;}
   struct ssx3_player_effect_history *last=g->schedule.effects;
   last->owner=frame->current.owner;last->epoch=frame->current.epoch;
   last->numerator=frame->numerator;last->denominator=frame->denominator;last->slot=frame->time.slot;

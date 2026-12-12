@@ -7,6 +7,12 @@
 #include "native_wscript_process.h"
 #include "native_player_step_time.h"
 #include "native_grid_actor_timing.h"
+#include "native_grid_actor_restore_plan.h"
+#include "native_grid_basic_replay.h"
+#include "native_grid_script_actor_ops.h"
+#include "native_grid_world.h"
+#include "native_patch_model_asset.h"
+#include "native_replay_frames.h"
 #include "native_replay_timing.h"
 #include <stdlib.h>
 #include "native_renderer_numeric.h"
@@ -107,6 +113,70 @@ done:
  free(bytes);free(round);ssx3_grid_timing_close(&decoded);return ok;
 }
 
+static int recovery_ranges(const struct ssx3_grid_basic_actor *motion,unsigned cls)
+{
+ struct ssx3_grid_basic_actor one=*motion;
+ struct ssx3_grid_basic_class2 two={.basic=*motion,.remaining=7.5f};
+ struct ssx3_grid_basic_class3 three={.basic=*motion,.rate=2.5f,.keep_final=1};
+ struct ssx3_grid_basic_actor *a=cls==1?&one:cls==2?&two.basic:&three.basic;
+ struct ssx3_grid_world world={0};
+ struct ssx3_grid_script_actor_services services={.world=&world};
+ struct ssx3_patch_model_asset model={0};
+ struct ssx3_grid_object object={.model=&model};
+ a->base.object=a->base.actor.object=&object;
+ a->base.actor.kind=SSX3_GRID_ACTOR_BASIC;a->base.actor.bound=1;
+ a->base.actor.source_class=cls;a->base.actor.source_id=56;
+ struct ssx3_replay_frame frame={0},view={0};
+ struct ssx3_grid_actor_restore_plan *plan=NULL;
+ unsigned char header[8]={1};
+ int ok=0;
+ if(ssx3_replay_frame_allocate(&frame,256))return 0;
+ if(ssx3_grid_basic_replay_write(a,&world,&frame)!=ENOTSUP||frame.bytes)goto done;
+ frame.timing=SSX3_FRAME_RECOVERY;
+ a->physics_receipt_borrowed=1;
+ if(ssx3_grid_basic_replay_write(a,&world,&frame)!=EBUSY||frame.bytes)goto done;
+ a->physics_receipt_borrowed=0;
+ if(ssx3_replay_frame_write(&frame,header,sizeof header)||ssx3_grid_basic_replay_write(a,&world,&frame))goto done;
+ unsigned char *suffix=frame.payload+8+26;
+ suffix[17]=18;
+ if(ssx3_grid_actor_restore_plan_open(&frame,1,&plan)!=EILSEQ||plan||frame.reference_borrowers)goto done;
+ suffix[17]=(unsigned char)a->physics_receipt_count;
+ float invalid=INFINITY;memcpy(suffix+41,&invalid,4);
+ if(ssx3_grid_actor_restore_plan_open(&frame,1,&plan)!=EILSEQ||plan||frame.reference_borrowers)goto done;
+ memcpy(suffix+41,&a->physics_receipt[0][0],4);
+ --frame.bytes;
+ if(ssx3_grid_actor_restore_plan_open(&frame,1,&plan)!=ENODATA||plan||frame.reference_borrowers)goto done;
+ ++frame.bytes;
+ if(ssx3_grid_actor_restore_plan_open(&frame,1,&plan)||frame.read_cursor!=frame.payload||
+    ssx3_grid_actor_restore_plan_end(plan)!=frame.bytes||ssx3_grid_actor_restore_plan_bind_saved_record(plan,0,&view))goto done;
+ struct ssx3_grid_basic_replay_prefix prefix;
+ struct ssx3_grid_replay_actor_stage stage={.stage=2};
+ struct ssx3_grid_basic_actor restored={0};
+ struct ssx3_grid_basic_class2 second={0};
+ struct ssx3_grid_basic_class3 third={0};
+ struct ssx3_grid_basic_actor *b=cls==1?&restored:cls==2?&second.basic:&third.basic;
+ if(ssx3_grid_basic_replay_read_prefix(&prefix,&view)||prefix.type!=cls||prefix.id!=56)goto done;
+ b->base.actor.source_class=cls;b->base.object=&object;
+ if(ssx3_grid_basic_replay_restore_finish(b,&services,&view,&stage)||stage.stage!=4||view.read_cursor!=view.payload+view.bytes||
+    !b->physics_segments_active||b->physics_started||b->physics_receipt_count!=a->physics_receipt_count||
+    memcmp(b->physics_receipt,a->physics_receipt,a->physics_receipt_count*sizeof a->physics_receipt[0])||
+    !ssx3_grid_basic_crossed(b,0.2f)||!ssx3_grid_basic_crossed(b,1.0f)||ssx3_grid_basic_crossed(b,0.5f)||
+    (cls==2&&second.remaining!=two.remaining)||(cls==3&&(third.rate!=three.rate||!third.keep_final)))goto done;
+ if(ssx3_replay_frame_close(&view)||ssx3_grid_actor_restore_plan_close(&plan))goto done;
+ a->physics_segments_active=a->physics_receipt_count=0;
+ if(ssx3_replay_frame_rewind_write(&frame)||ssx3_grid_basic_replay_write(a,&world,&frame))goto done;
+ unsigned char original[91];uint32_t bytes=frame.bytes;
+ if(bytes!=67u+(cls==2?4u:cls==3?24u:0u))goto done;
+ memcpy(original,frame.payload,bytes);
+ frame.timing=SSX3_FRAME_STANDARD;
+ if(ssx3_replay_frame_rewind_write(&frame)||ssx3_grid_basic_replay_write(a,&world,&frame)||
+    bytes!=frame.bytes||memcmp(original,frame.payload,bytes))goto done;
+ ok=1;
+done:
+ if(view.payload&&ssx3_replay_frame_close(&view))ok=0;
+ if(plan&&ssx3_grid_actor_restore_plan_close(&plan))ok=0;
+ return !ssx3_replay_frame_close(&frame)&&ok;
+}
 int ssx3_test_basic_motion_receipt(void)
 {
  if(!ssx3_native_numeric_thread_init())return 0;
@@ -144,6 +214,11 @@ int ssx3_test_basic_motion_receipt(void)
  if(ssx3_grid_basic_handback(&a,1)||a.physics_started||a.physics_endpoint_armed||a.physics_step_seen||
     !a.physics_segments_active||a.physics_receipt_count!=2||!ssx3_grid_basic_crossed(&a,0.2f)||
     !ssx3_grid_basic_crossed(&a,1.0f)||ssx3_grid_basic_crossed(&a,0.5f))return 0;
+ if(!recovery_ranges(&a,1)||!recovery_ranges(&a,2)||!recovery_ranges(&a,3))return 0;
+ struct ssx3_grid_basic_actor full=a;
+ full.physics_receipt_count=17;
+ for(unsigned i=2;i<17;i++)full.physics_receipt[i][0]=full.physics_receipt[i][1]=(float)i;
+ if(ssx3_grid_basic_handback(&full,1)||!recovery_ranges(&full,3))return 0;
  if(ssx3_grid_basic_handback(&a,1)||!ssx3_grid_basic_crossed(&a,1.0f))return 0;
  a.physics_receipt_borrowed=1;if(ssx3_grid_basic_handback(&a,1)!=EBUSY)return 0;
  a=wrap;a.physics_segment_count=1;if(ssx3_grid_basic_handback(&a,1)!=EBUSY)return 0;

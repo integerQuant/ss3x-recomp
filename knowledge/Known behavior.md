@@ -67,8 +67,8 @@ playback defect.
 
 ## Next Event during results playback
 
-The next owner trace reached automatic playback. Choosing Next Event stopped
-the UI update with `EBUSY` while Replay was playing, before restoration began.
+Choosing Next Event during automatic playback originally stopped the UI
+update with `EBUSY` before restoration began.
 [Results](../ports/xbox/native/game/native_gameplay_screen9.c) tried to stop
 the timeline while the physics scheduler still owned the playback position.
 
@@ -78,8 +78,16 @@ finishes any pending row, then the scheduler releases the physics owners.
 The next UI update can restore the saved state and dispatch the command.
 The same rule covers results restart, map, Replay and final HUD exits.
 The CPU check covers stale ownership, repeated requests, pending completion
-and a suspended row. In an owner run, the map command stopped playback
-without an error and a second race began. Direct Next Event still needs review.
+and a suspended row. The map command and Next Event at tick 399 both
+reached another race in owner runs.
+
+At tick 490 in a 90 Hz run, the scheduler released playback successfully.
+The private copy needed before restoring results then failed with
+`ENOTSUP` on a moving class 1 object. After a wrap, one pair of positions
+can omit a crossing or falsely report movement through the gap. The
+[recovery frame](Replay.md#timed-seek-and-recovery) now carries every
+retained interval. Check a later stop during playback and entry into the
+next event in an owner run.
 
 ## Input queue exhaustion during racing
 
@@ -180,13 +188,16 @@ showed 60.05 and 60.29 draws per second in those phases at a limit of 144.
 
 [Scene presentation](Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics)
 now draws between these updates when a complete scene is available. The
-original 60 FPS setting bypasses the new path. Check both phases and
-[countdown cost](Graphics%20presentation.md#starting-wall-draw-cost) in play.
+original 60 FPS setting bypasses the new path. The [owner profile](Gameplay%20status.md#independent-timing)
+showed extra draws during both phases with no event fallback. The
+[wall intro](Graphics%20presentation.md#starting-wall-draw-cost) still
+captured every rider shadow on each extra draw. Those draws can now
+reuse the opponents' shadows until the next update.
 
 ## Starting wall riders
 
 The owner saw missing riders in Snow Jam and riders tilted into the floor
-in Metro City. The last trace had six loaded riders in both intros. Snow
+in Metro City. The initial trace had six loaded riders in both intros. Snow
 Jam admitted 634 of 756 rider draws and Metro City admitted all 2,520.
 These counts cover visibility decisions. They cannot establish what the
 camera actually showed.
@@ -197,8 +208,9 @@ used that heading as roll when applying relative offsets and posing the
 rider. It now matches the original axis order and the camera. This keeps
 a level starting direction from tipping the rider or pushing a lateral
 offset underground. The [intro profile](Riders%20and%20world.md#rider-pose-discrepancies)
-can distinguish orientation and pose publication from culling. Both
-courses still need visual confirmation.
+can distinguish orientation and pose publication from culling. In a later
+owner trace all 3,666 rider observations passed visibility. All 2,508 scripted
+samples had an upright axis and a bone snapshot. Confirm both courses visually.
 
 ## Loading screens and overlay labels
 

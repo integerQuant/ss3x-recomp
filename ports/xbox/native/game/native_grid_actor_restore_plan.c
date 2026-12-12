@@ -2,6 +2,7 @@
 #include "native_replay_frames.h"
 #include "native_grid_deform_geometry.h"
 #include "native_grid_record12.h"
+#include "native_grid_basic_replay_prefix.h"
 #include <errno.h>
 #include <limits.h>
 #include <stdlib.h>
@@ -99,7 +100,15 @@ static int actor(struct scan *s)
   if(kind==0)e=take(s,8,NULL);
   else if(kind==14)e=take(s,73,NULL);
   else if(kind==4)e=take(s,69,NULL);
-  else if(kind>=1&&kind<=3)e=take(s,kind==2?45:kind==3?65:41,NULL);
+  else if(kind>=1&&kind<=3){
+   if(!s->inspecting&&s->plan->backing.reference_owner->timing==SSX3_FRAME_RECOVERY){
+    struct ssx3_replay_frame view=s->plan->backing;view.read_cursor=view.payload+s->at;
+    struct ssx3_grid_basic_replay_suffix suffix;
+    e=ssx3_grid_basic_replay_read_suffix(&suffix,&view);if(e)return e;
+    s->at=(uint32_t)(view.read_cursor-view.payload);
+   }else {e=take(s,41,NULL);if(e)return e;}
+   e=take(s,kind==2?4:kind==3?24:0,NULL);
+  }
  }else if(kind==5){const unsigned char *header;e=take(s,36,&header);if(e)return e;uint32_t count=word(header);
   if(count>INT32_MAX)return ERANGE;e=ssx3_grid_deform_geometry_count((int32_t)count);if(e)return e;e=take(s,(uint64_t)count*80u+48u,NULL);
  }else if(kind==7)e=take(s,8,NULL);

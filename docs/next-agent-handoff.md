@@ -9,25 +9,24 @@ and unrelated sky documentation. Local commits only.
 
 ## Current checkpoint
 
-The optimized Debug title and lifecycle target include [event presentation](../knowledge/Known%20behavior.md#event-presentation-gaps),
-[countdown shadow reuse](../knowledge/Graphics%20presentation.md#starting-wall-draw-cost),
-[Maximum terrain](../knowledge/Graphics%20presentation.md#world-detail) and
-[widescreen layouts](../knowledge/HUD%20and%20frontend.md#widescreen-menus).
-Pose, renderer, clock and preference checks passed. Isolated frontend
-navigation covered 16:10 and 16:9 through event selection. The owner runs
-gameplay. The debug launcher selects Maximum and reports each event phase.
+The optimized Debug build includes [Next Event recovery](../knowledge/Known%20behavior.md#next-event-during-results-playback)
+for retained motion intervals and [intro shadow reuse](../knowledge/Graphics%20presentation.md#starting-wall-draw-cost).
+Both targets and the motion, pose, renderer and Replay storage checks passed.
+The debug launcher reports pre-start and countdown shadow reuse separately.
+The owner handles the next gameplay check.
 
 ## Next checkpoint
 
-Compare the next [owner profile](../knowledge/Gameplay%20status.md#independent-timing)
-at High and Maximum. Check event capture and extra submissions, camera cuts,
-wall shadows and accepted frame intervals at 144 FPS. Inspect pause spacing,
-resume and retained cleanup after a paused countdown exit. Compare 4K cost
-and missed deadlines at higher limits up to 400 FPS.
+Check that Next Event completes after leaving timed playback with moving
+course objects. The [owner profile](../knowledge/Gameplay%20status.md#independent-timing)
+failed during private recovery at tick 490. Confirm entry into a second
+race, the stop result and cleanup. Separately let [automatic Replay](../knowledge/Known%20behavior.md#snow-jam-automatic-replay-camera)
+cross tick 3,441 and return to results.
 
-Confirm [automatic Replay](../knowledge/Known%20behavior.md#snow-jam-automatic-replay-camera)
-crosses tick 3,441 and returns to results. Next Event worked earlier in
-playback. Compare flight and landings at both physics rates. Keep distinct
-camera classes, roster changes and timed Autoload guarded. Preserve the
+Compare intro frame intervals, shadow reuse and rider placement on Snow Jam
+and Metro City. Review High and Maximum at 144 FPS, then 4K deadlines up to
+400 FPS. Check pause spacing, resume and paused countdown shutdown.
+Compare flight and landings at both physics rates. Keep distinct camera
+classes, roster changes and timed Autoload guarded. Preserve the
 [Replay storage](../knowledge/Replay.md#replay-storage) guideline of 2–6 MiB.
 See L1 for host library differences.

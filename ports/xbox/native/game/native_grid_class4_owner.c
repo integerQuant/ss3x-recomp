@@ -138,7 +138,9 @@ int ssx3_grid_basic_replay_open(struct ssx3_grid_basic_actor **out,const struct 
 }
 int ssx3_grid_basic_replay_finish(struct ssx3_grid_basic_actor *b,const struct ssx3_grid_basic_replay_suffix *p)
 {
- if(!b||!p||!b->base.object||!b->base.object->model)return EINVAL;struct ssx3_grid_class4_actor *a=&b->base;
+ if(!b||!p||!b->base.object||!b->base.object->model||p->receipt_count>17)return EINVAL;
+ struct ssx3_grid_class4_actor *a=&b->base;
+ if(b->physics_receipt_borrowed||b->physics_started||b->physics_segments_active)return EBUSY;
  if(a->actor.process&&a->actor.process->physics_rate)return EBUSY;
  if(a->motions||a->part_world||a->part_velocity)return EBUSY;
  const struct ssx3_patch_model *model=&a->object->model->model;
@@ -151,6 +153,10 @@ int ssx3_grid_basic_replay_finish(struct ssx3_grid_basic_actor *b,const struct s
  a->position_28=p->position;a->position_2c=p->previous_position;a->previous_30=p->previous_a;a->previous_34=p->previous_b;a->changed=1;
  b->motion.mode=p->mode;b->motion.enabled=p->enabled;b->motion.finished=p->finished;b->motion.delay=p->delay;b->motion.step=p->step;b->motion.lower=p->lower;b->motion.upper=p->upper;
  for(size_t i=0;i<a->part_count;i++)if(a->motions[i].secondary){int e=ssx3_grid_class4_motion_pose(&a->motions[i],a->position_2c,a->part_world[i]);if(e)return e;}
+ if(p->receipt_count){
+  memcpy(b->physics_receipt,p->receipts,p->receipt_count*sizeof p->receipts[0]);
+  b->physics_receipt_count=p->receipt_count;b->physics_segments_active=1;
+ }
  return 0;
 }
 

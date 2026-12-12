@@ -217,6 +217,16 @@ retains a private position with the rebased paused clock, World image,
 reader groups, backlogs and Mission revisions. It advances to the packet
 after the completed suffix and releases the recorded frame loan.
 
+After physics releases a BASIC actor, the private recovery frame can hold
+up to 17 ordered pairs of positions. The [BASIC writer](../ports/xbox/native/game/native_grid_basic_replay_prefix.c)
+stores the count in the recovery suffix and the pairs before any class 2 or 3
+fields. Ordinary snapshots and saved Replay files keep their existing layout.
+The [restore plan](../ports/xbox/native/game/native_grid_actor_restore_plan.c)
+checks the owning frame, count, bounds and finite positions before assigning
+record views. Rebuilt actors recover the [crossings](Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics)
+until their next native update. The motion check covers all three classes,
+a wrap, a full set of ranges, corrupt data and unchanged ordinary records.
+
 Cancellation first undoes the new impact exchange. After destructive work
 it joins native abort and restores the recovery frame before rebinding old
 impacts by object handle and definition index. Failed recovery marks the game

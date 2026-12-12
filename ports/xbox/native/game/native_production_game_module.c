@@ -151,7 +151,7 @@ static int update_frame(struct production_module *m,int *completed)
  if(!g->update_frame.stage){
   ssx3_gameplay_overlay_release(&g->scene_frame.interval_overlay);
   g->scene_frame.event_state=0;
-  ssx3_player_countdown_shadows_release(g);
+  ssx3_player_start_shadows_release(g);
   ++g->scene_frame.update_serial;
   e=ssx3_gameplay_schedule_input_begin(g);if(e)return update_frame_error(g,e,(e==EAGAIN||e==EBUSY)&&!g->schedule.error);
   if(!g->schedule.active&&!g->schedule.starting&&!g->update_frame.handoff_generation&&g->schedule.frame_limit>60&&
@@ -547,7 +547,7 @@ static struct ssx3_native_game_state_result stop_step(struct ssx3_native_game_st
  }
  if(!m->stop_stage){
   ssx3_gameplay_overlay_release(&g->scene_frame.interval_overlay);
-  ssx3_player_countdown_shadows_release(g);
+  ssx3_player_start_shadows_release(g);
   ssx3_player_event_history_release(g);
  }
  if(!m->stop_stage&&g->scene_frame.stage){struct ssx3_sound_cancel_outcome child={0};e=ssx3_native_gameplay_scene_prepare_retire_continue(g,&child);

@@ -8,7 +8,7 @@ struct ssx3_rider_pose;
 struct ssx3_player;
 void ssx3_player_capture_rider_pose(const struct ssx3_player *,struct ssx3_rider_pose *);
 int ssx3_player_presentation_interval(struct ssx3_native_gameplay_state *,int,struct ssx3_player_presentation **);
-void ssx3_player_countdown_shadows_release(struct ssx3_native_gameplay_state *);
+void ssx3_player_start_shadows_release(struct ssx3_native_gameplay_state *);
 void ssx3_player_event_history_release(struct ssx3_native_gameplay_state *);
 struct ssx3_player_effect_history;
 void ssx3_player_effect_history_release(struct ssx3_player_effect_history **);

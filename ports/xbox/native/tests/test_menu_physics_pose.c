@@ -711,6 +711,26 @@ static int flight_samples(void)
  }
  return 1;
 }
+static int start_shadows(void)
+{
+ for(int state=3;state<=4;state++){
+  struct ssx3_start_shadow_key a={.state=state,.player=1,.scene=2,.cut=3,.serial=4,.epoch=5,.generation=6,.row=7,.mode=1};
+  struct ssx3_start_shadow_key b=a;
+  if(!ssx3_player_start_shadow_matches(&a,&b))return 0;
+  b.serial++;if(ssx3_player_start_shadow_matches(&a,&b))return 0;
+  b=a;b.cut++;if(ssx3_player_start_shadow_matches(&a,&b))return 0;
+  b=a;b.epoch++;if(ssx3_player_start_shadow_matches(&a,&b))return 0;
+  b=a;b.generation++;if(ssx3_player_start_shadow_matches(&a,&b))return 0;
+  b=a;b.row++;if(ssx3_player_start_shadow_matches(&a,&b))return 0;
+  b=a;b.scene++;if(ssx3_player_start_shadow_matches(&a,&b))return 0;
+  b=a;b.player++;if(ssx3_player_start_shadow_matches(&a,&b))return 0;
+  b=a;b.controller++;if(ssx3_player_start_shadow_matches(&a,&b))return 0;
+  b=a;b.mode=0;if(ssx3_player_start_shadow_matches(&a,&b))return 0;
+  b=a;b.state=7-state;if(ssx3_player_start_shadow_matches(&a,&b))return 0;
+  a.state=b.state=5;if(ssx3_player_start_shadow_matches(&a,&b))return 0;
+ }
+ return 1;
+}
 static int scripted_wall(void)
 {
  struct ssx3_render_world world={0};ssx3_render_world_initialize(&world);
@@ -786,7 +806,7 @@ int ssx3_test_menu_physics_pose(void)
 {
  struct ssx3_menu_mesh_scene *scene=NULL;struct ssx3_menu_physics_pose old={0},current={0},stale={0},next={0};
  struct ssx3_menu_pose_snapshot *sample=NULL;int ok=0;
- if(!ssx3_native_numeric_thread_init()||!flight_samples()||!replay_chase_cameras()||!maximum_terrain()||!loading_layout()||!scripted_wall()||!wide_hud()||!overlay_indices()||!packet_lifetime()||!overlay_lifetime()||!snowfall_sampling()||!window_pacing()||!frame_timing()||!lens_timing()||!sampled_views()||!sampled_view_rates()||!coupled_views()||!rider_sampling()||!board_sampling()||!ribbon_sampling()||!particle_sampling()||!ssx3_menu_mesh_scene_construct(&scene))goto done;
+ if(!ssx3_native_numeric_thread_init()||!flight_samples()||!replay_chase_cameras()||!maximum_terrain()||!loading_layout()||!start_shadows()||!scripted_wall()||!wide_hud()||!overlay_indices()||!packet_lifetime()||!overlay_lifetime()||!snowfall_sampling()||!window_pacing()||!frame_timing()||!lens_timing()||!sampled_views()||!sampled_view_rates()||!coupled_views()||!rider_sampling()||!board_sampling()||!ribbon_sampling()||!particle_sampling()||!ssx3_menu_mesh_scene_construct(&scene))goto done;
  scene->pose_count=1;scene->pose_current=calloc(1,sizeof *scene->pose_current);scene->scaled_pose=calloc(1,sizeof *scene->scaled_pose);
  scene->bone_transforms=calloc(1,sizeof *scene->bone_transforms);scene->weight_count=2;
  scene->weights=calloc(2,sizeof *scene->weights);scene->weight_initialized=calloc(2,1);

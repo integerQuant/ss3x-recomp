@@ -2,14 +2,22 @@
 
 ## Independent timing
 
-A 90 Hz owner run at 144 FPS with 2× SSAA averaged 143.3 accepted
-frames per second across 173 full racing seconds. Next Event stopped
-Replay at tick 399 before the [camera trigger](Known%20behavior.md#snow-jam-automatic-replay-camera).
-The next race averaged 142.6 over 14 full racing seconds. These readings
-precede the [event changes](Known%20behavior.md#event-presentation-gaps)
-and Maximum terrain. The run ended during a paused countdown. Presentation
-reported cancellation and cleanup retained a busy owner. Check retirement
-on a later owner exit.
+At 90 Hz physics, Maximum terrain and a 144 FPS limit, an owner run
+rendered 3840×2160 with 2× SSAA. Vulkan accepted 143.8 FPS over 185
+full racing seconds. The 95th percentile racing interval was 7.09 ms.
+The first countdown reached 143.3 FPS and post-finish reached 143.8.
+The [wall intro](Graphics%20presentation.md#starting-wall-draw-cost)
+averaged 126.8 over 10.17 seconds with an 8.58 ms 95th percentile
+interval. The event overlay recorded 948 successful captures and
+1,158 extra submissions. The Replay countdown reached 141.0 FPS.
+[Next Event](Known%20behavior.md#next-event-during-results-playback)
+failed at tick 490. These measurements precede intro shadow reuse
+and the motion recovery fix.
+
+An earlier run entered a second race after leaving Replay at tick 399,
+before the [camera trigger](Known%20behavior.md#snow-jam-automatic-replay-camera).
+It ended during a paused countdown. Presentation reported cancellation
+and cleanup retained a busy owner. Check retirement on a later owner exit.
 
 Two earlier owner runs rendered 1920×1080 with 2× SSAA on each axis
 and a 144 FPS limit. Vulkan accepted 139.8 frames per second during

@@ -747,8 +747,10 @@ raw predicate intervals separately from wrapped geometry. Native end conversion
 materializes representable unions. Disjoint ranges and a final zero-width
 receipt following motion stay on the BASIC actor. Predicate 51 continues to
 use the complete set until the next native class 1, 2 or 3 update replaces it.
-Re-entry keeps the same receipt. V1 refuses a segmented record before writing
-its BASIC prefix because its two scalar fields cannot represent that history. [BASIC admission](../ports/xbox/native/game/native_grid_basic_owner.c)
+Re-entry keeps the same receipt. Ordinary V1 refuses a segmented record
+before writing its BASIC prefix because two scalars cannot represent that
+history. The [private Replay recovery frame](Replay.md#timed-seek-and-recovery)
+preserves the intervals after handback. [BASIC admission](../ports/xbox/native/game/native_grid_basic_owner.c)
 checks pending motion and borrowed ranges before callbacks. An actor merged
 between the World step and effects can run its first legacy update without a
 motion interval. An enabled class 2 actor keeps its distance budget until a

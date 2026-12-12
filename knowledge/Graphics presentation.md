@@ -815,21 +815,23 @@ the next owner profile at the same settings before claiming an FPS gain.
 
 ## Starting wall draw cost
 
-At a 144 FPS target the first 90 Hz countdown in an owner trace averaged
-136.7 Vulkan presentations per second. Replay averaged 123.0. The wall
-typically required seven target changes and nine batches per draw with
-six riders. The one-rider section used two changes and four batches.
-The early draw stage took about 3.24 ms at the wall and 1.26 ms away.
+Six riders typically required seven target changes and nine batches per
+draw in the [owner profile](Gameplay%20status.md#independent-timing).
+The countdown reused five opponent shadows on each of 490 extra views
+across the race and automatic Replay. Its extra draws typically used two
+target changes and four batches. The early drawing stage took 1.89 ms
+on these draws during the first countdown. The intro still used seven
+changes, nine batches and 3.47 ms for the same stage.
 
 The [player renderer](../ports/xbox/native/game/native_player_manager_draw.c)
-retains the opponent shadow images and their projections between regular
-updates at a single-player start gate. Extra draws check the input row,
-epoch, rider, scene, cut, mode, renderer and image identity before reuse.
-A miss captures a fresh shadow. Release occurs on replacement, update
-or shutdown. Rider meshes and the human shadow still render every frame.
-Split views and racing keep independent captures. The debug report separates
-event phases and counts actual reuse. The performance change requires
-a new owner measurement.
+now retains each opponent's shadow image and projection in both phases
+at a single-player wall. An extra view skips shadow preparation and capture
+only for the same update, phase, input row, generation, epoch, controller,
+rider, scene, cut, mode, renderer and target. A miss captures a fresh shadow.
+Replacement, update and shutdown release image readers. All rider meshes
+and the human shadow render on each draw. Split views and racing keep
+independent captures. The debug report counts reuse separately for the
+intro and countdown. Measure the intro again with the new path.
 
 ## Air motion and Vulkan pacing
 
