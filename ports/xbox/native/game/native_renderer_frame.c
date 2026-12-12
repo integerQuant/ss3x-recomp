@@ -116,7 +116,7 @@ static void renderer_frame_run(struct ssx3_renderer *r,struct ssx3_command_banks
   ok=!ssx3_renderer_has_error(r) && ssx3_renderer_frame_rotate_reset_map(r,banks,extra);
  }
  if (ok) {renderer_profile_stage(profile,7);stage="early_current";ok=early_current(r,banks);}
- if (ok) {renderer_profile_stage(profile,8);stage="flush";ok=ssx3_graphics_flush(r->graphics);}
+ if (ok) {renderer_profile_stage(profile,8);stage="flush";ok=r->textures.retired?ssx3_graphics_flush(r->graphics):ssx3_graphics_submit_early(r->graphics);}
  /* The real frame has consumed its packets. Release only detached images
   * whose last admitted command has actually completed or retired. */
  if (ok && r->textures.retired) {renderer_profile_stage(profile,9);stage="texture_reap";ok=ssx3_renderer_texture_reap_retired(r);}

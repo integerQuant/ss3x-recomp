@@ -1,4 +1,5 @@
 #include "native_render_frame_version.h"
+#include "gpu_gl_surface.h"
 #include "native_renderer_images.h"
 #include "native_renderer_clear.h"
 #include "native_render_frame_replay.h"
@@ -56,6 +57,39 @@ static void check_target_changes(struct ssx3_vk_context *context)
  assert(!ssx3_native_texture_release(&color)&&!color);
  assert(!ssx3_native_texture_release(&shadow)&&!shadow);
 }
+static void check_early_overlap(struct ssx3_vk_context *context,
+ const struct ssx3_vk_runtime_draw_request *plain,const struct ssx3_vk_runtime_draw_request *query)
+{
+ ssx3_gpu_gl_surface *surface=NULL;
+ struct ssx3_gpu_gl_options opts={.profile=SSX3_GPU_VULKAN_NATIVE_V1,.adapter=SSX3_GPU_GL_AMD,.width=4,.height=4,.maximum_readback_bytes=64};
+ assert(!ssx3_gpu_gl_surface_create(&surface,context,&opts,NULL));
+ struct ssx3_native_texture *color=NULL;struct ssx3_native_surface *front=NULL;
+ assert(!ssx3_native_texture_create(context,&color,4,4,1,VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,NULL));
+ assert(!ssx3_native_texture_level_acquire(color,0,&front));
+ ssx3_native_graphics_clear clear={.aspects=SSX3_CLEAR_COLOR};
+ struct ssx3_native_image_clear work={0};
+ assert(!ssx3_native_image_clear_begin(context,&work,ssx3_native_surface_image(front),0,NULL,&clear));
+ assert(!ssx3_native_image_clear_finish(&work)&&!ssx3_native_image_clear_close(&work));
+ const struct ssx3_vk_runtime_draw_request *requests[]={plain};
+ struct ssx3_native_image_call draw={.operation=SSX3_IMAGE_BATCH_DRAW,.color_surface=front,.batch_requests=requests,.batch_count=1,.batch_overlap=1};
+ for(unsigned i=0;i<2;i++){
+  assert(!ssx3_gpu_gl_surface_native_image(surface,NULL,&draw));
+  assert(draw.batch_pending&&draw.batch_active&&context->submission_in_use&&ssx3_native_texture_references(color)==3);
+  struct ssx3_native_image_call probe={.operation=SSX3_IMAGE_SURFACE_INFO,.surface_slot=&front};
+  assert(ssx3_gpu_gl_surface_native_image(surface,NULL,&probe)==SSX3_VK_BUSY);
+  struct ssx3_native_image_call close={.operation=SSX3_IMAGE_BATCH_CLOSE};
+  assert(!ssx3_gpu_gl_surface_native_image(surface,NULL,&close));
+  assert(!close.batch_active&&!close.batch_pending&&!context->submission_in_use&&ssx3_native_texture_references(color)==2);
+ }
+ draw.batch_overlap=0;
+ assert(!ssx3_gpu_gl_surface_native_image(surface,NULL,&draw)&&!draw.batch_active&&!draw.batch_pending);
+ struct ssx3_native_batch_visibility result={0};
+ requests[0]=query;draw.batch_overlap=1;draw.batch_visibility=&result;
+ assert(!ssx3_gpu_gl_surface_native_image(surface,NULL,&draw)&&!draw.batch_active&&!draw.batch_pending);
+ assert(result.available&&result.samples==16&&!context->submission_in_use);
+ assert(!ssx3_native_surface_release(&front)&&!ssx3_native_texture_release(&color));
+ assert(!ssx3_gpu_gl_surface_destroy(&surface));
+}
 static void check_render_redraw(struct ssx3_vk_context *context)
 {
  check_target_changes(context);
@@ -81,6 +115,7 @@ static void check_render_redraw(struct ssx3_vk_context *context)
  q.operands[SSX3_MAT_FINAL_ALPHA]=(struct ssx3_material_operand){SSX3_MAT_STAGE,1,SSX3_MATERIAL_MAP_UNSIGNED};
  struct ssx3_vk_runtime_draw_target target={.color=&color};
  struct ssx3_vk_runtime_draw_request q2=q,plain=q;q2.scissor_width=2;plain.measure_visibility=0;
+ check_early_overlap(context,&plain,&q);
  const struct ssx3_vk_runtime_draw_request *requests[3]={&q,&q2,&q};
  const struct ssx3_vk_runtime_draw_request *mixed[2]={&q,&plain};
  assert(ssx3_native_render_frame_capture_draw(frame,&target,mixed,2)==SSX3_VK_ARGUMENT);
@@ -105,6 +140,12 @@ static void check_render_redraw(struct ssx3_vk_context *context)
  assert(!ssx3_native_image_batch_queries(&call,0,&queries));
  call.batch_visibility=results;
  assert(ssx3_native_image_batch_queries(&call,0,&queries)&&queries==7);
+ call.batch_overlap=1;
+ assert(!ssx3_native_image_batch_can_overlap(&call,0,queries));
+ assert(!ssx3_native_image_batch_can_overlap(&call,1,0));
+ assert(ssx3_native_image_batch_can_overlap(&call,0,0));
+ call.batch_overlap=0;
+ assert(!ssx3_native_image_batch_can_overlap(&call,0,0));
  assert(!ssx3_native_image_batch_queries(&call,1,&queries));
  call.batch_requests=mixed;call.batch_count=2;
  assert(ssx3_native_image_batch_queries(&call,0,&queries)&&queries==1);

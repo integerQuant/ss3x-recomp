@@ -70,6 +70,7 @@ static int live_aa_dispose(struct ssx3_graphics *g)
 static int live_detach(struct ssx3_renderer *r)
 {
  struct ssx3_graphics *g=r->graphics;struct ssx3_renderer_owner *owner=r->owner;int e;
+ if(g->packet_active&&!ssx3_graphics_flush(g))return EBUSY;
  if(g->packet_count||g->packet_active||g->packet_flushing||g->draw_active||g->readback_surface||g->copy_destination||g->pending_color||g->pending_depth||g->retired_color||g->retired_depth||g->pending_texture||g->retired_texture||g->draw_texture_hold[0]||g->draw_texture_hold[1]||g->draw_texture_hold[2])return EBUSY;
  if(g->aa_active||g->aa_cached){struct ssx3_native_image_call q={.operation=SSX3_IMAGE_AA_CLOSE,.aa_active=g->aa_active,.aa_cached=g->aa_cached};e=live_call(g,&q);g->aa_active=q.aa_active;g->aa_cached=q.aa_cached;if(e)return e;if(g->aa_active||g->aa_cached)return EBUSY;}
  if((e=live_surface_release(g,&g->aa_source_hold)))return e;

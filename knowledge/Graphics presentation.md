@@ -440,6 +440,13 @@ roles remain unmodified. Loading and immediate overlays use their own explicit p
 Transition masks and their captured scene expand across the full frame with
 unchanged UVs; they do not inherit the narrower text/icon canvas.
 
+[Loading screens](../ports/xbox/native/game/native_loading_ui.c) use the
+active camera width to move the progress value, caption and corner artwork
+by the same margin. Two offset backgrounds regain full coverage. This
+applies to wide primary targets only. Each draw restores the authored
+positions even if a child fails. The original screen graph and animation
+tracks remain available for the next update.
+
 [Movies](../ports/xbox/native/game/native_movie_image.c) retain authored framing,
 centering and proportions with opaque black surrounding bars. Clipped authored movie
 rectangles adjust their UVs without changing decoder/audio clocks. Stream-pause crops
@@ -821,6 +828,18 @@ over the corresponding sampling intervals. GPU execution overlaps those
 waits. The drawing path submitted about 6.4 and 6.8 command buffers per
 accepted frame. Shared command storage, visibility results and image loans
 constrain how much work can run ahead.
+
+In the same profiles, the last draw batch after the early command bank
+took a median 1.38 and 2.10 ms to submit and finish. At higher direct
+rates the [renderer](../ports/xbox/native/game/native_renderer_frame.c)
+can return to CPU work with one ordinary batch in flight. The
+[graphics owner](../ports/xbox/native/game/native_graphics_owner.c) keeps
+its packets and image references until the next dependent operation
+or shutdown. The [Vulkan surface](../ports/xbox/native/game/gpu_gl_surface.c)
+waits on the real fence before settling writes and releasing those images.
+Visibility queries, captures, separate display and texture retirement
+keep synchronous completion. The profile counts overlapped batches and
+reports the remaining wait at close. Only part of the batch cost can overlap.
 
 For direct output above 60 FPS the [presenter](../ports/xbox/native/game/host_frame_present.c)
 now submits the GPU scaling and gamma pass before the frame clock wait.

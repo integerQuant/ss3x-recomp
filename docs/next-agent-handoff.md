@@ -17,20 +17,22 @@ clean recording entry, input grouping and unsupported timed file import.
 Native storage keeps the 512 KiB tier, exact larger lengths and 8 MiB ceiling.
 The owner's 2–6 MiB range is a guideline.
 
-The owner reached another race after stopping results playback for the map.
-The run ended on [SDL queue exhaustion](../knowledge/Known%20behavior.md#input-queue-exhaustion-during-racing).
-Main now drains redundant reports. [Trick exits](../knowledge/Gameplay%20frames.md#airborne-presentation)
-carry the composed pose through clip and stance changes. [High-rate output](../knowledge/Graphics%20presentation.md#air-motion-and-vulkan-pacing)
-can submit GPU work during the clock wait. Both builds, six CPU checks and
-offscreen Vulkan passed. The debug launcher keeps MangoHud and reports actual
-source dimensions, frame timing, input queue depth and board motion.
-Recovery and evidence remain in ignored local context.
+The previous run reached a second race and ended on [SDL queue exhaustion](../knowledge/Known%20behavior.md#input-queue-exhaustion-during-racing).
+The owner has yet to run the drain, airborne blends and earlier GPU output.
+[Starting wall riders](../knowledge/Known%20behavior.md#starting-wall-riders)
+now apply heading on the correct axis. [Wide loading](../knowledge/Graphics%20presentation.md#widescreen-layout)
+keeps progress and art together. [Direct rendering](../knowledge/Graphics%20presentation.md#air-motion-and-vulkan-pacing)
+can leave one ordinary batch in flight during CPU work. Both builds,
+CPU pose and clock checks and offscreen Vulkan passed. The debug launcher
+uses private hardware labels and reports overlap, rider heights and actual
+render dimensions. Evidence and recovery stay in ignored local context.
 
 ## Next checkpoint
 
-Use the next owner report for PC13x and T7p1. Check a long run through
-results and the next event for retained queue growth, wake failures and
-board flips. Compare frame deadlines and GPU waits at matched settings.
-Check physical controls, pause, restart, intro visibility, HUD clearance
-and display rollback. Preserve roster and timed Autoload guards. The host
-library versions differ from the saved Vulkan record. See backlog L1.
+Use the next owner report to check Snow Jam visibility and Metro City
+floor clearance against intro pose data. Check wide loading screens.
+Compare deferred batch counts and waits, render dimensions and deadlines
+at matched settings. Check queue growth and airborne transitions across
+results and the next event. Confirm physical controls, pause, restart,
+HUD clearance and display rollback. Preserve roster and timed Autoload
+guards. Host library versions differ from the saved Vulkan record. See L1.

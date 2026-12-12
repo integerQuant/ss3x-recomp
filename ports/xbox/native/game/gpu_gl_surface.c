@@ -114,7 +114,7 @@ struct ssx3_gpu_gl_surface {
     struct ssx3_vk_runtime_draw_batch *native_packet_batch;
     struct ssx3_native_surface *packet_color,*packet_depth;
     struct ssx3_native_texture *packet_textures[SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT*3u];
-    unsigned packet_texture_count;
+    unsigned packet_texture_count,packet_pending_count;
     struct ssx3_native_texture *packet_tex_seen_key[PACKET_TEX_SEEN_SLOTS];
     uint32_t packet_tex_seen_gen[PACKET_TEX_SEEN_SLOTS];
     uint32_t packet_tex_gen;
@@ -1627,6 +1627,12 @@ static enum ssx3_vk_status native_aa_continue(ssx3_gpu_gl_surface *s)
  * own texture and exact fence; unrelated active draw batches are never skipped. */
 static enum ssx3_vk_status native_packet_close(ssx3_gpu_gl_surface *s)
 {
+ if(s->packet_pending_count){
+  enum ssx3_vk_status wait=ssx3_vk_runtime_draw_batch_wait(s->vk,s->native_packet_batch);
+  for(unsigned i=0;i<s->packet_pending_count;i++)native_default_effect_settle(&s->native_packet_effect[i],wait,1);
+  s->packet_pending_count=0;
+  if(wait)return wait;
+ }
  enum ssx3_vk_status status=ssx3_vk_runtime_draw_batch_close(s->vk,&s->native_packet_batch);
  if(status)return status;
  if(s->packet_color){status=ssx3_native_surface_release(&s->packet_color);if(status)return status;}
@@ -1940,6 +1946,10 @@ enum ssx3_vk_status ssx3_gpu_gl_surface_native_image(ssx3_gpu_gl_surface *s, ssx
         }
         uint64_t before=s->vk->attempted;
         status=ssx3_vk_runtime_draw_batch_submit(s->vk,s->native_packet_batch);
+        if(!status&&ssx3_native_image_batch_can_overlap(q,s->capture_slot!=NULL,visibility)){
+            s->packet_pending_count=q->batch_count;
+            break;
+        }
         if(!status)status=ssx3_vk_runtime_draw_batch_wait(s->vk,s->native_packet_batch);
         for(unsigned i=0;i<q->batch_count;i++)native_default_effect_settle(&s->native_packet_effect[i],status,s->vk->attempted!=before);
         if(!status){
@@ -2049,6 +2059,7 @@ enum ssx3_vk_status ssx3_gpu_gl_surface_native_image(ssx3_gpu_gl_surface *s, ssx
     q->status=status;
     q->aa_active=s->aa_phase!=0;q->aa_cached=(s->aa_cache[0]?1u:0u)|(s->aa_cache[1]?2u:0u);
     q->draw_active=s->native_draw!=NULL;
+    q->batch_pending=s->packet_pending_count!=0;
     q->batch_active=s->native_packet_batch||s->packet_color||s->packet_depth||s->packet_texture_count!=0;
     if (q->clear_work) { q->clear_active=q->clear_work->active;q->clear_complete=q->clear_work->complete; }
     if (status && s->vk->error.status==status) q->native_error=s->vk->error;

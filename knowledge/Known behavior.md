@@ -147,10 +147,33 @@ physics steps. The camera and rider now use the same step timeline.
 CPU checks covered constant relative motion at both physics rates, paused
 rate changes and outstanding frame receipts.
 
-The [owner report](Gameplay%20status.md#independent-timing) lacks intro
-visibility data. Scripted scenes now use live poses. Profiling records
-loading, script visibility and culling outcomes. The cause of the missing
-characters and the live effect of these changes remain unconfirmed.
+## Starting wall riders
+
+The owner saw missing riders in Snow Jam and riders tilted into the floor
+in Metro City. The last trace had six loaded riders in both intros. Snow
+Jam admitted 634 of 756 rider draws and Metro City admitted all 2,520.
+These counts cover visibility decisions. They cannot establish what the
+camera actually showed.
+
+The original Xbox script applies course heading about the vertical axis.
+The native [rider transform](../ports/xbox/native/game/native_player_script_transform.c)
+used that heading as roll when applying relative offsets and posing the
+rider. It now matches the original axis order and the camera. This keeps
+a level starting direction from tipping the rider or pushing a lateral
+offset underground. The [intro profile](Riders%20and%20world.md#rider-pose-discrepancies)
+can distinguish orientation and pose publication from culling. Both
+courses still need visual confirmation.
+
+## Loading screens and overlay labels
+
+Two loading pages placed a full background one pixel to the right, so
+the renderer treated it as an inset image. The [wide layout](Graphics%20presentation.md#widescreen-layout)
+aligns those backgrounds and keeps progress text with its corner art.
+
+The desktop overlay used literal CPU and GPU labels from another system.
+The debug launcher builds a private MangoHud configuration for each run
+with local hardware names and the overlay frame limiter disabled. It uses
+generic labels when identification is ambiguous. Desktop settings stay intact.
 
 ## Menu descriptions and display recovery
 

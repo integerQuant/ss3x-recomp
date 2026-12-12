@@ -45,7 +45,7 @@ struct ssx3_native_image_call {
     const struct ssx3_vk_runtime_draw_request *draw_request;
     const struct ssx3_vk_runtime_draw_request *const *batch_requests;
     struct ssx3_native_texture *const (*batch_textures)[3];
-    unsigned batch_count, batch_active;
+    unsigned batch_count, batch_active, batch_overlap, batch_pending;
     struct ssx3_native_batch_visibility *batch_visibility;
     unsigned draw_active;
     unsigned visibility_available;
@@ -75,6 +75,10 @@ static inline int ssx3_native_image_batch_queries(const struct ssx3_native_image
  }
  if(count&&(!q->batch_visibility||(capturing&&count!=q->batch_count)))return 0;
  *queries=count;return 1;
+}
+static inline int ssx3_native_image_batch_can_overlap(const struct ssx3_native_image_call *q,unsigned capturing,unsigned queries)
+{
+ return q->operation==SSX3_IMAGE_BATCH_DRAW&&q->batch_overlap&&!capturing&&!queries;
 }
 static inline int ssx3_native_image_call_is_cleanup(const struct ssx3_native_image_call *q)
 {

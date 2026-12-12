@@ -347,9 +347,14 @@ int ssx3_player_manager_draw(struct ssx3_player_manager *m)
  if(m->state==3&&ssx3_frame_profile_enabled()){
   for(int32_t i=0;i<count;i++){
    const struct ssx3_player *p=roster[i];
-   ssx3_frame_profile_log("NATIVE_INTRO_RIDER frame=%d view=%u index=%d roster=%d loaded=%d reset=%u error=%d enabled=%u scripted=%u hidden=%u visible=%u position=%.3f,%.3f,%.3f center=%.3f,%.3f,%.3f\n",
+   const struct ssx3_menu_mesh_scene *scene=ssx3_menu_scene_lifetime_scene(p->scene_lifetime);
+   int32_t head=p->load_prefix.binding.head,board=p->load_prefix.binding.board_root;
+   const struct ssx3_menu_pose_snapshot *pose=scene?scene->pose_snapshot:NULL;
+   unsigned bones=pose&&pose->bones&&head>=0&&board>=0&&(size_t)head<pose->count&&(size_t)board<pose->count;
+   ssx3_frame_profile_log("NATIVE_INTRO_RIDER frame=%d view=%u index=%d roster=%d loaded=%d reset=%u error=%d enabled=%u scripted=%u hidden=%u visible=%u position=%.3f,%.3f,%.3f center=%.3f,%.3f,%.3f up_z=%.5f bones=%u head_z=%.3f board_z=%.3f generation=%llu\n",
     r->source_frame_number,g->views->current_view,i,count,p->load_state,p->load_reset_pending,p->load_error,p->source_flag_84c,p->effect_owner_active,p->effect_flag_a87,p->effect_draw_visible,
-    p->motion.position[0],p->motion.position[1],p->motion.position[2],p->bounds_center[0],p->bounds_center[1],p->bounds_center[2]);
+    p->motion.position[0],p->motion.position[1],p->motion.position[2],p->bounds_center[0],p->bounds_center[1],p->bounds_center[2],p->transform[10],bones,
+    bones?pose->bones[head][2]:0,bones?pose->bones[board][2]:0,(unsigned long long)(pose?pose->matrix_generation:0));
   }
  }
  for(int32_t i=0;i<count;i++)if(roster[i]->effect_draw_visible){

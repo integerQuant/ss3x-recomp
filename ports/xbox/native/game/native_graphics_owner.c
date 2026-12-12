@@ -7,7 +7,7 @@
 #include <string.h>
 #include <errno.h>
 
-enum profile_flush_reason { PROFILE_FLUSH_OTHER, PROFILE_FLUSH_CAPACITY, PROFILE_FLUSH_TARGET, PROFILE_FLUSH_EVICTION, PROFILE_FLUSH_IMAGE };
+enum profile_flush_reason { PROFILE_FLUSH_OTHER, PROFILE_FLUSH_CAPACITY, PROFILE_FLUSH_TARGET, PROFILE_FLUSH_EVICTION, PROFILE_FLUSH_IMAGE, PROFILE_FLUSH_EARLY };
 static int graphics_flush_reason(struct ssx3_graphics *,enum profile_flush_reason);
 static int image_call(struct ssx3_graphics *, struct ssx3_native_image_call *);
 static int retain_surface(struct ssx3_graphics *, struct ssx3_native_surface **);
@@ -523,8 +523,8 @@ static int graphics_flush_reason(struct ssx3_graphics *g,enum profile_flush_reas
  if(!g->packet_count&&!g->packet_active)return 1;
  if(g->aa_active&&!g->cleanup_active)return 0;
  g->packet_flushing=1;
- if(g->failed||g->cleanup_active){
-  if(g->packet_active){struct ssx3_native_image_call close={.operation=SSX3_IMAGE_BATCH_CLOSE};
+ if(g->packet_active||g->failed||g->cleanup_active){
+  if(g->packet_active){struct ssx3_native_image_call close={.operation=SSX3_IMAGE_BATCH_CLOSE,.batch_active=1};
    if(!image_call(g,&close)){g->packet_active=close.batch_active;g->packet_flushing=0;return 0;}
    g->packet_active=close.batch_active;if(g->packet_active){g->packet_flushing=0;return 0;}
   }
@@ -533,12 +533,14 @@ static int graphics_flush_reason(struct ssx3_graphics *g,enum profile_flush_reas
  }
  int ok=1;
  if(g->packet_count){
+  unsigned early=reason==PROFILE_FLUSH_EARLY;
+  if(early)reason=PROFILE_FLUSH_OTHER;
   if(ssx3_frame_profile_enabled()){g->profile_flush_batches=ssx3_frame_profile_sum(g->profile_flush_batches,1);g->profile_flush_packets=ssx3_frame_profile_sum(g->profile_flush_packets,g->packet_count);g->profile_flush_reason[reason]=ssx3_frame_profile_sum(g->profile_flush_reason[reason],1);}
   for(unsigned i=0;i<g->packet_count;i++)g->packet_requests[i]=ssx3_native_frame_packet_request(g->packets[i]);
   memset(g->packet_visibility_results,0,g->packet_count*sizeof g->packet_visibility_results[0]);
   struct ssx3_native_image_call q={.operation=SSX3_IMAGE_BATCH_DRAW,.color_surface=g->packet_color,.depth_surface=g->packet_depth,
    .draw_texture=g->packet_textures[0],.draw_lightmap=g->packet_textures[1],.draw_reflection=g->packet_textures[2],
-   .batch_requests=g->packet_requests,.batch_textures=(struct ssx3_native_texture *const (*)[3])g->packet_draw_textures,.batch_count=g->packet_count,.batch_visibility=g->packet_visibility_results};
+   .batch_requests=g->packet_requests,.batch_textures=(struct ssx3_native_texture *const (*)[3])g->packet_draw_textures,.batch_count=g->packet_count,.batch_visibility=g->packet_visibility_results,.batch_overlap=early&&!g->frame_candidate};
   ok=image_call(g,&q);g->packet_active=q.batch_active;
   unsigned queries=0;
   for(unsigned i=0;i<g->packet_count;i++)if(g->packet_visibility_slots[i]){
@@ -549,10 +551,15 @@ static int graphics_flush_reason(struct ssx3_graphics *g,enum profile_flush_reas
   }
   if(ok&&queries&&queries<g->packet_count&&ssx3_frame_profile_enabled())
    g->profile_mixed_batches=ssx3_frame_profile_sum(g->profile_mixed_batches,1);
-  if(ok&&!g->packet_active)discard_packets(g);else if(ok){g->failed=1;g->first_failure.code=SSX3_NATIVE_GRAPHICS_STATE;ok=0;}
+  if(ok&&q.batch_pending&&q.batch_overlap&&!queries&&g->packet_active){
+   if(ssx3_frame_profile_enabled())g->profile_overlapped_batches=ssx3_frame_profile_sum(g->profile_overlapped_batches,1);
+  }else if(ok&&!g->packet_active&&!q.batch_pending)discard_packets(g);
+  else if(ok){g->failed=1;g->first_failure.code=SSX3_NATIVE_GRAPHICS_STATE;ok=0;}
  }
  g->packet_flushing=0;return ok;
 }
+int ssx3_graphics_submit_early(struct ssx3_graphics *g)
+{return graphics_flush_reason(g,PROFILE_FLUSH_EARLY);}
 int ssx3_graphics_flush(struct ssx3_graphics *g)
 {return graphics_flush_reason(g,PROFILE_FLUSH_OTHER);}
 void ssx3_graphics_profile_snapshot(struct ssx3_graphics *g,const struct ssx3_renderer *r,uint32_t cycle)
@@ -560,10 +567,10 @@ void ssx3_graphics_profile_snapshot(struct ssx3_graphics *g,const struct ssx3_re
  if(!g||!ssx3_frame_profile_enabled())return;
  ssx3_startup_native_graphics_profile_snapshot(g->producer,r,cycle);
  struct ssx3_frame_profile_stamp now=ssx3_frame_profile_now();
- ssx3_frame_profile_log("NATIVE_GRAPHICS_COUNTS graphics=%llu renderer=%llu cycle=%u monotonic_ns=%llu batches=%llu packets=%llu other=%llu capacity=%llu target=%llu eviction=%llu image=%llu cache_hits=%llu cache_misses=%llu cache_evictions=%llu cache_count=%u cache_max=%u mixed=%llu\n",
+ ssx3_frame_profile_log("NATIVE_GRAPHICS_COUNTS graphics=%llu renderer=%llu cycle=%u monotonic_ns=%llu batches=%llu packets=%llu other=%llu capacity=%llu target=%llu eviction=%llu image=%llu cache_hits=%llu cache_misses=%llu cache_evictions=%llu cache_count=%u cache_max=%u mixed=%llu overlapped=%llu\n",
   (unsigned long long)(uintptr_t)g,(unsigned long long)(uintptr_t)r,cycle,(unsigned long long)now.wall_ns,(unsigned long long)g->profile_flush_batches,(unsigned long long)g->profile_flush_packets,
   (unsigned long long)g->profile_flush_reason[0],(unsigned long long)g->profile_flush_reason[1],(unsigned long long)g->profile_flush_reason[2],(unsigned long long)g->profile_flush_reason[3],(unsigned long long)g->profile_flush_reason[4],
-  (unsigned long long)g->profile_cache_hits,(unsigned long long)g->profile_cache_misses,(unsigned long long)g->profile_cache_evictions,g->tex_cache_count,g->profile_cache_max,(unsigned long long)g->profile_mixed_batches);
+  (unsigned long long)g->profile_cache_hits,(unsigned long long)g->profile_cache_misses,(unsigned long long)g->profile_cache_evictions,g->tex_cache_count,g->profile_cache_max,(unsigned long long)g->profile_mixed_batches,(unsigned long long)g->profile_overlapped_batches);
 }
 /* The producer needs the actual failing flush outcome, including an exact
  * host-close refusal, rather than a boolean that erases its origin. */
@@ -605,6 +612,7 @@ static int queue_draw(struct ssx3_graphics *g,const struct ssx3_vk_runtime_draw_
                              const struct ssx3_graphics_material_inputs *inputs,struct ssx3_game_query_slot *visibility)
 {
  if(!g||g->failed||g->packet_flushing)return 0;
+ if(g->packet_active&&!ssx3_graphics_flush(g))return 0;
  if(g->aa_active||g->aa_source_hold||g->draw_active||g->packet_active||!g->color_target||!request||!inputs||inputs->count>3||request->measure_visibility!=(visibility!=NULL)||request->source_readback||(visibility&&inputs->count)){
   if(g->packet_count&&!ssx3_graphics_flush(g))return 0;return 0;
  }

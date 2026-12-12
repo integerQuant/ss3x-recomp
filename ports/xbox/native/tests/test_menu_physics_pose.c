@@ -1,4 +1,7 @@
 #include "native_gameplay_overlay.h"
+#include "native_loading_ui.h"
+#include "native_ui_screen.h"
+#include "native_ui_context.h"
 #include "native_hud_layout.h"
 #include "native_fixed_clock.h"
 #include "native_widescreen.h"
@@ -24,6 +27,9 @@
 #include "native_menu_mesh_scene.h"
 #include "native_renderer_numeric.h"
 #include "native_player_owner.h"
+#include "native_player_script.h"
+#include "native_player_script_target.h"
+#include "native_script_program_asset.h"
 #include "native_menu_animation_owner.h"
 #include "native_mesh_hierarchy_asset.h"
 #include "native_renderer_owner.h"
@@ -589,6 +595,83 @@ static int wide_hud(void)
  }
  return 1;
 }
+struct loading_probe {struct ssx3_ui_object object;float observed;int fail;};
+static void loading_position(struct ssx3_ui_object *o,struct ssx3_renderer *r,struct ssx3_command_banks *b,float x,float y)
+{
+ (void)b;(void)y;
+ struct loading_probe *probe=(void *)o;
+ probe->observed=o->position[0]+x;
+ if(probe->fail)r->native_error=EIO;
+}
+static int loading_layout(void)
+{
+ struct ssx3_graphics *g=calloc(1,sizeof *g);
+ struct ssx3_renderer *r=calloc(1,sizeof *r);
+ int ok=0;if(!g||!r)goto done;
+ struct ssx3_camera_state camera={.vector={0,0,659.2f,480}};
+ r->graphics=g;r->camera=&camera;
+ const struct ssx3_ui_node_ops ops={.draw=loading_position};
+ struct ssx3_ui_object bg={.identifier=0x687};
+ struct loading_probe nodes[5]={0};
+ struct ssx3_ui_object *objects[5];
+ const uint32_t id[]={0x07ac4687,0x08f97494,0x25,0x0efd5af4,0x11};
+ const float initial[]={1,335,550,476,180};
+ for(unsigned i=0;i<5;i++){
+  objects[i]=&nodes[i].object;
+  *objects[i]=(struct ssx3_ui_object){.identifier=id[i],.flags=0x40,.node_ops=&ops,.position={initial[i]}};
+  if(i)objects[i-1]->next=objects[i];
+ }
+ objects[0]->parent=&bg;
+ struct ssx3_ui_screen screen={.root={.flags=0x40},.first=objects[0],.graph={.objects=objects,.count=5}};
+ struct ssx3_ui_context context={.first_screen=&screen};
+ const unsigned widths[]={960,1152,1280};
+ const float margin[]={0,64,320.0f/3};
+ for(unsigned j=0;j<3;j++){
+  g->default_width=widths[j];g->default_height=720;
+  ssx3_native_loading_draw_screens(&context,r,NULL);
+  for(unsigned i=0;i<5;i++){
+   float expected=initial[i]+(i==0?(j?-1:0):i==4?0:margin[j]*1.03f);
+   if(fabsf(nodes[i].observed-expected)>0.001f||objects[i]->position[0]!=initial[i])goto done;
+  }
+ }
+ nodes[1].fail=1;
+ ssx3_native_loading_draw_screens(&context,r,NULL);
+ if(r->native_error!=EIO)goto done;
+ for(unsigned i=0;i<5;i++)if(objects[i]->position[0]!=initial[i])goto done;
+ ok=1;
+done:
+ free(r);free(g);return ok;
+}
+static int scripted_wall(void)
+{
+ struct ssx3_render_world world={0};ssx3_render_world_initialize(&world);
+ struct ssx3_player rider={0},target={0};
+ struct ssx3_player_script script={.world=&world,.player=&rider};
+ struct ssx3_script_rider_metadata metadata={0};
+ static const float directions[][2]={{1,0},{0,1},{-1,0},{0,-1},{0.374f,-0.927f},{-0.986f,-0.165f}};
+ target.motion.position[0]=100;target.motion.position[1]=20;target.motion.position[2]=40;target.motion.position[3]=1;
+ for(unsigned i=0;i<sizeof directions/sizeof *directions;i++){
+  float x=directions[i][0],y=directions[i][1],length=sqrtf(x*x+y*y);
+  target.transform[4]=x;target.transform[5]=y;
+  float position[4],angles[3];
+  if(ssx3_player_script_target_frame(&target,position,angles)||ssx3_player_script_transform_begin(&script,&metadata)||
+     ssx3_player_script_transform_finish(&script,position,angles))return 0;
+  script.event_position[0]=0;script.event_position[1]=150;script.event_position[2]=0;script.event_position[3]=1;
+  if(ssx3_player_script_enter_pose(&script,world.normalization_refinement,world.normalization_half))return 0;
+  if(fabsf(rider.motion.position[0]-(100-150*y/length))>0.001f||fabsf(rider.motion.position[1]-(20+150*x/length))>0.001f||
+     rider.motion.position[2]!=40||fabsf(rider.transform[10]-1)>0.0001f||fabsf(rider.transform[4]-x/length)>0.0001f||
+     fabsf(rider.transform[5]-y/length)>0.0001f)return 0;
+  const float step[6]={25,150,0,0,0,90};
+  if(ssx3_player_script_update_motion(&script,step,world.normalization_refinement,world.normalization_half)||
+     rider.motion.position[2]!=40||fabsf(rider.transform[10]-1)>0.0001f)return 0;
+  memset(script.event_rotation,0,sizeof script.event_rotation);
+ }
+ float origin[4]={0,0,0,1},angles[3]={0.4f,-0.2f,0.75f};
+ metadata.rotation_degrees[0]=90;metadata.rotation_degrees[2]=-90;
+ return !ssx3_player_script_transform_begin(&script,&metadata)&&!ssx3_player_script_transform_finish(&script,origin,angles)&&
+  fabsf(script.rotation[0]-(0.4f-0x1.921fb6p+0f))<0.0001f&&script.rotation[1]==angles[1]&&
+  fabsf(script.rotation[2]-(0.75f+0x1.921fb6p+0f))<0.0001f;
+}
 static int trick_return(struct ssx3_menu_mesh_scene *scene,unsigned rate,unsigned variant)
 {
  struct ssx3_menu_physics_pose record={0},a={0},b={0};
@@ -634,7 +717,7 @@ int ssx3_test_menu_physics_pose(void)
 {
  struct ssx3_menu_mesh_scene *scene=NULL;struct ssx3_menu_physics_pose old={0},current={0},stale={0},next={0};
  struct ssx3_menu_pose_snapshot *sample=NULL;int ok=0;
- if(!ssx3_native_numeric_thread_init()||!wide_hud()||!overlay_indices()||!packet_lifetime()||!overlay_lifetime()||!snowfall_sampling()||!window_pacing()||!frame_timing()||!lens_timing()||!sampled_views()||!sampled_view_rates()||!coupled_views()||!rider_sampling()||!board_sampling()||!ribbon_sampling()||!particle_sampling()||!ssx3_menu_mesh_scene_construct(&scene))goto done;
+ if(!ssx3_native_numeric_thread_init()||!loading_layout()||!scripted_wall()||!wide_hud()||!overlay_indices()||!packet_lifetime()||!overlay_lifetime()||!snowfall_sampling()||!window_pacing()||!frame_timing()||!lens_timing()||!sampled_views()||!sampled_view_rates()||!coupled_views()||!rider_sampling()||!board_sampling()||!ribbon_sampling()||!particle_sampling()||!ssx3_menu_mesh_scene_construct(&scene))goto done;
  scene->pose_count=1;scene->pose_current=calloc(1,sizeof *scene->pose_current);scene->scaled_pose=calloc(1,sizeof *scene->scaled_pose);
  scene->bone_transforms=calloc(1,sizeof *scene->bone_transforms);scene->weight_count=2;
  scene->weights=calloc(2,sizeof *scene->weights);scene->weight_initialized=calloc(2,1);
