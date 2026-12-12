@@ -299,7 +299,17 @@ its original frame loan and its restore scope.
 Both builds, the pause and scheduler input checks and signed storage passed.
 The numeric case covers the 40,000-tick track, incorrect ends, missing images,
 a misplaced checkpoint and an epoch change with and without its checkpoint.
-The outer file check still blocks timed Autoload before prefix application.
+Before handing a timed save to the device, the writer decodes the packed
+bytes with a private script catalog and collision cache. Autoload runs the
+same check before applying the save prefix. The course publisher repeats it
+with the actual course resources. Each checkpoint must agree on the human,
+computer and Mission counts, input routes and packet selection order. Steps
+in a single row must share the pause offset.
+
+Both builds and isolated input delivery, AI and signed storage checks passed.
+Cases include a signed transfer round trip, missing inner frames in a sealed
+envelope, a pause change inside a row, reordered selections and mismatched
+rider types. Timed Autoload still returns unsupported after validation.
 Populated publication, events, camera controls, exit and return to recording
 need qualification before opening this path.
 

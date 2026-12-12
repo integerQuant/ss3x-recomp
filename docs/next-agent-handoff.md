@@ -24,8 +24,8 @@ timed Replay or alter recording cadence.
 PC12e–n join paired checkpoints, seeks, row scheduling, file publication,
 local return and guarded recording restart. Both builds and scoped CPU checks
 passed. See Replay.md. Timed Autoload and ordinary recording stay guarded.
-PC12o–p own pending events and both finish paths. Check timed files before
-Autoload applies the prefix. No nonzero highlight producer is established.
+PC12o–q own pending events, both finish paths and timed file validation
+before prefix changes. No nonzero highlight producer is established.
 Qualify populated import, save, finish, restart and rollback. PC13e–f
 added bounded rider sampling, visibility, lighting and shadows,
 committed camera copies and a separate audio continuation. CPU rider sampling

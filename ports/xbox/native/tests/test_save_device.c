@@ -201,6 +201,24 @@ int ssx3_test_replay_storage(const char *directory)
      CHECK(decoded_ai.count==4&&decoded_ai.players==6&&decoded_ai.speed[1]==-1&&decoded_ai.effect[5]==UINT32_MAX&&
       decoded_ai.random.counter==6&&decoded_ai.records[3].stage==3&&decoded_ai.records[3].value_e70==-2.5f&&
       decoded_ai.records[2].samples_edc[14]==0xaabbccdfu&&decoded_ai.records[0].flags_e88_e8e[6]==17);
+     opened->roster_count=6;opened->group_count=1;
+     for(unsigned j=0;j<6;j++){
+      opened->roster[j].selection=(int32_t)j;opened->roster[j].group=j<2?0:UINT32_MAX;
+      opened->roster[j].port=j<2?j:UINT32_MAX;
+     }
+     CHECK(!ssx3_player_ai_timing_roster(intent,ni,&row,opened,2));
+     CHECK(ssx3_player_ai_timing_roster(intent,ni,&row,opened,1)==EILSEQ);
+     opened->roster[2].group=0;opened->roster[2].port=1;
+     CHECK(ssx3_player_ai_timing_roster(intent,ni,&row,opened,2)==EILSEQ);
+     opened->roster[2].group=opened->roster[2].port=UINT32_MAX;
+     opened->roster[1].group=SSX3_REPLAY_LITERAL_GROUP;opened->roster[1].port=UINT32_MAX;
+     CHECK(ssx3_player_ai_timing_roster(intent,ni,&row,opened,2)==EILSEQ);
+     free(intent);intent=NULL;value.mission=1;
+     CHECK(!ssx3_player_ai_timing_pack(&value,&row,&intent,&ni));
+     CHECK(!ssx3_player_ai_timing_roster(intent,ni,&row,opened,1));
+     opened->roster[4].selection=5;opened->roster[5].selection=4;
+     CHECK(ssx3_player_ai_timing_roster(intent,ni,&row,opened,1)==EILSEQ);
+     memset(opened,0,sizeof *opened);
      struct ssx3_replay_timing_step other=row;other.paused_ns++;
      CHECK(ssx3_player_ai_timing_validate(intent,ni,&other)==EBADMSG);
      CHECK(ssx3_player_ai_timing_validate(intent,ni-1,&row)==EBADMSG);
@@ -255,6 +273,16 @@ int ssx3_test_replay_storage(const char *directory)
   CHECK(packed==size+64+24+32+track.count*56+4+8+checkpoint_bytes&&packed>SSX3_REPLAY_LEGACY_BYTES);
   CHECK(((unsigned char *)timed)[SSX3_GAME_SAVE_STATE_BYTES+8]==4);
   CHECK(ssx3_native_replay_file_peek(timed,packed,&header)==ENOTSUP);
+  if(trial){
+   uint32_t end=40000;
+   h[12]=10;h[32]=1;memcpy(h+24,&end,4);memcpy(h+28,&end,4);
+   CHECK(!ssx3_native_replay_file_seal(payload,SSX3_REPLAY_MAX_BYTES,used,&size));
+   CHECK(!ssx3_native_replay_file_timing_pack(payload,size,&track,&restored,&base));
+   CHECK(ssx3_native_replay_file_peek(restored,base,&header)==EILSEQ&&header.frames==1&&!header.humans);
+   free(restored);restored=NULL;
+   h[12]=1;h[32]=0;memset(h+24,0,8);
+   CHECK(!ssx3_native_replay_file_seal(payload,SSX3_REPLAY_MAX_BYTES,used,&size));
+  }
   CHECK(ssx3_game_services_data_stream_open(data,packed,&buffer)&&ssx3_game_services_data_stream_capacity(data)==packed);
   CHECK(!ssx3_native_save_device_set_read_progress(device,NULL,NULL));
   CHECK(!ssx3_native_save_device_begin_data(device,name,SSX3_SAVE_STORE_DATA,signature,timed,packed,NULL,NULL));
@@ -283,6 +311,9 @@ int ssx3_test_replay_storage(const char *directory)
    CHECK(!ssx3_replay_timing_layout(&decoded,40000));
    CHECK(ssx3_replay_timing_layout(&decoded,39999)==EILSEQ);
    CHECK(ssx3_replay_timing_layout(&decoded,40001)==EILSEQ);
+   ++decoded.steps[59998].paused_ns;++decoded.steps[59999].paused_ns;
+   CHECK(ssx3_replay_timing_layout(&decoded,40000)==EILSEQ);
+   --decoded.steps[59998].paused_ns;--decoded.steps[59999].paused_ns;
    struct ssx3_replay_timing_stream torn=decoded;
    ++torn.checkpoints[5].tick;
    CHECK(ssx3_replay_timing_layout(&torn,40000)==EILSEQ);

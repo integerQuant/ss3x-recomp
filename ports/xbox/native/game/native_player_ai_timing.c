@@ -1,4 +1,5 @@
 #include "native_player_ai_timing.h"
+#include "native_player_causal_replay.h"
 #include "native_player_manager.h"
 #include "native_player_manager_cancel.h"
 #include "native_player_computer.h"
@@ -167,6 +168,27 @@ int ssx3_player_ai_timing_unpack(const void *data,size_t size,const struct ssx3_
 {
  if(!out)return EINVAL;
  int e=ssx3_player_ai_timing_validate(data,size,s);return e?e:decode(data,size,out);
+}
+int ssx3_player_ai_timing_roster(const void *data,size_t size,const struct ssx3_replay_timing_step *s,
+ const struct ssx3_player_causal_replay_image *image,uint32_t humans)
+{
+ if(!image)return EINVAL;
+ struct ssx3_player_ai_image v;int e=ssx3_player_ai_timing_unpack(data,size,s,&v);if(e)return e;
+ if(!humans||humans>2||v.count+v.mission+humans!=v.players||
+    !image->roster_count||image->roster_count>v.players||image->group_count>humans)return EILSEQ;
+ unsigned computer=0,controllers=0,literals=0;
+ for(unsigned i=0;i<v.count;i++)computer|=1u<<v.records[i].selection;
+ uint32_t roster=s->roster;
+ for(unsigned i=0;i<image->roster_count;i++,roster>>=3){
+  const struct ssx3_player_causal_replay_roster *r=image->roster+i;
+  if(r->selection<0||(unsigned)r->selection>=v.players||(roster&7u)!=(unsigned)r->selection+1u)return EILSEQ;
+  if(computer&(1u<<r->selection)){
+   if(r->group!=UINT32_MAX||r->port!=UINT32_MAX)return EILSEQ;
+  }else if(r->group==SSX3_REPLAY_LITERAL_GROUP){
+   if(++literals>v.mission||r->port!=UINT32_MAX)return EILSEQ;
+  }else if(r->group>=image->group_count||r->port>=4||++controllers>humans)return EILSEQ;
+ }
+ return roster?EILSEQ:0;
 }
 int ssx3_player_ai_timing_restore(struct ssx3_player_manager *m,const struct ssx3_replay_timing_step *s,const void *data,size_t length,int commit)
 {

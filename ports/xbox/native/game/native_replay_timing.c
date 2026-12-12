@@ -307,7 +307,10 @@ int ssx3_replay_timing_layout(const struct ssx3_replay_timing_stream *s,uint32_t
    if(s->checkpoints[index].tick!=tick||boundary==SSX3_REPLAY_MORE)return EILSEQ;
    ++index;
   }
-  if(boundary==SSX3_REPLAY_MORE)continue;
+  if(boundary==SSX3_REPLAY_MORE){
+   if(step[1].paused_ns!=step->paused_ns)return EILSEQ;
+   continue;
+  }
   ++tick;
   if(boundary==SSX3_REPLAY_GAP)return ENOTSUP;
   if(boundary==SSX3_REPLAY_END)return tick==end&&index==s->checkpoint_count?0:EILSEQ;
