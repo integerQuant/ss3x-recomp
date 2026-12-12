@@ -9,6 +9,29 @@
 #include "native_gameplay_ordering.h"
 #include "native_gameplay_owner.h"
 #include "native_gameplay_state_transition.h"
+int ssx3_player_manager_timed_phase(const struct ssx3_player_manager *m)
+{
+ if(!m||!m->constructed)return EINVAL;
+ if(m->current_phase!=m->state)return ESTALE;
+ if(m->state==3)return 0;
+ if(m->state==4){
+  if(m->previous_state!=4||m->source_1c<0||m->source_1c>=180)return ESTALE;
+  return m->previous_phase&&m->previous_phase!=4?ESTALE:0;
+ }
+ if(m->state!=5)return ENOTSUP;
+ if(m->source_1c)return ESTALE;
+ if(m->previous_state==4)return m->previous_phase==4?0:ESTALE;
+ if(m->previous_state!=5||(m->previous_phase&&m->previous_phase!=5))return ESTALE;
+ return 0;
+}
+int ssx3_player_manager_timed_race(const struct ssx3_player_manager *m,int category)
+{
+ int e=ssx3_player_manager_timed_phase(m);if(e)return e;
+ if(m->source_1c)return ENOTSUP;
+ if(category!=4&&!(m->mission_count&&m->human_count)&&
+    ((!m->state_flag_15&&m->computer_count)||(m->state_flag_8c&&m->computer_actor_count)))return ENOTSUP;
+ return 0;
+}
 int ssx3_player_manager_countdown_enter(struct ssx3_player_manager *m)
 {if(!m||!m->constructed)return EINVAL;if((m->state3_pose_frame.stage||m->cancellations.pose.active)||m->state!=4)return EBUSY;m->source_1c=180;return 0;}
 static int countdown_update(struct ssx3_player_manager *m,const struct ssx3_player_step *owner)

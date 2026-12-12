@@ -21,6 +21,7 @@
 #include "native_game_view.h"
 #include "native_game_services.h"
 #include "native_player_manager.h"
+#include "native_gameplay_schedule.h"
 #include "native_player_owner.h"
 #include "native_replay_owner.h"
 #include "native_replay_timeline.h"
@@ -159,6 +160,10 @@ static int select_four_from_three(struct ssx3_native_gameplay_state *g)
  if(!g->state_service.state_four_stage){
   if(!g->state_service.current_present||(g->state_service.current!=3&&g->state_service.current!=14&&g->state_service.current!=10&&g->state_service.current!=16)||
      (g->state_service.current==14&&!g->state_fourteen.active)||g->state_service.pending!=4||g->state_service.phase_present||g->state_service.phase_pending)return ENOTSUP;
+  if(g->schedule.active&&g->state_service.current==3){
+   int e=ssx3_gameplay_schedule_race_admit(g);if(e)return e;
+   g->schedule.cameras.count=g->schedule.camera_mask=g->schedule.aligned=0;
+  }
   g->state_service.state_four_argument=g->state_service.pending_argument;
   g->state_service.state_four_stage=100;
  }

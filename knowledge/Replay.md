@@ -388,8 +388,28 @@ There is no automatic request for this path from ordinary gameplay.
 Both builds and isolated input, pose and signed storage checks passed.
 The Replay component covered the original start transition, one and two
 channels, a missing second channel, existing input, a pending packet, first
-frame ownership and cancellation. Populated startup, recording across a
-countdown and rows with no physics work remain open.
+frame ownership and cancellation. Populated startup and recording rows with
+no physics work remain open.
+
+## Countdown and race
+
+The [Player dispatch](../ports/xbox/native/game/native_player_manager_countdown.c)
+owns the 180 countdown decrements and the subsequent race transition. A
+physics step has no authority to decrement the counter. Timed startup and
+Replay attachment accept a dispatched countdown or race phase. The existing
+Manager block carries the counter, previous state and current state through
+a seek. A pending recording start checks the phase and counter again.
+
+[Start gate selection](../ports/xbox/native/game/native_gameplay_state_transition.c)
+can now retain the paused physics schedule and clear camera history for the
+new layout. The same admission check applies to a pending transition and
+one selected inside the update. If switching the computer groups would
+change the selected riders, admission fails before the layout changes.
+
+Both builds and isolated physics, AI and signed storage passed. The empty
+Manager check covers all 180 decrements, premature race admission, the
+transition at zero and the end phase. Populated start gate audio, layout,
+changed riders, restored countdown and race playback remain unqualified.
 
 ## Recording events
 

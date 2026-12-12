@@ -5,6 +5,7 @@
 #include "native_player_impact_replay.h"
 #include "native_gameplay_owner.h"
 #include "native_player_manager.h"
+#include "native_player_manager_countdown.h"
 #include "native_replay_owner.h"
 #include "native_replay_restore.h"
 #include "native_gameplay_actor_registry.h"
@@ -209,14 +210,15 @@ int ssx3_replay_timed_attach(struct ssx3_native_gameplay_state *g,uint64_t end,u
  struct ssx3_gameplay_schedule *s=&g->schedule;
  if(!o||o->domain||o->advanced||!o->rebuilt||o->transaction||domain->owner||domain->inputs||domain->clock.active||
     s->active||s->starting||s->stage||s->row_active||s->aborting||s->running||s->releasing||
-    m->state!=3||m->frame.active||m->physics_since_legacy||m->physics_steps||m->contact_dispatching||
+    m->frame.active||m->physics_since_legacy||m->physics_steps||m->contact_dispatching||
     g->replay_restore_active||g->replay_restore_damaged||r->physical_writer||r->seek||r->timeline||
     r->physical_inputs.read_mask||r->physical_inputs.pending_active||r->timed_request||r->file_capture)return EBUSY;
  if(r->state!=1&&r->state!=2&&r->state!=4)return ENOTSUP;
  if(o->generation!=m->physics_generation||o->epoch!=m->physics_epoch||
     r->physical_inputs.cursor!=o->cursor||o->step.legacy_tick+1u!=m->tick||!o->clock.paused||
     o->clock.completed!=o->step.step||o->clock.pause_ns<o->clock.origin_ns)return ESTALE;
- uint64_t due=0;int e=ssx3_replay_timing_deadline(&r->physical_inputs,&o->clock,&due);if(e)return e;
+ int e=ssx3_player_manager_timed_phase(m);if(e)return e;
+ uint64_t due=0;e=ssx3_replay_timing_deadline(&r->physical_inputs,&o->clock,&due);if(e)return e;
  const struct ssx3_replay_timing_step *next=r->physical_inputs.steps+o->cursor;
  if(next->roster!=o->step.roster||next->legacy_tick!=m->tick)return ENOTSUP;
  struct ssx3_player *selected[6]={0};unsigned count=0;

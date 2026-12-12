@@ -192,7 +192,13 @@ static int update_frame(struct production_module *m,int *completed)
  if(g->update_frame.stage==10){
   int highlight=g->replay&&g->replay->state==0&&g->replay->statistics_request_60e&&g->replay->highlight_active&&
     !g->replay->input_gate_601&&!g->replay->input_gate_602&&g->replay->physical_inputs.count;
-  if(g->schedule.releasing||(g->schedule.active&&(g->state_service.pending||highlight||g->schedule.finishing)&&g->update_frame.physics_allowed)){
+  int transition=g->state_service.pending;
+  if(g->schedule.active&&!g->schedule.releasing&&g->update_frame.physics_allowed&&!highlight&&
+     transition==4&&g->state_service.current==3){
+   e=ssx3_gameplay_schedule_race_admit(g);if(e)return update_frame_error(g,e,0);
+   transition=0;
+  }
+  if(g->schedule.releasing||(g->schedule.active&&(transition||highlight||g->schedule.finishing)&&g->update_frame.physics_allowed)){
    struct ssx3_sound_cancel_outcome out={0};e=ssx3_gameplay_schedule_release(g,&out);
    if(e)return update_frame_error(g,e,out.pending&&!out.operation_error&&!out.cleanup_error);
    if(!out.completed)return EBUSY;
