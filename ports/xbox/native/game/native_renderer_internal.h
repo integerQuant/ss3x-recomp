@@ -315,7 +315,7 @@ struct ssx3_renderer {
     struct ssx3_graphics *graphics;
     int native_error;
     uint32_t player_draw_parameters[2][32];
-    int32_t frame_number;
+    int32_t frame_number,source_frame_number;
     enum ssx3_render_layer command_layer;
     struct ssx3_matrix_slot *matrix_banks[2];
     struct ssx3_matrix_slot *selected_matrix;

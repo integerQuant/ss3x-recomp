@@ -1,4 +1,6 @@
 #include "native_gameplay_overlay.h"
+#include "native_renderer_frame.h"
+#include "native_patch_warp.h"
 #include "native_gameplay_snowfall.h"
 #include "native_gameplay_scene_draw.h"
 #include "native_player_particle_presentation.h"
@@ -113,6 +115,32 @@ static int snowfall_sampling(void)
  if(!isfinite(b[0])||!isfinite(b[1])||b[0]==7||b[1]==-7||b[2]!=2||b[3]!=1)return 0;
  ssx3_snowfall_view_origin(base,first,8,b);
  return !memcmp(a,b,sizeof a)&&!memcmp(base,original,sizeof base);
+}
+static int frame_timing(void)
+{
+ const float basis[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1},axis[3]={0,0,1};
+ struct ssx3_patch_warp regular={.time_frequency_integer=10,.amplitude_primary=1,.amplitude_rotation=1,
+  .rotation_frequency=2,.amplitude_secondary=1,.secondary_phase_frequency=3},sampled=regular;
+ int32_t physical=0,source=0;
+ for(int32_t i=0;i<4;i++)ssx3_renderer_frame_advance(&physical,&source,0);
+ if(physical!=4||source!=4)return 0;
+ for(int32_t row=0;row<120;row++){
+  if(!ssx3_patch_warp_update(&regular,(uint32_t)(row+4),basis,axis)||
+     !ssx3_patch_warp_update(&sampled,(uint32_t)source,basis,axis)||
+     memcmp(regular.matrices,sampled.matrices,sizeof regular.matrices))return 0;
+  ssx3_renderer_frame_advance(&physical,&source,0);
+  for(int32_t extra=0;extra<2;extra++){
+   ssx3_renderer_frame_advance(&physical,&source,1);
+   if(source!=row+5||physical!=row*3+6+extra)return 0;
+  }
+ }
+ ssx3_renderer_frame_advance(&physical,&source,0);
+ if(physical!=365||source!=125)return 0;
+ physical=source=INT32_MAX;
+ ssx3_renderer_frame_advance(&physical,&source,1);
+ if(physical!=INT32_MIN||source!=INT32_MAX)return 0;
+ ssx3_renderer_frame_advance(&physical,&source,0);
+ return physical==INT32_MIN+1&&source==INT32_MIN;
 }
 static int lens_timing(void)
 {
@@ -331,7 +359,7 @@ int ssx3_test_menu_physics_pose(void)
 {
  struct ssx3_menu_mesh_scene *scene=NULL;struct ssx3_menu_physics_pose old={0},current={0},stale={0},next={0};
  struct ssx3_menu_pose_snapshot *sample=NULL;int ok=0;
- if(!ssx3_native_numeric_thread_init()||!overlay_indices()||!snowfall_sampling()||!lens_timing()||!sampled_views()||!rider_sampling()||!board_sampling()||!ribbon_sampling()||!particle_sampling()||!ssx3_menu_mesh_scene_construct(&scene))goto done;
+ if(!ssx3_native_numeric_thread_init()||!overlay_indices()||!snowfall_sampling()||!frame_timing()||!lens_timing()||!sampled_views()||!rider_sampling()||!board_sampling()||!ribbon_sampling()||!particle_sampling()||!ssx3_menu_mesh_scene_construct(&scene))goto done;
  scene->pose_count=1;scene->pose_current=calloc(1,sizeof *scene->pose_current);scene->scaled_pose=calloc(1,sizeof *scene->scaled_pose);
  scene->bone_transforms=calloc(1,sizeof *scene->bone_transforms);scene->weight_count=2;
  scene->weights=calloc(2,sizeof *scene->weights);scene->weight_initialized=calloc(2,1);

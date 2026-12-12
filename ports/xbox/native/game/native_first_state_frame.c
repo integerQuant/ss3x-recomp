@@ -120,12 +120,12 @@ int ssx3_native_first_state_update_actors(struct ssx3_native_first_state *s)
 {
  struct ssx3_native_first_state_process *p=s->process;
  struct ssx3_renderer *r=p->renderer;
- struct ssx3_menu_actor_update_inputs in={.renderer=r,.frame_number=r->frame_number};
+ struct ssx3_menu_actor_update_inputs in={.renderer=r,.frame_number=r->source_frame_number};
  int need=0,error=0;
  for(unsigned i=0;i<2;i++){
   const struct ssx3_menu_actor *actor=&s->actors[i];
   if(actor->draw_flags>=0){
-   if(r->frame_number>actor->draw_flags||actor->effects_visible)need=1;
+   if(r->source_frame_number>actor->draw_flags||actor->effects_visible)need=1;
   }else if(actor->asset_group>=0&&actor->asset_group<10)need=1;
  }
  struct ssx3_particle_equipment equipment[30];struct ssx3_particle_action_game_data particles={0};
@@ -140,7 +140,7 @@ int ssx3_native_first_state_reset_menu_models(struct ssx3_native_first_state *s)
 {
  if(!s||!s->process||!s->process->renderer)return EINVAL;
  struct ssx3_renderer *r=s->process->renderer;
- struct ssx3_menu_actor_update_inputs in={.renderer=r,.frame_number=r->frame_number};
+ struct ssx3_menu_actor_update_inputs in={.renderer=r,.frame_number=r->source_frame_number};
  struct ssx3_particle_equipment equipment[30];struct ssx3_particle_action_game_data particles={0};
  int error=actor_inputs(s,&in,equipment,&particles);if(error)return error;
  for(unsigned player=0;player<2;player++){

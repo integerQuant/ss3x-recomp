@@ -147,7 +147,7 @@ int ssx3_native_gameplay_scene_sample(struct ssx3_native_gameplay_state *g,uint3
  if(!e)e=scene_overlay_setup(rp);
  if(!e)e=ssx3_gameplay_overlay_submit(*slot,r,&rp->renderer->commands);
  if(!e){
-  ssx3_native_renderer_frame(r,&rp->renderer->commands);
+  ssx3_native_renderer_sample_frame(r,&rp->renderer->commands);
   e=r->native_error;
  }
  if(e&&admitted){

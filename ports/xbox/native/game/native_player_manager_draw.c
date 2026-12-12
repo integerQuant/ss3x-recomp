@@ -328,7 +328,7 @@ static int mark_frames(struct ssx3_player_manager *m,struct ssx3_renderer *r)
  if(m->player_count<0||m->player_count>6)return ERANGE;
  for(int32_t i=0;i<m->player_count;i++){
   struct ssx3_player *p=m->players[i];if(!p)return ENODATA;
-  if(!p->source_flag_84c&&p->source_frame_850==-1){uint32_t bits=(uint32_t)r->frame_number+4u;memcpy(&p->source_frame_850,&bits,4);}
+  if(!p->source_flag_84c&&p->source_frame_850==-1){uint32_t bits=(uint32_t)r->source_frame_number+4u;memcpy(&p->source_frame_850,&bits,4);}
  }
  return 0;
 }

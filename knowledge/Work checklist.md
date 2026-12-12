@@ -278,6 +278,7 @@ internal rendering defaults to 2× 4:3, with live resolution and explicit 4:3/16
 - [ ] PC13n — Sampled snow, rain and grouped emitters leave original positions intact. Splash resets and pending transition captures stay with original draws. Builds and numeric origin and step checks passed. Verify actual World command ownership.
 - [ ] PC13o — Sampled scenes can submit captured UI and timer geometry through the renderer. Builds and CPU vertex range, clock and pose checks passed. Real command retirement remains open.
 - [ ] PC13p — The guarded host loop schedules 180 FPS between physics steps. Regular and extra draws share delayed samples. Native builds and CPU clock and two-view checks passed. Qualify actual dispatch, World and HUD ownership and shutdown.
+- [ ] PC13q — Regular draw count now drives warp and model, grid, map and capture waits. Bank rotation remains per submission. Title and lifecycle builds and CPU warp and counter checks passed. Live reuse and retirement remain open.
 - [ ] PC14 — **Open:** later authorized cross-rate physics/gameplay/Replay/media and overload/lifecycle qualification; earlier ownership and deadline evidence are scoped components, with no cross-rate gameplay qualification.
 
 ## Foreseen work and historical mapping

@@ -327,7 +327,7 @@ int ssx3_player_manager_clear_frame_gate(struct ssx3_player_manager *m,int actor
    p->source_flag_84c=0;p->source_frame_850=-1;
    /*33A670 is the renderer published at E1BE9; virtual+1C8/1C32B0
     * returns its +771C frame number, not a timer-delivery counter. */
-   uint32_t bits=(uint32_t)m->gameplay->world->render->renderer->frame_number+4u;
+   uint32_t bits=(uint32_t)m->gameplay->world->render->renderer->source_frame_number+4u;
    memcpy(&p->source_frame_850,&bits,sizeof bits);
   }
  }
@@ -345,7 +345,7 @@ int ssx3_player_manager_frame_gate_ready(const struct ssx3_player_manager *m,int
  if(!count){*ready=1;return 0;}
  if(!m->gameplay||!m->gameplay->world||!m->gameplay->world->render||
     !m->gameplay->world->render->renderer)return ENODATA;
- int32_t frame=m->gameplay->world->render->renderer->frame_number;int result=1;
+ int32_t frame=m->gameplay->world->render->renderer->source_frame_number;int result=1;
  for(int32_t i=0;i<count;i++){
   const struct ssx3_player *p=players[i];if(!p)return ENODATA;
   if(p->source_frame_850==-1||frame<=p->source_frame_850)result=0;

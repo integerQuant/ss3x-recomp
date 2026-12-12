@@ -332,7 +332,7 @@ static int visual_update(struct ssx3_game_effect_node *n,const struct ssx3_game_
  for(unsigned i=0;i<r->view_count;i++)for(unsigned j=0;j<9;j++)if(!p->records[6+i].settings[j])return ENODATA;
  if(w->visual_display_request!=r->owner->visual_presentation_mode)return ENOTSUP;
  w->visual_display_pending=0;
- if(!ssx3_patch_warp_update(&w->warp,(uint32_t)r->frame_number,w->identity_matrix,w->unit_axes[2]))return EDOM;
+ if(!ssx3_patch_warp_update(&w->warp,(uint32_t)r->source_frame_number,w->identity_matrix,w->unit_axes[2]))return EDOM;
  ssx3_render_flash_update(w);
  float first=ssx3_native_original_i32_f32(f->tube_color[0]);int changed=!ssx3_native_float_equal(first,f->tube_last[0]);
  if(!changed){float next=ssx3_native_original_i32_f32(f->tube_color[1]);changed=!ssx3_native_float_equal(next,f->tube_last[1]);}

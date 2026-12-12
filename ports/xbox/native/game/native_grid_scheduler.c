@@ -54,8 +54,8 @@ int ssx3_grid_scheduler_tick(struct ssx3_grid_scheduler *s,int32_t tick)
   if(g->state==1){
    if(expired)g->state=0;
    else if(ssx3_native_original_compare_f32(g->priority,best)==SSX3_NUM_GREATER){best=g->priority;selected=i;}
-  }else if(g->state==3&&expired){g->state=4;g->retire_frame=s->world->world->renderer->frame_number;}
-  else if(g->state==4&&subtract32(s->world->world->renderer->frame_number,g->retire_frame)>4){
+  }else if(g->state==3&&expired){g->state=4;g->retire_frame=s->world->world->renderer->source_frame_number;}
+  else if(g->state==4&&subtract32(s->world->world->renderer->source_frame_number,g->retire_frame)>4){
    int completed=0,error=ssx3_grid_world_retire_group_continue(s->world,i,&completed);if(error)return error;
    if(!completed)continue;g->state=g->reload_requested&&!expired?1:0;g->reload_requested=0;
   }

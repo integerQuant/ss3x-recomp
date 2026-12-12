@@ -603,6 +603,22 @@ alignment, fallback bounds and late draws. These checks did not exercise the
 host loop, command retirement or actual presentation. Evidence is in
 `.local/context/present-loop-20261211`.
 
+PC13q separates regular draw count from physical bank rotation. Previously
+every submitted draw advanced the same renderer counter. Two extra submissions
+per regular draw would triple the warp phase increment and shorten waits for
+model replacement, grid reload, map images and transition captures.
+Both counters start with the four original setup rotations. Only regular
+rotations advance the count used by those consumers. This also preserves
+their time base across schedule handback. Supplemental submissions still
+rotate real command banks, streams, matrices and query storage. Renderer
+profiling includes both counts and marks supplemental frames. Reader releases,
+texture cleanup and GPU completion retain their original owners.
+
+Title and lifecycle builds passed. CPU checks compared the eight warp matrices
+over 120 regular draws with two extra rotations per draw, checked the next
+regular rotation and exercised signed counter wrap. GPU submission and live
+retirement remain unqualified. See `.local/context/render-sequences-20261211`.
+
 The optimized Debug title and lifecycle builds passed. CPU timing checks used
 60 seconds of declared deadlines per rate at 30, 60, 90, 120, 144, 165, 180 and
 240 FPS. Each finished 5,400 physics steps. At 180 FPS the 10,800 deadlines

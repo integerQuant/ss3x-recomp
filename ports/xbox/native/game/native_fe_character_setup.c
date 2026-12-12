@@ -124,7 +124,7 @@ static int activate(struct ssx3_ui_context *base,int *error)
   if(!ssx3_game_services_current_character(p->services,o->player,&character,error)||
      !ssx3_game_services_capture_current_selection(p->services,error))return 0;
   ssx3_menu_actor_request_active(&o->frontend->actors[o->player],0);
-  ssx3_menu_actor_request_model(&o->frontend->actors[o->player],character,0,p->renderer->frame_number);
+  ssx3_menu_actor_request_model(&o->frontend->actors[o->player],character,0,p->renderer->source_frame_number);
   o->activate_phase=4;
  }
  if(o->activate_phase==4){if(!p->audio||!ssx3_native_game_audio_set_mode(p->audio,1,error))return 0;o->activate_phase=5;}

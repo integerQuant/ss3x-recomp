@@ -33,7 +33,7 @@ and shadow math passed. PC13h wired PC13g board capture and samples cameras
 and riders with a shared 1/60 second delay. Two-view CPU timing passed at 180 FPS.
 PC13i and PC13j added air and boost geometry, planes and delayed effect history.
 PC13k–p connect sampled scenes, weather, HUD and guarded 180 FPS host dispatch.
-Separate warp animation time and verify World and UI command retirement.
+PC13q separates draw waits and warp time. Verify World and UI command retirement.
 Private drafts and recovery are in ignored local context. Avoid superseded mesh changes.
 Only enable 90 Hz after these contracts exist. Metro diagnostics and game,
 window and GPU runs need separate authorization.
