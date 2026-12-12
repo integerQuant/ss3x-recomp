@@ -370,6 +370,27 @@ storage checks passed. Numeric cases include tick wrap, a two-step restart,
 a rider change and rejection of partial rows. Populated return, restart,
 cancellation and save-menu operation remain unqualified.
 
+## Fresh timed recording
+
+The [scheduler](../ports/xbox/native/game/native_gameplay_schedule.c) accepts
+a guarded recording start after the original transition from Replay state 11
+to 12. State two can put Player in state three at this boundary. A countdown
+can instead leave Player in state four. Entry requires a completed Player
+pose, empty Replay channels, all ten available frames and no outstanding loans.
+It never discards a previous recording to switch clocks.
+
+The scheduler retains the Replay owner and Player tick through a pending
+start. It checks the human channels again after the new epoch, World and
+Player clock share the same input boundary. Only then can the first physical
+packet start a recording at Replay tick zero. Abort releases the schedule.
+There is no automatic request for this path from ordinary gameplay.
+
+Both builds and isolated input, pose and signed storage checks passed.
+The Replay component covered the original start transition, one and two
+channels, a missing second channel, existing input, a pending packet, first
+frame ownership and cancellation. Populated startup, recording across a
+countdown and rows with no physics work remain open.
+
 ## Recording events
 
 The [Player packet owner](../ports/xbox/native/game/native_player_domain_timing.c)

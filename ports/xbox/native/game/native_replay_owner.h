@@ -61,6 +61,8 @@ int ssx3_native_replay_stop(struct ssx3_native_replay *,struct ssx3_native_gamep
 int ssx3_native_replay_initialize_recording(struct ssx3_native_replay *,int32_t human_count);
 /* EE890 / EEA70 bounded to empty frame users and actual live input channels. */
 int ssx3_native_replay_reset_recording(struct ssx3_native_replay *,int32_t human_count);
+int ssx3_native_replay_human_channel(struct ssx3_native_replay *,struct ssx3_native_gameplay_state *,unsigned,struct ssx3_replay_input_channel **);
+int ssx3_native_replay_record_entry(struct ssx3_native_replay *,int32_t,int);
 int ssx3_native_replay_start_recording(struct ssx3_native_replay *);
 /*EE9B1..EE9E6 statistics substep, distinct from the full recording reset.
  * Active frame loans must first be released by the real retirement owner. */

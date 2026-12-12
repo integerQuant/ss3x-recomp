@@ -26,6 +26,7 @@ local return and guarded recording restart. Both builds and scoped CPU checks
 passed. See Replay.md. Timed Autoload and ordinary recording stay guarded.
 PC12o–q own pending events, both finish paths and timed file validation
 before prefix changes. No nonzero highlight producer is established.
+PC12r admits a clean state 12 start. Resolve countdown and zero-step rows.
 Qualify populated import, save, finish, restart and rollback. PC13e–f
 added bounded rider sampling, visibility, lighting and shadows,
 committed camera copies and a separate audio continuation. CPU rider sampling

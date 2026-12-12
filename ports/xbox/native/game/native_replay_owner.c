@@ -9,6 +9,7 @@
 #include "native_gameplay_actor_registry.h"
 #include "native_player_manager.h"
 #include "native_player_owner.h"
+#include "native_player_human.h"
 #include "native_renderer_numeric.h"
 #include <errno.h>
 #include <limits.h>
@@ -256,6 +257,49 @@ int ssx3_native_replay_frame_abort(struct ssx3_native_replay *r)
 {
  struct ssx3_sound_cancel_outcome out={0};int error=ssx3_native_replay_frame_abort_continue(r,&out);
  return out.completed?(out.operation_error?out.operation_error:out.cleanup_error):error;
+}
+int ssx3_native_replay_human_channel(struct ssx3_native_replay *r,struct ssx3_native_gameplay_state *g,unsigned index,struct ssx3_replay_input_channel **out)
+{
+ if(!r||!g||g->replay!=r||!g->players||!out||index>=2||g->players->human_count<0||g->players->human_count>2)return EINVAL;
+ *out=NULL;if(index>=(unsigned)g->players->human_count)return 0;
+ struct ssx3_player_human *h=g->players->owned_humans[index];if(!h||&h->player!=g->players->humans[index]||h->replay_input_owner!=&r->input||!h->replay_input)return ENODATA;
+ if(h->replay_input!=r->input.channels[0]&&h->replay_input!=r->input.channels[1])return EINVAL;*out=h->replay_input;return 0;
+}
+int ssx3_native_replay_record_entry(struct ssx3_native_replay *r,int32_t humans,int commit)
+{
+ if(!r||!r->constructed||(commit!=0&&commit!=1))return EINVAL;
+ if(r->recording_load_error)return r->recording_load_error;
+ if(r->recording_frame_error)return r->recording_frame_error;
+ if(r->state!=12||!r->recording_initialized||humans<1||humans>2||
+    r->input_gate_601||r->input_gate_602||r->input_capacity_stop||r->input_stop_delay||
+    r->reset_608||r->statistics_request_60e||r->control_exit_pending)return ENOTSUP;
+ const struct ssx3_replay_timing_stream *s=&r->physical_inputs;
+ if(r->physical_writer||s->pending_active||s->read_mask||r->recording_pending||r->events||r->file_capture||
+    r->file_image||r->file_publish_wait||r->timeline||r->seek||r->saved_restore||r->saved_frame||
+    r->timed_position||r->timed_request||r->timed_return||r->resume_epoch)return EBUSY;
+ const struct ssx3_replay_frames *frames=&r->frames;
+ if(r->physical_generation||s->count||s->cursor||s->checkpoint_count||r->reset_3c4||r->reset_3c8||
+    r->selected_frame||r->highlight_active||r->recording_recycle_cursor||r->recording_mode!=(humans==1?3:0)||
+    frames->frame_count!=SSX3_INPUT_CHECKPOINTS||frames->available.count!=SSX3_INPUT_CHECKPOINTS||
+    frames->recorded.count||frames->recorded.first||frames->recorded.last)return ESTALE;
+ int e=ssx3_replay_frames_can_close(frames);if(e)return e;
+ const struct ssx3_replay_frame *f=frames->available.first,*previous=NULL;
+ for(unsigned i=0;i<SSX3_INPUT_CHECKPOINTS;i++){
+  if(f!=frames->frame+i||f->previous!=previous||!f->payload||f->capacity!=frames->frame_capacity||
+     f->bytes||f->borrowed_bytes||f->timed_source||f->timing!=SSX3_FRAME_STANDARD)return ESTALE;
+  previous=f;f=f->next;
+ }
+ if(f||previous!=frames->available.last)return ESTALE;
+ int32_t channels=0;
+ for(unsigned i=0;i<2;i++){
+  if(r->statistics[i].frame||r->checkpoint_mask[i])return ESTALE;
+  const struct ssx3_replay_input_channel *c=r->input.channels[i];if(!c)continue;
+  if(!c->records||c->count||c->cursor||c->remaining)return ESTALE;
+  ++channels;
+ }
+ if(channels<humans)return ENODATA;
+ if(commit)r->state=0;
+ return 0;
 }
 int ssx3_native_replay_frame_admit90(const struct ssx3_native_replay *r)
 {

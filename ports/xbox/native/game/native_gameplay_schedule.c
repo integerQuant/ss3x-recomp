@@ -48,6 +48,34 @@ static int recording_return(const struct ssx3_native_gameplay_state *g)
  int e=ssx3_replay_timing_layout(stream,r->reset_3c8);if(e)return e;
  return stream->steps[stream->count-1].epoch<r->resume_epoch?0:ESTALE;
 }
+static int recording_entry(struct ssx3_native_gameplay_state *g,int commit)
+{
+ struct ssx3_player_manager *m=g->players;
+ struct ssx3_gameplay_schedule *s=&g->schedule;
+ if(g->module_stop_active||g->module_runtime_unpublished||g->pause_restart_inflight||g->process->camera.frame_flags||
+    g->replay_restore_active||g->replay_restore_damaged||g->update_frame.handoff_generation||
+    m->state!=3||m->physics_since_legacy||m->contact_dispatching||g->state_service.pending||
+    g->state_service.entry_incomplete||s->committed||s->releasing||s->row_active||s->recording_row||
+    s->checkpoint_due||s->held_inputs||s->finishing)return ESTALE;
+ if(s->starting&&(s->recording_entry!=g->replay||m->tick!=s->entry_tick||
+    m->physics_generation!=s->boundary_generation||m->physics_epoch!=s->boundary_epoch+1||
+    m->physics_steps))return ESTALE;
+ struct ssx3_replay_input_channel *channels[2]={0};
+ for(unsigned i=0;i<2;i++){
+  int e=ssx3_native_replay_human_channel(g->replay,g,i,channels+i);if(e)return e;
+ }
+ if(channels[0]&&channels[0]==channels[1])return ESTALE;
+ if(commit){
+  const struct ssx3_player_domain_timing *t=&m->domain_timing;
+  if(!s->starting||m->frame.active||t->owner!=s||t->generation!=m->physics_generation||
+     t->epoch!=m->physics_epoch||!t->clock.active||t->clock.paused||t->clock.completed||t->clock.cancelled||
+     t->clock.numerator!=90||t->clock.denominator!=1||
+     t->baseline_ns!=s->boundary_input_end||t->baseline_row!=s->boundary_input_row||
+     t->clock.origin_ns!=t->baseline_ns||t->playback||t->prepared||t->packet_owner||
+     g->actor_registry->actors.physics_owner!=s||g->actor_registry->actors.physics_rate!=90)return ESTALE;
+ }
+ return ssx3_native_replay_record_entry(g->replay,m->human_count,commit);
+}
 static int native_boundary(const struct ssx3_player_manager *m,int returning)
 {
  struct ssx3_player *roster[6]={0};unsigned count=0;
@@ -80,13 +108,19 @@ int ssx3_gameplay_schedule_start90(struct ssx3_native_gameplay_state *g,int *rea
  if(s->aborting)return ECANCELED;if(s->error)return s->error;
  if(s->active){*ready=1;return 0;}
  int returning=g->replay&&g->replay->resume_epoch;
+ if(s->starting&&s->recording_entry){
+  e=recording_entry(g,0);if(e)return failed(g,e);
+ }
  if(returning){e=recording_return(g);if(e)return e;}
  if(!s->starting){
   if(g->update_frame.stage||g->simulation_frame.stage||g->scene_frame.stage||g->module_stop_active||g->module_runtime_unpublished||
      g->pause_restart_inflight||g->process->camera.frame_flags||m->frame.active||m->state!=3||m->domain_timing.owner)return EBUSY;
   if(g->replay_restore_active||g->replay_restore_damaged||g->update_frame.handoff_generation)return EBUSY;
   int playback=g->replay&&g->replay->timed_position;
-  if(!playback&&!returning){e=ssx3_native_replay_frame_admit90(g->replay);if(e)return e;}
+  int fresh=!playback&&!returning&&g->replay&&g->replay->state==12;
+  if(!playback&&!returning){
+   e=fresh?recording_entry(g,0):ssx3_native_replay_frame_admit90(g->replay);if(e)return e;
+  }
   struct ssx3_native_game_loop *loop=g->process->frontend?g->process->frontend->game_loop:NULL;
   if(!loop||loop->current!=g->module_parent||!s->boundary_known||s->boundary_tick!=atomic_load_explicit(&loop->game_updates,memory_order_relaxed))return EBUSY;
   uint64_t end=0,row=0;
@@ -102,6 +136,7 @@ int ssx3_gameplay_schedule_start90(struct ssx3_native_gameplay_state *g,int *rea
   e=ssx3_player_manager_contact_handoff(m);if(e)return e;
 
   if(!returning){e=ssx3_player_manager_physics_epoch(m);if(e)return e;}
+  if(fresh){s->recording_entry=g->replay;s->entry_tick=m->tick;}
   s->starting=1;
  }
  if(s->starting==1){
@@ -111,11 +146,16 @@ int ssx3_gameplay_schedule_start90(struct ssx3_native_gameplay_state *g,int *rea
  }
  e=ssx3_player_manager_domain_start90(m,s,ready);
  if(e&&((m->domain_timing.error||m->domain_timing.input_terminal)||(e!=EAGAIN&&e!=EBUSY)))return failed(g,e);
+ *ready=0;
  if(!m->domain_timing.clock.active)return e?e:EAGAIN;
  if(g->actor_registry->actors.physics_owner!=s){
   e=ssx3_grid_actor_physics_begin(&g->actor_registry->actors,s,90);if(e)return failed(g,e);
  }
  int done=0;e=ssx3_player_manager_physics_end(m,s,&done);if(e)return e;if(!done)return EBUSY;
+ if(s->recording_entry){
+  e=recording_entry(g,1);if(e)return failed(g,e);
+  s->recording_entry=NULL;s->entry_tick=0;
+ }
  if(returning){g->replay->resume_epoch=0;g->replay->resume_tick=0;}
  s->starting=0;s->active=1;s->input_end=m->domain_timing.baseline_ns;s->input_row=m->domain_timing.baseline_row;*ready=1;return 0;
 }
@@ -127,7 +167,7 @@ int ssx3_gameplay_schedule_deadline(struct ssx3_native_gameplay_state *g,uint64_
   if(s->active||s->starting||g->players->domain_timing.owner||g->players->physics_generation!=g->update_frame.handoff_generation)return ESTALE;
   *armed=SSX3_DEADLINE_SUSPENDED;return 0;
  }
- if(g->replay&&g->replay->resume_epoch){
+ if(s->recording_entry||(g->replay&&g->replay->resume_epoch)){
   if(!s->starting){*armed=SSX3_DEADLINE_SUSPENDED;return 0;}
   int ready=0;e=ssx3_gameplay_schedule_start90(g,&ready);
   if((e==EAGAIN||e==EBUSY)&&!s->error&&!g->players->frame.error){*armed=SSX3_DEADLINE_STARTING;return 0;}

@@ -165,7 +165,7 @@ done:
 }
 int ssx3_test_replay_input_origin(void)
 {
- struct ssx3_native_replay replay={0};struct ssx3_replay_input_channel *channel=NULL;
+ struct ssx3_native_replay replay={0};struct ssx3_replay_input_channel *channel=NULL,*second_channel=NULL;
  struct ssx3_native_replay_input_outcome outcome={0};
  const struct ssx3_replay_input_record live={UINT32_C(0x12345000),UINT32_C(0x34567890)};
  struct ssx3_replay_input_record packet=live;int ok=0;
@@ -210,6 +210,25 @@ int ssx3_test_replay_input_origin(void)
     replay.frames.available.count!=10||replay.frames.recorded.count||replay.timed_position||replay.timed_request)goto done;
  struct ssx3_replay_timing_stream *stream=&replay.physical_inputs;
  struct ssx3_replay_timing_step first={.epoch=7,.step=1,.world_step=9,.legacy_tick=11,.roster=1};
+ if(ssx3_native_replay_record_entry(&replay,1,0)!=ENOTSUP||ssx3_native_replay_start_recording(&replay)||
+    replay.state!=11||ssx3_native_replay_record_entry(&replay,1,1)!=ENOTSUP||
+    ssx3_native_replay_frame(&replay,NULL)||replay.state!=12||
+    ssx3_native_replay_record_entry(&replay,1,0)||replay.state!=12||
+    ssx3_replay_input_record(channel,&replay,&live)||
+    ssx3_native_replay_record_entry(&replay,1,1)!=ESTALE||replay.state!=12||channel->count!=1)goto done;
+ if(ssx3_native_replay_reset_recording(&replay,2)||ssx3_native_replay_start_recording(&replay)||
+    ssx3_native_replay_frame(&replay,NULL)||ssx3_native_replay_record_entry(&replay,2,1)!=ENODATA||
+    ssx3_replay_input_history_acquire(&replay.input,&second_channel)||!second_channel||
+    ssx3_native_replay_record_entry(&replay,2,0)||replay.state!=12||
+    ssx3_native_replay_record_entry(&replay,2,1)||replay.state||replay.frames.recorded.count||
+    ssx3_native_replay_record_entry(&replay,2,1)!=ENOTSUP)goto done;
+ ssx3_replay_input_history_release(&replay.input,&second_channel);
+ if(ssx3_native_replay_reset_recording(&replay,1)||ssx3_native_replay_start_recording(&replay)||
+    ssx3_native_replay_frame(&replay,NULL)||ssx3_replay_timing_begin(stream,&first)||
+    ssx3_native_replay_record_entry(&replay,1,1)!=EBUSY||replay.state!=12)goto done;
+ ssx3_replay_timing_cancel(stream);
+ if(ssx3_native_replay_record_entry(&replay,1,1)||replay.state||replay.reset_3c4||replay.reset_3c8||
+    stream->count||stream->checkpoint_count||replay.frames.recorded.count||channel->count)goto done;
  if(ssx3_native_replay_record_begin(&replay,3)!=ESTALE||ssx3_replay_timing_begin(stream,&first)||
     ssx3_native_replay_record_begin(&replay,3))goto done;
  struct ssx3_replay_frame *pending=replay.recording_pending;
@@ -227,6 +246,7 @@ int ssx3_test_replay_input_origin(void)
 done:
  ssx3_replay_timing_cancel(&replay.physical_inputs);
  if(replay.events)ssx3_native_replay_frame_abort(&replay);
+ ssx3_replay_input_history_release(&replay.input,&second_channel);
  ssx3_replay_input_history_release(&replay.input,&channel);
  if(replay.constructed&&ssx3_native_replay_close(&replay))ok=0;
  return ok;

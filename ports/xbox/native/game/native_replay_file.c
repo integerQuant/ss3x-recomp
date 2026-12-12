@@ -12,7 +12,6 @@
 #include "native_game_services.h"
 #include "native_game_save_restore.h"
 #include "native_player_manager.h"
-#include "native_player_human.h"
 #include "native_wscript_process.h"
 #include "native_game_world_parent.h"
 #include "native_wscript_program.h"
@@ -188,12 +187,6 @@ static struct ssx3_grid_collision_cache *current_collision_cache(struct ssx3_nat
 {
  return g->wscript_queue->map_process&&g->wscript_queue->map_process->parent?g->wscript_queue->map_process->parent->grid.world.collision_cache:NULL;
 }
-static int human_channel(struct ssx3_native_replay *r,struct ssx3_native_gameplay_state *g,unsigned index,struct ssx3_replay_input_channel **out)
-{
- *out=NULL;if(index>=(unsigned)g->players->human_count)return 0;
- struct ssx3_player_human *h=g->players->owned_humans[index];if(!h||&h->player!=g->players->humans[index]||h->replay_input_owner!=&r->input||!h->replay_input)return ENODATA;
- if(h->replay_input!=r->input.channels[0]&&h->replay_input!=r->input.channels[1])return EINVAL;*out=h->replay_input;return 0;
-}
 int ssx3_native_replay_file_encode(struct ssx3_native_replay *r,struct ssx3_native_gameplay_state *g,void **bytes,size_t *length)
 {
  if(!r||!r->constructed||!g||g->replay!=r||!g->players||!g->wscript_queue||!g->process||!g->process->frontend||!g->process->frontend->services||!bytes||!length)return EINVAL;*bytes=NULL;*length=0;
@@ -229,7 +222,7 @@ int ssx3_native_replay_file_encode(struct ssx3_native_replay *r,struct ssx3_nati
  for(unsigned i=0;i<c->count;i++){struct ssx3_replay_frame *f=c->loans[i];const struct ssx3_replay_frame *dictionary=f->reference_owner?f->reference_owner:f;e=write32(&w,timed?0x11111114:0x11111113);if(!e)e=write32(&w,f->bytes);if(!e)e=write32(&w,(uint32_t)f->tick);if(!e)e=write32(&w,(uint32_t)f->sequence);if(!e)e=write32(&w,f->flags);for(unsigned j=0;!e&&j<4;j++)e=write32(&w,(uint32_t)f->offsets[j]);if(!e)e=write32(&w,(uint32_t)dictionary->program_count);
   for(size_t j=0;!e&&j<dictionary->program_count;j++){uint32_t id;e=program_id(c,dictionary->program_refs[j],&id);if(!e)e=write32(&w,id);}if(!e)e=write32(&w,(uint32_t)dictionary->collision_count);
   for(size_t j=0;!e&&j<dictionary->collision_count;j++){uint32_t id;e=collision_id(c,dictionary->collision_refs[j],&id);if(!e)e=write32(&w,id);}if(!e)e=write_block(&w,f->payload,f->bytes);if(e)goto fail;}
- for(unsigned i=0;i<2;i++){struct ssx3_replay_input_channel *ch=NULL;e=human_channel(r,g,i,&ch);if(e)goto fail;
+ for(unsigned i=0;i<2;i++){struct ssx3_replay_input_channel *ch=NULL;e=ssx3_native_replay_human_channel(r,g,i,&ch);if(e)goto fail;
   uint32_t count=ch?(uint32_t)ch->count:0;if((timed&&count)||count>INPUT_CAPACITY||(count&&!ch->records)){e=EILSEQ;goto fail;}
   unsigned char records[INPUT_CAPACITY*8];for(uint32_t j=0;j<count;j++){if(!(ch->records[j].first&4095u)){e=EILSEQ;goto fail;}put32(records+8*j,ch->records[j].first);put32(records+8*j+4,ch->records[j].second);}
   e=write32(&w,i);if(!e)e=write32(&w,count);if(!e)e=write_block(&w,records,(size_t)count*8);if(e)goto fail;}
@@ -383,7 +376,7 @@ static int publish(struct ssx3_native_replay *r,struct ssx3_native_gameplay_stat
   e=ssx3_replay_original_file_close(&image->original);if(e)goto fail;goto parsed;}
  e=read_native_image(image,h,track,g,current_collision_cache(g));if(e)goto fail;
 parsed:;
- struct ssx3_replay_input_channel *channels[2]={NULL,NULL};for(unsigned i=0;i<2;i++){e=human_channel(r,g,i,&channels[i]);if(e)goto fail;if(channels[i]&&!channels[i]->records){e=ENODATA;goto fail;}}
+ struct ssx3_replay_input_channel *channels[2]={NULL,NULL};for(unsigned i=0;i<2;i++){e=ssx3_native_replay_human_channel(r,g,i,&channels[i]);if(e)goto fail;if(channels[i]&&!channels[i]->records){e=ENODATA;goto fail;}}
  e=ssx3_native_replay_reset_recording(r,g->players->human_count);if(e)goto fail;
  ssx3_replay_frame_list_reset(&r->frames.recorded);ssx3_replay_frame_list_reset(&r->frames.available);
  for(int32_t i=0;i<r->frames.frame_count;i++){if((uint32_t)i<image->frame_count){e=ssx3_replay_frame_close(&r->frames.frame[i]);if(e)goto committed_fail;r->frames.frame[i]=image->frames[i];ssx3_replay_frame_initialize(&image->frames[i]);ssx3_replay_frame_list_append(&r->frames.recorded,&r->frames.frame[i]);}else ssx3_replay_frame_list_append(&r->frames.available,&r->frames.frame[i]);}

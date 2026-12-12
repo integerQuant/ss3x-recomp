@@ -16,6 +16,8 @@ struct ssx3_gameplay_schedule {
  unsigned camera_mask,aligned,suffix_complete,checkpoint_due;
  uint32_t checkpoint_tick;
  enum ssx3_gameplay_finish finishing;
+ struct ssx3_native_replay *recording_entry;
+ uint32_t entry_tick;
  unsigned recording_row;
  uint64_t recording_steps,held_end,held_row;
  struct ssx3_player_causal_replay_image *held_inputs;
