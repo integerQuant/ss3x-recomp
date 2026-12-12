@@ -17,20 +17,20 @@ clean recording entry, input grouping and unsupported timed file import.
 Native storage keeps the 512 KiB tier, exact larger lengths and 8 MiB ceiling.
 The owner's 2–6 MiB range is a guideline.
 
-[Owner timing](../knowledge/Gameplay%20status.md#independent-timing) covers
-the restart failure and the measured 60 FPS ceiling. [Restart and pacing](../knowledge/Known%20behavior.md#course-restart-and-frame-pacing)
-changes passed both optimized Debug builds and scoped CPU checks. The
-manual launcher enables MangoHud and summarizes Vulkan acceptance, camera
-fallbacks and intro visibility. [Draw optimizations](../knowledge/Graphics%20presentation.md#high-refresh-draw-costs)
-and [restore guards](../knowledge/Known%20behavior.md#replay-restore-and-draw-storage)
-passed scoped verification. Host library versions differ from the saved Vulkan
-record. See backlog L1. Recovery and reports stay in local context.
+The latest owner run passed three countdowns, then stopped at circuit end.
+Read [Replay recovery](../knowledge/Known%20behavior.md#circuit-finish-and-automatic-replay)
+and the [profile](../knowledge/Graphics%20presentation.md#circuit-profile-and-render-targets).
+Timed actor order, automatic seek recovery, graphics target changes, pause
+redraws and single-view HUD spacing passed both builds and eight scoped checks.
+The local `ssx3-recomp-debug` command uses MangoHud and separates pause and
+racing costs. [Controller mappings](../knowledge/Controller%20mappings.md)
+covers both presets. Recovery and reports stay in local context. Host library
+versions differ from the saved Vulkan record. See backlog L1.
 
 ## Next checkpoint
 
-Use the next owner report to qualify restart through a second countdown,
-camera stability, menu captures and course throughput. Check `NATIVE_INTRO_RIDER`
-against script flags and culling. The missing intro characters still need
-a demonstrated cause. Verify board transitions, contacts, finish and Replay
-at both rates. Keep guards for incompatible roster changes and timed Autoload.
-Check widescreen geometry and display rollback with owner evidence.
+Use the next owner report for PC13x. Confirm normal automatic Replay at the
+finish and return to results. Check rollback markers, paused redraws,
+restart, rider stability, intro culling, corner HUD clearance and display
+rollback. Compare draw costs in crowded starts at the same settings. Verify
+both rates and preserve guards for roster changes and timed Autoload.

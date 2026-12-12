@@ -292,14 +292,6 @@ restore_camera:
 }
 int ssx3_native_first_state_draw_actors(struct ssx3_native_first_state *s,struct ssx3_renderer_process *render)
 {return draw_actors(s,render,0);}
-static int present_slot(uint32_t rate,uint64_t *slot,uint64_t *wake)
-{
- uint64_t now;int e=ssx3_native_fixed_clock_now(&now);if(e)return e;
- *slot=(uint64_t)((__uint128_t)now*rate/1000000000u);
- __uint128_t next=((__uint128_t)(*slot+1)*1000000000u+rate-1)/rate;
- if(next>UINT64_MAX)return EOVERFLOW;
- *wake=(uint64_t)next;return 0;
-}
 int ssx3_native_first_state_present(struct ssx3_native_game_state *base,uint64_t *wake,int *submitted)
 {
  if(!base||!wake||!submitted)return EINVAL;
@@ -312,7 +304,7 @@ int ssx3_native_first_state_present(struct ssx3_native_game_state *base,uint64_t
  struct ssx3_renderer *r=p->renderer;
  struct ssx3_renderer_process *render=p->process_context->startup->renderer_process;
  if(!render||render->renderer!=p->renderer_owner||!r||!p->movie_requests||*p->movie_requests)return 0;
- uint64_t slot;int e=present_slot(s->present_rate,&slot,wake);if(e)return e;
+ uint64_t slot;int e=ssx3_native_present_slot(s->present_rate,&slot,wake);if(e)return e;
  if(slot<=s->present_slot)return 0;
  if(ssx3_gameplay_overlay_ready(s->overlay,r,s->overlay_row)){
   ssx3_gameplay_overlay_release(&s->overlay);*wake=0;return 0;
@@ -351,7 +343,7 @@ int ssx3_native_first_state_draw_frontend(struct ssx3_native_first_state *s,stru
  }
  if(capture){
   uint64_t wake;s->present_rate=video.applied.frame_limit;
-  int e=present_slot(s->present_rate,&s->present_slot,&wake);
+  int e=ssx3_native_present_slot(s->present_rate,&s->present_slot,&wake);
   if(!e)e=ssx3_gameplay_overlay_capture(&s->overlay,r,banks,begin,first,++s->overlay_row);
   if(ssx3_frame_profile_enabled())ssx3_frame_profile_log("NATIVE_MENU_FRAME row=%llu rate=%u capture=%d\n",
    (unsigned long long)s->overlay_row,s->present_rate,e);

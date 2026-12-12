@@ -37,8 +37,8 @@ static unsigned retained_graphics_owners(const struct ssx3_graphics *g)
 {
  unsigned count=!!g->present_active+!!g->display_reset_active+!!g->draw_active+!!g->clear_active+!!g->packet_count+!!g->packet_active;
  count+=!!g->aa_active+!!g->aa_cached+!!g->aa_source_hold;
- count+=!!g->temporary_surface+!!g->pending_color+!!g->pending_depth+!!g->retired_color+!!g->retired_depth;
- count+=!!g->draw_color_hold+!!g->draw_depth_hold+!!g->clear_color_hold+!!g->clear_depth_hold;
+ count+=!!g->pending_color+!!g->pending_depth+!!g->retired_color+!!g->retired_depth;
+ count+=!!g->draw_color_hold+!!g->draw_depth_hold;
  count+=!!g->color_target+!!g->depth_target+!!g->pending_texture+!!g->retired_texture;
  for(unsigned i=0;i<3;i++)count+=!!g->draw_texture_hold[i];
  for(unsigned i=0;i<4;i++)count+=!!g->bound_texture[i];

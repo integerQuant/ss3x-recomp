@@ -8,6 +8,10 @@
 #include "native_grid_actor_timing.h"
 #include "native_grid_actor_process.h"
 #include "native_grid_actor_snapshot.h"
+#include "native_grid_disabled_actor.h"
+#include "native_grid_object.h"
+#include "native_grid_world.h"
+#include "native_world_resource_slots.h"
 #include "native_grid_path.h"
 #include "native_player_causal_replay.h"
 #include "native_fixed_clock.h"
@@ -93,6 +97,51 @@ static int drive_read(struct ssx3_native_save_device *device,struct fixture_prog
  }
  return wait_result(device,result);
 }
+static int replay_bucket_order(void)
+{
+ struct ssx3_grid_actor_change_queue changes={0};
+ struct ssx3_grid_actor_process actors={0};
+ struct ssx3_grid_object objects[3]={0};
+ struct ssx3_world_resource_slot slots[3]={0};
+ struct ssx3_world_resource_collection shared={0};
+ shared.slots[3]=slots;shared.count[3]=3;
+ struct ssx3_grid_world world={.shared=&shared};
+ struct ssx3_grid_script_actor_services services={.actors=&actors,.world=&world};
+ struct ssx3_grid_actor_snapshot_restore restore={0};
+ struct ssx3_replay_frame frame={0};int error=0;
+ ssx3_replay_frame_initialize(&frame);
+ CHECK(!ssx3_grid_actor_process_initialize(&actors,&changes));
+ CHECK(!ssx3_replay_frame_allocate(&frame,64));
+ for(unsigned i=0;i<3;i++){
+  struct ssx3_grid_disabled_actor *item=NULL;
+  slots[i].object=objects+i;objects[i].draw.lighting_subject.handle=(i<<8)|255;
+  CHECK(!ssx3_grid_disabled_actor_open(&item,&actors,objects+i,6));
+ }
+ uint32_t count=0,tail=0x2357;
+ CHECK(!ssx3_grid_actor_snapshot_bucket8_write(&actors,&frame,&count)&&count==3);
+ CHECK(!ssx3_replay_frame_write(&frame,&tail,sizeof tail));
+ for(unsigned pass=0;pass<3;pass++){
+  while(actors.buckets[8].active.first){
+   struct ssx3_grid_disabled_actor *a=actors.buckets[8].active.first->disabled;
+   CHECK(!ssx3_grid_disabled_actor_close(&a)&&!a);
+  }
+  frame.timing=pass==0?SSX3_FRAME_ASSEMBLED:pass==1?SSX3_FRAME_RECOVERY:SSX3_FRAME_STANDARD;
+  ssx3_replay_frame_rewind_read(&frame);
+  int ready=0;CHECK(!ssx3_grid_actor_snapshot_bucket8_restore(&restore,&services,&frame,&ready)&&ready);
+  struct ssx3_grid_actor *a=actors.buckets[8].active.first;
+  for(unsigned i=0;i<3;i++,a=a->next)CHECK(a&&a->object==objects+(pass==2?i:2-i));
+  uint32_t end=0;CHECK(!a&&!ssx3_replay_frame_read(&frame,&end,sizeof end)&&end==tail&&!frame.reference_borrowers);
+ }
+cleanup:
+ if(restore.stage&&ssx3_grid_actor_snapshot_abort(&restore))return __LINE__;
+ while(actors.buckets[8].active.first){
+  struct ssx3_grid_disabled_actor *a=actors.buckets[8].active.first->disabled;
+  if(ssx3_grid_disabled_actor_close(&a))return __LINE__;
+ }
+ if(ssx3_replay_frame_close(&frame)||ssx3_grid_actor_process_close(&actors))return __LINE__;
+ for(unsigned i=0;i<3;i++)if(objects[i].actor||objects[i].query_readers)return __LINE__;
+ return error;
+}
 int ssx3_test_replay_storage(const char *directory)
 {
  static const uint16_t name[]={'R','P',0};
@@ -120,6 +169,7 @@ int ssx3_test_replay_storage(const char *directory)
  unsigned char *payload=calloc(1,SSX3_REPLAY_MAX_BYTES),*buffer=NULL,signature[20];
  size_t size=0;
  CHECK(data&&payload&&directory&&saved&&opened);
+ CHECK(!replay_bucket_order());
  saved->version=1;saved->roster_count=6;
  for(unsigned i=0;i<6;i++){
   saved->roster[i].selection=(int32_t)i;

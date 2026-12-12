@@ -15,6 +15,7 @@
 #include "native_replay_file.h"
 #include "native_actor.h"
 #include <errno.h>
+#include <stdio.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -380,13 +381,21 @@ static int restore(struct ssx3_grid_actor_process *p,const void *owner,
  size_t count,length;int e=inventory(p,owner,step,&count,rebuilt);if(e)return e;
  e=image_size(v,step,&length);if(e)return e;
  if(!v->bodies)return ENODATA;
- if(count!=v->count)return ESTALE;
+ if(count!=v->count){
+  if(rebuilt)fprintf(stderr,"REPLAY_GRID_COUNT live=%zu expected=%zu\n",count,v->count);
+  return ESTALE;
+ }
  size_t at=0;
  for(unsigned i=0;i<9;i++)for(struct ssx3_grid_actor *a=p->buckets[i].active.first;a;a=a->next){
   struct ssx3_grid_actor_timing live;e=describe(a,&live);if(e)return e;
   const struct ssx3_grid_actor_timing *r=v->actors+at++;
   if(live.bucket!=r->bucket||live.source_class!=r->source_class||(i!=8&&live.source_id!=r->source_id)||
-     live.has_object!=r->has_object||live.object!=r->object||live.nodes!=r->nodes||live.controller!=r->controller)return ESTALE;
+     live.has_object!=r->has_object||live.object!=r->object||live.nodes!=r->nodes||live.controller!=r->controller){
+   if(rebuilt)fprintf(stderr,"REPLAY_GRID_MISMATCH index=%zu bucket=%u/%u class=%u/%u id=%u/%u bound=%u/%u object=%08x/%08x nodes=%u/%u controller=%u/%u\n",
+    at-1,live.bucket,r->bucket,live.source_class,r->source_class,live.source_id,r->source_id,live.has_object,r->has_object,
+    live.object,r->object,live.nodes,r->nodes,live.controller,r->controller);
+   return ESTALE;
+  }
  }
  if(!commit)return 0;
  at=0;

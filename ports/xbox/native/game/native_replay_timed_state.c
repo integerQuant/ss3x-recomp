@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include "native_replay_timed_state.h"
 #include "native_replay_snapshot.h"
 #include "native_replay_file.h"
@@ -190,14 +191,19 @@ int ssx3_replay_timed_state_rebuilt(struct ssx3_native_gameplay_state *g,struct 
  struct ssx3_player_manager *m=g->players;
  uint32_t left=0;e=ssx3_replay_frame_remaining(f,&left);if(e)return e;
  if(left||m->tick!=o->step.legacy_tick+1u||m->physics_steps||m->physics_since_legacy)return EILSEQ;
- e=ssx3_grid_timing_rebuilt(&g->actor_registry->actors,&o->step,&o->grid);if(e)return e;
- e=bindings(m,o,1);if(e)return e;
- e=ssx3_player_impact_replay_prepare(m,&o->step,&o->loan,o->impacts,o->impact_size,&o->transaction);if(e)return e;
- e=ssx3_player_impact_replay_commit(o->transaction);if(e)return e;
- e=ssx3_player_ai_timing_restore(m,&o->step,o->ai,o->ai_size,1);
- if(e){int closed=ssx3_player_impact_replay_close(&o->transaction);return closed?closed:e;}
+ const char *phase="grid";
+ e=ssx3_grid_timing_rebuilt(&g->actor_registry->actors,&o->step,&o->grid);if(e)goto failure;
+ phase="roster";e=bindings(m,o,1);if(e)goto failure;
+ phase="impact_prepare";e=ssx3_player_impact_replay_prepare(m,&o->step,&o->loan,o->impacts,o->impact_size,&o->transaction);if(e)goto failure;
+ phase="impact_commit";e=ssx3_player_impact_replay_commit(o->transaction);if(e)goto failure;
+ phase="ai";e=ssx3_player_ai_timing_restore(m,&o->step,o->ai,o->ai_size,1);
+ if(e){int closed=ssx3_player_impact_replay_close(&o->transaction);if(closed)e=closed;goto failure;}
  o->generation=m->physics_generation;o->epoch=m->physics_epoch;o->rebuilt=1;
  return 0;
+failure:
+ fprintf(stderr,"REPLAY_REBUILD_FAILURE phase=%s error=%d tick=%u step=%llu roster=%x\n",
+  phase,e,m->tick,(unsigned long long)o->step.step,o->step.roster);
+ return e;
 }
 
 int ssx3_replay_timed_attach(struct ssx3_native_gameplay_state *g,uint64_t end,uint64_t row)

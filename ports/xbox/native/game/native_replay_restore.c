@@ -160,7 +160,12 @@ int ssx3_replay_restore_scope_call(struct ssx3_replay_restore_scope *o,void (*op
  return ssx3_native_actor_call_scoped(o->actor,o,operation,context,error);
 }
 static int failed(struct ssx3_replay_restore *o,int e)
-{o->error=e;return e;}
+{
+ if(!o->error)fprintf(stderr,"REPLAY_RESTORE_FAILURE stage=%u error=%d timing=%d tick=%d player_tick=%u\n",
+  o->stage,e,o->frame?(int)o->frame->timing:-1,o->frame?o->frame->tick:-1,
+  o->game&&o->game->players?o->game->players->tick:0);
+ o->error=e;return e;
+}
 static int restore_cancel(void *context,struct ssx3_sound_cancel_outcome *out)
 {return ssx3_replay_restore_abort_continue(context,out);}
 static int release(struct ssx3_replay_restore *o)

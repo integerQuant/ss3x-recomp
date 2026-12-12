@@ -1820,6 +1820,8 @@ enum ssx3_vk_status ssx3_gpu_gl_surface_native_image(ssx3_gpu_gl_surface *s, ssx
             s->native_upload=NULL;
         break;
     }
+    case SSX3_IMAGE_TARGETS:
+        status=ssx3_native_targets_change(s->vk,q->targets);break;
     case SSX3_IMAGE_LEVEL:
         status=ssx3_native_texture_level_acquire(*q->texture_slot,q->level,q->surface_slot); break;
     case SSX3_IMAGE_SURFACE_RELEASE: {
@@ -2042,6 +2044,11 @@ enum ssx3_vk_status ssx3_gpu_gl_surface_native_image(ssx3_gpu_gl_surface *s, ssx
             status=ssx3_native_render_frame_capture_commit(*s->capture_slot,s->capture_count);
             if(!status){s->capture_pending=0;s->capture_count=0;}else s->capture_failed=1;
         }else if(relevant&&status&&status!=SSX3_VK_TIMEOUT)s->capture_failed=1;
+    }
+    if(!status&&q->operation==SSX3_IMAGE_CLEAR_BEGIN&&q->close_completed_clear&&q->clear_work->complete){
+        status=ssx3_native_image_clear_close(q->clear_work);
+        if(!q->clear_work->active&&s->native_clear==q->clear_work)s->native_clear=NULL;
+        if(!s->native_clear)memset(&s->native_clear_effect,0,sizeof s->native_clear_effect);
     }
     if(s->capture_slot&&status&&status!=SSX3_VK_TIMEOUT&&!cleanup&&(q->operation!=SSX3_IMAGE_AA_BEGIN||aa_admitted))s->capture_failed=1;
     q->status=status;

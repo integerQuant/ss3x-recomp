@@ -1,4 +1,5 @@
 #include "native_player_step.h"
+#include "native_player_presentation.h"
 #include "native_player_manager.h"
 #include "native_player_owner.h"
 #include "native_menu_mesh_scene.h"
@@ -33,6 +34,21 @@ void ssx3_player_step_poses_release(struct ssx3_player_step *step)
  for(unsigned i=0;i<6;i++)ssx3_menu_physics_pose_release(&step->poses[i]);
  memset(step->pose_scenes,0,sizeof step->pose_scenes);
 }
+void ssx3_player_capture_rider_pose(const struct ssx3_player *p,struct ssx3_rider_pose *r)
+{
+  memcpy(r->position,p->motion.position,sizeof r->position);
+  memcpy(r->orientation,p->orientation,sizeof r->orientation);
+  memcpy(r->up,p->transform+8,sizeof r->up);
+  memcpy(r->minimum,p->motion.pose_460,sizeof r->minimum);
+  memcpy(r->maximum,p->motion.pose_470,sizeof r->maximum);
+  memcpy(r->center,p->bounds_center,sizeof r->center);
+  r->override=p->pose_override!=0;
+  if(r->override){
+   memcpy(r->board_min,p->physics.board.previous_position,sizeof r->board_min);
+   memcpy(r->board_max,p->physics.board.initial_position,sizeof r->board_max);
+  }
+  r->valid=1;
+}
 int ssx3_player_step_poses_complete(struct ssx3_player_manager *m)
 {
  int e=ssx3_player_step_validate(m);if(e)return e;
@@ -46,18 +62,7 @@ int ssx3_player_step_poses_complete(struct ssx3_player_manager *m)
  for(unsigned i=0;i<step->count;i++){
   struct ssx3_player *p=step->roster[i];
   struct ssx3_rider_pose *r=&step->poses[i].rider;
-  memcpy(r->position,p->motion.position,sizeof r->position);
-  memcpy(r->orientation,p->orientation,sizeof r->orientation);
-  memcpy(r->up,p->transform+8,sizeof r->up);
-  memcpy(r->minimum,p->motion.pose_460,sizeof r->minimum);
-  memcpy(r->maximum,p->motion.pose_470,sizeof r->maximum);
-  memcpy(r->center,p->bounds_center,sizeof r->center);
-  r->override=p->pose_override!=0;
-  if(r->override){
-   memcpy(r->board_min,p->physics.board.previous_position,sizeof r->board_min);
-   memcpy(r->board_max,p->physics.board.initial_position,sizeof r->board_max);
-  }
-  r->valid=1;
+  ssx3_player_capture_rider_pose(p,r);
   memcpy(p->physics_pose_position,p->motion.position,sizeof p->physics_pose_position);
   memcpy(p->physics_pose_orientation,p->orientation,sizeof p->physics_pose_orientation);
   p->physics_pose_matrix_generation=step->pose_scenes[i]->matrix_generation;

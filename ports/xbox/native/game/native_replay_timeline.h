@@ -26,7 +26,8 @@ struct ssx3_native_replay_timeline {
  struct ssx3_game_view_replay_operation camera;
  size_t trigger_cursor;uint32_t tick;unsigned timed_return;
  const void *stop_owner,*begin_owner;
- unsigned kind,stage,view,abort_stage,abort_view,abort_frame_view,abort_music_stage,camera_damaged,highlight,no_music,action,frame_step,music_entered,music_attempt,music_leave,trigger_published,resume_record,redraw_remaining;
+ int32_t entry_state;
+ unsigned recovering_loop,kind,stage,view,abort_stage,abort_view,abort_frame_view,abort_music_stage,camera_damaged,highlight,no_music,action,frame_step,music_entered,music_attempt,music_leave,trigger_published,resume_record,redraw_remaining;
  struct ssx3_sound_cancel_outcome cancel;unsigned cancel_running,cancelling;
  int error,abort_error,selection;int32_t final_state,old_state;
 };

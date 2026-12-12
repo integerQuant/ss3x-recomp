@@ -1,4 +1,7 @@
 #include "native_gameplay_overlay.h"
+#include "native_hud_layout.h"
+#include "native_fixed_clock.h"
+#include "native_widescreen.h"
 #include "native_frame_packet.h"
 #include "native_glyph_producer.h"
 #include "native_graphics_owner.h"
@@ -200,6 +203,15 @@ static int snowfall_sampling(void)
 }
 static int window_pacing(void)
 {
+ uint64_t slot,wake,before,after;
+ if(ssx3_native_present_slot(0,&slot,&wake)!=EINVAL)return 0;
+ const uint32_t rates[]={60,90,120,144,165,180,240};
+ for(unsigned i=0;i<sizeof rates/sizeof rates[0];i++){
+  uint32_t hz=rates[i];
+  if(ssx3_native_fixed_clock_now(&before)||ssx3_native_present_slot(hz,&slot,&wake)||ssx3_native_fixed_clock_now(&after))return 0;
+  if(slot<(__uint128_t)before*hz/1000000000u||slot>(__uint128_t)after*hz/1000000000u||
+     !wake||(__uint128_t)(wake-1)*hz/1000000000u!=slot||(__uint128_t)wake*hz/1000000000u!=slot+1)return 0;
+ }
  ssx3_host_frame_clock *clock=NULL;
  ssx3_frame_clock_prepared p={1,SSX3_FRAME_CLOCK_MONOTONIC_ABSOLUTE_V1,SSX3_FRAME_CLOCK_RATE,60,1};
  ssx3_frame_clock_state state={0};
@@ -554,11 +566,31 @@ static int rider_sampling(void)
  if(ssx3_player_shadow_prepare_pose(&shadow,matrices,6,1,3,sample.up,0.25f)!=ENODATA||shadow.draw_prepared)return 0;
  return ssx3_player_shadow_prepare_pose(&shadow,matrices,6,-1,3,sample.up,0.25f)==EINVAL;
 }
+static int wide_hud(void)
+{
+ struct ssx3_hud_layout rows[80];
+ ssx3_hud_layout_wide(rows,1,ssx3_widescreen_margin(640,480));
+ if(memcmp(rows,ssx3_hud_layouts(1),sizeof rows))return 0;
+ const uint32_t widths[]={1920,2560,3840};
+ for(unsigned i=0;i<3;i++){
+  float margin=ssx3_widescreen_margin(widths[i],1080)*720.0f/640.0f;
+  int edge=(int)(margin+0.5f)+40;
+  ssx3_hud_layout_wide(rows,1,margin);
+  if(rows[23].position[0]!=20-edge||rows[23].position[1]!=-20||
+     rows[17].position[0]!=620+edge||rows[17].position[1]!=-20||
+     rows[60].position[1]!=500||rows[52].position[0]!=60-edge||
+     rows[4].position[0]!=582+edge||rows[4].position[1]!=392||
+     memcmp(rows+26,ssx3_hud_layouts(1)+26,sizeof *rows))return 0;
+  ssx3_hud_layout_wide(rows,2,margin);
+  for(unsigned j=0;j<80;j++)if(rows[j].position[1]!=ssx3_hud_layouts(2)[j].position[1])return 0;
+ }
+ return 1;
+}
 int ssx3_test_menu_physics_pose(void)
 {
  struct ssx3_menu_mesh_scene *scene=NULL;struct ssx3_menu_physics_pose old={0},current={0},stale={0},next={0};
  struct ssx3_menu_pose_snapshot *sample=NULL;int ok=0;
- if(!ssx3_native_numeric_thread_init()||!overlay_indices()||!packet_lifetime()||!overlay_lifetime()||!snowfall_sampling()||!window_pacing()||!frame_timing()||!lens_timing()||!sampled_views()||!sampled_view_rates()||!coupled_views()||!rider_sampling()||!board_sampling()||!ribbon_sampling()||!particle_sampling()||!ssx3_menu_mesh_scene_construct(&scene))goto done;
+ if(!ssx3_native_numeric_thread_init()||!wide_hud()||!overlay_indices()||!packet_lifetime()||!overlay_lifetime()||!snowfall_sampling()||!window_pacing()||!frame_timing()||!lens_timing()||!sampled_views()||!sampled_view_rates()||!coupled_views()||!rider_sampling()||!board_sampling()||!ribbon_sampling()||!particle_sampling()||!ssx3_menu_mesh_scene_construct(&scene))goto done;
  scene->pose_count=1;scene->pose_current=calloc(1,sizeof *scene->pose_current);scene->scaled_pose=calloc(1,sizeof *scene->scaled_pose);
  scene->bone_transforms=calloc(1,sizeof *scene->bone_transforms);scene->weight_count=2;
  scene->weights=calloc(2,sizeof *scene->weights);scene->weight_initialized=calloc(2,1);

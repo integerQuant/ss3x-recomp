@@ -38,6 +38,33 @@ rebuilding the pair, changing particle, anger and glow selectors and releasing
 readers. Live verification remains open. Further sampled draw failures log
 the stage, view, rider, effect pass and physics interval.
 
+## Circuit finish and automatic Replay
+
+The December 12 owner trace at 09:56 reached the end of the circuit, then
+stopped in simulation stage 4 with Replay in state 7 and `ESTALE`. A restore
+was still active when cleanup reported `EBUSY`. The trace identifies the
+seek but lacks the exact failing comparison.
+
+The [actor snapshot](../ports/xbox/native/game/native_grid_actor_snapshot.c)
+writes disabled course objects from the front of bucket 8. Restoration
+inserts each object at the front. Reading in the same order therefore
+reversed multiple objects and could fail the timed identity check. Assembled
+and recovery frames now reconstruct from the last stored object to the first.
+The storage check rebuilds three distinct objects and verifies order, the
+following word and released references. Standard playback keeps its original
+traversal. The on-disk format is unchanged.
+
+The [timeline](../ports/xbox/native/game/native_replay_timeline.c) can unwind
+a stale timed seek while starting the automatic results loop. It uses the
+existing seek and saved-state cancellation path. Success requires the
+original game state and player tick, released owners and no cleanup error or
+restore damage. A recovered loop leaves results available without automatic
+playback. Explicit playback and other failures retain their error handling.
+Look for `REPLAY_RESTORE_FAILURE`, `REPLAY_REBUILD_FAILURE`, `REPLAY_GRID_*`
+and the pair `REPLAY_LOOP_ROLLBACK` and `REPLAY_LOOP_RECOVERED`. Verify both
+normal playback and return with owner evidence. A rollback is still a
+playback defect.
+
 ## Replay restore and draw storage
 
 Replay must validate the recorded state before selecting a course handler.

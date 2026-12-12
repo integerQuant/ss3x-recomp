@@ -287,8 +287,15 @@ int ssx3_grid_actor_snapshot_bucket8_restore(struct ssx3_grid_actor_snapshot_res
   unsigned char header[8];e=ssx3_replay_frame_read(&o->record_view,header,8);if(e)return failed(o,e);
   uint32_t bits=read32(header);memcpy(&o->count,&bits,4);if(o->count<0)return failed(o,EILSEQ);o->stage=2;}
  struct ssx3_replay_frame *record=&o->record_view;
- while(o->restored<o->count){unsigned char value[4];int e=ssx3_replay_frame_read(record,value,4);if(e)return failed(o,e);
-  uint32_t id=read32(value);struct ssx3_grid_object *object=ssx3_grid_replay_object(s->world,s->object_pool,id);
+ uint32_t remaining=0;int available=ssx3_replay_frame_remaining(record,&remaining);
+ if(available)return failed(o,available);
+ if(o->restored>o->count||(uint32_t)(o->count-o->restored)>remaining/4)return failed(o,EILSEQ);
+ int reverse=frame->timing==SSX3_FRAME_ASSEMBLED||frame->timing==SSX3_FRAME_RECOVERY;
+ while(o->restored<o->count){
+  uint32_t index=reverse?(uint32_t)(o->count-1-o->restored):(uint32_t)o->restored;
+  uint32_t id=read32(record->payload+8+4u*index);
+  record->read_cursor+=4;
+  int e;struct ssx3_grid_object *object=ssx3_grid_replay_object(s->world,s->object_pool,id);
   if(!object)return failed(o,ENODATA);
   e=ssx3_grid_disabled_actor_replay_open(&o->partial_class11,s->actors,object);if(e)return failed(o,e);
   o->partial_class11=NULL;++o->restored;

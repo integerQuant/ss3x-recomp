@@ -158,7 +158,7 @@ static struct ssx3_native_replay_timeline *timeline_new(struct ssx3_native_repla
  {int views=(kind==5||kind==6)&&g->schedule.active&&r->timed_position;
   *error=views?ssx3_replay_view_scope_begin(&o->scope,g,o):ssx3_replay_restore_scope_begin(&o->scope,g,o);if(*error){free(o);return NULL;}o->owns_scope=1;o->scope_loan=&o->scope;
   *error=ssx3_replay_restore_scope_set_cancel(&o->scope,timeline_cancel,r);if(*error){ssx3_replay_restore_scope_end(&o->scope);free(o);return NULL;}}
- o->game=g;o->kind=kind;o->stage=stage;o->tick=g->players->tick;o->old_state=r->state;r->timeline=o;return o;
+ o->game=g;o->kind=kind;o->stage=stage;o->tick=g->players->tick;o->old_state=r->state;o->entry_state=g->state_service.current;r->timeline=o;return o;
 }
 static int timeline_finish(struct ssx3_native_replay *r)
 {
@@ -360,7 +360,7 @@ int ssx3_native_replay_paused_views(struct ssx3_native_replay *r,struct ssx3_nat
  while(o->redraw_remaining){while(o->view<g->views->active_count){e=ssx3_game_view_update(g->views->owned_views[o->view]);if(e)return timeline_error(o,e);++o->view;}o->view=0;--o->redraw_remaining;}
  return timeline_finish(r);
 }
-int ssx3_native_replay_timeline_frame(struct ssx3_native_replay *r,struct ssx3_native_gameplay_state *g)
+static int timeline_frame(struct ssx3_native_replay *r,struct ssx3_native_gameplay_state *g)
 {
  int e=timeline_ready(r,g);if(e)return e;
  if(r->timeline){struct ssx3_native_replay_timeline *o=r->timeline;if(o->game!=g||o->abort_stage)return EBUSY;if(o->error)return o->error;
@@ -401,6 +401,30 @@ int ssx3_native_replay_timeline_frame(struct ssx3_native_replay *r,struct ssx3_n
   if(active){int action=0,exit=0;e=ssx3_native_replay_poll_controls(r,g,0,&action,&exit);if(r->timeline)r->timeline->frame_step=1;if(e)return e;if(r->timeline)return EBUSY;}
  }
  return timeline_step(r,g);
+}
+int ssx3_native_replay_timeline_frame(struct ssx3_native_replay *r,struct ssx3_native_gameplay_state *g)
+{
+ if(!r||!g||g->replay!=r)return EINVAL;
+ struct ssx3_native_replay_timeline *o=r->timeline;
+ if(!o||!o->recovering_loop){
+  int e=timeline_frame(r,g);o=r->timeline;
+  if(e!=ESTALE||!o||o->game!=g||o->error!=ESTALE||o->kind!=1||o->begin_owner!=r||
+     o->old_state!=9||o->stage!=3||o->final_state!=1||!o->no_music||o->highlight||
+     !o->seek.timed||!r->timed_return||!r->saved_frame||r->timed_position||r->input_gate_601||
+     !ssx3_replay_restore_scope_current(g)||g->replay_restore_scope!=o->scope_loan)return e;
+  fprintf(stderr,"REPLAY_LOOP_ROLLBACK seek=%u tick=%u state=%d error=%d\n",o->seek.stage,o->tick,o->entry_state,e);
+  o->recovering_loop=1;
+ }
+ int32_t state=o->entry_state;uint32_t tick=o->tick;
+ struct ssx3_sound_cancel_outcome outcome={0};
+ int e=ssx3_native_replay_timeline_begin_abort_continue(r,g,r,&outcome);
+ if(!outcome.completed)return e?e:EBUSY;
+ if(e||outcome.cleanup_error)return e?e:outcome.cleanup_error;
+ if(outcome.operation_error!=ESTALE||g->replay_restore_damaged||g->replay_restore_active||g->replay_restore_scope||
+    r->timed_return||r->timed_request||r->timed_position||r->saved_frame||r->saved_restore||r->seek||r->timeline||
+    !g->players||g->players->tick!=tick||g->state_service.current!=state||r->state!=13)return ESTALE;
+ fprintf(stderr,"REPLAY_LOOP_RECOVERED tick=%u state=%d\n",tick,state);
+ return 0;
 }
 static int timeline_stop(struct ssx3_native_replay *r,struct ssx3_native_gameplay_state *g,const void *caller,int *done)
 {

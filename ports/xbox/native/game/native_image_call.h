@@ -17,7 +17,7 @@ enum ssx3_native_image_operation {
     SSX3_IMAGE_BATCH_DRAW, SSX3_IMAGE_BATCH_CLOSE,
     SSX3_IMAGE_FRAME_BEGIN, SSX3_IMAGE_FRAME_ABORT,
     SSX3_IMAGE_READBACK, SSX3_IMAGE_READBACK_FINISH, SSX3_IMAGE_READBACK_CLOSE, SSX3_IMAGE_COPY_COLOR,
-    SSX3_IMAGE_AA_BEGIN, SSX3_IMAGE_AA_FINISH, SSX3_IMAGE_AA_CLOSE
+    SSX3_IMAGE_AA_BEGIN, SSX3_IMAGE_AA_FINISH, SSX3_IMAGE_AA_CLOSE, SSX3_IMAGE_TARGETS
 };
 /* Real ownership completion/release stays available after an operational
  * failure. This classifies API admission once; it does not check memory
@@ -50,7 +50,8 @@ struct ssx3_native_image_call {
     unsigned draw_active;
     unsigned visibility_available;
     uint64_t visibility_samples;
-    unsigned clear_active, clear_complete;
+    unsigned clear_active, clear_complete,close_completed_clear;
+    struct ssx3_native_target_change *targets;
     unsigned aa_mode,aa_index,aa_active,aa_cached;
     uint32_t aa_viewport[4];
     struct { unsigned aspects; uint8_t rgba[4]; float depth; uint8_t stencil; } clear;

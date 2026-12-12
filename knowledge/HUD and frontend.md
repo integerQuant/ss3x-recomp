@@ -33,6 +33,20 @@ the frame flag and two arguments; the active Mission HUD consumes them, selects
 timer mode 2 and sets its hundredths-format flag. This is existing implementation,
 with authored activation still unqualified.
 
+## Widescreen HUD spacing
+
+The gameplay camera expands the 640 × 480 canvas by 40 units per side. After
+aspect compensation, the outer HUD anchors still sat 60 units from the edges.
+The [draw layout](../ports/xbox/native/game/native_hud_layout.c) now moves the
+left and right groups outward by another 40 units in single-view widescreen.
+Top and bottom corner groups also reclaim the vertical border. The boost bar
+and its cap stay together. Centered prompts, split-screen rules and the
+original 4:3 rows are unchanged. Scoped CPU checks covered 4:3 and widths of
+1920, 2560 and 3840 at 1080 high. Visual clearance still needs an owner run.
+
+See the [controller mappings](Controller%20mappings.md) for riding, grabs,
+frontend actions and Replay with either preset.
+
 ## Widescreen course indicator
 
 The course-position indicator previously retained its activation-time viewport while

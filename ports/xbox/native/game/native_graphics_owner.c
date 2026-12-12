@@ -11,7 +11,6 @@ enum profile_flush_reason { PROFILE_FLUSH_OTHER, PROFILE_FLUSH_CAPACITY, PROFILE
 static int graphics_flush_reason(struct ssx3_graphics *,enum profile_flush_reason);
 static int image_call(struct ssx3_graphics *, struct ssx3_native_image_call *);
 static int retain_surface(struct ssx3_graphics *, struct ssx3_native_surface **);
-static int release_clear_holds(struct ssx3_graphics *);
 
 /* Invoked at the real fog dirty-state update after its input owners have
  * been read, preserving the source enable/mode and PC24 coefficient rules. */
@@ -60,23 +59,13 @@ int ssx3_renderer_frame_clear_targets(struct ssx3_renderer *r,
     struct ssx3_graphics *g=r->graphics;
     if (g->failed || g->clear_active) return 0;
     if (!ssx3_graphics_flush(g)) return 0;
-    g->clear_color_hold=g->color_target;
-    if (g->clear_color_hold && !retain_surface(g,&g->clear_color_hold)) {release_clear_holds(g);return 0;}
-    g->clear_depth_hold=g->depth_target;
-    if (g->clear_depth_hold && !retain_surface(g,&g->clear_depth_hold)) {
-        release_clear_holds(g);return 0;
-    }
     struct ssx3_native_image_call call={.operation=SSX3_IMAGE_CLEAR_BEGIN,
-        .color_surface=g->clear_color_hold,.depth_surface=g->clear_depth_hold,
-        .clear_work=&g->clear_work};
+        .color_surface=g->color_target,.depth_surface=g->depth_target,
+        .clear_work=&g->clear_work,.close_completed_clear=1};
     call.clear.aspects=clear->aspects;memcpy(call.clear.rgba,clear->rgba,4);
     call.clear.depth=clear->depth;call.clear.stencil=clear->stencil;
     int ok=image_call(g,&call);g->clear_active=call.clear_active;
-    if (!ok) { if (!g->clear_active) release_clear_holds(g);return 0; }
-    call.operation=SSX3_IMAGE_CLEAR_CLOSE;
-    ok=image_call(g,&call);g->clear_active=call.clear_active;
-    if (!ok) return 0;
-    return release_clear_holds(g);
+    return ok&&!g->clear_active;
 }
 int ssx3_renderer_clear(struct ssx3_renderer *r,const uint8_t rgba[4],float depth,uint8_t stencil)
 {
@@ -371,13 +360,6 @@ static int retain_surface(struct ssx3_graphics *g,struct ssx3_native_surface **s
     if (!ok && q.status!=SSX3_VK_OK) *surface=NULL;
     return ok;
 }
-static int release_clear_holds(struct ssx3_graphics *g)
-{
-    int ok=1;
-    if (g->clear_color_hold && !ssx3_surface_release(g,&g->clear_color_hold)) ok=0;
-    if (g->clear_depth_hold && !ssx3_surface_release(g,&g->clear_depth_hold)) ok=0;
-    return ok;
-}
 int ssx3_graphics_clear_finish(struct ssx3_graphics *g)
 {
     if (!g->clear_active) return 1;
@@ -385,7 +367,7 @@ int ssx3_graphics_clear_finish(struct ssx3_graphics *g)
     if (!image_call(g,&q)) return 0;
     q.operation=SSX3_IMAGE_CLEAR_CLOSE;
     int ok=image_call(g,&q);g->clear_active=q.clear_active;
-    return ok && release_clear_holds(g);
+    return ok&&!g->clear_active;
 }
 int ssx3_graphics_clear_dispose(struct ssx3_graphics *g)
 {
@@ -396,58 +378,40 @@ int ssx3_graphics_clear_dispose(struct ssx3_graphics *g)
         g->clear_active=q.clear_active;
         if (!ok) return 0;
     }
-    return release_clear_holds(g);
+    return !g->clear_active;
 }
 
-int ssx3_renderer_set_targets(struct ssx3_renderer *r, struct ssx3_native_surface *color,
-                               struct ssx3_native_surface *depth)
+static int change_targets(struct ssx3_renderer *r,struct ssx3_native_surface *color,
+ struct ssx3_native_surface *depth,struct ssx3_native_texture *texture)
 {
-    struct ssx3_graphics *g=r->graphics;
-    if (g->failed || g->clear_active || g->pending_color || g->pending_depth ||
-        g->retired_color || g->retired_depth) return 0;
-    if (!graphics_flush_reason(g,PROFILE_FLUSH_TARGET)) return 0;
-    if (color) {
-        g->pending_color=color;
-        if (!retain_surface(g,&g->pending_color)) return 0;
-    }
-    if (depth) {
-        g->pending_depth=depth;
-        if (!retain_surface(g,&g->pending_depth)) {
-            if (g->pending_depth) ssx3_surface_release(g,&g->pending_depth);
-            if (g->pending_color) ssx3_surface_release(g,&g->pending_color);
-            return 0;
-        }
-    }
-    uint32_t width=0,height=0,samples=0;
-    if (g->pending_color) {
-        struct ssx3_native_image_call info={.operation=SSX3_IMAGE_SURFACE_INFO,
-                                             .surface_slot=&g->pending_color};
-        if (!image_call(g,&info)) {
-            if (g->pending_color) ssx3_surface_release(g,&g->pending_color);
-            if (g->pending_depth) ssx3_surface_release(g,&g->pending_depth);
-            return 0;
-        }
-        width=info.width;height=info.height;samples=info.samples;
-    }
-    g->retired_color=g->color_target;g->retired_depth=g->depth_target;
-    g->color_target=g->pending_color;g->depth_target=g->pending_depth;
-    g->target_width=width;g->target_height=height;g->target_samples=samples;
-    if(color==r->default_color_target){g->default_width=width;g->default_height=height;g->default_scale=width==1280&&height==960?2u:1u;}
-    g->pending_color=NULL;g->pending_depth=NULL;
-    int ok=1;
-    if (g->retired_color && !ssx3_surface_release(g,&g->retired_color)) ok=0;
-    if (g->retired_depth && !ssx3_surface_release(g,&g->retired_depth)) ok=0;
-    return ok;
+ struct ssx3_graphics *g=r->graphics;
+ if(g->failed||g->clear_active||g->pending_color||g->pending_depth||g->retired_color||g->retired_depth)return 0;
+ if(!graphics_flush_reason(g,PROFILE_FLUSH_TARGET))return 0;
+ if(!texture&&color&&color==g->color_target&&depth==g->depth_target&&g->target_width&&g->target_height)return 1;
+ struct ssx3_native_target_change change={.color=color,.depth=depth,.texture=texture,
+  .previous_color=g->color_target,.previous_depth=g->depth_target};
+ struct ssx3_native_image_call request={.operation=SSX3_IMAGE_TARGETS,.targets=&change};
+ int ok=image_call(g,&request);
+ if(!change.switched){
+  g->pending_color=change.next_color;g->pending_depth=change.next_depth;
+  if(g->pending_color)ssx3_surface_release(g,&g->pending_color);
+  if(g->pending_depth)ssx3_surface_release(g,&g->pending_depth);
+  return 0;
+ }
+ g->retired_color=change.previous_color;g->retired_depth=change.previous_depth;
+ g->color_target=change.next_color;g->depth_target=change.next_depth;
+ g->target_width=change.width;g->target_height=change.height;g->target_samples=change.samples;
+ if(g->color_target==r->default_color_target){
+  g->default_width=change.width;g->default_height=change.height;
+  g->default_scale=change.width==1280&&change.height==960?2u:1u;
+ }
+ return ok;
 }
+int ssx3_renderer_set_targets(struct ssx3_renderer *r,struct ssx3_native_surface *color,
+ struct ssx3_native_surface *depth)
+{return change_targets(r,color,depth,NULL);}
 int ssx3_renderer_bind_texture_target(struct ssx3_renderer *r,struct ssx3_native_texture *texture)
-{
-    struct ssx3_graphics *g=r->graphics;
-    if (g->failed || g->temporary_surface) return 0;
-    if (!ssx3_texture_level_surface(g,texture,0,&g->temporary_surface)) return 0;
-    int ok=ssx3_renderer_set_targets(r,g->temporary_surface,NULL);
-    if (!ssx3_surface_release(g,&g->temporary_surface)) ok=0;
-    return ok;
-}
+{return texture&&change_targets(r,NULL,NULL,texture);}
 
 /* Each draw keeps independent leases until the real Vulkan draw is closed.
  * Vertex input is copied by the backend during the synchronous begin call. */
@@ -765,9 +729,9 @@ static int retry_cleanup_pass(struct ssx3_graphics *g)
     if(g->readback_surface&&!ssx3_surface_release(g,&g->readback_surface))return 0;
     if(g->frame_candidate){struct ssx3_native_image_call q={.operation=SSX3_IMAGE_FRAME_ABORT,.frame_slot=&g->frame_candidate};if(!image_call(g,&q))return 0;}
     int ok=1;
-    struct ssx3_native_surface **slots[]={&g->live_front_check,&g->temporary_surface,&g->pending_color,&g->pending_depth,
+    struct ssx3_native_surface **slots[]={&g->live_front_check,&g->pending_color,&g->pending_depth,
         &g->retired_color,&g->retired_depth,&g->draw_color_hold,&g->draw_depth_hold,
-        &g->clear_color_hold,&g->clear_depth_hold,&g->color_target,&g->depth_target};
+        &g->color_target,&g->depth_target};
     for (unsigned i=0;i<sizeof slots/sizeof slots[0];i++)
         if (*slots[i] && !ssx3_surface_release(g,slots[i])) ok=0;
     struct ssx3_native_texture **textures[]={&g->pending_texture,&g->retired_texture,

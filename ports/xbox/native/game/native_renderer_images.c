@@ -287,3 +287,45 @@ unsigned ssx3_native_surface_level(const struct ssx3_native_surface *s)
 { return s->level; }
 const struct ssx3_vk_error *ssx3_native_texture_error(const struct ssx3_native_texture *t)
 { return &t->first_failure; }
+
+enum ssx3_vk_status ssx3_native_targets_change(struct ssx3_vk_context *context,struct ssx3_native_target_change *q)
+{
+ if(!context||context->original_self!=context||!q||q->next_color||q->next_depth||q->switched||q->acquired||q->released||
+    (q->texture&&(q->color||q->depth)))return SSX3_VK_ARGUMENT;
+ if(!pthread_equal(context->creator,pthread_self()))return SSX3_VK_THREAD;
+ if(q->texture&&ssx3_native_texture_context(q->texture)!=context)return SSX3_VK_ARGUMENT;
+ q->width=q->height=q->samples=0;
+ struct ssx3_native_surface *slots[]={q->color,q->depth,q->previous_color,q->previous_depth};
+ for(unsigned i=0;i<4;i++)if(slots[i]&&ssx3_native_texture_context(slots[i]->texture)!=context)return SSX3_VK_ARGUMENT;
+ enum ssx3_vk_status e=SSX3_VK_OK;
+ if(q->texture)e=ssx3_native_texture_level_acquire(q->texture,0,&q->next_color);
+ else if(q->color){
+  e=ssx3_native_surface_retain(q->color);
+  if(!e)q->next_color=q->color;
+ }
+ if(e)return e;
+ if(q->next_color){
+  ++q->acquired;
+  struct ssx3_vk_image *image=ssx3_native_surface_image(q->next_color);
+  unsigned level=ssx3_native_surface_level(q->next_color);
+  if(!image||image->owner!=context||level>=image->levels||level>=32)return SSX3_VK_ARGUMENT;
+  q->width=image->width>>level;q->height=image->height>>level;q->samples=(uint32_t)image->samples;
+  if(!q->width)q->width=1;
+  if(!q->height)q->height=1;
+ }
+ if(q->depth){
+  e=ssx3_native_surface_retain(q->depth);if(e)return e;
+  q->next_depth=q->depth;++q->acquired;
+ }
+ q->switched=1;
+ if(q->previous_color){
+  e=ssx3_native_surface_release(&q->previous_color);
+  if(!q->previous_color)++q->released;
+ }
+ if(q->previous_depth){
+  enum ssx3_vk_status depth=ssx3_native_surface_release(&q->previous_depth);
+  if(!q->previous_depth)++q->released;
+  if(!e)e=depth;
+ }
+ return e;
+}

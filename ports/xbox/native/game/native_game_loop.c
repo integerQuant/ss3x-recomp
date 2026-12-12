@@ -246,7 +246,7 @@ static int loop_frame_run(struct ssx3_native_game_loop *g,int *running,int *erro
     g->rate=(cmp==SSX3_NUM_GREATER)?ssx3_native_original_frame_rate_smooth(g->rate_weight,g->frequency,g->scale,signed_bits(iterations),g->rate):ssx3_native_original_frame_rate_initial(g->frequency,g->scale,signed_bits(iterations));
     return 1;
    }
-   if((phase==PHYSICS_IDLE||timed==SSX3_DEADLINE_NONE)&&!iterations&&!g->mode&&!g->next&&g->current->ops->present){
+   if((phase==PHYSICS_IDLE||timed==SSX3_DEADLINE_NONE||timed==SSX3_DEADLINE_SUSPENDED)&&!iterations&&!g->mode&&!g->next&&g->current->ops->present){
     uint64_t next=0,begin=loop_profile_begin();int submitted=0;
     int e=g->current->ops->present(g->current,&next,&submitted);
     if(loop_profile_active){
@@ -261,7 +261,7 @@ static int loop_frame_run(struct ssx3_native_game_loop *g,int *running,int *erro
      if(next>now)wake=next;
     }
    }
-   if((timed==SSX3_DEADLINE_NONE&&wake)||timed==SSX3_DEADLINE_PHYSICS||timed==SSX3_DEADLINE_REPLAY_STEP||(timed==SSX3_DEADLINE_REPLAY_ROW&&phase==PHYSICS_IDLE)){if(!timed_wait(g,wake,error))return 0;}
+   if(((timed==SSX3_DEADLINE_NONE||timed==SSX3_DEADLINE_SUSPENDED)&&wake)||timed==SSX3_DEADLINE_PHYSICS||timed==SSX3_DEADLINE_REPLAY_STEP||(timed==SSX3_DEADLINE_REPLAY_ROW&&phase==PHYSICS_IDLE)){if(!timed_wait(g,wake,error))return 0;}
    else if(!wait_service(g,error))return 0;
   }
 }

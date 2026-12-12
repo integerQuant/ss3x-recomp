@@ -1,4 +1,5 @@
 #include "native_render_frame_version.h"
+#include "native_renderer_images.h"
 #include "native_renderer_clear.h"
 #include "native_render_frame_replay.h"
 #include <assert.h>
@@ -28,8 +29,36 @@ static void version_clear(struct ssx3_vk_context *c,
  assert(ssx3_native_image_clear_close(&work)==SSX3_VK_OK);
  assert(ssx3_native_render_frame_capture_commit(frame,0)==SSX3_VK_OK);
 }
+static void check_target_changes(struct ssx3_vk_context *context)
+{
+ struct ssx3_native_texture *color=NULL,*shadow=NULL;
+ assert(ssx3_native_texture_create(context,&color,4,4,1,VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,NULL)==SSX3_VK_OK);
+ assert(ssx3_native_texture_create(context,&shadow,2,2,1,VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,NULL)==SSX3_VK_OK);
+ struct ssx3_native_surface *front=NULL;
+ assert(ssx3_native_texture_level_acquire(color,0,&front)==SSX3_VK_OK);
+ struct ssx3_native_target_change q={.color=front,.texture=shadow};
+ assert(ssx3_native_targets_change(context,&q)==SSX3_VK_ARGUMENT&&!q.acquired&&!q.switched);
+ q.texture=NULL;
+ assert(!ssx3_native_targets_change(context,&q)&&q.switched&&q.next_color==front&&q.width==4&&q.height==4&&q.samples==1);
+ assert(q.acquired==1&&!q.released&&ssx3_native_texture_references(color)==3);
+ for(unsigned i=0;i<24;i++){
+  q=(struct ssx3_native_target_change){.previous_color=q.next_color,.texture=shadow};
+  assert(!ssx3_native_targets_change(context,&q)&&q.switched&&q.acquired==1&&q.released==1&&!q.previous_color);
+  assert(q.width==2&&q.height==2&&ssx3_native_texture_references(color)==2&&ssx3_native_texture_references(shadow)==2);
+  q=(struct ssx3_native_target_change){.previous_color=q.next_color,.color=front};
+  assert(!ssx3_native_targets_change(context,&q)&&q.next_color==front&&q.acquired==1&&q.released==1);
+  q=(struct ssx3_native_target_change){.previous_color=q.next_color,.color=front};
+  assert(!ssx3_native_targets_change(context,&q)&&q.next_color==front&&ssx3_native_texture_references(color)==3);
+ }
+ q=(struct ssx3_native_target_change){.previous_color=q.next_color};
+ assert(!ssx3_native_targets_change(context,&q)&&!q.acquired&&q.released==1&&!q.next_color&&!q.width);
+ assert(!ssx3_native_surface_release(&front)&&ssx3_native_texture_references(color)==1);
+ assert(!ssx3_native_texture_release(&color)&&!color);
+ assert(!ssx3_native_texture_release(&shadow)&&!shadow);
+}
 static void check_render_redraw(struct ssx3_vk_context *context)
 {
+ check_target_changes(context);
  struct ssx3_vk_image color={0};
  const unsigned char red[4]={255,0,0,255},blue[4]={0,0,255,255};
  assert(ssx3_vk_image_open(context,&color,4,4,1,VK_FORMAT_R8G8B8A8_UNORM,

@@ -162,3 +162,15 @@ int ssx3_native_fixed_clock_presentation(const struct ssx3_native_fixed_clock *p
 {
  return ssx3_native_fixed_clock_frame(physics,now,numerator,denominator,0,out);
 }
+
+int ssx3_native_present_slot(uint32_t rate,uint64_t *slot,uint64_t *wake)
+{
+ if(!rate||!slot||!wake)return EINVAL;
+ uint64_t now;int e=ssx3_native_fixed_clock_now(&now);if(e)return e;
+ __uint128_t current=(__uint128_t)now*rate/1000000000u;
+ if(current>=UINT64_MAX)return EOVERFLOW;
+ *slot=(uint64_t)current;
+ __uint128_t next=((__uint128_t)(*slot+1)*1000000000u+rate-1)/rate;
+ if(next>UINT64_MAX)return EOVERFLOW;
+ *wake=(uint64_t)next;return 0;
+}

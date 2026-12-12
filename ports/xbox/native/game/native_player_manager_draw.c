@@ -394,7 +394,7 @@ struct ssx3_player_presentation {
  struct ssx3_game_view_snapshot cameras,source_cameras;
  struct ssx3_native_physics_stamp latest;
  uint64_t input_row;
- unsigned submitted,source;
+ unsigned submitted,source,paused;
  struct ssx3_game_texture *targets[6],*effects[3];
  struct ssx3_renderer *renderer;
  struct ssx3_player_shadow captures[6];
@@ -582,10 +582,47 @@ static int presentation_entry(const struct ssx3_player_presentation *frame,unsig
     p->load_reset_pending||p->load_error||entry->rider.override!=(p->pose_override!=0))return ESTALE;
  if(!scene||!scene->ready||scene->pose_pending||scene->physics_history.cut!=entry->cut||
     scene->pose_origin!=entry->pose->origin||memcmp(scene->scale,entry->pose->scale,sizeof scene->scale))return ESTALE;
+ if(frame->paused)return scene->pose_snapshot==entry->pose?0:ESTALE;
  const struct ssx3_native_physics_stamp *stamp=&scene->physics_history.current.time;
  if(!scene->physics_history.current.pose||stamp->owner!=frame->current.owner||stamp->epoch!=frame->current.epoch||
     stamp->step!=frame->latest.step||stamp->legacy_tick!=frame->latest.legacy_tick||stamp->rate!=frame->current.rate)return ESTALE;
  return 0;
+}
+int ssx3_player_presentation_paused(struct ssx3_native_gameplay_state *g,struct ssx3_player_presentation **out)
+{
+ if(!g||!out||*out||!g->players||!g->process||!g->world||!g->world->render||!g->views)return EINVAL;
+ if(!g->pause_frame.stack_owned||!(g->process->camera.frame_flags&1u)||!g->scene_frame.pause_overlay||
+    g->pause_restart_inflight||g->replay_restore_active||g->replay_restore_damaged||g->module_stop_active)return EBUSY;
+ struct ssx3_player_manager *m=g->players;
+ if(m->gameplay!=g||m->frame.active||m->contact_dispatching||m->state3_pose_frame.stage)return EBUSY;
+ struct ssx3_player *roster[6]={0};int32_t count=0;
+ int e=draw_roster(m,roster,&count);if(e||!count)return e?e:ENODATA;
+ struct ssx3_player_presentation *frame=calloc(1,sizeof *frame+(size_t)count*sizeof *frame->entries);
+ if(!frame)return ENOMEM;
+ frame->paused=1;frame->input_row=g->schedule.input_row;frame->renderer=g->world->render->renderer;
+ frame->current.owner=m->physics_generation;frame->current.epoch=m->physics_epoch;frame->time.step=m->physics_steps;
+ e=ssx3_game_view_snapshot_capture(g->views,&frame->cameras);if(e)goto fail;
+ frame->source_cameras=frame->cameras;
+ for(int32_t i=0;i<count;i++){
+  struct ssx3_player *p=roster[i];
+  if(!p->scene_lifetime||p->manager_owner!=m||p->load_state!=7||p->load_reset_pending||p->load_error){e=ENODATA;goto fail;}
+  if(!ssx3_menu_scene_lifetime_retain(p->scene_lifetime)){e=EBUSY;goto fail;}
+  struct ssx3_player_presentation_entry *entry=&frame->entries[frame->count++];
+  entry->owner=p->scene_lifetime;
+  struct ssx3_menu_mesh_scene *scene=ssx3_menu_scene_lifetime_scene(entry->owner);
+  if(!scene||!scene->ready||scene->pose_pending||!(entry->pose=ssx3_menu_scene_pose_borrow(scene))){e=EAGAIN;goto fail;}
+  ssx3_player_capture_rider_pose(p,&entry->rider);entry->cut=scene->physics_history.cut;
+  e=presentation_entry(frame,(unsigned)i,p,m);if(e)goto fail;
+  struct rider_effects effects={0};
+  e=record_effects(&effects,p,g);
+  if(!e)e=capture_board_effects(frame,entry,p,&effects);
+  ssx3_player_particle_release(&effects.particles);
+  ssx3_trail_sample_release(&effects.trail);
+  if(e)goto fail;
+ }
+ *out=frame;return 0;
+fail:
+ ssx3_player_presentation_release(&frame);return e;
 }
 int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32_t numerator,uint32_t denominator,int source,
  struct ssx3_player_presentation **out,uint64_t *wake)
@@ -710,7 +747,7 @@ int ssx3_player_presentation_cameras(const struct ssx3_player_presentation *fram
 {
  if(!frame||!g||!g->views||!out||!g->world||!g->world->render)return EINVAL;
  if(frame->submitted||frame->error||frame->renderer!=g->world->render->renderer||
-    frame->input_row!=g->schedule.input_row||!g->schedule.effects)return ESTALE;
+    frame->input_row!=g->schedule.input_row||(!frame->paused&&!g->schedule.effects))return ESTALE;
  struct ssx3_game_view_snapshot actual;
  int e=ssx3_game_view_snapshot_capture(g->views,&actual);if(e)return e;
  if(actual.count!=frame->cameras.count)return ESTALE;
@@ -738,13 +775,16 @@ int ssx3_player_presentation_draw_view(struct ssx3_player_presentation *frame,st
  if(g->views->game!=g||g->views->world!=g->world)return sample_failure(frame,view,"layout",-1,-1,ESTALE);
  struct ssx3_player_manager *m=g->players;
  if(g->pause_restart_inflight||m->contact_dispatching||m->state3_pose_frame.executing||m->domain_timing.prepared||m->domain_timing.closing||m->domain_timing.input_terminal)return EBUSY;
- if((!g->schedule.active&&!g->schedule.presentation_active)||g->schedule.stage||g->schedule.running||g->schedule.row_active||g->schedule.suspended||
+ if(frame->paused&&(!g->pause_frame.stack_owned||!(g->process->camera.frame_flags&1u)||!g->scene_frame.pause_overlay))return EBUSY;
+ if((!frame->paused&&((!g->schedule.active&&!g->schedule.presentation_active)||g->schedule.suspended))||
+    g->schedule.stage||g->schedule.running||g->schedule.row_active||
     g->schedule.releasing||g->schedule.aborting||g->schedule.error||m->frame.active||m->state3_pose_frame.stage||
     g->module_stop_active||g->module_runtime_unpublished||g->replay_restore_active||g->replay_restore_damaged||
     g->update_frame.stage||g->simulation_frame.stage||g->scene_frame.stage)return EBUSY;
- if(!g->schedule.effects||!g->schedule.cameras.count||g->schedule.input_row!=frame->input_row||(!g->schedule.presentation_active&&m->domain_timing.owner!=&g->schedule)||m->gameplay!=g||
-    m->physics_generation!=frame->current.owner||m->physics_epoch!=frame->current.epoch||
-    m->physics_steps!=frame->time.step||g->schedule.committed!=frame->time.step)return sample_failure(frame,view,"schedule",-1,-1,ESTALE);
+ if(g->schedule.input_row!=frame->input_row||m->gameplay!=g||m->physics_generation!=frame->current.owner||
+    m->physics_epoch!=frame->current.epoch||m->physics_steps!=frame->time.step||
+    (!frame->paused&&(!g->schedule.effects||!g->schedule.cameras.count||g->schedule.committed!=frame->time.step||
+     (!g->schedule.presentation_active&&m->domain_timing.owner!=&g->schedule))))return sample_failure(frame,view,"schedule",-1,-1,ESTALE);
  struct ssx3_renderer_process *rp=g->process->startup->renderer_process;
  if(!rp||!rp->initialized||!rp->renderer)return ENODATA;
  struct ssx3_renderer *r=&rp->renderer->renderer;
@@ -841,6 +881,7 @@ int ssx3_player_presentation_draw_view(struct ssx3_player_presentation *frame,st
  }
  frame->cycle=r->frame_sequence;frame->submitted|=1u<<view;
  if(view+1==frame->cameras.count){
+  if(frame->paused){release_view_targets(frame);goto done;}
   struct ssx3_player_effect_history *last=g->schedule.effects;
   last->owner=frame->current.owner;last->epoch=frame->current.epoch;
   last->numerator=frame->numerator;last->denominator=frame->denominator;last->slot=frame->time.slot;

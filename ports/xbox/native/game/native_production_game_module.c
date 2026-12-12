@@ -1,6 +1,7 @@
 #include "native_gameplay_state_five.h"
 #include "native_sound_script_music.h"
 #include "native_gameplay_scene_draw.h"
+#include "native_gameplay_overlay.h"
 #include "native_production_game_module.h"
 #include "host_frame_profile.h"
 #include "host_video_settings.h"
@@ -147,6 +148,7 @@ static int update_frame(struct production_module *m,int *completed)
  if(g->update_frame.error)return g->update_frame.error;
  struct ssx3_native_game_loop *loop=p->frontend->game_loop;int e=0,advance=0,done=0;
  if(!g->update_frame.stage){
+  ssx3_gameplay_overlay_release(&g->scene_frame.pause_overlay);
   e=ssx3_gameplay_schedule_input_begin(g);if(e)return update_frame_error(g,e,(e==EAGAIN||e==EBUSY)&&!g->schedule.error);
   if(!g->schedule.active&&!g->schedule.starting&&!g->update_frame.handoff_generation&&g->schedule.frame_limit>60&&
      g->state_service.current_present&&!g->state_service.pending&&!g->state_service.entry_incomplete&&
@@ -539,6 +541,7 @@ static struct ssx3_native_game_state_result stop_step(struct ssx3_native_game_st
   if(child.cleanup_error&&!m->cleanup_error)m->cleanup_error=child.cleanup_error;
   if(!child.completed){r.native_error=e?e:EBUSY;*pending=r.native_error==EBUSY||r.native_error==EAGAIN;return r;}
  }
+ if(!m->stop_stage)ssx3_gameplay_overlay_release(&g->scene_frame.pause_overlay);
  if(!m->stop_stage&&g->scene_frame.stage){struct ssx3_sound_cancel_outcome child={0};e=ssx3_native_gameplay_scene_prepare_retire_continue(g,&child);
   module_capture_operation(m,child.operation_error);
   if(child.cleanup_error&&!m->cleanup_error)m->cleanup_error=child.cleanup_error;
@@ -759,19 +762,20 @@ static int present(struct ssx3_native_game_state *s,uint64_t *wake,int *submitte
  struct ssx3_native_game_state_result r=admit(s);if(r.native_error)return r.native_error;
  struct production_module *m=module(s);struct ssx3_native_gameplay_state *g=&m->gameplay;
  if(m->frame_error)return m->frame_error;
- if(!m->activated||m->stop_stage||(!g->schedule.active&&!g->schedule.presentation_active)||g->schedule.frame_limit<=60||g->schedule.suspended||
-    g->replay_draw_operation||g->replay_restore_active||!g->schedule.effects)return 0;
+ int paused=g->scene_frame.pause_overlay!=NULL;
+ if(!m->activated||m->stop_stage||g->schedule.frame_limit<=60||g->replay_draw_operation||g->replay_restore_active)return 0;
+ if(!paused&&((!g->schedule.active&&!g->schedule.presentation_active)||g->schedule.suspended||!g->schedule.effects))return 0;
  int e=activation_status(m);if(e)return e;
  struct ssx3_native_actor_operation operation={0};
  e=ssx3_native_actor_operation_begin(s->source_actor,&operation,NULL);if(e)return e;
  g->replay_draw_operation=&operation;
  e=ssx3_native_gameplay_scene_sample(g,g->schedule.frame_limit,1,wake);
- if(ssx3_frame_profile_enabled())ssx3_frame_profile_log("NATIVE_EXTRA_FRAME monotonic_ns=%llu physics=%u limit=%u step=%llu row=%llu submitted=%d result=%d history_error=%d\n",
+ if(ssx3_frame_profile_enabled())ssx3_frame_profile_log("NATIVE_EXTRA_FRAME monotonic_ns=%llu physics=%u limit=%u step=%llu row=%llu submitted=%d result=%d history_error=%d paused=%d\n",
   (unsigned long long)ssx3_frame_profile_clock(CLOCK_MONOTONIC),g->schedule.physics_hz,g->schedule.frame_limit,
-  (unsigned long long)g->schedule.committed,(unsigned long long)g->schedule.input_row,!e,e,g->schedule.presentation_error);
+  (unsigned long long)g->schedule.committed,(unsigned long long)g->schedule.input_row,!e,e,g->schedule.presentation_error,paused);
  if(!e)*submitted=1;
  else if((e==EBUSY||e==EAGAIN||e==ESTALE||e==ENODATA||e==ENOTSUP)&&!g->production_draw_error){
-  if(g->schedule.presentation_error)*wake=0;
+  if(!paused&&g->schedule.presentation_error)*wake=0;
   e=0;
  }
  g->replay_draw_operation=NULL;

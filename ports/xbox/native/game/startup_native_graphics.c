@@ -53,7 +53,7 @@ struct ssx3_startup_native_graphics_producer {
  uint64_t draw_factory,draw_resource;uint32_t draw_color,draw_stage;
  unsigned vector_failure_valid;ssx3_native_graphics_outcome vector_failure;
  struct operation op;
- struct image_profile_totals image_profile[SSX3_IMAGE_AA_CLOSE+1];
+ struct image_profile_totals image_profile[SSX3_IMAGE_TARGETS+1];
 };
 struct ssx3_startup_native_graphics_loan {
  ssx3_startup_native_graphics_loan **owner;
@@ -1599,7 +1599,8 @@ static ssx3_native_graphics_outcome image_call_profiled(
  ssx3_startup_native_graphics_producer *p, struct ssx3_native_image_call *q,struct image_profile_observation *profile)
 {
  if(!producer_owner(p)||!q)return result(SSX3_NATIVE_GRAPHICS_ARGUMENT);
- if(q->operation>SSX3_IMAGE_AA_CLOSE ||
+ if(q->operation>SSX3_IMAGE_TARGETS ||
+    (q->operation==SSX3_IMAGE_TARGETS&&(!q->targets||q->targets->acquired||q->targets->released||q->targets->switched)) ||
     (q->operation==SSX3_IMAGE_AA_BEGIN&&(!q->color_surface||q->aa_index>=2||(q->aa_mode!=1&&q->aa_mode!=2))) ||
     ((q->operation==SSX3_IMAGE_COPY_COLOR)&&(!q->readback_transfer||!q->color_surface||!q->depth_surface)) ||
     ((q->operation==SSX3_IMAGE_READBACK||q->operation==SSX3_IMAGE_READBACK_FINISH||q->operation==SSX3_IMAGE_READBACK_CLOSE)&&(!q->readback_transfer||!q->color_surface)) ||
@@ -1634,6 +1635,10 @@ static ssx3_native_graphics_outcome image_call_profiled(
   pthread_mutex_unlock(&c->mutex);return result(SSX3_NATIVE_GRAPHICS_BUSY);
  }
  if(c->host_closed&&!cleanup){pthread_mutex_unlock(&c->mutex);return host_closed();}
+ if(q->operation==SSX3_IMAGE_TARGETS&&(c->native_image_refs>UINT64_MAX-2||
+    c->native_image_refs<(uint64_t)!!q->targets->previous_color+!!q->targets->previous_depth)){
+  pthread_mutex_unlock(&c->mutex);return result(SSX3_NATIVE_GRAPHICS_STATE);
+ }
  q->back_index=p->color;
  profile->source_start=ssx3_frame_profile_now();profile->transported=1;
  memset(&c->display_query,0,sizeof c->display_query);request_enqueued_locked(c);
@@ -1654,6 +1659,8 @@ static ssx3_native_graphics_outcome image_call_profiled(
  if ((q->operation==SSX3_IMAGE_CREATE||q->operation==SSX3_IMAGE_ADOPT_DEFAULT) &&
      !had_texture && q->texture_slot && *q->texture_slot) ++c->native_image_refs;
  if ((q->operation==SSX3_IMAGE_RETAIN||q->operation==SSX3_IMAGE_SURFACE_RETAIN) && !q->status) ++c->native_image_refs;
+ if(q->operation==SSX3_IMAGE_TARGETS)c->native_image_refs+=q->targets->acquired;
+ if(q->operation==SSX3_IMAGE_TARGETS)c->native_image_refs-=q->targets->released;
  if (q->operation==SSX3_IMAGE_LEVEL && !had_surface && q->surface_slot && *q->surface_slot) ++c->native_image_refs;
  if (q->operation==SSX3_IMAGE_RELEASE && had_texture && !*q->texture_slot) --c->native_image_refs;
  if (q->operation==SSX3_IMAGE_SURFACE_RELEASE && had_surface && !*q->surface_slot) --c->native_image_refs;
@@ -1908,7 +1915,7 @@ ssx3_native_graphics_outcome ssx3_startup_native_graphics_image_call(
  ssx3_startup_native_graphics_producer *p,struct ssx3_native_image_call *q)
 {
  struct image_profile_observation observation={0};
- int collect=ssx3_frame_profile_enabled()&&producer_owner(p)&&q&&(unsigned)q->operation<=SSX3_IMAGE_AA_CLOSE;
+ int collect=ssx3_frame_profile_enabled()&&producer_owner(p)&&q&&(unsigned)q->operation<=SSX3_IMAGE_TARGETS;
  unsigned operation=collect?(unsigned)q->operation:0;
  ssx3_native_graphics_outcome outcome=image_call_profiled(p,q,&observation);
  if(collect){
@@ -1933,7 +1940,7 @@ void ssx3_startup_native_graphics_profile_snapshot(ssx3_startup_native_graphics_
 {
  if(!ssx3_frame_profile_enabled()||!producer_owner(p))return;
  struct ssx3_frame_profile_stamp now=ssx3_frame_profile_now();
- for(unsigned i=0;i<=SSX3_IMAGE_AA_CLOSE;i++){
+ for(unsigned i=0;i<=SSX3_IMAGE_TARGETS;i++){
   struct image_profile_totals *t=&p->image_profile[i];if(t->source_calls==t->reported_calls)continue;
   ssx3_frame_profile_log("NATIVE_IMAGE_TOTALS core=%llu core_generation=%llu factory=%llu renderer=%llu cycle=%u operation=%u monotonic_ns=%llu source_calls=%llu source_wall_valid=%llu source_cpu_valid=%llu source_wall_ns=%llu source_cpu_ns=%llu main_calls=%llu main_wall_valid=%llu main_cpu_valid=%llu main_wall_ns=%llu main_cpu_ns=%llu status_nonzero=%llu transport_errors=%llu main_status_nonzero=%llu packets=%llu\n",
    (unsigned long long)(uintptr_t)p->core,(unsigned long long)p->core->generation,(unsigned long long)p->factory,(unsigned long long)(uintptr_t)renderer,cycle,i,(unsigned long long)now.wall_ns,

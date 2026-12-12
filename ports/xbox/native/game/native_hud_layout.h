@@ -7,4 +7,5 @@ struct ssx3_hud_layout {
  int8_t horizontal,vertical,sort,flags;
 };
 const struct ssx3_hud_layout *ssx3_hud_layouts(unsigned active_views);
+void ssx3_hud_layout_wide(struct ssx3_hud_layout [80],unsigned,float);
 #endif

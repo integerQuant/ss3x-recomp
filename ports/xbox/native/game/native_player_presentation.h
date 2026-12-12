@@ -4,6 +4,10 @@
 #include "native_physics_stamp.h"
 struct ssx3_native_gameplay_state;
 struct ssx3_player_presentation;
+struct ssx3_rider_pose;
+struct ssx3_player;
+void ssx3_player_capture_rider_pose(const struct ssx3_player *,struct ssx3_rider_pose *);
+int ssx3_player_presentation_paused(struct ssx3_native_gameplay_state *,struct ssx3_player_presentation **);
 struct ssx3_player_effect_history;
 void ssx3_player_effect_history_release(struct ssx3_player_effect_history **);
 int ssx3_player_effect_history_publish(struct ssx3_native_gameplay_state *);

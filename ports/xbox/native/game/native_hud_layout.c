@@ -167,3 +167,29 @@ static const struct ssx3_hud_layout layouts[2][80]={
 };
 const struct ssx3_hud_layout *ssx3_hud_layouts(unsigned active_views)
 {return layouts[active_views==1?0:1];}
+
+void ssx3_hud_layout_wide(struct ssx3_hud_layout out[80],unsigned views,float margin)
+{
+ const struct ssx3_hud_layout *base=ssx3_hud_layouts(views);
+ for(unsigned i=0;i<80;i++){
+  out[i]=base[i];
+  if(!(margin>0.0f))continue;
+  int x=base[i].position[0],y=base[i].position[1];
+  float delta=0.0f;
+  if(views==1){
+   if(x<=160)delta=-margin-40.0f;
+   else if(x>=480)delta=margin+40.0f;
+   if(delta!=0.0f){
+    if(y<=100||i==49||i==50)out[i].position[1]=y-40;
+    else if(y>=450)out[i].position[1]=y+40;
+   }
+   if(i==52){out[i].position[1]=210;out[i].size[1]=220;}
+  }else if(views==2){
+   if(x<=80)delta=-margin;
+   else if(x<240)delta=-margin*0.5f;
+  }
+  if(delta<INT16_MIN-x)out[i].position[0]=INT16_MIN;
+  else if(delta>INT16_MAX-x)out[i].position[0]=INT16_MAX;
+  else out[i].position[0]=(int16_t)(x+(int)(delta+(delta<0.0f?-0.5f:0.5f)));
+ }
+}

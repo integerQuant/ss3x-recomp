@@ -38,9 +38,7 @@ struct ssx3_graphics {
     struct ssx3_native_surface *color_target, *depth_target;
     struct ssx3_native_surface *readback_surface,*copy_destination;
     struct ssx3_vk_transfer readback_transfer;
-    struct ssx3_native_surface *clear_color_hold, *clear_depth_hold;
     struct ssx3_native_surface *pending_color, *pending_depth, *retired_color, *retired_depth;
-    struct ssx3_native_surface *temporary_surface;
     unsigned clear_active;
     /* Outcome of the current real cleanup pass, not a gameplay reset. */
     unsigned cleanup_active,cleanup_retryable;

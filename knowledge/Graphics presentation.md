@@ -769,6 +769,41 @@ second-physics-phase refusal and cleanup outcome are recorded in
 [gameplay status](Gameplay%20status.md). No further game launch is authorized.
 Successful return/reentry and correct geometry remain open.
 
+## Circuit profile and render targets
+
+The December 12 owner run at 09:56 used 1920 × 1080, 90 Hz physics and a
+144 FPS limit. Counting full seconds with at least 50 completed steps and
+50 aligned views, Vulkan accepted 132.9 frames per second on average. The
+range was 78–140. These figures precede this change.
+
+| Accepted frames per second | Seconds | Median render time outside present | Median draw batches |
+| --- | ---: | ---: | ---: |
+| Up to 105 | 12 | 8.52 ms | 11 |
+| At least 125 | 228 | 3.42 ms | 4 |
+
+Restricting the slower group to at least 80 steps left 11 seconds. Median
+physics step time was 0.36 ms. Median target changes rose from one to six.
+Surface retain and release each cost over 0.7 ms per frame on the calling
+thread. Batch drawing cost 4.55 ms including the GPU wait.
+
+The [graphics owner](../ports/xbox/native/game/native_graphics_owner.c)
+flushes queued draws before a target change. One Main call can now acquire
+the next surfaces, read dimensions and release the old pair. A texture
+target transfers its level directly. Unchanged bindings can keep their
+leases. Normal clears keep the bound pair until completion and close on
+Main after capture settles. The explicit live display setup and cleanup
+paths retain their separate finish and close steps. The offscreen Vulkan
+check exercised repeated changes, same-surface retention and final release.
+
+The [game loop](../ports/xbox/native/game/native_game_loop.c) now schedules
+presentation while physics is suspended. The pause screen retains its UI
+commands for the current update. Extra frames redraw the world with current
+cameras, published rider poses and effect samples. They leave simulation,
+input and menu logic on their existing clocks. Movie transitions and
+unavailable snapshots can still decline a redraw. The local launcher reports
+pause captures, extra submissions and Vulkan acceptance separately. Compare
+the next owner profile at the same settings before claiming an FPS gain.
+
 ## High-refresh draw costs
 
 The last owner race before the window pacing change had a median of 688

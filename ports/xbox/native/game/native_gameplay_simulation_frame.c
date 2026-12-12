@@ -264,7 +264,7 @@ static int ssx3_gameplay_simulation_frame_run(struct ssx3_native_gameplay_state 
       (!g->state_thirteen.error&&g->state_thirteen.stage==7))&&!g->course_restart.error&&g->course_restart.pending)))return e;return simulation_error(g,e);}
   g->simulation_frame.stage=3;}
  if(g->simulation_frame.stage==3){SIMULATION_TIMING(3);if(g->simulation_frame.prior_three){e=ssx3_game_effect_bucket_merge(&g->process->effect_buckets,1);if(e)return simulation_error(g,e);}g->simulation_frame.stage=4;}
- if(g->simulation_frame.stage==4){SIMULATION_TIMING(4);if(!(g->process->camera.frame_flags&1u)){e=ssx3_native_replay_frame(g->replay,g);if(e){if((e==EBUSY||e==EAGAIN)&&g->replay->timeline&&!g->replay->timeline->error)return e;return simulation_error(g,e);}}g->simulation_frame.stage=25;}
+ if(g->simulation_frame.stage==4){SIMULATION_TIMING(4);if(!(g->process->camera.frame_flags&1u)){e=ssx3_native_replay_frame(g->replay,g);if(e){if((e==EBUSY||e==EAGAIN)&&g->replay->timeline&&(!g->replay->timeline->error||g->replay->timeline->recovering_loop))return e;return simulation_error(g,e);}}g->simulation_frame.stage=25;}
  if(g->simulation_frame.stage==25){SIMULATION_TIMING(25);g->simulation_frame.stage=(!ssx3_native_replay_skip_simulation(g->replay)&&!(g->process->camera.frame_flags&8u))?27:5;}
  if(g->simulation_frame.stage==27){SIMULATION_TIMING(27);e=simulation_script(g);if(e){struct ssx3_script_course *c=&g->script_channels->course;
    if((e==EBUSY||e==EAGAIN)&&c->phase_end_waiting&&!c->frame_error&&!c->phase_end_abort_error&&!c->phase_end_operation_error&&!c->phase_end_cleanup_error)return e;
