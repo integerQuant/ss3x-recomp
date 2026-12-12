@@ -168,7 +168,8 @@ chase camera constructors. The native [camera factory](../ports/xbox/native/game
 rejected those aliases. Both admission and creation now resolve them,
 including the standard chase camera for zero. Failures record the camera
 and step. Check the crossing and return from results in an owner run.
-Other camera classes still require their own implementations.
+Two other Snow Jam triggers request [Look Back and Idle](Implementation%20gaps.md#replay-cameras).
+Both remain unsupported. They are separate from this crossing.
 
 ## Three-step disturbance in flight
 

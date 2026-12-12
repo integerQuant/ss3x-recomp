@@ -318,6 +318,8 @@ internal rendering defaults to 2× 4:3, with live resolution and explicit 4:3/16
 - [ ] PC13af — Retain the [intro and countdown comparison](Gameplay%20status.md#independent-timing) for the owner run after compact mesh uploads. Confirm [Next Event](Known%20behavior.md#next-event-during-results-playback) after timed playback and review rider continuity. Compare High and Maximum terrain. Check pause spacing and cleanup on exit from a paused countdown.
 - [x] PC13ag — Extend [shadow distance](Graphics%20presentation.md#rider-shadow-distance), depth test world lights and correct the [animated particle trajectory](Graphics%20presentation.md#animated-particles). Both optimized builds, pose and offscreen Vulkan checks passed.
 - [ ] PC13ah — Check distant shadows and landing contact, partial light occlusion at different resolutions, and Snow Jam fireworks with the owner. Compare [intro timing](Gameplay%20status.md#independent-timing) against the 143.5 FPS baseline.
+- [x] PC13ai — Compare the [Xbox shader registrations](Implementation%20gaps.md#shader-coverage), native draw families, camera dispatch, scripts and assets. Ten bounded Terra 6.1 reviews and Main’s frontend and caller review covered static evidence only.
+- [ ] PC13aj — Implement [Replay cameras](Implementation%20gaps.md#replay-cameras) for Look Back, Idle, Lazy and Direction N. Cover target selection, resets, motion, blending, overrides, cancellation and release. Qualify real crossings and return to the preferred camera.
 - [ ] PC14 — **Open:** later authorized cross-rate physics/gameplay/Replay/media and overload/lifecycle qualification; earlier ownership and deadline evidence are scoped components, with no cross-rate gameplay qualification.
 
 ## Foreseen work and historical mapping
