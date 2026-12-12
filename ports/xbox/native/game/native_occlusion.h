@@ -2,6 +2,9 @@
 #define SSX3_NATIVE_OCCLUSION_H
 #include "native_renderer_internal.h"
 #include "native_command_banks.h"
+struct ssx3_vk_runtime_draw_request;
+float ssx3_native_occlusion_density(const struct ssx3_vk_runtime_draw_request *,unsigned);
+float ssx3_native_occlusion_fraction(const struct ssx3_game_query_slot *,int32_t);
 void ssx3_renderer_occlusion_slots_initialize(struct ssx3_renderer *);
 int ssx3_renderer_occlusion_pools_open(struct ssx3_renderer *);
 void ssx3_renderer_occlusion_pools_close(struct ssx3_renderer *);

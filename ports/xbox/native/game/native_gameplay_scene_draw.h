@@ -27,6 +27,7 @@ struct ssx3_lens_banks {
  unsigned sampled[2],source[2],offset,selected,valid;
  uint32_t cycle;
 };
+uint32_t ssx3_lens_marker_raster(uint32_t);
 int ssx3_lens_banks_select(struct ssx3_lens_banks *,unsigned,uint32_t,unsigned);
 int ssx3_lens_banks_tail(struct ssx3_lens_banks *,unsigned,unsigned *);
 struct ssx3_renderer;

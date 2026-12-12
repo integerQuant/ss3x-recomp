@@ -51,8 +51,8 @@ _Static_assert(sizeof(struct ssx3_vk_patch_uniforms)==320 && offsetof(struct ssx
  offsetof(struct ssx3_vk_patch_uniforms,lighting_constant)==112 && offsetof(struct ssx3_vk_patch_uniforms,uv_scale_offset)==272 &&
  offsetof(struct ssx3_vk_patch_uniforms,blend)==304,"native terrain uniform layout");
 _Static_assert(sizeof(struct ssx3_vk_animated_point_vertex)==40 &&
- offsetof(struct ssx3_vk_animated_point_vertex,target_seed)==16 &&
- offsetof(struct ssx3_vk_animated_point_vertex,motion_seed)==28 &&
+ offsetof(struct ssx3_vk_animated_point_vertex,velocity_seed)==16 &&
+ offsetof(struct ssx3_vk_animated_point_vertex,position_seed)==28 &&
  offsetof(struct ssx3_vk_animated_point_vertex,sequence)==36,"native particle vertex layout");
 _Static_assert(sizeof(struct ssx3_vk_particle_track_uniforms)==2496 &&
  offsetof(struct ssx3_vk_particle_track_uniforms,linear_track)==416 &&

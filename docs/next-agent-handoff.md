@@ -9,20 +9,21 @@ and unrelated sky documentation. Local commits only.
 
 ## Current checkpoint
 
-The optimized Debug build restores [rider shadows](../knowledge/Known%20behavior.md#missing-rider-shadows)
-and reduces [mesh decoding and uploads](../knowledge/Graphics%20presentation.md#rider-mesh-uploads).
-Both builds and scoped pose, morph and renderer checks passed. The
-debug launcher reports the draw mix and vertex counts by event phase.
-No gameplay was run for this change.
+The owner reports smooth play at the latest [timing checkpoint](../knowledge/Gameplay%20status.md#independent-timing).
+The optimized Debug build extends [shadow reach](../knowledge/Graphics%20presentation.md#rider-shadow-distance),
+tests world lights against depth and corrects the animated particle
+trajectory. Both builds and scoped pose and Vulkan checks passed.
+The debug summary includes projected patches, billboards and animated
+points. No gameplay was run for this change.
 
 ## Next checkpoint
 
-Check body and board shadows on snow and in the air. Compare [intro timings](../knowledge/Gameplay%20status.md#independent-timing)
-and rider placement at Snow Jam and Metro City with countdown.
-The last two longer intros reused all five opponent shadows per extra
-view but remained below 144 FPS. Inspect frame CPU, Vulkan batch time,
-draw counts and vertex traffic. Compare High and Maximum, then 4K deadlines
-up to 400 FPS. Review pause spacing, resume and paused countdown shutdown.
+Check [Snow Jam fireworks](../knowledge/Known%20behavior.md#audible-fireworks-without-a-visible-burst)
+at the first ramp and after restart. Check lights behind scenery as the camera
+moves. Check distant and airborne shadows, including below bridges.
+Compare the intro and countdown with 143.5 and 143.7 FPS at 90 Hz.
+Review High and Maximum terrain, 4K deadlines up to 400 FPS, pause
+spacing, resume and paused countdown shutdown.
 
 Check [Next Event](../knowledge/Known%20behavior.md#next-event-during-results-playback)
 after timed playback with moving objects. Confirm a second race and cleanup.

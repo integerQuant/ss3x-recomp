@@ -763,9 +763,7 @@ static int lens_read_visibility(struct ssx3_renderer *r,struct cc370_lens_entry 
   if(!ssx3_graphics_resolve_query(r->graphics,slot))return EIO;
   if(!slot->available){*pending=1;return 0;}
  }
- float count=ssx3_native_original_u32_f32(slot->samples);
- float denominator=ssx3_native_original_i32_f32(entry->samples);
- *value=ssx3_native_original_div_f32(count,denominator);slot->state=0;return 0;
+ *value=ssx3_native_occlusion_fraction(slot,entry->samples);slot->state=0;return 0;
 }
 int ssx3_lens_banks_select(struct ssx3_lens_banks *banks,unsigned physical,uint32_t cycle,unsigned sampled)
 {
@@ -806,9 +804,7 @@ static void cc370_lens_frame(void *context)
    if(!entry->owner){ssx3_renderer_native_fail(r);return;}
    float value;int pending;int error=lens_read_visibility(r,entry,&value,&pending);
    if(error){ssx3_renderer_native_fail(r);return;}
-   if(pending){struct cc370_lens_entry *previous=&lens->entries[other*256u+i];
-    if(!previous->owner){ssx3_renderer_native_fail(r);return;}value=previous->owner->visibility[view];}
-   entry->owner->visibility[view]=value;
+   if(!pending)entry->owner->visibility[view]=value;
   }
  }
 }
@@ -1039,6 +1035,10 @@ static int lens_draw_sun(struct ssx3_native_gameplay_state *g,unsigned view,stru
  if(!ok||ssx3_renderer_has_error(r))return lens->draw_error=r->native_error?r->native_error:EIO;
  return 0;
 }
+uint32_t ssx3_lens_marker_raster(uint32_t raster)
+{
+ return (raster&~(0x1c0000u|0x18000u|0x7f80u|0x7cu))|0x40000u|0x20000u|0xa00u|0x1cu;
+}
 static int lens_draw_markers(struct ssx3_native_gameplay_state *g,unsigned view,struct lens_projection *sample)
 {
  if(!g||!g->lens||!g->views)return EINVAL;
@@ -1047,8 +1047,9 @@ static int lens_draw_markers(struct ssx3_native_gameplay_state *g,unsigned view,
  int32_t bank=r->frame_number%2;if(bank<0)return ERANGE;
  struct ssx3_render_state *prior=r->current_draw_state;prior[1]=prior[0];r->current_draw_state=prior+1;
  struct ssx3_render_state *state=r->current_draw_state;*state=r->globals->default_state;
- state->raster|=0x20000u;state->sort_mode=(state->sort_mode&0xfeffffffu)|0x02000000u;
- state->sort_mode&=0xff00001fu;state->raster=(state->raster&0xffffff9fu)|0x1cu;
+ state->raster=ssx3_lens_marker_raster(state->raster);
+ state->sort_mode=(state->sort_mode&0xfeffffffu)|0x02000000u;
+ state->sort_mode&=0xff00001fu;
  state->sort_mode=(state->sort_mode&0x03ffffffu)|0x1c000000u;
  unsigned index=lens->banks.selected*2u+view;
  unsigned count=sample?sample->count:lens->per_view_count[index];
@@ -1067,8 +1068,6 @@ static int lens_draw_markers(struct ssx3_native_gameplay_state *g,unsigned view,
    float inverse=ssx3_native_original_div_f32(1.0f,length);
    for(unsigned k=1;k<4;k++)color[k]=ssx3_native_original_mul_f32(inverse,color[k]);
   }
-  state->raster=(state->raster&~0x1c0000u)|(entry->onscreen?0x100000u:0x40000u);
-  state->raster&=~0x18000u;state->raster=(state->raster&~0x7f80u)|0xa00u;
   order=ssx3_native_original_compare_f32(color[0],0.0f);
   if(order==SSX3_NUM_LESS||order==SSX3_NUM_EQUAL)continue;
   float radius=0;uint32_t kind=marker->flags&0x70u;

@@ -36,7 +36,7 @@ struct ssx3_graphics {
     uint64_t profile_cache_hits,profile_cache_misses,profile_cache_evictions;
     unsigned profile_cache_max;
     struct {
-        unsigned mesh,shadow,grid,patch;
+        unsigned mesh,shadow,grid,patch,projected,billboards,animated,points;
         uint64_t vertices,skipped;
     } frame_geometry;
     struct ssx3_native_surface *color_target, *depth_target;

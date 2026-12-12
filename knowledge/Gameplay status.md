@@ -2,6 +2,16 @@
 
 ## Independent timing
 
+With [compact mesh uploads](Graphics%20presentation.md#rider-mesh-uploads)
+and 90 Hz physics, the owner reported smooth play. At 3840×2160 with
+2× SSAA, Vulkan accepted 144.0 FPS over 39 full racing seconds, with
+a 7.07 ms 95th percentile interval and no missed deadlines in that sample.
+The 8.14-second intro averaged 143.5 FPS and countdown averaged 143.7.
+An extra intro view had a median 995 draws and 17,955 submitted mesh
+vertices, skipping 23,352 vertices before upload. All five opponent
+shadows were reused on each of 680 extra intro views. These measurements
+precede the [world effects changes](Graphics%20presentation.md#rider-shadow-distance).
+
 With [opponent shadow reuse](Graphics%20presentation.md#starting-wall-draw-cost),
 two 90 Hz intros averaged 134.8 FPS over 5.50 seconds and 136.4 FPS over
 8.56 seconds. The 95th percentile intervals were 8.75 and 8.56 ms.
@@ -144,13 +154,12 @@ Physical feedback, disconnect/reconnect and complete normal shutdown remain open
   in world BC mip chains, terrain interpolation, material uniforms, sampler state,
   default mip bias or framebuffer submission order. Non-native window scaling preserves 4:3
   with nearest-neighbor sampling; it does not establish the cause of the squares.
-- Snow Jam's missing first-ramp firework is traced through authentic start-fire
-  trigger, timer and pop-object programs. Two native particle producers placed
-  lifetime origin and step into incorrect shader constants. For the authored
-  zero-step firework this made the visibility gate zero and clipped every point.
-  Both animated-point and track producers now match the original constant layout;
-  the shaders and effect timing are unchanged. Source review and production-title
-  compilation passed; visible in-game behavior remains unqualified.
+- Snow Jam's first-ramp trigger starts a timer that launches six pop
+  emitters in three groups. The zero-width preset needs a fixed lifetime
+  gate of 2.25. Both particle producers now send the correct constants.
+  The [animated shader](Graphics%20presentation.md#animated-particles)
+  also keeps position separate from velocity. Check the burst against
+  the sound in an owner run, including after a restart.
 - Uber animations require holding the combo by owner report. The original and
   native trick-state implementations both permit release after Uber entry and
   share the earlier held-combo entry condition. No supported latch correction

@@ -26,6 +26,8 @@
 #include "native_particle_noise.h"
 #include "native_player_shadow.h"
 #include "native_renderer.h"
+#include "native_occlusion.h"
+#include "gpu_vulkan_runtime_draw.h"
 #include "native_menu_physics_pose.h"
 #include "native_menu_scene_pose.h"
 #include "native_mesh_palette_asset.h"
@@ -271,6 +273,15 @@ static int frame_timing(void)
 }
 static int lens_timing(void)
 {
+ struct ssx3_vk_runtime_draw_request q={.logical_width=640,.logical_height=480,.viewport={0,0,640,480,0,1}};
+ struct ssx3_game_query_slot slot={.samples=32,.samples_per_pixel=ssx3_native_occlusion_density(&q,1)};
+ if(ssx3_native_occlusion_fraction(&slot,128)!=0.25f)return 0;
+ q.viewport.width=3840;q.viewport.height=2160;q.projection_x_scale=0.75f;
+ slot.samples_per_pixel=ssx3_native_occlusion_density(&q,4);
+ slot.samples=32*81;
+ if(ssx3_native_occlusion_fraction(&slot,128)!=0.25f)return 0;
+ slot.samples=129*81;if(ssx3_native_occlusion_fraction(&slot,128)!=1.0f)return 0;
+ slot.samples=0;if(ssx3_native_occlusion_fraction(&slot,128)!=0.0f)return 0;
  const unsigned rates[]={60,90,120,144,165,180,240,400};
  for(unsigned rate=0;rate<sizeof rates/sizeof rates[0];rate++){
   struct ssx3_lens_banks banks={.source={0,1}};
@@ -606,6 +617,16 @@ static int rider_sampling(void)
     shadow.draw_viewport[0]!=64||shadow.draw_viewport[1]!=64)return 0;
  for(unsigned i=0;i<16;i++)if(!isfinite(shadow.draw_capture[i])||!isfinite(shadow.draw_texture[i])||
     !isfinite(shadow.draw_projection[i]))return 0;
+ float receiver[3]={4,0.5f,0};
+ if(ssx3_native_box_visibility(receiver,receiver,shadow.draw_projection)==1)return 0;
+ receiver[2]=-8900;
+ if(ssx3_native_box_visibility(receiver,receiver,shadow.draw_projection)==1)return 0;
+ receiver[0]=1000;
+ if(ssx3_native_box_visibility(receiver,receiver,shadow.draw_projection)!=1)return 0;
+ receiver[0]=4;receiver[2]=-9100;
+ if(ssx3_native_box_visibility(receiver,receiver,shadow.draw_projection)!=1)return 0;
+ receiver[2]=4;
+ if(ssx3_native_box_visibility(receiver,receiver,shadow.draw_projection)!=1)return 0;
  shadow.bone_indices[5]=6;
  if(ssx3_player_shadow_prepare_pose(&shadow,matrices,6,1,3,sample.up,0.25f)!=ENODATA||shadow.draw_prepared)return 0;
  return ssx3_player_shadow_prepare_pose(&shadow,matrices,6,-1,3,sample.up,0.25f)==EINVAL;

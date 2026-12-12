@@ -3,7 +3,7 @@
 #include <stdint.h>
 /* Two genuine streams: generated float values and the generated index value. */
 struct ssx3_vk_animated_point_vertex {
-    float color_seed[4], target_seed[3], motion_seed[2];
+    float color_seed[4], velocity_seed[3], position_seed[2];
     int16_t sequence;
     uint16_t padding;
 };

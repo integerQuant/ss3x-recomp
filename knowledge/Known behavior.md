@@ -205,9 +205,26 @@ surface unchanged.
 [Shadow capture](../ports/xbox/native/game/native_player_manager_draw.c)
 now uses the original [rider strength](../ports/xbox/native/game/native_player_shadow.c)
 for both regular and sampled poses. Bindings and board flex retain their
-mode-dependent value. Both use the same original geometry and terrain
-projection. Confirm contact, the airborne silhouette and the start wall
-in an owner run.
+mode-dependent value. Both share the [longer projection](Graphics%20presentation.md#rider-shadow-distance).
+Check snow contact, high jumps, wall shots and distant opponents in an owner run.
+
+## Lights showing through scenery
+
+On-screen [light markers](../ports/xbox/native/game/native_gameplay_owner.c)
+used a previous visibility result to brighten the sprite and bypassed
+the scene depth comparison. Even a narrow visible part could light the
+entire sprite. The renderer now tests each fragment against the current
+scene and uses [scaled coverage](Graphics%20presentation.md#light-visibility)
+for the glow. Check partial cover and camera movement past solid objects.
+
+## Audible fireworks without a visible burst
+
+The owner heard the sound but saw no burst. The animated vertex
+shader used the emitter's world position as a velocity. This
+could send the burst outside the area the camera and culling code expect.
+The [particle calculation](Graphics%20presentation.md#animated-particles)
+now follows the same trajectory as the bounds. Verify the first ramp
+and repeat after a restart.
 
 ## Starting wall riders
 
@@ -413,11 +430,8 @@ last changes and live recovery remains open.
   rejected behavior whose Sound/camera/transition dependencies now exist. Use real
   playback and source weights/order; retain capture-backing and absent-owner guards.
   [Gameplay frames](Gameplay%20frames.md#script-event-coordination) owns the contract.
-- Restore particle lifetime origin and step to their original shader constants
-  in both animated-point and track producers. Their misplaced fields made the
-  identified Snow Jam firework's zero-step gate zero, clipping its particles.
-  Authored effects and shader arithmetic stay unchanged. [Gameplay status](Gameplay%20status.md#current-owner-observations-and-source-boundary)
-  owns the trace and qualification limit.
+- Preserve both original particle lifetime constants and the distinction
+  between launch position and velocity. See [Snow Jam fireworks](#audible-fireworks-without-a-visible-burst).
 - Apply the original track-length rejection before the empty-segment guard in
   ordinary reselection and non-icon recovery. This safely skips candidates that
   cannot provide nearest coordinates. The icon branch remains guarded; no

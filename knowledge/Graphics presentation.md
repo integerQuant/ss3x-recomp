@@ -830,6 +830,44 @@ view. Countdown used 651 draws and 0.53 ms. In the second pair the
 counts were 975 and 577. The debug summary now separates mesh, shadow,
 terrain and patch draws and reports mesh vertices submitted and skipped.
 
+## Rider shadow distance
+
+The [shared pose calculation](../ports/xbox/native/game/native_player_manager_draw.c)
+projects from the feet down to 9,000 game units, about 90 metres.
+The previous far limit was 3,000. Near contact, texture width, capture
+resolution and rider visibility rules are unchanged. The [projected terrain shader](../ports/xbox/runtime/shaders/vulkan/native_grid.vert)
+uses half the camera distance for shadow fading, doubling its range.
+Terrain color and the rest of the atmosphere retain their own fog curves.
+Only drawn terrain patches can receive a shadow.
+
+## Light visibility
+
+Both regular and sampled [marker draws](../ports/xbox/native/game/native_gameplay_owner.c)
+use less-or-equal depth testing without writing depth. The screen-space
+sun overlay retains its own draw state. Each [query slot](../ports/xbox/native/game/native_occlusion.c)
+records physical samples per logical pixel from its viewport, horizontal
+projection scale and attachment sample count. The resulting fraction
+stays between zero and one. Pending markers keep their own brightness
+when the list changes order.
+
+## Animated particles
+
+The [emitter](../ports/xbox/native/game/native_particle_emitter_draw.c)
+and [grid children](../ports/xbox/native/game/native_grid_class0_owner.c)
+pass the same curve data to the [animated point shader](../ports/xbox/runtime/shaders/vulkan/native_animated_points.vert).
+Three random inputs vary velocity. Two vary the world position, whose
+last basis vector carries the time slope. The trajectory polynomial uses
+the difference between destination velocity and sampled velocity.
+The previous shader had reversed the two groups. The [CPU bounds](../ports/xbox/native/game/native_particle_curve.c)
+and separate particle track shaders already used the intended grouping.
+
+An offscreen Vulkan check reads back one translated point at its
+expected pixel and counts no samples at expiry. It also checks a
+billboard on both sides of a depth surface and the projected terrain
+fade. The debug summary counts projected patches, billboards and
+animated points per event phase. Other emitters share these draws, so
+counts alone cannot establish whether a particular firework appeared.
+
 ## Rider mesh uploads
 
 Each part formerly decoded the entire vertex stream up to its highest

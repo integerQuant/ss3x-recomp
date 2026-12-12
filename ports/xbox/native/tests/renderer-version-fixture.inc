@@ -1,4 +1,6 @@
 #include "native_render_frame_version.h"
+#include "native_gameplay_scene_draw.h"
+#include "native_renderer.h"
 #include "gpu_gl_surface.h"
 #include "native_renderer_images.h"
 #include "native_renderer_clear.h"
@@ -237,6 +239,93 @@ static void check_render_redraw(struct ssx3_vk_context *context)
  assert(ssx3_native_render_frame_version_close(&frame)==SSX3_VK_OK);
  assert(ssx3_vk_runtime_pipeline_cache_close(context,&cache)==SSX3_VK_OK);
 }
+static uint64_t effect_samples(struct ssx3_vk_context *context,struct ssx3_vk_runtime_pipeline_cache **cache,
+ const struct ssx3_vk_runtime_draw_target *target,const struct ssx3_vk_runtime_draw_request *q)
+{
+ struct ssx3_vk_runtime_draw_batch *batch=NULL;
+ uint64_t samples=0;unsigned available=0;
+ assert(!ssx3_vk_runtime_draw_batch_open(context,cache,&batch,target));
+ assert(!ssx3_vk_runtime_draw_batch_append(context,batch,q));
+ assert(!ssx3_vk_runtime_draw_batch_submit(context,batch));
+ assert(!ssx3_vk_runtime_draw_batch_wait(context,batch));
+ assert(!ssx3_vk_runtime_draw_batch_visibility(context,batch,0,&samples,&available)&&available);
+ assert(!ssx3_vk_runtime_draw_batch_close(context,&batch));
+ return samples;
+}
+static void check_world_effects(struct ssx3_vk_context *context)
+{
+ struct ssx3_vk_image color={0},texture={0},depth={0};
+ struct ssx3_vk_transfer transfer={0};
+ struct ssx3_vk_runtime_pipeline_cache *cache=NULL;
+ VkImageUsageFlags usage=VK_IMAGE_USAGE_TRANSFER_SRC_BIT|VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+ assert(!ssx3_vk_image_open(context,&color,4,4,1,VK_FORMAT_R8G8B8A8_UNORM,
+  usage|VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,VK_IMAGE_ASPECT_COLOR_BIT,0));
+ assert(!ssx3_vk_image_open(context,&texture,4,4,1,VK_FORMAT_R8G8B8A8_UNORM,
+  usage|VK_IMAGE_USAGE_SAMPLED_BIT,VK_IMAGE_ASPECT_COLOR_BIT,0));
+ assert(!ssx3_vk_image_open(context,&depth,4,4,1,VK_FORMAT_D32_SFLOAT_S8_UINT,
+  usage|VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,VK_IMAGE_ASPECT_DEPTH_BIT|VK_IMAGE_ASPECT_STENCIL_BIT,
+  SSX3_VK_DEPTH_LOGICAL_D24S8_FROM_F32));
+ const unsigned char white[4]={255,255,255,255},blue[4]={0,0,255,255};
+ assert(!ssx3_vk_images_clear(context,&transfer,&texture,NULL,white,0,0));
+ assert(!ssx3_vk_transfer_close(context,&transfer));
+ assert(!ssx3_vk_images_clear(context,&transfer,&color,&depth,blue,0.5,0));
+ assert(!ssx3_vk_transfer_close(context,&transfer));
+ struct ssx3_vk_runtime_draw_target target={.color=&color,.depth=&depth,.texture=&texture};
+ struct ssx3_vk_runtime_draw_request q={.width=4,.height=4,.scissor_width=4,.scissor_height=4,
+  .viewport={0,0,4,4,0,1},.color_mask=15,.depth_enable=1,.depth_func=VK_COMPARE_OP_LESS_OR_EQUAL,
+  .defer_submit=1,.measure_visibility=1};
+ struct ssx3_vk_animated_point_vertex seed={.color_seed={1,1,1,1},.velocity_seed={1.5f,2,1},
+  .position_seed={1,2},.sequence=1};
+ struct ssx3_vk_animated_point_uniforms point={
+  .effect={.time_control={1.25f,0.25f,2.7f},.motion_curve={-0.5f},
+   .motion_basis={{1},{0,1},{0,0,1}},.target_basis={{1},{0,1},{0,0.5f}},.lifetime_gate={2.25f}},
+  .motion_origin={-0.5f,-2,-1},.target_origin={100,-200,0.25f,1},.color_origin={1,0,0,1},
+  .point_draw={0,0,0,1},.point_size_denominator={0,0,0,1},
+  .final_transform={{1,0,0,-100},{0,1,0,200},{0,0,1},{0,0,0,1}},.viewport_scale={1,1,16777215}};
+ q.vertices=&seed;q.vertex_count=1;q.vertex_layout=SSX3_VK_VERTEX_ANIMATED_POINTS;
+ q.fragment_kind=SSX3_VK_FRAGMENT_PARTICLE_COLORS;q.animated_point_uniforms=&point;
+ q.topology=VK_PRIMITIVE_TOPOLOGY_POINT_LIST;
+ assert(effect_samples(context,&cache,&target,&q)==1);
+ unsigned char pixels[64];
+ assert(!ssx3_vk_images_readback(context,&transfer,&color,NULL,pixels,sizeof pixels,NULL,0));
+ assert(!ssx3_vk_transfer_close(context,&transfer));
+ const unsigned char red[4]={255,0,0,255};
+ for(unsigned i=0;i<16;i++)assert(!memcmp(pixels+i*4,i==9?red:blue,4));
+ point.effect.time_control[0]=2.5f;
+ assert(!effect_samples(context,&cache,&target,&q));
+ struct ssx3_native_raster raster={.depth_write=1,.depth_compare=VK_COMPARE_OP_ALWAYS};
+ ssx3_native_raster_word(&raster,0x100000u,ssx3_lens_marker_raster(0x100000u));
+ assert(!raster.depth_write&&raster.depth_compare==VK_COMPARE_OP_LESS_OR_EQUAL);
+ struct ssx3_vk_billboard_vertex marker[4]={0};
+ struct ssx3_vk_glyph_uniforms glyph={.viewport_scale={1,1,16777215}};
+ for(unsigned i=0;i<4;i++){
+  glyph.first_transform[i][i]=glyph.final_transform[i][i]=1.0f;
+  marker[i].color_argb=UINT32_MAX;
+  marker[i].offset[0]=(i&1)?4:0;marker[i].offset[1]=(i&2)?4:0;
+  marker[i].position[2]=0.75f;
+ }
+ q.vertices=marker;q.vertex_count=4;q.vertex_layout=SSX3_VK_VERTEX_BILLBOARD;
+ q.fragment_kind=SSX3_VK_FRAGMENT_TEXTURE_MODULATE;q.glyph_uniforms=&glyph;q.animated_point_uniforms=NULL;
+ q.topology=VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;q.depth_func=raster.depth_compare;q.depth_write=raster.depth_write;
+ assert(!effect_samples(context,&cache,&target,&q));
+ for(unsigned i=0;i<4;i++)marker[i].position[2]=0.25f;
+ assert(effect_samples(context,&cache,&target,&q)==16);
+ struct ssx3_vk_grid_vertex grid[4]={0};
+ struct ssx3_vk_grid_uniforms projection={.viewport_scale={1,1,16777215}};
+ for(unsigned i=0;i<4;i++){
+  projection.final_transform[i][i]=1.0f;
+  grid[i].position[0]=marker[i].offset[0];grid[i].position[1]=marker[i].offset[1];grid[i].position[2]=0.375f;
+ }
+ q.vertices=grid;q.vertex_layout=SSX3_VK_VERTEX_GRID_PROJECTED;q.fragment_kind=SSX3_VK_FRAGMENT_GRID_PROJECTED;
+ q.grid_uniforms=&projection;q.glyph_uniforms=NULL;q.fog_enabled=1;q.fog_bias=2.0f;q.fog_slope=-1.5f;
+ assert(effect_samples(context,&cache,&target,&q)==16);
+ const unsigned char faded[4]={64,64,64,255};
+ version_pixels(context,&color,faded);
+ assert(!ssx3_vk_runtime_pipeline_cache_close(context,&cache));
+ assert(!ssx3_vk_image_close(context,&depth));
+ assert(!ssx3_vk_image_close(context,&texture));
+ assert(!ssx3_vk_image_close(context,&color));
+}
 static void check_render_versions(void)
 {
  struct ssx3_vk_context context={0};
@@ -275,6 +364,7 @@ static void check_render_versions(void)
  assert(ssx3_vk_images_clear(&context,&transfer,&image,NULL,red,0,0)==SSX3_VK_OK);
  assert(ssx3_vk_transfer_close(&context,&transfer)==SSX3_VK_OK);
  assert(ssx3_vk_image_close(&context,&image)==SSX3_VK_OK);
+ check_world_effects(&context);
  check_render_redraw(&context);
  assert(ssx3_vk_image_open(&context,&image,4,4,1,VK_FORMAT_R8G8B8A8_UNORM,usage,VK_IMAGE_ASPECT_COLOR_BIT,0)==SSX3_VK_OK);
  version_pixels(&context,ssx3_native_render_frame_resource_initial(ar),red);

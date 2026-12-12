@@ -166,6 +166,7 @@ struct ssx3_mesh_secondary_command;
 struct ssx3_game_query_slot {
     uint32_t state;
     uint32_t samples;
+    float samples_per_pixel;
     unsigned available;
 };
 struct ssx3_occlusion_command {

@@ -149,7 +149,10 @@ int ssx3_player_shadow_prepare_pose(struct ssx3_player_shadow *shadow,const floa
  matrix[3]=shadow_sum_div(shadow->draw_extent[1],shadow->draw_extent[0],dx,1);
  matrix[5]=ssx3_native_original_div_f32(2.0f,dy);
  matrix[7]=shadow_sum_div(shadow->draw_extent[2],shadow->draw_extent[3],dy,1);
- uint32_t z_bits=0x3a2ed229u,w_bits=0xbf8015dau;memcpy(&matrix[10],&z_bits,4);memcpy(&matrix[11],&w_bits,4);matrix[15]=1.0f;
+ const float near_depth=1.0f,far_depth=9000.0f;
+ matrix[10]=ssx3_native_original_div_f32(2.0f,far_depth-near_depth);
+ matrix[11]=ssx3_native_original_div_f32(-far_depth-near_depth,far_depth-near_depth);
+ matrix[15]=1.0f;
  ssx3_matrix_multiply(result,shadow->draw_basis,matrix);
  for(unsigned row=0;row<4;row++)for(unsigned col=0;col<4;col++)shadow->draw_projection[row*4+col]=result[col*4+row];
  memset(matrix,0,sizeof matrix);matrix[0]=ssx3_native_original_div_f32(1.0f,dx);

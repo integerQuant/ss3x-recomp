@@ -1,6 +1,23 @@
 #include "native_graphics_owner.h"
+#include "native_occlusion.h"
 #include <stdint.h>
 #include <string.h>
+
+float ssx3_native_occlusion_density(const struct ssx3_vk_runtime_draw_request *q,unsigned samples)
+{
+ float x=q->canvas_x_scale?q->canvas_x_scale:q->projection_x_scale?q->projection_x_scale:1.0f;
+ float width=q->logical_width?(float)q->logical_width:(float)q->width;
+ float height=q->logical_height?(float)q->logical_height:(float)q->height;
+ return (q->viewport.width*x/width)*(q->viewport.height/height)*(float)samples;
+}
+float ssx3_native_occlusion_fraction(const struct ssx3_game_query_slot *slot,int32_t pixels)
+{
+ if(pixels<=0||!(slot->samples_per_pixel>0.0f))return 0.0f;
+ float count=ssx3_native_original_u32_f32(slot->samples);
+ float denominator=ssx3_native_original_mul_f32(ssx3_native_original_i32_f32(pixels),slot->samples_per_pixel);
+ if(count>=denominator)return 1.0f;
+ return ssx3_native_original_div_f32(count,denominator);
+}
 
 /* Original 1CC890 consumes four 24-byte source strides. Program30 reads
  * only XYZ and BGRA at +16; no UV or input W is consumed. Bounds and owner
@@ -27,5 +44,7 @@ int ssx3_renderer_submit_occlusion(struct ssx3_renderer *r,
  request.fragment_kind=SSX3_VK_FRAGMENT_OCCLUSION;
  request.topology=VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
  request.measure_visibility=1;
- return ssx3_graphics_queue_occlusion(r->graphics,&request,command->slot);
+ if(!ssx3_graphics_queue_occlusion(r->graphics,&request,command->slot))return 0;
+ command->slot->samples_per_pixel=ssx3_native_occlusion_density(&request,r->graphics->target_samples);
+ return 1;
 }
