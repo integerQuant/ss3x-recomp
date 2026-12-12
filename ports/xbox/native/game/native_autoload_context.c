@@ -1260,10 +1260,10 @@ int ssx3_autoload_context_prepare_replay(struct ssx3_save_context_base *context,
  return ssx3_native_save_manager_set_total_size(context->manager,(uint32_t)context->prepared_write_size);
 }
 int ssx3_autoload_context_begin_write(struct ssx3_save_context_base *context,unsigned kind,
- const uint16_t *name,unsigned profile,int *error)
+ unsigned profile,int *error)
 {
  if(!error)return 0;*error=0;
- if(!context||!context->manager||!name||kind>2||(kind==1&&profile>=3)){*error=EINVAL;return 0;}
+ if(!context||!context->manager||kind>2||context->manager->kind!=kind||(kind==1&&profile>=3)){*error=EINVAL;return 0;}
  if(context->io_active){*error=EBUSY;return 0;}
  if(context->prepared_write&&(context->prepared_write_kind!=kind||context->prepared_write_profile!=profile)){
   *error=EBUSY;return 0;}
@@ -1287,10 +1287,7 @@ int ssx3_autoload_context_begin_write(struct ssx3_save_context_base *context,uns
   context->prepared_write=copy;context->prepared_write_size=size;
   context->prepared_write_kind=kind;context->prepared_write_profile=profile;
  }
- int e=ssx3_native_save_manager_refresh_write_name(context->manager);
- if(e){*error=e;return 0;}
- e=ssx3_native_save_device_begin_data(context->manager->device,context->manager->name,SSX3_SAVE_STORE_DATA,
-  context->signature,(void *)context->prepared_write,context->prepared_write_size,NULL,NULL);
+ int e=ssx3_native_save_manager_submit_payload(context->manager,(void *)context->prepared_write,context->prepared_write_size);
  if(e){*error=e;return 0;}
  context->io_kind=kind;context->io_profile=profile;context->io_write=1;
  context->io_active=1;context->io_retirement=(struct ssx3_native_save_retirement){0};context->io_cancel_stage=0;

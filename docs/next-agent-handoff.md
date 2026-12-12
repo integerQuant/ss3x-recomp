@@ -3,24 +3,24 @@
 One Main owns Replay, gameplay and integration. Read AGENTS, the
 [workflow](active-workflow.md), [checklist](../knowledge/Work%20checklist.md)
 and [plan](../knowledge/Development%20plan.md). The owner handles gameplay.
-The authorized widescreen menu passes are complete. Handle frontend work
-personally. Preserve media, actual saves, the installed title, recovery
-and unrelated sky documentation. Local commits only.
+Handle frontend work personally. Menu passes are complete. Preserve media,
+saves, installed title, recovery and unrelated sky notes. Local commits only.
 
 ## Current checkpoint
 
-[Moving object admission](../knowledge/Known%20behavior.md#leaving-a-moving-object-at-90-hz)
-and [Vulkan batching](../knowledge/Graphics%20presentation.md#racing-at-a-400-fps-limit)
-passed both builds and scoped checks. The exact refusal remains unconfirmed.
+[Numbered Replay saves](../knowledge/Known%20behavior.md#numbered-replay-saves)
+passed both builds and isolated checks. Test UI overwrites on disposable slots.
 
 ## Next checkpoint
+
+Resolve [first-draw rejection](../knowledge/Implementation%20gaps.md#failure-paths-and-timing)
+and check pixels, error and retirement. The racing refusal remains unconfirmed.
 
 Compare a second race past tick 9,121 at 90 Hz, 1080p, no AA and a 400 FPS
 limit. Check `NATIVE_SIM_FAILURE`, moving object exits, shadows, combined
 clears and frame intervals against the 3.80 ms median.
 
-Check Look Back and Idle on Snow Jam, including overrides and return to
-preferred view. Check Lazy and Direction N where those triggers occur.
+Check Snow Jam Look Back and Idle, overrides, return, Lazy and Direction N.
 Qualify original class 22 import, re-save and reload with an authentic file.
 Trace [player statistics](../knowledge/Known%20behavior.md#world-script-player-statistics)
 and check interrupted streaming capture.

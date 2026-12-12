@@ -23,9 +23,6 @@ int ssx3_native_save_device_delete_profile(struct ssx3_native_save_device *,cons
 /* Names and directory identifiers are borrowed only during the callback. */
 typedef int (*ssx3_native_save_profile_fn)(void *,const uint16_t *,const char *);
 int ssx3_native_save_device_enumerate(struct ssx3_native_save_device *,ssx3_native_save_profile_fn,void *);
-/* 1216A0 inspects the real child files after metadata enumeration. The
- * first wildcard match is retained in directory enumeration order. A present
- * non-regular entry has regular=0 and no meaningful size. */
 struct ssx3_native_save_entry_files {
  unsigned metadata_present,metadata_regular,image_present,image_regular,data_present,data_regular;
  uint64_t image_size,data_size,last_write_time;

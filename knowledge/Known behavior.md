@@ -5,6 +5,31 @@ reversible, including gameplay fixes. Record the original behavior, defect, chan
 and evidence; preserve original inputs and a Git path to revert. Unknown behavior
 still requires investigation before removing its guard.
 
+## Numbered Replay saves
+
+Xbox uses the localized Replay name followed by the selected slot number
+for both creation and writing. The USA common language file supplies
+`Replay`. Native creation included the number, but the payload writer
+looked up the bare name again. It could miss the new folder or write to
+another one after an overwrite had already removed the previous save.
+
+The [manager](../ports/xbox/native/game/native_save_manager.c) retains one
+name for directory creation, image and signed payload. The four menu rows
+match the complete prefix and final digit. A changed Replay destination
+stops an overwrite before deletion. The [device](../ports/xbox/native/game/native_save_device.c)
+refuses ambiguous metadata names on read, write or delete. On the host a
+wildcard could count a different file from the one the worker opens.
+Inspection now checks the exact `Data.ssx` path and the manager requires
+regular metadata, image and data files before marking the entry valid.
+
+An [isolated check](../ports/xbox/native/tests/test_save_device.c) used
+the locale fallback and saved slots 4, 2, 1 and 3. It rescanned and read
+each signed payload byte for byte, checked the unnumbered folder stayed
+untouched, and covered a stray file, a directory named `Data.ssx` and a
+duplicate name on read. This excludes menu activation, actual icon loading
+and overwrite. [Interrupted replacement](Replay.md#replay-storage) remains
+a risk.
+
 ## Leaving a moving object at 90 Hz
 
 The owner's second race stopped with `EBUSY` on the first simulation

@@ -1,5 +1,9 @@
 /* Private helper for the renderer-process fixture. No game state is mocked. */
 #include "native_save_device.h"
+#include "native_save_manager.h"
+#include "native_save_context_base.h"
+#include "native_first_state_owner.h"
+#include "native_ui_locale.h"
 #include "native_game_save_restore.h"
 #include "native_replay_file.h"
 #include "native_replay_timing.h"
@@ -28,6 +32,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #define CHECK(c) do { if(!(c)){error=__LINE__;goto cleanup;} } while(0)
@@ -147,6 +152,13 @@ int ssx3_test_replay_storage(const char *directory)
  static const uint16_t name[]={'R','P',0};
  static const unsigned char key[16]={4,7,8,3,2,9,2,8,5,1,8,4,3,7,9,0};
  struct ssx3_native_save_device *device=NULL;
+ struct ssx3_ui_locale locale;ssx3_ui_locale_construct(&locale);
+ struct ssx3_native_first_state_process process={.locale=&locale};
+ struct ssx3_save_context_base context={.process=&process};
+ struct ssx3_native_save_manager manager={0};
+ const unsigned slot_order[]={3,1,0,2};unsigned slots_written=0;
+ uint16_t numbered[4][128]={{0}};
+ char folder[13],bare[13],alternate_path[64],origin[64];
  struct ssx3_game_services_data *data=calloc(1,sizeof *data);
  struct ssx3_native_save_result result={0};
  struct ssx3_replay_file_header header;
@@ -189,6 +201,11 @@ int ssx3_test_replay_storage(const char *directory)
  CHECK(!ssx3_native_save_device_open(&device,root));
  CHECK(!ssx3_native_save_device_set_signature_key(device,key));
  CHECK(!ssx3_native_save_device_create_profile(device,name,&created)&&created);
+ CHECK(!ssx3_native_save_manager_construct(&manager,&process,device,&context));
+ CHECK(!ssx3_native_save_manager_set_save_kind(&manager,SSX3_SAVE_MANAGER_REPLAY,-1));
+ CHECK(!ssx3_native_save_device_create_profile(device,manager.name,&created)&&created);
+ ssx3_native_save_directory_name(manager.name,bare);
+ CHECK(ssx3_native_save_manager_submit_payload(&manager,payload,SSX3_REPLAY_LEGACY_BYTES)==EINVAL);
  unsigned char *h=payload+SSX3_GAME_SAVE_STATE_BYTES;
  uint32_t crc=ssx3_game_save_checksum(payload,SSX3_GAME_SAVE_STATE_BYTES-4);
  memcpy(h-4,&crc,4);memcpy(h,"SSX3RP01",8);h[12]=1;h[52]=1;h[56]=2;
@@ -207,18 +224,48 @@ int ssx3_test_replay_storage(const char *directory)
   CHECK(ssx3_native_replay_file_peek(payload,size-1,&header)!=0);
   payload[size-9]^=1;CHECK(ssx3_native_replay_file_peek(payload,size,&header)==EBADMSG);payload[size-9]^=1;
   CHECK(ssx3_game_services_data_stream_open(data,size,&buffer)&&ssx3_game_services_data_stream_capacity(data)==size);
-  if(i!=1&&i!=3&&i!=4)continue;
+  if(i!=0&&i!=1&&i!=3&&i!=4)continue;
+  unsigned slot=slot_order[slots_written++];manager.selected=slot;
+  CHECK(!ssx3_native_save_manager_dispatch(&manager,0x0d));
+  CHECK(manager.creation_name[0]==manager.name[0]&&!manager.name[1]&&
+    manager.creation_name[1]=='1'+slot&&!manager.creation_name[2]);
+  memcpy(numbered[slot],manager.creation_name,sizeof numbered[slot]);
+  CHECK(!ssx3_native_save_device_create_profile(device,numbered[slot],&created)&&created);
+  CHECK(!ssx3_native_save_manager_set_total_size(&manager,(uint32_t)size));
   CHECK(!ssx3_native_save_device_set_read_progress(device,NULL,NULL));
-  CHECK(!ssx3_native_save_device_begin_data(device,name,SSX3_SAVE_STORE_DATA,signature,payload,size,NULL,NULL));
+  CHECK(!ssx3_native_save_manager_submit_payload(&manager,payload,size));
   CHECK(!finish_write_stage(device)&&!wait_result(device,&result));
   CHECK(!result.native_error&&result.signature_valid&&result.payload_bytes==size&&result.header_bytes==20);
+  CHECK(ssx3_native_save_manager_submit_payload(&manager,payload,size)==EINVAL);
+  CHECK(!ssx3_native_save_manager_scan_filter(&manager,manager.name)&&manager.entry_count==slots_written);
+  CHECK(manager.entries[slot].present&&!memcmp(manager.entries[slot].name,numbered[slot],sizeof numbered[slot]));
+  CHECK(manager.entries[slot].files.data_regular&&manager.entries[slot].files.data_size==size+20);
   state=(struct fixture_progress){.device=device,.expected=payload,.total=size};
   CHECK(!ssx3_native_save_device_set_read_progress(device,progress,&state));
-  CHECK(!ssx3_native_save_device_begin_data(device,name,SSX3_SAVE_LOAD_DATA,signature,buffer,size,NULL,NULL));
+  CHECK(!ssx3_native_save_device_begin_data(device,manager.entries[slot].name,SSX3_SAVE_LOAD_DATA,signature,buffer,size,NULL,NULL));
   CHECK(!drive_read(device,&state,&result));
   CHECK(!state.bad&&state.delivered==size&&!result.native_error&&!result.short_io&&!result.progress_error&&
     result.signature_checked&&result.signature_valid&&result.payload_bytes==size&&!memcmp(buffer,payload,size));
  }
+ CHECK(slots_written==4);
+ manager.selected=4;
+ CHECK(ssx3_native_save_manager_format_creation_name(&manager,numbered[0],128)==ERANGE);
+ ssx3_native_save_directory_name(numbered[3],folder);
+ snprintf(origin,sizeof origin,"%s/Data.ssx",folder);
+ snprintf(alternate_path,sizeof alternate_path,"%s/Other.ssx",bare);
+ CHECK(!linkat(root,origin,root,alternate_path,0));
+ struct ssx3_native_save_entry_files facts={0};
+ CHECK(!ssx3_native_save_device_inspect(device,bare,&facts)&&!facts.data_present);
+ snprintf(alternate_path,sizeof alternate_path,"%s/Data.ssx",bare);
+ CHECK(!mkdirat(root,alternate_path,0700));
+ CHECK(!ssx3_native_save_device_inspect(device,bare,&facts)&&facts.data_present&&!facts.data_regular);
+ CHECK(!mkdirat(root,"duplicate",0700));
+ snprintf(origin,sizeof origin,"%s/SaveMeta.xbx",folder);
+ CHECK(!linkat(root,origin,root,"duplicate/SaveMeta.xbx",0));
+ CHECK(!ssx3_native_save_device_set_read_progress(device,NULL,NULL));
+ CHECK(!ssx3_native_save_device_begin_data(device,numbered[3],SSX3_SAVE_LOAD_DATA,signature,buffer,SSX3_REPLAY_LEGACY_BYTES,NULL,NULL));
+ CHECK(!wait_result(device,&result)&&result.native_error==EEXIST&&!result.payload_bytes);
+ CHECK(!ssx3_native_save_manager_close(&manager));
  struct ssx3_replay_timing_step row={.epoch=1,.roster=1u|(2u<<3)|(3u<<6)|(4u<<9)|(5u<<12)|(6u<<15)};
  for(unsigned trial=0;trial<2;trial++){
   while(track.count<(trial?60000u:1u)){
@@ -543,6 +590,7 @@ cleanup:
  if(device&&ssx3_native_save_device_busy(device)){
   int accepted=0;if(ssx3_native_save_device_cancel(device,&accepted)||ssx3_native_save_device_retire(device,&result))_Exit(1);
  }
+ if(manager.context&&ssx3_native_save_manager_close(&manager))_Exit(1);
  if(device&&ssx3_native_save_device_close(&device))_Exit(1);
  if(root>=0)close(root);
  ssx3_grid_timing_close(&grid);
@@ -696,10 +744,7 @@ cleanup:
 #include "native_save_settings_context.h"
 #include "native_save_context_base.h"
 #include "native_autoload_context.h"
-#include "native_save_manager.h"
-#include "native_first_state_owner.h"
 #include "native_ui_engine.h"
-#include "native_ui_locale.h"
 int ssx3_test_save_context(struct ssx3_native_file_channel *files,
  struct ssx3_game_services_owner *services)
 {
@@ -733,7 +778,7 @@ int ssx3_test_save_context(struct ssx3_native_file_channel *files,
  CHECK(!keyless->record&&!keyless->io_active&&!ssx3_native_save_device_busy(process.save_device));
  CHECK(!ssx3_autoload_context_begin_read(keyless,SSX3_SAVE_MANAGER_REPLAY,keyless->manager->name,0,&native)&&native==ENOKEY);
  CHECK(!keyless->stream.branch_admitted&&!keyless->stream.bytes&&!keyless->replay_session);
- CHECK(!ssx3_autoload_context_begin_write(keyless,SSX3_SAVE_MANAGER_SETTINGS,keyless->manager->name,0,&native)&&native==ENOKEY);
+ CHECK(!ssx3_autoload_context_begin_write(keyless,SSX3_SAVE_MANAGER_SETTINGS,0,&native)&&native==ENOKEY);
  CHECK(!keyless->prepared_write&&!keyless->io_active);
  struct ssx3_native_save_creation declined={0};
  CHECK(ssx3_native_save_creation_begin(&declined,files,process.save_device,keyless->manager->name,2)==ENOKEY);

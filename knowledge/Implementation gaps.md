@@ -90,6 +90,43 @@ A matching family leaves shader math, texture formats, clipping, fog, depth,
 blend order and visible results open. See [graphics](Graphics%20presentation.md)
 for the actual verification scope of lighting, animated points and shadows.
 
+## Failure paths and timing
+
+The [numbered Replay save](Known%20behavior.md#numbered-replay-saves)
+correction has isolated storage coverage. The remaining cases below come
+from source review. None identifies the cause of the reported racing stop.
+
+| Owner | Trigger and consequence | Next check |
+| --- | --- | --- |
+| [Texture clear](../ports/xbox/native/game/native_graphics_owner.c) and [batch submission](../ports/xbox/native/game/gpu_gl_surface.c) | A clear can be accepted and moved into a draw batch. If the first draw fails preparation, there are zero prepared draws and the failure path skips submission of the clear. | Preserve the clear on recoverable rejection while returning the original draw error. Check pixels and retirement with a rejected first draw and a rejected later draw. |
+| [Character voice](../ports/xbox/native/game/native_menu_character_audio.c) and [speech](../ports/xbox/native/game/native_sound_speech.c) | The boolean registration wrapper treats a native error like a normal decline. The menu then clears the pending request. | Separate failure from refusal and trace whether a selection can coincide with speech retirement or an aborted update. |
+| [Presentation clock](../ports/xbox/native/game/native_gameplay_schedule.c) and [sampling](../ports/xbox/native/game/native_fixed_clock.c) | At 60 Hz physics with higher output rates, every row derives the clock origin from the actual input observation end. A late row shifts the origin and interpolation phase. The independent 90 Hz clock follows a separate path. | Compare sample times, source draws and extra draws under uneven rows, pause and resume before changing the clock. Visible jitter or lost output is unproven. |
+| [Rider shadows](../ports/xbox/native/game/native_player_manager_draw.c) | The ordinary draw marks a rider processed before pose preparation and capture finish. A busy view stack can refuse capture. A same-frame retry would skip capture and publish a stale target. | Trace which failures can actually retry through [scene drawing](../ports/xbox/native/game/native_gameplay_scene_draw.c). Check the second view and sampled fallback separately. |
+| [World sound buffers](../ports/xbox/native/game/native_script_sound_effects.c) | Failed allocation can leave mode 1 set with no buffer. A second preparation would refuse the slot until cleanup. | [World teardown](../ports/xbox/native/game/native_sound_process.c) releases both slots. Check failed startup and reuse before attributing any persistent failure to this state. |
+
+## Shipped World records
+
+All 164 groups in `bam.big` decoded to their declared record counts with no
+trailing bytes. Among 103,927 records, the 193 empty records each had a
+unique resource kind and selector. Every one of the 41,113 object records
+had an earlier matching model in its own group. The [cached empty record
+guard](../ports/xbox/native/game/native_grid_world.c) still lacks Xbox
+second-use handling. Neither a repeated empty key nor an object relying
+solely on a different group's model appeared in this archive. Reloads and
+runtime clones remain separate questions.
+
+The 49 metadata records contained 4,000 world programs with 18,815 native
+call instructions across 73 [dispatch entries](../ports/xbox/native/game/native_wscript_native_actor.c).
+Each ID has a handler. The 1,006 challenge requests specify operations
+8, 9, 15, 16 or 19. None asks for the [guarded nested activation or
+completion](../ports/xbox/native/game/native_wscript_missions.c). The four
+object event calls request 103 or 105. None requests the [class 3
+activation](../ports/xbox/native/game/native_grid_basic_variant.c) that
+can refuse an outstanding physics crossing. None of the 77 direct calls to player queries 50 and 79
+selects the [two untraced statistics](Known%20behavior.md#world-script-player-statistics).
+These counts describe authored instructions, without proving runtime
+reachability, computed values or coverage of other program sources.
+
 ## Conditional differences
 
 - [Player statistics and capture failures](Known%20behavior.md#world-script-player-statistics)

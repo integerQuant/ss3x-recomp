@@ -101,24 +101,13 @@ static int inspect_file(struct ssx3_native_save_directory *directory,const char 
  if(error)return error;
  *present=1;if(size)*size=actual_size;return 0;
 }
-struct inspect_wildcard {struct ssx3_native_save_directory *directory;struct ssx3_native_save_entry_files *files;};
-static int inspect_ssx_entry(void *opaque,const char *name)
-{
- struct inspect_wildcard *scan=opaque;size_t n=strlen(name);
- if(scan->files->data_present||n<4||name[n-4]!='.'||
-    (name[n-3]!='s'&&name[n-3]!='S')||(name[n-2]!='s'&&name[n-2]!='S')||
-    (name[n-1]!='x'&&name[n-1]!='X'))return 0;
- return inspect_file(scan->directory,name,&scan->files->data_present,
-  &scan->files->data_regular,&scan->files->data_size);
-}
 static int inspect_child(struct ssx3_native_save_directory *directory,struct ssx3_native_save_entry_files *files)
 {
  *files=(struct ssx3_native_save_entry_files){0};
  int error=ssx3_native_save_directory_last_write(directory,&files->last_write_time);
  if(!error)error=inspect_file(directory,"SaveMeta.xbx",&files->metadata_present,&files->metadata_regular,NULL);
  if(!error)error=inspect_file(directory,"SaveImage.xbx",&files->image_present,&files->image_regular,&files->image_size);
- struct inspect_wildcard scan={directory,files};
- if(!error)error=ssx3_native_save_directory_enumerate(directory,inspect_ssx_entry,&scan);
+ if(!error)error=inspect_file(directory,"Data.ssx",&files->data_present,&files->data_regular,&files->data_size);
  return error;
 }
 int ssx3_native_save_device_inspect(struct ssx3_native_save_device *device,const char *name,
@@ -208,14 +197,17 @@ static int metadata_matches(struct ssx3_native_save_directory *directory,const u
 
  free(data);return error;
 }
+static int find_profile(struct ssx3_native_save_device *,const uint16_t *,char [256]);
 int ssx3_native_save_device_delete_profile(struct ssx3_native_save_device *device,const uint16_t *name)
 {
  if(!device||!name)return EINVAL;
  if(!device->directory)return ENODEV;
  if(device->active||device->enumerating||device->close_started)return EBUSY;
- char directory_name[13];ssx3_native_save_directory_name(name,directory_name);
+ char directory_name[13],actual[256];ssx3_native_save_directory_name(name,directory_name);
+ int error=find_profile(device,name,actual);if(error)return error;
+ if(strcmp(directory_name,actual))return EILSEQ;
  struct ssx3_native_save_directory *directory=NULL;int created=0,matches=0;
- int error=ssx3_native_save_directory_child(&directory,device->directory,directory_name,0,&created);
+ error=ssx3_native_save_directory_child(&directory,device->directory,directory_name,0,&created);
  if(error)return error;
  error=metadata_matches(directory,name,&matches,NULL);
  int close_error=ssx3_native_save_directory_close(&directory);if(!error)error=close_error;
@@ -331,17 +323,16 @@ static int find_profile_entry(void *opaque,const char *name)
  if(close_error)return close_error;
  if(error==ENOENT||error==EILSEQ)return 0;
  if(error)return error;
- if(matches){size_t n=strlen(name);if(n>=256)return ENAMETOOLONG;
-  memcpy(context->directory_name,name,n+1);context->found=1;return ECANCELED;}
+ if(matches){if(context->found)return EEXIST;
+  size_t n=strlen(name);if(n>=256)return ENAMETOOLONG;
+  memcpy(context->directory_name,name,n+1);context->found=1;}
  return 0;
 }
-static int find_profile(struct ssx3_native_save_device *device)
+static int find_profile(struct ssx3_native_save_device *device,const uint16_t *name,char directory[256])
 {
- struct find_profile_context context={device->directory,device->profile_name,device->name,0};
+ struct find_profile_context context={device->directory,name,directory,0};
  int error=ssx3_native_save_directory_enumerate(device->directory,find_profile_entry,&context);
- if(error==ECANCELED&&context.found)return 0;
- if(error)return error;
- return ENOENT;
+ return error?error:context.found?0:ENOENT;
 }
 static uint16_t *copy_profile_name(const uint16_t *name)
 {
@@ -371,7 +362,7 @@ static void *data_worker(void *opaque)
  unsigned effects=0;int created=0;
  int error=ssx3_native_numeric_thread_init()?0:EIO;
  if(!error&&cancellation_requested(device))result.consumer_cancelled=1;
- if(!error&&!result.consumer_cancelled)error=find_profile(device);
+ if(!error&&!result.consumer_cancelled)error=find_profile(device,device->profile_name,device->name);
  if(!error&&!result.consumer_cancelled&&cancellation_requested(device))result.consumer_cancelled=1;
  if(!error&&!result.consumer_cancelled)error=ssx3_native_save_directory_child(&directory,device->directory,device->name,0,&created);
  if(!error&&!result.consumer_cancelled&&cancellation_requested(device))result.consumer_cancelled=1;

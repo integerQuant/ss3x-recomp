@@ -44,6 +44,8 @@ Details: [Replay](Replay.md), [contract](Replay%20contract.md), [actor coverage]
 - [ ] R4 — **Partial:** restore/recovery and connected File/Movie/Save, World/Avalanche, Sound/Script/Player and UI/Module retirement; full Replay and gameplay close remain open.
 - [ ] R5 — **Partial:** timeline/highlights, controls/music, cameras, save/playback UI, native file loading, Original conversion, module snapshots, actor/Roller/Rails backing and cache lifetimes. Whole-service runtime acceptance remains open.
 - [ ] R6 — **Partial:** two recorded 92-actor lifetimes retain scoped restore evidence; full UI/file, signed save/load, gameplay and host-close variants remain unqualified.
+- [x] R6a — Bind [numbered Replay saves](Known%20behavior.md#numbered-replay-saves) to the same folder through signed transfer. Both builds and isolated storage checks passed.
+- [ ] R6b — Qualify the real menu, icon, overwrite, cancellation and reload with disposable saves. Preserve genuine saves and investigate interrupted replacement.
 
 ## 2. Normal title entry and rider runtime
 
@@ -324,6 +326,8 @@ internal rendering defaults to 2× 4:3, with live resolution and explicit 4:3/16
 - [ ] PC13al — Confirm real camera crossings and interrupted blends. Qualify an original fade record through full file conversion, re-save and reload. Check interrupted streaming capture. Trace statistics writers and computed selectors.
 - [x] PC13am — Correct [moving object admission](Known%20behavior.md#leaving-a-moving-object-at-90-hz) and combine [texture clears and draws](Graphics%20presentation.md#racing-at-a-400-fps-limit). Both optimized builds, World deadline and offscreen Vulkan checks passed.
 - [ ] PC13an — Check the second race beyond tick 9,121 at 90 Hz. Compare GPU submissions, waits and frame times with the 1080p baseline. Confirm moving objects exit correctly and rider shadows remain clear.
+- [x] PC13ao — Review [failure paths and timing](Implementation%20gaps.md#failure-paths-and-timing) and check script and streaming leads against [shipped World records](Implementation%20gaps.md#shipped-world-records).
+- [ ] PC13ap — Preserve an accepted texture clear through first-draw rejection. Check error propagation, pixel contents and fence retirement.
 - [ ] PC14 — **Open:** later authorized cross-rate physics/gameplay/Replay/media and overload/lifecycle qualification; earlier ownership and deadline evidence are scoped components, with no cross-rate gameplay qualification.
 
 ## Foreseen work and historical mapping

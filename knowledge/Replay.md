@@ -475,8 +475,9 @@ follows the payload. Earlier padded version 4 lengths remain readable with
 valid zero padding. The aggregate expansion limit is 32 MiB. Frame and input
 record limits are unchanged.
 
-The save manager captures before overwrite and checks the selected entry again
-before crediting its space. On load the inspected size determines the signature
+The save manager captures before overwrite, retains the [numbered save
+name](Known%20behavior.md#numbered-replay-saves) and checks the selected entry
+again before crediting its space. On load the inspected size determines the signature
 offset and the size of the borrowed buffer. Extended files require a complete
 signed read and valid header and checksums before applying the leading state.
 The original path retains early prefix handling. File publication still owns
