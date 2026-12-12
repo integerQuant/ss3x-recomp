@@ -288,13 +288,22 @@ unsigned ssx3_native_surface_level(const struct ssx3_native_surface *s)
 const struct ssx3_vk_error *ssx3_native_texture_error(const struct ssx3_native_texture *t)
 { return &t->first_failure; }
 
+int ssx3_native_surface_batch_clear(const struct ssx3_native_surface *s)
+{
+ if(!s||!s->leases||s->level||!s->texture||owner(s->texture))return 0;
+ const struct ssx3_native_texture *t=s->texture;
+ const struct ssx3_vk_image *i=t->image;
+ return i==&t->owned_image&&t->image_created&&!t->upload_failed&&!t->upload_pending&&!t->closing&&
+  i->samples==VK_SAMPLE_COUNT_1_BIT&&!i->resolve&&i->layout_known&&i->layout!=VK_IMAGE_LAYOUT_UNDEFINED&&
+  i->format==VK_FORMAT_R8G8B8A8_UNORM&&(i->usage&VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT);
+}
 enum ssx3_vk_status ssx3_native_targets_change(struct ssx3_vk_context *context,struct ssx3_native_target_change *q)
 {
  if(!context||context->original_self!=context||!q||q->next_color||q->next_depth||q->switched||q->acquired||q->released||
     (q->texture&&(q->color||q->depth)))return SSX3_VK_ARGUMENT;
  if(!pthread_equal(context->creator,pthread_self()))return SSX3_VK_THREAD;
  if(q->texture&&ssx3_native_texture_context(q->texture)!=context)return SSX3_VK_ARGUMENT;
- q->width=q->height=q->samples=0;
+ q->width=q->height=q->samples=q->batch_clear=0;
  struct ssx3_native_surface *slots[]={q->color,q->depth,q->previous_color,q->previous_depth};
  for(unsigned i=0;i<4;i++)if(slots[i]&&ssx3_native_texture_context(slots[i]->texture)!=context)return SSX3_VK_ARGUMENT;
  enum ssx3_vk_status e=SSX3_VK_OK;
@@ -310,6 +319,7 @@ enum ssx3_vk_status ssx3_native_targets_change(struct ssx3_vk_context *context,s
   unsigned level=ssx3_native_surface_level(q->next_color);
   if(!image||image->owner!=context||level>=image->levels||level>=32)return SSX3_VK_ARGUMENT;
   q->width=image->width>>level;q->height=image->height>>level;q->samples=(uint32_t)image->samples;
+  q->batch_clear=q->texture&&ssx3_native_surface_batch_clear(q->next_color);
   if(!q->width)q->width=1;
   if(!q->height)q->height=1;
  }

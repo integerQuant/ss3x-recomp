@@ -726,6 +726,11 @@ The [world domain](../ports/xbox/native/game/native_grid_actor_process.c) binds
 the real Source actor, caller identity, World, spatial/render owners and rail
 coefficients. Body integration and spatial publication use the owned interval;
 Script, activation, finish and attachment effects retain their legacy boundary.
+[Path controller exits](Known%20behavior.md#leaving-a-moving-object-at-90-hz)
+remain with the script update even when focus changes between substeps.
+The World step counts actors during admission. Up to 64 entries use local
+storage. Larger sets allocate storage for the full list. Each path retains
+the same lifetime loans through movement and contact resolution.
 Class 4/14 spring bodies, class 5 deforming geometry and float/spring rails have
 interval paths. Fixed, TYPE2/PATH1, FOLLOW, CUSTOM and SNAPSHOT controllers have
 bounded joins; FOLLOW bodies advance after their actual target actors, while

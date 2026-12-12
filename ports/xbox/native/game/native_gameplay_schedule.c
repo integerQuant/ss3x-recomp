@@ -21,12 +21,15 @@
 #include "native_menu_scene_lifetime.h"
 #include "native_menu_mesh_scene.h"
 #include "native_grid_actor_process.h"
+#include "native_grid_actor_binding.h"
+#include "native_grid_class4_controller.h"
 #include "native_process_callbacks.h"
 #include "native_actor.h"
 #include "native_game_loop.h"
 #include "native_first_state_owner.h"
 #include "native_player_causal_input.h"
 #include <errno.h>
+#include <stdio.h>
 #include <string.h>
 static int source(struct ssx3_native_gameplay_state *g)
 {
@@ -149,7 +152,31 @@ static int native_boundary(const struct ssx3_player_manager *m,int returning)
 static int failed(struct ssx3_native_gameplay_state *g,int e)
 {
  struct ssx3_gameplay_schedule *s=&g->schedule;
- if(e&&!s->error){s->error=e;s->input_failure=g->players->domain_timing.input_terminal;}
+ if(e&&!s->error){
+  const struct ssx3_player_manager *m=g->players;
+  const struct ssx3_grid_actor_process *w=&g->actor_registry->actors;
+  s->error=e;s->input_failure=m->domain_timing.input_terminal;
+  fprintf(stderr,"NATIVE_SIM_FAILURE error=%d stage=%u tick=%u committed=%llu input=%u timing=%d packet=%d world=%u world_error=%d player=%d pose=%d\n",
+   e,(unsigned)s->stage,m->tick,(unsigned long long)s->committed,(unsigned)s->input_failure,m->domain_timing.error,
+   !!m->domain_timing.packet_owner,w->physics_stage,w->physics_error,m->frame.error,m->state3_pose_frame.error);
+  if(s->stage==1&&g->replay){
+   const struct ssx3_native_replay *r=g->replay;
+   fprintf(stderr,"NATIVE_SIM_PACKET state=%d prepared=%u writer=%d pending=%u recording=%d events=%d request=%u highlight=%d checkpoints=%zu\n",
+    (int)r->state,(unsigned)m->domain_timing.prepared,!!r->physical_writer,(unsigned)r->physical_inputs.pending_active,
+    !!r->recording_pending,!!r->events,(unsigned)r->statistics_request_60e,!!r->highlight_active,(size_t)r->physical_inputs.checkpoint_count);
+  }
+  if(s->stage==2&&w->physics_failed_index!=SIZE_MAX){
+   size_t n=0;
+   for(unsigned i=0;i<9;i++)for(const struct ssx3_grid_actor *a=w->buckets[i].active.first;a;a=a->next){
+    if(n++!=w->physics_failed_index)continue;
+    const struct ssx3_grid_class4_controller *c=ssx3_grid_actor_physics_controller(a);
+    fprintf(stderr,"WORLD_STEP_ACTOR bucket=%u class=%u id=%u kind=%d bound=%u pending=%u retiring=%u contact=%u controller=%d activation=%u\n",
+     i,(unsigned)a->source_class,a->source_id,(int)a->kind,(unsigned)a->bound,a->pending,a->retire_pending,
+     (unsigned)a->contact_rate,c?(int)c->kind:-1,c?c->activation_count:0);
+    return e;
+   }
+  }
+ }
  return s->error;
 }
 int ssx3_gameplay_schedule_start90(struct ssx3_native_gameplay_state *g,int *ready)

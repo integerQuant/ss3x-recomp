@@ -9,13 +9,15 @@ and unrelated sky documentation. Local commits only.
 
 ## Current checkpoint
 
-All 22 [chase selections](../knowledge/Implementation%20gaps.md#replay-cameras)
-and [Xbox fade cleanup](../knowledge/Replay%20actors.md#original-fade-records)
-are integrated. Both optimized builds passed with scoped camera, actor,
-statistics and signed storage checks. No gameplay was run.
-No missing shader was tied to a draw in the [renderer review](../knowledge/Implementation%20gaps.md#shader-coverage).
+[Moving object admission](../knowledge/Known%20behavior.md#leaving-a-moving-object-at-90-hz)
+and [Vulkan batching](../knowledge/Graphics%20presentation.md#racing-at-a-400-fps-limit)
+passed both builds and scoped checks. The exact refusal remains unconfirmed.
 
 ## Next checkpoint
+
+Compare a second race past tick 9,121 at 90 Hz, 1080p, no AA and a 400 FPS
+limit. Check `NATIVE_SIM_FAILURE`, moving object exits, shadows, combined
+clears and frame intervals against the 3.80 ms median.
 
 Check Look Back and Idle on Snow Jam, including overrides and return to
 preferred view. Check Lazy and Direction N where those triggers occur.
@@ -24,10 +26,10 @@ Trace [player statistics](../knowledge/Known%20behavior.md#world-script-player-s
 and check interrupted streaming capture.
 
 Check [Snow Jam fireworks](../knowledge/Known%20behavior.md#audible-fireworks-without-a-visible-burst)
-at the first ramp and after restart. Check lights behind scenery as the camera
-moves. Check distant and airborne shadows, including below bridges.
-Compare the intro and countdown with 143.5 and 143.7 FPS at 90 Hz.
-Check High and Maximum terrain, 4K up to 400 FPS, pause spacing, resume and countdown shutdown.
+at the first ramp and after restart. Inspect lights behind scenery, shadows
+at a distance and under bridges. Compare the intro and countdown with
+143.5 and 143.7 FPS at 90 Hz. Check High and Maximum terrain, 4K up to
+400 FPS, pause spacing, resume and countdown shutdown.
 
 Check [Next Event](../knowledge/Known%20behavior.md#next-event-during-results-playback)
 after timed playback with moving objects. Confirm a second race and cleanup.

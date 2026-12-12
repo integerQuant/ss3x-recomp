@@ -950,6 +950,36 @@ preparation, wait, lateness and finish time and records source dimensions.
 The offscreen check covers resource retirement. Window pacing, scanout and
 sustained 144 FPS still need owner verification.
 
+## Racing at a 400 FPS limit
+
+At 1920×1080 with AA off and 90 Hz physics, the owner's last race averaged
+256.4 accepted frames per second over 151 full seconds. The median interval
+was 3.80 ms and the 95th percentile was 5.68 ms. The frame budget at 400 FPS
+is 2.50 ms. GPU timestamps averaged 0.696 ms for drawing and 0.094 ms for
+output. The corresponding 0.690 and 0.136 ms of fence waits overlap GPU
+work. The graphics thread spent about 1 ms of CPU time per frame processing
+draw batches. Each renderer frame averaged 722 packets and 3.4 clears.
+These measurements precede the changes below.
+
+The [graphics owner](../ports/xbox/native/game/native_graphics_owner.c) can
+submit a texture clear with the following draws on the same target. This
+applies to initialized, single-sample color textures such as rider shadows.
+An intervening image operation or target switch flushes a standalone clear
+when there are no draws. Initial clears, depth targets, multisampling and
+frame capture keep their separate operations. The frame profile counts
+combined clears in `batch_clears`.
+
+The [Vulkan backend](../ports/xbox/runtime/gpu_vulkan_runtime_draw.c) keeps
+descriptor sets by binding layout until the cache closes or the pool resets.
+Only the exclusive batch owner can take them after retirement. It rewrites
+all descriptors on each new lease. The pool reserves room for two maximum
+batches and resets after retirement if allocations exceed one batch.
+`NATIVE_BATCH_DESCRIPTORS` reports allocations and reuse at cache close.
+[Offscreen checks](../ports/xbox/native/tests/renderer-version-fixture.inc)
+verify one submission for a full clear and partial draw, exact RGBA pixels,
+deferred completion, 2,048 draws and reuse after pool reset. Compare live
+timings on the same course with the same settings.
+
 ## High-refresh draw costs
 
 The last owner race before the window pacing change had a median of 688

@@ -14,6 +14,10 @@
 #include "native_wscript_vm.h"
 #include "native_grid_basic_owner.h"
 #include "native_grid_basic_variant.h"
+#include "native_grid_class4_activation.h"
+#include "native_grid_class4_attachments.h"
+#include "native_grid_class4_controller.h"
+#include "native_grid_path.h"
 #include "native_grid_actor_process.h"
 #include "native_actor.h"
 #include "native_grid_object.h"
@@ -201,6 +205,64 @@ struct replay_import_check {
  struct ssx3_player player;
  int ok;
 };
+static int focus_leave_motion(struct ssx3_native_game_process_context *process)
+{
+ struct ssx3_grid_actor_process actors={.physics_rate=90,.physics_running=1};
+ struct ssx3_grid_path path={0};
+ struct ssx3_grid_class4_actor actor={0};
+ struct ssx3_grid_object object={.actor=&actor.actor};
+ struct ssx3_grid_class4_controller c={.kind=SSX3_GRID_CLASS4_CONTROLLER_TYPE2,
+  .actor=&actor,.process=process,.path={.path=&path,.total=30.0f},.speed=90.0f};
+ struct ssx3_grid_class4_attachments attachments={.controller=&c};
+ actor.attachments=&attachments;actor.object=&object;
+ actor.actor.kind=SSX3_GRID_ACTOR_CLASS4;actor.actor.class4=&actor;actor.actor.process=&actors;actor.actor.bound=1;
+ struct ssx3_player_step_time time;
+ int handled=0,changed=0;
+ if(ssx3_player_step_time_init(&time,90)||ssx3_grid_class4_object_enter(&actor,&object,&handled)||!handled||
+    ssx3_grid_class4_object_leave(&actor,&object,&handled)||!handled||c.activation_count)return 0;
+ for(unsigned i=0;i<2;i++){
+  if(ssx3_grid_type2_motion_admit(&actor.actor,&c)||ssx3_grid_class4_controller_update_time(&c,&time,&changed)||
+     changed||c.distance!=(float)(i+1)||c.activation_count)return 0;
+ }
+ if(ssx3_grid_class4_controller_update_effects(&c,&changed)||changed||c.distance!=2.0f||
+    ssx3_grid_class4_object_leave(&actor,&object,&handled)||!handled||c.activation_count!=UINT32_MAX||
+    ssx3_grid_type2_motion_admit(&actor.actor,&c))return 0;
+ if(ssx3_grid_class4_object_enter(&actor,&object,&handled)||!handled||c.activation_count)return 0;
+ actor.actor.retire_pending=1;
+ if(ssx3_grid_type2_motion_admit(&actor.actor,&c)!=EBUSY)return 0;
+ actor.actor.retire_pending=0;actor.actor.bound=0;
+ if(ssx3_grid_type2_motion_admit(&actor.actor,&c)!=EBUSY)return 0;
+ actor.actor.bound=1;c.path.path=NULL;
+ return ssx3_grid_type2_motion_admit(&actor.actor,&c)==ENODATA;
+}
+static int world_actor_batches(struct replay_import_check *c)
+{
+ struct ssx3_grid_actor_change_queue changes={0};
+ struct ssx3_grid_world *w=&c->world.parent.grid.world;
+ struct ssx3_scene_spatial_owner *scene=&c->world.spatial;
+ struct ssx3_grid_actor_process actors={.source_actor=c->actor,.source_world=w,.source_rail=&c->process.rail};
+ struct ssx3_grid_object *objects=calloc(65,sizeof *objects);
+ struct ssx3_grid_disabled_actor *slots[65]={0};
+ struct ssx3_player_step_time time;
+ int done=0,ok=0;
+ if(!objects)return 0;
+ w->spatial_owner=scene;scene->world_owners=1;c->render.grid_scene=&w->scene;c->render.scene_spatial=scene;
+ if(ssx3_grid_actor_process_initialize(&actors,&changes)||ssx3_player_step_time_init(&time,90)||
+    ssx3_grid_actor_physics_begin(&actors,&actors,90))goto out;
+ for(unsigned n=0;n<=65;n++){
+  if(n&&ssx3_grid_disabled_actor_open(&slots[n-1],&actors,&objects[n-1],6))goto out;
+  if(n&&n<64)continue;
+  if(ssx3_grid_actor_physics_step(&actors,&actors,w,scene,&c->process.rail,&c->render,&time,&done)||
+     !done||actors.physics_advanced!=n||actors.physics_failed_index!=SIZE_MAX)goto out;
+  for(unsigned i=0;i<n;i++)if(slots[i]->lifetime.references!=1)goto out;
+ }
+ ok=actors.physics_completed==3;
+out:
+ if(actors.physics_owner&&(ssx3_grid_actor_physics_end(&actors,&actors,&done)||!done))ok=0;
+ for(unsigned i=0;i<65;i++)if(slots[i]&&(ssx3_grid_disabled_actor_close(&slots[i])||objects[i].actor||objects[i].query_readers))ok=0;
+ w->spatial_owner=NULL;scene->world_owners=0;c->render.grid_scene=NULL;c->render.scene_spatial=NULL;
+ free(objects);return ok;
+}
 static void replay_import_check(void *context)
 {
  struct replay_import_check *c=context;
@@ -213,6 +275,7 @@ static void replay_import_check(void *context)
  struct ssx3_grid_world *world=&c->world.parent.grid.world;world->shared=&shared;world->world=&c->render;
  struct ssx3_grid_script_actor_services services={.world=world,.actors=&actors,.process=&c->process,.render=&c->render};
  c->process.gameplay=&c->game;c->process.callbacks=&callbacks;c->game.process=&c->process;c->game.world=&c->world;
+ if(!focus_leave_motion(&c->process)||!world_actor_batches(c))goto done;
  uint32_t source[]={2,0,22,37,255,0x3500,19,44,255,0xa500,0,0};
  if(ssx3_replay_frame_allocate(&frame,512)||ssx3_replay_frame_bind(&from,(unsigned char *)source,sizeof source)||
     ssx3_replay_original_actors(&c->game,&from,&frame)||!frame.xbox_fade_records||

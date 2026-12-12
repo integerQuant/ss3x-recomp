@@ -5,6 +5,26 @@ reversible, including gameplay fixes. Record the original behavior, defect, chan
 and evidence; preserve original inputs and a Git path to revert. Unknown behavior
 still requires investigation before removing its guard.
 
+## Leaving a moving object at 90 Hz
+
+The owner's second race stopped with `EBUSY` on the first simulation
+attempt after step 13,680, at tick 9,121. Player and World agreed on the
+last completed step. The trace lacks the specific refusal. A later World
+cleanup request waited for its parent and retirement finished cleanly.
+
+The original game checks the signed activation count of a type 2 path
+controller during the actor update. The exit script can keep the actor
+alive. Focus can decrement the count after that update. The split physics
+loop rejected a nonpositive count before the next exit callback could run.
+
+[Motion admission](../ports/xbox/native/game/native_grid_class4_activation.c)
+now checks the actual binding, retirement state, controller owner and path.
+A bound actor can move until the normal script boundary decides its lifetime.
+The CPU check covers leave, two intervals at zero, signed underflow, reentry
+and ownership refusals. Confirm the race with the owner. A further stop
+records the [simulation stage](../ports/xbox/native/game/native_gameplay_schedule.c)
+and available actor, bucket or Replay input state.
+
 ## Countdown exit at 90 Hz
 
 When the countdown ends, the game merges newly active World objects before

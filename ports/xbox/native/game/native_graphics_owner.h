@@ -62,6 +62,9 @@ struct ssx3_graphics {
     struct ssx3_native_frame_packet *packets[SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT];
     struct ssx3_native_frame_packet_arena packet_arena;
     unsigned packet_count,packet_active,packet_flushing,frame_bound;
+    unsigned target_batch_clear;
+    ssx3_native_graphics_clear packet_clear;
+    uint64_t profile_batch_clears;
     struct ssx3_native_render_frame_version *frame_candidate;
     struct ssx3_native_surface *packet_color,*packet_depth;
     struct ssx3_native_texture *packet_textures[3];

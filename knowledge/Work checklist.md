@@ -322,6 +322,8 @@ internal rendering defaults to 2× 4:3, with live resolution and explicit 4:3/16
 - [x] PC13aj — Implement all 22 [Replay chase selections](Implementation%20gaps.md#replay-cameras). Both optimized builds and CPU checks passed for motion, blending, retargeting, release, four trigger selections, deferred requests and preferred view restoration.
 - [x] PC13ak — Restore [Xbox fade records](Replay%20actors.md#original-fade-records) and [World Script queries](Known%20behavior.md#world-script-player-statistics). Actor import, statistics and signed storage checks passed. Defer the [pause clear change](Known%20behavior.md#streaming-pause-capture) until capture succeeds. Review indirect [shader use](Implementation%20gaps.md#shader-coverage).
 - [ ] PC13al — Confirm real camera crossings and interrupted blends. Qualify an original fade record through full file conversion, re-save and reload. Check interrupted streaming capture. Trace statistics writers and computed selectors.
+- [x] PC13am — Correct [moving object admission](Known%20behavior.md#leaving-a-moving-object-at-90-hz) and combine [texture clears and draws](Graphics%20presentation.md#racing-at-a-400-fps-limit). Both optimized builds, World deadline and offscreen Vulkan checks passed.
+- [ ] PC13an — Check the second race beyond tick 9,121 at 90 Hz. Compare GPU submissions, waits and frame times with the 1080p baseline. Confirm moving objects exit correctly and rider shadows remain clear.
 - [ ] PC14 — **Open:** later authorized cross-rate physics/gameplay/Replay/media and overload/lifecycle qualification; earlier ownership and deadline evidence are scoped components, with no cross-rate gameplay qualification.
 
 ## Foreseen work and historical mapping

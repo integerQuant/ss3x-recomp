@@ -68,10 +68,15 @@ static void check_early_overlap(struct ssx3_vk_context *context,
  struct ssx3_native_texture *color=NULL;struct ssx3_native_surface *front=NULL;
  assert(!ssx3_native_texture_create(context,&color,4,4,1,VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,NULL));
  assert(!ssx3_native_texture_level_acquire(color,0,&front));
+ assert(!ssx3_native_surface_batch_clear(front));
  ssx3_native_graphics_clear clear={.aspects=SSX3_CLEAR_COLOR};
  struct ssx3_native_image_clear work={0};
  assert(!ssx3_native_image_clear_begin(context,&work,ssx3_native_surface_image(front),0,NULL,&clear));
  assert(!ssx3_native_image_clear_finish(&work)&&!ssx3_native_image_clear_close(&work));
+ assert(ssx3_native_surface_batch_clear(front));
+ struct ssx3_native_target_change target={.texture=color};
+ assert(!ssx3_native_targets_change(context,&target)&&target.batch_clear&&target.next_color==front);
+ assert(!ssx3_native_surface_release(&target.next_color));
  const struct ssx3_vk_runtime_draw_request *requests[]={plain};
  struct ssx3_native_image_call draw={.operation=SSX3_IMAGE_BATCH_DRAW,.color_surface=front,.batch_requests=requests,.batch_count=1,.batch_overlap=1};
  for(unsigned i=0;i<2;i++){
@@ -100,6 +105,28 @@ static void check_early_overlap(struct ssx3_vk_context *context,
  assert(!ssx3_gpu_gl_surface_native_image(surface,NULL,&close)&&!close.batch_active&&!close.batch_pending);
  assert(!results[0].available&&!results[2].available&&results[1].available&&results[3].available);
  assert(results[1].samples==16&&results[3].samples==16&&!context->submission_in_use);
+ struct ssx3_vk_runtime_draw_request partial=*plain;partial.scissor_width=2;
+ requests[0]=&partial;
+ draw.batch_requests=requests;draw.batch_count=1;draw.batch_visibility=NULL;
+ draw.clear.aspects=SSX3_CLEAR_DEPTH;
+ assert(ssx3_gpu_gl_surface_native_image(surface,NULL,&draw)==SSX3_VK_ARGUMENT&&!draw.batch_active);
+ draw.clear.aspects=SSX3_CLEAR_COLOR;
+ for(unsigned pass=0;pass<2;pass++){
+  uint8_t background[4]={23,63,197,pass?255:0},red[4]={255,0,0,255},pixels[64];
+  memcpy(draw.clear.rgba,background,4);draw.batch_overlap=pass;
+  uint64_t before=context->submitted;
+  assert(!ssx3_gpu_gl_surface_native_image(surface,NULL,&draw)&&context->submitted==before+1);
+  assert(draw.batch_pending==pass&&draw.batch_active==pass);
+  if(pass){
+   struct ssx3_native_image_call finish={.operation=SSX3_IMAGE_BATCH_CLOSE};
+   assert(!ssx3_gpu_gl_surface_native_image(surface,NULL,&finish)&&!finish.batch_active&&!finish.batch_pending);
+  }
+  assert(context->completed==before+1&&ssx3_native_texture_references(color)==2);
+  struct ssx3_vk_transfer transfer={0};
+  assert(!ssx3_vk_images_readback(context,&transfer,ssx3_native_surface_image(front),NULL,pixels,sizeof pixels,NULL,0));
+  assert(!ssx3_vk_transfer_close(context,&transfer));
+  for(unsigned i=0;i<16;i++)assert(!memcmp(pixels+i*4,i%4<2?red:background,4));
+ }
  assert(!ssx3_native_surface_release(&front)&&!ssx3_native_texture_release(&color));
  assert(!ssx3_gpu_gl_surface_destroy(&surface));
 }
@@ -309,6 +336,19 @@ static void check_world_effects(struct ssx3_vk_context *context)
  q.topology=VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;q.depth_func=raster.depth_compare;q.depth_write=raster.depth_write;
  assert(!effect_samples(context,&cache,&target,&q));
  for(unsigned i=0;i<4;i++)marker[i].position[2]=0.25f;
+ assert(effect_samples(context,&cache,&target,&q)==16);
+ struct ssx3_vk_runtime_draw_batch *full=NULL;
+ assert(!ssx3_vk_runtime_draw_batch_open(context,&cache,&full,&target));
+ assert(ssx3_vk_runtime_draw_batch_clear_color(context,full,white)==SSX3_VK_ARGUMENT);
+ struct ssx3_vk_runtime_draw_request alternate=q;alternate.measure_visibility=0;
+ for(unsigned i=0;i<SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT;i++){
+  alternate.alpha_reference=i&1u;
+  assert(!ssx3_vk_runtime_draw_batch_append(context,full,&alternate));
+ }
+ assert(ssx3_vk_runtime_draw_batch_append(context,full,&alternate)==SSX3_VK_LIMIT);
+ assert(!ssx3_vk_runtime_draw_batch_submit(context,full));
+ assert(!ssx3_vk_runtime_draw_batch_wait(context,full));
+ assert(!ssx3_vk_runtime_draw_batch_close(context,&full));
  assert(effect_samples(context,&cache,&target,&q)==16);
  struct ssx3_vk_grid_vertex grid[4]={0};
  struct ssx3_vk_grid_uniforms projection={.viewport_scale={1,1,16777215}};
