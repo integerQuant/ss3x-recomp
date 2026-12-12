@@ -244,6 +244,40 @@ static int checkpoint_order(const struct ssx3_replay_timing_stream *s,const stru
  }
  return 0;
 }
+int ssx3_replay_timing_layout(const struct ssx3_replay_timing_stream *s,uint32_t end)
+{
+ if(!valid(s))return EINVAL;
+ if(s->pending_active||s->read_mask)return EBUSY;
+ if(!s->count||!s->checkpoint_count)return ENODATA;
+ if(!end||end>INT32_MAX)return EILSEQ;
+ for(unsigned i=0;i<s->checkpoint_count;i++){
+  const struct ssx3_replay_input_checkpoint *cp=s->checkpoints+i;
+  int e=checkpoint_order(s,cp,i);if(e)return e;
+  if(cp->tick>=end||!cp->bytes||!cp->size||!cp->world||!cp->world_size)return EILSEQ;
+ }
+ struct ssx3_replay_timing_stream view=*s;
+ uint32_t tick=s->checkpoints[0].tick;
+ unsigned index=0;
+ for(view.cursor=s->checkpoints[0].index+1;view.cursor<=s->count;view.cursor++){
+  const struct ssx3_replay_timing_step *step=s->steps+view.cursor-1;
+  enum ssx3_replay_boundary boundary;
+  int e=ssx3_replay_timing_boundary(&view,step->legacy_tick,&boundary);if(e)return e;
+  if(index<s->checkpoint_count&&view.cursor-1==s->checkpoints[index].index){
+   if(s->checkpoints[index].tick!=tick||boundary==SSX3_REPLAY_MORE)return EILSEQ;
+   ++index;
+  }
+  if(boundary==SSX3_REPLAY_MORE)continue;
+  ++tick;
+  if(boundary==SSX3_REPLAY_GAP)return ENOTSUP;
+  if(boundary==SSX3_REPLAY_END)return tick==end&&index==s->checkpoint_count?0:EILSEQ;
+  if(tick>=end)return EILSEQ;
+  if(boundary==SSX3_REPLAY_EPOCH||boundary==SSX3_REPLAY_ROSTER){
+   unsigned next=0;e=ssx3_replay_timing_transition(&view,tick,&next);if(e)return e;
+   if(next!=index)return EILSEQ;
+  }
+ }
+ return EILSEQ;
+}
 int ssx3_replay_timing_capture(struct ssx3_replay_timing_stream *s,uint32_t tick,uint64_t elapsed,uint64_t row,
  const struct ssx3_player_causal_replay_image *image)
 {return ssx3_replay_timing_capture_world(s,tick,elapsed,row,image,NULL);}

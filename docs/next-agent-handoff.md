@@ -25,9 +25,9 @@ PC12e–g pair World, input, script, Player, impact and AI state at the suffix.
 Both builds and isolated storage, World and input checks passed. See Replay.md.
 PC12h adds guarded seek and recovery. Input delivery and signed storage passed.
 PC12i–j connect accepted playback, 180 FPS samples and recorded row boundaries.
-Finish publication, events and recording return. Verify rollback. PC13e added a bounded rider
-presentation owner and sampled mesh commands. CPU checks passed at eight
-rates including 180 FPS. PC13f added rider visibility, lighting and shadows,
+PC12k adds paired native publication. Finish camera and exit controls, events,
+recording return and Autoload. Verify populated import and rollback. PC13e–f
+added bounded rider sampling, visibility, lighting and shadows,
 committed camera copies and a separate audio continuation. CPU rider sampling
 and shadow math passed. PC13h wired PC13g board capture and samples cameras
 and riders with a shared 1/60 second delay. Two-view CPU timing passed at 180 FPS.

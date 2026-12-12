@@ -35,6 +35,7 @@ int ssx3_replay_timing_boundary(const struct ssx3_replay_timing_stream *,uint32_
 int ssx3_replay_timing_transition(const struct ssx3_replay_timing_stream *,uint32_t,unsigned *);
 int ssx3_replay_timing_row_time(const struct ssx3_native_fixed_clock *,uint64_t,uint64_t *);
 struct ssx3_grid_timing_image;
+int ssx3_replay_timing_layout(const struct ssx3_replay_timing_stream *,uint32_t);
 int ssx3_replay_timing_capture_world(struct ssx3_replay_timing_stream *,uint32_t,uint64_t,uint64_t,
  const struct ssx3_player_causal_replay_image *,const struct ssx3_grid_timing_image *);
 int ssx3_replay_timing_restore_world(struct ssx3_replay_timing_stream *,uint32_t,uint64_t,struct ssx3_native_fixed_clock *,

@@ -3,6 +3,7 @@
 #include "native_gameplay_course_input.h"
 #include "native_gameplay_state_five.h"
 #include "native_replay_file.h"
+#include "native_replay_timed_seek.h"
 #include "native_script_runtime.h"
 #include "native_replay_frames.h"
 #include "native_player_manager.h"
@@ -194,7 +195,7 @@ int ssx3_gameplay_module_replay_preflight(struct ssx3_native_gameplay_state *g,c
   int transient=0;int32_t origin=0;
   if(g->replay&&g->replay->saved_frame){e=saved_selector(g,&origin);if(e){free(saved);return e;}}
   int playback=g->replay&&g->replay->state>0&&g->replay->state<10;
-  if(playback&&recorded_frame(g->replay,f)&&(ssx3_native_replay_file_playback(g->replay)||(origin>=1&&origin<=16)))transient=1;
+  if(playback&&(recorded_frame(g->replay,f)||ssx3_replay_timed_seek_owns(g,f))&&(ssx3_native_replay_file_playback(g->replay)||(origin>=1&&origin<=16)))transient=1;
   else if(playback&&origin>=1&&origin<=16&&to==origin&&g->replay->saved_frame&&
    f->payload==g->replay->saved_frame->payload&&ssx3_native_replay_restoring_saved(g->replay,g->replay->saved_frame))transient=1;
   if((from==2||from==5||from==7||from==10||from==12||from==13||from==14||from==15||

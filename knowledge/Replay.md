@@ -43,9 +43,9 @@ section. It shares the leading save record and preserves every original byte.
 Timed slots always use exact extended lengths, so the original 512 KiB early
 prefix restore cannot precede timed format admission. The decoder checks the
 outer and nested headers, lengths, checksums and track digest before publishing
-either output. Gameplay inspection and publication return ENOTSUP for a valid
-timed slot until full restore exists. The packet section alone cannot establish
-dictionary, snapshot or event consistency.
+either output. The outer roster and Autoload check still returns ENOTSUP for
+timed slots. The packet section alone cannot establish dictionary, snapshot
+or event consistency.
 
 Both native builds passed. CPU checks exercised missing and duplicate reads,
 roster changes, pause and tick rollover, cancellation, seek, trim and rollback.
@@ -177,8 +177,8 @@ Focus follows the prefix. WT02 owns both actor buckets. Reconstruction inserts
 those bytes before focus and retains their collision definitions separately
 from the Player impact dictionary. Raw split frames cannot enter V1 restore.
 The enclosing native file distinguishes timed records by their record type.
-Timed import checks each pair and closes the detached result before refusing
-publication. This leaves the existing Replay timeline untouched.
+Timed import checks each pair and releases its detached readers and actor
+resources before replacing any active frames. See [file publication](#timed-file-publication).
 
 The [AI data](../ports/xbox/native/game/native_player_ai_timing.c) preserves
 Computer and Computer Actor decisions, stage indices, sampling history, the
@@ -191,9 +191,9 @@ queues and counters.
 
 Reconstruction requires an external restore scope. The reader validates
 roster and binding identity, rebuilds private controller backlogs, checks the
-rebuilt actor inventory and restores AI after native reconstruction. Releasing
-the live timeline, applying World timing and installing the replay clock and
-readers together still require a coordinated handoff. PC12h coordinates old impact retirement and native recovery below.
+rebuilt actor inventory and restores AI after native reconstruction. The seek
+coordinates old impact retirement and native recovery before the scheduler
+can join the restored World and readers.
 
 Both builds and the isolated input, World and signed storage checks passed.
 Numeric cases cover all four decision stages, common fields, full contact
@@ -222,7 +222,7 @@ impacts by object handle and definition index. Failed recovery marks the game
 damaged. The restore scope remains held until cleanup completes. This path
 requires a quiescent Manager and closed physics domain. Runtime cancellation,
 populated imports, actor replacement, events and exact World reapplication
-remain unqualified. File publication and ordinary recording stay guarded.
+remain unqualified. Autoload and ordinary recording stay guarded.
 
 Both optimized builds and the isolated delivery, decoded input and signed
 storage checks passed. Reset accepts the larger timed buffer and restores
@@ -265,7 +265,7 @@ a checkpoint covering the entire new row. Gaps and missing checkpoints
 leave playback paused. The [timeline](../ports/xbox/native/game/native_replay_timeline.c)
 uses its existing restore and camera continuation for a supported transition.
 Human input for an owned recording goes through the physical packet writer
-once. The general live recording entry and timed file publication remain closed.
+once. The general live recording entry and timed Autoload remain closed.
 
 Both builds and isolated input, pose, World and signed storage checks passed
 with 36,000 row completions, 18,000 additional steps and one end boundary.
@@ -280,6 +280,28 @@ sample, and the next deadline required physics completion before presentation.
 This is CPU scheduling evidence. It does not establish GPU performance,
 live trajectory equivalence or populated playback. Evidence is in
 `.local/context/replay-step-join-20261211`.
+
+## Timed file publication
+
+The [timing reader](../ports/xbox/native/game/native_replay_timing.c)
+walks packets from the earliest retained checkpoint to the declared end.
+It rejects a checkpoint inside a row, a missing World image, mismatched
+Replay ticks and unsupported transitions. Export and import share this check.
+
+The [native publisher](../ports/xbox/native/game/native_replay_file.c)
+reconstructs each paired frame privately, verifies script ownership and
+retires temporary readers before resetting the old recording. Failed cleanup
+keeps the candidate with its file image. On success Replay takes ownership
+of the packet stream after frame and script publication. Module restore
+recognizes assembled bytes and the recovery copy through the active seek,
+its original frame loan and its restore scope.
+
+Both builds, the pause and scheduler input checks and signed storage passed.
+The numeric case covers the 40,000-tick track, incorrect ends, missing images,
+a misplaced checkpoint and an epoch change with and without its checkpoint.
+The outer file check still blocks timed Autoload before prefix application.
+Populated publication, events, camera controls, exit and return to recording
+need qualification before opening this path.
 
 ## Replay storage
 

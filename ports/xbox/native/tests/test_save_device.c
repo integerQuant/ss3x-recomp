@@ -280,6 +280,21 @@ int ssx3_test_replay_storage(const char *directory)
   CHECK(decoded.checkpoint_count==(trial?10u:0u));
   if(trial){
    CHECK(!memcmp(buffer+size+64,"SSX3PT03",8));
+   CHECK(!ssx3_replay_timing_layout(&decoded,40000));
+   CHECK(ssx3_replay_timing_layout(&decoded,39999)==EILSEQ);
+   CHECK(ssx3_replay_timing_layout(&decoded,40001)==EILSEQ);
+   struct ssx3_replay_timing_stream torn=decoded;
+   ++torn.checkpoints[5].tick;
+   CHECK(ssx3_replay_timing_layout(&torn,40000)==EILSEQ);
+   torn=decoded;
+   ++torn.checkpoints[0].index;
+   CHECK(ssx3_replay_timing_layout(&torn,40000)==EILSEQ);
+   torn=decoded;torn.checkpoints[4].world=NULL;
+   CHECK(ssx3_replay_timing_layout(&torn,40000)==EILSEQ);
+   torn=decoded;torn.read_mask=1;
+   CHECK(ssx3_replay_timing_layout(&torn,40000)==EBUSY);
+   torn=decoded;torn.checkpoint_count=0;
+   CHECK(ssx3_replay_timing_layout(&torn,40000)==ENODATA);
    unsigned groups=0,repeats=0,ends=0;
    struct ssx3_replay_timing_stream edge=decoded;
    struct ssx3_replay_timing_step pair[2]={decoded.steps[5998],decoded.steps[5999]};
@@ -302,6 +317,12 @@ int ssx3_test_replay_storage(const char *directory)
    pair[1].step=1;
    CHECK(!ssx3_replay_timing_boundary(&edge,UINT32_MAX,&boundary)&&boundary==SSX3_REPLAY_EPOCH);
    CHECK(!ssx3_replay_timing_transition(&edge,edge.checkpoints[0].tick,&selected)&&!selected);
+   struct ssx3_replay_timing_stream crossing=edge;
+   crossing.checkpoint_count=2;crossing.checkpoints[0].index=0;
+   crossing.checkpoints[1].index=1;crossing.checkpoints[1].tick=crossing.checkpoints[0].tick+1u;
+   CHECK(!ssx3_replay_timing_layout(&crossing,crossing.checkpoints[1].tick+1u));
+   crossing.checkpoint_count=1;
+   CHECK(ssx3_replay_timing_layout(&crossing,crossing.checkpoints[0].tick+2u)==ENODATA);
    edge.checkpoints[0].index=0;
    CHECK(ssx3_replay_timing_transition(&edge,edge.checkpoints[0].tick,&selected)==EILSEQ);
    CHECK(ssx3_replay_timing_capture(&track,UINT32_MAX,UINT64_MAX,UINT64_MAX,saved)==ESTALE);
@@ -384,6 +405,7 @@ int ssx3_test_replay_storage(const char *directory)
     CHECK(!ssx3_player_causal_replay_readers_close(&readers));
    }
    CHECK(groups==36000&&repeats==18000&&ends==1);
+   fprintf(stderr,"NATIVE_REPLAY_LAYOUT_PASS ticks=40000 checkpoints=10 paired_epoch_and_truncation\n");
    fprintf(stderr,"NATIVE_REPLAY_BOUNDARY_PASS rows=%u extra=%u ends=%u\n",groups,repeats,ends);
    fprintf(stderr,"NATIVE_REPLAY_PRESENT_PASS intervals=54000 samples=108000 rate=180\n");
    fprintf(stderr,"NATIVE_REPLAY_CHECKPOINT_PASS bytes=%zu checkpoints=%u steps=%zu\n",packed,decoded.checkpoint_count,decoded.count);

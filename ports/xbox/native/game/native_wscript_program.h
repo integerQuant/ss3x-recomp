@@ -30,5 +30,6 @@ int ssx3_wscript_program_catalog_import(struct ssx3_wscript_program_catalog *,co
 void ssx3_wscript_program_catalog_release_import(struct ssx3_wscript_program_catalog *,const void *);
 void ssx3_wscript_program_import_release(const struct ssx3_wscript_program *,const void *);
 int ssx3_wscript_program_import_identity(const struct ssx3_wscript_program *,const struct ssx3_wscript_program *,const void *);
+int ssx3_wscript_program_import_admit(const struct ssx3_wscript_program *,const void *);
 int ssx3_wscript_program_import_publish(const struct ssx3_wscript_program *,const void *);
 #endif

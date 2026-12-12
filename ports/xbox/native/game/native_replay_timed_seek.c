@@ -60,6 +60,22 @@ static int still_selected(const struct ssx3_replay_timed_seek *o)
     live->roster!=t->step.roster||memcmp(live->input,t->step.input,sizeof live->input))return ESTALE;
  return 0;
 }
+int ssx3_replay_timed_seek_owns(const struct ssx3_native_gameplay_state *g,const struct ssx3_replay_frame *frame)
+{
+ if(!g||!frame||!g->replay_restore_scope||!ssx3_replay_restore_scope_current(g))return 0;
+ struct ssx3_replay_timed_seek *o=g->replay_restore_scope->timed_seek;
+ if(!o||o->game!=g||held(o)||!o->target)return 0;
+ const struct ssx3_replay_frame *source=o->scope->timed_frame;
+ if(!source||source->payload!=frame->payload||source->bytes!=frame->bytes||source->timing!=frame->timing||
+    source->encoding!=frame->encoding||source->tick!=frame->tick||source->timed_source!=frame->timed_source)return 0;
+ if(source==&o->before)return o->aborting==2&&o->dirty&&source->timing==SSX3_FRAME_RECOVERY;
+ if(source!=&o->target->frame||frame->timed_source!=o->target||o->aborting||!o->running||still_selected(o)||
+    source->timing!=SSX3_FRAME_ASSEMBLED||o->replay->timed_request!=o->target->loan.reference_owner)return 0;
+ const struct ssx3_replay_frame *p=o->replay->frames.recorded.first;
+ for(unsigned i=0;p&&i<o->replay->frames.recorded.count&&i<16;i++,p=p->next)
+  if(p==o->target->loan.reference_owner&&p!=o->replay->saved_frame&&p->timing==SSX3_FRAME_SPLIT)return 1;
+ return 0;
+}
 int ssx3_replay_timed_seek_start(struct ssx3_replay_timed_seek **out,struct ssx3_native_gameplay_state *g,
  struct ssx3_replay_frame *f,struct ssx3_renderer *renderer,struct ssx3_native_sound_context *sound,uint64_t anchor)
 {

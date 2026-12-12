@@ -191,9 +191,15 @@ void ssx3_wscript_program_import_release(const struct ssx3_wscript_program *prog
  if(*slot==p){*slot=p->next;p->catalog_owned=0;retire_entry(p);}
 }
 
+int ssx3_wscript_program_import_admit(const struct ssx3_wscript_program *program,const void *owner)
+{
+ if(!program||!program->catalog_owner||!owner)return EINVAL;
+ const struct ssx3_wscript_program_entry *p=program->catalog_owner;
+ return p->import_owner==owner&&p->imported&&!p->catalog_owned&&p->catalog?0:EINVAL;
+}
 int ssx3_wscript_program_import_publish(const struct ssx3_wscript_program *program,const void *owner)
 {
- if(!program||!program->catalog_owner||!owner)return EINVAL;struct ssx3_wscript_program_entry *p=program->catalog_owner;
- if(p->import_owner!=owner||!p->imported||p->catalog_owned||!p->catalog)return EINVAL;
+ int e=ssx3_wscript_program_import_admit(program,owner);if(e)return e;
+ struct ssx3_wscript_program_entry *p=program->catalog_owner;
  p->next=p->catalog->entries;p->catalog->entries=p;p->catalog_owned=1;if(p->identity_group)p->identity_group->published=1;return 0;
 }
