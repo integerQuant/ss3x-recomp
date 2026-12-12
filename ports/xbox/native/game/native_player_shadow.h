@@ -1,6 +1,7 @@
 #ifndef SSX3_NATIVE_PLAYER_SHADOW_H
 #define SSX3_NATIVE_PLAYER_SHADOW_H
 #include <stdint.h>
+#include <stddef.h>
 struct ssx3_renderer;
 /* 1B2990/1B29E0/1B29B0: actual Player-owned shadow image. This owner
  * is not a substitute for the source's separate shadow render operation. */
@@ -11,4 +12,5 @@ int ssx3_player_shadow_allocate(struct ssx3_player_shadow *);
 /* 1B2070: live model bone indices for the later native shadow producer. */
 void ssx3_player_shadow_set_bones(struct ssx3_player_shadow *,const int32_t bones[6]);
 int ssx3_player_shadow_close(struct ssx3_player_shadow *);
+int ssx3_player_shadow_prepare_pose(struct ssx3_player_shadow *,const float (*)[16],size_t,int32_t,int32_t,const float [3],float);
 #endif

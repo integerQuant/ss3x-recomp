@@ -7,8 +7,7 @@ struct ssx3_player_presentation;
 struct ssx3_renderer;
 struct ssx3_command_banks;
 unsigned ssx3_player_presentation_count(const struct ssx3_player_presentation *);
-int ssx3_player_presentation_model(const struct ssx3_player_presentation *,unsigned,struct ssx3_renderer *,struct ssx3_command_banks *,unsigned,unsigned char,unsigned char);
-int ssx3_player_presentation_shadow(const struct ssx3_player_presentation *,unsigned,struct ssx3_renderer *,struct ssx3_command_banks *,const float [4],const float [4]);
+int ssx3_player_presentation_draw_view(struct ssx3_player_presentation *,struct ssx3_native_gameplay_state *);
 int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *,uint32_t,uint32_t,
  const struct ssx3_player_presentation *,struct ssx3_player_presentation **,uint64_t *);
 void ssx3_player_presentation_release(struct ssx3_player_presentation **);

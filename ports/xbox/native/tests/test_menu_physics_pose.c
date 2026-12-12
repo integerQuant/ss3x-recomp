@@ -1,3 +1,4 @@
+#include "native_player_shadow.h"
 #include "native_menu_physics_pose.h"
 #include "native_menu_scene_pose.h"
 #include "native_menu_mesh_scene.h"
@@ -76,11 +77,40 @@ done:
  if(held&&held->current[0][12]!=100.0f)ok=0;
  ssx3_menu_scene_pose_release(&held);return ok;
 }
+static int rider_sampling(void)
+{
+ struct ssx3_rider_pose a={.valid=1,.orientation={0,0,0,1},.up={0,0,1},.position={2,0,0,1},
+  .minimum={-2,-1,-4},.maximum={6,1,4},.center={2,0,0,4}};
+ struct ssx3_rider_pose b=a,sample={0};
+ b.position[0]=10;b.minimum[0]=6;b.maximum[0]=14;b.center[0]=10;b.orientation[3]=-1;
+ if(ssx3_rider_pose_sample(&a,&b,0,&sample)||memcmp(sample.position,a.position,sizeof a.position))return 0;
+ if(ssx3_rider_pose_sample(&a,&b,1,&sample)||sample.orientation[3]!=-1)return 0;
+ if(ssx3_rider_pose_sample(&a,&b,0.5f,&sample)||sample.position[0]!=6||sample.minimum[0]!=2||
+    sample.maximum[0]!=10||sample.center[0]!=6||sample.center[3]!=4||sample.up[2]!=1)return 0;
+ b.override=1;if(ssx3_rider_pose_sample(&a,&b,0.5f,&sample)!=EAGAIN)return 0;
+ a.override=1;a.board_min[0]=1;b.board_min[0]=5;
+ if(ssx3_rider_pose_sample(&a,&b,0.5f,&sample)||sample.board_min[0]!=3)return 0;
+ b.valid=0;if(ssx3_rider_pose_sample(&a,&b,0.5f,&sample)!=EAGAIN)return 0;
+ if(ssx3_rider_pose_sample(&a,&b,NAN,&sample)!=EINVAL)return 0;
+ float matrices[6][16]={{0}};
+ for(unsigned i=0;i<6;i++){
+  matrices[i][12]=(float)i*2;matrices[i][13]=(float)(i%3);matrices[i][14]=3;matrices[i][15]=1;
+ }
+ struct ssx3_player_shadow shadow={.width=128,.height=128,.bone_indices={0,1,2,3,4,5}};
+ if(ssx3_player_shadow_prepare_pose(&shadow,matrices,6,1,3,sample.up,0.25f)||!shadow.draw_prepared||
+    shadow.draw_origin[0]!=4||shadow.draw_origin[1]!=0.5f||shadow.draw_origin[2]!=3||
+    shadow.draw_viewport[0]!=64||shadow.draw_viewport[1]!=64)return 0;
+ for(unsigned i=0;i<16;i++)if(!isfinite(shadow.draw_capture[i])||!isfinite(shadow.draw_texture[i])||
+    !isfinite(shadow.draw_projection[i]))return 0;
+ shadow.bone_indices[5]=6;
+ if(ssx3_player_shadow_prepare_pose(&shadow,matrices,6,1,3,sample.up,0.25f)!=ENODATA||shadow.draw_prepared)return 0;
+ return ssx3_player_shadow_prepare_pose(&shadow,matrices,6,-1,3,sample.up,0.25f)==EINVAL;
+}
 int ssx3_test_menu_physics_pose(void)
 {
  struct ssx3_menu_mesh_scene *scene=NULL;struct ssx3_menu_physics_pose old={0},current={0},stale={0},next={0};
  struct ssx3_menu_pose_snapshot *sample=NULL;int ok=0;
- if(!ssx3_native_numeric_thread_init()||!ssx3_menu_mesh_scene_construct(&scene))goto done;
+ if(!ssx3_native_numeric_thread_init()||!rider_sampling()||!ssx3_menu_mesh_scene_construct(&scene))goto done;
  scene->pose_count=1;scene->pose_current=calloc(1,sizeof *scene->pose_current);scene->scaled_pose=calloc(1,sizeof *scene->scaled_pose);
  scene->bone_transforms=calloc(1,sizeof *scene->bone_transforms);scene->weight_count=2;
  scene->weights=calloc(2,sizeof *scene->weights);scene->weight_initialized=calloc(2,1);

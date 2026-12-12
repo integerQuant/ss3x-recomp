@@ -45,6 +45,19 @@ int ssx3_player_step_poses_complete(struct ssx3_player_manager *m)
  }
  for(unsigned i=0;i<step->count;i++){
   struct ssx3_player *p=step->roster[i];
+  struct ssx3_rider_pose *r=&step->poses[i].rider;
+  memcpy(r->position,p->motion.position,sizeof r->position);
+  memcpy(r->orientation,p->orientation,sizeof r->orientation);
+  memcpy(r->up,p->transform+8,sizeof r->up);
+  memcpy(r->minimum,p->motion.pose_460,sizeof r->minimum);
+  memcpy(r->maximum,p->motion.pose_470,sizeof r->maximum);
+  memcpy(r->center,p->bounds_center,sizeof r->center);
+  r->override=p->pose_override!=0;
+  if(r->override){
+   memcpy(r->board_min,p->physics.board.previous_position,sizeof r->board_min);
+   memcpy(r->board_max,p->physics.board.initial_position,sizeof r->board_max);
+  }
+  r->valid=1;
   memcpy(p->physics_pose_position,p->motion.position,sizeof p->physics_pose_position);
   memcpy(p->physics_pose_orientation,p->orientation,sizeof p->physics_pose_orientation);
   p->physics_pose_matrix_generation=step->pose_scenes[i]->matrix_generation;

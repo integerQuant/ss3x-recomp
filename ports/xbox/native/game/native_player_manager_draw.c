@@ -1,3 +1,4 @@
+#include "native_game_view_snapshot.h"
 #include "native_player_presentation.h"
 #include "native_menu_scene_pose.h"
 #include "native_process_callbacks.h"
@@ -46,20 +47,25 @@ static int visibility(struct ssx3_player *p,struct ssx3_native_gameplay_state *g
  }
  return 0;
 }
+static int lighting_at(struct ssx3_player *p,struct ssx3_native_gameplay_state *g,struct ssx3_renderer *r,
+ const float point[4],struct ssx3_quadratic_lighting *lighting)
+{
+ if(!g->effect_settings||p->selection_index<0||p->selection_index>=8)return ENODATA;
+ struct ssx3_player_effect_process_record *record=&g->effect_settings->records[p->selection_index];
+ struct ssx3_player_effect_setting *setting=record->settings[7];if(!setting||setting->kind!=11)return ENODATA;
+ *lighting=record->lighting;
+ if(!ssx3_menu_lighting_add_camera_direction(r,lighting,point,setting->lighting.current.weight[1],&g->world->render->menu_directional_intensity))return EIO;
+ for(unsigned i=0;i<8;i++)if(p->load_prefix.lights[i])ssx3_scene_light_apply(lighting,p->load_prefix.lights[i],point);
+ return ssx3_player_effect_vectors_apply_lighting(&p->physics.effect_vectors,lighting);
+}
 static int draw_lighting(struct ssx3_player *p,struct ssx3_native_gameplay_state *g,struct ssx3_renderer *r)
 {
  if(!g->effect_settings||p->selection_index<0||p->selection_index>=8||!p->scene_lifetime)return ENODATA;
- struct ssx3_player_effect_process_record *record=&g->effect_settings->records[p->selection_index];
- struct ssx3_player_effect_setting *setting=record->settings[7];if(!setting||setting->kind!=11)return ENODATA;
  struct ssx3_menu_scene_lifetime *loan=p->scene_lifetime;if(!ssx3_menu_scene_lifetime_retain(loan))return EBUSY;
  struct ssx3_menu_mesh_scene *scene=ssx3_menu_scene_lifetime_scene(loan);int e=0;
  int32_t hips=p->load_prefix.binding.hips;
  if(!scene||hips<0||(size_t)hips>=scene->pose_count||!scene->bone_transforms){e=ENODATA;goto done;}
- p->draw_lighting=record->lighting;
- const float *point=scene->bone_transforms[hips];
- if(!ssx3_menu_lighting_add_camera_direction(r,&p->draw_lighting,point,setting->lighting.current.weight[1],&g->world->render->menu_directional_intensity)){e=EIO;goto done;}
- for(unsigned i=0;i<8;i++)if(p->load_prefix.lights[i])ssx3_scene_light_apply(&p->draw_lighting,p->load_prefix.lights[i],point);
- e=ssx3_player_effect_vectors_apply_lighting(&p->physics.effect_vectors,&p->draw_lighting);
+ e=lighting_at(p,g,r,scene->bone_transforms[hips],&p->draw_lighting);
 done:
  ssx3_menu_scene_lifetime_release(&loan);return e;
 }
@@ -89,20 +95,14 @@ static float shadow_sum_div(float a,float b,float divisor,int negate)
  value=ssx3_native_pc24_divide_memory(value,divisor);if(negate)value=shadow_negate(value);
  return ssx3_native_pc24_store_extended(value);
 }
-static int shadow_prefix(struct ssx3_player *p,struct ssx3_native_gameplay_state *g)
+int ssx3_player_shadow_prepare_pose(struct ssx3_player_shadow *shadow,const float (*matrices)[16],size_t count,int32_t left,int32_t right,const float direction[3],float padding)
 {
- if(!p->effect_draw_visible)return 0;
- if(p->frame_flag_a64)return p->shadow.draw_prepared?0:ENODATA;
- if(!p->scene_lifetime)return ENODATA;
- struct ssx3_menu_scene_lifetime *loan=p->scene_lifetime;if(!ssx3_menu_scene_lifetime_retain(loan))return EBUSY;
- struct ssx3_menu_mesh_scene *scene=ssx3_menu_scene_lifetime_scene(loan);int error=0;
- int32_t right=p->load_prefix.binding.right_foot,left=p->load_prefix.binding.left_foot;
- if(!scene||right<0||left<0||(size_t)right>=scene->pose_count||(size_t)left>=scene->pose_count||!scene->pose_current){error=ENODATA;goto done;}
- p->frame_flag_a64=1;p->shadow.draw_prepared=0;
- float center[4];__m128 l=_mm_loadu_ps(scene->pose_current[left]+12),r=_mm_loadu_ps(scene->pose_current[right]+12);
+ if(!shadow)return EINVAL;
+ shadow->draw_prepared=0;
+ if(!matrices||!direction||left<0||right<0||(size_t)left>=count||(size_t)right>=count)return EINVAL;
+ float center[4];__m128 l=_mm_loadu_ps(matrices[left]+12),r=_mm_loadu_ps(matrices[right]+12);
  _mm_storeu_ps(center,_mm_mul_ps(_mm_add_ps(l,r),_mm_set1_ps(0.5f)));
- struct ssx3_player_shadow *shadow=&p->shadow;
- shadow_normalize(shadow->draw_direction,p->transform+8);
+ shadow_normalize(shadow->draw_direction,direction);
  const float down[3]={0.0f,0.0f,-1.0f};shadow_normalize(shadow->draw_normal,down);
  for(int i=2;i>=0;i--)shadow->draw_origin[i]=ssx3_native_original_sub_f32(center[i],ssx3_native_original_mul_f32(shadow->draw_normal[i],0.0f));
  float negative[3];for(int i=2;i>=0;i--)negative[i]=ssx3_native_original_negate_f32(shadow->draw_normal[i]);
@@ -118,21 +118,20 @@ static int shadow_prefix(struct ssx3_player *p,struct ssx3_native_gameplay_state
  shadow->draw_basis[3]=shadow->draw_basis[7]=shadow->draw_basis[11]=0;
  shadow->draw_basis[12]=shadow->draw_basis[13]=shadow->draw_basis[14]=0;shadow->draw_basis[15]=1.0f;
  float origin[4]={shadow->draw_origin[0],shadow->draw_origin[1],shadow->draw_origin[2],1.0f},transformed[4];
- if(!ssx3_native_pc24_transform(transformed,origin,shadow->draw_basis)){error=EIO;goto done;}
+ if(!ssx3_native_pc24_transform(transformed,origin,shadow->draw_basis))return EIO;
  shadow->draw_basis[3]=ssx3_native_original_negate_f32(transformed[0]);
  shadow->draw_basis[7]=ssx3_native_original_negate_f32(transformed[1]);
  shadow->draw_basis[11]=ssx3_native_original_negate_f32(transformed[2]);
  float minimum[3]={0x1.fffffep+127f,0x1.fffffep+127f,0x1.fffffep+127f};
  float maximum[3]={-0x1.fffffep+127f,-0x1.fffffep+127f,-0x1.fffffep+127f};
  for(unsigned i=0;i<6;i++){
-  int32_t index=shadow->bone_indices[i];if(index<0||(size_t)index>=scene->pose_count){error=ENODATA;goto done;}
-  if(!ssx3_native_pc24_transform(transformed,scene->pose_current[index]+12,shadow->draw_basis)){error=EIO;goto done;}
+  int32_t index=shadow->bone_indices[i];if(index<0||(size_t)index>=count)return ENODATA;
+  if(!ssx3_native_pc24_transform(transformed,matrices[index]+12,shadow->draw_basis))return EIO;
   for(unsigned axis=0;axis<3;axis++){
    if(ssx3_native_original_compare_f32(transformed[axis],minimum[axis])==SSX3_NUM_LESS)minimum[axis]=transformed[axis];
    if(ssx3_native_original_compare_f32(transformed[axis],maximum[axis])==SSX3_NUM_GREATER)maximum[axis]=transformed[axis];
   }
  }
- float padding=g->process->player.shadow_padding_30a458;
  shadow->draw_extent[0]=ssx3_native_original_sub_f32(minimum[0],padding);
  shadow->draw_extent[1]=ssx3_native_original_add_f32(maximum[0],padding);
  shadow->draw_extent[3]=ssx3_native_original_sub_f32(minimum[1],padding);
@@ -163,6 +162,19 @@ static int shadow_prefix(struct ssx3_player *p,struct ssx3_native_gameplay_state
  shadow->draw_viewport[2]=shadow->draw_viewport[3]=shadow->draw_viewport[6]=shadow->draw_viewport[7]=0.0f;
  shadow->draw_viewport[4]=shadow->draw_viewport[5]=8192.0f;
  shadow->draw_prepared=1;
+ return 0;
+}
+static int shadow_prefix(struct ssx3_player *p,struct ssx3_native_gameplay_state *g)
+{
+ if(!p->effect_draw_visible)return 0;
+ if(p->frame_flag_a64)return p->shadow.draw_prepared?0:ENODATA;
+ if(!p->scene_lifetime)return ENODATA;
+ struct ssx3_menu_scene_lifetime *loan=p->scene_lifetime;if(!ssx3_menu_scene_lifetime_retain(loan))return EBUSY;
+ struct ssx3_menu_mesh_scene *scene=ssx3_menu_scene_lifetime_scene(loan);int error=0;
+ int32_t right=p->load_prefix.binding.right_foot,left=p->load_prefix.binding.left_foot;
+ if(!scene||right<0||left<0||(size_t)right>=scene->pose_count||(size_t)left>=scene->pose_count||!scene->pose_current){error=ENODATA;goto done;}
+ p->frame_flag_a64=1;
+ error=ssx3_player_shadow_prepare_pose(&p->shadow,(const float (*)[16])scene->pose_current,scene->pose_count,left,right,p->transform+8,g->process->player.shadow_padding_30a458);
 done:
  ssx3_menu_scene_lifetime_release(&loan);return error;
 }
@@ -172,7 +184,7 @@ void ssx3_player_shadow_reset_view(struct ssx3_renderer *r)
  if(r->target_slots==r->owned_target_slots)for(size_t i=0;i<r->target_slot_count;i++)ssx3_renderer_texture_release_reader(&r->target_slots[i].target_hold);
  r->target_slot_count=0;
 }
-static int shadow_publish(struct ssx3_player_shadow *shadow,struct ssx3_renderer *r)
+static int shadow_publish(const struct ssx3_player_shadow *shadow,struct ssx3_renderer *r)
 {
  if(!shadow||!shadow->draw_prepared||shadow->selector<0)return ENODATA;
  if(r->target_slots&&r->target_slots!=r->owned_target_slots)return ENOTSUP;
@@ -190,14 +202,11 @@ static int shadow_publish(struct ssx3_player_shadow *shadow,struct ssx3_renderer
  slot->source_texture_id=shadow->selector;slot->texture_id=(int16_t)(uint16_t)shadow->selector;slot->target_hold=hold;
  return 0;
 }
-static int shadow_draw(struct ssx3_player *p,struct ssx3_native_gameplay_state *g,struct ssx3_renderer *r)
+static int shadow_capture(struct ssx3_renderer_process *rp,const struct ssx3_player_shadow *shadow,
+ struct ssx3_menu_scene_lifetime *owner,struct ssx3_menu_pose_snapshot *pose,int mode)
 {
- if(!p->effect_draw_visible)return 0;
- if(!g->process||!g->process->startup||!g->process->startup->renderer_process)return ENODATA;
- struct ssx3_renderer_process *rp=g->process->startup->renderer_process;
- if(!rp->renderer||&rp->renderer->renderer!=r||!ssx3_renderer_state_scope_available(r))return ENODATA;
- if(!p->frame_flag_a64){
-  int e=shadow_prefix(p,g);if(e)return e;
+  struct ssx3_renderer *r=&rp->renderer->renderer;int e=0;
+  if(!ssx3_renderer_state_scope_available(r))return ENODATA;
   struct ssx3_render_state *saved=r->current_draw_state;saved[1]=saved[0];r->current_draw_state=saved+1;
   struct ssx3_render_state *state=r->current_draw_state;
   state->sort_mode=(state->sort_mode&0x03ffffffu)|0x04000000u;
@@ -206,13 +215,14 @@ static int shadow_draw(struct ssx3_player *p,struct ssx3_native_gameplay_state *
   state->raster=(state->raster&0xffffff87u)|4u;
   int pushed=ssx3_renderer_view_stack_push(r,&rp->view),target=0;
   if(!pushed){r->current_draw_state=saved;return EBUSY;}
-  if(!ssx3_native_produce_texture_target(r,&rp->renderer->commands,p->shadow.selector,1)){e=r->native_error?r->native_error:EIO;goto cleanup;}
+  if(!ssx3_native_produce_texture_target(r,&rp->renderer->commands,shadow->selector,1)){e=r->native_error?r->native_error:EIO;goto cleanup;}
   target=1;float clear[4]={0,0,0,0};
   if(!ssx3_native_produce_clear(r,&rp->renderer->commands,clear)){e=r->native_error?r->native_error:EIO;goto cleanup;}
-  if(!ssx3_renderer_view_stack_set(r,&rp->view,p->shadow.draw_capture)){e=EIO;goto cleanup;}
-  float shade=ssx3_player_physics_mode(&p->physics)?0.3f:0.0f;
+  if(!ssx3_renderer_view_stack_set(r,&rp->view,shadow->draw_capture)){e=EIO;goto cleanup;}
+  float shade=mode?0.3f:0.0f;
   float first[4]={1.0f,shade,shade,shade},second[4]={1.0f,0,0,0};
-  ssx3_menu_scene_draw_secondary(p->scene_lifetime,r,&rp->renderer->commands,3,first,second);
+  if(pose)ssx3_menu_scene_draw_secondary_pose(owner,r,&rp->renderer->commands,3,first,second,pose);
+  else ssx3_menu_scene_draw_secondary(owner,r,&rp->renderer->commands,3,first,second);
   if(r->native_error){e=EIO;goto cleanup;}
   if(!ssx3_native_produce_default_target(r,&rp->renderer->commands)){e=r->native_error?r->native_error:EIO;goto cleanup;}
   target=0;
@@ -220,6 +230,17 @@ cleanup:
   if(target){ssx3_renderer_restore_saved_state(r,&r->previous_saved_render_state);ssx3_renderer_pop_camera(r);r->target_sort_id=-1;}
   if(!ssx3_renderer_view_stack_pop(r,&rp->view)&&!e)e=EIO;
   r->current_draw_state=saved;if(e)return e;
+  return 0;
+}
+static int shadow_draw(struct ssx3_player *p,struct ssx3_native_gameplay_state *g,struct ssx3_renderer *r)
+{
+ if(!p->effect_draw_visible)return 0;
+ if(!g->process||!g->process->startup||!g->process->startup->renderer_process)return ENODATA;
+ struct ssx3_renderer_process *rp=g->process->startup->renderer_process;
+ if(!rp->renderer||&rp->renderer->renderer!=r||!ssx3_renderer_state_scope_available(r))return ENODATA;
+ if(!p->frame_flag_a64){
+  int e=shadow_prefix(p,g);if(e)return e;
+  e=shadow_capture(rp,&p->shadow,p->scene_lifetime,NULL,ssx3_player_physics_mode(&p->physics));if(e)return e;
  }
  return shadow_publish(&p->shadow,r);
 }
@@ -229,29 +250,41 @@ static float source_tangent(float value)
  __asm__ volatile("flds %1; fptan; fstp %%st(0); fstps %0":"=m"(result):"m"(value):"st");
  return result;
 }
+static unsigned model_distance(struct ssx3_renderer *r,const float position[4])
+{
+ float transformed[4];ssx3_native_project_vector(transformed,position,r->camera_matrix);
+ float tangent=source_tangent(r->camera->raw_field_of_view);
+ float distance=ssx3_native_original_mul_f32(transformed[2],tangent);
+ distance=ssx3_native_original_mul_f32(distance,0x1.47ae14p-7f);
+ enum ssx3_numeric_order order=ssx3_native_original_compare_f32(distance,6.0f);
+ if(order==SSX3_NUM_LESS)return 0;
+ return ssx3_native_original_compare_f32(distance,10.0f)==SSX3_NUM_LESS?1:2;
+}
+static int model_submit(struct ssx3_renderer *r,struct ssx3_menu_scene_lifetime *owner,struct ssx3_menu_pose_snapshot *pose,
+ const struct ssx3_quadratic_lighting *lighting,uint32_t parameter,unsigned pass,unsigned char first,unsigned char second,struct ssx3_player *trace)
+{
+ ssx3_renderer_set_mesh_lighting(r,lighting);
+ r->current_draw_state->raster=(r->current_draw_state->raster&0xffffff97u)|0x14u;
+ int32_t bank=r->frame_number%2;if(bank<0)return ERANGE;
+ unsigned slot=ssx3_renderer_select_state_snapshot(r);if(r->native_error||slot>=32)return EIO;
+ r->player_draw_parameters[bank][slot]=parameter;
+ if(trace)ssx3_player_script_pose_trace("draw",trace,NULL);
+ if(pose)ssx3_menu_scene_draw_pose(owner,r,&r->owner->commands,pass,second,first,pose);
+ else ssx3_menu_scene_draw(owner,r,&r->owner->commands,pass,second,first);
+ if(r->native_error){r->player_draw_parameters[bank][slot]=0;return EIO;}
+ slot=ssx3_renderer_select_state_snapshot(r);if(r->native_error||slot>=32)return EIO;
+ r->player_draw_parameters[bank][slot]=0;
+ return 0;
+}
 static int draw_model_prefix(struct ssx3_player *p,struct ssx3_native_gameplay_state *g,struct ssx3_renderer *r)
 {
  if(!p->effect_draw_visible)return 0;
  if(!r->camera||!r->current_draw_state||!r->owner||!g->process||!g->views||!p->scene_lifetime)return ENODATA;
  unsigned char first=p->physics.effect_vectors.first_enabled||p->effect_mode_360>10;
  unsigned char second=p->physics.effect_vectors.second_enabled||p->effect_mode_360>10;
- float transformed[4];ssx3_native_project_vector(transformed,p->motion.position,r->camera_matrix);
- float tangent=source_tangent(r->camera->raw_field_of_view);
- float distance=ssx3_native_original_mul_f32(transformed[2],tangent);
- distance=ssx3_native_original_mul_f32(distance,0x1.47ae14p-7f);
- enum ssx3_numeric_order order=ssx3_native_original_compare_f32(distance,6.0f);
- if(order==SSX3_NUM_LESS)p->effect_distance_class=0;
- else {order=ssx3_native_original_compare_f32(distance,10.0f);p->effect_distance_class=order==SSX3_NUM_LESS?1:2;}
- ssx3_renderer_set_mesh_lighting(r,&p->draw_lighting);
- r->current_draw_state->raster=(r->current_draw_state->raster&0xffffff97u)|0x14u;
- int32_t bank=r->frame_number%2;if(bank<0)return ERANGE;
- unsigned slot=ssx3_renderer_select_state_snapshot(r);if(r->native_error||slot>=32)return EIO;
- r->player_draw_parameters[bank][slot]=g->process->player.draw_parameter_315ca0;
- ssx3_player_script_pose_trace("draw",p,NULL);
- ssx3_menu_scene_draw(p->scene_lifetime,r,&r->owner->commands,(unsigned)p->effect_distance_class,second,first);
- if(r->native_error){r->player_draw_parameters[bank][slot]=0;return EIO;}
- slot=ssx3_renderer_select_state_snapshot(r);if(r->native_error||slot>=32)return EIO;
- r->player_draw_parameters[bank][slot]=0;
+ p->effect_distance_class=model_distance(r,p->motion.position);
+ int e=model_submit(r,p->scene_lifetime,NULL,&p->draw_lighting,g->process->player.draw_parameter_315ca0,
+  (unsigned)p->effect_distance_class,first,second,p);if(e)return e;
  if(!g->views->current_view||p->effect_draw_suppressed)
   p->effect_draw_suppressed=p->effect_distance_class==2;
  return 0;
@@ -316,21 +349,34 @@ int ssx3_player_manager_draw(struct ssx3_player_manager *m)
  return 0;
 }
 struct ssx3_player_presentation_entry {
+ struct ssx3_rider_pose rider;
  struct ssx3_menu_scene_lifetime *owner;
  struct ssx3_menu_pose_snapshot *pose;
  uint64_t cut;
 };
 struct ssx3_player_presentation {
+ struct ssx3_game_view_snapshot cameras;
+ uint64_t input_row;
+ unsigned submitted;
+ struct ssx3_game_texture *targets[6];
+ struct ssx3_player_shadow captures[6];
+ uint32_t cycle;
+ int error;
  struct ssx3_native_present_time time;
  uint32_t numerator,denominator;
  struct ssx3_native_physics_stamp previous,current;
  unsigned count;
  struct ssx3_player_presentation_entry entries[6];
 };
+static void release_shadow_targets(struct ssx3_player_presentation *frame)
+{
+ for(unsigned i=0;i<frame->count;i++)ssx3_renderer_texture_release_reader(&frame->targets[i]);
+}
 void ssx3_player_presentation_release(struct ssx3_player_presentation **slot)
 {
  if(!slot||!*slot)return;
  struct ssx3_player_presentation *frame=*slot;*slot=NULL;
+ release_shadow_targets(frame);
  while(frame->count){
   struct ssx3_player_presentation_entry *entry=&frame->entries[--frame->count];
   ssx3_menu_scene_pose_release(&entry->pose);
@@ -341,7 +387,7 @@ void ssx3_player_presentation_release(struct ssx3_player_presentation **slot)
 int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32_t numerator,uint32_t denominator,
  const struct ssx3_player_presentation *last,struct ssx3_player_presentation **out,uint64_t *wake)
 {
- if(!g||!g->constructed||!g->players||!g->process||!g->process->callbacks||!out||*out||!wake)return EINVAL;
+ if(!g||!g->constructed||!g->players||!g->views||!g->process||!g->process->callbacks||!out||*out||!wake)return EINVAL;
  *wake=0;
  if(!ssx3_process_callbacks_is_actor(g->process->callbacks))return EPERM;
  struct ssx3_player_manager *m=g->players;
@@ -364,11 +410,14 @@ int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32
  if(e){if(e==EAGAIN)*wake=deadline;return e;}
  *wake=time.next_ns<deadline?time.next_ns:deadline;
  if(time.step<2||!time.slot)return EAGAIN;
- if(last&&last->current.owner==domain->generation&&last->current.epoch==domain->epoch&&
+ if(last&&last->submitted==((1u<<last->cameras.count)-1u)&&last->current.owner==domain->generation&&last->current.epoch==domain->epoch&&
     last->numerator==numerator&&last->denominator==denominator&&last->time.slot>=time.slot)return EAGAIN;
  struct ssx3_player *roster[6];int32_t count=0;e=draw_roster(m,roster,&count);if(e)return e;
  if(!count)return ENODATA;
  struct ssx3_player_presentation *frame=calloc(1,sizeof *frame);if(!frame)return ENOMEM;
+ e=ssx3_game_view_snapshot_capture(g->views,&frame->cameras);if(e)goto fail;
+ if(!frame->cameras.count){e=ENODATA;goto fail;}
+ frame->input_row=s->input_row;
  frame->time=time;frame->numerator=numerator;frame->denominator=denominator;
  for(int32_t i=0;i<count;i++){
   struct ssx3_player *p=roster[i];
@@ -386,6 +435,7 @@ int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32
       frame->current.step!=time.step||frame->current.rate!=90){e=ESTALE;goto fail;}
   }
   entry->cut=history->cut;
+  e=ssx3_rider_pose_sample(&history->previous.rider,&history->current.rider,time.alpha,&entry->rider);if(e)goto fail;
   e=ssx3_menu_scene_physics_sample_acquire(scene,&frame->previous,&frame->current,entry->cut,time.alpha,&entry->pose);
   if(e)goto fail;
  }
@@ -408,21 +458,100 @@ static int presentation_entry(const struct ssx3_player_presentation *frame,unsig
     stamp->step!=frame->current.step||stamp->legacy_tick!=frame->current.legacy_tick||stamp->rate!=frame->current.rate)return ESTALE;
  *out=entry;return 0;
 }
-int ssx3_player_presentation_model(const struct ssx3_player_presentation *frame,unsigned index,struct ssx3_renderer *r,
- struct ssx3_command_banks *banks,unsigned pass,unsigned char type2,unsigned char other)
-{
- if(!r||!banks||pass>=3)return EINVAL;
+struct rider_draw {
  const struct ssx3_player_presentation_entry *entry;
- int e=presentation_entry(frame,index,&entry);if(e)return e;
- ssx3_menu_scene_draw_pose(entry->owner,r,banks,pass,type2,other,entry->pose);
- return r->native_error?EIO:0;
+ struct ssx3_quadratic_lighting light;
+ struct ssx3_player_shadow shadow;
+ struct ssx3_game_texture *hold;
+ unsigned visible,pass;
+ unsigned char first,second;
+ int mode;
+};
+static int prepare_rider_view(struct rider_draw *draw,struct ssx3_player *p,struct ssx3_native_gameplay_state *g,
+ struct ssx3_renderer *r,const float matrix[16])
+{
+ const struct ssx3_player_presentation_entry *entry=draw->entry;
+ const struct ssx3_rider_pose *pose=&entry->rider;
+ if(p->manager_owner!=g->players||p->scene_lifetime!=entry->owner||p->load_state!=7||
+    p->load_reset_pending||p->load_error||pose->override!=(p->pose_override!=0))return ESTALE;
+ if(!p->source_flag_84c||p->effect_flag_a87)return 0;
+ draw->visible=ssx3_native_box_visibility(pose->minimum,pose->maximum,matrix)!=1;
+ if(pose->override&&!draw->visible)draw->visible=ssx3_native_box_visibility(pose->board_min,pose->board_max,matrix)!=1;
+ if(!pose->override){
+  int blocked=0;int e=ssx3_grid_occlusion_test(g->occlusion,pose->center,&blocked);if(e)return e;
+  if(blocked)draw->visible=0;
+ }
+ if(!draw->visible)return 0;
+ int32_t hips=p->load_prefix.binding.hips;
+ if(hips<0||(size_t)hips>=entry->pose->count||!entry->pose->bones)return ENODATA;
+ int e=lighting_at(p,g,r,entry->pose->bones[hips],&draw->light);if(e)return e;
+ draw->pass=model_distance(r,pose->position);
+ draw->first=p->physics.effect_vectors.first_enabled||p->effect_mode_360>10;
+ draw->second=p->physics.effect_vectors.second_enabled||p->effect_mode_360>10;
+ draw->mode=ssx3_player_physics_mode(&p->physics);
+ if(p->shadow.renderer!=r||p->shadow.selector<0||p->shadow.selector>=2048||p->shadow.allocation_failure)return ENODATA;
+ draw->shadow=p->shadow;
+ if(!ssx3_renderer_texture_retain_reader(r,draw->shadow.selector,&draw->hold)||!draw->hold)return ENODATA;
+ return ssx3_player_shadow_prepare_pose(&draw->shadow,entry->pose->current,entry->pose->count,
+  p->load_prefix.binding.left_foot,p->load_prefix.binding.right_foot,pose->up,g->process->player.shadow_padding_30a458);
 }
-int ssx3_player_presentation_shadow(const struct ssx3_player_presentation *frame,unsigned index,struct ssx3_renderer *r,
- struct ssx3_command_banks *banks,const float first[4],const float second[4])
+int ssx3_player_presentation_draw_view(struct ssx3_player_presentation *frame,struct ssx3_native_gameplay_state *g)
 {
- if(!r||!banks||!first||!second)return EINVAL;
- const struct ssx3_player_presentation_entry *entry;
- int e=presentation_entry(frame,index,&entry);if(e)return e;
- ssx3_menu_scene_draw_secondary_pose(entry->owner,r,banks,3,first,second,entry->pose);
- return r->native_error?EIO:0;
+ if(!frame||!g||!g->constructed||!g->players||!g->views||!g->occlusion||!g->process||!g->process->callbacks||
+    !g->process->startup||!g->world||!g->world->render)return EINVAL;
+ if(!ssx3_process_callbacks_is_actor(g->process->callbacks))return EPERM;
+ if(frame->error)return frame->error;
+ if(g->views->game!=g||g->views->world!=g->world)return ESTALE;
+ struct ssx3_player_manager *m=g->players;
+ if(g->pause_restart_inflight||m->contact_dispatching||m->state3_pose_frame.executing||m->domain_timing.prepared||m->domain_timing.closing||m->domain_timing.input_terminal)return EBUSY;
+ if(!g->schedule.active||g->schedule.stage||g->schedule.running||g->schedule.row_active||g->schedule.suspended||
+    g->schedule.releasing||g->schedule.aborting||g->schedule.error||m->frame.active||m->state3_pose_frame.stage||
+    g->module_stop_active||g->module_runtime_unpublished||g->replay_restore_active||g->replay_restore_damaged||
+    g->update_frame.stage||g->simulation_frame.stage||g->scene_frame.stage)return EBUSY;
+ if(g->schedule.input_row!=frame->input_row||m->domain_timing.owner!=&g->schedule||m->gameplay!=g||
+    m->physics_generation!=frame->current.owner||m->physics_epoch!=frame->current.epoch||
+    m->physics_steps!=frame->time.step||g->schedule.committed!=frame->time.step)return ESTALE;
+ struct ssx3_renderer_process *rp=g->process->startup->renderer_process;
+ if(!rp||!rp->initialized||!rp->renderer)return ENODATA;
+ struct ssx3_renderer *r=&rp->renderer->renderer;
+ if(r!=g->world->render->renderer||!r->camera_matrix||!r->camera||!r->current_draw_state||r->owner!=rp->renderer||r->native_error)return ENODATA;
+ unsigned view=g->views->current_view;
+ if(view>=frame->cameras.count||view!=r->current_view||frame->submitted!=((1u<<view)-1u))return EBUSY;
+ if(frame->submitted&&frame->cycle!=r->frame_sequence)return ESTALE;
+ struct ssx3_game_view_snapshot cameras;int e=ssx3_game_view_snapshot_capture(g->views,&cameras);if(e)return e;
+ if(cameras.count!=frame->cameras.count||cameras.controller[view]!=frame->cameras.controller[view]||
+    memcmp(cameras.viewport[view],frame->cameras.viewport[view],sizeof cameras.viewport[view])||
+    memcmp(&cameras.camera[view],&frame->cameras.camera[view],sizeof cameras.camera[view]))return ESTALE;
+ struct ssx3_player *roster[6];int32_t count=0;e=draw_roster(m,roster,&count);if(e)return e;
+ if((unsigned)count!=frame->count)return ESTALE;
+ float matrix[16];memcpy(matrix,r->first_transform,sizeof matrix);ssx3_native_matrix_multiply(matrix,r->camera_matrix);
+ struct rider_draw draws[6]={0};
+ for(unsigned i=0;i<frame->count;i++){
+  e=presentation_entry(frame,i,&draws[i].entry);if(e)goto done;
+  e=prepare_rider_view(&draws[i],roster[i],g,r,matrix);if(e)goto done;
+  if(draws[i].visible&&frame->targets[i]&&(frame->targets[i]!=draws[i].hold||
+     draws[i].shadow.selector!=frame->captures[i].selector)){e=ESTALE;goto done;}
+ }
+ for(unsigned i=0;i<frame->count;i++)if(draws[i].visible){
+  struct rider_draw *d=&draws[i];
+  e=model_submit(r,d->entry->owner,d->entry->pose,&d->light,g->process->player.draw_parameter_315ca0,d->pass,d->first,d->second,NULL);
+  if(e)goto failed;
+ }
+ for(unsigned i=0;i<frame->count;i++)if(draws[i].visible){
+  struct rider_draw *d=&draws[i];
+  if(!frame->targets[i]){
+   e=shadow_capture(rp,&d->shadow,d->entry->owner,d->entry->pose,d->mode);if(e)goto failed;
+   frame->targets[i]=d->hold;d->hold=NULL;
+   frame->captures[i]=d->shadow;
+  }
+  e=shadow_publish(&frame->captures[i],r);if(e)goto failed;
+ }
+ frame->cycle=r->frame_sequence;frame->submitted|=1u<<view;
+ if(view+1==frame->cameras.count)release_shadow_targets(frame);
+ goto done;
+failed:
+ frame->error=e;release_shadow_targets(frame);
+done:
+ for(unsigned i=0;i<frame->count;i++)ssx3_renderer_texture_release_reader(&draws[i].hold);
+ return e;
 }

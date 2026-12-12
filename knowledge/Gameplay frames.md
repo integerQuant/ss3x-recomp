@@ -476,6 +476,26 @@ Live draw continues to use the original path. The whole-scene caller, camera,
 World, effects, light and shadow setup, independent host pacing, repeated draw
 side effects and actual GPU retirement still need integration or qualification.
 
+Each completed rider pose now includes position, orientation, shadow direction,
+visibility bounds, occlusion sphere and the board bounds for override poses.
+The sampled view pass uses the same phase as the skeleton. It declines across
+override changes, missing poses and stale roster or camera data. Lighting is
+evaluated at the sampled hips. Visibility and detail selection stay local to
+the draw. Only the original path writes gameplay visibility and suppression.
+The sampled shadow uses both feet and the six bound bones. The first visible
+view captures a target and retains it for the second view. Command and view
+loans remain independent. Release the frame on the Source actor on abandonment.
+
+[Scene submission](../ports/xbox/native/game/native_gameplay_scene_draw.c)
+captures the committed cameras, viewports and controller selectors before
+submitting either view. Audio continuation runs after visual submission at
+the original boundary. A retry resumes the pending audio stage with the
+original elapsed time. Camera interpolation, whole-scene sampling, independent
+pacing and once-only delivery of remaining effects are open. The sampled rider
+pass has no live caller. CPU checks covered root interpolation, override cuts,
+shadow origin, projection, viewport, invalid bones and stale preparation.
+Actual split-screen, texture and audio retries remain unqualified.
+
 The optimized Debug title and lifecycle builds passed. CPU timing checks used
 60 seconds of declared deadlines per rate at 30, 60, 90, 120, 144, 165, 180 and
 240 FPS. Each finished 5,400 physics steps. At 180 FPS the 10,800 deadlines

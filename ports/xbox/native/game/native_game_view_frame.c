@@ -1,3 +1,4 @@
+#include "native_game_view_snapshot.h"
 #include "native_game_view.h"
 #include "native_game_view_layout.h"
 #include "native_gameplay_owner.h"
@@ -115,4 +116,20 @@ int ssx3_game_view_apply(struct ssx3_game_view *o,struct ssx3_native_view_matrix
  if(!renderer)return ENODATA;
  if(!ssx3_native_game_camera_apply(&o->camera,renderer,view))return renderer->native_error?renderer->native_error:EIO;
  return 0;
+}
+int ssx3_game_view_snapshot_capture(const struct ssx3_native_game_view_layout *layout,struct ssx3_game_view_snapshot *out)
+{
+ if(!layout||!out)return EINVAL;
+ if(layout->closing)return EBUSY;
+ if(layout->construction_error)return layout->construction_error;
+ if(layout->camera_count>2||layout->active_count>layout->camera_count)return ERANGE;
+ struct ssx3_game_view_snapshot next={.count=layout->active_count};
+ for(unsigned i=0;i<next.count;i++){
+  const struct ssx3_game_view *v=layout->owned_views[i];
+  if(!v||!v->constructed||!v->frame_ready||layout->cameras[i]!=&v->camera)return ENODATA;
+  if(v->game!=layout->game)return ESTALE;
+  next.camera[i]=v->camera;next.controller[i]=v->selected_controller;
+  memcpy(next.viewport[i],layout->viewport[i],sizeof next.viewport[i]);
+ }
+ *out=next;return 0;
 }

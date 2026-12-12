@@ -190,6 +190,28 @@ static int sample_quaternion(const float a[4],const float b[4],float alpha,float
  if(!(norm>0.0)||!isfinite(norm))return EDOM;norm=sqrt(norm);
  for(unsigned i=0;i<4;i++)out[i]=(float)(value[i]/norm);return 0;
 }
+static void sample_coordinates(float *out,const float *a,const float *b,unsigned count,float alpha)
+{
+ for(unsigned i=0;i<count;i++)out[i]=(float)((double)a[i]+((double)b[i]-a[i])*alpha);
+}
+int ssx3_rider_pose_sample(const struct ssx3_rider_pose *a,const struct ssx3_rider_pose *b,float alpha,struct ssx3_rider_pose *out)
+{
+ if(!a||!b||!out||!isfinite(alpha)||alpha<0.0f||alpha>1.0f)return EINVAL;
+ if(!a->valid||!b->valid||a->override!=b->override)return EAGAIN;
+ if(alpha==0.0f||alpha==1.0f){*out=alpha==0.0f?*a:*b;return 0;}
+ struct ssx3_rider_pose result={.valid=1,.override=a->override};
+ int e=sample_quaternion(a->orientation,b->orientation,alpha,result.orientation);if(e)return e;
+ sample_coordinates(result.position,a->position,b->position,4,alpha);
+ sample_coordinates(result.minimum,a->minimum,b->minimum,3,alpha);
+ sample_coordinates(result.maximum,a->maximum,b->maximum,3,alpha);
+ sample_coordinates(result.center,a->center,b->center,4,alpha);
+ if(result.override){
+  sample_coordinates(result.board_min,a->board_min,b->board_min,3,alpha);
+  sample_coordinates(result.board_max,a->board_max,b->board_max,3,alpha);
+ }
+ float matrix[16];ssx3_native_mesh_local_transform(matrix,result.position,result.orientation);
+ memcpy(result.up,matrix+8,sizeof result.up);*out=result;return 0;
+}
 int ssx3_menu_pose_sample_create(const struct ssx3_menu_physics_pose *previous,const struct ssx3_menu_physics_pose *current,float alpha,struct ssx3_menu_pose_snapshot **out)
 {
  if(!previous||!current||!previous->pose||!current->pose||!out||*out||!isfinite(alpha)||alpha<0.0f||alpha>1.0f)return EINVAL;
