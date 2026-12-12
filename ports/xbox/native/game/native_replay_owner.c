@@ -134,6 +134,25 @@ int ssx3_native_replay_frame_admit90(const struct ssx3_native_replay *r)
  if(r->state==0&&r->input_gate_602&&r->input_gate_601&&!r->saved_frame)return 0;
  return ENOTSUP;
 }
+static int recorded_row(const struct ssx3_native_gameplay_state *g)
+{
+ const struct ssx3_native_replay *r=g->replay;
+ const struct ssx3_player_manager *m=g->players;
+ const struct ssx3_replay_timing_stream *s=&r->physical_inputs;
+ if(!m||!g->actor_registry||!g->schedule.active||!g->schedule.row_active||g->schedule.aborting||
+    g->schedule.releasing||g->schedule.running||g->schedule.stage||!m->physics_since_legacy||
+    m->domain_timing.owner!=&g->schedule||!m->domain_timing.clock.paused||m->domain_timing.playback||
+    m->domain_timing.generation!=r->physical_generation||m->domain_timing.prepared||
+    r->timed_position||r->timed_request||r->physical_writer||r->recording_pending||r->file_capture||
+    r->file_image||r->seek||r->timeline||r->saved_frame||r->saved_restore||r->reset_608||
+    r->statistics_request_60e||r->control_exit_pending||!r->recording_initialized||
+    s->read_mask||s->pending_active||s->cursor||!s->steps||!s->count||s->count>s->capacity||
+    r->frames.recorded.count!=s->checkpoint_count)return ENOTSUP;
+ const struct ssx3_replay_timing_step *last=s->steps+s->count-1;
+ if(last->legacy_tick!=m->tick||last->epoch!=m->domain_timing.epoch||last->step!=m->physics_steps||
+    last->step!=g->schedule.committed||last->world_step!=g->actor_registry->actors.physics_completed)return ESTALE;
+ return 0;
+}
 int ssx3_native_replay_frame(struct ssx3_native_replay *r,struct ssx3_native_gameplay_state *g)
 {
  if(!r||!r->constructed)return EINVAL;
@@ -142,10 +161,16 @@ int ssx3_native_replay_frame(struct ssx3_native_replay *r,struct ssx3_native_gam
  if(g&&(g->update_frame.handoff_generation||(g->actor_registry&&g->actor_registry->actors.physics_rate)||(g->players&&g->players->domain_timing.owner))){
   if(r->timed_position&&g->players&&g->schedule.active&&!g->update_frame.handoff_generation&&g->players->domain_timing.playback==r->timed_position&&
      r->timed_position->domain==&g->players->domain_timing){
-   if((r->state!=1&&r->state!=2&&r->state!=4)||r->physical_writer||r->seek||r->timeline||r->reset_608||r->control_exit_pending||
-      r->physical_inputs.read_mask||r->physical_inputs.pending_active||r->file_capture||r->saved_restore||r->timed_request||
-      (r->state==2&&(!r->reset_3c4||r->reset_480>=r->reset_3c4-1u)))return ENOTSUP;
+   return ssx3_replay_timed_frame(g);
+  }else if(!r->state&&!r->input_gate_601&&!r->input_gate_602&&!r->input_capacity_stop){
+   int admission=recorded_row(g);if(admission)return admission;
   }else {int admission=ssx3_native_replay_frame_admit90(r);if(admission)return admission;}
+ }
+ if(r->timed_position&&!r->timeline){
+  if(r->timed_position->domain)return ESTALE;
+  if(r->state==0||r->state==11||r->state==12)return ENOTSUP;
+  if(!r->timed_position->transition&&(r->state==1||r->state==2||r->state==4)&&r->reset_480!=r->reset_3c8&&
+     !(r->reset_608>=1&&r->reset_608<=4))return 0;
  }
  if(r->recording_frame_error)return r->recording_frame_error;if(r->recording_pending)return EBUSY;
  if((r->seek&&!r->timeline)||r->control_exit_pending)return EBUSY;
@@ -161,6 +186,7 @@ int ssx3_native_replay_frame(struct ssx3_native_replay *r,struct ssx3_native_gam
   int e=ssx3_native_replay_timeline_frame(r,g);if(e)return e;if(r->timeline)return EBUSY;
   if(r->state!=0)return 0;
  }
+ if(r->timed_position)return ENOTSUP;
  if(r->state!=0&&r->state!=12)return EINVAL;if(!g||!g->players)return ENODATA;
  r->state=0;if(r->saved_frame)return EBUSY;
  if(r->input_gate_602){if(r->input_gate_601)return 0;
@@ -411,7 +437,9 @@ int ssx3_native_replay_input_typed(struct ssx3_native_replay *owner,struct ssx3_
    int e=ssx3_replay_input_record(channel,owner,packet);if(e)return e;*result=0;
   }
   return 0;
- case 1:case 2:case 4:out->source_selected=0;return ssx3_replay_input_read(channel,packet,result);
+ case 1:case 2:case 4:out->source_selected=0;
+  if(owner->timed_position||owner->timed_request||owner->physical_inputs.count)return ENOTSUP;
+  return ssx3_replay_input_read(channel,packet,result);
  case 10:case 11:case 12:case 14:*result=0;return 0;
  default:return 0;
  }

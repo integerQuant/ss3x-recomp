@@ -249,10 +249,29 @@ commit the ordered inputs, recorded clock and cursor. Abort releases loans
 and rolls back the partial read mask. The position remains owned by Replay
 until replacement, reset or shutdown.
 
-This covers continuous steps within one epoch and an unchanged roster.
-The live entry producer and timed file publication are still closed.
-Explicit replay actions, end-of-track handling, a transition across epochs,
-return to recording and event ownership need integration and qualification.
+The [Source update](../ports/xbox/native/game/native_production_game_module.c)
+can join an accepted timed seek using the row consumed during restore.
+The [game loop](../ports/xbox/native/game/native_game_loop.c) waits for the
+recorded group of steps before consuming the next host row. A row that arrives
+early or late uses a pause point inside the completed wall-clock interval.
+Resuming at that point preserves any physics work already due. A user pause
+shifts the origin only by the duration of that pause.
+
+Replay progress advances when Player finishes the row. Pausing or stepping
+retains the readers. Seeking releases the schedule before the next restore.
+The last row retires the schedule and pauses or returns to the loop selection.
+A change of epoch or rider order requires the exact next Replay tick and
+a checkpoint covering the entire new row. Gaps and missing checkpoints
+leave playback paused. The [timeline](../ports/xbox/native/game/native_replay_timeline.c)
+uses its existing restore and camera continuation for a supported transition.
+Human input for an owned recording goes through the physical packet writer
+once. The general live recording entry and timed file publication remain closed.
+
+Both builds and isolated input, pose, World and signed storage checks passed
+with 36,000 row completions, 18,000 additional steps and one end boundary.
+The numeric checks covered tick wrap, roster and epoch changes, invalid
+checkpoints and clock debt. Populated transitions, control events and return
+to recording still need qualification.
 
 Both native builds and the isolated input, pose, World and signed storage
 checks passed. The recorded-clock check sampled 108,000 presentation slots

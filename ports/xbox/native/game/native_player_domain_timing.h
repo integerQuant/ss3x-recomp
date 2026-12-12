@@ -4,6 +4,8 @@
 #include "native_sound_cancel_outcome.h"
 struct ssx3_player_manager;
 struct ssx3_player_causal_inputs;
+struct ssx3_replay_input_channel;
+int ssx3_player_domain_channel(const struct ssx3_player_manager *,const struct ssx3_replay_input_channel *,int);
 struct ssx3_grid_actor_process;
 struct ssx3_player_domain_timing {
  struct ssx3_native_fixed_clock clock;

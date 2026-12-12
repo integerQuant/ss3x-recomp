@@ -114,6 +114,24 @@ static int packet_roster(const struct ssx3_player_manager *m,uint32_t *roster)
 }
 static int recording(const struct ssx3_native_replay *r)
 {return r->state==0&&!r->input_gate_601&&!r->input_gate_602&&!r->input_capacity_stop;}
+int ssx3_player_domain_channel(const struct ssx3_player_manager *m,const struct ssx3_replay_input_channel *channel,int reading)
+{
+ if(!m||!channel||!m->gameplay||!m->gameplay->replay)return EINVAL;
+ const struct ssx3_native_replay *r=m->gameplay->replay;
+ if(!r->constructed||(r->input.channels[0]!=channel&&r->input.channels[1]!=channel))return EINVAL;
+ if(!recording(r))return ssx3_native_replay_input_admit90(r,channel);
+ const struct ssx3_player_domain_timing *o=&m->domain_timing;
+ if(!r->recording_initialized||r->recording_frame_error||r->timed_position||r->timed_request||
+    r->seek||r->timeline||r->saved_restore||r->saved_frame||r->file_image||r->file_capture||
+    r->recording_pending||r->control_exit_pending||r->reset_608==7||r->statistics_request_60e||
+    r->physical_inputs.read_mask||r->physical_inputs.cursor||channel->count||
+    (r->physical_inputs.count&&r->physical_generation!=o->generation)||
+    !o->owner||o->playback||o->owner!=m->frame.domain_owner||o->generation!=m->physics_generation||
+    o->epoch!=m->physics_epoch||!m->frame.active||!m->frame.domain)return ENOTSUP;
+ if(!reading)return !r->physical_writer&&!r->physical_inputs.pending_active&&!o->packet_owner?0:EBUSY;
+ return r->physical_writer==o&&o->packet_owner==r&&o->packet_recording&&o->world_ready&&
+  o->prepared&&r->physical_inputs.pending_active&&r->physical_inputs.pending.step==o->expected_step?0:ESTALE;
+}
 static int packet_begin(struct ssx3_player_manager *m,uint64_t world_step)
 {
  struct ssx3_player_domain_timing *o=&m->domain_timing;struct ssx3_native_replay *r=m->gameplay->replay;

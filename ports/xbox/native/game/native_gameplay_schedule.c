@@ -67,7 +67,8 @@ int ssx3_gameplay_schedule_start90(struct ssx3_native_gameplay_state *g,int *rea
   if(!playback){e=ssx3_native_replay_frame_admit90(g->replay);if(e)return e;}
   struct ssx3_native_game_loop *loop=g->process->frontend?g->process->frontend->game_loop:NULL;
   if(!loop||loop->current!=g->module_parent||!s->boundary_known||s->boundary_tick!=atomic_load_explicit(&loop->game_updates,memory_order_relaxed))return EBUSY;
-  uint64_t end=0,row=0;e=ssx3_native_process_input_seed_end(loop->input,&end,&row);if(e)return e;
+  uint64_t end=0,row=0;
+  e=playback?ssx3_native_process_input_consumed_end(loop->input,&end,&row):ssx3_native_process_input_seed_end(loop->input,&end,&row);if(e)return e;
   if(end!=s->boundary_input_end||row!=s->boundary_input_row||m->physics_generation!=s->boundary_generation||m->physics_epoch!=s->boundary_epoch)return ESTALE;
   if(ssx3_native_gameplay_course_input_legacy_pending(g))return EAGAIN;
   if(playback){
@@ -106,7 +107,18 @@ int ssx3_gameplay_schedule_deadline(struct ssx3_native_gameplay_state *g,uint64_
  if(g->players->domain_timing.owner!=s||!g->players->domain_timing.clock.active||g->actor_registry->actors.physics_owner!=s)return ESTALE;
  if(s->row_active||s->suspended){if(!g->players->domain_timing.clock.paused)return ESTALE;*armed=SSX3_DEADLINE_SUSPENDED;return 0;}
  if(g->players->domain_timing.clock.paused||g->process->camera.frame_flags)return ENOTSUP;
- e=ssx3_native_fixed_clock_deadline(&g->players->domain_timing.clock,deadline);if(!e)*armed=1;return e;
+ const struct ssx3_player_domain_timing *domain=&g->players->domain_timing;
+ e=ssx3_native_fixed_clock_deadline(&domain->clock,deadline);if(e)return e;
+ if(!domain->playback){*armed=SSX3_DEADLINE_PHYSICS;return 0;}
+ const struct ssx3_replay_timed_state *o=domain->playback;
+ if(!g->replay||o!=g->replay->timed_position||o->domain!=domain||o->cursor!=g->replay->physical_inputs.cursor||
+    o->suffix_pending||o->retire||o->clock.completed!=s->committed)return ESTALE;
+ enum ssx3_replay_boundary kind=SSX3_REPLAY_MORE;
+ if(!s->stage){
+  e=ssx3_replay_timing_boundary(&g->replay->physical_inputs,g->players->tick,&kind);if(e)return e;
+ }
+ *armed=kind==SSX3_REPLAY_MORE?SSX3_DEADLINE_REPLAY_STEP:SSX3_DEADLINE_REPLAY_ROW;
+ return 0;
 }
 int ssx3_gameplay_schedule_input_begin(struct ssx3_native_gameplay_state *g)
 {
@@ -126,7 +138,20 @@ int ssx3_gameplay_schedule_input_begin(struct ssx3_native_gameplay_state *g)
  if(row<=s->input_row||end<s->input_end)return failed(g,ESTALE);
  struct ssx3_grid_actor_process *world=&g->actor_registry->actors;
  if(world->physics_owner!=s||world->physics_running||world->physics_stage||world->physics_aborting||world->physics_error)return failed(g,EBUSY);
- e=ssx3_player_domain_timing_pause(g->players,s,end);if(e)return failed(g,e);
+ struct ssx3_player_domain_timing *domain=&g->players->domain_timing;
+ uint64_t at=end;
+ if(domain->playback){
+  if(domain->playback->domain!=domain||!g->replay||domain->playback!=g->replay->timed_position)return failed(g,ESTALE);
+  if(s->suspended)at=domain->clock.pause_ns;
+  else{
+   enum ssx3_replay_boundary kind;
+   e=ssx3_replay_timing_boundary(&g->replay->physical_inputs,g->players->tick,&kind);if(e)return failed(g,e);
+   if(kind==SSX3_REPLAY_MORE)return failed(g,EPROTO);
+   e=ssx3_replay_timing_row_time(&domain->clock,end,&at);if(e)return failed(g,e);
+   domain->playback->boundary=kind;
+  }
+ }
+ e=ssx3_player_domain_timing_pause(g->players,s,at);if(e)return failed(g,e);
  s->suffix_complete=s->checkpoint_due=0;
  s->aligned=0;s->camera_mask=0;s->input_end=end;s->input_row=row;s->row_active=1;return 0;
 }
@@ -163,13 +188,34 @@ int ssx3_gameplay_schedule_input_end(struct ssx3_native_gameplay_state *g,int al
  int e=source(g);if(e)return e;struct ssx3_gameplay_schedule *s=&g->schedule;
  if(!s->active)return s->starting||s->aborting?EBUSY:0;if(s->error)return s->error;
  if(!s->row_active||s->stage||s->legacy||g->players->frame.active)return failed(g,EBUSY);
+ struct ssx3_replay_timed_state *o=g->players->domain_timing.playback;
+ uint64_t resume_at=s->input_end;
+ if(o){
+  if(o->retire){
+   if(o->suffix_pending||g->players->physics_since_legacy)return failed(g,ESTALE);
+   struct ssx3_sound_cancel_outcome out={0};e=ssx3_gameplay_schedule_release(g,&out);
+   if(out.pending&&!out.operation_error&&!out.cleanup_error)return e?e:EBUSY;
+   return e?failed(g,e):out.completed?0:failed(g,EPROTO);
+  }
+  if(o->resume&&s->suspended&&!g->process->camera.frame_flags&&!g->module_stop_active&&
+     g->process->frontend->game_loop&&!g->process->frontend->game_loop->next)allow=1;
+  if(allow&&o->suffix_pending)return failed(g,ESTALE);
+  if(g->replay->state==3)allow=0;
+  resume_at=g->players->domain_timing.clock.pause_ns;
+  if(!s->suspended&&!allow)o->suspended_at=s->input_end;
+  if(s->suspended&&allow){
+   if(s->input_end<o->suspended_at||s->input_end-o->suspended_at>UINT64_MAX-resume_at)return failed(g,EOVERFLOW);
+   resume_at+=s->input_end-o->suspended_at;
+  }
+ }
  if(!allow||s->suspended){e=ssx3_player_domain_timing_sync(g->players,s,s->input_end);
   if(e)return !g->players->domain_timing.input_terminal&&(e==EAGAIN||e==EBUSY)?e:failed(g,e);}
  if(!allow&&!s->suspended){e=ssx3_player_domain_timing_cut(g->players,s);if(e)return failed(g,e);}
  if(allow&&!s->suspended&&s->checkpoint_due){
   e=capture_suffix(g);if(e)return e==EAGAIN||e==EBUSY?e:failed(g,e);
  }
- if(allow){e=ssx3_player_domain_timing_resume(g->players,s,s->input_end);if(e)return failed(g,e);}
+ if(allow){e=ssx3_player_domain_timing_resume(g->players,s,resume_at);if(e)return failed(g,e);
+  if(o){o->resume=0;o->suspended_at=0;o->boundary=SSX3_REPLAY_MORE;}}
  if(allow&&s->camera_mask){
   struct ssx3_game_view_snapshot views;
   e=ssx3_game_view_snapshot_capture(g->views,&views);
@@ -294,7 +340,12 @@ int ssx3_gameplay_schedule_legacy(struct ssx3_native_gameplay_state *g,int *comp
  if(!g->players->frame.active||!g->players->frame.prefix_done){int ready=0;e=ssx3_player_manager_domain_begin(g->players,s,&ready);if(e)return e;if(!ready)return EBUSY;}
  e=ssx3_player_manager_domain_finish(g->players,s,completed);
  if(e&&g->players->frame.error)return failed(g,e);
- if(*completed){s->legacy=0;s->suffix_complete=!e;}return e;
+ if(*completed){
+  s->legacy=0;
+  if(!e&&g->players->domain_timing.playback){e=ssx3_replay_timed_suffix(g);if(e)return failed(g,e);}
+  s->suffix_complete=!e;
+ }
+ return e;
 }
 int ssx3_gameplay_schedule_abort_continue(struct ssx3_native_gameplay_state *g,struct ssx3_sound_cancel_outcome *out)
 {

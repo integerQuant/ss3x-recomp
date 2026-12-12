@@ -572,7 +572,7 @@ int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32
  const struct ssx3_player_domain_timing *domain=&m->domain_timing;
  uint64_t deadline;int armed;
  int e=ssx3_gameplay_schedule_deadline(g,&deadline,&armed);if(e)return e;
- if(armed!=SSX3_DEADLINE_PHYSICS||s->running||s->stage||s->legacy||s->releasing||
+ if((armed!=SSX3_DEADLINE_PHYSICS&&armed!=SSX3_DEADLINE_REPLAY_STEP&&armed!=SSX3_DEADLINE_REPLAY_ROW)||s->running||s->stage||s->legacy||s->releasing||
     g->scene_frame.stage||g->simulation_frame.stage||g->update_frame.stage||
     g->module_stop_active||g->module_runtime_unpublished||g->pause_restart_inflight||g->replay_restore_active||g->replay_restore_damaged||
     m->frame.active||m->state3_pose_frame.stage||m->state3_pose_frame.executing||m->contact_dispatching||

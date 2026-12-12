@@ -113,7 +113,7 @@ int ssx3_player_causal_inputs_prepare(struct ssx3_player_manager *m,struct ssx3_
   struct ssx3_player *p=m->frame.roster[i];struct ssx3_player_human *h=NULL;
   e=ssx3_player_causal_human(p,&h);if(e)goto failed;if(!h)continue;
   if(h->replay_input){if(!m->gameplay->replay||h->replay_input_owner!=&m->gameplay->replay->input){e=EINVAL;goto failed;}
-   e=ssx3_native_replay_input_admit90(m->gameplay->replay,h->replay_input);if(e)goto failed;}
+   e=ssx3_player_domain_channel(m,h->replay_input,0);if(e)goto failed;}
   const struct ssx3_native_ui_controller *input=p->input;
   if(input&&!input->source){
    struct causal_binding *b=&o->bindings[i];b->input=input;b->actions=input->actions;

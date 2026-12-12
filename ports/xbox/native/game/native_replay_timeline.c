@@ -28,6 +28,7 @@ static int32_t signed_word(uint32_t bits)
 int ssx3_native_replay_skip_simulation(const struct ssx3_native_replay *r)
 {
  if(!r||!r->constructed)return 0;
+ if(r->timed_position)return !r->timed_position->domain||!r->timed_position->suffix_pending;
  int32_t cursor=signed_word(r->reset_480),end=signed_word(r->reset_3c8);
  switch(r->state){
  case 1:case 7:return !r->frame_flag_600||cursor>=end;
@@ -256,6 +257,10 @@ static int timeline_step(struct ssx3_native_replay *r,struct ssx3_native_gamepla
   struct ssx3_native_replay_timeline *o=timeline_new(r,g,2,20,&e);if(!o)return e;o->action=action;
   e=ssx3_native_replay_select_frame(r,f);if(e)return timeline_error(o,e);return controls_refresh(r,o);
  }
+ if(r->timed_position&&(action==5||action==6)&&r->state==3){
+  if(!r->timed_position->advanced&&r->reset_480!=r->reset_3c8)r->state=action==5?4:1;
+  r->reset_608=0;return 0;
+ }
  if(action==6){r->state=r->state==3?1:3;r->reset_608=0;return 0;}
  if(action==7){r->state=3;r->reset_608=0;return 0;}
  if(action==8){r->reset_608=0;return 0;}
@@ -351,6 +356,30 @@ int ssx3_native_replay_timeline_frame(struct ssx3_native_replay *r,struct ssx3_n
  if(r->timeline){struct ssx3_native_replay_timeline *o=r->timeline;if(o->game!=g||o->abort_stage)return EBUSY;if(o->error)return o->error;
   if(o->kind==1){if(o->begin_owner!=r)return EBUSY;return timeline_begin_step(r,g,r);}if(o->kind==2||o->kind==3)return controls_refresh(r,o);if(o->kind==5)return camera_cycle(r,o);if(o->kind==6)return ssx3_native_replay_paused_views(r,g);
   if(o->kind==4){if(o->stop_owner!=r)return EBUSY;int done=0;return ssx3_native_replay_timeline_stop(r,g,&done);}return EINVAL;}
+ if(r->timed_position&&r->timed_position->transition){
+  if(r->timed_position->domain||g->schedule.active)return EBUSY;
+  if(r->state==3&&(r->reset_608==5||r->reset_608==6)){
+   r->state=r->reset_608==5?4:1;r->reset_608=0;
+  }
+  if(r->state==3&&!r->reset_608)return 0;
+  if(!r->reset_608){
+   unsigned index=0;e=ssx3_replay_timing_transition(&r->physical_inputs,r->reset_480,&index);if(e)return e;
+   if(index+1!=r->timed_position->transition)return ESTALE;
+   struct ssx3_replay_frame *f=r->frames.recorded.first;
+   for(unsigned i=0;f&&i<index;i++)f=f->next;
+   if(!f||f->timing!=SSX3_FRAME_SPLIT||(uint32_t)f->tick!=r->reset_480)return EILSEQ;
+   e=ssx3_replay_timed_state_validate(f,&r->physical_inputs,index);if(e)return e;
+   e=ssx3_game_view_controller_replay_restart_preflight(g->views->controllers[0]);if(e)return e;
+   struct ssx3_native_replay_timeline *o=timeline_new(r,g,3,20,&e);if(!o)return e;
+   if(r->state==4)r->state=3;
+   e=ssx3_native_replay_select_frame(r,f);if(e)return timeline_error(o,e);
+   return controls_refresh(r,o);
+  }
+  if(r->reset_608>=5){
+   if(r->reset_608==6||r->reset_608==7)r->state=3;
+   r->reset_608=0;return 0;
+  }
+ }
  if(r->state==8||r->state==9)return ssx3_native_replay_timeline_begin(r,g,NULL,0,r->state==9,r->state==9?1:3);
  if(r->state==2&&signed_word(r->reset_480)>=signed_word(r->reset_3c4-1u)){
   if(r->statistics_gate_60d){int done=0;e=ssx3_native_replay_timeline_stop(r,g,&done);if(r->timeline)r->timeline->resume_record=1;if(e)return e;if(!done)return EBUSY;

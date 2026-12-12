@@ -95,17 +95,25 @@ static int input_phase(struct ssx3_native_game_loop *g,int *consumed,int *timed,
  if(*timed==SSX3_DEADLINE_NONE){int e=ssx3_native_process_input_consume_checked(g->input,consumed);if(e){*error=e;return 0;}return 1;}
  if(!g->current->ops->physics){*error=ENOSYS;return 0;}
  uint64_t now;int e=ssx3_native_fixed_clock_now(&now);if(e){*error=e;return 0;}
- if(now>=*wake){
-  e=ssx3_native_process_input_capture_barrier(g->input,*wake);
-  if(e==EAGAIN||e==EBUSY){if(now>UINT64_MAX-UINT64_C(1000000)){*error=EOVERFLOW;return 0;}*wake=now+UINT64_C(1000000);return 1;}
-  if(e){*error=e;return 0;}
+ if(*timed==SSX3_DEADLINE_REPLAY_ROW){
+  e=ssx3_native_process_input_consume_before(g->input,UINT64_MAX,consumed);
+  if(e&&((e!=EAGAIN&&e!=EBUSY)||*consumed||ssx3_native_process_input_consume_status(g->input))){*error=e;return 0;}
+  if(!*consumed&&now<*wake)*phase=PHYSICS_IDLE;
+  return 1;
  }
- uint64_t row=0;e=ssx3_native_process_input_next_row_end(g->input,&row);
- if(e==EBUSY){if(now>UINT64_MAX-UINT64_C(1000000)){*error=EOVERFLOW;return 0;}*wake=now+UINT64_C(1000000);return 1;}
- if(e&&e!=EAGAIN){*error=e;return 0;}
- if(!e&&row<*wake){
-  e=ssx3_native_process_input_consume_before(g->input,*wake-1,consumed);
-  if(e&&((e!=EAGAIN&&e!=EBUSY)||*consumed||ssx3_native_process_input_consume_status(g->input))){*error=e;return 0;}return 1;
+ if(*timed!=SSX3_DEADLINE_REPLAY_STEP){
+  if(now>=*wake){
+   e=ssx3_native_process_input_capture_barrier(g->input,*wake);
+   if(e==EAGAIN||e==EBUSY){if(now>UINT64_MAX-UINT64_C(1000000)){*error=EOVERFLOW;return 0;}*wake=now+UINT64_C(1000000);return 1;}
+   if(e){*error=e;return 0;}
+  }
+  uint64_t row=0;e=ssx3_native_process_input_next_row_end(g->input,&row);
+  if(e==EBUSY){if(now>UINT64_MAX-UINT64_C(1000000)){*error=EOVERFLOW;return 0;}*wake=now+UINT64_C(1000000);return 1;}
+  if(e&&e!=EAGAIN){*error=e;return 0;}
+  if(!e&&row<*wake){
+   e=ssx3_native_process_input_consume_before(g->input,*wake-1,consumed);
+   if(e&&((e!=EAGAIN&&e!=EBUSY)||*consumed||ssx3_native_process_input_consume_status(g->input))){*error=e;return 0;}return 1;
+  }
  }
  if(now<*wake){*phase=PHYSICS_IDLE;return 1;}
  uint64_t start=loop_profile_begin();struct ssx3_native_game_state_timing_result result=g->current->ops->physics(g->current);
@@ -243,7 +251,7 @@ static int loop_frame_run(struct ssx3_native_game_loop *g,int *running,int *erro
     if(submitted){if(!service(g,error))return 0;continue;}
     if(next&&next<wake)wake=next;
    }
-   if(timed==SSX3_DEADLINE_PHYSICS){if(!timed_wait(g,wake,error))return 0;}
+   if(timed==SSX3_DEADLINE_PHYSICS||timed==SSX3_DEADLINE_REPLAY_STEP||(timed==SSX3_DEADLINE_REPLAY_ROW&&phase==PHYSICS_IDLE)){if(!timed_wait(g,wake,error))return 0;}
    else if(!wait_service(g,error))return 0;
   }
 }

@@ -280,6 +280,30 @@ int ssx3_test_replay_storage(const char *directory)
   CHECK(decoded.checkpoint_count==(trial?10u:0u));
   if(trial){
    CHECK(!memcmp(buffer+size+64,"SSX3PT03",8));
+   unsigned groups=0,repeats=0,ends=0;
+   struct ssx3_replay_timing_stream edge=decoded;
+   struct ssx3_replay_timing_step pair[2]={decoded.steps[5998],decoded.steps[5999]};
+   edge.steps=pair;edge.capacity=edge.count=2;edge.cursor=1;edge.checkpoint_count=1;edge.checkpoints[0].index=1;
+   enum ssx3_replay_boundary boundary;
+   unsigned selected=1;
+   pair[0].legacy_tick=UINT32_MAX;pair[1].legacy_tick=0;
+   CHECK(!ssx3_replay_timing_boundary(&edge,UINT32_MAX,&boundary)&&boundary==SSX3_REPLAY_ROW);
+   CHECK(!ssx3_replay_timing_boundary(&edge,0,&boundary)&&boundary==SSX3_REPLAY_MORE);
+   pair[1].legacy_tick=1;
+   CHECK(!ssx3_replay_timing_boundary(&edge,UINT32_MAX,&boundary)&&boundary==SSX3_REPLAY_GAP);
+   pair[1].legacy_tick=0;pair[1].roster=1;
+   CHECK(!ssx3_replay_timing_boundary(&edge,UINT32_MAX,&boundary)&&boundary==SSX3_REPLAY_ROSTER);
+   CHECK(!ssx3_replay_timing_transition(&edge,edge.checkpoints[0].tick,&selected)&&!selected);
+   CHECK(ssx3_replay_timing_transition(&edge,edge.checkpoints[0].tick+1,&selected)==ENODATA);
+   pair[1].legacy_tick=UINT32_MAX;
+   CHECK(ssx3_replay_timing_boundary(&edge,UINT32_MAX,&boundary)==EILSEQ);
+   pair[1].epoch++;
+   CHECK(ssx3_replay_timing_boundary(&edge,UINT32_MAX,&boundary)==EILSEQ);
+   pair[1].step=1;
+   CHECK(!ssx3_replay_timing_boundary(&edge,UINT32_MAX,&boundary)&&boundary==SSX3_REPLAY_EPOCH);
+   CHECK(!ssx3_replay_timing_transition(&edge,edge.checkpoints[0].tick,&selected)&&!selected);
+   edge.checkpoints[0].index=0;
+   CHECK(ssx3_replay_timing_transition(&edge,edge.checkpoints[0].tick,&selected)==EILSEQ);
    CHECK(ssx3_replay_timing_capture(&track,UINT32_MAX,UINT64_MAX,UINT64_MAX,saved)==ESTALE);
    for(unsigned i=0;i<decoded.checkpoint_count;i++){
     const struct ssx3_replay_input_checkpoint *cp=decoded.checkpoints+i;
@@ -317,6 +341,7 @@ int ssx3_test_replay_storage(const char *directory)
      CHECK(ssx3_replay_timing_finish(&run,&playback,due)==ENODATA&&run.cursor==decoded.cursor&&playback.completed==clock.completed);
      while(run.cursor<decoded.cursor+6000){
       const struct ssx3_replay_timing_step *current=run.steps+run.cursor;
+      CHECK(!ssx3_replay_timing_boundary(&run,current->legacy_tick,&boundary)&&boundary==SSX3_REPLAY_MORE);
       CHECK(!ssx3_replay_timing_deadline(&run,&playback,&due));
       CHECK(due==800+(current->step*UINT64_C(1000000000)+89)/90);
       struct ssx3_native_fixed_clock display=playback;
@@ -332,8 +357,24 @@ int ssx3_test_replay_storage(const char *directory)
        CHECK(!ssx3_replay_timing_read_input(&run,j,j,&words));
        CHECK(words.first==(uint32_t)current->step+j&&words.second==UINT32_MAX-j);
       }
+      CHECK(ssx3_replay_timing_boundary(&run,current->legacy_tick,&boundary)==EBUSY);
       CHECK(ssx3_replay_timing_finish(&run,&playback,due-1)==ESTALE&&run.read_mask==63);
       CHECK(!ssx3_replay_timing_finish(&run,&playback,due)&&playback.completed==current->step&&!run.read_mask);
+      CHECK(!ssx3_replay_timing_boundary(&run,current->legacy_tick,&boundary));
+      if(boundary==SSX3_REPLAY_MORE){++repeats;continue;}
+      if(boundary==SSX3_REPLAY_END){CHECK(run.cursor==run.count);++ends;}
+      else CHECK(boundary==SSX3_REPLAY_ROW);
+      ++groups;
+      display=playback;uint64_t next,at,debt,after;
+      CHECK(!ssx3_native_fixed_clock_resume_at(&display,display.pause_ns));
+      CHECK(!ssx3_native_fixed_clock_deadline(&display,&next));
+      CHECK(!ssx3_replay_timing_row_time(&display,due-1,&at)&&at==due);
+      CHECK(!ssx3_replay_timing_row_time(&display,next+1,&at)&&at==next-1);
+      CHECK(!ssx3_native_fixed_clock_observe(&display,next+30000000,&debt)&&debt>1);
+      CHECK(!ssx3_native_fixed_clock_pause_at(&display,at));
+      CHECK(!ssx3_native_fixed_clock_pending(&display,&after)&&!after);
+      CHECK(!ssx3_native_fixed_clock_resume_at(&display,at));
+      CHECK(!ssx3_native_fixed_clock_pending(&display,&after)&&after==debt);
      }
     }
     ssx3_player_causal_replay_image_close(opened);
@@ -342,6 +383,8 @@ int ssx3_test_replay_storage(const char *directory)
     CHECK(!ssx3_replay_literal_finish(readers.literal,&loan,1));
     CHECK(!ssx3_player_causal_replay_readers_close(&readers));
    }
+   CHECK(groups==36000&&repeats==18000&&ends==1);
+   fprintf(stderr,"NATIVE_REPLAY_BOUNDARY_PASS rows=%u extra=%u ends=%u\n",groups,repeats,ends);
    fprintf(stderr,"NATIVE_REPLAY_PRESENT_PASS intervals=54000 samples=108000 rate=180\n");
    fprintf(stderr,"NATIVE_REPLAY_CHECKPOINT_PASS bytes=%zu checkpoints=%u steps=%zu\n",packed,decoded.checkpoint_count,decoded.count);
   }
