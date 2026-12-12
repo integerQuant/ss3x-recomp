@@ -1,3 +1,4 @@
+#include "native_grid_actor_timing.h"
 #include "native_grid_roller_controller.h"
 #include "native_player_step_time.h"
 #include "native_grid_class4_owner.h"
@@ -320,7 +321,7 @@ int ssx3_grid_controller_roller_replay_write(const struct ssx3_grid_class4_contr
 {
  if(!c||c->kind!=SSX3_GRID_CLASS4_CONTROLLER_ROLLER||!c->roller||!c->roller->object||!f||f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1)return EINVAL;
  const struct ssx3_grid_actor_process *owner=c->actor?c->actor->actor.process:c->class14?c->class14->actor.process:c->class0?c->class0->actor.process:NULL;
- if((owner&&owner->physics_rate)||c->roller->physics_pending||c->roller->physics_prepared)return EBUSY;
+ if((owner&&owner->physics_rate&&!ssx3_grid_timing_writing(owner,f))||c->roller->physics_pending||c->roller->physics_prepared)return EBUSY;
  const struct ssx3_grid_roller_controller *r=c->roller;
  const struct ssx3_grid_record12_output *definition=ssx3_grid_record12_output(r->definition);
  if(!definition||definition->subtype!=3||!definition->value.actors||r->collision_index>=definition->count||

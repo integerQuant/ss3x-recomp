@@ -1,3 +1,4 @@
+#include "native_grid_actor_timing.h"
 #include "native_grid_basic_replay.h"
 #include "native_grid_roller_controller.h"
 #include "native_grid_basic_replay_prefix.h"
@@ -49,7 +50,7 @@ failed:
 
 int ssx3_grid_basic_replay_write(const struct ssx3_grid_basic_actor *b,const struct ssx3_grid_world *world,struct ssx3_replay_frame *f)
 {
- if(!b||!world||!f)return EINVAL;if(b->base.actor.process&&b->base.actor.process->physics_rate)return EBUSY;
+ if(!b||!world||!f)return EINVAL;if(b->base.actor.process&&b->base.actor.process->physics_rate&&!ssx3_grid_timing_writing(b->base.actor.process,f))return EBUSY;
  int e=ssx3_grid_basic_replay_write_prefix(b,f);if(e)return e;
  if(b->base.attachments){e=ssx3_grid_replay_attachments_write(b->base.attachments,b->base.object,world,f);if(e)return e;}
  e=ssx3_grid_basic_replay_write_suffix(b,f);if(e)return e;

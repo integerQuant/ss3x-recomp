@@ -21,10 +21,10 @@ overwrite and autoload are unqualified. This storage change does not enable
 timed Replay or alter recording cadence.
 
 ## Next production checkpoint
-PC12e pairs World timing, BASIC crossings and pending contact reactions with
-the input and Mission checkpoints. Both builds and CPU checks passed, including
-ten signed checkpoints. V1 precedes the suffix. Keep guards and capture matching
-actor bodies, script and collision dictionaries, Player impacts, AI/RNG and events.
+PC12e–f pair World timing, crossing ranges, reactions and actor records
+with input and Mission checkpoints. Both builds and signed class 18 checks
+passed. V1 precedes the suffix. Keep guards and join actor replacement with
+script state, Player impacts, AI/RNG and events. Qualify collision imports.
 Install queues with full restore, keyframe retention, file dispatch and rollback. PC13e added a bounded rider
 presentation owner and sampled mesh commands. CPU checks passed at eight
 rates including 180 FPS. PC13f added rider visibility, lighting and shadows,

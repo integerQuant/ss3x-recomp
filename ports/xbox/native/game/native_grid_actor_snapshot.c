@@ -1,3 +1,4 @@
+#include "native_grid_actor_timing.h"
 #include "native_grid_actor_snapshot.h"
 #include "native_grid_actor_restore_plan.h"
 #include "native_grid_replay_object.h"
@@ -74,7 +75,7 @@ int ssx3_grid_actor_snapshot_supported(const struct ssx3_grid_actor *a)
 int ssx3_grid_actor_snapshot_write(struct ssx3_grid_actor_process *p,unsigned bucket,struct ssx3_replay_frame *frame,uint32_t *written)
 {
  if(!p||!p->changes||bucket>=9||!frame||!written)return EINVAL;
- *written=0;if(p->physics_rate)return EBUSY;
+ *written=0;if(p->physics_rate&&!ssx3_grid_timing_writing(p,frame))return EBUSY;
  struct ssx3_grid_actor_bucket *b=&p->buckets[bucket];
  if(b->retiring||b->merge_active||b->merge_running||b->retirement_kind||p->retirement_owned_active)return EBUSY;
  uint32_t count=0;int first_unsupported=0;
@@ -120,7 +121,7 @@ int ssx3_grid_actor_snapshot_write(struct ssx3_grid_actor_process *p,unsigned bu
 }
 int ssx3_grid_actor_snapshot_bucket8_write(struct ssx3_grid_actor_process *p,struct ssx3_replay_frame *frame,uint32_t *written)
 {
- if(!p||!p->changes||!frame||!written)return EINVAL;*written=0;if(p->physics_rate)return EBUSY;
+ if(!p||!p->changes||!frame||!written)return EINVAL;*written=0;if(p->physics_rate&&!ssx3_grid_timing_writing(p,frame))return EBUSY;
  struct ssx3_grid_actor_bucket *b=&p->buckets[8];if(b->retiring||b->merge_active||b->merge_running||b->retirement_kind||p->retirement_owned_active)return EBUSY;
  uint32_t count=0;for(struct ssx3_grid_actor *a=b->active.first;a;a=a->next){
   if(a->process!=p||a->bucket!=8||a->pending||!a->bound||!a->object)return EINVAL;

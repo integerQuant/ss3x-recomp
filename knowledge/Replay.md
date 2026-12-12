@@ -122,8 +122,8 @@ class 14 and rail reactions. BASIC actors preserve pending segments separately
 from already published crossings and retain their script and endpoint flags.
 Reapplication requires a matching reconstructed World. The Source owner checks
 all actors and node counts before changing any of them. V1 guards still apply.
-The matching actor bodies, script and collision dictionaries, Player impacts
-and AI and event state remain separate requirements for live restore.
+PC12f adds actor bodies and their collision definitions below. Live replacement
+still needs synchronized script, Player impact, AI and event state.
 
 Both native targets built. CPU tests covered wrapped crossings, both rail
 classes, deformation, motion and torque values, duplicate identities,
@@ -133,6 +133,32 @@ test restored ten paired checkpoints with declared reaction values and
 the cursor, clock and readers unpublished. Evidence is in
 `.local/context/replay-world-timing-20261211`. Populated course capture
 and reapplication remain unqualified.
+
+## Timed World actor records
+
+PC12f uses the existing [actor snapshot writers](../ports/xbox/native/game/native_grid_actor_snapshot.c)
+for buckets 1 and 8 within the paused checkpoint. The actor process scopes
+the write to one frame, owner, World step and Source thread. The ordinary
+V1 snapshot cannot use this path. SSX3WT02 carries both actor buckets and
+the collision definitions referenced by roller controllers. SSX3WT01 is
+still readable as timing data alone and cannot be used to install actors.
+
+The [restore plan](../ports/xbox/native/game/native_grid_actor_restore_plan.c)
+checks record boundaries, ordering dependencies and collision indices.
+The checkpoint rejects inconsistent actor identities, controller variants,
+object handles, node counts and duplicate force or velocity values that
+disagree with the timing data. Reopening a frame imports collision definitions
+through the course cache and acquires independent references before returning
+it. Frame close releases them. The outer restore must own the frame until all
+actor reads and cancellations finish.
+
+Both native targets and the CPU World and signed storage checks passed.
+A real class 18 actor with an empty hidden-path table went through the native
+merge and both bucket writers. The 4,428,696 byte signed slot preserved its
+records after actor retirement. Reopening produced identical bytes after the World image
+closed. Mismatched ID and corrupt body checks passed. Evidence is in
+`.local/context/replay-actor-bodies-20261211`. Other actor types, populated
+collision imports, live replacement and the coordinated rollback are unqualified.
 
 ## Replay storage
 

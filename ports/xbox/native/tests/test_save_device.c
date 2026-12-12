@@ -4,6 +4,9 @@
 #include "native_replay_file.h"
 #include "native_replay_timing.h"
 #include "native_grid_actor_timing.h"
+#include "native_grid_actor_process.h"
+#include "native_grid_actor_snapshot.h"
+#include "native_grid_path.h"
 #include "native_player_causal_replay.h"
 #include "native_fixed_clock.h"
 #include "native_action_map.h"
@@ -104,7 +107,11 @@ int ssx3_test_replay_storage(const char *directory)
  struct ssx3_native_action_map actions={0};
  struct ssx3_replay_literal_loan loan={0};
  size_t checkpoint_bytes=0;
- struct ssx3_grid_timing_image grid={0};
+ struct ssx3_grid_timing_image grid={0},inventory={0};
+ struct ssx3_grid_actor_process actors={0};
+ struct ssx3_grid_actor_change_queue changes={0};
+ struct ssx3_grid_hidden_paths *paths=NULL;
+ struct ssx3_replay_frame bodies={0},reopened={0};
  void *timed=NULL,*restored=NULL;size_t packed=0,base=0;
  unsigned char *payload=calloc(1,SSX3_REPLAY_MAX_BYTES),*buffer=NULL,signature[20];
  size_t size=0;
@@ -175,7 +182,27 @@ int ssx3_test_replay_storage(const char *directory)
     struct ssx3_grid_actor_timing reaction={.bucket=1,.source_class=14,.source_id=8,.contact_rate=90,.values=forces};
     struct ssx3_grid_timing_image state90={.epoch=row.epoch,.step=row.step,.world_step=row.world_step,.next_id=9,
      .legacy_tick=row.legacy_tick,.roster=row.roster,.count=1,.actors=&reaction};
-    CHECK(!ssx3_replay_timing_capture_world(&track,row.legacy_tick,end,row.step,saved,&state90));
+    if(track.count==6000){
+     CHECK(!ssx3_grid_actor_process_initialize(&actors,&changes));
+     CHECK(!ssx3_grid_hidden_paths_open(&paths,&actors));
+     CHECK(!ssx3_grid_actor_process_flush(&actors,1));
+     uint32_t written=0;
+     CHECK(!ssx3_replay_frame_allocate(&bodies,1024));
+     CHECK(!ssx3_grid_actor_snapshot_write(&actors,1,&bodies,&written)&&written==1);
+     CHECK(!ssx3_grid_actor_snapshot_bucket8_write(&actors,&bodies,&written)&&!written);
+     inventory=state90;inventory.count=0;inventory.actors=calloc(1,sizeof *inventory.actors);CHECK(inventory.actors);
+     inventory.count=1;inventory.next_id=actors.next_id;
+     inventory.actors[0]=(struct ssx3_grid_actor_timing){.source_class=paths->actor.source_class,
+      .bucket=paths->actor.bucket,.source_id=paths->actor.source_id};
+     ++inventory.actors[0].source_id;
+     CHECK(ssx3_grid_timing_pack_bodies(&inventory,&bodies)==ESTALE&&!inventory.bodies);
+     --inventory.actors[0].source_id;
+     CHECK(!ssx3_grid_timing_pack_bodies(&inventory,&bodies));
+     CHECK(!ssx3_grid_hidden_paths_close(paths)&&!paths);
+     CHECK(!ssx3_grid_actor_process_close(&actors));
+     CHECK(!ssx3_replay_timing_capture_world(&track,row.legacy_tick,end,row.step,saved,&inventory));
+     ssx3_grid_timing_close(&inventory);
+    }else CHECK(!ssx3_replay_timing_capture_world(&track,row.legacy_tick,end,row.step,saved,&state90));
     if(track.count==60000)CHECK(ssx3_replay_timing_capture_world(&track,row.legacy_tick,end,row.step,saved,&state90)==ENOSPC);
     const struct ssx3_replay_input_checkpoint *last=track.checkpoints+track.checkpoint_count-1;
     checkpoint_bytes+=32+last->size+last->world_size;
@@ -225,9 +252,21 @@ int ssx3_test_replay_storage(const char *directory)
     CHECK(!grid.actors&&!clock.active&&!opened->version&&!readers.literal&&decoded.cursor==cursor);
     world_bytes[cp->world_size-1]^=1;
     CHECK(!ssx3_replay_timing_restore_world(&decoded,cp->tick,800,&clock,opened,&readers,&grid));
-    CHECK(grid.world_step==clock.completed&&grid.count==1&&grid.actors[0].source_id==8&&
-          grid.actors[0].contact_rate==90&&grid.actors[0].values[2]==(float)clock.completed);
-    ssx3_grid_timing_close(&grid);
+    CHECK(grid.world_step==clock.completed&&grid.count==1);
+    if(!i){
+     CHECK(grid.actors[0].source_class==18&&grid.bodies);
+     grid.bodies[grid.body_size-1]^=1;
+     CHECK(ssx3_grid_timing_open_bodies(&grid,NULL,&reopened)==EBADMSG&&!reopened.payload);
+     grid.bodies[grid.body_size-1]^=1;
+     CHECK(!ssx3_grid_timing_open_bodies(&grid,NULL,&reopened));
+     ssx3_grid_timing_close(&grid);
+     CHECK(reopened.bytes==bodies.bytes&&!memcmp(reopened.payload,bodies.payload,bodies.bytes));
+     CHECK(!ssx3_replay_frame_close(&reopened));
+    }else{
+     CHECK(grid.actors[0].source_id==8&&grid.actors[0].contact_rate==90&&grid.actors[0].values[2]==(float)clock.completed);
+     CHECK(ssx3_grid_timing_open_bodies(&grid,NULL,&reopened)==ENODATA);
+     ssx3_grid_timing_close(&grid);
+    }
     CHECK(decoded.cursor==6000*(i+1)&&clock.completed==decoded.cursor&&clock.pause_ns==800+cp->elapsed_ns);
     ssx3_player_causal_replay_image_close(opened);
     CHECK(!ssx3_replay_literal_claim(readers.literal,5,5,&actions,clock.pause_ns,&loan));
@@ -258,6 +297,10 @@ cleanup:
  if(device&&ssx3_native_save_device_close(&device))_Exit(1);
  if(root>=0)close(root);
  ssx3_grid_timing_close(&grid);
+ if(paths&&ssx3_grid_hidden_paths_close(paths))_Exit(1);
+ if(actors.changes&&ssx3_grid_actor_process_close(&actors))_Exit(1);
+ if(ssx3_replay_frame_close(&reopened)||ssx3_replay_frame_close(&bodies))_Exit(1);
+ ssx3_grid_timing_close(&inventory);
  if(loan.token)ssx3_replay_literal_finish(readers.literal,&loan,0);
  ssx3_player_causal_replay_readers_close(&readers);
  ssx3_player_causal_replay_image_close(saved);ssx3_player_causal_replay_image_close(opened);

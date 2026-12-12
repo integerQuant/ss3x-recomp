@@ -1,3 +1,4 @@
+#include "native_grid_actor_timing.h"
 #include "native_grid_class5_owner.h"
 #include "native_player_step_time.h"
 #include "native_grid_script_actor_ops.h"
@@ -134,7 +135,7 @@ static void replay_put(unsigned char *p,uint32_t word)
 int ssx3_grid_class5_replay_write(const struct ssx3_grid_class5_actor *a,struct ssx3_replay_frame *f)
 {
  if(!a||!f||f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1||!a->actor.bound||a->actor.source_class!=5||a->actor.kind!=SSX3_GRID_ACTOR_CLASS5)return EINVAL;
- if(a->actor.process&&a->actor.process->physics_rate)return EBUSY;
+ if(a->actor.process&&a->actor.process->physics_rate&&!ssx3_grid_timing_writing(a->actor.process,f))return EBUSY;
  if(a->failure)return a->failure;if(a->retiring)return EBUSY;
  if(!a->object||a->actor.object!=a->object||a->object->actor!=&a->actor||a->object->retired||!a->strip||!a->packed_positions||!a->segments.nodes)return ENODATA;
  int32_t count=a->segments.count;int admission=ssx3_grid_deform_geometry_count(count);if(admission)return admission;

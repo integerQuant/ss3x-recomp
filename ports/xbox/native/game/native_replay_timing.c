@@ -187,7 +187,7 @@ int ssx3_replay_timing_restore_world(struct ssx3_replay_timing_stream *s,uint32_
  struct ssx3_causal_replay_readers *readers,struct ssx3_grid_timing_image *world)
 {
  if(!valid(s)||!clock||!image||!readers)return EINVAL;
- if(world&&(world->actors||world->epoch||world->count))return EBUSY;
+ if(world&&(world->actors||world->bodies||world->epoch||world->count))return EBUSY;
  if(clock->active||image->version||readers->literal||s->pending_active||s->read_mask)return EBUSY;
  for(unsigned i=0;i<6;i++)if(readers->group[i])return EBUSY;
  for(unsigned i=0;i<s->checkpoint_count;i++){

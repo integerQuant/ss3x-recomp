@@ -24,6 +24,9 @@ struct scan {
  const unsigned char *payload;
  uint32_t at,end;
  size_t actor;
+ const uint32_t *collision_counts;
+ size_t collision_count;
+ unsigned inspecting;
 };
 static uint32_t word(const unsigned char *p)
 {return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;}
@@ -51,7 +54,9 @@ static int controller(struct scan *s,uint32_t kind,uint32_t parent)
  }
  if(kind==4)return reference(s,word(p+68),1);
  if(kind==5){uint32_t id=word(p+68);
-  if(id){struct ssx3_grid_record12 *definition=NULL;e=ssx3_replay_frame_collision_get(&s->plan->backing,id,&definition);if(e)return e;
+  if(s->inspecting){
+   if(!id||id>s->collision_count||word(p+124)>=s->collision_counts[id-1])return EILSEQ;
+  }else if(id){struct ssx3_grid_record12 *definition=NULL;e=ssx3_replay_frame_collision_get(&s->plan->backing,id,&definition);if(e)return e;
    const struct ssx3_grid_record12_output *body=ssx3_grid_record12_output(definition);
    if(!body||body->subtype!=3||!body->value.actors)return EILSEQ;if(word(p+124)>=body->count)return ERANGE;}
   return reference(s,word(p+120),1);
@@ -66,7 +71,7 @@ static int attachments(struct scan *s,uint32_t parent)
  if(flags&~63u||particles>32||splines>INT32_MAX||!!(flags&16u)!=!!particles||!!(flags&32u)!=!!splines)return EILSEQ;
  if((flags&8u)&&impulse!=1)return ENOTSUP;
  for(uint32_t i=0;i<particles;i++)if(header[20+i]<1||header[20+i]>3)return ENOTSUP;
- if(flags&1u){e=controller(s,kind,parent);if(e)return e;}
+ if(flags&1u){e=controller(s,kind,parent);if(e)return e;s->plan->actors[s->actor].record.controller_type=kind;}
  if(flags&2u){e=take(s,80,NULL);if(e)return e;}
  if(flags&4u){const unsigned char *p;e=take(s,28,&p);if(e)return e;e=reference(s,word(p+24),0);if(e)return e;}
  if(flags&8u){const unsigned char *p;e=take(s,53,&p);if(e)return e;e=reference(s,word(p+49),0);if(e)return e;}
@@ -156,6 +161,33 @@ static int order(struct ssx3_grid_actor_restore_plan *plan)
  if(count!=plan->count)return EIO;
  return 0;
 }
+static int scan_plan(struct scan s)
+{
+ struct ssx3_grid_actor_restore_plan *plan=s.plan;int e;
+ const unsigned char *header;e=take(&s,8,&header);if(e)return e;
+ uint32_t count=word(header);if(count>INT32_MAX||word(header+4)){e=EILSEQ;return e;}
+ if(count>(s.end-s.at)/8u){e=ENODATA;return e;}
+ if((size_t)count>SIZE_MAX/sizeof *plan->actors||(size_t)count>SIZE_MAX/sizeof *plan->order){e=EOVERFLOW;return e;}
+ plan->count=count;plan->actors=count?calloc(count,sizeof *plan->actors):NULL;plan->order=count?calloc(count,sizeof *plan->order):NULL;
+ if(count&&(!plan->actors||!plan->order)){e=ENOMEM;return e;}
+ for(s.actor=0;s.actor<count;s.actor++){e=actor(&s);if(e)return e;}
+ plan->end=s.at;e=order(plan);if(e)return e;plan->ready=1;return 0;
+}
+int ssx3_grid_actor_restore_plan_inspect(const unsigned char *bytes,uint32_t size,const uint32_t *collisions,
+ size_t collision_count,struct ssx3_grid_actor_restore_record *records,size_t count,uint32_t *end)
+{
+ if(!bytes||!end||(!records&&count)||(!collisions&&collision_count))return EINVAL;
+ if(size<8||word(bytes)!=count)return EILSEQ;
+ struct ssx3_grid_actor_restore_plan plan={0};
+ struct scan s={.plan=&plan,.payload=bytes,.end=size,.collision_counts=collisions,
+  .collision_count=collision_count,.inspecting=1};
+ int e=scan_plan(s);
+ if(!e){
+  for(size_t i=0;i<count;i++)records[i]=plan.actors[i].record;
+  *end=plan.end;
+ }
+ free(plan.order);free(plan.actors);return e;
+}
 int ssx3_grid_actor_restore_plan_open(struct ssx3_replay_frame *frame,unsigned bucket,struct ssx3_grid_actor_restore_plan **out)
 {
  if(!frame||!out||*out||frame->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1)return EINVAL;if(bucket!=1)return ENOTSUP;
@@ -165,14 +197,7 @@ int ssx3_grid_actor_restore_plan_open(struct ssx3_replay_frame *frame,unsigned b
  e=ssx3_replay_frame_bind_native(&plan->backing,owner,frame->payload,frame->bytes);if(e){free(plan);return e;}
  plan->start=frame->bytes-remaining;
  struct scan s={.plan=plan,.payload=plan->backing.payload,.at=plan->start,.end=plan->backing.bytes};
- const unsigned char *header;e=take(&s,8,&header);if(e)goto fail;
- uint32_t count=word(header);if(count>INT32_MAX||word(header+4)){e=EILSEQ;goto fail;}
- if(count>(s.end-s.at)/8u){e=ENODATA;goto fail;}
- if((size_t)count>SIZE_MAX/sizeof *plan->actors||(size_t)count>SIZE_MAX/sizeof *plan->order){e=EOVERFLOW;goto fail;}
- plan->count=count;plan->actors=count?calloc(count,sizeof *plan->actors):NULL;plan->order=count?calloc(count,sizeof *plan->order):NULL;
- if(count&&(!plan->actors||!plan->order)){e=ENOMEM;goto fail;}
- for(s.actor=0;s.actor<count;s.actor++){e=actor(&s);if(e)goto fail;}
- plan->end=s.at;e=order(plan);if(e)goto fail;plan->ready=1;*out=plan;return 0;
+ e=scan_plan(s);if(e)goto fail;*out=plan;return 0;
  fail:plan->error=e;{int cleanup=ssx3_replay_frame_close(&plan->backing);if(cleanup){*out=plan;return e?e:cleanup;}}
  free(plan->order);free(plan->actors);free(plan);return e;
 }

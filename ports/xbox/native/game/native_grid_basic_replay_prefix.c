@@ -1,3 +1,4 @@
+#include "native_grid_actor_timing.h"
 #include "native_grid_basic_replay_prefix.h"
 #include "native_grid_basic_owner.h"
 #include "native_grid_class4_attachments.h"
@@ -15,7 +16,7 @@ static void scalar(unsigned char *p,const void *value)
 int ssx3_grid_basic_replay_write_prefix(const struct ssx3_grid_basic_actor *b,struct ssx3_replay_frame *f)
 {
  if(!b||!f||f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1)return EINVAL;
- if(b->physics_segments_active)return ENOTSUP;
+ if(b->physics_segments_active&&!ssx3_grid_timing_writing(b->base.actor.process,f))return ENOTSUP;
  const struct ssx3_grid_class4_actor *a=&b->base;
  if(!a->actor.bound||a->actor.kind!=SSX3_GRID_ACTOR_BASIC||(a->actor.source_class<1||a->actor.source_class>3)||!a->object||a->actor.object!=a->object)return EINVAL;
  if(a->pending_controller||a->controller_error||a->update_failure)return EBUSY;
@@ -55,7 +56,7 @@ int ssx3_grid_basic_replay_write_attachments_header(const struct ssx3_grid_basic
 int ssx3_grid_basic_replay_write_suffix(const struct ssx3_grid_basic_actor *b,struct ssx3_replay_frame *f)
 {
  if(!b||!f||f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1)return EINVAL;
- if(b->physics_segments_active)return ENOTSUP;
+ if(b->physics_segments_active&&!ssx3_grid_timing_writing(b->base.actor.process,f))return ENOTSUP;
  const struct ssx3_grid_class4_actor *a=&b->base;const struct ssx3_grid_basic_motion *m=&b->motion;
  if(!a->actor.bound||a->actor.kind!=SSX3_GRID_ACTOR_BASIC||(a->actor.source_class<1||a->actor.source_class>3))return EINVAL;
  unsigned char p[41]={0};scalar(p,&a->position_28);scalar(p+4,&a->position_2c);scalar(p+8,&a->previous_30);scalar(p+12,&a->previous_34);

@@ -1,3 +1,4 @@
+#include "native_grid_actor_timing.h"
 #include "native_grid_class14_owner.h"
 #include "native_player_step_time.h"
 #include "native_grid_class14_transform.h"
@@ -230,7 +231,7 @@ static void class14_read_scalar(void *out,const unsigned char *p)
 int ssx3_grid_class14_replay_write(const struct ssx3_grid_class14_actor *a,const struct ssx3_grid_world *world,struct ssx3_replay_frame *f)
 {
  if(!a||!world||!f||f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1||!a->actor.bound||a->actor.kind!=SSX3_GRID_ACTOR_CLASS14||a->actor.source_class!=14)return EINVAL;
- if(a->actor.process&&a->actor.process->physics_rate)return EBUSY;
+ if(a->actor.process&&a->actor.process->physics_rate&&!ssx3_grid_timing_writing(a->actor.process,f))return EBUSY;
  if(a->retiring||a->detached||a->pending_controller)return EBUSY;
  if(a->controller_error)return a->controller_error;if(a->update_failure)return a->update_failure;
  if(!a->object||a->actor.object!=a->object||a->object->actor!=&a->actor||a->object->retired)return ENODATA;

@@ -43,7 +43,7 @@ static int actor_traverse(struct ssx3_grid_actor_process *,unsigned,const struct
 int ssx3_grid_actor_process_initialize(struct ssx3_grid_actor_process *p,struct ssx3_grid_actor_change_queue *changes)
 {
  if(!p||!changes||p->changes)return EINVAL;
- p->danger_frame_borrowers=0;p->changes=changes;p->buckets[1].deferred=1;return 0;
+ p->timing_writer=NULL;p->danger_frame_borrowers=0;p->changes=changes;p->buckets[1].deferred=1;return 0;
 }
 /* Buckets 1 and 8 share the game process registry. Bucket 1 uses the
  * Source ordered merge; class 6 enters bucket 8 immediately. */

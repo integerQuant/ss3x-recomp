@@ -1,3 +1,4 @@
+#include "native_grid_actor_timing.h"
 #include "native_grid_class4_owner.h"
 #include "native_grid_basic_owner.h"
 #include "native_grid_basic_variant.h"
@@ -164,7 +165,7 @@ static void class4_get_value(void *v,const unsigned char *p)
 int ssx3_grid_class4_replay_write(const struct ssx3_grid_class4_actor *a,const struct ssx3_grid_world *w,struct ssx3_replay_frame *f)
 {
  if(!a||!w||!f||f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1||!a->actor.bound||a->actor.kind!=SSX3_GRID_ACTOR_CLASS4||a->actor.source_class!=4||!a->object||a->actor.object!=a->object)return EINVAL;
- if(a->actor.process&&a->actor.process->physics_rate)return EBUSY;
+ if(a->actor.process&&a->actor.process->physics_rate&&!ssx3_grid_timing_writing(a->actor.process,f))return EBUSY;
  if(a->pending_controller||a->controller_error||a->update_failure)return EBUSY;
  unsigned char prefix[26]={0},tail[69]={0};class4_put(prefix,4u|((uint32_t)a->actor.source_flags<<16));class4_put(prefix+4,a->actor.source_id);
  class4_put(prefix+8,a->object->draw.lighting_subject.handle);class4_put(prefix+12,a->object->draw.lighting_subject.flags);

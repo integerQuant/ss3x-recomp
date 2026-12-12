@@ -1,3 +1,4 @@
+#include "native_grid_actor_timing.h"
 #include "native_player_rail_owner.h"
 #include "native_player_rail_coefficients.h"
 #include "native_grid_object.h"
@@ -177,7 +178,7 @@ static void rail_write32(unsigned char *p,uint32_t value)
 int ssx3_player_rail_replay_write(const struct ssx3_player_rail *r,struct ssx3_replay_frame *f)
 {
  if(!r||!f||f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1||!r->actor.bound||r->retiring)return EINVAL;
- if(r->actor.process&&r->actor.process->physics_rate)return EBUSY;
+ if(r->actor.process&&r->actor.process->physics_rate&&!ssx3_grid_timing_writing(r->actor.process,f))return EBUSY;
  unsigned cls=r->source_class==SSX3_PLAYER_FLOAT_RAIL?20u:r->source_class==SSX3_PLAYER_SPRING_RAIL?21u:0u;
  if(!cls||r->actor.source_class!=cls||!r->object||r->actor.object!=r->object||r->object->actor!=&r->actor||r->object->retired||!r->registered||!r->nodes||!r->curves)return ENODATA;
  if(r->update_failure)return r->update_failure;if(r->count<3||r->count>INT32_MAX)return ERANGE;

@@ -3,6 +3,8 @@
 #include <stddef.h>
 #include <stdint.h>
 struct ssx3_grid_actor_process;
+struct ssx3_replay_frame;
+struct ssx3_grid_collision_cache;
 struct ssx3_grid_basic_actor;
 struct ssx3_replay_timing_step;
 struct ssx3_grid_basic_timing {
@@ -21,6 +23,8 @@ struct ssx3_grid_timing_image {
  uint32_t legacy_tick,roster,next_id,next_class6_id;
  size_t count;
  struct ssx3_grid_actor_timing *actors;
+ unsigned char *bodies;
+ size_t body_size;
 };
 int ssx3_grid_basic_timing_capture(const struct ssx3_grid_basic_actor *,struct ssx3_grid_basic_timing *);
 int ssx3_grid_basic_timing_restore(struct ssx3_grid_basic_actor *,const struct ssx3_grid_basic_timing *);
@@ -28,5 +32,8 @@ int ssx3_grid_timing_capture(struct ssx3_grid_actor_process *,const void *,const
 int ssx3_grid_timing_restore(struct ssx3_grid_actor_process *,const void *,const struct ssx3_replay_timing_step *,const struct ssx3_grid_timing_image *,int);
 int ssx3_grid_timing_encode(const struct ssx3_grid_timing_image *,const struct ssx3_replay_timing_step *,void **,size_t *);
 int ssx3_grid_timing_decode(const void *,size_t,const struct ssx3_replay_timing_step *,struct ssx3_grid_timing_image *);
+int ssx3_grid_timing_writing(const struct ssx3_grid_actor_process *,const struct ssx3_replay_frame *);
+int ssx3_grid_timing_pack_bodies(struct ssx3_grid_timing_image *,struct ssx3_replay_frame *);
+int ssx3_grid_timing_open_bodies(const struct ssx3_grid_timing_image *,struct ssx3_grid_collision_cache *,struct ssx3_replay_frame *);
 void ssx3_grid_timing_close(struct ssx3_grid_timing_image *);
 #endif

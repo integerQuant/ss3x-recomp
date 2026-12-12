@@ -1,6 +1,8 @@
 #include "native_grid_actor_timing.h"
 #include "native_grid_actor_process.h"
 #include "native_grid_actor_snapshot.h"
+#include "native_grid_actor_restore_plan.h"
+#include "native_grid_record12.h"
 #include "native_grid_actor_counters.h"
 #include "native_grid_basic_owner.h"
 #include "native_grid_class14_owner.h"
@@ -17,6 +19,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+static int body_check(const struct ssx3_grid_timing_image *);
+static int capture_bodies(struct ssx3_grid_actor_process *,const void *,struct ssx3_grid_timing_image *);
 enum { HEADER=64,TRAILER=4,ROW=20,MAX_ACTORS=SSX3_REPLAY_MAX_BYTES/sizeof(struct ssx3_grid_actor_timing) };
 static int basic_valid(const struct ssx3_grid_basic_timing *v)
 {
@@ -127,13 +131,17 @@ static int image_size(const struct ssx3_grid_timing_image *v,const struct ssx3_r
   qsort(keys,v->count,sizeof *keys,compare_key);
   for(size_t i=1;i<v->count;i++)if(keys[i]==keys[i-1]){e=EEXIST;break;}
  }
- free(keys);if(!e)*out=n;return e;
+ free(keys);if(e)return e;
+ if(!!v->bodies!=!!v->body_size)return EILSEQ;
+ if(v->body_size>SSX3_REPLAY_MAX_BYTES-n)return ENOSPC;
+ if(v->bodies){e=body_check(v);if(e)return e;}
+ *out=n+v->body_size;return 0;
 }
 void ssx3_grid_timing_close(struct ssx3_grid_timing_image *v)
 {
  if(!v)return;
  for(size_t i=0;i<v->count;i++){free(v->actors[i].values);free(v->actors[i].basic);}
- free(v->actors);*v=(struct ssx3_grid_timing_image){0};
+ free(v->bodies);free(v->actors);*v=(struct ssx3_grid_timing_image){0};
 }
 static void put(unsigned char *p,uint32_t n)
 {for(unsigned i=0;i<4;i++)p[i]=(unsigned char)(n>>(8*i));}
@@ -159,7 +167,7 @@ int ssx3_grid_timing_encode(const struct ssx3_grid_timing_image *v,const struct 
  if(!out||*out||!length)return EINVAL;
  size_t size;int e=image_size(v,step,&size);if(e)return e;
  unsigned char *p=malloc(size);if(!p)return ENOMEM;
- memcpy(p,"SSX3WT01",8);put(p+8,(uint32_t)size);put(p+12,(uint32_t)v->count);
+ memcpy(p,v->bodies?"SSX3WT02":"SSX3WT01",8);put(p+8,(uint32_t)size);put(p+12,(uint32_t)v->count);
  put64(p+16,v->epoch);put64(p+24,v->step);put64(p+32,v->world_step);put64(p+40,v->paused_ns);
  put(p+48,v->legacy_tick);put(p+52,v->roster);put(p+56,v->next_id);put(p+60,v->next_class6_id);
  size_t at=HEADER;
@@ -178,6 +186,7 @@ int ssx3_grid_timing_encode(const struct ssx3_grid_timing_image *v,const struct 
   size_t n=lanes(r->source_class,r->nodes);
   for(size_t j=0;j<n;j++,at+=4)putf(p+at,r->values[j]);
  }
+ if(v->bodies){memcpy(p+at,v->bodies,v->body_size);at+=v->body_size;}
  put(p+at,checksum(p,at));*out=p;*length=size;return 0;
 }
 static int decode_row(const unsigned char *p,size_t end,size_t *pos,size_t *budget,struct ssx3_grid_actor_timing *r)
@@ -218,9 +227,11 @@ static int decode_row(const unsigned char *p,size_t end,size_t *pos,size_t *budg
 int ssx3_grid_timing_decode(const void *data,size_t size,const struct ssx3_replay_timing_step *step,
  struct ssx3_grid_timing_image *out)
 {
- if(!data||!step||!out||out->actors||out->count||out->epoch)return EINVAL;
+ if(!data||!step||!out||out->actors||out->bodies||out->count||out->epoch)return EINVAL;
  const unsigned char *p=data;
- if(size<HEADER+TRAILER||size>SSX3_REPLAY_MAX_BYTES||memcmp(p,"SSX3WT01",8)||get(p+8)!=size)return EILSEQ;
+ if(size<HEADER+TRAILER||size>SSX3_REPLAY_MAX_BYTES||get(p+8)!=size)return EILSEQ;
+ int bodies=!memcmp(p,"SSX3WT02",8);
+ if(!bodies&&memcmp(p,"SSX3WT01",8))return EILSEQ;
  size_t end=size-TRAILER,count=get(p+12);
  if(count>MAX_ACTORS||count>(end-HEADER)/ROW)return EILSEQ;
  if(get(p+end)!=checksum(p,end))return EBADMSG;
@@ -230,7 +241,11 @@ int ssx3_grid_timing_decode(const void *data,size_t size,const struct ssx3_repla
  v.count=count;
  int e=0;size_t at=HEADER,length=0,budget=SSX3_REPLAY_MAX_BYTES;
  for(size_t i=0;i<count;i++){e=decode_row(p,end,&at,&budget,v.actors+i);if(e)break;}
- if(!e&&at!=end)e=EILSEQ;
+ if(!e&&bodies!=(at<end))e=EILSEQ;
+ if(!e&&bodies){
+  v.body_size=end-at;v.bodies=malloc(v.body_size);
+  if(!v.bodies)e=ENOMEM;else memcpy(v.bodies,p+at,v.body_size);
+ }
  if(!e)e=image_size(&v,step,&length);
  if(!e&&size!=length)e=EILSEQ;
  if(e){ssx3_grid_timing_close(&v);return e;}
@@ -243,7 +258,7 @@ static int inventory(struct ssx3_grid_actor_process *p,const void *owner,const s
  if(p->physics_owner!=owner||p->physics_rate!=90||p->physics_completed!=step->world_step)return ESTALE;
  if(p->physics_error)return p->physics_error;
  int admission=ssx3_grid_actor_physics_world_admit(p);if(admission)return admission;
- if(p->physics_stage||p->physics_running||p->physics_aborting||p->danger_frame_borrowers||
+ if(p->timing_writer||p->physics_stage||p->physics_running||p->physics_aborting||p->danger_frame_borrowers||
     p->retirement_owned_active||(p->registry&&p->registry->traversals))return EBUSY;
  uint32_t counts[23]={0};size_t n=0;
  for(unsigned i=0;i<9;i++){
@@ -328,7 +343,7 @@ static void reactions(struct ssx3_grid_actor *a,float *values,int restore)
 int ssx3_grid_timing_capture(struct ssx3_grid_actor_process *p,const void *owner,
  const struct ssx3_replay_timing_step *step,struct ssx3_grid_timing_image *out)
 {
- if(!out||out->epoch||out->actors||out->count)return EINVAL;
+ if(!out||out->epoch||out->actors||out->bodies||out->count)return EINVAL;
  size_t count;int e=inventory(p,owner,step,&count);if(e)return e;
  struct ssx3_grid_timing_image v={.epoch=step->epoch,.step=step->step,.world_step=step->world_step,
   .paused_ns=step->paused_ns,.legacy_tick=step->legacy_tick,.roster=step->roster,
@@ -351,6 +366,8 @@ int ssx3_grid_timing_capture(struct ssx3_grid_actor_process *p,const void *owner
   }
  }
  size_t length;e=image_size(&v,step,&length);if(e)goto fail;
+ e=capture_bodies(p,owner,&v);if(e)goto fail;
+ if(v.body_size>SSX3_REPLAY_MAX_BYTES-length){e=ENOSPC;goto fail;}
  *out=v;return 0;
 fail:ssx3_grid_timing_close(&v);return e;
 }
@@ -360,6 +377,7 @@ int ssx3_grid_timing_restore(struct ssx3_grid_actor_process *p,const void *owner
  if(commit!=0&&commit!=1)return EINVAL;
  size_t count,length;int e=inventory(p,owner,step,&count);if(e)return e;
  e=image_size(v,step,&length);if(e)return e;
+ if(!v->bodies)return ENODATA;
  if(count!=v->count)return ESTALE;
  size_t at=0;
  for(unsigned i=0;i<9;i++)for(struct ssx3_grid_actor *a=p->buckets[i].active.first;a;a=a->next){
@@ -382,4 +400,160 @@ int ssx3_grid_timing_restore(struct ssx3_grid_actor_process *p,const void *owner
  if(p->source_counters){p->source_counters->next_id=v->next_id;p->source_counters->next_class6_id=v->next_class6_id;}
  else {p->next_id=v->next_id;p->next_class6_id=v->next_class6_id;}
  return 0;
+}
+
+struct ssx3_grid_timing_writer {
+ const struct ssx3_replay_frame *frame;
+ const void *owner;
+ uint64_t world_step;
+};
+int ssx3_grid_timing_writing(const struct ssx3_grid_actor_process *p,const struct ssx3_replay_frame *frame)
+{
+ if(!p||!p->source_actor||!ssx3_native_actor_is_current(p->source_actor))return 0;
+ const struct ssx3_grid_timing_writer *w=p->timing_writer;
+ return w&&w->frame==frame&&p->physics_owner==w->owner&&p->physics_rate==90&&p->physics_completed==w->world_step&&
+  !p->physics_stage&&!p->physics_running&&!p->physics_aborting&&!p->physics_error;
+}
+static int compare_body(const struct ssx3_grid_actor_timing *r,const struct ssx3_grid_actor_restore_record *record,
+ const unsigned char *payload)
+{
+ static const uint32_t types[]={0,3,4,2,1,6,7,5};
+ if(record->source_class!=r->source_class||record->source_id!=r->source_id||record->has_object!=r->has_object||
+    (record->has_object&&record->object!=r->object)||r->controller>=sizeof types/sizeof *types||
+    record->controller_type!=types[r->controller])return ESTALE;
+ const unsigned char *start=payload+record->offset,*end=start+record->bytes;
+ switch(r->source_class){
+ case 4:
+  if(memcmp(end-48,r->values,8))return ESTALE;
+  break;
+ case 14:
+  if(memcmp(end-48,r->values,4)||memcmp(end-20,r->values+1,4)||memcmp(end-4,r->values+2,4))return ESTALE;
+  break;
+ case 5:
+  if(get(start+16)!=r->nodes)return ESTALE;
+  for(size_t i=0;i<r->nodes;i++)if(memcmp(start+52+i*80+48,r->values+5*i,20))return ESTALE;
+  break;
+ case 20:case 21:
+  if(get(start+16)!=r->nodes)return ESTALE;
+  for(size_t i=0;i<r->nodes;i++){
+   const unsigned char *values=start+76+(r->source_class==20?80*i:96*i+64);
+   if(memcmp(values,r->values+4*i,16))return ESTALE;
+  }
+  break;
+ default:break;
+ }
+ return 0;
+}
+enum { BODY_HEADER=20 };
+static int body_check(const struct ssx3_grid_timing_image *v)
+{
+ const unsigned char *p=v->bodies;size_t n=v->body_size;
+ if(!p||n<BODY_HEADER+16+TRAILER||n>SSX3_REPLAY_MAX_BYTES||memcmp(p,"SSX3AB01",8)||get(p+8)!=n)return EILSEQ;
+ if(get(p+n-4)!=checksum(p,n-4))return EBADMSG;
+ size_t definitions=get(p+12),length=get(p+16);
+ if(length<16||length>n-BODY_HEADER-TRAILER||definitions>v->count||definitions>(n-BODY_HEADER-TRAILER-length)/24)return EILSEQ;
+ size_t first=0;
+ while(first<v->count&&v->actors[first].bucket==1)++first;
+ size_t second=v->count-first,limit=n-TRAILER-length,at=BODY_HEADER;
+ uint32_t *counts=definitions?calloc(definitions,sizeof *counts):NULL;
+ if(definitions&&!counts)return ENOMEM;
+ struct ssx3_grid_actor_restore_record *records=first?calloc(first,sizeof *records):NULL;
+ if(first&&!records){free(counts);return ENOMEM;}
+ int e=0;
+ for(size_t i=0;i<definitions;i++){
+  if(limit-at<24){e=EILSEQ;goto done;}
+  size_t bytes=get(p+at+4);at+=8;
+  uint32_t header=get(p+at);counts[i]=header>>16;
+  if(bytes<16||bytes>limit-at||(header&65535)!=3||!counts[i]||counts[i]>bytes/320){e=EILSEQ;goto done;}
+  at+=bytes;
+ }
+ if(at!=limit){e=EILSEQ;goto done;}
+ const unsigned char *payload=p+at;uint32_t offset;
+ e=ssx3_grid_actor_restore_plan_inspect(payload,(uint32_t)length,counts,definitions,records,first,&offset);
+ if(e)goto done;
+ if(offset>length||length-offset!=8+second*4||get(payload+offset)!=second||get(payload+offset+4)){e=EILSEQ;goto done;}
+ for(size_t i=0;i<first;i++){
+  e=compare_body(v->actors+i,records+i,payload);if(e)goto done;
+ }
+ for(size_t i=0;i<second;i++)if(get(payload+offset+8+4*i)!=v->actors[first+i].object){e=ESTALE;break;}
+done:free(counts);free(records);return e;
+}
+static int checked_image(const struct ssx3_grid_timing_image *v,size_t *bytes)
+{
+ if(!v)return EINVAL;
+ struct ssx3_replay_timing_step step={.epoch=v->epoch,.step=v->step,.world_step=v->world_step,
+  .paused_ns=v->paused_ns,.legacy_tick=v->legacy_tick,.roster=v->roster};
+ return image_size(v,&step,bytes);
+}
+int ssx3_grid_timing_pack_bodies(struct ssx3_grid_timing_image *v,struct ssx3_replay_frame *f)
+{
+ if(!v||v->bodies||!f||!f->payload||f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1||f->bytes>f->capacity||
+    f->reference_owner||f->reference_borrowers||f->program_count||f->collision_count>v->count)return EINVAL;
+ size_t timing;int e=checked_image(v,&timing);if(e)return e;
+ size_t budget=SSX3_REPLAY_MAX_BYTES-timing;
+ size_t n=BODY_HEADER+TRAILER+(size_t)f->bytes;
+ if(n>budget)return ENOSPC;
+ for(size_t i=0;i<f->collision_count;i++){
+  struct ssx3_grid_record12 *record=NULL;
+  e=ssx3_replay_frame_collision_get(f,(uint32_t)i+1,&record);if(e)return e;
+  if(budget-n<8||record->size>budget-n-8)return ENOSPC;
+  n+=8+record->size;
+ }
+ unsigned char *p=malloc(n);if(!p)return ENOMEM;
+ memcpy(p,"SSX3AB01",8);put(p+8,(uint32_t)n);put(p+12,(uint32_t)f->collision_count);put(p+16,f->bytes);
+ size_t at=BODY_HEADER;
+ for(size_t i=0;i<f->collision_count;i++){
+  uint32_t selector;const void *body=NULL;size_t size=0;
+  e=ssx3_grid_record12_replay_export(f->collision_refs[i],&selector,&body,&size);if(e){free(p);return e;}
+  put(p+at,selector);put(p+at+4,(uint32_t)size);memcpy(p+at+8,body,size);at+=8+size;
+ }
+ memcpy(p+at,f->payload,f->bytes);put(p+n-4,checksum(p,n-4));
+ struct ssx3_grid_timing_image candidate=*v;candidate.bodies=p;candidate.body_size=n;
+ e=body_check(&candidate);if(e){free(p);return e;}
+ *v=candidate;return 0;
+}
+static int capture_bodies(struct ssx3_grid_actor_process *p,const void *owner,struct ssx3_grid_timing_image *v)
+{
+ struct ssx3_replay_frame frame;ssx3_replay_frame_initialize(&frame);
+ int e=ssx3_replay_frame_allocate(&frame,SSX3_REPLAY_MAX_BYTES);if(e)return e;
+ struct ssx3_grid_timing_writer writer={&frame,owner,v->world_step};
+ p->timing_writer=&writer;
+ uint32_t first=0,second=0;
+ e=ssx3_grid_actor_snapshot_write(p,1,&frame,&first);
+ if(!e)e=ssx3_grid_actor_snapshot_bucket8_write(p,&frame,&second);
+ p->timing_writer=NULL;
+ if(!e&&(size_t)first+second!=v->count)e=ESTALE;
+ if(!e)e=ssx3_grid_timing_pack_bodies(v,&frame);
+ int closed=ssx3_replay_frame_close(&frame);return e?e:closed;
+}
+int ssx3_grid_timing_open_bodies(const struct ssx3_grid_timing_image *v,struct ssx3_grid_collision_cache *cache,
+ struct ssx3_replay_frame *out)
+{
+ if(!v||!out||out->payload||out->reference_owner||out->reference_borrowers||
+    out->program_refs||out->collision_refs||out->next||out->previous)return EINVAL;
+ if(!v->bodies)return ENODATA;
+ size_t bytes;int e=checked_image(v,&bytes);if(e)return e;
+ const unsigned char *p=v->bodies;uint32_t count=get(p+12),length=get(p+16);
+ if(count&&!cache)return ENODATA;
+ struct ssx3_replay_frame frame;ssx3_replay_frame_initialize(&frame);
+ e=ssx3_replay_frame_allocate(&frame,length);if(e)return e;
+ size_t at=BODY_HEADER;
+ for(uint32_t i=0;i<count;i++){
+  struct ssx3_grid_record12 *record=NULL;
+  uint32_t selector=get(p+at),size=get(p+at+4),id=0;at+=8;
+  e=ssx3_grid_record12_replay_import(&record,cache,selector,p+at,size);if(e)goto fail;
+  e=ssx3_replay_frame_collision_id(&frame,record,&id);
+  ssx3_grid_record12_read_release(record);
+  if(e)goto fail;
+  if(id!=i+1){e=EILSEQ;goto fail;}
+  at+=size;
+ }
+ e=ssx3_replay_frame_write(&frame,p+at,length);if(e)goto fail;
+ struct ssx3_grid_actor_restore_plan *plan=NULL;
+ e=ssx3_grid_actor_restore_plan_open(&frame,1,&plan);
+ int closed=ssx3_grid_actor_restore_plan_close(&plan);
+ if(!e)e=closed;
+ if(e)goto fail;
+ *out=frame;return 0;
+fail:ssx3_replay_frame_close(&frame);return e;
 }
