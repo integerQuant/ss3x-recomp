@@ -1,5 +1,6 @@
 #include "native_ui_text.h"
 #include "native_ui_screen.h"
+#include "native_ui_group.h"
 #include "native_renderer_numeric.h"
 #include "native_ui_locale.h"
 #include "native_ui_fonts.h"
@@ -213,6 +214,30 @@ static void text_anchor(const struct ssx3_ui_text *text,float point[2],float wid
   point[0]=(anchor&0x20u)?ssx3_native_original_sub_f32(point[0],width):
    ssx3_native_original_sub_product(point[0],width,0.5f);
 }
+int ssx3_ui_text_line_bounds(const struct ssx3_ui_text *text,float out[4])
+{
+ if(!text||!out||!text->object.screen||!text->object.screen->context||!text->text_buffer||text->line_count!=1||
+    !(text->object.flags&0x40u)||(text->object.flags&0x20u))return 0;
+ const struct ssx3_ui_engine *engine=text->object.screen->context->engine;
+ const struct ssx3_native_font_resource *resource=engine->fonts?engine->fonts->entries[text->text_flags&3u].font:NULL;
+ if(!resource||!engine->text_globals)return 0;
+ struct ssx3_native_font_instance font=resource->style;
+ ssx3_ui_text_prepare_font(text,&font,font.base_scale_x,font.base_scale_y,engine->text_globals);
+ float bounds[4];ssx3_native_font_measure16(&font,text->object.scale[0],text->object.scale[1],text->text_buffer,bounds,0);
+ float height=ssx3_native_original_mul3_f32(ssx3_native_original_i32_f32(resource->data.line_height),text->object.scale[1],font.base_scale_y);
+ float point[2]={0,0};
+ for(const struct ssx3_ui_object *o=&text->object;o;o=o->parent){
+  if(o->flags&0x20u)return 0;
+  point[0]=ssx3_native_original_add_f32(point[0],o->position[0]);point[1]=ssx3_native_original_add_f32(point[1],o->position[1]);
+ }
+ text_anchor(text,point,bounds[2],height);
+ point[0]=ssx3_native_original_mul_add_f32(font.asset->origin_x,font.scale_x,point[0]);
+ point[1]=ssx3_native_original_mul_add_f32(font.asset->origin_y,font.scale_y,point[1]);
+ float right=bounds[2]-bounds[0];if(right<bounds[2])right=bounds[2];
+ float bottom=bounds[3]-bounds[1];if(bottom<height)bottom=height;
+ out[0]=point[0]+bounds[0];out[1]=point[1]+bounds[1];out[2]=point[0]+right;out[3]=point[1]+bottom;
+ return out[2]>=out[0]&&out[3]>=out[1];
+}
 static void text_node_draw(struct ssx3_ui_object *object,struct ssx3_renderer *renderer,
  struct ssx3_command_banks *banks,float parent_x,float parent_y)
 {
@@ -231,6 +256,10 @@ static void text_node_draw(struct ssx3_ui_object *object,struct ssx3_renderer *r
   ((((object->flags>>8)&31u)+10u)<<26);
  float y=ssx3_native_original_add_f32(parent_y,object->position[1]);
  float x=ssx3_native_original_add_f32(parent_x,object->position[0]);
+ uint32_t group=object->list_group?object->list_group->object.identifier:0;
+ int footer=(group==UINT32_C(0x03253174)||group==UINT32_C(0x03277174)||object->identifier==UINT32_C(0x0c35a534))&&
+  y>=395.0f&&y<=402.0f&&ssx3_fe_menu_margin(renderer)>0.0f;
+ if(footer)y+=6.0f;
  for(int32_t i=0;i<text->line_count;i++){
   const uint16_t *line=i?text->line_starts[i]:text->text_buffer;
   if(locale&&(locale->mode_flags&8u))line=globals->debug_w_text;
@@ -258,7 +287,11 @@ static void text_node_draw(struct ssx3_ui_object *object,struct ssx3_renderer *r
    next=ssx3_native_pc24_add_memory_extended(next,y);
    y=ssx3_native_pc24_add_store(next,3.0f);
   }
-  ssx3_native_font_draw16(renderer,banks,&font->style,point[0],point[1],line);
+  if(footer){
+   struct ssx3_native_font_instance style=font->style;
+   style.color[1]=style.color[2]=style.color[3]=1.0f;
+   ssx3_native_font_draw16(renderer,banks,&style,point[0],point[1],line);
+  }else ssx3_native_font_draw16(renderer,banks,&font->style,point[0],point[1],line);
   free(temporary);
   if(shortened||ssx3_renderer_has_error(renderer))return;
  }
@@ -269,5 +302,7 @@ static void text_node_destroy(struct ssx3_ui_object *object)
  ssx3_ui_text_clear(text);ssx3_ui_object_destroy_base(object);
 }
 static const struct ssx3_ui_node_ops text_node_ops={text_node_draw,text_node_destroy};
+int ssx3_ui_text_is(const struct ssx3_ui_object *object)
+{return object&&object->node_ops==&text_node_ops;}
 void ssx3_ui_text_bind_node(struct ssx3_ui_text *text)
 {text->object.node_ops=&text_node_ops;}

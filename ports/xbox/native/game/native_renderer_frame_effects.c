@@ -3,14 +3,23 @@
 #include "native_mesh_strip_producer.h"
 #include <string.h>
 
+void ssx3_renderer_frame_advance(int32_t *physical,int32_t *source,int extra)
+{
+ uint32_t bits=(uint32_t)*physical+1u;
+ memcpy(physical,&bits,sizeof bits);
+ if(!extra){
+  bits=(uint32_t)*source+1u;
+  memcpy(source,&bits,sizeof bits);
+ }
+}
+
 /* 1C49E0's real allocation/cache/stream rollover. Peak-use counters with no
  * execution consumer are absent. Command resources remain owned by their
  * actual pools; moving a frame counter never invents GPU retirement. */
 int ssx3_renderer_frame_rotate_reset_map(struct ssx3_renderer *r,
- struct ssx3_command_banks *banks)
+ struct ssx3_command_banks *banks,int extra)
 {
- uint32_t bits;memcpy(&bits,&r->frame_number,sizeof bits);bits++;
- memcpy(&r->frame_number,&bits,sizeof bits);
+ ssx3_renderer_frame_advance(&r->frame_number,&r->source_frame_number,extra);
  int32_t selected=r->frame_number%2;
  if(selected<0)return 0;
  unsigned bank=(unsigned)selected,previous_bank=bank;

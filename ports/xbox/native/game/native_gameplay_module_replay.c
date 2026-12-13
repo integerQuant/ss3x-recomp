@@ -3,9 +3,11 @@
 #include "native_gameplay_course_input.h"
 #include "native_gameplay_state_five.h"
 #include "native_replay_file.h"
+#include "native_replay_timed_seek.h"
 #include "native_script_runtime.h"
 #include "native_replay_frames.h"
 #include "native_player_manager.h"
+#include "native_player_owner.h"
 #include "native_replay_owner.h"
 #include "native_replay_saved.h"
 #include "native_game_services.h"
@@ -35,9 +37,11 @@ static int state10_live(const struct ssx3_native_gameplay_state *g)
     g->course_phase.retire_pending||g->course_phase.retirement_error||g->course_phase.retirement_operation_error)return 0;
  return 1;
 }
-static int admitted(struct ssx3_native_gameplay_state *g)
+static int admitted(struct ssx3_native_gameplay_state *g,int timed)
 {
  if(g->process&&g->process->game_mode.selected_start.caller)return EBUSY;
+ if(g->players&&g->players->contact_dispatching)return EBUSY;
+ if(!timed&&g->players)for(unsigned i=0;i<6;i++)if(g->players->players[i]&&ssx3_player_impact_pending(&g->players->players[i]->impact_publication))return EBUSY;
  int course_restart_pause=g->pause_restart_inflight&&g->course_restart.running&&g->course_restart.owner&&
   g->course_restart.owner!=g&&!g->course_restart.stage&&ssx3_native_gameplay_course_input_owns_operation(g)&&
   g->state_service.current_present&&(g->state_service.current==2||g->state_service.current==3||g->state_service.current==4)&&
@@ -175,12 +179,12 @@ static int special_unbind(struct ssx3_native_gameplay_state *g,int32_t target)
   g->state_fifteen.active=g->state_fifteen.snapshot_bound=g->state_fifteen.entry_stage=0;}
  else return EINVAL;return 0;
 }
-int ssx3_gameplay_module_replay_preflight(struct ssx3_native_gameplay_state *g,const struct ssx3_replay_frame *f)
+static int preflight_target(struct ssx3_native_gameplay_state *g,const struct ssx3_replay_frame *f,int32_t *target)
 {
  if(!g||!g->constructed||!g->state_service.source_fields_initialized||!f)return EINVAL;
  if(f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1)return ENOTSUP;
  if(g->state_service.module_snapshot_active||g->state_service.module_snapshot_damaged)return EBUSY;
- int e=admitted(g);if(e)return e;
+ int e=admitted(g,0);if(e)return e;
  struct ssx3_native_gameplay_state *saved=malloc(sizeof *saved);if(!saved)return ENOMEM;
  e=scan_module_fields(g,f,saved);
  if(!e){
@@ -191,7 +195,7 @@ int ssx3_gameplay_module_replay_preflight(struct ssx3_native_gameplay_state *g,c
   int transient=0;int32_t origin=0;
   if(g->replay&&g->replay->saved_frame){e=saved_selector(g,&origin);if(e){free(saved);return e;}}
   int playback=g->replay&&g->replay->state>0&&g->replay->state<10;
-  if(playback&&recorded_frame(g->replay,f)&&(ssx3_native_replay_file_playback(g->replay)||(origin>=1&&origin<=16)))transient=1;
+  if(playback&&(recorded_frame(g->replay,f)||ssx3_replay_timed_seek_owns(g,f))&&(ssx3_native_replay_file_playback(g->replay)||(origin>=1&&origin<=16)))transient=1;
   else if(playback&&origin>=1&&origin<=16&&to==origin&&g->replay->saved_frame&&
    f->payload==g->replay->saved_frame->payload&&ssx3_native_replay_restoring_saved(g->replay,g->replay->saved_frame))transient=1;
   if((from==2||from==5||from==7||from==10||from==12||from==13||from==14||from==15||
@@ -211,14 +215,17 @@ int ssx3_gameplay_module_replay_preflight(struct ssx3_native_gameplay_state *g,c
    else if(to==15&&(!g->state_fifteen.active||g->state_fifteen.entry_stage!=8))e=ENOTSUP;
   }
  }
+ if(!e&&target)*target=saved->state_service.current;
  free(saved);return e;
 }
+int ssx3_gameplay_module_replay_preflight(struct ssx3_native_gameplay_state *g,const struct ssx3_replay_frame *f)
+{return preflight_target(g,f,NULL);}
 int ssx3_gameplay_module_replay_write(struct ssx3_native_gameplay_state *g,struct ssx3_replay_frame *f)
 {
  if(!g||!g->constructed||!g->state_service.source_fields_initialized||!f)return EINVAL;
  if(f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1)return ENOTSUP;
  if(g->state_service.module_snapshot_active||g->state_service.module_snapshot_damaged)return EBUSY;
- int e=admitted(g);if(e)return e;
+ int e=admitted(g,g->schedule.checkpoint_writer==f);if(e)return e;
  e=ssx3_gameplay_snapshot_prefix_write(g,f);if(e)return e;
  return fields(g,f,0);
 }
@@ -228,9 +235,8 @@ int ssx3_gameplay_module_replay_prepare(struct ssx3_gameplay_module_replay_resto
  *done=0;if(f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1)return ENOTSUP;
  if(r->stage&&(r->game!=g||r->frame!=f))return EBUSY;
  if(r->aborting)return EBUSY;if(r->error)return r->error;
- if(!r->stage){if(g->state_service.module_snapshot_active)return EBUSY;int e=admitted(g);if(e)return e;e=ssx3_gameplay_module_replay_preflight(g,f);if(e)return e;
-  struct ssx3_native_gameplay_state *saved=malloc(sizeof *saved);if(!saved)return ENOMEM;
-  e=scan_module_fields(g,f,saved);int32_t target=saved->state_service.current;free(saved);if(e)return e;
+ if(!r->stage){
+  int32_t target;int e=preflight_target(g,f,&target);if(e)return e;
   if(target==5&&!g->state_five.active){e=ssx3_gameplay_state_five_bind(g);
    r->five_bound_here=g->state_five.snapshot_bound;
    if(e){if(r->five_bound_here){g->state_service.module_snapshot_active=1;r->game=g;r->frame=f;r->stage=1;r->error=e;}return e;}}

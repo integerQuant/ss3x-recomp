@@ -1,4 +1,5 @@
 #include "native_menu_mesh_owner.h"
+#include "native_mesh_decode.h"
 #include <string.h>
 static uint16_t read_u16(const unsigned char *p)
 {return (uint16_t)((uint16_t)p[0]|((uint16_t)p[1]<<8));}
@@ -9,6 +10,7 @@ static uint32_t read_u32(const unsigned char *p)
 void ssx3_menu_mesh_close(struct ssx3_menu_mesh_owner *owner)
 {
     if(!owner)return;
+    ssx3_mesh_vertex_cache_close(&owner->mesh);
     ssx3_native_mesh_morph_buffers_close(&owner->mesh);
     ssx3_mesh_parts_close(&owner->parts);
     ssx3_mesh_influence_asset_close(&owner->influences);
@@ -67,6 +69,7 @@ enum ssx3_menu_mesh_result ssx3_menu_mesh_open_span(
     owner->first_stream.bytes=base+stream;
     owner->first_stream.size=(size_t)vertices*24;
     owner->mesh.first_stream=&owner->first_stream;
+    if(!ssx3_mesh_vertex_cache_open(&owner->mesh))return SSX3_MENU_MESH_STREAM_FAILED;
     owner->ready=1;
     return SSX3_MENU_MESH_OK;
 }

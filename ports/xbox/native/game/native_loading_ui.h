@@ -2,6 +2,10 @@
 #define SSX3_NATIVE_LOADING_UI_H
 #include "native_ui_textures.h"
 struct ssx3_native_first_state_process;
+struct ssx3_renderer;
+struct ssx3_command_banks;
+struct ssx3_ui_context;
+void ssx3_native_loading_draw_screens(struct ssx3_ui_context *,struct ssx3_renderer *,struct ssx3_command_banks *);
 /* The load-game/load-FE task owns a distinct 1A8110 engine and its real
  * gl/fl resource pages. The process services are borrowed until close. */
 enum ssx3_native_loading_ui_kind { SSX3_NATIVE_LOADING_GAME, SSX3_NATIVE_LOADING_FRONTEND };

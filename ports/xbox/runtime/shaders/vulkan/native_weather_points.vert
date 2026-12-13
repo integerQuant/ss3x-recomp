@@ -57,5 +57,5 @@ void main() {
  for(int i=0;i<3;i++)window[i]=native_gpu_add(
   native_gpu_mul(native_gpu_mul(clip[i],effect.viewport_scale[i]),inverse_w),effect.viewport_bias[i]);
  fog_factor=native_fog_factor(clip.w,frame_input.fog_parameters,frame_input.fog_control);
- gl_Position=native_gpu_window_clip(window,clip.w,frame_input.target_extent.xy);
+ gl_Position=native_gpu_window_clip(window,clip.w,frame_input.target_extent);
 }

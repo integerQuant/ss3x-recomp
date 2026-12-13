@@ -8,9 +8,11 @@ struct ssx3_mesh_draw_input {
  /* The converted caller has already acquired a strong scene operation loan. */
  struct ssx3_menu_scene_lifetime *scene_owner;
  struct ssx3_native_mesh *mesh;
+ const float *morph_weights;size_t morph_weight_count;
  uint32_t material_selector;
  uint8_t special_raster;
  int32_t raster_mode;
+ unsigned sampled;
 };
 int ssx3_renderer_mesh_draw_pools_open(struct ssx3_renderer *);
 int ssx3_renderer_mesh_draw_pools_close(struct ssx3_renderer *);

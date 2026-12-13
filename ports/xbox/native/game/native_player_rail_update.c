@@ -1,4 +1,6 @@
 #include "native_player_rail_update.h"
+#include "native_player_step_time.h"
+#include "native_grid_actor_process.h"
 #include "native_player_rail_owner.h"
 #include "native_player_rail_coefficients.h"
 #include "native_player_object_transform.h"
@@ -35,13 +37,14 @@ static int publish_geometry(struct ssx3_player_rail *r,struct ssx3_scene_spatial
  r->box=next;return 0;
 }
 
-int ssx3_player_float_rail_update(struct ssx3_player_rail *r,struct ssx3_grid_world *world,
+static int float_rail_update(struct ssx3_player_rail *r,struct ssx3_grid_world *world,
  struct ssx3_scene_spatial_owner *scene,const struct ssx3_player_rail_process *process,
- const struct ssx3_render_world *render,float dt)
+ const struct ssx3_render_world *render,float dt,unsigned rate)
 {
  if(!r||!world||!scene||!process||!render||r->source_class!=SSX3_PLAYER_FLOAT_RAIL||
     !r->nodes||!r->curves||!r->registered)return EINVAL;
  if(r->retiring)return EBUSY;if(r->update_failure)return r->update_failure;
+ if(r->actor.contact_rate&&r->actor.contact_rate!=rate)return EBUSY;
  if(r->world!=world||!r->node_objects)return ENODATA;
  float k=ssx3_native_original_negate_f32(word_float(r->control_words[0]));
  float damping=ssx3_native_original_negate_f32(word_float(r->control_words[1]));
@@ -68,7 +71,7 @@ int ssx3_player_float_rail_update(struct ssx3_player_rail *r,struct ssx3_grid_wo
   _mm_storeu_ps(n->other_vectors[1],_mm_add_ps(velocity,_mm_mul_ps(acceleration,_mm_set1_ps(dt))));
   memcpy(n->other_vectors[0],render->zero_vector,16);
  }
- return publish_geometry(r,scene,process);
+ r->actor.contact_rate=0;return publish_geometry(r,scene,process);
 }
 static __m128 spring_cross(__m128 a,__m128 b)
 {
@@ -77,12 +80,13 @@ static __m128 spring_cross(__m128 a,__m128 b)
 }
 static __m128 square_sum(__m128 x)
 {x=_mm_mul_ps(x,x);x=_mm_add_ps(x,_mm_shuffle_ps(x,x,0xb1));return _mm_add_ps(x,_mm_shuffle_ps(x,x,0x4e));}
-int ssx3_player_spring_rail_update(struct ssx3_player_rail *r,struct ssx3_scene_spatial_owner *scene,
- const struct ssx3_player_rail_process *process,const struct ssx3_render_world *render,float dt)
+static int spring_rail_update(struct ssx3_player_rail *r,struct ssx3_scene_spatial_owner *scene,
+ const struct ssx3_player_rail_process *process,const struct ssx3_render_world *render,float dt,unsigned rate)
 {
  if(!r||!scene||!process||!render||r->source_class!=SSX3_PLAYER_SPRING_RAIL||
     !r->nodes||!r->curves||!r->registered)return EINVAL;
  if(r->retiring)return EBUSY;if(r->update_failure)return r->update_failure;
+ if(r->actor.contact_rate&&r->actor.contact_rate!=rate)return EBUSY;
  /* 1DB420's fixed local has eight lanes of four-float acceleration. */
  if(!r->count||r->count>9){r->update_failure=ERANGE;return r->update_failure;}
  __m128 acceleration[8];size_t segments=r->count-1;
@@ -111,5 +115,25 @@ int ssx3_player_spring_rail_update(struct ssx3_player_rail *r,struct ssx3_scene_
   _mm_storeu_ps(r->nodes[i+1].position,next);
  }
  for(size_t i=0;i<r->count;i++)memcpy(r->nodes[i].other_vectors[3],render->zero_vector,16);
- return publish_geometry(r,scene,process);
+ r->actor.contact_rate=0;return publish_geometry(r,scene,process);
 }
+
+int ssx3_player_float_rail_update_time(struct ssx3_player_rail *r,struct ssx3_grid_world *w,struct ssx3_scene_spatial_owner *scene,const struct ssx3_player_rail_process *p,const struct ssx3_render_world *render,const struct ssx3_player_step_time *time)
+{
+ int e=ssx3_player_step_time_validate(time);if(e)return e;
+ if(time->rate==90&&(!r||!r->actor.process||r->actor.process->physics_rate!=90||!r->actor.process->physics_running))return EBUSY;
+ if(r&&r->actor.contact_rate&&r->actor.contact_rate!=time->rate)return EBUSY;
+ return float_rail_update(r,w,scene,p,render,time->seconds,time->rate);
+}
+int ssx3_player_spring_rail_update_time(struct ssx3_player_rail *r,struct ssx3_scene_spatial_owner *scene,const struct ssx3_player_rail_process *p,const struct ssx3_render_world *render,const struct ssx3_player_step_time *time)
+{
+ int e=ssx3_player_step_time_validate(time);if(e)return e;
+ if(time->rate==90&&(!r||!r->actor.process||r->actor.process->physics_rate!=90||!r->actor.process->physics_running))return EBUSY;
+ if(r&&r->actor.contact_rate&&r->actor.contact_rate!=time->rate)return EBUSY;
+ return spring_rail_update(r,scene,p,render,time->seconds,time->rate);
+}
+
+int ssx3_player_float_rail_update(struct ssx3_player_rail *r,struct ssx3_grid_world *w,struct ssx3_scene_spatial_owner *scene,const struct ssx3_player_rail_process *p,const struct ssx3_render_world *render,float dt)
+{return float_rail_update(r,w,scene,p,render,dt,60);}
+int ssx3_player_spring_rail_update(struct ssx3_player_rail *r,struct ssx3_scene_spatial_owner *scene,const struct ssx3_player_rail_process *p,const struct ssx3_render_world *render,float dt)
+{return spring_rail_update(r,scene,p,render,dt,60);}

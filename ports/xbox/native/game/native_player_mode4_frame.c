@@ -11,6 +11,9 @@
 #include "native_player_world_owner.h"
 #include "native_player_nearby_impact.h"
 #include "native_player_impact.h"
+#include "native_player_step_time.h"
+#include "native_player_ground_physics_frame.h"
+#include "native_player_manager.h"
 #include <errno.h>
 #include <string.h>
 #include <xmmintrin.h>
@@ -28,6 +31,24 @@ static __m128 mode4_normalize(__m128 x,const struct ssx3_render_world *w)
  return _mm_mul_ps(_mm_mul_ps(_mm_mul_ps(k,r),_mm_loadu_ps(w->normalization_half)),x);
 }
 
+int ssx3_player_mode4_progress(struct ssx3_player_mode4_contact *state,const float current[4],
+ const struct ssx3_player_step_time *time,int *escape)
+{
+ if(!state||!current||!escape)return EINVAL;
+ int e=ssx3_player_step_time_validate(time);if(e)return e;
+ __m128 position=_mm_loadu_ps(current);
+ float traveled=mode4_length(_mm_sub_ps(_mm_loadu_ps(state->position_30),position));
+ _mm_storeu_ps(state->position_30,position);
+ float threshold=time->rate==60?2.0f:ssx3_native_original_mul_f32(2.0f,time->legacy_frames);
+ *escape=0;
+ if(ssx3_native_original_compare_f32(traveled,threshold)==SSX3_NUM_GREATER)state->value_40=0.0f;
+ else {
+  state->value_40=ssx3_native_original_add_f32(state->value_40,time->seconds);
+  *escape=ssx3_native_original_compare_f32(state->value_40,0.5f)==SSX3_NUM_GREATER;
+ }
+ return 0;
+}
+
 /* 47D30: select the real Rider-body contact with the Human query mode,
  * displace, then resolve the live velocity and surface reaction. */
 int ssx3_player_mode4_collision_frame(struct ssx3_player *p,
@@ -35,6 +56,7 @@ int ssx3_player_mode4_collision_frame(struct ssx3_player *p,
 {
  if(!p||!s||!s->world||!s->render_world||!s->module||!s->module->process||!p->motion.rider)return EINVAL;
  if(p->physics.submode==9)return 0;
+ struct ssx3_player_step_time time;int time_error=ssx3_player_step_time_read(s,&time);if(time_error)return time_error;
  struct ssx3_player_mode4_contact *state=&p->physics.mode4_contact;
  const struct ssx3_render_world *w=s->render_world;
  const float *zero=s->module->process->player.impact_zero_direction;
@@ -54,21 +76,14 @@ int ssx3_player_mode4_collision_frame(struct ssx3_player *p,
   _mm_mul_ps(normal,_mm_set1_ps(0x1.19999ap+0f)),_mm_set1_ps(hit.distance)));
  e=ssx3_player_motion_displace(&p->motion,displacement);if(e)return e;
  e=ssx3_player_update_transform(p,w->normalization_refinement,w->normalization_half);if(e)return e;
- __m128 position=_mm_loadu_ps(p->motion.position);
- float traveled=mode4_length(_mm_sub_ps(_mm_loadu_ps(state->position_30),position));
- _mm_storeu_ps(state->position_30,position);
- order=ssx3_native_original_compare_f32(traveled,2.0f);
- if(order==SSX3_NUM_GREATER)state->value_40=0.0f;
- else {
-  state->value_40=ssx3_native_original_add_f32(state->value_40,0x1.111112p-6f);
-  if(ssx3_native_original_compare_f32(state->value_40,0.5f)==SSX3_NUM_GREATER){
-   __m128 forward=_mm_loadu_ps(p->transform+4);
-   float d=mode4_dot(forward,normal);
-   __m128 direction;
-   if(ssx3_native_original_compare_f32(d,-0x1.ff7ceep-1f)==SSX3_NUM_LESS)direction=forward;
-   else direction=mode4_normalize(_mm_sub_ps(forward,_mm_mul_ps(normal,_mm_set1_ps(d))),w);
-   _mm_storeu_ps(p->velocity,_mm_mul_ps(direction,_mm_set1_ps(0x1.15c71cp+10f)));
-  }
+ int escape=0;e=ssx3_player_mode4_progress(state,p->motion.position,&time,&escape);if(e)return e;
+ if(escape){
+  __m128 forward=_mm_loadu_ps(p->transform+4);
+  float d=mode4_dot(forward,normal);
+  __m128 direction;
+  if(ssx3_native_original_compare_f32(d,-0x1.ff7ceep-1f)==SSX3_NUM_LESS)direction=forward;
+  else direction=mode4_normalize(_mm_sub_ps(forward,_mm_mul_ps(normal,_mm_set1_ps(d))),w);
+  _mm_storeu_ps(p->velocity,_mm_mul_ps(direction,_mm_set1_ps(0x1.15c71cp+10f)));
  }
  __m128 velocity=_mm_loadu_ps(p->velocity);
  float incoming=mode4_dot(_mm_sub_ps(_mm_loadu_ps(zero),normal),velocity);
@@ -148,6 +163,7 @@ static int mode4_ground_input(struct ssx3_player *p,const struct ssx3_player_res
 {
  struct ssx3_player_mode4_contact *state=&p->physics.mode4_contact;
  const struct ssx3_render_world *w=s->render_world;
+ int time_error=ssx3_player_step_elapsed(s,p->reset.value_36c,elapsed);if(time_error)return time_error;
  struct ssx3_menu_mesh_scene *scene=ssx3_menu_scene_lifetime_scene(p->scene_lifetime);
  if(!scene||!scene->bone_transforms)return ENODATA;
  int32_t bone=p->load_prefix.binding.board_root;
@@ -159,7 +175,6 @@ static int mode4_ground_input(struct ssx3_player *p,const struct ssx3_player_res
   float ratio=ssx3_native_original_div_f32(p->speed_limit_350,speed);
   _mm_storeu_ps(p->velocity,_mm_mul_ps(velocity,_mm_set1_ps(ratio)));
  }
- *elapsed=ssx3_native_original_mul_f32(p->reset.value_36c,0x1.111112p-6f);
  state->flag_20=1;p->camera_flag_609=0;
  *found=0;*accepted=0;
  int e=ssx3_player_nearby_nearest_ground(&p->nearby,w,pose,300.0f,1,contact,found);
@@ -201,12 +216,39 @@ static int mode4_ground_input(struct ssx3_player *p,const struct ssx3_player_res
  return 0;
 }
 
-/* Initial accepted-contact relaxation in 46E10, 47174..473BD. */
-static void mode4_contact_relax(struct ssx3_player *p,struct ssx3_player_process *process,
- const float pose_position[4],const struct ssx3_player_ground_contact *contact,float elapsed,
- float *forward_offset,float normal_speed)
+int ssx3_player_mode4_relax_velocity(float velocity[4],const float surface[4],const float axis[4],
+ float normal_speed,float scale,const struct ssx3_player_step_time *time,uint64_t sequence)
 {
- __m128 normal=_mm_loadu_ps(contact->normal);
+ if(!velocity||!surface||!axis)return EINVAL;
+ int due=0,e=ssx3_player_ground_filter_due(time,sequence,&due);if(e)return e;
+ __m128 relative=_mm_sub_ps(_mm_loadu_ps(velocity),_mm_loadu_ps(surface));
+ __m128 normal=_mm_loadu_ps(axis);
+ float approach=normal_speed;
+ float reference=ssx3_native_original_mul_f32(scale,0x1.111112p-6f);
+ float blend=ssx3_native_original_mul_f32(reference,30.0f);
+ float remaining=ssx3_native_original_sub_f32(1.0f,blend);
+ if(time->rate==90){
+  if(remaining>=0.0f&&remaining<=1.0f){
+   e=ssx3_player_step_time_decay(time,remaining,&remaining);if(e)return e;
+   blend=ssx3_native_original_sub_f32(1.0f,remaining);
+  }else if(!due)return 0;
+ }
+ float old_length=mode4_length(relative);
+ __m128 next=_mm_add_ps(_mm_mul_ps(_mm_mul_ps(normal,_mm_set1_ps(approach)),_mm_set1_ps(blend)),
+  _mm_mul_ps(relative,_mm_set1_ps(remaining)));
+ float new_length=mode4_length(next);
+ if(ssx3_native_original_compare_f32(new_length,0x1.0624dep-10f)==SSX3_NUM_GREATER)
+  next=_mm_mul_ps(next,_mm_set1_ps(ssx3_native_original_div_f32(old_length,new_length)));
+ _mm_storeu_ps(velocity,_mm_add_ps(next,_mm_loadu_ps(surface)));
+ return 0;
+}
+
+/* Initial accepted-contact relaxation in 46E10, 47174..473BD. */
+static int mode4_contact_relax(struct ssx3_player *p,struct ssx3_player_process *process,
+ const float pose_position[4],const struct ssx3_player_ground_contact *contact,float elapsed,
+ float *forward_offset,float normal_speed,const struct ssx3_player_reset_services *s)
+{
+ struct ssx3_player_step_time time;int e=ssx3_player_step_time_read(s,&time);if(e)return e;
  __m128 offset=_mm_sub_ps(_mm_loadu_ps(contact->point),_mm_loadu_ps(pose_position));
  __m128 forward=_mm_loadu_ps(p->transform),up=_mm_loadu_ps(p->transform+8);
  *forward_offset=mode4_dot(forward,offset);
@@ -216,27 +258,19 @@ static void mode4_contact_relax(struct ssx3_player *p,struct ssx3_player_process
  else if(ssx3_native_original_compare_f32(across,span)==SSX3_NUM_GREATER)across=span;
  _mm_storeu_ps(p->motion.position,_mm_add_ps(_mm_loadu_ps(p->motion.position),
   _mm_mul_ps(up,_mm_set1_ps(across))));
- __m128 relative=_mm_sub_ps(_mm_loadu_ps(p->velocity),_mm_loadu_ps(p->reset.vector_430));
- float approach=normal_speed;
- float blend=ssx3_native_original_mul_f32(elapsed,30.0f);
- float remaining=ssx3_native_original_sub_f32(1.0f,blend);
- float old_length=mode4_length(relative);
- __m128 next=_mm_add_ps(_mm_mul_ps(_mm_mul_ps(normal,_mm_set1_ps(approach)),_mm_set1_ps(blend)),
-  _mm_mul_ps(relative,_mm_set1_ps(remaining)));
- float new_length=mode4_length(next);
- if(ssx3_native_original_compare_f32(new_length,0x1.0624dep-10f)==SSX3_NUM_GREATER)
-  next=_mm_mul_ps(next,_mm_set1_ps(ssx3_native_original_div_f32(old_length,new_length)));
- _mm_storeu_ps(p->velocity,_mm_add_ps(next,_mm_loadu_ps(p->reset.vector_430)));
+ e=ssx3_player_mode4_relax_velocity(p->velocity,p->reset.vector_430,contact->normal,normal_speed,p->reset.value_36c,
+  &time,s->physics_step?s->physics_step->deadline_sequence:0);if(e)return e;
  if(!(process->mode4_gravity_flags&1u)){
   __m128 initial=_mm_set_ps(0.0f,-980.0f,0.0f,0.0f);
   process->mode4_gravity_flags|=1u;
   _mm_storeu_ps(process->mode4_gravity,initial);
  }
+ return 0;
 }
 
 /* 473BD..47542: preserve the literal zero multiplication in the original
  * gravity/normal calculation and the actual actor +A8 callback. */
-static int mode4_contact_accelerate(struct ssx3_player *p,struct ssx3_player_process *process,
+static int mode4_contact_accelerate(struct ssx3_player *p,const struct ssx3_player_reset_services *s,struct ssx3_player_process *process,
  const struct ssx3_player_ground_contact *contact,float elapsed,float normal_speed)
 {
  __m128 normal=_mm_loadu_ps(contact->normal),gravity=_mm_loadu_ps(process->mode4_gravity);
@@ -251,7 +285,8 @@ static int mode4_contact_accelerate(struct ssx3_player *p,struct ssx3_player_pro
  }
  if(contact->object&&contact->object->actor){
   float impulse[4];_mm_storeu_ps(impulse,_mm_sub_ps(gravity,zero_term));
-  int e=ssx3_grid_actor_contact(contact->object->actor,contact,impulse);if(e)return e;
+  struct ssx3_player_step_time time;int e=ssx3_player_step_time_read(s,&time);if(e)return e;
+  e=ssx3_grid_actor_contact_time(contact->object->actor,contact,impulse,SSX3_GRID_CONTACT_FORCE,&time);if(e)return e;
  }
  __m128 velocity=_mm_add_ps(_mm_loadu_ps(p->velocity),_mm_mul_ps(acceleration,_mm_set1_ps(elapsed)));
  _mm_storeu_ps(p->velocity,velocity);
@@ -344,6 +379,7 @@ static int mode4_contact_orientation(struct ssx3_player *p,const struct ssx3_pla
 {
  struct ssx3_player_mode4_contact *state=&p->physics.mode4_contact;
  const struct ssx3_render_world *w=s->render_world;
+ struct ssx3_player_step_time time;int time_error=ssx3_player_step_time_read(s,&time);if(time_error)return time_error;
  float axis_values[4],cos_angle,sin_angle,cos_tilt,sin_tilt;
  if(!ssx3_native_original_sincos_f32(state->angle_10,&cos_angle,&sin_angle))return EDOM;
  int e=ssx3_player_mode4_axis(state,p,w,contact->normal,axis_values);if(e)return e;
@@ -362,7 +398,7 @@ static int mode4_contact_orientation(struct ssx3_player *p,const struct ssx3_pla
  float gain=ssx3_native_pc24_store_extended(ssx3_native_pc24_add_registers(scaled,remaining));
  float rate=ssx3_native_original_mul_f32(gain,p->reset.value_36c);
  float orientation[4],reference[4];_mm_storeu_ps(orientation,rotated);_mm_storeu_ps(reference,direction);
- return ssx3_player_wall_align(p,w,orientation,reference,rate,0x1.2a05f2p+33f);
+ return ssx3_player_wall_align_timed(p,w,orientation,reference,rate,0x1.2a05f2p+33f,time.seconds);
 }
 
 /* 1D450: the source's vector divide uses RCP plus one refinement. */
@@ -421,8 +457,8 @@ int ssx3_player_mode4_first_frame(struct ssx3_player *p,
  if(found){
   if(accepted){
    float offset,tilt;
-   mode4_contact_relax(p,process,pose,&contact,elapsed,&offset,normal_speed);
-   e=mode4_contact_accelerate(p,process,&contact,elapsed,normal_speed);if(e)return e;
+   e=mode4_contact_relax(p,process,pose,&contact,elapsed,&offset,normal_speed,s);if(e)return e;
+   e=mode4_contact_accelerate(p,s,process,&contact,elapsed,normal_speed);if(e)return e;
    e=mode4_contact_steer(p,s,process,&contact,elapsed,offset,speed_term,speed_squared,&tilt);if(e)return e;
    e=mode4_contact_orientation(p,s,&contact,tilt);if(e)return e;
   }else mode4_contact_declined(p,pose,&contact);

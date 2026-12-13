@@ -171,7 +171,7 @@ int ssx3_game_services_restore_profile(struct ssx3_game_services_owner *,
  unsigned profile,const void *bytes,size_t length,int *accepted,int *native_error);
 int ssx3_game_services_restore_state(struct ssx3_game_services_owner *,
  struct ssx3_frontend_rules *,const void *bytes,size_t length,int *accepted,int *native_error);
-int ssx3_game_services_state_buffer_open(struct ssx3_game_services_owner *,uint8_t **,int *native_error);
+int ssx3_game_services_state_buffer_open(struct ssx3_game_services_owner *,size_t,uint8_t **,int *native_error);
 int ssx3_game_services_state_buffer_decline(struct ssx3_game_services_owner *,int *native_error);
 int ssx3_game_services_state_buffer_release(struct ssx3_game_services_owner *,int discard,int *native_error);
 /* 76320/54B90 and conditional 54BB0, after the real save loan retires. */

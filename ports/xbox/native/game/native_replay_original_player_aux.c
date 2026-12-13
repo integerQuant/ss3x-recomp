@@ -53,7 +53,7 @@ static int metrics(struct ssx3_replay_frame *from,struct ssx3_replay_frame *to)
  GET(statistics.rotation_degrees,0xf4);GET(statistics.source_fc,0xfc);GET(statistics.source_100,0x100);GET(statistics.trick_count,0x104);GET(statistics.source_108,0x108);
  GET(statistics.source_10c,0x10c);GET(statistics.source_110,0x110);GET(statistics.source_114,0x114);GET(statistics.statistic_24,0x118);
  GET(statistics.wipeouts,0x11c);GET(statistics.knockdowns,0x120);GET(statistics.wipeout_secondary,0x124);GET(statistics.statistic_34,0x128);GET(statistics.chain_trick_total,0x12c);
- GET(statistics.source_138,0x138);GET(statistics.grab_time,0x13c);GET(statistics.source_144,0x144);GET(statistics.source_148,0x148);GET(statistics.source_14c,0x14c);GET(statistics.source_150,0x150);
+ GET(statistics.source_130,0x130);GET(statistics.source_134,0x134);GET(statistics.source_138,0x138);GET(statistics.grab_time,0x13c);GET(statistics.source_144,0x144);GET(statistics.source_148,0x148);GET(statistics.source_14c,0x14c);GET(statistics.source_150,0x150);
  GET(statistics.maximum_speed,0x154);GET(statistics.maximum_filtered_speed,0x158);GET(statistics.total_speed,0x15c);GET(statistics.speed_samples,0x160);GET(statistics.trick_categories,0x164);
  GET(statistics.longest_chain_count,0x17c);GET(statistics.longest_chain_score,0x180);GET(statistics.best_trick_score,0x184);GET(statistics.best_trick_first,0x188);GET(statistics.best_trick_second,0x18c);
  GET(statistics.total_score,0x190);GET(statistics.base_score,0x194);GET(statistics.wipeout_cost,0x198);GET(statistics.contact_cost,0x19c);GET(filtered_speed,0x1a0);

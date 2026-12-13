@@ -99,6 +99,12 @@ static int rain_points(struct ssx3_renderer *r,struct ssx3_command_banks *banks,
  }
  (void)sequence;return 0;
 }
+void ssx3_snowfall_view_origin(const float base[4],const float delta[4],float distance,float out[4])
+{
+ float origin[4];_mm_storeu_ps(origin,_mm_sub_ps(_mm_loadu_ps(base),_mm_loadu_ps(delta)));
+ for(unsigned i=0;i<3;i++)out[i]=snowfall_wrap(origin[i],distance);
+ out[3]=1.0f;
+}
 static int draw(struct ssx3_game_effect_node *node,const struct ssx3_game_effect_draw_context *context)
 {
  struct ssx3_gameplay_snowfall *s=(void *)node;
@@ -110,9 +116,9 @@ static int draw(struct ssx3_game_effect_node *node,const struct ssx3_game_effect
  if(index>=g->views->camera_count||index>=2||!g->views->cameras[index]||r->current_view!=index)return ENODATA;
  if(!ssx3_renderer_state_scope_available(r)||!context->view->matrices||context->view->current>=context->view->capacity||
     context->view->capacity-context->view->current<=1||r->camera_matrix!=context->view->matrices[context->view->current])return EBUSY;
- struct ssx3_native_game_camera *camera=g->views->cameras[index];
+ const struct ssx3_native_game_camera *camera=context->sample_camera?context->sample_camera:g->views->cameras[index];
  float delta[4];_mm_storeu_ps(delta,_mm_sub_ps(_mm_loadu_ps(camera->position),_mm_loadu_ps(s->position[index])));
- memcpy(s->position[index],camera->position,sizeof s->position[index]);
+ if(!context->extra)memcpy(s->position[index],camera->position,sizeof s->position[index]);
  struct ssx3_render_state *previous=r->current_draw_state;
  if(!ssx3_renderer_view_stack_push(r,context->view))return EBUSY;
  float camera_basis[16];memcpy(camera_basis,r->camera_matrix,12*sizeof(float));
@@ -127,13 +133,13 @@ static int draw(struct ssx3_game_effect_node *node,const struct ssx3_game_effect
  float reference[3];for(unsigned i=0;i<3;i++)reference[i]=ssx3_native_pc24_store_extended(ssx3_native_pc24_sub_memory_extended(ssx3_native_pc24_mul_pair_extended(camera->reference_vector[i],0.6f),0.5f));
  int error=0;
  for(unsigned i=0;i<12&&!error;i++){struct snowfall_child *c=s->children[i];if(!c||c->view!=(int32_t)index)continue;
-  float origin[4];_mm_storeu_ps(origin,_mm_sub_ps(_mm_loadu_ps(c->origin),_mm_loadu_ps(delta)));
-  c->origin[0]=snowfall_wrap(origin[0],c->distance);c->origin[1]=snowfall_wrap(origin[1],c->distance);c->origin[2]=snowfall_wrap(origin[2],c->distance);c->origin[3]=1.0f;
+  float origin[4];ssx3_snowfall_view_origin(c->origin,delta,c->distance,origin);
+  if(!context->extra)memcpy(c->origin,origin,sizeof origin);
   if(!c->field_08)continue;
   struct ssx3_wrapped_points_input in={0};
   __m128 distance=_mm_set1_ps(c->distance),approx=_mm_rcp_ps(distance);
   __m128 refined=_mm_sub_ps(_mm_add_ps(approx,approx),_mm_mul_ps(_mm_mul_ps(distance,approx),approx));
-  _mm_storeu_ps(in.offset,_mm_mul_ps(_mm_loadu_ps(c->origin),refined));
+  _mm_storeu_ps(in.offset,_mm_mul_ps(_mm_loadu_ps(origin),refined));
   for(unsigned j=0;j<3;j++){
    float lower_threshold=ssx3_native_original_sub_f32(reference[j],0.5f);
    float upper_threshold=ssx3_native_original_add_f32(reference[j],0.5f);

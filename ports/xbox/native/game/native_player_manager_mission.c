@@ -106,6 +106,7 @@ static int construct_mission_owned(struct ssx3_player_manager *m,struct ssx3_gam
  if(m->mission_construct_owner&&m->mission_construct_owner!=caller)return EBUSY;
  if(m->mission_construct_owner==caller)*retained=!!(m->mission_construct.stage||m->cancellations.mission_construct.active);
  else if(m->mission_construct.stage||m->cancellations.mission_construct.active)return EBUSY;
+ if(m->domain_timing.owner)return EBUSY;
  if(*retained&&m->mission_construct_services!=services)return EBUSY;
  if(m->phase_rebuild_owner)return EBUSY;
  if(m->mission_construct_running)return EBUSY;
@@ -154,6 +155,7 @@ int ssx3_player_manager_construct_mission_abort_owned_continue(struct ssx3_playe
 {
  if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!m||!caller)return EINVAL;
  if(m->mission_construct_owner!=caller){out->completed=1;return 0;}
+ if(m->domain_timing.owner)return EBUSY;
  if(m->mission_construct_running){if(!m->mission_construct.error_is_cleanup)out->operation_error=m->mission_construct.error;out->cleanup_error=m->mission_construct.cleanup_error;return EBUSY;}
  m->mission_construct_running=1;int e=construct_mission_abort_continue(m,out);m->mission_construct_running=0;
  if(out->completed){m->mission_construct_owner=NULL;m->mission_construct_services=NULL;}return e;
@@ -193,6 +195,7 @@ int ssx3_player_manager_retire_mission_owned_continue(struct ssx3_player_manager
  if(m->mission_retire_owner&&m->mission_retire_owner!=caller)return EBUSY;
  if(m->mission_retire_owner==caller&&m->cancellations.mission_retire.active){*retained=1;*out=m->cancellations.mission_retire.outcome;}
  else if(m->cancellations.mission_retire.active)return EBUSY;
+ if(m->domain_timing.owner)return EBUSY;
  if(m->phase_rebuild_owner&&caller!=&m->phase_rebuild_stage){out->pending=0;return EBUSY;}
  if(m->mission_retire_running){out->pending=0;return EBUSY;}
  m->mission_retire_owner=caller;m->mission_retire_running=1;int e=retire_mission_continue(m,out);m->mission_retire_running=0;

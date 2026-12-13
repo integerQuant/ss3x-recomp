@@ -92,7 +92,7 @@ int ssx3_fe_equipment_construct(struct ssx3_fe_equipment **slot,struct ssx3_nati
  *slot=o;*frontend->process->selected_cursor=-1;
  if(!ssx3_fe_ui_delegate_player_controller(frontend->fe_delegate,player,&o->context.base.controller_mask,error))return 0;
  if(!ssx3_equipment_service_current(frontend->process->services,player,&o->character,&o->equipment,&o->credit,error))return 0;
- ssx3_menu_actor_request_model(&frontend->actors[player],o->character,1,frontend->process->renderer->frame_number);
+ ssx3_menu_actor_request_model(&frontend->actors[player],o->character,1,frontend->process->renderer->source_frame_number);
  *error=ssx3_native_equipment_profile_commit(o->equipment);if(*error)return 0;
  *error=ssx3_native_equipment_profile_points(o->equipment,&o->points);if(*error)return 0;
  int32_t filter=-1;

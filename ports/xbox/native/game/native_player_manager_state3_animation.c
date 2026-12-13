@@ -1,9 +1,11 @@
+#include "native_player_step.h"
 #include "native_player_manager_frame.h"
 #include "native_player_manager_state3_animation.h"
 #include "native_player_manager_state3_input.h"
 #include "native_player_manager.h"
 #include "native_player_owner.h"
 #include "native_player_reset.h"
+#include "native_player_step_time.h"
 #include "native_player_initial_animation.h"
 #include "native_player_channels.h"
 #include "native_menu_animation_owner.h"
@@ -58,7 +60,7 @@ static int directional(struct ssx3_player *p,unsigned group,__m128 d,uint32_t *o
 }
 /* 219B0 consumes the real loaded Player scene and retained initial poses. */
 static int animation_219b0(struct ssx3_player *p,struct ssx3_player_manager *m,
- const struct ssx3_player_reset_services *s)
+ const struct ssx3_player_reset_services *s,int select)
 {
  struct ssx3_menu_animation_owner *a=p->load_prefix.animation.animation;
  if(!a||!a->lists||!s->render_world)return ENODATA;
@@ -73,6 +75,7 @@ static int animation_219b0(struct ssx3_player *p,struct ssx3_player_manager *m,
  else if(ssx3_native_original_compare_f32(scale,2.0f)==SSX3_NUM_GREATER)scale=2.0f;
  uint32_t bits;memcpy(&bits,&scale,sizeof bits);
  for(unsigned i=3;i<=5;i++)if(a->lists[i].head)a->lists[i].head->transform_parameter=bits;
+ if(!select)return 0;
  int32_t tick;memcpy(&tick,&m->tick,sizeof tick);
  if(tick%6!=p->selection_index)return 0;
  const uint8_t enabled[3]={p->load_prefix.binding.availability_900,
@@ -92,30 +95,45 @@ static int animation_219b0(struct ssx3_player *p,struct ssx3_player_manager *m,
  return 0;
 }
 int ssx3_player_manager_state3_through_animation(struct ssx3_player_manager *m,int *completed)
+{return ssx3_player_manager_state3_through_animation_owned(m,completed,NULL);}
+int ssx3_player_manager_state3_through_animation_owned(struct ssx3_player_manager *m,int *completed,const struct ssx3_player_step *owner)
 {
  if(!m||!completed||!m->constructed)return EINVAL;*completed=0;
+ if(ssx3_player_step_admit(m,owner))return EBUSY;
  if(m->populated_init.stage||m->mission_construct.stage)return EBUSY;
  if(ssx3_player_manager_cancellation_busy(m))return EBUSY;
  if(m->state3_animation.error)return m->state3_animation.error;
  if(!m->state3_animation.stage)m->state3_animation.stage=1;
- if(m->state3_animation.stage==1){int done=0;int e=ssx3_player_manager_state3_through_control(m,&done);
+ if(m->state3_animation.stage==1){int done=0;int e=ssx3_player_manager_state3_through_control_owned(m,&done,owner);
   if(done)m->state3_animation.stage=2;if(e){m->state3_animation.error=e;return e;}if(!done)return EBUSY;}
  while(m->state3_animation.index<ssx3_player_manager_frame_count(m)){unsigned i=m->state3_animation.index;
   struct ssx3_player *p=ssx3_player_manager_frame_player(m,i);
   if(!ssx3_player_manager_frame_owns(m,i,p)){m->state3_animation.error=ENODATA;return ENODATA;}
   struct ssx3_player_reset_services s={0};int e=ssx3_player_manager_course_reset_inputs(m,&s);
-  if(!e)e=animation_219b0(p,m,&s);
+  struct ssx3_player_step_time timing;
+  if(!e)e=ssx3_player_step_time_read(&s,&timing);
+  if(!e)e=animation_219b0(p,m,&s,!m->frame.domain||!m->frame.animation_selected);
   if(e){m->state3_animation.error=e;return e;}
-  ssx3_player_channels_update(p->channels);++m->state3_animation.index;
+  if(timing.rate==60)ssx3_player_channels_update(p->channels);
+  else for(unsigned j=0;j<SSX3_PLAYER_CHANNEL_COUNT;j++){
+   struct ssx3_player_channel *channel=&p->channels[j];
+   float step=ssx3_native_original_mul_f32(channel->step,timing.legacy_frames);
+   channel->current=ssx3_player_channel_approach(channel->current,channel->target,step);
+  }
+  ++m->state3_animation.index;
  }
+ if(m->frame.domain)m->frame.animation_selected=1;
  memset(&m->state3_animation,0,sizeof m->state3_animation);*completed=1;return 0;
 }
 int ssx3_player_manager_state3_through_animation_abort_continue(struct ssx3_player_manager *m,struct ssx3_sound_cancel_outcome *out)
+{return ssx3_player_manager_state3_through_animation_abort_continue_owned(m,out,NULL);}
+int ssx3_player_manager_state3_through_animation_abort_continue_owned(struct ssx3_player_manager *m,struct ssx3_sound_cancel_outcome *out,const struct ssx3_player_step *owner)
 {
  if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!m)return EINVAL;
+ if(ssx3_player_step_admit(m,owner))return EBUSY;
  struct ssx3_runtime_cancel *c=&m->cancellations.animation;
  ssx3_runtime_cancel_begin(c,m->state3_animation.error);
- {struct ssx3_sound_cancel_outcome child={0};int e=ssx3_player_manager_state3_through_control_abort_continue(m,&child);
+ {struct ssx3_sound_cancel_outcome child={0};int e=ssx3_player_manager_state3_through_control_abort_continue_owned(m,&child,owner);
   ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_pending(c,out,e);}
  memset(&m->state3_animation,0,sizeof m->state3_animation);
  return ssx3_runtime_cancel_complete(c,out);

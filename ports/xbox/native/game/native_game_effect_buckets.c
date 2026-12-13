@@ -95,6 +95,8 @@ int ssx3_game_effect_bucket_update(struct ssx3_game_effect_buckets *owner,int32_
  if(owner->merge_active||owner->retiring)return EBUSY;
  if(index<9&&owner->actor_owner[index]){struct ssx3_grid_actor_bucket *a=&owner->actor_owner[index]->buckets[index];
   if(a->retiring||a->merge_active||a->merge_running||a->retirement_kind||owner->actor_owner[index]->retirement_owned_active)return EBUSY;}
+ struct ssx3_grid_actor_process *actor=index<9?owner->actor_owner[index]:NULL;
+ if(actor&&actor->physics_rate){int e=ssx3_grid_actor_physics_legacy_admit(actor,actor->physics_owner);if(e)return e;}
  if(owner->traversals==UINT_MAX)return EOVERFLOW;++owner->traversals;
  struct ssx3_game_effect_cursor current={.stop=&b->active},next={.stop=&b->active,.advance=1};int e=0;
  for(struct ssx3_game_effect_node *n=b->active.previous;n&&n!=&b->active;){
@@ -111,7 +113,8 @@ int ssx3_game_effect_bucket_update(struct ssx3_game_effect_buckets *owner,int32_
   cursor_move(&current,NULL);if(life)ssx3_scene_spatial_lifetime_release(life);
   if(e)break;n=next.node;
  }
- cursor_move(&current,NULL);cursor_move(&next,NULL);--owner->traversals;return e;
+ cursor_move(&current,NULL);cursor_move(&next,NULL);--owner->traversals;
+ if(e&&actor&&actor->physics_rate&&!actor->physics_error)actor->physics_error=e;return e;
 }
 int ssx3_game_effect_bucket_spatial(struct ssx3_game_effect_buckets *owner,int32_t index)
 {

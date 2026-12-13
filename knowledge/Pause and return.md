@@ -74,3 +74,18 @@ unverified). Full Replay stays open.
 Code: [choice](../ports/xbox/native/game/native_gameplay_choice.c),
 [transitions](../ports/xbox/native/game/native_gameplay_state_transition.c),
 [Replay stop](../ports/xbox/native/game/native_replay_owner.c).
+
+## Opening sound
+
+Original Pause admission pauses gameplay Sound and invokes effect bank 0,
+instrument 0. Native Pause performed the pause but omitted that instrument call.
+The cue now uses the existing Source voice/monitor path after the owned pause
+completes, with the original UI mixer gain. It has a dedicated entry because UI
+event ID 0 selects a different instrument.
+
+Activation advances before submitting the cue, retaining a failure that may follow
+voice admission. Reentry cannot submit a duplicate voice; Sound owns the actual
+voice/monitor and Pause retains its existing Sound lease through resume or abort.
+Closing a context cannot erase an earlier cue failure from retirement. Source and
+independent review and production-title compilation passed; audible Pause,
+abort and reopen acceptance remain pending.

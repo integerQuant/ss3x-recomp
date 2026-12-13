@@ -1,4 +1,6 @@
 #include "host_native_window.h"
+#include <errno.h>
+#include "host_video_settings.h"
 #include <SDL.h>
 #include <startup_title_input_window.h>
 #include <pthread.h>
@@ -85,7 +87,7 @@ enum ssx3_native_window_code ssx3_host_native_window_create(ssx3_host_native_win
     p->owner=out;p->thread=pthread_self();p->generation=gen;*out=p;
     const struct ssx3_frame_present_options po={SSX3_FRAME_PRESENT_VULKAN_V1,SSX3_FRAME_PRESENT_WINDOWED|
         ((o->flags&SSX3_NATIVE_WINDOW_FIT_NEAREST_OPAQUE)?SSX3_FRAME_PRESENT_FIT_NEAREST_OPAQUE:0),
-        o->width,o->height,o->maximum_readback_bytes,o->pacing,o->source_width,o->source_height,o->maximum_source_bytes,o->maximum_staging_bytes};
+        o->width,o->height,o->maximum_readback_bytes,o->pacing,o->source_width,o->source_height,o->maximum_source_bytes,o->maximum_staging_bytes,o->startup_fallback_width,o->startup_fallback_height};
     enum ssx3_native_window_code c=frame_error(p,ssx3_host_frame_present_create(&p->session,&po,&p->error.inner));
     if(!c){const struct ssx3_window_events_options eo={1,0,o->event_capacity};
         c=event_error(p,ssx3_host_window_events_create(&p->events,&p->session,&eo));}
@@ -159,7 +161,7 @@ enum ssx3_native_window_code ssx3_host_native_window_pause(ssx3_host_native_wind
     enum ssx3_native_window_code c=enter(p);if(c)return c;c=active(p);if(c)return leave(p,c);
     if(paused>1)return leave(p,SSX3_NATIVE_WINDOW_ARGUMENT);
     struct ssx3_native_window_state s;c=states(p,&s);if(c)return leave(p,c);
-    if(s.events.pending||s.frame.active_views||s.frame.candidate||s.frame.pending_ack)return leave(p,SSX3_NATIVE_WINDOW_BUSY);
+    if((s.events.pending&&(!s.frame.resize_pending||s.frame.resize_observed))||s.frame.active_views||s.frame.candidate||s.frame.pending_ack)return leave(p,SSX3_NATIVE_WINDOW_BUSY);
     if(s.events.close_requested&&!paused)return leave(p,SSX3_NATIVE_WINDOW_STATE);
     if(s.frame.paused==paused)return leave(p,SSX3_NATIVE_WINDOW_OK);
     if((paused?p->minimize_requests:p->restore_requests)==UINT64_MAX)return leave(p,SSX3_NATIVE_WINDOW_STATE);
@@ -173,7 +175,7 @@ enum ssx3_native_window_code ssx3_host_native_window_resize(ssx3_host_native_win
     if(p->input_slot)return leave(p,SSX3_NATIVE_WINDOW_BUSY);
     c=rebind(p);if(c)return leave(p,c);
     struct ssx3_native_window_state s;c=states(p,&s);if(c)return leave(p,c);
-    if(s.events.pending||s.frame.active_views||s.frame.candidate||s.frame.pending_ack)return leave(p,SSX3_NATIVE_WINDOW_BUSY);
+    if((s.events.pending&&(!s.frame.resize_pending||s.frame.resize_observed))||s.frame.active_views||s.frame.candidate||s.frame.pending_ack)return leave(p,SSX3_NATIVE_WINDOW_BUSY);
     if(s.events.close_requested)return leave(p,SSX3_NATIVE_WINDOW_STATE);
     c=frame_error(p,ssx3_host_frame_present_resize(p->session,w,h));if(c)return leave(p,c);
     p->needs_rebind=1;c=rebind(p);return leave(p,c);
@@ -183,6 +185,14 @@ enum ssx3_native_window_code ssx3_host_native_window_collect(ssx3_host_native_wi
     if(p->input_slot)return leave(p,SSX3_NATIVE_WINDOW_BUSY); /* no SDL collect/filter while borrowed */
     c=rebind(p);if(c)return leave(p,c);
     return leave(p,event_error(p,ssx3_host_window_events_collect(p->events)));
+}
+enum ssx3_native_window_code ssx3_host_native_window_close_pending(ssx3_host_native_window *p,unsigned *out)
+{
+ enum ssx3_native_window_code c=enter(p);if(c)return c;c=active(p);if(c)return leave(p,c);
+ if(!destination(p,out,sizeof *out))return leave(p,SSX3_NATIVE_WINDOW_ARGUMENT);
+ if(p->input_slot)return leave(p,SSX3_NATIVE_WINDOW_BUSY);
+ c=rebind(p);if(c)return leave(p,c);
+ return leave(p,event_error(p,ssx3_host_window_events_close_pending(p->events,out)));
 }
 enum ssx3_native_window_code ssx3_host_native_window_peek_event(ssx3_host_native_window *p,struct ssx3_window_event_fact *out){
     enum ssx3_native_window_code c=enter(p);if(c)return c;
@@ -319,6 +329,11 @@ enum ssx3_native_window_code ssx3_host_native_window_display_pump(ssx3_host_nati
  return leave(p,frame_error(p,ssx3_host_frame_present_display_pump(p->session)));
 }
 
+enum ssx3_native_window_code ssx3_host_native_window_display_drain(ssx3_host_native_window *p){
+ enum ssx3_native_window_code c=enter(p);if(c)return c;c=active(p);if(c)return leave(p,c);
+ return leave(p,frame_error(p,ssx3_host_frame_present_display_drain(p->session)));
+}
+
 enum ssx3_native_window_code ssx3_host_native_window_display_stop(ssx3_host_native_window *p){
  enum ssx3_native_window_code c=enter(p);if(c)return c;if(!p->session)return leave(p,SSX3_NATIVE_WINDOW_STATE);
  return leave(p,frame_error(p,ssx3_host_frame_present_display_stop(p->session)));
@@ -334,4 +349,51 @@ enum ssx3_native_window_code ssx3_host_native_window_gamma_finish_stopped(ssx3_h
  enum ssx3_native_window_code c=enter(p);if(c)return c;
  if(!p->session||!destination(p,matches,sizeof *matches))return leave(p,SSX3_NATIVE_WINDOW_ARGUMENT);
  return leave(p,frame_error(p,ssx3_host_frame_present_gamma_finish_stopped(p->session,bytes,matches)));
+}
+
+int ssx3_host_native_window_video_capabilities(ssx3_host_native_window *p,struct ssx3_host_video_capabilities *out)
+{
+ enum ssx3_native_window_code c=enter(p);
+ if(c)return c==SSX3_NATIVE_WINDOW_THREAD?EPERM:c==SSX3_NATIVE_WINDOW_BUSY?EBUSY:EINVAL;
+ int e=p->closing||!p->session?EBUSY:ssx3_host_frame_present_video_capabilities(p->session,out);
+ pthread_mutex_unlock(&p->lock);return e;
+}
+
+int ssx3_host_native_window_video_observe(ssx3_host_native_window *p,struct ssx3_host_video_observation *out)
+{
+ enum ssx3_native_window_code c=enter(p);if(c)return c==SSX3_NATIVE_WINDOW_THREAD?EPERM:c==SSX3_NATIVE_WINDOW_BUSY?EAGAIN:EINVAL;
+ if(!destination(p,out,sizeof *out)){pthread_mutex_unlock(&p->lock);return EINVAL;}
+ int e=p->session?ssx3_host_frame_present_video_observe(p->session,out):ENODEV;
+ if(!e&&(p->closing))out->closing=1;
+ pthread_mutex_unlock(&p->lock);return e;
+}
+int ssx3_host_native_window_video_apply(ssx3_host_native_window *p,const struct ssx3_host_video_preferences *request,unsigned *restored)
+{
+ enum ssx3_native_window_code c=enter(p);if(c)return c==SSX3_NATIVE_WINDOW_THREAD?EPERM:c==SSX3_NATIVE_WINDOW_BUSY?EAGAIN:EINVAL;
+ if(!request||!destination(p,restored,sizeof *restored)){pthread_mutex_unlock(&p->lock);return EINVAL;}
+ *restored=0;
+ if(p->closing||!p->session||!p->events){pthread_mutex_unlock(&p->lock);return ECANCELED;}
+ if(p->input_slot){pthread_mutex_unlock(&p->lock);return EAGAIN;}
+ c=rebind(p);struct ssx3_native_window_state state={0};if(!c)c=states(p,&state);
+ if(c){pthread_mutex_unlock(&p->lock);return c==SSX3_NATIVE_WINDOW_BUSY?EAGAIN:EIO;}
+ if((state.events.pending&&(!state.frame.resize_pending||state.frame.resize_observed))||state.frame.active_views||state.frame.candidate||state.frame.pending_ack){pthread_mutex_unlock(&p->lock);return EAGAIN;}
+ if(state.events.close_requested){pthread_mutex_unlock(&p->lock);return ECANCELED;}
+ int e=ssx3_host_frame_present_video_apply(p->session,request,restored);
+ if(!e){p->needs_rebind=1;c=rebind(p);if(c)e=c==SSX3_NATIVE_WINDOW_BUSY?EAGAIN:EIO;}
+ pthread_mutex_unlock(&p->lock);return e;
+}
+
+int ssx3_host_native_window_source_quiesce(ssx3_host_native_window *p)
+{
+ enum ssx3_native_window_code c=enter(p);if(c)return c==SSX3_NATIVE_WINDOW_BUSY?EAGAIN:EINVAL;
+ int e=p->closing?ECANCELED:p->input_slot?EAGAIN:p->session?ssx3_host_frame_present_source_quiesce(p->session):ENODEV;
+ pthread_mutex_unlock(&p->lock);return e;
+}
+int ssx3_host_native_window_source_extent(ssx3_host_native_window *p,uint32_t w,uint32_t h)
+{return ssx3_host_native_window_source_configuration(p,w,h,1,1);}
+int ssx3_host_native_window_source_configuration(ssx3_host_native_window *p,uint32_t w,uint32_t h,unsigned scale,unsigned samples)
+{
+ enum ssx3_native_window_code c=enter(p);if(c)return c==SSX3_NATIVE_WINDOW_BUSY?EAGAIN:EINVAL;
+ int e=p->closing?ECANCELED:p->input_slot?EAGAIN:p->session?ssx3_host_frame_present_source_configuration(p->session,w,h,scale,samples):ENODEV;
+ pthread_mutex_unlock(&p->lock);return e;
 }

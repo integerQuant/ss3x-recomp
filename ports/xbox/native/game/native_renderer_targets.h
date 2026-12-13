@@ -8,4 +8,5 @@ int ssx3_renderer_default_targets_open(struct ssx3_renderer *);
 /* Quiesce real renderer graphics leases and release every partial owner.
  * A failed release preserves its exact field for cleanup retry. */
 int ssx3_renderer_default_targets_close(struct ssx3_renderer *);
+int ssx3_renderer_live_targets(void *,unsigned,uint32_t,uint32_t);
 #endif

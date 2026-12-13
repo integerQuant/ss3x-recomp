@@ -196,14 +196,14 @@ int ssx3_map_textures_update(struct ssx3_map_textures *o)
  for(unsigned i=0;i<5;i++){
   struct ssx3_map_texture_slot *s=&o->slots[i];
   int retained_error=s->native_error;
-  if((s->state==0||s->state==1)&&o->renderer->frame_number>s->retire_after&&s->bytes){
+  if((s->state==0||s->state==1)&&o->renderer->source_frame_number>s->retire_after&&s->bytes){
    error=retire_image(o,s);if(error)break;
   }
   /* A reported upload failure does not revoke its later real retirement.
    * Report the failure after cleanup, and never replay that producer. */
   if(retained_error){error=retained_error;break;}
   if(s->publish_pending){error=publish_image(o,s);if(error)break;continue;}
-  if(s->state==1&&o->renderer->frame_number>s->retire_after){
+  if(s->state==1&&o->renderer->source_frame_number>s->retire_after){
    error=start_read(o,s);if(error)break;
   }
   if(s->state==2&&s->load){
@@ -234,7 +234,7 @@ static int release_slot(struct ssx3_map_textures *o,struct ssx3_map_texture_slot
   /* A failed native publication has no pending Source producer to replay.
    * Actual partial images remain owned for reset/retirement. */
   s->publish_pending=0;
-  uint32_t bits=(uint32_t)o->renderer->frame_number+14u;
+  uint32_t bits=(uint32_t)o->renderer->source_frame_number+14u;
   memcpy(&s->retire_after,&bits,sizeof bits);s->state=0;
  }
  return 0;

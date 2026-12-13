@@ -83,7 +83,7 @@ static int pair_query(struct ssx3_ui_context *base,struct ssx3_ui_object *v,uint
 {return menu_query(base,v,code,0,answer,error);}
 static const struct ssx3_ui_context_ops ops={.activate=activate,.transition=transition,.apply_activation=apply,
  .poll_deactivation=poll,.deactivate=deactivate,.close_screens=close_screens,.parent_notify=parent,
- .update_input=ssx3_native_ui_input_fe_update,.draw=ssx3_fe_ui_context_draw_screens,.handle_command=command,
+ .update_input=ssx3_native_ui_input_fe_update,.draw=ssx3_native_loading_draw_screens,.handle_command=command,
  .menu_notify=notice,.menu_query=menu_query,.pair_query=pair_query,.selector_query=pair_query};
 int ssx3_native_loading_context_construct(struct ssx3_native_loading_ui *ui,enum ssx3_native_loading_context_kind kind,struct ssx3_ui_context **out,int *error)
 {

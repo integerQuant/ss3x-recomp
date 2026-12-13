@@ -25,6 +25,7 @@ int ssx3_game_view_controller_reset(struct ssx3_game_view_chase_controller *o,ui
 {
  if(!o||!o->algorithms||!o->chase||!o->outer_view||!o->splash_views)return EINVAL;
  if(o->pending_algorithm||o->replay_busy)return EBUSY;
+ if(o->outer_view->game)o->outer_view->game->schedule.cameras.count=0;
  int e=ssx3_game_view_algorithms_reset(o->algorithms,tick);if(e)return e;
  int32_t identity=ssx3_game_view_target_identity(&o->chase->calculation.target);
  e=ssx3_game_view_chase_reset(o->chase,identity,tick);if(e)return e;

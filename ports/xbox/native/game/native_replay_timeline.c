@@ -1,4 +1,6 @@
 #include "native_replay_timeline.h"
+#include "native_replay_timed_seek.h"
+#include "native_replay_timed_state.h"
 #include "native_replay_owner.h"
 #include "native_replay_frames.h"
 #include "native_gameplay_owner.h"
@@ -17,6 +19,7 @@
 #include "native_ui_engine.h"
 #include <errno.h>
 #include <limits.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 static const int32_t camera_selections[9]={0x5d,0x0b,0x3c,0x3d,0x3e,0x5e,0x5f,0x60,0x61};
@@ -25,6 +28,8 @@ static int32_t signed_word(uint32_t bits)
 int ssx3_native_replay_skip_simulation(const struct ssx3_native_replay *r)
 {
  if(!r||!r->constructed)return 0;
+ if(r->resume_epoch)return 1;
+ if(r->timed_position)return !r->timed_position->domain||!r->timed_position->suffix_pending;
  int32_t cursor=signed_word(r->reset_480),end=signed_word(r->reset_3c8);
  switch(r->state){
  case 1:case 7:return !r->frame_flag_600||cursor>=end;
@@ -39,6 +44,11 @@ int ssx3_native_replay_select_frame(struct ssx3_native_replay *r,struct ssx3_rep
  if(!target)target=r->frames.recorded.first;
  if(!target)return ENODATA;
  struct ssx3_replay_frame *p=r->frames.recorded.first;while(p&&p!=target)p=p->next;if(!p)return EINVAL;
+ if(target->timing==SSX3_FRAME_SPLIT){
+  if(r->seek||r->physical_writer||r->physical_inputs.pending_active||r->physical_inputs.read_mask)return EBUSY;
+  r->timed_request=target;return 0;
+ }
+ if(r->timed_position||r->timed_request)return ENOTSUP;
  r->frame_flag_600=0;r->selected_frame=target;memcpy(&r->reset_480,&target->tick,4);
  for(unsigned i=0;i<2;i++)if(r->input.channels[i]){int found=0;int e=ssx3_replay_input_seek(r->input.channels[i],r->reset_480,&found);if(e)return e;}
  return 0;
@@ -47,21 +57,23 @@ static int seek_cancel(void *context,struct ssx3_sound_cancel_outcome *out)
 {return ssx3_native_replay_seek_abort_continue(context,out);}
 static int seek_finish(struct ssx3_native_replay_seek *o)
 {
+ if(o->displaced){int e=ssx3_replay_timed_state_close(&o->displaced);if(e)return e;}
  if(o->frame_loan){if(!o->frame->reference_borrowers)return EINVAL;--o->frame->reference_borrowers;o->frame_loan=0;}
  if(o->owns_scope){int e=ssx3_replay_restore_scope_end(&o->scope);if(e)return e;}
+ if(o->owner->timed_request==o->frame)o->owner->timed_request=NULL;
  o->owner->seek=NULL;memset(o,0,sizeof *o);return 0;
 }
 int ssx3_native_replay_seek_frame(struct ssx3_native_replay_seek *o,struct ssx3_native_replay *r,
  struct ssx3_native_gameplay_state *g,struct ssx3_renderer *renderer,struct ssx3_native_sound_context *sound,int *done)
 {
  if(!o||!r||!r->constructed||!g||g->replay!=r||!renderer||!sound||!done)return EINVAL;*done=0;
- if(o->stage){if(o->owner!=r||o->game!=g||o->frame!=r->selected_frame||r->seek!=o)return EBUSY;
+ if(o->stage){if(o->owner!=r||o->game!=g||o->frame!=(r->timed_request?r->timed_request:r->selected_frame)||r->seek!=o)return EBUSY;
   if(!ssx3_replay_restore_scope_current(g)||g->replay_restore_scope!=o->scope_loan)return EBUSY;}
  if(o->cancelling)return EBUSY;if(o->error)return o->error;
  if(!o->stage){
   if(r->seek||r->saved_restore)return EBUSY;
   if(!r->frames.recorded.first)return ENODATA;
-  struct ssx3_replay_frame *f=ssx3_replay_frame_list_find(&r->frames.recorded,signed_word(r->reset_480));
+  struct ssx3_replay_frame *f=r->timed_request?r->timed_request:ssx3_replay_frame_list_find(&r->frames.recorded,signed_word(r->reset_480));
   if(f&&f==r->saved_frame)f=f->previous;
   if(!f)return ENODATA;if(f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1)return ENOTSUP;
   if(f->reference_borrowers==UINT_MAX)return EOVERFLOW;
@@ -69,7 +81,26 @@ int ssx3_native_replay_seek_frame(struct ssx3_native_replay_seek *o,struct ssx3_
   else {int e=ssx3_replay_restore_scope_begin(&o->scope,g,o);if(e)return e;o->owns_scope=1;o->scope_loan=&o->scope;
    e=ssx3_replay_restore_scope_set_cancel(&o->scope,seek_cancel,o);if(e){ssx3_replay_restore_scope_end(&o->scope);memset(o,0,sizeof *o);return e;}}
   o->owner=r;o->game=g;o->frame=f;o->frame_loan=1;++f->reference_borrowers;r->seek=o;o->stage=1;
-  r->selected_frame=f;memcpy(&r->reset_480,&f->tick,4);
+  if(f->timing==SSX3_FRAME_SPLIT){r->timed_request=f;o->stage=4;}
+  else {r->selected_frame=f;memcpy(&r->reset_480,&f->tick,4);}
+ }
+ if(o->stage==4){
+  uint64_t now=0;int e=ssx3_native_fixed_clock_now(&now);if(e)return o->error=e;
+  e=ssx3_replay_timed_seek_start(&o->timed,g,o->frame,renderer,sound,now);
+  if(e){if(o->timed||(e!=EBUSY&&e!=EAGAIN))o->error=e;return e;}
+  o->stage=5;
+ }
+ if(o->stage==5){
+  int prepared=0,e=ssx3_replay_timed_seek_continue(o->timed,&prepared);
+  if(e){if(ssx3_replay_timed_seek_error(o->timed)||(e!=EBUSY&&e!=EAGAIN))o->error=e;return e;}if(!prepared)return EBUSY;
+  o->stage=6;
+ }
+ if(o->stage==6){
+  struct ssx3_replay_timed_state *next=NULL;
+  int e=ssx3_replay_timed_seek_accept(&o->timed,&next);
+  if(e)return o->error=e;
+  o->displaced=r->timed_position;r->timed_position=next;
+  r->frame_flag_600=0;o->stage=3;
  }
  if(o->stage==1){while(o->input<2){struct ssx3_replay_input_channel *ch=r->input.channels[o->input];
    if(ch){int found=0,e=ssx3_replay_input_seek(ch,r->reset_480,&found);if(e){o->error=e;return e;}}++o->input;}o->stage=2;
@@ -84,7 +115,15 @@ int ssx3_native_replay_seek_abort_continue(struct ssx3_native_replay_seek *o,str
  if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!o||!o->stage)return EINVAL;
  if(!ssx3_replay_restore_scope_current(o->game)||o->game->replay_restore_scope!=o->scope_loan)return EBUSY;
  if(o->cancel_running)return EBUSY;o->cancel_running=1;if(!o->cancelling){o->cancelling=1;o->cancel.operation_error=o->error;}
- int error=0;if(o->restore.stage){struct ssx3_sound_cancel_outcome child={0};error=ssx3_replay_restore_abort_continue(&o->restore,&child);
+ int error=0;
+ if(o->timed){
+  struct ssx3_sound_cancel_outcome child={0};
+  error=ssx3_replay_timed_seek_abort_continue(&o->timed,&child);
+  if(!o->cancel.operation_error)o->cancel.operation_error=child.operation_error;
+  if(!o->cancel.cleanup_error)o->cancel.cleanup_error=child.cleanup_error;
+  if(!child.completed)goto pending;
+ }
+ if(o->restore.stage){struct ssx3_sound_cancel_outcome child={0};error=ssx3_replay_restore_abort_continue(&o->restore,&child);
   if(child.operation_error&&!o->cancel.operation_error)o->cancel.operation_error=child.operation_error;
   if(child.cleanup_error&&!o->cancel.cleanup_error)o->cancel.cleanup_error=child.cleanup_error;if(!child.completed)goto pending;}
  *out=o->cancel;error=seek_finish(o);if(error){o->cancel_running=0;return error;}out->completed=1;return out->cleanup_error;
@@ -116,18 +155,23 @@ static struct ssx3_native_replay_timeline *timeline_new(struct ssx3_native_repla
 {
  *error=0;struct ssx3_native_replay_timeline *o=calloc(1,sizeof *o);if(!o){*error=ENOMEM;return NULL;}
  if(g->replay_restore_scope){free(o);*error=EBUSY;return NULL;}
- {*error=ssx3_replay_restore_scope_begin(&o->scope,g,o);if(*error){free(o);return NULL;}o->owns_scope=1;o->scope_loan=&o->scope;
+ {int views=(kind==5||kind==6)&&g->schedule.active&&r->timed_position;
+  *error=views?ssx3_replay_view_scope_begin(&o->scope,g,o):ssx3_replay_restore_scope_begin(&o->scope,g,o);if(*error){free(o);return NULL;}o->owns_scope=1;o->scope_loan=&o->scope;
   *error=ssx3_replay_restore_scope_set_cancel(&o->scope,timeline_cancel,r);if(*error){ssx3_replay_restore_scope_end(&o->scope);free(o);return NULL;}}
- o->game=g;o->kind=kind;o->stage=stage;o->tick=g->players->tick;o->old_state=r->state;r->timeline=o;return o;
+ o->game=g;o->kind=kind;o->stage=stage;o->tick=g->players->tick;o->old_state=r->state;o->entry_state=g->state_service.current;r->timeline=o;return o;
 }
 static int timeline_finish(struct ssx3_native_replay *r)
 {
  struct ssx3_native_replay_timeline *o=r->timeline;
+ if(o->scope.views_only){
+  struct ssx3_gameplay_schedule *s=&o->game->schedule;
+  s->cameras.count=0;s->camera_mask=0;s->aligned=0;s->presentation_error=0;
+ }
  if(o->owns_scope){int e=ssx3_replay_restore_scope_end(&o->scope);if(e)return e;}
  r->timeline=NULL;free(o);return 0;
 }
 int ssx3_native_replay_request_loop(struct ssx3_native_replay *r)
-{if(!r||!r->constructed)return EINVAL;if(r->timeline||r->control_exit_pending)return EBUSY;if(!r->statistics_gate_60c&&r->state!=9)r->state=9;return 0;}
+{if(!r||!r->constructed)return EINVAL;if(r->timeline||r->control_exit_pending||r->resume_epoch)return EBUSY;if(!r->statistics_gate_60c&&r->state!=9)r->state=9;return 0;}
 static int timeline_start(struct ssx3_native_replay *,struct ssx3_native_replay_timeline *);
 static int timeline_begin_step(struct ssx3_native_replay *,struct ssx3_native_gameplay_state *,const void *);
 int ssx3_native_replay_timeline_begin_owned(struct ssx3_native_replay *r,struct ssx3_native_gameplay_state *g,const void *caller,
@@ -135,7 +179,7 @@ int ssx3_native_replay_timeline_begin_owned(struct ssx3_native_replay *r,struct 
 {
  if(!caller)return EINVAL;int e=timeline_ready(r,g);if(e)return e;if(r->state==14||r->state==15)return r->timeline?EBUSY:0;
  if(r->timeline){struct ssx3_native_replay_timeline *o=r->timeline;if(o->kind!=1||o->game!=g||o->begin_owner!=caller||o->target!=target||o->highlight!=highlight||o->no_music!=no_music||o->final_state!=final_state)return EBUSY;if(o->error)return o->error;if(o->abort_stage)return EBUSY;return timeline_begin_step(r,g,caller);}
- if(r->control_exit_pending)return EBUSY;
+ if(r->control_exit_pending||r->resume_epoch)return EBUSY;
  if(highlight>1||no_music>1||(final_state!=1&&final_state!=2&&final_state!=3&&final_state!=7))return EINVAL;
  if(!r->frames.recorded.first)return ENODATA;
  if(target){struct ssx3_replay_frame *f=r->frames.recorded.first;while(f&&f!=target)f=f->next;if(!f)return EINVAL;}
@@ -154,9 +198,10 @@ int ssx3_native_replay_timeline_begin_pending(const struct ssx3_native_replay *r
  if(!ssx3_native_replay_timeline_begin_retained(r,g,caller)||!ssx3_replay_restore_scope_current(g))return 0;
  const struct ssx3_native_replay_timeline *o=r->timeline;
  if(!o->scope_loan||g->replay_restore_scope!=o->scope_loan||o->error||o->abort_stage||o->cancelling||o->cancel_running)return 0;
- return o->stage==3&&o->seek.stage==2&&r->seek==&o->seek&&o->seek.owner==r&&o->seek.game==g&&
-  o->seek.scope_loan==o->scope_loan&&!o->seek.error&&!o->seek.cancelling&&!o->seek.cancel_running&&
-  ssx3_replay_restore_pending(&o->seek.restore);
+ if(o->stage!=3||r->seek!=&o->seek||o->seek.owner!=r||o->seek.game!=g||o->seek.scope_loan!=o->scope_loan||
+    o->seek.error||o->seek.cancelling||o->seek.cancel_running)return 0;
+ if(o->seek.stage==5)return ssx3_replay_timed_seek_pending(o->seek.timed);
+ return o->seek.stage==2&&ssx3_replay_restore_pending(&o->seek.restore);
 }
 static int timeline_begin_step(struct ssx3_native_replay *r,struct ssx3_native_gameplay_state *g,const void *caller)
 {
@@ -219,6 +264,10 @@ static int timeline_step(struct ssx3_native_replay *r,struct ssx3_native_gamepla
   struct ssx3_native_replay_timeline *o=timeline_new(r,g,2,20,&e);if(!o)return e;o->action=action;
   e=ssx3_native_replay_select_frame(r,f);if(e)return timeline_error(o,e);return controls_refresh(r,o);
  }
+ if(r->timed_position&&(action==5||action==6)&&r->state==3){
+  if(!r->timed_position->advanced&&r->reset_480!=r->reset_3c8)r->state=action==5?4:1;
+  r->reset_608=0;return 0;
+ }
  if(action==6){r->state=r->state==3?1:3;r->reset_608=0;return 0;}
  if(action==7){r->state=3;r->reset_608=0;return 0;}
  if(action==8){r->reset_608=0;return 0;}
@@ -246,9 +295,12 @@ static int control_sound(struct ssx3_native_gameplay_state *g,uint32_t selection
 static int camera_cycle(struct ssx3_native_replay *r,struct ssx3_native_replay_timeline *o)
 {
  struct ssx3_native_gameplay_state *g=o->game;int e;
- if(o->stage==40){e=control_sound(g,2);if(e)return timeline_error(o,e);r->reset_614=(uint32_t)(signed_word(r->reset_614+1u)%9);o->stage=41;}
+ if(o->stage==40){e=control_sound(g,2);if(e)return timeline_error(o,e);if(!o->scope.views_only)r->reset_614=(uint32_t)(signed_word(r->reset_614+1u)%9);o->stage=41;}
  if(o->stage==41){while(o->view<g->views->camera_count){int done=0;e=ssx3_game_view_controller_replay_override(&o->camera,g->views->controllers[o->view],o->selection,o->tick,&done);if(e)return timeline_error(o,e);if(!done)return EBUSY;++o->view;}
-  unsigned step=o->frame_step;e=timeline_finish(r);if(e)return e;return step?timeline_step(r,g):0;}
+  if(o->scope.views_only)r->reset_614=(uint32_t)(signed_word(r->reset_614+1u)%9);
+  o->stage=42;
+ }
+ if(o->stage==42){unsigned step=o->frame_step;e=timeline_finish(r);if(e)return e;return step?timeline_step(r,g):0;}
  return EINVAL;
 }
 int ssx3_native_replay_poll_controls(struct ssx3_native_replay *r,struct ssx3_native_gameplay_state *g,
@@ -308,12 +360,36 @@ int ssx3_native_replay_paused_views(struct ssx3_native_replay *r,struct ssx3_nat
  while(o->redraw_remaining){while(o->view<g->views->active_count){e=ssx3_game_view_update(g->views->owned_views[o->view]);if(e)return timeline_error(o,e);++o->view;}o->view=0;--o->redraw_remaining;}
  return timeline_finish(r);
 }
-int ssx3_native_replay_timeline_frame(struct ssx3_native_replay *r,struct ssx3_native_gameplay_state *g)
+static int timeline_frame(struct ssx3_native_replay *r,struct ssx3_native_gameplay_state *g)
 {
  int e=timeline_ready(r,g);if(e)return e;
  if(r->timeline){struct ssx3_native_replay_timeline *o=r->timeline;if(o->game!=g||o->abort_stage)return EBUSY;if(o->error)return o->error;
   if(o->kind==1){if(o->begin_owner!=r)return EBUSY;return timeline_begin_step(r,g,r);}if(o->kind==2||o->kind==3)return controls_refresh(r,o);if(o->kind==5)return camera_cycle(r,o);if(o->kind==6)return ssx3_native_replay_paused_views(r,g);
   if(o->kind==4){if(o->stop_owner!=r)return EBUSY;int done=0;return ssx3_native_replay_timeline_stop(r,g,&done);}return EINVAL;}
+ if(r->timed_position&&r->timed_position->transition){
+  if(r->timed_position->domain||g->schedule.active)return EBUSY;
+  if(r->state==3&&(r->reset_608==5||r->reset_608==6)){
+   r->state=r->reset_608==5?4:1;r->reset_608=0;
+  }
+  if(r->state==3&&!r->reset_608)return 0;
+  if(!r->reset_608){
+   unsigned index=0;e=ssx3_replay_timing_transition(&r->physical_inputs,r->reset_480,&index);if(e)return e;
+   if(index+1!=r->timed_position->transition)return ESTALE;
+   struct ssx3_replay_frame *f=r->frames.recorded.first;
+   for(unsigned i=0;f&&i<index;i++)f=f->next;
+   if(!f||f->timing!=SSX3_FRAME_SPLIT||(uint32_t)f->tick!=r->reset_480)return EILSEQ;
+   e=ssx3_replay_timed_state_validate(f,&r->physical_inputs,index);if(e)return e;
+   e=ssx3_game_view_controller_replay_restart_preflight(g->views->controllers[0]);if(e)return e;
+   struct ssx3_native_replay_timeline *o=timeline_new(r,g,3,20,&e);if(!o)return e;
+   if(r->state==4)r->state=3;
+   e=ssx3_native_replay_select_frame(r,f);if(e)return timeline_error(o,e);
+   return controls_refresh(r,o);
+  }
+  if(r->reset_608>=5){
+   if(r->reset_608==6||r->reset_608==7)r->state=3;
+   r->reset_608=0;return 0;
+  }
+ }
  if(r->state==8||r->state==9)return ssx3_native_replay_timeline_begin(r,g,NULL,0,r->state==9,r->state==9?1:3);
  if(r->state==2&&signed_word(r->reset_480)>=signed_word(r->reset_3c4-1u)){
   if(r->statistics_gate_60d){int done=0;e=ssx3_native_replay_timeline_stop(r,g,&done);if(r->timeline)r->timeline->resume_record=1;if(e)return e;if(!done)return EBUSY;
@@ -326,26 +402,56 @@ int ssx3_native_replay_timeline_frame(struct ssx3_native_replay *r,struct ssx3_n
  }
  return timeline_step(r,g);
 }
+int ssx3_native_replay_timeline_frame(struct ssx3_native_replay *r,struct ssx3_native_gameplay_state *g)
+{
+ if(!r||!g||g->replay!=r)return EINVAL;
+ struct ssx3_native_replay_timeline *o=r->timeline;
+ if(!o||!o->recovering_loop){
+  int e=timeline_frame(r,g);o=r->timeline;
+  if(e!=ESTALE||!o||o->game!=g||o->error!=ESTALE||o->kind!=1||o->begin_owner!=r||
+     o->old_state!=9||o->stage!=3||o->final_state!=1||!o->no_music||o->highlight||
+     !o->seek.timed||!r->timed_return||!r->saved_frame||r->timed_position||r->input_gate_601||
+     !ssx3_replay_restore_scope_current(g)||g->replay_restore_scope!=o->scope_loan)return e;
+  fprintf(stderr,"REPLAY_LOOP_ROLLBACK seek=%u tick=%u state=%d error=%d\n",o->seek.stage,o->tick,o->entry_state,e);
+  o->recovering_loop=1;
+ }
+ int32_t state=o->entry_state;uint32_t tick=o->tick;
+ struct ssx3_sound_cancel_outcome outcome={0};
+ int e=ssx3_native_replay_timeline_begin_abort_continue(r,g,r,&outcome);
+ if(!outcome.completed)return e?e:EBUSY;
+ if(e||outcome.cleanup_error)return e?e:outcome.cleanup_error;
+ if(outcome.operation_error!=ESTALE||g->replay_restore_damaged||g->replay_restore_active||g->replay_restore_scope||
+    r->timed_return||r->timed_request||r->timed_position||r->saved_frame||r->saved_restore||r->seek||r->timeline||
+    !g->players||g->players->tick!=tick||g->state_service.current!=state||r->state!=13)return ESTALE;
+ fprintf(stderr,"REPLAY_LOOP_RECOVERED tick=%u state=%d\n",tick,state);
+ return 0;
+}
 static int timeline_stop(struct ssx3_native_replay *r,struct ssx3_native_gameplay_state *g,const void *caller,int *done)
 {
- if(!done||!caller)return EINVAL;*done=0;int e=timeline_ready(r,g);if(e)return e;
+ if(!done||!caller)return EINVAL;*done=0;int e=timeline_ready(r,g);if(e){if(e!=EBUSY&&e!=EAGAIN)fprintf(stderr,"REPLAY_STOP_FAILURE phase=ready error=%d cameras=%u active=%u\n",e,g&&g->views?g->views->camera_count:0,g&&g->views?g->views->active_count:0);return e;}
  if(r->timeline&&r->timeline->kind==4&&r->timeline->stop_owner!=caller)return EBUSY;
  if(r->state==14||r->state==15){if(r->timeline)return EBUSY;*done=1;return 0;}
  struct ssx3_native_replay_timeline *o=r->timeline;
- if(!o){if(!r->input_gate_601){e=timeline_camera_check(g,1,0);if(e)return e;}o=timeline_new(r,g,4,30,&e);if(!o)return e;o->stop_owner=caller;o->music_leave=!r->statistics_gate_60c&&!r->statistics_gate_60d;}
+ if(!o){if(!r->input_gate_601){e=timeline_camera_check(g,1,0);if(e){if(e!=EBUSY&&e!=EAGAIN)fprintf(stderr,"REPLAY_STOP_FAILURE phase=camera_preflight error=%d cameras=%u\n",e,g->views->camera_count);return e;}}o=timeline_new(r,g,4,30,&e);if(!o)return e;o->stop_owner=caller;o->music_leave=!r->statistics_gate_60c&&!r->statistics_gate_60d;}
  if(o->game!=g||o->kind!=4||o->abort_stage)return EBUSY;if(o->error)return o->error;
  if(o->stage==30){if(g->players->human_count==1)r->highlight_active=NULL;o->stage=31;}
  if(o->stage==31){if(o->music_leave){o->music_attempt=1;int ready=0;e=ssx3_sound_chartune_leave(g->process->frontend->audio->owner,&ready);if(e)return timeline_error(o,e);if(!ready)return EBUSY;}o->stage=32;}
  if(o->stage==32){r->statistics_gate_60c=r->statistics_gate_60d=r->statistics_request_60e=0;
   if(r->input_gate_601){if(o->resume_record){if(!g->players->humans[0]||!g->players->humans[0]->metrics)return timeline_error(o,ENODATA);ssx3_rider_metrics_clear_hud(g->players->humans[0]->metrics);r->state=0;}e=timeline_finish(r);if(e)return e;*done=1;return 0;}
-  o->return_frame=r->saved_frame;o->saved.on_restored=r->timeline_observer;o->saved.observer_context=r->timeline_observer_context;o->stage=33;}
- if(o->stage==33){int ready=0;e=ssx3_native_replay_restore_saved(&o->saved,r,g,g->process->frontend->renderer,g->process->frontend->audio->owner,&ready);if(e)return timeline_error(o,e);if(!ready)return EBUSY;o->tick=g->players->tick;o->stage=34;}
+  o->timed_return=r->timed_return!=NULL;
+  o->return_frame=r->timed_return?NULL:r->saved_frame;o->saved.on_restored=r->timeline_observer;o->saved.observer_context=r->timeline_observer_context;o->stage=33;}
+ if(o->stage==33){int ready=0;e=ssx3_native_replay_restore_saved(&o->saved,r,g,g->process->frontend->renderer,g->process->frontend->audio->owner,&ready);if(e){if(e!=EBUSY&&e!=EAGAIN)fprintf(stderr,"REPLAY_STOP_FAILURE phase=saved_restore error=%d saved_frame=%u recorded=%u saved_stage=%u restore_stage=%u\n",e,r->saved_frame!=NULL,r->frames.recorded.first!=NULL,o->saved.stage,o->saved.restore.stage);return timeline_error(o,e);}if(!ready)return EBUSY;o->tick=g->players->tick;o->stage=34;}
  if(o->stage==34){e=ssx3_player_course_trigger_publish_mask(&g->process->player.course_triggers,2,&o->trigger_cursor);if(e)return timeline_error(o,e);o->stage=35;}
  if(o->stage==35){while(o->view<g->views->camera_count){if(!o->camera.stage){e=ssx3_game_view_select_controller(g->views->owned_views[o->view],2);if(e)return timeline_error(o,e);}
    int ready=0;e=ssx3_game_view_controller_replay_restore(&o->camera,g->views->controllers[o->view],o->tick,&ready);if(e)return timeline_error(o,e);if(!ready)return EBUSY;++o->view;}
   r->reset_614=0;r->state=r->input_gate_602?13:0;r->selected_frame=NULL;
   if(o->resume_record){if(!g->players->humans[0]||!g->players->humans[0]->metrics)return timeline_error(o,ENODATA);ssx3_rider_metrics_clear_hud(g->players->humans[0]->metrics);r->state=0;}
-  e=timeline_finish(r);if(e)return e;*done=1;return 0;}
+  int resume=o->timed_return&&r->state==0;
+  if(resume&&(o->tick!=g->players->tick||!g->players->physics_epoch||g->players->physics_steps||
+     g->players->physics_tick_present||r->physical_generation!=g->players->physics_generation))return timeline_error(o,ESTALE);
+  e=timeline_finish(r);if(e)return e;
+  if(resume){r->resume_tick=g->players->tick;r->resume_epoch=g->players->physics_epoch;}
+  *done=1;return 0;}
  return EINVAL;
 }
 int ssx3_native_replay_timeline_stop_retained(const struct ssx3_native_replay *r,const struct ssx3_native_gameplay_state *g,const void *caller)
@@ -400,6 +506,14 @@ int ssx3_native_replay_timeline_abort_continue(struct ssx3_native_replay *r,stru
   while(o->abort_frame_view<g->views->camera_count){struct ssx3_game_view_replay_operation *p=&g->views->controllers[o->abort_frame_view]->frame_replay_op;
    if(p->stage){unsigned damaged=p->old_list_touched||p->stage>=5;e=ssx3_game_view_controller_replay_abort_continue(p,&child);timeline_abort_join(o,&child,0);
     if(!child.completed)return timeline_abort_wait(o,out,e);if(damaged){o->camera_damaged=1;if(!o->cancel.operation_error)o->cancel.operation_error=ECANCELED;}}++o->abort_frame_view;}
+  if(o->scope.views_only){
+   if(o->camera_damaged||(o->kind==5&&o->view&&o->view<g->views->camera_count)){
+    g->replay_restore_damaged=1;
+    if(!o->cancel.operation_error)o->cancel.operation_error=ECANCELED;
+   }
+   struct ssx3_sound_cancel_outcome result=o->cancel;e=timeline_finish(r);if(e)return timeline_abort_wait(o,out,e);
+   *out=result;out->completed=1;return out->cleanup_error;
+  }
   if(r->recording_pending||r->recording_frame_error){e=ssx3_native_replay_frame_abort_continue(r,&child);timeline_abort_join(o,&child,0);if(!child.completed)return timeline_abort_wait(o,out,e);}
   o->abort_stage=2;
  }

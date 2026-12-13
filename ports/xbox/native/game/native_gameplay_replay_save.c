@@ -306,7 +306,8 @@ static int save_open(struct ssx3_native_gameplay_state *g,struct ssx3_ui_context
   s->game=g;s->records=records;ssx3_fe_ui_context_construct(&s->base.fe,g->ui);s->base.fe.base.ops=records?&records_save_ops:&replay_save_ops;s->base.fe.base.allocation_owner=&s->base.allocation_owner;
   s->base.fe.base.destroy_allocation=save_destroy;*out=&s->base.fe.base;}
  if(s->error)return s->error;if(s->retirement)return EINVAL;
- if(!s->construction){int error=0;if(!ssx3_save_context_base_construct_gameplay(&s->base,g,records?2:1,1,&save_derived,&error)){s->error=error?error:EIO;return s->error;}
+ if(!s->construction){int error=0;if(!ssx3_save_context_base_construct_gameplay(&s->base,g,records?2:1,1,&save_derived,&error)){s->error=error?error:EIO;
+  fprintf(stderr,"REPLAY_SAVE_CONSTRUCTION_FAILURE records=%u error=%d admission=%u manager=%u device=%u\n",records,s->error,s->base.admission_phase,s->base.manager!=NULL,g->process->frontend&&g->process->frontend->save_device!=NULL);return s->error;}
   s->base.fe.base.identity=records?19:18;s->base.fe.base.ops=records?&records_save_ops:&replay_save_ops;s->construction=1;}
  if(!s->base.fe.base.registered){s->base.fe.base.state_flags=(uint16_t)((s->base.fe.base.state_flags&0xc1ffu)|0x100u);
   enum ssx3_ui_engine_status status=ssx3_ui_engine_register_ordinary(g->ui,&s->base.fe.base,0,0);if(status!=SSX3_UI_ENGINE_OK){s->error=status==SSX3_UI_ENGINE_NOMEM?ENOMEM:EINVAL;return s->error;}}

@@ -18,8 +18,13 @@ import tempfile
 
 from runtime_audit import runtime_audit_enabled
 
-BACKEND = ('gpu_vulkan_core', 'gpu_vulkan_images', 'gpu_vulkan_draw', 'gpu_vulkan_present', 'gpu_vulkan_loading_ui')
+BACKEND = ('gpu_vulkan_core', 'gpu_vulkan_images', 'gpu_vulkan_draw', 'gpu_vulkan_present', 'gpu_vulkan_loading_ui', 'gpu_vulkan_antialias')
 SHADERS = (('authored_draw.vert', 'vert', 'ssx3_vk_authored_draw_vert_spv'),
+           ('msaa_broadcast.frag', 'frag', 'ssx3_vk_msaa_broadcast_frag_spv'),
+           ('aa_fxaa.frag', 'frag', 'ssx3_vk_aa_fxaa_frag_spv'),
+           ('aa_smaa_edge.frag', 'frag', 'ssx3_vk_aa_smaa_edge_frag_spv'),
+           ('aa_smaa_weights.frag', 'frag', 'ssx3_vk_aa_smaa_weights_frag_spv'),
+           ('aa_smaa_blend.frag', 'frag', 'ssx3_vk_aa_smaa_blend_frag_spv'),
            ('authored_draw.frag', 'frag', 'ssx3_vk_authored_draw_frag_spv'),
            ('authored_draw_lod.frag', 'frag', 'ssx3_vk_authored_draw_lod_frag_spv'),
            ('loading_ui.vert', 'vert', 'ssx3_vk_loading_ui_vert_spv'),
@@ -80,7 +85,7 @@ for _family, _arity in (('surface',1),('surface_blend',1),('detail',2),('reflect
         SHADERS += ((_source, 'frag', _symbol),)
         SHADER_DEFINES[_symbol] = ['SSX3_NATIVE_PATCH_DISABLED=' + str(_disabled)]
         SHADER_ARTIFACT_NAMES[_symbol] = _source + '.disabled' + str(_disabled)
-SHADER_INCLUDES = ('native_mesh_material.glsl', 'native_glyph_common.glsl', 'native_alpha_test.glsl',
+SHADER_INCLUDES = ('native_mesh_material.glsl', 'native_glyph_common.glsl', 'native_alpha_test.glsl', 'fxaa_reference.glsl', 'smaa_reference.glsl',
                    'native_vertex_numeric.glsl', 'native_fog.glsl', 'native_fog_fragment.glsl')
 
 

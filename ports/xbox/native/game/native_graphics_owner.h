@@ -17,9 +17,13 @@ struct ssx3_graphics_tex_cache_entry {
  * renderer publishes semantic state here; each submitted draw snapshots it. */
 struct ssx3_graphics {
     ssx3_startup_native_graphics_producer *producer;
+    void *live_targets_context;
     struct ssx3_native_raster raster;
     int32_t viewport[4];
-    uint32_t target_width, target_height;
+    uint32_t target_width, target_height, target_samples;
+    uint32_t default_width,default_height;
+    unsigned live_attach_stage;
+    struct ssx3_native_surface *live_front_check;
     uint32_t default_scale;
     float min_depth, max_depth;
     uint8_t fog_rgba[4];
@@ -28,12 +32,17 @@ struct ssx3_graphics {
     struct ssx3_graphics_tex_cache_entry tex_cache[SSX3_GRAPHICS_TEX_CACHE_SIZE];
     uint64_t tex_cache_clock;
     unsigned tex_cache_count;
+    uint64_t profile_flush_batches,profile_flush_packets,profile_flush_reason[5],profile_mixed_batches,profile_overlapped_batches;
+    uint64_t profile_cache_hits,profile_cache_misses,profile_cache_evictions;
+    unsigned profile_cache_max;
+    struct {
+        unsigned mesh,shadow,grid,patch,projected,billboards,animated,points;
+        uint64_t vertices,skipped;
+    } frame_geometry;
     struct ssx3_native_surface *color_target, *depth_target;
     struct ssx3_native_surface *readback_surface,*copy_destination;
     struct ssx3_vk_transfer readback_transfer;
-    struct ssx3_native_surface *clear_color_hold, *clear_depth_hold;
     struct ssx3_native_surface *pending_color, *pending_depth, *retired_color, *retired_depth;
-    struct ssx3_native_surface *temporary_surface;
     unsigned clear_active;
     /* Outcome of the current real cleanup pass, not a gameplay reset. */
     unsigned cleanup_active,cleanup_retryable;
@@ -48,14 +57,21 @@ struct ssx3_graphics {
     struct ssx3_native_surface *draw_color_hold, *draw_depth_hold;
     struct ssx3_native_texture *draw_texture_hold[3];
     unsigned draw_active;
+    struct ssx3_native_surface *aa_source_hold;
+    unsigned aa_active,aa_cached;
     struct ssx3_native_frame_packet *packets[SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT];
     struct ssx3_native_frame_packet_arena packet_arena;
     unsigned packet_count,packet_active,packet_flushing,frame_bound;
+    unsigned target_batch_clear;
+    ssx3_native_graphics_clear packet_clear;
+    uint64_t profile_batch_clears;
     struct ssx3_native_render_frame_version *frame_candidate;
     struct ssx3_native_surface *packet_color,*packet_depth;
     struct ssx3_native_texture *packet_textures[3];
     struct ssx3_native_texture *packet_draw_textures[SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT][3];
     const struct ssx3_vk_runtime_draw_request *packet_requests[SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT];
+    struct ssx3_game_query_slot *packet_visibility_slots[SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT];
+    struct ssx3_native_batch_visibility packet_visibility_results[SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT];
     unsigned display_reset_active;
     unsigned present_active;
     unsigned visibility_available;
@@ -65,6 +81,7 @@ struct ssx3_graphics {
     unsigned failed;
 
 };
+void ssx3_graphics_profile_snapshot(struct ssx3_graphics *,const struct ssx3_renderer *,uint32_t);
 void ssx3_graphics_update_fog(struct ssx3_graphics *,const struct ssx3_native_fog_input *);
 int ssx3_graphics_retry_cleanup(struct ssx3_graphics *);
 int ssx3_graphics_clear_texture_bindings(struct ssx3_graphics *);
@@ -78,14 +95,20 @@ struct ssx3_graphics_material_inputs {
 };
 int ssx3_renderer_grid_material_inputs(enum ssx3_grid_material, struct ssx3_graphics_material_inputs *);
 int ssx3_graphics_flush(struct ssx3_graphics *);
+int ssx3_graphics_submit_early(struct ssx3_graphics *);
+int ssx3_graphics_antialias(struct ssx3_graphics *,unsigned,unsigned,const uint32_t [4]);
+int ssx3_graphics_antialias_dispose(struct ssx3_graphics *);
 int ssx3_graphics_readback_color(struct ssx3_graphics *,struct ssx3_native_surface *,void *,size_t);
 int ssx3_graphics_copy_color(struct ssx3_graphics *,struct ssx3_native_surface *,struct ssx3_native_surface *);
 int ssx3_graphics_frame_capture_begin(struct ssx3_graphics *);
 int ssx3_graphics_queue_draw(struct ssx3_graphics *,const struct ssx3_vk_runtime_draw_request *,const struct ssx3_graphics_material_inputs *);
+int ssx3_graphics_resolve_query(struct ssx3_graphics *,const struct ssx3_game_query_slot *);
+int ssx3_graphics_queue_occlusion(struct ssx3_graphics *,const struct ssx3_vk_runtime_draw_request *,struct ssx3_game_query_slot *);
 int ssx3_graphics_draw_begin_material(struct ssx3_graphics *, const struct ssx3_vk_runtime_draw_request *, const struct ssx3_graphics_material_inputs *);
 int ssx3_graphics_draw_begin(struct ssx3_graphics *, const struct ssx3_vk_runtime_draw_request *, unsigned);
 int ssx3_graphics_draw_resume(struct ssx3_graphics *);
 int ssx3_graphics_draw_close(struct ssx3_graphics *);
 int ssx3_graphics_clear_finish(struct ssx3_graphics *);
 int ssx3_graphics_clear_dispose(struct ssx3_graphics *);
+int ssx3_graphics_forget_target_texture(struct ssx3_graphics *,struct ssx3_native_texture *);
 #endif

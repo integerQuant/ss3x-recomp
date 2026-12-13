@@ -30,17 +30,20 @@ int ssx3_game_view_chase_update(struct ssx3_game_view_chase *o,uint32_t tick)
  if(!o||!o->constructed)return EINVAL;struct ssx3_game_view_process *t=o->process;const struct ssx3_render_world *w=o->world;
  const struct ssx3_game_view_chase_tuning *v=o->tuning;
  struct ssx3_game_view_sample s;int e=ssx3_game_view_calculate_velocity(&o->calculation,&t->velocity,w->zero_vector,o->refinement,o->half,&s);if(e)return e;
- ssx3_game_view_update_fade(&o->calculation,&s);ssx3_game_view_update_mode1(&o->calculation,&s,tick);ssx3_game_view_capture_target(&o->calculation,&s);
+ if(v->path!=SSX3_CHASE_LOOK_BACK)ssx3_game_view_update_fade(&o->calculation,&s);
+ ssx3_game_view_update_mode1(&o->calculation,&s,tick);ssx3_game_view_capture_target(&o->calculation,&s);
  e=ssx3_game_view_update_heading(&o->calculation,&s,&t->heading);if(e)return e;
  e=ssx3_game_view_apply_distance(&o->position,&s,&v->distance,w->unit_axes[2]);if(e)return e;
  struct ssx3_game_view_height_tuning height=v->height;height.smoothing=t->height_smoothing;
  e=ssx3_game_view_apply_height(&o->position,&s,&height,w->unit_axes[2]);if(e)return e;
  e=ssx3_game_view_apply_fov(&o->position,&s,&v->fov,w->unit_axes[2]);if(e)return e;o->camera.projection[0]=o->position.field_of_view;
- e=ssx3_game_view_apply_mode5(&o->position,&s,&t->mode5,w->unit_axes[2]);if(e)return e;
+ if(v->path==SSX3_CHASE_STANDARD){e=ssx3_game_view_apply_mode5(&o->position,&s,&t->mode5,w->unit_axes[2]);if(e)return e;}
  e=ssx3_game_view_apply_target_height(&o->position,&s,&v->target_height,w->unit_axes[2]);if(e)return e;
+ if(v->path==SSX3_CHASE_LOOK_BACK)return ssx3_game_view_adjust_transition(&o->adjust,&s,t->transition_threshold,t->transition_enter,t->transition_exit,w->unit_axes[2]);
  e=ssx3_game_view_apply_motion(&o->motion,&s,&t->motion,&v->motion,&t->motion_publication,w->unit_axes[2],w->zero_vector);if(e)return e;
  e=ssx3_game_view_recover(&o->recovery,&s,v->recovery_return,t->recovery_keys,&t->recovery_publication,w->unit_axes[2]);if(e)return e;
  e=ssx3_game_view_adjust_motion(&o->adjust,&s,v->motion_distance,t->motion_retention,w->unit_axes[2],w->zero_vector);if(e)return e;
+ if(v->path==SSX3_CHASE_COMPASS)return 0;
  e=ssx3_game_view_adjust_flag(&o->adjust,v->flag_lateral,v->flag_axial,v->flag_vertical,t->flag_retention,w->unit_axes[2],o->refinement,o->half);if(e)return e;
  return ssx3_game_view_adjust_transition(&o->adjust,&s,t->transition_threshold,t->transition_enter,t->transition_exit,w->unit_axes[2]);
 }

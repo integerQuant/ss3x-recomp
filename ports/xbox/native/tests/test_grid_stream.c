@@ -279,7 +279,7 @@ static int check_player_control_channels(void)
   if(p->physics.effects.special.flags!=0x70)e=EIO;
    done:free(p);if(!e)e=check_player_special_events();return e?e:check_player_speed_limit();
 }
-static int check_player_input_packets(void)
+int ssx3_test_player_input_codec(void)
 {
  /* Explicit numeric binding inputs, decoded/evaluated by the actual native
   * action service. These are codec tests, not authored gameplay input. */
@@ -333,8 +333,10 @@ static int check_player_input_packets(void)
  if(ssx3_player_input_encode(NULL,0,&packet)!=ENODATA||
     ssx3_player_input_encode(NULL,14,&packet)||packet.first||packet.second||
     ssx3_player_input_encode(NULL,-1,&packet)||packet.first||packet.second)e=EIO;
-  done:ssx3_native_action_close(&map);return e?e:check_player_control_channels();
+  done:ssx3_native_action_close(&map);return e;
 }
+static int check_player_input_packets(void)
+{int e=ssx3_test_player_input_codec();return e?e:check_player_control_channels();}
 static int check_input_runs(struct ssx3_native_replay *replay,struct ssx3_replay_input_channel *a,
  struct ssx3_replay_input_channel *b)
 {

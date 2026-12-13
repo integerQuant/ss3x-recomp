@@ -45,7 +45,8 @@ int ssx3_autoload_context_cancel(struct ssx3_save_context_base *,int *native_err
 int ssx3_autoload_context_attach_manager(struct ssx3_save_context_base *,struct ssx3_native_save_manager *,int *native_error);
 int ssx3_autoload_context_detach_manager(struct ssx3_save_context_base *,struct ssx3_native_save_manager *,int *native_error);
 int ssx3_autoload_context_begin_read(struct ssx3_save_context_base *,unsigned kind,const uint16_t *name,unsigned profile,int *native_error);
-int ssx3_autoload_context_begin_write(struct ssx3_save_context_base *,unsigned kind,const uint16_t *name,unsigned profile,int *native_error);
+int ssx3_autoload_context_prepare_replay(struct ssx3_save_context_base *,unsigned);
+int ssx3_autoload_context_begin_write(struct ssx3_save_context_base *,unsigned kind,unsigned profile,int *native_error);
 int ssx3_autoload_context_poll_io(struct ssx3_save_context_base *,int *done,struct ssx3_native_save_result *,int *native_error);
 int ssx3_autoload_context_retire_io(struct ssx3_save_context_base *,struct ssx3_native_save_result *,int *accepted,int *native_error);
 int ssx3_autoload_context_cancel_io(struct ssx3_save_context_base *,int *accepted,int *native_error);

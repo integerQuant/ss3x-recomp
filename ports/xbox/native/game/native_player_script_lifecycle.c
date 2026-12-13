@@ -7,6 +7,7 @@
 #include "native_player_effects.h"
 #include "native_menu_animation_owner.h"
 #include "native_menu_mesh_scene.h"
+#include "native_menu_scene_pose.h"
 #include "native_script_scope.h"
 #include "native_script_runtime.h"
 #include "native_script_program_asset.h"
@@ -21,6 +22,44 @@
 #include <errno.h>
 #include <stddef.h>
 #include <string.h>
+
+void ssx3_player_script_pose_trace(const char *stage,struct ssx3_player *p,const struct ssx3_native_script_scope *scope)
+{
+ if(!p||!p->effect_owner_active||!getenv("SSX3_NATIVE_TEST_HUD47_EQUIPMENT_TRACE"))return;
+ struct ssx3_player_script *script=NULL;
+ if(ssx3_player_script_owned(p,&script)||!script)return;
+ if(!scope)scope=script->handler.scope;
+ struct ssx3_menu_animation_owner *a=p->load_prefix.animation.animation;
+ struct ssx3_menu_mesh_scene *scene=a?a->scene:NULL;
+ const struct ssx3_menu_pose_snapshot *pose=scene?scene->pose_snapshot:NULL;
+ int32_t character=-1;
+ if(script->characters&&script->service_data&&p->selection_index>=0)
+  (void)ssx3_player_manager_character(script->characters,script->service_data,(unsigned)p->selection_index,&character);
+ uint32_t resource=scope&&scope->task&&scope->task->program_owner?scope->task->program_owner->asset.resource_id:UINT32_MAX;
+ int target=scope&&scope->command?scope->command->rider.target:-1;
+ fprintf(stderr,"RIDER_POSE_TRACE stage=%s player=%p selection=%d character=%d resource=%u target=%d scope=%p scene=%p origin=%p generation=%llu matrix_generation=%llu kind=%d scale=%g/%g/%g position=%g/%g/%g orientation=%g/%g/%g/%g\n",
+  stage,(void *)p,p->selection_index,character,resource,target,(const void *)scope,(void *)scene,pose?(const void *)pose->origin:NULL,
+  (unsigned long long)(pose?pose->generation:0),(unsigned long long)(pose?pose->matrix_generation:0),pose?(int)pose->kind:-1,
+  scene?(double)scene->scale[0]:0.0,scene?(double)scene->scale[1]:0.0,scene?(double)scene->scale[2]:0.0,
+  (double)p->motion.position[0],(double)p->motion.position[1],(double)p->motion.position[2],
+  (double)p->orientation[0],(double)p->orientation[1],(double)p->orientation[2],(double)p->orientation[3]);
+ fprintf(stderr,"RIDER_POSE_FRAME stage=%s player=%p local=%g/%g/%g angles=%g/%g/%g frame_origin=%g/%g/%g\n",stage,(void *)p,
+  (double)script->event_position[0],(double)script->event_position[1],(double)script->event_position[2],
+  (double)script->event_rotation[0],(double)script->event_rotation[1],(double)script->event_rotation[2],
+  (double)script->relative_matrix[12],(double)script->relative_matrix[13],(double)script->relative_matrix[14]);
+ if(scene){int32_t bones[2]={p->load_prefix.binding.hips,p->load_prefix.binding.board_root};
+  for(unsigned i=0;i<2;i++){int32_t b=bones[i];if(b<0||(size_t)b>=scene->pose_count||!scene->bone_transforms)continue;
+   const float *live=scene->bone_transforms[b];const float *published=pose&&(size_t)b<pose->count?pose->bones[b]:NULL;
+   fprintf(stderr,"RIDER_POSE_BONE stage=%s player=%p bone=%d index=%d live=%g/%g/%g/%g/%g/%g/%g published=%u",stage,(void *)p,(int)i,b,
+    (double)live[0],(double)live[1],(double)live[2],(double)live[4],(double)live[5],(double)live[6],(double)live[7],published!=NULL);
+   if(published)fprintf(stderr," pose=%g/%g/%g/%g/%g/%g/%g",(double)published[0],(double)published[1],(double)published[2],(double)published[4],(double)published[5],(double)published[6],(double)published[7]);
+   fputc('\n',stderr);
+  }}
+ if(a&&a->lists)for(unsigned i=0;i<6;i++)for(const struct ssx3_menu_animation_node *n=a->lists[i].head;n;n=n->next)
+  for(unsigned j=0;j<3;j++)if(n->channel[j].enabled)
+   fprintf(stderr,"RIDER_POSE_CLIP stage=%s player=%p list=%u selection=%u channel=%u selector=%u time=%g weight=%g gain=%g remapped=%u\n",
+    stage,(void *)p,i,n->identifier,j,n->channel[j].clip_selector,(double)n->channel[j].time,(double)n->channel[j].weight,(double)n->gain,(unsigned)n->transform_enabled);
+}
 
 static int script_equipment_resolve(struct ssx3_player_script *o,const struct ssx3_player_script_lifecycle_inputs *in,
  const struct ssx3_bolt_catalog **catalog,const struct ssx3_bolt_equipment **equipment,unsigned *mode)
@@ -103,7 +142,7 @@ int ssx3_player_script_enter(struct ssx3_player_script *o,struct ssx3_native_scr
  }
  o->entry_stage=5;
  error=ssx3_player_script_clear_sound_state(in->sound,in->sound_special,o->player);
- if(!error)o->entry_stage=6;return error;
+ if(!error){o->entry_stage=6;ssx3_player_script_pose_trace("enter",o->player,scope);}return error;
 }
 
 /* 26720, excluding registry-owned F4940. A genuine interrupted reset or

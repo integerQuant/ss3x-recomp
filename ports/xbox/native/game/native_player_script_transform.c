@@ -41,11 +41,10 @@ int ssx3_player_script_transform_finish(struct ssx3_player_script *o,const float
 {
  if(!o||!o->world||!position||!rotation)return EINVAL;
  ssx3_native_matrix_append_translation(o->relative_matrix,position);
- int e=rotation_sequence(o->relative_matrix,o->world,rotation);if(e)return e;
+ const float angles[3]={rotation[2],rotation[1],rotation[0]};
+ int e=rotation_sequence(o->relative_matrix,o->world,angles);if(e)return e;
  ssx3_native_matrix_multiply(o->relative_matrix,o->authored_matrix);
- o->rotation[0]=ssx3_native_original_add_f32(rotation[2],o->rotation[0]);
- o->rotation[1]=ssx3_native_original_add_f32(rotation[1],o->rotation[1]);
- o->rotation[2]=ssx3_native_original_add_f32(rotation[0],o->rotation[2]);
+ for(unsigned i=0;i<3;i++)o->rotation[i]=ssx3_native_original_add_f32(rotation[i],o->rotation[i]);
  return 0;
 }
 int ssx3_player_script_enter_transform(struct ssx3_player_script *o,struct ssx3_native_script_scope *scope,

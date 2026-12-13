@@ -1,5 +1,62 @@
 # Gameplay status
 
+## Independent timing
+
+With [compact mesh uploads](Graphics%20presentation.md#rider-mesh-uploads)
+and 90 Hz physics, the owner reported smooth play. At 3840×2160 with
+2× SSAA, Vulkan accepted 144.0 FPS over 39 full racing seconds, with
+a 7.07 ms 95th percentile interval and no missed deadlines in that sample.
+The 8.14-second intro averaged 143.5 FPS and countdown averaged 143.7.
+An extra intro view had a median 995 draws and 17,955 submitted mesh
+vertices, skipping 23,352 vertices before upload. All five opponent
+shadows were reused on each of 680 extra intro views. These measurements
+precede the [world effects changes](Graphics%20presentation.md#rider-shadow-distance).
+
+With [opponent shadow reuse](Graphics%20presentation.md#starting-wall-draw-cost),
+two 90 Hz intros averaged 134.8 FPS over 5.50 seconds and 136.4 FPS over
+8.56 seconds. The 95th percentile intervals were 8.75 and 8.56 ms.
+Their countdowns averaged 143.1 and 143.7 FPS. A third brief intro
+averaged 123.4 FPS over 0.99 seconds. The longest racing segment averaged
+143.9 FPS over 108 full seconds. These measurements precede the
+[rider mesh changes](Graphics%20presentation.md#rider-mesh-uploads)
+and [shadow correction](Known%20behavior.md#missing-rider-shadows).
+
+At 90 Hz physics, Maximum terrain and a 144 FPS limit, an owner run
+rendered 3840×2160 with 2× SSAA. Vulkan accepted 143.8 FPS over 185
+full racing seconds. The 95th percentile racing interval was 7.09 ms.
+The first countdown reached 143.3 FPS and post-finish reached 143.8.
+The [wall intro](Graphics%20presentation.md#starting-wall-draw-cost)
+averaged 126.8 over 10.17 seconds with an 8.58 ms 95th percentile
+interval. The event overlay recorded 948 successful captures and
+1,158 extra submissions. The Replay countdown reached 141.0 FPS.
+[Next Event](Known%20behavior.md#next-event-during-results-playback)
+failed at tick 490. These measurements precede intro shadow reuse
+and the motion recovery fix.
+
+An earlier run entered a second race after leaving Replay at tick 399,
+before the [camera trigger](Known%20behavior.md#snow-jam-automatic-replay-camera).
+It ended during a paused countdown. Presentation reported cancellation
+and cleanup retained a busy owner. Check retirement on a later owner exit.
+
+Two earlier owner runs rendered 1920×1080 with 2× SSAA on each axis
+and a 144 FPS limit. Vulkan accepted 139.8 frames per second during
+241 full racing seconds in the first run. Automatic Replay then stopped
+at a likely [camera trigger](Known%20behavior.md#snow-jam-automatic-replay-camera).
+The second run averaged 140.3 FPS at 60 Hz over 117 seconds and 142.4
+FPS at 90 Hz over 104 seconds. It exited cleanly. The owner still saw
+[airborne judder](Known%20behavior.md#three-step-disturbance-in-flight).
+These runs precede the sampling, camera and query changes.
+
+An earlier run passed countdown at 90 Hz with a 144 FPS limit. It completed 7,459 physics steps averaging 0.461 ms each.
+Vulkan accepted 60 frames per second throughout the measured course
+interval. No extra draws reached submission. The owner saw vibrating
+riders and missing characters during the intro. Restart stopped in
+the course reset with `EBUSY`. The [timing and restart changes](Known%20behavior.md#course-restart-and-frame-pacing)
+need owner confirmation. The earlier [stale rider failure](Known%20behavior.md#stale-rider-data-during-a-race)
+did not recur in this interval.
+
+## Earlier course evidence
+
 Normal Single Event reaches sustained Zoe/Snow Jam gameplay and the finish.
 The four-part performance batch has partial runtime evidence: Snow Jam ran near
 60 fps with one localized dip; Metro City entered but the owner reports much
@@ -97,13 +154,12 @@ Physical feedback, disconnect/reconnect and complete normal shutdown remain open
   in world BC mip chains, terrain interpolation, material uniforms, sampler state,
   default mip bias or framebuffer submission order. Non-native window scaling preserves 4:3
   with nearest-neighbor sampling; it does not establish the cause of the squares.
-- Snow Jam's missing first-ramp firework is traced through authentic start-fire
-  trigger, timer and pop-object programs. Two native particle producers placed
-  lifetime origin and step into incorrect shader constants. For the authored
-  zero-step firework this made the visibility gate zero and clipped every point.
-  Both animated-point and track producers now match the original constant layout;
-  the shaders and effect timing are unchanged. Source review and production-title
-  compilation passed; visible in-game behavior remains unqualified.
+- Snow Jam's first-ramp trigger starts a timer that launches six pop
+  emitters in three groups. The zero-width preset needs a fixed lifetime
+  gate of 2.25. Both particle producers now send the correct constants.
+  The [animated shader](Graphics%20presentation.md#animated-particles)
+  also keeps position separate from velocity. Check the burst against
+  the sound in an owner run, including after a restart.
 - Uber animations require holding the combo by owner report. The original and
   native trick-state implementations both permit release after Uber entry and
   share the earlier held-combo entry condition. No supported latch correction

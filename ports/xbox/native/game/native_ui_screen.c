@@ -10,6 +10,7 @@
 #include "native_ui_text.h"
 #include "native_ui_text_list.h"
 #include "native_ui_context.h"
+#include "native_fe_menu_layout.h"
 #include "native_ui_engine.h"
 #include "native_renderer_numeric.h"
 #include "native_renderer.h"
@@ -227,6 +228,17 @@ void ssx3_ui_screen_draw(struct ssx3_ui_screen *s,struct ssx3_renderer *r,
   if(o->flags&0x40u){
    float y=ssx3_native_original_add_f32(parent_y,s->root.position[1]);
    float x=ssx3_native_original_add_f32(parent_x,s->root.position[0]);
+   float margin=ssx3_fe_menu_margin(r);
+   if(margin>0.0f){
+    float move=ssx3_fe_menu_offset(s->asset_id,o->identifier,margin);
+    if(!move&&o->definition&&o->definition->node_kind==7&&
+       o->position[0]>=65.0f&&o->position[0]<=68.0f&&o->position[1]>=42.0f&&o->position[1]<=43.0f&&
+       ssx3_ui_graph_find(&s->graph,0x0b626874))move=ssx3_fe_menu_left(margin);
+    if(!move&&(o->identifier==0x03253174||o->identifier==0x03277174)&&
+       o->position[0]>=45.0f&&o->position[0]<=50.0f&&o->position[1]==400.0f)
+     move=ssx3_fe_menu_left(margin)*0.76f;
+    x+=move;
+   }
    o->node_ops->draw(o,r,banks,x,y);
    if(ssx3_renderer_has_error(r))return;
   }

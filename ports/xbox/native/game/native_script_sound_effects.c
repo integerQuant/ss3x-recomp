@@ -112,9 +112,8 @@ int ssx3_script_sound_effects_prepare_mode1(struct ssx3_script_sound_effects *o,
  if(!o||!o->states||id>=o->count||!size||size>SIZE_MAX-sizeof(struct ssx3_sound_effect_buffer))return EINVAL;
  struct ssx3_script_sound_effect *e=&o->states[id];
  if(e->mode||e->mode1_buffer||e->state||e->bank_slot!=-1||e->next||e->previous||e->file_operation||e->file||e->source_archive||e->reset_active||e->cleanup_mode||e->publish_error)return EBUSY;
- e->mode=1;
  struct ssx3_sound_effect_buffer *b=malloc(sizeof *b+size);if(!b)return ENOMEM;
- atomic_init(&b->references,1);b->size=size;e->mode1_buffer=b;return 0;
+ atomic_init(&b->references,1);b->size=size;e->mode1_buffer=b;e->mode=1;return 0;
 }
 /* FD9C0: reset and release the fixed allocation without unlinking the entry. */
 static int cleanup_entry(struct ssx3_script_sound_effects *owner,size_t id,unsigned mode,int *done)

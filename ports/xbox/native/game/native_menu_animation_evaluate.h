@@ -19,6 +19,7 @@ enum ssx3_menu_animation_eval_result {
  SSX3_MENU_ANIMATION_EVAL_OK,SSX3_MENU_ANIMATION_EVAL_INVALID,
  SSX3_MENU_ANIMATION_EVAL_CLIPS_UNJOINED
 };
+int ssx3_menu_animation_eval_error(const struct ssx3_menu_animation_owner *,enum ssx3_menu_animation_eval_result,int,int);
 /* Actual 20E480 evaluates the node lists and publishes scene channels. */
 enum ssx3_menu_animation_eval_result ssx3_menu_animation_evaluate(
  const struct ssx3_menu_animation_owner *);

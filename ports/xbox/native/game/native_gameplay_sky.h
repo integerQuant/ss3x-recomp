@@ -8,4 +8,7 @@ int ssx3_native_gameplay_open_sky(struct ssx3_native_gameplay_state *);
 int ssx3_native_gameplay_select_sky(struct ssx3_native_gameplay_state *,int32_t category);
 int ssx3_native_gameplay_draw_sky(struct ssx3_native_gameplay_state *,struct ssx3_patch_source_world *);
 int ssx3_native_gameplay_close_sky(struct ssx3_native_gameplay_state *);
+struct ssx3_native_game_camera;
+int ssx3_native_gameplay_draw_sky_camera(struct ssx3_native_gameplay_state *,struct ssx3_patch_source_world *,
+ const struct ssx3_native_game_camera *);
 #endif

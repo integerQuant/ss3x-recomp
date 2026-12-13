@@ -6,7 +6,7 @@
 #include <errno.h>
 
 struct pending { struct ssx3_action_instruction ins; size_t target; };
-struct generator {struct pending *items;size_t count,capacity;uint64_t used;int error;};
+struct generator {struct pending *items;size_t count,capacity;uint64_t used;int error,swap_air;};
 static int equal_name(const char *a,const char *b)
 {
  while(*a&&*b){unsigned char x=(unsigned char)*a++,y=(unsigned char)*b++;
@@ -46,6 +46,10 @@ static int generate(struct generator *g,const struct ssx3_action_node *node,int 
    unsigned selected=node->value.control.property;
    if(selected==5)selected=property;
    uint32_t index=node->value.control.index;
+   if(g->swap_air){
+    if(index==10)index=14;
+    else if(index==14)index=10;
+   }
    if(selected>5||index>154u||(96u+index*6u+selected)>1023u){g->error=EOVERFLOW;return -1;}
    operand=96u+index*6u+selected;
   }else{
@@ -86,7 +90,7 @@ static int generate(struct generator *g,const struct ssx3_action_node *node,int 
  if(emit(g,opcode,(unsigned)result,(unsigned)left,(unsigned)right,0)==SIZE_MAX)return -1;
  return result;
 }
-int ssx3_action_compile_map(struct ssx3_action_parser *p,struct ssx3_native_action_map *out)
+int ssx3_action_compile_map(struct ssx3_action_parser *p,struct ssx3_native_action_map *out,int method_on_lt)
 {
  if(!p||!out||out->instructions||p->native_error||p->lexer.had_error)return 0;
  struct generator g={0};size_t offsets[SSX3_GAME_ACTION_COUNT];
@@ -95,6 +99,7 @@ int ssx3_action_compile_map(struct ssx3_action_parser *p,struct ssx3_native_acti
   const struct ssx3_action_symbol *symbol=NULL;
   for(unsigned j=0;j<p->symbol_count;j++)if(equal_name(p->symbols[j].name,ssx3_game_action_names[i])){symbol=&p->symbols[j];break;}
   if(!symbol)continue;
+  g.swap_air=method_on_lt&&(i==0x15||(i>=0x1f&&i<=0x2d));
   offsets[i]=g.count;g.used=0;
   if(generate(&g,symbol->expression,0,5)<0||emit(&g,32,0,0,0,0)==SIZE_MAX)goto fail;
  }

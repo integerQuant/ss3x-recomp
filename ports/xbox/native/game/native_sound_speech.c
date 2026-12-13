@@ -140,16 +140,17 @@ int ssx3_sound_speech_construct_char(struct ssx3_sound_speech *owner,struct ssx3
 int ssx3_sound_speech_construct(struct ssx3_sound_speech *owner,struct ssx3_sound_speech_publication *publication)
 {
  if(!owner||!publication||owner->publication)return EINVAL;
+ if(publication->current)return EBUSY;
+ owner->voices=calloc(2,sizeof *owner->voices);if(!owner->voices)return ENOMEM;
  owner->publication=publication;owner->active_count=owner->mode=0;owner->selected=-1;owner->frontend_dj_gain=1.0f;
  owner->update_phase=0;owner->reset_owner=NULL;
- publication->current=owner;
- owner->voices=calloc(2,sizeof *owner->voices);if(!owner->voices)return ENOMEM;
  for(unsigned i=0;i<10;i++)owner->timers[i].active=0;
  memcpy(owner->speech_path,"audio/speech.big",17);
  memcpy(owner->english_path,"audio/english.big",18);
  memcpy(owner->french_path,"audio/french.big",17);
  memcpy(owner->german_path,"audio/german.big",17);
  memcpy(owner->spanish_path,"audio/spanish.big",18);
+ publication->current=owner;
  return 0;
 }
 void ssx3_sound_speech_tick_timers(struct ssx3_sound_speech *owner)
@@ -166,7 +167,8 @@ int ssx3_sound_speech_register_mapping_attempt(struct ssx3_sound_speech *owner,i
  struct ssx3_native_speech_entity *entity,int32_t category,int32_t parameter,
  struct ssx3_native_speech_completion *completion,uint8_t refresh,int *accepted)
 {
- if(!owner||!owner->publication||!accepted)return EINVAL;*accepted=0;
+ if(!accepted)return EINVAL;*accepted=0;
+ if(!owner||!owner->publication)return EINVAL;
  if(owner->retire_active||owner->update_aborting)return EBUSY;
  int free_slot=-1;
  /* 107050 remembers the first vacancy while continuing to search for an
@@ -183,11 +185,6 @@ int ssx3_sound_speech_register_mapping_attempt(struct ssx3_sound_speech *owner,i
  mapping->event=event;mapping->entity=entity;mapping->category=category;
  mapping->voice=voice;mapping->active=1;mapping->remaining=180;
  mapping->parameter=parameter;mapping->completion=completion;*accepted=1;return 0;
-}
-int ssx3_sound_speech_register_mapping(struct ssx3_sound_speech *owner,int32_t voice,int32_t event,
- struct ssx3_native_speech_entity *entity,int32_t category,int32_t parameter,struct ssx3_native_speech_completion *completion,uint8_t refresh)
-{
- int accepted=0;return !ssx3_sound_speech_register_mapping_attempt(owner,voice,event,entity,category,parameter,completion,refresh,&accepted)&&accepted;
 }
 int ssx3_sound_speech_clear_mapping(struct ssx3_sound_speech *owner,int32_t index,int32_t event,int *completed)
 {

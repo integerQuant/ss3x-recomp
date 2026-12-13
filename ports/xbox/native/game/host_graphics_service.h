@@ -115,7 +115,7 @@ struct ssx3_graphics_service_outcome ssx3_host_graphics_service_resource_release
    producer wrappers. One factory and one selected real bundle at a time.
    Producer clients retain at most ONE simultaneous result lease/job so MAIN
    has an independent view slot; no scheduling-order assumption is required.
-   Options copied once; maximum_resources must1. Logical RGBA8/packedD24S8/sample1; physical Vulkan37/130 and actual
+   Options copied once. Logical RGBA8/packedD24S8/sample1; physical Vulkan37/130 and actual
    F32/S8 conversion/allocation are reported separately from logical quotas.
    Queue capacity<=16, views/job>=2; budget must hold full640x480RGBA readback. Stable original owner slots,
    valid disjoint native spans, no asynchronous pthread cancellation. Main must
@@ -180,6 +180,10 @@ struct ssx3_graphics_service_reset_receipt {
  struct ssx3_host_graphics_resource_info old_resource,new_resource;
  uint32_t effects;
 };
+enum ssx3_graphics_service_source_action {SSX3_GRAPHICS_SOURCE_PREPARE,SSX3_GRAPHICS_SOURCE_SELECT_NEW,SSX3_GRAPHICS_SOURCE_SELECT_OLD,SSX3_GRAPHICS_SOURCE_FINISH};
+struct ssx3_graphics_service_source_receipt {struct ssx3_host_graphics_resource_info current;unsigned ready,selected,pending;};
+struct ssx3_graphics_service_outcome ssx3_host_graphics_service_source_cancel(ssx3_host_graphics_service *);
+struct ssx3_graphics_service_outcome ssx3_host_graphics_service_source_change(ssx3_host_graphics_service *,const struct ssx3_host_graphics_configuration *,enum ssx3_graphics_service_source_action,struct ssx3_graphics_service_source_receipt *);
 struct ssx3_graphics_service_outcome ssx3_host_graphics_service_reset(
  ssx3_host_graphics_service *,const struct ssx3_host_graphics_configuration *,
  struct ssx3_graphics_service_reset_receipt *);

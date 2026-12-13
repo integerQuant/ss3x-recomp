@@ -3,25 +3,11 @@
 #include "native_renderer_internal.h"
 #include "native_graphics_owner.h"
 #include "native_mesh_decode.h"
+#include "host_frame_profile.h"
 #include "native_menu_scene_lifetime.h"
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
-
-/* ARL admits only palette rows represented by this actual part. Integer
- * inspection avoids introducing floating-point exceptions on the game actor. */
-static int palette_row_admitted(float value,unsigned count)
-{
- uint32_t bits;memcpy(&bits,&value,sizeof bits);
- uint32_t absolute=bits&0x7fffffffu,exponent=absolute>>23;
- if(exponent==255u || ((bits>>31)!=0u && exponent!=0u))return 0;
- unsigned row=0;
- if(exponent>=127u) {
-  unsigned shift=exponent-127u;if(shift>=8u)return 0;
-  row=((absolute&0x7fffffu)|0x800000u)>>(23u-shift);
- }
- return row<count && count-row>=4u;
-}
 
 static int draw_part(struct ssx3_renderer *r,const struct ssx3_mesh_secondary_command *c,
                      const struct ssx3_mesh_part *part,size_t part_index,
@@ -38,21 +24,9 @@ static int draw_part(struct ssx3_renderer *r,const struct ssx3_mesh_secondary_co
  struct ssx3_vk_mesh_secondary_uniforms uniforms={0};
  for(unsigned i=0;i<(unsigned)part->palette_count;i++)
   memcpy(&uniforms.palette_rows[i*4u],palette->matrices[i],16u*sizeof(float));
- const uint16_t *indices=part->palette_and_strip_indices+part->palette_count;
- uint32_t maximum=0;
- for(int i=0;i<part->index_count;i++)if(indices[i]>maximum)maximum=indices[i];
- size_t count=(size_t)maximum+1u;
- if(count>SIZE_MAX/sizeof(struct ssx3_vk_mesh_vertex))return 0;
- if(count>r->mesh_scratch_cap){
-  struct ssx3_vk_mesh_vertex *grown=realloc(r->mesh_scratch,count*sizeof *grown);
-  if(!grown)return 0;
-  r->mesh_scratch=grown;r->mesh_scratch_cap=count;
- }
- struct ssx3_vk_mesh_vertex *vertices=r->mesh_scratch;
- int ok=ssx3_native_mesh_decode_vertices(vertices,count,first->bytes,
-                                         first->size,morph->bytes,morph->size,stride);
- if(ok)for(int i=0;i<part->index_count;i++)
-  if(!palette_row_admitted(vertices[indices[i]].palette_row,(unsigned)part->palette_count*4u)){ok=0;break;}
+ struct ssx3_mesh_geometry geometry;
+ int ok=ssx3_mesh_geometry_select(c->mesh,part_index,part,first,morph,stride,
+  &r->mesh_scratch,&r->mesh_scratch_cap,&geometry);
  if(ok) {
   memcpy(uniforms.final_transform,r->special_final_rows,sizeof uniforms.final_transform);
   memcpy(uniforms.viewport_scale,r->uploaded_viewport_scale,sizeof uniforms.viewport_scale);
@@ -62,14 +36,15 @@ static int draw_part(struct ssx3_renderer *r,const struct ssx3_mesh_secondary_co
   struct ssx3_vk_runtime_draw_request request={0};
   ok=ssx3_renderer_draw_request(r,&request);
   if(ok) {
-   request.vertices=vertices;request.vertex_count=(uint32_t)count;
-   request.indices=indices;request.index_count=(uint32_t)part->index_count;
+   request.vertices=geometry.vertices;request.vertex_count=geometry.count;
+   request.indices=geometry.indices;request.index_count=(uint32_t)part->index_count;
    request.vertex_layout=SSX3_VK_VERTEX_MESH_SECONDARY;
    request.fragment_kind=SSX3_VK_FRAGMENT_MESH_SECONDARY;
    request.mesh_secondary_uniforms=&uniforms;
    request.topology=VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
    const struct ssx3_graphics_material_inputs inputs={0};
    ok=ssx3_graphics_queue_draw(r->graphics,&request,&inputs);
+   if(ok&&ssx3_frame_profile_enabled())r->graphics->frame_geometry.skipped+=geometry.first;
   }
  }
  return ok;
@@ -99,7 +74,7 @@ static void execute_secondary(struct ssx3_command *base,struct ssx3_renderer *r)
  const struct ssx3_native_stream *first=mesh->first_stream;
  if(!load_mesh(c,&morph_loan,&mesh))goto failed;
  if(mesh->morph.active>1)goto failed;
- const struct ssx3_native_stream *morph=mesh->second_stream[mesh->morph.active];
+ const struct ssx3_native_stream *morph=c->morph_snapshot?ssx3_mesh_morph_snapshot_stream(c->morph_snapshot):mesh->second_stream[mesh->morph.active];
  size_t stride=mesh->morph.target_count?12u:0u;
  if(!load_mesh(c,&parts_loan,&mesh))goto failed;
  const struct ssx3_mesh_part *parts=mesh->parts;

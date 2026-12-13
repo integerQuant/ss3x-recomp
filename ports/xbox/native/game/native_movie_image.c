@@ -7,6 +7,7 @@
 #include "native_camera.h"
 #include "native_view_matrix_stack.h"
 #include "native_strip_producer.h"
+#include "native_widescreen.h"
 #include <errno.h>
 #include <stdatomic.h>
 #include <stdlib.h>
@@ -109,6 +110,28 @@ static int draw_current(struct ssx3_native_movie_image_owner *m,
  struct ssx3_render_state *current=r->current_draw_state;
  current->sort_mode=(current->sort_mode&0x03ffffffu)|(m->draw_sort<<26);
  current->flags&=~0x10000000u;
+ float margin=0.0f;
+ if(r->graphics->color_target==r->default_color_target)
+  margin=ssx3_widescreen_margin(r->graphics->default_width,r->graphics->default_height);
+ if(margin>0.0f){
+  float left=m->origin[0],top=m->origin[1],clipped_right=right,clipped_bottom=bottom;
+  if(left<0.0f)left=0.0f;if(left>640.0f)left=640.0f;
+  if(top<0.0f)top=0.0f;if(top>480.0f)top=480.0f;
+  if(clipped_right<left)clipped_right=left;if(clipped_right>640.0f)clipped_right=640.0f;
+  if(clipped_bottom<top)clipped_bottom=top;if(clipped_bottom>480.0f)clipped_bottom=480.0f;
+  float rects[4][4]={{-margin,0,left,480},{clipped_right,0,640.0f+margin,480},
+   {left,0,clipped_right,top},{left,clipped_bottom,clipped_right,480}};
+  current->flags&=~3u;current->texture_id[0]=-1;
+  for(unsigned n=0;n<4;n++)if(rects[n][2]>rects[n][0]&&rects[n][3]>rects[n][1]){
+   struct ssx3_native_strip_vertex bar[4];
+   for(unsigned i=0;i<4;i++){
+    bar[i]=(struct ssx3_native_strip_vertex){0,0,0,0,0,255,
+     {(i&1u)?rects[n][2]:rects[n][0],(i&2u)?rects[n][3]:rects[n][1],m->depth}};
+   }
+   ssx3_native_produce_strip(r,banks,4,bar);*attempted=1;
+   if(ssx3_renderer_has_error(r))break;
+  }
+ }
  struct ssx3_native_strip_vertex vertices[4];
  for(unsigned i=0;i<4;i++){
   vertices[i].red=vertices[i].green=vertices[i].blue=vertices[i].alpha=255;
@@ -117,6 +140,16 @@ static int draw_current(struct ssx3_native_movie_image_owner *m,
   vertices[i].position[2]=m->depth;
   vertices[i].u=(i&1u)?1.0f:0.0f;
   vertices[i].v=(i&2u)?1.0f:0.0f;
+ }
+ if(margin>0.0f&&right>m->origin[0]&&bottom>m->origin[1]){
+  for(unsigned i=0;i<4;i++){
+   float x=vertices[i].position[0],y=vertices[i].position[1];
+   if(x<0.0f)x=0.0f;if(x>640.0f)x=640.0f;
+   if(y<0.0f)y=0.0f;if(y>480.0f)y=480.0f;
+   vertices[i].position[0]=x;vertices[i].position[1]=y;
+   vertices[i].u=(x-m->origin[0])/(right-m->origin[0]);
+   vertices[i].v=(y-m->origin[1])/(bottom-m->origin[1]);
+  }
  }
  current->flags|=3u;current->texture_id[0]=(int16_t)m->selector;
  if(!ssx3_renderer_has_error(r)){

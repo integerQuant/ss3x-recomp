@@ -55,7 +55,9 @@ static int metrics_pack(struct ssx3_rider_metrics *m,unsigned char bytes[0x1a4],
  }
  e=member(&pack,&m->history_cursor,4);if(e)return e;
  {struct ssx3_game_result *v=&m->statistics;RESULT_FIELDS(PACK_FIELD)}
- return member(&pack,&m->filtered_speed,4);
+ e=member(&pack,&m->filtered_speed,4);if(e)return e;
+ e=member(&pack,&m->statistics.source_130,4);if(e)return e;
+ return member(&pack,&m->statistics.source_134,4);
 }
 #undef PACK_FIELD
 int ssx3_player_replay_metrics_write(struct ssx3_replay_frame *f,const struct ssx3_rider_metrics *m)

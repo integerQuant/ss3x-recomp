@@ -182,7 +182,7 @@ static int character_display_stats(struct ssx3_fe_character_select *owner,int32_
  struct ssx3_ui_progress *progress=(struct ssx3_ui_progress *)bar;
  progress->extent_divisor=55;ssx3_ui_progress_set_value(progress,sum/7);
  if(!process->renderer){*error=EINVAL;return 0;}
- ssx3_menu_actor_request_model(&owner->frontend->actors[owner->player],character,0,process->renderer->frame_number);
+ ssx3_menu_actor_request_model(&owner->frontend->actors[owner->player],character,0,process->renderer->source_frame_number);
  return 1;
 }
 static int character_transition(struct ssx3_ui_context *base,int requested,int *complete,int *error)
@@ -393,7 +393,7 @@ static int character_apply_activation(struct ssx3_ui_context *base,int active,in
  }
  if(!process->renderer){*error=EINVAL;return 0;}
  struct ssx3_menu_actor *actor=&frontend->actors[owner->player];
- ssx3_menu_actor_request_model(actor,ordering[0],0,process->renderer->frame_number);
+ ssx3_menu_actor_request_model(actor,ordering[0],0,process->renderer->source_frame_number);
  actor->transform_override=0;
  if(!ssx3_fe_character_select_update_pose(owner,error))return 0;
  return !base->first_screen||ssx3_ui_screen_set_active(base->first_screen,1,error);

@@ -1,6 +1,7 @@
 #ifndef SSX3_NATIVE_TITLE_ENTRY_H
 #define SSX3_NATIVE_TITLE_ENTRY_H
 #include "startup_native_graphics.h"
+#include "host_video_preferences.h"
 #include "native_audio_output_settings.h"
 #include "image_fs.h"
 #include <stddef.h>
@@ -27,6 +28,7 @@ struct ssx3_native_title_inputs {
  int32_t argc;const char *const *argv;
  ssx3_native_graphics_options graphics;
  struct ssx3_host_graphics_configuration initial_display;
+ struct ssx3_host_video_preferences video_preferences;unsigned video_preferences_loaded;
 };
 struct ssx3_native_title_status {
  int source_finished,source_error,cleanup_error;

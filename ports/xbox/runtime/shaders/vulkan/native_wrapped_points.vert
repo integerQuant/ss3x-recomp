@@ -40,5 +40,5 @@ void main() {
  vec4 color=effect.color.yzwx;
  for(int i=0;i<4;i++) primary[i]=isnan(color[i])?1.0:clamp(color[i],0.0,1.0);
  fog_factor=native_fog_factor(clip.w,frame_input.fog_parameters,frame_input.fog_control);
- gl_Position=native_gpu_window_clip(window,clip.w,frame_input.target_extent.xy);
+ gl_Position=native_gpu_window_clip(window,clip.w,frame_input.target_extent);
 }

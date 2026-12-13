@@ -16,7 +16,7 @@ enum ssx3_ui_engine_status ssx3_ui_engine_open_screen(struct ssx3_ui_engine *e,
 {
  if(!e||!e->lui_bytes||!context||context->engine!=e||!out||*out||!initial)return SSX3_UI_ENGINE_INVALID;
  struct ssx3_ui_screen *s=calloc(1,sizeof *s);if(!s)return SSX3_UI_ENGINE_NOMEM;
- s->input_enabled=1;ssx3_ui_object_construct(&s->root,initial);s->context=context;s->graph.animations=&e->animations;
+ s->asset_id=id;s->input_enabled=1;ssx3_ui_object_construct(&s->root,initial);s->context=context;s->graph.animations=&e->animations;
  enum ssx3_ui_screen_asset_status asset=ssx3_ui_screen_asset_open(&s->asset,e->lui_bytes,e->lui_size,id);
  if(asset!=SSX3_UI_SCREEN_ASSET_OK){ssx3_ui_screen_close(s);free(s);
   return asset==SSX3_UI_SCREEN_ASSET_MISSING?SSX3_UI_ENGINE_NOT_FOUND:

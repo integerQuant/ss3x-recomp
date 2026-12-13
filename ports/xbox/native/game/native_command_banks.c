@@ -1,3 +1,7 @@
+#include "native_gameplay_overlay.h"
+#include "native_glyph_producer.h"
+#include "native_graphics_owner.h"
+#include <errno.h>
 #include "native_patch_model_asset.h"
 #include "native_texture_table.h"
 #include "native_command_banks.h"
@@ -135,6 +139,8 @@ struct ssx3_command_record {
  unsigned char allocation_bank;
  unsigned char bank;
  unsigned char balance, flag23;
+ enum ssx3_render_layer layer;
+ unsigned order_group;
 };
 
 struct ssx3_mesh_retirement_entry {
@@ -250,6 +256,7 @@ struct ssx3_command_record *ssx3_command_bank_reserve(struct ssx3_renderer *rend
  /* 1CDCF0 uses frame-bank end pointers, not traversal selection. Copy before
   * snapshot; callbacks can alter a bank end or frame while it is running. */
  unsigned bank=(unsigned)(renderer->frame_number%2);
+ enum ssx3_render_layer layer=renderer->command_layer;
  if (bank>1 || !b->bank[bank].records ||
      b->bank[bank].used>=(2u-bank)*SSX3_RENDER_COMMAND_CAPACITY) return 0;
  b->bank[bank].records[b->bank[bank].used].state=*state;
@@ -287,6 +294,7 @@ struct ssx3_command_record *ssx3_command_bank_reserve(struct ssx3_renderer *rend
   patch_reader_release(&record->patch_owner);
  }
  record->command=NULL;
+ record->layer=layer;record->order_group=0;
  record->allocation_bank=(unsigned char)bank;record->renderer=renderer;
  return record;
 }
@@ -485,6 +493,13 @@ void ssx3_command_bank_sort(struct ssx3_renderer *renderer,struct ssx3_command_b
  if (frame>1) {ssx3_renderer_native_fail(renderer);return;}
  size_t position=(size_t)frame*SSX3_RENDER_COMMAND_CAPACITY;
  size_t end=(size_t)frame*SSX3_RENDER_COMMAND_CAPACITY+b->bank[frame].used;
+ if(end>2u*SSX3_RENDER_COMMAND_CAPACITY){ssx3_renderer_native_fail(renderer);return;}
+ unsigned layered=0;
+ for(size_t i=position;i<end;i++)if(b->bank[0].records[i].layer==SSX3_RENDER_LAYER_POSTPROCESS)layered=1;
+ for(size_t i=position;i<end;i++){
+  struct ssx3_command_record *record=&b->bank[0].records[i];
+  record->order_group=ssx3_command_order_group(layered,record->layer,&record->state);
+ }
  while (position<end) {
   if (position>=2u*SSX3_RENDER_COMMAND_CAPACITY) {ssx3_renderer_native_fail(renderer);return;}
   struct ssx3_command_record *r=&b->bank[0].records[position++];
@@ -554,8 +569,6 @@ void ssx3_command_bank_execute_before(struct ssx3_command_banks *b,
    if(patch&&(!patch->active||!patch_reader_retain(patch))){ssx3_renderer_native_fail(renderer);grid_reader_release(&grid);owned_mesh_release(&owned);command_texture_release(&texture);goto done;}
    /* State application is already part of the actual command consumer and
     * may reenter Source. Its live tile changes must remain observable. */
-   patch_reader_consume(patch);
-   grid_reader_consume_textures(grid);
    if(texture&&texture->apply_captured)ssx3_renderer_apply_state_captured(renderer,&q->state,texture->textures);
    else ssx3_renderer_apply_state(renderer,&q->state);
    if (ssx3_renderer_has_error(renderer)){grid_reader_release(&grid);patch_reader_release(&patch);owned_mesh_release(&owned);command_texture_release(&texture);goto done;}
@@ -579,7 +592,7 @@ void ssx3_command_bank_execute_before(struct ssx3_command_banks *b,
    patch_reader_consume_model_textures(patch);
    owned_mesh_release(&owned);
    ssx3_menu_scene_lifetime_release(&borrow);
-   if(!ssx3_renderer_has_error(renderer)){patch_reader_consume_models(patch);grid_reader_consume(grid);command_texture_consume(texture);}
+   if(!ssx3_renderer_has_error(renderer)){patch_reader_consume(patch);patch_reader_consume_models(patch);grid_reader_consume(grid);command_texture_consume(texture);}
    grid_reader_release(&grid);
    patch_reader_release(&patch);
    command_texture_release(&texture);
@@ -624,7 +637,7 @@ static void ssx3_command_bank_insert_original(struct ssx3_renderer *renderer,str
   set_root(renderer,b,n); n->left=n->right=n->parent=n->equal_next=NULL; n->balance=1;
   b->sort_context->last_inserted=n; return;
  }
- if (!ssx3_render_state_compare(&n->state,&b->sort_context->last_inserted->state)) {
+ if (!ssx3_command_order_compare(&n->state,n->order_group,&b->sort_context->last_inserted->state,b->sort_context->last_inserted->order_group)) {
   prepend_equal(b->sort_context->last_inserted,n); return;
  }
  if (p->balance==6) {
@@ -632,7 +645,7 @@ static void ssx3_command_bank_insert_original(struct ssx3_renderer *renderer,str
  }
  for (;;) {
   if (p->balance==6) {
-   int cmp=ssx3_render_state_compare(&n->state,&p->state);
+   int cmp=ssx3_command_order_compare(&n->state,n->order_group,&p->state,p->order_group);
    if (!cmp) { prepend_equal(p,n); return; }
    next=active_link(b,cmp<0?p->left:p->right);
    l=active_link(b,p->left); r=active_link(b,p->right); parent=active_link(b,p->parent);
@@ -678,7 +691,7 @@ static void ssx3_command_bank_insert_original(struct ssx3_renderer *renderer,str
    }
    p=next;
   }
-  int cmp=ssx3_render_state_compare(&n->state,&p->state);
+  int cmp=ssx3_command_order_compare(&n->state,n->order_group,&p->state,p->order_group);
   if (!cmp) { prepend_equal(p,n); return; }
   if (cmp>0) {
    if (p->right) { p=active_link(b,p->right); continue; }
@@ -731,4 +744,206 @@ static void ssx3_command_bank_insert_original(struct ssx3_renderer *renderer,str
    }
   }
  }
+}
+
+union overlay_node {
+ struct ssx3_glyph_command glyph;
+ struct ssx3_line_command line;
+ struct ssx3_strip_chain_command strip;
+};
+struct overlay_record {
+ struct ssx3_render_state state;
+ struct ssx3_game_texture *textures[4];
+ union overlay_node *nodes;
+ size_t count;
+};
+struct ssx3_gameplay_overlay {
+ struct ssx3_renderer *renderer;
+ uint64_t row;
+ uint32_t width,height,start,vertices,mask;
+ struct ssx3_matrix_slot matrices[32];
+ struct ssx3_glyph_vertex *data;
+ union overlay_node *nodes;
+ size_t count,node_count;
+ struct overlay_record records[];
+};
+void ssx3_gameplay_overlay_release(struct ssx3_gameplay_overlay **slot)
+{
+ if(!slot||!*slot)return;
+ struct ssx3_gameplay_overlay *p=*slot;*slot=NULL;
+ for(size_t i=0;i<p->count;i++){
+  struct overlay_record *record=&p->records[i];
+  for(unsigned j=0;j<4;j++)ssx3_renderer_texture_release_command(&record->textures[j]);
+ }
+ free(p->nodes);free(p->data);free(p);
+}
+int ssx3_overlay_vertex_index(uint32_t index,uint32_t count,uint32_t start,uint32_t length,uint32_t destination,
+ unsigned billboard,uint32_t *out)
+{
+ if(!out||billboard>1||!count||start>=0x8000u||length>0x8000u-start||
+    destination>=0x8000u||length>0x8000u-destination)return EINVAL;
+ uint64_t first=(uint64_t)index<<billboard,span=(uint64_t)count<<billboard;
+ if(first<start||first+span>start+length)return ERANGE;
+ uint32_t rebased=destination+(uint32_t)first-start;
+ if(billboard&&(rebased&1u))return EINVAL;
+ *out=rebased>>billboard;return 0;
+}
+static const struct ssx3_command *overlay_next(const struct ssx3_command *cmd)
+{
+ if(cmd->ops==&ssx3_glyph_command_ops)return (const void *)((const struct ssx3_glyph_command *)cmd)->next;
+ if(cmd->ops==&ssx3_line_command_ops)return (const void *)((const struct ssx3_line_command *)cmd)->next;
+ return (const void *)((const struct ssx3_strip_chain_command *)cmd)->next;
+}
+static int overlay_measure_chain(struct overlay_record *dst,const struct ssx3_command *cmd,size_t *remaining)
+{
+ if(!cmd||(cmd->ops!=&ssx3_glyph_command_ops&&cmd->ops!=&ssx3_line_command_ops&&
+    cmd->ops!=&ssx3_strip_chain_command_ops))return ENOTSUP;
+ for(const struct ssx3_command *c=cmd;c;c=overlay_next(c)){
+  if(!*remaining||c->ops!=cmd->ops)return EILSEQ;
+  --*remaining;++dst->count;
+ }
+ return 0;
+}
+static void overlay_copy_chain(struct overlay_record *dst,const struct ssx3_command *cmd)
+{
+ for(size_t i=0;i<dst->count;i++,cmd=overlay_next(cmd)){
+  union overlay_node *n=&dst->nodes[i];
+  if(cmd->ops==&ssx3_glyph_command_ops){
+   n->glyph=*(const struct ssx3_glyph_command *)cmd;n->glyph.next=NULL;
+  }else if(cmd->ops==&ssx3_line_command_ops){
+   n->line=*(const struct ssx3_line_command *)cmd;n->line.next=NULL;
+  }else{
+   n->strip=*(const struct ssx3_strip_chain_command *)cmd;n->strip.next=NULL;
+  }
+ }
+}
+static int overlay_rebase(const struct ssx3_gameplay_overlay *p,const struct overlay_record *record,
+ uint32_t destination,union overlay_node *nodes)
+{
+ for(size_t i=0;i<record->count;i++){
+  union overlay_node *n=&nodes[i],*next=i+1<record->count?n+1:NULL;
+  if(nodes!=record->nodes)*n=record->nodes[i];
+  uint32_t first;
+  if(n->glyph.base.ops==&ssx3_glyph_command_ops){
+   int e=ssx3_overlay_vertex_index((uint32_t)n->glyph.first_vertex,4,p->start,p->vertices,destination,n->glyph.mode,&first);
+   if(e)return e;
+   n->glyph.first_vertex=(int16_t)first;n->glyph.next=next?&next->glyph:NULL;
+  }else if(n->line.base.ops==&ssx3_line_command_ops){
+   int e=ssx3_overlay_vertex_index(n->line.first_vertex,n->line.vertex_count,p->start,p->vertices,destination,0,&first);
+   if(e)return e;
+   n->line.first_vertex=first;n->line.next=next?&next->line:NULL;
+  }else{
+   int e=ssx3_overlay_vertex_index(n->strip.first_vertex,n->strip.count,p->start,p->vertices,destination,0,&first);
+   if(e)return e;
+   n->strip.first_vertex=first;n->strip.next=next?&next->strip:NULL;
+  }
+ }
+ return 0;
+}
+int ssx3_gameplay_overlay_capture(struct ssx3_gameplay_overlay **out,struct ssx3_renderer *r,
+ struct ssx3_command_banks *banks,size_t begin,uint32_t first,uint64_t row)
+{
+ if(!out||*out||!r||!banks||!r->owner||!r->graphics||!r->mapped_quad_vertices)return EINVAL;
+ unsigned bank=(unsigned)(r->frame_number%2);
+ if(bank>1||!r->matrix_banks[bank]||!banks->bank[bank].records)return ENODATA;
+ size_t used=banks->bank[bank].used;
+ if(begin>used||used>SSX3_RENDER_COMMAND_CAPACITY||first>r->quad_vertices_used||r->quad_vertices_used>0x8000u)return ERANGE;
+ struct ssx3_gameplay_overlay *p=calloc(1,sizeof *p+(used-begin)*sizeof p->records[0]);if(!p)return ENOMEM;
+ p->renderer=r;p->row=row;p->width=r->graphics->default_width;p->height=r->graphics->default_height;
+ p->start=first&~1u;p->vertices=used==begin?0:r->quad_vertices_used-p->start;
+ if(p->vertices){
+  p->data=malloc(p->vertices*sizeof *p->data);if(!p->data){free(p);return ENOMEM;}
+  memcpy(p->data,(const struct ssx3_glyph_vertex *)r->mapped_quad_vertices+p->start,p->vertices*sizeof *p->data);
+ }
+ int e=0;size_t remaining=0x8000;
+ for(size_t i=begin;i<used;i++){
+  const struct ssx3_command_record *src=&banks->bank[bank].records[i];
+  if(src->renderer!=r||src->layer!=SSX3_RENDER_LAYER_UI||src->owned_mesh||src->mesh_lifetime||src->grid_owner||src->patch_owner){
+   e=ENOTSUP;goto fail;
+  }
+  struct overlay_record *record=&p->records[p->count++];
+  record->state=src->state;
+  unsigned slot=src->state.sort_mode&31u;
+  p->matrices[slot]=r->matrix_banks[bank][slot];p->mask|=1u<<slot;
+  if(ssx3_native_float_equal(p->matrices[slot].key.projection,-1.0f)){e=ENODATA;goto fail;}
+  for(unsigned j=0;j<4;j++){
+   int id=record->state.texture_id[j];if(id<0)continue;
+   if(id>=2048||!ssx3_renderer_texture_capture_command(r,id,&record->textures[j])){e=ERANGE;goto fail;}
+   if((record->textures[j]&&record->textures[j]->movie_image)||
+      (src->texture_owner&&src->texture_owner->textures[j]!=record->textures[j])){e=ESTALE;goto fail;}
+  }
+  e=overlay_measure_chain(record,src->command,&remaining);if(e)goto fail;
+ }
+ p->node_count=0x8000u-remaining;
+ if(p->node_count){
+  p->nodes=calloc(p->node_count,sizeof *p->nodes);if(!p->nodes){e=ENOMEM;goto fail;}
+  union overlay_node *nodes=p->nodes;
+  for(size_t i=0;i<p->count;i++){
+   struct overlay_record *record=&p->records[i];
+   record->nodes=nodes;nodes+=record->count;
+   overlay_copy_chain(record,banks->bank[bank].records[begin+i].command);
+   e=overlay_rebase(p,record,p->start,record->nodes);if(e)goto fail;
+  }
+ }
+ *out=p;return 0;
+fail:
+ ssx3_gameplay_overlay_release(&p);return e;
+}
+int ssx3_gameplay_overlay_ready(const struct ssx3_gameplay_overlay *p,struct ssx3_renderer *r,uint64_t row)
+{
+ if(!p||!r||!r->graphics||p->renderer!=r||p->row!=row||
+    p->width!=r->graphics->default_width||p->height!=r->graphics->default_height)return EAGAIN;
+ for(size_t i=0;i<p->count;i++)for(unsigned j=0;j<4;j++){
+  const struct overlay_record *record=&p->records[i];
+  int id=record->state.texture_id[j];
+  if(id>=0&&r->textures.entry[id]!=record->textures[j])return ESTALE;
+ }
+ return 0;
+}
+static void overlay_destroy(struct ssx3_command *cmd)
+{free(cmd);}
+int ssx3_gameplay_overlay_submit(const struct ssx3_gameplay_overlay *p,struct ssx3_renderer *r,struct ssx3_command_banks *banks)
+{
+ if(!r||!p||!banks||p->renderer!=r||!r->mapped_quad_vertices||r->command_layer!=SSX3_RENDER_LAYER_UI)return EINVAL;
+ if(!p->count)return 0;
+ unsigned bank=(unsigned)(r->frame_number%2);
+ if(bank>1||!r->matrix_banks[bank]||banks->bank[bank].used>SSX3_RENDER_COMMAND_CAPACITY-p->count)return ENOSPC;
+ uint32_t dest=(r->quad_vertices_used+1u)&~1u;
+ if(r->quad_vertices_used>=0x8000u||p->vertices>0x8000u-dest)return ENOSPC;
+ struct ssx3_matrix_slot *slots=r->matrix_banks[bank];unsigned remap[32]={0},next=0;
+ for(unsigned i=0;i<32;i++)if(p->mask&(1u<<i)){
+  while(next<32&&!ssx3_native_float_equal(slots[next].key.projection,-1.0f))++next;
+  if(next==32)return ENOSPC;
+  remap[i]=next++;
+ }
+ if(!p->nodes||!p->node_count||!p->data||!p->vertices)return EINVAL;
+ union overlay_node *nodes=malloc(p->node_count*sizeof *nodes);if(!nodes)return ENOMEM;
+ struct ssx3_owned_mesh_command *held=malloc(sizeof *held);
+ if(!held){free(nodes);return ENOMEM;}
+ *held=(struct ssx3_owned_mesh_command){(struct ssx3_command *)nodes,overlay_destroy,1};
+ for(size_t i=0;i<p->count;i++){
+  const struct overlay_record *record=&p->records[i];
+  int error=overlay_rebase(p,record,dest,nodes+(record->nodes-p->nodes));
+  if(error){owned_mesh_release(&held);return error;}
+ }
+ for(unsigned i=0;i<32;i++)if(p->mask&(1u<<i)){
+  slots[remap[i]]=p->matrices[i];++r->matrix_bank_enabled[bank];
+ }
+ memcpy((struct ssx3_glyph_vertex *)r->mapped_quad_vertices+dest,p->data,p->vertices*sizeof *p->data);
+ r->quad_vertices_used=dest+p->vertices;
+ unsigned prior=r->matrix_previous,dirty=r->matrix_dirty;
+ int e=0;
+ for(size_t i=0;i<p->count;i++){
+  const struct overlay_record *record=&p->records[i];
+  union overlay_node *copy=nodes+(record->nodes-p->nodes);
+  r->matrix_previous=remap[record->state.sort_mode&31u];r->matrix_dirty=0;
+  struct ssx3_command_record *queued=ssx3_command_bank_reserve(r,banks,&record->state);
+  if(!queued||queued->owned_mesh||queued->mesh_lifetime||queued->grid_owner||queued->patch_owner||
+     queued->loan_sequence==UINT64_MAX||!ssx3_command_record_attach_live_textures(queued,(struct ssx3_command *)copy)){
+   e=r->native_error?r->native_error:EIO;break;
+  }
+  ++held->refs;++queued->loan_sequence;queued->owned_mesh=held;
+ }
+ owned_mesh_release(&held);
+ r->matrix_previous=prior;r->matrix_dirty=dirty;return e;
 }

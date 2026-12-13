@@ -346,9 +346,9 @@ static int rider_air_offset(struct ssx3_menu_animation_node *n,struct ssx3_anima
  n->changed=1;update_channel_index(n,1,delta);
  return 0;
 }
-int ssx3_player_animation_update(struct ssx3_menu_animation_owner *owner,
+static int player_animation_run(struct ssx3_menu_animation_owner *owner,
  struct ssx3_animation_process *process,const struct ssx3_menu_animation_catalog *catalog,
- struct ssx3_game_random *random,uint32_t mask,int filter,float elapsed,
+ struct ssx3_game_random *random,uint32_t mask,int filter,float elapsed,float delta_seconds,int delta_supplied,
  const float identity[8],const struct ssx3_player *player)
 {
  if(!owner||!owner->lists||!process||!catalog||!random||!identity||!player)return EINVAL;
@@ -368,7 +368,7 @@ int ssx3_player_animation_update(struct ssx3_menu_animation_owner *owner,
   struct ssx3_menu_animation_node *n=owner->lists[l].head;
   while(n){
    struct ssx3_menu_animation_node *next=n->next;
-   float delta=ssx3_native_original_mul_f32(elapsed,0x1.111112p-6f);
+   float delta=delta_supplied?delta_seconds:ssx3_native_original_mul_f32(elapsed,0x1.111112p-6f);
     uint32_t kind=process->metadata[n->identifier].update_kind;int error=0;
     if(kind==3||kind==5||kind==6)error=rider_three_way(n,process,player,delta,kind);
     else if(kind==4)error=rider_blend(n,process,player,delta);
@@ -385,7 +385,7 @@ int ssx3_player_animation_update(struct ssx3_menu_animation_owner *owner,
   }
  }
   enum ssx3_menu_animation_eval_result evaluated=ssx3_menu_animation_evaluate_filtered(owner,filter);
-  if(evaluated!=SSX3_MENU_ANIMATION_EVAL_OK)return evaluated==SSX3_MENU_ANIMATION_EVAL_CLIPS_UNJOINED?ENOTSUP:EIO;
+  if(evaluated!=SSX3_MENU_ANIMATION_EVAL_OK)return ssx3_menu_animation_eval_error(owner,evaluated,EIO,ENOTSUP);
  struct {struct ssx3_menu_animation_node *node;unsigned list;} pending[32];size_t used=0;
  for(unsigned l=0;l<6;l++)for(struct ssx3_menu_animation_node *n=owner->lists[l].head;n;n=n->next)
   if(n->event_active&(UINT64_C(1)<<63)){
@@ -436,3 +436,14 @@ int ssx3_player_animation_update(struct ssx3_menu_animation_owner *owner,
  }
  return 0;
 }
+
+int ssx3_player_animation_update_timed(struct ssx3_menu_animation_owner *owner,
+ struct ssx3_animation_process *process,const struct ssx3_menu_animation_catalog *catalog,
+ struct ssx3_game_random *random,uint32_t mask,int filter,float elapsed,float delta_seconds,
+ const float identity[8],const struct ssx3_player *player)
+{return player_animation_run(owner,process,catalog,random,mask,filter,elapsed,delta_seconds,1,identity,player);}
+int ssx3_player_animation_update(struct ssx3_menu_animation_owner *owner,
+ struct ssx3_animation_process *process,const struct ssx3_menu_animation_catalog *catalog,
+ struct ssx3_game_random *random,uint32_t mask,int filter,float elapsed,
+ const float identity[8],const struct ssx3_player *player)
+{return player_animation_run(owner,process,catalog,random,mask,filter,elapsed,0.0f,0,identity,player);}

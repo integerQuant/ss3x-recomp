@@ -830,7 +830,7 @@ int ssx3_game_view_script_algorithms_frame(struct ssx3_game_view_algorithm_list 
 struct replay_camera_algorithm {
  struct ssx3_game_view_algorithm base;struct ssx3_game_view_chase chase;
  struct ssx3_native_game_action_owner *actions;struct ssx3_native_ui_controller *input;unsigned input_index;
- float angle,previous_target[4],previous_difference[4];uint8_t initialized;
+ int32_t variant;float angle,previous_target[4],previous_difference[4];uint8_t initialized;
 };
 static float replay_camera_abs(float value)
 {uint32_t bits;memcpy(&bits,&value,4);bits&=0x7fffffffu;memcpy(&value,&bits,4);return value;}
@@ -844,10 +844,21 @@ static struct ssx3_native_gameplay_state *replay_camera_game(struct ssx3_player 
  struct ssx3_native_gameplay_state *g=p&&p->manager_owner?p->manager_owner->gameplay:NULL;
  return g&&g->constructed&&g->process&& &g->process->camera==process?g:NULL;
 }
+static int32_t camera_constructor(int32_t selection)
+{
+ if(selection==1)return 0x3e;
+ if(selection==2)return 0x3c;
+ if(selection==0||(selection>=3&&selection<=6)||selection==8||selection==12||
+    (selection>=14&&selection<=17)||(selection>=26&&selection<=31)||
+    (selection>=42&&selection<=59)||(selection>=63&&selection<=65)||selection==0x4a)return 0x3d;
+ return selection;
+}
 int ssx3_game_view_algorithm_selection_preflight(struct ssx3_player *p,struct ssx3_game_view_process *process,int32_t selection)
 {
  if(!p||!process)return EINVAL;
+ selection=camera_constructor(selection);
  if((selection>=0x3c&&selection<=0x3e)||selection==0x42||selection==0x44||selection==0x5e||selection==0x5f||selection==0x60||selection==0x61)return 0;
+ if(selection==7||selection==9||selection==10||selection==13||(selection>=18&&selection<=25)||(selection>=32&&selection<=41))return 0;
  if(selection!=0x0b)return ENOTSUP;
  struct ssx3_native_gameplay_state *g=replay_camera_game(p,process);
  if(!g||!g->replay||!g->replay->constructed||!g->process->frontend||!g->process->frontend->actions)return ENODATA;
@@ -922,27 +933,142 @@ static int replay_orbit_update(struct replay_camera_algorithm *o)
      ssx3_native_original_compare_f32(replay_camera_abs(direction[1]),0.001f)==SSX3_NUM_LESS)memcpy(direction,b->world->unit_axes[0],sizeof direction);}
  direction[2]=0.0f;__m128 forward=_mm_loadu_ps(direction),up=_mm_loadu_ps(b->world->unit_axes[2]);
  __m128 side=replay_camera_cross(up,forward);forward=mode44_normalize_sqrt(forward);side=mode44_normalize_sqrt(side);
- __m128 target=_mm_add_ps(_mm_loadu_ps(sample.head_position),_mm_mul_ps(up,_mm_set1_ps(p->replay_camera.raised_target)));
+ int matrix=o->variant==41;
+ if(matrix)o->angle=ssx3_action_wrap_angle(ssx3_native_original_mul_add_f32(p->matrix_orbit.rate,0.01f,o->angle));
+ float height=matrix?p->matrix_orbit.height:p->replay_camera.orbit_height;
+ float distance=matrix?p->matrix_orbit.distance:p->replay_camera.orbit_distance;
+ float raise=matrix?p->matrix_orbit.target_height:p->replay_camera.raised_target;
+ __m128 target=_mm_add_ps(_mm_loadu_ps(sample.head_position),_mm_mul_ps(up,_mm_set1_ps(raise)));
  if(o->initialized)target=_mm_add_ps(_mm_mul_ps(_mm_loadu_ps(o->previous_target),_mm_set1_ps(0x1.70a3d8p-2f)),_mm_mul_ps(target,_mm_set1_ps(0x1.47ae14p-1f)));
  _mm_storeu_ps(o->previous_target,target);_mm_storeu_ps(b->calculation.target_position,target);
  float sine=ssx3_native_original_sin_f32(o->angle),cosine=ssx3_native_original_cos_f32(o->angle);
- float lateral=ssx3_native_pc24_store_extended(ssx3_native_pc24_mul_extended(ssx3_native_pc24_mul_pair_extended(sine,p->replay_camera.orbit_distance),1.8f));
- float axial=ssx3_native_pc24_store_extended(ssx3_native_pc24_mul_extended(ssx3_native_pc24_mul_pair_extended(cosine,p->replay_camera.orbit_distance),1.8f));
- __m128 eye=_mm_add_ps(_mm_add_ps(_mm_add_ps(target,_mm_mul_ps(forward,_mm_set1_ps(axial))),_mm_mul_ps(side,_mm_set1_ps(lateral))),_mm_mul_ps(up,_mm_set1_ps(p->replay_camera.orbit_height)));
+ float lateral=matrix?ssx3_native_original_mul_f32(sine,distance):ssx3_native_original_mul3_f32(sine,distance,1.8f);
+ float axial=matrix?ssx3_native_original_mul_f32(cosine,distance):ssx3_native_original_mul3_f32(cosine,distance,1.8f);
+ __m128 eye=_mm_add_ps(_mm_add_ps(_mm_add_ps(target,_mm_mul_ps(forward,_mm_set1_ps(axial))),_mm_mul_ps(side,_mm_set1_ps(lateral))),_mm_mul_ps(up,_mm_set1_ps(height)));
  if(o->initialized){__m128 difference=_mm_sub_ps(target,eye);
   difference=_mm_add_ps(_mm_mul_ps(_mm_loadu_ps(o->previous_difference),_mm_set1_ps(0x1.f0a3d8p-1f)),_mm_mul_ps(difference,_mm_set1_ps(0x1.eb8500p-6f)));
   eye=_mm_sub_ps(target,difference);}
- _mm_storeu_ps(b->calculation.camera_position,eye);_mm_storeu_ps(o->previous_difference,_mm_sub_ps(target,eye));o->initialized=1;return 0;
+ _mm_storeu_ps(b->calculation.camera_position,eye);_mm_storeu_ps(o->previous_difference,_mm_sub_ps(target,eye));o->initialized=!matrix;return 0;
 }
-static int replay_camera_update(struct replay_camera_algorithm *o)
-{return o->base.selection==0x0b?replay_manual_update(o):replay_orbit_update(o);}
+static float camera_dot(__m128 first,__m128 second)
+{__m128 x=_mm_mul_ps(first,second);x=_mm_add_ps(x,_mm_shuffle_ps(x,x,0xb1));return _mm_cvtss_f32(_mm_add_ps(x,_mm_shuffle_ps(x,x,0x4e)));}
+static int camera_head(struct ssx3_game_view_chase *b,float out[4])
+{
+ struct ssx3_player *p=b->calculation.target.player;
+ struct ssx3_menu_mesh_scene *scene=p->scene_lifetime?ssx3_menu_scene_lifetime_scene(p->scene_lifetime):p->scene_load.scene;
+ int32_t head=p->load_prefix.binding.head;
+ if(!scene||!scene->bone_transforms||head<0||(size_t)head>=scene->pose_count)return ENODATA;
+ memcpy(out,scene->bone_transforms[head],4*sizeof(float));return 0;
+}
+static float camera_length(__m128 v)
+{return _mm_cvtss_f32(_mm_sqrt_ps(mode44_length_squared(v)));}
+static int replay_stationary_update(struct replay_camera_algorithm *o)
+{
+ struct ssx3_game_view_chase *b=&o->chase;struct ssx3_game_view_process *p=b->process;
+ struct ssx3_game_view_calculation *c=&b->calculation;struct ssx3_game_view_sample s;
+ int e=ssx3_game_view_calculate_velocity(c,&p->velocity,b->world->zero_vector,b->refinement,b->half,&s);if(e)return e;
+ int idle=o->base.selection==7;
+ __m128 up=_mm_loadu_ps(b->world->unit_axes[2]),eye=_mm_loadu_ps(c->camera_position);
+ __m128 target=_mm_add_ps(_mm_loadu_ps(s.head_position),_mm_mul_ps(up,_mm_set1_ps(idle?p->idle.target_height:p->lazy.target_height)));
+ _mm_storeu_ps(c->target_position,target);
+ __m128 axis=_mm_sub_ps(target,eye);
+ float length=camera_length(axis);
+ if(ssx3_native_original_compare_f32(length,0.0f)!=SSX3_NUM_GREATER)return 0;
+ if(idle){
+  float zoom=ssx3_native_original_mul_div_f32(p->idle.span,p->idle.zoom,length);
+  if(ssx3_native_original_compare_f32(zoom,1.0f)==SSX3_NUM_GREATER)zoom=1.0f;
+  b->camera.projection[0]=ssx3_native_original_mul_f32(zoom,0x1.921fb6p-1f);
+ }else{
+  __m128 desired=_mm_sub_ps(target,_mm_mul_ps(axis,_mm_set1_ps(ssx3_native_original_div_f32(p->lazy.range,length))));
+  float ratio=ssx3_game_view_remap(p->lazy.near_limit,p->lazy.far_limit,length);
+  double near_part=ssx3_native_pc24_mul_extended(ssx3_native_pc24_sub_extended(1.0f,ratio),p->lazy.near_retention);
+  double far_part=ssx3_native_pc24_mul_pair_extended(p->lazy.far_retention,ratio);
+  float keep=ssx3_native_pc24_store_extended(ssx3_native_pc24_add_registers(near_part,far_part));
+  __m128 next=_mm_mul_ps(desired,_mm_set1_ps(ssx3_native_original_sub_f32(1.0f,keep)));
+  _mm_storeu_ps(c->camera_position,_mm_add_ps(_mm_mul_ps(eye,_mm_set1_ps(keep)),next));
+ }
+ return 0;
+}
+static int replay_compass(struct replay_camera_algorithm *o)
+{
+ struct ssx3_game_view_chase *b=&o->chase;struct ssx3_game_view_calculation *c=&b->calculation;
+ __m128 target=_mm_loadu_ps(c->target_position);
+ float delta[4],axis[4],q[4],rotated[4];
+ _mm_storeu_ps(delta,_mm_sub_ps(target,_mm_loadu_ps(c->camera_position)));
+ float height=delta[2];delta[2]=0.0f;
+ float distance=camera_length(_mm_loadu_ps(delta));
+ if(ssx3_native_original_compare_f32(distance,0.0f)!=SSX3_NUM_GREATER)return 0;
+ _mm_storeu_ps(axis,_mm_mul_ps(_mm_loadu_ps(b->world->unit_axes[0]),_mm_set1_ps(distance)));axis[2]=height;
+ int e=ssx3_animation_quaternion_from_axis(q,b->world->unit_axes[2],o->angle);if(e)return e;
+ ssx3_animation_rotate_vector(rotated,q,axis);
+ _mm_storeu_ps(c->camera_position,_mm_sub_ps(target,_mm_loadu_ps(rotated)));
+ return ssx3_game_view_position_guard(&b->position,b->world->unit_axes[2]);
+}
+static int replay_side_shift(struct replay_camera_algorithm *o)
+{
+ struct ssx3_game_view_chase *b=&o->chase;struct ssx3_game_view_calculation *c=&b->calculation;
+ __m128 target=_mm_loadu_ps(c->target_position),eye=_mm_loadu_ps(c->camera_position);
+ __m128 axis=_mm_sub_ps(target,eye),side=replay_camera_cross(_mm_loadu_ps(b->world->unit_axes[2]),axis);
+ float width=camera_length(side);
+ if(ssx3_native_original_compare_f32(width,0.0f)!=SSX3_NUM_GREATER)return 0;
+ float offset=b->tuning->side_offset;
+ if(o->variant==9)offset=ssx3_native_original_negate_f32(offset);
+ side=_mm_mul_ps(side,_mm_set1_ps(ssx3_native_original_mul_div_f32(camera_length(axis),offset,width)));
+ _mm_storeu_ps(c->camera_position,_mm_add_ps(eye,side));
+ _mm_storeu_ps(c->target_position,_mm_add_ps(target,_mm_mul_ps(side,_mm_set1_ps(b->tuning->target_shift))));
+ return ssx3_game_view_position_guard(&b->position,b->world->unit_axes[2]);
+}
+static int replay_look_back(struct ssx3_game_view_chase *b)
+{
+ struct ssx3_game_view_calculation *c=&b->calculation;
+ __m128 eye=_mm_loadu_ps(c->camera_position),axis=_mm_sub_ps(_mm_loadu_ps(c->target_position),eye);
+ float distance=camera_length(axis);
+ float range=ssx3_native_original_add_f32(b->process->look_back_extension,distance);
+ axis=_mm_mul_ps(axis,_mm_set1_ps(ssx3_native_original_div_f32(range,distance)));
+ eye=_mm_add_ps(eye,axis);
+ float head[4];int e=camera_head(b,head);if(e)return e;
+ float projection=ssx3_native_original_div_f32(camera_dot(_mm_sub_ps(_mm_loadu_ps(head),eye),axis),camera_dot(axis,axis));
+ _mm_storeu_ps(c->camera_position,eye);
+ _mm_storeu_ps(c->target_position,_mm_add_ps(_mm_mul_ps(axis,_mm_set1_ps(projection)),eye));
+ return 0;
+}
+static int replay_camera_update(struct replay_camera_algorithm *o,uint32_t tick)
+{
+ switch(o->variant){
+ case 7:case 13:return replay_stationary_update(o);
+ case 11:return replay_manual_update(o);
+ case 9:case 10:case 32:break;
+ default:if(o->chase.tuning->path!=SSX3_CHASE_COMPASS)return replay_orbit_update(o);
+ }
+ int e=ssx3_game_view_chase_update(&o->chase,tick);if(e)return e;
+ if(o->chase.tuning->path==SSX3_CHASE_COMPASS)return replay_compass(o);
+ e=replay_side_shift(o);if(e)return e;
+ return o->variant==32?replay_look_back(&o->chase):0;
+}
+static int replay_camera_commit(struct replay_camera_algorithm *o)
+{
+ struct ssx3_game_view_chase *b=&o->chase;
+ if(b->tuning==&b->process->mid_chase||b->tuning->path==SSX3_CHASE_COMPASS)
+  return ssx3_game_view_commit_pose(&b->pose,&b->position,&b->camera,b->world,b->process->pitch_first,b->process->pitch_second,b->tuning->pitch_rising,b->tuning->pitch_falling);
+ return ssx3_game_view_commit_unaligned_pose(&b->pose,&b->position,&b->camera,b->world);
+}
 static int replay_camera_reset_player(struct ssx3_game_view_algorithm *base,int32_t identity,uint32_t tick)
 {
- (void)tick;struct replay_camera_algorithm *o=(struct replay_camera_algorithm *)base;struct ssx3_game_view_chase *b=&o->chase;
+ struct replay_camera_algorithm *o=(struct replay_camera_algorithm *)base;struct ssx3_game_view_chase *b=&o->chase;
  if(identity!=ssx3_game_view_target_identity(&b->calculation.target))return 0;
- int e=ssx3_game_view_base_reset_state(b,identity,0.0f);if(e)return e;
- e=replay_camera_update(o);if(e)return e;e=ssx3_game_view_commit_unaligned_pose(&b->pose,&b->position,&b->camera,b->world);if(e)return e;
- ssx3_game_view_base_reset_heading(b,100.0f,100.0f);if(base->selection!=0x0b)o->initialized=0;return replay_camera_update(o);
+ if(o->variant==7||o->variant==13){
+  float head[4];int e=camera_head(b,head);if(e)return e;
+  __m128 up=_mm_loadu_ps(b->world->unit_axes[2]);
+  __m128 eye=_mm_add_ps(_mm_loadu_ps(head),_mm_mul_ps(up,_mm_set1_ps(o->variant==7?b->process->idle.eye_height:100.0f)));
+  if(o->variant==7)eye=_mm_add_ps(eye,_mm_loadu_ps(b->world->unit_axes[0]));
+  else eye=_mm_sub_ps(eye,_mm_mul_ps(_mm_loadu_ps(ssx3_game_view_target_direction(&b->calculation.target)),_mm_set1_ps(200.0f)));
+  _mm_storeu_ps(b->calculation.camera_position,eye);
+ }
+ int tuned=o->variant==7||b->tuning!=&b->process->default_chase;
+ int e=ssx3_game_view_base_reset_state(b,identity,b->tuning==&b->process->mid_chase?b->tuning->initial_height:0.0f);if(e)return e;
+ e=replay_camera_update(o,tick);if(e)return e;e=replay_camera_commit(o);if(e)return e;
+ ssx3_game_view_base_reset_heading(b,tuned?b->tuning->reset_direction_scale:100.0f,tuned?b->tuning->reset_up_scale:100.0f);
+ o->initialized=0;return replay_camera_update(o,tick);
 }
 static int replay_camera_reset(struct ssx3_game_view_algorithm *base,uint32_t tick)
 {struct replay_camera_algorithm *o=(struct replay_camera_algorithm *)base;return replay_camera_reset_player(base,ssx3_game_view_target_identity(&o->chase.calculation.target),tick);}
@@ -962,7 +1088,7 @@ static int replay_camera_frame(struct ssx3_game_view_algorithm *base,uint32_t ti
 {
  (void)secondary;struct replay_camera_algorithm *o=(struct replay_camera_algorithm *)base;struct ssx3_game_view_chase *b=&o->chase;
  if(b->position.fallback_applied){int e=replay_camera_reset(base,tick);if(e)return e;}
- int e=replay_camera_update(o);return e?e:ssx3_game_view_commit_unaligned_pose(&b->pose,&b->position,&b->camera,b->world);
+ int e=replay_camera_update(o,tick);return e?e:replay_camera_commit(o);
 }
 static const float *replay_camera_projection(const struct ssx3_game_view_algorithm *base)
 {return ((const struct replay_camera_algorithm *)base)->chase.camera.projection;}
@@ -973,13 +1099,20 @@ int ssx3_game_view_algorithm_create_replay_selection(struct ssx3_player *player,
 {
  if(!out||*out||!world||!refinement||!half)return EINVAL;
  int e=ssx3_game_view_algorithm_selection_preflight(player,process,selection);if(e)return e;
+ selection=camera_constructor(selection);
  if(selection>=0x3c&&selection<=0x3e)return ssx3_game_view_algorithm_create_chase_selection(player,process,world,refinement,half,selection,out);
  if(selection==0x42)return ssx3_game_view_algorithm_create_mode42(player,process,world,refinement,half,out);
  if(selection==0x44)return ssx3_game_view_algorithm_create_mode44(player,process,world,refinement,half,out);
  struct replay_camera_algorithm *o=calloc(1,sizeof *o);if(!o)return ENOMEM;
  e=ssx3_game_view_chase_construct(&o->chase,player,process,world,refinement,half);if(e){free(o);return e;}
- o->base.methods=&replay_camera_methods;o->base.selection=selection;
- if(selection!=0x0b){static const uint32_t angles[4]={0xbec90fdb,0x3ec90fdb,0xc016cbe4,0x4016cbe4};memcpy(&o->angle,angles+(selection-0x5e),4);}
+ o->base.methods=&replay_camera_methods;o->variant=selection;o->base.selection=selection==10?9:selection;
+ if(selection==9||selection==10)o->chase.tuning=&process->mid_chase;
+ else if(selection==32)o->chase.tuning=&process->look_back_chase;
+ else if(selection>=18&&selection<=25){
+  o->chase.tuning=&process->compass_chase;
+  o->angle=ssx3_native_original_mul_f32((float)(selection-18),0x1.921fb6p-1f);
+ }else if(selection>=33&&selection<=40)o->angle=ssx3_native_original_mul_f32((float)(selection-33),0x1.921fb6p-1f);
+ else if(selection>=0x5e&&selection<=0x61){static const uint32_t angles[4]={0xbec90fdb,0x3ec90fdb,0xc016cbe4,0x4016cbe4};memcpy(&o->angle,angles+(selection-0x5e),4);}
  *out=&o->base;return 0;
 }
 
@@ -988,21 +1121,11 @@ struct authored_camera_algorithm {
  struct ssx3_game_view_curve curves[3];float duration,cursor,speed,direction_offset,target_height;
  float first[4],second[4],distance,height,tilt,angular_scale;
 };
-static float authored_camera_dot(__m128 first,__m128 second)
-{__m128 x=_mm_mul_ps(first,second);x=_mm_add_ps(x,_mm_shuffle_ps(x,x,0xb1));return _mm_cvtss_f32(_mm_add_ps(x,_mm_shuffle_ps(x,x,0x4e)));}
 static __m128 authored_camera_unit(__m128 value,const float refinement[4],const float half[4])
 {
  __m128 square=mode44_length_squared(value),inverse=_mm_rsqrt_ps(square);
  __m128 factor=_mm_mul_ps(_mm_mul_ps(_mm_sub_ps(_mm_loadu_ps(refinement),_mm_mul_ps(_mm_mul_ps(square,inverse),inverse)),inverse),_mm_loadu_ps(half));
  return _mm_mul_ps(factor,value);
-}
-static int authored_camera_head(struct authored_camera_algorithm *o,float out[4])
-{
- struct ssx3_player *p=o->chase.calculation.target.player;
- struct ssx3_menu_mesh_scene *scene=p->scene_lifetime?ssx3_menu_scene_lifetime_scene(p->scene_lifetime):p->scene_load.scene;
- int32_t head=p->load_prefix.binding.head;
- if(!scene||!scene->bone_transforms||head<0||(size_t)head>=scene->pose_count)return ENODATA;
- memcpy(out,scene->bone_transforms[head],4*sizeof(float));return 0;
 }
 static int authored_camera_matrix(float out[16],const float words[21],const struct ssx3_render_world *world,int inverse,int scaled)
 {
@@ -1039,7 +1162,7 @@ static int authored_camera_project(struct authored_camera_algorithm *o,float poi
  if(event->shape_type==2){
   float first[4],second[4];int e=authored_camera_point(o,0,first);if(e)return e;e=authored_camera_point(o,1,second);if(e)return e;
   __m128 a=_mm_loadu_ps(first),axis=_mm_sub_ps(_mm_loadu_ps(second),a),relative=_mm_sub_ps(_mm_loadu_ps(point),a);
-  float numerator=authored_camera_dot(relative,axis),denominator=authored_camera_dot(axis,axis);
+  float numerator=camera_dot(relative,axis),denominator=camera_dot(axis,axis);
   float amount=ssx3_native_original_div_f32(numerator,denominator);_mm_storeu_ps(point,_mm_add_ps(a,_mm_mul_ps(axis,_mm_set1_ps(amount))));return 0;
  }
  if(event->shape_type!=0&&event->shape_type!=1)return ENOTSUP;
@@ -1059,8 +1182,8 @@ static int authored_camera_project(struct authored_camera_algorithm *o,float poi
   __m128 next=_mm_loadu_ps(local),low=_mm_sub_ps(next,_mm_loadu_ps(negative)),high=_mm_sub_ps(next,_mm_loadu_ps(positive));
   for(unsigned i=0;i<3;i++){
    __m128 axis=_mm_loadu_ps(process->trigger_box_basis[i]),opposite=_mm_sub_ps(_mm_loadu_ps(process->impact_zero_direction),axis);
-   float distance=authored_camera_dot(opposite,low);if(ssx3_native_original_compare_f32(distance,0.0f)==SSX3_NUM_GREATER)next=_mm_sub_ps(next,_mm_mul_ps(opposite,_mm_set1_ps(distance)));
-   distance=authored_camera_dot(axis,high);if(ssx3_native_original_compare_f32(distance,0.0f)==SSX3_NUM_GREATER)next=_mm_sub_ps(next,_mm_mul_ps(axis,_mm_set1_ps(distance)));
+   float distance=camera_dot(opposite,low);if(ssx3_native_original_compare_f32(distance,0.0f)==SSX3_NUM_GREATER)next=_mm_sub_ps(next,_mm_mul_ps(opposite,_mm_set1_ps(distance)));
+   distance=camera_dot(axis,high);if(ssx3_native_original_compare_f32(distance,0.0f)==SSX3_NUM_GREATER)next=_mm_sub_ps(next,_mm_mul_ps(axis,_mm_set1_ps(distance)));
   }
   _mm_storeu_ps(local,next);
  }
@@ -1089,7 +1212,7 @@ static void authored_camera_event_fields(struct authored_camera_algorithm *o)
 static int authored_camera_event_target(struct authored_camera_algorithm *o,float out[4])
 {
  if(o->event.parameter_id==1){memcpy(out,o->event.parameter_vector,3*sizeof(float));out[3]=1.0f;return 0;}
- float head[4];int e=authored_camera_head(o,head);if(e)return e;
+ float head[4];int e=camera_head(&o->chase,head);if(e)return e;
  __m128 target=_mm_add_ps(_mm_loadu_ps(head),_mm_mul_ps(_mm_loadu_ps(ssx3_game_view_target_direction(&o->chase.calculation.target)),_mm_set1_ps(o->direction_offset)));
  _mm_storeu_ps(out,_mm_add_ps(target,_mm_mul_ps(_mm_loadu_ps(o->chase.world->unit_axes[2]),_mm_set1_ps(o->height))));return 0;
 }
@@ -1102,7 +1225,7 @@ static int authored_camera_event_update(struct authored_camera_algorithm *o)
 static int authored_camera_event_reset(struct authored_camera_algorithm *o)
 {
  float prior_target[4],head[4];int e=authored_camera_event_target(o,prior_target);if(e)return e;authored_camera_event_fields(o);
- e=authored_camera_head(o,head);if(e)return e;float direction[4];memcpy(direction,ssx3_game_view_target_direction(&o->chase.calculation.target),sizeof direction);
+ e=camera_head(&o->chase,head);if(e)return e;float direction[4];memcpy(direction,ssx3_game_view_target_direction(&o->chase.calculation.target),sizeof direction);
  float yaw=authored_camera_wrap(ssx3_action_atan2(direction[1],direction[0]));
  double horizontal=ssx3_native_pc24_add_registers(ssx3_native_pc24_mul_pair_extended(direction[1],direction[1]),ssx3_native_pc24_mul_pair_extended(direction[0],direction[0]));
  float length=ssx3_native_original_sqrt_f32(ssx3_native_pc24_store_extended(horizontal)),tilt=ssx3_action_atan2(direction[2],length);
@@ -1147,21 +1270,21 @@ static int authored_camera_curve_update(struct authored_camera_algorithm *o)
   float ratio=ssx3_native_original_div_f32(distance,travel),step=ssx3_native_original_div_f32(ssx3_native_original_sub_f32(next,o->cursor),ratio);
   o->cursor=authored_camera_minimum(o->duration,ssx3_native_original_add_f32(step,o->cursor));e=authored_camera_curve_point(o,o->cursor,o->chase.calculation.camera_position);if(e)return e;
  }
- float head[4];e=authored_camera_head(o,head);if(e)return e;
+ float head[4];e=camera_head(&o->chase,head);if(e)return e;
  __m128 target=_mm_add_ps(_mm_loadu_ps(head),_mm_mul_ps(_mm_loadu_ps(o->chase.world->unit_axes[2]),_mm_set1_ps(o->target_height)));
  _mm_storeu_ps(o->chase.calculation.target_position,_mm_add_ps(target,_mm_mul_ps(_mm_loadu_ps(ssx3_game_view_target_direction(&o->chase.calculation.target)),_mm_set1_ps(o->direction_offset))));return 0;
 }
 static int authored_camera_line_eye(struct authored_camera_algorithm *o,float out[4])
 {
- float head[4];int e=authored_camera_head(o,head);if(e)return e;
+ float head[4];int e=camera_head(&o->chase,head);if(e)return e;
  __m128 first=_mm_loadu_ps(o->first),axis=authored_camera_unit(_mm_sub_ps(first,_mm_loadu_ps(o->second)),o->chase.refinement,o->chase.half),relative=_mm_sub_ps(_mm_loadu_ps(head),first);
- float projection=ssx3_native_original_div_f32(authored_camera_dot(relative,axis),authored_camera_dot(axis,axis));
+ float projection=ssx3_native_original_div_f32(camera_dot(relative,axis),camera_dot(axis,axis));
  __m128 point=_mm_add_ps(first,_mm_mul_ps(axis,_mm_set1_ps(projection)));
  _mm_storeu_ps(out,_mm_sub_ps(point,_mm_mul_ps(axis,_mm_set1_ps(o->chase.process->authored_line.line_offset))));return 0;
 }
 static int authored_camera_line_target(struct authored_camera_algorithm *o,float out[4])
 {
- float head[4];int e=authored_camera_head(o,head);if(e)return e;
+ float head[4];int e=camera_head(&o->chase,head);if(e)return e;
  _mm_storeu_ps(out,_mm_add_ps(_mm_loadu_ps(head),_mm_mul_ps(_mm_loadu_ps(o->chase.world->unit_axes[2]),_mm_set1_ps(o->chase.process->authored_line.target_height))));return 0;
 }
 static int authored_camera_line_update(struct authored_camera_algorithm *o)

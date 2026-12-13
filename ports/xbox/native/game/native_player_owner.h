@@ -84,6 +84,8 @@ struct ssx3_player {
  struct ssx3_quadratic_lighting draw_lighting;
  float bounds_center[4];
  float orientation[4],transform[16],board_transform[16];
+ float physics_pose_position[4],physics_pose_orientation[4];
+ uint64_t physics_pose_matrix_generation;
  float pose_override_transform[8]; /* ActualPlayer+1A0, distinct from +180. */
  float surface_normal[4],surface_previous_normal[4],surface_tangent[4],surface_lateral[4];
  float camera_contact_axis_420[4]; /* Player +420; actual 2CD00 writes this live vector. */
@@ -221,6 +223,7 @@ int ssx3_player_rotation_publish_root(struct ssx3_player *,const struct ssx3_men
  * The concrete Player reset callback runs after dirty publication; the
  * following GameView callback remains a separate effect. */
 int ssx3_player_finish_placement_pose(struct ssx3_player *,struct ssx3_menu_mesh_scene *,const struct ssx3_render_world *,int32_t physics_submode,struct ssx3_course_progress *);
+int ssx3_player_rejoin_pose(struct ssx3_player *,struct ssx3_menu_mesh_scene *,const struct ssx3_render_world *);
 /* The manager serializes this real operation with Player update and owns
  * the borrowed AIPaths data until the Player is reattached or retired.
  * The reposition branch calls the still-unconverted 25610 Player reset. */

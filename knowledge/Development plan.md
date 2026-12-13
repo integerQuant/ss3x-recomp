@@ -24,13 +24,15 @@ arithmetic and synchronization. Use saved evidence before any new qualification.
 
 ## PC video settings and widescreen
 
-The owner requests a plan for widescreen and a seamlessly integrated native PC
+The owner authorizes implementation of widescreen and a seamlessly integrated native PC
 settings menu, starting with video. Add a new **Settings → Video** entry to the
 main menu using the native UI engine, fonts, textures, focus and transitions.
 Every exposed setting must apply during the running process; changing settings
 must not require a title restart, event restart or save reload. A short graphics
-reconfiguration pause is permitted. This section is planning, not implemented
-settings or runtime acceptance. The no-run boundary remains in force.
+reconfiguration pause is permitted. The [host foundation](Graphics%20presentation.md#settings-foundation)
+is now in implementation; the scope below remains the target, not feature or
+runtime acceptance. The owner has authorized 1080p visual qualification and repair
+of the startup stall found by that check.
 
 The owner subsequently requests rendering above 60 fps with fixed 90 Hz physics.
 [Timing research](Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics)
@@ -39,22 +41,30 @@ legacy/media clocks and Replay implications. The menu label is **Settings**.
 
 ### Concrete missing foundations
 
-- Current startup fixes render attachments to 1280×960 and logical rendering to
-  640×480; several surface/loading/viewport checks accept only 640×480 or 1280×960.
-  Default scaling assumes an integer factor of one or two. Host fit/readback paths
-  also limit axes to 2048 and fix staging/source byte budgets. Arbitrary targets
-  require coordinated contracts and checked sizing, not wider validation alone.
+- Startup still defaults to 1280×960 rendering and 640×480 logical coordinates.
+  Live internal extents now have recoverable bundle replacement, physical
+  viewport/scissor/loading/capture mapping and checked source/queue budgets. This
+  connected extension is independently reviewed and production-title compiled.
+  Explicit 4:3/16:10/16:9 projection, adaptive HUD/menu groups and original-aspect
+  movie bars are independently reviewed and production-title compiled. The finite
+  1080p route includes the rebuilt native Video page and repaired menu composition;
+  Auto/ultrawide and broader runtime layout qualification remain open.
 - [Presenter resizing](../ports/xbox/native/game/host_frame_present.c) retires the
-  old presenter before opening its replacement. Failure retains retry ownership
-  but has no automatic restoration of a usable previous mode. Window resizing
-  exists; fullscreen switching, display-mode enumeration and a PC settings owner
-  remain new implementation work.
-- Vulkan attachments, render passes and pipelines use one sample. Anisotropy is
-  fixed to one and its device feature is not enabled. These are complete backend
-  dependencies, rather than existing settings switches.
+  old presenter before opening its replacement. Windowed previous-size recovery
+  and on-demand display enumeration are now integrated in the host foundation.
+  The Settings model now includes monitor/window-mode/fullscreen/refresh changes,
+  actual drawable observation and supported fallback. This extension is independently reviewed and production-title compiled;
+  runtime qualification remains open. Live FIFO/immediate/mailbox/relaxed choices are now source-integrated and independently
+  reviewed and production-title compiled; runtime qualification remains open.
+- Vulkan attachments, render passes and pipelines still use one sample.
+  Capability-backed anisotropy, additive mip bias and composed brightness are
+  source-integrated with native Image Quality controls; review/build/qualification
+  scope is maintained in [presentation](Graphics%20presentation.md#image-quality).
+  Anti-aliasing still requires its complete backend dependencies.
 - [Main menu](../ports/xbox/native/game/native_fe_main_menu.c) has five authored
-  entries; its menu API has no owned append operation. PC labels, persistent host
-  configuration and keyboard/mouse UI input also need actual native owners.
+  entries; the new sixth Settings row now uses an owned native group child. Host
+  configuration and a controller Video context are integrated; keyboard/mouse,
+  translated strings and the broader settings graph remain open.
 - Further retail parity work remains open. The bounded actor-update audit found
   its enabled particle-action path already implemented; its stale header comment
   does not justify another porting task. Existing HUD/capture/physics uncertainties
@@ -88,7 +98,7 @@ actual gameplay pause and retirement contracts; the main-menu entry comes first.
 | VSync | On; Off/low-latency choices only when supported and implemented | Query surface modes and recreate presentation through the same transaction; FIFO remains the supported fallback |
 | Render resolution | Independent render scale, provisionally 50–200%, bounded by GPU capabilities and actual memory requirements | Rebuild source color/depth/resolve/capture targets and all viewport/scissor/version consumers; output size remains independent |
 | Aspect ratio | Auto, 4:3, 16:10, 16:9; wider ratios after their layout qualification | Real scene projection/frustum and separate UI/movie layout; fit bars when an explicit aspect differs from output |
-| Anti-aliasing | Off; optional FXAA; MSAA 2×/4× and higher only for fully supported formats/counts | FXAA needs a scene/UI composition boundary; MSAA needs complete attachment/renderpass/pipeline/resolve/capture backing. Render scale above 100% supplies a separate supersampling option |
+| Anti-aliasing | Off, FXAA, SMAA 1x, MSAA 2×/4× and SSAA 2× per axis, restricted to supported formats/counts | FXAA/SMAA have scene-before-UI grouping and filter capture/Replay backing; GPU/lifecycle/visual qualification remains open. MSAA attachment/renderpass/pipeline/resolve/capture backing is reintegrated; runtime qualification remains open |
 | Texture filtering | Original, then capability-checked anisotropic levels through 16× | Enable supported optional device features at startup, even when the setting begins Off; key and retire real sampler objects correctly |
 | Texture mip bias | Original plus bounded override after sampler integration | Keep distinct from geometry LOD; preserve authored stage bias and clamp only the explicit PC override to device limits |
 | Terrain/object LOD | Original baseline plus reviewed quality presets | Adjust visual selection/fade policy while preserving all neighbor edge masks, geometry ownership and collision meshes |
@@ -124,7 +134,7 @@ minimize, unplug, shutdown and partial cleanup all retain their actual owners.
 Do not force GPU completion or clear leases to make a request succeed.
 
 After a mode-affecting change has produced real visible presentation, show
-**Keep changes?** with a provisional 15-second host-monotonic timeout. Keep commits
+**Keep changes?** with a 15-second host-monotonic timeout. Keep commits
 the confirmed configuration; Revert, Back or timeout restores the last confirmed
 mode. The host timeout must continue while game rendering is stalled/minimized and
 must not reuse the game tick. A pending change can be cancelled through its real
@@ -149,11 +159,11 @@ lens/effect positions and each split-screen viewport together. Preserve authored
 fixed-size offscreen resources; only genuinely screen-sized targets follow the new
 configuration.
 
-Keep menus and prerecorded movies in their authored aspect with a centered safe
-canvas and suitable surrounding background/bars. Anchor gameplay HUD elements
-explicitly to their intended edge or center, retaining readable text and icon
-proportions. Recalculate pause/transition/screenshot captures and retained frame
-versions; invalidate stale size-dependent resources through their real retirement.
+Adapt menus to the selected wide canvas through coherent group placement and full
+background coverage. Keep prerecorded movies in their authored aspect with black
+bars. Anchor gameplay HUD elements to their intended edge or center, retaining
+readable text and icon proportions. Recalculate pause/transition/screenshot captures
+and retained frame versions; invalidate stale size-dependent resources through their real retirement.
 Saved Replay, highlights, start/finish scenes and two-player views require explicit
 coverage rather than inheriting a single-player camera assumption.
 
@@ -199,10 +209,13 @@ and [render-pass contracts](https://docs.vulkan.org/spec/latest/chapters/renderp
    gameplay/Pause/Replay/movie/capture and per-view aspect/quality behavior. Check
    first/last frame generations, target ownership, stable memory and legacy/media
    timing, with the separately planned physics-rate change
-   qualified against its 60 Hz reference. No game or window launch is authorized now.
+   qualified against its 60 Hz reference. Further verification follows complete source
+   readiness and the owner's applicable runtime authorization.
 
-The maintained PC checklist records planned work; this plan adds no working menu,
-widescreen mode, quality control or runtime verification to the current binary.
+The maintained PC checklist separates the integrated host foundation from pending
+broader input/settings, widescreen, quality and timing work. The checklist records scoped
+1080p controller, render-change/timeout and shared menu-composition evidence; this
+does not accept the remaining mode/recovery/quality/timing responsibilities.
 
 ## Continued native gap audit
 

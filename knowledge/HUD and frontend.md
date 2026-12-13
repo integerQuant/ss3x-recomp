@@ -33,6 +33,92 @@ the frame flag and two arguments; the active Mission HUD consumes them, selects
 timer mode 2 and sets its hundredths-format flag. This is existing implementation,
 with authored activation still unqualified.
 
+## Widescreen menus
+
+The 16:9 review found cramped prompts, dark help on a dark footer and
+a hard vertical seam at the right of Setup Character. The original
+Select Mode also parks an inactive marker just beyond its 4:3 viewport.
+Wider projections exposed it.
+
+[Widescreen layout](../ports/xbox/native/game/native_fe_menu_layout.h)
+moves the title, frame and help left and the actions, character stats and
+map panel right. Rows, highlights, guides and desktop targets follow the
+same offsets. Select Event keeps markers attached to the map. Game Options
+moves the selector arrows with the values. Settings uses its own measured
+columns. Actions retain their authored geometry between draws. The original
+4:3 positions are unchanged.
+
+Pause moves the icon strip and list together, widens the help backing and
+places the prompts toward the right. Pause Options separates labels from
+values and keeps arrows with the controls. These changes have source and
+CPU layout evidence. Live pause visuals need owner review.
+
+Menu inspection covered Main, Settings, Options, Game Options, character
+selection and setup, Peak, Mode and Event at 16:10 and 16:9. The isolated
+display change returned to the frontend after Keep. CPU pointer checks
+cover both shapes and 4:3.
+
+The [event menu shutdown](Known%20behavior.md#closing-from-event-selection)
+uses the live renderer to retire map textures.
+
+## Widescreen HUD spacing
+
+The gameplay camera expands the 640 × 480 canvas by 40 units per side. After
+aspect compensation, the outer HUD anchors still sat 60 units from the edges.
+The [draw layout](../ports/xbox/native/game/native_hud_layout.c) now moves the
+left and right groups outward by another 40 units in single-view widescreen.
+Top and bottom corner groups also reclaim the vertical border. The boost bar
+and its cap stay together. Centered prompts, split-screen rules and the
+original 4:3 rows are unchanged. Scoped CPU checks covered 4:3 and widths of
+1920, 2560 and 3840 at 1080 high. Visual clearance still needs an owner run.
+
+See the [controller mappings](Controller%20mappings.md) for riding, grabs,
+frontend actions and Replay with either preset.
+
+## Widescreen course indicator
+
+The course-position indicator previously retained its activation-time viewport while
+rank and speed used the adapted widescreen draw scope. This left the indicator
+floating inward. [The course join](../ports/xbox/native/game/native_hud_course_join.c)
+now derives its viewport from that same scope and refreshes the real course layout
+when its bounds change. The bar, rider arrows, checkpoints, offscreen indicators
+and percentage share the resulting geometry. Widescreen single-player placement
+uses a shorter viewport with tighter vertical spacing beneath rank; original arrow
+textures, fonts, course-distance logic, smoothing and previous-player history remain
+owned by their existing services.
+
+The original single/split bounds are preserved in source, including second-view
+mirroring. Disabled/reset course state still declines normally; an active layout
+uses its real initialized shared font. Aspect changes can restore original bounds
+without reopening assets. Main and independent source review and optimized Debug
+production-title compilation passed. A finite 1080p Snow Jam capture shows the
+indicator in the left HUD column, with arrows and percentage centered on its bar;
+ordinary window close exits zero. Other aspects, split/Replay and mid-event aspect
+changes remain runtime-unqualified.
+
+## Original UI texture exports
+
+Retail UI images live in XSH atlases under the disc's `data/ui/` directory. Frontend,
+gameplay overlay, game/frontend loading and startup archives have separate LUI
+layout/texture tables. Local reference exports contain RGBA atlas pages and named
+sprite crops from their actual UVs; the manifest records source identities, hashes,
+formats, dimensions and coordinates. Raw archives and exports stay outside Git.
+The selected UI, sky and course-art records contain a single mip; exports use
+that full source level, not a lower mip. UI atlases are 128–512 pixels per axis,
+sky pieces mostly 256×128, and course/map pictures 256×256. A bounded scan of 27
+BIG archive directories found no same-named alternate course,
+map or character members; 449 direct XSH entries had no matching texture-key page
+larger than 256 pixels. Differently named artwork and anonymous streamed sky
+resources are outside that conclusion.
+Gallery thumbnails and rectangular sprite crops are reference views; the game
+also filters and composes textures with geometry, masks, tint and lighting.
+The Pillow exporter and native RGB565 endpoint arithmetic differ by up to one
+channel value out of 255, so decoded PNGs are not asserted pixel-identical to
+native output. Original blocks and full-atlas coordinates remain the authority.
+
+Some backgrounds are colored geometry rather than image files. PNG edits currently
+have no replacement loader; an original-preserving override owner is future work.
+
 ## Radio banner sizing
 
 The owner reports that the event-start radio background does not cover the song

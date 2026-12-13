@@ -1,22 +1,26 @@
 #include "native_menu_scene_draw.h"
+#include "native_menu_scene_pose.h"
 #include "native_mesh_palette_page.h"
 #include "native_mesh_secondary_pool.h"
 #include "native_renderer_internal.h"
 #include "native_renderer_owner.h"
 #include "native_renderer_matrix.h"
 #include <string.h>
-void ssx3_menu_scene_draw_secondary(struct ssx3_menu_scene_lifetime *actor_owner,
- struct ssx3_renderer *r,struct ssx3_command_banks *banks,unsigned pass,const float first[4],const float second[4])
+static void draw_secondary_pose(struct ssx3_menu_scene_lifetime *actor_owner,
+ struct ssx3_renderer *r,struct ssx3_command_banks *banks,unsigned pass,const float first[4],const float second[4],struct ssx3_menu_pose_snapshot *supplied)
 {
  if(!r||r->native_error)return;
  if(!actor_owner||!r->owner||!r->owner->world||!banks||pass>=4||!first||!second){ssx3_renderer_native_fail(r);return;}
  struct ssx3_menu_scene_lifetime *loan=actor_owner;
  if(!ssx3_menu_scene_lifetime_retain(loan)){ssx3_renderer_native_fail(r);return;}
  struct ssx3_menu_mesh_scene *scene=ssx3_menu_scene_lifetime_scene(loan);struct ssx3_render_world *world=r->owner->world;
- if(!scene||!scene->ready||scene->inverse_bind.count>64||scene->inverse_bind.count>scene->pose_count||
-  (scene->inverse_bind.count&&(!scene->pose_current||!scene->inverse_bind.inverse_bind)))goto failed;
+ struct ssx3_menu_pose_snapshot *pose=NULL;
+ if(supplied){if(ssx3_menu_scene_pose_retain(supplied))pose=supplied;}
+ else if(scene)pose=ssx3_menu_scene_pose_borrow(scene);
+ if(!scene||!scene->ready||scene->pose_pending||scene->inverse_bind.count>64||scene->inverse_bind.count>scene->pose_count||!pose||pose->origin!=scene->pose_origin||scene->inverse_bind.count>pose->count||
+  (scene->inverse_bind.count&&!scene->inverse_bind.inverse_bind))goto failed;
  for(size_t i=0;i<scene->inverse_bind.count;i++){
-  memcpy(world->menu_mesh_scratch[i],scene->pose_current[i],sizeof world->menu_mesh_scratch[i]);
+  memcpy(world->menu_mesh_scratch[i],pose->current[i],sizeof world->menu_mesh_scratch[i]);
   ssx3_native_matrix_multiply(world->menu_mesh_scratch[i],scene->inverse_bind.inverse_bind[i]);
  }
  if(!scene->separate_variants&&!ssx3_renderer_mesh_palette_build(r,(const float (*)[16])world->menu_mesh_scratch,
@@ -28,12 +32,23 @@ void ssx3_menu_scene_draw_secondary(struct ssx3_menu_scene_lifetime *actor_owner
   struct ssx3_menu_mesh_call *call=&group->passes[pass][selected];if(!call->mesh.ready)continue;
   if(scene->separate_variants&&!ssx3_renderer_mesh_palette_build(r,(const float (*)[16])world->menu_mesh_scratch,
    scene->inverse_bind.count,call->local_influences,call->local_count,world->mesh_packed_influences,world->mesh_packed_store_variant))goto failed;
-  ssx3_native_produce_mesh_secondary(r,banks,loan,&call->mesh.mesh,(group->sort_key==1||group->sort_key==2)?first:second);
+  if(group->morph_weight_count<0||group->first_weight>pose->weight_count||
+     (size_t)group->morph_weight_count>pose->weight_count-group->first_weight)goto failed;
+  if(call->mesh.mesh.morph.target_count<0||(size_t)call->mesh.mesh.morph.target_count>(size_t)group->morph_weight_count)goto failed;
+  for(int i=0;i<call->mesh.mesh.morph.target_count;i++)if(!pose->weight_initialized[group->first_weight+(size_t)i])goto failed;
+  (supplied?ssx3_native_produce_mesh_secondary_sample:ssx3_native_produce_mesh_secondary)(r,banks,loan,&call->mesh.mesh,pose->weights+group->first_weight,
+   (size_t)group->morph_weight_count,(group->sort_key==1||group->sort_key==2)?first:second);
   if(r->native_error)goto done;
  }
  goto done;
 failed:
  ssx3_renderer_native_fail(r);
 done:
+ ssx3_menu_scene_pose_release(&pose);
  ssx3_menu_scene_lifetime_release(&loan);
 }
+
+void ssx3_menu_scene_draw_secondary(struct ssx3_menu_scene_lifetime *owner,struct ssx3_renderer *r,struct ssx3_command_banks *banks,unsigned pass,const float first[4],const float second[4])
+{draw_secondary_pose(owner,r,banks,pass,first,second,NULL);}
+void ssx3_menu_scene_draw_secondary_pose(struct ssx3_menu_scene_lifetime *owner,struct ssx3_renderer *r,struct ssx3_command_banks *banks,unsigned pass,const float first[4],const float second[4],struct ssx3_menu_pose_snapshot *pose)
+{if(!pose){if(r)ssx3_renderer_native_fail(r);return;}draw_secondary_pose(owner,r,banks,pass,first,second,pose);}

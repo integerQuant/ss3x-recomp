@@ -1,5 +1,9 @@
 #include "native_grid_class4_owner.h"
 #include "native_renderer_numeric.h"
+#include "native_player_step_time.h"
+#include "native_grid_actor_process.h"
+#include "native_game_process_context.h"
+#include <errno.h>
 #include <string.h>
 /* Source 1E27C0 through 1E28E6. The caller must next execute 1EB9F0's
  * actual WScript 1671E0(object) and only mark dirty if it still owns object. */
@@ -34,5 +38,17 @@ void ssx3_grid_class4_integrate(struct ssx3_grid_class4_actor *a,float step)
    a->acceleration_74=mul(a->acceleration_74,a->mode_58);
   else a->velocity_50=a->acceleration_74=0.0f;
  }
- a->position_2c=a->position_28;a->force_4c=0.0f;
+ a->position_2c=a->position_28;a->force_4c=0.0f;a->actor.contact_rate=0;
+}
+
+int ssx3_grid_class4_integrate_time(struct ssx3_grid_class4_actor *a,const struct ssx3_player_step_time *time)
+{
+ if(!a||a->actor.kind!=SSX3_GRID_ACTOR_CLASS4||!a->process||!a->actor.bound||!a->object)return EINVAL;int e=ssx3_player_step_time_validate(time);if(e)return e;
+ if(time->rate==90&&(!a->actor.process||a->actor.process->physics_rate!=90||!a->actor.process->physics_running))return EBUSY;
+ if(a->actor.contact_rate&&a->actor.contact_rate!=time->rate)return EBUSY;
+ if(a->update_failure)return a->update_failure;if(a->controller_error)return a->controller_error;if(a->pending_controller)return EBUSY;
+ int32_t frequency;e=ssx3_native_game_process_frequency(a->process,&frequency);if(e)return e;if(frequency!=60)return ENOTSUP;
+ float limit=a->limit_64;if(time->rate!=60)a->limit_64=mul(limit,time->legacy_frames);
+ ssx3_grid_class4_integrate(a,time->seconds);a->limit_64=limit;
+ a->motion_rate=time->rate;a->changed=1;a->actor.source_flags|=1u;return 0;
 }

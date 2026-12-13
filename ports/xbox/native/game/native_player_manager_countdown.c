@@ -1,3 +1,4 @@
+#include "native_player_step.h"
 #include "native_player_manager_countdown.h"
 #include "native_player_manager.h"
 #include <stdio.h>
@@ -8,17 +9,51 @@
 #include "native_gameplay_ordering.h"
 #include "native_gameplay_owner.h"
 #include "native_gameplay_state_transition.h"
+int ssx3_player_manager_timed_phase(const struct ssx3_player_manager *m)
+{
+ if(!m||!m->constructed)return EINVAL;
+ if(m->current_phase!=m->state)return ESTALE;
+ if(m->state==3)return 0;
+ if(m->state==4){
+  if(m->previous_state!=4||m->source_1c<0||m->source_1c>=180)return ESTALE;
+  return m->previous_phase&&m->previous_phase!=4?ESTALE:0;
+ }
+ if(m->state!=5)return ENOTSUP;
+ if(m->source_1c)return ESTALE;
+ if(m->previous_state==4)return m->previous_phase==4?0:ESTALE;
+ if(m->previous_state!=5||(m->previous_phase&&m->previous_phase!=5))return ESTALE;
+ return 0;
+}
+int ssx3_player_manager_timed_race(const struct ssx3_player_manager *m,int category)
+{
+ int e=ssx3_player_manager_timed_phase(m);if(e)return e;
+ if(m->source_1c)return ENOTSUP;
+ return ssx3_player_manager_timed_roster(m,category);
+}
+int ssx3_player_manager_timed_roster(const struct ssx3_player_manager *m,int category)
+{
+ if(!m||!m->constructed)return EINVAL;
+ if(category!=4&&!(m->mission_count&&m->human_count)&&
+    ((!m->state_flag_15&&m->computer_count)||(m->state_flag_8c&&m->computer_actor_count)))return ENOTSUP;
+ return 0;
+}
 int ssx3_player_manager_countdown_enter(struct ssx3_player_manager *m)
-{if(!m||!m->constructed)return EINVAL;if(m->state!=4)return EBUSY;m->source_1c=180;return 0;}
-int ssx3_player_manager_countdown_update(struct ssx3_player_manager *m)
+{if(!m||!m->constructed)return EINVAL;if((m->state3_pose_frame.stage||m->cancellations.pose.active)||m->state!=4)return EBUSY;m->source_1c=180;return 0;}
+static int countdown_update(struct ssx3_player_manager *m,const struct ssx3_player_step *owner)
 {
  if(!m||!m->constructed)return EINVAL;if(m->state!=4)return EBUSY;
+ if(ssx3_player_step_admit(m,owner))return EBUSY;
  if(m->source_1c>0)--m->source_1c;else ssx3_player_manager_set_state(m,5);
  return 0;
 }
+int ssx3_player_manager_countdown_update(struct ssx3_player_manager *m)
+{return countdown_update(m,NULL);}
 
 int ssx3_player_manager_dispatch_countdown(struct ssx3_player_manager *m)
+{return ssx3_player_manager_dispatch_countdown_owned(m,NULL);}
+int ssx3_player_manager_dispatch_countdown_owned(struct ssx3_player_manager *m,const struct ssx3_player_step *owner)
 {
+ if(m&&ssx3_player_step_admit(m,owner)){return EBUSY;}
  if(!m||!m->constructed)return EINVAL;
  if(m->state!=4||m->current_phase!=4)return ENOTSUP;
  if(m->previous_state!=m->state){
@@ -27,7 +62,7 @@ int ssx3_player_manager_dispatch_countdown(struct ssx3_player_manager *m)
   m->state_ticks=0;m->state_three_field_b4=0;
   m->source_1c=180;m->previous_state=m->state;m->previous_phase=0;
  }
- return ssx3_player_manager_countdown_update(m);
+ return countdown_update(m,owner);
 }
 
 /* 15440 and the seven Source state vtables at27CCD4..27CD27. State
@@ -35,6 +70,7 @@ int ssx3_player_manager_dispatch_countdown(struct ssx3_player_manager *m)
 int ssx3_player_manager_dispatch_state(struct ssx3_player_manager *m)
 {
  if(!m||!m->constructed||!m->gameplay)return EINVAL;
+ if((m->state3_pose_frame.stage||m->cancellations.pose.active))return EBUSY;
  if(m->state<1||m->state>7||m->current_phase!=m->state)return ENOTSUP;
  if(m->previous_state!=m->state){
   /* The only effectful exit is Countdown's15640. */

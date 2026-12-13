@@ -22,5 +22,5 @@ void main() {
  for(int i=0;i<3;i++)window[i]=native_gpu_add(native_gpu_mul(native_gpu_mul(clip[i],line.viewport_scale[i]),inverse),line.viewport_bias[i]);
  for(int i=0;i<4;i++)primary[i]=isnan(color_in.bgra[i])?1.0:clamp(color_in.bgra[i],0.0,1.0);
  fog_factor=native_fog_factor(clip.w,line.fog_parameters,line.fog_control);
- gl_Position=native_gpu_window_clip(window,clip.w,line.target_extent.xy);
+ gl_Position=native_gpu_window_clip(window,clip.w,line.target_extent);
 }

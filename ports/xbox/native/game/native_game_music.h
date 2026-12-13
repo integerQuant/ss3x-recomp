@@ -58,6 +58,7 @@ int ssx3_native_game_audio_request_list(struct ssx3_native_game_audio *,uint64_t
 int ssx3_native_game_audio_selection(struct ssx3_native_game_audio *,int32_t,int *,int *);
 int ssx3_native_game_audio_preview(struct ssx3_native_game_audio *,size_t,int *,int *);
 int ssx3_native_game_audio_submit_ui_event(struct ssx3_native_game_audio *,uint32_t,int *native_error);
+int ssx3_native_game_audio_pause_cue(struct ssx3_native_game_audio *,int *native_error);
 int ssx3_native_game_audio_select_named(struct ssx3_native_game_audio *,const char *,int32_t,uint8_t,int *);
 int ssx3_native_game_audio_start_music_loop(struct ssx3_native_game_audio *,int *native_error);
 int ssx3_native_game_audio_stop_music_loop_continue(struct ssx3_native_game_audio *,int *);

@@ -12,6 +12,8 @@
 #include "native_player_threshold_award.h"
 #include "native_gameplay_owner.h"
 #include "native_game_process_context.h"
+#include "native_process_callbacks.h"
+#include "native_actor.h"
 #include "native_first_state_owner.h"
 #include "native_game_mode.h"
 #include "native_replay_owner.h"
@@ -115,14 +117,16 @@ static int course_region_callback(struct ssx3_player_manager *m,struct ssx3_play
  }
  return 0;
 }
-int ssx3_player_manager_state3_course_progress_prefix(struct ssx3_player_manager *m,int *completed)
+static int course_progress(struct ssx3_player_manager *m,int *completed,int after_pose)
 {
  if(!m||!completed||!m->constructed)return EINVAL;*completed=0;
  if(m->populated_init.stage||m->mission_construct.stage)return EBUSY;
  if(ssx3_player_manager_cancellation_busy(m))return EBUSY;
  if(m->state3_course_progress.error)return m->state3_course_progress.error;
  if(!m->state3_course_progress.stage)m->state3_course_progress.stage=1;
- if(m->state3_course_progress.stage==1){int done=0;int e=ssx3_player_manager_state3_through_pose(m,&done);
+ if(m->state3_course_progress.stage==1){int done=0;int e=0;
+  if(after_pose){if(!m->frame.active||!m->frame.domain||!m->frame.pose_boundary||m->frame.stage!=3||m->state3_pose_frame.stage)return EBUSY;done=1;}
+  else e=ssx3_player_manager_state3_through_pose(m,&done);
   if(done)m->state3_course_progress.stage=2;if(e){m->state3_course_progress.error=e;return e;}if(!done)return EBUSY;}
  int reselection_update=0;
  struct ssx3_player *p=ssx3_player_manager_frame_player(m,m->state3_course_progress.index);
@@ -271,11 +275,22 @@ course_after_finish:
   if(++m->state3_course_progress.index<ssx3_player_manager_frame_count(m)){
    m->state3_course_progress.stage=2;m->state3_course_progress.previous_count=0;
    m->state3_course_progress.region_index=0;m->state3_course_progress.threshold_index=0;
-   return ssx3_player_manager_state3_course_progress_prefix(m,completed);
+   return course_progress(m,completed,after_pose);
   }
   memset(&m->state3_course_progress,0,sizeof m->state3_course_progress);*completed=1;return 0;
  }
  return EINVAL;
+}
+int ssx3_player_manager_state3_course_progress_prefix(struct ssx3_player_manager *m,int *completed)
+{return course_progress(m,completed,0);}
+int ssx3_player_manager_state3_course_progress_after_pose(struct ssx3_player_manager *m,int *completed)
+{
+ if(!m||!completed)return EINVAL;*completed=0;
+ if(!m->frame_executing||!m->frame_operation||!m->frame.active||!m->frame.domain||
+    !m->frame.pose_boundary||m->frame.stage!=3||m->state3_pose_frame.stage||m->state3_pose_frame.executing||
+    !m->gameplay||!m->gameplay->process||!m->gameplay->process->callbacks||
+    !ssx3_native_actor_operation_current(m->gameplay->process->callbacks->actor,m->frame_operation))return EBUSY;
+ return course_progress(m,completed,1);
 }
 int ssx3_player_manager_state3_course_progress_abort_continue(struct ssx3_player_manager *m,struct ssx3_sound_cancel_outcome *out)
 {

@@ -1,3 +1,4 @@
+#include "native_player_step.h"
 #include "native_player_proximity.h"
 #include "native_player_reset.h"
 #include "native_character_process.h"
@@ -170,7 +171,10 @@ static int rank_roster(struct ssx3_player_manager *m,const struct ssx3_player_re
 }
 
 int ssx3_player_manager_update_proximity(struct ssx3_player_manager *m,const struct ssx3_player_reset_services *s)
+{return ssx3_player_manager_update_proximity_owned(m,s,NULL);}
+int ssx3_player_manager_update_proximity_owned(struct ssx3_player_manager *m,const struct ssx3_player_reset_services *s,const struct ssx3_player_step *owner)
 {
+ if(m&&ssx3_player_step_admit(m,owner)){return EBUSY;}
  if(!m||!s||s->players!=m||!s->module||!s->module->process||m->gameplay!=s->module||!m->constructed)return EINVAL;
  if(ssx3_player_manager_cancellation_busy(m))return EBUSY;
  if(m->proximity_failure)return m->proximity_failure;
@@ -193,7 +197,10 @@ int ssx3_player_manager_update_proximity(struct ssx3_player_manager *m,const str
 }
 
 int ssx3_player_manager_proximity_abort_continue(struct ssx3_player_manager *m,struct ssx3_sound_cancel_outcome *out)
+{return ssx3_player_manager_proximity_abort_continue_owned(m,out,NULL);}
+int ssx3_player_manager_proximity_abort_continue_owned(struct ssx3_player_manager *m,struct ssx3_sound_cancel_outcome *out,const struct ssx3_player_step *owner)
 {
+ if(m&&ssx3_player_step_admit(m,owner)){if(out)*out=(struct ssx3_sound_cancel_outcome){0};return EBUSY;}
  if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!m)return EINVAL;
  struct ssx3_runtime_cancel *c=&m->cancellations.proximity;ssx3_runtime_cancel_begin(c,m->proximity_failure);
  if(m->proximity_queue_evict){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_sound_player_queue_abort_eviction_continue(m->proximity_queue_evict,&child);

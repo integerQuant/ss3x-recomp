@@ -39,5 +39,5 @@ void main() {
  for(int lane=0;lane<4;lane++)primary[lane]=isnan(primary[lane])?1.0:clamp(primary[lane],0.0,1.0);
  fog_factor=native_fog_factor(clip_w,sphere.fog_parameters,sphere.fog_control);
  uv=uv_in;
- gl_Position=native_gpu_window_clip(window,clip_w,sphere.target_extent.xy);
+ gl_Position=native_gpu_window_clip(window,clip_w,sphere.target_extent);
 }

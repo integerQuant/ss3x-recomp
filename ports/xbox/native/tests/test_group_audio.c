@@ -4903,7 +4903,7 @@ static int player_cc370_probe(struct player_speech_fixture *f,struct ssx3_comman
     if(!e){
      struct ssx3_final_effect_process *effects=&process->final_effects;
      if(!ssx3_final_managers_owned(&f->loader.post_menu)||!effects->path_initialized||
-        effects->detail_current!=effects->detail_storage||process->avalanche.definition_count||
+        f->world.render->weather.count||process->avalanche.definition_count||
         ssx3_final_ai_close(&f->loader.post_menu)!=EBUSY||ssx3_final_visual_close(&f->loader.post_menu)!=EBUSY||
         ssx3_final_stats_close(&f->loader.post_menu)!=EBUSY)e=EIO;
      for(unsigned i=0;!e&&i<256;i++)if(process->avalanche.definition_lookup[i])e=EIO;

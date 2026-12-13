@@ -1,3 +1,4 @@
+#include "host_render_limits.h"
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
@@ -82,8 +83,8 @@ struct ssx3_host_graphics_outcome ssx3_host_graphics_factory_create(ssx3_host_gr
  if(!out||*out||!shared||!o)return result(SSX3_HOST_GRAPHICS_ARGUMENT);
  if(o->version!=1||o->native_policy!=1||(o->adapter!=SSX3_GPU_GL_AMD&&o->adapter!=SSX3_GPU_GL_RTX4080))return result(SSX3_HOST_GRAPHICS_PROFILE);
  if((o->surface_width==0)!=(o->surface_height==0))return result(SSX3_HOST_GRAPHICS_ARGUMENT);
- if(!o->maximum_resources||o->maximum_resources>4||!o->maximum_gpu_bytes||o->maximum_gpu_bytes>64u*1024u*1024u||
-  !o->maximum_readback_bytes||o->maximum_readback_bytes>64u*1024u*1024u||factory_count==8||generations==UINT64_MAX)return result(SSX3_HOST_GRAPHICS_LIMIT);
+ if(!o->maximum_resources||o->maximum_resources>4||!o->maximum_gpu_bytes||o->maximum_gpu_bytes>SSX3_HOST_RENDER_GPU_BUDGET||
+  !o->maximum_readback_bytes||o->maximum_readback_bytes>SSX3_HOST_RENDER_READBACK_BUDGET||factory_count==8||generations==UINT64_MAX)return result(SSX3_HOST_GRAPHICS_LIMIT);
  ssx3_host_graphics_factory*f=calloc(1,sizeof*f);if(!f)return result(SSX3_HOST_GRAPHICS_NOMEM);
  atomic_init(&f->operational,0);f->slot=out;f->thread=pthread_self();f->info.generation=++generations;f->info.options=*o;f->next_lease=1;
  f->next=factories;factories=f;factory_count++;*out=f;
@@ -125,7 +126,7 @@ struct ssx3_host_graphics_outcome ssx3_host_graphics_factory_resource_create(ssx
   plan.readback_charge>f->info.options.maximum_readback_bytes-f->info.charged_readback_bytes)return result(SSX3_HOST_GRAPHICS_LIMIT);
  ssx3_host_graphics_resource*r=calloc(1,sizeof*r);if(!r)return result(SSX3_HOST_GRAPHICS_NOMEM);
  r->slot=out;r->plan=plan;
- const struct ssx3_gpu_gl_resource_options o={1,plan.native_color_format,plan.native_depth_format,1,q->width,q->height,(size_t)plan.total_bytes,(size_t)plan.readback_charge};
+ const struct ssx3_gpu_gl_resource_options o={1,plan.native_color_format,plan.native_depth_format,plan.native_samples,q->width,q->height,(size_t)plan.total_bytes,(size_t)plan.readback_charge};
  enum ssx3_gpu_gl_status s=ssx3_gpu_gl_surface_resource_create(f->lower,&r->lower,&o);value=backend(f,s);
  if(!r->lower){free(r);return value;}
  r->next=f->resources;f->resources=r;f->info.resources++;f->info.charged_gpu_bytes+=(size_t)plan.total_bytes;
@@ -393,7 +394,7 @@ enum ssx3_vk_status ssx3_host_graphics_factory_native_image(ssx3_host_graphics_f
  if(!q)return SSX3_VK_ARGUMENT;
  ssx3_host_graphics_factory *f=NULL;struct ssx3_host_graphics_outcome entry=enter(p,&f);
  if(entry.code) return entry.code==SSX3_HOST_GRAPHICS_THREAD?SSX3_VK_THREAD:SSX3_VK_NOT_READY;
- int cleanup=ssx3_native_image_operation_is_cleanup(q->operation);
+ int cleanup=ssx3_native_image_call_is_cleanup(q);
  if(!cleanup&&!ssx3_host_graphics_factory_native_current(f))return SSX3_VK_NOT_READY;
  ssx3_host_graphics_resource *r=resource(f,current);
  if(q->operation==SSX3_IMAGE_ADOPT_DEFAULT&&!r)return SSX3_VK_NOT_READY;

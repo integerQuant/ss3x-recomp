@@ -97,7 +97,7 @@ static int activate(struct ssx3_ui_context *base,int *error)
  if(o->phase==1){if(ssx3_ui_event_enqueue(&o->screen->events,0,0)!=SSX3_UI_ACTION_OK){*error=ENOMEM;return 0;}o->phase=2;}
  if(o->phase==2){if(!ssx3_game_services_current_character(p->services,o->player,&o->character,error)||!ssx3_game_services_capture_current_selection(p->services,error))return 0;
   if(o->character<0||o->character>=10||!p->renderer||!p->renderer->owner||!p->renderer->owner->world){*error=EINVAL;return 0;}
-  ssx3_menu_actor_request_model(&o->frontend->actors[o->player],o->character,0,p->renderer->frame_number);ssx3_menu_actor_request_active(&o->frontend->actors[o->player],0);o->phase=3;}
+  ssx3_menu_actor_request_model(&o->frontend->actors[o->player],o->character,0,p->renderer->source_frame_number);ssx3_menu_actor_request_active(&o->frontend->actors[o->player],0);o->phase=3;}
  if(o->phase==3){if(!ssx3_fe_uber_camera_start(&o->frontend->camera,p->renderer->owner->world)){*error=ERANGE;return 0;}
   uint32_t fov_bits=UINT32_C(0x3edf66f3);memcpy(&o->frontend->camera.projection[0],&fov_bits,4);o->phase=4;}
  if(o->phase==4){if(!ssx3_native_game_audio_set_mode(p->audio,5,error))return 0;o->phase=5;}

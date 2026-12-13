@@ -1,5 +1,10 @@
 #include "native_ui_context.h"
+#include "native_fe_menu_layout.h"
 #include "native_ui_screen.h"
+#include "native_ui_menu.h"
+#include "native_ui_text.h"
+#include "native_graphics_owner.h"
+#include "native_widescreen.h"
 
 int ssx3_ui_context_tick_screens(struct ssx3_ui_context *context)
 {
@@ -12,14 +17,95 @@ int ssx3_ui_context_tick_screens(struct ssx3_ui_context *context)
  return 1;
 }
 
+float ssx3_fe_menu_margin(const struct ssx3_renderer *r)
+{
+ if(!r||!r->graphics||r->graphics->color_target!=r->default_color_target)return 0.0f;
+ float margin=ssx3_widescreen_margin(r->graphics->default_width,r->graphics->default_height);
+ return margin<=0.0f?0.0f:margin>108.0f?108.0f:margin;
+}
+
+struct menu_row {
+ struct ssx3_ui_object *object;
+ float y,sx,sy;
+};
+static struct menu_row place_row(struct ssx3_ui_object *object,unsigned index,float margin)
+{
+ struct menu_row saved={object,object->position[1],object->scale[0],object->scale[1]};
+ float scale=1.0f+margin*0.00065f;
+ object->position[1]+=index*margin*0.06f;
+ object->scale[0]*=scale;object->scale[1]*=scale;
+ return saved;
+}
+static void restore_row(struct menu_row row)
+{
+ row.object->position[1]=row.y;
+ row.object->scale[0]=row.sx;row.object->scale[1]=row.sy;
+}
+int ssx3_fe_menu_row_bounds(struct ssx3_ui_object *object,unsigned index,const struct ssx3_renderer *r,float bounds[4])
+{
+ float margin=ssx3_fe_menu_margin(r);
+ struct menu_row row=place_row(object,index,margin);
+ int ok=ssx3_ui_text_line_bounds((const struct ssx3_ui_text *)object,bounds);
+ restore_row(row);
+ if(ok&&margin>0.0f&&object->screen&&object->parent){
+  float shift=ssx3_fe_menu_offset(object->screen->asset_id,object->parent->identifier,margin);
+  bounds[0]+=shift;bounds[2]+=shift;
+ }
+ return ok;
+}
+
+static void draw_menu(struct ssx3_ui_screen *s,struct ssx3_renderer *r,struct ssx3_command_banks *banks)
+{
+ float margin=ssx3_fe_menu_margin(r);
+ struct ssx3_ui_object *node=margin?ssx3_ui_graph_find(&s->graph,UINT32_C(0x53c55)):NULL;
+ struct ssx3_ui_object *bar=node?ssx3_ui_graph_find(&s->graph,UINT32_C(0x6ec)):NULL;
+ if(!node||!node->definition||node->definition->node_kind!=3||!bar||!bar->definition||bar->definition->node_kind!=8){
+  ssx3_ui_screen_draw(s,r,banks,0.0f,0.0f);return;
+ }
+ struct ssx3_ui_menu *menu=(struct ssx3_ui_menu *)node;
+ struct menu_row rows[8],focus={bar,bar->position[1],bar->scale[0],bar->scale[1]};
+ unsigned count=0;
+ for(struct ssx3_ui_object *row=menu->group.first;row;row=row->next){
+  if(count==8||!ssx3_ui_text_is(row)){count=0;break;}
+  rows[count++].object=row;
+ }
+ float gap=margin*0.06f;
+ float left=bar->position[0];
+ for(unsigned i=0;i<count;i++){
+  rows[i]=place_row(rows[i].object,i,margin);
+  if(rows[i].object==menu->selected){
+   bar->position[1]+=gap*((float)i-0.36f);
+   bar->scale[1]*=1.0f+gap/(s->asset_id==UINT32_C(0x08065fde)?25.0f:20.0f);
+   if(s->asset_id==UINT32_C(0x08065fde)){
+    struct ssx3_ui_mesh *mesh=(struct ssx3_ui_mesh *)bar;
+    if(mesh->source_positions&&mesh->vertex_count==4){
+     bar->scale[0]*=1.0f+margin*0.0015f;
+     bar->position[0]-=mesh->source_positions[0][0]*(bar->scale[0]-focus.sx);
+    }
+   }
+  }
+ }
+ ssx3_ui_screen_draw(s,r,banks,0.0f,0.0f);
+ bar->position[0]=left;
+ restore_row(focus);
+ for(unsigned i=0;i<count;i++)restore_row(rows[i]);
+}
+
 void ssx3_fe_ui_context_draw_screens(struct ssx3_ui_context *context,
                                      struct ssx3_renderer *renderer,
                                      struct ssx3_command_banks *banks)
 {
  struct ssx3_ui_screen *screen=context->first_screen;
  while(screen){
-  if(screen->root.flags&0x40u)
-   ssx3_ui_screen_draw(screen,renderer,banks,0.0f,0.0f);
+  if(screen->root.flags&0x40u){
+   switch(screen->asset_id){
+   case UINT32_C(0x08065fde):
+   case UINT32_C(0x0ca31fa2):
+   case UINT32_C(0x067aafb3):
+    draw_menu(screen,renderer,banks);break;
+   default:ssx3_ui_screen_draw(screen,renderer,banks,0.0f,0.0f);break;
+   }
+  }
   screen=screen->next_screen;
  }
 }

@@ -3,7 +3,18 @@
 #include <host_native_gpu_window.h>
 #define SSX3_STARTUP_NATIVE_GRAPHICS_V1 1u
 typedef struct ssx3_startup_native_graphics ssx3_startup_native_graphics;
+struct ssx3_host_menu_input;
+struct ssx3_host_menu_input *ssx3_startup_native_graphics_menu_input(ssx3_startup_native_graphics *);
+struct ssx3_host_video_observation;
+int ssx3_startup_native_graphics_video_observe(void *,struct ssx3_host_video_observation *);
+struct ssx3_host_video_preferences;
+struct ssx3_host_video_capabilities;
+int ssx3_startup_native_graphics_video_apply(void *,const struct ssx3_host_video_preferences *,unsigned *);
+int ssx3_startup_native_graphics_video_capabilities(void *,struct ssx3_host_video_capabilities *);
+int ssx3_startup_native_graphics_video_cancel_wait(void *);
 typedef struct ssx3_startup_native_graphics_producer ssx3_startup_native_graphics_producer;
+struct ssx3_host_video_quality;
+void ssx3_startup_native_graphics_texture_quality(const ssx3_startup_native_graphics_producer *,struct ssx3_host_video_quality *);
 typedef enum {SSX3_NATIVE_GRAPHICS_OK=0,SSX3_NATIVE_GRAPHICS_ARGUMENT,
  SSX3_NATIVE_GRAPHICS_THREAD,SSX3_NATIVE_GRAPHICS_STATE,SSX3_NATIVE_GRAPHICS_BUSY,
  SSX3_NATIVE_GRAPHICS_RESOURCES,SSX3_NATIVE_GRAPHICS_QUEUE,
@@ -272,8 +283,12 @@ ssx3_native_graphics_outcome ssx3_startup_native_graphics_draw_runtime(ssx3_star
 
 #include "native_image_call.h"
 struct ssx3_graphics;
+enum ssx3_native_targets_action {SSX3_NATIVE_TARGETS_DETACH=1,SSX3_NATIVE_TARGETS_ATTACH=2,SSX3_NATIVE_TARGETS_DISPOSE_AA=3};
+int ssx3_startup_native_graphics_bind_targets(ssx3_startup_native_graphics_producer *,void *,int (*)(void *,unsigned,uint32_t,uint32_t));
+int ssx3_startup_native_graphics_unbind_targets(ssx3_startup_native_graphics_producer *,void *);
 int ssx3_startup_native_graphics_bind_frame(ssx3_startup_native_graphics_producer *,struct ssx3_graphics *,ssx3_native_graphics_outcome (*)(struct ssx3_graphics *,unsigned cleanup));
 int ssx3_startup_native_graphics_unbind_frame(ssx3_startup_native_graphics_producer *,struct ssx3_graphics *);
+void ssx3_startup_native_graphics_profile_snapshot(ssx3_startup_native_graphics_producer *,const void *,uint32_t);
 ssx3_native_graphics_outcome ssx3_startup_native_graphics_image_call(
  ssx3_startup_native_graphics_producer *, struct ssx3_native_image_call *);
 ssx3_native_graphics_outcome ssx3_startup_native_graphics_display_enable(ssx3_startup_native_graphics *);

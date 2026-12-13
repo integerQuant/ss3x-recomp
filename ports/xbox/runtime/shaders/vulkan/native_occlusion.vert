@@ -16,6 +16,6 @@ void main() {
  /* Original program30 writes only position XYZ and primary RGBA. Result
   * defaults are (0,0,0,1), as specified by NV_vertex_program section2.14.1.5.
   * These inputs already hold window coordinates; no matrix is applied. */
- gl_Position=native_gpu_window_clip(window_position,1.0,raster.target_extent.xy);
+ gl_Position=native_gpu_window_clip(window_position,1.0,raster.target_extent);
  primary=color_bgra.bgra;
 }

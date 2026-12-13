@@ -90,6 +90,8 @@ struct ssx3_ui_engine_delegate {const struct ssx3_ui_engine_delegate_ops *ops;};
  * action error is returned without manufacturing completion. */
 int ssx3_ui_context_tick_screens(struct ssx3_ui_context *);
 /* 1A8310 for the two FE context types, whose +34 method is 735A0. */
+float ssx3_fe_menu_margin(const struct ssx3_renderer *);
+int ssx3_fe_menu_row_bounds(struct ssx3_ui_object *,unsigned,const struct ssx3_renderer *,float [4]);
 void ssx3_fe_ui_context_draw_screens(struct ssx3_ui_context *,struct ssx3_renderer *,struct ssx3_command_banks *);
 int ssx3_ui_context_text_event(struct ssx3_ui_context *,uint32_t,const uint16_t *,size_t);
 struct ssx3_ui_object *ssx3_ui_context_find(const struct ssx3_ui_context *,uint32_t);

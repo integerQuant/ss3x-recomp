@@ -1,3 +1,6 @@
+#include "native_menu_scene_pose.h"
+#include <math.h>
+#include "native_game_view_snapshot.h"
 #include "native_game_view.h"
 #include "native_game_view_layout.h"
 #include "native_gameplay_owner.h"
@@ -18,7 +21,10 @@ static int lt(float a,float b)
 int ssx3_game_view_select_controller(struct ssx3_game_view *o,int32_t selection)
 {
  if(!o||!o->constructed)return EINVAL;
- if(selection>=1&&selection<=3)o->selected_controller=selection;
+ if(selection>=1&&selection<=3&&o->selected_controller!=selection){
+  if(o->game)o->game->schedule.cameras.count=0;
+  o->selected_controller=selection;
+ }
  return 0;
 }
 static int commit_frame(struct ssx3_game_view *o,struct ssx3_game_view_algorithm_list *algorithms,
@@ -44,7 +50,10 @@ static int commit_frame(struct ssx3_game_view *o,struct ssx3_game_view_algorithm
  c->projection[1]=near;
  if(lt(c->projection[2],c->target_projection[1]))c->projection[2]=c->target_projection[1];
  else if(lt(c->target_projection[2],c->projection[2]))c->projection[2]=c->target_projection[2];
- o->frame_ready=1;return 0;
+ o->frame_ready=1;
+ if((game->schedule.active||game->schedule.presentation_active)&&game->schedule.row_active&&o->view_index>=0&&o->view_index<2&&
+    game->views->owned_views[o->view_index]==o)game->schedule.camera_mask|=1u<<o->view_index;
+ return 0;
 }
 int ssx3_game_view_script_commit(struct ssx3_game_view *o)
 {
@@ -115,4 +124,135 @@ int ssx3_game_view_apply(struct ssx3_game_view *o,struct ssx3_native_view_matrix
  if(!renderer)return ENODATA;
  if(!ssx3_native_game_camera_apply(&o->camera,renderer,view))return renderer->native_error?renderer->native_error:EIO;
  return 0;
+}
+int ssx3_game_view_snapshot_capture(const struct ssx3_native_game_view_layout *layout,struct ssx3_game_view_snapshot *out)
+{
+ if(!layout||!out)return EINVAL;
+ if(layout->closing)return EBUSY;
+ if(layout->construction_error)return layout->construction_error;
+ if(layout->camera_count>2||layout->active_count>layout->camera_count)return ERANGE;
+ struct ssx3_game_view_snapshot next={.count=layout->active_count};
+ for(unsigned i=0;i<next.count;i++){
+  const struct ssx3_game_view *v=layout->owned_views[i];
+  if(!v||!v->constructed||!v->frame_ready||layout->cameras[i]!=&v->camera)return ENODATA;
+  if(v->game!=layout->game)return ESTALE;
+  next.camera[i]=v->camera;next.controller[i]=v->selected_controller;
+  memcpy(next.viewport[i],layout->viewport[i],sizeof next.viewport[i]);
+ }
+ *out=next;return 0;
+}
+int ssx3_game_view_history_publish(struct ssx3_game_view_history *history,const struct ssx3_game_view_snapshot *views,
+ uint64_t elapsed,const float basis[16])
+{
+ if(!history||!views||!basis||!views->count||views->count>2||history->count>3)return EINVAL;
+ struct ssx3_game_view_snapshot next=*views;
+ unsigned n=history->count;
+ if(n){
+  const struct ssx3_game_view_snapshot *last=&history->frames[n-1];
+  if(elapsed<history->elapsed[n-1])return ERANGE;
+  if(last->count!=next.count||memcmp(basis,history->basis,sizeof history->basis))n=0;
+  for(unsigned i=0;n&&i<next.count;i++){
+   if(last->controller[i]!=next.controller[i]||memcmp(last->viewport[i],next.viewport[i],sizeof next.viewport[i])||
+      memcmp(last->camera[i].target_projection,next.camera[i].target_projection,sizeof next.camera[i].target_projection))n=0;
+  }
+  if(n&&elapsed==history->elapsed[n-1])--n;
+ }
+ if(n==3){
+  memmove(history->frames,history->frames+1,2*sizeof history->frames[0]);
+  memmove(history->elapsed,history->elapsed+1,2*sizeof history->elapsed[0]);--n;
+ }
+ if(!n)memcpy(history->basis,basis,sizeof history->basis);
+ history->frames[n]=next;history->elapsed[n]=elapsed;history->count=n+1;return 0;
+}
+int ssx3_game_view_history_publish_step(struct ssx3_game_view_history *history,const struct ssx3_game_view_snapshot *views,
+ uint64_t step,uint32_t rate,const float basis[16])
+{
+ if(rate!=60&&rate!=90)return EINVAL;
+ __uint128_t elapsed=((__uint128_t)step*1000000000u+rate-1)/rate;
+ if(elapsed>UINT64_MAX)return EOVERFLOW;
+ return ssx3_game_view_history_publish(history,views,(uint64_t)elapsed,basis);
+}
+static int sample_camera(const struct ssx3_native_game_camera *a,const struct ssx3_native_game_camera *b,
+ const float basis[16],float alpha,struct ssx3_native_game_camera *c)
+{
+ if(alpha==0||alpha==1){*c=alpha==0?*a:*b;return 0;}
+ *c=*b;
+ for(unsigned i=0;i<3;i++){
+  c->position[i]=(float)(a->position[i]+((double)b->position[i]-a->position[i])*alpha);
+  c->projection[i]=(float)(a->projection[i]+((double)b->projection[i]-a->projection[i])*alpha);
+  if(!isfinite(c->position[i])||!isfinite(c->projection[i]))return EDOM;
+ }
+ int e=ssx3_pose_sample_quaternion(a->orientation,b->orientation,alpha,c->orientation);if(e)return e;
+ ssx3_native_game_camera_update_view(c,basis);
+ for(unsigned i=0;i<3;i++)c->reference_vector[i]=c->view[4*i+2];
+ c->reference_vector[3]=0;return 0;
+}
+int ssx3_game_view_snapshot_blend(const struct ssx3_game_view_snapshot *a,const struct ssx3_game_view_snapshot *b,
+ const float basis[16],float alpha,struct ssx3_game_view_snapshot *out)
+{
+ if(!a||!b||!basis||!out||!a->count||a->count>2||!isfinite(alpha)||alpha<0||alpha>1)return EINVAL;
+ if(a->count!=b->count)return ESTALE;
+ struct ssx3_game_view_snapshot result=*b;
+ for(unsigned i=0;i<b->count;i++){
+  if(a->controller[i]!=b->controller[i]||memcmp(a->viewport[i],b->viewport[i],sizeof a->viewport[i])||
+     memcmp(a->camera[i].target_projection,b->camera[i].target_projection,sizeof a->camera[i].target_projection))return ESTALE;
+  int e=sample_camera(&a->camera[i],&b->camera[i],basis,alpha,&result.camera[i]);if(e)return e;
+ }
+ *out=result;return 0;
+}
+static int history_sample(const struct ssx3_game_view_history *history,uint64_t elapsed,int source,uint32_t rate,struct ssx3_game_view_presentation_time *out)
+{
+ if(!history||!out||history->count>3||(rate!=60&&rate!=90))return EINVAL;
+ const uint64_t second=1000000000;
+ __uint128_t time=(__uint128_t)elapsed*rate;
+ uint64_t delay=rate==90?2*second:second;
+ if(history->count<2||time<delay)return EAGAIN;
+ time-=delay;
+ __uint128_t latest=(__uint128_t)history->elapsed[history->count-1]*rate;
+ if(time>latest){
+  if(!source&&time-latest>second)return EAGAIN;
+  time=latest;
+ }
+ unsigned i=1;
+ while(i<history->count&&time>(__uint128_t)history->elapsed[i]*rate)++i;
+ if(i==history->count||time<(__uint128_t)history->elapsed[i-1]*rate)return EAGAIN;
+ uint64_t span=history->elapsed[i]-history->elapsed[i-1];
+ if(!span||history->elapsed[i]<history->elapsed[i-1])return EILSEQ;
+ float alpha=(float)((double)(time-(__uint128_t)history->elapsed[i-1]*rate)/((double)span*rate));
+ const struct ssx3_game_view_snapshot *a=&history->frames[i-1],*b=&history->frames[i];
+ if(a->count!=b->count||!a->count||a->count>2)return EILSEQ;
+ struct ssx3_game_view_presentation_time sample={.views=*b,.step=(uint64_t)(time/second),
+  .alpha=(float)((double)(time%second)/(double)second)};
+ sample.source_ns=history->elapsed[(time+rate-1)/rate>=history->elapsed[i]?i:i-1];
+ for(unsigned j=0;j<b->count;j++){
+  int e=sample_camera(&a->camera[j],&b->camera[j],history->basis,alpha,&sample.views.camera[j]);if(e)return e;
+ }
+ *out=sample;return 0;
+}
+int ssx3_game_view_history_sample(const struct ssx3_game_view_history *history,uint64_t elapsed,struct ssx3_game_view_presentation_time *out)
+{
+ return history_sample(history,elapsed,0,90,out);
+}
+int ssx3_game_view_history_frame_rate(const struct ssx3_game_view_history *history,uint64_t elapsed,int source,
+ uint32_t rate,uint64_t completed,uint64_t live_step,uint64_t live_camera_ns,struct ssx3_game_view_presentation_time *out)
+{
+ if(!out)return EINVAL;
+ struct ssx3_game_view_presentation_time sample;
+ if(source&&live_step&&(rate==60||rate==90)){
+  __uint128_t floor=((__uint128_t)live_step*1000000000u+rate-1)/rate;
+  if(floor<live_camera_ns)floor=live_camera_ns;
+  floor+=rate==90?22222223u:16666667u;
+  if(floor>UINT64_MAX)return EOVERFLOW;
+  if(elapsed<floor)elapsed=(uint64_t)floor;
+ }
+ int e=history_sample(history,elapsed,source,rate,&sample);if(e)return e;
+ if(!sample.step||sample.step>=completed||completed-sample.step>2||
+    sample.step<live_step||sample.source_ns<live_camera_ns)return EAGAIN;
+ *out=sample;return 0;
+}
+
+int ssx3_game_view_history_frame(const struct ssx3_game_view_history *history,uint64_t elapsed,int source,
+ uint64_t completed,uint64_t live_step,uint64_t live_camera_ns,struct ssx3_game_view_presentation_time *out)
+{
+ return ssx3_game_view_history_frame_rate(history,elapsed,source,90,completed,live_step,live_camera_ns,out);
 }

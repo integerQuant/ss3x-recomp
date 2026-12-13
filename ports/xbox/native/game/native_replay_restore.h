@@ -15,12 +15,15 @@ struct ssx3_replay_restore_scope {
  const void *owner;
  int (*cancel)(void *,struct ssx3_sound_cancel_outcome *);
  void *cancel_context;
- unsigned restore_users,cancelling;
+ struct ssx3_replay_timed_seek *timed_seek;
+ const struct ssx3_replay_frame *timed_frame;
+ unsigned restore_users,cancelling,views_only;
 };
 enum ssx3_replay_source_frame {SSX3_REPLAY_SOURCE_STREAM=1,SSX3_REPLAY_SOURCE_UI,SSX3_REPLAY_SOURCE_SIMULATION};
 int ssx3_replay_restore_frame_enter(struct ssx3_native_gameplay_state *,struct ssx3_native_actor_operation *,enum ssx3_replay_source_frame);
 int ssx3_replay_restore_frame_leave(struct ssx3_native_gameplay_state *,struct ssx3_native_actor_operation *);
 int ssx3_replay_restore_admit_frame(const struct ssx3_native_gameplay_state *);
+int ssx3_replay_view_scope_begin(struct ssx3_replay_restore_scope *,struct ssx3_native_gameplay_state *,const void *);
 int ssx3_replay_restore_scope_begin(struct ssx3_replay_restore_scope *,struct ssx3_native_gameplay_state *,const void *);
 int ssx3_replay_restore_scope_set_cancel(struct ssx3_replay_restore_scope *,int (*)(void *,struct ssx3_sound_cancel_outcome *),void *);
 int ssx3_replay_restore_scope_cancel(struct ssx3_replay_restore_scope *,int *);

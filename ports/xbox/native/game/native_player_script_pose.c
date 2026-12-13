@@ -1,5 +1,6 @@
 #include "native_player_script.h"
 #include "native_player_owner.h"
+#include "native_player_step.h"
 #include "native_renderer_owner.h"
 #include "native_renderer_numeric.h"
 #include "native_animation_pose_math.h"
@@ -40,6 +41,7 @@ int ssx3_player_script_enter_pose(struct ssx3_player_script *o,
 {
  if(!o||!o->player||!o->world||!refinement||!half)return EINVAL;
  struct ssx3_player *p=o->player;
+ int history_error=ssx3_player_physics_discontinuity(p);if(history_error)return history_error;
  ssx3_native_project_vector(p->motion.position,o->event_position,o->relative_matrix);
  float q[4],axis[4],result[4],cosine,sine;
  float c=ssx3_native_original_add_f32(o->event_rotation[0],o->rotation[0]);

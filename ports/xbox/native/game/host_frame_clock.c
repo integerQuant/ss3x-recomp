@@ -176,13 +176,13 @@ ssx3_frame_clock_outcome ssx3_host_frame_clock_pause(ssx3_host_frame_clock *p){
     if(p->state.paused)return leave(p,result(SSX3_FRAME_CLOCK_STATE));
     p->state.paused=1;return leave(p,result(SSX3_FRAME_CLOCK_OK));
 }
-static ssx3_frame_clock_outcome restart(ssx3_host_frame_clock *p,const ssx3_frame_clock_prepared *prepared){
+static ssx3_frame_clock_outcome restart(ssx3_host_frame_clock *p,const ssx3_frame_clock_prepared *prepared,unsigned paused){
     if(p->state.pending||p->state.active_alarms)return leave(p,result(SSX3_FRAME_CLOCK_BUSY));
     uint64_t whole,rem;ssx3_frame_clock_outcome r=rate(prepared,&whole,&rem);if(r.code)return leave(p,r);
     if(p->state.epoch==UINT64_MAX)return leave(p,result(SSX3_FRAME_CLOCK_RANGE));
     uint64_t t;r=now(&t);if(r.code)return leave(p,r);
     if(t<p->last_ns)return leave(p,result(SSX3_FRAME_CLOCK_RANGE));
-    p->state.epoch++;p->state.origin_ns=t;p->state.next_schedule_index=1;p->state.paused=0;
+    p->state.epoch++;p->state.origin_ns=t;p->state.next_schedule_index=1;p->state.paused=paused;
     p->state.prepared=*prepared;p->period_whole=whole;p->period_remainder=rem;p->last_ns=t;
     return leave(p,result(SSX3_FRAME_CLOCK_OK));
 }
@@ -190,10 +190,13 @@ ssx3_frame_clock_outcome ssx3_host_frame_clock_resume(ssx3_host_frame_clock *p){
     ssx3_frame_clock_outcome r=enter(p);if(r.code)return r;
     if(p->state.pending||p->state.active_alarms)return leave(p,result(SSX3_FRAME_CLOCK_BUSY));
     if(!p->state.paused)return leave(p,result(SSX3_FRAME_CLOCK_STATE));
-    return restart(p,&p->state.prepared);
+    return restart(p,&p->state.prepared,0);
 }
 ssx3_frame_clock_outcome ssx3_host_frame_clock_reset(ssx3_host_frame_clock *p,const ssx3_frame_clock_prepared *prepared){
-    ssx3_frame_clock_outcome r=enter(p);if(r.code)return r;return restart(p,prepared);
+    ssx3_frame_clock_outcome r=enter(p);if(r.code)return r;return restart(p,prepared,0);
+}
+ssx3_frame_clock_outcome ssx3_host_frame_clock_set_rate(ssx3_host_frame_clock *p,const ssx3_frame_clock_prepared *prepared){
+    ssx3_frame_clock_outcome r=enter(p);if(r.code)return r;return restart(p,prepared,p->state.paused);
 }
 ssx3_frame_clock_outcome ssx3_host_frame_clock_destroy(ssx3_host_frame_clock **owner){
     if(!owner)return result(SSX3_FRAME_CLOCK_ARGUMENT);

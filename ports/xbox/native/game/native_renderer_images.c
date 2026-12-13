@@ -106,7 +106,7 @@ enum ssx3_vk_status ssx3_native_texture_select_image(struct ssx3_native_texture 
   !image||image->original_self!=image||image->owner!=t->context||
   image->owner_cookie!=t->context->owner_cookie||!image->image||!image->view||!image->memory||
   image->levels!=1||image->width!=t->image->width||image->height!=t->image->height||
-  image->format!=t->image->format||image->aspect!=t->image->aspect)return SSX3_VK_ARGUMENT;
+  image->format!=t->image->format||image->aspect!=t->image->aspect||image->samples!=t->image->samples)return SSX3_VK_ARGUMENT;
  if(t->image==image)return SSX3_VK_OK;
  if(t->context->command_state!=SSX3_VK_IDLE||t->context->submission_in_use)return SSX3_VK_BUSY;
  /* Adopted one-level surfaces borrow the actual image view. No owned view or
@@ -139,6 +139,7 @@ enum ssx3_vk_status ssx3_native_texture_finish(struct ssx3_native_texture *t)
         }
         if (context->command_state != SSX3_VK_IDLE ||
             context->completed < t->upload.submission) return SSX3_VK_NOT_READY;
+        ssx3_vk_transfer_broadcast_complete(&t->upload);
         t->image->layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
         t->image->layout_known = 1;
         t->upload.active = 0; t->upload_pending = 0;
@@ -275,7 +276,7 @@ unsigned ssx3_native_texture_references(const struct ssx3_native_texture *t)
 struct ssx3_vk_context *ssx3_native_texture_context(struct ssx3_native_texture *t)
 { return t->context; }
 struct ssx3_vk_image *ssx3_native_texture_image(struct ssx3_native_texture *t)
-{ return t->image; }
+{ return ssx3_vk_image_resolved(t->image); }
 struct ssx3_vk_image *ssx3_native_surface_image(struct ssx3_native_surface *s)
 { return s->texture->image; }
 struct ssx3_native_texture *ssx3_native_surface_texture(struct ssx3_native_surface *s)
@@ -286,3 +287,55 @@ unsigned ssx3_native_surface_level(const struct ssx3_native_surface *s)
 { return s->level; }
 const struct ssx3_vk_error *ssx3_native_texture_error(const struct ssx3_native_texture *t)
 { return &t->first_failure; }
+
+int ssx3_native_surface_batch_clear(const struct ssx3_native_surface *s)
+{
+ if(!s||!s->leases||s->level||!s->texture||owner(s->texture))return 0;
+ const struct ssx3_native_texture *t=s->texture;
+ const struct ssx3_vk_image *i=t->image;
+ return i==&t->owned_image&&t->image_created&&!t->upload_failed&&!t->upload_pending&&!t->closing&&
+  i->samples==VK_SAMPLE_COUNT_1_BIT&&!i->resolve&&i->layout_known&&i->layout!=VK_IMAGE_LAYOUT_UNDEFINED&&
+  i->format==VK_FORMAT_R8G8B8A8_UNORM&&(i->usage&VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT)&&(i->usage&VK_IMAGE_USAGE_TRANSFER_DST_BIT);
+}
+enum ssx3_vk_status ssx3_native_targets_change(struct ssx3_vk_context *context,struct ssx3_native_target_change *q)
+{
+ if(!context||context->original_self!=context||!q||q->next_color||q->next_depth||q->switched||q->acquired||q->released||
+    (q->texture&&(q->color||q->depth)))return SSX3_VK_ARGUMENT;
+ if(!pthread_equal(context->creator,pthread_self()))return SSX3_VK_THREAD;
+ if(q->texture&&ssx3_native_texture_context(q->texture)!=context)return SSX3_VK_ARGUMENT;
+ q->width=q->height=q->samples=q->batch_clear=0;
+ struct ssx3_native_surface *slots[]={q->color,q->depth,q->previous_color,q->previous_depth};
+ for(unsigned i=0;i<4;i++)if(slots[i]&&ssx3_native_texture_context(slots[i]->texture)!=context)return SSX3_VK_ARGUMENT;
+ enum ssx3_vk_status e=SSX3_VK_OK;
+ if(q->texture)e=ssx3_native_texture_level_acquire(q->texture,0,&q->next_color);
+ else if(q->color){
+  e=ssx3_native_surface_retain(q->color);
+  if(!e)q->next_color=q->color;
+ }
+ if(e)return e;
+ if(q->next_color){
+  ++q->acquired;
+  struct ssx3_vk_image *image=ssx3_native_surface_image(q->next_color);
+  unsigned level=ssx3_native_surface_level(q->next_color);
+  if(!image||image->owner!=context||level>=image->levels||level>=32)return SSX3_VK_ARGUMENT;
+  q->width=image->width>>level;q->height=image->height>>level;q->samples=(uint32_t)image->samples;
+  q->batch_clear=q->texture&&ssx3_native_surface_batch_clear(q->next_color);
+  if(!q->width)q->width=1;
+  if(!q->height)q->height=1;
+ }
+ if(q->depth){
+  e=ssx3_native_surface_retain(q->depth);if(e)return e;
+  q->next_depth=q->depth;++q->acquired;
+ }
+ q->switched=1;
+ if(q->previous_color){
+  e=ssx3_native_surface_release(&q->previous_color);
+  if(!q->previous_color)++q->released;
+ }
+ if(q->previous_depth){
+  enum ssx3_vk_status depth=ssx3_native_surface_release(&q->previous_depth);
+  if(!q->previous_depth)++q->released;
+  if(!e)e=depth;
+ }
+ return e;
+}

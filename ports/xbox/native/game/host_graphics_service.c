@@ -42,7 +42,8 @@ struct ssx3_host_graphics_service {
  ssx3_host_graphics_jobs *queue;
  struct ssx3_vk_context *shared;
  ssx3_host_graphics_factory *factory;
- ssx3_host_graphics_resource *resource;
+ ssx3_host_graphics_resource *resources[2];
+ unsigned selected,change_active,change_ready,change_old,change_cancelled;uint64_t change_cancel_generation,change_old_generation;struct ssx3_host_graphics_configuration change_request;struct ssx3_host_graphics_outcome change_error;
  unsigned char *scratch;
  struct service_job jobs[SSX3_GRAPHICS_JOBS_MAX_CAPACITY];
  const struct ssx3_loading_registration *loading;
@@ -123,7 +124,8 @@ static int valid_request(ssx3_host_graphics_service *s,const ssx3_graphics_job_r
   if(!s->resource_generation||r->parent_generation!=s->factory_generation||r->resource_generation!=s->resource_generation)return 0;
   break;
  case SSX3_GRAPHICS_SERVICE_DESTROY_RESOURCE:
-  if(!s->resource_generation||r->parent_generation!=s->factory_generation||r->resource_generation!=s->resource_generation)return 0;
+  if(r->parent_generation!=s->factory_generation||!r->resource_generation||
+     (r->resource_generation!=s->resource_generation&&!(s->change_cancelled&&(r->resource_generation==s->change_old_generation||r->resource_generation==s->change_cancel_generation))))return 0;
   break;
  case SSX3_GRAPHICS_SERVICE_DESTROY_FACTORY:
   if(!s->factory_generation||r->parent_generation!=s->factory_generation||r->resource_generation)return 0;
@@ -137,7 +139,7 @@ struct ssx3_graphics_service_outcome ssx3_host_graphics_service_create(
  ssx3_host_graphics_service **slot,const struct ssx3_graphics_service_options *o) {
  if(!slot||*slot||!o)return outcome(SSX3_GRAPHICS_SERVICE_ARGUMENT);
  if(!main_thread())return outcome(SSX3_GRAPHICS_SERVICE_THREAD);
- if(o->version!=1||o->factory.maximum_resources!=1||o->queue.views_per_job<2 ||
+ if(o->version!=1||(!o->factory.maximum_resources||o->factory.maximum_resources>2)||o->queue.views_per_job<2 ||
  o->queue.capacity>SSX3_HOST_GRAPHICS_FACTORY_VIEWS||
  o->queue.result_bytes_per_job<UINT64_C(640)*480*4||o->queue.result_bytes_per_job>SIZE_MAX||next_generation==UINT64_MAX)
  return outcome(SSX3_GRAPHICS_SERVICE_RANGE);
@@ -199,8 +201,8 @@ static size_t execute_loading(ssx3_host_graphics_service *s,const ssx3_graphics_
   }
   retain_job(s,j,r,1);if(r->code){f.code=SSX3_HOST_GRAPHICS_STATE;j->loading_outcome=f;reg->publish(reg->opaque,reg,j->token,&w->ticket,&j->loading_receipt,&f);return 0;}
   j->loading_started=1;
-  f=ssx3_host_graphics_factory_loading_opcode(s->factory,s->resource,reg,j->token,j->prepared,j->materials,&j->loading_receipt);
- }else f=ssx3_host_graphics_factory_loading_resume(s->factory,s->resource,reg,j->token,&j->loading_receipt);
+  f=ssx3_host_graphics_factory_loading_opcode(s->factory,s->resources[s->selected],reg,j->token,j->prepared,j->materials,&j->loading_receipt);
+ }else f=ssx3_host_graphics_factory_loading_resume(s->factory,s->resources[s->selected],reg,j->token,&j->loading_receipt);
  j->loading_outcome=f;
  if(f.code==SSX3_HOST_GRAPHICS_BUSY||f.backend_status==SSX3_GPU_GL_TIMEOUT){j->pending=1;return 0;}
  j->pending=0;effect_report(r,f);if(f.code)failure(r,f);
@@ -210,7 +212,7 @@ static size_t execute_loading(ssx3_host_graphics_service *s,const ssx3_graphics_
  receipt->job_generation=w->ticket.job_generation;receipt->queue_slot=w->ticket.slot;
  if(!f.code&&j->prepared->opcode==SSX3_LOADING_PRESENT_PREVIOUS){
   struct ssx3_host_graphics_view *v=&j->source_view;
-  f=ssx3_host_graphics_factory_loading_transport_retain(s->factory,s->resource,reg,j->token,v);
+  f=ssx3_host_graphics_factory_loading_transport_retain(s->factory,s->resources[s->selected],reg,j->token,v);
   size_t copied=0,expected=f.code?0:v->bytes;
   uint32_t source_width=v->width,source_height=v->height,source_stride=v->row_stride;
   if(!f.code&&expected>s->options.queue.result_bytes_per_job)r->code=SSX3_GRAPHICS_SERVICE_RANGE;
@@ -255,11 +257,11 @@ static size_t execute(ssx3_host_graphics_service *s,const ssx3_graphics_job_work
   s->factory_generation=info.generation;retain_job(s,j,r,0);break;
  }
  case SSX3_GRAPHICS_SERVICE_CREATE_RESOURCE:{
-  if(s->resource){r->code=SSX3_GRAPHICS_SERVICE_STATE;break;}
+  if(s->resources[s->selected]){r->code=SSX3_GRAPHICS_SERVICE_STATE;break;}
   struct ssx3_host_graphics_configuration request={q->arguments[0],q->arguments[1],(VkFormat)q->arguments[2],(VkFormat)q->arguments[3],(VkSampleCountFlagBits)q->arguments[4]};
-  f=ssx3_host_graphics_factory_resource_create(s->factory,&s->resource,&request);effect_report(r,f);
-  if(f.code){j->partial_resource=s->resource!=NULL;break;}
-  f=ssx3_host_graphics_factory_resource_info(s->factory,s->resource,&ri);
+  f=ssx3_host_graphics_factory_resource_create(s->factory,&s->resources[s->selected],&request);effect_report(r,f);
+  if(f.code){j->partial_resource=s->resources[s->selected]!=NULL;break;}
+  f=ssx3_host_graphics_factory_resource_info(s->factory,s->resources[s->selected],&ri);
   if(f.code){j->partial_resource=1;break;}
   s->resource_generation=ri.resource_generation;retain_job(s,j,r,1);break;
  }
@@ -267,18 +269,18 @@ static size_t execute(ssx3_host_graphics_service *s,const ssx3_graphics_job_work
   struct ssx3_host_graphics_clear clear={0};clear.color_index=q->arguments[0];
   for(unsigned n=0;n<4;n++)clear.rgba[n]=(unsigned char)(q->arguments[1]>>(n*8));
   clear.depth=1.0;clear.stencil=q->arguments[2];
-  f=ssx3_host_graphics_factory_clear(s->factory,s->resource,&clear);effect_report(r,f);
+  f=ssx3_host_graphics_factory_clear(s->factory,s->resources[s->selected],&clear);effect_report(r,f);
   if(!f.code)retain_job(s,j,r,1);
   break;
  }
  case SSX3_GRAPHICS_SERVICE_CLEAR_DEPTH:{
-  f=ssx3_host_graphics_factory_clear_depth(s->factory,s->resource,q->arguments[0]);effect_report(r,f);
+  f=ssx3_host_graphics_factory_clear_depth(s->factory,s->resources[s->selected],q->arguments[0]);effect_report(r,f);
   if(!f.code)retain_job(s,j,r,1);
   break;
  }
  case SSX3_GRAPHICS_SERVICE_PRESENT_IMAGE:{
   if(!j->parent.lease_id){retain_job(s,j,r,1);if(r->code)break;}
-  f=ssx3_host_graphics_factory_present_acquire(s->factory,s->resource,q->arguments[0],&j->image_loan);
+  f=ssx3_host_graphics_factory_present_acquire(s->factory,s->resources[s->selected],q->arguments[0],&j->image_loan);
   if(j->image_loan.surface&&f.backend_status==SSX3_GPU_GL_TIMEOUT){j->pending=1;j->work=*w;return 0;}
   j->pending=0;effect_report(r,f);if(f.code)break;
   r->resource_generation=s->resource_generation;set64(&r->values[7],s->factory_generation);
@@ -286,10 +288,10 @@ static size_t execute(ssx3_host_graphics_service *s,const ssx3_graphics_job_work
   break;
  }
  case SSX3_GRAPHICS_SERVICE_READBACK:{
-  f=ssx3_host_graphics_factory_readback(s->factory,s->resource,q->arguments[0]);effect_report(r,f);
+  f=ssx3_host_graphics_factory_readback(s->factory,s->resources[s->selected],q->arguments[0]);effect_report(r,f);
   if(f.code)break;
   struct ssx3_host_graphics_view *v=&j->source_view;
-  f=ssx3_host_graphics_factory_retain(s->factory,s->resource,q->arguments[0]+1,v);
+  f=ssx3_host_graphics_factory_retain(s->factory,s->resources[s->selected],q->arguments[0]+1,v);
   if(f.code)break;
   size_t copied=0, expected=v->bytes;
   if(expected>s->options.queue.result_bytes_per_job){r->code=SSX3_GRAPHICS_SERVICE_RANGE;}
@@ -306,7 +308,7 @@ static size_t execute(ssx3_host_graphics_service *s,const ssx3_graphics_job_work
    r->cleanup_sdk_error=0;r->cleanup_sdk_error_valid=0;return 0;
   }
   if(f.code||r->code||copied!=expected){if(f.code)failure(r,f);else if(!r->code)r->code=SSX3_GRAPHICS_SERVICE_STATE;return 0;}
-  f=ssx3_host_graphics_factory_resource_info(s->factory,s->resource,&ri);
+  f=ssx3_host_graphics_factory_resource_info(s->factory,s->resources[s->selected],&ri);
   if(f.code)break;
   retain_job(s,j,r,1);if(r->code)return 0;
   j->metadata.service_generation=s->generation;j->metadata.factory_generation=s->factory_generation;
@@ -321,9 +323,18 @@ static size_t execute(ssx3_host_graphics_service *s,const ssx3_graphics_job_work
   return copied;
  }
  case SSX3_GRAPHICS_SERVICE_DESTROY_RESOURCE:
-  if(s->resource_holds){r->code=SSX3_GRAPHICS_SERVICE_BUSY;break;}
-  f=ssx3_host_graphics_factory_resource_destroy(s->factory,&s->resource);effect_report(r,f);
-  if(!s->resource)s->resource_generation=0;
+  if(s->resource_holds||(s->change_active&&!s->change_cancelled)){r->code=SSX3_GRAPHICS_SERVICE_BUSY;break;}
+  if(s->change_cancelled&&s->resources[1u-s->selected]){
+   f=ssx3_host_graphics_factory_resource_destroy(s->factory,&s->resources[1u-s->selected]);effect_report(r,f);
+   if(!s->resources[1u-s->selected])r->values[1]|=1u;
+   if(f.code)break;
+  }
+  if(s->resources[s->selected]){
+   f=ssx3_host_graphics_factory_resource_destroy(s->factory,&s->resources[s->selected]);effect_report(r,f);
+   if(!s->resources[s->selected]){s->resource_generation=0;r->values[1]|=2u;}
+   if(f.code)break;
+  }
+  if(s->change_cancelled){s->change_active=s->change_ready=s->change_cancelled=0;s->change_cancel_generation=s->change_old_generation=0;memset(&s->change_error,0,sizeof s->change_error);}
   break;
  case SSX3_GRAPHICS_SERVICE_DESTROY_FACTORY:
   f=ssx3_host_graphics_factory_destroy(&s->factory);effect_report(r,f);
@@ -334,17 +345,17 @@ static size_t execute(ssx3_host_graphics_service *s,const ssx3_graphics_job_work
  r->resource_generation=s->resource_generation;set64(&r->values[7],s->factory_generation);
  return 0;
 }
-static ssx3_graphics_job_cleanup retire_job(ssx3_host_graphics_service *s,struct service_job *j) {
+static ssx3_graphics_job_cleanup retire_job(ssx3_host_graphics_service *s,struct service_job *j,struct ssx3_host_graphics_outcome *current) {
  ssx3_graphics_job_cleanup c={0};struct ssx3_host_graphics_outcome f={0};unsigned native_cleanup=0;
- if(j->result_view.lease_generation||j->external||j->image_exposed){c.code=SSX3_GRAPHICS_SERVICE_BUSY;return c;}
+ if(j->result_view.lease_generation||j->external||j->image_exposed){c.code=SSX3_GRAPHICS_SERVICE_BUSY;current->code=SSX3_HOST_GRAPHICS_BUSY;return c;}
  if(j->image_loan.surface){f=ssx3_host_graphics_factory_present_release(s->factory,&j->image_loan);if(f.code)goto failed;}
  if(j->source_view.lease_id){f=ssx3_host_graphics_factory_release(s->factory,&j->source_view);if(f.code)goto failed;}
- if(j->loading_started){native_cleanup=1;f=ssx3_host_graphics_factory_loading_discard(s->factory,s->resource,s->loading,j->token);if(f.code)goto failed;j->loading_started=0;}
+ if(j->loading_started){native_cleanup=1;f=ssx3_host_graphics_factory_loading_discard(s->factory,s->resources[s->selected],s->loading,j->token);if(f.code)goto failed;j->loading_started=0;}
  if(j->parent.lease_id){f=ssx3_host_graphics_factory_release_parent(s->factory,&j->parent);if(f.code)goto failed;}
  if(j->resource_hold){j->resource_hold=0;s->resource_holds--;}
  if(j->partial_resource){
-  native_cleanup=1;f=ssx3_host_graphics_factory_resource_destroy(s->factory,&s->resource);
-  if(!s->resource){j->partial_resource=0;s->resource_generation=0;}
+  native_cleanup=1;f=ssx3_host_graphics_factory_resource_destroy(s->factory,&s->resources[s->selected]);
+  if(!s->resources[s->selected]){j->partial_resource=0;s->resource_generation=0;}
   if(f.code)goto failed;
  }
  if(j->partial_factory){
@@ -354,6 +365,7 @@ static ssx3_graphics_job_cleanup retire_job(ssx3_host_graphics_service *s,struct
  }
  c.consumed=1;return c;
 failed:
+ *current=f;
  c.code=0x100u+(uint32_t)f.code;c.stage=native_cleanup?SSX3_GPU_GL_DELETE:SSX3_GPU_GL_RELEASE;
  if(native_cleanup&&f.cause.has_retirement_result){
   c.stage=SSX3_GPU_GL_WAIT;c.sdk_error=f.cause.retirement_result;c.sdk_error_valid=1;
@@ -371,24 +383,25 @@ struct ssx3_graphics_service_outcome ssx3_host_graphics_service_import_initial(
  ssx3_host_graphics_service*s,uint64_t factory,uint64_t resource,uint32_t color,const void*rgba,size_t bytes){
  if(!s||!rgba)return outcome(SSX3_GRAPHICS_SERVICE_ARGUMENT);
  if(!owner(s))return outcome(SSX3_GRAPHICS_SERVICE_THREAD);
- if(s->closing||s->cleanup_only||s->reset_failed||!s->factory||!s->resource||s->loading||
+ if(s->closing||s->cleanup_only||s->reset_failed||!s->factory||!s->resources[s->selected]||s->loading||
     factory!=s->factory_generation||resource!=s->resource_generation)return outcome(SSX3_GRAPHICS_SERVICE_STALE);
- return factory_out(ssx3_host_graphics_factory_import_initial(s->factory,s->resource,color,rgba,bytes));
+ return factory_out(ssx3_host_graphics_factory_import_initial(s->factory,s->resources[s->selected],color,rgba,bytes));
 }
-struct ssx3_graphics_service_outcome ssx3_host_graphics_service_pump(ssx3_host_graphics_service *s,struct ssx3_graphics_service_progress *out) {
+static struct ssx3_graphics_service_outcome service_pump(ssx3_host_graphics_service *s,struct ssx3_graphics_service_progress *out,unsigned retire_only) {
  if(!s||!out)return outcome(SSX3_GRAPHICS_SERVICE_ARGUMENT);
  if(!owner(s))return outcome(SSX3_GRAPHICS_SERVICE_THREAD);
  if(s->cleanup_only)return outcome(SSX3_GRAPHICS_SERVICE_STATE);
  ssx3_graphics_job_work w={0};ssx3_graphics_jobs_outcome q={0};struct service_job *pending=NULL;
  for(unsigned n=0;n<s->options.queue.capacity;n++)if(s->jobs[n].pending){pending=&s->jobs[n];break;}
- if(pending)w=pending->work;else q=ssx3_host_graphics_jobs_owner_next(s->queue,&w);
+ if(pending&&retire_only)return outcome(SSX3_GRAPHICS_SERVICE_BUSY);
+ if(pending)w=pending->work;else q=retire_only?ssx3_host_graphics_jobs_owner_retire(s->queue,&w):ssx3_host_graphics_jobs_owner_next(s->queue,&w);
  if(q.code==SSX3_GRAPHICS_JOBS_EMPTY||q.code==SSX3_GRAPHICS_JOBS_CLOSED){memset(out,0,sizeof(*out));return outcome(SSX3_GRAPHICS_SERVICE_OK);}
  if(q.code)return queue_out(q);
  struct ssx3_graphics_service_progress p={0};p.worked=1;p.kind=w.kind;p.ticket=w.ticket;p.operation=w.request.operation;
  struct service_job *j=&s->jobs[w.ticket.slot];
  if(w.kind==SSX3_GRAPHICS_JOB_RETIRE){
-  ssx3_graphics_job_cleanup c={0};
-  if(j->active){if(!same_ticket(&j->ticket,&w.ticket))return outcome(SSX3_GRAPHICS_SERVICE_STALE);c=retire_job(s,j);}
+  ssx3_graphics_job_cleanup c={0};struct ssx3_host_graphics_outcome current={0};
+  if(j->active){if(!same_ticket(&j->ticket,&w.ticket))return outcome(SSX3_GRAPHICS_SERVICE_STALE);c=retire_job(s,j,&current);}
   else {c.consumed=1; /* genuine QUEUED cancellation performed no SDK work */
    /* Queue cancellation has no native execution to resolve. Exact source
     * slot + acquired CANCELLED producer result + positive ACK are checked by
@@ -404,7 +417,13 @@ struct ssx3_graphics_service_outcome ssx3_host_graphics_service_pump(ssx3_host_g
     if(rc!=SSX3_LOADING_REGISTRY_OK){fprintf(stderr,"SSX3_LOADING_FIRST_REFUSAL stage=retire predicate=original_sealed_slot actual=%u required=0\n",(unsigned)rc);return outcome(SSX3_GRAPHICS_SERVICE_STALE);}}
    memset(j,0,sizeof(*j));
   }
-  p.result=w.result;*out=p;return queue_out(q);
+  p.result=w.result;*out=p;
+  struct ssx3_graphics_service_outcome result=queue_out(q);
+  if(retire_only&&q.code==SSX3_GRAPHICS_JOBS_CLEANUP&&!q.consumed&&
+     (current.code==SSX3_HOST_GRAPHICS_BUSY||current.backend_status==SSX3_GPU_GL_BUSY||current.backend_status==SSX3_GPU_GL_TIMEOUT)){
+   result.code=SSX3_GRAPHICS_SERVICE_BUSY;result.factory=current;
+  }
+  return result;
  }
  if(j->active&&!pending)return outcome(SSX3_GRAPHICS_SERVICE_STATE);
  j->active=1;j->ticket=w.ticket;
@@ -420,6 +439,8 @@ struct ssx3_graphics_service_outcome ssx3_host_graphics_service_pump(ssx3_host_g
  if(!p.result.code&&j->image_loan.surface){j->present_ready=1;p.image_retained=1;}
  *out=p;return outcome(SSX3_GRAPHICS_SERVICE_OK);
 }
+struct ssx3_graphics_service_outcome ssx3_host_graphics_service_pump(ssx3_host_graphics_service *s,struct ssx3_graphics_service_progress *out)
+{return service_pump(s,out,0);}
 struct ssx3_graphics_service_outcome ssx3_host_graphics_service_owner_wait(ssx3_host_graphics_service *s,uint32_t ms) {
  if(!s)return outcome(SSX3_GRAPHICS_SERVICE_ARGUMENT);
  if(!owner(s))return outcome(SSX3_GRAPHICS_SERVICE_THREAD);
@@ -491,9 +512,9 @@ struct ssx3_graphics_service_outcome ssx3_host_graphics_service_get_state(ssx3_h
   struct ssx3_host_graphics_outcome dq=ssx3_host_graphics_factory_device_state(s->factory,&di);
   if(!dq.code){st.device_info_valid=1;st.device_command_state=di.command_state;st.device_lost=di.device_lost;st.device_texture_pending=di.texture_pending;}
  }
- if(s->factory&&s->resource){
+ if(s->factory&&s->resources[s->selected]){
   struct ssx3_host_graphics_resource_info ri={0};
-  struct ssx3_host_graphics_outcome q=ssx3_host_graphics_factory_resource_info(s->factory,s->resource,&ri);
+  struct ssx3_host_graphics_outcome q=ssx3_host_graphics_factory_resource_info(s->factory,s->resources[s->selected],&ri);
   if(!q.code&&ri.factory_generation==s->factory_generation&&ri.resource_generation==s->resource_generation){
    st.resource_info_valid=1;st.resource_ready=ri.ready;st.resource_closing=ri.closing;
    st.resource_pending_operation=ri.pending_operation;st.resource_pending_submission=ri.pending_submission;
@@ -546,7 +567,8 @@ struct ssx3_graphics_service_outcome ssx3_host_graphics_service_destroy(ssx3_hos
  if(st.queue.active_producers||st.queue.queued||st.queue.claimed||st.queue.done||st.queue.acked||st.queue.retiring||
  st.queue.active_views||st.queue.waiters||st.queue.owner_active||st.resource_holds)return outcome(SSX3_GRAPHICS_SERVICE_BUSY);
  for(uint32_t n=0;n<s->options.queue.capacity;n++)if(s->jobs[n].active)return outcome(SSX3_GRAPHICS_SERVICE_BUSY);
- if(s->resource){struct ssx3_host_graphics_outcome f=ssx3_host_graphics_factory_resource_destroy(s->factory,&s->resource);if(f.code)return factory_out(f);s->resource_generation=0;}
+ if(s->resources[s->selected]){struct ssx3_host_graphics_outcome f=ssx3_host_graphics_factory_resource_destroy(s->factory,&s->resources[s->selected]);if(f.code)return factory_out(f);s->resource_generation=0;}
+ if(s->resources[1u-s->selected]){struct ssx3_host_graphics_outcome f=ssx3_host_graphics_factory_resource_destroy(s->factory,&s->resources[1u-s->selected]);if(f.code)return factory_out(f);}
  if(s->factory){struct ssx3_host_graphics_outcome f=ssx3_host_graphics_factory_destroy(&s->factory);if(f.code)return factory_out(f);s->factory_generation=0;}
  return destroy_queue(s,slot);
 }
@@ -555,7 +577,7 @@ struct ssx3_graphics_service_outcome ssx3_host_graphics_service_resource_acquire
  ssx3_host_graphics_service *s,uint32_t role,ssx3_graphics_service_resource_loan **out) {
  if(!s||!out||*out)return outcome(SSX3_GRAPHICS_SERVICE_ARGUMENT);
  if(!owner(s))return outcome(SSX3_GRAPHICS_SERVICE_THREAD);
- if(s->cleanup_only||s->closing||s->reset_failed||!s->factory||!s->resource)return outcome(SSX3_GRAPHICS_SERVICE_STATE);
+ if(s->cleanup_only||s->closing||s->reset_failed||!s->factory||!s->resources[s->selected])return outcome(SSX3_GRAPHICS_SERVICE_STATE);
  if(!ssx3_host_graphics_service_native_current(s)){
   fprintf(stderr,"SSX3_NATIVE_CURRENT_FIRST_REFUSAL stage=service_resource_acquire predicate=factory_native_current actual=0 required=1\n");
   return outcome(SSX3_GRAPHICS_SERVICE_STATE);
@@ -565,7 +587,7 @@ struct ssx3_graphics_service_outcome ssx3_host_graphics_service_resource_acquire
  unsigned slot=0;while(slot<16&&atomic_load_explicit(&s->loans[slot].live,memory_order_acquire))slot++;
  if(slot==16)return outcome(SSX3_GRAPHICS_SERVICE_RESOURCES);
  struct ssx3_host_graphics_resource_info ri={0};
- struct ssx3_host_graphics_outcome f=ssx3_host_graphics_factory_resource_info(s->factory,s->resource,&ri);
+ struct ssx3_host_graphics_outcome f=ssx3_host_graphics_factory_resource_info(s->factory,s->resources[s->selected],&ri);
  if(f.code)return factory_out(f);
  if(!ri.ready||ri.closing||ri.factory_generation!=s->factory_generation||ri.resource_generation!=s->resource_generation)
   return outcome(SSX3_GRAPHICS_SERVICE_STATE);
@@ -619,13 +641,79 @@ struct ssx3_graphics_service_outcome ssx3_host_graphics_service_resource_release
  return factory_out(f);
 }
 
+struct ssx3_graphics_service_outcome ssx3_host_graphics_service_source_cancel(ssx3_host_graphics_service *s)
+{
+ if(!s)return outcome(SSX3_GRAPHICS_SERVICE_ARGUMENT);
+ if(!owner(s))return outcome(SSX3_GRAPHICS_SERVICE_THREAD);
+ if(!s->owner||*s->owner!=s)return outcome(SSX3_GRAPHICS_SERVICE_STALE);
+ if(s->change_active&&!s->change_cancelled){s->change_cancelled=1;s->change_cancel_generation=s->resource_generation;}
+ return outcome(SSX3_GRAPHICS_SERVICE_OK);
+}
+static int same_configuration(const struct ssx3_host_graphics_configuration *a,const struct ssx3_host_graphics_configuration *b)
+{return a->width==b->width&&a->height==b->height&&a->color_format==b->color_format&&a->depth_format==b->depth_format&&a->samples==b->samples;}
+static struct ssx3_graphics_service_outcome source_receipt(ssx3_host_graphics_service *s,struct ssx3_graphics_service_source_receipt *out)
+{
+ out->ready=s->change_ready;out->selected=s->change_active&&s->selected!=s->change_old;out->pending=s->change_active;
+ struct ssx3_host_graphics_resource_info info={0};
+ struct ssx3_host_graphics_outcome f=ssx3_host_graphics_factory_resource_info(s->factory,s->resources[s->selected],&info);
+ if(!f.code){out->current=info;s->resource_generation=info.resource_generation;}
+ return factory_out(f);
+}
+struct ssx3_graphics_service_outcome ssx3_host_graphics_service_source_change(
+ ssx3_host_graphics_service *s,const struct ssx3_host_graphics_configuration *request,
+ enum ssx3_graphics_service_source_action action,struct ssx3_graphics_service_source_receipt *out)
+{
+ if(!s||!request||!out||(unsigned)action>SSX3_GRAPHICS_SOURCE_FINISH)return outcome(SSX3_GRAPHICS_SERVICE_ARGUMENT);
+ if(!owner(s))return outcome(SSX3_GRAPHICS_SERVICE_THREAD);
+ if(s->cleanup_only||s->closing||s->reset_failed||!s->factory||!s->resources[s->selected])return outcome(SSX3_GRAPHICS_SERVICE_STATE);
+ memset(out,0,sizeof *out);struct ssx3_graphics_service_outcome result=source_receipt(s,out);if(result.code)return result;
+ if(s->loading||s->change_cancelled)return outcome(SSX3_GRAPHICS_SERVICE_BUSY);
+ if(s->change_active&&!same_configuration(request,&s->change_request))return outcome(SSX3_GRAPHICS_SERVICE_BUSY);
+ if(!s->change_active&&action==SSX3_GRAPHICS_SOURCE_FINISH)return outcome(SSX3_GRAPHICS_SERVICE_OK);
+ if(!s->change_active&&action!=SSX3_GRAPHICS_SOURCE_PREPARE)return outcome(SSX3_GRAPHICS_SERVICE_STATE);
+ struct ssx3_graphics_service_progress retired={0};result=service_pump(s,&retired,1);if(result.code)return result;
+ struct ssx3_graphics_service_state st={0};result=ssx3_host_graphics_service_get_state(s,&st);if(result.code)return result;
+ const ssx3_graphics_jobs_state *q=&st.queue;
+ if(q->queued||q->claimed||q->done||q->acked||q->retiring||q->active_views||q->waiters||q->owner_active||
+    (action!=SSX3_GRAPHICS_SOURCE_PREPARE&&(st.resource_holds||st.readback_holds)))return outcome(SSX3_GRAPHICS_SERVICE_BUSY);
+ for(uint32_t n=0;n<s->options.queue.capacity;n++)if(s->jobs[n].active)return outcome(SSX3_GRAPHICS_SERVICE_BUSY);
+ if(action==SSX3_GRAPHICS_SOURCE_PREPARE&&!s->change_active){
+  if(s->options.factory.maximum_resources<2)return outcome(SSX3_GRAPHICS_SERVICE_STATE);
+  if(s->resources[1u-s->selected])return outcome(SSX3_GRAPHICS_SERVICE_BUSY);
+  struct ssx3_host_graphics_plan plan={0};struct ssx3_host_graphics_outcome f=ssx3_host_graphics_factory_plan(request,&plan);if(f.code)return factory_out(f);
+  s->change_active=1;s->change_cancelled=0;s->change_cancel_generation=0;s->change_old_generation=s->resource_generation;s->change_old=s->selected;s->change_request=*request;
+  f=ssx3_host_graphics_factory_resource_create(s->factory,&s->resources[1u-s->selected],request);
+  if(f.code==SSX3_HOST_GRAPHICS_BUSY&&!s->resources[1u-s->selected])s->change_active=0;
+  else{s->change_error=f;if(!f.code)s->change_ready=1;}
+  result=factory_out(f);
+ }
+ if(!result.code&&(action==SSX3_GRAPHICS_SOURCE_SELECT_NEW||action==SSX3_GRAPHICS_SOURCE_SELECT_OLD)){
+  if(action==SSX3_GRAPHICS_SOURCE_SELECT_NEW&&!s->change_ready)result=outcome(SSX3_GRAPHICS_SERVICE_STATE);
+  else{
+   unsigned selected=action==SSX3_GRAPHICS_SOURCE_SELECT_NEW?1u-s->change_old:s->change_old;
+   struct ssx3_host_graphics_resource_info info={0};
+   struct ssx3_host_graphics_outcome f=ssx3_host_graphics_factory_resource_info(s->factory,s->resources[selected],&info);
+   if(f.code)result=factory_out(f);
+   else if(!info.ready||info.closing||info.device_lost||info.gpu_state_uncertain||!info.resource_generation)result=outcome(SSX3_GRAPHICS_SERVICE_STATE);
+   else{s->selected=selected;s->resource_generation=info.resource_generation;out->current=info;}
+  }
+ }
+ if(!result.code&&action==SSX3_GRAPHICS_SOURCE_FINISH){
+  unsigned other=1u-s->selected;
+  if(s->resources[other]){struct ssx3_host_graphics_outcome f=ssx3_host_graphics_factory_resource_destroy(s->factory,&s->resources[other]);result=factory_out(f);}
+  if(!result.code){s->change_active=s->change_ready=s->change_cancelled=0;s->change_cancel_generation=s->change_old_generation=0;memset(&s->change_error,0,sizeof s->change_error);}
+ }
+ if(!result.code&&action==SSX3_GRAPHICS_SOURCE_PREPARE&&s->change_error.code)result=factory_out(s->change_error);
+ struct ssx3_graphics_service_outcome observed=source_receipt(s,out);return result.code?result:observed;
+}
+
 struct ssx3_graphics_service_outcome ssx3_host_graphics_service_reset(
  ssx3_host_graphics_service *s,const struct ssx3_host_graphics_configuration *request,
  struct ssx3_graphics_service_reset_receipt *out){
  if(!s||!request||!out)return outcome(SSX3_GRAPHICS_SERVICE_ARGUMENT);
  if(!owner(s))return outcome(SSX3_GRAPHICS_SERVICE_THREAD);
- if(s->loading)return outcome(SSX3_GRAPHICS_SERVICE_BUSY);
- if(s->cleanup_only||s->closing||s->reset_failed||!s->factory||!s->resource)
+ if(s->loading||s->change_active)return outcome(SSX3_GRAPHICS_SERVICE_BUSY);
+ if(s->cleanup_only||s->closing||s->reset_failed||!s->factory||!s->resources[s->selected])
   return outcome(SSX3_GRAPHICS_SERVICE_STATE);
  struct ssx3_host_graphics_plan plan={0};
  struct ssx3_host_graphics_outcome f=ssx3_host_graphics_factory_plan(request,&plan);
@@ -641,7 +729,7 @@ struct ssx3_graphics_service_outcome ssx3_host_graphics_service_reset(
   return outcome(SSX3_GRAPHICS_SERVICE_BUSY);
  struct ssx3_graphics_service_reset_receipt receipt={0};
  receipt.service_generation=s->generation;receipt.factory_generation=s->factory_generation;
- f=ssx3_host_graphics_factory_resource_info(s->factory,s->resource,&receipt.old_resource);
+ f=ssx3_host_graphics_factory_resource_info(s->factory,s->resources[s->selected],&receipt.old_resource);
  if(f.code)return factory_out(f);
  if(!ssx3_host_graphics_service_native_current(s)){
   fprintf(stderr,"SSX3_NATIVE_CURRENT_FIRST_REFUSAL stage=service_reset predicate=factory_native_current actual=0 required=1\n");
@@ -661,14 +749,14 @@ struct ssx3_graphics_service_outcome ssx3_host_graphics_service_reset(
  /* No old incarnation is admitted once real SDK destruction begins, even
     when its actual failure leaves some objects for explicit final cleanup. */
  s->reset_failed=1;receipt.effects|=16;
- f=ssx3_host_graphics_factory_resource_destroy(s->factory,&s->resource);
- if(!s->resource){receipt.effects|=1;s->resource_generation=0;}
+ f=ssx3_host_graphics_factory_resource_destroy(s->factory,&s->resources[s->selected]);
+ if(!s->resources[s->selected]){receipt.effects|=1;s->resource_generation=0;}
  if(f.code){*out=receipt;return factory_out(f);}
- if(!f.release_consumed||s->resource){*out=receipt;return outcome(SSX3_GRAPHICS_SERVICE_STATE);}
- f=ssx3_host_graphics_factory_resource_create(s->factory,&s->resource,request);
- if(s->resource)receipt.effects|=2;
+ if(!f.release_consumed||s->resources[s->selected]){*out=receipt;return outcome(SSX3_GRAPHICS_SERVICE_STATE);}
+ f=ssx3_host_graphics_factory_resource_create(s->factory,&s->resources[s->selected],request);
+ if(s->resources[s->selected])receipt.effects|=2;
  if(f.code){*out=receipt;return factory_out(f);}
- f=ssx3_host_graphics_factory_resource_info(s->factory,s->resource,&receipt.new_resource);
+ f=ssx3_host_graphics_factory_resource_info(s->factory,s->resources[s->selected],&receipt.new_resource);
  if(f.code){*out=receipt;return factory_out(f);}
  struct ssx3_host_graphics_resource_info *a=&receipt.old_resource,*b=&receipt.new_resource;
  if(!b->ready||b->closing||b->gpu_state_uncertain||!b->resource_generation||
@@ -686,7 +774,7 @@ struct ssx3_graphics_service_outcome ssx3_host_graphics_service_viewport(
  if(!s||!q||!out)return outcome(SSX3_GRAPHICS_SERVICE_ARGUMENT);
  if(!owner(s))return outcome(SSX3_GRAPHICS_SERVICE_THREAD);
  if(s->loading)return outcome(SSX3_GRAPHICS_SERVICE_BUSY);
- if(s->cleanup_only||s->closing||s->reset_failed||!s->resource||!expected||expected!=s->resource_generation)
+ if(s->cleanup_only||s->closing||s->reset_failed||!s->resources[s->selected]||!expected||expected!=s->resource_generation)
   return outcome(SSX3_GRAPHICS_SERVICE_STATE);
  struct ssx3_graphics_service_state st={0};struct ssx3_graphics_service_outcome o=ssx3_host_graphics_service_get_state(s,&st);
  if(o.code)return o;
@@ -694,7 +782,7 @@ struct ssx3_graphics_service_outcome ssx3_host_graphics_service_viewport(
  if(j->active_producers||j->queued||j->claimed||j->done||j->acked||j->retiring||j->active_views||
  j->waiters||j->owner_active||st.readback_holds)return outcome(SSX3_GRAPHICS_SERVICE_BUSY);
  for(uint32_t n=0;n<s->options.queue.capacity;n++)if(s->jobs[n].active)return outcome(SSX3_GRAPHICS_SERVICE_BUSY);
- return factory_out(ssx3_host_graphics_factory_viewport(s->factory,s->resource,q,out));
+ return factory_out(ssx3_host_graphics_factory_viewport(s->factory,s->resources[s->selected],q,out));
 }
 
 struct ssx3_graphics_service_outcome ssx3_host_graphics_service_loading_register(ssx3_host_graphics_service *s,const struct ssx3_loading_registration *reg){
@@ -708,14 +796,14 @@ struct ssx3_graphics_service_outcome ssx3_host_graphics_service_loading_register
  ssx3_graphics_jobs_state queue_state={0};ssx3_graphics_jobs_outcome queue_status=ssx3_host_graphics_jobs_get_state(s->queue,&queue_state);if(queue_status.code)return queue_out(queue_status);
  if(queue_state.active_producers||queue_state.queued||queue_state.claimed||queue_state.done||queue_state.acked||queue_state.retiring||queue_state.active_views||queue_state.waiters||queue_state.owner_active)return outcome(SSX3_GRAPHICS_SERVICE_BUSY);
  for(unsigned n=0;n<s->options.queue.capacity;n++)if(s->jobs[n].active)return outcome(SSX3_GRAPHICS_SERVICE_BUSY);
- struct ssx3_host_graphics_outcome f=ssx3_host_graphics_factory_loading_bind(s->factory,s->resource,reg);if(f.code)return factory_out(f);
+ struct ssx3_host_graphics_outcome f=ssx3_host_graphics_factory_loading_bind(s->factory,s->resources[s->selected],reg);if(f.code)return factory_out(f);
  s->loading=reg;return outcome(SSX3_GRAPHICS_SERVICE_OK);
 }
 struct ssx3_graphics_service_outcome ssx3_host_graphics_service_loading_unregister(ssx3_host_graphics_service *s,const struct ssx3_loading_registration *reg){
  if(!s||!reg)return outcome(SSX3_GRAPHICS_SERVICE_ARGUMENT);if(!owner(s))return outcome(SSX3_GRAPHICS_SERVICE_THREAD);
  if(s->loading!=reg)return outcome(SSX3_GRAPHICS_SERVICE_STALE);
  for(unsigned n=0;n<s->options.queue.capacity;n++)if(s->jobs[n].active)return outcome(SSX3_GRAPHICS_SERVICE_BUSY);
- struct ssx3_host_graphics_outcome f=ssx3_host_graphics_factory_loading_unbind(s->factory,s->resource,reg);if(f.code)return factory_out(f);
+ struct ssx3_host_graphics_outcome f=ssx3_host_graphics_factory_loading_unbind(s->factory,s->resources[s->selected],reg);if(f.code)return factory_out(f);
  s->loading=NULL;return outcome(SSX3_GRAPHICS_SERVICE_OK);
 }
 
@@ -726,7 +814,7 @@ struct ssx3_graphics_service_outcome ssx3_host_graphics_service_loading_discard(
  if(s->loading!=reg||reg->service_generation!=s->generation||reg->factory_generation!=s->factory_generation||reg->resource_generation!=s->resource_generation)return outcome(SSX3_GRAPHICS_SERVICE_STALE);
  struct service_job *j=NULL;for(unsigned n=0;n<s->options.queue.capacity;n++)if(s->jobs[n].active&&s->jobs[n].loading&&s->jobs[n].token==token)j=&s->jobs[n];
  if(!j||!j->pending||!j->loading_started||j->result_view.lease_generation||j->external||j->source_view.lease_id)return outcome(SSX3_GRAPHICS_SERVICE_BUSY);
- struct ssx3_host_graphics_outcome settled=ssx3_host_graphics_factory_loading_discard(s->factory,s->resource,reg,token);
+ struct ssx3_host_graphics_outcome settled=ssx3_host_graphics_factory_loading_discard(s->factory,s->resources[s->selected],reg,token);
  if(settled.code)return factory_out(settled);
  j->loading_started=0;j->pending=0;
  struct ssx3_host_graphics_outcome first=j->loading_outcome;if(!first.code)first.code=SSX3_HOST_GRAPHICS_STATE;
@@ -743,7 +831,7 @@ struct ssx3_graphics_service_outcome ssx3_host_graphics_service_texture(ssx3_hos
  if(!owner(s))return outcome(SSX3_GRAPHICS_SERVICE_THREAD);
  int cleanup=q->action==SSX3_TEXTURE_DISCARD||q->action==SSX3_TEXTURE_UNBIND;
  if(!s->factory||factory!=s->factory_generation||
-    (!cleanup&&(s->closing||s->cleanup_only||s->reset_failed||s->loading||!s->resource)))
+    (!cleanup&&(s->closing||s->cleanup_only||s->reset_failed||s->loading||!s->resources[s->selected])))
   return outcome(SSX3_GRAPHICS_SERVICE_STALE);
  return factory_out(ssx3_host_graphics_factory_texture(s->factory,q));
 }
@@ -751,11 +839,11 @@ struct ssx3_graphics_service_outcome ssx3_host_graphics_service_texture(ssx3_hos
 struct ssx3_graphics_service_outcome ssx3_host_graphics_service_draw(ssx3_host_graphics_service*s,uint64_t factory,uint64_t resource,uint32_t color,uint32_t stage,const struct ssx3_vk_runtime_draw_request*request,int resume,unsigned*pending){
  if(!s||!pending||(!resume&&!request))return outcome(SSX3_GRAPHICS_SERVICE_ARGUMENT);
  if(!owner(s))return outcome(SSX3_GRAPHICS_SERVICE_THREAD);
- if(!s->factory||!s->resource||s->loading||factory!=s->factory_generation||resource!=s->resource_generation)return outcome(SSX3_GRAPHICS_SERVICE_STALE);
+ if(!s->factory||!s->resources[s->selected]||s->loading||factory!=s->factory_generation||resource!=s->resource_generation)return outcome(SSX3_GRAPHICS_SERVICE_STALE);
  if((!resume||resume==3)&&(s->closing||s->cleanup_only||s->reset_failed))return outcome(SSX3_GRAPHICS_SERVICE_STATE);
  *pending=1;
- struct ssx3_host_graphics_outcome draw=ssx3_host_graphics_factory_draw(s->factory,s->resource,color,stage,request,resume);
- struct ssx3_host_graphics_resource_info i={0};struct ssx3_host_graphics_outcome info=ssx3_host_graphics_factory_resource_info(s->factory,s->resource,&i);
+ struct ssx3_host_graphics_outcome draw=ssx3_host_graphics_factory_draw(s->factory,s->resources[s->selected],color,stage,request,resume);
+ struct ssx3_host_graphics_resource_info i={0};struct ssx3_host_graphics_outcome info=ssx3_host_graphics_factory_resource_info(s->factory,s->resources[s->selected],&i);
  if(info.code)return factory_out(info);
  *pending=i.pending_operation==SSX3_GPU_RESOURCE_PENDING_DRAW;
  return factory_out(draw);
@@ -764,10 +852,10 @@ struct ssx3_graphics_service_outcome ssx3_host_graphics_service_draw(ssx3_host_g
 struct ssx3_graphics_service_outcome ssx3_host_graphics_service_draw_readback(ssx3_host_graphics_service*s,uint64_t factory,uint64_t resource,uint32_t color,void*rgba,void*depth,size_t bytes,unsigned*pending){
  if(!s||!rgba||!depth||!pending)return outcome(SSX3_GRAPHICS_SERVICE_ARGUMENT);
  if(!owner(s))return outcome(SSX3_GRAPHICS_SERVICE_THREAD);
- if(s->closing||s->cleanup_only||s->reset_failed||!s->factory||!s->resource||s->loading||factory!=s->factory_generation||resource!=s->resource_generation)return outcome(SSX3_GRAPHICS_SERVICE_STALE);
+ if(s->closing||s->cleanup_only||s->reset_failed||!s->factory||!s->resources[s->selected]||s->loading||factory!=s->factory_generation||resource!=s->resource_generation)return outcome(SSX3_GRAPHICS_SERVICE_STALE);
  *pending=1;
- struct ssx3_host_graphics_outcome read=ssx3_host_graphics_factory_draw_readback(s->factory,s->resource,color,rgba,depth,bytes);
- struct ssx3_host_graphics_resource_info i={0};struct ssx3_host_graphics_outcome info=ssx3_host_graphics_factory_resource_info(s->factory,s->resource,&i);
+ struct ssx3_host_graphics_outcome read=ssx3_host_graphics_factory_draw_readback(s->factory,s->resources[s->selected],color,rgba,depth,bytes);
+ struct ssx3_host_graphics_resource_info i={0};struct ssx3_host_graphics_outcome info=ssx3_host_graphics_factory_resource_info(s->factory,s->resources[s->selected],&i);
  if(info.code)return factory_out(info);*pending=i.pending_operation!=0;return factory_out(read);
 }
 
@@ -776,7 +864,7 @@ enum ssx3_vk_status ssx3_host_graphics_service_native_image(ssx3_host_graphics_s
 {
  if(!q)return SSX3_VK_ARGUMENT;
  if(!owner(s))return SSX3_VK_THREAD;
- int cleanup=ssx3_native_image_operation_is_cleanup(q->operation);
+ int cleanup=ssx3_native_image_call_is_cleanup(q);
  if(!s->factory||(!cleanup&&!ssx3_host_graphics_service_native_current(s)))return SSX3_VK_NOT_READY;
- return ssx3_host_graphics_factory_native_image(s->factory,s->resource,q);
+ return ssx3_host_graphics_factory_native_image(s->factory,s->resources[s->selected],q);
 }

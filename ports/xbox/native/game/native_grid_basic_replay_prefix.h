@@ -9,6 +9,7 @@ struct ssx3_grid_basic_replay_attachments {uint32_t flags,controller_type,impuls
 struct ssx3_grid_basic_replay_suffix {
  float position,previous_position,previous_a,previous_b;uint8_t changed;
  int16_t mode;uint8_t enabled,finished;int32_t delay;float step,lower,upper;
+ uint32_t receipt_count;float receipts[17][2];
 };
 int ssx3_grid_basic_replay_write_prefix(const struct ssx3_grid_basic_actor *,struct ssx3_replay_frame *);
 int ssx3_grid_replay_write_attachments_header(const struct ssx3_grid_class4_attachments *,struct ssx3_replay_frame *);

@@ -24,7 +24,7 @@ static const struct ssx3_quadratic_lighting *select_palette(
 }
 void ssx3_menu_actor_draw(struct ssx3_menu_actor *actor,struct ssx3_renderer *r,
  struct ssx3_command_banks *banks,const struct ssx3_scene_light_palette *palette,
- const struct ssx3_menu_particle_modes *modes)
+ const struct ssx3_menu_particle_modes *modes,int sample)
 {
  if(!r)return;
  if(r->native_error)return;
@@ -61,11 +61,20 @@ void ssx3_menu_actor_draw(struct ssx3_menu_actor *actor,struct ssx3_renderer *r,
     ((uint32_t)actor->draw_sort_priority<<26);
  /* Original reloads the live scene owner at the producer call. */
  if(!actor->lifetime){ssx3_renderer_native_fail(r);goto done;}
- ssx3_menu_scene_draw(actor->lifetime,r,banks,0,0,0);
+ if(sample)ssx3_menu_scene_draw_pose(actor->lifetime,r,banks,0,0,0,scene->pose_snapshot);
+ else ssx3_menu_scene_draw(actor->lifetime,r,banks,0,0,0);
  if(r->native_error)goto done;
  /* +C70 is the same owner destroyed by 82390. Its native base is the
   * first member of the actual particle collection, never a second alias. */
- ssx3_menu_particles_draw((struct ssx3_menu_particle_collection *)actor->auxiliary_c70,r,banks,modes);
+ struct ssx3_menu_particle_collection *particles=(struct ssx3_menu_particle_collection *)actor->auxiliary_c70;
+ if(sample&&particles){
+  struct ssx3_menu_particle_collection local=*particles;
+  struct ssx3_menu_particle_effect effects[10];
+  for(unsigned i=0;i<10;i++)if(local.effect[i]){
+   effects[i]=*local.effect[i];local.effect[i]=&effects[i];
+  }
+  ssx3_menu_particles_draw(&local,r,banks,modes);
+ }else ssx3_menu_particles_draw(particles,r,banks,modes);
  if(r->native_error)goto done;
  r->current_draw_state->sort_mode=(r->current_draw_state->sort_mode&0x03ffffffu)|(old_priority<<26);
 done:

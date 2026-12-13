@@ -21,10 +21,28 @@ integrated on the work branch, unverified; this map does not establish acceptanc
 | 22 — fade | Actual timing, terminal action and matrices under the authorized capture correction |
 
 The original bucket-1 factory declines classes 6 and 12. Class 6 uses bucket 8.
-This does not establish global absence of other original behavior. Original fade
-files omit meaningful state and are explicitly refused; native capture preserves it.
+Original class 22 has a separate restore path described below.
 Fence reference tracing establishes stream restoration and existing-Fence propagation,
 with no additional impact producer established. No artificial producer was added.
+
+## Original fade records
+
+Xbox saves class 22 as a 16-byte base record. The original factory reads
+the object and its flags, then immediately destroys the temporary actor.
+The [importer](../ports/xbox/native/game/native_replay_original_actors.c)
+previously rejected the record. It now preserves the class, ID, object
+and flags. The [restore plan](../ports/xbox/native/game/native_grid_actor_restore_plan.c)
+keeps the original order and clone dependencies. The [fade reader](../ports/xbox/native/game/native_grid_disabled_actor.c)
+resolves the object, applies the saved flag mask and releases the binding
+through normal actor destruction. No fade actor survives this operation.
+
+A [frame tag](../ports/xbox/native/game/native_replay_file.c) distinguishes
+these records when a converted frame is saved again. Older builds may reject
+that tag. Standard native and timed captures retain their full fade records.
+The [component check](../ports/xbox/native/tests/test_basic_motion_receipt.c)
+covered conversion, the next record boundary, rejection of a short native
+record, a retired object, flag restoration, loan release and frame reuse.
+A genuine Xbox file and a complete re-save and reload still need review.
 
 ## Restoration and ownership
 

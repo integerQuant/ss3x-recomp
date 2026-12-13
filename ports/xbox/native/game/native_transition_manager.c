@@ -80,7 +80,7 @@ int ssx3_transition_manager_reset(struct ssx3_transition_manager *m)
  if(m->reset_phase==3){
   if(m->capture_selector!=-1){
    m->release_pending=1;if(!m->renderer||!ssx3_renderer_is_source(m->renderer))return EBUSY;
-   memcpy(&m->release_frame,&m->renderer->frame_number,sizeof m->release_frame);
+   memcpy(&m->release_frame,&m->renderer->source_frame_number,sizeof m->release_frame);
    m->capture_pending_draw=m->show_capture=0;
   }
   m->mode=0;m->reset_phase=0;
@@ -125,7 +125,7 @@ int ssx3_transition_manager_retire_capture(struct ssx3_transition_manager *m)
 {
  if(!m)return EINVAL;if(!m->release_pending)return 0;
  if(!m->renderer||!ssx3_renderer_is_source(m->renderer))return EBUSY;
- uint32_t bits;memcpy(&bits,&m->renderer->frame_number,sizeof bits);bits-=m->release_frame;
+ uint32_t bits;memcpy(&bits,&m->renderer->source_frame_number,sizeof bits);bits-=m->release_frame;
  int32_t elapsed;memcpy(&elapsed,&bits,sizeof elapsed);if(elapsed<=2)return 0;
  int e=release_capture(m);if(!e)m->release_pending=0;return e;
 }

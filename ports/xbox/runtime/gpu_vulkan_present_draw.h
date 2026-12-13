@@ -3,7 +3,7 @@
 #include "gpu_vulkan_images.h"
 struct ssx3_vk_present_draw;
 enum ssx3_vk_status ssx3_vk_present_draw_open(struct ssx3_vk_present_draw **,struct ssx3_vk_context *,uint32_t,uint32_t);
-enum ssx3_vk_status ssx3_vk_present_draw_record(struct ssx3_vk_present_draw *,VkCommandBuffer,struct ssx3_vk_image *,VkImage,VkImageLayout,const uint32_t[4],unsigned,unsigned,const unsigned char *);
+enum ssx3_vk_status ssx3_vk_present_draw_record(struct ssx3_vk_present_draw *,VkCommandBuffer,struct ssx3_vk_image *,VkImage,VkImageLayout,const uint32_t[4],unsigned,unsigned,const unsigned char *,unsigned);
 struct ssx3_vk_image *ssx3_vk_present_draw_source(struct ssx3_vk_present_draw *);
 void ssx3_vk_present_draw_commit(struct ssx3_vk_present_draw *);
 enum ssx3_vk_status ssx3_vk_present_draw_capture_record(struct ssx3_vk_present_draw *,VkCommandBuffer);

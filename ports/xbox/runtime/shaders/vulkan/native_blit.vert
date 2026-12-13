@@ -19,5 +19,6 @@ void main() {
     precise float x=(2.0*sx)/blit.target_extent.x-1.0;
     precise float y=(2.0*sy)/blit.target_extent.y-1.0;
     gl_Position=vec4(x,y,0.0,1.0);
+    if(blit.target_extent.w!=1.0)gl_Position.x=gl_Position.x*blit.target_extent.w;
     uv=texel_in/blit.texture_extent.xy;
 }

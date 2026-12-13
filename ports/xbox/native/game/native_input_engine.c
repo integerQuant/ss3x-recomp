@@ -18,7 +18,8 @@ static void capture(struct ssx3_native_engine_tick *base)
   memset(&owner->input_failure,0,sizeof owner->input_failure);
   if(!ssx3_native_input_owner_capture(replay->input_owner,replay,&batch,&capture_error)){
    owner->input_failure.native_error=capture_error?capture_error:EIO;okay=0;
-  }else {okay=ssx3_native_replay_input_capture_finish(replay,&batch,&owner->input_failure);
+  }else {batch.deadline_ns=base->deadline_ns;
+   okay=ssx3_native_replay_input_capture_finish(replay,&batch,&owner->input_failure);
    if(capture_error){if(!owner->input_failure.native_error)owner->input_failure.native_error=capture_error;okay=0;}
   }
  }

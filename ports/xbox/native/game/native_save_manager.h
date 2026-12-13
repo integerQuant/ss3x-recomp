@@ -66,6 +66,7 @@ int ssx3_native_save_manager_set_total_size(struct ssx3_native_save_manager *,ui
 int ssx3_native_save_manager_set_input_name(struct ssx3_native_save_manager *,const char *);
 int ssx3_native_save_manager_refresh_write_name(struct ssx3_native_save_manager *);
 int ssx3_native_save_manager_format_creation_name(struct ssx3_native_save_manager *,uint16_t *out,size_t capacity);
+int ssx3_native_save_manager_submit_payload(struct ssx3_native_save_manager *,void *payload,size_t bytes);
 int ssx3_native_save_manager_set_mode(struct ssx3_native_save_manager *,unsigned mode);
 int ssx3_native_save_manager_select_device(struct ssx3_native_save_manager *,unsigned slot);
 int ssx3_native_save_manager_apply_device(struct ssx3_native_save_manager *);

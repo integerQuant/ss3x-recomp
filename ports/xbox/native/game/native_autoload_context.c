@@ -923,7 +923,7 @@ int ssx3_autoload_context_check_capacity(struct ssx3_autoload_context *context,i
    uint32_t required=0;
    if(context->missing_mask&2u)required+=(uint32_t)ssx3_native_save_required_blocks(SSX3_GAME_SAVE_SETTINGS_BYTES);
    if(context->missing_mask&1u)required+=(uint32_t)ssx3_native_save_required_blocks(SSX3_GAME_SAVE_PROFILE_BYTES);
-   if(context->missing_mask&4u)required+=(uint32_t)ssx3_native_save_required_blocks(0x80000);
+   if(context->missing_mask&4u)required+=(uint32_t)ssx3_native_save_required_blocks(SSX3_REPLAY_LEGACY_BYTES);
    context->required_blocks=required;
    if((int32_t)required>free_blocks||(required&&free_blocks==-1)){
     context->capacity_checked=1;
@@ -1112,7 +1112,7 @@ static int save_base_construct(struct ssx3_save_context_base *base,struct ssx3_n
   if(!configuration){*error=EIO;return 0;}base->admission_phase=2;}
  /* 79717..79772: base kind 0 is profile and 1 is replay. The save-manager
   * enum reverses those two values; it is a separate typed contract. */
- if(base->admission_phase==2){uint32_t size=kind==0?SSX3_GAME_SAVE_PROFILE_BYTES:kind==1?0x80000u:SSX3_GAME_SAVE_SETTINGS_BYTES;
+ if(base->admission_phase==2){uint32_t size=kind==0?SSX3_GAME_SAVE_PROFILE_BYTES:kind==1?SSX3_REPLAY_LEGACY_BYTES:SSX3_GAME_SAVE_SETTINGS_BYTES;
   int e=ssx3_native_save_manager_set_total_size(base->manager,size);if(e){*error=e;return 0;}base->admission_phase=3;}
  if(base->admission_phase==3){enum ssx3_save_manager_kind manager_kind=kind==0?SSX3_SAVE_MANAGER_PROFILE:
    kind==1?SSX3_SAVE_MANAGER_REPLAY:SSX3_SAVE_MANAGER_SETTINGS;
@@ -1223,7 +1223,7 @@ int ssx3_autoload_context_begin_read(struct ssx3_save_context_base *context,unsi
  }
  if(kind==SSX3_SAVE_MANAGER_REPLAY){
   int okay=ssx3_autoload_state_stream_begin(&context->stream,context->process,
-   context->manager->device,name,error);
+   context->manager->device,name,context->manager->payload_size,error);
   if(context->stream.branch_admitted)context->replay_session=1;
   if(context->stream.active)context->io_active=1;
   return okay;
@@ -1239,11 +1239,31 @@ int ssx3_autoload_context_begin_read(struct ssx3_save_context_base *context,unsi
  if(e&&e!=EPIPE){*error=e;return 0;}
  return 1;
 }
+int ssx3_autoload_context_prepare_replay(struct ssx3_save_context_base *context,unsigned profile)
+{
+ if(!context||!context->manager||context->manager->kind!=SSX3_SAVE_MANAGER_REPLAY)return EINVAL;
+ if(context->io_active)return EBUSY;
+ if(!context->game||!context->game->replay)return ENODATA;
+ if(context->prepared_write){
+  if(context->prepared_write_kind!=SSX3_SAVE_MANAGER_REPLAY||context->prepared_write_profile!=profile)return EBUSY;
+  if(!ssx3_replay_payload_valid(context->prepared_write_size))return EILSEQ;
+ }else {
+  int e=ssx3_native_save_device_require_signature(context->manager->device);if(e)return e;
+  if(!context->replay_session){context->replay_retire_error=0;context->capture_retirement=(struct ssx3_native_save_retirement){0};}
+  context->replay_session=1;
+  void *copy=NULL;size_t size=0;
+  e=ssx3_native_replay_file_encode(context->game->replay,context->game,&copy,&size);if(e)return e;
+  if(!copy||!ssx3_replay_payload_valid(size)){free(copy);return EILSEQ;}
+  context->prepared_write=copy;context->prepared_write_size=size;
+  context->prepared_write_kind=SSX3_SAVE_MANAGER_REPLAY;context->prepared_write_profile=profile;
+ }
+ return ssx3_native_save_manager_set_total_size(context->manager,(uint32_t)context->prepared_write_size);
+}
 int ssx3_autoload_context_begin_write(struct ssx3_save_context_base *context,unsigned kind,
- const uint16_t *name,unsigned profile,int *error)
+ unsigned profile,int *error)
 {
  if(!error)return 0;*error=0;
- if(!context||!context->manager||!name||kind>2||(kind==1&&profile>=3)){*error=EINVAL;return 0;}
+ if(!context||!context->manager||kind>2||context->manager->kind!=kind||(kind==1&&profile>=3)){*error=EINVAL;return 0;}
  if(context->io_active){*error=EBUSY;return 0;}
  if(context->prepared_write&&(context->prepared_write_kind!=kind||context->prepared_write_profile!=profile)){
   *error=EBUSY;return 0;}
@@ -1252,30 +1272,22 @@ int ssx3_autoload_context_begin_write(struct ssx3_save_context_base *context,uns
   int e=ssx3_native_save_device_require_signature(context->manager->device);
   if(e){*error=ssx3_native_save_device_busy(context->manager->device)?EBUSY:e;return 0;}
  }
- if(!context->prepared_write){
+ if(kind==SSX3_SAVE_MANAGER_REPLAY){
+  int e=ssx3_autoload_context_prepare_replay(context,profile);if(e){*error=e;return 0;}
+ }else if(!context->prepared_write){
   const void *bytes=NULL;size_t size=0;
-  size_t expected=kind==SSX3_SAVE_MANAGER_REPLAY?0x80000u:kind==SSX3_SAVE_MANAGER_PROFILE?SSX3_GAME_SAVE_PROFILE_BYTES:SSX3_GAME_SAVE_SETTINGS_BYTES;
-  void *copy=NULL;
-  if(kind==SSX3_SAVE_MANAGER_REPLAY){
-   if(!context->game||!context->game->replay){*error=ENODATA;return 0;}if(!context->replay_session){context->replay_retire_error=0;context->capture_retirement=(struct ssx3_native_save_retirement){0};}context->replay_session=1;
-   int e=ssx3_native_replay_file_encode(context->game->replay,context->game,&copy,&size);if(e){*error=e;return 0;}bytes=copy;
-  }else {
-   copy=malloc(expected);if(!copy){*error=ENOMEM;return 0;}
-   struct ssx3_game_services_owner *services=context->process->services;
-   int okay=kind==SSX3_SAVE_MANAGER_PROFILE?
-    ssx3_game_services_encode_profile(services,profile,&bytes,&size,error):
-    ssx3_game_services_encode_settings(services,&bytes,&size,error);
-   if(!okay){free(copy);return 0;}
-   if(!bytes||size!=expected){free(copy);*error=EILSEQ;return 0;}memcpy(copy,bytes,size);
-  }
-  if(size!=expected){free(copy);*error=EILSEQ;return 0;}
+  size_t expected=kind==SSX3_SAVE_MANAGER_PROFILE?SSX3_GAME_SAVE_PROFILE_BYTES:SSX3_GAME_SAVE_SETTINGS_BYTES;
+  void *copy=malloc(expected);if(!copy){*error=ENOMEM;return 0;}
+  struct ssx3_game_services_owner *services=context->process->services;
+  int okay=kind==SSX3_SAVE_MANAGER_PROFILE?
+   ssx3_game_services_encode_profile(services,profile,&bytes,&size,error):
+   ssx3_game_services_encode_settings(services,&bytes,&size,error);
+  if(!okay){free(copy);return 0;}
+  if(!bytes||size!=expected){free(copy);*error=EILSEQ;return 0;}memcpy(copy,bytes,size);
   context->prepared_write=copy;context->prepared_write_size=size;
   context->prepared_write_kind=kind;context->prepared_write_profile=profile;
  }
- int e=ssx3_native_save_manager_refresh_write_name(context->manager);
- if(e){*error=e;return 0;}
- e=ssx3_native_save_device_begin_data(context->manager->device,context->manager->name,SSX3_SAVE_STORE_DATA,
-  context->signature,(void *)context->prepared_write,context->prepared_write_size,NULL,NULL);
+ int e=ssx3_native_save_manager_submit_payload(context->manager,(void *)context->prepared_write,context->prepared_write_size);
  if(e){*error=e;return 0;}
  context->io_kind=kind;context->io_profile=profile;context->io_write=1;
  context->io_active=1;context->io_retirement=(struct ssx3_native_save_retirement){0};context->io_cancel_stage=0;

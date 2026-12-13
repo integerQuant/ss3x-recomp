@@ -46,5 +46,5 @@ vec4 glyph_position(out float clip_w) {
   * separate native operations (no contraction or algebraic reassociation).
   * The hardware viewport is the whole target; viewport_scale/bias already
   * implement the game viewport in the reconstructed transform above. */
- return native_gpu_window_clip(window,clip_w,glyph.target_extent.xy);
+ return native_gpu_window_clip(window,clip_w,glyph.target_extent);
 }

@@ -5,6 +5,15 @@
 
 struct ssx3_native_texture;
 struct ssx3_native_surface;
+struct ssx3_native_target_change {
+ struct ssx3_native_surface *color,*depth,*previous_color,*previous_depth;
+ struct ssx3_native_texture *texture;
+ struct ssx3_native_surface *next_color,*next_depth;
+ uint32_t width,height,samples;
+ unsigned acquired,released,switched,batch_clear;
+};
+int ssx3_native_surface_batch_clear(const struct ssx3_native_surface *);
+enum ssx3_vk_status ssx3_native_targets_change(struct ssx3_vk_context *,struct ssx3_native_target_change *);
 
 /* These operations run on the admitted Vulkan owner thread. The existing
  * graphics rendezvous transfers requests from the renderer to that owner.

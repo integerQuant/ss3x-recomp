@@ -3,8 +3,8 @@
 #include "native_vertex_numeric.glsl"
 #include "native_fog.glsl"
 layout(location=0) in vec4 color_seed;
-layout(location=1) in vec3 target_seed;
-layout(location=2) in vec2 motion_seed;
+layout(location=1) in vec3 velocity_seed;
+layout(location=2) in vec2 position_seed;
 layout(location=3) in float sequence_value;
 layout(set=0,binding=0,std140) uniform CommonInputs {
  vec4 common_prefix[10],target_extent;
@@ -34,16 +34,16 @@ void main() {
   * draft is admitted. */
  phase=native_gpu_max(0.000001,phase);
  float limited=native_gpu_min(phase,effect.time_control.z);
- vec4 target=animated_mad4(target_seed.x,effect.target_basis[0],effect.target_origin);
- vec4 motion=animated_mad4(motion_seed.x,effect.motion_basis[0],effect.motion_origin);
- target=animated_mad4(target_seed.y,effect.target_basis[1],target);
- motion=animated_mad4(motion_seed.y,effect.motion_basis[1],motion);
- target=animated_mad4(target_seed.z,effect.target_basis[2],target);
+ vec4 velocity=animated_mad4(velocity_seed.x,effect.motion_basis[0],effect.motion_origin);
+ vec4 origin=animated_mad4(position_seed.x,effect.target_basis[0],effect.target_origin);
+ velocity=animated_mad4(velocity_seed.y,effect.motion_basis[1],velocity);
+ origin=animated_mad4(position_seed.y,effect.target_basis[1],origin);
+ velocity=animated_mad4(velocity_seed.z,effect.motion_basis[2],velocity);
  vec4 delta;
- for(int i=0;i<4;i++)delta[i]=native_gpu_mul(native_gpu_add(-target[i],effect.destination[i]),limited);
- motion=animated_mad4(phase,effect.motion_basis[2],motion);
+ for(int i=0;i<4;i++)delta[i]=native_gpu_mul(native_gpu_add(-velocity[i],effect.destination[i]),limited);
+ origin=animated_mad4(phase,effect.target_basis[2],origin);
  float weight=animated_mad(limited,effect.motion_curve.y,effect.motion_curve.x);
- vec4 position=animated_mad4(phase,effect.destination,motion);
+ vec4 position=animated_mad4(phase,effect.destination,origin);
  for(int i=0;i<4;i++)position[i]=animated_mad(delta[i],weight,position[i]);
  float gate=animated_mad(color_seed.w,effect.lifetime_gate.y,effect.lifetime_gate.x);
  float inverse_gate=native_gpu_unclamped_reciprocal(gate);
@@ -68,5 +68,5 @@ void main() {
  }
  gl_PointSize=animated_mad(native_gpu_unclamped_reciprocal(denominator),size,effect.point_draw.w)*frame_input.target_extent.z;
  fog_factor=native_fog_factor(clip.w,frame_input.fog_parameters,frame_input.fog_control);
- gl_Position=native_gpu_window_clip(window,clip.w,frame_input.target_extent.xy);
+ gl_Position=native_gpu_window_clip(window,clip.w,frame_input.target_extent);
 }

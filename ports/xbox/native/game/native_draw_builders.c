@@ -1,6 +1,8 @@
 #include "native_graphics_owner.h"
 #include "native_renderer_owner.h"
 #include "native_mesh_decode.h"
+#include "host_frame_profile.h"
+#include "native_widescreen.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -37,22 +39,29 @@ int ssx3_renderer_draw_request(struct ssx3_renderer *r,struct ssx3_vk_runtime_dr
     }
     int32_t x=g->viewport[0],y=g->viewport[1],width=g->viewport[2],height=g->viewport[3];
     if (width<0 || height<0 || !g->target_width || !g->target_height) return 0;
+    int logical=g->color_target==r->default_color_target;
+    uint32_t logical_width=logical?640u:g->target_width,logical_height=logical?480u:g->target_height;
     int64_t x0=x>0?x:0,y0=y>0?y:0;
     int64_t x1=(int64_t)x+width,y1=(int64_t)y+height;
-    if (x0>(int64_t)g->target_width) x0=g->target_width;
-    if (y0>(int64_t)g->target_height) y0=g->target_height;
+    if (x0>(int64_t)logical_width) x0=logical_width;
+    if (y0>(int64_t)logical_height) y0=logical_height;
     if (x1<0) x1=0;if (y1<0) y1=0;
-    if (x1>(int64_t)g->target_width) x1=g->target_width;
-    if (y1>(int64_t)g->target_height) y1=g->target_height;
-    unsigned scale=g->color_target==r->default_color_target&&g->target_width==1280&&g->target_height==960?2u:1u;
-    if(scale==2u){
-        if(x0>640)x0=640;if(y0>480)y0=480;
-        if(x1>640)x1=640;if(y1>480)y1=480;
-    }
+    if (x1>(int64_t)logical_width) x1=logical_width;
+    if (y1>(int64_t)logical_height) y1=logical_height;
+    if(x1<x0)x1=x0;if(y1<y0)y1=y0;
     q->width=g->target_width;q->height=g->target_height;
-    q->logical_width=g->target_width/scale;q->logical_height=g->target_height/scale;
-    q->scissor_x=(uint32_t)x0*scale;q->scissor_y=(uint32_t)y0*scale;
-    q->scissor_width=(uint32_t)(x1-x0)*scale;q->scissor_height=(uint32_t)(y1-y0)*scale;
+    q->logical_width=logical_width;q->logical_height=logical_height;
+    q->canvas_x_scale=q->projection_x_scale=0.0f;
+    q->texture_quality_eligible=r->actual_projection_known&&!r->actual_projection_ortho;
+    if(logical&&r->actual_projection_known){
+        if(r->actual_projection_ortho){if(!r->actual_projection_full_frame)q->canvas_x_scale=ssx3_widescreen_scale(g->target_width,g->target_height);}
+        else if(r->actual_projection_default&&r->actual_projection_width&&r->actual_projection_height&&
+            (uint64_t)r->actual_projection_width*g->target_height!=(uint64_t)r->actual_projection_height*g->target_width)
+            q->projection_x_scale=ssx3_widescreen_scale(g->target_width,g->target_height)/ssx3_widescreen_scale(r->actual_projection_width,r->actual_projection_height);
+    }
+    uint32_t px0=(uint32_t)((uint64_t)x0*g->target_width/logical_width),py0=(uint32_t)((uint64_t)y0*g->target_height/logical_height);
+    uint32_t px1=(uint32_t)((uint64_t)x1*g->target_width/logical_width),py1=(uint32_t)((uint64_t)y1*g->target_height/logical_height);
+    q->scissor_x=px0;q->scissor_y=py0;q->scissor_width=px1-px0;q->scissor_height=py1-py0;
     q->viewport=(VkViewport){0,0,(float)g->target_width,(float)g->target_height,0,1};
     q->fog_enabled=g->fog_state.control[0];
     q->fog_curve=(enum ssx3_vk_fog_curve)g->fog_state.control[1];
@@ -208,23 +217,6 @@ int ssx3_renderer_grid_draw(struct ssx3_renderer *r,struct ssx3_native_grid_geom
     return ssx3_graphics_queue_draw(g,&request,&inputs);
 }
 
-/* Original ARL floors the float palette row. This integer-only admission
- * checks just the vertices actually fetched by this indexed part, without
- * raising floating-point exceptions on the Source actor. */
-static int mesh_palette_row(float value,unsigned row_count)
-{
-    uint32_t bits;memcpy(&bits,&value,sizeof bits);
-    uint32_t absolute=bits&0x7fffffffu,exponent=absolute>>23;
-    if (exponent==255u || ((bits>>31)!=0u && exponent!=0u)) return 0;
-    unsigned row=0;
-    if (exponent>=127u) {
-        unsigned shift=exponent-127u;
-        if (shift>=8u) return 0;
-        row=((absolute&0x7fffffu)|0x800000u)>>(23u-shift);
-    }
-    return row<row_count && row_count-row>=4u;
-}
-
 /* 1CCF20: source-backed mesh and live selected palette are admitted for the
  * duration of this operation. The Vulkan owner copies vertex and index bytes
  * at begin and owns its separate buffers through the actual submission. */
@@ -241,21 +233,9 @@ int ssx3_renderer_submit_mesh(struct ssx3_renderer *r,const struct ssx3_mesh_dra
     for (unsigned i=0;i<(unsigned)part->palette_count;i++)
         memcpy((unsigned char *)&uniforms+offsetof(struct ssx3_vk_mesh_uniforms,palette_rows)+i*16*sizeof(float),
                c->part_palette.matrices[i],16*sizeof(float));
-    const uint16_t *indices=part->palette_and_strip_indices+part->palette_count;
-    uint32_t maximum=0;
-    for (int i=0;i<part->index_count;i++) if(indices[i]>maximum)maximum=indices[i];
-    size_t vertex_count=(size_t)maximum+1u;
-    if (vertex_count>SIZE_MAX/sizeof(struct ssx3_vk_mesh_vertex)) return 0;
-    if (vertex_count>r->mesh_scratch_cap) {
-        struct ssx3_vk_mesh_vertex *grown=realloc(r->mesh_scratch,vertex_count*sizeof *grown);
-        if (!grown) return 0;
-        r->mesh_scratch=grown;r->mesh_scratch_cap=vertex_count;
-    }
-    struct ssx3_vk_mesh_vertex *vertices=r->mesh_scratch;
-    int ok=ssx3_native_mesh_decode_vertices(vertices,vertex_count,first->bytes,
-                                            first->size,morph->bytes,morph->size,morph_stride);
-    if (ok)for(int i=0;i<part->index_count;i++)
-        if(!mesh_palette_row(vertices[indices[i]].palette_row,(unsigned)part->palette_count*4u)){ok=0;break;}
+    struct ssx3_mesh_geometry geometry;
+    int ok=ssx3_mesh_geometry_select(c->mesh,c->part_index,part,first,morph,morph_stride,
+     &r->mesh_scratch,&r->mesh_scratch_cap,&geometry);
     if (ok) {
         memcpy((unsigned char *)&uniforms+offsetof(struct ssx3_vk_mesh_uniforms,lighting_constant),
                &c->lighting,sizeof c->lighting);
@@ -266,13 +246,14 @@ int ssx3_renderer_submit_mesh(struct ssx3_renderer *r,const struct ssx3_mesh_dra
         struct ssx3_vk_runtime_draw_request request={0};
         ok=ssx3_renderer_draw_request(r,&request);
         if(ok){
-            request.vertices=vertices;request.vertex_count=(uint32_t)vertex_count;
-            request.indices=indices;request.index_count=(uint32_t)part->index_count;
+            request.vertices=geometry.vertices;request.vertex_count=geometry.count;
+            request.indices=geometry.indices;request.index_count=(uint32_t)part->index_count;
             request.vertex_layout=SSX3_VK_VERTEX_MESH;request.mesh_uniforms=&uniforms;
             request.topology=VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
             request.fragment_kind=reflected?SSX3_VK_FRAGMENT_MESH_REFLECTED:SSX3_VK_FRAGMENT_MESH_BASIC;
             const struct ssx3_graphics_material_inputs inputs={.count=reflected?3u:1u,.stage={0,1,2}};
             ok=ssx3_graphics_queue_draw(r->graphics,&request,&inputs);
+            if(ok&&ssx3_frame_profile_enabled())r->graphics->frame_geometry.skipped+=geometry.first;
         }
     }
     return ok;

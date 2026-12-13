@@ -1,5 +1,6 @@
 #include "native_grid_deform_segments.h"
 #include "native_renderer_numeric.h"
+#include "native_player_step_time.h"
 #include <errno.h>
 #include <string.h>
 #include <xmmintrin.h>
@@ -83,4 +84,10 @@ int ssx3_grid_deform_segments_frame(struct ssx3_grid_deform_segments *s,int32_t 
  }
  for(int32_t i=0;i<s->count;i++){memcpy(s->nodes[i].force,zero,16);s->nodes[i].value_40=0;}
  return 0;
+}
+
+int ssx3_grid_deform_segments_frame_time(struct ssx3_grid_deform_segments *s,const struct ssx3_player_step_time *time,const float zero[4])
+{
+ int e=ssx3_player_step_time_validate(time);if(e)return e;
+ return ssx3_grid_deform_segments_frame(s,(int32_t)time->rate,zero);
 }

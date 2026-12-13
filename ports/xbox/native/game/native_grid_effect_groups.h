@@ -33,4 +33,5 @@ int ssx3_grid_effect_groups_snapshot_restore(struct ssx3_grid_effect_groups *,st
 int ssx3_grid_effect_groups_snapshot_abort(struct ssx3_grid_effect_groups *);
 int ssx3_grid_effect_groups_snapshot_inventory(const struct ssx3_grid_effect_groups *,size_t *,size_t *);
 int ssx3_grid_effect_groups_snapshot_abort_continue(struct ssx3_grid_effect_groups *,struct ssx3_sound_cancel_outcome *);
+int ssx3_grid_effect_groups_sample(struct ssx3_grid_effect_groups *,struct ssx3_renderer *);
 #endif

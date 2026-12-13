@@ -2,12 +2,14 @@
 #define SSX3_NATIVE_GAMEPLAY_OWNER_H
 #include "native_sound_cancel_outcome.h"
 #include "native_gameplay_cancel.h"
+#include "native_gameplay_schedule.h"
 #include "native_gameplay_course_phase.h"
 #include "native_script_course.h"
 #include "native_ui_locale.h"
 #include "native_ui_fonts.h"
 #include "native_game_splash.h"
 #include "native_player_reset.h"
+#include "native_player_shadow.h"
 #include "native_player_manager_transition_pose.h"
 #include "native_character_transition_relationship.h"
 #include <stdint.h>
@@ -46,6 +48,7 @@ struct ssx3_native_game_state;
 struct ssx3_native_game_state_fade;
 struct ssx3_native_gameplay_state {
  struct ssx3_gameplay_cancellations cancellations;
+ struct ssx3_gameplay_schedule schedule;
  struct ssx3_native_game_state *module_parent; /* native production allocation */
  /* CA830, actual Source start continuation, only while its owner is live. */
  struct {unsigned stage,canceling;int error;struct ssx3_sound_cancel_outcome cancel;struct ssx3_native_script_runtime *script;
@@ -109,7 +112,7 @@ struct ssx3_native_gameplay_state {
  struct ssx3_grid_dynamic_object_pool *dynamic_objects; /* CCC0B / GameModule +88 */
  struct ssx3_native_replay *replay;   /* actual +28 */
  struct {unsigned stage,view,prior_three;int error;struct ssx3_native_sound_context *sound;struct ssx3_native_script_runtime *script;} simulation_frame;
- struct {unsigned stage;int error;} update_frame;
+ struct {unsigned stage,physics_allowed;int error;uint64_t handoff_generation,handoff_end,handoff_row;} update_frame;
  struct {unsigned stage,old_flag,abort_stage;int error,abort_error;struct ssx3_sound_cancel_outcome retirement;struct ssx3_ui_context *retire_context;} ui_frame;
  struct {unsigned stage,pending,retained,aborting;int error;struct ssx3_sound_cancel_outcome retirement;} hud_stop;
  struct {const void *owner;unsigned kind,branch;int32_t argument;int error;} restart_request;
@@ -121,7 +124,13 @@ struct ssx3_native_gameplay_state {
  struct ssx3_ui_engine *ui; /* actual +48; distinct from the frontend engine. */
  struct ssx3_native_game_view_layout *views; /* actual +84 */
  int production_draw_error;
- struct {unsigned stage,transition,retire_prepared,retiring;float elapsed;struct ssx3_sound_cancel_outcome cancel;} scene_frame;
+ struct ssx3_event_history *event_history;
+ struct ssx3_start_shadow {
+  struct ssx3_game_texture *target;
+  struct ssx3_player_shadow capture;
+  struct ssx3_start_shadow_key key;
+ } start_shadows[6];
+ struct {unsigned event_state;uint64_t update_serial;struct ssx3_gameplay_overlay *interval_overlay;uint64_t interval_row,interval_slot;unsigned stage,transition,retire_prepared,retiring,terrain_detail,terrain_detail_valid,antialiasing;float elapsed;struct ssx3_sound_cancel_outcome cancel;} scene_frame;
  int transition_view_draw_failure; /* retained partial D32F0 operation */
  struct ssx3_gameplay_viewport_effect *viewport_effect; /* actual +64, 140550 */
  struct ssx3_transition_manager *transition[2]; /* actual +5C/+60 */

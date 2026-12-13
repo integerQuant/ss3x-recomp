@@ -645,6 +645,7 @@ int ssx3_native_sound_context_load_world(struct ssx3_native_sound_context *o,con
  if(o->world_start.load_stage==11)return EBUSY;
  int e=0;
  if(!o->world_start.load_stage){
+  if(o->world_buffer_error)return o->world_buffer_error;
   if(o->events.event_groups||o->events.crowd.initialized||o->world_buffer_stage)return EBUSY;
   e=world_sound_source(o,0,world_sound_multipliers_on_source);if(e)goto failed;
  }
@@ -877,9 +878,9 @@ static int retire_world(struct ssx3_native_sound_context *o,int *consumed,struct
  if(!o->world_start.load_stage&&!o->world_start.retire_stage&&!o->world_buffer_stage){
   /* An unstarted Source request owns only its latched native failure. The
    * multipliers callback commits stage1 with its actual first mutation. */
-  if(!o->world_start.error)return EINVAL;
-  *finished=(struct ssx3_sound_cancel_outcome){1,o->world_start.error,0};memset(&o->world_start,0,sizeof o->world_start);
-  o->player_grunt_error=0;*consumed=1;return 0;
+  if(!o->world_start.error&&!o->world_buffer_error)return EINVAL;
+  *finished=(struct ssx3_sound_cancel_outcome){1,o->world_start.error?o->world_start.error:o->world_buffer_error,0};memset(&o->world_start,0,sizeof o->world_start);
+  o->world_buffer_error=0;o->player_grunt_error=0;*consumed=1;return 0;
  }
  if(!o->world_start.retire_stage){if(o->world_buffer_error&&!o->world_start.error)o->world_start.error=o->world_buffer_error;o->world_start.retire_stage=1;}
  int e=0;
@@ -1556,6 +1557,8 @@ int ssx3_native_sound_context_stop_source(struct ssx3_native_sound_context *owne
  {struct ssx3_sound_cancel_outcome child={0};int e=ssx3_sound_gameplay_queries_abort_start_continue(owner,&child);
   retain_cancel_result(&owner->process->retirement_operation_error,&owner->process->retirement_error,&child);if(!child.completed)return e?e:EBUSY;}
  if(owner->world_start.load_stage||owner->world_start.retire_stage||owner->world_buffer_stage||owner->gameplay_queries||owner->gameplay_retire.stage)return EBUSY;
+ if(owner->world_start.error||owner->world_buffer_error){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_native_sound_context_retire_world_continue(owner,&child);
+  retain_cancel_result(&owner->process->retirement_operation_error,&owner->process->retirement_error,&child);if(!child.completed)return e?e:EBUSY;}
  if(owner->source_update_active||owner->source_flash_state==1||owner->source_flash_state==3){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_native_sound_frame_abort_continue(owner,&child);
   retain_cancel_result(&owner->process->retirement_operation_error,&owner->process->retirement_error,&child);if(!child.completed)return e?e:EBUSY;}
  if(owner->player_special.launch_active||owner->player_special.pending_stop){struct ssx3_sound_cancel_outcome child={0};

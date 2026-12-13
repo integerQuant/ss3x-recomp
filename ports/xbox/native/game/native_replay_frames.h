@@ -11,10 +11,13 @@ struct ssx3_replay_frame {
  size_t capacity;
  uint32_t bytes;
  enum ssx3_replay_frame_encoding encoding;
+ unsigned xbox_fade_records;
  const struct ssx3_wscript_program **program_refs;size_t program_count,program_capacity;
  struct ssx3_grid_record12 **collision_refs;size_t collision_count,collision_capacity;
  struct ssx3_replay_frame *reference_owner;unsigned reference_borrowers,borrowed_bytes;
  struct ssx3_replay_frame *next,*previous;
+ struct ssx3_replay_timed_state *timed_source;
+ enum {SSX3_FRAME_STANDARD,SSX3_FRAME_SPLIT,SSX3_FRAME_ASSEMBLED,SSX3_FRAME_RECOVERY} timing;
  uint32_t flags;
  int32_t offsets[4],tick,sequence;
 };

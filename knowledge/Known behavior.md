@@ -5,6 +5,411 @@ reversible, including gameplay fixes. Record the original behavior, defect, chan
 and evidence; preserve original inputs and a Git path to revert. Unknown behavior
 still requires investigation before removing its guard.
 
+## Draw rejection, input timing and sound recovery
+
+### Texture clears and rider shadows
+
+A texture clear precedes the draw that uses it. Combining them could lose
+the clear if the CPU rejected the first packet or Vulkan rejected the first
+draw during preparation. The [queue](../ports/xbox/native/game/native_graphics_owner.c)
+now flushes earlier work before reporting a packet error. With a usable
+device, the [image owner](../ports/xbox/native/game/gpu_gl_surface.c)
+submits a standalone clear when preparation rejects the first draw. A later
+rejection submits the clear and the prepared draws together. The owner
+retains the target through retirement and reports the original draw error.
+
+[Offscreen checks](../ports/xbox/native/tests/renderer-version-fixture.inc)
+verified exact pixels, submission counts and released references for both
+draw rejections. The check exercised CPU packet rejection and the standalone
+clear separately. Live transport failure and device loss remain untested.
+
+The game shares one rider shadow capture across views. Both ordinary and
+sampled draws could mark it complete before a usable target existed.
+[Drawing](../ports/xbox/native/game/native_player_manager_draw.c) now sets
+the marker after capture or confirmed reuse. The pose check recovered
+after invalid bone data. A production same-frame retry and split-screen
+target reuse still need observation.
+
+### Controller timing and animation
+
+At higher frame limits the regular physics path used each controller poll's
+finish time to place the latest step. Uneven polls moved the interpolation
+clock. [Scheduled deadlines](Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics)
+now determine presentation phase. CPU checks at 144, 180 and 400 FPS covered
+uneven arrival, overdue samples, gaps and recovery. Compare motion in play
+before drawing conclusions about visible jitter.
+
+### Character speech and World buffers
+
+Character selection can legitimately decline speech when all ten mapping
+slots are occupied. The menu treated a native registration failure the same
+way and discarded the request. [Character audio](../ports/xbox/native/game/native_menu_character_audio.c)
+now reports errors while keeping uncommitted requests. [Pose setup](../ports/xbox/native/game/native_fe_setup_pose.c)
+can resume audio without selecting another animation. [Speech construction](../ports/xbox/native/game/native_sound_speech.c)
+also checks for an existing owner and allocates voice storage before publishing.
+
+Xbox allocates World sound buffers in slots 3 and 12 and releases both on
+exit. A failed native allocation could mark an empty slot occupied.
+[Effects](../ports/xbox/native/game/native_script_sound_effects.c) commit
+the mode with the buffer. A failure before the first standalone allocation
+also left an error that World cleanup could never consume. [Sound startup
+and shutdown](../ports/xbox/native/game/native_sound_process.c) preserve
+the first error through retirement and allow the next load to start cleanly.
+
+[Audio checks](../ports/xbox/native/tests/test_movie_audio.c) covered both
+slots through allocation failure, retry, release and reuse. They also covered
+exclusive speech publication, mapping refresh, a full table and a closed
+owner. Menu playback and failure during a full World load remain open.
+
+## Numbered Replay saves
+
+Xbox uses the localized Replay name followed by the selected slot number
+for both creation and writing. The USA common language file supplies
+`Replay`. Native creation included the number, but the payload writer
+looked up the bare name again. It could miss the new folder or write to
+another one after an overwrite had already removed the previous save.
+
+The [manager](../ports/xbox/native/game/native_save_manager.c) retains one
+name for directory creation, image and signed payload. The four menu rows
+match the complete prefix and final digit. A changed Replay destination
+stops an overwrite before deletion. The [device](../ports/xbox/native/game/native_save_device.c)
+refuses ambiguous metadata names on read, write or delete. On the host a
+wildcard could count a different file from the one the worker opens.
+Inspection now checks the exact `Data.ssx` path and the manager requires
+regular metadata, image and data files before marking the entry valid.
+
+An [isolated check](../ports/xbox/native/tests/test_save_device.c) used
+the locale fallback and saved slots 4, 2, 1 and 3. It rescanned and read
+each signed payload byte for byte, checked the unnumbered folder stayed
+untouched, and covered a stray file, a directory named `Data.ssx` and a
+duplicate name on read. This excludes menu activation, actual icon loading
+and overwrite. [Interrupted replacement](Replay.md#replay-storage) remains
+a risk.
+
+## Leaving a moving object at 90 Hz
+
+The owner's second race stopped with `EBUSY` on the first simulation
+attempt after step 13,680, at tick 9,121. Player and World agreed on the
+last completed step. The trace lacks the specific refusal. A later World
+cleanup request waited for its parent and retirement finished cleanly.
+
+The original game checks the signed activation count of a type 2 path
+controller during the actor update. The exit script can keep the actor
+alive. Focus can decrement the count after that update. The split physics
+loop rejected a nonpositive count before the next exit callback could run.
+
+[Motion admission](../ports/xbox/native/game/native_grid_class4_activation.c)
+now checks the actual binding, retirement state, controller owner and path.
+A bound actor can move until the normal script boundary decides its lifetime.
+The CPU check covers leave, two intervals at zero, signed underflow, reentry
+and ownership refusals. Confirm the race with the owner. A further stop
+records the [simulation stage](../ports/xbox/native/game/native_gameplay_schedule.c)
+and available actor, bucket or Replay input state.
+
+## Countdown exit at 90 Hz
+
+When the countdown ends, the game merges newly active World objects before
+updating their effects. The split scheduler required every moving BASIC
+object to have completed a physics step, including objects added after the
+last deadline. The owner's run ended at tick 180 with `EAGAIN` in the first
+effects bucket, before any callback reported failure. The original report
+does not identify the individual object.
+
+[World updates](Gameplay%20frames.md#manager-and-moving-world-domains) now
+accept a clean first update and wait for the next physical interval to move
+the object. They retain completed transitions until Script consumes them.
+CPU checks cover all three classes before and after two substeps, borrowed
+ranges and Replay validation. The manual profile records object and step
+counts and the effects result when leaving countdown. The owner's next run
+passed that update with 20 BASIC actors, eight of which had stepped.
+
+## Stale rider data during a race
+
+The original draw uses the current rider and board. With sampled drawing,
+an older pair of matching poses could survive a subsequent board separation
+or reattachment. The renderer could then reject the sample after scene
+commands had begun. Particle texture changes had a similar late check.
+The owner log identifies the rider stage and `ESTALE` but cannot distinguish
+the individual check.
+
+[Pose history](../ports/xbox/native/game/native_menu_physics_pose.c) now
+drops the old pair on either transition. Frame acquisition checks the live
+rider and effect bindings before submission. CPU checks covered losing and
+rebuilding the pair, changing particle, anger and glow selectors and releasing
+readers. Live verification remains open. Further sampled draw failures log
+the stage, view, rider, effect pass and physics interval.
+
+## Circuit finish and automatic Replay
+
+The December 12 owner trace at 09:56 reached the end of the circuit, then
+stopped in simulation stage 4 with Replay in state 7 and `ESTALE`. A restore
+was still active when cleanup reported `EBUSY`. The trace identifies the
+seek but lacks the exact failing comparison.
+
+The [actor snapshot](../ports/xbox/native/game/native_grid_actor_snapshot.c)
+writes disabled course objects from the front of bucket 8. Restoration
+inserts each object at the front. Reading in the same order therefore
+reversed multiple objects and could fail the timed identity check. Assembled
+and recovery frames now reconstruct from the last stored object to the first.
+The storage check rebuilds three distinct objects and verifies order, the
+following word and released references. Standard playback keeps its original
+traversal. The on-disk format is unchanged.
+
+The [timeline](../ports/xbox/native/game/native_replay_timeline.c) can unwind
+a stale timed seek while starting the automatic results loop. It uses the
+existing seek and saved-state cancellation path. Success requires the
+original game state and player tick, released owners and no cleanup error or
+restore damage. A recovered loop leaves results available without automatic
+playback. Explicit playback and other failures retain their error handling.
+Look for `REPLAY_RESTORE_FAILURE`, `REPLAY_REBUILD_FAILURE`, `REPLAY_GRID_*`
+and the pair `REPLAY_LOOP_ROLLBACK` and `REPLAY_LOOP_RECOVERED`. Verify both
+normal playback and return with owner evidence. A rollback is still a
+playback defect.
+
+## Next Event during results playback
+
+Choosing Next Event during automatic playback originally stopped the UI
+update with `EBUSY` before restoration began.
+[Results](../ports/xbox/native/game/native_gameplay_screen9.c) tried to stop
+the timeline while the physics scheduler still owned the playback position.
+
+Results now keeps the selected command and requests a stop at the paused
+input boundary. [Timed playback](../ports/xbox/native/game/native_replay_timed_state.c)
+finishes any pending row, then the scheduler releases the physics owners.
+The next UI update can restore the saved state and dispatch the command.
+The same rule covers results restart, map, Replay and final HUD exits.
+The CPU check covers stale ownership, repeated requests, pending completion
+and a suspended row. The map command and Next Event at tick 399 both
+reached another race in owner runs.
+
+At tick 490 in a 90 Hz run, the scheduler released playback successfully.
+The private copy needed before restoring results then failed with
+`ENOTSUP` on a moving class 1 object. After a wrap, one pair of positions
+can omit a crossing or falsely report movement through the gap. The
+[recovery frame](Replay.md#timed-seek-and-recovery) now carries every
+retained interval. Check a later stop during playback and entry into the
+next event in an owner run.
+
+## Input queue exhaustion during racing
+
+The owner trace ended during the second race when the input worker could
+no longer wake Main. SDL reported 65,535 queued events. The port reads
+controller state directly but left the matching device notifications queued.
+Each filtered event scan could then revisit the entire backlog. The original
+profile did not record the mix of events.
+
+[Main input](../ports/xbox/native/game/native_main_input_session.c) now clears
+redundant device reports after menu handling on each dispatch. The
+[SDL bridge](../ports/xbox/native/game/native_sdl_input_bridge.c) can reclaim
+up to 32 reports and retry a failed wake once. Other failures still surface.
+A headless SDL check covered 131,072 reports, a full queue, wake delivery and
+preservation of unrelated events in order. Check `NATIVE_INPUT_QUEUE` for
+retained depth and `NATIVE_INPUT_RETRY` for actual retries during a long run.
+
+## Airborne motion and landing
+
+At 90 Hz a single 60 Hz interval of presentation delay could leave the camera
+short of a second sample for part of a physics step. The renderer held the
+newest sample until another camera arrived. [Presentation timing](Gameplay%20frames.md#airborne-presentation)
+now covers the largest regular gap. An abrupt return to a resting clip
+or ground pose also gets a short visual blend. Input, contact, animation
+events and scoring retain their simulation timing. In two 60 Hz races the
+owner reported smoother tricks with occasional flips. All 15,979 recorded
+air and return samples advanced within their histories, but 17 clip or mode
+changes ended an active blend early. The revised carry and stance handling
+need visual review. The trace cannot tie each visible flip to a blend exit.
+
+## Replay restore and draw storage
+
+Replay must validate the recorded state before selecting a course handler.
+Native [module restore](../ports/xbox/native/game/native_gameplay_module_replay.c)
+decoded the same state twice and read the second result before checking for
+an error. It now takes the target directly from a successful preflight.
+[Restore](../ports/xbox/native/game/native_replay_restore.c) checks its required
+owners on continuation as well as entry. Finishing a timed recording with
+a missing Replay owner reports stale state. Static analysis identified these
+paths. CPU checks covered storage, timing and retirement. Restore through a
+populated course remains open.
+
+A [draw packet](../ports/xbox/native/game/native_frame_packet.c) must retain its
+geometry and shader inputs after the producer reuses its memory. The arena
+reserved space for the selected shader while the C object declared storage
+for the largest shader. Both arena and retained packets now use a variable
+uniform area and aligned inline geometry. CPU checks changed the source,
+reset the arena and verified the retained data. Offscreen Vulkan also checked
+pixel output after capture and replay.
+
+## Course restart and frame pacing
+
+The original restart resets the players before the next course entry.
+Immediate restart bypassed the pending state change that releases the
+independent physics schedule. The previous race still owned the players,
+so reset refused to proceed. [Restart](../ports/xbox/native/game/native_gameplay_state_transition.c)
+now returns surviving World actors to regular timing and closes the old
+player schedule after script cleanup and before resetting the roster.
+
+The native window kept its original 60 FPS wait even at higher settings.
+Menus also had no extra draw between updates. [Frame pacing](Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics)
+now follows the selected limit in both paths. Camera samples previously
+used row times even when consecutive rows covered different numbers of
+physics steps. The camera and rider now use the same step timeline.
+CPU checks covered constant relative motion at both physics rates, paused
+rate changes and outstanding frame receipts.
+
+## Snow Jam automatic Replay camera
+
+Playback stopped during airborne motion at tick 3,441. The race and
+Replay positions agreed at the last two steps. The next recorded step
+crosses the boundary of a Replay camera trigger which selects camera
+zero. The error was an unsupported operation. The original log did
+not record the requested camera, so this is the likely cause.
+
+The Xbox dispatch table sends several selections to the same three
+chase camera constructors. The native [camera factory](../ports/xbox/native/game/native_game_view_algorithm.c)
+rejected those aliases. Both admission and creation now resolve them,
+including the standard chase camera for zero. Failures record the camera
+and step. Check the crossing and return from results in an owner run.
+Two other Snow Jam triggers request [Look Back and Idle](Implementation%20gaps.md#replay-cameras).
+The factory used to reject both. It now admits them, including requests
+deferred by a Replay override. Both passed component dispatch and motion
+checks. They are separate from the selection-zero crossing.
+
+## World Script player statistics
+
+The Xbox reads distinct statistics for selectors 16 and 17 in calls 50 and
+79. The [native queries](../ports/xbox/native/game/native_wscript_native_actor.c)
+previously checked for metrics and returned zero. They now read the selected
+rider’s fields. Reset clears both. [Xbox import](../ports/xbox/native/game/native_replay_original_player_aux.c)
+copies the saved words. [Native Replay](../ports/xbox/native/game/native_player_replay_aux.c)
+uses previously zeroed space in the same fixed-size record and retains earlier
+field positions. A CPU check passed reset, native round-trip and both calls
+with distinct values. No nonzero writer during live play or immediate script
+caller was identified. Computed arguments still need investigation.
+
+## Streaming pause capture
+
+A failed capture could leave color clearing disabled until shutdown. The
+[streaming pause owner](../ports/xbox/native/game/native_gameplay_owner.c)
+now disables it only after successful allocation, readback, upload, surface
+release and unlock. The renderer consumes the flag on the subsequent frame.
+A second capture while one is held is refused. Both builds passed. Device
+failure and teardown with a real interrupted capture remain unverified.
+
+## Three-step disturbance in flight
+
+At 90 Hz the owner saw a persistent judder during flight and tricks.
+The original flight sampler ignores a remainder of 10 ms or less.
+With an 11.11 ms player step and 16.67 ms trajectory intervals, the
+middle step of each three-step cycle loses 5.56 ms of travel. The next
+step catches up. [Flight sampling](Gameplay%20frames.md#airborne-presentation)
+now includes that fraction at 90 Hz. The original 60 Hz rule is intact.
+
+## Event presentation gaps
+
+The Xbox event script and results logic run on the original game clock.
+The port previously offered independent draws during racing and pause
+but lost them before the start gate and after the finish. One owner trace
+showed 60.05 and 60.29 draws per second in those phases at a limit of 144.
+
+[Scene presentation](Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics)
+now draws between these updates when a complete scene is available. The
+original 60 FPS setting bypasses the new path. The [owner profile](Gameplay%20status.md#independent-timing)
+showed extra draws during both phases with no event fallback. During the
+[wall intro](Graphics%20presentation.md#starting-wall-draw-cost), extra
+draws reused five opponent shadows per view. Intro performance still
+fell below the 144 FPS target.
+
+## Missing rider shadows
+
+The owner could see a board shadow without the rider. The original Xbox
+capture assigns a strength of 0.3 to the rider. The port sent zero in
+the three color channels for every body part. The terrain blend multiplies
+the destination by one minus the sampled color, so the body left the
+surface unchanged.
+
+[Shadow capture](../ports/xbox/native/game/native_player_manager_draw.c)
+now uses the original [rider strength](../ports/xbox/native/game/native_player_shadow.c)
+for both regular and sampled poses. Bindings and board flex retain their
+mode-dependent value. Both share the [longer projection](Graphics%20presentation.md#rider-shadow-distance).
+Check snow contact, high jumps, wall shots and distant opponents in an owner run.
+
+## Lights showing through scenery
+
+On-screen [light markers](../ports/xbox/native/game/native_gameplay_owner.c)
+used a previous visibility result to brighten the sprite and bypassed
+the scene depth comparison. Even a narrow visible part could light the
+entire sprite. The renderer now tests each fragment against the current
+scene and uses [scaled coverage](Graphics%20presentation.md#light-visibility)
+for the glow. Check partial cover and camera movement past solid objects.
+
+## Audible fireworks without a visible burst
+
+The owner heard the sound but saw no burst. The animated vertex
+shader used the emitter's world position as a velocity. This
+could send the burst outside the area the camera and culling code expect.
+The [particle calculation](Graphics%20presentation.md#animated-particles)
+now follows the same trajectory as the bounds. Verify the first ramp
+and repeat after a restart.
+
+## Starting wall riders
+
+The owner saw missing riders in Snow Jam and riders tilted into the floor
+in Metro City. The initial trace had six loaded riders in both intros. Snow
+Jam admitted 634 of 756 rider draws and Metro City admitted all 2,520.
+These counts cover visibility decisions. They cannot establish what the
+camera actually showed.
+
+The original Xbox script applies course heading about the vertical axis.
+The native [rider transform](../ports/xbox/native/game/native_player_script_transform.c)
+used that heading as roll when applying relative offsets and posing the
+rider. It now matches the original axis order and the camera. This keeps
+a level starting direction from tipping the rider or pushing a lateral
+offset underground. The [intro profile](Riders%20and%20world.md#rider-pose-discrepancies)
+can distinguish orientation and pose publication from culling. In a later
+owner trace all 3,666 rider observations passed visibility. All 2,508 scripted
+samples had an upright axis and a bone snapshot. Confirm both courses visually.
+
+## Loading screens and overlay labels
+
+Two loading pages placed a full background one pixel to the right, so
+the renderer treated it as an inset image. The [wide layout](Graphics%20presentation.md#widescreen-layout)
+aligns those backgrounds and keeps progress text with its corner art.
+
+The desktop overlay used literal CPU and GPU labels from another system.
+The debug launcher builds a private MangoHud configuration for each run
+with local hardware names and the overlay frame limiter disabled. It uses
+generic labels when identification is ambiguous. Desktop settings stay intact.
+
+## Closing from event selection
+
+Closing the window with the course map visible left the map texture
+service busy. Ordinary release schedules the image for removal fourteen
+frames later. Shutdown destroyed the renderer before those frames could
+run. The [outer process](../ports/xbox/native/game/native_outer_process.c)
+now joins pending map reads and retires released images after the final
+borrower exits, while the renderer is available. Live reservations still
+block cleanup. Two window closes from Metro City selection completed with
+no retained owner.
+
+## Menu descriptions and display recovery
+
+The native Settings entry copied its description as a single line across
+the main menu divider. The main entry and settings footer now wrap with the
+loaded font and measured column width. One isolated menu run showed two
+lines in the main column, three in the image quality footer and a clean
+return to the original help. Keep saved each rate pair and Revert restored
+the previously confirmed pair.
+
+The compositor constrained the window during startup. Display restoration
+kept retrying and its old error hid contextual help until Apply. Floating
+the window allowed that same process to continue. Recovery now accepts a
+valid windowed size after the rollback timeout when the other controls match.
+Navigation dismisses completed notices for that generation. The subsequent
+widescreen pass adapts the focus bar, guides, value and help widths, input
+bounds, footer artwork and main menu gradient. CPU checks covered layout and
+pointer mapping at all three supported aspects. Visual verification of these
+last changes and live recovery remains open.
+
 ## Preserve or investigate
 
 | Behavior | Decision |
@@ -17,11 +422,120 @@ still requires investigation before removing its guard.
 | Original landing normalization can receive zero velocity | Preserve arithmetic; fix missing native production causes, not physics by guess |
 | Sound stream-volume gate | Its original clear/set producers and consumer are already connected; the old unconverted-producer comment is stale |
 | WScript native 82 | Preserve the empty result: every initialized original mode handler uses a no-op body |
+| Final visual terrain detail | Replace the discarded-patch placeholder with the original deferred effect and retained native patch/cache loans. Bound the unchecked original queue at 512 with explicit overflow failure; preserve original eligibility independently of PC geometry presets. Implementation is reviewed, production-title compiled and CPU loan-qualified; visual/runtime parity remains open. See [world detail](Graphics%20presentation.md#world-detail) |
+| Morph stream lifetime | Mesh commands previously selected mutable active morph buffers during execution. Producers now sample initialized weights and retain copied computed vertices through actual command retirement. Source review, title/lifecycle builds and CPU numeric lifetime/publication checks passed; authored animation recovery and GPU behavior remain open. See [morph ownership](Gameplay%20frames.md#morph-publications-and-queued-geometry) |
+| Skeletal pose lifetime | Primary/secondary drawing previously read mutable pose arrays. Draw now borrows immutable published matrices with per-Scene lifetime identity; allocation failure retains the prior complete pose. Source review, title/lifecycle builds and numeric lifetime checks passed; asset/GPU behavior remains unqualified. See [skeletal poses](Gameplay%20frames.md#retained-skeletal-poses) |
+| Queued BoardTrail geometry | Native commands retained mutable Player arrays and rebuilt index banks. Commands now own immutable per-draw geometry/index snapshots; original fade/pass order stays unchanged. Source review and title/lifecycle compilation passed; visual/GPU behavior remains unqualified. See [trail ownership](Gameplay%20frames.md#immutable-trail-commands) |
+| Timed Replay buffer reset | The original native reset checked for exactly 80 KiB and rejected the 256 KiB timed working allocation. Reset now admits both known capacities and restores the standard write limit. The isolated input delivery check passed in `.local/context/replay-timed-seek-20261211`. |
+| Contacts across owned Player steps | Retail's single latest-contact slot cannot retain several completed native physics steps. Preserve within-step selection and route sealed contacts across riders by actual completed-step/roster receipts with real loans, explicit delivery/cancel and Replay guards. Source review, title/lifecycle compilation and CPU receipt references passed; nonempty callbacks and full world/rate scheduling remain open. See [contact retention](Gameplay%20frames.md#input-observations-and-contact-retention) |
+| Native loading source transport | Size CPU result slots from the permitted source-image limit so high-resolution frames survive loading/transition transport; preserve queue ownership and actual allocation failures. See [anti-aliasing](Graphics%20presentation.md#anti-aliasing) |
 | Message-center nonzero request | The identified original producer writes zero, reset/consumption writes the sentinel; no nonzero writer was found, so retain admission limits |
 | Script observer replacement | Original selection excludes active handlers; do not infer required preemption from a native ownership guard |
 
 ## Authorized corrections
 
+- A fixed two-unit movement test would classify a rider moving 135 units per
+  second as stuck at 90 Hz and moving at 60 Hz. The timed mode-4 body contact
+  uses the original 120-unit-per-second boundary. Its directional relaxation
+  also uses the [step duration](Gameplay%20frames.md#explicit-player-step-duration).
+  The 60 Hz branch keeps the original arithmetic.
+
+- Normalizing or clamping on every 90 Hz step would apply the original ground
+  correction 50 percent more often during continuous contact. The timed path
+  retains two correction opportunities per three deadlines. The original path
+  applies both filters each frame. Numeric checks passed for cadence, clamp and
+  normalization. Grounded trajectories still need qualification.
+
+- Ground suspension, bend and twist rates previously applied elapsed time twice
+  at 90 Hz. Stored rates now retain original-frame units. Ground oscillation and
+  the side-slip turn increment previously advanced a full frame each step and
+  now scale with elapsed time. Static friction uses duration-aware decay on its nonzero
+  branch. Original 60 Hz arithmetic, zero clamp and event/RNG boundaries remain.
+  Source review, title/lifecycle builds and scoped CPU duration regressions passed;
+  actual ground physics remains unqualified. See [gameplay domains](Gameplay%20frames.md#manager-and-moving-world-domains).
+- Literal Mission revisions now retain ordered authored controls rather than
+  rejecting their non-device input or replacing unread edges with the latest
+  row. Real packet-read, held and cancellation ownership remain distinct, with
+  Replay substitution preserving owed revisions. Source review passed; actual
+  Mission execution remains unqualified. See [input delivery](Controller%20input.md#input-event-delivery-within-physics-steps).
+
+- Timed Source consumption previously published controls without recording its
+  completed-row decoder seed. It now uses the same successful, lock-owned seed
+  producer as checked legacy consumption. Guarded physics pause/resume follows
+  the consumed row timestamp and synchronizes menu input without replaying edges.
+  Main review, title/lifecycle builds and scoped CPU clock/input checks passed;
+  actual Source/Manager/UI pause/resume remains unqualified.
+  [Input delivery](Controller%20input.md#input-event-delivery-within-physics-steps)
+  and [Manager domains](Gameplay%20frames.md#manager-and-moving-world-domains) own scope.
+
+- The guarded cross-rate legacy suffix previously refused stale/reset or initial
+  zero-step poses. It now composes current geometry without earning a future
+  physics step, preserving live geometry proof, discontinuity cuts and pending
+  suffix ownership. Main source review, title/lifecycle builds and declared numeric
+  pose/state/lifetime checks passed; actual Manager/reset/Script execution is open.
+  [Manager domains](Gameplay%20frames.md#manager-and-moving-world-domains) owns scope.
+
+- Retain render interpolation history at actual completed Player steps rather
+  than inferring time from Scene publications, which can include weight-only
+  changes. Preserve discontinuities and generate separate presentation samples.
+  [Pose sampling](Gameplay%20frames.md#completed-physics-pose-history-and-sampling)
+  owns implementation and the remaining renderer integration/qualification.
+- Distinguish native input failure after a row advances from genuine no-data.
+  Retain the consumed outcome, stop the failed Source stream and preserve its
+  last complete immutable control publication. Lifecycle receipts keep committed
+  initialization/retirement visible alongside later errors. [Input ownership](Controller%20input.md#immutable-controls-for-player-steps)
+  records integration and CPU-only qualification limits.
+- Give continuous Player integration an explicit owned step duration for the
+  requested 90 Hz extension. Keep absolute animation samples separate from
+  advancing clocks, retain the original contact prediction grid and distinguish
+  direct control durations from stored channel rates. Boost drain and decay
+  now have explicit step units; actor/world reactions remain separate. The live
+  bind remains 60 Hz; [step duration](Gameplay%20frames.md#explicit-player-step-duration)
+  records the adapters and unresolved cross-rate behavior.
+- Keep higher-rate physics from repeating legacy decisions or losing Script
+  crossings. AI/ground choices have owned frame receipts; BASIC publishes native
+  predicate ranges across substeps while its delay/budget/callback order stays
+  legacy. Higher-rate AI reconstruction now updates live deterministic controls
+  from retained choices instead of replaying stale packets, and publishes output
+  only on success. New decisions wait for the next legacy opportunity; jump and
+  shove receipts acknowledge actual effects so preemption loses no event and
+  later mode reentry repeats none. Cruise preserves its actual turn branch. Shared causal Source
+  loans preserve port coherence, baseline edges and real deadline ownership. Original 60 Hz branches remain intact; actual 90 Hz
+  admission is still guarded. [Timing](Gameplay%20frames.md#manager-and-moving-world-domains)
+  and [input](Controller%20input.md#input-event-delivery-within-physics-steps) own
+  the implementation, CPU evidence and remaining qualification limits.
+- Use exact rational monotonic deadlines in the native callback and execution
+  timer owners as a prerequisite for the requested timing extension. Retain actual
+  completion and cancelled polling opportunities separately, preserve bounded
+  real input sampling and close borrowed timer/callback owners explicitly.
+  [Timing](Gameplay%20frames.md#exact-deadline-ownership) records the intentional
+  first-tick/global-debt changes and incomplete gameplay qualification.
+- Restore each original control map's own boost expressions. The mistaken
+  override moved Default boost from X to LT. The owner's later air layout
+  keeps X boost and moves Method to LT. [Controller input](Controller%20input.md#boost-binding)
+  covers the full grab swap and qualification.
+
+- Restore the omitted Pause opening instrument through the existing Sound voice
+  and monitor path after real pause completion. Preserve exactly-once submission,
+  uncertain admission and retirement errors. [Pause](Pause%20and%20return.md#opening-sound)
+  owns evidence and audible qualification.
+- Use the original scaled bone matrices for the primary skinned mesh palette;
+  retain the secondary draw's original unscaled source. This corrects a demonstrated
+  source mismatch; [riders/world](Riders%20and%20world.md#rider-pose-discrepancies)
+  tracks the reported foot clipping and other unqualified visual effects.
+- Remove the original automatic two-update draw restriction from the native loop.
+  Retail applies it in authored camera regions or with multiple views, imposing a
+  nominal 30 Hz draw cadence despite 60 Hz updates. The owner requests its removal;
+  the port now attempts a draw after any consumed update, retaining real renderer
+  readiness, declines, simulation timing and failure handling. Controlled Metro
+  profiling confirms policy activation and about 30→59.9 FPS in the affected region.
+  See [performance evidence](Graphics%20presentation.md#metro-city-performance-evidence).
+- Batch ordered lens-flare visibility draws through the native packet owner.
+  Per-query synchronous submissions and surface requests dominate Metro City's
+  late slowdown. Each query retains its actual count and next-frame consumer;
+  completed prefixes, errors, slot reuse and resource retirement remain explicit.
+  [Graphics presentation](Graphics%20presentation.md#metro-city-performance-evidence)
+  owns evidence and qualification limits.
 - Resolve real world-object tint in the common lit patch producer. The native
   static-only lookup left actor/crowd/sky callers without backing and a stale crowd
   guard rejected the same operation. Preserve the drawn clone's own definition
@@ -41,11 +555,8 @@ still requires investigation before removing its guard.
   rejected behavior whose Sound/camera/transition dependencies now exist. Use real
   playback and source weights/order; retain capture-backing and absent-owner guards.
   [Gameplay frames](Gameplay%20frames.md#script-event-coordination) owns the contract.
-- Restore particle lifetime origin and step to their original shader constants
-  in both animated-point and track producers. Their misplaced fields made the
-  identified Snow Jam firework's zero-step gate zero, clipping its particles.
-  Authored effects and shader arithmetic stay unchanged. [Gameplay status](Gameplay%20status.md#current-owner-observations-and-source-boundary)
-  owns the trace and qualification limit.
+- Preserve both original particle lifetime constants and the distinction
+  between launch position and velocity. See [Snow Jam fireworks](#audible-fireworks-without-a-visible-burst).
 - Apply the original track-length rejection before the empty-segment guard in
   ordinary reselection and non-icon recovery. This safely skips candidates that
   cannot provide nearest coordinates. The icon branch remains guarded; no
@@ -320,6 +831,101 @@ The full original analysis is preserved in the recovery archive and baseline Git
 commit. [Evidence](Evidence.md) links the detailed records. Do not reinterpret an
 old component-closure exception as permission to omit a production dependency.
 
+- Native host window resizing previously retained failed presenter recreation but
+  supplied no automatic usable previous-size restoration. The host extension now
+  owns rollback through actual SDL/Vulkan cleanup and recreation, distinguishes
+  explicit requests from observed resize facts and preserves operation/recovery
+  errors. Startup saved-size fallback also joins partial owners before retry.
+  This is port-host recovery behavior; original Xbox display/game timing is not
+  changed. Source-reviewed and production-title compiled; runtime unqualified. See
+  [Settings foundation](Graphics%20presentation.md#settings-foundation).
+
+- The native Settings extension now stages window output changes and confirms
+  them through a 15-second host-monotonic Keep/Revert flow after a real defined
+  presentation. Timeout/Back restore the confirmed extent; late decisions cannot
+  save rejected settings. Actual close while minimized/resizing wakes Source and
+  retains native cleanup without dropping queued facts. Controller UI/source
+  integrated and reviewed; production-title compiled, runtime unqualified. Original
+  simulation/media timing is unchanged. See [Settings confirmation](Graphics%20presentation.md#settings-confirmation-and-ui).
+
+- Host display changes previously covered window extents only and assumed logical
+  window sizes matched Vulkan drawable pixels. The native extension now validates
+  actual monitor/mode tuples, observes physical drawable size and restores a prior
+  mode or supported visible fallback through real cleanup. Pending fallback keeps
+  its observed-event owner; successful recovery clears active error status while
+  retaining earlier diagnostics. Version-1 preferences migrate only in memory until
+  Keep. This requested host behavior leaves Xbox simulation/media unchanged.
+  Connected source-reviewed and production-title compiled; runtime qualification
+  remains open. See [Settings foundation](Graphics%20presentation.md#settings-foundation).
+
+- Host presentation was fixed to FIFO. The requested VSync extension now uses
+  actual surface capabilities and exact presentation modes through the existing
+  confirmed transaction, including rollback and version-3 host preferences.
+  Versions 1 and 2 migrate in memory with FIFO; only Keep persists changes.
+  Output device-limit validation previously ran before device initialization and
+  could reject first startup using zero limits. It now follows actual physical-
+  device initialization and retains partial creation for cleanup on refusal.
+  These host changes are source-reviewed and production-title compiled; runtime
+  acceptance remains pending. Original simulation/media clocks stay unchanged. See
+  [live VSync](Graphics%20presentation.md#live-vsync-selection).
+
+- The port's default renderer previously accepted only original and 2× extents,
+  used an integer default-scale classification and destroyed targets before reset
+  allocation. Independent render resolution now prepares replacement backing first,
+  keeps both original owner slots stable, rebinds through a real Source frame
+  boundary and restores prior targets on failure. Scissors, loading, capture UVs
+  and stream-pause crops use actual dimensions; original 1×/2× mapping is retained.
+  Both new color images and depth/stencil receive real initialization clears.
+  Callback unbind and pending-clear retries retain their actual cleanup ownership.
+  Version 4 keeps render extent separate from output and migrates v1–v3 in memory.
+  Source-reviewed and production-title compiled; runtime acceptance remains pending. No game clock
+  or wider projection changes. See [render resolution](Graphics%20presentation.md#independent-render-resolution).
+
+- The renderer previously guarded default targets to 4:3 and UI placement assumed
+  a fixed canvas. Explicit 16:10/16:9 projection, queued layout roles, adaptive HUD
+  and original-aspect movie bars are integrated. Saved-resolution startup required
+  genuine acknowledged-frame retirement while the resize gate is active. Independent root anchoring separated authored UI compositions. The repair keeps
+  those compositions coherent and replaces the oversized confirmation-skin Video page
+  with native Options
+  artwork and owned rows/focus/footer, corrects swapped direction slots and retains
+  render-height intent across aspect cycling. Shared gradients and the animated PDA
+  backdrop/frame receive full-width coverage. Per-view tint covers the actual frame.
+  Revert/timeout now publish the verified restored edited values; previously rejected
+  choices could remain displayed. The rebuilt page has real 1080p navigation,
+  render-change/timeout and subsequent no-change Keep/Back/reopen evidence. Final captures
+  verify full-width title/character fades and repaired settled PDA background/frame;
+  ordinary close passed. These finite results do not establish whole-UI acceptance. Broader mode/failure/split/Replay/movie variants remain
+  open. Original simulation/media clocks are unchanged. See
+  [widescreen layout](Graphics%20presentation.md#widescreen-layout).
+
+- The course-position indicator retained its original viewport while rank and speed
+  moved to widescreen anchors. It now consumes the adapted draw scope and updates
+  its complete shared geometry; wide single-player spacing is compacted. Existing
+  disabled/reset behavior, font ownership and course-state history remain intact.
+  Source review, production-title compilation and finite 1080p alignment/ordinary
+  close passed. Broader variants remain open in [HUD layout](HUD%20and%20frontend.md#widescreen-course-indicator).
+
+The owner reports that entering fullscreen restored progress after the latest
+windowed stall, and requests MSAA reintegration. This supports a presentation or
+resize dependency; visible tiling is not established as its cause. The same stalls
+occurred with the prior successful executable and AA Off. Saved low CPU/GPU
+activity and close-time cancellation do not identify the initiating blocker.
+
+The source-resize wait cycle has an isolated repair: already-admitted display
+work can complete while the resize gate is held, without admitting new work.
+Sustained restore waits log their real phase and state. MSAA reintegration retains
+both changes; source review and optimized Debug production compilation passed. No new
+agent game run is authorized. MSAA runtime acceptance, remaining windowed stalls,
+Snow Jam finish failure and final ice-tunnel slowdown remain open. See
+[presentation](Graphics%20presentation.md#anti-aliasing).
+
+The optional simulation profiler used the updates-since-draw counter for periodic
+logging, although scene drawing resets that counter. Normal gameplay therefore
+could emit no periodic stage rows. Sampling now uses the existing monotonic clock
+once a second, retaining slow/error rows and actual call completion. The fix is
+source-reviewed, production-title compiled and its emission was exercised in the
+subsequent requested frame time-series capture. It changes diagnostics only. See [timing](Graphics%20presentation.md#optional-detailed-timing).
+
 ## Native cancellation and shutdown
 
 Interrupted native operations now retain their real children until retirement
@@ -328,6 +934,10 @@ a completed stop can report an error while still allowing allocation destruction
 UI retirement retains the exact child after it leaves the context list. Replay
 cancellation releases refresh queries and camera operations before incoming actors.
 Module cancellation joins WScript before UI that depends on those Script owners.
+Known graphics-host-close frame cancellations now retain their origin through
+module/process retirement. Only the matching duplicate is filtered at the title;
+independent operation and cleanup failures remain reportable. The final ordinary
+close passed; exact canceled-draw branch qualification remains open.
 
 File workers reject self-join before locking; pending requests retain their buffers.
 Consumed close and unlock errors survive later waits. MIDI unregister removes its
@@ -579,3 +1189,15 @@ roster reconstruction also retain exact callers, separate child waits from refus
 and preserve operation/cleanup errors through cancellation. Reached gameplay/UI
 service borrows now rendezvous with Source. [Pause and return](Pause%20and%20return.md)
 owns the implementation and current verification boundary.
+
+## Replay event weights
+
+Ordinary Replay associates score changes with the last recording frame.
+A timed checkpoint publishes after the Player update, so using the last
+published frame during that update would change the preceding checkpoint.
+[Replay](Replay.md#recording-events) now keeps the pending frame through the
+row and transfers its loans on publication. During development an optimized
+copy of all four offsets faulted on an aligned load. The backup now walks
+the recorded frames and copies the two mutable weights separately. The
+isolated two-step cancellation check passed after the change. Populated
+score comparisons remain open.

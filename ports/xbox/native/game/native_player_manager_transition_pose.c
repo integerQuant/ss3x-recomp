@@ -35,7 +35,7 @@ int ssx3_player_manager_transition_pose(struct ssx3_player_transition_pose *op,
    op->stage=2;
   }
   if(op->stage==2){ /* 20BC20: propagate the actual scene matrices. */
-   if(!ssx3_menu_scene_update_pose_matrices(scene))return op->error=EIO;
+   if(!ssx3_menu_scene_update_pose_matrices(scene))return op->error=scene->pose_error?scene->pose_error:EIO;
    op->stage=0;++op->index;
   }
  }

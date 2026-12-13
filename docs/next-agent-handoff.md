@@ -1,39 +1,40 @@
 # Current handoff
 
-One Main owns native Replay, gameplay, software input and runtime integration.
-Apply [workflow](active-workflow.md), [checklist](../knowledge/Work%20checklist.md),
-[plan](../knowledge/Development%20plan.md) and AGENTS. Local commits only.
-No game/window/native test execution or image inspection; Uber remains deferred.
+One Main owns Replay, gameplay and integration. Read AGENTS, the
+[workflow](active-workflow.md), [checklist](../knowledge/Work%20checklist.md)
+and [plan](../knowledge/Development%20plan.md). The owner handles gameplay.
+Handle frontend work personally. Menu passes are complete. Preserve media,
+saves, installed title, recovery and unrelated sky notes. Local commits only.
 
-## Current responsibility
+## Current checkpoint
 
-The owner requests widescreen and native Settings → Video planning, applied live.
-The [video plan](../knowledge/Development%20plan.md#pc-video-settings-and-widescreen)
-and PC0–PC14 checklist now define that proposed work. This checkpoint is planning
-only: no PC menu, widescreen mode, new setting or runtime acceptance is implemented.
+[Draw, timing and audio repairs](../knowledge/Known%20behavior.md#draw-rejection-input-timing-and-sound-recovery)
+passed both builds and component checks. The racing stop remains unconfirmed.
 
-A real foundation gap is automatic last-working-mode restoration: existing
-same-window resizing retains retries after presenter replacement fails, but does
-not restore a usable old mode. Next implementation checkpoint is capability/
-configuration ownership plus a MAIN-owned live display transaction with actual
-retirement, rollback and host-timed Keep/Revert; then targets, widescreen, UI and quality.
-The label is **Settings**. Owner also requests >60 fps rendering and fixed 90 Hz
-physics; [timing research](../knowledge/Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics)
-records 60 Hz source coupling and planned scheduler/physics/Replay/render changes.
-Preserve legacy/media clocks and Xbox saves. No rate change or launch occurred.
+## Next checkpoint
 
-## Preserve
+Check motion with delayed input, pause and resume, repeated shadow views,
+character speech retries and World audio teardown. Test [disposable Replay slots](../knowledge/Known%20behavior.md#numbered-replay-saves).
 
-The last code checkpoint completes common per-strip Avalanche tint and clone
-index/source ancestry, plus inherited Autoload save-context draw. Source and
-independent review and optimized Debug production-title compilation passed;
-runtime variants remain open. Stream-volume/message producers, WScript 82 and
-enabled menu particle-action updates already exist; do not invent replacements.
+Compare a second race past tick 9,121 at 90 Hz, 1080p, no AA and a 400 FPS
+limit. Check `NATIVE_SIM_FAILURE`, moving object exits, shadows, combined
+clears and frame intervals against the 3.80 ms median.
 
-Script beat deferral, camera weights/transition completion, radio banner sizing,
-particle constants, safe track rejection, profiling, 2× 4:3, same-window resize
-and numeric/query/mesh changes remain integrated. No new build for this plan.
-Whole-screen tiling, residual seams/ramp joins, saved physics child, unidentified
-HUD text senders, secondary curve backing and full finish/Replay/return/Career/
-audio acceptance remain open. Use saved evidence and preserve their guards.
-Keep raw evidence in ignored context; commit coherent work locally. No pushes.
+Check Snow Jam Look Back and Idle, overrides, return, Lazy and Direction N.
+Qualify original class 22 import, re-save and reload with an authentic file.
+Trace [player statistics](../knowledge/Known%20behavior.md#world-script-player-statistics)
+and check interrupted streaming capture.
+
+Check [Snow Jam fireworks](../knowledge/Known%20behavior.md#audible-fireworks-without-a-visible-burst)
+at the first ramp and after restart. Inspect lights behind scenery, shadows
+at a distance and under bridges. Compare the intro and countdown with
+143.5 and 143.7 FPS at 90 Hz. Check High and Maximum terrain, 4K up to
+400 FPS, pause spacing, resume and countdown shutdown.
+
+Check [Next Event](../knowledge/Known%20behavior.md#next-event-during-results-playback)
+after timed playback with moving objects. Confirm a second race and cleanup.
+Separately let [automatic Replay](../knowledge/Known%20behavior.md#snow-jam-automatic-replay-camera)
+cross tick 3,441 and return to results. Compare flight and landings at both
+physics rates. Keep unsupported cameras, roster changes and timed
+Autoload guarded. Preserve the [Replay storage](../knowledge/Replay.md#replay-storage)
+guideline of 2–6 MiB. See L1 for host library differences.

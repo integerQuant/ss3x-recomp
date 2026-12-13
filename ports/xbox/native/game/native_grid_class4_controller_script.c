@@ -48,7 +48,7 @@ int ssx3_grid_controller_context_admit(const struct ssx3_wscript_process *script
   if(script->current_object==c->objects[i]||(script->current_contact&&script->current_contact->object==c->objects[i]))return EDEADLK;
   if(manager)for(unsigned j=0;j<6;j++){const struct ssx3_player *player=manager->players[j];
    if(player&&player->manager_owner==manager&&
-    ((player->impact_publication.query_owned&&player->impact_publication.contact.object==c->objects[i])||
+    (ssx3_player_impact_borrows(&player->impact_publication,c->objects[i])||
      ssx3_player_nearby_functional_member(&player->nearby,c->objects[i])))return EDEADLK;
   }
  }

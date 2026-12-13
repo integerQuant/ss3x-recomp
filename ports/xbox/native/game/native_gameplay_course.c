@@ -22,6 +22,7 @@
 #include "native_sound_player_finish.h"
 #include "native_sound_script_music.h"
 #include "native_player_manager.h"
+#include "native_player_manager_frame.h"
 #include "native_player_focus.h"
 #include "native_player_manager_empty.h"
 #include "native_player_lifecycle.h"
@@ -571,6 +572,12 @@ static int close_prefix(struct ssx3_gameplay_cc990_prefix *o,struct ssx3_grid_re
  if((b->merge_active||b->merging)&&!(o->close_stage==2&&o->registry_merging&&b->merging_bucket==1))return EBUSY;
  int e=0;
  if(g->loading_prefix!=o)return EINVAL;
+ if(g->players&&g->players->domain_timing.owner){struct ssx3_sound_cancel_outcome child={0};
+  if(g->players->frame.active)return EBUSY;
+  e=ssx3_player_manager_domain_end90(g->players,g->players->domain_timing.owner,&child);
+  if(child.operation_error&&!o->error)o->error=child.operation_error;if(child.cleanup_error&&!o->cleanup_error)o->cleanup_error=child.cleanup_error;
+  if(!child.completed)return e?e:EBUSY;
+ }
  if(g->roster){if(g->roster->error&&!o->error)o->error=g->roster->error;
   if(g->roster->cleanup_error&&!o->cleanup_error)o->cleanup_error=g->roster->cleanup_error;}
  /* Player observer leaves may run a real reset that calls WScript. The
@@ -1005,6 +1012,12 @@ int ssx3_gameplay_cc990_roster_retire_children(struct ssx3_gameplay_cc990_roster
  if((o->game->post_menu&&o->game->post_menu->retire_stage<SSX3_POST_MENU_CHILDREN_RETIRED)||!ssx3_native_gameplay_menu_children_retired(o->game))return EBUSY;
  o->closing=1;
  struct ssx3_native_gameplay_state *g=o->game;int e;
+ if(g->players&&g->players->domain_timing.owner){struct ssx3_sound_cancel_outcome child={0};
+  if(g->players->frame.active)e=ssx3_player_manager_frame_abort_continue(g->players,&child);
+  else e=ssx3_player_manager_domain_end90(g->players,g->players->domain_timing.owner,&child);
+  if(child.operation_error&&!o->error)o->error=child.operation_error;if(child.cleanup_error&&!o->cleanup_error)o->cleanup_error=child.cleanup_error;
+  if(!child.completed)return e?e:EBUSY;
+ }
  if(o->mode_start_owned){e=roster_source(o,roster_mode_start_abort);if(e)return e;}
  if(o->parents&&o->parents->sound){struct ssx3_sound_cancel_outcome child={0};
   e=ssx3_sound_gameplay_pending_music_abort_continue(o->parents->sound,&child);

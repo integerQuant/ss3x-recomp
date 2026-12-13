@@ -109,3 +109,47 @@ Implement missing original producers and callers instead.
 Code: [rider initialization](../ports/xbox/native/game/native_player_process.c), [path regions](../ports/xbox/native/game/native_player_track_regions.c),
 [course progress](../ports/xbox/native/game/native_player_manager_state3_course_progress.c), [course transitions](../ports/xbox/native/game/native_gameplay_state_transition.c).
 See [Replay](Replay.md), [HUD/frontend](HUD%20and%20frontend.md) and [evidence](Evidence.md).
+
+## Rider pose discrepancies
+
+The owner reports feet clipping the snowboard, misplaced floor-clipping riders in
+the Metro City intro with an approximately 45-degree tilt, and occasional airborne
+trick-release snaps to neutral. These are separate observations without a reliable
+transition-specific reproduction.
+
+The primary skinned mesh draw incorrectly used unscaled bone matrices. Original
+pose generation produces both unscaled and scaled matrices; its primary palette
+multiplies the scaled matrices by inverse binds. Native now uses that same source
+and multiplication order for shared/separate mesh variants. The secondary draw
+intentionally retains its original unscaled source. Matrix allocation, initial
+identity scale, rider scale and pose-matrix update consumers were reviewed.
+This is a candidate for the foot/board discrepancy, not verified visual repair.
+Production-title compilation passed; runtime appearance qualification is pending.
+
+Review of marker angle extraction, board-relative foot IK, trick phases,
+animation event advancement and the completion callback found no mismatch
+in those paths. See [airborne presentation](Gameplay%20frames.md#airborne-presentation)
+for how the renderer handles trick releases.
+
+An original Metro intro candidate positions riders relative to the first
+human's authored spawn. The examined race directions are horizontal.
+[Starting wall riders](Known%20behavior.md#starting-wall-riders) covers the
+relative rotation error. The target supplies roll, pitch and heading in
+that order. The relative matrix applies heading, pitch and roll in reverse
+slot order, then the pose adds each angle to the matching authored axis.
+The movie transition can advance scripts while skipping player updates,
+but it also skips player drawing. The in-course shot needs separate review.
+
+The candidate's initial selection resolves deterministically in the original Player
+bank. Offline clip/model inspection identifies rider, morph and board groups and
+local root channel mappings; those values still require the actual model, sample,
+blend, scale and Player transform before establishing world tilt or floor clearance.
+The original loader also rebases board-group parent indices before the global
+pose lookup, matching the native path.
+Default-off existing equipment tracing now records successful Script entry,
+motion and visible draw with the actual actor/task, clip/time, local and Player
+transforms, Scene publication identity and live/published hips/board roots.
+With frame profiling enabled, [rider drawing](../ports/xbox/native/game/native_player_manager_draw.c)
+records each intro rider's vertical axis, pose generation and published
+head and board heights when available. A missing snapshot has its own flag.
+Height relative to the board alone cannot measure floor clearance.

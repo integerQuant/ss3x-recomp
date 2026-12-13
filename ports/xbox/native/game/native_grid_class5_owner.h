@@ -20,6 +20,8 @@ int ssx3_grid_class5_open(struct ssx3_grid_class5_actor **,const struct ssx3_gri
 struct ssx3_replay_frame;
 int ssx3_grid_class5_replay_write(const struct ssx3_grid_class5_actor *,struct ssx3_replay_frame *);
 int ssx3_grid_class5_replay_restore(struct ssx3_grid_class5_actor **,const struct ssx3_grid_script_actor_services *,unsigned,struct ssx3_replay_frame *);
+struct ssx3_player_step_time;
+int ssx3_grid_class5_frame_time(struct ssx3_grid_class5_actor *,const struct ssx3_player_step_time *);
 int ssx3_grid_class5_frame(struct ssx3_grid_class5_actor *);
 int ssx3_grid_class5_close(struct ssx3_grid_class5_actor **);
 int ssx3_grid_script_create_class5(const struct ssx3_grid_script_actor_services *,struct ssx3_grid_object *,const struct ssx3_grid_class5_parameters *);

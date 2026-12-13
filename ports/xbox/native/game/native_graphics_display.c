@@ -28,8 +28,8 @@ int ssx3_graphics_display_reset_admit(const struct ssx3_graphics *g)
  if(!g || !g->producer || g->failed || g->display_reset_active ||
     g->draw_active || g->clear_active || g->color_target || g->depth_target ||
     g->pending_color || g->pending_depth || g->retired_color || g->retired_depth ||
-    g->temporary_surface || g->pending_texture || g->retired_texture ||
-    g->draw_color_hold || g->draw_depth_hold || g->clear_color_hold || g->clear_depth_hold)return 0;
+    g->pending_texture || g->retired_texture ||
+    g->draw_color_hold || g->draw_depth_hold)return 0;
  for(unsigned i=0;i<4;i++)if(g->bound_texture[i])return 0;
  if(g->tex_cache_count)return 0;
  for(unsigned i=0;i<3;i++)if(g->draw_texture_hold[i])return 0;

@@ -2,6 +2,15 @@
 #define SSX3_NATIVE_GAMEPLAY_COURSE_INPUT_H
 #include <stdint.h>
 struct ssx3_sound_cancel_outcome;struct ssx3_native_gameplay_state;struct ssx3_native_ui_controller;struct ssx3_course_input_controller;
+struct ssx3_native_game_controls;
+int ssx3_native_gameplay_course_input_snapshot(struct ssx3_native_gameplay_state *,const struct ssx3_course_input_controller *,const struct ssx3_native_ui_controller *,struct ssx3_native_game_controls *,uint64_t *);
+int ssx3_native_gameplay_course_input_literal_begin(struct ssx3_native_gameplay_state *,struct ssx3_course_input_controller *,const struct ssx3_native_ui_controller *,const void *,uint64_t,struct ssx3_native_game_controls *,uint64_t *);
+int ssx3_native_gameplay_course_input_literal_read(struct ssx3_course_input_controller *,const void *,uint64_t);
+int ssx3_native_gameplay_course_input_literal_release(struct ssx3_course_input_controller *,const void *,uint64_t);
+int ssx3_native_gameplay_course_input_literal_cancel(struct ssx3_course_input_controller **,const void *,uint64_t *);
+int ssx3_native_gameplay_course_input_literal_transfer(struct ssx3_native_gameplay_state *,struct ssx3_course_input_controller **,const void *,int);
+int ssx3_native_gameplay_course_input_legacy_cancel(struct ssx3_native_gameplay_state *,struct ssx3_course_input_controller *);
+int ssx3_native_gameplay_course_input_legacy_pending(const struct ssx3_native_gameplay_state *);
 int ssx3_native_gameplay_open_course_input(struct ssx3_native_gameplay_state *);
 int ssx3_native_gameplay_course_input_ready(const struct ssx3_native_gameplay_state *);
 /* Source +70, initialized by EE1A0 and cleared by EDA70. */

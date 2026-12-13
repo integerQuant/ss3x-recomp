@@ -343,7 +343,8 @@ int ssx3_player_spawn_animation(struct ssx3_player *player,struct ssx3_animation
  if(error)return error;
  error=ssx3_player_initial_animation_select(&player->load_prefix.animation,process,catalog,random,
   player->load_prefix.character_mask,selection,identity);if(error)return error;
- if(ssx3_menu_animation_evaluate(anim)!=SSX3_MENU_ANIMATION_EVAL_OK)return EIO;
+ enum ssx3_menu_animation_eval_result evaluated=ssx3_menu_animation_evaluate(anim);
+ if(evaluated!=SSX3_MENU_ANIMATION_EVAL_OK)return ssx3_menu_animation_eval_error(anim,evaluated,EIO,EIO);
  /* 1F0B0 calls 20E4F0(1, Player +AC5), followed by RiderAnim's 20E2E0. */
  return ssx3_player_animation_update(anim,process,catalog,random,player->load_prefix.character_mask,
                                      player->animation_filter,1.0f,identity,player);
@@ -356,7 +357,7 @@ int ssx3_player_finish_placement_pose(struct ssx3_player *player,
  if(!player||!scene||!world||!course_progress||!player->player_class||
     !player->player_class->reset_after_placement)return EINVAL;
  int error=ssx3_player_compose_placement_pose(player,scene,world,physics_submode);if(error)return error;
- if(!ssx3_menu_scene_update_pose_matrices(scene))return EIO;
+ if(!ssx3_menu_scene_update_pose_matrices(scene))return scene->pose_error?scene->pose_error:EIO;
  ssx3_player_update_bounds(&player->motion,player->bounds_center,player->transform,
   player->transform+4,player->transform+8,NULL);
  struct ssx3_scene_spatial_box box;
@@ -370,6 +371,24 @@ int ssx3_player_finish_placement_pose(struct ssx3_player *player,
  error=ssx3_course_progress_mark_dirty(course_progress,player->selection_index);
  if(error)return error;
  player->player_class->reset_after_placement(player);return 0;
+}
+
+int ssx3_player_rejoin_pose(struct ssx3_player *p,struct ssx3_menu_mesh_scene *scene,const struct ssx3_render_world *world)
+{
+ if(!p||!scene||!world||!scene->ready||!p->physics.constructed||p->load_state!=7)return EINVAL;
+ if(p->load_error)return p->load_error;if(p->reset.failure)return p->reset.failure;if(p->physics.input_failure)return p->physics.input_failure;
+ if(p->load_reset_pending||p->reset.running||p->reset.aborting)return EBUSY;
+ struct ssx3_menu_animation_owner *a=p->load_prefix.animation.animation;
+ if(!a||a->scene!=scene||!scene->bone_transforms||!p->motion.rider)return ENODATA;
+ if(!p->effect_owner_active&&scene->pose_pending)return EBUSY;
+ int e=ssx3_menu_scene_physics_cut(scene);if(e)return e;
+ if(!p->effect_owner_active){
+  enum ssx3_menu_animation_eval_result result=ssx3_menu_animation_evaluate_filtered(a,p->animation_filter);
+  if(result!=SSX3_MENU_ANIMATION_EVAL_OK)return ssx3_menu_animation_eval_error(a,result,EIO,ENOTSUP);
+  e=ssx3_player_compose_pose(p,scene,world);if(e)return e;
+ }
+ if(!ssx3_menu_scene_update_pose_matrices(scene))return scene->pose_error?scene->pose_error:EIO;
+ return ssx3_player_rider_collision_refresh(&p->motion);
 }
 
 int ssx3_player_initial_physics_enter_six(struct ssx3_player *player,

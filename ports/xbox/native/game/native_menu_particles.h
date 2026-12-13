@@ -114,6 +114,7 @@ int ssx3_menu_particles_publish_actor_scene(struct ssx3_menu_particle_collection
 int ssx3_player_particles_bind_scene(struct ssx3_menu_particle_collection *);
 int ssx3_player_particles_publish_scene(struct ssx3_menu_particle_collection *);
 struct ssx3_menu_particle_modes {const uint32_t *values;size_t count;};
+int ssx3_menu_particle_prepare(struct ssx3_menu_particle_effect *,int32_t,struct ssx3_renderer *,const struct ssx3_menu_particle_modes *,int *);
 void ssx3_menu_particle_draw_effect(struct ssx3_menu_particle_effect *,int32_t,struct ssx3_renderer *,struct ssx3_command_banks *,const struct ssx3_menu_particle_modes *);
 /* 134600/134630 are the actual shared manager operations. A failed open or
  * close retains any real partial manager in shared->manager for cleanup. */

@@ -6,6 +6,14 @@
 #include "native_main_input_session.h"
 #define SSX3_NATIVE_GPU_WINDOW_V1 1u
 typedef struct ssx3_host_native_gpu_window ssx3_host_native_gpu_window;
+struct ssx3_host_video_observation;
+int ssx3_host_native_gpu_window_video_observe(void *,struct ssx3_host_video_observation *);
+struct ssx3_host_video_preferences;
+struct ssx3_host_video_capabilities;
+struct ssx3_host_menu_input;
+int ssx3_host_native_gpu_window_video_apply(void *,const struct ssx3_host_video_preferences *,unsigned *);
+int ssx3_host_native_gpu_window_video_capabilities(void *,struct ssx3_host_video_capabilities *);
+int ssx3_host_native_gpu_window_video_close_pending(void *,unsigned *);
 enum ssx3_native_gpu_window_code {SSX3_NATIVE_GPU_WINDOW_OK=0,
  SSX3_NATIVE_GPU_WINDOW_ARGUMENT,SSX3_NATIVE_GPU_WINDOW_THREAD,
  SSX3_NATIVE_GPU_WINDOW_BUSY,SSX3_NATIVE_GPU_WINDOW_RESOURCES,
@@ -23,6 +31,11 @@ struct ssx3_native_gpu_window_outcome {
  enum ssx3_native_window_code window;
  struct ssx3_native_controller_result input;
 };
+int ssx3_host_native_gpu_window_source_cancel(ssx3_host_native_gpu_window *);
+int ssx3_host_native_gpu_window_source_quiesce(ssx3_host_native_gpu_window *);
+int ssx3_host_native_gpu_window_source_extent(ssx3_host_native_gpu_window *,uint32_t,uint32_t);
+int ssx3_host_native_gpu_window_source_configuration(ssx3_host_native_gpu_window *,uint32_t,uint32_t,unsigned,unsigned);
+struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_source_change(ssx3_host_native_gpu_window *,const struct ssx3_host_graphics_configuration *,enum ssx3_graphics_service_source_action,struct ssx3_graphics_service_source_receipt *);
 /* event_applied alone reports successful application. On a refused step,
  * event.fact may contain the existing peeked head for diagnostics; the other
  * receipt fields remain unapplied and convey no action/close/ACK authority. */
@@ -98,7 +111,7 @@ struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_cooperative_cl
  * window creation; it opens no controller until the first native sample.
  * The process must stop and join input actors before close or window destroy. */
 struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_input_open(
- ssx3_host_native_gpu_window *,ssx3_host_input *,ssx3_host_input_sdl *,uint32_t,uint32_t);
+ ssx3_host_native_gpu_window *,ssx3_host_input *,ssx3_host_input_sdl *,struct ssx3_host_menu_input *,uint32_t,uint32_t);
 int ssx3_host_native_gpu_window_input_attached(const ssx3_host_native_gpu_window *);
 struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_input_close(ssx3_host_native_gpu_window *);
 /* Also admitted during terminal graphics cleanup so MAIN can complete real
@@ -195,6 +208,7 @@ struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_draw(ssx3_host
 enum ssx3_vk_status ssx3_host_native_gpu_window_native_image(ssx3_host_native_gpu_window *, struct ssx3_native_image_call *);
 struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_display_enable(ssx3_host_native_gpu_window *);
 struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_display_pump(ssx3_host_native_gpu_window *);
+struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_display_drain(ssx3_host_native_gpu_window *);
 struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_display_stop(ssx3_host_native_gpu_window *);
 struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_display_command_owned(ssx3_host_native_gpu_window *,unsigned *);
 #endif

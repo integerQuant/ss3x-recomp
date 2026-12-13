@@ -1,5 +1,6 @@
 #include "native_graphics_owner.h"
 #include "native_primitive_shader.h"
+#include "native_widescreen.h"
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -55,6 +56,12 @@ int ssx3_renderer_submit_screen_quad(struct ssx3_renderer *r,uint32_t first)
     if (!ssx3_renderer_draw_request(r,&q)) return 0;
     q.vertices=vertices;q.vertex_count=4;
     q.vertex_layout=SSX3_VK_VERTEX_SCREEN_QUAD;
+    if(r->graphics->color_target==r->default_color_target){
+        q.projection_x_scale=0.0f;q.canvas_x_scale=ssx3_widescreen_scale(q.width,q.height);
+        float left=vertices[0].position[0],right=left,top=vertices[0].position[1],bottom=top;
+        for(unsigned i=1;i<4;i++){float x=vertices[i].position[0],y=vertices[i].position[1];if(x<left)left=x;if(x>right)right=x;if(y<top)top=y;if(y>bottom)bottom=y;}
+        if(left<=0.0f&&right>=640.0f&&top<=0.0f&&bottom>=480.0f)q.canvas_x_scale=0.0f;
+    }
     q.fragment_kind=SSX3_VK_FRAGMENT_SCREEN_QUAD;
     q.topology=VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
     return draw(r,&q);

@@ -26,6 +26,8 @@ int ssx3_native_execution_manager_stopping(struct ssx3_native_execution_manager 
 struct ssx3_native_actor *ssx3_native_execution_manager_task_actor(struct ssx3_native_execution_manager *,const struct ssx3_native_execution_task *);
 int ssx3_native_execution_manager_status(struct ssx3_native_execution_manager *);
 int ssx3_native_execution_manager_wait(struct ssx3_native_execution_manager *,int *native_error);
+enum ssx3_native_execution_wait_reason {SSX3_EXECUTION_WAIT_ACK,SSX3_EXECUTION_WAIT_DEADLINE,SSX3_EXECUTION_WAIT_CANCELLED};
+int ssx3_native_execution_manager_wait_until(struct ssx3_native_execution_manager *,uint64_t,enum ssx3_native_execution_wait_reason *,int *native_error);
 int ssx3_native_execution_manager_stop_timer(struct ssx3_native_execution_manager *,int *native_error);
 /* Join the actual worker and retain manager storage until task owners retire.
  * Returns success when joined; *native_error retains any worker failure. */

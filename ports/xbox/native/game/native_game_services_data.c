@@ -1,7 +1,10 @@
 #include "native_game_services_data.h"
 #include "native_game_mode_selection.h"
 #include <stdlib.h>
-struct ssx3_game_save_stream {uint8_t bytes[0x80000];};
+#include "native_replay_file.h"
+struct ssx3_game_save_stream {size_t capacity;uint8_t bytes[];};
+size_t ssx3_game_services_data_stream_capacity(const struct ssx3_game_services_data *data)
+{return data&&data->save_stream?data->save_stream->capacity:0;}
 /* 51470 -> 509D0 -> 509F0 -> virtual +4 -> 509D0. These are
  * value copies between separate, live game-owned selection arrays. */
 void ssx3_game_services_selection_construct(struct ssx3_game_services_data *data,struct ssx3_character_process *characters)
@@ -46,11 +49,15 @@ void ssx3_game_services_data_snapshot_close(struct ssx3_game_services_data *data
 {
  if(!data)return;free(data->save_snapshot);data->save_snapshot=NULL;
 }
-int ssx3_game_services_data_stream_open(struct ssx3_game_services_data *data,uint8_t **bytes)
+int ssx3_game_services_data_stream_open(struct ssx3_game_services_data *data,size_t size,uint8_t **bytes)
 {
- if(!data||!bytes)return 0;*bytes=NULL;data->save_status=1;
- if(!data->save_stream)data->save_stream=malloc(sizeof *data->save_stream);
- if(!data->save_stream)return 0;
+ if(!data||!bytes)return 0;*bytes=NULL;
+ if(!ssx3_replay_payload_valid(size))return 0;
+ if(ssx3_game_services_data_stream_capacity(data)!=size){
+  struct ssx3_game_save_stream *next=malloc(sizeof *next+size);if(!next)return 0;
+  next->capacity=size;free(data->save_stream);data->save_stream=next;
+ }
+ data->save_status=1;
  data->save_stream_bytes=0;*bytes=data->save_stream->bytes;return 1;
 }
 void ssx3_game_services_data_stream_close(struct ssx3_game_services_data *data)

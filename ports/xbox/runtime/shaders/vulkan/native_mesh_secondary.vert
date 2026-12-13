@@ -27,5 +27,5 @@ void main() {
  for(int i=0;i<3;i++)window[i]=native_gpu_add(native_gpu_mul(native_gpu_mul(clip[i],mesh.viewport_scale[i]),reciprocal),mesh.viewport_bias[i]);
  primary=mesh.color_rgba;
  for(int i=0;i<4;i++)primary[i]=isnan(primary[i])?1.0:clamp(primary[i],0.0,1.0);
- gl_Position=native_gpu_window_clip(window,clip.w,raster.target_extent.xy);
+ gl_Position=native_gpu_window_clip(window,clip.w,raster.target_extent);
 }

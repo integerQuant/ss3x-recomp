@@ -19,14 +19,17 @@ int ssx3_native_game_process_replay_open(struct ssx3_native_game_process_input *
  if(!p||!p->input||!result||!ssx3_native_process_input_execution(p->input))return 0;memset(result,0,sizeof *result);
  result->lifecycle=ssx3_native_process_input_source_open(p->graphics,&p->input,focus,refresh,duration,&result->input);
  if(result->lifecycle.code||!result->input.success)return 0;
- if(!ssx3_native_process_input_source_publish(p->input,&result->native_error))return 0;p->replay_published=1;return 1;
+ int okay=ssx3_native_process_input_source_publish_continue(p->input,&result->input_lifecycle);
+ if(result->input_lifecycle.completed)p->replay_published=1;
+ result->native_error=result->input_lifecycle.error;return okay;
 }
 /* Called at E1C30, after E1BDB publishes replay and before E2170 loads maps. */
 int ssx3_native_game_process_controls_prepare(struct ssx3_native_game_process_input *p,struct ssx3_native_game_process_input_result *result)
 {
  if(!p||!p->input||!result||!p->replay_published||p->controls_prepared)return 0;memset(result,0,sizeof *result);
- if(!ssx3_native_process_input_source_controls_prepare(p->input,&result->native_error))return 0;
- p->controls_prepared=1;return 1;
+ int okay=ssx3_native_process_input_source_controls_prepare_continue(p->input,&result->input_lifecycle);
+ if(result->input_lifecycle.completed)p->controls_prepared=1;
+ result->native_error=result->input_lifecycle.error;return okay;
 }
 /* E22B3 loads both maps, then E22E2 attaches controls and map to wrappers. */
 int ssx3_native_game_process_controls_open(struct ssx3_native_game_process_input *p,struct ssx3_native_execution_task *task,const int32_t *live_priority,struct ssx3_native_game_process_input_result *result)
@@ -40,8 +43,9 @@ int ssx3_native_game_process_controls_open(struct ssx3_native_game_process_input
   result->action_file=p->actions.binding[i].text.result;
   result->native_error=p->actions.binding[i].native_error;return 0;
  }
- if(!ssx3_native_process_input_worker_controls_init(p->input,task,&result->native_error))return 0;
- p->controls_open=1;
+ int okay=ssx3_native_process_input_worker_controls_init_continue(p->input,task,&result->input_lifecycle);
+ if(result->input_lifecycle.completed)p->controls_open=1;
+ result->native_error=result->input_lifecycle.error;if(!okay)return 0;
  if(!ssx3_native_game_actions_attach(&p->actions,p->input)){result->native_error=EINVAL;return 0;}
  return 1;
 }
@@ -91,8 +95,14 @@ int ssx3_native_game_process_input_release(struct ssx3_native_game_process_input
  struct ssx3_native_execution_manager *execution=ssx3_native_process_input_execution(p->input);
  if((!p->run_completed||p->native_failure)&&execution&&ssx3_native_execution_manager_pending(execution)){result->native_error=EBUSY;return 0;}
  if(p->actions.binding[0].channel||p->actions.binding[1].channel||p->actions.attached){result->native_error=EBUSY;return 0;}
- if(p->controls_open){if(!ssx3_native_process_input_source_controls_close(p->input,&result->native_error))return 0;p->controls_open=0;}
- if(!p->replay_retired){if(!ssx3_native_process_input_source_retire(p->input,&result->native_error))return 0;p->replay_retired=1;p->replay_published=0;}
+ if(p->controls_open){int okay=ssx3_native_process_input_source_controls_close_continue(p->input,&result->input_lifecycle);
+  if(result->input_lifecycle.completed)p->controls_open=0;
+  result->native_error=result->input_lifecycle.error;
+  if(!okay){if(result->native_error&&(result->input_lifecycle.completed||(result->native_error!=EBUSY&&result->native_error!=EAGAIN))&&!p->retirement_error)p->retirement_error=result->native_error;return 0;}}
+ if(!p->replay_retired){int okay=ssx3_native_process_input_source_retire_continue(p->input,&result->input_lifecycle);
+  if(result->input_lifecycle.completed){p->replay_retired=1;p->replay_published=0;}
+  result->native_error=result->input_lifecycle.error;
+  if(!okay){if(result->native_error&&(result->input_lifecycle.completed||(result->native_error!=EBUSY&&result->native_error!=EAGAIN))&&!p->retirement_error)p->retirement_error=result->native_error;return 0;}}
  if(!p->session_detached){result->lifecycle=ssx3_native_process_input_source_detach(p->graphics,&p->input,&result->input);
   if(result->input.success){p->session_detached=1;
    if(result->lifecycle.code&&!p->retirement_error)p->retirement_error=result->lifecycle.native_error?result->lifecycle.native_error:EIO;

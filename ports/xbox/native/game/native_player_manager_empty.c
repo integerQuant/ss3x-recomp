@@ -1,5 +1,6 @@
 #include "native_player_manager_empty.h"
 #include "native_player_manager.h"
+#include "native_player_step.h"
 #include "native_player_proximity.h"
 #include "native_player_reset.h"
 #include "native_gameplay_owner.h"
@@ -45,6 +46,7 @@ int ssx3_player_manager_initialize_empty(struct ssx3_player_manager *m,
  const struct ssx3_player_reset_services *s,struct ssx3_animation_runtime *animation,
  struct ssx3_native_file_channel *files,const int *priority)
 {
+ if(m&&m->domain_timing.owner)return EBUSY;
  if(m&&(m->shutdown_stage||(m->danger&&m->danger->frame_stage)))return EBUSY;
  if(!m||!s||!animation||!files||!priority||!m->constructed||m->construction_error||
     s->players!=m||s->module!=m->gameplay||!s->module||!s->module->process||
@@ -80,7 +82,8 @@ int ssx3_player_manager_initialize_empty(struct ssx3_player_manager *m,
  }
  int native=0;if(!ssx3_game_services_restore_active_selection_snapshot(s->service_data->owner,&native)){e=native?native:EIO;goto failed;}
  e=ssx3_player_manager_initialize_proximity(m);if(e)goto failed;
- m->tick=0;m->state_ticks=0;m->source_1c=0;m->source_18=-1;
+ e=ssx3_player_manager_physics_epoch(m);if(e)goto failed;
+ m->physics_tick_present=0;m->tick=0;m->state_ticks=0;m->source_1c=0;m->source_18=-1;
  m->source_20=m->source_24=0;m->empty_init_complete=1;return 0;
  failed:m->empty_init_failure=e;return e;
 }
@@ -122,6 +125,7 @@ static int empty_danger(const struct ssx3_danger_manager *d)
 static int32_t signed_word(uint32_t x){int32_t n;memcpy(&n,&x,4);return n;}
 int ssx3_player_manager_frame_empty(struct ssx3_player_manager *m,const struct ssx3_player_reset_services *s)
 {
+ if(m&&(m->state3_pose_frame.stage||m->cancellations.pose.active))return EBUSY;
  if(m&&m->danger&&m->danger->registration_error)return m->danger->registration_error;
  if(m&&(m->shutdown_stage||(m->danger&&m->danger->frame_stage)))return EBUSY;
  if(!m||!s||!m->constructed||m->construction_error||s->players!=m||s->module!=m->gameplay||
@@ -167,6 +171,7 @@ int ssx3_player_manager_begin_populated(struct ssx3_player_manager *m,
  struct ssx3_native_game_action_owner *actions,struct ssx3_animation_runtime *animation,
  struct ssx3_native_file_channel *files,const int *priority)
 {
+ if(m&&m->domain_timing.owner)return EBUSY;
  if(m&&(m->shutdown_stage||(m->danger&&m->danger->frame_stage)))return EBUSY;
  if(!m||!s||!parents||!actions||!animation||!files||!priority||!m->constructed||m->construction_error||
     !m->gameplay||m->gameplay->players!=m||!m->gameplay->world||!m->gameplay->process||!m->gameplay->process->frontend||
@@ -183,7 +188,7 @@ int ssx3_player_manager_begin_populated(struct ssx3_player_manager *m,
     m->phase_retire_kind||m->phase_rebuild_stage||m->phase_append_stage||m->course_reset_stage||
     m->transition_reset_stage||m->sound_start_borrowers||m->actor_registry_borrowers||
     m->state3_prefix_stage||m->state3_preframe.stage||m->state3_input.stage||m->state3_control.stage||
-    m->state3_animation.stage||m->state3_pose_frame.stage||m->state3_course_progress.stage||
+    m->state3_animation.stage||(m->state3_pose_frame.stage||m->cancellations.pose.active)||m->state3_course_progress.stage||
     m->state3_effect_frame.stage||m->state3_post_effects.stage||m->state3_wake_frame.stage||m->state3_spark_frame.stage||m->mission_construct.stage||m->frame.active||m->state3_physics_effects.active||m->state3_through_physics_effects.stage)return EBUSY;
  if(m->gameplay->views||m->gameplay->course_input||m->gameplay->state_two.active||
     m->gameplay->state_three.stage||m->gameplay->state_three_update.stage||
@@ -215,6 +220,7 @@ int ssx3_player_manager_step_populated(struct ssx3_player_manager *m,int *ready)
 {
  if(m&&(m->shutdown_stage||(m->danger&&m->danger->frame_stage)))return EBUSY;
  if(!m||!ready)return EINVAL;*ready=0;
+ if(m->domain_timing.owner)return EBUSY;
  if(!m->populated_init.stage)return EINVAL;
  if(m->populated_init.cancelling)return EBUSY;
  if(m->populated_init.failure)return m->populated_init.failure;
@@ -283,6 +289,7 @@ int ssx3_player_manager_step_populated(struct ssx3_player_manager *m,int *ready)
 int ssx3_player_manager_cancel_populated_continue(struct ssx3_player_manager *m,struct ssx3_sound_cancel_outcome *out)
 {
  if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!m)return EINVAL;
+ if(m->domain_timing.owner&&(m->populated_init.stage||m->cancellations.populated.active))return EBUSY;
  if(m->shutdown_stage||(m->danger&&m->danger->frame_stage))return EBUSY;
  if(m->populated_init.stage){struct ssx3_native_gameplay_state *g=m->gameplay;
   if(!g||!g->process||!g->process->callbacks)return EINVAL;

@@ -3,6 +3,7 @@
 #include "native_renderer_frame.h"
 #include "native_stream_types.h"
 #include "native_renderer_numeric.h"
+#include "native_widescreen.h"
 #include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
@@ -115,6 +116,7 @@ static int draw_quad(struct ssx3_immediate_quads *owner,
  memcpy(u.viewport_bias,r->uploaded_viewport_bias,sizeof u.viewport_bias);
  struct ssx3_vk_runtime_draw_request q={0};
  if(!ssx3_renderer_draw_request(r,&q))return 0;
+ q.projection_x_scale=0.0f;q.canvas_x_scale=r->graphics->color_target==r->default_color_target?ssx3_widescreen_scale(q.width,q.height):0.0f;
  q.vertices=stream->bytes+(size_t)first*stride;q.vertex_count=4;
  q.vertex_layout=SSX3_VK_VERTEX_GLYPH;q.glyph_uniforms=&u;
  q.topology=VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;

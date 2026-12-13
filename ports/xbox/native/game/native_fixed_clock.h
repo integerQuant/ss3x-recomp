@@ -1,0 +1,31 @@
+#ifndef SSX3_NATIVE_FIXED_CLOCK_H
+#define SSX3_NATIVE_FIXED_CLOCK_H
+#include <stdint.h>
+struct ssx3_native_fixed_clock {
+ uint64_t origin_ns,last_ns,pause_ns,completed,cancelled;
+ uint32_t numerator,denominator;
+ unsigned active,paused;
+};
+int ssx3_native_present_slot(uint32_t,uint64_t *,uint64_t *);
+int ssx3_native_fixed_clock_now(uint64_t *);
+int ssx3_native_fixed_clock_start(struct ssx3_native_fixed_clock *,uint64_t,uint32_t,uint32_t);
+int ssx3_native_fixed_clock_observe(struct ssx3_native_fixed_clock *,uint64_t,uint64_t *);
+int ssx3_native_fixed_clock_pending(const struct ssx3_native_fixed_clock *,uint64_t *);
+int ssx3_native_fixed_clock_complete(struct ssx3_native_fixed_clock *,uint64_t);
+int ssx3_native_fixed_clock_cancel(struct ssx3_native_fixed_clock *,uint64_t);
+int ssx3_native_fixed_clock_deadline(const struct ssx3_native_fixed_clock *,uint64_t *);
+int ssx3_native_fixed_clock_delay_ms(const struct ssx3_native_fixed_clock *,uint32_t *);
+int ssx3_native_fixed_clock_poll_delay_ms(const struct ssx3_native_fixed_clock *,uint32_t *);
+int ssx3_native_fixed_clock_pause(struct ssx3_native_fixed_clock *,uint64_t);
+int ssx3_native_fixed_clock_resume(struct ssx3_native_fixed_clock *,uint64_t);
+int ssx3_native_fixed_clock_pause_at(struct ssx3_native_fixed_clock *,uint64_t);
+int ssx3_native_fixed_clock_resume_at(struct ssx3_native_fixed_clock *,uint64_t);
+struct ssx3_native_present_time {
+ uint64_t slot,next_ns,step,elapsed_ns;
+ float alpha;
+};
+int ssx3_native_fixed_clock_from_step(struct ssx3_native_fixed_clock *,uint64_t,uint64_t,uint32_t);
+int ssx3_native_fixed_clock_present_step(struct ssx3_native_fixed_clock *,uint64_t,uint64_t,uint64_t,uint32_t,int *);
+int ssx3_native_fixed_clock_frame(const struct ssx3_native_fixed_clock *,uint64_t,uint32_t,uint32_t,int,struct ssx3_native_present_time *);
+int ssx3_native_fixed_clock_presentation(const struct ssx3_native_fixed_clock *,uint64_t,uint32_t,uint32_t,struct ssx3_native_present_time *);
+#endif

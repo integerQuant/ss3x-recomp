@@ -39,3 +39,18 @@ operations were reviewed with the native file, UI, return and cancellation calle
 The connected source batch is reviewed; the production title compiles and links.
 No runtime evidence establishes file playback, saved-file return, nested failure
 or reentry for these changes. Full Replay and Mission acceptance remain open.
+
+## Save Replay failure
+
+The owner reports a crash on Save Replay. The saved manual log identifies a
+terminal missing-data error during the live Replay context's input phase, before
+the save screen activates. The menu first stops its timeline and restores live
+state/cameras, then constructs the save context. The existing log cannot identify
+which child failed; no particular missing provider is established as the cause.
+
+Failure-only diagnostics now name stop versus open, timeline/saved-restore/camera
+stages, stage-zero restore providers and save-manager construction admission.
+They preserve actual failures, partial work and cancellation. This is diagnostic
+coverage, not a save fix. Source/independent review and production-title compilation passed.
+A future authorized observation must identify the actual failing dependency before
+changing it. Original media, Replay formats and actual saves remain unchanged.

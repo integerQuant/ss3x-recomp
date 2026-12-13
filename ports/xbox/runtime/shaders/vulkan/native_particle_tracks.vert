@@ -91,5 +91,5 @@ void main()
  }
  gl_PointSize=native_gpu_mul(native_gpu_unclamped_reciprocal(denominator),size)*frame_input.target_extent.z;
  fog_factor=native_fog_factor(clip.w,frame_input.fog_parameters,frame_input.fog_control);
- gl_Position=native_gpu_window_clip(window,clip.w,frame_input.target_extent.xy);
+ gl_Position=native_gpu_window_clip(window,clip.w,frame_input.target_extent);
 }

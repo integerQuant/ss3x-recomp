@@ -15,6 +15,7 @@ struct ssx3_game_result {
  uint32_t wipeouts,knockdowns,wipeout_secondary,statistic_34;
  uint32_t statistic_24; /* 34BC0 increments actual result+24, distinct from wipeouts. */
  uint32_t chain_trick_total,trick_categories[6]; /*Rider12C and164..178. */
+ uint32_t source_130,source_134;
  uint32_t longest_chain_count,longest_chain_score;
  int32_t best_trick_score,best_trick_first,best_trick_second,total_score;
  uint32_t base_score,wipeout_cost,contact_cost;

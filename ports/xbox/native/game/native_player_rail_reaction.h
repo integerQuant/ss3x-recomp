@@ -5,4 +5,5 @@ struct ssx3_player_rail;struct ssx3_player_ground_contact;
  * Contact is the nearest-query result borrowed from this same live rail. */
 int ssx3_player_rail_contact_reaction(struct ssx3_player_rail *,
  const struct ssx3_player_ground_contact *,const float impulse[4]);
+int ssx3_player_rail_contact_reaction_scaled(struct ssx3_player_rail *,const struct ssx3_player_ground_contact *,const float [4],float);
 #endif

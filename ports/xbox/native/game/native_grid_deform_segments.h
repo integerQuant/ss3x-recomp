@@ -25,5 +25,7 @@ int ssx3_grid_deform_segments_open(struct ssx3_grid_deform_segments *,
  const struct ssx3_grid_deform_parameters *,float length,const float zero[4]);
 void ssx3_grid_deform_segments_close(struct ssx3_grid_deform_segments *);
 /* 1EB280 advances the actual segment owner with the live process frequency. */
+struct ssx3_player_step_time;
+int ssx3_grid_deform_segments_frame_time(struct ssx3_grid_deform_segments *,const struct ssx3_player_step_time *,const float zero[4]);
 int ssx3_grid_deform_segments_frame(struct ssx3_grid_deform_segments *,int32_t frequency,const float zero[4]);
 #endif

@@ -15,7 +15,7 @@ static int greater(float a,float b){return ssx3_native_original_compare_f32(a,b)
 static __m128 square_sum(__m128 v)
 {__m128 a=_mm_mul_ps(v,v),b=_mm_shuffle_ps(a,a,0xb1);a=_mm_add_ps(a,b);b=_mm_shuffle_ps(a,a,0x4e);return _mm_add_ps(a,b);}
 /* 3FCB0; the final x87 store is observable to the camera caller. */
-static float remap(float lo,float hi,float value)
+float ssx3_game_view_remap(float lo,float hi,float value)
 {
  if(less(value,lo))return 0.0f;if(greater(value,hi))return 1.0f;
  return save(ssx3_native_pc24_divide_registers(ssx3_native_pc24_sub_extended(value,lo),ssx3_native_pc24_sub_extended(hi,lo)));
@@ -79,7 +79,7 @@ int ssx3_game_view_apply_motion(struct ssx3_game_view_motion *m,const struct ssx
   }
   if(c->mode1_delay==14){
    m->secondary_time=tick;
-   m->strength=remap(300.0f,500.0f,player->camera_contact_value_604);
+   m->strength=ssx3_game_view_remap(300.0f,500.0f,player->camera_contact_value_604);
    double value=ssx3_native_pc24_mul_pair_extended(m->strength,v->initial_strength);
    float scale=save(ssx3_native_pc24_mul_extended(value,v->contact_strength));
    if(greater(scale,0.0f)){
@@ -123,14 +123,14 @@ int ssx3_game_view_apply_motion(struct ssx3_game_view_motion *m,const struct ssx
  }else {publication->enabled=0;publication->second=NULL;publication->first=NULL;}
  if(!sample->mode1){
   if(!m->damping_active){
-   float r=remap(1.2f,2.2f,m->secondary_time);
+   float r=ssx3_game_view_remap(1.2f,2.2f,m->secondary_time);
    double incoming=ssx3_native_pc24_mul_pair_extended(r,v->damping_target);
    double retained=ssx3_native_pc24_mul_extended(ssx3_native_pc24_sub_extended(1.0f,r),0x1.dc28f6p-1f);
    m->damping=save(ssx3_native_pc24_add_registers(retained,incoming));
    float angle;int error=ssx3_game_view_target_contact_angle(&c->target,process_vector,&angle);if(error)return error;
    double half=ssx3_native_pc24_mul_extended(ssx3_native_pc24_sub_extended(1.0f,m->damping),0.5f);
    float target=save(ssx3_native_pc24_add_memory_extended(half,m->damping));
-   r=remap(1.05f,1.4f,angle);
+   r=ssx3_game_view_remap(1.05f,1.4f,angle);
    retained=ssx3_native_pc24_mul_extended(ssx3_native_pc24_sub_extended(1.0f,r),m->damping);
    incoming=ssx3_native_pc24_mul_pair_extended(r,target);
    m->damping=save(ssx3_native_pc24_add_registers(retained,incoming));

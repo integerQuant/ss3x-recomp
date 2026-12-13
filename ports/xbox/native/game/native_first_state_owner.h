@@ -32,7 +32,9 @@ struct ssx3_native_game_process_context;
 struct ssx3_native_save_manager;
 struct ssx3_save_context_base;
 struct ssx3_native_save_device;
+struct ssx3_host_video_settings;
 struct ssx3_native_first_state_process {
+ struct ssx3_host_video_settings *video_settings;
  struct ssx3_native_game_process_context *process_context;
  struct ssx3_native_scene_lookup *lookup;
  /* Live process vector 37E018; actual process owner outlives the worker. */
@@ -112,6 +114,9 @@ struct ssx3_native_first_state {
  struct ssx3_native_game_state state;
  struct ssx3_ui_context_owner context_owner;
  struct ssx3_native_game_state_fade fade;
+ struct ssx3_gameplay_overlay *overlay;
+ uint64_t overlay_row,present_slot;
+ uint32_t present_rate;
  struct ssx3_native_game_camera camera;
  struct ssx3_menu_actor actors[2];
  unsigned actors_constructed,ui_constructed,scene_member_constructed,base_close_phase,members_complete;
@@ -255,6 +260,7 @@ void ssx3_native_first_state_worker(struct ssx3_native_execution_task *);
 struct ssx3_native_game_state_result ssx3_native_first_state_unload(struct ssx3_native_game_state *);
 /* The real frontend camera and actor draw operation. */
 struct ssx3_renderer_process;
+int ssx3_native_first_state_present(struct ssx3_native_game_state *,uint64_t *,int *);
 int ssx3_native_first_state_draw_actors(struct ssx3_native_first_state *,struct ssx3_renderer_process *);
 /* The actual frontend graphics composition: actors, UI and frame execution.
  * The game-state draw caller updates sound immediately after this returns. */

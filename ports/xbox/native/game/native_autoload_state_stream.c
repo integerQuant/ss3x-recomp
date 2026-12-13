@@ -2,18 +2,11 @@
 #include "native_first_state_owner.h"
 #include "native_game_save_restore.h"
 #include "native_game_services.h"
+#include "native_replay_file.h"
 #include <errno.h>
 
-/* The provider delivers actual completed ranges on Source before continuing
- * its read. 763E0 commits the leading record as soon as it is available. */
-static int consume_range(void *context,size_t offset,const void *bytes,size_t length)
+static int commit_prefix(struct ssx3_autoload_state_stream *stream)
 {
- struct ssx3_autoload_state_stream *stream=context;
- if(!stream||stream->active!=1||offset>0x80000u||offset!=stream->delivered||
-    bytes!=stream->bytes+offset||length>0x80000u-offset)return EINVAL;
- stream->last_range=length;stream->range_ready=1;
- stream->delivered+=length;
- int delivery=ssx3_game_services_state_buffer_delivered(stream->process->services,stream->delivered);if(delivery){stream->callback_error=delivery;return delivery;}
  if(!stream->committed&&stream->delivered>=SSX3_GAME_SAVE_STATE_BYTES){
   int accepted=0,error=0;
   if(!ssx3_game_services_restore_state(stream->process->services,
@@ -30,14 +23,26 @@ static int consume_range(void *context,size_t offset,const void *bytes,size_t le
  }
  return 0;
 }
+/* The provider delivers actual completed ranges on Source before continuing
+ * its read. 763E0 commits the leading record as soon as it is available. */
+static int consume_range(void *context,size_t offset,const void *bytes,size_t length)
+{
+ struct ssx3_autoload_state_stream *stream=context;
+ if(!stream||stream->active!=1||offset>stream->capacity||offset!=stream->delivered||
+    bytes!=stream->bytes+offset||length>stream->capacity-offset)return EINVAL;
+ stream->last_range=length;stream->range_ready=1;
+ stream->delivered+=length;
+ int delivery=ssx3_game_services_state_buffer_delivered(stream->process->services,stream->delivered);if(delivery){stream->callback_error=delivery;return delivery;}
+ return stream->capacity==SSX3_REPLAY_LEGACY_BYTES?commit_prefix(stream):0;
+}
 int ssx3_autoload_state_stream_begin(struct ssx3_autoload_state_stream *stream,
  struct ssx3_native_first_state_process *process,struct ssx3_native_save_device *device,
- const uint16_t *name,int *error)
+ const uint16_t *name,size_t capacity,int *error)
 {
  if(!error)return 0;*error=0;
- if(!stream||stream->active||!process||!process->services||!device||!name){*error=EINVAL;return 0;}
- *stream=(struct ssx3_autoload_state_stream){.process=process,.device=device};
- if(!ssx3_game_services_state_buffer_open(process->services,&stream->bytes,error)){
+ if(!stream||stream->active||!process||!process->services||!device||!name||!ssx3_replay_payload_valid(capacity)){*error=EINVAL;return 0;}
+ *stream=(struct ssx3_autoload_state_stream){.process=process,.device=device,.capacity=capacity};
+ if(!ssx3_game_services_state_buffer_open(process->services,capacity,&stream->bytes,error)){
   if(*error==ENOMEM)stream->branch_admitted=1;
   return 0;
  }
@@ -45,9 +50,9 @@ int ssx3_autoload_state_stream_begin(struct ssx3_autoload_state_stream *stream,
  stream->active=1;
  int e=ssx3_native_save_device_set_read_progress(device,consume_range,stream);
  if(!e)e=ssx3_native_save_device_begin_data(device,name,SSX3_SAVE_LOAD_DATA,
-  stream->signature,stream->bytes,0x80000u,NULL,NULL);
+  stream->signature,stream->bytes,stream->capacity,NULL,NULL);
  if(e){int ignored=0;ssx3_native_save_device_set_read_progress(device,NULL,NULL);
-  ssx3_game_services_state_buffer_release(process->services,0,&ignored);
+  ssx3_game_services_state_buffer_release(process->services,capacity!=SSX3_REPLAY_LEGACY_BYTES,&ignored);
   *stream=(struct ssx3_autoload_state_stream){.branch_admitted=1};*error=e;return 0;}
  stream->pending_admission=SSX3_GAME_SAVE_STATE_BYTES;
  e=ssx3_native_save_device_admit_read(device,stream->pending_admission);
@@ -71,9 +76,10 @@ int ssx3_autoload_state_stream_poll(struct ssx3_autoload_state_stream *stream,in
  if(e){*error=e;return 0;}
  if(stream->range_ready){
   stream->range_ready=0;
-  if(!stream->callback_error&&!stream->crc_declined&&stream->last_range==stream->requested&&stream->delivered<0x80000u){
-   size_t remaining=0x80000u-stream->delivered;
-   stream->pending_admission=remaining<0x4000u?remaining:0x4000u;
+  if(!stream->callback_error&&!stream->crc_declined&&stream->last_range==stream->requested&&stream->delivered<stream->capacity){
+   size_t remaining=stream->capacity-stream->delivered;
+   size_t chunk=stream->capacity==SSX3_REPLAY_LEGACY_BYTES?0x4000u:0x10000u;
+   stream->pending_admission=remaining<chunk?remaining:chunk;
    e=ssx3_native_save_device_admit_read(stream->device,stream->pending_admission);
    if(e==EPIPE)stream->pending_admission=0;
    else {if(e){*error=e;return 0;}
@@ -103,9 +109,23 @@ int ssx3_autoload_state_stream_retire_continue(struct ssx3_autoload_state_stream
  *result=stream->retired_result;
  int e=ssx3_native_save_device_set_read_progress(stream->device,NULL,NULL);
  if(e)return stream_retire_wait(stream,out,e,1);
+ int extended=stream->capacity!=SSX3_REPLAY_LEGACY_BYTES;
+ if(extended&&!stream->committed&&!stream->crc_declined&&!stream->callback_error&&
+    !result->native_error&&!result->progress_error&&!result->short_io&&!result->consumer_cancelled&&
+    result->signature_checked&&result->signature_valid){
+  struct ssx3_replay_file_header header;
+  if(!stream->complete||stream->cancel_requested)e=ECANCELED;
+  else if(stream->delivered!=stream->capacity||result->payload_bytes!=stream->capacity)e=EILSEQ;
+  else e=ssx3_native_replay_file_peek(stream->bytes,stream->capacity,&header);
+  if(!e)e=commit_prefix(stream);
+  if(e){
+   stream->callback_error=stream->retired_result.progress_error=result->progress_error=e;
+   if(!stream->retirement.operation_error)stream->retirement.operation_error=e;
+  }
+ }
  int release_error=0;
  if(!ssx3_game_services_state_buffer_release(stream->process->services,
-    (discard_if_cancelled&&result->consumer_cancelled)||stream->crc_declined,&release_error))return stream_retire_wait(stream,out,release_error?release_error:EIO,1);
+    (discard_if_cancelled&&result->consumer_cancelled)||stream->crc_declined||(extended&&!stream->committed),&release_error))return stream_retire_wait(stream,out,release_error?release_error:EIO,1);
  *out=stream->retirement;out->completed=1;stream->active=0;stream->retirement=(struct ssx3_native_save_retirement){0};return out->cleanup_error;
 }
 int ssx3_autoload_state_stream_retire(struct ssx3_autoload_state_stream *stream,

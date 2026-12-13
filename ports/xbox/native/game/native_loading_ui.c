@@ -1,8 +1,40 @@
 #include "native_loading_ui.h"
 #include "native_first_state_owner.h"
 #include "native_renderer.h"
+#include "native_graphics_owner.h"
+#include "native_renderer_numeric.h"
+#include "native_ui_screen.h"
+#include "native_ui_context.h"
+#include "native_widescreen.h"
 #include <errno.h>
 #include <string.h>
+void ssx3_native_loading_draw_screens(struct ssx3_ui_context *context,struct ssx3_renderer *r,struct ssx3_command_banks *banks)
+{
+ float margin=0;
+ if(r->graphics&&r->graphics->color_target==r->default_color_target)
+  margin=ssx3_widescreen_margin(r->graphics->default_width,r->graphics->default_height);
+ if(margin<=0){ssx3_fe_ui_context_draw_screens(context,r,banks);return;}
+ if(r->camera&&r->camera->projection==0&&r->camera->vector[2]>0)margin*=r->camera->vector[2]/640.0f;
+ static const uint32_t ids[]={0x25,0x0efd5af4,0x08f97494,0x08f9746e,0x76a1,0x07ac4687};
+ for(struct ssx3_ui_screen *s=context->first_screen;s;s=s->next_screen){
+  if(!(s->root.flags&0x40u))continue;
+  struct ssx3_ui_object *moved[sizeof ids/sizeof *ids];
+  float original[sizeof ids/sizeof *ids];unsigned count=0;
+  for(unsigned i=0;i<sizeof ids/sizeof *ids;i++){
+   struct ssx3_ui_object *o=ssx3_ui_graph_find(&s->graph,ids[i]);if(!o)continue;
+   float delta=margin;
+   if(o->identifier==0x07ac4687){
+    if(o->position[0]!=1.0f||!o->parent||o->parent->identifier!=0x687)continue;
+    delta=-1.0f;
+   }
+   original[count]=o->position[0];moved[count++]=o;
+   o->position[0]=ssx3_native_original_add_f32(o->position[0],delta);
+  }
+  ssx3_ui_screen_draw(s,r,banks,0.0f,0.0f);
+  for(unsigned i=0;i<count;i++)moved[i]->position[0]=original[i];
+  if(ssx3_renderer_has_error(r))return;
+ }
+}
 static void retain_cleanup(struct ssx3_native_loading_ui *o)
 {
  int error=o->assets.lui.cleanup_error;

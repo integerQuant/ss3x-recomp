@@ -58,16 +58,23 @@ static void ui_event_on_source(void *arg)
  if(error)owner->ui_event_error=error;
  call->error=error;
 }
+static int submit_ui_instrument(struct ssx3_native_game_audio *audio,uint32_t instrument,int *error)
+{
+ if(!audio||!error){if(error)*error=EINVAL;return 0;}
+ *error=0;if(!audio->owner||!audio->source_renderer){*error=EINVAL;return 0;}
+ struct ui_event_call call={audio,instrument,0};
+ if(!ssx3_renderer_source_call(audio->source_renderer,ui_event_on_source,&call,error))return 0;
+ *error=call.error;return !*error;
+}
 int ssx3_native_game_audio_submit_ui_event(struct ssx3_native_game_audio *audio,uint32_t event,int *error)
 {
  static const int8_t instruments[16]={3,4,2,1,13,-1,-1,16,17,3,4,2,1,13,18,7};
  if(!audio||!error){if(error)*error=EINVAL;return 0;}
  *error=0;if(event>=16||instruments[event]<0)return 1;
- if(!audio->owner||!audio->source_renderer){*error=EINVAL;return 0;}
- struct ui_event_call call={audio,(uint32_t)instruments[event],0};
- if(!ssx3_renderer_source_call(audio->source_renderer,ui_event_on_source,&call,error))return 0;
- *error=call.error;return !*error;
+ return submit_ui_instrument(audio,(uint32_t)instruments[event],error);
 }
+int ssx3_native_game_audio_pause_cue(struct ssx3_native_game_audio *audio,int *error)
+{return submit_ui_instrument(audio,0,error);}
 int ssx3_native_game_audio_select_named(struct ssx3_native_game_audio *audio,const char *name,
  int32_t resource_index,uint8_t synchronous,int *error)
 {

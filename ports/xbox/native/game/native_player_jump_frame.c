@@ -82,7 +82,7 @@ int ssx3_player_jump_frame(struct ssx3_player *p,const struct ssx3_player_reset_
   ssx3_player_control_steer_channel(p,t,0.0f);ssx3_player_control_pose_channels(p,t,0.0f,0.0f);
   e=ssx3_player_physics_change_submode(p,s,5);goto done;
  }
- e=ssx3_player_control_boost(p,t,(packet->first>>14)&1u,0);if(e)goto done;
+ e=ssx3_player_control_boost_step(p,t,(packet->first>>14)&1u,0,s);if(e)goto done;
  ssx3_player_control_pose_channels(p,t,1.0f,0.0f);
  float normal=clamp(ssx3_player_input_axis6(packet->second,0),-0.5f,0.5f);
  float reset=clamp(ssx3_player_input_axis6(packet->second,6),-0.5f,0.5f);

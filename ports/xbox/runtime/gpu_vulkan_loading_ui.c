@@ -1,4 +1,6 @@
 #include "gpu_vulkan_loading_ui.h"
+#include "native_widescreen.h"
+#include "host_render_limits.h"
 #include "native_render_image_version.h"
 #include "native_render_frame_version.h"
 #include "gpu_vulkan_shaders.h"
@@ -39,6 +41,8 @@ static int image_valid(struct ssx3_vk_context*c,struct ssx3_vk_image*i,VkFormat 
  * partial-output exception, whose zero-initialized handle is cleanup-valid. */
 #define MAKE(type,dest,expression,label) do {type made=VK_NULL_HANDLE;VkResult r=(expression);if(r==VK_SUCCESS)(dest)=made;enum ssx3_vk_status ms=native(c,r,label);if(ms)return ms;}while(0)
 static enum ssx3_vk_status renderpass_open(struct ssx3_vk_context*c,struct ssx3_vk_loading_ui*d){
+ VkSampleCountFlagBits samples=d->target.color->samples;
+ if(samples==VK_SAMPLE_COUNT_1_BIT){
  VkAttachmentDescription a[2]={
  {.format=VK_FORMAT_R8G8B8A8_UNORM,.samples=VK_SAMPLE_COUNT_1_BIT,.loadOp=VK_ATTACHMENT_LOAD_OP_LOAD,.storeOp=VK_ATTACHMENT_STORE_OP_STORE,.stencilLoadOp=VK_ATTACHMENT_LOAD_OP_DONT_CARE,.stencilStoreOp=VK_ATTACHMENT_STORE_OP_DONT_CARE,.initialLayout=VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,.finalLayout=VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL},
  {.format=VK_FORMAT_D32_SFLOAT_S8_UINT,.samples=VK_SAMPLE_COUNT_1_BIT,.loadOp=VK_ATTACHMENT_LOAD_OP_LOAD,.storeOp=VK_ATTACHMENT_STORE_OP_STORE,.stencilLoadOp=VK_ATTACHMENT_LOAD_OP_LOAD,.stencilStoreOp=VK_ATTACHMENT_STORE_OP_STORE,.initialLayout=VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,.finalLayout=VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL}};
@@ -49,8 +53,27 @@ static enum ssx3_vk_status renderpass_open(struct ssx3_vk_context*c,struct ssx3_
  VkSubpassDependency dep={.srcSubpass=VK_SUBPASS_EXTERNAL,.dstSubpass=0,.srcStageMask=stage,.dstStageMask=stage,.srcAccessMask=access,.dstAccessMask=access};
  VkRenderPassCreateInfo rp={.sType=VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO,.attachmentCount=2,.pAttachments=a,.subpassCount=1,.pSubpasses=&sub,.dependencyCount=1,.pDependencies=&dep};
  MAKE(VkRenderPass,d->renderpass,vkCreateRenderPass(c->device,&rp,NULL,&made),"vkCreateRenderPass(loading LOAD)");
- VkImageView views[2]={d->target.color->view,d->target.depth->view};
- VkFramebufferCreateInfo fb={.sType=VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO,.renderPass=d->renderpass,.attachmentCount=2,.pAttachments=views,.width=d->target.width,.height=d->target.height,.layers=1};
+ }else{
+ VkAttachmentDescription2 a[4]={
+ {.sType=VK_STRUCTURE_TYPE_ATTACHMENT_DESCRIPTION_2,.format=VK_FORMAT_R8G8B8A8_UNORM,.samples=samples,.loadOp=VK_ATTACHMENT_LOAD_OP_LOAD,.storeOp=VK_ATTACHMENT_STORE_OP_STORE,.stencilLoadOp=VK_ATTACHMENT_LOAD_OP_DONT_CARE,.stencilStoreOp=VK_ATTACHMENT_STORE_OP_DONT_CARE,.initialLayout=VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,.finalLayout=VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL},
+ {.sType=VK_STRUCTURE_TYPE_ATTACHMENT_DESCRIPTION_2,.format=VK_FORMAT_D32_SFLOAT_S8_UINT,.samples=samples,.loadOp=VK_ATTACHMENT_LOAD_OP_LOAD,.storeOp=VK_ATTACHMENT_STORE_OP_STORE,.stencilLoadOp=VK_ATTACHMENT_LOAD_OP_LOAD,.stencilStoreOp=VK_ATTACHMENT_STORE_OP_STORE,.initialLayout=VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,.finalLayout=VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL},
+ {.sType=VK_STRUCTURE_TYPE_ATTACHMENT_DESCRIPTION_2,.format=VK_FORMAT_R8G8B8A8_UNORM,.samples=VK_SAMPLE_COUNT_1_BIT,.loadOp=VK_ATTACHMENT_LOAD_OP_DONT_CARE,.storeOp=VK_ATTACHMENT_STORE_OP_STORE,.stencilLoadOp=VK_ATTACHMENT_LOAD_OP_DONT_CARE,.stencilStoreOp=VK_ATTACHMENT_STORE_OP_DONT_CARE,.initialLayout=VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,.finalLayout=VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL},
+ {.sType=VK_STRUCTURE_TYPE_ATTACHMENT_DESCRIPTION_2,.format=VK_FORMAT_D32_SFLOAT_S8_UINT,.samples=VK_SAMPLE_COUNT_1_BIT,.loadOp=VK_ATTACHMENT_LOAD_OP_DONT_CARE,.storeOp=VK_ATTACHMENT_STORE_OP_STORE,.stencilLoadOp=VK_ATTACHMENT_LOAD_OP_DONT_CARE,.stencilStoreOp=VK_ATTACHMENT_STORE_OP_STORE,.initialLayout=VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,.finalLayout=VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL}};
+ VkAttachmentReference2 color={.sType=VK_STRUCTURE_TYPE_ATTACHMENT_REFERENCE_2,.attachment=0,.layout=VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,.aspectMask=VK_IMAGE_ASPECT_COLOR_BIT};
+ VkAttachmentReference2 depth={.sType=VK_STRUCTURE_TYPE_ATTACHMENT_REFERENCE_2,.attachment=1,.layout=VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,.aspectMask=VK_IMAGE_ASPECT_DEPTH_BIT|VK_IMAGE_ASPECT_STENCIL_BIT};
+ VkAttachmentReference2 cr={.sType=VK_STRUCTURE_TYPE_ATTACHMENT_REFERENCE_2,.attachment=2,.layout=VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,.aspectMask=VK_IMAGE_ASPECT_COLOR_BIT};
+ VkAttachmentReference2 dr={.sType=VK_STRUCTURE_TYPE_ATTACHMENT_REFERENCE_2,.attachment=3,.layout=VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,.aspectMask=VK_IMAGE_ASPECT_DEPTH_BIT|VK_IMAGE_ASPECT_STENCIL_BIT};
+ VkSubpassDescriptionDepthStencilResolve ds={.sType=VK_STRUCTURE_TYPE_SUBPASS_DESCRIPTION_DEPTH_STENCIL_RESOLVE,.depthResolveMode=VK_RESOLVE_MODE_SAMPLE_ZERO_BIT,.stencilResolveMode=VK_RESOLVE_MODE_SAMPLE_ZERO_BIT,.pDepthStencilResolveAttachment=&dr};
+ VkSubpassDescription2 sub={.sType=VK_STRUCTURE_TYPE_SUBPASS_DESCRIPTION_2,.pNext=&ds,.pipelineBindPoint=VK_PIPELINE_BIND_POINT_GRAPHICS,.colorAttachmentCount=1,.pColorAttachments=&color,.pResolveAttachments=&cr,.pDepthStencilAttachment=&depth};
+ VkPipelineStageFlags stage=VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT|VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT|VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
+ VkAccessFlags access=VK_ACCESS_COLOR_ATTACHMENT_READ_BIT|VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT|VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT|VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+ VkSubpassDependency2 dep={.sType=VK_STRUCTURE_TYPE_SUBPASS_DEPENDENCY_2,.srcSubpass=VK_SUBPASS_EXTERNAL,.dstSubpass=0,.srcStageMask=stage,.dstStageMask=stage,.srcAccessMask=access,.dstAccessMask=access};
+ VkRenderPassCreateInfo2 rp={.sType=VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO_2,.attachmentCount=4,.pAttachments=a,.subpassCount=1,.pSubpasses=&sub,.dependencyCount=1,.pDependencies=&dep};
+ MAKE(VkRenderPass,d->renderpass,c->create_render_pass2(c->device,&rp,NULL,&made),"vkCreateRenderPass2(loading LOAD)");
+ }
+ VkImageView views[4]={d->target.color->view,d->target.depth->view,VK_NULL_HANDLE,VK_NULL_HANDLE};
+ if(samples!=VK_SAMPLE_COUNT_1_BIT){views[2]=d->target.color->resolve->view;views[3]=d->target.depth->resolve->view;}
+ VkFramebufferCreateInfo fb={.sType=VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO,.renderPass=d->renderpass,.attachmentCount=samples==VK_SAMPLE_COUNT_1_BIT?2u:4u,.pAttachments=views,.width=d->target.width,.height=d->target.height,.layers=1};
  MAKE(VkFramebuffer,d->framebuffer,vkCreateFramebuffer(c->device,&fb,NULL,&made),"vkCreateFramebuffer(loading borrowed)");return SSX3_VK_OK;
 }
 static enum ssx3_vk_status layouts_open(struct ssx3_vk_context*c,struct ssx3_vk_loading_ui*d){
@@ -83,7 +106,7 @@ static enum ssx3_vk_status pipeline_open(struct ssx3_vk_context *c,struct ssx3_v
  VkPipelineInputAssemblyStateCreateInfo ia={.sType=VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO,.topology=VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP};
  VkPipelineViewportStateCreateInfo vp={.sType=VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO,.viewportCount=1,.scissorCount=1};
  VkPipelineRasterizationStateCreateInfo rs={.sType=VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO,.polygonMode=VK_POLYGON_MODE_FILL,.cullMode=VK_CULL_MODE_NONE,.frontFace=VK_FRONT_FACE_COUNTER_CLOCKWISE,.lineWidth=1};
- VkPipelineMultisampleStateCreateInfo ms={.sType=VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO,.rasterizationSamples=VK_SAMPLE_COUNT_1_BIT};
+ VkPipelineMultisampleStateCreateInfo ms={.sType=VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO,.rasterizationSamples=d->target.color->samples};
  VkPipelineDepthStencilStateCreateInfo ds={.sType=VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO,.depthTestEnable=VK_TRUE,
   .depthWriteEnable=VK_TRUE,.depthCompareOp=VK_COMPARE_OP_ALWAYS,.minDepthBounds=0,.maxDepthBounds=1};
  VkPipelineColorBlendAttachmentState blend={.blendEnable=VK_TRUE,
@@ -123,6 +146,8 @@ static enum ssx3_vk_status draw_wait(struct ssx3_vk_context*c,struct ssx3_vk_loa
  if(status){*out=d->effect;return status;}
  d->target.color->layout=VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;d->target.color->layout_known=1;
  d->target.depth->layout=VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;d->target.depth->layout_known=1;
+ if(d->target.color->resolve){d->target.color->resolve->layout=VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;d->target.color->resolve->layout_known=1;}
+ if(d->target.depth->resolve){d->target.depth->resolve->layout=VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;d->target.depth->resolve->layout_known=1;}
  d->command_active=0;d->phase=3;d->effect.effects|=SSX3_LOADING_FENCE_COMPLETED;*out=d->effect;return SSX3_VK_OK;
 }
 static enum ssx3_vk_status draw_record(struct ssx3_vk_context*c,struct ssx3_vk_loading_ui*d,struct ssx3_loading_native_receipt*out){
@@ -130,6 +155,8 @@ static enum ssx3_vk_status draw_record(struct ssx3_vk_context*c,struct ssx3_vk_l
  d->command_active=1;enum ssx3_vk_status s=ssx3_vk_command_begin(c);if(s)return s;
  s=ssx3_vk_image_barrier(c,t->color,t->color->layout,VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,VK_ACCESS_MEMORY_READ_BIT|VK_ACCESS_MEMORY_WRITE_BIT,VK_ACCESS_COLOR_ATTACHMENT_READ_BIT|VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT);if(s)return s;
  s=ssx3_vk_image_barrier(c,t->depth,t->depth->layout,VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT|VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT,VK_ACCESS_MEMORY_READ_BIT|VK_ACCESS_MEMORY_WRITE_BIT,VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT|VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT);if(s)return s;
+ if(t->color->resolve){struct ssx3_vk_image*r=t->color->resolve;s=ssx3_vk_image_barrier(c,r,r->layout,VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,VK_ACCESS_MEMORY_READ_BIT|VK_ACCESS_MEMORY_WRITE_BIT,VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT);if(s)return s;}
+ if(t->depth->resolve){struct ssx3_vk_image*r=t->depth->resolve;s=ssx3_vk_image_barrier(c,r,r->layout,VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT|VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT,VK_ACCESS_MEMORY_READ_BIT|VK_ACCESS_MEMORY_WRITE_BIT,VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT);if(s)return s;}
  VkBufferMemoryBarrier b[2]={
  {.sType=VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER,.srcAccessMask=VK_ACCESS_HOST_WRITE_BIT,.dstAccessMask=VK_ACCESS_VERTEX_ATTRIBUTE_READ_BIT,.srcQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED,.dstQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED,.buffer=d->vertices.buffer,.size=VK_WHOLE_SIZE},
  {.sType=VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER,.srcAccessMask=VK_ACCESS_HOST_WRITE_BIT,.dstAccessMask=VK_ACCESS_UNIFORM_READ_BIT,.srcQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED,.dstQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED,.buffer=d->uniforms.buffer,.size=VK_WHOLE_SIZE}};
@@ -140,8 +167,8 @@ static enum ssx3_vk_status draw_record(struct ssx3_vk_context*c,struct ssx3_vk_l
  VkDeviceSize off=0;vkCmdBindVertexBuffers(c->command,0,1,&d->vertices.buffer,&off);vkCmdBindDescriptorSets(c->command,VK_PIPELINE_BIND_POINT_GRAPHICS,d->pipeline_layout,0,1,&d->descriptor,0,NULL);
  vkCmdDraw(c->command,4,1,0,0);vkCmdEndRenderPass(c->command);d->effect.effects|=SSX3_LOADING_RECORDED;
  uint64_t before=c->attempted;s=ssx3_vk_command_submit(c,0,NULL,NULL,0,NULL);if(c->attempted!=before)d->attempt=c->attempted;d->effect.native_attempt=d->attempt;
- if(s){if(c->submission_in_use){t->color->layout_known=0;t->depth->layout_known=0;}*out=d->effect;return s;}
- d->command_submitted=1;d->submission=c->submitted;d->phase=2;d->effect.native_submission=d->submission;d->effect.effects|=SSX3_LOADING_SUBMITTED;t->color->layout_known=0;t->depth->layout_known=0;
+ if(s){if(c->submission_in_use){t->color->layout_known=0;t->depth->layout_known=0;if(t->color->resolve)t->color->resolve->layout_known=0;if(t->depth->resolve)t->depth->resolve->layout_known=0;}*out=d->effect;return s;}
+ d->command_submitted=1;d->submission=c->submitted;d->phase=2;d->effect.native_submission=d->submission;d->effect.effects|=SSX3_LOADING_SUBMITTED;t->color->layout_known=0;t->depth->layout_known=0;if(t->color->resolve)t->color->resolve->layout_known=0;if(t->depth->resolve)t->depth->resolve->layout_known=0;
  return draw_wait(c,d,out);
 }
 enum ssx3_vk_status ssx3_vk_loading_ui_open(struct ssx3_vk_context*c,struct ssx3_vk_loading_ui**out,const struct ssx3_loading_material_view m[2]){
@@ -184,7 +211,14 @@ enum ssx3_vk_status ssx3_vk_loading_ui_draw(struct ssx3_vk_context*c,struct ssx3
  unsigned i=q->material_index;
  if(i>1||q->source_texture_id!=d->materials[i].source_texture_id||q->source_texture_id>0xffff||q->address_u!=(i?3u:1u)||q->address_v!=(i?3u:1u)||!inputs(q)||fegetround()!=FE_TONEAREST)return refuse(c,SSX3_VK_PROFILE,"loading draw inputs","exactmaterial/sampler/finitehomogeneousW1/RNE profile required");
  if(q->source_state[0]!=(0x02c00000u|(i?3u:0u))||q->source_state[1]!=0x00100a14u||q->source_state[2]!=0x80000000u||q->source_state[3]!=(0xffff0000u|q->source_texture_id)||q->source_state[4]!=UINT32_MAX)return refuse(c,SSX3_VK_PROFILE,"loading draw state","exact selected20B state required");
- if(!((t->width==640&&t->height==480)||(t->width==1280&&t->height==960))||!t->resource_generation||!t->color_generation||!t->depth_generation||!image_valid(c,t->color,VK_FORMAT_R8G8B8A8_UNORM,VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT|VK_IMAGE_USAGE_TRANSFER_SRC_BIT|VK_IMAGE_USAGE_TRANSFER_DST_BIT)||!image_valid(c,t->depth,VK_FORMAT_D32_SFLOAT_S8_UINT,VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT|VK_IMAGE_USAGE_TRANSFER_SRC_BIT|VK_IMAGE_USAGE_TRANSFER_DST_BIT)||t->color->width!=t->width||t->color->height!=t->height||t->depth->width!=t->width||t->depth->height!=t->height)return refuse(c,SSX3_VK_PROFILE,"loading target","initialized current 4:3 physical37/130 attachments required");
+ if(!t->width||!t->height||t->width>SSX3_HOST_RENDER_MAX_AXIS||t->height>SSX3_HOST_RENDER_MAX_AXIS||(uint64_t)t->width*t->height*4u>SSX3_HOST_RENDER_MAX_BYTES||t->width>c->properties.limits.maxFramebufferWidth||t->height>c->properties.limits.maxFramebufferHeight||t->width>c->properties.limits.maxViewportDimensions[0]||t->height>c->properties.limits.maxViewportDimensions[1]||c->properties.limits.viewportBoundsRange[0]>0.0f||t->width>c->properties.limits.viewportBoundsRange[1]||t->height>c->properties.limits.viewportBoundsRange[1]||!t->resource_generation||!t->color_generation||!t->depth_generation||!image_valid(c,t->color,VK_FORMAT_R8G8B8A8_UNORM,VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT|VK_IMAGE_USAGE_TRANSFER_SRC_BIT|VK_IMAGE_USAGE_TRANSFER_DST_BIT)||!image_valid(c,t->depth,VK_FORMAT_D32_SFLOAT_S8_UINT,VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT|VK_IMAGE_USAGE_TRANSFER_SRC_BIT|VK_IMAGE_USAGE_TRANSFER_DST_BIT)||t->color->width!=t->width||t->color->height!=t->height||t->depth->width!=t->width||t->depth->height!=t->height)return refuse(c,SSX3_VK_PROFILE,"loading target","initialized current bounded physical37/130 attachments required");
+ if(t->color->samples!=t->depth->samples)return refuse(c,SSX3_VK_PROFILE,"loading target","attachment sample counts differ");
+ if(t->color->samples!=VK_SAMPLE_COUNT_1_BIT){
+  uint32_t mask=0;s=ssx3_vk_msaa_capabilities(c,&mask);if(s)return s;
+  unsigned count=t->color->samples==VK_SAMPLE_COUNT_2_BIT?2u:t->color->samples==VK_SAMPLE_COUNT_4_BIT?4u:0u;
+  struct ssx3_vk_image*cr=t->color->resolve,*dr=t->depth->resolve;
+  if(!count||!(mask&(1u<<count))||!image_valid(c,cr,VK_FORMAT_R8G8B8A8_UNORM,VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT)||!image_valid(c,dr,VK_FORMAT_D32_SFLOAT_S8_UINT,VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT)||cr->samples!=VK_SAMPLE_COUNT_1_BIT||dr->samples!=VK_SAMPLE_COUNT_1_BIT||cr->width!=t->width||cr->height!=t->height||dr->width!=t->width||dr->height!=t->height)return refuse(c,SSX3_VK_PROFILE,"loading target","multisample resolve attachments unavailable");
+ }
  s=ssx3_native_render_image_version_invalidate(t->color);if(s)return s;
  s=ssx3_native_render_image_version_invalidate(t->depth);if(s)return s;
  ssx3_native_render_frame_image_detach(t->color);ssx3_native_render_frame_image_detach(t->depth);
@@ -192,7 +226,7 @@ enum ssx3_vk_status ssx3_vk_loading_ui_draw(struct ssx3_vk_context*c,struct ssx3
  s=ssx3_vk_buffer_open(c,&d->vertices,192,VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT,VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);if(s)return s;
  s=ssx3_vk_buffer_open(c,&d->uniforms,176,VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT,VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);if(s)return s;
  unsigned char vertices[192]={0};for(unsigned v=0;v<4;v++)memcpy(vertices+v*48,q->vertex[v],32);
- uint32_t u[44];memcpy(u,q->uniform_words,160);float native_extent[4]={640,480,16777215.0f,0};memcpy(u+40,native_extent,16);
+ uint32_t u[44];memcpy(u,q->uniform_words,160);float native_extent[4]={640,480,16777215.0f,ssx3_widescreen_scale(t->width,t->height)};memcpy(u+40,native_extent,16);
  s=ssx3_vk_buffer_write(c,&d->vertices,0,vertices,192);if(s)return s;s=ssx3_vk_buffer_write(c,&d->uniforms,0,u,176);if(s)return s;
  s=renderpass_open(c,d);if(s)return s;s=layouts_open(c,d);if(s)return s;s=pipeline_open(c,d);if(s)return s;
  const struct ssx3_loading_material_view*m=&d->materials[i];s=ssx3_vk_image_open(c,&d->texture,m->width,m->height,1,VK_FORMAT_R8G8B8A8_UNORM,VK_IMAGE_USAGE_TRANSFER_DST_BIT|VK_IMAGE_USAGE_SAMPLED_BIT,VK_IMAGE_ASPECT_COLOR_BIT,SSX3_VK_DEPTH_NONE);if(s)return s;

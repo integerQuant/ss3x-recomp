@@ -1,3 +1,4 @@
+#include "native_player_board_presentation.h"
 #include "native_player_board_trail.h"
 #include "native_renderer_numeric.h"
 #include "native_menu_animation_owner.h"
@@ -91,7 +92,7 @@ int ssx3_player_board_trail_should_emit(struct ssx3_player_board_trail *o,
  }
  *emit=1;return 0;
 }
-void ssx3_player_board_trail_fade(struct ssx3_player_board_trail *o,int32_t count)
+static void fade_colors(uint32_t colors[6][64],int32_t cursor,int32_t count)
 {
  /* FILD; FSTP single; FLD 1; FDIV single; FMUL 255; FSTP single. */
  float denominator=(float)count;
@@ -101,14 +102,16 @@ void ssx3_player_board_trail_fade(struct ssx3_player_board_trail *o,int32_t coun
  if(count<=0||count==INT32_MAX)return;
  for(int64_t i=1;i<=(int64_t)count;i++){
   accumulated=ssx3_native_original_add_f32(accumulated,increment);
-  unsigned at=((uint32_t)o->cursor+(uint32_t)i)&63u;
-  uint32_t color=o->colors[0][at];
+  unsigned at=((uint32_t)cursor+(uint32_t)i)&63u;
+  uint32_t color=colors[0][at];
   uint32_t alpha=(color&UINT32_C(0xff000000))?
    ((uint32_t)ssx3_native_pc24_integer_low_word(ssx3_native_pc24_load_extended(accumulated))<<24):0;
   color=(color&UINT32_C(0x00ffffff))|alpha;
-  for(unsigned lane=0;lane<6;lane++)o->colors[lane][at]=color;
+  for(unsigned lane=0;lane<6;lane++)colors[lane][at]=color;
  }
 }
+void ssx3_player_board_trail_fade(struct ssx3_player_board_trail *o,int32_t count)
+{fade_colors(o->colors,o->cursor,count);}
 struct ssx3_player_board_trail_storage {
  atomic_size_t refs;
  float (*positions)[64][3];
@@ -170,20 +173,17 @@ int ssx3_player_board_trail_open(struct ssx3_player_board_trail *o,
  *o=t;return 0;
 }
 
-int ssx3_player_board_trail_indices(struct ssx3_player_board_trail *o,int32_t limit,
- struct ssx3_player_board_trail_indices *out)
+static int build_indices(int32_t cursor,int32_t used,const int16_t seam_slots[48],int32_t limit,
+ uint16_t strip[132],uint16_t wide[910],uint16_t seams[294],struct ssx3_player_board_trail_indices *out)
 {
- if(!o||!out||o->draw_bank<0||o->draw_bank>1||o->cursor<0||o->cursor>=64||o->used<2||o->used>64)return EINVAL;
- unsigned bank=(unsigned)o->draw_bank;
- if(!o->strip_indices[bank]||!o->triangle_indices[bank]||!o->triangle_indices[bank+2])return EINVAL;
- int64_t n=(int64_t)o->used-3,skip=(int64_t)limit+o->used-67;
- int64_t start=(int64_t)o->cursor-o->used+67;
+ if(cursor<0||cursor>=64||used<2||used>64)return EINVAL;
+ int64_t n=(int64_t)used-3,skip=(int64_t)limit+used-67;
+ int64_t start=(int64_t)cursor-used+67;
  if(skip>0){n-=skip;start+=skip;}
  start%=64;
  if(start<0||n>63)return ERANGE;
  if(n<0)n=0;
- for(unsigned i=0;i<48;i++)if(o->seam_slots[i]>=64)return ERANGE;
- uint16_t *strip=o->strip_indices[bank],*wide=o->triangle_indices[bank],*seams=o->triangle_indices[bank+2];
+ for(unsigned i=0;i<48;i++)if(seam_slots[i]>=64)return ERANGE;
  unsigned s=(unsigned)start;
  strip[0]=(uint16_t)s;strip[1]=(uint16_t)(s+64);
  for(int64_t i=0;i<n;i++){
@@ -197,7 +197,7 @@ int ssx3_player_board_trail_indices(struct ssx3_player_board_trail *o,int32_t li
  }
  unsigned count=0;
  for(unsigned i=0;i<49;i++){
-  int32_t c=i<48?o->seam_slots[i]:(int32_t)s;
+  int32_t c=i<48?seam_slots[i]:(int32_t)s;
   if(c<0)continue;
   uint16_t a[6]={(uint16_t)c,(uint16_t)c,(uint16_t)(c+192),(uint16_t)(c+64),
    (uint16_t)(c+256),(uint16_t)(c+256)};
@@ -206,4 +206,18 @@ int ssx3_player_board_trail_indices(struct ssx3_player_board_trail *o,int32_t li
  *out=(struct ssx3_player_board_trail_indices){strip,wide,seams,n>0?(uint32_t)(2*n+2):0,
   n>0?(uint32_t)(14*n):0,count};
  return 0;
+}
+int ssx3_player_board_trail_indices(struct ssx3_player_board_trail *o,int32_t limit,
+ struct ssx3_player_board_trail_indices *out)
+{
+ if(!o||!out||o->draw_bank<0||o->draw_bank>1||o->cursor<0||o->cursor>=64||o->used<2||o->used>64)return EINVAL;
+ unsigned bank=(unsigned)o->draw_bank;
+ if(!o->strip_indices[bank]||!o->triangle_indices[bank]||!o->triangle_indices[bank+2])return EINVAL;
+ return build_indices(o->cursor,o->used,o->seam_slots,limit,o->strip_indices[bank],o->triangle_indices[bank],o->triangle_indices[bank+2],out);
+}
+int ssx3_trail_sample_geometry(struct ssx3_trail_sample *sample,int32_t cursor,int32_t used,const int16_t seams[48],int32_t fade,int32_t limit)
+{
+ if(!sample||!seams||cursor<0||cursor>=64||used<2||used>64||fade==INT32_MAX)return EINVAL;
+ fade_colors(sample->colors,cursor,fade);
+ return build_indices(cursor,used,seams,limit,sample->strip,sample->wide,sample->seams,&sample->index);
 }

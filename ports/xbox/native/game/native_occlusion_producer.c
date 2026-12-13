@@ -1,4 +1,5 @@
 #include "native_occlusion.h"
+#include "native_graphics_owner.h"
 #include "native_renderer_owner.h"
 #include "native_glyph_producer.h"
 #include <stdlib.h>
@@ -37,6 +38,10 @@ int32_t ssx3_native_produce_occlusion(struct ssx3_renderer *r,struct ssx3_comman
  }
  if(!r->occlusion_cursor || r->occlusion_cursor>=r->occlusion_pools[0]+512 ||
     r->query_next>=512 || !ssx3_renderer_state_scope_available(r)) {
+  ssx3_renderer_native_fail(r);return -1;
+ }
+ struct ssx3_game_query_slot *prior=&r->query_slots[r->query_next];
+ if(prior->state==2&&!prior->available&&!ssx3_graphics_resolve_query(r->graphics,prior)){
   ssx3_renderer_native_fail(r);return -1;
  }
  uint32_t first=r->quad_vertices_used;r->quad_vertices_used+=4u;

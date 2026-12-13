@@ -1,4 +1,5 @@
 #include "native_first_state_owner.h"
+#include "native_gameplay_overlay.h"
 #include "native_renderer_owner.h"
 #include "native_texture_table.h"
 #include <errno.h>
@@ -37,6 +38,7 @@ int ssx3_native_first_state_close_members(struct ssx3_native_first_state *state,
  if(!state||!state->process||!error){if(error)*error=EINVAL;return 0;}*error=0;
  /*80230 must have consumed the movie before the actual state destructor.
   * Do not move movie shutdown into71280 or free a live worker-owned state. */
+ ssx3_gameplay_overlay_release(&state->overlay);
  if(state->movie){*error=EBUSY;return 0;}
  if(state->base_close_phase==0){
   if(state->ui_constructed&&!ssx3_native_first_state_ui_destroy(state,error))return 0;

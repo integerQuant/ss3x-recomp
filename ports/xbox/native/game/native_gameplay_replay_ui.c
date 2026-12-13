@@ -14,6 +14,8 @@
 #include "native_startup_states.h"
 #include "native_game_configuration.h"
 #include "native_replay_owner.h"
+#include "native_replay_timed_state.h"
+#include "native_player_domain_timing.h"
 #include "native_process_callbacks.h"
 #include "native_replay_timeline.h"
 #include "native_fe_ui_context.h"
@@ -169,6 +171,21 @@ static int replay_input_continue(struct replay_context *s,int *consumed,int *err
  struct ssx3_native_replay *r=s->game->replay;*consumed=1;
  if(s->input_stage==1){int ready=0,exit_requested=0;int e=ssx3_native_replay_poll_controls(r,s->game,0,&ready,&exit_requested);
   if(e){*error=e;return 0;}if(exit_requested){*error=EINVAL;return 0;}s->input_stage=0;*consumed=ready;return 1;}
+ if((s->input_stage==2||s->input_stage==4)&&!s->exit_stage&&r->timed_position&&r->timed_position->domain){
+   struct ssx3_replay_timed_state *o=r->timed_position;
+   struct ssx3_gameplay_schedule *schedule=&s->game->schedule;
+   if(!!r->input_gate_601!=!!s->from_file||(!s->from_file&&!r->timed_return)||
+      !schedule->active||!schedule->row_active||schedule->aborting||
+      schedule->releasing||schedule->error||r->timeline||r->seek||r->timed_request||
+      o->domain->owner!=schedule||!o->domain->clock.paused||o->domain->playback!=o){
+    *error=ESTALE;return 0;
+   }
+   if(!o->stop_requested){
+    int e=replay_stack_pop(s);if(e){*error=e;return 0;}
+    o->stop_requested=1;
+   }
+   return 1;
+ }
  if(s->input_stage==2){
   if(!s->exit_stage){if(ssx3_ui_engine_request_close_primary(s->base.engine,1)!=SSX3_UI_ENGINE_OK){*error=EINVAL;return 0;}s->exit_stage=1;}
   if(s->exit_stage==1){const struct ssx3_ui_action *action=ssx3_ui_action_by_id(&s->screen->actions,ssx3_ui_name_id("Map"));
@@ -189,8 +206,10 @@ static int replay_input_continue(struct replay_context *s,int *consumed,int *err
   }
   int e=replay_stack_pop(s);if(e){*error=e;return 0;}s->popup=0;s->input_stage=0;return 1;
  }
- if(s->input_stage==4){int done=0;int e=replay_stop_continue(s,1,&done);if(!done){*error=e?e:EBUSY;return 0;}if(e){*error=e;return 0;}s->input_stage=5;}
- if(s->input_stage==5){int e=ssx3_gameplay_replay_save_open(s->game,&s->save_child);if(e){*error=e;return 0;}
+ if(s->input_stage==4){int done=0;int e=replay_stop_continue(s,1,&done);if(!done){if(e&&!s->stop_pending){struct ssx3_native_replay_timeline *t=r->timeline;
+   fprintf(stderr,"REPLAY_SAVE_FAILURE phase=stop error=%d state=%d timeline=%u saved=%u restore=%u camera=%u view=%u retained=%u\n",e,r->state,t?t->stage:0,t?t->saved.stage:0,t?t->saved.restore.stage:0,t?t->camera.stage:0,t?t->view:0,s->stop_retained);}
+   *error=e?e:EBUSY;return 0;}if(e){*error=e;return 0;}s->input_stage=5;}
+ if(s->input_stage==5){int e=ssx3_gameplay_replay_save_open(s->game,&s->save_child);if(e){fprintf(stderr,"REPLAY_SAVE_FAILURE phase=open error=%d child=%u\n",e,s->save_child!=NULL);*error=e;return 0;}
   if(!s->save_child||!s->save_child->registered){*error=EIO;return 0;}s->save_child=NULL;s->input_stage=6;}
  if(s->input_stage==6){int e=replay_stack_pop(s);if(e){*error=e;return 0;}s->input_stage=0;return 1;}
  *error=EINVAL;return 0;
@@ -268,7 +287,16 @@ static int replay_update_input(struct ssx3_native_ui_input *input,struct ssx3_ui
 {
  struct replay_context *s=(void *)base;s->waiting=0;if(s->close_stage){base->engine->native_error=EBUSY;return 0;}if(s->error){base->engine->native_error=s->error;return 0;}int requested=0,error=ssx3_gameplay_controller_request(s->game,1,&requested);
  if(error){s->error=error;base->engine->native_error=error;return 0;}
- if(!s->game->state_service.state_block_214&&!ssx3_native_ui_input_fe_update(input,base)){s->error=base->engine->native_error?base->engine->native_error:EIO;return 0;}
+ if((s->input_stage==2||s->input_stage==4)&&!s->exit_stage&&s->game->replay->timed_position&&
+    s->game->replay->timed_position->stop_requested){
+  int consumed=1;
+  if(!replay_input_continue(s,&consumed,&error)){
+   if((error==EBUSY||error==EAGAIN)&&replay_waiting_owner(s)){
+    s->waiting=1;s->pending_kind=1;base->input_pending=1;base->input_controller=0xff;return 1;
+   }
+   s->error=error?error:EIO;base->engine->native_error=s->error;return 0;
+  }
+ }else if(!s->game->state_service.state_block_214&&!ssx3_native_ui_input_fe_update(input,base)){s->error=base->engine->native_error?base->engine->native_error:EIO;return 0;}
  if(base->input_pending)return 1;
  if(!replay_tick(s,&error)){
   if((error==EBUSY||error==EAGAIN)&&replay_waiting_owner(s)){s->waiting=1;base->input_pending=1;base->input_controller=0xff;s->pending_kind=2;return 1;}
@@ -308,6 +336,8 @@ static int replay_close_step(struct replay_context *s,int *done,int *error)
   s->close_stage=2;
  }
  if(s->close_stage==2){
+  if((s->input_stage==2||s->input_stage==4)&&!s->exit_stage&&s->game->replay->timed_position)
+   s->game->replay->timed_position->stop_requested=0;
   if(s->stop_retained){struct ssx3_sound_cancel_outcome child={0};
    int e=ssx3_native_replay_stop_abort_continue(s->game->replay,s->game,s,&child);replay_close_child(s,&child);
    if(!child.completed)return replay_close_wait(s,error,e,0);s->stop_pending=s->stop_retained=0;

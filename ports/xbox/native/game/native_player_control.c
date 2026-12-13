@@ -6,6 +6,7 @@
 #include "native_player_manager.h"
 #include "native_sound_process.h"
 #include "native_renderer_numeric.h"
+#include "native_player_step_time.h"
 #include <errno.h>
 #include <string.h>
 #include <xmmintrin.h>
@@ -116,9 +117,10 @@ void ssx3_player_control_pose_channels(struct ssx3_player *p,const struct ssx3_p
  else if(!less(distance,1.0f)&&ssx3_native_original_compare_f32(distance,1.0f)!=SSX3_NUM_UNORDERED)distance=1.0f;
  bend->target=second;bend->step=step(distance,t->control_bend_rate);
 }
-int ssx3_player_control_boost(struct ssx3_player *p,const struct ssx3_player_process *t,int held,int pressed)
+int ssx3_player_control_boost_timed(struct ssx3_player *p,const struct ssx3_player_process *t,int held,int pressed,const struct ssx3_player_step_time *time)
 {
- if(!p||!t||!p->physics.constructed)return EINVAL;
+ if(!p||!t||!time||!p->physics.constructed)return EINVAL;
+ int validation=ssx3_player_step_time_validate(time);if(validation)return validation;
  /*13FAC0 only queues the real effect flag; its eventual update is separate. */
  if(pressed)ssx3_player_special_event(&p->physics.effects.special,0);
  struct ssx3_native_sound_context *sound=NULL;int e;
@@ -131,7 +133,7 @@ int ssx3_player_control_boost(struct ssx3_player *p,const struct ssx3_player_pro
     e=ssx3_sound_player_special_begin(sound,&sound->player_special,p,pressed);if(e)return e;
    }
    if(ssx3_native_float_equal(p->effect_intensity_354,0.0f)&&p->effect_value_370&&p->effect_mode_360<10){
-    double drain=ssx3_native_pc24_mul_pair_extended(t->control_boost_drain,0x1.111112p-6f);
+    double drain=ssx3_native_pc24_mul_pair_extended(t->control_boost_drain,time->seconds);
     p->effect_scalar_364=ssx3_native_pc24_store_extended(ssx3_native_pc24_subtract_reverse_memory(drain,p->effect_scalar_364));
    }
    return 0;
@@ -146,4 +148,14 @@ int ssx3_player_control_boost(struct ssx3_player *p,const struct ssx3_player_pro
   return ssx3_player_script_clear_sound_state(sound,&sound->player_special,p);
  }
  p->camera_scalar_368=0.0f;return 0;
+}
+int ssx3_player_control_boost_step(struct ssx3_player *p,const struct ssx3_player_process *t,int held,int pressed,const struct ssx3_player_reset_services *s)
+{
+ struct ssx3_player_step_time time;int e=ssx3_player_step_time_read(s,&time);if(e)return e;
+ return ssx3_player_control_boost_timed(p,t,held,pressed,&time);
+}
+int ssx3_player_control_boost(struct ssx3_player *p,const struct ssx3_player_process *t,int held,int pressed)
+{
+ struct ssx3_player_step_time time;int e=ssx3_player_step_time_init(&time,60);if(e)return e;
+ return ssx3_player_control_boost_timed(p,t,held,pressed,&time);
 }

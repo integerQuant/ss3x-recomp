@@ -42,9 +42,12 @@ int ssx3_fe_setup_update_pose(struct ssx3_native_first_state *frontend,unsigned 
     if(!ssx3_animation_process_apply(runtime->mapping,actor->animation,0x1b3u,actor->selected_animation,
        0,-1.0f,world->identity_transform,&result)){*error=EIO;return 0;}}
   }
-  actor->transform_override=0;pose->initial_animation=0;
+  actor->transform_override=0;pose->initial_animation=0;pose->audio_pending=1;
+ }
+ if(pose->audio_pending){
   /* 89C18 invokes81100 after the real animation/reset stores. */
   int native=ssx3_menu_actor_consume_character_audio(actor,frontend->process->audio?frontend->process->audio->owner:NULL);
+  pose->audio_pending=native&&(actor->pending_character_audio[0]||actor->pending_character_audio[1]);
   if(native){*error=native;return 0;}
  }
  ssx3_menu_actor_request_active(actor,1);return 1;

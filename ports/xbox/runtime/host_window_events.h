@@ -8,11 +8,13 @@ enum ssx3_window_events_code {SSX3_WINDOW_EVENTS_OK=0,SSX3_WINDOW_EVENTS_ARGUMEN
  SSX3_WINDOW_EVENTS_SESSION,SSX3_WINDOW_EVENTS_CLOSED};
 enum ssx3_window_event_kind {SSX3_WINDOW_EVENT_RESIZE=1,SSX3_WINDOW_EVENT_MINIMIZE,
  SSX3_WINDOW_EVENT_RESTORE,SSX3_WINDOW_EVENT_CLOSE};
+enum ssx3_window_events_code ssx3_host_window_events_cooperative_close(ssx3_host_window_events *);
+enum ssx3_window_events_code ssx3_host_window_events_close_pending(ssx3_host_window_events *,unsigned *);
 struct ssx3_window_events_options {unsigned version,flags,capacity;};
 struct ssx3_window_event_fact {uint64_t sequence,binding_generation,session_generation;
  uint32_t window_id,timestamp;enum ssx3_window_event_kind kind;int32_t data1,data2;};
 struct ssx3_window_event_receipt {struct ssx3_window_event_fact fact;
- uint32_t resulting_window_id,cancelled_old_window_events;unsigned no_operation,close_requested;};
+ uint32_t resulting_window_id,cancelled_old_window_events;unsigned no_operation,close_requested,resize_reverted,resize_superseded;};
 struct ssx3_window_events_state {uint64_t owner_generation,binding_generation,session_generation;
  uint64_t captured,applied,cancelled;uint32_t window_id,pending,backpressure,close_requested;
  enum ssx3_frame_present_code session_error;};
@@ -32,7 +34,9 @@ struct ssx3_window_events_state {uint64_t owner_generation,binding_generation,se
  * SDK queue (backpressure). No global hints/filter install or event-state edits.
  * Cannot collect over pending facts. step applies ONE captured head outside
  * filter: resize actual session, minimize pause, restore resume, close pause+
- * close_requested only (never destroy/present ACK). BUSY/error keeps head and
+ * close_requested only (never destroy/present ACK). Cooperative close admission
+ * leaves presentation ownership untouched while applying the actual close fact.
+ * BUSY/error keeps head and
  * exact order for explicit retry; discard explicitly cancels captured facts.
  *
  * Receipts are copied diagnostics of actual actions/cancellations, not leases

@@ -25,6 +25,7 @@ struct ssx3_native_mesh {
     struct ssx3_menu_scene_lifetime *lifetime;
     struct ssx3_mesh_morph morph;
     struct ssx3_native_stream *first_stream;
+    struct ssx3_mesh_vertex_cache *vertex_cache;
     struct ssx3_native_stream *second_stream[2];
     struct ssx3_native_stream owned_morph_streams[2];
     void *owned_morph_backing;
