@@ -296,7 +296,7 @@ static enum ssx3_gpu_gl_status clear_frame(ssx3_gpu_gl_surface *s,struct frame *
 enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_create(ssx3_gpu_gl_surface **out,struct ssx3_vk_context *shared,const struct ssx3_gpu_gl_options *o,struct ssx3_gpu_gl_error *error){
     if(!out||*out||!shared||!o)return SSX3_GPU_GL_ARGUMENT;
     if(getpid()!=gettid())return SSX3_GPU_GL_THREAD;
-    if(o->profile!=SSX3_GPU_VULKAN_NATIVE_V1||o->flags||o->adapter!=SSX3_GPU_GL_AMD)return SSX3_GPU_GL_PROFILE;
+    if(o->profile!=SSX3_GPU_VULKAN_NATIVE_V1||o->flags||(o->adapter!=SSX3_GPU_GL_AUTO&&o->adapter!=SSX3_GPU_GL_AMD))return SSX3_GPU_GL_PROFILE;
     if(!o->width||!o->height||o->width>2048||o->height>2048||!o->maximum_readback_bytes||o->maximum_readback_bytes>16u*1024u*1024u||
        (size_t)o->width*o->height*4>o->maximum_readback_bytes)return SSX3_GPU_GL_LIMIT;
     if(error&&(overlap(error,sizeof *error,out,sizeof *out)||overlap(error,sizeof *error,o,sizeof *o)))return SSX3_GPU_GL_DESTINATION;

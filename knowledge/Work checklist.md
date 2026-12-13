@@ -17,6 +17,15 @@ native dependencies before review and minimal verification. Source review or a
 successful build never establishes runtime acceptance or closes a parent service.
 Keep detailed behavior and evidence limits in the linked system notes.
 
+## Native installation
+
+- [x] N1 — Import the USA disc once and load a private game package without console files. Both import paths passed offline verification.
+- [x] N2 — Implement host time, language, audio, display selection, controller mappings and portable settings in native startup. Support independent startup and font overrides.
+- [ ] N3 — **Partial.** Native storage and signed Replay checks passed separately. Explicit migration between save formats remains open.
+- [ ] N4 — **Open.** Qualify desktop and Deck startup, presentation, remastered artwork, settings, saves, Replay and input in game.
+
+See [native installation](Native%20installation.md) for usage and evidence limits.
+
 ## Baseline and integration
 
 - [x] B1 — Canonical runtime, harness and tooling preserved in Git.

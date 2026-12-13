@@ -1,0 +1,41 @@
+# Native installation
+
+The Linux title accepts a USA retail Xbox disc image or a private game package. The existing native build dependencies now include libpng. The executable and importer build together. Neither new launch mode needs a separate XBE, EEPROM or signing key.
+
+## Two ways to supply game data
+
+- Place a supported XISO beside `ssx3_native_title` or pass its path directly. The title checks the USA executable fingerprint and the 105 expected file paths and sizes. Import and offline verification also compare the complete file contents against the USA retail digest. A single matching disc in that directory is enough. When there are several, pass a path.
+- Run `ssx3_import GAME.iso data/ssx3.pak` once in a directory with a writable `data/` folder. Keep the resulting file and title together. The importer reads back its output before publishing it and refuses to replace an existing file. The original disc can stay in storage. Use `ssx3_import --verify data/ssx3.pak` to check the entire package again.
+
+For a build-time import, add `-DSSX3_XISO=/absolute/path/to/GAME.iso` when configuring the native build, then build the `ssx3_package` target. The private output is under `ports/xbox/private/` in the build directory. Use a fresh output for another disc. The package contains the original game files and selected data sections. Keep it private and outside source control. A normal install includes the programs and any selected replacement art.
+
+With no explicit argument the title checks `data/ssx3.pak`, `ssx3.pak`, `game.xiso.iso` and `inputs/game.xiso.iso` beside the executable before scanning adjacent ISO files. It then checks a saved path and can use kdialog or zenity. Pass `--check` for offline media, data, configuration and artwork checks. This initializes the settings directory and exits before creating a window.
+
+## Replacement artwork
+
+Use the following relative paths in `assets/` beside the executable. Individual files in `mods/` take precedence. Configure `SSX3_ART_DIR` with a folder containing your own `startup/` and `fonts/` folders to include the supported filenames at install or package time. Reconfigure after adding files. Unchanged entries fall back to local media.
+
+| Relative path | Logical pixels | Content |
+| --- | --- | --- |
+| `startup/load.png` | 32 × 32 | Loading icon |
+| `startup/eng0.png`, `fre0.png`, `ger0.png`, `spa0.png` | 128 × 128 each | English, French, German and Spanish loading labels |
+| `fonts/fefont.png` | 512 × 512 | Menus |
+| `fonts/hudfont.png` | 256 × 256 | HUD |
+| `fonts/error.png` | 256 × 256 | Error display |
+
+Use transparent PNGs at the logical size or an integer multiple up to 4096 × 4096. Keep padding, glyph positions and proportions. A PNG changes pixels only. To replace glyph layout and metrics too, supply a matching uncompressed `.ffn` with the same base name. Dimensions then follow the new font. Invalid replacements stop loading with an error. The original art stays available as a private fallback.
+
+The AI defaults are numeric. Other tables mix scores with names, events with text, texture references with course records and pointers to trick-name fragments. The [title data reader](../ports/xbox/native/game/native_title_data.c) resolves these references at import or load time. Embedded loading images and the error font contain real pixels. Menu and HUD fonts come from disc files.
+
+## Settings and saves
+
+The default directory is `$XDG_DATA_HOME/SSX3` or `~/.local/share/SSX3`. Create `portable.txt` beside the executable or pass `--portable` for `userdata/` beside it. A lock protects each root. Moving the entire root while the title is closed preserves settings, saves and replays.
+
+- `settings.toml` accepts language `"auto"`, `"en"`, `"fr"`, `"de"` or `"es"`, output `"stereo"` or `"mono"`, rumble `true` or `false` and backup_count from 0 through 32. Edit the generated fields while the game is closed.
+- `video.conf` holds video preferences. Initial geometry comes from SDL when supported. The OS supplies local time and daylight saving rules. An optional SDL2 `gamecontrollerdb.txt` supplies controller mappings.
+- `saves/` holds game profiles and options. `replays/` holds replay slots. Each slot retains its metadata, preview and `Data.ssx`. Native data uses a versioned SHA-256 checksum for corruption detection. The default keeps five previous payloads as `Data.ssx.bak1` through `.bak5`, newest first. To restore, preserve the current slot and copy the desired backup over `Data.ssx` while closed. Deleted slots move to `.recovery/` in their respective directory.
+- The legacy explicit disc, executable, EEPROM and save-directory invocation retains signed storage. Keep original signed saves separate. The native footer differs and the title does not silently migrate them.
+
+## Verification scope
+
+The optimized Debug title, importer and lifecycle harness compile. Both import routes produced identical packages from the local USA image. Offline checks covered the direct disc and package paths, portable and user roots, the three fonts, five startup images, doubled PNG sizes and invalid replacements. Truncation, payload corruption and attempted overwrites were rejected. Temporary native storage passed checksum, overwrite, backup rotation, cancellation, recovery and replay separation checks. The signed Replay storage component also passed. The higher-resolution checks cover decoding and dimensions only. Desktop and Deck gameplay, graphics, audio, input and the in-game save interface still need qualification.

@@ -71,7 +71,7 @@ struct ssx3_vk_context {
 };
 /* Partial handles remain owned on failure, including loader/native errors.
  * Instance API >=1.1, no layers, only caller SDL instance extension roster.
- * Device: exact AMD1002/device7590/discrete/RADV/GFX1200; one graphics+transfer
+ * Device: one graphics+transfer
  * queue, also present-supported for non-NULLsurface, KHRswapchain then enabled.
  * WSI requires caller's explicit instance extensions VK_KHR_surface,
  * VK_KHR_get_surface_capabilities2 and VK_EXT_surface_maintenance1, plus SDL

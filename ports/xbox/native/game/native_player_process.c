@@ -1,3 +1,4 @@
+#include "native_title_data.h"
 #include "native_player_process.h"
 #include "native_player_computer_input.h"
 #include <string.h>
@@ -6,26 +7,40 @@
 #include <fenv.h>
 #include <math.h>
 #include <xmmintrin.h>
-/* The Source .data cells are mutable after initial admission. Decode once into
- * their actual process owner, using the section VA rather than a raw XBE offset. */
-static uint32_t computer_u32(const unsigned char *p)
-{return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;}
-static int computer_within(size_t n,size_t at,size_t count){return at<=n&&count<=n-at;}
+static const uint32_t computer_defaults[96]={
+ 0x42480000u,0x3dcccccdu,0x3ca3d70au,0x3f7ae148u,0x42c80000u,0x3f800000u,
+ 0x41a00000u,0x42c80000u,0x42c80000u,0x41f00000u,0x42c80000u,0x42700000u,
+ 0x42c80000u,0x40000000u,0x3dcccccdu,0x3e800000u,0x42c80000u,0x42add4afu,
+ 0x42a0c73eu,0x429f331eu,0x424c07c2u,0x4289cd6fu,0x423a6858u,0x42635f4fu,
+ 0x416002dfu,0x4229c3a1u,0x42c80000u,0x42a7c942u,0x425f384bu,0x42814990u,
+ 0x42210031u,0x4270049bu,0x4178ad45u,0x42500513u,0x40fe8dfcu,0x420c14c0u,
+ 0x43e10000u,0x43d48000u,0x43bb8000u,0x43a28000u,0x43960000u,0x42c80000u,
+ 0x42c80000u,0x42a9ff07u,0x42a55d6fu,0x4295ff59u,0x428da50fu,0x425bfbbcu,
+ 0x426fc6b9u,0x41efd9fau,0x423bfebeu,0x43fa0000u,0x43ed8000u,0x43c80000u,
+ 0x43bb8000u,0x43a28000u,0x43ed8000u,0xc3f859c8u,0x43e10000u,0xc42f0000u,
+ 0x43c80000u,0xc44bed8eu,0x43bb8000u,0xc448cd8eu,0x43a28000u,0xc4674000u,
+ 0x41c80000u,0x42480000u,0x3f8ccccdu,0x3f8ccccdu,0x3e4ccccdu,0x40000000u,
+ 0x43340000u,0x3f99999au,0x3f0ccccdu,0x42480000u,0x42480000u,0x43480000u,
+ 0x406ccccdu,0x3e800000u,0x40000000u,0x41eff9cbu,0x41401245u,0x3f801b5cu,
+ 0x41c80000u,0x42f00000u,0x3cc47e85u,0x3ba3d70au,0x3f800000u,0x4020057eu,
+ 0x3fa66293u,0x3e19999au,0x4254035eu,0x453b7f15u,0x3f7aaaabu,0x3d4ccccdu,
+};
+int ssx3_player_computer_tuning_initialize(struct ssx3_player_process *p)
+{
+ if(!p)return EINVAL;
+ if(p->computer_tuning_prepared)return EBUSY;
+ memcpy(&p->computer_brake_threshold_2ef768,computer_defaults,4);
+ memcpy(p->computer_steering_tuning,computer_defaults+1,sizeof p->computer_steering_tuning);
+ memcpy(p->computer_tuning,computer_defaults+14,sizeof p->computer_tuning);
+ p->computer_tuning_prepared=1;return 0;
+}
 int ssx3_player_computer_tuning_decode(struct ssx3_player_process *p,const void *image,size_t bytes)
 {
- const unsigned char *b=image;if(!p||!b||!computer_within(bytes,0,0x124)||memcmp(b,"XBEH",4))return EINVAL;
- if(p->computer_tuning_prepared)return EBUSY;
- uint32_t base=computer_u32(b+0x104),headers=computer_u32(b+0x108),count=computer_u32(b+0x11c),table=computer_u32(b+0x120);
- if(headers>bytes||!count||count>64||table<base||!computer_within(headers,table-base,(size_t)count*56))return EINVAL;
- for(uint32_t i=0;i<count;i++){
-  const unsigned char *s=b+table-base+(size_t)i*56;uint32_t va=computer_u32(s+4),raw=computer_u32(s+12),length=computer_u32(s+16);
-  if(va>0x2ef768u||!computer_within(length,0x2ef768u-va,4)||!computer_within(length,0x2ef76cu-va,sizeof p->computer_steering_tuning)||!computer_within(length,0x2ef7a0u-va,sizeof p->computer_tuning)||!computer_within(bytes,raw,length))continue;
-  {uint32_t bits=computer_u32(b+raw+(0x2ef768u-va));memcpy(&p->computer_brake_threshold_2ef768,&bits,4);}
-  for(unsigned j=0;j<13;j++){uint32_t bits=computer_u32(b+raw+(0x2ef76cu-va)+j*4);memcpy(&p->computer_steering_tuning[j],&bits,4);}
-  for(unsigned j=0;j<82;j++){uint32_t bits=computer_u32(b+raw+(0x2ef7a0u-va)+j*4);memcpy(&p->computer_tuning[j],&bits,4);}
-  p->computer_tuning_prepared=1;return 0;
- }
- return EINVAL;
+ struct ssx3_title_data t;
+ if(ssx3_title_data_open(&t,image,bytes))return EINVAL;
+ const unsigned char *values=ssx3_title_data_field(&t,0x2ef768,sizeof computer_defaults,NULL);
+ if(!values||memcmp(values,computer_defaults,sizeof computer_defaults))return EINVAL;
+ return ssx3_player_computer_tuning_initialize(p);
 }
 /* 21D280 binds the typed Source 15C50 entry. */
 void ssx3_player_process_construct(struct ssx3_player_process *p)

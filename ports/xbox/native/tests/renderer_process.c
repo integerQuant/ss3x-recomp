@@ -1044,6 +1044,7 @@ failed:
  }
  return error;
 }
+int ssx3_test_local_storage(const char *);
 int ssx3_test_save_device(struct ssx3_native_file_channel *);
 int ssx3_test_replay_storage(const char *);
 int ssx3_test_movie_audio(struct ssx3_native_file_channel *);
@@ -1916,6 +1917,10 @@ static void check_player_step_cancellation(void)
 }
 int main(int argc,char **argv)
 {
+ if(argc==3&&!strcmp(argv[1],"--local-storage-only")){
+  int e=ssx3_test_local_storage(argv[2]);if(e){fprintf(stderr,"NATIVE_LOCAL_STORAGE_FAILURE line=%d\n",e);return 1;}
+  fprintf(stderr,"NATIVE_LOCAL_STORAGE_PASS integrity overwrite backup cancellation recovery replay\n");return 0;
+ }
  if(argc==2&&!strcmp(argv[1],"--video-preferences-only")){
   int e=ssx3_test_video_preferences();if(e){fprintf(stderr,"NATIVE_VIDEO_PREFERENCES_FAILURE line=%d\n",e);return 1;}
   fprintf(stderr,"NATIVE_VIDEO_PREFERENCES_PASS migration_roundtrip_rates_layout_and_pointer_mapping\n");return 0;

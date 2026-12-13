@@ -6,6 +6,13 @@ and [plan](../knowledge/Development%20plan.md). The owner handles gameplay.
 Handle frontend work personally. Menu passes are complete. Preserve media,
 saves, installed title, recovery and unrelated sky notes. Local commits only.
 
+## Native installation
+
+[Native installation](../knowledge/Native%20installation.md) covers private USA import,
+host preferences, replacement art and separate native save storage. See the
+[remaining scope](../knowledge/Work%20checklist.md#native-installation) for migration
+and qualification. Preserve the installed title, original inputs and saves. No gameplay launch.
+
 ## Current checkpoint
 
 [Draw, timing and audio repairs](../knowledge/Known%20behavior.md#draw-rejection-input-timing-and-sound-recovery)

@@ -1,5 +1,6 @@
 /* Private helper for the renderer-process fixture. No game state is mocked. */
 #include "native_save_device.h"
+#include "host_install.h"
 #include "native_save_manager.h"
 #include "native_save_context_base.h"
 #include "native_first_state_owner.h"
@@ -807,4 +808,66 @@ cleanup:
  if(frontend.save_settings_context){int ignored=0;ssx3_save_settings_context_close(&frontend.save_settings_context,&ignored);}
  if(locale_live){int ignored=0;ssx3_ui_locale_close(&locale,files,&ignored);}
  if(fd>=0)close(fd);rmdir(directory);return error;
+}
+
+int ssx3_test_local_storage(const char *media)
+{
+ static const uint16_t name[]={'A',0};
+ struct ssx3_host_install host={.root=-1,.lock=-1,.saves=-1};
+ struct ssx3_native_save_device *d=NULL;
+ struct ssx3_native_save_result r={0};
+ char path[]="/tmp/ssx3-local-save-XXXXXX",slot[16]="A-";
+ unsigned char data[8192]={0},readback[8192]={0},suffix[20],first=0;
+ int error=0,created=0,child=-1,fd=-1,accepted=0;
+ CHECK(mkdtemp(path)&&!setenv("XDG_DATA_HOME",path,1));
+ CHECK(!ssx3_host_install_open(&host,media,0,0));
+ CHECK(!host.portable&&!strncmp(path,host.home,strlen(path)));
+ CHECK(!ssx3_native_save_device_open(&d,host.saves)&&ssx3_native_save_device_local(d));
+ CHECK(!ssx3_native_save_device_require_integrity(d)&&ssx3_native_save_device_require_signature(d)==ENOKEY);
+ ssx3_native_save_directory_name(name,slot+2);
+ CHECK(!ssx3_native_save_device_create_profile(d,name,&created)&&created);
+ child=openat(host.saves,slot,O_DIRECTORY|O_RDONLY|O_CLOEXEC);CHECK(child>=0);
+ for(int i=1;i<=3;i++){
+  data[0]=i;
+  CHECK(!ssx3_native_save_device_create_profile(d,name,&created)&&!created);
+  CHECK(!ssx3_native_save_device_begin_data(d,name,SSX3_SAVE_STORE_DATA,suffix,data,sizeof data,NULL,NULL));
+  CHECK(!finish_write_stage(d)&&!wait_result(d,&r)&&!r.native_error&&r.signature_valid&&!memcmp(suffix,"SSN1",4));
+ }
+ fd=openat(child,"Data.ssx.bak2",O_RDONLY|O_CLOEXEC);
+ CHECK(fd>=0&&read(fd,&first,1)==1&&first==1&&!close_owned_fd(&fd));
+ CHECK(!ssx3_native_save_device_begin_data(d,name,SSX3_SAVE_STORE_DATA,suffix,readback,sizeof readback,NULL,NULL));
+ CHECK(ssx3_native_save_device_set_replays(d,1)==EBUSY);
+ CHECK(!ssx3_native_save_device_cancel(d,&accepted)&&accepted);
+ CHECK(!ssx3_native_save_device_retire(d,&r)&&r.consumer_cancelled);
+ CHECK(!ssx3_native_save_device_set_replays(d,1));
+ CHECK(!ssx3_native_save_device_create_profile(d,name,&created)&&created);
+ CHECK(!ssx3_native_save_device_begin_data(d,name,SSX3_SAVE_STORE_DATA,suffix,data,sizeof data,NULL,NULL));
+ CHECK(!finish_write_stage(d)&&!wait_result(d,&r)&&!r.native_error&&r.signature_valid);
+ CHECK(!ssx3_native_save_device_delete_profile(d,name));
+ CHECK(!ssx3_native_save_device_set_replays(d,0));
+ for(int corrupt=0;corrupt<2;corrupt++){
+  if(corrupt){
+   fd=openat(child,"Data.ssx",O_WRONLY|O_CLOEXEC);CHECK(fd>=0&&write(fd,&first,1)==1&&!close_owned_fd(&fd));
+   data[0]=first;
+  }
+  struct fixture_progress state={.device=d,.expected=data,.total=sizeof data};
+  CHECK(!ssx3_native_save_device_set_read_progress(d,progress,&state));
+  CHECK(!ssx3_native_save_device_begin_data(d,name,SSX3_SAVE_LOAD_DATA,suffix,readback,sizeof readback,NULL,NULL));
+  CHECK(!drive_read(d,&state,&r)&&!state.bad&&!r.native_error&&r.signature_checked&&r.signature_valid==!corrupt);
+  CHECK(!memcmp(readback,data,sizeof data));
+  CHECK(!ssx3_native_save_device_set_read_progress(d,NULL,NULL));
+ }
+ CHECK(!close_owned_fd(&child));
+ CHECK(!ssx3_native_save_device_delete_profile(d,name));
+ CHECK(faccessat(host.saves,slot,F_OK,0)&&errno==ENOENT&&!faccessat(host.saves,".recovery",F_OK,0));
+ CHECK(!ssx3_native_save_device_close(&d));
+cleanup:
+ if(fd>=0)close(fd);
+ if(child>=0)close(child);
+ if(d){
+  if(ssx3_native_save_device_busy(d)){ssx3_native_save_device_cancel(d,&accepted);ssx3_native_save_device_retire(d,&r);}
+  ssx3_native_save_device_close(&d);
+ }
+ ssx3_host_install_close(&host);
+ return error;
 }

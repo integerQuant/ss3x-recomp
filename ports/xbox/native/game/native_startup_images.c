@@ -1,3 +1,7 @@
+#include "host_art.h"
+#include <errno.h>
+#include <stdlib.h>
+#include "native_title_data.h"
 #include "native_startup_images.h"
 #include "native_texture_registry.h"
 #include <limits.h>
@@ -11,29 +15,18 @@ struct span {const unsigned char *bytes;size_t length;};
  * neither Xbox address identity nor an executable pointer enters execution. */
 static int embedded(const void *executable,size_t bytes,struct span out[2])
 {
- const unsigned char *p=executable;
- if(!p||!within(bytes,0,0x124)||memcmp(p,"XBEH",4))return 0;
- uint32_t base=u32(p+0x104),headers=u32(p+0x108),count=u32(p+0x11c),table=u32(p+0x120);
- if(!count||count>64||headers>bytes||table<base)return 0;
- size_t table_offset=(size_t)(table-base);
- if(!within(headers,table_offset,(size_t)count*56))return 0;
- for(uint32_t i=0;i<count;i++){
-  const unsigned char *s=p+table_offset+(size_t)i*56;
-  uint32_t name=u32(s+20);if(name<base)return 0;
-  size_t name_offset=(size_t)(name-base);if(!within(headers,name_offset,7))return 0;
-  if(memcmp(p+name_offset,".rdata",7))continue;
-  size_t raw=u32(s+12),length=u32(s+16);
-  if(!within(bytes,raw,length))return 0;
-  static const size_t asset_offset[2]={0x17048u,0x180c8u};
-  for(unsigned j=0;j<2;j++){
-   size_t at=asset_offset[j];if(!within(length,at,16))return 0;
-   const unsigned char *asset=p+raw+at;size_t n=u32(asset+4);
-   if(n<16||!within(length,at,n)||memcmp(asset,"SHPX",4))return 0;
-   out[j]=(struct span){asset,n};
-  }
-  return 1;
+ struct ssx3_title_data t;
+ if(!out||ssx3_title_data_open(&t,executable,bytes)||!t.constants.data)return 0;
+ const unsigned char *p=t.constants.data;
+ size_t length=t.constants.size;
+ static const size_t asset_offset[2]={0x17048u,0x180c8u};
+ for(unsigned j=0;j<2;j++){
+  size_t at=asset_offset[j];if(!within(length,at,16))return 0;
+  const unsigned char *asset=p+at;size_t n=u32(asset+4);
+  if(n<16||!within(length,at,n)||memcmp(asset,"SHPX",4))return 0;
+  out[j]=(struct span){asset,n};
  }
- return 0;
+ return 1;
 }
 static const struct ssx3_named_texture_asset *find(const struct ssx3_owned_texture_collection *c,const char *name)
 {
@@ -51,12 +44,8 @@ enum ssx3_startup_images_result ssx3_native_startup_images_open(
  struct ssx3_native_startup_images *owner,struct ssx3_renderer *renderer,const void *executable,size_t bytes)
 {
  if(!owner||!renderer||owner->renderer||owner->published_mask||owner->snapshot_complete)return SSX3_STARTUP_IMAGES_ARGUMENT;
- struct span spans[2];if(!embedded(executable,bytes,spans))return SSX3_STARTUP_IMAGES_FORMAT;
+ struct span spans[2]={{0}};
  struct ssx3_owned_texture_collection collections[2]={{0}};
- enum ssx3_texture_collection_status status=ssx3_texture_collection_decode(&collections[0],spans[0].bytes,spans[0].length);
- if(status!=SSX3_TEXTURE_COLLECTION_OK)return status==SSX3_TEXTURE_COLLECTION_NOMEM?SSX3_STARTUP_IMAGES_NOMEM:SSX3_STARTUP_IMAGES_FORMAT;
- status=ssx3_texture_collection_decode(&collections[1],spans[1].bytes,spans[1].length);
- if(status!=SSX3_TEXTURE_COLLECTION_OK){ssx3_texture_collection_close(&collections[0]);return status==SSX3_TEXTURE_COLLECTION_NOMEM?SSX3_STARTUP_IMAGES_NOMEM:SSX3_STARTUP_IMAGES_FORMAT;}
  static const char *const names[5]={"load","eng0","fre0","ger0","spa0"};
  owner->renderer=renderer;owner->loading_icon=-1;owner->partial_selector=-1;
  for(unsigned i=0;i<4;i++)owner->language[i]=-1;
@@ -70,13 +59,32 @@ enum ssx3_startup_images_result ssx3_native_startup_images_open(
   return SSX3_STARTUP_IMAGES_TEXTURE;
  }
  for(unsigned i=0;i<5;i++){
-  const struct ssx3_named_texture_asset *asset=find(&collections[i!=0],names[i]);
-  if(!asset){
-   ssx3_texture_collection_close(&collections[1]);ssx3_texture_collection_close(&collections[0]);return SSX3_STARTUP_IMAGES_FORMAT;
-  }
   int32_t selector=-1;struct ssx3_texture_load_outcome outcome={0};
-  if(!ssx3_renderer_texture_load_packed(renderer,-1,SSX3_TEXTURE_SOURCE_OWNED,
-       asset->packed_image,asset->packed_bytes,&selector,&outcome)){
+  unsigned size=0;unsigned char *rgba=NULL;
+  int e=ssx3_host_art_png("startup",names[i],i?128:32,&rgba,&size);
+  int ok=0;
+  if(!e){
+   struct ssx3_vk_image_level level={.rgba=rgba,.width=size,.height=size,.bytes=(size_t)size*size*4,.row_stride=(size_t)size*4};
+   ok=ssx3_renderer_texture_create_rgba(renderer,-1,size,size,1,SSX3_GAME_TEXTURE_RGBA8,VK_IMAGE_USAGE_SAMPLED_BIT,&level,&selector,&outcome);
+   free(rgba);
+  }else if(e==ENOENT){
+   unsigned which=i!=0;
+   if(!spans[which].bytes&&!embedded(executable,bytes,spans))e=EINVAL;
+   else if(!collections[which].owned_assets){
+    enum ssx3_texture_collection_status status=ssx3_texture_collection_decode(&collections[which],spans[which].bytes,spans[which].length);
+    if(status!=SSX3_TEXTURE_COLLECTION_OK)e=status==SSX3_TEXTURE_COLLECTION_NOMEM?ENOMEM:EINVAL;
+   }
+   if(e==ENOENT){
+    const struct ssx3_named_texture_asset *asset=find(&collections[which],names[i]);
+    if(!asset)e=EINVAL;
+    else {ok=ssx3_renderer_texture_load_packed(renderer,-1,SSX3_TEXTURE_SOURCE_OWNED,asset->packed_image,asset->packed_bytes,&selector,&outcome);e=0;}
+   }
+  }
+  if(e){
+   ssx3_texture_collection_close(&collections[1]);ssx3_texture_collection_close(&collections[0]);
+   return e==ENOMEM?SSX3_STARTUP_IMAGES_NOMEM:SSX3_STARTUP_IMAGES_FORMAT;
+  }
+  if(!ok){
    owner->partial_selector=selector;owner->failure=outcome;
    ssx3_texture_collection_close(&collections[1]);ssx3_texture_collection_close(&collections[0]);return SSX3_STARTUP_IMAGES_TEXTURE;
   }

@@ -1,3 +1,4 @@
+#include "host_install.h"
 #include "host_video_preferences.h"
 #include <SDL.h>
 #include <errno.h>
@@ -63,6 +64,11 @@ int ssx3_host_video_preferences_equal(const struct ssx3_host_video_preferences *
 }
 static int directory_open(int *out)
 {
+ const struct ssx3_host_install *install=ssx3_host_install_current();
+ if(install){
+  int fd=fcntl(install->root,F_DUPFD_CLOEXEC,0);if(fd<0)return errno;
+  *out=fd;return 0;
+ }
  char *path=SDL_GetPrefPath("ssx3-recomp","ssx3");if(!path)return EIO;
  size_t length=strlen(path);while(length>1&&path[length-1]=='/')path[--length]=0;
  int fd=open(path,O_RDONLY|O_DIRECTORY|O_CLOEXEC|O_NOFOLLOW);int e=fd<0?errno:0;

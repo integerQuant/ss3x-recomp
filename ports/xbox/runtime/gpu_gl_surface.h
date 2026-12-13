@@ -7,7 +7,7 @@ extern "C" {
 #endif
 #define SSX3_GPU_VULKAN_NATIVE_V1 2u
 #define SSX3_GPU_GL_SURFACE_VIEWS 16u
-enum ssx3_gpu_gl_adapter {SSX3_GPU_GL_AMD=1,SSX3_GPU_GL_RTX4080=2};
+enum ssx3_gpu_gl_adapter {SSX3_GPU_GL_AUTO=0,SSX3_GPU_GL_AMD=1,SSX3_GPU_GL_RTX4080=2};
 typedef struct ssx3_gpu_gl_surface ssx3_gpu_gl_surface;
 enum ssx3_gpu_gl_status {
     SSX3_GPU_GL_OK,SSX3_GPU_GL_ARGUMENT,SSX3_GPU_GL_PROFILE,SSX3_GPU_GL_LIMIT,

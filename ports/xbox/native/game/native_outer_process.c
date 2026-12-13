@@ -98,7 +98,7 @@ int ssx3_native_outer_process_construct(struct ssx3_native_outer_process *o,cons
  /* 205410 publishes even the original allocation-failure NULL. */
  in->engine->loop.next=o->prestart;
  if(!in->process->player.computer_tuning_prepared){
-  error=ssx3_player_computer_tuning_decode(&in->process->player,in->executable,in->executable_bytes);if(error)return error;
+  error=ssx3_player_computer_tuning_initialize(&in->process->player);if(error)return error;
  }
  error=ssx3_native_game_process_open_game_modes(in->process);if(error)return error;
  if(!in->process->game_mode.prepared){

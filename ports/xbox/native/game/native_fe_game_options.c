@@ -1,3 +1,4 @@
+#include "host_install.h"
 #include "native_sound_speech.h"
 #include "native_fe_game_options.h"
 #include "native_fe_ui_context.h"
@@ -395,7 +396,7 @@ static int parent(struct ssx3_ui_context *base,struct ssx3_ui_context *child,uin
   if(mode==2)flags=(flags&UINT32_C(0xffdfffff))|UINT32_C(0x00100000);
   else if(mode==1)flags=(flags&UINT32_C(0xffefffff))|UINT32_C(0x00200000);
   else flags&=UINT32_C(0xffcfffff);
-  config->current.flags=(flags&UINT32_C(0xd237ffff))|UINT32_C(0x12000000);
+  config->current.flags=ssx3_host_language_flags((flags&UINT32_C(0xd237ffff))|UINT32_C(0x12000000),0);
   config->current.values&=UINT32_C(0xff0000ff);ssx3_game_configuration_store(config);
   p->settings_dirty[0]=1;o->reset_phase=1;
  }

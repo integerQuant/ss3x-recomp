@@ -67,6 +67,7 @@ enum ssx3_font_load_result ssx3_native_font_load(struct ssx3_loaded_font *out,
     unsigned size = 2;
     while (size <= height) size *= 2;
     if (size < width) size = width;
+    if (size > 4096) return SSX3_FONT_BOUNDS;
     struct ssx3_loaded_font made = {0};
     struct ssx3_native_glyph *glyphs = calloc(count, sizeof *glyphs);
     if (!glyphs) return SSX3_FONT_ALLOCATION;

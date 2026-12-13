@@ -19,7 +19,7 @@ int ssx3_native_save_creation_begin(struct ssx3_native_save_creation *owner,
  size_t count=0;while(count<260&&name[count])count++;
  if(count==260)return EOVERFLOW;
  if(ssx3_native_save_device_mounted(device,0)){
-  int key_error=ssx3_native_save_device_require_signature(device);if(key_error)return key_error;
+  int key_error=ssx3_native_save_device_require_integrity(device);if(key_error)return key_error;
  }
  *owner=(struct ssx3_native_save_creation){.files=files,.device=device,.phase=CREATE_DIRECTORY,.kind=kind};
  memcpy(owner->name,name,(count+1)*sizeof *name);return 0;

@@ -7,6 +7,7 @@ set(SSX3_MINIAUDIO_DIR "" CACHE PATH "External pinned miniaudio 0.11.26 source")
 option(SSX3_DEBUG_PROBE_OPTIMIZE "Optimize native Debug code, retaining symbols and assertions" ON)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 find_package(Threads REQUIRED)
+find_package(PNG REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(SSX3_NATIVE_SDL REQUIRED IMPORTED_TARGET sdl2)
 pkg_check_modules(SSX3_NATIVE_AVCODEC REQUIRED IMPORTED_TARGET libavcodec libavutil)
@@ -46,7 +47,7 @@ target_include_directories(ssx3_native_title_options INTERFACE
   "${SSX3_NATIVE_GAME_DIR}" "${SSX3_RUNTIME_DIR}"
   "${SSX3_RUNTIME_DIR}/audio/native" "${SSX3_MINIAUDIO_DIR}")
 target_link_libraries(ssx3_native_title_options INTERFACE
-  Threads::Threads PkgConfig::SSX3_NATIVE_SDL PkgConfig::SSX3_NATIVE_AVCODEC PkgConfig::SSX3_NATIVE_CRYPTO)
+  PNG::PNG Threads::Threads PkgConfig::SSX3_NATIVE_SDL PkgConfig::SSX3_NATIVE_AVCODEC PkgConfig::SSX3_NATIVE_CRYPTO)
 
 add_library(ssx3_native_game OBJECT ${SSX3_NATIVE_TITLE_SOURCES})
 target_link_libraries(ssx3_native_game PRIVATE ssx3_native_title_options)
@@ -57,7 +58,43 @@ target_link_libraries(ssx3_native_title PRIVATE ssx3_native_game
   ssx3_native_title_options ssx3_vulkan_backend ssx3_native_audio_engine m ${CMAKE_DL_LIBS})
 target_link_options(ssx3_native_title PRIVATE -Wl,--gc-sections)
 include(GNUInstallDirs)
-install(TARGETS ssx3_native_title RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+add_executable(ssx3_import
+  "${SSX3_NATIVE_GAME_DIR}/native_import.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_package.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_title_data.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_save_signing.c"
+  "${SSX3_NATIVE_GAME_DIR}/image_fs.c"
+  "${SSX3_NATIVE_GAME_DIR}/startup_file.c")
+target_compile_options(ssx3_import PRIVATE -Werror=implicit-function-declaration)
+target_link_libraries(ssx3_import PRIVATE Threads::Threads PkgConfig::SSX3_NATIVE_CRYPTO)
+add_dependencies(ssx3_native_title ssx3_import)
+set(SSX3_XISO "" CACHE FILEPATH "USA retail image for private packaging")
+set(SSX3_ART_DIR "" CACHE PATH "Directory of replacement startup and font assets")
+set(_private "${CMAKE_CURRENT_BINARY_DIR}/private")
+if(SSX3_XISO)
+  add_custom_command(OUTPUT "${_private}/data/ssx3.pak"
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${_private}/data"
+    COMMAND ssx3_import "${SSX3_XISO}" "${_private}/data/ssx3.pak"
+    DEPENDS "${SSX3_XISO}" VERBATIM)
+  add_custom_target(ssx3_package
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "$<TARGET_FILE:ssx3_native_title>" "${_private}/"
+    DEPENDS ssx3_native_title "${_private}/data/ssx3.pak" VERBATIM)
+endif()
+if(SSX3_ART_DIR)
+  foreach(_art startup/load.png startup/eng0.png startup/fre0.png startup/ger0.png startup/spa0.png
+      fonts/fefont.png fonts/hudfont.png fonts/error.png fonts/fefont.ffn fonts/hudfont.ffn fonts/error.ffn)
+    if(EXISTS "${SSX3_ART_DIR}/${_art}")
+      get_filename_component(_group "${_art}" DIRECTORY)
+      install(FILES "${SSX3_ART_DIR}/${_art}" DESTINATION "${CMAKE_INSTALL_BINDIR}/assets/${_group}")
+      if(TARGET ssx3_package)
+        add_custom_command(TARGET ssx3_package POST_BUILD
+          COMMAND "${CMAKE_COMMAND}" -E make_directory "${_private}/assets/${_group}"
+          COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${SSX3_ART_DIR}/${_art}" "${_private}/assets/${_art}" VERBATIM)
+      endif()
+    endif()
+  endforeach()
+endif()
+install(TARGETS ssx3_native_title ssx3_import RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 
 if(BUILD_TESTING)
   set(_native_tests "${CMAKE_CURRENT_LIST_DIR}/../native/tests")

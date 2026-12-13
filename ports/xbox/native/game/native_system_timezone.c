@@ -73,12 +73,20 @@ static int current_bias(const struct ssx3_native_system_timezone *z,int32_t *out
  }
  *out=bias;return 0;
 }
+static int host_calendar(time_t t,struct ssx3_system_calendar *out)
+{
+ struct tm fields;
+ if(!localtime_r(&t,&fields)||fields.tm_year < -1900||fields.tm_year>UINT16_MAX-1900)return EOVERFLOW;
+ *out=(struct ssx3_system_calendar){fields.tm_year+1900,fields.tm_mon+1,fields.tm_mday,fields.tm_hour,fields.tm_min,fields.tm_sec};
+ return 0;
+}
 int ssx3_native_system_local_calendar(void *owner,struct ssx3_system_calendar *out)
 {
  if(!owner||!out)return EINVAL;
  const struct ssx3_native_system_timezone *z=owner;
  struct timespec sample;
  if(clock_gettime(CLOCK_REALTIME,&sample))return errno;
+ if(z->host_local)return host_calendar(sample.tv_sec,out);
  int32_t bias=0;int error=current_bias(z,&bias);if(error)return error;
  int64_t local=(int64_t)sample.tv_sec-(int64_t)i32((uint32_t)bias*60u);
  time_t t=(time_t)local;if((int64_t)t!=local)return EOVERFLOW;
@@ -88,6 +96,10 @@ int ssx3_native_system_local_calendar(void *owner,struct ssx3_system_calendar *o
 int ssx3_native_system_file_calendar(void *owner,uint64_t ticks,struct ssx3_system_calendar *out)
 {
  if(!owner||!out)return EINVAL;
+ if(((struct ssx3_native_system_timezone *)owner)->host_local){
+  if(ticks>INT64_MAX)return EOVERFLOW;
+  return host_calendar((int64_t)(ticks/UINT64_C(10000000))-INT64_C(11644473600),out);
+ }
  int32_t bias=0;int error=current_bias(owner,&bias);if(error)return error;
  /* 17ED10 subtracts the timezone offset in wrapping 64-bit FILETIME
   * arithmetic; ordinal 305 receives the resulting signed LARGE_INTEGER.

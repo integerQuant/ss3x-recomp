@@ -237,26 +237,50 @@ enum ssx3_vk_status ssx3_vk_device_open(struct ssx3_vk_context *c,VkSurfaceKHR s
   r=vkEnumeratePhysicalDevices(c->instance,&count,physicals);if(r!=VK_INCOMPLETE)break;
  }
  if(r!=VK_SUCCESS)return ssx3_vk_native_error(c,r,"vkEnumeratePhysicalDevices/list",NULL);
- unsigned exact=0,software=0;
- for(uint32_t i=0;i<count;i++){
-  VkPhysicalDeviceProperties p;vkGetPhysicalDeviceProperties(physicals[i],&p);
-  if(!i)c->properties=p;
-  software|=p.deviceType==VK_PHYSICAL_DEVICE_TYPE_CPU||strstr(p.deviceName,"llvmpipe")!=NULL||strstr(p.deviceName,"lavapipe")!=NULL;
-  if(p.vendorID==0x1002&&p.deviceID==0x7590&&p.deviceType==VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU){c->physical=physicals[i];c->properties=p;exact++;}
- }
- if(exact!=1){char d[256];snprintf(d,sizeof d,"Required one discrete AMD1002:7590; actual matches=%u firstvendor=%04x device=%04x type=%u name=%.120s",exact,c->properties.vendorID,c->properties.deviceID,c->properties.deviceType,c->properties.deviceName);return refuse(c,!exact&&software?SSX3_VK_SOFTWARE:SSX3_VK_ADAPTER,"physical-device",d);}
- if(c->properties.apiVersion<VK_API_VERSION_1_1){char d[128];snprintf(d,sizeof d,"Required device api>=%u actual=%u",VK_API_VERSION_1_1,c->properties.apiVersion);return refuse(c,SSX3_VK_VERSION,"device-api",d);}
  VkExtensionProperties *extensions=NULL;uint32_t extension_count=0;
- s=device_extensions(c,c->physical,&extensions,&extension_count);if(s)return s;
- unsigned driver_extension=extension(extensions,extension_count,VK_KHR_DRIVER_PROPERTIES_EXTENSION_NAME);
- unsigned driver_core=c->instance_api>=VK_API_VERSION_1_2&&c->properties.apiVersion>=VK_API_VERSION_1_2;
- if(!driver_core&&!driver_extension){free(extensions);return refuse(c,SSX3_VK_EXTENSION,"driver-properties","Device1.1 requires KHRdriverProperties for authenticated driver identity");}
+ unsigned software=0,driver_core=0;
+ c->physical=VK_NULL_HANDLE;
+ for(unsigned pass=0;pass<2&&!c->physical;pass++)for(uint32_t i=0;i<count;i++){
+  VkPhysicalDevice gpu=physicals[i];
+  VkPhysicalDeviceProperties p;vkGetPhysicalDeviceProperties(gpu,&p);
+  if(p.deviceType==VK_PHYSICAL_DEVICE_TYPE_CPU){software=1;continue;}
+  if(p.deviceType!=(pass?VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU:VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU)||
+     p.apiVersion<VK_API_VERSION_1_1)continue;
+  uint32_t families=0;vkGetPhysicalDeviceQueueFamilyProperties(gpu,&families,NULL);
+  if(!families||families>64)continue;
+  VkQueueFamilyProperties queues[64];vkGetPhysicalDeviceQueueFamilyProperties(gpu,&families,queues);
+  uint32_t q=0;
+  for(;q<families;q++){
+   if(!queues[q].queueCount||!(queues[q].queueFlags&VK_QUEUE_GRAPHICS_BIT))continue;
+   if(surface){
+    VkBool32 present=VK_FALSE;r=vkGetPhysicalDeviceSurfaceSupportKHR(gpu,q,surface,&present);
+    if(r!=VK_SUCCESS)return ssx3_vk_native_error(c,r,"vkGetPhysicalDeviceSurfaceSupportKHR",NULL);
+    if(!present)continue;
+   }
+   break;
+  }
+  if(q==families)continue;
+  s=device_extensions(c,gpu,&extensions,&extension_count);if(s)return s;
+  driver_core=c->instance_api>=VK_API_VERSION_1_2&&p.apiVersion>=VK_API_VERSION_1_2;
+  int supported=driver_core||extension(extensions,extension_count,VK_KHR_DRIVER_PROPERTIES_EXTENSION_NAME);
+  if(surface&&supported){
+   supported=extension(extensions,extension_count,VK_KHR_SWAPCHAIN_EXTENSION_NAME)&&
+             extension(extensions,extension_count,VK_EXT_SWAPCHAIN_MAINTENANCE_1_EXTENSION_NAME);
+   if(supported){
+    VkPhysicalDeviceSwapchainMaintenance1FeaturesEXT m={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SWAPCHAIN_MAINTENANCE_1_FEATURES_EXT};
+    VkPhysicalDeviceFeatures2 features={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,.pNext=&m};
+    vkGetPhysicalDeviceFeatures2(gpu,&features);supported=m.swapchainMaintenance1;
+   }
+  }
+  if(!supported){free(extensions);extensions=NULL;continue;}
+  c->physical=gpu;c->properties=p;c->queue_family=q;c->queue_timestamp_valid_bits=queues[q].timestampValidBits;
+  break;
+ }
+ if(!c->physical)return refuse(c,software&&count==1?SSX3_VK_SOFTWARE:SSX3_VK_ADAPTER,"physical-device",
+   "No compatible hardware Vulkan 1.1 graphics queue with required driver and presentation support");
  c->driver=(VkPhysicalDeviceDriverProperties){.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};
  VkPhysicalDeviceProperties2 properties={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2,.pNext=&c->driver};
  vkGetPhysicalDeviceProperties2(c->physical,&properties);c->properties=properties.properties;
- if(c->driver.driverID!=VK_DRIVER_ID_MESA_RADV||strcmp(c->driver.driverName,"radv")||strcmp(c->properties.deviceName,"AMD Radeon RX 9060 XT (RADV GFX1200)")){
-  char d[256];snprintf(d,sizeof d,"Required RADV RX9060XT GFX1200; actual driverID=%u driver=%.40s device=%.120s",c->driver.driverID,c->driver.driverName,c->properties.deviceName);free(extensions);return refuse(c,SSX3_VK_ADAPTER,"driver-identity",d);
- }
  unsigned resolve_available=driver_core||(extension(extensions,extension_count,VK_KHR_CREATE_RENDERPASS_2_EXTENSION_NAME)&&extension(extensions,extension_count,VK_KHR_DEPTH_STENCIL_RESOLVE_EXTENSION_NAME));
  VkPhysicalDeviceDepthStencilResolveProperties resolve_props={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DEPTH_STENCIL_RESOLVE_PROPERTIES};
  if(resolve_available){VkPhysicalDeviceProperties2 rp={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2,.pNext=&resolve_props};vkGetPhysicalDeviceProperties2(c->physical,&rp);}
@@ -265,25 +289,10 @@ enum ssx3_vk_status ssx3_vk_device_open(struct ssx3_vk_context *c,VkSurfaceKHR s
  if(!driver_core)enabled[enabled_count++]=VK_KHR_DRIVER_PROPERTIES_EXTENSION_NAME;
  VkPhysicalDeviceSwapchainMaintenance1FeaturesEXT maintenance={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SWAPCHAIN_MAINTENANCE_1_FEATURES_EXT};
  if(surface){
-  if(!extension(extensions,extension_count,VK_KHR_SWAPCHAIN_EXTENSION_NAME)||!extension(extensions,extension_count,VK_EXT_SWAPCHAIN_MAINTENANCE_1_EXTENSION_NAME)){
-   free(extensions);return refuse(c,SSX3_VK_EXTENSION,"swapchain-extensions","Required KHRswapchain and EXTswapchainMaintenance1 actual support");
-  }
-  VkPhysicalDeviceFeatures2 features={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,.pNext=&maintenance};
-  vkGetPhysicalDeviceFeatures2(c->physical,&features);
-  if(!maintenance.swapchainMaintenance1){free(extensions);return refuse(c,SSX3_VK_EXTENSION,"swapchain-feature","Required swapchainMaintenance1=true; actual=false");}
+  maintenance.swapchainMaintenance1=VK_TRUE;
   enabled[enabled_count++]=VK_KHR_SWAPCHAIN_EXTENSION_NAME;enabled[enabled_count++]=VK_EXT_SWAPCHAIN_MAINTENANCE_1_EXTENSION_NAME;
  }
  free(extensions);vkGetPhysicalDeviceMemoryProperties(c->physical,&c->memory);
- uint32_t families=0;vkGetPhysicalDeviceQueueFamilyProperties(c->physical,&families,NULL);
- if(!families||families>64)return refuse(c,SSX3_VK_LIMIT,"queue-families","Required1..64 queue families");
- VkQueueFamilyProperties queues[64];vkGetPhysicalDeviceQueueFamilyProperties(c->physical,&families,queues);
- unsigned found=0;
- for(uint32_t i=0;i<families;i++){
-  if(!queues[i].queueCount||(queues[i].queueFlags&(VK_QUEUE_GRAPHICS_BIT|VK_QUEUE_TRANSFER_BIT))!=(VK_QUEUE_GRAPHICS_BIT|VK_QUEUE_TRANSFER_BIT))continue;
-  if(surface){VkBool32 present=VK_FALSE;r=vkGetPhysicalDeviceSurfaceSupportKHR(c->physical,i,surface,&present);if(r!=VK_SUCCESS)return ssx3_vk_native_error(c,r,"vkGetPhysicalDeviceSurfaceSupportKHR",NULL);if(!present)continue;}
-  c->queue_family=i;c->queue_timestamp_valid_bits=queues[i].timestampValidBits;found=1;break;
- }
- if(!found)return refuse(c,SSX3_VK_PROFILE,"queue-family","Required same graphics+transfer queue with surface present support whenWSI");
  memset(&c->enabled_features,0,sizeof c->enabled_features);
  VkPhysicalDeviceFeatures available_features;vkGetPhysicalDeviceFeatures(c->physical,&available_features);
  c->enabled_features.occlusionQueryPrecise=available_features.occlusionQueryPrecise;

@@ -1,3 +1,4 @@
+#include "host_install.h"
 #include "native_autoload_context.h"
 #include "native_sound_cancel_outcome.h"
 #include "native_replay_file.h"
@@ -297,6 +298,7 @@ static int blank_status_text(struct ssx3_save_context_base *context,int *error)
 {const uint16_t blank[]={' ',0};return write_status_text(context,blank,error);}
 static int checking_text(struct ssx3_save_context_base *context,int *error)
 {
+ if(ssx3_native_save_device_local(context->manager->device))return blank_status_text(context,error);
  if(!ssx3_ui_graph_find(&context->screen->graph,ssx3_ui_name_id("text box message")))return 1;
  const uint16_t *value=NULL;uint16_t text[800];
  if(context->manager->selected_device==0){
@@ -991,7 +993,7 @@ int ssx3_save_context_common_reset_scan(struct ssx3_save_context_base *c,int *er
 {
  if(!error)return 0;*error=0;if(!c||!c->manager){*error=EINVAL;return 0;}
  struct ssx3_native_save_manager *m=c->manager;int e;
- if(!c->common_callback_phase){unsigned next=m->selected_device+1;
+ if(!c->common_callback_phase){unsigned next=ssx3_native_save_device_local(m->device)?9:m->selected_device+1;
   e=ssx3_native_save_manager_select_device(m,next<9?next:0);if(e){*error=e;return 0;}
   c->common_callback_phase=next<9?1:2;}
  if(c->common_callback_phase==1){e=ssx3_native_save_manager_dispatch(m,0x31);if(e){*error=e;return 0;}
@@ -1218,7 +1220,7 @@ int ssx3_autoload_context_begin_read(struct ssx3_save_context_base *context,unsi
   * before that owner is touched, while leaving the original flag prefix and
   * the unmounted-device path in their existing order. */
  if(ssx3_native_save_device_mounted(context->manager->device,0)){
-  int e=ssx3_native_save_device_require_signature(context->manager->device);
+  int e=ssx3_native_save_device_require_integrity(context->manager->device);
   if(e){*error=ssx3_native_save_device_busy(context->manager->device)?EBUSY:e;return 0;}
  }
  if(kind==SSX3_SAVE_MANAGER_REPLAY){
@@ -1248,7 +1250,7 @@ int ssx3_autoload_context_prepare_replay(struct ssx3_save_context_base *context,
   if(context->prepared_write_kind!=SSX3_SAVE_MANAGER_REPLAY||context->prepared_write_profile!=profile)return EBUSY;
   if(!ssx3_replay_payload_valid(context->prepared_write_size))return EILSEQ;
  }else {
-  int e=ssx3_native_save_device_require_signature(context->manager->device);if(e)return e;
+  int e=ssx3_native_save_device_require_integrity(context->manager->device);if(e)return e;
   if(!context->replay_session){context->replay_retire_error=0;context->capture_retirement=(struct ssx3_native_save_retirement){0};}
   context->replay_session=1;
   void *copy=NULL;size_t size=0;
@@ -1269,7 +1271,7 @@ int ssx3_autoload_context_begin_write(struct ssx3_save_context_base *context,uns
   *error=EBUSY;return 0;}
  /* Admit signing before Source snapshot capture or payload allocation. */
  if(ssx3_native_save_device_mounted(context->manager->device,0)){
-  int e=ssx3_native_save_device_require_signature(context->manager->device);
+  int e=ssx3_native_save_device_require_integrity(context->manager->device);
   if(e){*error=ssx3_native_save_device_busy(context->manager->device)?EBUSY:e;return 0;}
  }
  if(kind==SSX3_SAVE_MANAGER_REPLAY){

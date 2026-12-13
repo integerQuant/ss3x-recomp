@@ -1,4 +1,6 @@
 #include "image_fs.h"
+#include "native_package.h"
+#include <errno.h>
 #include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
@@ -368,6 +370,44 @@ static ssx3_image_fs_outcome runtime_dir(struct runtime_walk *w,uint32_t sector,
  done: free(buf);free(visited);free(stack);return r;
 }
 
+static ssx3_image_fs_outcome package_index(ssx3_image_fs *fs,const unsigned char *header)
+{
+ uint32_t count=u32(header+8),bytes=u32(header+12);
+ if(!count||count>SSX3_IMAGE_FS_MAX_ENTRIES||bytes>SSX3_IMAGE_FS_MAX_INDEX_BYTES||bytes<13u*count||
+    u32(header+16)!=SSX3_TABLE_SIZE||u32(header+20))return result(SSX3_IMAGE_FS_MALFORMED,0);
+ uint64_t position=SSX3_PACKAGE_HEADER+SSX3_TABLE_SIZE+bytes;
+ if(position>fs->info.image_bytes)return result(SSX3_IMAGE_FS_MALFORMED,0);
+ fs->wire=malloc(bytes);
+ fs->entries=calloc(count,sizeof *fs->entries);
+ if(!fs->wire||!fs->entries)return result(SSX3_IMAGE_FS_RESOURCES,ENOMEM);
+ ssx3_image_fs_outcome r=runtime_read(fs,SSX3_PACKAGE_HEADER+SSX3_TABLE_SIZE,fs->wire,bytes);
+ if(r.code)return r;
+ unsigned char hash[32];
+ if(ssx3_package_digest(fs->wire,bytes,hash)||memcmp(hash,header+24,32))return result(SSX3_IMAGE_FS_IDENTITY,0);
+ size_t at=0;
+ for(uint32_t i=0;i<count;i++){
+  if(bytes-at<12)return result(SSX3_IMAGE_FS_MALFORMED,0);
+  const unsigned char *p=fs->wire+at;
+  uint32_t n=u32(p),size=u32(p+4),attr=u32(p+8);at+=12;
+  if(n>bytes-at||!safe_path(p+12,n)||attr>255||((attr&16)&&size)||size>fs->info.image_bytes-position)
+    return result(SSX3_IMAGE_FS_MALFORMED,0);
+  if(i&&compare(fs->entries[i-1].path,fs->entries[i-1].path_bytes,p+12,n)>=0)
+    return result(SSX3_IMAGE_FS_MALFORMED,0);
+  for(size_t k=n;k>0;k--)if(p[12+k-1]=='/'){
+   uint32_t parent=find(fs,p+12,k-1);
+   if(parent==UINT32_MAX||!(fs->entries[parent].attributes&16))return result(SSX3_IMAGE_FS_MALFORMED,0);
+   break;
+  }
+  unsigned char *path=malloc(n);if(!path)return result(SSX3_IMAGE_FS_RESOURCES,ENOMEM);
+  memcpy(path,p+12,n);
+  fs->entries[fs->count++]=(struct entry){path,n,position,size,attr};
+  position+=size;at+=n;
+ }
+ free(fs->wire);fs->wire=NULL;
+ if(at!=bytes||position!=fs->info.image_bytes)return result(SSX3_IMAGE_FS_MALFORMED,0);
+ return result(SSX3_IMAGE_FS_OK,0);
+}
+
 ssx3_image_fs_outcome ssx3_image_fs_init_runtime(ssx3_image_fs **out,ssx3_startup_file *manager) {
  if(!out||*out||!manager)return result(SSX3_IMAGE_FS_INVALID_ARGUMENT,0);
  ssx3_image_fs *fs=calloc(1,sizeof(*fs)); if(!fs)return result(SSX3_IMAGE_FS_RESOURCES,0); fs->runtime=1;fs->manager=manager;
@@ -378,6 +418,11 @@ ssx3_image_fs_outcome ssx3_image_fs_init_runtime(ssx3_image_fs **out,ssx3_startu
  ssx3_image_fs_outcome r=result(SSX3_IMAGE_FS_BACKING_STATE,f.native_error); if(f.code || f.native_error)goto fail;
  static const uint64_t bases[]={0,0xfd90,0x30600,0xfd90000,0x18300000};
  static const char magic[]="MICROSOFT*XBOX*MEDIA"; unsigned char block[2048]; unsigned matches=0; uint64_t base=0;uint32_t root=0,rootbytes=0;
+ r=runtime_read(fs,0,block,SSX3_PACKAGE_HEADER);if(r.code)goto fail;
+ if(!memcmp(block,SSX3_PACKAGE_MAGIC,8)){
+  r=package_index(fs,block);if(r.code)goto fail;
+  goto publish;
+ }
  for(size_t i=0;i<sizeof(bases)/sizeof(bases[0]);i++){
   if(bases[i]>fs->info.image_bytes || 32u*2048u+2048u>fs->info.image_bytes-bases[i])continue;
   r=runtime_read(fs,bases[i]+32u*2048u,block,sizeof(block)); if(r.code)goto fail;
@@ -387,6 +432,7 @@ ssx3_image_fs_outcome ssx3_image_fs_init_runtime(ssx3_image_fs **out,ssx3_startu
  struct runtime_walk walk={.fs=fs,.base=base};r=runtime_dir(&walk,root,rootbytes,NULL,0,0);free(walk.seen);if(r.code)goto fail;
  if(fs->count)qsort(fs->entries,fs->count,sizeof(*fs->entries),runtime_entry_order);
  for(uint32_t i=1;i<fs->count;i++)if(!runtime_entry_order(&fs->entries[i-1],&fs->entries[i])){r=result(SSX3_IMAGE_FS_MALFORMED,0);goto fail;}
+publish:
  pthread_mutex_lock(&identity_mutex);if(next_generation!=UINT64_MAX)fs->generation=++next_generation;pthread_mutex_unlock(&identity_mutex);
  if(!fs->generation){r=result(SSX3_IMAGE_FS_RESOURCES,0);goto fail;}
  fs->runtime_base=base;fs->runtime_root=root;fs->runtime_root_bytes=rootbytes;*out=fs;return result(SSX3_IMAGE_FS_OK,0);

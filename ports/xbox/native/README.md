@@ -52,7 +52,9 @@ Fixtures verify ready production code; they must not supply missing initializati
 manufacture state or bypass native behavior. Constructed component inputs and
 software input retain their limited evidence scopes.
 
-The title takes genuine disc image, XBE, EEPROM and isolated-save-directory paths.
+The [native installation](../../../knowledge/Native%20installation.md) takes a USA
+retail XISO or an imported package. It uses host preferences and local save integrity.
+The legacy signed path still accepts disc image, XBE, EEPROM and isolated-save-directory paths.
 An optional fifth argument is a real 16-byte save-signature-key file; `-` means none.
 Signed operations refuse missing signing capability before writing. Preserve the
 installed title and saves, and allow only one title instance at a time.

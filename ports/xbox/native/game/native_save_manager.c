@@ -95,7 +95,7 @@ int ssx3_native_save_manager_construct(struct ssx3_native_save_manager *m,
  if(m->context||m->creation_active||m->io_owned)return EBUSY;
  memset(m,0,sizeof *m);m->process=process;m->device=device;m->context=context;
  m->kind=SSX3_SAVE_MANAGER_SETTINGS;m->mode=1;m->fade=1.0f;m->fade_step=0.01667f;
- m->previous_device=UINT_MAX;m->selected_entry=-1;m->sweep_timer=5;m->device_filter_mask=0x000f000f;
+ m->previous_device=UINT_MAX;m->selected_entry=-1;m->sweep_timer=5;m->device_filter_mask=ssx3_native_save_device_local(m->device)?0:0x000f000f;
  int error=0;if(!ssx3_autoload_context_attach_manager(context,m,&error)){
   memset(m,0,sizeof *m);return error?error:EIO;
  }
@@ -124,6 +124,8 @@ static int wide_copy(uint16_t *out,size_t cap,const uint16_t *in)
  size_t i=0;if(!in||!cap)return EINVAL;
  while(in[i]){if(i+1>=cap)return ENAMETOOLONG;out[i]=in[i];++i;}out[i]=0;return 0;
 }
+static const uint16_t local_replay[]={'R','e','p','l','a','y',' ',0};
+static const uint16_t local_settings[]={'S','e','t','t','i','n','g','s',0};
 static int refresh_name(struct ssx3_native_save_manager *m,enum ssx3_save_manager_kind kind)
 {
  int error=0;
@@ -135,7 +137,8 @@ static int refresh_name(struct ssx3_native_save_manager *m,enum ssx3_save_manage
   m->name[i]=0;
  }else{
   const uint16_t *name=NULL;const char *key=kind==SSX3_SAVE_MANAGER_REPLAY?"kT_MEMReplayFileName":"kT_OVGameOptions";
-  if(!ssx3_ui_locale_lookup(m->process->locale,ssx3_ui_name_id(key),&name,&error))return save_error(m,error?error:EIO);
+  if(ssx3_native_save_device_local(m->device))name=kind==SSX3_SAVE_MANAGER_REPLAY?local_replay:local_settings;
+  else if(!ssx3_ui_locale_lookup(m->process->locale,ssx3_ui_name_id(key),&name,&error))return save_error(m,error?error:EIO);
   error=wide_copy(m->name,sizeof m->name/sizeof *m->name,name);if(error)return save_error(m,error);
  }
  return 0;
@@ -143,6 +146,8 @@ static int refresh_name(struct ssx3_native_save_manager *m,enum ssx3_save_manage
 static int set_kind(struct ssx3_native_save_manager *m,enum ssx3_save_manager_kind kind,int saving,int32_t slot)
 {
  if(!m||!m->context||(unsigned)kind>SSX3_SAVE_MANAGER_SETTINGS)return EINVAL;
+ int switch_error=ssx3_native_save_device_set_replays(m->device,kind==SSX3_SAVE_MANAGER_REPLAY);
+ if(switch_error)return switch_error;
  m->kind=(unsigned)kind;ssx3_native_save_manager_set_mode(m,1);
  m->creation_name[0]=0;
  m->operation_active=(unsigned)saving;m->selected_entry=saving?slot:-1;
@@ -216,7 +221,8 @@ int ssx3_native_save_manager_scan_filter(struct ssx3_native_save_manager *m,cons
  m->entry_count=0;memset(m->entries,0,sizeof m->entries);
  if(!ssx3_native_save_device_mounted(m->device,m->applied_device))return 0;
  const uint16_t *replay=NULL;int lookup_error=0;
- if(!ssx3_ui_locale_lookup(m->process->locale,ssx3_ui_name_id("kT_MEMReplayFileName"),&replay,&lookup_error))
+ if(ssx3_native_save_device_local(m->device))replay=local_replay;
+ else if(!ssx3_ui_locale_lookup(m->process->locale,ssx3_ui_name_id("kT_MEMReplayFileName"),&replay,&lookup_error))
   return lookup_error?lookup_error:EIO;
  size_t i=0;while(filter[i]&&filter[i]==replay[i])++i;
  struct scan_call call={m,filter,filter[i]==replay[i]};
@@ -433,7 +439,7 @@ static int reset_runtime(struct ssx3_native_save_manager *m)
  m->transaction_active=0;m->creation_name[0]=0;
  m->operation_active=m->dialog_operation=m->third_operation=0;
  m->sweep_slot=-1;m->sweep_ready=1;
- m->applied_device=m->selected_device;m->device_filter_mask=0x000f000f;
+ m->applied_device=m->selected_device;m->device_filter_mask=ssx3_native_save_device_local(m->device)?0:0x000f000f;
  int error=0;
  if(!m->device)return ENODEV;
  if(ssx3_native_save_device_mounted(m->device,m->applied_device)){
@@ -458,7 +464,7 @@ int ssx3_native_save_manager_start(struct ssx3_native_save_manager *m)
  if(manager_busy(m))return EBUSY;
  if(!m->start_phase){
   m->write_finished=0;m->applied_device=0;m->sweep_slot=-1;m->sweep_ready=1;
-  m->started=1;m->selected=0;m->selected_entry=-1;m->device_filter_mask=0x000f000f;
+  m->started=1;m->selected=0;m->selected_entry=-1;m->device_filter_mask=ssx3_native_save_device_local(m->device)?0:0x000f000f;
   m->previous_device=UINT_MAX;m->selected_device=0;m->start_phase=1;
  }
  int error=ssx3_native_save_manager_apply_device(m);if(error)return error;
@@ -606,7 +612,7 @@ int ssx3_native_save_manager_dispatch(struct ssx3_native_save_manager *m,unsigne
    if(!i||old[i]!=m->creation_name[i]){error=ESTALE;okay=0;break;}
   }
   if(event==0x0e&&m->applied_device==0&&ssx3_native_save_device_mounted(m->device,0)){
-   error=ssx3_native_save_device_require_signature(m->device);if(error){okay=0;break;}}
+   error=ssx3_native_save_device_require_integrity(m->device);if(error){okay=0;break;}}
   m->dialog_operation=1;m->deletion_error=0;m->deletion_slot=m->selected;m->deletion_pending=1;
   if(event==0x19)m->timer=60;break;
  case 0x0f:{
@@ -697,7 +703,10 @@ int ssx3_native_save_manager_update(struct ssx3_native_save_manager *m)
  if(m->cancel_requested)return ECANCELED;
  if(m->mode==0&&m->event==1)return 0;
  if(m->deletion_pending){
-  m->deletion_error=ssx3_native_save_device_delete_profile(m->device,m->entries[m->deletion_slot].name);
+  const uint16_t *old=m->entries[m->deletion_slot].name;
+  size_t i=0;while(old[i]&&old[i]==m->creation_name[i])++i;
+  int same=m->event==0x0e&&ssx3_native_save_device_local(m->device)&&!old[i]&&!m->creation_name[i];
+  m->deletion_error=same?0:ssx3_native_save_device_delete_profile(m->device,old);
   m->deletion_pending=0;
   if(m->deletion_error){m->device_status[m->applied_device]=2;memset(m->entries,0,sizeof m->entries);m->entry_count=0;}
  }

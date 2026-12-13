@@ -1,4 +1,16 @@
+#ifndef _GNU_SOURCE
 #define _GNU_SOURCE
+#endif
+#include "host_install.h"
+#include "host_art.h"
+#include "native_abort_font.h"
+#include "native_font_load.h"
+#include "native_game_score_defaults.h"
+#include "native_frontend_map.h"
+#include "native_game_mode_selection.h"
+#include "native_map_textures.h"
+#include "native_package.h"
+#include "native_title_data.h"
 #include "native_title_entry.h"
 #include "host_video_preferences.h"
 #include "native_save_signing.h"
@@ -89,23 +101,100 @@ static int title_audio(const unsigned char *xbe,size_t xbe_size,
  return result==SSX3_OUTPUT_OK?0:result==SSX3_OUTPUT_UNSUPPORTED?ENOTSUP:EINVAL;
 }
 
-/* Actual host entry. Input image, authenticated USA executable, EEPROM image,
- * and save directory remain owned for the entire Source actor lifetime. */
+static int check_font(const struct ssx3_installation *in,const char *key,const char *path)
+{
+ unsigned char *data=NULL,*pixels=NULL;size_t bytes=0;
+ int e=ssx3_host_art_read("fonts",key,"ffn",&data,&bytes);
+ if(e==ENOENT){
+  ssx3_image_fs_entry entry;
+  if(ssx3_image_fs_lookup(in->fs,(const unsigned char *)path,strlen(path),&entry).code||
+     entry.directory||!entry.size||entry.size>64*1024*1024)return EBADMSG;
+  data=malloc(entry.size);if(!data)return ENOMEM;
+  e=ssx3_image_fs_read_at(in->fs,&entry,0,data,entry.size,&bytes).code||bytes!=entry.size?EIO:0;
+ }
+ struct ssx3_loaded_font font={0};
+ if(!e&&ssx3_native_font_load(&font,data,bytes)!=SSX3_FONT_LOADED)e=EBADMSG;
+ free(data);
+ if(!e){
+  unsigned size=font.atlas_size;
+  e=ssx3_host_art_png("fonts",key,size,&pixels,&size);
+  if(e==ENOENT)e=0;
+  if(!e)printf("%s atlas %u x %u (logical %u)\n",key,size,size,font.atlas_size);
+ }
+ free(pixels);ssx3_native_font_close(&font);return e;
+}
+static int check_data(const struct ssx3_installation *in)
+{
+ struct ssx3_game_score_defaults scores;
+ struct ssx3_frontend_map_catalog map;
+ struct ssx3_map_texture_catalog textures;
+ struct ssx3_game_mode_title_data modes;
+ struct ssx3_native_abort_font error_font={0};
+ if(!ssx3_game_score_defaults_decode_executable(&scores,in->tables,in->bytes)||
+    ssx3_frontend_map_catalog_decode(&map,in->tables,in->bytes)||
+    ssx3_map_texture_catalog_decode(&textures,in->tables,in->bytes)||
+    ssx3_game_mode_title_decode(&modes,in->tables,in->bytes))return EBADMSG;
+ if(ssx3_native_abort_font_load_executable(&error_font,in->tables,in->bytes)!=SSX3_ABORT_FONT_OK)return EBADMSG;
+ printf("error atlas %u x %u (logical %u)\n",error_font.texture_size,error_font.texture_size,error_font.atlas_size);
+ ssx3_native_abort_font_close(&error_font);
+ int e=check_font(in,"fefont","data/fonts/fefont.ffn");
+ if(!e)e=check_font(in,"hudfont","data/fonts/hudfont.ffn");
+ if(e)return e;
+ static const char *const names[]={"load","eng0","fre0","ger0","spa0"};
+ for(unsigned i=0;i<5;i++){
+  unsigned size=0;unsigned char *pixels=NULL;
+  e=ssx3_host_art_png("startup",names[i],i?128:32,&pixels,&size);
+  if(e==ENOENT)continue;
+  if(e)return e;
+  free(pixels);printf("startup/%s.png %u x %u\n",names[i],size,size);
+ }
+ return 0;
+}
 int main(int argc,char **argv)
 {
- if(argc<5){fprintf(stderr,"usage: %s GAME_XISO USA_XBE EEPROM SAVE_DIR [SAVE_SIGNATURE_KEY|-] [--save-platform-key KEY_FILE] [game arguments...]\n",argv[0]);return 2;}
+ int legacy=argc>=5&&argv[1][0]!='-'&&argv[2][0]!='-'&&argv[3][0]!='-';
+ int portable=0,check=0,game_arguments=1;
+ const char *path=NULL;
+ if(!legacy)for(;game_arguments<argc;game_arguments++){
+  const char *arg=argv[game_arguments];
+  if(!strcmp(arg,"--")){game_arguments++;break;}
+  if(!strcmp(arg,"--portable"))portable=1;
+  else if(!strcmp(arg,"--check"))check=1;
+  else if(!strcmp(arg,"--help")){
+   printf("usage: %s [--portable] [--check] [GAME.iso | ssx3.pak] [-- game arguments]\n",argv[0]);return 0;
+  }else if(arg[0]=='-'||path){fprintf(stderr,"Unexpected argument %s\n",arg);return 2;}
+  else path=arg;
+ }
+ struct ssx3_host_install install={.lock=-1,.root=-1,.saves=-1};
+ struct ssx3_installation media={0};
  int error=0,fd=-1,save_fd=-1,exit_code=1;size_t xbe_size=0,settings_size=0,save_key_size=0,platform_key_size=0;
  unsigned char *xbe=NULL,*settings=NULL,*save_key=NULL,*platform_key=NULL;ssx3_startup_file *volume=NULL;
  const char **title_argv=NULL;
  ssx3_image_fs *fs=NULL;struct ssx3_native_title_entry *title=NULL;
  struct stat st;ssx3_native_output_settings audio;
+ if(!legacy){
+  error=ssx3_host_install_open(&install,path,portable,!check);
+  if(error){fprintf(stderr,"Cannot open user data or find media. Pass one USA retail XISO or ssx3.pak.\n");goto done;}
+  error=ssx3_installation_open(&media,install.media,check);
+  if(error){fprintf(stderr,"Cannot open USA retail disc or game package: %s\n",install.media);goto done;}
+  struct ssx3_title_data data;
+  error=ssx3_title_data_open(&data,media.tables,media.bytes);if(error)goto done;
+  uint32_t tail[24];for(unsigned i=0;i<24;i++)tail[i]=le32(data.audio+4*i);
+  if(ssx3_native_output_settings_resolve(install.mono,0,install.mono,1,tail,24,&audio)!=SSX3_OUTPUT_OK){error=EINVAL;goto done;}
+  if(!check&&(error=ssx3_host_install_remember(&install)))goto done;
+  if(check){
+   error=check_data(&media);if(error)goto done;
+   printf("Verified USA %s, native tables and %s configuration.\n",media.packaged?"package":"disc",install.portable?"portable":"user");
+   goto done;
+  }
+ }else{
  error=read_file(argv[2],&xbe,&xbe_size);if(error)goto done;
  error=ssx3_native_title_executable_authenticate(xbe,xbe_size);if(error)goto done;
  error=read_file(argv[3],&settings,&settings_size);if(error)goto done;
  error=title_audio(xbe,xbe_size,settings,settings_size,&audio);if(error)goto done;
  /* An absent signing capability is not a startup failure. The real save
   * operation admits it before any signed I/O; a supplied key must be valid. */
- int game_arguments=5;
+ game_arguments=5;
  if(game_arguments<argc&&strcmp(argv[game_arguments],"--save-platform-key")){
   if(!strncmp(argv[game_arguments],"--save-platform-key",19)){error=EINVAL;goto done;}
   if(strcmp(argv[game_arguments],"-")){error=read_key(argv[game_arguments],&save_key,&save_key_size);if(error)goto done;}
@@ -127,17 +216,23 @@ int main(int argc,char **argv)
  if(close(fd)){fd=-1;error=errno;goto done;}fd=-1;
  ssx3_image_fs_outcome image=ssx3_image_fs_init_runtime(&fs,volume);
  if(image.code){error=image.native_error?image.native_error:EIO;goto done;}
+ }
  int title_argc=1+argc-game_arguments;
  title_argv=calloc((size_t)title_argc+1,sizeof *title_argv);if(!title_argv){error=ENOMEM;goto done;}
- title_argv[0]=argv[2];for(int i=game_arguments;i<argc;i++)title_argv[1+i-game_arguments]=argv[i];
+ title_argv[0]=legacy?argv[2]:argv[0];for(int i=game_arguments;i<argc;i++)title_argv[1+i-game_arguments]=argv[i];
  struct ssx3_host_video_preferences video_preferences;unsigned video_loaded=0;
  int video_error=ssx3_host_video_preferences_load(&video_preferences,&video_loaded);
  if(video_error)fprintf(stderr,"NATIVE_VIDEO_PREFERENCES_DEFAULTS error=%d\n",video_error);
+ ssx3_host_install_video(&video_preferences,&video_loaded);
  struct ssx3_native_title_inputs in={0};
  in.video_preferences=video_preferences;in.video_preferences_loaded=video_loaded;
  in.filesystem=fs;in.executable=xbe;in.executable_bytes=xbe_size;in.settings=settings;in.settings_bytes=settings_size;
  in.save_dir_fd=save_fd;in.save_signature_key=save_key;in.save_signature_key_bytes=save_key_size;
  in.save_platform_key=platform_key;in.save_platform_key_bytes=platform_key_size;
+ if(!legacy){
+  in.filesystem=media.fs;in.executable=media.tables;in.executable_bytes=media.bytes;
+  in.save_dir_fd=install.saves;
+ }
  in.audio=&audio;in.geometry_slots=1500;
  /* Host rumble refresh and request lifetime, in milliseconds. */
  in.refresh=16;in.duration=100;
@@ -147,7 +242,7 @@ int main(int argc,char **argv)
  in.graphics.native.version=SSX3_NATIVE_GPU_WINDOW_V1;in.graphics.native.close_mode=SSX3_GRAPHICS_STOP_DRAIN;
  in.graphics.native.service.version=1;
  in.graphics.native.service.queue=(ssx3_graphics_jobs_limits){1,8,2,4,SSX3_HOST_RENDER_MAX_BYTES,UINT64_C(8)*SSX3_HOST_RENDER_MAX_BYTES};
- in.graphics.native.service.factory=(struct ssx3_host_graphics_options){1,SSX3_GPU_GL_AMD,1,2,SSX3_HOST_RENDER_GPU_BUDGET,SSX3_HOST_RENDER_READBACK_BUDGET,1280,960};
+ in.graphics.native.service.factory=(struct ssx3_host_graphics_options){1,SSX3_GPU_GL_AUTO,1,2,SSX3_HOST_RENDER_GPU_BUDGET,SSX3_HOST_RENDER_READBACK_BUDGET,1280,960};
  ssx3_frame_clock_prepared pace={1,SSX3_FRAME_CLOCK_MONOTONIC_ABSOLUTE_V1,SSX3_FRAME_CLOCK_RATE,video_preferences.frame_limit,1};
  in.graphics.native.window=(struct ssx3_native_window_options){.version=1,.flags=SSX3_NATIVE_WINDOW_FIT_NEAREST_OPAQUE,
   .event_capacity=32,.width=video_preferences.window_width,.height=video_preferences.window_height,.maximum_readback_bytes=SSX3_HOST_VIDEO_OUTPUT_MAX_BYTES,.pacing=pace,
@@ -190,6 +285,10 @@ done:
    /* Source still owns every borrowed object; process exit retires OS handles. */
    return 1;
   }}
+ if(!legacy){
+  int cleanup=ssx3_installation_close(&media);if(!error)error=cleanup;
+  ssx3_host_install_close(&install);
+ }
  if(fs){ssx3_image_fs_outcome o=ssx3_image_fs_destroy(&fs);if(o.code&&!error)error=o.native_error?o.native_error:EIO;}
  if(volume){ssx3_startup_file_outcome o=ssx3_startup_file_destroy(&volume);if(o.code&&!error)error=o.native_error?o.native_error:EIO;}
  if(fd>=0&&close(fd)&&!error)error=errno;
@@ -197,6 +296,6 @@ done:
  if(save_key)OPENSSL_cleanse(save_key,save_key_size);
  if(platform_key)OPENSSL_cleanse(platform_key,platform_key_size);
  free(platform_key);free(save_key);free(title_argv);free(settings);free(xbe);
- if(error)fprintf(stderr,"native title error: %d\n",error);else exit_code=0;
+ if(error)fprintf(stderr,"native title error: %s (%d)\n",strerror(error),error);else exit_code=0;
  return exit_code;
 }

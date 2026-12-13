@@ -1,3 +1,8 @@
+#include "host_install.h"
+#include <fcntl.h>
+#include <stdio.h>
+#include <unistd.h>
+#include <sys/stat.h>
 #include "native_save_device.h"
 #include "native_save_storage.h"
 #include "native_renderer_numeric.h"
@@ -8,7 +13,8 @@
 #include <openssl/hmac.h>
 #include <openssl/crypto.h>
 struct ssx3_native_save_device {
- struct ssx3_native_save_directory *directory;
+ struct ssx3_native_save_directory *directory,*alternate;
+ unsigned local,replays,backups;
  unsigned char *buffer;
  pthread_mutex_t mutex;
  pthread_cond_t progress_cond;
@@ -47,6 +53,16 @@ int ssx3_native_save_device_open(struct ssx3_native_save_device **out,int save_d
  if(!device->buffer){pthread_cond_destroy(&device->progress_cond);pthread_mutex_destroy(&device->mutex);free(device);return ENOMEM;}
  if(save_dir_fd>=0){int error=ssx3_native_save_directory_open(&device->directory,save_dir_fd);
   if(error){free(device->buffer);pthread_cond_destroy(&device->progress_cond);pthread_mutex_destroy(&device->mutex);free(device);return error;}}
+ const struct ssx3_host_install *host=ssx3_host_install_current();
+ if(host&&save_dir_fd==host->saves){
+  if(mkdirat(host->root,"replays",0700)&&errno!=EEXIST)error=errno;
+  int fd=error?-1:openat(host->root,"replays",O_RDONLY|O_NOFOLLOW|O_DIRECTORY|O_CLOEXEC);
+  if(fd<0&&!error)error=errno;
+  if(!error)error=ssx3_native_save_directory_open(&device->alternate,fd);
+  if(fd>=0&&close(fd)&&!error)error=errno;
+  if(error){ssx3_native_save_device_close(&device);return error;}
+  device->local=1;device->backups=host->backups;
+ }
  *out=device;return 0;
 }
 int ssx3_native_save_device_close_continue(struct ssx3_native_save_device **slot,struct ssx3_native_save_retirement *out)
@@ -60,6 +76,8 @@ int ssx3_native_save_device_close_continue(struct ssx3_native_save_device **slot
   if(child.cleanup_error&&!device->close_error)device->close_error=child.cleanup_error;if(!child.completed)goto pending;}
  if(device->directory){error=ssx3_native_save_directory_close(&device->directory);
   if(!device->directory&&error&&!device->close_error)device->close_error=error;if(device->directory&&error)goto pending;}
+ if(device->alternate){error=ssx3_native_save_directory_close(&device->alternate);
+  if(!device->alternate&&error&&!device->close_error)device->close_error=error;if(device->alternate&&error)goto pending;}
  if(device->cond_live){error=pthread_cond_destroy(&device->progress_cond);if(error){if(!device->close_error)device->close_error=error;goto pending;}device->cond_live=0;}
  error=pthread_mutex_destroy(&device->mutex);if(error){if(!device->close_error)device->close_error=error;goto pending;}
  out->completed=1;out->operation_error=device->close_operation_error;out->cleanup_error=device->close_error;
@@ -78,10 +96,28 @@ int ssx3_native_save_device_mounted(const struct ssx3_native_save_device *device
 {return device&&slot==0&&device->directory!=NULL;}
 int ssx3_native_save_device_require_signature(const struct ssx3_native_save_device *device)
 {if(!device)return EINVAL;if(!device->directory)return ENODEV;return device->key_set?0:ENOKEY;}
+int ssx3_native_save_device_local(const struct ssx3_native_save_device *d){return d&&d->local;}
+int ssx3_native_save_device_set_replays(struct ssx3_native_save_device *d,int replays)
+{
+ if(!d||!d->local||d->replays==!!replays)return 0;
+ if(d->active||d->enumerating||d->close_started)return EBUSY;
+ struct ssx3_native_save_directory *current=d->directory;d->directory=d->alternate;
+ d->alternate=current;d->replays=!!replays;return 0;
+}
+int ssx3_native_save_device_require_integrity(const struct ssx3_native_save_device *d)
+{return d&&d->local&&d->directory?0:ssx3_native_save_device_require_signature(d);}
+static int integrity(const struct ssx3_native_save_device *d,const void *data,size_t n,unsigned char out[20])
+{
+ unsigned size=0;
+ if(!d->local)return HMAC(EVP_sha1(),d->key,16,data,n,out,&size)&&size==20?0:EIO;
+ unsigned char digest[EVP_MAX_MD_SIZE];
+ if(!EVP_Digest(data,n,digest,&size,EVP_sha256(),NULL)||size!=32)return EIO;
+ memcpy(out,"SSN1",4);memcpy(out+4,digest,16);return 0;
+}
 int ssx3_native_save_device_set_signature_key(struct ssx3_native_save_device *device,
  const unsigned char key[16])
 {
- if(!device||!key)return EINVAL;
+ if(!device||!key||device->local)return EINVAL;
  if(device->active||device->enumerating||device->close_started)return EBUSY;
  memcpy(device->key,key,16);device->key_set=1;return 0;
 }
@@ -198,12 +234,25 @@ static int metadata_matches(struct ssx3_native_save_directory *directory,const u
  free(data);return error;
 }
 static int find_profile(struct ssx3_native_save_device *,const uint16_t *,char [256]);
+static void slot_name(struct ssx3_native_save_device *d,const uint16_t *name,char out[128])
+{
+ const uint16_t *original=name;size_t used=0;
+ if(d->local){
+  while(*name&&used<72){
+   uint16_t c=*name++;
+   if((c>='0'&&c<='9')||(c>='a'&&c<='z')||(c>='A'&&c<='Z'))out[used++]=(char)c;
+   else if(used&&out[used-1]!='-')out[used++]='-';
+  }
+  if(used&&out[used-1]!='-')out[used++]='-';
+ }
+ ssx3_native_save_directory_name(original,out+used);
+}
 int ssx3_native_save_device_delete_profile(struct ssx3_native_save_device *device,const uint16_t *name)
 {
  if(!device||!name)return EINVAL;
  if(!device->directory)return ENODEV;
  if(device->active||device->enumerating||device->close_started)return EBUSY;
- char directory_name[13],actual[256];ssx3_native_save_directory_name(name,directory_name);
+ char directory_name[128],actual[256];slot_name(device,name,directory_name);
  int error=find_profile(device,name,actual);if(error)return error;
  if(strcmp(directory_name,actual))return EILSEQ;
  struct ssx3_native_save_directory *directory=NULL;int created=0,matches=0;
@@ -212,6 +261,7 @@ int ssx3_native_save_device_delete_profile(struct ssx3_native_save_device *devic
  error=metadata_matches(directory,name,&matches,NULL);
  int close_error=ssx3_native_save_directory_close(&directory);if(!error)error=close_error;
  if(error)return error;if(!matches)return EILSEQ;
+ if(device->local)return ssx3_native_save_directory_archive(device->directory,directory_name);
  return ssx3_native_save_directory_remove_tree(device->directory,directory_name);
 }
 int ssx3_native_save_device_create_profile(struct ssx3_native_save_device *device,
@@ -225,14 +275,14 @@ int ssx3_native_save_device_create_profile(struct ssx3_native_save_device *devic
  if(!bytes||bytes>302)return EOVERFLOW;
  unsigned char metadata[302];
  (void)ssx3_native_save_metadata(name,0,metadata,sizeof metadata);
- char directory_name[13];ssx3_native_save_directory_name(name,directory_name);
+ char directory_name[128];slot_name(device,name,directory_name);
  struct ssx3_native_save_directory *directory=NULL;
  struct ssx3_native_save_file *file=NULL;unsigned effects=0;
  int error=ssx3_native_save_directory_child(&directory,device->directory,directory_name,1,created);
  if(error){if(*created)(void)ssx3_native_save_directory_remove(device->directory,directory_name,1);return error;}
  if(!*created){int matches=0;int check=metadata_matches(directory,name,&matches,NULL);
   int close_error=ssx3_native_save_directory_close(&directory);
-  return check?check:close_error?close_error:matches?EEXIST:EILSEQ;}
+  return check?check:close_error?close_error:matches?(device->local?0:EEXIST):EILSEQ;}
  error=ssx3_native_save_file_open(&file,directory,"SaveMeta.xbx",SSX3_SAVE_WRITE,
   SSX3_SAVE_CREATE_NEW,&effects);
  size_t offset=0;
@@ -366,7 +416,10 @@ static void *data_worker(void *opaque)
  if(!error&&!result.consumer_cancelled&&cancellation_requested(device))result.consumer_cancelled=1;
  if(!error&&!result.consumer_cancelled)error=ssx3_native_save_directory_child(&directory,device->directory,device->name,0,&created);
  if(!error&&!result.consumer_cancelled&&cancellation_requested(device))result.consumer_cancelled=1;
- if(!error&&!result.consumer_cancelled)error=ssx3_native_save_file_open(&file,directory,device->image?"SaveImage.xbx":"Data.ssx",
+ int staged=device->local&&device->direction==SSX3_SAVE_STORE_DATA;
+ char temp[64];const char *target=device->image?"SaveImage.xbx":"Data.ssx";
+ if(!error&&!result.consumer_cancelled&&staged)error=ssx3_native_save_file_stage(&file,directory,temp);
+ else if(!error&&!result.consumer_cancelled)error=ssx3_native_save_file_open(&file,directory,target,
   device->direction==SSX3_SAVE_LOAD_DATA?SSX3_SAVE_READ:SSX3_SAVE_WRITE,
   device->direction==SSX3_SAVE_LOAD_DATA?SSX3_SAVE_OPEN_EXISTING:SSX3_SAVE_REPLACE,&effects);
  if(!error&&!result.consumer_cancelled&&cancellation_requested(device))result.consumer_cancelled=1;
@@ -438,10 +491,10 @@ static void *data_worker(void *opaque)
   }
  }
  if(!error&&!result.short_io&&!result.progress_error&&!result.consumer_cancelled&&!device->image){
-  unsigned char signature[20];unsigned int signature_size=0;
+  unsigned char signature[20];
   const void *payload=device->direction==SSX3_SAVE_LOAD_DATA?device->payload:device->snapshot;
   if(!payload)payload="";
-  if(!HMAC(EVP_sha1(),device->key,16,payload,device->length,signature,&signature_size)||signature_size!=20)
+  if(integrity(device,payload,device->length,signature))
    error=EIO;
   else if(cancellation_requested(device))result.consumer_cancelled=1;
   else if(device->direction==SSX3_SAVE_STORE_DATA){
@@ -455,8 +508,15 @@ static void *data_worker(void *opaque)
     result.signature_valid=CRYPTO_memcmp(signature,device->header,20)==0;}
   }
  }
- pthread_mutex_lock(&device->mutex);device->committed=1;
+ pthread_mutex_lock(&device->mutex);
+ if(staged&&device->cancel_requested)result.consumer_cancelled=1;
+ device->committed=1;
  pthread_mutex_unlock(&device->mutex);
+ if(file&&staged){
+  int publish=!error&&!result.short_io&&!result.progress_error&&!result.consumer_cancelled;
+  int e=ssx3_native_save_file_publish(&file,temp,target,device->image?0:device->backups,publish);
+  if(!error)error=e;
+ }
  if(file){int e=ssx3_native_save_file_close(&file);if(!error)error=e;}
  if(directory){int e=ssx3_native_save_directory_close(&directory);if(!error)error=e;}
  result.native_error=error;
@@ -471,7 +531,7 @@ int ssx3_native_save_device_begin_data(struct ssx3_native_save_device *device,
  if(!device||!name||!header||(!payload&&bytes)||direction<SSX3_SAVE_LOAD_DATA||
     direction>SSX3_SAVE_STORE_DATA||bytes>SIZE_MAX-20)return EINVAL;
  if(!device->directory)return ENODEV;
- if(!device->key_set)return ENOKEY;
+ if(!device->local&&!device->key_set)return ENOKEY;
  if(device->active||device->enumerating||device->close_started)return EBUSY;
  unsigned char *snapshot=NULL;
  if(direction==SSX3_SAVE_STORE_DATA){snapshot=malloc(bytes?bytes:1);if(!snapshot)return ENOMEM;

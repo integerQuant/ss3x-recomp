@@ -8,6 +8,9 @@ struct ssx3_native_save_device;
 int ssx3_native_save_device_open(struct ssx3_native_save_device **,int save_dir_fd);
 /* Operations are serialized by the owning actor. Close requires a terminal
  * operation or a prior cancellation and then joins the worker. */
+int ssx3_native_save_device_local(const struct ssx3_native_save_device *);
+int ssx3_native_save_device_set_replays(struct ssx3_native_save_device *,int);
+int ssx3_native_save_device_require_integrity(const struct ssx3_native_save_device *);
 int ssx3_native_save_device_close(struct ssx3_native_save_device **);
 /* True while an actual admitted operation remains owned through retirement. */
 int ssx3_native_save_device_busy(const struct ssx3_native_save_device *);

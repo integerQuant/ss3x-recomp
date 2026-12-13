@@ -8,7 +8,7 @@ struct ssx3_native_abort_font {
  struct ssx3_native_glyph *glyphs;
  size_t count;
  int32_t first, last, origin_x, origin_y, line_height;
- unsigned atlas_size;
+ unsigned atlas_size,texture_size;
  uint8_t *atlas_rgba;
 };
 enum ssx3_abort_font_result { SSX3_ABORT_FONT_OK, SSX3_ABORT_FONT_ARGUMENT,

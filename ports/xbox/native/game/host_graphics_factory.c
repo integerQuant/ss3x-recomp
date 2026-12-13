@@ -81,7 +81,7 @@ static struct ssx3_host_graphics_outcome backend(ssx3_host_graphics_factory*f,en
 struct ssx3_host_graphics_outcome ssx3_host_graphics_factory_create(ssx3_host_graphics_factory**out,struct ssx3_vk_context *shared,const struct ssx3_host_graphics_options*o){
  if(!main_thread())return result(SSX3_HOST_GRAPHICS_THREAD);
  if(!out||*out||!shared||!o)return result(SSX3_HOST_GRAPHICS_ARGUMENT);
- if(o->version!=1||o->native_policy!=1||(o->adapter!=SSX3_GPU_GL_AMD&&o->adapter!=SSX3_GPU_GL_RTX4080))return result(SSX3_HOST_GRAPHICS_PROFILE);
+ if(o->version!=1||o->native_policy!=1||((o->adapter!=SSX3_GPU_GL_AUTO&&o->adapter!=SSX3_GPU_GL_AMD)&&o->adapter!=SSX3_GPU_GL_RTX4080))return result(SSX3_HOST_GRAPHICS_PROFILE);
  if((o->surface_width==0)!=(o->surface_height==0))return result(SSX3_HOST_GRAPHICS_ARGUMENT);
  if(!o->maximum_resources||o->maximum_resources>4||!o->maximum_gpu_bytes||o->maximum_gpu_bytes>SSX3_HOST_RENDER_GPU_BUDGET||
   !o->maximum_readback_bytes||o->maximum_readback_bytes>SSX3_HOST_RENDER_READBACK_BUDGET||factory_count==8||generations==UINT64_MAX)return result(SSX3_HOST_GRAPHICS_LIMIT);
