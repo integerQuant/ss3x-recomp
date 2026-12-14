@@ -1,3 +1,4 @@
+#include "component_checks.h"
 #include "lifecycle_host.h"
 #include "media/media.h"
 #include "media/package.h"
@@ -175,27 +176,6 @@ static void hud47_physical_snapshot(ssx3_startup_native_graphics *core)
  if(next!=phase){fprintf(stderr,"HUD47_PHYSICAL_EDGE port=0 instance=%d phase=%d->%d A=%d ms=%llu\n",instance,phase,next,down,(unsigned long long)SDL_GetTicks64());fflush(stderr);atomic_store(&hud47_physical_status,next);}
 }
 
-int ssx3_test_grid_setting(struct ssx3_renderer_process *,
- const void *,size_t,const void *,size_t,const void *,size_t,
- const void *,size_t,const void *,size_t,const void *,size_t,
- const void *,size_t,const void *,size_t,const void *,size_t,
- const void *,size_t,const void *,size_t,const void *,size_t,
- const void *,size_t,const void *,size_t,const void *,size_t,
- const void *,size_t,const void *,size_t);
-int ssx3_test_grid_stream(struct ssx3_renderer_process *,struct ssx3_native_file_channel *,struct ssx3_native_game_scheduler *,const void *,size_t,const void *,size_t,struct ssx3_course_progress *,const void *,size_t,struct ssx3_game_services_owner *,struct ssx3_command_banks *,const struct ssx3_game_mode_selection *);
-int ssx3_test_player_speech_loan(struct ssx3_native_sound_context *,struct ssx3_command_banks *,const struct ssx3_game_mode_selection *,const int *,struct ssx3_game_services_data *,struct ssx3_native_game_action_owner *,int score_scope);
-int ssx3_test_grid_metadata(struct ssx3_renderer_process *,
- const void *,size_t,const void *,size_t,const void *,size_t,const void *,size_t,
- const void *,size_t,const void *,size_t,const void *,size_t,const void *,size_t);
-int ssx3_test_grid_metadata_complete(struct ssx3_renderer_process *,
- const void *,size_t,const void *,size_t,const void *,size_t,const void *,size_t,
- const void *,size_t,const void *,size_t,const void *,size_t);
-int ssx3_test_grid_light(struct ssx3_renderer_process *,const void *,size_t,
- const void *,size_t,const void *,size_t);
-int ssx3_test_grid_property(struct ssx3_renderer_process *,
- const void *,size_t,const void *,size_t,const void *,size_t,const void *,size_t,
- const void *,size_t,const void *,size_t,const void *,size_t,const void *,size_t,
- const void *,size_t,const void *,size_t);
 static void cue104_input_snapshot(ssx3_startup_native_graphics *core)
 {
  static uint64_t last;static unsigned samples;
@@ -431,7 +411,6 @@ static int quiesce_file_pump(void *context,int *error)
  if(!ssx3_native_file_pump_actor(pump->files,error))return 0;
  *error=quiesce_pause(&pump->deadline);return !*error;
 }
-int ssx3_test_loader30_fatal_verified(void);
 static int retire_lifecycle_states(struct fixture *f,struct ssx3_native_first_state_process *p,
  unsigned input_shutdown,int *done)
 {
@@ -556,22 +535,6 @@ static int join_resources(struct ssx3_native_execution_manager *execution,
 }
 /* Real FE assets, profile/character dispatch, model drawing and retirement.
  * This composes components without entering the title startup/game loop. */
-int ssx3_test_fe_bonus(struct ssx3_native_first_state *,struct ssx3_command_banks *);
-int ssx3_test_fe_profile(struct ssx3_native_first_state *,struct ssx3_command_banks *,uint8_t);
-int ssx3_test_loading_frontend(struct ssx3_native_first_state *);
-int ssx3_test_alt_frontend(struct ssx3_native_first_state *,struct ssx3_renderer_process *);
-int ssx3_test_fe_save_load(struct ssx3_native_first_state *,struct ssx3_command_banks *,struct ssx3_renderer_process *);
-int ssx3_test_character_actor(struct ssx3_native_first_state *,struct ssx3_command_banks *,
- int (*)(struct ssx3_native_first_state *,struct ssx3_renderer_process *,struct ssx3_native_file_provider *,void *),void *,int score_scope);
-int ssx3_test_exact_menu_influences(struct ssx3_renderer *);
-int ssx3_test_fe_controller_options_session(struct ssx3_native_first_state *,struct ssx3_command_banks *,struct ssx3_renderer_process *,struct ssx3_game_services_data *,ssx3_startup_native_graphics *,struct ssx3_native_timer_service *,uint32_t,int (*)(struct ssx3_native_first_state *,struct ssx3_renderer_process *,void *),void *,struct ssx3_native_process_services *,int,const void *,size_t);
-int ssx3_test_fe_sound_options(struct ssx3_native_first_state *,struct ssx3_command_banks *,struct ssx3_renderer_process *);
-int ssx3_test_fe_hud_options(struct ssx3_native_first_state *,struct ssx3_command_banks *,struct ssx3_renderer_process *);
-int ssx3_test_hud47_options_producer(struct ssx3_native_first_state *);
-int ssx3_test_fe_audio_purchase(struct ssx3_native_first_state *);
-int ssx3_test_fe_credits(struct ssx3_native_first_state *,struct ssx3_command_banks *,struct ssx3_renderer_process *);
-int ssx3_test_fe_game_options(struct ssx3_native_first_state *,struct ssx3_command_banks *);
-int ssx3_test_fe_character_setup(struct ssx3_native_first_state *,struct ssx3_command_banks *,struct ssx3_renderer_process *,const struct ssx3_map_texture_catalog *,struct ssx3_native_file_provider *);
 static int check_character_composite(struct ssx3_native_first_state *s,
  struct ssx3_renderer_process *render,struct ssx3_native_file_provider *rewards,void *context)
 {
@@ -781,7 +744,6 @@ struct ui_audio_scope {
  struct ssx3_native_timer_service *timers;
  ssx3_startup_native_graphics_producer *producer;
 };
-static int file_job_join(struct ssx3_native_file_channel *,struct ssx3_native_file_request *,int *);
 /* The character component has actually retired its FE actors, animation,
  * scene and FX owner before this distinct gameplay lifetime begins. Remount
  * the real title archives and palette as parents of that lifetime. This does
@@ -808,7 +770,7 @@ static int check_gameplay_after_frontend(struct ui_audio_scope *scope,struct ssx
   phase=paths[i];
   struct ssx3_native_file_request q={.job=SSX3_NATIVE_FILE_MOUNT_BIGF,.priority=100,
    .input.mount={paths[i],paths[i]}};
-  int joined=file_job_join(p->files,&q,&native);providers[i]=q.result.provider;
+  int joined=ssx3_test_file_job_join(p->files,&q,&native);providers[i]=q.result.provider;
   if(!joined||q.result.status!=SSX3_NATIVE_FILE_OK||!providers[i]){error=native?native:q.result.native_error?q.result.native_error:EIO;goto done;}
  }
  phase="gameplay palette";
@@ -868,7 +830,7 @@ static int check_gameplay_after_frontend(struct ui_audio_scope *scope,struct ssx
  p->light_palette=old;
  for(unsigned i=sizeof paths/sizeof paths[0];i-->0;)if(providers[i]){
   struct ssx3_native_file_request q={.job=SSX3_NATIVE_FILE_UNMOUNT,.priority=100,.input.unmount={providers[i]}};
-  int e=0;if(!file_job_join(p->files,&q,&e)||q.input.unmount.provider){fprintf(stderr,"gameplay retained character archive: %d\n",e);_Exit(1);}
+  int e=0;if(!ssx3_test_file_job_join(p->files,&q,&e)||q.input.unmount.provider){fprintf(stderr,"gameplay retained character archive: %d\n",e);_Exit(1);}
   if(!error)error=e;
  }
  if(borrowed_execution){
@@ -879,7 +841,6 @@ static int check_gameplay_after_frontend(struct ui_audio_scope *scope,struct ssx
  }
  p->services=old_services;return error;
 }
-int ssx3_test_loader30_backend_verified(void);
 static int retire_gameplay_input(struct fixture *f,struct ssx3_native_first_state_process *p)
 {
  struct ssx3_native_game_process_input *engine=p->process_context->engine;
@@ -913,7 +874,6 @@ static int retire_gameplay_input(struct fixture *f,struct ssx3_native_first_stat
  }
  return first;
 }
-int ssx3_test_audio46_first_state_stop(struct ssx3_native_sound_context *);
 static int check_ui_with_sound(struct ssx3_native_sound_context *sound,void *context)
 {
  struct ui_audio_scope *scope=context;struct ssx3_native_first_state_process *p=scope->frontend;
@@ -932,7 +892,7 @@ static int check_ui_with_sound(struct ssx3_native_sound_context *sound,void *con
  struct ssx3_native_file_request q={.job=SSX3_NATIVE_FILE_MOUNT_BIGF,.priority=100,
   .input.mount={.path="data/audio/music2.big",.prefix="data/audio/music2.big"}};
  struct ssx3_native_file_provider *music=NULL;int error=0,loaded=0;
- if(!file_job_join(p->files,&q,&error)||q.result.status!=SSX3_NATIVE_FILE_OK||!q.result.provider){if(!error)error=q.result.native_error?q.result.native_error:EIO;}
+ if(!ssx3_test_file_job_join(p->files,&q,&error)||q.result.status!=SSX3_NATIVE_FILE_OK||!q.result.provider){if(!error)error=q.result.native_error?q.result.native_error:EIO;}
  else {music=q.result.provider;error=ssx3_native_sound_context_first_state_load(sound);loaded=!error;}
  if(!error)error=check_character_ui(scope->execution,scope->services,p,scope->renderer->world,scope->fixture,scope->data,scope->timers,scope->producer);
  if(loaded){int stop;
@@ -964,204 +924,13 @@ static int check_ui_with_sound(struct ssx3_native_sound_context *sound,void *con
   if(!error)error=stop;
  }
  if(music){q=(struct ssx3_native_file_request){.job=SSX3_NATIVE_FILE_UNMOUNT,.priority=100,.input.unmount={music}};
-  int native=0;int joined=file_job_join(p->files,&q,&native);
+  int native=0;int joined=ssx3_test_file_job_join(p->files,&q,&native);
   if(!joined||q.input.unmount.provider){fprintf(stderr,"frontend fixture retained music archive: %d\n",native);_Exit(1);}
   if(!error)error=native;
  }
  p->audio=previous_audio;p->renderer_owner=previous_renderer;
  scope->renderer->world->scheduler=previous_scheduler;
  p->process_context->startup->renderer_process=previous_process;return error;
-}
-static int file_job_join(struct ssx3_native_file_channel *files,
- struct ssx3_native_file_request *q,int *error)
-{
- if(!ssx3_native_file_submit(files,q))return 0;
- if(!ssx3_native_file_wait(files,q,error)||!ssx3_native_file_retire(files,q))_Exit(1);
- return 1;
-}
-/* Exercise the real archive provider and the lifetime of an open member. */
-static int check_mapgfx_provider(struct ssx3_native_file_channel *files)
-{
- struct ssx3_native_file_provider *provider=NULL;
- struct ssx3_native_file *file=NULL;
- struct ssx3_native_file_request q={0};
- unsigned char signature[4];int error=0,failed=0;
-#define FILE_JOB() file_job_join(files,&q,&error)
- q.job=SSX3_NATIVE_FILE_MOUNT_BIGF;q.priority=100;
- q.input.mount.path="data\\ui\\mapgfx.big";q.input.mount.prefix="";
- if(!FILE_JOB())return error?error:EIO;
- if(q.result.status!=SSX3_NATIVE_FILE_OK||!q.result.provider)return EIO;
- provider=q.result.provider;
- q=(struct ssx3_native_file_request){.job=SSX3_NATIVE_FILE_OPEN,.priority=100,
-  .input.open={"|map_mtn.xsh"}};
- if(!FILE_JOB()){failed=1;goto cleanup;}
- if(q.result.status!=SSX3_NATIVE_FILE_OK||!q.result.file){failed=1;goto cleanup;}
- file=q.result.file;
- q=(struct ssx3_native_file_request){.job=SSX3_NATIVE_FILE_READ,.priority=100,
-  .input.read={file,0,signature,sizeof signature}};
- if(!FILE_JOB()||q.result.status!=SSX3_NATIVE_FILE_OK||
-    q.result.transferred!=sizeof signature||memcmp(signature,"SHPX",4))failed=1;
- if(!failed){
-  q=(struct ssx3_native_file_request){.job=SSX3_NATIVE_FILE_UNMOUNT,.priority=100,
-   .input.unmount={provider}};
-  if(!FILE_JOB()||q.result.status!=SSX3_NATIVE_FILE_UNSUPPORTED)failed=1;
- }
-cleanup:
- if(file){
-  q=(struct ssx3_native_file_request){.job=SSX3_NATIVE_FILE_CLOSE,.priority=100,
-   .input.close={file}};
-  if(!FILE_JOB()||q.result.status!=SSX3_NATIVE_FILE_OK)_Exit(1);
- }
- if(provider){
-  q=(struct ssx3_native_file_request){.job=SSX3_NATIVE_FILE_UNMOUNT,.priority=100,
-   .input.unmount={provider}};
-  if(!FILE_JOB()||q.result.status!=SSX3_NATIVE_FILE_OK)_Exit(1);
- }
-#undef FILE_JOB
- return failed?(error?error:EIO):0;
-}
-/* Check actual pathname capture, allocation/read/close and cancellation
- * ownership with the existing real channel; no injected completion results. */
-static int check_async_files(struct ssx3_native_file_channel *files)
-{
- struct ssx3_native_async_file_load *load=NULL;
- struct ssx3_native_file_result result={0};unsigned char *bytes=NULL;
- size_t count=0,taken=0;int error=0;int32_t stopped=0;uint32_t info_size=0;
- if(!ssx3_native_file_path_info(files,NULL,"data\\config\\music.inf",&info_size,&result)||!info_size)return EIO;
- char path[]="data\\config\\music.inf";
- if(!ssx3_native_async_file_start_allocated(&load,files,path,&result))goto failed;
- memset(path,'x',sizeof path-1); /* The queued OPEN must own its original name. */
- if(!ssx3_native_async_file_join(load,&count,&result)||!count||
-    !ssx3_native_async_file_can_publish(load)||
-    !ssx3_native_async_file_take_buffer(load,&bytes,&taken)||taken!=count)goto failed;
- free(bytes);bytes=NULL;
- if(!ssx3_native_async_file_close(&load,&result))goto failed;
- /* Mode-zero sound loading performs a real zero-byte READ and CLOSE. */
- if(!ssx3_native_async_file_start(&load,files,"data/config/music.inf",NULL,0,&result)||
-    !ssx3_native_async_file_join(load,&count,&result)||count||
-    !ssx3_native_async_file_close(&load,&result))goto failed;
- /* An ordinary absent-file result retires its child without readable data. */
- if(!ssx3_native_async_file_start_allocated(&load,files,"data/config/native-fixture-absent.inf",&result)||
-    !ssx3_native_async_file_join_attempt(load,&count,&result)||
-    result.status!=SSX3_NATIVE_FILE_NOT_FOUND||result.native_error||
-    ssx3_native_async_file_can_publish(load))goto failed;
- (void)ssx3_native_async_file_close(&load,&result);
- if(load)goto failed;
- if(!ssx3_native_async_file_start_allocated(&load,files,"data/config/music.inf",&result)||
-    !ssx3_native_async_file_stop_attempt(load,&stopped,&error)||stopped!=1||
-    !ssx3_native_async_file_retire_attempt(load,&count,&result)||result.native_error||
-    ssx3_native_async_file_can_publish(load))goto failed;
- (void)ssx3_native_async_file_close(&load,&result);
- if(load)goto failed;
- return 0;
-failed:
- error=error?error:result.native_error?result.native_error:EIO;
- free(bytes);
- if(load){int stop_error=0;
-  (void)ssx3_native_async_file_stop(load,&stop_error);
-  if(!ssx3_native_async_file_retire_attempt(load,&count,&result))_Exit(1);
-  (void)ssx3_native_async_file_close(&load,&result);if(load)_Exit(1);
- }
- return error;
-}
-int ssx3_test_local_storage(const char *);
-int ssx3_test_save_device(struct ssx3_native_file_channel *);
-int ssx3_test_replay_storage(const char *);
-int ssx3_test_movie_audio(struct ssx3_native_file_channel *);
-int ssx3_test_audio_ownership(void);
-#include "runtime/audio/output_settings.h"
-int ssx3_test_sequence_audio(struct ssx3_native_file_channel *,struct ssx3_native_game_scheduler *,const ssx3_native_output_settings *);
-int ssx3_test_dynamic_audio_begin(struct ssx3_native_file_channel *,struct ssx3_native_game_scheduler *,struct ssx3_game_services_owner *,struct ssx3_game_random *,const int *,const ssx3_native_output_settings *,int (*)(struct ssx3_native_sound_context *,void *),void *);
-int ssx3_test_dynamic_audio_retire_script(void);
-int ssx3_test_dynamic_audio_retire_data(void);
-int ssx3_test_dynamic_audio_finish(void);
-int ssx3_test_group_audio(struct ssx3_native_file_channel *,struct ssx3_native_game_scheduler *,
- struct ssx3_game_services_owner *,struct ssx3_game_random *,const int *,const ssx3_native_output_settings *,
- int (*)(struct ssx3_native_sound_context *,void *),void *);
-int ssx3_test_save_context(struct ssx3_native_file_channel *,struct ssx3_game_services_owner *);
-/* Exercise real source-owned record producers/consumers. The serialized
- * pointer cell never replaces any existing native equipment allocation. */
-static int check_save_records(struct ssx3_game_services_owner *services,
- struct ssx3_game_services_data *data,struct ssx3_game_configuration *configuration)
-{
- struct ssx3_character_process *characters=NULL;const void *wire=NULL;
- size_t bytes=0;int error=0,accepted=0;
- if(!ssx3_game_services_characters(services,&characters,&error))return error?error:EIO;
- struct ssx3_game_configuration_values saved=configuration->current;
- if(!ssx3_game_services_encode_settings(services,&wire,&bytes,&error))return error?error:EIO;
- if(bytes!=SSX3_GAME_SAVE_SETTINGS_BYTES)return EINVAL;
- configuration->current.flags^=UINT32_C(0x00300000);configuration->current.values^=UINT32_C(0x12345678);
- uint32_t viewport=configuration->current.flags&UINT32_C(0x00300000);
- if(!ssx3_game_services_restore_settings(services,wire,bytes,&accepted,&error))return error?error:EIO;
- if(!accepted||configuration->current.flags!=((saved.flags&~UINT32_C(0x00300000))|viewport)||
-    configuration->current.values!=saved.values)return EINVAL;
- configuration->current=saved;ssx3_game_configuration_store(configuration);
- struct ssx3_character_selection before[6];memcpy(before,characters->selections,sizeof before);
- int16_t *reverse[10];for(unsigned i=0;i<10;i++)reverse[i]=characters->profiles[0][i].equipment.reverse;
- if(!ssx3_game_services_encode_profile(services,0,&wire,&bytes,&error))return error?error:EIO;
- if(bytes!=SSX3_GAME_SAVE_PROFILE_BYTES||memcmp(before,characters->selections,sizeof before)||
-    memcmp(data->current_selections,characters->selections,sizeof before))return EINVAL;
- const unsigned char *p=wire;
- if(p[12+0x288]||p[12+0x289]||p[12+0x28a]||p[12+0x28b])return EINVAL;
- if(!ssx3_game_services_restore_profile(services,0,wire,bytes,&accepted,&error))return error?error:EIO;
- if(!accepted)return EINVAL;
- for(unsigned i=0;i<10;i++)if(reverse[i]!=characters->profiles[0][i].equipment.reverse)return EINVAL;
- /* Original CRC comparison includes the entire serialized DWORD. */
- ((unsigned char *)wire)[bytes-1]^=0x80;
- if(!ssx3_game_services_restore_profile(services,0,wire,bytes,&accepted,&error))return error?error:EIO;
- if(accepted)return EINVAL;
- /* Cross the actual service -> mode -> character snapshot join. The menu
-  * must publish the session it just selected, rather than a stale copy. */
- if(!ssx3_game_services_mode_session(services,2,&error)||
-    !ssx3_game_services_restore_active_selection_snapshot(services,&error))return error?error:EIO;
- if(characters->active_selections[12]!=2||characters->active_selections[13]!=2||
-    characters->active_selections[15]!=0||((characters->active_selections[18]>>8)&255u)!=2)return EINVAL;
- for(unsigned i=0;i<6;i++)if(characters->active_selections[i]!=i||characters->active_selections[6+i]!=i)return EINVAL;
- /* Real keyboard text crosses the Source service boundary into all ten
-  * existing profile owners. BRONCO hashes to the authenticated unlock13 case. */
- const uint32_t unlock=UINT32_C(1)<<27;
- for(unsigned i=0;i<10;i++)characters->profiles[0][i].detail[9]&=~unlock;
- int recognized=0;
- if(!ssx3_game_services_apply_cheat(services,NULL,"BRONCO",&recognized,&error))return error?error:EIO;
- if(!recognized)return EINVAL;
- for(unsigned i=0;i<10;i++)if(!(characters->profiles[0][i].detail[9]&unlock))return EINVAL;
- if(!ssx3_game_services_apply_cheat(services,NULL,"native-fixture-unknown",&recognized,&error))return error?error:EIO;
- if(recognized)return EINVAL;
- return 0;
-}
-/* Real base constructors/predicates/destructors, not stand-in callbacks for
- * a concrete gameplay effect. This qualifies the native container boundary. */
-static int check_effect_buckets(struct ssx3_native_game_process_context *process)
-{
- struct ssx3_game_effect_buckets *owner=&process->effect_buckets;
- struct ssx3_game_effect_node *a=NULL,*b=NULL,*c=NULL;
- int error=ssx3_game_effect_buckets_open(owner,9);if(error)return error;
- error=ssx3_game_effect_bucket_enable_ordering(owner,1);if(error)goto done;
- if((error=ssx3_game_effect_node_create(owner,1,&a))||
-    (error=ssx3_game_effect_node_create(owner,1,&b))||
-    (error=ssx3_game_effect_node_create(owner,1,&c)))goto done;
- /* Pending objects remain actual owners until the original merge. */
- error=ssx3_game_effect_buckets_close(owner);
- if(error!=EBUSY||!owner->opened){error=EIO;goto done;}
- error=ssx3_game_effect_bucket_merge(owner,1);if(error)goto done;
- if(ssx3_game_effect_bucket_first(owner,1)!=c||ssx3_game_effect_bucket_last(owner,1)!=a||
-    ssx3_game_effect_bucket_next(owner,1,c)!=b||ssx3_game_effect_bucket_next(owner,1,b)!=a||
-    ssx3_game_effect_bucket_previous(owner,1,a)!=b){error=EIO;goto done;}
- ssx3_game_effect_node_remove(b);
- {struct ssx3_game_effect_result r=b->ops->destroy(b);
-  if(!r.consumed){fprintf(stderr,"effect fixture retained removed base owner\n");_Exit(1);}
-  b=NULL;if(r.native_error){error=r.native_error;goto done;}}
- error=ssx3_game_effect_buckets_close(owner);if(error||owner->opened){if(!error)error=EBUSY;goto done;}
- /* Reuse and fatal partial-load unwind consume actual pending allocations. */
- a=c=NULL;error=ssx3_game_effect_buckets_open(owner,9);if(error)goto done;
- error=ssx3_game_effect_bucket_enable_ordering(owner,1);if(error)goto done;
- error=ssx3_game_effect_node_create(owner,1,&a);if(error)goto done;
- error=ssx3_game_effect_buckets_abort(owner);if(!error&&owner->opened)error=EBUSY;
-done:
- if(owner->opened){int cleanup=ssx3_game_effect_buckets_abort(owner);
-  if(owner->opened){fprintf(stderr,"effect fixture retained bucket backing: %d\n",cleanup);_Exit(1);}
-  if(!error)error=cleanup;}
- return error;
 }
 static void *source(void *argument)
 {
@@ -1208,8 +977,8 @@ static void *source(void *argument)
   fail(f,"process services files open",file_result.native_error);goto out;
  }
  files=ssx3_native_process_services_files(process_services);
- error=check_async_files(files);if(error){fail(f,"async file ownership",error);goto out;}
- error=check_mapgfx_provider(files);if(error){fail(f,"mapgfx provider ownership",error);goto out;}
+ error=ssx3_test_async_files(files);if(error){fail(f,"async file ownership",error);goto out;}
+ error=ssx3_test_mapgfx_provider(files);if(error){fail(f,"mapgfx provider ownership",error);goto out;}
  error=ssx3_test_save_device(files);if(error){fail(f,"native save I/O ownership",error);goto out;}
  data=calloc(1,sizeof *data); if(!data){fail(f,"service data allocation",0);goto out;}
  if(!ssx3_game_score_defaults_decode_executable(&score_defaults,f->xbe,f->xbe_bytes)){
@@ -1236,7 +1005,7 @@ static void *source(void *argument)
  if(error){fail(f,"computer rider title tuning",error);goto out;}
  error=ssx3_game_mode_prepare(&game_process.game_mode,f->xbe,f->xbe_bytes);
  if(error){fail(f,"game mode title tables",error);goto out;}
- error=check_effect_buckets(&game_process);
+ error=ssx3_test_effect_buckets(&game_process);
  if(error){fail(f,"native effect bucket owner",error);goto out;}
  error=ssx3_map_texture_catalog_decode(&service_map_catalog,f->xbe,f->xbe_bytes);
  if(error){fail(f,"course catalog decode",error);goto out;}
@@ -1538,7 +1307,7 @@ static void *source(void *argument)
   free(state);
  }
  fixture_phase("save_and_media");
- error=check_save_records(services,data,&configuration);if(error){fail(f,"native save record owners",error);goto out;}
+ error=ssx3_test_save_records(services,data,&configuration);if(error){fail(f,"native save record owners",error);goto out;}
  error=ssx3_test_save_context(files,services);if(error){fail(f,"native save context owners",error);goto out;}
  error=ssx3_test_movie_audio(files);if(error){fail(f,"actual movie GSTR audio decode",error);goto out;}
  /* Explicit native stereo fixture policy. The decision under test is the
@@ -1885,32 +1654,6 @@ static int check_close_after_present(const ssx3_native_graphics_options *options
 #include "../fixtures/fixed-clock-fixture.inc"
 #include "../fixtures/input-timeline-fixture.inc"
 #include "../fixtures/decoded-input-fixture.inc"
-int ssx3_test_player_input_codec(void);
-int ssx3_test_pose_snapshot(void);
-int ssx3_test_morph_snapshot(void);
-int ssx3_test_contact_order(void);
-int ssx3_test_fresh_query(void);
-int ssx3_test_player_step_time(void);
-int ssx3_test_player_board_time(void);
-int ssx3_test_player_animation_timing(void);
-int ssx3_test_player_boost_time(void);
-int ssx3_test_player_wall_time(void);
-int ssx3_test_player_decay_time(void);
-int ssx3_test_control_snapshot(void);
-int ssx3_test_snapshot_input_packets(void);
-int ssx3_test_input_delivery(void);
-int ssx3_test_replay_input_origin(void);
-int ssx3_test_world_step_time(void);
-int ssx3_test_computer_intent(void);
-int ssx3_test_causal_baseline(void);
-int ssx3_test_causal_owner_retirement(void);
-int ssx3_test_basic_motion_receipt(void);
-int ssx3_test_menu_physics_pose(void);
-int ssx3_test_input_notifications(void);
-int ssx3_test_air_controls(const char *,unsigned);
-int ssx3_test_physics_epoch(void);
-int ssx3_test_video_preferences(void);
-int ssx3_test_player_pose_rejoin(void);
 static void check_player_step_cancellation(void)
 {
  struct ssx3_native_gameplay_state game={0};struct ssx3_player_manager manager={0};

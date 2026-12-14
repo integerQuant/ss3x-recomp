@@ -76,6 +76,15 @@ link order, so a list can reference files from multiple directories.
 - [Services](../../src/game/services) groups startup, process, I/O, saves, modes, numeric helpers and shared game services.
 - [Scripts](../../src/game/scripts) separates the runtime from actions, player, world and sound operations.
 
+[Game services](../../src/game/services/game/game_services.c) own the providers and
+dispatch calls to the source thread. [Profile operations](../../src/game/services/game/profile.c)
+manage selections, controller settings and profile resets. [Replay services](../../src/game/services/game/replay.c)
+scan and transfer frames and release borrowed file data. Both use the same
+[private owner and call records](../../src/game/services/game/game_services_internal.h).
+[Course restart](../../src/game/gameplay/states/course_restart.c) keeps its retry state,
+sound completion and cancellation together. [State transitions](../../src/game/gameplay/states/state_transition.c)
+decide when to request and resume that work.
+
 ### Build and verification
 
 [NativeTitle.cmake](../../cmake/NativeTitle.cmake) assembles the title,
@@ -90,7 +99,10 @@ each select their own sources.
 The [fixtures](../../tests/native/fixtures) supply component inputs.
 [Player probes](../../tests/native/player) stay with the native tests and
 share fixture state through ordered includes. The [lifecycle harness](../../tests/native/lifecycle/renderer_process.c) and
-[component checks](../../tests/native) share production services.
+[component checks](../../tests/native/lifecycle/component_checks.h) share production services.
+The harness owns startup and shutdown. It passes live owners to the
+[file](../../tests/native/lifecycle/test_files.c), [save record](../../tests/native/lifecycle/test_save_records.c)
+and [effect bucket](../../tests/native/lifecycle/test_effect_buckets.c) checks.
 The [group audio driver](../../tests/native/audio/test_group_audio.c) owns the
 player and sound fixtures through shutdown. Its [probe files](../../tests/native/audio/group)
 share those private types and state through ordered includes. The [sound checks](../../tests/native/audio/group/sound.c)

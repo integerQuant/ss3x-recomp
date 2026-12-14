@@ -27,6 +27,7 @@ set(gameplay_states
   "${SSX3_NATIVE_GAME_DIR}/gameplay/ui/replay_save.c"
   "${SSX3_NATIVE_GAME_DIR}/gameplay/ui/challenge_ui.c"
   "${SSX3_NATIVE_GAME_DIR}/gameplay/states/state_transition.c"
+  "${SSX3_NATIVE_GAME_DIR}/gameplay/states/course_restart.c"
   "${SSX3_NATIVE_GAME_DIR}/gameplay/session/sound_start.c"
   "${SSX3_NATIVE_GAME_DIR}/gameplay/views/viewport_effect.c"
   "${SSX3_NATIVE_GAME_DIR}/gameplay/states/state_two.c"
