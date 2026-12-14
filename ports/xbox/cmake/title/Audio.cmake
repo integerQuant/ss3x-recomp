@@ -21,9 +21,6 @@ set(audio_engine
   "${SSX3_NATIVE_GAME_DIR}/native_audio_config_parser.c"
   "${SSX3_NATIVE_GAME_DIR}/native_audio_eaxa.c"
   "${SSX3_NATIVE_GAME_DIR}/native_audio_event.c"
-  "${SSX3_NATIVE_GAME_DIR}/native_audio_frontend_bank.c"
-  "${SSX3_NATIVE_GAME_DIR}/native_audio_frontend_rate.c"
-  "${SSX3_NATIVE_GAME_DIR}/native_audio_frontend_voice.c"
   "${SSX3_NATIVE_GAME_DIR}/native_audio_gain_channel.c"
   "${SSX3_NATIVE_GAME_DIR}/native_audio_hardware_filter.c"
   "${SSX3_NATIVE_GAME_DIR}/native_audio_hardware_gain.c"
@@ -46,7 +43,6 @@ set(audio_engine
 
 set(frontend_audio
   "${SSX3_NATIVE_GAME_DIR}/native_frontend_sequence.c"
-  "${SSX3_NATIVE_GAME_DIR}/native_frontend_sound.c"
 )
 
 set(player_sound

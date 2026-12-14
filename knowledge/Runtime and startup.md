@@ -22,6 +22,17 @@ process construction; it is shared by subsequent World/rider lifetimes.
 The affected moving-rider run progressed to real air and an active trick. Complete
 motion/HUD and course-transition acceptance is still blocked by Replay behavior.
 
+## Frontend audio
+
+The [sound process](../ports/xbox/native/game/native_sound_process.c) reads the
+frontend bank list and loads each file into slot zero through the
+[effect loader](../ports/xbox/native/game/native_sound_loader.c). The
+[bank registry](../ports/xbox/native/game/native_script_sound_bank.c)
+decodes [instrument ranges](../ports/xbox/native/game/native_audio_instrument_ranges.h)
+from retained bank bytes. The [voice pool](../ports/xbox/native/game/native_audio_voice_pool.c)
+owns the voices and per-channel rate stages until playback ends or is cancelled.
+First-state shutdown releases the configuration and resets the bank cursor.
+
 ## GameModule retirement
 
 Native process-state retirement joins actual current/queued/partial frontend,

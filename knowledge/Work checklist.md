@@ -76,7 +76,8 @@ See [native installation](Native%20installation.md) for usage and evidence limit
 - [x] B0b — Organize [game source lists and lifecycle checks](Architecture.md#build-and-verification). The initial split preserved the order of all 1,050 game sources under both platform settings. The Linux title and lifecycle harness link. No runtime or Windows build verification for this change.
 - [x] B0c — Remove unused private helpers in abort text, sound cancellation and the mission probe. The two Linux game objects retain identical instructions and relocation records.
 - [x] B0d — Retire five unused [graphics modules](Graphics%20presentation.md#ownership). All 1,045 retained game sources kept their order. Both Linux targets linked with identical loaded sections apart from build IDs.
-- [ ] B0e — Check frontend audio bank loading, instrument ranges, voice ownership and cleanup before retiring obsolete wrappers.
+- [x] B0e — Retire four [frontend audio modules](Runtime%20and%20startup.md#frontend-audio). The shared decoder retains its instrument definitions. Both platform settings preserve the 1,041 remaining sources in order. Linux title and harness builds match the loaded sections before both removals, excluding build IDs.
+- [ ] B0f — Continue the [unused interface review](Port%20backlog.md#repository-organization) in audio and Replay. Coordinate directory changes with the Windows agent.
 
 - [x] B1 — Canonical runtime, harness and tooling preserved in Git.
 - [x] B2 — Machine context, private paths and history separated from tracked source.

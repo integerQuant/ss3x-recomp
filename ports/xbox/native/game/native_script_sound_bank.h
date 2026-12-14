@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_SCRIPT_SOUND_BANK_H
 #define SSX3_NATIVE_SCRIPT_SOUND_BANK_H
-#include "native_audio_frontend_bank.h"
+#include "native_audio_instrument_ranges.h"
 #include "native_owned_archive.h"
 #include <stddef.h>
 #include <stdatomic.h>

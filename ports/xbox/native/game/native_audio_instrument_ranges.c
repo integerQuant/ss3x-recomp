@@ -1,4 +1,4 @@
-#include "native_audio_frontend_bank.h"
+#include "native_audio_instrument_ranges.h"
 #include <errno.h>
 #include <stdint.h>
 #include <stdlib.h>

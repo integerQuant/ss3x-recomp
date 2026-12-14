@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_AUDIO_LAYER_H
 #define SSX3_NATIVE_AUDIO_LAYER_H
-#include "native_audio_frontend_bank.h"
+#include "native_audio_instrument_ranges.h"
 #include "native_audio_random.h"
 #include <stdint.h>
 /* Values stored on one allocated 1935C0 voice before envelope/channel setup. */

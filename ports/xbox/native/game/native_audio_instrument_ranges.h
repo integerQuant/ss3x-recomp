@@ -1,7 +1,5 @@
-#ifndef SSX3_NATIVE_AUDIO_FRONTEND_BANK_H
-#define SSX3_NATIVE_AUDIO_FRONTEND_BANK_H
-#include "native_audio_banks_config.h"
-#include "native_ui_file.h"
+#ifndef SSX3_NATIVE_AUDIO_INSTRUMENT_RANGES_H
+#define SSX3_NATIVE_AUDIO_INSTRUMENT_RANGES_H
 #include "native_audio_pt07.h"
 #include "native_audio_gain_channel.h"
 /* Range selection in 193940 is signed and applies to each descriptor, not
@@ -31,25 +29,6 @@ struct ssx3_audio_instrument_ranges {
  struct ssx3_audio_instrument_range *layers;
  size_t count;
 };
-/* One real FDBC0 slot-zero owner. File and buffer survive any later native
- * decoder/voice failure; no sound operation is claimed by reading a bank. */
-struct ssx3_audio_frontend_bank {
- struct ssx3_ui_file source;
- char *path;
- /* Decoded once at load admission; entries borrow the owned bank bytes. */
- const unsigned char **sample_headers;
- struct ssx3_audio_sample_description *samples;
- struct ssx3_audio_instrument_ranges *instrument_ranges;
- size_t sample_count,active_voices;
- unsigned samples_prepared;
- size_t next_config_entry;
-};
-enum ssx3_audio_bank_result {SSX3_AUDIO_BANK_OK,SSX3_AUDIO_BANK_INVALID,
- SSX3_AUDIO_BANK_NOMEM,SSX3_AUDIO_BANK_FILE,SSX3_AUDIO_BANK_UNSUPPORTED};
-enum ssx3_audio_bank_result ssx3_audio_frontend_bank_load(
- struct ssx3_audio_frontend_bank *,const struct ssx3_audio_banks_config *,
- struct ssx3_native_file_channel *,int priority);
-int ssx3_audio_frontend_bank_close(struct ssx3_audio_frontend_bank *,struct ssx3_native_file_channel *);
 int ssx3_audio_instrument_ranges_decode(struct ssx3_audio_instrument_ranges *,
  const unsigned char *bank,size_t bytes,const unsigned char *header);
 #endif

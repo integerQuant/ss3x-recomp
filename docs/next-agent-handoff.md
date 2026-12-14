@@ -10,10 +10,12 @@ saves, installed title, recovery archives and unrelated sky notes. Local commits
 ## Repository organization
 
 Main owns [repository cleanup](../knowledge/Port%20backlog.md#repository-organization).
-Next, review the frontend audio wrappers and retain instrument ranges used by
-the live bank decoder. Check all build variants and compare the Linux title
-and lifecycle harness with the previous builds. Windows qualification remains
-with the Windows agent.
+The [graphics](../knowledge/Graphics%20presentation.md#ownership) and
+[frontend audio](../knowledge/Runtime%20and%20startup.md#frontend-audio)
+cleanup passed both Linux builds. The bank decoder now uses
+`native_audio_instrument_ranges.h`. Next, check remaining audio and Replay
+exports against live callers, tools and platform variants. Coordinate
+directory moves with the Windows agent.
 
 ## Windows deployment
 
