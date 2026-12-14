@@ -77,6 +77,10 @@ Interpolate retained original sprites within their own rectangles on mixed pages
 The supplied controller PNG needs its own alpha cutoff to remove residual
 background between the grips.
 
+In v0.4 the A, B, X and Y icons each have four transparent pixels of padding
+on every side of their 80 × 80 slots. All four affected pages use the same
+inset. Recompute the controller guide filename when repacking its page.
+
 For adjusted callouts put `<sha256>.guides` beside the UI PNG. Hash the decoded
 RGBA8 page in row order. The eight-byte header contains ASCII `SSXG` and a
 little-endian 32-bit version of 1. Each 16-byte record gives the little-endian
@@ -87,7 +91,7 @@ in place. Classic skips the replacement pages and their guides.
 
 The offline loader decoded all 76 main and three alternate sheets with
 matching RGBA hashes. Missing, malformed and incorrectly sized replacements
-fell back to original art. The v0.3 desktop frontend opened both fonts, nine
+fell back to original art. The v0.4 desktop frontend opened both fonts, nine
 UI pages and the matching guide file. The 1920 × 1080 check covered the icy
 title, [widescreen menus](HUD%20and%20frontend.md#widescreen-menus), Default
 controller settings and character selection. Alternate designs were checked

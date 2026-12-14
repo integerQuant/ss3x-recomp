@@ -5,6 +5,7 @@
 #include "native_ui_text.h"
 #include "native_renderer_numeric.h"
 #include "native_renderer.h"
+#include "native_graphics_owner.h"
 #include <stdlib.h>
 static float header_rule_start(const struct ssx3_ui_screen *s,float offset)
 {
@@ -36,8 +37,17 @@ static void draw(struct ssx3_ui_object *object,struct ssx3_renderer *renderer,
    float child_y=ssx3_native_original_add_f32(y,object->position[1]);
    float child_x=ssx3_native_original_add_f32(x,object->position[0]);
    float sx=child->scale[0],sy=child->scale[1];
+   uint32_t id=child->identifier;
+   int trim=object->identifier==0x0a7f2263&&
+    (id==0x0a1e9894||id==0x01e3c8b4||id==0x0c972085)&&
+    renderer->graphics&&renderer->graphics->color_target==renderer->default_color_target;
+   if(trim){
+    child_y-=(child->position[1]-366.0f)*0.30f;
+    child->scale[1]*=0.70f;
+    if(id==0x0c972085)child_y-=1.25f;
+    if(id==0x01e3c8b4)child_x-=22.0f;
+   }
    if(margin>0.0f){
-    uint32_t id=child->identifier;
     if(object->identifier==UINT32_C(0x0f92bfd3)&&id==UINT32_C(0x0af96be2)&&
        child_x+child->position[0]>=640.0f)continue;
     if(object->identifier==0x0a7f2263){
@@ -96,7 +106,7 @@ static void draw(struct ssx3_ui_object *object,struct ssx3_renderer *renderer,
     }
    }
    child->node_ops->draw(child,renderer,banks,child_x,child_y);
-   if(margin>0.0f){child->scale[0]=sx;child->scale[1]=sy;}
+   if(margin>0.0f||trim){child->scale[0]=sx;child->scale[1]=sy;}
    if(ssx3_renderer_has_error(renderer))return;
   }
  }

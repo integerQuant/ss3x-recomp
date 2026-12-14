@@ -45,14 +45,22 @@ moves the title, frame and help left and the actions, character stats and
 map panel right. Rows, highlights, guides and desktop targets follow the
 same offsets. Select Event keeps markers attached to the map. Game Options
 moves the selector arrows with the values. Settings uses its own measured
-columns. Actions retain their authored geometry between draws. The original
-4:3 positions are unchanged.
+columns. Actions retain their authored geometry between draws. The title
+and list offsets apply only on wider displays.
 
 The shared widescreen header fits the orange 3 above the character guides
 and places the heading beside it. The divider starts after the measured
 label and stops before the right wordmark. The main menu adds row spacing
 and a left inset. [Row layout](../ports/xbox/native/game/native_ui_context.c)
 uses the same placement for drawing and pointer bounds.
+
+The [frontend context](../ports/xbox/native/game/native_ui_context.c) pairs
+visible button icons with the matching label rows in the standard footer.
+Main uses one row. Other menus use up to two columns, with a vertical pair
+on narrow displays. Measured label widths determine the spacing. The orange
+frame and help panel end inside the picture. These changes also apply at 4:3.
+Controller help uses the white widescreen footer style. The new prompt
+layout was inspected only on the English 1920 × 1080 Remix frontend.
 
 Pause moves the icon strip and list together, widens the help backing and
 places the prompts toward the right. Pause Options separates labels from

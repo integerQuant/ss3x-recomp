@@ -219,6 +219,12 @@ void ssx3_ui_mesh_draw(struct ssx3_ui_mesh *m,struct ssx3_renderer *r,
  if(m->triangles&&m->colors&&m->triangle_indices&&r->graphics&&r->graphics->color_target==r->default_color_target&&
     (m->object.identifier==UINT32_C(0x00ab3c45)||m->object.identifier==UINT32_C(0x007df0a5)||
      m->object.identifier==UINT32_C(0x01702662))){
+  static const uint8_t footer[]={1,0,5,3,2,1,4,3,1,4,1,5};
+  int help=m->object.identifier==UINT32_C(0x01702662)&&m->vertex_count==6&&m->triangle_count==4&&
+   !memcmp(m->triangle_indices,footer,sizeof footer);
+  if(help&&m->scaled_positions[3][1]==94.0f&&m->scaled_positions[4][1]==94.0f){
+   m->scaled_positions[3][1]=m->scaled_positions[4][1]=78.0f;
+  }
   float margin=ssx3_widescreen_margin(r->graphics->default_width,r->graphics->default_height);
   if(margin>0.0f){
    float left=-margin,right=640.0f+margin;
@@ -238,9 +244,7 @@ void ssx3_ui_mesh_draw(struct ssx3_ui_mesh *m,struct ssx3_renderer *r,
     v[0][0]=v[3][0]=v[0][0]+extension*0.46f;
     v[1][0]=v[2][0]=right-ox+extension*1.5f;
    }
-   static const uint8_t footer[]={1,0,5,3,2,1,4,3,1,4,1,5};
-   if(m->object.identifier==UINT32_C(0x01702662)&&m->vertex_count==6&&m->triangle_count==4&&
-      !memcmp(m->triangle_indices,footer,sizeof footer)&&ox<=0.0f&&ox>=-64.0f&&left<ox&&
+   if(help&&ox<=0.0f&&ox>=-64.0f&&left<ox&&
       v[0][0]==0.0f&&v[1][0]==26.0f&&v[5][0]==0.0f&&v[2][0]==513.0f&&v[3][0]==444.0f&&v[4][0]==57.0f){
     v[0][0]=v[5][0]=left-ox;v[1][0]=left-ox+26.0f;
     float extra=0.36f*(margin>108.0f?108.0f:margin);
