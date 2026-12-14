@@ -104,7 +104,13 @@ No game launch, harness execution or Windows qualification.
   matched after accounting for the private helper names and linkage. Both platform
   lists selected 1,042 game sources in order. The Linux title, audio test and
   lifecycle harness linked. No runtime or Windows qualification.
-- [ ] B0p — Add source-only build, test and documentation checks for pull requests.
+- [x] B0p — Add [source checks](../build.md#continuous-integration) for pull requests and pushes to main.
+  Locally, the list check accepted all 1,042 sources and rejected empty lists,
+  missing files, duplicates, case conflicts and the retired filename prefix.
+  The [actor dispatcher](../../src/game/scripts/world/actor_dispatch.c) was the
+  last prefixed source. The title, lifecycle and audio targets linked after
+  its rename. Both hosted jobs passed on the first CI revision. Six standalone targets built,
+  17 Python tests passed and all 71 documentation pages built in strict mode.
 
 - [x] B1 — Canonical runtime, harness and tooling preserved in Git.
 - [x] B2 — Machine context, private paths and history separated from tracked source.

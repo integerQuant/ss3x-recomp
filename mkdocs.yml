@@ -5,6 +5,9 @@ hooks:
   - scripts/docs_links.py
 site_dir: .local/site
 dev_addr: 127.0.0.1:8000
+validation:
+  links:
+    anchors: warn
 theme:
   name: material
   font: false

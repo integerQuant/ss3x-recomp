@@ -193,7 +193,7 @@ checks. They are separate from the selection-zero crossing.
 ## World Script player statistics
 
 The Xbox reads distinct statistics for selectors 16 and 17 in calls 50 and
-79. The [native queries](../../../src/game/scripts/world/native_actor.c)
+79. The [native queries](../../../src/game/scripts/world/actor_dispatch.c)
 previously checked for metrics and returned zero. They now read the selected
 rider’s fields. Reset clears both. [Xbox import](../../../src/game/replay/replay_original_player_aux.c)
 copies the saved words. [Native Replay](../../../src/game/replay/player_replay_aux.c)

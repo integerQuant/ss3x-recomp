@@ -50,7 +50,7 @@ set(world_scripts
   "${SSX3_NATIVE_GAME_DIR}/scripts/world/challenge_sound.c"
   "${SSX3_NATIVE_GAME_DIR}/scripts/world/mission_asset.c"
   "${SSX3_NATIVE_GAME_DIR}/scripts/world/selected_program.c"
-  "${SSX3_NATIVE_GAME_DIR}/scripts/world/native_actor.c"
+  "${SSX3_NATIVE_GAME_DIR}/scripts/world/actor_dispatch.c"
   "${SSX3_NATIVE_GAME_DIR}/scripts/world/process.c"
   "${SSX3_NATIVE_GAME_DIR}/scripts/world/object_collision.c"
   "${SSX3_NATIVE_GAME_DIR}/scripts/world/grid_actor_collision_delay.c"

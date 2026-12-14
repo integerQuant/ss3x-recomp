@@ -9,22 +9,18 @@ saves, installed title, recovery archives and unrelated sky notes. Local commits
 
 ## Repository organization
 
-Main owns [repository cleanup](knowledge/Port%20backlog.md#repository-organization).
-The [source map](knowledge/Architecture.md#code-map) uses subsystem
-paths under `src/game`. Platform adapters live under `src/platform` and
-shared backends under `src/runtime`. The harness lives in `tests/native`.
-Apply Windows edits to the renamed paths and follow
-[the build reference](build.md) for a fresh cross build. Scripts and
-CMake modules live at the root. Package entry points stay unchanged.
-See the [build checks](knowledge/Work%20checklist.md#baseline-and-integration).
-All ten Linux targets built after the moves and audio cleanup.
-The Windows agent owns
-cross-build, package and hardware verification. Preserve operations
-that may support unfinished audio and Replay work. The [service split](knowledge/Architecture.md#code-map) keeps
-source dispatch, startup and shutdown with their existing owners.
-The Linux title, lifecycle and audio links passed. The next organization
-task is [source-only CI](knowledge/Work%20checklist.md#baseline-and-integration). The [vault](knowledge/Home.md)
-keeps project references at its root and groups system notes by subject.
+The [source map](knowledge/Architecture.md#code-map) covers game, platform,
+runtime and harness paths, including profile, Replay and course restart
+ownership. Keep Windows edits on the new paths. Use the [build reference](build.md)
+for a fresh cross build. Package entry points stay unchanged.
+
+All ten Linux targets built after the moves and audio cleanup. The title,
+lifecycle harness and audio test linked after the service split and final
+filename change. [Source checks](build.md#continuous-integration) cover
+the shared game list, standalone Linux builds, Python tests and docs.
+Review the [organization changes](knowledge/Port%20backlog.md#repository-organization)
+together before integration. Preserve the remaining uncalled operations
+pending work on audio and Replay.
 
 ## Windows deployment
 

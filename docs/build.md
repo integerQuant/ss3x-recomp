@@ -27,6 +27,25 @@ Use optimized Debug (`SSX3_DEBUG_PROBE_OPTIMIZE=ON`), parallel 4 and runtime aud
 Reuse the configured build. Machine-specific commands and private input paths belong
 in local context. Documentation cleanup requires no port build or game launch.
 
+## Continuous integration
+
+[Source checks](../.github/workflows/source-checks.yml) run on pull requests
+and pushes to `main` with read-only repository access. Run
+`cmake -P cmake/CheckTitleSources.cmake` from the root to check the shared
+game list for missing files, duplicates, case conflicts and the retired
+[`native_` filename prefix](repository-layout.md#source-names).
+
+On Linux, the standalone movie configuration includes host, installation
+and file services. The workflow uses optimized Debug and builds the importer,
+installation checker and host, file, storage and movie tests through the
+validation wrapper. It never launches the binaries or reads game data.
+Full title builds, Windows qualification and runtime checks remain separate.
+
+The tools job runs `python3 -B -m unittest discover -s tests` with Matplotlib.
+Install [documentation dependencies](../requirements-docs.txt) in a virtual
+environment and run `python -m mkdocs build --strict` to check the site,
+including links to section headings. The workflow keeps output on the runner.
+
 ## Standalone Windows importer
 
 `SSX3_IMPORT_ONLY=ON` selects the importer without the SDL, shader, audio or
