@@ -8,20 +8,17 @@ saves, installed title, recovery and unrelated sky notes. Local commits only.
 
 ## Windows deployment
 
-The [Windows component checks](../knowledge/Windows%20deployment.md) cover
-installation, mounted workers, storage, Replay slots, calendar conversion,
-display setup and controller discovery offline on Linux and Wine. The
-standard title entry cross-compiles and the Windows display component links.
-Both Linux targets linked. The full Windows title remains guarded. The owner
-deferred the separate legacy startup. Keep standard disc and package support.
+The [private x64 preview](../knowledge/Windows%20deployment.md#distribution)
+cross-links the full title. Extracted tools passed offline disc and package
+checks under Wine. [Audio](../knowledge/Windows%20deployment.md#audio-output)
+passed two live device cycles on Linux and Wine. Both Linux targets linked.
+The owner deferred legacy multi-file startup. Keep standard disc and package support.
 
-[MAD decoding](../knowledge/Windows%20deployment.md#movie-decoding) matched
-Linux through two complete movies. Next [W6b](../knowledge/Work%20checklist.md#windows-deployment)
-needs [Windows audio submission and playback](../knowledge/Windows%20host%20services.md#audio-and-movies).
-Preserve stream origin, accepted frames, device clock, cancellation, drain
-and reuse. Verify movie and music timing separately. Hardware presentation
-and physical input remain open under W5b.
-Keep large scratch data off disk. No game or window launch.
+Next [W7b](../knowledge/Work%20checklist.md#windows-deployment) needs the Windows
+lifecycle harness and resource sampling. Cover temporary storage, identity,
+physical devices and CPU time. Preserve Linux checks. Native driver, input,
+audio recovery, music and movie timing and clean install qualification remain
+open. Keep large scratch data off disk. No game or window launch.
 
 ## Native installation
 

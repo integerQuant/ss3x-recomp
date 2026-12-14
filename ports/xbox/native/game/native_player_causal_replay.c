@@ -13,7 +13,8 @@ static uint32_t hash(const unsigned char *p,size_t n)
 static int action_blob_valid(const unsigned char *bytes,size_t size)
 {
  if(!bytes||size<4+SSX3_GAME_ACTION_COUNT*4u)return 0;uint32_t count=word(bytes);
- if(!count||count>(SIZE_MAX-4-SSX3_GAME_ACTION_COUNT*4u)/16u||size!=4+SSX3_GAME_ACTION_COUNT*4u+(size_t)count*16u)return 0;
+ size_t payload=size-(4+SSX3_GAME_ACTION_COUNT*4u);
+ if(!count||payload%16u||payload/16u!=count)return 0;
  for(unsigned i=0;i<SSX3_GAME_ACTION_COUNT;i++){uint32_t offset=word(bytes+4+i*4u);if(offset!=UINT32_MAX&&offset>=count)return 0;}
  size_t at=4+SSX3_GAME_ACTION_COUNT*4u;for(uint32_t i=0;i<count;i++,at+=16){uint32_t op=word(bytes+at),target=word(bytes+at+12);
   if(op&~0x3f3fu)return 0;unsigned code=op&255u;if((code==2||code==3)?(target<=i||target>=count):(target!=UINT32_MAX))return 0;}

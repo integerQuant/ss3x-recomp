@@ -15,6 +15,10 @@
 #include <string.h>
 #include <time.h>
 #include <sched.h>
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#endif
 struct ssx3_audio_thread {
  pthread_t thread;
  struct ssx3_audio_tick_owner *tick;
@@ -28,12 +32,19 @@ static int time_ms(uint32_t *value)
  struct timespec now;int clock_error=ssx3_host_monotonic(&now);if(clock_error)return clock_error;
  *value=(uint32_t)((uint64_t)now.tv_sec*1000u+(uint32_t)(now.tv_nsec/1000000));return 0;
 }
-static int sleep_ms(uint32_t milliseconds)
+static int sleep_ms(ssx3_host_timer *timer,uint32_t milliseconds)
 {
  if(!milliseconds){int result=sched_yield();return result?errno:0;}
+#ifdef _WIN32
+ struct timespec now;int e=ssx3_host_monotonic(&now);if(e)return e;
+ uint64_t deadline=(uint64_t)now.tv_sec*1000000000u+now.tv_nsec+(uint64_t)milliseconds*1000000u;
+ return ssx3_host_sleep_until(timer,deadline);
+#else
+ (void)timer;
  struct timespec wait={(time_t)(milliseconds/1000u),(long)(milliseconds%1000u)*1000000L};
  while(nanosleep(&wait,&wait)){if(errno!=EINTR)return errno;}
  return 0;
+#endif
 }
 static void *audio_thread_main(void *owner)
 {
@@ -44,7 +55,11 @@ static void *audio_thread_main(void *owner)
   atomic_store_explicit(&t->finished,1,memory_order_release);return NULL;
  }
  uint32_t deadline=t->deadline;int e=0;
- while(!atomic_load_explicit(&t->stop,memory_order_acquire)){
+ ssx3_host_timer timer={0};
+#ifdef _WIN32
+ e=ssx3_host_timer_open(&timer);
+#endif
+ while(!e&&!atomic_load_explicit(&t->stop,memory_order_acquire)){
   e=ssx3_audio_tick_pre_output(t->tick);if(e)break;
   struct ssx3_native_audio_voice *voice=ssx3_audio_output_owner_voice(t->tick->output);
   uint32_t position;
@@ -56,8 +71,11 @@ static void *audio_thread_main(void *owner)
   uint32_t now;e=time_ms(&now);if(e)break;
   uint32_t bits=deadline-now;int32_t remaining;memcpy(&remaining,&bits,sizeof remaining);
   deadline+=10u;
-  e=sleep_ms(remaining<0?1u:(uint32_t)remaining);if(e)break;
+  e=sleep_ms(&timer,remaining<0?1u:(uint32_t)remaining);if(e)break;
  }
+#ifdef _WIN32
+ int cleanup=ssx3_host_timer_close(&timer);if(!e)e=cleanup;
+#endif
  /* Source joins and movie packet waits observe the live tick owner. Publish
   * failures outside the tick itself too (clock, sleep, or thread setup). */
  if(e){int expected=0;atomic_compare_exchange_strong(&t->tick->error,&expected,e);}
@@ -85,10 +103,16 @@ int ssx3_audio_thread_start(struct ssx3_audio_thread **out,struct ssx3_audio_tic
  /* 1922D8 requests the worker priority after creation and ignores that
   * result. Ask the native scheduler for a real real-time audio priority;
   * preserve its actual failure while retaining the already-running thread. */
+#ifdef _WIN32
+ HANDLE handle=pthread_gethandle(t->thread);
+ if(!handle)*priority_error=ERROR_INVALID_HANDLE;
+ else if(!SetThreadPriority(handle,THREAD_PRIORITY_HIGHEST))*priority_error=(int)GetLastError();
+#else
  int priority=sched_get_priority_max(SCHED_RR);
  if(priority<0)*priority_error=errno;
  else {struct sched_param request={.sched_priority=priority};
   *priority_error=pthread_setschedparam(t->thread,SCHED_RR,&request);}
+#endif
  return unlock;
 }
 int ssx3_audio_thread_status(struct ssx3_audio_thread *t,int *finished,int *thread_error)

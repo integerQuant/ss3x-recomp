@@ -24,7 +24,7 @@ in local context. Documentation cleanup requires no port build or game launch.
 ## Standalone Windows importer
 
 `SSX3_IMPORT_ONLY=ON` selects the importer without the SDL, shader, audio or
-movie dependencies. The Windows title remains guarded. Use a separate build
+movie dependencies. Use a separate build
 directory and keep the shared validation lock. The importer links static
 OpenSSL Crypto and winpthreads against the Windows Universal CRT.
 
@@ -137,7 +137,7 @@ must provide `vulkan-1.dll` even for the offline check. Use `--offline` to
 check calendar conversion, display settings, video driver selection and SDL
 controller discovery without opening a window or reading game data. Reserve
 `--window` for authorized hardware checks. This build compiles the standard
-title entry separately. The full title still needs audio and movie services.
+title entry separately.
 
 ## Standalone movie decoding
 
@@ -170,6 +170,44 @@ image or package followed by one or more internal movie paths, for example
 It creates portable settings and refuses existing userdata. Compare the frame
 counts and digests with the same target on Linux. No output device is used.
 Review [third-party notices](../THIRD_PARTY.md) before packaging.
+
+## Windows title and private ZIP
+
+Combine the [display inputs](#standalone-display-and-input) with the
+[prepared FFmpeg prefix](#standalone-movie-decoding) in a separate full build.
+Keep the UCRT64 packages' `share/licenses` directories and copy the SDL2
+archive's `LICENSE.txt` to `share/licenses/SDL2/LICENSE.txt` in that prefix.
+WASAPI uses the Windows system libraries. Leave private artwork and media
+options empty. Set `WINDOWS_ZIP` to a new versioned ZIP path outside Git.
+The Linux packaging host needs GNU objdump and LLVM strip.
+
+```sh
+flock "$SSX3_NATIVE_VALIDATION_LOCK" cmake -S . -G Ninja \
+  -B "$SSX3_NATIVE_BUILD_DIR" -DCMAKE_BUILD_TYPE=Debug \
+  -DSSX3_DEBUG_PROBE_OPTIMIZE=ON \
+  -DCMAKE_TOOLCHAIN_FILE="$PWD/ports/xbox/cmake/WindowsUCRT64.cmake" \
+  -DOpenSSL_DIR="$SSX3_UCRT64_ROOT/lib/cmake/OpenSSL" \
+  -DSSX3_FFMPEG_ROOT="$SSX3_FFMPEG_ROOT"
+python3 ports/xbox/scripts/validate_native.py --name unique-title-build \
+  --target ssx3_native_title --build-only
+python3 ports/xbox/scripts/validate_native.py --name unique-check-build \
+  --target ssx3_check --build-only
+python3 ports/xbox/scripts/validate_native.py --name unique-zip \
+  --target ssx3_check --no-build -- python3 ports/xbox/scripts/windows_package.py \
+  --build "$SSX3_NATIVE_BUILD_DIR" --ffmpeg-archive "$FFMPEG_ARCHIVE" --output "$WINDOWS_ZIP"
+```
+
+The title builds the importer too. The [packager](../scripts/windows_package.py)
+installs to temporary storage, strips the executables, checks every PE import
+table and adds notices, checksums, FFmpeg source and the [user instructions](windows-README.txt).
+Keep preview builds private. Verify the extracted tools with disposable data
+before using a new package. See [remaining checks](../../../knowledge/Windows%20deployment.md#distribution).
+
+The optional `ssx3_native_audio_test` uses the title's sound device, worker
+and effects with a live default endpoint. Run a copy in an empty directory
+with the same DLLs and a private disc or package argument. It opens portable
+data, observes actual submissions and playback, closes and repeats. It does
+not start gameplay. Linux uses the same target with the patched Pulse backend.
 
 ## Shared validation
 

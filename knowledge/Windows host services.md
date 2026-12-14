@@ -22,7 +22,10 @@ for stale state and missing signing keys. Use symbolic errors for
 [Replay fallback](Implementation%20gaps.md#tracing-error-95). Check the remaining
 assembly callers, pitch rounding, 32-bit long conversions, diagnostics and
 64-bit file offsets in the full build. The offline Windows executables reserve
-1 MiB for the initial stack. Review stack usage separately for title threads.
+1 MiB for the initial stack. The
+[full title](../ports/xbox/cmake/NativeTitle.cmake) reserves 8 MiB. Compiler
+reports cover individual functions. Check complete call chains and actual
+worker stack limits on Windows.
 
 ## Media and storage
 
@@ -133,11 +136,22 @@ The [audio libraries](../ports/xbox/cmake/NativeAudioHost.cmake) build the
 title's engine, graph, device callbacks and effect converter once. The
 [Linux host](../ports/xbox/native/game/native_audio_host_miniaudio.c) requires
 patched PulseAudio. Keep that patch and its preparation tool on Linux.
-For Windows,
-use WASAPI [buffer submission](https://learn.microsoft.com/en-us/windows/win32/api/audioclient/nf-audioclient-iaudiorenderclient-releasebuffer)
-and a [device clock](https://learn.microsoft.com/en-us/windows/win32/api/audioclient/nf-audioclient-iaudioclock-getposition)
-with its frequency. Preserve 48 kHz stereo S16, prefill, commit of accepted frames
-only, abort, queue depth, stream origin and discontinuity tracking for the
-[engine](../ports/xbox/native/game/native_audio_engine.c). Cover format negotiation,
-underruns, endpoint changes, failure, callback drain and reuse. Check music and
-movie synchronization through pause, skip and natural completion.
+The shared engine and graph use pthread locks on both platforms.
+
+The [Windows worker](../ports/xbox/native/game/native_audio_host_wasapi.c)
+owns COM, the shared render client and its event. It prefills 48 kHz stereo
+S16 blocks and lets Windows convert to the endpoint format. A successful
+[buffer release](https://learn.microsoft.com/en-us/windows/win32/api/audioclient/nf-audioclient-iaudiorenderclient-releasebuffer)
+advances accepted frames and commits the rendered prefix. A failed write
+aborts the reservation and faults the host. The
+[device clock](https://learn.microsoft.com/en-us/windows/win32/api/audioclient/nf-audioclient-iaudioclock-getposition)
+and frequency give playback time. Padding and written frames give the stream
+read position independently. Empty queues, stop and device loss invalidate
+the previous origin.
+
+[Endpoint notifications](https://learn.microsoft.com/en-us/windows/win32/api/mmdeviceapi/nf-mmdeviceapi-immdeviceenumerator-registerendpointnotificationcallback)
+wake the owner to check the default output. Device loss outside a write
+allows bounded reopen attempts. Close unregisters notifications and joins
+the worker. The [game audio thread](../ports/xbox/native/game/native_audio_thread.c)
+keeps its 10 ms schedule and records priority failures separately.
+See [device checks](Windows%20deployment.md#audio-output) for qualification limits.

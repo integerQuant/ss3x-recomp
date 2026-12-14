@@ -60,9 +60,9 @@ Follow the [installation checklist](Work%20checklist.md#native-installation). Ke
 Follow the [implementation checklist](Work%20checklist.md#windows-deployment)
 and [acceptance order](Windows%20deployment.md#acceptance-order).
 
-- [ ] WL1 — **Partial.** The [pinned inputs](../ports/xbox/dependencies.lock.json) cover the cross compiler, importer, CPU services, offline installation, mounted workers, saves, Vulkan display and FFmpeg movie decoding. Reproduce on native Windows, check thread stack reserves and scheduling, and finish title dependencies under L1.
+- [ ] WL1 — **Partial.** The [pinned cross build](../ports/xbox/dependencies.lock.json) links the full title with WASAPI and shared FFmpeg. Reproduce on native Windows, check worker stacks and scheduling, and finish lifecycle and monitoring under L1.
 - [ ] WL1a — **Deferred by owner.** Revisit the separate legacy multi-file startup after standard disc and package deployment. Preserve authentication, optional keys and signed directory ownership.
-- [ ] WL2 — Stage a [media-free candidate](Windows%20deployment.md#distribution) with reviewed DLLs, notices and matching FFmpeg source and build instructions. Check standard-user installation, upgrade, rollback and removal with disposable data under L2 and L3.
+- [ ] WL2 — **Partial.** The [private ZIP](Windows%20deployment.md#distribution) passed extracted tool checks under Wine. Review dependencies and source obligations. Check standard-user installation, upgrade, rollback and removal with disposable data under L2 and L3.
 - [ ] WL3 — Establish the supported Windows, GPU driver, display, audio and controller combinations on real hardware. Record unresolved shared game failures separately under Q1–Q8.
 
 ## Whole-port qualification

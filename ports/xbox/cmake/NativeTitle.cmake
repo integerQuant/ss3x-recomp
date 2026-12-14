@@ -29,9 +29,6 @@ include("${CMAKE_CURRENT_LIST_DIR}/NativeImport.cmake")
 if(SSX3_IMPORT_ONLY)
   return()
 endif()
-if(WIN32 AND NOT _standalone)
-  message(FATAL_ERROR "Windows title services are incomplete. Select SSX3_MOVIE_ONLY, SSX3_DISPLAY_ONLY, SSX3_STARTUP_ONLY, SSX3_IMPORT_ONLY or SSX3_HOST_ONLY")
-endif()
 include("${CMAKE_CURRENT_LIST_DIR}/NativeStartup.cmake")
 if(SSX3_STARTUP_ONLY)
   return()
@@ -48,43 +45,51 @@ if(SSX3_MOVIE_ONLY)
   return()
 endif()
 
-# Keep dependency sources external and apply the existing real submission hooks
-# to a build-local copy. Do not silently substitute the stock Pulse backend.
-if(NOT SSX3_MINIAUDIO_DIR)
-  message(FATAL_ERROR "Set SSX3_MINIAUDIO_DIR to the pinned external miniaudio source")
+if(NOT WIN32)
+  if(NOT SSX3_MINIAUDIO_DIR)
+    message(FATAL_ERROR "Set SSX3_MINIAUDIO_DIR to the pinned external miniaudio source")
+  endif()
+  set(_native_audio_source "${SSX3_MINIAUDIO_DIR}")
+  set(_native_audio_patch "${CMAKE_CURRENT_LIST_DIR}/../patches/miniaudio-native-pulse.patch")
+  set(_native_audio_prepare "${CMAKE_CURRENT_LIST_DIR}/../scripts/prepare_native_audio.py")
+  set(_native_audio_build "${CMAKE_CURRENT_BINARY_DIR}/dependencies/miniaudio-native")
+  execute_process(COMMAND "${Python3_EXECUTABLE}" "${_native_audio_prepare}"
+    "${_native_audio_source}" "${_native_audio_build}" "${_native_audio_patch}"
+    RESULT_VARIABLE _native_audio_result ERROR_VARIABLE _native_audio_error)
+  if(NOT _native_audio_result EQUAL 0)
+    message(FATAL_ERROR "Native audio preparation failed: ${_native_audio_error}")
+  endif()
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${_native_audio_source}/miniaudio.c" "${_native_audio_source}/miniaudio.h"
+    "${_native_audio_source}/LICENSE" "${_native_audio_patch}" "${_native_audio_prepare}")
+  set(SSX3_MINIAUDIO_DIR "${_native_audio_build}")
 endif()
-set(_native_audio_source "${SSX3_MINIAUDIO_DIR}")
-set(_native_audio_patch "${CMAKE_CURRENT_LIST_DIR}/../patches/miniaudio-native-pulse.patch")
-set(_native_audio_prepare "${CMAKE_CURRENT_LIST_DIR}/../scripts/prepare_native_audio.py")
-set(_native_audio_build "${CMAKE_CURRENT_BINARY_DIR}/dependencies/miniaudio-native")
-execute_process(COMMAND "${Python3_EXECUTABLE}" "${_native_audio_prepare}"
-  "${_native_audio_source}" "${_native_audio_build}" "${_native_audio_patch}"
-  RESULT_VARIABLE _native_audio_result ERROR_VARIABLE _native_audio_error)
-if(NOT _native_audio_result EQUAL 0)
-  message(FATAL_ERROR "Native audio preparation failed: ${_native_audio_error}")
-endif()
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-  "${_native_audio_source}/miniaudio.c" "${_native_audio_source}/miniaudio.h"
-  "${_native_audio_source}/LICENSE" "${_native_audio_patch}" "${_native_audio_prepare}")
-set(SSX3_MINIAUDIO_DIR "${_native_audio_build}")
 include("${CMAKE_CURRENT_LIST_DIR}/NativeAudioHost.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/NativeTitleSources.cmake")
 
 add_library(ssx3_native_title_options INTERFACE)
 target_include_directories(ssx3_native_title_options INTERFACE
   "${SSX3_NATIVE_GAME_DIR}" "${SSX3_RUNTIME_DIR}"
-  "${SSX3_RUNTIME_DIR}/audio/native" "${SSX3_MINIAUDIO_DIR}")
+  "${SSX3_RUNTIME_DIR}/audio/native")
 target_link_libraries(ssx3_native_title_options INTERFACE
   ssx3_native_movie)
 
 add_library(ssx3_native_game OBJECT ${SSX3_NATIVE_TITLE_SOURCES})
 target_link_libraries(ssx3_native_game PRIVATE ssx3_native_title_options)
-target_compile_definitions(ssx3_native_game PRIVATE
-  MA_NO_DECODING MA_NO_ENCODING MA_NO_RESOURCE_MANAGER MA_NO_NODE_GRAPH MA_NO_ENGINE)
-add_executable(ssx3_native_title "${SSX3_NATIVE_GAME_DIR}/native_title_main.c")
-target_link_libraries(ssx3_native_title PRIVATE ssx3_native_game ssx3_native_display
-  ssx3_native_title_options ssx3_vulkan_backend ssx3_native_audio_engine m ${CMAKE_DL_LIBS})
-target_link_options(ssx3_native_title PRIVATE -Wl,--gc-sections)
+if(WIN32 AND CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
+  target_compile_options(ssx3_native_game PRIVATE -fstack-usage)
+endif()
+
+function(ssx3_title_executable target entry)
+  add_executable(${target} "${entry}" ${_startup_entry})
+  target_link_libraries(${target} PRIVATE ssx3_native_game ssx3_native_display
+    ssx3_native_title_options ssx3_vulkan_backend ssx3_native_audio_engine m ${CMAKE_DL_LIBS})
+  target_link_options(${target} PRIVATE -Wl,--gc-sections)
+  if(WIN32)
+    target_link_options(${target} PRIVATE -municode -static -Wl,--stack,8388608)
+  endif()
+endfunction()
+ssx3_title_executable(ssx3_native_title "${SSX3_NATIVE_GAME_DIR}/native_title_main.c")
 add_dependencies(ssx3_native_title ssx3_import)
 set(SSX3_XISO "" CACHE FILEPATH "USA retail image for private packaging")
 set(SSX3_ART_DIR "" CACHE PATH "Directory of replacement startup and font assets")
@@ -119,6 +124,11 @@ install(TARGETS ssx3_native_title RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 
 if(BUILD_TESTING)
   set(_native_tests "${CMAKE_CURRENT_LIST_DIR}/../native/tests")
+  ssx3_title_executable(ssx3_native_audio_test "${_native_tests}/test_audio_device.c")
+  set_target_properties(ssx3_native_audio_test PROPERTIES EXCLUDE_FROM_ALL TRUE)
+  if(WIN32)
+    return()
+  endif()
   add_executable(ssx3_native_lifecycle_test
     "${_native_tests}/renderer_process.c" "${_native_tests}/test_video_preferences.c" "${_native_tests}/test_save_device.c"
     "${_native_tests}/test_movie_audio.c" "${_native_tests}/test_sequence_audio.c"

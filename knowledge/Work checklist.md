@@ -58,10 +58,13 @@ See [native installation](Native%20installation.md) for usage and evidence limit
 - [ ] W5b — Verify [Vulkan presentation and input](Windows%20host%20services.md#display-and-input) on hardware, including driver requirements, display changes, controller mappings, hotplug and shutdown.
 - [ ] W6 — **Partial.** Connect device submission and playback timing to audio and movies through interruption and reuse.
 - [x] W6a — Build the [Windows MAD decoder](Windows%20deployment.md#movie-decoding), stream real packets and compare decoded and converted frames on Linux and Wine.
-- [ ] W6b — **Next.** Connect WASAPI submission, playback position, interruption and teardown to the [audio engine](Windows%20host%20services.md#audio-and-movies).
-- [ ] W6c — Verify device recovery and music and movie timing on hardware through pause, skip, natural completion and restart.
-- [ ] W7 — **Open.** Port the lifecycle harness and monitoring. Review and qualify both builds, offline startup and affected Linux paths.
-- [ ] W8 — **Open.** Qualify a clean Windows install, user flows and safe updates under the [release backlog](Port%20backlog.md#windows-release).
+- [x] W6b — Connect [WASAPI submission and timing](Windows%20host%20services.md#audio-and-movies), device changes and teardown. [Live output](Windows%20deployment.md#audio-output) passed on Linux and Wine through shutdown and reopen.
+- [ ] W6c — Verify format changes, failed writes, underruns, device recovery and music and movie timing on hardware through pause, skip, natural completion and restart.
+- [ ] W7 — **Partial.** Qualify both full builds, lifecycle and monitoring.
+- [x] W7a — Cross-link the standard [Windows title](../ports/xbox/native/README.md#windows-title-and-private-zip), inspect PE imports and stack reserve. Build the Linux title and lifecycle harness.
+- [ ] W7b — **Next.** Port the lifecycle harness and resource sampling. Qualify the combined build and affected Linux paths.
+- [ ] W8 — **Partial.** Qualify a clean Windows install, user flows and safe updates under the [release backlog](Port%20backlog.md#windows-release).
+- [x] W8a — Stage a [private media-free ZIP](Windows%20deployment.md#distribution), verify file digests and check the extracted importer and offline checker under Wine.
 
 ## Baseline and integration
 

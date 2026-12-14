@@ -120,7 +120,11 @@ int ssx3_world_audio_group_add(struct ssx3_world_audio_group_owner *owner,unsign
   if(member==15)return EINVAL;
   unsigned cluster;for(cluster=0;cluster<3;cluster++)if(g->clusters[cluster].event==event)break;
   int matched=cluster<3;
-  if(!matched){for(cluster=0;cluster<3&&g->clusters[cluster].count;cluster++);if(cluster==3)return ENOSPC;}
+  if(!matched){
+   cluster=0;
+   while(cluster<3&&g->clusters[cluster].count)++cluster;
+   if(cluster==3)return ENOSPC;
+  }
   int error=ssx3_sound_attachment_owner_retain(position->owner);if(error)return error;
   struct ssx3_world_audio_group_member *m=&g->members[member];
   m->position=position;m->position_owner=position->owner;m->volume=volume;m->cluster=(int32_t)cluster;

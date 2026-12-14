@@ -2,8 +2,8 @@
 
 The target is a native x64 Windows desktop build with the same private USA
 media, save formats and Vulkan renderer as [Linux](Native%20installation.md).
-The importer, host services and offline checker run under Wine. The full title
-remains guarded. The
+The full Windows title cross-links. The [private ZIP](#distribution) has passed
+offline checks under Wine. Native hardware qualification is open. The
 [checklist](Work%20checklist.md#windows-deployment) tracks delivery.
 
 ## Build and dependencies
@@ -21,7 +21,7 @@ Linux and Windows under Wine matched the sound filter results on main and worker
 threads. Both passed rounding, exception flags, aligned pool reuse, counter
 leases, frame waits, alarm cancellation and retirement, graphics queue timeout,
 fixed clocks, timer exhaustion and execution shutdown and reopen. Both Linux
-programs linked. Full title and native Windows evidence remain open.
+programs linked.
 
 The [offline checker and file component](../ports/xbox/native/README.md#offline-installation-check)
 share the [startup library](../ports/xbox/cmake/NativeStartup.cmake) with Linux.
@@ -78,6 +78,18 @@ across 75 and 332 frames respectively. Both reached end of stream and
 released their packets, codec, files and buffers. The check excludes audio,
 display and playback timing.
 
+## Audio output
+
+The [audio check](../ports/xbox/native/tests/test_audio_device.c) constructs
+the sound device through the normal process, settings, file and clock owners.
+It runs the graph and periodic game audio thread with the initialized output
+ring. [WASAPI](Windows%20host%20services.md#audio-and-movies) under Wine and
+PulseAudio on Linux both advanced accepted frames, stream read position and
+device time with a valid ring cursor, then shut down through the exit callbacks
+and repeated. Linux denied real-time priority and continued on the normal
+schedule. This covers the live endpoint with a cleared ring. Audible playback,
+device changes, underruns, sleep and music and movie timing need hardware checks.
+
 ## Acceptance order
 
 1. The [media provider](Windows%20host%20services.md#media-and-storage) produced
@@ -86,14 +98,14 @@ display and playback timing.
    truncation, corruption, existing and competing destinations, missing directory,
    staging cleanup and retry. Linux also covered a short write. Confirm native
    Windows build and filesystem behavior under W2a.
-2. Complete the other [host services](Windows%20host%20services.md). Port the
-   [lifecycle harness](../ports/xbox/native/tests/renderer_process.c), including
-   temporary storage, file identity, sysfs physical device checks and thread CPU measurements.
+2. Port the [lifecycle harness](../ports/xbox/native/tests/renderer_process.c)
+   and [resource sampling](../ports/xbox/scripts/native_resources.py), including
+   temporary storage, file identity, physical device checks and thread CPU time.
    Review all callers before a combined title and lifecycle build. Use optimized
    Debug, four jobs and audits off. Check affected Linux paths at the same checkpoint.
-3. Check direct XISO and package startup with `--check`, portable and user settings,
-   artwork and disposable save roots. Exercise numeric, clock, storage, renderer
-   and audio lifetimes separately. Offline checks end before the window opens.
+3. On native Windows, check disc and package startup with the offline checker,
+   both settings locations, artwork and disposable save roots. Exercise numeric,
+   clock, storage, renderer and audio lifetimes separately.
 4. Once authorized, qualify the installed candidate on real Windows hardware.
    Cover first launch, movies, menus, riding, pause, restart, save and Replay
    round trips, interrupted operations, return, close and relaunch. Compare timing
@@ -101,12 +113,18 @@ display and playback timing.
 
 ## Distribution
 
-The current install copies programs and optional artwork. For a versioned ZIP,
-stage the title, importer and offline checker separately from private media. Include required
-non-system DLLs including indirect dependencies, instructions, checksums and
-[notices](../ports/xbox/THIRD_PARTY.md). Review the exact FFmpeg configuration,
-source obligations and optional signing before distribution. Keep SDKs, GPU drivers,
-media, private packages, artwork, keys, saves, logs and debug symbols outside the ZIP.
+The [private x64 preview](../ports/xbox/native/README.md#windows-title-and-private-zip)
+contains the stripped optimized Debug title, importer, checker, SDL2, shared
+avcodec and avutil, checksums, [instructions](../ports/xbox/native/windows-README.txt),
+[notices](../ports/xbox/THIRD_PARTY.md) and matching FFmpeg source, configuration
+and build recipe. The [packager](../ports/xbox/scripts/windows_package.py)
+checks PE imports including those of the DLLs. The driver supplies Vulkan.
+The ZIP excludes private media, artwork, keys, saves and development tools.
+Extracted file digests matched. From a Unicode path under Wine, the packaged
+checker verified the USA disc with user settings and the package in portable
+mode. The packaged importer verified that package. The title was never launched.
+
+Review linked dependencies, source obligations and signing before distribution.
 On a clean standard-user machine without development tools, check prerequisites,
 missing dependencies, read-only install locations, relocation, update, rollback
 and removal while preserving user files. Record supported Windows and driver versions

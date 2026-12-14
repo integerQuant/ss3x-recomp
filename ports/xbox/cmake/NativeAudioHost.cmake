@@ -1,5 +1,9 @@
 set(SSX3_MINIAUDIO_DIR "" CACHE PATH "External pinned miniaudio 0.11.26 source")
-if(SSX3_MINIAUDIO_DIR)
+if(WIN32)
+  add_library(ssx3_native_audio_host STATIC EXCLUDE_FROM_ALL
+    "${SSX3_NATIVE_GAME_DIR}/native_audio_host_wasapi.c")
+  target_link_libraries(ssx3_native_audio_host PUBLIC ssx3_native_numeric PRIVATE avrt ole32 uuid)
+else()
   foreach(_input miniaudio.h miniaudio.c LICENSE)
     if(NOT EXISTS "${SSX3_MINIAUDIO_DIR}/${_input}")
       message(FATAL_ERROR "External miniaudio input missing: ${_input}")
@@ -62,10 +66,7 @@ if(TARGET ssx3_native_audio_host)
     "${SSX3_NATIVE_GAME_DIR}/native_audio_engine_graph.c")
   target_compile_features(ssx3_native_audio_engine PRIVATE c_std_11)
   target_include_directories(ssx3_native_audio_engine
-    PUBLIC "${SSX3_RUNTIME_DIR}/audio/native"
-    PRIVATE "${SSX3_MINIAUDIO_DIR}")
-  target_compile_definitions(ssx3_native_audio_engine PRIVATE
-    MA_NO_DECODING MA_NO_ENCODING MA_NO_RESOURCE_MANAGER MA_NO_NODE_GRAPH MA_NO_ENGINE)
+    PUBLIC "${SSX3_RUNTIME_DIR}/audio/native")
   target_link_libraries(ssx3_native_audio_engine
     PUBLIC ssx3_native_audio_core ssx3_native_audio_host)
   if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")

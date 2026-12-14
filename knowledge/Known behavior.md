@@ -5,6 +5,24 @@ reversible, including gameplay fixes. Record the original behavior, defect, chan
 and evidence; preserve original inputs and a Git path to revert. Unknown behavior
 still requires investigation before removing its guard.
 
+## Windows audio and title linkage
+
+The [engine](../ports/xbox/native/game/native_audio_engine.c) used miniaudio
+mutexes and could keep returning a stale input cursor after a host fault.
+It now uses pthread locks and propagates terminal device faults to the audio
+tick. The [WASAPI worker](Windows%20host%20services.md#audio-and-movies)
+commits only after successful submission. The [device checks](Windows%20deployment.md#audio-output)
+cover normal operation and reuse. Failed writes and endpoint loss still need
+hardware evidence.
+
+The Windows compiler flagged [player load](../ports/xbox/native/game/native_player_load.c)
+passing an unsigned outcome field as a signed progress pointer. The caller now
+copies the signed result into the outcome. The same build exposed redundant
+range and embedded array checks, an empty search loop and a label before a
+declaration. Payload length validation now uses the number of complete records.
+The other changes keep the existing branches. Windows and Linux titles linked
+cleanly. Gameplay was outside this check.
+
 ## Movie frame memory
 
 The [movie buffers](../ports/xbox/native/game/native_movie_frames.c) used
