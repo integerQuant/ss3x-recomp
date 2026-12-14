@@ -24,6 +24,10 @@ remain open. Preserve the private art and original comparison captures.
 
 [Draw, timing and audio repairs](../knowledge/Known%20behavior.md#draw-rejection-input-timing-and-sound-recovery)
 passed both builds and component checks. The racing stop remains unconfirmed.
+[Timed Autoload](../knowledge/Replay.md#timed-file-publication) now accepts
+validated files with compatible rider bindings. The [computer input](../knowledge/Known%20behavior.md#player-input)
+and [high-pass filter](../knowledge/Known%20behavior.md#software-voice-high-pass-filter)
+repairs need owner observation.
 
 ## Next checkpoint
 
@@ -32,8 +36,9 @@ character speech retries and World audio teardown. Test [disposable Replay slots
 Qualify [low-space handling](../knowledge/Implementation%20gaps.md#free-space-and-save-recovery)
 with disposable saves, including backup failures and return from Free More Blocks.
 Check [extended Replay rejection and retry](../knowledge/Known%20behavior.md#extended-replay-validation)
-with disposable files. Verify [timed publication](../knowledge/Replay.md#timed-file-publication)
-against the loaded roster before qualifying playback and exit.
+with disposable files, including Save Failed after a rejected capture.
+Verify [timed publication](../knowledge/Replay.md#timed-file-publication)
+with the loaded roster, busy retry, camera controls and exit.
 
 Compare a second race past tick 9,121 at 90 Hz, 1080p, no AA and a 400 FPS
 limit. Check `NATIVE_SIM_FAILURE`, moving object exits, shadows, combined
@@ -54,6 +59,6 @@ Check [Next Event](../knowledge/Known%20behavior.md#next-event-during-results-pl
 after timed playback with moving objects. Confirm a second race and cleanup.
 Separately let [automatic Replay](../knowledge/Known%20behavior.md#snow-jam-automatic-replay-camera)
 cross tick 3,441 and return to results. Compare flight and landings at both
-physics rates. Keep unsupported cameras, roster changes and timed
-Autoload guarded. Preserve the [Replay storage](../knowledge/Replay.md#replay-storage)
+physics rates. Keep unsupported cameras and incompatible roster changes
+guarded. Preserve the [Replay storage](../knowledge/Replay.md#replay-storage)
 guideline of 2–6 MiB. See L1 for host library differences.

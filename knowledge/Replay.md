@@ -44,9 +44,8 @@ section. It shares the leading save record and preserves every original byte.
 Timed slots always use exact extended lengths, so the original 512 KiB early
 prefix restore cannot precede timed format admission. The decoder checks the
 outer and nested headers, lengths, checksums and track digest before publishing
-either output. The outer roster and Autoload check still returns ENOTSUP for
-timed slots. The packet section alone cannot establish dictionary, snapshot
-or event consistency.
+either output. [Timed file publication](#timed-file-publication) also checks
+the nested frames and rider bindings before Autoload applies the prefix.
 
 Both native builds passed. CPU checks exercised missing and duplicate reads,
 roster changes, pause and tick rollover, cancellation, seek, trim and rollback.
@@ -63,9 +62,8 @@ PC12c adds the input part of a timed checkpoint. The regular recording frame
 marks the tick. The [schedule](../ports/xbox/native/game/native_gameplay_schedule.c)
 requires the completed Player suffix and paused row before capture. It checks
 the recording generation, step number, ordered roster, World count, legacy tick
-and pause offset against the last committed packet. The existing V1 snapshot
-guard still prevents timed recording. A V1 frame precedes the suffix and cannot
-supply the matching timed actor state.
+and pause offset against the last committed packet. A V1 frame precedes the suffix. Timed
+recording uses a separate checkpoint to capture matching actor state.
 
 The [input image](../ports/xbox/native/game/native_player_causal_replay.c)
 stores one reader per shared Source, port assignments, action bindings by
@@ -233,7 +231,7 @@ impacts by object handle and definition index. Failed recovery marks the game
 damaged. The restore scope remains held until cleanup completes. This path
 requires a quiescent Manager and closed physics domain. Runtime cancellation,
 populated imports, actor replacement, events and exact World reapplication
-remain unqualified. Autoload and ordinary recording stay guarded.
+remain unqualified.
 
 Both optimized builds and the isolated delivery, decoded input and signed
 storage checks passed. Reset accepts the larger timed buffer and restores
@@ -276,7 +274,7 @@ a checkpoint covering the entire new row. Gaps and missing checkpoints
 leave playback paused. The [timeline](../ports/xbox/native/game/native_replay_timeline.c)
 uses its existing restore and camera continuation for a supported transition.
 Human input for an owned recording goes through the physical packet writer
-once. The general live recording entry and timed Autoload remain closed.
+once. See [fresh timed recording](#fresh-timed-recording) for entry conditions.
 
 Both builds and isolated input, pose, World and signed storage checks passed
 with 36,000 row completions, 18,000 additional steps and one end boundary.
@@ -323,9 +321,16 @@ in a single row must share the pause offset.
 Both builds and isolated input delivery, AI and signed storage checks passed.
 Cases include a signed transfer round trip, missing inner frames in a sealed
 envelope, a pause change inside a row, reordered selections and mismatched
-rider types. Timed Autoload still returns unsupported after validation.
-Populated publication, events, camera controls, exit and return to recording
-need qualification before opening this path.
+rider types.
+
+Timed Autoload now accepts files that pass the full private decode. The
+reader matches Human count, selected slots, controller ports, character
+and scheme against the saved selections. It checks that each checkpoint
+can use the same computer riders and Mission assignment. Changes in which
+riders update still require a checkpoint at the transition. The course gets
+both participant words and the frame count from the nested file only after
+validation and cleanup succeed. Populated publication, busy retry, events,
+camera controls, exit and return to recording need owner qualification.
 
 ## Timed camera controls and file exit
 
@@ -398,8 +403,7 @@ start. It checks the human channels again after the new epoch, World and
 Player clock share the same input boundary. Only then can the first physical
 packet start a recording at Replay tick zero. Abort releases the schedule.
 A confirmed 90 Hz request can enter here automatically. A countdown that
-would replace the roster stays on the regular path. Timed file Autoload
-remains guarded before any save prefix mutation.
+would replace the roster stays on the regular path.
 
 Both builds and isolated input, pose and signed storage checks passed.
 The Replay component covered the original start transition, one and two

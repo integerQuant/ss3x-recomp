@@ -1265,8 +1265,15 @@ int ssx3_autoload_context_begin_read(struct ssx3_save_context_base *context,unsi
  if(e&&e!=EPIPE){*error=e;return 0;}
  return 1;
 }
-int ssx3_autoload_context_prepare_replay(struct ssx3_save_context_base *context,unsigned profile)
+static void capture_retire_child(struct ssx3_save_context_base *context,int operation,int cleanup)
 {
+ if(operation&&!context->capture_retirement.operation_error)context->capture_retirement.operation_error=operation;
+ if(cleanup&&!context->capture_retirement.cleanup_error)context->capture_retirement.cleanup_error=cleanup;
+ if(!context->replay_retire_error)context->replay_retire_error=operation?operation:cleanup;
+}
+int ssx3_autoload_context_prepare_replay(struct ssx3_save_context_base *context,unsigned profile,int *rejection)
+{
+ if(rejection)*rejection=0;
  if(!context||!context->manager||context->manager->kind!=SSX3_SAVE_MANAGER_REPLAY)return EINVAL;
  if(context->io_active)return EBUSY;
  if(!context->game||!context->game->replay)return ENODATA;
@@ -1278,7 +1285,16 @@ int ssx3_autoload_context_prepare_replay(struct ssx3_save_context_base *context,
   if(!context->replay_session){context->replay_retire_error=0;context->capture_retirement=(struct ssx3_native_save_retirement){0};}
   context->replay_session=1;
   void *copy=NULL;size_t size=0;
-  e=ssx3_native_replay_file_encode(context->game->replay,context->game,&copy,&size);if(e)return e;
+  e=ssx3_native_replay_file_encode(context->game->replay,context->game,&copy,&size);
+  if(e){
+   if(!rejection||!context->save_mode||context->record_kind!=1)return e;
+   if(e!=ENOSPC&&e!=ENOTSUP&&e!=ENODATA&&e!=EILSEQ&&e!=EBADMSG&&e!=ESTALE&&e!=ENOMEM)return e;
+   capture_retire_child(context,e,0);
+   struct ssx3_native_save_retirement out={0};
+   int closed=ssx3_autoload_context_replay_capture_retire_continue(context,&out);
+   if(closed||!out.completed||out.cleanup_error)return closed?closed:out.cleanup_error?out.cleanup_error:EBUSY;
+   *rejection=out.operation_error;return 0;
+  }
   if(!copy||!ssx3_replay_payload_valid(size)){free(copy);return EILSEQ;}
   context->prepared_write=copy;context->prepared_write_size=size;
   context->prepared_write_kind=SSX3_SAVE_MANAGER_REPLAY;context->prepared_write_profile=profile;
@@ -1299,7 +1315,7 @@ int ssx3_autoload_context_begin_write(struct ssx3_save_context_base *context,uns
   if(e){*error=ssx3_native_save_device_busy(context->manager->device)?EBUSY:e;return 0;}
  }
  if(kind==SSX3_SAVE_MANAGER_REPLAY){
-  int e=ssx3_autoload_context_prepare_replay(context,profile);if(e){*error=e;return 0;}
+  int e=ssx3_autoload_context_prepare_replay(context,profile,NULL);if(e){*error=e;return 0;}
  }else if(!context->prepared_write){
   const void *bytes=NULL;size_t size=0;
   size_t expected=kind==SSX3_SAVE_MANAGER_PROFILE?SSX3_GAME_SAVE_PROFILE_BYTES:SSX3_GAME_SAVE_SETTINGS_BYTES;
@@ -1624,12 +1640,6 @@ int ssx3_save_context_base_close_screens_continue(struct ssx3_save_context_base 
 int ssx3_save_context_base_close_screens(struct ssx3_save_context_base *base,int *error)
 {return ssx3_autoload_context_close_screens(base,error);}
 
-static void capture_retire_child(struct ssx3_save_context_base *context,int operation,int cleanup)
-{
- if(operation&&!context->capture_retirement.operation_error)context->capture_retirement.operation_error=operation;
- if(cleanup&&!context->capture_retirement.cleanup_error)context->capture_retirement.cleanup_error=cleanup;
- if(!context->replay_retire_error)context->replay_retire_error=operation?operation:cleanup;
-}
 int ssx3_autoload_context_replay_capture_retire_continue(struct ssx3_save_context_base *context,struct ssx3_native_save_retirement *out)
 {
  if(!out)return EINVAL;*out=(struct ssx3_native_save_retirement){0};if(!context)return EINVAL;

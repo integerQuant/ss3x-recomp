@@ -109,10 +109,9 @@ the branch and the caller that receives the result.
 
 - The [Replay reader](../ports/xbox/native/game/native_replay_file.c) tries
   the Xbox decoder when the native header decoder returns `ENOTSUP`. Loading
-  can still succeed. A [timed slot](Replay.md#physical-input-track) takes a
-  different path. Even after successful checks, the reader returns `ENOTSUP`
-  and [Autoload](../ports/xbox/native/game/native_autoload_state_stream.c)
-  leaves the leading state unapplied.
+  can still succeed. [Timed Autoload](Replay.md#timed-file-publication)
+  now checks the saved riders and every checkpoint before applying state.
+  The end-to-end load and return still need qualification.
 - The [gameplay scheduler](../ports/xbox/native/game/native_gameplay_schedule.c)
   converts several busy results to `ENOTSUP` when handing off a frame. Identify
   which operation was busy before changing input, contact or actor handling.
@@ -135,8 +134,11 @@ Two saved failures reported error 95 at different stages.
 - **Tick 1,856.** Input had completed. The first rider was in the fifth pose
   stage. Scene translation could only succeed or report missing data.
   [Second-phase physics](../ports/xbox/native/game/native_player_physics_frame.c)
-  could propagate error 95 through modes 0, 1, 2 or 4. The log identifies
-  neither the mode nor the failing operation.
+  could propagate error 95 through modes 0, 1, 2 or 4. All four can reach
+  collision and course-trigger camera dispatch. That build rejected some
+  [Snow Jam camera selections](Known%20behavior.md#snow-jam-automatic-replay-camera).
+  The log lacks the mode, position and selected camera. It cannot identify
+  the failing operation.
 
 All 1,214 primary and 166 secondary paths in the 50 populated World path
 records have segments. An empty [track candidate](Riders%20and%20world.md#track-candidate-admission)
@@ -198,7 +200,8 @@ with that selection would return error 95. The [map](../ports/xbox/native/game/n
 and [challenge choices](../ports/xbox/native/game/native_gameplay_choice.c)
 start these events on courses 14–16. Their [initial requests](../ports/xbox/native/game/native_course_requests.c)
 exclude those stations. A later station load with the selection still active
-remains unproven.
+remains unproven. The Xbox reader consumes a version word and path counts
+immediately. An empty record has no decoded graph to publish.
 
 The 49 metadata records contained 4,000 world programs with 18,815 native
 call instructions across 73 [dispatch entries](../ports/xbox/native/game/native_wscript_native_actor.c).

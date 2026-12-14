@@ -165,6 +165,26 @@ an invalid input run with a valid checksum, a missing script reference,
 trailing compressed data, a padded file and reuse after rejection. They
 exercise file structure. Live restoration and timed playback remain open.
 
+## Timed Replay loading
+
+The port adds timed recordings to the Xbox Replay flow. Autoload used to
+reject every timed slot after decoding it. Its header reader also lacked
+a success path to supply the course with the participant selections.
+[Timed file publication](Replay.md#timed-file-publication) now returns
+the validated metadata and checks that the saved riders can use one
+course roster. The live loader still verifies the actual Player objects
+before it replaces a recording. Isolated storage checks passed for mismatched
+ports, changed computer assignments and swapped Mission controls. No populated
+run has been qualified.
+
+A failed encode could also leave frames on loan and interrupt gameplay.
+The [save manager](../ports/xbox/native/game/native_save_manager.c) now
+shows the existing Save Failed dialog for oversized, inconsistent or
+unsupported recordings once capture cleanup finishes. This happens before
+the selected slot can be removed or replaced. The capture keeps the operation
+error. Cleanup errors still propagate. Both builds and signed storage passed.
+Dialog recovery and a second save need an owner run.
+
 ## Software voice high-pass filter
 
 The Xbox sound event has separate low-pass and high-pass cutoffs. A positive
@@ -1209,6 +1229,14 @@ the constructor's initial submode. Native dispatch now preserves the read and
 decline order. Read failures remain errors; reporting distinguishes them from
 consumer failures and names the actual Player selection and physics submode.
 The latest captured NPC stop remains unattributed between its possible child paths.
+
+The Xbox computer reader clears the packet and updates its target before
+dispatch. The 90 Hz [computer input reader](../ports/xbox/native/game/native_player_computer_input.c)
+could reject the empty packet in the initial submode or when a held decision
+crossed into an undispatched submode. It now preserves the empty packet
+through encoding and playback comparison. Unknown packet bits still fail.
+The isolated AI check passed for empty packets and invalid bits.
+The older Snow Jam input failure predates this code.
 
 Shutdown previously folded GameModule and worker-manager operation errors into a
 single result, which title retirement could report as cleanup failure. Native

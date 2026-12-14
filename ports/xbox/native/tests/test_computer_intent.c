@@ -6,7 +6,7 @@
 #define FIELD(s,w) (((UINT32_C(1)<<(w))-1u)<<(s))
 int ssx3_test_computer_intent(void)
 {
- static const struct ssx3_replay_input_record references[14]={
+ static const struct ssx3_replay_input_record references[15]={
   {FIELD(12,8)|FIELD(20,6)|FIELD(26,6),FIELD(0,6)|FIELD(6,6)},
   {FIELD(12,6)|FIELD(18,6)|FIELD(24,6),FIELD(0,6)|FIELD(6,6)},
   {FIELD(12,3)|FIELD(15,6)|FIELD(21,6),FIELD(0,6)|FIELD(6,6)},
@@ -16,10 +16,10 @@ int ssx3_test_computer_intent(void)
   {FIELD(12,6),0},
   {FIELD(12,5)|FIELD(17,8)|FIELD(25,6),FIELD(0,6)|FIELD(6,6)},
   {FIELD(12,2),0},{0,0},{FIELD(12,6),0},{FIELD(12,2)|FIELD(14,6),0},
-  {FIELD(12,3)|FIELD(15,8)|FIELD(23,6),0},{0,0}
+  {FIELD(12,3)|FIELD(15,8)|FIELD(23,6),0},{0,0},{0,0}
  };
  struct ssx3_player_computer_intent intent,unchanged_intent;struct ssx3_replay_input_record packet,unchanged_packet;
- for(int32_t mode=0;mode<14;mode++){
+ for(int32_t mode=0;mode<15;mode++){
   memset(&intent,0xa5,sizeof intent);
   if(ssx3_player_computer_intent_decode(mode,&references[mode],&intent))return 0;
   if(ssx3_player_computer_intent_encode(mode,&intent,&packet)||memcmp(&packet,&references[mode],sizeof packet))return 0;
@@ -45,7 +45,7 @@ int ssx3_test_computer_intent(void)
  if(ssx3_player_computer_intent_decode(0,&packet,&intent)!=ENOTSUP||memcmp(&intent,&unchanged_intent,sizeof intent))return 0;
  packet=(struct ssx3_replay_input_record){0,UINT32_C(0x80000000)};
  if(ssx3_player_computer_intent_decode(0,&packet,&intent)!=ENOTSUP||memcmp(&intent,&unchanged_intent,sizeof intent))return 0;
- packet=(struct ssx3_replay_input_record){0,0};
+ packet=(struct ssx3_replay_input_record){0,1};
  if(ssx3_player_computer_intent_decode(14,&packet,&intent)!=ENOTSUP||memcmp(&intent,&unchanged_intent,sizeof intent))return 0;
  if(ssx3_player_computer_intent_decode(-1,&packet,&intent)!=ENOTSUP||memcmp(&intent,&unchanged_intent,sizeof intent))return 0;
  unchanged_packet=(struct ssx3_replay_input_record){0x12345678u,0x9abcdef0u};
@@ -65,9 +65,12 @@ int ssx3_test_computer_intent(void)
  if(ssx3_player_computer_intent_encode(5,&intent,&packet)!=EINVAL||memcmp(&packet,&unchanged_packet,sizeof packet))return 0;
  memset(&intent,0,sizeof intent);intent.buttons[0]=1;packet=unchanged_packet;
  if(ssx3_player_computer_intent_encode(9,&intent,&packet)!=EINVAL||memcmp(&packet,&unchanged_packet,sizeof packet))return 0;
- memset(&intent,0,sizeof intent);packet=unchanged_packet;
- if(ssx3_player_computer_intent_encode(14,&intent,&packet)!=ENOTSUP||memcmp(&packet,&unchanged_packet,sizeof packet))return 0;
- if(ssx3_player_computer_intent_encode(-1,&intent,&packet)!=ENOTSUP||memcmp(&packet,&unchanged_packet,sizeof packet))return 0;
+ if(ssx3_player_computer_intent_encode(14,&intent,&packet)!=EINVAL||memcmp(&packet,&unchanged_packet,sizeof packet))return 0;
+ if(ssx3_player_computer_intent_encode(-1,&intent,&packet)!=EINVAL||memcmp(&packet,&unchanged_packet,sizeof packet))return 0;
+ memset(&intent,0,sizeof intent);
+ if(ssx3_player_computer_intent_encode(-1,&intent,&packet)||packet.first||packet.second)return 0;
+ if(ssx3_player_computer_intent_decode(-1,&packet,&intent))return 0;
+ packet=unchanged_packet;
  if(ssx3_player_computer_intent_encode(0,NULL,&packet)!=EINVAL||memcmp(&packet,&unchanged_packet,sizeof packet))return 0;
  if(ssx3_player_computer_intent_encode(0,&intent,NULL)!=EINVAL)return 0;
  memcpy(&intent,&unchanged_intent,sizeof intent);

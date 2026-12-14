@@ -909,7 +909,11 @@ int ssx3_native_save_manager_update(struct ssx3_native_save_manager *m)
   if(m->callbacks_installed&&ssx3_native_save_device_mounted(m->device,m->applied_device)){
    if(manager_busy(m))return 0;
    int replay=m->kind==SSX3_SAVE_MANAGER_REPLAY,local=ssx3_native_save_device_local(m->device);
-   if(replay){int e=ssx3_autoload_context_prepare_replay(m->context,m->profile);if(e)return save_error(m,e);}
+   if(replay){
+    int rejection=0,e=ssx3_autoload_context_prepare_replay(m->context,m->profile,&rejection);
+    if(e)return save_error(m,e);
+    if(rejection)return ssx3_native_save_manager_dispatch(m,0x14);
+   }
    if(local||(replay&&m->payload_size>SSX3_REPLAY_LEGACY_BYTES)){
     int e=ssx3_native_save_manager_refresh_capacity(m,m->applied_device);if(e)return e;
     if(m->capacity_error[m->applied_device])return ssx3_native_save_manager_dispatch(m,0x14);

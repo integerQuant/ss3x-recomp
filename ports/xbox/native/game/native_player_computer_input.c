@@ -1001,14 +1001,13 @@ static int computer_read_legacy(struct ssx3_player *p,struct ssx3_replay_input_r
  struct ssx3_player_computer *c=(struct ssx3_player_computer *)p;
  struct ssx3_player_manager *m=p->manager_owner;
  if(!m->gameplay||!m->gameplay->process||!m->gameplay->process->player.computer_tuning_prepared)return ENODATA;
- /* Source 21740 leaves out-of-range submodes undispatched. */
- int32_t mode=p->physics.submode;
  struct ssx3_player_reset_services s={0};int e=ssx3_player_manager_course_reset_inputs(m,&s);if(e)return e;
  const float *t=m->gameplay->process->player.computer_tuning;float target;
  *packet=(struct ssx3_replay_input_record){0};
  e=update_target(p,&s,t,&target);if(e)return e;
  float limit=ssx3_native_pc24_div_store(ssx3_native_pc24_load_extended(t[81]),60.0f);
  p->reset.value_36c=approach(p->reset.value_36c,target,limit);
+ int32_t mode=p->physics.submode;
  if(mode==0){e=mode_zero(c,&s,m->gameplay->process,t,packet);if(e)return e;}
  if(mode==6){e=start_packet(c,&s,t,packet,1);if(e)return e;}
  if(mode==1){e=mode_one(c,&s,&m->gameplay->process->player,packet);if(e)return e;}
@@ -1045,12 +1044,16 @@ struct intent_row {const struct intent_field *fields;unsigned count;};
 #define IR(n) {intent##n,sizeof intent##n/sizeof *intent##n}
 static const struct intent_row intent_rows[]={IR(0),IR(1),IR(2),IR(3),IR(4),IR(5),IR(6),IR(7),IR(8),{0},IR(10),IR(11),IR(12),{0}};
 #undef IR
+static const struct intent_row *intent_fields(int32_t mode)
+{
+ static const struct intent_row empty={0};
+ return (uint32_t)mode<sizeof intent_rows/sizeof *intent_rows?&intent_rows[mode]:&empty;
+}
 int ssx3_player_computer_intent_decode(int32_t mode,const struct ssx3_replay_input_record *packet,struct ssx3_player_computer_intent *intent)
 {
  if(!packet||!intent)return EINVAL;
- if((uint32_t)mode>=sizeof intent_rows/sizeof *intent_rows)return ENOTSUP;
  struct ssx3_player_computer_intent value_out={0};
- const struct intent_row *row=&intent_rows[mode];uint32_t known[2]={0,0},words[2]={packet->first,packet->second};
+ const struct intent_row *row=intent_fields(mode);uint32_t known[2]={0,0},words[2]={packet->first,packet->second};
  for(unsigned i=0;i<row->count;i++){const struct intent_field *f=&row->fields[i];uint32_t mask=(1u<<f->width)-1u;
   uint32_t value=(words[f->word]>>f->shift)&mask;known[f->word]|=mask<<f->shift;
   if(f->kind==INTENT_BUTTON)value_out.buttons[f->index]=(uint8_t)value;
@@ -1062,8 +1065,8 @@ int ssx3_player_computer_intent_decode(int32_t mode,const struct ssx3_replay_inp
 }
 int ssx3_player_computer_intent_encode(int32_t mode,const struct ssx3_player_computer_intent *intent,struct ssx3_replay_input_record *packet)
 {
- if(!intent||!packet)return EINVAL;if((uint32_t)mode>=sizeof intent_rows/sizeof *intent_rows)return ENOTSUP;
- const struct intent_row *row=&intent_rows[mode];unsigned buttons=0,axes=0,selection=0,direction=0;
+ if(!intent||!packet)return EINVAL;
+ const struct intent_row *row=intent_fields(mode);unsigned buttons=0,axes=0,selection=0,direction=0;
  for(unsigned i=0;i<row->count;i++){const struct intent_field *f=&row->fields[i];
   if(f->kind==INTENT_BUTTON)buttons|=1u<<f->index;
   else if(f->kind==INTENT_AXIS)axes|=1u<<f->index;
@@ -1317,8 +1320,7 @@ int ssx3_player_computer_read_input(struct ssx3_player *p,struct ssx3_replay_inp
   if(r->submode!=p->physics.submode){
    int32_t mode=p->physics.submode;struct ssx3_replay_input_record next={0};
    struct ssx3_player_computer *c=(struct ssx3_player_computer *)p;
-   if(mode==3||mode==9||mode==10||mode==11||mode==12||mode==13){c->value_e98=0.0f;*packet=next;return 0;}
-   if(mode!=0&&mode!=1&&mode!=2&&mode!=4&&mode!=5&&mode!=6&&mode!=7&&mode!=8)return ENOTSUP;
+   if(mode==3||(uint32_t)mode>8u){c->value_e98=0.0f;*packet=next;return 0;}
    struct ssx3_player_reset_services s={0};e=ssx3_player_manager_course_reset_inputs(m,&s);if(e){r->error=e;return e;}
    if(!m->gameplay||!m->gameplay->process){r->error=ENODATA;return ENODATA;}
    struct ssx3_player_process *process=&m->gameplay->process->player;
