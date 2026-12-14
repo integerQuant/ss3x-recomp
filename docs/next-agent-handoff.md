@@ -7,6 +7,14 @@ and [plan](../knowledge/Development%20plan.md). The owner handles gameplay.
 Handle frontend work personally. Menu passes are complete. Preserve media,
 saves, installed title, recovery archives and unrelated sky notes. Local commits only.
 
+## Repository organization
+
+Main owns [repository cleanup](../knowledge/Port%20backlog.md#repository-organization).
+The [subsystem manifests and lifecycle checks](../knowledge/Architecture.md#build-and-verification)
+build on Linux. Keep shared source paths stable while the Windows agent
+qualifies the preview. Next, trace unused public functions and data through
+all build variants, including tools and callback tables.
+
 ## Windows deployment
 
 The Windows machine agent takes over from `v0.2.0`. See the

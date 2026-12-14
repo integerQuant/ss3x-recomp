@@ -1,0 +1,45 @@
+set(timed_input
+  "${SSX3_NATIVE_GAME_DIR}/native_input_delivery.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_player_domain_timing.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_player_causal_input.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_player_causal_replay.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_player_ai_timing.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_player_impact_replay.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_replay_timed_state.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_replay_timed_seek.c"
+)
+
+set(replay
+  "${SSX3_NATIVE_GAME_DIR}/native_replay_frames.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_replay_file.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_replay_file_codec.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_replay_original.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_replay_original_actors.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_replay_original_codec.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_replay_original_file.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_replay_original_wscript.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_gameplay_module_replay.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_gameplay_snapshot_prefix.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_grid_basic_replay.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_grid_basic_replay_prefix.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_grid_child1_replay.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_player_focus_replay.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_replay_snapshot.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_replay_restore.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_replay_owner.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_replay_timing.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_replay_timeline.c"
+)
+
+set(player_replay
+  "${SSX3_NATIVE_GAME_DIR}/native_player_replay_prefix.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_player_replay_hints.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_player_replay_aux.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_replay_original_player_aux.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_replay_original_players.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_player_replay_track.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_player_replay_submodes.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_player_replay.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_player_manager_replay.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_player_effect_replay.c"
+)

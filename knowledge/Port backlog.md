@@ -107,9 +107,10 @@ The [implementation gap audit](Implementation%20gaps.md) distinguishes native co
 
 ## Repository organization
 
-- [ ] ORG1 — Group the [title source list](../ports/xbox/cmake/NativeTitleSources.cmake) by subsystem. Compare resolved source membership, duplicates and ordering on both platforms before changing paths.
-- [ ] ORG2 — Separate the [group audio harness](../ports/xbox/native/tests/test_group_audio.c) by responsibility. Trace its included probes, shared state, setup and teardown before extracting independent checks.
-- [ ] ORG3 — Review unused functions and data within each subsystem. Check conditional builds, callback tables, generated inputs and offline tools before retiring code. Preserve behavior and recovery history.
+- [x] ORG1 — Group the [title source list](../ports/xbox/cmake/NativeTitleSources.cmake) by subsystem. See [build verification](Work%20checklist.md#baseline-and-integration).
+- [x] ORG2 — Separate the [group audio harness](../ports/xbox/native/tests/test_group_audio.c) by responsibility. Keep stateful probes with the fixture owner and compile independent sound checks separately.
+- [ ] ORG3 — **Partial.** Private helper review covered the game and group audio driver. Check exported functions and data against conditional builds, callback tables, generated inputs and offline tools.
+- [ ] ORG4 — Coordinate source directory moves with the Windows agent. Start with a subsystem whose include paths and build consumers can be reviewed together. Preserve source membership and link order.
 
 ## Release preparation
 

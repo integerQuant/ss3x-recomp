@@ -73,7 +73,9 @@ See [native installation](Native%20installation.md) for usage and evidence limit
 ## Baseline and integration
 
 - [x] B0a — Map [source entry points](Architecture.md#code-map), review explicit build membership and separate the Windows handoff from shared integration.
-- [ ] B0b — Organize source selection and lifecycle checks by subsystem under the [repository backlog](Port%20backlog.md#repository-organization). Coordinate shared path changes with the Windows agent.
+- [x] B0b — Organize [game source lists and lifecycle checks](Architecture.md#build-and-verification). Both platform settings resolve the same 1,050 game sources in their original order. The Linux title and lifecycle harness link. No runtime or Windows build verification for this change.
+- [x] B0c — Remove unused private helpers in abort text, sound cancellation and the mission probe. The two Linux game objects retain identical instructions and relocation records.
+- [ ] B0d — Continue the [unused code review](Port%20backlog.md#repository-organization) across shared interfaces. Coordinate source path changes with the Windows agent.
 
 - [x] B1 — Canonical runtime, harness and tooling preserved in Git.
 - [x] B2 — Machine context, private paths and history separated from tracked source.

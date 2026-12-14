@@ -14,7 +14,6 @@ static const struct ssx3_native_glyph *glyph(const struct ssx3_native_abort_font
 }
 static float f32(int32_t x){return ssx3_native_original_i32_f32(x);}
 static float mul(float a,float b){return ssx3_native_original_mul_f32(a,b);}
-static float add(float a,float b){return ssx3_native_original_add_f32(a,b);}
 static float sub(float a,float b){return ssx3_native_original_sub_f32(a,b);}
 static float muladd(float a,float b,float c){return ssx3_native_original_mul_add_f32(a,b,c);}
 static float muladd2(float a,float b,float c,float d)

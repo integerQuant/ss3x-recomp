@@ -176,11 +176,6 @@ static int abort_launch_continue(struct ssx3_native_sound_context *sound,struct 
  if(!out->completed&&out->cleanup_error&&!owner->launch_cancel.cleanup_error)owner->launch_cancel.cleanup_error=out->cleanup_error;
  return out->completed?out->cleanup_error:error?error:unlock?unlock:EBUSY;
 }
-static int abort_launch(struct ssx3_native_sound_context *sound,struct ssx3_sound_player_special *owner,int *done)
-{
- if(!done)return EINVAL;*done=0;struct ssx3_sound_cancel_outcome out={0};
- int e=abort_launch_continue(sound,owner,&out);*done=(int)out.completed;return out.operation_error?out.operation_error:e;
-}
 int ssx3_sound_delayed_cue_abort_continue(struct ssx3_native_sound_context *sound,struct ssx3_sound_cancel_outcome *out)
 {
  if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};

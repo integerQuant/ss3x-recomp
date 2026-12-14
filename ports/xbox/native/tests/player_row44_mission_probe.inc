@@ -29,10 +29,10 @@ static int row44_mission_snapshot_open(struct row44_mission_snapshot *s,struct s
  while(i<n&&(uint32_t)s->nodes[i]->section==category)s->removed[i++]=1;
  return 0;
 }
-static int row44_mission_snapshot_equal(const struct row44_mission_snapshot *s,struct ssx3_wscript_mission_node *head,int retired)
+static int row44_mission_check_survivors(const struct row44_mission_snapshot *s,struct ssx3_wscript_mission_node *head)
 {
  for(size_t i=0;i<s->count;i++){
-  if(retired&&s->removed[i])continue;
+  if(s->removed[i])continue;
   if(head!=s->nodes[i])return EIO;
   head=head->next;
  }
@@ -73,22 +73,13 @@ static int row44_mission_probe_open(struct row44_mission_probe *probe,struct ssx
  return 0;
 fail:row44_mission_probe_close(probe);return e;
 }
-static int row44_mission_probe_borrowed(struct row44_mission_probe *probe,struct ssx3_wscript_process *p)
-{
- if(!probe||!probe->metadata||!p||!p->paired_section_borrowers[probe->category])return ENODATA;
- int e=ssx3_wscript_retire_category(p,probe->category);if(e!=EBUSY)return e?e:EIO;
- struct ssx3_wscript_mission_node *heads[3]={p->mission_standby,p->mission_active,p->mission_pending};
- for(unsigned i=0;i<3;i++){e=row44_mission_snapshot_equal(&probe->lists[i],heads[i],0);if(e)return e;}
- struct ssx3_grid_metadata_slot *slot=&p->map_process->parent->metadata.slots[probe->category];
- return slot->value==probe->metadata&&p->map_process->sections.slots[probe->category]?0:EIO;
-}
 static int row44_mission_probe_retire(struct row44_mission_probe *probe,struct ssx3_wscript_process *p)
 {
  if(!probe||!probe->metadata||!p)return EINVAL;
  if(p->paired_section_borrowers[probe->category])return EBUSY;
  int e=ssx3_wscript_retire_category(p,probe->category);if(e)return e;
  struct ssx3_wscript_mission_node *heads[3]={p->mission_standby,p->mission_active,p->mission_pending};
- for(unsigned i=0;i<3;i++){e=row44_mission_snapshot_equal(&probe->lists[i],heads[i],1);if(e)return e;}
+ for(unsigned i=0;i<3;i++){e=row44_mission_check_survivors(&probe->lists[i],heads[i]);if(e)return e;}
  struct ssx3_grid_metadata_slot *slot=&p->map_process->parent->metadata.slots[probe->category];
  if(slot->value||slot->state||p->map_process->sections.slots[probe->category])return EIO;
  if(probe->loan.owner!=probe->metadata||!probe->loan.data||*probe->loan.data!=probe->first_byte)return EIO;

@@ -1,0 +1,123 @@
+set(gameplay_sound
+  "${SSX3_NATIVE_GAME_DIR}/native_sound_startgate.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_sound_mode_start.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_sound_startgate_speech.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_sound_countdown_music.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_sound_script_music.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_sound_gameplay_queries.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_sound_gameplay_mode.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_sound_gameplay_begin_tail.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_sound_scene_consumers.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_sound_gameplay_events.c"
+)
+
+set(audio_engine
+  "${SSX3_NATIVE_GAME_DIR}/native_audio_bank_notify.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_audio_bank_rate.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_audio_bank_remove.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_audio_bank_voice.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_audio_banks_config.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_audio_buffers.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_audio_config_parser.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_audio_eaxa.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_audio_event.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_audio_frontend_bank.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_audio_frontend_rate.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_audio_frontend_voice.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_audio_gain_channel.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_audio_hardware_filter.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_audio_hardware_gain.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_audio_instrument_ranges.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_audio_layer.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_audio_highpass.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_audio_lowpass.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_audio_master_gain.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_audio_output_owner.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_audio_output_ring.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_audio_pt07.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_audio_random.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_audio_settings_numeric.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_audio_stream_registry.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_audio_thread.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_audio_tick_list.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_audio_tick_owner.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_audio_voice_pool.c"
+)
+
+set(frontend_audio
+  "${SSX3_NATIVE_GAME_DIR}/native_frontend_sequence.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_frontend_sound.c"
+)
+
+set(player_sound
+  "${SSX3_NATIVE_GAME_DIR}/native_sound_player_special.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_sound_player_stop.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_sound_spatial.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_speech_player_entity.c"
+)
+
+set(audio_stream
+  "${SSX3_NATIVE_GAME_DIR}/native_high_stream.c"
+)
+
+set(voice_query
+  "${SSX3_NATIVE_GAME_DIR}/native_manual_voice_query.c"
+)
+
+set(movies_and_music
+  "${SSX3_NATIVE_GAME_DIR}/native_movie_audio.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_movie_clock.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_movie_image.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_movie_owner.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_music_chunks.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_music_config_file.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_music_context.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_music_header.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_music_pan.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_music_pitch.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_music_player_name.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_music_rate.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_music_song.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_music_stream.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_audio_microtalk.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_music_voice.c"
+)
+
+set(sound
+  "${SSX3_NATIVE_GAME_DIR}/native_software_output.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_sound_clock.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_sound_context.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_sound_device.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_sound_effect_graph.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_sound_effect_reset.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_sound_event_owner.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_sound_inherited.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_sound_loader.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_sound_master_settings.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_sound_midi_tick.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_sound_process.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_sound_object_records.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_sound_gameplay_frame.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_sound_sequence.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_sound_speech.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_sound_streams.c"
+)
+
+set(speech
+  "${SSX3_NATIVE_GAME_DIR}/native_speech_archive.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_speech_banks.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_speech_config.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_speech_directory.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_speech_events.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_speech_headers.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_speech_random.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_speech_schedule.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_speech_selection.c"
+)
+
+set(world_audio
+  "${SSX3_NATIVE_GAME_DIR}/native_world_audio_triggers.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_world_audio_group.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_world_audio_event.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_world_audio_crowd.c"
+)

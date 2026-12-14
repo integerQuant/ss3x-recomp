@@ -11,6 +11,6 @@ Vulkan is the only rendering/presentation backend.
 Use the [source map](../../knowledge/Architecture.md#code-map) to find
 implementation entry points. [NativeTitle.cmake](cmake/NativeTitle.cmake)
 assembles the executable and service targets. [NativeTitleSources.cmake](cmake/NativeTitleSources.cmake)
-lists the game object sources.
+orders the [game sources by subsystem](cmake/title).
 Read [AGENTS](../../AGENTS.md), the [knowledge vault](../../knowledge/Home.md),
 [native reference](native/README.md) and [attribution](THIRD_PARTY.md).

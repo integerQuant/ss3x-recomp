@@ -218,7 +218,7 @@ static int player_world_audio_retirement_probe(struct player_speech_fixture *f,s
     * retirement and the actual audio worker's physical voice retirement. */
    size_t refs=atomic_load_explicit(&owner->attachment_owner.references,memory_order_acquire);
    if(refs<2||monitor->mode!=1||monitor->handle!=handle||monitor->attachment_owner!=&owner->attachment_owner){error=EIO;goto cleanup;}
-   error=group_wait_effect_retired(sound,handle);if(error)goto cleanup;
+   error=ssx3_test_group_wait_effect_retired(sound,handle);if(error)goto cleanup;
    if(monitor->mode!=1||monitor->handle!=handle||monitor->attachment_owner!=&owner->attachment_owner||
       atomic_load_explicit(&owner->attachment_owner.references,memory_order_acquire)!=refs){error=EIO;goto cleanup;}
    struct ssx3_sound_monitor_outcome outcome={0};

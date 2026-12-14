@@ -55,13 +55,20 @@ points and the services they use.
 ### Build and verification
 
 [NativeTitle.cmake](../ports/xbox/cmake/NativeTitle.cmake) assembles the title,
-lifecycle harness and service targets. Check the [game source list](../ports/xbox/cmake/NativeTitleSources.cmake)
-and the relevant service module before changing source membership. For example,
+lifecycle harness and service targets. Add game objects to an existing list
+in the [subsystem manifests](../ports/xbox/cmake/title). The [source index](../ports/xbox/cmake/NativeTitleSources.cmake)
+combines those lists in link order on Linux and Windows. Add a new list to
+the index once. Check the relevant service module for separate targets.
+For example,
 [display](../ports/xbox/cmake/NativeDisplay.cmake) and [audio](../ports/xbox/cmake/NativeAudioHost.cmake)
 each select their own sources.
 
 The [lifecycle harness](../ports/xbox/native/tests/renderer_process.c) and
 [component checks](../ports/xbox/native/tests) share production services.
+The [group audio driver](../ports/xbox/native/tests/test_group_audio.c) owns the
+player and sound fixtures through shutdown. Its [probe files](../ports/xbox/native/tests/group_audio)
+share those private types and state through ordered includes. The [sound checks](../ports/xbox/native/tests/group_audio/sound.c)
+compile separately and borrow their inputs from the caller.
 The [validation wrapper](../ports/xbox/scripts/validate_native.py) builds and
 records the selected target. [Build tool tests](../tests/test_build_tools.py)
 cover Python tooling separately. See the [build reference](../ports/xbox/native/README.md)
