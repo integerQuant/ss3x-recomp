@@ -66,6 +66,33 @@ int ssx3_native_save_directory_enumerate(struct ssx3_native_save_directory *dire
  if(closedir(stream)&&!error)error=errno;
  return error;
 }
+int ssx3_native_save_directory_url(struct ssx3_native_save_directory *directory,char *url,size_t capacity)
+{
+ if(!directory||!url||capacity<8)return EINVAL;
+ char link[64],path[PATH_MAX+1];
+ snprintf(link,sizeof link,"/proc/self/fd/%d",directory->fd);
+ ssize_t n=readlink(link,path,sizeof path);
+ if(n<0)return errno;
+ if((size_t)n>=sizeof path)return ENAMETOOLONG;
+ if(!n||path[0]!='/')return EINVAL;
+ path[n]=0;
+ struct stat opened,current;
+ if(fstat(directory->fd,&opened)||stat(path,&current))return errno;
+ if(opened.st_dev!=current.st_dev||opened.st_ino!=current.st_ino)return ESTALE;
+ static const char hex[]="0123456789ABCDEF";
+ memcpy(url,"file://",7);size_t used=7;
+ for(ssize_t i=0;i<n;i++){
+  unsigned char c=path[i];
+  if((c>='0'&&c<='9')||(c>='A'&&c<='Z')||(c>='a'&&c<='z')||strchr("/-._~",c)){
+   if(capacity-used<2)return ENAMETOOLONG;
+   url[used++]=(char)c;
+  }else{
+   if(capacity-used<4)return ENAMETOOLONG;
+   url[used++]='%';url[used++]=hex[c>>4];url[used++]=hex[c&15];
+  }
+ }
+ url[used]=0;return 0;
+}
 int ssx3_native_save_directory_capacity(struct ssx3_native_save_directory *directory,
  uint64_t *unit_bytes,uint64_t *available_units)
 {

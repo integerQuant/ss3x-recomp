@@ -119,8 +119,6 @@ the branch and the caller that receives the result.
 - [Avalanche registration](../ports/xbox/native/game/native_avalanche_definition.c)
   refuses a 257th definition to protect a 256-entry table. Establish what
   supplied the extra definition before changing that limit.
-- [Free More Blocks](#free-space-and-save-recovery) reaches a missing host
-  action. The original menu choice and its consumer are both known.
 
 ### Snow Jam failures
 
@@ -164,26 +162,12 @@ in State 6 or 7 has been established.
 
 ## Free space and save recovery
 
-Source review identified two capacity errors and one missing menu action.
-None has been reproduced in a running title.
-
-- **Replay overwrite.** For an extended Replay, the [save manager](../ports/xbox/native/game/native_save_manager.c)
-  deducts the existing slot from the required space. The native [device](../ports/xbox/native/game/native_save_device.c)
-  keeps that slot while it writes the replacement. With backups enabled,
-  [publication](../ports/xbox/native/game/native_save_storage.c) also copies
-  the old payload before rotating backups. Replacing a 4 MiB Replay with
-  another of equal size passes the size comparison with zero free blocks.
-  The write can then fail for lack of space. The old payload remains in place
-  if staging or the backup copy fails.
-- **Large volumes.** The manager stores the available 16 KiB block count in
-  a signed 32-bit field. Exactly 32 TiB free becomes a negative count and
-  64 TiB becomes zero. Autoload can report insufficient space on either
-  volume when a save is missing.
-- **Free More Blocks.** On a shortage at startup, Xbox passes the required
-  block count to the Dashboard when the player chooses this option.
-  [Autoload](../ports/xbox/native/game/native_autoload_context.c) shows both
-  original choices and records the request, then returns `ENOTSUP`. No host
-  code handles it. **Continue Without Saving** has a separate path.
+Qualify [save space and Free More Blocks](Known%20behavior.md#save-space-and-free-more-blocks)
+on disposable storage. Check that a shortage leaves the current slot
+readable with backups enabled and disabled. Exercise failed backup rotation,
+cancellation and retry for Replay, settings and profiles. Check opening
+the active folder, a failed desktop launch, retry after freeing space and
+Continue Without Saving through the real menu.
 
 ## Shipped World records
 

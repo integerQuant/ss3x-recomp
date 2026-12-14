@@ -112,6 +112,36 @@ duplicate name on read. This excludes menu activation, actual icon loading
 and overwrite. [Interrupted replacement](Replay.md#replay-storage) remains
 a risk.
 
+## Save space and Free More Blocks
+
+Xbox counts space in 16 KiB blocks. At startup it totals the missing
+settings, profile and Replay requirements and passes that total to the
+Dashboard if the player chooses **Free More Blocks**. The port used a
+signed count that turned negative at 32 TiB free and became zero at 64 TiB.
+The [manager](../ports/xbox/native/game/native_save_manager.c) now keeps a
+64-bit count of whole blocks through selection and display.
+
+An extended Replay overwrite used to credit the old slot before writing.
+The [local device](../ports/xbox/native/game/native_save_device.c) retains
+the live file during staging. [Backup rotation](../ports/xbox/native/game/native_save_storage.c)
+copies it once, even with several backups. The manager now checks space
+before changing a Replay, profile or settings slot. Replacing a 4 MiB
+Replay of equal size needs 260 free blocks with backups off or 517 with
+backups on, including the integrity trailer and save overhead. Free space
+can still change during a write.
+
+[Autoload](../ports/xbox/native/game/native_autoload_context.c) used to stop
+with `ENOTSUP` on **Free More Blocks**. On Linux it now asks the desktop
+to open the active save or Replay directory. The dialog keeps **Continue
+Without Saving** and offers **Retry** to rescan all three kinds of save.
+A failed launch request leaves the same choices available.
+
+Both native builds passed. [Isolated storage checks](../ports/xbox/native/tests/test_save_device.c)
+covered large counts, backup sizing, replacement, busy devices, escaped
+folder URLs, cancellation, recovery and signed Replay transfers. The
+[live dialog and low-space cases](Implementation%20gaps.md#free-space-and-save-recovery)
+remain open.
+
 ## Leaving a moving object at 90 Hz
 
 The owner's second race stopped with `EBUSY` on the first simulation

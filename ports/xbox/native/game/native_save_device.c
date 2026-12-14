@@ -159,6 +159,13 @@ int ssx3_native_save_device_inspect(struct ssx3_native_save_device *device,const
  int close_error=ssx3_native_save_directory_close(&directory);
  return error?error:close_error;
 }
+int ssx3_native_save_device_folder_url(struct ssx3_native_save_device *device,char *url,size_t capacity)
+{
+ if(!device||!url)return EINVAL;
+ if(!device->directory)return ENODEV;
+ if(device->active||device->enumerating||device->close_started)return EBUSY;
+ return ssx3_native_save_directory_url(device->directory,url,capacity);
+}
 int ssx3_native_save_device_capacity(struct ssx3_native_save_device *device,
  uint64_t *unit_bytes,uint64_t *available_units)
 {
@@ -681,6 +688,33 @@ int32_t ssx3_native_save_required_blocks(int32_t payload_bytes)
  int32_t total;memcpy(&total,&bits,sizeof total);
  if(total<=0x4000)return 4;
  return total/0x4000+(total%0x4000?4:3);
+}
+uint64_t ssx3_native_save_available_blocks(uint64_t unit_bytes,uint64_t units)
+{
+ __uint128_t blocks=(__uint128_t)unit_bytes*units/0x4000u;
+ return blocks>UINT64_MAX?UINT64_MAX:(uint64_t)blocks;
+}
+uint64_t ssx3_native_save_staging_blocks(int32_t payload_bytes,uint64_t previous_bytes,unsigned backups)
+{
+ uint64_t blocks=ssx3_native_save_required_blocks(payload_bytes);
+ if(backups)blocks+=previous_bytes/0x4000u+(previous_bytes%0x4000u!=0);
+ return blocks;
+}
+int ssx3_native_save_device_write_blocks(struct ssx3_native_save_device *device,
+ const uint16_t *name,int32_t payload_bytes,uint64_t *blocks)
+{
+ if(!device||!name||!*name||payload_bytes<=0||payload_bytes>INT32_MAX-20||!blocks)return EINVAL;
+ if(!device->directory)return ENODEV;
+ if(device->active||device->enumerating||device->close_started)return EBUSY;
+ struct ssx3_native_save_entry_files files={0};
+ if(device->local&&device->backups){
+  char directory[128];slot_name(device,name,directory);
+  int e=ssx3_native_save_device_inspect(device,directory,&files);
+  if(e&&e!=ENOENT)return e;
+  if(files.data_present&&!files.data_regular)return EINVAL;
+ }
+ *blocks=ssx3_native_save_staging_blocks(payload_bytes,files.data_size,device->backups);
+ return 0;
 }
 /* 17FDD8 / 17FDC4: 48-bit modular accumulation of UTF-16 code units,
  * formatted as twelve uppercase hexadecimal digits. */

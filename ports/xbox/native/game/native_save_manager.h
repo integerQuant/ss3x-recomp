@@ -46,7 +46,7 @@ struct ssx3_native_save_manager {
  int32_t timer;
  int32_t sweep_timer,sweep_slot;
  unsigned sweep_ready;
- int32_t free_blocks[9];
+ uint64_t free_blocks[9],write_shortfall;
  int capacity_error[9]; /* Actual native capacity failure retained with status 3. */
  unsigned capacity_known[9];
  unsigned device_page_ready[9];
@@ -73,7 +73,7 @@ int ssx3_native_save_manager_apply_device(struct ssx3_native_save_manager *);
 int ssx3_native_save_manager_start(struct ssx3_native_save_manager *);
 int ssx3_native_save_manager_reset(struct ssx3_native_save_manager *);
 int ssx3_native_save_manager_refresh_capacity(struct ssx3_native_save_manager *,unsigned slot);
-int ssx3_native_save_manager_free_blocks(const struct ssx3_native_save_manager *,unsigned slot,int32_t *blocks);
+int ssx3_native_save_manager_free_blocks(const struct ssx3_native_save_manager *,unsigned slot,uint64_t *blocks);
 int ssx3_native_save_manager_has_device_error(const struct ssx3_native_save_manager *);
 int ssx3_native_save_manager_refresh_status(struct ssx3_native_save_manager *);
 /* Returns -1 when no inspected entry is eligible. */

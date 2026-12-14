@@ -35,6 +35,7 @@ int ssx3_native_save_device_inspect(struct ssx3_native_save_device *,const char 
 typedef int (*ssx3_native_save_inspected_profile_fn)(void *,const uint16_t *,const char *,const struct ssx3_native_save_entry_files *);
 /* Names and facts are borrowed for each callback, in actual enumeration order. */
 int ssx3_native_save_device_enumerate_inspected(struct ssx3_native_save_device *,ssx3_native_save_inspected_profile_fn,void *);
+int ssx3_native_save_device_folder_url(struct ssx3_native_save_device *,char *,size_t);
 int ssx3_native_save_device_capacity(struct ssx3_native_save_device *,uint64_t *,uint64_t *);
 /* Copies the authentic title signature key; never infer one from absence. */
 int ssx3_native_save_device_set_signature_key(struct ssx3_native_save_device *,const unsigned char key[16]);
@@ -79,6 +80,9 @@ int ssx3_native_save_device_poll(struct ssx3_native_save_device *,int *done,stru
 int ssx3_native_save_device_retire(struct ssx3_native_save_device *,struct ssx3_native_save_result *);
 /* Original 11F760 wraps the input addition in 32 bits. */
 int32_t ssx3_native_save_required_blocks(int32_t payload_bytes);
+uint64_t ssx3_native_save_available_blocks(uint64_t unit_bytes,uint64_t units);
+uint64_t ssx3_native_save_staging_blocks(int32_t payload_bytes,uint64_t previous_bytes,unsigned backups);
+int ssx3_native_save_device_write_blocks(struct ssx3_native_save_device *,const uint16_t *,int32_t,uint64_t *);
 /* Derive the original 12-character save directory from a NUL-terminated
  * UTF-16 profile name. The name remains owned by the caller. */
 void ssx3_native_save_directory_name(const uint16_t *name,char result[13]);

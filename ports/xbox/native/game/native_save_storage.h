@@ -15,6 +15,7 @@ int ssx3_native_save_directory_child(struct ssx3_native_save_directory **,
 typedef int (*ssx3_native_save_directory_entry_fn)(void *,const char *);
 /* Synchronous enumeration; the borrowed name is valid only in the callback. */
 int ssx3_native_save_directory_enumerate(struct ssx3_native_save_directory *,ssx3_native_save_directory_entry_fn,void *);
+int ssx3_native_save_directory_url(struct ssx3_native_save_directory *,char *,size_t);
 /* Capacity is returned in host filesystem units without inventing free space. */
 int ssx3_native_save_directory_capacity(struct ssx3_native_save_directory *,uint64_t *unit_bytes,uint64_t *available_units);
 /* Real child directory last-write time, in 100 ns UTC units since 1601. */

@@ -27,8 +27,8 @@ passed both builds and component checks. The racing stop remains unconfirmed.
 
 Check motion with delayed input, pause and resume, repeated shadow views,
 character speech retries and World audio teardown. Test [disposable Replay slots](../knowledge/Known%20behavior.md#numbered-replay-saves).
-Before low-space qualification, correct [Replay overwrite space and large-volume counts](../knowledge/Implementation%20gaps.md#free-space-and-save-recovery)
-and implement the missing Free More Blocks action.
+Qualify [low-space handling](../knowledge/Implementation%20gaps.md#free-space-and-save-recovery)
+with disposable saves, including backup failures and return from Free More Blocks.
 
 Compare a second race past tick 9,121 at 90 Hz, 1080p, no AA and a 400 FPS
 limit. Check `NATIVE_SIM_FAILURE`, moving object exits, shadows, combined
