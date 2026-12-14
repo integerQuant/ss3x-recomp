@@ -1,4 +1,5 @@
 #define _POSIX_C_SOURCE 200112L
+#include "host_aligned.h"
 #include "native_grid_capacity.h"
 #include <stdlib.h>
 #include <string.h>
@@ -14,7 +15,7 @@ int ssx3_grid_capacity_open(struct ssx3_grid_capacity *a,const uint32_t counts[3
   if(!p->block_size||p->count>SIZE_MAX/sizeof *p->blocks)return EINVAL;
   p->blocks=calloc(p->count,sizeof *p->blocks);if(!p->blocks)return ENOMEM;
   for(size_t j=0;j<p->count;j++){
-   void *memory=NULL;int e=posix_memalign(&memory,128,p->block_size);if(e)return e;
+   void *memory=NULL;int e=ssx3_host_allocate_128(&memory,p->block_size);if(e)return e;
    p->blocks[j].bytes=memory;
    p->blocks[j].size=p->block_size;p->blocks[j].next=j+1<p->count?&p->blocks[j+1]:NULL;
    ++p->available;
@@ -68,7 +69,7 @@ int ssx3_grid_capacity_close(struct ssx3_grid_capacity *a)
  if(!a)return EINVAL;for(unsigned i=0;i<255;i++)if(a->sections[i].pool)return EBUSY;
  for(unsigned i=0;i<3;i++){
   struct ssx3_grid_capacity_pool *p=&a->pools[i];
-  if(p->blocks){for(size_t j=0;j<p->count;j++)free(p->blocks[j].bytes);free(p->blocks);}
+  if(p->blocks){for(size_t j=0;j<p->count;j++)ssx3_host_release_128(p->blocks[j].bytes);free(p->blocks);}
  }
  memset(a,0,sizeof *a);return 0;
 }

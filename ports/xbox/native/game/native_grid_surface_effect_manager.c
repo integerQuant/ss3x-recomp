@@ -250,12 +250,6 @@ int ssx3_surface_effect_manager_update(struct ssx3_surface_effect_manager *m)
 int ssx3_surface_effect_manager_draw(struct ssx3_surface_effect_manager *m,
  struct ssx3_renderer *r,struct ssx3_patch_source_world *world)
 {return draw_surfaces(m,r,world,0);}
-float ssx3_surface_effect_fraction(uint64_t updated,uint64_t now,uint32_t rate)
-{
- if(!updated||!now||!rate||now<updated)return 1.0f;
- double fraction=(double)(now-updated)*rate/1000000000.0;
- return fraction>=1.0?1.0f:(float)fraction;
-}
 static int draw_surfaces(struct ssx3_surface_effect_manager *m,struct ssx3_renderer *r,
  struct ssx3_patch_source_world *world,uint64_t sample_ns)
 {

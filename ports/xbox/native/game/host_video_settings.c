@@ -1,4 +1,5 @@
 #define _POSIX_C_SOURCE 200809L
+#include "host_time.h"
 #include "host_video_settings.h"
 #include "host_video_capabilities.h"
 #include <errno.h>
@@ -18,7 +19,7 @@ struct ssx3_host_video_settings {
 };
 static int milliseconds(uint64_t *out)
 {
- struct timespec now;if(clock_gettime(CLOCK_MONOTONIC,&now))return errno;
+ struct timespec now;int clock_error=ssx3_host_monotonic(&now);if(clock_error)return clock_error;
  if(now.tv_sec<0||(uint64_t)now.tv_sec>(UINT64_MAX-16000u)/1000u)return EOVERFLOW;
  *out=(uint64_t)now.tv_sec*1000u+(uint64_t)now.tv_nsec/1000000u;return 0;
 }

@@ -18,9 +18,9 @@ typedef struct {uint64_t owner_generation,epoch,origin_ns,next_schedule_index,ac
  uint64_t resolution_ns;ssx3_frame_clock_prepared prepared;unsigned paused,pending,active_alarms;} ssx3_frame_clock_state;
 /* Explicit native pacing only. Exact FPS=num/den, numerator/denominator1..1e9,
  * period1ns..10s; uncapped requires both0. No default/game delta/VSYNC/present
- * or Xbox/retail framerate equivalence. Real CLOCK_MONOTONIC getres+origin.
+ * or Xbox/retail framerate equivalence. Real monotonic resolution and origin.
  * deadline(i)=origin+floor(i*1e9*den/num), checked integer arithmetic. Wait
- * reads real start/wake, invokes exactly one absolute clock_nanosleep in RATE
+ * reads real start/wake, waits until the absolute deadline in RATE
  * (even for a past deadline, which may complete immediately);
  * native errors (including EINTR) propagate without retry or receipt. Successful
  * wake must be >=deadline. missed counts subsequent grid deadlines<=actualwake;
@@ -55,13 +55,13 @@ ssx3_frame_clock_outcome ssx3_host_frame_clock_destroy(ssx3_host_frame_clock **)
  * until the child is destroyed. One explicit bind on the actual consumer pthread
  * (with nonreused thread-birth identity); no rebind/rearm or callback/thread.
  * Stable disjoint native owner/receipt/output slots and joined final lifetimes.
- * arm requires allzero receipt; one real absolute CLOCK_MONOTONIC timerfd with
+ * arm requires allzero receipt; one native monotonic deadline with
  * interval0. due is nonblocking, EAGAIN=>BUSY/native_error=EAGAIN, no mutation.
- * Positive due requires exact uint64 read1 and actual now>=deadline. cancel
+ * Positive due requires one real expiration and actual now>=deadline. cancel
  * performs actual disarm; this does not claim that an already due alarm ran.
  * Exact original unchanged receipt required for due/cancel/retire. retire only
- * after due/cancel, closes Linux fd once and marks retired, consumed1 even if
- * close reports error (Linux consumes fd); no retry of that fd. Destroy requires
+ * after due/cancel, releases the native timer once and marks retired.
+ * A Linux close consumes the descriptor even on error. Destroy requires
  * retired or never armed and consumes child original owner slot. Unbound child
  * may be destroyed by creator; bound child by its exact bound thread only.
  * Errors retain actual errno and all already effected lifecycle facts.
@@ -76,7 +76,7 @@ ssx3_frame_clock_outcome ssx3_host_frame_clock_alarm_open(ssx3_host_frame_clock 
 ssx3_frame_clock_outcome ssx3_host_clock_alarm_bind(ssx3_host_clock_alarm *);
 /* Bound native consumer waits for the next future tick of this same live
  * clock. This does not acknowledge a frame, change its schedule index, or
- * assert hardware vblank. One stable timerfd is reused until owner close. */
+ * assert hardware vblank. One stable native timer is reused until owner close. */
 ssx3_frame_clock_outcome ssx3_host_clock_alarm_bind_runtime(ssx3_host_clock_alarm *);
 ssx3_frame_clock_outcome ssx3_host_clock_alarm_wait_next(ssx3_host_clock_alarm *);
 ssx3_frame_clock_outcome ssx3_host_clock_alarm_destroy_runtime(ssx3_host_clock_alarm **);

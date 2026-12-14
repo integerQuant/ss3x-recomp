@@ -1,4 +1,5 @@
 #define _POSIX_C_SOURCE 200809L
+#include "host_time.h"
 #include "native_fixed_clock.h"
 #include <errno.h>
 #include <time.h>
@@ -12,7 +13,7 @@ static int valid(const struct ssx3_native_fixed_clock *c)
 int ssx3_native_fixed_clock_now(uint64_t *out)
 {
  if(!out)return EINVAL;
- struct timespec t;if(clock_gettime(CLOCK_MONOTONIC,&t))return errno;
+ struct timespec t;int clock_error=ssx3_host_monotonic(&t);if(clock_error)return clock_error;
  if(t.tv_sec<0||t.tv_nsec<0||t.tv_nsec>=1000000000L)return ERANGE;
  if((uint64_t)t.tv_sec>(UINT64_MAX-(uint64_t)t.tv_nsec)/SECOND)return EOVERFLOW;
  *out=(uint64_t)t.tv_sec*SECOND+(uint64_t)t.tv_nsec;return 0;
@@ -190,4 +191,10 @@ int ssx3_native_present_slot(uint32_t rate,uint64_t *slot,uint64_t *wake)
  __uint128_t next=((__uint128_t)(*slot+1)*1000000000u+rate-1)/rate;
  if(next>UINT64_MAX)return EOVERFLOW;
  *wake=(uint64_t)next;return 0;
+}
+float ssx3_surface_effect_fraction(uint64_t updated,uint64_t now,uint32_t rate)
+{
+ if(!updated||!now||!rate||now<updated)return 1.0f;
+ double fraction=(double)(now-updated)*rate/1000000000.0;
+ return fraction>=1.0?1.0f:(float)fraction;
 }

@@ -5,6 +5,16 @@ reversible, including gameplay fixes. Record the original behavior, defect, chan
 and evidence; preserve original inputs and a Git path to revert. Unknown behavior
 still requires investigation before removing its guard.
 
+## Numeric initialization on worker threads
+
+The [device worker](../ports/xbox/native/game/runtime_sdk_device_worker.c) opened
+its graphics producer with inherited floating-point state. The runtime audio
+callback also relied on inherited state. Both now establish the same policy as
+the title before their first operation and report setup failure to their owner.
+The [host check](../ports/xbox/native/tests/test_host.c) started with altered
+precision and rounding on two threads. Linux and Wine restored the required
+controls and produced matching filter results. Device execution remains open.
+
 ## Windows importer errors
 
 The first Windows [importer](../ports/xbox/native/game/native_import.c) rejected

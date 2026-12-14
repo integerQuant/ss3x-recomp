@@ -2,7 +2,7 @@
 
 The target is a native x64 Windows desktop build with the same private USA
 media, save formats and Vulkan renderer as [Linux](Native%20installation.md).
-The importer runs under Wine. The title remains guarded. The
+The importer and CPU services run under Wine. The title remains guarded. The
 [checklist](Work%20checklist.md#windows-deployment) tracks delivery.
 
 ## Build and dependencies
@@ -12,10 +12,18 @@ and cryptography from the normal Linux title build. The
 [Windows cross build](../ports/xbox/native/README.md#standalone-windows-importer)
 uses Clang and LLD with the [MSYS2 UCRT64](https://www.msys2.org/docs/environments/)
 headers and runtime. Only Windows system and UCRT libraries appeared in the PE
-import table. The title compiler still needs [numeric qualification](Windows%20host%20services.md#arithmetic-and-errors).
+import tables for both standalone builds.
+
+The [host check](../ports/xbox/native/README.md#standalone-host-services)
+links the production [CPU and scheduler libraries](../ports/xbox/cmake/NativeHost.cmake).
+Linux and Windows under Wine matched the sound filter results on main and worker
+threads. Both passed rounding, exception flags, aligned pool reuse, counter
+leases, frame waits, alarm cancellation and retirement, graphics queue timeout,
+fixed clocks, timer exhaustion and execution shutdown and reopen. Both Linux
+programs linked. Full title and native Windows evidence remain open.
 
 - Extend the [dependency lock](../ports/xbox/dependencies.lock.json) with reproducible
-  Windows inputs, build options and versions. Pin the compiler, threading library,
+  Windows inputs, build options and versions. Keep the compiler and threading pins. Add
   SDL2 2.24 or newer, libpng and zlib, OpenSSL, FFmpeg avcodec and avutil with
   [MAD decoding](../ports/xbox/native/game/runtime_mad_ffmpeg.c), audio and Vulkan tools.
   Keep Python, shader compilation and validation on the build host.

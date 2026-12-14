@@ -1,3 +1,4 @@
+#include "native_renderer_numeric.h"
 #include "native_audio_host.h"
 #include "miniaudio.h"
 #include <stdlib.h>
@@ -19,6 +20,9 @@ static void host_callback(ma_device *device,void *output,const void *input,ma_ui
  memset(output,0,(size_t)frames*4u);
  ma_mutex_lock(&h->state);
  if(h->closed||!h->running||h->fault){ma_mutex_unlock(&h->state);return;}
+ static _Thread_local int numeric_policy;
+ if(!numeric_policy)numeric_policy=ssx3_native_numeric_thread_init()?1:-1;
+ if(numeric_policy<0){h->fault=1;h->native_error=SSX3_NATIVE_HOST_FAULT;ma_mutex_unlock(&h->state);return;}
  size_t at=0;
  while(at<frames){
   size_t n=(size_t)frames-at;if(n>256)n=256;

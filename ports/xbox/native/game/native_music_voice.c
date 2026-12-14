@@ -1,3 +1,4 @@
+#include "host_condition.h"
 #include "native_music_voice.h"
 #include "native_actor.h"
 #include "native_audio_voice_pool.h"
@@ -49,7 +50,7 @@ int ssx3_native_audio_actor_open_storage(struct ssx3_audio_channel_actor **out)
  lock_error=pthread_mutexattr_settype(&attr,PTHREAD_MUTEX_RECURSIVE);
  if(!lock_error)lock_error=pthread_mutex_init(&a->lock,&attr);
  pthread_mutexattr_destroy(&attr);if(lock_error){free(a);return lock_error;}
- lock_error=pthread_cond_init(&a->gate_changed,NULL);if(lock_error){pthread_mutex_destroy(&a->lock);free(a);return lock_error;}
+ lock_error=ssx3_host_condition_init(&a->gate_changed);if(lock_error){pthread_mutex_destroy(&a->lock);free(a);return lock_error;}
  a->hardware_count=186;a->software_count=32;a->slot_count=218;
  a->slots=calloc(a->slot_count,sizeof(*a->slots));if(!a->slots){pthread_cond_destroy(&a->gate_changed);pthread_mutex_destroy(&a->lock);free(a);return ENOMEM;}
  a->capabilities[0]=0x420;a->capabilities[1]=0x24;a->output_rate=48000;a->allow_equal_priority=true;
@@ -104,9 +105,9 @@ int ssx3_native_audio_actor_lock(struct ssx3_audio_channel_actor *a)
    e=pthread_mutex_lock(&a->lock);if(e)return e;
    if(!ok){pthread_mutex_unlock(&a->lock);return native?native:EIO;}
    if(!a->suspended)break;
-   struct timespec deadline;if(clock_gettime(CLOCK_REALTIME,&deadline)){e=errno;pthread_mutex_unlock(&a->lock);return e;}
+   struct timespec deadline;if((e=ssx3_host_monotonic(&deadline))){pthread_mutex_unlock(&a->lock);return e;}
    deadline.tv_nsec+=1000000;if(deadline.tv_nsec>=1000000000){deadline.tv_nsec-=1000000000;deadline.tv_sec++;}
-   e=pthread_cond_timedwait(&a->gate_changed,&a->lock,&deadline);if(e&&e!=ETIMEDOUT){pthread_mutex_unlock(&a->lock);return e;}
+   e=ssx3_host_condition_wait_until(&a->gate_changed,&a->lock,&deadline);if(e&&e!=ETIMEDOUT){pthread_mutex_unlock(&a->lock);return e;}
   }else {e=pthread_cond_wait(&a->gate_changed,&a->lock);if(e){pthread_mutex_unlock(&a->lock);return e;}}
  }
  if(a->lock_depth){if(!pthread_equal(a->lock_owner,pthread_self())){pthread_mutex_unlock(&a->lock);return EDEADLK;}}

@@ -40,7 +40,6 @@ int ssx3_surface_effect_entry_prepare(struct ssx3_surface_effect_manager *,struc
 int ssx3_surface_effect_entry_build_prepared(struct ssx3_surface_effect_manager *,struct ssx3_surface_effect_entry *,const struct ssx3_grid_object *);
 int ssx3_surface_effect_entry_build(struct ssx3_surface_effect_manager *,struct ssx3_surface_effect_entry *,const struct ssx3_grid_object *);
 int ssx3_surface_effect_cancel_partial(struct ssx3_surface_effect_manager *,const struct ssx3_grid_object *);
-float ssx3_surface_effect_fraction(uint64_t,uint64_t,uint32_t);
 int ssx3_surface_effect_manager_update(struct ssx3_surface_effect_manager *);
 struct ssx3_renderer;struct ssx3_patch_source_world;
 int ssx3_surface_effect_manager_draw(struct ssx3_surface_effect_manager *,struct ssx3_renderer *,struct ssx3_patch_source_world *);

@@ -50,6 +50,26 @@ use `ssx3_import.exe GAME.iso OUTPUT.pak` with a fresh destination, then
 `ssx3_import.exe --verify OUTPUT.pak`. Keep both files private. See
 [Windows deployment](../../../knowledge/Windows%20deployment.md) for evidence limits.
 
+## Standalone host services
+
+Use the same UCRT64 compiler and runtime prefix as the importer and a separate
+build directory. This target needs no OpenSSL, game data or device libraries.
+After readiness review, run the Linux cross build under the shared lock.
+
+```sh
+flock "$SSX3_NATIVE_VALIDATION_LOCK" cmake -S . -G Ninja \
+  -B "$SSX3_NATIVE_BUILD_DIR" -DCMAKE_BUILD_TYPE=Debug \
+  -DSSX3_HOST_ONLY=ON -DSSX3_DEBUG_PROBE_OPTIMIZE=ON \
+  -DCMAKE_TOOLCHAIN_FILE="$PWD/ports/xbox/cmake/WindowsUCRT64.cmake"
+python3 ports/xbox/scripts/validate_native.py --name unique-host-build \
+  --target ssx3_native_host_test --build-only
+```
+
+The executable is `ports/xbox/ssx3_native_host_test.exe` in the cross build.
+The normal Linux build provides the same target without the suffix. Use
+`--no-build` with a fresh receipt name and the matching host command after
+`--` to check the built executable. No title launch is required.
+
 ## Shared validation
 
 Implement and review the complete native contract, real initialization, required

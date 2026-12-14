@@ -60,7 +60,7 @@ typedef struct {const ssx3_input_dispatch_result *value;
 typedef struct {uint64_t requests,backend_operations,replies,deliveries,
  focus_epoch;uint32_t focused,bound,pending,held,quiesced,source_waiters;}
  ssx3_input_dispatch_info;
-/* Create on actual process MAIN (gettid==pid), same SDL creator as the already
+/* Create on registered process MAIN, same SDL creator as the already
  * initialized borrowed backend. Exclusive backend transport claim prevents
  * direct mutable API calls and backend destroy while dispatcher lives. Owner
  * pointer may be retained on partial native failure; destroy after quiescence.

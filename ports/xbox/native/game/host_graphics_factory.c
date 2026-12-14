@@ -7,7 +7,7 @@
 #include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
+#include "host_thread.h"
 #include <stdatomic.h>
 #include <vulkan/vulkan.h>
 struct factory_view {struct ssx3_host_graphics_view *slot,exact;struct ssx3_gpu_gl_resource_view lower;};
@@ -40,7 +40,7 @@ static void revoke_native(ssx3_host_graphics_factory *f){
 static ssx3_host_graphics_factory *factories;
 static uint64_t generations;
 static unsigned factory_count;
-static int main_thread(void){return getpid()==gettid();}
+static int main_thread(void){return ssx3_host_is_main_thread();}
 static struct ssx3_host_graphics_outcome result(enum ssx3_host_graphics_code code){
  struct ssx3_host_graphics_outcome r={0};r.code=code;return r;
 }

@@ -167,6 +167,6 @@ else()
  set(_ssx3_vk_sdl "${SSX3_DEPS_PREFIX}/lib/x86_64-linux-gnu/libSDL2.so")
 endif()
 target_link_libraries(ssx3_vulkan_backend PUBLIC ssx3_vulkan_loader Threads::Threads m
- ${_ssx3_vk_sdl})
+ ${_ssx3_vk_sdl} PRIVATE ssx3_native_host)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
  ${_ssx3_vk_audit_manifest_dependency} "${CMAKE_CURRENT_LIST_DIR}/../dependencies.lock.json" "${SSX3_VULKAN_HOST_DECLARATION}")

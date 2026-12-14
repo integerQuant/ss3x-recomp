@@ -1,11 +1,9 @@
-#define _GNU_SOURCE
 #include "host_graphics_service.h"
 #include <pthread.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
-#include <sys/syscall.h>
-#include <unistd.h>
+#include "host_thread.h"
 #include <limits.h>
 #include <stdatomic.h>
 
@@ -57,7 +55,7 @@ static uint64_t next_generation;
 static struct ssx3_graphics_service_outcome outcome(enum ssx3_graphics_service_code c) {
  struct ssx3_graphics_service_outcome o={0};o.code=c;return o;
 }
-static int main_thread(void) {return (pid_t)syscall(SYS_gettid)==getpid();}
+static int main_thread(void) {return ssx3_host_is_main_thread();}
 static int owner(ssx3_host_graphics_service *s) {
  return s && main_thread() && pthread_equal(s->creator,pthread_self());
 }

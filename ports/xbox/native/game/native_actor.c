@@ -1,4 +1,5 @@
 #define _POSIX_C_SOURCE 200809L
+#include "host_condition.h"
 #include "native_actor.h"
 #include <errno.h>
 #include <pthread.h>
@@ -25,9 +26,7 @@ int ssx3_native_actor_open(struct ssx3_native_actor **out,int *error)
  struct ssx3_native_actor *a=calloc(1,sizeof *a);if(!a){*error=ENOMEM;return 0;}
  a->thread=pthread_self();a->tail=&a->head;a->call_tail=&a->calls;
  int e=pthread_mutex_init(&a->mutex,NULL);if(e){free(a);*error=e;return 0;}
- pthread_condattr_t attr;e=pthread_condattr_init(&attr);if(e)goto fail_mutex;
- e=pthread_condattr_setclock(&attr,CLOCK_MONOTONIC);if(!e)e=pthread_cond_init(&a->changed,&attr);
- pthread_condattr_destroy(&attr);if(e)goto fail_mutex;
+ e=ssx3_host_condition_init(&a->changed);if(e)goto fail_mutex;
  a->next_current=current_actor;current_actor=a;*out=a;return 1;
 fail_mutex:pthread_mutex_destroy(&a->mutex);free(a);*error=e;return 0;
 }
@@ -207,10 +206,10 @@ int ssx3_native_actor_delay_ms(struct ssx3_native_actor *a,unsigned milliseconds
    ++a->delivering;pthread_mutex_unlock(&a->mutex);p->routine(p->context);free(p);
    pthread_mutex_lock(&a->mutex);--a->delivering;e=0;break;
   }
-  struct timespec deadline;if(clock_gettime(CLOCK_MONOTONIC,&deadline)){e=errno;break;}
+  struct timespec deadline;if((e=ssx3_host_monotonic(&deadline))){break;}
   deadline.tv_sec+=milliseconds/1000;deadline.tv_nsec+=(long)(milliseconds%1000)*1000000;
   if(deadline.tv_nsec>=1000000000){++deadline.tv_sec;deadline.tv_nsec-=1000000000;}
-  do e=pthread_cond_timedwait(&a->changed,&a->mutex,&deadline);while(!e && !a->alert && !a->head && !eligible_call(a));
+  do e=ssx3_host_condition_wait_until(&a->changed,&a->mutex,&deadline);while(!e && !a->alert && !a->head && !eligible_call(a));
   if(e==ETIMEDOUT){e=0;break;}if(e)break;
  }
  --a->waiting;pthread_mutex_unlock(&a->mutex);*error=e;return e?0:ssx3_native_actor_service_calls(a,error);

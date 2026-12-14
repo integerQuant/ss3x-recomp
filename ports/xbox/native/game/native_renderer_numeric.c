@@ -1,10 +1,27 @@
 #include "native_renderer_numeric.h"
 
 #include <fenv.h>
+#include <float.h>
+#include <limits.h>
+#include <stdatomic.h>
 #include <string.h>
 #include <xmmintrin.h>
 
 #pragma STDC FENV_ACCESS ON
+
+#if !defined(__x86_64__) || !defined(__SSE2__) || defined(__FAST_MATH__)
+#error Native numeric code requires strict x64 arithmetic
+#endif
+#if defined(_WIN32) && !defined(_UCRT)
+#error Windows native numeric code requires UCRT
+#endif
+_Static_assert(CHAR_BIT == 8 && sizeof(int) == 4 && sizeof(void *) == 8, "native x64 data model");
+_Static_assert(FLT_RADIX == 2 && FLT_MANT_DIG == 24 && DBL_MANT_DIG == 53 &&
+               LDBL_MANT_DIG == 64 && LDBL_MAX_EXP == 16384 && FLT_EVAL_METHOD == 0,
+               "native binary32, binary64 and extended precision");
+_Static_assert(sizeof(__uint128_t) == 16 && ATOMIC_INT_LOCK_FREE == 2 &&
+               ATOMIC_LLONG_LOCK_FREE == 2 && ATOMIC_POINTER_LOCK_FREE == 2,
+               "wide arithmetic and lock-free publications");
 
 /* These are the renderer's PC24 numeric algorithms, not a represented FPU.
  * F32 products fit exactly in binary64 (48 significand bits, exponent range
@@ -48,9 +65,10 @@ static float bits_float(uint32_t bits)
 
 int ssx3_native_numeric_thread_init(void)
 {
-    if (fesetenv(FE_DFL_ENV)) return 0;
+    unsigned short control, status;
+    __asm__ volatile("fninit; fnstcw %0; fnstsw %1" : "=m"(control), "=m"(status) : : "memory");
     _mm_setcsr(0x9f80u);
-    return 1;
+    return control == 0x037fu && status == 0 && _mm_getcsr() == 0x9f80u;
 }
 
 /* CVTSS2SD preserves all F32 payload bits and establishes the load's actual

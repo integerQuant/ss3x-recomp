@@ -1,3 +1,4 @@
+#include "host_thread.h"
 #include "shared_fixture_selection.h"
 #include <SDL.h>
 #include "native_ui_context_registration.h"
@@ -1917,6 +1918,7 @@ static void check_player_step_cancellation(void)
 }
 int main(int argc,char **argv)
 {
+ if(!ssx3_host_register_main_thread())return 1;
  if(argc==3&&!strcmp(argv[1],"--local-storage-only")){
   int e=ssx3_test_local_storage(argv[2]);if(e){fprintf(stderr,"NATIVE_LOCAL_STORAGE_FAILURE line=%d\n",e);return 1;}
   fprintf(stderr,"NATIVE_LOCAL_STORAGE_PASS integrity overwrite backup cancellation recovery replay\n");return 0;

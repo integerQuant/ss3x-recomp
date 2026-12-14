@@ -1,3 +1,4 @@
+#include "host_time.h"
 #include "native_gameplay_simulation_frame.h"
 #include "native_gameplay_state_transition.h"
 #include "native_gameplay_owner.h"
@@ -167,7 +168,7 @@ static _Thread_local int simulation_timing_enabled=-1;
 static _Thread_local uint64_t simulation_timing_last_report;
 static uint64_t simulation_timing_now(void)
 {
- struct timespec now;if(clock_gettime(CLOCK_MONOTONIC,&now))return 0;
+ struct timespec now;int clock_error=ssx3_host_monotonic(&now);if(clock_error)return 0;
  return (uint64_t)now.tv_sec*UINT64_C(1000000000)+(uint64_t)now.tv_nsec;
 }
 #if defined(__GNUC__) || defined(__clang__)

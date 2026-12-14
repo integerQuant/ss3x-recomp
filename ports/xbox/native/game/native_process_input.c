@@ -1,4 +1,3 @@
-#define _GNU_SOURCE
 #include "native_process_input.h"
 #include "native_input_engine.h"
 #include "native_fixed_clock.h"
@@ -7,8 +6,7 @@
 #include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/syscall.h>
-#include <unistd.h>
+#include "host_thread.h"
 struct ssx3_native_process_input {
  pthread_t main_actor,source_actor;pthread_mutex_t lock,replay_lock;int close_error,replay_lock_live,main_actor_live,replay_ready,controls_prepared,controls_ready,session_owned,source_active,opening,closing,retired,observations_retiring;
  ssx3_startup_native_graphics *graphics;ssx3_host_input_sdl *backend;ssx3_host_input *host;
@@ -26,7 +24,7 @@ static int on_main(const struct ssx3_native_process_input *p){return p&&p->main_
 static int on_source(const struct ssx3_native_process_input *p){return p&&pthread_equal(p->source_actor,pthread_self());}
 int ssx3_native_process_input_source_create(struct ssx3_native_process_input **out,ssx3_startup_native_graphics *graphics,int *error)
 {
- if(!out||*out||!graphics||!error)return 0;*error=0;if(syscall(SYS_gettid)==getpid()){*error=EPERM;return 0;}struct ssx3_native_process_input *p=calloc(1,sizeof *p);if(!p){*error=ENOMEM;return 0;}
+ if(!out||*out||!graphics||!error)return 0;*error=0;if(ssx3_host_is_main_thread()){*error=EPERM;return 0;}struct ssx3_native_process_input *p=calloc(1,sizeof *p);if(!p){*error=ENOMEM;return 0;}
  int e=pthread_mutex_init(&p->lock,NULL);if(e){free(p);*error=e;return 0;}
  e=pthread_mutex_init(&p->replay_lock,NULL);if(e){pthread_mutex_destroy(&p->lock);free(p);*error=e;return 0;}
  p->replay_lock_live=1;p->source_actor=pthread_self();p->graphics=graphics;p->consumer.current_replay=&p->current;
@@ -36,7 +34,7 @@ int ssx3_native_process_input_source_create(struct ssx3_native_process_input **o
 int ssx3_native_process_input_open(struct ssx3_native_process_input **out,ssx3_startup_native_graphics *graphics,uint32_t focused,uint32_t refresh,uint32_t duration,struct ssx3_native_process_input_outcome *result)
 {
  if(!out||!*out||!graphics||!result||focused>1||!refresh||duration<=refresh)return 0;memset(result,0,sizeof *result);
- if(syscall(SYS_gettid)!=getpid()){result->native_error=EPERM;return 0;}
+ if(!ssx3_host_is_main_thread()){result->native_error=EPERM;return 0;}
  struct ssx3_native_process_input *p=*out;if(p->graphics!=graphics||p->main_actor_live||ssx3_startup_native_graphics_input_attached(graphics)){result->native_error=EBUSY;return 0;}
  p->main_actor=pthread_self();p->main_actor_live=1;
  ssx3_host_input_sdl_config config={SSX3_HOST_INPUT_SDL_CONTROLLER,duration};ssx3_host_input_callbacks callbacks;
@@ -154,7 +152,7 @@ int ssx3_native_process_input_source_retire(struct ssx3_native_process_input *p,
 int ssx3_native_process_input_detach(struct ssx3_native_process_input *p,struct ssx3_native_process_input_outcome *result)
 {
  if(!p||!result)return 0;memset(result,0,sizeof *result);
- if(!p->main_actor_live&&syscall(SYS_gettid)==getpid()){p->main_actor=pthread_self();p->main_actor_live=1;}
+ if(!p->main_actor_live&&ssx3_host_is_main_thread()){p->main_actor=pthread_self();p->main_actor_live=1;}
  if(!on_main(p)){result->native_error=EPERM;return 0;}
  if(!p->retired){result->native_error=EBUSY;return 0;}
  if(p->session_owned){result->window=ssx3_startup_native_graphics_input_close(p->graphics);if(result->window.code)return 0;p->session_owned=0;}
@@ -421,7 +419,7 @@ struct ssx3_native_gpu_window_outcome ssx3_native_process_input_unbind(struct ss
 int ssx3_native_process_input_close(struct ssx3_native_process_input **owner,struct ssx3_native_process_input_outcome *result)
 {
  if(!owner||!*owner||!result)return 0;struct ssx3_native_process_input *p=*owner;memset(result,0,sizeof *result);
- if(!p->main_actor_live&&syscall(SYS_gettid)==getpid()){p->main_actor=pthread_self();p->main_actor_live=1;}
+ if(!p->main_actor_live&&ssx3_host_is_main_thread()){p->main_actor=pthread_self();p->main_actor_live=1;}
  if(!on_main(p)){result->native_error=EPERM;return 0;}pthread_mutex_lock(&p->lock);if(p->source_active||p->opening||p->controls_ready||(p->replay_ready&&!p->retired)){pthread_mutex_unlock(&p->lock);result->native_error=EBUSY;return 0;}p->closing=1;pthread_mutex_unlock(&p->lock);
  if(p->session_owned){result->window=ssx3_startup_native_graphics_input_close(p->graphics);if(result->window.code)return 0;p->session_owned=0;}
  if(p->host){result->host=ssx3_host_input_destroy(&p->host);if(result->host)return 0;}

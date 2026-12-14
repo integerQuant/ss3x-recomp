@@ -1,12 +1,13 @@
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
+#include "host_time.h"
 #include "gpu_vulkan_core.h"
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
+#include "host_thread.h"
 #include <time.h>
 
 /* One creator MAIN thread serializes every handle and queue operation. These
@@ -81,7 +82,7 @@ static enum ssx3_vk_status device_extensions(struct ssx3_vk_context *c,VkPhysica
 uint64_t ssx3_vk_timing_clock(struct ssx3_vk_timing *t)
 {
  if(!t||!t->pool)return 0;
- struct timespec now;if(clock_gettime(CLOCK_MONOTONIC,&now)){t->clock_failed=1;return 0;}
+ struct timespec now;if(ssx3_host_monotonic(&now)){t->clock_failed=1;return 0;}
  return (uint64_t)now.tv_sec*UINT64_C(1000000000)+(uint64_t)now.tv_nsec;
 }
 void ssx3_vk_timing_waited(struct ssx3_vk_timing *t,uint64_t start)
@@ -187,7 +188,7 @@ enum ssx3_vk_status ssx3_vk_timing_close(struct ssx3_vk_context *c,struct ssx3_v
 }
 enum ssx3_vk_status ssx3_vk_instance_open(struct ssx3_vk_context *c,uint32_t n,const char *const *names){
  if(!c||n>64||(n&&!names))return SSX3_VK_ARGUMENT;
- if(getpid()!=gettid())return SSX3_VK_THREAD;
+ if(!ssx3_host_is_main_thread())return SSX3_VK_THREAD;
  native_main_admitted=1;
  if(c->original_self||c->owner_cookie||c->initialized||c->instance||c->physical||c->device||c->queue||c->command_pool||c->command||c->fence||c->child_count||c->memory_reserved_bytes||c->submission_in_use)return SSX3_VK_BUSY;
  memset(c,0,sizeof *c);
@@ -532,7 +533,7 @@ enum ssx3_vk_status ssx3_vk_msaa_capabilities(struct ssx3_vk_context*c,uint32_t*
 }
 enum ssx3_vk_status ssx3_vk_device_close(struct ssx3_vk_context *c){
  if(c&&!c->original_self&&!c->owner_cookie&&!c->initialized&&!c->instance&&!c->physical&&!c->device&&!c->queue&&!c->command_pool&&!c->command&&!c->fence&&!c->child_count&&!c->memory_reserved_bytes&&!c->submission_in_use){
-  if(getpid()!=gettid())return SSX3_VK_THREAD;
+  if(!ssx3_host_is_main_thread())return SSX3_VK_THREAD;
   return SSX3_VK_OK;
  }
  enum ssx3_vk_status s=authority(c);if(s)return s;
@@ -552,7 +553,7 @@ enum ssx3_vk_status ssx3_vk_device_close(struct ssx3_vk_context *c){
 }
 enum ssx3_vk_status ssx3_vk_instance_close(struct ssx3_vk_context *c){
  if(c&&!c->original_self&&!c->owner_cookie&&!c->initialized&&!c->instance&&!c->physical&&!c->device&&!c->queue&&!c->command_pool&&!c->command&&!c->fence&&!c->child_count&&!c->memory_reserved_bytes&&!c->submission_in_use){
-  if(getpid()!=gettid())return SSX3_VK_THREAD;
+  if(!ssx3_host_is_main_thread())return SSX3_VK_THREAD;
   return SSX3_VK_OK;
  }
  enum ssx3_vk_status s=authority(c);if(s)return s;

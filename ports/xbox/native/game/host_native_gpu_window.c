@@ -1,4 +1,3 @@
-#define _GNU_SOURCE
 #include "host_graphics_service.h"
 #include "host_native_gpu_window.h"
 #include "host_video_settings.h"
@@ -8,8 +7,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
-#include <sys/syscall.h>
-#include <unistd.h>
+#include "host_thread.h"
 #include <SDL.h>
 #include <errno.h>
 struct ssx3_host_native_gpu_window {
@@ -36,7 +34,7 @@ static atomic_uint_fast64_t generations=1;
 static struct ssx3_native_gpu_window_outcome result(enum ssx3_native_gpu_window_code c){
  struct ssx3_native_gpu_window_outcome r={0};r.code=c;return r;
 }
-static int is_main(void){return (pid_t)syscall(SYS_gettid)==getpid();}
+static int is_main(void){return ssx3_host_is_main_thread();}
 static enum ssx3_native_gpu_window_code enter_owner(ssx3_host_native_gpu_window *p){
  if(!p)return SSX3_NATIVE_GPU_WINDOW_ARGUMENT;
  if(!is_main()||!pthread_equal(p->thread,pthread_self()))return SSX3_NATIVE_GPU_WINDOW_THREAD;

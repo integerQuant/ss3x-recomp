@@ -1,4 +1,4 @@
-#define _GNU_SOURCE
+#include "host_condition.h"
 #include "host_native_gpu_window.h"
 #include "host_frame_profile.h"
 #include "startup_native_graphics.h"
@@ -21,8 +21,7 @@
 #include <errno.h>
 #include <time.h>
 #include <sched.h>
-#include <unistd.h>
-#include <sys/syscall.h>
+#include "host_thread.h"
 struct operation {
  unsigned active,index,submitted,acquired,released,acked,failed;
  ssx3_native_graphics_operation kind;
@@ -193,7 +192,7 @@ static void observe_host_close(ssx3_startup_native_graphics *c){
  pthread_mutex_lock(&c->mutex);if(!c->host_closed){c->host_closed=1;pthread_cond_broadcast(&c->condition);}pthread_mutex_unlock(&c->mutex);
 }
 static int valid(const ssx3_startup_native_graphics *c){return c&&c->owner&&*c->owner==c;}
-static int main_owner(const ssx3_startup_native_graphics *c){return valid(c)&&syscall(SYS_gettid)==getpid()&&pthread_equal(c->creator,pthread_self());}
+static int main_owner(const ssx3_startup_native_graphics *c){return valid(c)&&ssx3_host_is_main_thread()&&pthread_equal(c->creator,pthread_self());}
 static ssx3_native_graphics_outcome input_lifecycle_request(ssx3_startup_native_graphics *c,unsigned operation,struct ssx3_native_process_input **owner,uint32_t focus,uint32_t refresh,uint32_t duration,struct ssx3_native_process_input_outcome *out)
 {
  if(!valid(c)||!owner||!out||(operation==1&&(!*owner||focus>1||!refresh||duration<=refresh))||(operation!=1&&!*owner))return result(SSX3_NATIVE_GRAPHICS_ARGUMENT);
@@ -265,7 +264,7 @@ static ssx3_native_graphics_outcome window_result(ssx3_startup_native_graphics *
 }
 static ssx3_native_graphics_outcome graphics_create(ssx3_startup_native_graphics **out,const ssx3_native_graphics_options *o,int runtime_mode){
  if(!out||*out||!o||o->version!=1||(o->wait_ms>60000&&o->wait_ms!=UINT32_MAX))return result(SSX3_NATIVE_GRAPHICS_ARGUMENT);
- if(syscall(SYS_gettid)!=getpid())return result(SSX3_NATIVE_GRAPHICS_THREAD);
+ if(!ssx3_host_is_main_thread())return result(SSX3_NATIVE_GRAPHICS_THREAD);
  ssx3_startup_native_graphics *c=calloc(1,sizeof *c);if(!c)return posix_error(errno);
  for(unsigned n=0;n<16;n++)atomic_init(&c->loans[n].live,0);
  c->owner=out;c->creator=pthread_self();c->runtime_mode=runtime_mode;c->options=*o;c->source_scale=c->source_samples=1;atomic_init(&c->viewport_epoch,0);atomic_init(&c->source_parked,0);atomic_init(&c->source_dispatch,0);atomic_init(&c->texture_quality,0);
@@ -273,7 +272,7 @@ static ssx3_native_graphics_outcome graphics_create(ssx3_startup_native_graphics
  c->generation=identity(&next_generation);c->next_operation=1;
  if(!c->generation){free(c);return result(SSX3_NATIVE_GRAPHICS_RESOURCES);}
  int e=pthread_mutex_init(&c->mutex,NULL);if(e){free(c);return posix_error(e);}c->mutex_live=1;*out=c;
- e=pthread_condattr_init(&c->attributes);if(!e){c->attributes_live=1;e=pthread_condattr_setclock(&c->attributes,CLOCK_MONOTONIC);}
+ e=pthread_condattr_init(&c->attributes);if(!e){c->attributes_live=1;e=ssx3_host_condition_clock(&c->attributes);}
  if(!e){e=pthread_cond_init(&c->condition,&c->attributes);if(!e)c->condition_live=1;}
  if(!e){e=pthread_condattr_destroy(&c->attributes);if(!e)c->attributes_live=0;}
  if(e){c->cleanup_only=1;ssx3_native_graphics_outcome r=posix_error(e);c->first=r;
@@ -295,7 +294,7 @@ ssx3_native_graphics_outcome ssx3_startup_native_graphics_create_runtime(ssx3_st
 }
 ssx3_native_graphics_outcome ssx3_startup_native_graphics_producer_open(ssx3_startup_native_graphics *c,ssx3_startup_native_graphics_producer **out){
  if(!valid(c)||!out||*out)return result(SSX3_NATIVE_GRAPHICS_ARGUMENT);
- if(syscall(SYS_gettid)==getpid())return result(SSX3_NATIVE_GRAPHICS_THREAD);
+ if(ssx3_host_is_main_thread())return result(SSX3_NATIVE_GRAPHICS_THREAD);
  pthread_mutex_lock(&c->mutex);if(c->producer||c->opening||c->closing||c->cleanup_only){pthread_mutex_unlock(&c->mutex);return result(SSX3_NATIVE_GRAPHICS_BUSY);}if(c->host_closed){pthread_mutex_unlock(&c->mutex);return host_closed();}c->opening=1;pthread_mutex_unlock(&c->mutex);
  if(!thread_birth)thread_birth=identity(&next_birth);
  if(!thread_birth){pthread_mutex_lock(&c->mutex);c->opening=0;pthread_mutex_unlock(&c->mutex);return result(SSX3_NATIVE_GRAPHICS_RESOURCES);}
@@ -353,13 +352,13 @@ static void request_for(ssx3_startup_native_graphics_producer *p){struct operati
 }
 static ssx3_native_graphics_outcome wait_present(ssx3_startup_native_graphics_producer *p){
  ssx3_startup_native_graphics *c=p->core;struct timespec deadline={0};
- if(c->options.wait_ms!=UINT32_MAX&&c->options.wait_ms){if(clock_gettime(CLOCK_MONOTONIC,&deadline))return posix_error(errno);
+ if(c->options.wait_ms!=UINT32_MAX&&c->options.wait_ms){int clock_error=ssx3_host_monotonic(&deadline);if(clock_error)return posix_error(clock_error);
   deadline.tv_sec+=c->options.wait_ms/1000;deadline.tv_nsec+=(long)(c->options.wait_ms%1000)*1000000;
   if(deadline.tv_nsec>=1000000000){deadline.tv_nsec-=1000000000;deadline.tv_sec++;}}
  pthread_mutex_lock(&c->mutex);
  while(!c->present.active||!ticket_same(&c->present.ticket,&p->op.ticket)||(!c->present.done&&!c->present.aborted)){
   if(!c->options.wait_ms){pthread_mutex_unlock(&c->mutex);return result(SSX3_NATIVE_GRAPHICS_TIMEOUT);}
-  int e=c->options.wait_ms==UINT32_MAX?pthread_cond_wait(&c->condition,&c->mutex):pthread_cond_timedwait(&c->condition,&c->mutex,&deadline);
+  int e=c->options.wait_ms==UINT32_MAX?pthread_cond_wait(&c->condition,&c->mutex):ssx3_host_condition_wait_until(&c->condition,&c->mutex,&deadline);
   if(e){pthread_mutex_unlock(&c->mutex);return e==ETIMEDOUT?result(SSX3_NATIVE_GRAPHICS_TIMEOUT):posix_error(e);}
  }
  unsigned aborted=c->present.aborted;if(!aborted){p->op.receipt.present=c->present.completed;p->op.receipt.present_acknowledged=1;}
@@ -999,7 +998,7 @@ ssx3_native_graphics_outcome ssx3_startup_native_graphics_idle_wait(
  if(!main_owner(c))return result(SSX3_NATIVE_GRAPHICS_THREAD);
  if(c->cleanup_only||!c->condition_live)return result(SSX3_NATIVE_GRAPHICS_STATE);
  struct timespec deadline;
- if(clock_gettime(CLOCK_MONOTONIC,&deadline))return posix_error(errno);
+ int clock_error=ssx3_host_monotonic(&deadline);if(clock_error)return posix_error(clock_error);
  deadline.tv_nsec+=1000000L;
  if(deadline.tv_nsec>=1000000000L){deadline.tv_nsec-=1000000000L;++deadline.tv_sec;}
  int old=0,e=pthread_setcancelstate(PTHREAD_CANCEL_DISABLE,&old);
@@ -1009,7 +1008,7 @@ ssx3_native_graphics_outcome ssx3_startup_native_graphics_idle_wait(
   /* At saturation, timed waiting remains correct; only the prompt wake for
    * a request published just before the wait can be lost (bounded by 1 ms). */
   if(observed==UINT64_MAX||c->work_sequence==observed)
-   e=pthread_cond_timedwait(&c->condition,&c->mutex,&deadline);
+   e=ssx3_host_condition_wait_until(&c->condition,&c->mutex,&deadline);
   int unlock=pthread_mutex_unlock(&c->mutex);if(unlock)e=unlock;
  }
  int restore=pthread_setcancelstate(old,NULL);if(restore)e=restore;
@@ -1393,7 +1392,7 @@ static ssx3_native_graphics_outcome loading_refusal(const char *stage,const char
 }
 
 static int loading_valid(const ssx3_startup_loading_graphics *l){return l&&l->owner&&*l->owner==l&&valid(l->core)&&l->core->loading==l;}
-static int loading_source(const ssx3_startup_loading_producer *p){return p&&p->owner&&*p->owner==p&&!p->closed&&loading_valid(p->child)&&p->birth==thread_birth&&p->birth&&pthread_equal(p->thread,pthread_self())&&syscall(SYS_gettid)!=getpid();}
+static int loading_source(const ssx3_startup_loading_producer *p){return p&&p->owner&&*p->owner==p&&!p->closed&&loading_valid(p->child)&&p->birth==thread_birth&&p->birth&&pthread_equal(p->thread,pthread_self())&&!ssx3_host_is_main_thread();}
 static void loading_remember(ssx3_startup_loading_graphics *l,ssx3_native_graphics_outcome r){
  if(!r.code||r.code==SSX3_NATIVE_GRAPHICS_BUSY||r.code==SSX3_NATIVE_GRAPHICS_TIMEOUT)return;
  pthread_mutex_lock(&l->core->mutex);if(!l->first.code)l->first=r;pthread_mutex_unlock(&l->core->mutex);
@@ -1466,7 +1465,7 @@ fail:
  l->cleanup_only=1;l->first=r;return r;
 }
 ssx3_native_graphics_outcome ssx3_startup_loading_graphics_producer_open(ssx3_startup_loading_graphics *l,ssx3_startup_loading_producer **out){
- if(!loading_valid(l)||!out||*out)return result(SSX3_NATIVE_GRAPHICS_ARGUMENT);if(syscall(SYS_gettid)==getpid())return result(SSX3_NATIVE_GRAPHICS_THREAD);
+ if(!loading_valid(l)||!out||*out)return result(SSX3_NATIVE_GRAPHICS_ARGUMENT);if(ssx3_host_is_main_thread())return result(SSX3_NATIVE_GRAPHICS_THREAD);
  pthread_mutex_lock(&l->core->mutex);if(l->producer||l->opening||l->closing||l->cleanup_only||!l->registered){pthread_mutex_unlock(&l->core->mutex);return result(SSX3_NATIVE_GRAPHICS_BUSY);}l->opening=1;pthread_mutex_unlock(&l->core->mutex);
  if(!thread_birth)thread_birth=identity(&next_birth);
  ssx3_startup_loading_producer *p=thread_birth?calloc(1,sizeof *p):NULL;ssx3_native_graphics_outcome r=result(SSX3_NATIVE_GRAPHICS_OK);
@@ -1475,7 +1474,7 @@ ssx3_native_graphics_outcome ssx3_startup_loading_graphics_producer_open(ssx3_st
  pthread_mutex_lock(&l->core->mutex);l->opening=0;if(!r.code){p->owner=out;p->child=l;p->thread=pthread_self();p->birth=thread_birth;l->producer=p;*out=p;}else free(p);pthread_mutex_unlock(&l->core->mutex);return r;
 }
 static int loading_deadline(ssx3_startup_loading_graphics *l,struct timespec *deadline){
- uint32_t ms=l->core->options.wait_ms;if(ms==UINT32_MAX||!ms)return 0;if(clock_gettime(CLOCK_MONOTONIC,deadline))return errno;
+ uint32_t ms=l->core->options.wait_ms;if(ms==UINT32_MAX||!ms)return 0;int clock_error=ssx3_host_monotonic(deadline);if(clock_error)return clock_error;
  deadline->tv_sec+=ms/1000;deadline->tv_nsec+=(long)(ms%1000)*1000000;if(deadline->tv_nsec>=1000000000){deadline->tv_nsec-=1000000000;deadline->tv_sec++;}return 0;
 }
 /* Source wait releases the child/core mutex and permits real MAIN progress. */
@@ -1484,7 +1483,7 @@ static ssx3_native_graphics_outcome loading_wait(ssx3_startup_loading_producer *
  pthread_mutex_lock(&l->core->mutex);
  while(retirement?!p->slot->retired:(!p->slot->present_done&&!p->slot->failed)){
   if(!l->core->options.wait_ms){pthread_mutex_unlock(&l->core->mutex);return result(SSX3_NATIVE_GRAPHICS_TIMEOUT);}
-  e=l->core->options.wait_ms==UINT32_MAX?pthread_cond_wait(&l->core->condition,&l->core->mutex):pthread_cond_timedwait(&l->core->condition,&l->core->mutex,&deadline);
+  e=l->core->options.wait_ms==UINT32_MAX?pthread_cond_wait(&l->core->condition,&l->core->mutex):ssx3_host_condition_wait_until(&l->core->condition,&l->core->mutex,&deadline);
   if(e){pthread_mutex_unlock(&l->core->mutex);return e==ETIMEDOUT?result(SSX3_NATIVE_GRAPHICS_TIMEOUT):posix_error(e);}
  }
  pthread_mutex_unlock(&l->core->mutex);return result(SSX3_NATIVE_GRAPHICS_OK);

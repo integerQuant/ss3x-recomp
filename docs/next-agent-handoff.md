@@ -8,13 +8,15 @@ saves, installed title, recovery and unrelated sky notes. Local commits only.
 
 ## Windows deployment
 
-The [Windows importer](../knowledge/Windows%20deployment.md) cross-builds.
-Wine import matched Linux. Native Windows qualification remains open.
-Next [W3](../knowledge/Work%20checklist.md#windows-deployment) starts with
-[arithmetic and errors](../knowledge/Windows%20host%20services.md#arithmetic-and-errors).
-Establish the compiler and per-thread numeric contract across title and runtime
-owners before checking the numeric component. Preserve the Windows title guard.
-Keep large temporary imports off disk where possible. No game or window launch.
+The [importer and host component](../knowledge/Windows%20deployment.md) cross-build.
+Wine import matched Linux. Linux and Wine passed the CPU and scheduler checks.
+Linux title and lifecycle linked. The Windows title remains guarded.
+
+Next [W3b](../knowledge/Work%20checklist.md#windows-deployment) follows the
+[remaining title dependencies](../knowledge/Windows%20host%20services.md#arithmetic-and-errors)
+through the Windows startup and file workers. Check stack use, offsets, error
+translation and cancellation as Unicode roots and storage join under W4.
+Keep large scratch data off disk. No game or window launch.
 
 ## Native installation
 

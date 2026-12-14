@@ -1,3 +1,4 @@
+#include "host_time.h"
 #include "native_audio_thread.h"
 #include "native_actor.h"
 #include "native_audio_tick_owner.h"
@@ -24,7 +25,7 @@ struct ssx3_audio_thread {
 };
 static int time_ms(uint32_t *value)
 {
- struct timespec now;if(clock_gettime(CLOCK_MONOTONIC,&now))return errno;
+ struct timespec now;int clock_error=ssx3_host_monotonic(&now);if(clock_error)return clock_error;
  *value=(uint32_t)((uint64_t)now.tv_sec*1000u+(uint32_t)(now.tv_nsec/1000000));return 0;
 }
 static int sleep_ms(uint32_t milliseconds)

@@ -1,6 +1,7 @@
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
+#include "host_thread.h"
 #include "host_install.h"
 #include "host_art.h"
 #include "native_abort_font.h"
@@ -151,6 +152,7 @@ static int check_data(const struct ssx3_installation *in)
 }
 int main(int argc,char **argv)
 {
+ if(!ssx3_host_register_main_thread())return 1;
  int legacy=argc>=5&&argv[1][0]!='-'&&argv[2][0]!='-'&&argv[3][0]!='-';
  enum ssx3_art_style art_style=SSX3_ART_DEFAULT;
  int portable=0,check=0,game_arguments=1;

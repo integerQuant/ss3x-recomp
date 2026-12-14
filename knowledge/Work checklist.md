@@ -43,7 +43,9 @@ See [native installation](Native%20installation.md) for usage and evidence limit
 - [x] W1 — [Cross-build the standalone x64 importer](Windows%20deployment.md#build-and-dependencies) with pinned UCRT64 inputs. Verified executable hashing and Windows job timeout under Wine.
 - [x] W2 — Port shared [media access and package publication](Windows%20host%20services.md#media-and-storage). Wine import matched Linux. Both Linux targets built. Native Windows evidence stays under W2a.
 - [ ] W2a — **Open.** Qualify a native Windows build, lock contention and interruption, disk-full cleanup, NTFS and network paths, overwrite races and retry.
-- [ ] W3 — **Next.** Establish title arithmetic, errors and aligned storage, then thread ownership, clocks, cancellation and remaining dependencies.
+- [ ] W3 — **Partial.** The [native CPU and scheduling services](Windows%20host%20services.md#threads-and-clocks) are shared. Linux and Wine passed the host checks and both Linux programs linked.
+- [x] W3a — Verify arithmetic, thread identity, aligned pools, timer lifetimes and execution waits on Linux and the x64 Windows cross build.
+- [ ] W3b — **Next.** Check the remaining title ABI, stack requirements, error boundaries and worker lifetimes as Windows dependencies join. Verify on native Windows before release.
 - [ ] W4 — **Open.** Connect Windows startup, media discovery, user and portable roots, settings, artwork, saves, Replay and recovery.
 - [ ] W5 — **Open.** Connect SDL input and Vulkan presentation through device changes, display rollback and shutdown.
 - [ ] W6 — **Open.** Connect device submission and playback timing to audio and movies through interruption and reuse.

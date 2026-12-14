@@ -68,7 +68,7 @@ struct ssx3_native_gpu_window_state {
  * Positive window ACK releases MAIN lease, enabling producer ACKABLE then ACK;
  * ACK queues real MAIN RETIRE, not cleanup success or presentation permission.
  *
- * All non-producer methods require actual Linux MAIN and creator pthread.
+ * All non-producer methods require registered MAIN and creator pthread.
  * Each producer holds at most ONE simultaneous result lease per job, leaving
  * a real queue view slot for the service MAIN lease; options require >=2.
  * Producer wrappers below preserve X03 actual endpoint/thread/slot validation;
