@@ -1,9 +1,9 @@
 #include "gameplay/views/layout.h"
 #include "gameplay/views/view.h"
-#include "services/game_camera.h"
-#include "rendering/camera.h"
-#include "grid/grid_sections.h"
-#include "services/renderer_numeric.h"
+#include "services/game/game_camera.h"
+#include "rendering/scene/camera.h"
+#include "grid/world/sections.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <stddef.h>
 /*CA500's layout stores follow the real child camera constructors. This is

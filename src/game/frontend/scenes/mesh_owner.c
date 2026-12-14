@@ -1,5 +1,5 @@
 #include "frontend/scenes/mesh_owner.h"
-#include "scene/mesh_decode.h"
+#include "scene/mesh/decode.h"
 #include <string.h>
 static uint16_t read_u16(const unsigned char *p)
 {return (uint16_t)((uint16_t)p[0]|((uint16_t)p[1]<<8));}

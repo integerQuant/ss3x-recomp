@@ -2,10 +2,10 @@
 #define SSX3_NATIVE_REPLAY_RESTORE_H
 #include "audio/process/sound_cancel_outcome.h"
 #include "replay/gameplay_module_replay.h"
-#include "services/actor.h"
-#include "grid/avalanche_snapshot.h"
-#include "rendering/grid_crowd2d.h"
-#include "grid/grid_actor_snapshot.h"
+#include "services/process/actor.h"
+#include "grid/avalanche/snapshot.h"
+#include "rendering/scene/grid_crowd2d.h"
+#include "grid/actors/actor_snapshot.h"
 #include "replay/player_focus_replay.h"
 #include "replay/replay_snapshot.h"
 struct ssx3_native_sound_context;struct ssx3_renderer;struct ssx3_native_actor;

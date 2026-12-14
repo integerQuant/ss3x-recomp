@@ -19,7 +19,7 @@ After physics releases a BASIC actor, the private recovery frame can hold
 up to 17 ordered pairs of positions. The [BASIC writer](../../../src/game/replay/grid_basic_replay_prefix.c)
 stores the count in the recovery suffix and the pairs before any class 2 or 3
 fields. Ordinary snapshots and saved Replay files keep their existing layout.
-The [restore plan](../../../src/game/grid/grid_actor_restore_plan.c)
+The [restore plan](../../../src/game/grid/actors/actor_restore_plan.c)
 checks the owning frame, count, bounds and finite positions before assigning
 record views. Rebuilt actors recover the [crossings](../gameplay/Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics)
 until their next native update. The motion check covers all three classes,
@@ -45,7 +45,7 @@ the clock and cursor together. See `.local/context/replay-timed-seek-20261211`.
 PC12i gives the [gameplay schedule](../../../src/game/gameplay/session/schedule.c)
 a guarded path for an accepted seek. It checks the newly bound Manager,
 consumed input boundary, actor inventory, packet position and next legacy
-tick before adopting a paused checkpoint. The [World process](../../../src/game/grid/grid_actor_process.c)
+tick before adopting a paused checkpoint. The [World process](../../../src/game/grid/actors/actor_process.c)
 reapplies saved contact units, motion, counters and BASIC crossing state.
 Only a normal entry converts forces from the previous tick rate.
 
@@ -60,7 +60,7 @@ until replacement, reset or shutdown.
 
 The [Source update](../../../src/game/gameplay/session/production_game_module.c)
 can join an accepted timed seek using the row consumed during restore.
-The [game loop](../../../src/game/services/game_loop.c) waits for the
+The [game loop](../../../src/game/services/process/game_loop.c) waits for the
 recorded group of steps before consuming the next host row. A row that arrives
 early or late uses a pause point inside the completed wall-clock interval.
 Resuming at that point preserves any physics work already due. A user pause

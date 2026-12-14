@@ -1,6 +1,6 @@
 #include "audio/process/event.h"
 #include "audio/banks/bank_notify.h"
-#include "scripts/script_sound_bank.h"
+#include "scripts/sound/script_sound_bank.h"
 #include "audio/mixer/voice_pool_actor.h"
 #include <errno.h>
 #include <stdint.h>

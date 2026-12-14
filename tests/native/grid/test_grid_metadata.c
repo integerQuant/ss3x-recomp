@@ -1,10 +1,10 @@
-#include "grid/grid_descriptor.h"
-#include "grid/grid_metadata.h"
-#include "grid/grid_collision_cache.h"
-#include "grid/grid_metadata_parent.h"
+#include "grid/resources/descriptor.h"
+#include "grid/resources/metadata.h"
+#include "grid/world/collision_cache.h"
+#include "grid/resources/metadata_parent.h"
 #include "gameplay/world/world_section_map.h"
-#include "rendering/renderer_process.h"
-#include "scene/scene_light_region.h"
+#include "rendering/startup/process.h"
+#include "scene/lighting/region.h"
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>

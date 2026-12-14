@@ -1,14 +1,14 @@
 #include "frontend/ui/text.h"
 #include "frontend/ui/screen.h"
 #include "frontend/ui/group.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include "frontend/ui/locale.h"
 #include "frontend/ui/fonts.h"
 #include "frontend/ui/context.h"
 #include "frontend/menus/menu_layout.h"
 #include "frontend/ui/engine.h"
-#include "rendering/font_measure.h"
-#include "rendering/renderer_internal.h"
+#include "rendering/fonts/font_measure.h"
+#include "rendering/renderer/internal.h"
 #include <string.h>
 #include <stdlib.h>
 #include <errno.h>

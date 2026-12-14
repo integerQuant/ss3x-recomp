@@ -4,7 +4,7 @@
 #include "replay/replay_input_history.h"
 #include "replay/replay_timing.h"
 #include "replay/replay_frames.h"
-#include "services/game_result.h"
+#include "services/modes/game_result.h"
 #include <stddef.h>
 #include <stdint.h>
 

@@ -1,7 +1,7 @@
 #include "frontend/animation/update.h"
 #include "frontend/animation/owner.h"
 #include "frontend/animation/evaluate.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include "frontend/animation/select.h"
 #include "player/state/owner.h"
 #include "player/animation/events.h"

@@ -3,7 +3,7 @@
 #include "frontend/animation/evaluate.h"
 #include "frontend/animation/owner.h"
 #include "frontend/animation/select.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 
 int ssx3_player_initial_animation_duration(struct ssx3_player_initial_animation *owner,

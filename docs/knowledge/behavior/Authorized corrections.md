@@ -339,7 +339,7 @@ no new game launch or visual acceptance is claimed.
   code rejected larger groups. The native correction preserves signed usage
   ranking, authored order and one RNG draw for each nonempty eligible set,
   including a single candidate. Invalid counts and allocation failures remain
-  real errors. [Script selection](../../../src/game/scripts/script_course.c)
+  real errors. [Script selection](../../../src/game/scripts/runtime/script_course.c)
   changes are unverified; observed asset sizes do not narrow the file contract.
 - Preserve the original transport queue prefetch branch. The prior native append
   could poll and pause an active head when a next context was already prefetched.

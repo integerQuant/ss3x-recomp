@@ -5,7 +5,7 @@
 ## Control rates and input timers
 
 The real input-mode callers now pass owned step time into
-[boost control](../../../src/game/physics/player_control.c). Drain uses
+[boost control](../../../src/game/physics/control/control.c). Drain uses
 actual seconds while original press/event, Sound begin/empty/end, failure and
 retirement behavior remain in place. The legacy entry retains 60 Hz. No control
 binding changed. The
@@ -17,7 +17,7 @@ use the step units, while geometric/intensity thresholds remain original.
 Start pumping and its smoothing timer, recovery phase, lean release/balance/turn
 and nearby-reaction elapsed time now read the step duration. Their authored
 legacy tick deadlines and discrete/random transitions have not been rescheduled.
-[Wall balance](../../../src/game/physics/player_wall_submode.c) separates
+[Wall balance](../../../src/game/physics/contacts/wall_submode.c) separates
 direct timer/smoothing updates from stored channel steps: stored steps retain
 legacy-frame units because their actual manager consumer already scales them.
 Stale duration admission declines before the changed entry points mutate Player
@@ -39,7 +39,7 @@ is enabled.
 
 ## Exact deadline ownership
 
-[The fixed clock](../../../src/game/services/fixed_clock.c) accounts for
+[The fixed clock](../../../src/game/services/process/fixed_clock.c) accounts for
 monotonic elapsed time with integer rational deadlines. Earned opportunities,
 actual completion, cancelled unstarted polling opportunities and remaining debt
 are distinct. The grid rounds deadlines upward to nanoseconds without accumulating
@@ -48,14 +48,14 @@ unearned debt decline without changing state. Pure pause/resume retains prior
 debt and fractional phase while excluding the paused interval; this API does not
 yet control live gameplay pause or physics.
 
-The real [callback scheduler](../../../src/game/services/game_scheduler.c)
+The real [callback scheduler](../../../src/game/services/process/game_scheduler.c)
 uses this owner at 60/1 and retains elapsed debt instead of collapsing multiple
 notifications into one pending bit. Its existing public counters describe delivery
 before registered callbacks finish; the read-only clock snapshot distinguishes
 actual completion after those callbacks return. Registration changes and close
 refuse a currently borrowed callback/context.
 
-The [execution manager](../../../src/game/services/execution_manager.c)
+The [execution manager](../../../src/game/services/process/execution_manager.c)
 also uses exact deadlines, at 60/1 for the actual input caller. It preserves the
 original bounded late-poll policy: retain at most three due opportunities and
 account for older unstarted polls as cancelled. Each admitted opportunity performs
@@ -128,7 +128,7 @@ starts after the consumed seed and preserves later queued observations.
 
 ## Completed-step contact order and current queries
 
-[Contact publication](../../../src/game/physics/player_impact.c) preserves
+[Contact publication](../../../src/game/physics/contacts/impact.c) preserves
 last-contact selection within one actual Player step and retains sealed contacts
 with their real object/definition/lifetime loans. Each owned transaction receives
 a native ordering receipt. Cancellation may leave gaps; this is identity, not a
@@ -148,7 +148,7 @@ a successful notification. Genuine standalone unowned helpers retain their bound
 
 A repeated completed step in the same legacy tick now rebuilds its query against
 actual current rider bounds and published world membership. The
-[fresh query](../../../src/game/physics/player_nearby_query.c) refuses a
+[fresh query](../../../src/game/physics/contacts/nearby_query.c) refuses a
 changed spatial revision at functional collision/light consumers. Reset refresh
 can rebuild it; stale completion/close still retires real loans. Teardown membership
 guards continue reporting held objects even when their revision is stale. The

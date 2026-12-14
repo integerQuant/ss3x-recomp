@@ -2,7 +2,7 @@
 #define SSX3_NATIVE_MUSIC_STREAM_H
 #include "audio/music/header.h"
 #include "audio/music/chunks.h"
-#include "services/strm_owner.h"
+#include "services/io/strm_owner.h"
 #include "audio/codecs/eaxa.h"
 #include <stddef.h>
 #include <stdbool.h>

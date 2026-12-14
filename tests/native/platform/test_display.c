@@ -1,9 +1,9 @@
 #include "platform/common/thread.h"
 #include "platform/common/video_driver.h"
 #include "platform/common/video_settings.h"
-#include "rendering/display_config.h"
-#include "services/renderer_numeric.h"
-#include "services/system_timezone.h"
+#include "rendering/display/display_config.h"
+#include "services/numeric/renderer_numeric.h"
+#include "services/process/system_timezone.h"
 #include <SDL.h>
 #include <errno.h>
 #include <stdio.h>

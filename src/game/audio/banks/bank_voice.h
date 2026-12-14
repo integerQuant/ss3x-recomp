@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_AUDIO_BANK_VOICE_H
 #define SSX3_NATIVE_AUDIO_BANK_VOICE_H
-#include "scripts/script_sound_bank.h"
+#include "scripts/sound/script_sound_bank.h"
 #include "audio/codecs/eaxa.h"
 #include "audio/codecs/microtalk.h"
 /* A real voice borrows its bank's source allocation until voice_close.

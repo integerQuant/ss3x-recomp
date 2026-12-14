@@ -6,7 +6,7 @@
 #include "frontend/riders/character_rewards.h"
 #include <errno.h>
 #include <limits.h>
-#include "services/game_services.h"
+#include "services/game/game_services.h"
 #include "gameplay/awards/apply.h"
 #include "frontend/riders/character_process.h"
 /* 53E10 chooses first; a successful 53A20/53AD0/53B80/53C30 then

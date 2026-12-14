@@ -1,7 +1,7 @@
 #include "gameplay/metrics/trick_effect.h"
 #include "gameplay/metrics/metrics.h"
 #include "gameplay/metrics/assets.h"
-#include "scripts/wscript_process.h"
+#include "scripts/world/process.h"
 #include <errno.h>
 #include <string.h>
 int ssx3_rider_metrics_show_trick(struct ssx3_rider_metrics *m,

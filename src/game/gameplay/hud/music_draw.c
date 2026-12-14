@@ -1,12 +1,12 @@
 #include "gameplay/hud/music_draw.h"
 #include "gameplay/hud/notice.h"
 #include "gameplay/hud/layout.h"
-#include "rendering/font_resource.h"
+#include "rendering/fonts/font_resource.h"
 #include "frontend/ui/textures.h"
-#include "rendering/renderer_internal.h"
-#include "rendering/renderer_owner.h"
-#include "services/renderer_numeric.h"
-#include "rendering/strip_producer.h"
+#include "rendering/renderer/internal.h"
+#include "rendering/renderer/owner.h"
+#include "services/numeric/renderer_numeric.h"
+#include "rendering/commands/strip_producer.h"
 #include <errno.h>
 #include <string.h>
 static float align(float position,float extent,int mode)

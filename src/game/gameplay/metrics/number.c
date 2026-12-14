@@ -1,6 +1,6 @@
 #include "gameplay/metrics/number.h"
 #include "gameplay/metrics/metrics.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>

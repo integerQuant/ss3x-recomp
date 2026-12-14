@@ -1,7 +1,7 @@
 #ifndef SSX3_NATIVE_LOADING_IMAGES_H
 #define SSX3_NATIVE_LOADING_IMAGES_H
 #include "frontend/ui/file.h"
-#include "rendering/texture_registry.h"
+#include "rendering/textures/texture_registry.h"
 struct ssx3_native_first_state_process;
 /* D8210/D85D0 temporary BIGF mount and the two real renderer selectors.
  * Source chooses the authored member names from its real game/replay owners. */

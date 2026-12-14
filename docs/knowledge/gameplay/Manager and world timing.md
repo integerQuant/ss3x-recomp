@@ -30,7 +30,7 @@ unstamped history cuts, retained immutable snapshots and collision close/refusal
 reopen. Actual Manager/reset/Script, active authored animation and nonempty failure
 retirement remain unqualified.
 
-The [world domain](../../../src/game/grid/grid_actor_process.c) binds
+The [world domain](../../../src/game/grid/actors/actor_process.c) binds
 the real Source actor, caller identity, World, spatial/render owners and rail
 coefficients. Body integration and spatial publication use the owned interval;
 Script, activation, finish and attachment effects retain their legacy boundary.
@@ -63,7 +63,7 @@ use the complete set until the next native class 1, 2 or 3 update replaces it.
 Re-entry keeps the same receipt. Ordinary V1 refuses a segmented record
 before writing its BASIC prefix because two scalars cannot represent that
 history. The [private Replay recovery frame](../replay/Seek%20and%20recovery.md#timed-seek-and-recovery)
-preserves the intervals after handback. [BASIC admission](../../../src/game/grid/grid_basic_owner.c)
+preserves the intervals after handback. [BASIC admission](../../../src/game/grid/objects/basic_owner.c)
 checks pending motion and borrowed ranges before callbacks. An actor merged
 between the World step and effects can run its first legacy update without a
 motion interval. An enabled class 2 actor keeps its distance budget until a

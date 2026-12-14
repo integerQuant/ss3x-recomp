@@ -9,7 +9,7 @@
 #include "player/manager/manager.h"
 #include "gameplay/session/owner.h"
 #include "gameplay/world/world.h"
-#include "rendering/renderer_internal.h"
+#include "rendering/renderer/internal.h"
 #include "replay/replay_frames.h"
 #include <errno.h>
 #include <stdio.h>

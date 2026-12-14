@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_GAME_VIEW_SNAPSHOT_H
 #define SSX3_NATIVE_GAME_VIEW_SNAPSHOT_H
-#include "services/game_camera.h"
+#include "services/game/game_camera.h"
 #include <stdint.h>
 struct ssx3_native_game_view_layout;
 struct ssx3_game_view_snapshot {

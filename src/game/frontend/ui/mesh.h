@@ -2,7 +2,7 @@
 #define SSX3_NATIVE_UI_MESH_H
 #include "frontend/ui/object.h"
 #include "frontend/ui/geometry.h"
-#include "rendering/line_producer.h"
+#include "rendering/commands/line_producer.h"
 /* The decoded UI mesh owns its immutable source arrays and writable working
  * vertex/line buffers; admission establishes all index and array bounds. */
 struct ssx3_ui_mesh {

@@ -1,12 +1,12 @@
 #include "platform/common/time.h"
 #include "audio/device/thread.h"
-#include "services/actor.h"
+#include "services/process/actor.h"
 #include "audio/device/tick_owner.h"
 #include "audio/device/output_owner.h"
 #include "audio/device/engine.h"
 #include "platform/common/audio_host.h"
 #include "audio/music/voice.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <pthread.h>
 #include <stdatomic.h>

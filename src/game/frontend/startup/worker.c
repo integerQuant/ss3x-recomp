@@ -2,18 +2,18 @@
  * authenticated283718 callbacks after the actual constructor succeeds. */
 #include "frontend/startup/owner.h"
 #include "gameplay/ui/overlay.h"
-#include "services/game_process_context.h"
-#include "services/game_services.h"
+#include "services/process/game_process_context.h"
+#include "services/game/game_services.h"
 #include "frontend/riders/character_process.h"
 #include "player/animation/runtime.h"
-#include "scene/scene_light_palette_file.h"
-#include "rendering/renderer_drain.h"
-#include "rendering/texture_table.h"
-#include "rendering/renderer_owner.h"
-#include "services/game_music.h"
+#include "scene/lighting/palette_file.h"
+#include "rendering/frames/drain.h"
+#include "rendering/textures/texture_table.h"
+#include "rendering/renderer/owner.h"
+#include "services/game/game_music.h"
 #include "audio/process/sound_process.h"
 #include "audio/process/sound_cancel_outcome.h"
-#include "rendering/renderer_source.h"
+#include "rendering/frames/source.h"
 #include <errno.h>
 #include <stddef.h>
 

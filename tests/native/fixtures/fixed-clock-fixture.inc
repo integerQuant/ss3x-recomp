@@ -1,9 +1,9 @@
-#include "services/fixed_clock.h"
-#include "services/game_scheduler.h"
-#include "services/execution_manager.h"
-#include "services/engine_tick.h"
-#include "services/process_callbacks.h"
-#include "services/timer_service.h"
+#include "services/process/fixed_clock.h"
+#include "services/process/game_scheduler.h"
+#include "services/process/execution_manager.h"
+#include "services/process/engine_tick.h"
+#include "services/process/process_callbacks.h"
+#include "services/process/timer_service.h"
 #define FC_CHECK(x) do { if(!(x)){fprintf(stderr,"FIXED_CLOCK_FAILURE line=%d: %s\n",__LINE__,#x);exit(1);} } while(0)
 
 static uint64_t fc_now(void)

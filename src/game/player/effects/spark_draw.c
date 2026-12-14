@@ -2,11 +2,11 @@
 #include "player/effects/spark.h"
 #include "frontend/scenes/game_derived_particle.h"
 #include "frontend/scenes/particles.h"
-#include "rendering/rotated_quad.h"
+#include "rendering/geometry/rotated_quad.h"
 #include "player/presentation/animated_points_producer.h"
 #include <string.h>
-#include "rendering/renderer_owner.h"
-#include "rendering/renderer_internal.h"
+#include "rendering/renderer/owner.h"
+#include "rendering/renderer/internal.h"
 #include <errno.h>
 int ssx3_player_spark_draw(struct ssx3_player_spark *spark,const struct ssx3_player_spark_tuning *tuning,
  struct ssx3_renderer *r,struct ssx3_command_banks *banks,const struct ssx3_menu_particle_modes *modes)

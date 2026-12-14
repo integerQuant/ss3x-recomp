@@ -7,11 +7,11 @@
 #include "audio/movie/owner.h"
 #include "audio/sequence/frontend_sequence.h"
 #include "audio/process/sound_process.h"
-#include "rendering/renderer_process.h"
-#include "rendering/renderer_owner.h"
-#include "rendering/renderer.h"
-#include "services/process_startup.h"
-#include "services/game_process_context.h"
+#include "rendering/startup/process.h"
+#include "rendering/renderer/owner.h"
+#include "rendering/renderer/renderer.h"
+#include "services/process/process_startup.h"
+#include "services/process/game_process_context.h"
 #include <errno.h>
 #include <stddef.h>
 #include <stdlib.h>

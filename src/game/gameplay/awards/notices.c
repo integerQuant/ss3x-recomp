@@ -1,6 +1,6 @@
 #include "gameplay/awards/notices.h"
-#include "services/mode_notice.h"
-#include "services/game_random.h"
+#include "services/modes/mode_notice.h"
+#include "services/numeric/game_random.h"
 #include "frontend/ui/context_lookup.h"
 #include "frontend/ui/first_state_context.h"
 #include "frontend/riders/character_settings.h"

@@ -1,6 +1,6 @@
 #include "frontend/alternate/catalog.h"
 #include "frontend/mountain/map.h"
-#include "grid/grid_descriptor.h"
+#include "grid/resources/descriptor.h"
 #include <errno.h>
 #include <string.h>
 /* 1A2A20 uppercases the requested title name once before comparing the
@@ -32,7 +32,7 @@ int ssx3_alt_frontend_catalog_build(struct ssx3_alt_frontend_catalog *out,const 
 }
 
 #include "frontend/startup/owner.h"
-#include "services/file_channel.h"
+#include "services/io/file_channel.h"
 static int file_job(struct ssx3_native_file_channel *channel,struct ssx3_native_file_request *request)
 {
  if(!ssx3_native_file_submit(channel,request))return request->result.native_error?request->result.native_error:EIO;

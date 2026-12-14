@@ -1,10 +1,10 @@
 #include "frontend/riders/character_camera.h"
-#include "services/game_camera.h"
-#include "rendering/renderer_owner.h"
-#include "rendering/renderer_matrix.h"
-#include "services/renderer_numeric.h"
+#include "services/game/game_camera.h"
+#include "rendering/renderer/owner.h"
+#include "rendering/renderer/matrix_math.h"
+#include "services/numeric/renderer_numeric.h"
 #include "frontend/scenes/direction.h"
-#include "scripts/action_math.h"
+#include "scripts/actions/math.h"
 #include <xmmintrin.h>
 #include <string.h>
 

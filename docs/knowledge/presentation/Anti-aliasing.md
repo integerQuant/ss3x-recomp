@@ -41,9 +41,9 @@ preset, luma edges, lookup-weight calculation and neighborhood blending. The
 original reference licenses and lossless lookup bytes are retained. Both preserve
 the source pixel alpha and leave depth/stencil intact.
 
-The [gameplay scene](../../../src/game/rendering/gameplay_scene_draw.c)
+The [gameplay scene](../../../src/game/rendering/frames/gameplay_scene_draw.c)
 snapshots quality once per logical frame and records each actual camera viewport.
-A [bank-owned filter command](../../../src/game/rendering/renderer_antialias.c)
+A [bank-owned filter command](../../../src/game/rendering/display/antialias.c)
 runs after scene commands and before HUD/UI commands. These two optional PC modes
 explicitly group scene, filter and UI; original sorting remains within each group.
 Some low-sort HUD work consequently moves from the early phase to the prior-frame

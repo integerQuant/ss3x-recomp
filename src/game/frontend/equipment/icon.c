@@ -1,5 +1,5 @@
 #include "frontend/equipment/icon.h"
-#include "scene/scene_asset_release.h"
+#include "scene/assets/release.h"
 #include <errno.h>
 #include <string.h>
 

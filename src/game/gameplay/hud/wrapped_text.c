@@ -1,10 +1,10 @@
 #include "gameplay/hud/wrapped_text.h"
 #include "gameplay/hud/notice.h"
 #include "gameplay/hud/layout.h"
-#include "rendering/font_resource.h"
-#include "rendering/font_measure.h"
-#include "rendering/renderer_internal.h"
-#include "services/renderer_numeric.h"
+#include "rendering/fonts/font_resource.h"
+#include "rendering/fonts/font_measure.h"
+#include "rendering/renderer/internal.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <string.h>
 static const uint16_t *wide_wrap(struct ssx3_native_font_instance *font,float scale,

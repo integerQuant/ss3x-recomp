@@ -1,13 +1,13 @@
 #include "frontend/startup/abort.h"
 #include "frontend/startup/owner.h"
 #include "gameplay/ui/overlay.h"
-#include "services/game_process_context.h"
-#include "services/process_callbacks.h"
+#include "services/process/game_process_context.h"
+#include "services/process/process_callbacks.h"
 #include "player/animation/runtime.h"
-#include "scene/scene_light_palette_file.h"
-#include "rendering/renderer_drain.h"
+#include "scene/lighting/palette_file.h"
+#include "rendering/frames/drain.h"
 #include "audio/process/sound_process.h"
-#include "services/game_music.h"
+#include "services/game/game_music.h"
 #include <errno.h>
 
 struct ssx3_native_game_state_result ssx3_native_first_state_abort_for_process_close(

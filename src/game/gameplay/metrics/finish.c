@@ -9,9 +9,9 @@
 #include "gameplay/metrics/chain.h"
 #include "gameplay/metrics/number.h"
 #include "gameplay/session/ordering.h"
-#include "services/game_mode_selection.h"
+#include "services/modes/game_mode_selection.h"
 #include "player/speech/metric_speech.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <string.h>
 static int32_t as_i32(uint32_t x){int32_t v;memcpy(&v,&x,4);return v;}

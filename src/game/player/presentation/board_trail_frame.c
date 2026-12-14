@@ -5,13 +5,13 @@
 #include <string.h>
 #include <math.h>
 #include <xmmintrin.h>
-#include "services/renderer_numeric.h"
-#include "rendering/renderer_owner.h"
+#include "services/numeric/renderer_numeric.h"
+#include "rendering/renderer/owner.h"
 #include "player/effects/effect_process.h"
 #include "frontend/scenes/scene_lifetime.h"
 #include "frontend/scenes/mesh_scene.h"
 #include "frontend/animation/owner.h"
-#include "scripts/action_math.h"
+#include "scripts/actions/math.h"
 #include "player/state/process.h"
 #include "player/presentation/board_trail_history.inc"
 #include "player/presentation/board_trail_columns.inc"

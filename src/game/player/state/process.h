@@ -2,7 +2,7 @@
 #define SSX3_NATIVE_PLAYER_PROCESS_H
 #include <stdint.h>
 #include <stddef.h>
-#include "physics/player_course_trigger.h"
+#include "physics/triggers/course_trigger.h"
 /* Actual mutable process cells, initialized once rather than cached at a
  * Player or reset. Native producers update these same typed fields. */
 struct ssx3_player_computer;struct ssx3_replay_input_record;

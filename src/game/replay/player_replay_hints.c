@@ -4,7 +4,7 @@
 #include "player/manager/manager.h"
 #include "gameplay/session/owner.h"
 #include "gameplay/world/world.h"
-#include "rendering/renderer_grid_cache.h"
+#include "rendering/renderer/grid_cache.h"
 #include "replay/replay_frames.h"
 #include <errno.h>
 #include <string.h>

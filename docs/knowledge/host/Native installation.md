@@ -48,7 +48,7 @@ original input, followed by `.png`. The prefix identifies a slot.
 Each UI page can use 4×, 8× or 16× the original resolution. Both axes must
 use the same factor. Fonts and skies stay at 4×. Each axis is limited to
 4096 pixels. Missing or malformed Remix images keep the original pixels.
-UI and sky replacements apply to single-level textures. The [texture table](../../../src/game/rendering/texture_table.c)
+UI and sky replacements apply to single-level textures. The [texture table](../../../src/game/rendering/textures/texture_table.c)
 keeps logical dimensions and CPU samples while Vulkan receives the larger
 level. Upload, reader lifetime and retirement use the existing selector owner.
 GPU failures still propagate. Fonts retain original advances, offsets and UVs.

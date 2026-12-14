@@ -1,7 +1,7 @@
 #include "replay/player_replay_prefix.h"
 #include "player/state/owner.h"
 #include "player/state/lifecycle.h"
-#include "scripts/player_script.h"
+#include "scripts/player/player_script.h"
 #include "replay/replay_frames.h"
 #include <errno.h>
 #include <string.h>

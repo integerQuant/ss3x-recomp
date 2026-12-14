@@ -1,11 +1,5 @@
 #include "audio/device/settings_numeric.h"
-#include "services/renderer_numeric.h"
-int32_t ssx3_native_audio_output_mode(uint8_t option)
-{
- if(option==1)return 2;
- if(option==2)return 0;
- return 1;
-}
+#include "services/numeric/renderer_numeric.h"
 float ssx3_native_audio_option_gain(int32_t option)
 {
  float input=ssx3_native_original_i32_f32(option);

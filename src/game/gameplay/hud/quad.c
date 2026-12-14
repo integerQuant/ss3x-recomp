@@ -1,8 +1,8 @@
 #include "gameplay/hud/quad.h"
 #include "frontend/ui/textures.h"
-#include "rendering/renderer_internal.h"
-#include "services/renderer_numeric.h"
-#include "rendering/strip_producer.h"
+#include "rendering/renderer/internal.h"
+#include "services/numeric/renderer_numeric.h"
+#include "rendering/commands/strip_producer.h"
 #include <errno.h>
 #include <stdint.h>
 #include <string.h>

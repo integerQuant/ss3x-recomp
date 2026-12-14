@@ -1,7 +1,7 @@
 #include "frontend/startup/owner.h"
 #include "gameplay/ui/overlay.h"
-#include "rendering/renderer_owner.h"
-#include "rendering/texture_table.h"
+#include "rendering/renderer/owner.h"
+#include "rendering/textures/texture_table.h"
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>

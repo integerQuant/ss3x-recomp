@@ -1,15 +1,15 @@
 /* Reuses the frontend's real Source input, UI, renderer and file owners. */
 #include "frontend/startup/owner.h"
-#include "services/game_process_context.h"
-#include "services/game_mode.h"
-#include "rendering/map_textures.h"
+#include "services/process/game_process_context.h"
+#include "services/modes/game_mode.h"
+#include "rendering/textures/map_textures.h"
 #include "frontend/menus/event_select.h"
 #include "frontend/menus/rule_select.h"
 #include "frontend/riders/character_setup.h"
 #include "frontend/riders/character_select.h"
 #include "frontend/lodge/bragging.h"
-#include "services/game_services.h"
-#include "services/game_action_owner.h"
+#include "services/game/game_services.h"
+#include "services/game/game_action_owner.h"
 #include "frontend/ui/context_registration.h"
 #include "frontend/ui/screen.h"
 #include "frontend/ui/graph.h"
@@ -21,9 +21,9 @@
 #include "frontend/ui/input.h"
 #include "frontend/ui/update.h"
 #include "frontend/ui/render.h"
-#include "services/file_channel.h"
-#include "rendering/renderer_process.h"
-#include "rendering/renderer_frame.h"
+#include "services/io/file_channel.h"
+#include "rendering/startup/process.h"
+#include "rendering/frames/frame.h"
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>

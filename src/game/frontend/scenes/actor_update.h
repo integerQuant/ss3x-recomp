@@ -2,7 +2,7 @@
 #define SSX3_NATIVE_MENU_ACTOR_UPDATE_H
 #include "frontend/scenes/actor.h"
 #include "frontend/equipment/bolt_equipment.h"
-#include "scene/scene_texture_consumer.h"
+#include "scene/assets/texture_consumer.h"
 #include "frontend/riders/character_process.h"
 
 enum ssx3_menu_texture_admission_result {

@@ -6,10 +6,10 @@
 #include "player/state/owner.h"
 #include "player/state/reset.h"
 #include "player/effects/effects.h"
-#include "physics/surface_properties.h"
+#include "physics/world/surface_properties.h"
 #include "frontend/scenes/scene_lifetime.h"
 #include "frontend/scenes/mesh_scene.h"
-#include "rendering/renderer_owner.h"
+#include "rendering/renderer/owner.h"
 #include <errno.h>
 #include <string.h>
 static int wake(struct ssx3_player_manager *m,struct ssx3_player *p)

@@ -2,9 +2,9 @@
 #include "player/spray/spray_internal.h"
 #include "player/state/owner.h"
 #include "frontend/scenes/particles.h"
-#include "physics/surface_properties.h"
-#include "rendering/renderer_internal.h"
-#include "rendering/renderer_owner.h"
+#include "physics/world/surface_properties.h"
+#include "rendering/renderer/internal.h"
+#include "rendering/renderer/owner.h"
 #include <errno.h>
 /* 143760: configuration, position and impact setup followed by the exact
  * source emitter gates. Errors retain preceding effects for parent abort. */

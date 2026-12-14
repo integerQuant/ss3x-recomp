@@ -1,18 +1,18 @@
 #include "audio/gameplay/sound_gameplay_frame.h"
 #include "audio/process/sound_process.h"
-#include "services/game_process_context.h"
+#include "services/process/game_process_context.h"
 #include "gameplay/session/owner.h"
 #include "gameplay/ui/choice.h"
 #include "gameplay/session/sound_view.h"
 #include "player/manager/manager.h"
 #include "player/state/owner.h"
-#include "physics/player_contact_physics.h"
+#include "physics/contacts/contact_physics.h"
 #include "audio/world/sound_spatial.h"
 #include "audio/sequence/sound_sequence.h"
 #include "audio/sequence/frontend_sequence.h"
 #include "audio/world/triggers.h"
-#include "services/process_callbacks.h"
-#include "services/renderer_numeric.h"
+#include "services/process/process_callbacks.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <stdio.h>
 #include "audio/gameplay/sound_gameplay_begin_tail.h"
@@ -307,8 +307,8 @@ int ssx3_native_sound_gameplay_set_countdown(struct ssx3_native_sound_context *s
  return 0;
 }
 
-#include "physics/sound_player_queue.h"
-#include "physics/sound_player_jump.h"
+#include "physics/sound/player_queue.h"
+#include "physics/sound/player_jump.h"
 #include "audio/world/sound_object_records.h"
 #include "audio/music/script_music.h"
 #include "replay/replay_owner.h"
@@ -317,11 +317,11 @@ int ssx3_native_sound_gameplay_set_countdown(struct ssx3_native_sound_context *s
 #include "gameplay/metrics/metrics.h"
 #include "audio/gameplay/sound_player_special.h"
 #include "player/speech/metric_speech.h"
-#include "services/game_mode.h"
+#include "services/modes/game_mode.h"
 #include "frontend/startup/owner.h"
 #include "player/state/reset.h"
 #include "player/state/service_scale.h"
-#include "services/game_services.h"
+#include "services/game/game_services.h"
 #include <string.h>
 
 /* 10D180: current sequence type 1..3 receives 127. Other types use

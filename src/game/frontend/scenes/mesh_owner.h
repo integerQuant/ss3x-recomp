@@ -1,11 +1,11 @@
 #ifndef SSX3_NATIVE_MENU_MESH_OWNER_H
 #define SSX3_NATIVE_MENU_MESH_OWNER_H
-#include "scene/mesh_owner.h"
-#include "scene/mesh_hierarchy_asset.h"
-#include "scene/mesh_influence_asset.h"
-#include "scene/mesh_morph_asset.h"
-#include "scene/mesh_parts_asset.h"
-#include "scene/scene_asset_owner.h"
+#include "scene/mesh/owner.h"
+#include "scene/mesh/hierarchy_asset.h"
+#include "scene/mesh/influence_asset.h"
+#include "scene/mesh/morph_asset.h"
+#include "scene/mesh/parts_asset.h"
+#include "scene/assets/owner.h"
 /* The scene actor owns this object. Source bytes are borrowed from a real
  * asset backing or from the scene's extracted mesh backing; local influence
  * descriptors and queued readers must retire before either owner closes. */

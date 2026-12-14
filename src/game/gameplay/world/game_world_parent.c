@@ -1,6 +1,6 @@
 #include <stdio.h>
 #include "gameplay/world/game_world_parent.h"
-#include "scene/scene_light_region.h"
+#include "scene/lighting/region.h"
 #include <errno.h>
 #include <string.h>
 static void remember(struct ssx3_game_world_parent *p,int e)

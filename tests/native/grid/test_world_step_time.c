@@ -1,13 +1,13 @@
-#include "grid/grid_class14_motion.h"
-#include "physics/player_ground_contact.h"
-#include "physics/player_rail_owner.h"
-#include "physics/player_rail_reaction.h"
+#include "grid/objects/class14_motion.h"
+#include "physics/ground/ground_contact.h"
+#include "physics/rails/owner.h"
+#include "physics/rails/reaction.h"
 #include "player/physics/step_time.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <math.h>
 #include <float.h>
-#include "grid/grid_actor_binding.h"
+#include "grid/actors/actor_binding.h"
 #include <stdint.h>
 #include <string.h>
 

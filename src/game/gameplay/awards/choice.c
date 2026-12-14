@@ -1,5 +1,5 @@
 #include "gameplay/awards/choice.h"
-#include "services/game_random.h"
+#include "services/numeric/game_random.h"
 #include <errno.h>
 int ssx3_rider_award_choice(const uint8_t *owned,size_t bytes,int32_t total,struct ssx3_game_random *rng,int32_t *choice){
  if(!owned||!rng||!choice||total<0||(size_t)total>bytes*8)return EINVAL;

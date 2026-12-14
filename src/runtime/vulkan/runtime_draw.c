@@ -2,7 +2,7 @@
 #include "runtime/render/image_version.h"
 #include "runtime/render/depth_logical_pack.h"
 #include "platform/common/video_aspect.h"
-#include "rendering/widescreen.h"
+#include "rendering/display/widescreen.h"
 #include "gpu_vulkan_shaders.h"
 #include <math.h>
 #include <fenv.h>

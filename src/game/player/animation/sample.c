@@ -1,5 +1,5 @@
 #include "player/animation/segment.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <stdint.h>
 #include <string.h>
 static double load(float v){return ssx3_native_pc24_load_extended(v);}

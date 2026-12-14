@@ -1,6 +1,6 @@
 #include "player/animation/pose_binding.h"
 #include "frontend/scenes/mesh_scene.h"
-#include "scene/mesh_hierarchy_asset.h"
+#include "scene/mesh/hierarchy_asset.h"
 #include <errno.h>
 #include <limits.h>
 #include <string.h>

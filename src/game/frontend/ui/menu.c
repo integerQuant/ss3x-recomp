@@ -4,9 +4,9 @@
 #include "frontend/ui/engine.h"
 #include "frontend/ui/input.h"
 #include "frontend/ui/scrollbar.h"
-#include "rendering/renderer.h"
+#include "rendering/renderer/renderer.h"
 #include <stdlib.h>
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <stdio.h>
 #include "input/input_consumer.h"

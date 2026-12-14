@@ -1,5 +1,5 @@
 #include "player/animation/pose_math.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <xmmintrin.h>
 #include <stdint.h>
 #include <string.h>

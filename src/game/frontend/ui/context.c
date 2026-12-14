@@ -3,8 +3,8 @@
 #include "frontend/ui/screen.h"
 #include "frontend/ui/menu.h"
 #include "frontend/ui/text.h"
-#include "rendering/graphics_owner.h"
-#include "rendering/widescreen.h"
+#include "rendering/startup/graphics_owner.h"
+#include "rendering/display/widescreen.h"
 
 int ssx3_ui_context_tick_screens(struct ssx3_ui_context *context)
 {

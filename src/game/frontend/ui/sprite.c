@@ -1,11 +1,11 @@
 #include "frontend/ui/sprite.h"
 #include "frontend/ui/screen.h"
-#include "services/renderer_numeric.h"
-#include "rendering/renderer_internal.h"
-#include "rendering/renderer_owner.h"
-#include "rendering/strip_producer.h"
-#include "rendering/graphics_owner.h"
-#include "rendering/widescreen.h"
+#include "services/numeric/renderer_numeric.h"
+#include "rendering/renderer/internal.h"
+#include "rendering/renderer/owner.h"
+#include "rendering/commands/strip_producer.h"
+#include "rendering/startup/graphics_owner.h"
+#include "rendering/display/widescreen.h"
 #include <string.h>
 static void sprite_draw(struct ssx3_ui_object *,struct ssx3_renderer *,struct ssx3_command_banks *,float,float);
 static void sprite_destroy(struct ssx3_ui_object *object){ssx3_ui_object_destroy_base(object);}

@@ -1,6 +1,6 @@
 #include "player/effects/effect_process.h"
-#include "scripts/action_math.h"
-#include "services/renderer_numeric.h"
+#include "scripts/actions/math.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>

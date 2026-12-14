@@ -3,10 +3,10 @@
 #include "platform/common/audio_host.h"
 #include "audio/device/output_owner.h"
 #include "audio/device/thread.h"
-#include "services/process_services.h"
-#include "services/renderer_numeric.h"
+#include "services/process/process_services.h"
+#include "services/numeric/renderer_numeric.h"
 #include "audio/device/sound_device.h"
-#include "services/startup.h"
+#include "services/startup/startup.h"
 #include <errno.h>
 #include <inttypes.h>
 #include <stdio.h>

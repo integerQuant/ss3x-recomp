@@ -1,6 +1,6 @@
 #include "player/physics/transform.h"
 #include "player/animation/pose_math.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <string.h>
 #include <xmmintrin.h>
 void ssx3_player_transform_inverse(float out[8],const float input[8],

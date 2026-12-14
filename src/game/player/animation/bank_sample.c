@@ -1,5 +1,5 @@
 #include "player/animation/bank.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <stdint.h>
 #include <string.h>
 int ssx3_animation_bank_sample(const struct ssx3_animation_bank *bank,size_t clip_index,

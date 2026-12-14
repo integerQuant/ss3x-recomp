@@ -1,6 +1,6 @@
 #include "audio/sequence/sound_midi_tick.h"
 #include "audio/mixer/voice_pool_actor.h"
-#include "services/strm_owner.h"
+#include "services/io/strm_owner.h"
 #include "audio/world/crowd.h"
 #include "audio/device/tick_owner.h"
 #include "audio/mixer/layer.h"
@@ -272,7 +272,6 @@ static void midi_tick(void *context)
   while(p->state==3&&p->processed<=target){int error=play_event(o,i);if(error){tick_error(o->ticks,error);return;}++p->processed;}
  }
 }
-static int midi_shutdown(void *context){return ssx3_sound_midi_tick_close(context);}
 static int midi_shutdown_continue(void *context,struct ssx3_native_strm_retirement *out)
 {
  if(!out)return EINVAL;*out=(struct ssx3_native_strm_retirement){0};struct ssx3_sound_cancel_outcome child={0};
@@ -286,7 +285,7 @@ int ssx3_sound_midi_tick_construct(struct ssx3_sound_midi_tick *o,struct ssx3_au
  for(unsigned i=0;i<24;i++){o->channels[i].handle=-1;o->channels[i].player=0;o->channels[i].channel=-1;o->channels[i].note=o->channels[i].pressed=0;}
  for(unsigned i=0;i<16;i++){o->players[i].handle=-1;o->players[i].state=0;}
  o->initialized=1;struct ssx3_audio_tick_hook hook={midi_tick,o};int committed=0;
- error=ssx3_audio_tick_register(ticks,hook,&committed);o->registered=committed!=0;ticks->shutdown=midi_shutdown;ticks->shutdown_continue=midi_shutdown_continue;ticks->shutdown_context=o;
+ error=ssx3_audio_tick_register(ticks,hook,&committed);o->registered=committed!=0;ticks->shutdown_continue=midi_shutdown_continue;ticks->shutdown_context=o;
  int unlock=ssx3_native_audio_actor_unlock(ticks->actor);return error?error:unlock;
 }
 int ssx3_sound_midi_tick_bind(struct ssx3_sound_midi_tick *o,struct ssx3_sound_device *device,uint32_t *generation,uint32_t *channel_cursor)
@@ -334,7 +333,7 @@ int ssx3_sound_midi_tick_close_continue(struct ssx3_sound_midi_tick *o,struct ss
  if(o->registered){struct ssx3_audio_tick_hook hook={midi_tick,o};int committed=0;
   error=ssx3_audio_tick_unregister(ticks,hook,&committed);if(committed){o->registered=0;if(error&&!o->close_out.cleanup_error)o->close_out.cleanup_error=error;}
   if(!committed)goto pending;}
- ticks->shutdown=NULL;ticks->shutdown_continue=NULL;ticks->shutdown_context=NULL;o->initialized=0;
+ ticks->shutdown_continue=NULL;ticks->shutdown_context=NULL;o->initialized=0;
  if(o->monitor_references)o->retired=1;
  else {o->ticks=NULL;o->device=NULL;o->generation=o->channel_cursor=NULL;o->retired=0;}
  *out=o->close_out;out->completed=1;o->closing=0;o->close_out=(struct ssx3_sound_cancel_outcome){0};
@@ -343,5 +342,3 @@ pending:
  {int unlock=ssx3_native_audio_actor_unlock(ticks->actor);if(unlock&&!o->close_out.cleanup_error)o->close_out.cleanup_error=unlock;
   *out=o->close_out;return error?error:unlock?unlock:EBUSY;}
 }
-int ssx3_sound_midi_tick_close(struct ssx3_sound_midi_tick *o)
-{struct ssx3_sound_cancel_outcome out={0};return ssx3_sound_midi_tick_close_continue(o,&out);}

@@ -2,7 +2,7 @@
 #define SSX3_NATIVE_MENU_SCENE_LIFETIME_H
 #include "audio/process/sound_cancel_outcome.h"
 #include "frontend/scenes/mesh_scene.h"
-#include "services/scene_backing.h"
+#include "services/io/scene_backing.h"
 struct ssx3_menu_scene_lifetime;
 /* Transfers the complete heap-owned native scene, group/pass arrays and group
  * hierarchy owners on success. Every mesh asset and group source must have an

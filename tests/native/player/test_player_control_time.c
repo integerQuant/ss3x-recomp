@@ -1,11 +1,11 @@
-#include "physics/player_wall_submode.h"
-#include "physics/player_mode4_contact.h"
+#include "physics/contacts/wall_submode.h"
+#include "physics/contacts/mode4_contact.h"
 #include "player/physics/step_time.h"
-#include "physics/player_ground_physics_frame.h"
+#include "physics/ground/ground_physics_frame.h"
 #include "player/state/process.h"
 #include "player/state/owner.h"
 #include "replay/replay_input_history.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <math.h>
 #include <string.h>

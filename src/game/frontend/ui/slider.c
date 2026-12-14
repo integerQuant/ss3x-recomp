@@ -3,8 +3,8 @@
 #include "frontend/ui/context.h"
 #include "frontend/ui/engine.h"
 #include "frontend/ui/input.h"
-#include "services/renderer_numeric.h"
-#include "rendering/renderer.h"
+#include "services/numeric/renderer_numeric.h"
+#include "rendering/renderer/renderer.h"
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>

@@ -4,10 +4,10 @@
 #include "player/manager/cancel.h"
 #include "player/manager/animation.h"
 #include "player/physics/computer_receipt.h"
-#include "physics/player_ground_receipt.h"
+#include "physics/ground/ground_receipt.h"
 #include "player/state/focus.h"
 #include <stdint.h>
-#include "physics/player_track_data.h"
+#include "physics/routes/track_data.h"
 struct ssx3_ai_paths;struct ssx3_player;struct ssx3_computer_rider;struct ssx3_mission_rider;
 struct ssx3_renderer;struct ssx3_native_gameplay_state;struct ssx3_game_services_owner;
 struct ssx3_player_human;struct ssx3_player_computer;

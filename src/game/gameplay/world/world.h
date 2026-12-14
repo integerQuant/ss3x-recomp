@@ -1,10 +1,10 @@
 #ifndef SSX3_NATIVE_GAMEPLAY_WORLD_H
 #define SSX3_NATIVE_GAMEPLAY_WORLD_H
 #include "gameplay/world/game_world_parent.h"
-#include "scene/scene_light_cache.h"
-#include "scene/scene_light_region.h"
-#include "scene/scene_setting_query.h"
-#include "scene/scene_setting_world.h"
+#include "scene/lighting/cache.h"
+#include "scene/lighting/region.h"
+#include "scene/settings/setting_query.h"
+#include "scene/settings/setting_world.h"
 /* The world-related subowners of the actual CC gameplay owner. The surrounding
  * gameplay owner remains responsible for joining its Source worker first. */
 struct ssx3_scene_light_palette_file;

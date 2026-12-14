@@ -1,13 +1,13 @@
 #include "gameplay/views/controller.h"
-#include "services/game_action_owner.h"
+#include "services/game/game_action_owner.h"
 #include "player/state/owner.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include "replay/replay_owner.h"
 #include "gameplay/views/view.h"
 #include "gameplay/views/layout.h"
 #include "gameplay/session/owner.h"
-#include "rendering/renderer_source.h"
-#include "rendering/renderer_owner.h"
+#include "rendering/frames/source.h"
+#include "rendering/renderer/owner.h"
 #include <xmmintrin.h>
 #include <errno.h>
 #include <stdlib.h>

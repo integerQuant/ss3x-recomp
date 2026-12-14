@@ -83,7 +83,7 @@ remains untested. The startup commit preserves the previous readers in Git.
 
 The retired device worker and the runtime audio callback originally relied
 on inherited floating-point state. Both were corrected to establish the title
-policy and report setup failures. [Title entry](../../../src/game/services/title_entry.c)
+policy and report setup failures. [Title entry](../../../src/game/services/startup/title_entry.c)
 now opens the graphics producer directly after setting the thread policy.
 The [Linux callback](../../../src/platform/linux/audio_miniaudio.c) and
 [Windows audio worker](../../../src/platform/windows/audio_wasapi.c)

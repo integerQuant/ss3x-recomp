@@ -2,7 +2,7 @@
 #define SSX3_NATIVE_PLAYER_FOCUS_H
 #include <stddef.h>
 #include <stdint.h>
-#include "grid/grid_object_set_update.h"
+#include "grid/objects/object_set_update.h"
 struct ssx3_player_focus_box {
  unsigned char position[16];
  /* Native publication metadata, not an original FocusBox field. */

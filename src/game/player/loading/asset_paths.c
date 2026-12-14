@@ -67,10 +67,10 @@ int ssx3_player_asset_paths_prepare(struct ssx3_player_asset_paths *out,const st
  *out=next;return 0;
 }
 
-#include "services/async_file_load.h"
+#include "services/io/async_file_load.h"
 #include "player/presentation/model_attach.h"
 #include "frontend/scenes/mesh_scene.h"
-#include "scene/scene_refpack.h"
+#include "scene/assets/refpack.h"
 #include <stdlib.h>
 static int paths_update(struct ssx3_player_asset_paths *p,
  struct ssx3_native_file_channel *files,const struct ssx3_character_process *characters,

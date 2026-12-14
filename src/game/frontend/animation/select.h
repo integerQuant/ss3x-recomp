@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_MENU_ANIMATION_SELECT_H
 #define SSX3_NATIVE_MENU_ANIMATION_SELECT_H
-#include "services/game_random.h"
+#include "services/numeric/game_random.h"
 #include <stddef.h>
 #include <stdint.h>
 /* Native decoded animation-selection assets. Each admitted selection span

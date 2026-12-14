@@ -2,14 +2,14 @@
 #include "player/state/owner.h"
 #include "player/manager/manager.h"
 #include "player/state/reset.h"
-#include "physics/player_proximity.h"
+#include "physics/triggers/proximity.h"
 #include "player/state/channels.h"
 #include "gameplay/session/owner.h"
-#include "services/game_process_context.h"
+#include "services/process/game_process_context.h"
 #include "gameplay/views/layout.h"
 #include "gameplay/views/view.h"
 #include "replay/replay_owner.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <string.h>
 #include "player/effects/anger_scales.inc"

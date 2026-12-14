@@ -8,8 +8,8 @@
 #include "frontend/animation/select.h"
 #include "frontend/scenes/mesh_scene.h"
 #include "frontend/scenes/scene_pose.h"
-#include "services/renderer_numeric.h"
-#include "rendering/renderer_owner.h"
+#include "services/numeric/renderer_numeric.h"
+#include "rendering/renderer/owner.h"
 #include <errno.h>
 #include <string.h>
 static void conjugate(float out[4],const float input[4])

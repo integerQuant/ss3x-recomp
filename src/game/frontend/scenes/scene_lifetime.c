@@ -1,7 +1,7 @@
-#include "services/runtime_cancel.h"
+#include "services/process/runtime_cancel.h"
 #include "frontend/scenes/scene_lifetime.h"
-#include "rendering/texture_table.h"
-#include "rendering/renderer_owner.h"
+#include "rendering/textures/texture_table.h"
+#include "rendering/renderer/owner.h"
 #include <stdio.h>
 #include <stdatomic.h>
 #include <stdint.h>

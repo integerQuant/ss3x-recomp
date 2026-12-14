@@ -1,6 +1,6 @@
-#include "grid/grid_descriptor.h"
-#include "grid/grid_property.h"
-#include "rendering/renderer_process.h"
+#include "grid/resources/descriptor.h"
+#include "grid/resources/property.h"
+#include "rendering/startup/process.h"
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>

@@ -1,8 +1,8 @@
 #include "gameplay/hud/player_hud_rotation.h"
 #include "player/physics/physics.h"
 #include "player/state/owner.h"
-#include "services/renderer_numeric.h"
-#include "scripts/action_math.h"
+#include "services/numeric/renderer_numeric.h"
+#include "scripts/actions/math.h"
 #include <stdint.h>
 #include <string.h>
 static float magnitude(float value)

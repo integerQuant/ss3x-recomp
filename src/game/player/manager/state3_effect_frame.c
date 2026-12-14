@@ -9,7 +9,7 @@
 #include "gameplay/session/owner.h"
 #include "gameplay/world/world.h"
 #include "gameplay/course/course.h"
-#include "rendering/renderer_owner.h"
+#include "rendering/renderer/owner.h"
 #include <errno.h>
 #include <string.h>
 int ssx3_player_manager_state3_through_effects(struct ssx3_player_manager *m,int *completed)

@@ -1,8 +1,8 @@
 #include "replay/replay_timing.h"
 #include "replay/replay_file.h"
 #include "replay/player_causal_replay.h"
-#include "services/fixed_clock.h"
-#include "grid/grid_actor_timing.h"
+#include "services/process/fixed_clock.h"
+#include "grid/actors/actor_timing.h"
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>

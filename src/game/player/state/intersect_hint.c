@@ -1,5 +1,5 @@
 #include "player/state/intersect_hint.h"
-#include "rendering/renderer_grid_cache.h"
+#include "rendering/renderer/grid_cache.h"
 #include <errno.h>
 #include <stdlib.h>
 

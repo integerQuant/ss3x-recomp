@@ -52,14 +52,14 @@ link order, so a list can reference files from multiple directories.
 
 | Area | Entry points |
 | --- | --- |
-| Launch and installation | [Title](../../src/game/services/title_main.c), [startup](../../src/game/services/startup.c), [package](../../src/game/media/package.c) |
-| Process lifetime | [Process services](../../src/game/services/process_services.c), [file workers](../../src/game/services/file_channel.c), [game loop](../../src/game/services/game_loop.c) |
+| Launch and installation | [Title](../../src/game/services/startup/title_main.c), [startup](../../src/game/services/startup/startup.c), [package](../../src/game/media/package.c) |
+| Process lifetime | [Process services](../../src/game/services/process/process_services.c), [file workers](../../src/game/services/io/file_channel.c), [game loop](../../src/game/services/process/game_loop.c) |
 | Frontend and input | [First state](../../src/game/frontend/startup/owner.c), [UI engine](../../src/game/frontend/ui/engine.c), [input delivery](../../src/game/input/input_delivery.c) |
 | Gameplay | [Session owner](../../src/game/gameplay/session/owner.c), [state transitions](../../src/game/gameplay/states/state_transition.c), [HUD](../../src/game/gameplay/hud/ui.c) |
-| Riders | [Player manager](../../src/game/player/manager/manager.c), [scene load](../../src/game/player/loading/scene_load.c), [frame](../../src/game/physics/player_frame.c) |
-| World and terrain | [Gameplay world](../../src/game/gameplay/world/world.c), [grid](../../src/game/grid/grid_world.c), [world scripts](../../src/game/scripts/wscript_process.c) |
-| Replay and saves | [Replay owner](../../src/game/replay/replay_owner.c), [file format](../../src/game/replay/replay_file.c), [save manager](../../src/game/services/save_manager.c), [device](../../src/game/services/save_device.c) |
-| Rendering | [Frame](../../src/game/rendering/renderer_frame.c), [Vulkan draws](../../src/runtime/vulkan/runtime_draw.c), [presentation](../../src/runtime/vulkan/present.c), [shaders](../../src/runtime/shaders) |
+| Riders | [Player manager](../../src/game/player/manager/manager.c), [scene load](../../src/game/player/loading/scene_load.c), [frame](../../src/game/physics/control/frame.c) |
+| World and terrain | [Gameplay world](../../src/game/gameplay/world/world.c), [grid](../../src/game/grid/world/world.c), [world scripts](../../src/game/scripts/world/process.c) |
+| Replay and saves | [Replay owner](../../src/game/replay/replay_owner.c), [file format](../../src/game/replay/replay_file.c), [save manager](../../src/game/services/saves/save_manager.c), [device](../../src/game/services/saves/save_device.c) |
+| Rendering | [Frame](../../src/game/rendering/frames/frame.c), [Vulkan draws](../../src/runtime/vulkan/runtime_draw.c), [presentation](../../src/runtime/vulkan/present.c), [shaders](../../src/runtime/shaders) |
 | Sound and movies | [Sound process](../../src/game/audio/process/sound_process.c), [audio engine](../../src/game/audio/device/engine.c), [mixer](../../src/runtime/audio/mix.c), [decoder](../../src/game/audio/movie/decoder.c) |
 
 ### Subsystem directories
@@ -68,6 +68,13 @@ link order, so a list can reference files from multiple directories.
 - [Audio](../../src/game/audio) separates the sound process and device from the mixer, codecs, banks, music, speech and world sounds.
 - [Gameplay](../../src/game/gameplay) groups session and state transitions separately from views, HUD, course, world, metrics and awards.
 - [Player](../../src/game/player) groups manager operations, player state, loading, animation, physics, presentation and effects.
+
+- [Scene](../../src/game/scene) groups asset loading, meshes, patches, particles, lighting, settings and visibility.
+- [Rendering](../../src/game/rendering) separates display and renderer initialization from frames, commands, resources and draw operations.
+- [Grid](../../src/game/grid) groups actor classes, motion, effects, world resources and avalanches.
+- [Physics](../../src/game/physics) separates air, ground, board, rail, contact and world queries.
+- [Services](../../src/game/services) groups startup, process, I/O, saves, modes, numeric helpers and shared game services.
+- [Scripts](../../src/game/scripts) separates the runtime from actions, player, world and sound operations.
 
 ### Build and verification
 

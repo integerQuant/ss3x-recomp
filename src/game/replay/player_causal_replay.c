@@ -1,6 +1,6 @@
 #include "replay/replay_file.h"
 #include "replay/player_causal_replay.h"
-#include "scripts/action_map.h"
+#include "scripts/actions/map.h"
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>

@@ -3,7 +3,7 @@
 #include "audio/process/sound_cancel_outcome.h"
 #include <stdint.h>
 #include "gameplay/views/snapshot.h"
-#include "services/fixed_clock.h"
+#include "services/process/fixed_clock.h"
 struct ssx3_native_gameplay_state;
 enum ssx3_gameplay_finish {SSX3_FINISH_NONE,SSX3_FINISH_ROW,SSX3_FINISH_EMPTY};
 struct ssx3_gameplay_schedule {

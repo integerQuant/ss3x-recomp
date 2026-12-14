@@ -1,5 +1,5 @@
 #include "audio/music/pan.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <string.h>
 #include <xmmintrin.h>

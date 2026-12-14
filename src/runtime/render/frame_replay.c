@@ -1,5 +1,5 @@
 #include "runtime/render/frame_replay.h"
-#include "rendering/renderer_clear.h"
+#include "rendering/renderer/clear.h"
 #include "runtime/vulkan/antialias.h"
 #include <pthread.h>
 #include <stdlib.h>

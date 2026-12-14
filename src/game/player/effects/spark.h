@@ -1,8 +1,8 @@
 #ifndef SSX3_NATIVE_PLAYER_SPARK_H
 #define SSX3_NATIVE_PLAYER_SPARK_H
 #include "frontend/scenes/game_derived_particle.h"
-#include "scene/particle_curve.h"
-#include "rendering/renderer.h"
+#include "scene/particles/curve.h"
+#include "rendering/renderer/renderer.h"
 #include <stdint.h>
 struct ssx3_renderer;
 struct ssx3_menu_particle_modes;

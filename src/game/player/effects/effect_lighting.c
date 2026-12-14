@@ -1,8 +1,8 @@
 #include "player/effects/effect_lighting.h"
 #include "player/effects/effect_vectors.h"
-#include "scene/mesh_owner.h"
-#include "services/renderer_numeric.h"
-#include "scene/scene_light_accumulate.h"
+#include "scene/mesh/owner.h"
+#include "services/numeric/renderer_numeric.h"
+#include "scene/lighting/accumulate.h"
 #include <errno.h>
 int ssx3_player_effect_vectors_apply_lighting(const struct ssx3_player_effect_vectors *v,
  struct ssx3_quadratic_lighting *lighting)

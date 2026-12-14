@@ -1,6 +1,6 @@
-#include "physics/player_ground_physics_frame.h"
-#include "physics/player_track_frame.h"
-#include "physics/player_physics_frame.h"
+#include "physics/ground/ground_physics_frame.h"
+#include "physics/routes/track_frame.h"
+#include "physics/control/physics_frame.h"
 /* Real selected Human, AIPaths and activated authored terrain; operation
  * inputs are physical velocity and placement, not fabricated frame state. */
 static int player_physics_ground_probe(struct player_speech_fixture *f,struct ssx3_player *p,

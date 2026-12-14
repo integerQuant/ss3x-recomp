@@ -1,10 +1,10 @@
 #include "gameplay/views/view.h"
 #include "gameplay/session/owner.h"
-#include "physics/player_placement_query.h"
-#include "physics/player_placement_shape.h"
-#include "physics/world_contact.h"
-#include "rendering/renderer_owner.h"
-#include "services/renderer_numeric.h"
+#include "physics/triggers/placement_query.h"
+#include "physics/triggers/placement_shape.h"
+#include "physics/world/world_contact.h"
+#include "rendering/renderer/owner.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <string.h>
 #include <xmmintrin.h>

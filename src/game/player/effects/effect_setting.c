@@ -1,5 +1,5 @@
 #include "player/effects/effect_setting.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <string.h>
 static const unsigned counts[13]={0,0,0,0,1,6,7,6,1,9,1,0,19};

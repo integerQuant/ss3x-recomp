@@ -1,6 +1,6 @@
 #include "audio/effects/highpass.h"
 #include "audio/music/pan.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>

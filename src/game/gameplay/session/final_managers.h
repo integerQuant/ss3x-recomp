@@ -1,7 +1,7 @@
 #ifndef SSX3_NATIVE_GAMEPLAY_FINAL_MANAGERS_H
 #define SSX3_NATIVE_GAMEPLAY_FINAL_MANAGERS_H
 #include <stdint.h>
-#include "rendering/game_effect_buckets.h"
+#include "rendering/effects/game_effect_buckets.h"
 /* The records are process-lifetime data, not the manager allocations. 135620
  * and 1C7D90 write only the first eight words; the final four retain their
  * previous process contents. Values are kept at their original 32-bit widths. */

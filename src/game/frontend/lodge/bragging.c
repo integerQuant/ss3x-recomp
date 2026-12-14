@@ -4,10 +4,10 @@
 #include "frontend/ui/first_state_context.h"
 #include "frontend/menus/context_factory.h"
 #include "frontend/startup/owner.h"
-#include "services/game_process_context.h"
-#include "services/game_services.h"
+#include "services/process/game_process_context.h"
+#include "services/game/game_services.h"
 #include "frontend/riders/character_process.h"
-#include "services/game_action_owner.h"
+#include "services/game/game_action_owner.h"
 #include "input/controller.h"
 #include "frontend/ui/engine.h"
 #include "frontend/ui/context_registration.h"
@@ -17,7 +17,7 @@
 #include "frontend/ui/selector.h"
 #include "frontend/ui/text.h"
 #include "frontend/ui/controller_overlay.h"
-#include "rendering/renderer_internal.h"
+#include "rendering/renderer/internal.h"
 #include <errno.h>
 #include <stdlib.h>
 #include <stdio.h>

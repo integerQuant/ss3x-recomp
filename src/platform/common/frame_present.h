@@ -5,7 +5,7 @@
 #include "platform/common/frame_gamma.h"
 #include "runtime/vulkan/surface.h"
 #include "platform/common/graphics_service.h"
-#include "rendering/loading_ui_protocol.h"
+#include "rendering/buffers/loading_ui_protocol.h"
 #define SSX3_FRAME_PRESENT_VULKAN_V1 2u
 #define SSX3_FRAME_PRESENT_WINDOWED 1u
 #define SSX3_FRAME_PRESENT_FIT_NEAREST_OPAQUE 2u

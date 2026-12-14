@@ -2,8 +2,8 @@
 #define SSX3_NATIVE_PLAYER_ASSET_PATHS_H
 #include <stddef.h>
 #include <stdint.h>
-#include "rendering/texture_registry.h"
-#include "services/runtime_cancel.h"
+#include "rendering/textures/texture_registry.h"
+#include "services/process/runtime_cancel.h"
 struct ssx3_player_load_list;
 struct ssx3_native_async_file_load;
 struct ssx3_native_file_channel;

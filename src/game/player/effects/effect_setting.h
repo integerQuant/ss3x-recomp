@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_PLAYER_EFFECT_SETTING_H
 #define SSX3_NATIVE_PLAYER_EFFECT_SETTING_H
-#include "scene/scene_setting_world.h"
+#include "scene/settings/setting_world.h"
 #include <stdint.h>
 /* One 170370 setting query, bound to the live scene world for its lifetime. */
 struct ssx3_player_effect_setting {

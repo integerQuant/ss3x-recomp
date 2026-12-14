@@ -1,9 +1,9 @@
 #include "replay/player_focus_replay.h"
 #include "player/state/focus.h"
-#include "grid/grid_actor_change_queue.h"
-#include "grid/grid_script_actor_ops.h"
+#include "grid/actors/actor_change_queue.h"
+#include "grid/actors/script_actor_ops.h"
 #include "replay/grid_replay_object.h"
-#include "grid/grid_object.h"
+#include "grid/objects/object.h"
 #include "replay/replay_frames.h"
 #include <errno.h>
 #include <stdlib.h>

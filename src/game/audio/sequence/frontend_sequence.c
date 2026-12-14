@@ -2,13 +2,13 @@
 #include "audio/music/context.h"
 #include "audio/music/song.h"
 #include "audio/sequence/sound_sequence.h"
-#include "services/game_scheduler.h"
+#include "services/process/game_scheduler.h"
 #include "audio/device/tick_owner.h"
 #include "audio/process/sound_inherited.h"
 #include "audio/process/sound_process.h"
-#include "services/file_channel.h"
-#include "services/renderer_numeric.h"
-#include "services/game_random.h"
+#include "services/io/file_channel.h"
+#include "services/numeric/renderer_numeric.h"
+#include "services/numeric/game_random.h"
 #include "audio/music/voice.h"
 #include <errno.h>
 #include <stdlib.h>

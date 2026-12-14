@@ -6,9 +6,9 @@
 #include "gameplay/session/owner.h"
 #include "gameplay/world/world.h"
 #include "player/effects/effect_process.h"
-#include "rendering/renderer_owner.h"
-#include "services/renderer_numeric.h"
-#include "rendering/camera.h"
+#include "rendering/renderer/owner.h"
+#include "services/numeric/renderer_numeric.h"
+#include "rendering/scene/camera.h"
 #include "replay/replay_owner.h"
 #include "player/manager/manager.h"
 #include <errno.h>

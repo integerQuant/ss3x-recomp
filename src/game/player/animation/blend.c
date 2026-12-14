@@ -1,7 +1,7 @@
 #include "player/animation/blend.h"
 #include "player/animation/assets.h"
 #include "frontend/scenes/mesh_scene.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <string.h>
 
 /* 20AF40's first phase splits the original 64-bit mask into disjoint

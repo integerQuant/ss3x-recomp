@@ -2,7 +2,7 @@
 #include "player/state/reset.h"
 #include "player/manager/manager.h"
 #include "player/physics/step.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <math.h>
 int ssx3_player_step_time_init(struct ssx3_player_step_time *out,unsigned rate)

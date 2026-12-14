@@ -1,6 +1,6 @@
 #include "gameplay/metrics/score_detail.h"
 #include "gameplay/metrics/metrics.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <string.h>
 int32_t ssx3_rider_metrics_multiplied_score(const struct ssx3_rider_metrics *m)
 {

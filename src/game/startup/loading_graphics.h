@@ -2,7 +2,7 @@
 #ifndef SSX3_STARTUP_LOADING_GRAPHICS_H
 #define SSX3_STARTUP_LOADING_GRAPHICS_H
 #include "startup/graphics.h"
-#include "rendering/loading_ui_protocol.h"
+#include "rendering/buffers/loading_ui_protocol.h"
 typedef struct ssx3_startup_loading_graphics ssx3_startup_loading_graphics;
 typedef struct ssx3_startup_loading_producer ssx3_startup_loading_producer;
 struct ssx3_loading_source_binding {

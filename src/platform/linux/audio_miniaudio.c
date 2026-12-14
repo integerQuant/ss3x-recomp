@@ -1,5 +1,5 @@
 #include "platform/common/audio_host.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include "miniaudio.h"
 #include <stdlib.h>
 #include <string.h>

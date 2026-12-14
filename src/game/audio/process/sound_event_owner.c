@@ -2,9 +2,9 @@
 #include "audio/process/sound_clock.h"
 #include "audio/world/group.h"
 #include "audio/process/sound_process.h"
-#include "rendering/renderer_owner.h"
-#include "rendering/renderer_source.h"
-#include "services/process_callbacks.h"
+#include "rendering/renderer/owner.h"
+#include "rendering/frames/source.h"
+#include "services/process/process_callbacks.h"
 #include "audio/device/tick_owner.h"
 #include <errno.h>
 #include <stdlib.h>

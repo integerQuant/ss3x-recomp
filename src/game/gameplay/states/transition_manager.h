@@ -1,7 +1,7 @@
 #ifndef SSX3_NATIVE_TRANSITION_MANAGER_H
 #define SSX3_NATIVE_TRANSITION_MANAGER_H
-#include "rendering/game_effect_buckets.h"
-#include "scripts/script_observer.h"
+#include "rendering/effects/game_effect_buckets.h"
+#include "scripts/runtime/script_observer.h"
 #include <stdint.h>
 struct ssx3_renderer;struct ssx3_game_random;
 struct ssx3_native_game_process_context;

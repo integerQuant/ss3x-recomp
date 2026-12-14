@@ -40,7 +40,7 @@ handoff, recovery and shutdown qualification remain open.
 
 ## World detail
 
-[Terrain detail](../../../src/game/rendering/terrain_lod.c) selects one
+[Terrain detail](../../../src/game/rendering/scene/terrain_lod.c) selects one
 of sixteen edge patterns on the existing grid. Original uses the authored
 distance. Low halves it and High extends it by half. Maximum selects the
 finest pattern on every visible patch, including the farthest loaded terrain.
@@ -54,7 +54,7 @@ Existing profile values keep their meanings. World defaults restore Original.
 Image Quality defaults leave terrain alone.
 
 The final visual detail effect now connects the [gameplay manager](../../../src/game/gameplay/session/final_managers.c)
-to the existing [deferred point worker](../../../src/game/scene/weather.c).
+to the existing [deferred point worker](../../../src/game/scene/weather/weather.c).
 The former append method discarded eligible patches. The native owner now retains
 the real shared collection, queues the original default render state and per-view
 texture selection, then consumes the collection after terrain-cache preparation.

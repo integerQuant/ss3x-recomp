@@ -1,7 +1,7 @@
-#include "scripts/wscript_mission_asset.h"
-#include "grid/grid_record16.h"
-#include "scripts/wscript_program.h"
-#include "services/execution_manager.h"
+#include "scripts/world/mission_asset.h"
+#include "grid/resources/record16.h"
+#include "scripts/world/program.h"
+#include "services/process/execution_manager.h"
 #include <sched.h>
 /* The ordinary Manager fixture publishes only section A's collision inputs.
  * Admit its unchanged authored object/metadata resources through the same

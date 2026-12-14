@@ -1,8 +1,8 @@
 #ifndef SSX3_NATIVE_MENU_PARTICLES_H
 #define SSX3_NATIVE_MENU_PARTICLES_H
-#include "rendering/renderer.h"
+#include "rendering/renderer/renderer.h"
 #include "frontend/scenes/auxiliary.h"
-#include "scene/particle_curve.h"
+#include "scene/particles/curve.h"
 #include <stddef.h>
 #include <stdint.h>
 struct ssx3_renderer;

@@ -3,13 +3,13 @@
 #include "player/state/owner.h"
 #include "player/manager/manager.h"
 #include "gameplay/hud/player_hud_rotation.h"
-#include "scripts/action_math.h"
+#include "scripts/actions/math.h"
 #include "player/state/channels.h"
 #include "audio/gameplay/sound_player_special.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include "gameplay/metrics/scores.h"
 #include "gameplay/metrics/score_detail.h"
-#include "services/game_services.h"
+#include "services/game/game_services.h"
 #include <errno.h>
 #include <stdint.h>
 #include <string.h>

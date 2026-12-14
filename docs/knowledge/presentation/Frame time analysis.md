@@ -5,14 +5,14 @@
 ## Frame time-series capture
 
 `SSX3_PROFILE_TIMESERIES=1` adds integer-only, errno-preserving monotonic and thread
-CPU diagnostics. [The Source loop](../../../src/game/services/game_loop.c)
+CPU diagnostics. [The Source loop](../../../src/game/services/process/game_loop.c)
 records complete calls and nested dispatch/service/wait/update/draw durations.
-[Renderer cycles](../../../src/game/rendering/renderer_frame.c) record prepare,
+[Renderer cycles](../../../src/game/rendering/frames/frame.c) record prepare,
 lock, prior-tail, present, capture, clear/fog, sort, early-current, flush, texture
 reap and unlock costs. Default play leaves tracing disabled; no waits, clocks,
 GPU completion or game arithmetic are substituted.
 
-[Source present markers](../../../src/game/rendering/graphics_owner.c) copy
+[Source present markers](../../../src/game/rendering/startup/graphics_owner.c) copy
 only actual completed publication/ACK receipts. [Vulkan API markers](../../../src/runtime/vulkan/present.c)
 surround actual queue-present attempts, retaining success/suboptimal acceptance
 and real failures. API presents can include retained Replay; an ACK is not a
@@ -64,7 +64,7 @@ declines and error/close handling remain intact. This intentionally removes reta
 throttling; it does not implement independent rendering or 90 Hz physics.
 
 The late region submits sun and light-marker lens-flare visibility queries through
-[native occlusion](../../../src/game/rendering/occlusion.c). Each previously
+[native occlusion](../../../src/game/rendering/scene/occlusion.c). Each previously
 opened a separate draw, submitted and waited, then released retained surfaces
 through more synchronous Source/Main requests. About 35 queries generated roughly
 210 such requests per frame. Source CPU averages 2.85 ms during the 19.68 ms early

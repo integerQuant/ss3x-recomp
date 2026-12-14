@@ -1,5 +1,5 @@
 #include "frontend/alternate/motion.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 /* 6EB50 stages the source float stores, FRNDINT/FCOM floor and FSIN at the
  * actual update point. Reachable angles begin at zero and are reduced on
  * every iteration, so the floor-to-native-int conversion is exact. */

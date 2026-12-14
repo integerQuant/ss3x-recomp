@@ -1,7 +1,7 @@
 #include "player/effects/air_streamer.h"
 #include "player/state/owner.h"
 #include "player/physics/physics.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <string.h>
 #include "frontend/scenes/scene_lifetime.h"

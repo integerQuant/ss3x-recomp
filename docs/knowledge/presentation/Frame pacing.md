@@ -20,9 +20,9 @@ constrain how much work can run ahead.
 
 In the same profiles, the last draw batch after the early command bank
 took a median 1.38 and 2.10 ms to submit and finish. At higher direct
-rates the [renderer](../../../src/game/rendering/renderer_frame.c)
+rates the [renderer](../../../src/game/rendering/frames/frame.c)
 can return to CPU work with one batch in flight, including visibility queries. The
-[graphics owner](../../../src/game/rendering/graphics_owner.c) keeps
+[graphics owner](../../../src/game/rendering/startup/graphics_owner.c) keeps
 its packets and image references until the next dependent operation
 or shutdown. The [Vulkan surface](../../../src/runtime/vulkan/surface.c)
 waits on the real fence before settling writes and releasing those images.
@@ -78,7 +78,7 @@ work. The graphics thread spent about 1 ms of CPU time per frame processing
 draw batches. Each renderer frame averaged 722 packets and 3.4 clears.
 These measurements precede the changes below.
 
-The [graphics owner](../../../src/game/rendering/graphics_owner.c) can
+The [graphics owner](../../../src/game/rendering/startup/graphics_owner.c) can
 submit a texture clear with the following draws on the same target. This
 applies to initialized, single-sample color textures such as rider shadows.
 An intervening image operation or target switch flushes a standalone clear
@@ -114,7 +114,7 @@ Descriptor reuse also requires matching layouts, buffers, images and samplers.
 An exclusive batch shares a query pool and reads the completed results once.
 Resubmission resets the used slots. Other batches keep independent queries.
 
-[Overlay commands](../../../src/game/rendering/command_banks.c) share
+[Overlay commands](../../../src/game/rendering/commands/command_banks.c) share
 storage within a capture or submission. Each record keeps its texture readers.
 The renderer skips HUD capture when extra frames are disabled. Sampled views
 allocate entries for the current roster and pack the active particle tracks

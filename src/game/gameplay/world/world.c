@@ -1,8 +1,8 @@
 #include <stdio.h>
 #include "gameplay/world/world.h"
-#include "rendering/renderer_owner.h"
-#include "rendering/renderer_source.h"
-#include "scene/scene_light_palette_file.h"
+#include "rendering/renderer/owner.h"
+#include "rendering/frames/source.h"
+#include "scene/lighting/palette_file.h"
 #include <errno.h>
 #include <string.h>
 #include <limits.h>

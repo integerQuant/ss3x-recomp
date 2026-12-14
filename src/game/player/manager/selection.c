@@ -1,6 +1,6 @@
 #include "player/manager/selection.h"
-#include "services/game_services_data.h"
-#include "services/game_mode_selection.h"
+#include "services/game/game_services_data.h"
+#include "services/modes/game_mode_selection.h"
 #include "frontend/riders/character_process.h"
 #include <errno.h>
 #include <string.h>

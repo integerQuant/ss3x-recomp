@@ -1,9 +1,9 @@
 #include "player/effects/spark.h"
 #include "player/effects/effects.h"
-#include "physics/surface_properties.h"
-#include "rendering/renderer_owner.h"
+#include "physics/world/surface_properties.h"
+#include "rendering/renderer/owner.h"
 #include "gameplay/session/owner.h"
-#include "services/game_process_context.h"
+#include "services/process/game_process_context.h"
 #include "frontend/startup/owner.h"
 #include "frontend/scenes/particles.h"
 

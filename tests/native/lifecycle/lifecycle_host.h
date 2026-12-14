@@ -1,7 +1,7 @@
 #ifndef SSX3_LIFECYCLE_HOST_H
 #define SSX3_LIFECYCLE_HOST_H
 #include "platform/common/install.h"
-#include "services/save_storage.h"
+#include "services/saves/save_storage.h"
 #include <stdio.h>
 #include <time.h>
 

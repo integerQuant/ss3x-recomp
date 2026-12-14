@@ -1,5 +1,5 @@
 #include "player/effects/effect_course.h"
-#include "grid/grid_descriptor.h"
+#include "grid/resources/descriptor.h"
 #include <errno.h>
 #include <string.h>
 /* Authored 4FE20 section names, 50 records from 2F0F4C. */

@@ -1,6 +1,6 @@
 #include "player/effects/color_pulse.h"
 #include "player/state/owner.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 
 /* 1472A0: virtual +1c is Player+844 (118C0). x87 stores are kept
  * at the original local boundaries; PC24 intermediates remain extended. */

@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_MENU_LIGHTING_H
 #define SSX3_NATIVE_MENU_LIGHTING_H
-#include "scene/mesh_owner.h"
+#include "scene/mesh/owner.h"
 struct ssx3_renderer;
 /* 1B4330: accumulate a palette response with the source RGBA tint and
  * scale. Each tint product has its own original binary32 store. */

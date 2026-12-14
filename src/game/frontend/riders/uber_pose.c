@@ -2,10 +2,10 @@
 #include "frontend/riders/uber_pose.h"
 #include "frontend/riders/character_select.h"
 #include "frontend/startup/owner.h"
-#include "rendering/renderer_internal.h"
-#include "rendering/renderer_owner.h"
+#include "rendering/renderer/internal.h"
+#include "rendering/renderer/owner.h"
 #include "player/animation/runtime.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <string.h>
 /* 8AD20, before the real 8C670 input path. The latch belongs to the Uber

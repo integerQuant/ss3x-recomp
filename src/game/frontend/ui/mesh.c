@@ -1,8 +1,8 @@
 #include "frontend/ui/mesh.h"
-#include "rendering/renderer_internal.h"
-#include "services/renderer_numeric.h"
-#include "rendering/graphics_owner.h"
-#include "rendering/widescreen.h"
+#include "rendering/renderer/internal.h"
+#include "services/numeric/renderer_numeric.h"
+#include "rendering/startup/graphics_owner.h"
+#include "rendering/display/widescreen.h"
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>

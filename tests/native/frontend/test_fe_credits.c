@@ -2,7 +2,7 @@
 #include "frontend/menus/help.h"
 #include "frontend/ui/first_state_context.h"
 #include "frontend/startup/owner.h"
-#include "services/file_channel.h"
+#include "services/io/file_channel.h"
 #include "frontend/ui/context_registration.h"
 #include "frontend/ui/update.h"
 #include "frontend/ui/input.h"
@@ -11,8 +11,8 @@
 #include "frontend/ui/menu.h"
 #include "frontend/ui/text_list.h"
 #include "frontend/ui/render.h"
-#include "rendering/renderer_process.h"
-#include "rendering/renderer_frame.h"
+#include "rendering/startup/process.h"
+#include "rendering/frames/frame.h"
 #include <errno.h>
 #include <stdio.h>
 #include <time.h>

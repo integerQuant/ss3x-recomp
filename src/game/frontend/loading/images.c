@@ -1,7 +1,7 @@
 #include "frontend/loading/images.h"
 #include "frontend/startup/owner.h"
-#include "services/file_channel.h"
-#include "rendering/renderer.h"
+#include "services/io/file_channel.h"
+#include "rendering/renderer/renderer.h"
 #include <errno.h>
 #include <string.h>
 static int request(struct ssx3_native_file_channel *channel,struct ssx3_native_file_request *q,int *error)

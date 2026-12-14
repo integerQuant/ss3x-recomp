@@ -1,10 +1,10 @@
 #include "platform/common/condition.h"
 #include "audio/music/voice.h"
-#include "services/actor.h"
+#include "services/process/actor.h"
 #include "audio/mixer/voice_pool.h"
 #include "audio/mixer/gain_channel.h"
 #include "audio/music/stream.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include "audio/mixer/software_output.h"
 #include "audio/music/pan.h"
 #include <errno.h>

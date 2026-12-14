@@ -17,7 +17,8 @@ Apply Windows edits to the renamed paths and follow
 [the build reference](build.md) for a fresh cross build. Scripts and
 CMake modules live at the root. Package entry points stay unchanged.
 See the [build checks](knowledge/Work%20checklist.md#baseline-and-integration).
-The combined moves passed Linux build checks. The Windows agent owns
+All ten Linux targets built after the moves and audio cleanup.
+The Windows agent owns
 cross-build, package and hardware verification. Preserve operations
 that may support unfinished audio and Replay work. The next
 [organization review](knowledge/Port%20backlog.md#repository-organization)

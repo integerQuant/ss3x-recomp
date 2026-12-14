@@ -2,7 +2,7 @@
 #define SSX3_NATIVE_CHARACTER_REWARDS_H
 #include <stddef.h>
 #include <stdint.h>
-#include "services/scene_sync_io.h"
+#include "services/io/scene_sync_io.h"
 
 struct ssx3_character_reward {
  const char *text[3];

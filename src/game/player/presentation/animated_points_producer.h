@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_ANIMATED_POINTS_PRODUCER_H
 #define SSX3_NATIVE_ANIMATED_POINTS_PRODUCER_H
-#include "rendering/glyph_producer.h"
+#include "rendering/fonts/glyph_producer.h"
 /* Values belong to the live effect owner. Track rows are the source effect's
  * four time-varying vectors, admitted at its actual load boundary. The input
  * and command pool are distinct, stable owners; the actor does not reenter

@@ -2,14 +2,14 @@
 #include "player/state/owner.h"
 #include "player/state/reset.h"
 #include "player/effects/attached_effects.h"
-#include "scene/particle_update.h"
+#include "scene/particles/update.h"
 #include "frontend/scenes/particles.h"
 #include "frontend/equipment/bolt_catalog.h"
 #include "frontend/equipment/bolt_equipment.h"
 #include "frontend/riders/character_process.h"
-#include "services/game_services.h"
-#include "services/game_services_data.h"
-#include "rendering/renderer_owner.h"
+#include "services/game/game_services.h"
+#include "services/game/game_services_data.h"
+#include "rendering/renderer/owner.h"
 #include <errno.h>
 
 /* 13F810: an existing matching slot is retained; a full table returns zero.

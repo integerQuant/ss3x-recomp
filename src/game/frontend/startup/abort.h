@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_FIRST_STATE_ABORT_H
 #define SSX3_NATIVE_FIRST_STATE_ABORT_H
-#include "services/game_loop.h"
+#include "services/process/game_loop.h"
 struct ssx3_native_first_state;
 /* Source-only fatal-process teardown after the actual loading worker joined.
  * Retains the state and its exact partial owners on failure. Partial audio

@@ -1,7 +1,7 @@
 #ifndef SSX3_NATIVE_GRID_REPLAY_OBJECT_H
 #define SSX3_NATIVE_GRID_REPLAY_OBJECT_H
-#include "grid/grid_world.h"
-#include "grid/grid_dynamic_object_pool.h"
+#include "grid/world/world.h"
+#include "grid/objects/dynamic_object_pool.h"
 static inline struct ssx3_grid_object *ssx3_grid_replay_object(struct ssx3_grid_world *world,struct ssx3_grid_dynamic_object_pool *pool,uint32_t handle)
 {
  if(!world)return NULL;unsigned category=(unsigned char)handle;size_t index=handle>>8;

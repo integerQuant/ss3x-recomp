@@ -1,12 +1,12 @@
 #include "gameplay/hud/notice.h"
 #include "player/state/owner.h"
 #include "gameplay/metrics/metrics.h"
-#include "services/game_mode.h"
+#include "services/modes/game_mode.h"
 #include "frontend/riders/character_process.h"
-#include "services/game_services_data.h"
-#include "services/game_services.h"
-#include "services/game_configuration.h"
-#include "services/renderer_numeric.h"
+#include "services/game/game_services_data.h"
+#include "services/game/game_services.h"
+#include "services/game/game_configuration.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <stdint.h>
 #include <string.h>

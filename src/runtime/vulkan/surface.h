@@ -1,6 +1,6 @@
 #ifndef SSX3_GPU_GL_SURFACE_H
 #define SSX3_GPU_GL_SURFACE_H
-#include "rendering/loading_ui_protocol.h"
+#include "rendering/buffers/loading_ui_protocol.h"
 #include <stddef.h>
 #include <stdint.h>
 #ifdef __cplusplus
@@ -227,7 +227,7 @@ enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_resource_draw_resume(ssx3_gpu_gl_sur
 enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_resource_copy_actual(ssx3_gpu_gl_surface *,ssx3_gpu_gl_resource *,uint32_t,void *,void *,size_t);
 
 
-#include "rendering/image_call.h"
+#include "rendering/textures/image_call.h"
 struct ssx3_native_render_frame_version;
 enum ssx3_vk_status ssx3_gpu_gl_surface_native_image(ssx3_gpu_gl_surface *, ssx3_gpu_gl_resource *, struct ssx3_native_image_call *);
 

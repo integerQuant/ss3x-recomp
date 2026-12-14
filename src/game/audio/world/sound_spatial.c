@@ -1,9 +1,9 @@
 #include "audio/world/sound_spatial.h"
-#include "services/game_camera.h"
+#include "services/game/game_camera.h"
 #include "gameplay/views/layout.h"
 #include "audio/process/sound_context.h"
-#include "services/renderer_numeric.h"
-#include "scripts/action_math.h"
+#include "services/numeric/renderer_numeric.h"
+#include "scripts/actions/math.h"
 #include "player/state/owner.h"
 #include "player/manager/manager.h"
 #include <errno.h>

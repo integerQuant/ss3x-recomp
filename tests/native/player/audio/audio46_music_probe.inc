@@ -1,5 +1,5 @@
 #include "audio/gameplay/sound_gameplay_frame.h"
-#include "services/game_music.h"
+#include "services/game/game_music.h"
 #include "audio/music/song.h"
 #include "audio/sequence/frontend_sequence.h"
 

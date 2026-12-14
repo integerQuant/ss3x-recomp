@@ -1,5 +1,5 @@
 #include "audio/mixer/gain_channel.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include "audio/mixer/voice_pool.h"
 #include <errno.h>
 #include <limits.h>

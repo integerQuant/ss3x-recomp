@@ -1,7 +1,7 @@
 #ifndef SSX3_NATIVE_EQUIPMENT_ICON_H
 #define SSX3_NATIVE_EQUIPMENT_ICON_H
-#include "scene/scene_asset_owner.h"
-#include "rendering/texture_table.h"
+#include "scene/assets/owner.h"
+#include "rendering/textures/texture_table.h"
 /* One 71FA0 use and the dynamic renderer texture created from its ready XSH.
  * The manager owns the asynchronous operation; this owner holds its use and
  * any partial renderer selector until the actual release operations. */

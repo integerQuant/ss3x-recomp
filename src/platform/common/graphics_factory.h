@@ -1,6 +1,6 @@
 #ifndef SSX3_HOST_GRAPHICS_FACTORY_H
 #define SSX3_HOST_GRAPHICS_FACTORY_H
-#include "rendering/loading_ui_protocol.h"
+#include "rendering/buffers/loading_ui_protocol.h"
 #include "runtime/vulkan/surface.h"
 #include <vulkan/vulkan_core.h>
 #define SSX3_HOST_GRAPHICS_FACTORY_V1 1u
@@ -218,6 +218,6 @@ struct ssx3_host_graphics_outcome ssx3_host_graphics_factory_draw_readback(ssx3_
 struct ssx3_vk_runtime_draw_request;
 struct ssx3_host_graphics_outcome ssx3_host_graphics_factory_draw(ssx3_host_graphics_factory *,ssx3_host_graphics_resource *,uint32_t,uint32_t,const struct ssx3_vk_runtime_draw_request *,int);
 
-#include "rendering/image_call.h"
+#include "rendering/textures/image_call.h"
 enum ssx3_vk_status ssx3_host_graphics_factory_native_image(ssx3_host_graphics_factory *, ssx3_host_graphics_resource *, struct ssx3_native_image_call *);
 #endif

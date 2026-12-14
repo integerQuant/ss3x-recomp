@@ -5,8 +5,8 @@
 #include "frontend/ui/text.h"
 #include "frontend/menus/context_factory.h"
 #include "frontend/ui/context_registration.h"
-#include "rendering/renderer.h"
-#include "rendering/renderer_internal.h"
+#include "rendering/renderer/renderer.h"
+#include "rendering/renderer/internal.h"
 #include "frontend/ui/controller_overlay.h"
 #include <errno.h>
 #include <string.h>

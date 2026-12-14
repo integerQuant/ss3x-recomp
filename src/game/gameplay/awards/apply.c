@@ -2,7 +2,7 @@
 #include "gameplay/awards/progress.h"
 #include "gameplay/awards/results.h"
 #include "frontend/mountain/map.h"
-#include "services/game_services.h"
+#include "services/game/game_services.h"
 #include <errno.h>
 int ssx3_rider_award_apply(struct ssx3_rider_award_services *s,int32_t p,int32_t c,uint32_t amount){
  if(!s||!s->characters||!s->catalog||!s->results||!s->next_threshold||p<0||p>=3||c<0||c>=10)return EINVAL;

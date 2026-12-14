@@ -3,7 +3,7 @@
 #include <stdint.h>
 #include "audio/process/sound_cancel_outcome.h"
 #include "audio/music/countdown_music.h"
-#include "physics/sound_player_finish.h"
+#include "physics/sound/player_finish.h"
 struct ssx3_native_sound_context;struct ssx3_sound_clock_entry;
 struct ssx3_player_manager;
 struct ssx3_native_gameplay_state;

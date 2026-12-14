@@ -1,7 +1,7 @@
 #ifndef SSX3_NATIVE_MENU_ASSET_RELEASE_H
 #define SSX3_NATIVE_MENU_ASSET_RELEASE_H
-#include "scene/scene_asset_release.h"
-#include "scene/scene_lookup.h"
+#include "scene/assets/release.h"
+#include "scene/spatial/lookup.h"
 #include <stddef.h>
 #include <stdint.h>
 /* The process descriptor owns the live identifier entries. The actor owns

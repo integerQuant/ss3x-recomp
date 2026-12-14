@@ -2,13 +2,13 @@
 #include "player/manager/manager.h"
 #include "player/physics/step.h"
 #include "player/state/owner.h"
-#include "physics/player_human.h"
+#include "physics/control/human.h"
 #include "player/state/lifecycle.h"
 #include "replay/player_replay.h"
 #include "replay/player_effect_replay.h"
 #include "gameplay/session/owner.h"
 #include "gameplay/world/world.h"
-#include "rendering/renderer_internal.h"
+#include "rendering/renderer/internal.h"
 #include "replay/replay_frames.h"
 #include <errno.h>
 #include <stdio.h>

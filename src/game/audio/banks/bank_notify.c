@@ -1,5 +1,5 @@
 #include "audio/banks/bank_notify.h"
-#include "scripts/script_sound_bank.h"
+#include "scripts/sound/script_sound_bank.h"
 #include <errno.h>
 #include <string.h>
 int ssx3_audio_bank_notify_add_locked(struct ssx3_audio_bank_notifications *n,ssx3_audio_bank_notification_fn f,void *context)

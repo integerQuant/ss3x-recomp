@@ -7,8 +7,8 @@
 #include "frontend/ui/screen.h"
 #include "frontend/ui/input.h"
 #include "frontend/ui/menu.h"
-#include "services/autoload_popup.h"
-#include "services/game_services.h"
+#include "services/saves/autoload_popup.h"
+#include "services/game/game_services.h"
 #include "frontend/ui/locale.h"
 #include <errno.h>
 #include <stdlib.h>

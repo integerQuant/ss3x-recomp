@@ -1,7 +1,7 @@
 #include "gameplay/hud/font_wrap.h"
-#include "rendering/font_draw.h"
-#include "rendering/glyph_producer.h"
-#include "services/renderer_numeric.h"
+#include "rendering/fonts/font_draw.h"
+#include "rendering/fonts/glyph_producer.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <stdint.h>
 #include <string.h>

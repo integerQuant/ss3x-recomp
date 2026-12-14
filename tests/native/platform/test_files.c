@@ -1,10 +1,10 @@
 #include "platform/common/thread.h"
 #include "platform/common/video_preferences.h"
-#include "services/process_services.h"
-#include "services/renderer_numeric.h"
-#include "services/scene_sync_io.h"
-#include "services/startup.h"
-#include "services/strm_owner.h"
+#include "services/process/process_services.h"
+#include "services/numeric/renderer_numeric.h"
+#include "services/io/scene_sync_io.h"
+#include "services/startup/startup.h"
+#include "services/io/strm_owner.h"
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>

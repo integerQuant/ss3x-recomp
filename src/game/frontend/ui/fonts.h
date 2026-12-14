@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_UI_FONTS_H
 #define SSX3_NATIVE_UI_FONTS_H
-#include "rendering/font_resource.h"
+#include "rendering/fonts/font_resource.h"
 #include "frontend/ui/file.h"
 struct ssx3_ui_font_entry {
  const char *path;

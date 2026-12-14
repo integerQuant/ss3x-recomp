@@ -1,5 +1,5 @@
 #include "frontend/scenes/lighting.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <stddef.h>
 void ssx3_menu_lighting_accumulate(struct ssx3_quadratic_lighting *dst,
  const struct ssx3_quadratic_lighting *src,float scale,const float tint_argb[4])

@@ -1,11 +1,11 @@
 #include "frontend/loading/ui.h"
 #include "frontend/startup/owner.h"
-#include "rendering/renderer.h"
-#include "rendering/graphics_owner.h"
-#include "services/renderer_numeric.h"
+#include "rendering/renderer/renderer.h"
+#include "rendering/startup/graphics_owner.h"
+#include "services/numeric/renderer_numeric.h"
 #include "frontend/ui/screen.h"
 #include "frontend/ui/context.h"
-#include "rendering/widescreen.h"
+#include "rendering/display/widescreen.h"
 #include <errno.h>
 #include <string.h>
 void ssx3_native_loading_draw_screens(struct ssx3_ui_context *context,struct ssx3_renderer *r,struct ssx3_command_banks *banks)

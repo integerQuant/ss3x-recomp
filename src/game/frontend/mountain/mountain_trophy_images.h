@@ -1,7 +1,7 @@
 #ifndef SSX3_NATIVE_MOUNTAIN_TROPHY_IMAGES_H
 #define SSX3_NATIVE_MOUNTAIN_TROPHY_IMAGES_H
-#include "scene/scene_asset_owner.h"
-#include "rendering/texture_table.h"
+#include "scene/assets/owner.h"
+#include "rendering/textures/texture_table.h"
 struct ssx3_character_process;
 struct ssx3_mountain_trophy_slot {int index;int32_t selector;unsigned requested,released;};
 struct ssx3_mountain_trophy_images {

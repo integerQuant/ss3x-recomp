@@ -1,7 +1,7 @@
 #include "frontend/mountain/mountain_trophy_images.h"
 #include "frontend/riders/character_process.h"
-#include "scene/scene_asset_release.h"
-#include "rendering/texture_registry.h"
+#include "scene/assets/release.h"
+#include "rendering/textures/texture_registry.h"
 #include <errno.h>
 #include <string.h>
 

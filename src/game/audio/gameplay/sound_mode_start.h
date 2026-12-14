@@ -1,7 +1,7 @@
 #ifndef SSX3_NATIVE_SOUND_MODE_START_H
 #define SSX3_NATIVE_SOUND_MODE_START_H
-#include "services/runtime_cancel.h"
-#include "physics/sound_player_finish.h"
+#include "services/process/runtime_cancel.h"
+#include "physics/sound/player_finish.h"
 struct ssx3_native_sound_context;
 struct ssx3_player_manager;
 struct ssx3_sound_mode_start {

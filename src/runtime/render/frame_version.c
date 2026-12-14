@@ -1,5 +1,5 @@
 #include "runtime/render/frame_version.h"
-#include "rendering/renderer_clear.h"
+#include "rendering/renderer/clear.h"
 #include <errno.h>
 #include <pthread.h>
 #include <stdlib.h>

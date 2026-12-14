@@ -1,10 +1,10 @@
 #include "gameplay/hud/draw.h"
-#include "rendering/font_resource.h"
-#include "rendering/renderer_internal.h"
-#include "services/renderer_numeric.h"
-#include "rendering/strip_producer.h"
-#include "rendering/graphics_owner.h"
-#include "rendering/widescreen.h"
+#include "rendering/fonts/font_resource.h"
+#include "rendering/renderer/internal.h"
+#include "services/numeric/renderer_numeric.h"
+#include "rendering/commands/strip_producer.h"
+#include "rendering/startup/graphics_owner.h"
+#include "rendering/display/widescreen.h"
 #include <errno.h>
 #include <stdint.h>
 #include <string.h>

@@ -1,6 +1,6 @@
 #include "gameplay/world/world_section_map.h"
-#include "scripts/wscript_program.h"
-#include "services/renderer_numeric.h"
+#include "scripts/world/program.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <string.h>
 #include <stdlib.h>

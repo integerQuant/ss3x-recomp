@@ -1,5 +1,5 @@
 #include "audio/effects/sound_effect_convert_internal.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <xmmintrin.h>
 #include <string.h>

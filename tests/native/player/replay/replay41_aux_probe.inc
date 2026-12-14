@@ -1,13 +1,13 @@
 #include "replay/player_replay_aux.h"
-#include "physics/player_contact_physics.h"
+#include "physics/contacts/contact_physics.h"
 #include "frontend/animation/owner.h"
 #include "frontend/scenes/scene_pose.h"
 #include "player/animation/initial_animation.h"
 #include "gameplay/metrics/scores.h"
-#include "physics/player_world_owner.h"
-#include "physics/world_surface_cache.h"
-#include "physics/world_patch_contact.h"
-#include "physics/world_contact.h"
+#include "physics/world/world_owner.h"
+#include "physics/world/world_surface_cache.h"
+#include "physics/world/world_patch_contact.h"
+#include "physics/world/world_contact.h"
 
 struct replay41_aux_cleanup {
  struct ssx3_player *player;

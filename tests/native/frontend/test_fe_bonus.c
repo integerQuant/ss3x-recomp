@@ -8,8 +8,8 @@
 #include "frontend/ui/update.h"
 #include "frontend/ui/screen.h"
 #include "frontend/ui/context_registration.h"
-#include "rendering/renderer_owner.h"
-#include "rendering/renderer_frame.h"
+#include "rendering/renderer/owner.h"
+#include "rendering/frames/frame.h"
 #include <errno.h>
 #include <stdio.h>
 

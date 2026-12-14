@@ -1,12 +1,12 @@
 #include "frontend/startup/owner.h"
-#include "services/game_services.h"
+#include "services/game/game_services.h"
 #include "frontend/lodge/lodge.h"
 #include "frontend/ui/context_registration.h"
-#include "services/game_process_context.h"
-#include "services/process_callbacks.h"
-#include "rendering/renderer_internal.h"
-#include "rendering/renderer_owner.h"
-#include "rendering/texture_table.h"
+#include "services/process/game_process_context.h"
+#include "services/process/process_callbacks.h"
+#include "rendering/renderer/internal.h"
+#include "rendering/renderer/owner.h"
+#include "rendering/textures/texture_table.h"
 #include <errno.h>
 #include <string.h>
 

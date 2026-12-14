@@ -1,6 +1,6 @@
-#include "physics/player_air_physics.h"
-#include "physics/player_physics_frame.h"
-#include "physics/player_placement_shape.h"
+#include "physics/air/air_physics.h"
+#include "physics/control/physics_frame.h"
+#include "physics/triggers/placement_shape.h"
 /* An explicit physical mode-1 component operation on the retained authored
  * patch and Human. The whole Player/manager scheduler is not admitted. */
 static int player_physics_air_probe(struct player_speech_fixture *f,struct ssx3_player *p,

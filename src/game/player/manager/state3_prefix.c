@@ -3,10 +3,10 @@
 #include "player/manager/state3_prefix.h"
 #include "player/manager/countdown.h"
 #include "player/manager/manager.h"
-#include "physics/player_proximity.h"
+#include "physics/triggers/proximity.h"
 #include "player/state/reset.h"
 #include "gameplay/session/owner.h"
-#include "services/game_process_context.h"
+#include "services/process/game_process_context.h"
 #include <errno.h>
 
 int ssx3_player_manager_state3_prefix(struct ssx3_player_manager *m,int *completed)

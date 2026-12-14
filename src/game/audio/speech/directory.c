@@ -1,5 +1,5 @@
 #include "audio/speech/directory.h"
-#include "services/strm_owner.h"
+#include "services/io/strm_owner.h"
 #include <errno.h>
 #include <limits.h>
 #include <stdlib.h>

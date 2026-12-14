@@ -10,10 +10,10 @@ for both creation and writing. The USA common language file supplies
 looked up the bare name again. It could miss the new folder or write to
 another one after an overwrite had already removed the previous save.
 
-The [manager](../../../src/game/services/save_manager.c) retains one
+The [manager](../../../src/game/services/saves/save_manager.c) retains one
 name for directory creation, image and signed payload. The four menu rows
 match the complete prefix and final digit. A changed Replay destination
-stops an overwrite before deletion. The [device](../../../src/game/services/save_device.c)
+stops an overwrite before deletion. The [device](../../../src/game/services/saves/save_device.c)
 refuses ambiguous metadata names on read, write or delete. On the host a
 wildcard could count a different file from the one the worker opens.
 Inspection now checks the exact `Data.ssx` path and the manager requires
@@ -33,19 +33,19 @@ Xbox counts space in 16 KiB blocks. At startup it totals the missing
 settings, profile and Replay requirements and passes that total to the
 Dashboard if the player chooses **Free More Blocks**. The port used a
 signed count that turned negative at 32 TiB free and became zero at 64 TiB.
-The [manager](../../../src/game/services/save_manager.c) now keeps a
+The [manager](../../../src/game/services/saves/save_manager.c) now keeps a
 64-bit count of whole blocks through selection and display.
 
 An extended Replay overwrite used to credit the old slot before writing.
-The [local device](../../../src/game/services/save_device.c) retains
-the live file during staging. [Backup rotation](../../../src/game/services/save_publication.c)
+The [local device](../../../src/game/services/saves/save_device.c) retains
+the live file during staging. [Backup rotation](../../../src/game/services/saves/save_publication.c)
 copies it once, even with several backups. The manager now checks space
 before changing a Replay, profile or settings slot. Replacing a 4 MiB
 Replay of equal size needs 260 free blocks with backups off or 517 with
 backups on, including the integrity trailer and save overhead. Free space
 can still change during a write.
 
-[Autoload](../../../src/game/services/autoload_context.c) used to stop
+[Autoload](../../../src/game/services/saves/autoload_context.c) used to stop
 with `ENOTSUP` on **Free More Blocks**. On Linux it now asks the desktop
 to open the active save or Replay directory. The dialog keeps **Continue
 Without Saving** and offers **Retry** to rescan all three kinds of save.
@@ -54,7 +54,7 @@ URL buffer could reject a long escaped Windows path. The caller now grows
 it on demand. The Windows backend provides the selected folder URL.
 
 Previously the save result could report a sync failure without indicating
-whether the new payload was already visible. The [publication result](../../../src/game/services/save_device.h)
+whether the new payload was already visible. The [publication result](../../../src/game/services/saves/save_device.h)
 now records the completed local rename separately. Metadata and signed writes
 also report flush failures. The [storage checks](../host/Windows%20deployment.md#build-and-dependencies)
 cover pre-publication failure and success. Post-rename failure remains untested.
@@ -70,7 +70,7 @@ remain open.
 
 Xbox starts applying the saved state while reading its fixed-size Replay.
 The port adds a larger native format. For ordinary extended files, a valid
-header and checksum could let [Autoload](../../../src/game/services/autoload_state_stream.c)
+header and checksum could let [Autoload](../../../src/game/services/saves/autoload_state_stream.c)
 change game state before the course loader discovered missing frames or
 invalid input runs.
 
@@ -102,7 +102,7 @@ ports, changed computer assignments and swapped Mission controls. No populated
 run has been qualified.
 
 A failed encode could also leave frames on loan and interrupt gameplay.
-The [save manager](../../../src/game/services/save_manager.c) now
+The [save manager](../../../src/game/services/saves/save_manager.c) now
 shows the existing Save Failed dialog for oversized, inconsistent or
 unsupported recordings once capture cleanup finishes. This happens before
 the selected slot can be removed or replaced. The capture keeps the operation

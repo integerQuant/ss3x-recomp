@@ -1,7 +1,7 @@
 #ifndef SSX3_NATIVE_MENU_ACTOR_H
 #define SSX3_NATIVE_MENU_ACTOR_H
 #include "frontend/scenes/mesh_scene.h"
-#include "rendering/texture_registry.h"
+#include "rendering/textures/texture_registry.h"
 #include "frontend/scenes/scene_lifetime.h"
 #include "frontend/scenes/scene_draw.h"
 #include "frontend/animation/owner.h"
@@ -9,9 +9,9 @@
 #include "player/animation/process.h"
 #include "frontend/scenes/asset_release.h"
 #include "frontend/scenes/particles.h"
-#include "scene/particle_action_update.h"
-#include "scene/scene_light_palette.h"
-#include "rendering/texture_table.h"
+#include "scene/particles/action_update.h"
+#include "scene/lighting/palette.h"
+#include "rendering/textures/texture_table.h"
 /* Actor retains its scene and prior texture-name snapshot through teardown. */
 struct ssx3_menu_actor {
     /* Actor owns these heap allocations from construction, including on a

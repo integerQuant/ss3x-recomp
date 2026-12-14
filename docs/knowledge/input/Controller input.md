@@ -58,15 +58,15 @@ remain unqualified. No further game runs are planned; see [gameplay status](../g
 
 The original Default map used X for both boost and Method. Holding boost
 through takeoff could select a grab. At the owner's request, the
-[action compiler](../../../src/game/scripts/action_codegen.c) exchanges
+[action compiler](../../../src/game/scripts/actions/codegen.c) exchanges
 X and LT in every positive and negative term of the 15 Default grab expressions
 and in Tweak. Ground boost stays on X and left punch stays on LT. Pro retains
 its original expressions. Menu input, raw device events and Replay packet
 fields are unchanged. See [both presets](Controller%20mappings.md).
 
-The [input encoder](../../../src/game/physics/player_input.c) reads
+The [input encoder](../../../src/game/physics/control/input.c) reads
 the first matching grab in modes 4 and 5. Mode 5 also supplies the held
-modifier to [trick progression](../../../src/game/physics/player_air_frame.c).
+modifier to [trick progression](../../../src/game/physics/air/air_frame.c).
 The modifier alone cannot select a grab. With an active grab, the game uses
 the trick group, rider loadout and current effects to choose the next clip.
 The CPU check compiled both Xbox maps and checked boost, punch, held boost
@@ -90,7 +90,7 @@ without inventing a release. Cancellation blocks new work and joins any borrowed
 view before unregistering the actual cursor. Each reader requires serialized use;
 calibration is captured at open time.
 
-The real [Player packet encoder](../../../src/game/physics/player_input.c)
+The real [Player packet encoder](../../../src/game/physics/control/input.c)
 now copies its current controls once before action evaluation. Existing legacy
 and Mission playback values, evaluation order, X boost/LT modifier and two-word
 Replay meaning remain unchanged. A separate Human candidate encoder accepts a
@@ -199,7 +199,7 @@ held/equal-time, control/packet and empty-owner retirement regressions passed;
 actual Mission/control publication, nonempty partial failures and authored playback
 remain unqualified.
 
-The [Human reader](../../../src/game/physics/player_input.c) borrows that
+The [Human reader](../../../src/game/physics/control/input.c) borrows that
 shared loan only at its validated owned input index/cutoff. The whole input pass
 acknowledges each Source once after all actual packet consumers finish, including
 Replay substitution. Partial commits and first operation/cleanup errors remain

@@ -2,10 +2,10 @@
 #include "audio/process/sound_process.h"
 #include "audio/music/countdown_music.h"
 #include "audio/sequence/frontend_sequence.h"
-#include "services/game_process_context.h"
-#include "services/game_services.h"
-#include "services/game_configuration.h"
-#include "services/process_callbacks.h"
+#include "services/process/game_process_context.h"
+#include "services/game/game_services.h"
+#include "services/game/game_configuration.h"
+#include "services/process/process_callbacks.h"
 #include <errno.h>
 #include <string.h>
 

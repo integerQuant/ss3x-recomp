@@ -1,7 +1,7 @@
 #ifndef SSX3_NATIVE_PRODUCTION_GAME_MODULE_H
 #define SSX3_NATIVE_PRODUCTION_GAME_MODULE_H
 struct ssx3_native_startup_state_context;
-#include "services/game_loop.h"
+#include "services/process/game_loop.h"
 int ssx3_native_production_game_module_is(struct ssx3_native_game_state *);
 /* Source-owned cancellation before or during activation. A queued/loading
  * module keeps its actual worker and backing until real completion/join;

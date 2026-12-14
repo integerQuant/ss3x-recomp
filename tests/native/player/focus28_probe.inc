@@ -1,8 +1,8 @@
-#include "grid/grid_basic_owner.h"
-#include "grid/grid_class4_controller.h"
-#include "grid/grid_class4_attachments.h"
-#include "grid/grid_actor_change_queue.h"
-#include "grid/grid_metadata_parent.h"
+#include "grid/objects/basic_owner.h"
+#include "grid/class4/controller.h"
+#include "grid/class4/attachments.h"
+#include "grid/actors/actor_change_queue.h"
+#include "grid/resources/metadata_parent.h"
 #include "player/state/focus.h"
 /* The positions below are explicit Focus component inputs, published by the
  * actual box writer. Paused full frames retain them and advance their own tick. */

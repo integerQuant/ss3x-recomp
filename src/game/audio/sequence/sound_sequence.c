@@ -1,6 +1,6 @@
 #include "audio/sequence/sound_sequence.h"
-#include "services/game_scheduler.h"
-#include "services/renderer_numeric.h"
+#include "services/process/game_scheduler.h"
+#include "services/numeric/renderer_numeric.h"
 #include "audio/music/player.h"
 #include "audio/music/player_name.h"
 #include "audio/streams/stream_registry.h"

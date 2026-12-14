@@ -3,7 +3,7 @@
 #include "player/state/reset.h"
 #include "player/state/service_scale.h"
 #include "gameplay/course/course_input.h"
-#include "services/game_services_data.h"
+#include "services/game/game_services_data.h"
 #include "frontend/scenes/scene_lifetime.h"
 
 struct mission39_cleanup {

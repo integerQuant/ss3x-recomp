@@ -1,7 +1,7 @@
 #ifndef SSX3_NATIVE_BOLT_CATALOG_H
 #define SSX3_NATIVE_BOLT_CATALOG_H
-#include "scene/particle_action_update.h"
-#include "services/file_channel.h"
+#include "scene/particles/action_update.h"
+#include "services/io/file_channel.h"
 #include <stddef.h>
 #include <stdint.h>
 #define SSX3_BOLT_MODES 30u

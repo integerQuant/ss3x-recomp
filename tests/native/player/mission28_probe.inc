@@ -1,8 +1,8 @@
 #include "player/state/mission.h"
 #include "player/state/lifecycle.h"
 #include "gameplay/course/course_input.h"
-#include "services/game_services_data.h"
-#include "physics/player_input.h"
+#include "services/game/game_services_data.h"
+#include "physics/control/input.h"
 static int player_mission28_probe(struct player_speech_fixture *f,struct ssx3_command_banks *banks,int enclosing_frame)
 {
  struct ssx3_player_manager *m=f->game.players;

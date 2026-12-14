@@ -1,5 +1,5 @@
-#include "physics/player_course_trigger.h"
-#include "physics/player_course_trigger_record.h"
+#include "physics/triggers/course_trigger.h"
+#include "physics/triggers/course_trigger_record.h"
 #include "gameplay/views/controller.h"
 #include "gameplay/views/algorithm.h"
 /* Real group-2 kind-17 payload, Source 6C780/6C9B0, and actual view owners. */

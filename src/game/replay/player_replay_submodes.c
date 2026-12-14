@@ -47,8 +47,8 @@ int ssx3_player_replay_mode_words(struct ssx3_replay_frame *f,struct ssx3_player
  int e=transfer(f,&p->physics.mode,4,read);if(e)return e;
  return transfer(f,&p->physics.submode,4,read);
 }
-#include "rendering/renderer_internal.h"
-#include "rendering/renderer_owner.h"
+#include "rendering/renderer/internal.h"
+#include "rendering/renderer/owner.h"
 int ssx3_player_replay_effects_restore(struct ssx3_player *p,struct ssx3_renderer *r,
  const struct ssx3_player_effects_process *process)
 {

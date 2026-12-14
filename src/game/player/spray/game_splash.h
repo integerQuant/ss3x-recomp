@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_GAME_SPLASH_H
 #define SSX3_NATIVE_GAME_SPLASH_H
-#include "rendering/game_effect_buckets.h"
+#include "rendering/effects/game_effect_buckets.h"
 #include <stddef.h>
 #include <stdint.h>
 /* The 14DF10 allocation and 14C8E0 reset fields. The two per-effect

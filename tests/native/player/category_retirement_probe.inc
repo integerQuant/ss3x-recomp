@@ -1,9 +1,9 @@
-#include "scripts/wscript_vm.h"
-#include "grid/grid_dynamic_object_pool.h"
+#include "scripts/world/vm.h"
+#include "grid/objects/dynamic_object_pool.h"
 #include "player/state/focus.h"
 #include "audio/process/sound_process.h"
 #include "audio/sequence/frontend_sequence.h"
-#include "services/game_music.h"
+#include "services/game/game_music.h"
 #include "audio/music/countdown_music.h"
 #include "audio/streams/stream_registry.h"
 #include "audio/streams/high_stream.h"
@@ -11,9 +11,9 @@
 #include "audio/process/sound_inherited.h"
 #include "audio/gameplay/sound_gameplay_queries.h"
 #include "audio/gameplay/sound_gameplay_begin_tail.h"
-#include "physics/sound_player_jump.h"
+#include "physics/sound/player_jump.h"
 #include "audio/speech/player_entity.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 /* Inspect the actual kind-2 tree, rather than treating a node's registered
  * bookkeeping as proof that the spatial service changed. */
 static int category_probe_node_contains(const struct ssx3_scene_spatial_node *node,const struct ssx3_scene_spatial_item *item)

@@ -1,8 +1,8 @@
 #include "gameplay/views/recovery.h"
 #include "gameplay/views/contact.h"
 #include "player/state/owner.h"
-#include "physics/player_contact_physics.h"
-#include "services/renderer_numeric.h"
+#include "physics/contacts/contact_physics.h"
+#include "services/numeric/renderer_numeric.h"
 #include "frontend/scenes/direction.h"
 #include "player/animation/pose_math.h"
 #include <errno.h>

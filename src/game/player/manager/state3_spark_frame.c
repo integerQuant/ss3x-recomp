@@ -7,9 +7,9 @@
 #include "player/effects/effects.h"
 #include "gameplay/session/owner.h"
 #include "gameplay/world/world.h"
-#include "services/game_process_context.h"
+#include "services/process/game_process_context.h"
 #include "frontend/startup/owner.h"
-#include "rendering/renderer_owner.h"
+#include "rendering/renderer/owner.h"
 #include <errno.h>
 #include <string.h>
 int ssx3_player_manager_state3_through_spark(struct ssx3_player_manager *m,int *completed)

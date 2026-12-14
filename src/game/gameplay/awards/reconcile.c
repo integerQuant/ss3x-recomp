@@ -1,7 +1,7 @@
 #include "gameplay/awards/apply.h"
 #include "gameplay/awards/complete.h"
 #include "frontend/riders/character_process.h"
-#include "services/game_services.h"
+#include "services/game/game_services.h"
 #include <errno.h>
 int ssx3_rider_award_grant_other(struct ssx3_rider_award_services *,int32_t,int32_t,unsigned);
 static int reward(struct ssx3_rider_award_services*s,int32_t p,int32_t c,unsigned id){

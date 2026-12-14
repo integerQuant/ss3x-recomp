@@ -1,7 +1,7 @@
 #include "player/state/reset.h"
 #include "player/state/owner.h"
 #include "frontend/scenes/scene_lifetime.h"
-#include "rendering/renderer_owner.h"
+#include "rendering/renderer/owner.h"
 #include "gameplay/session/owner.h"
 #include "gameplay/views/layout.h"
 #include "gameplay/views/controller.h"

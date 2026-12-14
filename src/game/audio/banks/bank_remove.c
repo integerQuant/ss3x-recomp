@@ -1,7 +1,7 @@
 #include "audio/banks/bank_remove.h"
 #include "audio/banks/bank_notify.h"
 #include "audio/mixer/voice_pool.h"
-#include "scripts/script_sound_bank.h"
+#include "scripts/sound/script_sound_bank.h"
 #include <errno.h>
 #include <limits.h>
 static struct ssx3_audio_bank_remove_result one(struct ssx3_script_sound_registry *r,struct ssx3_audio_voice_pool *p,struct ssx3_audio_bank_notifications *n,int32_t slot)

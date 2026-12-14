@@ -4,17 +4,17 @@
 #include "player/manager/manager.h"
 #include "player/state/owner.h"
 #include "player/state/reset.h"
-#include "physics/player_physics_frame.h"
+#include "physics/control/physics_frame.h"
 #include "frontend/animation/update.h"
 #include "frontend/animation/owner.h"
 #include "frontend/scenes/scene_lifetime.h"
 #include "frontend/scenes/mesh_scene.h"
-#include "scene/mesh_hierarchy_asset.h"
+#include "scene/mesh/hierarchy_asset.h"
 #include "frontend/scenes/scene_pose.h"
 #include "gameplay/session/owner.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <xmmintrin.h>
-#include "rendering/renderer_owner.h"
+#include "rendering/renderer/owner.h"
 #include <errno.h>
 #include <string.h>
 

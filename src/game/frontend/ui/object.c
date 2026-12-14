@@ -1,6 +1,6 @@
 #include "frontend/ui/object.h"
 #include "frontend/ui/screen.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <stddef.h>
 #include <string.h>
 #include <stdlib.h>

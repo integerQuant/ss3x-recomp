@@ -9,7 +9,7 @@ int ssx3_character_rider_detail_count(const struct ssx3_character_process *proce
  for(unsigned i=0;i<20;i++)result+=(bits>>i)&1u;
  *count=result;return 1;
 }
-#include "scene/particle_actions.h"
+#include "scene/particles/actions.h"
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>

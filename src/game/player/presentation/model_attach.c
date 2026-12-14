@@ -1,7 +1,7 @@
 #include "player/presentation/model_attach.h"
 #include "player/loading/load_list.h"
 #include "frontend/scenes/mesh_builder.h"
-#include "scene/scene_asset_owner.h"
+#include "scene/assets/owner.h"
 #include "frontend/equipment/bolt_catalog.h"
 #include <errno.h>
 #include <stdint.h>

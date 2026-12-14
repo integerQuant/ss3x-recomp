@@ -1,5 +1,5 @@
-#include "scripts/wscript_replay.h"
-#include "scripts/wscript_program.h"
+#include "scripts/world/replay.h"
+#include "scripts/world/program.h"
 #include "gameplay/world/world_section_map.h"
 #include "gameplay/session/replay_recording.h"
 #include "gameplay/course/course_input.h"

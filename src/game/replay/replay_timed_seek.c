@@ -8,7 +8,7 @@
 #include "player/manager/manager.h"
 #include "gameplay/session/owner.h"
 #include "gameplay/world/world.h"
-#include "rendering/gameplay_actor_registry.h"
+#include "rendering/frames/gameplay_actor_registry.h"
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>

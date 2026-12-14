@@ -1,6 +1,6 @@
 #include "player/presentation/texture_sample.h"
-#include "services/renderer_numeric.h"
-#include "rendering/texture_table.h"
+#include "services/numeric/renderer_numeric.h"
+#include "rendering/textures/texture_table.h"
 #include <errno.h>
 #include <string.h>
 static uint16_t read16(const uint8_t *p){return (uint16_t)(p[0]|(uint16_t)p[1]<<8);}

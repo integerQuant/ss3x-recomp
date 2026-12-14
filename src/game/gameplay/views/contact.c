@@ -1,8 +1,8 @@
 #include "gameplay/views/contact.h"
 #include "player/state/owner.h"
-#include "physics/player_contact_physics.h"
+#include "physics/contacts/contact_physics.h"
 #include "frontend/scenes/direction.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <xmmintrin.h>
 static __m128 square_sum(__m128 v)

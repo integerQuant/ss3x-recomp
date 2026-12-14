@@ -3,8 +3,8 @@
 #include "frontend/ui/context.h"
 #include "frontend/ui/engine.h"
 #include "frontend/ui/input.h"
-#include "rendering/renderer.h"
-#include "services/renderer_numeric.h"
+#include "rendering/renderer/renderer.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <stdlib.h>
 static struct ssx3_ui_context *context(struct ssx3_ui_object *object)

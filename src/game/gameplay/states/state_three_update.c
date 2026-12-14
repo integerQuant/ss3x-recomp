@@ -1,11 +1,11 @@
 #include "gameplay/states/state_transition.h"
 #include "gameplay/session/owner.h"
-#include "services/game_process_context.h"
+#include "services/process/game_process_context.h"
 #include "frontend/startup/owner.h"
 #include "gameplay/course/course_wscript.h"
 #include "gameplay/ui/ui_runtime.h"
-#include "services/game_services.h"
-#include "services/game_music.h"
+#include "services/game/game_services.h"
+#include "services/game/game_music.h"
 #include "player/manager/manager.h"
 #include "replay/replay_owner.h"
 #include "audio/process/sound_process.h"
@@ -14,7 +14,7 @@
 #include "audio/gameplay/sound_gameplay_frame.h"
 #include "audio/gameplay/sound_player_special.h"
 #include "frontend/ui/first_state_context.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>

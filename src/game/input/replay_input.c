@@ -1,5 +1,5 @@
 #include "input/replay_input.h"
-#include "services/fixed_clock.h"
+#include "services/process/fixed_clock.h"
 #include <errno.h>
 #include <string.h>
 int ssx3_native_replay_input_init_checked(struct ssx3_native_replay_input *r,struct ssx3_native_replay_cell (*rows)[4],struct ssx3_native_controller *const *controllers,size_t count,struct ssx3_native_input_calibration calibration[24])

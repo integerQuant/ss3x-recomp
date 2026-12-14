@@ -13,7 +13,7 @@ Of 846 version 7 trigger records decoded from `bam.big`, 832 match the
 [Replay mask](../../src/game/replay/replay_timeline.c). In 11 course
 sections, 19 of those records request one of four previously missing cameras
 on entry. No direct exit request in this set selects one of them. IDs are local
-to a section. The [event decoder](../../src/game/physics/player_course_trigger_event.c)
+to a section. The [event decoder](../../src/game/physics/triggers/course_trigger_event.c)
 translates the stored value before calling the controller.
 
 | Original chase camera | Stored value | Selection | Entry records | Section and identifier |
@@ -23,7 +23,7 @@ translates the stored value before calling the controller.
 | Lazy | 13 | 13 | 1 | ABA1, ID 7 |
 | Direction N | 18 | 18 | 1 | CBA2, ID 0 |
 
-A [trigger](../../src/game/physics/player_course_trigger.c) requires
+A [trigger](../../src/game/physics/triggers/course_trigger.c) requires
 an eligible local rider with view and animation events enabled to enter the
 volume. A [controller override](../../src/game/gameplay/views/controller.c)
 can defer the request. The [camera factory](../../src/game/gameplay/views/algorithm.c)
@@ -61,15 +61,15 @@ in the [draw dispatcher](../../src/runtime/vulkan/runtime_draw.c).
 
 | Original draw family | Vertex | Pixel | Native owners |
 | --- | ---: | ---: | --- |
-| Indexed strip, mesh strip and screen quad | 3 | 3 | [Primitives](../../src/game/rendering/primitive_draw.c) |
-| Basic, reflected and secondary mesh | 3 | 3 | [Mesh draws](../../src/game/rendering/draw_builders.c) and [secondary draw](../../src/game/scene/mesh_secondary_draw.c) |
-| Line fog, sphere, textured glyph or strip and billboard | 4 | 4 | [Draw builders](../../src/game/rendering/draw_builders.c) |
-| Tracks and color tracks | 2 | 2 | [Tracks](../../src/game/scene/particle_track_draw.c) and [color tracks](../../src/game/scene/particle_color_draw.c) |
-| Animated and wrapped points | 2 | 2 | [Point draws](../../src/game/rendering/point_draw.c) |
-| Weather | 1 | 1 | [Weather draw](../../src/game/scene/weather_draw.c) |
-| Lit and vertex color patches, reflections, detail, blends and projected shadow | 5 | 7 | [Patch selection](../../src/game/scene/patch_producer.c) and [draw](../../src/game/scene/patch_draw.c) |
-| Standard, reflected and projected grid | 3 | 3 | [Grid draws](../../src/game/rendering/draw_builders.c) |
-| Blit and occlusion | 2 | 2 | [Blit](../../src/game/rendering/fullscreen_blit.c) and [occlusion](../../src/game/rendering/occlusion.c) |
+| Indexed strip, mesh strip and screen quad | 3 | 3 | [Primitives](../../src/game/rendering/geometry/primitive_draw.c) |
+| Basic, reflected and secondary mesh | 3 | 3 | [Mesh draws](../../src/game/rendering/commands/draw_builders.c) and [secondary draw](../../src/game/scene/mesh/secondary_draw.c) |
+| Line fog, sphere, textured glyph or strip and billboard | 4 | 4 | [Draw builders](../../src/game/rendering/commands/draw_builders.c) |
+| Tracks and color tracks | 2 | 2 | [Tracks](../../src/game/scene/particles/track_draw.c) and [color tracks](../../src/game/scene/particles/color_draw.c) |
+| Animated and wrapped points | 2 | 2 | [Point draws](../../src/game/rendering/geometry/point_draw.c) |
+| Weather | 1 | 1 | [Weather draw](../../src/game/scene/weather/weather_draw.c) |
+| Lit and vertex color patches, reflections, detail, blends and projected shadow | 5 | 7 | [Patch selection](../../src/game/scene/patches/producer.c) and [draw](../../src/game/scene/patches/draw.c) |
+| Standard, reflected and projected grid | 3 | 3 | [Grid draws](../../src/game/rendering/commands/draw_builders.c) |
+| Blit and occlusion | 2 | 2 | [Blit](../../src/game/rendering/buffers/fullscreen_blit.c) and [occlusion](../../src/game/rendering/scene/occlusion.c) |
 
 The remaining seven vertex and eight pixel slots have no direct read in the
 examined code. Three pixel definitions exactly match directly referenced ones.
@@ -115,7 +115,7 @@ the branch and the caller that receives the result.
 - The [gameplay scheduler](../../src/game/gameplay/session/schedule.c)
   converts several busy results to `ENOTSUP` when handing off a frame. Identify
   which operation was busy before changing input, contact or actor handling.
-- [Avalanche registration](../../src/game/grid/avalanche_definition.c)
+- [Avalanche registration](../../src/game/grid/avalanche/definition.c)
   refuses a 257th definition to protect a 256-entry table. Establish what
   supplied the extra definition before changing that limit.
 
@@ -133,7 +133,7 @@ Two saved failures reported error 95 at different stages.
   consuming the packet failed. The later 90 Hz checks did not exist yet.
 - **Tick 1,856.** Input had completed. The first rider was in the fifth pose
   stage. Scene translation could only succeed or report missing data.
-  [Second-phase physics](../../src/game/physics/player_physics_frame.c)
+  [Second-phase physics](../../src/game/physics/control/physics_frame.c)
   could propagate error 95 through modes 0, 1, 2 or 4. All four can reach
   collision and course-trigger camera dispatch. That build rejected some
   [Snow Jam camera selections](behavior/Racing%20and%20Replay%20fixes.md#snow-jam-automatic-replay-camera).
@@ -184,7 +184,7 @@ All 164 groups in `bam.big` decoded to their declared record counts with no
 trailing bytes. Among 103,927 records, the 193 empty records each had a
 unique resource kind and selector. Every one of the 41,113 object records
 had an earlier matching model in its own group. The [cached empty record
-guard](../../src/game/grid/grid_world.c) still lacks Xbox
+guard](../../src/game/grid/world/world.c) still lacks Xbox
 second-use handling. Neither a repeated empty key nor an object relying
 solely on a different group's model appeared in this archive. Reloads and
 runtime clones remain separate questions.
@@ -193,7 +193,7 @@ All 3,042 compressed segments fit the 80 KiB decode buffer. The largest
 fills it exactly. All 42 empty type 22 records end their groups, where the
 reader runs out of input before dispatching the empty record.
 
-The [AI path selector](../../src/game/physics/ai_paths.c) accepts
+The [AI path selector](../../src/game/physics/routes/ai_paths.c) accepts
 variant 2 at stations for points challenges except event 11. Blue Base,
 Yellow Mid and Black Top stations have empty variant 2 records. Loading one
 with that selection would return error 95. The [map](../../src/game/frontend/mountain/map_ui.c)
@@ -204,12 +204,12 @@ remains unproven. The Xbox reader consumes a version word and path counts
 immediately. An empty record has no decoded graph to publish.
 
 The 49 metadata records contained 4,000 world programs with 18,815 native
-call instructions across 73 [dispatch entries](../../src/game/scripts/wscript_native_actor.c).
+call instructions across 73 [dispatch entries](../../src/game/scripts/world/native_actor.c).
 Each ID has a handler. The 1,006 challenge requests specify operations
 8, 9, 15, 16 or 19. None asks for the [guarded nested activation or
-completion](../../src/game/scripts/wscript_missions.c). The four
+completion](../../src/game/scripts/world/missions.c). The four
 object event calls request 103 or 105. None requests the [class 3
-activation](../../src/game/grid/grid_basic_variant.c) that
+activation](../../src/game/grid/objects/basic_variant.c) that
 can refuse an outstanding physics crossing. None of the 77 direct calls to player queries 50 and 79
 selects the [two untraced statistics](behavior/Racing%20and%20Replay%20fixes.md#world-script-player-statistics).
 These counts describe authored instructions, without proving runtime
@@ -233,7 +233,7 @@ reachability, computed values or coverage of other program sources.
   [capture sources](Port%20backlog.md) still need evidence.
 - **Rider assets.** Among 3,534 mesh headers in 1,025 models, 183 meshes
   contained morph records. None of the 3,887 populated ranges overlapped
-  another in its mesh. Keep the [morph guard](../../src/game/scene/mesh_morph_asset.c)
+  another in its mesh. Keep the [morph guard](../../src/game/scene/mesh/morph_asset.c)
   and require actual asset evidence for additional actor or material variants.
 - **Frontend.** Five LUI bundles contained 98 screen entries, 7,039 nodes and
   16,200 action commands. The [screen decoder](../../src/game/frontend/ui/screen.c)
@@ -241,7 +241,7 @@ reachability, computed values or coverage of other program sources.
   found was opcode 64, used 24 times and also skipped on Xbox. Keyboard input,
   localization, HUD notices and circuit flow have separate [limits](presentation/HUD%20and%20frontend.md).
 - **Player and opponents.** [Reset](../../src/game/player/state/reset.c)
-  performs placement before track attachment. The [impact handler](../../src/game/physics/player_impact.c)
+  performs placement before track attachment. The [impact handler](../../src/game/physics/contacts/impact.c)
   implements the nonzero response. No additional original AI omission was
   established. See [timing](gameplay/Gameplay%20status.md#independent-timing) for
   independent rendering, 90 Hz integration and outstanding comparisons.

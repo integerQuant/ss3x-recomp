@@ -4,7 +4,7 @@
 #include "audio/movie/audio.h"
 #include "audio/movie/decoder.h"
 #include "audio/movie/image.h"
-#include "services/strm_owner.h"
+#include "services/io/strm_owner.h"
 
 /* SOURCE owns this controller; both the movie and sound actors, the renderer,
  * scheduler, and routed files must outlive all admitted operations. This is a

@@ -1,8 +1,8 @@
 #include "gameplay/awards/career.h"
 #include "gameplay/awards/results.h"
 #include "gameplay/awards/progress.h"
-#include "services/game_process_context.h"
-#include "services/game_services.h"
+#include "services/process/game_process_context.h"
+#include "services/game/game_services.h"
 #include "frontend/riders/character_process.h"
 #include "frontend/mountain/map.h"
 #include <errno.h>

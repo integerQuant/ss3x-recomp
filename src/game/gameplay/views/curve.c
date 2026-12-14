@@ -1,5 +1,5 @@
 #include "gameplay/views/curve.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 /* 203DF0 stores every intermediate to F32 in this order. */
 float ssx3_game_view_curve_segment_evaluate(const struct ssx3_game_view_curve_segment *s,float position)
 {

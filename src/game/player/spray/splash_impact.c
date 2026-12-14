@@ -1,6 +1,6 @@
 #include "player/spray/spray.h"
 #include "player/spray/game_splash.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <xmmintrin.h>
 /* 14E850 -> 14E730: one real Splash per live GameView. */

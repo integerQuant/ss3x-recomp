@@ -1,18 +1,18 @@
 #include "media/title_data.h"
 #include "frontend/mountain/map.h"
-#include "services/game_services.h"
-#include "services/game_mode.h"
+#include "services/game/game_services.h"
+#include "services/modes/game_mode.h"
 #include "gameplay/awards/world.h"
-#include "services/game_configuration.h"
+#include "services/game/game_configuration.h"
 #include <stdio.h>
 #include "frontend/riders/character_process.h"
-#include "rendering/map_textures.h"
+#include "rendering/textures/map_textures.h"
 #include "frontend/ui/sprite.h"
 #include "frontend/ui/screen.h"
 #include "frontend/ui/context.h"
 #include "frontend/ui/graph.h"
 #include "frontend/ui/first_state_context.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <string.h>
 

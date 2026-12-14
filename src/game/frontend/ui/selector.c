@@ -5,7 +5,7 @@
 #include "frontend/ui/input.h"
 #include "frontend/ui/locale.h"
 #include "frontend/ui/text.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>

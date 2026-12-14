@@ -2,7 +2,7 @@
 #ifndef SSX3_GPU_VULKAN_LOADING_UI_H
 #define SSX3_GPU_VULKAN_LOADING_UI_H
 #include "runtime/vulkan/images.h"
-#include "rendering/loading_ui_protocol.h"
+#include "rendering/buffers/loading_ui_protocol.h"
 struct ssx3_vk_loading_ui;
 struct ssx3_vk_loading_target {
  struct ssx3_vk_image *color,*depth; /* Borrowed exact originals SAME ctx. */

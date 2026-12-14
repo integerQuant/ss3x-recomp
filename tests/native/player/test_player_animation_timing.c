@@ -4,7 +4,7 @@
 #include "frontend/animation/select.h"
 #include "frontend/animation/update.h"
 #include "player/state/owner.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <stdint.h>
 #include <string.h>
 

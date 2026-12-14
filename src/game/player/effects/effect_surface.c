@@ -1,7 +1,7 @@
 #include "player/effects/effect_surface.h"
 #include "player/presentation/texture_sample.h"
-#include "grid/grid_actor.h"
-#include "services/renderer_numeric.h"
+#include "grid/actors/actor.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <string.h>
 static float clamp(float v)

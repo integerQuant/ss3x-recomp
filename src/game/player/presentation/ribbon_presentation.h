@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_PLAYER_RIBBON_PRESENTATION_H
 #define SSX3_NATIVE_PLAYER_RIBBON_PRESENTATION_H
-#include "rendering/strip_producer.h"
+#include "rendering/commands/strip_producer.h"
 #include "player/effects/air_streamer.h"
 #include "player/effects/speed_boost.h"
 #include "player/effects/air_planes.h"

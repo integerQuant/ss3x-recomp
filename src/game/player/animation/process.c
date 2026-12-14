@@ -1,6 +1,6 @@
 #include "player/animation/process.h"
 #include "frontend/animation/owner.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <string.h>
 struct defaults {uint32_t hash,category,update_kind,completion_kind,list,fade,first,tail;};
 /* Native game catalog data decoded from the title at the process boundary;

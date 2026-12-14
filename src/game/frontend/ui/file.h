@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_UI_FILE_H
 #define SSX3_NATIVE_UI_FILE_H
-#include "services/file_channel.h"
+#include "services/io/file_channel.h"
 #include "audio/process/sound_cancel_outcome.h"
 #include <stddef.h>
 /* Owned output and any still-open file survive partial failure. */

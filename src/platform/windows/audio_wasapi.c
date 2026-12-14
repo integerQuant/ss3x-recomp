@@ -9,7 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "platform/common/audio_host.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 
 enum { BLOCK = 256, RATE = 48000, START = 1, STOP, CLOSE };
 struct ssx3_native_audio_host {

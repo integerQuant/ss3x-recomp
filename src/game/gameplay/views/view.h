@@ -1,8 +1,8 @@
 #ifndef SSX3_NATIVE_GAME_VIEW_H
 #define SSX3_NATIVE_GAME_VIEW_H
 #include "gameplay/views/controller.h"
-#include "scripts/script_observer.h"
-#include "physics/world_patch_contact.h"
+#include "scripts/runtime/script_observer.h"
+#include "physics/world/world_patch_contact.h"
 
 /* 5F210 owns both algorithms; its list holds borrowed nodes (5EA10).
  * No per-word guest image or configurable virtual-method substitutes. */

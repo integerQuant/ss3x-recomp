@@ -1,8 +1,8 @@
 #include "audio/device/tick_owner.h"
-#include "services/strm_owner.h"
+#include "services/io/strm_owner.h"
 #include "audio/device/output_owner.h"
 #include "audio/mixer/voice_pool.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <string.h>
 #include <xmmintrin.h>
@@ -89,7 +89,7 @@ int ssx3_audio_tick_shutdown_continue(struct ssx3_audio_tick_owner *t,struct ssx
  t->shutdown_active=1;
  struct ssx3_native_strm_retirement child={0};
  if(t->shutdown_continue)error=t->shutdown_continue(t->shutdown_context,&child);
- else if(t->shutdown)error=ENOTSUP;
+ else if(t->shutdown_context)error=ENOTSUP;
  else child.completed=1;
  if(child.operation_error&&!t->shutdown_out.operation_error)t->shutdown_out.operation_error=child.operation_error;
  if(child.cleanup_error&&!t->shutdown_out.cleanup_error)t->shutdown_out.cleanup_error=child.cleanup_error;
@@ -98,13 +98,4 @@ int ssx3_audio_tick_shutdown_continue(struct ssx3_audio_tick_owner *t,struct ssx
  out->operation_error=t->shutdown_out.operation_error;out->cleanup_error=t->shutdown_out.cleanup_error;
  if(out->completed){t->shutdown_out=(struct ssx3_sound_cancel_outcome){0};return out->cleanup_error;}
  return error?error:unlock?unlock:EBUSY;
-}
-int ssx3_audio_tick_shutdown(struct ssx3_audio_tick_owner *t)
-{
- if(t&&t->actor&&t->shutdown&&!t->shutdown_continue){
-  int e=ssx3_native_audio_actor_lock(t->actor);if(e)return e;e=t->shutdown(t->shutdown_context);
-  int unlock=ssx3_native_audio_actor_unlock(t->actor);return e?e:unlock;
- }
- struct ssx3_native_strm_retirement out={0};int e=ssx3_audio_tick_shutdown_continue(t,&out);
- return out.completed&&out.operation_error?out.operation_error:e;
 }

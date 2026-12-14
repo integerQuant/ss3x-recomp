@@ -1,6 +1,6 @@
 #include "frontend/mountain/mountain_data.h"
 #include "frontend/mountain/map.h"
-#include "services/game_services.h"
+#include "services/game/game_services.h"
 #include "frontend/riders/character_process.h"
 #include <errno.h>
 #include <string.h>

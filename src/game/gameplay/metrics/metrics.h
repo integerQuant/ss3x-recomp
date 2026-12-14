@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_RIDER_METRICS_H
 #define SSX3_NATIVE_RIDER_METRICS_H
-#include "services/game_result.h"
+#include "services/modes/game_result.h"
 #include <stddef.h>
 #include <stdint.h>
 struct ssx3_player;

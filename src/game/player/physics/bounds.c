@@ -1,6 +1,6 @@
 #include "player/physics/bounds.h"
-#include "physics/player_collision.h"
-#include "services/renderer_numeric.h"
+#include "physics/contacts/collision.h"
+#include "services/numeric/renderer_numeric.h"
 #include <string.h>
 #include <xmmintrin.h>
 static void include(float lo[4],float hi[4],__m128 value)

@@ -108,7 +108,7 @@ See [checklist](../Work%20checklist.md) for the maintained tasks and acceptance 
 
 ## Script event coordination
 
-[Composite event handling](../../../src/game/scripts/script_embedded.c)
+[Composite event handling](../../../src/game/scripts/runtime/script_embedded.c)
 now implements the original music-synchronized event deferral and beat-wrap
 admission. The metadata flag refers to music playback, not rider-dependent timing.
 The [music context](../../../src/game/audio/music/context.c) queries the
@@ -137,7 +137,7 @@ Settings → Performance offers 60 or 90 Hz physics and frame limits of 60, 90,
 default to 60 for each. [GameModule](../../../src/game/gameplay/session/production_game_module.c)
 reads the confirmed pair at course activation. The original pair bypasses
 extra sampling. A higher limit can also use the regular 60 Hz Player path.
-The [execution manager](../../../src/game/services/execution_manager.c)
+The [execution manager](../../../src/game/services/process/execution_manager.c)
 records the scheduled deadline before the controller poll. The [input ring](../../../src/game/input/replay_input.c)
 publishes it alongside the actual observation times. Regular presentation
 matches the consumed row to its completed pose step and keeps one clock

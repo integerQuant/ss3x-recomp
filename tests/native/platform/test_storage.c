@@ -1,9 +1,9 @@
 #include "platform/common/thread.h"
-#include "services/process_services.h"
-#include "services/renderer_numeric.h"
-#include "services/save_creation.h"
-#include "services/save_storage.h"
-#include "services/startup.h"
+#include "services/process/process_services.h"
+#include "services/numeric/renderer_numeric.h"
+#include "services/saves/save_creation.h"
+#include "services/saves/save_storage.h"
+#include "services/startup/startup.h"
 #include <errno.h>
 #include <openssl/rand.h>
 #include <stdio.h>

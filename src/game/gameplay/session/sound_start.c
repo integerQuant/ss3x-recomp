@@ -5,8 +5,8 @@
 #include "player/manager/manager.h"
 #include "player/state/owner.h"
 #include "gameplay/session/owner.h"
-#include "services/game_process_context.h"
-#include "services/process_callbacks.h"
+#include "services/process/game_process_context.h"
+#include "services/process/process_callbacks.h"
 #include "frontend/startup/owner.h"
 #include <errno.h>
 #include <limits.h>

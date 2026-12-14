@@ -1,7 +1,7 @@
 #include "replay/replay_original_wscript.h"
-#include "scripts/wscript_process.h"
-#include "scripts/wscript_missions.h"
-#include "scripts/wscript_program.h"
+#include "scripts/world/process.h"
+#include "scripts/world/missions.h"
+#include "scripts/world/program.h"
 #include "replay/replay_frames.h"
 #include "gameplay/world/game_world_parent.h"
 #include <errno.h>

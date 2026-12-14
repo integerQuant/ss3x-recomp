@@ -1,5 +1,5 @@
 #include "runtime/vulkan/loading_ui.h"
-#include "rendering/widescreen.h"
+#include "rendering/display/widescreen.h"
 #include "platform/common/render_limits.h"
 #include "runtime/render/image_version.h"
 #include "runtime/render/frame_version.h"

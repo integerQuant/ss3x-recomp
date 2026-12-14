@@ -1,7 +1,7 @@
 #include "player/speech/speech_listener.h"
 #include "gameplay/views/layout.h"
-#include "services/game_camera.h"
-#include "services/renderer_numeric.h"
+#include "services/game/game_camera.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <xmmintrin.h>
 int ssx3_player_speech_listener(const struct ssx3_native_game_view_layout *views,const float position[4],float range,int32_t *result)

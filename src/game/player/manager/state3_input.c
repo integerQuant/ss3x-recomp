@@ -5,12 +5,12 @@
 #include "player/manager/preframe24.h"
 #include "player/manager/manager.h"
 #include "player/state/owner.h"
-#include "physics/player_human.h"
+#include "physics/control/human.h"
 #include "player/state/lifecycle.h"
-#include "physics/player_start_input.h"
+#include "physics/control/start_input.h"
 #include "player/state/reset.h"
 #include "gameplay/session/owner.h"
-#include "services/game_process_context.h"
+#include "services/process/game_process_context.h"
 #include <errno.h>
 #include <string.h>
 

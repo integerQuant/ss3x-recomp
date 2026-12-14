@@ -1,7 +1,7 @@
 #include "frontend/scenes/mesh_scene.h"
 #include "frontend/scenes/scene_pose.h"
-#include "scene/mesh_owner.h"
-#include "services/renderer_numeric.h"
+#include "scene/mesh/owner.h"
+#include "services/numeric/renderer_numeric.h"
 #include <stdlib.h>
 #include <string.h>
 

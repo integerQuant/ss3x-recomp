@@ -1,13 +1,13 @@
 #include "frontend/equipment/pose.h"
 #include "frontend/scenes/actor.h"
 #include "frontend/riders/character_select.h"
-#include "services/renderer_numeric.h"
-#include "rendering/renderer_internal.h"
-#include "rendering/renderer_owner.h"
-#include "services/game_camera.h"
+#include "services/numeric/renderer_numeric.h"
+#include "rendering/renderer/internal.h"
+#include "rendering/renderer/owner.h"
+#include "services/game/game_camera.h"
 #include "frontend/riders/character_camera.h"
 #include "frontend/ui/input.h"
-#include "scripts/action_map.h"
+#include "scripts/actions/map.h"
 #include <errno.h>
 #include <string.h>
 static float add(float a,float b){return ssx3_native_original_add_f32(a,b);}

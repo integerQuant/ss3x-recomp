@@ -2,7 +2,7 @@
 #define SSX3_NATIVE_GAME_VIEW_CHASE_H
 #include "gameplay/views/process.h"
 #include "gameplay/views/pose.h"
-#include "services/game_camera.h"
+#include "services/game/game_camera.h"
 struct ssx3_render_world;
 struct ssx3_player;
 /* The 60A90 camera and its actual stateful 60B00 calculations. The allocating

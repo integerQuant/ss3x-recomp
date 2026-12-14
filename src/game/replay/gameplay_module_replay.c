@@ -4,14 +4,14 @@
 #include "gameplay/states/state_five.h"
 #include "replay/replay_file.h"
 #include "replay/replay_timed_seek.h"
-#include "scripts/script_runtime.h"
+#include "scripts/runtime/script_runtime.h"
 #include "replay/replay_frames.h"
 #include "player/manager/manager.h"
 #include "player/state/owner.h"
 #include "replay/replay_owner.h"
 #include "replay/replay_saved.h"
-#include "services/game_services.h"
-#include "services/game_process_context.h"
+#include "services/game/game_services.h"
+#include "services/process/game_process_context.h"
 #include "frontend/startup/owner.h"
 #include <errno.h>
 #include <string.h>

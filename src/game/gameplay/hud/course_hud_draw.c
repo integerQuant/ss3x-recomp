@@ -1,12 +1,12 @@
 #include "gameplay/hud/course_progress_hud.h"
-#include "grid/course_progress.h"
-#include "services/game_mode.h"
+#include "grid/world/course_progress.h"
+#include "services/modes/game_mode.h"
 #include "frontend/menus/rules.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include "frontend/ui/textures.h"
-#include "rendering/font_resource.h"
-#include "rendering/font_measure.h"
-#include "rendering/font_draw.h"
+#include "rendering/fonts/font_resource.h"
+#include "rendering/fonts/font_measure.h"
+#include "rendering/fonts/font_draw.h"
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
@@ -36,10 +36,10 @@ int ssx3_course_hud_update_display(struct ssx3_course_hud *hud,struct ssx3_cours
  return 0;
 }
 
-#include "rendering/strip_producer.h"
-#include "rendering/renderer_internal.h"
-#include "rendering/renderer_owner.h"
-#include "scene/view_matrix_stack.h"
+#include "rendering/commands/strip_producer.h"
+#include "rendering/renderer/internal.h"
+#include "rendering/renderer/owner.h"
+#include "scene/spatial/view_matrix_stack.h"
 #include "player/state/owner.h"
 int ssx3_course_hud_draw_percentage(struct ssx3_course_hud *hud,struct ssx3_course_hud_shared *s,
  const struct ssx3_course_progress *o,int32_t selected,struct ssx3_renderer *renderer,struct ssx3_command_banks *banks)

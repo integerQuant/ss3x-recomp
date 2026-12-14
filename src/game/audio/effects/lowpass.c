@@ -1,5 +1,5 @@
 #include "audio/effects/lowpass.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <stdint.h>
 #include <stdlib.h>

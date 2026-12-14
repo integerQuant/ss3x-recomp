@@ -3,12 +3,12 @@
 #include "audio/speech/speech.h"
 #include "audio/speech/schedule.h"
 #include "audio/speech/selection.h"
-#include "services/game_process_context.h"
+#include "services/process/game_process_context.h"
 #include "gameplay/session/sound_view.h"
-#include "services/game_services.h"
-#include "services/game_configuration.h"
-#include "services/renderer_numeric.h"
-#include "services/process_callbacks.h"
+#include "services/game/game_services.h"
+#include "services/game/game_configuration.h"
+#include "services/numeric/renderer_numeric.h"
+#include "services/process/process_callbacks.h"
 #include <errno.h>
 #include <stdint.h>
 #include <string.h>

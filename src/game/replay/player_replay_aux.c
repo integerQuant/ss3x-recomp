@@ -191,7 +191,7 @@ int ssx3_player_replay_animation_read(struct ssx3_replay_frame *f,struct ssx3_me
  }
  return 0;
 }
-#include "physics/player_contact_physics.h"
+#include "physics/contacts/contact_physics.h"
 #define CONTACT_FIELDS(X) X(contact_point) X(origin) X(axis) X(previous_position) X(sample_position) X(sample_direction) X(initial_position) X(initial_direction) X(contact_selector) X(contact_coordinates) X(surface_kind) X(surface_detail) X(depth) X(depth_reference) X(scalar_9c) X(scalar_a4) X(extent) X(state)
 #define CONTACT_PACK(field) do {e=member(&pack,&v->field,sizeof v->field);if(e)return e;} while(0);
 static int contact_pack(struct ssx3_player_contact_physics *v,unsigned char bytes[0xb0],int read)

@@ -7,7 +7,7 @@
 #include "frontend/lodge/stats_screen.h"
 #include "frontend/riders/character_select.h"
 #include "frontend/menus/main_menu.h"
-#include "rendering/fe_video_settings.h"
+#include "rendering/display/fe_video_settings.h"
 #include "frontend/menus/bonus.h"
 #include "frontend/menus/help.h"
 #include "frontend/options/game_options.h"
@@ -18,10 +18,10 @@
 #include "frontend/riders/rider_bio.h"
 #include "frontend/riders/rider_uber.h"
 #include "frontend/options/audio_menus.h"
-#include "services/save_settings_context.h"
+#include "services/saves/save_settings_context.h"
 #include "frontend/menus/save_load.h"
 #include "frontend/menus/profile_context.h"
-#include "services/autoload_context.h"
+#include "services/saves/autoload_context.h"
 #include "frontend/startup/owner.h"
 #include "frontend/menus/event_select.h"
 #include "frontend/menus/rule_select.h"
@@ -33,7 +33,7 @@
 #include "frontend/ui/text.h"
 #include "frontend/ui/context_registration.h"
 #include "frontend/startup/sound.h"
-#include "rendering/renderer_owner.h"
+#include "rendering/renderer/owner.h"
 #include <stdlib.h>
 #include <string.h>
 #include <errno.h>

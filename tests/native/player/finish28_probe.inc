@@ -1,5 +1,5 @@
-#include "physics/sound_player_finish.h"
-#include "physics/player_collision.h"
+#include "physics/sound/player_finish.h"
+#include "physics/contacts/collision.h"
 #include "gameplay/session/ordering.h"
 #include "gameplay/course/course.h"
 #include "gameplay/course/course_phase.h"

@@ -7,7 +7,7 @@
 #include "runtime/vulkan/loading_ui.h"
 #include "runtime/vulkan/images.h"
 #include "runtime/vulkan/antialias.h"
-#include "rendering/renderer_clear.h"
+#include "rendering/renderer/clear.h"
 #include "runtime/render/frame_version.h"
 #include "runtime/render/image_version.h"
 #include <fenv.h>

@@ -1,7 +1,7 @@
 #include "gameplay/views/chase.h"
 #include "player/state/owner.h"
-#include "rendering/renderer_owner.h"
-#include "services/renderer_numeric.h"
+#include "rendering/renderer/owner.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <string.h>
 #include <xmmintrin.h>

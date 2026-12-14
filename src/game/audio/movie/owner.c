@@ -1,11 +1,11 @@
 #include "audio/movie/owner.h"
 #include "audio/device/sound_device.h"
-#include "services/renderer_numeric.h"
-#include "services/game_scheduler.h"
-#include "rendering/renderer.h"
-#include "rendering/renderer_source.h"
-#include "rendering/renderer_owner.h"
-#include "rendering/renderer_drain.h"
+#include "services/numeric/renderer_numeric.h"
+#include "services/process/game_scheduler.h"
+#include "rendering/renderer/renderer.h"
+#include "rendering/frames/source.h"
+#include "rendering/renderer/owner.h"
+#include "rendering/frames/drain.h"
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>

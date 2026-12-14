@@ -1,11 +1,11 @@
-#include "services/async_file_load.h"
+#include "services/io/async_file_load.h"
 #include "audio/codecs/eaxa.h"
 #include "audio/music/header.h"
 #include "audio/process/event.h"
 #include "audio/banks/bank_remove.h"
 #include "audio/banks/bank_notify.h"
-#include "scripts/script_sound_bank.h"
-#include "scripts/script_sound_effects.h"
+#include "scripts/sound/script_sound_bank.h"
+#include "scripts/sound/script_sound_effects.h"
 #include "audio/speech/speech.h"
 #include "audio/mixer/master_gain.h"
 #include "audio/device/output_owner.h"
@@ -13,7 +13,7 @@
 #include "audio/mixer/voice_pool.h"
 #include "audio/music/voice.h"
 #include "audio/device/sound_device.h"
-#include "services/strm_owner.h"
+#include "services/io/strm_owner.h"
 #include <stdatomic.h>
 #include <errno.h>
 #include <math.h>

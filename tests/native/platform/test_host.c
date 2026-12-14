@@ -3,8 +3,8 @@
 #include "platform/common/frame_clock.h"
 #include "platform/common/graphics_jobs.h"
 #include "platform/common/thread.h"
-#include "services/grid_capacity.h"
-#include "services/renderer_numeric.h"
+#include "services/process/grid_capacity.h"
+#include "services/numeric/renderer_numeric.h"
 #include "audio/effects/sound_effect_convert_internal.h"
 #include <errno.h>
 #include <fenv.h>

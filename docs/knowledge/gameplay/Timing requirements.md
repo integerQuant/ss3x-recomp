@@ -4,13 +4,13 @@
 
 ## What the current source establishes
 
-- [Game loop](../../../src/game/services/game_loop.c) initializes 60 Hz and
+- [Game loop](../../../src/game/services/process/game_loop.c) initializes 60 Hz and
   a binary32 1/60-second interval; draw requires at least one consumed update.
-  [Scheduler](../../../src/game/services/game_scheduler.c) also initializes
+  [Scheduler](../../../src/game/services/process/game_scheduler.c) also initializes
   60 Hz. Current stalls and input/continuation gates prevent equating these nominal
   rates with an independently paced, sustained real-time solver.
-- [Control](../../../src/game/physics/player_control.c),
-  [ground physics](../../../src/game/physics/player_ground_physics_frame.c)
+- [Control](../../../src/game/physics/control/control.c),
+  [ground physics](../../../src/game/physics/ground/ground_physics_frame.c)
   and air/contact paths now read explicit step duration at the adapted continuous
   sites; control, per-call rates and discrete counters still need classification.
   [PlayerManager](../../../src/game/player/manager/frame.c) publishes
@@ -23,7 +23,7 @@
 - [Presenter](../../../src/platform/common/frame_present.c) has an optional
   144 Hz retained-command redraw path, with no production enable caller found.
   It repeats existing poses. Calling the current Source draw more often is also
-  unsafe: [scene draw](../../../src/game/rendering/gameplay_scene_draw.c)
+  unsafe: [scene draw](../../../src/game/rendering/frames/gameplay_scene_draw.c)
   advances deferred ownership and Sound, while Player/effect draw mutates live
   state. Neither is an independent interpolated scene renderer.
 

@@ -40,7 +40,7 @@ cleanly. The 4∶3 edge treatment and other screens remain open.
 
 A texture clear precedes the draw that uses it. Combining them could lose
 the clear if the CPU rejected the first packet or Vulkan rejected the first
-draw during preparation. The [queue](../../../src/game/rendering/graphics_owner.c)
+draw during preparation. The [queue](../../../src/game/rendering/startup/graphics_owner.c)
 now flushes earlier work before reporting a packet error. With a usable
 device, the [image owner](../../../src/runtime/vulkan/surface.c)
 submits a standalone clear when preparation rejects the first draw. A later
@@ -79,7 +79,7 @@ also checks for an existing owner and allocates voice storage before publishing.
 
 Xbox allocates World sound buffers in slots 3 and 12 and releases both on
 exit. A failed native allocation could mark an empty slot occupied.
-[Effects](../../../src/game/scripts/script_sound_effects.c) commit
+[Effects](../../../src/game/scripts/sound/script_sound_effects.c) commit
 the mode with the buffer. A failure before the first standalone allocation
 also left an error that World cleanup could never consume. [Sound startup
 and shutdown](../../../src/game/audio/process/sound_process.c) preserve

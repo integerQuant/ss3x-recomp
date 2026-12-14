@@ -2,7 +2,7 @@
 #define SSX3_NATIVE_UI_GEOMETRY_H
 #include <stddef.h>
 #include <stdint.h>
-#include "rendering/strip_producer.h"
+#include "rendering/commands/strip_producer.h"
 struct ssx3_ui_geometry {
  const uint8_t *triangle_indices;
  size_t triangle_count;

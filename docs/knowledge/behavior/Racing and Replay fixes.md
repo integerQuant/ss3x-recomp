@@ -14,7 +14,7 @@ controller during the actor update. The exit script can keep the actor
 alive. Focus can decrement the count after that update. The split physics
 loop rejected a nonpositive count before the next exit callback could run.
 
-[Motion admission](../../../src/game/grid/grid_class4_activation.c)
+[Motion admission](../../../src/game/grid/class4/activation.c)
 now checks the actual binding, retirement state, controller owner and path.
 A bound actor can move until the normal script boundary decides its lifetime.
 The CPU check covers leave, two intervals at zero, signed underflow, reentry
@@ -62,7 +62,7 @@ stopped in simulation stage 4 with Replay in state 7 and `ESTALE`. A restore
 was still active when cleanup reported `EBUSY`. The trace identifies the
 seek but lacks the exact failing comparison.
 
-The [actor snapshot](../../../src/game/grid/grid_actor_snapshot.c)
+The [actor snapshot](../../../src/game/grid/actors/actor_snapshot.c)
 writes disabled course objects from the front of bucket 8. Restoration
 inserts each object at the front. Reading in the same order therefore
 reversed multiple objects and could fail the timed identity check. Assembled
@@ -147,7 +147,7 @@ a missing Replay owner reports stale state. Static analysis identified these
 paths. CPU checks covered storage, timing and retirement. Restore through a
 populated course remains open.
 
-A [draw packet](../../../src/game/rendering/frame_packet.c) must retain its
+A [draw packet](../../../src/game/rendering/frames/frame_packet.c) must retain its
 geometry and shader inputs after the producer reuses its memory. The arena
 reserved space for the selected shader while the C object declared storage
 for the largest shader. Both arena and retained packets now use a variable
@@ -193,7 +193,7 @@ checks. They are separate from the selection-zero crossing.
 ## World Script player statistics
 
 The Xbox reads distinct statistics for selectors 16 and 17 in calls 50 and
-79. The [native queries](../../../src/game/scripts/wscript_native_actor.c)
+79. The [native queries](../../../src/game/scripts/world/native_actor.c)
 previously checked for metrics and returned zero. They now read the selected
 rider’s fields. Reset clears both. [Xbox import](../../../src/game/replay/replay_original_player_aux.c)
 copies the saved words. [Native Replay](../../../src/game/replay/player_replay_aux.c)

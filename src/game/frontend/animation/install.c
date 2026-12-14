@@ -1,7 +1,7 @@
 #include "frontend/animation/install.h"
 #include "frontend/animation/owner.h"
 #include "player/animation/assets.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <stdlib.h>
 #include <string.h>
 

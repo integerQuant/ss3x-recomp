@@ -1,10 +1,10 @@
 #include "frontend/scenes/scene_draw.h"
 #include "frontend/scenes/scene_pose.h"
-#include "scene/mesh_palette_page.h"
-#include "scene/mesh_producer.h"
-#include "rendering/renderer_internal.h"
-#include "rendering/renderer_owner.h"
-#include "rendering/renderer_matrix.h"
+#include "scene/mesh/palette_page.h"
+#include "scene/mesh/producer.h"
+#include "rendering/renderer/internal.h"
+#include "rendering/renderer/owner.h"
+#include "rendering/renderer/matrix_math.h"
 #include <string.h>
 static void draw_pose(struct ssx3_menu_scene_lifetime *actor_owner,
  struct ssx3_renderer *r,struct ssx3_command_banks *banks,unsigned pass,

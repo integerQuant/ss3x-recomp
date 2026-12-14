@@ -4,14 +4,14 @@
 #include "gameplay/session/cancel.h"
 #include "gameplay/session/schedule.h"
 #include "gameplay/course/course_phase.h"
-#include "scripts/script_course.h"
+#include "scripts/runtime/script_course.h"
 #include "frontend/ui/locale.h"
 #include "frontend/ui/fonts.h"
 #include "player/spray/game_splash.h"
 #include "player/state/reset.h"
 #include "player/presentation/shadow.h"
 #include "player/manager/transition_pose.h"
-#include "physics/character_transition_relationship.h"
+#include "physics/control/character_transition_relationship.h"
 #include <stdint.h>
 struct ssx3_gameplay_cc990_prefix;
 struct ssx3_gameplay_post_menu;struct ssx3_gameplay_snowfall;struct ssx3_gameplay_stream_pause;struct ssx3_gameplay_course_archive;

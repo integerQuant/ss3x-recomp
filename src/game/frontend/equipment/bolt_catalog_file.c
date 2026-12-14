@@ -1,5 +1,5 @@
 #include "frontend/equipment/bolt_catalog.h"
-#include "services/scene_sync_io.h"
+#include "services/io/scene_sync_io.h"
 #include <stdlib.h>
 #include <limits.h>
 #include <errno.h>

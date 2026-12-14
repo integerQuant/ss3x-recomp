@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_COURSE_INPUT_STREAM_H
 #define SSX3_NATIVE_COURSE_INPUT_STREAM_H
-#include "services/game_random.h"
+#include "services/numeric/game_random.h"
 #include <stddef.h>
 #include <stdint.h>
 #define SSX3_COURSE_INPUT_CAPACITY UINT32_C(0x1c200)

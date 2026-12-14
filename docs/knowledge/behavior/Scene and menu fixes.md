@@ -58,7 +58,7 @@ These counts cover visibility decisions. They cannot establish what the
 camera actually showed.
 
 The original Xbox script applies course heading about the vertical axis.
-The native [rider transform](../../../src/game/scripts/player_script_transform.c)
+The native [rider transform](../../../src/game/scripts/player/transform.c)
 used that heading as roll when applying relative offsets and posing the
 rider. It now matches the original axis order and the camera. This keeps
 a level starting direction from tipping the rider or pushing a lateral
@@ -69,7 +69,7 @@ samples had an upright axis and a bone snapshot. Confirm both courses visually.
 
 ## Loading screens and overlay labels
 
-The [game-state fade](../../../src/game/services/game_state_fade_draw.c)
+The [game-state fade](../../../src/game/services/modes/game_state_fade_draw.c)
 used the menu projection. At 1920 × 1080 it exposed the leftmost 240 pixels
 of the previous screen during three fades between My Rules and Snow Jam.
 The fade now uses the full frame. Recordings at 60 and 144 FPS limits
@@ -80,12 +80,12 @@ then the game fades into the start gate. The card was visible for about
 
 ## Start gate flags
 
-The [surface effect manager](../../../src/game/grid/grid_surface_effect_manager.c)
+The [surface effect manager](../../../src/game/grid/effects/surface_effect_manager.c)
 advanced wind on every update but published each flag mesh on alternating
 ticks. Each entry now keeps two successive vertex positions per point.
 At 60 FPS the draw takes the latest positions. At higher limits both views
 use the same clock sample to interpolate between updates. Each [mesh strip
-command](../../../src/game/scene/mesh_strip_producer.c) copies
+command](../../../src/game/scene/mesh/strip_producer.c) copies
 its positions. Original backing selection, colors, texture coordinates,
 random draws and Replay data stay with their existing owners.
 
@@ -110,7 +110,7 @@ generic labels when identification is ambiguous. Desktop settings stay intact.
 Closing the window with the course map visible left the map texture
 service busy. Ordinary release schedules the image for removal fourteen
 frames later. Shutdown destroyed the renderer before those frames could
-run. The [outer process](../../../src/game/services/outer_process.c)
+run. The [outer process](../../../src/game/services/process/outer_process.c)
 now joins pending map reads and retires released images after the final
 borrower exits, while the renderer is available. Live reservations still
 block cleanup. Two window closes from Metro City selection completed with

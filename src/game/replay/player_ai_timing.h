@@ -1,7 +1,7 @@
 #ifndef SSX3_NATIVE_PLAYER_AI_TIMING_H
 #define SSX3_NATIVE_PLAYER_AI_TIMING_H
 #include <stddef.h>
-#include "services/game_random.h"
+#include "services/numeric/game_random.h"
 struct ssx3_player_manager;
 struct ssx3_replay_timing_step;
 struct ssx3_player_causal_replay_image;

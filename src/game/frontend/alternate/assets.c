@@ -1,7 +1,7 @@
 #include "frontend/alternate/assets.h"
 #include "frontend/startup/owner.h"
 #include "frontend/ui/first_state_context.h"
-#include "rendering/renderer.h"
+#include "rendering/renderer/renderer.h"
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>

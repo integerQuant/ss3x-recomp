@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_SPEECH_RANDOM_H
 #define SSX3_NATIVE_SPEECH_RANDOM_H
-#include "services/game_random.h"
+#include "services/numeric/game_random.h"
 #include <stdint.h>
 struct ssx3_speech_random {
  struct ssx3_game_random generator;

@@ -1,6 +1,6 @@
 #include "audio/banks/bank_rate.h"
 #include "audio/music/voice.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <stdint.h>
 #include <limits.h>
 #include <string.h>

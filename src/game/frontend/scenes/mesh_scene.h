@@ -1,8 +1,8 @@
 #ifndef SSX3_NATIVE_MENU_MESH_SCENE_H
 #define SSX3_NATIVE_MENU_MESH_SCENE_H
 #include "frontend/scenes/mesh_owner.h"
-#include "scene/mesh_palette_asset.h"
-#include "services/scene_backing.h"
+#include "scene/mesh/palette_asset.h"
+#include "services/io/scene_backing.h"
 #include "player/presentation/menu_physics_pose.h"
 /* Each call is a real mesh/header pair and its scene-owned weight span. */
 struct ssx3_menu_mesh_call {

@@ -1,9 +1,9 @@
-#include "grid/grid_actor_snapshot.h"
-#include "grid/grid_class9_owner.h"
+#include "grid/actors/actor_snapshot.h"
+#include "grid/objects/class9_owner.h"
 #include "replay/replay_frames.h"
-#include "grid/grid_disabled_actor.h"
-#include "rendering/graphics_owner.h"
-#include "services/renderer_numeric.h"
+#include "grid/actors/disabled_actor.h"
+#include "rendering/startup/graphics_owner.h"
+#include "services/numeric/renderer_numeric.h"
 static uint32_t class37_word(const unsigned char *p)
 {return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;}
 static int class37_drain(struct ssx3_renderer *r)

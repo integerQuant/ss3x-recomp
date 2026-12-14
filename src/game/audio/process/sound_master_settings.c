@@ -1,6 +1,6 @@
 #include "audio/process/sound_master_settings.h"
 #include "audio/mixer/master_gain.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include "audio/music/context.h"
 #include <errno.h>
 #include <string.h>

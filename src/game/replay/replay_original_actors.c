@@ -2,11 +2,11 @@
 #include "replay/replay_frames.h"
 #include "gameplay/session/owner.h"
 #include "gameplay/world/world.h"
-#include "grid/grid_world.h"
-#include "grid/grid_path.h"
-#include "services/game_process_context.h"
-#include "services/process_callbacks.h"
-#include "grid/grid_deform_geometry.h"
+#include "grid/world/world.h"
+#include "grid/motion/path.h"
+#include "services/process/game_process_context.h"
+#include "services/process/process_callbacks.h"
+#include "grid/motion/deform_geometry.h"
 #include <errno.h>
 #include <limits.h>
 #include <stdint.h>

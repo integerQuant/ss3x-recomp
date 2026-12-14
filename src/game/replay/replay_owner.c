@@ -6,11 +6,11 @@
 #include "replay/replay_saved.h"
 #include "replay/replay_timeline.h"
 #include "gameplay/session/owner.h"
-#include "rendering/gameplay_actor_registry.h"
+#include "rendering/frames/gameplay_actor_registry.h"
 #include "player/manager/manager.h"
 #include "player/state/owner.h"
-#include "physics/player_human.h"
-#include "services/renderer_numeric.h"
+#include "physics/control/human.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <limits.h>
 #include <stdlib.h>

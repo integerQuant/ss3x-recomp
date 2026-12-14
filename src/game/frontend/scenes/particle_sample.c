@@ -1,5 +1,5 @@
 #include "frontend/scenes/particle_sample.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <string.h>
 double ssx3_menu_particle_sample(const float values[32768],uint32_t *cursor)
 {

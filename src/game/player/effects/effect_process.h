@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_PLAYER_EFFECT_PROCESS_H
 #define SSX3_NATIVE_PLAYER_EFFECT_PROCESS_H
-#include "scene/mesh_owner.h"
+#include "scene/mesh/owner.h"
 #include "player/effects/effect_setting.h"
 struct ssx3_player_effect_course;
 struct ssx3_player_effect_process_record {

@@ -1,9 +1,9 @@
 #include "player/loading/resources.h"
 #include "player/state/owner.h"
 #include "player/manager/manager.h"
-#include "physics/player_contact_physics.h"
+#include "physics/contacts/contact_physics.h"
 #include "frontend/scenes/scene_lifetime.h"
-#include "rendering/renderer_owner.h"
+#include "rendering/renderer/owner.h"
 #include <errno.h>
 #include <string.h>
 

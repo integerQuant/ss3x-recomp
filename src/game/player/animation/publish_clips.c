@@ -2,8 +2,8 @@
 #include "player/animation/assets.h"
 #include "player/animation/pose_math.h"
 #include "frontend/scenes/mesh_scene.h"
-#include "scene/mesh_hierarchy_asset.h"
-#include "services/renderer_numeric.h"
+#include "scene/mesh/hierarchy_asset.h"
+#include "services/numeric/renderer_numeric.h"
 #include <xmmintrin.h>
 #include <stdlib.h>
 #include <string.h>

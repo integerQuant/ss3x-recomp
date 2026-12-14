@@ -1,13 +1,13 @@
 #include "gameplay/course/course_phase.h"
-#include "grid/grid_avalanche_resource.h"
-#include "services/grid_capacity.h"
+#include "grid/avalanche/resource.h"
+#include "services/process/grid_capacity.h"
 #include "player/effects/effect_course.h"
-#include "rendering/gameplay_actor_registry.h"
-#include "scripts/wscript_process.h"
+#include "rendering/frames/gameplay_actor_registry.h"
+#include "scripts/world/process.h"
 #include "gameplay/world/world_section_map.h"
 #include "script_camera33_numeric_probe.inc"
 #include "audio/music/script_music.h"
-#include "scripts/player_script.h"
+#include "scripts/player/player_script.h"
 #include "gameplay/views/viewport_effect.h"
 static int camera32_late_program(struct player_speech_fixture *f,struct ssx3_player_human *human,
  struct ssx3_command_banks *banks,unsigned id,int course_index)

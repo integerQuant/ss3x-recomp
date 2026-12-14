@@ -7,8 +7,8 @@
 #include "player/effects/effects.h"
 #include "player/effects/speed_boost.h"
 #include "gameplay/session/owner.h"
-#include "services/game_process_context.h"
-#include "rendering/renderer_owner.h"
+#include "services/process/game_process_context.h"
+#include "rendering/renderer/owner.h"
 #include <errno.h>
 #include <stdio.h>
 #include <math.h>

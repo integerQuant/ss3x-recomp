@@ -1,5 +1,5 @@
 #include "input/input_consumer.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <string.h>
 #include <errno.h>
 /* E1950 advances once, then reloads the current replay separately for the

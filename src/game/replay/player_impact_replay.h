@@ -1,7 +1,7 @@
 #ifndef SSX3_NATIVE_PLAYER_IMPACT_REPLAY_H
 #define SSX3_NATIVE_PLAYER_IMPACT_REPLAY_H
 #include <stddef.h>
-#include "physics/player_impact.h"
+#include "physics/contacts/impact.h"
 struct ssx3_player_manager;struct ssx3_replay_timing_step;struct ssx3_replay_frame;
 struct ssx3_player_impact_replay_transaction;
 struct ssx3_player_impact_record {

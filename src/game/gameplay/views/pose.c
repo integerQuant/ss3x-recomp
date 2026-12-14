@@ -3,12 +3,12 @@
 #include "player/state/owner.h"
 #include "frontend/scenes/scene_lifetime.h"
 #include "frontend/scenes/mesh_scene.h"
-#include "rendering/renderer_owner.h"
-#include "rendering/renderer_matrix.h"
-#include "services/renderer_numeric.h"
-#include "services/game_camera.h"
+#include "rendering/renderer/owner.h"
+#include "rendering/renderer/matrix_math.h"
+#include "services/numeric/renderer_numeric.h"
+#include "services/game/game_camera.h"
 #include "frontend/scenes/direction.h"
-#include "scripts/action_math.h"
+#include "scripts/actions/math.h"
 #include <errno.h>
 #include <string.h>
 #include <xmmintrin.h>

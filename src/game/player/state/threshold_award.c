@@ -4,17 +4,17 @@
 #include "gameplay/metrics/metrics.h"
 #include "gameplay/metrics/number.h"
 #include "gameplay/session/owner.h"
-#include "services/game_process_context.h"
+#include "services/process/game_process_context.h"
 #include "frontend/startup/owner.h"
-#include "services/game_mode.h"
-#include "services/game_music.h"
+#include "services/modes/game_mode.h"
+#include "services/game/game_music.h"
 #include "audio/process/sound_process.h"
 #include "audio/speech/speech.h"
 #include "audio/music/voice.h"
 #include "audio/speech/schedule.h"
 #include "gameplay/session/sound_view.h"
-#include "services/process_callbacks.h"
-#include "services/renderer_numeric.h"
+#include "services/process/process_callbacks.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <stdint.h>
 

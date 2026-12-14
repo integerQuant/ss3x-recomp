@@ -1,7 +1,7 @@
 #include "player/effects/forearm_glow.h"
-#include "rendering/rotated_quad.h"
-#include "rendering/renderer_owner.h"
-#include "rendering/renderer_internal.h"
+#include "rendering/geometry/rotated_quad.h"
+#include "rendering/renderer/owner.h"
+#include "rendering/renderer/internal.h"
 #include <errno.h>
 int ssx3_player_forearm_glow_draw(const struct ssx3_player_forearm_glow *g,struct ssx3_renderer *r,struct ssx3_command_banks *banks)
 {

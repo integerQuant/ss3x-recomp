@@ -1,9 +1,9 @@
 #include "gameplay/hud/notice.h"
 #include "frontend/ui/first_state_context.h"
-#include "rendering/font_resource.h"
-#include "rendering/font_measure.h"
-#include "services/game_random.h"
-#include "services/renderer_numeric.h"
+#include "rendering/fonts/font_resource.h"
+#include "rendering/fonts/font_measure.h"
+#include "services/numeric/game_random.h"
+#include "services/numeric/renderer_numeric.h"
 #include "frontend/ui/locale.h"
 #include <errno.h>
 #include <string.h>

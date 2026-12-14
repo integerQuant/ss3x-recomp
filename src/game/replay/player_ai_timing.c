@@ -4,7 +4,7 @@
 #include "player/manager/cancel.h"
 #include "player/physics/computer.h"
 #include "gameplay/session/owner.h"
-#include "services/game_process_context.h"
+#include "services/process/game_process_context.h"
 #include "replay/replay_timing.h"
 #include <errno.h>
 #include <stdlib.h>

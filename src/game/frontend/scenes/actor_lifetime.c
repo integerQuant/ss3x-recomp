@@ -1,5 +1,5 @@
 #include "frontend/scenes/actor.h"
-#include "rendering/texture_table.h"
+#include "rendering/textures/texture_table.h"
 
 int ssx3_menu_actor_destroy_fields(struct ssx3_menu_actor *actor,struct ssx3_renderer *renderer)
 {

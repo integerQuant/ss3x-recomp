@@ -1,6 +1,6 @@
-#include "grid/course_progress.h"
+#include "grid/world/course_progress.h"
 #include "player/state/owner.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 /* 9FB20: x87 subtraction/multiplication remain in PC24 registers until the
  * two products have been added and the source result is spilled once. */

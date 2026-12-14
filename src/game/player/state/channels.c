@@ -1,5 +1,5 @@
 #include "player/state/channels.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <string.h>
 void ssx3_player_channels_construct(struct ssx3_player_channel c[SSX3_PLAYER_CHANNEL_COUNT])
 {memset(c,0,7*sizeof *c);}

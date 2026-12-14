@@ -2,7 +2,7 @@
 #define SSX3_NATIVE_GAMEPLAY_COURSE_PHASE_H
 #include <stdint.h>
 struct ssx3_sound_cancel_outcome;
-#include "scripts/script_course.h"
+#include "scripts/runtime/script_course.h"
 #include "audio/speech/speech.h"
 struct ssx3_native_gameplay_state;struct ssx3_native_script_runtime;
 /* GameModule embedded D4CC0 object and native resumable entry cursor. */

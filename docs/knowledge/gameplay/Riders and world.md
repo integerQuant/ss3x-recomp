@@ -77,13 +77,13 @@ an attribution to the captured second-physics failure.
 
 ## World-object tint
 
-The [shared patch producer](../../../src/game/scene/patch_producer.c)
+The [shared patch producer](../../../src/game/scene/patches/producer.c)
 now resolves live Avalanche tint at the original lit-strip stage for static,
 actor, crowd and sky model submissions. The former static-world-only lookup left
 other real callers without a tint source, and the crowd path still refused this
 otherwise backed operation. Both now use the common producer.
 
-Each [grid object](../../../src/game/grid/grid_object.h) supplies its real
+Each [grid object](../../../src/game/grid/objects/object.h) supplies its real
 identity. A clone uses its own copied/current definition index, while its existing
 source query loan retains a typed ancestry chain for identity validation. This
 preserves inherited indices after source re-registration, explicit registration

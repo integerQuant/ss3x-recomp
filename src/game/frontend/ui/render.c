@@ -1,11 +1,11 @@
 #include "frontend/ui/render.h"
 #include "frontend/ui/engine.h"
-#include "rendering/renderer_owner.h"
-#include "services/renderer_numeric.h"
-#include "scene/view_matrix_stack.h"
-#include "rendering/camera.h"
-#include "rendering/graphics_owner.h"
-#include "rendering/widescreen.h"
+#include "rendering/renderer/owner.h"
+#include "services/numeric/renderer_numeric.h"
+#include "scene/spatial/view_matrix_stack.h"
+#include "rendering/scene/camera.h"
+#include "rendering/startup/graphics_owner.h"
+#include "rendering/display/widescreen.h"
 #include "platform/common/menu_input.h"
 #include <errno.h>
 #include <stddef.h>

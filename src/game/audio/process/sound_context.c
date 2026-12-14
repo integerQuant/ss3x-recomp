@@ -1,5 +1,5 @@
 #include "audio/process/sound_context.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>

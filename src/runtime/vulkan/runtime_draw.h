@@ -1,14 +1,14 @@
 #ifndef SSX3_GPU_VULKAN_RUNTIME_DRAW_H
 #define SSX3_GPU_VULKAN_RUNTIME_DRAW_H
 #include "runtime/vulkan/images.h"
-#include "scene/mesh_shader.h"
-#include "scene/mesh_secondary_shader.h"
-#include "scene/patch_shader.h"
-#include "rendering/primitive_shader.h"
-#include "scene/particle_track_shader.h"
-#include "scene/weather_points.h"
-#include "scene/particle_color_shader.h"
-#include "rendering/wrapped_points.h"
+#include "scene/mesh/shader.h"
+#include "scene/mesh/secondary_shader.h"
+#include "scene/patches/shader.h"
+#include "rendering/geometry/primitive_shader.h"
+#include "scene/particles/track_shader.h"
+#include "scene/weather/weather_points.h"
+#include "scene/particles/color_shader.h"
+#include "rendering/geometry/wrapped_points.h"
 /* The caller retains these exact image owners and serializes all mutations
  * through completion/close. Vertex bytes are copied into owned Vulkan memory
  * before this call returns; no guest pointer is retained. */

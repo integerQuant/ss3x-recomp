@@ -1,6 +1,6 @@
 #include "frontend/scenes/mesh_scene.h"
 #include "frontend/scenes/scene_pose.h"
-#include "rendering/renderer_owner.h"
+#include "rendering/renderer/owner.h"
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>

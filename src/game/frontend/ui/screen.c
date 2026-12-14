@@ -12,8 +12,8 @@
 #include "frontend/ui/context.h"
 #include "frontend/menus/menu_layout.h"
 #include "frontend/ui/engine.h"
-#include "services/renderer_numeric.h"
-#include "rendering/renderer.h"
+#include "services/numeric/renderer_numeric.h"
+#include "rendering/renderer/renderer.h"
 #include <stdlib.h>
 #include <errno.h>
 #include <stdio.h>

@@ -1,8 +1,8 @@
-#include "grid/grid_sections.h"
-#include "physics/world_surface_cache.h"
+#include "grid/world/sections.h"
+#include "physics/world/world_surface_cache.h"
 #include "player/state/intersect_hint.h"
-#include "physics/player_placement_shape.h"
-#include "physics/world_patch_contact.h"
+#include "physics/triggers/placement_shape.h"
+#include "physics/world/world_patch_contact.h"
 /* Explicit 1A49F0/1F41A0 component operations on the real loaded category.
  * The enclosing 1A2F40 section scheduler has not been completed by this probe. */
 static int player_physics_query_probe(struct player_speech_fixture *f,struct ssx3_player *p,const char *dir)

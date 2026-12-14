@@ -5,7 +5,7 @@
 #include "gameplay/metrics/bonus.h"
 #include "gameplay/metrics/number.h"
 #include "player/speech/metric_speech.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 int ssx3_rider_metrics_apply_bonus(struct ssx3_rider_metrics *m,
  const struct ssx3_rider_metrics_assets *assets,struct ssx3_native_sound_context *sound,

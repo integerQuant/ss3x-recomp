@@ -3,10 +3,10 @@
 #include "audio/streams/sound_streams.h"
 #include "audio/streams/stream_registry.h"
 #include "audio/music/voice.h"
-#include "services/renderer_numeric.h"
-#include "services/process_callbacks.h"
-#include "services/game_process_context.h"
-#include "services/game_services.h"
+#include "services/numeric/renderer_numeric.h"
+#include "services/process/process_callbacks.h"
+#include "services/process/game_process_context.h"
+#include "services/game/game_services.h"
 #include <errno.h>
 #include <string.h>
 

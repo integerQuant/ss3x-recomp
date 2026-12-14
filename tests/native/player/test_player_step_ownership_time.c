@@ -2,7 +2,7 @@
 #include "player/state/reset.h"
 #include "player/manager/manager.h"
 #include "gameplay/session/owner.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <float.h>
 #include <string.h>

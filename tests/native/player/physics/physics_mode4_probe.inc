@@ -1,5 +1,5 @@
-#include "physics/player_physics_frame.h"
-#include "physics/player_ground_probe.h"
+#include "physics/control/physics_frame.h"
+#include "physics/ground/ground_probe.h"
 #include "player/physics/bounds.h"
 /* Explicit physical component input over the already-owned BAM8 actor/path.
  * Both Physics phases use the genuine selector and retained Player owners. */

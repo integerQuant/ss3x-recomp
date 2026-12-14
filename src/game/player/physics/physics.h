@@ -1,9 +1,9 @@
 #ifndef SSX3_NATIVE_PLAYER_PHYSICS_H
 #define SSX3_NATIVE_PLAYER_PHYSICS_H
-#include "physics/player_landing_submode.h"
-#include "physics/player_mode4_contact.h"
-#include "physics/player_wall_contact.h"
-#include "physics/player_wall_submode.h"
+#include "physics/air/landing_submode.h"
+#include "physics/contacts/mode4_contact.h"
+#include "physics/contacts/wall_contact.h"
+#include "physics/contacts/wall_submode.h"
 #include "player/effects/effects.h"
 #include "player/effects/effect_vectors.h"
 #include <stdint.h>

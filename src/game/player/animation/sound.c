@@ -8,12 +8,12 @@
 #include "audio/world/sound_spatial.h"
 #include "audio/process/event.h"
 #include "player/state/owner.h"
-#include "scripts/player_script.h"
-#include "services/game_process_context.h"
+#include "scripts/player/player_script.h"
+#include "services/process/game_process_context.h"
 #include "gameplay/session/sound_view.h"
-#include "services/process_callbacks.h"
-#include "rendering/renderer_owner.h"
-#include "rendering/renderer_source.h"
+#include "services/process/process_callbacks.h"
+#include "rendering/renderer/owner.h"
+#include "rendering/frames/source.h"
 #include <errno.h>
 #include <limits.h>
 #include <string.h>

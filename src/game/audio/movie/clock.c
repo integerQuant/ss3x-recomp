@@ -1,9 +1,9 @@
 #include "audio/movie/clock.h"
-#include "services/game_scheduler.h"
+#include "services/process/game_scheduler.h"
 #include "audio/movie/audio.h"
 #include "audio/device/sound_device.h"
 #include "audio/mixer/voice_pool.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <string.h>
 

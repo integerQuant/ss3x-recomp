@@ -1,9 +1,9 @@
-#include "scripts/wscript_vm.h"
-#include "rendering/renderer_internal.h"
+#include "scripts/world/vm.h"
+#include "rendering/renderer/internal.h"
 #include "frontend/scenes/game_derived_particle.h"
-#include "rendering/effect_assets.h"
-#include "rendering/graphics_owner.h"
-#include "grid/avalanche_snapshot.h"
+#include "rendering/effects/effect_assets.h"
+#include "rendering/startup/graphics_owner.h"
+#include "grid/avalanche/snapshot.h"
 
 static int player_avalanche_restore_run(struct player_speech_fixture *f,struct ssx3_avalanche_restore *op)
 {

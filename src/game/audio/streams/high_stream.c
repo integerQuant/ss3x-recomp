@@ -2,11 +2,11 @@
 #include "audio/streams/stream_registry.h"
 #include "audio/music/voice.h"
 #include "audio/mixer/manual_voice_query.h"
-#include "scripts/script_sound_bank.h"
-#include "services/scene_backing.h"
+#include "scripts/sound/script_sound_bank.h"
+#include "services/io/scene_backing.h"
 #include "audio/device/sound_device.h"
-#include "services/game_scheduler.h"
-#include "services/renderer_numeric.h"
+#include "services/process/game_scheduler.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <limits.h>
 #include <stdio.h>

@@ -6,9 +6,9 @@ Keep the existing formats, Linux backends and native ownership contracts.
 ## Arithmetic and errors
 
 [Title and audio](../../../cmake/NativeHost.cmake) link the same
-[numeric code](../../../src/game/services/renderer_numeric.c),
-[game exponential](../../../src/game/services/game_exp.c) and
-[sound math](../../../src/game/services/sound_effect_transcend.c).
+[numeric code](../../../src/game/services/numeric/renderer_numeric.c),
+[game exponential](../../../src/game/services/numeric/game_exp.c) and
+[sound math](../../../src/game/services/numeric/sound_effect_transcend.c).
 The compiler must provide x64 extended arithmetic with a 64-bit significand,
 128-bit integers and lock-free publications. Fast math and contraction stay off.
 Thread owners initialize and check masked x87 extended precision and SSE
@@ -38,7 +38,7 @@ worker stack limits on Windows.
   and verifies all content before publishing without replacement. Windows retains
   the original handle through rename and discards failed output by handle.
 - [Windows entry](../../../src/platform/windows/main.c) converts wide
-  arguments to UTF-8 and prepares SDL. The [startup owner](../../../src/game/services/startup.c)
+  arguments to UTF-8 and prepares SDL. The [startup owner](../../../src/game/services/startup/startup.c)
   shares discovery, package authentication, tables, audio settings and offline
   checks with the title. Only interactive startup may ask for media or remember
   a path. The [Windows directory owner](../../../src/platform/windows/directory.c)
@@ -49,17 +49,17 @@ worker stack limits on Windows.
   video preferences are rechecked before replacement. Artwork uses the media
   reader. SDL mappings come from the locked user directory. Qualify Explorer,
   the picker, replacement art and controller mappings with the complete title.
-- The [file channel](../../../src/game/services/file_channel.c) keeps
+- The [file channel](../../../src/game/services/io/file_channel.c) keeps
   mounted views until worker shutdown. A stream reset can join its own request
   inside a priority scope while unrelated work remains queued. The requesting
   owner still cancels and retires that work. Check device shutdown separately.
 
 ## Save and Replay storage
 
-The [save device](../../../src/game/services/save_device.c) duplicates the
+The [save device](../../../src/game/services/saves/save_device.c) duplicates the
 startup directory handle. Local profiles and Replay have separate roots. The
 signed device has its own root and key requirement. A child retains its parent
-until close. The [creation owner](../../../src/game/services/save_creation.c)
+until close. The [creation owner](../../../src/game/services/saves/save_creation.c)
 loads the original preview asynchronously before the worker writes it.
 
 [Windows storage](../../../src/platform/windows/save_storage.c)
@@ -70,7 +70,7 @@ for the shared block calculation. Free More Blocks builds a percent-encoded
 URL for the selected root. Opening Explorer remains unqualified.
 
 The worker checks cancellation under its mutex before admitting publication.
-[Shared publication](../../../src/game/services/save_publication.c)
+[Shared publication](../../../src/game/services/saves/save_publication.c)
 flushes the staged file, copies the existing payload once, rotates backups
 and replaces the live file last. A failed rotation can change backup history
 while leaving the live file intact. The result records whether replacement
@@ -105,8 +105,8 @@ in the complete Windows build.
 
 ## Calendar time
 
-The standard [title entry](../../../src/game/services/title_main.c)
-uses the host timezone. The [calendar](../../../src/game/services/system_timezone.c)
+The standard [title entry](../../../src/game/services/startup/title_main.c)
+uses the host timezone. The [calendar](../../../src/game/services/process/system_timezone.c)
 takes the date and millisecond fields for the startup random seed from one
 wall clock sample. On Windows it converts both that sample and UTC file
 timestamps with the [dynamic local timezone](https://learn.microsoft.com/en-us/windows/win32/api/timezoneapi/nf-timezoneapi-systemtimetotzspecificlocaltimeex).

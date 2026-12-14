@@ -72,7 +72,7 @@ or camera mode.
 
 The [SDL controller reader](../../../src/game/input/controller.c)
 and [input sampler](../../../src/game/input/input_sample.c) supply the
-[game action owner](../../../src/game/services/game_action_owner.c).
+[game action owner](../../../src/game/services/game/game_action_owner.c).
 The native [Default air bindings](Controller%20input.md#boost-binding)
 swap X and LT for the grab combinations and modifier in `data/config/input.map`.
 Pro uses the original `data/config/input2.map` expressions. The [controller options](../../../src/game/frontend/options/controller_options.c)

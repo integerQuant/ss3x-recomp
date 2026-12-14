@@ -1,14 +1,14 @@
 #include "gameplay/course/course.h"
 #include "gameplay/world/sky.h"
-#include "rendering/gameplay_actor_registry.h"
-#include "rendering/gameplay_transition_views.h"
-#include "rendering/game_effect_draw.h"
-#include "rendering/blit_producer.h"
-#include "services/async_file_load.h"
-#include "rendering/texture_registry.h"
-#include "rendering/texture_table.h"
-#include "rendering/rotated_quad.h"
-#include "scene/screen_rectangle.h"
+#include "rendering/frames/gameplay_actor_registry.h"
+#include "rendering/frames/gameplay_transition_views.h"
+#include "rendering/effects/game_effect_draw.h"
+#include "rendering/commands/blit_producer.h"
+#include "services/io/async_file_load.h"
+#include "rendering/textures/texture_registry.h"
+#include "rendering/textures/texture_table.h"
+#include "rendering/geometry/rotated_quad.h"
+#include "scene/spatial/screen_rectangle.h"
 /* Borrow missing images from the genuine effects.xsh collection, preserving
  * the independently owned frontend particle selector domain. */
 static int active_draw_splash_images(struct player_speech_fixture *f,struct ssx3_renderer *r,int32_t owned[2])

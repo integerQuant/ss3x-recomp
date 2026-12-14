@@ -1,7 +1,7 @@
 #ifndef SSX3_NATIVE_MENU_SCENE_DRAW_H
 #define SSX3_NATIVE_MENU_SCENE_DRAW_H
 #include "frontend/scenes/scene_lifetime.h"
-#include "rendering/command_banks.h"
+#include "rendering/commands/command_banks.h"
 /* 20BDD0. `actor_owner` is a real strong actor loan acquired before reading
  * the scene; pose is its real live pose owner, not a copied guest address. */
 void ssx3_menu_scene_draw(struct ssx3_menu_scene_lifetime *actor_owner,

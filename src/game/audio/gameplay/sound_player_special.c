@@ -1,29 +1,29 @@
 #include "audio/gameplay/sound_gameplay_events.h"
 #include "audio/gameplay/sound_player_special.h"
 #include "audio/gameplay/sound_player_stop.h"
-#include "physics/sound_player_queue.h"
-#include "grid/grid_object.h"
-#include "grid/grid_property.h"
+#include "physics/sound/player_queue.h"
+#include "grid/objects/object.h"
+#include "grid/resources/property.h"
 #include "audio/process/sound_process.h"
 #include "audio/process/sound_inherited.h"
 #include "audio/process/sound_context.h"
 #include "audio/process/event.h"
 #include "player/state/owner.h"
-#include "services/process_callbacks.h"
-#include "services/game_process_context.h"
+#include "services/process/process_callbacks.h"
+#include "services/process/game_process_context.h"
 #include "gameplay/session/sound_view.h"
 #include "gameplay/session/owner.h"
 #include "replay/replay_owner.h"
 #include "audio/music/countdown_music.h"
 #include "audio/sequence/frontend_sequence.h"
-#include "physics/sound_player_jump.h"
+#include "physics/sound/player_jump.h"
 #include "player/speech/metric_speech.h"
 #include "player/manager/manager.h"
 #include "player/state/reset.h"
 #include "audio/world/sound_spatial.h"
 #include "frontend/startup/owner.h"
 #include "frontend/mountain/map.h"
-#include "services/game_services.h"
+#include "services/game/game_services.h"
 #include <errno.h>
 #include <limits.h>
 #include <string.h>
@@ -299,7 +299,7 @@ int ssx3_sound_player_special_reset_attempt(struct ssx3_native_sound_context *so
  return out.operation_error?out.operation_error:e;
 }
 
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 /* 2346D -> 2CBC0(0,0): do not change the live Player scalar until its
  * actual conditional 113700 Sound operation has returned. */
 int ssx3_player_script_clear_sound_state(struct ssx3_native_sound_context *sound,

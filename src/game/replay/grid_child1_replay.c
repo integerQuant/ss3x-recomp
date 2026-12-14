@@ -1,7 +1,7 @@
-#include "grid/grid_class4_attachments.h"
-#include "grid/grid_object.h"
-#include "services/game_process_context.h"
-#include "rendering/renderer_owner.h"
+#include "grid/class4/attachments.h"
+#include "grid/objects/object.h"
+#include "services/process/game_process_context.h"
+#include "rendering/renderer/owner.h"
 #include "replay/replay_frames.h"
 #include <errno.h>
 #include <stdlib.h>

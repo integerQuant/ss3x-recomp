@@ -2,7 +2,7 @@
 #define SSX3_NATIVE_UI_TEXTURES_H
 #include <stddef.h>
 #include <stdint.h>
-#include "rendering/texture_registry.h"
+#include "rendering/textures/texture_registry.h"
 #include "frontend/ui/file.h"
 #include "frontend/ui/engine.h"
 /* Owned 1A7A70 texture pages and decoded LUI texture entries. The four

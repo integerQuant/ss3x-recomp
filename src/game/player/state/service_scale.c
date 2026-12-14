@@ -1,11 +1,11 @@
 #include "player/state/service_scale.h"
-#include "services/game_services.h"
+#include "services/game/game_services.h"
 #include "frontend/riders/character_options.h"
 #include "frontend/riders/character_process.h"
-#include "services/game_services_data.h"
-#include "services/game_mode_selection.h"
+#include "services/game/game_services_data.h"
+#include "services/modes/game_mode_selection.h"
 #include "frontend/scenes/mesh_scene.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <stdint.h>
 #include <string.h>

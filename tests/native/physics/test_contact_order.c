@@ -1,8 +1,8 @@
 #include "player/manager/contacts.h"
 #include "player/manager/manager.h"
 #include "gameplay/session/owner.h"
-#include "physics/player_nearby_query.h"
-#include "scene/scene_light_region.h"
+#include "physics/contacts/nearby_query.h"
+#include "scene/lighting/region.h"
 #include <errno.h>
 int ssx3_test_contact_order(void)
 {

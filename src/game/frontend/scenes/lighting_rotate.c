@@ -1,5 +1,5 @@
 #include "frontend/scenes/lighting.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 
 /* 1B4A30 channel 3. Each named temporary is a native PC24 arithmetic
  * result; the explicit float stores are the original store boundaries.

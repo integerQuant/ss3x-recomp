@@ -1,8 +1,8 @@
 #include "player/effects/effects.h"
 #include "player/state/owner.h"
-#include "rendering/renderer_internal.h"
-#include "rendering/renderer_owner.h"
-#include "scene/scene_setting_world.h"
+#include "rendering/renderer/internal.h"
+#include "rendering/renderer/owner.h"
+#include "scene/settings/setting_world.h"
 #include "player/spray/game_splash.h"
 #include <errno.h>
 #include <string.h>

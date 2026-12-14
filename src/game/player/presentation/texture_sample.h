@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_PLAYER_TEXTURE_SAMPLE_H
 #define SSX3_NATIVE_PLAYER_TEXTURE_SAMPLE_H
-#include "rendering/renderer.h"
+#include "rendering/renderer/renderer.h"
 #include <stddef.h>
 #include <stdint.h>
 /* Native, admitted level-0 sampling backing. This owns no serialized address;

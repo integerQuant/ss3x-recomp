@@ -1,9 +1,9 @@
 #include "player/presentation/board_presentation.h"
 #include "frontend/scenes/scene_pose.h"
 #include "player/effects/color_pulse.h"
-#include "services/game_process_context.h"
+#include "services/process/game_process_context.h"
 #include "frontend/startup/owner.h"
-#include "services/game_services.h"
+#include "services/game/game_services.h"
 #include "replay/replay_owner.h"
 #include "player/state/owner.h"
 #include "player/manager/manager.h"
@@ -11,10 +11,10 @@
 #include "gameplay/views/layout.h"
 #include "frontend/scenes/scene_lifetime.h"
 #include "frontend/scenes/scene_draw.h"
-#include "rendering/renderer_owner.h"
-#include "rendering/renderer_internal.h"
-#include "services/renderer_numeric.h"
-#include "rendering/strip_producer.h"
+#include "rendering/renderer/owner.h"
+#include "rendering/renderer/internal.h"
+#include "services/numeric/renderer_numeric.h"
+#include "rendering/commands/strip_producer.h"
 #include <errno.h>
 #include <string.h>
 #include <xmmintrin.h>

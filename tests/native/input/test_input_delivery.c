@@ -1,7 +1,7 @@
 #include "../lifecycle/lifecycle_host.h"
 #include "input/input_delivery.h"
-#include "physics/player_input.h"
-#include "scripts/action_codegen.h"
+#include "physics/control/input.h"
+#include "scripts/actions/codegen.h"
 #include <stdio.h>
 #include "input/sdl_input_queue.h"
 #include <SDL.h>

@@ -1,6 +1,6 @@
 #include "input/control_snapshot.h"
-#include "scripts/action_map.h"
-#include "physics/player_input.h"
+#include "scripts/actions/map.h"
+#include "physics/control/input.h"
 #include "frontend/ui/input.h"
 #include <string.h>
 int ssx3_test_snapshot_input_packets(void)

@@ -1,7 +1,7 @@
 #include "frontend/ui/progress.h"
 #include "frontend/ui/screen.h"
-#include "services/renderer_numeric.h"
-#include "rendering/renderer.h"
+#include "services/numeric/renderer_numeric.h"
+#include "rendering/renderer/renderer.h"
 #include <stdlib.h>
 #include <string.h>
 static void draw(struct ssx3_ui_object *object,struct ssx3_renderer *renderer,

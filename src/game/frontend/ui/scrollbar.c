@@ -1,6 +1,6 @@
 #include "frontend/ui/scrollbar.h"
-#include "services/renderer_numeric.h"
-#include "rendering/renderer.h"
+#include "services/numeric/renderer_numeric.h"
+#include "rendering/renderer/renderer.h"
 #include "frontend/ui/screen.h"
 #include "frontend/ui/first_state_context.h"
 #include <errno.h>

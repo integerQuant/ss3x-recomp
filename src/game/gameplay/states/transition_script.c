@@ -1,9 +1,9 @@
 #include "gameplay/states/transition_manager.h"
-#include "services/renderer_numeric.h"
-#include "rendering/renderer_owner.h"
-#include "rendering/renderer_internal.h"
-#include "scripts/script_scope.h"
-#include "scripts/script_event_value.h"
+#include "services/numeric/renderer_numeric.h"
+#include "rendering/renderer/owner.h"
+#include "rendering/renderer/internal.h"
+#include "scripts/runtime/script_scope.h"
+#include "scripts/runtime/script_event_value.h"
 #include <errno.h>
 #include <string.h>
 

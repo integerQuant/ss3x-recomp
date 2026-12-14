@@ -1,6 +1,6 @@
 #include "audio/banks/sound_loader.h"
-#include "services/async_file_load.h"
-#include "scripts/script_sound_effects.h"
+#include "services/io/async_file_load.h"
+#include "scripts/sound/script_sound_effects.h"
 #include "audio/mixer/voice_pool.h"
 #include <errno.h>
 #include <stdlib.h>

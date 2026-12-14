@@ -1,8 +1,8 @@
 #include "player/state/special_mode.h"
 #include "player/state/owner.h"
-#include "services/game_mode.h"
-#include "services/game_services.h"
-#include "services/renderer_numeric.h"
+#include "services/modes/game_mode.h"
+#include "services/game/game_services.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <string.h>
 #include <xmmintrin.h>

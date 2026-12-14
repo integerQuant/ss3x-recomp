@@ -1,5 +1,5 @@
 add_library(ssx3_native_display OBJECT
-  "${SSX3_NATIVE_GAME_DIR}/rendering/display_config.c"
+  "${SSX3_NATIVE_GAME_DIR}/rendering/display/display_config.c"
   "${SSX3_RUNTIME_DIR}/vulkan/surface.c"
   "${SSX3_RUNTIME_DIR}/render/texture.c"
   "${SSX3_RUNTIME_DIR}/render/texture_decode.c"
@@ -33,7 +33,7 @@ target_include_directories(ssx3_native_display PUBLIC "${SSX3_NATIVE_GAME_DIR}" 
 target_link_libraries(ssx3_native_display PUBLIC ssx3_native_startup ssx3_vulkan_backend)
 
 if(SSX3_DISPLAY_ONLY)
-  add_library(ssx3_native_entry OBJECT "${SSX3_NATIVE_GAME_DIR}/services/title_main.c")
+  add_library(ssx3_native_entry OBJECT "${SSX3_NATIVE_GAME_DIR}/services/startup/title_main.c")
   target_link_libraries(ssx3_native_entry PRIVATE ssx3_native_display)
 endif()
 

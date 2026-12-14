@@ -30,7 +30,7 @@ enqueue and group processing across every required announcement variant. A pendi
 reset is no longer latched as a terminal busy failure. Cancellation joins each
 owned receipt before retiring dispatch, callbacks or the actual Player loan.
 
-[Deferred cues](../../../src/game/physics/sound_finish_dj.c) retain their
+[Deferred cues](../../../src/game/physics/sound/finish_dj.c) retain their
 selected action, arguments and PlayerManager loan until completion or cancellation.
 An empty queue declines before requiring gameplay ownership, as in Original. The
 native dispatcher previously reversed that order and stopped frontend Speech with

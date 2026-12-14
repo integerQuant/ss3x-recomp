@@ -2,7 +2,7 @@
 #include "gameplay/awards/apply.h"
 #include "player/state/owner.h"
 #include "frontend/riders/character_process.h"
-#include "services/game_services.h"
+#include "services/game/game_services.h"
 #include <errno.h>
 int ssx3_rider_award_player_identity(struct ssx3_player *p,int32_t *identity)
 {

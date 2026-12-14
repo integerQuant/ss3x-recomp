@@ -1,6 +1,6 @@
 #include "gameplay/metrics/chain.h"
 #include "gameplay/metrics/metrics.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
@@ -31,7 +31,7 @@ int ssx3_rider_metrics_add_chain(struct ssx3_rider_metrics *m,int32_t contributi
 
 #include "gameplay/metrics/finish.h"
 #include "gameplay/metrics/number.h"
-#include "services/game_mode_selection.h"
+#include "services/modes/game_mode_selection.h"
 /*34770 finalizes the live chain before 34750 clears its owner.*/
 int ssx3_rider_metrics_finalize_chain(struct ssx3_rider_metrics *m,const struct ssx3_rider_finish_services *s)
 {

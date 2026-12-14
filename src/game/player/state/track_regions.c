@@ -1,6 +1,6 @@
 #include "player/state/track_regions.h"
-#include "physics/player_track_data.h"
-#include "services/renderer_numeric.h"
+#include "physics/routes/track_data.h"
+#include "services/numeric/renderer_numeric.h"
 size_t ssx3_player_track_enumerate_regions(const struct ssx3_player_track_path *p,float begin,float end,struct ssx3_player_track_region out[12])
 {
  if(ssx3_native_original_compare_f32(end,begin)==SSX3_NUM_LESS)return 0;

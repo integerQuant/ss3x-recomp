@@ -8,8 +8,8 @@
 #include "audio/music/voice.h"
 #include "audio/speech/speech.h"
 #include "audio/speech/schedule.h"
-#include "services/process_callbacks.h"
-#include "services/game_process_context.h"
+#include "services/process/process_callbacks.h"
+#include "services/process/game_process_context.h"
 #include "gameplay/session/sound_view.h"
 #include "gameplay/session/owner.h"
 #include "player/manager/manager.h"
@@ -17,8 +17,8 @@
 #include "player/speech/speech_parameters.h"
 #include "player/speech/speech_identity.h"
 #include "audio/speech/player_entity.h"
-#include "services/game_services.h"
-#include "services/renderer_numeric.h"
+#include "services/game/game_services.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <string.h>
 static int metric_speech(struct ssx3_native_sound_context *sound,struct ssx3_player *player,int32_t argument)

@@ -1,8 +1,8 @@
-#include "physics/player_control.h"
+#include "physics/control/control.h"
 #include "player/state/owner.h"
 #include "player/state/process.h"
 #include "player/physics/step_time.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <math.h>
 #include <string.h>

@@ -1,6 +1,6 @@
 #include "frontend/menus/gallery_images.h"
-#include "scene/scene_asset_release.h"
-#include "rendering/texture_registry.h"
+#include "scene/assets/release.h"
+#include "rendering/textures/texture_registry.h"
 #include <errno.h>
 #include <string.h>
 void ssx3_fe_gallery_images_init(struct ssx3_fe_gallery_images *o){memset(o,0,sizeof *o);o->index=-1;for(unsigned i=0;i<180;i++)o->images[i].selector=-1;}

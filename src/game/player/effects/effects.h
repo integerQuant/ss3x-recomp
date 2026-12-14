@@ -1,8 +1,8 @@
 #ifndef SSX3_NATIVE_PLAYER_EFFECTS_H
 #define SSX3_NATIVE_PLAYER_EFFECTS_H
-#include "physics/player_board_wake.h"
-#include "physics/player_board_trail.h"
-#include "physics/player_board_trail_tuning.h"
+#include "physics/board/board_wake.h"
+#include "physics/board/board_trail.h"
+#include "physics/board/board_trail_tuning.h"
 #include "player/effects/spark.h"
 #include "player/effects/speed_boost.h"
 #include "player/effects/air_planes.h"

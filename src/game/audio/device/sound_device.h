@@ -3,9 +3,9 @@
 #include "audio/device/tick_owner.h"
 #include "audio/mixer/voice_pool.h"
 #include "audio/mixer/random.h"
-#include "services/process_exit_callbacks.h"
+#include "services/process/process_exit_callbacks.h"
 #include "audio/effects/sound_effect_graph.h"
-#include "scripts/script_sound_bank.h"
+#include "scripts/sound/script_sound_bank.h"
 #include "audio/banks/bank_notify.h"
 #include <stddef.h>
 struct ssx3_process_callbacks;

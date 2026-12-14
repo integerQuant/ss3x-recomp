@@ -19,16 +19,16 @@ progress; this note owns the presentation responsibility.
 
 ## Ownership
 
-[Title entry](../../../src/game/services/title_entry.c) opens the graphics
+[Title entry](../../../src/game/services/startup/title_entry.c) opens the graphics
 producer, creates the device and retires both on the Source thread.
 [Menu actors](../../../src/game/frontend/scenes/actor.c) restore the texture
 registry before the [mesh scene](../../../src/game/frontend/scenes/mesh_scene.c)
 installs its collections and preloads separate variants.
 
-[Renderer frames](../../../src/game/rendering/renderer_frame.c) execute the
+[Renderer frames](../../../src/game/rendering/frames/frame.c) execute the
 prior command-bank tail, present, begin capture, clear, rotate/sort, execute early
 commands and flush. Actual submission/retirement precedes texture-reader release.
-[Graphics](../../../src/game/rendering/graphics_owner.c) retains queued draws,
+[Graphics](../../../src/game/rendering/startup/graphics_owner.c) retains queued draws,
 targets and image operations through completion or cancellation.
 
 [The graphics core](../../../src/game/startup/graphics.c) submits

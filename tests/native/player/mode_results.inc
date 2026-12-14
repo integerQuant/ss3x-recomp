@@ -1,11 +1,11 @@
-#include "services/game_mode.h"
+#include "services/modes/game_mode.h"
 #include "gameplay/session/ordering.h"
 #include "frontend/startup/owner.h"
 #include "gameplay/metrics/number.h"
 #include "gameplay/awards/apply.h"
-#include "services/mode_rank_award.h"
-#include "services/mode_result_service.h"
-#include "services/game_score_defaults.h"
+#include "services/modes/mode_rank_award.h"
+#include "services/modes/mode_result_service.h"
+#include "services/game/game_score_defaults.h"
 #include "frontend/menus/rules.h"
 /*One connected result check on the actual loaded Human and retained native
  *service, profile, score-table, award, Replay and locale owners. Numeric score/

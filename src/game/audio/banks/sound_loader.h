@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_SOUND_LOADER_H
 #define SSX3_NATIVE_SOUND_LOADER_H
-#include "services/file_channel.h"
+#include "services/io/file_channel.h"
 #include "audio/process/sound_cancel_outcome.h"
 #include <stddef.h>
 #include <stdint.h>

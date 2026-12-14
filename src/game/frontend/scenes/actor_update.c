@@ -1,10 +1,10 @@
 #include "frontend/equipment/bolt_equipment.h"
 #include <limits.h>
 #include "frontend/scenes/actor_update.h"
-#include "scene/scene_asset_release.h"
+#include "scene/assets/release.h"
 #include "frontend/scenes/mesh_builder.h"
-#include "scene/particle_actions.h"
-#include "scene/scene_asset_queue.h"
+#include "scene/particles/actions.h"
+#include "scene/assets/queue.h"
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>

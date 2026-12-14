@@ -1,5 +1,5 @@
 #include "player/presentation/shadow.h"
-#include "rendering/texture_table.h"
+#include "rendering/textures/texture_table.h"
 #include <errno.h>
 int ssx3_player_shadow_construct(struct ssx3_player_shadow *o,struct ssx3_renderer *renderer)
 {

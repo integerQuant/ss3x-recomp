@@ -3,10 +3,10 @@
 #include "frontend/menus/menu_layout.h"
 #include "frontend/ui/screen.h"
 #include "frontend/ui/text.h"
-#include "services/renderer_numeric.h"
-#include "rendering/renderer.h"
-#include "rendering/graphics_owner.h"
-#include "rendering/widescreen.h"
+#include "services/numeric/renderer_numeric.h"
+#include "rendering/renderer/renderer.h"
+#include "rendering/startup/graphics_owner.h"
+#include "rendering/display/widescreen.h"
 #include <stdlib.h>
 static float header_rule_start(const struct ssx3_ui_screen *s,float offset)
 {

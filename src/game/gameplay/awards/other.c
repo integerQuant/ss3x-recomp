@@ -3,7 +3,7 @@
 #include "gameplay/awards/results.h"
 #include "gameplay/awards/notice_threshold.h"
 #include "frontend/riders/character_process.h"
-#include "services/game_services.h"
+#include "services/game/game_services.h"
 #include "gameplay/awards/notices.h"
 #include <errno.h>
 int ssx3_rider_award_reconcile_all(struct ssx3_rider_award_services *,int32_t,int32_t);

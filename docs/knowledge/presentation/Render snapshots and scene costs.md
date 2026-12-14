@@ -57,7 +57,7 @@ physics step time was 0.36 ms. Median target changes rose from one to six.
 Surface retain and release each cost over 0.7 ms per frame on the calling
 thread. Batch drawing cost 4.55 ms including the GPU wait.
 
-The [graphics owner](../../../src/game/rendering/graphics_owner.c)
+The [graphics owner](../../../src/game/rendering/startup/graphics_owner.c)
 flushes queued draws before a target change. One Main call can now acquire
 the next surfaces, read dimensions and release the old pair. A texture
 target transfers its level directly. Unchanged bindings can keep their
@@ -66,7 +66,7 @@ Main after capture settles. The explicit live display setup and cleanup
 paths retain their separate finish and close steps. The offscreen Vulkan
 check exercised repeated changes, same-surface retention and final release.
 
-The [game loop](../../../src/game/services/game_loop.c) now schedules
+The [game loop](../../../src/game/services/process/game_loop.c) now schedules
 presentation while physics is suspended. The pause screen retains its UI
 commands for the current update. Extra frames redraw the world with current
 cameras, published rider poses and effect samples. They leave simulation,
@@ -106,7 +106,7 @@ Only drawn terrain patches can receive a shadow.
 
 Both regular and sampled [marker draws](../../../src/game/gameplay/session/owner.c)
 use less-or-equal depth testing without writing depth. The screen-space
-sun overlay retains its own draw state. Each [query slot](../../../src/game/rendering/occlusion.c)
+sun overlay retains its own draw state. Each [query slot](../../../src/game/rendering/scene/occlusion.c)
 records physical samples per logical pixel from its viewport, horizontal
 projection scale and attachment sample count. The resulting fraction
 stays between zero and one. Pending markers keep their own brightness
@@ -114,13 +114,13 @@ when the list changes order.
 
 ## Animated particles
 
-The [emitter](../../../src/game/rendering/particle_emitter_draw.c)
-and [grid children](../../../src/game/grid/grid_class0_owner.c)
+The [emitter](../../../src/game/rendering/effects/particle_emitter_draw.c)
+and [grid children](../../../src/game/grid/objects/class0_owner.c)
 pass the same curve data to the [animated point shader](../../../src/runtime/shaders/vulkan/animated_points.vert).
 Three random inputs vary velocity. Two vary the world position, whose
 last basis vector carries the time slope. The trajectory polynomial uses
 the difference between destination velocity and sampled velocity.
-The previous shader had reversed the two groups. The [CPU bounds](../../../src/game/scene/particle_curve.c)
+The previous shader had reversed the two groups. The [CPU bounds](../../../src/game/scene/particles/curve.c)
 and separate particle track shaders already used the intended grouping.
 
 An offscreen Vulkan check reads back one translated point at its
@@ -136,7 +136,7 @@ Each part formerly decoded the entire vertex stream up to its highest
 index on every draw. A scan of 842 high-detail rider meshes found
 428,973 vertices across those prefixes and 206,254 in the actual part
 ranges. The [mesh owner](../../../src/game/frontend/scenes/mesh_owner.c)
-now prepares [immutable vertices and part ranges](../../../src/game/scene/mesh_decode.c)
+now prepares [immutable vertices and part ranges](../../../src/game/scene/mesh/decode.c)
 once after material and palette resolution. Both the primary and shadow
 draws use local strip indices. The original palette and strip remain
 intact. A changed stream takes the checked decoder path.

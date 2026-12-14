@@ -1,5 +1,5 @@
 #include "frontend/ui/animation.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <stdlib.h>
 #include <string.h>
 static uint16_t u16(const unsigned char *p){return (uint16_t)(p[0]|(uint16_t)p[1]<<8);}

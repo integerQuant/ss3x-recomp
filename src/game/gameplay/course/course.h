@@ -2,9 +2,9 @@
 #define SSX3_NATIVE_GAMEPLAY_COURSE_H
 #include "player/effects/effect_course.h"
 #include "gameplay/course/course_requests.h"
-#include "physics/ai_paths.h"
+#include "physics/routes/ai_paths.h"
 #include "player/state/reset.h"
-#include "rendering/effect_assets.h"
+#include "rendering/effects/effect_assets.h"
 struct ssx3_native_gameplay_state;
 struct ssx3_gameplay_world;
 /* The actual DFED0/DF9C0 child published at GameModule+78. */

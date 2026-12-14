@@ -1,9 +1,9 @@
 #ifndef SSX3_NATIVE_GAME_WORLD_PARENT_H
 #define SSX3_NATIVE_GAME_WORLD_PARENT_H
-#include "grid/grid_actor.h"
-#include "grid/grid_collision_cache.h"
-#include "grid/grid_metadata_parent.h"
-#include "scene/scene_setting_actor.h"
+#include "grid/actors/actor.h"
+#include "grid/world/collision_cache.h"
+#include "grid/resources/metadata_parent.h"
+#include "scene/settings/setting_actor.h"
 #include "gameplay/world/world_section_map.h"
 struct ssx3_game_world_map_process;
 /* The native CC gameplay-world caller owns this actual parent, separately

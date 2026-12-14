@@ -4,8 +4,8 @@
 #include "player/manager/manager.h"
 #include "player/manager/selection.h"
 #include "gameplay/session/owner.h"
-#include "services/game_process_context.h"
-#include "services/game_services.h"
+#include "services/process/game_process_context.h"
+#include "services/game/game_services.h"
 #include "gameplay/metrics/metrics.h"
 #include <stdint.h>
 #include <string.h>

@@ -1,7 +1,7 @@
 #include "replay/gameplay_snapshot_prefix.h"
 #include "gameplay/session/owner.h"
 #include "gameplay/world/snowfall.h"
-#include "grid/grid_surface_effect_snapshot.h"
+#include "grid/effects/surface_effect_snapshot.h"
 #include <errno.h>
 #include <string.h>
 int ssx3_gameplay_snapshot_prefix_write(struct ssx3_native_gameplay_state *g,struct ssx3_replay_frame *f)

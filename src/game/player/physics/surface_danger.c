@@ -2,9 +2,9 @@
 #include "player/state/owner.h"
 #include "player/manager/manager.h"
 #include "gameplay/session/owner.h"
-#include "services/game_process_context.h"
-#include "services/renderer_numeric.h"
-#include "scripts/action_math.h"
+#include "services/process/game_process_context.h"
+#include "services/numeric/renderer_numeric.h"
+#include "scripts/actions/math.h"
 #include <errno.h>
 static int surface_mode(const struct ssx3_player *p)
 {return p->physics.mode==0||(p->physics.mode==2&&p->physics.board.state==0);}

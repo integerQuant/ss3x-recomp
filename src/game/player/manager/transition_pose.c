@@ -6,7 +6,7 @@
 #include "frontend/animation/update.h"
 #include "frontend/scenes/scene_lifetime.h"
 #include "frontend/scenes/scene_pose.h"
-#include "rendering/renderer_owner.h"
+#include "rendering/renderer/owner.h"
 #include <errno.h>
 
 int ssx3_player_manager_transition_pose(struct ssx3_player_transition_pose *op,

@@ -1,5 +1,5 @@
 #include "audio/effects/hardware_gain.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <math.h>
 #include <stdint.h>

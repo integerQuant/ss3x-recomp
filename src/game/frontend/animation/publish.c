@@ -3,7 +3,7 @@
 #include "player/animation/blend.h"
 #include "frontend/scenes/mesh_scene.h"
 #include "frontend/scenes/scene_pose.h"
-#include "scene/mesh_hierarchy_asset.h"
+#include "scene/mesh/hierarchy_asset.h"
 #include <string.h>
 #include <stdlib.h>
 #include <errno.h>

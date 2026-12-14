@@ -1,7 +1,7 @@
 #include "audio/gameplay/sound_gameplay_events.h"
 #include "audio/speech/events.h"
-#include "services/game_configuration.h"
-#include "physics/sound_player_queue.h"
+#include "services/game/game_configuration.h"
+#include "physics/sound/player_queue.h"
 
 static int audio46_career_speech_probe(struct player_speech_fixture *f,struct ssx3_command_banks *banks)
 {

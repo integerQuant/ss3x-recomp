@@ -1,6 +1,6 @@
 #include "player/state/reset_route.h"
 #include "player/state/service_scale.h"
-#include "services/game_mode_selection.h"
+#include "services/modes/game_mode_selection.h"
 #include "frontend/mountain/map.h"
 #include <errno.h>
 int ssx3_player_select_reset_route(const struct ssx3_character_process *characters,

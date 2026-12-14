@@ -31,8 +31,8 @@ Xbox saves class 22 as a 16-byte base record. The original factory reads
 the object and its flags, then immediately destroys the temporary actor.
 The [importer](../../../src/game/replay/replay_original_actors.c)
 previously rejected the record. It now preserves the class, ID, object
-and flags. The [restore plan](../../../src/game/grid/grid_actor_restore_plan.c)
-keeps the original order and clone dependencies. The [fade reader](../../../src/game/grid/grid_disabled_actor.c)
+and flags. The [restore plan](../../../src/game/grid/actors/actor_restore_plan.c)
+keeps the original order and clone dependencies. The [fade reader](../../../src/game/grid/actors/disabled_actor.c)
 resolves the object, applies the saved flag mask and releases the binding
 through normal actor destruction. No fade actor survives this operation.
 

@@ -1,9 +1,9 @@
 #include "frontend/scenes/lighting.h"
 #include "frontend/scenes/direction.h"
-#include "rendering/renderer_internal.h"
-#include "rendering/renderer_owner.h"
-#include "rendering/renderer_matrix.h"
-#include "services/renderer_numeric.h"
+#include "rendering/renderer/internal.h"
+#include "rendering/renderer/owner.h"
+#include "rendering/renderer/matrix_math.h"
+#include "services/numeric/renderer_numeric.h"
 #include <string.h>
 #include <xmmintrin.h>
 static float from_bits(uint32_t bits)

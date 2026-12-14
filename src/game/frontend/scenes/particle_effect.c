@@ -1,6 +1,6 @@
 #include "frontend/scenes/particles.h"
 #include "frontend/scenes/particle_sample.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <stdlib.h>
 #include <string.h>
 /* 1345D0 / 134AA0 -> 1CA8A0 -> 1C8AD0(1): each source effect owns the two

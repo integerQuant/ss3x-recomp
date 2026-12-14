@@ -2,8 +2,8 @@
 #include "player/spray/spray_internal.h"
 #include "player/spray/spray_internal.h"
 #include "player/state/owner.h"
-#include "physics/surface_properties.h"
-#include "services/renderer_numeric.h"
+#include "physics/world/surface_properties.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <string.h>
 #include <xmmintrin.h>

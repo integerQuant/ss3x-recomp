@@ -1,7 +1,7 @@
 #include "player/spray/spray.h"
 #include "player/state/owner.h"
 #include "frontend/scenes/particles.h"
-#include "rendering/renderer_internal.h"
+#include "rendering/renderer/internal.h"
 #include <errno.h>
 int ssx3_player_spray_draw(struct ssx3_player_spray *spray,const struct ssx3_player *player,
  struct ssx3_renderer *r,struct ssx3_command_banks *banks,const struct ssx3_menu_particle_modes *modes)

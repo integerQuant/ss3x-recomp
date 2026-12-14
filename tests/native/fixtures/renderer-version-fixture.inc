@@ -1,9 +1,9 @@
 #include "runtime/render/frame_version.h"
-#include "rendering/gameplay_scene_draw.h"
-#include "rendering/renderer.h"
+#include "rendering/frames/gameplay_scene_draw.h"
+#include "rendering/renderer/renderer.h"
 #include "runtime/vulkan/surface.h"
-#include "rendering/renderer_images.h"
-#include "rendering/renderer_clear.h"
+#include "rendering/textures/images.h"
+#include "rendering/renderer/clear.h"
 #include "runtime/render/frame_replay.h"
 #include <assert.h>
 /* Real immutable GPU ownership, mutation and reuse. This is a component test,

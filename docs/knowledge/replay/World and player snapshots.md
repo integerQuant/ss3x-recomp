@@ -22,7 +22,7 @@ covers declared component data only. Evidence is in
 
 ## World timing and contact reactions
 
-PC12e pairs the [World timing image](../../../src/game/grid/grid_actor_timing.c)
+PC12e pairs the [World timing image](../../../src/game/grid/actors/actor_timing.c)
 with the input checkpoint after the Player suffix. SSX3PT03 requires both
 sections on every checkpoint. Either both decode for the same epoch, step,
 World count, pause offset, legacy tick and roster or the cursor stays put.
@@ -49,14 +49,14 @@ and reapplication remain unqualified.
 
 ## Timed World actor records
 
-PC12f uses the existing [actor snapshot writers](../../../src/game/grid/grid_actor_snapshot.c)
+PC12f uses the existing [actor snapshot writers](../../../src/game/grid/actors/actor_snapshot.c)
 for buckets 1 and 8 within the paused checkpoint. The actor process scopes
 the write to one frame, owner, World step and Source thread. The ordinary
 V1 snapshot cannot use this path. SSX3WT02 carries both actor buckets and
 the collision definitions referenced by roller controllers. SSX3WT01 is
 still readable as timing data alone and cannot be used to install actors.
 
-The [restore plan](../../../src/game/grid/grid_actor_restore_plan.c)
+The [restore plan](../../../src/game/grid/actors/actor_restore_plan.c)
 checks record boundaries, ordering dependencies and collision indices.
 The checkpoint rejects inconsistent actor identities, controller variants,
 object handles, node counts and duplicate force or velocity values that

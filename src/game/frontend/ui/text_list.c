@@ -6,9 +6,9 @@
 #include "frontend/ui/locale.h"
 #include "frontend/ui/scrollbar.h"
 #include "frontend/ui/input.h"
-#include "rendering/font_measure.h"
-#include "rendering/renderer.h"
-#include "services/renderer_numeric.h"
+#include "rendering/fonts/font_measure.h"
+#include "rendering/renderer/renderer.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <limits.h>
 #include <stdlib.h>

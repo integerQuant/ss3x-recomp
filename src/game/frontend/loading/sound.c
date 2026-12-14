@@ -1,9 +1,9 @@
 #include "frontend/loading/sound.h"
-#include "services/game_music.h"
+#include "services/game/game_music.h"
 #include "audio/process/sound_process.h"
 #include "audio/process/event.h"
 #include "audio/process/sound_inherited.h"
-#include "services/process_callbacks.h"
+#include "services/process/process_callbacks.h"
 #include <errno.h>
 static int admission(struct ssx3_native_game_audio *audio)
 {

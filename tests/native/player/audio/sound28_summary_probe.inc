@@ -1,5 +1,5 @@
-#include "scene/scene_setting_actor.h"
-#include "scene/scene_setting_map.h"
+#include "scene/settings/setting_actor.h"
+#include "scene/settings/setting_map.h"
 #include "audio/world/sound_spatial.h"
 
 static int sound28_summary_leaf(const struct ssx3_scene_setting_map_node *node,int32_t record,

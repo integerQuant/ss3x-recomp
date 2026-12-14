@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_AUDIO_BANKS_CONFIG_H
 #define SSX3_NATIVE_AUDIO_BANKS_CONFIG_H
-#include "services/scene_sync_io.h"
+#include "services/io/scene_sync_io.h"
 #include <stddef.h>
 #include <stdint.h>
 /* 101E60's file and parser storage belong to this native operation until its

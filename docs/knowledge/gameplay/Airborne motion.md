@@ -2,7 +2,7 @@
 
 [Gameplay frames](Gameplay%20frames.md)
 
-[Board and flight sampling](../../../src/game/physics/player_contact_sample.c)
+[Board and flight sampling](../../../src/game/physics/contacts/contact_sample.c)
 keeps the original trajectory integrator. The 90 Hz sampler now applies the
 fraction of each interval to position and velocity as a delta from its
 last complete state. Rebasing replaces that time origin. The old 10 ms
@@ -17,7 +17,7 @@ or two steps apart. Regular and extra draws sample both camera and rider two
 steps behind, about 22.2 ms. At 60 Hz they keep one step of history. A live
 fallback sets a lower bound for reentry. Cuts require fresh history.
 
-Before the start gate and after the finish, [scene draws](../../../src/game/rendering/gameplay_scene_draw.c)
+Before the start gate and after the finish, [scene draws](../../../src/game/rendering/frames/gameplay_scene_draw.c)
 use the last two completed event updates. The camera and riders share one
 step of delay. An ownership, projection, view, roster or pose discontinuity
 starts a fresh pair. Unavailable scene data leaves the regular draw in place.
@@ -76,7 +76,7 @@ History and readers share ownership until retirement. Numeric checks covered
 65 paired and 43 colored entries, independent copies and capacity rejection.
 Real emitter submission and GPU texture retirement remain unqualified.
 
-PC13m connects the [sampled scene entry](../../../src/game/rendering/gameplay_scene_draw.c)
+PC13m connects the [sampled scene entry](../../../src/game/rendering/frames/gameplay_scene_draw.c)
 to the player frame owner, sky, World collection, effects, riders, objects,
 fog, lens and terrain. The schedule retains the delivered slot without
 keeping scene loans. Extra draws skip deferred advancement and use temporary
@@ -96,7 +96,7 @@ boundary signs. Dynamic actor and terrain weather commands still need
 qualification across real command banks.
 
 PC13o extends the guarded scene entry through renderer submission. The
-[command banks](../../../src/game/rendering/command_banks.c) copy the
+[command banks](../../../src/game/rendering/commands/command_banks.c) copy the
 original UI and timer commands before sorting. Glyph, billboard, line and
 strip chains keep their vertex spans, matrix slots and texture references.
 Each extra frame uses independent command ownership and aligned vertex

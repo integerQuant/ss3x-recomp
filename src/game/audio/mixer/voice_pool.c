@@ -1,5 +1,5 @@
 #include "audio/mixer/voice_pool.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include "audio/mixer/layer.h"
 #include "audio/effects/hardware_gain.h"
 #include <errno.h>

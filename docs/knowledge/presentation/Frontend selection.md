@@ -71,7 +71,7 @@ Code: [selection](../../../src/game/frontend/riders/character_select.c),
 [profile owner](../../../src/game/frontend/menus/profile_context.c),
 [profile screen](../../../src/game/frontend/menus/profile_screen.c) and
 [shared transfer](../../../src/game/frontend/menus/context_factory.c) and
-[first-use service](../../../src/game/services/game_services.c).
+[first-use service](../../../src/game/services/game/game_services.c).
 
 ## Verified title progression
 

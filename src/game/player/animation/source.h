@@ -2,7 +2,7 @@
 #define SSX3_NATIVE_ANIMATION_SOURCE_H
 #include "player/animation/process.h"
 #include "frontend/ui/file.h"
-#include "services/runtime_cancel.h"
+#include "services/process/runtime_cancel.h"
 /* The source owns one decoded animation bank, file and real archive receipts.
  * Its process mapping/registry borrows outlive all source operations and cleanup;
  * the enclosing state joins actors before unloading this source. */

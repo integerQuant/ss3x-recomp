@@ -6,9 +6,9 @@
 #include "player/state/reset.h"
 #include "gameplay/session/owner.h"
 #include "gameplay/world/world.h"
-#include "rendering/gameplay_actor_registry.h"
-#include "services/game_process_context.h"
-#include "scripts/wscript_process.h"
+#include "rendering/frames/gameplay_actor_registry.h"
+#include "services/process/game_process_context.h"
+#include "scripts/world/process.h"
 void ssx3_player_focus_list_construct(struct ssx3_player_focus_list *list)
 {memset(list,0,sizeof *list);list->current=-1;list->enabled=1;}
 static int register_box(struct ssx3_player_focus_list *list,struct ssx3_player_focus_box *box,unsigned published)

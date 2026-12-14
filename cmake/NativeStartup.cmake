@@ -30,25 +30,25 @@ add_library(ssx3_native_startup STATIC ${SSX3_NATIVE_MEDIA_SOURCES}
   "${SSX3_PLATFORM_DIR}/common/install.c"
   "${SSX3_PLATFORM_DIR}/common/art.c"
   "${SSX3_PLATFORM_DIR}/common/video_preferences.c"
-  "${SSX3_NATIVE_GAME_DIR}/services/startup.c"
-  "${SSX3_NATIVE_GAME_DIR}/services/system_timezone.c"
-  "${SSX3_NATIVE_GAME_DIR}/services/abort_font.c"
-  "${SSX3_NATIVE_GAME_DIR}/services/font_load.c"
-  "${SSX3_NATIVE_GAME_DIR}/services/game_score_defaults.c"
-  "${SSX3_NATIVE_GAME_DIR}/services/frontend_map_catalog.c"
-  "${SSX3_NATIVE_GAME_DIR}/services/game_mode_title.c"
-  "${SSX3_NATIVE_GAME_DIR}/services/map_texture_catalog.c"
-  "${SSX3_NATIVE_GAME_DIR}/services/process_services.c"
-  "${SSX3_NATIVE_GAME_DIR}/services/file_channel.c"
-  "${SSX3_NATIVE_GAME_DIR}/services/async_file_load.c"
-  "${SSX3_NATIVE_GAME_DIR}/services/save_creation.c"
-  "${SSX3_NATIVE_GAME_DIR}/services/save_device.c"
-  "${SSX3_NATIVE_GAME_DIR}/services/save_publication.c"
+  "${SSX3_NATIVE_GAME_DIR}/services/startup/startup.c"
+  "${SSX3_NATIVE_GAME_DIR}/services/process/system_timezone.c"
+  "${SSX3_NATIVE_GAME_DIR}/services/errors/abort_font.c"
+  "${SSX3_NATIVE_GAME_DIR}/services/startup/font_load.c"
+  "${SSX3_NATIVE_GAME_DIR}/services/game/game_score_defaults.c"
+  "${SSX3_NATIVE_GAME_DIR}/services/game/frontend_map_catalog.c"
+  "${SSX3_NATIVE_GAME_DIR}/services/modes/game_mode_title.c"
+  "${SSX3_NATIVE_GAME_DIR}/services/game/map_texture_catalog.c"
+  "${SSX3_NATIVE_GAME_DIR}/services/process/process_services.c"
+  "${SSX3_NATIVE_GAME_DIR}/services/io/file_channel.c"
+  "${SSX3_NATIVE_GAME_DIR}/services/io/async_file_load.c"
+  "${SSX3_NATIVE_GAME_DIR}/services/saves/save_creation.c"
+  "${SSX3_NATIVE_GAME_DIR}/services/saves/save_device.c"
+  "${SSX3_NATIVE_GAME_DIR}/services/saves/save_publication.c"
   "${SSX3_PLATFORM_DIR}/${_save_storage}"
-  "${SSX3_NATIVE_GAME_DIR}/services/scene_sync_io.c"
-  "${SSX3_NATIVE_GAME_DIR}/services/scene_backing.c"
-  "${SSX3_NATIVE_GAME_DIR}/services/strm_io.c"
-  "${SSX3_NATIVE_GAME_DIR}/services/strm_owner.c")
+  "${SSX3_NATIVE_GAME_DIR}/services/io/scene_sync_io.c"
+  "${SSX3_NATIVE_GAME_DIR}/services/io/scene_backing.c"
+  "${SSX3_NATIVE_GAME_DIR}/services/io/strm_io.c"
+  "${SSX3_NATIVE_GAME_DIR}/services/io/strm_owner.c")
 target_link_libraries(ssx3_native_startup PUBLIC ssx3_native_host ssx3_native_output_settings
   ${_import_libraries} ${_startup_libraries})
 if(WIN32)
@@ -56,7 +56,7 @@ if(WIN32)
     "${SSX3_UCRT64_ROOT}/include" "${OPENSSL_INCLUDE_DIR}")
 endif()
 
-add_executable(ssx3_check "${SSX3_NATIVE_GAME_DIR}/services/check.c" ${_startup_entry})
+add_executable(ssx3_check "${SSX3_NATIVE_GAME_DIR}/services/startup/check.c" ${_startup_entry})
 target_link_libraries(ssx3_check PRIVATE ssx3_native_startup)
 install(TARGETS ssx3_check RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 if(BUILD_TESTING)

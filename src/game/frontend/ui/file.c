@@ -1,5 +1,5 @@
 #include "frontend/ui/file.h"
-#include "scene/scene_refpack.h"
+#include "scene/assets/refpack.h"
 #include <errno.h>
 #include <stdlib.h>
 #include <stdint.h>

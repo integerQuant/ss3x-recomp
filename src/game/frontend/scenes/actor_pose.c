@@ -1,7 +1,7 @@
 #include "frontend/scenes/actor.h"
 #include "frontend/scenes/scene_pose.h"
-#include "scene/mesh_hierarchy_asset.h"
-#include "rendering/renderer_owner.h"
+#include "scene/mesh/hierarchy_asset.h"
+#include "rendering/renderer/owner.h"
 #include <limits.h>
 #include <string.h>
 /* 80E10: cache each actual logical group lookup after 81630's pose setup.

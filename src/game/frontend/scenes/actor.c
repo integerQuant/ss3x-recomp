@@ -2,10 +2,10 @@
 #include "frontend/scenes/actor.h"
 #include <stdio.h>
 #include "frontend/scenes/scene_admission.h"
-#include "rendering/renderer_owner.h"
-#include "scene/particle_actions.h"
-#include "scene/particle_action_update.h"
-#include "scene/particle_update.h"
+#include "rendering/renderer/owner.h"
+#include "scene/particles/actions.h"
+#include "scene/particles/action_update.h"
+#include "scene/particles/update.h"
 #include "frontend/animation/evaluate.h"
 #include "frontend/animation/update.h"
 int ssx3_menu_actor_prepare_particle_scene(struct ssx3_menu_actor *actor,struct ssx3_renderer *renderer)

@@ -1,6 +1,6 @@
 #include "frontend/scenes/mesh_builder.h"
 #include "frontend/scenes/mesh_scene.h"
-#include "scene/scene_refpack.h"
+#include "scene/assets/refpack.h"
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>

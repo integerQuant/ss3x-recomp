@@ -3,8 +3,8 @@
 #include "replay/replay_frames.h"
 #include "replay/replay_timing.h"
 #include "replay/player_causal_replay.h"
-#include "grid/grid_actor_timing.h"
-#include "services/fixed_clock.h"
+#include "grid/actors/actor_timing.h"
+#include "services/process/fixed_clock.h"
 #include "input/input_delivery.h"
 struct ssx3_native_gameplay_state;
 enum {SSX3_REPLAY_TIMED_FRAME_CAPACITY=256*1024};

@@ -1,6 +1,6 @@
-#include "scripts/script_scope.h"
-#include "scripts/script_observer.h"
-#include "scripts/script_program_asset.h"
+#include "scripts/runtime/script_scope.h"
+#include "scripts/runtime/script_observer.h"
+#include "scripts/runtime/script_program_asset.h"
 #include <errno.h>
 #include <stddef.h>
 #include <string.h>

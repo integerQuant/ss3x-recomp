@@ -10,7 +10,7 @@ queries. Coarse device-wide GPU utilization averaged 15% during that interval.
 These are neither frame-time shares nor a measurement of the specific slow
 sections; no Metro profile or per-frame CPU/GPU timings were captured.
 
-The [numeric implementation](../../../src/game/services/renderer_numeric.c)
+The [numeric implementation](../../../src/game/services/numeric/renderer_numeric.c)
 now checks the actual x87 state before repeating an inexact exception raise. On
 glibc x86, an already-set precision flag with no pending unmasked exception needs
 no additional library call. Cleared flags, pending exceptions and other platforms

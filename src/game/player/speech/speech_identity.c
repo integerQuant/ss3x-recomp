@@ -1,7 +1,7 @@
 #include "player/speech/speech_identity.h"
 #include "player/state/owner.h"
-#include "services/game_services.h"
-#include "services/game_services_data.h"
+#include "services/game/game_services.h"
+#include "services/game/game_services_data.h"
 #include "frontend/riders/character_process.h"
 #include <errno.h>
 int32_t ssx3_player_speech_rank(const struct ssx3_player *p)

@@ -40,7 +40,7 @@ PC24 division at 60 Hz. Wind now scales its explicit velocity-gap relaxation by
 legacy-frame duration, retaining the original 60 Hz gain/order. This is an Euler
 conversion, not exact equality of trajectories across rates. Actor reactions and moving-world intervals have separate owners below.
 
-[Mode 4](../../../src/game/physics/player_mode4_frame.c) compares actual
+[Mode 4](../../../src/game/physics/control/mode4_frame.c) compares actual
 post-displacement travel with two units per original frame, or four thirds
 per 90 Hz sample. Only accepted body contacts update the position and timer.
 The strict half-second escape threshold and collision impulses stay unchanged.

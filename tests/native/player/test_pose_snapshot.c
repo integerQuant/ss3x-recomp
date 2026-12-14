@@ -1,6 +1,6 @@
 #include "frontend/scenes/mesh_scene.h"
 #include "frontend/scenes/scene_pose.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <stdlib.h>
 
 int ssx3_test_pose_snapshot(void)

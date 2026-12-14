@@ -2,7 +2,7 @@
 #include "player/state/owner.h"
 #include "frontend/scenes/scene_lifetime.h"
 #include "frontend/scenes/mesh_scene.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include "frontend/scenes/direction.h"
 #include <errno.h>
 #include <string.h>

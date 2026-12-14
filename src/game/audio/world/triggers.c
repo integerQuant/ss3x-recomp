@@ -1,11 +1,11 @@
 #include "audio/world/triggers.h"
-#include "physics/sound_collision_speech.h"
+#include "physics/sound/collision_speech.h"
 #include "audio/process/sound_process.h"
-#include "grid/grid_object.h"
-#include "grid/grid_property.h"
-#include "services/file_channel.h"
-#include "scene/scene_refpack.h"
-#include "services/game_random.h"
+#include "grid/objects/object.h"
+#include "grid/resources/property.h"
+#include "services/io/file_channel.h"
+#include "scene/assets/refpack.h"
+#include "services/numeric/game_random.h"
 #include <errno.h>
 #include <limits.h>
 #include <stdlib.h>

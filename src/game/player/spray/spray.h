@@ -1,7 +1,7 @@
 #ifndef SSX3_NATIVE_PLAYER_SPRAY_H
 #define SSX3_NATIVE_PLAYER_SPRAY_H
 #include "frontend/scenes/game_derived_particle.h"
-#include "scene/particle_curve.h"
+#include "scene/particles/curve.h"
 #include <stdint.h>
 struct ssx3_renderer;
 struct ssx3_command_banks;

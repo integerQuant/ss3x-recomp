@@ -4,7 +4,7 @@
 #include "gameplay/views/chase.h"
 #include "player/spray/game_splash.h"
 #include "gameplay/views/algorithm.h"
-#include "physics/player_course_trigger_data.h"
+#include "physics/triggers/course_trigger_data.h"
 struct ssx3_game_view_chase_controller;
 struct ssx3_game_view_replay_operation {
  struct ssx3_game_view_chase_controller *controller;

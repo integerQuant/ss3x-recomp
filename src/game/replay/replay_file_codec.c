@@ -1,5 +1,5 @@
 #include "replay/replay_file_codec.h"
-#include "scene/scene_refpack.h"
+#include "scene/assets/refpack.h"
 #include <errno.h>
 #include <stdint.h>
 #include <stdlib.h>

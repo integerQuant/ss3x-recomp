@@ -5,10 +5,10 @@
 #include "player/manager/selection.h"
 #include "gameplay/course/course_input.h"
 #include "gameplay/session/owner.h"
-#include "services/game_process_context.h"
+#include "services/process/game_process_context.h"
 #include "frontend/startup/owner.h"
-#include "services/game_services.h"
-#include "services/game_services_data.h"
+#include "services/game/game_services.h"
+#include "services/game/game_services_data.h"
 #include "frontend/scenes/scene_lifetime.h"
 #include <errno.h>
 #include <string.h>

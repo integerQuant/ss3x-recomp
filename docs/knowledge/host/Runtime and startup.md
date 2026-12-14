@@ -27,7 +27,7 @@ motion/HUD and course-transition acceptance is still blocked by Replay behavior.
 The [sound process](../../../src/game/audio/process/sound_process.c) reads the
 frontend bank list and loads each file into slot zero through the
 [effect loader](../../../src/game/audio/banks/sound_loader.c). The
-[bank registry](../../../src/game/scripts/script_sound_bank.c)
+[bank registry](../../../src/game/scripts/sound/script_sound_bank.c)
 decodes [instrument ranges](../../../src/game/audio/banks/instrument_ranges.h)
 from retained bank bytes. The [voice pool](../../../src/game/audio/mixer/voice_pool.c)
 owns the voices and per-channel rate stages until playback ends or is cancelled.
@@ -43,6 +43,12 @@ starts the voice and stops it before closing the stream. It tracks incomplete
 work separately from operation and cleanup errors. The [audio thread](../../../src/game/audio/device/thread.c)
 supplies the write cursor and the [rate stages](../../../src/game/audio/music/rate.c)
 pull decoded samples from the stream.
+
+The [MIDI tick owner](../../../src/game/audio/sequence/sound_midi_tick.c)
+registers a resumable shutdown callback. The device joins it under the
+actor lock and retains incomplete work and both error results. Startup
+selects the output mode from the two configuration bits in
+[game start services](../../../src/game/services/game/game_start_services.c).
 
 ## GameModule retirement
 
@@ -102,6 +108,6 @@ Trace construction and configuration through every required consumer, then
 partial failure, cancellation, shutdown and reuse. Shared clocks and callbacks
 must preserve original synchronization. A pending resource is not completion.
 
-Code: [process context](../../../src/game/services/game_process_context.c), [rider process](../../../src/game/player/state/process.c),
-[title entry](../../../src/game/services/title_main.c), [title lifecycle](../../../src/game/services/title_entry.c), and shared native backends.
+Code: [process context](../../../src/game/services/process/game_process_context.c), [rider process](../../../src/game/player/state/process.c),
+[title entry](../../../src/game/services/startup/title_main.c), [title lifecycle](../../../src/game/services/startup/title_entry.c), and shared native backends.
 Build/launch commands: [native reference](../../build.md).

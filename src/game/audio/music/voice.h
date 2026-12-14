@@ -1,7 +1,7 @@
 #ifndef SSX3_NATIVE_MUSIC_VOICE_H
 #define SSX3_NATIVE_MUSIC_VOICE_H
 #include "audio/music/rate.h"
-#include "services/file_channel.h"
+#include "services/io/file_channel.h"
 #include <stddef.h>
 #include <stdint.h>
 #include <pthread.h>

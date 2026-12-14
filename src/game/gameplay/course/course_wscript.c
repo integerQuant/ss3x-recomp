@@ -1,13 +1,13 @@
 #include "gameplay/course/course_wscript.h"
 #include "gameplay/session/owner.h"
-#include "rendering/gameplay_actor_registry.h"
+#include "rendering/frames/gameplay_actor_registry.h"
 #include "gameplay/course/course.h"
 #include "gameplay/world/world.h"
 #include "gameplay/world/game_world_parent.h"
 #include "gameplay/world/world_section_map.h"
-#include "scripts/wscript_process.h"
-#include "scripts/wscript_vm.h"
-#include "scripts/wscript_program.h"
+#include "scripts/world/process.h"
+#include "scripts/world/vm.h"
+#include "scripts/world/program.h"
 #include <errno.h>
 #include <stdint.h>
 

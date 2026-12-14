@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_UI_INPUT_H
 #define SSX3_NATIVE_UI_INPUT_H
-#include "scripts/action_map.h"
+#include "scripts/actions/map.h"
 #include "frontend/ui/context.h"
 struct ssx3_native_controller;
 struct ssx3_native_process_input;

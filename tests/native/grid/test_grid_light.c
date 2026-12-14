@@ -1,8 +1,8 @@
-#include "grid/grid_descriptor.h"
-#include "grid/grid_world.h"
-#include "grid/grid_light.h"
-#include "rendering/renderer_process.h"
-#include "scene/mesh_owner.h"
+#include "grid/resources/descriptor.h"
+#include "grid/world/world.h"
+#include "grid/resources/light.h"
+#include "rendering/startup/process.h"
+#include "scene/mesh/owner.h"
 #include <errno.h>
 #include <math.h>
 #include <stdio.h>

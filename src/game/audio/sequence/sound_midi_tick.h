@@ -40,7 +40,6 @@ int ssx3_sound_midi_monitor_binding(struct ssx3_sound_midi_tick *,struct ssx3_so
 int ssx3_sound_midi_recipe_capture(const struct ssx3_sound_group_monitor_binding *,int32_t,struct ssx3_sound_midi_recipe *);
 int ssx3_sound_midi_recipe_release(const struct ssx3_sound_group_monitor_binding *,struct ssx3_sound_midi_recipe *);
 int ssx3_sound_midi_recipe_start(const struct ssx3_sound_group_monitor_binding *,const struct ssx3_sound_midi_recipe *,const struct ssx3_audio_event_request *,int32_t *,int *);
-int ssx3_sound_midi_tick_close(struct ssx3_sound_midi_tick *);
 /* 18F190: actual retained cue and bank; native failures and game decline are separate. */
 int ssx3_sound_midi_start(struct ssx3_sound_midi_tick *,struct ssx3_world_crowd_config *,const struct ssx3_world_crowd_cue *,int16_t bank,int16_t drum_bank,const struct ssx3_audio_event_request *,int32_t *game_result);
 int ssx3_sound_midi_tick_close_continue(struct ssx3_sound_midi_tick *,struct ssx3_sound_cancel_outcome *);

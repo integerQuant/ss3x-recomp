@@ -1,12 +1,12 @@
 #include "player/spray/game_splash.h"
-#include "services/renderer_numeric.h"
-#include "rendering/renderer_internal.h"
-#include "rendering/renderer_owner.h"
-#include "rendering/rotated_quad.h"
+#include "services/numeric/renderer_numeric.h"
+#include "rendering/renderer/internal.h"
+#include "rendering/renderer/owner.h"
+#include "rendering/geometry/rotated_quad.h"
 #include "gameplay/session/owner.h"
 #include "gameplay/world/world.h"
 #include "gameplay/views/layout.h"
-#include "services/game_random.h"
+#include "services/numeric/game_random.h"
 #include <xmmintrin.h>
 #include <errno.h>
 #include <string.h>

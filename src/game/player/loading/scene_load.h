@@ -2,7 +2,7 @@
 #define SSX3_NATIVE_PLAYER_SCENE_LOAD_H
 #include "player/loading/asset_paths.h"
 #include "player/presentation/shadow.h"
-#include "rendering/texture_table.h"
+#include "rendering/textures/texture_table.h"
 struct ssx3_character_process;struct ssx3_native_file_channel;struct ssx3_menu_mesh_scene;struct ssx3_menu_scene_lifetime;
 /* The real Player owns this operation, its scene, and its shadow. This covers
  * the scene part of 26910; Player state 6 and manager publication are separate. */

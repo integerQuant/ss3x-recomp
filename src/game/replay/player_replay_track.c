@@ -4,7 +4,7 @@
 #include "player/state/lifecycle.h"
 #include "player/manager/manager.h"
 #include "gameplay/session/owner.h"
-#include "services/game_process_context.h"
+#include "services/process/game_process_context.h"
 #include "frontend/animation/evaluate.h"
 #include "frontend/scenes/scene_pose.h"
 #include "frontend/scenes/scene_lifetime.h"

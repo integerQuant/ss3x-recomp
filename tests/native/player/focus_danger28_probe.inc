@@ -1,7 +1,7 @@
 #include "focus28_probe.inc"
 #include "danger28_probe.inc"
 #include "focus28_metadata_probe.inc"
-#include "services/grid_capacity.h"
+#include "services/process/grid_capacity.h"
 
 /* Real group33 resources. Focus actors are exercised before the actual script
  * metadata publication; Danger uses retained material nodes after real detach.

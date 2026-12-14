@@ -1,8 +1,8 @@
 #include "player/effects/air_planes.h"
-#include "rendering/renderer_owner.h"
-#include "rendering/renderer_internal.h"
-#include "services/renderer_numeric.h"
-#include "rendering/strip_producer.h"
+#include "rendering/renderer/owner.h"
+#include "rendering/renderer/internal.h"
+#include "services/numeric/renderer_numeric.h"
+#include "rendering/commands/strip_producer.h"
 #include <errno.h>
 #include <string.h>
 static void vertex(struct ssx3_native_strip_vertex *v,const float p[4],float u,float t,int32_t color)

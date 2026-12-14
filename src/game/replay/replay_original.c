@@ -2,12 +2,12 @@
 #include "replay/replay_original_wscript.h"
 #include "replay/replay_frames.h"
 #include "gameplay/session/owner.h"
-#include "services/startup_states.h"
-#include "services/game_process_context.h"
+#include "services/startup/startup_states.h"
+#include "services/process/game_process_context.h"
 #include "frontend/startup/owner.h"
-#include "services/game_services.h"
-#include "rendering/gameplay_actor_registry.h"
-#include "services/actor.h"
+#include "services/game/game_services.h"
+#include "rendering/frames/gameplay_actor_registry.h"
+#include "services/process/actor.h"
 #include <errno.h>
 #include <stdint.h>
 #include <string.h>

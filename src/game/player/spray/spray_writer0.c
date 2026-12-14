@@ -3,9 +3,9 @@
 #include "player/state/owner.h"
 #include "player/effects/attached_effects.h"
 #include "frontend/scenes/particles.h"
-#include "physics/surface_properties.h"
-#include "services/renderer_numeric.h"
-#include "rendering/renderer_owner.h"
+#include "physics/world/surface_properties.h"
+#include "services/numeric/renderer_numeric.h"
+#include "rendering/renderer/owner.h"
 #include <errno.h>
 #include <xmmintrin.h>
 /* 141DC0: snow surface plume, including inactive track publication. */

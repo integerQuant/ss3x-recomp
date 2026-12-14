@@ -1,6 +1,6 @@
 #include "player/physics/physics.h"
 #include "player/state/owner.h"
-#include "physics/player_collision.h"
+#include "physics/contacts/collision.h"
 #include <errno.h>
 
 int ssx3_player_physics_construct(struct ssx3_player *player,struct ssx3_renderer *renderer,

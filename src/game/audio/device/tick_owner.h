@@ -15,7 +15,7 @@ struct ssx3_audio_tick_owner {
  struct ssx3_audio_tick_list listeners;
  struct ssx3_audio_tick_hook before,after;
  struct ssx3_audio_tick_hook periodic[17];
- int (*shutdown)(void *);void *shutdown_context;
+ void *shutdown_context;
  int (*shutdown_continue)(void *,struct ssx3_native_strm_retirement *);
  struct ssx3_sound_cancel_outcome shutdown_out;unsigned shutdown_active;
  unsigned periodic_count,pending,thread_owned;
@@ -28,7 +28,7 @@ int ssx3_audio_tick_register(struct ssx3_audio_tick_owner *,struct ssx3_audio_ti
 int ssx3_audio_tick_unregister(struct ssx3_audio_tick_owner *,struct ssx3_audio_tick_hook,int *committed);
 /* Invoke the live MIDI shutdown hook at its 190E20 position; the other
  * shutdown callbacks and device/thread teardown remain separate operations. */
-int ssx3_audio_tick_shutdown(struct ssx3_audio_tick_owner *);
+int ssx3_audio_tick_shutdown_continue(struct ssx3_audio_tick_owner *,struct ssx3_native_strm_retirement *);
 /* Zero-initialized native process storage. The real 190xxx constructor
  * supplies interval after configuration;
  * caller retains actor, pool, output and installed callback owners. */
@@ -43,5 +43,4 @@ int ssx3_audio_tick_output(struct ssx3_audio_tick_owner *,uint32_t write_positio
 /* A failed native cursor acquisition ends the owned operation with its real
  * error; completed pre-output mutations remain as source-side state. */
 int ssx3_audio_tick_fail(struct ssx3_audio_tick_owner *,int error);
-int ssx3_audio_tick_shutdown_continue(struct ssx3_audio_tick_owner *,struct ssx3_native_strm_retirement *);
 #endif

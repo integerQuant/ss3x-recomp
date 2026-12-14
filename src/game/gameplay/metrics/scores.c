@@ -1,7 +1,7 @@
 #include "gameplay/metrics/scores.h"
 #include "gameplay/metrics/metrics.h"
 #include "player/state/owner.h"
-#include "services/game_services.h"
+#include "services/game/game_services.h"
 #include "frontend/riders/character_process.h"
 #include "gameplay/metrics/number.h"
 #include "gameplay/metrics/assets.h"
@@ -9,7 +9,7 @@
 #include "gameplay/metrics/apply_bonus.h"
 #include "gameplay/metrics/history.h"
 #include "gameplay/metrics/trick_effect.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <string.h>
 

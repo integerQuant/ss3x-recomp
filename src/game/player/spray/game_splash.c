@@ -1,12 +1,12 @@
 #include "player/spray/game_splash.h"
-#include "services/game_process_context.h"
+#include "services/process/game_process_context.h"
 #include "gameplay/session/owner.h"
 #include "gameplay/world/world.h"
 #include "gameplay/views/layout.h"
-#include "rendering/renderer_internal.h"
-#include "rendering/renderer_owner.h"
-#include "rendering/camera.h"
-#include "scene/view_matrix_stack.h"
+#include "rendering/renderer/internal.h"
+#include "rendering/renderer/owner.h"
+#include "rendering/scene/camera.h"
+#include "scene/spatial/view_matrix_stack.h"
 #include <errno.h>
 #include <string.h>
 #include <stddef.h>

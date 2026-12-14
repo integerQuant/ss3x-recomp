@@ -1,7 +1,7 @@
 #ifndef SSX3_NATIVE_MUSIC_CONFIG_FILE_H
 #define SSX3_NATIVE_MUSIC_CONFIG_FILE_H
 #include "audio/process/sound_cancel_outcome.h"
-#include "services/scene_sync_io.h"
+#include "services/io/scene_sync_io.h"
 #include <stddef.h>
 struct ssx3_native_music_config_file {
  struct ssx3_native_file_channel *channel;

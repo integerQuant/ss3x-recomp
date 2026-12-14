@@ -1,7 +1,7 @@
 #ifndef SSX3_NATIVE_RENDER_FRAME_VERSION_H
 #define SSX3_NATIVE_RENDER_FRAME_VERSION_H
 #include "runtime/render/image_version.h"
-#include "rendering/frame_packet.h"
+#include "rendering/frames/frame_packet.h"
 struct ssx3_native_render_frame_version;
 struct ssx3_native_render_frame_operation;
 struct ssx3_native_render_frame_resource;

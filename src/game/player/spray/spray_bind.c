@@ -2,7 +2,7 @@
 #include "player/state/owner.h"
 #include "frontend/scenes/scene_lifetime.h"
 #include "frontend/scenes/mesh_scene.h"
-#include "scene/mesh_hierarchy_asset.h"
+#include "scene/mesh/hierarchy_asset.h"
 #include <errno.h>
 #include <limits.h>
 /* 1407E0 resolves these names against Player's real scene group 0. Missing

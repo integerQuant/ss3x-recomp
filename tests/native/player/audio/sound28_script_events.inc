@@ -1,4 +1,4 @@
-#include "scripts/script_archive_slots.h"
+#include "scripts/runtime/script_archive_slots.h"
 #include "gameplay/course/course_phase.h"
 #include "gameplay/views/viewport_effect.h"
 #include "audio/gameplay/sound_gameplay_events.h"

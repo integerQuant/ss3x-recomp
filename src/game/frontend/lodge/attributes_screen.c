@@ -5,9 +5,9 @@
 #include "frontend/ui/delegate.h"
 #include "frontend/menus/context_factory.h"
 #include "frontend/startup/owner.h"
-#include "services/game_services.h"
-#include "services/game_configuration.h"
-#include "services/game_music.h"
+#include "services/game/game_services.h"
+#include "services/game/game_configuration.h"
+#include "services/game/game_music.h"
 #include "frontend/ui/context_registration.h"
 #include "frontend/ui/screen.h"
 #include "frontend/ui/graph.h"
@@ -16,10 +16,10 @@
 #include "frontend/ui/input.h"
 #include "frontend/ui/preferences.h"
 #include "frontend/ui/controller_overlay.h"
-#include "services/game_action_owner.h"
+#include "services/game/game_action_owner.h"
 #include "input/controller.h"
-#include "rendering/renderer_internal.h"
-#include "services/renderer_numeric.h"
+#include "rendering/renderer/internal.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>

@@ -1,5 +1,5 @@
 #include "player/animation/source.h"
-#include "scene/scene_refpack.h"
+#include "scene/assets/refpack.h"
 #include <stdatomic.h>
 #include <errno.h>
 #include <limits.h>

@@ -1,15 +1,15 @@
 /* Exercises an already reached multiplayer Bragging context through actual UI
  * selection/Back operations. Its caller retains both player and map owners. */
 #include "frontend/startup/owner.h"
-#include "services/game_process_context.h"
+#include "services/process/game_process_context.h"
 #include "frontend/lodge/brag_values.h"
 #include "frontend/ui/graph.h"
 #include "frontend/ui/menu.h"
 #include "frontend/ui/selector.h"
 #include "frontend/ui/screen.h"
 #include "frontend/ui/render.h"
-#include "rendering/renderer_process.h"
-#include "rendering/renderer_frame.h"
+#include "rendering/startup/process.h"
+#include "rendering/frames/frame.h"
 #include <stdio.h>
 #include <errno.h>
 #include <stdint.h>

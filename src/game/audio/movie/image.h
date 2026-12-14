@@ -1,7 +1,7 @@
 #ifndef SSX3_NATIVE_MOVIE_IMAGE_H
 #define SSX3_NATIVE_MOVIE_IMAGE_H
 #include "audio/movie/frames.h"
-#include "rendering/texture_table.h"
+#include "rendering/textures/texture_table.h"
 #include <stdint.h>
 struct ssx3_native_movie_decoder;
 struct ssx3_native_strm_retirement;

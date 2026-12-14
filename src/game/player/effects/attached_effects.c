@@ -1,6 +1,6 @@
 #include "player/effects/attached_effects.h"
 #include "frontend/scenes/particles.h"
-#include "scene/particle_allocation.h"
+#include "scene/particles/allocation.h"
 #include <errno.h>
 
 int ssx3_player_attached_construct(struct ssx3_player_attached_effects *owner,

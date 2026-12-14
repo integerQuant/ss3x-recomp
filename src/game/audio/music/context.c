@@ -1,10 +1,10 @@
 #include "audio/music/context.h"
 #include "audio/banks/config_parser.h"
-#include "services/async_file_load.h"
+#include "services/io/async_file_load.h"
 #include "audio/sequence/frontend_sequence.h"
 #include "audio/sequence/sound_sequence.h"
 #include "audio/music/voice.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <math.h>
 #include <errno.h>
 #include <limits.h>

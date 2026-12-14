@@ -1,6 +1,6 @@
 #include "audio/mixer/manual_voice_query.h"
 #include "audio/mixer/voice_pool.h"
-#include "scripts/script_sound_bank.h"
+#include "scripts/sound/script_sound_bank.h"
 #include <errno.h>
 #include <string.h>
 static int32_t signed_bits(uint32_t bits){int32_t result;memcpy(&result,&bits,sizeof result);return result;}

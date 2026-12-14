@@ -1,9 +1,9 @@
 #include "frontend/riders/character_camera.h"
-#include "services/game_camera.h"
-#include "rendering/renderer_matrix.h"
-#include "services/renderer_numeric.h"
-#include "scripts/action_math.h"
-#include "rendering/renderer_owner.h"
+#include "services/game/game_camera.h"
+#include "rendering/renderer/matrix_math.h"
+#include "services/numeric/renderer_numeric.h"
+#include "scripts/actions/math.h"
+#include "rendering/renderer/owner.h"
 #include <string.h>
 
 /* For 884C0's (0,200,0) eye and (0,0,0) target, 63C40's

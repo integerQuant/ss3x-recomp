@@ -2,10 +2,10 @@
 #include "frontend/ui/first_state_context.h"
 #include "frontend/ui/delegate.h"
 #include "frontend/startup/owner.h"
-#include "services/game_services.h"
-#include "services/game_process_context.h"
+#include "services/game/game_services.h"
+#include "services/process/game_process_context.h"
 #include "frontend/riders/character_process.h"
-#include "services/process_callbacks.h"
+#include "services/process/process_callbacks.h"
 #include "frontend/ui/context_registration.h"
 #include "frontend/ui/graph.h"
 #include "frontend/ui/menu.h"
@@ -14,7 +14,7 @@
 #include "frontend/ui/input.h"
 #include "frontend/ui/preferences.h"
 #include "frontend/ui/controller_overlay.h"
-#include "services/game_action_owner.h"
+#include "services/game/game_action_owner.h"
 #include "input/controller.h"
 #include <errno.h>
 #include <stdlib.h>

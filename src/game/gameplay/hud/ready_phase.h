@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_HUD_READY_PHASE_H
 #define SSX3_NATIVE_HUD_READY_PHASE_H
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 static inline void ssx3_hud_ready_phase_advance(float *phase,float period)
 {
  enum ssx3_numeric_order order=ssx3_native_original_compare_f32(*phase,0.0f);

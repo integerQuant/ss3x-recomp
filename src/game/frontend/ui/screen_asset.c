@@ -1,5 +1,5 @@
 #include "frontend/ui/screen_asset.h"
-#include "scene/scene_refpack.h"
+#include "scene/assets/refpack.h"
 #include <stdlib.h>
 #include <string.h>
 static uint16_t u16(const unsigned char *p){return (uint16_t)(p[0]|(uint16_t)p[1]<<8);}

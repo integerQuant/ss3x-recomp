@@ -2,7 +2,7 @@
 #include "audio/streams/stream_registry.h"
 #include "audio/music/voice.h"
 #include "audio/speech/directory.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <limits.h>
 #include <stdint.h>

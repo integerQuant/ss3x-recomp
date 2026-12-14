@@ -1,5 +1,5 @@
 #include "audio/codecs/microtalk.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <limits.h>
 #include <string.h>

@@ -2,9 +2,9 @@
 #include "player/effects/effect_surface.h"
 #include "player/effects/effect_course.h"
 #include "player/state/owner.h"
-#include "physics/player_contact_physics.h"
-#include "grid/grid_actor.h"
-#include "services/renderer_numeric.h"
+#include "physics/contacts/contact_physics.h"
+#include "grid/actors/actor.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <string.h>
 static float clamp_tenth(float value)

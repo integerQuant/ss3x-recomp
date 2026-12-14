@@ -3,7 +3,7 @@
 #include "audio/process/sound_context.h"
 #include "audio/process/sound_clock.h"
 #include "audio/banks/sound_loader.h"
-#include "scripts/script_sound_effects.h"
+#include "scripts/sound/script_sound_effects.h"
 #include <stddef.h>
 #include <stdint.h>
 struct ssx3_sound_streams;struct ssx3_sound_stream;struct ssx3_native_sound_context;

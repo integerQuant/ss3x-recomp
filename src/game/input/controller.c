@@ -1,7 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "platform/common/time.h"
 #include "input/controller.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>

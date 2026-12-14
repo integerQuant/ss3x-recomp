@@ -1,7 +1,7 @@
 #ifndef SSX3_NATIVE_PLAYER_BOARD_PRESENTATION_H
 #define SSX3_NATIVE_PLAYER_BOARD_PRESENTATION_H
-#include "physics/player_board_trail.h"
-#include "physics/player_board_wake.h"
+#include "physics/board/board_trail.h"
+#include "physics/board/board_wake.h"
 #include "player/effects/color_pulse.h"
 #include <stdatomic.h>
 struct ssx3_trail_sample {

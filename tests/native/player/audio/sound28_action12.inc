@@ -1,5 +1,5 @@
 #include "audio/gameplay/sound_mode_start.h"
-#include "physics/sound_player_queue.h"
+#include "physics/sound/player_queue.h"
 #include "audio/music/song.h"
 
 static int sound28_mode_start_wait(struct player_speech_fixture *f,struct ssx3_sound_mode_start *op)

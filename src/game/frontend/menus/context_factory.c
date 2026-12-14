@@ -27,20 +27,20 @@
 #include "frontend/lodge/bragging.h"
 #include "frontend/lodge/rewards_room.h"
 #include "frontend/menus/gallery.h"
-#include "services/save_settings_context.h"
+#include "services/saves/save_settings_context.h"
 #include "frontend/menus/save_load.h"
 #include "frontend/menus/profile_context.h"
 #include <string.h>
-#include "services/autoload_context.h"
+#include "services/saves/autoload_context.h"
 #include "frontend/ui/title_context.h"
 #include "frontend/ui/preferences.h"
-#include "services/game_process_context.h"
-#include "services/game_services.h"
+#include "services/process/game_process_context.h"
+#include "services/game/game_services.h"
 #include "frontend/loading/pre_frontend.h"
 #include "frontend/loading/pre_game.h"
-#include "services/startup_states.h"
-#include "services/process_startup.h"
-#include "services/process_callbacks.h"
+#include "services/startup/startup_states.h"
+#include "services/process/process_startup.h"
+#include "services/process/process_callbacks.h"
 #include <errno.h>
 static int admission(struct ssx3_native_first_state *frontend,struct ssx3_ui_context *caller,
  struct ssx3_ui_context **out,int *error)

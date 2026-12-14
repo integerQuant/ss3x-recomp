@@ -3,10 +3,10 @@
 #include "gameplay/hud/font_wrap.h"
 #include "gameplay/session/owner.h"
 #include "gameplay/views/layout.h"
-#include "rendering/font_resource.h"
-#include "rendering/font_measure.h"
-#include "rendering/renderer_internal.h"
-#include "services/renderer_numeric.h"
+#include "rendering/fonts/font_resource.h"
+#include "rendering/fonts/font_measure.h"
+#include "rendering/renderer/internal.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <stdint.h>
 #include <string.h>

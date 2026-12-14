@@ -4,7 +4,7 @@
 
 ## Immutable trail commands
 
-[Board-trail submission](../../../src/game/physics/player_board_trail_draw.c)
+[Board-trail submission](../../../src/game/physics/board/board_trail_draw.c)
 previously retained mutable Player backing. Later per-view fading, index rebuilds,
 reset or emission could change already queued geometry. Each draw now copies its
 positions, colors, coordinates and selected index lists once; its actual passes
@@ -100,7 +100,7 @@ interpolate, rotations use normalized shortest-arc spherical interpolation, and
 the original affine builder plus captured row scales produces matrices. Unknown
 weight cells are never read. Sampled publications have their own kind and zero
 Scene generations; they neither mutate physics nor claim a simulation update.
-The [presentation clock](../../../src/game/services/fixed_clock.c) reads
+The [presentation clock](../../../src/game/services/process/fixed_clock.c) reads
 a copy of the physics clock. It uses active time since the pause-adjusted origin
 for both the fractional phase and the absolute render deadline. Missed render
 slots coalesce. Overdue physics takes priority and retains its full debt.
@@ -133,7 +133,7 @@ The sampled shadow uses both feet and the six bound bones. The first visible
 view captures a target and retains it for the second view. Command and view
 loans remain independent. Release the frame on the Source actor on abandonment.
 
-[Scene submission](../../../src/game/rendering/gameplay_scene_draw.c)
+[Scene submission](../../../src/game/rendering/frames/gameplay_scene_draw.c)
 captures the committed cameras, viewports and controller selectors before
 submitting either view. Audio continuation runs after visual submission at
 the original boundary. A retry resumes the pending audio stage with the

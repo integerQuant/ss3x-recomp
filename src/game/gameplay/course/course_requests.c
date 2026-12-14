@@ -5,8 +5,8 @@
 #include "gameplay/world/sky.h"
 #include "gameplay/states/state_transition.h"
 #include "player/effects/effect_course.h"
-#include "grid/grid_sections.h"
-#include "scene/scene_light_palette.h"
+#include "grid/world/sections.h"
+#include "scene/lighting/palette.h"
 #include <errno.h>
 #include <stddef.h>
 #include <string.h>

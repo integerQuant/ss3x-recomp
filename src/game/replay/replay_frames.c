@@ -1,6 +1,6 @@
 #include "replay/replay_frames.h"
-#include "scripts/wscript_program.h"
-#include "grid/grid_record12.h"
+#include "scripts/world/program.h"
+#include "grid/resources/record12.h"
 #include <errno.h>
 #include <limits.h>
 #include <stdlib.h>

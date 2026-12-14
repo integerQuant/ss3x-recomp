@@ -14,7 +14,7 @@ and the six-word gameplay RNG state. Each record contains its actual control cou
 and quantized byte values. Bounds and complete record boundaries are checked before
 publication. No saved Xbox object layout remains in the runtime representation.
 
-[The packed decoder](../../../src/game/scene/huffman_pack.c) implements the
+[The packed decoder](../../../src/game/scene/assets/huffman_pack.c) implements the
 original canonical Huffman table, symbol permutation, literal/repeat/end escapes
 and both delta variants. It bounds input, output, table sizes and repetitions.
 

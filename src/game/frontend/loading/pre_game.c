@@ -1,11 +1,11 @@
 #include "frontend/loading/pre_game.h"
 #include "frontend/loading/game.h"
-#include "services/startup_states.h"
-#include "services/process_startup.h"
+#include "services/startup/startup_states.h"
+#include "services/process/process_startup.h"
 #include "frontend/startup/owner.h"
-#include "services/game_configuration.h"
-#include "services/game_services.h"
-#include "services/renderer_numeric.h"
+#include "services/game/game_configuration.h"
+#include "services/game/game_services.h"
+#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <stddef.h>
 #include <stdlib.h>

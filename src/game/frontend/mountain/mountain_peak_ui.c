@@ -4,7 +4,7 @@
 #include "frontend/riders/character_rewards.h"
 #include "frontend/riders/character_process.h"
 #include "frontend/mountain/map.h"
-#include "services/game_services.h"
+#include "services/game/game_services.h"
 #include "frontend/ui/locale.h"
 #include "frontend/ui/engine.h"
 #include "frontend/ui/object.h"

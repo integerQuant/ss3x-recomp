@@ -2,7 +2,7 @@
 #include "frontend/riders/character_setup.h"
 #include "frontend/menus/context_factory.h"
 #include "frontend/startup/owner.h"
-#include "services/game_services.h"
+#include "services/game/game_services.h"
 #include "frontend/riders/character_process.h"
 #include "frontend/ui/context_registration.h"
 #include "frontend/ui/screen.h"
@@ -12,8 +12,8 @@
 #include "frontend/ui/text.h"
 #include "frontend/ui/text_list.h"
 #include "frontend/ui/render.h"
-#include "rendering/renderer_process.h"
-#include "rendering/renderer_frame.h"
+#include "rendering/startup/process.h"
+#include "rendering/frames/frame.h"
 #include <errno.h>
 #include <stdio.h>
 int ssx3_test_fe_wait_active(struct ssx3_native_first_state *,struct ssx3_ui_context *);

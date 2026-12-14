@@ -1,7 +1,7 @@
 #include "audio/gameplay/sound_player_stop.h"
 #include "audio/process/sound_process.h"
 #include "audio/gameplay/sound_gameplay_begin_tail.h"
-#include "services/process_callbacks.h"
+#include "services/process/process_callbacks.h"
 #include <errno.h>
 
 void ssx3_sound_player_attach(struct ssx3_native_sound_context *sound,struct ssx3_player *player)

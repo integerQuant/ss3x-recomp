@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_FE_VIDEO_LAYOUT_H
 #define SSX3_NATIVE_FE_VIDEO_LAYOUT_H
-#include "rendering/widescreen.h"
+#include "rendering/display/widescreen.h"
 #include "frontend/menus/menu_layout.h"
 struct ssx3_fe_video_layout {
  float left,right,value_x,help_x,help_width,button_x,label_x,row_scale,pitch;

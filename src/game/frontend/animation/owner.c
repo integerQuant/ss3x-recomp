@@ -2,7 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <errno.h>
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 int ssx3_menu_animation_list_fade(struct ssx3_menu_animation_owner *o,unsigned list,float duration)
 {
  if(!o||!o->lists||list>=6)return EINVAL;

@@ -20,7 +20,7 @@ never copies an opaque owner pointer. Failed preparation retains old targets and
 any partial candidate until genuine cleanup. Legacy destructive reset is excluded
 while replacement is active.
 
-[The renderer callback](../../../src/game/rendering/renderer_targets.c) runs on
+[The renderer callback](../../../src/game/rendering/buffers/targets.c) runs on
 Source through the existing MAIN image rendezvous. It releases only the named
 default front/back/depth bindings, cache entries and captured-frame ownership,
 then adopts the selected bundle and verifies all dimensions. Real GPU clears
@@ -71,7 +71,7 @@ the presenter fits the chosen image with bars when output has a different aspect
 Apply uses the same real target replacement and 15-second Keep/Revert transaction.
 Auto and ultrawide remain open.
 
-[Camera setup](../../../src/game/rendering/camera.c) preserves the original
+[Camera setup](../../../src/game/rendering/scene/camera.c) preserves the original
 4:3 arithmetic. Wider default-target perspectives retain vertical framing and
 original FOV/border corrections while extending horizontal view. The real projection
 feeds frustum/box/sphere culling and occlusion; lens markers use corresponding screen

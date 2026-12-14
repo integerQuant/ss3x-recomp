@@ -1,7 +1,7 @@
 #ifndef SSX3_NATIVE_FE_GALLERY_IMAGES_H
 #define SSX3_NATIVE_FE_GALLERY_IMAGES_H
-#include "scene/scene_asset_owner.h"
-#include "rendering/texture_table.h"
+#include "scene/assets/owner.h"
+#include "rendering/textures/texture_table.h"
 struct ssx3_gallery_image {char key[5];int32_t selector;};
 struct ssx3_fe_gallery_images {
  struct ssx3_scene_asset_manager *manager;struct ssx3_renderer *renderer;

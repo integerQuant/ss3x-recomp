@@ -1,8 +1,8 @@
 #include "frontend/scenes/actor.h"
 #include "frontend/scenes/lighting.h"
-#include "rendering/renderer_internal.h"
-#include "rendering/renderer_owner.h"
-#include "scene/mesh_hierarchy_asset.h"
+#include "rendering/renderer/internal.h"
+#include "rendering/renderer/owner.h"
+#include "scene/mesh/hierarchy_asset.h"
 #include <string.h>
 
 static const char *actor_palette_name(int32_t type,uint8_t alternate)

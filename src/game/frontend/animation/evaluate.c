@@ -1,5 +1,5 @@
 #include "frontend/animation/evaluate.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <string.h>
 /* 20EAF0: each division and candidate weight has the original F32 store. */
 static float channel_weight(const struct ssx3_menu_animation_node *node,unsigned i)

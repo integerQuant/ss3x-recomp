@@ -8,11 +8,11 @@
 #include "frontend/ui/locale.h"
 #include "frontend/ui/engine.h"
 #include "frontend/ui/sprite.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include "frontend/mountain/map.h"
-#include "services/game_services.h"
-#include "services/game_mode.h"
-#include "services/game_configuration.h"
+#include "services/game/game_services.h"
+#include "services/modes/game_mode.h"
+#include "services/game/game_configuration.h"
 #include "frontend/riders/character_process.h"
 #include <string.h>
 #include <errno.h>

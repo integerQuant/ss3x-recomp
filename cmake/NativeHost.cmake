@@ -23,9 +23,9 @@ else()
 endif()
 
 add_library(ssx3_native_numeric STATIC
-  "${SSX3_NATIVE_GAME_DIR}/services/renderer_numeric.c"
-  "${SSX3_NATIVE_GAME_DIR}/services/game_exp.c"
-  "${SSX3_NATIVE_GAME_DIR}/services/sound_effect_transcend.c")
+  "${SSX3_NATIVE_GAME_DIR}/services/numeric/renderer_numeric.c"
+  "${SSX3_NATIVE_GAME_DIR}/services/numeric/game_exp.c"
+  "${SSX3_NATIVE_GAME_DIR}/services/numeric/sound_effect_transcend.c")
 target_include_directories(ssx3_native_numeric PUBLIC "${SSX3_NATIVE_GAME_DIR}" "${SSX3_SOURCE_DIR}")
 target_link_libraries(ssx3_native_numeric PUBLIC ssx3_native_host_options)
 
@@ -37,14 +37,14 @@ add_library(ssx3_native_host STATIC
   "${SSX3_PLATFORM_DIR}/common/graphics_jobs.c"
   "${SSX3_PLATFORM_DIR}/common/thread.c"
   "${SSX3_PLATFORM_DIR}/${_host_time}"
-  "${SSX3_NATIVE_GAME_DIR}/services/actor.c"
-  "${SSX3_NATIVE_GAME_DIR}/services/engine_tick.c"
-  "${SSX3_NATIVE_GAME_DIR}/services/execution_manager.c"
-  "${SSX3_NATIVE_GAME_DIR}/services/fixed_clock.c"
-  "${SSX3_NATIVE_GAME_DIR}/services/game_scheduler.c"
-  "${SSX3_NATIVE_GAME_DIR}/services/grid_capacity.c"
-  "${SSX3_NATIVE_GAME_DIR}/services/process_callbacks.c"
-  "${SSX3_NATIVE_GAME_DIR}/services/timer_service.c")
+  "${SSX3_NATIVE_GAME_DIR}/services/process/actor.c"
+  "${SSX3_NATIVE_GAME_DIR}/services/process/engine_tick.c"
+  "${SSX3_NATIVE_GAME_DIR}/services/process/execution_manager.c"
+  "${SSX3_NATIVE_GAME_DIR}/services/process/fixed_clock.c"
+  "${SSX3_NATIVE_GAME_DIR}/services/process/game_scheduler.c"
+  "${SSX3_NATIVE_GAME_DIR}/services/process/grid_capacity.c"
+  "${SSX3_NATIVE_GAME_DIR}/services/process/process_callbacks.c"
+  "${SSX3_NATIVE_GAME_DIR}/services/process/timer_service.c")
 target_link_libraries(ssx3_native_host PUBLIC ssx3_native_numeric)
 
 if(BUILD_TESTING)

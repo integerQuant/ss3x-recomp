@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_INPUT_ENGINE_H
 #define SSX3_NATIVE_INPUT_ENGINE_H
-#include "services/engine_tick.h"
+#include "services/process/engine_tick.h"
 #include <pthread.h>
 #include <stdatomic.h>
 #include "input/replay_input.h"

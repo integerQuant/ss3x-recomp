@@ -25,12 +25,12 @@ int ssx3_mountain_trophy_image(struct ssx3_ui_object *object,struct ssx3_mountai
 }
 
 #include "frontend/ui/first_state_context.h"
-#include "services/game_services.h"
-#include "services/game_configuration.h"
+#include "services/game/game_services.h"
+#include "services/game/game_configuration.h"
 #include "frontend/ui/engine.h"
 #include "frontend/ui/locale.h"
 #include "frontend/ui/text.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <stdio.h>
 #include <string.h>
 static int format(struct ssx3_ui_object *object,struct ssx3_ui_engine *engine,struct ssx3_ui_text_globals *globals,

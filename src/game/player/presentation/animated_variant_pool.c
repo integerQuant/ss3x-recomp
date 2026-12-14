@@ -1,5 +1,5 @@
 #include "player/presentation/animated_variant_pool.h"
-#include "rendering/renderer_internal.h"
+#include "rendering/renderer/internal.h"
 #include <stdlib.h>
 #include <string.h>
 static float float_bits(uint32_t bits)

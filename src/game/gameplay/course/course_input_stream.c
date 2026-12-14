@@ -1,7 +1,7 @@
 #include "gameplay/course/course_input_stream.h"
-#include "scene/huffman_pack.h"
+#include "scene/assets/huffman_pack.h"
 #include "input/input_consumer.h"
-#include "services/renderer_numeric.h"
+#include "services/numeric/renderer_numeric.h"
 #include <stdlib.h>
 #include <string.h>
 #include <errno.h>

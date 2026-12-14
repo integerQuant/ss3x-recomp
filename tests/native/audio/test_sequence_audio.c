@@ -1,16 +1,16 @@
 /* Real Source callback, sequence player, file stream, audio worker and mixer.
  * The enclosing process fixture supplies its actual scheduler and file actor. */
-#include "services/async_file_load.h"
+#include "services/io/async_file_load.h"
 #include "audio/process/event.h"
 #include "audio/device/buffers.h"
 #include "audio/device/engine.h"
 #include <time.h>
 #include "audio/device/output_owner.h"
 #include "audio/streams/stream_registry.h"
-#include "services/game_scheduler.h"
+#include "services/process/game_scheduler.h"
 #include "audio/streams/high_stream.h"
 #include "audio/music/voice.h"
-#include "services/process_exit_callbacks.h"
+#include "services/process/process_exit_callbacks.h"
 #include "audio/device/sound_device.h"
 #include "audio/process/sound_process.h"
 #include "audio/sequence/sound_sequence.h"

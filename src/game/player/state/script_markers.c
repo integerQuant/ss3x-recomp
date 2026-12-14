@@ -1,5 +1,5 @@
 #include "player/state/script_markers.h"
-#include "physics/ai_paths.h"
+#include "physics/routes/ai_paths.h"
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
