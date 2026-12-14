@@ -28,7 +28,8 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] N4c — [Desktop presentation](Known%20behavior.md#remix-presentation) and Remix controller pack checked at 1920 × 1080 with fresh settings. Both control layouts and character selection reached.
 - [ ] N4d — Check saved display changes, fractional GPU scaling, 4∶3 edges and other aspect ratios.
 - [x] N4e — [Remix v0.2](Native%20installation.md#remix-v0) decoded 70 pages offline. Confirmed 8× mountain, orange 3, wordmark and final controller guides at 1920 × 1080.
-- [ ] N4f — Review the three SVG proposals, obtain a higher-resolution icy title source and qualify the remaining placements under N4.
+- [x] N4f — [Remix v0.3](Native%20installation.md#remix-v0) includes all review designs and a higher-resolution icy title. Checked the 79 sheets offline and widescreen frontend at 1920 × 1080.
+- [ ] N4g — Get artist review of the generated title, proposals and alternate designs. Check remaining placements in use under [P2](Port%20backlog.md#native-pc-presentation).
 
 See [native installation](Native%20installation.md) for usage and evidence limits.
 

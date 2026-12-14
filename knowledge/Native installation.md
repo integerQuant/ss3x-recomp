@@ -30,7 +30,7 @@ The AI defaults are numeric. Other tables mix scores with names, events with tex
 ## Remix v0
 
 Place the private `mods/remix/` folder beside a matching executable. Pass
-`--remix` for prebuilt 4× PNGs or `--classic` to bypass replacement artwork.
+`--remix` for prebuilt PNGs or `--classic` to bypass replacement artwork.
 Without either flag, existing startup and font overrides work as before.
 Remix uses original font metrics and keeps separate startup image overrides.
 Selection lasts for the process. The in-game switch and preference remain open.
@@ -65,11 +65,17 @@ and premultiplied alpha. Other vectors retain the 8× to 4× path.
 | Orange 3 | 1448 × 1304 | 3 |
 | White wordmark | 728 × 344 | 3 |
 
-The separate 511 × 347 icy title PNG matches the original pixels. A sharper
-version needs a new source. The preview covers 174 UI entries at 427 placements
-on 23 pages, 238 glyphs and 45 sky textures. Interpolate retained original
-sprites within their own rectangles on mixed pages. The supplied controller
-PNG needs its own alpha cutoff to remove residual background between the grips.
+The v0.3 preview uses a 1522 × 1033 transparent ImageGen edit of the supplied
+511 × 347 icy title, fitted into the 2044 × 1388 slot. The 171 completed
+entries, 43 review designs and title occupy 490 placements on 29 UI pages.
+Review designs still need artist approval. Three alternate pages offer the
+other Toys and Glass designs. Two glyph sheets cover 238 glyphs. The supplied
+HUD examples illustrate combinations of individual sprites. The 45 sky
+textures include five caps. The main set totals 308 MiB if decoded together.
+
+Interpolate retained original sprites within their own rectangles on mixed pages.
+The supplied controller PNG needs its own alpha cutoff to remove residual
+background between the grips.
 
 For adjusted callouts put `<sha256>.guides` beside the UI PNG. Hash the decoded
 RGBA8 page in row order. The eight-byte header contains ASCII `SSXG` and a
@@ -79,12 +85,14 @@ order. Offsets are in local UI units before scaling. The texture owner accepts
 up to 64 distinct records. Missing or malformed files leave the original guides
 in place. Classic skips the replacement pages and their guides.
 
-The offline loader decoded all 70 sheets with matching RGBA hashes and
-rejected missing, malformed and incorrectly sized replacements. The v0.2
-desktop frontend opened both fonts, seven UI pages and the matching guide
-file. Captures at 1920 × 1080 cover the menu mountain, both corner elements
-and the final controller guides. Only the frontend used the new pages in
-this pass.
+The offline loader decoded all 76 main and three alternate sheets with
+matching RGBA hashes. Missing, malformed and incorrectly sized replacements
+fell back to original art. The v0.3 desktop frontend opened both fonts, nine
+UI pages and the matching guide file. The 1920 × 1080 check covered the icy
+title, [widescreen menus](HUD%20and%20frontend.md#widescreen-menus), Default
+controller settings and character selection. Alternate designs were checked
+offline only.
+
 The first 1280 × 960 pass reached event selection. A fresh 1920 × 1080
 pass covered Default and Pro controller settings and character selection.
 See [presentation corrections](Known%20behavior.md#remix-presentation).

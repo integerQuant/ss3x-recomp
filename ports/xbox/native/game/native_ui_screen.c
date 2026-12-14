@@ -230,19 +230,44 @@ void ssx3_ui_screen_update(struct ssx3_ui_screen *s,uint32_t frame)
  for(struct ssx3_ui_object *o=s->first;o;o=o->next)ssx3_ui_node_update(o,frame);
  ssx3_ui_object_update(&s->root,frame);
 }
+const struct ssx3_ui_object *ssx3_ui_screen_badge(const struct ssx3_ui_screen *s)
+{
+ if(!s||!ssx3_ui_graph_find(&s->graph,0x0b626874))return NULL;
+ const struct ssx3_ui_object *o=ssx3_ui_graph_find(&s->graph,0x06884d63);
+ if(!o)o=ssx3_ui_graph_find(&s->graph,0x0d27e835);
+ if(!o||!(o->flags&0x40u)||!o->definition||o->definition->node_kind!=1||
+    !o->parent||o->position[1]>-40.0f||o->parameters[0]<=0.0f||o->parameters[1]<=0.0f)return NULL;
+ if(o->parent!=&s->root&&o->parent->identifier!=0x0a7f2263)return NULL;
+ const struct ssx3_ui_sprite *sprite=(const struct ssx3_ui_sprite *)o;
+ return sprite->texture&&sprite->texture->identifier==0x007af8b5?o:NULL;
+}
+int ssx3_ui_screen_heading(const struct ssx3_ui_object *o)
+{
+ return o&&o->definition&&o->definition->node_kind==7&&o->position[0]>=65.0f&&
+  o->position[0]<=68.0f&&o->position[1]>=42.0f&&o->position[1]<=43.0f;
+}
 void ssx3_ui_screen_draw(struct ssx3_ui_screen *s,struct ssx3_renderer *r,
  struct ssx3_command_banks *banks,float parent_x,float parent_y)
 {
+ float margin=ssx3_fe_menu_margin(r);
+ const struct ssx3_ui_object *badge=margin>0.0f?ssx3_ui_screen_badge(s):NULL;
  for(struct ssx3_ui_object *o=s->first;o;o=o->next){
   if(o->flags&0x40u){
    float y=ssx3_native_original_add_f32(parent_y,s->root.position[1]);
    float x=ssx3_native_original_add_f32(parent_x,s->root.position[0]);
-   float margin=ssx3_fe_menu_margin(r);
    if(margin>0.0f){
     float move=ssx3_fe_menu_offset(s->asset_id,o->identifier,margin);
-    if(!move&&o->definition&&o->definition->node_kind==7&&
-       o->position[0]>=65.0f&&o->position[0]<=68.0f&&o->position[1]>=42.0f&&o->position[1]<=43.0f&&
-       ssx3_ui_graph_find(&s->graph,0x0b626874))move=ssx3_fe_menu_left(margin);
+    if(ssx3_ui_screen_heading(o)&&ssx3_ui_graph_find(&s->graph,0x0b626874))
+     move=ssx3_fe_menu_heading(margin,badge!=NULL);
+    if(o==badge){
+     float sx=o->scale[0],sy=o->scale[1];
+     struct ssx3_fe_badge_layout box=ssx3_fe_menu_badge(margin);
+     o->scale[0]=box.width/o->parameters[0];o->scale[1]=box.height/o->parameters[1];
+     o->node_ops->draw(o,r,banks,x+box.x-o->position[0],y+box.y-o->position[1]);
+     o->scale[0]=sx;o->scale[1]=sy;
+     if(ssx3_renderer_has_error(r))return;
+     continue;
+    }
     if(!move&&(o->identifier==0x03253174||o->identifier==0x03277174)&&
        o->position[0]>=45.0f&&o->position[0]<=50.0f&&o->position[1]==400.0f)
      move=ssx3_fe_menu_left(margin)*0.76f;

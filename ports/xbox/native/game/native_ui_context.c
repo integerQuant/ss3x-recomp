@@ -26,19 +26,25 @@ float ssx3_fe_menu_margin(const struct ssx3_renderer *r)
 
 struct menu_row {
  struct ssx3_ui_object *object;
- float y,sx,sy;
+ float y,sx,sy,x;
 };
+static float row_gap(const struct ssx3_ui_screen *s,float margin)
+{
+ return margin*(s&&s->asset_id==UINT32_C(0x08065fde)?0.09f:0.06f);
+}
 static struct menu_row place_row(struct ssx3_ui_object *object,unsigned index,float margin)
 {
- struct menu_row saved={object,object->position[1],object->scale[0],object->scale[1]};
+ struct menu_row saved={object,object->position[1],object->scale[0],object->scale[1],object->position[0]};
  float scale=1.0f+margin*0.00065f;
- object->position[1]+=index*margin*0.06f;
+ if(margin>0.0f&&object->screen&&object->screen->asset_id==UINT32_C(0x08065fde))
+  object->position[0]+=margin*0.064f;
+ object->position[1]+=index*row_gap(object->screen,margin);
  object->scale[0]*=scale;object->scale[1]*=scale;
  return saved;
 }
 static void restore_row(struct menu_row row)
 {
- row.object->position[1]=row.y;
+ row.object->position[0]=row.x;row.object->position[1]=row.y;
  row.object->scale[0]=row.sx;row.object->scale[1]=row.sy;
 }
 int ssx3_fe_menu_row_bounds(struct ssx3_ui_object *object,unsigned index,const struct ssx3_renderer *r,float bounds[4])
@@ -63,14 +69,13 @@ static void draw_menu(struct ssx3_ui_screen *s,struct ssx3_renderer *r,struct ss
   ssx3_ui_screen_draw(s,r,banks,0.0f,0.0f);return;
  }
  struct ssx3_ui_menu *menu=(struct ssx3_ui_menu *)node;
- struct menu_row rows[8],focus={bar,bar->position[1],bar->scale[0],bar->scale[1]};
+ struct menu_row rows[8],focus={bar,bar->position[1],bar->scale[0],bar->scale[1],bar->position[0]};
  unsigned count=0;
  for(struct ssx3_ui_object *row=menu->group.first;row;row=row->next){
   if(count==8||!ssx3_ui_text_is(row)){count=0;break;}
   rows[count++].object=row;
  }
- float gap=margin*0.06f;
- float left=bar->position[0];
+ float gap=row_gap(s,margin);
  for(unsigned i=0;i<count;i++){
   rows[i]=place_row(rows[i].object,i,margin);
   if(rows[i].object==menu->selected){
@@ -86,7 +91,6 @@ static void draw_menu(struct ssx3_ui_screen *s,struct ssx3_renderer *r,struct ss
   }
  }
  ssx3_ui_screen_draw(s,r,banks,0.0f,0.0f);
- bar->position[0]=left;
  restore_row(focus);
  for(unsigned i=0;i<count;i++)restore_row(rows[i]);
 }

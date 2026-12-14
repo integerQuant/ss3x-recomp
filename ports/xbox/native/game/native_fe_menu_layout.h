@@ -4,6 +4,11 @@
 
 static inline float ssx3_fe_menu_left(float margin){return -0.86f*margin;}
 static inline float ssx3_fe_menu_right(float margin){return 0.92f*margin;}
+struct ssx3_fe_badge_layout {float x,y,width,height;};
+static inline struct ssx3_fe_badge_layout ssx3_fe_menu_badge(float margin)
+{return (struct ssx3_fe_badge_layout){ssx3_fe_menu_left(margin)+22.0f,13.0f,54.0f,48.0f};}
+static inline float ssx3_fe_menu_heading(float margin,int badge)
+{return ssx3_fe_menu_left(margin)+(badge&&margin>0.0f?40.0f:0.0f);}
 static inline float ssx3_fe_menu_split(float margin){return 0.39f*margin;}
 
 static inline float ssx3_fe_menu_offset(uint32_t screen,uint32_t node,float margin)

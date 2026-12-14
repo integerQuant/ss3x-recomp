@@ -48,6 +48,12 @@ moves the selector arrows with the values. Settings uses its own measured
 columns. Actions retain their authored geometry between draws. The original
 4:3 positions are unchanged.
 
+The shared widescreen header fits the orange 3 above the character guides
+and places the heading beside it. The divider starts after the measured
+label and stops before the right wordmark. The main menu adds row spacing
+and a left inset. [Row layout](../ports/xbox/native/game/native_ui_context.c)
+uses the same placement for drawing and pointer bounds.
+
 Pause moves the icon strip and list together, widens the help backing and
 places the prompts toward the right. Pause Options separates labels from
 values and keeps arrows with the controls. These changes have source and

@@ -41,7 +41,8 @@ Follow the [installation checklist](Work%20checklist.md#native-installation). Ke
 
 - [ ] P2 — **Partial.** [Remix v0](Native%20installation.md#remix-v0) loads
   [UI atlases](HUD%20and%20frontend.md#original-ui-texture-exports), fonts
-  and skies at launch. Compare both styles on desktop and Deck. Check repeated
+  and skies at launch. Review the generated title, proposals and alternate
+  Toys and Glass designs. Compare both styles on desktop and Deck. Check repeated
   transitions, SU coverage, edge filtering, sky joins, memory and retirement.
   Add live switching with confirmed persistence and recovery.
 
