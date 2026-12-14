@@ -65,16 +65,18 @@ layout was inspected only on the English 1920 × 1080 Remix frontend.
 
 The [pause menu](../ports/xbox/native/game/native_gameplay_choice.c) uses
 animated geometry for its original action icons. With the optional
-[Remix sheet](Native%20installation.md#remix-v0), the same menu draws a
-row and icon for each live command. Selection turns the icon orange.
-The five to seven rows share a fixed height. The widescreen header reaches
-the edge, and the footer keeps the diagonal button arrangement.
+[Remix sheet](Native%20installation.md#remix-v0), only the active command
+icons are replaced. Selection turns the icon orange. Both styles keep the
+original sliding panel and labels. The five to seven actions stay 40 units
+apart. The panel and list shift left by the full widescreen margin, keeping
+the same distance from the edge as at 4:3. The footer keeps the diagonal
+button arrangement.
 
 [Pause Options](../ports/xbox/native/game/native_gameplay_pause_options.c)
 keeps the arrows with the controls. Solo play uses a single localized camera
 label and skips the second selector. Split-screen uses player numbers.
 
-The 1920 × 1080 English Remix preview covered all five Snow Jam highlights,
+The 1920 × 1080 English v0.6 preview covered all five Snow Jam highlights,
 Options, moving directly from Camera to Music/MC volume, and returning to
 the race. The final build removed a pre-animation positioning change that
 had no visible effect. Only the build was checked after that cleanup.

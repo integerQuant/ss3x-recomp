@@ -87,7 +87,8 @@ Remix v0.6 adds a private pause sheet at
 `Artwork/Pause.svg` at 4096 × 2048 and downsample with premultiplied alpha
 to 2048 × 1024. The top two rows contain eight 256-pixel tiles each for
 normal and selected actions. The lower rows each start with a 1536 × 256
-background. The preview now has 77 main sheets. Classic and packs without
+background retained for v0.6 compatibility. The v0.7 preview reads only
+the top two rows and still has 77 main sheets. Classic and packs without
 this page retain the original animated icons.
 
 For adjusted callouts put `<sha256>.guides` beside the UI PNG. Hash the decoded

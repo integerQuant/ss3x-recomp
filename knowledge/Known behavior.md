@@ -7,6 +7,12 @@ still requires investigation before removing its guard.
 
 ## Remix presentation
 
+The original [pause panel](HUD%20and%20frontend.md#widescreen-menus) reaches
+the left edge at 4:3. The early widescreen offset left a gap, and Remix v0.6
+replaced the panel with individual bars. The v0.7 layout restores the panel
+and anchors it together with the action list. The [layout test](../ports/xbox/native/tests/test_video_preferences.c)
+checked both offsets at 4:3, 16:10 and 16:9. Live appearance remains open.
+
 The initial desktop launch stalled during a change from the default render
 size to the desktop size. A fresh installation now uses the validated desktop
 extent for all three graphics owners at startup. During later target changes,

@@ -65,7 +65,7 @@ struct choice_context {
  struct ssx3_ui_screen *screen;
  unsigned kind,stage,close_stage,viewport_resume,hud_inhibited,pda_owned,positive,action_stage,pause_variant,pause_count;
  unsigned retiring;struct ssx3_sound_cancel_outcome retire_out;
- unsigned pause_commands[8];
+ unsigned pause_commands[8];uint32_t pause_group_ids[8];
  int32_t action_event,action_course;int action_error,pause_cue_error;float mail_alpha,mail_delta;uint8_t allowed[14],icon_dirty,pause_committed;
  struct ssx3_ui_event *icon_event;
  struct ssx3_ui_menu *pending_menu;struct ssx3_ui_object *pending_item,*pending_selected;
@@ -261,7 +261,8 @@ static int choice_transition(struct ssx3_ui_context *b,int requested,int *done,i
  s->icon_dirty=0;char name[64];for(unsigned i=0;i<14;i++){int n=snprintf(name,sizeof name,"%s group",pause_icons[i]);if(n<0||(size_t)n>=sizeof name){*error=EOVERFLOW;return 0;}
   struct ssx3_ui_object *o=ssx3_ui_graph_find(&s->screen->graph,ssx3_ui_name_id(name));if(o)ssx3_ui_object_set_visible(o,0);}
  for(unsigned i=0;i<s->pause_count;i++){int n=snprintf(name,sizeof name,"%s group",pause_icons[s->pause_commands[i]]);if(n<0||(size_t)n>=sizeof name){*error=EOVERFLOW;return 0;}
-  struct ssx3_ui_object *o=ssx3_ui_graph_find(&s->screen->graph,ssx3_ui_name_id(name));if(o){ssx3_ui_object_set_visible(o,1);o->position[0]=0;o->position[1]=(float)(i*40);o->position[2]=0;}}
+  s->pause_group_ids[i]=ssx3_ui_name_id(name);
+  struct ssx3_ui_object *o=ssx3_ui_graph_find(&s->screen->graph,s->pause_group_ids[i]);if(o){ssx3_ui_object_set_visible(o,1);o->position[0]=0;o->position[1]=(float)(i*40);o->position[2]=0;}}
  return 1;
 }
 static int choice_apply(struct ssx3_ui_context *b,int requested,int *error)
@@ -610,18 +611,19 @@ static int choice_mail_draw(struct choice_context *s,struct ssx3_renderer *rende
  if(object)object->color[0]=alpha;return 0;
 }
 static void pause_tile(struct ssx3_renderer *r,struct ssx3_command_banks *banks,
- int32_t selector,unsigned col,unsigned row,float x,float y,float width,float height,float alpha)
+ int32_t selector,unsigned col,unsigned row,float x,float y,float alpha)
 {
  float u=col*0.125f,v=row*0.25f;
  struct ssx3_ui_texture_element texture={.texture_selector=selector,
-  .coordinate={v,u,u+(row<2?0.125f:0.75f),v+0.25f}};
+  .coordinate={v,u,u+0.125f,v+0.25f}};
  struct ssx3_ui_sprite sprite={0};
  ssx3_ui_sprite_construct(&sprite,(const float[3]){0});
  sprite.texture=&texture;
  struct ssx3_ui_object *o=&sprite.object;
- o->flags=(o->flags&~0x1f00u)|((row<2?12u:9u)<<8);
- o->parameters[0]=width;o->parameters[1]=height;o->color[0]=alpha;
- o->node_ops->draw(o,r,banks,x,y);
+ o->flags=(o->flags&~0x1f00u)|(12u<<8);
+ const float size=37.0f;
+ o->parameters[0]=o->parameters[1]=size;o->color[0]=alpha;
+ o->node_ops->draw(o,r,banks,x-size*0.5f,y-size*0.5f);
 }
 static void pause_draw(struct choice_context *s,struct ssx3_renderer *r,struct ssx3_command_banks *banks)
 {
@@ -629,52 +631,38 @@ static void pause_draw(struct choice_context *s,struct ssx3_renderer *r,struct s
  struct ssx3_ui_screen *screen=s->screen;
  struct ssx3_ui_object *node=ssx3_ui_graph_find(&screen->graph,ssx3_ui_name_id("Menu"));
  struct ssx3_ui_object *rail=ssx3_ui_graph_find(&screen->graph,0x064e4980);
- if(atlas<0||!node||!node->definition||node->definition->node_kind!=3||!rail||
+ if(atlas<0||!node||!node->definition||node->definition->node_kind!=3||!rail||s->icon_dirty||
     !(rail->flags&node->flags&screen->root.flags&0x40u)||!s->pause_count||s->pause_count>8){
   ssx3_fe_ui_context_draw_screens(&s->base,r,banks);return;
  }
  struct ssx3_ui_menu *menu=(struct ssx3_ui_menu *)node;
- struct ssx3_ui_object *items[8],*item=menu->group.first;
+ struct ssx3_ui_object *items[8],*icons[8],*item=menu->group.first;
  for(unsigned i=0;i<s->pause_count;i++,item=item->next){
-  if(!ssx3_ui_text_is(item)||item->command!=s->pause_commands[i]||item->command>=14){
+  icons[i]=ssx3_ui_graph_find(&screen->graph,s->pause_group_ids[i]);
+  if(!icons[i]||icons[i]->parent!=rail||!ssx3_ui_text_is(item)||
+     item->command!=s->pause_commands[i]||item->command>=14){
    ssx3_fe_ui_context_draw_screens(&s->base,r,banks);return;
   }
   items[i]=item;
  }
  static const unsigned tile[14]={6,0,1,3,2,4,4,1,4,4,5,6,7,4};
- float margin=ssx3_fe_menu_margin(r);
- float pitch=260.0f/s->pause_count;
- float size=pitch<43.0f?pitch-6.0f:37.0f;
- float move=ssx3_fe_menu_offset(screen->asset_id,node->identifier,margin);
- float x=screen->root.position[0]+node->position[0]+move-60.0f-0.12f*margin;
- float y=screen->root.position[1]+node->position[1];
- float original[8][4];
- unsigned flags=rail->flags;rail->flags&=~0x40u;
+ float move=ssx3_fe_menu_offset(screen->asset_id,rail->identifier,ssx3_fe_menu_margin(r));
+ float x=screen->root.position[0]+rail->position[0]+move+6.0f;
+ float y=screen->root.position[1]+rail->position[1];
+ uint32_t flags[8];
  for(unsigned i=0;i<s->pause_count;i++){
-  struct ssx3_ui_object *o=items[i];
-  original[i][0]=o->position[0];original[i][1]=o->position[1];
-  original[i][2]=o->scale[0];original[i][3]=o->scale[1];
-  o->position[0]-=60.0f+0.12f*margin;
-  o->position[1]+=pitch*(i+0.5f)-40.0f*i-10.0f;
-  float bounds[4];
-  if(ssx3_ui_text_line_bounds((struct ssx3_ui_text *)o,bounds)&&bounds[2]-bounds[0]>204.0f)
-   o->scale[0]*=204.0f/(bounds[2]-bounds[0]);
-  if(!(o->flags&0x40u)||ssx3_renderer_has_error(r))continue;
-  int selected=o==menu->selected;
-  float cy=y+o->position[1],h=pitch-2.0f;
-  float alpha=s->allowed[o->command]?1.0f:0.48f;
-  pause_tile(r,banks,atlas,0,2+selected,x-69.0f,cy-h*0.5f,300.0f,h,alpha);
-  if(!ssx3_renderer_has_error(r)){
-   if(o->command==12&&s->mail_alpha>0.0f)alpha*=0.65f+0.35f*s->mail_alpha;
-   pause_tile(r,banks,atlas,tile[o->command],selected,x-38.0f-size*0.5f,cy-size*0.5f,size,size,alpha);
-  }
+  flags[i]=icons[i]->flags;
+  ssx3_ui_object_set_visible(icons[i],0);
  }
- if(!ssx3_renderer_has_error(r))ssx3_fe_ui_context_draw_screens(&s->base,r,banks);
- rail->flags=flags;
- for(unsigned i=0;i<s->pause_count;i++){
+ ssx3_fe_ui_context_draw_screens(&s->base,r,banks);
+ for(unsigned i=0;i<s->pause_count;i++)icons[i]->flags=flags[i];
+ for(unsigned i=0;i<s->pause_count&&!ssx3_renderer_has_error(r);i++){
   struct ssx3_ui_object *o=items[i];
-  o->position[0]=original[i][0];o->position[1]=original[i][1];
-  o->scale[0]=original[i][2];o->scale[1]=original[i][3];
+  if(!(flags[i]&o->flags&0x40u))continue;
+  float alpha=s->allowed[o->command]?1.0f:0.48f;
+  if(o->command==12&&s->mail_alpha>0.0f)alpha*=0.65f+0.35f*s->mail_alpha;
+  pause_tile(r,banks,atlas,tile[o->command],o==menu->selected,
+   x+icons[i]->position[0],y+icons[i]->position[1],alpha);
  }
 }
 static void choice_draw(struct ssx3_ui_context *base,struct ssx3_renderer *renderer,struct ssx3_command_banks *banks)

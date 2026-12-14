@@ -45,8 +45,9 @@ Follow the [installation checklist](Work%20checklist.md#native-installation). Ke
   Toys and Glass designs. Compare both styles on desktop and Deck. Check repeated
   transitions, SU coverage, edge filtering, sky joins, memory and retirement.
   Check long translated [button prompts](HUD%20and%20frontend.md#widescreen-menus)
-  and footer edges at 4:3 and 16:10. Review the pause icons, six- and
-  seven-action lists, split-screen camera labels and Classic fallback.
+  and footer edges at 4:3 and 16:10. Verify the restored left panel and
+  icon alignment in play with five, six and seven actions. Check split-screen
+  camera labels and Classic fallback.
   Add live switching with confirmed
   persistence and recovery.
 

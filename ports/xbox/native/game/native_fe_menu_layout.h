@@ -48,7 +48,7 @@ static inline float ssx3_fe_menu_offset(uint32_t screen,uint32_t node,float marg
      node==0x0ec1897b||node==0x05a2a931||node==0x05a2a932)return 0.72f*margin;
   break;
  case 0x05a57e05:
-  if(node==0x53c55||node==0x064e4980)return -0.74f*margin;
+  if(node==0x53c55||node==0x064e4980)return -margin;
   if(node==0x03253174)return -0.8f*margin;
   if(node==0x09cbb693)return right;
   break;
