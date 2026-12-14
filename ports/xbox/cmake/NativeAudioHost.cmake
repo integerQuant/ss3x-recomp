@@ -1,7 +1,7 @@
 set(SSX3_MINIAUDIO_DIR "" CACHE PATH "External pinned miniaudio 0.11.26 source")
 if(WIN32)
   add_library(ssx3_native_audio_host STATIC EXCLUDE_FROM_ALL
-    "${SSX3_NATIVE_GAME_DIR}/native_audio_host_wasapi.c")
+    "${SSX3_NATIVE_GAME_DIR}/audio/audio_host_wasapi.c")
   target_link_libraries(ssx3_native_audio_host PUBLIC ssx3_native_numeric PRIVATE avrt ole32 uuid)
 else()
   foreach(_input miniaudio.h miniaudio.c LICENSE)
@@ -11,7 +11,7 @@ else()
   endforeach()
   find_package(Threads REQUIRED)
   add_library(ssx3_native_audio_host STATIC EXCLUDE_FROM_ALL
-    "${SSX3_NATIVE_GAME_DIR}/native_audio_host_miniaudio.c"
+    "${SSX3_NATIVE_GAME_DIR}/audio/audio_host_miniaudio.c"
     "${SSX3_MINIAUDIO_DIR}/miniaudio.c")
   target_compile_features(ssx3_native_audio_host PRIVATE c_std_11)
   if(SSX3_DEBUG_PROBE_OPTIMIZE AND CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
@@ -30,20 +30,20 @@ endif()
 
 # Pure native voices/mixer/effects. No DSP CPU, register or DMA dependency.
 add_library(ssx3_native_audio_core STATIC EXCLUDE_FROM_ALL
-  "${SSX3_RUNTIME_DIR}/audio/native/native_audio_mix.c"
-  "${SSX3_RUNTIME_DIR}/audio/native/native_audio_source_mix.c"
-  "${SSX3_RUNTIME_DIR}/audio/native/native_audio_source_xa.c"
-  "${SSX3_RUNTIME_DIR}/audio/native/native_audio_source_resample.c"
-  "${SSX3_RUNTIME_DIR}/audio/native/native_audio_effect.c"
-  "${SSX3_NATIVE_GAME_DIR}/native_sound_effect_convert_internal.c"
-  "${SSX3_RUNTIME_DIR}/audio/native/native_audio_graph.c"
-  "${SSX3_RUNTIME_DIR}/audio/native/native_pcm_ring.c"
-  "${SSX3_RUNTIME_DIR}/audio/native/native_mono_voice.c"
-  "${SSX3_RUNTIME_DIR}/audio/native/native_audio_pitch.c"
-  "${SSX3_RUNTIME_DIR}/audio/native/native_audio_attenuation.c"
-  "${SSX3_RUNTIME_DIR}/audio/native/native_audio_image.c"
-  "${SSX3_RUNTIME_DIR}/audio/native/native_mono_linear.c"
-  "${SSX3_RUNTIME_DIR}/audio/native/native_audio_voice_filter.c"
+  "${SSX3_RUNTIME_DIR}/audio/native/audio_mix.c"
+  "${SSX3_RUNTIME_DIR}/audio/native/audio_source_mix.c"
+  "${SSX3_RUNTIME_DIR}/audio/native/audio_source_xa.c"
+  "${SSX3_RUNTIME_DIR}/audio/native/audio_source_resample.c"
+  "${SSX3_RUNTIME_DIR}/audio/native/audio_effect.c"
+  "${SSX3_NATIVE_GAME_DIR}/audio/sound_effect_convert_internal.c"
+  "${SSX3_RUNTIME_DIR}/audio/native/audio_graph.c"
+  "${SSX3_RUNTIME_DIR}/audio/native/pcm_ring.c"
+  "${SSX3_RUNTIME_DIR}/audio/native/mono_voice.c"
+  "${SSX3_RUNTIME_DIR}/audio/native/audio_pitch.c"
+  "${SSX3_RUNTIME_DIR}/audio/native/audio_attenuation.c"
+  "${SSX3_RUNTIME_DIR}/audio/native/audio_image.c"
+  "${SSX3_RUNTIME_DIR}/audio/native/mono_linear.c"
+  "${SSX3_RUNTIME_DIR}/audio/native/audio_voice_filter.c"
   "${SSX3_RUNTIME_DIR}/audio_decode.c")
 target_compile_features(ssx3_native_audio_core PRIVATE c_std_11)
 target_link_libraries(ssx3_native_audio_core PUBLIC ssx3_native_numeric ssx3_native_output_settings)
@@ -62,8 +62,8 @@ endif()
 # Own native voices and real device callback. SDK selection is a separate join.
 if(TARGET ssx3_native_audio_host)
   add_library(ssx3_native_audio_engine STATIC EXCLUDE_FROM_ALL
-    "${SSX3_NATIVE_GAME_DIR}/native_audio_engine.c"
-    "${SSX3_NATIVE_GAME_DIR}/native_audio_engine_graph.c")
+    "${SSX3_NATIVE_GAME_DIR}/audio/audio_engine.c"
+    "${SSX3_NATIVE_GAME_DIR}/audio/audio_engine_graph.c")
   target_compile_features(ssx3_native_audio_engine PRIVATE c_std_11)
   target_include_directories(ssx3_native_audio_engine
     PUBLIC "${SSX3_RUNTIME_DIR}/audio/native")

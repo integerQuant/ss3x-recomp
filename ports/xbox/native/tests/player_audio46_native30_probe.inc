@@ -1,9 +1,9 @@
-#include "native_sound_player_queue.h"
-#include "native_wscript_process.h"
-#include "native_sound_object_records.h"
-#include "native_wscript_mission_asset.h"
-#include "native_wscript_program.h"
-#include "native_player_script_target.h"
+#include "physics/sound_player_queue.h"
+#include "scripts/wscript_process.h"
+#include "audio/sound_object_records.h"
+#include "scripts/wscript_mission_asset.h"
+#include "scripts/wscript_program.h"
+#include "scripts/player_script_target.h"
 
 static int audio46_native30_probe(struct player_speech_fixture *f)
 {

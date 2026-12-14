@@ -1,5 +1,5 @@
-#include "native_control_snapshot.h"
-#include "native_input_consumer.h"
+#include "input/control_snapshot.h"
+#include "input/input_consumer.h"
 #include <errno.h>
 #include <stdatomic.h>
 #include <string.h>

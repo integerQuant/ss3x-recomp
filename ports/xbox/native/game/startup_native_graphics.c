@@ -4,7 +4,7 @@
 #include "startup_native_graphics.h"
 #include "gpu_vulkan_runtime_draw.h"
 #include "startup_loading_graphics.h"
-#include "native_process_input.h"
+#include "input/process_input.h"
 #include "host_video_settings.h"
 #include "host_menu_input.h"
 /* The actual G4 provider is supplied by the integrated late probe owner.

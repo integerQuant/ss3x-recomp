@@ -1,5 +1,5 @@
-#include "native_player_computer_receipt.h"
-#include "native_replay_input_history.h"
+#include "player/player_computer_receipt.h"
+#include "replay/replay_input_history.h"
 #include <errno.h>
 #include <stdint.h>
 #include <string.h>

@@ -10,8 +10,8 @@
 #include <SDL.h>
 #include <SDL_vulkan.h>
 #include "gpu_vulkan_present.h"
-#include "native_render_frame_version.h"
-#include "native_render_frame_replay.h"
+#include "rendering/render_frame_version.h"
+#include "rendering/render_frame_replay.h"
 #include <errno.h>
 #include <limits.h>
 #include <math.h>

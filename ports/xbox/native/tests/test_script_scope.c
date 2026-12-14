@@ -1,6 +1,6 @@
-#include "native_script_scope.h"
-#include "native_script_observer.h"
-#include "native_script_program_asset.h"
+#include "scripts/script_scope.h"
+#include "scripts/script_observer.h"
+#include "scripts/script_program_asset.h"
 #include <errno.h>
 #include <stddef.h>
 #include <string.h>

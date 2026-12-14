@@ -87,7 +87,7 @@ handles until the sampler joins. It reports process and primary thread CPU,
 [working set and private commit](https://learn.microsoft.com/en-us/windows/win32/api/psapi/nf-psapi-getprocessmemoryinfo),
 threads, handles, faults and I/O. Optional [WDDM performance counters](https://learn.microsoft.com/en-us/windows/win32/api/pdh/nf-pdh-pdhgetformattedcounterarrayw)
 keep PID, adapter and engine instances separate. Memory regions may overlap.
-[Linux](../ports/xbox/scripts/native_resources.py) retains procfs and DRM sampling.
+[Linux](../ports/xbox/scripts/resource_monitor.py) retains procfs and DRM sampling.
 
 Windows Python under Wine verified executable hashing, image mismatch refusal,
 timeout cleanup and final summaries. The extracted diagnostics ZIP passed its

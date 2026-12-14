@@ -1,8 +1,8 @@
-#include "native_sound_player_finish.h"
-#include "native_player_collision.h"
-#include "native_gameplay_ordering.h"
-#include "native_gameplay_course.h"
-#include "native_gameplay_course_phase.h"
+#include "physics/sound_player_finish.h"
+#include "physics/player_collision.h"
+#include "gameplay/gameplay_ordering.h"
+#include "gameplay/gameplay_course.h"
+#include "gameplay/gameplay_course_phase.h"
 /* World normally owns this independent WScript producer/consumer frame.
  * The fixture admits it only when prior real Player operations queued work;
  * active Mission/VM or missing World owners remain explicit native errors. */

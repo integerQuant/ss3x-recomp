@@ -1,7 +1,7 @@
-#include "native_script_archive_slots.h"
-#include "native_gameplay_course_phase.h"
-#include "native_gameplay_viewport_effect.h"
-#include "native_sound_gameplay_events.h"
+#include "scripts/script_archive_slots.h"
+#include "gameplay/gameplay_course_phase.h"
+#include "gameplay/gameplay_viewport_effect.h"
+#include "audio/sound_gameplay_events.h"
 
 static int sound28_script_prepare(struct player_speech_fixture *f,int32_t target)
 {

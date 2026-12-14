@@ -1,4 +1,4 @@
-#include "native_grid_class9_owner.h"
+#include "grid/grid_class9_owner.h"
 /* Explicit component inputs exercise 1E03A0 against actual loaded owners.
  * The original caller/defaults and authored delivery are not claimed. */
 static int active_draw_fence36(struct player_speech_fixture *f,struct ssx3_player *p,

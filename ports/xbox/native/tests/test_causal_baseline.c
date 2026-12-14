@@ -1,8 +1,8 @@
-#include "native_decoded_input.h"
-#include "native_fixed_clock.h"
-#include "native_gameplay_owner.h"
-#include "native_player_manager.h"
-#include "native_player_manager_frame.h"
+#include "input/decoded_input.h"
+#include "services/fixed_clock.h"
+#include "gameplay/gameplay_owner.h"
+#include "player/player_manager.h"
+#include "player/player_manager_frame.h"
 #include <errno.h>
 #include <stdint.h>
 int ssx3_test_causal_baseline(void)

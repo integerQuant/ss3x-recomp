@@ -2,7 +2,7 @@
 #define _GNU_SOURCE
 #endif
 #define _FILE_OFFSET_BITS 64
-#include "native_media.h"
+#include "media/media.h"
 #include <errno.h>
 #include <limits.h>
 #include <pthread.h>

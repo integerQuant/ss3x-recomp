@@ -1,8 +1,8 @@
-#include "native_player_danger.h"
-#include "native_grid_basic_owner.h"
-#include "native_grid_dynamic_object_pool.h"
-#include "native_grid_actor_binding.h"
-#include "native_player_rail_construct.h"
+#include "player/player_danger.h"
+#include "grid/grid_basic_owner.h"
+#include "grid/grid_dynamic_object_pool.h"
+#include "grid/grid_actor_binding.h"
+#include "physics/player_rail_construct.h"
 
 /* Explicit WScript component inputs, with real World key and typed arguments. */
 static int danger28_command(struct player_speech_fixture *f,unsigned op,struct ssx3_grid_object *o,

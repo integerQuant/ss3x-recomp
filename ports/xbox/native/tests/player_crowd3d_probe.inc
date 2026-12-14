@@ -1,9 +1,9 @@
-#include "native_grid_crowd3d.h"
-#include "native_grid_dynamic_object_pool.h"
-#include "native_wscript_vm.h"
-#include "native_patch_material.h"
-#include "native_grid_sections.h"
-#include "native_grid_scheduler.h"
+#include "rendering/grid_crowd3d.h"
+#include "grid/grid_dynamic_object_pool.h"
+#include "scripts/wscript_vm.h"
+#include "scene/patch_material.h"
+#include "grid/grid_sections.h"
+#include "grid/grid_scheduler.h"
 /* Invoke the authenticated 1628E0 script native against the already loaded
  * category-8 object. This component probe does not claim authored delivery. */
 static int player_crowd3d_probe(struct player_speech_fixture *f,struct ssx3_grid_object *object,

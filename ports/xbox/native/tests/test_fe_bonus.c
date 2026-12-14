@@ -1,15 +1,15 @@
 /* Component composition on the existing real process/renderer/UI/audio owners.
  * The real assets supply menu commands and movies; no alternate title startup. */
-#include "native_fe_bonus.h"
-#include "native_fe_main_menu.h"
-#include "native_fe_context_factory.h"
-#include "native_first_state_owner.h"
-#include "native_ui_input.h"
-#include "native_ui_update.h"
-#include "native_ui_screen.h"
-#include "native_ui_context_registration.h"
-#include "native_renderer_owner.h"
-#include "native_renderer_frame.h"
+#include "frontend/fe_bonus.h"
+#include "frontend/fe_main_menu.h"
+#include "frontend/fe_context_factory.h"
+#include "frontend/first_state_owner.h"
+#include "frontend/ui_input.h"
+#include "frontend/ui_update.h"
+#include "frontend/ui_screen.h"
+#include "frontend/ui_context_registration.h"
+#include "rendering/renderer_owner.h"
+#include "rendering/renderer_frame.h"
 #include <errno.h>
 #include <stdio.h>
 

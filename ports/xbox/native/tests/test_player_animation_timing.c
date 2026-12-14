@@ -1,10 +1,10 @@
-#include "native_animation_assets.h"
-#include "native_animation_process.h"
-#include "native_menu_animation_owner.h"
-#include "native_menu_animation_select.h"
-#include "native_menu_animation_update.h"
-#include "native_player_owner.h"
-#include "native_renderer_numeric.h"
+#include "player/animation_assets.h"
+#include "player/animation_process.h"
+#include "frontend/menu_animation_owner.h"
+#include "frontend/menu_animation_select.h"
+#include "frontend/menu_animation_update.h"
+#include "player/player_owner.h"
+#include "services/renderer_numeric.h"
 #include <stdint.h>
 #include <string.h>
 

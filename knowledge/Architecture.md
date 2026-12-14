@@ -37,20 +37,23 @@ in the finished port. Existing guarded paths are unfinished work, not support.
 ## Code map
 
 Start with the owner for the behavior you want to change. Most game code
-lives in [native/game](../ports/xbox/native/game). The table links entry
-points and the services they use.
+lives in [native/game](../ports/xbox/native/game). Use paths relative to
+that include root, such as `replay/replay_owner.h`. Keep source files and
+their headers together. Host and window adapters remain at the root.
+The subsystem directories describe ownership. The CMake lists preserve
+link order, so a list can reference files from multiple directories.
 
 | Area | Entry points |
 | --- | --- |
-| Launch and installation | [Title](../ports/xbox/native/game/native_title_main.c), [startup](../ports/xbox/native/game/native_startup.c), [package](../ports/xbox/native/game/native_package.c) |
-| Process lifetime | [Process services](../ports/xbox/native/game/native_process_services.c), [file workers](../ports/xbox/native/game/native_file_channel.c), [game loop](../ports/xbox/native/game/native_game_loop.c) |
-| Frontend and input | [First state](../ports/xbox/native/game/native_first_state_owner.c), [UI engine](../ports/xbox/native/game/native_ui_engine.c), [input delivery](../ports/xbox/native/game/native_input_delivery.c) |
-| Gameplay | [Session owner](../ports/xbox/native/game/native_gameplay_owner.c), [state transitions](../ports/xbox/native/game/native_gameplay_state_transition.c), [HUD](../ports/xbox/native/game/native_gameplay_hud_ui.c) |
-| Riders | [Player manager](../ports/xbox/native/game/native_player_manager.c), [scene load](../ports/xbox/native/game/native_player_scene_load.c), [frame](../ports/xbox/native/game/native_player_frame.c) |
-| World and terrain | [Gameplay world](../ports/xbox/native/game/native_gameplay_world.c), [grid](../ports/xbox/native/game/native_grid_world.c), [world scripts](../ports/xbox/native/game/native_wscript_process.c) |
-| Replay and saves | [Replay owner](../ports/xbox/native/game/native_replay_owner.c), [file format](../ports/xbox/native/game/native_replay_file.c), [save manager](../ports/xbox/native/game/native_save_manager.c), [device](../ports/xbox/native/game/native_save_device.c) |
-| Rendering | [Frame](../ports/xbox/native/game/native_renderer_frame.c), [Vulkan draws](../ports/xbox/runtime/gpu_vulkan_runtime_draw.c), [presentation](../ports/xbox/runtime/gpu_vulkan_present.c), [shaders](../ports/xbox/runtime/shaders) |
-| Sound and movies | [Sound process](../ports/xbox/native/game/native_sound_process.c), [audio engine](../ports/xbox/native/game/native_audio_engine.c), [mixer](../ports/xbox/runtime/audio/native/native_audio_mix.c), [decoder](../ports/xbox/native/game/native_movie_decoder.c) |
+| Launch and installation | [Title](../ports/xbox/native/game/services/title_main.c), [startup](../ports/xbox/native/game/services/startup.c), [package](../ports/xbox/native/game/media/package.c) |
+| Process lifetime | [Process services](../ports/xbox/native/game/services/process_services.c), [file workers](../ports/xbox/native/game/services/file_channel.c), [game loop](../ports/xbox/native/game/services/game_loop.c) |
+| Frontend and input | [First state](../ports/xbox/native/game/frontend/first_state_owner.c), [UI engine](../ports/xbox/native/game/frontend/ui_engine.c), [input delivery](../ports/xbox/native/game/input/input_delivery.c) |
+| Gameplay | [Session owner](../ports/xbox/native/game/gameplay/gameplay_owner.c), [state transitions](../ports/xbox/native/game/gameplay/gameplay_state_transition.c), [HUD](../ports/xbox/native/game/gameplay/gameplay_hud_ui.c) |
+| Riders | [Player manager](../ports/xbox/native/game/player/player_manager.c), [scene load](../ports/xbox/native/game/player/player_scene_load.c), [frame](../ports/xbox/native/game/physics/player_frame.c) |
+| World and terrain | [Gameplay world](../ports/xbox/native/game/gameplay/gameplay_world.c), [grid](../ports/xbox/native/game/grid/grid_world.c), [world scripts](../ports/xbox/native/game/scripts/wscript_process.c) |
+| Replay and saves | [Replay owner](../ports/xbox/native/game/replay/replay_owner.c), [file format](../ports/xbox/native/game/replay/replay_file.c), [save manager](../ports/xbox/native/game/services/save_manager.c), [device](../ports/xbox/native/game/services/save_device.c) |
+| Rendering | [Frame](../ports/xbox/native/game/rendering/renderer_frame.c), [Vulkan draws](../ports/xbox/runtime/gpu_vulkan_runtime_draw.c), [presentation](../ports/xbox/runtime/gpu_vulkan_present.c), [shaders](../ports/xbox/runtime/shaders) |
+| Sound and movies | [Sound process](../ports/xbox/native/game/audio/sound_process.c), [audio engine](../ports/xbox/native/game/audio/audio_engine.c), [mixer](../ports/xbox/runtime/audio/native/audio_mix.c), [decoder](../ports/xbox/native/game/audio/movie_decoder.c) |
 
 ### Build and verification
 

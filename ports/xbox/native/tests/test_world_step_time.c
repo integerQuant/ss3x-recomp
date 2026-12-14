@@ -1,13 +1,13 @@
-#include "native_grid_class14_motion.h"
-#include "native_player_ground_contact.h"
-#include "native_player_rail_owner.h"
-#include "native_player_rail_reaction.h"
-#include "native_player_step_time.h"
-#include "native_renderer_numeric.h"
+#include "grid/grid_class14_motion.h"
+#include "physics/player_ground_contact.h"
+#include "physics/player_rail_owner.h"
+#include "physics/player_rail_reaction.h"
+#include "player/player_step_time.h"
+#include "services/renderer_numeric.h"
 #include <errno.h>
 #include <math.h>
 #include <float.h>
-#include "native_grid_actor_binding.h"
+#include "grid/grid_actor_binding.h"
 #include <stdint.h>
 #include <string.h>
 

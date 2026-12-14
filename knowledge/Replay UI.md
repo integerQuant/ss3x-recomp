@@ -19,14 +19,14 @@ recording, input, saved file or UI selection is manufactured for this integratio
 
 ## Ownership and return
 
-[The context](../ports/xbox/native/game/native_gameplay_replay_ui.c) retains its
+[The context](../ports/xbox/native/game/gameplay/gameplay_replay_ui.c) retains its
 viewport child and HUD inhibition until close finishes. Its popup records the
 camera-stack depth it pushed; it refuses to pop another owner's matching value.
 Timeline/control operations and any real save child retire before those loans.
 File playback uses its actual return-to-frontend operation; ordinary playback
 uses the original loop request. The save option remains disabled for loaded files.
 
-[HUD selection](../ports/xbox/native/game/native_gameplay_hud_ui.c) pairs construction
+[HUD selection](../ports/xbox/native/game/gameplay/gameplay_hud_ui.c) pairs construction
 with retirement of the selected concrete type. State cancellation now dispatches
 Replay children to their own close service, rather than treating every HUD child
 as a pre-event screen. Physical destruction clears the state's weak context pointer.

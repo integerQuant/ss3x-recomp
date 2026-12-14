@@ -1,15 +1,15 @@
 /* Exercises an already reached multiplayer Bragging context through actual UI
  * selection/Back operations. Its caller retains both player and map owners. */
-#include "native_first_state_owner.h"
-#include "native_game_process_context.h"
-#include "native_fe_brag_values.h"
-#include "native_ui_graph.h"
-#include "native_ui_menu.h"
-#include "native_ui_selector.h"
-#include "native_ui_screen.h"
-#include "native_ui_render.h"
-#include "native_renderer_process.h"
-#include "native_renderer_frame.h"
+#include "frontend/first_state_owner.h"
+#include "services/game_process_context.h"
+#include "frontend/fe_brag_values.h"
+#include "frontend/ui_graph.h"
+#include "frontend/ui_menu.h"
+#include "frontend/ui_selector.h"
+#include "frontend/ui_screen.h"
+#include "frontend/ui_render.h"
+#include "rendering/renderer_process.h"
+#include "rendering/renderer_frame.h"
 #include <stdio.h>
 #include <errno.h>
 #include <stdint.h>

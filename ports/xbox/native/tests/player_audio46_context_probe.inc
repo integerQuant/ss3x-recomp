@@ -1,6 +1,6 @@
-#include "native_sound_player_special.h"
-#include "native_audio_voice_pool.h"
-#include "native_script_sound_bank.h"
+#include "audio/sound_player_special.h"
+#include "audio/audio_voice_pool.h"
+#include "scripts/script_sound_bank.h"
 static int player_audio46_speech_cue_inner(struct player_speech_fixture *f,struct ssx3_player *player,unsigned lifetime,int speech_slot,int32_t speech_handle)
 {
  struct ssx3_native_sound_context *sound=f->sound;

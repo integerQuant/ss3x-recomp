@@ -1,7 +1,7 @@
-#include "native_control_snapshot.h"
-#include "native_action_map.h"
-#include "native_player_input.h"
-#include "native_ui_input.h"
+#include "input/control_snapshot.h"
+#include "scripts/action_map.h"
+#include "physics/player_input.h"
+#include "frontend/ui_input.h"
 #include <string.h>
 int ssx3_test_snapshot_input_packets(void)
 {

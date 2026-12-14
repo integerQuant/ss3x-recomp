@@ -1,9 +1,9 @@
-#include "native_scene_setting_world.h"
-#include "native_scene_setting_channels.h"
-#include "native_scene_setting_map.h"
-#include "native_gameplay_world.h"
-#include "native_sound_scene_consumers.h"
-#include "native_sound_sequence.h"
+#include "scene/scene_setting_world.h"
+#include "scene/scene_setting_channels.h"
+#include "scene/scene_setting_map.h"
+#include "gameplay/gameplay_world.h"
+#include "audio/sound_scene_consumers.h"
+#include "audio/sound_sequence.h"
 
 static int audio46_setting_used(const struct ssx3_scene_setting_map_node *node,int32_t index,unsigned depth)
 {

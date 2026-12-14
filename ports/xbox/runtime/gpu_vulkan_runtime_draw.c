@@ -1,8 +1,8 @@
 #include "gpu_vulkan_runtime_draw.h"
-#include "native_render_image_version.h"
+#include "rendering/render_image_version.h"
 #include "gpu_depth_logical_pack.h"
 #include "host_video_aspect.h"
-#include "native_widescreen.h"
+#include "rendering/widescreen.h"
 #include "gpu_vulkan_shaders.h"
 #include <math.h>
 #include <fenv.h>

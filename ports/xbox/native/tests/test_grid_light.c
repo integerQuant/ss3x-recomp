@@ -1,8 +1,8 @@
-#include "native_grid_descriptor.h"
-#include "native_grid_world.h"
-#include "native_grid_light.h"
-#include "native_renderer_process.h"
-#include "native_mesh_owner.h"
+#include "grid/grid_descriptor.h"
+#include "grid/grid_world.h"
+#include "grid/grid_light.h"
+#include "rendering/renderer_process.h"
+#include "scene/mesh_owner.h"
 #include <errno.h>
 #include <math.h>
 #include <stdio.h>

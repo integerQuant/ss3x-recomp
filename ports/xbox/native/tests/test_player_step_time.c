@@ -1,8 +1,8 @@
-#include "native_player_board_frame.h"
-#include "native_player_owner.h"
-#include "native_renderer_owner.h"
-#include "native_renderer_numeric.h"
-#include "native_player_step_time.h"
+#include "physics/player_board_frame.h"
+#include "player/player_owner.h"
+#include "rendering/renderer_owner.h"
+#include "services/renderer_numeric.h"
+#include "player/player_step_time.h"
 #include <math.h>
 #include <string.h>
 #include <xmmintrin.h>

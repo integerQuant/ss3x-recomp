@@ -1,6 +1,6 @@
 #include "player_audio46_cue104_input_probe.inc"
-#include "native_player_manager_frame.h"
-#include "native_sound_player_special.h"
+#include "player/player_manager_frame.h"
+#include "audio/sound_player_special.h"
 
 struct audio46_countdown_watch {
  int pending,slot,handle,playing,pcm,retired,timer_slot;uint32_t due;

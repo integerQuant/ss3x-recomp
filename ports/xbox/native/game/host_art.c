@@ -1,9 +1,9 @@
 #include "host_art.h"
 #include "host_install.h"
-#include "native_package.h"
+#include "media/package.h"
 #include <string.h>
 #include <errno.h>
-#include "native_media.h"
+#include "media/media.h"
 #include <png.h>
 #include <stdio.h>
 #include <stdlib.h>

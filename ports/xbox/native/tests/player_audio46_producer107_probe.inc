@@ -1,6 +1,6 @@
-#include "native_sound_player_stop.h"
-#include "native_speech_events.h"
-#include "native_sound_spatial.h"
+#include "audio/sound_player_stop.h"
+#include "audio/speech_events.h"
+#include "audio/sound_spatial.h"
 
 static int audio46_producer107_probe(struct player_speech_fixture *f,struct ssx3_player *player,
  struct ssx3_command_banks *banks,unsigned cycle)

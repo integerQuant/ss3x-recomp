@@ -3,9 +3,9 @@
 #include "host_frame_clock.h"
 #include "host_graphics_jobs.h"
 #include "host_thread.h"
-#include "native_grid_capacity.h"
-#include "native_renderer_numeric.h"
-#include "native_sound_effect_convert_internal.h"
+#include "services/grid_capacity.h"
+#include "services/renderer_numeric.h"
+#include "audio/sound_effect_convert_internal.h"
 #include <errno.h>
 #include <fenv.h>
 #include <pthread.h>

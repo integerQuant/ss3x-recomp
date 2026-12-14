@@ -281,7 +281,7 @@ struct ssx3_sdk_draw_packet;
 ssx3_native_graphics_outcome ssx3_startup_native_graphics_draw_vector(ssx3_startup_native_graphics_producer *,uint64_t,uint64_t,uint32_t,uint32_t,const struct ssx3_sdk_draw_packet *,unsigned);
 ssx3_native_graphics_outcome ssx3_startup_native_graphics_draw_runtime(ssx3_startup_native_graphics_producer *,uint64_t,uint64_t,uint32_t,uint32_t,const struct ssx3_vk_runtime_draw_request *,int);
 
-#include "native_image_call.h"
+#include "rendering/image_call.h"
 struct ssx3_graphics;
 enum ssx3_native_targets_action {SSX3_NATIVE_TARGETS_DETACH=1,SSX3_NATIVE_TARGETS_ATTACH=2,SSX3_NATIVE_TARGETS_DISPOSE_AA=3};
 int ssx3_startup_native_graphics_bind_targets(ssx3_startup_native_graphics_producer *,void *,int (*)(void *,unsigned,uint32_t,uint32_t));

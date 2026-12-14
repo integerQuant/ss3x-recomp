@@ -1,9 +1,9 @@
 #include "host_thread.h"
-#include "native_process_services.h"
-#include "native_renderer_numeric.h"
-#include "native_save_creation.h"
-#include "native_save_storage.h"
-#include "native_startup.h"
+#include "services/process_services.h"
+#include "services/renderer_numeric.h"
+#include "services/save_creation.h"
+#include "services/save_storage.h"
+#include "services/startup.h"
 #include <errno.h>
 #include <openssl/rand.h>
 #include <stdio.h>

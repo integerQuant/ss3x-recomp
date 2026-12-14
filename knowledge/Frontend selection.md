@@ -66,12 +66,12 @@ Exercise genuine title entry and preserve actual saves. No fixture transfer can
 establish normal character-confirmation or GameModule acceptance. Software input
 and physical-controller evidence retain separate limits.
 
-Code: [selection](../ports/xbox/native/game/native_fe_character_select.c),
-[setup/details](../ports/xbox/native/game/native_fe_character_setup.c),
-[profile owner](../ports/xbox/native/game/native_fe_profile_context.c),
-[profile screen](../ports/xbox/native/game/native_fe_profile_screen.c) and
-[shared transfer](../ports/xbox/native/game/native_fe_context_factory.c) and
-[first-use service](../ports/xbox/native/game/native_game_services.c).
+Code: [selection](../ports/xbox/native/game/frontend/fe_character_select.c),
+[setup/details](../ports/xbox/native/game/frontend/fe_character_setup.c),
+[profile owner](../ports/xbox/native/game/frontend/fe_profile_context.c),
+[profile screen](../ports/xbox/native/game/frontend/fe_profile_screen.c) and
+[shared transfer](../ports/xbox/native/game/frontend/fe_context_factory.c) and
+[first-use service](../ports/xbox/native/game/services/game_services.c).
 
 ## Verified title progression
 

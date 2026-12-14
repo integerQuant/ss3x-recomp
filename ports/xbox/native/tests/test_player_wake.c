@@ -1,17 +1,17 @@
 /* Continue inside the reused renderer fixture. Pose, velocity, material and
  * Physics values below are explicit component inputs, never a published Player.
  * The process tuning/noise, wake texture, command banks and Vulkan are real. */
-#include "native_player_board_wake.h"
-#include "native_surface_properties.h"
-#include "native_game_process_context.h"
-#include "native_first_state_owner.h"
-#include "native_renderer_process.h"
-#include "native_renderer_internal.h"
-#include "native_renderer_frame.h"
-#include "native_game_camera.h"
-#include "native_glyph_producer.h"
-#include "native_async_file_load.h"
-#include "native_texture_registry.h"
+#include "physics/player_board_wake.h"
+#include "physics/surface_properties.h"
+#include "services/game_process_context.h"
+#include "frontend/first_state_owner.h"
+#include "rendering/renderer_process.h"
+#include "rendering/renderer_internal.h"
+#include "rendering/renderer_frame.h"
+#include "services/game_camera.h"
+#include "rendering/glyph_producer.h"
+#include "services/async_file_load.h"
+#include "rendering/texture_registry.h"
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>

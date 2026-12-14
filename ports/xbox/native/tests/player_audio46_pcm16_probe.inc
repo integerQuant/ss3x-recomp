@@ -1,5 +1,5 @@
-#include "native_audio_bank_remove.h"
-#include "native_audio_bank_voice.h"
+#include "audio/audio_bank_remove.h"
+#include "audio/audio_bank_voice.h"
 
 static double audio46_pcm16_time(void)
 {

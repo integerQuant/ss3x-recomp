@@ -7,7 +7,7 @@ a different caller cannot resume or cancel that receipt.
 
 ## Production callers
 
-[Course entry](../ports/xbox/native/game/native_gameplay_course_phase.c) now executes
+[Course entry](../ports/xbox/native/game/gameplay/gameplay_course_phase.c) now executes
 the original conditional DJ-voice stop through the native Sound service. It retains
 the selected operation rather than repeating the live sequence test during a wait.
 Previously this actual branch returned unsupported despite having native backing.
@@ -15,7 +15,7 @@ Entry abort, phase leave and channel shutdown join the child before releasing Sc
 Simulation and streaming distinguish that retained wait from its actual failure;
 Replay admission refuses a still-owned entry operation.
 
-[Speech reset](../ports/xbox/native/game/native_sound_speech.c) reserves the actual
+[Speech reset](../ports/xbox/native/game/audio/sound_speech.c) reserves the actual
 receipt and retains the real stream until cleanup completes. Course entry,
 announcements, pause, mode start and deferred cues have separate receipts. Missing
 voices keep the original decline. Foreign cancellation does not consume another
@@ -24,13 +24,13 @@ must retire their children before Sound can close or replace the voices.
 
 ## Announcement and update order
 
-[Timed announcements](../ports/xbox/native/game/native_sound_gameplay_events.c)
+[Timed announcements](../ports/xbox/native/game/audio/sound_gameplay_events.c)
 retain both original reset calls, eligibility, mapping, language selection, request
 enqueue and group processing across every required announcement variant. A pending
 reset is no longer latched as a terminal busy failure. Cancellation joins each
 owned receipt before retiring dispatch, callbacks or the actual Player loan.
 
-[Deferred cues](../ports/xbox/native/game/native_sound_finish_dj.c) retain their
+[Deferred cues](../ports/xbox/native/game/physics/sound_finish_dj.c) retain their
 selected action, arguments and PlayerManager loan until completion or cancellation.
 An empty queue declines before requiring gameplay ownership, as in Original. The
 native dispatcher previously reversed that order and stopped frontend Speech with

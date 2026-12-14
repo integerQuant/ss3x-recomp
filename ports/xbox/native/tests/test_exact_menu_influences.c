@@ -1,10 +1,10 @@
 /* Reused renderer fixture input for exact native menu influence ownership. */
-#include "native_mesh_influence_asset.h"
-#include "native_mesh_palette_page.h"
-#include "native_mesh_part_palette.h"
-#include "native_mesh_owner.h"
-#include "native_renderer_owner.h"
-#include "native_renderer_internal.h"
+#include "scene/mesh_influence_asset.h"
+#include "scene/mesh_palette_page.h"
+#include "scene/mesh_part_palette.h"
+#include "scene/mesh_owner.h"
+#include "rendering/renderer_owner.h"
+#include "rendering/renderer_internal.h"
 #include <stdint.h>
 #include <string.h>
 static void put32(unsigned char *p,uint32_t v)

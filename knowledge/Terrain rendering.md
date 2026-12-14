@@ -7,10 +7,10 @@ owners. Course streaming must preserve every live consumer through retirement.
 
 ## Production path
 
-[Scene collection](../ports/xbox/native/game/native_gameplay_lens_collect.c) selects
-real visible patches and detail masks. [The cache](../ports/xbox/native/game/native_renderer_grid_cache.c)
+[Scene collection](../ports/xbox/native/game/rendering/gameplay_lens_collect.c) selects
+real visible patches and detail masks. [The cache](../ports/xbox/native/game/rendering/renderer_grid_cache.c)
 evaluates their polynomial positions, normal indices and UV/lightmap coordinates.
-[Submission](../ports/xbox/native/game/native_renderer_grid_scene.c) performs both
+[Submission](../ports/xbox/native/game/rendering/renderer_grid_scene.c) performs both
 original command-producer passes in reverse queue order. Generated commands retain
 their actual cache range; Vulkan submission owns its copied buffers and fences.
 

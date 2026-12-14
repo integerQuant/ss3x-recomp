@@ -3,7 +3,7 @@
 #include "loading_ui_protocol.h"
 #include "host_native_window.h"
 #include "host_graphics_service.h"
-#include "native_main_input_session.h"
+#include "input/main_input_session.h"
 #define SSX3_NATIVE_GPU_WINDOW_V1 1u
 typedef struct ssx3_host_native_gpu_window ssx3_host_native_gpu_window;
 struct ssx3_host_video_observation;
@@ -206,7 +206,7 @@ struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_draw_readback(
 struct ssx3_vk_runtime_draw_request;
 struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_draw(ssx3_host_native_gpu_window *,uint64_t,uint64_t,uint32_t,uint32_t,const struct ssx3_vk_runtime_draw_request *,int,unsigned *);
 
-#include "native_image_call.h"
+#include "rendering/image_call.h"
 enum ssx3_vk_status ssx3_host_native_gpu_window_native_image(ssx3_host_native_gpu_window *, struct ssx3_native_image_call *);
 struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_display_enable(ssx3_host_native_gpu_window *);
 struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_display_pump(ssx3_host_native_gpu_window *);

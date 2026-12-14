@@ -24,12 +24,12 @@ motion/HUD and course-transition acceptance is still blocked by Replay behavior.
 
 ## Frontend audio
 
-The [sound process](../ports/xbox/native/game/native_sound_process.c) reads the
+The [sound process](../ports/xbox/native/game/audio/sound_process.c) reads the
 frontend bank list and loads each file into slot zero through the
-[effect loader](../ports/xbox/native/game/native_sound_loader.c). The
-[bank registry](../ports/xbox/native/game/native_script_sound_bank.c)
-decodes [instrument ranges](../ports/xbox/native/game/native_audio_instrument_ranges.h)
-from retained bank bytes. The [voice pool](../ports/xbox/native/game/native_audio_voice_pool.c)
+[effect loader](../ports/xbox/native/game/audio/sound_loader.c). The
+[bank registry](../ports/xbox/native/game/scripts/script_sound_bank.c)
+decodes [instrument ranges](../ports/xbox/native/game/audio/audio_instrument_ranges.h)
+from retained bank bytes. The [voice pool](../ports/xbox/native/game/audio/audio_voice_pool.c)
 owns the voices and per-channel rate stages until playback ends or is cancelled.
 First-state shutdown releases the configuration and resets the bank cursor.
 
@@ -63,9 +63,9 @@ The UI, picture/provider, texture, sound and worker owners retire before reuse.
 Normal/saved return construction, cancellation and reentry remain unqualified
 through the actual title path.
 
-Code: [game loading](../ports/xbox/native/game/native_loading_game.c),
-[frontend return loading](../ports/xbox/native/game/native_loading_frontend.c) and
-[return statistics](../ports/xbox/native/game/native_loading_return_context.c).
+Code: [game loading](../ports/xbox/native/game/frontend/loading_game.c),
+[frontend return loading](../ports/xbox/native/game/frontend/loading_frontend.c) and
+[return statistics](../ports/xbox/native/game/frontend/loading_return_context.c).
 
 ## Host boundaries
 
@@ -91,6 +91,6 @@ Trace construction and configuration through every required consumer, then
 partial failure, cancellation, shutdown and reuse. Shared clocks and callbacks
 must preserve original synchronization. A pending resource is not completion.
 
-Code: [process context](../ports/xbox/native/game/native_game_process_context.c), [rider process](../ports/xbox/native/game/native_player_process.c),
-[title entry](../ports/xbox/native/game/native_title_main.c), [title lifecycle](../ports/xbox/native/game/native_title_entry.c), and shared native backends.
+Code: [process context](../ports/xbox/native/game/services/game_process_context.c), [rider process](../ports/xbox/native/game/player/player_process.c),
+[title entry](../ports/xbox/native/game/services/title_main.c), [title lifecycle](../ports/xbox/native/game/services/title_entry.c), and shared native backends.
 Build/launch commands: [native reference](../ports/xbox/native/README.md).

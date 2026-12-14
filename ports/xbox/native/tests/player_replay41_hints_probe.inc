@@ -1,11 +1,11 @@
-#include "native_player_replay_hints.h"
-#include "native_gameplay_world.h"
-#include "native_renderer_grid_cache.h"
-#include "native_scene_spatial_classify.h"
-#include "native_player_placement_shape.h"
-#include "native_world_patch_contact.h"
-#include "native_world_contact.h"
-#include "native_world_surface_cache.h"
+#include "replay/player_replay_hints.h"
+#include "gameplay/gameplay_world.h"
+#include "rendering/renderer_grid_cache.h"
+#include "scene/scene_spatial_classify.h"
+#include "physics/player_placement_shape.h"
+#include "physics/world_patch_contact.h"
+#include "physics/world_contact.h"
+#include "physics/world_surface_cache.h"
 #include <math.h>
 
 struct replay41_hints_cleanup {

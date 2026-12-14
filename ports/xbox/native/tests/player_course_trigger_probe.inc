@@ -1,7 +1,7 @@
-#include "native_player_course_trigger.h"
-#include "native_player_course_trigger_record.h"
-#include "native_game_view_controller.h"
-#include "native_game_view_algorithm.h"
+#include "physics/player_course_trigger.h"
+#include "physics/player_course_trigger_record.h"
+#include "gameplay/game_view_controller.h"
+#include "gameplay/game_view_algorithm.h"
 /* Real group-2 kind-17 payload, Source 6C780/6C9B0, and actual view owners. */
 static int player_course_trigger_probe(struct player_speech_fixture *f,struct ssx3_player *p,
  struct ssx3_native_game_action_owner *actions,const char *dir)

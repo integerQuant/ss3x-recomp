@@ -1,9 +1,9 @@
 #include "host_thread.h"
 #include "host_video_driver.h"
 #include "host_video_settings.h"
-#include "native_display_config.h"
-#include "native_renderer_numeric.h"
-#include "native_system_timezone.h"
+#include "rendering/display_config.h"
+#include "services/renderer_numeric.h"
+#include "services/system_timezone.h"
 #include <SDL.h>
 #include <errno.h>
 #include <stdio.h>

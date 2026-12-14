@@ -73,7 +73,7 @@ def package(build, output, archive, diagnostics=False):
             inspect_binary(harness)
             files[name] = harness
             files['DIAGNOSTICS.txt'] = ROOT / 'native/windows-diagnostics.txt'
-            for source in ('validate_native.py', 'windows_validation.py', 'native_resources.py', 'windows_resources.py'):
+            for source in ('validate_native.py', 'windows_validation.py', 'resource_monitor.py', 'windows_resources.py'):
                 files['scripts/' + source] = ROOT / 'scripts' / source
         files['README.txt'] = ROOT / 'native/windows-README.txt'
         for name in ('LICENSE', 'THIRD_PARTY.md', 'licenses/dsp56300.txt', 'dependencies.lock.json',

@@ -1,6 +1,6 @@
-#include "native_sound_gameplay_mode.h"
-#include "native_sound_countdown_music.h"
-#include "native_frontend_sequence.h"
+#include "audio/sound_gameplay_mode.h"
+#include "audio/sound_countdown_music.h"
+#include "audio/frontend_sequence.h"
 
 static int audio46_ambient_records(const char *path,struct ssx3_scene_setting_channels *channels,const struct ssx3_scene_setting_record **a,const struct ssx3_scene_setting_record **b)
 {

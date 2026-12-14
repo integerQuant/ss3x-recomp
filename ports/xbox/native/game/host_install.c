@@ -2,7 +2,7 @@
 #define _GNU_SOURCE
 #endif
 #include "host_install.h"
-#include "native_package.h"
+#include "media/package.h"
 #include "host_video_preferences.h"
 #include <SDL.h>
 #include <ctype.h>

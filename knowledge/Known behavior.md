@@ -25,7 +25,7 @@ Windows Python could not find them during the first extracted check.
 
 ## Windows audio and title linkage
 
-The [engine](../ports/xbox/native/game/native_audio_engine.c) used miniaudio
+The [engine](../ports/xbox/native/game/audio/audio_engine.c) used miniaudio
 mutexes and could keep returning a stale input cursor after a host fault.
 It now uses pthread locks and propagates terminal device faults to the audio
 tick. The [WASAPI worker](Windows%20host%20services.md#audio-and-movies)
@@ -33,7 +33,7 @@ commits only after successful submission. The [device checks](Windows%20deployme
 cover normal operation and reuse. Failed writes and endpoint loss still need
 hardware evidence.
 
-The Windows compiler flagged [player load](../ports/xbox/native/game/native_player_load.c)
+The Windows compiler flagged [player load](../ports/xbox/native/game/player/player_load.c)
 passing an unsigned outcome field as a signed progress pointer. The caller now
 copies the signed result into the outcome. The same build exposed redundant
 range and embedded array checks, an empty search loop and a label before a
@@ -43,7 +43,7 @@ cleanly. Gameplay was outside this check.
 
 ## Movie frame memory
 
-The [movie buffers](../ports/xbox/native/game/native_movie_frames.c) used
+The [movie buffers](../ports/xbox/native/game/audio/movie_frames.c) used
 C11 aligned allocation with plain free, which the Windows CRT cannot
 provide as a pair. Both banks now use the [host allocator](../ports/xbox/native/game/host_aligned.c)
 and its matching release, including rollback if the second allocation fails.
@@ -86,10 +86,10 @@ remains untested. The startup commit preserves the previous readers in Git.
 
 The retired device worker and the runtime audio callback originally relied
 on inherited floating-point state. Both were corrected to establish the title
-policy and report setup failures. [Title entry](../ports/xbox/native/game/native_title_entry.c)
+policy and report setup failures. [Title entry](../ports/xbox/native/game/services/title_entry.c)
 now opens the graphics producer directly after setting the thread policy.
-The [Linux callback](../ports/xbox/native/game/native_audio_host_miniaudio.c) and
-[Windows audio worker](../ports/xbox/native/game/native_audio_host_wasapi.c)
+The [Linux callback](../ports/xbox/native/game/audio/audio_host_miniaudio.c) and
+[Windows audio worker](../ports/xbox/native/game/audio/audio_host_wasapi.c)
 also set it before processing audio.
 The [host check](../ports/xbox/native/tests/test_host.c) started with altered
 precision and rounding on two threads. Linux and Wine restored the required
@@ -97,7 +97,7 @@ controls and produced matching filter results. Device execution remains open.
 
 ## Windows importer errors
 
-The first Windows [importer](../ports/xbox/native/game/native_import.c) rejected
+The first Windows [importer](../ports/xbox/native/game/media/import.c) rejected
 truncated and altered packages but printed “Unknown error” for the catalog or
 digest failure. It now names the operation and reason and preserves the numeric
 error. Windows Python under Wine confirmed the revised rejection on a truncated
@@ -141,7 +141,7 @@ cleanly. The 4∶3 edge treatment and other screens remain open.
 
 A texture clear precedes the draw that uses it. Combining them could lose
 the clear if the CPU rejected the first packet or Vulkan rejected the first
-draw during preparation. The [queue](../ports/xbox/native/game/native_graphics_owner.c)
+draw during preparation. The [queue](../ports/xbox/native/game/rendering/graphics_owner.c)
 now flushes earlier work before reporting a packet error. With a usable
 device, the [image owner](../ports/xbox/native/game/gpu_gl_surface.c)
 submits a standalone clear when preparation rejects the first draw. A later
@@ -155,7 +155,7 @@ clear separately. Live transport failure and device loss remain untested.
 
 The game shares one rider shadow capture across views. Both ordinary and
 sampled draws could mark it complete before a usable target existed.
-[Drawing](../ports/xbox/native/game/native_player_manager_draw.c) now sets
+[Drawing](../ports/xbox/native/game/player/player_manager_draw.c) now sets
 the marker after capture or confirmed reuse. The pose check recovered
 after invalid bone data. A production same-frame retry and split-screen
 target reuse still need observation.
@@ -173,17 +173,17 @@ before drawing conclusions about visible jitter.
 
 Character selection can legitimately decline speech when all ten mapping
 slots are occupied. The menu treated a native registration failure the same
-way and discarded the request. [Character audio](../ports/xbox/native/game/native_menu_character_audio.c)
-now reports errors while keeping uncommitted requests. [Pose setup](../ports/xbox/native/game/native_fe_setup_pose.c)
-can resume audio without selecting another animation. [Speech construction](../ports/xbox/native/game/native_sound_speech.c)
+way and discarded the request. [Character audio](../ports/xbox/native/game/frontend/menu_character_audio.c)
+now reports errors while keeping uncommitted requests. [Pose setup](../ports/xbox/native/game/frontend/fe_setup_pose.c)
+can resume audio without selecting another animation. [Speech construction](../ports/xbox/native/game/audio/sound_speech.c)
 also checks for an existing owner and allocates voice storage before publishing.
 
 Xbox allocates World sound buffers in slots 3 and 12 and releases both on
 exit. A failed native allocation could mark an empty slot occupied.
-[Effects](../ports/xbox/native/game/native_script_sound_effects.c) commit
+[Effects](../ports/xbox/native/game/scripts/script_sound_effects.c) commit
 the mode with the buffer. A failure before the first standalone allocation
 also left an error that World cleanup could never consume. [Sound startup
-and shutdown](../ports/xbox/native/game/native_sound_process.c) preserve
+and shutdown](../ports/xbox/native/game/audio/sound_process.c) preserve
 the first error through retirement and allow the next load to start cleanly.
 
 [Audio checks](../ports/xbox/native/tests/test_movie_audio.c) covered both
@@ -199,10 +199,10 @@ for both creation and writing. The USA common language file supplies
 looked up the bare name again. It could miss the new folder or write to
 another one after an overwrite had already removed the previous save.
 
-The [manager](../ports/xbox/native/game/native_save_manager.c) retains one
+The [manager](../ports/xbox/native/game/services/save_manager.c) retains one
 name for directory creation, image and signed payload. The four menu rows
 match the complete prefix and final digit. A changed Replay destination
-stops an overwrite before deletion. The [device](../ports/xbox/native/game/native_save_device.c)
+stops an overwrite before deletion. The [device](../ports/xbox/native/game/services/save_device.c)
 refuses ambiguous metadata names on read, write or delete. On the host a
 wildcard could count a different file from the one the worker opens.
 Inspection now checks the exact `Data.ssx` path and the manager requires
@@ -222,19 +222,19 @@ Xbox counts space in 16 KiB blocks. At startup it totals the missing
 settings, profile and Replay requirements and passes that total to the
 Dashboard if the player chooses **Free More Blocks**. The port used a
 signed count that turned negative at 32 TiB free and became zero at 64 TiB.
-The [manager](../ports/xbox/native/game/native_save_manager.c) now keeps a
+The [manager](../ports/xbox/native/game/services/save_manager.c) now keeps a
 64-bit count of whole blocks through selection and display.
 
 An extended Replay overwrite used to credit the old slot before writing.
-The [local device](../ports/xbox/native/game/native_save_device.c) retains
-the live file during staging. [Backup rotation](../ports/xbox/native/game/native_save_publication.c)
+The [local device](../ports/xbox/native/game/services/save_device.c) retains
+the live file during staging. [Backup rotation](../ports/xbox/native/game/services/save_publication.c)
 copies it once, even with several backups. The manager now checks space
 before changing a Replay, profile or settings slot. Replacing a 4 MiB
 Replay of equal size needs 260 free blocks with backups off or 517 with
 backups on, including the integrity trailer and save overhead. Free space
 can still change during a write.
 
-[Autoload](../ports/xbox/native/game/native_autoload_context.c) used to stop
+[Autoload](../ports/xbox/native/game/services/autoload_context.c) used to stop
 with `ENOTSUP` on **Free More Blocks**. On Linux it now asks the desktop
 to open the active save or Replay directory. The dialog keeps **Continue
 Without Saving** and offers **Retry** to rescan all three kinds of save.
@@ -243,7 +243,7 @@ URL buffer could reject a long escaped Windows path. The caller now grows
 it on demand. The Windows backend provides the selected folder URL.
 
 Previously the save result could report a sync failure without indicating
-whether the new payload was already visible. The [publication result](../ports/xbox/native/game/native_save_device.h)
+whether the new payload was already visible. The [publication result](../ports/xbox/native/game/services/save_device.h)
 now records the completed local rename separately. Metadata and signed writes
 also report flush failures. The [storage checks](Windows%20deployment.md#build-and-dependencies)
 cover pre-publication failure and success. Post-rename failure remains untested.
@@ -259,15 +259,15 @@ remain open.
 
 Xbox starts applying the saved state while reading its fixed-size Replay.
 The port adds a larger native format. For ordinary extended files, a valid
-header and checksum could let [Autoload](../ports/xbox/native/game/native_autoload_state_stream.c)
+header and checksum could let [Autoload](../ports/xbox/native/game/services/autoload_state_stream.c)
 change game state before the course loader discovered missing frames or
 invalid input runs.
 
-The [native file reader](../ports/xbox/native/game/native_replay_file.c)
+The [native file reader](../ports/xbox/native/game/replay/replay_file.c)
 now checks frame records, script and collision references and both input
 channels in temporary storage before applying the state or handing an
 extended save to the device. Native Replay blocks have exact compressed
-lengths. The [Replay decoder](../ports/xbox/native/game/native_replay_file_codec.c)
+lengths. The [Replay decoder](../ports/xbox/native/game/replay/replay_file_codec.c)
 now rejects bytes after the final RefPack command inside a block. This
 preserves scene asset decoding and older files with zero padding outside
 the block. The course still checks live resources during publication.
@@ -291,7 +291,7 @@ ports, changed computer assignments and swapped Mission controls. No populated
 run has been qualified.
 
 A failed encode could also leave frames on loan and interrupt gameplay.
-The [save manager](../ports/xbox/native/game/native_save_manager.c) now
+The [save manager](../ports/xbox/native/game/services/save_manager.c) now
 shows the existing Save Failed dialog for oversized, inconsistent or
 unsupported recordings once capture cleanup finishes. This happens before
 the selected slot can be removed or replaced. The capture keeps the operation
@@ -302,8 +302,8 @@ Dialog recovery and a second save need an owner run.
 
 The Xbox sound event has separate low-pass and high-pass cutoffs. A positive
 high-pass cutoff previously stopped a bank voice and had no effect on a
-stream. The [software mixer](../ports/xbox/native/game/native_music_voice.c)
-now applies the [nine-tap filter](../ports/xbox/native/game/native_audio_highpass.c)
+stream. The [software mixer](../ports/xbox/native/game/audio/music_voice.c)
+now applies the [nine-tap filter](../ports/xbox/native/game/audio/audio_highpass.c)
 after rate conversion and before low-pass filtering. Each channel retains
 eight samples. A zero cutoff releases its history. Hardware bank voices
 skip this filter as on Xbox. The default cutoff is zero. No shipped event
@@ -323,12 +323,12 @@ controller during the actor update. The exit script can keep the actor
 alive. Focus can decrement the count after that update. The split physics
 loop rejected a nonpositive count before the next exit callback could run.
 
-[Motion admission](../ports/xbox/native/game/native_grid_class4_activation.c)
+[Motion admission](../ports/xbox/native/game/grid/grid_class4_activation.c)
 now checks the actual binding, retirement state, controller owner and path.
 A bound actor can move until the normal script boundary decides its lifetime.
 The CPU check covers leave, two intervals at zero, signed underflow, reentry
 and ownership refusals. Confirm the race with the owner. A further stop
-records the [simulation stage](../ports/xbox/native/game/native_gameplay_schedule.c)
+records the [simulation stage](../ports/xbox/native/game/gameplay/gameplay_schedule.c)
 and available actor, bucket or Replay input state.
 
 ## Countdown exit at 90 Hz
@@ -357,7 +357,7 @@ commands had begun. Particle texture changes had a similar late check.
 The owner log identifies the rider stage and `ESTALE` but cannot distinguish
 the individual check.
 
-[Pose history](../ports/xbox/native/game/native_menu_physics_pose.c) now
+[Pose history](../ports/xbox/native/game/player/menu_physics_pose.c) now
 drops the old pair on either transition. Frame acquisition checks the live
 rider and effect bindings before submission. CPU checks covered losing and
 rebuilding the pair, changing particle, anger and glow selectors and releasing
@@ -371,7 +371,7 @@ stopped in simulation stage 4 with Replay in state 7 and `ESTALE`. A restore
 was still active when cleanup reported `EBUSY`. The trace identifies the
 seek but lacks the exact failing comparison.
 
-The [actor snapshot](../ports/xbox/native/game/native_grid_actor_snapshot.c)
+The [actor snapshot](../ports/xbox/native/game/grid/grid_actor_snapshot.c)
 writes disabled course objects from the front of bucket 8. Restoration
 inserts each object at the front. Reading in the same order therefore
 reversed multiple objects and could fail the timed identity check. Assembled
@@ -380,7 +380,7 @@ The storage check rebuilds three distinct objects and verifies order, the
 following word and released references. Standard playback keeps its original
 traversal. The on-disk format is unchanged.
 
-The [timeline](../ports/xbox/native/game/native_replay_timeline.c) can unwind
+The [timeline](../ports/xbox/native/game/replay/replay_timeline.c) can unwind
 a stale timed seek while starting the automatic results loop. It uses the
 existing seek and saved-state cancellation path. Success requires the
 original game state and player tick, released owners and no cleanup error or
@@ -395,11 +395,11 @@ playback defect.
 
 Choosing Next Event during automatic playback originally stopped the UI
 update with `EBUSY` before restoration began.
-[Results](../ports/xbox/native/game/native_gameplay_screen9.c) tried to stop
+[Results](../ports/xbox/native/game/gameplay/gameplay_screen9.c) tried to stop
 the timeline while the physics scheduler still owned the playback position.
 
 Results now keeps the selected command and requests a stop at the paused
-input boundary. [Timed playback](../ports/xbox/native/game/native_replay_timed_state.c)
+input boundary. [Timed playback](../ports/xbox/native/game/replay/replay_timed_state.c)
 finishes any pending row, then the scheduler releases the physics owners.
 The next UI update can restore the saved state and dispatch the command.
 The same rule covers results restart, map, Replay and final HUD exits.
@@ -423,9 +423,9 @@ controller state directly but left the matching device notifications queued.
 Each filtered event scan could then revisit the entire backlog. The original
 profile did not record the mix of events.
 
-[Main input](../ports/xbox/native/game/native_main_input_session.c) now clears
+[Main input](../ports/xbox/native/game/input/main_input_session.c) now clears
 redundant device reports after menu handling on each dispatch. The
-[SDL bridge](../ports/xbox/native/game/native_sdl_input_bridge.c) can reclaim
+[SDL bridge](../ports/xbox/native/game/input/sdl_input_bridge.c) can reclaim
 up to 32 reports and retry a failed wake once. Other failures still surface.
 A headless SDL check covered 131,072 reports, a full queue, wake delivery and
 preservation of unrelated events in order. Check `NATIVE_INPUT_QUEUE` for
@@ -447,16 +447,16 @@ need visual review. The trace cannot tie each visible flip to a blend exit.
 ## Replay restore and draw storage
 
 Replay must validate the recorded state before selecting a course handler.
-Native [module restore](../ports/xbox/native/game/native_gameplay_module_replay.c)
+Native [module restore](../ports/xbox/native/game/replay/gameplay_module_replay.c)
 decoded the same state twice and read the second result before checking for
 an error. It now takes the target directly from a successful preflight.
-[Restore](../ports/xbox/native/game/native_replay_restore.c) checks its required
+[Restore](../ports/xbox/native/game/replay/replay_restore.c) checks its required
 owners on continuation as well as entry. Finishing a timed recording with
 a missing Replay owner reports stale state. Static analysis identified these
 paths. CPU checks covered storage, timing and retirement. Restore through a
 populated course remains open.
 
-A [draw packet](../ports/xbox/native/game/native_frame_packet.c) must retain its
+A [draw packet](../ports/xbox/native/game/rendering/frame_packet.c) must retain its
 geometry and shader inputs after the producer reuses its memory. The arena
 reserved space for the selected shader while the C object declared storage
 for the largest shader. Both arena and retained packets now use a variable
@@ -469,7 +469,7 @@ pixel output after capture and replay.
 The original restart resets the players before the next course entry.
 Immediate restart bypassed the pending state change that releases the
 independent physics schedule. The previous race still owned the players,
-so reset refused to proceed. [Restart](../ports/xbox/native/game/native_gameplay_state_transition.c)
+so reset refused to proceed. [Restart](../ports/xbox/native/game/gameplay/gameplay_state_transition.c)
 now returns surviving World actors to regular timing and closes the old
 player schedule after script cleanup and before resetting the roster.
 
@@ -490,7 +490,7 @@ zero. The error was an unsupported operation. The original log did
 not record the requested camera, so this is the likely cause.
 
 The Xbox dispatch table sends several selections to the same three
-chase camera constructors. The native [camera factory](../ports/xbox/native/game/native_game_view_algorithm.c)
+chase camera constructors. The native [camera factory](../ports/xbox/native/game/gameplay/game_view_algorithm.c)
 rejected those aliases. Both admission and creation now resolve them,
 including the standard chase camera for zero. Failures record the camera
 and step. Check the crossing and return from results in an owner run.
@@ -502,10 +502,10 @@ checks. They are separate from the selection-zero crossing.
 ## World Script player statistics
 
 The Xbox reads distinct statistics for selectors 16 and 17 in calls 50 and
-79. The [native queries](../ports/xbox/native/game/native_wscript_native_actor.c)
+79. The [native queries](../ports/xbox/native/game/scripts/wscript_native_actor.c)
 previously checked for metrics and returned zero. They now read the selected
-rider’s fields. Reset clears both. [Xbox import](../ports/xbox/native/game/native_replay_original_player_aux.c)
-copies the saved words. [Native Replay](../ports/xbox/native/game/native_player_replay_aux.c)
+rider’s fields. Reset clears both. [Xbox import](../ports/xbox/native/game/replay/replay_original_player_aux.c)
+copies the saved words. [Native Replay](../ports/xbox/native/game/replay/player_replay_aux.c)
 uses previously zeroed space in the same fixed-size record and retains earlier
 field positions. A CPU check passed reset, native round-trip and both calls
 with distinct values. No nonzero writer during live play or immediate script
@@ -514,7 +514,7 @@ caller was identified. Computed arguments still need investigation.
 ## Streaming pause capture
 
 A failed capture could leave color clearing disabled until shutdown. The
-[streaming pause owner](../ports/xbox/native/game/native_gameplay_owner.c)
+[streaming pause owner](../ports/xbox/native/game/gameplay/gameplay_owner.c)
 now disables it only after successful allocation, readback, upload, surface
 release and unlock. The renderer consumes the flag on the subsequent frame.
 A second capture while one is held is refused. Both builds passed. Device
@@ -552,15 +552,15 @@ the three color channels for every body part. The terrain blend multiplies
 the destination by one minus the sampled color, so the body left the
 surface unchanged.
 
-[Shadow capture](../ports/xbox/native/game/native_player_manager_draw.c)
-now uses the original [rider strength](../ports/xbox/native/game/native_player_shadow.c)
+[Shadow capture](../ports/xbox/native/game/player/player_manager_draw.c)
+now uses the original [rider strength](../ports/xbox/native/game/player/player_shadow.c)
 for both regular and sampled poses. Bindings and board flex retain their
 mode-dependent value. Both share the [longer projection](Graphics%20presentation.md#rider-shadow-distance).
 Check snow contact, high jumps, wall shots and distant opponents in an owner run.
 
 ## Lights showing through scenery
 
-On-screen [light markers](../ports/xbox/native/game/native_gameplay_owner.c)
+On-screen [light markers](../ports/xbox/native/game/gameplay/gameplay_owner.c)
 used a previous visibility result to brighten the sprite and bypassed
 the scene depth comparison. Even a narrow visible part could light the
 entire sprite. The renderer now tests each fragment against the current
@@ -585,7 +585,7 @@ These counts cover visibility decisions. They cannot establish what the
 camera actually showed.
 
 The original Xbox script applies course heading about the vertical axis.
-The native [rider transform](../ports/xbox/native/game/native_player_script_transform.c)
+The native [rider transform](../ports/xbox/native/game/scripts/player_script_transform.c)
 used that heading as roll when applying relative offsets and posing the
 rider. It now matches the original axis order and the camera. This keeps
 a level starting direction from tipping the rider or pushing a lateral
@@ -596,23 +596,23 @@ samples had an upright axis and a bone snapshot. Confirm both courses visually.
 
 ## Loading screens and overlay labels
 
-The [game-state fade](../ports/xbox/native/game/native_game_state_fade_draw.c)
+The [game-state fade](../ports/xbox/native/game/services/game_state_fade_draw.c)
 used the menu projection. At 1920 × 1080 it exposed the leftmost 240 pixels
 of the previous screen during three fades between My Rules and Snow Jam.
 The fade now uses the full frame. Recordings at 60 and 144 FPS limits
-showed full coverage. Two short dark intervals remain. The [loading hint](../ports/xbox/native/game/native_loading_pre_game.c)
-precedes the [course card](../ports/xbox/native/game/native_loading_game.c),
+showed full coverage. Two short dark intervals remain. The [loading hint](../ports/xbox/native/game/frontend/loading_pre_game.c)
+precedes the [course card](../ports/xbox/native/game/frontend/loading_game.c),
 then the game fades into the start gate. The card was visible for about
 0.4 seconds on this machine. Loading durations and state changes are intact.
 
 ## Start gate flags
 
-The [surface effect manager](../ports/xbox/native/game/native_grid_surface_effect_manager.c)
+The [surface effect manager](../ports/xbox/native/game/grid/grid_surface_effect_manager.c)
 advanced wind on every update but published each flag mesh on alternating
 ticks. Each entry now keeps two successive vertex positions per point.
 At 60 FPS the draw takes the latest positions. At higher limits both views
 use the same clock sample to interpolate between updates. Each [mesh strip
-command](../ports/xbox/native/game/native_mesh_strip_producer.c) copies
+command](../ports/xbox/native/game/scene/mesh_strip_producer.c) copies
 its positions. Original backing selection, colors, texture coordinates,
 random draws and Replay data stay with their existing owners.
 
@@ -637,7 +637,7 @@ generic labels when identification is ambiguous. Desktop settings stay intact.
 Closing the window with the course map visible left the map texture
 service busy. Ordinary release schedules the image for removal fourteen
 frames later. Shutdown destroyed the renderer before those frames could
-run. The [outer process](../ports/xbox/native/game/native_outer_process.c)
+run. The [outer process](../ports/xbox/native/game/services/outer_process.c)
 now joins pending map reads and retires released images after the final
 borrower exits, while the renderer is available. Live reservations still
 block cleanup. Two window closes from Metro City selection completed with
@@ -1023,7 +1023,7 @@ no new game launch or visual acceptance is claimed.
   code rejected larger groups. The native correction preserves signed usage
   ranking, authored order and one RNG draw for each nonempty eligible set,
   including a single candidate. Invalid counts and allocation failures remain
-  real errors. [Script selection](../ports/xbox/native/game/native_script_course.c)
+  real errors. [Script selection](../ports/xbox/native/game/scripts/script_course.c)
   changes are unverified; observed asset sizes do not narrow the file contract.
 - Preserve the original transport queue prefetch branch. The prior native append
   could poll and pause an active head when a next context was already prefetched.
@@ -1371,7 +1371,7 @@ consumer failures and names the actual Player selection and physics submode.
 The latest captured NPC stop remains unattributed between its possible child paths.
 
 The Xbox computer reader clears the packet and updates its target before
-dispatch. The 90 Hz [computer input reader](../ports/xbox/native/game/native_player_computer_input.c)
+dispatch. The 90 Hz [computer input reader](../ports/xbox/native/game/player/player_computer_input.c)
 could reject the empty packet in the initial submode or when a held decision
 crossed into an undispatched submode. It now preserves the empty packet
 through encoding and playback comparison. Unknown packet bits still fail.

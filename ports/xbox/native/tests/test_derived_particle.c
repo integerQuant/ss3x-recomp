@@ -1,17 +1,17 @@
 /* Continuation under the existing real character/renderer owners. The caller
  * supplies the actual scheduler interval and invokes this only after the
  * real preset and pose owners exist. Update inputs are explicit component inputs. */
-#include "native_game_derived_particle.h"
-#include "native_menu_particles.h"
-#include "native_first_state_owner.h"
-#include "native_renderer_owner.h"
-#include "native_renderer_internal.h"
-#include "native_renderer_process.h"
-#include "native_renderer_frame.h"
-#include "native_view_matrix_stack.h"
-#include "native_game_camera.h"
-#include "native_command_banks.h"
-#include "native_animated_variant_pool.h"
+#include "frontend/game_derived_particle.h"
+#include "frontend/menu_particles.h"
+#include "frontend/first_state_owner.h"
+#include "rendering/renderer_owner.h"
+#include "rendering/renderer_internal.h"
+#include "rendering/renderer_process.h"
+#include "rendering/renderer_frame.h"
+#include "scene/view_matrix_stack.h"
+#include "services/game_camera.h"
+#include "rendering/command_banks.h"
+#include "player/animated_variant_pool.h"
 #include <errno.h>
 #include <string.h>
 

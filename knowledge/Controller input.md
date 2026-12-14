@@ -6,7 +6,7 @@ input capability, device lifetime and failure semantics.
 
 ## Ownership
 
-[Controllers](../ports/xbox/native/game/native_controller.c) retain their actual
+[Controllers](../ports/xbox/native/game/input/controller.c) retain their actual
 host token, mapping and discovered device profile. Source requests are dispatched
 through the native input owner on MAIN. The SDL bridge observes real attachment,
 focus and device events; it does not manufacture samples or connection state.
@@ -58,15 +58,15 @@ remain unqualified. No further game runs are planned; see [gameplay status](Game
 
 The original Default map used X for both boost and Method. Holding boost
 through takeoff could select a grab. At the owner's request, the
-[action compiler](../ports/xbox/native/game/native_action_codegen.c) exchanges
+[action compiler](../ports/xbox/native/game/scripts/action_codegen.c) exchanges
 X and LT in every positive and negative term of the 15 Default grab expressions
 and in Tweak. Ground boost stays on X and left punch stays on LT. Pro retains
 its original expressions. Menu input, raw device events and Replay packet
 fields are unchanged. See [both presets](Controller%20mappings.md).
 
-The [input encoder](../ports/xbox/native/game/native_player_input.c) reads
+The [input encoder](../ports/xbox/native/game/physics/player_input.c) reads
 the first matching grab in modes 4 and 5. Mode 5 also supplies the held
-modifier to [trick progression](../ports/xbox/native/game/native_player_air_frame.c).
+modifier to [trick progression](../ports/xbox/native/game/physics/player_air_frame.c).
 The modifier alone cannot select a grab. With an active grab, the game uses
 the trick group, rider loadout and current effects to choose the next clip.
 The CPU check compiled both Xbox maps and checked boost, punch, held boost
@@ -77,7 +77,7 @@ controller and Über trick qualification remain open.
 
 [Timing ownership](Gameplay%20frames.md#input-observations-and-contact-retention)
 owns raw polling windows, retained history and qualification. The native process
-now opens a [decoded reader](../ports/xbox/native/game/native_decoded_input.c)
+now opens a [decoded reader](../ports/xbox/native/game/input/decoded_input.c)
 through its actual Source registration gate and calibration. Allocation precedes
 registration; any published cursor remains owned after a later registration error.
 
@@ -90,7 +90,7 @@ without inventing a release. Cancellation blocks new work and joins any borrowed
 view before unregistering the actual cursor. Each reader requires serialized use;
 calibration is captured at open time.
 
-The real [Player packet encoder](../ports/xbox/native/game/native_player_input.c)
+The real [Player packet encoder](../ports/xbox/native/game/physics/player_input.c)
 now copies its current controls once before action evaluation. Existing legacy
 and Mission playback values, evaluation order, X boost/LT modifier and two-word
 Replay meaning remain unchanged. A separate Human candidate encoder accepts a
@@ -109,7 +109,7 @@ remain unqualified. No game, media, window or GPU run was performed.
 
 ## Immutable controls for Player steps
 
-The [Source owner](../ports/xbox/native/game/native_process_input.c) now publishes
+The [Source owner](../ports/xbox/native/game/input/process_input.c) now publishes
 an immutable four-port control snapshot after a real legacy row advances and all
 four decoders succeed. It copies only initialized control cells; count zero stays
 unknown. Publication sequence is a native identity, not a polling timestamp or
@@ -117,7 +117,7 @@ physics completion. An unpublished owner declines borrowing. A held snapshot
 retains its private origin/data across later publications and owner close; a new
 owner cannot accept an older lifetime's snapshot.
 
-The actual [Player transaction](../ports/xbox/native/game/native_player_step_inputs.c)
+The actual [Player transaction](../ports/xbox/native/game/player/player_step_inputs.c)
 borrows the selected roster's Source snapshots before committing its step. It
 validates controller, port, action map and origin. The Human packet reader uses
 the frozen controls at its actual input index, retaining the existing submode
@@ -146,7 +146,7 @@ lifecycle and versioned Replay admission remain unfinished.
 
 ## Input event delivery within physics steps
 
-The [shared causal owner](../ports/xbox/native/game/native_player_causal_input.c)
+The [shared causal owner](../ports/xbox/native/game/replay/player_causal_input.c)
 registers one real decoded reader per Source before physics admission. Riders on
 that Source use the same immutable four-port observation at a step cutoff;
 separate readers cannot select different captured batches for those ports.
@@ -199,7 +199,7 @@ held/equal-time, control/packet and empty-owner retirement regressions passed;
 actual Mission/control publication, nonempty partial failures and authored playback
 remain unqualified.
 
-The [Human reader](../ports/xbox/native/game/native_player_input.c) borrows that
+The [Human reader](../ports/xbox/native/game/physics/player_input.c) borrows that
 shared loan only at its validated owned input index/cutoff. The whole input pass
 acknowledges each Source once after all actual packet consumers finish, including
 Replay substitution. Partial commits and first operation/cleanup errors remain

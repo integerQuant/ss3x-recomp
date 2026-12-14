@@ -1,5 +1,5 @@
-#include "native_player_replay_track.h"
-#include "native_player_focus.h"
+#include "replay/player_replay_track.h"
+#include "player/player_focus.h"
 
 struct replay41_track_cleanup {
  struct ssx3_player *player;

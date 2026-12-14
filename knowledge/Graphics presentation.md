@@ -6,16 +6,16 @@ progress; this note owns the presentation responsibility.
 
 ## Ownership
 
-[Title entry](../ports/xbox/native/game/native_title_entry.c) opens the graphics
+[Title entry](../ports/xbox/native/game/services/title_entry.c) opens the graphics
 producer, creates the device and retires both on the Source thread.
-[Menu actors](../ports/xbox/native/game/native_menu_actor.c) restore the texture
-registry before the [mesh scene](../ports/xbox/native/game/native_menu_mesh_scene.c)
+[Menu actors](../ports/xbox/native/game/frontend/menu_actor.c) restore the texture
+registry before the [mesh scene](../ports/xbox/native/game/frontend/menu_mesh_scene.c)
 installs its collections and preloads separate variants.
 
-[Renderer frames](../ports/xbox/native/game/native_renderer_frame.c) execute the
+[Renderer frames](../ports/xbox/native/game/rendering/renderer_frame.c) execute the
 prior command-bank tail, present, begin capture, clear, rotate/sort, execute early
 commands and flush. Actual submission/retirement precedes texture-reader release.
-[Graphics](../ports/xbox/native/game/native_graphics_owner.c) retains queued draws,
+[Graphics](../ports/xbox/native/game/rendering/graphics_owner.c) retains queued draws,
 targets and image operations through completion or cancellation.
 
 [The graphics core](../ports/xbox/native/game/startup_native_graphics.c) submits
@@ -209,9 +209,9 @@ preset, luma edges, lookup-weight calculation and neighborhood blending. The
 original reference licenses and lossless lookup bytes are retained. Both preserve
 the source pixel alpha and leave depth/stencil intact.
 
-The [gameplay scene](../ports/xbox/native/game/native_gameplay_scene_draw.c)
+The [gameplay scene](../ports/xbox/native/game/rendering/gameplay_scene_draw.c)
 snapshots quality once per logical frame and records each actual camera viewport.
-A [bank-owned filter command](../ports/xbox/native/game/native_renderer_antialias.c)
+A [bank-owned filter command](../ports/xbox/native/game/rendering/renderer_antialias.c)
 runs after scene commands and before HUD/UI commands. These two optional PC modes
 explicitly group scene, filter and UI; original sorting remains within each group.
 Some low-sort HUD work consequently moves from the early phase to the prior-frame
@@ -297,7 +297,7 @@ open. The unrelated HUD margin changes remain outside this reintegration.
 
 ## Desktop Settings input
 
-[Main input](../ports/xbox/native/game/native_main_input_session.c) delivers
+[Main input](../ports/xbox/native/game/input/main_input_session.c) delivers
 eligible desktop events to the active menu. It leaves foreign-window,
 lifecycle, quit, hotplug, user and unrecognized key events in SDL. It clears
 [redundant device reports](Known%20behavior.md#input-queue-exhaustion-during-racing)
@@ -333,7 +333,7 @@ handoff, recovery and shutdown qualification remain open.
 
 ## World detail
 
-[Terrain detail](../ports/xbox/native/game/native_terrain_lod.c) selects one
+[Terrain detail](../ports/xbox/native/game/rendering/terrain_lod.c) selects one
 of sixteen edge patterns on the existing grid. Original uses the authored
 distance. Low halves it and High extends it by half. Maximum selects the
 finest pattern on every visible patch, including the farthest loaded terrain.
@@ -346,8 +346,8 @@ World Detail shares Apply, Keep and Revert with the other display settings.
 Existing profile values keep their meanings. World defaults restore Original.
 Image Quality defaults leave terrain alone.
 
-The final visual detail effect now connects the [gameplay manager](../ports/xbox/native/game/native_gameplay_final_managers.c)
-to the existing [deferred point worker](../ports/xbox/native/game/native_weather.c).
+The final visual detail effect now connects the [gameplay manager](../ports/xbox/native/game/gameplay/gameplay_final_managers.c)
+to the existing [deferred point worker](../ports/xbox/native/game/scene/weather.c).
 The former append method discarded eligible patches. The native owner now retains
 the real shared collection, queues the original default render state and per-view
 texture selection, then consumes the collection after terrain-cache preparation.
@@ -403,7 +403,7 @@ never copies an opaque owner pointer. Failed preparation retains old targets and
 any partial candidate until genuine cleanup. Legacy destructive reset is excluded
 while replacement is active.
 
-[The renderer callback](../ports/xbox/native/game/native_renderer_targets.c) runs on
+[The renderer callback](../ports/xbox/native/game/rendering/renderer_targets.c) runs on
 Source through the existing MAIN image rendezvous. It releases only the named
 default front/back/depth bindings, cache entries and captured-frame ownership,
 then adopts the selected bundle and verifies all dimensions. Real GPU clears
@@ -454,7 +454,7 @@ the presenter fits the chosen image with bars when output has a different aspect
 Apply uses the same real target replacement and 15-second Keep/Revert transaction.
 Auto and ultrawide remain open.
 
-[Camera setup](../ports/xbox/native/game/native_camera.c) preserves the original
+[Camera setup](../ports/xbox/native/game/rendering/camera.c) preserves the original
 4:3 arithmetic. Wider default-target perspectives retain vertical framing and
 original FOV/border corrections while extending horizontal view. The real projection
 feeds frustum/box/sphere culling and occlusion; lens markers use corresponding screen
@@ -464,7 +464,7 @@ explicit projection type, target role and aspect so later draws use the correct
 scale even after camera scopes change. Already culled command banks cannot recover
 objects until the next authentic scene rebuild; no extra frame or event is generated.
 
-[HUD layouts](../ports/xbox/native/game/native_hud_draw.c) use temporary edge/center
+[HUD layouts](../ports/xbox/native/game/gameplay/hud_draw.c) use temporary edge/center
 anchors, including the existing two-view mirroring. The [course indicator](HUD%20and%20frontend.md#widescreen-course-indicator)
 now consumes the same adapted scope instead of retaining its original viewport. Authored menus keep one centered
 composition: independently moving roots separated labels from their artwork. Full-canvas
@@ -475,14 +475,14 @@ roles remain unmodified. Loading and immediate overlays use their own explicit p
 Transition masks and their captured scene expand across the full frame with
 unchanged UVs; they do not inherit the narrower text/icon canvas.
 
-[Loading screens](../ports/xbox/native/game/native_loading_ui.c) use the
+[Loading screens](../ports/xbox/native/game/frontend/loading_ui.c) use the
 active camera width to move the progress value, caption and corner artwork
 by the same margin. Two offset backgrounds regain full coverage. This
 applies to wide primary targets only. Each draw restores the authored
 positions even if a child fails. The original screen graph and animation
 tracks remain available for the next update.
 
-[Movies](../ports/xbox/native/game/native_movie_image.c) retain authored framing,
+[Movies](../ports/xbox/native/game/audio/movie_image.c) retain authored framing,
 centering and proportions with opaque black surrounding bars. Clipped authored movie
 rectangles adjust their UVs without changing decoder/audio clocks. Stream-pause crops
 sample the centered logical region; capture blits and retained frame versions keep
@@ -499,7 +499,7 @@ uses the original Options screen with owned label/value columns, its orange focu
 mesh, native A/B glyphs and contextual footer help. Only the skin's real initialization
 and decorative animation actions run; the original Options Menu stays inactive.
 Main remains owned but is hidden while its child is drawable.
-The overview shows staged values. The [layout](../ports/xbox/native/game/native_fe_video_layout.h)
+The overview shows staged values. The [layout](../ports/xbox/native/game/frontend/fe_video_layout.h)
 uses applied dimensions for the focus bar, guides, full-row pointer targets,
 prompts and measured help width. Changing an unconfirmed aspect in the list
 does not move the pointer targets. A committed surface change reflows the
@@ -653,7 +653,7 @@ queries. Coarse device-wide GPU utilization averaged 15% during that interval.
 These are neither frame-time shares nor a measurement of the specific slow
 sections; no Metro profile or per-frame CPU/GPU timings were captured.
 
-The [numeric implementation](../ports/xbox/native/game/native_renderer_numeric.c)
+The [numeric implementation](../ports/xbox/native/game/services/renderer_numeric.c)
 now checks the actual x87 state before repeating an inexact exception raise. On
 glibc x86, an already-set precision flag with no pending unmasked exception needs
 no additional library call. Cleared flags, pending exceptions and other platforms
@@ -830,7 +830,7 @@ physics step time was 0.36 ms. Median target changes rose from one to six.
 Surface retain and release each cost over 0.7 ms per frame on the calling
 thread. Batch drawing cost 4.55 ms including the GPU wait.
 
-The [graphics owner](../ports/xbox/native/game/native_graphics_owner.c)
+The [graphics owner](../ports/xbox/native/game/rendering/graphics_owner.c)
 flushes queued draws before a target change. One Main call can now acquire
 the next surfaces, read dimensions and release the old pair. A texture
 target transfers its level directly. Unchanged bindings can keep their
@@ -839,7 +839,7 @@ Main after capture settles. The explicit live display setup and cleanup
 paths retain their separate finish and close steps. The offscreen Vulkan
 check exercised repeated changes, same-surface retention and final release.
 
-The [game loop](../ports/xbox/native/game/native_game_loop.c) now schedules
+The [game loop](../ports/xbox/native/game/services/game_loop.c) now schedules
 presentation while physics is suspended. The pause screen retains its UI
 commands for the current update. Extra frames redraw the world with current
 cameras, published rider poses and effect samples. They leave simulation,
@@ -850,7 +850,7 @@ the next owner profile at the same settings before claiming an FPS gain.
 
 ## Starting wall draw cost
 
-The [player renderer](../ports/xbox/native/game/native_player_manager_draw.c)
+The [player renderer](../ports/xbox/native/game/player/player_manager_draw.c)
 retains each opponent's shadow image and projection at a single-player
 wall. An extra view skips preparation and capture only for the same
 update, phase, input row, generation, epoch, controller, rider, scene,
@@ -867,19 +867,19 @@ terrain and patch draws and reports mesh vertices submitted and skipped.
 
 ## Rider shadow distance
 
-The [shared pose calculation](../ports/xbox/native/game/native_player_manager_draw.c)
+The [shared pose calculation](../ports/xbox/native/game/player/player_manager_draw.c)
 projects from the feet down to 9,000 game units, about 90 metres.
 The previous far limit was 3,000. Near contact, texture width, capture
-resolution and rider visibility rules are unchanged. The [projected terrain shader](../ports/xbox/runtime/shaders/vulkan/native_grid.vert)
+resolution and rider visibility rules are unchanged. The [projected terrain shader](../ports/xbox/runtime/shaders/vulkan/grid.vert)
 uses half the camera distance for shadow fading, doubling its range.
 Terrain color and the rest of the atmosphere retain their own fog curves.
 Only drawn terrain patches can receive a shadow.
 
 ## Light visibility
 
-Both regular and sampled [marker draws](../ports/xbox/native/game/native_gameplay_owner.c)
+Both regular and sampled [marker draws](../ports/xbox/native/game/gameplay/gameplay_owner.c)
 use less-or-equal depth testing without writing depth. The screen-space
-sun overlay retains its own draw state. Each [query slot](../ports/xbox/native/game/native_occlusion.c)
+sun overlay retains its own draw state. Each [query slot](../ports/xbox/native/game/rendering/occlusion.c)
 records physical samples per logical pixel from its viewport, horizontal
 projection scale and attachment sample count. The resulting fraction
 stays between zero and one. Pending markers keep their own brightness
@@ -887,13 +887,13 @@ when the list changes order.
 
 ## Animated particles
 
-The [emitter](../ports/xbox/native/game/native_particle_emitter_draw.c)
-and [grid children](../ports/xbox/native/game/native_grid_class0_owner.c)
-pass the same curve data to the [animated point shader](../ports/xbox/runtime/shaders/vulkan/native_animated_points.vert).
+The [emitter](../ports/xbox/native/game/rendering/particle_emitter_draw.c)
+and [grid children](../ports/xbox/native/game/grid/grid_class0_owner.c)
+pass the same curve data to the [animated point shader](../ports/xbox/runtime/shaders/vulkan/animated_points.vert).
 Three random inputs vary velocity. Two vary the world position, whose
 last basis vector carries the time slope. The trajectory polynomial uses
 the difference between destination velocity and sampled velocity.
-The previous shader had reversed the two groups. The [CPU bounds](../ports/xbox/native/game/native_particle_curve.c)
+The previous shader had reversed the two groups. The [CPU bounds](../ports/xbox/native/game/scene/particle_curve.c)
 and separate particle track shaders already used the intended grouping.
 
 An offscreen Vulkan check reads back one translated point at its
@@ -908,8 +908,8 @@ counts alone cannot establish whether a particular firework appeared.
 Each part formerly decoded the entire vertex stream up to its highest
 index on every draw. A scan of 842 high-detail rider meshes found
 428,973 vertices across those prefixes and 206,254 in the actual part
-ranges. The [mesh owner](../ports/xbox/native/game/native_menu_mesh_owner.c)
-now prepares [immutable vertices and part ranges](../ports/xbox/native/game/native_mesh_decode.c)
+ranges. The [mesh owner](../ports/xbox/native/game/frontend/menu_mesh_owner.c)
+now prepares [immutable vertices and part ranges](../ports/xbox/native/game/scene/mesh_decode.c)
 once after material and palette resolution. Both the primary and shadow
 draws use local strip indices. The original palette and strip remain
 intact. A changed stream takes the checked decoder path.
@@ -938,9 +938,9 @@ constrain how much work can run ahead.
 
 In the same profiles, the last draw batch after the early command bank
 took a median 1.38 and 2.10 ms to submit and finish. At higher direct
-rates the [renderer](../ports/xbox/native/game/native_renderer_frame.c)
+rates the [renderer](../ports/xbox/native/game/rendering/renderer_frame.c)
 can return to CPU work with one batch in flight, including visibility queries. The
-[graphics owner](../ports/xbox/native/game/native_graphics_owner.c) keeps
+[graphics owner](../ports/xbox/native/game/rendering/graphics_owner.c) keeps
 its packets and image references until the next dependent operation
 or shutdown. The [Vulkan surface](../ports/xbox/native/game/gpu_gl_surface.c)
 waits on the real fence before settling writes and releasing those images.
@@ -996,7 +996,7 @@ work. The graphics thread spent about 1 ms of CPU time per frame processing
 draw batches. Each renderer frame averaged 722 packets and 3.4 clears.
 These measurements precede the changes below.
 
-The [graphics owner](../ports/xbox/native/game/native_graphics_owner.c) can
+The [graphics owner](../ports/xbox/native/game/rendering/graphics_owner.c) can
 submit a texture clear with the following draws on the same target. This
 applies to initialized, single-sample color textures such as rider shadows.
 An intervening image operation or target switch flushes a standalone clear
@@ -1032,7 +1032,7 @@ Descriptor reuse also requires matching layouts, buffers, images and samplers.
 An exclusive batch shares a query pool and reads the completed results once.
 Resubmission resets the used slots. Other batches keep independent queries.
 
-[Overlay commands](../ports/xbox/native/game/native_command_banks.c) share
+[Overlay commands](../ports/xbox/native/game/rendering/command_banks.c) share
 storage within a capture or submission. Each record keeps its texture readers.
 The renderer skips HUD capture when extra frames are disabled. Sampled views
 allocate entries for the current roster and pack the active particle tracks
@@ -1048,14 +1048,14 @@ the output pixels. The component check excludes window pacing and game content.
 ## Frame time-series capture
 
 `SSX3_PROFILE_TIMESERIES=1` adds integer-only, errno-preserving monotonic and thread
-CPU diagnostics. [The Source loop](../ports/xbox/native/game/native_game_loop.c)
+CPU diagnostics. [The Source loop](../ports/xbox/native/game/services/game_loop.c)
 records complete calls and nested dispatch/service/wait/update/draw durations.
-[Renderer cycles](../ports/xbox/native/game/native_renderer_frame.c) record prepare,
+[Renderer cycles](../ports/xbox/native/game/rendering/renderer_frame.c) record prepare,
 lock, prior-tail, present, capture, clear/fog, sort, early-current, flush, texture
 reap and unlock costs. Default play leaves tracing disabled; no waits, clocks,
 GPU completion or game arithmetic are substituted.
 
-[Source present markers](../ports/xbox/native/game/native_graphics_owner.c) copy
+[Source present markers](../ports/xbox/native/game/rendering/graphics_owner.c) copy
 only actual completed publication/ACK receipts. [Vulkan API markers](../ports/xbox/runtime/gpu_vulkan_present.c)
 surround actual queue-present attempts, retaining success/suboptimal acceptance
 and real failures. API presents can include retained Replay; an ACK is not a
@@ -1107,7 +1107,7 @@ declines and error/close handling remain intact. This intentionally removes reta
 throttling; it does not implement independent rendering or 90 Hz physics.
 
 The late region submits sun and light-marker lens-flare visibility queries through
-[native occlusion](../ports/xbox/native/game/native_occlusion.c). Each previously
+[native occlusion](../ports/xbox/native/game/rendering/occlusion.c). Each previously
 opened a separate draw, submitted and waited, then released retained surfaces
 through more synchronous Source/Main requests. About 35 queries generated roughly
 210 such requests per frame. Source CPU averages 2.85 ms during the 19.68 ms early

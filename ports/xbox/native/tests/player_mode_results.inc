@@ -1,12 +1,12 @@
-#include "native_game_mode.h"
-#include "native_gameplay_ordering.h"
-#include "native_first_state_owner.h"
-#include "native_rider_metrics_hud_number.h"
-#include "native_rider_award_apply.h"
-#include "native_mode_rank_award.h"
-#include "native_mode_result_service.h"
-#include "native_game_score_defaults.h"
-#include "native_frontend_rules.h"
+#include "services/game_mode.h"
+#include "gameplay/gameplay_ordering.h"
+#include "frontend/first_state_owner.h"
+#include "gameplay/rider_metrics_hud_number.h"
+#include "gameplay/rider_award_apply.h"
+#include "services/mode_rank_award.h"
+#include "services/mode_result_service.h"
+#include "services/game_score_defaults.h"
+#include "frontend/frontend_rules.h"
 /*One connected result check on the actual loaded Human and retained native
  *service, profile, score-table, award, Replay and locale owners. Numeric score/
  *ready inputs are explicit; no complete race or frame is claimed. */

@@ -1,10 +1,10 @@
-#include "native_sound_countdown_music.h"
-#include "native_frontend_sequence.h"
-#include "native_sound_speech.h"
-#include "native_sound_clock.h"
-#include "native_speech_selection.h"
-#include "native_speech_events.h"
-#include "native_speech_banks.h"
+#include "audio/sound_countdown_music.h"
+#include "audio/frontend_sequence.h"
+#include "audio/sound_speech.h"
+#include "audio/sound_clock.h"
+#include "audio/speech_selection.h"
+#include "audio/speech_events.h"
+#include "audio/speech_banks.h"
 
 static unsigned sound28_delayed_count(struct ssx3_native_sound_context *s)
 {

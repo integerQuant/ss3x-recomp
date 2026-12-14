@@ -1,8 +1,8 @@
-#include "native_grid_crowd2d.h"
-#include "native_grid_object_quad.h"
-#include "native_grid_dynamic_object_pool.h"
-#include "native_wscript_vm.h"
-#include "native_grid_texture_attachment.h"
+#include "rendering/grid_crowd2d.h"
+#include "grid/grid_object_quad.h"
+#include "grid/grid_dynamic_object_pool.h"
+#include "scripts/wscript_vm.h"
+#include "grid/grid_texture_attachment.h"
 /* Component qualification supplies explicit Source-counter values; it does not
  * write the process counter or claim that the outer loop has run. */
 static int player_crowd2d_probe(struct player_speech_fixture *f,struct ssx3_renderer *r,

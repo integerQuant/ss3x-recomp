@@ -1,5 +1,5 @@
-#include "native_grid_object_set_query.h"
-#include "native_grid_crowd2d.h"
+#include "grid/grid_object_set_query.h"
+#include "rendering/grid_crowd2d.h"
 /* Both positions are declared Focus component inputs. The original World,
  * metadata, scripts, actual query and full Manager frame perform all effects. */
 static int focus28_metadata_members(struct player_speech_fixture *f,const float position[4],

@@ -1,6 +1,6 @@
-#include "native_scene_setting_actor.h"
-#include "native_scene_setting_map.h"
-#include "native_sound_spatial.h"
+#include "scene/scene_setting_actor.h"
+#include "scene/scene_setting_map.h"
+#include "audio/sound_spatial.h"
 
 static int sound28_summary_leaf(const struct ssx3_scene_setting_map_node *node,int32_t record,
  uint32_t x,uint32_t y,uint32_t width,unsigned depth,uint32_t point[2])

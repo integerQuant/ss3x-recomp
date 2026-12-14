@@ -8,19 +8,19 @@ batch through continued racing and Pause; whole-frame qualification remains open
 
 ## Ownership and order
 
-[GameModule](../ports/xbox/native/game/native_production_game_module.c) publishes
+[GameModule](../ports/xbox/native/game/gameplay/production_game_module.c) publishes
 Script work, updates fade, checks module transfer and streaming, updates UI, then
 runs simulation and vibration when admitted. Map textures, messages and the timer
 follow. Native waits retain the actual stage and service real file callbacks.
 
-[Simulation](../ports/xbox/native/game/native_gameplay_simulation_frame.c) orders
+[Simulation](../ports/xbox/native/game/gameplay/gameplay_simulation_frame.c) orders
 state scheduling, Replay, Script, input/course gates, effects, PlayerManager,
 WScript/crowds and cameras. It then increments the frame counter and queries each
 view's spatial properties. Script and Sound loans remain owned until completion
 or until cancellation has joined their real children. Active Script cancellation
 remains a child even after its phase-end flag clears.
 
-[PlayerManager](../ports/xbox/native/game/native_player_manager_frame.c) dispatches
+[PlayerManager](../ports/xbox/native/game/player/player_manager_frame.c) dispatches
 state/proximity, snapshots the selected roster and performs the original passes.
 Paused frames update each rider's transform/animation/pose. Ordinary frames run
 the full input, physics and effects sequence. Focus and Danger precede the single
@@ -99,10 +99,10 @@ See [checklist](Work%20checklist.md) for the maintained tasks and acceptance lim
 
 ## Script event coordination
 
-[Composite event handling](../ports/xbox/native/game/native_script_embedded.c)
+[Composite event handling](../ports/xbox/native/game/scripts/script_embedded.c)
 now implements the original music-synchronized event deferral and beat-wrap
 admission. The metadata flag refers to music playback, not rider-dependent timing.
-The [music context](../ports/xbox/native/game/native_music_context.c) queries the
+The [music context](../ports/xbox/native/game/audio/music_context.c) queries the
 actual primary stream and song tempo under the stable audio actor lock; absent
 ready playback preserves the original zero elapsed result. No synthetic clock,
 fixed event progress or replacement music is supplied.
@@ -125,11 +125,11 @@ passed. No game/window/test execution or visible sequence acceptance is claimed.
 
 Settings → Performance offers 60 or 90 Hz physics and frame limits of 60, 90,
 120, 144, 165, 180, 240 or 400 FPS. Version 11 stores both choices. Earlier profiles
-default to 60 for each. [GameModule](../ports/xbox/native/game/native_production_game_module.c)
+default to 60 for each. [GameModule](../ports/xbox/native/game/gameplay/production_game_module.c)
 reads the confirmed pair at course activation. The original pair bypasses
 extra sampling. A higher limit can also use the regular 60 Hz Player path.
-The [execution manager](../ports/xbox/native/game/native_execution_manager.c)
-records the scheduled deadline before the controller poll. The [input ring](../ports/xbox/native/game/native_replay_input.c)
+The [execution manager](../ports/xbox/native/game/services/execution_manager.c)
+records the scheduled deadline before the controller poll. The [input ring](../ports/xbox/native/game/input/replay_input.c)
 publishes it alongside the actual observation times. Regular presentation
 matches the consumed row to its completed pose step and keeps one clock
 origin across consecutive deadlines. Independent rounding of the two tick
@@ -140,12 +140,12 @@ and the independent physics clock still use actual input observations.
 The [window presenter](../ports/xbox/native/game/host_frame_present.c) uses
 the configured rate from startup. Applying or reverting a limit starts a new
 pacing interval while retaining pause state. Pending receipts must retire first.
-[Frontend draws](../ports/xbox/native/game/native_first_state_frame.c) can
+[Frontend draws](../ports/xbox/native/game/frontend/first_state_frame.c) can
 redraw the actors and submit a captured UI between updates. The next update
 or teardown releases the capture. Movies and fades keep their own timing.
 Extra draws leave UI actions, sound, animation and input at their original cadence.
 
-The [schedule](../ports/xbox/native/game/native_gameplay_schedule.c) admits a
+The [schedule](../ports/xbox/native/game/gameplay/gameplay_schedule.c) admits a
 90 Hz clock after a completed update with an owned roster, matching poses,
 an actual input seed and eligible [Replay](Replay.md#timed-physics-admission).
 Incompatible starts keep regular timing before ownership transfers. The game
@@ -158,7 +158,7 @@ pause, storage and preferences. Populated behavior and frame rates are unverifie
 
 ### Owned Player step
 
-[The Player step](../ports/xbox/native/game/native_player_step.c) binds the actual
+[The Player step](../ports/xbox/native/game/player/player_step.c) binds the actual
 manager tick and selected roster for the existing first-physics, animation, pose,
 second-physics, matrix and nearby-loan retirement sequence. Human, Computer,
 actor and Mission selection retains its real frame admission; the standalone
@@ -179,7 +179,7 @@ remain required below. Per-player retention is described below.
 
 ### Explicit Player step duration
 
-The [step-time service](../ports/xbox/native/game/native_player_step_time.c)
+The [step-time service](../ports/xbox/native/game/player/player_step_time.c)
 binds duration to the actual executing Player transaction, its roster/sequence
 and native manager lifetime. Stale, foreign, cancelled and unowned active-step
 requests decline. Reset services refresh this borrow from the real manager;
@@ -194,7 +194,7 @@ PC24 division at 60 Hz. Wind now scales its explicit velocity-gap relaxation by
 legacy-frame duration, retaining the original 60 Hz gain/order. This is an Euler
 conversion, not exact equality of trajectories across rates. Actor reactions and moving-world intervals have separate owners below.
 
-[Mode 4](../ports/xbox/native/game/native_player_mode4_frame.c) compares actual
+[Mode 4](../ports/xbox/native/game/physics/player_mode4_frame.c) compares actual
 post-displacement travel with two units per original frame, or four thirds
 per 90 Hz sample. Only accepted body contacts update the position and timer.
 The strict half-second escape threshold and collision impulses stay unchanged.
@@ -226,11 +226,11 @@ step, gameplay, GPU or independent-rendering acceptance. No game run is authoriz
 ### Control rates and input timers
 
 The real input-mode callers now pass owned step time into
-[boost control](../ports/xbox/native/game/native_player_control.c). Drain uses
+[boost control](../ports/xbox/native/game/physics/player_control.c). Drain uses
 actual seconds while original press/event, Sound begin/empty/end, failure and
 retirement behavior remain in place. The legacy entry retains 60 Hz. No control
 binding changed. The
-[control update](../ports/xbox/native/game/native_player_control22140.c) converts
+[control update](../ports/xbox/native/game/player/player_control22140.c) converts
 its per-step attenuation factors with the legacy-frame exponent at 90 Hz; 60 Hz
 uses the exact original constants. Direct effect and feet-weight approaches also
 use the step units, while geometric/intensity thresholds remain original.
@@ -238,7 +238,7 @@ use the step units, while geometric/intensity thresholds remain original.
 Start pumping and its smoothing timer, recovery phase, lean release/balance/turn
 and nearby-reaction elapsed time now read the step duration. Their authored
 legacy tick deadlines and discrete/random transitions have not been rescheduled.
-[Wall balance](../ports/xbox/native/game/native_player_wall_submode.c) separates
+[Wall balance](../ports/xbox/native/game/physics/player_wall_submode.c) separates
 direct timer/smoothing updates from stored channel steps: stored steps retain
 legacy-frame units because their actual manager consumer already scales them.
 Stale duration admission declines before the changed entry points mutate Player
@@ -260,7 +260,7 @@ is enabled.
 
 ### Exact deadline ownership
 
-[The fixed clock](../ports/xbox/native/game/native_fixed_clock.c) accounts for
+[The fixed clock](../ports/xbox/native/game/services/fixed_clock.c) accounts for
 monotonic elapsed time with integer rational deadlines. Earned opportunities,
 actual completion, cancelled unstarted polling opportunities and remaining debt
 are distinct. The grid rounds deadlines upward to nanoseconds without accumulating
@@ -269,14 +269,14 @@ unearned debt decline without changing state. Pure pause/resume retains prior
 debt and fractional phase while excluding the paused interval; this API does not
 yet control live gameplay pause or physics.
 
-The real [callback scheduler](../ports/xbox/native/game/native_game_scheduler.c)
+The real [callback scheduler](../ports/xbox/native/game/services/game_scheduler.c)
 uses this owner at 60/1 and retains elapsed debt instead of collapsing multiple
 notifications into one pending bit. Its existing public counters describe delivery
 before registered callbacks finish; the read-only clock snapshot distinguishes
 actual completion after those callbacks return. Registration changes and close
 refuse a currently borrowed callback/context.
 
-The [execution manager](../ports/xbox/native/game/native_execution_manager.c)
+The [execution manager](../ports/xbox/native/game/services/execution_manager.c)
 also uses exact deadlines, at 60/1 for the actual input caller. It preserves the
 original bounded late-poll policy: retain at most three due opportunities and
 account for older unstarted polls as cancelled. Each admitted opportunity performs
@@ -324,9 +324,9 @@ independent physics wakeups in the production loop.
 
 ### Input observations and contact retention
 
-[Raw capture](../ports/xbox/native/game/native_replay_input.c) records the actual
+[Raw capture](../ports/xbox/native/game/input/replay_input.c) records the actual
 monotonic interval around polling all four controllers. The bounded
-[input history](../ports/xbox/native/game/native_input_timeline.c) assigns a native
+[input history](../ports/xbox/native/game/input/input_timeline.c) assigns a native
 generation and ordered sequence to successful complete batches. This is a polling
 window, not the time a physical button changed. Zero sample count remains unknown;
 it does not become a fabricated release.
@@ -349,14 +349,14 @@ starts after the consumed seed and preserves later queued observations.
 
 ### Completed-step contact order and current queries
 
-[Contact publication](../ports/xbox/native/game/native_player_impact.c) preserves
+[Contact publication](../ports/xbox/native/game/physics/player_impact.c) preserves
 last-contact selection within one actual Player step and retains sealed contacts
 with their real object/definition/lifetime loans. Each owned transaction receives
 a native ordering receipt. Cancellation may leave gaps; this is identity, not a
 game clock or claimed physics completion. The manager publishes completion only
 after the whole selected roster finishes its physics/pose/query retirement.
 
-The [shared dispatcher](../ports/xbox/native/game/native_player_manager_contacts.c)
+The [shared dispatcher](../ports/xbox/native/game/player/player_manager_contacts.c)
 orders retained contacts by completed step and that step's actual roster position.
 It drains earlier steps across riders before the current rider's course work, then
 retains the original current-step contact/course interleaving. Ordinary single-step
@@ -369,7 +369,7 @@ a successful notification. Genuine standalone unowned helpers retain their bound
 
 A repeated completed step in the same legacy tick now rebuilds its query against
 actual current rider bounds and published world membership. The
-[fresh query](../ports/xbox/native/game/native_player_nearby_query.c) refuses a
+[fresh query](../ports/xbox/native/game/physics/player_nearby_query.c) refuses a
 changed spatial revision at functional collision/light consumers. Reset refresh
 can rebuild it; stale completion/close still retires real loans. Teardown membership
 guards continue reporting held objects even when their revision is stale. The
@@ -386,7 +386,7 @@ No game, media, window or GPU run was performed.
 
 ### Immutable trail commands
 
-[Board-trail submission](../ports/xbox/native/game/native_player_board_trail_draw.c)
+[Board-trail submission](../ports/xbox/native/game/physics/player_board_trail_draw.c)
 previously retained mutable Player backing. Later per-view fading, index rebuilds,
 reset or emission could change already queued geometry. Each draw now copies its
 positions, colors, coordinates and selected index lists once; its actual passes
@@ -402,7 +402,7 @@ no visual, GPU or sustained performance qualification was performed.
 
 ### Retained skeletal poses
 
-The actual [Scene matrix update](../ports/xbox/native/game/native_menu_scene_pose.c)
+The actual [Scene matrix update](../ports/xbox/native/game/frontend/menu_scene_pose.c)
 publishes immutable scaled/unscaled matrices and bone transforms. Initialization
 copies the actual initialized arrays; later updates allocate before matrix mutation
 and retain current/previous publication generations. Generations identify native
@@ -466,7 +466,7 @@ An error or abort retains/releases the actual candidates without publishing a
 completed physics step. First/second solver phases remain one update. These are
 logical simulation stamps; no wall-clock 90 Hz coordinator is enabled.
 
-[Scene physics history](../ports/xbox/native/game/native_menu_physics_pose.c)
+[Scene physics history](../ports/xbox/native/game/player/menu_physics_pose.c)
 keeps completed poses separately from initial, weight-only and other Scene
 publications. Only consecutive stamps with matching owner, epoch, rate, cut,
 origin, shape and captured matrix scale form an interpolation pair. Duplicate or
@@ -482,11 +482,11 @@ interpolate, rotations use normalized shortest-arc spherical interpolation, and
 the original affine builder plus captured row scales produces matrices. Unknown
 weight cells are never read. Sampled publications have their own kind and zero
 Scene generations; they neither mutate physics nor claim a simulation update.
-The [presentation clock](../ports/xbox/native/game/native_fixed_clock.c) reads
+The [presentation clock](../ports/xbox/native/game/services/fixed_clock.c) reads
 a copy of the physics clock. It uses active time since the pause-adjusted origin
 for both the fractional phase and the absolute render deadline. Missed render
 slots coalesce. Overdue physics takes priority and retains its full debt.
-The [rider presentation owner](../ports/xbox/native/game/native_player_presentation.h)
+The [rider presentation owner](../ports/xbox/native/game/player/player_presentation.h)
 accepts a prior frame to suppress duplicate slots at the same rate and epoch.
 It returns the earlier physics or render wake time. It requires two adjacent
 completed poses for the full draw roster. Every entry must agree on the previous
@@ -504,7 +504,7 @@ Each completed rider pose now includes position, orientation, shadow direction,
 visibility bounds, occlusion sphere and the board bounds for override poses.
 The sampled view pass uses the same phase as the skeleton. Board separation
 and reattachment discard both earlier poses. Before scene commands start,
-[frame acquisition](../ports/xbox/native/game/native_player_manager_draw.c)
+[frame acquisition](../ports/xbox/native/game/player/player_manager_draw.c)
 checks the selected pair against the current rider, scene, effects and cameras.
 A discontinuity uses the current scene for a regular draw and defers an extra
 draw. Once commands begin, each view still checks its readers and reports
@@ -515,7 +515,7 @@ The sampled shadow uses both feet and the six bound bones. The first visible
 view captures a target and retains it for the second view. Command and view
 loans remain independent. Release the frame on the Source actor on abandonment.
 
-[Scene submission](../ports/xbox/native/game/native_gameplay_scene_draw.c)
+[Scene submission](../ports/xbox/native/game/rendering/gameplay_scene_draw.c)
 captures the committed cameras, viewports and controller selectors before
 submitting either view. Audio continuation runs after visual submission at
 the original boundary. A retry resumes the pending audio stage with the
@@ -524,7 +524,7 @@ extra frames when a coherent sample is unavailable. CPU checks covered root inte
 shadow origin, projection, viewport, invalid bones and stale preparation.
 Actual split-screen, texture and audio retries remain unqualified.
 
-[Board presentation](../ports/xbox/native/game/native_player_board_presentation.h)
+[Board presentation](../ports/xbox/native/game/player/player_board_presentation.h)
 captures trails, rider markers and wakes in the sampled rider frame. Trail
 colors fade in private storage and indices use separate strip and seam arrays.
 The original draw still updates its own colors and index banks. Both paths use
@@ -539,7 +539,7 @@ marker, live effects and GPU output remain unqualified.
 
 ### Airborne presentation
 
-[Board and flight sampling](../ports/xbox/native/game/native_player_contact_sample.c)
+[Board and flight sampling](../ports/xbox/native/game/physics/player_contact_sample.c)
 keeps the original trajectory integrator. The 90 Hz sampler now applies the
 fraction of each interval to position and velocity as a delta from its
 last complete state. Rebasing replaces that time origin. The old 10 ms
@@ -548,13 +548,13 @@ cover two seconds of samples at both rates and agreement where steps meet.
 The [reported judder](Known%20behavior.md#three-step-disturbance-in-flight)
 still needs a comparison under live collisions, rotations and landings.
 
-[Camera history](../ports/xbox/native/game/native_game_view_frame.c) stores
+[Camera history](../ports/xbox/native/game/gameplay/game_view_frame.c) stores
 each view at the physics step it observed. At 90 Hz cameras can arrive one
 or two steps apart. Regular and extra draws sample both camera and rider two
 steps behind, about 22.2 ms. At 60 Hz they keep one step of history. A live
 fallback sets a lower bound for reentry. Cuts require fresh history.
 
-Before the start gate and after the finish, [scene draws](../ports/xbox/native/game/native_gameplay_scene_draw.c)
+Before the start gate and after the finish, [scene draws](../ports/xbox/native/game/rendering/gameplay_scene_draw.c)
 use the last two completed event updates. The camera and riders share one
 step of delay. An ownership, projection, view, roster or pose discontinuity
 starts a fresh pair. Unavailable scene data leaves the regular draw in place.
@@ -562,12 +562,12 @@ Extra frames reuse captured HUD commands. They do not run scripts or
 advance effects, Replay, input or audio. Pause uses the frozen scene.
 The next update retires the overlay. Exit releases both pose histories.
 
-[Player steps](../ports/xbox/native/game/native_player_step.c) record the
+[Player steps](../ports/xbox/native/game/player/player_step.c) record the
 rider transform, stance, clip and trick phase when composing the skeleton.
 A later contact correction moves its reference point with the bones. Changes
 to the rider after composition still reach physics and visibility independently.
 
-[Pose history](../ports/xbox/native/game/native_menu_physics_pose.c) eases
+[Pose history](../ports/xbox/native/game/player/menu_physics_pose.c) eases
 the displayed skeleton through trick release, stance reversal and landing
 over four steps at 60 Hz or six at 90 Hz. An intervening clip or immediate
 jump can finish the blend. A landing starts from the last displayed pose.
@@ -582,7 +582,7 @@ landing, immediate jump, wipeout and retained snapshots after a cut.
 transform for the first rider. Compare consecutive samples within one
 history. `NATIVE_AIR_BLEND_SKIP` leaves the completed pose available.
 
-[Air and boost samples](../ports/xbox/native/game/native_player_ribbon_presentation.h)
+[Air and boost samples](../ports/xbox/native/game/player/player_ribbon_presentation.h)
 build bounded vertex copies from the available rings and sampled hips,
 board and rider axes. Air planes copy the three-slot owner by value. Each
 rider retains the selected textures across views. The geometry builders
@@ -604,7 +604,7 @@ near and far depth changes. The scene still takes its snapshot from the
 active view layout. A complete sampled scene needs the remaining particles,
 deferred work and lens updates to respect their original update cadence.
 
-PC13l connects [sampled rider particles](../ports/xbox/native/game/native_player_particle_presentation.c)
+PC13l connects [sampled rider particles](../ports/xbox/native/game/player/player_particle_presentation.c)
 to the effect rows. Active pairs and color tracks copy their full rings.
 Each draw uses private emitter state and the original track producers.
 Spark geometry, per-view anger indicators at the sampled head, spray,
@@ -613,7 +613,7 @@ History and readers share ownership until retirement. Numeric checks covered
 65 paired and 43 colored entries, independent copies and capacity rejection.
 Real emitter submission and GPU texture retirement remain unqualified.
 
-PC13m connects the [sampled scene entry](../ports/xbox/native/game/native_gameplay_scene_draw.c)
+PC13m connects the [sampled scene entry](../ports/xbox/native/game/rendering/gameplay_scene_draw.c)
 to the player frame owner, sky, World collection, effects, riders, objects,
 fog, lens and terrain. The schedule retains the delivered slot without
 keeping scene loans. Extra draws skip deferred advancement and use temporary
@@ -633,7 +633,7 @@ boundary signs. Dynamic actor and terrain weather commands still need
 qualification across real command banks.
 
 PC13o extends the guarded scene entry through renderer submission. The
-[command banks](../ports/xbox/native/game/native_command_banks.c) copy the
+[command banks](../ports/xbox/native/game/rendering/command_banks.c) copy the
 original UI and timer commands before sorting. Glyph, billboard, line and
 strip chains keep their vertex spans, matrix slots and texture references.
 Each extra frame uses independent command ownership and aligned vertex
@@ -700,7 +700,7 @@ No game, media, window or GPU run occurred.
 
 ### Manager and moving-world domains
 
-The [Manager frame](../ports/xbox/native/game/native_player_manager_frame.c)
+The [Manager frame](../ports/xbox/native/game/player/player_manager_frame.c)
 now exposes an owned begin/step/finish transaction over its real frozen roster
 and legacy tick. Admission, course/effect/post work, Focus and Danger remain
 legacy responsibilities. Course continuation accepts an explicitly completed pose
@@ -728,7 +728,7 @@ unstamped history cuts, retained immutable snapshots and collision close/refusal
 reopen. Actual Manager/reset/Script, active authored animation and nonempty failure
 retirement remain unqualified.
 
-The [world domain](../ports/xbox/native/game/native_grid_actor_process.c) binds
+The [world domain](../ports/xbox/native/game/grid/grid_actor_process.c) binds
 the real Source actor, caller identity, World, spatial/render owners and rail
 coefficients. Body integration and spatial publication use the owned interval;
 Script, activation, finish and attachment effects retain their legacy boundary.
@@ -761,7 +761,7 @@ use the complete set until the next native class 1, 2 or 3 update replaces it.
 Re-entry keeps the same receipt. Ordinary V1 refuses a segmented record
 before writing its BASIC prefix because two scalars cannot represent that
 history. The [private Replay recovery frame](Replay.md#timed-seek-and-recovery)
-preserves the intervals after handback. [BASIC admission](../ports/xbox/native/game/native_grid_basic_owner.c)
+preserves the intervals after handback. [BASIC admission](../ports/xbox/native/game/grid/grid_basic_owner.c)
 checks pending motion and borrowed ranges before callbacks. An actor merged
 between the World step and effects can run its first legacy update without a
 motion interval. An enabled class 2 actor keeps its distance budget until a
@@ -787,7 +787,7 @@ completion. The inactive modes retain no packet data. Recording admission
 still requires post-suffix capture and event history.
 The recording entry uses the same scheduler as the live World and Player.
 
-The [AI receipt](../ports/xbox/native/game/native_player_computer_receipt.h)
+The [AI receipt](../ports/xbox/native/game/player/player_computer_receipt.h)
 separates actual legacy decisions from physical control reconstruction for all
 represented submodes. Current geometry drives cruise/jump/avoid/chase steering,
 rotation/action resets, recovery and region outputs; unearned new RNG and stage
@@ -801,7 +801,7 @@ Nearby-reaction RNG stays legacy while its timer and air rotation holds/approach
 use the physical interval. Authored event consumers preserve sequential input
 then animation stages; full nonempty event qualification remains open.
 
-The [timing owner](../ports/xbox/native/game/native_player_domain_timing.c) binds
+The [timing owner](../ports/xbox/native/game/replay/player_domain_timing.c) binds
 real causal input cutoffs and immutable step/deadline sequences. Startup uses the
 exact Source row/decoder state associated with a completed 60 Hz module update,
 with unchanged generation/epoch, actual tick/physics progress and Scene proof.
@@ -814,7 +814,7 @@ Retained input failures remain terminal even when their errno is EBUSY; typed
 operation and cleanup errors keep their origin through retirement.
 See [causal input](Controller%20input.md#input-event-delivery-within-physics-steps).
 
-The [schedule](../ports/xbox/native/game/native_gameplay_schedule.c) and native
+The [schedule](../ports/xbox/native/game/gameplay/gameplay_schedule.c) and native
 state callbacks now connect timestamped Source updates, independent physics
 transactions and monotonic deadline waits. The loop compares the oldest complete
 legacy row against the next earned physics deadline; physics wins exact ties.
@@ -899,26 +899,26 @@ media, window or GPU ran for this batch.
 
 ### What the current source establishes
 
-- [Game loop](../ports/xbox/native/game/native_game_loop.c) initializes 60 Hz and
+- [Game loop](../ports/xbox/native/game/services/game_loop.c) initializes 60 Hz and
   a binary32 1/60-second interval; draw requires at least one consumed update.
-  [Scheduler](../ports/xbox/native/game/native_game_scheduler.c) also initializes
+  [Scheduler](../ports/xbox/native/game/services/game_scheduler.c) also initializes
   60 Hz. Current stalls and input/continuation gates prevent equating these nominal
   rates with an independently paced, sustained real-time solver.
-- [Control](../ports/xbox/native/game/native_player_control.c),
-  [ground physics](../ports/xbox/native/game/native_player_ground_physics_frame.c)
+- [Control](../ports/xbox/native/game/physics/player_control.c),
+  [ground physics](../ports/xbox/native/game/physics/player_ground_physics_frame.c)
   and air/contact paths now read explicit step duration at the adapted continuous
   sites; control, per-call rates and discrete counters still need classification.
-  [PlayerManager](../ports/xbox/native/game/native_player_manager_frame.c) publishes
+  [PlayerManager](../ports/xbox/native/game/player/player_manager_frame.c) publishes
   one successful tick after its full ordered roster/effects/Focus/Danger work.
   First and second physics phases belong to that update; they are not evidence
   of two independent time steps or a 120 Hz solver.
-- [Replay recording](../ports/xbox/native/game/native_replay_owner.c) uses tick
+- [Replay recording](../ports/xbox/native/game/replay/replay_owner.c) uses tick
   coordinates and snapshots at tick modulo 60. Replay, Script, Player input,
   physics, effects, crowds and cameras share ordered simulation ownership.
 - [Presenter](../ports/xbox/native/game/host_frame_present.c) has an optional
   144 Hz retained-command redraw path, with no production enable caller found.
   It repeats existing poses. Calling the current Source draw more often is also
-  unsafe: [scene draw](../ports/xbox/native/game/native_gameplay_scene_draw.c)
+  unsafe: [scene draw](../ports/xbox/native/game/rendering/gameplay_scene_draw.c)
   advances deferred ownership and Sound, while Player/effect draw mutates live
   state. Neither is an independent interpolated scene renderer.
 

@@ -71,9 +71,9 @@ references (zeroed BSS); the defensive guard remains in place. Competition
 restart from State4 is now admitted alongside event restart (source-reviewed,
 unverified). Full Replay stays open.
 
-Code: [choice](../ports/xbox/native/game/native_gameplay_choice.c),
-[transitions](../ports/xbox/native/game/native_gameplay_state_transition.c),
-[Replay stop](../ports/xbox/native/game/native_replay_owner.c).
+Code: [choice](../ports/xbox/native/game/gameplay/gameplay_choice.c),
+[transitions](../ports/xbox/native/game/gameplay/gameplay_state_transition.c),
+[Replay stop](../ports/xbox/native/game/replay/replay_owner.c).
 
 ## Opening sound
 

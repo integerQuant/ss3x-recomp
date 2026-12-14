@@ -1,8 +1,8 @@
 #include "gpu_vulkan_loading_ui.h"
-#include "native_widescreen.h"
+#include "rendering/widescreen.h"
 #include "host_render_limits.h"
-#include "native_render_image_version.h"
-#include "native_render_frame_version.h"
+#include "rendering/render_image_version.h"
+#include "rendering/render_frame_version.h"
 #include "gpu_vulkan_shaders.h"
 #include <stdlib.h>
 #include <string.h>

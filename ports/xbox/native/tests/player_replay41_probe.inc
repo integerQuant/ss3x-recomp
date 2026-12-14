@@ -1,7 +1,7 @@
-#include "native_gameplay_replay_recording.h"
-#include "native_gameplay_course_input.h"
-#include "native_game_services_data.h"
-#include "native_replay_frames.h"
+#include "gameplay/gameplay_replay_recording.h"
+#include "gameplay/gameplay_course_input.h"
+#include "services/game_services_data.h"
+#include "replay/replay_frames.h"
 #include "player_replay41_player_probe.inc"
 #include "player_replay41_track_probe.inc"
 

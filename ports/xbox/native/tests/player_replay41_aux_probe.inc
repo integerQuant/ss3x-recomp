@@ -1,13 +1,13 @@
-#include "native_player_replay_aux.h"
-#include "native_player_contact_physics.h"
-#include "native_menu_animation_owner.h"
-#include "native_menu_scene_pose.h"
-#include "native_player_initial_animation.h"
-#include "native_rider_metrics_scores.h"
-#include "native_player_world_owner.h"
-#include "native_world_surface_cache.h"
-#include "native_world_patch_contact.h"
-#include "native_world_contact.h"
+#include "replay/player_replay_aux.h"
+#include "physics/player_contact_physics.h"
+#include "frontend/menu_animation_owner.h"
+#include "frontend/menu_scene_pose.h"
+#include "player/player_initial_animation.h"
+#include "gameplay/rider_metrics_scores.h"
+#include "physics/player_world_owner.h"
+#include "physics/world_surface_cache.h"
+#include "physics/world_patch_contact.h"
+#include "physics/world_contact.h"
 
 struct replay41_aux_cleanup {
  struct ssx3_player *player;

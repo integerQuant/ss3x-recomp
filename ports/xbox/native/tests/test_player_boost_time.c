@@ -1,8 +1,8 @@
-#include "native_player_control.h"
-#include "native_player_owner.h"
-#include "native_player_process.h"
-#include "native_player_step_time.h"
-#include "native_renderer_numeric.h"
+#include "physics/player_control.h"
+#include "player/player_owner.h"
+#include "player/player_process.h"
+#include "player/player_step_time.h"
+#include "services/renderer_numeric.h"
 #include <errno.h>
 #include <math.h>
 #include <string.h>

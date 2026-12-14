@@ -1,8 +1,8 @@
-#include "native_player_step.h"
-#include "native_player_manager.h"
-#include "native_player_manager_countdown.h"
-#include "native_gameplay_owner.h"
-#include "native_physics_stamp.h"
+#include "player/player_step.h"
+#include "player/player_manager.h"
+#include "player/player_manager_countdown.h"
+#include "gameplay/gameplay_owner.h"
+#include "player/physics_stamp.h"
 #include <errno.h>
 int ssx3_test_physics_epoch(void)
 {

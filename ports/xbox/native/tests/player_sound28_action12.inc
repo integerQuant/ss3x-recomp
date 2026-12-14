@@ -1,6 +1,6 @@
-#include "native_sound_mode_start.h"
-#include "native_sound_player_queue.h"
-#include "native_music_song.h"
+#include "audio/sound_mode_start.h"
+#include "physics/sound_player_queue.h"
+#include "audio/music_song.h"
 
 static int sound28_mode_start_wait(struct player_speech_fixture *f,struct ssx3_sound_mode_start *op)
 {

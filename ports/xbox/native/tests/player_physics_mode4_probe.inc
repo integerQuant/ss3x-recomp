@@ -1,6 +1,6 @@
-#include "native_player_physics_frame.h"
-#include "native_player_ground_probe.h"
-#include "native_player_bounds.h"
+#include "physics/player_physics_frame.h"
+#include "physics/player_ground_probe.h"
+#include "player/player_bounds.h"
 /* Explicit physical component input over the already-owned BAM8 actor/path.
  * Both Physics phases use the genuine selector and retained Player owners. */
 static int player_physics_mode4_probe(struct player_speech_fixture *f,struct ssx3_player *p,

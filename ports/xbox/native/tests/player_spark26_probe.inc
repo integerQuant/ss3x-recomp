@@ -1,11 +1,11 @@
-#include "native_player_spark.h"
-#include "native_player_effects.h"
-#include "native_surface_properties.h"
-#include "native_renderer_owner.h"
-#include "native_gameplay_owner.h"
-#include "native_game_process_context.h"
-#include "native_first_state_owner.h"
-#include "native_menu_particles.h"
+#include "player/player_spark.h"
+#include "player/player_effects.h"
+#include "physics/surface_properties.h"
+#include "rendering/renderer_owner.h"
+#include "gameplay/gameplay_owner.h"
+#include "services/game_process_context.h"
+#include "frontend/first_state_owner.h"
+#include "frontend/menu_particles.h"
 
 static uint32_t spark26_next(uint32_t x,int alternate)
 {

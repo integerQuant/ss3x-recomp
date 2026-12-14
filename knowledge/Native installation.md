@@ -25,7 +25,7 @@ Use the following relative paths in `assets/` beside the executable. Individual 
 
 Use transparent PNGs at the logical size or an integer multiple up to 4096 × 4096. Keep padding, glyph positions and proportions. A PNG changes pixels only. To replace glyph layout and metrics too, supply a matching uncompressed `.ffn` with the same base name. Dimensions then follow the new font. Invalid replacements stop loading with an error. The original art stays available as a private fallback.
 
-The AI defaults are numeric. Other tables mix scores with names, events with text, texture references with course records and pointers to trick-name fragments. The [title data reader](../ports/xbox/native/game/native_title_data.c) resolves these references at import or load time. Embedded loading images and the error font contain real pixels. Menu and HUD fonts come from disc files.
+The AI defaults are numeric. Other tables mix scores with names, events with text, texture references with course records and pointers to trick-name fragments. The [title data reader](../ports/xbox/native/game/media/title_data.c) resolves these references at import or load time. Embedded loading images and the error font contain real pixels. Menu and HUD fonts come from disc files.
 
 ## Remix v0
 
@@ -48,7 +48,7 @@ original input, followed by `.png`. The prefix identifies a slot.
 Each UI page can use 4×, 8× or 16× the original resolution. Both axes must
 use the same factor. Fonts and skies stay at 4×. Each axis is limited to
 4096 pixels. Missing or malformed Remix images keep the original pixels.
-UI and sky replacements apply to single-level textures. The [texture table](../ports/xbox/native/game/native_texture_table.c)
+UI and sky replacements apply to single-level textures. The [texture table](../ports/xbox/native/game/rendering/texture_table.c)
 keeps logical dimensions and CPU samples while Vulkan receives the larger
 level. Upload, reader lifetime and retirement use the existing selector owner.
 GPU failures still propagate. Fonts retain original advances, offsets and UVs.

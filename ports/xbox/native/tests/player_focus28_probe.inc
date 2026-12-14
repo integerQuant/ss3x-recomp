@@ -1,9 +1,9 @@
-#include "native_grid_basic_owner.h"
-#include "native_grid_class4_controller.h"
-#include "native_grid_class4_attachments.h"
-#include "native_grid_actor_change_queue.h"
-#include "native_grid_metadata_parent.h"
-#include "native_player_focus.h"
+#include "grid/grid_basic_owner.h"
+#include "grid/grid_class4_controller.h"
+#include "grid/grid_class4_attachments.h"
+#include "grid/grid_actor_change_queue.h"
+#include "grid/grid_metadata_parent.h"
+#include "player/player_focus.h"
 /* The positions below are explicit Focus component inputs, published by the
  * actual box writer. Paused full frames retain them and advance their own tick. */
 static void focus28_positions(struct ssx3_player_manager *m,const float position[4])

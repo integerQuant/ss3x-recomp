@@ -1,7 +1,7 @@
-#include "native_player_board_frame.h"
-#include "native_player_process.h"
-#include "native_player_bounds.h"
-#include "native_player_bailout.h"
+#include "physics/player_board_frame.h"
+#include "player/player_process.h"
+#include "player/player_bounds.h"
+#include "physics/player_bailout.h"
 /* Complete Board operations on the retained 105 Player/terrain lifetime.
  * These explicit physical inputs do not execute the outer Player scheduler. */
 static int player_physics_board_probe(struct player_speech_fixture *f,struct ssx3_player *p,

@@ -6,7 +6,7 @@ to its entry points and build configuration.
 
 | Location | Purpose | In Git |
 | --- | --- | --- |
-| `ports/xbox/native/game` | Native game implementation | Yes |
+| `ports/xbox/native/game` | Native game subsystems and host adapters | Yes |
 | `ports/xbox/runtime` | Shared native backends | Yes |
 | `ports/xbox/native/tests` | Native lifecycle harness and component checks | Yes |
 | `tests` | Python checks for build tools | Yes |
@@ -20,6 +20,14 @@ Original game media, private candidates, raw evidence, dependency checkouts,
 installed binaries and saves stay outside the tracked tree. Their actual locations
 belong only in `.local/context/`. Do not move or rewrite original evidence merely
 to fit a repository layout.
+
+## Source names
+
+Use subsystem paths under `ports/xbox/native/game` and omit the `native_`
+prefix on new files. Keep identifiers, CMake targets and packaged program
+names independent of filenames. For shaders, update both the
+[CMake inputs](../ports/xbox/cmake/Vulkan.cmake) and the
+[shader inventory](../ports/xbox/scripts/vulkan_shaders.py).
 
 ## Local configuration
 

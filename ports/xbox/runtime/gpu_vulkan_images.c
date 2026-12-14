@@ -3,8 +3,8 @@
 #include "gpu_vulkan_images.h"
 #include "gpu_vulkan_runtime_draw.h"
 #include "gpu_vulkan_msaa_broadcast.h"
-#include "native_render_image_version.h"
-#include "native_render_frame_version.h"
+#include "rendering/render_image_version.h"
+#include "rendering/render_frame_version.h"
 #include "gpu_depth_logical_pack.h"
 #include <fenv.h>
 #include <float.h>

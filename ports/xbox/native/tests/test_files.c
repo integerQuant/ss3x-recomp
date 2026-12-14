@@ -1,10 +1,10 @@
 #include "host_thread.h"
 #include "host_video_preferences.h"
-#include "native_process_services.h"
-#include "native_renderer_numeric.h"
-#include "native_scene_sync_io.h"
-#include "native_startup.h"
-#include "native_strm_owner.h"
+#include "services/process_services.h"
+#include "services/renderer_numeric.h"
+#include "services/scene_sync_io.h"
+#include "services/startup.h"
+#include "services/strm_owner.h"
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>

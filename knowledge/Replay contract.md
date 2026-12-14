@@ -64,8 +64,8 @@ ordering and all callers, then define one minimal integrated verification packag
 Do not run incomplete owners to discover their next missing implementation.
 No component or parent checkpoint is closed by this map or the reset correction.
 
-Code: [owner](../ports/xbox/native/game/native_replay_owner.c),
-[frames](../ports/xbox/native/game/native_replay_frames.c),
-[snapshot](../ports/xbox/native/game/native_replay_snapshot.c),
-[restore](../ports/xbox/native/game/native_replay_restore.c),
-[timeline](../ports/xbox/native/game/native_replay_timeline.c).
+Code: [owner](../ports/xbox/native/game/replay/replay_owner.c),
+[frames](../ports/xbox/native/game/replay/replay_frames.c),
+[snapshot](../ports/xbox/native/game/replay/replay_snapshot.c),
+[restore](../ports/xbox/native/game/replay/replay_restore.c),
+[timeline](../ports/xbox/native/game/replay/replay_timeline.c).

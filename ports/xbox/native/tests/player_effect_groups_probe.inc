@@ -1,7 +1,7 @@
-#include "native_grid_effect_groups.h"
-#include "native_grid_dynamic_object_pool.h"
-#include "native_wscript_vm.h"
-#include "native_renderer_internal.h"
+#include "rendering/grid_effect_groups.h"
+#include "grid/grid_dynamic_object_pool.h"
+#include "scripts/wscript_vm.h"
+#include "rendering/renderer_internal.h"
 /* The selected handle is read from the actual streamed category-8 object.
  * Native 105's defaults are Source data; overrides select the real ices
  * texture and give the effect a visible radius and particle count. */

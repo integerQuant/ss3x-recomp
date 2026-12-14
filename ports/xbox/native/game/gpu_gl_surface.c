@@ -7,9 +7,9 @@
 #include "gpu_vulkan_loading_ui.h"
 #include "gpu_vulkan_images.h"
 #include "gpu_vulkan_antialias.h"
-#include "native_renderer_clear.h"
-#include "native_render_frame_version.h"
-#include "native_render_image_version.h"
+#include "rendering/renderer_clear.h"
+#include "rendering/render_frame_version.h"
+#include "rendering/render_image_version.h"
 #include <fenv.h>
 #include <limits.h>
 #include <math.h>

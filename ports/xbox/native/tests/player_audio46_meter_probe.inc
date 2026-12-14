@@ -1,6 +1,6 @@
-#include "native_frontend_rules.h"
-#include "native_player_manager_rules.h"
-#include "native_rider_metrics_display.h"
+#include "frontend/frontend_rules.h"
+#include "player/player_manager_rules.h"
+#include "gameplay/rider_metrics_display.h"
 
 static int audio46_meter_step(struct player_speech_fixture *f,uint32_t *tick)
 {

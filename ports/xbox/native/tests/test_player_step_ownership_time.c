@@ -1,8 +1,8 @@
-#include "native_player_step_time.h"
-#include "native_player_reset.h"
-#include "native_player_manager.h"
-#include "native_gameplay_owner.h"
-#include "native_renderer_numeric.h"
+#include "player/player_step_time.h"
+#include "player/player_reset.h"
+#include "player/player_manager.h"
+#include "gameplay/gameplay_owner.h"
+#include "services/renderer_numeric.h"
 #include <errno.h>
 #include <float.h>
 #include <string.h>

@@ -1,7 +1,7 @@
-#include "native_menu_mesh_scene.h"
-#include "native_menu_scene_pose.h"
-#include "native_mesh_owner.h"
-#include "native_renderer_numeric.h"
+#include "frontend/menu_mesh_scene.h"
+#include "frontend/menu_scene_pose.h"
+#include "scene/mesh_owner.h"
+#include "services/renderer_numeric.h"
 #include <stdlib.h>
 #include <string.h>
 

@@ -8,13 +8,13 @@ and production-title compilation. Runtime qualification remains open in the
 
 ## Data and frame execution
 
-[The stream](../ports/xbox/native/game/native_course_input_stream.c) decodes packed
+[The stream](../ports/xbox/native/game/gameplay/course_input_stream.c) decodes packed
 playback at the file boundary into native values, cursor, used length, Manager tick
 and the six-word gameplay RNG state. Each record contains its actual control count
 and quantized byte values. Bounds and complete record boundaries are checked before
 publication. No saved Xbox object layout remains in the runtime representation.
 
-[The packed decoder](../ports/xbox/native/game/native_huffman_pack.c) implements the
+[The packed decoder](../ports/xbox/native/game/scene/huffman_pack.c) implements the
 original canonical Huffman table, symbol permutation, literal/repeat/end escapes
 and both delta variants. It bounds input, output, table sizes and repetitions.
 
@@ -26,7 +26,7 @@ reached. The previous native mode-only check incorrectly blocked every such fram
 
 ## Modes and ownership
 
-[CourseInput](../ports/xbox/native/game/native_gameplay_course_input.c) retains real
+[CourseInput](../ports/xbox/native/game/gameplay/gameplay_course_input.c) retains real
 file requests, controller loans, the typed stream and its own native Replay frame.
 A completed missing file is ready to decline playback, matching the original.
 The earlier native readiness check required a payload and could wait forever.

@@ -4,7 +4,7 @@ from ctypes import wintypes as w
 import math
 import os
 import time
-from native_resources import NativeResourceMonitor
+from resource_monitor import NativeResourceMonitor
 
 
 class Memory(c.Structure):

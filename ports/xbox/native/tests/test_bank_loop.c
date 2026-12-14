@@ -1,7 +1,7 @@
 /* Reused fixture helper: the caller holds the real audio actor and retains
  * the actually loaded Crowd bank for the whole operation. */
-#include "native_audio_bank_voice.h"
-#include "native_audio_bank_rate.h"
+#include "audio/audio_bank_voice.h"
+#include "audio/audio_bank_rate.h"
 #include <errno.h>
 #include <string.h>
 

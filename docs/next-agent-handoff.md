@@ -10,12 +10,13 @@ saves, installed title, recovery archives and unrelated sky notes. Local commits
 ## Repository organization
 
 Main owns [repository cleanup](../knowledge/Port%20backlog.md#repository-organization).
-The [graphics](../knowledge/Graphics%20presentation.md#ownership) and
-[frontend audio](../knowledge/Runtime%20and%20startup.md#frontend-audio)
-cleanup passed both Linux builds. The bank decoder now uses
-`native_audio_instrument_ranges.h`. Next, check remaining audio and Replay
-exports against live callers, tools and platform variants. Coordinate
-directory moves with the Windows agent.
+The [source map](../knowledge/Architecture.md#code-map) uses subsystem
+paths without a `native_` filename prefix. Apply local Windows edits by
+following the renamed paths. Targets, package entry points and C interfaces
+stay unchanged. The diagnostics scripts import `resource_monitor.py`.
+See the [build checks](../knowledge/Work%20checklist.md#baseline-and-integration).
+Windows verification remains with the Windows agent. Main continues the
+review of remaining audio and Replay interfaces.
 
 ## Windows deployment
 

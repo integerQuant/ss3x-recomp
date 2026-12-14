@@ -1,8 +1,8 @@
-#include "native_wscript_replay.h"
-#include "native_wscript_program.h"
-#include "native_world_section_map.h"
-#include "native_gameplay_replay_recording.h"
-#include "native_gameplay_course_input.h"
+#include "scripts/wscript_replay.h"
+#include "scripts/wscript_program.h"
+#include "gameplay/world_section_map.h"
+#include "gameplay/gameplay_replay_recording.h"
+#include "gameplay/gameplay_course_input.h"
 
 struct replay41_map_pair {struct ssx3_world_map_value key,value;};
 struct replay41_map_capture {struct ssx3_world_section_map *map;struct replay41_map_pair *pairs;size_t count;};

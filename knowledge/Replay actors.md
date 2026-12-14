@@ -29,14 +29,14 @@ with no additional impact producer established. No artificial producer was added
 
 Xbox saves class 22 as a 16-byte base record. The original factory reads
 the object and its flags, then immediately destroys the temporary actor.
-The [importer](../ports/xbox/native/game/native_replay_original_actors.c)
+The [importer](../ports/xbox/native/game/replay/replay_original_actors.c)
 previously rejected the record. It now preserves the class, ID, object
-and flags. The [restore plan](../ports/xbox/native/game/native_grid_actor_restore_plan.c)
-keeps the original order and clone dependencies. The [fade reader](../ports/xbox/native/game/native_grid_disabled_actor.c)
+and flags. The [restore plan](../ports/xbox/native/game/grid/grid_actor_restore_plan.c)
+keeps the original order and clone dependencies. The [fade reader](../ports/xbox/native/game/grid/grid_disabled_actor.c)
 resolves the object, applies the saved flag mask and releases the binding
 through normal actor destruction. No fade actor survives this operation.
 
-A [frame tag](../ports/xbox/native/game/native_replay_file.c) distinguishes
+A [frame tag](../ports/xbox/native/game/replay/replay_file.c) distinguishes
 these records when a converted frame is saved again. Older builds may reject
 that tag. Standard native and timed captures retain their full fade records.
 The [component check](../ports/xbox/native/tests/test_basic_motion_receipt.c)

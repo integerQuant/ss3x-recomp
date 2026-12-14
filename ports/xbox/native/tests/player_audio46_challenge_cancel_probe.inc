@@ -1,11 +1,11 @@
-#include "native_sound_scene_consumers.h"
-#include "native_sound_player_special.h"
-#include "native_sound_countdown_music.h"
-#include "native_sound_player_stop.h"
-#include "native_sound_streams.h"
-#include "native_audio_stream_registry.h"
-#include "native_speech_selection.h"
-#include "native_speech_events.h"
+#include "audio/sound_scene_consumers.h"
+#include "audio/sound_player_special.h"
+#include "audio/sound_countdown_music.h"
+#include "audio/sound_player_stop.h"
+#include "audio/sound_streams.h"
+#include "audio/audio_stream_registry.h"
+#include "audio/speech_selection.h"
+#include "audio/speech_events.h"
 
 static int audio46_pending_first_complete,audio46_pending_local_error;
 

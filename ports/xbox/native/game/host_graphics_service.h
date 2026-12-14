@@ -201,7 +201,7 @@ struct ssx3_graphics_service_outcome ssx3_host_graphics_service_draw_readback(ss
 struct ssx3_vk_runtime_draw_request;
 struct ssx3_graphics_service_outcome ssx3_host_graphics_service_draw(ssx3_host_graphics_service *,uint64_t,uint64_t,uint32_t,uint32_t,const struct ssx3_vk_runtime_draw_request *,int,unsigned *);
 
-#include "native_image_call.h"
+#include "rendering/image_call.h"
 enum ssx3_vk_status ssx3_host_graphics_service_native_image(ssx3_host_graphics_service *, struct ssx3_native_image_call *);
 struct ssx3_vk_context;
 int ssx3_host_graphics_service_bind_shared_context(ssx3_host_graphics_service *,struct ssx3_vk_context *);

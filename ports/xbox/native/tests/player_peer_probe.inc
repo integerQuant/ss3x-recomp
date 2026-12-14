@@ -1,8 +1,8 @@
 /* Bounded 2BCA0 component operation. Both Players, collision spheres,
  * manager clock, Rider event and Sound clock belong to their real owners. */
-#include "native_player_pair_response.h"
-#include "native_sound_player_special.h"
-#include "native_player_service_scale.h"
+#include "physics/player_pair_response.h"
+#include "audio/sound_player_special.h"
+#include "player/player_service_scale.h"
 static int player_peer_probe(struct player_speech_fixture *f,struct ssx3_player *first,struct ssx3_player *second)
 {
  struct ssx3_player_manager *m=f->game.players;struct ssx3_sound_clock *clock=&f->sound->inherited.clock;

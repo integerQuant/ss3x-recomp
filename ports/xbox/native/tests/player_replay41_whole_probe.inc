@@ -1,4 +1,4 @@
-#include "native_player_replay.h"
+#include "replay/player_replay.h"
 
 struct replay41_whole_cleanup {
  struct shared_fixture *scope;

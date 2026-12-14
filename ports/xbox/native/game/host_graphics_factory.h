@@ -218,6 +218,6 @@ struct ssx3_host_graphics_outcome ssx3_host_graphics_factory_draw_readback(ssx3_
 struct ssx3_vk_runtime_draw_request;
 struct ssx3_host_graphics_outcome ssx3_host_graphics_factory_draw(ssx3_host_graphics_factory *,ssx3_host_graphics_resource *,uint32_t,uint32_t,const struct ssx3_vk_runtime_draw_request *,int);
 
-#include "native_image_call.h"
+#include "rendering/image_call.h"
 enum ssx3_vk_status ssx3_host_graphics_factory_native_image(ssx3_host_graphics_factory *, ssx3_host_graphics_resource *, struct ssx3_native_image_call *);
 #endif

@@ -1,5 +1,5 @@
-#include "native_input_timeline.h"
-#include "native_replay_input.h"
+#include "input/input_timeline.h"
+#include "input/replay_input.h"
 #define IT_CHECK(x) do {if(!(x)){fprintf(stderr,"INPUT_TIMELINE_FAILURE line=%d: %s\n",__LINE__,#x);exit(1);}} while(0)
 static void check_replay_row_identity(void)
 {

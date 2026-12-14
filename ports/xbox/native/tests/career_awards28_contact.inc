@@ -1,7 +1,7 @@
-#include "native_wscript_mission_asset.h"
-#include "native_grid_record16.h"
-#include "native_wscript_program.h"
-#include "native_execution_manager.h"
+#include "scripts/wscript_mission_asset.h"
+#include "grid/grid_record16.h"
+#include "scripts/wscript_program.h"
+#include "services/execution_manager.h"
 #include <sched.h>
 /* The ordinary Manager fixture publishes only section A's collision inputs.
  * Admit its unchanged authored object/metadata resources through the same

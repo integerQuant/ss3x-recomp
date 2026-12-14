@@ -6,7 +6,7 @@ course changes and result screens consume the real service.
 
 ## Timed physics admission
 
-The [Replay owner](../ports/xbox/native/game/native_replay_owner.c) checks clean
+The [Replay owner](../ports/xbox/native/game/replay/replay_owner.c) checks clean
 recording entry or inactive Replay before changing the physics epoch. States 14 and 15 retain their original return. States 10 and 13 and
 the fully gated state 0 run their existing bookkeeping when no timeline, seek,
 capture or forced transition intervenes. The V1 snapshot and restore paths
@@ -16,8 +16,8 @@ still require owner qualification.
 
 ## Physical input track
 
-PC12b connects the [Player clock](../ports/xbox/native/game/native_player_domain_timing.c)
-to the [packet track](../ports/xbox/native/game/native_replay_timing.c).
+PC12b connects the [Player clock](../ports/xbox/native/game/replay/player_domain_timing.c)
+to the [packet track](../ports/xbox/native/game/replay/replay_timing.c).
 World preparation binds the Replay owner and the selected roster. The recording
 branch reserves the next row before World mutation. Each actual virtual input
 read must arrive once, in roster order, before its submode runs. Completion
@@ -59,13 +59,13 @@ Evidence is in `.local/context/replay-track-20261211` and
 ## Input checkpoints
 
 PC12c adds the input part of a timed checkpoint. The regular recording frame
-marks the tick. The [schedule](../ports/xbox/native/game/native_gameplay_schedule.c)
+marks the tick. The [schedule](../ports/xbox/native/game/gameplay/gameplay_schedule.c)
 requires the completed Player suffix and paused row before capture. It checks
 the recording generation, step number, ordered roster, World count, legacy tick
 and pause offset against the last committed packet. A V1 frame precedes the suffix. Timed
 recording uses a separate checkpoint to capture matching actor state.
 
-The [input image](../ports/xbox/native/game/native_player_causal_replay.c)
+The [input image](../ports/xbox/native/game/replay/player_causal_replay.c)
 stores one reader per shared Source, port assignments, action bindings by
 instruction index, deferred controls, and the held and queued Mission revisions.
 The decoder preserves calibration, repeat counters, committed controls, any
@@ -92,7 +92,7 @@ gameplay rollback remain open.
 
 PC12d restores an independent Mission reader with its own held controls,
 ordered revisions and action identity. It shares the live controller's
-[selection and consumption logic](../ports/xbox/native/game/native_gameplay_course_input.c).
+[selection and consumption logic](../ports/xbox/native/game/gameplay/gameplay_course_input.c).
 A skipped read preserves the next revision. A selected read drains at most
 one eligible revision, including at equal timestamps. Held reads clear edges.
 A stale loan cannot consume a newer selection. The reader owns its queue
@@ -108,7 +108,7 @@ covers declared component data only. Evidence is in
 
 ## World timing and contact reactions
 
-PC12e pairs the [World timing image](../ports/xbox/native/game/native_grid_actor_timing.c)
+PC12e pairs the [World timing image](../ports/xbox/native/game/grid/grid_actor_timing.c)
 with the input checkpoint after the Player suffix. SSX3PT03 requires both
 sections on every checkpoint. Either both decode for the same epoch, step,
 World count, pause offset, legacy tick and roster or the cursor stays put.
@@ -135,14 +135,14 @@ and reapplication remain unqualified.
 
 ## Timed World actor records
 
-PC12f uses the existing [actor snapshot writers](../ports/xbox/native/game/native_grid_actor_snapshot.c)
+PC12f uses the existing [actor snapshot writers](../ports/xbox/native/game/grid/grid_actor_snapshot.c)
 for buckets 1 and 8 within the paused checkpoint. The actor process scopes
 the write to one frame, owner, World step and Source thread. The ordinary
 V1 snapshot cannot use this path. SSX3WT02 carries both actor buckets and
 the collision definitions referenced by roller controllers. SSX3WT01 is
 still readable as timing data alone and cannot be used to install actors.
 
-The [restore plan](../ports/xbox/native/game/native_grid_actor_restore_plan.c)
+The [restore plan](../ports/xbox/native/game/grid/grid_actor_restore_plan.c)
 checks record boundaries, ordering dependencies and collision indices.
 The checkpoint rejects inconsistent actor identities, controller variants,
 object handles, node counts and duplicate force or velocity values that
@@ -162,14 +162,14 @@ collision imports, live replacement and the coordinated rollback are unqualified
 ## Timed Player and script state
 
 PC12g moves the timed keyframe decision ahead of the ordinary snapshot.
-The [schedule](../ports/xbox/native/game/native_gameplay_schedule.c) waits
-for a completed suffix and paused clock. The [recording owner](../ports/xbox/native/game/native_replay_owner.c)
+The [schedule](../ports/xbox/native/game/gameplay/gameplay_schedule.c) waits
+for a completed suffix and paused clock. The [recording owner](../ports/xbox/native/game/replay/replay_owner.c)
 stages the next frame and matching checkpoint before releasing unprotected
 frames. Each surviving frame must match the same ordered checkpoint. Timed
 frames have a 256 KiB working limit. The file still uses compressed sections
 and the existing 8 MiB bound.
 
-The [split frame](../ports/xbox/native/game/native_replay_timed_state.c)
+The [split frame](../ports/xbox/native/game/replay/replay_timed_state.c)
 uses SSX3ST01. Its prefix carries the native process, services, module,
 Player roster including Mission, avalanche, WScript programs, crowds and effects.
 Focus follows the prefix. WT02 owns both actor buckets. Reconstruction inserts
@@ -179,10 +179,10 @@ The enclosing native file distinguishes timed records by their record type.
 Timed import checks each pair and releases its detached readers and actor
 resources before replacing any active frames. See [file publication](#timed-file-publication).
 
-The [AI data](../ports/xbox/native/game/native_player_ai_timing.c) preserves
+The [AI data](../ports/xbox/native/game/replay/player_ai_timing.c) preserves
 Computer and Computer Actor decisions, stage indices, sampling history, the
 shared gameplay random stream and common Player speed and effect fields.
-Outstanding decision receipts block capture. The [impact data](../ports/xbox/native/game/native_player_impact_replay.c)
+Outstanding decision receipts block capture. The [impact data](../ports/xbox/native/game/replay/player_impact_replay.c)
 preserves Manager order, object handles, collision definitions and indices,
 notification progress and the sealed tail. Restored contacts retain real
 objects and definitions. Closing an unaccepted exchange restores the prior
@@ -204,8 +204,8 @@ Evidence is in `.local/context/replay-full-state-20261211`.
 
 ## Timed seek and recovery
 
-PC12h connects the [timeline](../ports/xbox/native/game/native_replay_timeline.c)
-to the [timed seek](../ports/xbox/native/game/native_replay_timed_seek.c).
+PC12h connects the [timeline](../ports/xbox/native/game/replay/replay_timeline.c)
+to the [timed seek](../ports/xbox/native/game/replay/replay_timed_seek.c).
 Selection keeps the old frame and packet cursor until acceptance. Under the
 external restore scope, the seek parks outgoing impacts, retains their collision
 definitions and captures a recovery frame including Mission, AI and RNG.
@@ -216,10 +216,10 @@ reader groups, backlogs and Mission revisions. It advances to the packet
 after the completed suffix and releases the recorded frame loan.
 
 After physics releases a BASIC actor, the private recovery frame can hold
-up to 17 ordered pairs of positions. The [BASIC writer](../ports/xbox/native/game/native_grid_basic_replay_prefix.c)
+up to 17 ordered pairs of positions. The [BASIC writer](../ports/xbox/native/game/replay/grid_basic_replay_prefix.c)
 stores the count in the recovery suffix and the pairs before any class 2 or 3
 fields. Ordinary snapshots and saved Replay files keep their existing layout.
-The [restore plan](../ports/xbox/native/game/native_grid_actor_restore_plan.c)
+The [restore plan](../ports/xbox/native/game/grid/grid_actor_restore_plan.c)
 checks the owning frame, count, bounds and finite positions before assigning
 record views. Rebuilt actors recover the [crossings](Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics)
 until their next native update. The motion check covers all three classes,
@@ -242,14 +242,14 @@ the clock and cursor together. See `.local/context/replay-timed-seek-20261211`.
 
 ## Rejoining timed physics
 
-PC12i gives the [gameplay schedule](../ports/xbox/native/game/native_gameplay_schedule.c)
+PC12i gives the [gameplay schedule](../ports/xbox/native/game/gameplay/gameplay_schedule.c)
 a guarded path for an accepted seek. It checks the newly bound Manager,
 consumed input boundary, actor inventory, packet position and next legacy
-tick before adopting a paused checkpoint. The [World process](../ports/xbox/native/game/native_grid_actor_process.c)
+tick before adopting a paused checkpoint. The [World process](../ports/xbox/native/game/grid/grid_actor_process.c)
 reapplies saved contact units, motion, counters and BASIC crossing state.
 Only a normal entry converts forces from the previous tick rate.
 
-The [Player step](../ports/xbox/native/game/native_player_domain_timing.c)
+The [Player step](../ports/xbox/native/game/replay/player_domain_timing.c)
 uses recorded packets for Human and Mission riders. It still executes AI
 decisions and requires their packets to match. Shared decoded groups and
 Mission revisions are borrowed from private readers. Live controller
@@ -258,9 +258,9 @@ commit the ordered inputs, recorded clock and cursor. Abort releases loans
 and rolls back the partial read mask. The position remains owned by Replay
 until replacement, reset or shutdown.
 
-The [Source update](../ports/xbox/native/game/native_production_game_module.c)
+The [Source update](../ports/xbox/native/game/gameplay/production_game_module.c)
 can join an accepted timed seek using the row consumed during restore.
-The [game loop](../ports/xbox/native/game/native_game_loop.c) waits for the
+The [game loop](../ports/xbox/native/game/services/game_loop.c) waits for the
 recorded group of steps before consuming the next host row. A row that arrives
 early or late uses a pause point inside the completed wall-clock interval.
 Resuming at that point preserves any physics work already due. A user pause
@@ -271,7 +271,7 @@ retains the readers. Seeking releases the schedule before the next restore.
 The last row retires the schedule and pauses or returns to the loop selection.
 A change of epoch or rider order requires the exact next Replay tick and
 a checkpoint covering the entire new row. Gaps and missing checkpoints
-leave playback paused. The [timeline](../ports/xbox/native/game/native_replay_timeline.c)
+leave playback paused. The [timeline](../ports/xbox/native/game/replay/replay_timeline.c)
 uses its existing restore and camera continuation for a supported transition.
 Human input for an owned recording goes through the physical packet writer
 once. See [fresh timed recording](#fresh-timed-recording) for entry conditions.
@@ -292,12 +292,12 @@ live trajectory equivalence or populated playback. Evidence is in
 
 ## Timed file publication
 
-The [timing reader](../ports/xbox/native/game/native_replay_timing.c)
+The [timing reader](../ports/xbox/native/game/replay/replay_timing.c)
 walks packets from the earliest retained checkpoint to the declared end.
 It rejects a checkpoint inside a row, a missing World image, mismatched
 Replay ticks and unsupported transitions. Export and import share this check.
 
-The [native publisher](../ports/xbox/native/game/native_replay_file.c)
+The [native publisher](../ports/xbox/native/game/replay/replay_file.c)
 reconstructs each paired frame privately, verifies script ownership and
 retires temporary readers before resetting the old recording. Failed cleanup
 keeps the candidate with its file image. On success Replay takes ownership
@@ -334,14 +334,14 @@ camera controls, exit and return to recording need owner qualification.
 
 ## Timed camera controls and file exit
 
-The [timeline](../ports/xbox/native/game/native_replay_timeline.c) can cycle
+The [timeline](../ports/xbox/native/game/replay/replay_timeline.c) can cycle
 cameras and redraw a paused view while the current Source row owns a paused
 physics clock. Its restricted actor scope checks the Player and World owners,
 generation and packet cursor. It cannot restore a snapshot or seek. A camera
 cut clears camera interpolation. Cancelling drains the view work without
 restoring the saved game. A partial camera exchange marks the session damaged.
 
-The [Replay menu](../ports/xbox/native/game/native_gameplay_replay_ui.c)
+The [Replay menu](../ports/xbox/native/game/gameplay/gameplay_replay_ui.c)
 releases the popup pause for save or exit. The current row completes
 any outstanding Player work and releases the schedule. The menu continues
 on the next Source update even if the initiating controller is unavailable.
@@ -354,10 +354,10 @@ still require an authorized run.
 
 ## Local return from timed Replay
 
-The [saved-frame owner](../ports/xbox/native/game/native_replay_owner.c)
+The [saved-frame owner](../ports/xbox/native/game/replay/replay_owner.c)
 keeps a local return frame outside the ten recorded slots. It requires
 a completed row and released physics ownership. The
-[timed seek](../ports/xbox/native/game/native_replay_timed_seek.c) captures
+[timed seek](../ports/xbox/native/game/replay/replay_timed_seek.c) captures
 Mission and Player state, the World, scripts, AI and random state. It holds
 collision definitions while temporarily parking pending impact queues.
 Capture puts the queues back before playback starts.
@@ -371,9 +371,9 @@ frames and input checkpoints stay paired for saving and subsequent playback.
 
 Only a completed local return to recording can carry the restored Manager tick
 and new physics epoch through camera and trigger restoration. The
-[Source update](../ports/xbox/native/game/native_production_game_module.c)
+[Source update](../ports/xbox/native/game/gameplay/production_game_module.c)
 waits for the last published input row. The
-[scheduler](../ports/xbox/native/game/native_gameplay_schedule.c) checks the
+[scheduler](../ports/xbox/native/game/gameplay/gameplay_schedule.c) checks the
 Manager generation, loaded roster, cleared pose history, input boundary and
 previous recording before opening new readers. Pending startup keeps the row
 until the readers and World are ready. It uses the epoch created by restore.
@@ -391,7 +391,7 @@ cancellation and save-menu operation remain unqualified.
 
 ## Fresh timed recording
 
-The [scheduler](../ports/xbox/native/game/native_gameplay_schedule.c) accepts
+The [scheduler](../ports/xbox/native/game/gameplay/gameplay_schedule.c) accepts
 a guarded recording start after the original transition from Replay state 11
 to 12. State two can put Player in state three at this boundary. A countdown
 can instead leave Player in state four. Entry requires a completed Player
@@ -413,14 +413,14 @@ no physics work remain open.
 
 ## Countdown and race
 
-The [Player dispatch](../ports/xbox/native/game/native_player_manager_countdown.c)
+The [Player dispatch](../ports/xbox/native/game/player/player_manager_countdown.c)
 owns the 180 countdown decrements and the subsequent race transition. A
 physics step has no authority to decrement the counter. Timed startup and
 Replay attachment accept a dispatched countdown or race phase. The existing
 Manager block carries the counter, previous state and current state through
 a seek. A pending recording start checks the phase and counter again.
 
-[Start gate selection](../ports/xbox/native/game/native_gameplay_state_transition.c)
+[Start gate selection](../ports/xbox/native/game/gameplay/gameplay_state_transition.c)
 can now retain the paused physics schedule and clear camera history for the
 new layout. The same admission check applies to a pending transition and
 one selected inside the update. If switching the computer groups would
@@ -433,10 +433,10 @@ changed riders, restored countdown and race playback remain unqualified.
 
 ## Recording events
 
-The [Player packet owner](../ports/xbox/native/game/native_player_domain_timing.c)
+The [Player packet owner](../ports/xbox/native/game/replay/player_domain_timing.c)
 opens a pending recording frame before the first World step of a checkpoint
 row. Further steps on that row share the frame. The
-[Replay owner](../ports/xbox/native/game/native_replay_owner.c) applies
+[Replay owner](../ports/xbox/native/game/replay/replay_owner.c) applies
 course checkpoint bits, rider score weights and cancellations there. Existing
 statistics loans still refer to their original frame. Weight selection
 includes the pending frame once, after the published frames.
@@ -452,10 +452,10 @@ Both builds and isolated input, scheduler and signed storage checks passed.
 The numeric recording check covered two packets sharing a frame, rejection
 of a generation change, cancellation and pool reuse. Actual rider scores,
 highlight selection and course finish still need populated qualification.
-The [state scheduler](../ports/xbox/native/game/native_gameplay_state_transition.c)
+The [state scheduler](../ports/xbox/native/game/gameplay/gameplay_state_transition.c)
 can select the finish before Player runs, either from streaming or in
 simulation. The original recording gate closes on entry. If physics has
-already run, the [schedule](../ports/xbox/native/game/native_gameplay_schedule.c)
+already run, the [schedule](../ports/xbox/native/game/gameplay/gameplay_schedule.c)
 keeps that work through the final Player update. Replay advances once at
 completion. It then captures the terminal checkpoint and releases the
 schedule. A finish with no new steps uses the previous completed range.
@@ -474,7 +474,7 @@ there. Highlight selection requires evidence from an actual producer.
 ## Replay storage
 
 Xbox and native file versions 1 through 3 retain 512 KiB payloads. The
-[native encoder](../ports/xbox/native/game/native_replay_file.c) keeps version 3
+[native encoder](../ports/xbox/native/game/replay/replay_file.c) keeps version 3
 when the packed data fits. Version 4 preserves the native frame layout and uses
 the exact encoded length above 512 KiB. The owner considers 2–6 MiB reasonable.
 The encoder limits payloads to 8 MiB for allocation safety. Legacy storage adds a 20-byte
@@ -575,9 +575,9 @@ errors retain their first error. No camera, Script, frame or external reader may
 outlive its backing. [Contract](Replay%20contract.md) and
 [actor coverage](Replay%20actors.md) track the required native responsibilities.
 
-Code: [owner](../ports/xbox/native/game/native_replay_owner.c),
-[frames](../ports/xbox/native/game/native_replay_frames.c),
-[snapshot](../ports/xbox/native/game/native_replay_snapshot.c),
-[restore](../ports/xbox/native/game/native_replay_restore.c),
-[timeline](../ports/xbox/native/game/native_replay_timeline.c) and
-[files](../ports/xbox/native/game/native_replay_file.c).
+Code: [owner](../ports/xbox/native/game/replay/replay_owner.c),
+[frames](../ports/xbox/native/game/replay/replay_frames.c),
+[snapshot](../ports/xbox/native/game/replay/replay_snapshot.c),
+[restore](../ports/xbox/native/game/replay/replay_restore.c),
+[timeline](../ports/xbox/native/game/replay/replay_timeline.c) and
+[files](../ports/xbox/native/game/replay/replay_file.c).

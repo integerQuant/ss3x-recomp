@@ -6,7 +6,7 @@ loading, reset, frame selection and retirement. Runtime outcomes remain in
 
 ## Loading and reset
 
-[Player loading](../ports/xbox/native/game/native_player_load.c) creates real Scene,
+[Player loading](../ports/xbox/native/game/player/player_load.c) creates real Scene,
 animation, pose, collision and nearby-query backing before reset. Native tracks the outstanding reset after original loaded-state publication,
 resuming admission without repeating prefix construction, Scene adoption or random
 animation selection.
@@ -24,7 +24,7 @@ retirement refuses to destroy a finalizer that is still executing. Roster teardo
 joins typed music, Player/phase and initialization outcomes before owners clear.
 The loading prefix retains those errors; a voluntary close invents no load failure.
 
-[Manager reset](../ports/xbox/native/game/native_player_manager.c) consumes typed
+[Manager reset](../ports/xbox/native/game/player/player_manager.c) consumes typed
 reset outcomes. A Script callback may reset its real Player inside the Manager frame only under
 that frame's exact active Source operation. Foreign/reentrant operations remain
 refused. An unfinished admission with no operation or cleanup failure can

@@ -1,9 +1,9 @@
-#include "native_player_board_trail_frame.h"
-#include "native_menu_scene_lifetime.h"
-#include "native_menu_mesh_scene.h"
-#include "native_renderer_owner.h"
-#include "native_gameplay_owner.h"
-#include "native_game_process_context.h"
+#include "player/player_board_trail_frame.h"
+#include "frontend/menu_scene_lifetime.h"
+#include "frontend/menu_mesh_scene.h"
+#include "rendering/renderer_owner.h"
+#include "gameplay/gameplay_owner.h"
+#include "services/game_process_context.h"
 /* Declared Physics inputs vary; scene poses, animation, palette, RNG, trail
  * allocation and lifecycle are the loaded Human's actual resource owners. */
 static int player_trail27_probe(struct ssx3_player *p,

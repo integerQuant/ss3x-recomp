@@ -40,7 +40,7 @@ a hard vertical seam at the right of Setup Character. The original
 Select Mode also parks an inactive marker just beyond its 4:3 viewport.
 Wider projections exposed it.
 
-[Widescreen layout](../ports/xbox/native/game/native_fe_menu_layout.h)
+[Widescreen layout](../ports/xbox/native/game/frontend/fe_menu_layout.h)
 moves the title, frame and help left and the actions, character stats and
 map panel right. Rows, highlights, guides and desktop targets follow the
 same offsets. Select Event keeps markers attached to the map. Game Options
@@ -51,10 +51,10 @@ and list offsets apply only on wider displays.
 The shared widescreen header fits the orange 3 above the character guides
 and places the heading beside it. The divider starts after the measured
 label and stops before the right wordmark. The main menu adds row spacing
-and a left inset. [Row layout](../ports/xbox/native/game/native_ui_context.c)
+and a left inset. [Row layout](../ports/xbox/native/game/frontend/ui_context.c)
 uses the same placement for drawing and pointer bounds.
 
-The [frontend context](../ports/xbox/native/game/native_ui_context.c) pairs
+The [frontend context](../ports/xbox/native/game/frontend/ui_context.c) pairs
 visible button icons with the matching label rows in the standard footer.
 Prompts descend to the left in the original order and at the original
 angle. The vertical step increases from 15 to 20 logical units. Each label
@@ -63,7 +63,7 @@ frame. These changes also apply at 4:3.
 Controller help uses the white widescreen footer style. The new prompt
 layout was inspected only on the English 1920 × 1080 Remix frontend.
 
-The [pause menu](../ports/xbox/native/game/native_gameplay_choice.c) uses
+The [pause menu](../ports/xbox/native/game/gameplay/gameplay_choice.c) uses
 animated geometry for its original action icons. With the optional
 [Remix sheet](Native%20installation.md#remix-v0), only the active command
 icons are replaced. Selection turns the icon orange. Both styles keep the
@@ -72,7 +72,7 @@ apart. The panel and list shift left by the full widescreen margin, keeping
 the same distance from the edge as at 4:3. The footer keeps the diagonal
 button arrangement.
 
-[Pause Options](../ports/xbox/native/game/native_gameplay_pause_options.c)
+[Pause Options](../ports/xbox/native/game/gameplay/gameplay_pause_options.c)
 keeps the arrows with the controls. Solo play uses a single localized camera
 label and skips the second selector. Split-screen uses player numbers.
 
@@ -96,7 +96,7 @@ uses the live renderer to retire map textures.
 
 The gameplay camera expands the 640 × 480 canvas by 40 units per side. After
 aspect compensation, the outer HUD anchors still sat 60 units from the edges.
-The [draw layout](../ports/xbox/native/game/native_hud_layout.c) now moves the
+The [draw layout](../ports/xbox/native/game/gameplay/hud_layout.c) now moves the
 left and right groups outward by another 40 units in single-view widescreen.
 Top and bottom corner groups also reclaim the vertical border. The boost bar
 and its cap stay together. Centered prompts, split-screen rules and the
@@ -110,7 +110,7 @@ frontend actions and Replay with either preset.
 
 The course-position indicator previously retained its activation-time viewport while
 rank and speed used the adapted widescreen draw scope. This left the indicator
-floating inward. [The course join](../ports/xbox/native/game/native_hud_course_join.c)
+floating inward. [The course join](../ports/xbox/native/game/gameplay/hud_course_join.c)
 now derives its viewport from that same scope and refreshes the real course layout
 when its bounds change. The bar, rider arrows, checkpoints, offscreen indicators
 and percentage share the resulting geometry. Widescreen single-player placement
@@ -192,7 +192,7 @@ or textures installed in the native game.
 ## Radio banner sizing
 
 The owner reports that the event-start radio background does not cover the song
-text and other rows. [Banner layout](../ports/xbox/native/game/native_hud_notice_frame.c)
+text and other rows. [Banner layout](../ports/xbox/native/game/gameplay/hud_notice_frame.c)
 incorrectly overwrote maximum measured width with the artist-height sum and omitted
 that height from the accumulated extent. The original stack adjustment proves these
 are separate locals. Every row now adds to total height while maximum text width
@@ -225,9 +225,9 @@ has requested no game launches or visual inspection. Full event/return/reentry,
 failure variants, original Replay and unsupported multiplayer mode admission remain
 open under `E3a` and their existing owners.
 
-Code: [result selection](../ports/xbox/native/game/native_gameplay_state_transition.c),
-[pre-event/results UI](../ports/xbox/native/game/native_gameplay_screen9.c),
-[HUD owner](../ports/xbox/native/game/native_hud_notice.c),
-[HUD draw](../ports/xbox/native/game/native_hud_draw.c), and
-[UI runtime](../ports/xbox/native/game/native_gameplay_ui_runtime.c).
+Code: [result selection](../ports/xbox/native/game/gameplay/gameplay_state_transition.c),
+[pre-event/results UI](../ports/xbox/native/game/gameplay/gameplay_screen9.c),
+[HUD owner](../ports/xbox/native/game/gameplay/hud_notice.c),
+[HUD draw](../ports/xbox/native/game/gameplay/hud_draw.c), and
+[UI runtime](../ports/xbox/native/game/gameplay/gameplay_ui_runtime.c).
 See [development plan](Development%20plan.md) and [gameplay status](Gameplay%20status.md).

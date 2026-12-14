@@ -6,9 +6,9 @@ Keep the existing formats, Linux backends and native ownership contracts.
 ## Arithmetic and errors
 
 [Title and audio](../ports/xbox/cmake/NativeHost.cmake) link the same
-[numeric code](../ports/xbox/native/game/native_renderer_numeric.c),
-[game exponential](../ports/xbox/native/game/native_game_exp.c) and
-[sound math](../ports/xbox/native/game/native_sound_effect_transcend.c).
+[numeric code](../ports/xbox/native/game/services/renderer_numeric.c),
+[game exponential](../ports/xbox/native/game/services/game_exp.c) and
+[sound math](../ports/xbox/native/game/services/sound_effect_transcend.c).
 The compiler must provide x64 extended arithmetic with a 64-bit significand,
 128-bit integers and lock-free publications. Fast math and contraction stay off.
 Thread owners initialize and check masked x87 extended precision and SSE
@@ -29,16 +29,16 @@ worker stack limits on Windows.
 
 ## Media and storage
 
-- [Package and disc access](../ports/xbox/native/game/native_package.c) use the
+- [Package and disc access](../ports/xbox/native/game/media/package.c) use the
   [shared media leases](../ports/xbox/native/game/startup_file.c).
-  [Linux](../ports/xbox/native/game/native_media_linux.c) retains positional reads.
-  [Windows](../ports/xbox/native/game/native_media_windows.c) uses Unicode paths,
+  [Linux](../ports/xbox/native/game/media/media_linux.c) retains positional reads.
+  [Windows](../ports/xbox/native/game/media/media_windows.c) uses Unicode paths,
   read-only overlapped handles and separate completion events. Runtime reads
   check identity before and after transfer. The writer flushes a new sibling file
   and verifies all content before publishing without replacement. Windows retains
   the original handle through rename and discards failed output by handle.
 - [Windows entry](../ports/xbox/native/game/host_main_windows.c) converts wide
-  arguments to UTF-8 and prepares SDL. The [startup owner](../ports/xbox/native/game/native_startup.c)
+  arguments to UTF-8 and prepares SDL. The [startup owner](../ports/xbox/native/game/services/startup.c)
   shares discovery, package authentication, tables, audio settings and offline
   checks with the title. Only interactive startup may ask for media or remember
   a path. The [Windows directory owner](../ports/xbox/native/game/host_directory_windows.c)
@@ -49,20 +49,20 @@ worker stack limits on Windows.
   video preferences are rechecked before replacement. Artwork uses the media
   reader. SDL mappings come from the locked user directory. Qualify Explorer,
   the picker, replacement art and controller mappings with the complete title.
-- The [file channel](../ports/xbox/native/game/native_file_channel.c) keeps
+- The [file channel](../ports/xbox/native/game/services/file_channel.c) keeps
   mounted views until worker shutdown. A stream reset can join its own request
   inside a priority scope while unrelated work remains queued. The requesting
   owner still cancels and retires that work. Check device shutdown separately.
 
 ## Save and Replay storage
 
-The [save device](../ports/xbox/native/game/native_save_device.c) duplicates the
+The [save device](../ports/xbox/native/game/services/save_device.c) duplicates the
 startup directory handle. Local profiles and Replay have separate roots. The
 signed device has its own root and key requirement. A child retains its parent
-until close. The [creation owner](../ports/xbox/native/game/native_save_creation.c)
+until close. The [creation owner](../ports/xbox/native/game/services/save_creation.c)
 loads the original preview asynchronously before the worker writes it.
 
-[Windows storage](../ports/xbox/native/game/native_save_storage_windows.c)
+[Windows storage](../ports/xbox/native/game/services/save_storage_windows.c)
 checks component spelling and rejects reserved names, reparse points and
 multiply linked files before writes. It returns UTC file times and uses the
 [caller's available bytes](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-getdiskfreespaceexw)
@@ -70,13 +70,13 @@ for the shared block calculation. Free More Blocks builds a percent-encoded
 URL for the selected root. Opening Explorer remains unqualified.
 
 The worker checks cancellation under its mutex before admitting publication.
-[Shared publication](../ports/xbox/native/game/native_save_publication.c)
+[Shared publication](../ports/xbox/native/game/services/save_publication.c)
 flushes the staged file, copies the existing payload once, rotates backups
 and replaces the live file last. A failed rotation can change backup history
 while leaving the live file intact. The result records whether replacement
 occurred even if a later close or directory sync fails. Windows uses
 [handle-based rename](https://learn.microsoft.com/en-us/windows/win32/api/winbase/ns-winbase-file_rename_info)
-and discards unpublished files by handle. [Linux](../ports/xbox/native/game/native_save_storage.c)
+and discards unpublished files by handle. [Linux](../ports/xbox/native/game/services/save_storage.c)
 syncs the parent after rename. Local deletion archives a slot under
 `.recovery` without overwriting an earlier archive. Signed storage retains
 its direct writes and removal semantics.
@@ -105,8 +105,8 @@ in the complete Windows build.
 
 ## Calendar time
 
-The standard [title entry](../ports/xbox/native/game/native_title_main.c)
-uses the host timezone. The [calendar](../ports/xbox/native/game/native_system_timezone.c)
+The standard [title entry](../ports/xbox/native/game/services/title_main.c)
+uses the host timezone. The [calendar](../ports/xbox/native/game/services/system_timezone.c)
 takes the date and millisecond fields for the startup random seed from one
 wall clock sample. On Windows it converts both that sample and UTC file
 timestamps with the [dynamic local timezone](https://learn.microsoft.com/en-us/windows/win32/api/timezoneapi/nf-timezoneapi-systemtimetotzspecificlocaltimeex).
@@ -140,11 +140,11 @@ availability for each SDL input driver on hardware.
 
 The [audio libraries](../ports/xbox/cmake/NativeAudioHost.cmake) build the
 title's engine, graph, device callbacks and effect converter once. The
-[Linux host](../ports/xbox/native/game/native_audio_host_miniaudio.c) requires
+[Linux host](../ports/xbox/native/game/audio/audio_host_miniaudio.c) requires
 patched PulseAudio. Keep that patch and its preparation tool on Linux.
 The shared engine and graph use pthread locks on both platforms.
 
-The [Windows worker](../ports/xbox/native/game/native_audio_host_wasapi.c)
+The [Windows worker](../ports/xbox/native/game/audio/audio_host_wasapi.c)
 owns COM, the shared render client and its event. It prefills 48 kHz stereo
 S16 blocks and lets Windows convert to the endpoint format. A successful
 [buffer release](https://learn.microsoft.com/en-us/windows/win32/api/audioclient/nf-audioclient-iaudiorenderclient-releasebuffer)
@@ -158,6 +158,6 @@ the previous origin.
 [Endpoint notifications](https://learn.microsoft.com/en-us/windows/win32/api/mmdeviceapi/nf-mmdeviceapi-immdeviceenumerator-registerendpointnotificationcallback)
 wake the owner to check the default output. Device loss outside a write
 allows bounded reopen attempts. Close unregisters notifications and joins
-the worker. The [game audio thread](../ports/xbox/native/game/native_audio_thread.c)
+the worker. The [game audio thread](../ports/xbox/native/game/audio/audio_thread.c)
 keeps its 10 ms schedule and records priority failures separately.
 See [device checks](Windows%20deployment.md#audio-output) for qualification limits.

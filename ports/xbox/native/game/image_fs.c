@@ -1,5 +1,5 @@
 #include "image_fs.h"
-#include "native_package.h"
+#include "media/package.h"
 #include <errno.h>
 #include <pthread.h>
 #include <stdlib.h>

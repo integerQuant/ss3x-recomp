@@ -14,7 +14,7 @@ if os.name == 'nt':
     from windows_validation import acquire_lock, run_windows_stage
 else:
     import fcntl
-    from native_resources import NativeResourceMonitor
+    from resource_monitor import NativeResourceMonitor
 
     def acquire_lock(lock):
         fcntl.flock(lock, fcntl.LOCK_EX)
