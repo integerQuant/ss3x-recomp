@@ -2,6 +2,32 @@
 
 [Known behavior](../Known%20behavior.md)
 
+## Windows frame time
+
+The [numeric code](../../../src/game/services/numeric/renderer_numeric.c)
+called MinGW's environment save and restore on every inexact PC24 result.
+The title now skips a repeated raise only when the x87 and SSE precision
+flags are both set, the masked title controls are active and x87 has no
+pending exception. A cleared flag on either unit still reaches the CRT.
+The [host check](../../../tests/native/platform/test_host.c) exercises both
+independent clears. A local comparison matched results and status across
+196,608 cases with four rounding modes and independently seeded flags.
+
+The [frame logger](../../../src/platform/common/frame_profile.h) previously
+sent each trace row to MinGW vfprintf on unbuffered stderr. File writes
+accounted for 2,651 of 5,000 game thread samples after the numeric correction.
+Windows now formats each row locally and writes it in one stdio call. Oversized
+rows retain the full original output path. A redirected comparison matched all
+574,454 output bytes including an oversized row. This change affects tracing
+only.
+
+On the opening 12% of Snow Jam, the original owner run averaged 14.27 accepted
+Vulkan presents per second. Assisted runs measured 36.92 after the numeric
+change and 179.80 with both changes. The runs used Remix, 2560 × 1440 rendering,
+SMAA, 3620 × 2036 fullscreen output and a 180 FPS limit during the race.
+Inputs and opponents can differ. These are API intervals from separate runs,
+not scanout timings or a complete course result.
+
 ## Windows lifecycle measurements
 
 The lifecycle harness assumed POSIX file descriptors and Linux controller

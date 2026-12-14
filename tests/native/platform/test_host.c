@@ -33,6 +33,18 @@ static void check_numeric(void)
     HOST_CHECK(ssx3_native_numeric_thread_init());
     __asm__ volatile("fnstcw %0" : "=m"(control));
     HOST_CHECK(control == 0x037f && _mm_getcsr() == 0x9f80 && !fetestexcept(FE_ALL_EXCEPT));
+#if defined(_WIN32) && defined(__MINGW32__)
+    /* First raise, both flags set, and each independently cleared. */
+    for (unsigned i = 0; i < 4; ++i) {
+        if (i == 2) _mm_setcsr(_mm_getcsr() & ~0x20u);
+        if (i == 3) __asm__ volatile("fnclex" : : : "memory");
+        HOST_CHECK(ssx3_native_original_add_f32(1.0f, 0x1p-24f) == 1.0f);
+        unsigned short status;
+        __asm__ volatile("fnstsw %0; fnstcw %1" : "=am"(status), "=m"(control) : : "memory");
+        HOST_CHECK(status == 0x20 && control == 0x037f && _mm_getcsr() == 0x9fa0);
+    }
+    HOST_CHECK(ssx3_native_numeric_thread_init());
+#endif
     HOST_CHECK(ssx3_native_original_floor_f32(-1.25f) == -2.0f);
     HOST_CHECK(ssx3_native_original_add_compare(1.0f, 0x1p-24f, 1.0f) == SSX3_NUM_EQUAL);
     HOST_CHECK(bits(ssx3_native_pc24_store_extended(0x1p-149)) == 1);

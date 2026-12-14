@@ -13,7 +13,8 @@ sections; no Metro profile or per-frame CPU/GPU timings were captured.
 The [numeric implementation](../../../src/game/services/numeric/renderer_numeric.c)
 now checks the actual x87 state before repeating an inexact exception raise. On
 glibc x86, an already-set precision flag with no pending unmasked exception needs
-no additional library call. Cleared flags, pending exceptions and other platforms
+no additional library call. On Windows the [MinGW path](../behavior/Host%20and%20installation%20fixes.md#windows-frame-time)
+checks both x87 and SSE status under the title controls. Other environments
 retain the existing raise. Arithmetic, rounding, MXCSR and per-thread policy stay
 unchanged. Production compilation passed with no warnings. Both native numeric
 copies match the previous implementation across 25,088 public-API cases each; a

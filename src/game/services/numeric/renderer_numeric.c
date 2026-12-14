@@ -101,7 +101,15 @@ static double quiet_nan(double a, double b)
 
 static void raise_inexact(void)
 {
-#if defined(__GLIBC__) && (defined(__x86_64__) || defined(__i386__))
+#if defined(_WIN32) && defined(__MINGW32__)
+    /* MinGW raises precision in both x87 and MXCSR. Only skip a redundant
+     * raise under the masked title controls. The caller can clear either
+     * unit independently, so consult live flags on every inexact result. */
+    unsigned short status, control;
+    __asm__ volatile("fnstsw %0; fnstcw %1" : "=am"(status), "=m"(control) : : "memory");
+    if (control == 0x037fu && (status & 0xa0u) == 0x20u &&
+        (_mm_getcsr() & ~0x1fu) == 0x9fa0u) return;
+#elif defined(__GLIBC__) && (defined(__x86_64__) || defined(__i386__))
     unsigned short status, control;
     __asm__ volatile("fnstsw %0" : "=am"(status) : : "memory");
     __asm__ volatile("fnstcw %0" : "=m"(control) : : "memory");

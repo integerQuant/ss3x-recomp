@@ -34,6 +34,24 @@ static inline uint64_t ssx3_frame_profile_sum(uint64_t total,uint64_t value)
 static inline void ssx3_frame_profile_log(const char *format,...)
 {
  if(!ssx3_frame_profile_enabled())return;
- int saved=errno;va_list args;va_start(args,format);vfprintf(stderr,format,args);va_end(args);errno=saved;
+ int saved=errno;
+ va_list args;
+ va_start(args,format);
+#ifdef _WIN32
+ /* MinGW vfprintf can issue one Windows write per character on stderr.
+  * Send a complete trace row through stdio in one call. Keep the original
+  * arguments available for unbounded output if a future row grows. */
+ char row[1024];
+ va_list copy;
+ va_copy(copy,args);
+ int n=vsnprintf(row,sizeof row,format,copy);
+ va_end(copy);
+ if(n>=0&&(size_t)n<sizeof row)fwrite(row,1,(size_t)n,stderr);
+ else vfprintf(stderr,format,args);
+#else
+ vfprintf(stderr,format,args);
+#endif
+ va_end(args);
+ errno=saved;
 }
 #endif
