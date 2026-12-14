@@ -46,14 +46,6 @@ int ssx3_audio_output_owner_service(struct ssx3_audio_output_owner *o,uint32_t c
  if(!e){e=ssx3_native_music_chunk_events_dispatch(&o->events);if(!e)o->dispatch_pending=0;}
  int unlock=ssx3_native_audio_actor_unlock(o->actor);return e?e:unlock;
 }
-int ssx3_audio_output_owner_service_voice_position(struct ssx3_audio_output_owner *o,uint32_t position)
-{
- enum { frame_bytes=12,ring_bytes=2400*frame_bytes,write_lead=32*frame_bytes };
- if(position>=ring_bytes||position%frame_bytes)return EINVAL;
- uint32_t cursor=position+write_lead;
- if(cursor>=ring_bytes)cursor-=ring_bytes;
- return ssx3_audio_output_owner_service(o,cursor);
-}
 struct ssx3_audio_channel_actor *ssx3_audio_output_owner_actor(struct ssx3_audio_output_owner *o)
 {return o&&o->ready&&!o->closing?o->actor:NULL;}
 struct ssx3_audio_voice_pool *ssx3_audio_output_owner_voice_pool(struct ssx3_audio_output_owner *o)

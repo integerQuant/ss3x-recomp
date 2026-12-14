@@ -413,8 +413,6 @@ static int gameplay_reset_abort(struct ssx3_native_sound_context *o,unsigned own
  if(!consumed)return EINVAL;*consumed=0;struct ssx3_sound_cancel_outcome out={0};int e=gameplay_reset_abort_continue(o,owner,&out);
  *consumed=out.completed;return out.completed&&out.operation_error?out.operation_error:e;
 }
-int ssx3_sound_gameplay_reset_abort_continue(struct ssx3_native_sound_context *o,struct ssx3_sound_cancel_outcome *out)
-{return gameplay_reset_abort_continue(o,2,out);}
 int ssx3_sound_gameplay_reset_abort(struct ssx3_native_sound_context *o,int *consumed)
 {return gameplay_reset_abort(o,2,consumed);}
 

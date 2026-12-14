@@ -95,8 +95,6 @@ static int release_loans(struct ssx3_native_sound_context *o)
  int e=ssx3_native_sound_context_release_player(o);if(e)return e;
  --m->sound_start_borrowers;o->countdown_one.manager=NULL;return 0;
 }
-int ssx3_sound_countdown_music_pending(const struct ssx3_native_sound_context *o,unsigned startup,int32_t selection,unsigned program)
-{return o&&o->countdown_one.stage&&o->countdown_one.startup==startup&&o->countdown_one.selection==selection&&o->countdown_one.requested_program==program&&o->countdown_one.pending&&!o->countdown_one.error&&!o->countdown_one.cancel.cleanup_error;}
 static int music_common(struct ssx3_native_sound_context *o,int startup,int32_t selection,unsigned program,const void *caller,int *completed)
 {
  if(!o||!caller||!completed||!o->process||!o->process->callbacks)return EINVAL;*completed=0;
@@ -327,20 +325,10 @@ int ssx3_sound_gameplay_start_music(struct ssx3_native_sound_context *o,int32_t 
 /* 10DBA0-only: preserve the current selected song, without RNG or pause. */
 int ssx3_sound_gameplay_load_current_music(struct ssx3_native_sound_context *o,int32_t selection,int *completed)
 {return music_common(o,2,selection,0,o,completed);}
-int ssx3_sound_gameplay_load_ambient(struct ssx3_native_sound_context *o,unsigned program,int *completed)
-{
- if(!o||program<1||program>2)return EINVAL;if(o->settings.output_mode!=2)return ENOTSUP;
- return music_common(o,6,0,program,o,completed);
-}
 int ssx3_sound_gameplay_load_peak(struct ssx3_native_sound_context *o,unsigned program,int *completed)
 {
  if(program<1||program>3)return EINVAL;
  return music_common(o,4,12,program,o,completed);
-}
-int ssx3_sound_gameplay_load_program(struct ssx3_native_sound_context *o,unsigned program,int32_t selection,int *completed)
-{
- if(program<1||program>4)return EINVAL;
- return music_common(o,program==4?3:5,selection,program,o,completed);
 }
 int ssx3_sound_countdown_music_owned_continue(struct ssx3_native_sound_context *o,unsigned startup,int32_t selection,unsigned program,const void *caller,int *retained,struct ssx3_sound_cancel_outcome *out)
 {
@@ -401,6 +389,3 @@ int ssx3_sound_countdown_music_one_abort(struct ssx3_native_sound_context *o,int
  int e=ssx3_sound_countdown_music_one_abort_continue(o,&out);*completed=(int)out.completed;
  return out.completed&&out.operation_error?out.operation_error:e;
 }
-
-int ssx3_sound_gameplay_load_chartune(struct ssx3_native_sound_context *o,int32_t selection,int *completed)
-{return music_common(o,7,selection,0,o,completed);}

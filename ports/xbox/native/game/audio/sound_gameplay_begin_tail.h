@@ -28,5 +28,4 @@ int ssx3_sound_gameplay_reset_abort(struct ssx3_native_sound_context *,int *cons
 int ssx3_sound_gameplay_begin_tail(struct ssx3_native_sound_context *,struct ssx3_native_gameplay_state *,int *completed);
 int ssx3_sound_gameplay_begin_tail_abort(struct ssx3_native_sound_context *);
 int ssx3_sound_gameplay_begin_tail_abort_continue(struct ssx3_native_sound_context *,struct ssx3_sound_cancel_outcome *);
-int ssx3_sound_gameplay_reset_abort_continue(struct ssx3_native_sound_context *,struct ssx3_sound_cancel_outcome *);
 #endif

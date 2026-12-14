@@ -16,10 +16,6 @@ struct ssx3_native_audio_voice;
 /* 1921D0 holds the sound actor lock before acquiring the real write cursor;
  * the caller retains that lock through this operation (the lock is recursive). */
 int ssx3_audio_output_owner_service(struct ssx3_audio_output_owner *,uint32_t voice_write_byte_cursor);
-/* The fixed PCM16 ring's real SDK write position is its current voice byte
- * position plus 32 frames. The position must be acquired from an admitted
- * current-voice consumer while holding the same sound actor lock. */
-int ssx3_audio_output_owner_service_voice_position(struct ssx3_audio_output_owner *,uint32_t voice_position_bytes);
 struct ssx3_audio_channel_actor *ssx3_audio_output_owner_actor(struct ssx3_audio_output_owner *);
 struct ssx3_audio_voice_pool *ssx3_audio_output_owner_voice_pool(struct ssx3_audio_output_owner *);
 struct ssx3_native_music_chunk_events *ssx3_audio_output_owner_events(struct ssx3_audio_output_owner *);

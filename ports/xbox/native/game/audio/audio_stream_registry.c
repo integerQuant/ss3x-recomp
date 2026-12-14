@@ -442,19 +442,6 @@ struct ssx3_audio_stream_mutation_result ssx3_audio_stream_set_level(struct ssx3
 {return set_channel_control(r,index,0,0,value);}
 struct ssx3_audio_stream_mutation_result ssx3_audio_stream_set_send(struct ssx3_audio_stream_registry *r,int32_t index,int8_t lane,int8_t value)
 {return set_channel_control(r,index,1,lane,value);}
-int ssx3_audio_stream_start_voice(struct ssx3_audio_stream_registry *r,int32_t index,uint16_t request,uint8_t priority,uint16_t pitch)
-{
- if(!r||!r->slots||index<0||(size_t)index>=r->capacity)return EINVAL;
- int error=ssx3_native_audio_actor_lock(r->actor);if(error)return error;
- struct ssx3_audio_stream_slot *slot=&r->slots[index];
- if(!slot->stream||slot->voice||slot->retiring||slot->operations||slot->reset_pending||slot->starting||slot->transition_pending){error=EBUSY;goto done;}
- ++slot->operations;
- error=ssx3_native_music_voice_open(&slot->voice,&slot->stream,r->actor,request,priority,pitch);
- if(!error){error=ssx3_native_music_voice_bind_owner(slot->voice,&slot->voice,&slot->stream,&slot->operations,slot->event.layer.volume);if(!error)slot->voice_bound=1;}
- --slot->operations;
-done:
- {int unlock_error=ssx3_native_audio_actor_unlock(r->actor);return error?error:unlock_error;}
-}
 static void reset_child(struct ssx3_audio_stream_slot *slot,const struct ssx3_native_strm_retirement *child)
 {
  if(child->operation_error&&!slot->reset_operation_error)slot->reset_operation_error=child->operation_error;

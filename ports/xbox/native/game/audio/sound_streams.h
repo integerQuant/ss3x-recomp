@@ -49,7 +49,6 @@ int ssx3_sound_streams_close_one_continue(struct ssx3_sound_streams *,size_t,str
 int ssx3_sound_streams_close_continue(struct ssx3_sound_streams *,struct ssx3_native_strm_retirement *);
 int ssx3_sound_stream_reset(struct ssx3_sound_stream *,int *completed);
 int ssx3_sound_stream_reset_is_pending(struct ssx3_sound_stream *,int *pending);
-int ssx3_sound_streams_release_track(struct ssx3_sound_streams *,size_t,int32_t,struct ssx3_audio_stream_mutation_result *);
 int ssx3_sound_streams_bind_volume(struct ssx3_sound_streams *,size_t,float *);
 int ssx3_sound_streams_update_continue(struct ssx3_sound_streams *,struct ssx3_native_strm_retirement *);
 int ssx3_sound_streams_update(struct ssx3_sound_streams *);

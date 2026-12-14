@@ -298,24 +298,6 @@ int ssx3_native_music_stream_pump(struct ssx3_native_music_stream *s)
  return 0;
 }
 
-int ssx3_native_music_stream_hardware_take(struct ssx3_native_music_stream *s,unsigned channel,struct ssx3_native_music_chunk_view *view,bool *available)
-{
- if(s&&(s->reset_stage||s->chunks.reset_active))return EBUSY;
- if(!s||s->stopping||s->chunks_closed||!s->channels_bound)return EINVAL;
- return ssx3_native_music_chunks_get(&s->chunks,channel,view,available);
-}
-int ssx3_native_music_stream_hardware_can_progress(struct ssx3_native_music_stream *s,unsigned channel,uint32_t samples)
-{
- if(!s||s->stopping||s->chunks_closed||!s->channels_bound||channel>=s->chunks.channels)return EINVAL;
- if((int)channel==s->chunks.reference_channel&&samples>s->chunks.in_flight_samples)return EAGAIN;
- return 0;
-}
-int ssx3_native_music_stream_hardware_progress(struct ssx3_native_music_stream *s,unsigned channel,uint32_t samples)
-{
- if(s&&(s->reset_stage||s->chunks.reset_active))return EBUSY;
- if(!s||s->stopping||s->chunks_closed||!s->channels_bound)return EINVAL;
- return ssx3_native_music_chunks_consume(&s->chunks,channel,samples);
-}
 int ssx3_native_music_stream_pull(struct ssx3_native_music_stream *s,unsigned channel,float *out,size_t requested,size_t *actual)
 {
  if(s&&(s->reset_stage||s->chunks.reset_active))return EBUSY;

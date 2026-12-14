@@ -68,7 +68,6 @@ int ssx3_native_sound_sequence_primary_pause(struct ssx3_native_sound_sequence_o
 int ssx3_native_sound_sequence_set_factor(struct ssx3_native_sound_sequence_owner *,uint32_t mask,int8_t factor,int *native_error);
 int ssx3_native_sound_sequence_pause_mask_attempt_continue(struct ssx3_native_sound_sequence_owner *,const void *,uint32_t,uint8_t,struct ssx3_sound_cancel_outcome *);
 int ssx3_native_sound_sequence_pause_mask_attempt(struct ssx3_native_sound_sequence_owner *,const void *caller,uint32_t mask,uint8_t pause,int *completed,int *native_error);
-int ssx3_native_sound_sequence_pause_mask_pending(struct ssx3_native_sound_sequence_owner *,const void *,int *pending);
 int ssx3_native_sound_sequence_pause_mask_cancel_continue(struct ssx3_native_sound_sequence_owner *,const void *,struct ssx3_sound_cancel_outcome *);
 /* 189F60 -> 105770: select the real addressed player and publish a manual
  * bank mapping. completed records the real call before a late unlock error;

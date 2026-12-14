@@ -11,7 +11,6 @@ struct ssx3_sound_countdown_music {
 };
 struct ssx3_native_sound_context;
 int ssx3_sound_countdown_music_owned_continue(struct ssx3_native_sound_context *,unsigned,int32_t,unsigned,const void *,int *,struct ssx3_sound_cancel_outcome *);
-int ssx3_sound_countdown_music_pending(const struct ssx3_native_sound_context *,unsigned,int32_t,unsigned);
 /* 10DE50 ends after selection; it does not load or replace a sequence. */
 struct ssx3_sound_song_choice {
  unsigned stage,remaining;int32_t previous;int error;
@@ -25,13 +24,10 @@ int ssx3_sound_countdown_music_one_owned_continue(struct ssx3_native_sound_conte
 /* 10C110: same genuine 10DE50/10DBA0 body, selection36 and no pause. */
 int ssx3_sound_gameplay_start_music(struct ssx3_native_sound_context *,int32_t selection,int *completed);
 int ssx3_sound_gameplay_load_current_music(struct ssx3_native_sound_context *,int32_t selection,int *completed);
-int ssx3_sound_gameplay_load_ambient(struct ssx3_native_sound_context *,unsigned,int *completed);
 int ssx3_sound_gameplay_load_peak(struct ssx3_native_sound_context *,unsigned,int *completed);
 int ssx3_sound_gameplay_load_peak_owned_continue(struct ssx3_native_sound_context *,unsigned,const void *,int *,struct ssx3_sound_cancel_outcome *);
 int ssx3_sound_gameplay_load_program_owned_continue(struct ssx3_native_sound_context *,unsigned,int32_t,const void *,int *,struct ssx3_sound_cancel_outcome *);
 int ssx3_sound_countdown_music_one_owned_abort_continue(struct ssx3_native_sound_context *,const void *,struct ssx3_sound_cancel_outcome *);
-int ssx3_sound_gameplay_load_program(struct ssx3_native_sound_context *,unsigned,int32_t,int *completed);
 int ssx3_sound_countdown_music_one_abort_continue(struct ssx3_native_sound_context *,struct ssx3_sound_cancel_outcome *);
 int ssx3_sound_countdown_music_one_abort(struct ssx3_native_sound_context *,int *completed);
-int ssx3_sound_gameplay_load_chartune(struct ssx3_native_sound_context *,int32_t,int *);
 #endif

@@ -239,13 +239,6 @@ int ssx3_native_music_chunks_close(struct ssx3_native_music_chunks *q)
  for(size_t i=0;i<q->events->count;i++)if(q->events->items[i].owner==q)return EBUSY;
  q->events->owners--;free(q->slots);memset(q,0,sizeof(*q));return 0;
 }
-int ssx3_native_music_chunks_discard_stopped(struct ssx3_native_music_chunks *q)
-{
- if(!q||!q->slots)return EINVAL;
- if(q->reset_active||q->callback_depth||q->events->dispatch_depth||q->reset_segment)return EBUSY;
- for(size_t i=0;i<q->events->count;i++)if(q->events->items[i].owner==q)return EBUSY;
- q->events->owners--;free(q->slots);memset(q,0,sizeof(*q));return 0;
-}
 
 static int reset_chunks(struct ssx3_native_music_chunks *q)
 {

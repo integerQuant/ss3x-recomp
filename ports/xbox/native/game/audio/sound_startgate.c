@@ -31,8 +31,6 @@ static int startgate_sequence_release_continue(struct ssx3_native_sound_context 
  int unlock=ssx3_native_audio_actor_unlock(s->actor);out->cleanup_error=unlock;return e?e:unlock;
 }
 
-int ssx3_sound_startgate_pending(struct ssx3_native_sound_context *o,int *pending)
-{if(!o||!pending)return EINVAL;*pending=o->startgate.pending&&!o->startgate.error&&!o->startgate.cleanup_error;return 0;}
 static int startgate_career_speech_match(struct ssx3_native_sound_context *o,struct ssx3_native_game_process_context *p,int *match)
 {
  *match=0;if(!o->process->services)return ENODATA;

@@ -43,10 +43,6 @@ struct ssx3_native_eaxa_packet {
  unsigned channels;
  bool continuation;
 };
-enum ssx3_native_eaxa_result ssx3_native_eaxa_pt07_packet_open(
- struct ssx3_native_eaxa_packet *,const uint8_t *chunk,size_t chunk_bytes,bool continuation);
-enum ssx3_native_eaxa_result ssx3_native_eaxa_pt07_packet_open_channels(
- struct ssx3_native_eaxa_packet *,const uint8_t *,size_t,bool,unsigned);
 enum ssx3_native_eaxa_result ssx3_native_eaxa_packet_open_channels(
  struct ssx3_native_eaxa_packet *,const uint8_t *,size_t,bool,unsigned,bool);
 /* EMPTY is the original zero-sample SCDl branch: its caller must return the

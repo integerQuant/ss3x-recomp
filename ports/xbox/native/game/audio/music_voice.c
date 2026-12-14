@@ -241,12 +241,6 @@ int ssx3_native_music_voice_open(struct ssx3_native_music_voice **out,struct ssx
  for(unsigned n=0;n<count;n++){if(selected[n]>=actor->slot_count){free(v);return ENOTSUP;}v->slots[n]=selected[n];actor->slots[selected[n]]=(struct ssx3_audio_channel_slot){.kind=SSX3_AUDIO_CHANNEL_MUSIC,.music=v,.age=actor->time,.priority=priority,.state=1};}
  v->source_factor=pitch;*stream=NULL;*out=v;return 0;
 }
-int ssx3_native_music_voice_gains(struct ssx3_native_music_voice *v,const float gain[6][6],unsigned outputs)
-{
- if(!v||!gain||!outputs||outputs>6)return EINVAL;if(v->pending||v->actor->mix_pending||v->actor->render_pending)return EBUSY;
- memcpy(v->gain,gain,v->count*sizeof(v->gain[0]));v->outputs=outputs;
- for(unsigned c=0;c<v->count;c++)v->gain_dirty[c]=true;return 0;
-}
 static int prepare_pan(struct ssx3_native_music_voice *v,const uint16_t pan[6],unsigned outputs)
 {
  if(!v||!pan||!outputs||outputs>6||!v->actor->pan_tables||!v->actor->pan_channels||v->actor->pan_channels>outputs||v->actor->pan_channels>6)return EINVAL;
@@ -265,10 +259,6 @@ static int apply_gain(struct ssx3_native_music_voice *v,int8_t level,float volum
   v->gain[c][b]=ssx3_native_original_load_store_f32(gain);
  }
  for(unsigned c=0;c<v->count;c++)v->gain_dirty[c]=true;return 0;
-}
-int ssx3_native_music_voice_update_pan(struct ssx3_native_music_voice *v,const uint16_t pan[6],int8_t level,float volume,unsigned outputs)
-{
- int error=prepare_pan(v,pan,outputs);return error?error:apply_gain(v,level,volume);
 }
 int ssx3_native_music_voice_set_pan(struct ssx3_native_music_voice *v,int32_t pan,int32_t secondary)
 {

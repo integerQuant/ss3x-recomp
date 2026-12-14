@@ -54,6 +54,5 @@ int ssx3_sound_clock_cancel_callback_attempt(struct ssx3_sound_clock *,ssx3_soun
 /* 1029F0 called directly by 108870. The real audio actor serializes the
  * tick against its periodic producer; committed survives a late unlock error. */
 int ssx3_sound_clock_advance(struct ssx3_sound_clock *,int *committed);
-int ssx3_sound_clock_has_payload(const struct ssx3_sound_clock *,const void *);
 int ssx3_sound_clock_retire_source(struct ssx3_sound_clock *);
 #endif

@@ -15,10 +15,12 @@ paths without a `native_` filename prefix. Apply local Windows edits by
 following the renamed paths. Targets and package entry points stay unchanged.
 The diagnostics scripts import `resource_monitor.py`.
 See the [build checks](../knowledge/Work%20checklist.md#baseline-and-integration).
-Windows verification remains with the Windows agent. Main retired unused
-audio and Replay interfaces. Next, review the remaining voice controls
-and hardware streaming operations against the unfinished audio work in
-[the backlog](../knowledge/Port%20backlog.md#repository-organization).
+Windows verification remains with the Windows agent. Main reviewed the
+remaining audio and Replay interfaces. The registry owns voice startup,
+the audio thread supplies the write cursor and the rate stages pull and
+consume stream chunks. Next, move sources and documentation
+and verify the root build. See the
+[remaining work](../knowledge/Port%20backlog.md#repository-organization).
 
 ## Windows deployment
 

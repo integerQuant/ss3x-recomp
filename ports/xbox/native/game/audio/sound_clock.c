@@ -138,12 +138,6 @@ int ssx3_sound_clock_cancel_callback_attempt(struct ssx3_sound_clock *clock,ssx3
  }
  *completed=1;return leave_clock(clock,0);
 }
-int ssx3_sound_clock_has_payload(const struct ssx3_sound_clock *clock,const void *payload)
-{
- if(!clock||!payload)return 0;
- for(unsigned i=0;i<48;i++)if(clock->entries[i].active&&clock->entries[i].payload_owner==payload)return 1;
- return 0;
-}
 int ssx3_sound_clock_retire_source(struct ssx3_sound_clock *clock)
 {
  if(!clock||!clock->publication)return EINVAL;

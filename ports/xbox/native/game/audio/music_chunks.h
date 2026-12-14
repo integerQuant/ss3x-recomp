@@ -80,8 +80,6 @@ int ssx3_native_music_chunks_get(struct ssx3_native_music_chunks *,unsigned,stru
 int ssx3_native_music_chunks_consume(struct ssx3_native_music_chunks *,unsigned,uint32_t);
 size_t ssx3_native_music_chunks_available(const struct ssx3_native_music_chunks *);
 int ssx3_native_music_chunks_close(struct ssx3_native_music_chunks *);
-/* Only after source voice stop and deferred callback dispatch join. */
-int ssx3_native_music_chunks_discard_stopped(struct ssx3_native_music_chunks *);
 /* 194370 reset after the actual voice has stopped; retains the allocated
  * queue and its process event owner for the next use. */
 int ssx3_native_music_chunks_reset_continue(struct ssx3_native_music_chunks *,struct ssx3_native_strm_retirement *);

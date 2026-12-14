@@ -73,11 +73,6 @@ int ssx3_native_audio_actor_init_pan_five(struct ssx3_audio_channel_actor *,cons
 uint32_t ssx3_native_music_voice_handle(const struct ssx3_native_music_voice *);
 struct ssx3_native_music_voice *ssx3_native_music_voice_lookup_locked(struct ssx3_audio_channel_actor *,uint32_t);
 int ssx3_native_music_voice_open(struct ssx3_native_music_voice **,struct ssx3_native_music_stream **,struct ssx3_audio_channel_actor *,uint16_t,uint8_t,uint16_t);
-/* gain provides one six-bus row per admitted source channel. */
-int ssx3_native_music_voice_gains(struct ssx3_native_music_voice *,const float (*)[6],unsigned);
-/* 195400/192860 consume the actor's live pan tables and the actual signed
- * level and volume state. The optional separate LFE route is not assigned. */
-int ssx3_native_music_voice_update_pan(struct ssx3_native_music_voice *,const uint16_t [6],int8_t,float,unsigned);
 /* 195F80 publishes the ready channel after its real gains are installed. */
 int ssx3_native_music_voice_set_highpass(struct ssx3_native_music_voice *,uint16_t);
 int ssx3_native_music_voice_start(struct ssx3_native_music_voice *);

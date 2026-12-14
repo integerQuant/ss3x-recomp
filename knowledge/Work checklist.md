@@ -80,6 +80,9 @@ See [native installation](Native%20installation.md) for usage and evidence limit
 - [x] B0f — Retire 89 audio and 16 Replay functions, including six unused modules. Both platform settings preserve the order of 1,039 game sources. Linux title, lifecycle and audio builds passed. Inlining changed and all three code sections shrank. No runtime or Windows verification. [Remaining review](Port%20backlog.md#repository-organization).
 - [x] B0g — Organize game files by subsystem and remove the `native_` filename prefix. Source order and all 69 shader binaries match. Linux title and harness loaded sections match apart from build IDs. Standalone targets built and the five build-tool tests passed. Windows verification remains open.
 
+- [x] B0h — Retire 19 unused audio entry points and their private packet adapter. [25 candidates remain](Port%20backlog.md#repository-organization). Linux title, lifecycle and audio builds passed. Code section sizes matched but bytes changed. No runtime or Windows verification.
+- [ ] B0i — Move the port to the repository root and the vault under docs. Verify source membership, tools, documentation paths and Linux builds.
+
 - [x] B1 — Canonical runtime, harness and tooling preserved in Git.
 - [x] B2 — Machine context, private paths and history separated from tracked source.
 - [x] B3 — Knowledge vault and production-first workflow established.

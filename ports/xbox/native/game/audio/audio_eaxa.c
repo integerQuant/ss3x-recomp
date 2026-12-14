@@ -168,12 +168,6 @@ enum ssx3_native_eaxa_result ssx3_native_eaxa_packet_open_channels(
  }
  *packet=value;return SSX3_NATIVE_EAXA_OK;
 }
-enum ssx3_native_eaxa_result ssx3_native_eaxa_pt07_packet_open_channels(
- struct ssx3_native_eaxa_packet *packet,const uint8_t *chunk,size_t bytes,bool continuation,unsigned channels)
-{return ssx3_native_eaxa_packet_open_channels(packet,chunk,bytes,continuation,channels,false);}
-enum ssx3_native_eaxa_result ssx3_native_eaxa_pt07_packet_open(
- struct ssx3_native_eaxa_packet *packet,const uint8_t *chunk,size_t bytes,bool continuation)
-{return ssx3_native_eaxa_pt07_packet_open_channels(packet,chunk,bytes,continuation,2);}
 
 enum ssx3_native_eaxa_result ssx3_native_eaxa_packet_begin_channel(
  const struct ssx3_native_eaxa_packet *packet,unsigned channel,int32_t stream_mode,

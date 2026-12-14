@@ -185,13 +185,6 @@ int ssx3_sound_stream_reset_is_pending(struct ssx3_sound_stream *stream,int *pen
  if(stream->game_handle>=0&&(size_t)stream->game_handle<r->capacity)*pending=r->slots[stream->game_handle].reset_pending!=0;
  int unlock=ssx3_native_audio_actor_unlock(r->actor);return unlock;
 }
-int ssx3_sound_streams_release_track(struct ssx3_sound_streams *streams,size_t index,int32_t handle,struct ssx3_audio_stream_mutation_result *out)
-{
- if(!streams||!streams->items||index>=streams->count||!streams->items[index]||!out)return EINVAL;
- if(streams->items[index]->closing)return EBUSY;
- *out=ssx3_audio_stream_track_prebuffer(streams->items[index]->registry,handle,0);
- return out->native_error;
-}
 int ssx3_sound_streams_bind_volume(struct ssx3_sound_streams *streams,size_t index,float *volume)
 {
  if(!streams||!streams->items||index>=streams->count)return EINVAL;

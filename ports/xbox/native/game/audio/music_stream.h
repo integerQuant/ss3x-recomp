@@ -42,11 +42,6 @@ const struct ssx3_native_music_header *ssx3_native_music_stream_header(const str
 int ssx3_native_music_stream_bind_channels(struct ssx3_native_music_stream *,int reference_channel);
 /* 19B9E0 returns actual decoded sample count; a partial underflow zeroes
  * the unfilled requested tail exactly as the source does. */
-/* 194150/1942B0 raw hardware-channel consumption. The caller pins any
- * returned segment across a real buffer write. */
-int ssx3_native_music_stream_hardware_take(struct ssx3_native_music_stream *,unsigned,struct ssx3_native_music_chunk_view *,bool *);
-int ssx3_native_music_stream_hardware_can_progress(struct ssx3_native_music_stream *,unsigned,uint32_t);
-int ssx3_native_music_stream_hardware_progress(struct ssx3_native_music_stream *,unsigned,uint32_t);
 int ssx3_native_music_stream_pull(struct ssx3_native_music_stream *,unsigned,float *,size_t,size_t *);
 /* 1940F0/194370: drain actual sample work and callbacks while preserving
  * the stream and its file/ring owner for the next playback. */

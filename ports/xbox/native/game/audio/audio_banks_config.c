@@ -112,8 +112,6 @@ int ssx3_audio_banks_config_world_next(const struct ssx3_audio_banks_config *c,c
   }
  }
 }
-int ssx3_audio_banks_config_world_crowd_next(const struct ssx3_audio_banks_config *c,size_t *cursor,int *in_world,int *world_entered,char **out)
-{return ssx3_audio_banks_config_world_next(c,"CROWD",cursor,in_world,world_entered,out);}
 int ssx3_audio_banks_config_world_ordered(const struct ssx3_audio_banks_config *c,size_t *cursor,int *in_world,char **base,char **name,int *slot)
 {
  if(!c||!c->bytes||!cursor||!in_world||!base||!name||*name||!slot||*cursor>c->length)return EINVAL;
