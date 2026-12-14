@@ -313,8 +313,11 @@ a misplaced checkpoint and an epoch change with and without its checkpoint.
 Before handing a timed save to the device, the writer decodes the packed
 bytes with a private script catalog and collision cache. Autoload runs the
 same check before applying the save prefix. The course publisher repeats it
-with the actual course resources. Each checkpoint must agree on the human,
-computer and Mission counts, input routes and packet selection order. Steps
+with the actual course resources. Before replacing the current recording,
+it checks each checkpoint against the loaded computer riders, Mission rider,
+controller ports, shared input sources and action maps. A busy Player
+releases the candidate before a retry. Live seek still reads the Mission
+controller on its owning actor and verifies the rebuilt rider order. Steps
 in a single row must share the pause offset.
 
 Both builds and isolated input delivery, AI and signed storage checks passed.
@@ -477,21 +480,21 @@ valid zero padding. The aggregate expansion limit is 32 MiB. Frame and input
 record limits are unchanged.
 
 The save manager captures before overwrite, retains the [numbered save
-name](Known%20behavior.md#numbered-replay-saves) and checks the selected entry
-again before crediting its space. On load the inspected size determines the footer
-offset and the size of the borrowed buffer. Extended files require a complete
-read, valid footer, header and checksums before applying the leading state.
-The original path retains early prefix handling. File publication still owns
-dictionary import and validation. Legacy signed storage deletes the existing
-slot before replacement, so interruption can lose it. Native storage stages
-same-name replacements and can need [more free space than the manager checks](Implementation%20gaps.md#free-space-and-save-recovery).
+name](Known%20behavior.md#numbered-replay-saves) and rechecks the selected entry.
+Legacy signed storage deletes the existing slot before replacement, so
+interruption can lose it. Native storage checks [space for staging and
+backups](Known%20behavior.md#save-space-and-free-more-blocks).
+
+On load the inspected size determines the footer offset and size of the
+borrowed buffer. After a complete read and integrity check, [extended
+Replay validation](Known%20behavior.md#extended-replay-validation) runs
+before the leading state is applied. Xbox files retain early prefix handling.
 
 Title and lifecycle builds passed. The CPU storage check covered size boundaries,
 checksum rejection, buffer reuse, previous padding and signed device transfers
 of 524,289, 2,097,325 and 5,242,849 payload bytes.
 Actual UI save, overwrite, autoload and course restore remain unqualified.
-Version 4 alone carries no 90 Hz timing. The private timed envelope and packet
-writer still need the recording, event and restore owners.
+Version 4 alone carries no 90 Hz timing. See [timed file publication](#timed-file-publication).
 
 ## Current implementation
 

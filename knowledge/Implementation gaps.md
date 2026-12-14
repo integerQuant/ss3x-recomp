@@ -148,17 +148,25 @@ The [voice selector](../ports/xbox/native/game/native_audio_event.c) chooses
 software voices under the production capabilities for all 612 layers inspected
 in 118 numbered script banks and 136 loose or archived audio banks. None had
 the [unsupported modulation tags](../ports/xbox/native/game/native_audio_instrument_ranges.c).
-A nonzero event effect amount can still trigger the same refusal. The 294
-direct speech streams also begin with supported mono or stereo headers.
-Later headers, the nested archive and actual event requests remain open.
+The [voice pool](../ports/xbox/native/game/native_audio_voice_pool.c)
+refuses nonzero event effect amounts. Native events start at zero and no
+writer was found. The separate send value defaults to 127. Trace the
+Xbox producer before changing the mixer.
+
+All 8,791 stream offsets in the 294 nested speech headers match the
+corresponding audio entries. Every bank ends at the declared file size.
+The streams use codec 4 at 22,050 Hz, with 8,399 mono and 392 stereo
+headers. None requests [unsupported channel arrays](../ports/xbox/native/game/native_music_header.c).
+Live event choice and playback still need qualification.
 
 The [course dispatcher](../ports/xbox/native/game/native_gameplay_state_transition.c)
 has checks for phases other than 10, but the identified native writers only
 start phase 10. The event and challenge selectors never choose handler 3.
 The [finish overlay](../ports/xbox/native/game/native_gameplay_finishov.c)
 can name State 8 from States 6 and 7. Its ordinary State 5 request first
-marks the overlay for retirement. No second input request from that overlay
-in State 6 or 7 has been established.
+marks the primary contexts for retirement. The [UI update](../ports/xbox/native/game/native_ui_update.c)
+only sends input to active contexts. The automatic advance path uses
+Screen9. A second request would need another producer or a restored overlay.
 
 ## Free space and save recovery
 

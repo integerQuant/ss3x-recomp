@@ -18,6 +18,7 @@ int ssx3_native_replay_file_timing_pack(const void *,size_t,const struct ssx3_re
 int ssx3_native_replay_file_timing_open(const void *,size_t,struct ssx3_replay_timing_stream *,void **,size_t *);
 int ssx3_native_replay_file_seal(unsigned char *,size_t,size_t,size_t *);
 int ssx3_native_replay_file_peek(const void *,size_t,struct ssx3_replay_file_header *);
+int ssx3_native_replay_file_admit_extended(const void *,size_t);
 int ssx3_native_replay_file_encode(struct ssx3_native_replay *,struct ssx3_native_gameplay_state *,void **,size_t *);
 int ssx3_native_replay_file_capture_close(struct ssx3_native_replay *,int *);
 int ssx3_native_replay_file_publish(struct ssx3_native_replay *,struct ssx3_native_gameplay_state *,const void *,size_t,int *);

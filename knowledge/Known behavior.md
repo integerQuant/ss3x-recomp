@@ -142,6 +142,29 @@ folder URLs, cancellation, recovery and signed Replay transfers. The
 [live dialog and low-space cases](Implementation%20gaps.md#free-space-and-save-recovery)
 remain open.
 
+## Extended Replay validation
+
+Xbox starts applying the saved state while reading its fixed-size Replay.
+The port adds a larger native format. For ordinary extended files, a valid
+header and checksum could let [Autoload](../ports/xbox/native/game/native_autoload_state_stream.c)
+change game state before the course loader discovered missing frames or
+invalid input runs.
+
+The [native file reader](../ports/xbox/native/game/native_replay_file.c)
+now checks frame records, script and collision references and both input
+channels in temporary storage before applying the state or handing an
+extended save to the device. Native Replay blocks have exact compressed
+lengths. The [Replay decoder](../ports/xbox/native/game/native_replay_file_codec.c)
+now rejects bytes after the final RefPack command inside a block. This
+preserves scene asset decoding and older files with zero padding outside
+the block. The course still checks live resources during publication.
+
+Both builds and the isolated storage, input delivery and AI checks passed.
+The [storage cases](../ports/xbox/native/tests/test_save_device.c) include
+an invalid input run with a valid checksum, a missing script reference,
+trailing compressed data, a padded file and reuse after rejection. They
+exercise file structure. Live restoration and timed playback remain open.
+
 ## Leaving a moving object at 90 Hz
 
 The owner's second race stopped with `EBUSY` on the first simulation

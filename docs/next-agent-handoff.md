@@ -30,6 +30,9 @@ Check motion with delayed input, pause and resume, repeated shadow views,
 character speech retries and World audio teardown. Test [disposable Replay slots](../knowledge/Known%20behavior.md#numbered-replay-saves).
 Qualify [low-space handling](../knowledge/Implementation%20gaps.md#free-space-and-save-recovery)
 with disposable saves, including backup failures and return from Free More Blocks.
+Check [extended Replay rejection and retry](../knowledge/Known%20behavior.md#extended-replay-validation)
+with disposable files. Verify [timed publication](../knowledge/Replay.md#timed-file-publication)
+against the loaded roster before qualifying playback and exit.
 
 Compare a second race past tick 9,121 at 90 Hz, 1080p, no AA and a 400 FPS
 limit. Check `NATIVE_SIM_FAILURE`, moving object exits, shadows, combined

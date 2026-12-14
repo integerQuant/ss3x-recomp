@@ -63,6 +63,7 @@ Details: [Replay](Replay.md), [contract](Replay%20contract.md), [actor coverage]
 - [x] R6a — Bind [numbered Replay saves](Known%20behavior.md#numbered-replay-saves) to the same folder through signed transfer. Both builds and isolated storage checks passed.
 - [ ] R6b — Qualify the real menu, icon, overwrite, cancellation and reload with disposable saves. Preserve genuine saves and investigate interrupted replacement.
 - [ ] R6c — **Partial.** [Replay replacement and backup space](Known%20behavior.md#save-space-and-free-more-blocks) checked before writing. Qualify low-space refusal and recovery with backups enabled and disabled.
+- [ ] R6d — **Partial.** [Extended Replay validation](Known%20behavior.md#extended-replay-validation) passed isolated storage checks. Verify a rejected file leaves live state untouched and the next load succeeds.
 
 ## 2. Normal title entry and rider runtime
 
@@ -302,6 +303,7 @@ internal rendering defaults to 2× 4:3, with live resolution and explicit 4:3/16
 - [x] PC12r — Guarded clean recording entry at Replay state 12 checks Player, World, clock, frame and Human ownership. Both builds and isolated input, pose and signed storage passed.
 - [x] PC12s — Integrated guarded countdown and race startup, playback attachment and the start gate with an unchanged rider list. Both builds and scoped Manager, AI and signed storage checks passed.
 - [x] PC12t — Course settings, clean recording entry, queued decoder handoff and early input row handling are connected. Both builds and scoped CPU timing, controls and signed storage checks passed.
+- [ ] PC12u — **Partial.** [Timed file publication](Replay.md#timed-file-publication) checks loaded riders and input bindings before replacement. Qualify populated import, busy retry, playback, camera controls and exit before enabling timed Autoload.
 - [ ] PC12 — Qualify populated recording, early rows, pause, finish, restart, publication, playback, camera changes and rollback. Resolve roster changes at the start gate, timed Autoload and highlight selection. Preserve V1 and Xbox formats.
 - [ ] PC13 — Independent frame requests now reach sampled rider, camera, World, effects and eligible overlay submissions at both physics rates. Verify repeated draws, command retirement, audio and random state with a populated scene.
 - [ ] PC13a — **Reviewed and compiled, GPU/visual qualification open:** immutable shared BoardTrail geometry/index snapshots owned by actual commands through partial submission and destruction. Per-view fade stays at its original boundary; complete visual snapshots and render-side-effect separation remain PC13.

@@ -113,10 +113,9 @@ int ssx3_autoload_state_stream_retire_continue(struct ssx3_autoload_state_stream
  if(extended&&!stream->committed&&!stream->crc_declined&&!stream->callback_error&&
     !result->native_error&&!result->progress_error&&!result->short_io&&!result->consumer_cancelled&&
     result->signature_checked&&result->signature_valid){
-  struct ssx3_replay_file_header header;
   if(!stream->complete||stream->cancel_requested)e=ECANCELED;
   else if(stream->delivered!=stream->capacity||result->payload_bytes!=stream->capacity)e=EILSEQ;
-  else e=ssx3_native_replay_file_peek(stream->bytes,stream->capacity,&header);
+  else e=ssx3_native_replay_file_admit_extended(stream->bytes,stream->capacity);
   if(!e)e=commit_prefix(stream);
   if(e){
    stream->callback_error=stream->retired_result.progress_error=result->progress_error=e;
