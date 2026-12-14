@@ -26,7 +26,9 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] N4a — [Remix v0](Native%20installation.md#remix-v0) launch selection and prebuilt UI, font and sky pack compiled. Source mappings and PNG fallback passed offline checks. In-game acceptance stays under N4.
 - [x] N4b — Captured [Remix frontend](Native%20installation.md#remix-v0) through event selection at 1280 × 960.
 - [x] N4c — [Desktop presentation](Known%20behavior.md#remix-presentation) and Remix controller pack checked at 1920 × 1080 with fresh settings. Both control layouts and character selection reached.
-- [ ] N4d — Check saved display changes, fractional GPU scaling, 4∶3 edges, other aspect ratios and final B guide width in game.
+- [ ] N4d — Check saved display changes, fractional GPU scaling, 4∶3 edges and other aspect ratios.
+- [x] N4e — [Remix v0.2](Native%20installation.md#remix-v0) decoded 70 pages offline. Confirmed 8× mountain, orange 3, wordmark and final controller guides at 1920 × 1080.
+- [ ] N4f — Review the three SVG proposals, obtain a higher-resolution icy title source and qualify the remaining placements under N4.
 
 See [native installation](Native%20installation.md) for usage and evidence limits.
 

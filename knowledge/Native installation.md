@@ -45,8 +45,9 @@ original input, followed by `.png`. The prefix identifies a slot.
 | `ui/` | Zero-based page, at least two decimal digits | Entire expanded XSH collection |
 | `skies/` | Decimal static texture ID | Kind 9 payload without its record header |
 
-The loader requires both dimensions to be exactly four times the originals
-and at most 4096. Missing or malformed Remix images keep the original pixels.
+Each UI page can use 4×, 8× or 16× the original resolution. Both axes must
+use the same factor. Fonts and skies stay at 4×. Each axis is limited to
+4096 pixels. Missing or malformed Remix images keep the original pixels.
 UI and sky replacements apply to single-level textures. The [texture table](../ports/xbox/native/game/native_texture_table.c)
 keeps logical dimensions and CPU samples while Vulkan receives the larger
 level. Upload, reader lifetime and retirement use the existing selector owner.
@@ -54,9 +55,19 @@ GPU failures still propagate. Fonts retain original advances, offsets and UVs.
 Pack all UI regions offline, including padding and uncovered original art.
 Keep private sheets outside source control.
 
-The v0.1 pack covers 171 UI entries at 419 placements in 18 pages, 238 glyphs
-and 45 sky textures. Rasterize SVGs at eight times the original dimensions,
-then downsample to four times with Lanczos. Interpolate retained original
+The v0.2 preview adds three review SVGs on five dedicated 2048 × 2048
+pages. It renders the vectors at 16× and downsamples to 8× with Lanczos
+and premultiplied alpha. Other vectors retain the 8× to 4× path.
+
+| Review artwork | Export size | Placements |
+| --- | --- | --- |
+| Menu mountain | 2040 × 1744 | 2 |
+| Orange 3 | 1448 × 1304 | 3 |
+| White wordmark | 728 × 344 | 3 |
+
+The separate 511 × 347 icy title PNG matches the original pixels. A sharper
+version needs a new source. The preview covers 174 UI entries at 427 placements
+on 23 pages, 238 glyphs and 45 sky textures. Interpolate retained original
 sprites within their own rectangles on mixed pages. The supplied controller
 PNG needs its own alpha cutoff to remove residual background between the grips.
 
@@ -68,9 +79,12 @@ order. Offsets are in local UI units before scaling. The texture owner accepts
 up to 64 distinct records. Missing or malformed files leave the original guides
 in place. Classic skips the replacement pages and their guides.
 
-The offline loader decoded all 65 sheets with matching RGBA hashes and
-rejected missing, malformed and incorrectly sized replacements. The desktop
-frontend opened both fonts, five UI pages and the matching guide file.
+The offline loader decoded all 70 sheets with matching RGBA hashes and
+rejected missing, malformed and incorrectly sized replacements. The v0.2
+desktop frontend opened both fonts, seven UI pages and the matching guide
+file. Captures at 1920 × 1080 cover the menu mountain, both corner elements
+and the final controller guides. Only the frontend used the new pages in
+this pass.
 The first 1280 × 960 pass reached event selection. A fresh 1920 × 1080
 pass covered Default and Pro controller settings and character selection.
 See [presentation corrections](Known%20behavior.md#remix-presentation).

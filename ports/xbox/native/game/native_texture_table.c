@@ -358,9 +358,10 @@ static int texture_load_packed(struct ssx3_renderer *renderer,int32_t desired,
   ssx3_native_texture_decode(&image,bytes,size):SSX3_IMAGE_DECODE_ARGUMENT;
  if(outcome)*outcome=(struct ssx3_texture_load_outcome){.decode=decoded};
  if(digest&&decoded==SSX3_IMAGE_DECODED&&image.level_count==1&&image.kind!=SSX3_GAME_TEXTURE_YUY2){
-  unsigned char *rgba=ssx3_host_remix_png(group,slot,digest,image.width,image.height);
+  unsigned factor;
+  unsigned char *rgba=ssx3_host_remix_png(group,slot,digest,image.width,image.height,&factor);
   if(rgba){
-   uint32_t w=image.width*4,h=image.height*4;
+   uint32_t w=image.width*factor,h=image.height*factor;
    if(pixels)ssx3_host_remix_digest(rgba,(size_t)w*h*4,pixels);
    free((void *)image.levels[0].rgba);
    image.levels[0]=(struct ssx3_vk_image_level){.rgba=rgba,.width=w,.height=h,.bytes=(size_t)w*h*4,.row_stride=(size_t)w*4};

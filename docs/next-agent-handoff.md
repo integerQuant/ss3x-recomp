@@ -13,8 +13,9 @@ host preferences, replacement art and separate native save storage. See the
 [remaining scope](../knowledge/Work%20checklist.md#native-installation) for migration
 and qualification. Preserve the installed title, original inputs and saves. No gameplay launch.
 
-[Remix v0.1](../knowledge/Native%20installation.md#remix-v0) passed a fresh
-1920 × 1080 desktop menu pass through controller settings and character selection.
+[Remix v0.2](../knowledge/Native%20installation.md#remix-v0) adds 8× review
+pages for the mountain, orange 3 and white wordmark. Desktop menu checks at
+1920 × 1080 covered those pages and both controller layouts.
 Saved video profiles, 4∶3 edges, other aspect ratios, gameplay and Deck checks
 remain open. Preserve the private art and original comparison captures.
 
