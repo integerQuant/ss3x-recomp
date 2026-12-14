@@ -43,5 +43,9 @@
       "mingw-w64-ucrt-x86_64-vulkan-headers-1~1.4.363.0-1-any.pkg.tar.zst": "be602b2657cace531316e78b1eda4087e8f7f84ebb877f08fba198a2db06406a",
       "mingw-w64-ucrt-x86_64-vulkan-loader-1~1.4.363.0-1-any.pkg.tar.zst": "065076fe13d39ab97eea4740596426d5ae741b5044e48e1c9495d04835c92dbe"
     }
+  },
+  "windows_movie": {
+    "source": "https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz",
+    "sha256": "1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433"
   }
 }

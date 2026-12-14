@@ -55,9 +55,8 @@ multi-file entry stays on Linux.
 `glslc` and `spirv-val` with target headers and a loader import library.
 All 71 embedded Vulkan 1.1 modules matched Linux byte for byte. The Linux
 hardware audit remains separate. The [dependency lock](../ports/xbox/dependencies.lock.json)
-pins the UCRT64 Vulkan inputs. Complete Windows audio and reproducible FFmpeg
-avcodec and avutil builds with [MAD decoding](../ports/xbox/native/game/runtime_mad_ffmpeg.c).
-Keep the cross-built importer out of host package generation.
+pins the UCRT64 Vulkan inputs. Keep the cross-built importer out of host
+package generation.
 
 - [Validation](../ports/xbox/scripts/validate_native.py) hashes the executable
   selected by CMake. [Windows stages](../ports/xbox/scripts/windows_validation.py)
@@ -65,6 +64,19 @@ Keep the cross-built importer out of host package generation.
   Wine verified the hash, successful and rejected runs and timeout. Port
   [resource sampling](../ports/xbox/scripts/native_resources.py) separately.
   Windows counters are explicitly unavailable.
+
+## Movie decoding
+
+The [Windows movie build](../ports/xbox/native/README.md#standalone-movie-decoding)
+uses a pinned FFmpeg source archive with the EA MAD decoder. The
+[movie library](../ports/xbox/cmake/NativeMovie.cmake) connects
+the title's packet decoder to the mounted stream and two frame buffers.
+The [offline check](../ports/xbox/native/tests/test_movie_decode.c) read
+EABIG and THX from a private disc on Linux and a package under Wine. The
+digests of all YUV planes and visible RGBA rows matched for both movies
+across 75 and 332 frames respectively. Both reached end of stream and
+released their packets, codec, files and buffers. The check excludes audio,
+display and playback timing.
 
 ## Acceptance order
 

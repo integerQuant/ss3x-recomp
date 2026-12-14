@@ -5,6 +5,16 @@ reversible, including gameplay fixes. Record the original behavior, defect, chan
 and evidence; preserve original inputs and a Git path to revert. Unknown behavior
 still requires investigation before removing its guard.
 
+## Movie frame memory
+
+The [movie buffers](../ports/xbox/native/game/native_movie_frames.c) used
+C11 aligned allocation with plain free, which the Windows CRT cannot
+provide as a pair. Both banks now use the [host allocator](../ports/xbox/native/game/host_aligned.c)
+and its matching release, including rollback if the second allocation fails.
+The [movie check](Windows%20deployment.md#movie-decoding) verified bank
+alternation, alignment and pixel equality on Linux and Wine. Git retains the
+original allocation path.
+
 ## Native display linkage
 
 The original [surface](../ports/xbox/native/game/gpu_gl_surface.c) exposed

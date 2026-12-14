@@ -15,11 +15,12 @@ standard title entry cross-compiles and the Windows display component links.
 Both Linux targets linked. The full Windows title remains guarded. The owner
 deferred the separate legacy startup. Keep standard disc and package support.
 
-Next [W6](../knowledge/Work%20checklist.md#windows-deployment) needs
-[MAD decoding](../ports/xbox/native/game/runtime_mad_ffmpeg.c) and
-[Windows audio submission and playback](../knowledge/Windows%20host%20services.md#audio-and-movies).
-Keep the actual packet and device lifetimes through cancellation, drain and
-reuse. Hardware presentation and physical input remain open under W5b.
+[MAD decoding](../knowledge/Windows%20deployment.md#movie-decoding) matched
+Linux through two complete movies. Next [W6b](../knowledge/Work%20checklist.md#windows-deployment)
+needs [Windows audio submission and playback](../knowledge/Windows%20host%20services.md#audio-and-movies).
+Preserve stream origin, accepted frames, device clock, cancellation, drain
+and reuse. Verify movie and music timing separately. Hardware presentation
+and physical input remain open under W5b.
 Keep large scratch data off disk. No game or window launch.
 
 ## Native installation

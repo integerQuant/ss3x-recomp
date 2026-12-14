@@ -796,8 +796,6 @@ set(SSX3_NATIVE_TITLE_SOURCES
   "${SSX3_NATIVE_GAME_DIR}/native_mesh_targets.c"
   "${SSX3_NATIVE_GAME_DIR}/native_movie_audio.c"
   "${SSX3_NATIVE_GAME_DIR}/native_movie_clock.c"
-  "${SSX3_NATIVE_GAME_DIR}/native_movie_decoder.c"
-  "${SSX3_NATIVE_GAME_DIR}/native_movie_frames.c"
   "${SSX3_NATIVE_GAME_DIR}/native_movie_image.c"
   "${SSX3_NATIVE_GAME_DIR}/native_movie_owner.c"
   "${SSX3_NATIVE_GAME_DIR}/native_music_chunks.c"
@@ -1059,7 +1057,6 @@ set(SSX3_NATIVE_TITLE_SOURCES
   "${SSX3_NATIVE_GAME_DIR}/native_world_audio_crowd.c"
   "${SSX3_NATIVE_GAME_DIR}/native_world_resource_slots.c"
   "${SSX3_NATIVE_GAME_DIR}/native_wrapped_points_producer.c"
-  "${SSX3_NATIVE_GAME_DIR}/runtime_mad_ffmpeg.c"
   "${SSX3_NATIVE_GAME_DIR}/runtime_sdk_device_worker.c"
   "${SSX3_NATIVE_GAME_DIR}/startup_graphics_device_contract.c"
 )

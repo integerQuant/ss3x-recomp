@@ -55,7 +55,10 @@ See [native installation](Native%20installation.md) for usage and evidence limit
 - [ ] W5 — **Partial.** Connect SDL input and Vulkan presentation through device changes, display rollback and shutdown.
 - [x] W5a — Cross-link the [display component](Windows%20deployment.md#build-and-dependencies), validate embedded shaders and check configuration, driver selection and SDL input startup and release offline on Linux and Wine.
 - [ ] W5b — Verify [Vulkan presentation and input](Windows%20host%20services.md#display-and-input) on hardware, including driver requirements, display changes, controller mappings, hotplug and shutdown.
-- [ ] W6 — **Open.** Connect device submission and playback timing to audio and movies through interruption and reuse.
+- [ ] W6 — **Partial.** Connect device submission and playback timing to audio and movies through interruption and reuse.
+- [x] W6a — Build the [Windows MAD decoder](Windows%20deployment.md#movie-decoding), stream real packets and compare decoded and converted frames on Linux and Wine.
+- [ ] W6b — **Next.** Connect WASAPI submission, playback position, interruption and teardown to the [audio engine](Windows%20host%20services.md#audio-and-movies).
+- [ ] W6c — Verify device recovery and music and movie timing on hardware through pause, skip, natural completion and restart.
 - [ ] W7 — **Open.** Port the lifecycle harness and monitoring. Review and qualify both builds, offline startup and affected Linux paths.
 - [ ] W8 — **Open.** Qualify a clean Windows install, user flows and safe updates under the [release backlog](Port%20backlog.md#windows-release).
 

@@ -139,6 +139,38 @@ controller discovery without opening a window or reading game data. Reserve
 `--window` for authorized hardware checks. This build compiles the standard
 title entry separately. The full title still needs audio and movie services.
 
+## Standalone movie decoding
+
+Use the [offline installation dependencies](#offline-installation-check)
+and a fresh build directory. Set `SSX3_FFMPEG_ROOT` to a new external prefix
+and `FFMPEG_ARCHIVE` to the FFmpeg source archive from
+[windows_movie](../dependencies.lock.json). The Linux build host needs
+Python 3.12 or newer, GNU Make, NASM and LLVM tools including llvm-windres and
+llvm-dlltool. Use a UCRT64 prefix without spaces. The
+[preparation script](../scripts/windows_movie.py) verifies the archive,
+builds the two shared libraries in a temporary directory and retains their
+headers, configuration and notices. Run preparation once per prefix.
+
+```sh
+flock "$SSX3_NATIVE_VALIDATION_LOCK" python3 ports/xbox/scripts/windows_movie.py \
+  "$FFMPEG_ARCHIVE" "$SSX3_FFMPEG_ROOT"
+flock "$SSX3_NATIVE_VALIDATION_LOCK" cmake -S . -G Ninja \
+  -B "$SSX3_NATIVE_BUILD_DIR" -DCMAKE_BUILD_TYPE=Debug \
+  -DSSX3_MOVIE_ONLY=ON -DSSX3_DEBUG_PROBE_OPTIMIZE=ON \
+  -DCMAKE_TOOLCHAIN_FILE="$PWD/ports/xbox/cmake/WindowsUCRT64.cmake" \
+  -DOpenSSL_DIR="$SSX3_UCRT64_ROOT/lib/cmake/OpenSSL"
+python3 ports/xbox/scripts/validate_native.py --name unique-movie-build \
+  --target ssx3_native_movie_test --build-only
+```
+
+Copy `ports/xbox/ssx3_native_movie_test.exe`, `SDL2.dll`, `avcodec-63.dll`
+and `avutil-61.dll` to an empty disposable directory. Supply a private
+image or package followed by one or more internal movie paths, for example
+`ssx3_native_movie_test.exe GAME.iso data/movies/eabig.mad data/movies/thx.mad`.
+It creates portable settings and refuses existing userdata. Compare the frame
+counts and digests with the same target on Linux. No output device is used.
+Review [third-party notices](../THIRD_PARTY.md) before packaging.
+
 ## Shared validation
 
 Implement and review the complete native contract, real initialization, required
