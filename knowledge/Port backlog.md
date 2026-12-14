@@ -55,6 +55,15 @@ Follow the [installation checklist](Work%20checklist.md#native-installation). Ke
   Add live switching with confirmed
   persistence and recovery.
 
+## Windows release
+
+Follow the [implementation checklist](Work%20checklist.md#windows-deployment)
+and [acceptance order](Windows%20deployment.md#acceptance-order).
+
+- [ ] WL1 — Make the Windows build reproducible on a clean host. Record exact dependency versions, options, shader inputs and executable hashes under L1.
+- [ ] WL2 — Stage a [media-free candidate](Windows%20deployment.md#distribution) with reviewed DLLs and notices. Check standard-user installation, upgrade, rollback and removal with disposable data under L2 and L3.
+- [ ] WL3 — Establish the supported Windows, GPU driver, display, audio and controller combinations on real hardware. Record unresolved shared game failures separately under Q1–Q8.
+
 ## Whole-port qualification
 
 All of these remain open. Review implementation first; verify substantial complete

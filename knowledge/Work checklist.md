@@ -37,6 +37,18 @@ Keep detailed behavior and evidence limits in the linked system notes.
 
 See [native installation](Native%20installation.md) for usage and evidence limits.
 
+## Windows deployment
+
+- [x] W0 — Review the build, [host services](Windows%20host%20services.md) and [deployment path](Windows%20deployment.md) from source. Windows compilation and execution remain unverified.
+- [ ] W1 — **Next.** Isolate the importer in CMake, pin its x64 toolchain and dependencies, and extend locked validation to identify the Windows executable.
+- [ ] W2 — **Next.** Port shared [media access and package publication](Windows%20host%20services.md#media-and-storage). Review W1 and W2 together before checking private import, byte parity, rejection and retry.
+- [ ] W3 — **Open.** Complete title dependency selection, arithmetic, errors, aligned memory, thread ownership, clocks and cancellation.
+- [ ] W4 — **Open.** Connect Windows startup, media discovery, user and portable roots, settings, artwork, saves, Replay and recovery.
+- [ ] W5 — **Open.** Connect SDL input and Vulkan presentation through device changes, display rollback and shutdown.
+- [ ] W6 — **Open.** Connect device submission and playback timing to audio and movies through interruption and reuse.
+- [ ] W7 — **Open.** Port the lifecycle harness and monitoring. Review and qualify both builds, offline startup and affected Linux paths.
+- [ ] W8 — **Open.** Qualify a clean Windows install, user flows and safe updates under the [release backlog](Port%20backlog.md#windows-release).
+
 ## Baseline and integration
 
 - [x] B1 — Canonical runtime, harness and tooling preserved in Git.
