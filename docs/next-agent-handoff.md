@@ -8,16 +8,19 @@ saves, installed title, recovery and unrelated sky notes. Local commits only.
 
 ## Windows deployment
 
-The [offline checker and mounted file services](../knowledge/Windows%20deployment.md)
-passed on Linux and Wine. The Windows title remains guarded. Native Windows
-build and device evidence remain open.
+The [Windows component checks](../knowledge/Windows%20deployment.md) cover
+startup, mounted workers, local and signed storage, backup failure, recovery
+and separate Replay slots on Linux and Wine. Linux title and lifecycle linked.
+The full Windows title remains guarded.
 
-Next [W4b](../knowledge/Work%20checklist.md#windows-deployment) starts at
-[save storage](../ports/xbox/native/game/native_save_storage.c). Startup passes
-directory handles to save and Replay owners. Storage still uses POSIX descriptor
-operations, filesystem space queries and procfs paths. Complete both storage
-modes, replacement, cancellation, backup rotation, recovery and shutdown before
-checking with disposable roots. Preserve existing signed and local formats.
+Next [W4c](../knowledge/Work%20checklist.md#windows-deployment) starts at
+[legacy title entry](../ports/xbox/native/game/native_title_main.c). Its disc,
+executable, settings, keys and signed directory still use POSIX paths and
+descriptors. Preserve authentication, optional keys and argument forwarding
+while sharing the Unicode media and directory owners. Connect
+[calendar conversion](../ports/xbox/native/game/native_system_timezone.c)
+through startup, saved timestamps and frontend display. Review both installed
+and legacy branches before isolated checks.
 Keep large scratch data off disk. No game or window launch.
 
 ## Native installation

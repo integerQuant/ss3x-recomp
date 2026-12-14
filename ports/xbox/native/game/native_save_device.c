@@ -1,8 +1,5 @@
 #include "host_install.h"
-#include <fcntl.h>
 #include <stdio.h>
-#include <unistd.h>
-#include <sys/stat.h>
 #include "native_save_device.h"
 #include "native_save_storage.h"
 #include "native_renderer_numeric.h"
@@ -297,6 +294,7 @@ int ssx3_native_save_device_create_profile(struct ssx3_native_save_device *devic
   error=ssx3_native_save_file_write(file,offset,metadata+offset,bytes-offset,&done);
   offset+=done;if(!error&&!done)error=EIO;
  }
+ if(file&&!error)error=ssx3_native_save_file_flush(file);
  if(file){int e=ssx3_native_save_file_close(&file);if(!error)error=e;}
  if(error&&(effects&SSX3_SAVE_EFFECT_CREATED))
   (void)ssx3_native_save_directory_remove(directory,"SaveMeta.xbx",0);
@@ -521,9 +519,11 @@ static void *data_worker(void *opaque)
  pthread_mutex_unlock(&device->mutex);
  if(file&&staged){
   int publish=!error&&!result.short_io&&!result.progress_error&&!result.consumer_cancelled;
-  int e=ssx3_native_save_file_publish(&file,temp,target,device->image?0:device->backups,publish);
+  int e=ssx3_native_save_file_publish(&file,temp,target,device->image?0:device->backups,publish,&result.published);
   if(!error)error=e;
  }
+ if(file&&!staged&&!error&&device->direction==SSX3_SAVE_STORE_DATA)
+  error=ssx3_native_save_file_flush(file);
  if(file){int e=ssx3_native_save_file_close(&file);if(!error)error=e;}
  if(directory){int e=ssx3_native_save_directory_close(&directory);if(!error)error=e;}
  result.native_error=error;

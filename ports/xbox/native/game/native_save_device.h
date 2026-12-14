@@ -42,7 +42,7 @@ int ssx3_native_save_device_capacity(struct ssx3_native_save_device *,uint64_t *
 int ssx3_native_save_device_set_signature_key(struct ssx3_native_save_device *,const unsigned char key[16]);
 enum ssx3_native_save_direction { SSX3_SAVE_LOAD_DATA, SSX3_SAVE_STORE_DATA };
 struct ssx3_native_save_retirement {int completed,operation_error,cleanup_error;};
-struct ssx3_native_save_result { int native_error,progress_error; unsigned short_io,signature_checked,signature_valid,consumer_cancelled; size_t header_bytes,payload_bytes; };
+struct ssx3_native_save_result { int native_error,progress_error; unsigned short_io,signature_checked,signature_valid,consumer_cancelled,published; size_t header_bytes,payload_bytes; };
 /* Each callback borrows one immutable, actually admitted completed range.
  * Read output and context remain live until retirement. The worker waits for
  * delivery before its next admission or signature check. Return an errno to stop

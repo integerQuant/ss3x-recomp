@@ -44,5 +44,6 @@ int ssx3_native_save_file_size(struct ssx3_native_save_file *,uint64_t *);
 int ssx3_native_save_file_close(struct ssx3_native_save_file **);
 int ssx3_native_save_directory_archive(struct ssx3_native_save_directory *,const char *);
 int ssx3_native_save_file_stage(struct ssx3_native_save_file **,struct ssx3_native_save_directory *,char [64]);
-int ssx3_native_save_file_publish(struct ssx3_native_save_file **,const char *,const char *,unsigned,int);
+int ssx3_native_save_file_flush(struct ssx3_native_save_file *);
+int ssx3_native_save_file_publish(struct ssx3_native_save_file **,const char *,const char *,unsigned,int,unsigned *);
 #endif

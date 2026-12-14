@@ -1,7 +1,7 @@
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
-#include "native_save_storage.h"
+#include "native_save_publication.h"
 #include <stdio.h>
 #include <stdatomic.h>
 #include <time.h>
@@ -232,6 +232,7 @@ int ssx3_native_save_directory_archive(struct ssx3_native_save_directory *d,cons
 }
 int ssx3_native_save_file_stage(struct ssx3_native_save_file **file,struct ssx3_native_save_directory *d,char name[64])
 {
+ if(!name)return EINVAL;
  static _Atomic unsigned serial;
  for(unsigned attempt=0;attempt<64;attempt++){
   snprintf(name,64,".pending.%ld.%u",(long)getpid(),atomic_fetch_add(&serial,1));
@@ -241,48 +242,28 @@ int ssx3_native_save_file_stage(struct ssx3_native_save_file **file,struct ssx3_
  }
  return EEXIST;
 }
-static int backup_data(struct ssx3_native_save_directory *d,unsigned count)
+int ssx3_native_save_file_flush(struct ssx3_native_save_file *file)
 {
- if(!count)return 0;
- int old=openat(d->fd,"Data.ssx",O_RDONLY|O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC);
- if(old<0)return errno==ENOENT?0:errno;
- struct stat st;int e=fstat(old,&st)?errno:0;
- if(!e&&!S_ISREG(st.st_mode))e=EINVAL;
- struct ssx3_native_save_file *file=NULL;char temp[64];
- if(!e)e=ssx3_native_save_file_stage(&file,d,temp);
- unsigned char buffer[16384];
- off_t pos=0;
- while(!e&&pos<st.st_size){
-  ssize_t n=read(old,buffer,sizeof buffer);
-  if(n<0&&errno==EINTR)continue;
-  if(n<=0){e=n?errno:EIO;break;}
-  size_t written=0;e=ssx3_native_save_file_write(file,pos,buffer,n,&written);
-  if(!e&&written!=(size_t)n)e=EIO;
-  pos+=n;
- }
- if(close(old)&&!e)e=errno;
- if(!file)return e;
- if(!e&&fsync(file->fd))e=errno;
- int cleanup=ssx3_native_save_file_close(&file);if(!e)e=cleanup;
- for(unsigned i=count;!e&&i>1;i--){
-  char src[48],dst[48];
-  snprintf(src,sizeof src,"Data.ssx.bak%u",i-1);snprintf(dst,sizeof dst,"Data.ssx.bak%u",i);
-  if(renameat(d->fd,src,d->fd,dst)&&errno!=ENOENT)e=errno;
- }
- if(!e&&renameat(d->fd,temp,d->fd,"Data.ssx.bak1"))e=errno;
- if(e)unlinkat(d->fd,temp,0);
- else if(fsync(d->fd))e=errno;
- return e;
+ if(!file)return EINVAL;
+ while(fsync(file->fd))if(errno!=EINTR)return errno;
+ return 0;
 }
-int ssx3_native_save_file_publish(struct ssx3_native_save_file **slot,const char *temp,const char *name,unsigned backups,int publish)
+int ssx3_save_rotate(struct ssx3_native_save_directory *d,const char *src,const char *dst)
 {
- if(!slot||!*slot||!valid_name(temp)||!valid_name(name)||backups>32)return EINVAL;
+ if(renameat(d->fd,src,d->fd,dst))return errno;
+ return 0;
+}
+int ssx3_save_finish(struct ssx3_native_save_file **slot,const char *temp,const char *name,int publish,unsigned *published)
+{
  struct ssx3_native_save_directory *d=(*slot)->directory;
- int e=publish&&fsync((*slot)->fd)?errno:0;
- int cleanup=ssx3_native_save_file_close(slot);if(!e)e=cleanup;
- if(!e&&publish&&backups)e=backup_data(d,backups);
+ int e=ssx3_native_save_file_close(slot);
  if(!e&&publish&&renameat(d->fd,temp,d->fd,name))e=errno;
  if(e||!publish){if(unlinkat(d->fd,temp,0)&&!e)e=errno;}
- else if(fsync(d->fd))e=errno;
+ else {*published=1;if(fsync(d->fd))e=errno;}
  return e;
+}
+int ssx3_native_save_file_publish(struct ssx3_native_save_file **slot,const char *temp,const char *name,unsigned backups,int publish,unsigned *published)
+{
+ if(!slot||!*slot||!valid_name(temp)||!valid_name(name)||backups>32||!published)return EINVAL;
+ return ssx3_save_publish(slot,(*slot)->directory,temp,name,backups,publish,published);
 }

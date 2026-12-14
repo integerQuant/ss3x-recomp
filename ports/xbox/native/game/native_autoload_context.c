@@ -640,9 +640,14 @@ int ssx3_autoload_context_parent_notify(struct ssx3_autoload_context *c,struct s
   }
   c->dashboard_request=(struct ssx3_autoload_dashboard_request){
    .kind=2,.reason=0x55,.source=child,.source_value_available=1,.source_value=(uint32_t)value};
-  char url[PATH_MAX*3+8];
-  int e=ssx3_native_save_device_folder_url(c->base.manager->device,url,sizeof url);
-  if(!e&&SDL_OpenURL(url)!=0)e=EIO;
+  int e=ENAMETOOLONG;
+  for(size_t capacity=1024;e==ENAMETOOLONG&&capacity<=524288;capacity*=2){
+   char *url=malloc(capacity);
+   if(!url){e=ENOMEM;break;}
+   e=ssx3_native_save_device_folder_url(c->base.manager->device,url,capacity);
+   if(!e&&SDL_OpenURL(url)!=0)e=EIO;
+   free(url);
+  }
   struct ssx3_autoload_popup_layout *layout=&c->base.modal_layout;
   layout->choice_count=3;layout->selected=2;
   layout->choices[2].kind=3;layout->choices[2].value.locale_key=ssx3_ui_name_id("kT_MEMOVRetry");

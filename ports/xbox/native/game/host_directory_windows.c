@@ -129,8 +129,7 @@ int ssx3_host_scan(const char *base, int (*visit)(const char *, void *), void *c
   return e;
 }
 
-static int child_path(HANDLE dir, const char *leaf, wchar_t **out) {
-  if (!*leaf || strpbrk(leaf, "/\\:") || !strcmp(leaf, ".") || !strcmp(leaf, "..")) return EINVAL;
+int ssx3_windows_final_path(HANDLE dir, wchar_t **out) {
   DWORD n = GetFinalPathNameByHandleW(dir, NULL, 0, FILE_NAME_NORMALIZED);
   if (!n) return ssx3_windows_error(GetLastError());
   if (n > 32767) return ENAMETOOLONG;
@@ -138,6 +137,15 @@ static int child_path(HANDLE dir, const char *leaf, wchar_t **out) {
   if (!path) return ENOMEM;
   DWORD got = GetFinalPathNameByHandleW(dir, path, n, FILE_NAME_NORMALIZED);
   int e = !got ? ssx3_windows_error(GetLastError()) : got >= n ? ENAMETOOLONG : 0;
+  if (e) free(path);
+  else *out = path;
+  return e;
+}
+
+int ssx3_windows_child_path(HANDLE dir, const char *leaf, wchar_t **out) {
+  if (!*leaf || strpbrk(leaf, "/\\:") || !strcmp(leaf, ".") || !strcmp(leaf, "..")) return EINVAL;
+  wchar_t *path = NULL;
+  int e = ssx3_windows_final_path(dir, &path);
   char *base = NULL, *full = NULL;
   if (!e) e = ssx3_windows_utf8(path, &base);
   if (!e) e = ssx3_host_join(&full, base, leaf);
@@ -175,7 +183,7 @@ static int open_directory(const wchar_t *path, HANDLE *out) {
 
 int ssx3_host_open_child(HANDLE parent, const char *leaf, HANDLE *out) {
   wchar_t *path = NULL;
-  int e = child_path(parent, leaf, &path);
+  int e = ssx3_windows_child_path(parent, leaf, &path);
   if (!e) e = open_directory(path, out);
   free(path);
   return e;
@@ -202,7 +210,7 @@ int ssx3_host_roots(struct ssx3_host_install *c) {
   if (!e) e = open_directory(path, &c->root);
   free(path);
   if (e) return e;
-  e = child_path(c->root, "instance.lock", &path);
+  e = ssx3_windows_child_path(c->root, "instance.lock", &path);
   if (e) return e;
   HANDLE file = CreateFileW(path, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_ALWAYS,
                             FILE_FLAG_OPEN_REPARSE_POINT, NULL);
@@ -236,7 +244,7 @@ int ssx3_host_preference_directory(HANDLE *out) {
 
 int ssx3_host_user_read(HANDLE dir, const char *name, size_t limit, unsigned char **out, size_t *size) {
   wchar_t *path = NULL;
-  int e = child_path(dir, name, &path);
+  int e = ssx3_windows_child_path(dir, name, &path);
   if (e) return e;
   HANDLE file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING,
                             FILE_FLAG_OPEN_REPARSE_POINT, NULL);
@@ -267,7 +275,7 @@ int ssx3_host_user_write(HANDLE dir, const char *name, const void *data, size_t 
   static LONG sequence;
   *committed = 0;
   wchar_t *destination = NULL;
-  int e = child_path(dir, name, &destination);
+  int e = ssx3_windows_child_path(dir, name, &destination);
   if (e) return e;
   HANDLE file = INVALID_HANDLE_VALUE;
   for (unsigned i = 0; i < 128; ++i) {
@@ -275,7 +283,7 @@ int ssx3_host_user_write(HANDLE dir, const char *name, const void *data, size_t 
     snprintf(leaf, sizeof leaf, ".ssx3-%08lx-%08lx.tmp", GetCurrentProcessId(),
              (unsigned long)InterlockedIncrement(&sequence));
     wchar_t *temp = NULL;
-    e = child_path(dir, leaf, &temp);
+    e = ssx3_windows_child_path(dir, leaf, &temp);
     if (e) break;
     file = CreateFileW(temp, GENERIC_WRITE | DELETE, 0, NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
     if (file == INVALID_HANDLE_VALUE) e = ssx3_windows_error(GetLastError());

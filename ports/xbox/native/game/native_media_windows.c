@@ -24,6 +24,10 @@ int ssx3_windows_error(DWORD code) {
     case ERROR_FILE_EXISTS:
     case ERROR_ALREADY_EXISTS: return EEXIST;
     case ERROR_ACCESS_DENIED: return EACCES;
+    case ERROR_DIRECTORY: return ENOTDIR;
+    case ERROR_DIR_NOT_EMPTY: return ENOTEMPTY;
+    case ERROR_NOT_SAME_DEVICE: return EXDEV;
+    case ERROR_FILE_TOO_LARGE: return EFBIG;
     case ERROR_LOCK_VIOLATION:
     case ERROR_SHARING_VIOLATION: return EBUSY;
     case ERROR_TOO_MANY_OPEN_FILES: return EMFILE;

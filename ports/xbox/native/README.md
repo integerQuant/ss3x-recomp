@@ -103,6 +103,16 @@ Run a copy in an empty disposable directory with its DLL. It refuses existing
 `userdata`, exercises mounted reads and streaming, writes portable settings
 and checks the next open. Linux provides both targets without the suffix or DLL.
 
+## Save storage component
+
+The offline configuration also provides `ssx3_native_storage_test`. Build that
+target through the same wrapper with a new receipt name. Run a copy with the
+matching SDL2 DLL in an empty disposable directory and supply one private disc
+or package path. It refuses an existing `userdata` directory. The check creates
+real preview files, portable profiles, Replay slots and a separate signed root
+with an ephemeral key. It intentionally damages a test payload and blocks one
+backup destination to exercise failure handling. Keep all outputs private.
+
 ## Shared validation
 
 Implement and review the complete native contract, real initialization, required

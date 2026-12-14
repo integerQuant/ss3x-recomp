@@ -157,7 +157,7 @@ The [manager](../ports/xbox/native/game/native_save_manager.c) now keeps a
 
 An extended Replay overwrite used to credit the old slot before writing.
 The [local device](../ports/xbox/native/game/native_save_device.c) retains
-the live file during staging. [Backup rotation](../ports/xbox/native/game/native_save_storage.c)
+the live file during staging. [Backup rotation](../ports/xbox/native/game/native_save_publication.c)
 copies it once, even with several backups. The manager now checks space
 before changing a Replay, profile or settings slot. Replacing a 4 MiB
 Replay of equal size needs 260 free blocks with backups off or 517 with
@@ -168,7 +168,16 @@ can still change during a write.
 with `ENOTSUP` on **Free More Blocks**. On Linux it now asks the desktop
 to open the active save or Replay directory. The dialog keeps **Continue
 Without Saving** and offers **Retry** to rescan all three kinds of save.
-A failed launch request leaves the same choices available.
+A failed launch request leaves the same choices available. The fixed-size
+URL buffer could reject a long escaped Windows path. The caller now grows
+it on demand. The Windows backend provides the selected folder URL.
+
+Previously the save result could report a sync failure without indicating
+whether the new payload was already visible. The [publication result](../ports/xbox/native/game/native_save_device.h)
+now records the completed local rename separately. Metadata and signed writes
+also report flush failures. The [storage checks](Windows%20deployment.md#build-and-dependencies)
+cover pre-publication failure and success. Post-rename failure remains untested.
+The storage commit retains the earlier behavior in its parent.
 
 Both native builds passed. [Isolated storage checks](../ports/xbox/native/tests/test_save_device.c)
 covered large counts, backup sizing, replacement, busy devices, escaped

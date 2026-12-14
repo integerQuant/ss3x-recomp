@@ -50,13 +50,33 @@ assembly callers, pitch rounding, 32-bit long conversions, diagnostics and
   mounted views until worker shutdown. A stream reset can join its own request
   inside a priority scope while unrelated work remains queued. The requesting
   owner still cancels and retires that work. Check device shutdown separately.
-- Directory handles now pass through title entry, Outer, frontend and
-  [save device](../ports/xbox/native/game/native_save_device.c). Replace descriptor-relative
-  operations, `statvfs` and procfs URLs in [storage](../ports/xbox/native/game/native_save_storage.c).
-  Enforce [Windows component rules](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file),
-  reject reparse escapes and handle case collisions. Preserve Free More Blocks,
-  signed and native separation, Replay slots, backups, recovery and durable replacement.
-  Distinguish cancellation before publication from failure after replacement.
+
+## Save and Replay storage
+
+The [save device](../ports/xbox/native/game/native_save_device.c) duplicates the
+startup directory handle. Local profiles and Replay have separate roots. The
+signed device has its own root and key requirement. A child retains its parent
+until close. The [creation owner](../ports/xbox/native/game/native_save_creation.c)
+loads the original preview asynchronously before the worker writes it.
+
+[Windows storage](../ports/xbox/native/game/native_save_storage_windows.c)
+checks component spelling and rejects reserved names, reparse points and
+multiply linked files before writes. It returns UTC file times and uses the
+[caller's available bytes](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-getdiskfreespaceexw)
+for the shared block calculation. Free More Blocks builds a percent-encoded
+URL for the selected root. Opening Explorer remains unqualified.
+
+The worker checks cancellation under its mutex before admitting publication.
+[Shared publication](../ports/xbox/native/game/native_save_publication.c)
+flushes the staged file, copies the existing payload once, rotates backups
+and replaces the live file last. A failed rotation can change backup history
+while leaving the live file intact. The result records whether replacement
+occurred even if a later close or directory sync fails. Windows uses
+[handle-based rename](https://learn.microsoft.com/en-us/windows/win32/api/winbase/ns-winbase-file_rename_info)
+and discards unpublished files by handle. [Linux](../ports/xbox/native/game/native_save_storage.c)
+syncs the parent after rename. Local deletion archives a slot under
+`.recovery` without overwriting an earlier archive. Signed storage retains
+its direct writes and removal semantics.
 
 ## Threads and clocks
 

@@ -33,6 +33,15 @@ Two real workers, a short read, BIGF mount, scoped STRM reset and process shutdo
 passed on both platforms. The picker, physical devices and Windows storage
 durability remain unqualified.
 
+The [storage check](../ports/xbox/native/tests/test_storage.c) passed on Linux
+and Wine with disposable roots. It created profiles and Replay slots through
+the real preview loader, transferred multi-block payloads, rejected corruption,
+cancelled a staged write and reopened both roots. A blocked fifth backup
+preserved the current payload. Independent inspection verified both archived
+payloads, checksums, metadata and previews. The signed path used a temporary
+key. Native NTFS interruption, actual capacity exhaustion and the in-game
+save interface still require qualification.
+
 - The [dependency lock](../ports/xbox/dependencies.lock.json) covers the cross
   compiler, threading, OpenSSL, SDL2, libpng and zlib inputs. Add reproducible
   Windows builds for FFmpeg avcodec and avutil with

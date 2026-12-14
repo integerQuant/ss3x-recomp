@@ -9,6 +9,7 @@ if(WIN32)
   set(_startup_libraries "${SSX3_UCRT64_ROOT}/lib/libSDL2.dll.a"
     "${SSX3_UCRT64_ROOT}/lib/libpng16.a" "${SSX3_UCRT64_ROOT}/lib/libz.a" shell32 ole32 uuid)
   set(_startup_directory host_directory_windows.c)
+  set(_save_storage native_save_storage_windows.c)
   set(_startup_entry "${SSX3_NATIVE_GAME_DIR}/host_main_windows.c")
   configure_file("${SSX3_UCRT64_ROOT}/bin/SDL2.dll" SDL2.dll COPYONLY)
   install(FILES "${SSX3_UCRT64_ROOT}/bin/SDL2.dll" DESTINATION "${CMAKE_INSTALL_BINDIR}")
@@ -17,6 +18,7 @@ else()
   pkg_check_modules(SSX3_NATIVE_SDL REQUIRED IMPORTED_TARGET sdl2)
   set(_startup_libraries PNG::PNG PkgConfig::SSX3_NATIVE_SDL)
   set(_startup_directory host_directory_linux.c)
+  set(_save_storage native_save_storage.c)
 endif()
 
 add_library(ssx3_native_output_settings STATIC
@@ -38,6 +40,11 @@ add_library(ssx3_native_startup STATIC ${SSX3_NATIVE_MEDIA_SOURCES}
   "${SSX3_NATIVE_GAME_DIR}/native_map_texture_catalog.c"
   "${SSX3_NATIVE_GAME_DIR}/native_process_services.c"
   "${SSX3_NATIVE_GAME_DIR}/native_file_channel.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_async_file_load.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_save_creation.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_save_device.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_save_publication.c"
+  "${SSX3_NATIVE_GAME_DIR}/${_save_storage}"
   "${SSX3_NATIVE_GAME_DIR}/native_scene_sync_io.c"
   "${SSX3_NATIVE_GAME_DIR}/native_scene_backing.c"
   "${SSX3_NATIVE_GAME_DIR}/native_strm_io.c"
@@ -53,13 +60,15 @@ add_executable(ssx3_check "${SSX3_NATIVE_GAME_DIR}/native_check.c" ${_startup_en
 target_link_libraries(ssx3_check PRIVATE ssx3_native_startup)
 install(TARGETS ssx3_check RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 if(BUILD_TESTING)
-  add_executable(ssx3_native_files_test EXCLUDE_FROM_ALL
-    "${CMAKE_CURRENT_LIST_DIR}/../native/tests/test_files.c" ${_startup_entry})
-  target_link_libraries(ssx3_native_files_test PRIVATE ssx3_native_startup)
+  foreach(_service files storage)
+    add_executable(ssx3_native_${_service}_test EXCLUDE_FROM_ALL
+      "${CMAKE_CURRENT_LIST_DIR}/../native/tests/test_${_service}.c" ${_startup_entry})
+    target_link_libraries(ssx3_native_${_service}_test PRIVATE ssx3_native_startup)
+    if(WIN32)
+      target_link_options(ssx3_native_${_service}_test PRIVATE -municode -static)
+    endif()
+  endforeach()
 endif()
 if(WIN32)
   target_link_options(ssx3_check PRIVATE -municode -static)
-  if(BUILD_TESTING)
-    target_link_options(ssx3_native_files_test PRIVATE -municode -static)
-  endif()
 endif()
