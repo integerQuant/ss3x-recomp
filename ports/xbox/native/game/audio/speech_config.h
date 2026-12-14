@@ -20,7 +20,6 @@ struct ssx3_speech_config {
 int ssx3_speech_config_load(struct ssx3_speech_config *,struct ssx3_native_file_channel *,const int *,struct ssx3_sound_streams *,size_t,struct ssx3_speech_events *,struct ssx3_speech_banks *,const uint32_t *,int32_t,int);
 int ssx3_speech_config_retire_banks(struct ssx3_speech_config *);
 int ssx3_speech_config_close_continue(struct ssx3_speech_config *,struct ssx3_sound_cancel_outcome *);
-int ssx3_speech_config_close(struct ssx3_speech_config *);
 /* 108270 first tests the preferred physical list index, then scans in
  * source order and keeps the last matching bank ID. */
 int ssx3_speech_config_find_bank(const struct ssx3_speech_config *,int32_t bank_id,const char **name);

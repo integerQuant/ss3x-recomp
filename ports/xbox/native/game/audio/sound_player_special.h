@@ -28,14 +28,12 @@ int ssx3_sound_player_special_empty(struct ssx3_native_sound_context *,struct ss
 int ssx3_sound_player_metric_gain(struct ssx3_native_sound_context *,const struct ssx3_player *);
 /* 10A79A/11516C/116164: the real outer Sound reset/teardown calls this
  * after its earlier source-ordered operations, not at an arbitrary frame. */
-int ssx3_sound_player_special_reset(struct ssx3_native_sound_context *,struct ssx3_sound_player_special *);
 int ssx3_sound_player_special_reset_continue(struct ssx3_native_sound_context *,struct ssx3_sound_player_special *,struct ssx3_sound_cancel_outcome *);
 int ssx3_sound_player_special_reset_attempt(struct ssx3_native_sound_context *,struct ssx3_sound_player_special *,int *completed);
 int ssx3_player_script_clear_sound_state(struct ssx3_native_sound_context *,struct ssx3_sound_player_special *,struct ssx3_player *);
 int ssx3_sound_player_recovery_cue(struct ssx3_native_sound_context *);
 /* 113B15: Source rank-1 bank cue and its retained 111A30 record. */
 int ssx3_sound_player_rank_cue(struct ssx3_native_sound_context *);
-int ssx3_sound_player_rank_cue_abort(struct ssx3_native_sound_context *,int *completed);
 /*114E90:844/846 gate, bank0/97, setting9, no Replay suppression. */
 int ssx3_sound_player_wall_cue(struct ssx3_native_sound_context *,const struct ssx3_player *);
 /*113A10: Replay gate, Player flags, bank0/108, setting9. */
@@ -75,7 +73,6 @@ int ssx3_sound_countdown_cue(struct ssx3_native_sound_context *,int32_t seconds,
 int ssx3_sound_countdown_cue_owned_continue(struct ssx3_native_sound_context *,int32_t,const void *,int *,int *,struct ssx3_sound_cancel_outcome *);
 int ssx3_sound_challenge_prompt(struct ssx3_native_sound_context *,struct ssx3_wscript_process *);
 int ssx3_sound_challenge_prompt_abort_continue(struct ssx3_native_sound_context *,struct ssx3_wscript_process *,struct ssx3_sound_cancel_outcome *);
-int ssx3_sound_challenge_prompt_abort(struct ssx3_native_sound_context *,struct ssx3_wscript_process *,int *);
 /* 114BA0 / 114D60: actual challenge loop, sequence, cue and speech. */
 int ssx3_sound_challenge_begin(struct ssx3_native_sound_context *,struct ssx3_wscript_process *,int32_t identifier);
 int ssx3_sound_challenge_complete(struct ssx3_native_sound_context *,struct ssx3_wscript_process *);

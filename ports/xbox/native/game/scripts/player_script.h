@@ -63,7 +63,6 @@ int ssx3_player_script_retire_admit(struct ssx3_player_script *);
 /* Detach an actual active/partial scope before Physics destruction. The core
  * remains registered/removing until its original F48B0 retirement point. */
 int ssx3_player_script_retire_scope(struct ssx3_player_script *,int *consumed);
-int ssx3_player_script_retire_sound(struct ssx3_player_script *,int *consumed);
 int ssx3_player_script_close(struct ssx3_player_script *,int *native_error);
 /* Bind actual process owners when they are published; Source serializes this
  * with handler operations and retires them after the module. */

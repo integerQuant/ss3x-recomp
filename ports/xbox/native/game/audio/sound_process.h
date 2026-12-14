@@ -261,7 +261,6 @@ int ssx3_native_sound_context_start_gameplay_owned_continue(struct ssx3_native_s
 int ssx3_native_sound_context_cancel_gameplay_start_owned_continue(struct ssx3_native_sound_context *,const void *,struct ssx3_sound_cancel_outcome *);
 int ssx3_native_sound_context_start_gameplay(struct ssx3_native_sound_context *,struct ssx3_player_manager *,int *completed);
 /* Abandon only the native continuation after a failed call; prior effects remain. */
-int ssx3_native_sound_context_cancel_gameplay_start(struct ssx3_native_sound_context *);
 int ssx3_native_sound_context_cancel_gameplay_start_continue(struct ssx3_native_sound_context *,struct ssx3_sound_cancel_outcome *);
 /* 114230: actual named world bank selection; result is the source return. */
 /* 10A0F0 WORLD/CROWD slot-5 admission only; the gameplay caller is separate. */
@@ -290,11 +289,8 @@ int ssx3_native_sound_context_update_initial(struct ssx3_native_sound_context *)
 int ssx3_native_sound_context_frame(struct ssx3_native_sound_context *,float);
 int ssx3_native_sound_world_frame(struct ssx3_native_sound_context *);
 int ssx3_native_sound_frame_abort_continue(struct ssx3_native_sound_context *,struct ssx3_sound_cancel_outcome *);
-int ssx3_native_sound_frame_abort(struct ssx3_native_sound_context *,int *);
 int ssx3_native_sound_frame_prepare_retire_continue(struct ssx3_native_sound_context *,struct ssx3_sound_cancel_outcome *);
-int ssx3_native_sound_frame_prepare_retire(struct ssx3_native_sound_context *,int *);
 int ssx3_native_sound_world_frame_abort_continue(struct ssx3_native_sound_context *,struct ssx3_sound_cancel_outcome *);
-int ssx3_native_sound_world_frame_abort(struct ssx3_native_sound_context *,int *);
 /* 1194B0(reload=1): retire actual speech and language owners before reuse. */
 int ssx3_native_sound_context_reload_language(struct ssx3_native_sound_context *);
 int ssx3_native_sound_context_reload_language_attempt(struct ssx3_native_sound_context *,int *timer_wait);

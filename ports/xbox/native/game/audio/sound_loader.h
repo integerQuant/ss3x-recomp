@@ -50,8 +50,6 @@ int ssx3_sound_loader_update(struct ssx3_sound_loader *);
 int ssx3_sound_loader_quiesce_continue(struct ssx3_sound_loader *,struct ssx3_sound_cancel_outcome *);
 int ssx3_sound_loader_retire_continue(struct ssx3_sound_loader *,struct ssx3_sound_cancel_outcome *);
 int ssx3_sound_loader_remove_effect_continue(struct ssx3_sound_loader *,struct ssx3_script_sound_effects *,int32_t,struct ssx3_sound_cancel_outcome *);
-int ssx3_sound_loader_quiesce(struct ssx3_sound_loader *);
-int ssx3_sound_loader_retire(struct ssx3_sound_loader *);
 /* FCD30 removes matching pending effect records in source queue order.
  * A live matching load needs its real cancellation and completion effects;
  * the retained queue is not treated as completed when those are unavailable. */

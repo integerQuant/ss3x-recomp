@@ -302,11 +302,6 @@ int ssx3_native_music_chunks_reset_continue(struct ssx3_native_music_chunks *q,s
  if(q->reset_active==2){out->completed=1;q->reset_active=0;q->reset_operation_error=q->reset_cleanup_error=0;return out->cleanup_error;}
  return error?error:EBUSY;
 }
-int ssx3_native_music_chunks_reset(struct ssx3_native_music_chunks *q)
-{
- struct ssx3_native_strm_retirement out={0};int error=ssx3_native_music_chunks_reset_continue(q,&out);
- return out.completed&&out.operation_error?out.operation_error:error;
-}
 
 int ssx3_native_music_chunks_reset_handoff_error(struct ssx3_native_music_chunks *q,struct ssx3_native_strm_retirement *out)
 {

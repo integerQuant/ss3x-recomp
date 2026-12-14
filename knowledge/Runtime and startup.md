@@ -33,6 +33,15 @@ from retained bank bytes. The [voice pool](../ports/xbox/native/game/audio/audio
 owns the voices and per-channel rate stages until playback ends or is cancelled.
 First-state shutdown releases the configuration and resets the bank cursor.
 
+## Audio output
+
+The [device](../ports/xbox/native/game/audio/sound_device.c) prepares the
+actor and attaches its buffers before publication. The [audio layer](../ports/xbox/native/game/audio/audio_layer.c)
+uses the shared pitch table. The [output ring](../ports/xbox/native/game/audio/audio_output_ring.c)
+renders through the actor. The [stream registry](../ports/xbox/native/game/audio/audio_stream_registry.c)
+stops the voice before closing the stream and tracks incomplete work separately
+from operation and cleanup errors.
+
 ## GameModule retirement
 
 Native process-state retirement joins actual current/queued/partial frontend,

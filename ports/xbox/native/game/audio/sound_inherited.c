@@ -795,12 +795,6 @@ pending:
  out->operation_error=o->pause_cancel_operation_error;out->cleanup_error=o->pause_cancel_error;out->pending=(o->pause_cancel_pending||o->pause_pending)&&!out->operation_error&&!out->cleanup_error;
  o->pause_cancel_running=0;return e?e:EBUSY;
 }
-int ssx3_sound_inherited_pause_cancel(struct ssx3_sound_inherited *o,int *done)
-{
- if(!done)return EINVAL;*done=0;struct ssx3_sound_cancel_outcome result={0};
- int e=ssx3_sound_inherited_pause_cancel_continue(o,&result);*done=result.completed;
- return result.completed?(result.operation_error?result.operation_error:result.cleanup_error):e;
-}
 /* FE390 and FE9D0 mutate the monitor before calling the lower actor. The
  * spatial phase owns continuations across lock/unlock and partial-voice errors. */
 static int spatial_stop(struct ssx3_sound_inherited *o,struct ssx3_sound_bank_monitor *m)
@@ -1120,9 +1114,4 @@ int ssx3_sound_inherited_close_continue(struct ssx3_sound_inherited *o,struct ss
  int first=o->close_error;o->publication=NULL;o->close_active=o->close_running=o->close_stage=o->close_monitor=0;
  out->operation_error=o->close_operation_error;out->cleanup_error=first;out->completed=1;
  o->close_effect=0;o->close_error=o->close_operation_error=0;return first;
-}
-int ssx3_sound_inherited_close(struct ssx3_sound_inherited *o)
-{
- struct ssx3_sound_cancel_outcome out={0};int error=ssx3_sound_inherited_close_continue(o,&out);
- return out.operation_error?out.operation_error:error;
 }

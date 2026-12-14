@@ -15,7 +15,6 @@ int ssx3_sound_player_queue_contains_object(struct ssx3_native_sound_context *,s
 int ssx3_sound_player_queue_add_object(struct ssx3_native_sound_context *,struct ssx3_grid_object *,int32_t,int32_t,int32_t,int32_t);
 void ssx3_sound_player_queue_dispose(struct ssx3_native_sound_context *);
 int ssx3_sound_player_queue_abort_eviction_continue(struct ssx3_native_sound_context *,struct ssx3_sound_cancel_outcome *);
-int ssx3_sound_player_queue_abort_eviction(struct ssx3_native_sound_context *,int *completed);
 /*1115D0 uses the actual periodic Sound clock, never a fixture/game clock. */
 int ssx3_sound_player_queue_update(struct ssx3_native_sound_context *);
 /*111C90 retains the original word-count iteration, including its behavior

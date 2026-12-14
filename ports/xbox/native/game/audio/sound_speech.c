@@ -583,8 +583,6 @@ int ssx3_sound_speech_abort_entity_continue(struct ssx3_sound_speech *o,struct s
  }
  out->completed=1;return speech_cancel_leave(o,0,out,out);
 }
-int ssx3_sound_speech_abort_entity(struct ssx3_sound_speech *o,struct ssx3_native_speech_entity *entity)
-{struct ssx3_sound_cancel_outcome out={0};return ssx3_sound_speech_abort_entity_continue(o,entity,&out);}
 static int can_stop_source_locked(const struct ssx3_sound_speech *owner)
 {
  if(!owner)return EINVAL;
@@ -700,12 +698,6 @@ int ssx3_sound_speech_retire_voices_continue(struct ssx3_sound_speech *owner,int
 {return retire_voices_continue(owner,0,timer_wait,out);}
 int ssx3_sound_speech_release_voices_continue(struct ssx3_sound_speech *owner,struct ssx3_sound_cancel_outcome *out)
 {return retire_voices_continue(owner,1,NULL,out);}
-int ssx3_sound_speech_retire_voices_attempt(struct ssx3_sound_speech *owner,int *timer_wait)
-{struct ssx3_sound_cancel_outcome out={0};int e=ssx3_sound_speech_retire_voices_continue(owner,timer_wait,&out);return out.completed&&out.operation_error?out.operation_error:e;}
-int ssx3_sound_speech_retire_voices(struct ssx3_sound_speech *owner)
-{return ssx3_sound_speech_retire_voices_attempt(owner,NULL);}
-int ssx3_sound_speech_release_voices(struct ssx3_sound_speech *owner)
-{struct ssx3_sound_cancel_outcome out={0};int e=ssx3_sound_speech_release_voices_continue(owner,&out);return out.completed&&out.operation_error?out.operation_error:e;}
 
 static int play_admitted(struct ssx3_sound_speech *owner,const struct ssx3_speech_play_request *request,int32_t *game_result,int from_update)
 {
@@ -809,12 +801,6 @@ int ssx3_sound_speech_reset_voice_zero(struct ssx3_sound_speech *o,int *complete
  int e=ssx3_sound_speech_reset_voice_zero_continue(o,&out);*completed=out.completed;
  return out.completed&&out.operation_error?out.operation_error:e;
 }
-int ssx3_sound_speech_reset_voice_zero_owned(struct ssx3_sound_speech *o,struct ssx3_speech_reset_receipt *receipt,int aborting,int *completed)
-{
- if(!completed)return EINVAL;*completed=0;struct ssx3_sound_cancel_outcome out={0};
- int e=ssx3_sound_speech_reset_voice_zero_owned_continue(o,receipt,aborting,&out);*completed=out.completed;
- return out.completed&&out.operation_error?out.operation_error:e;
-}
 /* 107210(0) -> 106D20 -> 19FAF0: immediate processing of the real
  * scheduler group, including authored selection and normal voice playback. */
 static int process_group_zero(struct ssx3_sound_speech *o,struct ssx3_speech_schedule *schedule,
@@ -903,5 +889,3 @@ int ssx3_sound_speech_abort_update_continue(struct ssx3_sound_speech *o,struct s
  o->update_in_progress=0;o->update_cursor=o->update_phase=0;o->update_aborting=0;o->update_cancel.completed=1;
  e=speech_cancel_leave(o,0,&o->update_cancel,out);o->update_cancel=(struct ssx3_sound_cancel_outcome){0};return e;
 }
-int ssx3_sound_speech_abort_update(struct ssx3_sound_speech *o,struct ssx3_speech_schedule *schedule)
-{struct ssx3_sound_cancel_outcome out={0};int e=ssx3_sound_speech_abort_update_continue(o,schedule,&out);return out.completed&&out.operation_error?out.operation_error:e;}

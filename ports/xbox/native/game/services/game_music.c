@@ -504,14 +504,6 @@ int ssx3_native_game_audio_stop_music_owned_abort_continue(struct ssx3_native_ga
  if(error&&!audio->stop_abort_error)audio->stop_abort_error=error;
  return music_abort_result(audio,out,1,0);
 }
-int ssx3_native_game_audio_stop_music_abort_continue(struct ssx3_native_game_audio *audio,struct ssx3_sound_cancel_outcome *out)
-{return ssx3_native_game_audio_stop_music_owned_abort_continue(audio,audio,out);}
-int ssx3_native_game_audio_stop_music_abort(struct ssx3_native_game_audio *audio,int *consumed)
-{
- if(!consumed)return EINVAL;*consumed=0;struct ssx3_sound_cancel_outcome outcome={0};
- int error=ssx3_native_game_audio_stop_music_abort_continue(audio,&outcome);*consumed=(int)outcome.completed;
- return error;
-}
 
 /* 10E2C0 -> 10E470 -> 103010 -> 10E420 -> 102FE0. Playlist IDs 0..9
  * do not enter 10E420/10E470's separate 10,11,18 recovery branches. */
@@ -693,14 +685,6 @@ int ssx3_native_game_audio_map_retire_gameplay_continue(struct ssx3_native_game_
    }}audio->map_leave_phase=3;}
  return map_retire_result(audio,out,1,0);
 }
-int ssx3_native_game_audio_map_retire_gameplay(struct ssx3_native_game_audio *audio,const void *owner,int *consumed,int *error)
-{
- if(!consumed||!error)return 0;*consumed=0;struct ssx3_sound_cancel_outcome out={0};
- *error=ssx3_native_game_audio_map_retire_gameplay_continue(audio,owner,&out);*consumed=(int)out.completed;
- return out.completed&&!*error;
-}
-int ssx3_native_game_audio_map_leave_gameplay(struct ssx3_native_game_audio *audio,const void *owner,int *error)
-{int consumed=0;return ssx3_native_game_audio_map_retire_gameplay(audio,owner,&consumed,error);}
 int ssx3_native_game_audio_ui_mode(struct ssx3_native_game_audio *audio,int32_t mode,uint8_t secondary,int *completed,int *error)
 {
  if(!error||!completed)return 0;*error=0;*completed=0;if(!audio_frontend(audio,error))return 0;

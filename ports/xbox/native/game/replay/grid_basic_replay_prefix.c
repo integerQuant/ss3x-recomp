@@ -62,8 +62,6 @@ int ssx3_grid_replay_write_attachments_header(const struct ssx3_grid_class4_atta
  word(p,flags);word(p+4,type);word(p+8,a->impulse?1u:0u);word(p+12,particles);word(p+16,splines);
  return ssx3_replay_frame_write(f,p,sizeof p);
 }
-int ssx3_grid_basic_replay_write_attachments_header(const struct ssx3_grid_basic_actor *b,struct ssx3_replay_frame *f)
-{return b?ssx3_grid_replay_write_attachments_header(b->base.attachments,f):EINVAL;}
 
 int ssx3_grid_basic_replay_write_suffix(const struct ssx3_grid_basic_actor *b,struct ssx3_replay_frame *f)
 {

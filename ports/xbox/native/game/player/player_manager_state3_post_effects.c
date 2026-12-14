@@ -64,8 +64,3 @@ int ssx3_player_manager_state3_through_sound_danger_abort_continue(struct ssx3_p
  }
  *out=m->state3_post_effects.cancel;out->completed=1;memset(&m->state3_post_effects,0,sizeof m->state3_post_effects);return out->cleanup_error;
 }
-int ssx3_player_manager_state3_through_sound_danger_abort(struct ssx3_player_manager *m)
-{
- if(!m||!m->state3_post_effects.stage)return EINVAL;struct ssx3_sound_cancel_outcome out={0};
- int e=ssx3_player_manager_state3_through_sound_danger_abort_continue(m,&out);return out.completed&&out.operation_error?out.operation_error:e;
-}

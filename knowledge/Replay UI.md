@@ -26,6 +26,11 @@ Timeline/control operations and any real save child retire before those loans.
 File playback uses its actual return-to-frontend operation; ordinary playback
 uses the original loop request. The save option remains disabled for loaded files.
 
+The UI and [timeline](../ports/xbox/native/game/replay/replay_timeline.c)
+both poll controls with direct exit disabled. The separate exit completion
+operation consumes a pending exit after the timeline closes. Neither caller
+currently requests that transition.
+
 [HUD selection](../ports/xbox/native/game/gameplay/gameplay_hud_ui.c) pairs construction
 with retirement of the selected concrete type. State cancellation now dispatches
 Replay children to their own close service, rather than treating every HUD child

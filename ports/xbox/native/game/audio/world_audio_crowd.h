@@ -33,6 +33,5 @@ int ssx3_world_crowd_open(struct ssx3_world_crowd_config *,struct ssx3_native_fi
  * it. No subsequent cue may retain closing backing. */
 int ssx3_world_crowd_retain(struct ssx3_world_crowd_config *);
 int ssx3_world_crowd_release(struct ssx3_world_crowd_config *);
-int ssx3_world_crowd_close(struct ssx3_world_crowd_config *);
 int ssx3_world_crowd_close_continue(struct ssx3_world_crowd_config *,struct ssx3_sound_cancel_outcome *);
 #endif

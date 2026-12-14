@@ -100,5 +100,3 @@ int ssx3_sound_event_owner_close_continue(struct ssx3_sound_event_owner *owner,s
 pending:
  *out=owner->close_out;return error?error:EBUSY;
 }
-int ssx3_sound_event_owner_close(struct ssx3_sound_event_owner *owner)
-{struct ssx3_sound_cancel_outcome out={0};int e=ssx3_sound_event_owner_close_continue(owner,&out);return out.completed&&out.operation_error?out.operation_error:e;}

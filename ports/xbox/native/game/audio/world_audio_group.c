@@ -316,11 +316,6 @@ int ssx3_world_audio_group_abort_play_continue(struct ssx3_world_audio_group_own
 pending:
  *out=g->play_cancel;return error?error:EBUSY;
 }
-int ssx3_world_audio_group_abort_play(struct ssx3_world_audio_group_owner *owner,unsigned listener,int *consumed)
-{
- if(!consumed)return EINVAL;*consumed=0;struct ssx3_sound_cancel_outcome out={0};
- int e=ssx3_world_audio_group_abort_play_continue(owner,listener,&out);*consumed=out.completed;return out.completed&&out.operation_error?out.operation_error:e;
-}
 int ssx3_world_audio_group_stop_action_continue(struct ssx3_world_audio_group_owner *owner,unsigned listener,
  struct ssx3_sound_cancel_outcome *out)
 {
@@ -697,5 +692,3 @@ int ssx3_world_audio_group_close_continue(struct ssx3_world_audio_group_owner **
 pending:
  *out=owner->close_out;return error?error:EBUSY;
 }
-int ssx3_world_audio_group_close(struct ssx3_world_audio_group_owner **slot)
-{struct ssx3_sound_cancel_outcome out={0};int e=ssx3_world_audio_group_close_continue(slot,&out);return out.completed&&out.operation_error?out.operation_error:e;}

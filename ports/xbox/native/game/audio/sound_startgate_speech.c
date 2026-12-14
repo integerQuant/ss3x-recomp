@@ -83,8 +83,3 @@ int ssx3_sound_startgate_session_speech_cancel_continue(struct ssx3_native_sound
  e=ssx3_speech_schedule_release_failed_borrow(&o->process->speech_schedule);if(e){*out=o->startgate_speech.cancel;return e;}
  *out=o->startgate_speech.cancel;out->completed=1;memset(&o->startgate_speech,0,sizeof o->startgate_speech);return out->cleanup_error;
 }
-int ssx3_sound_startgate_session_speech_cancel(struct ssx3_native_sound_context *o,int *completed)
-{
- if(!completed)return EINVAL;*completed=0;struct ssx3_sound_cancel_outcome out={0};int e=ssx3_sound_startgate_session_speech_cancel_continue(o,&out);
- *completed=out.completed;return out.completed&&out.operation_error?out.operation_error:e;
-}

@@ -6,5 +6,4 @@ struct ssx3_player_manager;
  * not run Physics effect children, Focus/Danger frame or the Manager tick. */
 int ssx3_player_manager_state3_through_sound_danger(struct ssx3_player_manager *,int *completed);
 int ssx3_player_manager_state3_through_sound_danger_abort_continue(struct ssx3_player_manager *,struct ssx3_sound_cancel_outcome *);
-int ssx3_player_manager_state3_through_sound_danger_abort(struct ssx3_player_manager *);
 #endif

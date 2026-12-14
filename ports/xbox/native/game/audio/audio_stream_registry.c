@@ -495,8 +495,6 @@ struct ssx3_audio_stream_reset_result ssx3_audio_stream_reset_attempt(struct ssx
 {return reset_attempt(r,index,false);}
 struct ssx3_audio_stream_reset_result ssx3_audio_stream_reset_join_io(struct ssx3_audio_stream_registry *r,int32_t index)
 {return reset_attempt(r,index,true);}
-int ssx3_audio_stream_reset(struct ssx3_audio_stream_registry *r,int32_t index)
-{return ssx3_audio_stream_reset_attempt(r,index).native_error;}
 static struct ssx3_audio_stream_remove_result remove_attempt(struct ssx3_audio_stream_registry *r,int32_t index,struct ssx3_native_file_result *result,bool join_io)
 {
  struct ssx3_audio_stream_remove_result out={0};
@@ -551,11 +549,6 @@ int ssx3_audio_stream_registry_shutdown_continue(struct ssx3_audio_stream_regist
  r->shutdown_active=0;out->completed=r->shutdown_complete;
  out->operation_error=r->shutdown_operation_error;out->cleanup_error=r->shutdown_cleanup_error;
  return out->completed?out->cleanup_error:error;
-}
-int ssx3_audio_stream_registry_shutdown(struct ssx3_audio_stream_registry *r,struct ssx3_native_file_result *result)
-{
- struct ssx3_native_strm_retirement out={0};int error=ssx3_audio_stream_registry_shutdown_continue(r,result,&out);
- return out.completed&&out.operation_error?out.operation_error:error;
 }
 int ssx3_audio_stream_registry_close(struct ssx3_audio_stream_registry *r)
 {

@@ -13,7 +13,6 @@ typedef struct ssx3_native_audio_voice ssx3_native_audio_voice;
  * or a negative native host failure. Frames are at the host's 48 kHz rate. */
 int ssx3_native_audio_engine_playback_timing(ssx3_native_audio_engine *,uint64_t *played_frames,uint64_t *queued_frames);
 int ssx3_native_audio_engine_stream_positions(ssx3_native_audio_engine *,uint64_t *read_frames,uint64_t *write_frames);
-int ssx3_native_audio_engine_accepted_frames(ssx3_native_audio_engine *,uint64_t *accepted_frames);
 int ssx3_native_audio_engine_submission_position(ssx3_native_audio_engine *,uint64_t *epoch,uint64_t *accepted_frames);
 /* Fresh Pulse server observations in actual stream-frame units. They are
  * not an admitted replacement for the title's voice write cursor. */

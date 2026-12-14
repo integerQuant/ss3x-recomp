@@ -298,8 +298,6 @@ int ssx3_sound_player_special_reset_attempt(struct ssx3_native_sound_context *so
  int e=ssx3_sound_player_special_reset_continue(sound,owner,&out);*completed=(int)out.completed;
  return out.operation_error?out.operation_error:e;
 }
-int ssx3_sound_player_special_reset(struct ssx3_native_sound_context *sound,struct ssx3_sound_player_special *owner)
-{int completed=0;return ssx3_sound_player_special_reset_attempt(sound,owner,&completed);}
 
 #include "services/renderer_numeric.h"
 /* 2346D -> 2CBC0(0,0): do not change the live Player scalar until its
@@ -342,11 +340,6 @@ int ssx3_sound_player_rank_cue_abort_continue(struct ssx3_native_sound_context *
  if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!sound||!sound->process||!sound->process->callbacks)return EINVAL;
  if(!ssx3_process_callbacks_is_actor(sound->process->callbacks))return EPERM;
  return abort_launch_continue(sound,&sound->player_special,out);
-}
-int ssx3_sound_player_rank_cue_abort(struct ssx3_native_sound_context *sound,int *completed)
-{
- if(!completed)return EINVAL;*completed=0;struct ssx3_sound_cancel_outcome out={0};int e=ssx3_sound_player_rank_cue_abort_continue(sound,&out);
- *completed=out.completed;return out.completed&&out.operation_error?out.operation_error:e;
 }
 
 int ssx3_sound_player_recovery_cue(struct ssx3_native_sound_context *sound)
@@ -676,11 +669,6 @@ int ssx3_sound_challenge_prompt_abort_continue(struct ssx3_native_sound_context 
   if(!child.completed){*out=s->challenge_prompt.cancel;return e?e:EBUSY;}
  }
  *out=s->challenge_prompt.cancel;out->completed=1;memset(&s->challenge_prompt,0,sizeof s->challenge_prompt);return out->cleanup_error;
-}
-int ssx3_sound_challenge_prompt_abort(struct ssx3_native_sound_context *s,struct ssx3_wscript_process *owner,int *done)
-{
- if(!done)return EINVAL;*done=0;struct ssx3_sound_cancel_outcome out={0};int e=ssx3_sound_challenge_prompt_abort_continue(s,owner,&out);
- *done=(int)out.completed;return out.operation_error?out.operation_error:e;
 }
 /* 114BA0/114D60 retain completed effects in Sound; the caller owns the
  * original operation until it succeeds or is explicitly retired. */

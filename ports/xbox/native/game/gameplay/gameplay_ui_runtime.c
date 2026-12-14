@@ -143,12 +143,6 @@ int ssx3_gameplay_message_center_sound_abort_continue(struct ssx3_native_gamepla
  int invoked=ssx3_renderer_source_call(g->process->frontend->renderer,message_sound_source,&call,&error);
  *out=call.retirement;if(!invoked)return error?error:EIO;return call.error;
 }
-int ssx3_gameplay_message_center_sound_abort(struct ssx3_native_gameplay_state *g,int *completed)
-{
- if(!completed)return EINVAL;*completed=0;struct ssx3_sound_cancel_outcome result={0};
- int e=ssx3_gameplay_message_center_sound_abort_continue(g,&result);*completed=result.completed;
- return result.completed?(result.operation_error?result.operation_error:result.cleanup_error):e;
-}
 
 static int frame_ui_error(struct ssx3_native_gameplay_state *g,int error,int resumable)
 {

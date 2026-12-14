@@ -31,15 +31,11 @@ endif()
 # Pure native voices/mixer/effects. No DSP CPU, register or DMA dependency.
 add_library(ssx3_native_audio_core STATIC EXCLUDE_FROM_ALL
   "${SSX3_RUNTIME_DIR}/audio/native/audio_mix.c"
-  "${SSX3_RUNTIME_DIR}/audio/native/audio_source_mix.c"
-  "${SSX3_RUNTIME_DIR}/audio/native/audio_source_xa.c"
-  "${SSX3_RUNTIME_DIR}/audio/native/audio_source_resample.c"
   "${SSX3_RUNTIME_DIR}/audio/native/audio_effect.c"
   "${SSX3_NATIVE_GAME_DIR}/audio/sound_effect_convert_internal.c"
   "${SSX3_RUNTIME_DIR}/audio/native/audio_graph.c"
   "${SSX3_RUNTIME_DIR}/audio/native/pcm_ring.c"
   "${SSX3_RUNTIME_DIR}/audio/native/mono_voice.c"
-  "${SSX3_RUNTIME_DIR}/audio/native/audio_pitch.c"
   "${SSX3_RUNTIME_DIR}/audio/native/audio_attenuation.c"
   "${SSX3_RUNTIME_DIR}/audio/native/audio_image.c"
   "${SSX3_RUNTIME_DIR}/audio/native/mono_linear.c"

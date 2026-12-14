@@ -231,5 +231,3 @@ int ssx3_native_movie_image_close_continue(struct ssx3_native_movie_image_owner 
 pending:
  if(error&&!m->close_error)m->close_error=error;m->close_running=0;out->cleanup_error=m->close_error;return error;
 }
-int ssx3_native_movie_image_close(struct ssx3_native_movie_image_owner *m)
-{struct ssx3_native_strm_retirement out={0};return ssx3_native_movie_image_close_continue(m,&out);}

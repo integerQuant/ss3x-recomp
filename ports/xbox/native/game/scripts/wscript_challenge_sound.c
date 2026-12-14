@@ -76,5 +76,3 @@ int ssx3_wscript_challenge_cancel_sound_abort_continue(struct ssx3_wscript_proce
  if(sound->source_executing)return EBUSY;
  int e=cancel_release(p);if(e)return e;out->completed=1;return 0;
 }
-int ssx3_wscript_challenge_cancel_sound_abort(struct ssx3_wscript_process *p)
-{struct ssx3_sound_cancel_outcome out={0};int e=ssx3_wscript_challenge_cancel_sound_abort_continue(p,&out);return out.completed&&out.operation_error?out.operation_error:e;}

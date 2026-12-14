@@ -33,7 +33,6 @@ struct ssx3_native_music_queue_result ssx3_native_music_stream_queue_existing(
 struct ssx3_native_music_queue_result ssx3_native_music_stream_queue_owned(struct ssx3_native_music_stream *,const char *,int32_t,int32_t);
 struct ssx3_scene_backing;
 struct ssx3_native_music_queue_result ssx3_native_music_stream_queue_memory(struct ssx3_native_music_stream *,struct ssx3_scene_backing *,size_t,int32_t);
-int ssx3_native_music_stream_queue_file(struct ssx3_native_music_stream *,const char *,int32_t,int32_t prebuffer_ms);
 /* 190150 consumes actual routed STRM chunks; a SCHl returns after its real
  * metadata has been captured and its segment returned. */
 int ssx3_native_music_stream_pump(struct ssx3_native_music_stream *);
@@ -51,18 +50,13 @@ int ssx3_native_music_stream_hardware_progress(struct ssx3_native_music_stream *
 int ssx3_native_music_stream_pull(struct ssx3_native_music_stream *,unsigned,float *,size_t,size_t *);
 /* 1940F0/194370: drain actual sample work and callbacks while preserving
  * the stream and its file/ring owner for the next playback. */
-int ssx3_native_music_stream_stop_playback(struct ssx3_native_music_stream *);
 int ssx3_native_music_stream_stop_playback_continue(struct ssx3_native_music_stream *,struct ssx3_native_strm_retirement *);
-/* 18FD80 after its real voice has stopped; keeps this stream reusable. */
-int ssx3_native_music_stream_reset(struct ssx3_native_music_stream *);
-int ssx3_native_music_stream_reset_owned(struct ssx3_native_music_stream *,bool *complete);
-int ssx3_native_music_stream_reset_join_io(struct ssx3_native_music_stream *,bool *complete);
 int ssx3_native_music_stream_playback_drained(const struct ssx3_native_music_stream *);
 bool ssx3_native_music_stream_has_next_header(const struct ssx3_native_music_stream *);
 int ssx3_native_music_stream_apply_next_header(struct ssx3_native_music_stream *);
 int ssx3_native_music_stream_close_continue(struct ssx3_native_music_stream **,struct ssx3_native_file_result *,struct ssx3_native_strm_retirement *,bool join_io);
+/* 18FD80 after its real voice has stopped; keeps this stream reusable. */
 int ssx3_native_music_stream_reset_continue(struct ssx3_native_music_stream *,struct ssx3_native_strm_retirement *,bool join_io);
 int ssx3_native_music_stream_close(struct ssx3_native_music_stream **,struct ssx3_native_file_result *);
-int ssx3_native_music_stream_close_join_io(struct ssx3_native_music_stream **,struct ssx3_native_file_result *);
 int ssx3_native_music_stream_reset_handoff_error(struct ssx3_native_music_stream *,struct ssx3_native_strm_retirement *);
 #endif

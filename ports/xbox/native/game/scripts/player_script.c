@@ -106,11 +106,6 @@ int ssx3_player_script_close_continue(struct ssx3_player_script *o,struct ssx3_s
  }
  e=ssx3_runtime_cancel_complete(c,out);memset(o,0,sizeof *o);return e;
 }
-int ssx3_player_script_retire_sound(struct ssx3_player_script *o,int *consumed)
-{
- if(!consumed)return EINVAL;*consumed=0;struct ssx3_sound_cancel_outcome out={0};
- int e=ssx3_player_script_retire_sound_continue(o,&out);*consumed=out.completed;return out.operation_error?out.operation_error:e;
-}
 int ssx3_player_script_retire_scope(struct ssx3_player_script *o,int *consumed)
 {
  if(!consumed)return EINVAL;*consumed=0;struct ssx3_sound_cancel_outcome out={0};

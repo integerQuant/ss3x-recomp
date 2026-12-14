@@ -17,6 +17,5 @@ struct ssx3_speech_directory {
  * required directory remainder, then close. Real close failure retains file. */
 int ssx3_speech_directory_open(struct ssx3_speech_directory *,struct ssx3_native_file_channel *,const char *,int priority);
 int ssx3_speech_directory_close_continue(struct ssx3_speech_directory *,struct ssx3_native_strm_retirement *);
-int ssx3_speech_directory_close(struct ssx3_speech_directory *);
 const struct ssx3_speech_directory_entry *ssx3_speech_directory_find(const struct ssx3_speech_directory *,const char *name);
 #endif

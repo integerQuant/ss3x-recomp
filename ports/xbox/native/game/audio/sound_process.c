@@ -1437,11 +1437,6 @@ int ssx3_native_sound_frame_abort_continue(struct ssx3_native_sound_context *own
  if(done){owner->source_frame_error=owner->source_frame_cleanup_error=0;return out->cleanup_error;}
  return e?e:EBUSY;
 }
-int ssx3_native_sound_frame_abort(struct ssx3_native_sound_context *owner,int *done)
-{
- if(!done)return EINVAL;struct ssx3_sound_cancel_outcome out={0};int e=ssx3_native_sound_frame_abort_continue(owner,&out);
- *done=(int)out.completed;return out.completed&&out.operation_error?out.operation_error:e;
-}
 int ssx3_native_sound_frame_prepare_retire_continue(struct ssx3_native_sound_context *owner,struct ssx3_sound_cancel_outcome *out)
 {
  if(!out)return EINVAL;memset(out,0,sizeof *out);
@@ -1467,11 +1462,6 @@ result:
  if(done)owner->source_frame_error=owner->source_frame_cleanup_error=0;
  return out->completed?out->cleanup_error:e?e:EBUSY;
 }
-int ssx3_native_sound_frame_prepare_retire(struct ssx3_native_sound_context *owner,int *prepared)
-{
- if(!prepared)return EINVAL;struct ssx3_sound_cancel_outcome out={0};int e=ssx3_native_sound_frame_prepare_retire_continue(owner,&out);
- *prepared=(int)out.completed;return out.completed&&out.operation_error?out.operation_error:e;
-}
 int ssx3_native_sound_world_frame_abort_continue(struct ssx3_native_sound_context *owner,struct ssx3_sound_cancel_outcome *out)
 {
  if(!out)return EINVAL;memset(out,0,sizeof *out);
@@ -1484,11 +1474,6 @@ int ssx3_native_sound_world_frame_abort_continue(struct ssx3_native_sound_contex
  out->operation_error=owner->world_frame_error;out->cleanup_error=owner->world_frame_cleanup_error;
  if(!child.completed)return e?e:EBUSY;
  out->completed=1;owner->world_frame_error=owner->world_frame_cleanup_error=0;return out->cleanup_error;
-}
-int ssx3_native_sound_world_frame_abort(struct ssx3_native_sound_context *owner,int *done)
-{
- if(!done)return EINVAL;struct ssx3_sound_cancel_outcome out={0};int e=ssx3_native_sound_world_frame_abort_continue(owner,&out);
- *done=(int)out.completed;return out.completed&&out.operation_error?out.operation_error:e;
 }
 int ssx3_native_sound_context_stop_source(struct ssx3_native_sound_context *owner)
 {

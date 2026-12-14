@@ -51,5 +51,4 @@ int ssx3_native_movie_image_present(struct ssx3_native_movie_image_owner *,
  * pending packet first. Discarding an unused decoded frame adds no draw. */
 int ssx3_native_movie_image_cancel_presentation(struct ssx3_native_movie_image_owner *);
 int ssx3_native_movie_image_close_continue(struct ssx3_native_movie_image_owner *,struct ssx3_native_strm_retirement *);
-int ssx3_native_movie_image_close(struct ssx3_native_movie_image_owner *);
 #endif

@@ -140,11 +140,6 @@ int ssx3_replay_restore_scope_cancel_continue(struct ssx3_replay_restore_scope *
  if(!ssx3_native_actor_call_scoped(o->actor,o,scope_cancel_source,&call,&error))return error?error:EIO;
  *out=call.out;return out->completed?out->cleanup_error:call.error;
 }
-int ssx3_replay_restore_scope_cancel(struct ssx3_replay_restore_scope *o,int *done)
-{
- if(!done)return EINVAL;*done=0;struct ssx3_sound_cancel_outcome out={0};int error=ssx3_replay_restore_scope_cancel_continue(o,&out);
- *done=out.completed;return out.completed?(out.operation_error?out.operation_error:out.cleanup_error):error;
-}
 int ssx3_replay_restore_scope_end(struct ssx3_replay_restore_scope *o)
 {
  if(!o||!o->game||!o->actor||!o->owner)return EINVAL;

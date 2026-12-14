@@ -26,7 +26,6 @@ int ssx3_replay_restore_admit_frame(const struct ssx3_native_gameplay_state *);
 int ssx3_replay_view_scope_begin(struct ssx3_replay_restore_scope *,struct ssx3_native_gameplay_state *,const void *);
 int ssx3_replay_restore_scope_begin(struct ssx3_replay_restore_scope *,struct ssx3_native_gameplay_state *,const void *);
 int ssx3_replay_restore_scope_set_cancel(struct ssx3_replay_restore_scope *,int (*)(void *,struct ssx3_sound_cancel_outcome *),void *);
-int ssx3_replay_restore_scope_cancel(struct ssx3_replay_restore_scope *,int *);
 int ssx3_replay_restore_scope_end(struct ssx3_replay_restore_scope *);
 int ssx3_replay_restore_scope_current(const struct ssx3_native_gameplay_state *);
 int ssx3_replay_restore_scope_call(struct ssx3_replay_restore_scope *,void (*)(void *),void *,int *);

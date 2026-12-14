@@ -352,18 +352,10 @@ int ssx3_sound_loader_quiesce_continue(struct ssx3_sound_loader *loader,struct s
  loader->operation_error=loader->cleanup_error=0;return out->cleanup_error;
 pending:out->operation_error=loader->operation_error;out->cleanup_error=loader->cleanup_error;return error?error:EBUSY;
 }
-int ssx3_sound_loader_quiesce(struct ssx3_sound_loader *loader)
-{
- struct ssx3_sound_cancel_outcome out={0};int error=ssx3_sound_loader_quiesce_continue(loader,&out);return out.operation_error?out.operation_error:error;
-}
 int ssx3_sound_loader_retire_continue(struct ssx3_sound_loader *loader,struct ssx3_sound_cancel_outcome *out)
 {
  if(!out)return EINVAL;int error=ssx3_sound_loader_quiesce_continue(loader,out);if(!out->completed)return error;
  free(loader->destination);loader->destination=NULL;loader->destination_size=0;loader->discard_queued=0;return error;
-}
-int ssx3_sound_loader_retire(struct ssx3_sound_loader *loader)
-{
- struct ssx3_sound_cancel_outcome out={0};int error=ssx3_sound_loader_retire_continue(loader,&out);return out.operation_error?out.operation_error:error;
 }
 int ssx3_sound_loader_ready_to_close(const struct ssx3_sound_loader *loader)
 {

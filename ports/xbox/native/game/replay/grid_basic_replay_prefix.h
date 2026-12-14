@@ -13,7 +13,6 @@ struct ssx3_grid_basic_replay_suffix {
 };
 int ssx3_grid_basic_replay_write_prefix(const struct ssx3_grid_basic_actor *,struct ssx3_replay_frame *);
 int ssx3_grid_replay_write_attachments_header(const struct ssx3_grid_class4_attachments *,struct ssx3_replay_frame *);
-int ssx3_grid_basic_replay_write_attachments_header(const struct ssx3_grid_basic_actor *,struct ssx3_replay_frame *);
 int ssx3_grid_basic_replay_write_suffix(const struct ssx3_grid_basic_actor *,struct ssx3_replay_frame *);
 int ssx3_grid_basic_replay_read_attachments_header(struct ssx3_grid_basic_replay_attachments *,struct ssx3_replay_frame *);
 int ssx3_grid_basic_replay_read_prefix(struct ssx3_grid_basic_replay_prefix *,struct ssx3_replay_frame *);

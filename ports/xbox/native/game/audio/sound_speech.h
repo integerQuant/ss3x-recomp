@@ -51,9 +51,6 @@ struct ssx3_sound_speech {
 };
 int ssx3_sound_speech_construct(struct ssx3_sound_speech *,struct ssx3_sound_speech_publication *);
 int ssx3_sound_speech_construct_char(struct ssx3_sound_speech *,struct ssx3_sound_context *,struct ssx3_sound_streams *,struct ssx3_audio_stream_registry *,struct ssx3_native_file_channel *,const int *priority,struct ssx3_speech_events *,struct ssx3_speech_banks *,const uint32_t *live_selector,float *live_volume);
-int ssx3_sound_speech_retire_voices(struct ssx3_sound_speech *);
-int ssx3_sound_speech_retire_voices_attempt(struct ssx3_sound_speech *,int *timer_wait);
-int ssx3_sound_speech_release_voices(struct ssx3_sound_speech *);
 void ssx3_sound_speech_tick_timers(struct ssx3_sound_speech *);
 /*106F60/106D40: missing voice declines; otherwise inspect the actual stream
  * and its playing first track, including the strict remaining <500ms test. */
@@ -75,16 +72,13 @@ int ssx3_sound_speech_play_from_update(struct ssx3_sound_speech *,const struct s
 int ssx3_sound_speech_update_initial(struct ssx3_sound_speech *,struct ssx3_speech_schedule *,struct ssx3_speech_banks *,const uint32_t *live_selection_flag);
 /* 106FC0(0) and 107210(0), using the actual voice and speech scheduler. */
 int ssx3_sound_speech_reset_voice_zero(struct ssx3_sound_speech *,int *completed);
-int ssx3_sound_speech_reset_voice_zero_owned(struct ssx3_sound_speech *,struct ssx3_speech_reset_receipt *,int aborting,int *completed);
 int ssx3_sound_speech_process_scene18_group_zero(struct ssx3_sound_speech *,struct ssx3_speech_schedule *,struct ssx3_speech_banks *,const uint32_t *,int32_t *);
 int ssx3_sound_speech_scene18_pending(struct ssx3_sound_speech *,int *,int *);
 int ssx3_sound_speech_process_group_zero(struct ssx3_sound_speech *,struct ssx3_speech_schedule *,struct ssx3_speech_banks *,const uint32_t *,int32_t *count);
 int ssx3_sound_speech_abort_dispatch_continue(struct ssx3_sound_speech *,struct ssx3_speech_schedule *,struct ssx3_sound_cancel_outcome *);
 int ssx3_sound_speech_abort_dispatch(struct ssx3_sound_speech *,struct ssx3_speech_schedule *);
-int ssx3_sound_speech_abort_update(struct ssx3_sound_speech *,struct ssx3_speech_schedule *);
 int ssx3_sound_speech_process_pending_group_zero(struct ssx3_sound_speech *,struct ssx3_speech_schedule *,struct ssx3_speech_banks *,const uint32_t *,int32_t *);
 int ssx3_sound_speech_can_stop_source(const struct ssx3_sound_speech *);
-int ssx3_sound_speech_abort_entity(struct ssx3_sound_speech *,struct ssx3_native_speech_entity *);
 int ssx3_sound_speech_close(struct ssx3_sound_speech *);
 int ssx3_sound_speech_retire_voices_continue(struct ssx3_sound_speech *,int *timer_wait,struct ssx3_sound_cancel_outcome *);
 int ssx3_sound_speech_release_voices_continue(struct ssx3_sound_speech *,struct ssx3_sound_cancel_outcome *);

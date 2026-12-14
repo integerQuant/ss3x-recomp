@@ -54,5 +54,3 @@ int ssx3_player_focus_replay_abort_continue(struct ssx3_player_focus_replay_rest
   object->draw.lighting_subject.flags=now^((now^o->flags[i-1])&0x300u);object->spatial.kind=object->draw.lighting_subject.flags;ssx3_grid_object_query_release(object);}}
  free(o->objects);free(o->flags);o->focus->snapshot_active=0;memset(o,0,sizeof *o);out->completed=1;return 0;
 }
-int ssx3_player_focus_replay_abort(struct ssx3_player_focus_replay_restore *o)
-{struct ssx3_sound_cancel_outcome out={0};int error=ssx3_player_focus_replay_abort_continue(o,&out);return out.completed?(out.operation_error?out.operation_error:out.cleanup_error):error;}

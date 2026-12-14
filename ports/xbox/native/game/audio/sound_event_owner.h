@@ -31,7 +31,6 @@ struct ssx3_sound_event_owner {
  unsigned base_published,midi_published,events_published;
 };
 int ssx3_sound_event_owner_construct(struct ssx3_sound_event_owner *,struct ssx3_sound_event_publication *,struct ssx3_audio_tick_owner *,struct ssx3_sound_clock *);
-int ssx3_sound_event_owner_close(struct ssx3_sound_event_owner *);
 int ssx3_sound_event_owner_open_groups(struct ssx3_sound_event_owner *,struct ssx3_native_sound_context *,struct ssx3_native_file_channel *,int priority,size_t count,int32_t bank,const char *track_section);
 int ssx3_sound_event_owner_close_groups(struct ssx3_sound_event_owner *,int *consumed);
 int ssx3_sound_event_owner_group_play(struct ssx3_sound_event_owner *,unsigned listener,unsigned profile,unsigned cue_kind);

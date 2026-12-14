@@ -161,6 +161,3 @@ int ssx3_avalanche_sound_end_continue(struct ssx3_avalanche_sound *s,int *done)
  }
  int error=s->retirement_error;s->retirement_error=0;*done=1;return error;
 }
-
-int ssx3_avalanche_sound_end(struct ssx3_avalanche_sound *s)
-{int done=0;return ssx3_avalanche_sound_end_continue(s,&done);}

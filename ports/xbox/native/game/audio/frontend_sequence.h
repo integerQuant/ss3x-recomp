@@ -72,9 +72,7 @@ int ssx3_frontend_sequence_fade(struct ssx3_sound_sequence *,float seconds,int *
 /*1037F0/103830: primary factor then the real loop-player pause traversal. */
 int ssx3_frontend_sequence_pause(struct ssx3_sound_sequence *,uint8_t pause,int *native_error);
 int ssx3_frontend_sequence_pause_abort_continue(struct ssx3_sound_sequence *,struct ssx3_sound_cancel_outcome *);
-int ssx3_frontend_sequence_pause_abort(struct ssx3_sound_sequence *,int *completed,int *native_error);
 /* 102CD0 resource retirement. 105150's earlier timer and effect operations
  * must already have run; native failures retain the real remaining owners. */
 int ssx3_frontend_sequence_close_continue(struct ssx3_sound_sequence **,struct ssx3_sound_cancel_outcome *);
-int ssx3_frontend_sequence_close(struct ssx3_sound_sequence **,int *native_error);
 #endif

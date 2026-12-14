@@ -70,7 +70,6 @@ set(movies_and_music
   "${SSX3_NATIVE_GAME_DIR}/audio/music_context.c"
   "${SSX3_NATIVE_GAME_DIR}/audio/music_header.c"
   "${SSX3_NATIVE_GAME_DIR}/audio/music_pan.c"
-  "${SSX3_NATIVE_GAME_DIR}/audio/music_pitch.c"
   "${SSX3_NATIVE_GAME_DIR}/audio/music_player_name.c"
   "${SSX3_NATIVE_GAME_DIR}/audio/music_rate.c"
   "${SSX3_NATIVE_GAME_DIR}/audio/music_song.c"

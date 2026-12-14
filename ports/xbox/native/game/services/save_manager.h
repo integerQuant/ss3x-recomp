@@ -84,7 +84,6 @@ int ssx3_native_save_manager_update(struct ssx3_native_save_manager *);
 int ssx3_native_save_manager_read(struct ssx3_native_save_manager *,unsigned slot,unsigned profile);
 int ssx3_native_save_manager_write(struct ssx3_native_save_manager *,unsigned slot,unsigned profile);
 int ssx3_native_save_manager_cancel(struct ssx3_native_save_manager *);
-int ssx3_native_save_manager_retire_replay_write(struct ssx3_native_save_manager *,int *);
 int ssx3_native_save_manager_close(struct ssx3_native_save_manager *);
 int ssx3_native_save_manager_cancel_continue(struct ssx3_native_save_manager *,struct ssx3_native_save_retirement *);
 int ssx3_native_save_manager_retire_context_continue(struct ssx3_native_save_manager *,struct ssx3_native_save_retirement *);

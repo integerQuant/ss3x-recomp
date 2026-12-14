@@ -79,8 +79,6 @@ int ssx3_high_stream_start_direct(struct ssx3_high_stream_table *,struct ssx3_hi
  struct ssx3_audio_stream_registry *,const char *,const struct ssx3_audio_event_request *,
  size_t tracks,unsigned chunks,void *workspace,size_t workspace_bytes,int32_t *game_result);
 int ssx3_high_stream_remove_direct_continue(struct ssx3_high_stream_table *,int32_t,struct ssx3_native_file_result *,struct ssx3_sound_cancel_outcome *);
-int ssx3_high_stream_remove_direct(struct ssx3_high_stream_table *,int32_t slot,
- struct ssx3_native_file_result *);
 /* 105DD0(1): invalidate the actual live slots under the shared sound lock. */
 int ssx3_high_stream_invalidate(struct ssx3_high_stream_table *,struct ssx3_audio_channel_actor *);
 /* 105DD0(0), direct-stream operation for a live entry. The caller holds the

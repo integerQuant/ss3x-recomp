@@ -86,12 +86,6 @@ int ssx3_sound_player_queue_abort_eviction_continue(struct ssx3_native_sound_con
  out->operation_error=o->player_queue_evict.error;out->cleanup_error=o->player_queue_evict.cleanup_error;
  memset(&o->player_queue_evict,0,sizeof o->player_queue_evict);o->player_queue_failure=0;out->completed=1;return out->cleanup_error;
 }
-int ssx3_sound_player_queue_abort_eviction(struct ssx3_native_sound_context *o,int *completed)
-{
- if(!completed)return EINVAL;*completed=0;struct ssx3_sound_cancel_outcome out={0};
- int e=ssx3_sound_player_queue_abort_eviction_continue(o,&out);*completed=(int)out.completed;
- return out.completed&&out.operation_error?out.operation_error:e;
-}
 int ssx3_sound_player_queue_add(struct ssx3_native_sound_context *o,int32_t kind,int32_t handle,int32_t ticks,int32_t parameter,int32_t subject)
 {return add(o,(struct ssx3_sound_queue_word){.value=kind},handle,ticks,parameter,subject);}
 int ssx3_sound_player_queue_add_object(struct ssx3_native_sound_context *o,struct ssx3_grid_object *object,int32_t handle,int32_t ticks,int32_t parameter,int32_t subject)

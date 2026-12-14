@@ -442,11 +442,6 @@ int ssx3_high_stream_remove_direct_continue(struct ssx3_high_stream_table *table
  }else ssx3_high_stream_unpublish(table,stream);
  out->completed=1;return out->cleanup_error;
 }
-int ssx3_high_stream_remove_direct(struct ssx3_high_stream_table *table,int32_t slot,struct ssx3_native_file_result *file_result)
-{
- struct ssx3_sound_cancel_outcome out={0};int e=ssx3_high_stream_remove_direct_continue(table,slot,file_result,&out);
- return out.operation_error?out.operation_error:e;
-}
 int ssx3_high_stream_finish_manual(struct ssx3_high_stream_table *table,int32_t slot)
 {
  if(!table||slot<0||slot>=24||!table->slots[slot])return EINVAL;

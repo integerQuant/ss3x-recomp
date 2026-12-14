@@ -983,11 +983,6 @@ int ssx3_native_sound_sequence_fade_primary_continue(struct ssx3_native_sound_se
  out->operation_error=e;
  int unlock=ssx3_native_audio_actor_unlock(o->actor);out->cleanup_error=unlock;return e?e:unlock;
 }
-int ssx3_native_sound_sequence_fade_primary(struct ssx3_native_sound_sequence_owner *o,uint32_t mask,float seconds,int *error)
-{
- if(!error)return 0;*error=0;struct ssx3_sound_cancel_outcome out={0};
- int e=ssx3_native_sound_sequence_fade_primary_continue(o,mask,seconds,&out);*error=out.operation_error?out.operation_error:e;return *error==0;
-}
 int ssx3_native_sound_sequence_primary_elapsed(struct ssx3_native_sound_sequence_owner *o,int32_t *elapsed)
 {
  if(!o||!o->actor||!o->streams||!o->high||!elapsed)return EINVAL;
@@ -1248,12 +1243,6 @@ done:
  }
  return out->completed?out->cleanup_error:error?error:EBUSY;
 }
-int ssx3_native_sound_sequence_pause_mask_cancel(struct ssx3_native_sound_sequence_owner *o,const void *caller,int *completed,int *error)
-{
- if(!completed||!error){if(error)*error=EINVAL;return 0;}*completed=0;*error=0;
- struct ssx3_sound_cancel_outcome out={0};int e=ssx3_native_sound_sequence_pause_mask_cancel_continue(o,caller,&out);
- *completed=(int)out.completed;*error=out.operation_error?out.operation_error:e;return *error==0;
-}
 int ssx3_native_sound_sequence_remove_mask_continue(struct ssx3_native_sound_sequence_owner *o,uint32_t mask,
  struct ssx3_native_sequence_player **retained,struct ssx3_native_file_result *file,struct ssx3_sound_cancel_outcome *out)
 {
@@ -1274,13 +1263,6 @@ int ssx3_native_sound_sequence_remove_mask_continue(struct ssx3_native_sound_seq
  if(out->operation_error||out->cleanup_error)out->pending=0;
  if(!out->completed&&*retained&&out->cleanup_error&&!(*retained)->close_out.cleanup_error)(*retained)->close_out.cleanup_error=out->cleanup_error;
  return out->completed?out->cleanup_error:e?e:unlock?unlock:EBUSY;
-}
-int ssx3_native_sound_sequence_remove_mask(struct ssx3_native_sound_sequence_owner *o,uint32_t mask,
- struct ssx3_native_sequence_player **retained,struct ssx3_native_file_result *file,int *completed,int *error)
-{
- if(!completed||!error){if(error)*error=EINVAL;return 0;}*completed=0;*error=0;
- struct ssx3_sound_cancel_outcome out={0};int e=ssx3_native_sound_sequence_remove_mask_continue(o,mask,retained,file,&out);
- *completed=(int)out.completed;*error=out.operation_error?out.operation_error:e;return *error==0;
 }
 int ssx3_native_sound_sequence_launch_file(struct ssx3_native_sound_sequence_owner *o,
  struct ssx3_native_sequence_player *owner,int32_t sample,int32_t *game_result,int *native_error)

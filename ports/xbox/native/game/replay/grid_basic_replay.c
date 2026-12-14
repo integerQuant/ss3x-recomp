@@ -102,12 +102,6 @@ int ssx3_grid_replay_attachments_restore_finish(struct ssx3_grid_class4_attachme
    if(a->controller->kind!=SSX3_GRID_CLASS4_CONTROLLER_CUSTOM)a->controller->extent=ssx3_grid_object_extent(object);}
  return 0;
 }
-int ssx3_grid_replay_attachments_restore(struct ssx3_grid_class4_attachments **attachments,struct ssx3_grid_class4_controller **pending_controller,
- struct ssx3_grid_actor *actor,struct ssx3_grid_object *object,const struct ssx3_grid_script_actor_services *s,struct ssx3_replay_frame *f)
-{
- struct ssx3_grid_basic_replay_attachments h;int e=ssx3_grid_replay_attachments_restore_begin(attachments,pending_controller,actor,object,s,f,&h);if(e)return e;
- return ssx3_grid_replay_attachments_restore_finish(*attachments,object,s,f,&h);
-}
 int ssx3_grid_basic_replay_restore_begin(struct ssx3_grid_basic_actor **out,const struct ssx3_grid_script_actor_services *s,unsigned bucket,struct ssx3_replay_frame *f,struct ssx3_grid_replay_actor_stage *stage)
 {
  if(!out||*out||!s||!f||!s->render||!s->world||!s->process||!stage)return EINVAL;

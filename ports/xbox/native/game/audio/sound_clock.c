@@ -129,8 +129,6 @@ int ssx3_sound_clock_cancel_all_attempt(struct ssx3_sound_clock *clock,int *comm
  if(!clock->dispatch_depth)clock->resume_index=clock->resume_pending=clock->resume_faulted=0;
  *committed=1;return leave_clock(clock,0);
 }
-int ssx3_sound_clock_cancel_all(struct ssx3_sound_clock *clock)
-{int committed=0;return ssx3_sound_clock_cancel_all_attempt(clock,&committed);}
 int ssx3_sound_clock_cancel_callback_attempt(struct ssx3_sound_clock *clock,ssx3_sound_clock_callback callback,void *target,int *completed)
 {
  if(!callback||!completed)return EINVAL;*completed=0;int error=enter_clock(clock);if(error)return error;
@@ -140,8 +138,6 @@ int ssx3_sound_clock_cancel_callback_attempt(struct ssx3_sound_clock *clock,ssx3
  }
  *completed=1;return leave_clock(clock,0);
 }
-int ssx3_sound_clock_cancel_callback(struct ssx3_sound_clock *clock,ssx3_sound_clock_callback callback,void *target)
-{int completed=0;return ssx3_sound_clock_cancel_callback_attempt(clock,callback,target,&completed);}
 int ssx3_sound_clock_has_payload(const struct ssx3_sound_clock *clock,const void *payload)
 {
  if(!clock||!payload)return 0;
@@ -198,10 +194,4 @@ static int dispatch_locked(struct ssx3_sound_clock *clock)
  if(clock->dispatch_depth==1){clock->resume_pending=error!=0||pending;clock->resume_index=(error||pending)?i:0;}
  else if(error||pending){clock->resume_faulted=1;if(!error)error=EBUSY;}
  --clock->dispatch_depth;return error;
-}
-
-int ssx3_sound_clock_dispatch(struct ssx3_sound_clock *clock)
-{
- int error=enter_clock(clock);if(error)return error;
- return leave_clock(clock,dispatch_locked(clock));
 }

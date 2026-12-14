@@ -56,7 +56,6 @@ int ssx3_gameplay_course_restart_ack_owned(struct ssx3_native_gameplay_state *,c
 int ssx3_gameplay_course_restart_abort_owned_continue(struct ssx3_native_gameplay_state *,const void *,struct ssx3_sound_cancel_outcome *);
 int ssx3_gameplay_course_restart_abort(struct ssx3_native_gameplay_state *);
 int ssx3_gameplay_state_request_one_immediate(struct ssx3_native_gameplay_state *,int32_t,int *completed);
-int ssx3_gameplay_course_restart_finish_sound(struct ssx3_native_gameplay_state *);
 int ssx3_gameplay_course_restart_finish_sound_owned_continue(struct ssx3_native_gameplay_state *,const void *,int *,struct ssx3_sound_cancel_outcome *);
 int ssx3_gameplay_state_enter_one(struct ssx3_native_gameplay_state *);
 /* Actual state1 exit / state2 entry, current-state update, and Source exit. */

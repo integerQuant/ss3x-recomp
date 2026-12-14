@@ -84,7 +84,6 @@ int ssx3_native_music_chunks_close(struct ssx3_native_music_chunks *);
 int ssx3_native_music_chunks_discard_stopped(struct ssx3_native_music_chunks *);
 /* 194370 reset after the actual voice has stopped; retains the allocated
  * queue and its process event owner for the next use. */
-int ssx3_native_music_chunks_reset(struct ssx3_native_music_chunks *);
 int ssx3_native_music_chunks_reset_continue(struct ssx3_native_music_chunks *,struct ssx3_native_strm_retirement *);
 int ssx3_native_music_chunks_reset_handoff_error(struct ssx3_native_music_chunks *,struct ssx3_native_strm_retirement *);
 #endif

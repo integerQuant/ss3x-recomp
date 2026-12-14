@@ -60,11 +60,6 @@ int ssx3_native_audio_engine_stream_positions(ssx3_native_audio_engine *e,uint64
  if(!e||!read||!write)return SSX3_NATIVE_HOST_INVALID;
  return ssx3_native_audio_host_stream_positions(e->host,read,write);
 }
-int ssx3_native_audio_engine_accepted_frames(ssx3_native_audio_engine *e,uint64_t *frames)
-{
- if(!e||!frames)return SSX3_NATIVE_HOST_INVALID;
- return ssx3_native_audio_host_accepted_frames(e->host,frames);
-}
 int ssx3_native_audio_engine_submission_origin(ssx3_native_audio_engine *e,uint64_t *epoch,uint64_t *frame)
 {
  if(!e||!epoch||!frame)return SSX3_NATIVE_HOST_INVALID;

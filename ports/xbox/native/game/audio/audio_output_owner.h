@@ -13,11 +13,6 @@ int ssx3_audio_output_owner_attach(struct ssx3_audio_output_owner *,struct ssx3_
 /* Borrowed during construction; lifetime is the output owner. */
 struct ssx3_audio_channel_actor *ssx3_audio_output_owner_prepared_actor(struct ssx3_audio_output_owner *);
 struct ssx3_native_audio_voice;
-/* The shared process owner joins the existing real mixer, event queue and
- * output ring. It does not start the original audio thread or establish a
- * hardware-equivalent cursor; those remain required before live publication. */
-int ssx3_audio_output_owner_open(struct ssx3_audio_output_owner **,
- struct ssx3_native_audio_engine *,struct ssx3_audio_buffers *,struct ssx3_audio_voice_process_state *);
 /* 1921D0 holds the sound actor lock before acquiring the real write cursor;
  * the caller retains that lock through this operation (the lock is recursive). */
 int ssx3_audio_output_owner_service(struct ssx3_audio_output_owner *,uint32_t voice_write_byte_cursor);

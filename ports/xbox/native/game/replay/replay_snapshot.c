@@ -120,8 +120,3 @@ int ssx3_replay_snapshot_refresh_abort_continue(struct ssx3_replay_snapshot_refr
  *out=o->cancel;out->completed=1;memset(o,0,sizeof *o);return out->cleanup_error;
 pending:o->cancel_running=0;*out=o->cancel;return error?error:EBUSY;
 }
-int ssx3_replay_snapshot_refresh_abort(struct ssx3_replay_snapshot_refresh *o)
-{
- struct ssx3_sound_cancel_outcome out={0};int error=ssx3_replay_snapshot_refresh_abort_continue(o,&out);
- return out.completed?(out.operation_error?out.operation_error:out.cleanup_error):error;
-}

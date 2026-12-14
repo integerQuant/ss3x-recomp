@@ -80,7 +80,3 @@ int ssx3_native_movie_audio_close_continue(struct ssx3_native_movie_audio **owne
  if(audio->retained_slot>=0)return error;
  out->completed=1;free(audio);*owner=NULL;return out->cleanup_error;
 }
-int ssx3_native_movie_audio_close(struct ssx3_native_movie_audio **owner)
-{
- struct ssx3_native_strm_retirement out={0};return ssx3_native_movie_audio_close_continue(owner,&out);
-}

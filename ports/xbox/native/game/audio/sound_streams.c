@@ -264,11 +264,6 @@ int ssx3_sound_streams_abort_update_continue(struct ssx3_sound_streams *streams,
 pending:
  out->operation_error=streams->update_error;out->cleanup_error=streams->update_abort_error;return error?error:EBUSY;
 }
-int ssx3_sound_streams_abort_update(struct ssx3_sound_streams *streams)
-{
- struct ssx3_native_strm_retirement out={0};int error=ssx3_sound_streams_abort_update_continue(streams,&out);
- return out.completed&&out.operation_error?out.operation_error:error;
-}
 int ssx3_sound_streams_begin_close_locked(struct ssx3_sound_streams *streams,size_t i,int *timer_wait)
 {
  if(timer_wait)*timer_wait=0;
@@ -307,11 +302,6 @@ int ssx3_sound_streams_close_one_continue(struct ssx3_sound_streams *streams,siz
 pending:
  stream->close_active=0;out->operation_error=stream->close_operation_error;out->cleanup_error=stream->close_error;return error?error:EBUSY;
 }
-int ssx3_sound_streams_close_one(struct ssx3_sound_streams *streams,size_t i)
-{
- struct ssx3_native_strm_retirement out={0};int error=ssx3_sound_streams_close_one_continue(streams,i,&out);
- return out.completed&&out.operation_error?out.operation_error:error;
-}
 int ssx3_sound_streams_close_continue(struct ssx3_sound_streams *streams,struct ssx3_native_strm_retirement *out)
 {
  if(!out)return EINVAL;*out=(struct ssx3_native_strm_retirement){0};if(!streams)return EINVAL;
@@ -330,9 +320,4 @@ pending:
  streams->close_active=0;out->operation_error=streams->close_operation_error;out->cleanup_error=streams->close_error;
  if(out->completed){streams->close_started=0;streams->close_cursor=0;streams->close_operation_error=streams->close_error=0;return out->cleanup_error;}
  return error?error:EBUSY;
-}
-int ssx3_sound_streams_close(struct ssx3_sound_streams *streams)
-{
- struct ssx3_native_strm_retirement out={0};int error=ssx3_sound_streams_close_continue(streams,&out);
- return out.completed&&out.operation_error?out.operation_error:error;
 }

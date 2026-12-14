@@ -198,14 +198,6 @@ int ssx3_sound_object_stop_abort_owned_continue(struct ssx3_native_sound_context
  if(!s->object_stop.object||s->object_stop.owner!=owner||s->object_stop.generation!=generation){out->completed=1;return 0;}
  return ssx3_sound_object_stop_abort_continue(s,out);
 }
-int ssx3_sound_object_stop_abort(struct ssx3_native_sound_context *s)
-{
- struct ssx3_sound_cancel_outcome out={0};return ssx3_sound_object_stop_abort_continue(s,&out);
-}
-int ssx3_sound_object_stop_abort_owned(struct ssx3_native_sound_context *s,const void *owner,uint64_t generation)
-{
- struct ssx3_sound_cancel_outcome out={0};return ssx3_sound_object_stop_abort_owned_continue(s,owner,generation,&out);
-}
 int ssx3_sound_object_observe(struct ssx3_native_sound_context *s,const struct ssx3_grid_object *o,size_t *object_count,size_t *scope_count)
 {
  if(!s||!o||!object_count||!scope_count||!s->inherited.clock.actor)return EINVAL;
@@ -309,9 +301,4 @@ int ssx3_sound_object_abort_failed_continue(struct ssx3_native_sound_context *s,
  {int unlock=ssx3_native_audio_actor_unlock(actor);if(unlock&&!s->object_abort.cancel.cleanup_error)s->object_abort.cancel.cleanup_error=unlock;if(!e)e=unlock;}
  if(s->object_abort.cursor==30){*out=s->object_abort.cancel;out->completed=1;memset(&s->object_abort,0,sizeof s->object_abort);return out->cleanup_error;}
 pending:*out=s->object_abort.cancel;out->pending=waiting&&!out->operation_error&&!out->cleanup_error;return e?e:EBUSY;
-}
-int ssx3_sound_object_abort_failed(struct ssx3_native_sound_context *s,struct ssx3_wscript_process *script,struct ssx3_grid_object *scope,int *done)
-{
- if(!done)return EINVAL;struct ssx3_sound_cancel_outcome out={0};int e=ssx3_sound_object_abort_failed_continue(s,script,scope,&out);
- *done=(int)out.completed;return out.completed&&out.operation_error?out.operation_error:e;
 }

@@ -39,8 +39,6 @@ int ssx3_native_sound_context_cancel_gameplay_start_owned_continue(struct ssx3_n
 }
 int ssx3_native_sound_context_cancel_gameplay_start_continue(struct ssx3_native_sound_context *o,struct ssx3_sound_cancel_outcome *out)
 {return ssx3_native_sound_context_cancel_gameplay_start_owned_continue(o,o,out);}
-int ssx3_native_sound_context_cancel_gameplay_start(struct ssx3_native_sound_context *o)
-{struct ssx3_sound_cancel_outcome out={0};int e=ssx3_native_sound_context_cancel_gameplay_start_continue(o,&out);return out.completed&&out.operation_error?out.operation_error:e;}
 
 static int gameplay_start_run(struct ssx3_native_sound_context *o,
  struct ssx3_player_manager *m,const void *caller,int *completed,int *pending)

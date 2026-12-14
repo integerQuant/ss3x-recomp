@@ -183,11 +183,6 @@ int ssx3_world_audio_group_event_abort_continue(struct ssx3_native_sound_context
 pending:
  *out=instance->group_cancel;return error?error:EBUSY;
 }
-int ssx3_world_audio_group_event_abort(struct ssx3_native_sound_context *sound,struct ssx3_world_audio_instance *instance,int *consumed)
-{
- if(!consumed)return EINVAL;*consumed=0;struct ssx3_sound_cancel_outcome out={0};
- int e=ssx3_world_audio_group_event_abort_continue(sound,instance,&out);*consumed=out.completed;return out.completed&&out.operation_error?out.operation_error:e;
-}
 static int world_release_instance(struct ssx3_world_audio_instance *v)
 {
  if(v->property_source){if(!v->property_source->audio_borrows)return EINVAL;

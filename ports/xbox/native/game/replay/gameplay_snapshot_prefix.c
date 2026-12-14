@@ -30,11 +30,6 @@ int ssx3_gameplay_snapshot_prefix_finish(struct ssx3_gameplay_snapshot_prefix *p
  if(e){int failure=ssx3_surface_effect_snapshot_error(p->surface);if(failure)p->error=failure;else if(e!=EBUSY&&e!=EAGAIN)p->error=e;return e;}
  if(!finished)return EBUSY;memset(p,0,sizeof *p);*done=1;return 0;
 }
-int ssx3_gameplay_snapshot_prefix_restore(struct ssx3_gameplay_snapshot_prefix *p,struct ssx3_native_gameplay_state *g,struct ssx3_replay_frame *f,int *done)
-{
- if(!done)return EINVAL;*done=0;int prepared=0;int e=ssx3_gameplay_snapshot_prefix_prepare(p,g,f,&prepared);if(e)return e;
- return prepared?ssx3_gameplay_snapshot_prefix_finish(p,done):EBUSY;
-}
 int ssx3_gameplay_snapshot_prefix_abort_continue(struct ssx3_gameplay_snapshot_prefix *p,struct ssx3_sound_cancel_outcome *out)
 {
  if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!p||!p->stage)return EINVAL;
@@ -46,5 +41,3 @@ int ssx3_gameplay_snapshot_prefix_abort_continue(struct ssx3_gameplay_snapshot_p
   if(!child.completed){p->cancel_running=0;*out=p->cancel;return error?error:EBUSY;}}
  *out=p->cancel;out->completed=1;memset(p,0,sizeof *p);return out->cleanup_error;
 }
-int ssx3_gameplay_snapshot_prefix_abort(struct ssx3_gameplay_snapshot_prefix *p)
-{struct ssx3_sound_cancel_outcome out={0};int error=ssx3_gameplay_snapshot_prefix_abort_continue(p,&out);return out.completed?(out.operation_error?out.operation_error:out.cleanup_error):error;}

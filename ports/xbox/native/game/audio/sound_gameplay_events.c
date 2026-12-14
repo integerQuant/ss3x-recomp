@@ -153,11 +153,6 @@ int ssx3_sound_gameplay_prepare_course_abort_continue(struct ssx3_native_sound_c
  if(o->prepare_loan){int e=ssx3_native_sound_context_release_player(s);if(e)return e;o->prepare_loan=0;}
  o->prepare_stage=0;o->prepare_error=0;memset(&o->prepare_choice,0,sizeof o->prepare_choice);out->completed=1;return 0;
 }
-int ssx3_sound_gameplay_prepare_course_abort(struct ssx3_native_sound_context *s,int *completed)
-{
- if(!completed)return EINVAL;*completed=0;struct ssx3_sound_cancel_outcome out={0};int e=ssx3_sound_gameplay_prepare_course_abort_continue(s,&out);
- *completed=out.completed;return out.completed&&out.operation_error?out.operation_error:e;
-}
 
 static int release_manager(struct ssx3_native_sound_context *s,struct ssx3_sound_gameplay_events *o)
 {
@@ -547,14 +542,6 @@ int ssx3_sound_gameplay_event_owned_continue(struct ssx3_native_sound_context *s
   if(executed&&e&&!completed&&!out->pending&&!out->operation_error&&!out->cleanup_error){o->error=e;out->operation_error=e;}}
  return e;
 }
-int ssx3_sound_gameplay_event_continue(struct ssx3_native_sound_context *s,int32_t kind,struct ssx3_sound_cancel_outcome *out)
-{int admitted=0;return ssx3_sound_gameplay_event_owned_continue(s,s,kind,&admitted,out);}
-
-int ssx3_sound_gameplay_event(struct ssx3_native_sound_context *s,int32_t kind,int *completed)
-{
- if(!completed)return EINVAL;*completed=0;struct ssx3_sound_cancel_outcome out={0};int e=ssx3_sound_gameplay_event_continue(s,kind,&out);
- *completed=out.completed;return e;
-}
 
 int ssx3_sound_gameplay_events_status(struct ssx3_native_sound_context *s,int *error)
 {
@@ -653,11 +640,6 @@ int ssx3_sound_gameplay_events_abort_owned_continue(struct ssx3_native_sound_con
  if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};if(!s||!caller)return EINVAL;
  if(s->gameplay_events.event_owner!=caller){out->completed=1;return 0;}
  return ssx3_sound_gameplay_events_abort_continue(s,out);
-}
-int ssx3_sound_gameplay_events_abort(struct ssx3_native_sound_context *s,int *completed)
-{
- if(!completed)return EINVAL;*completed=0;struct ssx3_sound_cancel_outcome out={0};int e=ssx3_sound_gameplay_events_abort_continue(s,&out);
- *completed=out.completed;return out.completed&&out.operation_error?out.operation_error:e;
 }
 int ssx3_sound_gameplay_events_cancel_continue(struct ssx3_native_sound_context *s,struct ssx3_sound_cancel_outcome *out)
 {

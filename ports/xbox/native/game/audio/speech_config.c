@@ -150,8 +150,6 @@ int ssx3_speech_config_close_continue(struct ssx3_speech_config *owner,struct ss
 pending:
  *out=owner->close_out;return e?e:EBUSY;
 }
-int ssx3_speech_config_close(struct ssx3_speech_config *owner)
-{struct ssx3_sound_cancel_outcome out={0};return ssx3_speech_config_close_continue(owner,&out);}
 int ssx3_speech_config_find_bank(const struct ssx3_speech_config *owner,int32_t bank_id,const char **name)
 {
  if(!owner||!name||bank_id<0)return EINVAL;*name=NULL;if(owner->close_stage)return EBUSY;

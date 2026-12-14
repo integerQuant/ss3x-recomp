@@ -27,5 +27,4 @@ int ssx3_native_movie_audio_drained(struct ssx3_native_movie_audio *,int *draine
 /*1741D0/1902A0: may consume*out even if a later native unlock reports an
  * error. The caller keeps the outer STRM/request alive until consumption. */
 int ssx3_native_movie_audio_close_continue(struct ssx3_native_movie_audio **,struct ssx3_native_strm_retirement *);
-int ssx3_native_movie_audio_close(struct ssx3_native_movie_audio **);
 #endif

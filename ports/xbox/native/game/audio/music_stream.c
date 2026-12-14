@@ -127,9 +127,6 @@ struct ssx3_native_music_queue_result ssx3_native_music_stream_queue_owned(struc
 struct ssx3_native_music_queue_result ssx3_native_music_stream_queue_memory(struct ssx3_native_music_stream *s,struct ssx3_scene_backing *backing,size_t offset,int32_t prebuffer_ms)
 {
  if(s&&(s->reset_stage||s->chunks.reset_active))return (struct ssx3_native_music_queue_result){.game_result=-1,.native_error=EBUSY};return queue_source(s,NULL,0,backing,offset,prebuffer_ms);}
-int ssx3_native_music_stream_queue_file(struct ssx3_native_music_stream *s,const char *path,int32_t offset,int32_t prebuffer_ms)
-{
- if(s&&(s->reset_stage||s->chunks.reset_active))return EBUSY;struct ssx3_native_music_queue_result r=ssx3_native_music_stream_queue_owned(s,path,offset,prebuffer_ms);return r.native_error?r.native_error:(r.committed?0:ENOSPC);}
 struct ssx3_native_music_queue_result ssx3_native_music_stream_queue_existing(
  struct ssx3_native_music_stream *s,struct ssx3_native_strm_file_entry *entry,int32_t prebuffer_ms)
 {
@@ -236,8 +233,6 @@ int ssx3_native_music_stream_stop_playback_continue(struct ssx3_native_music_str
  memset(s->channel,0,sizeof s->channel);memset(s->speech,0,sizeof s->speech);memset(s->delivered,0,sizeof s->delivered);s->channels_bound=false;s->continuation=false;
  return out->cleanup_error;
 }
-int ssx3_native_music_stream_stop_playback(struct ssx3_native_music_stream *s)
-{struct ssx3_native_strm_retirement out={0};int error=ssx3_native_music_stream_stop_playback_continue(s,&out);return out.completed&&out.operation_error?out.operation_error:error;}
 
 int ssx3_native_music_stream_bind_channels(struct ssx3_native_music_stream *s,int reference)
 {
@@ -395,11 +390,6 @@ int ssx3_native_music_stream_close(struct ssx3_native_music_stream **pointer,str
  struct ssx3_native_strm_retirement out={0};int error=ssx3_native_music_stream_close_continue(pointer,result,&out,false);
  return out.completed&&out.operation_error?out.operation_error:error;
 }
-int ssx3_native_music_stream_close_join_io(struct ssx3_native_music_stream **pointer,struct ssx3_native_file_result *result)
-{
- struct ssx3_native_strm_retirement out={0};int error=ssx3_native_music_stream_close_continue(pointer,result,&out,true);
- return out.completed&&out.operation_error?out.operation_error:error;
-}
 int ssx3_native_music_stream_reset_continue(struct ssx3_native_music_stream *s,struct ssx3_native_strm_retirement *out,bool join_io)
 {
  if(!out)return EINVAL;*out=(struct ssx3_native_strm_retirement){0};
@@ -432,18 +422,6 @@ int ssx3_native_music_stream_reset_continue(struct ssx3_native_music_stream *s,s
 done:s->resetting=false;out->operation_error=s->operation_error;out->cleanup_error=s->reset_error;
  if(out->completed)s->reset_error=0;return error?error:out->completed?0:EBUSY;
 }
-int ssx3_native_music_stream_reset_owned(struct ssx3_native_music_stream *s,bool *complete)
-{
- if(!complete)return EINVAL;struct ssx3_native_strm_retirement out={0};int error=ssx3_native_music_stream_reset_continue(s,&out,false);*complete=out.completed;
- return out.completed&&out.operation_error?out.operation_error:error;
-}
-int ssx3_native_music_stream_reset_join_io(struct ssx3_native_music_stream *s,bool *complete)
-{
- if(!complete)return EINVAL;struct ssx3_native_strm_retirement out={0};int error=ssx3_native_music_stream_reset_continue(s,&out,true);*complete=out.completed;
- return out.completed&&out.operation_error?out.operation_error:error;
-}
-int ssx3_native_music_stream_reset(struct ssx3_native_music_stream *s)
-{bool complete=false;return ssx3_native_music_stream_reset_owned(s,&complete);}
 
 int ssx3_native_music_stream_reset_handoff_error(struct ssx3_native_music_stream *s,struct ssx3_native_strm_retirement *out)
 {

@@ -10,7 +10,6 @@ struct ssx3_world_audio_process;
 int ssx3_world_audio_event_start(struct ssx3_native_sound_context *,struct ssx3_world_audio_instance *,int32_t bank,int32_t instrument);
 int ssx3_world_audio_event_abort(struct ssx3_native_sound_context *,struct ssx3_world_audio_instance *,int *consumed);
 int ssx3_world_audio_group_event_start(struct ssx3_native_sound_context *,struct ssx3_world_audio_instance *,int32_t event);
-int ssx3_world_audio_group_event_abort(struct ssx3_native_sound_context *,struct ssx3_world_audio_instance *,int *consumed);
 int ssx3_world_audio_group_event_retire(struct ssx3_native_sound_context *,struct ssx3_world_audio_instance *,int *consumed);
 int ssx3_world_audio_group_retire_all(struct ssx3_native_sound_context *,struct ssx3_world_audio_process *,int *consumed);
 /* 11E600's admitted kind-1 and named kind-3 branches; other condition families remain

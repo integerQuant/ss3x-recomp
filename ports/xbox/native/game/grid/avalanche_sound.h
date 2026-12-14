@@ -22,7 +22,6 @@ struct ssx3_avalanche_sound {
  uint8_t launch_active,frame_active,launch_started,end_phase,start_committed,pending_io;
 };
 int ssx3_avalanche_sound_begin(struct ssx3_avalanche_sound *,struct ssx3_native_sound_context *,struct ssx3_avalanche_owner *);
-int ssx3_avalanche_sound_end(struct ssx3_avalanche_sound *);
 int ssx3_avalanche_sound_end_continue(struct ssx3_avalanche_sound *,int *);
 struct ssx3_sound_monitor_callback_result ssx3_avalanche_sound_update(void *,struct ssx3_sound_bank_monitor *,float);
 #endif

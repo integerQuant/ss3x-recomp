@@ -73,12 +73,6 @@ int ssx3_native_audio_actor_finish_default(struct ssx3_audio_channel_actor *a)
  /* 1960C0 initializes the additional output-effect flag to zero. */
  a->effects_active=false;a->configured=true;return ssx3_native_audio_actor_unlock(a);
 }
-int ssx3_native_audio_actor_open_default(struct ssx3_audio_channel_actor **out)
-{
- int error=ssx3_native_audio_actor_open_storage(out);if(error)return error;
- /* Retain an actually constructed actor on any later native lock error. */
- return ssx3_native_audio_actor_finish_default(*out);
-}
 int ssx3_native_audio_actor_close(struct ssx3_audio_channel_actor **owner)
 {
  if(!owner||!*owner)return EINVAL;struct ssx3_audio_channel_actor *a=*owner;
@@ -496,11 +490,6 @@ static int actor_render_locked(struct ssx3_audio_channel_actor *a,float *const b
  error=ssx3_native_software_output(buses,outputs,count,pcm,samples);
  if(!error)a->render_pending=false;return error;
 }
-int ssx3_native_audio_actor_mix(struct ssx3_audio_channel_actor *a,float *const output[],unsigned outputs,size_t count)
-{
- if(!a)return EINVAL;int error=ssx3_native_audio_actor_lock(a);if(error)return error;
- int result=actor_mix_locked(a,output,outputs,count);error=ssx3_native_audio_actor_unlock(a);return result?result:error;
-}
 int ssx3_native_audio_actor_render(struct ssx3_audio_channel_actor *a,float *const buses[],unsigned outputs,size_t count,int16_t *pcm,size_t samples)
 {
  if(!a)return EINVAL;int error=ssx3_native_audio_actor_lock(a);if(error)return error;
@@ -691,22 +680,6 @@ int ssx3_native_music_voice_stop_continue(struct ssx3_native_music_voice **point
 int ssx3_native_music_voice_stop(struct ssx3_native_music_voice **pointer,struct ssx3_native_music_stream **stream)
 {
  struct ssx3_native_strm_retirement out={0};int error=ssx3_native_music_voice_stop_continue(pointer,stream,&out);
- return out.completed&&out.operation_error?out.operation_error:error;
-}
-int ssx3_native_music_voice_close_continue(struct ssx3_native_music_voice **pointer,struct ssx3_native_file_result *result,struct ssx3_native_strm_retirement *out)
-{
- if(!out)return EINVAL;*out=(struct ssx3_native_strm_retirement){0};
- if(!pointer||!*pointer||!result)return EINVAL;struct ssx3_native_music_voice *v=*pointer;
- if(v->actor->mix_pending||v->actor->render_pending)return EBUSY;
- v->playing=false;
- if(v->pending){for(unsigned i=0;i<v->count;i++)ssx3_native_music_rate_abandon_stopped(&v->channel[i]);v->pending=false;}
- int error=retire_physical(v);if(error)return error;
- error=ssx3_native_music_stream_close_continue(&v->stream,result,out,false);if(!out->completed)return error;
- free(v);*pointer=NULL;return out->cleanup_error;
-}
-int ssx3_native_music_voice_close(struct ssx3_native_music_voice **pointer,struct ssx3_native_file_result *result)
-{
- struct ssx3_native_strm_retirement out={0};int error=ssx3_native_music_voice_close_continue(pointer,result,&out);
  return out.completed&&out.operation_error?out.operation_error:error;
 }
 

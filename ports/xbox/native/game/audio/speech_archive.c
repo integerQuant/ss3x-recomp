@@ -62,7 +62,3 @@ int ssx3_speech_archive_close_continue(struct ssx3_speech_archive *owner,struct 
  for(size_t i=0;i<owner->count;i++)free(owner->entries[i].name);
  free(owner->entries);memset(owner,0,sizeof *owner);return out->cleanup_error;
 }
-int ssx3_speech_archive_close(struct ssx3_speech_archive *owner)
-{
- if(!owner||!owner->channel)return EINVAL;struct ssx3_sound_cancel_outcome out={0};return ssx3_speech_archive_close_continue(owner,&out);
-}

@@ -333,12 +333,6 @@ int ssx3_gameplay_replay_save_retire_continue(struct ssx3_native_gameplay_state 
  if(u->engine->pending_primary==u)u->engine->pending_primary=NULL;u->retirement_deactivate_pending=0;
  if(!ssx3_ui_context_retire(u)){*out=s->cancellation;return out->cleanup_error?out->cleanup_error:EBUSY;}out->completed=1;return out->cleanup_error;
 }
-int ssx3_gameplay_replay_save_retire(struct ssx3_native_gameplay_state *g,struct ssx3_ui_context *u,int *completed)
-{
- if(!completed)return EINVAL;*completed=0;struct ssx3_sound_cancel_outcome out={0};
- int e=ssx3_gameplay_replay_save_retire_continue(g,u,&out);*completed=out.completed;
- return out.completed?(out.operation_error?out.operation_error:out.cleanup_error):e;
-}
 int ssx3_gameplay_records_save_abort_continue(struct ssx3_native_gameplay_state *g,struct ssx3_sound_cancel_outcome *out)
 {
  if(!out)return EINVAL;*out=(struct ssx3_sound_cancel_outcome){0};

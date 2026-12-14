@@ -389,11 +389,6 @@ int ssx3_native_save_manager_retire_replay_write_continue(struct ssx3_native_sav
  m->operation_active=m->dialog_operation=m->third_operation=0;m->transaction_active=0;m->selected_entry=-1;m->timer=0;m->mode=0;m->event=1;
  *out=m->retirement;out->completed=1;return out->cleanup_error;
 }
-int ssx3_native_save_manager_retire_replay_write(struct ssx3_native_save_manager *m,int *done)
-{
- if(!done)return EINVAL;*done=0;struct ssx3_native_save_retirement out={0};int e=ssx3_native_save_manager_retire_replay_write_continue(m,&out);*done=out.completed;
- return out.completed?(out.operation_error?out.operation_error:out.cleanup_error):e;
-}
 int ssx3_native_save_manager_retire_context_continue(struct ssx3_native_save_manager *m,struct ssx3_native_save_retirement *out)
 {
  if(!out)return EINVAL;*out=(struct ssx3_native_save_retirement){0};if(!m)return EINVAL;

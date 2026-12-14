@@ -78,12 +78,6 @@ unlock:
  if(completed){memset(&s->contact_monitor,0,sizeof s->contact_monitor);return out->cleanup_error;}
  return e?e:EBUSY;
 }
-int ssx3_sound_contact_monitor_abort(struct ssx3_native_sound_context *s,int *done)
-{
- if(!done)return EINVAL;*done=0;struct ssx3_sound_cancel_outcome out={0};
- int e=ssx3_sound_contact_monitor_abort_continue(s,&out);*done=(int)out.completed;
- return out.completed&&out.operation_error?out.operation_error:e;
-}
 
 int ssx3_sound_contact_monitor_start(struct ssx3_native_sound_context *s,int *done)
 {
@@ -705,11 +699,6 @@ int ssx3_sound_low_pause_owned_continue(struct ssx3_native_sound_context *s,cons
  if(!pause){s->low_pause_owner=NULL;s->low_pause_error=s->low_pause_cleanup_error=0;}
  return out->operation_error;
 }
-int ssx3_sound_low_pause(struct ssx3_native_sound_context *s,int pause,int *done)
-{
- if(!done)return EINVAL;*done=0;int admitted=0;struct ssx3_sound_cancel_outcome out={0};
- int e=ssx3_sound_low_pause_owned_continue(s,s,pause,&admitted,&out);*done=out.completed;return e;
-}
 
 int ssx3_sound_low_pause_owned_abort_continue(struct ssx3_native_sound_context *s,const void *caller,
  struct ssx3_sound_cancel_outcome *out)
@@ -737,11 +726,6 @@ int ssx3_sound_low_pause_owned_abort_continue(struct ssx3_native_sound_context *
 }
 int ssx3_sound_low_pause_abort_continue(struct ssx3_native_sound_context *s,struct ssx3_sound_cancel_outcome *out)
 {return ssx3_sound_low_pause_owned_abort_continue(s,s,out);}
-int ssx3_sound_low_pause_abort(struct ssx3_native_sound_context *s,int *done)
-{
- if(!done)return EINVAL;*done=0;struct ssx3_sound_cancel_outcome out={0};int e=ssx3_sound_low_pause_abort_continue(s,&out);
- *done=(int)out.completed;return out.completed&&out.operation_error?out.operation_error:e;
-}
 
 static int gameplay_pause_run(struct ssx3_native_sound_context *s,int pause,int *done)
 {

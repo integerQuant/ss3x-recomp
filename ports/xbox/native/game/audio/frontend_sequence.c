@@ -257,11 +257,6 @@ static int frontend_pause_abort(struct ssx3_sound_sequence *s,int *completed,int
  struct ssx3_sound_cancel_outcome out={0};int e=ssx3_frontend_sequence_pause_abort_continue(s,&out);
  *completed=(int)out.completed;*error=out.operation_error?out.operation_error:e;return *error==0;
 }
-int ssx3_frontend_sequence_pause_abort(struct ssx3_sound_sequence *s,int *completed,int *error)
-{
- if(!s||!completed||!error){if(error)*error=EINVAL;return 0;}
- *completed=0;*error=0;return frontend_pause_abort(s,completed,error);
-}
 int ssx3_frontend_sequence_pause(struct ssx3_sound_sequence *s,uint8_t pause,int *error)
 {
  if(!s||!error){if(error)*error=EINVAL;return 0;}
@@ -347,10 +342,4 @@ int ssx3_frontend_sequence_close_continue(struct ssx3_sound_sequence **slot,stru
  unlock=ssx3_native_audio_actor_unlock(actor);if(unlock&&!out->cleanup_error)out->cleanup_error=unlock;return out->cleanup_error;
 pending:
  *out=s->close_cancel;if(!out->operation_error&&!out->cleanup_error)out->pending=child_pending;return e?e:EBUSY;
-}
-int ssx3_frontend_sequence_close(struct ssx3_sound_sequence **slot,int *error)
-{
- if(!slot||!*slot||!error){if(error)*error=EINVAL;return 0;}*error=0;
- struct ssx3_sound_cancel_outcome out={0};int e=ssx3_frontend_sequence_close_continue(slot,&out);
- *error=out.operation_error?out.operation_error:e;return *error==0;
 }

@@ -18,5 +18,4 @@ int ssx3_speech_archive_open(struct ssx3_speech_archive *,struct ssx3_native_fil
 /* A NULL result is the real lookup decline, with error zero. */
 const struct ssx3_speech_archive_entry *ssx3_speech_archive_find(const struct ssx3_speech_archive *,const char *,int *error);
 int ssx3_speech_archive_close_continue(struct ssx3_speech_archive *,struct ssx3_sound_cancel_outcome *);
-int ssx3_speech_archive_close(struct ssx3_speech_archive *);
 #endif

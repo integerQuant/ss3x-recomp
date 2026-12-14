@@ -146,13 +146,6 @@ int ssx3_gameplay_audio_menu_retire_continue(struct ssx3_ui_context *base,struct
  if(!ssx3_ui_context_retire(base)){*out=o->retirement;return out->cleanup_error?out->cleanup_error:EBUSY;}
  *out=result;out->completed=1;return out->cleanup_error;
 }
-int ssx3_gameplay_audio_menu_retire(struct ssx3_ui_context *base,int *error)
-{
- if(!error)return 0;*error=0;struct ssx3_sound_cancel_outcome result={0};
- int e=ssx3_gameplay_audio_menu_retire_continue(base,&result);
- *error=result.completed?(result.operation_error?result.operation_error:result.cleanup_error):e;
- return result.completed&&!*error;
-}
 struct ssx3_ui_context *ssx3_fe_audio_menu_ui(struct ssx3_fe_audio_menu *o){return o?&o->context.base:NULL;}
 int ssx3_fe_audio_menu_close_continue(struct ssx3_fe_audio_menu **slot,struct ssx3_sound_cancel_outcome *out)
 {

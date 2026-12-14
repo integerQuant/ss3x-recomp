@@ -23,7 +23,6 @@ struct ssx3_sound_gameplay_events {
  uint8_t course_snapshot[23],snapshot_ready;
 };
 int ssx3_sound_gameplay_career_speech(struct ssx3_native_sound_context *,int *consumed);
-int ssx3_sound_gameplay_prepare_course_abort(struct ssx3_native_sound_context *,int *);
 int ssx3_sound_gameplay_prepare_course(struct ssx3_native_sound_context *,int32_t,int *);
 int ssx3_sound_gameplay_events_suppress(struct ssx3_native_sound_context *,int *);
 int ssx3_sound_gameplay_events_guard(struct ssx3_native_sound_context *,int *);
@@ -36,16 +35,13 @@ int ssx3_sound_gameplay_scene18_announcement(struct ssx3_native_sound_context *,
 int ssx3_sound_gameplay_events_begin_tail(struct ssx3_native_sound_context *,int *);
 int ssx3_sound_gameplay_events_snapshot(struct ssx3_native_sound_context *,struct ssx3_native_gameplay_state *);
 void ssx3_sound_gameplay_events_initialize(struct ssx3_sound_gameplay_events *);
-int ssx3_sound_gameplay_event(struct ssx3_native_sound_context *,int32_t,int *);
 int ssx3_sound_gameplay_events_status(struct ssx3_native_sound_context *,int *);
-int ssx3_sound_gameplay_events_abort(struct ssx3_native_sound_context *,int *);
 int ssx3_sound_gameplay_events_cancel(struct ssx3_native_sound_context *,int *);
 int ssx3_sound_gameplay_transition_clock_cancel(struct ssx3_native_sound_context *,int *);
 int ssx3_sound_gameplay_transition_announcement(struct ssx3_native_sound_context *,int32_t,int *);
 int ssx3_sound_gameplay_events_abort_continue(struct ssx3_native_sound_context *,struct ssx3_sound_cancel_outcome *);
 int ssx3_sound_gameplay_events_cancel_continue(struct ssx3_native_sound_context *,struct ssx3_sound_cancel_outcome *);
 int ssx3_sound_gameplay_prepare_course_abort_continue(struct ssx3_native_sound_context *,struct ssx3_sound_cancel_outcome *);
-int ssx3_sound_gameplay_event_continue(struct ssx3_native_sound_context *,int32_t,struct ssx3_sound_cancel_outcome *);
 int ssx3_sound_gameplay_event_owned_continue(struct ssx3_native_sound_context *,const void *,int32_t,int *,struct ssx3_sound_cancel_outcome *);
 int ssx3_sound_gameplay_events_abort_owned_continue(struct ssx3_native_sound_context *,const void *,struct ssx3_sound_cancel_outcome *);
 #endif

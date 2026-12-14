@@ -142,10 +142,6 @@ static int cleanup_entry(struct ssx3_script_sound_effects *owner,size_t id,unsig
 }
 int ssx3_script_sound_effects_release_mode1_continue(struct ssx3_script_sound_effects *owner,size_t id,int *done)
 {return cleanup_entry(owner,id,1,done);}
-int ssx3_script_sound_effects_release_mode1(struct ssx3_script_sound_effects *owner,size_t id,int *error)
-{
- if(!error)return 0;int done=0;*error=ssx3_script_sound_effects_release_mode1_continue(owner,id,&done);return done&&!*error;
-}
 int ssx3_script_sound_effects_destroy_entry_continue(struct ssx3_script_sound_effects *owner,size_t id,int *done)
 {return cleanup_entry(owner,id,2,done);}
 int ssx3_script_sound_effects_destroy_entry(struct ssx3_script_sound_effects *owner,size_t id,int *error)

@@ -70,11 +70,9 @@ int ssx3_world_audio_group_add(struct ssx3_world_audio_group_owner *,unsigned li
 int ssx3_world_audio_group_abort_add(struct ssx3_world_audio_group_owner *,unsigned listener,int *consumed);
 int ssx3_world_audio_group_play(struct ssx3_world_audio_group_owner *,unsigned listener,unsigned profile,unsigned cue_kind);
 int ssx3_world_audio_group_stop_action(struct ssx3_world_audio_group_owner *,unsigned listener);
-int ssx3_world_audio_group_abort_play(struct ssx3_world_audio_group_owner *,unsigned listener,int *consumed);
 int ssx3_world_audio_group_remove(struct ssx3_world_audio_group_owner *,int32_t handle,float seconds);
 int ssx3_world_audio_group_set_volume(struct ssx3_world_audio_group_owner *,int32_t handle,int32_t volume);
 int ssx3_world_audio_group_update(struct ssx3_world_audio_group_owner *,unsigned listener);
-int ssx3_world_audio_group_close(struct ssx3_world_audio_group_owner **);
 int ssx3_world_audio_group_quiesce(struct ssx3_world_audio_group_owner *,int *consumed);
 int ssx3_world_audio_group_abort_add_continue(struct ssx3_world_audio_group_owner *,unsigned,struct ssx3_sound_cancel_outcome *);
 int ssx3_world_audio_group_abort_play_continue(struct ssx3_world_audio_group_owner *,unsigned,struct ssx3_sound_cancel_outcome *);

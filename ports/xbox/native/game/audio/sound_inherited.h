@@ -102,7 +102,6 @@ struct ssx3_sound_inherited {
  * real derived constructors before publishing itself. Partial ownership is
  * retained on errors. The enclosing high-level allocation is source-zeroed. */
 int ssx3_sound_inherited_construct(struct ssx3_sound_inherited *,struct ssx3_sound_inherited_publication *,struct ssx3_script_sound_registry *,struct ssx3_audio_voice_pool *,struct ssx3_audio_bank_notifications *,size_t effect_count);
-int ssx3_sound_inherited_close(struct ssx3_sound_inherited *);
 int ssx3_sound_inherited_close_continue(struct ssx3_sound_inherited *,struct ssx3_sound_cancel_outcome *);
 /* FF260/FF2D0/FE3F0: physical cell lookup precedes the native target
  * operation. Outcome preserves real committed flag/backend mutation on error. */
@@ -143,6 +142,5 @@ int ssx3_sound_inherited_fade_bank(struct ssx3_sound_inherited *,int32_t,float,u
 int ssx3_sound_inherited_stop_effect_monitor(struct ssx3_sound_inherited *,int32_t);
 int ssx3_sound_inherited_pause_scan_continue(struct ssx3_sound_inherited *,int,struct ssx3_sound_cancel_outcome *);
 int ssx3_sound_inherited_pause_scan(struct ssx3_sound_inherited *,int,int *);
-int ssx3_sound_inherited_pause_cancel(struct ssx3_sound_inherited *,int *);
 int ssx3_sound_inherited_pause_cancel_continue(struct ssx3_sound_inherited *,struct ssx3_sound_cancel_outcome *);
 #endif

@@ -69,12 +69,8 @@ int ssx3_native_game_audio_stop_music_continue(struct ssx3_native_game_audio *,i
 int ssx3_native_game_audio_stop_music_owned_continue(struct ssx3_native_game_audio *,const void *,int *,int *);
 int ssx3_native_game_audio_stop_music_owned_outcome_continue(struct ssx3_native_game_audio *,const void *,int *,struct ssx3_sound_cancel_outcome *);
 int ssx3_native_game_audio_stop_music(struct ssx3_native_game_audio *,int *native_error);
-int ssx3_native_game_audio_stop_music_abort(struct ssx3_native_game_audio *,int *consumed);
-int ssx3_native_game_audio_stop_music_abort_continue(struct ssx3_native_game_audio *,struct ssx3_sound_cancel_outcome *);
 int ssx3_native_game_audio_stop_music_owned_abort_continue(struct ssx3_native_game_audio *,const void *,struct ssx3_sound_cancel_outcome *);
 int ssx3_native_game_audio_map_enter_gameplay(struct ssx3_native_game_audio *,const void *owner,int *native_error);
-int ssx3_native_game_audio_map_leave_gameplay(struct ssx3_native_game_audio *,const void *owner,int *native_error);
-int ssx3_native_game_audio_map_retire_gameplay(struct ssx3_native_game_audio *,const void *owner,int *consumed,int *native_error);
 int ssx3_native_game_audio_map_retire_gameplay_continue(struct ssx3_native_game_audio *,const void *,struct ssx3_sound_cancel_outcome *);
 int ssx3_native_game_audio_map_enter(struct ssx3_native_game_audio *,int *native_error);
 int ssx3_native_game_audio_map_leave(struct ssx3_native_game_audio *,int *native_error);

@@ -34,13 +34,6 @@ int ssx3_audio_output_owner_attach(struct ssx3_audio_output_owner *o,struct ssx3
 }
 struct ssx3_audio_channel_actor *ssx3_audio_output_owner_prepared_actor(struct ssx3_audio_output_owner *o)
 {return o&&!o->closing?o->actor:NULL;}
-int ssx3_audio_output_owner_open(struct ssx3_audio_output_owner **out,struct ssx3_native_audio_engine *engine,struct ssx3_audio_buffers *buffers,struct ssx3_audio_voice_process_state *process)
-{
- if(!engine||!buffers)return EINVAL;int error=ssx3_audio_output_owner_prepare(out,process);
- if(!error)error=ssx3_audio_output_owner_attach(*out,engine,buffers);
- if(!error)error=ssx3_native_audio_actor_finish_default((*out)->actor);
- return error;
-}
 int ssx3_audio_output_owner_service(struct ssx3_audio_output_owner *o,uint32_t cursor)
 {
  if(!o||!o->ready||o->closing||!o->actor||!o->ring||!o->events.items)return EINVAL;

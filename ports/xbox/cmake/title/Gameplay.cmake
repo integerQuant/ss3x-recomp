@@ -119,7 +119,6 @@ set(gameplay_module
   "${SSX3_NATIVE_GAME_DIR}/gameplay/gameplay_sky.c"
   "${SSX3_NATIVE_GAME_DIR}/gameplay/course_requests.c"
   "${SSX3_NATIVE_GAME_DIR}/gameplay/gameplay_views.c"
-  "${SSX3_NATIVE_GAME_DIR}/gameplay/gameplay_replay_view.c"
 )
 
 set(camera

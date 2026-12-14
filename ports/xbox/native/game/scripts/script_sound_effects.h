@@ -38,7 +38,6 @@ int ssx3_script_sound_effects_reset(struct ssx3_script_sound_effects *,size_t id
 int ssx3_script_sound_effects_reset_continue(struct ssx3_script_sound_effects *,size_t,int *);
 /* Fresh FD940 admission only: existing/linked entries return EBUSY; the
  * full original reconfiguration caller remains outside this component. */
-int ssx3_script_sound_effects_release_mode1(struct ssx3_script_sound_effects *,size_t,int *);
 int ssx3_script_sound_effects_release_mode1_continue(struct ssx3_script_sound_effects *,size_t,int *);
 int ssx3_script_sound_effects_prepare_mode1(struct ssx3_script_sound_effects *,size_t,size_t);
 int ssx3_script_sound_effects_destroy_entry(struct ssx3_script_sound_effects *,size_t id,int *native_error);

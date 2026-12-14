@@ -528,8 +528,6 @@ int ssx3_gameplay_course_restart_finish_sound_owned_continue(struct ssx3_native_
  if(e&&*retained&&!out->pending&&!out->operation_error&&!out->cleanup_error){out->operation_error=e;g->course_restart.retirement.operation_error=e;}
  if(e&&*retained&&!out->pending&&!g->course_restart.error)g->course_restart.error=out->operation_error?out->operation_error:out->cleanup_error?out->cleanup_error:e;return e;
 }
-int ssx3_gameplay_course_restart_finish_sound(struct ssx3_native_gameplay_state *g)
-{int retained=0;struct ssx3_sound_cancel_outcome out={0};int e=ssx3_gameplay_course_restart_finish_sound_owned_continue(g,g,&retained,&out);return out.completed&&out.operation_error?out.operation_error:e;}
 
 static void state_thirteen_release_fields(struct ssx3_native_gameplay_state *g);
 int ssx3_gameplay_state_enter_one(struct ssx3_native_gameplay_state *g)

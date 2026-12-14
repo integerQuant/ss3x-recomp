@@ -142,5 +142,3 @@ int ssx3_world_crowd_close_continue(struct ssx3_world_crowd_config *owner,struct
  *out=owner->close_out;out->completed=1;memset(owner,0,sizeof *owner);owner->actor=actor;
  unlock=ssx3_native_audio_actor_unlock(actor);if(unlock&&!out->cleanup_error)out->cleanup_error=unlock;return out->cleanup_error;
 }
-int ssx3_world_crowd_close(struct ssx3_world_crowd_config *owner)
-{struct ssx3_sound_cancel_outcome out={0};return ssx3_world_crowd_close_continue(owner,&out);}

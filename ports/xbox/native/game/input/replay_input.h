@@ -12,7 +12,6 @@ struct ssx3_native_replay_input {
  _Atomic(uint64_t) row_sequence[30],row_begin_ns[30],row_end_ns[30],row_deadline_ns[30],published_sequence,read_sequence;
  _Atomic(unsigned) row_timed[30];
 };
-int ssx3_native_replay_input_init(struct ssx3_native_replay_input *,struct ssx3_native_replay_cell (*)[4],struct ssx3_native_controller *const *,size_t,struct ssx3_native_input_calibration [24]);
 int ssx3_native_replay_input_init_checked(struct ssx3_native_replay_input *,struct ssx3_native_replay_cell (*)[4],struct ssx3_native_controller *const *,size_t,struct ssx3_native_input_calibration [24]);
 int ssx3_native_replay_input_close(struct ssx3_native_replay_input *);
 struct ssx3_native_replay_batch {struct ssx3_native_controller_state state[4];struct ssx3_native_controller_result result[4];uint64_t observation_begin_ns,observation_end_ns,deadline_ns;unsigned completed;int okay,observation_error;};
@@ -22,7 +21,6 @@ struct ssx3_native_replay_batch {struct ssx3_native_controller_state state[4];st
  * that release, consumers cannot advance into the pending row. */
 void ssx3_native_replay_input_capture_raw(struct ssx3_native_replay_input *,struct ssx3_native_replay_batch *);
 int ssx3_native_replay_input_capture_finish(struct ssx3_native_replay_input *,const struct ssx3_native_replay_batch *,struct ssx3_native_controller_result *);
-int ssx3_native_replay_input_capture(struct ssx3_native_replay_input *,struct ssx3_native_controller_result *);
 int ssx3_native_replay_input_next_row_end(const struct ssx3_native_replay_input *,uint64_t *);
 int ssx3_native_replay_input_advance(struct ssx3_native_replay_input *);
 uint32_t ssx3_native_replay_input_select_latest(struct ssx3_native_replay_input *);

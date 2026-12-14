@@ -12,11 +12,13 @@ saves, installed title, recovery archives and unrelated sky notes. Local commits
 Main owns [repository cleanup](../knowledge/Port%20backlog.md#repository-organization).
 The [source map](../knowledge/Architecture.md#code-map) uses subsystem
 paths without a `native_` filename prefix. Apply local Windows edits by
-following the renamed paths. Targets, package entry points and C interfaces
-stay unchanged. The diagnostics scripts import `resource_monitor.py`.
+following the renamed paths. Targets and package entry points stay unchanged.
+The diagnostics scripts import `resource_monitor.py`.
 See the [build checks](../knowledge/Work%20checklist.md#baseline-and-integration).
-Windows verification remains with the Windows agent. Main continues the
-review of remaining audio and Replay interfaces.
+Windows verification remains with the Windows agent. Main retired unused
+audio and Replay interfaces. Next, review the remaining voice controls
+and hardware streaming operations against the unfinished audio work in
+[the backlog](../knowledge/Port%20backlog.md#repository-organization).
 
 ## Windows deployment
 

@@ -77,7 +77,7 @@ See [native installation](Native%20installation.md) for usage and evidence limit
 - [x] B0c — Remove unused private helpers in abort text, sound cancellation and the mission probe. The two Linux game objects retain identical instructions and relocation records.
 - [x] B0d — Retire five unused [graphics modules](Graphics%20presentation.md#ownership). All 1,045 retained game sources kept their order. Both Linux targets linked with identical loaded sections apart from build IDs.
 - [x] B0e — Retire four [frontend audio modules](Runtime%20and%20startup.md#frontend-audio). The shared decoder retains its instrument definitions. Both platform settings preserve the 1,041 remaining sources in order. Linux title and harness builds match the loaded sections before both removals, excluding build IDs.
-- [ ] B0f — Continue the [unused interface review](Port%20backlog.md#repository-organization) in audio and Replay.
+- [x] B0f — Retire 89 audio and 16 Replay functions, including six unused modules. Both platform settings preserve the order of 1,039 game sources. Linux title, lifecycle and audio builds passed. Inlining changed and all three code sections shrank. No runtime or Windows verification. [Remaining review](Port%20backlog.md#repository-organization).
 - [x] B0g — Organize game files by subsystem and remove the `native_` filename prefix. Source order and all 69 shader binaries match. Linux title and harness loaded sections match apart from build IDs. Standalone targets built and the five build-tool tests passed. Windows verification remains open.
 
 - [x] B1 — Canonical runtime, harness and tooling preserved in Git.

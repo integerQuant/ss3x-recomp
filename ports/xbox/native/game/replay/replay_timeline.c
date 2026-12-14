@@ -129,11 +129,6 @@ int ssx3_native_replay_seek_abort_continue(struct ssx3_native_replay_seek *o,str
  *out=o->cancel;error=seek_finish(o);if(error){o->cancel_running=0;return error;}out->completed=1;return out->cleanup_error;
 pending:o->cancel_running=0;*out=o->cancel;return error?error:EBUSY;
 }
-int ssx3_native_replay_seek_abort(struct ssx3_native_replay_seek *o,int *done)
-{
- if(!done)return EINVAL;*done=0;struct ssx3_sound_cancel_outcome out={0};int error=ssx3_native_replay_seek_abort_continue(o,&out);
- *done=out.completed;return out.completed?(out.operation_error?out.operation_error:out.cleanup_error):error;
-}
 static int timeline_error(struct ssx3_native_replay_timeline *o,int e)
 {if(!o->error&&(o->seek.error||o->saved.error||o->camera.error||o->game->process->frontend->audio->owner->chartune.error||o->game->process->frontend->audio->owner->ui_event_error||o->game->process->frontend->audio->stop_resume_error||(e!=EBUSY&&e!=EAGAIN)))o->error=e;return e;}
 static int timeline_ready(struct ssx3_native_replay *r,struct ssx3_native_gameplay_state *g)
@@ -338,8 +333,6 @@ int ssx3_native_replay_controls_abort_continue(struct ssx3_native_replay *r,stru
  if(r->timeline){if(r->timeline->game!=g||(r->timeline->kind!=5&&r->timeline->kind!=6))return EBUSY;return ssx3_native_replay_timeline_abort_continue(r,out);}
  if(r->control_exit_pending)return EBUSY;out->completed=1;return 0;
 }
-int ssx3_native_replay_controls_abort(struct ssx3_native_replay *r,struct ssx3_native_gameplay_state *g,int *done)
-{if(!done)return EINVAL;*done=0;struct ssx3_sound_cancel_outcome out={0};int e=ssx3_native_replay_controls_abort_continue(r,g,&out);*done=out.completed;return out.operation_error?out.operation_error:e;}
 int ssx3_native_replay_controls_exit_complete(struct ssx3_native_replay *r)
 {if(!r||!r->constructed||!r->control_exit_pending)return EINVAL;if(r->timeline)return EBUSY;r->control_exit_pending=0;r->reset_608=8;return 0;}
 int ssx3_native_replay_paused_views(struct ssx3_native_replay *r,struct ssx3_native_gameplay_state *g)
@@ -552,5 +545,3 @@ int ssx3_native_replay_timeline_abort_continue(struct ssx3_native_replay *r,stru
  struct ssx3_sound_cancel_outcome result=o->cancel;e=timeline_finish(r);if(e)return timeline_abort_wait(o,out,e);
  *out=result;out->completed=1;return out->cleanup_error;
 }
-int ssx3_native_replay_timeline_abort(struct ssx3_native_replay *r,int *done)
-{if(!done)return EINVAL;*done=0;struct ssx3_sound_cancel_outcome out={0};int e=ssx3_native_replay_timeline_abort_continue(r,&out);*done=out.completed;return out.operation_error?out.operation_error:e;}

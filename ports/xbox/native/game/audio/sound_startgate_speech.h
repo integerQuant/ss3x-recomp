@@ -8,6 +8,5 @@ struct ssx3_native_sound_context;
 int ssx3_sound_startgate_session_speech(struct ssx3_native_sound_context *,int *completed);
 /* Native fatal cleanup of the 118930 continuation. Accepted speech effects
  * remain owned by the normal scheduler, voice, monitor and timer owners. */
-int ssx3_sound_startgate_session_speech_cancel(struct ssx3_native_sound_context *,int *completed);
 int ssx3_sound_startgate_session_speech_cancel_continue(struct ssx3_native_sound_context *,struct ssx3_sound_cancel_outcome *);
 #endif
