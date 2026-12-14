@@ -68,7 +68,7 @@ struct ssx3_native_gpu_window_state {
  * Positive window ACK releases MAIN lease, enabling producer ACKABLE then ACK;
  * ACK queues real MAIN RETIRE, not cleanup success or presentation permission.
  *
- * All non-producer methods require actual Linux MAIN and creator pthread.
+ * All non-producer methods require registered MAIN and creator pthread.
  * Each producer holds at most ONE simultaneous result lease per job, leaving
  * a real queue view slot for the service MAIN lease; options require >=2.
  * Producer wrappers below preserve X03 actual endpoint/thread/slot validation;
@@ -102,6 +102,8 @@ ssx3_graphics_jobs_outcome ssx3_host_native_gpu_window_result_release(
  ssx3_host_native_gpu_window *,ssx3_graphics_job_result_view *);
 struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_import_initial(
  ssx3_host_native_gpu_window *,uint64_t,uint64_t,uint32_t,const void *,size_t);
+struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_source_pump(
+ ssx3_host_native_gpu_window *,struct ssx3_native_gpu_window_progress *);
 struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_pump(
  ssx3_host_native_gpu_window *,struct ssx3_native_gpu_window_progress *);
 /* Opt in before the applied close: the owning process joins producers before

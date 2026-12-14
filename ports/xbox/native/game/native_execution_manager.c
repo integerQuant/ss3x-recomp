@@ -1,4 +1,5 @@
 #define _GNU_SOURCE
+#include "host_condition.h"
 #include "native_execution_manager.h"
 #include "native_fixed_clock.h"
 #include "host_frame_profile.h"
@@ -35,9 +36,9 @@ static void source_work_signal(struct ssx3_native_execution_manager *m)
 static int source_wait(struct ssx3_native_execution_manager *m,pthread_cond_t *condition)
 {
  if(!pthread_equal(m->source_thread,pthread_self()))return pthread_cond_wait(condition,&m->mutex);
- struct timespec deadline;if(clock_gettime(CLOCK_REALTIME,&deadline))return errno;
+ struct timespec deadline;int clock_error=ssx3_host_monotonic(&deadline);if(clock_error)return clock_error;
  deadline.tv_nsec+=1000000;if(deadline.tv_nsec>=1000000000){++deadline.tv_sec;deadline.tv_nsec-=1000000000;}
- int e=pthread_cond_timedwait(condition,&m->mutex,&deadline);
+ int e=ssx3_host_condition_wait_until(condition,&m->mutex,&deadline);
  if(e&&e!=ETIMEDOUT)return e;
  source_unlock(m);int native=0;int ok=ssx3_native_actor_service_current(&native);source_lock(m);
  return ok?0:native?native:EIO;
@@ -114,8 +115,8 @@ int ssx3_native_execution_manager_open(struct ssx3_native_execution_manager **ou
  if(frequency<=0||frequency>1000){*error=EINVAL;return 0;}
  struct ssx3_native_execution_manager *m=calloc(1,sizeof *m);if(!m){*error=ENOMEM;return 0;}
  m->timers=timers;m->engine=engine;m->source_thread=pthread_self();atomic_init(&m->stop_timer,0);atomic_init(&m->stop_worker,0);
- int e=pthread_mutex_init(&m->mutex,NULL);if(e)goto fail_alloc;e=pthread_cond_init(&m->work,NULL);if(e)goto fail_mutex;
- e=pthread_cond_init(&m->ack,NULL);if(e)goto fail_work;e=pthread_create(&m->thread,NULL,task_worker,m);if(e)goto fail_ack;
+ int e=pthread_mutex_init(&m->mutex,NULL);if(e)goto fail_alloc;e=ssx3_host_condition_init(&m->work);if(e)goto fail_mutex;
+ e=ssx3_host_condition_init(&m->ack);if(e)goto fail_work;e=pthread_create(&m->thread,NULL,task_worker,m);if(e)goto fail_ack;
  source_lock(m);while(!m->ready){e=source_wait(m,&m->ack);if(e)break;}if(!e)e=m->error;source_unlock(m);
  if(e)goto fail_thread;
  uint64_t now;e=ssx3_native_fixed_clock_now(&now);if(!e)e=ssx3_native_fixed_clock_start(&m->clock,now,(uint32_t)frequency,1);if(e)goto fail_thread;
@@ -228,7 +229,7 @@ int ssx3_native_execution_manager_wait_until(struct ssx3_native_execution_manage
   uint64_t seconds=wake/UINT64_C(1000000000);time_t sec=(time_t)seconds;
   if(sec<0||(uint64_t)sec!=seconds){*error=EOVERFLOW;source_unlock(m);return 0;}
   struct timespec until={sec,(long)(wake%UINT64_C(1000000000))};
-  e=pthread_cond_clockwait(&m->ack,&m->mutex,CLOCK_MONOTONIC,&until);
+  e=ssx3_host_condition_wait_until(&m->ack,&m->mutex,&until);
   if(e&&e!=ETIMEDOUT){*error=e;source_unlock(m);return 0;}
   source_unlock(m);int native=0;int ok=ssx3_native_actor_service_current(&native);source_lock(m);
   if(!ok){*error=native?native:EIO;source_unlock(m);return 0;}

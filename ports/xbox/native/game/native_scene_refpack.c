@@ -36,8 +36,8 @@ enum ssx3_scene_expand_status ssx3_scene_refpack_allocation(const void *data,siz
  if(!data || !allocation)return SSX3_SCENE_EXPAND_INVALID;
  size_t tokens=0;return header(data,size,allocation,&tokens);
 }
-enum ssx3_scene_expand_status ssx3_scene_refpack_decode(const void *data,size_t size,
- void *destination,size_t capacity,size_t *written)
+static enum ssx3_scene_expand_status decode(const void *data,size_t size,
+ void *destination,size_t capacity,size_t *written,int exact)
 {
  if(!data || !destination || !written)return SSX3_SCENE_EXPAND_INVALID;
  const unsigned char *src=data;unsigned char *dst=destination;
@@ -60,7 +60,10 @@ enum ssx3_scene_expand_status ssx3_scene_refpack_decode(const void *data,size_t 
   } else literal=c<0xfc?((c&0x1fu)<<2)+4:c&3u;
   if(literal>size-in || literal>capacity-out)return SSX3_SCENE_EXPAND_INVALID;
   memcpy(dst+out,src+in,literal);in+=literal;out+=literal;
-  if(c>=0xfc) {*written=out;return SSX3_SCENE_EXPAND_OK;}
+  if(c>=0xfc) {
+   if(exact&&(in!=size||out!=allocation))return SSX3_SCENE_EXPAND_INVALID;
+   *written=out;return SSX3_SCENE_EXPAND_OK;
+  }
   if(match) {
    if(distance>out || match>capacity-out)return SSX3_SCENE_EXPAND_INVALID;
    for(size_t k=0;k<match;++k){dst[out]=dst[out-distance];++out;}
@@ -68,3 +71,9 @@ enum ssx3_scene_expand_status ssx3_scene_refpack_decode(const void *data,size_t 
  }
  return SSX3_SCENE_EXPAND_INVALID;
 }
+enum ssx3_scene_expand_status ssx3_scene_refpack_decode(const void *data,size_t size,
+ void *destination,size_t capacity,size_t *written)
+{return decode(data,size,destination,capacity,written,0);}
+enum ssx3_scene_expand_status ssx3_scene_refpack_decode_exact(const void *data,size_t size,
+ void *destination,size_t capacity,size_t *written)
+{return decode(data,size,destination,capacity,written,1);}

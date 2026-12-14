@@ -1,4 +1,5 @@
 #define _POSIX_C_SOURCE 200809L
+#include "host_aligned.h"
 #include "native_strm_owner.h"
 #include "native_scene_backing.h"
 #include <errno.h>
@@ -110,8 +111,9 @@ int ssx3_native_strm_parse(struct ssx3_native_strm *owner,bool *stop)
 int ssx3_native_strm_fill(struct ssx3_native_strm *owner)
 {
  if(!owner)return EINVAL;
+ int error;
 retry:
- int error=pthread_mutex_lock(&owner->lock);if(error)return error;
+ error=pthread_mutex_lock(&owner->lock);if(error)return error;
  if(owner->stopping||owner->retirement_kind||owner->active||owner->orphan){pthread_mutex_unlock(&owner->lock);return EBUSY;}
  if(owner->native_error){error=owner->native_error;pthread_mutex_unlock(&owner->lock);return error;}
  if(owner->current_file&&owner->current_file->canceled){
@@ -360,16 +362,16 @@ int ssx3_native_strm_open(struct ssx3_native_strm **out,struct ssx3_native_file_
  if(!out||*out||!channel||ring_size<0x1800||ring_size>INT32_MAX||file_capacity<2||file_capacity>256||!routes||!route_count||route_count>16||!output_count||output_count>route_count)return EINVAL;
  for(unsigned i=0;i<route_count;i++)if((routes[i].target<1&&routes[i].target!=-1&&routes[i].target!=-2)||routes[i].target>(int)output_count)return EINVAL;
  struct ssx3_native_strm *owner=calloc(1,sizeof(*owner));if(!owner)return ENOMEM;
- void *memory=NULL;int error=posix_memalign(&memory,128,ring_size);
+ void *memory=NULL;int error=ssx3_host_allocate_128(&memory,ring_size);
  if(error){free(owner);return error;}
  pthread_mutexattr_t attr;error=pthread_mutexattr_init(&attr);
- if(error){free(memory);free(owner);return error;}
+ if(error){ssx3_host_release_128(memory);free(owner);return error;}
  error=pthread_mutexattr_settype(&attr,PTHREAD_MUTEX_RECURSIVE);
  if(!error)error=pthread_mutex_init(&owner->lock,&attr);
  pthread_mutexattr_destroy(&attr);
- if(error){free(memory);free(owner);return error;}
+ if(error){ssx3_host_release_128(memory);free(owner);return error;}
  error=pthread_cond_init(&owner->changed,NULL);
- if(error){pthread_mutex_destroy(&owner->lock);free(memory);free(owner);return error;}
+ if(error){pthread_mutex_destroy(&owner->lock);ssx3_host_release_128(memory);free(owner);return error;}
  atomic_init(&owner->cleanup_error,0);owner->channel=channel;owner->ring=memory;owner->ring_size=ring_size;
  owner->file_capacity=file_capacity;owner->route_count=route_count;owner->output_count=output_count;
  /* 177B5F compares the admitted file-slot count (2..256), so only the
@@ -514,7 +516,7 @@ int ssx3_native_strm_close_continue(struct ssx3_native_strm **pointer,struct ssx
  error=pthread_mutex_destroy(&owner->lock);if(error){cleanup_failure(owner,error);out->cleanup_error=owner->cleanup_error;return error;}
  struct ssx3_native_strm_file_entry *entry=owner->first_file;
  while(entry){struct ssx3_native_strm_file_entry *next=entry->next;ssx3_scene_backing_release(&entry->memory);free(entry->path);free(entry);entry=next;}
- free(owner->open_path);free(owner->ring);free(owner);*pointer=NULL;out->completed=1;out->pending_io=0;return out->cleanup_error;
+ free(owner->open_path);ssx3_host_release_128(owner->ring);free(owner);*pointer=NULL;out->completed=1;out->pending_io=0;return out->cleanup_error;
 }
 int ssx3_native_strm_close_attempt(struct ssx3_native_strm **pointer,struct ssx3_native_file_result *result,bool *pending)
 {

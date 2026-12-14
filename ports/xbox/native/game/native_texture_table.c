@@ -1,4 +1,5 @@
 #include "native_texture_table.h"
+#include "host_art.h"
 #include "native_renderer_source.h"
 #include <errno.h>
 #include "native_graphics_owner.h"
@@ -59,7 +60,7 @@ static enum ssx3_vk_status allocate_record(struct ssx3_renderer *r,int32_t desir
 static int texture_create_rgba(struct ssx3_renderer *r,int32_t desired,
  uint32_t width,uint32_t height,uint32_t levels,enum ssx3_game_texture_kind kind,VkImageUsageFlags usage,
  const struct ssx3_vk_image_level *pixels,int32_t *result_id,struct ssx3_texture_load_outcome *outcome,
- enum ssx3_texture_source_mode source_mode,uint32_t storage_width)
+ enum ssx3_texture_source_mode source_mode,uint32_t storage_width,uint32_t storage_height)
 {
  if(outcome)*outcome=(struct ssx3_texture_load_outcome){.decode=SSX3_IMAGE_DECODED,.native_status=SSX3_VK_ARGUMENT};
  if(!r||!result_id||!width||!height||!levels||levels>14||kind<SSX3_GAME_TEXTURE_RGBA8||kind>SSX3_GAME_TEXTURE_YUY2||r->native_error)return 0;
@@ -70,7 +71,7 @@ static int texture_create_rgba(struct ssx3_renderer *r,int32_t desired,
  texture->source_mode=source_mode;
  r->textures.live[*result_id]=1;
  struct ssx3_native_image_call q={.operation=SSX3_IMAGE_CREATE,.texture_slot=&texture->image,
-  .width=storage_width,.height=height,.levels=levels,.usage=usage,.upload_levels=pixels,.status=SSX3_VK_NOT_READY};
+  .width=storage_width,.height=storage_height,.levels=levels,.usage=usage,.upload_levels=pixels,.status=SSX3_VK_NOT_READY};
  ssx3_native_graphics_outcome service=ssx3_startup_native_graphics_image_call(r->graphics->producer,&q);
  if(outcome){outcome->service=service;outcome->native_status=q.status;outcome->native_error=q.native_error;}
  if(service.code==SSX3_NATIVE_GRAPHICS_OK&&q.status==SSX3_VK_OK)return 1;
@@ -82,7 +83,7 @@ static int texture_create_rgba_source(struct ssx3_renderer *r,int32_t desired,
  const struct ssx3_vk_image_level *pixels,int32_t *result_id,struct ssx3_texture_load_outcome *outcome)
 {
  return texture_create_rgba(r,desired,width,height,levels,kind,usage,pixels,result_id,outcome,
-                            SSX3_TEXTURE_SOURCE_UNESTABLISHED,width);
+                            SSX3_TEXTURE_SOURCE_UNESTABLISHED,width,height);
 }
 /* Movie frames have real RGBA storage at their full display dimensions.
  * The image owner remains attached for upload at the actual bind/consume. */
@@ -93,7 +94,7 @@ int ssx3_renderer_texture_create_movie(struct ssx3_renderer *r,
  if(!r||!owner||!result_id||!width||(width&1u)||!height||!ssx3_renderer_is_source(r))return 0;
  *result_id=-1;
  int ok=texture_create_rgba(r,-1,width,height,1,SSX3_GAME_TEXTURE_RGBA8,
-  VK_IMAGE_USAGE_SAMPLED_BIT,NULL,result_id,outcome,SSX3_TEXTURE_SOURCE_BORROWED,width);
+  VK_IMAGE_USAGE_SAMPLED_BIT,NULL,result_id,outcome,SSX3_TEXTURE_SOURCE_BORROWED,width,height);
  /* Publication can precede a native upload/wait error. The exact allocated
   * record still belongs to this movie and must be retired by its close. */
  if(*result_id>=0)r->textures.entry[*result_id]->movie_image=owner;
@@ -107,7 +108,7 @@ static int texture_load_decoded_source(struct ssx3_renderer *r,int32_t desired,
 {
  int32_t allocated=-1;
  int ok=texture_create_rgba(r,desired,image->width,image->height,image->level_count,image->kind,
-  VK_IMAGE_USAGE_SAMPLED_BIT,image->levels,&allocated,outcome,mode,image->width);
+  VK_IMAGE_USAGE_SAMPLED_BIT,image->levels,&allocated,outcome,mode,image->levels[0].width,image->levels[0].height);
  *result_id=allocated;
  if(allocated>=0){struct ssx3_game_texture *texture=r->textures.entry[allocated];
   texture->sample=(struct ssx3_player_texture_sample_data){image->sample_pixels,image->sample_bytes,image->width,image->height,image->kind};
@@ -347,13 +348,25 @@ static void load_packed_on_source(void *context)
 }
 static int texture_load_packed(struct ssx3_renderer *renderer,int32_t desired,
  enum ssx3_texture_source_mode mode,const void *bytes,size_t size,int32_t *result_id,
- int32_t *publication,struct ssx3_texture_load_outcome *outcome)
+ int32_t *publication,struct ssx3_texture_load_outcome *outcome,
+ const char *group,const char *slot,const char *digest,char pixels[65])
 {
+ if(pixels)pixels[0]=0;
  if(!renderer||!result_id)return 0;*result_id=-1;
  struct ssx3_decoded_image image={0};
  enum ssx3_image_decode_result decoded=mode==SSX3_TEXTURE_SOURCE_OWNED?
   ssx3_native_texture_decode(&image,bytes,size):SSX3_IMAGE_DECODE_ARGUMENT;
  if(outcome)*outcome=(struct ssx3_texture_load_outcome){.decode=decoded};
+ if(digest&&decoded==SSX3_IMAGE_DECODED&&image.level_count==1&&image.kind!=SSX3_GAME_TEXTURE_YUY2){
+  unsigned factor;
+  unsigned char *rgba=ssx3_host_remix_png(group,slot,digest,image.width,image.height,&factor);
+  if(rgba){
+   uint32_t w=image.width*factor,h=image.height*factor;
+   if(pixels)ssx3_host_remix_digest(rgba,(size_t)w*h*4,pixels);
+   free((void *)image.levels[0].rgba);
+   image.levels[0]=(struct ssx3_vk_image_level){.rgba=rgba,.width=w,.height=h,.bytes=(size_t)w*h*4,.row_stride=(size_t)w*4};
+  }
+ }
  struct packed_source_call call={.renderer=renderer,.image=&image,.desired=desired,
   .result_id=result_id,.publication=publication,.mode=mode,.decoded=decoded,.outcome=outcome};
  int error=0,joined=ssx3_renderer_source_call(renderer,load_packed_on_source,&call,&error);
@@ -370,13 +383,19 @@ static int texture_load_packed(struct ssx3_renderer *renderer,int32_t desired,
 int ssx3_renderer_texture_load_packed(struct ssx3_renderer *renderer,int32_t desired,
  enum ssx3_texture_source_mode mode,const void *bytes,size_t size,int32_t *result_id,
  struct ssx3_texture_load_outcome *outcome)
-{return texture_load_packed(renderer,desired,mode,bytes,size,result_id,NULL,outcome);}
+{return texture_load_packed(renderer,desired,mode,bytes,size,result_id,NULL,outcome,NULL,NULL,NULL,NULL);}
+int ssx3_renderer_texture_load_art(struct ssx3_renderer *renderer,int32_t desired,
+ const void *bytes,size_t size,int32_t *result_id,struct ssx3_texture_load_outcome *outcome,
+ const char *group,const char *slot,const char *digest,char pixels[65])
+{
+ return texture_load_packed(renderer,desired,SSX3_TEXTURE_SOURCE_OWNED,bytes,size,result_id,NULL,outcome,group,slot,digest,pixels);
+}
 int ssx3_renderer_texture_load_packed_publish(struct ssx3_renderer *renderer,int32_t desired,
  enum ssx3_texture_source_mode mode,const void *bytes,size_t size,int32_t *result_id,
  int32_t *publication,struct ssx3_texture_load_outcome *outcome)
 {
  if(!publication)return 0;
- return texture_load_packed(renderer,desired,mode,bytes,size,result_id,publication,outcome);
+ return texture_load_packed(renderer,desired,mode,bytes,size,result_id,publication,outcome,NULL,NULL,NULL,NULL);
 }
 static void reset_marks_on_source(void *context)
 {texture_marks_reset_source(context);}

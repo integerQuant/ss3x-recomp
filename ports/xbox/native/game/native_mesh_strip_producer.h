@@ -10,6 +10,8 @@ struct ssx3_mesh_strip_input {
  const float *uv_offset; /* optional two floats; otherwise process zero */
  uint32_t group_id;
  int32_t selection;
+ const float (*sample)[3];
+ uint32_t sample_count;
 };
 /* The owning drawable holds the original live group and index storage. */
 struct ssx3_mesh_strip_drawable {
@@ -44,6 +46,8 @@ void ssx3_renderer_mesh_strip_pools_close(struct ssx3_renderer *);
 void ssx3_renderer_mesh_strip_instances_reset(struct ssx3_renderer *);
 void ssx3_native_produce_mesh_strip(struct ssx3_renderer *,struct ssx3_command_banks *,
                                     const struct ssx3_mesh_strip_input *);
+void ssx3_native_mesh_strip_draw_sample(struct ssx3_mesh_strip_drawable *,int16_t,
+ const float [16],const float *,const float (*)[3],uint32_t);
 void ssx3_native_mesh_strip_draw(struct ssx3_mesh_strip_drawable *,int16_t texture_selector,
                                  const float transform[16],const float *uv_offset);
 int ssx3_native_mesh_strip_update_positions(struct ssx3_mesh_strip_drawable *,

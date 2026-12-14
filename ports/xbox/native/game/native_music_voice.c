@@ -1,3 +1,4 @@
+#include "host_condition.h"
 #include "native_music_voice.h"
 #include "native_actor.h"
 #include "native_audio_voice_pool.h"
@@ -32,6 +33,7 @@ struct ssx3_native_music_voice {
  uint16_t source_factor;int32_t factor_argument;unsigned factor_pending,factor_next;
  struct ssx3_native_music_rate channel[6];
  struct ssx3_audio_lowpass *lowpass[6];
+ struct ssx3_audio_highpass *highpass[6];
  int32_t filter_argument;unsigned filter_pending,filter_next;
  float gain[6][6],previous_gain[6][6],pan_gain[6][6];unsigned outputs;
  bool gain_dirty[6];unsigned pending_phase;
@@ -48,7 +50,7 @@ int ssx3_native_audio_actor_open_storage(struct ssx3_audio_channel_actor **out)
  lock_error=pthread_mutexattr_settype(&attr,PTHREAD_MUTEX_RECURSIVE);
  if(!lock_error)lock_error=pthread_mutex_init(&a->lock,&attr);
  pthread_mutexattr_destroy(&attr);if(lock_error){free(a);return lock_error;}
- lock_error=pthread_cond_init(&a->gate_changed,NULL);if(lock_error){pthread_mutex_destroy(&a->lock);free(a);return lock_error;}
+ lock_error=ssx3_host_condition_init(&a->gate_changed);if(lock_error){pthread_mutex_destroy(&a->lock);free(a);return lock_error;}
  a->hardware_count=186;a->software_count=32;a->slot_count=218;
  a->slots=calloc(a->slot_count,sizeof(*a->slots));if(!a->slots){pthread_cond_destroy(&a->gate_changed);pthread_mutex_destroy(&a->lock);free(a);return ENOMEM;}
  a->capabilities[0]=0x420;a->capabilities[1]=0x24;a->output_rate=48000;a->allow_equal_priority=true;
@@ -103,9 +105,9 @@ int ssx3_native_audio_actor_lock(struct ssx3_audio_channel_actor *a)
    e=pthread_mutex_lock(&a->lock);if(e)return e;
    if(!ok){pthread_mutex_unlock(&a->lock);return native?native:EIO;}
    if(!a->suspended)break;
-   struct timespec deadline;if(clock_gettime(CLOCK_REALTIME,&deadline)){e=errno;pthread_mutex_unlock(&a->lock);return e;}
+   struct timespec deadline;if((e=ssx3_host_monotonic(&deadline))){pthread_mutex_unlock(&a->lock);return e;}
    deadline.tv_nsec+=1000000;if(deadline.tv_nsec>=1000000000){deadline.tv_nsec-=1000000000;deadline.tv_sec++;}
-   e=pthread_cond_timedwait(&a->gate_changed,&a->lock,&deadline);if(e&&e!=ETIMEDOUT){pthread_mutex_unlock(&a->lock);return e;}
+   e=ssx3_host_condition_wait_until(&a->gate_changed,&a->lock,&deadline);if(e&&e!=ETIMEDOUT){pthread_mutex_unlock(&a->lock);return e;}
   }else {e=pthread_cond_wait(&a->gate_changed,&a->lock);if(e){pthread_mutex_unlock(&a->lock);return e;}}
  }
  if(a->lock_depth){if(!pthread_equal(a->lock_owner,pthread_self())){pthread_mutex_unlock(&a->lock);return EDEADLK;}}
@@ -286,6 +288,16 @@ int ssx3_native_music_voice_set_pan(struct ssx3_native_music_voice *v,int32_t pa
  int error=prepare_pan(v,positions,v->source_outputs);if(error)return error;
  return apply_gain(v,v->source_level,v->source_amplitude);
 }
+int ssx3_native_music_voice_set_highpass(struct ssx3_native_music_voice *v,uint16_t cutoff)
+{
+ if(!v||!v->owner_voice)return EINVAL;
+ if(v->playing||v->pending||v->actor->mix_pending||v->actor->render_pending)return EBUSY;
+ for(unsigned i=0;i<v->count;i++){
+  if(v->tail_retired[i])return ESTALE;
+  int error=ssx3_audio_highpass_set(&v->highpass[i],v->actor->output_rate,cutoff);if(error)return error;
+ }
+ return 0;
+}
 int ssx3_native_music_voice_start(struct ssx3_native_music_voice *v)
 {
  if(!v||!v->outputs)return EINVAL;if(v->pending||v->actor->mix_pending||v->actor->render_pending)return EBUSY;
@@ -307,13 +319,29 @@ static void transition(float *destination,const float *samples,float previous,fl
   destination[i]=ssx3_native_pc24_add_store(ramp,destination[i]);
  }
 }
+static void filter_samples(struct ssx3_audio_channel_actor *actor,struct ssx3_audio_highpass *high,
+ struct ssx3_audio_lowpass *low,float *samples,float *scratch,size_t needed,size_t produced)
+{
+ if(!produced)return;
+ if(actor){
+  size_t *span=scratch==actor->software_output?&actor->software_output_written:&actor->software_scratch_written;
+  if(needed>*span)*span=needed;
+  if(produced>actor->software_output_written)actor->software_output_written=produced;
+  if(high){
+   if(produced>actor->software_scratch_written)actor->software_scratch_written=produced;
+   ssx3_audio_highpass_process(high,actor->software_scratch,samples,produced);
+  }
+ }
+ ssx3_audio_lowpass_process(low,samples,produced);
+}
 static int mix_channel(struct ssx3_native_music_voice *v,unsigned channel,float *const output[],unsigned outputs,size_t count)
 {
  if(!v||!output||!outputs||outputs>6||outputs!=v->outputs||count<16||(count&15u)||count>MAX_FRAMES)return EINVAL;
  for(unsigned i=0;i<outputs;i++)if(!output[i])return EINVAL;
  int software=v->slots[channel]>=v->actor->hardware_count+v->actor->alternate_count;
  float *samples=software?v->actor->software_output:v->samples[channel];
- float *scratch=software?(v->channel[channel].step==0x10000u?samples:v->actor->software_scratch):v->scratch[channel];
+ float *rate_output=software&&v->highpass[channel]?v->actor->software_scratch:samples;
+ float *scratch=software?(v->channel[channel].step==0x10000u?rate_output:v->highpass[channel]?samples:v->actor->software_scratch):v->scratch[channel];
  if(v->pending){if(count!=v->pending_count||outputs!=v->pending_outputs||channel!=v->pending_channel)return EBUSY;
   for(unsigned i=0;i<outputs;i++)if(output[i]!=v->pending_output[i])return EBUSY;
  }else{v->pending=true;v->pending_count=count;v->pending_outputs=outputs;v->pending_channel=channel;v->pending_phase=0;
@@ -322,11 +350,9 @@ static int mix_channel(struct ssx3_native_music_voice *v,unsigned channel,float 
   if(!v->pending_phase&&v->gain_dirty[channel]){
    size_t needed=v->channel[channel].step==0x10000u?20:
     (size_t)(((uint64_t)v->channel[channel].phase+(uint64_t)v->channel[channel].step*16)>>16)+4;
-   error=ssx3_native_music_rate_pull(&v->channel[channel],16,samples,scratch,SCRATCH_FRAMES,&produced);
+   error=ssx3_native_music_rate_pull(&v->channel[channel],16,rate_output,scratch,SCRATCH_FRAMES,&produced);
    if(error)return error;
-   if(produced&&software){size_t *span=scratch==samples?&v->actor->software_output_written:&v->actor->software_scratch_written;
-    if(needed>*span)*span=needed;if(produced>v->actor->software_output_written)v->actor->software_output_written=produced;}
-   ssx3_audio_lowpass_process(v->lowpass[channel],samples,produced);
+   filter_samples(software?v->actor:NULL,v->highpass[channel],v->lowpass[channel],samples,scratch,needed,produced);
    if(produced)v->last_sample[channel]=samples[produced-1];
    for(unsigned bus=0;bus<outputs;bus++){
     float before=v->previous_gain[channel][bus],after=v->gain[channel][bus];
@@ -345,11 +371,9 @@ static int mix_channel(struct ssx3_native_music_voice *v,unsigned channel,float 
   if(!remaining){v->pending_phase=0;v->pending=false;return 0;}
   size_t needed=v->channel[channel].step==0x10000u?remaining+4:
    (size_t)(((uint64_t)v->channel[channel].phase+(uint64_t)v->channel[channel].step*remaining)>>16)+4;
-  error=ssx3_native_music_rate_pull(&v->channel[channel],remaining,samples,scratch,SCRATCH_FRAMES,&produced);
+  error=ssx3_native_music_rate_pull(&v->channel[channel],remaining,rate_output,scratch,SCRATCH_FRAMES,&produced);
   if(error)return error;
-  if(produced&&software){size_t *span=scratch==samples?&v->actor->software_output_written:&v->actor->software_scratch_written;
-    if(needed>*span)*span=needed;if(produced>v->actor->software_output_written)v->actor->software_output_written=produced;}
-  ssx3_audio_lowpass_process(v->lowpass[channel],samples,produced);
+  filter_samples(software?v->actor:NULL,v->highpass[channel],v->lowpass[channel],samples,scratch,needed,produced);
   if(produced)v->last_sample[channel]=samples[produced-1];
   for(unsigned bus=0;bus<outputs;bus++){
    float gain=v->gain[channel][bus];if(ssx3_native_float_equal(gain,0.0f))continue;
@@ -368,16 +392,16 @@ static int mix_effect(struct ssx3_audio_voice_pool *pool,struct ssx3_audio_voice
 {
  struct ssx3_audio_software_component *c=&g->component[channel];
  float *samples=g->hardware_family?c->samples:pool->actor->software_output;
- float *scratch=g->hardware_family?c->scratch:(g->rate[channel].step==0x10000u?samples:pool->actor->software_scratch);
+ float *rate_output=c->highpass?pool->actor->software_scratch:samples;
+ float *scratch=g->hardware_family?c->scratch:(g->rate[channel].step==0x10000u?rate_output:c->highpass?samples:pool->actor->software_scratch);
  if(!g->mixer_ready||!c->active||!g->rate[channel].voice)return ENOTSUP;
  if(g->hardware_family&&g->rate[channel].paused)return 0;
  if(g->hardware_family&&c->gain_dirty&&!c->pending_phase){memcpy(c->previous_bus_gain,c->bus_gain,sizeof c->bus_gain);c->mono_gain=c->next_mono_gain;c->gain_dirty=0;}
  size_t produced=0;
  if(!c->pending_phase&&c->gain_dirty){
-  if(!ssx3_audio_bank_rate_pull(&g->rate[channel],16,samples,scratch,2052,&produced))return EIO;
-  if(!g->hardware_family&&produced>pool->actor->software_output_written)pool->actor->software_output_written=produced;
+  if(!ssx3_audio_bank_rate_pull(&g->rate[channel],16,rate_output,scratch,2052,&produced))return EIO;
   if(g->hardware_family){int e=ssx3_audio_hardware_filter_process(c->hardware_filter,samples,produced);if(e)return e;}
-  else ssx3_audio_lowpass_process(c->lowpass,samples,produced);
+  else filter_samples(pool->actor,c->highpass,c->lowpass,samples,scratch,0,produced);
   if(produced)c->last_sample=samples[produced-1];else c->mono_gain=c->next_mono_gain;
   for(unsigned bus=0;bus<outputs;bus++){
    float before=c->previous_bus_gain[bus],after=c->bus_gain[bus];
@@ -394,10 +418,9 @@ static int mix_effect(struct ssx3_audio_voice_pool *pool,struct ssx3_audio_voice
  }else if(!c->pending_phase)c->pending_phase=2;
  size_t offset=c->pending_phase==1?16:0,remaining=count-offset;
  if(remaining){
-  if(!ssx3_audio_bank_rate_pull(&g->rate[channel],remaining,samples,scratch,2052,&produced))return EIO;
-  if(!g->hardware_family&&produced>pool->actor->software_output_written)pool->actor->software_output_written=produced;
+  if(!ssx3_audio_bank_rate_pull(&g->rate[channel],remaining,rate_output,scratch,2052,&produced))return EIO;
   if(g->hardware_family){int e=ssx3_audio_hardware_filter_process(c->hardware_filter,samples,produced);if(e)return e;}
-  else ssx3_audio_lowpass_process(c->lowpass,samples,produced);
+  else filter_samples(pool->actor,c->highpass,c->lowpass,samples,scratch,0,produced);
   if(!produced){
    if(g->voice.channel[channel].remaining)return ENOTSUP;
    return ssx3_audio_voice_pool_finish_component(pool,g,channel);
@@ -647,7 +670,7 @@ static int retire_physical(struct ssx3_native_music_voice *v)
   pool->process->mixer_tail=ssx3_native_original_mul_add_f32(v->mono_gain[i],v->last_sample[i],pool->process->mixer_tail);
   for(unsigned j=0;j<v->actor->pan_channels;j++)
    pool->process->mixer_bus_tail[j]=ssx3_native_original_mul_add_f32(v->last_sample[i],v->previous_gain[i][j],pool->process->mixer_bus_tail[j]);
-  ssx3_audio_lowpass_close(&v->lowpass[i]);
+  ssx3_audio_lowpass_close(&v->lowpass[i]);ssx3_audio_highpass_close(&v->highpass[i]);
   v->tail_retired[i]=true;slot->kind=SSX3_AUDIO_CHANNEL_FREE;slot->music=NULL;
   slot->state=0;slot->event_tag=0;slot->event_last=0;slot->age=v->actor->time;
  }

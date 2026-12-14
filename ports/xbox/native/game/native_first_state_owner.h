@@ -1,5 +1,6 @@
 #ifndef SSX3_NATIVE_FIRST_STATE_OWNER_H
 #define SSX3_NATIVE_FIRST_STATE_OWNER_H
+#include "host_directory.h"
 #include <stddef.h>
 #include "native_game_loop.h"
 #include "native_game_camera.h"
@@ -55,7 +56,7 @@ struct ssx3_native_first_state_process {
  struct ssx3_native_file_channel *files;
  /* Borrowed configured save capability and title key; the outer process
   * retains both through all save-device and autoload cleanup. */
- int save_dir_fd;
+ ssx3_host_directory save_dir_fd;
  const uint8_t *save_signature_key;
  size_t save_signature_key_bytes;
  struct ssx3_native_save_manager *save_manager;

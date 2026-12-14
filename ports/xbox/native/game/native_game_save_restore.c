@@ -1,3 +1,4 @@
+#include "host_install.h"
 #include "native_game_save_restore.h"
 #include "native_game_mode_selection.h"
 #include <errno.h>
@@ -33,7 +34,7 @@ int ssx3_game_save_restore_settings(struct ssx3_game_configuration *configuratio
  if(!configuration||!scores||!characters||!data||!raw||bytes!=SSX3_GAME_SAVE_SETTINGS_BYTES){*error=EINVAL;return 0;}
  const unsigned char *p=raw;if(!valid_crc(p,bytes))return 1;
  uint32_t preserved=configuration->current.flags&UINT32_C(0x00300000);
- configuration->current.flags=(u32(p)&~UINT32_C(0x00300000))|preserved;
+ configuration->current.flags=ssx3_host_language_flags((u32(p)&~UINT32_C(0x00300000))|preserved,1);
  configuration->current.values=u32(p+4);
  ssx3_game_configuration_store(configuration);p+=8;
  for(unsigned group=0;group<26;group++)for(unsigned rank=0;rank<5;rank++,p+=20){

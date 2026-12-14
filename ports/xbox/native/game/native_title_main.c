@@ -1,16 +1,23 @@
+#ifndef _GNU_SOURCE
 #define _GNU_SOURCE
+#endif
+#include "host_thread.h"
+#include "host_install.h"
+#include "native_startup.h"
 #include "native_title_entry.h"
 #include "host_video_preferences.h"
+#include "native_display_config.h"
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#ifndef _WIN32
 #include "native_save_signing.h"
 #include "native_system_timezone.h"
 #include "startup_file.h"
 #include <openssl/evp.h>
 #include <openssl/crypto.h>
-#include <errno.h>
 #include <fcntl.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -89,23 +96,52 @@ static int title_audio(const unsigned char *xbe,size_t xbe_size,
  return result==SSX3_OUTPUT_OK?0:result==SSX3_OUTPUT_UNSUPPORTED?ENOTSUP:EINVAL;
 }
 
-/* Actual host entry. Input image, authenticated USA executable, EEPROM image,
- * and save directory remain owned for the entire Source actor lifetime. */
+#endif
+
+#ifdef _WIN32
+int ssx3_host_main(int argc,char **argv)
+#else
 int main(int argc,char **argv)
+#endif
 {
- if(argc<5){fprintf(stderr,"usage: %s GAME_XISO USA_XBE EEPROM SAVE_DIR [SAVE_SIGNATURE_KEY|-] [--save-platform-key KEY_FILE] [game arguments...]\n",argv[0]);return 2;}
- int error=0,fd=-1,save_fd=-1,exit_code=1;size_t xbe_size=0,settings_size=0,save_key_size=0,platform_key_size=0;
- unsigned char *xbe=NULL,*settings=NULL,*save_key=NULL,*platform_key=NULL;ssx3_startup_file *volume=NULL;
+ if(!ssx3_host_register_main_thread())return 1;
+#ifdef _WIN32
+ const int legacy=0;
+#else
+ int legacy=argc>=5&&argv[1][0]!='-'&&argv[2][0]!='-'&&argv[3][0]!='-';
+#endif
+ struct ssx3_startup_options options={0};
+ if(!legacy){
+  if(ssx3_startup_parse(&options,argc,argv,0))return 2;
+  if(options.help)return 0;
+  if(options.check){int e=ssx3_startup_check(&options);if(e)fprintf(stderr,"Offline installation check failed (error %d).\n",e);return e?1:0;}
+ }
+ int game_arguments=options.game_arguments;
+ struct ssx3_host_install install={.lock=SSX3_HOST_CLOSED,.root=SSX3_HOST_CLOSED,.saves=SSX3_HOST_CLOSED};
+ struct ssx3_installation media={0};
+ int error=0,exit_code=1;
  const char **title_argv=NULL;
- ssx3_image_fs *fs=NULL;struct ssx3_native_title_entry *title=NULL;
- struct stat st;ssx3_native_output_settings audio;
+ struct ssx3_native_title_entry *title=NULL;
+ ssx3_native_output_settings audio;
+#ifndef _WIN32
+ int fd=-1,save_fd=-1;size_t xbe_size=0,settings_size=0,save_key_size=0,platform_key_size=0;
+ unsigned char *xbe=NULL,*settings=NULL,*save_key=NULL,*platform_key=NULL;ssx3_startup_file *volume=NULL;
+ ssx3_image_fs *fs=NULL;
+ struct stat st;
+#endif
+ if(!legacy){
+  error=ssx3_startup_open(&options,&install,&media,&audio);
+  if(error)goto done;
+ }
+#ifndef _WIN32
+ else{
  error=read_file(argv[2],&xbe,&xbe_size);if(error)goto done;
  error=ssx3_native_title_executable_authenticate(xbe,xbe_size);if(error)goto done;
  error=read_file(argv[3],&settings,&settings_size);if(error)goto done;
  error=title_audio(xbe,xbe_size,settings,settings_size,&audio);if(error)goto done;
  /* An absent signing capability is not a startup failure. The real save
   * operation admits it before any signed I/O; a supplied key must be valid. */
- int game_arguments=5;
+ game_arguments=5;
  if(game_arguments<argc&&strcmp(argv[game_arguments],"--save-platform-key")){
   if(!strncmp(argv[game_arguments],"--save-platform-key",19)){error=EINVAL;goto done;}
   if(strcmp(argv[game_arguments],"-")){error=read_key(argv[game_arguments],&save_key,&save_key_size);if(error)goto done;}
@@ -127,32 +163,32 @@ int main(int argc,char **argv)
  if(close(fd)){fd=-1;error=errno;goto done;}fd=-1;
  ssx3_image_fs_outcome image=ssx3_image_fs_init_runtime(&fs,volume);
  if(image.code){error=image.native_error?image.native_error:EIO;goto done;}
+ }
+#endif
  int title_argc=1+argc-game_arguments;
  title_argv=calloc((size_t)title_argc+1,sizeof *title_argv);if(!title_argv){error=ENOMEM;goto done;}
- title_argv[0]=argv[2];for(int i=game_arguments;i<argc;i++)title_argv[1+i-game_arguments]=argv[i];
+ title_argv[0]=legacy?argv[2]:argv[0];for(int i=game_arguments;i<argc;i++)title_argv[1+i-game_arguments]=argv[i];
  struct ssx3_host_video_preferences video_preferences;unsigned video_loaded=0;
  int video_error=ssx3_host_video_preferences_load(&video_preferences,&video_loaded);
  if(video_error)fprintf(stderr,"NATIVE_VIDEO_PREFERENCES_DEFAULTS error=%d\n",video_error);
+ unsigned saved_video=video_loaded;
+ ssx3_host_install_video(&video_preferences,&video_loaded);
  struct ssx3_native_title_inputs in={0};
  in.video_preferences=video_preferences;in.video_preferences_loaded=video_loaded;
+#ifndef _WIN32
  in.filesystem=fs;in.executable=xbe;in.executable_bytes=xbe_size;in.settings=settings;in.settings_bytes=settings_size;
  in.save_dir_fd=save_fd;in.save_signature_key=save_key;in.save_signature_key_bytes=save_key_size;
  in.save_platform_key=platform_key;in.save_platform_key_bytes=platform_key_size;
+#endif
+ if(!legacy){
+  in.filesystem=media.fs;in.executable=media.tables;in.executable_bytes=media.bytes;
+  in.save_dir_fd=install.saves;
+ }
  in.audio=&audio;in.geometry_slots=1500;
  /* Host rumble refresh and request lifetime, in milliseconds. */
  in.refresh=16;in.duration=100;
  in.argc=title_argc;in.argv=title_argv;
- in.initial_display=(struct ssx3_host_graphics_configuration){1280,960,VK_FORMAT_R8G8B8A8_UNORM,VK_FORMAT_D32_SFLOAT_S8_UINT,VK_SAMPLE_COUNT_1_BIT};
- in.graphics.version=SSX3_STARTUP_NATIVE_GRAPHICS_V1;in.graphics.wait_ms=50;
- in.graphics.native.version=SSX3_NATIVE_GPU_WINDOW_V1;in.graphics.native.close_mode=SSX3_GRAPHICS_STOP_DRAIN;
- in.graphics.native.service.version=1;
- in.graphics.native.service.queue=(ssx3_graphics_jobs_limits){1,8,2,4,SSX3_HOST_RENDER_MAX_BYTES,UINT64_C(8)*SSX3_HOST_RENDER_MAX_BYTES};
- in.graphics.native.service.factory=(struct ssx3_host_graphics_options){1,SSX3_GPU_GL_AMD,1,2,SSX3_HOST_RENDER_GPU_BUDGET,SSX3_HOST_RENDER_READBACK_BUDGET,1280,960};
- ssx3_frame_clock_prepared pace={1,SSX3_FRAME_CLOCK_MONOTONIC_ABSOLUTE_V1,SSX3_FRAME_CLOCK_RATE,video_preferences.frame_limit,1};
- in.graphics.native.window=(struct ssx3_native_window_options){.version=1,.flags=SSX3_NATIVE_WINDOW_FIT_NEAREST_OPAQUE,
-  .event_capacity=32,.width=video_preferences.window_width,.height=video_preferences.window_height,.maximum_readback_bytes=SSX3_HOST_VIDEO_OUTPUT_MAX_BYTES,.pacing=pace,
-  .source_width=1280,.source_height=960,.maximum_source_bytes=SSX3_HOST_RENDER_MAX_BYTES,.maximum_staging_bytes=SSX3_HOST_VIDEO_OUTPUT_MAX_BYTES,
-  .startup_fallback_width=640,.startup_fallback_height=480};
+ ssx3_native_display_configure(&in,&video_preferences,video_loaded&&!saved_video);
  if(!ssx3_native_title_entry_open(&title,&in,&error))goto done;
  unsigned graphics_failure_reported=0;
  for(;;){
@@ -190,13 +226,19 @@ done:
    /* Source still owns every borrowed object; process exit retires OS handles. */
    return 1;
   }}
+ if(!legacy){
+  int cleanup=ssx3_startup_close(&install,&media);if(!error)error=cleanup;
+ }
+#ifndef _WIN32
  if(fs){ssx3_image_fs_outcome o=ssx3_image_fs_destroy(&fs);if(o.code&&!error)error=o.native_error?o.native_error:EIO;}
  if(volume){ssx3_startup_file_outcome o=ssx3_startup_file_destroy(&volume);if(o.code&&!error)error=o.native_error?o.native_error:EIO;}
  if(fd>=0&&close(fd)&&!error)error=errno;
  if(save_fd>=0&&close(save_fd)&&!error)error=errno;
  if(save_key)OPENSSL_cleanse(save_key,save_key_size);
  if(platform_key)OPENSSL_cleanse(platform_key,platform_key_size);
- free(platform_key);free(save_key);free(title_argv);free(settings);free(xbe);
- if(error)fprintf(stderr,"native title error: %d\n",error);else exit_code=0;
+ free(platform_key);free(save_key);free(settings);free(xbe);
+#endif
+ free(title_argv);
+ if(error)fprintf(stderr,"native title error: %s (%d)\n",strerror(error),error);else exit_code=0;
  return exit_code;
 }

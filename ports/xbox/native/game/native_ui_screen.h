@@ -46,6 +46,8 @@ enum ssx3_ui_action_status ssx3_ui_screen_tick(struct ssx3_ui_screen *);
 /* 1A9780 -> 1AF4D0. The currently admitted group/mesh graph has only
  * B9D40 input leaves, which return false. */
 int ssx3_ui_screen_handle_input(struct ssx3_ui_screen *,struct ssx3_native_ui_input *,int *consumed,int *native_error);
+const struct ssx3_ui_object *ssx3_ui_screen_badge(const struct ssx3_ui_screen *);
+int ssx3_ui_screen_heading(const struct ssx3_ui_object *);
 void ssx3_ui_screen_draw(struct ssx3_ui_screen *,struct ssx3_renderer *,
  struct ssx3_command_banks *,float parent_x,float parent_y);
 /* Source teardown releases the lookup and expanded asset before child nodes. */

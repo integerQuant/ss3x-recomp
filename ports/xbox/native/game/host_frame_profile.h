@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
+#include "host_time.h"
 #include <stdarg.h>
 #include <errno.h>
 struct ssx3_frame_profile_stamp {uint64_t wall_ns,cpu_ns;};
@@ -16,7 +16,7 @@ static inline int ssx3_frame_profile_enabled(void)
 }
 static inline uint64_t ssx3_frame_profile_clock(clockid_t clock)
 {
- int saved=errno;struct timespec now;int e=clock_gettime(clock,&now);errno=saved;
+ int saved=errno;struct timespec now;int e=clock==CLOCK_MONOTONIC?ssx3_host_monotonic(&now):clock_gettime(clock,&now);errno=saved;
  return e?0:(uint64_t)now.tv_sec*UINT64_C(1000000000)+(uint64_t)now.tv_nsec;
 }
 static inline struct ssx3_frame_profile_stamp ssx3_frame_profile_now(void)

@@ -217,7 +217,7 @@ static int player_active_draw_probe(struct player_speech_fixture *f,struct ssx3_
   if(!e)e=ssx3_grid_scheduler_pin(&grid->scheduler,27,1);if(!e)group27=1;}
  while(!e&&grid->scheduler.groups[27].state!=3){e=ssx3_gameplay_world_tick(gw,active_draw_tick(),0);if(!e&&active_draw_time()>deadline)e=ETIMEDOUT;if(!e&&grid->scheduler.groups[27].state!=3)e=active_draw_pump(f);}
  if(!e&&!fence36&&!camera_component){stage="ABC1 Avalanche using live group33 banks";
-  const char *avalanche=getenv("SSX3_NATIVE_TEST_AVALANCHE_DIR");
+  const char *avalanche=ssx3_test_path("SSX3_NATIVE_TEST_AVALANCHE_DIR");
   if(avalanche&&*avalanche)e=player_avalanche_resource_probe(f,avalanche);
   else fprintf(stderr,"PLAYER_ACTIVE_DRAW Avalanche playback omitted; not accepted (SSX3_NATIVE_TEST_AVALANCHE_DIR unset)\n");
  }

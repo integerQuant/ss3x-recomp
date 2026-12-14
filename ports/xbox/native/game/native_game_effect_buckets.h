@@ -19,6 +19,7 @@ struct ssx3_game_effect_draw_context {
  struct ssx3_patch_source_world *world;
  const struct ssx3_native_game_camera *sample_camera;
  unsigned extra;
+ uint64_t sample_ns;
 };
 struct ssx3_game_effect_result {int native_error;unsigned char value,consumed;};
 /* Native typed subset of the real 1D4540 base object's operations. A real

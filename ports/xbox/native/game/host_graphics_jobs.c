@@ -1,4 +1,5 @@
 #define _POSIX_C_SOURCE 200809L
+#include "host_condition.h"
 #include "host_graphics_jobs.h"
 #include <pthread.h>
 #include <stdatomic.h>
@@ -70,7 +71,7 @@ ssx3_graphics_jobs_outcome ssx3_host_graphics_jobs_create(ssx3_host_graphics_job
  struct ssx3_host_graphics_jobs*q=calloc(1,sizeof*q);if(!q){pthread_mutex_unlock(&registry_lock);return outcome(SSX3_GRAPHICS_JOBS_RESOURCES);}q->jobs=calloc(l->capacity,sizeof*q->jobs);q->producers=calloc(l->producer_slots,sizeof*q->producers);q->views=calloc((size_t)l->capacity*l->views_per_job,sizeof*q->views);size_t arena=(size_t)l->capacity*(size_t)l->result_bytes_per_job;if(arena)q->arena=calloc(1,arena);if(!q->jobs||!q->producers||!q->views||(arena&&!q->arena)){free_queue(q);pthread_mutex_unlock(&registry_lock);return outcome(SSX3_GRAPHICS_JOBS_RESOURCES);}
  q->owner=out;q->generation=g;q->creator=pthread_self();q->creator_birth=b->generation;q->limits=*l;q->state.generation=g;q->state.accepting=1;
  for(unsigned i=0;i<l->capacity;i++){q->jobs[i].leases=q->views+(size_t)i*l->views_per_job;q->jobs[i].data=arena?q->arena+(size_t)i*(size_t)l->result_bytes_per_job:NULL;}
- rc=pthread_mutex_init(&q->mutex,NULL);if(!rc){q->mutex_live=1;rc=pthread_condattr_init(&q->attr);}if(!rc){q->attr_live=1;rc=pthread_condattr_setclock(&q->attr,CLOCK_MONOTONIC);}if(!rc){rc=pthread_cond_init(&q->changed,&q->attr);if(!rc)q->cond_live=1;}if(!rc){rc=pthread_condattr_destroy(&q->attr);if(!rc)q->attr_live=0;}
+ rc=pthread_mutex_init(&q->mutex,NULL);if(!rc){q->mutex_live=1;rc=pthread_condattr_init(&q->attr);}if(!rc){q->attr_live=1;rc=ssx3_host_condition_clock(&q->attr);}if(!rc){rc=pthread_cond_init(&q->changed,&q->attr);if(!rc)q->cond_live=1;}if(!rc){rc=pthread_condattr_destroy(&q->attr);if(!rc)q->attr_live=0;}
  if(rc){cause(q,NULL,3,SSX3_GRAPHICS_JOBS_NATIVE,1,rc,0,0);q->state.accepting=0;int cleanup=cleanup_primitives(q);if(cleanup){q->teardown=1;q->state.sync_error=(uint32_t)cleanup;registry[index]=q;*out=q;}else free_queue(q);pthread_mutex_unlock(&registry_lock);return native(rc);}
  registry[index]=q;*out=q;pthread_mutex_unlock(&registry_lock);return outcome(SSX3_GRAPHICS_JOBS_OK);
 }
@@ -91,10 +92,10 @@ static void cancelled_wait(void*opaque){struct wait_cleanup*c=opaque;c->q->state
 #endif
 static ssx3_graphics_jobs_outcome wait_locked(struct ssx3_host_graphics_jobs*q,struct ssx3_host_graphics_producer*p,struct job*j,ssx3_graphics_job_wait_mode mode,uint32_t ms){
  if(ms!=UINT32_MAX&&ms>60000)return outcome(SSX3_GRAPHICS_JOBS_ARGUMENT);
- struct timespec deadline={0};if(ms&&ms!=UINT32_MAX){if(clock_gettime(CLOCK_MONOTONIC,&deadline))return native(errno);if(deadline.tv_sec<0||(uint64_t)deadline.tv_sec>INT64_MAX-61u)return native(EOVERFLOW);deadline.tv_sec+=(time_t)(ms/1000);deadline.tv_nsec+=(long)(ms%1000)*1000000L;if(deadline.tv_nsec>=1000000000L){deadline.tv_sec++;deadline.tv_nsec-=1000000000L;}}
+ struct timespec deadline={0};if(ms&&ms!=UINT32_MAX){int clock_error=ssx3_host_monotonic(&deadline);if(clock_error)return native(clock_error);if(deadline.tv_sec<0||(uint64_t)deadline.tv_sec>INT64_MAX-61u)return native(EOVERFLOW);deadline.tv_sec+=(time_t)(ms/1000);deadline.tv_nsec+=(long)(ms%1000)*1000000L;if(deadline.tv_nsec>=1000000000L){deadline.tv_sec++;deadline.tv_nsec-=1000000000L;}}
  ssx3_graphics_jobs_outcome r=outcome(SSX3_GRAPHICS_JOBS_OK);struct wait_cleanup cleanup={q,p};q->state.waiters++;if(p)p->waiters++;
  pthread_cleanup_push(cancelled_wait,&cleanup);
- for(;;){if(q->state.sync_error){r=native((int)q->state.sync_error);break;}if(j){if(ready_job(j,mode))break;if(j->phase==ACKED||j->phase==RETIRING||!j->phase){r=outcome(SSX3_GRAPHICS_JOBS_STATE);break;}}else if(p){if(!q->state.accepting){r=outcome(SSX3_GRAPHICS_JOBS_CLOSED);break;}int available=0;for(unsigned i=0;i<q->limits.capacity;i++)if(!q->jobs[i].phase){available=1;break;}if(available)break;}else{if(ready_owner(q))break;if(!q->state.accepting&&q->state.retired==q->state.submitted){r=outcome(SSX3_GRAPHICS_JOBS_CLOSED);break;}}if(!ms){r=outcome(SSX3_GRAPHICS_JOBS_TIMEOUT);break;}int rc=ms==UINT32_MAX?pthread_cond_wait(&q->changed,&q->mutex):pthread_cond_timedwait(&q->changed,&q->mutex,&deadline);if(rc==ETIMEDOUT){r=outcome(SSX3_GRAPHICS_JOBS_TIMEOUT);break;}if(rc){q->state.sync_error=(uint32_t)rc;q->state.accepting=0;cause(q,j,3,SSX3_GRAPHICS_JOBS_NATIVE,0,rc,0,0);r=native(rc);break;}}
+ for(;;){if(q->state.sync_error){r=native((int)q->state.sync_error);break;}if(j){if(ready_job(j,mode))break;if(j->phase==ACKED||j->phase==RETIRING||!j->phase){r=outcome(SSX3_GRAPHICS_JOBS_STATE);break;}}else if(p){if(!q->state.accepting){r=outcome(SSX3_GRAPHICS_JOBS_CLOSED);break;}int available=0;for(unsigned i=0;i<q->limits.capacity;i++)if(!q->jobs[i].phase){available=1;break;}if(available)break;}else{if(ready_owner(q))break;if(!q->state.accepting&&q->state.retired==q->state.submitted){r=outcome(SSX3_GRAPHICS_JOBS_CLOSED);break;}}if(!ms){r=outcome(SSX3_GRAPHICS_JOBS_TIMEOUT);break;}int rc=ms==UINT32_MAX?pthread_cond_wait(&q->changed,&q->mutex):ssx3_host_condition_wait_until(&q->changed,&q->mutex,&deadline);if(rc==ETIMEDOUT){r=outcome(SSX3_GRAPHICS_JOBS_TIMEOUT);break;}if(rc){q->state.sync_error=(uint32_t)rc;q->state.accepting=0;cause(q,j,3,SSX3_GRAPHICS_JOBS_NATIVE,0,rc,0,0);r=native(rc);break;}}
  q->state.waiters--;if(p)p->waiters--;
  pthread_cleanup_pop(0);
  return r;

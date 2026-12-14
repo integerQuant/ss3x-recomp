@@ -1,4 +1,3 @@
-#define _GNU_SOURCE
 #include "host_graphics_service.h"
 #include "host_native_gpu_window.h"
 #include "host_video_settings.h"
@@ -8,8 +7,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
-#include <sys/syscall.h>
-#include <unistd.h>
+#include "host_thread.h"
 #include <SDL.h>
 #include <errno.h>
 struct ssx3_host_native_gpu_window {
@@ -36,7 +34,7 @@ static atomic_uint_fast64_t generations=1;
 static struct ssx3_native_gpu_window_outcome result(enum ssx3_native_gpu_window_code c){
  struct ssx3_native_gpu_window_outcome r={0};r.code=c;return r;
 }
-static int is_main(void){return (pid_t)syscall(SYS_gettid)==getpid();}
+static int is_main(void){return ssx3_host_is_main_thread();}
 static enum ssx3_native_gpu_window_code enter_owner(ssx3_host_native_gpu_window *p){
  if(!p)return SSX3_NATIVE_GPU_WINDOW_ARGUMENT;
  if(!is_main()||!pthread_equal(p->thread,pthread_self()))return SSX3_NATIVE_GPU_WINDOW_THREAD;
@@ -209,7 +207,7 @@ struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_input_unbind(s
  if(!p->input)return leave(p,result(SSX3_NATIVE_GPU_WINDOW_STATE));struct ssx3_native_controller_result input={0};
  return leave(p,ssx3_native_main_input_unbind(p->input,index,&input)?result(SSX3_NATIVE_GPU_WINDOW_OK):input_result(input));
 }
-struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_pump(ssx3_host_native_gpu_window *p,
+static struct ssx3_native_gpu_window_outcome pump(ssx3_host_native_gpu_window *p,unsigned defer_events,
  struct ssx3_native_gpu_window_progress *out){
  enum ssx3_native_gpu_window_code c=enter(p);if(c)return result(c);
  if(!destination(p,out,sizeof *out))return leave(p,result(SSX3_NATIVE_GPU_WINDOW_ARGUMENT));
@@ -220,7 +218,7 @@ struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_pump(ssx3_host
  struct ssx3_native_gpu_window_outcome r=service_result(ssx3_host_graphics_service_pump(p->service,&v.gpu));
  struct ssx3_native_window_state s={0};
  enum ssx3_native_window_code w=ssx3_host_native_window_get_state(p->window,&s);
- if(!w&&(ssx3_host_native_window_input_borrowed(p->window)||p->loading)){
+ if(!w&&(defer_events||ssx3_host_native_window_input_borrowed(p->window)||p->loading)){
   /* Keep exact SDL/pending queue facts untouched during the original input
    * loan. Actual independent GPU service result above remains authoritative. */
   v.collect=SSX3_NATIVE_WINDOW_BUSY;v.step=SSX3_NATIVE_WINDOW_BUSY;
@@ -248,6 +246,10 @@ struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_pump(ssx3_host
  if(!input_ok){r.input=input;if(!r.code)r.code=SSX3_NATIVE_GPU_WINDOW_INPUT;}
  *out=v;return leave(p,r);
 }
+struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_pump(ssx3_host_native_gpu_window *p,
+ struct ssx3_native_gpu_window_progress *out){return pump(p,0,out);}
+struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_source_pump(ssx3_host_native_gpu_window *p,
+ struct ssx3_native_gpu_window_progress *out){return pump(p,1,out);}
 struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_owner_wait(ssx3_host_native_gpu_window *p,uint32_t timeout){
  enum ssx3_native_gpu_window_code c=enter(p);if(c)return result(c);
  if(!p->service)return leave(p,result(SSX3_NATIVE_GPU_WINDOW_STATE));

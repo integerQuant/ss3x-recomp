@@ -1,6 +1,10 @@
+#include "host_install.h"
+#include <errno.h>
 #include "host_input_sdl.h"
 #include <SDL.h>
 #include <limits.h>
+#include <stdio.h>
+#include <unistd.h>
 #include <stdlib.h>
 #include <string.h>
 #if !SDL_VERSION_ATLEAST(2, 24, 0)
@@ -141,6 +145,21 @@ static ssx3_host_input_code initialize(void *opaque) {
         ? SDL_INIT_GAMECONTROLLER : SDL_INIT_JOYSTICK;
     result = SDL_InitSubSystem(b->subsystem);
     if (result != 0) return error(b, SSX3_HOST_INPUT_BACKEND_ERROR, result, NULL);
+    const struct ssx3_host_install *host = ssx3_host_install_current();
+    if (host && b->subsystem == SDL_INIT_GAMECONTROLLER) {
+        unsigned char *mappings = NULL;
+        size_t bytes = 0;
+        int e = ssx3_host_user_read(host->root, "gamecontrollerdb.txt", INT_MAX, &mappings, &bytes);
+        if (!e && bytes) {
+            SDL_RWops *source = SDL_RWFromConstMem(mappings, (int)bytes);
+            if (!source || SDL_GameControllerAddMappingsFromRW(source, 1) < 0) e = EIO;
+        }
+        free(mappings);
+        if (e && e != ENOENT) {
+            SDL_QuitSubSystem(b->subsystem);
+            return error(b, SSX3_HOST_INPUT_BACKEND_ERROR, -1, "Cannot load gamecontrollerdb.txt");
+        }
+    }
     b->thread = SDL_ThreadID();
     b->stats.initialized = 1;
     ++b->stats.subsystem_acquires;
@@ -262,6 +281,7 @@ static ssx3_host_input_code rumble_backend(void *opaque, void *device,
     int result;
     if (code != SSX3_HOST_INPUT_OK) return code;
     if (!d || !request) return SSX3_HOST_INPUT_INVALID;
+    if (ssx3_host_install_current() && !ssx3_host_install_current()->rumble) return SSX3_HOST_INPUT_OK;
     if (d->output_uncertain) return error(b, SSX3_HOST_INPUT_BACKEND_ERROR, 0, "Controller output state uncertain after failed rumble");
     if (!d->profile.capabilities.motors) return SSX3_HOST_INPUT_UNAVAILABLE;
     SDL_LockJoysticks();

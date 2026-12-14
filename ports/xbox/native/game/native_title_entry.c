@@ -1,3 +1,5 @@
+#include "host_install.h"
+#include "native_title_data.h"
 #include "native_production_game_module.h"
 #include "native_title_entry.h"
 #include "native_outer_process.h"
@@ -71,38 +73,11 @@ static int graphics_pending(ssx3_native_graphics_outcome result)
 static int load_initial_data(struct ssx3_native_title_entry *t,uint32_t address,
  void *out,size_t bytes)
 {
- const unsigned char *p=t->in.executable;size_t n=t->in.executable_bytes;
- if(n<0x124||memcmp(p,"XBEH",4))return 0;
- uint32_t base=read_u32(p+0x104),count=read_u32(p+0x11c),table=read_u32(p+0x120);
- if(!count||count>96||table<base||(uint64_t)(table-base)+(uint64_t)count*56>n)return 0;
- unsigned found=0;
- for(uint32_t i=0;i<count;i++){
-  const unsigned char *h=p+(size_t)(table-base)+(size_t)i*56;
-  uint32_t va=read_u32(h+4),vsize=read_u32(h+8),raw=read_u32(h+12),size=read_u32(h+16);
-  if((uint64_t)va+vsize>UINT64_C(0x100000000)||(uint64_t)raw+size>n)return 0;
-  if(address<va||(uint64_t)address+bytes>(uint64_t)va+vsize)continue;
-  size_t offset=address-va;
-  if(found++||offset>size||bytes>size-offset)return 0;
-  memcpy(out,p+raw+offset,bytes);
- }
- return found==1;
-}
-
-/* 2060B0 seeds the shared game generator from 17EC91's local calendar.
- * Bracket the existing timezone service so the calendar and millisecond
- * fields refer to the same real sampled second. */
-static int seed_game_random(struct ssx3_native_title_entry *t)
-{
- for(;;){
-  struct timespec before,after;struct ssx3_system_calendar c;
-  if(clock_gettime(CLOCK_REALTIME,&before))return errno;
-  int error=ssx3_native_system_local_calendar(&t->preferences.timezone,&c);if(error)return error;
-  if(clock_gettime(CLOCK_REALTIME,&after))return errno;
-  if(before.tv_sec!=after.tv_sec)continue;
-  uint32_t seed=(uint32_t)c.hour*256u+c.minute+c.day;
-  seed=seed*256u+c.month;seed=seed*256u+(uint32_t)(before.tv_nsec/1000000)+c.year;
-  ssx3_game_random_seed(&t->world.random,seed);return 0;
- }
+ struct ssx3_title_data data;
+ if(ssx3_title_data_open(&data,t->in.executable,t->in.executable_bytes))return 0;
+ const unsigned char *p=ssx3_title_data_field(&data,address,bytes,NULL);
+ if(!p)return 0;
+ memcpy(out,p,bytes);return 1;
 }
 
 /* A failed loop returns with its real state owners still published. Only
@@ -274,10 +249,19 @@ static void *source_entry(void *opaque)
  if(!load_initial_data(t,0x2e7758u,t->gamma,sizeof t->gamma)||
     !load_initial_data(t,0x307a40u,priority_bytes,sizeof priority_bytes)){error=EINVAL;goto done;}
  uint32_t priority_bits=read_u32(priority_bytes);memcpy(&t->priority,&priority_bits,sizeof t->priority);
- error=ssx3_native_system_preferences_decode(&t->preferences,t->in.settings,t->in.settings_bytes,1,NULL,NULL);
+ const struct ssx3_host_install *install=ssx3_host_install_current();
+ if(install){
+  t->preferences.timezone.host_local=1;
+  static const int32_t system_language[4]={1,2,4,3};
+  t->preferences.preferences.language=system_language[install->language];
+  t->preferences.preferences.video_mode=SSX3_SYSTEM_VIDEO_STANDARD;
+  t->preferences.preferences.audio_mode=install->mono?SSX3_SYSTEM_AUDIO_MONO:SSX3_SYSTEM_AUDIO_DEFAULT;
+ }else error=ssx3_native_system_preferences_decode(&t->preferences,t->in.settings,t->in.settings_bytes,1,NULL,NULL);
  if(error)goto done;
  ssx3_render_world_initialize(&t->world);
- error=seed_game_random(t);if(error)goto done;
+ uint32_t seed;
+ error=ssx3_native_system_calendar_seed(&t->preferences.timezone,&seed);if(error)goto done;
+ ssx3_game_random_seed(&t->world.random,seed);
  t->world.files=ssx3_native_process_services_files(t->services);
  ssx3_native_process_startup_construct(&t->startup);
  struct ssx3_native_outer_inputs args={
@@ -374,8 +358,8 @@ int ssx3_native_title_entry_open(struct ssx3_native_title_entry **out,
 {
  if(!error)return 0;*error=0;
  if(!out||*out||!in||!in->filesystem||!in->executable||!in->executable_bytes||
-    !in->settings||!in->settings_bytes||!in->audio||
-    in->save_dir_fd<0||(in->save_signature_key?in->save_signature_key_bytes!=16:in->save_signature_key_bytes!=0)||
+    (!ssx3_host_install_current()&&(!in->settings||!in->settings_bytes))||!in->audio||
+    !ssx3_host_directory_valid(in->save_dir_fd)||(in->save_signature_key?in->save_signature_key_bytes!=16:in->save_signature_key_bytes!=0)||
     (in->save_platform_key?in->save_platform_key_bytes!=16:in->save_platform_key_bytes!=0)||
     !in->geometry_slots){*error=EINVAL;return 0;}
  if(!ssx3_native_numeric_thread_init()){*error=EIO;return 0;}

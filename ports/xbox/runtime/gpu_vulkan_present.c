@@ -1,3 +1,4 @@
+#include "host_video_driver.h"
 #include "gpu_vulkan_present.h"
 #include "gpu_vulkan_present_draw.h"
 #include "gpu_gl_surface.h"
@@ -285,8 +286,8 @@ enum ssx3_vk_status ssx3_vk_present_open_mode(ssx3_vk_present **out,struct ssx3_
  ssx3_vk_present *p=calloc(1,sizeof *p);if(!p)return SSX3_VK_NOMEM;
  p->owner=out;p->core=shared;p->thread=pthread_self();p->mode=mode;p->window=window;p->window_id=SDL_GetWindowID(window);p->width=w;p->height=h;p->bytes=(size_t)w*h*4;*out=p;
  const char *driver=SDL_GetCurrentVideoDriver();
- if(!driver||(strcmp(driver,"x11")&&strcmp(driver,"wayland"))||!(SDL_GetWindowFlags(window)&SDL_WINDOW_VULKAN))
-  return policy(p,SSX3_VK_PROFILE,SSX3_VK_PRESENT_OPEN,"SDL Vulkan driver","required actual x11/wayland SDL_WINDOW_VULKAN");
+ if(!ssx3_host_video_driver_supported(driver)||!(SDL_GetWindowFlags(window)&SDL_WINDOW_VULKAN))
+  return policy(p,SSX3_VK_PROFILE,SSX3_VK_PRESENT_OPEN,"SDL Vulkan driver","required a supported native SDL Vulkan window");
  enum ssx3_vk_status s=dimensions(p);if(s)return s;
  unsigned n=0;if(!SDL_Vulkan_GetInstanceExtensions(window,&n,NULL)||n>61)
   return policy(p,SSX3_VK_EXTENSION,SSX3_VK_PRESENT_OPEN,"SDL_Vulkan_GetInstanceExtensions",SDL_GetError());

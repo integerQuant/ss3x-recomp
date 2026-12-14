@@ -45,13 +45,44 @@ moves the title, frame and help left and the actions, character stats and
 map panel right. Rows, highlights, guides and desktop targets follow the
 same offsets. Select Event keeps markers attached to the map. Game Options
 moves the selector arrows with the values. Settings uses its own measured
-columns. Actions retain their authored geometry between draws. The original
-4:3 positions are unchanged.
+columns. Actions retain their authored geometry between draws. The title
+and list offsets apply only on wider displays.
 
-Pause moves the icon strip and list together, widens the help backing and
-places the prompts toward the right. Pause Options separates labels from
-values and keeps arrows with the controls. These changes have source and
-CPU layout evidence. Live pause visuals need owner review.
+The shared widescreen header fits the orange 3 above the character guides
+and places the heading beside it. The divider starts after the measured
+label and stops before the right wordmark. The main menu adds row spacing
+and a left inset. [Row layout](../ports/xbox/native/game/native_ui_context.c)
+uses the same placement for drawing and pointer bounds.
+
+The [frontend context](../ports/xbox/native/game/native_ui_context.c) pairs
+visible button icons with the matching label rows in the standard footer.
+Prompts descend to the left in the original order and at the original
+angle. The vertical step increases from 15 to 20 logical units. Each label
+fits its own remaining width to the right. The last prompt clears the orange
+frame. These changes also apply at 4:3.
+Controller help uses the white widescreen footer style. The new prompt
+layout was inspected only on the English 1920 × 1080 Remix frontend.
+
+The [pause menu](../ports/xbox/native/game/native_gameplay_choice.c) uses
+animated geometry for its original action icons. With the optional
+[Remix sheet](Native%20installation.md#remix-v0), only the active command
+icons are replaced. Selection turns the icon orange. Both styles keep the
+original sliding panel and labels. The five to seven actions stay 40 units
+apart. The panel and list shift left by the full widescreen margin, keeping
+the same distance from the edge as at 4:3. The footer keeps the diagonal
+button arrangement.
+
+[Pause Options](../ports/xbox/native/game/native_gameplay_pause_options.c)
+keeps the arrows with the controls. Solo play uses a single localized camera
+label and skips the second selector. Split-screen uses player numbers.
+
+The 1920 × 1080 English v0.6 preview covered all five Snow Jam highlights,
+Options, moving directly from Camera to Music/MC volume, and returning to
+the race. The final build removed a pre-animation positioning change that
+had no visible effect. Only the build was checked after that cleanup.
+Closing the window after resuming logged a World retirement error despite
+a successful process exit. Shutdown remains open under
+[D6](Port%20backlog.md).
 
 Menu inspection covered Main, Settings, Options, Game Options, character
 selection and setup, Peak, Mode and Event at 16:10 and 16:9. The isolated
@@ -118,6 +149,45 @@ native output. Original blocks and full-atlas coordinates remain the authority.
 
 Some backgrounds are colored geometry rather than image files. PNG edits currently
 have no replacement loader; an original-preserving override owner is future work.
+
+The font/interface export adds all four original FFN bitmap-font resources: frontend,
+HUD, general and debug. General and debug share identical payloads, giving three
+unique font files. Source sheets, native padded atlases, alpha masks, 428 glyph slots
+and JSON/CSV origin, advance and offset metrics preserve the original mapping.
+Zero-sized glyphs retain zero geometry in metadata; NBSP records both authored and
+runtime space metrics. No TTF/OTF outlines, kerning or baseline are inferred.
+Four-bit font alpha passed exact byte reconstruction and every glyph crop matched
+its atlas. Character maps are labeled enlarged previews, not enhanced source art.
+
+The expanded lossless package also includes 76 additional menu/loading, background
+and shared effect/particle images with original XSH files. Shared effects are not
+HUD-exclusive. The existing 40 UI atlases and 538 sprite crops are regrouped with
+refreshed names; all 154 gameplay HUD crops have meter/combo, rank/countdown,
+controller, marker and message categories. Raw FFN/XSH/LUI inputs, source identities
+and crop maps are retained. All UI crops, image/link inventories and ZIP integrity
+passed; the complete package is below 10 MB. Runtime composition, authored colored
+geometry and replacement loading retain their existing limits.
+
+The remaster handoff also includes five 1024×256 sky panoramas assembled without
+resampling from a four-column, two-row layout of the eight rectangular pieces.
+The square sky caps remain separate. Full RGBA pixels, original compressed texture
+blocks and raw UI archives are preserved. Saved source identities and proportional
+crop maps allow a returned 4:1 panorama to be split at its new resolution; all forty
+source crops and a fourfold-resolution split passed exact pixel comparisons.
+Keep the full canvas, orientation and alpha when remastering. These are editable
+source images before game geometry, tint and lighting; rendered sky parity and
+replacement loading remain open. Delivery paths and verification receipts stay in
+ignored local context.
+
+Creator-pack sky review contains all 45 matched textures from Bl4ckH4nd's PS2 HD
+pack and Leonel Vidal's GameCube UHD pack. Five panoramas per pack retain their
+4096×1024 and 12288×3072 source scales, with square caps separate. All downloaded
+DDS members and decoded RGBA pixels remain unchanged; RGB-only gallery thumbnails
+are labeled display aids. Bl4ckH4nd's supplied solid-pixel alpha is approximately
+128–134, so ordinary image viewers can display those raw PNGs as translucent.
+Ninety DDS/PNG comparisons and eighty stitch crops passed exact pixel checks.
+These are fan enhancements for review, not recovered original master paintings
+or textures installed in the native game.
 
 ## Radio banner sizing
 

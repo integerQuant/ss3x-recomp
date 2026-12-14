@@ -40,7 +40,7 @@ int ssx3_player_spray_writer56(struct ssx3_player_spray *s,const struct ssx3_pla
   float v=ssx3_native_pc24_add_store(next,s->timer_10);
   s->timer_10=ssx3_native_original_compare_f32(v,t->timer_scale)==SSX3_NUM_GREATER?t->timer_scale:v;
  }
-timer_done:
+timer_done:;
  float spread=surface->word64&&s->initial_flag?60.0f:25.0f;
  uint32_t *rng=&w->particle_inputs.lcg_state;
  *rng=((UINT32_C(0x3007c8)-(*rng*UINT32_C(0x1f55d7)))&UINT32_C(0x7fffff))|UINT32_C(0x3f800000);

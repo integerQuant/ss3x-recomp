@@ -7,7 +7,7 @@
 #include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
+#include "host_thread.h"
 #include <stdatomic.h>
 #include <vulkan/vulkan.h>
 struct factory_view {struct ssx3_host_graphics_view *slot,exact;struct ssx3_gpu_gl_resource_view lower;};
@@ -40,7 +40,7 @@ static void revoke_native(ssx3_host_graphics_factory *f){
 static ssx3_host_graphics_factory *factories;
 static uint64_t generations;
 static unsigned factory_count;
-static int main_thread(void){return getpid()==gettid();}
+static int main_thread(void){return ssx3_host_is_main_thread();}
 static struct ssx3_host_graphics_outcome result(enum ssx3_host_graphics_code code){
  struct ssx3_host_graphics_outcome r={0};r.code=code;return r;
 }
@@ -81,7 +81,7 @@ static struct ssx3_host_graphics_outcome backend(ssx3_host_graphics_factory*f,en
 struct ssx3_host_graphics_outcome ssx3_host_graphics_factory_create(ssx3_host_graphics_factory**out,struct ssx3_vk_context *shared,const struct ssx3_host_graphics_options*o){
  if(!main_thread())return result(SSX3_HOST_GRAPHICS_THREAD);
  if(!out||*out||!shared||!o)return result(SSX3_HOST_GRAPHICS_ARGUMENT);
- if(o->version!=1||o->native_policy!=1||(o->adapter!=SSX3_GPU_GL_AMD&&o->adapter!=SSX3_GPU_GL_RTX4080))return result(SSX3_HOST_GRAPHICS_PROFILE);
+ if(o->version!=1||o->native_policy!=1||((o->adapter!=SSX3_GPU_GL_AUTO&&o->adapter!=SSX3_GPU_GL_AMD)&&o->adapter!=SSX3_GPU_GL_RTX4080))return result(SSX3_HOST_GRAPHICS_PROFILE);
  if((o->surface_width==0)!=(o->surface_height==0))return result(SSX3_HOST_GRAPHICS_ARGUMENT);
  if(!o->maximum_resources||o->maximum_resources>4||!o->maximum_gpu_bytes||o->maximum_gpu_bytes>SSX3_HOST_RENDER_GPU_BUDGET||
   !o->maximum_readback_bytes||o->maximum_readback_bytes>SSX3_HOST_RENDER_READBACK_BUDGET||factory_count==8||generations==UINT64_MAX)return result(SSX3_HOST_GRAPHICS_LIMIT);

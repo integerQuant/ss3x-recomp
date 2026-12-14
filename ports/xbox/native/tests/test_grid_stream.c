@@ -1,5 +1,5 @@
-#include "native_game_process_context.h"
 #define _POSIX_C_SOURCE 200809L
+#include "native_game_process_context.h"
 #include "native_gameplay_world.h"
 #include "native_course_progress.h"
 #include "native_game_scheduler.h"

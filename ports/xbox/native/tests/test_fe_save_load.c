@@ -1,5 +1,6 @@
 /* Joined frontend component: actual authored routes, modal/UI/file/GPU owners.
  * It runs last in the existing real Source/MAIN input-session fixture. */
+#include "lifecycle_host.h"
 #include "native_fe_help.h"
 #include "native_fe_save_load.h"
 #include "native_save_settings_context.h"
@@ -20,14 +21,11 @@
 #include "native_renderer_frame.h"
 #include "native_renderer_process.h"
 #include "native_autoload_popup.h"
-#include <dirent.h>
 #include <errno.h>
-#include <fcntl.h>
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
 #include <time.h>
-#include <unistd.h>
 
 struct save_fixture {
  struct ssx3_native_first_state *s;
@@ -285,21 +283,6 @@ static int close_contexts(struct ssx3_native_first_state *s)
   if(!ssx3_native_first_state_destroy_context(s,s->ui_engine->first_primary_context))return EBUSY;
  return 0;
 }
-static int remove_files(int fd)
-{
- DIR *root=fdopendir(dup(fd));if(!root)return errno;int e=0;struct dirent *entry;
- while(!e&&(entry=readdir(root))){
-  if(!strcmp(entry->d_name,".")||!strcmp(entry->d_name,".."))continue;
-  int child=openat(fd,entry->d_name,O_RDONLY|O_DIRECTORY|O_CLOEXEC);if(child<0){e=errno;break;}
-  DIR *dir=fdopendir(dup(child));if(!dir){e=errno;close(child);break;}
-  struct dirent *file;while((file=readdir(dir))){
-   if(!strcmp(file->d_name,".")||!strcmp(file->d_name,".."))continue;
-   if(unlinkat(child,file->d_name,0)){e=errno;break;}
-  }
-  closedir(dir);close(child);if(!e&&unlinkat(fd,entry->d_name,AT_REMOVEDIR))e=errno;
- }
- closedir(root);return e;
-}
 int ssx3_test_fe_save_load(struct ssx3_native_first_state *s,struct ssx3_command_banks *banks,
  struct ssx3_renderer_process *render)
 {
@@ -308,8 +291,8 @@ int ssx3_test_fe_save_load(struct ssx3_native_first_state *s,struct ssx3_command
  struct ssx3_game_configuration *settings_config=NULL;uint32_t original_units=0;
  if(s->process->save_context||s->process->save_manager||s->process->save_device)return EBUSY;
  static const unsigned char key[16]="save-fixture-001";
- char directory[]="/tmp/ssx3-save-ui-XXXXXX";int fd=-1;
- int old_fd=s->process->save_dir_fd;const unsigned char *old_key=s->process->save_signature_key;
+ struct ssx3_test_temp temp={0};
+ ssx3_host_directory old_fd=s->process->save_dir_fd;const unsigned char *old_key=s->process->save_signature_key;
  size_t old_key_bytes=s->process->save_signature_key_bytes;
  struct save_fixture f={.s=s,.banks=banks,.render=render};
  if(!s->process->actions||!s->process->actions->attached||!s->process->actions->controller_slots[0]||!s->process->actions->controller_slots[0]->device)return ENODEV;
@@ -317,9 +300,8 @@ int ssx3_test_fe_save_load(struct ssx3_native_first_state *s,struct ssx3_command
  const char *stage="scratch save capability";struct ssx3_ui_context *u=NULL;
  if(!ssx3_game_services_configuration(s->process->services,&settings_config,&error))goto done;
  original_units=settings_config->current.flags&UINT32_C(0x80000);
- if(!mkdtemp(directory)){error=errno;goto done;}
- fd=open(directory,O_RDONLY|O_DIRECTORY|O_CLOEXEC);if(fd<0){error=errno;goto done;}
- s->process->save_dir_fd=fd;s->process->save_signature_key=key;s->process->save_signature_key_bytes=sizeof key;
+ error=ssx3_test_temp_open(&temp);if(error)goto done;
+ s->process->save_dir_fd=temp.root;s->process->save_signature_key=key;s->process->save_signature_key_bytes=sizeof key;
  stage="Help to SaveLoad";
  if(!ssx3_fe_help_construct(&s->help_context,s,0,&error))goto done;
  u=ssx3_fe_help_context(s->help_context);
@@ -438,8 +420,6 @@ done:
  if(!error&&s->process->save_close_error)error=s->process->save_close_error;
  if(settings_config)settings_config->current.flags=(settings_config->current.flags&~UINT32_C(0x80000))|original_units;
  s->process->save_dir_fd=old_fd;s->process->save_signature_key=old_key;s->process->save_signature_key_bytes=old_key_bytes;
- if(fd>=0){cleanup=remove_files(fd);close(fd);if(!error)error=cleanup;}
- if(rmdir(directory)&&errno!=ENOENT&&!error)error=errno;
- if(!error)fprintf(stderr,"SAVE_LOAD_PASS actual_Help_Device_settings_signed_write_read_empty_replay_NewGame_No_Yes_models_profile_keyboard_cancel_save_distinct_and_duplicate_names_overwrite_No_Yes_signed_readback_delete_No_Yes_rescan_recreate_Lodge_attributes_stats_save_before_quit_Back_reentry_cleanup\n");
+ cleanup=ssx3_test_temp_close(&temp);if(!error)error=cleanup;
  return error;
 }

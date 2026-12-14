@@ -17,6 +17,8 @@ nav:
   - Development plan: Development plan.md
   - Systems:
       - Runtime and startup: Runtime and startup.md
+      - Windows deployment: Windows deployment.md
+      - Windows host services: Windows host services.md
       - Riders and world: Riders and world.md
       - Replay: Replay.md
       - Replay contract: Replay contract.md

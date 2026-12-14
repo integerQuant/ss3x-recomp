@@ -1,3 +1,4 @@
+#include "host_install.h"
 #include "native_game_configuration.h"
 
 void ssx3_game_configuration_store(struct ssx3_game_configuration *configuration)
@@ -32,6 +33,6 @@ void ssx3_game_configuration_defaults(struct ssx3_game_configuration *configurat
  flags=(flags&UINT32_C(0xffff1aaa))|UINT32_C(0x00071aaa);
  values=(values&UINT32_C(0xfffffff7))|4u;
  configuration->current.values=values;
- configuration->current.flags=flags;
+ configuration->current.flags=ssx3_host_language_flags(flags,0);
  ssx3_game_configuration_store(configuration);
 }

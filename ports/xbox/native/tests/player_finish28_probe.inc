@@ -19,14 +19,9 @@ static int finish28_paths(struct player_speech_fixture *f,int restore)
  unsigned char *bytes=NULL;size_t size=0;int e=0;
  if(restore){size=f->original_track_size;bytes=malloc(size);if(bytes)memcpy(bytes,f->original_track,size);}
  else{
-  const char *dir=getenv("SSX3_NATIVE_TEST_BAM8_DIR");if(!dir)return ENODATA;
+  const char *dir=ssx3_test_path("SSX3_NATIVE_TEST_BAM8_DIR");if(!dir)return ENODATA;
   char path[512];if(snprintf(path,sizeof path,"%s/14-00000008.bin",dir)>=(int)sizeof path)return ENAMETOOLONG;
-  FILE *file=fopen(path,"rb");if(!file)return errno?errno:ENOENT;
-  if(fseek(file,0,SEEK_END)){fclose(file);return EIO;}long n=ftell(file);
-  if(n<=0||fseek(file,0,SEEK_SET)){fclose(file);return EIO;}
-  size=(size_t)n;bytes=malloc(size);
-  if(bytes&&fread(bytes,1,size,file)!=size)e=EIO;
-  if(fclose(file)&&!e)e=EIO;
+  void *data=NULL;e=ssx3_test_input_file(path,1,SIZE_MAX,&data,&size);bytes=data;
  }
  if(!bytes&&!e)e=ENOMEM;
  if(!e)e=ssx3_ai_paths_replace(&f->game.process->ai_paths,f->game.players,&f->game.process->player,&bytes,size);
@@ -705,16 +700,11 @@ static int challenge28_state10_component(struct player_speech_fixture *f)
  * threshold and timer mutation is produced by the complete Manager frame. */
 static int threshold28_paths(struct player_speech_fixture *f)
 {
- const char *name=getenv("SSX3_NATIVE_TEST_THRESHOLD28_PATH");if(!name)return ENODATA;
- FILE *file=fopen(name,"rb");if(!file)return errno?errno:ENOENT;
- int e=0;unsigned char *bytes=NULL;size_t size=0;
- if(fseek(file,0,SEEK_END)){e=EIO;goto out;}long n=ftell(file);
- if(n<=0||fseek(file,0,SEEK_SET)){e=EIO;goto out;}
- size=(size_t)n;bytes=malloc(size);if(!bytes){e=ENOMEM;goto out;}
- if(fread(bytes,1,size,file)!=size){e=EIO;goto out;}
- e=ssx3_ai_paths_replace(&f->game.process->ai_paths,f->game.players,&f->game.process->player,&bytes,size);
-out:
- free(bytes);if(fclose(file)&&!e)e=EIO;return e;
+ const char *name=ssx3_test_path("SSX3_NATIVE_TEST_THRESHOLD28_PATH");if(!name)return ENODATA;
+ void *data=NULL;size_t size=0;int e=ssx3_test_input_file(name,1,SIZE_MAX,&data,&size);
+ unsigned char *bytes=data;
+ if(!e)e=ssx3_ai_paths_replace(&f->game.process->ai_paths,f->game.players,&f->game.process->player,&bytes,size);
+ free(bytes);return e;
 }
 static int threshold28_move(struct player_speech_fixture *f,struct ssx3_player *p,const struct ssx3_player_track_path *path,float remaining)
 {

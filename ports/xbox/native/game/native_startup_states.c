@@ -1,3 +1,4 @@
+#include "host_install.h"
 #include "native_alt_frontend_state.h"
 #include "native_game_process_context.h"
 #include "native_startup_states.h"
@@ -175,5 +176,5 @@ int ssx3_native_prestart_construct(struct ssx3_native_game_state **out,
  if(!state){*error=ENOMEM;return 0;}
  state->context=context;state->base.ops=&prestart_ops;state->base.task.run=prestart_load;
  state->base.source_actor=startup->input->loop.callbacks->actor;
- startup->screen->image_mode=0;*out=&state->base;return 1;
+ startup->screen->image_mode=ssx3_host_install_current()?ssx3_host_install_current()->language:0;*out=&state->base;return 1;
 }

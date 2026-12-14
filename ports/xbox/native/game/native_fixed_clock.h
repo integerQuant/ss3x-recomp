@@ -28,4 +28,5 @@ int ssx3_native_fixed_clock_from_step(struct ssx3_native_fixed_clock *,uint64_t,
 int ssx3_native_fixed_clock_present_step(struct ssx3_native_fixed_clock *,uint64_t,uint64_t,uint64_t,uint32_t,int *);
 int ssx3_native_fixed_clock_frame(const struct ssx3_native_fixed_clock *,uint64_t,uint32_t,uint32_t,int,struct ssx3_native_present_time *);
 int ssx3_native_fixed_clock_presentation(const struct ssx3_native_fixed_clock *,uint64_t,uint32_t,uint32_t,struct ssx3_native_present_time *);
+float ssx3_surface_effect_fraction(uint64_t,uint64_t,uint32_t);
 #endif

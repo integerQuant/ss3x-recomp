@@ -1,3 +1,4 @@
+#include "lifecycle_host.h"
 #include "native_gameplay_choice.h"
 #include "native_gameplay_replay_ui.h"
 #include "native_gameplay_replay_save.h"
@@ -8,9 +9,6 @@
 #include "native_first_state_owner.h"
 #include "native_process_state_retirement.h"
 #include "native_ui_text.h"
-#include <fcntl.h>
-#include <sys/stat.h>
-#include <unistd.h>
 #include <openssl/hmac.h>
 #include <openssl/crypto.h>
 #include "native_gameplay_pause_options.h"
@@ -6541,22 +6539,19 @@ static int replay_ui_open_save(struct replay_ui_driver *o)
 static int replay_ui_saved_file(struct replay_ui_driver *o)
 {
  struct ssx3_native_first_state_process *f=o->process->frontend;struct ssx3_native_save_manager *m=f->save_manager;
- if(!o->signed_write||!m||!m->creation_name[0]||f->save_dir_fd<0)return ENODATA;
+ if(!o->signed_write||!m||!m->creation_name[0]||!ssx3_host_directory_valid(f->save_dir_fd))return ENODATA;
  if(!f->save_signature_key||f->save_signature_key_bytes!=16)return ENOKEY;
  char directory[13];ssx3_native_save_directory_name(m->creation_name,directory);
- int dir=openat(f->save_dir_fd,directory,O_RDONLY|O_DIRECTORY|O_CLOEXEC|O_NOFOLLOW);if(dir<0)return errno;
- int fd=openat(dir,"Data.ssx",O_RDONLY|O_CLOEXEC|O_NOFOLLOW);int e=fd<0?errno:0;unsigned char *bytes=NULL;struct stat st;
- if(!e&&fstat(fd,&st))e=errno;if(!e&&(!S_ISREG(st.st_mode)||st.st_size!=0x80000+20))e=EILSEQ;
- if(!e){bytes=malloc(0x80000+20);if(!bytes)e=ENOMEM;}
- size_t at=0;while(!e&&at<0x80000+20){ssize_t n=read(fd,bytes+at,0x80000+20-at);if(n<0&&errno==EINTR)continue;if(n<=0){e=n<0?errno:EIO;break;}at+=(size_t)n;}
+ size_t size=0x80000+20;unsigned char *bytes=malloc(size);if(!bytes)return ENOMEM;
+ int e=ssx3_test_save_read(f->save_dir_fd,directory,"Data.ssx",0,bytes,size,1);
  unsigned char signature[EVP_MAX_MD_SIZE]={0};unsigned signature_bytes=0;
  if(!e&&(!HMAC(EVP_sha1(),f->save_signature_key,16,bytes,0x80000,signature,&signature_bytes)||signature_bytes!=20))e=EIO;
  if(!e&&CRYPTO_memcmp(signature,bytes+0x80000,20))e=EBADMSG;
  OPENSSL_cleanse(signature,sizeof signature);if(!e)o->signature_verified=1;
  if(!e&&memcmp(bytes+SSX3_GAME_SAVE_STATE_BYTES,"SSX3RP01",8))e=EILSEQ;
  struct ssx3_replay_file_header header={0};if(!e)e=ssx3_native_replay_file_peek(bytes,0x80000,&header);
- if(!e){o->saved_header=header;memcpy(o->saved_directory,directory,sizeof o->saved_directory);fprintf(stderr,"REPLAY_UI_NATIVE_FILE cycle=%u directory=%s payload=%zu signed_bytes=%llu frames=%u humans=%d participants=%d/%d tail_HMAC_verified=1\n",o->cycle,directory,(size_t)0x80000,(unsigned long long)st.st_size,header.frames,header.humans,header.participants[0],header.participants[1]);fflush(stderr);}
- free(bytes);if(fd>=0&&close(fd)&&!e)e=errno;if(close(dir)&&!e)e=errno;return e;
+ if(!e){o->saved_header=header;memcpy(o->saved_directory,directory,sizeof o->saved_directory);fprintf(stderr,"REPLAY_UI_NATIVE_FILE cycle=%u directory=%s payload=%zu signed_bytes=%llu frames=%u humans=%d participants=%d/%d tail_HMAC_verified=1\n",o->cycle,directory,(size_t)0x80000,(unsigned long long)size,header.frames,header.humans,header.participants[0],header.participants[1]);fflush(stderr);}
+ free(bytes);return e;
 }
 static int replay_ui_with_game(struct replay_ui_driver *o,int (*run)(struct replay_ui_driver *))
 {
@@ -6705,7 +6700,7 @@ static int replay_ui_file_run(struct player_speech_fixture *f,struct ssx3_native
 {
  struct ssx3_native_game_loop *loop=p->frontend->game_loop;
  if(loop->input_observer||loop->input_observer_context||loop->input_sample_observer||loop->input_sample_observer_context||f->replay41_restore||replay41_final_five_retained||replay41_live_retained||replay41_live_target||replay41_live_fixture)return EBUSY;
- if(p->frontend->save_dir_fd<0||!p->frontend->save_signature_key||p->frontend->save_signature_key_bytes!=16)return ENOKEY;
+ if(!ssx3_host_directory_valid(p->frontend->save_dir_fd)||!p->frontend->save_signature_key||p->frontend->save_signature_key_bytes!=16)return ENOKEY;
  struct replay_ui_driver o={.fixture=f,.process=p,.cycle=cycle};loop->input_sample_observer=replay_ui_sample;loop->input_sample_observer_context=&o;
  int e=replay_ui_wait(&o,3);if(e)goto done;
  struct ssx3_native_gameplay_state *g=p->gameplay;if(!g||!g->replay->frames.recorded.first){e=ENODATA;goto done;}
@@ -6910,7 +6905,7 @@ if(g&&g->script_channels){struct ssx3_native_script_runtime *r=g->script_channel
    struct ssx3_wscript_process *script=g?g->wscript_queue:NULL;
    struct ssx3_native_sound_context *sound=p->frontend->audio?p->frontend->audio->owner:NULL;
    unsigned sounds=0;if(sound)for(unsigned i=0;i<30;i++)if(sound->gameplay_active_sounds[i].active)sounds++;
-   fprintf(stderr,"HUD47_PRODUCTION_RETIRE_PENDING error=%d prefix=%u early=%u post=%u world=%d players=%d registry=%d wscript=%d vm=%u/%d SoundContext=%d sounds=%u banks=%zu/%zu\n",result.native_error,prefix?prefix->close_stage:0,prefix?prefix->early_stage:0,g&&g->post_menu?g->post_menu->retire_stage:0,g&&g->world!=NULL,g&&g->players!=NULL,g&&g->actor_registry!=NULL,script!=NULL,script?script->vm_depth:0,script&&script->vm_continuation,sound?sound->inherited.context.depth:-99,sounds,p->frontend->renderer_owner->commands.bank[0].used,p->frontend->renderer_owner->commands.bank[1].used);f->production_retirement.reported=1;
+   fprintf(stderr,"HUD47_PRODUCTION_RETIRE_PENDING error=%d prefix=%u early=%u post=%u world=%d players=%d registry=%d wscript=%d vm=%zu/%d SoundContext=%d sounds=%u banks=%zu/%zu\n",result.native_error,prefix?prefix->close_stage:0,prefix?prefix->early_stage:0,g&&g->post_menu?g->post_menu->retire_stage:0,g&&g->world!=NULL,g&&g->players!=NULL,g&&g->actor_registry!=NULL,script!=NULL,script?script->vm_depth:0,script&&script->vm_continuation,sound?sound->inherited.context.depth:-99,sounds,p->frontend->renderer_owner->commands.bank[0].used,p->frontend->renderer_owner->commands.bank[1].used);f->production_retirement.reported=1;
   }
  return result.native_error;
 }
@@ -7439,7 +7434,7 @@ static int player_lifecycle_speech(struct ssx3_native_sound_context *sound,
       error=player_color_effects27_probe(f->game.players,&f->reset,banks);if(error)return error;}
      if(!manager28_scope||!getenv("SSX3_NATIVE_TEST_AUDIO46_PAUSE"))goto material35_retire;
     }
-    const char *bam8=getenv("SSX3_NATIVE_TEST_BAM8_DIR");if(!bam8||!*bam8)return ENODATA;
+    const char *bam8=ssx3_test_path("SSX3_NATIVE_TEST_BAM8_DIR");if(!bam8||!*bam8)return ENODATA;
     f->stage="dynamic state-4 collision Script owner";
     error=ssx3_gameplay_hud_ui_open(&f->gameplay_hud,&f->game,config);if(error)return error;
     error=ssx3_gameplay_state_request_four(&f->game,0);if(error)return error;
@@ -7452,7 +7447,7 @@ static int player_lifecycle_speech(struct ssx3_native_sound_context *sound,
      if(sound->world_buffer_stage||sound->world_start.load_stage||sound->world_start.retire_stage||
         sound->events.event_groups||sound->events.crowd.initialized)return EBUSY;
      fprintf(stderr,"AUDIO46_PAUSE_WORLD_PREP real_standalone_fixed_buffers_retired\n");
-     const char *bam4=getenv("SSX3_NATIVE_TEST_BAM4_COLLISION_DIR");if(!bam4||!*bam4)return ENODATA;
+     const char *bam4=ssx3_test_path("SSX3_NATIVE_TEST_BAM4_COLLISION_DIR");if(!bam4||!*bam4)return ENODATA;
      error=player_property_sound_probe(f,player,bam4);if(error)return error;
      error=ssx3_gameplay_hud_ui_close(&f->gameplay_hud);if(error)return error;goto material35_retire;
     }
@@ -7476,7 +7471,7 @@ static int player_lifecycle_speech(struct ssx3_native_sound_context *sound,
      error=ssx3_gameplay_hud_ui_open(&f->gameplay_hud,&f->game,config);if(error)return error;
     }
     f->stage="real section active draw";error=player_active_draw_probe(f,player,banks);if(error)return error;
-    const char *bam4=getenv("SSX3_NATIVE_TEST_BAM4_COLLISION_DIR");if(!bam4||!*bam4)return ENODATA;
+    const char *bam4=ssx3_test_path("SSX3_NATIVE_TEST_BAM4_COLLISION_DIR");if(!bam4||!*bam4)return ENODATA;
     error=player_property_sound_probe(f,player,bam4);if(error)return error;
     /* The real WScript phase consumes the earlier independent components'
      * actual event queue before the next real-tick component sequence. */
@@ -7507,7 +7502,7 @@ static int player_lifecycle_speech(struct ssx3_native_sound_context *sound,
 
     if(!pulse23_scope&&!input47_scope){
     f->stage="dynamic actual category terrain query and hint lifetime";
-    const char *terrain=getenv("SSX3_NATIVE_TEST_BAM1_DIR");if(!terrain||!*terrain)return ENODATA;
+    const char *terrain=ssx3_test_path("SSX3_NATIVE_TEST_BAM1_DIR");if(!terrain||!*terrain)return ENODATA;
     error=player_physics_query_probe(f,player,terrain);if(error)return error;
     f->stage="dynamic mode4 terrain response and exit";
     error=player_physics_mode4_terrain_probe(f,player,actions);if(error)return error;
@@ -7775,7 +7770,7 @@ material35_retire:
    error=player_fixture_reset_routes(f,alias);if(error)return error;
    /* The real 52EC0 producer initializes the kind-13 words consumed by
     * authored pulse7. The same produced career thresholds are used below. */
-   const char *career_inputs=getenv("SSX3_NATIVE_TEST_BAM40_DIR");
+   const char *career_inputs=ssx3_test_path("SSX3_NATIVE_TEST_BAM40_DIR");
    int qualify_speech7=score_scope&&career_inputs&&*career_inputs;
    if(qualify_speech7){
     f->stage="career threshold initialization before authored Script";int award_present=0;
@@ -7861,7 +7856,7 @@ material35_retire:
      error=player_fixture_jump_scoring(f,&speech_human->player);if(error)return error;
      error=player_fixture_ground_handoffs(f,&speech_human->player);if(error)return error;
     }
-    const char *route_inputs=getenv("SSX3_NATIVE_TEST_BAM40_DIR");
+    const char *route_inputs=ssx3_test_path("SSX3_NATIVE_TEST_BAM40_DIR");
     if(route_inputs&&*route_inputs&&!score_scope&&!audio46_lifetime_scope){
      f->stage="baseline BAM40 Player route";
      error=player_bam40_probe(&f->world,&f->world.parent.grid.descriptor,&speech_human->player,&f->reset,route_inputs,0);if(error)return error;

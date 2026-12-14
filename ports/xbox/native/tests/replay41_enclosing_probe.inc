@@ -166,7 +166,7 @@ static int replay41_enclosing_probe(struct player_speech_fixture *f,struct ssx3_
   if(!o->class4_count||!o->class8_count||!o->short4||!o->short8){fprintf(stderr,"REPLAY41_ACTOR_INVENTORY_FAIL class4=%u class8=%u short4=%u short8=%u\n",o->class4_count,o->class8_count,o->short4,o->short8);return ENODATA;}
   fprintf(stderr,"REPLAY41_ACTOR_INVENTORY_PASS class4=%u class8=%u\n",o->class4_count,o->class8_count);
   fprintf(stderr,"REPLAY41_ACTOR_PUMP_INITIAL source_error=%d fixture_error=%d source_callbacks=%p fixture_callbacks=%p\n",atomic_load(&p->callbacks->error),atomic_load(&f->sound->process->callbacks->error),(void *)p->callbacks,(void *)f->sound->process->callbacks);
-  static int captured;const char *capture=getenv("SSX3_NATIVE_TEST_REPLAY41_FRAME");if(capture&&!captured){FILE *output=fopen(capture,"wbx");if(!output)return errno;int error=fwrite(o->frame.payload,1,o->frame.bytes,output)==o->frame.bytes?0:EIO;if(fclose(output)&&!error)error=errno;if(error)return error;captured=1;}
+  static int captured;const char *capture=ssx3_test_path("SSX3_NATIVE_TEST_REPLAY41_FRAME");if(capture&&!captured){FILE *output=ssx3_test_capture(capture,1);if(!output)return errno;int error=fwrite(o->frame.payload,1,o->frame.bytes,output)==o->frame.bytes?0:EIO;if(fclose(output)&&!error)error=errno;if(error)return error;captured=1;}
   for(unsigned target=0;target<2;target++){
    o->short_bytes=target?o->short8:o->short4;o->operation=5;double deadline=active_draw_time()+30.0;
    do{e=replay41_enclosing_call(o);if(o->restore.error)break;if(e&&e!=EBUSY&&e!=EAGAIN){fprintf(stderr,"REPLAY41_ACTOR_RESTORE_FAILURE class=%u error=%d rootstage=%u latched=%d bytes=%u\n",target?8u:4u,e,o->restore.stage,o->restore.error,o->short_bytes);return e;}

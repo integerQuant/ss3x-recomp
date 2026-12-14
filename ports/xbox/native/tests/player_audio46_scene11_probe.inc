@@ -1,11 +1,8 @@
 static int audio46_scene11_record(const char *path,int32_t value,unsigned entry,struct ssx3_scene_setting_channels *channels,const struct ssx3_scene_setting_record **record)
 {
- if(!path||!*path||!channels||!record)return EINVAL;FILE *file=fopen(path,"rb");if(!file)return errno?errno:ENOENT;
- int e=0;if(fseek(file,0,SEEK_END))e=errno?errno:EIO;long size=e?-1:ftell(file);
- if(!e&&(size<=0||size>8*1024*1024))e=ERANGE;if(!e&&fseek(file,0,SEEK_SET))e=errno?errno:EIO;
- uint8_t *bytes=NULL;if(!e){bytes=malloc((size_t)size);if(!bytes)e=ENOMEM;}
- if(!e&&fread(bytes,1,(size_t)size,file)!=(size_t)size)e=ferror(file)?EIO:ENODATA;
- if(fclose(file)&&!e)e=errno?errno:EIO;
+ if(!path||!*path||!channels||!record)return EINVAL;
+ void *bytes=NULL;size_t size=0;
+ int e=ssx3_test_input_file(path,1,8*1024*1024,&bytes,&size);
  if(!e&&!ssx3_scene_setting_channels_open(channels,bytes,(size_t)size))e=EINVAL;free(bytes);
  if(e)return e;if(!channels->count||!channels->channels[0])return ENODATA;
  e=audio46_scene_record(channels->channels[0],0,value,1,record);if(e)return e;
@@ -122,7 +119,7 @@ static int audio46_scene11_cycle(struct player_speech_fixture *f,struct ssx3_pla
 }
 static int audio46_scene11_probe(struct player_speech_fixture *f,struct ssx3_player *p,uint32_t *handle)
 {
- const char *path=getenv("SSX3_NATIVE_TEST_AUDIO46_SCENE11_RECORD"),*other=getenv("SSX3_NATIVE_TEST_AUDIO46_SCENE13_RECORD");
+ const char *path=ssx3_test_path("SSX3_NATIVE_TEST_AUDIO46_SCENE11_RECORD"),*other=ssx3_test_path("SSX3_NATIVE_TEST_AUDIO46_SCENE13_RECORD");
  struct ssx3_scene_setting_channels a={0},b={0};const struct ssx3_scene_setting_record *entry=NULL,*marker=NULL,*exit_record=NULL;
  int e=audio46_scene11_record(path,11,1,&a,&entry);if(!e)e=audio46_scene_record(a.channels[0],-1,0,0,&exit_record);
  if(!e)e=audio46_scene11_record(other,13,3,&b,&marker);

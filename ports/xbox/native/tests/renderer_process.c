@@ -1,3 +1,7 @@
+#include "lifecycle_host.h"
+#include "native_media.h"
+#include "native_package.h"
+#include "host_thread.h"
 #include "shared_fixture_selection.h"
 #include <SDL.h>
 #include "native_ui_context_registration.h"
@@ -61,15 +65,12 @@
 #include "startup_file.h"
 #include "image_fs.h"
 #include "startup_native_graphics.h"
-#include <fcntl.h>
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <sys/stat.h>
 #include <time.h>
-#include <unistd.h>
 
 /* Measure the necessary integration run without changing any service clock. */
 static void fixture_phase(const char *phase)
@@ -81,7 +82,13 @@ static void fixture_phase(const char *phase)
 }
 
 #include <limits.h>
+#ifndef _WIN32
+#include <sys/stat.h>
 #include <sys/sysmacros.h>
+#define DEVICE_IDENTITY "sysfs"
+#else
+#define DEVICE_IDENTITY "instance_id"
+#endif
 
 static atomic_int hud47_physical_request,hud47_physical_status;
 int ssx3_test_hud47_physical_input(unsigned request)
@@ -91,6 +98,9 @@ int ssx3_test_hud47_physical_input(unsigned request)
 }
 static int hud47_physical_device(const char *path,unsigned *bus,char resolved[PATH_MAX])
 {
+#ifdef _WIN32
+ return ssx3_test_controller(path,bus,resolved,PATH_MAX);
+#else
  struct stat st;if(!path||stat(path,&st)||!S_ISCHR(st.st_mode))return ENODEV;
  char sys[128];int n=snprintf(sys,sizeof sys,"/sys/dev/char/%u:%u/device",major(st.st_rdev),minor(st.st_rdev));
  if(n<0||(size_t)n>=sizeof sys)return EOVERFLOW;
@@ -107,6 +117,7 @@ static int hud47_physical_device(const char *path,unsigned *bus,char resolved[PA
   int error=ferror(file)?EIO:0;fclose(file);if(error)return error;if(!found)return ENODATA;
  }
  return *bus==3||*bus==5?0:ENOTSUP;
+#endif
 }
 static void hud47_fixture_port_snapshot(ssx3_startup_native_graphics *core)
 {
@@ -123,12 +134,19 @@ static void hud47_fixture_port_snapshot(ssx3_startup_native_graphics *core)
  for(int i=0;i<SDL_NumJoysticks();i++)if(SDL_JoystickGetDeviceInstanceID(i)==instance){index=i;break;}
  if(index<0||!SDL_GameControllerFromInstanceID(instance))return;
  const char *name=SDL_JoystickNameForIndex(index),*path=SDL_JoystickPathForIndex(index);
- struct stat st;char sys[128],resolved[PATH_MAX];
+ char resolved[PATH_MAX];
+#ifdef _WIN32
+ if(!name||ssx3_test_controller(path,NULL,resolved,sizeof resolved)){
+  fprintf(stderr,"HUD47_FIXTURE_PORT_LOST port=0\n");fflush(stderr);failed=1;return;
+ }
+#else
+ struct stat st;char sys[128];
  if(!name||!path||stat(path,&st)||!S_ISCHR(st.st_mode)){fprintf(stderr,"HUD47_FIXTURE_PORT_LOST port=0\n");fflush(stderr);failed=1;return;}
  int n=snprintf(sys,sizeof sys,"/sys/dev/char/%u:%u/device",major(st.st_rdev),minor(st.st_rdev));
  if(n<0||(size_t)n>=sizeof sys||!realpath(sys,resolved)){fprintf(stderr,"HUD47_FIXTURE_PORT_LOST port=0\n");fflush(stderr);failed=1;return;}
+#endif
  bound=selected;bound_token=token;
- fprintf(stderr,"HUD47_FIXTURE_PORT port=0 instance=%d id=%llu kind=%u token=%llu name=%s path=%s sysfs=%s\n",instance,(unsigned long long)selected.id,(unsigned)selected.kind,(unsigned long long)token,name,path,resolved);fflush(stderr);
+ fprintf(stderr,"HUD47_FIXTURE_PORT port=0 instance=%d id=%llu kind=%u token=%llu name=%s path=%s " DEVICE_IDENTITY "=%s\n",instance,(unsigned long long)selected.id,(unsigned)selected.kind,(unsigned long long)token,name,path,resolved);fflush(stderr);
 }
 static void hud47_physical_snapshot(ssx3_startup_native_graphics *core)
 {
@@ -150,7 +168,7 @@ static void hud47_physical_snapshot(ssx3_startup_native_graphics *core)
   const char *path=SDL_JoystickPathForIndex(index);char resolved[PATH_MAX];unsigned bus=0;
   int error=hud47_physical_device(path,&bus,resolved);if(error){atomic_store(&hud47_physical_status,-error);return;}
   bound=selected;bound_token=token;const char *name=SDL_JoystickNameForIndex(index);
-  fprintf(stderr,"HUD47_PHYSICAL_DEVICE port=0 instance=%d id=%llu token=%llu bus=%x vendor=%04x product=%04x name=%s path=%s sysfs=%s\n",instance,(unsigned long long)bound.id,(unsigned long long)token,bus,(unsigned)SDL_JoystickGetDeviceVendor(index),(unsigned)SDL_JoystickGetDeviceProduct(index),name?name:"?",path,resolved);fflush(stderr);
+  fprintf(stderr,"HUD47_PHYSICAL_DEVICE port=0 instance=%d id=%llu token=%llu bus=%x vendor=%04x product=%04x name=%s path=%s " DEVICE_IDENTITY "=%s\n",instance,(unsigned long long)bound.id,(unsigned long long)token,bus,(unsigned)SDL_JoystickGetDeviceVendor(index),(unsigned)SDL_JoystickGetDeviceProduct(index),name?name:"?",path,resolved);fflush(stderr);
  }
  int down=SDL_GameControllerGetButton(controller,SDL_CONTROLLER_BUTTON_A)!=0;
  int next=phase==1&&!down?2:phase==2&&down?3:phase==3&&!down?4:phase;
@@ -214,7 +232,7 @@ struct fixture { struct ssx3_native_execution_manager **execution_slot; struct f
  struct ssx3_game_services_data *service_data;
  ssx3_startup_native_graphics *core; ssx3_image_fs *fs;
  const void *xbe; size_t xbe_bytes; const char *settings_path; atomic_int done, failed;
- int save_fd;unsigned char *save_key,*save_platform_key;size_t save_key_bytes,save_platform_key_bytes;
+ ssx3_host_directory save_fd;unsigned char *save_key,*save_platform_key;size_t save_key_bytes,save_platform_key_bytes;
  atomic_int capture_arm,capture_armed,capture_movie,capture_seen,capture_nonblack,close_probe;
  atomic_int model_capture_request,model_capture_seen;
  unsigned char *model_baseline;size_t model_baseline_bytes,model_changed_pixels;
@@ -251,7 +269,7 @@ static void check_model_pixels(struct fixture *f,const ssx3_native_window_view *
   char path[4096];int n=snprintf(path,sizeof path,"%s/%s",f->model_capture_folder,
    mode==1?"frontend-ui-only.ppm":"frontend-model-ui.ppm");
   if(n<0||(size_t)n>=sizeof path){fail(f,"model capture pathname",EOVERFLOW);return;}
-  FILE *out=fopen(path,"wb");if(!out){fail(f,"model capture open",errno);return;}
+  FILE *out=ssx3_test_capture(path,0);if(!out){fail(f,"model capture open",errno);return;}
   unsigned char *row=malloc((size_t)width*3);
   if(!row){fclose(out);fail(f,"model capture row",ENOMEM);return;}
   int okay=fprintf(out,"P6\n%u %u\n255\n",width,height)>0;
@@ -570,9 +588,11 @@ static int check_character_composite(struct ssx3_native_first_state *s,
    * Leave the two real frame banks time to retire before capturing each state. */
   ssx3_menu_actor_request_active(&s->actors[0],mode==2);
   struct timespec wall_before,cpu_before,wall_after,cpu_after;
-  if(clock_gettime(CLOCK_MONOTONIC,&wall_before)||clock_gettime(CLOCK_THREAD_CPUTIME_ID,&cpu_before))return errno;
+  if(clock_gettime(CLOCK_MONOTONIC,&wall_before))return errno;
+  if((error=ssx3_test_cpu_time(&cpu_before)))return error;
   for(unsigned i=0;i<3;i++)if((error=ssx3_native_first_state_draw_frontend(s,render)))return error;
-  if(clock_gettime(CLOCK_THREAD_CPUTIME_ID,&cpu_after)||clock_gettime(CLOCK_MONOTONIC,&wall_after))return errno;
+  if((error=ssx3_test_cpu_time(&cpu_after)))return error;
+  if(clock_gettime(CLOCK_MONOTONIC,&wall_after))return errno;
   f->model_cpu_ms[mode-1]=((cpu_after.tv_sec-cpu_before.tv_sec)*1000.0+(cpu_after.tv_nsec-cpu_before.tv_nsec)/1000000.0)/3.0;
   f->model_wall_ms[mode-1]=((wall_after.tv_sec-wall_before.tv_sec)*1000.0+(wall_after.tv_nsec-wall_before.tv_nsec)/1000000.0)/3.0;
   atomic_store(&f->model_capture_request,mode);
@@ -1044,6 +1064,7 @@ failed:
  }
  return error;
 }
+int ssx3_test_local_storage(const char *);
 int ssx3_test_save_device(struct ssx3_native_file_channel *);
 int ssx3_test_replay_storage(const char *);
 int ssx3_test_movie_audio(struct ssx3_native_file_channel *);
@@ -1203,7 +1224,11 @@ static void *source(void *argument)
  if(error){fail(f,"process owner bind",error);goto out;}
  error=ssx3_native_game_process_context_publish(&game_process);
  if(error){fail(f,"process owner publish",error);goto out;}
- error=ssx3_native_system_preferences_load_production(&preferences,f->settings_path);
+ void *settings=NULL;size_t settings_bytes=0;
+ error=ssx3_test_input_file(f->settings_path,256,256,&settings,&settings_bytes);
+ const struct ssx3_native_original_preferences_override policy={0,0,1};
+ if(!error)error=ssx3_native_system_preferences_decode(&preferences,settings,settings_bytes,1,NULL,&policy);
+ free(settings);
  if(error){fail(f,"system preferences load",error);goto out;}
  error=ssx3_native_game_process_open_system_preferences(&game_process,&preferences);
  if(error){fail(f,"system manager open",error);goto out;}
@@ -1526,7 +1551,7 @@ static void *source(void *argument)
  fixture_phase("baseline_Player_Sound_UI");
  error=ssx3_test_group_audio(files,scheduler,services,&world.random,&priority,&sequence_output,check_ui_with_sound,&ui_scope);
  if(error){fail(f,"actual group/MIDI ownership and PCM",error);goto out;}
- const char *score_route=getenv("SSX3_NATIVE_TEST_BAM40_DIR");
+ const char *score_route=ssx3_test_path("SSX3_NATIVE_TEST_BAM40_DIR");
  if(score_route&&*score_route){
   /* First complete and retire the baseline Sound/GameModule/World/Player
    * lifetime, then construct a distinct scoring lifetime and event queue. */
@@ -1537,7 +1562,7 @@ static void *source(void *argument)
   if(error){fail(f,"actual scoring owner lifetime",error);goto out;}
  }
 
- const char *dynamic_route=getenv("SSX3_NATIVE_TEST_BAM8_DIR");
+ const char *dynamic_route=ssx3_test_path("SSX3_NATIVE_TEST_BAM8_DIR");
  if(dynamic_route&&*dynamic_route){
   f->player_score_scope=2;
   fixture_phase("dynamic_Player_Sound_UI");
@@ -1777,34 +1802,21 @@ static void *source(void *argument)
 
  /* Never free the data or XISO backing while a real owner still borrows it. */
  if(!services)free(data);
- frontend.save_dir_fd=-1;frontend.save_signature_key=NULL;frontend.save_signature_key_bytes=0;
+ frontend.save_dir_fd=SSX3_HOST_CLOSED;frontend.save_signature_key=NULL;frontend.save_signature_key_bytes=0;
  ssx3_native_save_signing_key_close(&signing);
  atomic_store_explicit(&f->done,1,memory_order_release);return NULL;
 }
 static void *read_file(const char *path,size_t *bytes)
 {
- FILE *file=fopen(path,"rb"); if(!file)return NULL;
- if(fseek(file,0,SEEK_END)){fclose(file);return NULL;} long size=ftell(file);
- if(size<=0 || fseek(file,0,SEEK_SET)){fclose(file);return NULL;}
- void *p=malloc((size_t)size);if(!p){fclose(file);return NULL;}
- size_t got=fread(p,1,(size_t)size,file); int closed=fclose(file);
- if(got!=(size_t)size || closed){free(p);return NULL;}
- *bytes=(size_t)size;return p;
+ void *data=NULL;int e=ssx3_test_input_file(path,1,SIZE_MAX,&data,bytes);
+ if(e)errno=e;
+ return data;
 }
 static int read_save_key(const char *path,unsigned char **out,size_t *bytes)
 {
- if(!path||!*path||!out||*out||!bytes)return EINVAL;
- int fd=open(path,O_RDONLY|O_CLOEXEC|O_NOFOLLOW);if(fd<0)return errno;
- unsigned char raw[17];size_t at=0;struct stat st;int error=0;
- if(fstat(fd,&st))error=errno;else if(!S_ISREG(st.st_mode)||st.st_size!=16)error=EINVAL;
- while(!error&&at<sizeof raw){ssize_t got=read(fd,raw+at,sizeof raw-at);
-  if(got<0&&errno==EINTR)continue;
-  if(got<0){error=errno;break;}if(!got)break;at+=(size_t)got;
- }
- if(!error&&at!=16)error=EINVAL;
- if(close(fd)&&!error)error=errno;
- if(!error){unsigned char *key=malloc(16);if(!key)error=ENOMEM;else{memcpy(key,raw,16);*out=key;*bytes=16;}}
- OPENSSL_cleanse(raw,sizeof raw);return error;
+ void *data=NULL;int e=ssx3_test_input_file(path,16,16,&data,bytes);
+ if(!e)*out=data;
+ return e;
 }
 struct close_ack_fixture {
  ssx3_startup_native_graphics *core;
@@ -1914,10 +1926,69 @@ static void check_player_step_cancellation(void)
  assert(ssx3_native_gameplay_owner_close(&game)==0);
  fprintf(stderr,"NATIVE_PLAYER_STEP_PASS no_step_cancel_repeat_retirement\n");
 }
-int main(int argc,char **argv)
+static int storage_device(const char *path)
 {
+ struct ssx3_installation media={0};
+ struct ssx3_native_process_services *process=NULL;
+ struct ssx3_native_file_result result={0};
+ struct timespec before,after;
+ int error=ssx3_test_cpu_time(&before),e=0,retired=0;
+ if(error)return error;
+ error=ssx3_installation_open(&media,path,1);if(error)return error;
+ if(!ssx3_native_process_services_actor_open(&process,&e)||
+    !ssx3_native_process_services_clock_open(process,&e))error=e?e:EIO;
+ if(!error&&!ssx3_native_process_services_files_open(process,media.fs,&result))
+  error=result.native_error?result.native_error:EIO;
+ if(!error)error=ssx3_test_save_device(ssx3_native_process_services_files(process));
+ if(process){
+  if(ssx3_native_process_services_files(process)&&!ssx3_native_process_services_files_close(process,&result)){
+   if(!error)error=result.native_error?result.native_error:EIO;
+   if(ssx3_native_process_services_files(process))return error;
+  }
+  if(!ssx3_native_process_services_clock_close(process,&e,&retired)&&!error)error=e?e:EIO;
+  if(!retired)return error?error:EBUSY;
+  if(!ssx3_native_process_services_actor_close(&process,&e)&&!error)error=e?e:EIO;
+ }
+ e=ssx3_installation_close(&media);if(error||e)return error?error:e;
+ e=ssx3_test_cpu_time(&after);if(e)return e;
+ double elapsed=(after.tv_sec-before.tv_sec)*1000.0+(after.tv_nsec-before.tv_nsec)/1000000.0;
+ if(elapsed<0)return ERANGE;
+ fprintf(stderr,"NATIVE_STORAGE_DEVICE_PASS thread_cpu_ms=%.3f\n",elapsed);
+ return 0;
+}
+#ifdef _WIN32
+static int lifecycle_main(int,char **);
+int ssx3_host_main(int argc,char **argv)
+{
+ int error=ssx3_test_paths_open();if(error)return 1;
+ int result=lifecycle_main(argc,argv);
+ ssx3_test_paths_close();return result;
+}
+static int lifecycle_main(int argc,char **argv)
+#else
+int main(int argc,char **argv)
+#endif
+{
+ if(!ssx3_host_register_main_thread())return 1;
+ if(argc==3&&!strcmp(argv[1],"--storage-device-only")){
+  if(!ssx3_native_numeric_thread_init())return 1;
+  int e=storage_device(argv[2]);if(e)fprintf(stderr,"NATIVE_STORAGE_DEVICE_FAILURE error=%d\n",e);
+  return e?1:0;
+ }
+ if(argc==3&&!strcmp(argv[1],"--local-storage-only")){
+  int e=ssx3_test_local_storage(argv[2]);if(e){fprintf(stderr,"NATIVE_LOCAL_STORAGE_FAILURE line=%d\n",e);return 1;}
+  fprintf(stderr,"NATIVE_LOCAL_STORAGE_PASS integrity overwrite backup cancellation recovery replay\n");return 0;
+ }
+#ifdef _WIN32
+ if(argc==3&&!strcmp(argv[1],"--video-preferences-only")){
+  struct ssx3_host_install host={0};
+  int e=ssx3_test_portable(&host,argv[2]);
+  if(!e){e=ssx3_test_video_preferences();int c=ssx3_host_install_close(&host);if(!e)e=c;}
+#else
  if(argc==2&&!strcmp(argv[1],"--video-preferences-only")){
-  int e=ssx3_test_video_preferences();if(e){fprintf(stderr,"NATIVE_VIDEO_PREFERENCES_FAILURE line=%d\n",e);return 1;}
+  int e=ssx3_test_video_preferences();
+#endif
+  if(e){fprintf(stderr,"NATIVE_VIDEO_PREFERENCES_FAILURE line=%d\n",e);return 1;}
   fprintf(stderr,"NATIVE_VIDEO_PREFERENCES_PASS migration_roundtrip_rates_layout_and_pointer_mapping\n");return 0;
  }
  if(argc==3&&!strcmp(argv[1],"--replay-storage-only")){
@@ -2048,16 +2119,25 @@ int main(int argc,char **argv)
  if(invalid){fprintf(stderr,"usage: %s game.xiso default.xbe settings.bin [BAM_record_directory] [--save-dir DIR] [--save-platform-key FILE] [--save-signature-key FILE]\n",argv[0]);return 2;}
  fixture_phase("start");
  check_render_versions();
- struct fixture f={.settings_path=argv[3],.save_fd=-1}; ssx3_startup_file *volume=NULL; ssx3_image_fs *fs=NULL;
+ struct fixture f={.settings_path=argv[3],.save_fd=SSX3_HOST_CLOSED}; ssx3_startup_file *volume=NULL; ssx3_image_fs *fs=NULL;
   /*BAM fixtures are read-only inputs, never an implicit image-output path. */
-  f.model_capture_folder=getenv("SSX3_NATIVE_TEST_CAPTURE_DIR");
+  f.model_capture_folder=ssx3_test_path("SSX3_NATIVE_TEST_CAPTURE_DIR");
  atomic_init(&f.model_capture_request,0);atomic_init(&f.model_capture_seen,0);
- int fd=open(argv[1],O_RDONLY|O_CLOEXEC); struct stat st;
- if(fd<0 || fstat(fd,&st) || st.st_size<=0){perror("XISO");return 2;}
+ ssx3_media_handle image=SSX3_MEDIA_INVALID;struct ssx3_media_identity identity;
+ int input_error=ssx3_media_open(argv[1],&image);
+ if(!input_error)input_error=ssx3_media_identity(image,&identity);
+ if(input_error||!identity.bytes){
+  if(image!=SSX3_MEDIA_INVALID)ssx3_media_close(image);
+  fprintf(stderr,"XISO input error=%d\n",input_error?input_error:EINVAL);return 2;
+ }
  ssx3_startup_file_prepared prep={.version=SSX3_STARTUP_FILE_XP18_V1,
-  .readonly_image_fd=fd,.image_bytes=(uint64_t)st.st_size};
- ssx3_startup_file_outcome fo=ssx3_startup_file_init_runtime(&volume,&prep);close(fd);
- if(fo.code){fprintf(stderr,"volume init: %d/%d\n",fo.code,fo.native_error);return 2;}
+  .readonly_image_fd=image,.image_bytes=identity.bytes};
+ ssx3_startup_file_outcome fo=ssx3_startup_file_init_runtime(&volume,&prep);
+ input_error=ssx3_media_close(image);
+ if(fo.code||input_error){
+  if(volume)ssx3_startup_file_destroy(&volume);
+  fprintf(stderr,"volume init: %d/%d\n",fo.code,fo.native_error?fo.native_error:input_error);return 2;
+ }
  ssx3_image_fs_outcome io=ssx3_image_fs_init_runtime(&fs,volume);
  if(io.code){fprintf(stderr,"XISO filesystem: %d/%d\n",io.code,io.native_error);goto cleanup;}
  f.fs=fs;f.xbe=read_file(argv[2],&f.xbe_bytes);
@@ -2093,10 +2173,8 @@ int main(int argc,char **argv)
   }
  }
 
- if(save_path){f.save_fd=open(save_path,O_RDONLY|O_DIRECTORY|O_CLOEXEC|O_NOFOLLOW);
-  if(f.save_fd<0){fail(&f,"save directory input",errno);goto cleanup;}
-  struct stat save_st;if(fstat(f.save_fd,&save_st)){fail(&f,"save directory input",errno);goto cleanup;}
-  if(!S_ISDIR(save_st.st_mode)){fail(&f,"save directory input",ENOTDIR);goto cleanup;}
+ if(save_path){int e=ssx3_test_open_root(save_path,&f.save_fd);
+  if(e){fail(&f,"save directory input",e);goto cleanup;}
  }
  if(platform_path){int key_error=read_save_key(platform_path,&f.save_platform_key,&f.save_platform_key_bytes);if(key_error){fail(&f,"save platform input",key_error);goto cleanup;}}
  if(signature_path){int key_error=read_save_key(signature_path,&f.save_key,&f.save_key_bytes);if(key_error){fail(&f,"save signature input",key_error);goto cleanup;}}
@@ -2258,7 +2336,7 @@ int main(int argc,char **argv)
  }
  if(!atomic_load(&f.failed)){int close_error=check_close_after_present(&options);if(close_error)fail(&f,"accepted close acknowledgement",close_error);}
  cleanup:
- if(f.save_fd>=0){if(close(f.save_fd))fail(&f,"save directory close",errno);f.save_fd=-1;}
+ if(ssx3_host_directory_valid(f.save_fd)){int e=ssx3_host_close_handle(f.save_fd);if(e)fail(&f,"save directory close",e);f.save_fd=SSX3_HOST_CLOSED;}
  if(f.save_key){OPENSSL_cleanse(f.save_key,f.save_key_bytes);free(f.save_key);f.save_key=NULL;}
  if(f.save_platform_key){OPENSSL_cleanse(f.save_platform_key,f.save_platform_key_bytes);free(f.save_platform_key);f.save_platform_key=NULL;}
  free(f.model_baseline);

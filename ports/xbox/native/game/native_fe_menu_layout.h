@@ -4,6 +4,11 @@
 
 static inline float ssx3_fe_menu_left(float margin){return -0.86f*margin;}
 static inline float ssx3_fe_menu_right(float margin){return 0.92f*margin;}
+struct ssx3_fe_badge_layout {float x,y,width,height;};
+static inline struct ssx3_fe_badge_layout ssx3_fe_menu_badge(float margin)
+{return (struct ssx3_fe_badge_layout){ssx3_fe_menu_left(margin)+22.0f,13.0f,54.0f,48.0f};}
+static inline float ssx3_fe_menu_heading(float margin,int badge)
+{return ssx3_fe_menu_left(margin)+(badge&&margin>0.0f?40.0f:0.0f);}
 static inline float ssx3_fe_menu_split(float margin){return 0.39f*margin;}
 
 static inline float ssx3_fe_menu_offset(uint32_t screen,uint32_t node,float margin)
@@ -43,14 +48,14 @@ static inline float ssx3_fe_menu_offset(uint32_t screen,uint32_t node,float marg
      node==0x0ec1897b||node==0x05a2a931||node==0x05a2a932)return 0.72f*margin;
   break;
  case 0x05a57e05:
-  if(node==0x53c55||node==0x064e4980)return -0.74f*margin;
-  if(node==0x03253174)return -0.36f*margin;
+  if(node==0x53c55||node==0x064e4980)return -margin;
+  if(node==0x03253174)return -0.8f*margin;
   if(node==0x09cbb693)return right;
   break;
  case 0x061777d3:
   if(node==0x068996e3)return 0.52f*margin;
   if(node==0x39)return -0.52f*margin;
-  if(node==0x03253174)return -0.36f*margin;
+  if(node==0x03253174)return -0.8f*margin;
   if(node==0x09c562b3)return right;
   if(node==0x0073a63d)return left;
   break;

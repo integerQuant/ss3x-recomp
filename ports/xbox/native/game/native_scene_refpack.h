@@ -12,4 +12,6 @@ enum ssx3_scene_expand_status ssx3_scene_refpack_allocation(const void *,size_t,
  * an invalid input. The caller discards a partially written private buffer. */
 enum ssx3_scene_expand_status ssx3_scene_refpack_decode(const void *,size_t,
  void *,size_t,size_t *written);
+enum ssx3_scene_expand_status ssx3_scene_refpack_decode_exact(const void *,size_t,
+ void *,size_t,size_t *written);
 #endif

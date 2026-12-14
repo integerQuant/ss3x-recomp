@@ -5,6 +5,7 @@
 #include "native_ui_locale.h"
 #include "native_ui_fonts.h"
 #include "native_ui_context.h"
+#include "native_fe_menu_layout.h"
 #include "native_ui_engine.h"
 #include "native_font_measure.h"
 #include "native_renderer_internal.h"
@@ -257,9 +258,13 @@ static void text_node_draw(struct ssx3_ui_object *object,struct ssx3_renderer *r
  float y=ssx3_native_original_add_f32(parent_y,object->position[1]);
  float x=ssx3_native_original_add_f32(parent_x,object->position[0]);
  uint32_t group=object->list_group?object->list_group->object.identifier:0;
- int footer=(group==UINT32_C(0x03253174)||group==UINT32_C(0x03277174)||object->identifier==UINT32_C(0x0c35a534))&&
+ int control_help=object->screen->asset_id==0x0a65d25c&&object->position[0]==48.0f&&object->position[1]==400.0f;
+ int footer=(control_help||group==UINT32_C(0x03253174)||group==UINT32_C(0x03277174)||object->identifier==UINT32_C(0x0c35a534))&&
   y>=395.0f&&y<=402.0f&&ssx3_fe_menu_margin(renderer)>0.0f;
- if(footer)y+=6.0f;
+ if(footer){
+  if(control_help)x+=ssx3_fe_menu_left(ssx3_fe_menu_margin(renderer))*0.76f;
+  y+=6.0f;
+ }
  for(int32_t i=0;i<text->line_count;i++){
   const uint16_t *line=i?text->line_starts[i]:text->text_buffer;
   if(locale&&(locale->mode_flags&8u))line=globals->debug_w_text;

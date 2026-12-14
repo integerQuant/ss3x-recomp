@@ -20,7 +20,7 @@ int ssx3_player_load_adopt_scene(struct ssx3_player *p)
 }
 static int load_scene(struct ssx3_player *p,struct ssx3_character_process *characters,
  struct ssx3_native_file_channel *files,const float contact_origin[4],
- const float contact_axis[4],const float contact_defaults[2],int *ready,int *pending,int *runnable,struct ssx3_sound_cancel_outcome *progress)
+ const float contact_axis[4],const float contact_defaults[2],int *ready,int *runnable,struct ssx3_sound_cancel_outcome *progress)
 {
  if(!p||!characters||!files||!contact_origin||!contact_axis||!contact_defaults||!ready)return EINVAL;
  *ready=0;
@@ -46,15 +46,16 @@ static int load_scene(struct ssx3_player *p,struct ssx3_character_process *chara
   error=ssx3_player_scene_load_prepare(&p->scene_load);if(error)goto fail;
   p->load_state=2;
  }
- int complete=0;
- error=pending?ssx3_player_scene_load_update_progress(&p->scene_load,&complete,pending,runnable,&progress->operation_error,&progress->cleanup_error):
+ int complete=0,pending=0;
+ error=progress?ssx3_player_scene_load_update_progress(&p->scene_load,&complete,&pending,runnable,&progress->operation_error,&progress->cleanup_error):
   ssx3_player_scene_load_update(&p->scene_load,&complete);
  p->load_state=(int32_t)p->scene_load.stage;
  /* Native asynchronous retirement keeps this same real operation alive. */
- if(!pending&&error==EBUSY&&!p->scene_load.failure)return 0;
- if(pending&&error&&*pending)return error;
+ if(progress)progress->pending=(unsigned)pending;
+ if(!progress&&error==EBUSY&&!p->scene_load.failure)return 0;
+ if(pending&&error)return error;
  if(error)goto fail;
- if(pending&&complete)*runnable=1;
+ if(progress&&complete)*runnable=1;
  /* Source case4 publishes6 then returns. Case6 is admitted only on the
   * next actual caller invocation, even if all native work finished here. */
  return 0;
@@ -64,7 +65,7 @@ fail:
 int ssx3_player_load_scene(struct ssx3_player *p,struct ssx3_character_process *characters,
  struct ssx3_native_file_channel *files,const float contact_origin[4],const float contact_axis[4],
  const float contact_defaults[2],int *ready)
-{return load_scene(p,characters,files,contact_origin,contact_axis,contact_defaults,ready,NULL,NULL,NULL);}
+{return load_scene(p,characters,files,contact_origin,contact_axis,contact_defaults,ready,NULL,NULL);}
 
 static int player_load(struct ssx3_player *p,struct ssx3_character_process *characters,
  struct ssx3_native_file_channel *files,const struct ssx3_player_reset_services *s,int *ready,int *runnable,struct ssx3_sound_cancel_outcome *progress)
@@ -79,7 +80,7 @@ static int player_load(struct ssx3_player *p,struct ssx3_character_process *char
   /*Case4 publishes6 and returns. Do not collapse that boundary into case6. */
   /*14A00 copies37E0A0, the zero vector, not37E000's homogeneous origin. */
   return load_scene(p,characters,files,w->zero_vector,w->unit_axes[2],
-   w->contact_coordinates_default,&resources_ready,progress?&progress->pending:NULL,runnable,progress);
+   w->contact_coordinates_default,&resources_ready,runnable,progress);
  }
  if(p->load_state==7&&!p->load_reset_pending){*ready=1;return 0;}
  if(p->load_state!=7){

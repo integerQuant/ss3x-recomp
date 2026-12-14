@@ -14,7 +14,13 @@ struct ssx3_ui_texture_element {
  uint32_t identifier;
 };
 enum ssx3_ui_load_failure {SSX3_UI_LOAD_NONE,SSX3_UI_LOAD_OTHER,SSX3_UI_LOAD_TEXTURE,SSX3_UI_LOAD_XSH_CLOSE};
+struct ssx3_ui_guide {
+ uint32_t screen,object;
+ int8_t offset[4][2];
+};
 struct ssx3_ui_textures {
+ struct ssx3_ui_guide guides[64];
+ size_t guide_count;
  struct ssx3_ui_engine *engine; /* Bound once at actual asset admission. */
  int32_t *selectors;
  size_t selector_count, loaded_count;
@@ -26,6 +32,7 @@ struct ssx3_ui_textures {
  const void *layout_section;
  size_t layout_bytes;
 };
+int32_t ssx3_ui_pause_atlas(const struct ssx3_ui_textures *);
 /* XSH backing and decoded directory stay alive through this synchronous call.
  * A failed upload can leave a real partial selector in the owner. */
 /* 1A8010 loads the LUI first, publishes its layout section, then loads

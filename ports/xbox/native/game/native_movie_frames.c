@@ -1,5 +1,5 @@
 #include "native_movie_frames.h"
-#include <stdlib.h>
+#include "host_aligned.h"
 #include <string.h>
 #include <stdint.h>
 enum ssx3_movie_frame_result ssx3_native_movie_frames_open(struct ssx3_native_movie_frames *out,
@@ -7,19 +7,20 @@ enum ssx3_movie_frame_result ssx3_native_movie_frames_open(struct ssx3_native_mo
 {
  if (!out || out->images[0].pixels || out->images[1].pixels || !width || !height)
   return SSX3_MOVIE_FRAME_ARGUMENT;
- if (width>SIZE_MAX/4 || (size_t)width*4>SIZE_MAX-63) return SSX3_MOVIE_FRAME_RESOURCE;
+ if ((size_t)width>SIZE_MAX/4 || (size_t)width*4>SIZE_MAX-63) return SSX3_MOVIE_FRAME_RESOURCE;
  size_t row=((size_t)width*4+63)&~(size_t)63;
  if ((size_t)height>SIZE_MAX/row) return SSX3_MOVIE_FRAME_RESOURCE;
  size_t bytes=row*height;
- uint8_t *first=aligned_alloc(64,bytes);if (!first) return SSX3_MOVIE_FRAME_RESOURCE;
- uint8_t *second=aligned_alloc(64,bytes);if (!second) {free(first);return SSX3_MOVIE_FRAME_RESOURCE;}
+ void *first=NULL,*second=NULL;
+ if(ssx3_host_allocate_128(&first,bytes))return SSX3_MOVIE_FRAME_RESOURCE;
+ if(ssx3_host_allocate_128(&second,bytes)){ssx3_host_release_128(first);return SSX3_MOVIE_FRAME_RESOURCE;}
  out->images[0]=(struct ssx3_native_movie_image){first,row,bytes,width,height};
  out->images[1]=(struct ssx3_native_movie_image){second,row,bytes,width,height};
  out->selected=0;return SSX3_MOVIE_FRAME_OK;
 }
 void ssx3_native_movie_frames_close(struct ssx3_native_movie_frames *frames)
 {
- free(frames->images[0].pixels);free(frames->images[1].pixels);memset(frames,0,sizeof *frames);
+ ssx3_host_release_128(frames->images[0].pixels);ssx3_host_release_128(frames->images[1].pixels);memset(frames,0,sizeof *frames);
 }
 enum ssx3_movie_frame_result ssx3_native_movie_frames_write(struct ssx3_native_movie_frames *frames,
  const struct ssx3_native_movie_input *input,const struct ssx3_native_movie_image **selected)

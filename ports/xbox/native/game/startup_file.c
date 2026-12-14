@@ -1,25 +1,21 @@
+#ifndef _GNU_SOURCE
 #define _GNU_SOURCE
+#endif
 #define _FILE_OFFSET_BITS 64
-#include "startup_file.h"
+#include "native_media.h"
 #include <errno.h>
-#include <fcntl.h>
 #include <limits.h>
 #include <pthread.h>
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
-#include <unistd.h>
-#if !defined(__linux__)
-#error "startup optical provider currently requires the prepared Linux runtime"
-#endif
 #define GENERATION_MAX UINT32_C(0xfffff)
 enum { CONTROL_LEASE = 1, MEDIA_LEASE = 2 };
 struct image_lease {
     struct image_lease *next;
     ssx3_startup_file_lease_info info;
     unsigned kind, live;
-    int fd;
+    ssx3_media_handle fd;
     void *owner_slot;
 };
 struct ssx3_startup_file_control { struct image_lease lease; };
@@ -29,7 +25,7 @@ struct ssx3_startup_file {
     ssx3_startup_file_state state;
     struct image_lease *leases;
     unsigned char image_sha256[32];
-    unsigned runtime; struct stat identity;
+    unsigned runtime; struct ssx3_media_identity identity;
 };
 static pthread_mutex_t identity_mutex = PTHREAD_MUTEX_INITIALIZER;
 static uint32_t next_generation;
@@ -69,17 +65,10 @@ static ssx3_startup_file_outcome file_init(ssx3_startup_file **out,
          prepared->image_bytes != SSX3_STARTUP_FILE_IMAGE_BYTES ||
          memcmp(prepared->image_sha256, selected_sha256, sizeof selected_sha256))))
         return outcome(SSX3_STARTUP_FILE_CONTEXT, 0);
-    if (prepared->readonly_image_fd < 0) return outcome(SSX3_STARTUP_FILE_INVALID_ARGUMENT, 0);
-    struct stat actual;
-    if (fstat(prepared->readonly_image_fd, &actual))
-        return outcome(SSX3_STARTUP_FILE_NATIVE_ERROR, errno);
-    if (!S_ISREG(actual.st_mode) || actual.st_size < 0 ||
-        (uint64_t)actual.st_size != prepared->image_bytes)
-        return outcome(SSX3_STARTUP_FILE_CONTEXT, 0);
-    int flags = fcntl(prepared->readonly_image_fd, F_GETFL);
-    if (flags == -1) return outcome(SSX3_STARTUP_FILE_NATIVE_ERROR, errno);
-    if ((flags & O_ACCMODE) != O_RDONLY || (flags & (O_APPEND | O_NONBLOCK | O_PATH | O_DIRECT)))
-        return outcome(SSX3_STARTUP_FILE_UNSUPPORTED, 0);
+    struct ssx3_media_identity actual;
+    ssx3_startup_file_outcome checked = ssx3_media_validate(prepared->readonly_image_fd, &actual);
+    if (checked.code) return checked;
+    if (actual.bytes != prepared->image_bytes) return outcome(SSX3_STARTUP_FILE_CONTEXT, 0);
     /* Allocate/init all fallible bookkeeping before acquiring the real lease;
        no post-dup allocation can leak a descriptor on constructor rollback. */
     ssx3_startup_file *manager = calloc(1, sizeof(*manager));
@@ -91,15 +80,15 @@ static ssx3_startup_file_outcome file_init(ssx3_startup_file **out,
         pthread_mutex_destroy(&manager->mutex); free(manager);
         return outcome(SSX3_STARTUP_FILE_RESOURCES, 0);
     }
-    int fd = fcntl(prepared->readonly_image_fd, F_DUPFD_CLOEXEC, 0);
-    if (fd == -1) {
-        error = errno; pthread_mutex_destroy(&manager->mutex); free(manager);
+    ssx3_media_handle fd;
+    error = ssx3_media_duplicate(prepared->readonly_image_fd, &fd);
+    if (error) { pthread_mutex_destroy(&manager->mutex); free(manager);
         return outcome(SSX3_STARTUP_FILE_NATIVE_ERROR, error);
     }
     manager->runtime = runtime; manager->identity = actual;
     manager->state.mounted_image_fd = fd;
-    manager->state.object_image_fd = -1;
-    manager->state.image_bytes = (uint64_t)actual.st_size;
+    manager->state.object_image_fd = SSX3_MEDIA_INVALID;
+    manager->state.image_bytes = actual.bytes;
     memcpy(manager->image_sha256,prepared->image_sha256,sizeof manager->image_sha256);
     manager->state.manager_generation = generation;
     manager->state.media_generation = generation;
@@ -128,9 +117,10 @@ static ssx3_startup_file_outcome file_open(ssx3_startup_file *manager,
     if (!token) {
         pthread_mutex_unlock(&manager->mutex); return outcome(SSX3_STARTUP_FILE_RESOURCES, 0);
     }
-    int fd = fcntl(manager->state.mounted_image_fd, F_DUPFD_CLOEXEC, 0);
-    if (fd == -1) {
-        int error = errno; pthread_mutex_unlock(&manager->mutex);
+    ssx3_media_handle fd;
+    int error = ssx3_media_duplicate(manager->state.mounted_image_fd, &fd);
+    if (error) {
+        pthread_mutex_unlock(&manager->mutex);
         return outcome(SSX3_STARTUP_FILE_NATIVE_ERROR, error);
     }
     manager->state.object_image_fd = fd;
@@ -161,14 +151,14 @@ ssx3_startup_file_outcome ssx3_startup_file_close(ssx3_startup_file *manager, ui
     if (manager->state.control_leases) {
         pthread_mutex_unlock(&manager->mutex); return outcome(SSX3_STARTUP_FILE_BUSY, 0);
     }
-    int fd = manager->state.object_image_fd;
-    manager->state.object_image_fd = -1; manager->state.handle = 0;
+    ssx3_media_handle fd = manager->state.object_image_fd;
+    manager->state.object_image_fd = SSX3_MEDIA_INVALID; manager->state.handle = 0;
     manager->state.object_generation = 0;
     manager->state.handle_count = 0; manager->state.volume_open_count = 0;
     manager->state.volume_references = 1 + manager->state.media_leases;
     manager->state.mapped_access = 0; manager->state.caller_share = 0;
     manager->state.internal_share = 0; manager->state.read_flag = 0; manager->state.file_flags = 0;
-    int error = close(fd) == 0 ? 0 : errno;
+    int error = ssx3_media_close(fd);
     pthread_mutex_unlock(&manager->mutex);
     return outcome(error ? SSX3_STARTUP_FILE_NATIVE_ERROR : SSX3_STARTUP_FILE_OK, error);
 }
@@ -188,8 +178,8 @@ ssx3_startup_file_outcome ssx3_startup_file_destroy(ssx3_startup_file **owner) {
     if (manager->state.handle_count) {
         pthread_mutex_unlock(&manager->mutex); return outcome(SSX3_STARTUP_FILE_BAD_STATE, 0);
     }
-    int error = close(manager->state.mounted_image_fd) == 0 ? 0 : errno;
-    manager->state.mounted_image_fd = -1; manager->state.volume_references = 0;
+    int error = ssx3_media_close(manager->state.mounted_image_fd);
+    manager->state.mounted_image_fd = SSX3_MEDIA_INVALID; manager->state.volume_references = 0;
     pthread_mutex_unlock(&manager->mutex); pthread_mutex_destroy(&manager->mutex);
     struct image_lease *lease = manager->leases;
     while (lease) { struct image_lease *next = lease->next; free(lease); lease = next; }
@@ -218,10 +208,10 @@ static ssx3_startup_file_outcome acquire_lease(ssx3_startup_file *m, uint32_t ha
     struct image_lease *p = calloc(1, kind == CONTROL_LEASE ?
         sizeof(ssx3_startup_file_control) : sizeof(ssx3_startup_file_media));
     if (!p) { pthread_mutex_unlock(&m->mutex); return outcome(SSX3_STARTUP_FILE_RESOURCES, 0); }
-    int source = kind == CONTROL_LEASE ? m->state.object_image_fd : m->state.mounted_image_fd;
-    p->fd = fcntl(source, F_DUPFD_CLOEXEC, 0);
-    if (p->fd == -1) {
-        int error = errno; free(p); pthread_mutex_unlock(&m->mutex);
+    ssx3_media_handle source = kind == CONTROL_LEASE ? m->state.object_image_fd : m->state.mounted_image_fd;
+    int error = ssx3_media_duplicate(source, &p->fd);
+    if (error) {
+        free(p); pthread_mutex_unlock(&m->mutex);
         return outcome(SSX3_STARTUP_FILE_NATIVE_ERROR, error);
     }
     p->info.manager_generation = m->state.manager_generation;
@@ -254,7 +244,7 @@ static ssx3_startup_file_outcome release_lease(ssx3_startup_file *m, unsigned ki
     if (p->owner_slot != owner) {
         pthread_mutex_unlock(&m->mutex); return outcome(SSX3_STARTUP_FILE_INVALID_LEASE, 0);
     }
-    int fd = p->fd; p->fd = -1; p->live = 0;
+    ssx3_media_handle fd = p->fd; p->fd = SSX3_MEDIA_INVALID; p->live = 0;
     struct image_lease **link=&m->leases;
     while (*link && *link!=p) link=&(*link)->next;
     if (!*link) abort();
@@ -262,7 +252,7 @@ static ssx3_startup_file_outcome release_lease(ssx3_startup_file *m, unsigned ki
     if (kind == CONTROL_LEASE) --m->state.control_leases; else --m->state.media_leases;
     --m->state.volume_references;
     void *empty = NULL; memcpy(owner, &empty, sizeof empty);
-    int error = close(fd) == 0 ? 0 : errno;
+    int error = ssx3_media_close(fd);
     free(p);
     pthread_mutex_unlock(&m->mutex);
     return outcome(error ? SSX3_STARTUP_FILE_NATIVE_ERROR : SSX3_STARTUP_FILE_OK, error);
@@ -285,7 +275,6 @@ ssx3_startup_file_outcome ssx3_startup_file_media_info(ssx3_startup_file *m,
 }
 ssx3_startup_file_outcome ssx3_startup_file_release_media(ssx3_startup_file *m,
     ssx3_startup_file_media **owner) { return release_lease(m, MEDIA_LEASE, owner); }
-static int same_media(const struct stat *a,const struct stat *b){return a->st_dev==b->st_dev && a->st_ino==b->st_ino && a->st_size==b->st_size && a->st_mtim.tv_sec==b->st_mtim.tv_sec && a->st_mtim.tv_nsec==b->st_mtim.tv_nsec && a->st_ctim.tv_sec==b->st_ctim.tv_sec && a->st_ctim.tv_nsec==b->st_ctim.tv_nsec;}
 ssx3_startup_file_outcome ssx3_startup_file_media_read_at(ssx3_startup_file *m,
     const ssx3_startup_file_media *key, uint64_t offset, void *buffer,
     size_t bytes, size_t *transferred) {
@@ -297,22 +286,23 @@ ssx3_startup_file_outcome ssx3_startup_file_media_read_at(ssx3_startup_file *m,
     struct image_lease *p = find_lease(m, key, MEDIA_LEASE);
     if (!p) { pthread_mutex_unlock(&m->mutex); return outcome(SSX3_STARTUP_FILE_INVALID_LEASE, 0); }
     if (offset > p->info.image_bytes || bytes > p->info.image_bytes - offset ||
-        offset > INT64_MAX || bytes > SSIZE_MAX) {
+        offset > INT64_MAX || bytes > INT64_MAX) {
         pthread_mutex_unlock(&m->mutex); return outcome(SSX3_STARTUP_FILE_RANGE, 0);
     }
-    struct stat before,after;
-    if(m->runtime && fstat(p->fd,&before)){int e=errno;pthread_mutex_unlock(&m->mutex);return outcome(SSX3_STARTUP_FILE_NATIVE_ERROR,e);}
-    if(m->runtime && !same_media(&m->identity,&before)){pthread_mutex_unlock(&m->mutex);return outcome(SSX3_STARTUP_FILE_CONTEXT,0);}
-    size_t done = 0; int error = 0;
-    while (done < bytes) {
-        ssize_t got = pread(p->fd, (unsigned char *)buffer + done, bytes - done, (off_t)(offset + done));
-        if (got > 0) done += (size_t)got;
-        else if (got < 0 && errno == EINTR) continue;
-        else { error = got < 0 ? errno : EIO; break; }
+    struct ssx3_media_identity snapshot;
+    int error = m->runtime ? ssx3_media_identity(p->fd, &snapshot) : 0;
+    if (m->runtime && !error && !ssx3_media_matches(&m->identity, &snapshot)) {
+        pthread_mutex_unlock(&m->mutex);
+        return outcome(SSX3_STARTUP_FILE_CONTEXT, 0);
     }
-    *transferred = done;
-    if(m->runtime && !error && fstat(p->fd,&after))error=errno;
-    if(m->runtime && !error && !same_media(&m->identity,&after)){pthread_mutex_unlock(&m->mutex);return outcome(SSX3_STARTUP_FILE_CONTEXT,0);}
+    if (!error) error = ssx3_media_read(p->fd, offset, buffer, bytes, transferred);
+    if (m->runtime && !error) {
+        error = ssx3_media_identity(p->fd, &snapshot);
+        if (!error && !ssx3_media_matches(&m->identity, &snapshot)) {
+            pthread_mutex_unlock(&m->mutex);
+            return outcome(SSX3_STARTUP_FILE_CONTEXT, 0);
+        }
+    }
     pthread_mutex_unlock(&m->mutex);
     return outcome(error ? SSX3_STARTUP_FILE_NATIVE_ERROR : SSX3_STARTUP_FILE_OK, error);
 }

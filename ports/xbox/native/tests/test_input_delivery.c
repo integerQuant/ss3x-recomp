@@ -1,3 +1,4 @@
+#include "lifecycle_host.h"
 #include "native_input_delivery.h"
 #include "native_player_input.h"
 #include "native_action_codegen.h"
@@ -88,17 +89,14 @@ static int check_air_map(const struct ssx3_native_action_map *map,unsigned pro)
 int ssx3_test_air_controls(const char *path,unsigned pro)
 {
  if(!path||pro>1)return 0;
- FILE *file=fopen(path,"rb");if(!file)return 0;
  struct ssx3_native_action_map map={0};
  struct ssx3_action_parser *parser=calloc(1,sizeof *parser);
- unsigned char *data=NULL;int ok=0;
- if(!parser||fseek(file,0,SEEK_END))goto done;
- long size=ftell(file);if(size<=0||fseek(file,0,SEEK_SET))goto done;
- data=malloc((size_t)size);if(!data||fread(data,1,(size_t)size,file)!=(size_t)size)goto done;
+ void *data=NULL;int ok=0;size_t size=0;
+ if(!parser||ssx3_test_input_file(path,1,SIZE_MAX,&data,&size))goto done;
  ssx3_action_parser_initialize(parser,data,(size_t)size);
  ok=ssx3_action_parse_program(parser)&&ssx3_action_compile_map(parser,&map,!pro)&&check_air_map(&map,pro);
 done:
- ssx3_native_action_close(&map);free(parser);free(data);fclose(file);return ok;
+ ssx3_native_action_close(&map);free(parser);free(data);return ok;
 }
 static int held_matches(const struct ssx3_native_game_controls *actual,const struct ssx3_native_game_controls *source)
 {

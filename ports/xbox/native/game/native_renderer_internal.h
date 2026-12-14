@@ -62,6 +62,7 @@ struct ssx3_indexed_strip_command {
     float scale;
 };
 extern const struct ssx3_command_ops ssx3_indexed_strip_command_ops;
+enum { SSX3_MESH_STRIP_SAMPLE_CAPACITY=40 };
 struct ssx3_mesh_strip_command {
     struct ssx3_command base;
     uint32_t index_count;
@@ -69,6 +70,8 @@ struct ssx3_mesh_strip_command {
     struct ssx3_native_buffer *index_owner;
     uint32_t primary_group;
     int32_t primary_selection;
+    uint32_t sample_count;
+    float sample[SSX3_MESH_STRIP_SAMPLE_CAPACITY][3];
     struct ssx3_buffer_slice secondary;
 };
 extern const struct ssx3_command_ops ssx3_mesh_strip_command_ops;

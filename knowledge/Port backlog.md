@@ -24,19 +24,69 @@ full event loop. Follow the complete native contract when that happens.
 - [ ] D12 — **Partial:** native tasks, timers and callbacks with original synchronization, cancellation and per-thread FP setup.
 - [ ] D13 — **Blocked, circuit branch only:** establish authentic multiplayer-circuit screen/actions and a circuit-choice producer for remaining frontend coverage. None was recovered from the supplied build; preserve admission guards. This does not establish a blocker for normal T1 title entry. [Frontend selection](Frontend%20selection.md) records the boundary.
 - [ ] D14 — Qualify the [draw, timing and audio repairs](Implementation%20gaps.md#failure-paths-and-timing) through the full renderer, menus and World transitions. Qualify [numbered saves](Known%20behavior.md#numbered-replay-saves) through the menu and protect existing slots during interrupted replacement.
+- [ ] D15 — **Partial.** Settings and profiles share the [save space check](Known%20behavior.md#save-space-and-free-more-blocks). Qualify failed backup rotation, cancellation and retry on disposable slots. See R6c and E6b in the [checklist](Work%20checklist.md).
+- [ ] D16 — **Partial.** Trace [Snow Jam failures](Implementation%20gaps.md#snow-jam-failures) under T7k and T7k2. Identify a nonzero Xbox [high-pass cutoff](Known%20behavior.md#software-voice-high-pass-filter) and check speech selection during playback. Check [State 8](Implementation%20gaps.md#audio-and-course-transitions) if a separate request path appears. Establish whether a [station load](Implementation%20gaps.md#shipped-world-records) retains a points challenge selection.
+- [ ] D17 — Qualify [extended Replay loading](Known%20behavior.md#extended-replay-validation) and [timed publication](Replay.md#timed-file-publication) through rejection, retry, a populated timed slot and return to the menu. See R6d and PC12u in the [checklist](Work%20checklist.md).
 
 Concrete defects stay in the relevant system note. Keep raw source analysis,
 receipt filenames and machine paths in ignored local context.
 
+## Native installation
+
+Follow the [installation checklist](Work%20checklist.md#native-installation). Keep private data outside the build sources. Track signed save migration, package upgrades, multi-machine saves, controller editing, platform packaging and device qualification.
+
 ## Native PC presentation
 
-- [ ] P1 — **Partial:** native Settings → Video integrates display/window/refresh/VSync, independent render resolution, explicit aspect layouts, Image Quality, terrain World Detail and scoped desktop input. Version-10 Keep-only preferences migrate v1–v7 with AA Off and preserve valid v8–v9 choices; live 15-second Apply/Keep/Revert and recovery have implementation backing. Named components passed independent review and production-title compilation; configuration, terrain numeric/reference and desktop queue/mapping checks have scoped evidence. Prior finite 1080p menu/HUD/movie-bar/controller/render-timeout evidence retains its baseline limits. SSAA now has physical target/factor recovery, immutable output filtering and full-source loading-result backing; production-title/shader compilation and scoped CPU resolve/preference/large-queue ownership checks passed. FXAA/SMAA scene-before-UI filters now have native capture/Replay and cache/fence ownership; production-title/shader compilation and isolated configuration/capability/comparator checks passed. MSAA 2×/4× is reintegrated, source-reviewed and production-title/shader compiled after the owner reports entering fullscreen resolved the latest windowed stall; unchanged CPU objects retain the prior 34-case pass. The display-drain repair and restore-phase diagnostics are retained. Actual MSAA GPU/lifecycle/performance and remaining windowed stalls are unqualified. New quality, terrain and desktop behavior still needs actual GPU/input/visual/lifecycle qualification. Object LOD, residency-backed render distance, MSAA, broader keyboard/mouse, translations, Auto/ultrawide, timing adaptation and broader runtime coverage remain open. [Video plan](Development%20plan.md#pc-video-settings-and-widescreen), [checklist](Work%20checklist.md#4-pc-video-settings-and-widescreen) and [presentation](Graphics%20presentation.md) own design, delivery scope and implementation evidence.
+- [ ] P1 — **Partial:** native Settings → Video integrates display/window/refresh/VSync, independent render resolution, explicit aspect layouts, Image Quality, terrain World Detail and scoped desktop input. Version-10 Keep-only preferences migrate v1–v7 with AA Off and preserve valid v8–v9 choices; live 15-second Apply/Keep/Revert and recovery have implementation backing. Named components passed independent review and production-title compilation; configuration, terrain numeric/reference and desktop queue/mapping checks have scoped evidence. Prior finite 1080p menu/HUD/movie-bar/controller/render-timeout evidence retains its baseline limits. SSAA now has physical target/factor recovery, immutable output filtering and full-source loading-result backing; production-title/shader compilation and scoped CPU resolve/preference/large-queue ownership checks passed. FXAA/SMAA scene-before-UI filters now have native capture/Replay and cache/fence ownership; production-title/shader compilation and isolated configuration/capability/comparator checks passed. MSAA 2×/4× is reintegrated, source-reviewed and production-title/shader compiled after the owner reports entering fullscreen resolved the latest windowed stall; unchanged CPU objects retain the prior 34-case pass. The display-drain repair and restore-phase diagnostics are retained. Actual MSAA GPU/lifecycle/performance and remaining windowed stalls are unqualified. New quality, terrain and desktop behavior still needs actual GPU/input/visual/lifecycle qualification. Object LOD, residency-backed render distance, MSAA, broader keyboard/mouse, translations, Auto/ultrawide, timing adaptation and broader runtime coverage remain open. [Video plan](Development%20plan.md#pc-video-settings-and-widescreen), [checklist](Work%20checklist.md#4-pc-video-settings-and-widescreen) and [presentation](Graphics%20presentation.md) own design, delivery scope and implementation evidence. Sky appearance remains open after the [static composition audit](Graphics%20presentation.md#sky-composition); exported texture pieces alone do not establish a renderer defect.
 
-- [ ] P2 — **Open:** optional original-preserving UI texture overrides for edited
-  assets. Reference PNG atlas/sprite exports exist outside Git; no replacement
-  loader exists. Define stable source identity, alpha/UV/dimension rules, actual
-  native texture upload/cache ownership, fallback, errors and GPU-reader retirement
-  before admitting edited textures. See [UI assets](HUD%20and%20frontend.md#original-ui-texture-exports).
+- [ ] P2 — **Partial.** [Remix v0](Native%20installation.md#remix-v0) loads
+  [UI atlases](HUD%20and%20frontend.md#original-ui-texture-exports), fonts
+  and skies at launch. Review the generated title, proposals and alternate
+  Toys and Glass designs. Compare both styles on desktop and Deck. Check repeated
+  transitions, SU coverage, edge filtering, sky joins, memory and retirement.
+  Review the short course card between fades on fast loads. Check full-frame
+  fades at 4:3 and 16:10 and [flag motion](Known%20behavior.md#start-gate-flags)
+  in split-screen, across courses and after Replay restore.
+  Check long translated [button prompts](HUD%20and%20frontend.md#widescreen-menus)
+  and footer edges at 4:3 and 16:10. Verify the restored left panel and
+  icon alignment with six and seven actions. The solo five-action Snow Jam
+  check passed at 1920 × 1080. Check split-screen
+  camera labels and Classic fallback.
+  Add live switching with confirmed
+  persistence and recovery.
+
+### Classic and Remix interface styles
+
+- [ ] P2a — Add **Classic / Remix** under **Settings → Video → Interface Style**.
+  Classic always uses original UI and HUD assets, even with a Remix pack installed.
+  Remix uses the pack and keeps originals for uncovered items. Switch live,
+  revert on failure and persist the confirmed choice independently of resolution
+  and graphics quality.
+- [ ] P2b — **Deferred.** Revisit vector rendering and offline SVG/TTF/OTF
+  conversion to multi-channel signed distance field (MSDF) atlases separately
+  from the initial Remix release.
+- [ ] P2c — **Partial.** Qualify prebuilt 4× PNG sheets and assess 8× for fonts, menus and HUD.
+  Match each sheet to its original atlas. Scale both axes, including padding
+  and transparent margins, keeping glyphs and sprites in the same relative
+  positions. Preserve logical font metrics, UVs, tint, clipping and animation.
+  Cache sheets in Vulkan, retain draw batching and avoid per-frame uploads or
+  extra GPU waits. Retire old sheets after their last GPU use.
+- [ ] P2d — Prioritize frame time and texture memory. Start with 4× and compare
+  8× where it visibly improves detail. Profile against Classic in matched menus
+  and races at 1080p and 4K with 144–400 FPS limits. Measure CPU and GPU cost,
+  median and p99 frame times, draw calls, peak texture memory and switch latency.
+  Keep the provisional target below 0.1 ms of added median frame time with no
+  new stutter.
+
+## Windows release
+
+Follow the [implementation checklist](Work%20checklist.md#windows-deployment)
+and [acceptance order](Windows%20deployment.md#acceptance-order).
+
+- [ ] WL1 — **Partial.** The [pinned cross build](../ports/xbox/dependencies.lock.json) links the full title with WASAPI and shared FFmpeg. Reproduce on native Windows, check worker stacks and scheduling, and qualify [lifecycle and monitoring](Windows%20deployment.md#resource-monitoring) on hardware under L1.
+- [ ] WL1a — **Deferred by owner.** Revisit the separate legacy multi-file startup after standard disc and package deployment. Preserve authentication, optional keys and signed directory ownership.
+- [ ] WL2 — **Partial.** The [preview and diagnostics ZIPs](Windows%20deployment.md#distribution) passed extracted checks under Wine. Review dependencies and source obligations. Check standard-user installation, upgrade, rollback and removal with disposable data under L2 and L3.
+- [ ] WL3 — Establish the supported Windows, GPU driver, display, audio and controller combinations on real hardware. Record unresolved shared game failures separately under Q1–Q8.
 
 ## Whole-port qualification
 

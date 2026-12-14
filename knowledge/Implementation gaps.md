@@ -101,6 +101,83 @@ The component checks do not establish its cause.
 [Numbered Replay saves](Known%20behavior.md#numbered-replay-saves) passed
 isolated storage checks. Menu overwrite and interrupted replacement remain open.
 
+## Tracing error 95
+
+On Linux, `ENOTSUP` and `EOPNOTSUPP` share error number 95. The port chooses
+when to return that value and what to do with it. Trace the input that selects
+the branch and the caller that receives the result.
+
+- The [Replay reader](../ports/xbox/native/game/native_replay_file.c) tries
+  the Xbox decoder when the native header decoder returns `ENOTSUP`. Loading
+  can still succeed. [Timed Autoload](Replay.md#timed-file-publication)
+  now checks the saved riders and every checkpoint before applying state.
+  The end-to-end load and return still need qualification.
+- The [gameplay scheduler](../ports/xbox/native/game/native_gameplay_schedule.c)
+  converts several busy results to `ENOTSUP` when handing off a frame. Identify
+  which operation was busy before changing input, contact or actor handling.
+- [Avalanche registration](../ports/xbox/native/game/native_avalanche_definition.c)
+  refuses a 257th definition to protect a 256-entry table. Establish what
+  supplied the extra definition before changing that limit.
+
+### Snow Jam failures
+
+Two saved failures reported error 95 at different stages.
+
+- **Tick 3,440.** The [input pass](../ports/xbox/native/game/native_player_manager_state3_input.c)
+  had reached the second rider in a six-rider race. With one human, that is
+  the first computer rider. The frame was active, the computer class supplied
+  its reader and the constructor's initial submode had no identified writer
+  during riding. In that build, a [landing without a jump marker](Known%20behavior.md#player-input)
+  could fail while reading the packet. Of 129 primary paths in Snow Jam,
+  57 have no jump marker. The log omits the submode and whether reading or
+  consuming the packet failed. The later 90 Hz checks did not exist yet.
+- **Tick 1,856.** Input had completed. The first rider was in the fifth pose
+  stage. Scene translation could only succeed or report missing data.
+  [Second-phase physics](../ports/xbox/native/game/native_player_physics_frame.c)
+  could propagate error 95 through modes 0, 1, 2 or 4. All four can reach
+  collision and course-trigger camera dispatch. That build rejected some
+  [Snow Jam camera selections](Known%20behavior.md#snow-jam-automatic-replay-camera).
+  The log lacks the mode, position and selected camera. It cannot identify
+  the failing operation.
+
+All 1,214 primary and 166 secondary paths in the 50 populated World path
+records have segments. An empty [track candidate](Riders%20and%20world.md#track-candidate-admission)
+cannot explain either stop with those paths intact.
+
+### Audio and course transitions
+
+The [voice selector](../ports/xbox/native/game/native_audio_event.c) chooses
+software voices under the production capabilities for all 612 layers inspected
+in 118 numbered script banks and 136 loose or archived audio banks. None had
+the [unsupported modulation tags](../ports/xbox/native/game/native_audio_instrument_ranges.c).
+The [high-pass cutoff](Known%20behavior.md#software-voice-high-pass-filter)
+defaults to zero. Establish whether any shipped event requests the filter.
+The separate send value defaults to 127.
+
+All 8,791 stream offsets in the 294 nested speech headers match the
+corresponding audio entries. Every bank ends at the declared file size.
+The streams use codec 4 at 22,050 Hz, with 8,399 mono and 392 stereo
+headers. None requests [unsupported channel arrays](../ports/xbox/native/game/native_music_header.c).
+Live event choice and playback still need qualification.
+
+The [course dispatcher](../ports/xbox/native/game/native_gameplay_state_transition.c)
+has checks for phases other than 10, but the identified native writers only
+start phase 10. The event and challenge selectors never choose handler 3.
+The [finish overlay](../ports/xbox/native/game/native_gameplay_finishov.c)
+can name State 8 from States 6 and 7. Its ordinary State 5 request first
+marks the primary contexts for retirement. The [UI update](../ports/xbox/native/game/native_ui_update.c)
+only sends input to active contexts. The automatic advance path uses
+Screen9. A second request would need another producer or a restored overlay.
+
+## Free space and save recovery
+
+Qualify [save space and Free More Blocks](Known%20behavior.md#save-space-and-free-more-blocks)
+on disposable storage. Check that a shortage leaves the current slot
+readable with backups enabled and disabled. Exercise failed backup rotation,
+cancellation and retry for Replay, settings and profiles. Check opening
+the active folder, a failed desktop launch, retry after freeing space and
+Continue Without Saving through the real menu.
+
 ## Shipped World records
 
 All 164 groups in `bam.big` decoded to their declared record counts with no
@@ -111,6 +188,20 @@ guard](../ports/xbox/native/game/native_grid_world.c) still lacks Xbox
 second-use handling. Neither a repeated empty key nor an object relying
 solely on a different group's model appeared in this archive. Reloads and
 runtime clones remain separate questions.
+
+All 3,042 compressed segments fit the 80 KiB decode buffer. The largest
+fills it exactly. All 42 empty type 22 records end their groups, where the
+reader runs out of input before dispatching the empty record.
+
+The [AI path selector](../ports/xbox/native/game/native_ai_paths.c) accepts
+variant 2 at stations for points challenges except event 11. Blue Base,
+Yellow Mid and Black Top stations have empty variant 2 records. Loading one
+with that selection would return error 95. The [map](../ports/xbox/native/game/native_frontend_map_ui.c)
+and [challenge choices](../ports/xbox/native/game/native_gameplay_choice.c)
+start these events on courses 14–16. Their [initial requests](../ports/xbox/native/game/native_course_requests.c)
+exclude those stations. A later station load with the selection still active
+remains unproven. The Xbox reader consumes a version word and path counts
+immediately. An empty record has no decoded graph to publish.
 
 The 49 metadata records contained 4,000 world programs with 18,815 native
 call instructions across 73 [dispatch entries](../ports/xbox/native/game/native_wscript_native_actor.c).

@@ -47,6 +47,7 @@ static int start_header(struct ssx3_audio_stream_registry *r,struct ssx3_audio_s
   if(error)return error;
  }
  error=ssx3_native_music_voice_set_filter(slot->voice,slot->event.layer.filter_cutoff);
+ if(!error)error=ssx3_native_music_voice_set_highpass(slot->voice,slot->event.layer.effect_amount);
  if(error)return error;
  error=ssx3_native_music_voice_start(slot->voice);
  if(!error){slot->starting=0;slot->transition_pending=0;}

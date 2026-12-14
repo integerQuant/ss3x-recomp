@@ -1,5 +1,6 @@
 #ifndef SSX3_NATIVE_TITLE_ENTRY_H
 #define SSX3_NATIVE_TITLE_ENTRY_H
+#include "host_directory.h"
 #include "startup_native_graphics.h"
 #include "host_video_preferences.h"
 #include "native_audio_output_settings.h"
@@ -17,7 +18,7 @@ struct ssx3_native_title_inputs {
  const unsigned char *settings;size_t settings_bytes;
  /* Open configured save directory; -1 means no capability was supplied.
   * The caller retains the descriptor until the title entry is closed. */
- int save_dir_fd;
+ ssx3_host_directory save_dir_fd;
  /* Borrow a real 16-byte key through close, or NULL/0 when unavailable.
   * Actual signed save operations then fail with ENOKEY. */
  const uint8_t *save_signature_key;size_t save_signature_key_bytes;

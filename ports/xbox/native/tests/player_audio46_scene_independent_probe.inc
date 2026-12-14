@@ -45,13 +45,9 @@ static int audio46_scene_consume(struct player_speech_fixture *f,uint32_t progra
 }
 static int audio46_scene_42_method(struct player_speech_fixture *f,const char *path,struct ssx3_player *p,uint32_t *handle)
 {
- if(!path||!*path)return ENODATA;FILE *file=fopen(path,"rb");if(!file)return errno?errno:ENOENT;
- int e=0;if(fseek(file,0,SEEK_END))e=errno?errno:EIO;long size=e?-1:ftell(file);
- if(!e&&(size<=0||size>8*1024*1024))e=ERANGE;
- if(!e&&fseek(file,0,SEEK_SET))e=errno?errno:EIO;
- uint8_t *bytes=NULL;if(!e){bytes=malloc((size_t)size);if(!bytes)e=ENOMEM;}
- if(!e&&fread(bytes,1,(size_t)size,file)!=(size_t)size)e=ferror(file)?EIO:ENODATA;
- if(fclose(file)&&!e)e=errno?errno:EIO;
+ if(!path||!*path)return ENODATA;
+ void *bytes=NULL;size_t size=0;
+ int e=ssx3_test_input_file(path,1,8*1024*1024,&bytes,&size);
  struct ssx3_scene_setting_channels settings={0};
  if(!e&&!ssx3_scene_setting_channels_open(&settings,bytes,(size_t)size))e=EINVAL;
  free(bytes);
@@ -108,8 +104,8 @@ static int audio46_scene_independent_probe(struct player_speech_fixture *f,uint3
   unlock=ssx3_native_audio_actor_unlock(actor);if(!e)e=unlock;if(e)return e;
   e=audio46_scene_consume(f,(uint32_t)enter->sound_pair[1]+1u,handle);if(e)return e;
  }
- const char *scene42=getenv("SSX3_NATIVE_TEST_AUDIO46_SCENE42_RECORD");if(scene42&&*scene42){e=audio46_scene_42_method(f,scene42,p,handle);if(e)return e;}
- const char *markers=getenv("SSX3_NATIVE_TEST_AUDIO46_SCENE17_RECORD");if(markers&&*markers){e=audio46_scene_marker_probe(f,p);if(e)return e;}
- const char *scene11=getenv("SSX3_NATIVE_TEST_AUDIO46_SCENE11_RECORD");if(scene11&&*scene11){e=audio46_scene11_probe(f,p,handle);if(e)return e;}
+ const char *scene42=ssx3_test_path("SSX3_NATIVE_TEST_AUDIO46_SCENE42_RECORD");if(scene42&&*scene42){e=audio46_scene_42_method(f,scene42,p,handle);if(e)return e;}
+ const char *markers=ssx3_test_path("SSX3_NATIVE_TEST_AUDIO46_SCENE17_RECORD");if(markers&&*markers){e=audio46_scene_marker_probe(f,p);if(e)return e;}
+ const char *scene11=ssx3_test_path("SSX3_NATIVE_TEST_AUDIO46_SCENE11_RECORD");if(scene11&&*scene11){e=audio46_scene11_probe(f,p,handle);if(e)return e;}
  fprintf(stderr,"AUDIO46_SCENE_INDEPENDENT_METHOD records=loaded_world_channel0 selection=%d cycles=2 actual_programs_consumed_live_PCM\n",enter->sound_pair[1]);return 0;
 }

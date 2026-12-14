@@ -245,6 +245,11 @@ static void sprite_draw(struct ssx3_ui_object *object,struct ssx3_renderer *rend
    for(unsigned i=0;i<4;i++){positions[i][0]=positions[i][0]==0.0f?left:right;positions[i][1]=positions[i][1]==0.0f?top:bottom;}
   }
  }
+ if(object->identifier==UINT32_C(0x0d5d60b4)&&sprite->texture&&
+    uv[0][0]==0.001953125f&&uv[1][0]==0.998046875f&&uv[2][0]==uv[0][0]&&uv[3][0]==uv[1][0]&&
+    renderer->graphics&&renderer->graphics->color_target==renderer->default_color_target&&
+    ssx3_widescreen_margin(renderer->graphics->default_width,renderer->graphics->default_height)>0.0f)
+  uv[0][0]=uv[2][0]=0.005859375f;
  ssx3_ui_sprite_colors(sprite,color);
  struct ssx3_native_strip_vertex vertices[4];
  for(unsigned i=0;i<4;i++){
@@ -277,8 +282,6 @@ static void sprite_draw(struct ssx3_ui_object *object,struct ssx3_renderer *rend
    struct ssx3_native_strip_vertex extension[4];
    if(left){extension[0]=extension[1]=vertices[0];extension[2]=extension[3]=vertices[2];extension[0].position[0]=extension[2].position[0]=edge;}
    else {extension[0]=extension[1]=vertices[1];extension[2]=extension[3]=vertices[3];extension[1].position[0]=extension[3].position[0]=edge;}
-   if(object->identifier==UINT32_C(0x0d5d60b4)&&sprite->texture&&uv[0][0]==0.001953125f&&uv[1][0]==0.998046875f&&uv[2][0]==uv[0][0]&&uv[3][0]==uv[1][0])
-    for(unsigned i=0;i<4;i++)extension[i].u=0.005859375f;
    ssx3_native_produce_strip(renderer,banks,4,extension);
   }
  }

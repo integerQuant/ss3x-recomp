@@ -1,14 +1,12 @@
 #define _POSIX_C_SOURCE 200809L
 #include "host_frame_clock.h"
-#include <poll.h>
+#include "host_time.h"
 #include "host_counter.h"
 #include <errno.h>
 #include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-#include <sys/timerfd.h>
-#include <unistd.h>
 #define NS UINT64_C(1000000000)
 struct ssx3_host_frame_clock {
     struct ssx3_host_frame_clock *next;
@@ -17,6 +15,7 @@ struct ssx3_host_frame_clock {
     ssx3_frame_clock_state state;
     ssx3_frame_clock_frame exact,*slot;
     uint64_t period_whole,period_remainder,last_ns,next_receipt,pending_next;
+    ssx3_host_timer pacing;
     unsigned live;
 };
 static pthread_mutex_t registry_lock=PTHREAD_MUTEX_INITIALIZER;
@@ -55,7 +54,7 @@ static ssx3_frame_clock_outcome rate(const ssx3_frame_clock_prepared *p,uint64_t
     return result(SSX3_FRAME_CLOCK_OK);
 }
 static ssx3_frame_clock_outcome now(uint64_t *out){
-    struct timespec t;if(clock_gettime(CLOCK_MONOTONIC,&t))return native_error(errno);
+    struct timespec t;int error=ssx3_host_monotonic(&t);if(error)return native_error(error);
     if(t.tv_nsec<0||t.tv_nsec>=1000000000L)return result(SSX3_FRAME_CLOCK_RANGE);
     if(ssx3_host_counter_ns((int64_t)t.tv_sec,(uint32_t)t.tv_nsec,out).code!=SSX3_COUNTER_OK)
         return result(SSX3_FRAME_CLOCK_RANGE);
@@ -93,13 +92,13 @@ ssx3_frame_clock_outcome ssx3_host_frame_clock_create(ssx3_host_frame_clock **ow
     uint64_t whole,rem;ssx3_frame_clock_outcome r=rate(p,&whole,&rem);if(r.code)return r;
     if((time_t)-1>(time_t)0||sizeof(time_t)!=sizeof(int64_t))return result(SSX3_FRAME_CLOCK_POLICY);
     struct timespec res;uint64_t resolution,origin;
-    if(clock_getres(CLOCK_MONOTONIC,&res))return native_error(errno);
+    int error=ssx3_host_resolution(&res);if(error)return native_error(error);
     if(res.tv_nsec<0||res.tv_nsec>=1000000000L||
         ssx3_host_counter_ns((int64_t)res.tv_sec,(uint32_t)res.tv_nsec,&resolution).code!=SSX3_COUNTER_OK||!resolution)
         return result(SSX3_FRAME_CLOCK_RANGE);
     r=now(&origin);if(r.code)return r;
     ssx3_host_frame_clock *s=calloc(1,sizeof *s);if(!s)return result(SSX3_FRAME_CLOCK_RESOURCES);
-    int error=pthread_mutex_init(&s->lock,NULL);if(error){free(s);return native_error(error);}
+    error=pthread_mutex_init(&s->lock,NULL);if(error){free(s);return native_error(error);}
     error=pthread_mutex_lock(&registry_lock);if(error){pthread_mutex_destroy(&s->lock);free(s);return native_error(error);}
     if(controllers==64){pthread_mutex_unlock(&registry_lock);pthread_mutex_destroy(&s->lock);free(s);return result(SSX3_FRAME_CLOCK_RESOURCES);}
     s->state.owner_generation=++controllers;s->state.epoch=1;s->state.origin_ns=origin;
@@ -133,10 +132,7 @@ static ssx3_frame_clock_outcome frame_clock_admit(ssx3_host_frame_clock *p,ssx3_
     if(f.deadline_valid&&!blocking&&f.wait_started_ns<f.deadline_ns)
         return leave(p,result(SSX3_FRAME_CLOCK_BUSY));
     if(f.deadline_valid&&blocking){
-        struct timespec target={(time_t)(f.deadline_ns/NS),(long)(f.deadline_ns%NS)};
-        /* POSIX returns an error NUMBER here, not -1/errno. EINTR is retained;
-         * a past absolute target is still one real wait with no minimum delay. */
-        int error=clock_nanosleep(CLOCK_MONOTONIC,TIMER_ABSTIME,&target,NULL);
+        int error=ssx3_host_sleep_until(&p->pacing,f.deadline_ns);
         if(error)return leave(p,native_error(error));
         f.wait_called=1;
     }
@@ -203,6 +199,7 @@ ssx3_frame_clock_outcome ssx3_host_frame_clock_destroy(ssx3_host_frame_clock **o
     ssx3_host_frame_clock *p=*owner;ssx3_frame_clock_outcome r=enter(p);if(r.code)return r;
     if(p->owner!=owner)return leave(p,result(SSX3_FRAME_CLOCK_STALE));
     if(p->state.pending||p->state.active_alarms)return leave(p,result(SSX3_FRAME_CLOCK_BUSY));
+    int error=ssx3_host_timer_close(&p->pacing);if(error)return leave(p,native_error(error));
     p->live=0;p->owner=NULL;*owner=NULL;r=result(SSX3_FRAME_CLOCK_OK);r.consumed=1;return leave(p,r);
 }
 
@@ -212,7 +209,7 @@ struct ssx3_host_clock_alarm {
  struct ssx3_host_clock_alarm *next;
  ssx3_host_clock_alarm **owner;ssx3_host_frame_clock *clock;
  pthread_t thread;uint64_t birth,generation;unsigned bound,live,used,runtime_waiting;
- int fd;ssx3_clock_alarm_receipt exact,*slot;
+ ssx3_host_timer timer;ssx3_clock_alarm_receipt exact,*slot;
 };
 static ssx3_host_clock_alarm *alarms;
 static uint64_t alarm_count,alarm_birth_count;
@@ -236,8 +233,8 @@ ssx3_frame_clock_outcome ssx3_host_frame_clock_alarm_open(ssx3_host_frame_clock 
  ssx3_host_clock_alarm *a=calloc(1,sizeof *a);if(!a)return leave(p,result(SSX3_FRAME_CLOCK_RESOURCES));
  int e=pthread_mutex_lock(&registry_lock);if(e){free(a);return leave(p,native_error(e));}
  if(alarm_count==128){pthread_mutex_unlock(&registry_lock);free(a);return leave(p,result(SSX3_FRAME_CLOCK_RESOURCES));}
- a->fd=timerfd_create(CLOCK_MONOTONIC,TFD_CLOEXEC|TFD_NONBLOCK);
- if(a->fd<0){e=errno;pthread_mutex_unlock(&registry_lock);free(a);return leave(p,native_error(e));}
+ e=ssx3_host_timer_open(&a->timer);
+ if(e){pthread_mutex_unlock(&registry_lock);free(a);return leave(p,native_error(e));}
  a->generation=++alarm_count;a->owner=out;a->clock=p;a->live=1;
  a->next=alarms;alarms=a;p->state.active_alarms++;*out=a;
  pthread_mutex_unlock(&registry_lock);return leave(p,result(SSX3_FRAME_CLOCK_OK));
@@ -278,7 +275,7 @@ ssx3_frame_clock_outcome ssx3_host_clock_alarm_destroy_runtime(ssx3_host_clock_a
  ssx3_host_frame_clock *p=a->clock;
  if(a->owner!=out)return leave(p,result(SSX3_FRAME_CLOCK_STALE));
  if(a->runtime_waiting||a->used)return leave(p,result(SSX3_FRAME_CLOCK_BUSY));
- int e=0;if(a->fd>=0){if(close(a->fd))e=errno;a->fd=-1;}
+ int e=ssx3_host_timer_close(&a->timer);if(e&&a->timer.open)return leave(p,native_error(e));
  a->live=0;a->owner=NULL;*out=NULL;p->state.active_alarms--;
  r=e?native_error(e):result(SSX3_FRAME_CLOCK_OK);r.consumed=1;return leave(p,r);
 }
@@ -296,22 +293,16 @@ ssx3_frame_clock_outcome ssx3_host_clock_alarm_wait_next(ssx3_host_clock_alarm *
  uint64_t index=latest(p,current);
  if(index==UINT64_MAX||!deadline(p,index+1,&target)||target<=current||target/NS>INT64_MAX)
   return leave(p,result(SSX3_FRAME_CLOCK_RANGE));
- struct itimerspec timer={{0,0},{(time_t)(target/NS),(long)(target%NS)}};
- if(timerfd_settime(a->fd,TFD_TIMER_ABSTIME,&timer,NULL))return leave(p,native_error(errno));
- a->runtime_waiting=1;int fd=a->fd;leave(p,result(SSX3_FRAME_CLOCK_OK));
- struct pollfd f={fd,POLLIN,0};int e=0;uint64_t count=0,wake=0;
- int polled=poll(&f,1,-1);
- if(polled<0)e=errno;
- else if(polled!=1||!(f.revents&POLLIN)||(f.revents&(POLLERR|POLLHUP|POLLNVAL)))e=EIO;
- else {ssize_t bytes=read(fd,&count,sizeof count);if(bytes!=(ssize_t)sizeof count||count!=1)e=bytes<0?errno:EIO;}
+ int e=ssx3_host_timer_arm(&a->timer,target);if(e)return leave(p,native_error(e));
+ a->runtime_waiting=1;leave(p,result(SSX3_FRAME_CLOCK_OK));
+ uint64_t count=0,wake=0;
+ e=ssx3_host_timer_read(&a->timer,target,1,&count);
  if(!e){r=now(&wake);if(r.code)e=r.native_error?r.native_error:EIO;else if(wake<target)e=ERANGE;}
- /* The live child prevents parent destruction. No clock lock was held while
-  * poll/read blocked, and only this bound actor may cancel or destroy it. */
  int lock_error=pthread_mutex_lock(&p->lock);if(lock_error)return native_error(lock_error);
- if(!a->live||!a->owner||*a->owner!=a||!a->runtime_waiting||a->fd!=fd)
+ if(!a->live||!a->owner||*a->owner!=a||!a->runtime_waiting||!a->timer.open)
   return leave(p,result(SSX3_FRAME_CLOCK_STALE));
- if(e){struct itimerspec stop={{0,0},{0,0}};
-  if(timerfd_settime(fd,0,&stop,NULL))return leave(p,native_error(errno));
+ if(e){int stopped=ssx3_host_timer_cancel(&a->timer);
+  if(stopped)return leave(p,native_error(stopped));
   a->runtime_waiting=0;return leave(p,native_error(e));}
  a->runtime_waiting=0;if(wake>p->last_ns)p->last_ns=wake;
  return leave(p,result(SSX3_FRAME_CLOCK_OK));
@@ -320,8 +311,7 @@ ssx3_frame_clock_outcome ssx3_host_clock_alarm_cancel_runtime(ssx3_host_clock_al
  ssx3_frame_clock_outcome r=runtime_alarm_enter(a,0);if(r.code)return r;
  ssx3_host_frame_clock *p=a->clock;
  if(!a->runtime_waiting)return leave(p,result(SSX3_FRAME_CLOCK_OK));
- struct itimerspec stop={{0,0},{0,0}};
- if(timerfd_settime(a->fd,0,&stop,NULL))return leave(p,native_error(errno));
+ int e=ssx3_host_timer_cancel(&a->timer);if(e)return leave(p,native_error(e));
  a->runtime_waiting=0;return leave(p,result(SSX3_FRAME_CLOCK_OK));
 }
 ssx3_frame_clock_outcome ssx3_host_clock_alarm_sample(ssx3_host_clock_alarm *a,ssx3_clock_alarm_sample *out){
@@ -341,8 +331,7 @@ ssx3_frame_clock_outcome ssx3_host_clock_alarm_arm(ssx3_host_clock_alarm *a,uint
  if(f.armed_ns<p->last_ns||delay>UINT64_MAX-f.armed_ns)return leave(p,result(SSX3_FRAME_CLOCK_RANGE));
  f.deadline_ns=f.armed_ns+delay;
  if(f.deadline_ns/NS>INT64_MAX)return leave(p,result(SSX3_FRAME_CLOCK_RANGE));
- struct itimerspec timer={{0,0},{(time_t)(f.deadline_ns/NS),(long)(f.deadline_ns%NS)}};
- if(timerfd_settime(a->fd,TFD_TIMER_ABSTIME,&timer,NULL))return leave(p,native_error(errno));
+ int e=ssx3_host_timer_arm(&a->timer,f.deadline_ns);if(e)return leave(p,native_error(e));
  f.owner_generation=p->state.owner_generation;f.epoch=p->state.epoch;f.alarm_generation=a->generation;f.arm_id=1;f.armed=1;
  a->used=1;a->slot=out;memcpy(&a->exact,&f,sizeof f);memcpy(out,&f,sizeof f);p->last_ns=f.armed_ns;
  return leave(p,result(SSX3_FRAME_CLOCK_OK));
@@ -354,12 +343,9 @@ ssx3_frame_clock_outcome ssx3_host_clock_alarm_due(ssx3_host_clock_alarm *a,ssx3
  ssx3_frame_clock_outcome r=alarm_enter(a,0);if(r.code)return r;ssx3_host_frame_clock *p=a->clock;
  if(!alarm_receipt(a,f))return leave(p,result(SSX3_FRAME_CLOCK_STALE));
  if(f->due||f->cancelled||f->retired)return leave(p,result(SSX3_FRAME_CLOCK_STATE));
- uint64_t count=0;ssize_t bytes=read(a->fd,&count,sizeof count);
- if(bytes<0){int e=errno;r=e==EAGAIN?result(SSX3_FRAME_CLOCK_BUSY):native_error(e);r.native_error=e;return leave(p,r);}
- /* Read is irrevocable: retain actual consumed count even if later sampling
-  * fails. Cancellation/retirement remain available, with no fabricated due. */
- a->exact.expirations=count;*f=a->exact;
- if(bytes!=(ssize_t)sizeof count||count!=1)return leave(p,native_error(EIO));
+ uint64_t count=0;int e=ssx3_host_timer_read(&a->timer,f->deadline_ns,0,&count);
+ if(count){a->exact.expirations=count;*f=a->exact;}
+ if(e){r=e==EAGAIN?result(SSX3_FRAME_CLOCK_BUSY):native_error(e);r.native_error=e;return leave(p,r);}
  uint64_t t=0;r=now(&t);if(r.code)return leave(p,r);
  a->exact.observed_ns=t;*f=a->exact;
  if(t<f->deadline_ns||t<p->last_ns)return leave(p,result(SSX3_FRAME_CLOCK_RANGE));
@@ -369,15 +355,15 @@ ssx3_frame_clock_outcome ssx3_host_clock_alarm_cancel(ssx3_host_clock_alarm *a,s
  ssx3_frame_clock_outcome r=alarm_enter(a,0);if(r.code)return r;ssx3_host_frame_clock *p=a->clock;
  if(!alarm_receipt(a,f))return leave(p,result(SSX3_FRAME_CLOCK_STALE));
  if(f->due||f->cancelled||f->retired)return leave(p,result(SSX3_FRAME_CLOCK_STATE));
- struct itimerspec timer={{0,0},{0,0}};
- if(timerfd_settime(a->fd,0,&timer,NULL))return leave(p,native_error(errno));
+ int e=ssx3_host_timer_cancel(&a->timer);if(e)return leave(p,native_error(e));
  a->exact.cancelled=1;*f=a->exact;return leave(p,result(SSX3_FRAME_CLOCK_OK));
 }
 ssx3_frame_clock_outcome ssx3_host_clock_alarm_retire(ssx3_host_clock_alarm *a,ssx3_clock_alarm_receipt *f){
  ssx3_frame_clock_outcome r=alarm_enter(a,0);if(r.code)return r;ssx3_host_frame_clock *p=a->clock;
  if(!alarm_receipt(a,f))return leave(p,result(SSX3_FRAME_CLOCK_STALE));
  if((!f->due&&!f->cancelled)||f->retired)return leave(p,result(SSX3_FRAME_CLOCK_STATE));
- int rc=close(a->fd),e=rc?errno:0;a->fd=-1;a->exact.retired=1;*f=a->exact;a->slot=NULL;
+ int e=ssx3_host_timer_close(&a->timer);if(e&&a->timer.open)return leave(p,native_error(e));
+ a->exact.retired=1;*f=a->exact;a->slot=NULL;
  r=e?native_error(e):result(SSX3_FRAME_CLOCK_OK);r.consumed=1;return leave(p,r);
 }
 ssx3_frame_clock_outcome ssx3_host_clock_alarm_destroy(ssx3_host_clock_alarm **out){
@@ -387,7 +373,7 @@ ssx3_frame_clock_outcome ssx3_host_clock_alarm_destroy(ssx3_host_clock_alarm **o
  if(a->bound?(a->birth!=alarm_thread_birth||!pthread_equal(a->thread,pthread_self())):!pthread_equal(p->creator,pthread_self()))
   return leave(p,result(SSX3_FRAME_CLOCK_THREAD));
  if(a->runtime_waiting||(a->used&&!a->exact.retired))return leave(p,result(SSX3_FRAME_CLOCK_BUSY));
- int e=0;if(a->fd>=0){if(close(a->fd))e=errno;a->fd=-1;}
+ int e=ssx3_host_timer_close(&a->timer);if(e&&a->timer.open)return leave(p,native_error(e));
  a->live=0;a->owner=NULL;*out=NULL;p->state.active_alarms--;
  r=e?native_error(e):result(SSX3_FRAME_CLOCK_OK);r.consumed=1;return leave(p,r);
 }

@@ -5,6 +5,133 @@ reversible, including gameplay fixes. Record the original behavior, defect, chan
 and evidence; preserve original inputs and a Git path to revert. Unknown behavior
 still requires investigation before removing its guard.
 
+## Windows lifecycle measurements
+
+The lifecycle harness assumed POSIX file descriptors and Linux controller
+paths. The [host operations](../ports/xbox/native/tests/lifecycle_host.c)
+now retain native directory handles, check input identity across reads and
+close slot files before archival. The former settings file loader duplicated
+the reader and had no other callers. The harness still applies its original
+settings policy through the shared decoder. Six diagnostic format mismatches
+now use the argument widths reported by the Windows compiler.
+
+Under Wine the process CPU reading stayed flat while the harness recorded
+active thread time. Private commit, handle, fault and I/O readings returned
+zeros. The [monitor](Windows%20deployment.md#resource-monitoring) marks these
+unavailable under Wine and samples the initial thread independently.
+Extracted verification recorded advancing thread time. The wrapper also
+resolves sibling modules from its Unicode script directory because isolated
+Windows Python could not find them during the first extracted check.
+
+## Windows audio and title linkage
+
+The [engine](../ports/xbox/native/game/native_audio_engine.c) used miniaudio
+mutexes and could keep returning a stale input cursor after a host fault.
+It now uses pthread locks and propagates terminal device faults to the audio
+tick. The [WASAPI worker](Windows%20host%20services.md#audio-and-movies)
+commits only after successful submission. The [device checks](Windows%20deployment.md#audio-output)
+cover normal operation and reuse. Failed writes and endpoint loss still need
+hardware evidence.
+
+The Windows compiler flagged [player load](../ports/xbox/native/game/native_player_load.c)
+passing an unsigned outcome field as a signed progress pointer. The caller now
+copies the signed result into the outcome. The same build exposed redundant
+range and embedded array checks, an empty search loop and a label before a
+declaration. Payload length validation now uses the number of complete records.
+The other changes keep the existing branches. Windows and Linux titles linked
+cleanly. Gameplay was outside this check.
+
+## Movie frame memory
+
+The [movie buffers](../ports/xbox/native/game/native_movie_frames.c) used
+C11 aligned allocation with plain free, which the Windows CRT cannot
+provide as a pair. Both banks now use the [host allocator](../ports/xbox/native/game/host_aligned.c)
+and its matching release, including rollback if the second allocation fails.
+The [movie check](Windows%20deployment.md#movie-decoding) verified bank
+alternation, alignment and pixel equality on Linux and Wine. Git retains the
+original allocation path.
+
+## Native display linkage
+
+The original [surface](../ports/xbox/native/game/gpu_gl_surface.c) exposed
+three unused submission paths with missing external draw providers. Linux
+discarded these during linking. The Windows linker still required the symbols.
+Source and linked Linux symbol review found no title or lifecycle caller.
+The [shared display build](../ports/xbox/cmake/NativeDisplay.cmake) now
+accepts the two actual graphics service sources, images and readbacks.
+The unused producers, matching leases and two exclusive fragment shaders
+were removed. The runtime draw still consumes the shared vertex shader.
+Both platform components linked and passed offline checks. Every retained
+shader matched its previous output. GPU execution remains unverified.
+
+The [Vulkan build](../ports/xbox/cmake/Vulkan.cmake) also compiled separate
+copies of renderer images, clears and frame packets. The [audio build](../ports/xbox/cmake/NativeAudioHost.cmake)
+compiled an older callback that committed frames before device acceptance.
+Link order selected the current title implementations. Both targets now
+use the current implementations directly with one set of headers. Linux
+title and lifecycle builds linked. Live playback remains unverified.
+Git retains the previous implementations and build selection.
+
+## Installation settings and file identity
+
+The line reader could accept a valid prefix before an embedded zero byte.
+[Settings](../ports/xbox/native/game/host_install.c) now reject embedded zeros
+and oversized input before parsing. The [art reader](../ports/xbox/native/game/host_art.c)
+checks identity and length after the read so a changed file cannot silently
+supply a partial replacement. Linux and Wine verified ordinary settings,
+duplicate rejection and stock font loading. Changing artwork during reads
+remains untested. The startup commit preserves the previous readers in Git.
+
+## Numeric initialization on worker threads
+
+The [device worker](../ports/xbox/native/game/runtime_sdk_device_worker.c) opened
+its graphics producer with inherited floating-point state. The runtime audio
+callback also relied on inherited state. Both now establish the same policy as
+the title before their first operation and report setup failure to their owner.
+The [host check](../ports/xbox/native/tests/test_host.c) started with altered
+precision and rounding on two threads. Linux and Wine restored the required
+controls and produced matching filter results. Device execution remains open.
+
+## Windows importer errors
+
+The first Windows [importer](../ports/xbox/native/game/native_import.c) rejected
+truncated and altered packages but printed “Unknown error” for the catalog or
+digest failure. It now names the operation and reason and preserves the numeric
+error. Windows Python under Wine confirmed the revised rejection on a truncated
+package and successful verification of the Linux reference.
+
+## Remix presentation
+
+The original [pause panel](HUD%20and%20frontend.md#widescreen-menus) reaches
+the left edge at 4:3. The early widescreen offset left a gap, and Remix v0.6
+replaced the panel with individual bars. The v0.7 layout restores the panel
+and anchors it together with the action list. The [layout test](../ports/xbox/native/tests/test_video_preferences.c)
+checked both offsets at 4:3, 16:10 and 16:9. Live appearance remains open.
+
+The initial desktop launch stalled during a change from the default render
+size to the desktop size. A fresh installation now uses the validated desktop
+extent for all three graphics owners at startup. During later target changes,
+queued resizes finish before reservation and window events stay queued while
+the renderer services target commands. Saved profiles still follow the normal
+restore path. That transition needs separate verification.
+
+The 1280 × 960 capture repeated rows when fitted into a 1440 × 1080 viewport.
+The title now selects bilinear sampling at pixel centers after any 2× resolve
+and before gamma. Exact-size presentation and the explicit nearest mode remain
+available. CPU output matched a separate reference in 20 cases including
+odd sizes, bars and downscaling. GPU fractional scaling still needs comparison.
+
+The controller screen used an uneven gradient grid. A spacing check left
+black bands behind the prompts on wide displays. The renderer now checks
+the grid perimeter, point order and triangle indices and maps the original
+positions to the viewport. The replacement pad also moved the controls.
+[Page-specific guides](Native%20installation.md#remix-v0) follow those buttons.
+The 1920 × 1080 menu captures show full-width backgrounds and clear space
+between the grips in both layouts. The B guide was narrowed afterward in
+the pack and checked against the source vertices offline. The first desktop
+pass logged a cancelled presentation on window close. The final pass exited
+cleanly. The 4∶3 edge treatment and other screens remain open.
+
 ## Draw rejection, input timing and sound recovery
 
 ### Texture clears and rider shadows
@@ -85,6 +212,101 @@ untouched, and covered a stray file, a directory named `Data.ssx` and a
 duplicate name on read. This excludes menu activation, actual icon loading
 and overwrite. [Interrupted replacement](Replay.md#replay-storage) remains
 a risk.
+
+## Save space and Free More Blocks
+
+Xbox counts space in 16 KiB blocks. At startup it totals the missing
+settings, profile and Replay requirements and passes that total to the
+Dashboard if the player chooses **Free More Blocks**. The port used a
+signed count that turned negative at 32 TiB free and became zero at 64 TiB.
+The [manager](../ports/xbox/native/game/native_save_manager.c) now keeps a
+64-bit count of whole blocks through selection and display.
+
+An extended Replay overwrite used to credit the old slot before writing.
+The [local device](../ports/xbox/native/game/native_save_device.c) retains
+the live file during staging. [Backup rotation](../ports/xbox/native/game/native_save_publication.c)
+copies it once, even with several backups. The manager now checks space
+before changing a Replay, profile or settings slot. Replacing a 4 MiB
+Replay of equal size needs 260 free blocks with backups off or 517 with
+backups on, including the integrity trailer and save overhead. Free space
+can still change during a write.
+
+[Autoload](../ports/xbox/native/game/native_autoload_context.c) used to stop
+with `ENOTSUP` on **Free More Blocks**. On Linux it now asks the desktop
+to open the active save or Replay directory. The dialog keeps **Continue
+Without Saving** and offers **Retry** to rescan all three kinds of save.
+A failed launch request leaves the same choices available. The fixed-size
+URL buffer could reject a long escaped Windows path. The caller now grows
+it on demand. The Windows backend provides the selected folder URL.
+
+Previously the save result could report a sync failure without indicating
+whether the new payload was already visible. The [publication result](../ports/xbox/native/game/native_save_device.h)
+now records the completed local rename separately. Metadata and signed writes
+also report flush failures. The [storage checks](Windows%20deployment.md#build-and-dependencies)
+cover pre-publication failure and success. Post-rename failure remains untested.
+The storage commit retains the earlier behavior in its parent.
+
+Both native builds passed. [Isolated storage checks](../ports/xbox/native/tests/test_save_device.c)
+covered large counts, backup sizing, replacement, busy devices, escaped
+folder URLs, cancellation, recovery and signed Replay transfers. The
+[live dialog and low-space cases](Implementation%20gaps.md#free-space-and-save-recovery)
+remain open.
+
+## Extended Replay validation
+
+Xbox starts applying the saved state while reading its fixed-size Replay.
+The port adds a larger native format. For ordinary extended files, a valid
+header and checksum could let [Autoload](../ports/xbox/native/game/native_autoload_state_stream.c)
+change game state before the course loader discovered missing frames or
+invalid input runs.
+
+The [native file reader](../ports/xbox/native/game/native_replay_file.c)
+now checks frame records, script and collision references and both input
+channels in temporary storage before applying the state or handing an
+extended save to the device. Native Replay blocks have exact compressed
+lengths. The [Replay decoder](../ports/xbox/native/game/native_replay_file_codec.c)
+now rejects bytes after the final RefPack command inside a block. This
+preserves scene asset decoding and older files with zero padding outside
+the block. The course still checks live resources during publication.
+
+Both builds and the isolated storage, input delivery and AI checks passed.
+The [storage cases](../ports/xbox/native/tests/test_save_device.c) include
+an invalid input run with a valid checksum, a missing script reference,
+trailing compressed data, a padded file and reuse after rejection. They
+exercise file structure. Live restoration and timed playback remain open.
+
+## Timed Replay loading
+
+The port adds timed recordings to the Xbox Replay flow. Autoload used to
+reject every timed slot after decoding it. Its header reader also lacked
+a success path to supply the course with the participant selections.
+[Timed file publication](Replay.md#timed-file-publication) now returns
+the validated metadata and checks that the saved riders can use one
+course roster. The live loader still verifies the actual Player objects
+before it replaces a recording. Isolated storage checks passed for mismatched
+ports, changed computer assignments and swapped Mission controls. No populated
+run has been qualified.
+
+A failed encode could also leave frames on loan and interrupt gameplay.
+The [save manager](../ports/xbox/native/game/native_save_manager.c) now
+shows the existing Save Failed dialog for oversized, inconsistent or
+unsupported recordings once capture cleanup finishes. This happens before
+the selected slot can be removed or replaced. The capture keeps the operation
+error. Cleanup errors still propagate. Both builds and signed storage passed.
+Dialog recovery and a second save need an owner run.
+
+## Software voice high-pass filter
+
+The Xbox sound event has separate low-pass and high-pass cutoffs. A positive
+high-pass cutoff previously stopped a bank voice and had no effect on a
+stream. The [software mixer](../ports/xbox/native/game/native_music_voice.c)
+now applies the [nine-tap filter](../ports/xbox/native/game/native_audio_highpass.c)
+after rate conversion and before low-pass filtering. Each channel retains
+eight samples. A zero cutoff releases its history. Hardware bank voices
+skip this filter as on Xbox. The default cutoff is zero. No shipped event
+that sets a positive value has been identified. The isolated audio check
+passed for impulse symmetry, gain at the Nyquist frequency, split buffers,
+cutoff clamping and release. Listening checks remain open.
 
 ## Leaving a moving object at 90 Hz
 
@@ -370,6 +592,33 @@ owner trace all 3,666 rider observations passed visibility. All 2,508 scripted
 samples had an upright axis and a bone snapshot. Confirm both courses visually.
 
 ## Loading screens and overlay labels
+
+The [game-state fade](../ports/xbox/native/game/native_game_state_fade_draw.c)
+used the menu projection. At 1920 × 1080 it exposed the leftmost 240 pixels
+of the previous screen during three fades between My Rules and Snow Jam.
+The fade now uses the full frame. Recordings at 60 and 144 FPS limits
+showed full coverage. Two short dark intervals remain. The [loading hint](../ports/xbox/native/game/native_loading_pre_game.c)
+precedes the [course card](../ports/xbox/native/game/native_loading_game.c),
+then the game fades into the start gate. The card was visible for about
+0.4 seconds on this machine. Loading durations and state changes are intact.
+
+## Start gate flags
+
+The [surface effect manager](../ports/xbox/native/game/native_grid_surface_effect_manager.c)
+advanced wind on every update but published each flag mesh on alternating
+ticks. Each entry now keeps two successive vertex positions per point.
+At 60 FPS the draw takes the latest positions. At higher limits both views
+use the same clock sample to interpolate between updates. Each [mesh strip
+command](../ports/xbox/native/game/native_mesh_strip_producer.c) copies
+its positions. Original backing selection, colors, texture coordinates,
+random draws and Replay data stay with their existing owners.
+
+Matched Snow Jam recordings at 60 FPS showed smoother flag motion. A second
+check at a 144 FPS limit used 60 Hz physics. Other courses, Replay restores
+and split-screen need live review. Window close still reported a World
+retirement error in these sessions.
+
+## Loading background alignment
 
 Two loading pages placed a full background one pixel to the right, so
 the renderer treated it as an inset image. The [wide layout](Graphics%20presentation.md#widescreen-layout)
@@ -1117,6 +1366,14 @@ the constructor's initial submode. Native dispatch now preserves the read and
 decline order. Read failures remain errors; reporting distinguishes them from
 consumer failures and names the actual Player selection and physics submode.
 The latest captured NPC stop remains unattributed between its possible child paths.
+
+The Xbox computer reader clears the packet and updates its target before
+dispatch. The 90 Hz [computer input reader](../ports/xbox/native/game/native_player_computer_input.c)
+could reject the empty packet in the initial submode or when a held decision
+crossed into an undispatched submode. It now preserves the empty packet
+through encoding and playback comparison. Unknown packet bits still fail.
+The isolated AI check passed for empty packets and invalid bits.
+The older Snow Jam input failure predates this code.
 
 Shutdown previously folded GameModule and worker-manager operation errors into a
 single result, which title retirement could report as cleanup failure. Native

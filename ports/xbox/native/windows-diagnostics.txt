@@ -1,0 +1,35 @@
+Windows x64 offline diagnostics
+
+This private build adds the lifecycle harness and monitoring tools. Extract
+the whole archive to a fresh writable folder. Leave all DLLs beside the
+executables. The system must supply vulkan-1.dll even for the offline harness.
+Keep your own USA XISO or verified package outside this folder.
+
+Open Command Prompt in the extracted SSX3 folder. Substitute an absolute path
+to your own media. For a direct check with no Python dependency, run
+
+    ssx3_native_lifecycle_test.exe --storage-device-only "D:\Games\ssx3.pak"
+
+For resource measurements, use 64-bit Windows Python 3.12 or newer and run
+
+    python scripts\validate_native.py --installed --name device-01 -- --storage-device-only "D:\Games\ssx3.pak"
+
+Choose a fresh lowercase name each time. A successful check prints
+NATIVE_STORAGE_DEVICE_PASS in the run log and returns 0. It validates the
+media and opens real file workers, exercises a temporary signed save and
+the original preview, then releases the workers. No game or window opens.
+
+The .local\reports folder contains the binary hash, result, run output and
+resource log. Reports include local paths. Keep them private. Each resource
+sample covers the selected executable. CPU use is measured in cores, with
+the initial thread also reported separately. Memory is in bytes. Working set,
+private commit and GPU usage may overlap. WDDM counters depend on the driver
+and can be absent with no graphics work. Wine cannot qualify Windows counters.
+
+For additional checks use a separate fresh extraction for each command.
+
+    ssx3_native_lifecycle_test.exe --local-storage-only "D:\Games\ssx3.pak"
+    ssx3_native_lifecycle_test.exe --video-preferences-only "D:\Games\ssx3.pak"
+
+These create portable userdata beside the executable and refuse an existing
+folder. Keep test data separate from actual settings and saves.

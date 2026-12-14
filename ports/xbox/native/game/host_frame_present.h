@@ -9,6 +9,8 @@
 #define SSX3_FRAME_PRESENT_VULKAN_V1 2u
 #define SSX3_FRAME_PRESENT_WINDOWED 1u
 #define SSX3_FRAME_PRESENT_FIT_NEAREST_OPAQUE 2u
+#define SSX3_FRAME_PRESENT_FIT_LINEAR_OPAQUE 4u
+#define SSX3_FRAME_PRESENT_FIT_MASK (SSX3_FRAME_PRESENT_FIT_NEAREST_OPAQUE|SSX3_FRAME_PRESENT_FIT_LINEAR_OPAQUE)
 typedef struct ssx3_host_frame_present ssx3_host_frame_present;
 enum ssx3_frame_present_code {SSX3_FRAME_PRESENT_OK=0,SSX3_FRAME_PRESENT_ARGUMENT,
  SSX3_FRAME_PRESENT_PROFILE,SSX3_FRAME_PRESENT_LIMIT,SSX3_FRAME_PRESENT_RESOURCES,
@@ -16,7 +18,7 @@ enum ssx3_frame_present_code {SSX3_FRAME_PRESENT_OK=0,SSX3_FRAME_PRESENT_ARGUMEN
  SSX3_FRAME_PRESENT_CLOSING,SSX3_FRAME_PRESENT_STATE,SSX3_FRAME_PRESENT_STALE,
  SSX3_FRAME_PRESENT_SOURCE,SSX3_FRAME_PRESENT_CLOCK,SSX3_FRAME_PRESENT_SDL,
  SSX3_FRAME_PRESENT_PIXELS,SSX3_FRAME_PRESENT_DISPLAY,SSX3_FRAME_PRESENT_VULKAN,SSX3_FRAME_PRESENT_RESTORED};
-enum ssx3_frame_present_kind {SSX3_FRAME_PRESENT_TRANSFER=1,SSX3_FRAME_PRESENT_DRAW=2,SSX3_FRAME_PRESENT_SEQUENCE=3,SSX3_FRAME_PRESENT_JOB_READBACK=4,SSX3_FRAME_PRESENT_JOB_IMAGE=5};
+enum ssx3_frame_present_kind {SSX3_FRAME_PRESENT_JOB_READBACK=4,SSX3_FRAME_PRESENT_JOB_IMAGE=5};
 enum ssx3_frame_present_stage {SSX3_FRAME_PRESENT_NONE,SSX3_FRAME_PRESENT_CREATE,
  SSX3_FRAME_PRESENT_RETAIN,SSX3_FRAME_PRESENT_WAIT,SSX3_FRAME_PRESENT_UPLOAD,
  SSX3_FRAME_PRESENT_COPY,SSX3_FRAME_PRESENT_READBACK,SSX3_FRAME_PRESENT_RELEASE,
@@ -29,7 +31,7 @@ struct ssx3_frame_present_request {enum ssx3_frame_present_kind kind;
 struct ssx3_frame_present_receipt {uint64_t owner_generation,publication_id;
  uint64_t software_gamma_installation;
  struct ssx3_frame_present_request source;ssx3_frame_clock_frame pacing;
- uint32_t width,height,window_id,present_invoked,attempts,source_draw_count;
+ uint32_t width,height,window_id,present_invoked,attempts;
  uint32_t observed_window_flags;char driver[16];
  unsigned output_policy,alpha_policy;uint32_t source_width,source_height,source_scale,viewport_x,viewport_y,viewport_width,viewport_height;
  struct ssx3_graphics_service_readback job_source;
@@ -40,7 +42,6 @@ struct ssx3_frame_present_receipt {uint64_t owner_generation,publication_id;
 struct ssx3_frame_present_view {const unsigned char *rgba;
  const struct ssx3_frame_present_receipt *receipt;size_t bytes,row_stride;
  uint64_t owner_generation,publication_id,lease_id;
- const struct ssx3_gpu_gl_draw_record *source_records;uint32_t source_draw_count;
  uint32_t pixel_defined;};
 struct ssx3_frame_present_state {uint64_t owner_generation,publication_id,discarded_attempts;
  uint32_t width,height,window_id,active_views;unsigned paused,closing,candidate,pending_ack,active_alarms,active_gamma;
@@ -77,11 +78,6 @@ struct ssx3_frame_present_error {enum ssx3_frame_present_code code;
  * profiles require appended fit options zero and leave fit metadata zero.
  * Explicit pacing policy; two bounded frame slots.
  *
- * SEQUENCE kind uses genuine retain/release_sequence, never a legacy view.
- * Successful publication copies actual ordered1..8 draw records to the session;
- * retained views expose historical immutable metadata, not source lease authority.
- * source_draw_count/source_records are zero/NULL for legacy transfer/draw.
- *
  * Submit retains actual typed Vulkan source in a stable candidate; exact expected
  * owner/publication and packed same-size geometry required. Then real clock
  * wait, actual Vulkan upload/copy/readback/equality, command completion, accepted
@@ -103,8 +99,6 @@ struct ssx3_frame_present_error {enum ssx3_frame_present_code code;
  */
 enum ssx3_frame_present_code ssx3_host_frame_present_create(ssx3_host_frame_present **,
  const struct ssx3_frame_present_options *,struct ssx3_frame_present_error *);
-enum ssx3_frame_present_code ssx3_host_frame_present_submit(ssx3_host_frame_present *,
- ssx3_gpu_gl_surface *,const struct ssx3_frame_present_request *,struct ssx3_frame_present_receipt *);
 /* JOB_READBACK4 acquires a genuine C3 original-slot MAIN queue-result lease,
  * not a source publication or arbitrary caller pixels. Bounded copied actual native
  * RGBA plus full job/factory/resource/subresource/readback provenance persists

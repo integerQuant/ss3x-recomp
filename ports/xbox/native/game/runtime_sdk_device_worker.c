@@ -1,3 +1,4 @@
+#include "native_renderer_numeric.h"
 #include "startup_native_graphics.h"
 #include "gpu_vulkan_runtime_draw.h"
 #include "runtime_sdk_device_worker.h"
@@ -35,7 +36,9 @@ static ssx3_sdk_device_outcome snapshot(ssx3_sdk_device_worker*w){
 }
 static void *worker_main(void *p){
  ssx3_sdk_device_worker*w=p;
- ssx3_native_graphics_outcome n=ssx3_startup_native_graphics_producer_open(w->core,&w->producer);
+ ssx3_native_graphics_outcome n={0};
+ if(!ssx3_native_numeric_thread_init()){n.code=SSX3_NATIVE_GRAPHICS_NATIVE;n.native_error=EIO;}
+ else n=ssx3_startup_native_graphics_producer_open(w->core,&w->producer);
  lock(w);w->native=n;w->started=1;if(n.code)w->exited=1;signal_all(w);
  if(w->exited){unlock(w);return NULL;}
  for(;;){

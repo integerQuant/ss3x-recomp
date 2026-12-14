@@ -1,18 +1,12 @@
+#include "host_install.h"
 #include "host_video_preferences.h"
-#include <SDL.h>
 #include <errno.h>
-#include <fcntl.h>
 #include <inttypes.h>
-#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
-#include <sys/types.h>
-#include <unistd.h>
 
 static const char filename[]="video.conf";
-static _Atomic unsigned long sequence;
 
 void ssx3_host_video_preferences_defaults(struct ssx3_host_video_preferences *p)
 {if(p){memset(p,0,sizeof *p);p->version=11;p->physics_hz=p->frame_limit=60;p->quality=ssx3_host_video_quality_defaults();p->render_width=1280;p->render_height=960;p->width=p->window_width=1280;p->height=p->window_height=960;}}
@@ -61,17 +55,6 @@ int ssx3_host_video_preferences_equal(const struct ssx3_host_video_preferences *
  a->display.name_hash==b->display.name_hash&&!strncmp(a->display.name,b->display.name,sizeof a->display.name)&&
  a->display.x==b->display.x&&a->display.y==b->display.y&&a->display.width==b->display.width&&a->display.height==b->display.height;
 }
-static int directory_open(int *out)
-{
- char *path=SDL_GetPrefPath("ssx3-recomp","ssx3");if(!path)return EIO;
- size_t length=strlen(path);while(length>1&&path[length-1]=='/')path[--length]=0;
- int fd=open(path,O_RDONLY|O_DIRECTORY|O_CLOEXEC|O_NOFOLLOW);int e=fd<0?errno:0;
- SDL_free(path);if(e)return e;*out=fd;return 0;
-}
-static int sync_fd(int fd)
-{while(fsync(fd)<0){if(errno!=EINTR)return errno;}return 0;}
-static int close_fd(int fd)
-{return close(fd)<0?errno:0;}
 static int emit(const struct ssx3_host_video_preferences *p,char *buf,size_t capacity,size_t *length,unsigned version)
 {
  char name[511];static const char digits[]="0123456789abcdef";size_t count=strlen(p->display.name);
@@ -94,14 +77,12 @@ static int number(char **cursor,const char *label,int is_signed,uint64_t maximum
  else {uintmax_t value=strtoumax(*cursor+n,&end,10);if(errno==ERANGE||value>maximum)return ERANGE;uint64_t bits=(uint64_t)value;memcpy(out,&bits,sizeof bits);}
  *cursor=end;return 0;
 }
-static int read_file(int dir,struct ssx3_host_video_preferences *out,unsigned *found)
+static int read_file(ssx3_host_directory dir,struct ssx3_host_video_preferences *out,unsigned *found)
 {
- *found=0;int fd=openat(dir,filename,O_RDONLY|O_CLOEXEC|O_NOFOLLOW|O_NONBLOCK);
- if(fd<0)return errno==ENOENT?0:errno;
- struct stat st;int e=0;char buf[2049];size_t used=0;
- if(fstat(fd,&st)<0)e=errno;else if(!S_ISREG(st.st_mode))e=EINVAL;else if(st.st_size<0||st.st_size>2048)e=EFBIG;
- while(!e&&used<sizeof buf){ssize_t n=read(fd,buf+used,sizeof buf-used);if(n<0){if(errno==EINTR)continue;e=errno;break;}if(!n)break;used+=(size_t)n;}
- if(!e&&used>2048)e=EFBIG;int c=close_fd(fd);if(!e)e=c;if(e)return e;buf[used]=0;
+ *found=0;unsigned char *data=NULL;size_t used=0;
+ int e=ssx3_host_user_read(dir,filename,2048,&data,&used);
+ if(e)return e==ENOENT?0:e;
+ char buf[2049];memcpy(buf,data,used+1);free(data);
  struct ssx3_host_video_preferences p;ssx3_host_video_preferences_defaults(&p);char *cur=buf;int64_t value=0;
  e=number(&cur,"SSX3_VIDEO ",0,UINT32_MAX,&value);if(e)return e;uint32_t version=(uint32_t)value;
  if(version!=1&&version!=2&&version!=3&&version!=4&&version!=5&&version!=6&&version!=7&&version!=8&&version!=9&&version!=10&&version!=11)return ENOTSUP;
@@ -130,33 +111,23 @@ static int read_file(int dir,struct ssx3_host_video_preferences *out,unsigned *f
 int ssx3_host_video_preferences_load(struct ssx3_host_video_preferences *p,unsigned *loaded)
 {
  if(!p||!loaded)return EINVAL;ssx3_host_video_preferences_defaults(p);*loaded=0;
- int dir,e=directory_open(&dir);if(e)return e;
+ ssx3_host_directory dir;int e=ssx3_host_preference_directory(&dir);if(e)return e;
  struct ssx3_host_video_preferences candidate;unsigned found=0;
- e=read_file(dir,&candidate,&found);int c=close_fd(dir);if(!e)e=c;
+ e=read_file(dir,&candidate,&found);int c=ssx3_host_close_handle(dir);if(!e)e=c;
  if(!e&&found){*p=candidate;*loaded=1;}return e;
+}
+static int recheck(ssx3_host_directory dir)
+{
+ struct ssx3_host_video_preferences existing;unsigned found;
+ return read_file(dir,&existing,&found);
 }
 int ssx3_host_video_preferences_save(const struct ssx3_host_video_preferences *p,unsigned *committed)
 {
  if(!committed)return EINVAL;*committed=0;int e=ssx3_host_video_preferences_validate(p);if(e)return e;
- int dir;e=directory_open(&dir);if(e)return e;
- struct ssx3_host_video_preferences existing;unsigned found=0;
- e=read_file(dir,&existing,&found);if(e)goto done;
- char name[96];int fd=-1;unsigned created=0;
- for(unsigned attempt=0;attempt<128;attempt++){
-  unsigned long id=atomic_fetch_add_explicit(&sequence,1,memory_order_relaxed);
-  int n=snprintf(name,sizeof name,".video.%ld.%lu.tmp",(long)getpid(),id);
-  if(n<0||(size_t)n>=sizeof name){e=EOVERFLOW;break;}
-  fd=openat(dir,name,O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC|O_NOFOLLOW,0600);
-  if(fd>=0){created=1;break;}if(errno!=EEXIST){e=errno;break;}
- }
- if(fd<0){if(!e)e=EEXIST;goto done;}
- char data[2049];size_t size=0;e=emit(p,data,sizeof data,&size,11);
- for(size_t at=0;!e&&at<size;){ssize_t n=write(fd,data+at,size-at);
-  if(n<0){if(errno==EINTR)continue;e=errno;}else if(!n)e=EIO;else at+=(size_t)n;}
- if(!e)e=sync_fd(fd);int c=close_fd(fd);if(!e)e=c;
- if(!e){struct ssx3_host_video_preferences again;unsigned present=0;e=read_file(dir,&again,&present);}
- if(!e){if(renameat(dir,name,dir,filename)<0)e=errno;else {created=0;*committed=1;e=sync_fd(dir);}}
- if(created&&unlinkat(dir,name,0)<0&&!e)e=errno;
- done:
- {int c=close_fd(dir);if(!e)e=c;}return e;
+ ssx3_host_directory dir;e=ssx3_host_preference_directory(&dir);if(e)return e;
+ e=recheck(dir);
+ char data[2049];size_t size=0;
+ if(!e)e=emit(p,data,sizeof data,&size,11);
+ if(!e)e=ssx3_host_user_write(dir,filename,data,size,recheck,committed);
+ int c=ssx3_host_close_handle(dir);return e?e:c;
 }

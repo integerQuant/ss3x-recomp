@@ -2,16 +2,7 @@
 #define SSX3_NATIVE_GLYPH_PRODUCER_H
 #include "native_renderer_internal.h"
 #include "native_command_banks.h"
-/* Native font backing is decoded and validated once when loaded; entries are
- * owned by the font during production. Queued commands retain only vertices. */
-struct ssx3_native_glyph {
- uint16_t codepoint; uint8_t width, height; uint16_t u, v;
- int8_t advance, offset_x, offset_y; uint8_t unused;
-};
-struct ssx3_native_font {
- const struct ssx3_native_glyph *glyphs, *fallback;
- size_t count; int32_t first, last;
-};
+#include "native_font_data.h"
 /* 0A60F0. The loaded font owner admits lookup backing once; the returned
  * glyph is borrowed until that owner closes. The original lower-range miss
  * is NULL, while a sparse miss returns the actual fallback, which may be NULL. */

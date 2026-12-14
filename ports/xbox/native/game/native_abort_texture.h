@@ -1,5 +1,6 @@
 #ifndef SSX3_NATIVE_ABORT_TEXTURE_H
 #define SSX3_NATIVE_ABORT_TEXTURE_H
+#include "native_glyph_producer.h"
 #include "native_abort_font.h"
 #include "startup_native_graphics.h"
 #include "native_image_call.h"

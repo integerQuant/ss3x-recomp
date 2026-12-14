@@ -557,7 +557,7 @@ static int player_category_retirement_probe(struct player_speech_fixture *f,stru
   if(f->game.process->game_mode.selection.course!=0)e=EIO;
   if(!e){f->stage="runtime course preload and release producer";e=ssx3_native_gameplay_preload_transition_course(&f->game,17);}
   if(!e){f->stage="actual course queue retirement";e=ssx3_course_requests_tick(&f->game.course->requests);}
-  if(e)fprintf(stderr,"PLAYER_COURSE_RETIRE_ERROR error=%d load_phase=%u select=%u pass=%u scan=%u release=%u completion=%u category=%u stage=%u accepted=%u vm=%u object=%p mission=%p\n",
+  if(e)fprintf(stderr,"PLAYER_COURSE_RETIRE_ERROR error=%d load_phase=%u select=%u pass=%u scan=%u release=%u completion=%u category=%u stage=%u accepted=%u vm=%zu object=%p mission=%p\n",
    e,f->game.course->loading_phase,f->game.course->requests.select_phase,f->game.course->requests.active_pass,
    f->game.course->requests.scan,f->game.course->requests.release_pending,f->game.course->requests.completion_stage,
    f->game.category_retirement_category,f->game.category_retirement_stage,f->game.section_release_pending,

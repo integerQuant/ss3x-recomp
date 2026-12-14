@@ -1,4 +1,5 @@
 #define _POSIX_C_SOURCE 200809L
+#include "host_time.h"
 #include "native_controller.h"
 #include "native_renderer_numeric.h"
 #include <errno.h>
@@ -23,7 +24,7 @@ struct ssx3_native_input_owner *ssx3_native_controller_input_owner(const struct 
 int ssx3_native_controller_has_handle(const struct ssx3_native_controller *controller)
 {return controller&&atomic_load_explicit(&controller->token,memory_order_acquire)!=0;}
 static int monotonic_ms(uint64_t *out)
-{struct timespec t;if(clock_gettime(CLOCK_MONOTONIC,&t))return errno;*out=(uint64_t)t.tv_sec*1000u+(unsigned)t.tv_nsec/1000000u;return 0;}
+{struct timespec t;int clock_error=ssx3_host_monotonic(&t);if(clock_error)return clock_error;*out=(uint64_t)t.tv_sec*1000u+(unsigned)t.tv_nsec/1000000u;return 0;}
 static int detach(struct ssx3_native_controller *c,struct ssx3_native_controller_result *result)
 {
  uint64_t token=atomic_load(&c->token);

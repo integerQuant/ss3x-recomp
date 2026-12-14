@@ -1,4 +1,5 @@
 #define _POSIX_C_SOURCE 200809L
+#include "host_time.h"
 #include "native_fe_video_settings.h"
 #include "native_fe_video_layout.h"
 #include "native_fe_main_menu.h"
@@ -69,7 +70,7 @@ static struct ssx3_host_video_settings *backend(struct video_context *v)
 {return v->parent->frontend->process->video_settings;}
 static int capability_refresh(struct video_context *v,const struct ssx3_host_video_snapshot *s)
 {
- struct timespec now;if(clock_gettime(CLOCK_MONOTONIC,&now))return errno;
+ struct timespec now;int clock_error=ssx3_host_monotonic(&now);if(clock_error)return clock_error;
  uint64_t sec=(uint64_t)now.tv_sec;
  if(!v->last_refresh||sec-v->last_refresh>=1){int e=ssx3_host_video_settings_refresh_capabilities(backend(v));if(e&&e!=EBUSY)return e;v->last_refresh=sec;}
  if(s->capabilities_generation&&s->capabilities_generation!=v->capabilities_generation){

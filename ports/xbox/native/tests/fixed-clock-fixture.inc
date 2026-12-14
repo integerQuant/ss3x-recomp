@@ -263,8 +263,29 @@ static void fc_integration(void)
  FC_CHECK(ssx3_native_timer_service_close(&timers,&e)&&!timers);
  FC_CHECK(!pthread_cond_destroy(&gate.cond));FC_CHECK(!pthread_mutex_destroy(&gate.mutex));
 }
+static void fc_surface_sample(void)
+{
+ const uint64_t tick=1000000000u;
+ FC_CHECK(ssx3_surface_effect_fraction(tick,tick,60)==0.0f);
+ FC_CHECK(ssx3_surface_effect_fraction(tick,tick+8333333u,60)>0.4999f);
+ FC_CHECK(ssx3_surface_effect_fraction(tick,tick+8333333u,60)<0.5001f);
+ FC_CHECK(ssx3_surface_effect_fraction(tick,tick+16666667u,60)==1.0f);
+ FC_CHECK(ssx3_surface_effect_fraction(tick,0,60)==1.0f);
+ FC_CHECK(ssx3_surface_effect_fraction(0,tick,60)==1.0f);
+ FC_CHECK(ssx3_surface_effect_fraction(tick,tick-1,60)==1.0f);
+ FC_CHECK(ssx3_surface_effect_fraction(tick,tick,0)==1.0f);
+ FC_CHECK(ssx3_surface_effect_fraction(tick,UINT64_MAX,90)==1.0f);
+ const uint32_t rates[]={90,120,144,165,180,240,400};
+ for(size_t i=0;i<sizeof rates/sizeof rates[0];i++){
+  float last=0;
+  for(uint32_t n=1;n*60<rates[i];n++){
+   float next=ssx3_surface_effect_fraction(tick,tick+n*tick/rates[i],60);
+   FC_CHECK(next>last&&next<1.0f);last=next;
+  }
+ }
+}
 static void check_fixed_clock(void)
-{fc_component();fc_integration();fprintf(stderr,"NATIVE_FIXED_CLOCK_PASS pure_component_and_cpu_timer_owners\n");}
+{fc_component();fc_surface_sample();fc_integration();fprintf(stderr,"NATIVE_FIXED_CLOCK_PASS pure_component_and_cpu_timer_owners\n");}
 struct fc_wait_task {struct ssx3_native_execution_task task;atomic_int ran;};
 static void fc_wait_task_run(struct ssx3_native_execution_task *task)
 {struct fc_wait_task *t=(void *)task;atomic_store(&t->ran,1);}

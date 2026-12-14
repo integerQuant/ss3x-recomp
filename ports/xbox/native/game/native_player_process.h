@@ -103,6 +103,7 @@ struct ssx3_player_process {
   * BSS is zero until the distinct36520/36420 initializer actually runs. */
  float speed_table[2][3][4][2];
 };
+int ssx3_player_computer_tuning_initialize(struct ssx3_player_process *);
 int ssx3_player_computer_tuning_decode(struct ssx3_player_process *,const void *,size_t);
 void ssx3_player_process_construct(struct ssx3_player_process *);
 /*224830 ->1B1FE0, under the already-initialized native FP policy. */

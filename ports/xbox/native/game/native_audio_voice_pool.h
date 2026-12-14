@@ -2,6 +2,7 @@
 #define SSX3_NATIVE_AUDIO_VOICE_POOL_H
 #include "native_audio_bank_rate.h"
 #include "native_audio_lowpass.h"
+#include "native_audio_highpass.h"
 #include "native_music_voice.h"
 #include <stddef.h>
 #include <stdint.h>
@@ -17,6 +18,7 @@ struct ssx3_audio_software_component {
  struct ssx3_audio_gain_channel gain_channel;
  uint8_t gain_channel_ready;
  struct ssx3_audio_lowpass *lowpass;
+ struct ssx3_audio_highpass *highpass;
  struct ssx3_audio_hardware_filter *hardware_filter;
  float samples[512],scratch[2052];
  uint8_t active,gain_dirty,pending_phase;

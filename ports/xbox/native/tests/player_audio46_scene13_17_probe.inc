@@ -42,7 +42,7 @@ static int audio46_scene_marker_probe(struct player_speech_fixture *f,struct ssx
 {
  struct ssx3_native_sound_context *s=f->sound;struct ssx3_game_mode_process *mode=&f->game.process->game_mode;
  struct ssx3_scene_setting_channels a={0},b={0};const struct ssx3_scene_setting_record *r[5]={0};
- const char *path=getenv("SSX3_NATIVE_TEST_AUDIO46_SCENE13_RECORD"),*other=getenv("SSX3_NATIVE_TEST_AUDIO46_SCENE17_RECORD");
+ const char *path=ssx3_test_path("SSX3_NATIVE_TEST_AUDIO46_SCENE13_RECORD"),*other=ssx3_test_path("SSX3_NATIVE_TEST_AUDIO46_SCENE17_RECORD");
  int e=audio46_scene11_record(path,13,3,&a,&r[0]);if(!e)e=audio46_scene_record(a.channels[0],0,14,1,&r[1]);
  if(!e)e=audio46_scene_record(a.channels[0],0,15,1,&r[2]);if(!e)e=audio46_scene_record(a.channels[0],0,16,1,&r[3]);
  if(!e)e=audio46_scene11_record(other,17,1,&b,&r[4]);

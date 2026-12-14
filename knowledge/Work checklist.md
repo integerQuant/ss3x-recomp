@@ -17,6 +17,58 @@ native dependencies before review and minimal verification. Source review or a
 successful build never establishes runtime acceptance or closes a parent service.
 Keep detailed behavior and evidence limits in the linked system notes.
 
+## Native installation
+
+- [x] N1 — Import the USA disc once and load a private game package without console files. Both import paths passed offline verification.
+- [x] N2 — Implement host time, language, audio, display selection, controller mappings and portable settings in native startup. Support independent startup and font overrides.
+- [ ] N3 — **Partial.** Native storage and signed Replay checks passed separately. Explicit migration between save formats remains open.
+- [ ] N4 — **Open.** Qualify desktop and Deck startup, presentation, remastered artwork, settings, saves, Replay and input in game.
+- [x] N4a — [Remix v0](Native%20installation.md#remix-v0) launch selection and prebuilt UI, font and sky pack compiled. Source mappings and PNG fallback passed offline checks. In-game acceptance stays under N4.
+- [x] N4b — Captured [Remix frontend](Native%20installation.md#remix-v0) through event selection at 1280 × 960.
+- [x] N4c — [Desktop presentation](Known%20behavior.md#remix-presentation) and Remix controller pack checked at 1920 × 1080 with fresh settings. Both control layouts and character selection reached.
+- [ ] N4d — Check saved display changes, fractional GPU scaling, 4∶3 edges and other aspect ratios.
+- [x] N4e — [Remix v0.2](Native%20installation.md#remix-v0) decoded 70 pages offline. Confirmed 8× mountain, orange 3, wordmark and final controller guides at 1920 × 1080.
+- [x] N4f — [Remix v0.3](Native%20installation.md#remix-v0) includes all review designs and a higher-resolution icy title. Checked the 79 sheets offline and widescreen frontend at 1920 × 1080.
+- [x] N4k — Recorded the [Snow Jam transition](Known%20behavior.md#loading-screens-and-overlay-labels), fixed fade coverage and checked [start gate flags](Known%20behavior.md#start-gate-flags) at 60 and 144 FPS limits. Wider checks remain under [P2](Port%20backlog.md#native-pc-presentation).
+- [x] N4j — Restored the [original pause panel](HUD%20and%20frontend.md#widescreen-menus) and limited Remix artwork to the icons. Built v0.7 and checked left alignment at 4:3, 16:10 and 16:9 in the layout test. Live review remains under [P2](Port%20backlog.md#native-pc-presentation).
+- [x] N4i — Added the [Remix pause sheet and widescreen layout](HUD%20and%20frontend.md#widescreen-menus). Checked solo Snow Jam at 1920 × 1080 including Options and Return. Further layouts remain under [P2](Port%20backlog.md#native-pc-presentation).
+- [x] N4h — Restored the original diagonal layout and checked [Remix v0.5 button prompts](HUD%20and%20frontend.md#widescreen-menus) and frame clearance in Main, Options, Controller Settings and Select Character at 1920 × 1080. Other layouts remain under N4d.
+- [ ] N4g — Get artist review of the generated title, proposals and alternate designs. Check remaining placements in use under [P2](Port%20backlog.md#native-pc-presentation).
+
+See [native installation](Native%20installation.md) for usage and evidence limits.
+
+## Windows deployment
+
+- [x] W0 — Map the build, [host services](Windows%20host%20services.md) and deployment dependencies from source.
+- [x] W1 — [Cross-build the standalone x64 importer](Windows%20deployment.md#build-and-dependencies) with pinned UCRT64 inputs. Verified executable hashing and Windows job timeout under Wine.
+- [x] W2 — Port shared [media access and package publication](Windows%20host%20services.md#media-and-storage). Wine import matched Linux. Both Linux targets built. Native Windows evidence stays under W2a.
+- [ ] W2a — **Open.** Qualify a native Windows build, lock contention and interruption, disk-full cleanup, NTFS and network paths, overwrite races and retry.
+- [ ] W3 — **Partial.** The [native CPU and scheduling services](Windows%20host%20services.md#threads-and-clocks) are shared. Linux and Wine passed the host checks and both Linux programs linked.
+- [x] W3a — Verify arithmetic, thread identity, aligned pools, timer lifetimes and execution waits on Linux and the x64 Windows cross build.
+- [x] W3b — Exercise the [mounted file workers and STRM](Windows%20host%20services.md#media-and-storage), request retirement and shutdown on Linux and Wine.
+- [ ] W3c — Check remaining title ABI, thread stack requirements, error boundaries and device worker lifetimes as dependencies join. Verify on native Windows.
+- [ ] W4 — **Partial.** Connect Windows startup, user data, saves, Replay and recovery.
+- [x] W4a — Share [offline startup](Windows%20deployment.md#build-and-dependencies), discovery, Unicode roots, locking, artwork reads and settings. Verify private disc and package paths on Linux and Wine.
+- [x] W4b — Connect [save and Replay storage](Windows%20host%20services.md#save-and-replay-storage), free space, backup rotation, cancellation and recovery. Verified with disposable data on Linux and Wine.
+- [x] W4c — Cross-compile the standard Windows title entry and connect the [local calendar](Windows%20host%20services.md#calendar-time) for startup and file dates. Linux and Wine passed offline checks. Legacy startup is deferred.
+- [ ] W4d — Qualify Explorer, picker cancellation, replacement art, long paths, NTFS interruption and recovery on Windows.
+- [ ] W5 — **Partial.** Connect SDL input and Vulkan presentation through device changes, display rollback and shutdown.
+- [x] W5a — Cross-link the [display component](Windows%20deployment.md#build-and-dependencies), validate embedded shaders and check configuration, driver selection and SDL input startup and release offline on Linux and Wine.
+- [x] W5a1 — Retire unused draw submission and duplicate renderer and audio code. Preserve the active [Vulkan path](Known%20behavior.md#native-display-linkage), shared headers and current audio callbacks.
+- [ ] W5b — Verify [Vulkan presentation and input](Windows%20host%20services.md#display-and-input) on hardware, including driver requirements, display changes, controller mappings, hotplug and shutdown.
+- [ ] W6 — **Partial.** Connect device submission and playback timing to audio and movies through interruption and reuse.
+- [x] W6a — Build the [Windows MAD decoder](Windows%20deployment.md#movie-decoding), stream real packets and compare decoded and converted frames on Linux and Wine.
+- [x] W6b — Connect [WASAPI submission and timing](Windows%20host%20services.md#audio-and-movies), device changes and teardown. [Live output](Windows%20deployment.md#audio-output) passed on Linux and Wine through shutdown and reopen.
+- [ ] W6c — Verify format changes, failed writes, underruns, device recovery and music and movie timing on hardware through pause, skip, natural completion and restart.
+- [ ] W7 — **Partial.** Qualify both full builds, lifecycle and monitoring.
+- [x] W7a — Cross-link the standard [Windows title](../ports/xbox/native/README.md#windows-title-and-private-zip), inspect PE imports and stack reserve. Build the Linux title and lifecycle harness.
+- [x] W7b — Link the [full lifecycle harness](Windows%20deployment.md#lifecycle-harness) and connect [resource sampling](Windows%20deployment.md#resource-monitoring). Linux and Wine passed four offline modes. Windows Python verified process identity and timeout cleanup.
+- [ ] W7c — **Next.** Compare process, memory and WDDM counters with native Windows tools. Verify physical device ancestry, worker stack limits, scheduling and the full lifecycle on hardware when authorized.
+- [ ] W8 — **Partial.** Qualify a clean Windows install, user flows and safe updates under the [release backlog](Port%20backlog.md#windows-release).
+- [x] W8a — Stage a [private media-free ZIP](Windows%20deployment.md#distribution), verify file digests and check the extracted importer and offline checker under Wine.
+- [x] W8b — Package the optional [diagnostics build](../ports/xbox/native/README.md#windows-lifecycle-diagnostics). Verify its extracted manifest, offline device, executable hash and monitored run under Wine.
+- [ ] W8c — Check native standard-user setup, relocation, dependency failures, read-only installs, update and rollback with disposable user data.
+
 ## Baseline and integration
 
 - [x] B1 — Canonical runtime, harness and tooling preserved in Git.
@@ -29,6 +81,7 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] I4 — Substantial source/documentation checkpoint records build results, observed failures and remaining work.
 - [x] I5 — Validation wrapper selects and hashes the actual target; build-only mode refuses preparation/execution. Runtime acceptance excluded.
 - [x] I6 — Ten owner-requested Terra 6.1 medium bounded source audits completed. Established 90 Hz/presentation contract gaps and conditional original leads are separated from implemented/unverified paths; this closes the search deliverable, not retail parity. See [implementation gaps](Implementation%20gaps.md).
+- [x] I7 — Indexed [error 95](Implementation%20gaps.md#tracing-error-95) in native game and runtime C sources. The static inventory covers 1,081 literal references, 17 speech macro uses and five aliases. Which branches shipped content reaches remains open.
 
 [Component history](Component%20history.md) preserves earlier accepted scopes.
 The unchanged original checklist and receipts remain indexed in ignored local context.
@@ -46,6 +99,8 @@ Details: [Replay](Replay.md), [contract](Replay%20contract.md), [actor coverage]
 - [ ] R6 — **Partial:** two recorded 92-actor lifetimes retain scoped restore evidence; full UI/file, signed save/load, gameplay and host-close variants remain unqualified.
 - [x] R6a — Bind [numbered Replay saves](Known%20behavior.md#numbered-replay-saves) to the same folder through signed transfer. Both builds and isolated storage checks passed.
 - [ ] R6b — Qualify the real menu, icon, overwrite, cancellation and reload with disposable saves. Preserve genuine saves and investigate interrupted replacement.
+- [ ] R6c — **Partial.** [Replay replacement and backup space](Known%20behavior.md#save-space-and-free-more-blocks) checked before writing. Qualify low-space refusal and recovery with backups enabled and disabled.
+- [ ] R6d — **Partial.** [Extended Replay validation](Known%20behavior.md#extended-replay-validation) passed isolated storage checks. Verify a rejected file leaves live state untouched and the next load succeeds. Check Save Failed and retry after [capture rejection](Known%20behavior.md#timed-replay-loading).
 
 ## 2. Normal title entry and rider runtime
 
@@ -90,6 +145,11 @@ Details: [rider loading](Rider%20loading.md), [terrain rendering](Terrain%20rend
 - [ ] T7g7 — **Partial:** real Avalanche tint is resolved in the shared lit patch producer for static/actor/crowd/sky callers. Drawn clone indices, retained source ancestry, registration changes, synchronous command copy and retirement are source-reviewed and production-title compiled; runtime variants unqualified. See [riders/world](Riders%20and%20world.md#world-object-tint).
 - [ ] T7g9 — **Partial, native connection implemented, reviewed and production-title compiled:** final visual detail now retains eligible patches, queues the original default state/per-view texture and reaches the existing deferred point worker. Actual cache-entry loans, bounded capacity, disabled/error clearing, explicit course cancellation, pending-consumer reopen guard and bank-before-cache/pool retirement are connected. Twelve isolated CPU loan cases with an original media patch passed; shader appearance, split-view execution, live retirement and frame cost remain unqualified. Geometry presets preserve original eligibility. See [world detail](Graphics%20presentation.md#world-detail).
 - [x] T7g9a — Final visual detail admission/draw joins, original flags/state/per-view selector initialization, retained patch/cache ownership, bounded overflow, explicit course cancellation, pending-consumer reopen guard and bank/cache/pool retirement are implemented, independently source-reviewed and production-title compiled. Twelve isolated CPU queue/cache loan cases passed. Actual command/GPU execution, appearance and live course lifecycle acceptance remain T7g9.
+- [ ] T7g8 — **Investigated, visual parity open:** all five sky variants have a bounded original/native model, material, UV, texture-decode, sampler-address classification, shader-family and queued-draw ownership review. No concrete missing composition step or matched-path defect was demonstrated; no game code or texture data changed. The reported wrong-piece joins in the assembled sky still need isolation; GPU numerical/raster/clip fidelity is not accepted. See [sky composition](Graphics%20presentation.md#sky-composition).
+- [x] T7g8a — Offline remaster sources exported: five lossless 1024×256 texture panoramas, separate square skies, original sky records/blocks and full UI source assets. Saved proportional crop maps reproduce all forty rectangular source pieces exactly; a 4096×1024 input produces eight exact 1024×512 crops. Archive hashes/CRC and UI atlas crops verified; replacement loading and rendered sky parity remain open. See [asset exports](HUD%20and%20frontend.md#original-ui-texture-exports).
+- [x] T7g8b — Both creator HD packs downloaded and their 45 sky textures matched and exported for offline review. Bl4ckH4nd panoramas are 4096×1024; Leonel Vidal UHD panoramas are 12288×3072, with square caps separate. All 90 DDS-to-PNG RGBA comparisons and 80 stitch crops passed. Full supplied pixels/alpha, source member identities and complete downloads are preserved; labeled RGB previews support comparison with Xbox originals. No installation or native replacement-loader acceptance. See [asset exports](HUD%20and%20frontend.md#original-ui-texture-exports).
+- [x] T7g8c — Original bitmap fonts, glyph metrics and expanded UI/HUD resource images exported and verified offline in a lossless package below 10 MB. Exact font nibble/glyph and UI crop checks passed; no game run or replacement loader. See [font and interface exports](HUD%20and%20frontend.md#original-ui-texture-exports).
+- [x] T7g8d — Exported remaining Xbox package assets for offline remastering. Verified 7,113 unique PNGs with source mappings, 14,216 static OBJ references, 24,043 WAV clips and 11 videos. Original archives and unpacked data remain private. Runtime replacement and visual parity remain separate work.
 - [x] T7g7a — Common per-strip tint lookup, actual clone index/source-ancestry backing and animated/ordinary crowd admission implemented, independently reviewed and production-title compiled. Runtime appearance/lifecycle acceptance remains T7g7.
 
 ### Gameplay frames and presentation
@@ -127,9 +187,10 @@ Details: [controller input](Controller%20input.md), [gameplay status](Gameplay%2
 - [ ] T7j — **Partial:** capability/output and typed device lifetime; continued motorless racing passes, physical/failure variants remain open.
 - [ ] T7j1 — **Partial:** absent rumble motors decline without an invented uncertain effect; real backend failures remain retained. Physical output/failure qualification open.
 - [ ] T7j2 — **Partial:** poll/output retirement, failed-open cleanup, reconnect mapping and feedback reservations; disconnect/reconnect and cleanup-failure qualification open.
-- [ ] T7k — **Active:** attribute the later Player-input `ENOTSUP`: input-pass1 and diagnostic frame0 do not identify its child. Original table dispatch/no-marker repairs compile; real producers and failure/cancel/reuse remain required.
+- [ ] T7j3 — Check the [software high-pass filter](Known%20behavior.md#software-voice-high-pass-filter) with an authentic nonzero sound event on bank and stream voices.
+- [ ] T7k — **Active.** Identify the first failing operation in the [Snow Jam input pass](Implementation%20gaps.md#snow-jam-failures). The retained log locates the first computer rider. Packet read versus consumption and failure recovery remain open. The [90 Hz empty packet correction](Known%20behavior.md#player-input) is separate.
 - [ ] T7k1 — **Active:** independent operation/cleanup outcomes through module, workers, process, input and title retirement. Repairs compile; failure/cancel/reuse open. Recorded World `EAGAIN` completed on retry, not by a proved World fix.
-- [ ] T7k2 — **Partial:** native track selection and non-icon recovery now apply the original length gate before rejecting empty-segment candidates; rejected candidates never read unwritten nearest coordinates. Icon recovery retains its guard. Source-reviewed and production-title compiled; the saved second-physics failure still has no identified child and is not attributed to this fix. See [riders/world](Riders%20and%20world.md).
+- [ ] T7k2 — **Partial.** [Track candidate admission](Riders%20and%20world.md#track-candidate-admission) is corrected and compiled. Identify the mode and child behind the separate [second-phase physics stop](Implementation%20gaps.md#snow-jam-failures), including any course camera request.
 - [x] T7k2a — Original empty-track rejection order restored in ordinary selection and non-icon recovery, source-reviewed and production-title compiled. Captured crash attribution remains T7k2.
 - [x] T7l — Genuine software input reaches Zoe/Snow Jam timer40/course21% and Pause. This finite checkpoint excludes the later NPC stop, geometry, full event and return.
 - [x] T7m — Complete Original WorldAudio kind1–4, named-bank rejection, primary-condition selection, first-condition GridActor audio-phase virtual and generalized special-speech dispatch implemented, reviewed, compiled (0 warnings) and runtime-verified past 50 race seconds on Snow Jam with zero WorldAudio errors and clean audio for the frame rate. See [gameplay status](Gameplay%20status.md).
@@ -195,6 +256,7 @@ Static findings are labeled separately; neither establishes runtime restart or f
 - [ ] E6 — **Partial:** real save/load and file/signing failures through game/frontend callers, preserving actual saves.
 - [ ] E6a — **Partial:** Autoload uses the original shared save-context draw and real disconnect overlay, preserving foreign-game guards. Source-reviewed and production-title compiled; runtime acceptance open.
 - [x] E6a1 — Autoload delegates its inherited draw to the existing owned save-context callback; original draw contract reviewed and production-title compiled. No gameplay Autoload constructor or runtime acceptance is added.
+- [ ] E6b — **Partial.** Large free-space counts and [Free More Blocks](Known%20behavior.md#save-space-and-free-more-blocks) are integrated. Check desktop handoff, failure, Retry and Continue Without Saving in the running menu.
 - [ ] E7 — **Deferred:** physical-controller delivery; software-input evidence remains separately scoped.
 - [ ] E8 — **Open:** full event/results/save/load/return loop, failures, cancellation and reentry.
 
@@ -274,7 +336,7 @@ internal rendering defaults to 2× 4:3, with live resolution and explicit 4:3/16
 - [x] PC12h — Integrated timed selection and scoped recovery, prior impact retirement and rebind, paused clock rebasing and ordered packet continuation. Both builds and isolated delivery, decoded input and signed storage checks passed. Destructive rollback needs runtime qualification.
 - [x] PC12i — Integrated guarded World and Player rejoin, private Replay readers, AI comparison and recorded step completion. Both builds and isolated input, pose, World and signed storage checks passed. The CPU clock sampled 108,000 slots at 180 FPS over 54,000 steps.
 - [x] PC12j — Joined accepted seeks to Source rows, separated recorded physics deadlines from input, and integrated pause, step, seek, terminal and checkpoint-backed transition handling. Both builds and isolated input, pose, World and signed storage checks passed across 36,000 rows.
-- [x] PC12k — Integrated paired track validation, native publication ownership and scoped module restore. Builds and isolated scheduler, pause and signed storage checks passed. Timed Autoload remains closed.
+- [x] PC12k — Integrated paired track validation, native publication ownership and scoped module restore. Builds and isolated scheduler, pause and signed storage checks passed. See PC12u for timed Autoload.
 - [x] PC12l — Integrated camera-only ownership, cancellation and deferred file exit at a finished row. Both builds and isolated pause, control and pose checks passed. Live menu behavior remains unqualified.
 - [x] PC12m — Integrated a separate local return frame, reversible impact handling and deferred local save and exit. Builds and isolated AI, input and signed storage checks passed. Populated return remains unqualified.
 - [x] PC12n — Integrated guarded recording restart after local return and protected first complete rows across epoch and rider changes. Builds and isolated scheduler, pause and signed storage checks passed. Populated rejoin remains unqualified.
@@ -284,7 +346,8 @@ internal rendering defaults to 2× 4:3, with live resolution and explicit 4:3/16
 - [x] PC12r — Guarded clean recording entry at Replay state 12 checks Player, World, clock, frame and Human ownership. Both builds and isolated input, pose and signed storage passed.
 - [x] PC12s — Integrated guarded countdown and race startup, playback attachment and the start gate with an unchanged rider list. Both builds and scoped Manager, AI and signed storage checks passed.
 - [x] PC12t — Course settings, clean recording entry, queued decoder handoff and early input row handling are connected. Both builds and scoped CPU timing, controls and signed storage checks passed.
-- [ ] PC12 — Qualify populated recording, early rows, pause, finish, restart, publication, playback, camera changes and rollback. Resolve roster changes at the start gate, timed Autoload and highlight selection. Preserve V1 and Xbox formats.
+- [ ] PC12u — **Partial.** [Timed file publication](Replay.md#timed-file-publication) admits timed Autoload after checking saved selections and consistent riders, then verifies loaded players before replacement. Qualify populated import, busy retry, playback, camera controls and exit.
+- [ ] PC12 — Qualify populated recording, early rows, pause, finish, restart, publication, playback, camera changes and rollback. Resolve roster changes at the start gate and highlight selection. Verify timed Autoload. Preserve V1 and Xbox formats.
 - [ ] PC13 — Independent frame requests now reach sampled rider, camera, World, effects and eligible overlay submissions at both physics rates. Verify repeated draws, command retirement, audio and random state with a populated scene.
 - [ ] PC13a — **Reviewed and compiled, GPU/visual qualification open:** immutable shared BoardTrail geometry/index snapshots owned by actual commands through partial submission and destruction. Per-view fade stays at its original boundary; complete visual snapshots and render-side-effect separation remain PC13.
 - [ ] PC13b — **Reviewed, compiled and numeric lifetime verified; asset/GPU qualification open:** retained current/previous skeletal poses and per-Scene lifetime origin, real initialization/update/primary-secondary draw/close/reuse, private immutable backing and typed errors. Morph publication and command streams are integrated under PC13c; complete camera/world/effect snapshots, timestamps/discontinuities and interpolation remain PC13.
@@ -334,7 +397,8 @@ internal rendering defaults to 2× 4:3, with live resolution and explicit 4:3/16
 ## Foreseen work and historical mapping
 
 [Port backlog](Port%20backlog.md) tracks wider dependencies, whole-port qualification
-and release work. Required dependencies are implemented when reached. Preserve the
+and release work, including [Classic and Remix interface styles](Port%20backlog.md#classic-and-remix-interface-styles).
+Required dependencies are implemented when reached. Preserve the
 [component history](Component%20history.md) and its original limits.
 
 | Earlier scope | Maintained items |

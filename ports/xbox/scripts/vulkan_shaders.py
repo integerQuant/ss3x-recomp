@@ -18,15 +18,12 @@ import tempfile
 
 from runtime_audit import runtime_audit_enabled
 
-BACKEND = ('gpu_vulkan_core', 'gpu_vulkan_images', 'gpu_vulkan_draw', 'gpu_vulkan_present', 'gpu_vulkan_loading_ui', 'gpu_vulkan_antialias')
 SHADERS = (('authored_draw.vert', 'vert', 'ssx3_vk_authored_draw_vert_spv'),
            ('msaa_broadcast.frag', 'frag', 'ssx3_vk_msaa_broadcast_frag_spv'),
            ('aa_fxaa.frag', 'frag', 'ssx3_vk_aa_fxaa_frag_spv'),
            ('aa_smaa_edge.frag', 'frag', 'ssx3_vk_aa_smaa_edge_frag_spv'),
            ('aa_smaa_weights.frag', 'frag', 'ssx3_vk_aa_smaa_weights_frag_spv'),
            ('aa_smaa_blend.frag', 'frag', 'ssx3_vk_aa_smaa_blend_frag_spv'),
-           ('authored_draw.frag', 'frag', 'ssx3_vk_authored_draw_frag_spv'),
-           ('authored_draw_lod.frag', 'frag', 'ssx3_vk_authored_draw_lod_frag_spv'),
            ('loading_ui.vert', 'vert', 'ssx3_vk_loading_ui_vert_spv'),
            ('loading_ui.frag', 'frag', 'ssx3_vk_loading_ui_frag_spv'),
            ('runtime_color.vert', 'vert', 'ssx3_vk_runtime_color_vert_spv'),
@@ -168,7 +165,20 @@ def build_host_record(root, manifest, expected, declaration_path):
 
 
 def prepare(root, args):
-    host = build_host_record(root, args.host_manifest, args.host_manifest_sha256, args.host_declaration)
+    if args.glslc or args.spirv_val:
+        if runtime_audit_enabled(os.environ):
+            raise ValueError('Target hardware auditing is unavailable for standalone shader tools')
+        if not args.glslc or not args.spirv_val:
+            raise ValueError('Both shader tools are required')
+        tools = {}
+        for name in ('glslc', 'spirv_val'):
+            path = Path(getattr(args, name)).resolve(strict=True)
+            if not path.is_file() or not os.access(path, os.X_OK):
+                raise ValueError('Shader tool is not executable: ' + str(path))
+            tools[name] = {'resolved_path': str(path)}
+        host = {'shader_target_env': 'vulkan1.1', 'artifacts': tools, 'development_only': True}
+    else:
+        host = build_host_record(root, args.host_manifest, args.host_manifest_sha256, args.host_declaration)
     if host['shader_target_env'] != 'vulkan1.1':
         raise ValueError('shader target differs from Vulkan1.1 ABI')
     out = Path(args.out).resolve()
@@ -248,6 +258,8 @@ def main():
         selected.add_argument('--host-manifest-sha256', required=True)
         if name == 'prepare':
             selected.add_argument('--out', required=True)
+            selected.add_argument('--glslc')
+            selected.add_argument('--spirv-val')
     args = parser.parse_args()
     root = Path(args.source_root).resolve(strict=True) if args.source_root else Path(__file__).resolve().parents[3]
     if args.command == 'prepare':

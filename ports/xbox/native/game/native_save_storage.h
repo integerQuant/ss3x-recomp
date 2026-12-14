@@ -1,5 +1,6 @@
 #ifndef SSX3_NATIVE_SAVE_STORAGE_H
 #define SSX3_NATIVE_SAVE_STORAGE_H
+#include "host_directory.h"
 #include <stddef.h>
 #include <stdint.h>
 struct ssx3_native_save_directory;
@@ -7,7 +8,7 @@ struct ssx3_native_save_file;
 /* The process supplies an actually opened save directory; the owner takes a
  * CLOEXEC duplicate. Directory/file owners and operations are serialized by
  * their calling actor; the process joins it before retiring these owners. */
-int ssx3_native_save_directory_open(struct ssx3_native_save_directory **,int root_fd);
+int ssx3_native_save_directory_open(struct ssx3_native_save_directory **,ssx3_host_directory root_fd);
 /* Opens one actual child directory. create requests mkdir before open; EEXIST
  * opens the existing directory. A successful mkdir is not undone on failure. */
 int ssx3_native_save_directory_child(struct ssx3_native_save_directory **,
@@ -15,6 +16,7 @@ int ssx3_native_save_directory_child(struct ssx3_native_save_directory **,
 typedef int (*ssx3_native_save_directory_entry_fn)(void *,const char *);
 /* Synchronous enumeration; the borrowed name is valid only in the callback. */
 int ssx3_native_save_directory_enumerate(struct ssx3_native_save_directory *,ssx3_native_save_directory_entry_fn,void *);
+int ssx3_native_save_directory_url(struct ssx3_native_save_directory *,char *,size_t);
 /* Capacity is returned in host filesystem units without inventing free space. */
 int ssx3_native_save_directory_capacity(struct ssx3_native_save_directory *,uint64_t *unit_bytes,uint64_t *available_units);
 /* Real child directory last-write time, in 100 ns UTC units since 1601. */
@@ -40,4 +42,8 @@ int ssx3_native_save_file_write(struct ssx3_native_save_file *,uint64_t,const vo
 int ssx3_native_save_file_size(struct ssx3_native_save_file *,uint64_t *);
 /* A Linux close consumes the descriptor even when close reports an error. */
 int ssx3_native_save_file_close(struct ssx3_native_save_file **);
+int ssx3_native_save_directory_archive(struct ssx3_native_save_directory *,const char *);
+int ssx3_native_save_file_stage(struct ssx3_native_save_file **,struct ssx3_native_save_directory *,char [64]);
+int ssx3_native_save_file_flush(struct ssx3_native_save_file *);
+int ssx3_native_save_file_publish(struct ssx3_native_save_file **,const char *,const char *,unsigned,int,unsigned *);
 #endif

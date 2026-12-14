@@ -1,33 +1,42 @@
 # Native Vulkan build dependencies. Historical source qualification is an explicit audit command.
 include_guard(GLOBAL)
-if(NOT UNIX OR WIN32)
- message(FATAL_ERROR "The native Vulkan runtime requires the reviewed POSIX host")
-endif()
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
-find_package(Threads REQUIRED)
-set(SSX3_VULKAN_HOST_MANIFEST "" CACHE FILEPATH "Optional native Vulkan SDK audit manifest")
-set(SSX3_VULKAN_HOST_MANIFEST_SHA256 "" CACHE STRING "Expected optional Vulkan SDK audit manifest SHA256")
-# The helper requires historical receipts only for explicitly enabled audits.
 set(_ssx3_vk_helper "${CMAKE_CURRENT_LIST_DIR}/../scripts/vulkan_shaders.py")
-get_filename_component(_ssx3_vk_repo "${CMAKE_CURRENT_LIST_DIR}/../../.." ABSOLUTE)
-set(SSX3_VULKAN_HOST_DECLARATION "${_ssx3_vk_repo}/.local/context/vulkan-host.json" CACHE FILEPATH "Local native Vulkan SDK declaration")
-execute_process(COMMAND "${Python3_EXECUTABLE}" "${_ssx3_vk_helper}" host
- --host-declaration "${SSX3_VULKAN_HOST_DECLARATION}"
- --host-manifest "${SSX3_VULKAN_HOST_MANIFEST}"
- --host-manifest-sha256 "${SSX3_VULKAN_HOST_MANIFEST_SHA256}"
- RESULT_VARIABLE _ssx3_vk_host_exit OUTPUT_VARIABLE _ssx3_vk_host ERROR_VARIABLE _ssx3_vk_host_error)
-if(NOT _ssx3_vk_host_exit EQUAL 0)
- message(FATAL_ERROR "Vulkan SDK input refused: ${_ssx3_vk_host_error}")
-endif()
-string(JSON _ssx3_vk_include GET "${_ssx3_vk_host}" vulkan_include)
-string(JSON _ssx3_vk_library GET "${_ssx3_vk_host}" vulkan_library)
-string(JSON _ssx3_vk_hardware_icd GET "${_ssx3_vk_host}" hardware_icd)
-string(JSON _ssx3_vk_glslc GET "${_ssx3_vk_host}" glslc)
-string(JSON _ssx3_vk_validator GET "${_ssx3_vk_host}" spirv_val)
-string(JSON _ssx3_vk_development GET "${_ssx3_vk_host}" development_only)
-set(_ssx3_vk_audit_manifest_dependency)
-if(NOT _ssx3_vk_development AND EXISTS "${SSX3_VULKAN_HOST_MANIFEST}")
- set(_ssx3_vk_audit_manifest_dependency "${SSX3_VULKAN_HOST_MANIFEST}")
+if(WIN32)
+ find_program(_ssx3_vk_glslc NAMES glslc REQUIRED NO_CMAKE_FIND_ROOT_PATH)
+ find_program(_ssx3_vk_validator NAMES spirv-val REQUIRED NO_CMAKE_FIND_ROOT_PATH)
+ set(_ssx3_vk_include "${SSX3_UCRT64_ROOT}/include")
+ set(_ssx3_vk_library "${SSX3_UCRT64_ROOT}/lib/libvulkan-1.dll.a")
+ if(NOT EXISTS "${_ssx3_vk_include}/vulkan/vulkan.h" OR NOT EXISTS "${_ssx3_vk_library}")
+  message(FATAL_ERROR "Missing Windows Vulkan headers or loader import library in SSX3_UCRT64_ROOT")
+ endif()
+ set(_ssx3_vk_shader_tools --glslc "${_ssx3_vk_glslc}" --spirv-val "${_ssx3_vk_validator}")
+else()
+ find_package(Threads REQUIRED)
+ set(SSX3_VULKAN_HOST_MANIFEST "" CACHE FILEPATH "Optional native Vulkan SDK audit manifest")
+ set(SSX3_VULKAN_HOST_MANIFEST_SHA256 "" CACHE STRING "Expected optional Vulkan SDK audit manifest SHA256")
+ # The helper requires historical receipts only for explicitly enabled audits.
+ get_filename_component(_ssx3_vk_repo "${CMAKE_CURRENT_LIST_DIR}/../../.." ABSOLUTE)
+ set(SSX3_VULKAN_HOST_DECLARATION "${_ssx3_vk_repo}/.local/context/vulkan-host.json" CACHE FILEPATH "Local native Vulkan SDK declaration")
+ execute_process(COMMAND "${Python3_EXECUTABLE}" "${_ssx3_vk_helper}" host
+  --host-declaration "${SSX3_VULKAN_HOST_DECLARATION}"
+  --host-manifest "${SSX3_VULKAN_HOST_MANIFEST}"
+  --host-manifest-sha256 "${SSX3_VULKAN_HOST_MANIFEST_SHA256}"
+  RESULT_VARIABLE _ssx3_vk_host_exit OUTPUT_VARIABLE _ssx3_vk_host ERROR_VARIABLE _ssx3_vk_host_error)
+ if(NOT _ssx3_vk_host_exit EQUAL 0)
+  message(FATAL_ERROR "Vulkan SDK input refused: ${_ssx3_vk_host_error}")
+ endif()
+ string(JSON _ssx3_vk_include GET "${_ssx3_vk_host}" vulkan_include)
+ string(JSON _ssx3_vk_library GET "${_ssx3_vk_host}" vulkan_library)
+ string(JSON _ssx3_vk_hardware_icd GET "${_ssx3_vk_host}" hardware_icd)
+ string(JSON _ssx3_vk_glslc GET "${_ssx3_vk_host}" glslc)
+ string(JSON _ssx3_vk_validator GET "${_ssx3_vk_host}" spirv_val)
+ string(JSON _ssx3_vk_development GET "${_ssx3_vk_host}" development_only)
+ set(_ssx3_vk_audit_manifest_dependency)
+ if(NOT _ssx3_vk_development AND EXISTS "${SSX3_VULKAN_HOST_MANIFEST}")
+  set(_ssx3_vk_audit_manifest_dependency "${SSX3_VULKAN_HOST_MANIFEST}")
+ endif()
+ set(_ssx3_vk_declaration_dependency "${SSX3_VULKAN_HOST_DECLARATION}")
 endif()
 add_library(ssx3_vulkan_loader UNKNOWN IMPORTED GLOBAL)
 set_target_properties(ssx3_vulkan_loader PROPERTIES IMPORTED_LOCATION "${_ssx3_vk_library}"
@@ -45,8 +54,6 @@ set(_ssx3_vk_shader_inputs
  "${_ssx3_vk_shader_root}/native_present.vert"
  "${_ssx3_vk_shader_root}/native_present.frag"
  "${_ssx3_vk_shader_root}/authored_draw.vert"
- "${_ssx3_vk_shader_root}/authored_draw.frag"
- "${_ssx3_vk_shader_root}/authored_draw_lod.frag"
  "${_ssx3_vk_shader_root}/loading_ui.vert"
  "${_ssx3_vk_shader_root}/loading_ui.frag"
  "${_ssx3_vk_shader_root}/runtime_color.vert"
@@ -121,13 +128,13 @@ add_custom_command(OUTPUT "${SSX3_VULKAN_GENERATED_DIR}/gpu_vulkan_shaders.h"
  "${SSX3_VULKAN_GENERATED_DIR}/artifacts.json"
  BYPRODUCTS ${_ssx3_vk_shader_byproducts}
  COMMAND "${Python3_EXECUTABLE}" "${_ssx3_vk_helper}" prepare
-  --out "${SSX3_VULKAN_GENERATED_DIR}"
+  --out "${SSX3_VULKAN_GENERATED_DIR}" ${_ssx3_vk_shader_tools}
   --host-declaration "${SSX3_VULKAN_HOST_DECLARATION}"
   --host-manifest "${SSX3_VULKAN_HOST_MANIFEST}"
   --host-manifest-sha256 "${SSX3_VULKAN_HOST_MANIFEST_SHA256}"
   DEPENDS "${_ssx3_vk_helper}" "${CMAKE_CURRENT_LIST_DIR}/../scripts/runtime_audit.py"
    "${CMAKE_CURRENT_LIST_DIR}/../scripts/vulkan_host.py"
-  "${CMAKE_CURRENT_LIST_DIR}/../dependencies.lock.json" "${SSX3_VULKAN_HOST_DECLARATION}" ${_ssx3_vk_audit_manifest_dependency}
+  "${CMAKE_CURRENT_LIST_DIR}/../dependencies.lock.json" ${_ssx3_vk_declaration_dependency} ${_ssx3_vk_audit_manifest_dependency}
   "${_ssx3_vk_glslc}" "${_ssx3_vk_validator}"
   ${_ssx3_vk_shader_inputs}
  COMMENT "Compile, validate and embed authored and loading UI Vulkan SPIR-V modules" VERBATIM)
@@ -139,13 +146,12 @@ add_library(ssx3_vulkan_backend STATIC
  "${CMAKE_CURRENT_LIST_DIR}/../runtime/gpu_vulkan_msaa_broadcast.c"
  "${CMAKE_CURRENT_LIST_DIR}/../runtime/gpu_vulkan_antialias.c"
  "${CMAKE_CURRENT_LIST_DIR}/../runtime/gpu_vulkan_images.c"
- "${CMAKE_CURRENT_LIST_DIR}/../runtime/native_renderer_images.c"
- "${CMAKE_CURRENT_LIST_DIR}/../runtime/native_renderer_clear.c"
- "${CMAKE_CURRENT_LIST_DIR}/../runtime/native_frame_packet.c"
+ "${SSX3_NATIVE_GAME_DIR}/native_renderer_images.c"
+ "${SSX3_NATIVE_GAME_DIR}/native_renderer_clear.c"
+ "${SSX3_NATIVE_GAME_DIR}/native_frame_packet.c"
  "${CMAKE_CURRENT_LIST_DIR}/../runtime/native_render_image_version.c"
  "${CMAKE_CURRENT_LIST_DIR}/../runtime/native_render_frame_version.c"
  "${CMAKE_CURRENT_LIST_DIR}/../runtime/native_render_frame_replay.c"
- "${CMAKE_CURRENT_LIST_DIR}/../runtime/gpu_vulkan_draw.c"
  "${CMAKE_CURRENT_LIST_DIR}/../runtime/gpu_vulkan_runtime_draw.c"
  "${CMAKE_CURRENT_LIST_DIR}/../runtime/gpu_vulkan_present.c"
  "${CMAKE_CURRENT_LIST_DIR}/../runtime/gpu_vulkan_present_draw.c"
@@ -157,16 +163,22 @@ if(SSX3_DEBUG_PROBE_OPTIMIZE)
  target_compile_options(ssx3_vulkan_backend PRIVATE "$<$<CONFIG:Debug>:-O2>")
 endif()
 target_include_directories(ssx3_vulkan_backend PUBLIC
- "${CMAKE_CURRENT_LIST_DIR}/../runtime" "${SSX3_VULKAN_GENERATED_DIR}")
-target_include_directories(ssx3_vulkan_backend SYSTEM PRIVATE
- "${SSX3_DEPS_PREFIX}/include/SDL2" "${SSX3_DEPS_PREFIX}/include/x86_64-linux-gnu"
- "${SSX3_DEPS_PREFIX}/include")
-if(TARGET PkgConfig::SSX3_NATIVE_SDL)
- set(_ssx3_vk_sdl PkgConfig::SSX3_NATIVE_SDL)
+ "${SSX3_RUNTIME_DIR}" "${SSX3_NATIVE_GAME_DIR}" "${SSX3_VULKAN_GENERATED_DIR}")
+if(WIN32)
+ target_include_directories(ssx3_vulkan_backend SYSTEM PRIVATE "${SSX3_UCRT64_ROOT}/include/SDL2")
+ target_link_libraries(ssx3_vulkan_backend PUBLIC ssx3_vulkan_loader "${SSX3_UCRT64_ROOT}/lib/libSDL2.dll.a"
+  PRIVATE ssx3_native_host)
 else()
- set(_ssx3_vk_sdl "${SSX3_DEPS_PREFIX}/lib/x86_64-linux-gnu/libSDL2.so")
+ target_include_directories(ssx3_vulkan_backend SYSTEM PRIVATE
+  "${SSX3_DEPS_PREFIX}/include/SDL2" "${SSX3_DEPS_PREFIX}/include/x86_64-linux-gnu"
+  "${SSX3_DEPS_PREFIX}/include")
+ if(TARGET PkgConfig::SSX3_NATIVE_SDL)
+  set(_ssx3_vk_sdl PkgConfig::SSX3_NATIVE_SDL)
+ else()
+  set(_ssx3_vk_sdl "${SSX3_DEPS_PREFIX}/lib/x86_64-linux-gnu/libSDL2.so")
+ endif()
+ target_link_libraries(ssx3_vulkan_backend PUBLIC ssx3_vulkan_loader Threads::Threads m
+  ${_ssx3_vk_sdl} PRIVATE ssx3_native_host)
 endif()
-target_link_libraries(ssx3_vulkan_backend PUBLIC ssx3_vulkan_loader Threads::Threads m
- ${_ssx3_vk_sdl})
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
- ${_ssx3_vk_audit_manifest_dependency} "${CMAKE_CURRENT_LIST_DIR}/../dependencies.lock.json" "${SSX3_VULKAN_HOST_DECLARATION}")
+ ${_ssx3_vk_audit_manifest_dependency} "${CMAKE_CURRENT_LIST_DIR}/../dependencies.lock.json" ${_ssx3_vk_declaration_dependency})

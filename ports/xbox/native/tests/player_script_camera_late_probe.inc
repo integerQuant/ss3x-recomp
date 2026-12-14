@@ -204,7 +204,7 @@ done:
   r->archives->pending,r->pending_task!=NULL,f->transition_context!=NULL,f->transition_context?f->transition_context->source_state:0u);
  if(error&&f->transition_context&&f->transition_context->task){
   struct ssx3_native_script_task *t=f->transition_context->task;
-  fprintf(stderr,"CAMERA32_LATE_TASK frame_error=%d scheduled_state=%u scheduled_error=%d time=%g phase_loans=%u scope_count=%zu\n",
+  fprintf(stderr,"CAMERA32_LATE_TASK frame_error=%d scheduled_state=%u scheduled_error=%d time=%g phase_loans=%u scope_count=%hhu\n",
    r->course.frame_error,t->scheduled_state,t->scheduled_error,(double)t->scheduled_time,r->phase_borrowers,t->scope_count);
   for(size_t i=0;i<t->scope_count;i++){
    struct ssx3_native_script_task_scope *s=&t->scopes[i];

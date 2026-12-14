@@ -281,7 +281,7 @@ int ssx3_test_grid_setting(struct ssx3_renderer_process *process,
   error=EIO;goto done;
  }
 done:
- if(error)fprintf(stderr,"grid fixture: stage=%s error=%d renderer=%d readers=%zu packets=%zu\n",stage,error,r->native_error,cache->queued_readers,r->graphics->packet_count);
+ if(error)fprintf(stderr,"grid fixture: stage=%s error=%d renderer=%d readers=%zu packets=%u\n",stage,error,r->native_error,cache->queued_readers,r->graphics->packet_count);
  if(error&&!ssx3_command_banks_abandon(banks)){
   fprintf(stderr,"grid fixture retained command readers\n");abort();
  }

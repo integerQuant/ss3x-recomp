@@ -84,7 +84,7 @@ static void script_equipment_trace(struct ssx3_player_script *o,struct ssx3_nati
 {
  if(!getenv("SSX3_NATIVE_TEST_HUD47_EQUIPMENT_TRACE")||!o||!scene||!catalog||!equipment||!catalog->loaded||!equipment->admitted||mode>=SSX3_BOLT_MODES)return;
  size_t first=catalog->primary[mode].first,count=catalog->primary[mode].count;
- if(first>catalog->record_count||count>catalog->record_count-first||!catalog->records||!catalog->details||!equipment->reverse||!equipment->entries||!scene->groups)return;
+ if(first>catalog->record_count||count>catalog->record_count-first||!catalog->records||!catalog->details||!equipment->reverse||!scene->groups)return;
  unsigned eligible=0,equipped=0,matched=0;
  for(size_t i=first;i<first+count;i++){
   const struct ssx3_bolt_detail *detail=&catalog->details[i];int id=catalog->records[i].equipment_id;

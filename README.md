@@ -7,6 +7,12 @@ Start with the [knowledge vault](knowledge/Home.md),
 [current handoff](docs/next-agent-handoff.md) and [AGENTS](AGENTS.md).
 Current implementation responsibility: complete native Replay and its production callers.
 
+See [native installation](knowledge/Native%20installation.md) for the Linux XISO and
+private package modes, replacement fonts and loading art, settings and save storage.
+The [standalone Windows x64 importer](ports/xbox/native/README.md#standalone-windows-importer)
+cross-builds and has been checked under Wine. The [Windows title](knowledge/Windows%20deployment.md)
+remains unavailable.
+
 ## Development
 
 Pick up work → implement → missing dependency → build it natively → repeat.
@@ -18,7 +24,7 @@ work in the [checklist](knowledge/Work%20checklist.md), and foreseeable work in 
 
 ## Build reference
 
-Requires C11, CMake, Ninja, Python, SDL2, Vulkan, shader tools, FFmpeg, OpenSSL
+Requires C11, CMake, Ninja, Python, SDL2, Vulkan, shader tools, FFmpeg, libpng, OpenSSL
 and external miniaudio. Portable requirements and source pins are in
 [dependencies.lock.json](ports/xbox/dependencies.lock.json).
 No guest-code generation is required.

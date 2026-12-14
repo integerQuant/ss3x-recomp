@@ -1,4 +1,10 @@
-#include "native_save_storage.h"
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
+#include "native_save_publication.h"
+#include <stdio.h>
+#include <stdatomic.h>
+#include <time.h>
 #include <errno.h>
 #include <dirent.h>
 #include <fcntl.h>
@@ -59,6 +65,33 @@ int ssx3_native_save_directory_enumerate(struct ssx3_native_save_directory *dire
  }
  if(closedir(stream)&&!error)error=errno;
  return error;
+}
+int ssx3_native_save_directory_url(struct ssx3_native_save_directory *directory,char *url,size_t capacity)
+{
+ if(!directory||!url||capacity<8)return EINVAL;
+ char link[64],path[PATH_MAX+1];
+ snprintf(link,sizeof link,"/proc/self/fd/%d",directory->fd);
+ ssize_t n=readlink(link,path,sizeof path);
+ if(n<0)return errno;
+ if((size_t)n>=sizeof path)return ENAMETOOLONG;
+ if(!n||path[0]!='/')return EINVAL;
+ path[n]=0;
+ struct stat opened,current;
+ if(fstat(directory->fd,&opened)||stat(path,&current))return errno;
+ if(opened.st_dev!=current.st_dev||opened.st_ino!=current.st_ino)return ESTALE;
+ static const char hex[]="0123456789ABCDEF";
+ memcpy(url,"file://",7);size_t used=7;
+ for(ssize_t i=0;i<n;i++){
+  unsigned char c=path[i];
+  if((c>='0'&&c<='9')||(c>='A'&&c<='Z')||(c>='a'&&c<='z')||strchr("/-._~",c)){
+   if(capacity-used<2)return ENAMETOOLONG;
+   url[used++]=(char)c;
+  }else{
+   if(capacity-used<4)return ENAMETOOLONG;
+   url[used++]='%';url[used++]=hex[c>>4];url[used++]=hex[c&15];
+  }
+ }
+ url[used]=0;return 0;
 }
 int ssx3_native_save_directory_capacity(struct ssx3_native_save_directory *directory,
  uint64_t *unit_bytes,uint64_t *available_units)
@@ -181,4 +214,56 @@ int ssx3_native_save_file_close(struct ssx3_native_save_file **slot)
  if(!slot||!*slot)return EINVAL;struct ssx3_native_save_file *file=*slot;
  int result=close(file->fd),error=result?errno:0;
  --file->directory->children;free(file);*slot=NULL;return error;
+}
+
+int ssx3_native_save_directory_archive(struct ssx3_native_save_directory *d,const char *slot)
+{
+ if(!d||!valid_name(slot)||d->children)return EINVAL;
+ if(mkdirat(d->fd,".recovery",0700)&&errno!=EEXIST)return errno;
+ int fd=openat(d->fd,".recovery",O_RDONLY|O_DIRECTORY|O_CLOEXEC|O_NOFOLLOW);
+ if(fd<0)return errno;
+ struct timespec now;int error=clock_gettime(CLOCK_REALTIME,&now)?errno:0;
+ char name[256];int n=error?0:snprintf(name,sizeof name,"%s.%lld.%09ld",slot,(long long)now.tv_sec,now.tv_nsec);
+ if(n<0||n>=(int)sizeof name)error=ENAMETOOLONG;
+ if(!error&&renameat2(d->fd,slot,fd,name,RENAME_NOREPLACE))error=errno;
+ if(!error&&(fsync(fd)||fsync(d->fd)))error=errno;
+ if(close(fd)&&!error)error=errno;
+ return error;
+}
+int ssx3_native_save_file_stage(struct ssx3_native_save_file **file,struct ssx3_native_save_directory *d,char name[64])
+{
+ if(!name)return EINVAL;
+ static _Atomic unsigned serial;
+ for(unsigned attempt=0;attempt<64;attempt++){
+  snprintf(name,64,".pending.%ld.%u",(long)getpid(),atomic_fetch_add(&serial,1));
+  unsigned effects=0;
+  int e=ssx3_native_save_file_open(file,d,name,SSX3_SAVE_WRITE,SSX3_SAVE_CREATE_NEW,&effects);
+  if(e!=EEXIST)return e;
+ }
+ return EEXIST;
+}
+int ssx3_native_save_file_flush(struct ssx3_native_save_file *file)
+{
+ if(!file)return EINVAL;
+ while(fsync(file->fd))if(errno!=EINTR)return errno;
+ return 0;
+}
+int ssx3_save_rotate(struct ssx3_native_save_directory *d,const char *src,const char *dst)
+{
+ if(renameat(d->fd,src,d->fd,dst))return errno;
+ return 0;
+}
+int ssx3_save_finish(struct ssx3_native_save_file **slot,const char *temp,const char *name,int publish,unsigned *published)
+{
+ struct ssx3_native_save_directory *d=(*slot)->directory;
+ int e=ssx3_native_save_file_close(slot);
+ if(!e&&publish&&renameat(d->fd,temp,d->fd,name))e=errno;
+ if(e||!publish){if(unlinkat(d->fd,temp,0)&&!e)e=errno;}
+ else {*published=1;if(fsync(d->fd))e=errno;}
+ return e;
+}
+int ssx3_native_save_file_publish(struct ssx3_native_save_file **slot,const char *temp,const char *name,unsigned backups,int publish,unsigned *published)
+{
+ if(!slot||!*slot||!valid_name(temp)||!valid_name(name)||backups>32||!published)return EINVAL;
+ return ssx3_save_publish(slot,(*slot)->directory,temp,name,backups,publish,published);
 }

@@ -1,5 +1,6 @@
 #include "native_grid_surface_effect_manager.h"
 #include "native_grid_object.h"
+#include "native_fixed_clock.h"
 #include "native_patch_model_asset.h"
 #include <errno.h>
 #include <string.h>
@@ -60,6 +61,7 @@ int ssx3_surface_effect_advance_clock(struct ssx3_surface_effect_manager *m)
  const struct ssx3_surface_effect_tuning *t=&p->surface_effect_tuning;
  float range=peak>=1&&peak<=3?t->peak[peak-1]:0.15f;
  int32_t frequency;e=ssx3_native_game_process_frequency(p,&frequency);if(e)return e;
+ m->update_rate=frequency>0?(uint32_t)frequency:0;
  float stored_frequency=ssx3_native_original_i32_f32(frequency);
  double q=ssx3_native_pc24_divide_memory(ssx3_native_pc24_load_extended(1.0f),stored_frequency);
  m->elapsed=ssx3_native_pc24_store_extended(ssx3_native_pc24_add_memory_extended(q,m->elapsed));
@@ -101,8 +103,9 @@ static struct ssx3_game_effect_result manager_destroy(struct ssx3_game_effect_no
  ssx3_game_effect_node_detach(node);if(m->parent&&m->parent->surface_effects==m)m->parent->surface_effects=NULL;
  free(m);return (struct ssx3_game_effect_result){.consumed=1};
 }
+static int draw_surfaces(struct ssx3_surface_effect_manager *,struct ssx3_renderer *,struct ssx3_patch_source_world *,uint64_t);
 static int draw_node(struct ssx3_game_effect_node *n,const struct ssx3_game_effect_draw_context *c)
-{if(!c)return EINVAL;return ssx3_surface_effect_manager_draw((struct ssx3_surface_effect_manager *)n,c->renderer,c->world);}
+{if(!c)return EINVAL;return draw_surfaces((struct ssx3_surface_effect_manager *)n,c->renderer,c->world,c->sample_ns);}
 static int update_node(struct ssx3_game_effect_node *n,const struct ssx3_game_effect_frame_context *c)
 {(void)c;return ssx3_surface_effect_manager_update((struct ssx3_surface_effect_manager *)n);}
 static int spatial_node(struct ssx3_game_effect_node *n){(void)n;return 0;}
@@ -153,7 +156,7 @@ int ssx3_surface_effect_entry_prepare(struct ssx3_surface_effect_manager *m,stru
 {
  if(!m||!e||!m->process||!m->render||!m->render->renderer||e->strip.drawable||e->strip.positions)return EINVAL;
  for(unsigned i=0;i<4;i++)e->phase[i]=ssx3_native_pc24_store_extended(ssx3_game_random_range(&m->render->random,0.0f,1.0f));
- e->scroll[0]=e->scroll[1]=0.0f;return 0;
+ e->sample_count=0;e->scroll[0]=e->scroll[1]=0.0f;return 0;
 }
 int ssx3_surface_effect_entry_build_prepared(struct ssx3_surface_effect_manager *m,struct ssx3_surface_effect_entry *e,const struct ssx3_grid_object *object)
 {
@@ -172,6 +175,8 @@ int ssx3_surface_effect_entry_build_prepared(struct ssx3_surface_effect_manager 
  error=ssx3_surface_effect_geometry_animate(&geometry,&e->config,e->phase,m->current,m->process->surface_effect_tuning.wave,m->process->player.sine_table,positions);if(error)return error;
  if(!ssx3_native_mesh_strip_update_all(e->strip.drawable,&positions[0][0],vertices*3*sizeof(float),
      &geometry.colors[0][0],vertices*4*sizeof(float),&geometry.uv[0][0],vertices*2*sizeof(float)))return EIO;
+ memcpy(e->current,positions,vertices*sizeof positions[0]);
+ memcpy(e->previous,positions,vertices*sizeof positions[0]);e->sample_count=(uint32_t)vertices;
  return 0;
 }
 int ssx3_surface_effect_entry_build(struct ssx3_surface_effect_manager *m,struct ssx3_surface_effect_entry *e,const struct ssx3_grid_object *object)
@@ -199,6 +204,7 @@ int ssx3_surface_effect_manager_update(struct ssx3_surface_effect_manager *m)
 {
  if(!m||m->retiring||m->snapshot_active||m->pending_add||m->pending_release)return EBUSY;
  int error=ssx3_surface_effect_advance_clock(m);if(error)return error;
+ if(!m->process->surface_effect_tuning.animate_enabled||ssx3_native_fixed_clock_now(&m->updated_ns))m->updated_ns=0;
  for(unsigned n=0;n<15;n++){struct ssx3_surface_effect_entry *e=&m->entries[n];
   if(!e->object_count||!m->process->surface_effect_tuning.animate_enabled||!e->strip.drawable)continue;
   double strength=ssx3_native_pc24_sub_extended(1.0f,e->config.scalar);
@@ -212,11 +218,16 @@ int ssx3_surface_effect_manager_update(struct ssx3_surface_effect_manager *m)
   }
   if(!m->process->gameplay||!m->process->gameplay->players)return ENODATA;
   uint32_t tick=ssx3_player_manager_tick(m->process->gameplay->players);int32_t signed_tick;memcpy(&signed_tick,&tick,4);
-  if(signed_tick%2==e->frame_parity){struct ssx3_surface_effect_geometry g;g.rows=(size_t)e->rows;
-   size_t vertices=g.rows*8;memcpy(g.positions,e->strip.positions,vertices*3*sizeof(float));float out[40][3];
-   error=ssx3_surface_effect_geometry_animate(&g,&e->config,e->phase,m->current,m->process->surface_effect_tuning.wave,m->process->player.sine_table,out);if(error)return error;
-   if(!ssx3_native_mesh_strip_update_positions(e->strip.drawable,&out[0][0],vertices*3*sizeof(float)))return EIO;
-  }
+  if(!e->strip.positions||(e->rows!=2&&e->rows!=5))return EINVAL;
+  struct ssx3_surface_effect_geometry g;g.rows=(size_t)e->rows;
+  size_t vertices=g.rows*8;
+  memcpy(g.positions,e->strip.positions,vertices*sizeof g.positions[0]);
+  memcpy(e->previous,e->current,vertices*sizeof e->current[0]);
+  error=ssx3_surface_effect_geometry_animate(&g,&e->config,e->phase,m->current,m->process->surface_effect_tuning.wave,m->process->player.sine_table,e->current);if(error)return error;
+  if(e->sample_count!=vertices)memcpy(e->previous,e->current,vertices*sizeof e->current[0]);
+  e->sample_count=(uint32_t)vertices;
+  if(signed_tick%2==e->frame_parity&&
+     !ssx3_native_mesh_strip_update_positions(e->strip.drawable,&e->current[0][0],vertices*sizeof e->current[0]))return EIO;
   enum ssx3_numeric_order x=ssx3_native_original_compare_f32(e->config.scroll[0],0.001f);
   enum ssx3_numeric_order y=ssx3_native_original_compare_f32(e->config.scroll[1],0.001f);
   if(x==SSX3_NUM_GREATER||y==SSX3_NUM_GREATER){
@@ -238,16 +249,29 @@ int ssx3_surface_effect_manager_update(struct ssx3_surface_effect_manager *m)
  * default state, changes its raster bits, and restores the previous scope. */
 int ssx3_surface_effect_manager_draw(struct ssx3_surface_effect_manager *m,
  struct ssx3_renderer *r,struct ssx3_patch_source_world *world)
+{return draw_surfaces(m,r,world,0);}
+static int draw_surfaces(struct ssx3_surface_effect_manager *m,struct ssx3_renderer *r,
+ struct ssx3_patch_source_world *world,uint64_t sample_ns)
 {
  if(!m||m->retiring||m->snapshot_active||m->pending_add||m->pending_release)return EBUSY;
  if(!m->process||!m->render)return EINVAL;
  if(!m->process->surface_effect_tuning.draw_enabled)return 0;
  if(!m->parent||!m->parent->world)return ENODATA;
  if(!r||!world||!r->owner||r->owner->world!=m->render||!r->camera_matrix||!r->current_draw_state||!r->globals)return ENODATA;
+ float fraction=ssx3_surface_effect_fraction(m->updated_ns,sample_ns,m->update_rate);
  struct ssx3_native_grid_actor *grid=&m->parent->world->parent.grid;
  float projection[16];memcpy(projection,r->first_transform,sizeof projection);ssx3_native_matrix_multiply(projection,r->camera_matrix);
  for(unsigned i=0;i<15;i++){struct ssx3_surface_effect_entry *e=&m->entries[i];
   if(!e->object_count)continue;
+  float positions[40][3];const float (*sample)[3]=e->current;
+  if(e->sample_count>40)return ERANGE;
+  if(fraction<1.0f){
+   for(uint32_t j=0;j<e->sample_count;j++)for(unsigned k=0;k<3;k++){
+    float start=e->previous[j][k];
+    positions[j][k]=start+(e->current[j][k]-start)*fraction;
+   }
+   sample=positions;
+  }
   if(!ssx3_renderer_state_scope_available(r))return EBUSY;
   struct ssx3_render_state *saved=r->current_draw_state;saved[1]=r->globals->default_state;r->current_draw_state=saved+1;
   r->current_draw_state->raster=(r->current_draw_state->raster&~0x68u)|0x14u;
@@ -269,7 +293,8 @@ int ssx3_surface_effect_manager_draw(struct ssx3_surface_effect_manager *m,
     if(!object->model||!object->model->binding_count||!object->model->bindings||!object->model->bindings[0]){error=ENODATA;break;}
     if(!ssx3_patch_model_crowd_binding_ready(object->model)){error=EBUSY;break;}
     float uv[16];memcpy(uv,m->render->identity_matrix,sizeof uv);uv[12]=e->scroll[0];uv[13]=e->scroll[1];
-    ssx3_native_mesh_strip_draw(e->strip.drawable,object->model->bindings[0]->texture[0],object->draw.lighting_subject.transform,uv+12);
+    ssx3_native_mesh_strip_draw_sample(e->strip.drawable,object->model->bindings[0]->texture[0],
+      object->draw.lighting_subject.transform,uv+12,sample,e->sample_count);
     if(ssx3_renderer_has_error(r))error=r->native_error?r->native_error:EIO;
    }else if(!ssx3_grid_object_draw(object,r,world,NULL,0,NULL,0,NULL))error=EIO;
   }

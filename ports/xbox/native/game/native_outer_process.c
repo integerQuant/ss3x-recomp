@@ -35,7 +35,7 @@ int ssx3_native_outer_process_construct(struct ssx3_native_outer_process *o,cons
     !in->preferences||!in->files||!in->priority||!in->configuration||!in->services_data||!in->score_defaults||
     !in->world||!in->graphics||!in->graphics_producer||!in->executable||
     !in->executable_bytes||!in->view_backing||!in->view_capacity||!in->gamma||!in->geometry_slots||
-    in->save_dir_fd<0||(in->save_signature_key?in->save_signature_key_bytes!=16:in->save_signature_key_bytes!=0)||
+    !ssx3_host_directory_valid(in->save_dir_fd)||(in->save_signature_key?in->save_signature_key_bytes!=16:in->save_signature_key_bytes!=0)||
     (in->save_platform_key?in->save_platform_key_bytes!=16:in->save_platform_key_bytes!=0))return EINVAL;
  if(!in->engine->services||!in->engine->input||!in->startup->constructed)return EINVAL;
  if(in->frontend->save_device||in->frontend->save_manager||in->frontend->save_context)return EBUSY;
@@ -98,7 +98,7 @@ int ssx3_native_outer_process_construct(struct ssx3_native_outer_process *o,cons
  /* 205410 publishes even the original allocation-failure NULL. */
  in->engine->loop.next=o->prestart;
  if(!in->process->player.computer_tuning_prepared){
-  error=ssx3_player_computer_tuning_decode(&in->process->player,in->executable,in->executable_bytes);if(error)return error;
+  error=ssx3_player_computer_tuning_initialize(&in->process->player);if(error)return error;
  }
  error=ssx3_native_game_process_open_game_modes(in->process);if(error)return error;
  if(!in->process->game_mode.prepared){

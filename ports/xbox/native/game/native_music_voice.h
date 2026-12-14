@@ -80,6 +80,7 @@ int ssx3_native_music_voice_gains(struct ssx3_native_music_voice *,const float (
  * level and volume state. The optional separate LFE route is not assigned. */
 int ssx3_native_music_voice_update_pan(struct ssx3_native_music_voice *,const uint16_t [6],int8_t,float,unsigned);
 /* 195F80 publishes the ready channel after its real gains are installed. */
+int ssx3_native_music_voice_set_highpass(struct ssx3_native_music_voice *,uint16_t);
 int ssx3_native_music_voice_start(struct ssx3_native_music_voice *);
 /* Stop the real playback and return its still-owned stream for restart.
  * EAGAIN/EBUSY retain both owners for retry. */

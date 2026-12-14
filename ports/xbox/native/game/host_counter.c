@@ -1,6 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include "host_counter.h"
-#include <errno.h>
+#include "host_time.h"
 #include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
@@ -71,7 +71,7 @@ ssx3_counter_outcome ssx3_host_counter_scale(uint64_t ns,uint64_t hz,uint64_t *o
     *out=seconds*hz+fraction;return outcome(SSX3_COUNTER_OK);
 }
 static ssx3_counter_outcome actual_ns(struct timespec *sample,uint64_t *value){
-    if(clock_gettime(CLOCK_MONOTONIC,sample))return native_error(errno);
+    int error=ssx3_host_monotonic(sample);if(error)return native_error(error);
     if(sample->tv_nsec<0||sample->tv_nsec>=1000000000L)return outcome(SSX3_COUNTER_RANGE);
     return ssx3_host_counter_ns((int64_t)sample->tv_sec,(uint32_t)sample->tv_nsec,value);
 }
@@ -86,7 +86,7 @@ ssx3_counter_outcome ssx3_host_counter_create(ssx3_host_counter **owner,const ss
      * different representation before interpreting any returned clock value. */
     if((time_t)-1>(time_t)0||sizeof(time_t)>sizeof(int64_t))return unlock(outcome(SSX3_COUNTER_POLICY));
     struct timespec resolution,origin;uint64_t origin_ns;
-    if(clock_getres(CLOCK_MONOTONIC,&resolution))return unlock(native_error(errno));
+    int error=ssx3_host_resolution(&resolution);if(error)return unlock(native_error(error));
     if(resolution.tv_sec<0||resolution.tv_nsec<0||resolution.tv_nsec>=1000000000L||
         (!resolution.tv_sec&&!resolution.tv_nsec))return unlock(outcome(SSX3_COUNTER_RANGE));
     r=actual_ns(&origin,&origin_ns);if(r.code)return unlock(r);

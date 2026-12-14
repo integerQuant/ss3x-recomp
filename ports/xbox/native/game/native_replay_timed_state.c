@@ -137,8 +137,10 @@ done:
  *out=o;return 0;
 }
 
-static int bindings(struct ssx3_player_manager *m,struct ssx3_replay_timed_state *o,int rebuilt)
+enum binding_phase { BIND_FILE, BIND_LIVE, BIND_REBUILT };
+static int bindings(struct ssx3_player_manager *m,struct ssx3_replay_timed_state *o,enum binding_phase phase)
 {
+ int rebuilt=phase==BIND_REBUILT;
  struct ssx3_player *selected[6]={0};unsigned count=0;
  if(rebuilt){
   int e=ssx3_player_manager_select_update_roster(m,selected,&count);if(e)return e;
@@ -160,6 +162,10 @@ static int bindings(struct ssx3_player_manager *m,struct ssx3_replay_timed_state
   if(r->group==SSX3_REPLAY_LITERAL_GROUP){
    struct ssx3_course_input_controller *controller=NULL;struct ssx3_native_game_controls controls;uint64_t revision;
    if(input->source||!o->readers.literal)return ESTALE;
+   if(phase==BIND_FILE){
+    if(m->mission_count!=1||!m->mission_riders[0]||ssx3_player_mission_player(m->mission_riders[0])!=p)return ESTALE;
+    continue;
+   }
    e=ssx3_player_causal_literal(p,&controller,&controls,&revision);if(e)return e;
    if(!controller)return ESTALE;
   }else{
@@ -172,6 +178,13 @@ static int bindings(struct ssx3_player_manager *m,struct ssx3_replay_timed_state
  }
  return 0;
 }
+int ssx3_replay_timed_state_check_players(struct ssx3_native_gameplay_state *g,struct ssx3_replay_timed_state *o)
+{
+ if(!g||!g->players||!o||!o->loan.reference_owner||o->frame.timed_source!=o||
+    o->image.roster_count>6||o->image.group_count>6)return EINVAL;
+ int e=ssx3_player_ai_timing_restore(g->players,&o->step,o->ai,o->ai_size,0);if(e)return e;
+ return bindings(g->players,o,BIND_FILE);
+}
 int ssx3_replay_timed_state_preflight(struct ssx3_native_gameplay_state *g,struct ssx3_replay_frame *f)
 {
  if(!g||!g->players||!g->actor_registry||!f||!f->timed_source||&f->timed_source->frame!=f||
@@ -182,7 +195,7 @@ int ssx3_replay_timed_state_preflight(struct ssx3_native_gameplay_state *g,struc
  if(!o->loan.reference_owner||!o->clock.active||!o->clock.paused||o->clock.completed!=o->step.step||
     !o->grid.bodies||o->image.roster_count>6||o->image.group_count>6)return ESTALE;
  int e=ssx3_player_ai_timing_restore(g->players,&o->step,o->ai,o->ai_size,0);if(e)return e;
- return bindings(g->players,o,0);
+ return bindings(g->players,o,BIND_LIVE);
 }
 int ssx3_replay_timed_state_rebuilt(struct ssx3_native_gameplay_state *g,struct ssx3_replay_frame *f)
 {
@@ -193,7 +206,7 @@ int ssx3_replay_timed_state_rebuilt(struct ssx3_native_gameplay_state *g,struct 
  if(left||m->tick!=o->step.legacy_tick+1u||m->physics_steps||m->physics_since_legacy)return EILSEQ;
  const char *phase="grid";
  e=ssx3_grid_timing_rebuilt(&g->actor_registry->actors,&o->step,&o->grid);if(e)goto failure;
- phase="roster";e=bindings(m,o,1);if(e)goto failure;
+ phase="roster";e=bindings(m,o,BIND_REBUILT);if(e)goto failure;
  phase="impact_prepare";e=ssx3_player_impact_replay_prepare(m,&o->step,&o->loan,o->impacts,o->impact_size,&o->transaction);if(e)goto failure;
  phase="impact_commit";e=ssx3_player_impact_replay_commit(o->transaction);if(e)goto failure;
  phase="ai";e=ssx3_player_ai_timing_restore(m,&o->step,o->ai,o->ai_size,1);
@@ -232,7 +245,7 @@ int ssx3_replay_timed_attach(struct ssx3_native_gameplay_state *g,uint64_t end,u
  if(count!=o->image.roster_count)return ESTALE;
  for(unsigned i=0;i<count;i++)if(!selected[i]||selected[i]->selection_index!=o->image.roster[i].selection||
     selected[i]->manager_owner!=m||selected[i]->load_state!=7||selected[i]->load_reset_pending||selected[i]->load_error)return ESTALE;
- e=bindings(m,o,0);if(e)return e;
+ e=bindings(m,o,BIND_LIVE);if(e)return e;
  e=ssx3_player_manager_contact_handoff(m);if(e)return e;
  uint64_t age=o->clock.pause_ns-o->clock.origin_ns;
  if(age>end)return ERANGE;
@@ -271,7 +284,7 @@ int ssx3_replay_timed_inputs_begin(struct ssx3_native_gameplay_state *g,uint32_t
  const struct ssx3_replay_timing_step *next=s->steps+s->cursor;
  if(next->world_step!=world||next->step!=m->domain_timing.expected_step||next->legacy_tick!=m->tick||
     next->roster!=roster||roster!=o->step.roster||o->image.roster_count!=m->frame.count)return ESTALE;
- e=bindings(m,o,0);if(e)return e;
+ e=bindings(m,o,BIND_LIVE);if(e)return e;
  for(unsigned i=0;i<o->image.group_count;i++){
   e=ssx3_native_decoded_input_claim(o->readers.group[i],cutoff,o->decoded+i);
   if(e&&e!=EAGAIN)goto failed;

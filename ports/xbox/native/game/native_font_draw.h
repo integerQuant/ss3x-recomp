@@ -1,6 +1,7 @@
 #ifndef SSX3_NATIVE_FONT_DRAW_H
 #define SSX3_NATIVE_FONT_DRAW_H
 
+#include "native_glyph_producer.h"
 #include "native_font_load.h"
 
 /* Native font style and its immutable loaded data. The renderer's texture

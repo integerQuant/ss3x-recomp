@@ -15,6 +15,7 @@ struct ssx3_ui_mesh {
  struct ssx3_native_line_vertex *lines;
  size_t vertex_count,triangle_count;
  unsigned triangles;
+ int8_t guide_offset[4][2];
 };
 /* 1B0BB0 geometry part after 1AC040 has loaded the common object. The
  * animation/update owner must establish every subsequently read color before

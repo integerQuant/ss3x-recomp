@@ -1,3 +1,6 @@
+#include "host_art.h"
+#include <errno.h>
+#include "native_title_data.h"
 #include "native_abort_font.h"
 #include <limits.h>
 #include <stdlib.h>
@@ -19,7 +22,7 @@ enum ssx3_abort_font_result ssx3_native_abort_font_load(struct ssx3_native_abort
  size_t pixels=io+16;if(u32(im+12)&0x1000u){if(!within(n,io,20))return SSX3_ABORT_FONT_BOUNDS;size_t rel=u32(im+16);if(rel>n-io)return SSX3_ABORT_FONT_BOUNDS;pixels=io+rel;}
  size_t row=w/2;if(!within(n,pixels,row*h))return SSX3_ABORT_FONT_BOUNDS;
  unsigned size=2;while(size<=h)size*=2;if(size<w)size=w;
- if((size_t)size>SIZE_MAX/size/4)return SSX3_ABORT_FONT_BOUNDS;
+ if(size>4096||(size_t)size>SIZE_MAX/size/4)return SSX3_ABORT_FONT_BOUNDS;
  struct ssx3_native_abort_font f={0};f.glyphs=calloc(count,sizeof *f.glyphs);if(!f.glyphs)return SSX3_ABORT_FONT_NOMEM;
  f.atlas_rgba=calloc((size_t)size*size,4);if(!f.atlas_rgba){free(f.glyphs);return SSX3_ABORT_FONT_NOMEM;}
  f.count=count;f.atlas_size=size;f.origin_x=s8(p[16]);f.origin_y=s8(p[17]);
@@ -45,18 +48,17 @@ enum ssx3_abort_font_result ssx3_native_abort_font_load_executable(
  struct ssx3_native_abort_font *out,const void *data,size_t n)
 {
  if(!out||!data)return SSX3_ABORT_FONT_ARGUMENT;
- const uint8_t *p=data;if(!within(n,0,0x124))return SSX3_ABORT_FONT_BOUNDS;
- if(memcmp(p,"XBEH",4))return SSX3_ABORT_FONT_FORMAT;
- uint32_t base=u32(p+0x104),headers=u32(p+0x108),count=u32(p+0x11c),table=u32(p+0x120);
- if(!count||count>64||headers>n||table<base)return SSX3_ABORT_FONT_FORMAT;
- size_t offset=(size_t)(table-base);if(!within(headers,offset,(size_t)count*56))return SSX3_ABORT_FONT_BOUNDS;
- for(uint32_t i=0;i<count;i++){
-  const uint8_t *s=p+offset+(size_t)i*56;uint32_t name=u32(s+20);
-  if(name<base) return SSX3_ABORT_FONT_FORMAT;
-  size_t no=(size_t)(name-base);if(!within(headers,no,9))return SSX3_ABORT_FONT_BOUNDS;
-  if(memcmp(p+no,"ABRTFONT",9))continue;
-  size_t raw=u32(s+12),bytes=u32(s+16);if(!within(n,raw,bytes))return SSX3_ABORT_FONT_BOUNDS;
-  return ssx3_native_abort_font_load(out,p+raw,bytes);
- }
- return SSX3_ABORT_FONT_FORMAT;
+ unsigned char *custom=NULL;size_t bytes=0;
+ int e=ssx3_host_art_read("fonts","error","ffn",&custom,&bytes);
+ if(e&&e!=ENOENT)return SSX3_ABORT_FONT_FORMAT;
+ struct ssx3_title_data t;
+ if(!custom&&(ssx3_title_data_open(&t,data,n)||!t.font.data))return SSX3_ABORT_FONT_FORMAT;
+ enum ssx3_abort_font_result status=ssx3_native_abort_font_load(out,custom?custom:t.font.data,custom?bytes:t.font.size);
+ free(custom);if(status)return status;
+ unsigned char *rgba=NULL;
+ out->texture_size=out->atlas_size;
+ e=ssx3_host_art_png("fonts","error",out->atlas_size,&rgba,&out->texture_size);
+ if(!e){free(out->atlas_rgba);out->atlas_rgba=rgba;}
+ else if(e!=ENOENT){ssx3_native_abort_font_close(out);return SSX3_ABORT_FONT_FORMAT;}
+ return SSX3_ABORT_FONT_OK;
 }

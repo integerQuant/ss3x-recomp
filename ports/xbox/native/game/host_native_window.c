@@ -79,14 +79,14 @@ enum ssx3_native_window_code ssx3_host_native_window_cooperative_close(ssx3_host
 }
 enum ssx3_native_window_code ssx3_host_native_window_create(ssx3_host_native_window **out,
  const struct ssx3_native_window_options *o,struct ssx3_native_window_error *error){
-    if(!out||*out||!o||o->version!=1||(o->flags&~SSX3_NATIVE_WINDOW_FIT_NEAREST_OPAQUE)||!o->event_capacity||o->event_capacity>32)return SSX3_NATIVE_WINDOW_ARGUMENT;
+    if(!out||*out||!o||o->version!=1||o->flags>SSX3_NATIVE_WINDOW_FIT_LINEAR_OPAQUE||!o->event_capacity||o->event_capacity>32)return SSX3_NATIVE_WINDOW_ARGUMENT;
     ssx3_host_native_window *p=calloc(1,sizeof *p);if(!p)return SSX3_NATIVE_WINDOW_RESOURCES;
     uint_fast64_t gen=atomic_load(&generations);
     do{if(gen==UINT64_MAX){free(p);return SSX3_NATIVE_WINDOW_RESOURCES;}}while(!atomic_compare_exchange_weak(&generations,&gen,gen+1));
     if(pthread_mutex_init(&p->lock,NULL)){free(p);return SSX3_NATIVE_WINDOW_RESOURCES;}
     p->owner=out;p->thread=pthread_self();p->generation=gen;*out=p;
     const struct ssx3_frame_present_options po={SSX3_FRAME_PRESENT_VULKAN_V1,SSX3_FRAME_PRESENT_WINDOWED|
-        ((o->flags&SSX3_NATIVE_WINDOW_FIT_NEAREST_OPAQUE)?SSX3_FRAME_PRESENT_FIT_NEAREST_OPAQUE:0),
+        (o->flags==SSX3_NATIVE_WINDOW_FIT_LINEAR_OPAQUE?SSX3_FRAME_PRESENT_FIT_LINEAR_OPAQUE:o->flags==SSX3_NATIVE_WINDOW_FIT_NEAREST_OPAQUE?SSX3_FRAME_PRESENT_FIT_NEAREST_OPAQUE:0),
         o->width,o->height,o->maximum_readback_bytes,o->pacing,o->source_width,o->source_height,o->maximum_source_bytes,o->maximum_staging_bytes,o->startup_fallback_width,o->startup_fallback_height};
     enum ssx3_native_window_code c=frame_error(p,ssx3_host_frame_present_create(&p->session,&po,&p->error.inner));
     if(!c){const struct ssx3_window_events_options eo={1,0,o->event_capacity};
@@ -94,17 +94,6 @@ enum ssx3_native_window_code ssx3_host_native_window_create(ssx3_host_native_win
     if(c)p->closing=1;
     if(error)memcpy(error,&p->error,sizeof *error);
     return c;
-}
-enum ssx3_native_window_code ssx3_host_native_window_submit(ssx3_host_native_window *p,
- ssx3_gpu_gl_surface *source,const struct ssx3_frame_present_request *request,ssx3_native_window_receipt *out){
-    enum ssx3_native_window_code c=enter(p);if(c)return c;
-    c=active(p);if(c)return leave(p,c);
-    if(!destination(p,out,sizeof *out))return leave(p,SSX3_NATIVE_WINDOW_ARGUMENT);
-    c=rebind(p);if(c)return leave(p,c);
-    struct ssx3_native_window_state s;c=states(p,&s);if(c)return leave(p,c);
-    if(s.events.pending)return leave(p,SSX3_NATIVE_WINDOW_BUSY);
-    if(s.events.close_requested)return leave(p,SSX3_NATIVE_WINDOW_STATE);
-    return leave(p,frame_error(p,ssx3_host_frame_present_submit(p->session,source,request,out)));
 }
 enum ssx3_native_window_code ssx3_host_native_window_submit_image(ssx3_host_native_window *p,
  ssx3_host_graphics_service *service,const ssx3_graphics_job_ticket *ticket,ssx3_native_window_receipt *out){

@@ -111,7 +111,7 @@ struct ssx3_graphics_service_outcome ssx3_host_graphics_service_resource_validat
  * Rejection/BUSY keeps exact original slot and lifetime pin unchanged. */
 struct ssx3_graphics_service_outcome ssx3_host_graphics_service_resource_release(
  ssx3_host_graphics_service *,ssx3_graphics_service_resource_loan **);
-/* Actual Linux MAIN gettid==pid and creator pthread only except explicit
+/* Registered MAIN and creator pthread only except explicit
    producer wrappers. One factory and one selected real bundle at a time.
    Producer clients retain at most ONE simultaneous result lease/job so MAIN
    has an independent view slot; no scheduling-order assumption is required.

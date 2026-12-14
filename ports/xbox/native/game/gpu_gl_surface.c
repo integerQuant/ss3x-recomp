@@ -4,7 +4,6 @@
 #endif
 #include "gpu_gl_surface.h"
 #include "gpu_vulkan_runtime_draw.h"
-#include "gpu_vulkan_draw.h"
 #include "gpu_vulkan_loading_ui.h"
 #include "gpu_vulkan_images.h"
 #include "gpu_vulkan_antialias.h"
@@ -19,41 +18,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
+#include "host_thread.h"
 
 /* Frozen Vulkan-only contract7be2770ed421ea79. Public gl_ spelling is retained
  * solely for caller compatibility. Native work is synchronous when successful;
  * interrupted work retains stable authority for explicit bounded settlement. */
-struct draw_frame {
-    float *depth,*packed;
-    ssx3_gpu_vertex_batch *batch;
-    ssx3_gpu_texture_image *image;
-    struct ssx3_gpu_vertex_batch_output vertices;
-    struct ssx3_gpu_texture_image_view material;
-    struct ssx3_gpu_gl_draw_record record;
-};
-struct sequence_frame {
-    struct draw_frame *draws[8];
-    struct ssx3_gpu_gl_draw_record records[8];
-    uint32_t count;
-};
-struct frame {
-    struct ssx3_vk_image texture;
-    struct ssx3_vk_transfer transfer;
-    struct ssx3_vk_draw *native_draw;
-    unsigned char *bytes;
-    ssx3_gpu_draw_pipeline *pipeline;
-    struct ssx3_gpu_draw_pipeline_view input;
-    struct ssx3_gpu_gl_request source;
-    struct ssx3_gpu_sample_surface_identity surface;
-    uint32_t draw_count;
-    struct ssx3_gpu_draw_compose_sample_record records[SSX3_GPU_DRAW_PIPELINE_DRAWS];
-    struct draw_frame *draw;
-    struct sequence_frame *sequence;
-};
-struct reader {struct ssx3_gpu_gl_view *slot;struct ssx3_gpu_gl_view exact;};
-struct draw_reader {struct ssx3_gpu_gl_draw_view *slot;struct ssx3_gpu_gl_draw_view exact;};
-struct sequence_reader {struct ssx3_gpu_gl_sequence_view *slot,exact;};
 struct resource_reader {struct ssx3_gpu_gl_resource_view *slot,exact;};
 struct ssx3_native_default_parent;
 struct ssx3_gpu_gl_resource {
@@ -129,12 +98,8 @@ struct ssx3_gpu_gl_surface {
     uint32_t aa_viewport[4];
     unsigned aa_phase,aa_index,aa_mode,aa_attempted,aa_invalidate_pending;
     struct native_default_effect native_draw_effect,native_clear_effect,native_copy_effect,native_packet_effect[SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT];
-    unsigned backend_ready,ready,current,closing;
-    uint64_t generation,publication,next_lease;
-    struct frame frames[2];
-    struct reader readers[SSX3_GPU_GL_SURFACE_VIEWS];
-    struct draw_reader draw_readers[SSX3_GPU_GL_SURFACE_VIEWS];
-    struct sequence_reader sequence_readers[SSX3_GPU_GL_SURFACE_VIEWS];
+    unsigned backend_ready,closing;
+    uint64_t generation;
     struct native_texture *textures[4],*texture_candidates[4];
     unsigned resource_count;
     ssx3_gpu_gl_resource *resources,*pending_resource,*batch_resource;
@@ -152,7 +117,7 @@ static void wait_report_copy(ssx3_gpu_gl_surface *s){
     s->error.retirement_result=s->vk->has_retirement_result?(int32_t)s->vk->retirement_result:0;
 }
 static enum ssx3_gpu_gl_status fail(ssx3_gpu_gl_surface *s,enum ssx3_gpu_gl_status status,enum ssx3_gpu_gl_stage stage){
-    memset(&s->error,0,sizeof s->error);s->error.sequence_draw=UINT32_MAX;s->error.element=UINT32_MAX;
+    memset(&s->error,0,sizeof s->error);
     s->error.status=status;s->error.stage=stage;s->error.actual=s->caps;wait_report_copy(s);return status;
 }
 static enum ssx3_gpu_gl_status native_status(ssx3_gpu_gl_surface *s,enum ssx3_vk_status v,enum ssx3_gpu_gl_stage stage){
@@ -228,21 +193,9 @@ static enum ssx3_gpu_gl_status enter(ssx3_gpu_gl_surface *s){
     return SSX3_GPU_GL_OK;
 }
 static enum ssx3_gpu_gl_status leave(ssx3_gpu_gl_surface *s,enum ssx3_gpu_gl_status status){pthread_mutex_unlock(&s->lock);return status;}
-static unsigned readers(ssx3_gpu_gl_surface *s){unsigned n=0;for(unsigned i=0;i<SSX3_GPU_GL_SURFACE_VIEWS;i++)n+=s->readers[i].slot!=NULL||s->draw_readers[i].slot!=NULL||s->sequence_readers[i].slot!=NULL;return n;}
 static int overlap(const void *a,size_t an,const void *b,size_t bn){return bn&&(uintptr_t)a<(uintptr_t)b+bn&&(uintptr_t)b<(uintptr_t)a+an;}
-static int draw_destination(ssx3_gpu_gl_surface *s,const void *out,size_t bytes){
-    for(unsigned i=0;i<2;i++){
-        const struct draw_frame *d=s->frames[i].draw;if(!d)continue;
-        if(overlap(out,bytes,d,sizeof *d)||overlap(out,bytes,d->depth,d->depth?(size_t)s->options.width*s->options.height*sizeof(float):0)||
-           overlap(out,bytes,d->packed,d->packed?(size_t)(d->vertices.count?d->vertices.count:d->record.vertex_count)*48:0)||overlap(out,bytes,d->vertices.data,d->vertices.bytes))return 0;
-        for(unsigned j=0;j<d->material.level_count;j++)if(overlap(out,bytes,d->material.levels[j].rgba,d->material.levels[j].bytes))return 0;
-    }
-    for(unsigned i=0;i<SSX3_GPU_GL_SURFACE_VIEWS;i++)if(s->draw_readers[i].slot&&overlap(out,bytes,s->draw_readers[i].slot,sizeof *s->draw_readers[i].slot))return 0;
-    return 1;
-}
 static int destination(ssx3_gpu_gl_surface *s,const void *out,size_t bytes){
     if(!out||bytes>UINTPTR_MAX-(uintptr_t)out||overlap(out,bytes,s,sizeof *s)||overlap(out,bytes,s->slot,sizeof *s->slot))return 0;
-    if(!draw_destination(s,out,bytes))return 0;
     for(ssx3_gpu_gl_resource *r=s->resources;r;r=r->next){
         size_t n=(size_t)r->info.width*r->info.height*4;
         if(overlap(out,bytes,r,sizeof *r)||overlap(out,bytes,r->slot,sizeof *r->slot)||
@@ -250,53 +203,12 @@ static int destination(ssx3_gpu_gl_surface *s,const void *out,size_t bytes){
             overlap(out,bytes,r->candidate_packed,r->candidate_packed?n:0))return 0;
         for(unsigned j=0;j<SSX3_GPU_GL_SURFACE_VIEWS;j++)if(r->readers[j].slot&&overlap(out,bytes,r->readers[j].slot,sizeof *r->readers[j].slot))return 0;
     }
-    for(unsigned i=0;i<2;i++)if(s->frames[i].sequence){
-        const struct sequence_frame *q=s->frames[i].sequence;
-        if(overlap(out,bytes,q,sizeof *q))return 0;
-        for(unsigned j=0;j<q->count;j++)if(q->draws[j]){
-            const struct draw_frame *d=q->draws[j];
-            if(overlap(out,bytes,d,sizeof *d)||overlap(out,bytes,d->depth,d->depth?(size_t)s->options.width*s->options.height*sizeof(float):0)||
-               overlap(out,bytes,d->packed,d->packed?(size_t)(d->vertices.count?d->vertices.count:d->record.vertex_count)*48:0)||overlap(out,bytes,d->vertices.data,d->vertices.bytes))return 0;
-            for(unsigned k=0;k<d->material.level_count;k++)if(overlap(out,bytes,d->material.levels[k].rgba,d->material.levels[k].bytes))return 0;
-        }
-    }
-    for(unsigned i=0;i<SSX3_GPU_GL_SURFACE_VIEWS;i++)if(s->sequence_readers[i].slot&&overlap(out,bytes,s->sequence_readers[i].slot,sizeof *s->sequence_readers[i].slot))return 0;
-    for(unsigned i=0;i<2;i++)if(overlap(out,bytes,s->frames[i].bytes,s->frames[i].bytes?(size_t)s->options.width*s->options.height*4:0))return 0;
-    for(unsigned i=0;i<SSX3_GPU_GL_SURFACE_VIEWS;i++)if(s->readers[i].slot&&overlap(out,bytes,s->readers[i].slot,sizeof *s->readers[i].slot))return 0;
     return 1;
-}
-static enum ssx3_gpu_gl_status release_input(ssx3_gpu_gl_surface *s,struct frame *f){
-    if(f->input.lease_id){
-        enum ssx3_gpu_draw_pipeline_status status=ssx3_gpu_draw_pipeline_release(f->pipeline,&f->input);
-        if(status!=SSX3_GPU_PIPELINE_OK){fail(s,SSX3_GPU_GL_SOURCE,SSX3_GPU_GL_RELEASE);s->error.pipeline=status;return s->error.status;}
-    }
-    f->pipeline=NULL;return SSX3_GPU_GL_OK;
-}
-static enum ssx3_gpu_gl_status clear_draw_frame(ssx3_gpu_gl_surface *,struct frame *);
-static enum ssx3_gpu_gl_status clear_sequence(ssx3_gpu_gl_surface *s,struct frame *f){
-    struct sequence_frame *q=f->sequence;if(!q)return SSX3_GPU_GL_OK;
-    for(unsigned i=q->count;i>0;i--)if(q->draws[i-1]){
-        struct frame shell;memset(&shell,0,sizeof shell);shell.draw=q->draws[i-1];
-        enum ssx3_gpu_gl_status status=clear_draw_frame(s,&shell);q->draws[i-1]=shell.draw;
-        if(status){s->error.sequence_draw=i-1;return status;}
-    }
-    free(q);f->sequence=NULL;return SSX3_GPU_GL_OK;
-}
-static enum ssx3_gpu_gl_status clear_frame(ssx3_gpu_gl_surface *s,struct frame *f){
-    if(s->pending_resource)return fail(s,SSX3_GPU_GL_BUSY,SSX3_GPU_GL_DELETE);
-    enum ssx3_gpu_gl_status native=SSX3_GPU_GL_OK;
-    if(f->native_draw){native=native_status(s,ssx3_vk_draw_close(s->vk,&f->native_draw),SSX3_GPU_GL_DELETE);if(native)return native;}
-    native=native_status(s,ssx3_vk_transfer_close(s->vk,&f->transfer),SSX3_GPU_GL_DELETE);if(native)return native;
-    native=native_status(s,ssx3_vk_image_close(s->vk,&f->texture),SSX3_GPU_GL_DELETE);if(native)return native;
-    enum ssx3_gpu_gl_status sequence_status=clear_sequence(s,f);if(sequence_status)return sequence_status;
-    enum ssx3_gpu_gl_status draw_status=clear_draw_frame(s,f);if(draw_status)return draw_status;
-    enum ssx3_gpu_gl_status status=release_input(s,f);if(status)return status;
-    free(f->bytes);memset(f,0,sizeof *f);return SSX3_GPU_GL_OK;
 }
 enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_create(ssx3_gpu_gl_surface **out,struct ssx3_vk_context *shared,const struct ssx3_gpu_gl_options *o,struct ssx3_gpu_gl_error *error){
     if(!out||*out||!shared||!o)return SSX3_GPU_GL_ARGUMENT;
-    if(getpid()!=gettid())return SSX3_GPU_GL_THREAD;
-    if(o->profile!=SSX3_GPU_VULKAN_NATIVE_V1||o->flags||o->adapter!=SSX3_GPU_GL_AMD)return SSX3_GPU_GL_PROFILE;
+    if(!ssx3_host_is_main_thread())return SSX3_GPU_GL_THREAD;
+    if(o->profile!=SSX3_GPU_VULKAN_NATIVE_V1||o->flags||(o->adapter!=SSX3_GPU_GL_AUTO&&o->adapter!=SSX3_GPU_GL_AMD))return SSX3_GPU_GL_PROFILE;
     if(!o->width||!o->height||o->width>2048||o->height>2048||!o->maximum_readback_bytes||o->maximum_readback_bytes>16u*1024u*1024u||
        (size_t)o->width*o->height*4>o->maximum_readback_bytes)return SSX3_GPU_GL_LIMIT;
     if(error&&(overlap(error,sizeof *error,out,sizeof *out)||overlap(error,sizeof *error,o,sizeof *o)))return SSX3_GPU_GL_DESTINATION;
@@ -305,7 +217,7 @@ enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_create(ssx3_gpu_gl_surface **out,str
     uint_fast64_t gen=atomic_load(&generations);
     do{if(gen==UINT64_MAX){free(s);atomic_flag_clear(&exclusive);return SSX3_GPU_GL_LIMIT;}}while(!atomic_compare_exchange_weak(&generations,&gen,gen+1));
     if(pthread_mutex_init(&s->lock,NULL)){free(s);atomic_flag_clear(&exclusive);return SSX3_GPU_GL_NOMEM;}
-    s->slot=out;s->vk=shared;s->thread=pthread_self();s->options=*o;s->caps.adapter=o->adapter;s->generation=gen;s->next_lease=1;*out=s;
+    s->slot=out;s->vk=shared;s->thread=pthread_self();s->options=*o;s->caps.adapter=o->adapter;s->generation=gen;*out=s;
     enum ssx3_vk_status v=ssx3_vk_child_open(s->vk);
     if(!v)s->vk_borrowed=1;
     enum ssx3_gpu_gl_status status=native_status(s,v,SSX3_GPU_GL_DEVICE);
@@ -314,100 +226,16 @@ enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_create(ssx3_gpu_gl_surface **out,str
     if(error)*error=s->error;
     return status;
 }
-static int source_identity(const struct ssx3_gpu_vertex_batch_identity *a,const struct ssx3_gpu_vertex_batch_identity *b){
-    return a->owner_generation==b->owner_generation&&a->snapshot_id==b->snapshot_id&&a->source_generation==b->source_generation&&
-        a->program_identity==b->program_identity&&a->vertex_count==b->vertex_count&&a->index_count==b->index_count;
-}
-static int surface_identity(const struct ssx3_gpu_sample_surface_identity *a,const struct ssx3_gpu_sample_surface_identity *b){
-    return a->surface_generation==b->surface_generation&&a->target_generation==b->target_generation&&a->texture_resource_identity==b->texture_resource_identity&&source_identity(&a->source,&b->source);
-}
-static int input_valid(ssx3_gpu_gl_surface *s,struct frame *f,const struct ssx3_gpu_gl_request *request){
-    const struct ssx3_gpu_draw_pipeline_view *v=&f->input;const struct ssx3_gpu_sample_surface_view *p=&v->computed.samples;
-    size_t pixels=(size_t)s->options.width*s->options.height;
-    if(v->owner_generation!=request->pipeline_owner_generation||v->publication_id!=request->publication_id||
-       !v->computed.draw_count||v->computed.draw_count>8||!v->computed.records||
-       p->width!=s->options.width||p->height!=s->options.height||p->sample_count!=4||p->pattern!=1||p->profile!=2||
-       p->row_stride!=(size_t)s->options.width*4||p->resolved_bytes!=pixels*4||p->rgba_sample_bytes!=pixels*16||
-       p->depth_sample_bytes!=pixels*4*sizeof(double)||p->stencil_bytes!=pixels*4||p->coverage_bytes!=pixels||
-       !p->resolved_rgba||!p->rgba_samples||!p->depth_samples||!p->stencil_samples||!p->coverage||
-       v->readback.width!=p->width||v->readback.height!=p->height||v->readback.bytes!=pixels*4||v->readback.row_stride!=p->row_stride||!v->readback.rgba||
-       v->readback.target.target_generation!=p->identity.target_generation||v->readback.target.texture_resource_identity!=p->identity.texture_resource_identity||
-       !source_identity(&v->readback.target.source,&p->identity.source)||
-       !surface_identity(&v->computed.records[v->computed.draw_count-1].actual,&p->identity))return 0;
-    return 1;
-}
-enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_submit(ssx3_gpu_gl_surface *s,ssx3_gpu_draw_pipeline *pipeline,const struct ssx3_gpu_gl_request *request){
-    enum ssx3_gpu_gl_status status=enter(s);if(status)return status;
-    wait_report_begin(s);
-    if(s->closing)return leave(s,SSX3_GPU_GL_CLOSING);
-    if(readers(s)||s->pending_resource)return leave(s,SSX3_GPU_GL_BUSY);
-    if(!pipeline||!request||!request->pipeline_owner_generation||!request->publication_id)return leave(s,SSX3_GPU_GL_ARGUMENT);
-    if(s->publication==UINT64_MAX)return leave(s,SSX3_GPU_GL_LIMIT);
-    struct frame *f=&s->frames[s->current^1];status=clear_frame(s,f);if(status)return leave(s,status);
-    status=available(s);if(status)return leave(s,status);
-    f->pipeline=pipeline;
-    enum ssx3_gpu_draw_pipeline_status lower=ssx3_gpu_draw_pipeline_retain(pipeline,&f->input);
-    if(lower!=SSX3_GPU_PIPELINE_OK){fail(s,SSX3_GPU_GL_SOURCE,SSX3_GPU_GL_ACQUIRE);s->error.pipeline=lower;return leave(s,s->error.status);}
-    if(!input_valid(s,f,request))return leave(s,fail(s,SSX3_GPU_GL_STALE,SSX3_GPU_GL_ACQUIRE));
-    size_t bytes=(size_t)s->options.width*s->options.height*4;
-    f->bytes=malloc(bytes);if(!f->bytes)return leave(s,fail(s,SSX3_GPU_GL_NOMEM,SSX3_GPU_GL_UPLOAD));
-    f->source=*request;f->surface=f->input.computed.samples.identity;f->draw_count=f->input.computed.draw_count;
-    memcpy(f->records,f->input.computed.records,f->draw_count*sizeof *f->records);
-    status=native_status(s,ssx3_vk_image_open(s->vk,&f->texture,s->options.width,s->options.height,1,VK_FORMAT_R8G8B8A8_UNORM,
-        VK_IMAGE_USAGE_TRANSFER_DST_BIT|VK_IMAGE_USAGE_TRANSFER_SRC_BIT|VK_IMAGE_USAGE_SAMPLED_BIT,VK_IMAGE_ASPECT_COLOR_BIT,SSX3_VK_DEPTH_NONE),SSX3_GPU_GL_UPLOAD);
-    if(status)return leave(s,status);
-    struct ssx3_vk_image_level level={f->input.computed.samples.resolved_rgba,s->options.width,s->options.height,bytes,(size_t)s->options.width*4};
-    status=native_status(s,ssx3_vk_image_upload_rgba(s->vk,&f->transfer,&f->texture,1,&level),SSX3_GPU_GL_UPLOAD);if(status)return leave(s,status);
-    status=native_status(s,ssx3_vk_transfer_close(s->vk,&f->transfer),SSX3_GPU_GL_DELETE);if(status)return leave(s,status);
-    status=native_status(s,ssx3_vk_images_readback(s->vk,&f->transfer,&f->texture,NULL,f->bytes,bytes,NULL,0),SSX3_GPU_GL_READBACK);if(status)return leave(s,status);
-    status=native_status(s,ssx3_vk_transfer_close(s->vk,&f->transfer),SSX3_GPU_GL_DELETE);if(status)return leave(s,status);
-    if(memcmp(f->bytes,f->input.computed.samples.resolved_rgba,bytes))return leave(s,fail(s,SSX3_GPU_GL_PIXELS,SSX3_GPU_GL_READBACK));
-    status=release_input(s,f);
-    if(!status){s->current^=1;s->ready=1;s->publication++;fail(s,SSX3_GPU_GL_OK,SSX3_GPU_GL_NONE);}
-    return leave(s,status);
-}
 enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_capabilities(ssx3_gpu_gl_surface *s,struct ssx3_gpu_gl_capabilities *out){
     enum ssx3_gpu_gl_status status=enter(s);if(status)return status;
     if(!destination(s,out,sizeof *out))return leave(s,SSX3_GPU_GL_DESTINATION);
     memcpy(out,&s->caps,sizeof *out);return leave(s,SSX3_GPU_GL_OK);
-}
-enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_discard_pending(ssx3_gpu_gl_surface *s){
-    enum ssx3_gpu_gl_status status=enter(s);if(status)return status;
-    wait_report_begin(s);
-    if(s->batch_resource)return leave(s,SSX3_GPU_GL_BATCH_FLUSH_REQUIRED);
-    if(s->closing)return leave(s,SSX3_GPU_GL_CLOSING);
-    if(s->pending_resource)return leave(s,SSX3_GPU_GL_BUSY);
-    status=clear_frame(s,&s->frames[s->current^1]);
-    return leave(s,status);
 }
 enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_last_error(ssx3_gpu_gl_surface *s,struct ssx3_gpu_gl_error *out){
     enum ssx3_gpu_gl_status status=enter(s);if(status)return status;
     if(!destination(s,out,sizeof *out))return leave(s,SSX3_GPU_GL_DESTINATION);
     memcpy(out,&s->error,sizeof *out);return leave(s,SSX3_GPU_GL_OK);
 }
-enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_retain(ssx3_gpu_gl_surface *s,struct ssx3_gpu_gl_view *out){
-    enum ssx3_gpu_gl_status status=enter(s);if(status)return status;
-    if(s->closing)return leave(s,SSX3_GPU_GL_CLOSING);
-    if(!s->ready)return leave(s,SSX3_GPU_GL_NOT_READY);
-    if(s->frames[s->current].draw||s->frames[s->current].sequence)return leave(s,SSX3_GPU_GL_PROFILE);
-    if(!destination(s,out,sizeof *out))return leave(s,SSX3_GPU_GL_DESTINATION);
-    struct ssx3_gpu_gl_view zero;memset(&zero,0,sizeof zero);if(memcmp(out,&zero,sizeof *out))return leave(s,SSX3_GPU_GL_ARGUMENT);
-    unsigned i=0;while(i<SSX3_GPU_GL_SURFACE_VIEWS&&s->readers[i].slot)i++;
-    if(i==SSX3_GPU_GL_SURFACE_VIEWS||s->next_lease==UINT64_MAX)return leave(s,SSX3_GPU_GL_LIMIT);
-    struct reader *r=&s->readers[i];struct frame *f=&s->frames[s->current];memset(&r->exact,0,sizeof r->exact);
-    r->exact.rgba=f->bytes;r->exact.records=f->records;r->exact.width=s->options.width;r->exact.height=s->options.height;r->exact.draw_count=f->draw_count;
-    r->exact.bytes=(size_t)s->options.width*s->options.height*4;r->exact.row_stride=(size_t)s->options.width*4;
-    r->exact.owner_generation=s->generation;r->exact.publication_id=s->publication;r->exact.lease_id=s->next_lease++;
-    r->exact.source=f->source;r->exact.source_surface=f->surface;r->slot=out;memcpy(out,&r->exact,sizeof *out);return leave(s,SSX3_GPU_GL_OK);
-}
-enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_release(ssx3_gpu_gl_surface *s,struct ssx3_gpu_gl_view *view){
-    enum ssx3_gpu_gl_status status=enter(s);if(status)return status;
-    if(!view)return leave(s,SSX3_GPU_GL_ARGUMENT);
-    for(unsigned i=0;i<SSX3_GPU_GL_SURFACE_VIEWS;i++){struct reader *r=&s->readers[i];if(r->slot==view&&!memcmp(view,&r->exact,sizeof *view)){
-        memset(view,0,sizeof *view);memset(r,0,sizeof *r);return leave(s,SSX3_GPU_GL_OK);}}
-    return leave(s,SSX3_GPU_GL_STALE);
-}
-
 enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_device_state(ssx3_gpu_gl_surface*s,struct ssx3_gpu_device_state*out){
  enum ssx3_gpu_gl_status st=enter(s);if(st)return st;
  if(!out)return leave(s,SSX3_GPU_GL_ARGUMENT);
@@ -429,7 +257,7 @@ static enum ssx3_gpu_gl_status texture_close_locked(ssx3_gpu_gl_surface *s,struc
 }
 enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_texture_prepare(ssx3_gpu_gl_surface *s,uint32_t stage,uint32_t w,uint32_t h,const void *rgba,size_t bytes){
     enum ssx3_gpu_gl_status st=enter(s);if(st)return st;
-    if(stage>=4||!w||!h||!rgba||w>SIZE_MAX/4||h>SIZE_MAX/((size_t)w*4)||bytes!=(size_t)w*h*4)
+    if(stage>=4||!w||!h||!rgba||(size_t)w>SIZE_MAX/4||h>SIZE_MAX/((size_t)w*4)||bytes!=(size_t)w*h*4)
         return leave(s,SSX3_GPU_GL_ARGUMENT);
     if(s->closing||s->texture_candidates[stage])return leave(s,SSX3_GPU_GL_BUSY);
     st=available(s);if(st)return leave(s,st);
@@ -491,235 +319,16 @@ enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_destroy(ssx3_gpu_gl_surface **slot){
  if(s->batch_resource)return leave(s,SSX3_GPU_GL_BATCH_FLUSH_REQUIRED);
     wait_report_begin(s);
     if(slot!=s->slot)return leave(s,SSX3_GPU_GL_STALE);
-    if(readers(s)||s->resource_count||s->pending_resource||s->capture_slot)return leave(s,SSX3_GPU_GL_BUSY);
+    if(s->resource_count||s->pending_resource||s->capture_slot)return leave(s,SSX3_GPU_GL_BUSY);
     for(unsigned i=0;i<4;i++)if(s->textures[i]||s->texture_candidates[i])return leave(s,SSX3_GPU_GL_BUSY);
     s->closing=1;
     status=native_status(s,native_aa_close(s),SSX3_GPU_GL_DELETE);if(status)return leave(s,status);
-    for(unsigned i=0;i<2;i++){unsigned index=i?s->current:(s->current^1);status=clear_frame(s,&s->frames[index]);if(status)return leave(s,status);}
     if(s->vk_borrowed){
         status=native_status(s,ssx3_vk_runtime_pipeline_cache_close(s->vk,&s->runtime_pipeline_cache),SSX3_GPU_GL_DELETE);if(status)return leave(s,status);
         status=native_status(s,ssx3_vk_child_close(s->vk),SSX3_GPU_GL_DELETE);if(status)return leave(s,status);
         s->vk_borrowed=0;
     }
     pthread_mutex_unlock(&s->lock);pthread_mutex_destroy(&s->lock);free(s);*slot=NULL;atomic_flag_clear(&exclusive);return SSX3_GPU_GL_OK;
-}
-static enum ssx3_gpu_gl_status release_draw_inputs(ssx3_gpu_gl_surface *s,struct draw_frame *d){
-    if(d->material.lease_id){enum ssx3_gpu_texture_image_status status=ssx3_gpu_texture_image_release(d->image,&d->material);
-        if(status!=SSX3_GPU_TEXTURE_IMAGE_OK){fail(s,SSX3_GPU_GL_TEXTURE,SSX3_GPU_GL_RELEASE);s->error.texture=status;return s->error.status;}}
-    d->image=NULL;
-    if(d->vertices.output_id){enum ssx3_gpu_vertex_batch_status status=ssx3_gpu_vertex_batch_release(d->batch,&d->vertices);
-        if(status!=SSX3_GPU_VERTEX_BATCH_OK){fail(s,SSX3_GPU_GL_VERTEX,SSX3_GPU_GL_RELEASE);s->error.batch=status;return s->error.status;}}
-    d->batch=NULL;return SSX3_GPU_GL_OK;
-}
-static enum ssx3_gpu_gl_status clear_draw_frame(ssx3_gpu_gl_surface *s,struct frame *f){
-    struct draw_frame *d=f->draw;if(!d)return SSX3_GPU_GL_OK;
-    enum ssx3_gpu_gl_status status=release_draw_inputs(s,d);if(status)return status;
-    free(d->depth);free(d->packed);free(d);f->draw=NULL;return SSX3_GPU_GL_OK;
-}
-static int draw_options_valid(ssx3_gpu_gl_surface *s,const struct ssx3_gpu_gl_draw_options *o,const struct ssx3_gpu_vertex_batch_request *r){
-    if(o&&(o->texture_mode>1||!isfinite(o->texture_lod)||o->texture_lod<0||
-       (!o->texture_mode&&o->texture_lod!=0)||(o->texture_mode&&o->texture_level)))return 0;
-    if(!o||!r||o->profile!=1||o->pixel_profile!=1||o->clip_policy!=1||o->sample_count!=1||o->stencil_enabled||o->flags&~7u||
-       o->position_slot||o->color_slot<3||o->color_slot>12||o->uv_slot<3||o->uv_slot>12||o->color_slot==o->uv_slot||o->texture_level>=16||
-       !o->texture_resource_identity||r->topology!=SSX3_GPU_DRAW_TRIANGLE_LIST||
-       (r->mode!=SSX3_GPU_VERTEX_BATCH_INDEXED&&r->mode!=SSX3_GPU_VERTEX_BATCH_NONINDEXED))return 0;
-    if(!r->count||r->count>4096||r->count%3||r->first%3||!o->viewport_width||!o->viewport_height||
-       o->viewport_x>=s->options.width||o->viewport_y>=s->options.height||o->viewport_width>s->options.width-o->viewport_x||o->viewport_height>s->options.height-o->viewport_y||
-       !o->maximum_vertex_bytes||o->maximum_vertex_bytes>1024*1024||r->count*48u>o->maximum_vertex_bytes||
-       !o->maximum_texture_bytes||o->maximum_texture_bytes>64u*1024u*1024u||!isfinite(o->clear_depth)||o->clear_depth<0||o->clear_depth>1)return 0;
-    return 1;
-}
-static enum ssx3_gpu_gl_status pack_vertices(ssx3_gpu_gl_surface *s,struct draw_frame *d,const struct ssx3_gpu_vertex_batch_request *r,const struct ssx3_gpu_gl_draw_options *o){
-    const struct ssx3_gpu_vertex_batch_output *v=&d->vertices;
-    if(v->count!=r->count||v->first!=r->first||v->mode!=r->mode||v->bytes!=(size_t)v->count*sizeof *v->data||!v->data||!source_identity(&v->source,&r->expected))return fail(s,SSX3_GPU_GL_STALE,SSX3_GPU_GL_GEOMETRY);
-    d->packed=malloc((size_t)v->count*48);if(!d->packed)return fail(s,SSX3_GPU_GL_NOMEM,SSX3_GPU_GL_GEOMETRY);
-    const unsigned slots[3]={o->position_slot,o->color_slot,o->uv_slot};
-    for(unsigned i=0;i<v->count;i++){
-        const struct ssx3_gpu_vertex_result *value=&v->data[i];
-        if(value->source_generation!=v->source.source_generation||value->program_identity!=v->source.program_identity||value->snapshot_id!=v->source.snapshot_id||value->vertex>=v->source.vertex_count)return fail(s,SSX3_GPU_GL_STALE,SSX3_GPU_GL_GEOMETRY);
-        for(unsigned slot=0;slot<3;slot++){
-            unsigned xy_only=slot==2&&(o->flags&SSX3_GPU_GL_DRAW_UV_XY);
-            unsigned mask=value->output_written[slots[slot]];
-            if(xy_only?(mask&12u)!=12u:mask!=15u){fail(s,SSX3_GPU_GL_VERTEX,SSX3_GPU_GL_GEOMETRY);s->error.element=i;return s->error.status;}
-            for(unsigned lane=0;lane<4;lane++){
-                /* Native shader consumes UV.xy only. Do not read/mark undefined source ZW. */
-                float f=xy_only&&lane>=2?0.0f:value->output[slots[slot]][lane];
-                if(!isfinite(f)||fabsf(f)>65536){fail(s,SSX3_GPU_GL_NUMERIC,SSX3_GPU_GL_GEOMETRY);s->error.element=i;return s->error.status;}
-                d->packed[(size_t)i*12+slot*4+lane]=f;
-            }
-        }
-        if(d->packed[(size_t)i*12+3]<1.0f/65536){fail(s,SSX3_GPU_GL_NUMERIC,SSX3_GPU_GL_GEOMETRY);s->error.element=i;return s->error.status;}
-    }
-    return SSX3_GPU_GL_OK;
-}
-static enum ssx3_gpu_gl_status acquire_draw(ssx3_gpu_gl_surface *s,struct draw_frame *d,ssx3_gpu_vertex_batch *batch,ssx3_gpu_texture_image *image,
-    const struct ssx3_gpu_vertex_batch_request *request,const struct ssx3_gpu_gl_draw_options *options){
-    d->batch=batch;d->image=image;
-    enum ssx3_gpu_vertex_batch_status b=ssx3_gpu_vertex_batch_run(batch,request,&d->vertices);
-    if(b!=SSX3_GPU_VERTEX_BATCH_OK){fail(s,SSX3_GPU_GL_VERTEX,SSX3_GPU_GL_ACQUIRE);s->error.batch=b;return s->error.status;}
-    enum ssx3_gpu_gl_status status=pack_vertices(s,d,request,options);if(status)return status;
-    enum ssx3_gpu_texture_image_status t=ssx3_gpu_texture_image_retain(image,&d->material);
-    if(t!=SSX3_GPU_TEXTURE_IMAGE_OK){fail(s,SSX3_GPU_GL_TEXTURE,SSX3_GPU_GL_ACQUIRE);s->error.texture=t;return s->error.status;}
-    const struct ssx3_gpu_texture_image_view *m=&d->material;const struct ssx3_gpu_vertex_batch_identity *source=&d->vertices.source;
-    if(m->owner_generation!=source->owner_generation||m->snapshot_id!=source->snapshot_id||m->source_generation!=source->source_generation||m->program_identity!=source->program_identity||
-       options->texture_level>=m->level_count||!m->levels)return fail(s,SSX3_GPU_GL_STALE,SSX3_GPU_GL_ACQUIRE);
-    const struct ssx3_gpu_texture_image_level *level=&m->levels[options->texture_level];
-    if(level->resource_identity!=options->texture_resource_identity||!level->width||!level->height||level->width>8192||level->height>8192||
-       level->row_stride!=(size_t)level->width*4||level->bytes!=(size_t)level->width*level->height*4||level->bytes>options->maximum_texture_bytes||!level->rgba)return fail(s,SSX3_GPU_GL_STALE,SSX3_GPU_GL_ACQUIRE);
-    if(options->texture_mode){
-        if(m->level_count>16||options->texture_lod>(float)(m->level_count-1))return fail(s,SSX3_GPU_GL_TEXTURE,SSX3_GPU_GL_ACQUIRE);
-        size_t total=0;uint32_t w=level->width,h=level->height;
-        for(unsigned i=0;i<m->level_count;i++){
-            const struct ssx3_gpu_texture_image_level *p=&m->levels[i];
-            size_t n=(size_t)w*h*4;
-            if(p->width!=w||p->height!=h||p->bytes!=n||p->row_stride!=(size_t)w*4||!p->rgba||!p->resource_identity||
-               n>options->maximum_texture_bytes-total)return fail(s,SSX3_GPU_GL_TEXTURE,SSX3_GPU_GL_ACQUIRE);
-            for(unsigned j=0;j<i;j++)if(p->resource_identity==m->levels[j].resource_identity)return fail(s,SSX3_GPU_GL_STALE,SSX3_GPU_GL_ACQUIRE);
-            total+=n;
-            if(i+1<m->level_count&&w==1&&h==1)return fail(s,SSX3_GPU_GL_TEXTURE,SSX3_GPU_GL_ACQUIRE);
-            w=w>1?w/2:1;h=h>1?h/2:1;
-        }
-        if(total!=m->rgba_bytes)return fail(s,SSX3_GPU_GL_TEXTURE,SSX3_GPU_GL_ACQUIRE);
-    }
-    d->record.request=*request;d->record.options=*options;d->record.source=*source;d->record.batch_generation=d->vertices.batch_generation;d->record.output_id=d->vertices.output_id;
-    d->record.image_generation=m->image_generation;d->record.texture_resource_identity=level->resource_identity;d->record.vertex_count=d->vertices.count;
-    d->record.texture_width=level->width;d->record.texture_height=level->height;return SSX3_GPU_GL_OK;
-}
-static void draw_input(struct draw_frame *d,struct ssx3_vk_draw_input *v){
-    const struct ssx3_gpu_gl_draw_options *o=&d->record.options;memset(v,0,sizeof *v);
-    v->vertices=d->packed;v->vertex_count=d->vertices.count;v->levels=&d->material.levels[o->texture_mode?0:o->texture_level];
-    v->level_count=o->texture_mode?d->material.level_count:1;v->texture_mode=o->texture_mode;v->texture_lod=o->texture_lod;
-    v->flags=o->flags&3u;v->viewport_x=o->viewport_x;v->viewport_y=o->viewport_y;
-    v->viewport_width=o->viewport_width;v->viewport_height=o->viewport_height;
-}
-static enum ssx3_gpu_gl_status execute_draws(ssx3_gpu_gl_surface *s,struct frame *f,uint32_t count,struct draw_frame **draws){
-    struct ssx3_vk_draw_input inputs[8];for(unsigned i=0;i<count;i++)draw_input(draws[i],&inputs[i]);
-    const struct ssx3_gpu_gl_draw_options *o=&draws[0]->record.options;
-    struct ssx3_vk_draw_target target={.width=s->options.width,.height=s->options.height,.clear_depth=o->clear_depth};
-    memcpy(target.clear_rgba,o->clear_rgba,4);
-    struct ssx3_vk_draw_diagnostic diagnostic={UINT32_MAX,UINT32_MAX};
-    enum ssx3_gpu_gl_status status=native_status(s,ssx3_vk_draw_render(s->vk,&f->native_draw,&target,count,inputs,&diagnostic),SSX3_GPU_GL_DRAW);
-    if(status){s->error.sequence_draw=diagnostic.draw;s->error.element=diagnostic.element;return status;}
-    struct ssx3_vk_draw_output out;
-    status=native_status(s,ssx3_vk_draw_output(s->vk,f->native_draw,&out),SSX3_GPU_GL_READBACK);if(status)return status;
-    size_t pixels=(size_t)s->options.width*s->options.height;
-    if(!out.rgba||!out.depth||out.width!=s->options.width||out.height!=s->options.height||out.draw_count!=count||
-       out.rgba_bytes!=pixels*4||out.depth_bytes!=pixels*sizeof(float)||out.row_stride!=(size_t)s->options.width*4)
-        return fail(s,SSX3_GPU_GL_PIXELS,SSX3_GPU_GL_READBACK);
-    f->bytes=malloc(pixels*4);draws[0]->depth=malloc(pixels*sizeof(float));
-    if(!f->bytes||!draws[0]->depth)return fail(s,SSX3_GPU_GL_NOMEM,SSX3_GPU_GL_READBACK);
-    memcpy(f->bytes,out.rgba,pixels*4);memcpy(draws[0]->depth,out.depth,pixels*sizeof(float));
-    for(size_t i=0;i<pixels;i++)if(!isfinite(draws[0]->depth[i])||draws[0]->depth[i]<0||draws[0]->depth[i]>1)
-        return fail(s,SSX3_GPU_GL_NUMERIC,SSX3_GPU_GL_READBACK);
-    for(unsigned i=0;i<count;i++){
-        const struct ssx3_vk_draw_facts *v=&out.facts[i];struct ssx3_gpu_gl_draw_record *r=&draws[i]->record;
-        r->vertex_module_created=v->vertex_module_created;r->fragment_module_created=v->fragment_module_created;r->pipeline_created=v->pipeline_created;
-        r->recorded=v->recorded;r->submitted=v->submitted;r->completed=v->completed;
-        if(!r->vertex_module_created||!r->fragment_module_created||!r->pipeline_created||!r->recorded||!r->submitted||!r->completed)
-            return fail(s,SSX3_GPU_GL_NOT_READY,SSX3_GPU_GL_READBACK);
-    }
-    for(unsigned i=count;i>0;i--){status=release_draw_inputs(s,draws[i-1]);if(status){s->error.sequence_draw=i-1;return status;}}
-    return SSX3_GPU_GL_OK;
-}
-enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_submit_vertices(ssx3_gpu_gl_surface *s,ssx3_gpu_vertex_batch *batch,ssx3_gpu_texture_image *image,
-    const struct ssx3_gpu_vertex_batch_request *request,const struct ssx3_gpu_gl_draw_options *options){
-    enum ssx3_gpu_gl_status status=enter(s);if(status)return status;
-    wait_report_begin(s);
-    if(s->closing)return leave(s,SSX3_GPU_GL_CLOSING);
-    if(readers(s)||s->pending_resource)return leave(s,SSX3_GPU_GL_BUSY);
-    if(!batch||!image||!request||!options)return leave(s,SSX3_GPU_GL_ARGUMENT);
-    if(!draw_options_valid(s,options,request))return leave(s,fail(s,SSX3_GPU_GL_PROFILE,SSX3_GPU_GL_GEOMETRY));
-    if(s->publication==UINT64_MAX)return leave(s,SSX3_GPU_GL_LIMIT);
-    struct frame *f=&s->frames[s->current^1];status=clear_frame(s,f);if(status)return leave(s,status);
-    status=available(s);if(status)return leave(s,status);
-    f->draw=calloc(1,sizeof *f->draw);if(!f->draw)return leave(s,fail(s,SSX3_GPU_GL_NOMEM,SSX3_GPU_GL_GEOMETRY));
-    status=acquire_draw(s,f->draw,batch,image,request,options);
-    if(!status){struct draw_frame *draw=f->draw;status=execute_draws(s,f,1,&draw);}
-    if(!status){s->current^=1;s->ready=1;s->publication++;fail(s,SSX3_GPU_GL_OK,SSX3_GPU_GL_NONE);}
-    return leave(s,status);
-}
-enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_retain_vertices(ssx3_gpu_gl_surface *s,struct ssx3_gpu_gl_draw_view *out){
-    enum ssx3_gpu_gl_status status=enter(s);if(status)return status;
-    if(s->closing)return leave(s,SSX3_GPU_GL_CLOSING);
-    if(!s->ready)return leave(s,SSX3_GPU_GL_NOT_READY);
-    struct frame *f=&s->frames[s->current];if(!f->draw)return leave(s,SSX3_GPU_GL_PROFILE);
-    if(!destination(s,out,sizeof *out))return leave(s,SSX3_GPU_GL_DESTINATION);
-    struct ssx3_gpu_gl_draw_view zero;memset(&zero,0,sizeof zero);if(memcmp(out,&zero,sizeof *out))return leave(s,SSX3_GPU_GL_ARGUMENT);
-    unsigned i=0;while(i<SSX3_GPU_GL_SURFACE_VIEWS&&s->draw_readers[i].slot)i++;
-    if(i==SSX3_GPU_GL_SURFACE_VIEWS||s->next_lease==UINT64_MAX)return leave(s,SSX3_GPU_GL_LIMIT);
-    struct draw_reader *r=&s->draw_readers[i];memset(&r->exact,0,sizeof r->exact);r->slot=out;
-    r->exact.rgba=f->bytes;r->exact.depth=f->draw->depth;r->exact.record=&f->draw->record;r->exact.width=s->options.width;r->exact.height=s->options.height;
-    r->exact.rgba_bytes=(size_t)s->options.width*s->options.height*4;r->exact.depth_bytes=(size_t)s->options.width*s->options.height*sizeof(float);r->exact.row_stride=(size_t)s->options.width*4;
-    r->exact.owner_generation=s->generation;r->exact.publication_id=s->publication;r->exact.lease_id=s->next_lease++;memcpy(out,&r->exact,sizeof *out);return leave(s,SSX3_GPU_GL_OK);
-}
-enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_release_vertices(ssx3_gpu_gl_surface *s,struct ssx3_gpu_gl_draw_view *view){
-    enum ssx3_gpu_gl_status status=enter(s);if(status)return status;
-    if(!view)return leave(s,SSX3_GPU_GL_ARGUMENT);
-    for(unsigned i=0;i<SSX3_GPU_GL_SURFACE_VIEWS;i++){struct draw_reader *r=&s->draw_readers[i];if(r->slot==view&&!memcmp(view,&r->exact,sizeof *view)){
-        memset(view,0,sizeof *view);memset(r,0,sizeof *r);return leave(s,SSX3_GPU_GL_OK);}}
-    return leave(s,SSX3_GPU_GL_STALE);
-}
-enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_submit_sequence(ssx3_gpu_gl_surface *s,uint32_t count,
-    const struct ssx3_gpu_gl_sequence_draw *draws,const struct ssx3_gpu_gl_sequence_budget *budget){
-    enum ssx3_gpu_gl_status status=enter(s);if(status)return status;
-    wait_report_begin(s);
-    if(s->closing)return leave(s,SSX3_GPU_GL_CLOSING);
-    if(readers(s)||s->pending_resource)return leave(s,SSX3_GPU_GL_BUSY);
-    if(!draws||!budget||!count||count>8)return leave(s,SSX3_GPU_GL_ARGUMENT);
-    if(budget->profile!=1||budget->flags||!budget->maximum_vertex_bytes||budget->maximum_vertex_bytes>8u*1024u*1024u||
-       !budget->maximum_texture_bytes||budget->maximum_texture_bytes>64u*1024u*1024u)return leave(s,SSX3_GPU_GL_PROFILE);
-    size_t vertices=0;
-    for(unsigned i=0;i<count;i++){
-        const struct ssx3_gpu_gl_sequence_draw *d=&draws[i];
-        if(!d->batch||!d->image||!draw_options_valid(s,&d->options,&d->request)||
-           memcmp(d->options.clear_rgba,draws[0].options.clear_rgba,4)||d->options.clear_depth!=draws[0].options.clear_depth){
-            fail(s,SSX3_GPU_GL_PROFILE,SSX3_GPU_GL_GEOMETRY);s->error.sequence_draw=i;return leave(s,s->error.status);}
-        size_t n=(size_t)d->request.count*48;
-        if(n>budget->maximum_vertex_bytes-vertices){fail(s,SSX3_GPU_GL_LIMIT,SSX3_GPU_GL_GEOMETRY);s->error.sequence_draw=i;return leave(s,s->error.status);}
-        vertices+=n;
-    }
-    if(s->publication==UINT64_MAX)return leave(s,SSX3_GPU_GL_LIMIT);
-    struct frame *f=&s->frames[s->current^1];status=clear_frame(s,f);if(status)return leave(s,status);
-    status=available(s);if(status)return leave(s,status);
-    f->sequence=calloc(1,sizeof *f->sequence);if(!f->sequence){status=fail(s,SSX3_GPU_GL_NOMEM,SSX3_GPU_GL_ACQUIRE);goto end_sequence;}
-    struct sequence_frame *q=f->sequence;q->count=count;size_t texture_bytes=0;
-    for(unsigned i=0;i<count;i++){
-        q->draws[i]=calloc(1,sizeof *q->draws[i]);if(!q->draws[i]){status=fail(s,SSX3_GPU_GL_NOMEM,SSX3_GPU_GL_ACQUIRE);s->error.sequence_draw=i;goto end_sequence;}
-        const struct ssx3_gpu_gl_sequence_draw *d=&draws[i];
-        status=acquire_draw(s,q->draws[i],d->batch,d->image,&d->request,&d->options);
-        if(status){s->error.sequence_draw=i;goto end_sequence;}
-        size_t n=d->options.texture_mode?q->draws[i]->material.rgba_bytes:q->draws[i]->material.levels[d->options.texture_level].bytes;
-        if(n>budget->maximum_texture_bytes-texture_bytes){status=fail(s,SSX3_GPU_GL_LIMIT,SSX3_GPU_GL_ACQUIRE);s->error.sequence_draw=i;goto end_sequence;}
-        texture_bytes+=n;
-    }
-    status=execute_draws(s,f,count,q->draws);if(status)goto end_sequence;
-    for(unsigned i=0;i<count;i++)q->records[i]=q->draws[i]->record;
-end_sequence:
-    if(!status){s->current^=1;s->ready=1;s->publication++;fail(s,SSX3_GPU_GL_OK,SSX3_GPU_GL_NONE);}
-    return leave(s,status);
-}
-enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_retain_sequence(ssx3_gpu_gl_surface *s,struct ssx3_gpu_gl_sequence_view *out){
-    enum ssx3_gpu_gl_status status=enter(s);if(status)return status;
-    if(s->closing)return leave(s,SSX3_GPU_GL_CLOSING);
-    if(!s->ready)return leave(s,SSX3_GPU_GL_NOT_READY);
-    struct frame *f=&s->frames[s->current];struct sequence_frame *q=f->sequence;if(!q)return leave(s,SSX3_GPU_GL_PROFILE);
-    if(!destination(s,out,sizeof *out))return leave(s,SSX3_GPU_GL_DESTINATION);
-    struct ssx3_gpu_gl_sequence_view zero={0};if(memcmp(out,&zero,sizeof *out))return leave(s,SSX3_GPU_GL_ARGUMENT);
-    unsigned i=0;while(i<SSX3_GPU_GL_SURFACE_VIEWS&&s->sequence_readers[i].slot)i++;
-    if(i==SSX3_GPU_GL_SURFACE_VIEWS||s->next_lease==UINT64_MAX)return leave(s,SSX3_GPU_GL_LIMIT);
-    struct sequence_reader *r=&s->sequence_readers[i];r->slot=out;memset(&r->exact,0,sizeof r->exact);
-    r->exact.rgba=f->bytes;r->exact.depth=q->draws[0]->depth;r->exact.records=q->records;r->exact.draw_count=q->count;
-    r->exact.width=s->options.width;r->exact.height=s->options.height;r->exact.rgba_bytes=(size_t)s->options.width*s->options.height*4;
-    r->exact.depth_bytes=(size_t)s->options.width*s->options.height*sizeof(float);r->exact.row_stride=(size_t)s->options.width*4;
-    r->exact.owner_generation=s->generation;r->exact.publication_id=s->publication;r->exact.lease_id=s->next_lease++;
-    memcpy(out,&r->exact,sizeof *out);return leave(s,SSX3_GPU_GL_OK);
-}
-enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_release_sequence(ssx3_gpu_gl_surface *s,struct ssx3_gpu_gl_sequence_view *out){
-    enum ssx3_gpu_gl_status status=enter(s);if(status)return status;
-    if(!out)return leave(s,SSX3_GPU_GL_ARGUMENT);
-    for(unsigned i=0;i<SSX3_GPU_GL_SURFACE_VIEWS;i++){struct sequence_reader *r=&s->sequence_readers[i];if(r->slot==out&&!memcmp(out,&r->exact,sizeof *out)){
-        memset(out,0,sizeof *out);memset(r,0,sizeof *r);return leave(s,SSX3_GPU_GL_OK);}}
-    return leave(s,SSX3_GPU_GL_STALE);
 }
 static ssx3_gpu_gl_resource *resource_find(ssx3_gpu_gl_surface *s,const ssx3_gpu_gl_resource *p){
  for(ssx3_gpu_gl_resource*r=s->resources;r;r=r->next){if(r==p)return r;}return NULL;

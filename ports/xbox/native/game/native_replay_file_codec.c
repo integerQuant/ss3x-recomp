@@ -40,5 +40,5 @@ int ssx3_replay_file_unpack(const void *input,size_t bytes,void *output,size_t e
 {
  if(!input||!output||!expected)return EINVAL;size_t declared=0,written=0;
  if(ssx3_scene_refpack_allocation(input,bytes,&declared)!=SSX3_SCENE_EXPAND_OK||declared!=expected)return EILSEQ;
- if(ssx3_scene_refpack_decode(input,bytes,output,expected,&written)!=SSX3_SCENE_EXPAND_OK||written!=expected)return EILSEQ;return 0;
+ if(ssx3_scene_refpack_decode_exact(input,bytes,output,expected,&written)!=SSX3_SCENE_EXPAND_OK||written!=expected)return EILSEQ;return 0;
 }

@@ -1,7 +1,7 @@
 #ifndef SSX3_NATIVE_FONT_LOAD_H
 #define SSX3_NATIVE_FONT_LOAD_H
 
-#include "native_glyph_producer.h"
+#include "native_font_data.h"
 
 /* FFN bytes are used only during load. The font owns decoded glyphs and the
  * square RGBA8 atlas until its native texture has copied the atlas. Queued

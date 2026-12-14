@@ -104,6 +104,7 @@ void ssx3_native_produce_mesh_strip(struct ssx3_renderer *r,struct ssx3_command_
 {
  if (r->globals->mesh_disable_flags&1u) return;
  if (!in || !in->transform || !in->indices || !in->index_owner ||
+     in->sample_count>SSX3_MESH_STRIP_SAMPLE_CAPACITY || (in->sample_count&&!in->sample) ||
      !r->mesh_strip_pools[0] || !r->mesh_strip_cursor ||
      r->mesh_strip_cursor>=r->mesh_strip_pools[0]+512) {
   ssx3_renderer_native_fail(r);return;
@@ -132,6 +133,8 @@ void ssx3_native_produce_mesh_strip(struct ssx3_renderer *r,struct ssx3_command_
  command->index_count=in->index_count;command->indices=in->indices;
  command->index_owner=in->index_owner;command->primary_group=in->group_id;
  command->primary_selection=in->selection;
+ command->sample_count=in->sample_count;
+ if(in->sample_count)memcpy(command->sample,in->sample,in->sample_count*sizeof command->sample[0]);
  r->glyph_draw_count+=in->index_count-2u;
 }
 
@@ -139,6 +142,11 @@ void ssx3_native_produce_mesh_strip(struct ssx3_renderer *r,struct ssx3_command_
  * producer, even when the producer's process-wide disable flag is set. */
 void ssx3_native_mesh_strip_draw(struct ssx3_mesh_strip_drawable *drawable,
  int16_t texture_selector,const float transform[16],const float *uv_offset)
+{
+ ssx3_native_mesh_strip_draw_sample(drawable,texture_selector,transform,uv_offset,NULL,0);
+}
+void ssx3_native_mesh_strip_draw_sample(struct ssx3_mesh_strip_drawable *drawable,int16_t texture_selector,
+ const float transform[16],const float *uv_offset,const float (*sample)[3],uint32_t count)
 {
  if (drawable->swap_pending) {
   drawable->selection=drawable->selection==0;
@@ -149,7 +157,7 @@ void ssx3_native_mesh_strip_draw(struct ssx3_mesh_strip_drawable *drawable,
   .texture_selector=texture_selector,.index_count=drawable->index_count,
   .indices=drawable->indices,.index_owner=drawable->index_owner,
   .transform=transform,.uv_offset=uv_offset,.group_id=drawable->group_id,
-  .selection=drawable->selection};
+  .selection=drawable->selection,.sample=sample,.sample_count=count};
  ssx3_native_produce_mesh_strip(r,&r->owner->commands,&input);
 }
 

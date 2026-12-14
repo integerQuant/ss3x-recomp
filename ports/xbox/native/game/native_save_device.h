@@ -1,13 +1,17 @@
 #ifndef SSX3_NATIVE_SAVE_DEVICE_H
 #define SSX3_NATIVE_SAVE_DEVICE_H
+#include "host_directory.h"
 #include <stdint.h>
 #include <stddef.h>
 struct ssx3_native_save_device;
 /* Duplicates an available directory capability; -1 means no mounted device.
  * The owner and its 64 KiB buffer live until close. */
-int ssx3_native_save_device_open(struct ssx3_native_save_device **,int save_dir_fd);
+int ssx3_native_save_device_open(struct ssx3_native_save_device **,ssx3_host_directory save_dir_fd);
 /* Operations are serialized by the owning actor. Close requires a terminal
  * operation or a prior cancellation and then joins the worker. */
+int ssx3_native_save_device_local(const struct ssx3_native_save_device *);
+int ssx3_native_save_device_set_replays(struct ssx3_native_save_device *,int);
+int ssx3_native_save_device_require_integrity(const struct ssx3_native_save_device *);
 int ssx3_native_save_device_close(struct ssx3_native_save_device **);
 /* True while an actual admitted operation remains owned through retirement. */
 int ssx3_native_save_device_busy(const struct ssx3_native_save_device *);
@@ -32,12 +36,13 @@ int ssx3_native_save_device_inspect(struct ssx3_native_save_device *,const char 
 typedef int (*ssx3_native_save_inspected_profile_fn)(void *,const uint16_t *,const char *,const struct ssx3_native_save_entry_files *);
 /* Names and facts are borrowed for each callback, in actual enumeration order. */
 int ssx3_native_save_device_enumerate_inspected(struct ssx3_native_save_device *,ssx3_native_save_inspected_profile_fn,void *);
+int ssx3_native_save_device_folder_url(struct ssx3_native_save_device *,char *,size_t);
 int ssx3_native_save_device_capacity(struct ssx3_native_save_device *,uint64_t *,uint64_t *);
 /* Copies the authentic title signature key; never infer one from absence. */
 int ssx3_native_save_device_set_signature_key(struct ssx3_native_save_device *,const unsigned char key[16]);
 enum ssx3_native_save_direction { SSX3_SAVE_LOAD_DATA, SSX3_SAVE_STORE_DATA };
 struct ssx3_native_save_retirement {int completed,operation_error,cleanup_error;};
-struct ssx3_native_save_result { int native_error,progress_error; unsigned short_io,signature_checked,signature_valid,consumer_cancelled; size_t header_bytes,payload_bytes; };
+struct ssx3_native_save_result { int native_error,progress_error; unsigned short_io,signature_checked,signature_valid,consumer_cancelled,published; size_t header_bytes,payload_bytes; };
 /* Each callback borrows one immutable, actually admitted completed range.
  * Read output and context remain live until retirement. The worker waits for
  * delivery before its next admission or signature check. Return an errno to stop
@@ -76,6 +81,9 @@ int ssx3_native_save_device_poll(struct ssx3_native_save_device *,int *done,stru
 int ssx3_native_save_device_retire(struct ssx3_native_save_device *,struct ssx3_native_save_result *);
 /* Original 11F760 wraps the input addition in 32 bits. */
 int32_t ssx3_native_save_required_blocks(int32_t payload_bytes);
+uint64_t ssx3_native_save_available_blocks(uint64_t unit_bytes,uint64_t units);
+uint64_t ssx3_native_save_staging_blocks(int32_t payload_bytes,uint64_t previous_bytes,unsigned backups);
+int ssx3_native_save_device_write_blocks(struct ssx3_native_save_device *,const uint16_t *,int32_t,uint64_t *);
 /* Derive the original 12-character save directory from a NUL-terminated
  * UTF-16 profile name. The name remains owned by the caller. */
 void ssx3_native_save_directory_name(const uint16_t *name,char result[13]);

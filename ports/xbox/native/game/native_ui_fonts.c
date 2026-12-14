@@ -1,3 +1,4 @@
+#include "host_art.h"
 #include "native_ui_fonts.h"
 #include "native_fe_ui_context.h"
 #include <errno.h>
@@ -22,14 +23,20 @@ int ssx3_ui_fonts_load(struct ssx3_ui_fonts *fonts,struct ssx3_renderer *rendere
    * with the next registered slot. Consumers observe that real absent font. */
   if(!entry->pending){entry->font=NULL;++fonts->load_cursor;continue;}
   ssx3_native_font_resource_initialize(entry->pending);
-  if(!ssx3_ui_lui_file_load(&entry->file,channel,entry->path,*priority)){
+  const char *key=fonts->load_cursor?"hudfont":"fefont";
+  unsigned char *custom=NULL;size_t custom_size=0;
+  int art=ssx3_host_art_read("fonts",key,"ffn",&custom,&custom_size);
+  if(art&&art!=ENOENT){*error=art;return 0;}
+  if(!custom&&!ssx3_ui_lui_file_load(&entry->file,channel,entry->path,*priority)){
    *error=entry->file.result.native_error?entry->file.result.native_error:EIO;return 0;
   }
-  if(!ssx3_native_font_resource_load(renderer,entry->pending,entry->file.bytes,entry->file.size,&entry->outcome)){
+  int ok=ssx3_native_font_resource_load(renderer,entry->pending,key,custom?custom:entry->file.bytes,custom?custom_size:entry->file.size,&entry->outcome);
+  free(custom);
+  if(!ok){
    /* The complete native texture outcome remains in the entry. */
    *error=EIO;return 0;
   }
-  if(!ssx3_ui_file_close(&entry->file,channel,*priority)){
+  if(art==ENOENT&&!ssx3_ui_file_close(&entry->file,channel,*priority)){
    *error=entry->file.result.native_error?entry->file.result.native_error:EIO;return 0;
   }
   entry->font=entry->pending;entry->pending=NULL;++fonts->load_cursor;

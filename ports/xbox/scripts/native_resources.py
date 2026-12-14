@@ -78,13 +78,16 @@ class NativeResourceMonitor:
             self.summary['error'] = str(error)
             self.stop_event.set()
 
-    def start(self):
-        self.write({'kind': 'resource_schema', 'version': 1, 'pid': self.pid,
+    def schema(self):
+        return {'kind': 'resource_schema', 'version': 1, 'pid': self.pid,
                     'binary': self.binary, 'interval_s': 0.5,
-                    'scope': 'command PID while its executable matches the title',
+                    'scope': 'command PID while its executable matches the selected target',
                     'gpu_scope': 'deduplicated DRM clients; optional driver fields',
                     'memory_note': 'RSS/GPU regions and shared client buffers may overlap; do not sum them',
-                    'timing_note': 'interval CPU/engine activity, not per-frame duration'})
+                    'timing_note': 'interval CPU/engine activity, not per-frame duration'}
+
+    def start(self):
+        self.write(self.schema())
         try:
             self.thread = threading.Thread(target=self.run, daemon=True)
             self.thread.start()
