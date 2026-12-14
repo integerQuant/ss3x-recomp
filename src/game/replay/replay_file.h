@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_REPLAY_FILE_H
 #define SSX3_NATIVE_REPLAY_FILE_H
-#include "audio/sound_cancel_outcome.h"
+#include "audio/process/sound_cancel_outcome.h"
 #include <stddef.h>
 #include <stdint.h>
 enum {SSX3_REPLAY_LEGACY_BYTES=0x80000,SSX3_REPLAY_MIB=0x100000,SSX3_REPLAY_MAX_BYTES=8*SSX3_REPLAY_MIB};

@@ -4,12 +4,12 @@
 #include "physics/player_course_trigger_record.h"
 #include "physics/player_course_trigger_query.h"
 #include "physics/player_course_trigger_shape.h"
-#include "player/player_owner.h"
-#include "gameplay/gameplay_world.h"
+#include "player/state/owner.h"
+#include "gameplay/world/world.h"
 #include "services/game_process_context.h"
-#include "gameplay/gameplay_owner.h"
-#include "gameplay/game_view_layout.h"
-#include "gameplay/game_view_controller.h"
+#include "gameplay/session/owner.h"
+#include "gameplay/views/layout.h"
+#include "gameplay/views/controller.h"
 #include <errno.h>
 #include <limits.h>
 #include <stdint.h>

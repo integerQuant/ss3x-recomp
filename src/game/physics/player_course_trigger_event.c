@@ -1,10 +1,10 @@
 #include "physics/player_course_trigger_event.h"
 #include "physics/player_course_trigger_data.h"
-#include "player/player_owner.h"
-#include "player/player_manager.h"
-#include "gameplay/gameplay_owner.h"
-#include "gameplay/game_view_layout.h"
-#include "gameplay/game_view_controller.h"
+#include "player/state/owner.h"
+#include "player/manager/manager.h"
+#include "gameplay/session/owner.h"
+#include "gameplay/views/layout.h"
+#include "gameplay/views/controller.h"
 #include "services/renderer_numeric.h"
 #include <errno.h>
 #include <stdio.h>

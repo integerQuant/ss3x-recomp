@@ -1,8 +1,8 @@
 #ifndef SSX3_NATIVE_PLAYER_LOAD_PREFIX_H
 #define SSX3_NATIVE_PLAYER_LOAD_PREFIX_H
-#include "player/player_initial_animation.h"
-#include "player/player_initial_pose.h"
-#include "player/player_pose_binding.h"
+#include "player/animation/initial_animation.h"
+#include "player/animation/initial_pose.h"
+#include "player/animation/pose_binding.h"
 #include <stdint.h>
 struct ssx3_player;
 struct ssx3_player_motion;

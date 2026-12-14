@@ -1,4 +1,4 @@
-#include "audio/world_audio_triggers.h"
+#include "audio/world/triggers.h"
 /* Explicit 77 is a component input, not an authored collision delivery. The
  * definition, object, GameModule, Player and Sound are all the loaded owners. */
 static int player_collision_special77_probe(struct player_speech_fixture *f,

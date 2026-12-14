@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_REPLAY_RESTORE_H
 #define SSX3_NATIVE_REPLAY_RESTORE_H
-#include "audio/sound_cancel_outcome.h"
+#include "audio/process/sound_cancel_outcome.h"
 #include "replay/gameplay_module_replay.h"
 #include "services/actor.h"
 #include "grid/avalanche_snapshot.h"

@@ -1,4 +1,4 @@
-#include "player/player_danger.h"
+#include "player/state/danger.h"
 #include "grid/grid_basic_owner.h"
 #include "grid/grid_dynamic_object_pool.h"
 #include "grid/grid_actor_binding.h"

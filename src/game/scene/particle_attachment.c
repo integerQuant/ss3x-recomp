@@ -1,5 +1,5 @@
 #include "scene/particle_attachment.h"
-#include "frontend/menu_particles.h"
+#include "frontend/scenes/particles.h"
 #include "services/renderer_numeric.h"
 #include <string.h>
 
@@ -33,7 +33,7 @@ int ssx3_menu_particle_attachment_vector(struct ssx3_menu_particle_collection *l
  return 1;
 }
 
-#include "frontend/menu_mesh_scene.h"
+#include "frontend/scenes/mesh_scene.h"
 #include <xmmintrin.h>
 /* Source adds position as the SSE destination and transformed offset as the
  * source; preserve operand order for NaN payload and exception behavior. */

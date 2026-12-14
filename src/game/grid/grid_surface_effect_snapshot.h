@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_GRID_SURFACE_EFFECT_SNAPSHOT_H
 #define SSX3_NATIVE_GRID_SURFACE_EFFECT_SNAPSHOT_H
-#include "audio/sound_cancel_outcome.h"
+#include "audio/process/sound_cancel_outcome.h"
 #include <stddef.h>
 struct ssx3_surface_effect_manager;
 struct ssx3_replay_frame;

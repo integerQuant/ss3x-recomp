@@ -1,14 +1,14 @@
-#include "player/player_owner.h"
-#include "player/player_reset.h"
-#include "player/player_step_time.h"
-#include "player/player_transition.h"
+#include "player/state/owner.h"
+#include "player/state/reset.h"
+#include "player/physics/step_time.h"
+#include "player/state/transition.h"
 #include "physics/player_ground_frame.h"
 #include "services/renderer_numeric.h"
 #include "scripts/action_math.h"
 #include <errno.h>
 
 
-#include "player/player_initial_animation.h"
+#include "player/animation/initial_animation.h"
 #include "rendering/renderer_owner.h"
 /* 3C060: the real stance switch also folds the current spin and installs
  * authored selection 0x120. Keep FRNDINT's floating result and parity test. */
@@ -28,17 +28,17 @@ static int rotation_reverse_stance(struct ssx3_player *p,const struct ssx3_playe
  if(!e)*taken=1;return e;
 }
 
-#include "player/player_lifecycle.h"
-#include "player/player_process.h"
-#include "player/player_service_scale.h"
-#include "player/player_animation_sound.h"
-#include "gameplay/rider_metrics_scores.h"
-#include "frontend/menu_animation_owner.h"
-#include "player/animation_process.h"
+#include "player/state/lifecycle.h"
+#include "player/state/process.h"
+#include "player/state/service_scale.h"
+#include "player/animation/sound.h"
+#include "gameplay/metrics/scores.h"
+#include "frontend/animation/owner.h"
+#include "player/animation/process.h"
 #include "services/game_services.h"
-#include "gameplay/gameplay_owner.h"
+#include "gameplay/session/owner.h"
 #include "services/game_process_context.h"
-#include "audio/sound_player_special.h"
+#include "audio/gameplay/sound_player_special.h"
 #include <string.h>
 
 static int air_select(struct ssx3_player *p,const struct ssx3_player_reset_services *s,uint32_t choice,uint8_t restart)

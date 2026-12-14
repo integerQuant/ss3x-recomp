@@ -1,7 +1,7 @@
 #include "scripts/script_sound_effects.h"
-#include "audio/audio_voice_pool.h"
-#include "audio/audio_bank_notify.h"
-#include "frontend/ui_file.h"
+#include "audio/mixer/voice_pool.h"
+#include "audio/banks/bank_notify.h"
+#include "frontend/ui/file.h"
 #include <errno.h>
 #include <stdint.h>
 #include <stdlib.h>

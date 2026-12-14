@@ -1,10 +1,10 @@
 #include "scripts/player_script_refresh.h"
 #include "scripts/player_script.h"
-#include "player/player_owner.h"
-#include "player/player_bounds.h"
+#include "player/state/owner.h"
+#include "player/physics/bounds.h"
 #include "physics/player_collision.h"
-#include "frontend/menu_scene_lifetime.h"
-#include "frontend/menu_mesh_scene.h"
+#include "frontend/scenes/scene_lifetime.h"
+#include "frontend/scenes/mesh_scene.h"
 #include <errno.h>
 int ssx3_player_script_refresh_bounds(struct ssx3_player_script *o)
 {

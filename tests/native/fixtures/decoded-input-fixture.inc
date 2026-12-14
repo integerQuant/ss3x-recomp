@@ -2,7 +2,7 @@
 #include "replay/player_causal_replay.h"
 #include "replay/replay_timing.h"
 #include "input/input_delivery.h"
-#include "frontend/ui_input.h"
+#include "frontend/ui/input.h"
 #include "services/fixed_clock.h"
 #define DI_CHECK(x) do {if(!(x)){fprintf(stderr,"DECODED_INPUT_FAILURE line=%d: %s\n",__LINE__,#x);exit(1);}} while(0)
 static int decoded_fixture_register(void *context,struct ssx3_native_input_timeline **timeline,struct ssx3_native_input_reader *reader)

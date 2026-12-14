@@ -117,7 +117,7 @@ physics completion. An unpublished owner declines borrowing. A held snapshot
 retains its private origin/data across later publications and owner close; a new
 owner cannot accept an older lifetime's snapshot.
 
-The actual [Player transaction](../../src/game/player/player_step_inputs.c)
+The actual [Player transaction](../../src/game/player/physics/step_inputs.c)
 borrows the selected roster's Source snapshots before committing its step. It
 validates controller, port, action map and origin. The Human packet reader uses
 the frozen controls at its actual input index, retaining the existing submode

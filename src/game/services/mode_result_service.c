@@ -1,11 +1,11 @@
 #include "services/mode_result_service.h"
 #include "services/mode_result_records.h"
-#include "frontend/character_process.h"
+#include "frontend/riders/character_process.h"
 #include "services/game_services.h"
 #include "services/game_services_data.h"
 #include "services/game_mode_selection.h"
-#include "frontend/frontend_rules.h"
-#include "frontend/frontend_map.h"
+#include "frontend/menus/rules.h"
+#include "frontend/mountain/map.h"
 #include "services/renderer_numeric.h"
 #include <errno.h>
 #include <stdio.h>
@@ -75,7 +75,7 @@ int ssx3_mode_result_submit(struct ssx3_game_services_owner *services,struct ssx
 #include "services/mode_rival_notice.h"
 #include "services/mode_pending_notice.h"
 #include "services/mode_progress_notice.h"
-#include "gameplay/rider_award_apply.h"
+#include "gameplay/awards/apply.h"
 #include "replay/replay_owner.h"
 /* 50110, exact authored 2F3B7A signed words; -1 is source no-threshold. */
 static int32_t award_threshold(const struct ssx3_frontend_map_catalog *catalog,int course,int event)

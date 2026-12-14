@@ -15,7 +15,7 @@
 #include "rendering/quad_batch_producer.h"
 #include "scene/wrapped_points_producer.h"
 #include "scene/mesh_producer.h"
-#include "player/animated_points_producer.h"
+#include "player/presentation/animated_points_producer.h"
 #include "scene/weather_producer.h"
 #include "scene/mesh_strip_producer.h"
 #include <stdlib.h>

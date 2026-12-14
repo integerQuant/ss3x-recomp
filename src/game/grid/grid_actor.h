@@ -1,7 +1,7 @@
 #ifndef SSX3_NATIVE_GRID_ACTOR_H
 #define SSX3_NATIVE_GRID_ACTOR_H
 #include "grid/grid_sections.h"
-#include "frontend/ui_file.h"
+#include "frontend/ui/file.h"
 #include "grid/grid_backend.h"
 struct ssx3_native_grid_actor {
  struct ssx3_render_world *process;

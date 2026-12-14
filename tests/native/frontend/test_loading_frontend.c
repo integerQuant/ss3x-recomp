@@ -1,6 +1,6 @@
-#include "frontend/loading_frontend.h"
+#include "frontend/loading/frontend.h"
 #include "services/startup_states.h"
-#include "frontend/first_state_owner.h"
+#include "frontend/startup/owner.h"
 #include "services/game_process_context.h"
 #include "services/process_startup.h"
 #include "services/execution_manager.h"

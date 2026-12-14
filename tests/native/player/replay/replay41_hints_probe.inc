@@ -1,5 +1,5 @@
 #include "replay/player_replay_hints.h"
-#include "gameplay/gameplay_world.h"
+#include "gameplay/world/world.h"
 #include "rendering/renderer_grid_cache.h"
 #include "scene/scene_spatial_classify.h"
 #include "physics/player_placement_shape.h"

@@ -6,12 +6,12 @@
 #include "grid/grid_dynamic_object_pool.h"
 #include "grid/grid_object.h"
 #include "services/game_process_context.h"
-#include "frontend/first_state_owner.h"
+#include "frontend/startup/owner.h"
 #include "services/game_music.h"
-#include "gameplay/gameplay_owner.h"
+#include "gameplay/session/owner.h"
 #include "grid/grid_surface_effect_manager.h"
-#include "audio/sound_process.h"
-#include "audio/sound_object_records.h"
+#include "audio/process/sound_process.h"
+#include "audio/world/sound_object_records.h"
 #include <stdio.h>
 #include <errno.h>
 #include <stdlib.h>

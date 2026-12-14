@@ -1,8 +1,8 @@
 #include "scripts/player_script_visibility.h"
 #include "scripts/player_script.h"
-#include "player/player_owner.h"
-#include "frontend/menu_animation_owner.h"
-#include "frontend/menu_scene_lifetime.h"
+#include "player/state/owner.h"
+#include "frontend/animation/owner.h"
+#include "frontend/scenes/scene_lifetime.h"
 #include <errno.h>
 /* 25565..255B9: consume the real channel-two modifier, and update the
  * actual scene group before changing its active/new event bits. */

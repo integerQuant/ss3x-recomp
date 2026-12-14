@@ -158,6 +158,6 @@ the previous origin.
 [Endpoint notifications](https://learn.microsoft.com/en-us/windows/win32/api/mmdeviceapi/nf-mmdeviceapi-immdeviceenumerator-registerendpointnotificationcallback)
 wake the owner to check the default output. Device loss outside a write
 allows bounded reopen attempts. Close unregisters notifications and joins
-the worker. The [game audio thread](../../src/game/audio/audio_thread.c)
+the worker. The [game audio thread](../../src/game/audio/device/thread.c)
 keeps its 10 ms schedule and records priority failures separately.
 See [device checks](Windows%20deployment.md#audio-output) for qualification limits.

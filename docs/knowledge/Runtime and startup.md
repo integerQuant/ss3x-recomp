@@ -24,24 +24,24 @@ motion/HUD and course-transition acceptance is still blocked by Replay behavior.
 
 ## Frontend audio
 
-The [sound process](../../src/game/audio/sound_process.c) reads the
+The [sound process](../../src/game/audio/process/sound_process.c) reads the
 frontend bank list and loads each file into slot zero through the
-[effect loader](../../src/game/audio/sound_loader.c). The
+[effect loader](../../src/game/audio/banks/sound_loader.c). The
 [bank registry](../../src/game/scripts/script_sound_bank.c)
-decodes [instrument ranges](../../src/game/audio/audio_instrument_ranges.h)
-from retained bank bytes. The [voice pool](../../src/game/audio/audio_voice_pool.c)
+decodes [instrument ranges](../../src/game/audio/banks/instrument_ranges.h)
+from retained bank bytes. The [voice pool](../../src/game/audio/mixer/voice_pool.c)
 owns the voices and per-channel rate stages until playback ends or is cancelled.
 First-state shutdown releases the configuration and resets the bank cursor.
 
 ## Audio output
 
-The [device](../../src/game/audio/sound_device.c) prepares the
-actor and attaches its buffers before publication. The [audio layer](../../src/game/audio/audio_layer.c)
-uses the shared pitch table. The [output ring](../../src/game/audio/audio_output_ring.c)
-renders through the actor. The [stream registry](../../src/game/audio/audio_stream_registry.c)
+The [device](../../src/game/audio/device/sound_device.c) prepares the
+actor and attaches its buffers before publication. The [audio layer](../../src/game/audio/mixer/layer.c)
+uses the shared pitch table. The [output ring](../../src/game/audio/device/output_ring.c)
+renders through the actor. The [stream registry](../../src/game/audio/streams/stream_registry.c)
 starts the voice and stops it before closing the stream. It tracks incomplete
-work separately from operation and cleanup errors. The [audio thread](../../src/game/audio/audio_thread.c)
-supplies the write cursor and the [rate stages](../../src/game/audio/music_rate.c)
+work separately from operation and cleanup errors. The [audio thread](../../src/game/audio/device/thread.c)
+supplies the write cursor and the [rate stages](../../src/game/audio/music/rate.c)
 pull decoded samples from the stream.
 
 ## GameModule retirement
@@ -74,9 +74,9 @@ The UI, picture/provider, texture, sound and worker owners retire before reuse.
 Normal/saved return construction, cancellation and reentry remain unqualified
 through the actual title path.
 
-Code: [game loading](../../src/game/frontend/loading_game.c),
-[frontend return loading](../../src/game/frontend/loading_frontend.c) and
-[return statistics](../../src/game/frontend/loading_return_context.c).
+Code: [game loading](../../src/game/frontend/loading/game.c),
+[frontend return loading](../../src/game/frontend/loading/frontend.c) and
+[return statistics](../../src/game/frontend/loading/return_context.c).
 
 ## Host boundaries
 
@@ -102,6 +102,6 @@ Trace construction and configuration through every required consumer, then
 partial failure, cancellation, shutdown and reuse. Shared clocks and callbacks
 must preserve original synchronization. A pending resource is not completion.
 
-Code: [process context](../../src/game/services/game_process_context.c), [rider process](../../src/game/player/player_process.c),
+Code: [process context](../../src/game/services/game_process_context.c), [rider process](../../src/game/player/state/process.c),
 [title entry](../../src/game/services/title_main.c), [title lifecycle](../../src/game/services/title_entry.c), and shared native backends.
 Build/launch commands: [native reference](../build.md).

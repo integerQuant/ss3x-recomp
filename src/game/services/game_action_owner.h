@@ -1,7 +1,7 @@
 #ifndef SSX3_NATIVE_GAME_ACTION_OWNER_H
 #define SSX3_NATIVE_GAME_ACTION_OWNER_H
 #include "scripts/action_binding.h"
-#include "frontend/ui_input.h"
+#include "frontend/ui/input.h"
 #include "input/process_input.h"
 /* E1C30 creates control storage; E22B3 loads both bindings; E22E2 then
  * connects four wrappers to that earlier storage and the first binding. */

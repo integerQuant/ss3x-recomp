@@ -1,7 +1,7 @@
 #ifndef SSX3_NATIVE_PLAYER_SCRIPT_MARKER_SCENE_H
 #define SSX3_NATIVE_PLAYER_SCRIPT_MARKER_SCENE_H
 #include "scene/world_resource_slots.h"
-#include "player/player_script_markers.h"
+#include "player/state/script_markers.h"
 struct ssx3_player_track_identifiers;
 struct ssx3_player_script_marker_load {
  struct ssx3_world_resource_pending pending;

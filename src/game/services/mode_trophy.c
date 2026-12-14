@@ -1,7 +1,7 @@
 #include "services/mode_trophy.h"
-#include "gameplay/rider_award_apply.h"
-#include "gameplay/rider_award_results.h"
-#include "frontend/character_process.h"
+#include "gameplay/awards/apply.h"
+#include "gameplay/awards/results.h"
+#include "frontend/riders/character_process.h"
 #include "services/game_services.h"
 #include "services/game_random.h"
 #include <errno.h>

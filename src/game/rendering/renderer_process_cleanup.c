@@ -5,7 +5,7 @@
 #include "rendering/texture_table.h"
 #include "rendering/buffer_group_storage.h"
 #include "scene/mesh_secondary_pool.h"
-#include "player/animated_variant_pool.h"
+#include "player/presentation/animated_variant_pool.h"
 #include "rendering/sphere.h"
 /* The original owning lifecycle calls destruction after its real actor and
  * command readers stop. The host leases have explicit, retryable releases. */

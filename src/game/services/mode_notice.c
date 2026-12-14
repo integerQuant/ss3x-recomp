@@ -1,9 +1,9 @@
 #include "services/mode_notice.h"
-#include "frontend/character_settings.h"
+#include "frontend/riders/character_settings.h"
 #include "services/game_random.h"
-#include "gameplay/rider_award_notices.h"
-#include "frontend/ui_context_lookup.h"
-#include "frontend/fe_ui_context.h"
+#include "gameplay/awards/notices.h"
+#include "frontend/ui/context_lookup.h"
+#include "frontend/ui/first_state_context.h"
 #include <errno.h>
 #include <string.h>
 /* Authored descriptor modes/groups reconstructed by executing original

@@ -5,7 +5,7 @@
 #include "platform/common/thread.h"
 #include "services/grid_capacity.h"
 #include "services/renderer_numeric.h"
-#include "audio/sound_effect_convert_internal.h"
+#include "audio/effects/sound_effect_convert_internal.h"
 #include <errno.h>
 #include <fenv.h>
 #include <pthread.h>

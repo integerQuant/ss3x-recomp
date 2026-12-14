@@ -10,10 +10,10 @@
 #include "rendering/texture_registry.h"
 #include "rendering/deferred_owner.h"
 #include "scene/patch_tile_registry.h"
-#include "frontend/menu_particles.h"
+#include "frontend/scenes/particles.h"
 #include "scene/particle_noise.h"
-#include "player/player_effect_process.h"
-#include "player/player_effects.h"
+#include "player/effects/effect_process.h"
+#include "player/effects/effects.h"
 #include "scene/patch_warp.h"
 #include <pthread.h>
 

@@ -1,17 +1,17 @@
 #include "replay/replay_snapshot.h"
 #include "replay/replay_frames.h"
 #include "replay/gameplay_module_replay.h"
-#include "gameplay/gameplay_owner.h"
+#include "gameplay/session/owner.h"
 #include "replay/replay_restore.h"
 #include "services/actor.h"
 #include "services/process_callbacks.h"
 #include "rendering/gameplay_actor_registry.h"
-#include "gameplay/gameplay_world.h"
+#include "gameplay/world/world.h"
 #include "services/game_process_context.h"
-#include "frontend/first_state_owner.h"
+#include "frontend/startup/owner.h"
 #include "services/game_services.h"
-#include "player/player_manager.h"
-#include "player/player_focus.h"
+#include "player/manager/manager.h"
+#include "player/state/focus.h"
 #include "replay/player_manager_replay.h"
 #include "grid/avalanche_snapshot.h"
 #include "rendering/grid_crowd2d.h"
@@ -66,14 +66,14 @@ int ssx3_replay_snapshot_write(struct ssx3_native_gameplay_state *g,struct ssx3_
 int ssx3_replay_snapshot_split(struct ssx3_native_gameplay_state *g,struct ssx3_replay_frame *f,uint32_t *split)
 {return split?snapshot(g,f,split):EINVAL;}
 
-#include "player/player_owner.h"
+#include "player/state/owner.h"
 #include "physics/player_nearby_query.h"
 #include "scene/scene_spatial_query.h"
-#include "frontend/menu_scene_lifetime.h"
-#include "frontend/menu_mesh_scene.h"
-#include "gameplay/game_view_layout.h"
-#include "gameplay/game_view.h"
-#include "gameplay/game_view_controller.h"
+#include "frontend/scenes/scene_lifetime.h"
+#include "frontend/scenes/mesh_scene.h"
+#include "gameplay/views/layout.h"
+#include "gameplay/views/view.h"
+#include "gameplay/views/controller.h"
 #include <string.h>
 int ssx3_replay_snapshot_refresh(struct ssx3_replay_snapshot_refresh *o,struct ssx3_native_gameplay_state *g,int *done)
 {

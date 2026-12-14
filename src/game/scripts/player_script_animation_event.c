@@ -1,19 +1,19 @@
 #include "scripts/player_script_animation_event.h"
 #include "scripts/player_script.h"
-#include "player/player_owner.h"
-#include "player/player_service_scale.h"
-#include "player/player_transform.h"
-#include "frontend/menu_animation_owner.h"
-#include "player/animation_process.h"
-#include "frontend/menu_animation_select.h"
-#include "frontend/menu_animation_evaluate.h"
+#include "player/state/owner.h"
+#include "player/state/service_scale.h"
+#include "player/physics/transform.h"
+#include "frontend/animation/owner.h"
+#include "player/animation/process.h"
+#include "frontend/animation/select.h"
+#include "frontend/animation/evaluate.h"
 #include "scripts/script_event_value.h"
 #include "services/renderer_numeric.h"
 #include <errno.h>
 #include <string.h>
 #include <xmmintrin.h>
 struct ssx3_animation_process;struct ssx3_game_mode_selection;
-#include "player/player_animation_ops.h"
+#include "player/animation/ops.h"
 
 /* 25091..25302, for one actual due local-zero event. The caller admits its
  * three metadata bytes and real scene/process owners before entering. Every

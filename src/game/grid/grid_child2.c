@@ -4,7 +4,7 @@
 #include "grid/grid_class4_owner.h"
 #include "grid/grid_object.h"
 #include "services/game_process_context.h"
-#include "frontend/menu_particles.h"
+#include "frontend/scenes/particles.h"
 #include "rendering/renderer_internal.h"
 #include "rendering/renderer_owner.h"
 #include "services/renderer_numeric.h"

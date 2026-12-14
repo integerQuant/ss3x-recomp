@@ -1,10 +1,10 @@
 #include "grid/avalanche_snapshot.h"
 #include "grid/avalanche_owner.h"
 #include "grid/avalanche_sound.h"
-#include "audio/sound_process.h"
-#include "gameplay/gameplay_owner.h"
-#include "gameplay/gameplay_world.h"
-#include "player/player_manager.h"
+#include "audio/process/sound_process.h"
+#include "gameplay/session/owner.h"
+#include "gameplay/world/world.h"
+#include "player/manager/manager.h"
 #include <limits.h>
 #include "services/renderer_numeric.h"
 #include <errno.h>

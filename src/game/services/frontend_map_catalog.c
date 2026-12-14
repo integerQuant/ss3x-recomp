@@ -1,5 +1,5 @@
 #include "media/title_data.h"
-#include "frontend/frontend_map.h"
+#include "frontend/mountain/map.h"
 #include <errno.h>
 #include <string.h>
 #include <stdio.h>

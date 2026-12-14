@@ -2,7 +2,7 @@
 #define SSX3_NATIVE_SAVE_CONTEXT_BASE_H
 #include <stddef.h>
 #include <stdint.h>
-#include "frontend/fe_ui_context.h"
+#include "frontend/ui/first_state_context.h"
 #include "services/autoload_popup.h"
 #include "services/autoload_restore.h"
 #include "services/autoload_state_stream.h"

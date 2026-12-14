@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_GAMEPLAY_SCENE_DRAW_H
 #define SSX3_NATIVE_GAMEPLAY_SCENE_DRAW_H
-#include "audio/sound_cancel_outcome.h"
+#include "audio/process/sound_cancel_outcome.h"
 #include <stdint.h>
 #include <stddef.h>
 enum { SSX3_GAMEPLAY_PRESENT_HZ=180 };

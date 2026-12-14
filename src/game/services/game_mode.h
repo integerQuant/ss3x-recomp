@@ -3,9 +3,9 @@
 #include <stdint.h>
 #include "services/game_score_defaults.h"
 #include "services/game_mode_selection.h"
-#include "frontend/frontend_map.h"
+#include "frontend/mountain/map.h"
 #include "services/game_random.h"
-#include "audio/sound_cancel_outcome.h"
+#include "audio/process/sound_cancel_outcome.h"
 /* Construction, common reset, singleton publication and destruction are represented.
  * Handler methods and their data must be added from their real consumers
  * before this owner can be used for game-mode selection. */

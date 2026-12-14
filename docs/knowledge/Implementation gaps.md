@@ -25,15 +25,15 @@ translates the stored value before calling the controller.
 
 A [trigger](../../src/game/physics/player_course_trigger.c) requires
 an eligible local rider with view and animation events enabled to enter the
-volume. A [controller override](../../src/game/gameplay/game_view_controller.c)
-can defer the request. The [camera factory](../../src/game/gameplay/game_view_algorithm.c)
+volume. A [controller override](../../src/game/gameplay/views/controller.c)
+can defer the request. The [camera factory](../../src/game/gameplay/views/algorithm.c)
 resolves all four requests, including the stored value 4 that maps to Idle.
 Event types 1 and 2 have their own camera implementation. Returning to the
 preferred camera and the [Snow Jam selection zero](Known%20behavior.md#snow-jam-automatic-replay-camera)
 remain separate paths.
 
 The Xbox table includes another 18 chase selections. All 22 now have
-[process settings](../../src/game/gameplay/game_view_process.c) and
+[process settings](../../src/game/gameplay/views/process.c) and
 use the existing target, blend, retirement and retargeting logic.
 
 | Selections | Motion |
@@ -112,7 +112,7 @@ the branch and the caller that receives the result.
   can still succeed. [Timed Autoload](Replay.md#timed-file-publication)
   now checks the saved riders and every checkpoint before applying state.
   The end-to-end load and return still need qualification.
-- The [gameplay scheduler](../../src/game/gameplay/gameplay_schedule.c)
+- The [gameplay scheduler](../../src/game/gameplay/session/schedule.c)
   converts several busy results to `ENOTSUP` when handing off a frame. Identify
   which operation was busy before changing input, contact or actor handling.
 - [Avalanche registration](../../src/game/grid/avalanche_definition.c)
@@ -123,7 +123,7 @@ the branch and the caller that receives the result.
 
 Two saved failures reported error 95 at different stages.
 
-- **Tick 3,440.** The [input pass](../../src/game/player/player_manager_state3_input.c)
+- **Tick 3,440.** The [input pass](../../src/game/player/manager/state3_input.c)
   had reached the second rider in a six-rider race. With one human, that is
   the first computer rider. The frame was active, the computer class supplied
   its reader and the constructor's initial submode had no identified writer
@@ -146,10 +146,10 @@ cannot explain either stop with those paths intact.
 
 ### Audio and course transitions
 
-The [voice selector](../../src/game/audio/audio_event.c) chooses
+The [voice selector](../../src/game/audio/process/event.c) chooses
 software voices under the production capabilities for all 612 layers inspected
 in 118 numbered script banks and 136 loose or archived audio banks. None had
-the [unsupported modulation tags](../../src/game/audio/audio_instrument_ranges.c).
+the [unsupported modulation tags](../../src/game/audio/banks/instrument_ranges.c).
 The [high-pass cutoff](Known%20behavior.md#software-voice-high-pass-filter)
 defaults to zero. Establish whether any shipped event requests the filter.
 The separate send value defaults to 127.
@@ -157,15 +157,15 @@ The separate send value defaults to 127.
 All 8,791 stream offsets in the 294 nested speech headers match the
 corresponding audio entries. Every bank ends at the declared file size.
 The streams use codec 4 at 22,050 Hz, with 8,399 mono and 392 stereo
-headers. None requests [unsupported channel arrays](../../src/game/audio/music_header.c).
+headers. None requests [unsupported channel arrays](../../src/game/audio/music/header.c).
 Live event choice and playback still need qualification.
 
-The [course dispatcher](../../src/game/gameplay/gameplay_state_transition.c)
+The [course dispatcher](../../src/game/gameplay/states/state_transition.c)
 has checks for phases other than 10, but the identified native writers only
 start phase 10. The event and challenge selectors never choose handler 3.
-The [finish overlay](../../src/game/gameplay/gameplay_finishov.c)
+The [finish overlay](../../src/game/gameplay/ui/finishov.c)
 can name State 8 from States 6 and 7. Its ordinary State 5 request first
-marks the primary contexts for retirement. The [UI update](../../src/game/frontend/ui_update.c)
+marks the primary contexts for retirement. The [UI update](../../src/game/frontend/ui/update.c)
 only sends input to active contexts. The automatic advance path uses
 Screen9. A second request would need another producer or a restored overlay.
 
@@ -196,9 +196,9 @@ reader runs out of input before dispatching the empty record.
 The [AI path selector](../../src/game/physics/ai_paths.c) accepts
 variant 2 at stations for points challenges except event 11. Blue Base,
 Yellow Mid and Black Top stations have empty variant 2 records. Loading one
-with that selection would return error 95. The [map](../../src/game/frontend/frontend_map_ui.c)
-and [challenge choices](../../src/game/gameplay/gameplay_choice.c)
-start these events on courses 14–16. Their [initial requests](../../src/game/gameplay/course_requests.c)
+with that selection would return error 95. The [map](../../src/game/frontend/mountain/map_ui.c)
+and [challenge choices](../../src/game/gameplay/ui/choice.c)
+start these events on courses 14–16. Their [initial requests](../../src/game/gameplay/course/course_requests.c)
 exclude those stations. A later station load with the selection still active
 remains unproven. The Xbox reader consumes a version word and path counts
 immediately. An empty record has no decoded graph to publish.
@@ -236,11 +236,11 @@ reachability, computed values or coverage of other program sources.
   another in its mesh. Keep the [morph guard](../../src/game/scene/mesh_morph_asset.c)
   and require actual asset evidence for additional actor or material variants.
 - **Frontend.** Five LUI bundles contained 98 screen entries, 7,039 nodes and
-  16,200 action commands. The [screen decoder](../../src/game/frontend/ui_screen.c)
-  covers the observed node kinds. The only skipped [action](../../src/game/frontend/ui_actions.c)
+  16,200 action commands. The [screen decoder](../../src/game/frontend/ui/screen.c)
+  covers the observed node kinds. The only skipped [action](../../src/game/frontend/ui/actions.c)
   found was opcode 64, used 24 times and also skipped on Xbox. Keyboard input,
   localization, HUD notices and circuit flow have separate [limits](HUD%20and%20frontend.md).
-- **Player and opponents.** [Reset](../../src/game/player/player_reset.c)
+- **Player and opponents.** [Reset](../../src/game/player/state/reset.c)
   performs placement before track attachment. The [impact handler](../../src/game/physics/player_impact.c)
   implements the nonzero response. No additional original AI omission was
   established. See [timing](Gameplay%20status.md#independent-timing) for

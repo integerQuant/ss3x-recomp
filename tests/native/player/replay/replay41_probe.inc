@@ -1,5 +1,5 @@
-#include "gameplay/gameplay_replay_recording.h"
-#include "gameplay/gameplay_course_input.h"
+#include "gameplay/session/replay_recording.h"
+#include "gameplay/course/course_input.h"
 #include "services/game_services_data.h"
 #include "replay/replay_frames.h"
 #include "replay41_player_probe.inc"

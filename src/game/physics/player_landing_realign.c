@@ -1,10 +1,10 @@
 #include "physics/player_landing_realign.h"
-#include "player/player_owner.h"
+#include "player/state/owner.h"
 #include "rendering/renderer_owner.h"
 #include "services/renderer_numeric.h"
-#include "player/animation_pose_math.h"
-#include "frontend/menu_animation_owner.h"
-#include "player/player_animation_ops.h"
+#include "player/animation/pose_math.h"
+#include "frontend/animation/owner.h"
+#include "player/animation/ops.h"
 #include <errno.h>
 #include <string.h>
 int ssx3_player_landing_realign(struct ssx3_player *p,const struct ssx3_render_world *w)

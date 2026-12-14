@@ -1,10 +1,10 @@
-#include "player/player_mission.h"
-#include "player/player_lifecycle.h"
-#include "player/player_reset.h"
-#include "player/player_service_scale.h"
-#include "gameplay/gameplay_course_input.h"
+#include "player/state/mission.h"
+#include "player/state/lifecycle.h"
+#include "player/state/reset.h"
+#include "player/state/service_scale.h"
+#include "gameplay/course/course_input.h"
 #include "services/game_services_data.h"
-#include "frontend/menu_scene_lifetime.h"
+#include "frontend/scenes/scene_lifetime.h"
 
 struct mission39_cleanup {
  struct shared_fixture *scope;

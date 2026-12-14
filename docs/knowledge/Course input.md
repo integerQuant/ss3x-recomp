@@ -8,7 +8,7 @@ and production-title compilation. Runtime qualification remains open in the
 
 ## Data and frame execution
 
-[The stream](../../src/game/gameplay/course_input_stream.c) decodes packed
+[The stream](../../src/game/gameplay/course/course_input_stream.c) decodes packed
 playback at the file boundary into native values, cursor, used length, Manager tick
 and the six-word gameplay RNG state. Each record contains its actual control count
 and quantized byte values. Bounds and complete record boundaries are checked before
@@ -26,7 +26,7 @@ reached. The previous native mode-only check incorrectly blocked every such fram
 
 ## Modes and ownership
 
-[CourseInput](../../src/game/gameplay/gameplay_course_input.c) retains real
+[CourseInput](../../src/game/gameplay/course/course_input.c) retains real
 file requests, controller loans, the typed stream and its own native Replay frame.
 A completed missing file is ready to decline playback, matching the original.
 The earlier native readiness check required a payload and could wait forever.

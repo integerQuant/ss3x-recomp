@@ -1,10 +1,10 @@
 #include "services/mode_progress_notice.h"
 #include "services/mode_notice.h"
-#include "gameplay/rider_award_apply.h"
-#include "frontend/character_process.h"
+#include "gameplay/awards/apply.h"
+#include "frontend/riders/character_process.h"
 #include "services/game_services.h"
 #include "services/game_services_data.h"
-#include "gameplay/gameplay_ordering.h"
+#include "gameplay/session/ordering.h"
 #include "services/game_random.h"
 #include "replay/replay_owner.h"
 #include <errno.h>

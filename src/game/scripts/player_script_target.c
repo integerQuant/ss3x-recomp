@@ -1,7 +1,7 @@
 #include "scripts/player_script_target.h"
-#include "player/player_manager.h"
-#include "player/player_manager_selection.h"
-#include "player/player_owner.h"
+#include "player/manager/manager.h"
+#include "player/manager/selection.h"
+#include "player/state/owner.h"
 #include "scripts/script_scope.h"
 #include "scripts/script_program_asset.h"
 #include <errno.h>

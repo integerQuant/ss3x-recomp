@@ -1,10 +1,10 @@
 #include "physics/player_load_prefix.h"
-#include "player/player_bounds.h"
+#include "player/physics/bounds.h"
 #include "physics/player_collision.h"
 #include "physics/player_nearby_query.h"
-#include "player/player_service_scale.h"
-#include "player/player_shadow.h"
-#include "frontend/menu_mesh_scene.h"
+#include "player/state/service_scale.h"
+#include "player/presentation/shadow.h"
+#include "frontend/scenes/mesh_scene.h"
 #include "scene/scene_spatial_query.h"
 #include <errno.h>
 #include <string.h>

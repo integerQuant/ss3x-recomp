@@ -1,7 +1,7 @@
-#include "player/player_step_time.h"
-#include "player/player_reset.h"
-#include "player/player_manager.h"
-#include "gameplay/gameplay_owner.h"
+#include "player/physics/step_time.h"
+#include "player/state/reset.h"
+#include "player/manager/manager.h"
+#include "gameplay/session/owner.h"
 #include "services/renderer_numeric.h"
 #include <errno.h>
 #include <float.h>

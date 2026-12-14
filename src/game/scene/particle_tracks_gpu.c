@@ -1,9 +1,9 @@
-#include "frontend/menu_particles.h"
+#include "frontend/scenes/particles.h"
 #include "rendering/renderer_internal.h"
 #include "services/renderer_numeric.h"
-#include "player/animated_variant_pool.h"
+#include "player/presentation/animated_variant_pool.h"
 #include "rendering/command_banks.h"
-#include "frontend/game_derived_particle.h"
+#include "frontend/scenes/game_derived_particle.h"
 #include <stdint.h>
 #include <string.h>
 static struct ssx3_animated_points_variant_command *reserve(struct ssx3_renderer *r)

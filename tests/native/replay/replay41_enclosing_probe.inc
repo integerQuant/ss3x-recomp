@@ -2,13 +2,13 @@
 #include "replay/replay_saved.h"
 #include "replay/replay_owner.h"
 #include "services/actor.h"
-#include "player/player_channels.h"
+#include "player/state/channels.h"
 #include "grid/grid_actor_binding.h"
 #include "grid/grid_object.h"
 #include "grid/grid_class4_owner.h"
 #include "grid/grid_class0_owner.h"
 #include "grid/grid_disabled_actor.h"
-#include "gameplay/gameplay_state_transition.h"
+#include "gameplay/states/state_transition.h"
 struct replay41_restore_probe {
  struct ssx3_replay_restore restore;
  struct ssx3_replay_frame frame,partial,saved_view;

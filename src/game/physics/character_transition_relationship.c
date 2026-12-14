@@ -1,6 +1,6 @@
 #include "physics/character_transition_relationship.h"
-#include "frontend/character_process.h"
-#include "player/player_reset.h"
+#include "frontend/riders/character_process.h"
+#include "player/state/reset.h"
 #include "services/game_services_data.h"
 #include <errno.h>
 #include <string.h>

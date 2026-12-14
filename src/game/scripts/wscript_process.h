@@ -1,7 +1,7 @@
 #ifndef SSX3_NATIVE_WSCRIPT_PROCESS_H
 #define SSX3_NATIVE_WSCRIPT_PROCESS_H
 #include "services/runtime_cancel.h"
-#include "gameplay/rider_metrics.h"
+#include "gameplay/metrics/metrics.h"
 #include "scripts/wscript_program.h"
 enum ssx3_wscript_event_kind {SSX3_WSCRIPT_OBJECT=0x70000,SSX3_WSCRIPT_JUMP=0x70001,SSX3_WSCRIPT_LAND=0x70002,
  SSX3_WSCRIPT_TRICK=0x70003,SSX3_WSCRIPT_WIPEOUT=0x70004,SSX3_WSCRIPT_PLAYER_RESET=0x70005};

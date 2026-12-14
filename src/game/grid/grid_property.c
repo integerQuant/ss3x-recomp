@@ -1,6 +1,6 @@
 #include "grid/grid_property.h"
 #include "grid/grid_world.h"
-#include "audio/world_audio_triggers.h"
+#include "audio/world/triggers.h"
 #include "services/renderer_numeric.h"
 #include <errno.h>
 #include <stdlib.h>

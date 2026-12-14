@@ -1,9 +1,9 @@
-#include "player/animation_assets.h"
-#include "player/animation_process.h"
-#include "frontend/menu_animation_owner.h"
-#include "frontend/menu_animation_select.h"
-#include "frontend/menu_animation_update.h"
-#include "player/player_owner.h"
+#include "player/animation/assets.h"
+#include "player/animation/process.h"
+#include "frontend/animation/owner.h"
+#include "frontend/animation/select.h"
+#include "frontend/animation/update.h"
+#include "player/state/owner.h"
 #include "services/renderer_numeric.h"
 #include <stdint.h>
 #include <string.h>

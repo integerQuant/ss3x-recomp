@@ -1,7 +1,7 @@
 #ifndef SSX3_NATIVE_GAME_START_SERVICES_H
 #define SSX3_NATIVE_GAME_START_SERVICES_H
 #include <stdint.h>
-#include "audio/sound_device.h"
+#include "audio/device/sound_device.h"
 struct ssx3_native_game_start_services;
 struct ssx3_native_execution_task;
 struct ssx3_native_file_channel;

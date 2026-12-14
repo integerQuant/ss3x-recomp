@@ -1,7 +1,7 @@
 #ifndef SSX3_NATIVE_GAME_SERVICES_DATA_H
 #define SSX3_NATIVE_GAME_SERVICES_DATA_H
 #include <stddef.h>
-#include "frontend/character_process.h"
+#include "frontend/riders/character_process.h"
 #include "services/game_result.h"
 /* Distinct live snapshots used by native service consumers. The character
  * process remains the authoritative owner of profiles and selection data. */

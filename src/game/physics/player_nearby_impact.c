@@ -2,7 +2,7 @@
 #include "physics/player_nearby_query.h"
 #include "physics/player_world_query.h"
 #include "physics/player_world_owner.h"
-#include "gameplay/gameplay_world.h"
+#include "gameplay/world/world.h"
 #include "rendering/renderer_owner.h"
 #include "grid/grid_object.h"
 #include "grid/grid_actor_binding.h"
@@ -32,7 +32,7 @@ int ssx3_player_nearby_collect_impacts(const struct ssx3_player_nearby_query *ne
  return 0;
 }
 
-#include "player/player_owner.h"
+#include "player/state/owner.h"
 #include "physics/world_contact.h"
 #include "services/renderer_numeric.h"
 #include <stdint.h>
@@ -114,7 +114,7 @@ int ssx3_player_nearby_select_impact(struct ssx3_player *p,const struct ssx3_pla
 }
 
 #include "physics/world_patch_contact.h"
-#include "player/player_intersect_hint.h"
+#include "player/state/intersect_hint.h"
 /* 1F41A0 -> 1F3F40: this is the Player's already-retained nearby list,
  * not a fresh World root query. 1F7010's mode determines both patch grid
  * resolution and the original virtual+8 selection reference. */

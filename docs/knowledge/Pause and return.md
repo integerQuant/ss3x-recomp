@@ -71,8 +71,8 @@ references (zeroed BSS); the defensive guard remains in place. Competition
 restart from State4 is now admitted alongside event restart (source-reviewed,
 unverified). Full Replay stays open.
 
-Code: [choice](../../src/game/gameplay/gameplay_choice.c),
-[transitions](../../src/game/gameplay/gameplay_state_transition.c),
+Code: [choice](../../src/game/gameplay/ui/choice.c),
+[transitions](../../src/game/gameplay/states/state_transition.c),
 [Replay stop](../../src/game/replay/replay_owner.c).
 
 ## Opening sound

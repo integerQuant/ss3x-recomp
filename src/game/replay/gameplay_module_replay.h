@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_GAMEPLAY_MODULE_REPLAY_H
 #define SSX3_NATIVE_GAMEPLAY_MODULE_REPLAY_H
-#include "audio/sound_cancel_outcome.h"
+#include "audio/process/sound_cancel_outcome.h"
 #include "replay/gameplay_snapshot_prefix.h"
 struct ssx3_native_gameplay_state;
 struct ssx3_replay_frame;

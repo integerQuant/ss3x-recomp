@@ -1,15 +1,15 @@
 #include "services/game_mode.h"
-#include "gameplay/gameplay_ordering.h"
-#include "player/player_manager.h"
-#include "player/player_owner.h"
-#include "gameplay/rider_metrics.h"
+#include "gameplay/session/ordering.h"
+#include "player/manager/manager.h"
+#include "player/state/owner.h"
+#include "gameplay/metrics/metrics.h"
 #include "services/game_services.h"
 #include "services/game_services_data.h"
 #include "services/renderer_numeric.h"
-#include "gameplay/rider_metrics_hud_number.h"
-#include "gameplay/gameplay_owner.h"
+#include "gameplay/metrics/number.h"
+#include "gameplay/session/owner.h"
 #include "services/game_process_context.h"
-#include "frontend/first_state_owner.h"
+#include "frontend/startup/owner.h"
 #include <errno.h>
 #include <stdlib.h>
 #include <limits.h>
@@ -1005,8 +1005,8 @@ int ssx3_game_mode_select_handler0(struct ssx3_game_mode_process *p,int32_t cate
 
 #include "services/mode_result_service.h"
 #include "services/mode_rank_award.h"
-#include "gameplay/rider_award_apply.h"
-#include "gameplay/rider_award_complete.h"
+#include "gameplay/awards/apply.h"
+#include "gameplay/awards/complete.h"
 #include "replay/replay_owner.h"
 int ssx3_rider_award_grant_other(struct ssx3_rider_award_services *,int32_t,int32_t,unsigned);
 int ssx3_game_services_scores_borrow_marshaled(struct ssx3_game_services_owner *,struct ssx3_game_score_entry (**)[5]);

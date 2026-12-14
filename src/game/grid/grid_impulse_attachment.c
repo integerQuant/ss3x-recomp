@@ -3,11 +3,11 @@
 #include "grid/grid_world.h"
 #include "replay/grid_replay_object.h"
 #include "services/game_process_context.h"
-#include "gameplay/gameplay_owner.h"
+#include "gameplay/session/owner.h"
 #include "grid/grid_object.h"
-#include "player/player_manager.h"
-#include "player/player_owner.h"
-#include "player/player_reset.h"
+#include "player/manager/manager.h"
+#include "player/state/owner.h"
+#include "player/state/reset.h"
 #include "services/renderer_numeric.h"
 #include <errno.h>
 #include <immintrin.h>

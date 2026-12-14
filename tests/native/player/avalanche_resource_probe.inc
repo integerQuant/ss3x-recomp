@@ -1,6 +1,6 @@
 #include "scripts/wscript_vm.h"
 #include "rendering/renderer_internal.h"
-#include "frontend/game_derived_particle.h"
+#include "frontend/scenes/game_derived_particle.h"
 #include "rendering/effect_assets.h"
 #include "rendering/graphics_owner.h"
 #include "grid/avalanche_snapshot.h"

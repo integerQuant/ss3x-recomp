@@ -1,11 +1,11 @@
 #include "scene/particle_action_update.h"
 #include "scene/particle_actions.h"
 #include "scene/particle_allocation.h"
-#include "frontend/menu_particles.h"
-#include "frontend/menu_actor.h"
+#include "frontend/scenes/particles.h"
+#include "frontend/scenes/actor.h"
 #include "rendering/renderer_internal.h"
 #include "rendering/renderer_owner.h"
-#include "frontend/ui_engine.h"
+#include "frontend/ui/engine.h"
 #include <string.h>
 
 /* 13F810/13F6F0: match the two meaningful game identifiers first; a full

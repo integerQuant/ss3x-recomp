@@ -1,10 +1,10 @@
 #include "physics/player_human.h"
 #include "input/controller.h"
-#include "frontend/ui_input.h"
+#include "frontend/ui/input.h"
 #include "services/game_services.h"
 #include "services/game_process_input.h"
 #include "input/process_input.h"
-#include "frontend/first_state_owner.h"
+#include "frontend/startup/owner.h"
 #include "replay/replay_owner.h"
 #include "physics/player_input.h"
 #include "services/renderer_numeric.h"
@@ -19,8 +19,8 @@ static void observe_maximum(struct ssx3_player *base,float value)
 static void set_measurement(struct ssx3_player *base,float value)
 {ssx3_player_human_set_measurement((struct ssx3_player_human *)base,value);}
 #include "physics/player_contact_physics.h"
-#include "player/player_reset.h"
-#include "gameplay/gameplay_owner.h"
+#include "player/state/reset.h"
+#include "gameplay/session/owner.h"
 #include "services/game_process_context.h"
 #include "rendering/renderer_owner.h"
 #include "services/renderer_numeric.h"

@@ -3,10 +3,10 @@
 #include "platform/common/directory.h"
 #include "services/startup_states.h"
 #include "rendering/map_textures.h"
-#include "player/animation_runtime.h"
-#include "audio/sound_process.h"
+#include "player/animation/runtime.h"
+#include "audio/process/sound_process.h"
 #include "services/game_start_services.h"
-#include "audio/world_audio_triggers.h"
+#include "audio/world/triggers.h"
 #include "scene/scene_light_palette_file.h"
 #include "media/save_signing.h"
 #include <stddef.h>

@@ -1,7 +1,7 @@
 #include "scene/mesh_secondary_pool.h"
 #include "rendering/renderer_internal.h"
 #include "rendering/renderer_owner.h"
-#include "frontend/menu_scene_lifetime.h"
+#include "frontend/scenes/scene_lifetime.h"
 #include <stdlib.h>
 /* 1C650C initializes 0x200 commands in two 0x100-command banks. The
  * executor is a separate unresolved native join; no fake draw is installed. */

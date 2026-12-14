@@ -1,8 +1,8 @@
-#include "player/player_board_trail_frame.h"
-#include "frontend/menu_scene_lifetime.h"
-#include "frontend/menu_mesh_scene.h"
+#include "player/presentation/board_trail_frame.h"
+#include "frontend/scenes/scene_lifetime.h"
+#include "frontend/scenes/mesh_scene.h"
 #include "rendering/renderer_owner.h"
-#include "gameplay/gameplay_owner.h"
+#include "gameplay/session/owner.h"
 #include "services/game_process_context.h"
 /* Declared Physics inputs vary; scene poses, animation, palette, RNG, trail
  * allocation and lifecycle are the loaded Human's actual resource owners. */

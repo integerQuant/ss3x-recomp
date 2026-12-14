@@ -1,5 +1,5 @@
-#include "gameplay/gameplay_course.h"
-#include "gameplay/gameplay_sky.h"
+#include "gameplay/course/course.h"
+#include "gameplay/world/sky.h"
 #include "rendering/gameplay_actor_registry.h"
 #include "rendering/gameplay_transition_views.h"
 #include "rendering/game_effect_draw.h"

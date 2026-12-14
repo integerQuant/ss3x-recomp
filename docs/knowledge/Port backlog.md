@@ -109,10 +109,12 @@ The [implementation gap audit](Implementation%20gaps.md) distinguishes native co
 
 - [x] ORG1 — Group the [title source list](../../cmake/NativeTitleSources.cmake) by subsystem. See [build verification](Work%20checklist.md#baseline-and-integration).
 - [x] ORG2 — Separate the [group audio harness](../../tests/native/audio/test_group_audio.c) by responsibility. Keep stateful probes with the fixture owner and compile independent sound checks separately.
-- [ ] ORG3 — **Partial.** The [integration checklist](Work%20checklist.md#baseline-and-integration) tracks retired modules. Keep the 25 uncalled operations with distinct behavior until their owners resolve voice and graph controls, codec variants, shutdown, world banks and triggers, speech, sequence callbacks and [Replay exit](Replay%20UI.md#ownership-and-return). Continue reviewing shared data, platform variants, callback tables and offline tools.
+- [ ] ORG3 — **Partial.** The [integration checklist](Work%20checklist.md#baseline-and-integration) tracks retired modules. Keep the 25 uncalled operations with distinct behavior until their owners resolve voice and graph controls, codec variants, shutdown, world banks and triggers, speech, sequence callbacks and [Replay exit](Replay%20UI.md#ownership-and-return). All 44 project data symbols visible across Linux objects had references or linked consumers. Review platform variants, callback tables and offline tools separately.
 - [x] ORG4 — Move game files into [subsystem directories](Architecture.md#code-map) and drop the redundant filename prefix. Keep [naming guidance](../repository-layout.md#source-names) and the Windows handoff current.
 - [x] ORG5 — Consolidate the [root build](../build.md), sources, tests, scripts and packaging. Nest the vault under docs and update the [Windows handoff](../next-agent-handoff.md#windows-deployment).
-- [ ] ORG6 — Verify [platform and subsystem paths](Architecture.md#code-map) together. Compare source membership, include targets, linked symbols and shader outputs before qualification on Windows.
+- [x] ORG6 — Organize [platform and subsystem paths](Architecture.md#code-map) and verify the [combined Linux build](Work%20checklist.md#baseline-and-integration). The 69 shaders and generated header matched.
+- [ ] ORG7 — Review profile configuration and Replay scanning in [game services](../../src/game/services/game_services.c) separately from course restart and cancellation in [state transitions](../../src/game/gameplay/states/state_transition.c). Preserve the original dispatch order and ownership across retries.
+- [ ] ORG8 — Group system notes in the vault and split lengthy graphics, timing, Replay and behavior references. Preserve section links and verification limits.
 
 ## Release preparation
 

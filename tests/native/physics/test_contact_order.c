@@ -1,6 +1,6 @@
-#include "player/player_manager_contacts.h"
-#include "player/player_manager.h"
-#include "gameplay/gameplay_owner.h"
+#include "player/manager/contacts.h"
+#include "player/manager/manager.h"
+#include "gameplay/session/owner.h"
 #include "physics/player_nearby_query.h"
 #include "scene/scene_light_region.h"
 #include <errno.h>

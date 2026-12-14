@@ -2,13 +2,13 @@
 #include "services/mode_trophy.h"
 #include "services/mode_pending_notice.h"
 #include "services/mode_progress_notice.h"
-#include "gameplay/rider_award_apply.h"
-#include "gameplay/rider_award_complete.h"
-#include "frontend/character_process.h"
+#include "gameplay/awards/apply.h"
+#include "gameplay/awards/complete.h"
+#include "frontend/riders/character_process.h"
 #include "services/game_mode_selection.h"
 #include "services/game_score_defaults.h"
 #include "services/game_services.h"
-#include "frontend/frontend_map.h"
+#include "frontend/mountain/map.h"
 #include <errno.h>
 #include <stdio.h>
 static int rank_award_error(int line,int error)

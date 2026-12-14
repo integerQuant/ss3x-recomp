@@ -1,8 +1,8 @@
 #ifndef SSX3_NATIVE_SCRIPT_EMBEDDED_H
 #define SSX3_NATIVE_SCRIPT_EMBEDDED_H
 #include "scripts/script_handler_six.h"
-#include "audio/audio_event.h"
-#include "player/player_focus.h"
+#include "audio/process/event.h"
+#include "player/state/focus.h"
 #include <stdint.h>
 /* F5610 owns one primary and nine subordinate handlers. Real selection,
  * ownership and the bounded class0 camera channel are typed; other camera

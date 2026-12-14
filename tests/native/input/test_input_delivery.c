@@ -5,13 +5,13 @@
 #include <stdio.h>
 #include "input/sdl_input_queue.h"
 #include <SDL.h>
-#include "frontend/ui_input.h"
+#include "frontend/ui/input.h"
 #include "input/control_snapshot.h"
 #include "input/input_consumer.h"
 #include "replay/replay_owner.h"
 #include "replay/replay_timed_state.h"
-#include "gameplay/gameplay_owner.h"
-#include "player/player_manager.h"
+#include "gameplay/session/owner.h"
+#include "player/manager/manager.h"
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>

@@ -54,13 +54,20 @@ link order, so a list can reference files from multiple directories.
 | --- | --- |
 | Launch and installation | [Title](../../src/game/services/title_main.c), [startup](../../src/game/services/startup.c), [package](../../src/game/media/package.c) |
 | Process lifetime | [Process services](../../src/game/services/process_services.c), [file workers](../../src/game/services/file_channel.c), [game loop](../../src/game/services/game_loop.c) |
-| Frontend and input | [First state](../../src/game/frontend/first_state_owner.c), [UI engine](../../src/game/frontend/ui_engine.c), [input delivery](../../src/game/input/input_delivery.c) |
-| Gameplay | [Session owner](../../src/game/gameplay/gameplay_owner.c), [state transitions](../../src/game/gameplay/gameplay_state_transition.c), [HUD](../../src/game/gameplay/gameplay_hud_ui.c) |
-| Riders | [Player manager](../../src/game/player/player_manager.c), [scene load](../../src/game/player/player_scene_load.c), [frame](../../src/game/physics/player_frame.c) |
-| World and terrain | [Gameplay world](../../src/game/gameplay/gameplay_world.c), [grid](../../src/game/grid/grid_world.c), [world scripts](../../src/game/scripts/wscript_process.c) |
+| Frontend and input | [First state](../../src/game/frontend/startup/owner.c), [UI engine](../../src/game/frontend/ui/engine.c), [input delivery](../../src/game/input/input_delivery.c) |
+| Gameplay | [Session owner](../../src/game/gameplay/session/owner.c), [state transitions](../../src/game/gameplay/states/state_transition.c), [HUD](../../src/game/gameplay/hud/ui.c) |
+| Riders | [Player manager](../../src/game/player/manager/manager.c), [scene load](../../src/game/player/loading/scene_load.c), [frame](../../src/game/physics/player_frame.c) |
+| World and terrain | [Gameplay world](../../src/game/gameplay/world/world.c), [grid](../../src/game/grid/grid_world.c), [world scripts](../../src/game/scripts/wscript_process.c) |
 | Replay and saves | [Replay owner](../../src/game/replay/replay_owner.c), [file format](../../src/game/replay/replay_file.c), [save manager](../../src/game/services/save_manager.c), [device](../../src/game/services/save_device.c) |
 | Rendering | [Frame](../../src/game/rendering/renderer_frame.c), [Vulkan draws](../../src/runtime/vulkan/runtime_draw.c), [presentation](../../src/runtime/vulkan/present.c), [shaders](../../src/runtime/shaders) |
-| Sound and movies | [Sound process](../../src/game/audio/sound_process.c), [audio engine](../../src/game/audio/audio_engine.c), [mixer](../../src/runtime/audio/mix.c), [decoder](../../src/game/audio/movie_decoder.c) |
+| Sound and movies | [Sound process](../../src/game/audio/process/sound_process.c), [audio engine](../../src/game/audio/device/engine.c), [mixer](../../src/runtime/audio/mix.c), [decoder](../../src/game/audio/movie/decoder.c) |
+
+### Subsystem directories
+
+- [Frontend](../../src/game/frontend) separates first-state startup, UI controls, scenes, animation and menu screens.
+- [Audio](../../src/game/audio) separates the sound process and device from the mixer, codecs, banks, music, speech and world sounds.
+- [Gameplay](../../src/game/gameplay) groups session and state transitions separately from views, HUD, course, world, metrics and awards.
+- [Player](../../src/game/player) groups manager operations, player state, loading, animation, physics, presentation and effects.
 
 ### Build and verification
 

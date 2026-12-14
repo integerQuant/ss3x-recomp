@@ -4,8 +4,8 @@
 #include "platform/common/install.h"
 #include "services/save_manager.h"
 #include "services/save_context_base.h"
-#include "frontend/first_state_owner.h"
-#include "frontend/ui_locale.h"
+#include "frontend/startup/owner.h"
+#include "frontend/ui/locale.h"
 #include "services/game_save_restore.h"
 #include "replay/replay_file.h"
 #include "replay/replay_file_codec.h"
@@ -789,7 +789,7 @@ cleanup:
 #include "services/save_settings_context.h"
 #include "services/save_context_base.h"
 #include "services/autoload_context.h"
-#include "frontend/ui_engine.h"
+#include "frontend/ui/engine.h"
 int ssx3_test_save_context(struct ssx3_native_file_channel *files,
  struct ssx3_game_services_owner *services)
 {

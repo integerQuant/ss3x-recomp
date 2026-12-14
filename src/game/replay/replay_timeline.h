@@ -1,9 +1,9 @@
 #ifndef SSX3_NATIVE_REPLAY_TIMELINE_H
 #define SSX3_NATIVE_REPLAY_TIMELINE_H
-#include "audio/sound_cancel_outcome.h"
+#include "audio/process/sound_cancel_outcome.h"
 #include "replay/replay_restore.h"
 #include "replay/replay_saved.h"
-#include "gameplay/game_view_controller.h"
+#include "gameplay/views/controller.h"
 #include <stdint.h>
 struct ssx3_native_replay;
 struct ssx3_native_replay_seek {

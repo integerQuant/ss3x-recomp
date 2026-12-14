@@ -1,9 +1,9 @@
 #ifndef SSX3_NATIVE_AVALANCHE_SOUND_H
 #define SSX3_NATIVE_AVALANCHE_SOUND_H
 #include "grid/avalanche_owner.h"
-#include "audio/sound_context.h"
-#include "audio/audio_event.h"
-#include "audio/sound_inherited.h"
+#include "audio/process/sound_context.h"
+#include "audio/process/event.h"
+#include "audio/process/sound_inherited.h"
 struct ssx3_native_sound_context;
 /* Actual Sound-owned shared 115680/114EF0 state. The receiver and dynamic
  * attachment must remain alive until the real monitor drops the callback. */

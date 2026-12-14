@@ -1,6 +1,6 @@
 #include "replay/player_replay_submodes.h"
-#include "player/player_transition.h"
-#include "player/player_channels.h"
+#include "player/state/transition.h"
+#include "player/state/channels.h"
 struct replay41_submodes_cleanup {
  struct ssx3_player *player;
  struct ssx3_renderer *renderer;

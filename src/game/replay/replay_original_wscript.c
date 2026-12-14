@@ -3,7 +3,7 @@
 #include "scripts/wscript_missions.h"
 #include "scripts/wscript_program.h"
 #include "replay/replay_frames.h"
-#include "gameplay/game_world_parent.h"
+#include "gameplay/world/game_world_parent.h"
 #include <errno.h>
 #include <stdint.h>
 #include <stdlib.h>

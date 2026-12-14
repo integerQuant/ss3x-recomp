@@ -1,11 +1,11 @@
 #include "scripts/wscript_process.h"
-#include "gameplay/game_world_parent.h"
+#include "gameplay/world/game_world_parent.h"
 #include "grid/grid_metadata_parent.h"
 #include "grid/grid_object.h"
 #include "grid/grid_actor_binding.h"
-#include "player/player_owner.h"
+#include "player/state/owner.h"
 #include "physics/player_impact.h"
-#include "gameplay/gameplay_owner.h"
+#include "gameplay/session/owner.h"
 #include <errno.h>
 /* 166E80: Player selector and object/impact/contact are synchronous borrows.
  * A selected LUN uses its actual section or retained mission map. */

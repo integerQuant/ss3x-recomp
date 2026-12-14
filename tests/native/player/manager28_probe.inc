@@ -1,6 +1,6 @@
-#include "player/player_manager_frame.h"
+#include "player/manager/frame.h"
 #include "rendering/gameplay_actor_registry.h"
-#include "audio/sound_gameplay_queries.h"
+#include "audio/gameplay/sound_gameplay_queries.h"
 /* Real loaded/reset paired Players supply every preceding frame pass. No
  * completion, continuation, tick or countdown is supplied by this fixture. */
 static int manager28_pump_frame(struct player_speech_fixture *f,int *done)

@@ -2,10 +2,10 @@
 #include "replay/replay_file.h"
 #include "services/autoload_context.h"
 #include "services/save_context_base.h"
-#include "frontend/first_state_owner.h"
+#include "frontend/startup/owner.h"
 #include "services/game_services.h"
-#include "frontend/ui_locale.h"
-#include "frontend/fe_ui_context.h"
+#include "frontend/ui/locale.h"
+#include "frontend/ui/first_state_context.h"
 #include <errno.h>
 #include <limits.h>
 #include <string.h>

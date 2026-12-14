@@ -8,7 +8,7 @@
 #include "grid/grid_object_quad.h"
 #include "grid/grid_object.h"
 #include "grid/grid_world.h"
-#include "gameplay/game_world_parent.h"
+#include "gameplay/world/game_world_parent.h"
 #include "grid/grid_actor.h"
 #include "rendering/renderer_internal.h"
 #include "rendering/renderer_matrix.h"

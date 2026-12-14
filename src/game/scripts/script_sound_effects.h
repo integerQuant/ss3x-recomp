@@ -1,7 +1,7 @@
 #ifndef SSX3_NATIVE_SCRIPT_SOUND_EFFECTS_H
 #define SSX3_NATIVE_SCRIPT_SOUND_EFFECTS_H
 #include "scripts/script_sound_bank.h"
-#include "audio/audio_bank_remove.h"
+#include "audio/banks/bank_remove.h"
 #include <stdint.h>
 /* FD4B0 process sound state. The two links are actual circular-list owners,
  * not serialized offsets; source payload borrows its F6C40 archive owner. */

@@ -1,6 +1,6 @@
 /* Continue the existing real-XISO character fixture after its actors stop.
  * This checks the animation source, not a constructed gameplay Player. */
-#include "player/player_manager_animation.h"
+#include "player/manager/animation.h"
 #include <errno.h>
 #include <math.h>
 #include <stdio.h>

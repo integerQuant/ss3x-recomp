@@ -1,6 +1,6 @@
-#include "frontend/alt_frontend_state.h"
+#include "frontend/alternate/state.h"
 #include "services/startup_states.h"
-#include "frontend/first_state_owner.h"
+#include "frontend/startup/owner.h"
 #include "services/game_process_context.h"
 #include "services/game_process_input.h"
 #include "input/process_input.h"

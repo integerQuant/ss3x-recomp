@@ -1,5 +1,5 @@
 #include "replay/player_manager_replay.h"
-#include "player/player_effect_process.h"
+#include "player/effects/effect_process.h"
 
 struct replay41_manager_cleanup {
  struct shared_fixture *scope;

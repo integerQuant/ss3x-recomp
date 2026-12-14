@@ -1,5 +1,5 @@
 #include "replay/player_replay_submodes.h"
-#include "player/player_owner.h"
+#include "player/state/owner.h"
 #include "replay/replay_frames.h"
 #include <errno.h>
 #include <stdint.h>
@@ -183,9 +183,9 @@ int ssx3_player_replay_rotation(struct ssx3_replay_frame *f,struct ssx3_player *
  struct field a[]={FIELD(s->phase,0),FIELD(s->trick_phase,4),FIELD(s->selection,8),FIELD(s->state,0xc),FIELD(s->angle_goal,0x10),FIELD(s->angle_history,0x18),FIELD(s->angle_current,0x20),FIELD(s->angle_offset,0x28),FIELD(s->phase_value,0x30),FIELD(s->rate,0x38),FIELD(s->axis_blend,0x40),FIELD(s->flag,0x44),FIELD(s->hold_time,0x48),FIELD(s->next_time,0x50),FIELD(s->neutral_hold_time,0x54)};
  return FIELDS(f,read,0x58,a);
 }
-#include "player/player_lifecycle.h"
-#include "frontend/menu_scene_lifetime.h"
-#include "frontend/menu_animation_owner.h"
+#include "player/state/lifecycle.h"
+#include "frontend/scenes/scene_lifetime.h"
+#include "frontend/animation/owner.h"
 static int replay_submode_owner(struct ssx3_player *p)
 {
  if(!p)return EINVAL;

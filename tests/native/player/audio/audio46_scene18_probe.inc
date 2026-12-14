@@ -1,9 +1,9 @@
-#include "audio/sound_script_music.h"
-#include "audio/sound_gameplay_events.h"
-#include "audio/sound_speech.h"
-#include "audio/audio_stream_registry.h"
-#include "audio/sound_spatial.h"
-#include "gameplay/gameplay_sound_view.h"
+#include "audio/music/script_music.h"
+#include "audio/gameplay/sound_gameplay_events.h"
+#include "audio/speech/speech.h"
+#include "audio/streams/stream_registry.h"
+#include "audio/world/sound_spatial.h"
+#include "gameplay/session/sound_view.h"
 
 struct audio46_scene18_watch {int timer[2],retired[2],speech_handle,speech_pcm,speech_retired,music_handle,music_pcm,chosen,suppressed;uint32_t prior_music_handle;int32_t remaining[2];struct ssx3_sound_clock_entry published[2];struct ssx3_native_music_song *chosen_song;};
 static int audio46_scene18_mode(struct player_speech_fixture *f,const struct ssx3_game_mode_selection *saved,int free_ride)

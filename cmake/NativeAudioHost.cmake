@@ -30,7 +30,7 @@ endif()
 add_library(ssx3_native_audio_core STATIC EXCLUDE_FROM_ALL
   "${SSX3_RUNTIME_DIR}/audio/mix.c"
   "${SSX3_RUNTIME_DIR}/audio/effect.c"
-  "${SSX3_NATIVE_GAME_DIR}/audio/sound_effect_convert_internal.c"
+  "${SSX3_NATIVE_GAME_DIR}/audio/effects/sound_effect_convert_internal.c"
   "${SSX3_RUNTIME_DIR}/audio/graph.c"
   "${SSX3_RUNTIME_DIR}/audio/pcm_ring.c"
   "${SSX3_RUNTIME_DIR}/audio/mono_voice.c"
@@ -54,8 +54,8 @@ endif()
 # Own native voices and real device callback. SDK selection is a separate join.
 if(TARGET ssx3_native_audio_host)
   add_library(ssx3_native_audio_engine STATIC EXCLUDE_FROM_ALL
-    "${SSX3_NATIVE_GAME_DIR}/audio/audio_engine.c"
-    "${SSX3_NATIVE_GAME_DIR}/audio/audio_engine_graph.c")
+    "${SSX3_NATIVE_GAME_DIR}/audio/device/engine.c"
+    "${SSX3_NATIVE_GAME_DIR}/audio/device/engine_graph.c")
   target_compile_features(ssx3_native_audio_engine PRIVATE c_std_11)
   target_link_libraries(ssx3_native_audio_engine
     PUBLIC ssx3_native_audio_core ssx3_native_audio_host)

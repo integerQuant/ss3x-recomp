@@ -1,6 +1,6 @@
 #include "grid/grid_descriptor.h"
 #include "grid/grid_metadata_parent.h"
-#include "gameplay/world_section_map.h"
+#include "gameplay/world/world_section_map.h"
 #include "rendering/renderer_process.h"
 #include <errno.h>
 #include <stdio.h>

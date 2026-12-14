@@ -1,7 +1,7 @@
-#include "audio/sound_gameplay_frame.h"
+#include "audio/gameplay/sound_gameplay_frame.h"
 #include "services/game_music.h"
-#include "audio/music_song.h"
-#include "audio/frontend_sequence.h"
+#include "audio/music/song.h"
+#include "audio/sequence/frontend_sequence.h"
 
 static int audio46_music_stop(struct player_speech_fixture *f)
 {

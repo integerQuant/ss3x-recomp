@@ -1,6 +1,6 @@
 #include "physics/player_collision.h"
 #include "services/renderer_numeric.h"
-#include "frontend/menu_mesh_scene.h"
+#include "frontend/scenes/mesh_scene.h"
 #include "scene/mesh_hierarchy_asset.h"
 #include <errno.h>
 #include <stdlib.h>

@@ -1,24 +1,24 @@
 #include "services/game_music.h"
-#include "gameplay/gameplay_owner.h"
+#include "gameplay/session/owner.h"
 #include <errno.h>
 #include <limits.h>
 #include <stdio.h>
 #include <string.h>
-#include "audio/music_context.h"
-#include "audio/frontend_sequence.h"
-#include "audio/sound_process.h"
-#include "audio/sound_gameplay_frame.h"
+#include "audio/music/context.h"
+#include "audio/sequence/frontend_sequence.h"
+#include "audio/process/sound_process.h"
+#include "audio/gameplay/sound_gameplay_frame.h"
 #include "services/game_process_context.h"
 #include "rendering/renderer_source.h"
 #include "services/process_callbacks.h"
-#include "audio/audio_event.h"
-#include "audio/sound_sequence.h"
-#include "audio/sound_cancel_outcome.h"
-#include "audio/music_song.h"
+#include "audio/process/event.h"
+#include "audio/sequence/sound_sequence.h"
+#include "audio/process/sound_cancel_outcome.h"
+#include "audio/music/song.h"
 #include "services/renderer_numeric.h"
 #include "services/game_random.h"
-#include "audio/music_voice.h"
-#include "audio/audio_voice_pool.h"
+#include "audio/music/voice.h"
+#include "audio/mixer/voice_pool.h"
 #include <math.h>
 
 struct ui_event_call {struct ssx3_native_game_audio *audio;uint32_t instrument;int error;};

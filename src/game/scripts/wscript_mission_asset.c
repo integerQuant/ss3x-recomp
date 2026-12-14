@@ -1,6 +1,6 @@
 #include "scripts/wscript_mission_asset.h"
 #include "grid/grid_metadata.h"
-#include "gameplay/game_world_parent.h"
+#include "gameplay/world/game_world_parent.h"
 #include "grid/grid_metadata_parent.h"
 #include "grid/grid_metadata.h"
 #include <errno.h>

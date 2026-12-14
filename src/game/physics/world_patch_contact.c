@@ -1,7 +1,7 @@
 #include "physics/world_surface_cache.h"
 #include "physics/world_sphere_triangle.h"
 #include "physics/world_patch_contact.h"
-#include "player/player_intersect_hint.h"
+#include "player/state/intersect_hint.h"
 #include "physics/world_contact.h"
 #include "rendering/renderer_grid_cache.h"
 #include "scene/scene_spatial_classify.h"

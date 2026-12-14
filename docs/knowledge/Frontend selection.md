@@ -66,11 +66,11 @@ Exercise genuine title entry and preserve actual saves. No fixture transfer can
 establish normal character-confirmation or GameModule acceptance. Software input
 and physical-controller evidence retain separate limits.
 
-Code: [selection](../../src/game/frontend/fe_character_select.c),
-[setup/details](../../src/game/frontend/fe_character_setup.c),
-[profile owner](../../src/game/frontend/fe_profile_context.c),
-[profile screen](../../src/game/frontend/fe_profile_screen.c) and
-[shared transfer](../../src/game/frontend/fe_context_factory.c) and
+Code: [selection](../../src/game/frontend/riders/character_select.c),
+[setup/details](../../src/game/frontend/riders/character_setup.c),
+[profile owner](../../src/game/frontend/menus/profile_context.c),
+[profile screen](../../src/game/frontend/menus/profile_screen.c) and
+[shared transfer](../../src/game/frontend/menus/context_factory.c) and
 [first-use service](../../src/game/services/game_services.c).
 
 ## Verified title progression

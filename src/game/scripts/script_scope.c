@@ -1,5 +1,5 @@
 #include "scripts/script_scope.h"
-#include "audio/sound_cancel_outcome.h"
+#include "audio/process/sound_cancel_outcome.h"
 #include "scripts/script_curve_value.h"
 #include "scripts/script_event_value.h"
 #include "scripts/script_pulse_value.h"

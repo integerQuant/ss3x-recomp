@@ -1,13 +1,13 @@
 #include "physics/player_contact_script.h"
-#include "player/player_owner.h"
-#include "player/player_manager_contacts.h"
-#include "player/player_manager.h"
-#include "player/player_reset.h"
+#include "player/state/owner.h"
+#include "player/manager/contacts.h"
+#include "player/manager/manager.h"
+#include "player/state/reset.h"
 #include "physics/player_impact.h"
 #include "grid/grid_object.h"
 #include "grid/grid_actor_binding.h"
 #include "scripts/wscript_process.h"
-#include "gameplay/gameplay_owner.h"
+#include "gameplay/session/owner.h"
 #include <errno.h>
 int ssx3_player_contact_script(struct ssx3_player *p,const struct ssx3_player_reset_services *s)
 {

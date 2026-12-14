@@ -1,7 +1,7 @@
 #include "physics/player_launch.h"
-#include "player/player_owner.h"
-#include "player/player_process.h"
-#include "player/player_manager.h"
+#include "player/state/owner.h"
+#include "player/state/process.h"
+#include "player/manager/manager.h"
 #include "rendering/renderer_owner.h"
 #include "services/renderer_numeric.h"
 #include <errno.h>

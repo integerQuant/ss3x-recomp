@@ -1,8 +1,8 @@
 #include "scripts/player_script.h"
-#include "player/player_owner.h"
-#include "player/player_initial_animation.h"
-#include "frontend/menu_animation_owner.h"
-#include "player/player_reset.h"
+#include "player/state/owner.h"
+#include "player/animation/initial_animation.h"
+#include "frontend/animation/owner.h"
+#include "player/state/reset.h"
 #include <errno.h>
 
 /* 22F70's actual 1F100(13), 1F0E0(3), 20D750 and 20E0B0(5). */

@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_PARTICLE_ACTIONS_H
 #define SSX3_NATIVE_PARTICLE_ACTIONS_H
-#include "frontend/menu_auxiliary.h"
+#include "frontend/scenes/auxiliary.h"
 #include <stdint.h>
 struct ssx3_menu_actor;
 struct ssx3_menu_particle_collection;

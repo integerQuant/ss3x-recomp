@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_SCRIPT_ARCHIVE_PUBLICATION_H
 #define SSX3_NATIVE_SCRIPT_ARCHIVE_PUBLICATION_H
-#include "player/animation_assets.h"
+#include "player/animation/assets.h"
 #include "services/owned_archive.h"
 #include "scripts/script_sound_resources.h"
 #include "scripts/script_program_resource.h"

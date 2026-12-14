@@ -94,11 +94,11 @@ int ssx3_grid_disabled_actor_close(struct ssx3_grid_disabled_actor **slot)
 
 #include "grid/grid_script_actor_ops.h"
 #include "services/game_process_context.h"
-#include "gameplay/gameplay_owner.h"
-#include "gameplay/gameplay_world.h"
-#include "player/player_manager.h"
-#include "player/player_owner.h"
-#include "player/player_reset.h"
+#include "gameplay/session/owner.h"
+#include "gameplay/world/world.h"
+#include "player/manager/manager.h"
+#include "player/state/owner.h"
+#include "player/state/reset.h"
 #include "rendering/renderer_owner.h"
 #include "services/renderer_numeric.h"
 #include <xmmintrin.h>
@@ -214,7 +214,7 @@ int ssx3_grid_boost_actor_frame(struct ssx3_grid_disabled_actor *a)
 #include "physics/player_object_transform.h"
 #include "rendering/renderer_internal.h"
 #include "rendering/renderer_matrix.h"
-#include "gameplay/gameplay_world.h"
+#include "gameplay/world/world.h"
 #include "grid/grid_actor.h"
 #include "grid/grid_sections.h"
 #include "scene/patch_model_submit.h"
@@ -337,8 +337,8 @@ static int fade_submit(struct ssx3_grid_disabled_actor *a,struct ssx3_renderer *
  return ssx3_renderer_submit_patch_model(r,world,&request)?0:EIO;
 }
 
-#include "gameplay/game_view_pose.h"
-#include "player/animation_pose_math.h"
+#include "gameplay/views/pose.h"
+#include "player/animation/pose_math.h"
 #include "services/game_random.h"
 #include "physics/player_impact.h"
 #include "grid/grid_world.h"

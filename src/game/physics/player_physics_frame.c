@@ -1,12 +1,12 @@
 #include "physics/player_physics_frame.h"
-#include "player/player_owner.h"
-#include "player/player_reset.h"
+#include "player/state/owner.h"
+#include "player/state/reset.h"
 #include "physics/player_board_frame.h"
 #include "physics/player_air_physics.h"
 #include "physics/player_ground_physics_frame.h"
 #include "physics/player_mode4_contact.h"
 #include "physics/player_wall_contact.h"
-#include "player/player_bounds.h"
+#include "player/physics/bounds.h"
 #include "rendering/renderer_owner.h"
 #include <errno.h>
 #include <stdio.h>

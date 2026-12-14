@@ -1,5 +1,5 @@
 #include "grid/avalanche_owner.h"
-#include "frontend/menu_particles.h"
+#include "frontend/scenes/particles.h"
 #include "rendering/renderer_owner.h"
 #include "rendering/renderer_matrix.h"
 #include "services/renderer_numeric.h"

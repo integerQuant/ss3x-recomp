@@ -1,7 +1,7 @@
 #ifndef SSX3_NATIVE_AVALANCHE_SNAPSHOT_H
 #define SSX3_NATIVE_AVALANCHE_SNAPSHOT_H
 #include <stdint.h>
-#include "audio/sound_cancel_outcome.h"
+#include "audio/process/sound_cancel_outcome.h"
 #include <stddef.h>
 struct ssx3_avalanche_owner;
 struct ssx3_danger_manager;

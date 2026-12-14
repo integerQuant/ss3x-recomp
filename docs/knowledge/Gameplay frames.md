@@ -8,19 +8,19 @@ batch through continued racing and Pause; whole-frame qualification remains open
 
 ## Ownership and order
 
-[GameModule](../../src/game/gameplay/production_game_module.c) publishes
+[GameModule](../../src/game/gameplay/session/production_game_module.c) publishes
 Script work, updates fade, checks module transfer and streaming, updates UI, then
 runs simulation and vibration when admitted. Map textures, messages and the timer
 follow. Native waits retain the actual stage and service real file callbacks.
 
-[Simulation](../../src/game/gameplay/gameplay_simulation_frame.c) orders
+[Simulation](../../src/game/gameplay/session/simulation_frame.c) orders
 state scheduling, Replay, Script, input/course gates, effects, PlayerManager,
 WScript/crowds and cameras. It then increments the frame counter and queries each
 view's spatial properties. Script and Sound loans remain owned until completion
 or until cancellation has joined their real children. Active Script cancellation
 remains a child even after its phase-end flag clears.
 
-[PlayerManager](../../src/game/player/player_manager_frame.c) dispatches
+[PlayerManager](../../src/game/player/manager/frame.c) dispatches
 state/proximity, snapshots the selected roster and performs the original passes.
 Paused frames update each rider's transform/animation/pose. Ordinary frames run
 the full input, physics and effects sequence. Focus and Danger precede the single
@@ -102,7 +102,7 @@ See [checklist](Work%20checklist.md) for the maintained tasks and acceptance lim
 [Composite event handling](../../src/game/scripts/script_embedded.c)
 now implements the original music-synchronized event deferral and beat-wrap
 admission. The metadata flag refers to music playback, not rider-dependent timing.
-The [music context](../../src/game/audio/music_context.c) queries the
+The [music context](../../src/game/audio/music/context.c) queries the
 actual primary stream and song tempo under the stable audio actor lock; absent
 ready playback preserves the original zero elapsed result. No synthetic clock,
 fixed event progress or replacement music is supplied.
@@ -125,7 +125,7 @@ passed. No game/window/test execution or visible sequence acceptance is claimed.
 
 Settings → Performance offers 60 or 90 Hz physics and frame limits of 60, 90,
 120, 144, 165, 180, 240 or 400 FPS. Version 11 stores both choices. Earlier profiles
-default to 60 for each. [GameModule](../../src/game/gameplay/production_game_module.c)
+default to 60 for each. [GameModule](../../src/game/gameplay/session/production_game_module.c)
 reads the confirmed pair at course activation. The original pair bypasses
 extra sampling. A higher limit can also use the regular 60 Hz Player path.
 The [execution manager](../../src/game/services/execution_manager.c)
@@ -140,12 +140,12 @@ and the independent physics clock still use actual input observations.
 The [window presenter](../../src/platform/common/frame_present.c) uses
 the configured rate from startup. Applying or reverting a limit starts a new
 pacing interval while retaining pause state. Pending receipts must retire first.
-[Frontend draws](../../src/game/frontend/first_state_frame.c) can
+[Frontend draws](../../src/game/frontend/startup/frame.c) can
 redraw the actors and submit a captured UI between updates. The next update
 or teardown releases the capture. Movies and fades keep their own timing.
 Extra draws leave UI actions, sound, animation and input at their original cadence.
 
-The [schedule](../../src/game/gameplay/gameplay_schedule.c) admits a
+The [schedule](../../src/game/gameplay/session/schedule.c) admits a
 90 Hz clock after a completed update with an owned roster, matching poses,
 an actual input seed and eligible [Replay](Replay.md#timed-physics-admission).
 Incompatible starts keep regular timing before ownership transfers. The game
@@ -158,7 +158,7 @@ pause, storage and preferences. Populated behavior and frame rates are unverifie
 
 ### Owned Player step
 
-[The Player step](../../src/game/player/player_step.c) binds the actual
+[The Player step](../../src/game/player/physics/step.c) binds the actual
 manager tick and selected roster for the existing first-physics, animation, pose,
 second-physics, matrix and nearby-loan retirement sequence. Human, Computer,
 actor and Mission selection retains its real frame admission; the standalone
@@ -179,7 +179,7 @@ remain required below. Per-player retention is described below.
 
 ### Explicit Player step duration
 
-The [step-time service](../../src/game/player/player_step_time.c)
+The [step-time service](../../src/game/player/physics/step_time.c)
 binds duration to the actual executing Player transaction, its roster/sequence
 and native manager lifetime. Stale, foreign, cancelled and unowned active-step
 requests decline. Reset services refresh this borrow from the real manager;
@@ -230,7 +230,7 @@ The real input-mode callers now pass owned step time into
 actual seconds while original press/event, Sound begin/empty/end, failure and
 retirement behavior remain in place. The legacy entry retains 60 Hz. No control
 binding changed. The
-[control update](../../src/game/player/player_control22140.c) converts
+[control update](../../src/game/player/physics/control22140.c) converts
 its per-step attenuation factors with the legacy-frame exponent at 90 Hz; 60 Hz
 uses the exact original constants. Direct effect and feet-weight approaches also
 use the step units, while geometric/intensity thresholds remain original.
@@ -356,7 +356,7 @@ a native ordering receipt. Cancellation may leave gaps; this is identity, not a
 game clock or claimed physics completion. The manager publishes completion only
 after the whole selected roster finishes its physics/pose/query retirement.
 
-The [shared dispatcher](../../src/game/player/player_manager_contacts.c)
+The [shared dispatcher](../../src/game/player/manager/contacts.c)
 orders retained contacts by completed step and that step's actual roster position.
 It drains earlier steps across riders before the current rider's course work, then
 retains the original current-step contact/course interleaving. Ordinary single-step
@@ -402,7 +402,7 @@ no visual, GPU or sustained performance qualification was performed.
 
 ### Retained skeletal poses
 
-The actual [Scene matrix update](../../src/game/frontend/menu_scene_pose.c)
+The actual [Scene matrix update](../../src/game/frontend/scenes/scene_pose.c)
 publishes immutable scaled/unscaled matrices and bone transforms. Initialization
 copies the actual initialized arrays; later updates allocate before matrix mutation
 and retain current/previous publication generations. Generations identify native
@@ -466,7 +466,7 @@ An error or abort retains/releases the actual candidates without publishing a
 completed physics step. First/second solver phases remain one update. These are
 logical simulation stamps; no wall-clock 90 Hz coordinator is enabled.
 
-[Scene physics history](../../src/game/player/menu_physics_pose.c)
+[Scene physics history](../../src/game/player/presentation/menu_physics_pose.c)
 keeps completed poses separately from initial, weight-only and other Scene
 publications. Only consecutive stamps with matching owner, epoch, rate, cut,
 origin, shape and captured matrix scale form an interpolation pair. Duplicate or
@@ -486,7 +486,7 @@ The [presentation clock](../../src/game/services/fixed_clock.c) reads
 a copy of the physics clock. It uses active time since the pause-adjusted origin
 for both the fractional phase and the absolute render deadline. Missed render
 slots coalesce. Overdue physics takes priority and retains its full debt.
-The [rider presentation owner](../../src/game/player/player_presentation.h)
+The [rider presentation owner](../../src/game/player/presentation/presentation.h)
 accepts a prior frame to suppress duplicate slots at the same rate and epoch.
 It returns the earlier physics or render wake time. It requires two adjacent
 completed poses for the full draw roster. Every entry must agree on the previous
@@ -504,7 +504,7 @@ Each completed rider pose now includes position, orientation, shadow direction,
 visibility bounds, occlusion sphere and the board bounds for override poses.
 The sampled view pass uses the same phase as the skeleton. Board separation
 and reattachment discard both earlier poses. Before scene commands start,
-[frame acquisition](../../src/game/player/player_manager_draw.c)
+[frame acquisition](../../src/game/player/manager/draw.c)
 checks the selected pair against the current rider, scene, effects and cameras.
 A discontinuity uses the current scene for a regular draw and defers an extra
 draw. Once commands begin, each view still checks its readers and reports
@@ -524,7 +524,7 @@ extra frames when a coherent sample is unavailable. CPU checks covered root inte
 shadow origin, projection, viewport, invalid bones and stale preparation.
 Actual split-screen, texture and audio retries remain unqualified.
 
-[Board presentation](../../src/game/player/player_board_presentation.h)
+[Board presentation](../../src/game/player/presentation/board_presentation.h)
 captures trails, rider markers and wakes in the sampled rider frame. Trail
 colors fade in private storage and indices use separate strip and seam arrays.
 The original draw still updates its own colors and index banks. Both paths use
@@ -548,7 +548,7 @@ cover two seconds of samples at both rates and agreement where steps meet.
 The [reported judder](Known%20behavior.md#three-step-disturbance-in-flight)
 still needs a comparison under live collisions, rotations and landings.
 
-[Camera history](../../src/game/gameplay/game_view_frame.c) stores
+[Camera history](../../src/game/gameplay/views/frame.c) stores
 each view at the physics step it observed. At 90 Hz cameras can arrive one
 or two steps apart. Regular and extra draws sample both camera and rider two
 steps behind, about 22.2 ms. At 60 Hz they keep one step of history. A live
@@ -562,12 +562,12 @@ Extra frames reuse captured HUD commands. They do not run scripts or
 advance effects, Replay, input or audio. Pause uses the frozen scene.
 The next update retires the overlay. Exit releases both pose histories.
 
-[Player steps](../../src/game/player/player_step.c) record the
+[Player steps](../../src/game/player/physics/step.c) record the
 rider transform, stance, clip and trick phase when composing the skeleton.
 A later contact correction moves its reference point with the bones. Changes
 to the rider after composition still reach physics and visibility independently.
 
-[Pose history](../../src/game/player/menu_physics_pose.c) eases
+[Pose history](../../src/game/player/presentation/menu_physics_pose.c) eases
 the displayed skeleton through trick release, stance reversal and landing
 over four steps at 60 Hz or six at 90 Hz. An intervening clip or immediate
 jump can finish the blend. A landing starts from the last displayed pose.
@@ -582,7 +582,7 @@ landing, immediate jump, wipeout and retained snapshots after a cut.
 transform for the first rider. Compare consecutive samples within one
 history. `NATIVE_AIR_BLEND_SKIP` leaves the completed pose available.
 
-[Air and boost samples](../../src/game/player/player_ribbon_presentation.h)
+[Air and boost samples](../../src/game/player/presentation/ribbon_presentation.h)
 build bounded vertex copies from the available rings and sampled hips,
 board and rider axes. Air planes copy the three-slot owner by value. Each
 rider retains the selected textures across views. The geometry builders
@@ -604,7 +604,7 @@ near and far depth changes. The scene still takes its snapshot from the
 active view layout. A complete sampled scene needs the remaining particles,
 deferred work and lens updates to respect their original update cadence.
 
-PC13l connects [sampled rider particles](../../src/game/player/player_particle_presentation.c)
+PC13l connects [sampled rider particles](../../src/game/player/presentation/particle_presentation.c)
 to the effect rows. Active pairs and color tracks copy their full rings.
 Each draw uses private emitter state and the original track producers.
 Spark geometry, per-view anger indicators at the sampled head, spray,
@@ -700,7 +700,7 @@ No game, media, window or GPU run occurred.
 
 ### Manager and moving-world domains
 
-The [Manager frame](../../src/game/player/player_manager_frame.c)
+The [Manager frame](../../src/game/player/manager/frame.c)
 now exposes an owned begin/step/finish transaction over its real frozen roster
 and legacy tick. Admission, course/effect/post work, Focus and Danger remain
 legacy responsibilities. Course continuation accepts an explicitly completed pose
@@ -787,7 +787,7 @@ completion. The inactive modes retain no packet data. Recording admission
 still requires post-suffix capture and event history.
 The recording entry uses the same scheduler as the live World and Player.
 
-The [AI receipt](../../src/game/player/player_computer_receipt.h)
+The [AI receipt](../../src/game/player/physics/computer_receipt.h)
 separates actual legacy decisions from physical control reconstruction for all
 represented submodes. Current geometry drives cruise/jump/avoid/chase steering,
 rotation/action resets, recovery and region outputs; unearned new RNG and stage
@@ -814,7 +814,7 @@ Retained input failures remain terminal even when their errno is EBUSY; typed
 operation and cleanup errors keep their origin through retirement.
 See [causal input](Controller%20input.md#input-event-delivery-within-physics-steps).
 
-The [schedule](../../src/game/gameplay/gameplay_schedule.c) and native
+The [schedule](../../src/game/gameplay/session/schedule.c) and native
 state callbacks now connect timestamped Source updates, independent physics
 transactions and monotonic deadline waits. The loop compares the oldest complete
 legacy row against the next earned physics deadline; physics wins exact ties.
@@ -908,7 +908,7 @@ media, window or GPU ran for this batch.
   [ground physics](../../src/game/physics/player_ground_physics_frame.c)
   and air/contact paths now read explicit step duration at the adapted continuous
   sites; control, per-call rates and discrete counters still need classification.
-  [PlayerManager](../../src/game/player/player_manager_frame.c) publishes
+  [PlayerManager](../../src/game/player/manager/frame.c) publishes
   one successful tick after its full ordered roster/effects/Focus/Danger work.
   First and second physics phases belong to that update; they are not evidence
   of two independent time steps or a 120 Hz solver.

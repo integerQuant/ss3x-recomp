@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_CROWD2D_ANIMATION_H
 #define SSX3_NATIVE_CROWD2D_ANIMATION_H
-#include "frontend/ui_file.h"
+#include "frontend/ui/file.h"
 #include <stdint.h>
 struct ssx3_renderer;
 struct ssx3_native_file_channel;

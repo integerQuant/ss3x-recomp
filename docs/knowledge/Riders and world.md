@@ -21,8 +21,8 @@ error. Whole-frame fidelity and sustained riding remain open.
 Selected Human, Computer, actor and Mission rosters now use the original draw
 selection and effect order. Override culling uses actual Board bounds; anger icons
 and single-Human pulse rules have native consumers. These integrated, independently
-reviewed changes remain unverified. [Roster drawing](../../src/game/player/player_manager_draw.c)
-and [anger drawing](../../src/game/player/player_anger_draw.c) own them.
+reviewed changes remain unverified. [Roster drawing](../../src/game/player/manager/draw.c)
+and [anger drawing](../../src/game/player/effects/anger_draw.c) own them.
 
 Whole-Grid shutdown source is integrated across model/object/avalanche/Sound
 borrowers, with retained per-group cleanup and explicit consumed-error outcomes.
@@ -106,8 +106,8 @@ Real motion, FP order, surface behavior, input response and clocks. Do not clamp
 invalid physics values or inject momentum, poses or contact results to pass a test.
 Implement missing original producers and callers instead.
 
-Code: [rider initialization](../../src/game/player/player_process.c), [path regions](../../src/game/player/player_track_regions.c),
-[course progress](../../src/game/player/player_manager_state3_course_progress.c), [course transitions](../../src/game/gameplay/gameplay_state_transition.c).
+Code: [rider initialization](../../src/game/player/state/process.c), [path regions](../../src/game/player/state/track_regions.c),
+[course progress](../../src/game/player/manager/state3_course_progress.c), [course transitions](../../src/game/gameplay/states/state_transition.c).
 See [Replay](Replay.md), [HUD/frontend](HUD%20and%20frontend.md) and [evidence](Evidence.md).
 
 ## Rider pose discrepancies
@@ -149,7 +149,7 @@ pose lookup, matching the native path.
 Default-off existing equipment tracing now records successful Script entry,
 motion and visible draw with the actual actor/task, clip/time, local and Player
 transforms, Scene publication identity and live/published hips/board roots.
-With frame profiling enabled, [rider drawing](../../src/game/player/player_manager_draw.c)
+With frame profiling enabled, [rider drawing](../../src/game/player/manager/draw.c)
 records each intro rider's vertical axis, pose generation and published
 head and board heights when available. A missing snapshot has its own flag.
 Height relative to the board alone cannot measure floor clearance.

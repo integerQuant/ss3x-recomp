@@ -2,8 +2,8 @@
 #include "services/game_mode_selection.h"
 #include "services/game_services.h"
 #include "grid/grid_descriptor.h"
-#include "player/player_manager.h"
-#include "player/player_owner.h"
+#include "player/manager/manager.h"
+#include "player/state/owner.h"
 #include <errno.h>
 #include <limits.h>
 #include <stdlib.h>

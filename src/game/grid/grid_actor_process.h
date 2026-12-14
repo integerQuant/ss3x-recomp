@@ -2,7 +2,7 @@
 #define SSX3_NATIVE_GRID_ACTOR_PROCESS_H
 #include "grid/grid_actor_change_queue.h"
 #include <stdint.h>
-#include "audio/sound_cancel_outcome.h"
+#include "audio/process/sound_cancel_outcome.h"
 struct ssx3_game_effect_buckets;struct ssx3_grid_actor_counters;
 struct ssx3_grid_actor_cursor;struct ssx3_scene_spatial_lifetime;
 struct ssx3_grid_actor;struct ssx3_native_actor;struct ssx3_grid_world;struct ssx3_scene_spatial_owner;

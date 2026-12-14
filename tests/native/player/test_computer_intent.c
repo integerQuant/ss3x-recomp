@@ -1,4 +1,4 @@
-#include "player/player_computer_receipt.h"
+#include "player/physics/computer_receipt.h"
 #include "replay/replay_input_history.h"
 #include <errno.h>
 #include <stdint.h>

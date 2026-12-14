@@ -1,4 +1,4 @@
-#include "gameplay/gameplay_overlay.h"
+#include "gameplay/ui/overlay.h"
 #include "rendering/glyph_producer.h"
 #include "rendering/graphics_owner.h"
 #include <errno.h>
@@ -6,7 +6,7 @@
 #include "rendering/texture_table.h"
 #include "rendering/command_banks.h"
 #include "rendering/renderer_internal.h"
-#include "frontend/menu_scene_lifetime.h"
+#include "frontend/scenes/scene_lifetime.h"
 #include "rendering/renderer_grid_cache.h"
 #include "scene/patch.h"
 #include "scene/patch_tile_registry.h"

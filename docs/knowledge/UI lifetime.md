@@ -6,7 +6,7 @@ remain real children until their own cancellation completes.
 
 ## Allocation retirement
 
-[Context retirement](../../src/game/frontend/ui_engine.c) previously
+[Context retirement](../../src/game/frontend/ui/engine.c) previously
 unlinked a context before calling its destructor. If that destructor declined,
 the allocation could fall outside the engine's lists without an owner able to
 retry it. A native resource wait or failure could then strand teardown.
@@ -34,7 +34,7 @@ owner while live contexts, pending input, retained allocations or destructor cal
 remain. Existing Source teardown order and real error handling remain in force.
 A failed destructor remains a failure; retention does not declare it successful.
 
-[Registration](../../src/game/frontend/ui_context_registration.c) admits
+[Registration](../../src/game/frontend/ui/context_registration.c) admits
 only live contexts. Reuse follows actual destruction and normal reconstruction.
 Concrete owners still cancel their own I/O and Script/Sound work; a different UI
 context cannot consume those operations on their behalf.

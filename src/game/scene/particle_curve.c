@@ -3,7 +3,7 @@
 #include <xmmintrin.h>
 #include <string.h>
 #include <errno.h>
-#include "frontend/menu_particle_sample.h"
+#include "frontend/scenes/particle_sample.h"
 static __m128 mulps_ordered(__m128 a,__m128 b)
 { __asm__ volatile("mulps %1,%0" : "+x"(a) : "x"(b)); return a; }
 static __m128 addps_ordered(__m128 a,__m128 b)

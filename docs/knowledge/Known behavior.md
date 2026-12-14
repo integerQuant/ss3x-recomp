@@ -25,7 +25,7 @@ Windows Python could not find them during the first extracted check.
 
 ## Windows audio and title linkage
 
-The [engine](../../src/game/audio/audio_engine.c) used miniaudio
+The [engine](../../src/game/audio/device/engine.c) used miniaudio
 mutexes and could keep returning a stale input cursor after a host fault.
 It now uses pthread locks and propagates terminal device faults to the audio
 tick. The [WASAPI worker](Windows%20host%20services.md#audio-and-movies)
@@ -33,7 +33,7 @@ commits only after successful submission. The [device checks](Windows%20deployme
 cover normal operation and reuse. Failed writes and endpoint loss still need
 hardware evidence.
 
-The Windows compiler flagged [player load](../../src/game/player/player_load.c)
+The Windows compiler flagged [player load](../../src/game/player/loading/load.c)
 passing an unsigned outcome field as a signed progress pointer. The caller now
 copies the signed result into the outcome. The same build exposed redundant
 range and embedded array checks, an empty search loop and a label before a
@@ -43,7 +43,7 @@ cleanly. Gameplay was outside this check.
 
 ## Movie frame memory
 
-The [movie buffers](../../src/game/audio/movie_frames.c) used
+The [movie buffers](../../src/game/audio/movie/frames.c) used
 C11 aligned allocation with plain free, which the Windows CRT cannot
 provide as a pair. Both banks now use the [host allocator](../../src/platform/common/aligned.c)
 and its matching release, including rollback if the second allocation fails.
@@ -155,7 +155,7 @@ clear separately. Live transport failure and device loss remain untested.
 
 The game shares one rider shadow capture across views. Both ordinary and
 sampled draws could mark it complete before a usable target existed.
-[Drawing](../../src/game/player/player_manager_draw.c) now sets
+[Drawing](../../src/game/player/manager/draw.c) now sets
 the marker after capture or confirmed reuse. The pose check recovered
 after invalid bone data. A production same-frame retry and split-screen
 target reuse still need observation.
@@ -173,9 +173,9 @@ before drawing conclusions about visible jitter.
 
 Character selection can legitimately decline speech when all ten mapping
 slots are occupied. The menu treated a native registration failure the same
-way and discarded the request. [Character audio](../../src/game/frontend/menu_character_audio.c)
-now reports errors while keeping uncommitted requests. [Pose setup](../../src/game/frontend/fe_setup_pose.c)
-can resume audio without selecting another animation. [Speech construction](../../src/game/audio/sound_speech.c)
+way and discarded the request. [Character audio](../../src/game/frontend/scenes/character_audio.c)
+now reports errors while keeping uncommitted requests. [Pose setup](../../src/game/frontend/riders/setup_pose.c)
+can resume audio without selecting another animation. [Speech construction](../../src/game/audio/speech/speech.c)
 also checks for an existing owner and allocates voice storage before publishing.
 
 Xbox allocates World sound buffers in slots 3 and 12 and releases both on
@@ -183,7 +183,7 @@ exit. A failed native allocation could mark an empty slot occupied.
 [Effects](../../src/game/scripts/script_sound_effects.c) commit
 the mode with the buffer. A failure before the first standalone allocation
 also left an error that World cleanup could never consume. [Sound startup
-and shutdown](../../src/game/audio/sound_process.c) preserve
+and shutdown](../../src/game/audio/process/sound_process.c) preserve
 the first error through retirement and allow the next load to start cleanly.
 
 [Audio checks](../../tests/native/audio/test_movie_audio.c) covered both
@@ -302,8 +302,8 @@ Dialog recovery and a second save need an owner run.
 
 The Xbox sound event has separate low-pass and high-pass cutoffs. A positive
 high-pass cutoff previously stopped a bank voice and had no effect on a
-stream. The [software mixer](../../src/game/audio/music_voice.c)
-now applies the [nine-tap filter](../../src/game/audio/audio_highpass.c)
+stream. The [software mixer](../../src/game/audio/music/voice.c)
+now applies the [nine-tap filter](../../src/game/audio/effects/highpass.c)
 after rate conversion and before low-pass filtering. Each channel retains
 eight samples. A zero cutoff releases its history. Hardware bank voices
 skip this filter as on Xbox. The default cutoff is zero. No shipped event
@@ -328,7 +328,7 @@ now checks the actual binding, retirement state, controller owner and path.
 A bound actor can move until the normal script boundary decides its lifetime.
 The CPU check covers leave, two intervals at zero, signed underflow, reentry
 and ownership refusals. Confirm the race with the owner. A further stop
-records the [simulation stage](../../src/game/gameplay/gameplay_schedule.c)
+records the [simulation stage](../../src/game/gameplay/session/schedule.c)
 and available actor, bucket or Replay input state.
 
 ## Countdown exit at 90 Hz
@@ -357,7 +357,7 @@ commands had begun. Particle texture changes had a similar late check.
 The owner log identifies the rider stage and `ESTALE` but cannot distinguish
 the individual check.
 
-[Pose history](../../src/game/player/menu_physics_pose.c) now
+[Pose history](../../src/game/player/presentation/menu_physics_pose.c) now
 drops the old pair on either transition. Frame acquisition checks the live
 rider and effect bindings before submission. CPU checks covered losing and
 rebuilding the pair, changing particle, anger and glow selectors and releasing
@@ -395,7 +395,7 @@ playback defect.
 
 Choosing Next Event during automatic playback originally stopped the UI
 update with `EBUSY` before restoration began.
-[Results](../../src/game/gameplay/gameplay_screen9.c) tried to stop
+[Results](../../src/game/gameplay/ui/screen9.c) tried to stop
 the timeline while the physics scheduler still owned the playback position.
 
 Results now keeps the selected command and requests a stop at the paused
@@ -469,7 +469,7 @@ pixel output after capture and replay.
 The original restart resets the players before the next course entry.
 Immediate restart bypassed the pending state change that releases the
 independent physics schedule. The previous race still owned the players,
-so reset refused to proceed. [Restart](../../src/game/gameplay/gameplay_state_transition.c)
+so reset refused to proceed. [Restart](../../src/game/gameplay/states/state_transition.c)
 now returns surviving World actors to regular timing and closes the old
 player schedule after script cleanup and before resetting the roster.
 
@@ -490,7 +490,7 @@ zero. The error was an unsupported operation. The original log did
 not record the requested camera, so this is the likely cause.
 
 The Xbox dispatch table sends several selections to the same three
-chase camera constructors. The native [camera factory](../../src/game/gameplay/game_view_algorithm.c)
+chase camera constructors. The native [camera factory](../../src/game/gameplay/views/algorithm.c)
 rejected those aliases. Both admission and creation now resolve them,
 including the standard chase camera for zero. Failures record the camera
 and step. Check the crossing and return from results in an owner run.
@@ -514,7 +514,7 @@ caller was identified. Computed arguments still need investigation.
 ## Streaming pause capture
 
 A failed capture could leave color clearing disabled until shutdown. The
-[streaming pause owner](../../src/game/gameplay/gameplay_owner.c)
+[streaming pause owner](../../src/game/gameplay/session/owner.c)
 now disables it only after successful allocation, readback, upload, surface
 release and unlock. The renderer consumes the flag on the subsequent frame.
 A second capture while one is held is refused. Both builds passed. Device
@@ -552,15 +552,15 @@ the three color channels for every body part. The terrain blend multiplies
 the destination by one minus the sampled color, so the body left the
 surface unchanged.
 
-[Shadow capture](../../src/game/player/player_manager_draw.c)
-now uses the original [rider strength](../../src/game/player/player_shadow.c)
+[Shadow capture](../../src/game/player/manager/draw.c)
+now uses the original [rider strength](../../src/game/player/presentation/shadow.c)
 for both regular and sampled poses. Bindings and board flex retain their
 mode-dependent value. Both share the [longer projection](Graphics%20presentation.md#rider-shadow-distance).
 Check snow contact, high jumps, wall shots and distant opponents in an owner run.
 
 ## Lights showing through scenery
 
-On-screen [light markers](../../src/game/gameplay/gameplay_owner.c)
+On-screen [light markers](../../src/game/gameplay/session/owner.c)
 used a previous visibility result to brighten the sprite and bypassed
 the scene depth comparison. Even a narrow visible part could light the
 entire sprite. The renderer now tests each fragment against the current
@@ -600,8 +600,8 @@ The [game-state fade](../../src/game/services/game_state_fade_draw.c)
 used the menu projection. At 1920 × 1080 it exposed the leftmost 240 pixels
 of the previous screen during three fades between My Rules and Snow Jam.
 The fade now uses the full frame. Recordings at 60 and 144 FPS limits
-showed full coverage. Two short dark intervals remain. The [loading hint](../../src/game/frontend/loading_pre_game.c)
-precedes the [course card](../../src/game/frontend/loading_game.c),
+showed full coverage. Two short dark intervals remain. The [loading hint](../../src/game/frontend/loading/pre_game.c)
+precedes the [course card](../../src/game/frontend/loading/game.c),
 then the game fades into the start gate. The card was visible for about
 0.4 seconds on this machine. Loading durations and state changes are intact.
 
@@ -1371,7 +1371,7 @@ consumer failures and names the actual Player selection and physics submode.
 The latest captured NPC stop remains unattributed between its possible child paths.
 
 The Xbox computer reader clears the packet and updates its target before
-dispatch. The 90 Hz [computer input reader](../../src/game/player/player_computer_input.c)
+dispatch. The 90 Hz [computer input reader](../../src/game/player/physics/computer_input.c)
 could reject the empty packet in the initial submode or when a held decision
 crossed into an undispatched submode. It now preserves the empty packet
 through encoding and playback comparison. Unknown packet bits still fail.

@@ -1,8 +1,8 @@
-#include "frontend/menu_particles.h"
-#include "frontend/menu_actor.h"
-#include "player/player_owner.h"
-#include "frontend/menu_scene_lifetime.h"
-#include "frontend/menu_mesh_scene.h"
+#include "frontend/scenes/particles.h"
+#include "frontend/scenes/actor.h"
+#include "player/state/owner.h"
+#include "frontend/scenes/scene_lifetime.h"
+#include "frontend/scenes/mesh_scene.h"
 #include "scene/mesh_hierarchy_asset.h"
 #include <limits.h>
 

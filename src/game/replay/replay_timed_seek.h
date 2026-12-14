@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_REPLAY_TIMED_SEEK_H
 #define SSX3_NATIVE_REPLAY_TIMED_SEEK_H
-#include "audio/sound_cancel_outcome.h"
+#include "audio/process/sound_cancel_outcome.h"
 #include <stdint.h>
 struct ssx3_native_gameplay_state;
 struct ssx3_native_sound_context;

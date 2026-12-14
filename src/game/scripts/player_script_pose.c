@@ -1,9 +1,9 @@
 #include "scripts/player_script.h"
-#include "player/player_owner.h"
-#include "player/player_step.h"
+#include "player/state/owner.h"
+#include "player/physics/step.h"
 #include "rendering/renderer_owner.h"
 #include "services/renderer_numeric.h"
-#include "player/animation_pose_math.h"
+#include "player/animation/pose_math.h"
 #include <errno.h>
 #include <string.h>
 

@@ -1,5 +1,5 @@
 #include "replay/player_focus_replay.h"
-#include "player/player_focus.h"
+#include "player/state/focus.h"
 #include "grid/grid_actor_change_queue.h"
 #include "grid/grid_script_actor_ops.h"
 #include "replay/grid_replay_object.h"

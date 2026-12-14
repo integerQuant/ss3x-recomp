@@ -2,7 +2,7 @@
 #include "../lifecycle/lifecycle_host.h"
 #include "platform/common/video_preferences.h"
 #include "platform/common/menu_input.h"
-#include "frontend/fe_video_layout.h"
+#include "frontend/options/video_layout.h"
 #include <SDL.h>
 #include <errno.h>
 #include <stdio.h>

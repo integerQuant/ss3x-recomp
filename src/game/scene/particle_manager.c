@@ -1,4 +1,4 @@
-#include "frontend/menu_particles.h"
+#include "frontend/scenes/particles.h"
 #include <stdlib.h>
 #include <string.h>
 

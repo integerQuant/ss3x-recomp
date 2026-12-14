@@ -1,4 +1,4 @@
-#include "gameplay/gameplay_sound_view.h"
+#include "gameplay/session/sound_view.h"
 static int active_draw_pump(struct player_speech_fixture *);
 static int audio46_effect_pcm_visible(const struct ssx3_audio_voice_pool *pool,const struct ssx3_audio_voice_group *v)
 {

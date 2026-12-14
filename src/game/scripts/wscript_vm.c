@@ -3,10 +3,10 @@
 #include "scripts/wscript_missions.h"
 #include "grid/grid_object.h"
 #include "services/game_process_context.h"
-#include "frontend/first_state_owner.h"
+#include "frontend/startup/owner.h"
 #include "services/game_music.h"
-#include "audio/sound_process.h"
-#include "audio/sound_object_records.h"
+#include "audio/process/sound_process.h"
+#include "audio/world/sound_object_records.h"
 #include "grid/grid_script_actor_ops.h"
 #include "services/renderer_numeric.h"
 #include <errno.h>

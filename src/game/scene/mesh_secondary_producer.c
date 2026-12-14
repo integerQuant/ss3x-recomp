@@ -2,7 +2,7 @@
 #include "rendering/renderer_internal.h"
 #include "rendering/command_banks.h"
 #include "rendering/glyph_producer.h"
-#include "frontend/menu_scene_lifetime.h"
+#include "frontend/scenes/scene_lifetime.h"
 #include <string.h>
 #include <stdlib.h>
 

@@ -2,7 +2,7 @@
 #define SSX3_GRID_SOUND_RESOURCE_H
 #include <stddef.h>
 #include <stdint.h>
-#include "audio/sound_inherited.h"
+#include "audio/process/sound_inherited.h"
 struct ssx3_native_owned_archive;
 struct ssx3_native_sound_process;
 struct ssx3_grid_sound_resource {

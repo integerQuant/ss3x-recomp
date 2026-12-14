@@ -1,6 +1,6 @@
 #include "physics/player_board_frame.h"
-#include "player/player_process.h"
-#include "player/player_bounds.h"
+#include "player/state/process.h"
+#include "player/physics/bounds.h"
 #include "physics/player_bailout.h"
 /* Complete Board operations on the retained 105 Player/terrain lifetime.
  * These explicit physical inputs do not execute the outer Player scheduler. */

@@ -1,10 +1,10 @@
 #ifndef SSX3_NATIVE_GAME_SAVE_RESTORE_H
 #define SSX3_NATIVE_GAME_SAVE_RESTORE_H
-#include "frontend/character_process.h"
+#include "frontend/riders/character_process.h"
 #include "services/game_configuration.h"
 #include "services/game_score_defaults.h"
 #include "services/game_services_data.h"
-#include "frontend/frontend_rules.h"
+#include "frontend/menus/rules.h"
 #include <stddef.h>
 #include <stdint.h>
 enum {SSX3_GAME_SAVE_SETTINGS_BYTES=0xa4c,SSX3_GAME_SAVE_PROFILE_BYTES=0x9b61,SSX3_GAME_SAVE_STATE_BYTES=0xbb90};

@@ -1,9 +1,9 @@
 #include "physics/player_frame.h"
-#include "player/player_owner.h"
-#include "player/player_reset.h"
-#include "frontend/menu_scene_lifetime.h"
-#include "frontend/menu_animation_owner.h"
-#include "frontend/menu_animation_update.h"
+#include "player/state/owner.h"
+#include "player/state/reset.h"
+#include "frontend/scenes/scene_lifetime.h"
+#include "frontend/animation/owner.h"
+#include "frontend/animation/update.h"
 #include "rendering/renderer_owner.h"
 #include <errno.h>
 int ssx3_player_frame_pose(struct ssx3_player *p,const struct ssx3_player_reset_services *s)

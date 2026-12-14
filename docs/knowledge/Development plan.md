@@ -60,7 +60,7 @@ legacy/media clocks and Replay implications. The menu label is **Settings**.
   source-integrated with native Image Quality controls; review/build/qualification
   scope is maintained in [presentation](Graphics%20presentation.md#image-quality).
   Anti-aliasing still requires its complete backend dependencies.
-- [Main menu](../../src/game/frontend/fe_main_menu.c) has five authored
+- [Main menu](../../src/game/frontend/menus/main_menu.c) has five authored
   entries; the new sixth Settings row now uses an owned native group child. Host
   configuration and a controller Video context are integrated; keyboard/mouse,
   translated strings and the broader settings graph remain open.

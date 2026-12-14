@@ -6,10 +6,10 @@
 #include "grid/grid_world.h"
 #include "grid/grid_object.h"
 #include "services/renderer_numeric.h"
-#include "frontend/first_state_owner.h"
+#include "frontend/startup/owner.h"
 #include "services/game_music.h"
-#include "audio/sound_process.h"
-#include "gameplay/gameplay_owner.h"
+#include "audio/process/sound_process.h"
+#include "gameplay/session/owner.h"
 #include <errno.h>
 #include <stdint.h>
 #include <string.h>

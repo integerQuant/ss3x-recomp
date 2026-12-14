@@ -1,5 +1,5 @@
 #include "replay/player_effect_replay.h"
-#include "player/player_effect_process.h"
+#include "player/effects/effect_process.h"
 #include "replay/replay_frames.h"
 #include <errno.h>
 

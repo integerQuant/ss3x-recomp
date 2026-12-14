@@ -1,5 +1,5 @@
 #include "scripts/player_script_target.h"
-#include "player/player_script_markers.h"
+#include "player/state/script_markers.h"
 #include "services/renderer_numeric.h"
 #include <errno.h>
 #include <stdint.h>

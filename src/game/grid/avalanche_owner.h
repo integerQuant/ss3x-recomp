@@ -2,8 +2,8 @@
 #define SSX3_NATIVE_AVALANCHE_OWNER_H
 #include <stddef.h>
 #include <stdint.h>
-#include "audio/sound_cancel_outcome.h"
-#include "frontend/game_derived_particle.h"
+#include "audio/process/sound_cancel_outcome.h"
+#include "frontend/scenes/game_derived_particle.h"
 #include "scene/particle_curve.h"
 struct ssx3_grid_object;
 struct ssx3_wscript_process;struct ssx3_wscript_vm_argument;

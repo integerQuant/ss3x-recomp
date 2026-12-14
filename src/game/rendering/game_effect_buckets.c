@@ -1,7 +1,7 @@
 #include "rendering/game_effect_buckets.h"
 #include "grid/grid_actor_process.h"
 #include "services/game_process_context.h"
-#include "gameplay/gameplay_owner.h"
+#include "gameplay/session/owner.h"
 #include "scene/scene_spatial_query.h"
 #include <stdio.h>
 #include <errno.h>

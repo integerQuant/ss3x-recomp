@@ -1,7 +1,7 @@
 #include "physics/player_control.h"
-#include "player/player_owner.h"
-#include "player/player_process.h"
-#include "player/player_service_scale.h"
+#include "player/state/owner.h"
+#include "player/state/process.h"
+#include "player/state/service_scale.h"
 #include "physics/surface_properties.h"
 #include "services/renderer_numeric.h"
 #include <errno.h>

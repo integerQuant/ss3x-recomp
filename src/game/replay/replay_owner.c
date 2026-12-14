@@ -5,10 +5,10 @@
 #include "replay/replay_timed_seek.h"
 #include "replay/replay_saved.h"
 #include "replay/replay_timeline.h"
-#include "gameplay/gameplay_owner.h"
+#include "gameplay/session/owner.h"
 #include "rendering/gameplay_actor_registry.h"
-#include "player/player_manager.h"
-#include "player/player_owner.h"
+#include "player/manager/manager.h"
+#include "player/state/owner.h"
 #include "physics/player_human.h"
 #include "services/renderer_numeric.h"
 #include <errno.h>

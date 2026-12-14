@@ -2,7 +2,7 @@
 #include "grid/grid_world.h"
 #include "grid/grid_descriptor.h"
 #include "grid/grid_record12.h"
-#include "gameplay/world_section_map.h"
+#include "gameplay/world/world_section_map.h"
 #include <errno.h>
 #include <limits.h>
 #include <stdlib.h>

@@ -1,6 +1,6 @@
 #include "grid/grid_sections.h"
 #include "physics/world_surface_cache.h"
-#include "player/player_intersect_hint.h"
+#include "player/state/intersect_hint.h"
 #include "physics/player_placement_shape.h"
 #include "physics/world_patch_contact.h"
 /* Explicit 1A49F0/1F41A0 component operations on the real loaded category.

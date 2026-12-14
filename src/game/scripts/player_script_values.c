@@ -1,5 +1,5 @@
 #include "scripts/player_script.h"
-#include "player/player_owner.h"
+#include "player/state/owner.h"
 #include "scripts/script_scope.h"
 #include "scripts/script_program_asset.h"
 #include "services/renderer_numeric.h"

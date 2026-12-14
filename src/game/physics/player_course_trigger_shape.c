@@ -4,7 +4,7 @@
 #include "rendering/renderer_owner.h"
 #include "rendering/renderer_matrix.h"
 #include "services/renderer_numeric.h"
-#include "player/player_process.h"
+#include "player/state/process.h"
 #include <errno.h>
 #include <string.h>
 #include <xmmintrin.h>

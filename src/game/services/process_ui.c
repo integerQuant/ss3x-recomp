@@ -1,6 +1,6 @@
 #include "services/process_ui.h"
 #include "services/game_process_context.h"
-#include "gameplay/gameplay_owner.h"
+#include "gameplay/session/owner.h"
 #include <errno.h>
 #include <stdlib.h>
 int ssx3_native_process_fonts_start(struct ssx3_native_first_state_process *p,int *error)

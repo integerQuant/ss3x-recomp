@@ -1,7 +1,7 @@
 #include "rendering/renderer_internal.h"
 #include "rendering/graphics_owner.h"
 #include "rendering/effect_geometry.h"
-#include "player/animated_variant_pool.h"
+#include "player/presentation/animated_variant_pool.h"
 #include "scene/particle_color_draw.h"
 #include "services/renderer_numeric.h"
 #include <stdlib.h>

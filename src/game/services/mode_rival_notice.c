@@ -1,10 +1,10 @@
 #include "services/mode_rival_notice.h"
 #include "services/mode_notice.h"
-#include "gameplay/rider_award_apply.h"
+#include "gameplay/awards/apply.h"
 #include "services/game_services.h"
 #include "services/game_services_data.h"
-#include "frontend/character_process.h"
-#include "gameplay/gameplay_ordering.h"
+#include "frontend/riders/character_process.h"
+#include "gameplay/session/ordering.h"
 #include "replay/replay_owner.h"
 #include <errno.h>
 int ssx3_mode_result_rival_notice(struct ssx3_rider_award_services *s,const struct ssx3_game_services_data *data,

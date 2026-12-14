@@ -1,7 +1,7 @@
 #include "replay/player_replay_aux.h"
 #include "replay/replay_frames.h"
-#include "frontend/menu_mesh_scene.h"
-#include "gameplay/rider_metrics.h"
+#include "frontend/scenes/mesh_scene.h"
+#include "gameplay/metrics/metrics.h"
 #include <errno.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -77,7 +77,7 @@ int ssx3_player_replay_metrics_read(struct ssx3_replay_frame *f,struct ssx3_ride
  m->history_cursor=v.history_cursor;m->statistics=v.statistics;m->filtered_speed=v.filtered_speed;
  return 0;
 }
-#include "frontend/menu_animation_owner.h"
+#include "frontend/animation/owner.h"
 static int block(struct ssx3_replay_frame *f,void *bytes,uint32_t n,int read)
 {return read?ssx3_replay_frame_read(f,bytes,n):ssx3_replay_frame_write(f,bytes,n);}
 static int animation_fields(struct ssx3_replay_frame *f,struct ssx3_menu_animation_owner *o,int read)
@@ -214,9 +214,9 @@ int ssx3_player_replay_contact_read(struct ssx3_replay_frame *f,struct ssx3_play
  v.configured=(bytes[0xaf]>>3)&1u;v.replay_initialized=bytes[0xaf]&7u;
  memcpy(p,&v,sizeof v);return 0;
 }
-#include "player/player_owner.h"
-#include "player/player_lifecycle.h"
-#include "frontend/menu_scene_lifetime.h"
+#include "player/state/owner.h"
+#include "player/state/lifecycle.h"
+#include "frontend/scenes/scene_lifetime.h"
 static int auxiliary_owner(struct ssx3_player *p)
 {
  struct ssx3_player_script *script=NULL;int e=ssx3_player_script_owned(p,&script);if(e)return e;

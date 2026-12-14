@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_STARTUP_SCRIPT_INDEX_H
 #define SSX3_NATIVE_STARTUP_SCRIPT_INDEX_H
-#include "frontend/ui_file.h"
+#include "frontend/ui/file.h"
 #include <stddef.h>
 #include <stdint.h>
 struct ssx3_native_script_object;

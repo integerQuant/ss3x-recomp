@@ -1,4 +1,4 @@
-#include "audio/sound_effect_convert_internal.h"
+#include "audio/effects/sound_effect_convert_internal.h"
 #include "services/renderer_numeric.h"
 #include <errno.h>
 #include <fenv.h>

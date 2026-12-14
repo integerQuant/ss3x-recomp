@@ -1,7 +1,7 @@
 #include "scripts/wscript_process.h"
 #include "scripts/wscript_missions.h"
 #include "scripts/wscript_vm.h"
-#include "gameplay/game_world_parent.h"
+#include "gameplay/world/game_world_parent.h"
 #include "grid/grid_metadata_parent.h"
 #include <errno.h>
 /* 166BB0 and 167640/167730 retain the actual selected metadata LUN and

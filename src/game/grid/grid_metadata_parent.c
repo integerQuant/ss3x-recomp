@@ -1,7 +1,7 @@
 #include "grid/grid_metadata_parent.h"
 #include "grid/grid_descriptor.h"
 #include "grid/grid_world.h"
-#include "gameplay/world_section_map.h"
+#include "gameplay/world/world_section_map.h"
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>

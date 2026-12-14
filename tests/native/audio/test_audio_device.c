@@ -1,11 +1,11 @@
 #include "platform/common/thread.h"
-#include "audio/audio_engine.h"
+#include "audio/device/engine.h"
 #include "platform/common/audio_host.h"
-#include "audio/audio_output_owner.h"
-#include "audio/audio_thread.h"
+#include "audio/device/output_owner.h"
+#include "audio/device/thread.h"
 #include "services/process_services.h"
 #include "services/renderer_numeric.h"
-#include "audio/sound_device.h"
+#include "audio/device/sound_device.h"
 #include "services/startup.h"
 #include <errno.h>
 #include <inttypes.h>

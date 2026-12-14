@@ -1,6 +1,6 @@
-#include "frontend/menu_animation_owner.h"
-#include "player/player_animation_ops.h"
-#include "player/player_transform.h"
+#include "frontend/animation/owner.h"
+#include "player/animation/ops.h"
+#include "player/physics/transform.h"
 #include <errno.h>
 #include <string.h>
 
@@ -32,8 +32,8 @@ int ssx3_player_script_animation_time(struct ssx3_menu_animation_node *node,
  return 0;
 }
 
-#include "player/animation_process.h"
-#include "frontend/menu_animation_install.h"
+#include "player/animation/process.h"
+#include "frontend/animation/install.h"
 #include "services/renderer_numeric.h"
 
 /* 20E140 with the actual F6400 packed clip selector. The authored 1B0

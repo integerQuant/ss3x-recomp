@@ -2,7 +2,7 @@
 #include "physics/player_placement_shape.h"
 #include "physics/player_world_owner.h"
 #include "physics/player_world_query.h"
-#include "gameplay/gameplay_world.h"
+#include "gameplay/world/world.h"
 #include "rendering/renderer_owner.h"
 #include <errno.h>
 #include <string.h>

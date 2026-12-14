@@ -1,9 +1,9 @@
 #include "replay/player_ai_timing.h"
 #include "replay/player_causal_replay.h"
-#include "player/player_manager.h"
-#include "player/player_manager_cancel.h"
-#include "player/player_computer.h"
-#include "gameplay/gameplay_owner.h"
+#include "player/manager/manager.h"
+#include "player/manager/cancel.h"
+#include "player/physics/computer.h"
+#include "gameplay/session/owner.h"
 #include "services/game_process_context.h"
 #include "replay/replay_timing.h"
 #include <errno.h>

@@ -6,7 +6,7 @@
 #include "scripts/script_scope.h"
 #include "services/startup_script_index.h"
 #include "scripts/script_program_resource.h"
-#include "player/player_script_markers.h"
+#include "player/state/script_markers.h"
 #include <stdint.h>
 #include <stdatomic.h>
 struct ssx3_native_script_command;

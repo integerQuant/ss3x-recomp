@@ -1,5 +1,5 @@
 #include "physics/sound_player_queue.h"
-#include "audio/sound_process.h"
+#include "audio/process/sound_process.h"
 #include "grid/grid_object.h"
 #include "services/process_callbacks.h"
 #include <errno.h>

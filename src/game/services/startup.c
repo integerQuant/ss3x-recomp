@@ -6,7 +6,7 @@
 #include "services/abort_font.h"
 #include "services/font_load.h"
 #include "services/game_score_defaults.h"
-#include "frontend/frontend_map.h"
+#include "frontend/mountain/map.h"
 #include "services/game_mode_selection.h"
 #include "services/map_texture_catalog.h"
 #include <errno.h>

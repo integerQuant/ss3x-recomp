@@ -1,6 +1,6 @@
 #include "physics/sound_player_queue.h"
 #include "scripts/wscript_process.h"
-#include "audio/sound_object_records.h"
+#include "audio/world/sound_object_records.h"
 #include "scripts/wscript_mission_asset.h"
 #include "scripts/wscript_program.h"
 #include "scripts/player_script_target.h"

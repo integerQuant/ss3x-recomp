@@ -1,5 +1,5 @@
-#include "frontend/menu_mesh_scene.h"
-#include "frontend/menu_scene_pose.h"
+#include "frontend/scenes/mesh_scene.h"
+#include "frontend/scenes/scene_pose.h"
 #include "services/renderer_numeric.h"
 #include <stdlib.h>
 

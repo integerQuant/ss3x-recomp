@@ -3,7 +3,7 @@
 #include "input/input_delivery.h"
 #include "input/control_snapshot.h"
 #include "input/input_consumer.h"
-#include "frontend/ui_input.h"
+#include "frontend/ui/input.h"
 #include <stdlib.h>
 #include <stdatomic.h>
 #include <string.h>

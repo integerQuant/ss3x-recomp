@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_SOUND_PLAYER_QUEUE_H
 #define SSX3_NATIVE_SOUND_PLAYER_QUEUE_H
-#include "audio/sound_cancel_outcome.h"
+#include "audio/process/sound_cancel_outcome.h"
 #include <stdint.h>
 struct ssx3_native_sound_context;
 struct ssx3_grid_object;

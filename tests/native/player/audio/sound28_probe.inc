@@ -1,11 +1,11 @@
-#include "audio/world_audio_group.h"
-#include "audio/sound_player_special.h"
+#include "audio/world/group.h"
+#include "audio/gameplay/sound_player_special.h"
 #include "physics/sound_player_queue.h"
-#include "gameplay/gameplay_state_transition.h"
+#include "gameplay/states/state_transition.h"
 #include "physics/player_proximity.h"
-#include "player/player_speech_identity.h"
-#include "player/player_speech_listener.h"
-#include "player/player_speech_parameters.h"
+#include "player/speech/speech_identity.h"
+#include "player/speech/speech_listener.h"
+#include "player/speech/speech_parameters.h"
 
 static int sound28_threshold_observe(struct player_speech_fixture *f)
 {

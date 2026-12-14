@@ -1,8 +1,8 @@
 #include "physics/player_ground_physics_frame.h"
-#include "player/player_step_time.h"
-#include "player/player_manager.h"
-#include "player/player_owner.h"
-#include "player/player_reset.h"
+#include "player/physics/step_time.h"
+#include "player/manager/manager.h"
+#include "player/state/owner.h"
+#include "player/state/reset.h"
 #include "physics/player_ground_contact.h"
 #include "physics/player_nearby_impact.h"
 #include "physics/player_collision_response.h"
@@ -11,7 +11,7 @@
 #include "grid/grid_object.h"
 #include "rendering/renderer_owner.h"
 #include "services/renderer_numeric.h"
-#include "gameplay/gameplay_owner.h"
+#include "gameplay/session/owner.h"
 #include "services/game_process_context.h"
 #include "physics/sound_player_ground.h"
 #include <errno.h>
@@ -89,15 +89,15 @@ static int ground_frame_contact(struct ssx3_player *p,const struct ssx3_player_r
  return ssx3_sound_player_ground_impact(p,s);
 }
 
-#include "player/player_bounds.h"
+#include "player/physics/bounds.h"
 #include "physics/player_bailout.h"
 #include "physics/player_recovery.h"
-#include "player/player_transition.h"
+#include "player/state/transition.h"
 #include "physics/player_pair_response.h"
-#include "player/player_lifecycle.h"
+#include "player/state/lifecycle.h"
 #include "physics/sound_player_jump.h"
-#include "frontend/menu_mesh_scene.h"
-#include "frontend/menu_scene_lifetime.h"
+#include "frontend/scenes/mesh_scene.h"
+#include "frontend/scenes/scene_lifetime.h"
 #include "physics/surface_properties.h"
 /* 45880: original second phase. The outer Player frame remains separately guarded. */
 int ssx3_player_ground_physics_second(struct ssx3_player *p,const struct ssx3_player_reset_services *s)
@@ -226,7 +226,7 @@ static int ground_frame_surface(struct ssx3_player *p,const struct ssx3_player_r
  return 0;
 }
 
-#include "player/player_service_scale.h"
+#include "player/state/service_scale.h"
 /* 43430: opposite-sign input and side velocity drive the selected 36A00
  * curve. All stat arithmetic remains in retained PC24 until Source stores. */
 static int ground_frame_side_force(struct ssx3_player *p,const struct ssx3_player_reset_services *s,
@@ -310,7 +310,7 @@ static int ground_frame_begin(struct ssx3_player *p,const struct ssx3_player_res
 }
 
 #include "scripts/action_math.h"
-#include "frontend/menu_animation_owner.h"
+#include "frontend/animation/owner.h"
 /* 42CF0 shares the current track heading, live Rider selection and stat
  * owners. This component remains private until 36290 and 43D00 are joined. */
 static int ground_frame_drive(struct ssx3_player *p,const struct ssx3_player_reset_services *s,
@@ -533,7 +533,7 @@ static int ground_frame_integrate(struct ssx3_player *p,const struct ssx3_player
  _mm_storeu_ps(acceleration,value);return 0;
 }
 
-#include "player/animation_process.h"
+#include "player/animation/process.h"
 /* 444CA..4463E: live suspension target and relative speed. The remainder of
  * the original 43D00 orientation/surface operation is not yet dispatched. */
 static int ground_frame_suspension(struct ssx3_player *p,const struct ssx3_player_reset_services *s,

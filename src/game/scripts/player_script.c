@@ -1,7 +1,7 @@
 #include "scripts/player_script.h"
 #include "rendering/renderer_owner.h"
 #include "scripts/script_scope.h"
-#include "player/animation_assets.h"
+#include "player/animation/assets.h"
 #include "scripts/script_sound_resources.h"
 #include <errno.h>
 #include <string.h>

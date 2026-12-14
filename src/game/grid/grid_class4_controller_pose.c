@@ -1,5 +1,5 @@
 #include "grid/grid_class4_controller.h"
-#include "player/player_step_time.h"
+#include "player/physics/step_time.h"
 #include "grid/grid_actor_process.h"
 #include "grid/grid_roller_controller.h"
 #include "grid/grid_class4_motion.h"
@@ -12,9 +12,9 @@
 #include "services/renderer_numeric.h"
 #include "scripts/action_math.h"
 #include "services/game_process_context.h"
-#include "gameplay/gameplay_owner.h"
-#include "player/player_manager.h"
-#include "player/player_owner.h"
+#include "gameplay/session/owner.h"
+#include "player/manager/manager.h"
+#include "player/state/owner.h"
 #include <errno.h>
 #include <xmmintrin.h>
 /* 1E7C70: one path sample and its live orientation/pose. */

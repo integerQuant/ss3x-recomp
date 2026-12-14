@@ -1,5 +1,5 @@
 #include "scripts/player_script_velocity.h"
-#include "player/player_owner.h"
+#include "player/state/owner.h"
 #include "services/renderer_numeric.h"
 #include <errno.h>
 int ssx3_player_script_finish_velocity(struct ssx3_player *p,const float before[4],const float after[4],float elapsed)

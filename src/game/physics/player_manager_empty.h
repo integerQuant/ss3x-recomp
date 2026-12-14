@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_PLAYER_MANAGER_EMPTY_H
 #define SSX3_NATIVE_PLAYER_MANAGER_EMPTY_H
-#include "audio/sound_cancel_outcome.h"
+#include "audio/process/sound_cancel_outcome.h"
 struct ssx3_player_manager;
 struct ssx3_player_reset_services;
 struct ssx3_animation_runtime;

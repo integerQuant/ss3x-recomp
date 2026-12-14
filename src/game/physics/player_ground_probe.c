@@ -1,8 +1,8 @@
 #include "physics/player_ground_probe.h"
-#include "player/player_owner.h"
-#include "frontend/menu_mesh_scene.h"
-#include "frontend/menu_animation_owner.h"
-#include "player/animation_process.h"
+#include "player/state/owner.h"
+#include "frontend/scenes/mesh_scene.h"
+#include "frontend/animation/owner.h"
+#include "player/animation/process.h"
 #include "services/renderer_numeric.h"
 #include <errno.h>
 #include <xmmintrin.h>

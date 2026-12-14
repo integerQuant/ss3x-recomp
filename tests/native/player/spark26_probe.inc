@@ -1,11 +1,11 @@
-#include "player/player_spark.h"
-#include "player/player_effects.h"
+#include "player/effects/spark.h"
+#include "player/effects/effects.h"
 #include "physics/surface_properties.h"
 #include "rendering/renderer_owner.h"
-#include "gameplay/gameplay_owner.h"
+#include "gameplay/session/owner.h"
 #include "services/game_process_context.h"
-#include "frontend/first_state_owner.h"
-#include "frontend/menu_particles.h"
+#include "frontend/startup/owner.h"
+#include "frontend/scenes/particles.h"
 
 static uint32_t spark26_next(uint32_t x,int alternate)
 {

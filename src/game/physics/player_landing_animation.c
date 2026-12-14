@@ -1,8 +1,8 @@
 #include "physics/player_landing_animation.h"
-#include "player/player_owner.h"
-#include "player/player_reset.h"
+#include "player/state/owner.h"
+#include "player/state/reset.h"
 #include "rendering/renderer_owner.h"
-#include "player/player_initial_animation.h"
+#include "player/animation/initial_animation.h"
 #include <errno.h>
 int ssx3_player_landing_animation(struct ssx3_player *p,const struct ssx3_player_reset_services *s,int previous)
 {

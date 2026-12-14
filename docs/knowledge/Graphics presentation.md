@@ -8,8 +8,8 @@ progress; this note owns the presentation responsibility.
 
 [Title entry](../../src/game/services/title_entry.c) opens the graphics
 producer, creates the device and retires both on the Source thread.
-[Menu actors](../../src/game/frontend/menu_actor.c) restore the texture
-registry before the [mesh scene](../../src/game/frontend/menu_mesh_scene.c)
+[Menu actors](../../src/game/frontend/scenes/actor.c) restore the texture
+registry before the [mesh scene](../../src/game/frontend/scenes/mesh_scene.c)
 installs its collections and preloads separate variants.
 
 [Renderer frames](../../src/game/rendering/renderer_frame.c) execute the
@@ -346,7 +346,7 @@ World Detail shares Apply, Keep and Revert with the other display settings.
 Existing profile values keep their meanings. World defaults restore Original.
 Image Quality defaults leave terrain alone.
 
-The final visual detail effect now connects the [gameplay manager](../../src/game/gameplay/gameplay_final_managers.c)
+The final visual detail effect now connects the [gameplay manager](../../src/game/gameplay/session/final_managers.c)
 to the existing [deferred point worker](../../src/game/scene/weather.c).
 The former append method discarded eligible patches. The native owner now retains
 the real shared collection, queues the original default render state and per-view
@@ -464,7 +464,7 @@ explicit projection type, target role and aspect so later draws use the correct
 scale even after camera scopes change. Already culled command banks cannot recover
 objects until the next authentic scene rebuild; no extra frame or event is generated.
 
-[HUD layouts](../../src/game/gameplay/hud_draw.c) use temporary edge/center
+[HUD layouts](../../src/game/gameplay/hud/draw.c) use temporary edge/center
 anchors, including the existing two-view mirroring. The [course indicator](HUD%20and%20frontend.md#widescreen-course-indicator)
 now consumes the same adapted scope instead of retaining its original viewport. Authored menus keep one centered
 composition: independently moving roots separated labels from their artwork. Full-canvas
@@ -475,14 +475,14 @@ roles remain unmodified. Loading and immediate overlays use their own explicit p
 Transition masks and their captured scene expand across the full frame with
 unchanged UVs; they do not inherit the narrower text/icon canvas.
 
-[Loading screens](../../src/game/frontend/loading_ui.c) use the
+[Loading screens](../../src/game/frontend/loading/ui.c) use the
 active camera width to move the progress value, caption and corner artwork
 by the same margin. Two offset backgrounds regain full coverage. This
 applies to wide primary targets only. Each draw restores the authored
 positions even if a child fails. The original screen graph and animation
 tracks remain available for the next update.
 
-[Movies](../../src/game/audio/movie_image.c) retain authored framing,
+[Movies](../../src/game/audio/movie/image.c) retain authored framing,
 centering and proportions with opaque black surrounding bars. Clipped authored movie
 rectangles adjust their UVs without changing decoder/audio clocks. Stream-pause crops
 sample the centered logical region; capture blits and retained frame versions keep
@@ -499,7 +499,7 @@ uses the original Options screen with owned label/value columns, its orange focu
 mesh, native A/B glyphs and contextual footer help. Only the skin's real initialization
 and decorative animation actions run; the original Options Menu stays inactive.
 Main remains owned but is hidden while its child is drawable.
-The overview shows staged values. The [layout](../../src/game/frontend/fe_video_layout.h)
+The overview shows staged values. The [layout](../../src/game/frontend/options/video_layout.h)
 uses applied dimensions for the focus bar, guides, full-row pointer targets,
 prompts and measured help width. Changing an unconfirmed aspect in the list
 does not move the pointer targets. A committed surface change reflows the
@@ -850,7 +850,7 @@ the next owner profile at the same settings before claiming an FPS gain.
 
 ## Starting wall draw cost
 
-The [player renderer](../../src/game/player/player_manager_draw.c)
+The [player renderer](../../src/game/player/manager/draw.c)
 retains each opponent's shadow image and projection at a single-player
 wall. An extra view skips preparation and capture only for the same
 update, phase, input row, generation, epoch, controller, rider, scene,
@@ -867,7 +867,7 @@ terrain and patch draws and reports mesh vertices submitted and skipped.
 
 ## Rider shadow distance
 
-The [shared pose calculation](../../src/game/player/player_manager_draw.c)
+The [shared pose calculation](../../src/game/player/manager/draw.c)
 projects from the feet down to 9,000 game units, about 90 metres.
 The previous far limit was 3,000. Near contact, texture width, capture
 resolution and rider visibility rules are unchanged. The [projected terrain shader](../../src/runtime/shaders/vulkan/grid.vert)
@@ -877,7 +877,7 @@ Only drawn terrain patches can receive a shadow.
 
 ## Light visibility
 
-Both regular and sampled [marker draws](../../src/game/gameplay/gameplay_owner.c)
+Both regular and sampled [marker draws](../../src/game/gameplay/session/owner.c)
 use less-or-equal depth testing without writing depth. The screen-space
 sun overlay retains its own draw state. Each [query slot](../../src/game/rendering/occlusion.c)
 records physical samples per logical pixel from its viewport, horizontal
@@ -908,7 +908,7 @@ counts alone cannot establish whether a particular firework appeared.
 Each part formerly decoded the entire vertex stream up to its highest
 index on every draw. A scan of 842 high-detail rider meshes found
 428,973 vertices across those prefixes and 206,254 in the actual part
-ranges. The [mesh owner](../../src/game/frontend/menu_mesh_owner.c)
+ranges. The [mesh owner](../../src/game/frontend/scenes/mesh_owner.c)
 now prepares [immutable vertices and part ranges](../../src/game/scene/mesh_decode.c)
 once after material and palette resolution. Both the primary and shadow
 draws use local strip indices. The original palette and strip remain

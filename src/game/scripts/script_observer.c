@@ -2,7 +2,7 @@
 #include "scripts/script_scope.h"
 #include "scripts/script_runtime.h"
 #include "scripts/script_embedded.h"
-#include "audio/sound_cancel_outcome.h"
+#include "audio/process/sound_cancel_outcome.h"
 #include <errno.h>
 #include <string.h>
 void ssx3_native_script_observer_registry_init(struct ssx3_native_script_observer_registry *r)

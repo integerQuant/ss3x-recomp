@@ -2,7 +2,7 @@
 #include "grid/grid_actor_change_queue.h"
 #include "grid/grid_object.h"
 #include "grid/grid_metadata_parent.h"
-#include "player/player_focus.h"
+#include "player/state/focus.h"
 #include "grid/grid_object_set_query.h"
 #include "scene/scene_light_region.h"
 #include "grid/wscript_object_activation.h"

@@ -1,6 +1,6 @@
 #include "scripts/player_script.h"
-#include "audio/sound_process.h"
-#include "audio/sound_inherited.h"
+#include "audio/process/sound_process.h"
+#include "audio/process/sound_inherited.h"
 #include "services/process_callbacks.h"
 #include "scripts/script_event_value.h"
 #include <errno.h>

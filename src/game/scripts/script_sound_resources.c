@@ -1,5 +1,5 @@
 #include "scripts/script_sound_resources.h"
-#include "audio/sound_process.h"
+#include "audio/process/sound_process.h"
 #include <errno.h>
 #include <limits.h>
 #include <stdint.h>

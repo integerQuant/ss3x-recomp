@@ -2,7 +2,7 @@
 #define SSX3_NATIVE_PARTICLE_ACTION_UPDATE_H
 #include <stddef.h>
 #include <stdint.h>
-#include "frontend/menu_asset_release.h"
+#include "frontend/scenes/asset_release.h"
 struct ssx3_menu_particle_actions;
 struct ssx3_render_world;
 struct ssx3_ui_engine;

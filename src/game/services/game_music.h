@@ -1,9 +1,9 @@
 #ifndef SSX3_NATIVE_GAME_MUSIC_H
 #define SSX3_NATIVE_GAME_MUSIC_H
-#include "audio/sound_clock.h"
-#include "audio/sound_player_special.h"
-#include "audio/sound_cancel_outcome.h"
-#include "frontend/loading_sound.h"
+#include "audio/process/sound_clock.h"
+#include "audio/gameplay/sound_player_special.h"
+#include "audio/process/sound_cancel_outcome.h"
+#include "frontend/loading/sound.h"
 #include <stdint.h>
 #include <stddef.h>
 struct ssx3_native_sound_sequence_owner;

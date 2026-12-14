@@ -1,8 +1,8 @@
 #include "physics/player_board_frame.h"
-#include "player/player_owner.h"
+#include "player/state/owner.h"
 #include "rendering/renderer_owner.h"
 #include "services/renderer_numeric.h"
-#include "player/player_step_time.h"
+#include "player/physics/step_time.h"
 #include <math.h>
 #include <string.h>
 #include <xmmintrin.h>

@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_GRID_CROWD2D_H
 #define SSX3_NATIVE_GRID_CROWD2D_H
-#include "audio/sound_cancel_outcome.h"
+#include "audio/process/sound_cancel_outcome.h"
 #include "rendering/crowd2d_animation.h"
 #include <stdint.h>
 struct ssx3_grid_object;struct ssx3_game_random;struct ssx3_renderer;struct ssx3_command_banks;

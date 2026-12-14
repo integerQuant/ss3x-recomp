@@ -1,5 +1,5 @@
 #include "services/game_process_context.h"
-#include "frontend/first_state_owner.h"
+#include "frontend/startup/owner.h"
 #include "services/game_process_input.h"
 #include "services/process_startup.h"
 #include "services/process_callbacks.h"
@@ -7,7 +7,7 @@
 #include "rendering/map_textures.h"
 #include "services/system_timezone.h"
 #include "scripts/script_runtime.h"
-#include "gameplay/gameplay_owner.h"
+#include "gameplay/session/owner.h"
 #include <errno.h>
 #include <stddef.h>
 #include <stdlib.h>
@@ -15,7 +15,7 @@
 
 /* Source serializes publication, state transfers, calls and destruction.
  * Numeric source addresses remain offline evidence, never runtime keys. */
-#include "gameplay/message_center_items.inc"
+#include "gameplay/hud/message_center_items.inc"
 static const struct ssx3_message_center_family message_center_initial[61]={
  {1,0,0,0,0},
  {2,0,0,1,0},

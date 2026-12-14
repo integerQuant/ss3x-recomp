@@ -1,8 +1,8 @@
 #include "grid/grid_sound_resource.h"
 #include "services/owned_archive.h"
 #include "services/process_callbacks.h"
-#include "audio/sound_process.h"
-#include "audio/sound_gameplay_frame.h"
+#include "audio/process/sound_process.h"
+#include "audio/gameplay/sound_gameplay_frame.h"
 #include "rendering/renderer_owner.h"
 #include "rendering/renderer_source.h"
 #include <errno.h>

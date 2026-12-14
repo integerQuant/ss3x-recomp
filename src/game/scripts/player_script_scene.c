@@ -1,5 +1,5 @@
-#include "frontend/menu_mesh_scene.h"
-#include "frontend/bolt_equipment.h"
+#include "frontend/scenes/mesh_scene.h"
+#include "frontend/equipment/bolt_equipment.h"
 #include <errno.h>
 
 /* 209A70/209AE0: resolve the actual authored group once per operation.

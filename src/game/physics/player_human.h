@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_PLAYER_HUMAN_H
 #define SSX3_NATIVE_PLAYER_HUMAN_H
-#include "player/player_owner.h"
+#include "player/state/owner.h"
 #include "replay/replay_input_history.h"
 #include "input/input_delivery.h"
 /* 1CC30's real Human Player extends the common Player. Human/AI creation

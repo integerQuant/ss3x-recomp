@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_GAME_PROCESS_CONTEXT_H
 #define SSX3_NATIVE_GAME_PROCESS_CONTEXT_H
-#include "audio/sound_cancel_outcome.h"
+#include "audio/process/sound_cancel_outcome.h"
 #include "grid/grid_actor_counters.h"
 #include "scene/scene_setting_world.h"
 #include "grid/grid_path.h"
@@ -10,15 +10,15 @@
 #include "physics/player_rail_coefficients.h"
 #include "services/game_mode.h"
 #include "rendering/game_effect_buckets.h"
-#include "gameplay/gameplay_final_managers.h"
+#include "gameplay/session/final_managers.h"
 #include "services/game_random.h"
 #include "physics/surface_properties.h"
 #include "grid/course_progress.h"
-#include "player/player_process.h"
-#include "gameplay/game_view_process.h"
-#include "gameplay/transition_manager.h"
-#include "gameplay/rider_award_results.h"
-#include "gameplay/hud_notice.h"
+#include "player/state/process.h"
+#include "gameplay/views/process.h"
+#include "gameplay/states/transition_manager.h"
+#include "gameplay/awards/results.h"
+#include "gameplay/hud/notice.h"
 #include <pthread.h>
 
 struct ssx3_relationship_service;

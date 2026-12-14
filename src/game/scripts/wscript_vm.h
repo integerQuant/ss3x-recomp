@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_WSCRIPT_VM_H
 #define SSX3_NATIVE_WSCRIPT_VM_H
-#include "gameplay/world_section_map.h"
+#include "gameplay/world/world_section_map.h"
 #include "scripts/wscript_program.h"
 #include <stddef.h>
 #include <stdint.h>

@@ -1,7 +1,7 @@
-#include "player/player_board_presentation.h"
+#include "player/presentation/board_presentation.h"
 #include "physics/player_board_trail.h"
 #include "services/renderer_numeric.h"
-#include "frontend/menu_animation_owner.h"
+#include "frontend/animation/owner.h"
 #include <errno.h>
 #include <stdlib.h>
 #include <stdatomic.h>

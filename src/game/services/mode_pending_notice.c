@@ -1,8 +1,8 @@
 #include "services/mode_pending_notice.h"
 #include "services/mode_notice.h"
-#include "gameplay/rider_award_apply.h"
+#include "gameplay/awards/apply.h"
 #include "services/game_services.h"
-#include "frontend/character_settings.h"
+#include "frontend/riders/character_settings.h"
 #include "replay/replay_owner.h"
 #include <errno.h>
 static int flag_get(struct ssx3_rider_award_services *s,unsigned bit,int *set)

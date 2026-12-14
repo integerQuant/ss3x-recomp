@@ -1,7 +1,7 @@
 #include "media/title_data.h"
 #include "services/game_mode_selection.h"
 #include "services/game_services_data.h"
-#include "frontend/character_process.h"
+#include "frontend/riders/character_process.h"
 #include <errno.h>
 #include <string.h>
 static int32_t i32(uint32_t n){int32_t out;memcpy(&out,&n,sizeof out);return out;}

@@ -1,8 +1,8 @@
 #include "physics/player_track_frame.h"
-#include "player/player_owner.h"
-#include "player/player_reset.h"
+#include "player/state/owner.h"
+#include "player/state/reset.h"
 #include "physics/player_track_data.h"
-#include "gameplay/gameplay_owner.h"
+#include "gameplay/session/owner.h"
 #include "services/game_process_context.h"
 #include "services/renderer_numeric.h"
 #include "scripts/action_math.h"
@@ -64,7 +64,7 @@ static int track_frame_crosses_event(const struct ssx3_player_track_path *path,f
  return 0;
 }
 
-#include "player/player_manager.h"
+#include "player/manager/manager.h"
 /* 36290: 355E0 is an actual constant-false function, so the inverse planar
  * EB260 path is always taken at this caller. The manager supplies the real
  * tick and retained path owners supply every query/region. */

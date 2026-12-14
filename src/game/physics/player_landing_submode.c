@@ -1,5 +1,5 @@
 #include "physics/player_landing_submode.h"
-#include "player/player_owner.h"
+#include "player/state/owner.h"
 #include <errno.h>
 /* 3B2C0: Physics+2D8 vbtable resolves adjusted+3C8 to Player+3C0,
  * and adjusted+274 to the Player+26C channel. */

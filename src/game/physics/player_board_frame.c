@@ -1,17 +1,17 @@
 /* The Board subowner's frame operations are reached by the 4A520/4A540
  * dispatchers.  This private translation remains unadmitted until both
  * complete dispatch paths and their callers have been joined. */
-#include "player/player_owner.h"
+#include "player/state/owner.h"
 #include "physics/player_board_frame.h"
-#include "player/player_reset.h"
+#include "player/state/reset.h"
 #include "physics/player_contact_physics.h"
 #include "physics/player_wall_contact.h"
 #include "rendering/renderer_owner.h"
-#include "gameplay/gameplay_owner.h"
+#include "gameplay/session/owner.h"
 #include "services/game_process_context.h"
-#include "player/player_process.h"
+#include "player/state/process.h"
 #include "services/renderer_numeric.h"
-#include "player/player_step_time.h"
+#include "player/physics/step_time.h"
 #include <errno.h>
 #include <xmmintrin.h>
 
@@ -122,8 +122,8 @@ int ssx3_player_board_override_advance(struct ssx3_player *p,const struct ssx3_r
  return 0;
 }
 
-#include "frontend/menu_mesh_scene.h"
-#include "frontend/menu_scene_lifetime.h"
+#include "frontend/scenes/mesh_scene.h"
+#include "frontend/scenes/scene_lifetime.h"
 /* 48B50's actual board-child bone and model scale are the inputs to the
  * existing 1F2980 collision-body operation. */
 static int board_refresh_body(struct ssx3_player *p)
@@ -263,7 +263,7 @@ static int board_sweep_contact(struct ssx3_player *p,const struct ssx3_player_re
  return 0;
 }
 
-#include "player/player_bounds.h"
+#include "player/physics/bounds.h"
 #include "physics/player_collision_response.h"
 #include "physics/player_pair_response.h"
 /* 496B0: second-phase airborne Board contact. The already-composed Rider
@@ -411,10 +411,10 @@ int ssx3_player_board_ground_contact_frame(struct ssx3_player *p,
 }
 
 #include "physics/surface_properties.h"
-#include "player/player_transition.h"
+#include "player/state/transition.h"
 #include "physics/player_recovery.h"
-#include "player/animation_process.h"
-#include "frontend/menu_animation_owner.h"
+#include "player/animation/process.h"
+#include "frontend/animation/owner.h"
 static float board_length(__m128 v)
 {return _mm_cvtss_f32(_mm_sqrt_ss(board_sum4(_mm_mul_ps(v,v))));}
 static int board_configure_flight(struct ssx3_player *p,const struct ssx3_player_reset_services *s)

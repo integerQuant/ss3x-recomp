@@ -1,5 +1,5 @@
 #include "physics/player_world_owner.h"
-#include "gameplay/gameplay_world.h"
+#include "gameplay/world/world.h"
 #include "physics/player_world_query.h"
 #include "rendering/renderer_owner.h"
 #include <errno.h>

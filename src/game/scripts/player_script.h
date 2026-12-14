@@ -3,7 +3,7 @@
 #include "scripts/script_observer.h"
 #include "services/runtime_cancel.h"
 #include "scripts/player_script_lifecycle.h"
-#include "player/player_animation_sound.h"
+#include "player/animation/sound.h"
 struct ssx3_player;
 struct ssx3_render_world;
 struct ssx3_player_manager;

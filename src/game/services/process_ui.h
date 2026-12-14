@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_PROCESS_UI_H
 #define SSX3_NATIVE_PROCESS_UI_H
-#include "frontend/first_state_owner.h"
+#include "frontend/startup/owner.h"
 /* Actual E2311–E23AA font phase. The process retains a partially loaded
  * owner on failure; teardown uses the same real owner. */
 int ssx3_native_process_fonts_start(struct ssx3_native_first_state_process *,int *native_error);

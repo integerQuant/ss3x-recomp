@@ -1,7 +1,7 @@
 #include "scene/mesh_producer.h"
 #include "rendering/renderer_owner.h"
 #include "rendering/texture_table.h"
-#include "frontend/menu_scene_lifetime.h"
+#include "frontend/scenes/scene_lifetime.h"
 #include <stdlib.h>
 #include <string.h>
 int ssx3_renderer_mesh_draw_pools_open(struct ssx3_renderer *r)

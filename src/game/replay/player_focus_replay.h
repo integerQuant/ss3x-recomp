@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_PLAYER_FOCUS_REPLAY_H
 #define SSX3_NATIVE_PLAYER_FOCUS_REPLAY_H
-#include "audio/sound_cancel_outcome.h"
+#include "audio/process/sound_cancel_outcome.h"
 #include <stddef.h>
 #include <stdint.h>
 struct ssx3_player_focus_list;struct ssx3_grid_actor_change_queue;struct ssx3_grid_script_actor_services;struct ssx3_replay_frame;struct ssx3_grid_object;

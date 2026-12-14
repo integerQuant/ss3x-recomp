@@ -1,5 +1,5 @@
 #include "replay/player_replay_prefix.h"
-#include "player/player_channels.h"
+#include "player/state/channels.h"
 
 struct replay41_player_cleanup {
  struct ssx3_player *player;

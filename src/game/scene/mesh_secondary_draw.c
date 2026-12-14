@@ -4,7 +4,7 @@
 #include "rendering/graphics_owner.h"
 #include "scene/mesh_decode.h"
 #include "platform/common/frame_profile.h"
-#include "frontend/menu_scene_lifetime.h"
+#include "frontend/scenes/scene_lifetime.h"
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>

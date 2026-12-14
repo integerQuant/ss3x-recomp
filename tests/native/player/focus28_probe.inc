@@ -3,7 +3,7 @@
 #include "grid/grid_class4_attachments.h"
 #include "grid/grid_actor_change_queue.h"
 #include "grid/grid_metadata_parent.h"
-#include "player/player_focus.h"
+#include "player/state/focus.h"
 /* The positions below are explicit Focus component inputs, published by the
  * actual box writer. Paused full frames retain them and advance their own tick. */
 static void focus28_positions(struct ssx3_player_manager *m,const float position[4])

@@ -1,5 +1,5 @@
-#include "audio/sound_gameplay_events.h"
-#include "audio/speech_events.h"
+#include "audio/gameplay/sound_gameplay_events.h"
+#include "audio/speech/events.h"
 #include "services/game_configuration.h"
 #include "physics/sound_player_queue.h"
 

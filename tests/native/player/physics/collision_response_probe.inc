@@ -1,5 +1,5 @@
 #include "physics/sound_player_queue.h"
-#include "player/player_speech_listener.h"
+#include "player/speech/speech_listener.h"
 #include "physics/sound_player_object.h"
 /* find_monitor can retire cells, so inspect only under the real audio actor. */
 static int player_collision_response_queue_contains(struct ssx3_native_sound_context *o,

@@ -1,4 +1,4 @@
-#include "gameplay/game_view_script_shake.h"
+#include "gameplay/views/script_shake.h"
 
 static int camera33_numeric_probe(struct player_speech_fixture *f)
 {

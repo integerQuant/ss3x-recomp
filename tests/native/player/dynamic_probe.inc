@@ -1,5 +1,5 @@
 #include "class37_probe.inc"
-#include "player/player_bounds.h"
+#include "player/physics/bounds.h"
 #include "grid/grid_uv_attachment.h"
 #include "grid/grid_texture_attachment.h"
 #include "grid/grid_actor_draw.h"
@@ -8,7 +8,7 @@
 #include "rendering/effect_assets.h"
 #include "physics/player_object_transform.h"
 #include "rendering/graphics_owner.h"
-#include "player/player_speech_listener.h"
+#include "player/speech/speech_listener.h"
 #include "grid/grid_basic_variant.h"
 #include "grid/grid_class15_owner.h"
 #include "grid/grid_class14_owner.h"
@@ -20,7 +20,7 @@
 #include "physics/player_placement_shape.h"
 #include "physics/player_contact_query.h"
 #include "scripts/wscript_vm.h"
-#include "audio/sound_object_records.h"
+#include "audio/world/sound_object_records.h"
 int ssx3_grid_class4_controller_transform(struct ssx3_grid_class4_controller *,const float **);
 int ssx3_grid_class4_controller_update(struct ssx3_grid_class4_controller *,int *);
 int ssx3_grid_class4_controller_contact_velocity(struct ssx3_grid_class4_controller *,struct ssx3_player_ground_contact *);

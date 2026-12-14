@@ -1,7 +1,7 @@
 add_library(ssx3_native_movie STATIC
   "${SSX3_RUNTIME_DIR}/movie/mad_ffmpeg.c"
-  "${SSX3_NATIVE_GAME_DIR}/audio/movie_decoder.c"
-  "${SSX3_NATIVE_GAME_DIR}/audio/movie_frames.c")
+  "${SSX3_NATIVE_GAME_DIR}/audio/movie/decoder.c"
+  "${SSX3_NATIVE_GAME_DIR}/audio/movie/frames.c")
 target_link_libraries(ssx3_native_movie PUBLIC ssx3_native_startup)
 if(WIN32)
   set(SSX3_FFMPEG_ROOT "$ENV{SSX3_FFMPEG_ROOT}" CACHE PATH "Windows FFmpeg MAD build")

@@ -59,7 +59,7 @@ Evidence is in `.local/context/replay-track-20261211` and
 ## Input checkpoints
 
 PC12c adds the input part of a timed checkpoint. The regular recording frame
-marks the tick. The [schedule](../../src/game/gameplay/gameplay_schedule.c)
+marks the tick. The [schedule](../../src/game/gameplay/session/schedule.c)
 requires the completed Player suffix and paused row before capture. It checks
 the recording generation, step number, ordered roster, World count, legacy tick
 and pause offset against the last committed packet. A V1 frame precedes the suffix. Timed
@@ -92,7 +92,7 @@ gameplay rollback remain open.
 
 PC12d restores an independent Mission reader with its own held controls,
 ordered revisions and action identity. It shares the live controller's
-[selection and consumption logic](../../src/game/gameplay/gameplay_course_input.c).
+[selection and consumption logic](../../src/game/gameplay/course/course_input.c).
 A skipped read preserves the next revision. A selected read drains at most
 one eligible revision, including at equal timestamps. Held reads clear edges.
 A stale loan cannot consume a newer selection. The reader owns its queue
@@ -162,7 +162,7 @@ collision imports, live replacement and the coordinated rollback are unqualified
 ## Timed Player and script state
 
 PC12g moves the timed keyframe decision ahead of the ordinary snapshot.
-The [schedule](../../src/game/gameplay/gameplay_schedule.c) waits
+The [schedule](../../src/game/gameplay/session/schedule.c) waits
 for a completed suffix and paused clock. The [recording owner](../../src/game/replay/replay_owner.c)
 stages the next frame and matching checkpoint before releasing unprotected
 frames. Each surviving frame must match the same ordered checkpoint. Timed
@@ -242,7 +242,7 @@ the clock and cursor together. See `.local/context/replay-timed-seek-20261211`.
 
 ## Rejoining timed physics
 
-PC12i gives the [gameplay schedule](../../src/game/gameplay/gameplay_schedule.c)
+PC12i gives the [gameplay schedule](../../src/game/gameplay/session/schedule.c)
 a guarded path for an accepted seek. It checks the newly bound Manager,
 consumed input boundary, actor inventory, packet position and next legacy
 tick before adopting a paused checkpoint. The [World process](../../src/game/grid/grid_actor_process.c)
@@ -258,7 +258,7 @@ commit the ordered inputs, recorded clock and cursor. Abort releases loans
 and rolls back the partial read mask. The position remains owned by Replay
 until replacement, reset or shutdown.
 
-The [Source update](../../src/game/gameplay/production_game_module.c)
+The [Source update](../../src/game/gameplay/session/production_game_module.c)
 can join an accepted timed seek using the row consumed during restore.
 The [game loop](../../src/game/services/game_loop.c) waits for the
 recorded group of steps before consuming the next host row. A row that arrives
@@ -341,7 +341,7 @@ generation and packet cursor. It cannot restore a snapshot or seek. A camera
 cut clears camera interpolation. Cancelling drains the view work without
 restoring the saved game. A partial camera exchange marks the session damaged.
 
-The [Replay menu](../../src/game/gameplay/gameplay_replay_ui.c)
+The [Replay menu](../../src/game/gameplay/ui/replay_ui.c)
 releases the popup pause for save or exit. The current row completes
 any outstanding Player work and releases the schedule. The menu continues
 on the next Source update even if the initiating controller is unavailable.
@@ -371,9 +371,9 @@ frames and input checkpoints stay paired for saving and subsequent playback.
 
 Only a completed local return to recording can carry the restored Manager tick
 and new physics epoch through camera and trigger restoration. The
-[Source update](../../src/game/gameplay/production_game_module.c)
+[Source update](../../src/game/gameplay/session/production_game_module.c)
 waits for the last published input row. The
-[scheduler](../../src/game/gameplay/gameplay_schedule.c) checks the
+[scheduler](../../src/game/gameplay/session/schedule.c) checks the
 Manager generation, loaded roster, cleared pose history, input boundary and
 previous recording before opening new readers. Pending startup keeps the row
 until the readers and World are ready. It uses the epoch created by restore.
@@ -391,7 +391,7 @@ cancellation and save-menu operation remain unqualified.
 
 ## Fresh timed recording
 
-The [scheduler](../../src/game/gameplay/gameplay_schedule.c) accepts
+The [scheduler](../../src/game/gameplay/session/schedule.c) accepts
 a guarded recording start after the original transition from Replay state 11
 to 12. State two can put Player in state three at this boundary. A countdown
 can instead leave Player in state four. Entry requires a completed Player
@@ -413,14 +413,14 @@ no physics work remain open.
 
 ## Countdown and race
 
-The [Player dispatch](../../src/game/player/player_manager_countdown.c)
+The [Player dispatch](../../src/game/player/manager/countdown.c)
 owns the 180 countdown decrements and the subsequent race transition. A
 physics step has no authority to decrement the counter. Timed startup and
 Replay attachment accept a dispatched countdown or race phase. The existing
 Manager block carries the counter, previous state and current state through
 a seek. A pending recording start checks the phase and counter again.
 
-[Start gate selection](../../src/game/gameplay/gameplay_state_transition.c)
+[Start gate selection](../../src/game/gameplay/states/state_transition.c)
 can now retain the paused physics schedule and clear camera history for the
 new layout. The same admission check applies to a pending transition and
 one selected inside the update. If switching the computer groups would
@@ -452,10 +452,10 @@ Both builds and isolated input, scheduler and signed storage checks passed.
 The numeric recording check covered two packets sharing a frame, rejection
 of a generation change, cancellation and pool reuse. Actual rider scores,
 highlight selection and course finish still need populated qualification.
-The [state scheduler](../../src/game/gameplay/gameplay_state_transition.c)
+The [state scheduler](../../src/game/gameplay/states/state_transition.c)
 can select the finish before Player runs, either from streaming or in
 simulation. The original recording gate closes on entry. If physics has
-already run, the [schedule](../../src/game/gameplay/gameplay_schedule.c)
+already run, the [schedule](../../src/game/gameplay/session/schedule.c)
 keeps that work through the final Player update. Replay advances once at
 completion. It then captures the terminal checkpoint and releases the
 schedule. A finish with no new steps uses the previous completed range.

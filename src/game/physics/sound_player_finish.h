@@ -1,7 +1,7 @@
 #ifndef SSX3_NATIVE_SOUND_PLAYER_FINISH_H
 #define SSX3_NATIVE_SOUND_PLAYER_FINISH_H
-#include "audio/sound_cancel_outcome.h"
-#include "audio/sound_speech.h"
+#include "audio/process/sound_cancel_outcome.h"
+#include "audio/speech/speech.h"
 struct ssx3_native_sound_context;struct ssx3_player;struct ssx3_player_reset_services;
 int ssx3_sound_player_finish_step(struct ssx3_native_sound_context *,struct ssx3_player *,const struct ssx3_player_reset_services *,int *completed);
 int ssx3_sound_player_finish_abort(struct ssx3_native_sound_context *);

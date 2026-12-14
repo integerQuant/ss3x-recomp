@@ -1,5 +1,5 @@
 #include "grid/grid_view_frustum.h"
-#include "gameplay/game_view.h"
+#include "gameplay/views/view.h"
 #include "rendering/renderer_internal.h"
 #include "rendering/renderer_matrix.h"
 #include "services/renderer_numeric.h"

@@ -4,7 +4,7 @@
 #include "physics/player_board_wake.h"
 #include "physics/surface_properties.h"
 #include "services/game_process_context.h"
-#include "frontend/first_state_owner.h"
+#include "frontend/startup/owner.h"
 #include "rendering/renderer_process.h"
 #include "rendering/renderer_internal.h"
 #include "rendering/renderer_frame.h"

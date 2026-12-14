@@ -1,15 +1,15 @@
 #include "physics/player_air_physics.h"
-#include "player/player_owner.h"
-#include "player/player_reset.h"
+#include "player/state/owner.h"
+#include "player/state/reset.h"
 #include "physics/player_contact_physics.h"
 #include "physics/player_wall_contact.h"
 #include "physics/surface_properties.h"
 #include "rendering/renderer_owner.h"
 #include "services/renderer_numeric.h"
-#include "gameplay/gameplay_owner.h"
+#include "gameplay/session/owner.h"
 #include "services/game_process_context.h"
-#include "player/player_effect_process.h"
-#include "player/player_step_time.h"
+#include "player/effects/effect_process.h"
+#include "player/physics/step_time.h"
 #include <errno.h>
 #include <stdint.h>
 #include <string.h>
@@ -88,8 +88,8 @@ int ssx3_player_air_physics_first(struct ssx3_player *p,const struct ssx3_player
  return ssx3_player_update_transform(p,w->normalization_refinement,w->normalization_half);
 }
 
-#include "frontend/menu_mesh_scene.h"
-#include "frontend/menu_scene_lifetime.h"
+#include "frontend/scenes/mesh_scene.h"
+#include "frontend/scenes/scene_lifetime.h"
 #include "physics/player_nearby_impact.h"
 #include "physics/player_placement_shape.h"
 #include "physics/world_contact.h"
@@ -126,9 +126,9 @@ static int air_physics_sweep(struct ssx3_player *p,const struct ssx3_player_rese
  return 0;
 }
 
-#include "frontend/menu_animation_owner.h"
-#include "player/animation_process.h"
-#include "player/player_service_scale.h"
+#include "frontend/animation/owner.h"
+#include "player/animation/process.h"
+#include "player/state/service_scale.h"
 #include "services/game_random.h"
 struct air_landing_contact {struct ssx3_world_contact hit;float incoming,speed;};
 /* 4227F..42675: choose the real landing or bailout branch from the
@@ -191,7 +191,7 @@ static int air_physics_landing_choice(struct ssx3_player *p,const struct ssx3_pl
  return 0;
 }
 
-#include "player/player_initial_animation.h"
+#include "player/animation/initial_animation.h"
 /* 41940/419B0 share the live Rider selection owner and the two distinct
  * mutable threshold words. The compared PC24 products are not F32-stored. */
 static int air_physics_landing_animation(struct ssx3_player *p,const struct ssx3_player_reset_services *s,
@@ -256,7 +256,7 @@ static int air_physics_collision(struct ssx3_player *p,const struct ssx3_player_
  memcpy(output_normal,hit.normal,16);*handled=1;return 0;
 }
 
-#include "player/player_bounds.h"
+#include "player/physics/bounds.h"
 #include "physics/player_collision_response.h"
 #include "physics/player_pair_response.h"
 /* 4273E / 42995: common second-phase collision tail. An effectful failure
@@ -275,7 +275,7 @@ static int air_physics_collision_tail(struct ssx3_player *p,const struct ssx3_pl
  return ssx3_player_pair_frame(p,s);
 }
 
-#include "player/player_transition.h"
+#include "player/state/transition.h"
 #include "physics/player_recovery.h"
 #include "rendering/renderer_internal.h"
 #include "rendering/renderer_grid_cache.h"
@@ -373,7 +373,7 @@ static int air_physics_landing_surface(struct ssx3_player *p,const struct ssx3_p
 
 #include "physics/player_bailout.h"
 #include "physics/player_landing.h"
-#include "player/player_transition.h"
+#include "player/state/transition.h"
 #include "scripts/wscript_process.h"
 /* 42675..42976, effectful landing after the authentic sweep and impulse. */
 static int air_physics_landing_finish(struct ssx3_player *p,const struct ssx3_player_reset_services *s,

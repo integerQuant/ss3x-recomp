@@ -19,7 +19,7 @@ recording, input, saved file or UI selection is manufactured for this integratio
 
 ## Ownership and return
 
-[The context](../../src/game/gameplay/gameplay_replay_ui.c) retains its
+[The context](../../src/game/gameplay/ui/replay_ui.c) retains its
 viewport child and HUD inhibition until close finishes. Its popup records the
 camera-stack depth it pushed; it refuses to pop another owner's matching value.
 Timeline/control operations and any real save child retire before those loans.
@@ -31,7 +31,7 @@ both poll controls with direct exit disabled. The separate exit completion
 operation consumes a pending exit after the timeline closes. Neither caller
 currently requests that transition.
 
-[HUD selection](../../src/game/gameplay/gameplay_hud_ui.c) pairs construction
+[HUD selection](../../src/game/gameplay/hud/ui.c) pairs construction
 with retirement of the selected concrete type. State cancellation now dispatches
 Replay children to their own close service, rather than treating every HUD child
 as a pre-event screen. Physical destruction clears the state's weak context pointer.

@@ -2,12 +2,12 @@
 #include "rendering/grid_crowd3d.h"
 #include "rendering/gameplay_actor_registry.h"
 #include "rendering/grid_effect_groups.h"
-#include "gameplay/gameplay_owner.h"
+#include "gameplay/session/owner.h"
 #include "services/game_loop.h"
-#include "gameplay/gameplay_course.h"
+#include "gameplay/course/course.h"
 #include "services/game_process_context.h"
-#include "player/player_manager.h"
-#include "gameplay/gameplay_world.h"
+#include "player/manager/manager.h"
+#include "gameplay/world/world.h"
 #include "scripts/wscript_process.h"
 #include <limits.h>
 #include <errno.h>

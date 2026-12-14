@@ -2,7 +2,7 @@
 #define SSX3_NATIVE_GRID_ACTOR_SNAPSHOT_H
 #include "grid/grid_script_actor_ops.h"
 #include <stdint.h>
-#include "audio/sound_cancel_outcome.h"
+#include "audio/process/sound_cancel_outcome.h"
 #include "replay/replay_frames.h"
 struct ssx3_replay_frame;
 struct ssx3_grid_actor_restore_plan;struct ssx3_grid_actor_snapshot_producer;

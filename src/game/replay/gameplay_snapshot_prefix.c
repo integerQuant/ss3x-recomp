@@ -1,6 +1,6 @@
 #include "replay/gameplay_snapshot_prefix.h"
-#include "gameplay/gameplay_owner.h"
-#include "gameplay/gameplay_snowfall.h"
+#include "gameplay/session/owner.h"
+#include "gameplay/world/snowfall.h"
 #include "grid/grid_surface_effect_snapshot.h"
 #include <errno.h>
 #include <string.h>

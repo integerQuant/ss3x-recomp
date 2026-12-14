@@ -1,5 +1,5 @@
 #include "rendering/graphics_owner.h"
-#include "audio/movie_image.h"
+#include "audio/movie/image.h"
 #include <errno.h>
 #include <string.h>
 

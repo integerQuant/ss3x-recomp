@@ -5,9 +5,9 @@
 #include "replay/replay_snapshot.h"
 #include "replay/player_ai_timing.h"
 #include "replay/player_impact_replay.h"
-#include "player/player_manager.h"
-#include "gameplay/gameplay_owner.h"
-#include "gameplay/gameplay_world.h"
+#include "player/manager/manager.h"
+#include "gameplay/session/owner.h"
+#include "gameplay/world/world.h"
 #include "rendering/gameplay_actor_registry.h"
 #include <errno.h>
 #include <stdlib.h>

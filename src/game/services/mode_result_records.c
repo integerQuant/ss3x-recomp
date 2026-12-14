@@ -1,7 +1,7 @@
 #include "services/mode_result_records.h"
-#include "frontend/character_process.h"
+#include "frontend/riders/character_process.h"
 #include "services/game_result.h"
-#include "frontend/frontend_map.h"
+#include "frontend/mountain/map.h"
 #include "services/game_mode_selection.h"
 #include "services/renderer_numeric.h"
 #include <errno.h>

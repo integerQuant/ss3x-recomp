@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_RUNTIME_CANCEL_H
 #define SSX3_NATIVE_RUNTIME_CANCEL_H
-#include "audio/sound_cancel_outcome.h"
+#include "audio/process/sound_cancel_outcome.h"
 #include <errno.h>
 struct ssx3_runtime_cancel {unsigned active,cursor,index;struct ssx3_sound_cancel_outcome outcome;};
 static inline void ssx3_runtime_cancel_begin(struct ssx3_runtime_cancel *c,int operation_error)

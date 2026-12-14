@@ -1,6 +1,6 @@
 #include "grid/grid_actor_change_queue.h"
 #include "grid/grid_object.h"
-#include "player/player_focus.h"
+#include "player/state/focus.h"
 #include <errno.h>
 #include <stdlib.h>
 #include <stdint.h>

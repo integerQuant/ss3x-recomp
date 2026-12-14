@@ -1,6 +1,6 @@
 #include "replay/gameplay_module_replay.h"
-#include "gameplay/gameplay_screen9.h"
-#include "gameplay/gameplay_state_transition.h"
+#include "gameplay/ui/screen9.h"
+#include "gameplay/states/state_transition.h"
 #include "services/execution_manager.h"
 #include "services/game_services.h"
 static int replay41_saved_five_fields(struct ssx3_native_gameplay_state *g,struct ssx3_replay_frame *f,int32_t *current,int32_t *phase,int32_t *countdown)

@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_REPLAY_SAVED_H
 #define SSX3_NATIVE_REPLAY_SAVED_H
-#include "audio/sound_cancel_outcome.h"
+#include "audio/process/sound_cancel_outcome.h"
 #include "replay/replay_restore.h"
 struct ssx3_native_replay;
 struct ssx3_native_replay_saved_restore {

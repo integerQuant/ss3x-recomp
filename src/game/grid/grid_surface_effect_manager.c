@@ -43,7 +43,7 @@ int ssx3_surface_effect_remove_object(struct ssx3_surface_effect_manager *m,
 }
 
 #include "services/game_process_context.h"
-#include "frontend/first_state_owner.h"
+#include "frontend/startup/owner.h"
 #include "services/game_services.h"
 #include "rendering/renderer_owner.h"
 #include "services/renderer_numeric.h"
@@ -83,7 +83,7 @@ int ssx3_surface_effect_advance_clock(struct ssx3_surface_effect_manager *m)
  return 0;
 }
 
-#include "gameplay/gameplay_owner.h"
+#include "gameplay/session/owner.h"
 #include <stdlib.h>
 static struct ssx3_game_effect_result manager_before(struct ssx3_game_effect_node *a,const struct ssx3_game_effect_node *b)
 {(void)a;(void)b;return (struct ssx3_game_effect_result){.consumed=1};}
@@ -134,7 +134,7 @@ int ssx3_surface_effect_manager_close(struct ssx3_surface_effect_manager **slot)
 
 #include "grid/grid_surface_effect_geometry.h"
 #include "grid/grid_object_quad.h"
-#include "player/player_manager.h"
+#include "player/manager/manager.h"
 #include <math.h>
 /* Native operation failure leaves the real partial mesh in this manager until
  * its owning actor's cleanup, without replaying its four RNG draws. */
@@ -240,7 +240,7 @@ int ssx3_surface_effect_manager_update(struct ssx3_surface_effect_manager *m)
  return 0;
 }
 
-#include "gameplay/gameplay_world.h"
+#include "gameplay/world/world.h"
 #include "grid/grid_sections.h"
 #include "grid/grid_scheduler.h"
 #include "rendering/renderer_internal.h"

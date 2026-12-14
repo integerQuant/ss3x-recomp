@@ -1,5 +1,5 @@
 #include "scene/particle_actions.h"
-#include "frontend/menu_particles.h"
+#include "frontend/scenes/particles.h"
 #include <stdlib.h>
 /* 13F6B0 deletes each still-live collection effect before destroying this
  * owner; partial real cleanup retains the exact current slot for retry. */

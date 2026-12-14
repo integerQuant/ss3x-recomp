@@ -1,4 +1,4 @@
-#include "audio/sound_cancel_outcome.h"
+#include "audio/process/sound_cancel_outcome.h"
 #include "grid/wscript_object_activation.h"
 #include "grid/grid_object.h"
 #include "grid/grid_actor_binding.h"
@@ -15,9 +15,9 @@
 #include "grid/grid_metadata_parent.h"
 #include "scripts/wscript_process.h"
 #include "services/game_process_context.h"
-#include "frontend/first_state_owner.h"
+#include "frontend/startup/owner.h"
 #include "services/game_music.h"
-#include "audio/sound_object_records.h"
+#include "audio/world/sound_object_records.h"
 #include <errno.h>
 #include <stdint.h>
 int ssx3_wscript_object_exit(struct ssx3_wscript_process *,struct ssx3_grid_object *,int *);

@@ -1,5 +1,5 @@
 #include "replay/replay_file.h"
-#include "player/player_manager_selection.h"
+#include "player/manager/selection.h"
 #include "services/game_services.h"
 #include "services/game_mode.h"
 #include "services/game_process_context.h"
@@ -9,31 +9,31 @@
 #include "services/game_score_defaults.h"
 #include "services/game_save_restore.h"
 #include "services/game_save_encode.h"
-#include "frontend/character_process.h"
-#include "player/player_owner.h"
-#include "frontend/bolt_catalog.h"
-#include "audio/sound_process.h"
-#include "gameplay/rider_award_apply.h"
-#include "gameplay/rider_metrics.h"
-#include "gameplay/gameplay_owner.h"
-#include "frontend/first_state_owner.h"
-#include "player/player_manager.h"
+#include "frontend/riders/character_process.h"
+#include "player/state/owner.h"
+#include "frontend/equipment/bolt_catalog.h"
+#include "audio/process/sound_process.h"
+#include "gameplay/awards/apply.h"
+#include "gameplay/metrics/metrics.h"
+#include "gameplay/session/owner.h"
+#include "frontend/startup/owner.h"
+#include "player/manager/manager.h"
 #include "replay/replay_owner.h"
 #include "replay/replay_frames.h"
 #include "scripts/wscript_replay.h"
 #include "scripts/wscript_process.h"
-#include "gameplay/gameplay_world.h"
+#include "gameplay/world/world.h"
 #include "services/mode_result_service.h"
-#include "gameplay/rider_award_complete.h"
-#include "frontend/frontend_map.h"
+#include "gameplay/awards/complete.h"
+#include "frontend/mountain/map.h"
 #include "rendering/map_textures.h"
-#include "gameplay/rider_award_notices.h"
-#include "gameplay/rider_award_career.h"
+#include "gameplay/awards/notices.h"
+#include "gameplay/awards/career.h"
 #include <errno.h>
 #include <pthread.h>
 #include "services/execution_manager.h"
-#include "frontend/ui_locale.h"
-#include "frontend/fe_ui_context.h"
+#include "frontend/ui/locale.h"
+#include "frontend/ui/first_state_context.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -1245,7 +1245,7 @@ int ssx3_game_services_player_peak_available(struct ssx3_game_services_owner *ow
  return ssx3_game_services_peak_available(owner,(unsigned)profile,(unsigned)character,peak,available,error);
 }
 
-#include "frontend/lodge_attributes.h"
+#include "frontend/lodge/attributes.h"
 static int lodge_profile(struct ssx3_game_services_owner *owner,struct ssx3_character_settings **profile,int *error)
 {
  if(!owner||!profile){*error=EINVAL;return 0;}
@@ -1451,7 +1451,7 @@ int ssx3_game_services_debug_control_map(struct ssx3_game_services_owner *owner,
  else {int8_t current;memcpy(&current,&owner->data->current_selections[index].values[0],1);*value=current;}return 1;
 }
 
-#include "gameplay/rider_award_apply.h"
+#include "gameplay/awards/apply.h"
 /* All award callbacks are synchronous on Source. The only external callback,
  * HUD event8, writes notice timing alone; it cannot switch these mappings. */
 static int kind_existing_source(struct ssx3_game_services_owner *o,unsigned kind,int *present)

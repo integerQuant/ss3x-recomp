@@ -1,20 +1,20 @@
 /* Real loaded-Player component continuation. This does not publish gameplay
  * readiness. Its independent native bank owner leaves the live FE owner alone. */
-#include "player/player_manager_animation.h"
-#include "player/player_owner.h"
-#include "frontend/menu_animation_owner.h"
-#include "frontend/menu_animation_update.h"
-#include "frontend/menu_animation_select.h"
+#include "player/manager/animation.h"
+#include "player/state/owner.h"
+#include "frontend/animation/owner.h"
+#include "frontend/animation/update.h"
+#include "frontend/animation/select.h"
 #include "services/game_mode_selection.h"
 #include "rendering/renderer_owner.h"
 #include "services/renderer_numeric.h"
-#include "player/player_animation_events.h"
-#include "player/player_animation_sound.h"
+#include "player/animation/events.h"
+#include "player/animation/sound.h"
 #include "services/game_process_context.h"
-#include "gameplay/gameplay_owner.h"
-#include "audio/sound_process.h"
-#include "audio/audio_voice_pool.h"
-#include "audio/speech_player_entity.h"
+#include "gameplay/session/owner.h"
+#include "audio/process/sound_process.h"
+#include "audio/mixer/voice_pool.h"
+#include "audio/speech/player_entity.h"
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>

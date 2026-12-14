@@ -7,12 +7,12 @@
 #include "grid/grid_basic_owner.h"
 #include "grid/grid_class4_controller.h"
 #include "grid/grid_roller_controller.h"
-#include "player/player_owner.h"
+#include "player/state/owner.h"
 #include "grid/grid_class4_attachments.h"
 #include "scripts/wscript_process.h"
 #include "services/game_process_context.h"
-#include "gameplay/gameplay_owner.h"
-#include "player/player_manager.h"
+#include "gameplay/session/owner.h"
+#include "player/manager/manager.h"
 #include "services/renderer_numeric.h"
 #include <errno.h>
 #include <string.h>

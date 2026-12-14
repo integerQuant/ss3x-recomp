@@ -3,11 +3,11 @@
 #include "grid/grid_actor_process.h"
 #include "grid/grid_actor_binding.h"
 #include "scene/scene_spatial_query.h"
-#include "frontend/menu_particles.h"
+#include "frontend/scenes/particles.h"
 #include "services/renderer_numeric.h"
 #include "rendering/renderer_internal.h"
 #include "rendering/renderer_owner.h"
-#include "player/player_effect_process.h"
+#include "player/effects/effect_process.h"
 #include <errno.h>
 #include <string.h>
 

@@ -3,7 +3,7 @@
 #include "rendering/point_draw.h"
 #include "rendering/graphics_owner.h"
 #include "rendering/texture_table.h"
-#include "frontend/menu_scene_lifetime.h"
+#include "frontend/scenes/scene_lifetime.h"
 #include <string.h>
 #include <errno.h>
 

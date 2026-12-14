@@ -1,8 +1,8 @@
-#include "player/player_step.h"
-#include "player/player_manager.h"
-#include "player/player_manager_countdown.h"
-#include "gameplay/gameplay_owner.h"
-#include "player/physics_stamp.h"
+#include "player/physics/step.h"
+#include "player/manager/manager.h"
+#include "player/manager/countdown.h"
+#include "gameplay/session/owner.h"
+#include "player/physics/physics_stamp.h"
 #include <errno.h>
 int ssx3_test_physics_epoch(void)
 {

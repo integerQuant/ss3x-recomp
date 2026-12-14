@@ -1,19 +1,19 @@
 /* Mode 4 Physics operations over the real Player, World and service owners.
  * Whole-Player frame scheduling remains a separate admission boundary. */
-#include "player/player_owner.h"
-#include "player/player_reset.h"
+#include "player/state/owner.h"
+#include "player/state/reset.h"
 #include "physics/player_mode4_contact.h"
-#include "player/player_process.h"
-#include "gameplay/gameplay_owner.h"
+#include "player/state/process.h"
+#include "gameplay/session/owner.h"
 #include "services/game_process_context.h"
 #include "rendering/renderer_owner.h"
 #include "services/renderer_numeric.h"
 #include "physics/player_world_owner.h"
 #include "physics/player_nearby_impact.h"
 #include "physics/player_impact.h"
-#include "player/player_step_time.h"
+#include "player/physics/step_time.h"
 #include "physics/player_ground_physics_frame.h"
-#include "player/player_manager.h"
+#include "player/manager/manager.h"
 #include <errno.h>
 #include <string.h>
 #include <xmmintrin.h>
@@ -100,12 +100,12 @@ int ssx3_player_mode4_collision_frame(struct ssx3_player *p,
  return ssx3_player_impact_surface_response(p,s,&impact,hit.material);
 }
 
-#include "frontend/menu_scene_lifetime.h"
+#include "frontend/scenes/scene_lifetime.h"
 #include "physics/player_collision_response.h"
-#include "player/player_bounds.h"
+#include "player/physics/bounds.h"
 #include "physics/player_pair_response.h"
-#include "player/player_transition.h"
-#include "player/player_lifecycle.h"
+#include "player/state/transition.h"
+#include "player/state/lifecycle.h"
 #include "physics/sound_player_jump.h"
 /* 481A0: the second mode-4 phase, including its actual 47D30 and peer
  * response. The owner admits this only after the corresponding 46E10 phase. */
@@ -155,7 +155,7 @@ int ssx3_player_mode4_second_frame(struct ssx3_player *p,
 #include "grid/grid_object.h"
 #include "grid/grid_actor_binding.h"
 #include "grid/grid_path.h"
-#include "frontend/menu_mesh_scene.h"
+#include "frontend/scenes/mesh_scene.h"
 /* Internal 46E10 contact sampling and accepted-normal publication. */
 static int mode4_ground_input(struct ssx3_player *p,const struct ssx3_player_reset_services *s,
  struct ssx3_player_ground_contact *contact,int *found,int *accepted,float *elapsed,float *normal_speed,
@@ -294,8 +294,8 @@ static int mode4_contact_accelerate(struct ssx3_player *p,const struct ssx3_play
  return 0;
 }
 
-#include "player/player_service_scale.h"
-#include "player/player_channels.h"
+#include "player/state/service_scale.h"
+#include "player/state/channels.h"
 static float mode4_absolute(float value)
 {uint32_t bits;memcpy(&bits,&value,4);bits&=0x7fffffffu;memcpy(&value,&bits,4);return value;}
 static float mode4_clamp(float value,float low,float high)

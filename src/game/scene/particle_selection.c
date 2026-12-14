@@ -1,5 +1,5 @@
 #include "scene/particle_selection.h"
-#include "frontend/menu_particles.h"
+#include "frontend/scenes/particles.h"
 #include "scene/particle_noise.h"
 #include "services/renderer_numeric.h"
 #include <string.h>

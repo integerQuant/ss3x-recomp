@@ -2,7 +2,7 @@
 #include "grid/grid_metadata.h"
 #include "grid/grid_collision_cache.h"
 #include "grid/grid_metadata_parent.h"
-#include "gameplay/world_section_map.h"
+#include "gameplay/world/world_section_map.h"
 #include "rendering/renderer_process.h"
 #include "scene/scene_light_region.h"
 #include <errno.h>
