@@ -15,6 +15,8 @@ struct ssx3_surface_effect_entry {
  struct ssx3_mesh_strip_effect_owner strip;
  int32_t columns,rows,frame_parity;
  float column_denominator,row_denominator,phase[4],scroll[2];
+ float previous[40][3],current[40][3];
+ uint32_t sample_count;
 };
 struct ssx3_surface_effect_manager {
  struct ssx3_game_effect_node node;
@@ -23,6 +25,8 @@ struct ssx3_surface_effect_manager {
  struct ssx3_native_game_process_context *process;
  struct ssx3_render_world *render;
  float current,base,delta,elapsed;
+ uint64_t updated_ns;
+ uint32_t update_rate;
  struct ssx3_surface_effect_entry *pending_add,*pending_release;
  const struct ssx3_grid_object *pending_add_object;
  uint32_t pending_model_key,pending_handle;
@@ -36,6 +40,7 @@ int ssx3_surface_effect_entry_prepare(struct ssx3_surface_effect_manager *,struc
 int ssx3_surface_effect_entry_build_prepared(struct ssx3_surface_effect_manager *,struct ssx3_surface_effect_entry *,const struct ssx3_grid_object *);
 int ssx3_surface_effect_entry_build(struct ssx3_surface_effect_manager *,struct ssx3_surface_effect_entry *,const struct ssx3_grid_object *);
 int ssx3_surface_effect_cancel_partial(struct ssx3_surface_effect_manager *,const struct ssx3_grid_object *);
+float ssx3_surface_effect_fraction(uint64_t,uint64_t,uint32_t);
 int ssx3_surface_effect_manager_update(struct ssx3_surface_effect_manager *);
 struct ssx3_renderer;struct ssx3_patch_source_world;
 int ssx3_surface_effect_manager_draw(struct ssx3_surface_effect_manager *,struct ssx3_renderer *,struct ssx3_patch_source_world *);

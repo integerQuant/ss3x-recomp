@@ -70,6 +70,9 @@ static int scene_views(struct ssx3_native_gameplay_state *g,struct ssx3_player_p
  int e=extra?0:ssx3_native_gameplay_lens_set_view_count(g,cameras.count);if(e){fprintf(stderr,"SCENE_VIEW_FAILURE stage=lens_view_count error=%d active=%u camera_count=%u\n",e,cameras.count,views->camera_count);return e;}r->view_count=cameras.count;
  struct ssx3_patch_source_world patch={0};e=ssx3_native_gameplay_patch_world(g,&patch);if(e){fprintf(stderr,"SCENE_VIEW_FAILURE stage=patch_world error=%d active=%u camera_count=%u\n",e,cameras.count,views->camera_count);return e;}
  struct ssx3_game_effect_draw_context effects={.gameplay=g,.renderer=r,.banks=&rp->renderer->commands,.view=&rp->view,.world=&patch,.extra=extra};
+ if(g->surface_effects&&g->schedule.frame_limit>60&&!g->pause_frame.stack_owned){
+  if(ssx3_native_fixed_clock_now(&effects.sample_ns))effects.sample_ns=0;
+ }
  int32_t aa_viewport[2][4]={{0}};
  for(uint32_t i=0;i<cameras.count;i++){
   const struct ssx3_native_game_camera *camera=&cameras.camera[i];

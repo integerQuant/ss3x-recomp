@@ -13,10 +13,13 @@ host preferences, replacement art and separate native save storage. See the
 [remaining scope](../knowledge/Work%20checklist.md#native-installation) for migration
 and qualification. Preserve the installed title, original inputs and saves. No gameplay launch.
 
-[Remix v0.7](../knowledge/Native%20installation.md#remix-v0) keeps the
+[Remix v0.8](../knowledge/Native%20installation.md#remix-v0) keeps the
 original left panel and replaces only the pause icons. Preserve the diagonal
 prompts with wider spacing. The [panel alignment](../knowledge/HUD%20and%20frontend.md#widescreen-menus)
-passed layout checks. Owner review in play is pending for all list lengths.
+passed layout checks and a solo Snow Jam capture. Longer lists remain open.
+[Loading fades](../knowledge/Known%20behavior.md#loading-screens-and-overlay-labels)
+and start gate flags were checked at 1080p with 60 and 144 FPS caps. The
+brief dark loading intervals and the World close diagnostic remain.
 Artist review and live verification of alternate designs remain open.
 Saved video profiles, 4∶3 edges, other aspect ratios, gameplay and Deck checks
 remain open. Preserve the private art and original comparison captures.

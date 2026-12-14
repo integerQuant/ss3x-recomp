@@ -25,6 +25,9 @@ int ssx3_native_game_state_fade_draw(struct ssx3_native_game_state_fade *fade,
  previous[1]=previous[0];renderer->current_draw_state=previous+1;
  *renderer->current_draw_state=renderer->globals->default_state;
  ssx3_renderer_set_orthographic(renderer,-1.0f,-1.0f,1.0f,1.0f,0.0f,1.0f,0,0);
+ if(!ssx3_renderer_set_full_frame_orthographic(renderer)){
+  renderer->current_draw_state=previous;*error=EIO;return 0;
+ }
  ssx3_renderer_view_stack_identity(renderer,view);
  struct ssx3_render_state *state=renderer->current_draw_state;
  state->sort_mode=(state->sort_mode&0x03ffffffu)|0x80000000u;

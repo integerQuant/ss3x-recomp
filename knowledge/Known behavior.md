@@ -489,6 +489,33 @@ samples had an upright axis and a bone snapshot. Confirm both courses visually.
 
 ## Loading screens and overlay labels
 
+The [game-state fade](../ports/xbox/native/game/native_game_state_fade_draw.c)
+used the menu projection. At 1920 × 1080 it exposed the leftmost 240 pixels
+of the previous screen during three fades between My Rules and Snow Jam.
+The fade now uses the full frame. Recordings at 60 and 144 FPS limits
+showed full coverage. Two short dark intervals remain. The [loading hint](../ports/xbox/native/game/native_loading_pre_game.c)
+precedes the [course card](../ports/xbox/native/game/native_loading_game.c),
+then the game fades into the start gate. The card was visible for about
+0.4 seconds on this machine. Loading durations and state changes are intact.
+
+## Start gate flags
+
+The [surface effect manager](../ports/xbox/native/game/native_grid_surface_effect_manager.c)
+advanced wind on every update but published each flag mesh on alternating
+ticks. Each entry now keeps two successive vertex positions per point.
+At 60 FPS the draw takes the latest positions. At higher limits both views
+use the same clock sample to interpolate between updates. Each [mesh strip
+command](../ports/xbox/native/game/native_mesh_strip_producer.c) copies
+its positions. Original backing selection, colors, texture coordinates,
+random draws and Replay data stay with their existing owners.
+
+Matched Snow Jam recordings at 60 FPS showed smoother flag motion. A second
+check at a 144 FPS limit used 60 Hz physics. Other courses, Replay restores
+and split-screen need live review. Window close still reported a World
+retirement error in these sessions.
+
+## Loading background alignment
+
 Two loading pages placed a full background one pixel to the right, so
 the renderer treated it as an inset image. The [wide layout](Graphics%20presentation.md#widescreen-layout)
 aligns those backgrounds and keeps progress text with its corner art.

@@ -126,7 +126,14 @@ int ssx3_renderer_submit_mesh_strip(struct ssx3_renderer *r,
     struct ssx3_vk_shader_viewport viewport;viewport_snapshot(r,&viewport);
     struct ssx3_vk_runtime_draw_request q={0};
     if (!ssx3_renderer_draw_request(r,&q)) return 0;
+    unsigned char sampled[SSX3_MESH_STRIP_SAMPLE_CAPACITY][24];
     q.vertices=primary->bytes;q.vertex_count=(uint32_t)count;
+    if(command->sample_count){
+        if(command->sample_count!=count||count>SSX3_MESH_STRIP_SAMPLE_CAPACITY)return 0;
+        memcpy(sampled,primary->bytes,count*sizeof sampled[0]);
+        for(size_t i=0;i<count;i++)memcpy(sampled[i],command->sample[i],sizeof command->sample[i]);
+        q.vertices=sampled;
+    }
     q.indices=command->indices;q.index_count=command->index_count;
     q.vertex_layout=SSX3_VK_VERTEX_MESH_STRIP;
     q.fragment_kind=SSX3_VK_FRAGMENT_MESH_STRIP;
