@@ -105,6 +105,12 @@ actor families and one/two-player paths supported by the target game.
 
 The [implementation gap audit](Implementation%20gaps.md) distinguishes native coverage, conditional branches and outstanding runtime checks.
 
+## Repository organization
+
+- [ ] ORG1 — Group the [title source list](../ports/xbox/cmake/NativeTitleSources.cmake) by subsystem. Compare resolved source membership, duplicates and ordering on both platforms before changing paths.
+- [ ] ORG2 — Separate the [group audio harness](../ports/xbox/native/tests/test_group_audio.c) by responsibility. Trace its included probes, shared state, setup and teardown before extracting independent checks.
+- [ ] ORG3 — Review unused functions and data within each subsystem. Check conditional builds, callback tables, generated inputs and offline tools before retiring code. Preserve behavior and recovery history.
+
 ## Release preparation
 
 - [ ] L1 — **Open:** reproducible candidate builds and local setup documentation, with original assets/dependencies supplied externally. Reconcile the Vulkan driver and library versions with the recorded host before claiming a reproducible build. Preserve the original evidence.

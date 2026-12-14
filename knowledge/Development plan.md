@@ -7,9 +7,8 @@ Planning alone does not authorize stopped implementation to resume.
 
 ## Pick up work
 
-One Main session owns source, dependencies, integration, verification and publishing.
-Use the [handoff](../docs/next-agent-handoff.md) for authorization; no independent
-worker or runtime session claims a separate scope. Bounded subagents follow AGENTS.
+Main owns shared integration. [Session ownership](../docs/session-coordination.md)
+records the Windows handoff. Bounded subagents follow [AGENTS](../AGENTS.md).
 
 The owner prioritizes remaining graphics defects, Snow Jam's missing first-ramp
 firework and localized frame drops. Uber tricks remain deferred. The 2× 4:3 build

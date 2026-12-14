@@ -1,28 +1,20 @@
 # Current handoff
 
-One Main owns Replay, gameplay and integration. Read AGENTS, the
+Main owns Replay, gameplay and shared integration. The Windows machine agent
+owns Windows deployment and qualification. Read AGENTS, the
 [workflow](active-workflow.md), [checklist](../knowledge/Work%20checklist.md)
 and [plan](../knowledge/Development%20plan.md). The owner handles gameplay.
 Handle frontend work personally. Menu passes are complete. Preserve media,
-saves, installed title, recovery and unrelated sky notes. Local commits only.
+saves, installed title, recovery archives and unrelated sky notes. Local commits only.
 
 ## Windows deployment
 
-The [private x64 preview](../knowledge/Windows%20deployment.md#distribution)
-cross-links the full title. Extracted tools passed offline disc and package
-checks under Wine. [Audio](../knowledge/Windows%20deployment.md#audio-output)
-passed two live device cycles on Linux and Wine. Both Linux targets linked.
-The owner deferred legacy multi-file startup. Keep standard disc and package support.
-
-The [lifecycle harness](../knowledge/Windows%20deployment.md#lifecycle-harness)
-links on both platforms. Four offline modes passed on Linux and Wine. The
-[diagnostics ZIP](../ports/xbox/native/windows-diagnostics.txt) includes the
-stripped harness and installed monitor. Next [W7c and W8c](../knowledge/Work%20checklist.md#windows-deployment)
-need a clean standard-user Windows machine. Check extracted startup tools,
-NTFS, relocation and rollback with disposable data. Compare native process
-counters before relying on the monitor. Wine verified only a subset.
-GPU, physical controllers, audio recovery and music and movie timing remain
-open. No game or window launch.
+The Windows machine agent takes over from `v0.2.0`. See the
+[verified scope](../knowledge/Windows%20deployment.md) and
+[diagnostics instructions](../ports/xbox/native/windows-diagnostics.txt).
+Next [W7c and W8c](../knowledge/Work%20checklist.md#windows-deployment)
+cover native counters, hardware and clean installation with disposable data.
+Legacy multi-file startup stays deferred. No game or window launch here.
 
 ## Native installation
 

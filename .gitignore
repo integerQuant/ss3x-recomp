@@ -10,6 +10,14 @@ compile_commands.json
 *.o
 *.a
 *.so
+*.obj
+*.lib
+*.exe
+*.dll
+*.pdb
+*.ilk
+*.exp
+*.[zZ][iI][pP]
 *.spv
 *.log
 core
@@ -25,6 +33,10 @@ core.*
 /drafts/
 *.[iI][sS][oO]
 *.xbe
+*.[pP][aA][kK]
+*.[sS][sS][xX]
+*.[sS][sS][xX].bak*
+userdata/
 *.xiso
 *.bin
 *.elf

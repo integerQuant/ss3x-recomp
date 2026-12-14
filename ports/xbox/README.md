@@ -8,6 +8,9 @@ Vulkan is the only rendering/presentation backend.
 - `runtime`: shared native Vulkan, audio, numeric and host-service backends.
 - `cmake`, `scripts`, `patches`: build and shader/audio preparation.
 
-Source selection is explicit in `cmake/NativeTitleSources.cmake`.
+Use the [source map](../../knowledge/Architecture.md#code-map) to find
+implementation entry points. [NativeTitle.cmake](cmake/NativeTitle.cmake)
+assembles the executable and service targets. [NativeTitleSources.cmake](cmake/NativeTitleSources.cmake)
+lists the game object sources.
 Read [AGENTS](../../AGENTS.md), the [knowledge vault](../../knowledge/Home.md),
 [native reference](native/README.md) and [attribution](THIRD_PARTY.md).

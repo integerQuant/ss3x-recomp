@@ -1,12 +1,15 @@
 # Repository boundaries
 
-The repository root is the canonical source tree.
+The repository root is the canonical source tree. The
+[source map](../knowledge/Architecture.md#code-map) links each subsystem
+to its entry points and build configuration.
 
 | Location | Purpose | In Git |
 | --- | --- | --- |
 | `ports/xbox/native/game` | Native game implementation | Yes |
 | `ports/xbox/runtime` | Shared native backends | Yes |
-| `ports/xbox/native/tests` | Existing verification harness | Yes |
+| `ports/xbox/native/tests` | Native lifecycle harness and component checks | Yes |
+| `tests` | Python checks for build tools | Yes |
 | `ports/xbox/scripts`, `ports/xbox/cmake` | Portable development tools | Yes |
 | `knowledge` | Maintained Obsidian-compatible port knowledge | Yes |
 | `docs` | Short workflow references and handoff | Yes |

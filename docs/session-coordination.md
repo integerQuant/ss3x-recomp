@@ -1,8 +1,9 @@
 # Session ownership
 
-One Main session owns the port: source, native dependencies, documentation,
-integration, verification, software input and publishing. There are no parallel
-Second or Third main sessions and no separate runtime-frontier owner.
+Main owns shared source, Replay, gameplay, integration and Linux verification.
+The Windows machine agent owns Windows implementation and qualification.
+Record changes to shared interfaces in the [handoff](next-agent-handoff.md)
+so both machines can work from the same contract.
 
 [Current handoff](next-agent-handoff.md) records authorization and next work.
 [Work checklist](../knowledge/Work%20checklist.md) records scope and acceptance.

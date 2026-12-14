@@ -4,9 +4,8 @@ Owner directive: 2026-12-03. Maintain checklists for completed and upcoming work
 Implement full native dependencies; verification follows production readiness.
 A documentation/planning task does not resume stopped port implementation.
 
-One Main session owns implementation, dependency work, integration, verification
-and publishing. There are no parallel main sessions. Bounded subagents, when used
-under [AGENTS](../AGENTS.md), report to Main and own no independent runtime slot.
+Main owns shared integration. See [session ownership](session-coordination.md)
+for the Windows handoff and [AGENTS](../AGENTS.md) for bounded delegation.
 
 ## The loop
 

@@ -1,6 +1,7 @@
 # Work checklist
 
-One Main session owns the port. [Handoff](../docs/next-agent-handoff.md) records
+[Session ownership](../docs/session-coordination.md) covers shared and Windows work.
+The [handoff](../docs/next-agent-handoff.md) records
 current authorization and the next responsibility. [Development plan](Development%20plan.md)
 defines checkpoints; [backlog](Port%20backlog.md) holds wider work.
 
@@ -70,6 +71,9 @@ See [native installation](Native%20installation.md) for usage and evidence limit
 - [ ] W8c — Check native standard-user setup, relocation, dependency failures, read-only installs, update and rollback with disposable user data.
 
 ## Baseline and integration
+
+- [x] B0a — Map [source entry points](Architecture.md#code-map), review explicit build membership and separate the Windows handoff from shared integration.
+- [ ] B0b — Organize source selection and lifecycle checks by subsystem under the [repository backlog](Port%20backlog.md#repository-organization). Coordinate shared path changes with the Windows agent.
 
 - [x] B1 — Canonical runtime, harness and tooling preserved in Git.
 - [x] B2 — Machine context, private paths and history separated from tracked source.
