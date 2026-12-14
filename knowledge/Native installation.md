@@ -91,7 +91,7 @@ in place. Classic skips the replacement pages and their guides.
 
 The offline loader decoded all 76 main and three alternate sheets with
 matching RGBA hashes. Missing, malformed and incorrectly sized replacements
-fell back to original art. The v0.4 desktop frontend opened both fonts, nine
+fell back to original art. The v0.5 desktop frontend opened both fonts, nine
 UI pages and the matching guide file. The 1920 × 1080 check covered the icy
 title, [widescreen menus](HUD%20and%20frontend.md#widescreen-menus), Default
 controller settings and character selection. Alternate designs were checked

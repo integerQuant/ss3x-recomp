@@ -13,9 +13,9 @@ host preferences, replacement art and separate native save storage. See the
 [remaining scope](../knowledge/Work%20checklist.md#native-installation) for migration
 and qualification. Preserve the installed title, original inputs and saves. No gameplay launch.
 
-[Remix v0.4](../knowledge/Native%20installation.md#remix-v0) includes padded
-button artwork and a matching guide file. The revised prompt layout and
-frame were checked through character selection at 1920 × 1080.
+[Remix v0.5](../knowledge/Native%20installation.md#remix-v0) keeps the
+original diagonal prompt layout with wider spacing. Keep that arrangement.
+The 1920 × 1080 check covered Main through character selection.
 Artist review and live verification of alternate designs remain open.
 Saved video profiles, 4∶3 edges, other aspect ratios, gameplay and Deck checks
 remain open. Preserve the private art and original comparison captures.

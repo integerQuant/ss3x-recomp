@@ -139,37 +139,21 @@ static unsigned place_prompts(struct ssx3_ui_screen *s,const struct ssx3_rendere
   buttons[count]=buttons[i];texts[count++]=texts[i];
  }
  if(!count)return 0;
- float margin=ssx3_fe_menu_margin(r),spread=ssx3_fe_menu_right(margin);
- int main=s->asset_id==0x08065fde;
- unsigned columns=(main||count<2)?count:2;
- float left=main?340.0f+ssx3_fe_menu_split(margin):465.0f+0.36f*margin;
- float right=620.0f+spread;
- if(!main&&count==2&&right-left<190.0f)columns=1;
- float width[4]={0},total=0.0f;
- for(unsigned i=0;i<count;i++){
-  float bounds[4];
-  float w=ssx3_ui_text_line_bounds((struct ssx3_ui_text *)texts[i],bounds)?
-   bounds[2]-bounds[0]:texts[i]->parameters[0];
-  if(w>width[i%columns])width[i%columns]=w;
- }
- for(unsigned i=0;i<columns;i++)total+=width[i];
- float gap=main?16.0f:12.0f;
- float available=right-left-gap*(columns-1)-27.0f*columns;
- float fit=total>available?available/total:1.0f;
- float x=left+(available-total*fit)*0.5f;
- float start=x;
+ const float pitch=20.0f,stagger=pitch*14.0f/15.0f;
+ const float icon_origin=icons->object.position[0]==430.0f?430.0f:427.0f;
  for(unsigned i=0;i<count;i++){
   struct ssx3_ui_object *icon=buttons[i],*text=texts[i];
   saved[2*i]=save_row(icon);saved[2*i+1]=save_row(text);
-  unsigned col=i%columns;
-  if(!col)x=start;
-  float y=count>columns?8.0f+27.0f*(i/columns):29.0f;
-  float origin=icons->object.position[0]==430.0f?430.0f:427.0f;
-  icon->position[0]=x-origin-spread;icon->position[1]=y;
+  float above=(float)(count-1-i);
+  float x=448.0f+above*stagger;
+  float y=count==1?26.0f:36.0f-above*pitch;
+  float bounds[4],available=620.0f-x-27.0f;
+  float width=ssx3_ui_text_line_bounds((struct ssx3_ui_text *)text,bounds)?
+   bounds[2]-bounds[0]:text->parameters[0];
+  icon->position[0]=x-icon_origin;icon->position[1]=y;
   icon->scale[0]*=1.1f;icon->scale[1]*=1.1f;
-  text->position[0]=x+27.0f-430.0f-spread;text->position[1]=y+3.5f;
-  text->scale[0]*=fit;
-  x+=27.0f+width[col]*fit+gap;
+  text->position[0]=x+27.0f-430.0f;text->position[1]=y+4.0f;
+  if(width>available)text->scale[0]*=available/width;
  }
  return count*2;
 }

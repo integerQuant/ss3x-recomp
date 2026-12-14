@@ -56,9 +56,10 @@ uses the same placement for drawing and pointer bounds.
 
 The [frontend context](../ports/xbox/native/game/native_ui_context.c) pairs
 visible button icons with the matching label rows in the standard footer.
-Main uses one row. Other menus use up to two columns, with a vertical pair
-on narrow displays. Measured label widths determine the spacing. The orange
-frame and help panel end inside the picture. These changes also apply at 4:3.
+Prompts descend to the left in the original order and at the original
+angle. The vertical step increases from 15 to 20 logical units. Each label
+fits its own remaining width to the right. The last prompt clears the orange
+frame. These changes also apply at 4:3.
 Controller help uses the white widescreen footer style. The new prompt
 layout was inspected only on the English 1920 × 1080 Remix frontend.
 
