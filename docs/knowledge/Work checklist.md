@@ -65,6 +65,7 @@ See [native installation](host/Native%20installation.md) for usage and evidence 
 - [x] W7a — Cross-link the standard [Windows title](../build.md#windows-title-and-private-zip), inspect PE imports and stack reserve. Build the Linux title and lifecycle harness.
 - [x] W7b — Link the [full lifecycle harness](host/Windows%20deployment.md#lifecycle-harness) and connect [resource sampling](host/Windows%20deployment.md#resource-monitoring). Linux and Wine passed four offline modes. Windows Python verified process identity and timeout cleanup.
 - [ ] W7c — **Next.** Compare process, memory and WDDM counters with native Windows tools. Verify physical device ancestry, worker stack limits, scheduling and the full lifecycle on hardware when authorized.
+- [ ] W7d — **Partial.** [Audio and display tracing](presentation/Frame%20time%20analysis.md#windows-audio-and-display-traces) built on Windows. The device check reported both silent sessions. Correlate audible playback, display changes and visual artifacts during a course on hardware.
 - [ ] W8 — **Partial.** Qualify a clean Windows install, user flows and safe updates under the [release backlog](Port%20backlog.md#windows-release).
 - [x] W8a — Stage a [private media-free ZIP](host/Windows%20deployment.md#distribution), verify file digests and check the extracted importer and offline checker under Wine.
 - [x] W8b — Package the optional [diagnostics build](../build.md#windows-lifecycle-diagnostics). Verify its extracted manifest, offline device, executable hash and monitored run under Wine.

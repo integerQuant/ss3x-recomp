@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include "platform/common/time.h"
+#include "platform/common/frame_profile.h"
 #include "rendering/display/fe_video_settings.h"
 #include "frontend/options/video_layout.h"
 #include "frontend/menus/main_menu.h"
@@ -299,9 +300,16 @@ static size_t cycle(size_t current,size_t step,size_t count,int direction)
 {return direction<0?(current+count-step%count)%count:(current+step)%count;}
 static int render_choice_supported(const struct video_context *v,const struct ssx3_host_video_preferences *p)
 {
- uint32_t width,height;
- return v->capabilities.render_max_width&&v->capabilities.render_max_height&&
-  !ssx3_host_video_render_extent(p,&width,&height)&&width<=v->capabilities.render_max_width&&height<=v->capabilities.render_max_height;
+ uint32_t width=0,height=0;
+ int error=v->capabilities.render_max_width&&v->capabilities.render_max_height?ssx3_host_video_render_extent(p,&width,&height):ENOTSUP;
+ int supported=!error&&width<=v->capabilities.render_max_width&&height<=v->capabilities.render_max_height;
+ if(ssx3_frame_profile_enabled()){
+  unsigned scale=p->quality.antialiasing==SSX3_HOST_AA_SSAA_2X?2u:1u;
+  ssx3_frame_profile_log("NATIVE_VIDEO_CHOICE monotonic_ns=%llu aa=%u mask=%u width=%u height=%u scale=%u max_width=%u max_height=%u extent_error=%d supported=%d\n",
+   (unsigned long long)ssx3_frame_profile_clock(CLOCK_MONOTONIC),(unsigned)p->quality.antialiasing,v->capabilities.antialiasing_mask,
+   p->render_width,p->render_height,scale,v->capabilities.render_max_width,v->capabilities.render_max_height,error,supported);
+ }
+ return supported;
 }
 static int change_choice(struct video_context *v,struct ssx3_host_video_preferences *p,unsigned row,int direction)
 {

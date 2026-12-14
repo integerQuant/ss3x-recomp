@@ -109,6 +109,31 @@ class FrameTimeseriesTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'No Source/API'):
                 analyze(old, root / 'old-output', plots=False)
 
+    def test_windows_profile_separates_events_and_clipped_audio(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            log = root / 'native.log'
+            log.write_text('NATIVE_PRESENT_TIMING start_ns=2000000000 monotonic_ns=2000000010 '
+                           'accepted=1 image_index=1 clock_valid=1\n'
+                           'NATIVE_WASAPI start_ns=900000000 monotonic_ns=1100000000 blocks=20 empty=1 '
+                           'short_blocks=2 idle=3 full_scale_samples=7 read_underflows=3\n'
+                           'NATIVE_WASAPI start_ns=1200000000 monotonic_ns=1400000000 blocks=27 '
+                           'empty=0 short_blocks=0 idle=0 full_scale_samples=0 read_underflows=3\n'
+                           'NATIVE_VIDEO_APPLY monotonic_ns=1300000000 operations=7\n'
+                           'NATIVE_VIDEO_APPLY monotonic_ns=1400000000 operations=4\n'
+                           'NATIVE_VIDEO_CHOICE monotonic_ns=1500000000 supported=0\n'
+                           'NATIVE_FRAME_PACING monotonic_ns=1600000000 missed=2\n')
+            summary = analyze(log, root / 'all', plots=False)
+            self.assertEqual(summary['wasapi'], dict(blocks=47, empty=1, short_blocks=2,
+                                                     idle=3, full_scale_samples=7))
+            self.assertEqual(summary['display_mode_calls'], 1)
+            self.assertEqual(summary['unsupported_render_choices'], 1)
+            self.assertEqual(summary['diagnostic_rows']['frame-pacing'], 1)
+            cropped = analyze(log, root / 'crop', begin=1.0, plots=False)
+            self.assertEqual(cropped['wasapi']['blocks'], 27)
+            self.assertEqual(cropped['wasapi']['empty'], 0)
+            self.assertIsNone(analyze(log, root / 'late', begin=1.8, plots=False)['wasapi'])
+
     def test_invalid_receipt_clock_does_not_hide_later_valid_duplicate(self):
         row = {'renderer': 2, 'core': 3, 'owner': 4, 'publication': 1,
                'monotonic_ns': 1_000_000_000, 'clock_valid': 0, 'result': 1,

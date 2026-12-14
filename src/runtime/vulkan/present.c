@@ -468,9 +468,9 @@ static enum ssx3_vk_status execute(ssx3_vk_present *p,const unsigned char *data,
   unsigned profiling=ssx3_frame_profile_enabled();
   struct ssx3_frame_profile_stamp start={0},end={0};if(profiling)start=ssx3_frame_profile_now();
   VkResult r=vkQueuePresentKHR(p->core->queue,&info);
-  if(profiling){end=ssx3_frame_profile_now();ssx3_frame_profile_log("NATIVE_PRESENT_TIMING context=%llu presenter=%p submission=%llu start_ns=%llu monotonic_ns=%llu wall_ns=%llu cpu_ns=%llu clock_valid=%u result=%d accepted=%u\n",
+  if(profiling){end=ssx3_frame_profile_now();ssx3_frame_profile_log("NATIVE_PRESENT_TIMING context=%llu presenter=%p submission=%llu start_ns=%llu monotonic_ns=%llu wall_ns=%llu cpu_ns=%llu clock_valid=%u result=%d accepted=%u image_index=%u acquire_suboptimal=%u\n",
    (unsigned long long)p->core->owner_cookie,(void *)p,(unsigned long long)p->effect.submission,(unsigned long long)start.wall_ns,(unsigned long long)end.wall_ns,
-   (unsigned long long)ssx3_frame_profile_delta(start.wall_ns,end.wall_ns),(unsigned long long)ssx3_frame_profile_delta(start.cpu_ns,end.cpu_ns),ssx3_frame_profile_valid(start,end),(int)r,(unsigned)(r==VK_SUCCESS||r==VK_SUBOPTIMAL_KHR));}
+   (unsigned long long)ssx3_frame_profile_delta(start.wall_ns,end.wall_ns),(unsigned long long)ssx3_frame_profile_delta(start.cpu_ns,end.cpu_ns),ssx3_frame_profile_valid(start,end),(int)r,(unsigned)(r==VK_SUCCESS||r==VK_SUBOPTIMAL_KHR),(unsigned)p->index,(unsigned)p->effect.suboptimal);}
   p->effect.present_invoked=1;p->effect.present_result=r;
   if(r==VK_SUCCESS||r==VK_SUBOPTIMAL_KHR||r==VK_ERROR_OUT_OF_DATE_KHR||r==VK_ERROR_SURFACE_LOST_KHR||r==VK_ERROR_FULL_SCREEN_EXCLUSIVE_MODE_LOST_EXT||r==VK_ERROR_PRESENT_TIMING_QUEUE_FULL_EXT){
    p->queued=1;p->acquired=0;p->present_pending[p->index]=1;
