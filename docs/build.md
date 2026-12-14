@@ -32,7 +32,8 @@ in local context. Documentation cleanup requires no port build or game launch.
 [Source checks](../.github/workflows/source-checks.yml) run on pull requests
 and pushes to `main` with read-only repository access. Run
 `cmake -P cmake/CheckTitleSources.cmake` from the root to check the shared
-game list for missing files, duplicates and case conflicts.
+game list for missing files, duplicates, case conflicts and the retired
+[`native_` filename prefix](repository-layout.md#source-names).
 
 On Linux, the standalone movie configuration includes host, installation
 and file services. The workflow uses optimized Debug and builds the importer,

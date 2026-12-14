@@ -204,7 +204,7 @@ remains unproven. The Xbox reader consumes a version word and path counts
 immediately. An empty record has no decoded graph to publish.
 
 The 49 metadata records contained 4,000 world programs with 18,815 native
-call instructions across 73 [dispatch entries](../../src/game/scripts/world/native_actor.c).
+call instructions across 73 [dispatch entries](../../src/game/scripts/world/actor_dispatch.c).
 Each ID has a handler. The 1,006 challenge requests specify operations
 8, 9, 15, 16 or 19. None asks for the [guarded nested activation or
 completion](../../src/game/scripts/world/missions.c). The four

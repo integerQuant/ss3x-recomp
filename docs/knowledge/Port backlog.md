@@ -116,7 +116,7 @@ The [implementation gap audit](Implementation%20gaps.md) distinguishes native co
 - [x] ORG7 — Separate profile and Replay services, course restart and lifecycle checks. See [ownership](Architecture.md#code-map) and [build verification](Work%20checklist.md#baseline-and-integration).
 - [x] ORG8 — Group [system notes](Home.md) in the vault and split graphics, timing, Replay and behavior references. Keep the existing scope and evidence with each section.
 - [x] ORG9 — Group the remaining 982 files under scene, rendering, physics, grid, services and scripts. See the [source map](Architecture.md#code-map).
-- [ ] ORG10 — Verify [source checks](../build.md#continuous-integration) in GitHub Actions without private inputs.
+- [x] ORG10 — Both [source check jobs](../build.md#continuous-integration) passed in GitHub Actions without private inputs.
 
 ## Release preparation
 
