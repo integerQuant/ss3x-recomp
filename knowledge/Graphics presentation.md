@@ -6,6 +6,12 @@ progress; this note owns the presentation responsibility.
 
 ## Ownership
 
+[Title entry](../ports/xbox/native/game/native_title_entry.c) opens the graphics
+producer, creates the device and retires both on the Source thread.
+[Menu actors](../ports/xbox/native/game/native_menu_actor.c) restore the texture
+registry before the [mesh scene](../ports/xbox/native/game/native_menu_mesh_scene.c)
+installs its collections and preloads separate variants.
+
 [Renderer frames](../ports/xbox/native/game/native_renderer_frame.c) execute the
 prior command-bank tail, present, begin capture, clear, rotate/sort, execute early
 commands and flush. Actual submission/retirement precedes texture-reader release.

@@ -94,7 +94,6 @@ set(scene
   "${SSX3_NATIVE_GAME_DIR}/native_scene_spatial_query.c"
   "${SSX3_NATIVE_GAME_DIR}/native_scene_texture_cache.c"
   "${SSX3_NATIVE_GAME_DIR}/native_scene_texture_consumer.c"
-  "${SSX3_NATIVE_GAME_DIR}/native_scene_textures.c"
   "${SSX3_NATIVE_GAME_DIR}/native_screen_rectangle.c"
 )
 

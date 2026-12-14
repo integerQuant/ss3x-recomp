@@ -91,7 +91,6 @@ set(primitive_draw
 
 set(renderer
   "${SSX3_NATIVE_GAME_DIR}/native_quad_batch_producer.c"
-  "${SSX3_NATIVE_GAME_DIR}/native_quad_shader.c"
   "${SSX3_NATIVE_GAME_DIR}/native_render_flash.c"
   "${SSX3_NATIVE_GAME_DIR}/native_render_state.c"
   "${SSX3_NATIVE_GAME_DIR}/native_renderer_device_services.c"

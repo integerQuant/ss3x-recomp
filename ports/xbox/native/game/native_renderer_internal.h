@@ -490,13 +490,6 @@ enum ssx3_matrix_lookup_result ssx3_matrix_lookup(
 enum ssx3_matrix_lookup_result ssx3_matrix_lookup_camera(
     const struct ssx3_matrix_key slots[32], const struct ssx3_camera_state *,
     const float matrix[16], unsigned previous, unsigned *selected);
-struct ssx3_quad_vertex_attributes {
-    float position[4];
-    float color[4];
-    float texcoord[4];
-};
-void ssx3_native_quad_vertex_transform(struct ssx3_quad_vertex_attributes *out,
-                                        const struct ssx3_quad_vertex_attributes *in);
 /* Finite-only draft for the x87 PC24 vector transform. A zero return is an
  * explicit unsupported nonfinite input pending NaN/exception semantics. */
 int ssx3_native_pc24_transform(float out[4], const float vector[4],

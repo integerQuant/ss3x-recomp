@@ -52,7 +52,6 @@ set(process_archive
 set(process
   "${SSX3_NATIVE_GAME_DIR}/native_process_arguments.c"
   "${SSX3_NATIVE_GAME_DIR}/native_process_exit_callbacks.c"
-  "${SSX3_NATIVE_GAME_DIR}/native_process_graphics.c"
   "${SSX3_NATIVE_GAME_DIR}/native_process_state_retirement.c"
   "${SSX3_NATIVE_GAME_DIR}/native_process_startup.c"
   "${SSX3_NATIVE_GAME_DIR}/native_process_ui.c"
@@ -77,9 +76,4 @@ set(system_manager
 
 set(title_entry
   "${SSX3_NATIVE_GAME_DIR}/native_title_entry.c"
-)
-
-set(device_startup
-  "${SSX3_NATIVE_GAME_DIR}/runtime_sdk_device_worker.c"
-  "${SSX3_NATIVE_GAME_DIR}/startup_graphics_device_contract.c"
 )

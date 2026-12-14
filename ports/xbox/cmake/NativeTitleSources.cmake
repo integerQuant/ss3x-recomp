@@ -102,7 +102,6 @@ function(ssx3_collect_title_sources output)
     ${environment}
     ${world_audio}
     ${world_resources}
-    ${device_startup}
     PARENT_SCOPE)
 endfunction()
 

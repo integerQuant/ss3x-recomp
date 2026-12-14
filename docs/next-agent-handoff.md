@@ -10,10 +10,10 @@ saves, installed title, recovery archives and unrelated sky notes. Local commits
 ## Repository organization
 
 Main owns [repository cleanup](../knowledge/Port%20backlog.md#repository-organization).
-The [subsystem manifests and lifecycle checks](../knowledge/Architecture.md#build-and-verification)
-build on Linux. Keep shared source paths stable while the Windows agent
-qualifies the preview. Next, trace unused public functions and data through
-all build variants, including tools and callback tables.
+Next, review the frontend audio wrappers and retain instrument ranges used by
+the live bank decoder. Check all build variants and compare the Linux title
+and lifecycle harness with the previous builds. Windows qualification remains
+with the Windows agent.
 
 ## Windows deployment
 

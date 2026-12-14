@@ -84,10 +84,13 @@ remains untested. The startup commit preserves the previous readers in Git.
 
 ## Numeric initialization on worker threads
 
-The [device worker](../ports/xbox/native/game/runtime_sdk_device_worker.c) opened
-its graphics producer with inherited floating-point state. The runtime audio
-callback also relied on inherited state. Both now establish the same policy as
-the title before their first operation and report setup failure to their owner.
+The retired device worker and the runtime audio callback originally relied
+on inherited floating-point state. Both were corrected to establish the title
+policy and report setup failures. [Title entry](../ports/xbox/native/game/native_title_entry.c)
+now opens the graphics producer directly after setting the thread policy.
+The [Linux callback](../ports/xbox/native/game/native_audio_host_miniaudio.c) and
+[Windows audio worker](../ports/xbox/native/game/native_audio_host_wasapi.c)
+also set it before processing audio.
 The [host check](../ports/xbox/native/tests/test_host.c) started with altered
 precision and rounding on two threads. Linux and Wine restored the required
 controls and produced matching filter results. Device execution remains open.
