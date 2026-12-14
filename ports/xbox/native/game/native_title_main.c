@@ -114,14 +114,13 @@ static int check_font(const struct ssx3_installation *in,const char *key,const c
  }
  struct ssx3_loaded_font font={0};
  if(!e&&ssx3_native_font_load(&font,data,bytes)!=SSX3_FONT_LOADED)e=EBADMSG;
- free(data);
  if(!e){
   unsigned size=font.atlas_size;
-  e=ssx3_host_art_png("fonts",key,size,&pixels,&size);
+  e=ssx3_host_font_png(key,data,bytes,&pixels,&size);
   if(e==ENOENT)e=0;
   if(!e)printf("%s atlas %u x %u (logical %u)\n",key,size,size,font.atlas_size);
  }
- free(pixels);ssx3_native_font_close(&font);return e;
+ free(data);free(pixels);ssx3_native_font_close(&font);return e;
 }
 static int check_data(const struct ssx3_installation *in)
 {
@@ -153,6 +152,7 @@ static int check_data(const struct ssx3_installation *in)
 int main(int argc,char **argv)
 {
  int legacy=argc>=5&&argv[1][0]!='-'&&argv[2][0]!='-'&&argv[3][0]!='-';
+ enum ssx3_art_style art_style=SSX3_ART_DEFAULT;
  int portable=0,check=0,game_arguments=1;
  const char *path=NULL;
  if(!legacy)for(;game_arguments<argc;game_arguments++){
@@ -160,8 +160,12 @@ int main(int argc,char **argv)
   if(!strcmp(arg,"--")){game_arguments++;break;}
   if(!strcmp(arg,"--portable"))portable=1;
   else if(!strcmp(arg,"--check"))check=1;
+  else if(!strcmp(arg,"--classic")||!strcmp(arg,"--remix")){
+   if(art_style!=SSX3_ART_DEFAULT){fprintf(stderr,"Choose one artwork style\n");return 2;}
+   art_style=!strcmp(arg,"--remix")?SSX3_ART_REMIX:SSX3_ART_CLASSIC;
+  }
   else if(!strcmp(arg,"--help")){
-   printf("usage: %s [--portable] [--check] [GAME.iso | ssx3.pak] [-- game arguments]\n",argv[0]);return 0;
+   printf("usage: %s [--portable] [--classic | --remix] [--check] [GAME.iso | ssx3.pak] [-- game arguments]\n",argv[0]);return 0;
   }else if(arg[0]=='-'||path){fprintf(stderr,"Unexpected argument %s\n",arg);return 2;}
   else path=arg;
  }
@@ -175,6 +179,7 @@ int main(int argc,char **argv)
  if(!legacy){
   error=ssx3_host_install_open(&install,path,portable,!check);
   if(error){fprintf(stderr,"Cannot open user data or find media. Pass one USA retail XISO or ssx3.pak.\n");goto done;}
+  install.art_style=art_style;
   error=ssx3_installation_open(&media,install.media,check);
   if(error){fprintf(stderr,"Cannot open USA retail disc or game package: %s\n",install.media);goto done;}
   struct ssx3_title_data data;

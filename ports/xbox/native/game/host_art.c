@@ -1,5 +1,7 @@
 #include "host_art.h"
 #include "host_install.h"
+#include "native_package.h"
+#include <string.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <png.h>
@@ -10,7 +12,8 @@
 int ssx3_host_art_read(const char *group, const char *name, const char *suffix, unsigned char **out,
                        size_t *length) {
   const struct ssx3_host_install *host = ssx3_host_install_current();
-  if (!host)
+  if (!host || host->art_style == SSX3_ART_CLASSIC ||
+      (host->art_style == SSX3_ART_REMIX && !strcmp(group, "fonts")))
     return ENOENT;
   const char *dirs[] = {"mods", "assets"};
   for (unsigned i = 0; i < 2; i++) {
@@ -52,8 +55,8 @@ int ssx3_host_art_read(const char *group, const char *name, const char *suffix, 
   }
   return ENOENT;
 }
-int ssx3_host_art_png(const char *group, const char *name, unsigned logical, unsigned char **out,
-                      unsigned *size) {
+static int read_png(const char *group, const char *name, unsigned width, unsigned height,
+                    unsigned char **out, unsigned *size) {
   unsigned char *file = NULL;
   size_t bytes = 0;
   int e = ssx3_host_art_read(group, name, "png", &file, &bytes);
@@ -62,8 +65,9 @@ int ssx3_host_art_png(const char *group, const char *name, unsigned logical, uns
   png_image image = {.version = PNG_IMAGE_VERSION};
   if (!png_image_begin_read_from_memory(&image, file, bytes))
     e = EBADMSG;
-  if (!e && (!logical || image.height != image.width || image.width < logical || image.width > 4096 ||
-             image.width % logical))
+  if (!e && (!width || !height || image.width > 4096 || image.height > 4096 ||
+             (size ? (image.height != image.width || image.width < width || image.width % width)
+                   : (image.width != width || image.height != height))))
     e = EINVAL;
   unsigned char *rgba = NULL;
   if (!e) {
@@ -76,13 +80,59 @@ int ssx3_host_art_png(const char *group, const char *name, unsigned logical, uns
   }
   if (e) {
     free(rgba);
-    fprintf(stderr, "Invalid replacement %s/%s.png (expected a square multiple of %u, up to 4096)\n",
-            group, name, logical);
+    fprintf(stderr, "Cannot decode %s/%s.png for %u x %u (%d)\n", group, name, width, height, e);
   } else {
     *out = rgba;
-    *size = image.width;
+    if (size)
+      *size = image.width;
   }
   png_image_free(&image);
   free(file);
   return e;
+}
+
+int ssx3_host_art_png(const char *group, const char *name, unsigned logical, unsigned char **out,
+                      unsigned *size) {
+  return read_png(group, name, logical, logical, out, size);
+}
+int ssx3_host_remix_digest(const void *bytes, size_t length, char digest[65]) {
+  const struct ssx3_host_install *host = ssx3_host_install_current();
+  unsigned char hash[32];
+  if (!host || host->art_style != SSX3_ART_REMIX || !bytes || !length ||
+      ssx3_package_digest(bytes, length, hash))
+    return 0;
+  static const char hex[] = "0123456789abcdef";
+  for (unsigned i = 0; i < 32; ++i) {
+    digest[2*i] = hex[hash[i] >> 4];
+    digest[2*i + 1] = hex[hash[i] & 15];
+  }
+  digest[64] = 0;
+  return 1;
+}
+unsigned char *ssx3_host_remix_png(const char *group, const char *slot, const char *digest,
+                                    unsigned width, unsigned height) {
+  const struct ssx3_host_install *host = ssx3_host_install_current();
+  if (!host || host->art_style != SSX3_ART_REMIX || !digest || width > 1024 || height > 1024)
+    return NULL;
+  char name[96];
+  int n = snprintf(name, sizeof name, "%s-%s", slot, digest);
+  if (n < 0 || n >= (int)sizeof name)
+    return NULL;
+  unsigned char *rgba = NULL;
+  int e = read_png(group, name, width * 4, height * 4, &rgba, NULL);
+  if (e && e != ENOENT)
+    fprintf(stderr, "Using original artwork for %s/%s (%d)\n", group, slot, e);
+  return rgba;
+}
+int ssx3_host_font_png(const char *key, const void *packed, size_t bytes, unsigned char **out,
+                       unsigned *size) {
+  char digest[65];
+  if (!ssx3_host_remix_digest(packed, bytes, digest))
+    return ssx3_host_art_png("fonts", key, *size, out, size);
+  unsigned char *rgba = ssx3_host_remix_png("remix/fonts", key, digest, *size, *size);
+  if (!rgba)
+    return ENOENT;
+  *out = rgba;
+  *size *= 4;
+  return 0;
 }

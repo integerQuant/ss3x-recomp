@@ -13,6 +13,9 @@ host preferences, replacement art and separate native save storage. See the
 [remaining scope](../knowledge/Work%20checklist.md#native-installation) for migration
 and qualification. Preserve the installed title, original inputs and saves. No gameplay launch.
 
+[Remix v0](../knowledge/Native%20installation.md#remix-v0) is available at launch.
+Offline pack checks passed. Live selection and in-game comparison remain open.
+
 ## Current checkpoint
 
 [Draw, timing and audio repairs](../knowledge/Known%20behavior.md#draw-rejection-input-timing-and-sound-recovery)

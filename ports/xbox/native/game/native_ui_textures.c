@@ -1,4 +1,5 @@
 #include "native_ui_textures.h"
+#include "host_art.h"
 #include <stdlib.h>
 #include <string.h>
 #include <limits.h>
@@ -32,6 +33,8 @@ int ssx3_ui_assets_load(struct ssx3_ui_textures *o,struct ssx3_ui_engine *engine
  if(!ssx3_ui_texture_elements_load(o,data+elements,bytes-elements))return 0;
  o->load_failure=SSX3_UI_LOAD_NONE;return 1;
 }
+static int load_pages(struct ssx3_ui_textures *,struct ssx3_renderer *,
+ const struct ssx3_texture_asset_collection *,const char *);
 int ssx3_ui_textures_load_xsh(struct ssx3_ui_textures *o,struct ssx3_renderer *r,
  struct ssx3_native_file_channel *channel,const char *base,int priority)
 {
@@ -44,13 +47,18 @@ int ssx3_ui_textures_load_xsh(struct ssx3_ui_textures *o,struct ssx3_renderer *r
  if(!ok)return 0;
  struct ssx3_owned_texture_collection collection={0};
  if(ssx3_texture_collection_decode(&collection,o->temporary_xsh.bytes,o->temporary_xsh.size)!=SSX3_TEXTURE_COLLECTION_OK)return 0;
- ok=ssx3_ui_texture_pages_load(o,r,&collection.collection);
+ char digest[65];
+ int remix=ssx3_host_remix_digest(o->temporary_xsh.bytes,o->temporary_xsh.size,digest);
+ ok=load_pages(o,r,&collection.collection,remix?digest:NULL);
  ssx3_texture_collection_close(&collection);
  if(!ssx3_ui_file_close(&o->temporary_xsh,channel,priority)){o->load_failure=SSX3_UI_LOAD_XSH_CLOSE;return 0;}
  return ok;
 }
 int ssx3_ui_texture_pages_load(struct ssx3_ui_textures *o,struct ssx3_renderer *r,
  const struct ssx3_texture_asset_collection *c)
+{return load_pages(o,r,c,NULL);}
+static int load_pages(struct ssx3_ui_textures *o,struct ssx3_renderer *r,
+ const struct ssx3_texture_asset_collection *c,const char *digest)
 {
  if(!o||!r||!c||o->selectors||o->elements||c->count>INT32_MAX ||
     (c->count && !c->assets))return 0;
@@ -59,8 +67,10 @@ int ssx3_ui_texture_pages_load(struct ssx3_ui_textures *o,struct ssx3_renderer *
  o->selector_count=c->count;
  for(size_t i=0;i<c->count;i++) {
   int32_t id=-1;
-  int ok=ssx3_renderer_texture_load_packed(r,-1,SSX3_TEXTURE_SOURCE_OWNED,
-      c->assets[i].packed_image,c->assets[i].packed_bytes,&id,&o->texture_error);
+  char page[12];
+  if(digest)snprintf(page,sizeof page,"%02u",(unsigned)i);
+  int ok=ssx3_renderer_texture_load_art(r,-1,c->assets[i].packed_image,c->assets[i].packed_bytes,
+      &id,&o->texture_error,"remix/ui",page,digest);
   if(id>=0){o->selectors[i]=id;o->loaded_count=i+1;}
   if(!ok){o->load_failure=SSX3_UI_LOAD_TEXTURE;return 0;}
   o->selectors[i]=id;o->loaded_count=i+1;

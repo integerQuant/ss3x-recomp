@@ -17,7 +17,7 @@ int ssx3_native_font_resource_load(struct ssx3_renderer *r,struct ssx3_native_fo
  enum ssx3_font_load_result loaded=ssx3_native_font_load(&font->data,packed,bytes);
  if(outcome)outcome->font=loaded;if(loaded!=SSX3_FONT_LOADED)return 0;
  unsigned size=font->data.atlas_size;unsigned char *rgba=NULL;
- int art=ssx3_host_art_png("fonts",name,size,&rgba,&size);
+ int art=ssx3_host_font_png(name,packed,bytes,&rgba,&size);
  if(art&&art!=ENOENT){if(outcome)outcome->font=SSX3_FONT_FORMAT;return 0;}
  if(!art){
   free(font->data.atlas_rgba);font->data.atlas_rgba=rgba;

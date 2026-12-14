@@ -27,6 +27,40 @@ Use transparent PNGs at the logical size or an integer multiple up to 4096 × 40
 
 The AI defaults are numeric. Other tables mix scores with names, events with text, texture references with course records and pointers to trick-name fragments. The [title data reader](../ports/xbox/native/game/native_title_data.c) resolves these references at import or load time. Embedded loading images and the error font contain real pixels. Menu and HUD fonts come from disc files.
 
+## Remix v0
+
+Place the private `mods/remix/` folder beside a matching executable. Pass
+`--remix` for prebuilt 4× PNGs or `--classic` to bypass replacement artwork.
+Without either flag, existing startup and font overrides work as before.
+Remix uses original font metrics and keeps separate startup image overrides.
+Selection lasts for the process. The in-game switch and preference remain open.
+
+[Artwork loading](../ports/xbox/native/game/host_art.c) checks `mods/` before
+`assets/`. Each filename ends in a hyphen and the lowercase SHA-256 of the
+original input, followed by `.png`. The prefix identifies a slot.
+
+| Directory below `remix/` | Prefix | Digest input |
+| --- | --- | --- |
+| `fonts/` | `fefont` or `hudfont` | Original FFN file |
+| `ui/` | Zero-based page, at least two decimal digits | Entire expanded XSH collection |
+| `skies/` | Decimal static texture ID | Kind 9 payload without its record header |
+
+The loader requires both dimensions to be exactly four times the originals
+and at most 4096. Missing or malformed Remix images keep the original pixels.
+UI and sky replacements apply to single-level textures. The [texture table](../ports/xbox/native/game/native_texture_table.c)
+keeps logical dimensions and CPU samples while Vulkan receives the larger
+level. Upload, reader lifetime and retirement use the existing selector owner.
+GPU failures still propagate. Fonts retain original advances, offsets and UVs.
+Pack all UI regions offline, including padding and uncovered original art.
+Keep private sheets outside source control.
+
+The first pack covers 171 UI entries at 419 placements in 18 pages, 238 glyphs
+and 45 sky textures. The native title compiled. The offline loader returned
+matching RGBA bytes for all delivered sheets and rejected missing, malformed
+and incorrectly sized replacements. GPU presentation, SU page use, sky seams,
+timing and desktop and Deck acceptance remain unverified. The offline comparison
+shows the sheets before the game applies tint, blending and animation.
+
 ## Settings and saves
 
 The default directory is `$XDG_DATA_HOME/SSX3` or `~/.local/share/SSX3`. Create `portable.txt` beside the executable or pass `--portable` for `userdata/` beside it. A lock protects each root. Moving the entire root while the title is closed preserves settings, saves and replays.

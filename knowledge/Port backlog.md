@@ -37,11 +37,11 @@ Follow the [installation checklist](Work%20checklist.md#native-installation). Ke
 
 - [ ] P1 — **Partial:** native Settings → Video integrates display/window/refresh/VSync, independent render resolution, explicit aspect layouts, Image Quality, terrain World Detail and scoped desktop input. Version-10 Keep-only preferences migrate v1–v7 with AA Off and preserve valid v8–v9 choices; live 15-second Apply/Keep/Revert and recovery have implementation backing. Named components passed independent review and production-title compilation; configuration, terrain numeric/reference and desktop queue/mapping checks have scoped evidence. Prior finite 1080p menu/HUD/movie-bar/controller/render-timeout evidence retains its baseline limits. SSAA now has physical target/factor recovery, immutable output filtering and full-source loading-result backing; production-title/shader compilation and scoped CPU resolve/preference/large-queue ownership checks passed. FXAA/SMAA scene-before-UI filters now have native capture/Replay and cache/fence ownership; production-title/shader compilation and isolated configuration/capability/comparator checks passed. MSAA 2×/4× is reintegrated, source-reviewed and production-title/shader compiled after the owner reports entering fullscreen resolved the latest windowed stall; unchanged CPU objects retain the prior 34-case pass. The display-drain repair and restore-phase diagnostics are retained. Actual MSAA GPU/lifecycle/performance and remaining windowed stalls are unqualified. New quality, terrain and desktop behavior still needs actual GPU/input/visual/lifecycle qualification. Object LOD, residency-backed render distance, MSAA, broader keyboard/mouse, translations, Auto/ultrawide, timing adaptation and broader runtime coverage remain open. [Video plan](Development%20plan.md#pc-video-settings-and-widescreen), [checklist](Work%20checklist.md#4-pc-video-settings-and-widescreen) and [presentation](Graphics%20presentation.md) own design, delivery scope and implementation evidence.
 
-- [ ] P2 — **Open:** optional original-preserving UI texture overrides for edited
-  assets. Reference PNG atlas/sprite exports exist outside Git; no replacement
-  loader exists. Define stable source identity, alpha/UV/dimension rules, actual
-  native texture upload/cache ownership, fallback, errors and GPU-reader retirement
-  before admitting edited textures. See [UI assets](HUD%20and%20frontend.md#original-ui-texture-exports).
+- [ ] P2 — **Partial.** [Remix v0](Native%20installation.md#remix-v0) loads
+  [UI atlases](HUD%20and%20frontend.md#original-ui-texture-exports), fonts
+  and skies at launch. Compare both styles on desktop and Deck. Check repeated
+  transitions, SU coverage, edge filtering, sky joins, memory and retirement.
+  Add live switching with confirmed persistence and recovery.
 
 ## Whole-port qualification
 

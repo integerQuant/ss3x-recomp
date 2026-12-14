@@ -3,7 +3,9 @@
 #include <limits.h>
 #include <stdint.h>
 struct ssx3_host_video_preferences;
+enum ssx3_art_style { SSX3_ART_DEFAULT, SSX3_ART_CLASSIC, SSX3_ART_REMIX };
 struct ssx3_host_install {
+  enum ssx3_art_style art_style;
   char home[PATH_MAX], base[PATH_MAX], media[PATH_MAX];
   int lock, root, saves;
   unsigned language, explicit_language, mono, rumble, backups, portable;
