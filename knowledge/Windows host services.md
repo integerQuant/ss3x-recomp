@@ -19,15 +19,16 @@ cancelled and unsupported results including [Replay fallback](Implementation%20g
 
 ## Media and storage
 
-- Both formats go through [native_package](../ports/xbox/native/game/native_package.c),
-  [image_fs](../ports/xbox/native/game/image_fs.c) and the Linux-only
-  [startup_file](../ports/xbox/native/game/startup_file.c). Carry owned handles through
-  the public inputs without narrowing them to `int`. Preserve read-only identity
-  checks before and after 64-bit positional reads, separate leases, short reads,
-  close and reopen. Replace temporary creation, flush and `renameat2` with same-volume
-  staging, full readback and publication that cannot overwrite an existing file.
-- Give the [title](../ports/xbox/native/game/native_title_main.c) and importer Unicode
-  arguments and diagnostics. Handle SDL main initialization, Explorer launch,
+- [Package and disc access](../ports/xbox/native/game/native_package.c) use the
+  [shared media leases](../ports/xbox/native/game/startup_file.c).
+  [Linux](../ports/xbox/native/game/native_media_linux.c) retains positional reads.
+  [Windows](../ports/xbox/native/game/native_media_windows.c) uses Unicode paths,
+  read-only overlapped handles and separate completion events. Runtime reads
+  check identity before and after transfer. The writer flushes a new sibling file
+  and verifies all content before publishing without replacement. Windows retains
+  the original handle through rename and discards failed output by handle.
+- Extend Unicode handling to the [title](../ports/xbox/native/game/native_title_main.c).
+  Handle SDL main initialization, Explorer launch,
   drive and network roots, long paths and a cancellable native picker. Replace
   XDG and shell dialogs in [host_install](../ports/xbox/native/game/host_install.c).
   Propose [LocalAppData](https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid)

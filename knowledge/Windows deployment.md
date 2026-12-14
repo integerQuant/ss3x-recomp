@@ -2,22 +2,18 @@
 
 The target is a native x64 Windows desktop build with the same private USA
 media, save formats and Vulkan renderer as [Linux](Native%20installation.md).
-Only the source review is complete. No Windows build or run has been qualified.
-The [checklist](Work%20checklist.md#windows-deployment) tracks delivery.
+The importer runs under Wine. The title remains guarded. The
+[checklist](Work%20checklist.md#windows-deployment) tracks delivery.
 
 ## Build and dependencies
 
-Start with a native Windows build using CMake, Ninja and GCC in
-[MSYS2 UCRT64](https://www.msys2.org/docs/environments/). This is a proposal.
-It keeps the GNU C and assembly dialect in use. Require the
-[numeric contracts](Windows%20host%20services.md#arithmetic-and-errors)
-before accepting a compiler. Keep Linux builds and dependency paths independent.
+[Importer configuration](../ports/xbox/cmake/NativeImport.cmake) separates media
+and cryptography from the normal Linux title build. The
+[Windows cross build](../ports/xbox/native/README.md#standalone-windows-importer)
+uses Clang and LLD with the [MSYS2 UCRT64](https://www.msys2.org/docs/environments/)
+headers and runtime. Only Windows system and UCRT libraries appeared in the PE
+import table. The title compiler still needs [numeric qualification](Windows%20host%20services.md#arithmetic-and-errors).
 
-- [NativeTitle.cmake](../ports/xbox/cmake/NativeTitle.cmake) currently configures
-  the entire title before defining the importer. Separate the importer and shared
-  media sources so they need only the C toolchain, threading and OpenSSL Crypto.
-  Keep the normal title build as the default. Scope compiler flags, system libraries,
-  pkg-config and linker options to the target. Use separate out-of-tree builds.
 - Extend the [dependency lock](../ports/xbox/dependencies.lock.json) with reproducible
   Windows inputs, build options and versions. Pin the compiler, threading library,
   SDL2 2.24 or newer, libpng and zlib, OpenSSL, FFmpeg avcodec and avutil with
@@ -29,20 +25,21 @@ before accepting a compiler. Keep Linux builds and dependency paths independent.
   Vulkan 1.1 validation and embedded shaders, and leave driver selection to runtime.
   Keep existing Linux audit checks. Cross builds must never invoke a target importer
   as a host tool through `ssx3_package`.
-- Adapt [validation](../ports/xbox/scripts/validate_native.py) before the first build.
-  Support the importer target and exact executable path including `.exe`, exclusive
-  locking, child process cleanup on timeout or interruption, hashes and build-only
-  isolation. Replace Linux process groups, inherited descriptors and `fcntl` on Windows.
-  Port [resource sampling](../ports/xbox/scripts/native_resources.py) separately
-  from Linux procfs and DRM metrics. Report unavailable counters explicitly.
+- [Validation](../ports/xbox/scripts/validate_native.py) hashes the executable
+  selected by CMake. [Windows stages](../ports/xbox/scripts/windows_validation.py)
+  use a byte-range lock and a job object for child cleanup. Windows Python under
+  Wine verified the hash, successful and rejected runs and timeout. Port
+  [resource sampling](../ports/xbox/scripts/native_resources.py) separately.
+  Windows counters are explicitly unavailable.
 
 ## Acceptance order
 
-1. After reviewing the [media provider](Windows%20host%20services.md#media-and-storage),
-   build the importer through the wrapper. Use private copies and fresh destinations.
-   Import a genuine XISO, compare bytes with the existing Linux package and verify
-   both with `--verify`. Cover Unicode paths, truncation, corruption, write failure,
-   concurrent destination creation, refusal to overwrite, cleanup and retry.
+1. The [media provider](Windows%20host%20services.md#media-and-storage) produced
+   byte-identical packages under Wine and Linux from a private USA image. Both
+   verified the other platform's package. Wine covered a long Unicode path,
+   truncation, corruption, existing and competing destinations, missing directory,
+   staging cleanup and retry. Linux also covered a short write. Confirm native
+   Windows build and filesystem behavior under W2a.
 2. Complete the other [host services](Windows%20host%20services.md). Port the
    [lifecycle harness](../ports/xbox/native/tests/renderer_process.c), including
    temporary storage, file identity, sysfs physical device checks and thread CPU measurements.

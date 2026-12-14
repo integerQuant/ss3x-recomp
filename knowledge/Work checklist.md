@@ -39,10 +39,11 @@ See [native installation](Native%20installation.md) for usage and evidence limit
 
 ## Windows deployment
 
-- [x] W0 — Review the build, [host services](Windows%20host%20services.md) and [deployment path](Windows%20deployment.md) from source. Windows compilation and execution remain unverified.
-- [ ] W1 — **Next.** Isolate the importer in CMake, pin its x64 toolchain and dependencies, and extend locked validation to identify the Windows executable.
-- [ ] W2 — **Next.** Port shared [media access and package publication](Windows%20host%20services.md#media-and-storage). Review W1 and W2 together before checking private import, byte parity, rejection and retry.
-- [ ] W3 — **Open.** Complete title dependency selection, arithmetic, errors, aligned memory, thread ownership, clocks and cancellation.
+- [x] W0 — Map the build, [host services](Windows%20host%20services.md) and deployment dependencies from source.
+- [x] W1 — [Cross-build the standalone x64 importer](Windows%20deployment.md#build-and-dependencies) with pinned UCRT64 inputs. Verified executable hashing and Windows job timeout under Wine.
+- [x] W2 — Port shared [media access and package publication](Windows%20host%20services.md#media-and-storage). Wine import matched Linux. Both Linux targets built. Native Windows evidence stays under W2a.
+- [ ] W2a — **Open.** Qualify a native Windows build, lock contention and interruption, disk-full cleanup, NTFS and network paths, overwrite races and retry.
+- [ ] W3 — **Next.** Establish title arithmetic, errors and aligned storage, then thread ownership, clocks, cancellation and remaining dependencies.
 - [ ] W4 — **Open.** Connect Windows startup, media discovery, user and portable roots, settings, artwork, saves, Replay and recovery.
 - [ ] W5 — **Open.** Connect SDL input and Vulkan presentation through device changes, display rollback and shutdown.
 - [ ] W6 — **Open.** Connect device submission and playback timing to audio and movies through interruption and reuse.

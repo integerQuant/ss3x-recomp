@@ -8,12 +8,13 @@ saves, installed title, recovery and unrelated sky notes. Local commits only.
 
 ## Windows deployment
 
-The [Windows review](../knowledge/Windows%20deployment.md) covers source only.
-The importer shares a Linux-only media provider with the title and currently
-requires full title configuration. Start [W1 and W2](../knowledge/Work%20checklist.md#windows-deployment)
-together. Isolate the importer, add locked Windows validation and complete shared
-media access and safe publication before checking private import against Linux.
-Keep the full title guarded. No game or window launch.
+The [Windows importer](../knowledge/Windows%20deployment.md) cross-builds.
+Wine import matched Linux. Native Windows qualification remains open.
+Next [W3](../knowledge/Work%20checklist.md#windows-deployment) starts with
+[arithmetic and errors](../knowledge/Windows%20host%20services.md#arithmetic-and-errors).
+Establish the compiler and per-thread numeric contract across title and runtime
+owners before checking the numeric component. Preserve the Windows title guard.
+Keep large temporary imports off disk where possible. No game or window launch.
 
 ## Native installation
 

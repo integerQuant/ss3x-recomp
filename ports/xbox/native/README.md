@@ -21,6 +21,35 @@ Use optimized Debug (`SSX3_DEBUG_PROBE_OPTIMIZE=ON`), parallel 4 and runtime aud
 Reuse the configured build. Machine-specific commands and private input paths belong
 in local context. Documentation cleanup requires no port build or game launch.
 
+## Standalone Windows importer
+
+`SSX3_IMPORT_ONLY=ON` selects the importer without the SDL, shader, audio or
+movie dependencies. The Windows title remains guarded. Use a separate build
+directory and keep the shared validation lock. The importer links static
+OpenSSL Crypto and winpthreads against the Windows Universal CRT.
+
+For a Linux cross build, use Clang, LLD, LLVM tools and the MSYS2 UCRT64
+packages in [windows_import](../dependencies.lock.json). Verify the archive
+digests and extract their `ucrt64/` trees into one external prefix. Point
+`SSX3_UCRT64_ROOT` at that directory and `SSX3_NATIVE_BUILD_DIR` at a new
+out-of-tree build. From the project root, after readiness review, configure
+under the shared lock and build through the wrapper.
+
+```sh
+flock "$SSX3_NATIVE_VALIDATION_LOCK" cmake -S . -G Ninja \
+  -B "$SSX3_NATIVE_BUILD_DIR" -DCMAKE_BUILD_TYPE=Debug \
+  -DSSX3_IMPORT_ONLY=ON -DSSX3_DEBUG_PROBE_OPTIMIZE=ON \
+  -DCMAKE_TOOLCHAIN_FILE="$PWD/ports/xbox/cmake/WindowsUCRT64.cmake" \
+  -DOpenSSL_DIR="$SSX3_UCRT64_ROOT/lib/cmake/OpenSSL"
+python3 ports/xbox/scripts/validate_native.py --name unique-import-build \
+  --target ssx3_import --build-only
+```
+
+The output is `ports/xbox/ssx3_import.exe` in the build directory. On Windows
+use `ssx3_import.exe GAME.iso OUTPUT.pak` with a fresh destination, then
+`ssx3_import.exe --verify OUTPUT.pak`. Keep both files private. See
+[Windows deployment](../../../knowledge/Windows%20deployment.md) for evidence limits.
+
 ## Shared validation
 
 Implement and review the complete native contract, real initialization, required

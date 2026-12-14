@@ -9,5 +9,23 @@
   "vulkan": {
     "minimum_api": "1.1.0",
     "shader_target_env": "vulkan1.1"
+  },
+  "windows_import": {
+    "architecture": "x86_64",
+    "runtime": "ucrt",
+    "cross_compiler": "clang 23.1.5",
+    "linker": "lld 23.1.5",
+    "gcc_runtime": "16.2.0",
+    "openssl": "4.1.1",
+    "repository": "https://repo.msys2.org/mingw/ucrt64/",
+    "packages_sha256": {
+      "mingw-w64-ucrt-x86_64-headers-14.0.0.r777.g38da246f8-2-any.pkg.tar.zst": "b4e4ac07e2985c7e9e8c2a2f012ab01bc868f2e7bf8e981d9fe24fffd2283468",
+      "mingw-w64-ucrt-x86_64-crt-14.0.0.r777.g38da246f8-2-any.pkg.tar.zst": "70e07cad0db01e5f2d8a84a8c30df1704a7e9e470af3eb887d08cdb6648ef8a5",
+      "mingw-w64-ucrt-x86_64-gcc-16.2.0-7-any.pkg.tar.zst": "c7c5ac5a7413e9a3b5afa367288568058dcecce8fdd690059c5bbfa07def01b9",
+      "mingw-w64-ucrt-x86_64-libgcc-16.2.0-7-any.pkg.tar.zst": "bc0ae31c582e0847964b4c8c4b55bb2404a9b7ddce7ebf0b176b6693b76e0c62",
+      "mingw-w64-ucrt-x86_64-winpthreads-14.0.0.r777.g38da246f8-2-any.pkg.tar.zst": "69f8c86b48ef19de90537423be321ce315bb0342213532b448330a48d1408f79",
+      "mingw-w64-ucrt-x86_64-libwinpthread-14.0.0.r777.g38da246f8-2-any.pkg.tar.zst": "521ff237e112e56378d0a29457e88dabdccc1d8d1718d26cd813ab22e25ea875",
+      "mingw-w64-ucrt-x86_64-openssl-4.1.1-2-any.pkg.tar.zst": "13573870b96706a91d1670f641aaf9828d471105a272f14ef01eba9c9d66dfaf"
+    }
   }
 }

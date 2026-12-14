@@ -9,8 +9,9 @@ Current implementation responsibility: complete native Replay and its production
 
 See [native installation](knowledge/Native%20installation.md) for the Linux XISO and
 private package modes, replacement fonts and loading art, settings and save storage.
-The [Windows deployment plan](knowledge/Windows%20deployment.md) covers native
-x64 build and runtime work. No Windows build is available yet.
+The [standalone Windows x64 importer](ports/xbox/native/README.md#standalone-windows-importer)
+cross-builds and has been checked under Wine. The [Windows title](knowledge/Windows%20deployment.md)
+remains unavailable.
 
 ## Development
 

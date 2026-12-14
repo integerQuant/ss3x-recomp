@@ -1,5 +1,4 @@
 import argparse
-import fcntl
 import hashlib
 import json
 import os
@@ -10,7 +9,14 @@ import subprocess
 import sys
 import time
 
-from native_resources import NativeResourceMonitor
+if os.name == 'nt':
+    from windows_validation import acquire_lock, run_windows_stage
+else:
+    import fcntl
+    from native_resources import NativeResourceMonitor
+
+    def acquire_lock(lock):
+        fcntl.flock(lock, fcntl.LOCK_EX)
 
 
 def interrupt(number, frame):
@@ -47,6 +53,8 @@ def stop_group(process):
 
 
 def run_stage(command, cwd, environment, output, lock_fd, timeout, resources=None):
+    if os.name == 'nt':
+        return run_windows_stage(command, cwd, environment, output, timeout, resources)
     started = time.monotonic()
     process = subprocess.Popen(command, cwd=cwd, env=environment, stdout=output,
                                stderr=subprocess.STDOUT, start_new_session=True,
@@ -84,7 +92,7 @@ def main():
     parser.add_argument('--name', required=True)
     parser.add_argument('--prepare-json')
     parser.add_argument('--no-build', action='store_true')
-    parser.add_argument('--target', choices=('ssx3_native_lifecycle_test', 'ssx3_native_title'),
+    parser.add_argument('--target', choices=('ssx3_native_lifecycle_test', 'ssx3_native_title', 'ssx3_import'),
                         default='ssx3_native_lifecycle_test')
     parser.add_argument('--build-only', action='store_true')
     parser.add_argument('--audit', action='store_true')
@@ -134,7 +142,7 @@ def main():
         waiting = time.monotonic()
         with lock_path.open('a') as lock:
             print(f'VALIDATION_WAIT name={args.name}', flush=True)
-            fcntl.flock(lock, fcntl.LOCK_EX)
+            acquire_lock(lock)
             result['lock_wait_s'] = time.monotonic() - waiting
             print(f'VALIDATION_START name={args.name}', flush=True)
             if prepare:
@@ -144,12 +152,19 @@ def main():
                     return result['prepare']['exit']
             if not args.no_build:
                 build_command = ['cmake', '--build', str(build), '--target',
-                                 args.target, '--parallel', '4']
+                                 args.target, '--config', 'Debug', '--parallel', '4']
                 result['build'] = run_stage(build_command, main_root, environment,
                                             streams['build'], lock.fileno(), args.timeout)
                 if result['build']['exit']:
                     return result['build']['exit']
-            binary = build / 'ports/xbox' / args.target
+            directory = build / 'ports/xbox'
+            record = directory / f'{args.target}-Debug.path'
+            if record.is_file():
+                binary = Path(record.read_text(encoding='utf-8'))
+                if not binary.is_absolute() or binary.name not in (args.target, args.target + '.exe'):
+                    raise OSError(f'invalid CMake target path in {record}')
+            else:
+                binary = directory / (args.target + ('.exe' if os.name == 'nt' else ''))
             result['binary_path'] = str(binary)
             with binary.open('rb') as source:
                 result['binary_sha256'] = hashlib.file_digest(source, 'sha256').hexdigest()

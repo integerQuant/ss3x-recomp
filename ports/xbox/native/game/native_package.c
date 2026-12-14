@@ -1,17 +1,18 @@
-#ifndef _GNU_SOURCE
-#define _GNU_SOURCE
-#endif
 #include "native_package.h"
 #include "native_title_data.h"
+#include "native_media.h"
 #include <errno.h>
-#include <fcntl.h>
 #include <openssl/evp.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
-#include <sys/stat.h>
-#include <unistd.h>
-#include <linux/fs.h>
+
+static int executable_path(const unsigned char *path, size_t length) {
+  if (length < 4) return 0;
+  const unsigned char *suffix = path + length - 4;
+  return suffix[0] == '.' && (suffix[1] | 32) == 'x' &&
+         (suffix[2] | 32) == 'b' && (suffix[3] | 32) == 'e';
+}
 
 int ssx3_package_digest(const void *p, size_t n, unsigned char hash[32]) {
   unsigned length = 0;
@@ -74,7 +75,7 @@ static int check_catalog(struct ssx3_installation *in) {
     }
     if (entry.directory)
       continue;
-    if (!in->packaged && length >= 4 && !strncasecmp((const char *)path + length - 4, ".xbe", 4))
+    if (!in->packaged && executable_path(path, length))
       continue;
     put(record, length);
     put(record + 4, entry.size);
@@ -114,7 +115,7 @@ static int copy_assets(struct ssx3_installation *in, FILE *out, unsigned char di
       e = EINVAL;
       break;
     }
-    if (entry.directory || (n >= 4 && !strncasecmp((const char *)path + n - 4, ".xbe", 4)))
+    if (entry.directory || executable_path(path, n))
       continue;
     for (uint64_t pos = 0; !e && pos < entry.size;) {
       size_t chunk = entry.size - pos < capacity ? entry.size - pos : capacity, got = 0;
@@ -159,28 +160,21 @@ int ssx3_installation_close(struct ssx3_installation *in) {
   in->packaged = 0;
   return e;
 }
-int ssx3_installation_open(struct ssx3_installation *in, const char *path, int verify) {
-  if (!in || in->volume || in->fs || in->tables || !path)
-    return EINVAL;
-  int fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
-  if (fd < 0)
-    return errno;
-  struct stat st;
+static int open_media(struct ssx3_installation *in, ssx3_media_handle fd, int verify) {
+  struct ssx3_media_identity identity;
   unsigned char header[SSX3_PACKAGE_HEADER];
-  int e = fstat(fd, &st) ? errno : 0;
-  if (!e && (!S_ISREG(st.st_mode) || st.st_size < SSX3_PACKAGE_HEADER))
-    e = EINVAL;
-  if (!e && fcntl(fd, F_SETFL, 0) < 0)
-    e = errno;
-  if (!e && pread(fd, header, sizeof header, 0) != sizeof header)
-    e = EIO;
+  int e = ssx3_media_identity(fd, &identity);
+  if (!e && identity.bytes < sizeof header) e = EINVAL;
+  ssx3_startup_file_media *lease = NULL;
+  size_t got = 0;
   if (!e) {
     ssx3_startup_file_prepared prep = {.version = SSX3_STARTUP_FILE_XP18_V1,
                                        .readonly_image_fd = fd,
-                                       .image_bytes = (uint64_t)st.st_size};
+                                       .image_bytes = identity.bytes};
     ssx3_startup_file_outcome f = ssx3_startup_file_init_runtime(&in->volume, &prep);
-    if (f.code)
-      e = f.native_error ? f.native_error : EINVAL;
+    if (!f.code) f = ssx3_startup_file_acquire_media(in->volume, &lease);
+    if (!f.code) f = ssx3_startup_file_media_read_at(in->volume, lease, 0, header, sizeof header, &got);
+    if (f.code || got != sizeof header) e = f.native_error ? f.native_error : EIO;
   }
   if (!e) {
     ssx3_image_fs_outcome r = ssx3_image_fs_init_runtime(&in->fs, in->volume);
@@ -194,13 +188,20 @@ int ssx3_installation_open(struct ssx3_installation *in, const char *path, int v
       in->tables = malloc(in->bytes);
       if (!in->tables)
         e = ENOMEM;
-      else if (pread(fd, in->tables, in->bytes, sizeof header) != (ssize_t)in->bytes)
-        e = EIO;
+      else {
+        ssx3_startup_file_outcome f = ssx3_startup_file_media_read_at(
+            in->volume, lease, sizeof header, in->tables, in->bytes, &got);
+        if (f.code || got != in->bytes) e = f.native_error ? f.native_error : EIO;
+      }
     } else
       e = source_tables(in);
   }
-  if (close(fd) && !e)
-    e = errno;
+  if (lease) {
+    ssx3_startup_file_outcome f = ssx3_startup_file_release_media(in->volume, &lease);
+    if (!e && f.code) e = f.native_error ? f.native_error : EIO;
+  }
+  int closed = ssx3_media_close(fd);
+  if (!e) e = closed;
   if (!e)
     e = table_digest(in->tables, in->bytes);
   if (!e)
@@ -214,6 +215,12 @@ int ssx3_installation_open(struct ssx3_installation *in, const char *path, int v
   if (e)
     ssx3_installation_close(in);
   return e;
+}
+int ssx3_installation_open(struct ssx3_installation *in, const char *path, int verify) {
+  if (!in || in->volume || in->fs || in->tables || !path || !*path) return EINVAL;
+  ssx3_media_handle fd;
+  int e = ssx3_media_open(path, &fd);
+  return e ? e : open_media(in, fd, verify);
 }
 static int write_package(struct ssx3_installation *in, FILE *file) {
   uint32_t count, root;
@@ -235,7 +242,7 @@ static int write_package(struct ssx3_installation *in, FILE *file) {
       e = EINVAL;
       break;
     }
-    if (!entry.directory && n >= 4 && !strncasecmp((const char *)path + n - 4, ".xbe", 4))
+    if (!entry.directory && executable_path(path, n))
       continue;
     if (length + 12 + n > SSX3_IMAGE_FS_MAX_INDEX_BYTES) {
       e = EFBIG;
@@ -269,45 +276,25 @@ static int write_package(struct ssx3_installation *in, FILE *file) {
   free(index);
   if (!e)
     e = copy_assets(in, file, header + 56);
-  if (!e && (fseeko(file, 0, SEEK_SET) || fwrite(header, 1, sizeof header, file) != sizeof header ||
-             fflush(file) || fsync(fileno(file))))
+  if (!e && (fseek(file, 0, SEEK_SET) || fwrite(header, 1, sizeof header, file) != sizeof header))
     e = errno ? errno : EIO;
   return e;
 }
 int ssx3_package_create(struct ssx3_installation *in, const char *destination) {
   if (!in || !in->fs || !in->tables || in->packaged || !destination || !*destination)
     return EINVAL;
-  struct stat st;
-  if (!lstat(destination, &st))
-    return EEXIST;
-  if (errno != ENOENT)
-    return errno;
-  char *temp = NULL;
-  if (asprintf(&temp, "%s.partial.XXXXXX", destination) < 0)
-    return ENOMEM;
-  int fd = mkstemp(temp);
-  if (fd < 0) {
-    int e = errno;
-    free(temp);
-    return e;
+  struct ssx3_package_output output = {0};
+  int e = ssx3_package_output_open(&output, destination);
+  if (e) return e;
+  e = write_package(in, output.stream);
+  ssx3_media_handle reader;
+  if (!e) e = ssx3_package_output_seal(&output, &reader);
+  if (!e) {
+    struct ssx3_installation check = {0};
+    e = open_media(&check, reader, 1);
+    int closed = ssx3_installation_close(&check);
+    if (!e) e = closed;
   }
-  FILE *file = fdopen(fd, "wb");
-  int e = file ? 0 : errno;
-  if (file) {
-    e = write_package(in, file);
-    if (fclose(file) && !e)
-      e = errno;
-  } else
-    close(fd);
-  struct ssx3_installation check = {0};
-  if (!e)
-    e = ssx3_installation_open(&check, temp, 1);
-  if (!e)
-    e = ssx3_installation_close(&check);
-  if (!e && renameat2(AT_FDCWD, temp, AT_FDCWD, destination, RENAME_NOREPLACE))
-    e = errno;
-  if (e)
-    unlink(temp);
-  free(temp);
-  return e;
+  int finished = ssx3_package_output_finish(&output, !e);
+  return e ? e : finished;
 }

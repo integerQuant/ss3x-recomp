@@ -5,6 +5,14 @@ reversible, including gameplay fixes. Record the original behavior, defect, chan
 and evidence; preserve original inputs and a Git path to revert. Unknown behavior
 still requires investigation before removing its guard.
 
+## Windows importer errors
+
+The first Windows [importer](../ports/xbox/native/game/native_import.c) rejected
+truncated and altered packages but printed “Unknown error” for the catalog or
+digest failure. It now names the operation and reason and preserves the numeric
+error. Windows Python under Wine confirmed the revised rejection on a truncated
+package and successful verification of the Linux reference.
+
 ## Remix presentation
 
 The original [pause panel](HUD%20and%20frontend.md#widescreen-menus) reaches

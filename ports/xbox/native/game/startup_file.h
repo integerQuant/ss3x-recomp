@@ -5,6 +5,11 @@
 #define SSX3_STARTUP_FILE_XP18_V1 UINT32_C(1)
 #define SSX3_STARTUP_FILE_IMAGE_BYTES UINT64_C(2102525952)
 #define SSX3_STARTUP_FILE_TOKEN_TAG UINT32_C(0xc0000000)
+#ifdef _WIN32
+typedef struct ssx3_media_reader *ssx3_media_handle;
+#else
+typedef int ssx3_media_handle;
+#endif
 typedef struct ssx3_startup_file ssx3_startup_file;
 typedef struct ssx3_startup_file_control ssx3_startup_file_control;
 typedef struct ssx3_startup_file_media ssx3_startup_file_media;
@@ -29,7 +34,7 @@ typedef enum {
 typedef struct { ssx3_startup_file_code code; int native_error; } ssx3_startup_file_outcome;
 typedef struct {
     uint32_t version, mounted_root_qualified;
-    int readonly_image_fd;
+    ssx3_media_handle readonly_image_fd;
     uint64_t image_bytes;
     unsigned char image_sha256[32];
 } ssx3_startup_file_prepared;
@@ -46,7 +51,7 @@ typedef struct {
     uint32_t control_leases, media_leases;
     /* Non-owning diagnostics only: no close/seek/flag changes/native I/O. A
        descriptor number may recur after close; never retain as a capability. */
-    int mounted_image_fd, object_image_fd;
+    ssx3_media_handle mounted_image_fd, object_image_fd;
 } ssx3_startup_file_state;
 
 /* Bounded genuine mounted read-only optical-volume domain for the separately
