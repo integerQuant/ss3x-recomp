@@ -81,6 +81,15 @@ In v0.4 the A, B, X and Y icons each have four transparent pixels of padding
 on every side of their 80 × 80 slots. All four affected pages use the same
 inset. Recompute the controller guide filename when repacking its page.
 
+Remix v0.6 adds a private pause sheet at
+`mods/remix/ui/pause-<digest>.png`. Use the SHA-256 of the expanded
+`data/ui/ov` XSH, the same digest used for its UI replacements. Export
+`Artwork/Pause.svg` at 4096 × 2048 and downsample with premultiplied alpha
+to 2048 × 1024. The top two rows contain eight 256-pixel tiles each for
+normal and selected actions. The lower rows each start with a 1536 × 256
+background. The preview now has 77 main sheets. Classic and packs without
+this page retain the original animated icons.
+
 For adjusted callouts put `<sha256>.guides` beside the UI PNG. Hash the decoded
 RGBA8 page in row order. The eight-byte header contains ASCII `SSXG` and a
 little-endian 32-bit version of 1. Each 16-byte record gives the little-endian

@@ -6,6 +6,7 @@
 #include "native_renderer_numeric.h"
 #include "native_renderer.h"
 #include "native_graphics_owner.h"
+#include "native_widescreen.h"
 #include <stdlib.h>
 static float header_rule_start(const struct ssx3_ui_screen *s,float offset)
 {
@@ -32,6 +33,10 @@ static void draw(struct ssx3_ui_object *object,struct ssx3_renderer *renderer,
  if(spread>0.0f&&asset!=0x05a57e05&&asset!=0x061777d3&&object->position[0]>=420.0f&&object->position[0]<=435.0f&&object->position[1]==370.0f&&
     (object->identifier==UINT32_C(0x06196af3)||object->identifier==UINT32_C(0x0069acf4)||
      object->identifier==UINT32_C(0x09cbb693)||object->identifier==UINT32_C(0x09cb6f33)))x+=spread;
+ float edge=margin>0.0f&&asset==0x0cee25e5?
+  ssx3_widescreen_margin(renderer->graphics->default_width,renderer->graphics->default_height)+15.0f:0.0f;
+ if(edge&&object->identifier==0x093e3fd4)x+=edge;
+ unsigned prompt=0;
  for(struct ssx3_ui_object *child=group->first;child;child=child->next){
   if(child->flags&0x40u){
    float child_y=ssx3_native_original_add_f32(y,object->position[1]);
@@ -91,6 +96,29 @@ static void draw(struct ssx3_ui_object *object,struct ssx3_renderer *renderer,
        (asset==0x5380&&object->identifier==0x006cb894)||
        (asset==0x0cee25e5&&object->identifier==0x687))
      child_x+=ssx3_fe_menu_offset(asset,id,margin);
+    if(asset==0x0cee25e5){
+     if(object->identifier==0x0bc2dfb5){
+      if(id==0x6d41||id==0x072fdfb3)child_x+=edge;
+      if(id==0x6d43)child_x-=edge;
+      if(id==0x6d42){child_x-=edge;child->scale[0]*=1.0f+2.0f*edge/256.0f;}
+     }
+     if(object->identifier==0x687&&id==0x08fd646e){
+      float fit=1.0f-margin*0.0018f;
+      child_x-=0.78f*margin;child_y+=0.16f*margin;
+      child->scale[0]*=fit;child->scale[1]*=fit;
+     }
+    }
+    if((asset==0x05a57e05||asset==0x061777d3)&&object->parent&&
+       (object->parent->identifier==0x09cbb693||object->parent->identifier==0x09c562b3)){
+     int icon=object->identifier==0x06196af3||object->identifier==0x0818b453;
+     int label=object->identifier==0x0069acf4||object->identifier==0x0a79a234;
+     if(icon||label){
+      float step=(float)prompt++;
+      child_x+=44.0f-step*(280.0f/15.0f)+(label?27.0f:0.0f)-object->position[0]-child->position[0];
+      child_y+=18.0f+step*20.0f+(label?4.0f:0.0f)-object->position[1]-child->position[1];
+      if(icon){child->scale[0]*=22.0f/18.0f;child->scale[1]*=22.0f/18.0f;}
+     }
+    }
     if(asset==0x0cee25e5&&object->identifier==0x0b5245f4){
      if(id==0x07a122e7){child_x-=margin;child->scale[0]*=1.0f+margin/456.0f;}
      if(id==0x0cbb69a7){float ratio=margin/314.0f;child_x-=345.0f*ratio;child->scale[0]*=1.0f+ratio;}

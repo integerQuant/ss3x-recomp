@@ -20,6 +20,9 @@
 #include "native_ui_context_registration.h"
 #include "native_ui_graph.h"
 #include "native_ui_slider.h"
+#include "native_ui_pair.h"
+#include "native_ui_text.h"
+#include "native_ui_locale.h"
 #include "native_ui_menu.h"
 #include "native_ui_selector.h"
 #include "native_ui_input.h"
@@ -68,6 +71,37 @@ static int selector(struct pause_options *o,const char *name,const char *const *
  for(unsigned i=0;i<count;i++)if(values[i]==selected){ssx3_ui_selector_select(s,(uint8_t)i);break;}
  return 1;
 }
+static int camera_row(struct pause_options *o,const char *name,unsigned player,int split,int *error)
+{
+ struct ssx3_ui_object *row=find(o,name);if(!row)return 1;
+ if(!row->definition||row->definition->node_kind!=5){*error=EINVAL;return 0;}
+ if(!split&&player==2){row->flags|=0x20u;ssx3_ui_object_set_visible(row,0);return 1;}
+ struct ssx3_ui_object *label=((struct ssx3_ui_pair *)row)->first;
+ if(!label||!ssx3_ui_text_is(label))return 1;
+ struct ssx3_ui_text *text=(void *)label;struct ssx3_ui_engine *engine=o->context.base.engine;
+ if(!text->text_key||!engine->locale)return 1;
+ const uint16_t *format=NULL;
+ if(!ssx3_ui_locale_lookup(engine->locale,text->text_key,&format,error))return 0;
+ if(!format)return 1;
+ uint16_t value[801];size_t n=0;
+ for(size_t i=0;format[i];i++){
+  uint16_t ch=format[i];
+  if(ch=='%'&&format[i+1]=='d'){
+   ++i;
+   if(!split){
+    if(n&&value[n-1]==' ')--n;
+    else if(format[i+1]==' ')++i;
+    continue;
+   }
+   ch=(uint16_t)('0'+player);
+  }
+  if(n==800){*error=EOVERFLOW;return 0;}
+  value[n++]=ch;
+ }
+ value[n]=0;
+ if(!ssx3_ui_text_set_wide(text,value,n,&engine->text_globals->separator,error))return 0;
+ text->text_key=0;return 1;
+}
 static int activate(struct ssx3_ui_context *base,int *error)
 {
  struct pause_options *o=(void *)base;struct ssx3_native_gameplay_state *g=o->game;*error=0;if(o->retiring){*error=EBUSY;return 0;}
@@ -84,8 +118,10 @@ static int activate(struct ssx3_ui_context *base,int *error)
  if(o->stage==5){static const char *const keys[]={"kT_OVRCMNNear","kT_OVRCMNMid","kT_OVRCMNFar"};static const unsigned values[]={60,61,62};
   if(!g->views||!g->views->owned_views[0]||!g->views->owned_views[0]->controller){*error=ENODATA;return 0;}
   if(!selector(o,"1lb",keys,values,3,(unsigned)g->views->owned_views[0]->controller->selected,error))return 0;
-  if(g->process->game_mode.selection.session==2){if(g->views->camera_count<2||!g->views->owned_views[1]||!g->views->owned_views[1]->controller){*error=ENODATA;return 0;}
+  int split=g->process->game_mode.selection.session==2;
+  if(split){if(g->views->camera_count<2||!g->views->owned_views[1]||!g->views->owned_views[1]->controller){*error=ENODATA;return 0;}
    if(!selector(o,"2lb",keys,values,3,(unsigned)g->views->owned_views[1]->controller->selected,error))return 0;}
+  if(!camera_row(o,"1",1,split,error)||!camera_row(o,"2",2,split,error))return 0;
   o->stage=6;}
  if(o->stage==6){static const char *const names[]={"4sl","5sl","6sl","7lb","8lb"};static const unsigned shifts[]={0,8,4,17,16};
   static const char *const keys[]={"kT_CMNOff","kT_CMNOn"};static const unsigned values[]={0,1};
@@ -94,7 +130,7 @@ static int activate(struct ssx3_ui_context *base,int *error)
     if(i<3){struct ssx3_ui_slider *s=(void *)v;s->count=12;s->value=(config->current.flags>>shifts[i])&15u;}
     else if(!selector(o,names[i],keys,values,2,(config->current.flags>>shifts[i])&1u,error))return 0;o->substage=1;}
    if(v&&!settings(o,i,config->current.flags,error))return 0;++o->setup;o->substage=0;}
-  struct ssx3_ui_object *v=find(o,"EATalkPair");if(v)ssx3_ui_object_set_visible(v,0);o->stage=7;}
+  struct ssx3_ui_object *v=find(o,"EATalkPair");if(v){v->flags|=0x20u;ssx3_ui_object_set_visible(v,0);}o->stage=7;}
  return 1;
 }
 static int transition(struct ssx3_ui_context *b,int r,int *done,int *error)

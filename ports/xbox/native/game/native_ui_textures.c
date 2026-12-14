@@ -35,6 +35,31 @@ int ssx3_ui_assets_load(struct ssx3_ui_textures *o,struct ssx3_ui_engine *engine
 }
 static int load_pages(struct ssx3_ui_textures *,struct ssx3_renderer *,
  const struct ssx3_texture_asset_collection *,const char *);
+static int load_pause_art(struct ssx3_ui_textures *o,struct ssx3_renderer *r,const char *digest)
+{
+ unsigned scale=0;
+ unsigned char *pixels=ssx3_host_remix_png("remix/ui","pause",digest,512,256,&scale);
+ if(!pixels)return 1;
+ size_t slots=o->selector_count+1;
+ int32_t *ids=slots<=SIZE_MAX/sizeof *ids?realloc(o->selectors,slots*sizeof *ids):NULL;
+ if(!ids){free(pixels);o->load_failure=SSX3_UI_LOAD_OTHER;return 0;}
+ o->selectors=ids;
+ unsigned width=512*scale,height=256*scale;
+ struct ssx3_vk_image_level level={.rgba=pixels,.width=width,.height=height,
+  .bytes=(size_t)width*height*4,.row_stride=(size_t)width*4};
+ int32_t id=-1;
+ int ok=ssx3_renderer_texture_create_rgba(r,-1,width,height,1,SSX3_GAME_TEXTURE_RGBA8,
+  VK_IMAGE_USAGE_SAMPLED_BIT,&level,&id,&o->texture_error);
+ free(pixels);
+ if(id>=0)o->selectors[o->loaded_count++]=id;
+ if(!ok||id<0||id>INT16_MAX){o->load_failure=SSX3_UI_LOAD_TEXTURE;return 0;}
+ return 1;
+}
+int32_t ssx3_ui_pause_atlas(const struct ssx3_ui_textures *o)
+{
+ if(!o||!o->selectors||o->cleanup_cursor||o->load_failure||o->loaded_count!=o->selector_count+1)return -1;
+ return o->selectors[o->selector_count];
+}
 int ssx3_ui_textures_load_xsh(struct ssx3_ui_textures *o,struct ssx3_renderer *r,
  struct ssx3_native_file_channel *channel,const char *base,int priority)
 {
@@ -50,6 +75,7 @@ int ssx3_ui_textures_load_xsh(struct ssx3_ui_textures *o,struct ssx3_renderer *r
  char digest[65];
  int remix=ssx3_host_remix_digest(o->temporary_xsh.bytes,o->temporary_xsh.size,digest);
  ok=load_pages(o,r,&collection.collection,remix?digest:NULL);
+ if(ok&&remix&&!strcmp(base,"data/ui/ov"))ok=load_pause_art(o,r,digest);
  ssx3_texture_collection_close(&collection);
  if(!ssx3_ui_file_close(&o->temporary_xsh,channel,priority)){o->load_failure=SSX3_UI_LOAD_XSH_CLOSE;return 0;}
  return ok;

@@ -43,6 +43,8 @@
 #include "native_ui_graph.h"
 #include "native_ui_menu.h"
 #include "native_ui_text.h"
+#include "native_ui_sprite.h"
+#include "native_fe_menu_layout.h"
 #include "native_ui_locale.h"
 #include "native_ui_input.h"
 #include "native_ui_controller_overlay.h"
@@ -607,10 +609,79 @@ static int choice_mail_draw(struct choice_context *s,struct ssx3_renderer *rende
  s->mail_alpha=alpha;struct ssx3_ui_object *object=ssx3_ui_graph_find(&s->screen->graph,ssx3_ui_name_id("NewMail"));
  if(object)object->color[0]=alpha;return 0;
 }
+static void pause_tile(struct ssx3_renderer *r,struct ssx3_command_banks *banks,
+ int32_t selector,unsigned col,unsigned row,float x,float y,float width,float height,float alpha)
+{
+ float u=col*0.125f,v=row*0.25f;
+ struct ssx3_ui_texture_element texture={.texture_selector=selector,
+  .coordinate={v,u,u+(row<2?0.125f:0.75f),v+0.25f}};
+ struct ssx3_ui_sprite sprite={0};
+ ssx3_ui_sprite_construct(&sprite,(const float[3]){0});
+ sprite.texture=&texture;
+ struct ssx3_ui_object *o=&sprite.object;
+ o->flags=(o->flags&~0x1f00u)|((row<2?12u:9u)<<8);
+ o->parameters[0]=width;o->parameters[1]=height;o->color[0]=alpha;
+ o->node_ops->draw(o,r,banks,x,y);
+}
+static void pause_draw(struct choice_context *s,struct ssx3_renderer *r,struct ssx3_command_banks *banks)
+{
+ int32_t atlas=ssx3_ui_pause_atlas(s->base.engine->textures);
+ struct ssx3_ui_screen *screen=s->screen;
+ struct ssx3_ui_object *node=ssx3_ui_graph_find(&screen->graph,ssx3_ui_name_id("Menu"));
+ struct ssx3_ui_object *rail=ssx3_ui_graph_find(&screen->graph,0x064e4980);
+ if(atlas<0||!node||!node->definition||node->definition->node_kind!=3||!rail||
+    !(rail->flags&node->flags&screen->root.flags&0x40u)||!s->pause_count||s->pause_count>8){
+  ssx3_fe_ui_context_draw_screens(&s->base,r,banks);return;
+ }
+ struct ssx3_ui_menu *menu=(struct ssx3_ui_menu *)node;
+ struct ssx3_ui_object *items[8],*item=menu->group.first;
+ for(unsigned i=0;i<s->pause_count;i++,item=item->next){
+  if(!ssx3_ui_text_is(item)||item->command!=s->pause_commands[i]||item->command>=14){
+   ssx3_fe_ui_context_draw_screens(&s->base,r,banks);return;
+  }
+  items[i]=item;
+ }
+ static const unsigned tile[14]={6,0,1,3,2,4,4,1,4,4,5,6,7,4};
+ float margin=ssx3_fe_menu_margin(r);
+ float pitch=260.0f/s->pause_count;
+ float size=pitch<43.0f?pitch-6.0f:37.0f;
+ float move=ssx3_fe_menu_offset(screen->asset_id,node->identifier,margin);
+ float x=screen->root.position[0]+node->position[0]+move-60.0f-0.12f*margin;
+ float y=screen->root.position[1]+node->position[1];
+ float original[8][4];
+ unsigned flags=rail->flags;rail->flags&=~0x40u;
+ for(unsigned i=0;i<s->pause_count;i++){
+  struct ssx3_ui_object *o=items[i];
+  original[i][0]=o->position[0];original[i][1]=o->position[1];
+  original[i][2]=o->scale[0];original[i][3]=o->scale[1];
+  o->position[0]-=60.0f+0.12f*margin;
+  o->position[1]+=pitch*(i+0.5f)-40.0f*i-10.0f;
+  float bounds[4];
+  if(ssx3_ui_text_line_bounds((struct ssx3_ui_text *)o,bounds)&&bounds[2]-bounds[0]>204.0f)
+   o->scale[0]*=204.0f/(bounds[2]-bounds[0]);
+  if(!(o->flags&0x40u)||ssx3_renderer_has_error(r))continue;
+  int selected=o==menu->selected;
+  float cy=y+o->position[1],h=pitch-2.0f;
+  float alpha=s->allowed[o->command]?1.0f:0.48f;
+  pause_tile(r,banks,atlas,0,2+selected,x-69.0f,cy-h*0.5f,300.0f,h,alpha);
+  if(!ssx3_renderer_has_error(r)){
+   if(o->command==12&&s->mail_alpha>0.0f)alpha*=0.65f+0.35f*s->mail_alpha;
+   pause_tile(r,banks,atlas,tile[o->command],selected,x-38.0f-size*0.5f,cy-size*0.5f,size,size,alpha);
+  }
+ }
+ if(!ssx3_renderer_has_error(r))ssx3_fe_ui_context_draw_screens(&s->base,r,banks);
+ rail->flags=flags;
+ for(unsigned i=0;i<s->pause_count;i++){
+  struct ssx3_ui_object *o=items[i];
+  o->position[0]=original[i][0];o->position[1]=original[i][1];
+  o->scale[0]=original[i][2];o->scale[1]=original[i][3];
+ }
+}
 static void choice_draw(struct ssx3_ui_context *base,struct ssx3_renderer *renderer,struct ssx3_command_banks *banks)
 {
  struct choice_context *s=(void *)base;int e=choice_mail_draw(s,renderer);if(e){if(!base->engine->native_error)base->engine->native_error=e;if(!renderer->native_error)renderer->native_error=e;return;}
- ssx3_fe_ui_context_draw_screens(base,renderer,banks);
+ if(s->kind==5&&s->stage>=5&&s->screen)pause_draw(s,renderer,banks);
+ else ssx3_fe_ui_context_draw_screens(base,renderer,banks);
  if(!ssx3_renderer_has_error(renderer)&&s->game->state_service.state_block_214){int error=0;
   if(!ssx3_native_ui_controller_overlay_draw_engine(s->game->process,base->engine,renderer,banks,(uint32_t)s->game->state_service.state_block_214,&error)){
    if(!base->engine->native_error)base->engine->native_error=error?error:EIO;if(!renderer->native_error)renderer->native_error=error?error:EIO;}}

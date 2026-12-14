@@ -32,6 +32,7 @@ struct ssx3_ui_textures {
  const void *layout_section;
  size_t layout_bytes;
 };
+int32_t ssx3_ui_pause_atlas(const struct ssx3_ui_textures *);
 /* XSH backing and decoded directory stay alive through this synchronous call.
  * A failed upload can leave a real partial selector in the owner. */
 /* 1A8010 loads the LUI first, publishes its layout section, then loads
