@@ -2,6 +2,7 @@
 #define SSX3_HOST_NATIVE_WINDOW_H
 #include "host_window_events.h"
 #define SSX3_NATIVE_WINDOW_FIT_NEAREST_OPAQUE 1u
+#define SSX3_NATIVE_WINDOW_FIT_LINEAR_OPAQUE 2u
 typedef struct ssx3_host_native_window ssx3_host_native_window;
 typedef struct ssx3_frame_present_receipt ssx3_native_window_receipt;
 typedef struct ssx3_frame_present_view ssx3_native_window_view;

@@ -14,7 +14,13 @@ struct ssx3_ui_texture_element {
  uint32_t identifier;
 };
 enum ssx3_ui_load_failure {SSX3_UI_LOAD_NONE,SSX3_UI_LOAD_OTHER,SSX3_UI_LOAD_TEXTURE,SSX3_UI_LOAD_XSH_CLOSE};
+struct ssx3_ui_guide {
+ uint32_t screen,object;
+ int8_t offset[4][2];
+};
 struct ssx3_ui_textures {
+ struct ssx3_ui_guide guides[64];
+ size_t guide_count;
  struct ssx3_ui_engine *engine; /* Bound once at actual asset admission. */
  int32_t *selectors;
  size_t selector_count, loaded_count;

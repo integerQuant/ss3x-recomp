@@ -102,6 +102,8 @@ ssx3_graphics_jobs_outcome ssx3_host_native_gpu_window_result_release(
  ssx3_host_native_gpu_window *,ssx3_graphics_job_result_view *);
 struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_import_initial(
  ssx3_host_native_gpu_window *,uint64_t,uint64_t,uint32_t,const void *,size_t);
+struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_source_pump(
+ ssx3_host_native_gpu_window *,struct ssx3_native_gpu_window_progress *);
 struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_pump(
  ssx3_host_native_gpu_window *,struct ssx3_native_gpu_window_progress *);
 /* Opt in before the applied close: the owning process joins producers before

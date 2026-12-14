@@ -197,6 +197,15 @@ enum ssx3_ui_screen_result ssx3_ui_screen_load_nodes(struct ssx3_ui_screen *s,
    ssx3_ui_object_load_mesh_header(object,d->identifier,d->source_flags,d);
    if(!ssx3_ui_mesh_load(mesh,record,length,initial_vector)||!ssx3_ui_mesh_admit(mesh)){
     mesh->object.node_ops->destroy(object);free(mesh);return SSX3_UI_SCREEN_INVALID;}
+   const struct ssx3_ui_textures *textures=s->context->engine->textures;
+   if(textures&&mesh->triangles&&mesh->vertex_count==4&&mesh->triangle_count==2){
+    for(size_t j=0;j<textures->guide_count;j++){
+     const struct ssx3_ui_guide *g=&textures->guides[j];
+     if(g->screen==s->asset_id&&g->object==d->identifier){
+      memcpy(mesh->guide_offset,g->offset,sizeof mesh->guide_offset);break;
+     }
+    }
+   }
   }
   s->graph.objects[inserted++]=object;append_node(s,object);at+=length;
  }

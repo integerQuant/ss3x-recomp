@@ -911,7 +911,8 @@ ssx3_native_graphics_outcome ssx3_startup_native_graphics_pump(ssx3_startup_nati
   if(!present_busy){++c->direct_pump_skip;memset(out,0,sizeof *out);return result(SSX3_NATIVE_GRAPHICS_OK);}
  }
  c->direct_pump_skip=0;
- ssx3_native_graphics_progress p={0};struct ssx3_native_gpu_window_outcome w=ssx3_host_native_gpu_window_pump(c->window,&p.native);
+ ssx3_native_graphics_progress p={0};struct ssx3_native_gpu_window_outcome w=c->video_resize_gate?
+  ssx3_host_native_gpu_window_source_pump(c->window,&p.native):ssx3_host_native_gpu_window_pump(c->window,&p.native);
  if(c->cooperative_close&&p.native.close_observed)observe_host_close(c);
  if(p.native.gpu.readback_retained||p.native.gpu.image_retained){pthread_mutex_lock(&c->mutex);
   if(c->present.active||!c->producer||!c->producer->op.active||c->producer->op.kind!=SSX3_NATIVE_GRAPHICS_PRESENT){pthread_mutex_unlock(&c->mutex);return result(SSX3_NATIVE_GRAPHICS_STATE);}
@@ -1807,16 +1808,23 @@ static int source_select(ssx3_startup_native_graphics *c,unsigned old)
  const struct ssx3_host_graphics_resource_info *r=&c->source_receipt.current;
  if(!r->ready||!r->resource_generation)return EIO;
  e=pthread_mutex_lock(&c->mutex);if(e)return e;c->producer->resource=r->resource_generation;
- c->options.native.service.factory.surface_width=r->plan.config.width;c->options.native.service.factory.surface_height=r->plan.config.height;
  pthread_mutex_unlock(&c->mutex);
  unsigned scale=old?c->source_old_scale:c->video_request.quality.antialiasing==SSX3_HOST_AA_SSAA_2X?2u:1u;
  e=ssx3_host_native_gpu_window_source_configuration(c->window,r->plan.config.width,r->plan.config.height,scale,(unsigned)r->plan.config.samples);
- if(!e){c->source_scale=scale;c->source_samples=(unsigned)r->plan.config.samples;}return e;
+ if(e)return e;
+ e=pthread_mutex_lock(&c->mutex);if(e)return e;
+ c->options.native.service.factory.surface_width=r->plan.config.width;c->options.native.service.factory.surface_height=r->plan.config.height;
+ c->source_scale=scale;c->source_samples=(unsigned)r->plan.config.samples;
+ return pthread_mutex_unlock(&c->mutex);
 }
 static int source_step(ssx3_startup_native_graphics *c)
 {
  if(c->source_phase==1){
   if(!atomic_load_explicit(&c->source_parked,memory_order_acquire))return EAGAIN;
+  struct ssx3_native_gpu_window_state state={0};
+  int pending=source_native_error(c,ssx3_host_native_gpu_window_get_state(c->window,&state));
+  if(pending)return pending;
+  if(state.window.frame.resize_pending)return EAGAIN;
   int e=pthread_mutex_lock(&c->mutex);if(e)return e;
   int busy=!c->producer||!c->producer->targets_action||c->opening||c->stopping||c->loading||c->display_query.pending||c->present.active||c->producer->op.active||c->producer->draw_active;
   if(!busy){c->video_resize_gate=1;c->source_old_width=c->options.native.service.factory.surface_width;c->source_old_height=c->options.native.service.factory.surface_height;c->source_old_scale=c->source_scale;c->source_phase=11;}

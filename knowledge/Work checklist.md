@@ -24,6 +24,9 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [ ] N3 — **Partial.** Native storage and signed Replay checks passed separately. Explicit migration between save formats remains open.
 - [ ] N4 — **Open.** Qualify desktop and Deck startup, presentation, remastered artwork, settings, saves, Replay and input in game.
 - [x] N4a — [Remix v0](Native%20installation.md#remix-v0) launch selection and prebuilt UI, font and sky pack compiled. Source mappings and PNG fallback passed offline checks. In-game acceptance stays under N4.
+- [x] N4b — Captured [Remix frontend](Native%20installation.md#remix-v0) through event selection at 1280 × 960.
+- [x] N4c — [Desktop presentation](Known%20behavior.md#remix-presentation) and Remix controller pack checked at 1920 × 1080 with fresh settings. Both control layouts and character selection reached.
+- [ ] N4d — Check saved display changes, fractional GPU scaling, 4∶3 edges, other aspect ratios and final B guide width in game.
 
 See [native installation](Native%20installation.md) for usage and evidence limits.
 

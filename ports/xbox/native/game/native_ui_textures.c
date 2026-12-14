@@ -54,6 +54,26 @@ int ssx3_ui_textures_load_xsh(struct ssx3_ui_textures *o,struct ssx3_renderer *r
  if(!ssx3_ui_file_close(&o->temporary_xsh,channel,priority)){o->load_failure=SSX3_UI_LOAD_XSH_CLOSE;return 0;}
  return ok;
 }
+static void load_guides(struct ssx3_ui_textures *o,const char *pixels)
+{
+ unsigned char *data=NULL;size_t bytes=0;
+ if(!pixels[0]||ssx3_host_art_read("remix/ui",pixels,"guides",&data,&bytes))return;
+ if(bytes>=24&&!memcmp(data,"SSXG",4)&&u32le(data+4)==1&&(bytes-8)%16==0){
+  size_t count=(bytes-8)/16,base=o->guide_count;
+  if(count<=sizeof o->guides/sizeof o->guides[0]-base){
+   for(size_t i=0;i<count;i++){
+    const unsigned char *p=data+8+i*16;
+    struct ssx3_ui_guide *g=&o->guides[base+i];
+    g->screen=u32le(p);g->object=u32le(p+4);
+    for(size_t j=0;j<base+i;j++)if(o->guides[j].screen==g->screen&&o->guides[j].object==g->object)goto done;
+    memcpy(g->offset,p+8,sizeof g->offset);
+   }
+   o->guide_count=base+count;
+  }
+ }
+done:
+ free(data);
+}
 int ssx3_ui_texture_pages_load(struct ssx3_ui_textures *o,struct ssx3_renderer *r,
  const struct ssx3_texture_asset_collection *c)
 {return load_pages(o,r,c,NULL);}
@@ -67,12 +87,13 @@ static int load_pages(struct ssx3_ui_textures *o,struct ssx3_renderer *r,
  o->selector_count=c->count;
  for(size_t i=0;i<c->count;i++) {
   int32_t id=-1;
-  char page[12];
+  char page[12],pixels[65]={0};
   if(digest)snprintf(page,sizeof page,"%02u",(unsigned)i);
   int ok=ssx3_renderer_texture_load_art(r,-1,c->assets[i].packed_image,c->assets[i].packed_bytes,
-      &id,&o->texture_error,"remix/ui",page,digest);
+      &id,&o->texture_error,"remix/ui",page,digest,pixels);
   if(id>=0){o->selectors[i]=id;o->loaded_count=i+1;}
   if(!ok){o->load_failure=SSX3_UI_LOAD_TEXTURE;return 0;}
+  load_guides(o,pixels);
   o->selectors[i]=id;o->loaded_count=i+1;
  }
  return 1;

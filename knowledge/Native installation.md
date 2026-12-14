@@ -54,12 +54,28 @@ GPU failures still propagate. Fonts retain original advances, offsets and UVs.
 Pack all UI regions offline, including padding and uncovered original art.
 Keep private sheets outside source control.
 
-The first pack covers 171 UI entries at 419 placements in 18 pages, 238 glyphs
-and 45 sky textures. The native title compiled. The offline loader returned
-matching RGBA bytes for all delivered sheets and rejected missing, malformed
-and incorrectly sized replacements. GPU presentation, SU page use, sky seams,
-timing and desktop and Deck acceptance remain unverified. The offline comparison
-shows the sheets before the game applies tint, blending and animation.
+The v0.1 pack covers 171 UI entries at 419 placements in 18 pages, 238 glyphs
+and 45 sky textures. Rasterize SVGs at eight times the original dimensions,
+then downsample to four times with Lanczos. Interpolate retained original
+sprites within their own rectangles on mixed pages. The supplied controller
+PNG needs its own alpha cutoff to remove residual background between the grips.
+
+For adjusted callouts put `<sha256>.guides` beside the UI PNG. Hash the decoded
+RGBA8 page in row order. The eight-byte header contains ASCII `SSXG` and a
+little-endian 32-bit version of 1. Each 16-byte record gives the little-endian
+32-bit screen ID and node ID, then four pairs of signed byte offsets in vertex
+order. Offsets are in local UI units before scaling. The texture owner accepts
+up to 64 distinct records. Missing or malformed files leave the original guides
+in place. Classic skips the replacement pages and their guides.
+
+The offline loader decoded all 65 sheets with matching RGBA hashes and
+rejected missing, malformed and incorrectly sized replacements. The desktop
+frontend opened both fonts, five UI pages and the matching guide file.
+The first 1280 × 960 pass reached event selection. A fresh 1920 × 1080
+pass covered Default and Pro controller settings and character selection.
+See [presentation corrections](Known%20behavior.md#remix-presentation).
+The HUD Options inset is an existing reference image. Race HUD, skies, SU,
+performance, live switching and Deck use remain unverified.
 
 ## Settings and saves
 

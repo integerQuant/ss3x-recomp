@@ -42,6 +42,7 @@ void ssx3_ui_mesh_extent(const struct ssx3_ui_mesh *mesh,float out[3])
 void ssx3_ui_mesh_construct(struct ssx3_ui_mesh *m,const float initial_vector[3])
 {
  ssx3_ui_object_construct(&m->object,initial_vector);
+ memset(m->guide_offset,0,sizeof m->guide_offset);
  m->source_positions=NULL;m->scaled_positions=NULL;m->colors=NULL;m->uv=NULL;
  m->triangle_indices=NULL;m->lines=NULL;m->vertex_count=0;m->triangle_count=0;m->triangles=0;
  ssx3_ui_mesh_bind_properties(m);m->object.node_ops=&mesh_node_ops;
@@ -132,6 +133,8 @@ void ssx3_ui_mesh_draw(struct ssx3_ui_mesh *m,struct ssx3_renderer *r,
  for(size_t i=0;i<m->vertex_count;i++){
   /* The original copies all three words before the two x87 stores. */
   memcpy(m->scaled_positions[i],m->source_positions[i],sizeof m->scaled_positions[i]);
+  if(m->vertex_count==4)for(unsigned axis=0;axis<2;axis++)
+   if(m->guide_offset[i][axis])m->scaled_positions[i][axis]+=m->guide_offset[i][axis];
   m->scaled_positions[i][0]=ssx3_native_original_mul_f32(m->object.scale[0],m->scaled_positions[i][0]);
   m->scaled_positions[i][1]=ssx3_native_original_mul_f32(m->scaled_positions[i][1],m->object.scale[1]);
  }
@@ -158,7 +161,12 @@ void ssx3_ui_mesh_draw(struct ssx3_ui_mesh *m,struct ssx3_renderer *r,
  if(m->triangles&&m->object.identifier==UINT32_C(0x0af98a67)&&m->vertex_count==25&&m->triangle_count==32&&m->triangle_indices&&m->colors&&r->graphics&&r->graphics->color_target==r->default_color_target){
   float margin=ssx3_widescreen_margin(r->graphics->default_width,r->graphics->default_height);
   float ox=parent_x+m->object.position[0],oy=parent_y+m->object.position[1];int full=margin>0.0f;
-  for(unsigned i=0;i<25&&full;i++)if(m->scaled_positions[i][0]+ox!=(float)(160*(i%5))||m->scaled_positions[i][1]+oy!=(float)(120*(i/5)))full=0;
+  for(unsigned i=0;i<25&&full;i++){
+   float x=m->scaled_positions[i][0]+ox,y=m->scaled_positions[i][1]+oy;
+   if((i%5==0&&x!=0.0f)||(i%5==4&&x!=640.0f)||(i<5&&y!=0.0f)||(i>=20&&y!=480.0f)||
+      !(x>=0.0f&&x<=640.0f&&y>=0.0f&&y<=480.0f)||
+      (i%5&&x<=m->scaled_positions[i-1][0]+ox)||(i>=5&&y<=m->scaled_positions[i-5][1]+oy))full=0;
+  }
   for(unsigned y=0;y<4&&full;y++)for(unsigned x=0;x<4&&full;x++){
    unsigned v=y*5+x,t=(y*4+x)*6;const uint8_t *p=m->triangle_indices+t;
    if(p[0]!=v||p[1]!=v+5||p[2]!=v+1||p[3]!=v+1||p[4]!=v+6||p[5]!=v+5)full=0;
@@ -170,8 +178,9 @@ void ssx3_ui_mesh_draw(struct ssx3_ui_mesh *m,struct ssx3_renderer *r,
     if(r->camera->vector[3]>0.0f){top=r->camera->vector[1];bottom=top+r->camera->vector[3];}
    }
    for(unsigned i=0;i<25;i++){
-    m->scaled_positions[i][0]=left+(right-left)*(float)(i%5)*0.25f-ox;
-    m->scaled_positions[i][1]=top+(bottom-top)*(float)(i/5)*0.25f-oy;
+    float u=(m->scaled_positions[i][0]+ox)/640.0f,v=(m->scaled_positions[i][1]+oy)/480.0f;
+    m->scaled_positions[i][0]=left+(right-left)*u-ox;
+    m->scaled_positions[i][1]=top+(bottom-top)*v-oy;
    }
   }
  }

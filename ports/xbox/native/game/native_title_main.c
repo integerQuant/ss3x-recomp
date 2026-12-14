@@ -228,7 +228,12 @@ int main(int argc,char **argv)
  struct ssx3_host_video_preferences video_preferences;unsigned video_loaded=0;
  int video_error=ssx3_host_video_preferences_load(&video_preferences,&video_loaded);
  if(video_error)fprintf(stderr,"NATIVE_VIDEO_PREFERENCES_DEFAULTS error=%d\n",video_error);
+ unsigned saved_video=video_loaded;
  ssx3_host_install_video(&video_preferences,&video_loaded);
+ uint32_t initial_width=1280,initial_height=960;
+ if(video_loaded&&!saved_video&&video_preferences.quality.antialiasing==SSX3_HOST_AA_OFF){
+  initial_width=video_preferences.render_width;initial_height=video_preferences.render_height;
+ }
  struct ssx3_native_title_inputs in={0};
  in.video_preferences=video_preferences;in.video_preferences_loaded=video_loaded;
  in.filesystem=fs;in.executable=xbe;in.executable_bytes=xbe_size;in.settings=settings;in.settings_bytes=settings_size;
@@ -242,16 +247,16 @@ int main(int argc,char **argv)
  /* Host rumble refresh and request lifetime, in milliseconds. */
  in.refresh=16;in.duration=100;
  in.argc=title_argc;in.argv=title_argv;
- in.initial_display=(struct ssx3_host_graphics_configuration){1280,960,VK_FORMAT_R8G8B8A8_UNORM,VK_FORMAT_D32_SFLOAT_S8_UINT,VK_SAMPLE_COUNT_1_BIT};
+ in.initial_display=(struct ssx3_host_graphics_configuration){initial_width,initial_height,VK_FORMAT_R8G8B8A8_UNORM,VK_FORMAT_D32_SFLOAT_S8_UINT,VK_SAMPLE_COUNT_1_BIT};
  in.graphics.version=SSX3_STARTUP_NATIVE_GRAPHICS_V1;in.graphics.wait_ms=50;
  in.graphics.native.version=SSX3_NATIVE_GPU_WINDOW_V1;in.graphics.native.close_mode=SSX3_GRAPHICS_STOP_DRAIN;
  in.graphics.native.service.version=1;
  in.graphics.native.service.queue=(ssx3_graphics_jobs_limits){1,8,2,4,SSX3_HOST_RENDER_MAX_BYTES,UINT64_C(8)*SSX3_HOST_RENDER_MAX_BYTES};
- in.graphics.native.service.factory=(struct ssx3_host_graphics_options){1,SSX3_GPU_GL_AUTO,1,2,SSX3_HOST_RENDER_GPU_BUDGET,SSX3_HOST_RENDER_READBACK_BUDGET,1280,960};
+ in.graphics.native.service.factory=(struct ssx3_host_graphics_options){1,SSX3_GPU_GL_AUTO,1,2,SSX3_HOST_RENDER_GPU_BUDGET,SSX3_HOST_RENDER_READBACK_BUDGET,initial_width,initial_height};
  ssx3_frame_clock_prepared pace={1,SSX3_FRAME_CLOCK_MONOTONIC_ABSOLUTE_V1,SSX3_FRAME_CLOCK_RATE,video_preferences.frame_limit,1};
- in.graphics.native.window=(struct ssx3_native_window_options){.version=1,.flags=SSX3_NATIVE_WINDOW_FIT_NEAREST_OPAQUE,
+ in.graphics.native.window=(struct ssx3_native_window_options){.version=1,.flags=SSX3_NATIVE_WINDOW_FIT_LINEAR_OPAQUE,
   .event_capacity=32,.width=video_preferences.window_width,.height=video_preferences.window_height,.maximum_readback_bytes=SSX3_HOST_VIDEO_OUTPUT_MAX_BYTES,.pacing=pace,
-  .source_width=1280,.source_height=960,.maximum_source_bytes=SSX3_HOST_RENDER_MAX_BYTES,.maximum_staging_bytes=SSX3_HOST_VIDEO_OUTPUT_MAX_BYTES,
+  .source_width=initial_width,.source_height=initial_height,.maximum_source_bytes=SSX3_HOST_RENDER_MAX_BYTES,.maximum_staging_bytes=SSX3_HOST_VIDEO_OUTPUT_MAX_BYTES,
   .startup_fallback_width=640,.startup_fallback_height=480};
  if(!ssx3_native_title_entry_open(&title,&in,&error))goto done;
  unsigned graphics_failure_reported=0;

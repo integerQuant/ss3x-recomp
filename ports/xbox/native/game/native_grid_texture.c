@@ -23,7 +23,7 @@ int ssx3_grid_texture_open(struct ssx3_grid_texture *o,struct ssx3_renderer *r,
  int remix=kind==9&&sky_texture_slot(id)&&ssx3_host_remix_digest(bytes,size,digest);
  if(remix)snprintf(slot,sizeof slot,"%u",id);
  if(!ssx3_renderer_texture_load_art(r,(int32_t)id,bytes,size,&o->id,&o->outcome,
-    "remix/skies",slot,remix?digest:NULL))return 0;
+    "remix/skies",slot,remix?digest:NULL,NULL))return 0;
  o->ready=1;return 1;
 }
 /* 1A6499/1A64BC -> renderer+C8/1D2820. Refusal preserves the exact slot

@@ -50,7 +50,7 @@ int ssx3_renderer_texture_create_movie(struct ssx3_renderer *,
 /* Decode on the calling loader; Source publishes the native image. Decoded
  * bytes and output slots stay borrowed until the real Source call returns. */
 int ssx3_renderer_texture_load_art(struct ssx3_renderer *,int32_t desired_id,
- const void *,size_t,int32_t *,struct ssx3_texture_load_outcome *,const char *group,const char *slot,const char *digest);
+ const void *,size_t,int32_t *,struct ssx3_texture_load_outcome *,const char *group,const char *slot,const char *digest,char pixels[65]);
 int ssx3_renderer_texture_load_packed(struct ssx3_renderer *,int32_t desired_id,
  enum ssx3_texture_source_mode,const void *packed_image,size_t bytes,int32_t *result_id,struct ssx3_texture_load_outcome *);
 /* Commit the owner's selector on Source together with any allocated image,

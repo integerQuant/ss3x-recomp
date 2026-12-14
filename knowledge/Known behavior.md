@@ -5,6 +5,32 @@ reversible, including gameplay fixes. Record the original behavior, defect, chan
 and evidence; preserve original inputs and a Git path to revert. Unknown behavior
 still requires investigation before removing its guard.
 
+## Remix presentation
+
+The initial desktop launch stalled during a change from the default render
+size to the desktop size. A fresh installation now uses the validated desktop
+extent for all three graphics owners at startup. During later target changes,
+queued resizes finish before reservation and window events stay queued while
+the renderer services target commands. Saved profiles still follow the normal
+restore path. That transition needs separate verification.
+
+The 1280 × 960 capture repeated rows when fitted into a 1440 × 1080 viewport.
+The title now selects bilinear sampling at pixel centers after any 2× resolve
+and before gamma. Exact-size presentation and the explicit nearest mode remain
+available. CPU output matched a separate reference in 20 cases including
+odd sizes, bars and downscaling. GPU fractional scaling still needs comparison.
+
+The controller screen used an uneven gradient grid. A spacing check left
+black bands behind the prompts on wide displays. The renderer now checks
+the grid perimeter, point order and triangle indices and maps the original
+positions to the viewport. The replacement pad also moved the controls.
+[Page-specific guides](Native%20installation.md#remix-v0) follow those buttons.
+The 1920 × 1080 menu captures show full-width backgrounds and clear space
+between the grips in both layouts. The B guide was narrowed afterward in
+the pack and checked against the source vertices offline. The first desktop
+pass logged a cancelled presentation on window close. The final pass exited
+cleanly. The 4∶3 edge treatment and other screens remain open.
+
 ## Draw rejection, input timing and sound recovery
 
 ### Texture clears and rider shadows

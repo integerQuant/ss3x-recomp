@@ -349,8 +349,9 @@ static void load_packed_on_source(void *context)
 static int texture_load_packed(struct ssx3_renderer *renderer,int32_t desired,
  enum ssx3_texture_source_mode mode,const void *bytes,size_t size,int32_t *result_id,
  int32_t *publication,struct ssx3_texture_load_outcome *outcome,
- const char *group,const char *slot,const char *digest)
+ const char *group,const char *slot,const char *digest,char pixels[65])
 {
+ if(pixels)pixels[0]=0;
  if(!renderer||!result_id)return 0;*result_id=-1;
  struct ssx3_decoded_image image={0};
  enum ssx3_image_decode_result decoded=mode==SSX3_TEXTURE_SOURCE_OWNED?
@@ -360,6 +361,7 @@ static int texture_load_packed(struct ssx3_renderer *renderer,int32_t desired,
   unsigned char *rgba=ssx3_host_remix_png(group,slot,digest,image.width,image.height);
   if(rgba){
    uint32_t w=image.width*4,h=image.height*4;
+   if(pixels)ssx3_host_remix_digest(rgba,(size_t)w*h*4,pixels);
    free((void *)image.levels[0].rgba);
    image.levels[0]=(struct ssx3_vk_image_level){.rgba=rgba,.width=w,.height=h,.bytes=(size_t)w*h*4,.row_stride=(size_t)w*4};
   }
@@ -380,19 +382,19 @@ static int texture_load_packed(struct ssx3_renderer *renderer,int32_t desired,
 int ssx3_renderer_texture_load_packed(struct ssx3_renderer *renderer,int32_t desired,
  enum ssx3_texture_source_mode mode,const void *bytes,size_t size,int32_t *result_id,
  struct ssx3_texture_load_outcome *outcome)
-{return texture_load_packed(renderer,desired,mode,bytes,size,result_id,NULL,outcome,NULL,NULL,NULL);}
+{return texture_load_packed(renderer,desired,mode,bytes,size,result_id,NULL,outcome,NULL,NULL,NULL,NULL);}
 int ssx3_renderer_texture_load_art(struct ssx3_renderer *renderer,int32_t desired,
  const void *bytes,size_t size,int32_t *result_id,struct ssx3_texture_load_outcome *outcome,
- const char *group,const char *slot,const char *digest)
+ const char *group,const char *slot,const char *digest,char pixels[65])
 {
- return texture_load_packed(renderer,desired,SSX3_TEXTURE_SOURCE_OWNED,bytes,size,result_id,NULL,outcome,group,slot,digest);
+ return texture_load_packed(renderer,desired,SSX3_TEXTURE_SOURCE_OWNED,bytes,size,result_id,NULL,outcome,group,slot,digest,pixels);
 }
 int ssx3_renderer_texture_load_packed_publish(struct ssx3_renderer *renderer,int32_t desired,
  enum ssx3_texture_source_mode mode,const void *bytes,size_t size,int32_t *result_id,
  int32_t *publication,struct ssx3_texture_load_outcome *outcome)
 {
  if(!publication)return 0;
- return texture_load_packed(renderer,desired,mode,bytes,size,result_id,publication,outcome,NULL,NULL,NULL);
+ return texture_load_packed(renderer,desired,mode,bytes,size,result_id,publication,outcome,NULL,NULL,NULL,NULL);
 }
 static void reset_marks_on_source(void *context)
 {texture_marks_reset_source(context);}
