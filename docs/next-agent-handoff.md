@@ -22,8 +22,9 @@ The Windows agent owns
 cross-build, package and hardware verification. Preserve operations
 that may support unfinished audio and Replay work. The [service split](knowledge/Architecture.md#code-map) keeps
 source dispatch, startup and shutdown with their existing owners.
-The Linux title, lifecycle and audio links passed. The next organization
-task is [source-only CI](knowledge/Work%20checklist.md#baseline-and-integration). The [vault](knowledge/Home.md)
+The Linux title, lifecycle and audio links passed. [Source checks](build.md#continuous-integration) cover
+the shared game source list, standalone Linux builds, Python tests and docs.
+Review the hosted jobs before integration. The [vault](knowledge/Home.md)
 keeps project references at its root and groups system notes by subject.
 
 ## Windows deployment

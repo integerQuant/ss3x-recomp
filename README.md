@@ -49,7 +49,8 @@ contains rendering, audio and movie backends. [NativeTitle.cmake](cmake/NativeTi
 executables and services. [NativeTitleSources.cmake](cmake/NativeTitleSources.cmake)
 orders the [game sources by subsystem](cmake/title). Native harnesses live in
 `tests/native`. The frame analysis tests require Matplotlib. Run the Python checks with
-`python3 -B -m unittest discover -s tests`.
+`python3 -B -m unittest discover -s tests`. [Source checks](docs/build.md#continuous-integration)
+also validate the game source list, build standalone Linux targets and check the documentation.
 
 Open [docs/knowledge](docs/knowledge) as an Obsidian vault. It uses ordinary
 Markdown links and needs no plugins. To preview the full documentation,
