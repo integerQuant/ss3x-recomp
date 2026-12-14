@@ -42,17 +42,23 @@ payloads, checksums, metadata and previews. The signed path used a temporary
 key. Native NTFS interruption, actual capacity exhaustion and the in-game
 save interface still require qualification.
 
-- The [dependency lock](../ports/xbox/dependencies.lock.json) covers the cross
-  compiler, threading, OpenSSL, SDL2, libpng and zlib inputs. Add reproducible
-  Windows builds for FFmpeg avcodec and avutil with
-  [MAD decoding](../ports/xbox/native/game/runtime_mad_ffmpeg.c), audio and Vulkan tools.
-  Keep Python, shader compilation and validation on the build host.
-- [Vulkan.cmake](../ports/xbox/cmake/Vulkan.cmake) refuses Windows and uses Linux
-  include and library paths. Split [shader preparation](../ports/xbox/scripts/vulkan_shaders.py)
-  from hardware discovery. Use target headers and loader import library, retain
-  Vulkan 1.1 validation and embedded shaders, and leave driver selection to runtime.
-  Keep existing Linux audit checks. Cross builds must never invoke a target importer
-  as a host tool through `ssx3_package`.
+The [Windows display build](../ports/xbox/native/README.md#standalone-display-and-input)
+compiles the standard title entry and links the shared graphics and input
+services into a [component check](../ports/xbox/native/tests/test_display.c).
+The executable imports SDL2 and the system Vulkan loader. Linux and Wine
+passed offline calendar, display configuration, driver selection and controller
+enumeration and teardown checks. Neither environment had a controller.
+Window creation, real input and GPU work remain open. The separate legacy
+multi-file entry stays on Linux.
+
+[Vulkan preparation](../ports/xbox/cmake/Vulkan.cmake) uses build-host Python,
+`glslc` and `spirv-val` with target headers and a loader import library.
+All 71 embedded Vulkan 1.1 modules matched Linux byte for byte. The Linux
+hardware audit remains separate. The [dependency lock](../ports/xbox/dependencies.lock.json)
+pins the UCRT64 Vulkan inputs. Complete Windows audio and reproducible FFmpeg
+avcodec and avutil builds with [MAD decoding](../ports/xbox/native/game/runtime_mad_ffmpeg.c).
+Keep the cross-built importer out of host package generation.
+
 - [Validation](../ports/xbox/scripts/validate_native.py) hashes the executable
   selected by CMake. [Windows stages](../ports/xbox/scripts/windows_validation.py)
   use a byte-range lock and a job object for child cleanup. Windows Python under

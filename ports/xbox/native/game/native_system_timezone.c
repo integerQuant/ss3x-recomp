@@ -1,8 +1,14 @@
+#define _POSIX_C_SOURCE 200809L
 #include "native_system_timezone.h"
 #include <errno.h>
 #include <limits.h>
 #include <string.h>
 #include <time.h>
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include "host_path_windows.h"
+#include <pthread.h>
+#endif
 static uint32_t u32(const unsigned char *p)
 {return (uint32_t)p[0]|((uint32_t)p[1]<<8)|((uint32_t)p[2]<<16)|((uint32_t)p[3]<<24);}
 static int32_t i32(uint32_t v)
@@ -73,6 +79,20 @@ static int current_bias(const struct ssx3_native_system_timezone *z,int32_t *out
  }
  *out=bias;return 0;
 }
+#ifdef _WIN32
+static int host_calendar(uint64_t ticks,struct ssx3_system_calendar *out)
+{
+ if(ticks>INT64_MAX)return EOVERFLOW;
+ FILETIME time={(DWORD)ticks,(DWORD)(ticks>>32)};
+ SYSTEMTIME utc,local;
+ DYNAMIC_TIME_ZONE_INFORMATION zone;
+ if(!FileTimeToSystemTime(&time,&utc))return EOVERFLOW;
+ if(GetDynamicTimeZoneInformation(&zone)==TIME_ZONE_ID_INVALID)return ssx3_windows_error(GetLastError());
+ if(!SystemTimeToTzSpecificLocalTimeEx(&zone,&utc,&local))return ssx3_windows_error(GetLastError());
+ *out=(struct ssx3_system_calendar){local.wYear,local.wMonth,local.wDay,local.wHour,local.wMinute,local.wSecond};
+ return 0;
+}
+#else
 static int host_calendar(time_t t,struct ssx3_system_calendar *out)
 {
  struct tm fields;
@@ -80,25 +100,56 @@ static int host_calendar(time_t t,struct ssx3_system_calendar *out)
  *out=(struct ssx3_system_calendar){fields.tm_year+1900,fields.tm_mon+1,fields.tm_mday,fields.tm_hour,fields.tm_min,fields.tm_sec};
  return 0;
 }
-int ssx3_native_system_local_calendar(void *owner,struct ssx3_system_calendar *out)
+#endif
+static int read_calendar(const struct ssx3_native_system_timezone *z,struct ssx3_system_calendar *out,unsigned *milliseconds)
 {
- if(!owner||!out)return EINVAL;
- const struct ssx3_native_system_timezone *z=owner;
+ if(!z||!out)return EINVAL;
+#ifdef _WIN32
+ if(z->host_local){
+  FILETIME time;
+  GetSystemTimePreciseAsFileTime(&time);
+  uint64_t ticks=((uint64_t)time.dwHighDateTime<<32)|time.dwLowDateTime;
+  *milliseconds=(unsigned)(ticks/10000%1000);
+  return host_calendar(ticks,out);
+ }
+#endif
  struct timespec sample;
  if(clock_gettime(CLOCK_REALTIME,&sample))return errno;
+ *milliseconds=(unsigned)(sample.tv_nsec/1000000);
+#ifndef _WIN32
  if(z->host_local)return host_calendar(sample.tv_sec,out);
+#endif
  int32_t bias=0;int error=current_bias(z,&bias);if(error)return error;
  int64_t local=(int64_t)sample.tv_sec-(int64_t)i32((uint32_t)bias*60u);
  time_t t=(time_t)local;if((int64_t)t!=local)return EOVERFLOW;
  struct tm fields;if(!gmtime_r(&t,&fields)||fields.tm_year+1900<0||fields.tm_year+1900>UINT16_MAX)return EOVERFLOW;
  *out=(struct ssx3_system_calendar){(uint16_t)(fields.tm_year+1900),(uint16_t)(fields.tm_mon+1),(uint16_t)fields.tm_mday,(uint16_t)fields.tm_hour,(uint16_t)fields.tm_min,(uint16_t)fields.tm_sec};return 0;
 }
+int ssx3_native_system_local_calendar(void *owner,struct ssx3_system_calendar *out)
+{
+ unsigned milliseconds;
+ return read_calendar(owner,out,&milliseconds);
+}
+int ssx3_native_system_calendar_seed(const struct ssx3_native_system_timezone *z,uint32_t *out)
+{
+ if(!out)return EINVAL;
+ struct ssx3_system_calendar c;unsigned milliseconds;
+ int e=read_calendar(z,&c,&milliseconds);if(e)return e;
+ uint32_t seed=(uint32_t)c.hour*256u+c.minute+c.day;
+ seed=seed*256u+c.month;
+ *out=seed*256u+milliseconds+c.year;
+ return 0;
+}
 int ssx3_native_system_file_calendar(void *owner,uint64_t ticks,struct ssx3_system_calendar *out)
 {
  if(!owner||!out)return EINVAL;
  if(((struct ssx3_native_system_timezone *)owner)->host_local){
+#ifdef _WIN32
+  return host_calendar(ticks,out);
+#else
   if(ticks>INT64_MAX)return EOVERFLOW;
   return host_calendar((int64_t)(ticks/UINT64_C(10000000))-INT64_C(11644473600),out);
+#endif
  }
  int32_t bias=0;int error=current_bias(owner,&bias);if(error)return error;
  /* 17ED10 subtracts the timezone offset in wrapping 64-bit FILETIME

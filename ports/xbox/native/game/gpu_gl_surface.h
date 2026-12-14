@@ -74,11 +74,13 @@ struct ssx3_vk_context;
 enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_create(ssx3_gpu_gl_surface **,struct ssx3_vk_context *,
     const struct ssx3_gpu_gl_options *,struct ssx3_gpu_gl_error *);
 
+#ifdef SSX3_EXTERNAL_DRAW_PIPELINE
 /* Exact retained source -> actual Vulkan upload/image/copy/readback/fence ->
  * byte equality -> checked source release -> one publication. Failure keeps
  * old current and partial candidate. discard_pending retires candidate only;
  * source owners remain live until their exact release positively succeeds. */
 enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_submit(ssx3_gpu_gl_surface *,ssx3_gpu_draw_pipeline *,const struct ssx3_gpu_gl_request *);
+#endif
 
 enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_discard_pending(ssx3_gpu_gl_surface *);
 enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_capabilities(ssx3_gpu_gl_surface *,struct ssx3_gpu_gl_capabilities *);
@@ -124,6 +126,7 @@ struct ssx3_gpu_gl_draw_view {
     uint64_t owner_generation,publication_id,lease_id;
 };
 
+#ifdef SSX3_EXTERNAL_DRAW_PIPELINE
 /* Authored host raster only. CPU interpreter supplies genuine defined p/c/t
  * packed48B; Vulkan SPIR-V maps (x,-y,(z+w)/2,w), nearest clamp sampled texture
  * times clamped color; strict LESS, optional source-alpha/no-depth-write. Fresh
@@ -134,6 +137,7 @@ struct ssx3_gpu_gl_draw_view {
 enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_submit_vertices(ssx3_gpu_gl_surface *,
     ssx3_gpu_vertex_batch *,ssx3_gpu_texture_image *,const struct ssx3_gpu_vertex_batch_request *,
     const struct ssx3_gpu_gl_draw_options *);
+#endif
 enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_retain_vertices(ssx3_gpu_gl_surface *,struct ssx3_gpu_gl_draw_view *);
 enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_release_vertices(ssx3_gpu_gl_surface *,struct ssx3_gpu_gl_draw_view *);
 #define SSX3_GPU_GL_SEQUENCE_V1 1u
@@ -155,12 +159,14 @@ struct ssx3_gpu_gl_sequence_view {
     uint64_t owner_generation,publication_id,lease_id;
 };
 
+#ifdef SSX3_EXTERNAL_DRAW_PIPELINE
 /* Validate/acquire/pack all1..8 inputs before GPU work, aggregate8MiB vertices
  * and64MiB textures. One shared target clear then ordered draws/readback; all
  * exact inputs reverse released before one publication. Partial GPU prefix is
  * retained for bounded settlement and cleanup; no simulated rollback. */
 enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_submit_sequence(ssx3_gpu_gl_surface *,
     uint32_t,const struct ssx3_gpu_gl_sequence_draw *,const struct ssx3_gpu_gl_sequence_budget *);
+#endif
 enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_retain_sequence(ssx3_gpu_gl_surface *,struct ssx3_gpu_gl_sequence_view *);
 enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_release_sequence(ssx3_gpu_gl_surface *,struct ssx3_gpu_gl_sequence_view *);
 

@@ -100,17 +100,32 @@ and music. Calendar time stays separate. Confirm thread stack reserves, recursiv
 locks, cancellation during device shutdown, TLS cleanup and audio priority errors
 in the complete Windows build.
 
+## Calendar time
+
+The standard [title entry](../ports/xbox/native/game/native_title_main.c)
+uses the host timezone. The [calendar](../ports/xbox/native/game/native_system_timezone.c)
+takes the date and millisecond fields for the startup random seed from one
+wall clock sample. On Windows it converts both that sample and UTC file
+timestamps with the [dynamic local timezone](https://learn.microsoft.com/en-us/windows/win32/api/timezoneapi/nf-timezoneapi-systemtimetotzspecificlocaltimeex).
+Linux keeps localtime conversion and the existing settings-based path.
+Check daylight saving transitions and the displayed save dates on Windows.
+
 ## Display and input
 
-Both [frame presentation](../ports/xbox/native/game/host_frame_present.c) and
-[Vulkan presentation](../ports/xbox/runtime/gpu_vulkan_present.c) admit only X11
-or Wayland. Accept the Windows SDL driver with a genuine SDL Vulkan surface.
-[Device admission](../ports/xbox/runtime/gpu_vulkan_core.c) requires
-`VK_EXT_surface_maintenance1`, `VK_EXT_swapchain_maintenance1` and its feature bit.
-Preserve present fences, acquired image release and explicit refusal on
-unsupported drivers. Check DPI, monitor changes,
-resize, minimize, fullscreen rollback, focus, suspend and close during presentation.
-Verify keyboard, mouse, controller identity, mappings, hotplug and rumble on hardware.
+The [Windows entry](../ports/xbox/native/game/host_main_windows.c) requests
+[per-monitor DPI awareness](https://wiki.libsdl.org/SDL2/SDL_HINT_WINDOWS_DPI_AWARENESS)
+before SDL initialization and keeps pixel coordinates. The
+[frame owner](../ports/xbox/native/game/host_frame_present.c) and
+[Vulkan presenter](../ports/xbox/runtime/gpu_vulkan_present.c) share the
+[driver check](../ports/xbox/native/game/host_video_driver.h). Windows accepts
+SDL's windows driver and Linux accepts X11 or Wayland. Both require a real
+SDL Vulkan surface. [Device admission](../ports/xbox/runtime/gpu_vulkan_core.c)
+requires `VK_EXT_surface_maintenance1`, `VK_EXT_swapchain_maintenance1` and
+its feature bit for present fences and acquired image release.
+
+On hardware, check driver refusal, DPI, monitor changes, resize, minimize,
+fullscreen rollback, focus, suspend and close during presentation. Verify
+keyboard, mouse, controller identity, mappings, hotplug and rumble.
 
 ## Audio and movies
 

@@ -32,6 +32,7 @@ add_library(ssx3_native_startup STATIC ${SSX3_NATIVE_MEDIA_SOURCES}
   "${SSX3_NATIVE_GAME_DIR}/host_art.c"
   "${SSX3_NATIVE_GAME_DIR}/host_video_preferences.c"
   "${SSX3_NATIVE_GAME_DIR}/native_startup.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_system_timezone.c"
   "${SSX3_NATIVE_GAME_DIR}/native_abort_font.c"
   "${SSX3_NATIVE_GAME_DIR}/native_font_load.c"
   "${SSX3_NATIVE_GAME_DIR}/native_game_score_defaults.c"

@@ -5,6 +5,18 @@ reversible, including gameplay fixes. Record the original behavior, defect, chan
 and evidence; preserve original inputs and a Git path to revert. Unknown behavior
 still requires investigation before removing its guard.
 
+## Native display linkage
+
+The original [surface](../ports/xbox/native/game/gpu_gl_surface.c) exposed
+three unused submission paths with missing external draw providers. Linux
+discarded these during linking. The Windows linker still required the symbols.
+Source and linked Linux symbol review found no title or lifecycle caller.
+The [shared display build](../ports/xbox/cmake/NativeDisplay.cmake) excludes
+those producers and their paired releases. It keeps Vulkan resource cleanup
+and reports unexpected external leases. Both platform components linked and
+passed offline checks. GPU execution remains unverified. Git retains the
+previous source selection and entry points.
+
 ## Installation settings and file identity
 
 The line reader could accept a valid prefix before an embedded zero byte.

@@ -36,5 +36,12 @@
       "mingw-w64-ucrt-x86_64-libpng-1.6.59-2-any.pkg.tar.zst": "6cc296f5029220e1a226c4bc50294212b20ab8fcabeb00b5a002667f4a882edc",
       "mingw-w64-ucrt-x86_64-zlib-1.4-3-any.pkg.tar.zst": "6fdf77245cf360cb487e5494178092fc6108fdc6271f8c058af84cf679be9356"
     }
+  },
+  "windows_display": {
+    "repository": "https://repo.msys2.org/mingw/ucrt64/",
+    "packages_sha256": {
+      "mingw-w64-ucrt-x86_64-vulkan-headers-1~1.4.363.0-1-any.pkg.tar.zst": "be602b2657cace531316e78b1eda4087e8f7f84ebb877f08fba198a2db06406a",
+      "mingw-w64-ucrt-x86_64-vulkan-loader-1~1.4.363.0-1-any.pkg.tar.zst": "065076fe13d39ab97eea4740596426d5ae741b5044e48e1c9495d04835c92dbe"
+    }
   }
 }

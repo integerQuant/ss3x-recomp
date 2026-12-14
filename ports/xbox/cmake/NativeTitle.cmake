@@ -8,9 +8,16 @@ option(SSX3_DEBUG_PROBE_OPTIMIZE "Optimize native Debug code, retaining symbols 
 option(SSX3_IMPORT_ONLY "Build the standalone native private media importer" OFF)
 option(SSX3_HOST_ONLY "Build native CPU and scheduling services without media or devices" OFF)
 option(SSX3_STARTUP_ONLY "Build offline installation and file services without game devices" OFF)
-if((SSX3_HOST_ONLY AND SSX3_IMPORT_ONLY) OR (SSX3_STARTUP_ONLY AND (SSX3_HOST_ONLY OR SSX3_IMPORT_ONLY)))
-  message(FATAL_ERROR "Choose one standalone configuration")
-endif()
+option(SSX3_DISPLAY_ONLY "Build SDL input and native Vulkan display services without the title" OFF)
+set(_standalone "")
+foreach(_mode SSX3_HOST_ONLY SSX3_IMPORT_ONLY SSX3_STARTUP_ONLY SSX3_DISPLAY_ONLY)
+  if(${_mode})
+    if(_standalone)
+      message(FATAL_ERROR "Choose one standalone configuration")
+    endif()
+    set(_standalone "${_mode}")
+  endif()
+endforeach()
 if(NOT SSX3_IMPORT_ONLY)
   include("${CMAKE_CURRENT_LIST_DIR}/NativeHost.cmake")
 endif()
@@ -21,14 +28,18 @@ include("${CMAKE_CURRENT_LIST_DIR}/NativeImport.cmake")
 if(SSX3_IMPORT_ONLY)
   return()
 endif()
-if(WIN32 AND NOT SSX3_STARTUP_ONLY)
-  message(FATAL_ERROR "Windows title services are incomplete. Select SSX3_STARTUP_ONLY, SSX3_IMPORT_ONLY or SSX3_HOST_ONLY")
+if(WIN32 AND NOT _standalone)
+  message(FATAL_ERROR "Windows title services are incomplete. Select SSX3_DISPLAY_ONLY, SSX3_STARTUP_ONLY, SSX3_IMPORT_ONLY or SSX3_HOST_ONLY")
 endif()
 include("${CMAKE_CURRENT_LIST_DIR}/NativeStartup.cmake")
 if(SSX3_STARTUP_ONLY)
   return()
 endif()
-find_package(Python3 REQUIRED COMPONENTS Interpreter)
+include("${CMAKE_CURRENT_LIST_DIR}/Vulkan.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/NativeDisplay.cmake")
+if(SSX3_DISPLAY_ONLY)
+  return()
+endif()
 pkg_check_modules(SSX3_NATIVE_AVCODEC REQUIRED IMPORTED_TARGET libavcodec libavutil)
 
 # Keep dependency sources external and apply the existing real submission hooks
@@ -51,7 +62,6 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
   "${_native_audio_source}/LICENSE" "${_native_audio_patch}" "${_native_audio_prepare}")
 set(SSX3_MINIAUDIO_DIR "${_native_audio_build}")
 include("${CMAKE_CURRENT_LIST_DIR}/NativeAudioHost.cmake")
-include("${CMAKE_CURRENT_LIST_DIR}/Vulkan.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/NativeTitleSources.cmake")
 
 add_library(ssx3_native_title_options INTERFACE)
@@ -66,7 +76,7 @@ target_link_libraries(ssx3_native_game PRIVATE ssx3_native_title_options)
 target_compile_definitions(ssx3_native_game PRIVATE
   MA_NO_DECODING MA_NO_ENCODING MA_NO_RESOURCE_MANAGER MA_NO_NODE_GRAPH MA_NO_ENGINE)
 add_executable(ssx3_native_title "${SSX3_NATIVE_GAME_DIR}/native_title_main.c")
-target_link_libraries(ssx3_native_title PRIVATE ssx3_native_game
+target_link_libraries(ssx3_native_title PRIVATE ssx3_native_game ssx3_native_display
   ssx3_native_title_options ssx3_vulkan_backend ssx3_native_audio_engine m ${CMAKE_DL_LIBS})
 target_link_options(ssx3_native_title PRIVATE -Wl,--gc-sections)
 add_dependencies(ssx3_native_title ssx3_import)
@@ -119,7 +129,7 @@ if(BUILD_TESTING)
     "${_native_tests}/test_grid_metadata_complete.c"
     "${_native_tests}/test_grid_property.c" "${_native_tests}/test_group_audio.c" "${_native_tests}/test_bank_loop.c" "${_native_tests}/test_fe_bonus.c" "${_native_tests}/test_fe_profile.c" "${_native_tests}/test_fe_save_load.c" "${_native_tests}/test_fe_lodge.c" "${_native_tests}/test_character_actor.c" "${_native_tests}/test_animation_source.c" "${_native_tests}/test_exact_menu_influences.c"
     "${_native_tests}/test_fe_character_setup.c" "${_native_tests}/test_fe_game_options.c" "${_native_tests}/test_fe_hud_options.c" "${_native_tests}/test_fe_sound_options.c" "${_native_tests}/test_fe_controller_options.c" "${_native_tests}/test_fe_credits.c" "${_native_tests}/test_fe_audio_menus.c" "${_native_tests}/test_fe_rider_bio.c" "${_native_tests}/test_fe_rider_uber.c" "${_native_tests}/test_fe_equipment.c" "${_native_tests}/test_fe_event_select.c" "${_native_tests}/test_fe_bragging.c" "${_native_tests}/test_fe_rewards.c" "${_native_tests}/test_alt_frontend.c" "${_native_tests}/test_loading_frontend.c" "${_native_tests}/test_derived_particle.c")
-  target_link_libraries(ssx3_native_lifecycle_test PRIVATE ssx3_native_game
+  target_link_libraries(ssx3_native_lifecycle_test PRIVATE ssx3_native_game ssx3_native_display
     ssx3_native_title_options ssx3_vulkan_backend ssx3_native_audio_engine m ${CMAKE_DL_LIBS})
   target_link_options(ssx3_native_lifecycle_test PRIVATE -Wl,--gc-sections)
   # The reused fixture consumes private original media supplied by the caller.

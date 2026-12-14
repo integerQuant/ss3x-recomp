@@ -12,6 +12,7 @@ struct ssx3_native_system_timezone {
 /* Decode one authentic 256-byte EEPROM image at the native input boundary. */
 int ssx3_native_system_timezone_decode(struct ssx3_native_system_timezone *,const unsigned char *,size_t);
 int ssx3_native_system_local_calendar(void *,struct ssx3_system_calendar *);
+int ssx3_native_system_calendar_seed(const struct ssx3_native_system_timezone *,uint32_t *);
 int ssx3_native_system_file_calendar(void *,uint64_t,struct ssx3_system_calendar *);
 /* Original-encoded values from the actual configured launch policy; NULL means
  * the authenticated EEPROM user settings are used unchanged. */

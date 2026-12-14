@@ -113,6 +113,32 @@ real preview files, portable profiles, Replay slots and a separate signed root
 with an ephemeral key. It intentionally damages a test payload and blocks one
 backup destination to exercise failure handling. Keep all outputs private.
 
+## Standalone display and input
+
+Start with the [offline installation dependencies](#offline-installation-check)
+and a separate build directory. Verify both `windows_display` package hashes
+in the [lock](../dependencies.lock.json). From the MSYS2 UCRT64 trees copy
+`include/vulkan`, `include/vk_video` and `lib/libvulkan-1.dll.a` into the same
+external prefix. Make Python 3, `glslc` and `spirv-val` available on the build
+host. The cross build validates and embeds Vulkan 1.1 shaders.
+
+```sh
+flock "$SSX3_NATIVE_VALIDATION_LOCK" cmake -S . -G Ninja \
+  -B "$SSX3_NATIVE_BUILD_DIR" -DCMAKE_BUILD_TYPE=Debug \
+  -DSSX3_DISPLAY_ONLY=ON -DSSX3_DEBUG_PROBE_OPTIMIZE=ON \
+  -DCMAKE_TOOLCHAIN_FILE="$PWD/ports/xbox/cmake/WindowsUCRT64.cmake" \
+  -DOpenSSL_DIR="$SSX3_UCRT64_ROOT/lib/cmake/OpenSSL"
+python3 ports/xbox/scripts/validate_native.py --name unique-display-build \
+  --target ssx3_native_display_test --build-only
+```
+
+Keep `ports/xbox/ssx3_native_display_test.exe` beside its SDL2 DLL. Windows
+must provide `vulkan-1.dll` even for the offline check. Use `--offline` to
+check calendar conversion, display settings, video driver selection and SDL
+controller discovery without opening a window or reading game data. Reserve
+`--window` for authorized hardware checks. This build compiles the standard
+title entry separately. The full title still needs audio and movie services.
+
 ## Shared validation
 
 Implement and review the complete native contract, real initialization, required

@@ -1,3 +1,4 @@
+#include "host_video_driver.h"
 #include "host_frame_present.h"
 #include "host_frame_profile.h"
 #include "host_video_capabilities.h"
@@ -372,7 +373,7 @@ static enum ssx3_frame_present_code make_device(ssx3_host_frame_present *p,uint3
  if(*slot)return fail(p,SSX3_FRAME_PRESENT_BUSY,SSX3_FRAME_PRESENT_CREATE);
  struct device *d=calloc(1,sizeof *d);if(!d)return fail(p,SSX3_FRAME_PRESENT_RESOURCES,SSX3_FRAME_PRESENT_CREATE);*slot=d;
  const char *driver=SDL_GetCurrentVideoDriver();
- if(!driver||(strcmp(driver,"x11")&&strcmp(driver,"wayland")))return fail(p,SSX3_FRAME_PRESENT_DISPLAY,SSX3_FRAME_PRESENT_CREATE);
+ if(!ssx3_host_video_driver_supported(driver))return fail(p,SSX3_FRAME_PRESENT_DISPLAY,SSX3_FRAME_PRESENT_CREATE);
  memset(&p->error.native_error,0,sizeof p->error.native_error);
  d->window=SDL_CreateWindow("Native Vulkan paced output",SDL_WINDOWPOS_UNDEFINED,SDL_WINDOWPOS_UNDEFINED,(int)w,(int)h,
   SDL_WINDOW_VULKAN|(p->options.flags&SSX3_FRAME_PRESENT_WINDOWED?SDL_WINDOW_SHOWN|SDL_WINDOW_RESIZABLE:SDL_WINDOW_HIDDEN));

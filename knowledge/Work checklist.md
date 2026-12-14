@@ -50,9 +50,11 @@ See [native installation](Native%20installation.md) for usage and evidence limit
 - [ ] W4 — **Partial.** Connect Windows startup, user data, saves, Replay and recovery.
 - [x] W4a — Share [offline startup](Windows%20deployment.md#build-and-dependencies), discovery, Unicode roots, locking, artwork reads and settings. Verify private disc and package paths on Linux and Wine.
 - [x] W4b — Connect [save and Replay storage](Windows%20host%20services.md#save-and-replay-storage), free space, backup rotation, cancellation and recovery. Verified with disposable data on Linux and Wine.
-- [ ] W4c — **Next.** Port the legacy disc, executable, settings and signed root entry. Connect calendar time for startup and save timestamps.
-- [ ] W4d — Qualify Explorer, picker cancellation, controller mappings, replacement art, long paths, NTFS interruption and recovery on Windows.
-- [ ] W5 — **Open.** Connect SDL input and Vulkan presentation through device changes, display rollback and shutdown.
+- [x] W4c — Cross-compile the standard Windows title entry and connect the [local calendar](Windows%20host%20services.md#calendar-time) for startup and file dates. Linux and Wine passed offline checks. Legacy startup is deferred.
+- [ ] W4d — Qualify Explorer, picker cancellation, replacement art, long paths, NTFS interruption and recovery on Windows.
+- [ ] W5 — **Partial.** Connect SDL input and Vulkan presentation through device changes, display rollback and shutdown.
+- [x] W5a — Cross-link the [display component](Windows%20deployment.md#build-and-dependencies), validate embedded shaders and check configuration, driver selection and SDL input startup and release offline on Linux and Wine.
+- [ ] W5b — Verify [Vulkan presentation and input](Windows%20host%20services.md#display-and-input) on hardware, including driver requirements, display changes, controller mappings, hotplug and shutdown.
 - [ ] W6 — **Open.** Connect device submission and playback timing to audio and movies through interruption and reuse.
 - [ ] W7 — **Open.** Port the lifecycle harness and monitoring. Review and qualify both builds, offline startup and affected Linux paths.
 - [ ] W8 — **Open.** Qualify a clean Windows install, user flows and safe updates under the [release backlog](Port%20backlog.md#windows-release).

@@ -80,23 +80,6 @@ static int load_initial_data(struct ssx3_native_title_entry *t,uint32_t address,
  memcpy(out,p,bytes);return 1;
 }
 
-/* 2060B0 seeds the shared game generator from 17EC91's local calendar.
- * Bracket the existing timezone service so the calendar and millisecond
- * fields refer to the same real sampled second. */
-static int seed_game_random(struct ssx3_native_title_entry *t)
-{
- for(;;){
-  struct timespec before,after;struct ssx3_system_calendar c;
-  if(clock_gettime(CLOCK_REALTIME,&before))return errno;
-  int error=ssx3_native_system_local_calendar(&t->preferences.timezone,&c);if(error)return error;
-  if(clock_gettime(CLOCK_REALTIME,&after))return errno;
-  if(before.tv_sec!=after.tv_sec)continue;
-  uint32_t seed=(uint32_t)c.hour*256u+c.minute+c.day;
-  seed=seed*256u+c.month;seed=seed*256u+(uint32_t)(before.tv_nsec/1000000)+c.year;
-  ssx3_game_random_seed(&t->world.random,seed);return 0;
- }
-}
-
 /* A failed loop returns with its real state owners still published. Only
  * retire them after the execution manager has joined its worker. */
 static int retire_failed_states(struct ssx3_native_title_entry *t)
@@ -276,7 +259,9 @@ static void *source_entry(void *opaque)
  }else error=ssx3_native_system_preferences_decode(&t->preferences,t->in.settings,t->in.settings_bytes,1,NULL,NULL);
  if(error)goto done;
  ssx3_render_world_initialize(&t->world);
- error=seed_game_random(t);if(error)goto done;
+ uint32_t seed;
+ error=ssx3_native_system_calendar_seed(&t->preferences.timezone,&seed);if(error)goto done;
+ ssx3_game_random_seed(&t->world.random,seed);
  t->world.files=ssx3_native_process_services_files(t->services);
  ssx3_native_process_startup_construct(&t->startup);
  struct ssx3_native_outer_inputs args={
