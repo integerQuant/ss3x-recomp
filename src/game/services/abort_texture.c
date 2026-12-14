@@ -1,5 +1,5 @@
 #include "services/abort_texture.h"
-#include "gpu_vulkan_images.h"
+#include "runtime/vulkan/images.h"
 static int submit(struct ssx3_abort_texture *t,ssx3_startup_native_graphics_producer *p,struct ssx3_native_image_call *q)
 {
  t->service=ssx3_startup_native_graphics_image_call(p,q);t->status=q->status;t->error=q->native_error;

@@ -6,7 +6,7 @@
 #include <time.h>
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
-#include "host_path_windows.h"
+#include "platform/windows/path.h"
 #include <pthread.h>
 #endif
 static uint32_t u32(const unsigned char *p)

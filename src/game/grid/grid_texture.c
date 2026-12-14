@@ -1,5 +1,5 @@
 #include "grid/grid_texture.h"
-#include "host_art.h"
+#include "platform/common/art.h"
 #include <stdio.h>
 #include <string.h>
 static int sky_texture_slot(uint32_t id)

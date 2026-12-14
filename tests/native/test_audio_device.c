@@ -1,6 +1,6 @@
-#include "host_thread.h"
+#include "platform/common/thread.h"
 #include "audio/audio_engine.h"
-#include "audio/audio_host.h"
+#include "platform/common/audio_host.h"
 #include "audio/audio_output_owner.h"
 #include "audio/audio_thread.h"
 #include "services/process_services.h"

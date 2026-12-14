@@ -1,10 +1,10 @@
-#include "rendering/render_frame_version.h"
+#include "runtime/render/frame_version.h"
 #include "rendering/gameplay_scene_draw.h"
 #include "rendering/renderer.h"
-#include "gpu_gl_surface.h"
+#include "runtime/vulkan/surface.h"
 #include "rendering/renderer_images.h"
 #include "rendering/renderer_clear.h"
-#include "rendering/render_frame_replay.h"
+#include "runtime/render/frame_replay.h"
 #include <assert.h>
 /* Real immutable GPU ownership, mutation and reuse. This is a component test,
  * not a title startup or evidence of independent display redraw. */

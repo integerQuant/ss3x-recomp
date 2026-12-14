@@ -112,6 +112,7 @@ The [implementation gap audit](Implementation%20gaps.md) distinguishes native co
 - [ ] ORG3 — **Partial.** The [integration checklist](Work%20checklist.md#baseline-and-integration) tracks retired modules. Keep the 25 uncalled operations with distinct behavior until their owners resolve voice and graph controls, codec variants, shutdown, world banks and triggers, speech, sequence callbacks and [Replay exit](Replay%20UI.md#ownership-and-return). Continue reviewing shared data, platform variants, callback tables and offline tools.
 - [x] ORG4 — Move game files into [subsystem directories](Architecture.md#code-map) and drop the redundant filename prefix. Keep [naming guidance](../repository-layout.md#source-names) and the Windows handoff current.
 - [x] ORG5 — Consolidate the [root build](../build.md), sources, tests, scripts and packaging. Nest the vault under docs and update the [Windows handoff](../next-agent-handoff.md#windows-deployment).
+- [ ] ORG6 — Verify [platform and subsystem paths](Architecture.md#code-map) together. Compare source membership, include targets, linked symbols and shader outputs before qualification on Windows.
 
 ## Release preparation
 

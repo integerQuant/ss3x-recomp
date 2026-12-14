@@ -45,7 +45,7 @@ cleanly. Gameplay was outside this check.
 
 The [movie buffers](../../src/game/audio/movie_frames.c) used
 C11 aligned allocation with plain free, which the Windows CRT cannot
-provide as a pair. Both banks now use the [host allocator](../../src/game/host_aligned.c)
+provide as a pair. Both banks now use the [host allocator](../../src/platform/common/aligned.c)
 and its matching release, including rollback if the second allocation fails.
 The [movie check](Windows%20deployment.md#movie-decoding) verified bank
 alternation, alignment and pixel equality on Linux and Wine. Git retains the
@@ -53,7 +53,7 @@ original allocation path.
 
 ## Native display linkage
 
-The original [surface](../../src/game/gpu_gl_surface.c) exposed
+The original [surface](../../src/runtime/vulkan/surface.c) exposed
 three unused submission paths with missing external draw providers. Linux
 discarded these during linking. The Windows linker still required the symbols.
 Source and linked Linux symbol review found no title or lifecycle caller.
@@ -75,8 +75,8 @@ Git retains the previous implementations and build selection.
 ## Installation settings and file identity
 
 The line reader could accept a valid prefix before an embedded zero byte.
-[Settings](../../src/game/host_install.c) now reject embedded zeros
-and oversized input before parsing. The [art reader](../../src/game/host_art.c)
+[Settings](../../src/platform/common/install.c) now reject embedded zeros
+and oversized input before parsing. The [art reader](../../src/platform/common/art.c)
 checks identity and length after the read so a changed file cannot silently
 supply a partial replacement. Linux and Wine verified ordinary settings,
 duplicate rejection and stock font loading. Changing artwork during reads
@@ -88,8 +88,8 @@ The retired device worker and the runtime audio callback originally relied
 on inherited floating-point state. Both were corrected to establish the title
 policy and report setup failures. [Title entry](../../src/game/services/title_entry.c)
 now opens the graphics producer directly after setting the thread policy.
-The [Linux callback](../../src/game/audio/audio_host_miniaudio.c) and
-[Windows audio worker](../../src/game/audio/audio_host_wasapi.c)
+The [Linux callback](../../src/platform/linux/audio_miniaudio.c) and
+[Windows audio worker](../../src/platform/windows/audio_wasapi.c)
 also set it before processing audio.
 The [host check](../../tests/native/test_host.c) started with altered
 precision and rounding on two threads. Linux and Wine restored the required
@@ -143,7 +143,7 @@ A texture clear precedes the draw that uses it. Combining them could lose
 the clear if the CPU rejected the first packet or Vulkan rejected the first
 draw during preparation. The [queue](../../src/game/rendering/graphics_owner.c)
 now flushes earlier work before reporting a packet error. With a usable
-device, the [image owner](../../src/game/gpu_gl_surface.c)
+device, the [image owner](../../src/runtime/vulkan/surface.c)
 submits a standalone clear when preparation rejects the first draw. A later
 rejection submits the clear and the prepared draws together. The owner
 retains the target through retirement and reports the original draw error.

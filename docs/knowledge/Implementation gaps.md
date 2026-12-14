@@ -57,7 +57,7 @@ volume crossings, the other 18 callers and visual agreement remain open.
 The main Xbox renderer registers 32 vertex and 35 pixel shader slots. Outside
 registration, 25 vertex and 27 pixel slots have direct reads. The table counts
 those slots. Several map to specializations of one [Vulkan program](../../src/runtime/shaders/vulkan)
-in the [draw dispatcher](../../src/runtime/gpu_vulkan_runtime_draw.c).
+in the [draw dispatcher](../../src/runtime/vulkan/runtime_draw.c).
 
 | Original draw family | Vertex | Pixel | Native owners |
 | --- | ---: | ---: | --- |

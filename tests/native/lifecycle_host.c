@@ -7,7 +7,7 @@
 #include <openssl/crypto.h>
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
-#include "host_path_windows.h"
+#include "platform/windows/path.h"
 #include <initguid.h>
 #include <cfgmgr32.h>
 #include <devpkey.h>

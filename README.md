@@ -43,8 +43,9 @@ Documentation changes do not require a build or game launch.
 
 ## Repository
 
-`src/game` contains game code. `src/runtime` contains shared
-native backends. [NativeTitle.cmake](cmake/NativeTitle.cmake) assembles the
+`src/game` contains game code. The [platform layer](src/platform) holds shared
+host adapters and Linux and Windows implementations. The [runtime](src/runtime)
+contains rendering, audio and movie backends. [NativeTitle.cmake](cmake/NativeTitle.cmake) assembles the
 executables and services. [NativeTitleSources.cmake](cmake/NativeTitleSources.cmake)
 orders the [game sources by subsystem](cmake/title). Native harnesses live in
 `tests/native`. The frame analysis tests require Matplotlib. Run the Python checks with

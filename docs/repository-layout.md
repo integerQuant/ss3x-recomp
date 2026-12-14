@@ -6,7 +6,8 @@ to its entry points and build configuration.
 
 | Location | Purpose | In Git |
 | --- | --- | --- |
-| `src/game` | Native game subsystems and host adapters | Yes |
+| `src/game` | Native game subsystems | Yes |
+| `src/platform` | Shared host adapters and Linux and Windows implementations | Yes |
 | `src/runtime` | Shared native backends | Yes |
 | `tests/native` | Native lifecycle harness and component checks | Yes |
 | `tests` | Python checks for build tools | Yes |
@@ -26,7 +27,8 @@ to fit a repository layout.
 ## Source names
 
 Use subsystem paths under `src/game` and omit the `native_`
-prefix on new files. Keep identifiers, CMake targets and packaged program
+prefix on new files. Use paths relative to `src/game` for game headers and to
+`src` for `platform/` and `runtime/` headers. Keep identifiers, CMake targets and packaged program
 names independent of filenames. For shaders, update both the
 [CMake inputs](../cmake/Vulkan.cmake) and the
 [shader inventory](../scripts/vulkan_shaders.py).

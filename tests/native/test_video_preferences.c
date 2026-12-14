@@ -1,7 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "lifecycle_host.h"
-#include "host_video_preferences.h"
-#include "host_menu_input.h"
+#include "platform/common/video_preferences.h"
+#include "platform/common/menu_input.h"
 #include "frontend/fe_video_layout.h"
 #include <SDL.h>
 #include <errno.h>

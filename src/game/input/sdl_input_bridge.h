@@ -2,7 +2,7 @@
 #define SSX3_NATIVE_SDL_INPUT_BRIDGE_H
 #include "input/input_owner.h"
 #include "input/controller.h"
-#include "host_input_sdl.h"
+#include "platform/common/input_sdl.h"
 #include <stdint.h>
 struct ssx3_native_sdl_input_bridge;
 /* MAIN/SDL initializer thread owns creation, pump and destruction. Its normal

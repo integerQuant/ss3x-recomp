@@ -1,4 +1,4 @@
-#include "host_install.h"
+#include "platform/common/install.h"
 #include "services/game_save_restore.h"
 #include "services/game_mode_selection.h"
 #include <errno.h>

@@ -1,4 +1,4 @@
-#include "host_install.h"
+#include "platform/common/install.h"
 #include "media/title_data.h"
 #include "gameplay/production_game_module.h"
 #include "services/title_entry.h"
@@ -20,7 +20,7 @@
 #include "services/renderer_numeric.h"
 #include "services/process_exit_callbacks.h"
 #include "audio/sound_device.h"
-#include "host_video_settings.h"
+#include "platform/common/video_settings.h"
 #include <errno.h>
 #include <stdio.h>
 #include <pthread.h>

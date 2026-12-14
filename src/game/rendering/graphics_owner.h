@@ -1,7 +1,7 @@
 #ifndef SSX3_NATIVE_GRAPHICS_OWNER_H
 #define SSX3_NATIVE_GRAPHICS_OWNER_H
 #include "rendering/renderer_internal.h"
-#include "startup_native_graphics.h"
+#include "startup/graphics.h"
 #include "rendering/image_call.h"
 #include "rendering/renderer_clear.h"
 #include "rendering/fog.h"

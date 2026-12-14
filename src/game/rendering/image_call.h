@@ -1,8 +1,8 @@
 #ifndef SSX3_NATIVE_IMAGE_CALL_H
 #define SSX3_NATIVE_IMAGE_CALL_H
 #include "rendering/renderer_images.h"
-#include "gpu_vulkan_runtime_draw.h"
-#include "gpu_vulkan_images.h"
+#include "runtime/vulkan/runtime_draw.h"
+#include "runtime/vulkan/images.h"
 
 /* Native Source→MAIN request; all pointer slots and upload data are held by
  * the submitting owner until the synchronous rendezvous returns. Image and

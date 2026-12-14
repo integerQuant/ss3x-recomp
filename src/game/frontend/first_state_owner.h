@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_FIRST_STATE_OWNER_H
 #define SSX3_NATIVE_FIRST_STATE_OWNER_H
-#include "host_directory.h"
+#include "platform/common/directory.h"
 #include <stddef.h>
 #include "services/game_loop.h"
 #include "services/game_camera.h"

@@ -142,20 +142,20 @@ add_custom_target(ssx3_vulkan_shaders DEPENDS
  "${SSX3_VULKAN_GENERATED_DIR}/gpu_vulkan_shaders.h"
  "${SSX3_VULKAN_GENERATED_DIR}/artifacts.json")
 add_library(ssx3_vulkan_backend STATIC
- "${SSX3_RUNTIME_DIR}/gpu_vulkan_core.c"
- "${SSX3_RUNTIME_DIR}/gpu_vulkan_msaa_broadcast.c"
- "${SSX3_RUNTIME_DIR}/gpu_vulkan_antialias.c"
- "${SSX3_RUNTIME_DIR}/gpu_vulkan_images.c"
+ "${SSX3_RUNTIME_DIR}/vulkan/device.c"
+ "${SSX3_RUNTIME_DIR}/vulkan/msaa_broadcast.c"
+ "${SSX3_RUNTIME_DIR}/vulkan/antialias.c"
+ "${SSX3_RUNTIME_DIR}/vulkan/images.c"
  "${SSX3_NATIVE_GAME_DIR}/rendering/renderer_images.c"
  "${SSX3_NATIVE_GAME_DIR}/rendering/renderer_clear.c"
  "${SSX3_NATIVE_GAME_DIR}/rendering/frame_packet.c"
- "${SSX3_RUNTIME_DIR}/render_image_version.c"
- "${SSX3_RUNTIME_DIR}/render_frame_version.c"
- "${SSX3_RUNTIME_DIR}/render_frame_replay.c"
- "${SSX3_RUNTIME_DIR}/gpu_vulkan_runtime_draw.c"
- "${SSX3_RUNTIME_DIR}/gpu_vulkan_present.c"
- "${SSX3_RUNTIME_DIR}/gpu_vulkan_present_draw.c"
- "${SSX3_RUNTIME_DIR}/gpu_vulkan_loading_ui.c")
+ "${SSX3_RUNTIME_DIR}/render/image_version.c"
+ "${SSX3_RUNTIME_DIR}/render/frame_version.c"
+ "${SSX3_RUNTIME_DIR}/render/frame_replay.c"
+ "${SSX3_RUNTIME_DIR}/vulkan/runtime_draw.c"
+ "${SSX3_RUNTIME_DIR}/vulkan/present.c"
+ "${SSX3_RUNTIME_DIR}/vulkan/present_draw.c"
+ "${SSX3_RUNTIME_DIR}/vulkan/loading_ui.c")
 add_dependencies(ssx3_vulkan_backend ssx3_vulkan_shaders)
 target_compile_features(ssx3_vulkan_backend PUBLIC c_std_11)
 target_compile_options(ssx3_vulkan_backend PRIVATE -fno-strict-aliasing -ffp-contract=off)
@@ -163,7 +163,7 @@ if(SSX3_DEBUG_PROBE_OPTIMIZE)
  target_compile_options(ssx3_vulkan_backend PRIVATE "$<$<CONFIG:Debug>:-O2>")
 endif()
 target_include_directories(ssx3_vulkan_backend PUBLIC
- "${SSX3_RUNTIME_DIR}" "${SSX3_NATIVE_GAME_DIR}" "${SSX3_VULKAN_GENERATED_DIR}")
+ "${SSX3_SOURCE_DIR}" "${SSX3_NATIVE_GAME_DIR}" "${SSX3_VULKAN_GENERATED_DIR}")
 if(WIN32)
  target_include_directories(ssx3_vulkan_backend SYSTEM PRIVATE "${SSX3_UCRT64_ROOT}/include/SDL2")
  target_link_libraries(ssx3_vulkan_backend PUBLIC ssx3_vulkan_loader "${SSX3_UCRT64_ROOT}/lib/libSDL2.dll.a"

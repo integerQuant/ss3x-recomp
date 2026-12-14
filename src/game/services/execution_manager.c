@@ -1,8 +1,8 @@
 #define _GNU_SOURCE
-#include "host_condition.h"
+#include "platform/common/condition.h"
 #include "services/execution_manager.h"
 #include "services/fixed_clock.h"
-#include "host_frame_profile.h"
+#include "platform/common/frame_profile.h"
 #include "services/renderer_numeric.h"
 #include "services/actor.h"
 #include <errno.h>

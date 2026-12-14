@@ -2,7 +2,7 @@
 #define SSX3_NATIVE_RENDERER_FRAME_H
 #include "rendering/renderer_internal.h"
 #include "rendering/command_banks.h"
-#include "startup_native_graphics.h"
+#include "startup/graphics.h"
 /* Real owner/device operations required by the original frame. These must be
  * connected to actual graphics, OS mutex, stream and scene-manager effects
  * before this frame routine may run. None is a success-only audit stub. */

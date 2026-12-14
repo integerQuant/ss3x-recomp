@@ -1,7 +1,7 @@
 #ifndef SSX3_NATIVE_STARTUP_H
 #define SSX3_NATIVE_STARTUP_H
-#include "host_install.h"
-#include "audio_output_settings.h"
+#include "platform/common/install.h"
+#include "runtime/audio/output_settings.h"
 #include "media/package.h"
 
 struct ssx3_startup_options {

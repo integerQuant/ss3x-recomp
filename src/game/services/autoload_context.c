@@ -1,4 +1,4 @@
-#include "host_install.h"
+#include "platform/common/install.h"
 #include "services/autoload_context.h"
 #include "audio/sound_cancel_outcome.h"
 #include "replay/replay_file.h"

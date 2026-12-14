@@ -1,4 +1,4 @@
-#include "host_art.h"
+#include "platform/common/art.h"
 #include <errno.h>
 #include "rendering/font_resource.h"
 #include <stdlib.h>

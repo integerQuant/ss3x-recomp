@@ -1,10 +1,10 @@
 #ifndef SSX3_NATIVE_TITLE_ENTRY_H
 #define SSX3_NATIVE_TITLE_ENTRY_H
-#include "host_directory.h"
-#include "startup_native_graphics.h"
-#include "host_video_preferences.h"
-#include "audio_output_settings.h"
-#include "image_fs.h"
+#include "platform/common/directory.h"
+#include "startup/graphics.h"
+#include "platform/common/video_preferences.h"
+#include "runtime/audio/output_settings.h"
+#include "media/image_fs.h"
 #include <stddef.h>
 #include <stdint.h>
 

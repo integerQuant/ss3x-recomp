@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_FILE_CHANNEL_H
 #define SSX3_NATIVE_FILE_CHANNEL_H
-#include "image_fs.h"
+#include "media/image_fs.h"
 #include <stddef.h>
 #include <stdint.h>
 

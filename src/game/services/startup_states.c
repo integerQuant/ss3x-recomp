@@ -1,4 +1,4 @@
-#include "host_install.h"
+#include "platform/common/install.h"
 #include "frontend/alt_frontend_state.h"
 #include "services/game_process_context.h"
 #include "services/startup_states.h"

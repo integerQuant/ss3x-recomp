@@ -137,7 +137,7 @@ sequences can differ by one nanosecond. A missed deadline sequence, changed
 epoch or row gap starts new camera and effect history. Decoding, Replay
 and the independent physics clock still use actual input observations.
 
-The [window presenter](../../src/game/host_frame_present.c) uses
+The [window presenter](../../src/platform/common/frame_present.c) uses
 the configured rate from startup. Applying or reverting a limit starts a new
 pacing interval while retaining pause state. Pending receipts must retire first.
 [Frontend draws](../../src/game/frontend/first_state_frame.c) can
@@ -915,7 +915,7 @@ media, window or GPU ran for this batch.
 - [Replay recording](../../src/game/replay/replay_owner.c) uses tick
   coordinates and snapshots at tick modulo 60. Replay, Script, Player input,
   physics, effects, crowds and cameras share ordered simulation ownership.
-- [Presenter](../../src/game/host_frame_present.c) has an optional
+- [Presenter](../../src/platform/common/frame_present.c) has an optional
   144 Hz retained-command redraw path, with no production enable caller found.
   It repeats existing poses. Calling the current Source draw more often is also
   unsafe: [scene draw](../../src/game/rendering/gameplay_scene_draw.c)

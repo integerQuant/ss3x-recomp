@@ -35,7 +35,7 @@ Without either flag, existing startup and font overrides work as before.
 Remix uses original font metrics and keeps separate startup image overrides.
 Selection lasts for the process. The in-game switch and preference remain open.
 
-[Artwork loading](../../src/game/host_art.c) checks `mods/` before
+[Artwork loading](../../src/platform/common/art.c) checks `mods/` before
 `assets/`. Each filename ends in a hyphen and the lowercase SHA-256 of the
 original input, followed by `.png`. The prefix identifies a slot.
 

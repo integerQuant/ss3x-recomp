@@ -1,8 +1,8 @@
 #define _POSIX_C_SOURCE 200809L
-#include "host_counter.h"
-#include "host_frame_clock.h"
-#include "host_graphics_jobs.h"
-#include "host_thread.h"
+#include "platform/common/counter.h"
+#include "platform/common/frame_clock.h"
+#include "platform/common/graphics_jobs.h"
+#include "platform/common/thread.h"
 #include "services/grid_capacity.h"
 #include "services/renderer_numeric.h"
 #include "audio/sound_effect_convert_internal.h"

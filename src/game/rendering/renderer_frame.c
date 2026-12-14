@@ -1,5 +1,5 @@
 #include "rendering/renderer_frame.h"
-#include "host_frame_profile.h"
+#include "platform/common/frame_profile.h"
 #include "rendering/graphics_owner.h"
 #include "services/renderer_numeric.h"
 #include "rendering/texture_table.h"

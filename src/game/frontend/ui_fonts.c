@@ -1,4 +1,4 @@
-#include "host_art.h"
+#include "platform/common/art.h"
 #include "frontend/ui_fonts.h"
 #include "frontend/fe_ui_context.h"
 #include <errno.h>

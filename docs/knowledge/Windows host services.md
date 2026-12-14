@@ -15,9 +15,9 @@ Thread owners initialize and check masked x87 extended precision and SSE
 round-to-nearest, with FTZ enabled and DAZ disabled. Game math errors remain
 process-owned and independent of host errors.
 
-[Grid and STRM](../../src/game/host_aligned.c) pair 128-byte aligned
+[Grid and STRM](../../src/platform/common/aligned.c) pair 128-byte aligned
 storage with the matching release, including partial setup. Windows has
-[distinct internal errors](../../src/game/host_errors_windows.h)
+[distinct internal errors](../../src/platform/windows/errors.h)
 for stale state and missing signing keys. Use symbolic errors for
 [Replay fallback](Implementation%20gaps.md#tracing-error-95). Check the remaining
 assembly callers, pitch rounding, 32-bit long conversions, diagnostics and
@@ -30,18 +30,18 @@ worker stack limits on Windows.
 ## Media and storage
 
 - [Package and disc access](../../src/game/media/package.c) use the
-  [shared media leases](../../src/game/startup_file.c).
-  [Linux](../../src/game/media/media_linux.c) retains positional reads.
-  [Windows](../../src/game/media/media_windows.c) uses Unicode paths,
+  [shared media leases](../../src/game/media/startup_file.c).
+  [Linux](../../src/platform/linux/media.c) retains positional reads.
+  [Windows](../../src/platform/windows/media.c) uses Unicode paths,
   read-only overlapped handles and separate completion events. Runtime reads
   check identity before and after transfer. The writer flushes a new sibling file
   and verifies all content before publishing without replacement. Windows retains
   the original handle through rename and discards failed output by handle.
-- [Windows entry](../../src/game/host_main_windows.c) converts wide
+- [Windows entry](../../src/platform/windows/main.c) converts wide
   arguments to UTF-8 and prepares SDL. The [startup owner](../../src/game/services/startup.c)
   shares discovery, package authentication, tables, audio settings and offline
   checks with the title. Only interactive startup may ask for media or remember
-  a path. The [Windows directory owner](../../src/game/host_directory_windows.c)
+  a path. The [Windows directory owner](../../src/platform/windows/directory.c)
   uses a cancellable shell dialog, the executable directory for portable data
   and [LocalAppData](https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid)
   otherwise. It rejects reparse points at opened directory and settings leaves,
@@ -62,7 +62,7 @@ signed device has its own root and key requirement. A child retains its parent
 until close. The [creation owner](../../src/game/services/save_creation.c)
 loads the original preview asynchronously before the worker writes it.
 
-[Windows storage](../../src/game/services/save_storage_windows.c)
+[Windows storage](../../src/platform/windows/save_storage.c)
 checks component spelling and rejects reserved names, reparse points and
 multiply linked files before writes. It returns UTC file times and uses the
 [caller's available bytes](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-getdiskfreespaceexw)
@@ -76,27 +76,27 @@ and replaces the live file last. A failed rotation can change backup history
 while leaving the live file intact. The result records whether replacement
 occurred even if a later close or directory sync fails. Windows uses
 [handle-based rename](https://learn.microsoft.com/en-us/windows/win32/api/winbase/ns-winbase-file_rename_info)
-and discards unpublished files by handle. [Linux](../../src/game/services/save_storage.c)
+and discards unpublished files by handle. [Linux](../../src/platform/linux/save_storage.c)
 syncs the parent after rename. Local deletion archives a slot under
 `.recovery` without overwriting an earlier archive. Signed storage retains
 its direct writes and removal semantics.
 
 ## Threads and clocks
 
-[Main registration](../../src/game/host_thread.c) happens at program
+[Main registration](../../src/platform/common/thread.c) happens at program
 entry. Graphics, Vulkan, startup and input check that thread. Worker and alarm
 bindings retain their separate owner and birth checks.
 
-[Windows time](../../src/game/host_time_windows.c) converts the
+[Windows time](../../src/platform/windows/time.c) converts the
 [performance counter](https://learn.microsoft.com/en-us/windows/win32/sysinfo/acquiring-high-resolution-time-stamps)
-to nanoseconds using integer arithmetic. [Frame pacing](../../src/game/host_frame_clock.c)
+to nanoseconds using integer arithmetic. [Frame pacing](../../src/platform/common/frame_clock.c)
 and alarms arm [one-shot timers](https://learn.microsoft.com/en-us/windows/win32/api/synchapi/nf-synchapi-setwaitabletimer)
 for the remaining interval, round up to 100 ns and recheck the deadline after
 wake. Early polls leave the receipt untouched. Windows retains a timer on close
-failure. [Linux](../../src/game/host_time_linux.c) retains absolute
+failure. [Linux](../../src/platform/linux/time.c) retains absolute
 sleeps and timerfd. Both use the same schedule, missed counts and pause epochs.
 
-[Condition waits](../../src/game/host_condition.c) use absolute
+[Condition waits](../../src/platform/common/condition.c) use absolute
 monotonic deadlines. Windows converts to relative winpthreads waits and checks
 the counter again on timeout. This covers actors, timers, execution, graphics
 and music. Calendar time stays separate. Confirm thread stack reserves, recursive
@@ -115,14 +115,14 @@ Check daylight saving transitions and the displayed save dates on Windows.
 
 ## Display and input
 
-The [Windows entry](../../src/game/host_main_windows.c) requests
+The [Windows entry](../../src/platform/windows/main.c) requests
 [per-monitor DPI awareness](https://wiki.libsdl.org/SDL2/SDL_HINT_WINDOWS_DPI_AWARENESS)
 before SDL initialization and keeps pixel coordinates. The
-[frame owner](../../src/game/host_frame_present.c) and
-[Vulkan presenter](../../src/runtime/gpu_vulkan_present.c) share the
-[driver check](../../src/game/host_video_driver.h). Windows accepts
+[frame owner](../../src/platform/common/frame_present.c) and
+[Vulkan presenter](../../src/runtime/vulkan/present.c) share the
+[driver check](../../src/platform/common/video_driver.h). Windows accepts
 SDL's windows driver and Linux accepts X11 or Wayland. Both require a real
-SDL Vulkan surface. [Device admission](../../src/runtime/gpu_vulkan_core.c)
+SDL Vulkan surface. [Device admission](../../src/runtime/vulkan/device.c)
 requires `VK_EXT_surface_maintenance1`, `VK_EXT_swapchain_maintenance1` and
 its feature bit for present fences and acquired image release.
 
@@ -140,11 +140,11 @@ availability for each SDL input driver on hardware.
 
 The [audio libraries](../../cmake/NativeAudioHost.cmake) build the
 title's engine, graph, device callbacks and effect converter once. The
-[Linux host](../../src/game/audio/audio_host_miniaudio.c) requires
+[Linux host](../../src/platform/linux/audio_miniaudio.c) requires
 patched PulseAudio. Keep that patch and its preparation tool on Linux.
 The shared engine and graph use pthread locks on both platforms.
 
-The [Windows worker](../../src/game/audio/audio_host_wasapi.c)
+The [Windows worker](../../src/platform/windows/audio_wasapi.c)
 owns COM, the shared render client and its event. It prefills 48 kHz stereo
 S16 blocks and lets Windows convert to the endpoint format. A successful
 [buffer release](https://learn.microsoft.com/en-us/windows/win32/api/audioclient/nf-audioclient-iaudiorenderclient-releasebuffer)

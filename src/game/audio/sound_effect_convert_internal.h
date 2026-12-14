@@ -1,7 +1,7 @@
 #ifndef SSX3_NATIVE_SOUND_EFFECT_CONVERT_INTERNAL_H
 #define SSX3_NATIVE_SOUND_EFFECT_CONVERT_INTERNAL_H
 #include <stdint.h>
-#include "audio_effect.h"
+#include "runtime/audio/effect.h"
 /* Actual converter working values. The eventual admitted operation owns its
  * current native effect parameters through conversion and graph publication. */
 struct ssx3_sound_effect_convert_work {

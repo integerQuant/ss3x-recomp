@@ -1,8 +1,8 @@
 #ifndef SSX3_NATIVE_RENDERER_CLEAR_H
 #define SSX3_NATIVE_RENDERER_CLEAR_H
 
-#include "gpu_vulkan_images.h"
-#include "startup_native_graphics.h"
+#include "runtime/vulkan/images.h"
+#include "startup/graphics.h"
 
 /* Embedded in the graphics owner. Caller retains the actual selected color
  * and depth owners through normal completion or disposal. A timeout retains

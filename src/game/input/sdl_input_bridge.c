@@ -1,6 +1,6 @@
 #include "input/sdl_input_bridge.h"
 #include "input/sdl_input_queue.h"
-#include "host_frame_profile.h"
+#include "platform/common/frame_profile.h"
 #include <SDL.h>
 #include <errno.h>
 #include <stdlib.h>

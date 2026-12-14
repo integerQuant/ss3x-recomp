@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_INPUT_OWNER_H
 #define SSX3_NATIVE_INPUT_OWNER_H
-#include "host_input_sdl.h"
+#include "platform/common/input_sdl.h"
 struct ssx3_native_input_owner;
 struct ssx3_native_replay_input;
 struct ssx3_native_replay_batch;

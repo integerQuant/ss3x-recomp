@@ -1,7 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "services/game_scheduler.h"
 #include "services/fixed_clock.h"
-#include "host_frame_profile.h"
+#include "platform/common/frame_profile.h"
 #include "services/renderer_numeric.h"
 #include <errno.h>
 #include <pthread.h>

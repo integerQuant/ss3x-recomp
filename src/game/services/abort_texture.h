@@ -2,7 +2,7 @@
 #define SSX3_NATIVE_ABORT_TEXTURE_H
 #include "rendering/glyph_producer.h"
 #include "services/abort_font.h"
-#include "startup_native_graphics.h"
+#include "startup/graphics.h"
 #include "rendering/image_call.h"
 struct ssx3_abort_texture {
  struct ssx3_native_texture *image;

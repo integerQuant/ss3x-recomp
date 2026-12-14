@@ -1,10 +1,10 @@
-#include "host_time.h"
+#include "platform/common/time.h"
 #include "audio/audio_thread.h"
 #include "services/actor.h"
 #include "audio/audio_tick_owner.h"
 #include "audio/audio_output_owner.h"
 #include "audio/audio_engine.h"
-#include "audio/audio_host.h"
+#include "platform/common/audio_host.h"
 #include "audio/music_voice.h"
 #include "services/renderer_numeric.h"
 #include <errno.h>

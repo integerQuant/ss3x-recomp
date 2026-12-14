@@ -1,5 +1,5 @@
 #define _POSIX_C_SOURCE 200112L
-#include "host_aligned.h"
+#include "platform/common/aligned.h"
 #include "services/grid_capacity.h"
 #include <stdlib.h>
 #include <string.h>

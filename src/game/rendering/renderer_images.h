@@ -1,7 +1,7 @@
 #ifndef SSX3_NATIVE_RENDERER_IMAGES_H
 #define SSX3_NATIVE_RENDERER_IMAGES_H
 
-#include "gpu_vulkan_images.h"
+#include "runtime/vulkan/images.h"
 
 struct ssx3_native_texture;
 struct ssx3_native_surface;

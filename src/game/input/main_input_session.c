@@ -1,7 +1,7 @@
 #include "input/main_input_session.h"
-#include "host_menu_input.h"
+#include "platform/common/menu_input.h"
 #include "input/sdl_input_queue.h"
-#include "host_frame_profile.h"
+#include "platform/common/frame_profile.h"
 #include <SDL_vulkan.h>
 #include <errno.h>
 #include <pthread.h>

@@ -2,7 +2,7 @@
 #include "rendering/command_banks.h"
 #include "rendering/renderer_internal.h"
 #include "rendering/graphics_owner.h"
-#include "host_video_quality.h"
+#include "platform/common/video_quality.h"
 #include <stdlib.h>
 #include <string.h>
 struct antialias_command {

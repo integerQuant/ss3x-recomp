@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_PACKAGE_H
 #define SSX3_NATIVE_PACKAGE_H
-#include "image_fs.h"
+#include "media/image_fs.h"
 #define SSX3_PACKAGE_MAGIC "SSX3PAK1"
 enum { SSX3_PACKAGE_HEADER = 88, SSX3_TABLE_SIZE = 639864 };
 struct ssx3_installation {

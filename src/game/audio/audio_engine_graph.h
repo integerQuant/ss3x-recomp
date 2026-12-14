@@ -1,7 +1,7 @@
 #ifndef SSX3_NATIVE_ENGINE_GRAPH_H
 #define SSX3_NATIVE_ENGINE_GRAPH_H
 #include "audio/audio_engine.h"
-#include "audio_graph.h"
+#include "runtime/audio/graph.h"
 typedef struct ssx3_native_engine_graph ssx3_native_engine_graph;
 /* All configuration comes from actual Source state. The owner outlives the
  * engine's device callback; close/join the engine before destroying it. */

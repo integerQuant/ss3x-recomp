@@ -1,11 +1,11 @@
 #include "audio/audio_engine.h"
-#include "audio/audio_host.h"
+#include "platform/common/audio_host.h"
 #include <pthread.h>
-#include "pcm_ring.h"
-#include "mono_voice.h"
-#include "mono_linear.h"
-#include "audio_voice_filter.h"
-#include "audio_attenuation.h"
+#include "runtime/audio/pcm_ring.h"
+#include "runtime/audio/mono_voice.h"
+#include "runtime/audio/mono_linear.h"
+#include "runtime/audio/voice_filter.h"
+#include "runtime/audio/attenuation.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>

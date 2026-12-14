@@ -11,12 +11,12 @@ saves, installed title, recovery archives and unrelated sky notes. Local commits
 
 Main owns [repository cleanup](knowledge/Port%20backlog.md#repository-organization).
 The [source map](knowledge/Architecture.md#code-map) uses subsystem
-paths under `src/game`. Shared backends live in `src/runtime` and the harness
-in `tests/native`. Apply Windows edits to the renamed paths and follow
+paths under `src/game`. Platform adapters live under `src/platform` and
+shared backends under `src/runtime`. The harness lives in `tests/native`. Apply Windows edits to the renamed paths and follow
 [the build reference](build.md) for a fresh cross build. Scripts and
 CMake modules live at the root. Package entry points stay unchanged.
 See the [build checks](knowledge/Work%20checklist.md#baseline-and-integration).
-All Linux targets build from the root. The Windows agent owns cross-build,
+The combined path changes await build-only checks of all Linux targets. The Windows agent owns cross-build,
 package and hardware verification. Main's next [cleanup review](knowledge/Port%20backlog.md#repository-organization)
 covers shared data and platform-specific consumers. Preserve operations
 that may be required by unfinished audio and Replay paths.

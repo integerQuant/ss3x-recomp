@@ -1,4 +1,4 @@
-#include "host_thread.h"
+#include "platform/common/thread.h"
 #include "services/startup.h"
 #include <stdio.h>
 

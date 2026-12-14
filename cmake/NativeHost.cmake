@@ -11,13 +11,13 @@ if(WIN32)
   endif()
   target_compile_definitions(ssx3_native_host_options INTERFACE _WIN32_WINNT=0x0A00)
   target_compile_options(ssx3_native_host_options INTERFACE
-    -include "${SSX3_NATIVE_GAME_DIR}/host_errors_windows.h")
+    -include "${SSX3_PLATFORM_DIR}/windows/errors.h")
   target_link_libraries(ssx3_native_host_options INTERFACE winpthread)
-  set(_host_time host_time_windows.c)
+  set(_host_time windows/time.c)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   find_package(Threads REQUIRED)
   target_link_libraries(ssx3_native_host_options INTERFACE Threads::Threads m)
-  set(_host_time host_time_linux.c)
+  set(_host_time linux/time.c)
 else()
   message(FATAL_ERROR "Native host services require Linux or Windows x64")
 endif()
@@ -26,18 +26,17 @@ add_library(ssx3_native_numeric STATIC
   "${SSX3_NATIVE_GAME_DIR}/services/renderer_numeric.c"
   "${SSX3_NATIVE_GAME_DIR}/services/game_exp.c"
   "${SSX3_NATIVE_GAME_DIR}/services/sound_effect_transcend.c")
-target_include_directories(ssx3_native_numeric PUBLIC "${SSX3_NATIVE_GAME_DIR}"
-  PRIVATE "${SSX3_RUNTIME_DIR}/audio/native")
+target_include_directories(ssx3_native_numeric PUBLIC "${SSX3_NATIVE_GAME_DIR}" "${SSX3_SOURCE_DIR}")
 target_link_libraries(ssx3_native_numeric PUBLIC ssx3_native_host_options)
 
 add_library(ssx3_native_host STATIC
-  "${SSX3_NATIVE_GAME_DIR}/host_aligned.c"
-  "${SSX3_NATIVE_GAME_DIR}/host_condition.c"
-  "${SSX3_NATIVE_GAME_DIR}/host_counter.c"
-  "${SSX3_NATIVE_GAME_DIR}/host_frame_clock.c"
-  "${SSX3_NATIVE_GAME_DIR}/host_graphics_jobs.c"
-  "${SSX3_NATIVE_GAME_DIR}/host_thread.c"
-  "${SSX3_NATIVE_GAME_DIR}/${_host_time}"
+  "${SSX3_PLATFORM_DIR}/common/aligned.c"
+  "${SSX3_PLATFORM_DIR}/common/condition.c"
+  "${SSX3_PLATFORM_DIR}/common/counter.c"
+  "${SSX3_PLATFORM_DIR}/common/frame_clock.c"
+  "${SSX3_PLATFORM_DIR}/common/graphics_jobs.c"
+  "${SSX3_PLATFORM_DIR}/common/thread.c"
+  "${SSX3_PLATFORM_DIR}/${_host_time}"
   "${SSX3_NATIVE_GAME_DIR}/services/actor.c"
   "${SSX3_NATIVE_GAME_DIR}/services/engine_tick.c"
   "${SSX3_NATIVE_GAME_DIR}/services/execution_manager.c"
@@ -51,7 +50,6 @@ target_link_libraries(ssx3_native_host PUBLIC ssx3_native_numeric)
 if(BUILD_TESTING)
   add_executable(ssx3_native_host_test EXCLUDE_FROM_ALL
     "${CMAKE_CURRENT_LIST_DIR}/../tests/native/test_host.c")
-  target_include_directories(ssx3_native_host_test PRIVATE "${SSX3_RUNTIME_DIR}/audio/native")
   target_link_libraries(ssx3_native_host_test PRIVATE ssx3_native_host)
   if(WIN32)
     target_link_options(ssx3_native_host_test PRIVATE -static)

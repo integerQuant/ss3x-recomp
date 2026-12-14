@@ -1,4 +1,4 @@
-#include "host_condition.h"
+#include "platform/common/condition.h"
 #include "audio/music_voice.h"
 #include "services/actor.h"
 #include "audio/audio_voice_pool.h"

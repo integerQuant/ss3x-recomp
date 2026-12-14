@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_TERRAIN_LOD_H
 #define SSX3_NATIVE_TERRAIN_LOD_H
-#include "host_video_quality.h"
+#include "platform/common/video_quality.h"
 #include <stdint.h>
 struct ssx3_terrain_lod {
  float slope,offset,detail_slope,detail_offset;

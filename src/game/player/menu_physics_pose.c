@@ -2,7 +2,7 @@
 #include "frontend/menu_mesh_scene.h"
 #include "frontend/menu_scene_pose.h"
 #include <errno.h>
-#include "host_frame_profile.h"
+#include "platform/common/frame_profile.h"
 #include <string.h>
 static int valid_stamp(const struct ssx3_native_physics_stamp *time)
 {return time&&!ssx3_native_physics_stamp_validate(time);}

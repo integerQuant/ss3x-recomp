@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_SAVE_STORAGE_H
 #define SSX3_NATIVE_SAVE_STORAGE_H
-#include "host_directory.h"
+#include "platform/common/directory.h"
 #include <stddef.h>
 #include <stdint.h>
 struct ssx3_native_save_directory;

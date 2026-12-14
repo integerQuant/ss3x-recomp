@@ -1,4 +1,4 @@
-#include "host_thread.h"
+#include "platform/common/thread.h"
 #include "audio/movie_decoder.h"
 #include "services/process_services.h"
 #include "services/renderer_numeric.h"

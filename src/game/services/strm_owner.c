@@ -1,5 +1,5 @@
 #define _POSIX_C_SOURCE 200809L
-#include "host_aligned.h"
+#include "platform/common/aligned.h"
 #include "services/strm_owner.h"
 #include "services/scene_backing.h"
 #include <errno.h>

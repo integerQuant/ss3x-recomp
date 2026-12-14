@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_SOUND_EFFECT_GRAPH_H
 #define SSX3_NATIVE_SOUND_EFFECT_GRAPH_H
-#include "audio_output_settings.h"
+#include "runtime/audio/output_settings.h"
 #include "audio/audio_engine_graph.h"
 #include "audio/sound_effect_convert_internal.h"
 struct ssx3_native_audio_engine;

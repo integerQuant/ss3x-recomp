@@ -1,7 +1,7 @@
 /* Private helper for the renderer-process fixture. No game state is mocked. */
 #include "lifecycle_host.h"
 #include "services/save_device.h"
-#include "host_install.h"
+#include "platform/common/install.h"
 #include "services/save_manager.h"
 #include "services/save_context_base.h"
 #include "frontend/first_state_owner.h"

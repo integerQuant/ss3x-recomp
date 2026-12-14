@@ -1,5 +1,5 @@
 #include "gameplay/gameplay_overlay.h"
-#include "host_frame_profile.h"
+#include "platform/common/frame_profile.h"
 #include "player/player_particle_presentation.h"
 #include "player/player_ribbon_presentation.h"
 #include "scene/mesh_palette_asset.h"

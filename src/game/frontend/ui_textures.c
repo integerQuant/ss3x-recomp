@@ -1,5 +1,5 @@
 #include "frontend/ui_textures.h"
-#include "host_art.h"
+#include "platform/common/art.h"
 #include <stdlib.h>
 #include <string.h>
 #include <limits.h>

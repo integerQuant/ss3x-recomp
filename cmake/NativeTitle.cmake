@@ -1,7 +1,9 @@
 # Native title execution has no generated guest, Xbox CPU, NV2A emulator or DSP
 # interpreter dependency. The original executable is authenticated input at load.
-get_filename_component(SSX3_RUNTIME_DIR "${CMAKE_CURRENT_LIST_DIR}/../src/runtime" ABSOLUTE)
-get_filename_component(SSX3_NATIVE_GAME_DIR "${CMAKE_CURRENT_LIST_DIR}/../src/game" ABSOLUTE)
+get_filename_component(SSX3_SOURCE_DIR "${CMAKE_CURRENT_LIST_DIR}/../src" ABSOLUTE)
+set(SSX3_NATIVE_GAME_DIR "${SSX3_SOURCE_DIR}/game")
+set(SSX3_PLATFORM_DIR "${SSX3_SOURCE_DIR}/platform")
+set(SSX3_RUNTIME_DIR "${SSX3_SOURCE_DIR}/runtime")
 set(SSX3_DEPS_PREFIX "/usr" CACHE PATH "Native host dependency prefix")
 set(SSX3_MINIAUDIO_DIR "" CACHE PATH "External pinned miniaudio 0.11.26 source")
 option(SSX3_DEBUG_PROBE_OPTIMIZE "Optimize native Debug code, retaining symbols and assertions" ON)
@@ -69,8 +71,7 @@ include("${CMAKE_CURRENT_LIST_DIR}/NativeTitleSources.cmake")
 
 add_library(ssx3_native_title_options INTERFACE)
 target_include_directories(ssx3_native_title_options INTERFACE
-  "${SSX3_NATIVE_GAME_DIR}" "${SSX3_RUNTIME_DIR}"
-  "${SSX3_RUNTIME_DIR}/audio/native")
+  "${SSX3_NATIVE_GAME_DIR}" "${SSX3_SOURCE_DIR}")
 target_link_libraries(ssx3_native_title_options INTERFACE
   ssx3_native_movie)
 

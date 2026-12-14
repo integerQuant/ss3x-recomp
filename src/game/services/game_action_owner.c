@@ -1,6 +1,6 @@
 #include "services/game_action_owner.h"
 #include <errno.h>
-#include "host_frame_profile.h"
+#include "platform/common/frame_profile.h"
 
 int ssx3_native_game_actions_load(struct ssx3_native_game_action_owner *owner,
  struct ssx3_native_file_channel *channel,const int32_t *priority)

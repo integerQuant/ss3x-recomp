@@ -1,7 +1,7 @@
 #include "rendering/graphics_owner.h"
 #include "rendering/renderer_owner.h"
 #include "scene/mesh_decode.h"
-#include "host_frame_profile.h"
+#include "platform/common/frame_profile.h"
 #include "rendering/widescreen.h"
 #include <stdlib.h>
 #include <string.h>

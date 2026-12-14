@@ -1,6 +1,6 @@
 #include "gameplay/gameplay_owner.h"
 #include "rendering/graphics_owner.h"
-#include "host_video_quality.h"
+#include "platform/common/video_quality.h"
 #include "rendering/terrain_lod.h"
 #include "gameplay/gameplay_world_draw.h"
 #include "grid/grid_object.h"

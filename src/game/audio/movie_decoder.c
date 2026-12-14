@@ -1,6 +1,6 @@
 #include "audio/movie_decoder.h"
 #include "services/strm_owner.h"
-#include "runtime_mad_ffmpeg.h"
+#include "runtime/movie/mad_ffmpeg.h"
 #include "services/renderer_numeric.h"
 #include <errno.h>
 #include <stdlib.h>

@@ -1,5 +1,5 @@
 #include "audio/movie_frames.h"
-#include "host_aligned.h"
+#include "platform/common/aligned.h"
 #include <string.h>
 #include <stdint.h>
 enum ssx3_movie_frame_result ssx3_native_movie_frames_open(struct ssx3_native_movie_frames *out,

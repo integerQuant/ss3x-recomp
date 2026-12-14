@@ -1,5 +1,5 @@
 #define _POSIX_C_SOURCE 200809L
-#include "host_condition.h"
+#include "platform/common/condition.h"
 #include "services/timer_service.h"
 #include "services/renderer_numeric.h"
 #include <errno.h>

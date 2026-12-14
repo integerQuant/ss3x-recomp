@@ -1,7 +1,7 @@
 #include "lifecycle_host.h"
 #include "media/media.h"
 #include "media/package.h"
-#include "host_thread.h"
+#include "platform/common/thread.h"
 #include "shared_fixture_selection.h"
 #include <SDL.h>
 #include "frontend/ui_context_registration.h"
@@ -62,9 +62,9 @@
 #include "rendering/texture_table.h"
 #include "rendering/renderer_source.h"
 #include <errno.h>
-#include "startup_file.h"
-#include "image_fs.h"
-#include "startup_native_graphics.h"
+#include "media/startup_file.h"
+#include "media/image_fs.h"
+#include "startup/graphics.h"
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdint.h>
@@ -1069,7 +1069,7 @@ int ssx3_test_save_device(struct ssx3_native_file_channel *);
 int ssx3_test_replay_storage(const char *);
 int ssx3_test_movie_audio(struct ssx3_native_file_channel *);
 int ssx3_test_audio_ownership(void);
-#include "audio_output_settings.h"
+#include "runtime/audio/output_settings.h"
 int ssx3_test_sequence_audio(struct ssx3_native_file_channel *,struct ssx3_native_game_scheduler *,const ssx3_native_output_settings *);
 int ssx3_test_dynamic_audio_begin(struct ssx3_native_file_channel *,struct ssx3_native_game_scheduler *,struct ssx3_game_services_owner *,struct ssx3_game_random *,const int *,const ssx3_native_output_settings *,int (*)(struct ssx3_native_sound_context *,void *),void *);
 int ssx3_test_dynamic_audio_retire_script(void);

@@ -6,7 +6,7 @@
 #include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
-#include "host_thread.h"
+#include "platform/common/thread.h"
 struct ssx3_native_process_input {
  pthread_t main_actor,source_actor;pthread_mutex_t lock,replay_lock;int close_error,replay_lock_live,main_actor_live,replay_ready,controls_prepared,controls_ready,session_owned,source_active,opening,closing,retired,observations_retiring;
  ssx3_startup_native_graphics *graphics;ssx3_host_input_sdl *backend;ssx3_host_input *host;

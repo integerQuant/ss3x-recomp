@@ -2,9 +2,9 @@
 #define SSX3_NATIVE_TEXTURE_TABLE_H
 #include "audio/sound_cancel_outcome.h"
 #include "rendering/renderer_internal.h"
-#include "gpu_vulkan_images.h"
+#include "runtime/vulkan/images.h"
 #include "rendering/texture_decode.h"
-#include "startup_native_graphics.h"
+#include "startup/graphics.h"
 #include "player/player_texture_sample.h"
 /* The decoded image owner is admitted once at the asset/load boundary.
  * Ordinary image levels are RGBA8. Movies have an explicit native packed-pair

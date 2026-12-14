@@ -1,6 +1,6 @@
 #include "rendering/texture_decode.h"
-#include "gpu_texture.h"
-#include "gpu_texture_decode.h"
+#include "runtime/render/texture.h"
+#include "runtime/render/texture_decode.h"
 #include "scene/scene_refpack.h"
 #include <stdlib.h>
 #include <string.h>

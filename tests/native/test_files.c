@@ -1,5 +1,5 @@
-#include "host_thread.h"
-#include "host_video_preferences.h"
+#include "platform/common/thread.h"
+#include "platform/common/video_preferences.h"
 #include "services/process_services.h"
 #include "services/renderer_numeric.h"
 #include "services/scene_sync_io.h"

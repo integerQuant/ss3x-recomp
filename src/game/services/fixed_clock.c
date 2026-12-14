@@ -1,5 +1,5 @@
 #define _POSIX_C_SOURCE 200809L
-#include "host_time.h"
+#include "platform/common/time.h"
 #include "services/fixed_clock.h"
 #include <errno.h>
 #include <time.h>

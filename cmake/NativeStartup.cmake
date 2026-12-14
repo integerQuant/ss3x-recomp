@@ -8,29 +8,28 @@ if(WIN32)
   endforeach()
   set(_startup_libraries "${SSX3_UCRT64_ROOT}/lib/libSDL2.dll.a"
     "${SSX3_UCRT64_ROOT}/lib/libpng16.a" "${SSX3_UCRT64_ROOT}/lib/libz.a" shell32 ole32 uuid)
-  set(_startup_directory host_directory_windows.c)
-  set(_save_storage services/save_storage_windows.c)
-  set(_startup_entry "${SSX3_NATIVE_GAME_DIR}/host_main_windows.c")
+  set(_startup_directory windows/directory.c)
+  set(_save_storage windows/save_storage.c)
+  set(_startup_entry "${SSX3_PLATFORM_DIR}/windows/main.c")
   configure_file("${SSX3_UCRT64_ROOT}/bin/SDL2.dll" SDL2.dll COPYONLY)
   install(FILES "${SSX3_UCRT64_ROOT}/bin/SDL2.dll" DESTINATION "${CMAKE_INSTALL_BINDIR}")
 else()
   find_package(PNG REQUIRED)
   pkg_check_modules(SSX3_NATIVE_SDL REQUIRED IMPORTED_TARGET sdl2)
   set(_startup_libraries PNG::PNG PkgConfig::SSX3_NATIVE_SDL)
-  set(_startup_directory host_directory_linux.c)
-  set(_save_storage services/save_storage.c)
+  set(_startup_directory linux/directory.c)
+  set(_save_storage linux/save_storage.c)
 endif()
 
 add_library(ssx3_native_output_settings STATIC
-  "${SSX3_RUNTIME_DIR}/audio/native/audio_output_settings.c")
-target_include_directories(ssx3_native_output_settings PUBLIC "${SSX3_RUNTIME_DIR}/audio/native")
+  "${SSX3_RUNTIME_DIR}/audio/output_settings.c")
 target_link_libraries(ssx3_native_output_settings PUBLIC ssx3_native_numeric)
 
 add_library(ssx3_native_startup STATIC ${SSX3_NATIVE_MEDIA_SOURCES}
-  "${SSX3_NATIVE_GAME_DIR}/${_startup_directory}"
-  "${SSX3_NATIVE_GAME_DIR}/host_install.c"
-  "${SSX3_NATIVE_GAME_DIR}/host_art.c"
-  "${SSX3_NATIVE_GAME_DIR}/host_video_preferences.c"
+  "${SSX3_PLATFORM_DIR}/${_startup_directory}"
+  "${SSX3_PLATFORM_DIR}/common/install.c"
+  "${SSX3_PLATFORM_DIR}/common/art.c"
+  "${SSX3_PLATFORM_DIR}/common/video_preferences.c"
   "${SSX3_NATIVE_GAME_DIR}/services/startup.c"
   "${SSX3_NATIVE_GAME_DIR}/services/system_timezone.c"
   "${SSX3_NATIVE_GAME_DIR}/services/abort_font.c"
@@ -45,7 +44,7 @@ add_library(ssx3_native_startup STATIC ${SSX3_NATIVE_MEDIA_SOURCES}
   "${SSX3_NATIVE_GAME_DIR}/services/save_creation.c"
   "${SSX3_NATIVE_GAME_DIR}/services/save_device.c"
   "${SSX3_NATIVE_GAME_DIR}/services/save_publication.c"
-  "${SSX3_NATIVE_GAME_DIR}/${_save_storage}"
+  "${SSX3_PLATFORM_DIR}/${_save_storage}"
   "${SSX3_NATIVE_GAME_DIR}/services/scene_sync_io.c"
   "${SSX3_NATIVE_GAME_DIR}/services/scene_backing.c"
   "${SSX3_NATIVE_GAME_DIR}/services/strm_io.c"

@@ -1,5 +1,5 @@
 #include "rendering/renderer_clear.h"
-#include "rendering/render_image_version.h"
+#include "runtime/render/image_version.h"
 
 #include <math.h>
 #include <string.h>

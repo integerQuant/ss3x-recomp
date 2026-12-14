@@ -6,7 +6,7 @@
 #include "rendering/camera.h"
 #include "rendering/graphics_owner.h"
 #include "rendering/widescreen.h"
-#include "host_menu_input.h"
+#include "platform/common/menu_input.h"
 #include <errno.h>
 #include <stddef.h>
 #include <string.h>

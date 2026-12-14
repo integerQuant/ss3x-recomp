@@ -1,5 +1,5 @@
 #include "services/game_loop.h"
-#include "host_frame_profile.h"
+#include "platform/common/frame_profile.h"
 #include "services/actor.h"
 #include "services/fixed_clock.h"
 #include "services/renderer_numeric.h"

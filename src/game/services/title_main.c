@@ -1,11 +1,11 @@
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
-#include "host_thread.h"
-#include "host_install.h"
+#include "platform/common/thread.h"
+#include "platform/common/install.h"
 #include "services/startup.h"
 #include "services/title_entry.h"
-#include "host_video_preferences.h"
+#include "platform/common/video_preferences.h"
 #include "rendering/display_config.h"
 #include <errno.h>
 #include <stdio.h>
@@ -14,7 +14,7 @@
 #ifndef _WIN32
 #include "media/save_signing.h"
 #include "services/system_timezone.h"
-#include "startup_file.h"
+#include "media/startup_file.h"
 #include <openssl/evp.h>
 #include <openssl/crypto.h>
 #include <fcntl.h>

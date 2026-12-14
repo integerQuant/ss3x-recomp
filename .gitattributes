@@ -4,6 +4,7 @@
 
 # Preserve the actual checkpoint bytes, including existing mixed line endings.
 # Any later normalization must be an explicit source change, not an import filter.
+src/platform/** -text
 src/game/** -text
 tests/native/** -text
 packaging/windows/** -text

@@ -1,4 +1,4 @@
-#include "host_install.h"
+#include "platform/common/install.h"
 #include <stdio.h>
 #include "services/save_device.h"
 #include "services/save_storage.h"

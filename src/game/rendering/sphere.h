@@ -1,7 +1,7 @@
 #ifndef SSX3_NATIVE_SPHERE_H
 #define SSX3_NATIVE_SPHERE_H
 #include <stdint.h>
-#include "gpu_vulkan_runtime_draw.h"
+#include "runtime/vulkan/runtime_draw.h"
 struct ssx3_renderer;
 struct ssx3_native_sphere {
  struct ssx3_vk_sphere_vertex *vertices;

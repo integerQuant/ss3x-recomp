@@ -1,7 +1,7 @@
 set(SSX3_MINIAUDIO_DIR "" CACHE PATH "External pinned miniaudio 0.11.26 source")
 if(WIN32)
   add_library(ssx3_native_audio_host STATIC EXCLUDE_FROM_ALL
-    "${SSX3_NATIVE_GAME_DIR}/audio/audio_host_wasapi.c")
+    "${SSX3_PLATFORM_DIR}/windows/audio_wasapi.c")
   target_link_libraries(ssx3_native_audio_host PUBLIC ssx3_native_numeric PRIVATE avrt ole32 uuid)
 else()
   foreach(_input miniaudio.h miniaudio.c LICENSE)
@@ -11,7 +11,7 @@ else()
   endforeach()
   find_package(Threads REQUIRED)
   add_library(ssx3_native_audio_host STATIC EXCLUDE_FROM_ALL
-    "${SSX3_NATIVE_GAME_DIR}/audio/audio_host_miniaudio.c"
+    "${SSX3_PLATFORM_DIR}/linux/audio_miniaudio.c"
     "${SSX3_MINIAUDIO_DIR}/miniaudio.c")
   target_compile_features(ssx3_native_audio_host PRIVATE c_std_11)
   if(SSX3_DEBUG_PROBE_OPTIMIZE AND CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
@@ -19,9 +19,7 @@ else()
   endif()
   target_compile_definitions(ssx3_native_audio_host PRIVATE
     MA_NO_DECODING MA_NO_ENCODING MA_NO_RESOURCE_MANAGER MA_NO_NODE_GRAPH MA_NO_ENGINE)
-  target_include_directories(ssx3_native_audio_host
-    PUBLIC "${SSX3_RUNTIME_DIR}/audio/native"
-    PRIVATE "${SSX3_MINIAUDIO_DIR}")
+  target_include_directories(ssx3_native_audio_host PRIVATE "${SSX3_MINIAUDIO_DIR}")
   target_link_libraries(ssx3_native_audio_host PUBLIC ssx3_native_numeric Threads::Threads ${CMAKE_DL_LIBS})
   if(UNIX)
     target_link_libraries(ssx3_native_audio_host PUBLIC m)
@@ -30,21 +28,19 @@ endif()
 
 # Pure native voices/mixer/effects. No DSP CPU, register or DMA dependency.
 add_library(ssx3_native_audio_core STATIC EXCLUDE_FROM_ALL
-  "${SSX3_RUNTIME_DIR}/audio/native/audio_mix.c"
-  "${SSX3_RUNTIME_DIR}/audio/native/audio_effect.c"
+  "${SSX3_RUNTIME_DIR}/audio/mix.c"
+  "${SSX3_RUNTIME_DIR}/audio/effect.c"
   "${SSX3_NATIVE_GAME_DIR}/audio/sound_effect_convert_internal.c"
-  "${SSX3_RUNTIME_DIR}/audio/native/audio_graph.c"
-  "${SSX3_RUNTIME_DIR}/audio/native/pcm_ring.c"
-  "${SSX3_RUNTIME_DIR}/audio/native/mono_voice.c"
-  "${SSX3_RUNTIME_DIR}/audio/native/audio_attenuation.c"
-  "${SSX3_RUNTIME_DIR}/audio/native/audio_image.c"
-  "${SSX3_RUNTIME_DIR}/audio/native/mono_linear.c"
-  "${SSX3_RUNTIME_DIR}/audio/native/audio_voice_filter.c"
-  "${SSX3_RUNTIME_DIR}/audio_decode.c")
+  "${SSX3_RUNTIME_DIR}/audio/graph.c"
+  "${SSX3_RUNTIME_DIR}/audio/pcm_ring.c"
+  "${SSX3_RUNTIME_DIR}/audio/mono_voice.c"
+  "${SSX3_RUNTIME_DIR}/audio/attenuation.c"
+  "${SSX3_RUNTIME_DIR}/audio/image.c"
+  "${SSX3_RUNTIME_DIR}/audio/mono_linear.c"
+  "${SSX3_RUNTIME_DIR}/audio/voice_filter.c"
+  "${SSX3_RUNTIME_DIR}/audio/decode.c")
 target_compile_features(ssx3_native_audio_core PRIVATE c_std_11)
 target_link_libraries(ssx3_native_audio_core PUBLIC ssx3_native_numeric ssx3_native_output_settings)
-target_include_directories(ssx3_native_audio_core PUBLIC
-  "${SSX3_RUNTIME_DIR}/audio/native" PRIVATE "${SSX3_RUNTIME_DIR}")
 if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
   target_compile_options(ssx3_native_audio_core PRIVATE -frounding-math -ffp-contract=off)
   if(SSX3_DEBUG_PROBE_OPTIMIZE)
@@ -61,8 +57,6 @@ if(TARGET ssx3_native_audio_host)
     "${SSX3_NATIVE_GAME_DIR}/audio/audio_engine.c"
     "${SSX3_NATIVE_GAME_DIR}/audio/audio_engine_graph.c")
   target_compile_features(ssx3_native_audio_engine PRIVATE c_std_11)
-  target_include_directories(ssx3_native_audio_engine
-    PUBLIC "${SSX3_RUNTIME_DIR}/audio/native")
   target_link_libraries(ssx3_native_audio_engine
     PUBLIC ssx3_native_audio_core ssx3_native_audio_host)
   if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")

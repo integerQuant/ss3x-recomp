@@ -1,4 +1,4 @@
-#include "host_install.h"
+#include "platform/common/install.h"
 #include "services/game_configuration.h"
 
 void ssx3_game_configuration_store(struct ssx3_game_configuration *configuration)

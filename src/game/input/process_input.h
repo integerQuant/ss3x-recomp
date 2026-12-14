@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_PROCESS_INPUT_H
 #define SSX3_NATIVE_PROCESS_INPUT_H
-#include "startup_native_graphics.h"
+#include "startup/graphics.h"
 #include "input/input_consumer.h"
 #include "input/decoded_input.h"
 #include "input/control_snapshot.h"

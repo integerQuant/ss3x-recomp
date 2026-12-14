@@ -39,7 +39,14 @@ in the finished port. Existing guarded paths are unfinished work, not support.
 Start with the owner for the behavior you want to change. Most game code
 lives in [src/game](../../src/game). Use paths relative to
 that include root, such as `replay/replay_owner.h`. Keep source files and
-their headers together. Host and window adapters live directly under `src/game`.
+their headers together. Include platform and runtime headers relative to
+`src`. The [common adapters](../../src/platform/common) define shared host
+interfaces. CMake selects the [Linux](../../src/platform/linux) or
+[Windows](../../src/platform/windows) implementations for clocks, directories,
+media, save storage and audio. The [Vulkan backend](../../src/runtime/vulkan)
+owns the surface. Shared [rendering](../../src/runtime/render),
+[audio](../../src/runtime/audio) and [movie](../../src/runtime/movie) code
+lives alongside it.
 The subsystem directories describe ownership. The CMake lists preserve
 link order, so a list can reference files from multiple directories.
 
@@ -52,8 +59,8 @@ link order, so a list can reference files from multiple directories.
 | Riders | [Player manager](../../src/game/player/player_manager.c), [scene load](../../src/game/player/player_scene_load.c), [frame](../../src/game/physics/player_frame.c) |
 | World and terrain | [Gameplay world](../../src/game/gameplay/gameplay_world.c), [grid](../../src/game/grid/grid_world.c), [world scripts](../../src/game/scripts/wscript_process.c) |
 | Replay and saves | [Replay owner](../../src/game/replay/replay_owner.c), [file format](../../src/game/replay/replay_file.c), [save manager](../../src/game/services/save_manager.c), [device](../../src/game/services/save_device.c) |
-| Rendering | [Frame](../../src/game/rendering/renderer_frame.c), [Vulkan draws](../../src/runtime/gpu_vulkan_runtime_draw.c), [presentation](../../src/runtime/gpu_vulkan_present.c), [shaders](../../src/runtime/shaders) |
-| Sound and movies | [Sound process](../../src/game/audio/sound_process.c), [audio engine](../../src/game/audio/audio_engine.c), [mixer](../../src/runtime/audio/native/audio_mix.c), [decoder](../../src/game/audio/movie_decoder.c) |
+| Rendering | [Frame](../../src/game/rendering/renderer_frame.c), [Vulkan draws](../../src/runtime/vulkan/runtime_draw.c), [presentation](../../src/runtime/vulkan/present.c), [shaders](../../src/runtime/shaders) |
+| Sound and movies | [Sound process](../../src/game/audio/sound_process.c), [audio engine](../../src/game/audio/audio_engine.c), [mixer](../../src/runtime/audio/mix.c), [decoder](../../src/game/audio/movie_decoder.c) |
 
 ### Build and verification
 

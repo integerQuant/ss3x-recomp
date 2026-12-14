@@ -1,7 +1,7 @@
 #ifndef SSX3_NATIVE_CONTROLLER_H
 #define SSX3_NATIVE_CONTROLLER_H
 #include "input/input_sample.h"
-#include "host_input_map.h"
+#include "platform/common/input_map.h"
 #include "input/input_owner.h"
 #include <stddef.h>
 struct ssx3_native_controller;

@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_TEXTURE_DECODE_H
 #define SSX3_NATIVE_TEXTURE_DECODE_H
-#include "gpu_vulkan_images.h"
+#include "runtime/vulkan/images.h"
 #include "rendering/renderer.h"
 /* Packed image bytes are consumed only here. The returned immutable native
  * levels own all pixels; no serialized offset or Xbox address reaches a draw. */

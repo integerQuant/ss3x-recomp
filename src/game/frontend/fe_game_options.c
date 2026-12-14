@@ -1,4 +1,4 @@
-#include "host_install.h"
+#include "platform/common/install.h"
 #include "audio/sound_speech.h"
 #include "frontend/fe_game_options.h"
 #include "frontend/fe_ui_context.h"

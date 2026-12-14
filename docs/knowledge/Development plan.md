@@ -48,7 +48,7 @@ legacy/media clocks and Replay implications. The menu label is **Settings**.
   movie bars are independently reviewed and production-title compiled. The finite
   1080p route includes the rebuilt native Video page and repaired menu composition;
   Auto/ultrawide and broader runtime layout qualification remain open.
-- [Presenter resizing](../../src/game/host_frame_present.c) retires the
+- [Presenter resizing](../../src/platform/common/frame_present.c) retires the
   old presenter before opening its replacement. Windowed previous-size recovery
   and on-demand display enumeration are now integrated in the host foundation.
   The Settings model now includes monitor/window-mode/fullscreen/refresh changes,

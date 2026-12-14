@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_OUTER_PROCESS_H
 #define SSX3_NATIVE_OUTER_PROCESS_H
-#include "host_directory.h"
+#include "platform/common/directory.h"
 #include "services/startup_states.h"
 #include "rendering/map_textures.h"
 #include "player/animation_runtime.h"

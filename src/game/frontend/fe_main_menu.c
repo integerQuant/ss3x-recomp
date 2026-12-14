@@ -15,7 +15,7 @@
 #include "frontend/fe_context_factory.h"
 #include "frontend/ui_context_registration.h"
 #include "services/game_services.h"
-#include "host_menu_input.h"
+#include "platform/common/menu_input.h"
 #include "frontend/ui_render.h"
 #include <stddef.h>
 #include <errno.h>

@@ -1,4 +1,4 @@
-#include "host_art.h"
+#include "platform/common/art.h"
 #include <errno.h>
 #include <stdlib.h>
 #include "media/title_data.h"

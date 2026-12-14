@@ -1,5 +1,5 @@
 #include "rendering/texture_table.h"
-#include "host_art.h"
+#include "platform/common/art.h"
 #include "rendering/renderer_source.h"
 #include <errno.h>
 #include "rendering/graphics_owner.h"

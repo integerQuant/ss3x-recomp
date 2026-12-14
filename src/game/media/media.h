@@ -1,6 +1,6 @@
 #ifndef SSX3_NATIVE_MEDIA_H
 #define SSX3_NATIVE_MEDIA_H
-#include "startup_file.h"
+#include "media/startup_file.h"
 #include <stdio.h>
 #ifdef _WIN32
 #define SSX3_MEDIA_INVALID NULL

@@ -1,9 +1,9 @@
 #include "rendering/graphics_owner.h"
-#include "host_frame_profile.h"
+#include "platform/common/frame_profile.h"
 #include "rendering/graphics_wait.h"
 #include "rendering/graphics_display.h"
 #include "rendering/renderer_targets.h"
-#include "host_video_quality.h"
+#include "platform/common/video_quality.h"
 #include <string.h>
 #include <errno.h>
 

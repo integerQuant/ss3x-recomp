@@ -18,7 +18,7 @@ commands and flush. Actual submission/retirement precedes texture-reader release
 [Graphics](../../src/game/rendering/graphics_owner.c) retains queued draws,
 targets and image operations through completion or cancellation.
 
-[The graphics core](../../src/game/startup_native_graphics.c) submits
+[The graphics core](../../src/game/startup/graphics.c) submits
 Source jobs and retains the exact presentation ticket. MAIN pumps actual window
 and GPU work, publishes the genuine presentation receipt and acknowledges it.
 Failed candidates follow actual disposal rules; an already presented nonterminal
@@ -79,7 +79,7 @@ seam reports retain their separate open scope. Raw evidence stays in local conte
 
 ## Settings foundation
 
-[Host preferences](../../src/game/host_video_preferences.c) keep video
+[Host preferences](../../src/platform/common/video_preferences.c) keep video
 configuration separate from Xbox saves. Version 8 stores anti-aliasing, terrain and
 image quality alongside aspect, monitor hints, window mode, output extent, fullscreen
 refresh/format, presentation mode, internal extent and saved normal geometry. Versions
@@ -94,7 +94,7 @@ untouched. The private temporary writer atomically renames a validated file and
 reports commitment separately from later durability failure. External writers are
 not serialized; this is not a cross-process conflict-resolution contract.
 
-[Capabilities](../../src/game/host_video_capabilities.c) copy actual
+[Capabilities](../../src/platform/common/video_capabilities.c) copy actual
 monitor names, bounds, usable areas and desktop/current/enumerated modes on MAIN.
 Source receives owned snapshots with generations, never SDL access or borrowed
 arrays. Monitor selection uses the full-name hash, bounded prefix and bounds;
@@ -104,7 +104,7 @@ fresh capabilities. Exclusive fullscreen requires an exact enumerated format,
 extent and positive refresh tuple. Borderless uses the selected desktop mode;
 windowed/borderless refresh is informational and does not change simulation.
 
-[Presentation](../../src/game/host_frame_present.c) now separates logical
+[Presentation](../../src/platform/common/frame_present.c) now separates logical
 window geometry from physical Vulkan drawable size. Windowed, borderless desktop
 and exclusive fullscreen changes retain the SDL window, events and input. Original
 normal geometry is retained through fullscreen. Failed activation/recreation restores
@@ -177,7 +177,7 @@ PC policy renders at twice the selected Render resolution on both axes: a
 pixels and memory cost; it is not a measured performance preset or a tiling/seam
 repair. The complete frame, including menus, HUD and movies, uses that backing.
 
-The [Core target transaction](../../src/game/startup_native_graphics.c)
+The [Core target transaction](../../src/game/startup/graphics.c)
 uses the physical extent for allocation, Source detach/adopt/clear and rollback.
 Factor changes also replace backing when the physical dimensions happen to match.
 Observation reports the selected base resolution and actual committed factor;
@@ -193,8 +193,8 @@ This CPU arena is separate from resident RAM measurements and the unchanged
 256 MiB Vulkan allocation ledger; larger targets can still exhaust real resources.
 
 Each admitted frame owns its factor through retries, display Replay and gamma
-repaint. [Vulkan presentation](../../src/runtime/gpu_vulkan_present_draw.c)
-and the [CPU resolve](../../src/game/host_video_resolve.c) map to base
+repaint. [Vulkan presentation](../../src/runtime/vulkan/present_draw.c)
+and the [CPU resolve](../../src/platform/common/video_resolve.c) map to base
 pixels, average each physical 2×2 block with nearest-even byte rounding, then
 apply the authored/PC gamma curve and opaque output. Off retains the prior exact
 nearest mapping. Screenshot/readback output includes the filter; internal captures,
@@ -204,7 +204,7 @@ They continue to use the existing single-sample formats and resource ownership.
 FXAA and SMAA are separate choices beside Off and SSAA. They run at the selected
 base render resolution. [FXAA 3.11](../../src/runtime/shaders/vulkan/aa_fxaa.frag)
 uses the reference quality preset 12 with RGB luminance;
-[SMAA 1x](../../src/runtime/gpu_vulkan_antialias.c) uses the reference High
+[SMAA 1x](../../src/runtime/vulkan/antialias.c) uses the reference High
 preset, luma edges, lookup-weight calculation and neighborhood blending. The
 original reference licenses and lossless lookup bytes are retained. Both preserve
 the source pixel alpha and leave depth/stencil intact.
@@ -253,7 +253,7 @@ the stall or qualify MSAA rendering. Exact baseline recovery and AA Off had also
 stalled in windowed use. Device format/usage/sample-count intersections and actual
 color plus sample-zero depth/stencil resolve support gate the MSAA choices.
 
-[Multisample images](../../src/runtime/gpu_vulkan_images.c) own actual 2×/4×
+[Multisample images](../../src/runtime/vulkan/images.c) own actual 2×/4×
 attachments and paired single-sample resolved images. Main and loading draw passes
 use matching sample counts and color/depth/stencil resolves; original fragment,
 blend, alpha-test and stencil policy remains. Authoritative depth/stencil stays
@@ -394,10 +394,10 @@ apply after accounting for supersampling.
 
 Source logical coordinates, simulation and media clocks remain unchanged.
 
-[The graphics Core](../../src/game/startup_native_graphics.c) parks Source
+[The graphics Core](../../src/game/startup/graphics.c) parks Source
 after an actual completed present, drains the prior display replay/frame-version
 owners and asks the service to allocate replacement backing while the old bundle
-remains selected. [The service](../../src/game/host_graphics_service.c)
+remains selected. [The service](../../src/platform/common/graphics_service.c)
 keeps two stable original owner slots; selecting one changes its actual generation,
 never copies an opaque owner pointer. Failed preparation retains old targets and
 any partial candidate until genuine cleanup. Legacy destructive reset is excluded
@@ -587,7 +587,7 @@ New nodes, cached text, capability clones, activation failure and normal/forced
 frontend retirement retain their actual owners. The rebuilt 1080p page and controller paths have the scoped evidence above; broader
 keyboard/mouse input remains open.
 
-[The settings owner](../../src/game/host_video_settings.c) separates
+[The settings owner](../../src/platform/common/video_settings.c) separates
 edited, requested, applied and confirmed configuration with generation-checked
 actions. MAIN reserves the full mode request while Source waits at a real completed
 frame; lower pending work retains its identity through cancellation and shutdown.
@@ -691,7 +691,7 @@ This short route does not measure the sustained slow sections or establish a
 performance gain or whole-game memory bound.
 
 The title and manual launcher impose no process RAM limit or CPU affinity cap.
-The [Vulkan context](../../src/runtime/gpu_vulkan_core.h) does cap its tracked
+The [Vulkan context](../../src/runtime/vulkan/device.h) does cap its tracked
 device-memory allocations at 1 GiB per context, including buffers and images;
 this is neither total process RAM nor measured dedicated VRAM. Normal title
 rendering and presentation share that context through the graphics service and
@@ -777,12 +777,12 @@ reported residual terrain cracks.
 
 ## Snapshot preparation and retirement
 
-[Surface acquisition](../../src/game/gpu_gl_surface.c) now retains an
+[Surface acquisition](../../src/runtime/vulkan/surface.c) now retains an
 exact partial image loan and resource view while its captured output copy waits.
 Only that owner may resume through its own in-flight command. Image readiness is
 published after preparation and sealing; Vulkan refuses an unfinished loan.
 
-[The service job](../../src/game/host_graphics_service.c) retains the
+[The service job](../../src/platform/common/graphics_service.c) retains the
 same claimed job and parent/resource through that owned fence timeout. Arbitrary
 pre-admission busy refusals remain terminal, allowing earlier queue retirements
 to run. Positive queue completion separately enables image exposure or decline.
@@ -942,7 +942,7 @@ rates the [renderer](../../src/game/rendering/renderer_frame.c)
 can return to CPU work with one batch in flight, including visibility queries. The
 [graphics owner](../../src/game/rendering/graphics_owner.c) keeps
 its packets and image references until the next dependent operation
-or shutdown. The [Vulkan surface](../../src/game/gpu_gl_surface.c)
+or shutdown. The [Vulkan surface](../../src/runtime/vulkan/surface.c)
 waits on the real fence before settling writes and releasing those images.
 Visibility results stay with the packets. Lens reads and query slot reuse
 resolve outstanding work before using the result. Captures, separate
@@ -960,7 +960,7 @@ compare deadlines and output at matched settings. A 400 FPS target allows
 paces output to the display and Settings shows the selected refresh rate
 when it would constrain this choice.
 
-The [graphics queue](../../src/game/startup_native_graphics.c)
+The [graphics queue](../../src/game/startup/graphics.c)
 used to wake the main thread for direct requests only. Normal job tickets
 and acknowledgements could wait for its 1 ms idle timeout. Both now
 notify the same condition, including loading work. Retiring one job
@@ -974,9 +974,9 @@ passes per second and character selection from 217 to 397. The final
 work during menu navigation. They exclude racing and cannot establish
 how many frames reached display scanout.
 
-For direct output above 60 FPS the [presenter](../../src/game/host_frame_present.c)
+For direct output above 60 FPS the [presenter](../../src/platform/common/frame_present.c)
 now submits the GPU scaling and gamma pass before the frame clock wait.
-[Vulkan](../../src/runtime/gpu_vulkan_present.c) resumes the same frozen
+[Vulkan](../../src/runtime/vulkan/present.c) resumes the same frozen
 image, viewport and output settings. It checks transfer completion before
 queueing presentation and waits for retirement before publishing. Cancellation
 settles pending work before returning the loan. CPU readback and separate
@@ -1004,7 +1004,7 @@ when there are no draws. Initial clears, depth targets, multisampling and
 frame capture keep their separate operations. The frame profile counts
 combined clears in `batch_clears`.
 
-The [Vulkan backend](../../src/runtime/gpu_vulkan_runtime_draw.c) keeps
+The [Vulkan backend](../../src/runtime/vulkan/runtime_draw.c) keeps
 descriptor sets by binding layout until the cache closes or the pool resets.
 Only the exclusive batch owner can take them after retirement. It rewrites
 all descriptors on each new lease. The pool reserves room for two maximum
@@ -1025,7 +1025,7 @@ A completed physics step took 0.47 ms at the median. The trace predates the
 optimizations below. Compare a new owner run with the same course and settings
 before drawing conclusions about FPS.
 
-The [Vulkan backend](../../src/runtime/gpu_vulkan_runtime_draw.c) sets
+The [Vulkan backend](../../src/runtime/vulkan/runtime_draw.c) sets
 all dynamic state on the first draw and emits changes in order after that.
 Identical uniform data can reuse an immutable offset within the batch.
 Descriptor reuse also requires matching layouts, buffers, images and samplers.
@@ -1056,7 +1056,7 @@ reap and unlock costs. Default play leaves tracing disabled; no waits, clocks,
 GPU completion or game arithmetic are substituted.
 
 [Source present markers](../../src/game/rendering/graphics_owner.c) copy
-only actual completed publication/ACK receipts. [Vulkan API markers](../../src/runtime/gpu_vulkan_present.c)
+only actual completed publication/ACK receipts. [Vulkan API markers](../../src/runtime/vulkan/present.c)
 surround actual queue-present attempts, retaining success/suboptimal acceptance
 and real failures. API presents can include retained Replay; an ACK is not a
 scanout timestamp. Renderer cycles also span work across publications, so their
