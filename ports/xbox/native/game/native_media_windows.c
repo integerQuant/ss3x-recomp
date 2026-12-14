@@ -1,5 +1,5 @@
 #define WIN32_LEAN_AND_MEAN
-#include <windows.h>
+#include "host_path_windows.h"
 #include "native_media.h"
 #include <errno.h>
 #include <fcntl.h>
@@ -16,7 +16,7 @@ struct ssx3_media_reader {
     HANDLE file, event;
 };
 
-static int file_error(DWORD code) {
+int ssx3_windows_error(DWORD code) {
     switch (code) {
     case ERROR_FILE_NOT_FOUND:
     case ERROR_PATH_NOT_FOUND:
@@ -56,24 +56,24 @@ static int valid_leaf(const wchar_t *s) {
     return 1;
 }
 
-static int full_path(const char *path, wchar_t **out) {
+int ssx3_windows_path(const char *path, wchar_t **out) {
     int n = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, NULL, 0);
-    if (!n) return file_error(GetLastError());
+    if (!n) return ssx3_windows_error(GetLastError());
     wchar_t *input = malloc((size_t)n * sizeof(*input));
     if (!input) return ENOMEM;
     int e = 0;
     if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, input, n))
-        e = file_error(GetLastError());
+        e = ssx3_windows_error(GetLastError());
     if (!e) for (wchar_t *p = input; *p; ++p) if (*p == L'/') *p = L'\\';
     DWORD length = e ? 0 : GetFullPathNameW(input, 0, NULL, NULL);
-    if (!e && !length) e = file_error(GetLastError());
+    if (!e && !length) e = ssx3_windows_error(GetLastError());
     if (!e && length > 32760) e = ENAMETOOLONG;
     wchar_t *buffer = e ? NULL : malloc(((size_t)length + 8) * sizeof(wchar_t));
     if (!e && !buffer) e = ENOMEM;
     if (!e) {
         wchar_t *p = buffer + 8;
         DWORD got = GetFullPathNameW(input, length, p, NULL);
-        if (!got) e = file_error(GetLastError());
+        if (!got) e = ssx3_windows_error(GetLastError());
         else if (got >= length) e = ENAMETOOLONG;
         else {
             int extended = !wcsncmp(p, L"\\\\?\\", 4);
@@ -115,7 +115,7 @@ static int inspect(HANDLE file, struct ssx3_media_identity *out) {
     if (GetFileType(file) != FILE_TYPE_DISK) return EINVAL;
     if (!GetFileInformationByHandle(file, &info) ||
         !GetFileInformationByHandleEx(file, FileBasicInfo, &times, sizeof times))
-        return file_error(GetLastError());
+        return ssx3_windows_error(GetLastError());
     if (info.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT |
                                  FILE_ATTRIBUTE_DEVICE)) return EINVAL;
     *out = (struct ssx3_media_identity){
@@ -149,7 +149,7 @@ static int take_reader(HANDLE file, ssx3_media_handle *out) {
     reader->file = file;
     reader->event = CreateEventW(NULL, TRUE, FALSE, NULL);
     if (!reader->event) {
-        int e = file_error(GetLastError());
+        int e = ssx3_windows_error(GetLastError());
         CloseHandle(file);
         free(reader);
         return e;
@@ -161,13 +161,13 @@ static int take_reader(HANDLE file, ssx3_media_handle *out) {
 static int open_reader(const wchar_t *path, DWORD share, ssx3_media_handle *out) {
     HANDLE file = CreateFileW(path, GENERIC_READ, share, NULL, OPEN_EXISTING,
                               FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_OVERLAPPED, NULL);
-    if (file == INVALID_HANDLE_VALUE) return file_error(GetLastError());
+    if (file == INVALID_HANDLE_VALUE) return ssx3_windows_error(GetLastError());
     return take_reader(file, out);
 }
 
 int ssx3_media_open(const char *path, ssx3_media_handle *out) {
     wchar_t *full = NULL;
-    int e = full_path(path, &full);
+    int e = ssx3_windows_path(path, &full);
     if (!e) e = open_reader(full, FILE_SHARE_READ, out);
     free(full);
     return e;
@@ -176,7 +176,7 @@ int ssx3_media_open(const char *path, ssx3_media_handle *out) {
 static int duplicate(HANDLE source, HANDLE *out) {
     HANDLE process = GetCurrentProcess();
     if (!DuplicateHandle(process, source, process, out, 0, FALSE, DUPLICATE_SAME_ACCESS))
-        return file_error(GetLastError());
+        return ssx3_windows_error(GetLastError());
     return 0;
 }
 
@@ -197,8 +197,8 @@ int ssx3_media_read(ssx3_media_handle reader, uint64_t offset, void *buffer, siz
         DWORD n = 0, request = bytes - *done > 0x1000000 ? 0x1000000 : (DWORD)(bytes - *done);
         if (!ReadFile(reader->file, (unsigned char *)buffer + *done, request, &n, &op)) {
             DWORD error = GetLastError();
-            if (error != ERROR_IO_PENDING) return file_error(error);
-            if (!GetOverlappedResult(reader->file, &op, &n, TRUE)) return file_error(GetLastError());
+            if (error != ERROR_IO_PENDING) return ssx3_windows_error(error);
+            if (!GetOverlappedResult(reader->file, &op, &n, TRUE)) return ssx3_windows_error(GetLastError());
         }
         if (!n || n > request) return EIO;
         *done += n;
@@ -207,8 +207,8 @@ int ssx3_media_read(ssx3_media_handle reader, uint64_t offset, void *buffer, siz
 }
 
 int ssx3_media_close(ssx3_media_handle reader) {
-    int e = CloseHandle(reader->event) ? 0 : file_error(GetLastError());
-    if (!CloseHandle(reader->file) && !e) e = file_error(GetLastError());
+    int e = CloseHandle(reader->event) ? 0 : ssx3_windows_error(GetLastError());
+    if (!CloseHandle(reader->file) && !e) e = ssx3_windows_error(GetLastError());
     free(reader);
     return e;
 }
@@ -216,7 +216,7 @@ int ssx3_media_close(ssx3_media_handle reader) {
 static int create_output(struct ssx3_package_output *out) {
     if (GetFileAttributesW(out->destination) != INVALID_FILE_ATTRIBUTES) return EEXIST;
     DWORD error = GetLastError();
-    if (error != ERROR_FILE_NOT_FOUND) return file_error(error);
+    if (error != ERROR_FILE_NOT_FOUND) return ssx3_windows_error(error);
     size_t prefix = (size_t)(wcsrchr(out->destination, L'\\') + 1 - out->destination);
     if (prefix > 32767 - 64) return ENAMETOOLONG;
     out->temporary = malloc((prefix + 64) * sizeof(wchar_t));
@@ -233,7 +233,7 @@ static int create_output(struct ssx3_package_output *out) {
         if (file == INVALID_HANDLE_VALUE) {
             error = GetLastError();
             if (error == ERROR_FILE_EXISTS || error == ERROR_ALREADY_EXISTS) continue;
-            return file_error(error);
+            return ssx3_windows_error(error);
         }
         out->owner = file;
         HANDLE copy;
@@ -257,7 +257,7 @@ static int create_output(struct ssx3_package_output *out) {
 }
 
 int ssx3_package_output_open(struct ssx3_package_output *out, const char *destination) {
-    int e = full_path(destination, &out->destination);
+    int e = ssx3_windows_path(destination, &out->destination);
     if (!e) e = create_output(out);
     if (e) ssx3_package_output_finish(out, 0);
     return e;
@@ -265,7 +265,7 @@ int ssx3_package_output_open(struct ssx3_package_output *out, const char *destin
 
 int ssx3_package_output_seal(struct ssx3_package_output *out, ssx3_media_handle *reader) {
     if (fflush(out->stream)) return errno ? errno : EIO;
-    if (!FlushFileBuffers(out->owner)) return file_error(GetLastError());
+    if (!FlushFileBuffers(out->owner)) return ssx3_windows_error(GetLastError());
     int e = fclose(out->stream) ? (errno ? errno : EIO) : 0;
     out->stream = NULL;
     if (e) return e;
@@ -281,15 +281,16 @@ int ssx3_package_output_seal(struct ssx3_package_output *out, ssx3_media_handle 
     return e;
 }
 
-static int publish_output(struct ssx3_package_output *out) {
-    size_t length = wcslen(out->destination) * sizeof(wchar_t);
+int ssx3_windows_rename(HANDLE file, const wchar_t *destination, int replace) {
+    size_t length = wcslen(destination) * sizeof(wchar_t);
     DWORD size = (DWORD)(sizeof(FILE_RENAME_INFO) + length);
     FILE_RENAME_INFO *rename = calloc(1, size);
     if (!rename) return ENOMEM;
+    rename->ReplaceIfExists = replace != 0;
     rename->FileNameLength = (DWORD)length;
-    memcpy(rename->FileName, out->destination, length);
-    int e = SetFileInformationByHandle(out->owner, FileRenameInfo, rename, size)
-        ? 0 : file_error(GetLastError());
+    memcpy(rename->FileName, destination, length);
+    int e = SetFileInformationByHandle(file, FileRenameInfo, rename, size)
+        ? 0 : ssx3_windows_error(GetLastError());
     free(rename);
     return e;
 }
@@ -298,13 +299,13 @@ int ssx3_package_output_finish(struct ssx3_package_output *out, int publish) {
     int e = 0;
     if (out->stream && fclose(out->stream)) e = errno ? errno : EIO;
     if (out->owner) {
-        if (publish && !e) e = publish_output(out);
+        if (publish && !e) e = ssx3_windows_rename(out->owner, out->destination, 0);
         if (!publish || e) {
             FILE_DISPOSITION_INFO discard = {TRUE};
             if (!SetFileInformationByHandle(out->owner, FileDispositionInfo, &discard, sizeof discard) && !e)
-                e = file_error(GetLastError());
+                e = ssx3_windows_error(GetLastError());
         }
-        if (!CloseHandle(out->owner) && !e) e = file_error(GetLastError());
+        if (!CloseHandle(out->owner) && !e) e = ssx3_windows_error(GetLastError());
     }
     free(out->destination);
     free(out->temporary);

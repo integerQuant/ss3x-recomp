@@ -22,6 +22,11 @@ source notices are retained. No game data or generated original game C is tracke
   compiler** retain their own licenses. Dependency sources/binaries and private
   SDK packages remain outside Git with their original notices.
 
+The [Windows startup dependencies](dependencies.lock.json) include the SDL2
+2.32.10 runtime DLL and statically linked libpng 1.6.59 and zlib 1.4. Keep the
+SDL2, libpng and zlib notices with the external inputs and include them in the
+distribution review along with OpenSSL and the compiler and threading runtimes.
+
 ## Reconstruction/reference provenance
 
 The historical toolkit pin remains xboxrecomp

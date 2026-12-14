@@ -1,4 +1,5 @@
 #include "host_install.h"
+#include <errno.h>
 #include "host_input_sdl.h"
 #include <SDL.h>
 #include <limits.h>
@@ -146,10 +147,15 @@ static ssx3_host_input_code initialize(void *opaque) {
     if (result != 0) return error(b, SSX3_HOST_INPUT_BACKEND_ERROR, result, NULL);
     const struct ssx3_host_install *host = ssx3_host_install_current();
     if (host && b->subsystem == SDL_INIT_GAMECONTROLLER) {
-        char mappings[PATH_MAX];
-        int n = snprintf(mappings, sizeof mappings, "%s/gamecontrollerdb.txt", host->home);
-        if (n > 0 && n < (int)sizeof mappings && access(mappings, F_OK) == 0 &&
-            SDL_GameControllerAddMappingsFromFile(mappings) < 0) {
+        unsigned char *mappings = NULL;
+        size_t bytes = 0;
+        int e = ssx3_host_user_read(host->root, "gamecontrollerdb.txt", INT_MAX, &mappings, &bytes);
+        if (!e && bytes) {
+            SDL_RWops *source = SDL_RWFromConstMem(mappings, (int)bytes);
+            if (!source || SDL_GameControllerAddMappingsFromRW(source, 1) < 0) e = EIO;
+        }
+        free(mappings);
+        if (e && e != ENOENT) {
             SDL_QuitSubSystem(b->subsystem);
             return error(b, SSX3_HOST_INPUT_BACKEND_ERROR, -1, "Cannot load gamecontrollerdb.txt");
         }

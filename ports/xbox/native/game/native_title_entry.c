@@ -374,7 +374,7 @@ int ssx3_native_title_entry_open(struct ssx3_native_title_entry **out,
  if(!error)return 0;*error=0;
  if(!out||*out||!in||!in->filesystem||!in->executable||!in->executable_bytes||
     (!ssx3_host_install_current()&&(!in->settings||!in->settings_bytes))||!in->audio||
-    in->save_dir_fd<0||(in->save_signature_key?in->save_signature_key_bytes!=16:in->save_signature_key_bytes!=0)||
+    !ssx3_host_directory_valid(in->save_dir_fd)||(in->save_signature_key?in->save_signature_key_bytes!=16:in->save_signature_key_bytes!=0)||
     (in->save_platform_key?in->save_platform_key_bytes!=16:in->save_platform_key_bytes!=0)||
     !in->geometry_slots){*error=EINVAL;return 0;}
  if(!ssx3_native_numeric_thread_init()){*error=EIO;return 0;}

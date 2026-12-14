@@ -1,5 +1,6 @@
 #ifndef SSX3_NATIVE_ABORT_TEXT_H
 #define SSX3_NATIVE_ABORT_TEXT_H
+#include "native_glyph_producer.h"
 #include "native_abort_font.h"
 #include "native_immediate_quads.h"
 /* Fatal-font style belongs to the immediate console, not menu font state. */

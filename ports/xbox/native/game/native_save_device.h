@@ -1,11 +1,12 @@
 #ifndef SSX3_NATIVE_SAVE_DEVICE_H
 #define SSX3_NATIVE_SAVE_DEVICE_H
+#include "host_directory.h"
 #include <stdint.h>
 #include <stddef.h>
 struct ssx3_native_save_device;
 /* Duplicates an available directory capability; -1 means no mounted device.
  * The owner and its 64 KiB buffer live until close. */
-int ssx3_native_save_device_open(struct ssx3_native_save_device **,int save_dir_fd);
+int ssx3_native_save_device_open(struct ssx3_native_save_device **,ssx3_host_directory save_dir_fd);
 /* Operations are serialized by the owning actor. Close requires a terminal
  * operation or a prior cancellation and then joins the worker. */
 int ssx3_native_save_device_local(const struct ssx3_native_save_device *);

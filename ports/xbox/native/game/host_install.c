@@ -6,70 +6,14 @@
 #include "host_video_preferences.h"
 #include <SDL.h>
 #include <ctype.h>
-#include <dirent.h>
 #include <errno.h>
-#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/file.h>
-#include <sys/stat.h>
-#include <unistd.h>
+#include <strings.h>
 
 static const struct ssx3_host_install *active;
 const struct ssx3_host_install *ssx3_host_install_current(void) { return active; }
-static int join(char out[PATH_MAX], const char *dir, const char *leaf) {
-  int n = snprintf(out, PATH_MAX, "%s/%s", dir, leaf);
-  return n < 0 || n >= PATH_MAX ? ENAMETOOLONG : 0;
-}
-static int make_tree(const char *path) {
-  char buf[PATH_MAX];
-  if (!path || path[0] != '/' || strlen(path) >= sizeof buf)
-    return EINVAL;
-  strcpy(buf, path);
-  for (char *p = buf + 1;; p++) {
-    if (*p != '/' && *p)
-      continue;
-    char end = *p;
-    *p = 0;
-    if (mkdir(buf, 0700) && errno != EEXIST)
-      return errno;
-    if (!end)
-      break;
-    *p = end;
-  }
-  return 0;
-}
-static int persist(int dir, const char *name, const char *content) {
-  char tmp[80];
-  snprintf(tmp, sizeof tmp, ".%s.%ld", name, (long)getpid());
-  int fd = openat(dir, tmp, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600);
-  if (fd < 0)
-    return errno;
-  int e = 0;
-  for (size_t left = strlen(content); left;) {
-    ssize_t n = write(fd, content, left);
-    if (n < 0 && errno == EINTR)
-      continue;
-    if (n <= 0) {
-      e = n ? errno : EIO;
-      break;
-    }
-    left -= n;
-    content += n;
-  }
-  if (!e && fsync(fd))
-    e = errno;
-  if (close(fd) && !e)
-    e = errno;
-  if (!e && renameat(dir, tmp, dir, name))
-    e = errno;
-  if (e)
-    unlinkat(dir, tmp, 0);
-  else if (fsync(dir))
-    e = errno;
-  return e;
-}
 static char *trim(char *p) {
   while (isspace((unsigned char)*p))
     p++;
@@ -94,36 +38,30 @@ static int settings(struct ssx3_host_install *c) {
       }
     }
   SDL_free(locale);
-  int fd = openat(c->root, "settings.toml", O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
-  if (fd < 0) {
-    if (errno != ENOENT)
-      return errno;
-    return persist(c->root, "settings.toml",
+  unsigned char *raw = NULL;
+  size_t size = 0;
+  int e = ssx3_host_user_read(c->root, "settings.toml", 65536, &raw, &size);
+  if (e == ENOENT) {
+    static const char defaults[] =
                    "[system]\nlanguage = \"auto\"\n\n[audio]\noutput = \"stereo\"\n\n[input]\nrumble = "
-                   "true\n\n[storage]\nbackup_count = 5\n");
+                   "true\n\n[storage]\nbackup_count = 5\n";
+    unsigned committed;
+    return ssx3_host_user_write(c->root, "settings.toml", defaults, sizeof defaults - 1, NULL, &committed);
   }
-  struct stat st;
-  if (fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_size > 65536) {
-    close(fd);
-    return EINVAL;
-  }
-  FILE *f = fdopen(fd, "r");
-  if (!f) {
-    int e = errno;
-    close(fd);
-    return e;
-  }
-  char buf[512], section[32] = {0};
-  int e = 0;
+  if (e) return e;
+  if (memchr(raw, 0, size)) { free(raw); return EINVAL; }
+  char section[32] = {0};
   unsigned seen = 0, line = 0;
-  while (fgets(buf, sizeof buf, f)) {
+  for (char *buf = (char *)raw; *buf;) {
     line++;
-    if (!strchr(buf, '\n') && !feof(f)) {
-      e = EOVERFLOW;
-      break;
-    }
-    buf[strcspn(buf, "#")] = 0;
-    char *key = trim(buf);
+    char *next = strchr(buf, '\n');
+    size_t length = next ? (size_t)(next - buf) + 1 : strlen(buf);
+    if (length > 511) { e = EOVERFLOW; break; }
+    char *current = buf;
+    buf += length;
+    if (next) *next = 0;
+    current[strcspn(current, "#")] = 0;
+    char *key = trim(current);
     if (!*key)
       continue;
     if (*key == '[' && strlen(key) < sizeof section) {
@@ -187,177 +125,130 @@ static int settings(struct ssx3_host_install *c) {
     }
     seen |= bit;
   }
-  if (ferror(f) && !e)
-    e = EIO;
-  if (fclose(f) && !e)
-    e = errno;
+  free(raw);
   if (e)
     fprintf(stderr, "Cannot load settings.toml near line %u\n", line);
   return e;
 }
+
+int ssx3_host_join(char **out, const char *dir, const char *leaf) {
+  size_t n = strlen(dir), m = strlen(leaf);
+  if (!n || !m) return EINVAL;
+  if (n > SIZE_MAX - m - 2) return ENAMETOOLONG;
+  char *path = malloc(n + m + 2);
+  if (!path) return ENOMEM;
+  memcpy(path, dir, n);
+  int separated = dir[n - 1] == '/';
+#ifdef _WIN32
+  separated |= dir[n - 1] == '\\';
+#endif
+  if (!separated) path[n++] = '/';
+  memcpy(path + n, leaf, m + 1);
+  *out = path;
+  return 0;
+}
+
+struct scan_context {
+  struct ssx3_host_install *host;
+  unsigned matches;
+};
+
+static int candidate(const char *name, void *context) {
+  const char *ext = strrchr(name, '.');
+  if (!ext || (strcasecmp(ext, ".iso") && strcasecmp(ext, ".xiso"))) return 0;
+  struct scan_context *scan = context;
+  char *path = NULL;
+  int e = ssx3_host_join(&path, scan->host->base, name);
+  if (e) return e;
+  struct ssx3_installation probe = {0};
+  int opened = ssx3_installation_open(&probe, path, 0);
+  int disc = !opened && !probe.packaged;
+  e = ssx3_installation_close(&probe);
+  if (!e && disc && ++scan->matches == 1) scan->host->media = path;
+  else free(path);
+  return e;
+}
+
 static int discover(struct ssx3_host_install *c, int picker) {
   const char *defaults[] = {"data/ssx3.pak", "ssx3.pak", "game.xiso.iso", "inputs/game.xiso.iso"};
   for (unsigned i = 0; i < sizeof defaults / sizeof *defaults; i++) {
-    int e = join(c->media, c->base, defaults[i]);
-    if (e)
-      return e;
-    if (!access(c->media, F_OK))
-      return 0;
-    if (errno != ENOENT)
-      return errno;
+    int e = ssx3_host_join(&c->media, c->base, defaults[i]);
+    if (e) return e;
+    int present = 0;
+    e = ssx3_host_exists(c->media, &present);
+    if (e || present) return e;
+    free(c->media);
+    c->media = NULL;
   }
-  DIR *d = opendir(c->base);
-  if (!d)
-    return errno;
-  unsigned matches = 0;
-  int e = 0;
-  for (;;) {
-    errno = 0;
-    struct dirent *ent = readdir(d);
-    if (!ent) {
-      e = errno;
-      break;
-    }
-    const char *ext = strrchr(ent->d_name, '.');
-    if (!ext || (strcasecmp(ext, ".iso") && strcasecmp(ext, ".xiso")))
-      continue;
-    char candidate[PATH_MAX];
-    if ((e = join(candidate, c->base, ent->d_name)))
-      break;
-    struct ssx3_installation probe = {0};
-    if (ssx3_installation_open(&probe, candidate, 0))
-      continue;
-    int disc = !probe.packaged;
-    if ((e = ssx3_installation_close(&probe)))
-      break;
-    if (disc) {
-      strcpy(c->media, candidate);
-      matches++;
-    }
-  }
-  if (closedir(d) && !e)
-    e = errno;
-  if (e)
-    return e;
-  if (matches == 1)
-    return 0;
-  if (matches > 1) {
+  struct scan_context scan = {c, 0};
+  int e = ssx3_host_scan(c->base, candidate, &scan);
+  if (e) return e;
+  if (scan.matches == 1) return 0;
+  if (scan.matches > 1) {
     fprintf(stderr, "Multiple disc images found. Pass the desired file path.\n");
     return EEXIST;
   }
-  int fd = openat(c->root, "media.path", O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
-  if (fd >= 0) {
-    ssize_t n = read(fd, c->media, sizeof c->media - 1);
-    int error = errno;
-    close(fd);
-    if (n < 0)
-      return error;
-    c->media[n] = 0;
-    if (n > 0 && c->media[0] == '/' && !access(c->media, R_OK))
-      return 0;
-  } else if (errno != ENOENT)
-    return errno;
-  if (!picker)
-    return ENOENT;
-  const char *dialogs[] = {
-      "command -v kdialog >/dev/null && kdialog --getopenfilename . '*.iso *.xiso *.pak'",
-      "command -v zenity >/dev/null && zenity --file-selection --title='Select SSX3 USA disc or "
-      "package'"};
-  for (unsigned i = 0; i < 2; i++) {
-    FILE *f = popen(dialogs[i], "r");
-    if (!f)
-      continue;
-    char *got = fgets(c->media, sizeof c->media, f);
-    int status = pclose(f);
-    if (!status && got && strchr(c->media, '\n')) {
-      c->media[strcspn(c->media, "\n")] = 0;
+  unsigned char *saved = NULL;
+  size_t n = 0;
+  e = ssx3_host_user_read(c->root, "media.path", 131072, &saved, &n);
+  if (!e) {
+    int present = 0;
+    if (n && !memchr(saved, 0, n) && ssx3_host_absolute((char *)saved) &&
+        !ssx3_host_exists((char *)saved, &present) && present) {
+      c->media = (char *)saved;
       return 0;
     }
-  }
-  return ENOENT;
+    free(saved);
+  } else if (e != ENOENT) return e;
+  return picker ? ssx3_host_picker(&c->media) : ENOENT;
 }
-void ssx3_host_install_close(struct ssx3_host_install *c) {
-  if (active == c)
-    active = NULL;
-  if (c->saves >= 0)
-    close(c->saves);
-  if (c->lock >= 0)
-    close(c->lock);
-  if (c->root >= 0)
-    close(c->root);
-  c->root = c->lock = c->saves = -1;
+
+int ssx3_host_install_close(struct ssx3_host_install *c) {
+  if (active == c) active = NULL;
+  int e = ssx3_host_close_handle(c->saves);
+  int unlock = ssx3_host_close_handle(c->lock);
+  int root = ssx3_host_close_handle(c->root);
+  free(c->home);
+  free(c->base);
+  free(c->media);
+  *c = (struct ssx3_host_install){.root = SSX3_HOST_CLOSED, .lock = SSX3_HOST_CLOSED, .saves = SSX3_HOST_CLOSED};
+  return e ? e : unlock ? unlock : root;
 }
+
 int ssx3_host_install_open(struct ssx3_host_install *c, const char *media, int portable, int picker) {
-  if (!c || active)
-    return EBUSY;
-  *c = (struct ssx3_host_install){.root = -1, .lock = -1, .saves = -1};
-  char *base = SDL_GetBasePath();
-  if (!base)
-    return EIO;
-  size_t n = strlen(base);
-  while (n > 1 && base[n - 1] == '/')
-    base[--n] = 0;
-  if (n >= sizeof c->base) {
-    SDL_free(base);
-    return ENAMETOOLONG;
-  }
-  strcpy(c->base, base);
-  SDL_free(base);
-  char marker[PATH_MAX];
-  int e = join(marker, c->base, "portable.txt");
-  if (e)
+  if (!c || active) return EBUSY;
+  *c = (struct ssx3_host_install){.root = SSX3_HOST_CLOSED, .lock = SSX3_HOST_CLOSED, .saves = SSX3_HOST_CLOSED};
+  int e = ssx3_host_base(&c->base);
+  char *marker = NULL;
+  int present = 0;
+  if (!e && !portable) e = ssx3_host_join(&marker, c->base, "portable.txt");
+  if (!e && marker) e = ssx3_host_exists(marker, &present);
+  free(marker);
+  c->portable = portable || present;
+  if (!e) e = ssx3_host_roots(c);
+  if (!e) e = ssx3_host_open_child(c->root, "saves", &c->saves);
+  if (!e) e = settings(c);
+  if (!e && media) {
+    c->media = strdup(media);
+    if (!c->media) e = ENOMEM;
+  } else if (!e) e = discover(c, picker);
+  if (e) {
+    ssx3_host_install_close(c);
     return e;
-  c->portable = portable || !access(marker, F_OK);
-  const char *xdg = getenv("XDG_DATA_HOME"), *home = getenv("HOME");
-  if (c->portable)
-    e = join(c->home, c->base, "userdata");
-  else if (xdg && *xdg == '/')
-    e = join(c->home, xdg, "SSX3");
-  else if (home && *home == '/')
-    e = join(c->home, home, ".local/share/SSX3");
-  else
-    return ENOENT;
-  if (e || (e = make_tree(c->home)))
-    return e;
-  c->root = open(c->home, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
-  if (c->root < 0)
-    return errno;
-  c->lock = openat(c->root, "instance.lock", O_CREAT | O_NOFOLLOW | O_RDWR | O_CLOEXEC, 0600);
-  if (c->lock < 0 || flock(c->lock, LOCK_EX | LOCK_NB)) {
-    e = errno;
-    goto fail;
   }
-  if (mkdirat(c->root, "saves", 0700) && errno != EEXIST) {
-    e = errno;
-    goto fail;
-  }
-  c->saves = openat(c->root, "saves", O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
-  if (c->saves < 0) {
-    e = errno;
-    goto fail;
-  }
-  if ((e = settings(c)))
-    goto fail;
-  if (media) {
-    if (strlen(media) >= PATH_MAX) {
-      e = ENAMETOOLONG;
-      goto fail;
-    }
-    strcpy(c->media, media);
-  } else if ((e = discover(c, picker)))
-    goto fail;
   active = c;
   return 0;
-fail:
-  ssx3_host_install_close(c);
+}
+
+int ssx3_host_install_remember(const struct ssx3_host_install *c) {
+  char *resolved = NULL;
+  int e = ssx3_host_resolve(c->media, &resolved);
+  unsigned committed;
+  if (!e) e = ssx3_host_user_write(c->root, "media.path", resolved, strlen(resolved), NULL, &committed);
+  free(resolved);
   return e;
 }
-int ssx3_host_install_remember(const struct ssx3_host_install *c) {
-  char resolved[PATH_MAX];
-  if (!realpath(c->media, resolved))
-    return errno;
-  return persist(c->root, "media.path", resolved);
-}
+
 uint32_t ssx3_host_language_flags(uint32_t flags, int restoring) {
   if (!active || (restoring && !active->explicit_language))
     return flags;

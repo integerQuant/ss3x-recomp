@@ -111,8 +111,9 @@ int ssx3_native_strm_parse(struct ssx3_native_strm *owner,bool *stop)
 int ssx3_native_strm_fill(struct ssx3_native_strm *owner)
 {
  if(!owner)return EINVAL;
+ int error;
 retry:
- int error=pthread_mutex_lock(&owner->lock);if(error)return error;
+ error=pthread_mutex_lock(&owner->lock);if(error)return error;
  if(owner->stopping||owner->retirement_kind||owner->active||owner->orphan){pthread_mutex_unlock(&owner->lock);return EBUSY;}
  if(owner->native_error){error=owner->native_error;pthread_mutex_unlock(&owner->lock);return error;}
  if(owner->current_file&&owner->current_file->canceled){

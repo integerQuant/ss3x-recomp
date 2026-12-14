@@ -1,5 +1,6 @@
 #ifndef SSX3_NATIVE_SAVE_STORAGE_H
 #define SSX3_NATIVE_SAVE_STORAGE_H
+#include "host_directory.h"
 #include <stddef.h>
 #include <stdint.h>
 struct ssx3_native_save_directory;
@@ -7,7 +8,7 @@ struct ssx3_native_save_file;
 /* The process supplies an actually opened save directory; the owner takes a
  * CLOEXEC duplicate. Directory/file owners and operations are serialized by
  * their calling actor; the process joins it before retiring these owners. */
-int ssx3_native_save_directory_open(struct ssx3_native_save_directory **,int root_fd);
+int ssx3_native_save_directory_open(struct ssx3_native_save_directory **,ssx3_host_directory root_fd);
 /* Opens one actual child directory. create requests mkdir before open; EEXIST
  * opens the existing directory. A successful mkdir is not undone on failure. */
 int ssx3_native_save_directory_child(struct ssx3_native_save_directory **,

@@ -40,12 +40,11 @@ add_library(ssx3_native_audio_core STATIC EXCLUDE_FROM_ALL
   "${SSX3_RUNTIME_DIR}/audio/native/native_audio_pitch.c"
   "${SSX3_RUNTIME_DIR}/audio/native/native_audio_attenuation.c"
   "${SSX3_RUNTIME_DIR}/audio/native/native_audio_image.c"
-  "${SSX3_RUNTIME_DIR}/audio/native/native_audio_output_settings.c"
   "${SSX3_RUNTIME_DIR}/audio/native/native_mono_linear.c"
   "${SSX3_RUNTIME_DIR}/audio/native/native_audio_voice_filter.c"
   "${SSX3_RUNTIME_DIR}/audio_decode.c")
 target_compile_features(ssx3_native_audio_core PRIVATE c_std_11)
-target_link_libraries(ssx3_native_audio_core PUBLIC ssx3_native_numeric)
+target_link_libraries(ssx3_native_audio_core PUBLIC ssx3_native_numeric ssx3_native_output_settings)
 target_include_directories(ssx3_native_audio_core PUBLIC
   "${SSX3_RUNTIME_DIR}/audio/native" PRIVATE "${SSX3_RUNTIME_DIR}")
 if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")

@@ -2,7 +2,8 @@
 
 The target is a native x64 Windows desktop build with the same private USA
 media, save formats and Vulkan renderer as [Linux](Native%20installation.md).
-The importer and CPU services run under Wine. The title remains guarded. The
+The importer, host services and offline checker run under Wine. The full title
+remains guarded. The
 [checklist](Work%20checklist.md#windows-deployment) tracks delivery.
 
 ## Build and dependencies
@@ -12,7 +13,7 @@ and cryptography from the normal Linux title build. The
 [Windows cross build](../ports/xbox/native/README.md#standalone-windows-importer)
 uses Clang and LLD with the [MSYS2 UCRT64](https://www.msys2.org/docs/environments/)
 headers and runtime. Only Windows system and UCRT libraries appeared in the PE
-import tables for both standalone builds.
+import tables for the importer and CPU check.
 
 The [host check](../ports/xbox/native/README.md#standalone-host-services)
 links the production [CPU and scheduler libraries](../ports/xbox/cmake/NativeHost.cmake).
@@ -22,9 +23,19 @@ leases, frame waits, alarm cancellation and retirement, graphics queue timeout,
 fixed clocks, timer exhaustion and execution shutdown and reopen. Both Linux
 programs linked. Full title and native Windows evidence remain open.
 
-- Extend the [dependency lock](../ports/xbox/dependencies.lock.json) with reproducible
-  Windows inputs, build options and versions. Keep the compiler and threading pins. Add
-  SDL2 2.24 or newer, libpng and zlib, OpenSSL, FFmpeg avcodec and avutil with
+The [offline checker and file component](../ports/xbox/native/README.md#offline-installation-check)
+share the [startup library](../ports/xbox/cmake/NativeStartup.cmake) with Linux.
+Both cross-built programs import SDL2 alongside system libraries. The pinned
+SDL2 DLL imports system libraries. Linux and Wine verified a private disc and
+package, stock fonts, a Unicode install directory, portable restart, remembered
+media, settings replacement, lock contention and rejection of duplicate keys.
+Two real workers, a short read, BIGF mount, scoped STRM reset and process shutdown
+passed on both platforms. The picker, physical devices and Windows storage
+durability remain unqualified.
+
+- The [dependency lock](../ports/xbox/dependencies.lock.json) covers the cross
+  compiler, threading, OpenSSL, SDL2, libpng and zlib inputs. Add reproducible
+  Windows builds for FFmpeg avcodec and avutil with
   [MAD decoding](../ports/xbox/native/game/runtime_mad_ffmpeg.c), audio and Vulkan tools.
   Keep Python, shader compilation and validation on the build host.
 - [Vulkan.cmake](../ports/xbox/cmake/Vulkan.cmake) refuses Windows and uses Linux
@@ -64,7 +75,7 @@ programs linked. Full title and native Windows evidence remain open.
 ## Distribution
 
 The current install copies programs and optional artwork. For a versioned ZIP,
-stage both programs separately from the private import target. Include required
+stage the title, importer and offline checker separately from private media. Include required
 non-system DLLs including indirect dependencies, instructions, checksums and
 [notices](../ports/xbox/THIRD_PARTY.md). Review the exact FFmpeg configuration,
 source obligations and optional signing before distribution. Keep SDKs, GPU drivers,

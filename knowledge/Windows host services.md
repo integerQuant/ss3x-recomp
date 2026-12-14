@@ -21,8 +21,8 @@ storage with the matching release, including partial setup. Windows has
 for stale state and missing signing keys. Use symbolic errors for
 [Replay fallback](Implementation%20gaps.md#tracing-error-95). Check the remaining
 assembly callers, pitch rounding, 32-bit long conversions, diagnostics and
-64-bit file offsets in the full build. Windows STRM teardown still needs
-the file channel and storage integration.
+64-bit file offsets in the full build. The offline Windows executables reserve
+1 MiB for the initial stack. Review stack usage separately for title threads.
 
 ## Media and storage
 
@@ -34,14 +34,23 @@ the file channel and storage integration.
   check identity before and after transfer. The writer flushes a new sibling file
   and verifies all content before publishing without replacement. Windows retains
   the original handle through rename and discards failed output by handle.
-- Extend Unicode handling to the [title](../ports/xbox/native/game/native_title_main.c).
-  Handle SDL main initialization, Explorer launch,
-  drive and network roots, long paths and a cancellable native picker. Replace
-  XDG and shell dialogs in [host_install](../ports/xbox/native/game/host_install.c).
-  Propose [LocalAppData](https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid)
-  for the user root. Preserve portable mode, root locking, remembered paths, locale,
-  time zones, art overrides, controller mappings and confirmed video settings.
-- Follow the save directory through title entry, Outer, frontend and
+- [Windows entry](../ports/xbox/native/game/host_main_windows.c) converts wide
+  arguments to UTF-8 and prepares SDL. The [startup owner](../ports/xbox/native/game/native_startup.c)
+  shares discovery, package authentication, tables, audio settings and offline
+  checks with the title. Only interactive startup may ask for media or remember
+  a path. The [Windows directory owner](../ports/xbox/native/game/host_directory_windows.c)
+  uses a cancellable shell dialog, the executable directory for portable data
+  and [LocalAppData](https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid)
+  otherwise. It rejects reparse points at opened directory and settings leaves,
+  holds an unshared lock and publishes flushed sibling files by handle. Confirmed
+  video preferences are rechecked before replacement. Artwork uses the media
+  reader. SDL mappings come from the locked user directory. Qualify Explorer,
+  the picker, replacement art and controller mappings with the complete title.
+- The [file channel](../ports/xbox/native/game/native_file_channel.c) keeps
+  mounted views until worker shutdown. A stream reset can join its own request
+  inside a priority scope while unrelated work remains queued. The requesting
+  owner still cancels and retires that work. Check device shutdown separately.
+- Directory handles now pass through title entry, Outer, frontend and
   [save device](../ports/xbox/native/game/native_save_device.c). Replace descriptor-relative
   operations, `statvfs` and procfs URLs in [storage](../ports/xbox/native/game/native_save_storage.c).
   Enforce [Windows component rules](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file),

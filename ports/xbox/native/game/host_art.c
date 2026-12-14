@@ -3,12 +3,10 @@
 #include "native_package.h"
 #include <string.h>
 #include <errno.h>
-#include <fcntl.h>
+#include "native_media.h"
 #include <png.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <sys/stat.h>
-#include <unistd.h>
 int ssx3_host_art_read(const char *group, const char *name, const char *suffix, unsigned char **out,
                        size_t *length) {
   const struct ssx3_host_install *host = ssx3_host_install_current();
@@ -17,40 +15,31 @@ int ssx3_host_art_read(const char *group, const char *name, const char *suffix, 
     return ENOENT;
   const char *dirs[] = {"mods", "assets"};
   for (unsigned i = 0; i < 2; i++) {
-    char path[PATH_MAX];
-    int n = snprintf(path, sizeof path, "%s/%s/%s/%s.%s", host->base, dirs[i], group, name, suffix);
-    if (n < 0 || n >= (int)sizeof path)
-      return ENAMETOOLONG;
-    int fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
-    if (fd < 0) {
-      if (errno == ENOENT)
-        continue;
-      return errno;
-    }
-    struct stat st;
-    int e = fstat(fd, &st) ? errno : 0;
-    if (!e && (!S_ISREG(st.st_mode) || st.st_size <= 0 || st.st_size > 64 * 1024 * 1024))
-      e = EINVAL;
-    unsigned char *bytes = e ? NULL : malloc(st.st_size);
-    if (!bytes && !e)
-      e = ENOMEM;
-    for (off_t done = 0; !e && done < st.st_size;) {
-      ssize_t got = read(fd, bytes + done, st.st_size - done);
-      if (got < 0 && errno == EINTR)
-        continue;
-      if (got <= 0)
-        e = got ? errno : EIO;
-      else
-        done += got;
-    }
-    if (close(fd) && !e)
-      e = errno;
-    if (e) {
-      free(bytes);
-      return e;
-    }
+    char leaf[512];
+    int n = snprintf(leaf, sizeof leaf, "%s/%s/%s.%s", dirs[i], group, name, suffix);
+    if (n < 0 || (size_t)n >= sizeof leaf) return ENAMETOOLONG;
+    char *path = NULL;
+    int e = ssx3_host_join(&path, host->base, leaf);
+    if (e) return e;
+    ssx3_media_handle file = SSX3_MEDIA_INVALID;
+    e = ssx3_media_open(path, &file);
+    free(path);
+    if (e == ENOENT) continue;
+    if (e) return e;
+    struct ssx3_media_identity before, after;
+    e = ssx3_media_identity(file, &before);
+    if (!e && (!before.bytes || before.bytes > 64 * 1024 * 1024)) e = EINVAL;
+    unsigned char *bytes = e ? NULL : malloc((size_t)before.bytes);
+    if (!e && !bytes) e = ENOMEM;
+    size_t got = 0;
+    if (!e) e = ssx3_media_read(file, 0, bytes, (size_t)before.bytes, &got);
+    if (!e) e = ssx3_media_identity(file, &after);
+    if (!e && (got != before.bytes || !ssx3_media_matches(&before, &after))) e = EIO;
+    int closed = ssx3_media_close(file);
+    if (!e) e = closed;
+    if (e) { free(bytes); return e; }
     *out = bytes;
-    *length = st.st_size;
+    *length = got;
     return 0;
   }
   return ENOENT;

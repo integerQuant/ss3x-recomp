@@ -27,5 +27,14 @@
       "mingw-w64-ucrt-x86_64-libwinpthread-14.0.0.r777.g38da246f8-2-any.pkg.tar.zst": "521ff237e112e56378d0a29457e88dabdccc1d8d1718d26cd813ab22e25ea875",
       "mingw-w64-ucrt-x86_64-openssl-4.1.1-2-any.pkg.tar.zst": "13573870b96706a91d1670f641aaf9828d471105a272f14ef01eba9c9d66dfaf"
     }
+  },
+  "windows_startup": {
+    "sdl_repository": "https://github.com/libsdl-org/SDL/releases/download/release-2.32.10/",
+    "repository": "https://repo.msys2.org/mingw/ucrt64/",
+    "packages_sha256": {
+      "SDL2-devel-2.32.10-mingw.tar.gz": "83a5d74012311edc3c0d40ea6faecbe57ad692aa033fa5dc273cc937e3938ff2",
+      "mingw-w64-ucrt-x86_64-libpng-1.6.59-2-any.pkg.tar.zst": "6cc296f5029220e1a226c4bc50294212b20ab8fcabeb00b5a002667f4a882edc",
+      "mingw-w64-ucrt-x86_64-zlib-1.4-3-any.pkg.tar.zst": "6fdf77245cf360cb487e5494178092fc6108fdc6271f8c058af84cf679be9356"
+    }
   }
 }

@@ -1,5 +1,5 @@
 #include "native_title_data.h"
-#include "native_map_textures.h"
+#include "native_map_texture_catalog.h"
 #include <errno.h>
 #include <string.h>
 _Static_assert(sizeof(struct ssx3_course_descriptor)==44,"course descriptor size");

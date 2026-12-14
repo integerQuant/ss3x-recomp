@@ -8,14 +8,16 @@ saves, installed title, recovery and unrelated sky notes. Local commits only.
 
 ## Windows deployment
 
-The [importer and host component](../knowledge/Windows%20deployment.md) cross-build.
-Wine import matched Linux. Linux and Wine passed the CPU and scheduler checks.
-Linux title and lifecycle linked. The Windows title remains guarded.
+The [offline checker and mounted file services](../knowledge/Windows%20deployment.md)
+passed on Linux and Wine. The Windows title remains guarded. Native Windows
+build and device evidence remain open.
 
-Next [W3b](../knowledge/Work%20checklist.md#windows-deployment) follows the
-[remaining title dependencies](../knowledge/Windows%20host%20services.md#arithmetic-and-errors)
-through the Windows startup and file workers. Check stack use, offsets, error
-translation and cancellation as Unicode roots and storage join under W4.
+Next [W4b](../knowledge/Work%20checklist.md#windows-deployment) starts at
+[save storage](../ports/xbox/native/game/native_save_storage.c). Startup passes
+directory handles to save and Replay owners. Storage still uses POSIX descriptor
+operations, filesystem space queries and procfs paths. Complete both storage
+modes, replacement, cancellation, backup rotation, recovery and shutdown before
+checking with disposable roots. Preserve existing signed and local formats.
 Keep large scratch data off disk. No game or window launch.
 
 ## Native installation

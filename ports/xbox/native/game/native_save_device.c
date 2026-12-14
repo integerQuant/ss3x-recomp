@@ -39,9 +39,10 @@ struct ssx3_native_save_device {
  ssx3_native_save_completion callback;
  void *context;
 };
-int ssx3_native_save_device_open(struct ssx3_native_save_device **out,int save_dir_fd)
+int ssx3_native_save_device_open(struct ssx3_native_save_device **out,ssx3_host_directory save_dir_fd)
 {
- if(!out||*out||save_dir_fd < -1)return EINVAL;
+ if(!out||*out)return EINVAL;
+ if(save_dir_fd!=SSX3_HOST_CLOSED&&!ssx3_host_directory_valid(save_dir_fd))return EINVAL;
  struct ssx3_native_save_device *device=calloc(1,sizeof *device);
  if(!device)return ENOMEM;
  int error=pthread_mutex_init(&device->mutex,NULL);
@@ -51,15 +52,14 @@ int ssx3_native_save_device_open(struct ssx3_native_save_device **out,int save_d
  device->cond_live=1;
  device->buffer=malloc(0x10000);
  if(!device->buffer){pthread_cond_destroy(&device->progress_cond);pthread_mutex_destroy(&device->mutex);free(device);return ENOMEM;}
- if(save_dir_fd>=0){int error=ssx3_native_save_directory_open(&device->directory,save_dir_fd);
+ if(save_dir_fd!=SSX3_HOST_CLOSED){int error=ssx3_native_save_directory_open(&device->directory,save_dir_fd);
   if(error){free(device->buffer);pthread_cond_destroy(&device->progress_cond);pthread_mutex_destroy(&device->mutex);free(device);return error;}}
  const struct ssx3_host_install *host=ssx3_host_install_current();
  if(host&&save_dir_fd==host->saves){
-  if(mkdirat(host->root,"replays",0700)&&errno!=EEXIST)error=errno;
-  int fd=error?-1:openat(host->root,"replays",O_RDONLY|O_NOFOLLOW|O_DIRECTORY|O_CLOEXEC);
-  if(fd<0&&!error)error=errno;
+  ssx3_host_directory fd=SSX3_HOST_CLOSED;
+  error=ssx3_host_open_child(host->root,"replays",&fd);
   if(!error)error=ssx3_native_save_directory_open(&device->alternate,fd);
-  if(fd>=0&&close(fd)&&!error)error=errno;
+  int closed=ssx3_host_close_handle(fd);if(!error)error=closed;
   if(error){ssx3_native_save_device_close(&device);return error;}
   device->local=1;device->backups=host->backups;
  }

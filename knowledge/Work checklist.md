@@ -45,8 +45,12 @@ See [native installation](Native%20installation.md) for usage and evidence limit
 - [ ] W2a — **Open.** Qualify a native Windows build, lock contention and interruption, disk-full cleanup, NTFS and network paths, overwrite races and retry.
 - [ ] W3 — **Partial.** The [native CPU and scheduling services](Windows%20host%20services.md#threads-and-clocks) are shared. Linux and Wine passed the host checks and both Linux programs linked.
 - [x] W3a — Verify arithmetic, thread identity, aligned pools, timer lifetimes and execution waits on Linux and the x64 Windows cross build.
-- [ ] W3b — **Next.** Check the remaining title ABI, stack requirements, error boundaries and worker lifetimes as Windows dependencies join. Verify on native Windows before release.
-- [ ] W4 — **Open.** Connect Windows startup, media discovery, user and portable roots, settings, artwork, saves, Replay and recovery.
+- [x] W3b — Exercise the [mounted file workers and STRM](Windows%20host%20services.md#media-and-storage), request retirement and shutdown on Linux and Wine.
+- [ ] W3c — Check remaining title ABI, thread stack requirements, error boundaries and device worker lifetimes as dependencies join. Verify on native Windows.
+- [ ] W4 — **Partial.** Connect Windows startup, user data, saves, Replay and recovery.
+- [x] W4a — Share [offline startup](Windows%20deployment.md#build-and-dependencies), discovery, Unicode roots, locking, artwork reads and settings. Verify private disc and package paths on Linux and Wine.
+- [ ] W4b — **Next.** Port save and Replay storage, free space, backup rotation, cancellation, durable replacement and recovery with disposable data.
+- [ ] W4c — Finish legacy entry and time zones. Qualify Explorer, picker cancellation, controller mappings, replacement art and long paths on Windows.
 - [ ] W5 — **Open.** Connect SDL input and Vulkan presentation through device changes, display rollback and shutdown.
 - [ ] W6 — **Open.** Connect device submission and playback timing to audio and movies through interruption and reuse.
 - [ ] W7 — **Open.** Port the lifecycle harness and monitoring. Review and qualify both builds, offline startup and affected Linux paths.

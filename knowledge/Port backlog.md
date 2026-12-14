@@ -60,7 +60,7 @@ Follow the [installation checklist](Work%20checklist.md#native-installation). Ke
 Follow the [implementation checklist](Work%20checklist.md#windows-deployment)
 and [acceptance order](Windows%20deployment.md#acceptance-order).
 
-- [ ] WL1 — **Partial.** The [pinned compiler and runtime](../ports/xbox/dependencies.lock.json) cross-build the importer and CPU services. Reproduce both on native Windows, check thread stack reserves and scheduling, and complete title dependencies and shader tools under L1.
+- [ ] WL1 — **Partial.** The [pinned compiler and runtime](../ports/xbox/dependencies.lock.json) cross-build the importer, CPU services, offline checker and mounted file workers. Reproduce these on native Windows, check thread stack reserves and scheduling, and complete title dependencies and shader tools under L1.
 - [ ] WL2 — Stage a [media-free candidate](Windows%20deployment.md#distribution) with reviewed DLLs and notices. Check standard-user installation, upgrade, rollback and removal with disposable data under L2 and L3.
 - [ ] WL3 — Establish the supported Windows, GPU driver, display, audio and controller combinations on real hardware. Record unresolved shared game failures separately under Q1–Q8.
 

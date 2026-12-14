@@ -3,15 +3,7 @@
 #endif
 #include "host_thread.h"
 #include "host_install.h"
-#include "host_art.h"
-#include "native_abort_font.h"
-#include "native_font_load.h"
-#include "native_game_score_defaults.h"
-#include "native_frontend_map.h"
-#include "native_game_mode_selection.h"
-#include "native_map_textures.h"
-#include "native_package.h"
-#include "native_title_data.h"
+#include "native_startup.h"
 #include "native_title_entry.h"
 #include "host_video_preferences.h"
 #include "native_save_signing.h"
@@ -102,76 +94,22 @@ static int title_audio(const unsigned char *xbe,size_t xbe_size,
  return result==SSX3_OUTPUT_OK?0:result==SSX3_OUTPUT_UNSUPPORTED?ENOTSUP:EINVAL;
 }
 
-static int check_font(const struct ssx3_installation *in,const char *key,const char *path)
-{
- unsigned char *data=NULL,*pixels=NULL;size_t bytes=0;
- int e=ssx3_host_art_read("fonts",key,"ffn",&data,&bytes);
- if(e==ENOENT){
-  ssx3_image_fs_entry entry;
-  if(ssx3_image_fs_lookup(in->fs,(const unsigned char *)path,strlen(path),&entry).code||
-     entry.directory||!entry.size||entry.size>64*1024*1024)return EBADMSG;
-  data=malloc(entry.size);if(!data)return ENOMEM;
-  e=ssx3_image_fs_read_at(in->fs,&entry,0,data,entry.size,&bytes).code||bytes!=entry.size?EIO:0;
- }
- struct ssx3_loaded_font font={0};
- if(!e&&ssx3_native_font_load(&font,data,bytes)!=SSX3_FONT_LOADED)e=EBADMSG;
- if(!e){
-  unsigned size=font.atlas_size;
-  e=ssx3_host_font_png(key,data,bytes,&pixels,&size);
-  if(e==ENOENT)e=0;
-  if(!e)printf("%s atlas %u x %u (logical %u)\n",key,size,size,font.atlas_size);
- }
- free(data);free(pixels);ssx3_native_font_close(&font);return e;
-}
-static int check_data(const struct ssx3_installation *in)
-{
- struct ssx3_game_score_defaults scores;
- struct ssx3_frontend_map_catalog map;
- struct ssx3_map_texture_catalog textures;
- struct ssx3_game_mode_title_data modes;
- struct ssx3_native_abort_font error_font={0};
- if(!ssx3_game_score_defaults_decode_executable(&scores,in->tables,in->bytes)||
-    ssx3_frontend_map_catalog_decode(&map,in->tables,in->bytes)||
-    ssx3_map_texture_catalog_decode(&textures,in->tables,in->bytes)||
-    ssx3_game_mode_title_decode(&modes,in->tables,in->bytes))return EBADMSG;
- if(ssx3_native_abort_font_load_executable(&error_font,in->tables,in->bytes)!=SSX3_ABORT_FONT_OK)return EBADMSG;
- printf("error atlas %u x %u (logical %u)\n",error_font.texture_size,error_font.texture_size,error_font.atlas_size);
- ssx3_native_abort_font_close(&error_font);
- int e=check_font(in,"fefont","data/fonts/fefont.ffn");
- if(!e)e=check_font(in,"hudfont","data/fonts/hudfont.ffn");
- if(e)return e;
- static const char *const names[]={"load","eng0","fre0","ger0","spa0"};
- for(unsigned i=0;i<5;i++){
-  unsigned size=0;unsigned char *pixels=NULL;
-  e=ssx3_host_art_png("startup",names[i],i?128:32,&pixels,&size);
-  if(e==ENOENT)continue;
-  if(e)return e;
-  free(pixels);printf("startup/%s.png %u x %u\n",names[i],size,size);
- }
- return 0;
-}
+#ifdef _WIN32
+int ssx3_host_main(int argc,char **argv)
+#else
 int main(int argc,char **argv)
+#endif
 {
  if(!ssx3_host_register_main_thread())return 1;
  int legacy=argc>=5&&argv[1][0]!='-'&&argv[2][0]!='-'&&argv[3][0]!='-';
- enum ssx3_art_style art_style=SSX3_ART_DEFAULT;
- int portable=0,check=0,game_arguments=1;
- const char *path=NULL;
- if(!legacy)for(;game_arguments<argc;game_arguments++){
-  const char *arg=argv[game_arguments];
-  if(!strcmp(arg,"--")){game_arguments++;break;}
-  if(!strcmp(arg,"--portable"))portable=1;
-  else if(!strcmp(arg,"--check"))check=1;
-  else if(!strcmp(arg,"--classic")||!strcmp(arg,"--remix")){
-   if(art_style!=SSX3_ART_DEFAULT){fprintf(stderr,"Choose one artwork style\n");return 2;}
-   art_style=!strcmp(arg,"--remix")?SSX3_ART_REMIX:SSX3_ART_CLASSIC;
-  }
-  else if(!strcmp(arg,"--help")){
-   printf("usage: %s [--portable] [--classic | --remix] [--check] [GAME.iso | ssx3.pak] [-- game arguments]\n",argv[0]);return 0;
-  }else if(arg[0]=='-'||path){fprintf(stderr,"Unexpected argument %s\n",arg);return 2;}
-  else path=arg;
+ struct ssx3_startup_options options={0};
+ if(!legacy){
+  if(ssx3_startup_parse(&options,argc,argv,0))return 2;
+  if(options.help)return 0;
+  if(options.check){int e=ssx3_startup_check(&options);if(e)fprintf(stderr,"Offline installation check failed (error %d).\n",e);return e?1:0;}
  }
- struct ssx3_host_install install={.lock=-1,.root=-1,.saves=-1};
+ int game_arguments=options.game_arguments;
+ struct ssx3_host_install install={.lock=SSX3_HOST_CLOSED,.root=SSX3_HOST_CLOSED,.saves=SSX3_HOST_CLOSED};
  struct ssx3_installation media={0};
  int error=0,fd=-1,save_fd=-1,exit_code=1;size_t xbe_size=0,settings_size=0,save_key_size=0,platform_key_size=0;
  unsigned char *xbe=NULL,*settings=NULL,*save_key=NULL,*platform_key=NULL;ssx3_startup_file *volume=NULL;
@@ -179,21 +117,8 @@ int main(int argc,char **argv)
  ssx3_image_fs *fs=NULL;struct ssx3_native_title_entry *title=NULL;
  struct stat st;ssx3_native_output_settings audio;
  if(!legacy){
-  error=ssx3_host_install_open(&install,path,portable,!check);
-  if(error){fprintf(stderr,"Cannot open user data or find media. Pass one USA retail XISO or ssx3.pak.\n");goto done;}
-  install.art_style=art_style;
-  error=ssx3_installation_open(&media,install.media,check);
-  if(error){fprintf(stderr,"Cannot open USA retail disc or game package: %s\n",install.media);goto done;}
-  struct ssx3_title_data data;
-  error=ssx3_title_data_open(&data,media.tables,media.bytes);if(error)goto done;
-  uint32_t tail[24];for(unsigned i=0;i<24;i++)tail[i]=le32(data.audio+4*i);
-  if(ssx3_native_output_settings_resolve(install.mono,0,install.mono,1,tail,24,&audio)!=SSX3_OUTPUT_OK){error=EINVAL;goto done;}
-  if(!check&&(error=ssx3_host_install_remember(&install)))goto done;
-  if(check){
-   error=check_data(&media);if(error)goto done;
-   printf("Verified USA %s, native tables and %s configuration.\n",media.packaged?"package":"disc",install.portable?"portable":"user");
-   goto done;
-  }
+  error=ssx3_startup_open(&options,&install,&media,&audio);
+  if(error)goto done;
  }else{
  error=read_file(argv[2],&xbe,&xbe_size);if(error)goto done;
  error=ssx3_native_title_executable_authenticate(xbe,xbe_size);if(error)goto done;
@@ -298,8 +223,7 @@ done:
    return 1;
   }}
  if(!legacy){
-  int cleanup=ssx3_installation_close(&media);if(!error)error=cleanup;
-  ssx3_host_install_close(&install);
+  int cleanup=ssx3_startup_close(&install,&media);if(!error)error=cleanup;
  }
  if(fs){ssx3_image_fs_outcome o=ssx3_image_fs_destroy(&fs);if(o.code&&!error)error=o.native_error?o.native_error:EIO;}
  if(volume){ssx3_startup_file_outcome o=ssx3_startup_file_destroy(&volume);if(o.code&&!error)error=o.native_error?o.native_error:EIO;}

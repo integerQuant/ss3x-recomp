@@ -1,5 +1,6 @@
 #ifndef SSX3_NATIVE_OUTER_PROCESS_H
 #define SSX3_NATIVE_OUTER_PROCESS_H
+#include "host_directory.h"
 #include "native_startup_states.h"
 #include "native_map_textures.h"
 #include "native_animation_runtime.h"
@@ -38,7 +39,7 @@ struct ssx3_native_outer_inputs {
  struct ssx3_renderer_process *renderer;
  struct ssx3_native_system_preferences_owner *preferences;
  struct ssx3_native_file_channel *files;
- int save_dir_fd;
+ ssx3_host_directory save_dir_fd;
  /* NULL/0 is an unavailable signing capability, not a zero key. */
  const uint8_t *save_signature_key;size_t save_signature_key_bytes;
  const uint8_t *save_platform_key;size_t save_platform_key_bytes;

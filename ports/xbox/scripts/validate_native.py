@@ -92,7 +92,7 @@ def main():
     parser.add_argument('--name', required=True)
     parser.add_argument('--prepare-json')
     parser.add_argument('--no-build', action='store_true')
-    parser.add_argument('--target', choices=('ssx3_native_lifecycle_test', 'ssx3_native_title', 'ssx3_import', 'ssx3_native_host_test'),
+    parser.add_argument('--target', choices=('ssx3_native_lifecycle_test', 'ssx3_native_title', 'ssx3_import', 'ssx3_check', 'ssx3_native_files_test', 'ssx3_native_host_test'),
                         default='ssx3_native_lifecycle_test')
     parser.add_argument('--build-only', action='store_true')
     parser.add_argument('--audit', action='store_true')

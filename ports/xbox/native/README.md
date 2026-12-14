@@ -70,6 +70,39 @@ The normal Linux build provides the same target without the suffix. Use
 `--no-build` with a fresh receipt name and the matching host command after
 `--` to check the built executable. No title launch is required.
 
+## Offline installation check
+
+Use the [importer toolchain](#standalone-windows-importer) and a fresh build
+directory. Verify the additional [windows_startup](../dependencies.lock.json)
+archive hashes. Extract the MSYS2 libpng and zlib packages under the same
+external UCRT64 prefix. From the SDL2 development archive copy
+`SDL2-2.32.10/x86_64-w64-mingw32/` entries `include/SDL2`, `lib/libSDL2.dll.a`
+and `bin/SDL2.dll` into their matching locations in the prefix.
+
+```sh
+flock "$SSX3_NATIVE_VALIDATION_LOCK" cmake -S . -G Ninja \
+  -B "$SSX3_NATIVE_BUILD_DIR" -DCMAKE_BUILD_TYPE=Debug \
+  -DSSX3_STARTUP_ONLY=ON -DSSX3_DEBUG_PROBE_OPTIMIZE=ON \
+  -DCMAKE_TOOLCHAIN_FILE="$PWD/ports/xbox/cmake/WindowsUCRT64.cmake" \
+  -DOpenSSL_DIR="$SSX3_UCRT64_ROOT/lib/cmake/OpenSSL"
+python3 ports/xbox/scripts/validate_native.py --name unique-startup-build \
+  --target ssx3_check --build-only
+```
+
+Keep `ports/xbox/ssx3_check.exe` beside its staged `SDL2.dll`. Run
+`ssx3_check.exe --portable GAME.iso` or `ssx3_check.exe data/ssx3.pak`.
+The checker shares the [title's offline path](../../../knowledge/Native%20installation.md)
+and always exits before device startup. It creates the settings and saves
+directories, takes the instance lock and checks existing video preferences.
+The default Windows data directory is `%LOCALAPPDATA%\SSX3`. Portable mode
+uses `userdata` beside the executable. It never opens a picker or remembers
+the supplied media path.
+
+The optional `ssx3_native_files_test` target accepts one private media path.
+Run a copy in an empty disposable directory with its DLL. It refuses existing
+`userdata`, exercises mounted reads and streaming, writes portable settings
+and checks the next open. Linux provides both targets without the suffix or DLL.
+
 ## Shared validation
 
 Implement and review the complete native contract, real initialization, required

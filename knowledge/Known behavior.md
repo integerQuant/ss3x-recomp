@@ -5,6 +5,16 @@ reversible, including gameplay fixes. Record the original behavior, defect, chan
 and evidence; preserve original inputs and a Git path to revert. Unknown behavior
 still requires investigation before removing its guard.
 
+## Installation settings and file identity
+
+The line reader could accept a valid prefix before an embedded zero byte.
+[Settings](../ports/xbox/native/game/host_install.c) now reject embedded zeros
+and oversized input before parsing. The [art reader](../ports/xbox/native/game/host_art.c)
+checks identity and length after the read so a changed file cannot silently
+supply a partial replacement. Linux and Wine verified ordinary settings,
+duplicate rejection and stock font loading. Changing artwork during reads
+remains untested. The startup commit preserves the previous readers in Git.
+
 ## Numeric initialization on worker threads
 
 The [device worker](../ports/xbox/native/game/runtime_sdk_device_worker.c) opened

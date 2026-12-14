@@ -35,7 +35,7 @@ int ssx3_native_outer_process_construct(struct ssx3_native_outer_process *o,cons
     !in->preferences||!in->files||!in->priority||!in->configuration||!in->services_data||!in->score_defaults||
     !in->world||!in->graphics||!in->graphics_producer||!in->executable||
     !in->executable_bytes||!in->view_backing||!in->view_capacity||!in->gamma||!in->geometry_slots||
-    in->save_dir_fd<0||(in->save_signature_key?in->save_signature_key_bytes!=16:in->save_signature_key_bytes!=0)||
+    !ssx3_host_directory_valid(in->save_dir_fd)||(in->save_signature_key?in->save_signature_key_bytes!=16:in->save_signature_key_bytes!=0)||
     (in->save_platform_key?in->save_platform_key_bytes!=16:in->save_platform_key_bytes!=0))return EINVAL;
  if(!in->engine->services||!in->engine->input||!in->startup->constructed)return EINVAL;
  if(in->frontend->save_device||in->frontend->save_manager||in->frontend->save_context)return EBUSY;
