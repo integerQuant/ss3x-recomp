@@ -62,7 +62,7 @@ install(TARGETS ssx3_check RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 if(BUILD_TESTING)
   foreach(_service files storage)
     add_executable(ssx3_native_${_service}_test EXCLUDE_FROM_ALL
-      "${CMAKE_CURRENT_LIST_DIR}/../tests/native/test_${_service}.c" ${_startup_entry})
+      "${CMAKE_CURRENT_LIST_DIR}/../tests/native/platform/test_${_service}.c" ${_startup_entry})
     target_link_libraries(ssx3_native_${_service}_test PRIVATE ssx3_native_startup)
     if(WIN32)
       target_link_options(ssx3_native_${_service}_test PRIVATE -municode -static)

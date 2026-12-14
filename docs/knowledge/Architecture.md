@@ -73,11 +73,13 @@ For example,
 [display](../../cmake/NativeDisplay.cmake) and [audio](../../cmake/NativeAudioHost.cmake)
 each select their own sources.
 
-The [lifecycle harness](../../tests/native/renderer_process.c) and
+The [fixtures](../../tests/native/fixtures) supply component inputs.
+[Player probes](../../tests/native/player) stay with the native tests and
+share fixture state through ordered includes. The [lifecycle harness](../../tests/native/lifecycle/renderer_process.c) and
 [component checks](../../tests/native) share production services.
-The [group audio driver](../../tests/native/test_group_audio.c) owns the
-player and sound fixtures through shutdown. Its [probe files](../../tests/native/group_audio)
-share those private types and state through ordered includes. The [sound checks](../../tests/native/group_audio/sound.c)
+The [group audio driver](../../tests/native/audio/test_group_audio.c) owns the
+player and sound fixtures through shutdown. Its [probe files](../../tests/native/audio/group)
+share those private types and state through ordered includes. The [sound checks](../../tests/native/audio/group/sound.c)
 compile separately and borrow their inputs from the caller.
 The [validation wrapper](../../scripts/validate_native.py) builds and
 records the selected target. [Build tool tests](../../tests/test_build_tools.py)

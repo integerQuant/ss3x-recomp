@@ -46,7 +46,7 @@ use the existing target, blend, retirement and retargeting logic.
 | Relative (33–40) | Reuses the velocity-relative orbit with eight different angles. |
 | Matrix (41) | Advances a rotating view with its own radius, height and angular rate. |
 
-The [CPU checks](../../tests/native/test_menu_physics_pose.c) exercised
+The [CPU checks](../../tests/native/frontend/test_menu_physics_pose.c) exercised
 all 22 through motion, blending, target replacement, reset and release.
 The four shipped values also passed event dispatch with a deferred request,
 return to automatic mode and restoration of the preferred camera. Actual

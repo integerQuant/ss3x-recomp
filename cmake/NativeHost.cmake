@@ -49,7 +49,7 @@ target_link_libraries(ssx3_native_host PUBLIC ssx3_native_numeric)
 
 if(BUILD_TESTING)
   add_executable(ssx3_native_host_test EXCLUDE_FROM_ALL
-    "${CMAKE_CURRENT_LIST_DIR}/../tests/native/test_host.c")
+    "${CMAKE_CURRENT_LIST_DIR}/../tests/native/platform/test_host.c")
   target_link_libraries(ssx3_native_host_test PRIVATE ssx3_native_host)
   if(WIN32)
     target_link_options(ssx3_native_host_test PRIVATE -static)

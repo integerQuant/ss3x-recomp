@@ -27,7 +27,7 @@ endif()
 
 if(BUILD_TESTING)
   add_executable(ssx3_native_movie_test EXCLUDE_FROM_ALL
-    "${CMAKE_CURRENT_LIST_DIR}/../tests/native/test_movie_decode.c" ${_startup_entry})
+    "${CMAKE_CURRENT_LIST_DIR}/../tests/native/audio/test_movie_decode.c" ${_startup_entry})
   target_link_libraries(ssx3_native_movie_test PRIVATE ssx3_native_movie)
   if(WIN32)
     target_link_options(ssx3_native_movie_test PRIVATE -municode -static)

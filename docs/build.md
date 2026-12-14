@@ -219,7 +219,7 @@ not start gameplay. Linux uses the same target with the patched Pulse backend.
 
 Use the [full build](#windows-title-and-private-zip) with testing enabled.
 The lifecycle target links the same game objects, host services, WASAPI
-and Vulkan as the title. The [Windows harness](../tests/native/renderer_process.c)
+and Vulkan as the title. The [Windows harness](../tests/native/lifecycle/renderer_process.c)
 also links Configuration Manager for controller identity. The harness is
 excluded from the standard ZIP. For a separate private diagnostics build,
 set `DIAGNOSTICS_ZIP` to a fresh external file.

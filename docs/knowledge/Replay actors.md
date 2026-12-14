@@ -39,7 +39,7 @@ through normal actor destruction. No fade actor survives this operation.
 A [frame tag](../../src/game/replay/replay_file.c) distinguishes
 these records when a converted frame is saved again. Older builds may reject
 that tag. Standard native and timed captures retain their full fade records.
-The [component check](../../tests/native/test_basic_motion_receipt.c)
+The [component check](../../tests/native/physics/test_basic_motion_receipt.c)
 covered conversion, the next record boundary, rejection of a short native
 record, a retired object, flag restoration, loan release and frame reuse.
 A genuine Xbox file and a complete re-save and reload still need review.

@@ -1010,7 +1010,7 @@ Only the exclusive batch owner can take them after retirement. It rewrites
 all descriptors on each new lease. The pool reserves room for two maximum
 batches and resets after retirement if allocations exceed one batch.
 `NATIVE_BATCH_DESCRIPTORS` reports allocations and reuse at cache close.
-[Offscreen checks](../../tests/native/renderer-version-fixture.inc)
+[Offscreen checks](../../tests/native/fixtures/renderer-version-fixture.inc)
 verify one submission for a full clear and partial draw, exact RGBA pixels,
 deferred completion, 2,048 draws and reuse after pool reset. Compare live
 timings on the same course with the same settings.
@@ -1039,7 +1039,7 @@ allocate entries for the current roster and pack the active particle tracks
 into one allocation per rider. [Packet lifetimes](Known%20behavior.md#replay-restore-and-draw-storage)
 cover both frame storage and deferred drawing.
 
-A 64-draw [offscreen check](../../tests/native/renderer-version-fixture.inc)
+A 64-draw [offscreen check](../../tests/native/fixtures/renderer-version-fixture.inc)
 needed 16 uniform writes of 256 bytes each, down from one per draw. It checked
 alpha rejection, viewport and scissor changes, unmeasured draws, query order,
 a second open batch and resubmission. Separate retained-frame checks verified

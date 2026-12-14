@@ -8,7 +8,7 @@ still requires investigation before removing its guard.
 ## Windows lifecycle measurements
 
 The lifecycle harness assumed POSIX file descriptors and Linux controller
-paths. The [host operations](../../tests/native/lifecycle_host.c)
+paths. The [host operations](../../tests/native/lifecycle/lifecycle_host.c)
 now retain native directory handles, check input identity across reads and
 close slot files before archival. The former settings file loader duplicated
 the reader and had no other callers. The harness still applies its original
@@ -91,7 +91,7 @@ now opens the graphics producer directly after setting the thread policy.
 The [Linux callback](../../src/platform/linux/audio_miniaudio.c) and
 [Windows audio worker](../../src/platform/windows/audio_wasapi.c)
 also set it before processing audio.
-The [host check](../../tests/native/test_host.c) started with altered
+The [host check](../../tests/native/platform/test_host.c) started with altered
 precision and rounding on two threads. Linux and Wine restored the required
 controls and produced matching filter results. Device execution remains open.
 
@@ -108,7 +108,7 @@ package and successful verification of the Linux reference.
 The original [pause panel](HUD%20and%20frontend.md#widescreen-menus) reaches
 the left edge at 4:3. The early widescreen offset left a gap, and Remix v0.6
 replaced the panel with individual bars. The v0.7 layout restores the panel
-and anchors it together with the action list. The [layout test](../../tests/native/test_video_preferences.c)
+and anchors it together with the action list. The [layout test](../../tests/native/platform/test_video_preferences.c)
 checked both offsets at 4:3, 16:10 and 16:9. Live appearance remains open.
 
 The initial desktop launch stalled during a change from the default render
@@ -148,7 +148,7 @@ submits a standalone clear when preparation rejects the first draw. A later
 rejection submits the clear and the prepared draws together. The owner
 retains the target through retirement and reports the original draw error.
 
-[Offscreen checks](../../tests/native/renderer-version-fixture.inc)
+[Offscreen checks](../../tests/native/fixtures/renderer-version-fixture.inc)
 verified exact pixels, submission counts and released references for both
 draw rejections. The check exercised CPU packet rejection and the standalone
 clear separately. Live transport failure and device loss remain untested.
@@ -186,7 +186,7 @@ also left an error that World cleanup could never consume. [Sound startup
 and shutdown](../../src/game/audio/sound_process.c) preserve
 the first error through retirement and allow the next load to start cleanly.
 
-[Audio checks](../../tests/native/test_movie_audio.c) covered both
+[Audio checks](../../tests/native/audio/test_movie_audio.c) covered both
 slots through allocation failure, retry, release and reuse. They also covered
 exclusive speech publication, mapping refresh, a full table and a closed
 owner. Menu playback and failure during a full World load remain open.
@@ -208,7 +208,7 @@ wildcard could count a different file from the one the worker opens.
 Inspection now checks the exact `Data.ssx` path and the manager requires
 regular metadata, image and data files before marking the entry valid.
 
-An [isolated check](../../tests/native/test_save_device.c) used
+An [isolated check](../../tests/native/platform/test_save_device.c) used
 the locale fallback and saved slots 4, 2, 1 and 3. It rescanned and read
 each signed payload byte for byte, checked the unnumbered folder stayed
 untouched, and covered a stray file, a directory named `Data.ssx` and a
@@ -249,7 +249,7 @@ also report flush failures. The [storage checks](Windows%20deployment.md#build-a
 cover pre-publication failure and success. Post-rename failure remains untested.
 The storage commit retains the earlier behavior in its parent.
 
-Both native builds passed. [Isolated storage checks](../../tests/native/test_save_device.c)
+Both native builds passed. [Isolated storage checks](../../tests/native/platform/test_save_device.c)
 covered large counts, backup sizing, replacement, busy devices, escaped
 folder URLs, cancellation, recovery and signed Replay transfers. The
 [live dialog and low-space cases](Implementation%20gaps.md#free-space-and-save-recovery)
@@ -273,7 +273,7 @@ preserves scene asset decoding and older files with zero padding outside
 the block. The course still checks live resources during publication.
 
 Both builds and the isolated storage, input delivery and AI checks passed.
-The [storage cases](../../tests/native/test_save_device.c) include
+The [storage cases](../../tests/native/platform/test_save_device.c) include
 an invalid input run with a valid checksum, a missing script reference,
 trailing compressed data, a padded file and reuse after rejection. They
 exercise file structure. Live restoration and timed playback remain open.

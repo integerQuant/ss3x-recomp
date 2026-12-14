@@ -33,7 +33,7 @@ Two real workers, a short read, BIGF mount, scoped STRM reset and process shutdo
 passed on both platforms. The picker, physical devices and Windows storage
 durability remain unqualified.
 
-The [storage check](../../tests/native/test_storage.c) passed on Linux
+The [storage check](../../tests/native/platform/test_storage.c) passed on Linux
 and Wine with disposable roots. It created profiles and Replay slots through
 the real preview loader, transferred multi-block payloads, rejected corruption,
 cancelled a staged write and reopened both roots. A blocked fifth backup
@@ -44,7 +44,7 @@ save interface still require qualification.
 
 The [Windows display build](../build.md#standalone-display-and-input)
 compiles the standard title entry and links the shared graphics and input
-services into a [component check](../../tests/native/test_display.c).
+services into a [component check](../../tests/native/platform/test_display.c).
 The executable imports SDL2 and the system Vulkan loader. Linux and Wine
 passed offline calendar, display configuration, driver selection and controller
 enumeration and teardown checks. Neither environment had a controller.
@@ -62,7 +62,7 @@ package generation.
 
 The [full harness](../build.md#windows-lifecycle-diagnostics)
 links on Linux and Windows with all renderer, input, sound, frontend, save
-and Replay checks. The [host operations](../../tests/native/lifecycle_host.c)
+and Replay checks. The [host operations](../../tests/native/lifecycle/lifecycle_host.c)
 share the media reader and save storage owners. Windows uses Unicode arguments,
 directory handles and [thread CPU time](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-getthreadtimes).
 Physical controller checks require an SDL interface that resolves to a live
@@ -101,7 +101,7 @@ The [Windows movie build](../build.md#standalone-movie-decoding)
 uses a pinned FFmpeg source archive with the EA MAD decoder. The
 [movie library](../../cmake/NativeMovie.cmake) connects
 the title's packet decoder to the mounted stream and two frame buffers.
-The [offline check](../../tests/native/test_movie_decode.c) read
+The [offline check](../../tests/native/audio/test_movie_decode.c) read
 EABIG and THX from a private disc on Linux and a package under Wine. The
 digests of all YUV planes and visible RGBA rows matched for both movies
 across 75 and 332 frames respectively. Both reached end of stream and
@@ -110,7 +110,7 @@ display and playback timing.
 
 ## Audio output
 
-The [audio check](../../tests/native/test_audio_device.c) constructs
+The [audio check](../../tests/native/audio/test_audio_device.c) constructs
 the sound device through the normal process, settings, file and clock owners.
 It runs the graph and periodic game audio thread with the initialized output
 ring. [WASAPI](Windows%20host%20services.md#audio-and-movies) under Wine and

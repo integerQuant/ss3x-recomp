@@ -39,7 +39,7 @@ endif()
 
 if(BUILD_TESTING)
   add_executable(ssx3_native_display_test EXCLUDE_FROM_ALL
-    "${CMAKE_CURRENT_LIST_DIR}/../tests/native/test_display.c" ${_startup_entry})
+    "${CMAKE_CURRENT_LIST_DIR}/../tests/native/platform/test_display.c" ${_startup_entry})
   target_link_libraries(ssx3_native_display_test PRIVATE ssx3_native_display)
   target_link_options(ssx3_native_display_test PRIVATE -Wl,--gc-sections)
   if(SSX3_DISPLAY_ONLY)

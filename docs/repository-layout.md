@@ -9,7 +9,7 @@ to its entry points and build configuration.
 | `src/game` | Native game subsystems | Yes |
 | `src/platform` | Shared host adapters and Linux and Windows implementations | Yes |
 | `src/runtime` | Shared native backends | Yes |
-| `tests/native` | Native lifecycle harness and component checks | Yes |
+| `tests/native` | Lifecycle harness and checks grouped by subsystem | Yes |
 | `tests` | Python checks for build tools | Yes |
 | `scripts`, `cmake` | Portable development tools | Yes |
 | `docs/knowledge` | Maintained Obsidian-compatible port knowledge | Yes |
