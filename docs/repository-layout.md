@@ -1,18 +1,20 @@
 # Repository boundaries
 
 The repository root is the canonical source tree. The
-[source map](../knowledge/Architecture.md#code-map) links each subsystem
+[source map](knowledge/Architecture.md#code-map) links each subsystem
 to its entry points and build configuration.
 
 | Location | Purpose | In Git |
 | --- | --- | --- |
-| `ports/xbox/native/game` | Native game subsystems and host adapters | Yes |
-| `ports/xbox/runtime` | Shared native backends | Yes |
-| `ports/xbox/native/tests` | Native lifecycle harness and component checks | Yes |
+| `src/game` | Native game subsystems and host adapters | Yes |
+| `src/runtime` | Shared native backends | Yes |
+| `tests/native` | Native lifecycle harness and component checks | Yes |
 | `tests` | Python checks for build tools | Yes |
-| `ports/xbox/scripts`, `ports/xbox/cmake` | Portable development tools | Yes |
-| `knowledge` | Maintained Obsidian-compatible port knowledge | Yes |
-| `docs` | Short workflow references and handoff | Yes |
+| `scripts`, `cmake` | Portable development tools | Yes |
+| `docs/knowledge` | Maintained Obsidian-compatible port knowledge | Yes |
+| `docs` | Build instructions, workflow references and handoff | Yes |
+| `packaging/windows` | Text shipped in Windows packages | Yes |
+| `licenses`, `patches` | Dependency notices and source patches | Yes |
 | `.local/context` | Machine setup, local evidence/recovery map and prior history | No |
 | Other local build/output directories | Generated files and receipts | No |
 
@@ -23,11 +25,11 @@ to fit a repository layout.
 
 ## Source names
 
-Use subsystem paths under `ports/xbox/native/game` and omit the `native_`
+Use subsystem paths under `src/game` and omit the `native_`
 prefix on new files. Keep identifiers, CMake targets and packaged program
 names independent of filenames. For shaders, update both the
-[CMake inputs](../ports/xbox/cmake/Vulkan.cmake) and the
-[shader inventory](../ports/xbox/scripts/vulkan_shaders.py).
+[CMake inputs](../cmake/Vulkan.cmake) and the
+[shader inventory](../scripts/vulkan_shaders.py).
 
 ## Local configuration
 

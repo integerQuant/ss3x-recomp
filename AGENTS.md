@@ -6,8 +6,8 @@ verification follows substantial implementation and readiness review. Read the
 handoff for authorization; documentation work does not resume stopped implementation.
 
 Read this file, [handoff](docs/next-agent-handoff.md), [workflow](docs/active-workflow.md)
-and [work checklist](knowledge/Work%20checklist.md). The
-[development plan](knowledge/Development%20plan.md) defines production checkpoints.
+and [work checklist](docs/knowledge/Work%20checklist.md). The
+[development plan](docs/knowledge/Development%20plan.md) defines production checkpoints.
 Open only relevant system notes/source afterward. Historical checklists retain
 their evidence and original acceptance limits; use the maintained tracker for work.
 
@@ -81,7 +81,7 @@ behavior. Unknown original state must be investigated, not filled with guesses.
 
 The owner authorizes all bug fixes when documented and reversible (2026-12-03).
 Record original behavior, the defect, resulting behavior and evidence in
-[known behavior](knowledge/Known%20behavior.md), with raw evidence in local context.
+[known behavior](docs/knowledge/Known%20behavior.md), with raw evidence in local context.
 Keep fixes reviewable and reversible in Git; preserve original inputs and recovery
 archives. Gameplay-affecting corrections are included in this authorization.
 Unknown state must still be investigated rather than replaced with guesses.
@@ -109,7 +109,7 @@ tracking. The owner authorizes remote pushes for port work in this session.
 
 ## Knowledge and communication
 
-The [knowledge vault](knowledge/Home.md) is the maintained port reference.
+The [knowledge vault](docs/knowledge/Home.md) is the maintained port reference.
 Use plain language, system names and code links. Describe behavior and ownership.
 Keep raw addresses, hashes and disassembly in evidence references, not narrative.
 No chronological run diaries, checkpoint-ID prose, duplicated status or percentages

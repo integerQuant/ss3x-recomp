@@ -4,6 +4,9 @@
 
 # Preserve the actual checkpoint bytes, including existing mixed line endings.
 # Any later normalization must be an explicit source change, not an import filter.
-ports/xbox/native/** -text
-ports/xbox/runtime/** -text
-ports/xbox/patches/** -text
+src/game/** -text
+tests/native/** -text
+packaging/windows/** -text
+docs/build.md -text
+src/runtime/** -text
+patches/** -text

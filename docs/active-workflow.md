@@ -13,10 +13,10 @@ Pick up work → implement → missing dependency → build that dependency nati
 repeat → review production readiness → minimal verification → commit.
 
 Start from the [handoff](next-agent-handoff.md) and
-[work checklist](../knowledge/Work%20checklist.md) and
-[development plan](../knowledge/Development%20plan.md). Choose a complete production
+[work checklist](knowledge/Work%20checklist.md) and
+[development plan](knowledge/Development%20plan.md). Choose a complete production
 responsibility and record its dependencies. Use the
-[backlog](../knowledge/Port%20backlog.md) for foreseen work outside the active checkpoint.
+[backlog](knowledge/Port%20backlog.md) for foreseen work outside the active checkpoint.
 
 ## Before implementation
 
@@ -57,7 +57,7 @@ incremental test loop. Reuse unchanged evidence.
 Check off the named deliverable only after its implementation/review and appropriate
 verification are complete. Existing scoped component evidence keeps its limits.
 
-When ready, use `ports/xbox/scripts/validate_native.py` to serialize integration,
+When ready, use `scripts/validate_native.py` to serialize integration,
 build and execution and retain the actual binary hash. Production compilation uses
 `--target ssx3_native_title --build-only`; it hashes the resulting title and runs
 no preparation or execution command. The default target remains the lifecycle
@@ -100,6 +100,6 @@ in this session.
 
 ## Documentation
 
-Use the [vault rules](../knowledge/Documentation%20rules.md). Replace stale status
+Use the [vault rules](knowledge/Documentation%20rules.md). Replace stale status
 instead of appending history. Keep raw evidence outside the maintained narrative.
 Documentation cleanup needs only static content/link review, not a port build.

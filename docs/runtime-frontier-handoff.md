@@ -2,11 +2,11 @@
 
 The single Main session owns this frontier alongside Replay and all connected
 native dependencies. Read the [current handoff](next-agent-handoff.md),
-[workflow](active-workflow.md) and [checklist](../knowledge/Work%20checklist.md).
+[workflow](active-workflow.md) and [checklist](knowledge/Work%20checklist.md).
 
-[Gameplay status](../knowledge/Gameplay%20status.md) owns observed runtime evidence
-and its limits. [Pause and return](../knowledge/Pause%20and%20return.md) and
-[CourseInput](../knowledge/Course%20input.md) describe the current dependency work.
+[Gameplay status](knowledge/Gameplay%20status.md) owns observed runtime evidence
+and its limits. [Pause and return](knowledge/Pause%20and%20return.md) and
+[CourseInput](knowledge/Course%20input.md) describe the current dependency work.
 There is no separate runtime session or independent authorization here.
 
 Use saved evidence, implement complete native responsibilities, then review before
