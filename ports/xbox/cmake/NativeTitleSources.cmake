@@ -985,7 +985,6 @@ set(SSX3_NATIVE_TITLE_SOURCES
   "${SSX3_NATIVE_GAME_DIR}/native_stream.c"
   "${SSX3_NATIVE_GAME_DIR}/native_strip_producer.c"
   "${SSX3_NATIVE_GAME_DIR}/native_system_manager.c"
-  "${SSX3_NATIVE_GAME_DIR}/native_system_preferences_file.c"
   "${SSX3_NATIVE_GAME_DIR}/native_texture_collection.c"
   "${SSX3_NATIVE_GAME_DIR}/native_texture_decode.c"
   "${SSX3_NATIVE_GAME_DIR}/native_texture_registry.c"

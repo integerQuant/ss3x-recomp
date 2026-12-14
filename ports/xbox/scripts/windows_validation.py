@@ -99,15 +99,27 @@ def run_windows_stage(command, cwd, environment, output, timeout, resources):
         limits.basic.flags = 0x2000
         if not set_job(job, 9, ctypes.byref(limits), ctypes.sizeof(limits)):
             raise ctypes.WinError(ctypes.get_last_error())
-        process, thread, _, _ = start_process(command, cwd, environment, output)
+        process, thread, pid, _ = start_process(command, cwd, environment, output)
         assigned = False
+        monitor = monitoring_error = None
         try:
             if not assign_job(job, process):
                 raise ctypes.WinError(ctypes.get_last_error())
             assigned = True
+            if resources:
+                try:
+                    from windows_resources import WindowsResourceMonitor
+                    monitor = WindowsResourceMonitor(process, thread, pid, *resources)
+                except Exception as error:
+                    monitoring_error = str(error)
             if resume(thread) != 1:
                 raise ctypes.WinError(ctypes.get_last_error())
             deadline = time.monotonic() + timeout
+            if monitor:
+                try:
+                    monitor.start()
+                except Exception as error:
+                    monitoring_error = str(error)
             while _winapi.WaitForSingleObject(process, 50) == _winapi.WAIT_TIMEOUT:
                 if time.monotonic() >= deadline:
                     raise subprocess.TimeoutExpired(command, timeout)
@@ -120,11 +132,19 @@ def run_windows_stage(command, cwd, environment, output, timeout, resources):
                     _winapi.TerminateProcess(process, 1)
                     _winapi.WaitForSingleObject(process, 10000)
             finally:
-                _winapi.CloseHandle(thread)
-                _winapi.CloseHandle(process)
+                try:
+                    if monitor:
+                        monitor.stop()
+                except Exception as error:
+                    monitoring_error = str(error)
+                finally:
+                    _winapi.CloseHandle(thread)
+                    _winapi.CloseHandle(process)
     finally:
         _winapi.CloseHandle(job)
     result = {'exit': code, 'elapsed_s': time.monotonic() - started}
-    if resources:
-        result['resources'] = {'error': 'Windows resource sampling unavailable'}
+    if monitor:
+        result['resources'] = monitor.summary
+    if monitoring_error is not None:
+        result.setdefault('resources', {})['error'] = monitoring_error
     return result

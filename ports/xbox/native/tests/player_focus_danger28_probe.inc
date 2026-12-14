@@ -99,7 +99,7 @@ static int manager28_missing_hazard(struct player_speech_fixture *f,const char *
 }
 static int player_focus_danger28_probe(struct player_speech_fixture *f)
 {
- const char *dir=getenv("SSX3_NATIVE_TEST_BAM8_DIR");if(!dir)return ENODATA;
+ const char *dir=ssx3_test_path("SSX3_NATIVE_TEST_BAM8_DIR");if(!dir)return ENODATA;
  struct ssx3_grid_world *w=&f->world.parent.grid.world;
  const struct ssx3_grid_descriptor *d=&f->world.parent.grid.descriptor;
  struct ssx3_grid_actor_change_queue *q=&f->game.actor_registry->changes;

@@ -10,6 +10,7 @@ import sys
 import time
 
 if os.name == 'nt':
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
     from windows_validation import acquire_lock, run_windows_stage
 else:
     import fcntl
@@ -92,6 +93,7 @@ def main():
     parser.add_argument('--name', required=True)
     parser.add_argument('--prepare-json')
     parser.add_argument('--no-build', action='store_true')
+    parser.add_argument('--installed', action='store_true', help='run a Windows diagnostics ZIP executable with arguments after --')
     parser.add_argument('--target', choices=('ssx3_native_lifecycle_test', 'ssx3_native_title', 'ssx3_import', 'ssx3_check', 'ssx3_native_audio_test', 'ssx3_native_movie_test', 'ssx3_native_display_test', 'ssx3_native_storage_test', 'ssx3_native_files_test', 'ssx3_native_host_test'),
                         default='ssx3_native_lifecycle_test')
     parser.add_argument('--build-only', action='store_true')
@@ -103,6 +105,18 @@ def main():
     if not re.fullmatch(r'[a-z0-9][a-z0-9-]{0,95}', args.name):
         parser.error('name must be a unique lowercase receipt name')
     command = args.command[1:] if args.command[:1] == ['--'] else args.command
+    installed = None
+    if args.installed:
+        if os.name != 'nt' or args.prepare_json or args.build_only or args.target not in ('ssx3_native_lifecycle_test', 'ssx3_native_title'):
+            parser.error('--installed requires a Windows lifecycle or title run without preparation')
+        if not command:
+            parser.error('provide installed executable arguments after --')
+        main_root = Path(__file__).resolve().parents[1]
+        installed = main_root / ('SSX3.exe' if args.target == 'ssx3_native_title' else args.target + '.exe')
+        command.insert(0, str(installed))
+        args.no_build = True
+    else:
+        main_root = Path(__file__).resolve().parents[3]
     if args.timeout <= 0:
         parser.error('provide a positive timeout')
     if args.build_only:
@@ -117,7 +131,6 @@ def main():
     if prepare is not None and (not isinstance(prepare, list) or not prepare or
                                 any(not isinstance(value, str) for value in prepare)):
         parser.error('prepare-json must be a nonempty JSON array of arguments')
-    main_root = Path(__file__).resolve().parents[3]
     local = main_root / '.local'
     build = Path(os.environ.get('SSX3_NATIVE_BUILD_DIR', local / 'build/NativeDebug')).resolve()
     reports = Path(os.environ.get('SSX3_NATIVE_REPORTS_DIR', local / 'reports')).resolve()
@@ -126,7 +139,7 @@ def main():
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     paths = {stage: reports / f'{args.name}.{stage}.log'
              for stage in ('prepare', 'build', 'run', 'result')}
-    if args.target == 'ssx3_native_title' and not args.build_only and not args.no_resource_sampling:
+    if args.target in ('ssx3_native_title', 'ssx3_native_lifecycle_test') and not args.build_only and not args.no_resource_sampling:
         paths['resources'] = reports / f'{args.name}.resources.log'
     result = {'name': args.name, 'audit': int(args.audit), 'command': command,
               'prepare_command': prepare, 'build_requested': not args.no_build,
@@ -159,7 +172,9 @@ def main():
                     return result['build']['exit']
             directory = build / 'ports/xbox'
             record = directory / f'{args.target}-Debug.path'
-            if record.is_file():
+            if installed:
+                binary = installed
+            elif record.is_file():
                 binary = Path(record.read_text(encoding='utf-8'))
                 if not binary.is_absolute() or binary.name not in (args.target, args.target + '.exe'):
                     raise OSError(f'invalid CMake target path in {record}')

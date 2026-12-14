@@ -8,7 +8,7 @@
  * real World loaders; the enclosing World owns their reverse retirement. */
 static int career_awards28_world(struct player_speech_fixture *f,int32_t course,unsigned *section)
 {
- const char *dir=getenv("SSX3_NATIVE_TEST_COLLECTIBLE28_DIR");if(!dir)return ENODATA;
+ const char *dir=ssx3_test_path("SSX3_NATIVE_TEST_COLLECTIBLE28_DIR");if(!dir)return ENODATA;
  struct ssx3_grid_world *w=&f->world.parent.grid.world;
  const struct ssx3_grid_descriptor *d=&f->world.parent.grid.descriptor;
  if(course<0||course>=22||!section)return EINVAL;

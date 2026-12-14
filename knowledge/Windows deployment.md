@@ -58,12 +58,42 @@ hardware audit remains separate. The [dependency lock](../ports/xbox/dependencie
 pins the UCRT64 Vulkan inputs. Keep the cross-built importer out of host
 package generation.
 
-- [Validation](../ports/xbox/scripts/validate_native.py) hashes the executable
-  selected by CMake. [Windows stages](../ports/xbox/scripts/windows_validation.py)
-  use a byte-range lock and a job object for child cleanup. Windows Python under
-  Wine verified the hash, successful and rejected runs and timeout. Port
-  [resource sampling](../ports/xbox/scripts/native_resources.py) separately.
-  Windows counters are explicitly unavailable.
+## Lifecycle harness
+
+The [full harness](../ports/xbox/native/README.md#windows-lifecycle-diagnostics)
+links on Linux and Windows with all renderer, input, sound, frontend, save
+and Replay checks. The [host operations](../ports/xbox/native/tests/lifecycle_host.c)
+share the media reader and save storage owners. Windows uses Unicode arguments,
+directory handles and [thread CPU time](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-getthreadtimes).
+Physical controller checks require an SDL interface that resolves to a live
+device instance with USB or Bluetooth ancestry. A missing path cannot confirm
+a physical device.
+
+Linux and Windows under Wine passed the offline save device, local storage,
+video preferences and Replay storage checks. The device check verified a
+private package, mounted files, opened process services, exercised signed
+save I/O and preview creation, then retired the workers. The Replay component
+covered storage and checkpoint boundaries with disposable records. Gameplay,
+the full renderer fixture and physical controllers remain untested on Windows.
+
+## Resource monitoring
+
+[Validation](../ports/xbox/scripts/validate_native.py) hashes the selected
+executable and records half-second samples for the title and lifecycle harness.
+[Windows stages](../ports/xbox/scripts/windows_validation.py) use a byte-range
+lock and a job object. The [Windows sampler](../ports/xbox/scripts/windows_resources.py)
+checks the image while suspended, then borrows the process and primary thread
+handles until the sampler joins. It reports process and primary thread CPU,
+[working set and private commit](https://learn.microsoft.com/en-us/windows/win32/api/psapi/nf-psapi-getprocessmemoryinfo),
+threads, handles, faults and I/O. Optional [WDDM performance counters](https://learn.microsoft.com/en-us/windows/win32/api/pdh/nf-pdh-pdhgetformattedcounterarrayw)
+keep PID, adapter and engine instances separate. Memory regions may overlap.
+[Linux](../ports/xbox/scripts/native_resources.py) retains procfs and DRM sampling.
+
+Windows Python under Wine verified executable hashing, image mismatch refusal,
+timeout cleanup and final summaries. The extracted diagnostics ZIP passed its
+manifest and offline device check from a Unicode directory. Primary thread
+CPU and working set advanced. Wine omits [unreliable process counters](Known%20behavior.md#windows-lifecycle-measurements)
+and WDDM data. Native Windows measurements remain open.
 
 ## Movie decoding
 
@@ -98,11 +128,10 @@ device changes, underruns, sleep and music and movie timing need hardware checks
    truncation, corruption, existing and competing destinations, missing directory,
    staging cleanup and retry. Linux also covered a short write. Confirm native
    Windows build and filesystem behavior under W2a.
-2. Port the [lifecycle harness](../ports/xbox/native/tests/renderer_process.c)
-   and [resource sampling](../ports/xbox/scripts/native_resources.py), including
-   temporary storage, file identity, physical device checks and thread CPU time.
-   Review all callers before a combined title and lifecycle build. Use optimized
-   Debug, four jobs and audits off. Check affected Linux paths at the same checkpoint.
+2. Run the [private diagnostics](../ports/xbox/native/windows-diagnostics.txt)
+   as a standard Windows user. Compare process and thread counters against
+   native tools. Qualify WDDM with real GPU activity once authorized. Check
+   physical controller identity, cancellation, worker stack limits and scheduling.
 3. On native Windows, check disc and package startup with the offline checker,
    both settings locations, artwork and disposable save roots. Exercise numeric,
    clock, storage, renderer and audio lifetimes separately.

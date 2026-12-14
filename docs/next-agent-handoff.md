@@ -14,11 +14,15 @@ checks under Wine. [Audio](../knowledge/Windows%20deployment.md#audio-output)
 passed two live device cycles on Linux and Wine. Both Linux targets linked.
 The owner deferred legacy multi-file startup. Keep standard disc and package support.
 
-Next [W7b](../knowledge/Work%20checklist.md#windows-deployment) needs the Windows
-lifecycle harness and resource sampling. Cover temporary storage, identity,
-physical devices and CPU time. Preserve Linux checks. Native driver, input,
-audio recovery, music and movie timing and clean install qualification remain
-open. Keep large scratch data off disk. No game or window launch.
+The [lifecycle harness](../knowledge/Windows%20deployment.md#lifecycle-harness)
+links on both platforms. Four offline modes passed on Linux and Wine. The
+[diagnostics ZIP](../ports/xbox/native/windows-diagnostics.txt) includes the
+stripped harness and installed monitor. Next [W7c and W8c](../knowledge/Work%20checklist.md#windows-deployment)
+need a clean standard-user Windows machine. Check extracted startup tools,
+NTFS, relocation and rollback with disposable data. Compare native process
+counters before relying on the monitor. Wine verified only a subset.
+GPU, physical controllers, audio recovery and music and movie timing remain
+open. No game or window launch.
 
 ## Native installation
 

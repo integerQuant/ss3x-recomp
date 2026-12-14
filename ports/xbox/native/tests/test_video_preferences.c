@@ -1,14 +1,13 @@
 #define _POSIX_C_SOURCE 200809L
+#include "lifecycle_host.h"
 #include "host_video_preferences.h"
 #include "host_menu_input.h"
 #include "native_fe_video_layout.h"
 #include <SDL.h>
 #include <errno.h>
-#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
 
 static int video_layout(void)
 {
@@ -51,7 +50,9 @@ static int video_layout(void)
 int ssx3_test_video_preferences(void)
 {
  int layout=video_layout();if(layout)return layout;
+#ifndef _WIN32
  const char *xdg=getenv("XDG_DATA_HOME");if(!xdg||xdg[0]!='/')return __LINE__;
+#endif
  struct ssx3_host_video_preferences p,q;ssx3_host_video_preferences_defaults(&p);
  if(p.physics_hz!=60||p.frame_limit!=60||ssx3_host_video_preferences_validate(&p))return __LINE__;
  static const uint32_t rates[]={60,90,120,144,165,180,240,400};
@@ -61,15 +62,20 @@ int ssx3_test_video_preferences(void)
  }
  q=p;q.physics_hz=120;if(ssx3_host_video_preferences_validate(&q)!=ERANGE)return __LINE__;
  q=p;q.frame_limit=75;if(ssx3_host_video_preferences_validate(&q)!=ERANGE)return __LINE__;
+#ifdef _WIN32
+ const struct ssx3_host_install *host=ssx3_host_install_current();
+ if(!host||!host->portable)return __LINE__;
+#else
  char *dir=SDL_GetPrefPath("ssx3-recomp","ssx3");if(!dir)return __LINE__;
  size_t rootlen=strlen(xdg);while(rootlen>1&&xdg[rootlen-1]=='/')--rootlen;
  if(strncmp(dir,xdg,rootlen)||dir[rootlen]!='/'){SDL_free(dir);return __LINE__;}
- size_t len=strlen(dir);char *path=malloc(len+sizeof "video.conf");if(!path){SDL_free(dir);return __LINE__;}
- memcpy(path,dir,len);memcpy(path+len,"video.conf",sizeof "video.conf");SDL_free(dir);
- int fd=open(path,O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC,0600);free(path);if(fd<0)return __LINE__;
+ SDL_free(dir);
+#endif
  static const char legacy[]="SSX3_VIDEO 10\nwidth 1280\nheight 960\nmode 0\npresentation 0\nrender_width 1280\nrender_height 960\naspect 0\nanisotropy 0\nmip_bias_quarters 0\nbrightness 100\nterrain_detail 0\nantialiasing 0\nrefresh 0\nformat 0\nhash 0\nname \nx 0\ny 0\nbounds_width 0\nbounds_height 0\nordinal 0\nwindow_x 0\nwindow_y 0\nwindow_width 1280\nwindow_height 960\nwindow_positioned 0\n";
- size_t at=0;while(at<sizeof legacy-1){ssize_t n=write(fd,legacy+at,sizeof legacy-1-at);if(n<0&&errno==EINTR)continue;if(n<=0){close(fd);return __LINE__;}at+=(size_t)n;}
- if(close(fd))return __LINE__;
+ ssx3_host_directory root=SSX3_HOST_CLOSED;
+ if(ssx3_host_preference_directory(&root))return __LINE__;
+ int e=ssx3_test_save_write(root,NULL,"video.conf",0,legacy,sizeof legacy-1,SSX3_SAVE_CREATE_NEW);
+ if(ssx3_host_close_handle(root)||e)return __LINE__;
  unsigned loaded=0;if(ssx3_host_video_preferences_load(&q,&loaded)||!loaded||q.physics_hz!=60||q.frame_limit!=60||!ssx3_host_video_preferences_equal(&p,&q))return __LINE__;
  q.quality.terrain_detail=SSX3_HOST_TERRAIN_MAXIMUM;
  q.physics_hz=90;q.frame_limit=400;unsigned committed=0;

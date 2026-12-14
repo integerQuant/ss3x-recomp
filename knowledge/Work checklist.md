@@ -62,9 +62,12 @@ See [native installation](Native%20installation.md) for usage and evidence limit
 - [ ] W6c — Verify format changes, failed writes, underruns, device recovery and music and movie timing on hardware through pause, skip, natural completion and restart.
 - [ ] W7 — **Partial.** Qualify both full builds, lifecycle and monitoring.
 - [x] W7a — Cross-link the standard [Windows title](../ports/xbox/native/README.md#windows-title-and-private-zip), inspect PE imports and stack reserve. Build the Linux title and lifecycle harness.
-- [ ] W7b — **Next.** Port the lifecycle harness and resource sampling. Qualify the combined build and affected Linux paths.
+- [x] W7b — Link the [full lifecycle harness](Windows%20deployment.md#lifecycle-harness) and connect [resource sampling](Windows%20deployment.md#resource-monitoring). Linux and Wine passed four offline modes. Windows Python verified process identity and timeout cleanup.
+- [ ] W7c — **Next.** Compare process, memory and WDDM counters with native Windows tools. Verify physical device ancestry, worker stack limits, scheduling and the full lifecycle on hardware when authorized.
 - [ ] W8 — **Partial.** Qualify a clean Windows install, user flows and safe updates under the [release backlog](Port%20backlog.md#windows-release).
 - [x] W8a — Stage a [private media-free ZIP](Windows%20deployment.md#distribution), verify file digests and check the extracted importer and offline checker under Wine.
+- [x] W8b — Package the optional [diagnostics build](../ports/xbox/native/README.md#windows-lifecycle-diagnostics). Verify its extracted manifest, offline device, executable hash and monitored run under Wine.
+- [ ] W8c — Check native standard-user setup, relocation, dependency failures, read-only installs, update and rollback with disposable user data.
 
 ## Baseline and integration
 

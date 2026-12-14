@@ -129,6 +129,12 @@ its feature bit for present fences and acquired image release.
 On hardware, check driver refusal, DPI, monitor changes, resize, minimize,
 fullscreen rollback, focus, suspend and close during presentation. Verify
 keyboard, mouse, controller identity, mappings, hotplug and rumble.
+The [lifecycle harness](Windows%20deployment.md#lifecycle-harness) resolves
+the SDL interface through Configuration Manager and walks the
+[device parents](https://learn.microsoft.com/en-us/windows/win32/api/cfgmgr32/nf-cfgmgr32-cm_get_parent).
+It rejects SDL virtual devices and software or root-enumerated chains before
+accepting USB or Bluetooth transport under a PCI controller. Check path
+availability for each SDL input driver on hardware.
 
 ## Audio and movies
 

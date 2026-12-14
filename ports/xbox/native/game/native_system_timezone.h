@@ -26,12 +26,4 @@ struct ssx3_native_system_preferences_owner {
 int ssx3_native_system_preferences_decode(struct ssx3_native_system_preferences_owner *,
  const unsigned char *,size_t,uint32_t boot_video_mode,const struct ssx3_native_game_region_service *region,
  const struct ssx3_native_original_preferences_override *);
-/* The file is the actual 256-byte input, selected by the outer process.
- * Native file errors are returned and no data is retained after decode. */
-int ssx3_native_system_preferences_load(struct ssx3_native_system_preferences_owner *,
- const char *path,uint32_t boot_video_mode,const struct ssx3_native_game_region_service *region,
- const struct ssx3_native_original_preferences_override *);
-/* Existing selected native production policy: video 0, audio 0, language 1,
- * logical connector 1. The caller supplies the real settings-file path. */
-int ssx3_native_system_preferences_load_production(struct ssx3_native_system_preferences_owner *,const char *path);
 #endif

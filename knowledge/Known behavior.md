@@ -5,6 +5,24 @@ reversible, including gameplay fixes. Record the original behavior, defect, chan
 and evidence; preserve original inputs and a Git path to revert. Unknown behavior
 still requires investigation before removing its guard.
 
+## Windows lifecycle measurements
+
+The lifecycle harness assumed POSIX file descriptors and Linux controller
+paths. The [host operations](../ports/xbox/native/tests/lifecycle_host.c)
+now retain native directory handles, check input identity across reads and
+close slot files before archival. The former settings file loader duplicated
+the reader and had no other callers. The harness still applies its original
+settings policy through the shared decoder. Six diagnostic format mismatches
+now use the argument widths reported by the Windows compiler.
+
+Under Wine the process CPU reading stayed flat while the harness recorded
+active thread time. Private commit, handle, fault and I/O readings returned
+zeros. The [monitor](Windows%20deployment.md#resource-monitoring) marks these
+unavailable under Wine and samples the initial thread independently.
+Extracted verification recorded advancing thread time. The wrapper also
+resolves sibling modules from its Unicode script directory because isolated
+Windows Python could not find them during the first extracted check.
+
 ## Windows audio and title linkage
 
 The [engine](../ports/xbox/native/game/native_audio_engine.c) used miniaudio

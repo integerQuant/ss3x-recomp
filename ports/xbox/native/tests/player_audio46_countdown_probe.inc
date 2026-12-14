@@ -82,22 +82,17 @@ static int audio46_contact_observe(struct player_speech_fixture *f,struct audio4
 
 static int audio46_countdown_paths(struct player_speech_fixture *f,int restore)
 {
- unsigned char *bytes=NULL;size_t size=0;int e=0;FILE *file=NULL;
+ unsigned char *bytes=NULL;size_t size=0;int e=0;
  if(restore){
   if(!f->original_track||!f->original_track_size)return ENODATA;
   size=f->original_track_size;bytes=malloc(size);if(!bytes)return ENOMEM;
   memcpy(bytes,f->original_track,size);
  }else{
-  const char *name=getenv("SSX3_NATIVE_TEST_THRESHOLD28_PATH");if(!name||!*name)return ENODATA;
-  file=fopen(name,"rb");if(!file)return errno?errno:EIO;
-  if(fseek(file,0,SEEK_END)){e=EIO;goto done;}
-  long n=ftell(file);if(n<=0||fseek(file,0,SEEK_SET)){e=EIO;goto done;}
-  size=(size_t)n;bytes=malloc(size);if(!bytes){e=ENOMEM;goto done;}
-  if(fread(bytes,1,size,file)!=size){e=EIO;goto done;}
+  const char *name=ssx3_test_path("SSX3_NATIVE_TEST_THRESHOLD28_PATH");if(!name||!*name)return ENODATA;
+  void *data=NULL;e=ssx3_test_input_file(name,1,SIZE_MAX,&data,&size);bytes=data;
  }
- e=ssx3_ai_paths_replace(&f->game.process->ai_paths,f->game.players,&f->game.process->player,&bytes,size);
-done:
- free(bytes);if(file&&fclose(file)&&!e)e=EIO;
+ if(!e)e=ssx3_ai_paths_replace(&f->game.process->ai_paths,f->game.players,&f->game.process->player,&bytes,size);
+ free(bytes);
  return e;
 }
 

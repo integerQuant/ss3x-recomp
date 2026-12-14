@@ -126,11 +126,9 @@ if(BUILD_TESTING)
   set(_native_tests "${CMAKE_CURRENT_LIST_DIR}/../native/tests")
   ssx3_title_executable(ssx3_native_audio_test "${_native_tests}/test_audio_device.c")
   set_target_properties(ssx3_native_audio_test PROPERTIES EXCLUDE_FROM_ALL TRUE)
-  if(WIN32)
-    return()
-  endif()
-  add_executable(ssx3_native_lifecycle_test
-    "${_native_tests}/renderer_process.c" "${_native_tests}/test_video_preferences.c" "${_native_tests}/test_save_device.c"
+  ssx3_title_executable(ssx3_native_lifecycle_test "${_native_tests}/renderer_process.c")
+  target_sources(ssx3_native_lifecycle_test PRIVATE
+    "${_native_tests}/lifecycle_host.c" "${_native_tests}/test_video_preferences.c" "${_native_tests}/test_save_device.c"
     "${_native_tests}/test_movie_audio.c" "${_native_tests}/test_sequence_audio.c"
     "${_native_tests}/test_grid_setting.c" "${_native_tests}/test_grid_stream.c" "${_native_tests}/test_script_scope.c" "${_native_tests}/test_player_world.c" "${_native_tests}/test_player_wake.c"
     "${_native_tests}/test_pose_snapshot.c" "${_native_tests}/test_morph_snapshot.c" "${_native_tests}/test_contact_order.c"
@@ -145,9 +143,10 @@ if(BUILD_TESTING)
     "${_native_tests}/test_grid_metadata_complete.c"
     "${_native_tests}/test_grid_property.c" "${_native_tests}/test_group_audio.c" "${_native_tests}/test_bank_loop.c" "${_native_tests}/test_fe_bonus.c" "${_native_tests}/test_fe_profile.c" "${_native_tests}/test_fe_save_load.c" "${_native_tests}/test_fe_lodge.c" "${_native_tests}/test_character_actor.c" "${_native_tests}/test_animation_source.c" "${_native_tests}/test_exact_menu_influences.c"
     "${_native_tests}/test_fe_character_setup.c" "${_native_tests}/test_fe_game_options.c" "${_native_tests}/test_fe_hud_options.c" "${_native_tests}/test_fe_sound_options.c" "${_native_tests}/test_fe_controller_options.c" "${_native_tests}/test_fe_credits.c" "${_native_tests}/test_fe_audio_menus.c" "${_native_tests}/test_fe_rider_bio.c" "${_native_tests}/test_fe_rider_uber.c" "${_native_tests}/test_fe_equipment.c" "${_native_tests}/test_fe_event_select.c" "${_native_tests}/test_fe_bragging.c" "${_native_tests}/test_fe_rewards.c" "${_native_tests}/test_alt_frontend.c" "${_native_tests}/test_loading_frontend.c" "${_native_tests}/test_derived_particle.c")
-  target_link_libraries(ssx3_native_lifecycle_test PRIVATE ssx3_native_game ssx3_native_display
-    ssx3_native_title_options ssx3_vulkan_backend ssx3_native_audio_engine m ${CMAKE_DL_LIBS})
-  target_link_options(ssx3_native_lifecycle_test PRIVATE -Wl,--gc-sections)
+  if(WIN32)
+    target_compile_options(ssx3_native_lifecycle_test PRIVATE "-fmacro-prefix-map=${CMAKE_SOURCE_DIR}/=")
+    target_link_libraries(ssx3_native_lifecycle_test PRIVATE cfgmgr32)
+  endif()
   # The reused fixture consumes private original media supplied by the caller.
   # No alternate game startup or game data is installed with this test.
 endif()

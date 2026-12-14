@@ -39,13 +39,12 @@
 static int player_bam40_load_file(struct ssx3_grid_world *w,struct ssx3_grid_world_load *load,
  size_t group,unsigned kind,unsigned selector,const char *dir,int required)
 {
- char name[512];snprintf(name,sizeof name,"%s/%u-%08x.bin",dir,kind,selector);
- FILE *f=fopen(name,"rb");if(!f)return required?ENOENT:0;
- if(fseek(f,0,SEEK_END)){fclose(f);return EIO;}long n=ftell(f);
- if(n<0||fseek(f,0,SEEK_SET)){fclose(f);return EIO;}
- void *bytes=malloc((size_t)n? (size_t)n:1);if(!bytes){fclose(f);return ENOMEM;}
- if(fread(bytes,1,(size_t)n,f)!=(size_t)n){free(bytes);fclose(f);return EIO;}
- fclose(f);int ok=ssx3_grid_world_load(w,load,group,kind,selector,bytes,(size_t)n,0);free(bytes);
+ char name[512];int length=snprintf(name,sizeof name,"%s/%u-%08x.bin",dir,kind,selector);
+ if(length<0||(size_t)length>=sizeof name)return ENAMETOOLONG;
+ void *bytes=NULL;size_t n=0;
+ int e=ssx3_test_input_file(name,0,SIZE_MAX,&bytes,&n);
+ if(e)return e==ENOENT&&!required?0:e;
+ int ok=ssx3_grid_world_load(w,load,group,kind,selector,bytes,(size_t)n,0);free(bytes);
  if(!ok)fprintf(stderr,"Player resource load group=%zu kind=%u selector=%08x record12_error=%d record16_error=%d\n",
   group,kind,selector,load->record12_error,load->record16_error);
  return ok?0:EIO;

@@ -209,6 +209,37 @@ with the same DLLs and a private disc or package argument. It opens portable
 data, observes actual submissions and playback, closes and repeats. It does
 not start gameplay. Linux uses the same target with the patched Pulse backend.
 
+## Windows lifecycle diagnostics
+
+Use the [full build](#windows-title-and-private-zip) with testing enabled.
+The lifecycle target links the same game objects, host services, WASAPI
+and Vulkan as the title. The [Windows harness](tests/renderer_process.c)
+also links Configuration Manager for controller identity. The harness is
+excluded from the standard ZIP. For a separate private diagnostics build,
+set `DIAGNOSTICS_ZIP` to a fresh external file.
+
+```sh
+python3 ports/xbox/scripts/validate_native.py --name unique-lifecycle-build \
+  --target ssx3_native_lifecycle_test --build-only
+python3 ports/xbox/scripts/validate_native.py --name unique-diagnostics-zip \
+  --target ssx3_native_lifecycle_test --no-build --no-resource-sampling -- \
+  python3 ports/xbox/scripts/windows_package.py --diagnostics \
+  --build "$SSX3_NATIVE_BUILD_DIR" --ffmpeg-archive "$FFMPEG_ARCHIVE" --output "$DIAGNOSTICS_ZIP"
+```
+
+See the [extracted instructions](windows-diagnostics.txt) for the offline
+device check and Windows Python invocation. `--installed` resolves the
+executable beside the packaged scripts directory, hashes it, and passes
+the arguments after `--` directly to it. It skips building and preparation.
+The default executable is the lifecycle harness. Reserve `--target ssx3_native_title`
+for authorized title runs. Keep results private.
+
+The Windows local storage and video checks each require a fresh portable
+root and a media path. Linux retains the XDG checks. On either platform,
+`--replay-storage-only DIR` requires an existing empty disposable directory.
+It leaves its records there for inspection. The full renderer fixture still
+requires its separate private inputs and authorization for a window.
+
 ## Shared validation
 
 Implement and review the complete native contract, real initialization, required
@@ -226,8 +257,11 @@ Set `SSX3_NATIVE_BUILD_DIR`, `SSX3_NATIVE_REPORTS_DIR` and
 `SSX3_NATIVE_VALIDATION_LOCK` in local configuration when reusing external locations.
 Defaults are `.local/build/NativeDebug`, `.local/reports` and
 `.local/locks/native-validation.lock`. All sessions sharing a build use one lock.
-The wrapper builds and identifies the lifecycle harness; a harness receipt does
-not identify or qualify the title executable.
+The wrapper defaults to the lifecycle harness. Each receipt identifies only
+the selected executable. For title and lifecycle runs it writes a
+[resource log](../../../knowledge/Windows%20deployment.md#resource-monitoring)
+unless `--no-resource-sampling` is supplied. Run the selected binary directly
+for measurements. An intervening script has a different process identity.
 
 `--prepare-json` accepts an argument array for reviewed integration under the same
 lock. It must not take another lock or build/run independently. `--no-build` labels

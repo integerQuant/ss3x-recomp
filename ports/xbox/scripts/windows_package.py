@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PROGRAMS = {'ssx3_native_title.exe', 'ssx3_check.exe', 'ssx3_import.exe'}
 LIBRARIES = {'SDL2.dll', 'avcodec-63.dll', 'avutil-61.dll'}
 SYSTEM = {name + '.dll' for name in (
-    'advapi32', 'avrt', 'bcrypt', 'crypt32', 'gdi32', 'imm32', 'kernel32', 'msvcrt',
+    'advapi32', 'avrt', 'bcrypt', 'cfgmgr32', 'crypt32', 'gdi32', 'imm32', 'kernel32', 'msvcrt',
     'ole32', 'oleaut32', 'setupapi', 'shell32', 'user32', 'version', 'vulkan-1', 'winmm', 'ws2_32')}
 NOTICES = (
     'crt/COPYING', 'crt/COPYING.MinGW-w64-runtime.txt', 'crt/COPYING.MinGW-w64.txt',
@@ -41,7 +41,7 @@ def inspect_binary(path):
     return imports
 
 
-def package(build, output, archive):
+def package(build, output, archive, diagnostics=False):
     if output.exists() or output.suffix.lower() != '.zip':
         raise ValueError('Choose a new .zip file')
     cache = dict(re.findall(r'^([A-Za-z0-9_]+):\w+=(.*)$', (build / 'CMakeCache.txt').read_text(), re.M))
@@ -66,6 +66,15 @@ def package(build, output, archive):
             files['SSX3.exe' if path.name == 'ssx3_native_title.exe' else path.name] = path
         if not {name.lower() for name in LIBRARIES} <= used:
             raise ValueError('Unused runtime DLL')
+        if diagnostics:
+            name = 'ssx3_native_lifecycle_test.exe'
+            harness = stage / name
+            subprocess.run([cache['CMAKE_STRIP'], '-o', harness, build / 'ports/xbox' / name], check=True)
+            inspect_binary(harness)
+            files[name] = harness
+            files['DIAGNOSTICS.txt'] = ROOT / 'native/windows-diagnostics.txt'
+            for source in ('validate_native.py', 'windows_validation.py', 'native_resources.py', 'windows_resources.py'):
+                files['scripts/' + source] = ROOT / 'scripts' / source
         files['README.txt'] = ROOT / 'native/windows-README.txt'
         for name in ('LICENSE', 'THIRD_PARTY.md', 'licenses/dsp56300.txt', 'dependencies.lock.json',
                      'scripts/windows_movie.py'):
@@ -105,5 +114,6 @@ if __name__ == '__main__':
     parser.add_argument('--build', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--ffmpeg-archive', type=Path, required=True)
+    parser.add_argument('--diagnostics', action='store_true')
     args = parser.parse_args()
-    package(args.build.resolve(), args.output, args.ffmpeg_archive)
+    package(args.build.resolve(), args.output, args.ffmpeg_archive, args.diagnostics)

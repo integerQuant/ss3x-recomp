@@ -1,3 +1,4 @@
+#include "lifecycle_host.h"
 #include "native_fe_character_select.h"
 /* Joined frontend fixture: real saved profile, UI, file worker and GPU owners. */
 #include "native_fe_profile_context.h"
@@ -22,12 +23,10 @@
 #include "native_renderer_owner.h"
 #include "native_renderer_frame.h"
 #include <errno.h>
-#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-#include <unistd.h>
 
 struct profile_draw_driver {
  struct ssx3_fe_ui_context fe;
@@ -76,7 +75,7 @@ static int popup_select_first(struct ssx3_native_first_state *s,struct ssx3_ui_c
  return ETIMEDOUT;
 }
 static int write_profile(struct ssx3_native_first_state *s,struct ssx3_native_save_manager *m,
- const uint16_t *name,unsigned player,struct ssx3_native_save_creation *creation,int *created,int *raw_write)
+ const uint16_t *name,unsigned player,struct ssx3_native_save_creation *creation,int *raw_write)
 {
  int e=ssx3_native_save_creation_begin(creation,s->process->files,m->device,name,SSX3_SAVE_MANAGER_PROFILE);
  if(e)return e;int done=0;
@@ -86,7 +85,6 @@ static int write_profile(struct ssx3_native_first_state *s,struct ssx3_native_sa
   if(!done&&(e=pause_tick()))return e;
  }
  if(!done)return ETIMEDOUT;
- *created=creation->created;
  if(creation->result.native_error||creation->result.short_io)return creation->result.native_error?creation->result.native_error:EIO;
  e=ssx3_native_save_creation_close(creation);if(e)return e;
  const void *bytes=NULL;size_t size=0;int error=0;
@@ -116,17 +114,16 @@ int ssx3_test_fe_profile(struct ssx3_native_first_state *s,struct ssx3_command_b
     !mask||mask>8||(mask&(mask-1)))return EINVAL;
  if(s->process->save_context||s->process->save_manager||s->process->save_device)return EBUSY;
  static const unsigned char key[16]={0x73,0x61,0x76,0x65,0x2d,0x66,0x69,0x78,0x74,0x75,0x72,0x65,0x2d,0x30,0x30,0x31};
- char directory[]="/tmp/ssx3-profile-ui-XXXXXX";int fd=-1,error=0,created=0,raw_write=0;
- int old_fd=s->process->save_dir_fd;const unsigned char *old_key=s->process->save_signature_key;
+ struct ssx3_test_temp temp={0};int error=0,raw_write=0;
+ ssx3_host_directory old_fd=s->process->save_dir_fd;const unsigned char *old_key=s->process->save_signature_key;
  size_t old_key_bytes=s->process->save_signature_key_bytes;
  const char *stage="temporary save owner";struct ssx3_ui_context *ui=NULL;
  struct ssx3_fe_character_select *caller=NULL;
  struct profile_draw_driver driver={0};
  struct ssx3_ui_engine draw_engine;ssx3_ui_engine_construct(&draw_engine);
  struct ssx3_native_save_creation creation={0};uint16_t name[260]={0};
- if(!mkdtemp(directory)){error=errno;goto done;}
- fd=open(directory,O_RDONLY|O_DIRECTORY|O_CLOEXEC);if(fd<0){error=errno;goto done;}
- s->process->save_dir_fd=fd;s->process->save_signature_key=key;s->process->save_signature_key_bytes=sizeof key;
+ error=ssx3_test_temp_open(&temp);if(error)goto done;
+ s->process->save_dir_fd=temp.root;s->process->save_signature_key=key;s->process->save_signature_key_bytes=sizeof key;
  stage="actual character/profile successor";
  if(!ssx3_fe_character_select_construct(&caller,s,0,&error))goto done;
  int8_t controller=0;for(uint8_t bits=mask;!(bits&1u);bits>>=1)++controller;
@@ -136,7 +133,7 @@ int ssx3_test_fe_profile(struct ssx3_native_first_state *s,struct ssx3_command_b
  struct ssx3_save_context_base *base=(void *)ui;struct ssx3_native_save_manager *m=base->manager;
  stage="real profile creation";
  if(m->kind!=SSX3_SAVE_MANAGER_PROFILE){error=EINVAL;goto done;}
- memcpy(name,m->name,sizeof name);error=write_profile(s,m,name,m->profile,&creation,&created,&raw_write);if(error)goto done;
+ memcpy(name,m->name,sizeof name);error=write_profile(s,m,name,m->profile,&creation,&raw_write);if(error)goto done;
  if(!ui->registered){error=EINVAL;goto done;}
  stage="real profile screen";if(!ui->ops->activate(ui,&error))goto done;
  for(unsigned i=1;i<=6;i++){
@@ -209,7 +206,6 @@ done:
  if(creation.phase){int done=0;int e=ssx3_native_save_creation_cancel(&creation);
   for(unsigned i=0;!e&&!done&&i<10000;i++){int pump=0;if(!ssx3_native_file_pump_actor(s->process->files,&pump)){e=pump?pump:EIO;break;}
    e=ssx3_native_save_creation_update(&creation,&done);if(!done&&!e)e=pause_tick();}
-  if(done&&creation.created)created=1;
   if(!e&&done)e=ssx3_native_save_creation_close(&creation);if(e||!done){fprintf(stderr,"profile fixture retained creation: %d\n",e);_Exit(1);}}
  if(raw_write&&s->profile_context){
   struct ssx3_save_context_base *base=(void *)ssx3_fe_profile_context_ui(s->profile_context);
@@ -232,13 +228,6 @@ done:
    if(!ssx3_native_first_state_destroy_context(s,child)){fprintf(stderr,"profile fixture retained popup\n");_Exit(1);}
   }
   if(!ssx3_native_first_state_destroy_context(s,profile)){fprintf(stderr,"profile fixture retained context\n");_Exit(1);}}
- if(created&&fd>=0){char dir[13];ssx3_native_save_directory_name(name,dir);
-  int child=openat(fd,dir,O_RDONLY|O_DIRECTORY|O_CLOEXEC);
-  if(child>=0){const char *files[]={"Data.ssx","SaveImage.xbx","SaveMeta.xbx"};
-   for(unsigned i=0;i<3;i++)if(unlinkat(child,files[i],0)&&errno!=ENOENT&&!error)error=errno;
-   close(child);if(unlinkat(fd,dir,AT_REMOVEDIR)&&!error)error=errno;}
-  else if(errno!=ENOENT&&!error)error=errno;
- }
  if(s->character_select){
   struct ssx3_ui_context *back=ssx3_fe_character_select_context(s->character_select);
   if(back&&!ssx3_native_first_state_destroy_context(s,back)){fprintf(stderr,"profile fixture retained character select\n");_Exit(1);}
@@ -249,6 +238,6 @@ done:
   }
  }
  s->process->save_dir_fd=old_fd;s->process->save_signature_key=old_key;s->process->save_signature_key_bytes=old_key_bytes;
- if(fd>=0)close(fd);if(rmdir(directory)&&errno!=ENOENT&&!error)error=errno;
+ int cleanup=ssx3_test_temp_close(&temp);if(!error)error=cleanup;
  return error;
 }

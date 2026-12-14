@@ -5,12 +5,8 @@
 static int audio46_ambient_records(const char *path,struct ssx3_scene_setting_channels *channels,const struct ssx3_scene_setting_record **a,const struct ssx3_scene_setting_record **b)
 {
  if(!path||!*path||!channels||!a||!b)return EINVAL;
- FILE *file=fopen(path,"rb");if(!file)return errno?errno:ENOENT;
- int e=0;if(fseek(file,0,SEEK_END))e=errno?errno:EIO;long size=e?-1:ftell(file);
- if(!e&&(size<=0||size>8*1024*1024))e=ERANGE;if(!e&&fseek(file,0,SEEK_SET))e=errno?errno:EIO;
- uint8_t *bytes=NULL;if(!e){bytes=malloc((size_t)size);if(!bytes)e=ENOMEM;}
- if(!e&&fread(bytes,1,(size_t)size,file)!=(size_t)size)e=ferror(file)?EIO:ENODATA;
- if(fclose(file)&&!e)e=errno?errno:EIO;
+ void *bytes=NULL;size_t size=0;
+ int e=ssx3_test_input_file(path,1,8*1024*1024,&bytes,&size);
  if(!e&&!ssx3_scene_setting_channels_open(channels,bytes,(size_t)size))e=EINVAL;free(bytes);
  if(e)return e;if(channels->count<=2||!channels->channels[2])return ENODATA;
  const struct ssx3_scene_setting_asset *asset=channels->channels[2];
@@ -34,14 +30,14 @@ static int audio46_ambient_probe(struct player_speech_fixture *f)
  struct ssx3_native_sound_context *s=f->sound;struct ssx3_player *player=NULL;struct ssx3_sound_spatial_value ignored={0};
  struct ssx3_scene_setting_channels records[2]={{0}},scenes[2]={{0}};const struct ssx3_scene_setting_record *entry=NULL,*exit_record=NULL,*marker=NULL;const struct ssx3_scene_setting_record *a=NULL,*b=NULL;
  const char *stage="original records";int first=0,e=0,done=0,changed=0;int32_t oldmode=s->settings.output_mode;uint32_t oldvoice=UINT32_MAX;
- const char *path=getenv("SSX3_NATIVE_TEST_AUDIO46_ALT_RECORD"),*path2=getenv("SSX3_NATIVE_TEST_AUDIO46_ALT_RECORD2");
+ const char *path=ssx3_test_path("SSX3_NATIVE_TEST_AUDIO46_ALT_RECORD"),*path2=ssx3_test_path("SSX3_NATIVE_TEST_AUDIO46_ALT_RECORD2");
  if(!f->game.replay||f->game.replay->state!=11||oldmode==2)return ENODATA;
  e=audio46_scene18_selected(f,&player,&ignored);if(e)return e;
  e=audio46_ambient_records(path,&records[0],&a,&b);if(e)goto done;
  if((!a||!b)&&path2&&*path2){e=audio46_ambient_records(path2,&records[1],&a,&b);if(e)goto done;}
  e=audio46_scene11_record(path,11,1,&scenes[0],&entry);if(e)goto done;
  e=audio46_scene_record(scenes[0].channels[0],-1,0,0,&exit_record);if(e)goto done;
- e=audio46_scene11_record(getenv("SSX3_NATIVE_TEST_AUDIO46_SCENE13_RECORD"),13,3,&scenes[1],&marker);if(e)goto done;
+ e=audio46_scene11_record(ssx3_test_path("SSX3_NATIVE_TEST_AUDIO46_SCENE13_RECORD"),13,3,&scenes[1],&marker);if(e)goto done;
  if(!a||!b||a!=&records[0].channels[2]->records[0]||!records[1].channels||
     b!=&records[1].channels[2]->records[0]){e=ENODATA;goto done;}
  double deadline=active_draw_time()+20.0;
