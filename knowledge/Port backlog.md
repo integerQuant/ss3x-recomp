@@ -24,6 +24,7 @@ full event loop. Follow the complete native contract when that happens.
 - [ ] D12 — **Partial:** native tasks, timers and callbacks with original synchronization, cancellation and per-thread FP setup.
 - [ ] D13 — **Blocked, circuit branch only:** establish authentic multiplayer-circuit screen/actions and a circuit-choice producer for remaining frontend coverage. None was recovered from the supplied build; preserve admission guards. This does not establish a blocker for normal T1 title entry. [Frontend selection](Frontend%20selection.md) records the boundary.
 - [ ] D14 — Qualify the [draw, timing and audio repairs](Implementation%20gaps.md#failure-paths-and-timing) through the full renderer, menus and World transitions. Qualify [numbered saves](Known%20behavior.md#numbered-replay-saves) through the menu and protect existing slots during interrupted replacement.
+- [ ] D15 — Extend [save capacity and recovery](Implementation%20gaps.md#free-space-and-save-recovery) checks to settings and profiles, including failed backup rotation, cancellation and retry. See R6c and E6b in the [checklist](Work%20checklist.md).
 
 Concrete defects stay in the relevant system note. Keep raw source analysis,
 receipt filenames and machine paths in ignored local context.

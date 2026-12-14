@@ -470,19 +470,21 @@ Xbox and native file versions 1 through 3 retain 512 KiB payloads. The
 [native encoder](../ports/xbox/native/game/native_replay_file.c) keeps version 3
 when the packed data fits. Version 4 preserves the native frame layout and uses
 the exact encoded length above 512 KiB. The owner considers 2–6 MiB reasonable.
-The encoder limits payloads to 8 MiB for allocation safety. A 20-byte signature
-follows the payload. Earlier padded version 4 lengths remain readable with
+The encoder limits payloads to 8 MiB for allocation safety. Legacy storage adds a 20-byte
+signature. [Native storage](Native%20installation.md#settings-and-saves) adds
+a checksum of the same size. Earlier padded version 4 lengths remain readable with
 valid zero padding. The aggregate expansion limit is 32 MiB. Frame and input
 record limits are unchanged.
 
 The save manager captures before overwrite, retains the [numbered save
 name](Known%20behavior.md#numbered-replay-saves) and checks the selected entry
-again before crediting its space. On load the inspected size determines the signature
+again before crediting its space. On load the inspected size determines the footer
 offset and the size of the borrowed buffer. Extended files require a complete
-signed read and valid header and checksums before applying the leading state.
+read, valid footer, header and checksums before applying the leading state.
 The original path retains early prefix handling. File publication still owns
-dictionary import and validation. The device retains the existing delete and
-replace sequence, so an interrupted overwrite can lose the previous slot.
+dictionary import and validation. Legacy signed storage deletes the existing
+slot before replacement, so interruption can lose it. Native storage stages
+same-name replacements and can need [more free space than the manager checks](Implementation%20gaps.md#free-space-and-save-recovery).
 
 Title and lifecycle builds passed. The CPU storage check covered size boundaries,
 checksum rejection, buffer reuse, previous padding and signed device transfers

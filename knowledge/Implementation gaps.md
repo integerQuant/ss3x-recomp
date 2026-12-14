@@ -101,6 +101,29 @@ The component checks do not establish its cause.
 [Numbered Replay saves](Known%20behavior.md#numbered-replay-saves) passed
 isolated storage checks. Menu overwrite and interrupted replacement remain open.
 
+## Free space and save recovery
+
+Source review identified two capacity errors and one missing menu action.
+None has been reproduced in a running title.
+
+- **Replay overwrite.** For an extended Replay, the [save manager](../ports/xbox/native/game/native_save_manager.c)
+  deducts the existing slot from the required space. The native [device](../ports/xbox/native/game/native_save_device.c)
+  keeps that slot while it writes the replacement. With backups enabled,
+  [publication](../ports/xbox/native/game/native_save_storage.c) also copies
+  the old payload before rotating backups. Replacing a 4 MiB Replay with
+  another of equal size passes the size comparison with zero free blocks.
+  The write can then fail for lack of space. The old payload remains in place
+  if staging or the backup copy fails.
+- **Large volumes.** The manager stores the available 16 KiB block count in
+  a signed 32-bit field. Exactly 32 TiB free becomes a negative count and
+  64 TiB becomes zero. Autoload can report insufficient space on either
+  volume when a save is missing.
+- **Free More Blocks.** On a shortage at startup, Xbox passes the required
+  block count to the Dashboard when the player chooses this option.
+  [Autoload](../ports/xbox/native/game/native_autoload_context.c) shows both
+  original choices and records the request, then returns `ENOTSUP`. No host
+  code handles it. **Continue Without Saving** has a separate path.
+
 ## Shipped World records
 
 All 164 groups in `bam.big` decoded to their declared record counts with no

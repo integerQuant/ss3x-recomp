@@ -55,6 +55,7 @@ Details: [Replay](Replay.md), [contract](Replay%20contract.md), [actor coverage]
 - [ ] R6 — **Partial:** two recorded 92-actor lifetimes retain scoped restore evidence; full UI/file, signed save/load, gameplay and host-close variants remain unqualified.
 - [x] R6a — Bind [numbered Replay saves](Known%20behavior.md#numbered-replay-saves) to the same folder through signed transfer. Both builds and isolated storage checks passed.
 - [ ] R6b — Qualify the real menu, icon, overwrite, cancellation and reload with disposable saves. Preserve genuine saves and investigate interrupted replacement.
+- [ ] R6c — **Open.** Account for [replacement and backup space](Implementation%20gaps.md#free-space-and-save-recovery) before writing a Replay. Check low-space refusal and recovery with backups enabled and disabled.
 
 ## 2. Normal title entry and rider runtime
 
@@ -204,6 +205,7 @@ Static findings are labeled separately; neither establishes runtime restart or f
 - [ ] E6 — **Partial:** real save/load and file/signing failures through game/frontend callers, preserving actual saves.
 - [ ] E6a — **Partial:** Autoload uses the original shared save-context draw and real disconnect overlay, preserving foreign-game guards. Source-reviewed and production-title compiled; runtime acceptance open.
 - [x] E6a1 — Autoload delegates its inherited draw to the existing owned save-context callback; original draw contract reviewed and production-title compiled. No gameplay Autoload constructor or runtime acceptance is added.
+- [ ] E6b — **Open.** Preserve large host free-space counts and handle [Free More Blocks](Implementation%20gaps.md#free-space-and-save-recovery) through a native action. Check both choices and return from the dialog.
 - [ ] E7 — **Deferred:** physical-controller delivery; software-input evidence remains separately scoped.
 - [ ] E8 — **Open:** full event/results/save/load/return loop, failures, cancellation and reentry.
 
