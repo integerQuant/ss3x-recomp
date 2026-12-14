@@ -113,7 +113,7 @@ The [implementation gap audit](Implementation%20gaps.md) distinguishes native co
 - [x] ORG4 — Move game files into [subsystem directories](Architecture.md#code-map) and drop the redundant filename prefix. Keep [naming guidance](../repository-layout.md#source-names) and the Windows handoff current.
 - [x] ORG5 — Consolidate the [root build](../build.md), sources, tests, scripts and packaging. Nest the vault under docs and update the [Windows handoff](../next-agent-handoff.md#windows-deployment).
 - [x] ORG6 — Organize [platform and subsystem paths](Architecture.md#code-map) and verify the [combined Linux build](Work%20checklist.md#baseline-and-integration). The 69 shaders and generated header matched.
-- [ ] ORG7 — Review profile configuration and Replay scanning in [game services](../../src/game/services/game/game_services.c) separately from course restart and cancellation in [state transitions](../../src/game/gameplay/states/state_transition.c). Preserve the original dispatch order and ownership across retries.
+- [x] ORG7 — Separate profile and Replay services, course restart and lifecycle checks. See [ownership](Architecture.md#code-map) and [build verification](Work%20checklist.md#baseline-and-integration).
 - [x] ORG8 — Group [system notes](Home.md) in the vault and split graphics, timing, Replay and behavior references. Keep the existing scope and evidence with each section.
 - [x] ORG9 — Group the remaining 982 files under scene, rendering, physics, grid, services and scripts. See the [source map](Architecture.md#code-map).
 

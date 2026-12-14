@@ -99,7 +99,11 @@ No game launch, harness execution or Windows qualification.
   Both platform lists kept the order of 1,039 game sources. All 69 shaders and
   the generated header matched. Loaded sections changed in the title, audio
   test and lifecycle harness. Runtime behavior and Windows builds remain unverified.
-- [ ] B0o — Separate game services, course restart and lifecycle checks without changing dispatch order or retries.
+- [x] B0o — Separate profile and Replay operations, course restart and lifecycle checks.
+  The [source map](Architecture.md#code-map) identifies the owners. Function bodies
+  matched after accounting for the private helper names and linkage. Both platform
+  lists selected 1,042 game sources in order. The Linux title, audio test and
+  lifecycle harness linked. No runtime or Windows qualification.
 - [ ] B0p — Add source-only build, test and documentation checks for pull requests.
 
 - [x] B1 — Canonical runtime, harness and tooling preserved in Git.

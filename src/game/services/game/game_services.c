@@ -1,6 +1,6 @@
 #include "replay/replay_file.h"
 #include "player/manager/selection.h"
-#include "services/game/game_services.h"
+#include "services/game/game_services_internal.h"
 #include "services/modes/game_mode.h"
 #include "services/process/game_process_context.h"
 #include "services/process/system_manager.h"
@@ -20,7 +20,6 @@
 #include "player/manager/manager.h"
 #include "replay/replay_owner.h"
 #include "replay/replay_frames.h"
-#include "scripts/world/replay.h"
 #include "scripts/world/process.h"
 #include "gameplay/world/world.h"
 #include "services/modes/mode_result_service.h"
@@ -37,38 +36,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-/* The original service objects' common mutable member is permission to store
- * their live game values. Their data lives in the actual process owners below,
- * not an address arena or a copied representation of their vtables. */
-struct service { unsigned char writable; };
-struct award_service {struct service common;struct ssx3_mode_award_words words;};
-struct kind10_service {struct service common;int32_t flag8;unsigned flag8_initialized;};
-struct provider {
- struct ssx3_game_configuration *configuration;
- struct ssx3_character_process *characters;
-};
-struct ssx3_game_services_owner {
- pthread_t source_thread;
- struct ssx3_native_execution_manager **execution_slot;
- struct ssx3_native_file_channel *files;
- const int *live_priority;
- struct ssx3_native_game_process_context *process;
- struct ssx3_game_mode_process *mode;
- struct ssx3_game_configuration *configuration;
- struct ssx3_game_services_data *data;
- struct ssx3_bolt_catalog catalog;
- struct ssx3_character_process *characters;
- const struct ssx3_game_score_defaults *score_defaults;
- const struct ssx3_map_texture_catalog *map_catalog;
- struct ssx3_game_score_entry scores[26][5];
- struct service *services[14];
- struct provider *providers[3],*current;
- unsigned constructing,ready,active_calls,closing,state_load_loan;const void *replay_file_borrower;
- struct ssx3_game_save_stream *declined_stream;
- struct ssx3_native_file_result file_failure;
- int error;
-};
 
 int ssx3_game_services_restore_settings(struct ssx3_game_services_owner *owner,
  const void *bytes,size_t length,int *accepted,int *error)
@@ -267,7 +234,7 @@ static int initialize(struct ssx3_game_services_owner *owner)
   owner->services[library_writable[i]]->writable=1;
  owner->constructing=0;owner->ready=1;return 1;
 }
-static int ensure_source(struct ssx3_game_services_owner *owner)
+int ssx3_game_services_ensure_source(struct ssx3_game_services_owner *owner)
 {return initialize(owner);}
 
 /* 58AB0 follows the actual catalog parent identifiers in the record's mode. */
@@ -399,27 +366,18 @@ int ssx3_game_services_bind_execution(struct ssx3_game_services_owner *owner,
  if(owner->execution_slot&&owner->execution_slot!=slot)return EBUSY;
  owner->execution_slot=slot;return 0;
 }
-struct services_call {
- struct ssx3_game_services_owner *owner;
- struct ssx3_game_configuration **configuration;
- struct ssx3_character_process **characters;
- int result,native_error;
- int32_t mode_value;int32_t *flag8_value;int *game_result,*kind0_present;
- uint8_t *playback;
- const char *track_text;
-};
-static void finish_service_call(struct services_call *call)
+void ssx3_game_services_finish_call(struct services_call *call)
 {
  if(!call->result)call->native_error=call->owner->closing?EBUSY:
   call->owner->error?call->owner->error:EIO;
  --call->owner->active_calls;
 }
 static void ensure_on_source(void *context)
-{struct services_call *call=context;++call->owner->active_calls;call->result=ensure_source(call->owner);finish_service_call(call);}
+{struct services_call *call=context;++call->owner->active_calls;call->result=ssx3_game_services_ensure_source(call->owner);ssx3_game_services_finish_call(call);}
 static void configuration_on_source(void *context)
-{struct services_call *call=context;++call->owner->active_calls;call->result=configuration_source(call->owner,call->configuration);finish_service_call(call);}
+{struct services_call *call=context;++call->owner->active_calls;call->result=configuration_source(call->owner,call->configuration);ssx3_game_services_finish_call(call);}
 static void characters_on_source(void *context)
-{struct services_call *call=context;++call->owner->active_calls;call->result=characters_source(call->owner,call->characters);finish_service_call(call);}
+{struct services_call *call=context;++call->owner->active_calls;call->result=characters_source(call->owner,call->characters);ssx3_game_services_finish_call(call);}
 /* 57D2F/4BD20(1)/4BB70, followed by 51040 and conditional 51000.
  * These existing getters read the current kind-1 snapshot at the supplied
  * source player index, rather than the separate active-selection mapping. */
@@ -440,7 +398,7 @@ static void equipment_prepare_on_source(void *context)
 {
  struct services_call *call=context;struct ssx3_game_services_owner *owner=call->owner;
  ++owner->active_calls;
- if(!initialize(owner)){finish_service_call(call);return;}
+ if(!initialize(owner)){ssx3_game_services_finish_call(call);return;}
  if(!owner->current||!owner->services[9]||!owner->current->characters){
   call->native_error=ENODATA;--owner->active_calls;return;
  }
@@ -457,9 +415,9 @@ static void equipment_prepare_on_source(void *context)
 static void kind0_present_on_source(void *context)
 {
  struct services_call *call=context;struct ssx3_game_services_owner *owner=call->owner;
- ++owner->active_calls;call->result=ensure_source(owner);
+ ++owner->active_calls;call->result=ssx3_game_services_ensure_source(owner);
  if(call->result)*call->kind0_present=owner->current&&owner->services[0];
- finish_service_call(call);
+ ssx3_game_services_finish_call(call);
 }
 /* 4BBD0 calls the outgoing provider's +8 before publishing the new
  * provider, then its +C. Lists reflect each actual ordered byte store. */
@@ -478,7 +436,7 @@ static void select_provider_on_source(void *context)
 {
  struct services_call *call=context;struct ssx3_game_services_owner *owner=call->owner;
  ++owner->active_calls;
- if(!initialize(owner)){finish_service_call(call);return;}
+ if(!initialize(owner)){ssx3_game_services_finish_call(call);return;}
  unsigned selected=(unsigned)call->mode_value,old=0;
  while(old<3&&owner->providers[old]!=owner->current)++old;
  if(selected>=3||old>=3){call->native_error=EINVAL;--owner->active_calls;return;}
@@ -493,9 +451,9 @@ static void override_track_on_source(void *context)
   call->native_error=ssx3_game_mode_set_track(owner->mode,call->track_text);
   call->result=call->native_error==0;
   --owner->active_calls;
- }else finish_service_call(call);
+ }else ssx3_game_services_finish_call(call);
 }
-static int invoke_service(struct services_call *call,void (*operation)(void *),int *error)
+int ssx3_game_services_invoke(struct services_call *call,void (*operation)(void *),int *error)
 {
  if(!error)return 0;*error=0;
  struct ssx3_game_services_owner *owner=call->owner;if(!owner){*error=EINVAL;return 0;}
@@ -510,7 +468,7 @@ static void course_descriptor_on_source(void *context)
 {
  struct course_descriptor_call *call=context;struct ssx3_game_services_owner *owner=call->base.owner;
  ++owner->active_calls;
- if(!initialize(owner)){finish_service_call(&call->base);return;}
+ if(!initialize(owner)){ssx3_game_services_finish_call(&call->base);return;}
  if(!owner->current||!owner->services[10]){call->base.native_error=ENODATA;--owner->active_calls;return;}
  unsigned i=0;while(i<22&&owner->map_catalog->maps[i].key!=call->key)++i;
  if(call->count){uint32_t bits=i<22?owner->map_catalog->maps[i].tail[0]:0;memcpy(call->count,&bits,4);}
@@ -520,18 +478,18 @@ static void course_descriptor_on_source(void *context)
 int ssx3_game_services_course_count(struct ssx3_game_services_owner *owner,int32_t key,int32_t *out)
 {
  if(!out)return EINVAL;int error=0;struct course_descriptor_call call={.base={.owner=owner},.key=key,.count=out};
- return invoke_service(&call.base,course_descriptor_on_source,&error)?0:error;
+ return ssx3_game_services_invoke(&call.base,course_descriptor_on_source,&error)?0:error;
 }
 int ssx3_game_services_course_descriptor(struct ssx3_game_services_owner *owner,int32_t key,struct ssx3_course_descriptor *out)
 {
  if(!out)return EINVAL;int error=0;struct course_descriptor_call call={.base={.owner=owner},.key=key,.descriptor=out};
- return invoke_service(&call.base,course_descriptor_on_source,&error)?0:error;
+ return ssx3_game_services_invoke(&call.base,course_descriptor_on_source,&error)?0:error;
 }
 static void kind10_flag8_set_on_source(void *context)
 {
  struct services_call *call=context;struct ssx3_game_services_owner *owner=call->owner;
  ++owner->active_calls;
- if(!initialize(owner)){finish_service_call(call);return;}
+ if(!initialize(owner)){ssx3_game_services_finish_call(call);return;}
  if(!owner->current||!owner->services[10]){call->native_error=ENODATA;--owner->active_calls;return;}
  struct kind10_service *profile=(struct kind10_service *)owner->services[10];
  profile->flag8=call->mode_value;profile->flag8_initialized=1;
@@ -541,7 +499,7 @@ static void kind10_flag8_get_on_source(void *context)
 {
  struct services_call *call=context;struct ssx3_game_services_owner *owner=call->owner;
  ++owner->active_calls;
- if(!initialize(owner)){finish_service_call(call);return;}
+ if(!initialize(owner)){ssx3_game_services_finish_call(call);return;}
  if(!owner->current||!owner->services[10]){call->native_error=ENODATA;--owner->active_calls;return;}
  struct kind10_service *profile=(struct kind10_service *)owner->services[10];
  if(!profile->flag8_initialized){call->native_error=ENODATA;--owner->active_calls;return;}
@@ -550,13 +508,13 @@ static void kind10_flag8_get_on_source(void *context)
 int ssx3_game_services_kind10_set_flag8(struct ssx3_game_services_owner *owner,int32_t value)
 {
  int error=0;struct services_call call={.owner=owner,.mode_value=value};
- return invoke_service(&call,kind10_flag8_set_on_source,&error)?0:error;
+ return ssx3_game_services_invoke(&call,kind10_flag8_set_on_source,&error)?0:error;
 }
 int ssx3_game_services_kind10_get_flag8(struct ssx3_game_services_owner *owner,int32_t *value)
 {
  if(!value)return EINVAL;
  int error=0;struct services_call call={.owner=owner,.flag8_value=value};
- return invoke_service(&call,kind10_flag8_get_on_source,&error)?0:error;
+ return ssx3_game_services_invoke(&call,kind10_flag8_get_on_source,&error)?0:error;
 }
 static void mode_on_source(void *context,int operation)
 {
@@ -576,385 +534,42 @@ static void mode_on_source(void *context,int operation)
  --owner->active_calls;
 }
 int ssx3_game_services_override_track(struct ssx3_game_services_owner *owner,const char *text,int *error)
-{struct services_call call={.owner=owner,.track_text=text};return invoke_service(&call,override_track_on_source,error);}
+{struct services_call call={.owner=owner,.track_text=text};return ssx3_game_services_invoke(&call,override_track_on_source,error);}
 static void mode_session_on_source(void *p){mode_on_source(p,0);}
 static void mode_category_on_source(void *p){mode_on_source(p,1);}
 static void mode_event_on_source(void *p){mode_on_source(p,2);}
 static void mode_variant_on_source(void *p){mode_on_source(p,3);}
 int ssx3_game_services_mode_session(struct ssx3_game_services_owner *owner,int32_t value,int *error)
-{struct services_call call={.owner=owner,.mode_value=value};return invoke_service(&call,mode_session_on_source,error);}
+{struct services_call call={.owner=owner,.mode_value=value};return ssx3_game_services_invoke(&call,mode_session_on_source,error);}
 int ssx3_game_services_mode_category(struct ssx3_game_services_owner *owner,int32_t value,int *result,int *error)
-{if(!result){if(error)*error=EINVAL;return 0;}struct services_call call={.owner=owner,.mode_value=value,.game_result=result};return invoke_service(&call,mode_category_on_source,error);}
+{if(!result){if(error)*error=EINVAL;return 0;}struct services_call call={.owner=owner,.mode_value=value,.game_result=result};return ssx3_game_services_invoke(&call,mode_category_on_source,error);}
 int ssx3_game_services_mode_event(struct ssx3_game_services_owner *owner,int32_t value,int *result,int *error)
-{if(!result){if(error)*error=EINVAL;return 0;}struct services_call call={.owner=owner,.mode_value=value,.game_result=result};return invoke_service(&call,mode_event_on_source,error);}
+{if(!result){if(error)*error=EINVAL;return 0;}struct services_call call={.owner=owner,.mode_value=value,.game_result=result};return ssx3_game_services_invoke(&call,mode_event_on_source,error);}
 int ssx3_game_services_mode_variant(struct ssx3_game_services_owner *owner,int32_t value,int *result,int *error)
-{if(!result){if(error)*error=EINVAL;return 0;}struct services_call call={.owner=owner,.mode_value=value,.game_result=result};return invoke_service(&call,mode_variant_on_source,error);}
+{if(!result){if(error)*error=EINVAL;return 0;}struct services_call call={.owner=owner,.mode_value=value,.game_result=result};return ssx3_game_services_invoke(&call,mode_variant_on_source,error);}
 int ssx3_game_services_ensure(struct ssx3_game_services_owner *owner,int *error)
-{struct services_call call={.owner=owner};return invoke_service(&call,ensure_on_source,error);}
+{struct services_call call={.owner=owner};return ssx3_game_services_invoke(&call,ensure_on_source,error);}
 int ssx3_game_services_select_provider(struct ssx3_game_services_owner *owner,unsigned index,int *error)
-{struct services_call call={.owner=owner,.mode_value=(int32_t)index};return invoke_service(&call,select_provider_on_source,error);}
+{struct services_call call={.owner=owner,.mode_value=(int32_t)index};return ssx3_game_services_invoke(&call,select_provider_on_source,error);}
 int ssx3_game_services_configuration(struct ssx3_game_services_owner *owner,struct ssx3_game_configuration **out,int *error)
 {
  if(!out){if(error)*error=EINVAL;return 0;}
- struct services_call call={.owner=owner,.configuration=out};return invoke_service(&call,configuration_on_source,error);
+ struct services_call call={.owner=owner,.configuration=out};return ssx3_game_services_invoke(&call,configuration_on_source,error);
 }
 int ssx3_game_services_characters(struct ssx3_game_services_owner *owner,struct ssx3_character_process **out,int *error)
 {
  if(!out){if(error)*error=EINVAL;return 0;}
- struct services_call call={.owner=owner,.characters=out};return invoke_service(&call,characters_on_source,error);
+ struct services_call call={.owner=owner,.characters=out};return ssx3_game_services_invoke(&call,characters_on_source,error);
 }
 int ssx3_game_services_prepare_game_equipment(struct ssx3_game_services_owner *owner,int *error)
 {
- struct services_call call={.owner=owner};return invoke_service(&call,equipment_prepare_on_source,error);
+ struct services_call call={.owner=owner};return ssx3_game_services_invoke(&call,equipment_prepare_on_source,error);
 }
 int ssx3_game_services_kind0_present(struct ssx3_game_services_owner *owner,int *present,int *error)
 {
  if(!present){if(error)*error=EINVAL;return 0;}*present=0;
  struct services_call call={.owner=owner,.kind0_present=present};
- return invoke_service(&call,kind0_present_on_source,error);
-}
-/* The original212D5F caller supplies one promoted integer. Admit its
- * actual format at this operation boundary, before a host variadic call can
- * interpret a missing argument or a pointer. Constant-width integer formats
- * and escaped percents preserve native CRT semantics for the title's text. */
-static int profile_format(const uint16_t *wide,char format[48],int *unsigned_argument)
-{
- *unsigned_argument=0;size_t n=0;
- while(wide[n]){if(n==47)return EOVERFLOW;format[n]=(char)(uint8_t)wide[n];++n;}
- format[n]=0;unsigned arguments=0;
- for(size_t i=0;format[i];i++)if(format[i]=='%'){
-  ++i;if(format[i]=='%')continue;
-  while(format[i]&&strchr("-+ #0",format[i]))++i;
-  while(format[i]>='0'&&format[i]<='9')++i;
-  if(format[i]=='.'){++i;while(format[i]>='0'&&format[i]<='9')++i;}
-  if(!format[i]||!strchr("diuoxXc",format[i])||++arguments>1)return ENOTSUP;
-  *unsigned_argument=strchr("uoxX",format[i])!=NULL;
- }
- return 0;
-}
-/*93040's empty keyboard branch formats into its real100-byte local before
- *50F70 truncates only the selection's12-byte field. */
-int ssx3_game_services_default_profile_name(struct ssx3_game_services_owner *owner,
- struct ssx3_ui_locale *locale,unsigned profile,char *out,size_t capacity,int *error)
-{
- if(!error)return 0;*error=0;
- if(!owner||!locale||!out||!capacity||profile>=3){*error=EINVAL;return 0;}
- if(!pthread_equal(owner->source_thread,pthread_self())){*error=EPERM;return 0;}
- const uint16_t *wide=NULL;
- if(!ssx3_ui_locale_lookup(locale,ssx3_ui_name_id("kT_MEMPlayerName"),&wide,error))return 0;
- char format[48];int unsigned_argument=0;*error=profile_format(wide,format,&unsigned_argument);if(*error)return 0;
- int n=unsigned_argument?snprintf(out,capacity,format,profile+1u):snprintf(out,capacity,format,(int)profile+1);
- if(n<0||(size_t)n>=capacity){*error=EOVERFLOW;return 0;}return 1;
-}
-static int restore_active_selection_snapshot_source(struct ssx3_game_services_owner *owner,int *error)
-{
- if(!error)return 0;*error=0;if(!owner){*error=EINVAL;return 0;}
- if(!pthread_equal(owner->source_thread,pthread_self())){*error=EPERM;return 0;}
- if(owner->closing||owner->state_load_loan||owner->active_calls){*error=EBUSY;return 0;}
- struct ssx3_character_process *characters=NULL;
- if(!ssx3_game_services_characters(owner,&characters,error))return 0;
- ssx3_game_mode_selection_restore(owner->data->mode_selection,characters);
- return 1;
-}
-static void restore_active_selection_snapshot_on_source(void *context)
-{
- struct services_call *call=context;
- call->result=restore_active_selection_snapshot_source(call->owner,&call->native_error);
-}
-int ssx3_game_services_restore_active_selection_snapshot(struct ssx3_game_services_owner *owner,int *error)
-{
- struct services_call call={.owner=owner};
- return invoke_service(&call,restore_active_selection_snapshot_on_source,error);
-}
-/* Kind1 virtual+4 /509D0 copies the six authoritative selections into
- * the separate live service snapshot; it does not reset flags or defaults. */
-int ssx3_game_services_capture_current_selection(struct ssx3_game_services_owner *owner,int *error)
-{
- if(!error)return 0;*error=0;if(!owner){*error=EINVAL;return 0;}
- if(!pthread_equal(owner->source_thread,pthread_self())){*error=EPERM;return 0;}
- struct ssx3_character_process *characters=NULL;
- if(!ssx3_game_services_characters(owner,&characters,error))return 0;
- for(unsigned i=0;i<6;i++)owner->data->current_selections[i]=characters->selections[i];
- return 1;
-}
-int ssx3_game_services_current_character(struct ssx3_game_services_owner *owner,
- unsigned player,int32_t *out,int *error)
-{
- if(!error||!out)return 0;*error=0;
- if(!owner||player>=2){*error=EINVAL;return 0;}
- if(!pthread_equal(owner->source_thread,pthread_self())){*error=EPERM;return 0;}
- struct ssx3_character_process *characters=NULL;
- if(!ssx3_game_services_characters(owner,&characters,error))return 0;
- *out=owner->data->current_selections[player].character;return 1;
-}
-int ssx3_game_services_current_values(struct ssx3_game_services_owner *owner,
- unsigned profile,unsigned character,int32_t out[7],int *error)
-{
- if(!error||!out)return 0;*error=0;
- if(!owner||profile>=3||character>=10){*error=EINVAL;return 0;}
- if(!pthread_equal(owner->source_thread,pthread_self())){*error=EPERM;return 0;}
- if(!ssx3_game_services_ensure(owner,error))return 0;
- static const uint8_t order[7]={1,3,0,4,6,5,2};
- for(unsigned i=0;i<7;i++){
-  int8_t value;memcpy(&value,&owner->data->current_values[profile][character][order[i]],1);out[i]=value;
- }
- return 1;
-}
-static void character_controller(struct ssx3_character_selection *selection,unsigned player,int32_t controller)
-{
- selection->identity=controller;
- if(controller>-1)selection->flags=(selection->flags&~UINT32_C(5))|(player&1u);
-}
-int ssx3_game_services_selection_controller(struct ssx3_game_services_owner *owner,
- unsigned player,int32_t *out,int *error)
-{
- if(!error||!out)return 0;*error=0;if(!owner||player>=6){*error=EINVAL;return 0;}
- if(!pthread_equal(owner->source_thread,pthread_self())){*error=EPERM;return 0;}
- struct ssx3_character_process *characters=NULL;
- if(!ssx3_game_services_characters(owner,&characters,error))return 0;
- if(!characters||!owner->data){*error=EINVAL;return 0;}
- *out=owner->data->current_selections[player].identity;return 1;
-}
-int ssx3_game_services_active_controller(struct ssx3_game_services_owner *owner,
- unsigned player,int32_t *out,int *error)
-{
- if(!error||!out)return 0;*error=0;if(!owner||player>=2){*error=EINVAL;return 0;}
- if(!pthread_equal(owner->source_thread,pthread_self())){*error=EPERM;return 0;}
- struct ssx3_character_process *characters=NULL;
- if(!ssx3_game_services_characters(owner,&characters,error))return 0;
- uint32_t selection=characters->active_selections[player];
- if(selection>=6){*error=ERANGE;return 0;}
- *out=owner->data->current_selections[selection].identity;return 1;
-}
-static void commit_character_selections(struct ssx3_game_services_owner *owner,struct ssx3_character_process *characters)
-{
- for(unsigned i=0;i<6;i++){
-  struct ssx3_character_selection *to=&characters->selections[i];
-  const struct ssx3_character_selection *from=&owner->data->current_selections[i];
-  if(owner->services[1]->writable)*to=*from;
-  else {to->flags=(to->flags&~2u)|(from->flags&2u);memcpy(to->name,from->name,sizeof to->name);}
- }
-}
-int ssx3_game_services_character_variant(struct ssx3_game_services_owner *owner,unsigned player,int32_t *out,int *error)
-{
- if(!error||!out)return 0;*error=0;if(!owner||player>=2){*error=EINVAL;return 0;}
- if(!pthread_equal(owner->source_thread,pthread_self())){*error=EPERM;return 0;}
- if(!ssx3_game_services_ensure(owner,error))return 0;
- *out=owner->data->current_selections[player].variant;return 1;
-}
-int ssx3_game_services_character_variant_commit(struct ssx3_game_services_owner *owner,unsigned player,int32_t variant,int *error)
-{
- if(!error)return 0;*error=0;if(!owner||player>=2){*error=EINVAL;return 0;}
- if(!pthread_equal(owner->source_thread,pthread_self())){*error=EPERM;return 0;}
- struct ssx3_character_process *characters=NULL;
- if(!ssx3_game_services_characters(owner,&characters,error))return 0;
- uint8_t bits=(uint8_t)variant;memcpy(&owner->data->current_selections[player].variant,&bits,1);
- commit_character_selections(owner,characters);return 1;
-}
-static int controller_selection(struct ssx3_game_services_owner *owner,unsigned player,struct ssx3_character_process **characters,struct ssx3_character_selection **selection,int *error)
-{
- if(!error)return 0;*error=0;if(!owner||player>=2){*error=EINVAL;return 0;}
- if(!pthread_equal(owner->source_thread,pthread_self())){*error=EPERM;return 0;}
- if(!ssx3_game_services_characters(owner,characters,error))return 0;
- uint32_t slot=(*characters)->active_selections[player];if(slot>=6){*error=ERANGE;return 0;}
- *selection=&owner->data->current_selections[slot];return 1;
-}
-int ssx3_game_services_selection_rumble(struct ssx3_game_services_owner *owner,unsigned selection,int *rumble,int *error)
-{
- if(!error)return 0;*error=0;if(!owner||!rumble||selection>=6){*error=EINVAL;return 0;}
- if(!pthread_equal(owner->source_thread,pthread_self())){*error=EPERM;return 0;}
- struct ssx3_character_process *characters=NULL;
- if(!ssx3_game_services_characters(owner,&characters,error))return 0;
- if(!owner->data){*error=ENODATA;return 0;}
- uint32_t slot=characters->active_selections[selection];if(slot>=6){*error=ERANGE;return 0;}
- *rumble=(owner->data->current_selections[slot].flags&2u)!=0;return 1;
-}
-int ssx3_game_services_controller_options_get(struct ssx3_game_services_owner *owner,unsigned player,int *rumble,int32_t *scheme,int *error)
-{
- if(!rumble||!scheme){if(error)*error=EINVAL;return 0;}struct ssx3_character_process *characters;struct ssx3_character_selection *selection;
- if(!controller_selection(owner,player,&characters,&selection,error))return 0;
- *rumble=(selection->flags&2u)!=0;int8_t value;memcpy(&value,&selection->values[0],1);*scheme=value;return 1;
-}
-int ssx3_game_services_controller_options_set(struct ssx3_game_services_owner *owner,unsigned player,int is_scheme,int32_t value,int *error)
-{
- struct ssx3_character_process *characters;struct ssx3_character_selection *selection;
- if(!controller_selection(owner,player,&characters,&selection,error))return 0;
- if(is_scheme)selection->values[0]=(uint8_t)value;else selection->flags=(selection->flags&~2u)|(value?2u:0u);return 1;
-}
-static int commit_current_selection_source(struct ssx3_game_services_owner *owner,int *error)
-{
- if(!error)return 0;*error=0;if(!owner){*error=EINVAL;return 0;}if(!pthread_equal(owner->source_thread,pthread_self())){*error=EPERM;return 0;}
- struct ssx3_character_process *characters=NULL;if(!ssx3_game_services_characters(owner,&characters,error))return 0;
- commit_character_selections(owner,characters);return 1;
-}
-static void commit_current_selection_on_source(void *context)
-{
- struct services_call *call=context;
- call->result=commit_current_selection_source(call->owner,&call->native_error);
-}
-int ssx3_game_services_commit_current_selection(struct ssx3_game_services_owner *owner,int *error)
-{
- struct services_call call={.owner=owner};
- return invoke_service(&call,commit_current_selection_on_source,error);
-}
-int ssx3_game_services_controller_options_reset(struct ssx3_game_services_owner *owner,int *error)
-{
- if(!error)return 0;*error=0;if(!owner){*error=EINVAL;return 0;}if(!pthread_equal(owner->source_thread,pthread_self())){*error=EPERM;return 0;}
- struct ssx3_character_process *characters=NULL;if(!ssx3_game_services_characters(owner,&characters,error))return 0;
- for(unsigned i=0;i<6;i++){characters->selections[i].flags|=2u;characters->selections[i].values[0]=0;}
- for(unsigned i=0;i<6;i++)owner->data->current_selections[i]=characters->selections[i];return 1;
-}
-static int song_profile(struct ssx3_game_services_owner *owner,unsigned player,unsigned character,struct ssx3_character_settings **out,int *error)
-{
- if(!error)return 0;*error=0;if(!owner||!out||player>=3||character>=10){*error=EINVAL;return 0;}
- if(!pthread_equal(owner->source_thread,pthread_self())){*error=EPERM;return 0;}
- struct ssx3_character_process *characters=NULL;if(!ssx3_game_services_characters(owner,&characters,error))return 0;
- *out=&characters->profiles[player][character];return 1;
-}
-int ssx3_game_services_song_profile(struct ssx3_game_services_owner *owner,unsigned player,unsigned character,struct ssx3_game_song_profile *out,int *error)
-{
- if(!out){if(error)*error=EINVAL;return 0;}struct ssx3_character_settings *s;if(!song_profile(owner,player,character,&s,error))return 0;
- memcpy(&out->mode,&s->detail_count,4);uint32_t credit=player<2?s->progress[0]:0;memcpy(&out->credit,&credit,4);
- out->unlocked=(uint64_t)s->detail[16]|((uint64_t)s->detail[17]<<32);
- out->enabled=(uint64_t)s->detail[18]|((uint64_t)s->detail[19]<<32);return 1;
-}
-int ssx3_game_services_song_profile_mode(struct ssx3_game_services_owner *owner,unsigned player,unsigned character,int32_t mode,int *error)
-{struct ssx3_character_settings *s;if(!song_profile(owner,player,character,&s,error))return 0;memcpy(&s->detail_count,&mode,4);return 1;}
-int ssx3_game_services_song_profile_enabled(struct ssx3_game_services_owner *owner,unsigned player,unsigned character,uint64_t value,int *error)
-{struct ssx3_character_settings *s;if(!song_profile(owner,player,character,&s,error))return 0;s->detail[18]=(uint32_t)value;s->detail[19]=(uint32_t)(value>>32);return 1;}
-int ssx3_game_services_song_profile_unlocked(struct ssx3_game_services_owner *owner,unsigned player,unsigned character,uint64_t value,int *error)
-{struct ssx3_character_settings *s;if(!song_profile(owner,player,character,&s,error))return 0;s->detail[16]=(uint32_t)value;s->detail[17]=(uint32_t)(value>>32);return 1;}
-/* 52980 publishes the unlocked bit before the optional wrapping debit. */
-int ssx3_game_services_song_purchase(struct ssx3_game_services_owner *owner,unsigned player,unsigned character,unsigned song,int debit,int32_t *credit,int *error)
-{
- if(!credit||song>=64){if(error)*error=EINVAL;return 0;}struct ssx3_character_settings *s;if(!song_profile(owner,player,character,&s,error))return 0;
- s->detail[16+song/32]|=UINT32_C(1)<<(song%32);if(debit&&player<2)s->progress[0]-=UINT32_C(5000);
- uint32_t result=player<2?s->progress[0]:0;memcpy(credit,&result,4);return 1;
-}
-int ssx3_game_services_rider_name(struct ssx3_game_services_owner *owner,unsigned player,const char *name,int *error)
-{
- if(!error)return 0;*error=0;if(!owner||!name||player>=2){*error=EINVAL;return 0;}
- if(!pthread_equal(owner->source_thread,pthread_self())){*error=EPERM;return 0;}
- struct ssx3_character_process *characters=NULL;
- if(!ssx3_game_services_characters(owner,&characters,error))return 0;
- strncpy(owner->data->current_selections[player].name,name,12);
- commit_character_selections(owner,characters);return 1;
-}
-int ssx3_game_services_character_controller(struct ssx3_game_services_owner *owner,
- unsigned player,int32_t controller,int *error)
-{
- if(!error)return 0;*error=0;if(!owner||player>=2){*error=EINVAL;return 0;}
- if(!pthread_equal(owner->source_thread,pthread_self())){*error=EPERM;return 0;}
- struct ssx3_character_process *characters=NULL;
- if(!ssx3_game_services_characters(owner,&characters,error))return 0;
- character_controller(&owner->data->current_selections[player],player,controller);
- commit_character_selections(owner,characters);return 1;
-}
-int ssx3_game_services_character_choice(struct ssx3_game_services_owner *owner,
- unsigned player,int32_t controller,int32_t character,int32_t variant,int *error)
-{
- if(!error)return 0;*error=0;if(!owner||player>=2){*error=EINVAL;return 0;}
- if(!pthread_equal(owner->source_thread,pthread_self())){*error=EPERM;return 0;}
- struct ssx3_character_process *characters=NULL;
- if(!ssx3_game_services_characters(owner,&characters,error))return 0;
- struct ssx3_character_selection *selection=&owner->data->current_selections[player];
- character_controller(selection,player,controller);
- uint8_t character_byte=(uint8_t)character,variant_byte=(uint8_t)variant;
- if(selection->flags&4u)selection->character=owner->data->current_selections[0].character;
- else memcpy(&selection->character,&character_byte,1);
- memcpy(&selection->variant,&variant_byte,1);
- commit_character_selections(owner,characters);return 1;
-}
-int ssx3_game_services_profile_name(struct ssx3_game_services_owner *owner,
- struct ssx3_ui_locale *locale,unsigned profile,const char **out,int *error)
-{
- if(!error||!out)return 0;*error=0;*out=NULL;
- if(!owner||!locale||profile>=6){*error=EINVAL;return 0;}
- if(!pthread_equal(owner->source_thread,pthread_self())){*error=EPERM;return 0;}
- struct ssx3_character_process *characters=NULL;
- if(!ssx3_game_services_characters(owner,&characters,error))return 0;
- struct ssx3_character_selection *selection=&owner->data->current_selections[profile];
- if(!selection->name[0]){
-  const uint16_t *wide=NULL;
-  if(!ssx3_ui_locale_lookup(locale,ssx3_ui_name_id("kT_MEMPlayerName"),&wide,error))return 0;
-  char format[48];int unsigned_argument=0;
-  *error=profile_format(wide,format,&unsigned_argument);if(*error)return 0;
-  int count=unsigned_argument?snprintf(selection->name,sizeof selection->name,format,profile+1u):
-   snprintf(selection->name,sizeof selection->name,format,(int)profile+1);
-  if(count<0||(size_t)count>=sizeof selection->name){*error=EOVERFLOW;return 0;}
- }
- *out=selection->name;return 1;
-}
-struct profile_reset_call {
- struct ssx3_game_services_owner *owner;struct ssx3_ui_locale *locale;
- unsigned profile;int native_error;
-};
-static void profile_reset_source(void *context)
-{
- struct profile_reset_call *call=context;struct ssx3_game_services_owner *owner=call->owner;
- if(!owner->ready||owner->closing||!owner->characters){call->native_error=EBUSY;return;}
- ++owner->active_calls;
- struct ssx3_character_process *characters=owner->characters;
- struct ssx3_character_selection *selection=&characters->selections[call->profile];
- /*4B194 clears the full32-byte selection; +10 flags=2 and +14 char=4. */
- memset(selection,0,sizeof *selection);selection->flags=2;selection->character=4;
- const uint16_t *wide=NULL;
- if(!ssx3_ui_locale_lookup(call->locale,ssx3_ui_name_id("kT_MEMPlayerName"),&wide,&call->native_error))goto done;
- char format[48];int unsigned_argument=0;
- call->native_error=profile_format(wide,format,&unsigned_argument);if(call->native_error)goto done;
- int count=unsigned_argument?snprintf(selection->name,sizeof selection->name,format,call->profile+1u):
-  snprintf(selection->name,sizeof selection->name,format,(int)call->profile+1);
- if(count<0||(size_t)count>=sizeof selection->name){call->native_error=EOVERFLOW;goto done;}
- enum ssx3_bolt_result result=ssx3_character_profile_reset(characters,call->profile,1);
- if(result!=SSX3_BOLT_OK){call->native_error=result==SSX3_BOLT_NOMEM?ENOMEM:result==SSX3_BOLT_BUSY?EBUSY:EINVAL;goto done;}
- /*51490/+4→509D0 copies all six selections; it does not repeat509F0's
-  * constructor mutations.57310/+4→56160 and4CC70/+4→4C400 then
-  * refresh all30 live profiles, in that exact order. */
- memcpy(owner->data->current_selections,characters->selections,sizeof characters->selections);
- ssx3_game_services_values_construct(owner->data,characters);
- ssx3_game_services_options_construct(owner->data,characters);
- /*4BBA0's unconditional4C440 then copies only this profile's ten modes. */
- for(unsigned mode=0;mode<10;mode++)
-  memcpy(owner->data->current_options[call->profile][mode],
-   characters->profiles[call->profile][mode].options,
-   sizeof owner->data->current_options[call->profile][mode]);
- done:--owner->active_calls;
-}
-/*90CCB..90CE6:50F70(empty), actual kind1 +0 commit, then4BBA0. */
-static void new_profile_source(void *context)
-{
- struct profile_reset_call *call=context;struct ssx3_game_services_owner *owner=call->owner;
- struct ssx3_character_process *characters=NULL;
- if(!ssx3_game_services_characters(owner,&characters,&call->native_error))return;
- memset(owner->data->current_selections[call->profile].name,0,12);
- commit_character_selections(owner,characters);
- profile_reset_source(call);
-}
-int ssx3_game_services_new_profile(struct ssx3_game_services_owner *owner,
- struct ssx3_ui_locale *locale,unsigned profile,int *error)
-{
- if(!error)return 0;*error=0;if(!owner||!locale||profile>=3){*error=EINVAL;return 0;}
- struct profile_reset_call call={.owner=owner,.locale=locale,.profile=profile};int okay;
- if(pthread_equal(owner->source_thread,pthread_self())){new_profile_source(&call);okay=1;}
- else {struct ssx3_native_execution_manager **slot=owner->execution_slot;
-  if(!slot||!*slot){*error=EPERM;return 0;}
-  okay=ssx3_native_execution_manager_call_source(*slot,new_profile_source,&call,error);}
- if(call.native_error){*error=call.native_error;return 0;}return okay;
-}
-int ssx3_game_services_reset_profile(struct ssx3_game_services_owner *owner,
- struct ssx3_ui_locale *locale,unsigned profile,int *error)
-{
- if(!error)return 0;*error=0;
- if(!owner||!locale||profile>=3){*error=EINVAL;return 0;}
- struct profile_reset_call call={.owner=owner,.locale=locale,.profile=profile};
- int success;
- if(pthread_equal(owner->source_thread,pthread_self())){profile_reset_source(&call);success=1;}
- else{
-  struct ssx3_native_execution_manager **slot=owner->execution_slot;
-  if(!slot||!*slot){*error=EPERM;return 0;}
-  success=ssx3_native_execution_manager_call_source(*slot,profile_reset_source,&call,error);
- }
- if(call.native_error){*error=call.native_error;return 0;}return success;
+ return ssx3_game_services_invoke(&call,kind0_present_on_source,error);
 }
 const struct ssx3_native_file_result *ssx3_game_services_file_failure(
  const struct ssx3_game_services_owner *owner)
@@ -1350,27 +965,6 @@ int ssx3_game_services_mountain_rider_level(struct ssx3_game_services_owner *own
  *level=sum/7;if(*level<1)*level=1;return 1;
 }
 
-/* 70450: the debug-menu constructor mutates both direct kind-1 selection
- * cells, picks authored character 2, reads 51E80 from the active kind-0
- * ordering. The caller performs the intervening playlist operation before
- * the real kind1 and kind0 commits, as the original does. */
-int ssx3_game_services_debug_menu_selection(struct ssx3_game_services_owner *owner,int32_t *value,int *error)
-{
- if(!error||!value)return 0;*error=0;if(!owner){*error=EINVAL;return 0;}
- if(!pthread_equal(owner->source_thread,pthread_self())){*error=EPERM;return 0;}
- if(owner->closing||owner->state_load_loan||owner->active_calls){*error=EBUSY;return 0;}
- struct ssx3_character_process *characters=NULL;
- if(!ssx3_game_services_characters(owner,&characters,error))return 0;
- if(!owner->data||!owner->data->mode_selection){*error=EINVAL;return 0;}
- int32_t index=owner->data->mode_selection->order[0];if(index<0||index>=6){*error=ERANGE;return 0;}
- character_controller(&owner->data->current_selections[0],0,0);
- character_controller(&owner->data->current_selections[1],1,1);
- struct ssx3_character_selection *first=&owner->data->current_selections[0];
- if(!(first->flags&4u))first->character=2;
- *value=(int8_t)owner->data->current_selections[index].values[0];
- return 1;
-}
-
 /* Bind the actual 4BD20 word once on Source. The process-owned data
  * outlives its state/menu borrowers, including lazy-service recreation. */
 int ssx3_game_services_bind_shared_word(struct ssx3_game_services_owner *owner,uint32_t **word,int *error)
@@ -1380,81 +974,9 @@ int ssx3_game_services_bind_shared_word(struct ssx3_game_services_owner *owner,u
  if(!ssx3_game_services_ensure(owner,error))return 0;
  *word=&owner->data->shared_word;return 1;
 }
-int ssx3_game_services_profile_enabled(struct ssx3_game_services_owner *owner,unsigned selection,uint8_t *enabled,int *error)
-{
- if(!error)return 0;*error=0;if(!owner||!enabled||selection>=19){*error=EINVAL;return 0;}
- if(!pthread_equal(owner->source_thread,pthread_self())){*error=EPERM;return 0;}
- if(owner->closing||owner->state_load_loan||owner->active_calls){*error=EBUSY;return 0;}
- if(!owner->ready||!owner->data||!owner->characters){*error=ENODATA;return 0;}
- struct ssx3_character_process *c=owner->characters;int32_t profile=-1;
- if(!ssx3_character_selected_category(c,selection,&profile)||profile<0||profile>=3){*error=ERANGE;return 0;}
- unsigned index=c->active_selections[selection];
- int32_t character=owner->data->current_selections[index].character;
- if(character<0||character>=10){*error=ERANGE;return 0;}
- *enabled=c->profiles[profile][character].enabled;return 1;
-}
-/* 51540. 4AB40 uses authoritative selections; 51060 and the character byte
- * use the separate live kind1 snapshot. No kind1 virtual-zero call follows. */
-int ssx3_game_services_profile_set_enabled(struct ssx3_game_services_owner *owner,unsigned selection,uint8_t enabled,int *error)
-{
- if(!error)return 0;*error=0;if(!owner||selection>=19){*error=EINVAL;return 0;}
- if(!pthread_equal(owner->source_thread,pthread_self())){*error=EPERM;return 0;}
- if(owner->closing||owner->state_load_loan||owner->active_calls){*error=EBUSY;return 0;}
- if(!owner->ready||!owner->data||!owner->characters){*error=ENODATA;return 0;}
- struct ssx3_character_process *c=owner->characters;int32_t profile=-1;
- if(!ssx3_character_selected_category(c,selection,&profile)||profile<0||profile>=3){*error=ERANGE;return 0;}
- unsigned index=c->active_selections[selection];
- int32_t character=owner->data->current_selections[index].character;
- if(character<0||character>=10){*error=ERANGE;return 0;}
- c->profiles[profile][character].enabled=enabled;return 1;
-}
-/* 51540/515D0 called by DebugMenu row 3: resolve the actual authoritative
- * profile mapping and the live kind1 character, then write the source byte
- * and inverse bit 14 before the original kind1 commit. */
-int ssx3_game_services_debug_profile_enabled(struct ssx3_game_services_owner *owner,int write,int *enabled,int *error)
-{
- if(!error||!enabled)return 0;*error=0;if(!owner){*error=EINVAL;return 0;}
- if(!pthread_equal(owner->source_thread,pthread_self())){*error=EPERM;return 0;}
- struct ssx3_character_process *characters=NULL;if(!ssx3_game_services_characters(owner,&characters,error))return 0;
- if(!owner->data||!owner->data->mode_selection){*error=EINVAL;return 0;}
- int32_t index=owner->data->mode_selection->order[0],profile=-1;
- if(index<0||index>=6||!ssx3_character_selected_category(characters,0,&profile)||profile<0||profile>=3){*error=EINVAL;return 0;}
- int32_t character=owner->data->current_selections[index].character;
- if(character<0||character>=10){*error=EINVAL;return 0;}
- struct ssx3_character_settings *settings=&characters->profiles[profile][character];
- if(write){settings->enabled=(uint8_t)(*enabled!=0);
-  ssx3_character_progress_set(settings,14,!*enabled);
-  commit_character_selections(owner,characters);}
- else *enabled=settings->enabled;return 1;
-}
-/* 50FD0 followed by kind1 virtual-zero; DebugMenu row 5 writes only this
- * direct cell and does not change controller, variant, or mapping. */
-int ssx3_game_services_debug_character(struct ssx3_game_services_owner *owner,int32_t character,int *error)
-{
- if(!error)return 0;*error=0;if(!owner){*error=EINVAL;return 0;}
- if(!pthread_equal(owner->source_thread,pthread_self())){*error=EPERM;return 0;}
- struct ssx3_character_process *characters=NULL;if(!ssx3_game_services_characters(owner,&characters,error))return 0;
- struct ssx3_character_selection *selection=&owner->data->current_selections[0];
- if(!(selection->flags&4u)){uint8_t v=(uint8_t)character;memcpy(&selection->character,&v,1);}
- commit_character_selections(owner,characters);return 1;
-}
-/* 51EA0 writes the byte in the live kind1 cell selected by kind0's active
- * ordering, followed by kind1 virtual-zero. */
-int ssx3_game_services_debug_control_map(struct ssx3_game_services_owner *owner,int write,int32_t *value,int *error)
-{
- if(!error||!value)return 0;*error=0;if(!owner){*error=EINVAL;return 0;}
- if(!pthread_equal(owner->source_thread,pthread_self())){*error=EPERM;return 0;}
- struct ssx3_character_process *characters=NULL;if(!ssx3_game_services_characters(owner,&characters,error))return 0;
- if(!owner->data||!owner->data->mode_selection){*error=EINVAL;return 0;}
- int32_t index=owner->data->mode_selection->order[0];if(index<0||index>=6){*error=ERANGE;return 0;}
- if(write){owner->data->current_selections[index].values[0]=(uint8_t)*value;commit_character_selections(owner,characters);}
- else {int8_t current;memcpy(&current,&owner->data->current_selections[index].values[0],1);*value=current;}return 1;
-}
-
-#include "gameplay/awards/apply.h"
 /* All award callbacks are synchronous on Source. The only external callback,
  * HUD event8, writes notice timing alone; it cannot switch these mappings. */
-static int kind_existing_source(struct ssx3_game_services_owner *o,unsigned kind,int *present)
+int ssx3_game_services_kind_existing_source(struct ssx3_game_services_owner *o,unsigned kind,int *present)
 {
  if(!o||!present||kind>=14)return EINVAL;*present=0;
  if(!pthread_equal(o->source_thread,pthread_self()))return EPERM;
@@ -1464,21 +986,21 @@ static int kind_existing_source(struct ssx3_game_services_owner *o,unsigned kind
 static void kind_existing_on_source(void *context)
 {
  struct services_call *call=context;
- call->native_error=kind_existing_source(call->owner,(unsigned)call->mode_value,call->kind0_present);
+ call->native_error=ssx3_game_services_kind_existing_source(call->owner,(unsigned)call->mode_value,call->kind0_present);
  call->result=!call->native_error;
 }
 int ssx3_game_services_kind_existing(struct ssx3_game_services_owner *o,unsigned kind,int *present)
 {
  if(!o||!present||kind>=14)return EINVAL;*present=0;
  struct services_call call={.owner=o,.mode_value=(int32_t)kind,.kind0_present=present};int native=0;
- if(!invoke_service(&call,kind_existing_on_source,&native))return native?native:EIO;
+ if(!ssx3_game_services_invoke(&call,kind_existing_on_source,&native))return native?native:EIO;
  return 0;
 }
 static void kind_access_on_source(void *context)
 {
  struct services_call *call=context;struct ssx3_game_services_owner *o=call->owner;
  ++o->active_calls;
- if(!ensure_source(o)){finish_service_call(call);return;}
+ if(!ssx3_game_services_ensure_source(o)){ssx3_game_services_finish_call(call);return;}
  *call->kind0_present=o->current&&o->services[(unsigned)call->mode_value];
  call->result=1;--o->active_calls;
 }
@@ -1486,158 +1008,13 @@ int ssx3_game_services_kind_access(struct ssx3_game_services_owner *o,unsigned k
 {
  if(!o||!present||kind>=14)return EINVAL;*present=0;
  struct services_call call={.owner=o,.mode_value=(int32_t)kind,.kind0_present=present};int error=0;
- if(!invoke_service(&call,kind_access_on_source,&error))return error?error:EIO;
+ if(!ssx3_game_services_invoke(&call,kind_access_on_source,&error))return error?error:EIO;
  return 0;
 }
-struct wscript_replay_service_call {struct services_call base;struct ssx3_wscript_process *script;struct ssx3_replay_frame *frame;int restore;};
-static void wscript_replay_service_on_source(void *context)
-{
- struct wscript_replay_service_call *call=context;struct ssx3_game_services_owner *owner=call->base.owner;
- if(!owner->ready||owner->closing||owner->state_load_loan||owner->active_calls){call->base.native_error=EBUSY;return;}
- if(!owner->process||!owner->process->gameplay||!owner->process->gameplay->world||!call->script->map_process||call->script->map_process->parent!=&owner->process->gameplay->world->parent){call->base.native_error=EINVAL;return;}
- ++owner->active_calls;
- call->base.native_error=call->restore?ssx3_wscript_replay_restore(call->script,call->frame):ssx3_wscript_replay_write(call->script,call->frame);
- call->base.result=call->base.native_error==0;--owner->active_calls;
-}
-static int wscript_replay_service_run(struct ssx3_game_services_owner *owner,struct ssx3_wscript_process *script,struct ssx3_replay_frame *frame,int restore)
-{
- if(!owner||!script||!frame)return EINVAL;struct wscript_replay_service_call call={.base={.owner=owner},.script=script,.frame=frame,.restore=restore};int error=0;
- return invoke_service(&call.base,wscript_replay_service_on_source,&error)?0:error?error:EIO;
-}
-int ssx3_game_services_wscript_replay_write(struct ssx3_game_services_owner *owner,struct ssx3_wscript_process *script,struct ssx3_replay_frame *frame)
-{return wscript_replay_service_run(owner,script,frame,0);}
-int ssx3_game_services_wscript_replay_restore(struct ssx3_game_services_owner *owner,struct ssx3_wscript_process *script,struct ssx3_replay_frame *frame)
-{return wscript_replay_service_run(owner,script,frame,1);}
-
-_Static_assert(sizeof(struct ssx3_character_record)==12, "record layout");
-_Static_assert(offsetof(struct ssx3_character_record,value)==4, "record values");
-_Static_assert(sizeof(struct ssx3_character_mode_slot)==3, "mode slot layout");
-struct replay_service_call {struct services_call base;struct ssx3_replay_frame *frame;int restore;};
-static int replay_service_transfer(struct replay_service_call *call,void *bytes,uint32_t count)
-{
- return call->restore?ssx3_replay_frame_read(call->frame,bytes,count):ssx3_replay_frame_write(call->frame,bytes,count);
-}
-_Static_assert(sizeof(struct ssx3_game_random)==24,"game random size");
-_Static_assert(offsetof(struct ssx3_game_random,accumulator)==0,"game random accumulator");
-_Static_assert(offsetof(struct ssx3_game_random,sum1)==4,"game random sum1");
-_Static_assert(offsetof(struct ssx3_game_random,sum2)==8,"game random sum2");
-_Static_assert(offsetof(struct ssx3_game_random,sum3)==12,"game random sum3");
-_Static_assert(offsetof(struct ssx3_game_random,sum4)==16,"game random sum4");
-_Static_assert(offsetof(struct ssx3_game_random,counter)==20,"game random counter");
-static void replay_process_on_source(void *context)
-{
- struct replay_service_call *call=context;struct ssx3_game_services_owner *owner=call->base.owner;
- if(!owner->ready||owner->closing||owner->state_load_loan||owner->active_calls){call->base.native_error=EBUSY;return;}
- if(!owner->process){call->base.native_error=ENODATA;return;}++owner->active_calls;
- struct ssx3_native_game_process_context *process=owner->process;struct ssx3_game_random random=process->gameplay_random;
- uint32_t class6=process->actor_counters.next_class6_id,id=process->actor_counters.next_id;
- int e=replay_service_transfer(call,&random,24);if(e)goto done;if(call->restore)process->gameplay_random=random;
- e=replay_service_transfer(call,&class6,4);if(e)goto done;if(call->restore)process->actor_counters.next_class6_id=class6;
- e=replay_service_transfer(call,&id,4);if(e)goto done;if(call->restore)process->actor_counters.next_id=id;
- done:call->base.native_error=e;call->base.result=e==0;--owner->active_calls;
-}
-static int replay_process_run(struct ssx3_game_services_owner *owner,struct ssx3_replay_frame *frame,int restore)
-{
- if(!owner||!frame)return EINVAL;struct replay_service_call call={.base={.owner=owner},.frame=frame,.restore=restore};int error=0;
- return invoke_service(&call.base,replay_process_on_source,&error)?0:error?error:EIO;
-}
-int ssx3_game_services_replay_process_write(struct ssx3_game_services_owner *owner,struct ssx3_replay_frame *frame)
-{return replay_process_run(owner,frame,0);}
-int ssx3_game_services_replay_process_restore(struct ssx3_game_services_owner *owner,struct ssx3_replay_frame *frame)
-{return replay_process_run(owner,frame,1);}
-static int replay_service_profile(struct ssx3_character_process *characters,unsigned selection,unsigned *profile,unsigned *character)
-{
- if(selection>=19||characters->active_selections[selection]>=6)return ERANGE;
- const struct ssx3_character_selection *item=&characters->selections[characters->active_selections[selection]];
- int32_t category=item->identity==-1?2:(int32_t)(item->flags&1u);
- if(item->character<0||item->character>=10)return ERANGE;
- *profile=(unsigned)category;*character=(unsigned)item->character;return 0;
-}
-static void replay_service_on_source(void *context)
-{
- struct replay_service_call *call=context;struct ssx3_game_services_owner *owner=call->base.owner;
- ++owner->active_calls;
- if(!ensure_source(owner)){finish_service_call(&call->base);return;}
- int error=0;uint32_t provider=0;
- while(provider<3&&owner->providers[provider]!=owner->current)++provider;
- if(provider>=3){error=EINVAL;goto done;}
- error=replay_service_transfer(call,&provider,4);if(error)goto done;
- if(provider>=3){error=ERANGE;goto done;}
- if(call->restore)owner->current=owner->providers[provider];
- struct ssx3_character_process *characters=owner->current->characters;
- if(!characters){error=ENODATA;goto done;}
- for(unsigned kind=0;kind<14;kind++){
-  int present=0;error=kind_existing_source(owner,kind,&present);if(error)goto done;
-  if(!present)continue;
-  if(kind==10){
-   unsigned category,character;error=replay_service_profile(characters,0,&category,&character);if(error)goto done;
-   struct ssx3_character_settings *settings=&characters->profiles[0][character];
-   error=replay_service_transfer(call,settings->records,0x114);if(error)goto done;
-   error=replay_service_transfer(call,settings->descriptors,0x160);if(error)goto done;
-   error=replay_service_transfer(call,&owner->services[10]->writable,1);if(error)goto done;
-  }else if(kind==12){
-   int32_t count=(int32_t)characters->active_selections[12];
-   error=replay_service_transfer(call,&count,4);if(error)goto done;
-   if(count>19){error=ERANGE;goto done;}
-   for(int32_t i=0;i<count;i++){
-    unsigned category,character;error=replay_service_profile(characters,(unsigned)i,&category,&character);if(error)goto done;
-    struct ssx3_character_settings *settings=&characters->profiles[category][character];
-    for(unsigned j=0;j<10;j++){
-     error=replay_service_transfer(call,&settings->mode_slots[j],3);if(error)goto done;
-    }
-   }
-  }
- }
-done:
- call->base.native_error=error;call->base.result=error==0;--owner->active_calls;
-}
-static int replay_service_run(struct ssx3_game_services_owner *owner,struct ssx3_replay_frame *frame,int restore)
-{
- if(!owner||!frame)return EINVAL;
- struct replay_service_call call={.base={.owner=owner},.frame=frame,.restore=restore};int error=0;
- return invoke_service(&call.base,replay_service_on_source,&error)?0:error?error:EIO;
-}
-static void replay_scan_on_source(void *context)
-{
- struct replay_service_call *call=context;struct ssx3_game_services_owner *owner=call->base.owner;
- if(!owner->ready||owner->closing||owner->state_load_loan||owner->active_calls){call->base.native_error=EBUSY;return;}
- if(!owner->process||!owner->current){call->base.native_error=ENODATA;return;}
- ++owner->active_calls;
- unsigned char bytes[0x160];uint32_t provider;int32_t count=0;int e=ssx3_replay_frame_read(call->frame,bytes,32);
- if(!e)e=ssx3_replay_frame_read(call->frame,&provider,4);
- if(!e&&provider>=3)e=ERANGE;
- struct ssx3_character_process *characters=!e&&owner->providers[provider]?owner->providers[provider]->characters:NULL;
- if(!e&&!characters)e=ENODATA;
- if(!e&&owner->services[10]){
-  unsigned profile,character;e=replay_service_profile(characters,0,&profile,&character);
-  if(!e)e=ssx3_replay_frame_read(call->frame,bytes,0x114);
-  if(!e)e=ssx3_replay_frame_read(call->frame,bytes,0x160);
-  if(!e)e=ssx3_replay_frame_read(call->frame,bytes,1);
- }
- if(!e&&owner->services[12]){
-  e=ssx3_replay_frame_read(call->frame,&count,4);if(!e&&count>19)e=ERANGE;
-  for(int32_t i=0;!e&&i<count;i++){
-   unsigned profile,character;e=replay_service_profile(characters,(unsigned)i,&profile,&character);
-   if(!e)e=ssx3_replay_frame_read(call->frame,bytes,30);
-  }
- }
- call->base.native_error=e;call->base.result=!e;--owner->active_calls;
-}
-int ssx3_game_services_replay_scan(struct ssx3_game_services_owner *owner,struct ssx3_replay_frame *frame)
-{
- if(!owner||!frame)return EINVAL;
- struct replay_service_call call={.base={.owner=owner},.frame=frame};int error=0;
- return invoke_service(&call.base,replay_scan_on_source,&error)?0:error?error:EIO;
-}
-int ssx3_game_services_replay_write(struct ssx3_game_services_owner *owner,struct ssx3_replay_frame *frame)
-{return replay_service_run(owner,frame,0);}
-int ssx3_game_services_replay_restore(struct ssx3_game_services_owner *owner,struct ssx3_replay_frame *frame)
-{return replay_service_run(owner,frame,1);}
-
 static void message_center_set_open_on_source(void *context)
 {
  struct services_call *call=context;struct ssx3_game_services_owner *o=call->owner;
- ++o->active_calls;if(!ensure_source(o)){finish_service_call(call);return;}
+ ++o->active_calls;if(!ssx3_game_services_ensure_source(o)){ssx3_game_services_finish_call(call);return;}
  if(!o->characters||!o->data){call->native_error=ENODATA;goto done;}
  unsigned index=o->characters->active_selections[0];int32_t profile=-1;
  if(index>=6||!ssx3_character_selected_category(o->characters,0,&profile)||profile<0||profile>=3){call->native_error=ERANGE;goto done;}
@@ -1651,7 +1028,7 @@ static void message_center_set_open_on_source(void *context)
 int ssx3_game_services_message_center_set_open(struct ssx3_game_services_owner *o,int open)
 {
  if(!o)return EINVAL;struct services_call call={.owner=o,.mode_value=open!=0};int error=0;
- return invoke_service(&call,message_center_set_open_on_source,&error)?0:error?error:EIO;
+ return ssx3_game_services_invoke(&call,message_center_set_open_on_source,&error)?0:error?error:EIO;
 }
 struct message_center_constructor_call {struct services_call base;struct ssx3_native_game_process_context *process;int32_t *mode;};
 static void message_center_constructor_on_source(void *context)
@@ -1660,7 +1037,7 @@ static void message_center_constructor_on_source(void *context)
  if(o->process!=call->process){call->base.native_error=ENODATA;return;}
  if(call->process->message_center_request==-1){*call->mode=2;call->base.result=1;return;}
  ++o->active_calls;
- if(!ensure_source(o)){finish_service_call(&call->base);return;}
+ if(!ssx3_game_services_ensure_source(o)){ssx3_game_services_finish_call(&call->base);return;}
  if(!o->characters||!o->data){call->base.native_error=ENODATA;goto done;}
  unsigned index=o->characters->active_selections[0];int32_t profile=-1;
  if(index>=6||!ssx3_character_selected_category(o->characters,0,&profile)||profile<0||profile>=3){call->base.native_error=ERANGE;goto done;}
@@ -1668,7 +1045,7 @@ static void message_center_constructor_on_source(void *context)
  if(character<0||character>=10){call->base.native_error=ERANGE;goto done;}
  struct ssx3_character_settings *settings=&o->characters->profiles[profile][character];
  *call->mode=(settings->result_flags[0]&(UINT32_C(1)<<7))?0:1;
- if(!ensure_source(o)){finish_service_call(&call->base);return;}
+ if(!ssx3_game_services_ensure_source(o)){ssx3_game_services_finish_call(&call->base);return;}
  settings->result_flags[0]|=UINT32_C(1)<<7;
  done:
  call->base.result=!call->base.native_error;--o->active_calls;
@@ -1677,20 +1054,20 @@ int ssx3_game_services_message_center_constructor(struct ssx3_game_services_owne
 {
  if(!o||!process||!mode)return EINVAL;
  struct message_center_constructor_call call={.base={.owner=o},.process=process,.mode=mode};int error=0;
- return invoke_service(&call.base,message_center_constructor_on_source,&error)?0:error?error:EIO;
+ return ssx3_game_services_invoke(&call.base,message_center_constructor_on_source,&error)?0:error?error:EIO;
 }
 struct overlay_request_call {struct services_call base;struct ssx3_native_game_process_context *process;};
 static void overlay_request_on_source(void *context)
 {
  struct overlay_request_call *call=context;struct ssx3_game_services_owner *o=call->base.owner;
  ++o->active_calls;
- if(!ensure_source(o)){finish_service_call(&call->base);return;}
+ if(!ssx3_game_services_ensure_source(o)){ssx3_game_services_finish_call(&call->base);return;}
  if(o->process!=call->process||!o->mode){call->base.native_error=ENODATA;goto done;}
  if(!o->mode->replay_active){
-  if(!ensure_source(o)){finish_service_call(&call->base);return;}
+  if(!ssx3_game_services_ensure_source(o)){ssx3_game_services_finish_call(&call->base);return;}
   if((uint8_t)o->mode->selection.session==0){
    call->process->message_center_request=0;
-   if(!ensure_source(o)){finish_service_call(&call->base);return;}
+   if(!ssx3_game_services_ensure_source(o)){ssx3_game_services_finish_call(&call->base);return;}
    if(!o->characters||!o->data)call->base.native_error=ENODATA;
    else {unsigned index=o->characters->active_selections[0];
     if(index>=6)call->base.native_error=ERANGE;
@@ -1705,14 +1082,14 @@ int ssx3_game_services_overlay_request(struct ssx3_game_services_owner *o,struct
 {
  if(!o||!process)return EINVAL;
  struct overlay_request_call call={.base={.owner=o},.process=process};int error=0;
- return invoke_service(&call.base,overlay_request_on_source,&error)?0:error?error:EIO;
+ return ssx3_game_services_invoke(&call.base,overlay_request_on_source,&error)?0:error?error:EIO;
 }
 struct hud_selection_call {struct services_call base;unsigned player;int32_t *out;};
 static void hud_selection_on_source(void *context)
 {
  struct hud_selection_call *call=context;struct ssx3_game_services_owner *o=call->base.owner;
  ++o->active_calls;
- if(!ensure_source(o)){finish_service_call(&call->base);return;}
+ if(!ssx3_game_services_ensure_source(o)){ssx3_game_services_finish_call(&call->base);return;}
  if(!o->characters||!o->data)call->base.native_error=ENODATA;
  else call->base.native_error=ssx3_player_manager_selection_value(o->characters,o->data,call->player,call->out);
  call->base.result=!call->base.native_error;--o->active_calls;
@@ -1721,7 +1098,7 @@ int ssx3_game_services_hud_selection_value(struct ssx3_game_services_owner *o,un
 {
  if(!o||!out)return EINVAL;
  struct hud_selection_call call={.base={.owner=o},.player=player,.out=out};int error=0;
- return invoke_service(&call.base,hud_selection_on_source,&error)?0:error?error:EIO;
+ return ssx3_game_services_invoke(&call.base,hud_selection_on_source,&error)?0:error?error:EIO;
 }
 struct hud_collectible_call {struct services_call base;unsigned player,course;int32_t *out;};
 static void hud_collectible_on_source(void *context)
@@ -1740,13 +1117,13 @@ int ssx3_game_services_hud_collectible_count(struct ssx3_game_services_owner *o,
 {
  if(!o||!out)return EINVAL;
  struct hud_collectible_call call={.base={.owner=o},.player=player,.course=course,.out=out};int error=0;
- return invoke_service(&call.base,hud_collectible_on_source,&error)?0:error?error:EIO;
+ return ssx3_game_services_invoke(&call.base,hud_collectible_on_source,&error)?0:error?error:EIO;
 }
 struct hud_name_call {struct services_call base;unsigned player;char *out;};
 static void hud_name_on_source(void *context)
 {
  struct hud_name_call *call=context;struct ssx3_game_services_owner *o=call->base.owner;++o->active_calls;
- if(!ensure_source(o)){finish_service_call(&call->base);return;}
+ if(!ssx3_game_services_ensure_source(o)){ssx3_game_services_finish_call(&call->base);return;}
  if(!o->services[2]||!o->characters||call->player>=19||o->characters->active_selections[call->player]>=6)call->base.native_error=ENODATA;
  else {struct ssx3_character_process *c=o->characters;const struct ssx3_character_selection *selection=&c->selections[c->active_selections[call->player]];
   int32_t variant=selection->variant,character=selection->character;const char *source;size_t capacity;
@@ -1762,13 +1139,13 @@ int ssx3_game_services_hud_player_name(struct ssx3_game_services_owner *o,unsign
 {
  if(!o||!out)return EINVAL;int present=0,error=ssx3_game_services_kind_access(o,2,&present);if(error)return error;
  struct hud_name_call call={.base={.owner=o},.player=player,.out=out};
- return invoke_service(&call.base,hud_name_on_source,&error)?0:error?error:EIO;
+ return ssx3_game_services_invoke(&call.base,hud_name_on_source,&error)?0:error?error:EIO;
 }
 struct hud_event_call {struct services_call base;int32_t id,*index;int *marked;};
 static void hud_event_on_source(void *context)
 {
  struct hud_event_call *call=context;struct ssx3_game_services_owner *o=call->base.owner;++o->active_calls;
- if(!ensure_source(o)){finish_service_call(&call->base);return;}
+ if(!ssx3_game_services_ensure_source(o)){ssx3_game_services_finish_call(&call->base);return;}
  if(!o->services[10]||!o->characters||!o->mode||!o->mode->prepared){call->base.native_error=ENODATA;}
  else {struct ssx3_character_process *c=o->characters;int32_t index=-1;
   for(int32_t i=0;i<88;i++)if(o->mode->map_catalog.descriptor_ids[i]==call->id){index=i;break;}
@@ -1785,7 +1162,7 @@ int ssx3_game_services_hud_event_status(struct ssx3_game_services_owner *o,int32
 {
  if(!o||!index||!marked)return EINVAL;int present=0,error=ssx3_game_services_kind_access(o,10,&present);if(error)return error;
  struct hud_event_call call={.base={.owner=o},.id=id,.index=index,.marked=marked};
- return invoke_service(&call.base,hud_event_on_source,&error)?0:error?error:EIO;
+ return ssx3_game_services_invoke(&call.base,hud_event_on_source,&error)?0:error?error:EIO;
 }
 static void gameplay_playback_on_source(void *context)
 {
@@ -1801,7 +1178,7 @@ int ssx3_game_services_gameplay_playback(struct ssx3_game_services_owner *o,uint
 {
  if(!o||!playback)return EINVAL;
  struct services_call call={.owner=o,.playback=playback};int native=0;
- if(!invoke_service(&call,gameplay_playback_on_source,&native))return native?native:EIO;
+ if(!ssx3_game_services_invoke(&call,gameplay_playback_on_source,&native))return native?native:EIO;
  return 0;
 }
 int ssx3_game_services_hud_progress(struct ssx3_game_services_owner *o,const struct ssx3_player *p,int32_t *value)
@@ -1826,7 +1203,7 @@ static void award_initialize_on_source(void *context)
 {
  struct award_initialize_call *call=context;
  if(call->base.owner->process!=call->process)call->base.native_error=EINVAL;
- else if(!ensure_source(call->base.owner))call->base.native_error=call->base.owner->closing?EBUSY:call->base.owner->error?call->base.owner->error:EIO;
+ else if(!ssx3_game_services_ensure_source(call->base.owner))call->base.native_error=call->base.owner->closing?EBUSY:call->base.owner->error?call->base.owner->error:EIO;
  else if(!call->base.owner->current||!call->base.owner->services[13])call->base.native_error=ENODATA;
  else call->base.native_error=ssx3_rider_award_career_initialize(call->process,call->base.owner);
  call->base.result=call->base.native_error==0;
@@ -1834,13 +1211,13 @@ static void award_initialize_on_source(void *context)
 int ssx3_game_services_award_initialize(struct ssx3_game_services_owner *o,struct ssx3_native_game_process_context *p)
 {
  if(!o||!p)return EINVAL;struct award_initialize_call call={.base={.owner=o},.process=p};int error=0;
- return invoke_service(&call.base,award_initialize_on_source,&error)?0:error?error:EIO;
+ return ssx3_game_services_invoke(&call.base,award_initialize_on_source,&error)?0:error?error:EIO;
 }
 struct award_equipment_call {struct services_call base;uint16_t identifier;const char *name;int boardgraphic;};
 static void award_equipment_on_source(void *context)
 {
  struct award_equipment_call *call=context;struct ssx3_game_services_owner *o=call->base.owner;
- if(!ensure_source(o)){call->base.native_error=o->closing?EBUSY:o->error?o->error:EIO;return;}
+ if(!ssx3_game_services_ensure_source(o)){call->base.native_error=o->closing?EBUSY:o->error?o->error:EIO;return;}
  if(!o->current||!o->current->characters||!o->services[9]||!o->catalog.loaded){call->base.native_error=ENODATA;return;}
  struct ssx3_character_process *c=o->current->characters;int32_t selection=-1;
  if(!ssx3_character_find_selection(c,0,&selection)||selection<0||selection>=6){call->base.native_error=ENODATA;return;}
@@ -1859,7 +1236,7 @@ int ssx3_game_services_award_equipment(struct ssx3_game_services_owner *o,uint16
 {
  if(!o||!name||!boardgraphic)return EINVAL;*name=NULL;*boardgraphic=0;
  struct award_equipment_call call={.base={.owner=o},.identifier=id};int error=0;
- if(!invoke_service(&call.base,award_equipment_on_source,&error))return error?error:EIO;
+ if(!ssx3_game_services_invoke(&call.base,award_equipment_on_source,&error))return error?error:EIO;
  *name=call.name;*boardgraphic=call.boardgraphic;return 0;
 }
 int ssx3_game_services_rider_award_profiles(struct ssx3_game_services_owner *o,struct ssx3_rider_award_services *s)
@@ -1917,7 +1294,6 @@ int ssx3_game_services_award_words_borrow(struct ssx3_game_services_owner *o,str
  if(!o->ready||o->closing||!o->services[13])return EBUSY;
  *out=&((struct award_service *)o->services[13])->words;return 0;
 }
-
 
 struct score_borrow_call {struct ssx3_game_services_owner *owner;struct ssx3_game_score_entry (*scores)[5];struct ssx3_mode_award_words *words;unsigned kind;int error;};
 static void score_borrow_on_source(void *context)
@@ -1987,7 +1363,7 @@ int ssx3_game_services_collectible_record(struct ssx3_game_services_owner *owner
 {
  if(!owner||bit>=64)return EINVAL;
  struct collectible_record_call call={.base={.owner=owner},.identifier=identifier,.bit=bit};int error=0;
- return invoke_service(&call.base,collectible_record_on_source,&error)?0:error?error:EIO;
+ return ssx3_game_services_invoke(&call.base,collectible_record_on_source,&error)?0:error?error:EIO;
 }
 struct transition_selection_call {struct services_call base;unsigned index;int32_t character,variant;};
 static void transition_selection_on_source(void *context)
@@ -2005,7 +1381,7 @@ static void transition_selection_on_source(void *context)
 int ssx3_game_services_transition_selection(struct ssx3_game_services_owner *owner,unsigned index,int32_t character,int32_t variant)
 {
  struct transition_selection_call call={.base={.owner=owner},.index=index,.character=character,.variant=variant};int native=0;
- if(!invoke_service(&call.base,transition_selection_on_source,&native))return native?native:EIO;
+ if(!ssx3_game_services_invoke(&call.base,transition_selection_on_source,&native))return native?native:EIO;
  return 0;
 }
 
@@ -2151,7 +1527,7 @@ done:--o->active_calls;
 int ssx3_game_services_state10_visit(struct ssx3_game_services_owner *o,int32_t course)
 {
  if(!o)return EINVAL;struct services_call call={.owner=o,.mode_value=course};int error=0;
- if(!invoke_service(&call,state10_visit_on_source,&error))return error?error:EIO;return 0;
+ if(!ssx3_game_services_invoke(&call,state10_visit_on_source,&error))return error?error:EIO;return 0;
 }
 /* CD9F0: keep the actual provider and award profiles on their Source actor. */
 struct finish_result_call {struct services_call base;struct ssx3_player *player;};
@@ -2223,7 +1599,7 @@ done:if(e)fprintf(stderr,"FINISH_RESULT_FAILURE stage=%s handler=%d player=%d er
 int ssx3_game_services_finish_result(struct ssx3_game_services_owner *owner,struct ssx3_player *player)
 {
  struct finish_result_call call={.base={.owner=owner},.player=player};int error=0;
- return invoke_service(&call.base,finish_result_on_source,&error)?0:error?error:EIO;
+ return ssx3_game_services_invoke(&call.base,finish_result_on_source,&error)?0:error?error:EIO;
 }
 
 int ssx3_game_services_state_buffer_delivered(struct ssx3_game_services_owner *o,size_t size)
@@ -2231,25 +1607,4 @@ int ssx3_game_services_state_buffer_delivered(struct ssx3_game_services_owner *o
  if(!o||!pthread_equal(o->source_thread,pthread_self()))return EPERM;
  if(!o->ready||o->closing||!o->state_load_loan||!o->data||!o->data->save_stream)return EBUSY;
  if(size>ssx3_game_services_data_stream_capacity(o->data)||size<o->data->save_stream_bytes)return ERANGE;o->data->save_stream_bytes=size;return 0;
-}
-struct replay_file_service_call {struct services_call base;const void *borrower;const void **bytes;size_t *size;int release;};
-static void replay_file_on_source(void *context)
-{
- struct replay_file_service_call *c=context;struct ssx3_game_services_owner *o=c->base.owner;
- if(!o->ready||o->closing||o->state_load_loan){c->base.native_error=EBUSY;return;}
- if(c->release){if(o->replay_file_borrower!=c->borrower){c->base.native_error=EINVAL;return;}if(!o->data){c->base.native_error=ENODATA;return;}
-  ssx3_game_services_data_stream_close(o->data);o->replay_file_borrower=NULL;c->base.result=1;return;}
- if(o->replay_file_borrower&&o->replay_file_borrower!=c->borrower){c->base.native_error=EBUSY;return;}
- if(!o->data||(!o->replay_file_borrower&&!o->data->save_status)){c->base.native_error=ENODATA;return;}
- if(!ssx3_game_services_data_stream_view(o->data,c->bytes,c->size)){c->base.native_error=ENODATA;return;}o->replay_file_borrower=c->borrower;c->base.result=1;
-}
-int ssx3_game_services_state_buffer_view(struct ssx3_game_services_owner *o,const void *borrower,const void **bytes,size_t *size)
-{
- if(!o||!borrower||!bytes||!size)return EINVAL;*bytes=NULL;*size=0;struct replay_file_service_call c={.base={.owner=o},.borrower=borrower,.bytes=bytes,.size=size};int e=0;
- return invoke_service(&c.base,replay_file_on_source,&e)?0:e?e:EIO;
-}
-int ssx3_game_services_replay_file_release(struct ssx3_game_services_owner *o,const void *borrower)
-{
- if(!o||!borrower)return EINVAL;struct replay_file_service_call c={.base={.owner=o},.borrower=borrower,.release=1};int e=0;
- return invoke_service(&c.base,replay_file_on_source,&e)?0:e?e:EIO;
 }

@@ -130,6 +130,9 @@ if(BUILD_TESTING)
   ssx3_title_executable(ssx3_native_lifecycle_test "${_native_tests}/lifecycle/renderer_process.c")
   target_sources(ssx3_native_lifecycle_test PRIVATE
     "${_native_tests}/lifecycle/lifecycle_host.c"
+    "${_native_tests}/lifecycle/test_files.c"
+    "${_native_tests}/lifecycle/test_save_records.c"
+    "${_native_tests}/lifecycle/test_effect_buckets.c"
     "${_native_tests}/platform/test_video_preferences.c"
     "${_native_tests}/platform/test_save_device.c"
 

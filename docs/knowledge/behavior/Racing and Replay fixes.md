@@ -160,7 +160,7 @@ pixel output after capture and replay.
 The original restart resets the players before the next course entry.
 Immediate restart bypassed the pending state change that releases the
 independent physics schedule. The previous race still owned the players,
-so reset refused to proceed. [Restart](../../../src/game/gameplay/states/state_transition.c)
+so reset refused to proceed. [Restart](../../../src/game/gameplay/states/course_restart.c)
 now returns surviving World actors to regular timing and closes the old
 player schedule after script cleanup and before resetting the roster.
 

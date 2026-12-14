@@ -37,6 +37,8 @@ set(game_services
 
 set(game_start
   "${SSX3_NATIVE_GAME_DIR}/services/game/game_services.c"
+  "${SSX3_NATIVE_GAME_DIR}/services/game/profile.c"
+  "${SSX3_NATIVE_GAME_DIR}/services/game/replay.c"
   "${SSX3_NATIVE_GAME_DIR}/services/game/game_services_data.c"
   "${SSX3_NATIVE_GAME_DIR}/services/game/game_start_services.c"
   "${SSX3_NATIVE_GAME_DIR}/services/modes/game_state_fade.c"
