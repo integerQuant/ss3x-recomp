@@ -1,0 +1,184 @@
+# Native Vulkan build dependencies. Historical source qualification is an explicit audit command.
+include_guard(GLOBAL)
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+set(_ssx3_vk_helper "${CMAKE_CURRENT_LIST_DIR}/../scripts/vulkan_shaders.py")
+if(WIN32)
+ find_program(_ssx3_vk_glslc NAMES glslc REQUIRED NO_CMAKE_FIND_ROOT_PATH)
+ find_program(_ssx3_vk_validator NAMES spirv-val REQUIRED NO_CMAKE_FIND_ROOT_PATH)
+ set(_ssx3_vk_include "${SSX3_UCRT64_ROOT}/include")
+ set(_ssx3_vk_library "${SSX3_UCRT64_ROOT}/lib/libvulkan-1.dll.a")
+ if(NOT EXISTS "${_ssx3_vk_include}/vulkan/vulkan.h" OR NOT EXISTS "${_ssx3_vk_library}")
+  message(FATAL_ERROR "Missing Windows Vulkan headers or loader import library in SSX3_UCRT64_ROOT")
+ endif()
+ set(_ssx3_vk_shader_tools --glslc "${_ssx3_vk_glslc}" --spirv-val "${_ssx3_vk_validator}")
+else()
+ find_package(Threads REQUIRED)
+ set(SSX3_VULKAN_HOST_MANIFEST "" CACHE FILEPATH "Optional native Vulkan SDK audit manifest")
+ set(SSX3_VULKAN_HOST_MANIFEST_SHA256 "" CACHE STRING "Expected optional Vulkan SDK audit manifest SHA256")
+ # The helper requires historical receipts only for explicitly enabled audits.
+ get_filename_component(_ssx3_vk_repo "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
+ set(SSX3_VULKAN_HOST_DECLARATION "${_ssx3_vk_repo}/.local/context/vulkan-host.json" CACHE FILEPATH "Local native Vulkan SDK declaration")
+ execute_process(COMMAND "${Python3_EXECUTABLE}" "${_ssx3_vk_helper}" host
+  --host-declaration "${SSX3_VULKAN_HOST_DECLARATION}"
+  --host-manifest "${SSX3_VULKAN_HOST_MANIFEST}"
+  --host-manifest-sha256 "${SSX3_VULKAN_HOST_MANIFEST_SHA256}"
+  RESULT_VARIABLE _ssx3_vk_host_exit OUTPUT_VARIABLE _ssx3_vk_host ERROR_VARIABLE _ssx3_vk_host_error)
+ if(NOT _ssx3_vk_host_exit EQUAL 0)
+  message(FATAL_ERROR "Vulkan SDK input refused: ${_ssx3_vk_host_error}")
+ endif()
+ string(JSON _ssx3_vk_include GET "${_ssx3_vk_host}" vulkan_include)
+ string(JSON _ssx3_vk_library GET "${_ssx3_vk_host}" vulkan_library)
+ string(JSON _ssx3_vk_hardware_icd GET "${_ssx3_vk_host}" hardware_icd)
+ string(JSON _ssx3_vk_glslc GET "${_ssx3_vk_host}" glslc)
+ string(JSON _ssx3_vk_validator GET "${_ssx3_vk_host}" spirv_val)
+ string(JSON _ssx3_vk_development GET "${_ssx3_vk_host}" development_only)
+ set(_ssx3_vk_audit_manifest_dependency)
+ if(NOT _ssx3_vk_development AND EXISTS "${SSX3_VULKAN_HOST_MANIFEST}")
+  set(_ssx3_vk_audit_manifest_dependency "${SSX3_VULKAN_HOST_MANIFEST}")
+ endif()
+ set(_ssx3_vk_declaration_dependency "${SSX3_VULKAN_HOST_DECLARATION}")
+endif()
+add_library(ssx3_vulkan_loader UNKNOWN IMPORTED GLOBAL)
+set_target_properties(ssx3_vulkan_loader PROPERTIES IMPORTED_LOCATION "${_ssx3_vk_library}"
+ INTERFACE_INCLUDE_DIRECTORIES "${_ssx3_vk_include}")
+set(SSX3_VULKAN_GENERATED_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated/vulkan")
+set(_ssx3_vk_shader_root "${SSX3_RUNTIME_DIR}/shaders/vulkan")
+set(_ssx3_vk_shader_inputs
+ "${_ssx3_vk_shader_root}/msaa_broadcast.frag"
+ "${_ssx3_vk_shader_root}/aa_fxaa.frag"
+ "${_ssx3_vk_shader_root}/aa_smaa_edge.frag"
+ "${_ssx3_vk_shader_root}/aa_smaa_weights.frag"
+ "${_ssx3_vk_shader_root}/aa_smaa_blend.frag"
+ "${_ssx3_vk_shader_root}/fxaa_reference.glsl"
+ "${_ssx3_vk_shader_root}/smaa_reference.glsl"
+ "${_ssx3_vk_shader_root}/present.vert"
+ "${_ssx3_vk_shader_root}/present.frag"
+ "${_ssx3_vk_shader_root}/authored_draw.vert"
+ "${_ssx3_vk_shader_root}/loading_ui.vert"
+ "${_ssx3_vk_shader_root}/loading_ui.frag"
+ "${_ssx3_vk_shader_root}/runtime_color.vert"
+ "${_ssx3_vk_shader_root}/runtime_color.frag"
+ "${_ssx3_vk_shader_root}/glyph.vert"
+ "${_ssx3_vk_shader_root}/glyph_common.glsl"
+ "${_ssx3_vk_shader_root}/vertex_numeric.glsl"
+ "${_ssx3_vk_shader_root}/fog.glsl"
+ "${_ssx3_vk_shader_root}/fog_fragment.glsl"
+ "${_ssx3_vk_shader_root}/patch_basic.vert"
+ "${_ssx3_vk_shader_root}/wrapped_points.vert"
+ "${_ssx3_vk_shader_root}/animated_points.vert"
+ "${_ssx3_vk_shader_root}/particle_color_tracks.vert"
+ "${_ssx3_vk_shader_root}/particle_color_tracks.frag"
+ "${_ssx3_vk_shader_root}/weather_points.vert"
+ "${_ssx3_vk_shader_root}/weather_points.frag"
+ "${_ssx3_vk_shader_root}/particle_tracks.vert"
+ "${_ssx3_vk_shader_root}/particle_tracks.frag"
+ "${_ssx3_vk_shader_root}/patch_surface.frag"
+ "${_ssx3_vk_shader_root}/patch_surface_blend.frag"
+ "${_ssx3_vk_shader_root}/patch_detail.frag"
+ "${_ssx3_vk_shader_root}/patch_reflection.frag"
+ "${_ssx3_vk_shader_root}/patch_detail_blend.frag"
+ "${_ssx3_vk_shader_root}/patch_reflection_blend.frag"
+ "${_ssx3_vk_shader_root}/patch_special.frag"
+ "${_ssx3_vk_shader_root}/mesh_secondary.vert"
+ "${_ssx3_vk_shader_root}/mesh_secondary.frag"
+ "${_ssx3_vk_shader_root}/mesh.vert"
+ "${_ssx3_vk_shader_root}/mesh_basic.frag"
+ "${_ssx3_vk_shader_root}/mesh_reflected.frag"
+ "${_ssx3_vk_shader_root}/mesh_material.glsl"
+ "${_ssx3_vk_shader_root}/occlusion.vert"
+ "${_ssx3_vk_shader_root}/occlusion.frag"
+ "${_ssx3_vk_shader_root}/screen_quad.vert"
+ "${_ssx3_vk_shader_root}/screen_quad.frag"
+ "${_ssx3_vk_shader_root}/mesh_strip.vert"
+ "${_ssx3_vk_shader_root}/mesh_strip.frag"
+ "${_ssx3_vk_shader_root}/indexed_strip.vert"
+ "${_ssx3_vk_shader_root}/indexed_strip.frag"
+ "${_ssx3_vk_shader_root}/grid.vert"
+ "${_ssx3_vk_shader_root}/grid_standard.frag"
+ "${_ssx3_vk_shader_root}/grid_reflected.frag"
+ "${_ssx3_vk_shader_root}/grid_projected.frag"
+ "${_ssx3_vk_shader_root}/sphere_fog.frag"
+ "${_ssx3_vk_shader_root}/line_fog.vert"
+ "${_ssx3_vk_shader_root}/line_fog.frag"
+ "${_ssx3_vk_shader_root}/sphere.vert"
+ "${_ssx3_vk_shader_root}/blit.vert"
+ "${_ssx3_vk_shader_root}/blit.frag"
+ "${_ssx3_vk_shader_root}/alpha_test.glsl"
+ "${_ssx3_vk_shader_root}/color.frag"
+ "${_ssx3_vk_shader_root}/textured.frag")
+set(_ssx3_vk_shader_byproducts)
+foreach(_shader IN LISTS _ssx3_vk_shader_inputs)
+ if(_shader MATCHES "[.](vert|frag)$")
+  get_filename_component(_name "${_shader}" NAME)
+  list(APPEND _ssx3_vk_shader_byproducts "${SSX3_VULKAN_GENERATED_DIR}/${_name}.spv")
+ endif()
+endforeach()
+foreach(_family surface surface_blend detail reflection detail_blend reflection_blend special)
+ if(_family STREQUAL "surface" OR _family STREQUAL "surface_blend" OR _family STREQUAL "special")
+  set(_last_disabled 1)
+ else()
+  set(_last_disabled 3)
+ endif()
+ foreach(_disabled RANGE 1 ${_last_disabled})
+  list(APPEND _ssx3_vk_shader_byproducts
+   "${SSX3_VULKAN_GENERATED_DIR}/patch_${_family}.frag.disabled${_disabled}.spv")
+ endforeach()
+endforeach()
+add_custom_command(OUTPUT "${SSX3_VULKAN_GENERATED_DIR}/gpu_vulkan_shaders.h"
+ "${SSX3_VULKAN_GENERATED_DIR}/artifacts.json"
+ BYPRODUCTS ${_ssx3_vk_shader_byproducts}
+ COMMAND "${Python3_EXECUTABLE}" "${_ssx3_vk_helper}" prepare
+  --out "${SSX3_VULKAN_GENERATED_DIR}" ${_ssx3_vk_shader_tools}
+  --host-declaration "${SSX3_VULKAN_HOST_DECLARATION}"
+  --host-manifest "${SSX3_VULKAN_HOST_MANIFEST}"
+  --host-manifest-sha256 "${SSX3_VULKAN_HOST_MANIFEST_SHA256}"
+  DEPENDS "${_ssx3_vk_helper}" "${CMAKE_CURRENT_LIST_DIR}/../scripts/runtime_audit.py"
+   "${CMAKE_CURRENT_LIST_DIR}/../scripts/vulkan_host.py"
+  "${CMAKE_CURRENT_LIST_DIR}/../dependencies.lock.json" ${_ssx3_vk_declaration_dependency} ${_ssx3_vk_audit_manifest_dependency}
+  "${_ssx3_vk_glslc}" "${_ssx3_vk_validator}"
+  ${_ssx3_vk_shader_inputs}
+ COMMENT "Compile, validate and embed authored and loading UI Vulkan SPIR-V modules" VERBATIM)
+add_custom_target(ssx3_vulkan_shaders DEPENDS
+ "${SSX3_VULKAN_GENERATED_DIR}/gpu_vulkan_shaders.h"
+ "${SSX3_VULKAN_GENERATED_DIR}/artifacts.json")
+add_library(ssx3_vulkan_backend STATIC
+ "${SSX3_RUNTIME_DIR}/vulkan/device.c"
+ "${SSX3_RUNTIME_DIR}/vulkan/msaa_broadcast.c"
+ "${SSX3_RUNTIME_DIR}/vulkan/antialias.c"
+ "${SSX3_RUNTIME_DIR}/vulkan/images.c"
+ "${SSX3_NATIVE_GAME_DIR}/rendering/textures/images.c"
+ "${SSX3_NATIVE_GAME_DIR}/rendering/renderer/clear.c"
+ "${SSX3_NATIVE_GAME_DIR}/rendering/frames/frame_packet.c"
+ "${SSX3_RUNTIME_DIR}/render/image_version.c"
+ "${SSX3_RUNTIME_DIR}/render/frame_version.c"
+ "${SSX3_RUNTIME_DIR}/render/frame_replay.c"
+ "${SSX3_RUNTIME_DIR}/vulkan/runtime_draw.c"
+ "${SSX3_RUNTIME_DIR}/vulkan/present.c"
+ "${SSX3_RUNTIME_DIR}/vulkan/present_draw.c"
+ "${SSX3_RUNTIME_DIR}/vulkan/loading_ui.c")
+add_dependencies(ssx3_vulkan_backend ssx3_vulkan_shaders)
+target_compile_features(ssx3_vulkan_backend PUBLIC c_std_11)
+target_compile_options(ssx3_vulkan_backend PRIVATE -fno-strict-aliasing -ffp-contract=off)
+if(SSX3_DEBUG_PROBE_OPTIMIZE)
+ target_compile_options(ssx3_vulkan_backend PRIVATE "$<$<CONFIG:Debug>:-O2>")
+endif()
+target_include_directories(ssx3_vulkan_backend PUBLIC
+ "${SSX3_SOURCE_DIR}" "${SSX3_NATIVE_GAME_DIR}" "${SSX3_VULKAN_GENERATED_DIR}")
+if(WIN32)
+ target_include_directories(ssx3_vulkan_backend SYSTEM PRIVATE "${SSX3_UCRT64_ROOT}/include/SDL2")
+ target_link_libraries(ssx3_vulkan_backend PUBLIC ssx3_vulkan_loader "${SSX3_UCRT64_ROOT}/lib/libSDL2.dll.a"
+  PRIVATE ssx3_native_host)
+else()
+ target_include_directories(ssx3_vulkan_backend SYSTEM PRIVATE
+  "${SSX3_DEPS_PREFIX}/include/SDL2" "${SSX3_DEPS_PREFIX}/include/x86_64-linux-gnu"
+  "${SSX3_DEPS_PREFIX}/include")
+ if(TARGET PkgConfig::SSX3_NATIVE_SDL)
+  set(_ssx3_vk_sdl PkgConfig::SSX3_NATIVE_SDL)
+ else()
+  set(_ssx3_vk_sdl "${SSX3_DEPS_PREFIX}/lib/x86_64-linux-gnu/libSDL2.so")
+ endif()
+ target_link_libraries(ssx3_vulkan_backend PUBLIC ssx3_vulkan_loader Threads::Threads m
+  ${_ssx3_vk_sdl} PRIVATE ssx3_native_host)
+endif()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+ ${_ssx3_vk_audit_manifest_dependency} "${CMAKE_CURRENT_LIST_DIR}/../dependencies.lock.json" ${_ssx3_vk_declaration_dependency})

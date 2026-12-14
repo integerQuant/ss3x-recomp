@@ -1,0 +1,39 @@
+# Known behavior and corrections
+
+Owner directive, 2026-12-03: all bug fixes are authorized when documented and
+reversible, including gameplay fixes. Record the original behavior, defect, change
+and evidence; preserve original inputs and a Git path to revert. Unknown behavior
+still requires investigation before removing its guard.
+
+## Corrections by subject
+
+- [Host and installation fixes](behavior/Host%20and%20installation%20fixes.md)
+- [Presentation and audio fixes](behavior/Presentation%20and%20audio%20fixes.md)
+- [Save and playback fixes](behavior/Save%20and%20playback%20fixes.md)
+- [Racing and Replay fixes](behavior/Racing%20and%20Replay%20fixes.md)
+- [Scene and menu fixes](behavior/Scene%20and%20menu%20fixes.md)
+- [Authorized corrections](behavior/Authorized%20corrections.md)
+- [Cancellation and shutdown](behavior/Cancellation%20and%20shutdown.md)
+- [Input and pause fixes](behavior/Input%20and%20pause%20fixes.md)
+
+## Preserve or investigate
+
+| Behavior | Decision |
+| --- | --- |
+| Script function-map keys ignore function index | Preserve original key equality/hash behavior |
+| Missing course timing produces unsigned/wrapped timeout behavior | Preserve; use the correct authored event/course in production |
+| Competition penalty lookup exceeds its five entries | Preserve backed reads; retain the guard beyond real backing |
+| AI missing-jump-marker output is unwritten | Correct absence handling under the owner’s documented bug-fix authorization; see Player input below |
+| Stream monitor speech names overwrite adjacent fields | Preserve meaningful original effects within established native bounds |
+| Original landing normalization can receive zero velocity | Preserve arithmetic; fix missing native production causes, not physics by guess |
+| Sound stream-volume gate | Its original clear/set producers and consumer are already connected; the old unconverted-producer comment is stale |
+| WScript native 82 | Preserve the empty result: every initialized original mode handler uses a no-op body |
+| Final visual terrain detail | Replace the discarded-patch placeholder with the original deferred effect and retained native patch/cache loans. Bound the unchecked original queue at 512 with explicit overflow failure; preserve original eligibility independently of PC geometry presets. Implementation is reviewed, production-title compiled and CPU loan-qualified; visual/runtime parity remains open. See [world detail](presentation/Desktop%20controls%20and%20world%20detail.md#world-detail) |
+| Morph stream lifetime | Mesh commands previously selected mutable active morph buffers during execution. Producers now sample initialized weights and retain copied computed vertices through actual command retirement. Source review, title/lifecycle builds and CPU numeric lifetime/publication checks passed; authored animation recovery and GPU behavior remain open. See [morph ownership](gameplay/Pose%20and%20trail%20history.md#morph-publications-and-queued-geometry) |
+| Skeletal pose lifetime | Primary/secondary drawing previously read mutable pose arrays. Draw now borrows immutable published matrices with per-Scene lifetime identity; allocation failure retains the prior complete pose. Source review, title/lifecycle builds and numeric lifetime checks passed; asset/GPU behavior remains unqualified. See [skeletal poses](gameplay/Pose%20and%20trail%20history.md#retained-skeletal-poses) |
+| Queued BoardTrail geometry | Native commands retained mutable Player arrays and rebuilt index banks. Commands now own immutable per-draw geometry/index snapshots; original fade/pass order stays unchanged. Source review and title/lifecycle compilation passed; visual/GPU behavior remains unqualified. See [trail ownership](gameplay/Pose%20and%20trail%20history.md#immutable-trail-commands) |
+| Timed Replay buffer reset | The original native reset checked for exactly 80 KiB and rejected the 256 KiB timed working allocation. Reset now admits both known capacities and restores the standard write limit. The isolated input delivery check passed in `.local/context/replay-timed-seek-20261211`. |
+| Contacts across owned Player steps | Retail's single latest-contact slot cannot retain several completed native physics steps. Preserve within-step selection and route sealed contacts across riders by actual completed-step/roster receipts with real loans, explicit delivery/cancel and Replay guards. Source review, title/lifecycle compilation and CPU receipt references passed; nonempty callbacks and full world/rate scheduling remain open. See [contact retention](gameplay/Input%20and%20contact%20timing.md#input-observations-and-contact-retention) |
+| Native loading source transport | Size CPU result slots from the permitted source-image limit so high-resolution frames survive loading/transition transport; preserve queue ownership and actual allocation failures. See [anti-aliasing](presentation/Anti-aliasing.md#anti-aliasing) |
+| Message-center nonzero request | The identified original producer writes zero, reset/consumption writes the sentinel; no nonzero writer was found, so retain admission limits |
+| Script observer replacement | Original selection excludes active handlers; do not infer required preemption from a native ownership guard |

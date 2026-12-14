@@ -1,0 +1,128 @@
+# Frame pacing
+
+[Graphics presentation](Graphics%20presentation.md)
+
+## Air motion and Vulkan pacing
+
+The debug launcher keeps MangoHud and disables its external limiter for
+the process. The game still paces output. At 144 FPS each frame has 6.94 ms.
+Before the input drain and early GPU submission, two 60 Hz races averaged
+137.6 and 118.4 Vulkan presentations per second over 177 and 156 full racing
+seconds. Median intervals were 7.05 and 8.41 ms. The two courses and scene
+loads may differ. The old trace lacks per-frame supersampling dimensions.
+
+Vulkan timestamps covered about 1.76 and 2.35 ms per accepted frame across
+drawing and output. Main spent about 2.13 and 2.73 ms in command fence waits
+over the corresponding sampling intervals. GPU execution overlaps those
+waits. The drawing path submitted about 6.4 and 6.8 command buffers per
+accepted frame. Shared command storage, visibility results and image loans
+constrain how much work can run ahead.
+
+In the same profiles, the last draw batch after the early command bank
+took a median 1.38 and 2.10 ms to submit and finish. At higher direct
+rates the [renderer](../../../src/game/rendering/frames/frame.c)
+can return to CPU work with one batch in flight, including visibility queries. The
+[graphics owner](../../../src/game/rendering/startup/graphics_owner.c) keeps
+its packets and image references until the next dependent operation
+or shutdown. The [Vulkan surface](../../../src/runtime/vulkan/surface.c)
+waits on the real fence before settling writes and releasing those images.
+Visibility results stay with the packets. Lens reads and query slot reuse
+resolve outstanding work before using the result. Captures, separate
+display and texture retirement retain their synchronization. Offscreen
+Vulkan checks cover mixed submission, rejecting an incomplete request
+list, publication and reuse.
+
+The latest [owner profiles](../gameplay/Gameplay%20status.md#independent-timing) used
+a 144 FPS limit and a 3840×2160 render target. In the 90 Hz segment,
+3,932 regular frames with visibility work took a median 1.54 ms at the
+final flush. Another 2,349 without that wait took 0.41 ms. The difference
+includes scene cost. Measure the remaining wait when work closes and
+compare deadlines and output at matched settings. A 400 FPS target allows
+2.5 ms per frame. Choosing it raises the software limit. FIFO VSync still
+paces output to the display and Settings shows the selected refresh rate
+when it would constrain this choice.
+
+The [graphics queue](../../../src/game/startup/graphics.c)
+used to wake the main thread for direct requests only. Normal job tickets
+and acknowledgements could wait for its 1 ms idle timeout. Both now
+notify the same condition, including loading work. Retiring one job
+with another operation active prompts a recheck. Completion still
+requires the original result, fence and acknowledgement.
+
+At 3840×2160 internal resolution with AA and VSync off, the 400 FPS limit
+and 1920×1080 desktop output, Settings rose from 279 to 400 GPU output
+passes per second and character selection from 217 to 397. The final
+43-second menu interval averaged 399.3. These counts measure GPU output
+work during menu navigation. They exclude racing and cannot establish
+how many frames reached display scanout.
+
+For direct output above 60 FPS the [presenter](../../../src/platform/common/frame_present.c)
+now submits the GPU scaling and gamma pass before the frame clock wait.
+[Vulkan](../../../src/runtime/vulkan/present.c) resumes the same frozen
+image, viewport and output settings. It checks transfer completion before
+queueing presentation and waits for retirement before publishing. Cancellation
+settles pending work before returning the loan. CPU readback and separate
+display pacing keep their existing sequence. `NATIVE_FRAME_PACING` separates
+preparation, wait, lateness and finish time and records source dimensions.
+The offscreen check covers resource retirement. Window pacing, scanout and
+sustained 144 FPS still need owner verification.
+
+## Racing at a 400 FPS limit
+
+At 1920×1080 with AA off and 90 Hz physics, the owner's last race averaged
+256.4 accepted frames per second over 151 full seconds. The median interval
+was 3.80 ms and the 95th percentile was 5.68 ms. The frame budget at 400 FPS
+is 2.50 ms. GPU timestamps averaged 0.696 ms for drawing and 0.094 ms for
+output. The corresponding 0.690 and 0.136 ms of fence waits overlap GPU
+work. The graphics thread spent about 1 ms of CPU time per frame processing
+draw batches. Each renderer frame averaged 722 packets and 3.4 clears.
+These measurements precede the changes below.
+
+The [graphics owner](../../../src/game/rendering/startup/graphics_owner.c) can
+submit a texture clear with the following draws on the same target. This
+applies to initialized, single-sample color textures such as rider shadows.
+An intervening image operation or target switch flushes a standalone clear
+when there are no draws. Initial clears, depth targets, multisampling and
+frame capture keep their separate operations. The frame profile counts
+combined clears in `batch_clears`.
+
+The [Vulkan backend](../../../src/runtime/vulkan/runtime_draw.c) keeps
+descriptor sets by binding layout until the cache closes or the pool resets.
+Only the exclusive batch owner can take them after retirement. It rewrites
+all descriptors on each new lease. The pool reserves room for two maximum
+batches and resets after retirement if allocations exceed one batch.
+`NATIVE_BATCH_DESCRIPTORS` reports allocations and reuse at cache close.
+[Offscreen checks](../../../tests/native/fixtures/renderer-version-fixture.inc)
+verify one submission for a full clear and partial draw, exact RGBA pixels,
+deferred completion, 2,048 draws and reuse after pool reset. Compare live
+timings on the same course with the same settings.
+
+## High-refresh draw costs
+
+The last owner race before the window pacing change had a median of 688
+draw packets across six batches. Over 5,428 frames after the start gate,
+renderer time excluding presentation was 4.92 ms at the median and 7.87 ms
+at the 95th percentile. Presentation took another 9.78 ms at the median.
+A completed physics step took 0.47 ms at the median. The trace predates the
+optimizations below. Compare a new owner run with the same course and settings
+before drawing conclusions about FPS.
+
+The [Vulkan backend](../../../src/runtime/vulkan/runtime_draw.c) sets
+all dynamic state on the first draw and emits changes in order after that.
+Identical uniform data can reuse an immutable offset within the batch.
+Descriptor reuse also requires matching layouts, buffers, images and samplers.
+An exclusive batch shares a query pool and reads the completed results once.
+Resubmission resets the used slots. Other batches keep independent queries.
+
+[Overlay commands](../../../src/game/rendering/commands/command_banks.c) share
+storage within a capture or submission. Each record keeps its texture readers.
+The renderer skips HUD capture when extra frames are disabled. Sampled views
+allocate entries for the current roster and pack the active particle tracks
+into one allocation per rider. [Packet lifetimes](../behavior/Racing%20and%20Replay%20fixes.md#replay-restore-and-draw-storage)
+cover both frame storage and deferred drawing.
+
+A 64-draw [offscreen check](../../../tests/native/fixtures/renderer-version-fixture.inc)
+needed 16 uniform writes of 256 bytes each, down from one per draw. It checked
+alpha rejection, viewport and scissor changes, unmeasured draws, query order,
+a second open batch and resubmission. Separate retained-frame checks verified
+the output pixels. The component check excludes window pacing and game content.

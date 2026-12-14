@@ -1,5 +1,8 @@
 site_name: SSX3 port knowledge
-docs_dir: knowledge
+docs_dir: docs
+repo_url: https://github.com/integerQuant/ss3x-recomp
+hooks:
+  - scripts/docs_links.py
 site_dir: .local/site
 dev_addr: 127.0.0.1:8000
 theme:
@@ -8,23 +11,82 @@ theme:
 plugins:
   - search
 nav:
-  - Home: Home.md
-  - Port status: Port status.md
-  - Architecture: Architecture.md
-  - Component history: Component history.md
-  - Work checklist: Work checklist.md
-  - Port backlog: Port backlog.md
-  - Development plan: Development plan.md
-  - Systems:
-      - Runtime and startup: Runtime and startup.md
-      - Windows deployment: Windows deployment.md
-      - Windows host services: Windows host services.md
-      - Riders and world: Riders and world.md
-      - Replay: Replay.md
-      - Replay contract: Replay contract.md
-      - Replay actors: Replay actors.md
-      - HUD and frontend: HUD and frontend.md
-      - Frontend selection: Frontend selection.md
-  - Known behavior: Known behavior.md
-  - Evidence: Evidence.md
-  - Documentation rules: Documentation rules.md
+  - Home: index.md
+  - Port overview: knowledge/Home.md
+  - Build and development:
+      - Build instructions: build.md
+      - Repository layout: repository-layout.md
+      - Handoff: next-agent-handoff.md
+      - Workflow: active-workflow.md
+      - Ownership: session-coordination.md
+      - Runtime frontier: runtime-frontier-handoff.md
+      - Checklist reference: native-port-checklist.md
+      - Behavior reference: known-preserved-bugs.md
+  - Port status: knowledge/Port status.md
+  - Architecture: knowledge/Architecture.md
+  - Component history: knowledge/Component history.md
+  - Work checklist: knowledge/Work checklist.md
+  - Port backlog: knowledge/Port backlog.md
+  - Development plan: knowledge/Development plan.md
+  - Installation and host:
+      - Native installation: knowledge/host/Native installation.md
+      - Runtime and startup: knowledge/host/Runtime and startup.md
+      - Windows deployment: knowledge/host/Windows deployment.md
+      - Windows host services: knowledge/host/Windows host services.md
+  - Game systems:
+      - Controller input: knowledge/input/Controller input.md
+      - Controller mappings: knowledge/input/Controller mappings.md
+      - Course input: knowledge/input/Course input.md
+      - Gameplay status: knowledge/gameplay/Gameplay status.md
+      - Gameplay frames:
+          - Overview: knowledge/gameplay/Gameplay frames.md
+          - Player step timing: knowledge/gameplay/Player step timing.md
+          - Input and contact timing: knowledge/gameplay/Input and contact timing.md
+          - Pose and trail history: knowledge/gameplay/Pose and trail history.md
+          - Airborne motion: knowledge/gameplay/Airborne motion.md
+          - Manager and world timing: knowledge/gameplay/Manager and world timing.md
+          - Timing requirements: knowledge/gameplay/Timing requirements.md
+      - Gameplay speech: knowledge/gameplay/Gameplay speech.md
+      - Pause and return: knowledge/gameplay/Pause and return.md
+      - Rider loading: knowledge/gameplay/Rider loading.md
+      - Riders and world: knowledge/gameplay/Riders and world.md
+      - Replay:
+          - Overview: knowledge/replay/Replay.md
+          - Replay input: knowledge/replay/Replay input.md
+          - World and player snapshots: knowledge/replay/World and player snapshots.md
+          - Seek and recovery: knowledge/replay/Seek and recovery.md
+          - File publication and playback: knowledge/replay/File publication and playback.md
+          - Recording and storage: knowledge/replay/Recording and storage.md
+      - Replay contract: knowledge/replay/Replay contract.md
+      - Replay actors: knowledge/replay/Replay actors.md
+      - Replay UI: knowledge/replay/Replay UI.md
+  - Presentation:
+      - Graphics presentation:
+          - Overview: knowledge/presentation/Graphics presentation.md
+          - Render resolution and sky: knowledge/presentation/Render resolution and sky.md
+          - Image settings: knowledge/presentation/Image settings.md
+          - Anti-aliasing: knowledge/presentation/Anti-aliasing.md
+          - Desktop controls and world detail: knowledge/presentation/Desktop controls and world detail.md
+          - Resolution and widescreen layout: knowledge/presentation/Resolution and widescreen layout.md
+          - Video controls and confirmation: knowledge/presentation/Video controls and confirmation.md
+          - Rendering performance and budgets: knowledge/presentation/Rendering performance and budgets.md
+          - Render snapshots and scene costs: knowledge/presentation/Render snapshots and scene costs.md
+          - Frame pacing: knowledge/presentation/Frame pacing.md
+          - Frame time analysis: knowledge/presentation/Frame time analysis.md
+      - Terrain rendering: knowledge/presentation/Terrain rendering.md
+      - UI lifetime: knowledge/presentation/UI lifetime.md
+      - HUD and frontend: knowledge/presentation/HUD and frontend.md
+      - Frontend selection: knowledge/presentation/Frontend selection.md
+  - Implementation gaps: knowledge/Implementation gaps.md
+  - Known behavior:
+      - Overview: knowledge/Known behavior.md
+      - Host and installation fixes: knowledge/behavior/Host and installation fixes.md
+      - Presentation and audio fixes: knowledge/behavior/Presentation and audio fixes.md
+      - Save and playback fixes: knowledge/behavior/Save and playback fixes.md
+      - Racing and Replay fixes: knowledge/behavior/Racing and Replay fixes.md
+      - Scene and menu fixes: knowledge/behavior/Scene and menu fixes.md
+      - Authorized corrections: knowledge/behavior/Authorized corrections.md
+      - Cancellation and shutdown: knowledge/behavior/Cancellation and shutdown.md
+      - Input and pause fixes: knowledge/behavior/Input and pause fixes.md
+  - Evidence: knowledge/Evidence.md
+  - Documentation rules: knowledge/Documentation rules.md

@@ -1,0 +1,101 @@
+# Host and installation fixes
+
+[Known behavior](../Known%20behavior.md)
+
+## Windows lifecycle measurements
+
+The lifecycle harness assumed POSIX file descriptors and Linux controller
+paths. The [host operations](../../../tests/native/lifecycle/lifecycle_host.c)
+now retain native directory handles, check input identity across reads and
+close slot files before archival. The former settings file loader duplicated
+the reader and had no other callers. The harness still applies its original
+settings policy through the shared decoder. Six diagnostic format mismatches
+now use the argument widths reported by the Windows compiler.
+
+Under Wine the process CPU reading stayed flat while the harness recorded
+active thread time. Private commit, handle, fault and I/O readings returned
+zeros. The [monitor](../host/Windows%20deployment.md#resource-monitoring) marks these
+unavailable under Wine and samples the initial thread independently.
+Extracted verification recorded advancing thread time. The wrapper also
+resolves sibling modules from its Unicode script directory because isolated
+Windows Python could not find them during the first extracted check.
+
+## Windows audio and title linkage
+
+The [engine](../../../src/game/audio/device/engine.c) used miniaudio
+mutexes and could keep returning a stale input cursor after a host fault.
+It now uses pthread locks and propagates terminal device faults to the audio
+tick. The [WASAPI worker](../host/Windows%20host%20services.md#audio-and-movies)
+commits only after successful submission. The [device checks](../host/Windows%20deployment.md#audio-output)
+cover normal operation and reuse. Failed writes and endpoint loss still need
+hardware evidence.
+
+The Windows compiler flagged [player load](../../../src/game/player/loading/load.c)
+passing an unsigned outcome field as a signed progress pointer. The caller now
+copies the signed result into the outcome. The same build exposed redundant
+range and embedded array checks, an empty search loop and a label before a
+declaration. Payload length validation now uses the number of complete records.
+The other changes keep the existing branches. Windows and Linux titles linked
+cleanly. Gameplay was outside this check.
+
+## Movie frame memory
+
+The [movie buffers](../../../src/game/audio/movie/frames.c) used
+C11 aligned allocation with plain free, which the Windows CRT cannot
+provide as a pair. Both banks now use the [host allocator](../../../src/platform/common/aligned.c)
+and its matching release, including rollback if the second allocation fails.
+The [movie check](../host/Windows%20deployment.md#movie-decoding) verified bank
+alternation, alignment and pixel equality on Linux and Wine. Git retains the
+original allocation path.
+
+## Native display linkage
+
+The original [surface](../../../src/runtime/vulkan/surface.c) exposed
+three unused submission paths with missing external draw providers. Linux
+discarded these during linking. The Windows linker still required the symbols.
+Source and linked Linux symbol review found no title or lifecycle caller.
+The [shared display build](../../../cmake/NativeDisplay.cmake) now
+accepts the two actual graphics service sources, images and readbacks.
+The unused producers, matching leases and two exclusive fragment shaders
+were removed. The runtime draw still consumes the shared vertex shader.
+Both platform components linked and passed offline checks. Every retained
+shader matched its previous output. GPU execution remains unverified.
+
+The [Vulkan build](../../../cmake/Vulkan.cmake) also compiled separate
+copies of renderer images, clears and frame packets. The [audio build](../../../cmake/NativeAudioHost.cmake)
+compiled an older callback that committed frames before device acceptance.
+Link order selected the current title implementations. Both targets now
+use the current implementations directly with one set of headers. Linux
+title and lifecycle builds linked. Live playback remains unverified.
+Git retains the previous implementations and build selection.
+
+## Installation settings and file identity
+
+The line reader could accept a valid prefix before an embedded zero byte.
+[Settings](../../../src/platform/common/install.c) now reject embedded zeros
+and oversized input before parsing. The [art reader](../../../src/platform/common/art.c)
+checks identity and length after the read so a changed file cannot silently
+supply a partial replacement. Linux and Wine verified ordinary settings,
+duplicate rejection and stock font loading. Changing artwork during reads
+remains untested. The startup commit preserves the previous readers in Git.
+
+## Numeric initialization on worker threads
+
+The retired device worker and the runtime audio callback originally relied
+on inherited floating-point state. Both were corrected to establish the title
+policy and report setup failures. [Title entry](../../../src/game/services/startup/title_entry.c)
+now opens the graphics producer directly after setting the thread policy.
+The [Linux callback](../../../src/platform/linux/audio_miniaudio.c) and
+[Windows audio worker](../../../src/platform/windows/audio_wasapi.c)
+also set it before processing audio.
+The [host check](../../../tests/native/platform/test_host.c) started with altered
+precision and rounding on two threads. Linux and Wine restored the required
+controls and produced matching filter results. Device execution remains open.
+
+## Windows importer errors
+
+The first Windows [importer](../../../src/game/media/import.c) rejected
+truncated and altered packages but printed “Unknown error” for the catalog or
+digest failure. It now names the operation and reason and preserves the numeric
+error. Windows Python under Wine confirmed the revised rejection on a truncated
+package and successful verification of the Linux reference.

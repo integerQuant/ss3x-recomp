@@ -1,41 +1,51 @@
 # Current handoff
 
-One Main owns Replay, gameplay and integration. Read AGENTS, the
-[workflow](active-workflow.md), [checklist](../knowledge/Work%20checklist.md)
-and [plan](../knowledge/Development%20plan.md). The owner handles gameplay.
+Main owns Replay, gameplay and shared integration. The Windows machine agent
+owns Windows deployment and qualification. Read AGENTS, the
+[workflow](active-workflow.md), [checklist](knowledge/Work%20checklist.md)
+and [plan](knowledge/Development%20plan.md). The owner handles gameplay.
 Handle frontend work personally. Menu passes are complete. Preserve media,
-saves, installed title, recovery and unrelated sky notes. Local commits only.
+saves, installed title, recovery archives and unrelated sky notes. Local commits only.
+
+## Repository organization
+
+Main owns [repository cleanup](knowledge/Port%20backlog.md#repository-organization).
+The [source map](knowledge/Architecture.md#code-map) uses subsystem
+paths under `src/game`. Platform adapters live under `src/platform` and
+shared backends under `src/runtime`. The harness lives in `tests/native`.
+Apply Windows edits to the renamed paths and follow
+[the build reference](build.md) for a fresh cross build. Scripts and
+CMake modules live at the root. Package entry points stay unchanged.
+See the [build checks](knowledge/Work%20checklist.md#baseline-and-integration).
+All ten Linux targets built after the moves and audio cleanup.
+The Windows agent owns
+cross-build, package and hardware verification. Preserve operations
+that may support unfinished audio and Replay work. The next
+[organization review](knowledge/Port%20backlog.md#repository-organization)
+covers service ownership and course restart boundaries. The [vault](knowledge/Home.md)
+keeps project references at its root and groups system notes by subject.
 
 ## Windows deployment
 
-The [private x64 preview](../knowledge/Windows%20deployment.md#distribution)
-cross-links the full title. Extracted tools passed offline disc and package
-checks under Wine. [Audio](../knowledge/Windows%20deployment.md#audio-output)
-passed two live device cycles on Linux and Wine. Both Linux targets linked.
-The owner deferred legacy multi-file startup. Keep standard disc and package support.
-
-The [lifecycle harness](../knowledge/Windows%20deployment.md#lifecycle-harness)
-links on both platforms. Four offline modes passed on Linux and Wine. The
-[diagnostics ZIP](../ports/xbox/native/windows-diagnostics.txt) includes the
-stripped harness and installed monitor. Next [W7c and W8c](../knowledge/Work%20checklist.md#windows-deployment)
-need a clean standard-user Windows machine. Check extracted startup tools,
-NTFS, relocation and rollback with disposable data. Compare native process
-counters before relying on the monitor. Wine verified only a subset.
-GPU, physical controllers, audio recovery and music and movie timing remain
-open. No game or window launch.
+The Windows machine agent takes over from `v0.2.0`. See the
+[verified scope](knowledge/host/Windows%20deployment.md) and
+[diagnostics instructions](../packaging/windows/DIAGNOSTICS.txt).
+Next [W7c and W8c](knowledge/Work%20checklist.md#windows-deployment)
+cover native counters, hardware and clean installation with disposable data.
+Legacy multi-file startup stays deferred. No game or window launch here.
 
 ## Native installation
 
-[Native installation](../knowledge/Native%20installation.md) covers private USA import,
+[Native installation](knowledge/host/Native%20installation.md) covers private USA import,
 host preferences, replacement art and separate native save storage. See the
-[remaining scope](../knowledge/Work%20checklist.md#native-installation) for migration
+[remaining scope](knowledge/Work%20checklist.md#native-installation) for migration
 and qualification. Preserve the installed title, original inputs and saves. No gameplay launch.
 
-[Remix v0.8](../knowledge/Native%20installation.md#remix-v0) keeps the
+[Remix v0.8](knowledge/host/Native%20installation.md#remix-v0) keeps the
 original left panel and replaces only the pause icons. Preserve the diagonal
-prompts with wider spacing. The [panel alignment](../knowledge/HUD%20and%20frontend.md#widescreen-menus)
+prompts with wider spacing. The [panel alignment](knowledge/presentation/HUD%20and%20frontend.md#widescreen-menus)
 passed layout checks and a solo Snow Jam capture. Longer lists remain open.
-[Loading fades](../knowledge/Known%20behavior.md#loading-screens-and-overlay-labels)
+[Loading fades](knowledge/behavior/Scene%20and%20menu%20fixes.md#loading-screens-and-overlay-labels)
 and start gate flags were checked at 1080p with 60 and 144 FPS caps. The
 brief dark loading intervals and the World close diagnostic remain.
 Artist review and live verification of alternate designs remain open.
@@ -44,22 +54,22 @@ remain open. Preserve the private art and original comparison captures.
 
 ## Current checkpoint
 
-[Draw, timing and audio repairs](../knowledge/Known%20behavior.md#draw-rejection-input-timing-and-sound-recovery)
+[Draw, timing and audio repairs](knowledge/behavior/Presentation%20and%20audio%20fixes.md#draw-rejection-input-timing-and-sound-recovery)
 passed both builds and component checks. The racing stop remains unconfirmed.
-[Timed Autoload](../knowledge/Replay.md#timed-file-publication) now accepts
-validated files with compatible rider bindings. The [computer input](../knowledge/Known%20behavior.md#player-input)
-and [high-pass filter](../knowledge/Known%20behavior.md#software-voice-high-pass-filter)
+[Timed Autoload](knowledge/replay/File%20publication%20and%20playback.md#timed-file-publication) now accepts
+validated files with compatible rider bindings. The [computer input](knowledge/behavior/Input%20and%20pause%20fixes.md#player-input)
+and [high-pass filter](knowledge/behavior/Save%20and%20playback%20fixes.md#software-voice-high-pass-filter)
 repairs need owner observation.
 
 ## Next checkpoint
 
 Check motion with delayed input, pause and resume, repeated shadow views,
-character speech retries and World audio teardown. Test [disposable Replay slots](../knowledge/Known%20behavior.md#numbered-replay-saves).
-Qualify [low-space handling](../knowledge/Implementation%20gaps.md#free-space-and-save-recovery)
+character speech retries and World audio teardown. Test [disposable Replay slots](knowledge/behavior/Save%20and%20playback%20fixes.md#numbered-replay-saves).
+Qualify [low-space handling](knowledge/Implementation%20gaps.md#free-space-and-save-recovery)
 with disposable saves, including backup failures and return from Free More Blocks.
-Check [extended Replay rejection and retry](../knowledge/Known%20behavior.md#extended-replay-validation)
+Check [extended Replay rejection and retry](knowledge/behavior/Save%20and%20playback%20fixes.md#extended-replay-validation)
 with disposable files, including Save Failed after a rejected capture.
-Verify [timed publication](../knowledge/Replay.md#timed-file-publication)
+Verify [timed publication](knowledge/replay/File%20publication%20and%20playback.md#timed-file-publication)
 with the loaded roster, busy retry, camera controls and exit.
 
 Compare a second race past tick 9,121 at 90 Hz, 1080p, no AA and a 400 FPS
@@ -68,19 +78,19 @@ clears and frame intervals against the 3.80 ms median.
 
 Check Snow Jam Look Back and Idle, overrides, return, Lazy and Direction N.
 Qualify original class 22 import, re-save and reload with an authentic file.
-Trace [player statistics](../knowledge/Known%20behavior.md#world-script-player-statistics)
+Trace [player statistics](knowledge/behavior/Racing%20and%20Replay%20fixes.md#world-script-player-statistics)
 and check interrupted streaming capture.
 
-Check [Snow Jam fireworks](../knowledge/Known%20behavior.md#audible-fireworks-without-a-visible-burst)
+Check [Snow Jam fireworks](knowledge/behavior/Scene%20and%20menu%20fixes.md#audible-fireworks-without-a-visible-burst)
 at the first ramp and after restart. Inspect lights behind scenery, shadows
 at a distance and under bridges. Compare the intro and countdown with
 143.5 and 143.7 FPS at 90 Hz. Check High and Maximum terrain, 4K up to
 400 FPS, pause spacing, resume and countdown shutdown.
 
-Check [Next Event](../knowledge/Known%20behavior.md#next-event-during-results-playback)
+Check [Next Event](knowledge/behavior/Racing%20and%20Replay%20fixes.md#next-event-during-results-playback)
 after timed playback with moving objects. Confirm a second race and cleanup.
-Separately let [automatic Replay](../knowledge/Known%20behavior.md#snow-jam-automatic-replay-camera)
+Separately let [automatic Replay](knowledge/behavior/Racing%20and%20Replay%20fixes.md#snow-jam-automatic-replay-camera)
 cross tick 3,441 and return to results. Compare flight and landings at both
 physics rates. Keep unsupported cameras and incompatible roster changes
-guarded. Preserve the [Replay storage](../knowledge/Replay.md#replay-storage)
+guarded. Preserve the [Replay storage](knowledge/replay/Recording%20and%20storage.md#replay-storage)
 guideline of 2–6 MiB. See L1 for host library differences.

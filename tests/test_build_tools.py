@@ -1,12 +1,13 @@
 """Build-tool boundaries only: no game, GPU, audio device or generated code."""
 from pathlib import Path
+import json
 import os
 import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
-SCRIPTS = Path(__file__).resolve().parents[1] / 'ports/xbox/scripts'
+SCRIPTS = Path(__file__).resolve().parents[1] / 'scripts'
 sys.path.insert(0, str(SCRIPTS))
 from runtime_audit import runtime_audit_enabled
 import vulkan_shaders
@@ -33,17 +34,20 @@ class BuildToolsTest(unittest.TestCase):
                 runtime_audit_enabled({'SSX3_RUNTIME_AUDIT': value})
 
     def test_audit_cannot_silently_fall_back(self):
-        with patch.dict(os.environ, {'SSX3_RUNTIME_AUDIT': '1'}, clear=True):
+        requirements = json.loads((SCRIPTS.parent / 'dependencies.lock.json').read_text())
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, {'SSX3_RUNTIME_AUDIT': '1'}):
+            declaration = Path(directory) / 'vulkan-host.json'
+            declaration.write_text(json.dumps(requirements['vulkan']))
             with self.assertRaisesRegex(ValueError, 'requires its manifest'):
-                vulkan_shaders.build_host_record(SCRIPTS.parents[2], '', '')
+                vulkan_shaders.build_host_record(Path(directory), '', '', declaration)
 
     def test_shader_inventory_has_unique_symbols_and_existing_sources(self):
-        root = SCRIPTS.parents[2]
+        root = SCRIPTS.parent
         symbols = [row[2] for row in vulkan_shaders.SHADERS]
         self.assertEqual(len(symbols), len(set(symbols)))
         for name, stage, symbol in vulkan_shaders.SHADERS:
             self.assertIn(stage, ('vert', 'frag'))
-            self.assertTrue(vulkan_shaders.relative(root, 'ports/xbox/runtime/shaders/vulkan/' + name).is_file())
+            self.assertTrue(vulkan_shaders.relative(root, 'src/runtime/shaders/vulkan/' + name).is_file())
 
     def test_source_paths_refuse_traversal_and_symlinks(self):
         with tempfile.TemporaryDirectory() as directory:
