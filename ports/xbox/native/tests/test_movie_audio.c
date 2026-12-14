@@ -24,6 +24,7 @@
 
 int ssx3_test_audio_ownership(void)
 {
+ struct ssx3_audio_highpass *high=NULL,*reference=NULL;
  struct ssx3_audio_voice_process_state process={0};
  struct ssx3_audio_output_owner *output=NULL;
  struct ssx3_script_sound_registry banks={0};
@@ -32,6 +33,28 @@ int ssx3_test_audio_ownership(void)
  struct ssx3_sound_speech_publication publication={0};
  int error=0,accepted=0,failed=0;
 #define AUDIO_CHECK(x) do {if(!(x)){failed=__LINE__;goto done;}}while(0)
+ float impulse[16]={1.0f},full[16]={0},split[16]={0};
+ AUDIO_CHECK(!ssx3_audio_highpass_set(&high,48000,0)&&!high);
+ AUDIO_CHECK(!ssx3_audio_highpass_set(&high,48000,6000)&&high);
+ ssx3_audio_highpass_process(high,impulse,full,16);
+ float nyquist=0.0f;
+ for(unsigned i=0;i<9;i++){
+  AUDIO_CHECK(isfinite(full[i])&&full[i]==full[8-i]);
+  nyquist+=i&1u?-full[i]:full[i];
+ }
+ AUDIO_CHECK(full[4]>0.6f&&full[4]<0.9f&&full[3]<0.0f&&fabsf(nyquist-1.0f)<0.00001f);
+ for(unsigned i=9;i<16;i++)AUDIO_CHECK(full[i]==0.0f);
+ AUDIO_CHECK(!ssx3_audio_highpass_set(&reference,48000,6000));
+ ssx3_audio_highpass_process(reference,impulse,split,3);
+ AUDIO_CHECK(!ssx3_audio_highpass_set(&reference,48000,6000));
+ ssx3_audio_highpass_process(reference,impulse+3,split+3,13);
+ AUDIO_CHECK(!memcmp(full,split,sizeof full));
+ AUDIO_CHECK(!ssx3_audio_highpass_set(&high,48000,0)&&!high);
+ AUDIO_CHECK(!ssx3_audio_highpass_set(&high,48000,65535));
+ AUDIO_CHECK(!ssx3_audio_highpass_set(&reference,48000,19200));
+ ssx3_audio_highpass_process(high,impulse,full,16);
+ ssx3_audio_highpass_process(reference,impulse,split,16);
+ AUDIO_CHECK(!memcmp(full,split,sizeof full)&&full[4]>0.0f&&full[4]<0.6f);
  AUDIO_CHECK(!ssx3_audio_output_owner_prepare(&output,&process));
  struct ssx3_audio_channel_actor *actor=ssx3_audio_output_owner_prepared_actor(output);
  AUDIO_CHECK(actor&&!ssx3_native_audio_actor_finish_default(actor));
@@ -67,6 +90,7 @@ int ssx3_test_audio_ownership(void)
  AUDIO_CHECK(ssx3_sound_speech_register_mapping_attempt(&speech,0,1,NULL,3,0,NULL,1,&accepted)==EINVAL&&!accepted);
  AUDIO_CHECK(!ssx3_sound_speech_construct(&other,&publication)&&publication.current==&other);
 done:
+ ssx3_audio_highpass_close(&high);ssx3_audio_highpass_close(&reference);
  if(other.publication&&ssx3_sound_speech_close(&other))return __LINE__;
  if(speech.publication&&ssx3_sound_speech_close(&speech))return __LINE__;
  if(effects.states){

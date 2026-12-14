@@ -9,9 +9,7 @@ static double mul(double a,double b){return ssx3_native_pc24_mul_registers(a,b);
 static double add(double a,double b){return ssx3_native_pc24_add_registers(a,b);}
 static double sub(double a,double b){return ssx3_native_pc24_sub_registers(a,b);}
 static double load(float a){return ssx3_native_pc24_load_extended(a);}
-/* 197740 and 1977C0, for the admitted [0,pi/2] angle produced by the
- * five-position source layout. No host trigonometric approximation. */
-static float cosine(float angle)
+double ssx3_audio_cosine(float angle)
 {
  double x=load(angle),a=mul(x,x),b=mul(a,a),c=mul(b,a),d=mul(b,b);
  double y=sub(load(1.0f),mul(a,load(f32(0x3f000000u))));
@@ -20,9 +18,9 @@ static float cosine(float angle)
  y=add(y,mul(d,load(f32(0x37d00d01u))));
  y=sub(y,mul(mul(d,a),load(f32(0x3493f27eu))));
  y=add(y,mul(mul(c,c),load(f32(0x310f76c8u))));
- return ssx3_native_pc24_store_extended(y);
+ return y;
 }
-static float sine(float angle)
+double ssx3_audio_sine(float angle)
 {
  double x=load(angle),a=mul(x,x),b=mul(a,x),c=mul(b,a),d=mul(c,a),e=mul(d,a);
  double x11=mul(e,a);float x11_store=ssx3_native_pc24_store_extended(x11);
@@ -32,7 +30,7 @@ static float sine(float angle)
  y=add(y,mul(e,load(f32(0x3638ef1du))));
  y=sub(y,mul(load(x11_store),load(f32(0x32d7322bu))));
  y=add(y,mul(mul(load(x11_store),a),load(f32(0x2f309211u))));
- return ssx3_native_pc24_store_extended(y);
+ return y;
 }
 static float angle_for(int32_t base,int32_t value,int32_t other)
 {
@@ -53,7 +51,7 @@ static uint8_t gain_byte(float value)
 static void pair(uint8_t table[5][256],unsigned column,unsigned first,unsigned second,float angle)
 {
  /* Source invokes sine first and stores it, then cosine, before scaling. */
- float s=sine(angle),c=cosine(angle);
+ float s=ssx3_native_pc24_store_extended(ssx3_audio_sine(angle)),c=ssx3_native_pc24_store_extended(ssx3_audio_cosine(angle));
  table[first][column]=gain_byte(s);table[second][column]=gain_byte(c);
 }
 int ssx3_native_music_pan_five(uint8_t output[5][256],const uint16_t p[5])

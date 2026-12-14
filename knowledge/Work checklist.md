@@ -147,6 +147,7 @@ Details: [controller input](Controller%20input.md), [gameplay status](Gameplay%2
 - [ ] T7j — **Partial:** capability/output and typed device lifetime; continued motorless racing passes, physical/failure variants remain open.
 - [ ] T7j1 — **Partial:** absent rumble motors decline without an invented uncertain effect; real backend failures remain retained. Physical output/failure qualification open.
 - [ ] T7j2 — **Partial:** poll/output retirement, failed-open cleanup, reconnect mapping and feedback reservations; disconnect/reconnect and cleanup-failure qualification open.
+- [ ] T7j3 — Check the [software high-pass filter](Known%20behavior.md#software-voice-high-pass-filter) with an authentic nonzero sound event on bank and stream voices.
 - [ ] T7k — **Active.** Identify the first failing operation in the [Snow Jam input pass](Implementation%20gaps.md#snow-jam-failures). The retained log locates the first computer rider. Packet read versus consumption and failure recovery remain open.
 - [ ] T7k1 — **Active:** independent operation/cleanup outcomes through module, workers, process, input and title retirement. Repairs compile; failure/cancel/reuse open. Recorded World `EAGAIN` completed on retry, not by a proved World fix.
 - [ ] T7k2 — **Partial.** [Track candidate admission](Riders%20and%20world.md#track-candidate-admission) is corrected and compiled. Identify the mode and child behind the separate [second-phase physics stop](Implementation%20gaps.md#snow-jam-failures).

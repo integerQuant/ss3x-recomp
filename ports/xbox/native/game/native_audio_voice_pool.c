@@ -73,7 +73,7 @@ static int stop_one(struct ssx3_audio_voice_pool *p,struct ssx3_audio_voice_grou
   }
   c->active=0;
   c->gain_channel_ready=0;
-  ssx3_audio_bank_rate_close(&g->rate[i]);ssx3_audio_lowpass_close(&c->lowpass);ssx3_audio_hardware_filter_close(&c->hardware_filter);
+  ssx3_audio_bank_rate_close(&g->rate[i]);ssx3_audio_lowpass_close(&c->lowpass);ssx3_audio_highpass_close(&c->highpass);ssx3_audio_hardware_filter_close(&c->hardware_filter);
  }
  if(g->voice.bank&&!ssx3_audio_bank_voice_close(&g->voice))return EBUSY;
  g->envelope=NULL;
@@ -91,7 +91,7 @@ static int finish_component_locked(struct ssx3_audio_voice_pool *p,struct ssx3_a
   for(unsigned i=0;i<p->mixer_channels;i++)
    p->process->mixer_bus_tail[i]=ssx3_native_original_mul_add_f32(c->last_sample,c->previous_bus_gain[i],p->process->mixer_bus_tail[i]);
  }
- c->active=0;c->gain_channel_ready=0;ssx3_audio_bank_rate_close(&g->rate[channel]);ssx3_audio_lowpass_close(&c->lowpass);ssx3_audio_hardware_filter_close(&c->hardware_filter);
+ c->active=0;c->gain_channel_ready=0;ssx3_audio_bank_rate_close(&g->rate[channel]);ssx3_audio_lowpass_close(&c->lowpass);ssx3_audio_highpass_close(&c->highpass);ssx3_audio_hardware_filter_close(&c->hardware_filter);
  unsigned still_active=0;
  for(unsigned i=0;i<g->count;i++)still_active|=g->component[i].active;
  if(!still_active){
@@ -575,7 +575,7 @@ int pool_acquire_locked(struct ssx3_audio_voice_pool *p,
  const struct ssx3_audio_instrument_range *instrument_layer=&entry->ranges.layers[layer];
  int hardware_pcm=first==0&&end==p->actor->hardware_count&&end&&instrument_layer->sample.codec==4;
  if(hardware_pcm){int e=ssx3_audio_bank_voice_hardware_pcm_admit(bank,&instrument_layer->sample);if(e)return e;}
- if(instrument_layer->unsupported_modulation||event->effect_amount)return ENOTSUP;
+ if(instrument_layer->unsupported_modulation)return ENOTSUP;
  if(!instrument_layer->pan_random&&(instrument_layer->pan<0||instrument_layer->pan>127))return ENOTSUP;
  unsigned need=instrument_layer->sample.channels;
  if(!need||need>2)return ENOTSUP;
@@ -694,6 +694,7 @@ int pool_acquire_locked(struct ssx3_audio_voice_pool *p,
   for(unsigned j=0;j<p->actor->pan_channels;j++)component->pan_gain[j]=
    ssx3_native_original_mul_f32((float)p->actor->pan_tables[j][pan>>8],scale);
   int filter_error=g->hardware_family?ssx3_audio_hardware_filter_set(&component->hardware_filter,event->filter_cutoff):ssx3_audio_lowpass_set(&component->lowpass,p->actor->output_rate,event->filter_cutoff);
+  if(!filter_error&&!g->hardware_family)filter_error=ssx3_audio_highpass_set(&component->highpass,p->actor->output_rate,event->effect_amount);
   if(filter_error)return acquire_abort(p,g,out,filter_error);
   /* 1937A2's table spans remain borrowed through the live bank voice. */
   component->gain_channel_ready=1;

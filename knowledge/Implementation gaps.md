@@ -148,10 +148,9 @@ The [voice selector](../ports/xbox/native/game/native_audio_event.c) chooses
 software voices under the production capabilities for all 612 layers inspected
 in 118 numbered script banks and 136 loose or archived audio banks. None had
 the [unsupported modulation tags](../ports/xbox/native/game/native_audio_instrument_ranges.c).
-The [voice pool](../ports/xbox/native/game/native_audio_voice_pool.c)
-refuses nonzero event effect amounts. Native events start at zero and no
-writer was found. The separate send value defaults to 127. Trace the
-Xbox producer before changing the mixer.
+The [high-pass cutoff](Known%20behavior.md#software-voice-high-pass-filter)
+defaults to zero. Establish whether any shipped event requests the filter.
+The separate send value defaults to 127.
 
 All 8,791 stream offsets in the 294 nested speech headers match the
 corresponding audio entries. Every bank ends at the declared file size.

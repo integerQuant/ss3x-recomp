@@ -165,6 +165,19 @@ an invalid input run with a valid checksum, a missing script reference,
 trailing compressed data, a padded file and reuse after rejection. They
 exercise file structure. Live restoration and timed playback remain open.
 
+## Software voice high-pass filter
+
+The Xbox sound event has separate low-pass and high-pass cutoffs. A positive
+high-pass cutoff previously stopped a bank voice and had no effect on a
+stream. The [software mixer](../ports/xbox/native/game/native_music_voice.c)
+now applies the [nine-tap filter](../ports/xbox/native/game/native_audio_highpass.c)
+after rate conversion and before low-pass filtering. Each channel retains
+eight samples. A zero cutoff releases its history. Hardware bank voices
+skip this filter as on Xbox. The default cutoff is zero. No shipped event
+that sets a positive value has been identified. The isolated audio check
+passed for impulse symmetry, gain at the Nyquist frequency, split buffers,
+cutoff clamping and release. Listening checks remain open.
+
 ## Leaving a moving object at 90 Hz
 
 The owner's second race stopped with `EBUSY` on the first simulation

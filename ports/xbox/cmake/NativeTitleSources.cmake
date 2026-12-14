@@ -244,6 +244,7 @@ set(SSX3_NATIVE_TITLE_SOURCES
   "${SSX3_NATIVE_GAME_DIR}/native_audio_host_miniaudio.c"
   "${SSX3_NATIVE_GAME_DIR}/native_audio_instrument_ranges.c"
   "${SSX3_NATIVE_GAME_DIR}/native_audio_layer.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_audio_highpass.c"
   "${SSX3_NATIVE_GAME_DIR}/native_audio_lowpass.c"
   "${SSX3_NATIVE_GAME_DIR}/native_audio_master_gain.c"
   "${SSX3_NATIVE_GAME_DIR}/native_audio_output_owner.c"
