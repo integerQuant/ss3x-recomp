@@ -150,6 +150,45 @@ native output. Original blocks and full-atlas coordinates remain the authority.
 Some backgrounds are colored geometry rather than image files. PNG edits currently
 have no replacement loader; an original-preserving override owner is future work.
 
+The font/interface export adds all four original FFN bitmap-font resources: frontend,
+HUD, general and debug. General and debug share identical payloads, giving three
+unique font files. Source sheets, native padded atlases, alpha masks, 428 glyph slots
+and JSON/CSV origin, advance and offset metrics preserve the original mapping.
+Zero-sized glyphs retain zero geometry in metadata; NBSP records both authored and
+runtime space metrics. No TTF/OTF outlines, kerning or baseline are inferred.
+Four-bit font alpha passed exact byte reconstruction and every glyph crop matched
+its atlas. Character maps are labeled enlarged previews, not enhanced source art.
+
+The expanded lossless package also includes 76 additional menu/loading, background
+and shared effect/particle images with original XSH files. Shared effects are not
+HUD-exclusive. The existing 40 UI atlases and 538 sprite crops are regrouped with
+refreshed names; all 154 gameplay HUD crops have meter/combo, rank/countdown,
+controller, marker and message categories. Raw FFN/XSH/LUI inputs, source identities
+and crop maps are retained. All UI crops, image/link inventories and ZIP integrity
+passed; the complete package is below 10 MB. Runtime composition, authored colored
+geometry and replacement loading retain their existing limits.
+
+The remaster handoff also includes five 1024×256 sky panoramas assembled without
+resampling from a four-column, two-row layout of the eight rectangular pieces.
+The square sky caps remain separate. Full RGBA pixels, original compressed texture
+blocks and raw UI archives are preserved. Saved source identities and proportional
+crop maps allow a returned 4:1 panorama to be split at its new resolution; all forty
+source crops and a fourfold-resolution split passed exact pixel comparisons.
+Keep the full canvas, orientation and alpha when remastering. These are editable
+source images before game geometry, tint and lighting; rendered sky parity and
+replacement loading remain open. Delivery paths and verification receipts stay in
+ignored local context.
+
+Creator-pack sky review contains all 45 matched textures from Bl4ckH4nd's PS2 HD
+pack and Leonel Vidal's GameCube UHD pack. Five panoramas per pack retain their
+4096×1024 and 12288×3072 source scales, with square caps separate. All downloaded
+DDS members and decoded RGBA pixels remain unchanged; RGB-only gallery thumbnails
+are labeled display aids. Bl4ckH4nd's supplied solid-pixel alpha is approximately
+128–134, so ordinary image viewers can display those raw PNGs as translucent.
+Ninety DDS/PNG comparisons and eighty stitch crops passed exact pixel checks.
+These are fan enhancements for review, not recovered original master paintings
+or textures installed in the native game.
+
 ## Radio banner sizing
 
 The owner reports that the event-start radio background does not cover the song

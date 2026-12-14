@@ -42,6 +42,35 @@ The [Settings and widescreen plan](Development%20plan.md#pc-video-settings-and-w
 now has an integrated host foundation below. Bounded live render targets and explicit widescreen layouts are integrated below; broader
 quality controls remain unfinished.
 
+## Sky composition
+
+The retail sky is a camera-relative, eighteen-part model using nine texture
+bindings per sky variant. Its five named sky sections reuse several images across
+different parts. The exported texture pieces are complete source images, while
+model UVs select their regions; the engine does not first assemble a panorama.
+The sky remains separate from scene terrain and frontend course-picture artwork.
+
+A bounded original-to-native audit traced actual world records, model hierarchy,
+strip indices, texture selectors and shared UV streams. The native path preserves
+the authored coordinate scaling and material-selected clamp on both axes. Opaque
+BC1 and translucent BC2 decoding retain source alpha, pixel offsets and single-level
+image sizes. Camera-relative translation, material opaque/blended classification
+and reached producer state branches agree with the inspected original. The original
+sky pixel definition is identical to the surface definition; the native shared
+fragment family is therefore intentional. Its dedicated vertex variant retains
+the original UV/color/alpha operations and constant fog input. Queued strips retain
+their model, tile readers and material textures. Frame packets copy each strip's
+geometry and uniforms; Vulkan batches consume per-draw textures through separate
+descriptor sets rather than sharing the first strip's binding.
+
+This static review found no demonstrated missing composition step or matching
+asset/binding/UV/shader-family defect. It does not establish rendered sky parity or
+identify a cause for the owner's report that the assembled sky joins the wrong
+pieces. Exact affected scene/layer output, GPU sampling/interpolation, color/alpha arithmetic, raster precision and
+clipping remain unqualified. No texture stitching, seam welding, sampler override
+or source-image change was introduced. Existing whole-screen tiling and terrain
+seam reports retain their separate open scope. Raw evidence stays in local context.
+
 ## Settings foundation
 
 [Host preferences](../ports/xbox/native/game/host_video_preferences.c) keep video

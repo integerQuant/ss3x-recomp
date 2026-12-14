@@ -37,7 +37,7 @@ Follow the [installation checklist](Work%20checklist.md#native-installation). Ke
 
 ## Native PC presentation
 
-- [ ] P1 — **Partial:** native Settings → Video integrates display/window/refresh/VSync, independent render resolution, explicit aspect layouts, Image Quality, terrain World Detail and scoped desktop input. Version-10 Keep-only preferences migrate v1–v7 with AA Off and preserve valid v8–v9 choices; live 15-second Apply/Keep/Revert and recovery have implementation backing. Named components passed independent review and production-title compilation; configuration, terrain numeric/reference and desktop queue/mapping checks have scoped evidence. Prior finite 1080p menu/HUD/movie-bar/controller/render-timeout evidence retains its baseline limits. SSAA now has physical target/factor recovery, immutable output filtering and full-source loading-result backing; production-title/shader compilation and scoped CPU resolve/preference/large-queue ownership checks passed. FXAA/SMAA scene-before-UI filters now have native capture/Replay and cache/fence ownership; production-title/shader compilation and isolated configuration/capability/comparator checks passed. MSAA 2×/4× is reintegrated, source-reviewed and production-title/shader compiled after the owner reports entering fullscreen resolved the latest windowed stall; unchanged CPU objects retain the prior 34-case pass. The display-drain repair and restore-phase diagnostics are retained. Actual MSAA GPU/lifecycle/performance and remaining windowed stalls are unqualified. New quality, terrain and desktop behavior still needs actual GPU/input/visual/lifecycle qualification. Object LOD, residency-backed render distance, MSAA, broader keyboard/mouse, translations, Auto/ultrawide, timing adaptation and broader runtime coverage remain open. [Video plan](Development%20plan.md#pc-video-settings-and-widescreen), [checklist](Work%20checklist.md#4-pc-video-settings-and-widescreen) and [presentation](Graphics%20presentation.md) own design, delivery scope and implementation evidence.
+- [ ] P1 — **Partial:** native Settings → Video integrates display/window/refresh/VSync, independent render resolution, explicit aspect layouts, Image Quality, terrain World Detail and scoped desktop input. Version-10 Keep-only preferences migrate v1–v7 with AA Off and preserve valid v8–v9 choices; live 15-second Apply/Keep/Revert and recovery have implementation backing. Named components passed independent review and production-title compilation; configuration, terrain numeric/reference and desktop queue/mapping checks have scoped evidence. Prior finite 1080p menu/HUD/movie-bar/controller/render-timeout evidence retains its baseline limits. SSAA now has physical target/factor recovery, immutable output filtering and full-source loading-result backing; production-title/shader compilation and scoped CPU resolve/preference/large-queue ownership checks passed. FXAA/SMAA scene-before-UI filters now have native capture/Replay and cache/fence ownership; production-title/shader compilation and isolated configuration/capability/comparator checks passed. MSAA 2×/4× is reintegrated, source-reviewed and production-title/shader compiled after the owner reports entering fullscreen resolved the latest windowed stall; unchanged CPU objects retain the prior 34-case pass. The display-drain repair and restore-phase diagnostics are retained. Actual MSAA GPU/lifecycle/performance and remaining windowed stalls are unqualified. New quality, terrain and desktop behavior still needs actual GPU/input/visual/lifecycle qualification. Object LOD, residency-backed render distance, MSAA, broader keyboard/mouse, translations, Auto/ultrawide, timing adaptation and broader runtime coverage remain open. [Video plan](Development%20plan.md#pc-video-settings-and-widescreen), [checklist](Work%20checklist.md#4-pc-video-settings-and-widescreen) and [presentation](Graphics%20presentation.md) own design, delivery scope and implementation evidence. Sky appearance remains open after the [static composition audit](Graphics%20presentation.md#sky-composition); exported texture pieces alone do not establish a renderer defect.
 
 - [ ] P2 — **Partial.** [Remix v0](Native%20installation.md#remix-v0) loads
   [UI atlases](HUD%20and%20frontend.md#original-ui-texture-exports), fonts
@@ -54,6 +54,29 @@ Follow the [installation checklist](Work%20checklist.md#native-installation). Ke
   camera labels and Classic fallback.
   Add live switching with confirmed
   persistence and recovery.
+
+### Classic and Remix interface styles
+
+- [ ] P2a — Add **Classic / Remix** under **Settings → Video → Interface Style**.
+  Classic always uses original UI and HUD assets, even with a Remix pack installed.
+  Remix uses the pack and keeps originals for uncovered items. Switch live,
+  revert on failure and persist the confirmed choice independently of resolution
+  and graphics quality.
+- [ ] P2b — **Deferred.** Revisit vector rendering and offline SVG/TTF/OTF
+  conversion to multi-channel signed distance field (MSDF) atlases separately
+  from the initial Remix release.
+- [ ] P2c — **Partial.** Qualify prebuilt 4× PNG sheets and assess 8× for fonts, menus and HUD.
+  Match each sheet to its original atlas. Scale both axes, including padding
+  and transparent margins, keeping glyphs and sprites in the same relative
+  positions. Preserve logical font metrics, UVs, tint, clipping and animation.
+  Cache sheets in Vulkan, retain draw batching and avoid per-frame uploads or
+  extra GPU waits. Retire old sheets after their last GPU use.
+- [ ] P2d — Prioritize frame time and texture memory. Start with 4× and compare
+  8× where it visibly improves detail. Profile against Classic in matched menus
+  and races at 1080p and 4K with 144–400 FPS limits. Measure CPU and GPU cost,
+  median and p99 frame times, draw calls, peak texture memory and switch latency.
+  Keep the provisional target below 0.1 ms of added median frame time with no
+  new stutter.
 
 ## Windows release
 
