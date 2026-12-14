@@ -23,7 +23,7 @@ These results qualify their recorded paths; they do not establish full services.
 
 The old character-selection frontier is cleared. The current production build
 reaches brief responsive gameplay, confirmed by the owner, with broken geometry
-and an unresolved native error. [Gameplay status](Gameplay%20status.md) records the
+and an unresolved native error. [Gameplay status](gameplay/Gameplay%20status.md) records the
 exact observed boundaries and the separate career loading failure. Sustained
 riding, event completion and return remain open. Runtime launches are stopped
 until the owner asks; source development can continue.

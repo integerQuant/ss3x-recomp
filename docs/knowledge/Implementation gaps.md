@@ -29,7 +29,7 @@ volume. A [controller override](../../src/game/gameplay/views/controller.c)
 can defer the request. The [camera factory](../../src/game/gameplay/views/algorithm.c)
 resolves all four requests, including the stored value 4 that maps to Idle.
 Event types 1 and 2 have their own camera implementation. Returning to the
-preferred camera and the [Snow Jam selection zero](Known%20behavior.md#snow-jam-automatic-replay-camera)
+preferred camera and the [Snow Jam selection zero](behavior/Racing%20and%20Replay%20fixes.md#snow-jam-automatic-replay-camera)
 remain separate paths.
 
 The Xbox table includes another 18 chase selections. All 22 now have
@@ -87,18 +87,18 @@ program for opaque and blended strips. Blending depends on raster state.
 An unused native variant alone gives no reason to change that selection.
 
 A matching family leaves shader math, texture formats, clipping, fog, depth,
-blend order and visible results open. See [graphics](Graphics%20presentation.md)
+blend order and visible results open. See [graphics](presentation/Graphics%20presentation.md)
 for the actual verification scope of lighting, animated points and shadows.
 
 ## Failure paths and timing
 
-The [draw, timing and audio repairs](Known%20behavior.md#draw-rejection-input-timing-and-sound-recovery)
+The [draw, timing and audio repairs](behavior/Presentation%20and%20audio%20fixes.md#draw-rejection-input-timing-and-sound-recovery)
 have component coverage. Check character selection during audio retirement,
 World load cancellation, repeated rider views and motion with uneven input.
-Compare a second race against the [last stop](Known%20behavior.md#leaving-a-moving-object-at-90-hz).
+Compare a second race against the [last stop](behavior/Racing%20and%20Replay%20fixes.md#leaving-a-moving-object-at-90-hz).
 The component checks do not establish its cause.
 
-[Numbered Replay saves](Known%20behavior.md#numbered-replay-saves) passed
+[Numbered Replay saves](behavior/Save%20and%20playback%20fixes.md#numbered-replay-saves) passed
 isolated storage checks. Menu overwrite and interrupted replacement remain open.
 
 ## Tracing error 95
@@ -109,7 +109,7 @@ the branch and the caller that receives the result.
 
 - The [Replay reader](../../src/game/replay/replay_file.c) tries
   the Xbox decoder when the native header decoder returns `ENOTSUP`. Loading
-  can still succeed. [Timed Autoload](Replay.md#timed-file-publication)
+  can still succeed. [Timed Autoload](replay/File%20publication%20and%20playback.md#timed-file-publication)
   now checks the saved riders and every checkpoint before applying state.
   The end-to-end load and return still need qualification.
 - The [gameplay scheduler](../../src/game/gameplay/session/schedule.c)
@@ -127,7 +127,7 @@ Two saved failures reported error 95 at different stages.
   had reached the second rider in a six-rider race. With one human, that is
   the first computer rider. The frame was active, the computer class supplied
   its reader and the constructor's initial submode had no identified writer
-  during riding. In that build, a [landing without a jump marker](Known%20behavior.md#player-input)
+  during riding. In that build, a [landing without a jump marker](behavior/Input%20and%20pause%20fixes.md#player-input)
   could fail while reading the packet. Of 129 primary paths in Snow Jam,
   57 have no jump marker. The log omits the submode and whether reading or
   consuming the packet failed. The later 90 Hz checks did not exist yet.
@@ -136,12 +136,12 @@ Two saved failures reported error 95 at different stages.
   [Second-phase physics](../../src/game/physics/player_physics_frame.c)
   could propagate error 95 through modes 0, 1, 2 or 4. All four can reach
   collision and course-trigger camera dispatch. That build rejected some
-  [Snow Jam camera selections](Known%20behavior.md#snow-jam-automatic-replay-camera).
+  [Snow Jam camera selections](behavior/Racing%20and%20Replay%20fixes.md#snow-jam-automatic-replay-camera).
   The log lacks the mode, position and selected camera. It cannot identify
   the failing operation.
 
 All 1,214 primary and 166 secondary paths in the 50 populated World path
-records have segments. An empty [track candidate](Riders%20and%20world.md#track-candidate-admission)
+records have segments. An empty [track candidate](gameplay/Riders%20and%20world.md#track-candidate-admission)
 cannot explain either stop with those paths intact.
 
 ### Audio and course transitions
@@ -150,7 +150,7 @@ The [voice selector](../../src/game/audio/process/event.c) chooses
 software voices under the production capabilities for all 612 layers inspected
 in 118 numbered script banks and 136 loose or archived audio banks. None had
 the [unsupported modulation tags](../../src/game/audio/banks/instrument_ranges.c).
-The [high-pass cutoff](Known%20behavior.md#software-voice-high-pass-filter)
+The [high-pass cutoff](behavior/Save%20and%20playback%20fixes.md#software-voice-high-pass-filter)
 defaults to zero. Establish whether any shipped event requests the filter.
 The separate send value defaults to 127.
 
@@ -171,7 +171,7 @@ Screen9. A second request would need another producer or a restored overlay.
 
 ## Free space and save recovery
 
-Qualify [save space and Free More Blocks](Known%20behavior.md#save-space-and-free-more-blocks)
+Qualify [save space and Free More Blocks](behavior/Save%20and%20playback%20fixes.md#save-space-and-free-more-blocks)
 on disposable storage. Check that a shortage leaves the current slot
 readable with backups enabled and disabled. Exercise failed backup rotation,
 cancellation and retry for Replay, settings and profiles. Check opening
@@ -211,18 +211,18 @@ completion](../../src/game/scripts/wscript_missions.c). The four
 object event calls request 103 or 105. None requests the [class 3
 activation](../../src/game/grid/grid_basic_variant.c) that
 can refuse an outstanding physics crossing. None of the 77 direct calls to player queries 50 and 79
-selects the [two untraced statistics](Known%20behavior.md#world-script-player-statistics).
+selects the [two untraced statistics](behavior/Racing%20and%20Replay%20fixes.md#world-script-player-statistics).
 These counts describe authored instructions, without proving runtime
 reachability, computed values or coverage of other program sources.
 
 ## Conditional differences
 
-- [Player statistics and capture failures](Known%20behavior.md#world-script-player-statistics)
+- [Player statistics and capture failures](behavior/Racing%20and%20Replay%20fixes.md#world-script-player-statistics)
   have native handling. The statistics still need evidence of a nonzero live
   writer and a shipped script using either selector.
-- [Xbox fade records](Replay%20actors.md#original-fade-records) need a genuine
+- [Xbox fade records](replay/Replay%20actors.md#original-fade-records) need a genuine
   saved file for end-to-end qualification. Alternate-mode roster and Human
-  input recording also need an identified producer. See [Replay](Replay.md)
+  input recording also need an identified producer. See [Replay](replay/Replay.md)
   for timed Autoload and roster limits.
 
 ## Other evidence and limits
@@ -239,15 +239,15 @@ reachability, computed values or coverage of other program sources.
   16,200 action commands. The [screen decoder](../../src/game/frontend/ui/screen.c)
   covers the observed node kinds. The only skipped [action](../../src/game/frontend/ui/actions.c)
   found was opcode 64, used 24 times and also skipped on Xbox. Keyboard input,
-  localization, HUD notices and circuit flow have separate [limits](HUD%20and%20frontend.md).
+  localization, HUD notices and circuit flow have separate [limits](presentation/HUD%20and%20frontend.md).
 - **Player and opponents.** [Reset](../../src/game/player/state/reset.c)
   performs placement before track attachment. The [impact handler](../../src/game/physics/player_impact.c)
   implements the nonzero response. No additional original AI omission was
-  established. See [timing](Gameplay%20status.md#independent-timing) for
+  established. See [timing](gameplay/Gameplay%20status.md#independent-timing) for
   independent rendering, 90 Hz integration and outstanding comparisons.
 - **Sound and movies.** Crowd cues have a separate update path. Audio ducking
   still needs an original caller. Audible behavior, movie timing and
-  [fireworks](Known%20behavior.md#audible-fireworks-without-a-visible-burst)
+  [fireworks](behavior/Scene%20and%20menu%20fixes.md#audible-fireworks-without-a-visible-burst)
   need owner observation.
 
 The [backlog](Port%20backlog.md) retains broader obligations including save

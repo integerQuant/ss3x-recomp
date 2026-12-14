@@ -1,0 +1,91 @@
+# Presentation and audio fixes
+
+[Known behavior](../Known%20behavior.md)
+
+## Remix presentation
+
+The original [pause panel](../presentation/HUD%20and%20frontend.md#widescreen-menus) reaches
+the left edge at 4:3. The early widescreen offset left a gap, and Remix v0.6
+replaced the panel with individual bars. The v0.7 layout restores the panel
+and anchors it together with the action list. The [layout test](../../../tests/native/platform/test_video_preferences.c)
+checked both offsets at 4:3, 16:10 and 16:9. Live appearance remains open.
+
+The initial desktop launch stalled during a change from the default render
+size to the desktop size. A fresh installation now uses the validated desktop
+extent for all three graphics owners at startup. During later target changes,
+queued resizes finish before reservation and window events stay queued while
+the renderer services target commands. Saved profiles still follow the normal
+restore path. That transition needs separate verification.
+
+The 1280 × 960 capture repeated rows when fitted into a 1440 × 1080 viewport.
+The title now selects bilinear sampling at pixel centers after any 2× resolve
+and before gamma. Exact-size presentation and the explicit nearest mode remain
+available. CPU output matched a separate reference in 20 cases including
+odd sizes, bars and downscaling. GPU fractional scaling still needs comparison.
+
+The controller screen used an uneven gradient grid. A spacing check left
+black bands behind the prompts on wide displays. The renderer now checks
+the grid perimeter, point order and triangle indices and maps the original
+positions to the viewport. The replacement pad also moved the controls.
+[Page-specific guides](../host/Native%20installation.md#remix-v0) follow those buttons.
+The 1920 × 1080 menu captures show full-width backgrounds and clear space
+between the grips in both layouts. The B guide was narrowed afterward in
+the pack and checked against the source vertices offline. The first desktop
+pass logged a cancelled presentation on window close. The final pass exited
+cleanly. The 4∶3 edge treatment and other screens remain open.
+
+## Draw rejection, input timing and sound recovery
+
+### Texture clears and rider shadows
+
+A texture clear precedes the draw that uses it. Combining them could lose
+the clear if the CPU rejected the first packet or Vulkan rejected the first
+draw during preparation. The [queue](../../../src/game/rendering/graphics_owner.c)
+now flushes earlier work before reporting a packet error. With a usable
+device, the [image owner](../../../src/runtime/vulkan/surface.c)
+submits a standalone clear when preparation rejects the first draw. A later
+rejection submits the clear and the prepared draws together. The owner
+retains the target through retirement and reports the original draw error.
+
+[Offscreen checks](../../../tests/native/fixtures/renderer-version-fixture.inc)
+verified exact pixels, submission counts and released references for both
+draw rejections. The check exercised CPU packet rejection and the standalone
+clear separately. Live transport failure and device loss remain untested.
+
+The game shares one rider shadow capture across views. Both ordinary and
+sampled draws could mark it complete before a usable target existed.
+[Drawing](../../../src/game/player/manager/draw.c) now sets
+the marker after capture or confirmed reuse. The pose check recovered
+after invalid bone data. A production same-frame retry and split-screen
+target reuse still need observation.
+
+### Controller timing and animation
+
+At higher frame limits the regular physics path used each controller poll's
+finish time to place the latest step. Uneven polls moved the interpolation
+clock. [Scheduled deadlines](../gameplay/Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics)
+now determine presentation phase. CPU checks at 144, 180 and 400 FPS covered
+uneven arrival, overdue samples, gaps and recovery. Compare motion in play
+before drawing conclusions about visible jitter.
+
+### Character speech and World buffers
+
+Character selection can legitimately decline speech when all ten mapping
+slots are occupied. The menu treated a native registration failure the same
+way and discarded the request. [Character audio](../../../src/game/frontend/scenes/character_audio.c)
+now reports errors while keeping uncommitted requests. [Pose setup](../../../src/game/frontend/riders/setup_pose.c)
+can resume audio without selecting another animation. [Speech construction](../../../src/game/audio/speech/speech.c)
+also checks for an existing owner and allocates voice storage before publishing.
+
+Xbox allocates World sound buffers in slots 3 and 12 and releases both on
+exit. A failed native allocation could mark an empty slot occupied.
+[Effects](../../../src/game/scripts/script_sound_effects.c) commit
+the mode with the buffer. A failure before the first standalone allocation
+also left an error that World cleanup could never consume. [Sound startup
+and shutdown](../../../src/game/audio/process/sound_process.c) preserve
+the first error through retirement and allow the next load to start cleanly.
+
+[Audio checks](../../../tests/native/audio/test_movie_audio.c) covered both
+slots through allocation failure, retry, release and reuse. They also covered
+exclusive speech publication, mapping refresh, a full table and a closed
+owner. Menu playback and failure during a full World load remain open.

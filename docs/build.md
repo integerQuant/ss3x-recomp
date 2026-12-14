@@ -54,7 +54,7 @@ python3 scripts/validate_native.py --name unique-import-build \
 The output is `ssx3_import.exe` in the build directory. On Windows
 use `ssx3_import.exe GAME.iso OUTPUT.pak` with a fresh destination, then
 `ssx3_import.exe --verify OUTPUT.pak`. Keep both files private. See
-[Windows deployment](knowledge/Windows%20deployment.md) for evidence limits.
+[Windows deployment](knowledge/host/Windows%20deployment.md) for evidence limits.
 
 ## Standalone host services
 
@@ -97,7 +97,7 @@ python3 scripts/validate_native.py --name unique-startup-build \
 
 Keep `ssx3_check.exe` beside its staged `SDL2.dll`. Run
 `ssx3_check.exe --portable GAME.iso` or `ssx3_check.exe data/ssx3.pak`.
-The checker shares the [title's offline path](knowledge/Native%20installation.md)
+The checker shares the [title's offline path](knowledge/host/Native%20installation.md)
 and always exits before device startup. It creates the settings and saves
 directories, takes the instance lock and checks existing video preferences.
 The default Windows data directory is `%LOCALAPPDATA%\SSX3`. Portable mode
@@ -207,7 +207,7 @@ The title builds the importer too. The [packager](../scripts/windows_package.py)
 installs to temporary storage, strips the executables, checks every PE import
 table and adds notices, checksums, FFmpeg source and the [user instructions](../packaging/windows/README.txt).
 Keep preview builds private. Verify the extracted tools with disposable data
-before using a new package. See [remaining checks](knowledge/Windows%20deployment.md#distribution).
+before using a new package. See [remaining checks](knowledge/host/Windows%20deployment.md#distribution).
 
 The optional `ssx3_native_audio_test` uses the title's sound device, worker
 and effects with a live default endpoint. Run a copy in an empty directory
@@ -265,7 +265,7 @@ Defaults are `.local/build/NativeDebug`, `.local/reports` and
 `.local/locks/native-validation.lock`. All sessions sharing a build use one lock.
 The wrapper defaults to the lifecycle harness. Each receipt identifies only
 the selected executable. For title and lifecycle runs it writes a
-[resource log](knowledge/Windows%20deployment.md#resource-monitoring)
+[resource log](knowledge/host/Windows%20deployment.md#resource-monitoring)
 unless `--no-resource-sampling` is supplied. Run the selected binary directly
 for measurements. An intervening script has a different process identity.
 
@@ -280,7 +280,7 @@ Fixtures verify ready production code; they must not supply missing initializati
 manufacture state or bypass native behavior. Constructed component inputs and
 software input retain their limited evidence scopes.
 
-The [native installation](knowledge/Native%20installation.md) takes a USA
+The [native installation](knowledge/host/Native%20installation.md) takes a USA
 retail XISO or an imported package. It uses host preferences and local save integrity.
 The legacy signed path still accepts disc image, XBE, EEPROM and isolated-save-directory paths.
 An optional fifth argument is a real 16-byte save-signature-key file; `-` means none.

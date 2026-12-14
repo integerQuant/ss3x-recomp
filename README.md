@@ -5,9 +5,9 @@ The port is incomplete. A full game session remains unverified.
 
 ## Getting started
 
-- [Native installation](docs/knowledge/Native%20installation.md) covers private USA
+- [Native installation](docs/knowledge/host/Native%20installation.md) covers private USA
   disc images, packages, replacement art, settings and saves.
-- [Windows x64](docs/knowledge/Windows%20deployment.md) is a development preview.
+- [Windows x64](docs/knowledge/host/Windows%20deployment.md) is a development preview.
   The title and lifecycle harness cross-build. Offline checks passed under Wine.
   Native Windows hardware qualification remains open.
 - [Build instructions](docs/build.md) cover Linux, Windows cross

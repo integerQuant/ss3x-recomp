@@ -12,7 +12,7 @@ to its entry points and build configuration.
 | `tests/native` | Lifecycle harness and checks grouped by subsystem | Yes |
 | `tests` | Python checks for build tools | Yes |
 | `scripts`, `cmake` | Portable development tools | Yes |
-| `docs/knowledge` | Maintained Obsidian-compatible port knowledge | Yes |
+| [docs/knowledge](knowledge/Home.md) | Obsidian vault with project references and subsystem folders | Yes |
 | `docs` | Build instructions, workflow references and handoff | Yes |
 | `packaging/windows` | Text shipped in Windows packages | Yes |
 | `licenses`, `patches` | Dependency notices and source patches | Yes |

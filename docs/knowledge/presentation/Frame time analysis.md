@@ -1,0 +1,111 @@
+# Frame time analysis
+
+[Graphics presentation](Graphics%20presentation.md)
+
+## Frame time-series capture
+
+`SSX3_PROFILE_TIMESERIES=1` adds integer-only, errno-preserving monotonic and thread
+CPU diagnostics. [The Source loop](../../../src/game/services/game_loop.c)
+records complete calls and nested dispatch/service/wait/update/draw durations.
+[Renderer cycles](../../../src/game/rendering/renderer_frame.c) record prepare,
+lock, prior-tail, present, capture, clear/fog, sort, early-current, flush, texture
+reap and unlock costs. Default play leaves tracing disabled; no waits, clocks,
+GPU completion or game arithmetic are substituted.
+
+[Source present markers](../../../src/game/rendering/graphics_owner.c) copy
+only actual completed publication/ACK receipts. [Vulkan API markers](../../../src/runtime/vulkan/present.c)
+surround actual queue-present attempts, retaining success/suboptimal acceptance
+and real failures. API presents can include retained Replay; an ACK is not a
+scanout timestamp. Renderer cycles also span work across publications, so their
+sequence number is not invented as a rendered-content identity.
+
+Completed scene calls publish raw course-distance and position bits for actual
+human roster entries. Floating-point conversion and course percentages occur
+offline. The [analyzer](../../../scripts/frame_timeseries.py) emits CSV,
+PNG/SVG plots and course-bin median/p95/p99/max intervals. It deduplicates valid
+ACK identities, retains separate clock domains, excludes invalid clocks and
+clipped intervals, and attaches only matching-renderer past course markers with
+an explicit age limit. Dirty/unknown/transition boundaries split course epochs.
+Nested loop phases and command/wait spans overlap and must not be added as
+exclusive frame costs. MangoHud CSV stays on its own logging-relative time axis.
+
+Use `--native-log`, optional `--mangohud`, `--output-dir` and optional monotonic
+`--begin`/`--end` with the analyzer. Enable MangoHud at the actual title command,
+using the installed wrapper and a capture-specific writable logging directory;
+keep presentation/FPS/filter overrides unset. Run through the shared validation
+workflow and preserve executable identity. Per-frame logging, queries, overlay
+and CPU sampling add overhead. Main/independent source reviews, nine isolated
+parser/plot boundary cases, production-title compilation and the real capture
+below passed. Exact GPU-command-to-content-frame identity remains open.
+
+## Metro City performance evidence
+
+A controlled capture through 98.8% course progress confirms the first slowdown's
+cause and identifies a separate late renderer bottleneck. Ordinary close and
+retirement exited 0. Settings were 1920×1080 borderless output, SSAA with
+3840×2160 backing, High terrain, 16× anisotropy and FIFO. Source and executable
+stayed frozen. The selected 329-second interval contains 19,553 completed Source
+publications and 19,553 accepted Vulkan API presents. Standing/reset time near
+4.5% is excluded from the regional comparisons below. These observations do not
+qualify MSAA, finish/results or physical scanout.
+
+| Course progress | Measured cadence after draw-cap removal | Cause evidence |
+| --- | --- | --- |
+| 10.2–22.5% | Mean 16.70 ms, 59.9 FPS; previously 33.34 ms, 30.0 FPS | Original camera policy is active; 1,928 draw attempts bypass its two-update requirement. Updates per draw average 1.002. |
+| 30–80% | Mean 16.67 ms, 60.0 FPS | One update per draw, about four packet batches per frame and no immediate visibility draws. |
+| 93.0–98.5% | Mean 24.50 ms, 40.8 FPS | About 35 immediate visibility draws per frame; early command execution averages 19.68 ms of a 23.24 ms renderer cycle. |
+
+The original loop explicitly requires two updates before drawing when one-view
+camera channel 8 exceeds 0.9, or when multiple views are active. Authentic Metro
+map flags match the first region, and the new runtime policy/bypass counters
+confirm activation there. The native loop now permits drawing after any consumed
+update. Input sampling, 60 Hz simulation, catch-up, actual renderer readiness,
+declines and error/close handling remain intact. This intentionally removes retail
+throttling; it does not implement independent rendering or 90 Hz physics.
+
+The late region submits sun and light-marker lens-flare visibility queries through
+[native occlusion](../../../src/game/rendering/occlusion.c). Each previously
+opened a separate draw, submitted and waited, then released retained surfaces
+through more synchronous Source/Main requests. About 35 queries generated roughly
+210 such requests per frame. Source CPU averages 2.85 ms during the 19.68 ms early
+stage: much of the elapsed time is serialized renderer work and waiting, rather
+than simulation arithmetic. Target/shadow passes also increase. Cache occupancy
+peaks at 221, below the 384-entry eviction threshold; zero packet flushes are
+caused by eviction or capacity. Enlarging memory budgets is not supported by this
+capture.
+
+Direct Vulkan submissions can mix visibility queries and ordinary draws on
+one target. This removes a batch and fence wait at each change between the
+two. Target changes, result slot reuse and frame completion still flush in
+order. Frame capture retains its separate query and ordinary operations. Packets own their copied vertices and retain each real result sink until
+completion. A repeated sink flushes its older pending query before reuse, and
+renderer storage cannot retire pending sinks. Main shares submission and fence
+completion across each query group, then publishes individual actual counts.
+Completed prefixes survive later failures; unsubmitted or cancelled work never
+becomes available. Resource-close retries retain their owners and first errors.
+The lens consumer reads the completed previous frame, so this preserves its
+existing result timing without a fence wait for every individual query.
+
+Captured frame versions classify homogeneous query batches, retain committed
+prefixes and expose each query's actual result during Replay. Static Main and
+independent reviews cover ordering, partial completion, abort, reuse and retirement.
+Optimized Debug production-title and lifecycle-target compilation passed. An
+existing offscreen Vulkan check confirms individual and batched counts of 16 and
+8 samples, mixed-batch rejection during capture, two-draw committed prefixes, repeated Replay,
+out-of-range rejection, unchanged output pixels and final retirement. The fixture's
+stale empty-detail assertion now reads the actual weather collection. This checks
+the backend/capture/Replay component; the complete Source/Main gameplay path and
+late-region FPS benefit was initially unqualified. The owner subsequently reports
+the framerate drop seems fixed on the batched-query build. That is finite manual
+acceptance of the reported slowdown, without a new post-batching time series or
+cross-course performance/stability claim. No further game/window run is scoped.
+
+Optional attribution records original policy/value/views, last query coordinates,
+current layer, draw attempts/declines, flush reasons, cache activity and aggregated
+Source/Main operation costs/status. Query coordinates and current layer are
+observations at different moments. Source/Main durations overlap and must not be
+summed. Counter analysis rejects resets, saturation and clipped intervals; first
+samples are baselines. Twelve offline analysis cases passed. Exact GPU-command to
+content-frame association remains open. Diagnostics are disabled during default
+play. Raw captures, plots, binaries, receipts and preservation records stay outside
+Git in local context; see [resources](Rendering%20performance%20and%20budgets.md#resource-use-and-budgets).

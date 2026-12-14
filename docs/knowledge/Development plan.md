@@ -28,13 +28,13 @@ settings menu, starting with video. Add a new **Settings → Video** entry to th
 main menu using the native UI engine, fonts, textures, focus and transitions.
 Every exposed setting must apply during the running process; changing settings
 must not require a title restart, event restart or save reload. A short graphics
-reconfiguration pause is permitted. The [host foundation](Graphics%20presentation.md#settings-foundation)
+reconfiguration pause is permitted. The [host foundation](presentation/Image%20settings.md#settings-foundation)
 is now in implementation; the scope below remains the target, not feature or
 runtime acceptance. The owner has authorized 1080p visual qualification and repair
 of the startup stall found by that check.
 
 The owner subsequently requests rendering above 60 fps with fixed 90 Hz physics.
-[Timing research](Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics)
+[Timing research](gameplay/Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics)
 defines that separate implementation responsibility, its original 60 Hz reference,
 legacy/media clocks and Replay implications. The menu label is **Settings**.
 
@@ -58,7 +58,7 @@ legacy/media clocks and Replay implications. The menu label is **Settings**.
 - Vulkan attachments, render passes and pipelines still use one sample.
   Capability-backed anisotropy, additive mip bias and composed brightness are
   source-integrated with native Image Quality controls; review/build/qualification
-  scope is maintained in [presentation](Graphics%20presentation.md#image-quality).
+  scope is maintained in [presentation](presentation/Image%20settings.md#image-quality).
   Anti-aliasing still requires its complete backend dependencies.
 - [Main menu](../../src/game/frontend/menus/main_menu.c) has five authored
   entries; the new sixth Settings row now uses an owned native group child. Host
@@ -274,7 +274,7 @@ Implement required recording, actor/controller variants, restoration/recovery,
 retained statistics, reset, timeline and lifecycle behavior through production
 callers. Trace any remaining file/capture dependencies into their actual owners.
 
-Use [Replay](Replay.md#current-checkpoint) and its contract for remaining variants
+Use [Replay](replay/Replay.md#current-checkpoint) and its contract for remaining variants
 and Original-data producers. The checklist tracks the active Module-binding
 dependency; completing it does not establish whole Replay acceptance.
 

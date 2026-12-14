@@ -29,31 +29,64 @@ nav:
   - Port backlog: knowledge/Port backlog.md
   - Development plan: knowledge/Development plan.md
   - Installation and host:
-      - Native installation: knowledge/Native installation.md
-      - Runtime and startup: knowledge/Runtime and startup.md
-      - Windows deployment: knowledge/Windows deployment.md
-      - Windows host services: knowledge/Windows host services.md
+      - Native installation: knowledge/host/Native installation.md
+      - Runtime and startup: knowledge/host/Runtime and startup.md
+      - Windows deployment: knowledge/host/Windows deployment.md
+      - Windows host services: knowledge/host/Windows host services.md
   - Game systems:
-      - Controller input: knowledge/Controller input.md
-      - Controller mappings: knowledge/Controller mappings.md
-      - Course input: knowledge/Course input.md
-      - Gameplay status: knowledge/Gameplay status.md
-      - Gameplay frames: knowledge/Gameplay frames.md
-      - Gameplay speech: knowledge/Gameplay speech.md
-      - Pause and return: knowledge/Pause and return.md
-      - Rider loading: knowledge/Rider loading.md
-      - Riders and world: knowledge/Riders and world.md
-      - Replay: knowledge/Replay.md
-      - Replay contract: knowledge/Replay contract.md
-      - Replay actors: knowledge/Replay actors.md
-      - Replay UI: knowledge/Replay UI.md
+      - Controller input: knowledge/input/Controller input.md
+      - Controller mappings: knowledge/input/Controller mappings.md
+      - Course input: knowledge/input/Course input.md
+      - Gameplay status: knowledge/gameplay/Gameplay status.md
+      - Gameplay frames:
+          - Overview: knowledge/gameplay/Gameplay frames.md
+          - Player step timing: knowledge/gameplay/Player step timing.md
+          - Input and contact timing: knowledge/gameplay/Input and contact timing.md
+          - Pose and trail history: knowledge/gameplay/Pose and trail history.md
+          - Airborne motion: knowledge/gameplay/Airborne motion.md
+          - Manager and world timing: knowledge/gameplay/Manager and world timing.md
+          - Timing requirements: knowledge/gameplay/Timing requirements.md
+      - Gameplay speech: knowledge/gameplay/Gameplay speech.md
+      - Pause and return: knowledge/gameplay/Pause and return.md
+      - Rider loading: knowledge/gameplay/Rider loading.md
+      - Riders and world: knowledge/gameplay/Riders and world.md
+      - Replay:
+          - Overview: knowledge/replay/Replay.md
+          - Replay input: knowledge/replay/Replay input.md
+          - World and player snapshots: knowledge/replay/World and player snapshots.md
+          - Seek and recovery: knowledge/replay/Seek and recovery.md
+          - File publication and playback: knowledge/replay/File publication and playback.md
+          - Recording and storage: knowledge/replay/Recording and storage.md
+      - Replay contract: knowledge/replay/Replay contract.md
+      - Replay actors: knowledge/replay/Replay actors.md
+      - Replay UI: knowledge/replay/Replay UI.md
   - Presentation:
-      - Graphics presentation: knowledge/Graphics presentation.md
-      - Terrain rendering: knowledge/Terrain rendering.md
-      - UI lifetime: knowledge/UI lifetime.md
-      - HUD and frontend: knowledge/HUD and frontend.md
-      - Frontend selection: knowledge/Frontend selection.md
+      - Graphics presentation:
+          - Overview: knowledge/presentation/Graphics presentation.md
+          - Render resolution and sky: knowledge/presentation/Render resolution and sky.md
+          - Image settings: knowledge/presentation/Image settings.md
+          - Anti-aliasing: knowledge/presentation/Anti-aliasing.md
+          - Desktop controls and world detail: knowledge/presentation/Desktop controls and world detail.md
+          - Resolution and widescreen layout: knowledge/presentation/Resolution and widescreen layout.md
+          - Video controls and confirmation: knowledge/presentation/Video controls and confirmation.md
+          - Rendering performance and budgets: knowledge/presentation/Rendering performance and budgets.md
+          - Render snapshots and scene costs: knowledge/presentation/Render snapshots and scene costs.md
+          - Frame pacing: knowledge/presentation/Frame pacing.md
+          - Frame time analysis: knowledge/presentation/Frame time analysis.md
+      - Terrain rendering: knowledge/presentation/Terrain rendering.md
+      - UI lifetime: knowledge/presentation/UI lifetime.md
+      - HUD and frontend: knowledge/presentation/HUD and frontend.md
+      - Frontend selection: knowledge/presentation/Frontend selection.md
   - Implementation gaps: knowledge/Implementation gaps.md
-  - Known behavior: knowledge/Known behavior.md
+  - Known behavior:
+      - Overview: knowledge/Known behavior.md
+      - Host and installation fixes: knowledge/behavior/Host and installation fixes.md
+      - Presentation and audio fixes: knowledge/behavior/Presentation and audio fixes.md
+      - Save and playback fixes: knowledge/behavior/Save and playback fixes.md
+      - Racing and Replay fixes: knowledge/behavior/Racing and Replay fixes.md
+      - Scene and menu fixes: knowledge/behavior/Scene and menu fixes.md
+      - Authorized corrections: knowledge/behavior/Authorized corrections.md
+      - Cancellation and shutdown: knowledge/behavior/Cancellation and shutdown.md
+      - Input and pause fixes: knowledge/behavior/Input and pause fixes.md
   - Evidence: knowledge/Evidence.md
   - Documentation rules: knowledge/Documentation rules.md
