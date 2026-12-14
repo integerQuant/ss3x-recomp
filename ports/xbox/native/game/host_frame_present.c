@@ -22,16 +22,11 @@
 struct device {SDL_Window *window;ssx3_vk_present *vulkan;uint32_t id;uint64_t diagnostic_epoch;};
 struct frame {
     struct ssx3_native_render_frame_version *render_version;
-    ssx3_gpu_gl_surface *source;
     ssx3_host_graphics_service *service;
     ssx3_graphics_job_ticket job_ticket;
     struct ssx3_graphics_service_readback job;
     struct ssx3_gpu_present_loan *image;
     unsigned char *job_rgba;size_t job_bytes;unsigned job_copied;
-    struct ssx3_gpu_gl_view transfer;
-    struct ssx3_gpu_gl_draw_view draw;
-    struct ssx3_gpu_gl_sequence_view sequence;
-    struct ssx3_gpu_gl_draw_record records[8];
     ssx3_frame_clock_frame clock,display_clock;
     struct ssx3_frame_present_receipt receipt,*slot;
     unsigned char *rgba,*staged,*gamma_rgba;size_t staged_bytes,gamma_bytes;
@@ -152,11 +147,7 @@ static int overlap(const void *a,size_t n,const void *b,size_t m){return m&&(uin
 static int frame_destination(const struct frame *f,const void *out,size_t n){
     if(!f)return 1;
     return !overlap(out,n,f->gamma_rgba,f->gamma_bytes)&&!overlap(out,n,f->job_rgba,f->job_bytes)&&!overlap(out,n,f->staged,f->staged_bytes)&&!overlap(out,n,f,sizeof *f)&&!overlap(out,n,f->slot,f->slot?sizeof *f->slot:0)&&
-        !overlap(out,n,f->rgba,(size_t)f->receipt.width*f->receipt.height*4)&&
-        !overlap(out,n,f->transfer.rgba,f->transfer.bytes)&&!overlap(out,n,f->draw.rgba,f->draw.rgba_bytes)&&
-        !overlap(out,n,f->draw.depth,f->draw.depth_bytes)&&
-        !overlap(out,n,f->sequence.rgba,f->sequence.rgba_bytes)&&!overlap(out,n,f->sequence.depth,f->sequence.depth_bytes)&&
-        !overlap(out,n,f->sequence.records,(size_t)f->sequence.draw_count*sizeof *f->sequence.records);
+        !overlap(out,n,f->rgba,(size_t)f->receipt.width*f->receipt.height*4);
 }
 static int destination(ssx3_host_frame_present *p,const void *out,size_t n){
     if(!out||n>UINTPTR_MAX-(uintptr_t)out||overlap(out,n,p,sizeof *p)||overlap(out,n,p->owner,sizeof *p->owner)||
@@ -408,12 +399,7 @@ static enum ssx3_frame_present_code release_source(ssx3_host_frame_present *p,st
         if(j.code)return job_error(p,j,SSX3_FRAME_PRESENT_RELEASE);
         f->service=NULL;
     }
-    enum ssx3_gpu_gl_status s=SSX3_GPU_GL_OK;
-    if(f->sequence.lease_id)s=ssx3_gpu_gl_surface_release_sequence(f->source,&f->sequence);
-    else if(f->draw.lease_id)s=ssx3_gpu_gl_surface_release_vertices(f->source,&f->draw);
-    else if(f->transfer.lease_id)s=ssx3_gpu_gl_surface_release(f->source,&f->transfer);
-    if(s)return source_error(p,s,SSX3_FRAME_PRESENT_RELEASE);
-    f->source=NULL;return SSX3_FRAME_PRESENT_OK;
+    return SSX3_FRAME_PRESENT_OK;
 }
 /* Each positive lower release clears only its own exact slot. A refusal leaves
  * this heap frame reachable and retryable, including a remaining clock ticket. */
@@ -616,25 +602,12 @@ static enum ssx3_frame_present_code attempt(ssx3_host_frame_present *p){
     unsigned undefined=0;
     if(f->receipt.attempts==UINT32_MAX)return fail(p,SSX3_FRAME_PRESENT_LIMIT,SSX3_FRAME_PRESENT_NONE);
     f->receipt.attempts++;
-    if(f->receipt.source.kind!=SSX3_FRAME_PRESENT_JOB_READBACK&&!f->sequence.lease_id&&!f->draw.lease_id&&!f->transfer.lease_id){
-        enum ssx3_gpu_gl_status s=f->receipt.source.kind==SSX3_FRAME_PRESENT_SEQUENCE?
-            ssx3_gpu_gl_surface_retain_sequence(f->source,&f->sequence):f->receipt.source.kind==SSX3_FRAME_PRESENT_DRAW?
-            ssx3_gpu_gl_surface_retain_vertices(f->source,&f->draw):ssx3_gpu_gl_surface_retain(f->source,&f->transfer);
-        if(s)return source_error(p,s,SSX3_FRAME_PRESENT_RETAIN);
-    }
-    const unsigned char *data=f->draw.lease_id?f->draw.rgba:f->transfer.rgba;
-    uint32_t w=f->draw.lease_id?f->draw.width:f->transfer.width,h=f->draw.lease_id?f->draw.height:f->transfer.height;
-    size_t bytes=f->draw.lease_id?f->draw.rgba_bytes:f->transfer.bytes;
-    size_t stride=f->draw.lease_id?f->draw.row_stride:f->transfer.row_stride;
-    uint64_t owner=f->draw.lease_id?f->draw.owner_generation:f->transfer.owner_generation;
-    uint64_t publication=f->draw.lease_id?f->draw.publication_id:f->transfer.publication_id;
-    if(f->sequence.lease_id){
-        data=f->sequence.rgba;w=f->sequence.width;h=f->sequence.height;bytes=f->sequence.rgba_bytes;stride=f->sequence.row_stride;
-        owner=f->sequence.owner_generation;publication=f->sequence.publication_id;
-        if(!f->sequence.records||!f->sequence.draw_count||f->sequence.draw_count>8)
-            return source_error(p,SSX3_GPU_GL_PROFILE,SSX3_FRAME_PRESENT_RETAIN);
-    }
-    if(f->receipt.source.kind==SSX3_FRAME_PRESENT_JOB_READBACK){
+    if(f->receipt.source.kind!=SSX3_FRAME_PRESENT_JOB_READBACK)
+        return source_error(p,SSX3_GPU_GL_PROFILE,SSX3_FRAME_PRESENT_RETAIN);
+    const unsigned char *data;
+    uint32_t w,h;
+    size_t bytes;
+    {
         if(!f->job.lease_generation){
             struct ssx3_graphics_service_outcome j=ssx3_host_graphics_service_readback_acquire(f->service,&f->job_ticket,&f->job);
             if(j.code)return job_error(p,j,SSX3_FRAME_PRESENT_RETAIN);
@@ -675,8 +648,7 @@ static enum ssx3_frame_present_code attempt(ssx3_host_frame_present *p){
                     return source_error(p,SSX3_GPU_GL_PROFILE,SSX3_FRAME_PRESENT_RETAIN);
             }
         }
-        w=j->width;h=j->height;bytes=(size_t)j->bytes;stride=j->row_stride;
-        owner=j->service_generation;publication=j->publication;
+        w=j->width;h=j->height;bytes=(size_t)j->bytes;
         if(w!=((p->options.flags&SSX3_FRAME_PRESENT_FIT_MASK)?p->options.source_width:p->options.width)||
             h!=((p->options.flags&SSX3_FRAME_PRESENT_FIT_MASK)?p->options.source_height:p->options.height)||
             ((p->options.flags&SSX3_FRAME_PRESENT_FIT_MASK)&&bytes>p->options.maximum_source_bytes))
@@ -687,15 +659,10 @@ static enum ssx3_frame_present_code attempt(ssx3_host_frame_present *p){
             if(copied.code)return job_error(p,copied,SSX3_FRAME_PRESENT_RETAIN);
             f->job_copied=1;
         }
-        data=f->job_rgba;f->receipt.source.source_owner_generation=owner;
-        f->receipt.source.source_publication_id=publication;f->receipt.job_source=f->job;
+        data=f->job_rgba;f->receipt.source.source_owner_generation=j->service_generation;
+        f->receipt.source.source_publication_id=j->publication;f->receipt.job_source=f->job;
     }
-    if(!data||owner!=f->receipt.source.source_owner_generation||publication!=f->receipt.source.source_publication_id||
-        w!=((p->options.flags&SSX3_FRAME_PRESENT_FIT_MASK)?p->options.source_width:p->options.width)||
-        h!=((p->options.flags&SSX3_FRAME_PRESENT_FIT_MASK)?p->options.source_height:p->options.height)||bytes!=(size_t)w*h*4||stride!=(size_t)w*4)
-        return source_error(p,SSX3_GPU_GL_STALE,SSX3_FRAME_PRESENT_RETAIN);
     if(p->options.flags&SSX3_FRAME_PRESENT_FIT_MASK){
-        if(bytes>p->options.maximum_source_bytes)return source_error(p,SSX3_GPU_GL_LIMIT,SSX3_FRAME_PRESENT_RETAIN);
         enum ssx3_frame_present_code c=stage_fit(p,f,data);if(c)return c;
         data=f->staged;w=p->options.width;h=p->options.height;bytes=f->staged_bytes;
     }
@@ -729,9 +696,6 @@ static enum ssx3_frame_present_code attempt(ssx3_host_frame_present *p){
     sync_terminal(p,p->device);
     if(native==SSX3_VK_TIMEOUT)return SSX3_FRAME_PRESENT_BUSY;
     if(native)return vk_error(p,p->device,native,vk_stage(effect.stage));
-    /* Job input and any fit/gamma buffers are privately owned under the
-     * presenter lock; the Vulkan call already compared this exact pair. */
-    if(!undefined&&f->receipt.source.kind!=SSX3_FRAME_PRESENT_JOB_READBACK&&memcmp(data,f->rgba,bytes))return fail(p,SSX3_FRAME_PRESENT_PIXELS,SSX3_FRAME_PRESENT_READBACK);
     f->receipt.present_content_policy=undefined?SSX3_LOADING_FIRST_UNDEFINED_CONTENT:SSX3_LOADING_DEFINED_CONTENT;
     f->receipt.pixel_defined=effect.content_defined;f->receipt.pixel_oracle_checked=effect.pixel_oracle_checked;
     f->receipt.vulkan_acquired=effect.acquired;f->receipt.vulkan_submitted=effect.submitted;
@@ -745,33 +709,10 @@ static enum ssx3_frame_present_code attempt(ssx3_host_frame_present *p){
         f->receipt.observed_window_flags=SDL_GetWindowFlags(p->device->window);
         SDL_strlcpy(f->receipt.driver,SDL_GetCurrentVideoDriver(),sizeof f->receipt.driver);
     }
-    if(f->sequence.lease_id){
-        f->receipt.source_draw_count=f->sequence.draw_count;
-        memcpy(f->records,f->sequence.records,(size_t)f->sequence.draw_count*sizeof *f->records);
-    }
     if(p->current&&p->current->render_version)ssx3_native_render_frame_version_swap(&p->retired_version,&p->current->render_version);
     memcpy(f->slot,&f->receipt,sizeof f->receipt);
     free_frame(&p->current);p->current=f;p->candidate=NULL;
     return fail(p,SSX3_FRAME_PRESENT_OK,SSX3_FRAME_PRESENT_NONE);
-}
-enum ssx3_frame_present_code ssx3_host_frame_present_submit(ssx3_host_frame_present *p,
- ssx3_gpu_gl_surface *source,const struct ssx3_frame_present_request *request,struct ssx3_frame_present_receipt *out){
-    enum ssx3_frame_present_code c=enter(p);if(c)return c;
- if(p->resize_stage)return leave(p,SSX3_FRAME_PRESENT_BUSY);
-    if(p->closing)return leave(p,SSX3_FRAME_PRESENT_CLOSING);
-    if(p->paused)return leave(p,SSX3_FRAME_PRESENT_PAUSED);
-    if(p->candidate||(p->current&&!p->current->acknowledged&&!p->current->abandoned)||readers(p))return leave(p,SSX3_FRAME_PRESENT_BUSY);
-    c=retire_version(p,&p->retired_version);if(c)return leave(p,c);
-    if(!source||!request||!request->source_owner_generation||!request->source_publication_id||
-        (request->kind!=SSX3_FRAME_PRESENT_DRAW&&request->kind!=SSX3_FRAME_PRESENT_TRANSFER&&request->kind!=SSX3_FRAME_PRESENT_SEQUENCE)||!destination(p,out,sizeof *out))
-        return leave(p,fail(p,SSX3_FRAME_PRESENT_ARGUMENT,SSX3_FRAME_PRESENT_NONE));
-    struct ssx3_frame_present_receipt zero;memset(&zero,0,sizeof zero);
-    if(memcmp(out,&zero,sizeof zero))return leave(p,fail(p,SSX3_FRAME_PRESENT_ARGUMENT,SSX3_FRAME_PRESENT_NONE));
-    if(p->publication==UINT64_MAX)return leave(p,fail(p,SSX3_FRAME_PRESENT_LIMIT,SSX3_FRAME_PRESENT_NONE));
-    struct frame *f=calloc(1,sizeof *f);if(!f)return leave(p,fail(p,SSX3_FRAME_PRESENT_RESOURCES,SSX3_FRAME_PRESENT_NONE));
-    f->source_scale=p->source_scale;f->receipt.source_scale=f->source_scale;
-    f->source=source;f->slot=out;f->receipt.source=*request;p->candidate=f;
-    return leave(p,attempt(p));
 }
 enum ssx3_frame_present_code ssx3_host_frame_present_submit_image(ssx3_host_frame_present *p,ssx3_host_graphics_service *service,const ssx3_graphics_job_ticket *ticket,struct ssx3_frame_present_receipt *out){
  enum ssx3_frame_present_code c=enter(p);if(c)return c;
@@ -860,8 +801,6 @@ enum ssx3_frame_present_code ssx3_host_frame_present_retain(ssx3_host_frame_pres
         v->exact.bytes=(size_t)p->options.width*p->options.height*4;v->exact.row_stride=(size_t)p->options.width*4;
     }
     v->exact.owner_generation=p->generation;v->exact.publication_id=p->publication;v->exact.lease_id=p->next_lease++;
-    v->exact.source_draw_count=p->current->receipt.source_draw_count;
-    if(v->exact.source_draw_count)v->exact.source_records=p->current->records;
     v->slot=out;memcpy(out,&v->exact,sizeof *out);return leave(p,SSX3_FRAME_PRESENT_OK);
 }
 enum ssx3_frame_present_code ssx3_host_frame_present_release(ssx3_host_frame_present *p,struct ssx3_frame_present_view *view){

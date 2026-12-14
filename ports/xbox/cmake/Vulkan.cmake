@@ -54,8 +54,6 @@ set(_ssx3_vk_shader_inputs
  "${_ssx3_vk_shader_root}/native_present.vert"
  "${_ssx3_vk_shader_root}/native_present.frag"
  "${_ssx3_vk_shader_root}/authored_draw.vert"
- "${_ssx3_vk_shader_root}/authored_draw.frag"
- "${_ssx3_vk_shader_root}/authored_draw_lod.frag"
  "${_ssx3_vk_shader_root}/loading_ui.vert"
  "${_ssx3_vk_shader_root}/loading_ui.frag"
  "${_ssx3_vk_shader_root}/runtime_color.vert"
@@ -148,13 +146,12 @@ add_library(ssx3_vulkan_backend STATIC
  "${CMAKE_CURRENT_LIST_DIR}/../runtime/gpu_vulkan_msaa_broadcast.c"
  "${CMAKE_CURRENT_LIST_DIR}/../runtime/gpu_vulkan_antialias.c"
  "${CMAKE_CURRENT_LIST_DIR}/../runtime/gpu_vulkan_images.c"
- "${CMAKE_CURRENT_LIST_DIR}/../runtime/native_renderer_images.c"
- "${CMAKE_CURRENT_LIST_DIR}/../runtime/native_renderer_clear.c"
- "${CMAKE_CURRENT_LIST_DIR}/../runtime/native_frame_packet.c"
+ "${SSX3_NATIVE_GAME_DIR}/native_renderer_images.c"
+ "${SSX3_NATIVE_GAME_DIR}/native_renderer_clear.c"
+ "${SSX3_NATIVE_GAME_DIR}/native_frame_packet.c"
  "${CMAKE_CURRENT_LIST_DIR}/../runtime/native_render_image_version.c"
  "${CMAKE_CURRENT_LIST_DIR}/../runtime/native_render_frame_version.c"
  "${CMAKE_CURRENT_LIST_DIR}/../runtime/native_render_frame_replay.c"
- "${CMAKE_CURRENT_LIST_DIR}/../runtime/gpu_vulkan_draw.c"
  "${CMAKE_CURRENT_LIST_DIR}/../runtime/gpu_vulkan_runtime_draw.c"
  "${CMAKE_CURRENT_LIST_DIR}/../runtime/gpu_vulkan_present.c"
  "${CMAKE_CURRENT_LIST_DIR}/../runtime/gpu_vulkan_present_draw.c"
@@ -166,7 +163,7 @@ if(SSX3_DEBUG_PROBE_OPTIMIZE)
  target_compile_options(ssx3_vulkan_backend PRIVATE "$<$<CONFIG:Debug>:-O2>")
 endif()
 target_include_directories(ssx3_vulkan_backend PUBLIC
- "${CMAKE_CURRENT_LIST_DIR}/../runtime" "${SSX3_VULKAN_GENERATED_DIR}")
+ "${SSX3_RUNTIME_DIR}" "${SSX3_NATIVE_GAME_DIR}" "${SSX3_VULKAN_GENERATED_DIR}")
 if(WIN32)
  target_include_directories(ssx3_vulkan_backend SYSTEM PRIVATE "${SSX3_UCRT64_ROOT}/include/SDL2")
  target_link_libraries(ssx3_vulkan_backend PUBLIC ssx3_vulkan_loader "${SSX3_UCRT64_ROOT}/lib/libSDL2.dll.a"

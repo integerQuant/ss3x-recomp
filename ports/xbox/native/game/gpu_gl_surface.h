@@ -1,7 +1,8 @@
 #ifndef SSX3_GPU_GL_SURFACE_H
 #define SSX3_GPU_GL_SURFACE_H
 #include "loading_ui_protocol.h"
-#include "gpu_draw_pipeline.h"
+#include <stddef.h>
+#include <stdint.h>
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -26,7 +27,6 @@ enum ssx3_gpu_gl_stage {SSX3_GPU_GL_NONE,SSX3_GPU_GL_LOAD,SSX3_GPU_GL_INSTANCE,
     SSX3_GPU_GL_MODULE,SSX3_GPU_GL_PIPELINE,SSX3_GPU_GL_GEOMETRY,SSX3_GPU_GL_DRAW,
     SSX3_GPU_GL_CLEAR,SSX3_GPU_GL_WAIT};
 struct ssx3_gpu_gl_options {unsigned profile,flags,adapter;uint32_t width,height;size_t maximum_readback_bytes;};
-struct ssx3_gpu_gl_request {uint64_t pipeline_owner_generation,publication_id;};
 /* gl_ names are compatibility spelling. Vulkan is the sole native backend. */
 struct ssx3_gpu_gl_capabilities {
     unsigned adapter;
@@ -44,26 +44,8 @@ struct ssx3_gpu_gl_error {
     int32_t retirement_result;
     unsigned has_retirement_result;
     char operation[64];
-    enum ssx3_gpu_draw_pipeline_status pipeline;
     struct ssx3_gpu_gl_capabilities actual;
     char detail[192];
-    enum ssx3_gpu_vertex_batch_status batch;
-    enum ssx3_gpu_texture_image_status texture;
-    uint32_t element;
-    uint32_t sequence_draw;
-};
-
-/* Copied actual Vulkan image readback. Row0 is image y0. Exact original
- * output-slot registry owns immutable bytes/ordered records; copying a public
- * descriptor grants no lease. Two slots preserve old publication on failure. */
-struct ssx3_gpu_gl_view {
-    const unsigned char *rgba;
-    const struct ssx3_gpu_draw_compose_sample_record *records;
-    uint32_t width,height,draw_count;
-    size_t bytes,row_stride;
-    uint64_t owner_generation,publication_id,lease_id;
-    struct ssx3_gpu_gl_request source;
-    struct ssx3_gpu_sample_surface_identity source_surface;
 };
 
 /* Sole profile2. Parent is creator-thread/exclusive, axes1..2048 and <=16MiB
@@ -74,102 +56,8 @@ struct ssx3_vk_context;
 enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_create(ssx3_gpu_gl_surface **,struct ssx3_vk_context *,
     const struct ssx3_gpu_gl_options *,struct ssx3_gpu_gl_error *);
 
-#ifdef SSX3_EXTERNAL_DRAW_PIPELINE
-/* Exact retained source -> actual Vulkan upload/image/copy/readback/fence ->
- * byte equality -> checked source release -> one publication. Failure keeps
- * old current and partial candidate. discard_pending retires candidate only;
- * source owners remain live until their exact release positively succeeds. */
-enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_submit(ssx3_gpu_gl_surface *,ssx3_gpu_draw_pipeline *,const struct ssx3_gpu_gl_request *);
-#endif
-
-enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_discard_pending(ssx3_gpu_gl_surface *);
 enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_capabilities(ssx3_gpu_gl_surface *,struct ssx3_gpu_gl_capabilities *);
 enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_last_error(ssx3_gpu_gl_surface *,struct ssx3_gpu_gl_error *);
-enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_retain(ssx3_gpu_gl_surface *,struct ssx3_gpu_gl_view *);
-enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_release(ssx3_gpu_gl_surface *,struct ssx3_gpu_gl_view *);
-
-#define SSX3_GPU_GL_DRAW_AUTHORED_V1 1u
-#define SSX3_GPU_GL_DRAW_SOURCE_ALPHA 1u
-#define SSX3_GPU_GL_DRAW_NO_DEPTH_WRITE 2u
-
-#define SSX3_GPU_GL_DRAW_UV_XY 4u
-#define SSX3_GPU_GL_TEXTURE_SELECTED_NEAREST 0u
-#define SSX3_GPU_GL_TEXTURE_SUPPLIED_LOD_NEAREST 1u
-struct ssx3_gpu_gl_draw_options {
-    unsigned profile,pixel_profile,clip_policy,flags,sample_count,stencil_enabled;
-    unsigned position_slot,color_slot,uv_slot,texture_level;
-    uint32_t viewport_x,viewport_y,viewport_width,viewport_height;
-    size_t maximum_vertex_bytes,maximum_texture_bytes;
-    uint64_t texture_resource_identity;
-    unsigned char clear_rgba[4];
-    double clear_depth;
-
-    unsigned texture_mode;
-    float texture_lod;
-};
-struct ssx3_gpu_gl_draw_record {
-    struct ssx3_gpu_vertex_batch_request request;
-    struct ssx3_gpu_gl_draw_options options;
-    struct ssx3_gpu_vertex_batch_identity source;
-    uint64_t batch_generation,output_id,image_generation,texture_resource_identity;
-    uint32_t vertex_count,texture_width,texture_height;
-    unsigned vertex_module_created,fragment_module_created,pipeline_created;
-    unsigned recorded,submitted,completed;
-};
-
-struct ssx3_gpu_gl_draw_view {
-    const unsigned char *rgba;
-    const float *depth;
-    const struct ssx3_gpu_gl_draw_record *record;
-    uint32_t width,height;
-    size_t rgba_bytes,depth_bytes,row_stride;
-    uint64_t owner_generation,publication_id,lease_id;
-};
-
-#ifdef SSX3_EXTERNAL_DRAW_PIPELINE
-/* Authored host raster only. CPU interpreter supplies genuine defined p/c/t
- * packed48B; Vulkan SPIR-V maps (x,-y,(z+w)/2,w), nearest clamp sampled texture
- * times clamped color; strict LESS, optional source-alpha/no-depth-write. Fresh
- * RGBA8+D32 clear, actual readback/fence, then image/batch exact releases before
- * publication. UV_XY reads only known XY and uses native zeros for unused ZW.
- * Selected mip or all actual supplied mip prefix+explicit LOD; no generation.
- * No Xbox pixel fidelity, title shader, guest fence, or display claim. */
-enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_submit_vertices(ssx3_gpu_gl_surface *,
-    ssx3_gpu_vertex_batch *,ssx3_gpu_texture_image *,const struct ssx3_gpu_vertex_batch_request *,
-    const struct ssx3_gpu_gl_draw_options *);
-#endif
-enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_retain_vertices(ssx3_gpu_gl_surface *,struct ssx3_gpu_gl_draw_view *);
-enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_release_vertices(ssx3_gpu_gl_surface *,struct ssx3_gpu_gl_draw_view *);
-#define SSX3_GPU_GL_SEQUENCE_V1 1u
-#define SSX3_GPU_GL_SEQUENCE_DRAWS 8u
-struct ssx3_gpu_gl_sequence_budget {unsigned profile,flags;size_t maximum_vertex_bytes,maximum_texture_bytes;};
-struct ssx3_gpu_gl_sequence_draw {
-    ssx3_gpu_vertex_batch *batch;
-    ssx3_gpu_texture_image *image;
-    struct ssx3_gpu_vertex_batch_request request;
-    struct ssx3_gpu_gl_draw_options options;
-};
-
-struct ssx3_gpu_gl_sequence_view {
-    const unsigned char *rgba;
-    const float *depth;
-    const struct ssx3_gpu_gl_draw_record *records;
-    uint32_t width,height,draw_count;
-    size_t rgba_bytes,depth_bytes,row_stride;
-    uint64_t owner_generation,publication_id,lease_id;
-};
-
-#ifdef SSX3_EXTERNAL_DRAW_PIPELINE
-/* Validate/acquire/pack all1..8 inputs before GPU work, aggregate8MiB vertices
- * and64MiB textures. One shared target clear then ordered draws/readback; all
- * exact inputs reverse released before one publication. Partial GPU prefix is
- * retained for bounded settlement and cleanup; no simulated rollback. */
-enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_submit_sequence(ssx3_gpu_gl_surface *,
-    uint32_t,const struct ssx3_gpu_gl_sequence_draw *,const struct ssx3_gpu_gl_sequence_budget *);
-#endif
-enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_retain_sequence(ssx3_gpu_gl_surface *,struct ssx3_gpu_gl_sequence_view *);
-enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_release_sequence(ssx3_gpu_gl_surface *,struct ssx3_gpu_gl_sequence_view *);
-
 enum ssx3_gpu_gl_status ssx3_gpu_gl_surface_destroy(ssx3_gpu_gl_surface **);
 
 /* Logical format policy1 remains fixed. Actual standalone storage is Vulkan

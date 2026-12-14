@@ -129,12 +129,11 @@ keyboard, mouse, controller identity, mappings, hotplug and rumble.
 
 ## Audio and movies
 
-The [title host](../ports/xbox/native/game/native_audio_host_miniaudio.c) requires
-patched PulseAudio. The [runtime copy](../ports/xbox/runtime/audio/native/native_audio_host_miniaudio.c)
-commits during rendering and lacks the title's abort and playback contract. Resolve
-the overlapping title objects and [static libraries](../ports/xbox/cmake/NativeAudioHost.cmake)
-for the engine and device callbacks. Limit the Pulse
-patch and its preparation tool to Linux. For Windows,
+The [audio libraries](../ports/xbox/cmake/NativeAudioHost.cmake) build the
+title's engine, graph, device callbacks and effect converter once. The
+[Linux host](../ports/xbox/native/game/native_audio_host_miniaudio.c) requires
+patched PulseAudio. Keep that patch and its preparation tool on Linux.
+For Windows,
 use WASAPI [buffer submission](https://learn.microsoft.com/en-us/windows/win32/api/audioclient/nf-audioclient-iaudiorenderclient-releasebuffer)
 and a [device clock](https://learn.microsoft.com/en-us/windows/win32/api/audioclient/nf-audioclient-iaudioclock-getposition)
 with its frequency. Preserve 48 kHz stereo S16, prefill, commit of accepted frames

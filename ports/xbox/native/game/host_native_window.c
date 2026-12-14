@@ -95,17 +95,6 @@ enum ssx3_native_window_code ssx3_host_native_window_create(ssx3_host_native_win
     if(error)memcpy(error,&p->error,sizeof *error);
     return c;
 }
-enum ssx3_native_window_code ssx3_host_native_window_submit(ssx3_host_native_window *p,
- ssx3_gpu_gl_surface *source,const struct ssx3_frame_present_request *request,ssx3_native_window_receipt *out){
-    enum ssx3_native_window_code c=enter(p);if(c)return c;
-    c=active(p);if(c)return leave(p,c);
-    if(!destination(p,out,sizeof *out))return leave(p,SSX3_NATIVE_WINDOW_ARGUMENT);
-    c=rebind(p);if(c)return leave(p,c);
-    struct ssx3_native_window_state s;c=states(p,&s);if(c)return leave(p,c);
-    if(s.events.pending)return leave(p,SSX3_NATIVE_WINDOW_BUSY);
-    if(s.events.close_requested)return leave(p,SSX3_NATIVE_WINDOW_STATE);
-    return leave(p,frame_error(p,ssx3_host_frame_present_submit(p->session,source,request,out)));
-}
 enum ssx3_native_window_code ssx3_host_native_window_submit_image(ssx3_host_native_window *p,
  ssx3_host_graphics_service *service,const ssx3_graphics_job_ticket *ticket,ssx3_native_window_receipt *out){
     /* Forward original service/ticket/receipt authority. The inner session

@@ -20,7 +20,6 @@ add_library(ssx3_native_display OBJECT
   "${SSX3_NATIVE_GAME_DIR}/native_input_owner.c"
   "${SSX3_NATIVE_GAME_DIR}/native_input_sample.c"
   "${SSX3_NATIVE_GAME_DIR}/native_main_input_session.c"
-  "${SSX3_NATIVE_GAME_DIR}/native_renderer_images.c"
   "${SSX3_NATIVE_GAME_DIR}/native_replay_input.c"
   "${SSX3_NATIVE_GAME_DIR}/native_input_timeline.c"
   "${SSX3_NATIVE_GAME_DIR}/native_sdl_input_bridge.c"

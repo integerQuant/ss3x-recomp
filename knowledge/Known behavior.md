@@ -21,11 +21,20 @@ The original [surface](../ports/xbox/native/game/gpu_gl_surface.c) exposed
 three unused submission paths with missing external draw providers. Linux
 discarded these during linking. The Windows linker still required the symbols.
 Source and linked Linux symbol review found no title or lifecycle caller.
-The [shared display build](../ports/xbox/cmake/NativeDisplay.cmake) excludes
-those producers and their paired releases. It keeps Vulkan resource cleanup
-and reports unexpected external leases. Both platform components linked and
-passed offline checks. GPU execution remains unverified. Git retains the
-previous source selection and entry points.
+The [shared display build](../ports/xbox/cmake/NativeDisplay.cmake) now
+accepts the two actual graphics service sources, images and readbacks.
+The unused producers, matching leases and two exclusive fragment shaders
+were removed. The runtime draw still consumes the shared vertex shader.
+Both platform components linked and passed offline checks. Every retained
+shader matched its previous output. GPU execution remains unverified.
+
+The [Vulkan build](../ports/xbox/cmake/Vulkan.cmake) also compiled separate
+copies of renderer images, clears and frame packets. The [audio build](../ports/xbox/cmake/NativeAudioHost.cmake)
+compiled an older callback that committed frames before device acceptance.
+Link order selected the current title implementations. Both targets now
+use the current implementations directly with one set of headers. Linux
+title and lifecycle builds linked. Live playback remains unverified.
+Git retains the previous implementations and build selection.
 
 ## Installation settings and file identity
 

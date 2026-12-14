@@ -1,5 +1,3 @@
-# Portable device I/O; the API voice engine will link this target when its
-# complete SDK boundary is connected. This does not select a title backend.
 set(SSX3_MINIAUDIO_DIR "" CACHE PATH "External pinned miniaudio 0.11.26 source")
 if(SSX3_MINIAUDIO_DIR)
   foreach(_input miniaudio.h miniaudio.c LICENSE)
@@ -9,7 +7,7 @@ if(SSX3_MINIAUDIO_DIR)
   endforeach()
   find_package(Threads REQUIRED)
   add_library(ssx3_native_audio_host STATIC EXCLUDE_FROM_ALL
-    "${SSX3_RUNTIME_DIR}/audio/native/native_audio_host_miniaudio.c"
+    "${SSX3_NATIVE_GAME_DIR}/native_audio_host_miniaudio.c"
     "${SSX3_MINIAUDIO_DIR}/miniaudio.c")
   target_compile_features(ssx3_native_audio_host PRIVATE c_std_11)
   if(SSX3_DEBUG_PROBE_OPTIMIZE AND CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
@@ -33,7 +31,7 @@ add_library(ssx3_native_audio_core STATIC EXCLUDE_FROM_ALL
   "${SSX3_RUNTIME_DIR}/audio/native/native_audio_source_xa.c"
   "${SSX3_RUNTIME_DIR}/audio/native/native_audio_source_resample.c"
   "${SSX3_RUNTIME_DIR}/audio/native/native_audio_effect.c"
-  "${SSX3_RUNTIME_DIR}/audio/native/native_sound_effect_convert_internal.c"
+  "${SSX3_NATIVE_GAME_DIR}/native_sound_effect_convert_internal.c"
   "${SSX3_RUNTIME_DIR}/audio/native/native_audio_graph.c"
   "${SSX3_RUNTIME_DIR}/audio/native/native_pcm_ring.c"
   "${SSX3_RUNTIME_DIR}/audio/native/native_mono_voice.c"
@@ -60,8 +58,8 @@ endif()
 # Own native voices and real device callback. SDK selection is a separate join.
 if(TARGET ssx3_native_audio_host)
   add_library(ssx3_native_audio_engine STATIC EXCLUDE_FROM_ALL
-    "${SSX3_RUNTIME_DIR}/audio/native/native_audio_engine.c"
-    "${SSX3_RUNTIME_DIR}/audio/native/native_audio_engine_graph.c")
+    "${SSX3_NATIVE_GAME_DIR}/native_audio_engine.c"
+    "${SSX3_NATIVE_GAME_DIR}/native_audio_engine_graph.c")
   target_compile_features(ssx3_native_audio_engine PRIVATE c_std_11)
   target_include_directories(ssx3_native_audio_engine
     PUBLIC "${SSX3_RUNTIME_DIR}/audio/native"

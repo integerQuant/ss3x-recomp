@@ -53,7 +53,7 @@ multi-file entry stays on Linux.
 
 [Vulkan preparation](../ports/xbox/cmake/Vulkan.cmake) uses build-host Python,
 `glslc` and `spirv-val` with target headers and a loader import library.
-All 71 embedded Vulkan 1.1 modules matched Linux byte for byte. The Linux
+All 69 retained Vulkan 1.1 modules matched Linux byte for byte. The Linux
 hardware audit remains separate. The [dependency lock](../ports/xbox/dependencies.lock.json)
 pins the UCRT64 Vulkan inputs. Keep the cross-built importer out of host
 package generation.
