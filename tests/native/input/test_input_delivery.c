@@ -327,17 +327,27 @@ static int timed_results_stop(void)
  g->players=m;g->replay=&replay;
  g->schedule.active=1;g->schedule.row_active=1;
  o->domain=&m->domain_timing;o->domain->owner=&g->schedule;o->domain->playback=o;
+ struct ssx3_replay_timed_state *boundary=NULL,*other=NULL;
  replay.timed_position=o;replay.state=1;replay.statistics_gate_60c=1;
- if(ssx3_replay_timed_request_stop(g)!=ESTALE||o->stop_requested)goto done;
+ if(ssx3_replay_timed_request_stop(g,&boundary)!=ESTALE||o->stop_requested||boundary)goto done;
  o->domain->clock.paused=1;
  m->physics_since_legacy=1;m->physics_steps=o->step.step=599;m->tick=o->step.legacy_tick=400;
  o->boundary=SSX3_REPLAY_ROW;replay.reset_480=400;replay.reset_3c8=600;
- if(ssx3_replay_timed_request_stop(g)||!o->stop_requested||o->retire||replay.state!=1||
-    ssx3_replay_timed_frame(g)||!o->suffix_pending||o->retire||ssx3_replay_timed_request_stop(g))goto done;
+ if(ssx3_replay_timed_request_stop(g,&boundary)||boundary!=o||!o->stop_requested||
+    ssx3_replay_timed_request_stop(g,&other)!=EBUSY||other)goto done;
+ ssx3_replay_timed_cancel_stop(g,&boundary);
+ if(boundary||o->stop_requested||o->retire||replay.state!=1)goto done;
+ if(ssx3_replay_timed_request_stop(g,&boundary)||boundary!=o||!o->stop_requested||o->retire||replay.state!=1||
+    ssx3_replay_timed_frame(g)||!o->suffix_pending||o->retire||ssx3_replay_timed_request_stop(g,&boundary)||boundary!=o)goto done;
  m->physics_since_legacy=0;++m->tick;
  if(ssx3_replay_timed_suffix(g)||o->suffix_pending||!o->retire||replay.reset_480!=401||replay.state!=3)goto done;
- o->retire=o->stop_requested=0;g->schedule.suspended=1;
- if(ssx3_replay_timed_request_stop(g)||ssx3_replay_timed_frame(g)||!o->retire||replay.reset_480!=401)goto done;
+ o->domain=NULL;
+ if(ssx3_replay_timed_request_stop(g,&boundary)!=ESTALE||boundary!=o)goto done;
+ g->schedule.active=0;m->domain_timing.owner=NULL;m->domain_timing.playback=NULL;
+ if(ssx3_replay_timed_request_stop(g,&boundary)||boundary||!o->stop_requested)goto done;
+ o->domain=&m->domain_timing;o->domain->owner=&g->schedule;o->domain->playback=o;
+ o->retire=o->stop_requested=0;g->schedule.active=g->schedule.suspended=1;
+ if(ssx3_replay_timed_request_stop(g,NULL)||ssx3_replay_timed_frame(g)||!o->retire||replay.reset_480!=401)goto done;
  ok=1;
 done:
  replay.timed_position=NULL;

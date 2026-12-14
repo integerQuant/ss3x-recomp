@@ -289,6 +289,7 @@ Details: [HUD/frontend](presentation/HUD%20and%20frontend.md), [riders/world](ga
 - [x] E4d1 — Caller-owned Pause/restart, Player reset/retirement, Script cancel and Countdown/startgate consumers integrated, independently reviewed and title-compiled. Implementation milestone only; runtime acceptance is E4d2.
 - [ ] E4d2 — **Partial:** normal Pause Resume (`E4d2a`) and **Pause Restart** (verified in Phase 3 Run 07) now work on Snow Jam; clean Quit/Return reentry, Competition Restart, and failure/reuse qualification remain open.
 - [x] E4d2a — Real Zoe/Snow Jam Pause Return advances timer10/course5% to timer13/course7%; audio fidelity, restart and full event/return excluded.
+- [ ] E4d2b — Verify [confirmed Quit during automatic Replay](behavior/Racing%20and%20Replay%20fixes.md#confirmed-quit-during-automatic-replay) at 90 Hz, cancel, the save prompt where applicable, main menu return and race reentry.
 - [x] E4d3 — Alternate-Pause mode flag statically closed for retail: its sole setter has zero callers or references in the USA retail executable (zeroed BSS, copied/restored only in snapshot); defensive guard retained.
 - [ ] E4d4 — **Partial:** State4 event and competition restart, active CourseInput nested ownership and Module preflight admission are implemented and source-reviewed; runtime restart/return acceptance remains open.
 

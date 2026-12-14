@@ -39,7 +39,8 @@ int ssx3_replay_timed_state_check_players(struct ssx3_native_gameplay_state *,st
 int ssx3_replay_timed_state_rebuilt(struct ssx3_native_gameplay_state *,struct ssx3_replay_frame *);
 int ssx3_replay_timed_attach(struct ssx3_native_gameplay_state *,uint64_t,uint64_t);
 int ssx3_replay_timed_stop(struct ssx3_native_gameplay_state *,enum ssx3_replay_boundary);
-int ssx3_replay_timed_request_stop(struct ssx3_native_gameplay_state *);
+int ssx3_replay_timed_request_stop(struct ssx3_native_gameplay_state *,struct ssx3_replay_timed_state **);
+void ssx3_replay_timed_cancel_stop(struct ssx3_native_gameplay_state *,struct ssx3_replay_timed_state **);
 int ssx3_replay_timed_frame(struct ssx3_native_gameplay_state *);
 int ssx3_replay_timed_suffix(struct ssx3_native_gameplay_state *);
 int ssx3_replay_timed_inputs_begin(struct ssx3_native_gameplay_state *,uint32_t,uint64_t);

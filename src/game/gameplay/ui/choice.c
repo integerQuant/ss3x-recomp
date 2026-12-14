@@ -29,6 +29,7 @@
 #include "services/startup/startup_states.h"
 #include "services/process/game_loop.h"
 #include "replay/replay_owner.h"
+#include "replay/replay_timed_state.h"
 #include "scripts/runtime/script_runtime.h"
 #include "services/game/game_music.h"
 #include "audio/process/sound_process.h"
@@ -68,6 +69,7 @@ struct choice_context {
  unsigned pause_commands[8];uint32_t pause_group_ids[8];
  int32_t action_event,action_course;int action_error,pause_cue_error;float mail_alpha,mail_delta;uint8_t allowed[14],icon_dirty,pause_committed;
  struct ssx3_ui_event *icon_event;
+ struct ssx3_replay_timed_state *stop_boundary;
  struct ssx3_ui_menu *pending_menu;struct ssx3_ui_object *pending_item,*pending_selected;
  unsigned pending_action,pending_index,pending_window,profile_controller,replay_stop_pending,replay_stop_retained,reset_pending,reset_retained,restart_pending,restart_retained,request_pending,request_retained,mode_start_retained;
 };
@@ -310,6 +312,13 @@ static int pause_pop_stack(struct ssx3_native_gameplay_state *g)
 static int choice_replay_stop(struct choice_context *s,int *consumed)
 {
  struct ssx3_native_gameplay_state *g=s->game;if(!g||!g->replay)return ENODATA;
+ *consumed=0;
+ struct ssx3_replay_timed_state *position=g->replay->timed_position;
+ if(s->stop_boundary||((s->kind==23||s->kind==24)&&position&&position->domain)){
+  int e=ssx3_gameplay_results_request_exit(g,&s->stop_boundary);
+  if(e)return s->action_error=e;
+  if(s->stop_boundary)return EBUSY;
+ }
  struct ssx3_native_replay_stop_outcome out={0};int e=ssx3_native_replay_stop_continue(g->replay,g,s,&out);
  *consumed=out.consumed;s->replay_stop_pending=out.pending;s->replay_stop_retained=out.retained;
  if(e&&!out.pending&&!s->action_error)s->action_error=e;return e;
@@ -556,7 +565,7 @@ static int choice_operation_pending(const struct choice_context *s)
  if(s->retiring||s->action_error)return 0;
  if(s->reset_pending)return 1;
  if(s->restart_pending)return 1;
- if(s->replay_stop_pending)return 1;
+ if(s->stop_boundary||s->replay_stop_pending)return 1;
  if(s->kind==5&&g->pause_frame.sound_pending&&!g->pause_frame.sound_error)return 1;
  if(s->request_pending)return 1;
  return 0;
@@ -679,6 +688,13 @@ static const struct ssx3_ui_context_ops choice_ops={.activate=choice_activate,.a
  .update_input=choice_input,.defer_menu_action=choice_defer_menu,.resume_menu_action=choice_resume_menu,.draw=choice_draw,.menu_query=choice_query,.menu_notify=choice_notify,
  .pause_allowed=ssx3_gameplay_context_pause_allowed};
 int ssx3_gameplay_choice_is_context(const struct ssx3_ui_context *b){return b&&b->ops==&choice_ops;}
+int ssx3_gameplay_choice_waits_for_frame(const struct ssx3_ui_context *base)
+{
+ if(!ssx3_gameplay_choice_is_context(base)||!base->input_pending)return 0;
+ const struct choice_context *s=(const void *)base;
+ return s->stop_boundary&&s->game->replay->timed_position==s->stop_boundary&&
+  s->stop_boundary->domain&&s->stop_boundary->stop_requested&&!s->retiring&&!s->action_error;
+}
 static int register_choice(struct ssx3_native_gameplay_state *g,unsigned kind,struct ssx3_ui_context **out)
 {
  if(!g||!g->constructed||!g->process||!g->process->callbacks||!g->ui||!out)return EINVAL;
@@ -720,6 +736,7 @@ int ssx3_gameplay_choice_retire_continue(struct ssx3_native_gameplay_state *g,st
   pause_child(&s->retire_out,&child);if(!child.completed){*out=s->retire_out;out->pending=child.pending&&!out->operation_error&&!out->cleanup_error;return e?e:EBUSY;}s->reset_pending=s->reset_retained=0;}
  if(s->restart_retained){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_gameplay_course_restart_abort_owned_continue(g,s,&child);
   pause_child(&s->retire_out,&child);if(!child.completed){*out=s->retire_out;out->pending=child.pending&&!out->operation_error&&!out->cleanup_error;return e?e:EBUSY;}s->restart_pending=s->restart_retained=0;}
+ ssx3_replay_timed_cancel_stop(g,&s->stop_boundary);
  if(s->replay_stop_retained){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_native_replay_stop_abort_continue(g->replay,g,s,&child);
   pause_child(&s->retire_out,&child);if(!child.completed){*out=s->retire_out;out->pending=child.pending&&!out->operation_error&&!out->cleanup_error;return e?e:EBUSY;}s->replay_stop_pending=s->replay_stop_retained=0;}
  *out=s->retire_out;struct ssx3_ui_engine *engine=base->engine;

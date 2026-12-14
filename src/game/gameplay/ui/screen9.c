@@ -1338,12 +1338,13 @@ int ssx3_gameplay_hud_ready_pending(struct ssx3_native_gameplay_state *g)
  }
  return 0;
 }
-static int request_results_exit(struct ssx3_native_gameplay_state *g)
+int ssx3_gameplay_results_request_exit(struct ssx3_native_gameplay_state *g,struct ssx3_replay_timed_state **boundary)
 {
+ if(!g||!g->process||!g->replay||!g->replay->timed_position)return EINVAL;
  struct ssx3_native_replay *r=g->replay;
  if(!r->statistics_gate_60c||r->input_gate_601||!r->timed_return||!r->saved_frame)return ESTALE;
  int pending=r->timed_position->stop_requested;
- int e=ssx3_replay_timed_request_stop(g);if(e)return e;
+ int e=ssx3_replay_timed_request_stop(g,boundary);if(e)return e;
  if(!pending)fprintf(stderr,"REPLAY_RESULTS_EXIT tick=%u step=%llu state=%d selection=%d\n",
   g->players->tick,(unsigned long long)g->schedule.committed,r->state,g->process->hud.screen_selection);
  return 0;
@@ -1451,7 +1452,7 @@ int ssx3_gameplay_hud_ready_tick(struct ssx3_native_gameplay_state *g)
  if(p->screen_selection==1&&head&&(((struct screen9 *)head)->kind==10||((struct screen9 *)head)->kind==11||((struct screen9 *)head)->kind==22)){
   struct screen9 *s=(void *)head;unsigned command=s->result10_command;int e=0;
   if(g->replay->timed_position&&g->replay->timed_position->domain&&
-     (command==2||(s->kind!=22&&(command==1||command==3||command==6))))return request_results_exit(g);
+     (command==2||(s->kind!=22&&(command==1||command==3||command==6))))return ssx3_gameplay_results_request_exit(g,NULL);
   if(command==6&&s->kind!=22)return result_replay_start(s);
   if(command==5||command==8){struct ssx3_ui_context *created=NULL;
    if(command==5)p->choice_from_pause=0;
@@ -1477,7 +1478,7 @@ int ssx3_gameplay_hud_ready_tick(struct ssx3_native_gameplay_state *g)
   p->screen_selection=2; /* actual kind9 dispatch, C6282 */
   return 0;
  }
- if(g->replay->timed_position&&g->replay->timed_position->domain)return request_results_exit(g);
+ if(g->replay->timed_position&&g->replay->timed_position->domain)return ssx3_gameplay_results_request_exit(g,NULL);
  p->screen_selection=0;
  g->hud_stop.stage=1;return hud_final_stop(g);
 }

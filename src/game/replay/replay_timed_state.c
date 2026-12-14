@@ -346,17 +346,32 @@ int ssx3_replay_timed_stop(struct ssx3_native_gameplay_state *g,enum ssx3_replay
  return 0;
 }
 
-int ssx3_replay_timed_request_stop(struct ssx3_native_gameplay_state *g)
+int ssx3_replay_timed_request_stop(struct ssx3_native_gameplay_state *g,struct ssx3_replay_timed_state **boundary)
 {
  if(!g||!g->players||!g->replay)return EINVAL;
  struct ssx3_native_replay *r=g->replay;
  struct ssx3_replay_timed_state *o=r->timed_position;
  struct ssx3_gameplay_schedule *s=&g->schedule;
+ if(boundary&&*boundary){
+  if(!o||*boundary!=o||!o->stop_requested)return ESTALE;
+  if(!o->domain){
+   if(!o->retire||o->suffix_pending||s->active||s->releasing||s->aborting||
+      g->players->domain_timing.owner||g->players->domain_timing.playback)return ESTALE;
+   *boundary=NULL;return 0;
+  }
+ }else if(boundary&&o&&o->stop_requested)return EBUSY;
  if(!o||o->domain!=&g->players->domain_timing||o->domain->owner!=s||o->domain->playback!=o||
     r->seek||r->timeline||r->timed_request||!s->active||!s->row_active||!o->domain->clock.paused||
     s->aborting||s->releasing||s->error||s->running||s->stage||
     o->cursor!=r->physical_inputs.cursor||o->recorded_cutoff)return ESTALE;
- o->stop_requested=1;return 0;
+ o->stop_requested=1;if(boundary)*boundary=o;return 0;
+}
+void ssx3_replay_timed_cancel_stop(struct ssx3_native_gameplay_state *g,struct ssx3_replay_timed_state **boundary)
+{
+ if(!boundary||!*boundary)return;
+ struct ssx3_replay_timed_state *o=*boundary;*boundary=NULL;
+ if(g&&g->replay&&g->players&&g->replay->timed_position==o&&o->domain==&g->players->domain_timing&&
+    o->domain->playback==o&&o->domain->owner==&g->schedule&&!o->retire)o->stop_requested=0;
 }
 int ssx3_replay_timed_frame(struct ssx3_native_gameplay_state *g)
 {
