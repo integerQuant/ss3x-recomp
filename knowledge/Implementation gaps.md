@@ -101,6 +101,27 @@ The component checks do not establish its cause.
 [Numbered Replay saves](Known%20behavior.md#numbered-replay-saves) passed
 isolated storage checks. Menu overwrite and interrupted replacement remain open.
 
+## Tracing error 95
+
+On Linux, `ENOTSUP` and `EOPNOTSUPP` share error number 95. The port chooses
+when to return that value and what to do with it. Trace the input that selects
+the branch and the caller that receives the result.
+
+- The [Replay reader](../ports/xbox/native/game/native_replay_file.c) tries
+  the Xbox decoder when the native header decoder returns `ENOTSUP`. Loading
+  can still succeed. A [timed slot](Replay.md#physical-input-track) takes a
+  different path. Even after successful checks, the reader returns `ENOTSUP`
+  and [Autoload](../ports/xbox/native/game/native_autoload_state_stream.c)
+  leaves the leading state unapplied.
+- The [gameplay scheduler](../ports/xbox/native/game/native_gameplay_schedule.c)
+  converts several busy results to `ENOTSUP` when handing off a frame. Identify
+  which operation was busy before changing input, contact or actor handling.
+- [Avalanche registration](../ports/xbox/native/game/native_avalanche_definition.c)
+  refuses a 257th definition to protect a 256-entry table. Establish what
+  supplied the extra definition before changing that limit.
+- [Free More Blocks](#free-space-and-save-recovery) reaches a missing host
+  action. The original menu choice and its consumer are both known.
+
 ## Free space and save recovery
 
 Source review identified two capacity errors and one missing menu action.

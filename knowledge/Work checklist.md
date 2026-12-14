@@ -39,6 +39,7 @@ See [native installation](Native%20installation.md) for usage and evidence limit
 - [x] I4 — Substantial source/documentation checkpoint records build results, observed failures and remaining work.
 - [x] I5 — Validation wrapper selects and hashes the actual target; build-only mode refuses preparation/execution. Runtime acceptance excluded.
 - [x] I6 — Ten owner-requested Terra 6.1 medium bounded source audits completed. Established 90 Hz/presentation contract gaps and conditional original leads are separated from implemented/unverified paths; this closes the search deliverable, not retail parity. See [implementation gaps](Implementation%20gaps.md).
+- [x] I7 — Indexed [error 95](Implementation%20gaps.md#tracing-error-95) in native game and runtime C sources. The static inventory covers 1,081 literal references, 17 speech macro uses and five aliases. Which branches shipped content reaches remains open.
 
 [Component history](Component%20history.md) preserves earlier accepted scopes.
 The unchanged original checklist and receipts remain indexed in ignored local context.
