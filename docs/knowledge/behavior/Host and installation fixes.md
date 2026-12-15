@@ -28,6 +28,27 @@ SMAA, 3620 × 2036 fullscreen output and a 180 FPS limit during the race.
 Inputs and opponents can differ. These are API intervals from separate runs,
 not scanout timings or a complete course result.
 
+## Windows 4K pacing
+
+The Windows synchronous sleep used to arm a waitable timer even for an
+expired deadline. It can now complete immediately after a real counter read.
+The [host test](../../../tests/native/platform/test_host.c) checks overdue
+acknowledgment, missed deadlines and subsequent reuse. Explicit alarms and
+future sleeps keep their one-shot timer semantics.
+
+Two assisted Snow Jam runs used 3840 × 2160 internal rendering, 3620 × 2036
+fullscreen output, immediate presentation, 90 Hz physics, Remix, SMAA,
+maximum terrain detail and both frame tracing and Vulkan timestamp queries.
+Across the opening quarter, the pacing wait averaged 0.289 ms before and
+0.00015 ms after the change. Average Vulkan presentation rates were 235 and
+238 FPS respectively. Some wait moved to presentation completion. Opponents
+and paths varied, so the small overall difference is inconclusive.
+The second run included a 375 ms gap between presents. Its cause remains
+unknown. The renderer still averaged about 3.34 ms per cycle against a
+2.50 ms total budget. CPU waits on the graphics command stream averaged
+about 1.19 ms per present and overlapped GPU execution. Neither run validates
+400 FPS during gameplay or a physical 4K display.
+
 ## Windows lifecycle measurements
 
 The lifecycle harness assumed POSIX file descriptors and Linux controller

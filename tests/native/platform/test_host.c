@@ -91,6 +91,19 @@ static void check_frame_clock(void)
         HOST_CHECK(ssx3_host_frame_clock_pause(clock).code == SSX3_FRAME_CLOCK_BUSY);
         HOST_CHECK(ssx3_host_frame_clock_acknowledge(clock, &frame).consumed);
     }
+    /* Force an overdue receipt, acknowledge it and reuse the timer. */
+    ssx3_frame_clock_state state;
+    HOST_CHECK(!ssx3_host_frame_clock_get_state(clock, &state).code);
+    uint64_t late = state.origin_ns + (state.next_schedule_index + 2) *
+                    UINT64_C(1000000000) * rate.rate_denominator / rate.rate_numerator;
+    while (fc_now() < late) fc_sleep();
+    HOST_CHECK(!ssx3_host_frame_clock_wait(clock, &frame).code);
+    HOST_CHECK(frame.wait_called && frame.wait_started_ns >= frame.deadline_ns &&
+               frame.wake_ns >= frame.wait_started_ns && frame.missed_deadlines >= 2);
+    HOST_CHECK(ssx3_host_frame_clock_acknowledge(clock, &frame).consumed);
+    HOST_CHECK(!ssx3_host_frame_clock_wait(clock, &frame).code);
+    HOST_CHECK(frame.wait_called && frame.wake_ns >= frame.deadline_ns);
+    HOST_CHECK(ssx3_host_frame_clock_acknowledge(clock, &frame).consumed);
     HOST_CHECK(!ssx3_host_frame_clock_pause(clock).code);
     HOST_CHECK(ssx3_host_frame_clock_poll(clock, &frame).code == SSX3_FRAME_CLOCK_PAUSED);
     HOST_CHECK(!ssx3_host_frame_clock_resume(clock).code);
