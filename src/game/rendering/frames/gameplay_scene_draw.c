@@ -160,7 +160,13 @@ int ssx3_native_gameplay_scene_sample(struct ssx3_native_gameplay_state *g,uint3
  struct ssx3_player_presentation *frame=NULL;
  int e=interval?ssx3_player_presentation_interval(g,0,&frame):ssx3_player_presentation_acquire(g,numerator,denominator,0,&frame,wake);if(e)return e;
  e=ssx3_gameplay_overlay_ready(*slot,r,interval?g->scene_frame.interval_row:g->schedule.input_row);
- if(e){ssx3_player_presentation_release(&frame);return e;}
+ if(e){
+  if(!interval&&e==EAGAIN&&ssx3_frame_profile_enabled())
+   ssx3_frame_profile_log("NATIVE_SCENE_DEFER cause=overlay step=%llu row=%llu history=%u rider=-1 wake_ns=%llu\n",
+    (unsigned long long)g->schedule.committed,(unsigned long long)g->schedule.input_row,
+    g->schedule.cameras.count,(unsigned long long)*wake);
+  ssx3_player_presentation_release(&frame);return e;
+ }
  unsigned char ready=0;
  if(!ssx3_renderer_frame_ready(rp->renderer,&ready)||!ready){
   ssx3_player_presentation_release(&frame);return r->native_error?r->native_error:EBUSY;

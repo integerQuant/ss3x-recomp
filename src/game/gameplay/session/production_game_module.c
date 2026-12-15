@@ -733,13 +733,25 @@ release:if(m->gameplay.replay_draw_operation==&operation)m->gameplay.replay_draw
  e=ssx3_native_actor_operation_end(&operation);if(e&&!r.native_error){r.native_error=e;if(!m->frame_error)m->frame_error=e;boundary="operation_release";}
  report_frame_failure(m,"draw",boundary,r.native_error);return r;
 }
-static int deadline(struct ssx3_native_game_state *s,uint64_t *value,int *armed)
+static int deadline(struct ssx3_native_game_state *s,uint64_t *value,int *armed,uint64_t *present_after)
 {
  struct ssx3_native_game_state_result r=admit(s);if(r.native_error)return r.native_error;
  struct production_module *m=module(s);
- if(!value||!armed)return EINVAL;*value=0;*armed=0;
+ if(!value||!armed||!present_after)return EINVAL;*value=*present_after=0;*armed=0;
  if(!m->activated||m->stop_stage)return 0;
- int e=ssx3_gameplay_schedule_deadline(&m->gameplay,value,armed);
+ struct ssx3_native_gameplay_state *g=&m->gameplay;
+ int e=ssx3_gameplay_schedule_deadline(g,value,armed);
+ const struct ssx3_gameplay_schedule *schedule=&g->schedule;
+ if(!e&&schedule->active&&!schedule->suspended&&!schedule->presentation_active&&!schedule->presentation_error&&
+    schedule->effects&&g->players&&!g->scene_frame.interval_overlay&&!g->replay_restore_active&&
+    !m->frame_error&&!m->cancel_requested&&!g->production_draw_error){
+  const struct ssx3_player_domain_timing *domain=&g->players->domain_timing;
+  if(domain->owner==schedule&&!domain->error&&!domain->closing&&!domain->input_terminal&&
+     domain->generation==g->players->physics_generation&&domain->epoch==g->players->physics_epoch&&
+     domain->clock.completed==schedule->committed&&g->players->physics_steps==schedule->committed)
+   *present_after=ssx3_native_present_after(&schedule->present_window,&domain->clock,domain->generation,
+    domain->epoch,schedule->input_row,schedule->frame_limit);
+ }
  if(!e&&*armed==SSX3_DEADLINE_NONE&&m->physics_request==90)*armed=SSX3_DEADLINE_SEEDED;
  return e;
 }

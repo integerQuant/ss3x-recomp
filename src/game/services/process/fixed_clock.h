@@ -6,6 +6,17 @@ struct ssx3_native_fixed_clock {
  uint32_t numerator,denominator;
  unsigned active,paused;
 };
+struct ssx3_native_present_window {
+ uint64_t owner,epoch,row,origin_ns,until_ns;
+ uint32_t rate;
+};
+uint64_t ssx3_native_present_after(const struct ssx3_native_present_window *,const struct ssx3_native_fixed_clock *,
+ uint64_t,uint64_t,uint64_t,uint32_t);
+static inline uint64_t ssx3_native_present_wait(uint64_t now,uint64_t after,uint64_t physics)
+{
+ if(after<=now||physics<=now)return 0;
+ return after<physics?after:physics;
+}
 int ssx3_native_present_wake(uint64_t next,uint64_t now,uint64_t *wake,uint64_t *retried);
 int ssx3_native_present_slot(uint32_t,uint64_t *,uint64_t *);
 int ssx3_native_fixed_clock_now(uint64_t *);

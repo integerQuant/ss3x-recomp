@@ -36,16 +36,14 @@ creation occurred in the race. The mixer reached full scale while the
 audio endpoint recorded no underruns. Audible clipping remains open.
 Closing during the earlier transition to Replay left world cleanup pending.
 Trace W7j and the separate out-of-date swapchain error on minimize.
-With [scheduler](knowledge/presentation/Frame%20pacing.md#game-loop-scheduling)
-and [controller wakeup](knowledge/behavior/Input%20and%20pause%20fixes.md#controller-request-wakeups)
-changes, the opening 12% improved from 282.51 to 293.86 FPS. The full
-quarter averaged 288.19 FPS with a detour. Four intervals over 16 ms
-followed scene fallbacks. Two controller queues exceeded 5 ms while
-the main thread processed long graphics batches.
-[Camera recovery](knowledge/gameplay/Airborne%20motion.md#camera-recovery),
-shader uniform reuse and longer Windows fence polling have offline checks
-only. When authorized, compare the same opening section, render wakes,
-batch waits, upload savings, CPU cost and presentation intervals.
+The opening 12% averaged 293.67 FPS. The quarter averaged 292.24 FPS.
+No command wait exceeded 5 ms. A 17.02 ms gap preceded a camera reset.
+Five declined draws spanned two physics steps. The previous log does
+not distinguish the rejection causes. The [game loop](knowledge/presentation/Frame%20pacing.md#game-loop-scheduling)
+now checks the next eligible render time before requesting an extra draw.
+Only offline checks cover this change. When authorized, compare the same
+opening section and check scene deferrals, render waits, CPU use and gaps
+on both sides of each camera reset.
 
 ## Native installation
 

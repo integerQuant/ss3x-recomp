@@ -119,9 +119,24 @@ All four presentation gaps over 16 ms followed a live scene fallback.
 Three had one camera sample and one had three. The game declined extra
 draws without scheduling another render wake, even after physics advanced.
 
-These figures precede [camera recovery](../gameplay/Airborne%20motion.md#camera-recovery)
-and the new [batch and fence settings](../presentation/Frame%20pacing.md#windows-geometry-uploads-and-waits).
-Their effect on the 3.33 ms budget remains unmeasured.
+With [camera recovery](../gameplay/Airborne%20motion.md#camera-recovery)
+and the updated [batch and fence settings](../presentation/Frame%20pacing.md#windows-geometry-uploads-and-waits),
+the opening 12% averaged 293.67 FPS. Main thread usage in that section
+rose from 48.63% to 62.59% of one logical processor. The quarter averaged
+292.24 FPS along a different route. Eight of 18,000 intervals exceeded
+5 ms. No command wait exceeded 5 ms. Two camera resets recovered after
+5.66 and 5.93 ms. No declined request lacked a wake deadline.
+
+The longest gap lasted 17.02 ms immediately before a camera reset.
+Five extra draws were declined across two physics steps. The loop spent
+12.62 ms waiting. The main thread recorded 1.23 ms of batch drawing on
+the returning frame. The trace did not identify which scene check declined
+those requests. Of 7,258 declines across the quarter, 6,296 repeated a
+pending deadline less than 1 ms away with no intervening physics step.
+
+Those measurements precede the [render deadline check](../presentation/Frame%20pacing.md#game-loop-scheduling).
+Compare retries, CPU cost and intervals against the same opening section.
+Sustained 300 FPS remains open.
 
 ## Windows lifecycle measurements
 

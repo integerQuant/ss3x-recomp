@@ -96,6 +96,27 @@ to the existing wait. A future deadline can be armed again after an
 early acknowledgment. The player still checks physics debt, history
 and duplicate slots.
 
+At 90 Hz the [gameplay module](../../../src/game/gameplay/session/production_game_module.c)
+also returns the next eligible render time with the physics deadline.
+The last sampled view records the end of its render slot. A live draw
+requires both a new slot and a completed physics step. Missing pose pairs
+or an active scripted rider defer another attempt until physics or a new
+input row can change the scene. A camera or effect sample whose availability
+depends on the interpolation time can still retry within the step.
+
+The loop checks input and physics first. If the slot is still occupied,
+it waits for the earlier deadline without entering another scene operation.
+An acknowledgment can interrupt that wait. The loop checks both deadlines
+again after dispatch. The recorded time applies only to its input row,
+clock origin, owner, epoch and frame limit. Pause and event overlays use
+their own clocks. The original duplicate-slot and history checks still run
+on admitted requests.
+
+In frame profiles, `render_slot` marks a wait that bypassed scene acquisition.
+`NATIVE_SCENE_DEFER` records the cause of a declined sample, including
+missing cameras, effects, pose pairs and HUD rows. A short wait for the next
+slot can be necessary even when the loop avoids a duplicate request.
+
 The Windows [execution manager](../../../src/game/services/process/execution_manager.c)
 checks the counter in the final 2 ms of a timed wait. It releases the
 mutex and watches for a change in the acknowledgment generation. Every

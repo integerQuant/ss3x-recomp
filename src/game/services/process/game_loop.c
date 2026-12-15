@@ -93,11 +93,11 @@ static int timed_wait(struct ssx3_native_game_loop *g,uint64_t deadline,const ch
  return service(g,error);
 }
 enum physics_phase { PHYSICS_NONE,PHYSICS_IDLE,PHYSICS_COMPLETED,PHYSICS_RETRY,INPUT_CAPTURE_BUSY,INPUT_ROW_BUSY,INPUT_CONSUME_BUSY };
-static int input_phase(struct ssx3_native_game_loop *g,int *consumed,int *timed,enum physics_phase *phase,uint64_t *wake,int *error)
+static int input_phase(struct ssx3_native_game_loop *g,int *consumed,int *timed,enum physics_phase *phase,uint64_t *wake,uint64_t *present_after,int *error)
 {
- *consumed=*timed=0;*phase=PHYSICS_NONE;*wake=0;
+ *consumed=*timed=0;*phase=PHYSICS_NONE;*wake=*present_after=0;
  if(g->current->ops->deadline){
-  int e=g->current->ops->deadline(g->current,wake,timed);if(e){*error=e;return 0;}
+  int e=g->current->ops->deadline(g->current,wake,timed,present_after);if(e){*error=e;return 0;}
  }
  if(*timed<SSX3_DEADLINE_NONE||*timed>SSX3_DEADLINE_SUSPENDED){*error=EPROTO;return 0;}
  if(*timed==SSX3_DEADLINE_SUSPENDED||*timed==SSX3_DEADLINE_SEEDED){
@@ -107,6 +107,7 @@ static int input_phase(struct ssx3_native_game_loop *g,int *consumed,int *timed,
  if(*timed==SSX3_DEADLINE_NONE){int e=ssx3_native_process_input_consume_checked(g->input,consumed);if(e){*error=e;return 0;}return 1;}
  if(!g->current->ops->physics){*error=ENOSYS;return 0;}
  uint64_t now;int e=ssx3_native_fixed_clock_now(&now);if(e){*error=e;return 0;}
+ *present_after=ssx3_native_present_wait(now,*present_after,*wake);
  if(*timed==SSX3_DEADLINE_STARTING){
   if(now>UINT64_MAX-UINT64_C(1000000)){*error=EOVERFLOW;return 0;}
   *wake=now+UINT64_C(1000000);*phase=PHYSICS_RETRY;return 1;
@@ -227,10 +228,10 @@ static int loop_frame_run(struct ssx3_native_game_loop *g,int *running,int *erro
      if(!ssx3_native_execution_manager_submit(g->execution,&g->next->task,error))return 0;g->mode=1;}
     break;
    }
-   int timed=0;enum physics_phase phase=PHYSICS_NONE;uint64_t wake=0;
+   int timed=0;enum physics_phase phase=PHYSICS_NONE;uint64_t wake=0,present_after=0;
    for(;;){
     int input_consumed=0;
-    if(!input_phase(g,&input_consumed,&timed,&phase,&wake,error))return 0;
+    if(!input_phase(g,&input_consumed,&timed,&phase,&wake,&present_after,error))return 0;
     if(phase==PHYSICS_RETRY){
      if(!timed_wait(g,wake,timed==SSX3_DEADLINE_STARTING?"starting":"physics_retry",timed,error)||!dispatch(g,error))return 0;
      continue;
@@ -262,7 +263,10 @@ static int loop_frame_run(struct ssx3_native_game_loop *g,int *running,int *erro
     return 1;
    }
    const char *cause=phase==INPUT_CAPTURE_BUSY?"capture":phase==INPUT_ROW_BUSY?"row":phase==INPUT_CONSUME_BUSY?"consume":"physics";
-   if((phase==PHYSICS_IDLE||timed==SSX3_DEADLINE_NONE||timed==SSX3_DEADLINE_SUSPENDED)&&!iterations&&!g->mode&&!g->next&&g->current->ops->present){
+   int idle_draw=!iterations&&!g->mode&&!g->next&&g->current->ops->present;
+   if(idle_draw&&phase==PHYSICS_IDLE&&present_after){
+    if(present_after<wake){wake=present_after;cause="render_slot";}
+   }else if(idle_draw&&(phase==PHYSICS_IDLE||timed==SSX3_DEADLINE_NONE||timed==SSX3_DEADLINE_SUSPENDED)){
     uint64_t next=0,begin=loop_profile_begin();int submitted=0;
     int e=g->current->ops->present(g->current,&next,&submitted);
     if(loop_profile_active){

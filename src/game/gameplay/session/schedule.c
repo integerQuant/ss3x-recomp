@@ -322,6 +322,7 @@ int ssx3_gameplay_schedule_input_begin(struct ssx3_native_gameplay_state *g)
  }
  e=ssx3_player_domain_timing_pause(g->players,s,at);if(e)return failed(g,e);
  s->suffix_complete=0;
+ s->present_window.until_ns=0;
  s->aligned=0;s->camera_mask=0;s->input_end=end;s->input_row=row;s->row_active=1;return 0;
 }
 static void release_recording_inputs(struct ssx3_gameplay_schedule *s)

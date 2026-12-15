@@ -181,6 +181,14 @@ int ssx3_native_fixed_clock_presentation(const struct ssx3_native_fixed_clock *p
  return ssx3_native_fixed_clock_frame(physics,now,numerator,denominator,0,out);
 }
 
+uint64_t ssx3_native_present_after(const struct ssx3_native_present_window *window,const struct ssx3_native_fixed_clock *clock,
+ uint64_t owner,uint64_t epoch,uint64_t row,uint32_t rate)
+{
+ if(!window||!window->until_ns||!row||rate<=60||!valid(clock)||clock->paused||clock->cancelled||
+    clock->numerator!=90||clock->denominator!=1||window->origin_ns!=clock->origin_ns||
+    window->owner!=owner||window->epoch!=epoch||window->row!=row||window->rate!=rate)return 0;
+ return window->until_ns;
+}
 int ssx3_native_present_wake(uint64_t next,uint64_t now,uint64_t *wake,uint64_t *retried)
 {
  if(!next||(*wake&&next>=*wake))return 0;
