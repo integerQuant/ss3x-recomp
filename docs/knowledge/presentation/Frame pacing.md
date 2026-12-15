@@ -112,6 +112,12 @@ and −1 failure. Lateness includes service and lock reacquisition inside
 the wait. `NATIVE_LOOP_FRAME` still sums waits over the entire loop call.
 Clock and worker checks cover this path offline. Game timing remains open.
 
+For [controller requests](../behavior/Input%20and%20pause%20fixes.md#controller-request-wakeups),
+compare `NATIVE_INPUT_REQUEST` with loop waits on the same monotonic
+clock. Operation 6 is a capture. The interval from start to claim measures
+queue delay. Claim to completion covers device work, then the caller
+resumes. Notification can return after a request is already claimed.
+
 ## Racing at a 400 FPS limit
 
 At 1920×1080 with AA off and 90 Hz physics, the owner's last race averaged

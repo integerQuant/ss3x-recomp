@@ -158,14 +158,15 @@ struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_import_initial
  if(p->closing||!p->service||!p->window||!window_current(p))return leave(p,result(SSX3_NATIVE_GPU_WINDOW_STATE));
  return leave(p,service_result(ssx3_host_graphics_service_import_initial(p->service,factory,resource,color,rgba,bytes)));
 }
-struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_input_open(ssx3_host_native_gpu_window *p,ssx3_host_input *host,ssx3_host_input_sdl *sdl,struct ssx3_host_menu_input *menu,uint32_t refresh,uint32_t duration){
+struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_input_open(ssx3_host_native_gpu_window *p,ssx3_host_input *host,ssx3_host_input_sdl *sdl,struct ssx3_host_menu_input *menu,struct ssx3_native_input_signal signal,uint32_t refresh,uint32_t duration){
  enum ssx3_native_gpu_window_code c=enter(p);if(c)return result(c);
+ if(!signal.notify)return leave(p,result(SSX3_NATIVE_GPU_WINDOW_ARGUMENT));
  if(p->input||p->closing||!p->window||ssx3_host_native_window_input_borrowed(p->window))return leave(p,result(SSX3_NATIVE_GPU_WINDOW_BUSY));
  struct ssx3_native_window_state state={0};enum ssx3_native_window_code e=ssx3_host_native_window_get_state(p->window,&state);
  if(e)return leave(p,window_result(e));SDL_Window *window=SDL_GetWindowFromID(state.frame.window_id);
  if(!window)return leave(p,result(SSX3_NATIVE_GPU_WINDOW_STATE));
  struct ssx3_native_controller_result input={0};
- if(!ssx3_native_main_input_open(&p->input,host,sdl,window,menu,refresh,duration,&input))return leave(p,input_result(input));
+ if(!ssx3_native_main_input_open(&p->input,host,sdl,window,menu,signal,refresh,duration,&input))return leave(p,input_result(input));
  return leave(p,result(SSX3_NATIVE_GPU_WINDOW_OK));
 }
 struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_input_close(ssx3_host_native_gpu_window *p){

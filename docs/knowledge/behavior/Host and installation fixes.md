@@ -98,8 +98,13 @@ waits. The trace cannot separate those waits or show their deadlines.
 
 Of 915 intervals above 5 ms, 801 coincided with the renderer moving from
 an extra frame to a regular draw. Only 142 of the 915 contained a declined
-extra frame. Check [game loop scheduling](../presentation/Frame%20pacing.md#game-loop-scheduling)
-and input capture alongside the renderer. Sustained 300 FPS remains open.
+extra frame. Among the 801 handoffs, 610 had no declined extra frame
+or pending simulation step in the enclosing game loop. Of those 610,
+606 recorded a wait. The mean cumulative wait across the 610 was 1.81 ms.
+The trace predates [individual wait records](../presentation/Frame%20pacing.md#game-loop-scheduling)
+and [controller request timing](Input%20and%20pause%20fixes.md#controller-request-wakeups).
+It cannot attribute those waits to a particular owner. Sustained 300 FPS
+remains open.
 
 ## Windows lifecycle measurements
 

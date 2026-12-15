@@ -81,6 +81,7 @@ struct ssx3_startup_native_graphics {
  struct ssx3_startup_loading_graphics *loading;
  unsigned opening,closing,stopping,loan_live,reset_allocated,viewport_used,runtime_mode,cooperative_close,host_closed;
  uint64_t next_loan,work_sequence,native_image_refs;
+ unsigned input_pending;
  /* MAIN-only: give a completed direct Source request its next service turn
   * before starting another replay of the previously presented scene. */
  unsigned direct_service_turn,display_enabled,direct_pump_skip;
@@ -119,6 +120,13 @@ static void advance_work_locked(ssx3_startup_native_graphics *c){
 static void queued_work_locked(ssx3_startup_native_graphics *c){
  advance_work_locked(c);
  pthread_cond_broadcast(&c->condition);
+}
+static void input_queued(void *context){
+ ssx3_startup_native_graphics *c=context;
+ pthread_mutex_lock(&c->mutex);
+ c->input_pending=1;
+ queued_work_locked(c);
+ pthread_mutex_unlock(&c->mutex);
 }
 static void queued_work(ssx3_startup_native_graphics *c){
  pthread_mutex_lock(&c->mutex);
@@ -218,7 +226,9 @@ struct ssx3_host_menu_input *ssx3_startup_native_graphics_menu_input(ssx3_startu
 {return valid(c)?c->menu_input:NULL;}
 int ssx3_startup_native_graphics_input_attached(ssx3_startup_native_graphics *c){return main_owner(c)&&c->window&&ssx3_host_native_gpu_window_input_attached(c->window);}
 struct ssx3_native_gpu_window_outcome ssx3_startup_native_graphics_input_open(ssx3_startup_native_graphics *c,ssx3_host_input *host,ssx3_host_input_sdl *sdl,uint32_t refresh,uint32_t duration){
- if(!main_owner(c)||!c->window||c->cleanup_only)return input_core_error(c);return ssx3_host_native_gpu_window_input_open(c->window,host,sdl,c->menu_input,refresh,duration);
+ if(!main_owner(c)||!c->window||c->cleanup_only)return input_core_error(c);
+ struct ssx3_native_input_signal signal={input_queued,c};
+ return ssx3_host_native_gpu_window_input_open(c->window,host,sdl,c->menu_input,signal,refresh,duration);
 }
 struct ssx3_native_gpu_window_outcome ssx3_startup_native_graphics_input_dispatch(ssx3_startup_native_graphics *c){
  if(!main_owner(c)||!c->window)return input_core_error(c);return ssx3_host_native_gpu_window_input_dispatch(c->window);
@@ -749,6 +759,7 @@ ssx3_native_graphics_outcome ssx3_startup_native_graphics_pump(ssx3_startup_nati
   if(q.code)return window_result(c,q);
   if(owned){memset(out,0,sizeof *out);q=ssx3_host_native_gpu_window_input_dispatch(c->window);if(q.code)return window_result(c,q);return result(SSX3_NATIVE_GRAPHICS_BUSY);}}
  pthread_mutex_lock(&c->mutex);int query=c->display_query.pending&&!c->display_query.done;
+ unsigned input_due=c->input_pending;c->input_pending=0;
  int native_image_handled=0;struct image_profile_observation image_profile={0};
  int draw_resume=query&&(c->display_query.draw_kind==2||c->display_query.draw_kind==3);
  int input_lifecycle=query?c->display_query.input_lifecycle:0;
@@ -906,8 +917,16 @@ ssx3_native_graphics_outcome ssx3_startup_native_graphics_pump(ssx3_startup_nati
  if(native_image_handled&&!c->cleanup_only&&c->direct_pump_skip<16){
   pthread_mutex_lock(&c->mutex);
   int present_busy=c->present.active||(c->producer&&c->producer->op.active);
+  input_due|=c->input_pending;c->input_pending=0;
   pthread_mutex_unlock(&c->mutex);
-  if(!present_busy){++c->direct_pump_skip;memset(out,0,sizeof *out);return result(SSX3_NATIVE_GRAPHICS_OK);}
+  if(!present_busy){
+   ++c->direct_pump_skip;memset(out,0,sizeof *out);
+   if(input_due){
+    struct ssx3_native_gpu_window_outcome input=ssx3_host_native_gpu_window_input_dispatch(c->window);
+    if(input.code)return window_result(c,input);
+   }
+   return result(SSX3_NATIVE_GRAPHICS_OK);
+  }
  }
  c->direct_pump_skip=0;
  ssx3_native_graphics_progress p={0};struct ssx3_native_gpu_window_outcome w=c->video_resize_gate?

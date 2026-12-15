@@ -37,10 +37,11 @@ audio endpoint recorded no underruns. Audible clipping remains open.
 Closing during the earlier transition to Replay left world cleanup pending.
 Trace W7j and the separate out-of-date swapchain error on minimize.
 Immediate presentation averaged 286.15 FPS with no finishes over 1 ms.
-The longest gap included two declined extra frames. The 5.12 ms loop wait
-was cumulative. The [scheduler changes](knowledge/presentation/Frame%20pacing.md#game-loop-scheduling)
-have offline coverage only. When authorized, compare individual waits and
-CPU cost at the handoff to regular draws over the same opening quarter.
+The [scheduler](knowledge/presentation/Frame%20pacing.md#game-loop-scheduling)
+and [controller wakeup](knowledge/behavior/Input%20and%20pause%20fixes.md#controller-request-wakeups)
+changes have offline coverage only. When authorized, compare capture
+requests with individual loop waits at the transition to regular draws.
+Use the same opening quarter and check CPU cost and presentation intervals.
 
 ## Native installation
 
