@@ -115,6 +115,14 @@ static int settings(struct ssx3_host_install *c) {
         break;
       }
       c->backups = (unsigned)n;
+    } else if (!strcmp(section, "[video]") && !strcmp(key, "interface_style")) {
+      bit = 16;
+      if (!strcmp(value, "\"classic\"")) c->art_style = SSX3_ART_CLASSIC;
+      else if (!strcmp(value, "\"remix\"")) c->art_style = SSX3_ART_REMIX;
+      else {
+        e = EINVAL;
+        break;
+      }
     } else {
       e = EINVAL;
       break;

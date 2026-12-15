@@ -3,11 +3,44 @@
 #include "platform/common/video_preferences.h"
 #include "platform/common/menu_input.h"
 #include "frontend/options/video_layout.h"
+#include "frontend/ui/first_state_context.h"
+#include "frontend/ui/sprite.h"
+#include <math.h>
 #include <SDL.h>
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+static int menu_snow(void)
+{
+ static const uint32_t widths[]={1440,1728,1920,2560,3840};
+ static const float end[][5]={{689,72,45,45,520},{659,30,90,25,180},{694,55,0,0,180}};
+ struct ssx3_ui_screen screen={.asset_id=ssx3_ui_name_id("snowanim")};
+ for(unsigned j=0;j<sizeof end/sizeof *end;j++){
+  struct ssx3_ui_sprite sprite={0};
+  struct ssx3_ui_object *o=&sprite.object;
+  o->screen=&screen;o->flags=9u<<13;o->position[0]=end[j][0];
+  o->parameters[0]=end[j][1];o->parameters[1]=j==2?45:end[j][1];
+  o->scale[0]=o->scale[1]=1.0f;
+  for(unsigned k=0;k<3;k++)o->rotation[k]=end[j][k+2]*3.14f/180.0f;
+  float original[4][4],quad[4][4];
+  if(!ssx3_ui_sprite_positions(&sprite,0,0,original))return __LINE__;
+  for(unsigned i=0;i<sizeof widths/sizeof *widths;i++){
+   float margin=ssx3_widescreen_margin(widths[i],1080);
+   memcpy(quad,original,sizeof quad);ssx3_ui_sprite_fit_snow(&sprite,margin,quad);
+   if(!i&&memcmp(quad,original,sizeof quad))return __LINE__;
+   for(unsigned k=0;k<4;k++){
+    if(i&&quad[k][0]<=640.0f+margin)return __LINE__;
+    if(memcmp(quad[k]+1,original[k]+1,3*sizeof(float))||
+       fabsf((quad[k][0]-quad[0][0])-(original[k][0]-original[0][0]))>0.001f)return __LINE__;
+   }
+  }
+  o->screen=NULL;memcpy(quad,original,sizeof quad);ssx3_ui_sprite_fit_snow(&sprite,320,quad);
+  if(memcmp(quad,original,sizeof quad))return __LINE__;
+ }
+ return 0;
+}
 
 static int video_layout(void)
 {
@@ -64,6 +97,7 @@ static int replace_saved_limit(const char *from,const char *rate)
 }
 int ssx3_test_video_preferences(void)
 {
+ int snow=menu_snow();if(snow)return snow;
  int layout=video_layout();if(layout)return layout;
 #ifndef _WIN32
  const char *xdg=getenv("XDG_DATA_HOME");if(!xdg||xdg[0]!='/')return __LINE__;

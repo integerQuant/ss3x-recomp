@@ -3,6 +3,26 @@
 Native x64 reconstruction of the USA Xbox game, using Vulkan exclusively.
 The port is incomplete. A full game session remains unverified.
 
+## Play the Classic preview
+
+Download the [ss3x-recomp installer](https://github.com/integerQuant/ss3x-recomp/releases/latest)
+for Windows x64 or Arch Linux and SteamOS x64. Supply your own USA retail
+Xbox disc image (`.iso` or `.xiso`) and choose a writable location with
+about 2.2 GiB free. The unsigned installers include no game data or Remix art.
+
+On Linux, use Desktop Mode and run the following from the download folder.
+The setup wizard needs SDL2 and either Zenity or KDialog.
+
+```sh
+chmod +x ss3x-recomp-Setup-Linux-x64.run
+./ss3x-recomp-Setup-Linux-x64.run
+```
+
+After setup, run `ss3x-recomp.exe` on Windows or `ss3x-recomp` on Linux.
+Keep the folder together and back up `userdata` before moving it.
+See [portable setup](docs/knowledge/host/Native%20installation.md#portable-setup)
+for runtime requirements and offline installation.
+
 ## Getting started
 
 - [Native installation](docs/knowledge/host/Native%20installation.md) covers private USA

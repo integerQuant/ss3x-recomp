@@ -1,8 +1,54 @@
 # Native installation
 
-The Linux title accepts a USA retail Xbox disc image or a private game package. The existing native build dependencies now include libpng. The executable and importer build together. Neither new launch mode needs a separate XBE, EEPROM or signing key.
+Portable setup accepts only a USA retail Xbox ISO. The installer creates the private game package locally. No separate XBE, EEPROM or signing key is needed.
 
-## Two ways to supply game data
+## Portable setup
+
+The [v0.3.0 installers](https://github.com/integerQuant/ss3x-recomp/releases/tag/v0.3.0)
+are unsigned Classic builds. They contain no game package, Remix art or
+remastered font. Keep [custom builds](../../build.md#portable-setup-previews)
+with private artwork local. Check your download against `SHA256SUMS` with
+`sha256sum` on Linux or `Get-FileHash` in PowerShell.
+
+| System | Run once | Play after setup |
+| --- | --- | --- |
+| Windows x64 | `ss3x-recomp-Setup-Windows-x64.exe` | `ss3x-recomp.exe` |
+| Arch Linux or SteamOS x64 | `ss3x-recomp-Setup-Linux-x64.run` | `ss3x-recomp` |
+
+On SteamOS, use Desktop Mode. Enable execute permission on the Linux download
+and have Zenity or KDialog available for browsing. In the
+[setup wizard](../../../packaging/setup/wizard.go), choose your USA retail
+Xbox disc image (`.iso` or `.xiso`), then a writable parent directory. Leave roughly
+2.2 GiB free. Select Classic or opt into Remix when included. Setup creates
+a new `ss3x-recomp` directory and offers to play. On SteamOS, add the installed
+`ss3x-recomp` executable to Steam as a non-Steam game. Linux needs SDL2, libpng16,
+zlib and PulseAudio or a compatible server. Both targets need Vulkan drivers.
+
+For unattended installation pass `--media GAME.iso --dest NEW_FOLDER` with optional
+`--remix`. This names the final folder directly and skips the Play prompt.
+The [installer](../../../packaging/setup/install.go) checks the Xbox volume
+header and imports game data to staging on the destination volume. It verifies the package, portable
+configuration and style with the native checker before publishing the folder.
+It removes the importer and checker from the player copy. Cancellation before
+publication discards staging. Existing destinations are refused.
+
+Keep the whole folder together, including `portable.txt`, `data/ssx3.pak`,
+`userdata/`, runtime libraries and any `mods/remix/`. Close the game before
+moving it. The installer and the original image can stay in storage.
+
+The Classic release candidates imported the USA ISO from the command line
+on Arch and under Wine. Private wizards also imported the ISO with Remix
+and reached the Play screen. Both imports matched the reference package byte for byte.
+Both rejected existing packages even if renamed to `.iso`. The Arch command
+line also passed Classic import, cancellation and existing folder checks.
+Earlier offline checks covered relocation and game library resolution with
+Steam Linux Runtime 4. Native Windows, Steam Deck, KDialog, graphical
+cancellation and launching the game remain open.
+
+## Developer media paths
+
+The standalone native tools still use generated packages for verification
+and direct title launches.
 
 - Place a supported XISO beside `ssx3_native_title` or pass its path directly. The title checks the USA executable fingerprint and the 105 expected file paths and sizes. Import and offline verification also compare the complete file contents against the USA retail digest. A single matching disc in that directory is enough. When there are several, pass a path.
 - Run `ssx3_import GAME.iso data/ssx3.pak` once in a directory with a writable `data/` folder. Keep the resulting file and title together. The importer reads back its output before publishing it and refuses to replace an existing file. The original disc can stay in storage. Use `ssx3_import --verify data/ssx3.pak` to check the entire package again.
@@ -31,9 +77,11 @@ The AI defaults are numeric. Other tables mix scores with names, events with tex
 
 Place the private `mods/remix/` folder beside a matching executable. Pass
 `--remix` for prebuilt PNGs or `--classic` to bypass replacement artwork.
-Without either flag, existing startup and font overrides work as before.
-Remix uses original font metrics and keeps separate startup image overrides.
-Selection lasts for the process. The in-game switch and preference remain open.
+Setup saves `interface_style = "classic"` or `interface_style = "remix"`
+under `[video]` in `userdata/settings.toml`. Flags override that setting for
+one process. Without a setting or flag, existing startup and font overrides
+work as before. Remix uses original font metrics and keeps separate startup
+image overrides. The in-game switch remains open.
 
 [Artwork loading](../../../src/platform/common/art.c) checks `mods/` before
 `assets/`. Each filename ends in a hyphen and the lowercase SHA-256 of the

@@ -99,7 +99,7 @@ int ssx3_startup_open(const struct ssx3_startup_options *options, struct ssx3_ho
     else if (e != ECANCELED) fprintf(stderr, "Cannot open user data or find media. Pass one USA retail XISO or ssx3.pak.\n");
     return e;
   }
-  install->art_style = options->art_style;
+  if (options->art_style != SSX3_ART_DEFAULT) install->art_style = options->art_style;
   e = ssx3_installation_open(media, install->media, options->check);
   if (e) {
     fprintf(stderr, "Cannot open USA retail disc or game package: %s\n", install->media);
@@ -133,9 +133,12 @@ int ssx3_startup_check(const struct ssx3_startup_options *options) {
   if (!e) e = ssx3_host_video_preferences_load(&video, &loaded);
   if (!e) e = check_data(&media);
   int packaged = media.packaged, portable = install.portable;
+  enum ssx3_art_style style = install.art_style;
   int closed = ssx3_startup_close(&install, &media);
   if (!e) e = closed;
   if (!e) printf("Verified USA %s, native tables and %s configuration.\n",
                  packaged ? "package" : "disc", portable ? "portable" : "user");
+  if (!e && style != SSX3_ART_DEFAULT)
+    printf("Interface style: %s\n", style == SSX3_ART_REMIX ? "Remix" : "Classic");
   return e;
 }

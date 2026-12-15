@@ -6,6 +6,7 @@
 #include "rendering/commands/strip_producer.h"
 #include "rendering/startup/graphics_owner.h"
 #include "rendering/display/widescreen.h"
+#include <math.h>
 #include <string.h>
 static void sprite_draw(struct ssx3_ui_object *,struct ssx3_renderer *,struct ssx3_command_banks *,float,float);
 static void sprite_destroy(struct ssx3_ui_object *object){ssx3_ui_object_destroy_base(object);}
@@ -218,6 +219,15 @@ int ssx3_ui_sprite_positions(const struct ssx3_ui_sprite *sprite,float parent_x,
  }
  return 1;
 }
+void ssx3_ui_sprite_fit_snow(const struct ssx3_ui_sprite *sprite,float margin,float positions[4][4])
+{
+ const struct ssx3_ui_object *o=&sprite->object;
+ if(margin<=0.0f||!o->screen||o->screen->asset_id!=UINT32_C(0x056d8bbd))return;
+ float width=o->parameters[0]*o->scale[0],height=o->parameters[1]*o->scale[1];
+ float radius=0.5f*sqrtf(width*width+height*height);
+ float offset=(o->position[0]-320.0f)*(margin+radius)/320.0f;
+ for(unsigned i=0;i<4;i++)positions[i][0]+=offset;
+}
 /* 1AEB20: the original actor owns the renderer state and texture elements
  * throughout this operation. The native strip producer owns its queued data. */
 static void sprite_draw(struct ssx3_ui_object *object,struct ssx3_renderer *renderer,
@@ -234,6 +244,7 @@ static void sprite_draw(struct ssx3_ui_object *object,struct ssx3_renderer *rend
  }
  if(renderer->graphics&&renderer->graphics->color_target==renderer->default_color_target){
   float margin=ssx3_widescreen_margin(renderer->graphics->default_width,renderer->graphics->default_height);
+  ssx3_ui_sprite_fit_snow(sprite,margin,positions);
   unsigned corners=0;int full=margin>0.0f;
   for(unsigned i=0;i<4&&full;i++){float x=positions[i][0],y=positions[i][1];
    if((x!=0.0f&&x!=640.0f)||(y!=0.0f&&y!=480.0f))full=0;

@@ -27,7 +27,7 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] N4a — [Remix v0](host/Native%20installation.md#remix-v0) launch selection and prebuilt UI, font and sky pack compiled. Source mappings and PNG fallback passed offline checks. In-game acceptance stays under N4.
 - [x] N4b — Captured [Remix frontend](host/Native%20installation.md#remix-v0) through event selection at 1280 × 960.
 - [x] N4c — [Desktop presentation](behavior/Presentation%20and%20audio%20fixes.md#remix-presentation) and Remix controller pack checked at 1920 × 1080 with fresh settings. Both control layouts and character selection reached.
-- [ ] N4d — Check saved display changes, fractional GPU scaling, 4∶3 edges and other aspect ratios.
+- [ ] N4d — Check [snowflake exits](behavior/Presentation%20and%20audio%20fixes.md#widescreen-menu-snow) during live menus, saved display changes, fractional GPU scaling, 4∶3 edges and other aspect ratios.
 - [x] N4e — [Remix v0.2](host/Native%20installation.md#remix-v0) decoded 70 pages offline. Confirmed 8× mountain, orange 3, wordmark and final controller guides at 1920 × 1080.
 - [x] N4f — [Remix v0.3](host/Native%20installation.md#remix-v0) includes all review designs and a higher-resolution icy title. Checked the 79 sheets offline and widescreen frontend at 1920 × 1080.
 - [x] N4k — Recorded the [Snow Jam transition](behavior/Scene%20and%20menu%20fixes.md#loading-screens-and-overlay-labels), fixed fade coverage and checked [start gate flags](behavior/Scene%20and%20menu%20fixes.md#start-gate-flags) at 60 and 144 FPS limits. Wider checks remain under [P2](Port%20backlog.md#native-pc-presentation).
@@ -35,6 +35,10 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] N4i — Added the [Remix pause sheet and widescreen layout](presentation/HUD%20and%20frontend.md#widescreen-menus). Checked solo Snow Jam at 1920 × 1080 including Options and Return. Further layouts remain under [P2](Port%20backlog.md#native-pc-presentation).
 - [x] N4h — Restored the original diagonal layout and checked [Remix v0.5 button prompts](presentation/HUD%20and%20frontend.md#widescreen-menus) and frame clearance in Main, Options, Controller Settings and Select Character at 1920 × 1080. Other layouts remain under N4d.
 - [ ] N4g — Get artist review of the generated title, proposals and alternate designs. Check remaining placements in use under [P2](Port%20backlog.md#native-pc-presentation).
+- [x] N5 — Build [ss3x-recomp portable setup](host/Native%20installation.md#portable-setup) for Windows and Linux x64. The ISO-only wizard installed Remix on Arch and under Wine. Classic passed on the Arch command line.
+- [x] N5b — Add [installer CI](../build.md#continuous-integration) for full Linux and Windows x64 builds, setup checks and downloadable Classic artifacts. Keep release publication separate.
+- [x] N5c — Check both [Classic installers](host/Native%20installation.md#portable-setup) for private content and verify ISO imports byte for byte on Arch and under Wine.
+- [ ] N5a — **Open.** Qualify desktop dialogs, cancellation, Play and offline relocation on Windows and SteamOS. Check updates and repair separately under [L2](Port%20backlog.md#release-preparation).
 
 See [native installation](host/Native%20installation.md) for usage and evidence limits.
 
