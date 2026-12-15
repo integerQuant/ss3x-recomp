@@ -55,8 +55,22 @@ The first quarter averaged 286.49 FPS, with 3.23 ms median and 5.26 ms
 Two gaps of 453 and 140 ms included 433 and 131 ms of renderer flush time.
 The trace predates [pipeline preparation](../presentation/Frame%20pacing.md#pipeline-preparation)
 and has no per-pipeline timings. The owner attributed the interruption
-to a power outage. The effect of the subsequent renderer changes on race
-pacing remains unmeasured.
+to a power outage.
+
+The next Windows run finished Snow Jam in 3:39 with the same display and
+render settings. The first quarter averaged 282.79 FPS and took 60.86 s
+versus 45.81 s on the earlier route. The first 12% averaged 284.80 versus
+280.08 FPS. The full race included recording and background analysis. It
+averaged 265.44 FPS with a 5.64 ms 95th percentile and four intervals over
+16.67 ms. At 24.18%, sphere fog pipeline creation occupied 168.34 ms of
+a 169.09 ms flush within the worst gap of 181.33 ms. No other graphics
+pipeline creation was recorded during racing.
+
+The [renderer](../../../src/runtime/vulkan/runtime_draw.c) now prepares
+the sphere fog triangle list at startup alongside the point and strip
+pipelines. The [offscreen check](../../../tests/native/fixtures/renderer-version-fixture.inc)
+recorded one 176.36 ms creation during startup and verified indexed color
+and depth rejection without another compile. The race predates this change.
 
 ## Windows lifecycle measurements
 

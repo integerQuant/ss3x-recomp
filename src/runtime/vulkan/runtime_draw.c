@@ -1096,6 +1096,7 @@ static enum ssx3_vk_status prepare_scene_pipelines(struct ssx3_vk_context *c,str
   {SSX3_VK_VERTEX_MESH_STRIP,SSX3_VK_FRAGMENT_MESH_STRIP,0},
   {SSX3_VK_VERTEX_GLYPH,SSX3_VK_FRAGMENT_TEXTURE_MODULATE,0},
   {SSX3_VK_VERTEX_BILLBOARD,SSX3_VK_FRAGMENT_TEXTURE_MODULATE,0},
+  {SSX3_VK_VERTEX_SPHERE,SSX3_VK_FRAGMENT_SPHERE_FOG,0},
   {SSX3_VK_VERTEX_GRID_STANDARD,SSX3_VK_FRAGMENT_GRID_STANDARD,0},
   {SSX3_VK_VERTEX_GRID_PROJECTED,SSX3_VK_FRAGMENT_GRID_PROJECTED,0},
   {SSX3_VK_VERTEX_GRID_REFLECTED,SSX3_VK_FRAGMENT_GRID_REFLECTED,0},
@@ -1114,7 +1115,8 @@ static enum ssx3_vk_status prepare_scene_pipelines(struct ssx3_vk_context *c,str
   if(points&&!c->enabled_features.largePoints)continue;
   struct ssx3_vk_runtime_draw d={.cache=cache,.request={
    .vertex_layout=programs[i].vertex,.fragment_kind=programs[i].fragment,.patch_variant=programs[i].variant,
-   .topology=points?VK_PRIMITIVE_TOPOLOGY_POINT_LIST:VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP}};
+   .topology=points?VK_PRIMITIVE_TOPOLOGY_POINT_LIST:
+    programs[i].vertex==SSX3_VK_VERTEX_SPHERE?VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST:VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP}};
   enum ssx3_vk_status status=create_objects(c,&d,0,1,VK_SAMPLE_COUNT_1_BIT,1);
   if(d.entry)--d.entry->refs;
   else{

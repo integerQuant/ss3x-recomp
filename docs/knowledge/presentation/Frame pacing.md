@@ -108,11 +108,11 @@ changes. The first draw sets the full state. Subsequent draws update the
 changed values. Other devices retain static pipelines.
 
 The [pipeline cache](../../../src/runtime/vulkan/runtime_draw.c) prepares
-22 common single-sample scene combinations with depth during initialization
+23 single-sample scene combinations with depth during initialization
 on supported devices. Other variants still compile on demand. Profiled
 builds record the stage, program selections and duration in
 `NATIVE_PIPELINE_CREATE`. On one Windows device the first preparation spent
-4.39 seconds creating these pipelines, including 457–503 ms each for the
+4.39 seconds creating the first 22 pipelines, including 457–503 ms each for the
 two track shaders and animated points. Repeating preparation and exercising
 the point layouts reused them. See the [Windows timing limits](../behavior/Host%20and%20installation%20fixes.md#windows-4k-pacing).
 

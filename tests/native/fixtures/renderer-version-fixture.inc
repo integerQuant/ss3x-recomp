@@ -515,6 +515,22 @@ static void check_world_effects(struct ssx3_vk_context *context)
  }
  assert(!ssx3_vk_runtime_draw_batch_close(context,&full));
  version_pixels(context,&color,white);
+ struct ssx3_vk_sphere_vertex sphere[4]={0};
+ struct ssx3_vk_sphere_uniforms fog={.center_radius={0,0,0.25f,1},.color_rgba={1,0,0,1},
+  .facing_parameters={0,1},.viewport_scale={1,1,16777215}};
+ for(unsigned i=0;i<4;i++){
+  fog.final_transform[i][i]=1;
+  sphere[i].position[0]=marker[i].offset[0];sphere[i].position[1]=marker[i].offset[1];
+ }
+ const uint16_t indices[6]={0,1,2,2,1,3};
+ struct ssx3_vk_runtime_draw_request ball=alternate;
+ ball.vertex_layout=SSX3_VK_VERTEX_SPHERE;ball.fragment_kind=SSX3_VK_FRAGMENT_SPHERE_FOG;
+ ball.vertices=sphere;ball.glyph_uniforms=NULL;ball.sphere_uniforms=&fog;
+ ball.topology=VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;ball.indices=indices;ball.index_count=6;
+ assert(effect_samples(context,&cache,&target,&ball)==16);
+ version_pixels(context,&color,red);
+ fog.center_radius[2]=0.75f;
+ assert(!effect_samples(context,&cache,&target,&ball));
  assert(!ssx3_vk_runtime_pipeline_cache_close(context,&cache));
  assert(!ssx3_vk_image_close(context,&depth));
  assert(!ssx3_vk_image_close(context,&texture));
