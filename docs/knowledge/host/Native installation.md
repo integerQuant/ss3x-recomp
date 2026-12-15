@@ -4,8 +4,11 @@ Portable setup accepts only a USA retail Xbox ISO. The installer creates the pri
 
 ## Portable setup
 
-These [private previews](../../build.md#portable-setup-previews) are unsigned.
-They contain no game package. Keep previews with private Remix art local.
+The [v0.3.0 installers](https://github.com/integerQuant/ss3x-recomp/releases/tag/v0.3.0)
+are unsigned Classic builds. They contain no game package, Remix art or
+remastered font. Keep [custom builds](../../build.md#portable-setup-previews)
+with private artwork local. Check your download against `SHA256SUMS` with
+`sha256sum` on Linux or `Get-FileHash` in PowerShell.
 
 | System | Run once | Play after setup |
 | --- | --- | --- |
@@ -33,8 +36,9 @@ Keep the whole folder together, including `portable.txt`, `data/ssx3.pak`,
 `userdata/`, runtime libraries and any `mods/remix/`. Close the game before
 moving it. The installer and the original image can stay in storage.
 
-The Arch and Wine wizards imported the USA ISO with Remix and reached
-the Play screen. Both imports matched the reference package byte for byte.
+The Classic release candidates imported the USA ISO from the command line
+on Arch and under Wine. Private wizards also imported the ISO with Remix
+and reached the Play screen. Both imports matched the reference package byte for byte.
 Both rejected existing packages even if renamed to `.iso`. The Arch command
 line also passed Classic import, cancellation and existing folder checks.
 Earlier offline checks covered relocation and game library resolution with

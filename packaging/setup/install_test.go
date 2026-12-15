@@ -148,7 +148,11 @@ func TestWizardNavigation(t *testing.T) {
 	}
 	s = setup{}
 	s.move(style)
-	if s.hit(540, 330) != none {
-		t.Fatal("offered missing artwork")
+	if s.focus != next || s.hit(540, 230) != none || s.hit(540, 330) != none {
+		t.Fatal("Classic setup should review the install without artwork choices")
+	}
+	s.tab(1)
+	if s.focus != back {
+		t.Fatal("expected Back and Install on the review page")
 	}
 }

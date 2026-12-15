@@ -21,10 +21,17 @@ def linux(root, lock):
     for name, digest in audio['files_sha256'].items():
         fetch(f"https://raw.githubusercontent.com/mackron/miniaudio/{audio['commit']}/{name}",
               directory / name, digest)
+    display = lock['windows_display']
+    name, digest = next((name, sha) for name, sha in display['packages_sha256'].items()
+                        if '-vulkan-headers-' in name)
+    fetch(display['repository'] + name, root / name, digest)
+    subprocess.run(['bsdtar', '-xf', root / name, '-C', root, 'ucrt64/include/vulkan',
+                    'ucrt64/include/vk_video'], check=True)
+    headers = root / 'ucrt64/include/vulkan'
     artifacts = {
-        'vulkan_header': '/usr/include/vulkan/vulkan.h',
-        'vulkan_core_header': '/usr/include/vulkan/vulkan_core.h',
-        'vk_platform_header': '/usr/include/vulkan/vk_platform.h',
+        'vulkan_header': str(headers / 'vulkan.h'),
+        'vulkan_core_header': str(headers / 'vulkan_core.h'),
+        'vk_platform_header': str(headers / 'vk_platform.h'),
         'loader': '/usr/lib/x86_64-linux-gnu/libvulkan.so.1',
         'icd': str(next(Path('/usr/share/vulkan/icd.d').glob('lvp_icd*.json'))),
         'glslc': shutil.which('glslc'),

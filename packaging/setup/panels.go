@@ -29,8 +29,12 @@ func (c *canvas) check(x, y, rgb int) {
 	c.poly(rgb, x-8, y, x-6, y-2, x-2, y+2, x+6, y-6, x+8, y-4, x-2, y+6)
 }
 
-func (c *canvas) steps(p page) {
-	for i, label := range []string{"Disc image", "Location", "Artwork"} {
+func (c *canvas) steps(p page, hasRemix bool) {
+	last := "Review"
+	if hasRemix {
+		last = "Artwork"
+	}
+	for i, label := range []string{"Disc image", "Location", last} {
 		x := 400 + 182*i
 		fg, bg := muted, 0xe9eff4
 		if page(i) == p {
@@ -174,8 +178,11 @@ func (c *canvas) button(s *setup, b button, active bool) {
 
 func (c *canvas) paint(s *setup) {
 	draw.Draw(c.image, c.image.Bounds(), c.landscape, image.Point{}, draw.Src)
-	c.steps(s.page)
+	c.steps(s.page, s.bundle.remix)
 	headline := []string{"Choose your ISO", "Where to install?", "Choose your look", "Installing " + product, "Ready to ride"}[s.page]
+	if s.page == style && !s.bundle.remix {
+		headline = "Review setup"
+	}
 	c.text(400, 151, 37, navy, headline)
 	space := fmt.Sprintf("%.2f GiB", float64(s.bundle.requiredBytes(s.choice.remix))/(1<<30))
 	switch s.page {
@@ -188,6 +195,17 @@ func (c *canvas) paint(s *setup) {
 		c.text(400, 400, 15, navy, "Portable by design")
 		c.text(400, 426, 16, muted, "Move the whole folder to keep your settings and saves together.")
 	case style:
+		if !s.bundle.remix {
+			c.text(400, 187, 17, muted, "Classic uses the original menus, fonts and skies.")
+			c.round(400, 218, 512, 175, 12, ice)
+			c.text(422, 251, 15, blue, "Disc image")
+			c.text(422, 278, 17, navy, c.fit(17, filepath.Base(s.choice.media), 466))
+			c.box(422, 304, 468, 1, 0xc1d4e0)
+			c.text(422, 335, 15, blue, "Install folder")
+			c.text(422, 362, 17, navy, c.fit(17, s.choice.dest, 466))
+			c.text(400, 431, 16, muted, space+" required. Your ISO stays unchanged.")
+			break
+		}
 		c.text(400, 183, 17, muted, "Choose which artwork to install with the game.")
 		c.text(400, 418, 14, muted, c.fit(14, s.choice.dest, 508))
 		c.text(400, 439, 14, muted, c.fit(14, filepath.Base(s.choice.media)+"   ·   "+space+" required", 508))

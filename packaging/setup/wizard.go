@@ -66,11 +66,14 @@ func (s *setup) buttons() []button {
 		}
 		return list
 	case style:
-		list := []button{{classic, image.Rect(400, 203, 912, 288)}}
-		if s.bundle.remix {
-			list = append(list, button{remix, image.Rect(400, 300, 912, 385)})
+		if !s.bundle.remix {
+			return []button{left, right}
 		}
-		return append(list, left, right)
+		return []button{
+			{classic, image.Rect(400, 203, 912, 288)},
+			{remix, image.Rect(400, 300, 912, 385)},
+			left, right,
+		}
 	case installing:
 		if s.stopping {
 			return nil

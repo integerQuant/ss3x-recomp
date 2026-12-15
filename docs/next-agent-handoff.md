@@ -13,6 +13,7 @@ The [ss3x-recomp installers](knowledge/host/Native%20installation.md#portable-se
 include the standings and World changes from PR #10. [Installer CI](build.md#continuous-integration)
 builds Classic packages from source. Use the [build steps](build.md#portable-setup-previews)
 for local candidates with optional artwork.
+Public v0.3.0 builds use Classic only. Keep Remix and its setup font private.
 The ISO-only wizard reached Play on Arch and under Wine. Next, check
 file selection, keyboard navigation and cancellation as a standard user
 on SteamOS Desktop Mode and native Windows. Verify

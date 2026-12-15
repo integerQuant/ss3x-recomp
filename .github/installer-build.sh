@@ -36,7 +36,19 @@ flock "$SSX3_NATIVE_VALIDATION_LOCK" python3 -B scripts/portable_setup.py \
   --platform "$platform" --build "$SSX3_NATIVE_BUILD_DIR" --output-dir "$root/out" \
   --ffmpeg-archive "$archive" "${package[@]}"
 cd "$root/out"
-python3 -c 'import sys, zipfile; sys.exit(zipfile.ZipFile(sys.argv[1]).testzip())' ss3x-recomp-Setup-*
+python3 - ss3x-recomp-Setup-* <<'PYTHON'
+import sys
+import zipfile
+
+with zipfile.ZipFile(sys.argv[1]) as setup:
+    for entry in setup.namelist():
+        name = entry.lower()
+        if name.startswith(('mods/', 'setup/', 'data/', 'userdata/')) or name.endswith(
+                ('.iso', '.xiso', '.xbe', '.pak', '.ttf', '.png', '.guides')):
+            raise SystemExit(f'Unexpected file in Classic setup: {entry}')
+    if damaged := setup.testzip():
+        raise SystemExit(f'Damaged installer entry: {damaged}')
+PYTHON
 if [[ $platform == linux ]]; then
   ./ss3x-recomp-Setup-Linux-x64.run --verify
 fi

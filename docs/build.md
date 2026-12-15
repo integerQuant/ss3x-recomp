@@ -44,7 +44,8 @@ validation wrapper. It never launches the binaries or reads game data.
 titles, importers, checkers and setup programs for pull requests to `main`,
 pushes to `main`, version tags and manual runs. Each Ubuntu runner checks the
 Go wizard, verifies the downloaded dependencies against the lock file and
-builds the EA MAD decoder. Linux uses a build-only Vulkan declaration.
+builds the EA MAD decoder. Both builds use the same pinned
+Khronos headers. Linux uses its own loader and a build-only Vulkan declaration.
 Windows uses Clang and the UCRT64 cross toolchain. Both jobs check the
 embedded archive. Linux also runs setup with `--verify`. Download the
 Classic installer and its `SHA256SUMS` from the workflow artifacts within
