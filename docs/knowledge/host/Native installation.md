@@ -2,6 +2,45 @@
 
 The Linux title accepts a USA retail Xbox disc image or a private game package. The existing native build dependencies now include libpng. The executable and importer build together. Neither new launch mode needs a separate XBE, EEPROM or signing key.
 
+## Portable setup
+
+These [private previews](../../build.md#portable-setup-previews) are unsigned.
+They contain no game package. Keep previews with private Remix art local.
+
+| System | Run once | Play after setup |
+| --- | --- | --- |
+| Windows x64 | `SSX3-Setup-Windows-x64.exe` | `SSX3.exe` |
+| Arch Linux or SteamOS x64 | `SSX3-Setup-Linux-x64.run` | `SSX3` |
+
+On SteamOS, use Desktop Mode. Enable execute permission on the Linux download
+and use Zenity or KDialog with qdbus for dialogs. Select a USA retail Xbox XISO
+or an existing `ssx3.pak`, then a writable parent directory. Leave roughly
+2.2 GiB free. Select Classic or opt into Remix when included. Setup creates
+a new `SSX3` directory and offers to play. On SteamOS, add the installed
+`SSX3` executable to Steam as a non-Steam game. Linux needs SDL2, libpng16,
+zlib and PulseAudio or a compatible server. Both targets need Vulkan drivers.
+
+For unattended installation pass `--media FILE --dest NEW_FOLDER` with optional
+`--remix`. This names the final folder directly and skips the Play prompt.
+The [installer](../../../packaging/setup/install.go) imports or copies game
+data to staging on the destination volume. It verifies the package, portable
+configuration and style with the native checker before publishing the folder.
+It removes the importer and checker from the player copy. Cancellation before
+publication discards staging. Existing destinations are refused.
+
+Keep the whole folder together, including `portable.txt`, `data/ssx3.pak`,
+`userdata/`, runtime libraries and any `mods/remix/`. Close the game before
+moving it. The installer and the original image can stay in storage.
+
+Offline Arch and Wine checks covered both input routes, Classic and Remix,
+rejection of invalid media and existing destinations, and relocation to paths
+with spaces and accented characters. The imported package matched the reference
+byte for byte. Linux cancellation discarded staging. The Steam Linux Runtime 4
+loader resolved the bundled game against the runtime and private libraries
+with no host library fallback. An isolated Linux desktop check covered
+closing the Zenity media picker and progress window. The complete wizard,
+native Windows, physical Deck hardware and in-game acceptance remain open.
+
 ## Two ways to supply game data
 
 - Place a supported XISO beside `ssx3_native_title` or pass its path directly. The title checks the USA executable fingerprint and the 105 expected file paths and sizes. Import and offline verification also compare the complete file contents against the USA retail digest. A single matching disc in that directory is enough. When there are several, pass a path.
@@ -31,9 +70,11 @@ The AI defaults are numeric. Other tables mix scores with names, events with tex
 
 Place the private `mods/remix/` folder beside a matching executable. Pass
 `--remix` for prebuilt PNGs or `--classic` to bypass replacement artwork.
-Without either flag, existing startup and font overrides work as before.
-Remix uses original font metrics and keeps separate startup image overrides.
-Selection lasts for the process. The in-game switch and preference remain open.
+Setup saves `interface_style = "classic"` or `interface_style = "remix"`
+under `[video]` in `userdata/settings.toml`. Flags override that setting for
+one process. Without a setting or flag, existing startup and font overrides
+work as before. Remix uses original font metrics and keeps separate startup
+image overrides. The in-game switch remains open.
 
 [Artwork loading](../../../src/platform/common/art.c) checks `mods/` before
 `assets/`. Each filename ends in a hyphen and the lowercase SHA-256 of the

@@ -7,6 +7,16 @@ and [plan](knowledge/Development%20plan.md). The owner handles gameplay.
 Handle frontend work personally. Menu passes are complete. Preserve media,
 saves, installed title, recovery archives and unrelated sky notes. Local commits only.
 
+## Portable setup
+
+The [new-folder installers](knowledge/host/Native%20installation.md#portable-setup)
+are separate from the pending standings and World changes. Use the
+[build steps](build.md#portable-setup-previews) for private candidates.
+The next checkpoint is desktop dialog and cancellation testing on standard
+user accounts, including SteamOS Desktop Mode and native Windows. Verify
+offline relocation, Play, settings and saves only with owner-authorized
+gameplay and disposable data. Keep update and repair under L2.
+
 ## Repository organization
 
 The [source map](knowledge/Architecture.md#code-map) covers game, platform,

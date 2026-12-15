@@ -234,6 +234,56 @@ with the same DLLs and a private disc or package argument. It opens portable
 data, observes actual submissions and playback, closes and repeats. It does
 not start gameplay. Linux uses the same target with the patched Pulse backend.
 
+## Portable setup previews
+
+Build on Arch x64 with Python 3.11+, Go 1.23+, GNU binutils, CMake and the
+platform dependencies below. The [setup builder](../scripts/portable_setup.py)
+uses the Go standard library offline. Set `SETUP_OUT` to a private directory
+outside Git, `FFMPEG_ARCHIVE` to the pinned source tarball and
+`REMIX_ROOT` to a private preview directory with `SHA256SUMS` and
+`mods/remix/`. Omit `--remix-root` to build a Classic-only installer.
+Keep game media and artwork out of both CMake configurations. Use a fresh
+output name or directory for each build.
+
+For Windows, follow [the full title build](#windows-title-and-private-zip)
+through the checker target. Keep its build directory as `WINDOWS_BUILD`.
+Install LLVM windres to embed the standard-user manifest. The installer uses
+the same staged files and dependency checks as the private ZIP.
+
+For Linux, set `LINUX_MEDIA` to a new external directory and `LINUX_CRYPTO`
+to the exact libcrypto.so.3 selected by pkg-config. Supply its development
+headers, the OpenSSL 3 license from the Arch openssl-3 package, SDL2,
+libpng16, zlib, a working Vulkan declaration and the pinned miniaudio inputs.
+The [decoder build](../scripts/linux_movie.sh) needs make, a C compiler and
+NASM. Set `SSX3_STEAM_LIBM` to the target runtime's x64 libm.so.6 when the host
+math library uses newer glibc symbols. The runtime library stays external.
+Use an SDK compatible with the glibc 2.38 ceiling for all shipped Linux files.
+
+```sh
+flock "$SSX3_NATIVE_VALIDATION_LOCK" scripts/linux_movie.sh "$FFMPEG_ARCHIVE" "$LINUX_MEDIA"
+export PKG_CONFIG_PATH="$LINUX_MEDIA/runtime/usr/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+export SSX3_NATIVE_BUILD_DIR="$LINUX_BUILD"
+flock "$SSX3_NATIVE_VALIDATION_LOCK" cmake -S . -G Ninja -B "$LINUX_BUILD" \
+  -DCMAKE_BUILD_TYPE=Debug -DSSX3_DEBUG_PROBE_OPTIMIZE=ON -DBUILD_TESTING=OFF \
+  -DSSX3_MINIAUDIO_DIR="$SSX3_MINIAUDIO_DIR" -DSSX3_DEPS_PREFIX="$SSX3_DEPS_PREFIX" \
+  -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON '-DCMAKE_INSTALL_RPATH=$ORIGIN/lib'
+python3 scripts/validate_native.py --name unique-linux-title --target ssx3_native_title --build-only
+python3 scripts/validate_native.py --name unique-linux-check --target ssx3_check --build-only
+flock "$SSX3_NATIVE_VALIDATION_LOCK" python3 -B scripts/portable_setup.py \
+  --platform linux --build "$LINUX_BUILD" --output-dir "$SETUP_OUT" \
+  --ffmpeg-archive "$FFMPEG_ARCHIVE" --linux-ffmpeg "$LINUX_MEDIA" \
+  --linux-crypto "$LINUX_CRYPTO" --remix-root "$REMIX_ROOT"
+flock "$SSX3_NATIVE_VALIDATION_LOCK" python3 -B scripts/portable_setup.py \
+  --platform windows --build "$WINDOWS_BUILD" --output-dir "$SETUP_OUT" \
+  --ffmpeg-archive "$FFMPEG_ARCHIVE" --remix-root "$REMIX_ROOT"
+```
+
+From [packaging/setup](../packaging/setup/main.go), run `go test ./...`,
+`go vet ./...` and `GOOS=windows GOARCH=amd64 go vet ./...`. Check installer
+hashes separately. `--verify` checks the embedded payload and its paths.
+See [portable installation](knowledge/host/Native%20installation.md#portable-setup)
+for the installer interface and verification limits.
+
 ## Windows lifecycle diagnostics
 
 Use the [full build](#windows-title-and-private-zip) with testing enabled.
