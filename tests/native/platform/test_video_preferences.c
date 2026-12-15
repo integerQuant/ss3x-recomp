@@ -47,6 +47,21 @@ static int video_layout(void)
  }
  return 0;
 }
+static int replace_saved_limit(const char *from,const char *rate)
+{
+ ssx3_host_directory root=SSX3_HOST_CLOSED;
+ int e=ssx3_host_preference_directory(&root);if(e)return e;
+ unsigned char *data=NULL;size_t size=0;
+ e=ssx3_host_user_read(root,"video.conf",2048,&data,&size);
+ if(!e){
+  static const char prefix[]="\nframe_limit ";
+  const char *line=strstr((const char *)data,prefix);
+  if(!line||strncmp(line+sizeof prefix-1,from,3))e=EILSEQ;
+  else e=ssx3_test_save_write(root,NULL,"video.conf",(uint64_t)(line-(const char *)data)+sizeof prefix-1,rate,3,SSX3_SAVE_OPEN_EXISTING);
+ }
+ free(data);
+ int c=ssx3_host_close_handle(root);return e?e:c;
+}
 int ssx3_test_video_preferences(void)
 {
  int layout=video_layout();if(layout)return layout;
@@ -55,7 +70,8 @@ int ssx3_test_video_preferences(void)
 #endif
  struct ssx3_host_video_preferences p,q;ssx3_host_video_preferences_defaults(&p);
  if(p.physics_hz!=60||p.frame_limit!=60||ssx3_host_video_preferences_validate(&p))return __LINE__;
- static const uint32_t rates[]={60,90,120,144,165,180,240,300,400};
+ static const uint32_t rates[]={60,90,120,144,165,180,240};
+ if(sizeof rates!=sizeof ssx3_host_video_frame_limits||memcmp(rates,ssx3_host_video_frame_limits,sizeof rates))return __LINE__;
  for(size_t i=0;i<sizeof rates/sizeof rates[0];i++){
   q=p;q.physics_hz=90;q.frame_limit=rates[i];
   if(ssx3_host_video_preferences_validate(&q)||ssx3_host_video_preferences_equal(&p,&q))return __LINE__;
@@ -79,10 +95,27 @@ int ssx3_test_video_preferences(void)
  unsigned loaded=0;if(ssx3_host_video_preferences_load(&q,&loaded)||!loaded||q.physics_hz!=60||q.frame_limit!=60||!ssx3_host_video_preferences_equal(&p,&q))return __LINE__;
  q.quality.terrain_detail=SSX3_HOST_TERRAIN_MAXIMUM;
  q.physics_hz=90;
- for(unsigned i=0;i<2;i++){
-  q.frame_limit=i?400:300;unsigned committed=0;
-  if(ssx3_host_video_preferences_save(&q,&committed)||!committed)return __LINE__;
-  loaded=0;if(ssx3_host_video_preferences_load(&p,&loaded)||!loaded||!ssx3_host_video_preferences_equal(&p,&q))return __LINE__;
+ static const uint32_t sizes[][2]={{640,480},{1280,960},{1920,1200},{1920,1080},{2560,1440},{3840,2160}};
+ for(size_t i=0;i<sizeof sizes/sizeof sizes[0];i++){
+  q.render_width=sizes[i][0];q.render_height=sizes[i][1];
+  q.aspect=ssx3_host_video_aspect_extent(q.render_width,q.render_height);
+  q.frame_limit=240;
+  if(ssx3_host_video_preferences_validate(&q))return __LINE__;
+  const uint32_t invalid[]={241,300,400};
+  for(size_t j=0;j<sizeof invalid/sizeof invalid[0];j++){
+   p=q;p.frame_limit=invalid[j];
+   if(ssx3_host_video_preferences_validate(&p)!=ERANGE)return __LINE__;
+  }
  }
+ unsigned committed=0;
+ if(ssx3_host_video_preferences_save(&q,&committed)||!committed)return __LINE__;
+ for(unsigned i=0;i<2;i++){
+  if(replace_saved_limit("240",i?"400":"300"))return __LINE__;
+  loaded=0;if(ssx3_host_video_preferences_load(&p,&loaded)||!loaded||!ssx3_host_video_preferences_equal(&p,&q))return __LINE__;
+  committed=0;if(ssx3_host_video_preferences_save(&p,&committed)||!committed)return __LINE__;
+ }
+ if(replace_saved_limit("240","241"))return __LINE__;
+ loaded=0;if(ssx3_host_video_preferences_load(&p,&loaded)!=ERANGE||loaded)return __LINE__;
+ if(replace_saved_limit("241","240"))return __LINE__;
  return 0;
 }

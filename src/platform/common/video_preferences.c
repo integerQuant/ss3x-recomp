@@ -24,7 +24,7 @@ int ssx3_host_video_render_extent(const struct ssx3_host_video_preferences *p,ui
     w>SSX3_HOST_RENDER_MAX_AXIS||h>SSX3_HOST_RENDER_MAX_AXIS||w*h*4u>SSX3_HOST_RENDER_MAX_BYTES)return ERANGE;
  *width=(uint32_t)w;*height=(uint32_t)h;return 0;
 }
-const uint32_t ssx3_host_video_frame_limits[SSX3_FRAME_LIMIT_COUNT]={60,90,120,144,165,180,240,300,400};
+const uint32_t ssx3_host_video_frame_limits[SSX3_FRAME_LIMIT_COUNT]={60,90,120,144,165,180,SSX3_FRAME_LIMIT_MAX};
 int ssx3_host_video_frame_limit_valid(uint32_t fps)
 {
  for(unsigned i=0;i<SSX3_FRAME_LIMIT_COUNT;i++)if(fps==ssx3_host_video_frame_limits[i])return 1;
@@ -103,11 +103,13 @@ static int read_file(ssx3_host_directory dir,struct ssx3_host_video_preferences 
  if(version==8&&(unsigned)p.quality.antialiasing>SSX3_HOST_AA_SSAA_2X)return EINVAL;
  if(version==9&&(unsigned)p.quality.antialiasing>SSX3_HOST_AA_SMAA)return EINVAL;
  if(cur[0]!='\n'||cur[1]||((size_t)(cur+1-buf))!=used)return EINVAL;
- e=ssx3_host_video_preferences_validate(&p);if(e)return e;
+ struct ssx3_host_video_preferences applied=p;
+ if(version==11&&(p.frame_limit==300||p.frame_limit==400))applied.frame_limit=SSX3_FRAME_LIMIT_MAX;
+ e=ssx3_host_video_preferences_validate(&applied);if(e)return e;
  char canonical[2049];size_t length=0;
  if(version==1){int n=snprintf(canonical,sizeof canonical,"SSX3_VIDEO 1\nwidth %" PRIu32 "\nheight %" PRIu32 "\n",p.width,p.height);if(n<0||(size_t)n>=sizeof canonical)return EOVERFLOW;length=(size_t)n;}
  else {e=emit(&p,canonical,sizeof canonical,&length,version);if(e)return e;}
- if(length!=used||memcmp(buf,canonical,used))return EINVAL;*out=p;*found=1;return 0;
+ if(length!=used||memcmp(buf,canonical,used))return EINVAL;*out=applied;*found=1;return 0;
 }
 int ssx3_host_video_preferences_load(struct ssx3_host_video_preferences *p,unsigned *loaded)
 {

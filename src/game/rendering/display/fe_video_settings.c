@@ -197,7 +197,7 @@ static int refresh(struct video_context *v,struct ssx3_host_video_snapshot *s)
  static const char *const world_labels[]={"Terrain detail","Restore defaults","Apply","Back"};
  static const char *const world_help[]={"Maximum keeps full detail on all visible terrain. High extends the detail range.","Restore the original terrain detail policy. Select Apply to use it.","Try these settings before saving them.","Back to Settings. Changes stay pending."};
  static const char *const performance_labels[]={"Physics rate","Frame limit","Apply","Back"};
- static const char *const performance_help[]={"60 Hz is the original rate. Changes start on the next course.","Set the gameplay FPS limit. VSync can cap it at the display refresh rate.","Try these settings before saving them.","Back to Settings. Changes stay pending."};
+ static const char *const performance_help[]={"60 Hz is the original rate. Changes start on the next course.","Choose up to 240 FPS. VSync can limit output to the display refresh rate.","Try these settings before saving them.","Back to Settings. Changes stay pending."};
  static const char *const overview_labels[]={"Display","Image quality","World detail","Performance","Apply","Back"};
  static const char *const overview_help[]={"Display, resolution, aspect ratio and VSync settings.","Texture filtering, mip bias, brightness and anti-aliasing settings.","Choose terrain geometry detail.","Set the physics rate and gameplay FPS limit.","Try these settings before saving them.","Return without applying changes."};
  const char *const *page_labels=v->page==VIDEO_DISPLAY?display_labels:v->page==VIDEO_QUALITY?quality_labels:v->page==VIDEO_WORLD?world_labels:v->page==VIDEO_PERFORMANCE?performance_labels:overview_labels;

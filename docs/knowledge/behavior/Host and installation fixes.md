@@ -134,9 +134,17 @@ the returning frame. The trace did not identify which scene check declined
 those requests. Of 7,258 declines across the quarter, 6,296 repeated a
 pending deadline less than 1 ms away with no intervening physics step.
 
-Those measurements precede the [render deadline check](../presentation/Frame%20pacing.md#game-loop-scheduling).
-Compare retries, CPU cost and intervals against the same opening section.
-Sustained 300 FPS remains open.
+With the [render deadline check](../presentation/Frame%20pacing.md#game-loop-scheduling)
+and the same 300 FPS limit, Snow Jam averaged 293.30 FPS through 12% and
+292.45 FPS through the first quarter. Short repeats fell to zero. Five extra
+draws were declined. Three lacked camera history and two yielded to physics.
+The two longest intervals were 12.47 and 12.26 ms. Both coincided with empty
+camera history. The trace cannot identify which operation cleared it.
+
+Busy camera resets and retargets now preserve history when an algorithm
+is still retiring. A controller change still clears it. Offline checks cover
+both paths and the [240 FPS ceiling](../gameplay/Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics).
+The quarter predates these changes. Their effect on live timing is unmeasured.
 
 ## Windows lifecycle measurements
 

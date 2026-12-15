@@ -37,8 +37,8 @@ a 144 FPS limit and a 3840×2160 render target. In the 90 Hz segment,
 3,932 regular frames with visibility work took a median 1.54 ms at the
 final flush. Another 2,349 without that wait took 0.41 ms. The difference
 includes scene cost. Measure the remaining wait when work closes and
-compare deadlines and output at matched settings. A 400 FPS target allows
-2.5 ms per frame. Choosing it raises the software limit. FIFO VSync still
+compare deadlines and output at matched settings. The 240 FPS ceiling allows
+4.17 ms per frame at every resolution. FIFO VSync still
 paces output to the display and Settings shows the selected refresh rate
 when it would constrain this choice.
 
@@ -248,8 +248,8 @@ measured recording, submission and waits over 110 submissions. Median
 CPU time was 12.75 ms with both features
 and 13.06 ms with both disabled. Polling alone took 12.73 ms. The cache
 avoided 410,432 bytes of uploads in this repeated geometry test. Its
-effect on race timing remains unknown. The 300 FPS target at 3840 × 2160
-allows 3.33 ms per frame.
+effect on race timing remains unknown. The 240 FPS limit at 3840 × 2160
+allows 4.17 ms per frame.
 
 ## High-refresh draw costs
 

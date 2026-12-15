@@ -29,21 +29,21 @@ The Windows machine agent takes over from `v0.2.0`. See the
 [diagnostics instructions](../packaging/windows/DIAGNOSTICS.txt).
 Next [W7c and W8c](knowledge/Work%20checklist.md#windows-deployment)
 cover native counters, hardware and clean installation with disposable data.
-Legacy multi-file startup stays deferred. No game or window launch here.
-No further game launches authorized. The latest [Snow Jam quarter](knowledge/behavior/Host%20and%20installation%20fixes.md#windows-4k-pacing)
-used the 300 FPS limit and exited through the pause menu. No pipeline
-creation occurred in the race. The mixer reached full scale while the
-audio endpoint recorded no underruns. Audible clipping remains open.
-Closing during the earlier transition to Replay left world cleanup pending.
-Trace W7j and the separate out-of-date swapchain error on minimize.
-The opening 12% averaged 293.67 FPS. The quarter averaged 292.24 FPS.
-No command wait exceeded 5 ms. A 17.02 ms gap preceded a camera reset.
-Five declined draws spanned two physics steps. The previous log does
-not distinguish the rejection causes. The [game loop](knowledge/presentation/Frame%20pacing.md#game-loop-scheduling)
-now checks the next eligible render time before requesting an extra draw.
-Only offline checks cover this change. When authorized, compare the same
-opening section and check scene deferrals, render waits, CPU use and gaps
-on both sides of each camera reset.
+Legacy multi-file startup stays deferred. No further game launches authorized.
+
+The [Snow Jam quarter](knowledge/behavior/Host%20and%20installation%20fixes.md#windows-4k-pacing)
+averaged 292.45 FPS at the former 300 FPS limit with 4K internal rendering.
+The opening 12% averaged 293.30 FPS. Short duplicate requests fell to zero.
+Two gaps over 12 ms coincided with empty camera history. The owner accepted
+the measured performance and chose a 240 FPS ceiling across resolutions.
+Version 11 profiles set to 300 or 400 load at 240. Lower limits are unchanged.
+Offline checks covered preference migration, fixed clocks, camera history
+during busy resets and real controller changes, and all three Windows builds.
+The effect on live timing is unknown.
+
+World retirement and cleanup reported errors despite a clean process exit.
+Follow W7j and the separate out-of-date swapchain error on minimize.
+Audible clipping and intermittent visual artifacts still need live verification.
 
 ## Native installation
 
@@ -83,9 +83,9 @@ with disposable files, including Save Failed after a rejected capture.
 Verify [timed publication](knowledge/replay/File%20publication%20and%20playback.md#timed-file-publication)
 with the loaded roster, busy retry, camera controls and exit.
 
-Compare a second race past tick 9,121 at 90 Hz, 1080p, no AA and a 400 FPS
+Compare a second race past tick 9,121 at 90 Hz, 1080p, no AA and a 240 FPS
 limit. Check `NATIVE_SIM_FAILURE`, moving object exits, shadows, combined
-clears and frame intervals against the 3.80 ms median.
+clears and frame intervals at the new limit.
 
 Check Snow Jam Look Back and Idle, overrides, return, Lazy and Direction N.
 Qualify original class 22 import, re-save and reload with an authentic file.
@@ -96,7 +96,7 @@ Check [Snow Jam fireworks](knowledge/behavior/Scene%20and%20menu%20fixes.md#audi
 at the first ramp and after restart. Inspect lights behind scenery, shadows
 at a distance and under bridges. Compare the intro and countdown with
 143.5 and 143.7 FPS at 90 Hz. Check High and Maximum terrain, 4K up to
-400 FPS, pause spacing, resume and countdown shutdown.
+240 FPS, pause spacing, resume and countdown shutdown.
 
 Check [Next Event](knowledge/behavior/Racing%20and%20Replay%20fixes.md#next-event-during-results-playback)
 after timed playback with moving objects. Confirm a second race and cleanup.

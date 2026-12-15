@@ -762,6 +762,17 @@ static int replay_trigger_views(struct ssx3_render_world *w,struct ssx3_game_vie
   if(ssx3_course_trigger_event_dispatch(&event,rider,game)||controller.last_added!=p->preferred_camera[0]||
      controller.algorithms->count!=1||controller.pending_algorithm||controller.replay_busy)goto done;
  }
+ struct ssx3_game_view_algorithm_node retiring={0};unsigned stage=0;
+ view.constructed=1;view.controller=&controller;view.selected_controller=2;
+ game->schedule.cameras.count=2;
+ controller.algorithms->retiring=&retiring;
+ int refused=ssx3_game_view_reset_active(&view,1,&stage)==EBUSY&&!stage&&
+  ssx3_game_view_reset_player(&view,0,1)==EBUSY&&
+  ssx3_game_view_retarget(&view,rider,1,&stage)==EBUSY&&!stage&&
+  ssx3_game_view_controller_reset(&controller,1)==EBUSY;
+ controller.algorithms->retiring=NULL;
+ if(!refused||game->schedule.cameras.count!=2)goto done;
+ if(ssx3_game_view_select_controller(&view,3)||game->schedule.cameras.count)goto done;
  ok=1;
 done:
  if(op.stage)ssx3_game_view_controller_replay_abort(&op,&finished);
