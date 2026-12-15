@@ -1,8 +1,8 @@
 # Pause and return
 
 [Gameplay status](Gameplay%20status.md) establishes racing, Pause and normal resume.
-Confirmed Restart fails in the last qualified binary; quit/frontend return and
-reentry remain unqualified. This note owns their connected native responsibility.
+Snow Jam Pause Restart has passed. [Confirmed Quit during automatic Replay](../behavior/Racing%20and%20Replay%20fixes.md#confirmed-quit-during-automatic-replay),
+frontend return and reentry remain unqualified. This note owns their connected native responsibility.
 
 ## Production path
 
@@ -61,11 +61,8 @@ snapshot and teardown cannot consume a live owner. Computer rebuild likewise own
 its five production parents. [CourseInput](../input/Course%20input.md) owns the active-mode
 dependency and its Original synchronous Mission-loading contract.
 
-The preceding source checkpoint passed review and production-title compilation;
-its title run proves normal resume and identifies the State4 Restart refusal.
-Current State4 source passed Main/independent review and one immutable-source
-production-title compilation/link, with audits off and no warnings or errors.
-Runtime Restart, quit/return and reentry remain open. Static analysis of the USA
+The [checklist](../Work%20checklist.md#3-complete-event-loop-and-presentation)
+records the verified scope of Pause and Restart. Static analysis of the USA
 retail executable shows the alternate-Pause mode flag setter has zero callers or
 references (zeroed BSS); the defensive guard remains in place. Competition
 restart from State4 is now admitted alongside event restart (source-reviewed,

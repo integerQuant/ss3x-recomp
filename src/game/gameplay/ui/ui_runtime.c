@@ -256,7 +256,7 @@ static int ssx3_gameplay_frame_ui_run(struct ssx3_native_gameplay_state *g,int *
   int resumable=0;error=frame_ui_update(g,&resumable);struct ssx3_ui_context *pending=g->ui->pending_primary;
   int input_pending=pending&&((pending->input_pending&&(ssx3_gameplay_choice_is_context(pending)||ssx3_gameplay_profile_owns_context(g,pending)||ssx3_gameplay_lodge_prompt_is_context(pending)||ssx3_gameplay_session_map_pending(pending)||ssx3_gameplay_world_map_pending(pending)))||replay_pending_context(pending));
   if(error)return frame_ui_error(g,error,resumable&&(error==EBUSY||error==EAGAIN)&&((g->pause_frame.sound_pending&&!g->pause_frame.sound_error)||input_pending));
-  if(input_pending)return EBUSY;
+  if(input_pending&&!ssx3_gameplay_choice_waits_for_frame(pending))return EBUSY;
   g->ui_frame.stage=6;
  }
  if(g->ui_frame.stage==6){

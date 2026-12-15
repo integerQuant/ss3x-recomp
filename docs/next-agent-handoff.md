@@ -74,6 +74,10 @@ repairs need owner observation.
 
 ## Next checkpoint
 
+Check [confirmed Quit during automatic Replay](knowledge/behavior/Racing%20and%20Replay%20fixes.md#confirmed-quit-during-automatic-replay)
+with 90 Hz physics. Confirm cancellation keeps playback running, then accept
+Quit and check the main menu and race reentry. Use isolated portable data.
+
 Check motion with delayed input, pause and resume, repeated shadow views,
 character speech retries and World audio teardown. Test [disposable Replay slots](knowledge/behavior/Save%20and%20playback%20fixes.md#numbered-replay-saves).
 Qualify [low-space handling](knowledge/Implementation%20gaps.md#free-space-and-save-recovery)

@@ -122,6 +122,28 @@ can omit a crossing or falsely report movement through the gap. The
 retained interval. Check a later stop during playback and entry into the
 next event in an owner run.
 
+## Confirmed Quit during automatic Replay
+
+Confirmed Quit should finish Replay and return through the frontend loader.
+A 90 Hz run exited during the menu update with `EBUSY`, gameplay state 4,
+Replay state 1 and no pending state change. The [confirmation](../../../src/game/gameplay/ui/choice.c)
+called Replay stop directly while the scheduler could still own the playback
+position. Stop correctly refuses that overlap. The log records the UI failure
+before the World cleanup diagnostics.
+
+Confirmed Quit and results Restart now keep the selected item and controller
+while the [scheduler](../../../src/game/gameplay/session/schedule.c) finishes
+the current row. Only that wait allows the gameplay frame to advance.
+The [stop request](../../../src/game/replay/replay_timed_state.c) checks the
+same playback position and waits for the player and scheduler to release it.
+Then the existing Replay restore, save prompt and frontend transition can run.
+Cancelling the confirmation before acceptance leaves playback alone.
+
+The title and lifecycle harness linked. The [CPU check](../../../tests/native/input/test_input_delivery.c)
+covered a second requester, cancellation, row completion, early resumption
+and a suspended row. Actual Quit, frontend reentry and a second race remain
+open in the [checklist](../Work%20checklist.md#3-complete-event-loop-and-presentation).
+
 ## Input queue exhaustion during racing
 
 The owner trace ended during the second race when the input worker could
