@@ -669,6 +669,23 @@ static int result_menu(struct screen9 *s,const uint32_t *commands,unsigned count
  }
  return 1;
 }
+int ssx3_gameplay_final_standings_layout(const struct ssx3_game_mode_selection *selection,
+ const struct ssx3_player_manager *players,struct ssx3_final_standings_layout *out)
+{
+ if(!selection||!out)return EINVAL;
+ int category=selection->category,session=selection->session;
+ if(category<0||category>6||session<0||session>2)return ERANGE;
+ int count=players?players->player_count:0;
+ if(category==0||session==2){
+  if(!count)return ENODATA;
+  if(count<0||count>6)return ERANGE;
+ }
+ if(category==0)out->rows=count;
+ else if(category==5||category==6||session==2)out->rows=2;
+ else out->rows=6;
+ out->head_to_head=session==2&&count==2;
+ return 0;
+}
 static int populate_result11(struct screen9 *s,int *error)
 {
  struct ssx3_game_mode_process *m=&s->game->process->game_mode;
@@ -677,8 +694,9 @@ static int populate_result11(struct screen9 *s,int *error)
  int present=0;for(unsigned kind=0;kind<3;kind++){int e=ssx3_game_services_kind_access(services,kind,&present);if(e||!present){*error=e?e:ENODATA;return 0;}}
  int e=ssx3_game_services_player_state_borrow_marshaled(services,&characters,&data);if(e){*error=e;return 0;}
  int32_t current,round,elapsed;uint8_t a,b;e=ssx3_game_mode_hud_state(m,&current,&round,&a,&elapsed,&b);if(e){*error=e;return 0;}
+ struct ssx3_final_standings_layout layout;
+ e=ssx3_gameplay_final_standings_layout(&m->selection,s->game->players,&layout);if(e){*error=e;return 0;}
  int category=m->selection.category,session=m->selection.session;
- if(category<0||category>6||session<0||session>2){*error=ERANGE;return 0;}
  if((category!=0&&session==2)||category==5||category==6){struct ssx3_ui_object *node=node9(s,"screenData");
   if(node){ssx3_ui_object_set_visible(node,1);node->position[1]=200.0f;}}
  if(!result_header(s,"track_event",error))return 0;
@@ -686,12 +704,10 @@ static int populate_result11(struct screen9 *s,int *error)
  if(!key9(s,"title",title,error)||!key9(s,"finalScoreTime",category==0||category==5?"kT_OVRCMNTime":"kT_OVRCMNScore",error))return 0;
  int32_t selected[2];if(!race_selected(s,0,&selected[0],error)||!race_selected(s,1,&selected[1],error))return 0;
  if(selected[0]<0||selected[0]>=6||(session==2&&(selected[1]<0||selected[1]>=6))){*error=ERANGE;return 0;}
- int limit=category==5||category==6?2:category==0?elapsed:session==2?2:6;
- if(limit<0||limit>6){*error=ERANGE;return 0;}
  int dnf=0;
  for(int row=0;row<6;row++){char rider[24],value[24],rank[24];
   snprintf(rider,sizeof rider,"rider%d",row+1);snprintf(value,sizeof value,"timePoints%d",row+1);snprintf(rank,sizeof rank,"rank%d",row+1);
-  if(row>=limit){show9(s,rider,0);show9(s,value,0);show9(s,rank,0);continue;}
+  if(row>=layout.rows){show9(s,rider,0);show9(s,value,0);show9(s,rank,0);continue;}
   int32_t slot=m->slots[row];if(slot<0||slot>=10){*error=ERANGE;return 0;}
   int selected_row=-1;for(unsigned i=0;i<(session==2?2u:1u);i++)if(row==m->ranks[selected[i]])selected_row=selected[i];
   int failed=selected_row>=0&&m->player_status[selected_row];
@@ -707,7 +723,7 @@ static int populate_result11(struct screen9 *s,int *error)
  if(session==2){
   commands[0]=3;
   int tie=category!=0&&category!=5&&m->results[selected[0]]==m->results[selected[1]];
-  if(elapsed==2&&!tie){
+  if(layout.head_to_head&&!tie){
    const char *winner;if(!race_name(s,m->ranks[selected[0]]<m->ranks[selected[1]]?selected[0]:selected[1],&winner,error))return 0;
    const uint16_t *format=NULL;if(!ssx3_ui_locale_lookup(s->base.engine->locale,ssx3_ui_name_id("kT_OVRCMNCongratP1"),&format,error)||!format)return 0;
    uint16_t text[200];size_t n=0;

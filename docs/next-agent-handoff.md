@@ -74,11 +74,10 @@ repairs need owner observation.
 
 ## Next checkpoint
 
-Trace [blank Snow Jam standings](knowledge/presentation/HUD%20and%20frontend.md#finishresults-responsibility).
-[Confirmed Quit](knowledge/behavior/Racing%20and%20Replay%20fixes.md#confirmed-quit-during-automatic-replay)
-still lands on Press START. Check direct Main Menu return, World cleanup
-and the save prompt with a disposable profile. The single supervised session
-is complete. No additional game run is authorized.
+On the next authorized run, verify [Snow Jam standings](knowledge/behavior/Racing%20and%20Replay%20fixes.md#final-standings)
+before and after cancelling Quit. [Confirmed Quit](knowledge/behavior/Racing%20and%20Replay%20fixes.md#confirmed-quit-during-automatic-replay)
+should return to Press START. Check World cleanup diagnostics and the
+save prompt with a disposable profile. No additional game run is authorized.
 
 Check motion with delayed input, pause and resume, repeated shadow views,
 character speech retries and World audio teardown. Test [disposable Replay slots](knowledge/behavior/Save%20and%20playback%20fixes.md#numbered-replay-saves).

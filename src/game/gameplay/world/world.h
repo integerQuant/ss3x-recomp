@@ -45,6 +45,7 @@ int ssx3_gameplay_world_bind_palette(struct ssx3_gameplay_world *,struct ssx3_sc
 /* Call after the actual gameplay worker/consumers have joined; query owners
  * of the spatial tree must themselves retire before final completion. */
 int ssx3_gameplay_world_close_continue(struct ssx3_gameplay_world *,struct ssx3_grid_retirement_outcome *);
+int ssx3_gameplay_world_close_diagnostic(int,const struct ssx3_grid_retirement_outcome *);
 int ssx3_gameplay_world_close(struct ssx3_gameplay_world *);
 int ssx3_gameplay_world_acquire_avalanche(struct ssx3_gameplay_world *);
 int ssx3_gameplay_world_release_avalanche(struct ssx3_gameplay_world *);

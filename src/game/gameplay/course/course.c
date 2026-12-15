@@ -367,7 +367,8 @@ static int close_cc370(struct ssx3_gameplay_cc370 *o,struct ssx3_grid_retirement
   struct ssx3_grid_retirement_outcome child={0};g->world->cc370_owner=NULL;e=ssx3_gameplay_world_close_continue(g->world,&child);
   if(child.operation_error&&!o->error)o->error=child.operation_error;
   if(child.cleanup_error&&!o->cleanup_error)o->cleanup_error=child.cleanup_error;
-  if(e){static unsigned reports;if(reports++<32)fprintf(stderr,"CC370_CLOSE_FAILURE stage=world error=%d world=%d sound_borrowed=%u\n",e,g->world!=NULL,o->sound_borrowed);}
+  int failure=ssx3_gameplay_world_close_diagnostic(e,&child);
+  if(failure){static unsigned reports;if(reports++<32)fprintf(stderr,"CC370_CLOSE_FAILURE stage=world error=%d world=%d sound_borrowed=%u\n",failure,g->world!=NULL,o->sound_borrowed);}
   if(!child.completed){g->world->cc370_owner=o;return e?e:EBUSY;}g->world=NULL;}
  if(o->markers_borrowed){
   if(!o->scripts->world_marker_borrowers)return EINVAL;
