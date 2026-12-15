@@ -30,12 +30,13 @@ The Windows machine agent takes over from `v0.2.0`. See the
 Next [W7c and W8c](knowledge/Work%20checklist.md#windows-deployment)
 cover native counters, hardware and clean installation with disposable data.
 Legacy multi-file startup stays deferred. No game or window launch here.
-The next live checkpoint needs owner authorization following an unexpected
-Windows restart. Compare [camera-plane triangles](knowledge/behavior/Presentation%20and%20audio%20fixes.md#triangles-at-the-camera-plane)
-and [pipeline creation](knowledge/presentation/Frame%20pacing.md#pipeline-preparation)
+The owner confirmed power outages. Keep live tests paused until authorized.
+Compare [camera-plane triangles](knowledge/behavior/Presentation%20and%20audio%20fixes.md#triangles-at-the-camera-plane),
+[pipeline creation](knowledge/presentation/Frame%20pacing.md#pipeline-preparation)
+and [batch bindings](knowledge/presentation/Frame%20pacing.md#batch-bindings)
 against Snow Jam flush times at 4K internal and 1440p borderless output.
 Check audible clipping, Buy Gear and Green Station separately. The offscreen
-checks do not establish 400 FPS or resolve the restart cause.
+checks leave sustained 400 FPS and live artifact detection open.
 
 ## Native installation
 

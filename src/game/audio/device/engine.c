@@ -147,13 +147,13 @@ static int render(void *owner,int16_t *out,size_t requested,size_t *completed){
   ssx3_sdk_attenuation_lane lanes[6][8];
   if(!v->routes_valid||ssx3_sdk_attenuation_259978(&v->controls,lanes)){error=SSX3_ENGINE_UNSUPPORTED;break;}
   unsigned rows=v->is_ring?3:1;
-  for(unsigned i=0;i<rows;i++)for(unsigned j=0;j<8;j++){
+  for(unsigned i=0;i<rows&&!error;i++)for(unsigned j=0;j<8;j++){
    unsigned bin=lanes[i][j].bin,att=lanes[i][j].attenuation;
+   if(bin>=32){error=SSX3_ENGINE_INVALID;break;}
    mix.bin[i][j]=(uint8_t)bin;
    mix.gain[i][j]=att==4095?0.0f:(float)(pow(10.0,-(double)att/1280.0)/(double)(UINT32_C(1)<<headroom[bin]));
+   if(!isfinite(mix.gain[i][j])){error=SSX3_ENGINE_INVALID;break;}
   }
-  for(unsigned i=0;i<rows&&!error;i++)for(unsigned j=0;j<8;j++)
-   if(mix.bin[i][j]>=32||!isfinite(mix.gain[i][j])){error=SSX3_ENGINE_INVALID;break;}
   if(error)break;
   v->participating=1;
   if(v->is_ring){ssx3_pcm_ring_result rr=ssx3_pcm_ring_read_frames(&v->ring,&v->ring_state,256,v->samples,sizeof v->samples);
@@ -167,17 +167,26 @@ static int render(void *owner,int16_t *out,size_t requested,size_t *completed){
    for(size_t n=0;n<v->reserved;n++)v->filtered_samples[n]=v->pitch?v->pitch_samples[n]:(float)v->samples[n]*(1.0f/32768.0f);
    if(native_voice_filter_process(v->filter,v->filtered_samples,v->reserved)){error=SSX3_ENGINE_FAULT;break;}
   }
-  for(size_t n=0;n<v->reserved;n++)for(unsigned i=0;i<rows;i++)for(unsigned j=0;j<8;j++){
-   unsigned channel=v->is_ring?(i*2+(j&1)):0;
-   float sample;
-   if(v->filter)sample=v->filtered_samples[n];
-   else if(v->pitch)sample=v->pitch_samples[n];
-   else {int16_t value;
-    if(v->is_ring){const uint8_t *p=(const uint8_t *)v->samples+2*(n*6+channel);uint16_t u=(uint16_t)p[0]|((uint16_t)p[1]<<8);value=(int16_t)(u<0x8000u?(int32_t)u:(int32_t)u-65536);}
-    else value=v->samples[n];
-    sample=(float)value*(1.0f/32768.0f);
+  for(size_t base=0;base<v->reserved;base+=32){
+   size_t count=v->reserved-base;if(count>32)count=32;
+   float pcm[6][32];
+   const float *mono=v->filter?v->filtered_samples:v->pitch?v->pitch_samples:NULL;
+   if(v->is_ring){
+    const uint8_t *p=(const uint8_t *)v->samples+base*12;
+    for(size_t n=0;n<count;n++)for(unsigned ch=0;ch<6;ch++,p+=2){
+     uint16_t u=(uint16_t)p[0]|((uint16_t)p[1]<<8);
+     int32_t value=u<0x8000u?(int32_t)u:(int32_t)u-65536;
+     pcm[ch][n]=(float)value*(1.0f/32768.0f);
+    }
+   }else if(!mono){
+    for(size_t n=0;n<count;n++)pcm[0][n]=(float)v->samples[base+n]*(1.0f/32768.0f);
    }
-   buses[(n/32)*1024+(size_t)mix.bin[i][j]*32+n%32]+=sample*mix.gain[i][j];
+   for(unsigned i=0;i<rows;i++)for(unsigned j=0;j<8;j++){
+    const float *samples=mono?mono+base:pcm[v->is_ring?i*2+(j&1):0];
+    float *bus=buses+(base/32)*1024+(size_t)mix.bin[i][j]*32;
+    float gain=mix.gain[i][j];
+    for(size_t n=0;n<count;n++)bus[n]+=samples[n]*gain;
+   }
   }
  }
  if(!error)error=e->graph.graph_block(e->graph.owner,buses,8*32*32,out,256);

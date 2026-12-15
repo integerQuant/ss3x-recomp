@@ -62,6 +62,14 @@ and requests Windows multimedia scheduling for the worker lifetime. The
 10 ms cadence, missed-deadline backoff, ring lead, sample conversion and
 gain are unchanged.
 
+The [device mixer](../../../src/game/audio/device/engine.c) used to convert
+each six-channel PCM sample four times while routing it to the output buses.
+It now converts each input once per 32-frame chunk. Each bus still receives
+the same sequence of gains, including repeated routes and partial final
+chunks. Pitch and filter output retain their original priority. The Windows
+device test checks silent ring delivery and reopen. It cannot establish
+audible quality.
+
 The optional trace counts full-scale samples at the six-channel ring and
 decoder short reads per stream. The Windows device check completed startup,
 playback, shutdown and reopen. The run that motivated this change had no

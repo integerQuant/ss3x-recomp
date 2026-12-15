@@ -91,11 +91,11 @@ descriptor sets by binding layout until the cache closes or the pool resets.
 Only the exclusive batch owner can take them after retirement. It rewrites
 all descriptors on each new lease. The pool reserves room for two maximum
 batches and resets after retirement if allocations exceed one batch.
-`NATIVE_BATCH_DESCRIPTORS` reports allocations and reuse at cache close.
+`NATIVE_BATCH_DESCRIPTORS` reports allocations, leases of retired sets,
+shares within a batch and skipped geometry bindings at cache close.
 [Offscreen checks](../../../tests/native/fixtures/renderer-version-fixture.inc)
 verify one submission for a full clear and partial draw, exact RGBA pixels,
-deferred completion, 2,048 draws and reuse after pool reset. Compare live
-timings on the same course with the same settings.
+deferred completion and 2,048 draws alternating between two textures.
 
 ## Pipeline preparation
 
@@ -116,10 +116,26 @@ builds record the stage, program selections and duration in
 two track shaders and animated points. Repeating preparation and exercising
 the point layouts reused them. See the [Windows timing limits](../behavior/Host%20and%20installation%20fixes.md#windows-4k-pacing).
 
-Adjacent draws with matching pipeline, textures, samplers and uniform
-buffers can now share the descriptor set even when transforms differ.
-Each draw binds its own aligned offsets. The offscreen check varies point
-size, alpha test, depth, blending and color writes within one batch.
+## Batch bindings
+
+Previously only adjacent draws could share a descriptor set. The exclusive
+batch owner now looks up earlier draws by pipeline, images and samplers.
+It checks the exact bindings and buffer ranges on a hit. Each draw uses its
+own aligned uniform offsets. The lookup clears before draw storage is released.
+
+An alternate texture could be closed and reopened in the same storage
+between append and submission. Checking that the new texture was valid
+could leave a descriptor pointing at the old view. Every sampled image now
+has to match the generation and view recorded at append. The offscreen
+check confirms that replacement stops submission before any queue attempt.
+
+The renderer aligns vertices in the shared buffer to each layout’s stride.
+Consecutive draws keep the same buffer bound and supply vertex and index
+offsets in the draw command. Separate buffers still bind on change. The
+offscreen world effects check verified coverage and color across mixed
+strides, collapsed indices, depth rejection and nonindexed draws. It counted
+2,056 descriptor shares, 2,058 skipped vertex binds and two skipped index
+binds across that fixture. Live CPU savings remain unmeasured.
 
 ## High-refresh draw costs
 

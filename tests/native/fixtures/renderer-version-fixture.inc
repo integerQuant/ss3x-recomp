@@ -444,18 +444,37 @@ static void check_world_effects(struct ssx3_vk_context *context)
  for(unsigned i=0;i<4;i++)marker[i].position[2]=0.25f;
  assert(effect_samples(context,&cache,&target,&q)==16);
  struct ssx3_vk_runtime_draw_batch *full=NULL;
+ struct ssx3_vk_image second={0};
+ struct ssx3_vk_runtime_draw_target other=target;other.texture=&second;
+ for(unsigned i=0;i<2;i++){
+  assert(!ssx3_vk_image_open(context,&second,4,4,1,VK_FORMAT_R8G8B8A8_UNORM,
+   usage|VK_IMAGE_USAGE_SAMPLED_BIT,VK_IMAGE_ASPECT_COLOR_BIT,0));
+  assert(!ssx3_vk_images_clear(context,&transfer,&second,NULL,blue,0,0));
+  assert(!ssx3_vk_transfer_close(context,&transfer));
+  if(!i){
+   assert(!ssx3_vk_runtime_draw_batch_open(context,&cache,&full,&target));
+   assert(!ssx3_vk_runtime_draw_batch_append_target(context,full,&other,&q));
+   assert(!ssx3_vk_image_close(context,&second));
+  }
+ }
+ uint64_t attempts=context->attempted;
+ assert(ssx3_vk_runtime_draw_batch_submit(context,full)==SSX3_VK_PROFILE&&context->attempted==attempts);
+ assert(!ssx3_vk_runtime_draw_batch_close(context,&full));
  assert(!ssx3_vk_runtime_draw_batch_open(context,&cache,&full,&target));
  assert(ssx3_vk_runtime_draw_batch_clear_color(context,full,white)==SSX3_VK_ARGUMENT);
  struct ssx3_vk_runtime_draw_request alternate=q;alternate.measure_visibility=0;
  for(unsigned i=0;i<SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT;i++){
   alternate.alpha_reference=i&1u;
-  assert(!ssx3_vk_runtime_draw_batch_append(context,full,&alternate));
+  assert(!ssx3_vk_runtime_draw_batch_append_target(context,full,(i&1u)?&other:&target,&alternate));
  }
  assert(ssx3_vk_runtime_draw_batch_append(context,full,&alternate)==SSX3_VK_LIMIT);
  assert(!ssx3_vk_runtime_draw_batch_submit(context,full));
  assert(!ssx3_vk_runtime_draw_batch_wait(context,full));
  assert(!ssx3_vk_runtime_draw_batch_close(context,&full));
+ version_pixels(context,&color,blue);
+ assert(!ssx3_vk_image_close(context,&second));
  assert(effect_samples(context,&cache,&target,&q)==16);
+ version_pixels(context,&color,white);
  struct ssx3_vk_glyph_uniforms eye=glyph;
  eye.final_transform[2][2]=0.25f;eye.final_transform[3][2]=1;eye.final_transform[3][3]=0;
  struct ssx3_vk_billboard_vertex crossing[3]={0};
@@ -478,6 +497,24 @@ static void check_world_effects(struct ssx3_vk_context *context)
  assert(effect_samples(context,&cache,&target,&q)==16);
  const unsigned char faded[4]={64,64,64,255};
  version_pixels(context,&color,faded);
+ const uint16_t quad[4]={0,1,2,3},collapsed[4]={0};
+ const unsigned expected[]={16,0,0,16,16,0,16};
+ assert(!ssx3_vk_runtime_draw_batch_open(context,&cache,&full,&target));
+ alternate.measure_visibility=1;alternate.alpha_reference=0;
+ for(unsigned i=0;i<sizeof expected/sizeof *expected;i++){
+  struct ssx3_vk_runtime_draw_request draw=i==3?q:alternate;
+  if(i!=3&&i!=5){draw.indices=i==1?collapsed:quad;draw.index_count=4;}
+  for(unsigned j=0;j<4;j++)marker[j].position[2]=(i==2||i==5)?0.75f:0.25f;
+  assert(!ssx3_vk_runtime_draw_batch_append(context,full,&draw));
+ }
+ assert(!ssx3_vk_runtime_draw_batch_submit(context,full));
+ assert(!ssx3_vk_runtime_draw_batch_wait(context,full));
+ for(unsigned i=0;i<sizeof expected/sizeof *expected;i++){
+  uint64_t samples=0;unsigned available=0;
+  assert(!ssx3_vk_runtime_draw_batch_visibility(context,full,i,&samples,&available)&&available&&samples==expected[i]);
+ }
+ assert(!ssx3_vk_runtime_draw_batch_close(context,&full));
+ version_pixels(context,&color,white);
  assert(!ssx3_vk_runtime_pipeline_cache_close(context,&cache));
  assert(!ssx3_vk_image_close(context,&depth));
  assert(!ssx3_vk_image_close(context,&texture));

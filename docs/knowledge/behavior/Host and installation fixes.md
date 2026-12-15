@@ -54,8 +54,9 @@ The first quarter averaged 286.49 FPS, with 3.23 ms median and 5.26 ms
 95th percentile intervals. The output mode changed, limiting comparison.
 Two gaps of 453 and 140 ms included 433 and 131 ms of renderer flush time.
 The trace predates [pipeline preparation](../presentation/Frame%20pacing.md#pipeline-preparation)
-and has no per-pipeline timings. The cause of the interrupted run and the
-effect on race pacing remain unknown.
+and has no per-pipeline timings. The owner attributed the interruption
+to a power outage. The effect of the subsequent renderer changes on race
+pacing remains unmeasured.
 
 ## Windows lifecycle measurements
 
