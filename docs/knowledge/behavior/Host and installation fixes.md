@@ -72,6 +72,23 @@ pipelines. The [offscreen check](../../../tests/native/fixtures/renderer-version
 recorded one 176.36 ms creation during startup and verified indexed color
 and depth rejection without another compile. The race predates this change.
 
+The 300 FPS limit on the same display yielded 270.74 FPS over the first
+quarter with zero pipeline creations during gameplay. Draw packets rose
+from 547 to 584 per frame. The route took 50.75 s and the cap changed,
+so the two runs cannot isolate a build regression. Of 13,740 pacing
+samples, 1,346 reached their deadlines early enough to sleep. They needed
+299 microseconds on average and waited 618. The longest gap was 65.28 ms,
+including 57.65 ms after the queue call returned. The trace combined
+logging and retirement in that interval.
+
+The old Windows path blocked on a transfer that the presentation semaphore
+already covered, slept until the full deadline and wrote traces on the
+rendering thread. The [updated path](../presentation/Frame%20pacing.md)
+overlaps the waits, uses a short active wait and moves routine logging
+off the rendering thread. The host test checked 120 real deadlines at
+300 Hz and two producers delivered 8,192 ordered rows. Offscreen Vulkan
+checks passed. The window path and the long gap remain unverified.
+
 ## Windows lifecycle measurements
 
 The lifecycle harness assumed POSIX file descriptors and Linux controller

@@ -30,16 +30,15 @@ The Windows machine agent takes over from `v0.2.0`. See the
 Next [W7c and W8c](knowledge/Work%20checklist.md#windows-deployment)
 cover native counters, hardware and clean installation with disposable data.
 Legacy multi-file startup stays deferred. No game or window launch here.
-The one authorized [Snow Jam run](knowledge/behavior/Host%20and%20installation%20fixes.md#windows-4k-pacing)
-finished. No further game launches authorized. Closing during the transition
-to Replay left world cleanup pending and the title exited with a busy owner.
-Trace W7j before another live check. The one-minute capture had no confirmed
-center spikes. The device reported no audio underflows, but the final mixer
-report was absent. Check audible clipping, Buy Gear and Green Station separately.
-Sphere fog preparation and [geometry reuse and fence polling](knowledge/presentation/Frame%20pacing.md#windows-geometry-uploads-and-waits)
-have only offscreen coverage. The next authorized timing check should
-measure the 300 FPS target at 4K and compare cache traffic, fence waits
-and frame times over the same stretch of course.
+No further game launches authorized. The latest [Snow Jam quarter](knowledge/behavior/Host%20and%20installation%20fixes.md#windows-4k-pacing)
+used the 300 FPS limit and exited through the pause menu. No pipeline
+creation occurred in the race. The mixer reached full scale while the
+audio endpoint recorded no underruns. Audible clipping remains open.
+Closing during the earlier transition to Replay left world cleanup pending.
+Trace W7j and the separate out-of-date swapchain error on minimize.
+The next authorized check should compare [Windows presentation phases](knowledge/presentation/Frame%20pacing.md)
+on the same segment with the same limit. The latest changes have offline
+coverage only.
 
 ## Native installation
 

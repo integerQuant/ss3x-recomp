@@ -59,13 +59,29 @@ how many frames reached display scanout.
 For direct output above 60 FPS the [presenter](../../../src/platform/common/frame_present.c)
 now submits the GPU scaling and gamma pass before the frame clock wait.
 [Vulkan](../../../src/runtime/vulkan/present.c) resumes the same frozen
-image, viewport and output settings. It checks transfer completion before
-queueing presentation and waits for retirement before publishing. Cancellation
-settles pending work before returning the loan. CPU readback and separate
-display pacing keep their existing sequence. `NATIVE_FRAME_PACING` separates
-preparation, wait, lateness and finish time and records source dimensions.
-The offscreen check covers resource retirement. Window pacing, scanout and
-sustained 144 FPS still need owner verification.
+image, viewport and output settings. On Windows, immediate presentation
+of this early submission waits on the GPU semaphore for that image.
+The CPU can queue the present as soon as the frame clock admits it.
+Publication still requires the command fence and the presentation retirement
+fence. A timeout retains both the queued attempt and the image loan.
+Retry continues the outstanding waits. Cancellation settles pending work
+before returning the loan. CPU readback, repaint and separate display
+pacing retain their original order.
+
+At 120 Hz and above the [Windows frame clock](../../../src/platform/common/frame_clock.c)
+uses the waitable timer for the long part of a blocking wait and checks
+the monotonic counter during the final 700 microseconds. The deadline grid,
+missed deadlines, alarm receipts and audio timers are unchanged. This trades
+CPU time for tighter wakeups.
+
+`NATIVE_FRAME_PACING` reports preparation, wait, lateness and finish time.
+`NATIVE_PRESENT_PHASES` separates queue, trace, transfer and retirement
+costs for slow or sampled presentations. The Windows [trace writer](../../../src/platform/windows/frame_trace.c)
+batches formatted rows in two 256 KiB buffers. Producers wait if both are
+full. Normal shutdown drains and joins the writer. Unrelated diagnostics
+can appear before queued rows, so use monotonic timestamps for comparisons.
+The [Windows measurements](../behavior/Host%20and%20installation%20fixes.md#windows-4k-pacing)
+predate the queue and clock changes. Window timing still needs verification.
 
 ## Racing at a 400 FPS limit
 

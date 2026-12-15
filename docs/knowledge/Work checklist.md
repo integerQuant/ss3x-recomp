@@ -75,6 +75,7 @@ See [native installation](host/Native%20installation.md) for usage and evidence 
 - [x] W7i — Measure a [complete Snow Jam race](behavior/Host%20and%20installation%20fixes.md#windows-4k-pacing) and verify sphere fog preparation offscreen. Course timing after the change remains open.
 - [ ] W7j — Trace post-results window close through world parent retirement and source cleanup. The parent requested a retry, then cleanup reported a busy owner. Preserve ownership until retirement completes.
 - [x] W7k — Verify [geometry reuse, texture transitions and fence waits](presentation/Frame%20pacing.md#windows-geometry-uploads-and-waits) offscreen and check the 300 FPS preference, clock and poses. Measure sustained 4K performance under W7f.
+- [x] W7l — Compare the first quarter at the 300 FPS cap and verify [deadline pacing and trace delivery](behavior/Host%20and%20installation%20fixes.md#windows-4k-pacing) offline. Live validation of immediate presentation and retirement remains under W7f.
 - [ ] W8 — **Partial.** Qualify a clean Windows install, user flows and safe updates under the [release backlog](Port%20backlog.md#windows-release).
 - [x] W8a — Stage a [private media-free ZIP](host/Windows%20deployment.md#distribution), verify file digests and check the extracted importer and offline checker under Wine.
 - [x] W8b — Package the optional [diagnostics build](../build.md#windows-lifecycle-diagnostics). Verify its extracted manifest, offline device, executable hash and monitored run under Wine.

@@ -22,7 +22,7 @@ struct ssx3_vk_present {
  VkFormat format;VkImage images[IMAGE_LIMIT];VkSemaphore ready[IMAGE_LIMIT];
  VkFence retired[IMAGE_LIMIT],acquire;unsigned image_count,index;
  unsigned registered,acquiring,acquired,submitted,read,queued,finished,closing,quarantined,supports_readback;
- unsigned acquire_in_use,present_in_use;
+ unsigned acquire_in_use,present_in_use,queue_before_wait;
  unsigned attempt_policy; /* 0=no attempt, 1=defined, 2=first undefined. */
  VkResult acquire_retirement_result,present_retirement_result;
  unsigned has_acquire_retirement_result,has_present_retirement_result;
@@ -380,7 +380,7 @@ static enum ssx3_vk_status retire(ssx3_vk_present *p){
 }
 static void reset_attempt(ssx3_vk_present *p){
  p->acquiring=p->acquired=p->submitted=p->read=p->queued=p->finished=0;
- p->attempt_policy=0;p->image_loan=NULL;p->image_source=NULL;
+ p->queue_before_wait=0;p->attempt_policy=0;p->image_loan=NULL;p->image_source=NULL;
  p->acquire_in_use=p->present_in_use=0;p->has_acquire_retirement_result=p->has_present_retirement_result=0;
  memset(&p->effect,0,sizeof p->effect);p->effect.diagnostic_epoch=p->diagnostic_epoch;
 }
@@ -444,13 +444,18 @@ static enum ssx3_vk_status execute(ssx3_vk_present *p,const unsigned char *data,
   if(gpu){s=lower(p,ssx3_vk_present_draw_record(p->draw,p->command,image,p->images[p->index],p->layouts[p->index]?VK_IMAGE_LAYOUT_PRESENT_SRC_KHR:VK_IMAGE_LAYOUT_UNDEFINED,viewport,opaque,gamma!=NULL,gamma,scale),SSX3_VK_PRESENT_TRANSFER,"present draw record");if(s)goto done;}else record(p);
   s=command_submit(p,p->ready[p->index]);if(s)goto done;
   p->submitted=1;p->effect.submitted=1;p->effect.submission=p->command_submitted;
+#ifdef _WIN32
+  p->queue_before_wait=submit_only&&loan&&p->mode==SSX3_HOST_VIDEO_PRESENT_IMMEDIATE;
+#endif
  }else if(!gpu){
   unsigned same=1;const unsigned char *stored=p->upload.mapped;
   for(size_t i=0;i<n;i+=4){if(p->format==VK_FORMAT_B8G8R8A8_UNORM){same&=stored[i]==data[i+2]&&stored[i+1]==data[i+1]&&stored[i+2]==data[i]&&stored[i+3]==data[i+3];}else same&=!memcmp(stored+i,data+i,4);}
   if(!same){s=policy(p,SSX3_VK_ARGUMENT,SSX3_VK_PRESENT_UPLOAD,"pending input","retry bytes differ from frozen upload");goto done;}
  }
  if(submit_only)goto done;
- s=transfer_complete(p);if(s)goto done;
+ unsigned profiling=ssx3_frame_profile_enabled();
+ uint64_t started=profiling?ssx3_frame_profile_clock(CLOCK_MONOTONIC):0;
+ if(!p->queue_before_wait){s=transfer_complete(p);if(s)goto done;}
  if(!undefined&&!gpu){
   /* External core function gives fixtures the precise WSI-only readback seam. */
   s=lower(p,ssx3_vk_buffer_read(p->core,&p->readback,0,out,n),SSX3_VK_PRESENT_READBACK,"ssx3_vk_buffer_read");if(s)goto done;
@@ -460,17 +465,19 @@ static enum ssx3_vk_status execute(ssx3_vk_present *p,const unsigned char *data,
   if(memcmp(data,out,n)){s=policy(p,SSX3_VK_PIXELS,SSX3_VK_PRESENT_READBACK,"present readback equality","actual native transfer bytes differ from frozen input");goto done;}
   p->read=1;
  }
+ uint64_t before_queue=profiling?ssx3_frame_profile_clock(CLOCK_MONOTONIC):0;
+ uint64_t after_queue=before_queue,logged=before_queue;
  if(!p->queued){
   s=native(p,vkResetFences(p->core->device,1,&p->retired[p->index]),SSX3_VK_PRESENT_QUEUE,"vkResetFences present");if(s)goto done;
   VkSwapchainPresentFenceInfoEXT f={.sType=VK_STRUCTURE_TYPE_SWAPCHAIN_PRESENT_FENCE_INFO_EXT,.swapchainCount=1,.pFences=&p->retired[p->index]};
   VkPresentInfoKHR info={.sType=VK_STRUCTURE_TYPE_PRESENT_INFO_KHR,.pNext=&f,.waitSemaphoreCount=1,.pWaitSemaphores=&p->ready[p->index],.swapchainCount=1,.pSwapchains=&p->swapchain,.pImageIndices=&p->index};
   p->present_in_use=1;p->has_present_retirement_result=0;
-  unsigned profiling=ssx3_frame_profile_enabled();
   struct ssx3_frame_profile_stamp start={0},end={0};if(profiling)start=ssx3_frame_profile_now();
   VkResult r=vkQueuePresentKHR(p->core->queue,&info);
   if(profiling){end=ssx3_frame_profile_now();ssx3_frame_profile_log("NATIVE_PRESENT_TIMING context=%llu presenter=%p submission=%llu start_ns=%llu monotonic_ns=%llu wall_ns=%llu cpu_ns=%llu clock_valid=%u result=%d accepted=%u image_index=%u acquire_suboptimal=%u\n",
    (unsigned long long)p->core->owner_cookie,(void *)p,(unsigned long long)p->effect.submission,(unsigned long long)start.wall_ns,(unsigned long long)end.wall_ns,
    (unsigned long long)ssx3_frame_profile_delta(start.wall_ns,end.wall_ns),(unsigned long long)ssx3_frame_profile_delta(start.cpu_ns,end.cpu_ns),ssx3_frame_profile_valid(start,end),(int)r,(unsigned)(r==VK_SUCCESS||r==VK_SUBOPTIMAL_KHR),(unsigned)p->index,(unsigned)p->effect.suboptimal);}
+  if(profiling){after_queue=end.wall_ns;logged=ssx3_frame_profile_clock(CLOCK_MONOTONIC);}
   p->effect.present_invoked=1;p->effect.present_result=r;
   if(r==VK_SUCCESS||r==VK_SUBOPTIMAL_KHR||r==VK_ERROR_OUT_OF_DATE_KHR||r==VK_ERROR_SURFACE_LOST_KHR||r==VK_ERROR_FULL_SCREEN_EXCLUSIVE_MODE_LOST_EXT||r==VK_ERROR_PRESENT_TIMING_QUEUE_FULL_EXT){
    p->queued=1;p->acquired=0;p->present_pending[p->index]=1;
@@ -481,7 +488,20 @@ static enum ssx3_vk_status execute(ssx3_vk_present *p,const unsigned char *data,
    else if(r!=VK_ERROR_DEVICE_LOST)p->quarantined=1;
    s=native(p,r,SSX3_VK_PRESENT_QUEUE,"vkQueuePresentKHR");goto done;}
  }
+ if(p->queue_before_wait){s=transfer_complete(p);if(s)goto done;}
+ uint64_t before_retire=profiling?ssx3_frame_profile_clock(CLOCK_MONOTONIC):0;
  s=retire(p);if(s)goto done;
+ if(profiling){
+  uint64_t finished=ssx3_frame_profile_clock(CLOCK_MONOTONIC);
+  if(ssx3_frame_profile_delta(started,finished)>=1000000||!(p->effect.submission%240u))
+   ssx3_frame_profile_log("NATIVE_PRESENT_PHASES submission=%llu monotonic_ns=%llu overlap=%u before_queue_ns=%llu queue_ns=%llu log_ns=%llu after_queue_ns=%llu retire_ns=%llu\n",
+    (unsigned long long)p->effect.submission,(unsigned long long)finished,p->queue_before_wait,
+    (unsigned long long)ssx3_frame_profile_delta(started,before_queue),
+    (unsigned long long)ssx3_frame_profile_delta(before_queue,after_queue),
+    (unsigned long long)ssx3_frame_profile_delta(after_queue,logged),
+    (unsigned long long)ssx3_frame_profile_delta(logged,before_retire),
+    (unsigned long long)ssx3_frame_profile_delta(before_retire,finished));
+ }
  if(!p->effect.present_accepted){s=native(p,p->effect.present_result,SSX3_VK_PRESENT_QUEUE,"vkQueuePresentKHR rejected");goto done;}
  if(gpu){struct ssx3_vk_present_draw *old=p->current_draw;p->current_draw=p->draw;p->draw=old;}
  p->effect.stage=SSX3_VK_PRESENT_NONE;s=SSX3_VK_OK;

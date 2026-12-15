@@ -7,6 +7,9 @@
 #include "platform/common/time.h"
 #include <stdarg.h>
 #include <errno.h>
+#ifdef _WIN32
+#include "platform/windows/frame_trace.h"
+#endif
 struct ssx3_frame_profile_stamp {uint64_t wall_ns,cpu_ns;};
 static inline int ssx3_frame_profile_enabled(void)
 {
@@ -31,9 +34,8 @@ static inline unsigned ssx3_frame_profile_valid(struct ssx3_frame_profile_stamp 
 {return (start.wall_ns&&end.wall_ns>=start.wall_ns?1u:0u)|(start.cpu_ns&&end.cpu_ns>=start.cpu_ns?2u:0u);}
 static inline uint64_t ssx3_frame_profile_sum(uint64_t total,uint64_t value)
 {return UINT64_MAX-total<value?UINT64_MAX:total+value;}
-static inline void ssx3_frame_profile_log(const char *format,...)
+static inline void ssx3_frame_profile_write(const char *format,...)
 {
- if(!ssx3_frame_profile_enabled())return;
  int saved=errno;
  va_list args;
  va_start(args,format);
@@ -46,7 +48,9 @@ static inline void ssx3_frame_profile_log(const char *format,...)
  va_copy(copy,args);
  int n=vsnprintf(row,sizeof row,format,copy);
  va_end(copy);
- if(n>=0&&(size_t)n<sizeof row)fwrite(row,1,(size_t)n,stderr);
+ if(n>=0&&(size_t)n<sizeof row){
+  if(!ssx3_windows_frame_trace_append(row,(size_t)n))fwrite(row,1,(size_t)n,stderr);
+ }
  else vfprintf(stderr,format,args);
 #else
  vfprintf(stderr,format,args);
@@ -54,4 +58,5 @@ static inline void ssx3_frame_profile_log(const char *format,...)
  va_end(args);
  errno=saved;
 }
+#define ssx3_frame_profile_log(...) do { if(ssx3_frame_profile_enabled())ssx3_frame_profile_write(__VA_ARGS__); } while(0)
 #endif

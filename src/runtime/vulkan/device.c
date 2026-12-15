@@ -2,6 +2,7 @@
 #define _GNU_SOURCE
 #endif
 #include "platform/common/time.h"
+#include "platform/common/frame_profile.h"
 #include "runtime/vulkan/device.h"
 #include <stdatomic.h>
 #include <stdio.h>
@@ -108,7 +109,7 @@ enum ssx3_vk_status ssx3_vk_timing_begin(struct ssx3_vk_context *c,
   t->valid_bits=c->queue_timestamp_valid_bits;
   memcpy(&t->period_bits,&c->properties.limits.timestampPeriod,sizeof t->period_bits);
   if(!t->valid_bits||t->valid_bits>64){
-   fprintf(stderr,"NATIVE_GPU_TIMING_UNAVAILABLE stream=%u reason=timestamp_bits bits=%u\n",stream,t->valid_bits);
+   ssx3_frame_profile_write("NATIVE_GPU_TIMING_UNAVAILABLE stream=%u reason=timestamp_bits bits=%u\n",stream,t->valid_bits);
    return SSX3_VK_OK;
   }
  }
@@ -135,7 +136,7 @@ static uint64_t timing_sum(uint64_t total,uint64_t value)
 {return UINT64_MAX-total<value?UINT64_MAX:total+value;}
 static void timing_totals(struct ssx3_vk_context *c,struct ssx3_vk_timing *t,uint64_t now)
 {
- fprintf(stderr,"NATIVE_GPU_TIMING_TOTALS context=%llu stream=%u generation=%llu monotonic_ns=%llu samples=%llu total_ticks=%llu max_ticks=%llu period_f32_bits=%08x cpu_samples=%llu cpu_record_ns=%llu cpu_submit_ns=%llu cpu_wait_ns=%llu\n",
+ ssx3_frame_profile_write("NATIVE_GPU_TIMING_TOTALS context=%llu stream=%u generation=%llu monotonic_ns=%llu samples=%llu total_ticks=%llu max_ticks=%llu period_f32_bits=%08x cpu_samples=%llu cpu_record_ns=%llu cpu_submit_ns=%llu cpu_wait_ns=%llu\n",
   (unsigned long long)c->owner_cookie,t->stream,(unsigned long long)t->generation,(unsigned long long)now,(unsigned long long)t->samples,(unsigned long long)t->total_ticks,(unsigned long long)t->max_ticks,t->period_bits,
   (unsigned long long)t->cpu_samples,(unsigned long long)t->total_record_ns,(unsigned long long)t->total_submit_ns,(unsigned long long)t->total_wait_ns);
  t->last_report_ns=now;
@@ -150,11 +151,11 @@ enum ssx3_vk_status ssx3_vk_timing_retire(struct ssx3_vk_context *c,
  if(retirement!=VK_SUCCESS&&retirement!=VK_ERROR_DEVICE_LOST)return SSX3_VK_BUSY;
  t->pending=0;t->recorded=0;
  if(retirement!=VK_SUCCESS||c->device_lost){
-  fprintf(stderr,"NATIVE_GPU_TIMING_UNAVAILABLE stream=%u serial=%llu reason=device_loss\n",t->stream,(unsigned long long)t->serial);return SSX3_VK_OK;
+  ssx3_frame_profile_write("NATIVE_GPU_TIMING_UNAVAILABLE stream=%u serial=%llu reason=device_loss\n",t->stream,(unsigned long long)t->serial);return SSX3_VK_OK;
  }
  uint64_t values[4]={0};VkResult r=vkGetQueryPoolResults(c->device,t->pool,0,2,sizeof values,values,2*sizeof(uint64_t),VK_QUERY_RESULT_64_BIT|VK_QUERY_RESULT_WITH_AVAILABILITY_BIT);
  if(r!=VK_SUCCESS||!values[1]||!values[3]){
-  fprintf(stderr,"NATIVE_GPU_TIMING_UNAVAILABLE stream=%u serial=%llu result=%d availability=%llu/%llu\n",t->stream,(unsigned long long)t->serial,(int)r,(unsigned long long)values[1],(unsigned long long)values[3]);
+  ssx3_frame_profile_write("NATIVE_GPU_TIMING_UNAVAILABLE stream=%u serial=%llu result=%d availability=%llu/%llu\n",t->stream,(unsigned long long)t->serial,(int)r,(unsigned long long)values[1],(unsigned long long)values[3]);
   return r==VK_SUCCESS||r==VK_NOT_READY?SSX3_VK_OK:ssx3_vk_native_error(c,r,"vkGetQueryPoolResults/timing",NULL);
  }
  uint64_t mask=t->valid_bits==64?UINT64_MAX:(UINT64_C(1)<<t->valid_bits)-1;
@@ -172,7 +173,7 @@ enum ssx3_vk_status ssx3_vk_timing_retire(struct ssx3_vk_context *c,
  }
  if(now&&(!t->last_report_ns||(now>=t->last_report_ns&&now-t->last_report_ns>=UINT64_C(1000000000))))timing_totals(c,t,now);
  if(t->serial>8&&t->serial%120u&&t->wait_ns<UINT64_C(5000000)&&recording<UINT64_C(5000000)&&t->submit_ns<UINT64_C(5000000))return SSX3_VK_OK;
- fprintf(stderr,"NATIVE_GPU_TIMING context=%llu stream=%u generation=%llu serial=%llu monotonic_ns=%llu gpu_begin=%llu gpu_end=%llu gpu_ticks=%llu valid_bits=%u period_f32_bits=%08x cpu_record_ns=%llu cpu_submit_ns=%llu cpu_wait_ns=%llu cpu_clock_valid=%u\n",(unsigned long long)c->owner_cookie,t->stream,(unsigned long long)t->generation,(unsigned long long)t->serial,(unsigned long long)now,(unsigned long long)(values[0]&mask),(unsigned long long)(values[2]&mask),(unsigned long long)((values[2]-values[0])&mask),t->valid_bits,t->period_bits,(unsigned long long)recording,(unsigned long long)t->submit_ns,(unsigned long long)t->wait_ns,!t->clock_failed);
+ ssx3_frame_profile_write("NATIVE_GPU_TIMING context=%llu stream=%u generation=%llu serial=%llu monotonic_ns=%llu gpu_begin=%llu gpu_end=%llu gpu_ticks=%llu valid_bits=%u period_f32_bits=%08x cpu_record_ns=%llu cpu_submit_ns=%llu cpu_wait_ns=%llu cpu_clock_valid=%u\n",(unsigned long long)c->owner_cookie,t->stream,(unsigned long long)t->generation,(unsigned long long)t->serial,(unsigned long long)now,(unsigned long long)(values[0]&mask),(unsigned long long)(values[2]&mask),(unsigned long long)((values[2]-values[0])&mask),t->valid_bits,t->period_bits,(unsigned long long)recording,(unsigned long long)t->submit_ns,(unsigned long long)t->wait_ns,!t->clock_failed);
  return SSX3_VK_OK;
 }
 enum ssx3_vk_status ssx3_vk_timing_close(struct ssx3_vk_context *c,struct ssx3_vk_timing *t)
@@ -184,7 +185,7 @@ enum ssx3_vk_status ssx3_vk_timing_close(struct ssx3_vk_context *c,struct ssx3_v
  if(t->pool&&!c->device)return SSX3_VK_NOT_READY;
  if(t->pool){
   timing_totals(c,t,ssx3_vk_timing_clock(t));
-  fprintf(stderr,"NATIVE_GPU_TIMING_SUMMARY context=%llu stream=%u generation=%llu samples=%llu total_ticks=%llu max_ticks=%llu period_f32_bits=%08x\n",(unsigned long long)c->owner_cookie,t->stream,(unsigned long long)t->generation,(unsigned long long)t->samples,(unsigned long long)t->total_ticks,(unsigned long long)t->max_ticks,t->period_bits);
+  ssx3_frame_profile_write("NATIVE_GPU_TIMING_SUMMARY context=%llu stream=%u generation=%llu samples=%llu total_ticks=%llu max_ticks=%llu period_f32_bits=%08x\n",(unsigned long long)c->owner_cookie,t->stream,(unsigned long long)t->generation,(unsigned long long)t->samples,(unsigned long long)t->total_ticks,(unsigned long long)t->max_ticks,t->period_bits);
   vkDestroyQueryPool(c->device,t->pool,NULL);t->pool=VK_NULL_HANDLE;
  }
  memset(t,0,sizeof *t);return SSX3_VK_OK;

@@ -7,6 +7,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#ifdef _WIN32
+#include <xmmintrin.h>
+#endif
 #define NS UINT64_C(1000000000)
 struct ssx3_host_frame_clock {
     struct ssx3_host_frame_clock *next;
@@ -132,8 +135,26 @@ static ssx3_frame_clock_outcome frame_clock_admit(ssx3_host_frame_clock *p,ssx3_
     if(f.deadline_valid&&!blocking&&f.wait_started_ns<f.deadline_ns)
         return leave(p,result(SSX3_FRAME_CLOCK_BUSY));
     if(f.deadline_valid&&blocking){
-        int error=ssx3_host_sleep_until(&p->pacing,f.deadline_ns);
+        uint64_t alarm=f.deadline_ns;
+#ifdef _WIN32
+        if(p->period_whole<=NS/120&&alarm>f.wait_started_ns){
+            uint64_t remaining=alarm-f.wait_started_ns;
+            alarm-=remaining<700000?remaining:700000;
+        }
+#endif
+        int error=ssx3_host_sleep_until(&p->pacing,alarm);
         if(error)return leave(p,native_error(error));
+#ifdef _WIN32
+        if(alarm<f.deadline_ns){
+            uint64_t observed;
+            for(;;){
+                r=now(&observed);if(r.code)return leave(p,r);
+                if(observed<alarm)return leave(p,result(SSX3_FRAME_CLOCK_RANGE));
+                if(observed>=f.deadline_ns)break;
+                _mm_pause();
+            }
+        }
+#endif
         f.wait_called=1;
     }
     r=now(&f.wake_ns);if(r.code)return leave(p,r);
