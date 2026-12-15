@@ -70,7 +70,10 @@ void main() {
  }
  float fog_distance=patch_variant==4u?terrain.blend.x:clip.w;
  fog_factor=native_fog_factor(fog_distance,raster.fog_parameters,raster.fog_control);
- float reciprocal=native_gpu_reciprocal(clip.w);vec3 window;
- for(int i=0;i<3;i++)window[i]=native_gpu_add(native_gpu_mul(native_gpu_mul(clip[i],raster.viewport_scale[i]),reciprocal),raster.viewport_bias[i]);
- gl_Position=native_gpu_window_clip(window,clip.w,raster.target_extent);
+ float reciprocal=native_gpu_reciprocal(clip.w);vec3 window,scaled;
+ for(int i=0;i<3;i++) {
+  scaled[i]=native_gpu_mul(clip[i],raster.viewport_scale[i]);
+  window[i]=native_gpu_add(native_gpu_mul(scaled[i],reciprocal),raster.viewport_bias[i]);
+ }
+ gl_Position=native_gpu_geometry_clip(window,scaled,clip.w,raster.target_extent);
 }

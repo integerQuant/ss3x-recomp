@@ -17,13 +17,13 @@ struct ssx3_native_main_input_session {
 };
 static int on_main(struct ssx3_native_main_input_session *s)
 {return s&&pthread_equal(s->actor,pthread_self());}
-int ssx3_native_main_input_open(struct ssx3_native_main_input_session **out,ssx3_host_input *host,ssx3_host_input_sdl *sdl,SDL_Window *window,struct ssx3_host_menu_input *menu,uint32_t refresh,uint32_t duration,struct ssx3_native_controller_result *result)
+int ssx3_native_main_input_open(struct ssx3_native_main_input_session **out,ssx3_host_input *host,ssx3_host_input_sdl *sdl,SDL_Window *window,struct ssx3_host_menu_input *menu,struct ssx3_native_input_signal signal,uint32_t refresh,uint32_t duration,struct ssx3_native_controller_result *result)
 {
- if(!out||*out||!host||!sdl||!window||!result)return 0;memset(result,0,sizeof *result);
+ if(!out||*out||!host||!sdl||!window||!signal.notify||!result)return 0;memset(result,0,sizeof *result);
  struct ssx3_native_main_input_session *s=calloc(1,sizeof *s);if(!s){result->native_error=ENOMEM;return 0;}
  s->actor=pthread_self();s->host=host;s->window=window;s->menu=menu;s->window_id=SDL_GetWindowID(window);*out=s;
  if(!s->window_id||SDL_GetWindowFromID(s->window_id)!=window){result->native_error=EINVAL;return 0;}
- if(!ssx3_native_sdl_input_bridge_open(&s->bridge,host,sdl,&result->native_error))return 0;
+ if(!ssx3_native_sdl_input_bridge_open(&s->bridge,host,sdl,signal,&result->native_error))return 0;
  for(unsigned i=0;i<4;i++){if(!ssx3_native_controller_open(&s->controller[i],ssx3_native_sdl_input_bridge_owner(s->bridge),NULL,NULL,NULL,0,0,0,refresh,duration,result))return 0;
   if(!ssx3_native_controller_use_default(s->controller[i],i)){result->native_error=EINVAL;return 0;}}
  return 1;

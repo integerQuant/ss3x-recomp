@@ -227,7 +227,7 @@ static int window_pacing(void)
 {
  uint64_t slot,wake,before,after;
  if(ssx3_native_present_slot(0,&slot,&wake)!=EINVAL)return 0;
- const uint32_t rates[]={60,90,120,144,165,180,240,400};
+ const uint32_t rates[]={60,90,120,144,165,180,240,300,400};
  for(unsigned i=0;i<sizeof rates/sizeof rates[0];i++){
   uint32_t hz=rates[i];
   if(ssx3_native_fixed_clock_now(&before)||ssx3_native_present_slot(hz,&slot,&wake)||ssx3_native_fixed_clock_now(&after))return 0;
@@ -288,7 +288,7 @@ static int lens_timing(void)
  if(ssx3_native_occlusion_fraction(&slot,128)!=0.25f)return 0;
  slot.samples=129*81;if(ssx3_native_occlusion_fraction(&slot,128)!=1.0f)return 0;
  slot.samples=0;if(ssx3_native_occlusion_fraction(&slot,128)!=0.0f)return 0;
- const unsigned rates[]={60,90,120,144,165,180,240,400};
+ const unsigned rates[]={60,90,120,144,165,180,240,300,400};
  for(unsigned rate=0;rate<sizeof rates/sizeof rates[0];rate++){
   struct ssx3_lens_banks banks={.source={0,1}};
   unsigned updates=0,consumed=0,last=0;
@@ -363,6 +363,36 @@ static int sampled_views(void)
  end=views;end.camera[0].target_projection[0]=2;
  if(ssx3_game_view_snapshot_blend(&views,&end,basis,0.5f,&blended)!=ESTALE)return 0;
  if(ssx3_game_view_history_sample(&history,0,&sample)!=EAGAIN)return 0;
+ {
+  struct ssx3_game_view_history resume={0};
+  const uint64_t anchor=1000000000;
+  if(ssx3_game_view_history_publish_step(&resume,&views,90,90,basis))return 0;
+  if(ssx3_game_view_history_frame(&resume,1009000000,0,90,90,anchor,&sample)!=EAGAIN||
+     ssx3_game_view_history_frame(&resume,1016666667,1,91,90,anchor,&sample)!=EAGAIN||
+     ssx3_game_view_history_frame(&resume,1016666667,0,91,90,anchor+1,&sample)!=EAGAIN||
+     ssx3_game_view_history_frame(&resume,1016666667,0,92,90,anchor,&sample)!=EAGAIN||
+     ssx3_game_view_history_frame_rate(&resume,1016666667,0,60,61,60,anchor,&sample)!=EAGAIN)return 0;
+  if(ssx3_game_view_history_frame(&resume,1016666667,0,91,90,anchor,&sample)||
+     sample.source_ns!=anchor||sample.step!=90||fabsf(sample.alpha-0.25f)>1e-6f||
+     sample.views.count!=2||sample.views.camera[1].position[0]!=0)return 0;
+  struct ssx3_game_view_history later_camera=resume;
+  end=views;end.camera[1].position[0]=80;
+  if(ssx3_game_view_history_publish_step(&resume,&end,91,90,basis)||
+     ssx3_game_view_history_frame(&resume,1016666667,1,91,90,anchor,&sample)||
+     sample.step!=90||fabsf(sample.alpha-0.25f)>1e-6f||fabsf(sample.views.camera[1].position[0]-20)>1e-4f||
+     ssx3_game_view_history_frame(&resume,1027777778,0,92,90,anchor,&sample)||
+     sample.step!=90||fabsf(sample.alpha-0.75f)>1e-6f||fabsf(sample.views.camera[1].position[0]-60)>1e-4f||
+     ssx3_game_view_history_frame(&resume,1033333334,0,93,90,anchor,&sample)||
+     sample.step!=91||sample.alpha>1e-6f||sample.source_ns!=1011111112)return 0;
+  if(ssx3_game_view_history_publish_step(&later_camera,&end,92,90,basis)||
+     ssx3_game_view_history_frame(&later_camera,1016666667,0,91,90,anchor,&sample)!=EAGAIN||
+     ssx3_game_view_history_frame(&later_camera,1027777778,1,92,90,anchor,&sample)||
+     sample.step!=90||sample.source_ns!=anchor||fabsf(sample.alpha-0.75f)>1e-6f||
+     fabsf(sample.views.camera[1].position[0]-30)>1e-4f)return 0;
+  end.controller[1]++;
+  if(ssx3_game_view_history_publish_step(&resume,&end,92,90,basis)||resume.count!=1||
+     ssx3_game_view_history_frame(&resume,1027777778,0,92,90,anchor,&sample)!=EAGAIN)return 0;
+ }
  unsigned earlier=0,later=0;
  for(uint64_t frame=0;frame<=1800;frame++){
   uint64_t now=(frame*1000000000+179)/180;
@@ -403,7 +433,7 @@ static int sampled_views(void)
 }
 static int coupled_views(void)
 {
- const uint32_t rates[]={60,90,120,144,165,180,240,400};
+ const uint32_t rates[]={60,90,120,144,165,180,240,300,400};
  const uint64_t second=1000000000;
  const float basis[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
  for(uint32_t physics=60;physics<=90;physics+=30)for(unsigned r=0;r<sizeof rates/sizeof *rates;r++){
@@ -436,7 +466,7 @@ static int coupled_views(void)
 }
 static int sampled_view_rates(void)
 {
- const uint32_t rates[]={90,120,144,165,180,240,400};
+ const uint32_t rates[]={90,120,144,165,180,240,300,400};
  const uint64_t second=1000000000;
  const float basis[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
  for(uint32_t physics=60;physics<=90;physics+=30)for(unsigned r=0;r<sizeof rates/sizeof *rates;r++){
@@ -732,6 +762,17 @@ static int replay_trigger_views(struct ssx3_render_world *w,struct ssx3_game_vie
   if(ssx3_course_trigger_event_dispatch(&event,rider,game)||controller.last_added!=p->preferred_camera[0]||
      controller.algorithms->count!=1||controller.pending_algorithm||controller.replay_busy)goto done;
  }
+ struct ssx3_game_view_algorithm_node retiring={0};unsigned stage=0;
+ view.constructed=1;view.controller=&controller;view.selected_controller=2;
+ game->schedule.cameras.count=2;
+ controller.algorithms->retiring=&retiring;
+ int refused=ssx3_game_view_reset_active(&view,1,&stage)==EBUSY&&!stage&&
+  ssx3_game_view_reset_player(&view,0,1)==EBUSY&&
+  ssx3_game_view_retarget(&view,rider,1,&stage)==EBUSY&&!stage&&
+  ssx3_game_view_controller_reset(&controller,1)==EBUSY;
+ controller.algorithms->retiring=NULL;
+ if(!refused||game->schedule.cameras.count!=2)goto done;
+ if(ssx3_game_view_select_controller(&view,3)||game->schedule.cameras.count)goto done;
  ok=1;
 done:
  if(op.stage)ssx3_game_view_controller_replay_abort(&op,&finished);

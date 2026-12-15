@@ -9,7 +9,7 @@
 extern "C" {
 #endif
 #define SSX3_VK_WAIT_NS UINT64_C(5000000000)
-#define SSX3_VK_MEMORY_BUDGET UINT64_C(1073741824)
+#define SSX3_VK_MEMORY_BUDGET UINT64_C(2147483648)
 enum ssx3_vk_status {SSX3_VK_OK,SSX3_VK_ARGUMENT,SSX3_VK_PROFILE,
  SSX3_VK_LIMIT,SSX3_VK_NOMEM,SSX3_VK_SOFTWARE,SSX3_VK_ADAPTER,
  SSX3_VK_VERSION,SSX3_VK_EXTENSION,SSX3_VK_MEMORY,SSX3_VK_BUSY,
@@ -40,7 +40,20 @@ struct ssx3_vk_timing {
  uint64_t cpu_samples,total_record_ns,total_submit_ns,total_wait_ns,last_report_ns;
  uint32_t valid_bits,period_bits;unsigned stream,recorded,pending,clock_failed;
 };
+struct ssx3_vk_dynamic_draw {
+ PFN_vkCmdSetCullModeEXT CullMode;
+ PFN_vkCmdSetFrontFaceEXT FrontFace;
+ PFN_vkCmdSetDepthTestEnableEXT DepthTestEnable;
+ PFN_vkCmdSetDepthWriteEnableEXT DepthWriteEnable;
+ PFN_vkCmdSetDepthCompareOpEXT DepthCompareOp;
+ PFN_vkCmdSetStencilTestEnableEXT StencilTestEnable;
+ PFN_vkCmdSetStencilOpEXT StencilOp;
+ PFN_vkCmdSetColorBlendEnableEXT ColorBlendEnable;
+ PFN_vkCmdSetColorBlendEquationEXT ColorBlendEquation;
+ PFN_vkCmdSetColorWriteMaskEXT ColorWriteMask;
+};
 struct ssx3_vk_context {
+ struct ssx3_vk_dynamic_draw dynamic_draw;
  struct ssx3_vk_context *original_self;
  VkInstance instance;VkPhysicalDevice physical;VkDevice device;
  VkQueue queue;uint32_t queue_family,queue_timestamp_valid_bits;unsigned profiling_enabled;VkCommandPool command_pool;
@@ -67,6 +80,8 @@ struct ssx3_vk_context {
  VkResolveModeFlags depth_resolve_modes,stencil_resolve_modes;
  uint32_t msaa_mask;unsigned msaa_mask_known;
  struct ssx3_vk_runtime_pipeline_cache *runtime_caches;
+ unsigned fence_spin_us;
+ uint64_t fence_spin_ready,fence_spin_fallback;
  struct ssx3_vk_error error;
 };
 /* Partial handles remain owned on failure, including loader/native errors.

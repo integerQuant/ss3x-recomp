@@ -9,10 +9,26 @@
 #include <stdlib.h>
 #include <string.h>
 #include "platform/common/audio_host.h"
+#include "platform/common/frame_profile.h"
+#include <inttypes.h>
 #include "services/numeric/renderer_numeric.h"
 
 enum { BLOCK = 256, RATE = 48000, START = 1, STOP, CLOSE };
+/* The worker owns the open interval. Publish only under state and let a
+ * cursor/status reader do the I/O after dropping the lock. */
+struct audio_interval {
+    uint64_t begin_ns, end_ns, max_gap_ns, max_mix_ns, last_empty_ns, last_short_ns;
+    uint64_t blocks, idle, full_scale_samples, empty, short_blocks;
+    UINT32 min_padding, target, capacity;
+    unsigned padding_valid;
+};
+
 struct ssx3_native_audio_host {
+    int profiling;
+    unsigned worker_id;
+    LONG pending;
+    uint64_t last_fill_ns;
+    struct audio_interval interval, published;
     SRWLOCK control, state;
     HANDLE request, reply, worker;
     LONG command, result;
@@ -24,6 +40,42 @@ struct ssx3_native_audio_host {
     uint64_t epoch, origin, accepted, played, queued, read, write;
     int origin_valid, sampled, closing;
 };
+
+static void publish_interval(ssx3_native_audio_host *h, uint64_t now, int final)
+{
+    struct audio_interval *a = &h->interval;
+    if (!a->begin_ns || (!final && !a->empty && !a->short_blocks &&
+        ssx3_frame_profile_delta(a->begin_ns, now) < 250000000)) return;
+    if (InterlockedCompareExchange(&h->pending, 0, 0)) return;
+    a->end_ns = now;
+    h->published = *a;
+    *a = (struct audio_interval){0};
+    InterlockedExchange(&h->pending, 1);
+}
+
+static void drain_interval(ssx3_native_audio_host *h, int final)
+{
+    if (!h->profiling || (!final && (GetCurrentThreadId() == h->worker_id ||
+        !InterlockedCompareExchange(&h->pending, 0, 0)))) return;
+    AcquireSRWLockExclusive(&h->state);
+    if (!InterlockedExchange(&h->pending, 0)) {
+        ReleaseSRWLockExclusive(&h->state);
+        return;
+    }
+    struct audio_interval a = h->published;
+    uint64_t underflows = h->status.underflows, epoch = h->epoch;
+    int error = h->status.native_error;
+    ReleaseSRWLockExclusive(&h->state);
+    ssx3_frame_profile_log("NATIVE_WASAPI start_ns=%" PRIu64 " monotonic_ns=%" PRIu64
+        " blocks=%" PRIu64 " idle=%" PRIu64 " full_scale_samples=%" PRIu64
+        " empty=%" PRIu64 " short_blocks=%" PRIu64 " last_empty_ns=%" PRIu64
+        " last_short_ns=%" PRIu64 " max_gap_ns=%" PRIu64 " max_mix_ns=%" PRIu64
+        " padding_valid=%u min_padding=%u target=%u capacity=%u"
+        " read_epoch=%" PRIu64 " read_underflows=%" PRIu64 " read_error=%d\n",
+        a.begin_ns, a.end_ns, a.blocks, a.idle, a.full_scale_samples, a.empty, a.short_blocks,
+        a.last_empty_ns, a.last_short_ns, a.max_gap_ns, a.max_mix_ns, a.padding_valid,
+        a.min_padding, a.target, a.capacity, epoch, underflows, error);
+}
 
 struct output {
     IAudioClient *client;
@@ -182,12 +234,20 @@ static HRESULT submit(ssx3_native_audio_host *h, struct output *o)
     HRESULT hr = IAudioRenderClient_GetBuffer(o->render, BLOCK, &data);
     if (FAILED(hr)) return hr;
     size_t done = 0;
+    uint64_t start = h->profiling ? ssx3_frame_profile_clock(CLOCK_MONOTONIC) : 0;
     int result = h->render(h->owner, (int16_t *)data, BLOCK, &done);
+    uint64_t end = h->profiling ? ssx3_frame_profile_clock(CLOCK_MONOTONIC) : 0;
     if (done > BLOCK || (result == SSX3_NATIVE_RENDER_IDLE && done)) {
         h->abort(h->owner);
         IAudioRenderClient_ReleaseBuffer(o->render, 0, 0);
         fault(h, SSX3_NATIVE_HOST_INVALID);
         return E_FAIL;
+    }
+    unsigned rails = 0;
+    if (h->profiling && result == SSX3_NATIVE_RENDER_OK) {
+        const int16_t *pcm = (const int16_t *)data;
+        for (size_t i = 0; i < 2 * done; ++i)
+            rails += pcm[i] == INT16_MIN || pcm[i] == INT16_MAX;
     }
     if (done && done < BLOCK) memset(data + done * 4, 0, (BLOCK - done) * 4);
     hr = IAudioRenderClient_ReleaseBuffer(o->render, BLOCK, done ? 0 : AUDCLNT_BUFFERFLAGS_SILENT);
@@ -199,6 +259,18 @@ static HRESULT submit(ssx3_native_audio_host *h, struct output *o)
     o->written += BLOCK;
     AcquireSRWLockExclusive(&h->state);
     h->accepted += BLOCK;
+    if (h->profiling) {
+        struct audio_interval *a = &h->interval;
+        uint64_t mix = ssx3_frame_profile_delta(start, end);
+        if (mix > a->max_mix_ns) a->max_mix_ns = mix;
+        ++a->blocks;
+        a->idle += result == SSX3_NATIVE_RENDER_IDLE;
+        a->full_scale_samples += rails;
+        if (done < BLOCK && result == SSX3_NATIVE_RENDER_OK) {
+            ++a->short_blocks;
+            a->last_short_ns = end;
+        }
+    }
     if (done < BLOCK && result == SSX3_NATIVE_RENDER_OK && h->status.underflows != UINT64_MAX)
         ++h->status.underflows;
     ReleaseSRWLockExclusive(&h->state);
@@ -221,6 +293,24 @@ static HRESULT fill(ssx3_native_audio_host *h, struct output *o)
     HRESULT hr = IAudioClient_GetCurrentPadding(o->client, &padding);
     if (FAILED(hr)) return hr;
     if (padding > o->capacity || padding > o->written) return E_UNEXPECTED;
+    if (h->profiling) {
+        struct audio_interval *a = &h->interval;
+        uint64_t now = ssx3_frame_profile_clock(CLOCK_MONOTONIC);
+        if (!a->begin_ns) a->begin_ns = now;
+        a->target = o->target;
+        a->capacity = o->capacity;
+        if (o->started) {
+            uint64_t gap = ssx3_frame_profile_delta(h->last_fill_ns, now);
+            if (gap > a->max_gap_ns) a->max_gap_ns = gap;
+            if (!a->padding_valid || padding < a->min_padding) a->min_padding = padding;
+            a->padding_valid = 1;
+            if (!padding && o->written) {
+                ++a->empty;
+                a->last_empty_ns = now;
+            }
+        }
+        h->last_fill_ns = now;
+    }
     if (o->started && !padding && o->written) {
         AcquireSRWLockExclusive(&h->state);
         invalidate(h);
@@ -261,6 +351,7 @@ static HRESULT sample(ssx3_native_audio_host *h, struct output *o)
     h->write = o->written;
     h->read = o->written - padding;
     h->sampled = 1;
+    if (h->profiling) publish_interval(h, ssx3_frame_profile_clock(CLOCK_MONOTONIC), 0);
     ReleaseSRWLockExclusive(&h->state);
     return S_OK;
 }
@@ -434,6 +525,12 @@ static int response(ssx3_native_audio_host *h)
 
 static void dispose(ssx3_native_audio_host *h)
 {
+    /* The worker has joined. Flush both a waiting and a partial interval. */
+    if (h->profiling) {
+        drain_interval(h, 1);
+        publish_interval(h, ssx3_frame_profile_clock(CLOCK_MONOTONIC), 1);
+        drain_interval(h, 1);
+    }
     if (h->worker) CloseHandle(h->worker);
     if (h->request) CloseHandle(h->request);
     if (h->reply) CloseHandle(h->reply);
@@ -448,6 +545,7 @@ int ssx3_native_audio_host_create(ssx3_native_audio_host **out, ssx3_native_audi
     if (!h) return SSX3_NATIVE_HOST_NOMEM;
     InitializeSRWLock(&h->control);
     InitializeSRWLock(&h->state);
+    h->profiling = ssx3_frame_profile_enabled();
     h->render = render;
     h->commit = commit;
     h->abort = abort;
@@ -455,7 +553,7 @@ int ssx3_native_audio_host_create(ssx3_native_audio_host **out, ssx3_native_audi
     h->request = CreateEventW(NULL, FALSE, FALSE, NULL);
     h->reply = CreateEventW(NULL, FALSE, FALSE, NULL);
     if (h->request && h->reply)
-        h->worker = (HANDLE)_beginthreadex(NULL, 0, output_worker, h, 0, NULL);
+        h->worker = (HANDLE)_beginthreadex(NULL, 0, output_worker, h, 0, &h->worker_id);
     if (!h->worker) { dispose(h); return SSX3_NATIVE_HOST_DEVICE; }
     int result = response(h);
     if (result) {
@@ -518,6 +616,7 @@ int ssx3_native_audio_host_get_status(ssx3_native_audio_host *h, ssx3_native_aud
     AcquireSRWLockShared(&h->state);
     *out = h->status;
     ReleaseSRWLockShared(&h->state);
+    drain_interval(h, 0);
     return SSX3_NATIVE_HOST_OK;
 }
 
@@ -537,6 +636,7 @@ static int read_pair(ssx3_native_audio_host *h, enum reading what, uint64_t *fir
     else if (what == PLAYBACK) { *first = h->played; *second = h->queued; }
     else { *first = h->read; *second = h->write; }
     ReleaseSRWLockShared(&h->state);
+    drain_interval(h, 0);
     return result;
 }
 

@@ -58,7 +58,7 @@ int ssx3_equipment_pose_update(struct ssx3_equipment_pose *p,const struct ssx3_e
   if(order==SSX3_NUM_EQUAL||order==SSX3_NUM_GREATER)p->spin=sub(p->spin,360);
   if(!update_actor(a,r,a->target_transform,p->secondary,add(90,p->spin),320,245,1,error))return 0;
  }
- float target[4]={-110,394,in->target_z,1},eye[4]={-35,in->eye_y,in->eye_z,1};
+ float eye[4]={-110,394,in->eye_z,1},target[4]={-35,in->target_y,in->target_z,1};
  if(!ssx3_fe_camera_look_at(camera,r->owner->world,eye,target)){*error=ERANGE;return 0;}
  camera->projection[0]=mul(25,0x1.1df46ap-6f);return 1;
 }

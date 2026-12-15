@@ -1,6 +1,7 @@
 #define WIN32_LEAN_AND_MEAN
 #define SDL_MAIN_HANDLED
 #include "platform/windows/path.h"
+#include "platform/common/frame_profile.h"
 #include <SDL.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -19,7 +20,10 @@ int wmain(int argc, wchar_t **wide) {
     SDL_SetMainReady();
     SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS, "permonitorv2");
     SDL_SetHint(SDL_HINT_WINDOWS_DPI_SCALING, "0");
+    int tracing = ssx3_frame_profile_enabled() && ssx3_windows_frame_trace_start(stderr);
     status = ssx3_host_main(argc, argv);
+    if (tracing && !ssx3_windows_frame_trace_stop())
+      fprintf(stderr, "NATIVE_FRAME_TRACE_FAILURE\n");
   }
   for (int i = 0; i < argc; ++i) free(argv[i]);
   free(argv);

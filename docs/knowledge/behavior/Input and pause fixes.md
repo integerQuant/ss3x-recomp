@@ -2,6 +2,28 @@
 
 [Known behavior](../Known%20behavior.md)
 
+## Controller request wakeups
+
+The input timer holds the Replay lock while the main thread reads the
+controllers. The [SDL bridge](../../../src/game/input/sdl_input_bridge.c)
+posted an event for a queued request, but the title thread could be asleep
+on the graphics condition. Its 1 ms timeout could delay the sample and
+the next regular draw.
+
+After a successful post the bridge now signals the
+[graphics work queue](../../../src/game/startup/graphics.c) under its mutex.
+The work sequence covers a request arriving between the pump and sleep.
+Pending input still gets serviced when a direct image upload skips the
+usual window pump. The main thread retains device ownership and the timer
+publishes the actual result before acknowledging the step.
+
+The [queue check](../../../tests/native/input/test_input_delivery.c) covers
+cross-thread port lookup, a busy close and reuse without a game window.
+In the [Snow Jam quarter](Host%20and%20installation%20fixes.md#windows-4k-pacing)
+all 763 input waits ended on acknowledgment within 0.120 ms. Across 5,149
+capture requests the 95th percentile from queue to return was 0.520 ms.
+Eight took over 1 ms. The slowest two waited on a busy main thread.
+
 ## Player input
 
 The Original AI landing reader uses an unwritten marker flag when its actual

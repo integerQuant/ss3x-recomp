@@ -92,7 +92,10 @@ bindings retain their separate owner and birth checks.
 to nanoseconds using integer arithmetic. [Frame pacing](../../../src/platform/common/frame_clock.c)
 and alarms arm [one-shot timers](https://learn.microsoft.com/en-us/windows/win32/api/synchapi/nf-synchapi-setwaitabletimer)
 for the remaining interval, round up to 100 ns and recheck the deadline after
-wake. Early polls leave the receipt untouched. Windows retains a timer on close
+wake. A synchronous sleep whose deadline has already passed returns
+immediately after sampling the counter. The frame clock still checks the real
+wake time and accounts for missed deadlines. Explicit alarms retain the timer
+signal even when already due. Early polls leave the receipt untouched. Windows retains a timer on close
 failure. [Linux](../../../src/platform/linux/time.c) retains absolute
 sleeps and timerfd. Both use the same schedule, missed counts and pause epochs.
 

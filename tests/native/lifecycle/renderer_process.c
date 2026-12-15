@@ -1844,6 +1844,9 @@ int main(int argc,char **argv)
  if(argc==2&&!strcmp(argv[1],"--player-step-ownership-only")){
   check_player_step_cancellation();return 0;
  }
+ if(argc==2&&!strcmp(argv[1],"--ssaa-targets-only")){
+  check_ssaa_targets();fprintf(stderr,"NATIVE_SSAA_TARGETS_PASS 5120x2880 7680x4320\n");return 0;
+ }
  if(argc==2&&!strcmp(argv[1],"--render-versions-only")){
   check_render_versions();fprintf(stderr,"NATIVE_RENDER_VERSIONS_PASS offscreen_queries_prefix_replay_retirement\n");return 0;
  }

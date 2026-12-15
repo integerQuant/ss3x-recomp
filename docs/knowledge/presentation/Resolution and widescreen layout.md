@@ -46,13 +46,16 @@ the earlier 1×/2× choices. Loading viewport/readback and retained image versio
 use actual selected dimensions. Exposed sizes are at least the original 640×480;
 unsupported aspect/rate paths stay guarded.
 
-Checked source policy permits axes through 4096 and packed images through 64 MiB.
-The factory allows two bundles within 1 GiB logical GPU and 256 MiB readback
-quotas; actual allocation/device failures remain real failures. Title queue slots
-reserve 512 MiB for eight 64 MiB packed readbacks, with separate on-demand service
-scratch. Aggregate queue admission is bounded separately from its unchanged
-per-job ceiling. These are backing limits, not measured total RAM/VRAM consumption,
-a 2 GB reservation or a performance claim.
+The [render limits](../../../src/platform/common/render_limits.h) allow a base
+resolution up to 4096 per axis. Supersampling can use up to 8192 per axis
+and 128 MiB per packed image. The graphics factory checks both target bundles
+against 2 GiB of logical GPU storage and 1 GiB of readback charges. The Vulkan
+allocator independently checks 2 GiB of actual reservations across resources.
+Device capabilities and allocation failures still govern admission.
+
+Eight result slots share a 1 GiB arena. The producer writes the complete
+published range before readers can access it. Retirement clears that range.
+The loading service allocates separate scratch space on demand.
 
 Main and independent connected source reviews and optimized Debug production-title
 compilation passed. Cold saved-size replacement reached the finite 1080p route below.

@@ -149,6 +149,33 @@ int ssx3_grid_basic_handback(struct ssx3_grid_basic_actor *a,int commit)
  a->physics_receipt_count=a->physics_segments_active=0;
  return 0;
 }
+struct basic_merge {unsigned earlier,later;float start,end;};
+static int basic_segment_room(const struct ssx3_grid_basic_actor *a,struct basic_merge *merge)
+{
+ int e=ssx3_grid_basic_effects_admit(a);if(e)return e;
+ if(a->physics_crossing_due||a->physics_segment_count<16)return 0;
+ for(unsigned i=0;i<16;i++){
+  float x=a->physics_segments[i][0],y=a->physics_segments[i][1];
+  uint32_t bits;memcpy(&bits,&x,sizeof bits);
+  if(bits==UINT32_C(0x501502f9)||!isfinite(x)||!isfinite(y))continue;
+  for(unsigned j=i+1;j<16;j++){
+   float u=a->physics_segments[j][0],v=a->physics_segments[j][1];
+   memcpy(&bits,&u,sizeof bits);
+   if(bits==UINT32_C(0x501502f9)||!isfinite(u)||!isfinite(v))continue;
+   if(x<y&&u<v&&u<=y&&x<=v)*merge=(struct basic_merge){i,j,x<u?x:u,y>v?y:v};
+   else if(x>y&&u>v&&u>=y&&x>=v)*merge=(struct basic_merge){i,j,x>u?x:u,y<v?y:v};
+   else if(x==y&&u==v&&x==u)*merge=(struct basic_merge){i,j,u,v};
+   else continue;
+   return 0;
+  }
+ }
+ return EAGAIN;
+}
+int ssx3_grid_basic_physics_admit(const struct ssx3_grid_basic_actor *a)
+{
+ struct basic_merge merge;
+ return basic_segment_room(a,&merge);
+}
 int ssx3_grid_basic_physics_step(struct ssx3_grid_basic_actor *a,const struct ssx3_player_step_time *time)
 {
  if(!a||!a->base.actor.bound||a->base.actor.kind!=SSX3_GRID_ACTOR_BASIC||!a->base.object)return EINVAL;
@@ -156,9 +183,9 @@ int ssx3_grid_basic_physics_step(struct ssx3_grid_basic_actor *a,const struct ss
  struct ssx3_grid_actor_process *p=a->base.actor.process;
  if(time->rate==90&&(!p||p->physics_rate!=90||!p->physics_running))return EBUSY;
  if(a->base.update_failure)return a->base.update_failure;
- e=ssx3_grid_basic_effects_admit(a);if(e)return e;
+ struct basic_merge merge={0};
+ e=basic_segment_room(a,&merge);if(e)return e;
  if(a->physics_crossing_due)return 0;
- if(a->physics_segment_count>=16)return EAGAIN;
  unsigned cls=a->base.actor.source_class;if(cls<1||cls>3)return ENOTSUP;
  struct ssx3_grid_class4_actor *b=&a->base;struct ssx3_grid_basic_motion *m=&a->motion;
  basic_physics_start(a);a->physics_step_seen=1;
@@ -178,6 +205,13 @@ int ssx3_grid_basic_physics_step(struct ssx3_grid_basic_actor *a,const struct ss
  if(enabled){a->physics_script_due=1;
   if(!basic_at_endpoint(a)){float original=m->step;float scaled=ssx3_native_original_mul_f32(original,time->legacy_frames);
    float start=b->position_28;m->step=scaled;b->previous_30=start;ssx3_grid_basic_motion_step(m,&b->position_28,&b->previous_34);
+   if(a->physics_segment_count==16){
+    a->physics_segments[merge.later][0]=merge.start;
+    a->physics_segments[merge.later][1]=merge.end;
+    --a->physics_segment_count;
+    memmove(a->physics_segments+merge.earlier,a->physics_segments+merge.earlier+1,
+            (a->physics_segment_count-merge.earlier)*sizeof a->physics_segments[0]);
+   }
    a->physics_segments[a->physics_segment_count][0]=start;a->physics_segments[a->physics_segment_count][1]=b->previous_34;++a->physics_segment_count;
    if(memcmp(&m->step,&scaled,sizeof scaled))original=ssx3_native_original_negate_f32(original);m->step=original;}}
  b->actor.source_flags|=1u;b->position_2c=b->position_28;return 0;

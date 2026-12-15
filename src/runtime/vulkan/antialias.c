@@ -24,7 +24,7 @@ struct ssx3_vk_antialias {
  VkPipeline pipeline[3];
  VkImageLayout old_layout;
  uint32_t x,y,width,height;
- unsigned mode,registered,recording,submitted,finished,lut_initialized,lut_recorded;
+ unsigned mode,direct,registered,recording,submitted,finished,lut_initialized,lut_recorded;
  uint64_t attempt;
 };
 
@@ -55,7 +55,7 @@ static enum ssx3_vk_status image_open(struct ssx3_vk_antialias *a,struct ssx3_vk
 static enum ssx3_vk_status make_objects(struct ssx3_vk_antialias *a)
 {
  struct ssx3_vk_context *c=a->core;enum ssx3_vk_status s;
- s=image_open(a,&a->raw,a->width,a->height);if(s)return s;
+ if(!a->direct){s=image_open(a,&a->raw,a->width,a->height);if(s)return s;}
  s=image_open(a,&a->output,a->width,a->height);if(s)return s;
  if(a->mode==SSX3_VK_AA_SMAA){s=image_open(a,&a->edge,a->width,a->height);if(s)return s;s=image_open(a,&a->weight,a->width,a->height);if(s)return s;s=image_open(a,&a->area,AREATEX_WIDTH,AREATEX_HEIGHT);if(s)return s;s=image_open(a,&a->search,SEARCHTEX_WIDTH,SEARCHTEX_HEIGHT);if(s)return s;
   size_t area=(size_t)AREATEX_WIDTH*AREATEX_HEIGHT,search=(size_t)SEARCHTEX_WIDTH*SEARCHTEX_HEIGHT,n=(area+search)*4;
@@ -75,8 +75,6 @@ static enum ssx3_vk_status make_objects(struct ssx3_vk_antialias *a)
  VkDescriptorPoolSize size={VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,passes*3};VkDescriptorPoolCreateInfo pool={.sType=VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,.maxSets=passes,.poolSizeCount=1,.pPoolSizes=&size};VK_DO(c,vkCreateDescriptorPool(c->device,&pool,NULL,&a->pool),"aa descriptor pool");
  VkDescriptorSetLayout layouts[3]={a->descriptors,a->descriptors,a->descriptors};VkDescriptorSetAllocateInfo alloc={.sType=VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,.descriptorPool=a->pool,.descriptorSetCount=passes,.pSetLayouts=layouts};VK_DO(c,vkAllocateDescriptorSets(c->device,&alloc,a->sets),"aa descriptor sets");
  VkSamplerCreateInfo sampler={.sType=VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,.magFilter=VK_FILTER_LINEAR,.minFilter=VK_FILTER_LINEAR,.mipmapMode=VK_SAMPLER_MIPMAP_MODE_NEAREST,.addressModeU=VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,.addressModeV=VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,.addressModeW=VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,.maxLod=0};VK_DO(c,vkCreateSampler(c->device,&sampler,NULL,&a->sampler),"aa sampler");
- struct ssx3_vk_image *inputs[3][3]={{&a->raw,&a->raw,&a->raw},{&a->edge,&a->area,&a->search},{&a->raw,&a->weight,&a->raw}};
- for(unsigned i=0;i<passes;i++){VkDescriptorImageInfo infos[3];VkWriteDescriptorSet writes[3];for(unsigned j=0;j<3;j++){infos[j]=(VkDescriptorImageInfo){a->sampler,inputs[i][j]->view,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};writes[j]=(VkWriteDescriptorSet){.sType=VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,.dstSet=a->sets[i],.dstBinding=j,.descriptorCount=1,.descriptorType=VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,.pImageInfo=&infos[j]};}vkUpdateDescriptorSets(c->device,3,writes,0,NULL);}
  VkPushConstantRange push={.stageFlags=VK_SHADER_STAGE_FRAGMENT_BIT,.size=16};VkPipelineLayoutCreateInfo pl={.sType=VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,.setLayoutCount=1,.pSetLayouts=&a->descriptors,.pushConstantRangeCount=1,.pPushConstantRanges=&push};VK_DO(c,vkCreatePipelineLayout(c->device,&pl,NULL,&a->layout),"aa layout");
  VkShaderModuleCreateInfo sm={.sType=VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,.codeSize=sizeof ssx3_vk_native_present_vert_spv,.pCode=ssx3_vk_native_present_vert_spv};VK_DO(c,vkCreateShaderModule(c->device,&sm,NULL,&a->vertex),"aa vertex");
  const uint32_t *codes[3];size_t sizes[3];
@@ -106,6 +104,19 @@ static void lut_copy(struct ssx3_vk_antialias *a,struct ssx3_vk_image *image,VkD
  vkCmdCopyBufferToImage(cmd,a->lut.buffer,image->image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,1,&copy);
  barrier(cmd,image->image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,VK_ACCESS_TRANSFER_WRITE_BIT,VK_ACCESS_SHADER_READ_BIT);
 }
+static void bind_inputs(struct ssx3_vk_antialias *a,struct ssx3_vk_image *input)
+{
+ struct ssx3_vk_image *inputs[3][3]={{input,input,input},{&a->edge,&a->area,&a->search},{input,&a->weight,input}};
+ unsigned passes=a->mode==SSX3_VK_AA_SMAA?3:1;
+ VkDescriptorImageInfo infos[9];VkWriteDescriptorSet writes[9];
+ for(unsigned i=0;i<passes;i++)for(unsigned j=0;j<3;j++){
+  unsigned n=3*i+j;
+  infos[n]=(VkDescriptorImageInfo){a->sampler,inputs[i][j]->view,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+  writes[n]=(VkWriteDescriptorSet){.sType=VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,.dstSet=a->sets[i],.dstBinding=j,
+   .descriptorCount=1,.descriptorType=VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,.pImageInfo=&infos[n]};
+ }
+ vkUpdateDescriptorSets(a->core->device,3*passes,writes,0,NULL);
+}
 enum ssx3_vk_status ssx3_vk_antialias_begin(struct ssx3_vk_context *c,struct ssx3_vk_antialias **slot,struct ssx3_vk_image *source,enum ssx3_vk_antialias_mode mode,const uint32_t viewport[4])
 {
  if(source&&source->samples!=VK_SAMPLE_COUNT_1_BIT)return SSX3_VK_ARGUMENT;
@@ -120,32 +131,39 @@ enum ssx3_vk_status ssx3_vk_antialias_begin(struct ssx3_vk_context *c,struct ssx
     viewport[2]>limits->maxViewportDimensions[0]||viewport[3]>limits->maxViewportDimensions[1]||
     limits->viewportBoundsRange[0]>0.0f||(double)viewport[2]>(double)limits->viewportBoundsRange[1]||
     (double)viewport[3]>(double)limits->viewportBoundsRange[1])return SSX3_VK_LIMIT;
+ unsigned direct=(source->usage&VK_IMAGE_USAGE_SAMPLED_BIT)&&viewport[2]==source->width&&viewport[3]==source->height;
  enum ssx3_vk_status s;struct ssx3_vk_antialias *a=*slot;
  if(a){
   if(!owner(a)||a->core!=c||!a->finished||a->submitted||a->recording||a->attempt)return SSX3_VK_BUSY;
-  if(a->mode!=(unsigned)mode||a->width!=viewport[2]||a->height!=viewport[3]){s=ssx3_vk_antialias_close(slot);if(s)return s;a=NULL;}
+  if(a->direct!=direct||a->mode!=(unsigned)mode||a->width!=viewport[2]||a->height!=viewport[3]){s=ssx3_vk_antialias_close(slot);if(s)return s;a=NULL;}
  }
  if(!a){
   uint32_t mask=0;s=ssx3_vk_antialias_capabilities(c,&mask);if(s)return s;if(!(mask&(1u<<mode)))return SSX3_VK_PROFILE;
   s=ssx3_vk_child_open(c);if(s)return s;
   a=calloc(1,sizeof *a);if(!a){ssx3_vk_child_close(c);return SSX3_VK_NOMEM;}
-  a->slot=slot;*slot=a;a->core=c;a->registered=1;a->mode=mode;a->width=viewport[2];a->height=viewport[3];
+  a->slot=slot;*slot=a;a->core=c;a->registered=1;a->direct=direct;a->mode=mode;a->width=viewport[2];a->height=viewport[3];
   s=make_objects(a);if(s)return s;
  }
+ bind_inputs(a,direct?source:&a->raw);
  a->source=source;a->old_layout=source->layout;a->x=viewport[0];a->y=viewport[1];
  s=ssx3_vk_command_begin(c);if(s){a->source=NULL;return s;}a->finished=0;a->recording=1;
  VkCommandBuffer cmd=c->command;
- barrier(cmd,source->image,a->old_layout,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_ACCESS_MEMORY_READ_BIT|VK_ACCESS_MEMORY_WRITE_BIT,VK_ACCESS_TRANSFER_READ_BIT);
- barrier(cmd,a->raw.image,VK_IMAGE_LAYOUT_UNDEFINED,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT,0,VK_ACCESS_TRANSFER_WRITE_BIT);
+ VkImageLayout read_layout=direct?VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL:VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+ VkPipelineStageFlags read_stage=direct?VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT:VK_PIPELINE_STAGE_TRANSFER_BIT;
+ VkAccessFlags read_access=direct?VK_ACCESS_SHADER_READ_BIT:VK_ACCESS_TRANSFER_READ_BIT;
+ barrier(cmd,source->image,a->old_layout,read_layout,VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,read_stage,VK_ACCESS_MEMORY_READ_BIT|VK_ACCESS_MEMORY_WRITE_BIT,read_access);
  VkImageCopy copy={.srcSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1},.srcOffset={(int32_t)a->x,(int32_t)a->y,0},.dstSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1},.extent={a->width,a->height,1}};
- vkCmdCopyImage(cmd,source->image,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,a->raw.image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,1,&copy);
- barrier(cmd,a->raw.image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,VK_ACCESS_TRANSFER_WRITE_BIT,VK_ACCESS_SHADER_READ_BIT);
+ if(!direct){
+  barrier(cmd,a->raw.image,VK_IMAGE_LAYOUT_UNDEFINED,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT,0,VK_ACCESS_TRANSFER_WRITE_BIT);
+  vkCmdCopyImage(cmd,source->image,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,a->raw.image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,1,&copy);
+  barrier(cmd,a->raw.image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,VK_ACCESS_TRANSFER_WRITE_BIT,VK_ACCESS_SHADER_READ_BIT);
+ }
  a->lut_recorded=mode==SSX3_VK_AA_SMAA&&!a->lut_initialized;
  if(a->lut_recorded){VkBufferMemoryBarrier b={.sType=VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER,.srcAccessMask=VK_ACCESS_HOST_WRITE_BIT,.dstAccessMask=VK_ACCESS_TRANSFER_READ_BIT,.srcQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED,.dstQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED,.buffer=a->lut.buffer,.size=VK_WHOLE_SIZE};vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_HOST_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT,0,0,NULL,1,&b,0,NULL);lut_copy(a,&a->area,0);lut_copy(a,&a->search,(VkDeviceSize)AREATEX_WIDTH*AREATEX_HEIGHT*4);}
  unsigned passes=mode==SSX3_VK_AA_SMAA?3:1;float metrics[4]={1.0f/(float)a->width,1.0f/(float)a->height,(float)a->width,(float)a->height};VkClearValue clear={0};
  for(unsigned i=0;i<passes;i++){VkRenderPassBeginInfo begin={.sType=VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO,.renderPass=a->pass,.framebuffer=a->framebuffer[i],.renderArea={{0,0},{a->width,a->height}},.clearValueCount=1,.pClearValues=&clear};vkCmdBeginRenderPass(cmd,&begin,VK_SUBPASS_CONTENTS_INLINE);vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,a->pipeline[i]);vkCmdBindDescriptorSets(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,a->layout,0,1,&a->sets[i],0,NULL);vkCmdPushConstants(cmd,a->layout,VK_SHADER_STAGE_FRAGMENT_BIT,0,sizeof metrics,metrics);vkCmdDraw(cmd,3,1,0,0);vkCmdEndRenderPass(cmd);}
  barrier(cmd,a->output.image,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,VK_ACCESS_TRANSFER_READ_BIT);
- barrier(cmd,source->image,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_ACCESS_TRANSFER_READ_BIT,VK_ACCESS_TRANSFER_WRITE_BIT);
+ barrier(cmd,source->image,read_layout,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,read_stage,VK_PIPELINE_STAGE_TRANSFER_BIT,read_access,VK_ACCESS_TRANSFER_WRITE_BIT);
  copy.srcOffset=(VkOffset3D){0,0,0};copy.dstOffset=(VkOffset3D){(int32_t)a->x,(int32_t)a->y,0};vkCmdCopyImage(cmd,a->output.image,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,source->image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,1,&copy);
  barrier(cmd,source->image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,a->old_layout,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,VK_ACCESS_TRANSFER_WRITE_BIT,VK_ACCESS_MEMORY_READ_BIT|VK_ACCESS_MEMORY_WRITE_BIT);
  uint64_t before=c->attempted;s=ssx3_vk_command_submit(c,0,NULL,NULL,0,NULL);if(c->attempted!=before){a->attempt=c->attempted;if(c->submission_in_use)source->layout_known=0;}a->recording=c->command_state==SSX3_VK_RECORDING||c->command_state==SSX3_VK_EXECUTABLE;

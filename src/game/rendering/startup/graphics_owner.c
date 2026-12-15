@@ -89,7 +89,7 @@ int ssx3_renderer_clear(struct ssx3_renderer *r,const uint8_t rgba[4],float dept
 static int frame_present_run(struct ssx3_renderer *r,ssx3_native_graphics_receipt *profile_receipt)
 {
     struct ssx3_graphics *g=r->graphics;
-    if(g->failed||g->present_active||g->display_reset_active||g->draw_active||g->clear_active||g->aa_active||g->aa_source_hold)return 0;
+    if(g->failed||g->present_active||g->display_reset_active||g->draw_active||g->clear_active||g->aa_active)return 0;
     if(!ssx3_graphics_flush(g))return 0;
     if(ssx3_startup_native_graphics_bind_targets(g->producer,r,ssx3_renderer_live_targets))return 0;
     g->live_targets_context=r;
@@ -132,21 +132,16 @@ static int image_call(struct ssx3_graphics *g, struct ssx3_native_image_call *ca
 }
 int ssx3_graphics_antialias(struct ssx3_graphics *g,unsigned mode,unsigned index,const uint32_t viewport[4])
 {
- if(!g||!viewport||(mode!=1&&mode!=2)||index>=2||g->failed||g->aa_active||g->aa_source_hold||g->draw_active||g->clear_active||!g->color_target)return 0;
+ if(!g||!viewport||(mode!=1&&mode!=2)||index>=2||g->failed||g->aa_active||g->draw_active||g->clear_active||!g->color_target)return 0;
  if(!ssx3_graphics_flush(g))return 0;
- g->aa_source_hold=g->color_target;if(!retain_surface(g,&g->aa_source_hold))return 0;
- struct ssx3_native_image_call q={.operation=SSX3_IMAGE_AA_BEGIN,.color_surface=g->aa_source_hold,.aa_mode=mode,.aa_index=index};memcpy(q.aa_viewport,viewport,sizeof q.aa_viewport);
+ struct ssx3_native_image_call q={.operation=SSX3_IMAGE_AA_BEGIN,.color_surface=g->color_target,.aa_mode=mode,.aa_index=index};memcpy(q.aa_viewport,viewport,sizeof q.aa_viewport);
  for(;;){
   ssx3_native_graphics_outcome outcome=ssx3_startup_native_graphics_image_call(g->producer,&q);
   if(outcome.code==SSX3_NATIVE_GRAPHICS_OK){g->aa_active=q.aa_active;g->aa_cached=q.aa_cached;}
   else g->aa_active=1;
   if(outcome.code==SSX3_NATIVE_GRAPHICS_OK&&q.status==SSX3_VK_TIMEOUT&&g->aa_active){q.operation=SSX3_IMAGE_AA_FINISH;continue;}
-  if(outcome.code==SSX3_NATIVE_GRAPHICS_OK&&q.status==SSX3_VK_OK&&!g->aa_active){
-   if(!ssx3_surface_release(g,&g->aa_source_hold))return 0;
-   return 1;
-  }
+  if(outcome.code==SSX3_NATIVE_GRAPHICS_OK&&q.status==SSX3_VK_OK&&!g->aa_active)return 1;
   if(!g->failed){g->failed=1;g->first_failure=outcome;g->first_image_failure=q.native_error;if(!outcome.code&&!q.status)g->first_failure.code=SSX3_NATIVE_GRAPHICS_STATE;}
-  if(!g->aa_active&&g->aa_source_hold)ssx3_surface_release(g,&g->aa_source_hold);
   return 0;
  }
 }
@@ -158,7 +153,6 @@ int ssx3_graphics_antialias_dispose(struct ssx3_graphics *g)
   int ok=image_call(g,&q);g->aa_active=q.aa_active;g->aa_cached=q.aa_cached;
   if(!ok||g->aa_active||g->aa_cached)return 0;
  }
- if(g->aa_source_hold&&!ssx3_surface_release(g,&g->aa_source_hold))return 0;
  return 1;
 }
 int ssx3_graphics_copy_color(struct ssx3_graphics *g,struct ssx3_native_surface *source,struct ssx3_native_surface *destination)
@@ -656,7 +650,7 @@ static int queue_draw(struct ssx3_graphics *g,const struct ssx3_vk_runtime_draw_
 {
  if(!g||g->failed||g->packet_flushing)return 0;
  if(g->packet_active&&!ssx3_graphics_flush(g))return 0;
- if(g->aa_active||g->aa_source_hold||g->draw_active||g->packet_active||!g->color_target||!request||!inputs||inputs->count>3||request->measure_visibility!=(visibility!=NULL)||request->source_readback||(visibility&&inputs->count)){
+ if(g->aa_active||g->draw_active||g->packet_active||!g->color_target||!request||!inputs||inputs->count>3||request->measure_visibility!=(visibility!=NULL)||request->source_readback||(visibility&&inputs->count)){
   return reject_draw(g,0);
  }
  struct ssx3_native_texture *sampled[3]={NULL,NULL,NULL};

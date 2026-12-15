@@ -38,6 +38,36 @@ and CPU sampling add overhead. Main/independent source reviews, nine isolated
 parser/plot boundary cases, production-title compilation and the real capture
 below passed. Exact GPU-command-to-content-frame identity remains open.
 
+## Windows audio and display traces
+
+The same time-series switch enables these observations during a normal title run.
+Resource samples alone cannot recover them afterward. The analyzer exports
+separate CSV files on the monotonic clock and lists row counts in the summary.
+
+- [WASAPI](../../../src/platform/windows/audio_wasapi.c) records the maximum
+  interval between fill calls and maximum mixer time in nanoseconds.
+  Minimum padding, target and capacity count stereo frames at 48 kHz.
+  `empty` counts empty running queues, `short_blocks` counts accepted active
+  renders with fewer than 256 frames, and `idle` counts intentional silence.
+  Full-scale sample counts alone cannot establish audible clipping.
+  Readers drain published intervals outside the state lock. They normally
+  span about 250 ms, publish early after an underrun and can extend if
+  readers stall. The last event times help correlate stalls. Stopping the
+  process without disposal can lose the final interval. Sum interval counts
+  only. The read-time counters are cumulative within a device lifetime.
+- [Display changes](../../../src/platform/common/frame_present.c) record one
+  attempt per call, including retries and recovery. The operations mask
+  identifies Vulkan close (1), SDL mode issue (2) and Vulkan open (4).
+  Their durations are nested in the call. The target can still reflect the
+  previous request on an early refusal. Drawable size is the committed size.
+  [Render choices](../../../src/game/rendering/display/fe_video_settings.c)
+  include the requested base size, scale per axis, capability mask, limits
+  and result of extent validation for candidates reaching that check.
+- Frame pacing includes wait time and missed deadlines. Vulkan present rows
+  include the acquired swapchain image index and suboptimal acquisition flag.
+  A reused index is normal. Neither timestamps nor indices establish pixel
+  corruption or capture what was visible on the monitor.
+
 ## Metro City performance evidence
 
 A controlled capture through 98.8% course progress confirms the first slowdown's

@@ -23,9 +23,12 @@ void main() {
  vec4 position=vec4(p,1.0), transformed, clip;
  for(int i=0;i<4;i++)transformed[i]=native_gpu_dot(position,mesh.palette_rows[row+i]);
  for(int i=0;i<4;i++)clip[i]=native_gpu_dot(transformed,mesh.final_transform[i]);
- float reciprocal=native_gpu_reciprocal(clip.w);vec3 window;
- for(int i=0;i<3;i++)window[i]=native_gpu_add(native_gpu_mul(native_gpu_mul(clip[i],mesh.viewport_scale[i]),reciprocal),mesh.viewport_bias[i]);
+ float reciprocal=native_gpu_reciprocal(clip.w);vec3 window,scaled;
+ for(int i=0;i<3;i++) {
+  scaled[i]=native_gpu_mul(clip[i],mesh.viewport_scale[i]);
+  window[i]=native_gpu_add(native_gpu_mul(scaled[i],reciprocal),mesh.viewport_bias[i]);
+ }
  primary=mesh.color_rgba;
  for(int i=0;i<4;i++)primary[i]=isnan(primary[i])?1.0:clamp(primary[i],0.0,1.0);
- gl_Position=native_gpu_window_clip(window,clip.w,raster.target_extent);
+ gl_Position=native_gpu_geometry_clip(window,scaled,clip.w,raster.target_extent);
 }

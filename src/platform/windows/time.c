@@ -68,15 +68,19 @@ int ssx3_host_timer_open(ssx3_host_timer *timer)
     return 0;
 }
 
+static int arm_delay(ssx3_host_timer *timer, uint64_t delta)
+{
+    LARGE_INTEGER due;
+    due.QuadPart = delta ? -(LONGLONG)(1 + (delta - 1) / 100) : 0;
+    return SetWaitableTimer(timer->handle, &due, 0, NULL, NULL, FALSE) ? 0 : timer_error();
+}
+
 int ssx3_host_timer_arm(ssx3_host_timer *timer, uint64_t deadline)
 {
     uint64_t now;
     int error = performance_time(&now, 0);
     if (error) return error;
-    uint64_t delta = deadline > now ? deadline - now : 0;
-    LARGE_INTEGER due;
-    due.QuadPart = delta ? -(LONGLONG)(1 + (delta - 1) / 100) : 0;
-    return SetWaitableTimer(timer->handle, &due, 0, NULL, NULL, FALSE) ? 0 : timer_error();
+    return arm_delay(timer, deadline > now ? deadline - now : 0);
 }
 
 int ssx3_host_timer_read(ssx3_host_timer *timer, uint64_t deadline, int blocking, uint64_t *count)
@@ -113,7 +117,13 @@ int ssx3_host_sleep_until(ssx3_host_timer *timer, uint64_t deadline)
 {
     int error = timer->open ? 0 : ssx3_host_timer_open(timer);
     if (error) return error;
-    error = ssx3_host_timer_arm(timer, deadline);
+    /* A synchronous sleep has no alarm receipt to deliver. Arming an
+     * expired waitable timer still makes the scheduler wake this thread. */
+    uint64_t now;
+    error = performance_time(&now, 0);
+    if (error) return error;
+    if (now >= deadline) return 0;
+    error = arm_delay(timer, deadline - now);
     if (error) return error;
     uint64_t count = 0;
     error = ssx3_host_timer_read(timer, deadline, 1, &count);

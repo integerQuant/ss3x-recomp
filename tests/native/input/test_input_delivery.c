@@ -4,6 +4,8 @@
 #include "scripts/actions/codegen.h"
 #include <stdio.h>
 #include "input/sdl_input_queue.h"
+#include "input/sdl_input_bridge.h"
+#include "platform/common/condition.h"
 #include <SDL.h>
 #include "frontend/ui/input.h"
 #include "input/control_snapshot.h"
@@ -15,6 +17,67 @@
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
+#define INPUT_CHECK(x) do {if(!(x)){fprintf(stderr,"NATIVE_INPUT_SIGNAL_FAILURE line=%d: %s\n",__LINE__,#x);exit(1);}}while(0)
+struct input_wake_check {
+ pthread_mutex_t lock;pthread_cond_t changed;
+ struct ssx3_native_input_owner *owner;
+ unsigned sequence;
+};
+static void input_wake_post(void *context)
+{
+ struct input_wake_check *w=context;
+ INPUT_CHECK(!pthread_mutex_lock(&w->lock));
+ ++w->sequence;
+ INPUT_CHECK(!pthread_cond_broadcast(&w->changed));
+ INPUT_CHECK(!pthread_mutex_unlock(&w->lock));
+}
+static void *input_wake_lookup(void *context)
+{
+ struct input_wake_check *w=context;
+ for(unsigned i=0;i<16;i++){
+  ssx3_host_input_selection selection={0};int present=0,error=0;
+  INPUT_CHECK(ssx3_native_input_owner_resolve_port(w->owner,i%4,&selection,&present,&error)==SSX3_HOST_INPUT_OK&&!error);
+ }
+ return NULL;
+}
+static void check_input_wake(void)
+{
+ ssx3_host_input_sdl *backend=NULL;ssx3_host_input *host=NULL;
+ ssx3_host_input_sdl_config config={SSX3_HOST_INPUT_SDL_CONTROLLER,100};
+ ssx3_host_input_callbacks callbacks;ssx3_host_input_config settings={4,0};
+ INPUT_CHECK(!ssx3_host_input_sdl_create(&backend,&config));
+ INPUT_CHECK(!ssx3_host_input_sdl_callbacks(backend,&callbacks));
+ INPUT_CHECK(!ssx3_host_input_init(&host,&settings,&callbacks));
+ for(unsigned pass=0;pass<2;pass++){
+  struct input_wake_check w={0};struct ssx3_native_sdl_input_bridge *bridge=NULL;
+  struct ssx3_native_input_signal signal={input_wake_post,&w};
+  int error=0;pthread_t worker;
+  INPUT_CHECK(!pthread_mutex_init(&w.lock,NULL)&&!ssx3_host_condition_init(&w.changed));
+  INPUT_CHECK(ssx3_native_sdl_input_bridge_open(&bridge,host,backend,signal,&error));
+  w.owner=ssx3_native_sdl_input_bridge_owner(bridge);
+  Uint32 type=ssx3_native_sdl_input_bridge_event_type(bridge);
+  INPUT_CHECK(!pthread_mutex_lock(&w.lock));
+  INPUT_CHECK(!pthread_create(&worker,NULL,input_wake_lookup,&w));
+  for(unsigned i=0;i<16;i++){
+   struct timespec deadline;
+   INPUT_CHECK(!ssx3_host_monotonic(&deadline));deadline.tv_sec+=2;
+   while(w.sequence==i)INPUT_CHECK(!ssx3_host_condition_wait_until(&w.changed,&w.lock,&deadline));
+   INPUT_CHECK(w.sequence==i+1&&SDL_HasEvent(type));
+   INPUT_CHECK(!pthread_mutex_unlock(&w.lock));
+   if(!i)INPUT_CHECK(!ssx3_native_sdl_input_bridge_close(&bridge,&error)&&error==EBUSY&&bridge);
+   struct ssx3_native_controller_result result={0};
+   INPUT_CHECK(ssx3_native_sdl_input_bridge_pump(bridge,NULL,0,&result));
+   INPUT_CHECK(!pthread_mutex_lock(&w.lock));
+  }
+  INPUT_CHECK(!pthread_mutex_unlock(&w.lock));
+  INPUT_CHECK(!pthread_join(worker,NULL)&&ssx3_native_input_owner_idle(w.owner));
+  INPUT_CHECK(!SDL_HasEvent(type)&&ssx3_native_sdl_input_bridge_close(&bridge,&error)&&!bridge);
+  INPUT_CHECK(!pthread_cond_destroy(&w.changed)&&!pthread_mutex_destroy(&w.lock));
+ }
+ INPUT_CHECK(!ssx3_host_input_destroy(&host)&&!ssx3_host_input_sdl_destroy(&backend));
+ fprintf(stderr,"NATIVE_INPUT_SIGNAL_PASS 32_port_lookups_busy_close_and_reopen\n");
+}
+#undef INPUT_CHECK
 int ssx3_test_input_notifications(void)
 {
  if(SDL_InitSubSystem(SDL_INIT_EVENTS))return 0;
@@ -54,7 +117,7 @@ int ssx3_test_input_notifications(void)
  if(SDL_PeepEvents(events,256,SDL_GETEVENT,SDL_FIRSTEVENT,SDL_LASTEVENT)!=8)goto done;
  for(unsigned i=0;i<7;i++)if(events[i].type!=preserve[i].type)goto done;
  if(events[1].window.event!=SDL_WINDOWEVENT_CLOSE||events[5].motion.windowID!=7||events[7].type!=type)goto done;
- ok=1;
+ check_input_wake();ok=1;
 done:
  SDL_QuitSubSystem(SDL_INIT_EVENTS);return ok;
 }

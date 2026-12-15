@@ -38,7 +38,7 @@
 #include <math.h>
 #include <string.h>
 
-static int basic_activation(unsigned cls)
+static int basic_activation(unsigned cls,unsigned steps)
 {
  struct ssx3_grid_basic_actor one={0};
  struct ssx3_grid_basic_class2 two={.remaining=6.0f};
@@ -52,7 +52,7 @@ static int basic_activation(unsigned cls)
  struct ssx3_wscript_process script={0};
  a->base.actor.kind=SSX3_GRID_ACTOR_BASIC;a->base.actor.source_class=cls;a->base.actor.bound=1;
  a->base.actor.basic=a;a->base.actor.bucket=1;a->base.actor.process=&actors;a->base.object=&object;a->base.script=&script;
- a->motion=(struct ssx3_grid_basic_motion){.enabled=1,.step=3.0f,.upper=20.0f};
+ a->motion=(struct ssx3_grid_basic_motion){.enabled=1,.step=3.0f,.upper=steps>2?200.0f:20.0f};
  int alive=0;struct ssx3_player_step_time time;
  if(ssx3_player_step_time_init(&time,90)||ssx3_grid_actor_physics_legacy_admit(&actors,&actors)||
     ssx3_grid_basic_update_effects(a,&alive)||!alive||a->physics_step_seen||a->physics_script_due||
@@ -65,6 +65,22 @@ static int basic_activation(unsigned cls)
  if(cls==3){
   if(!a->physics_crossing_due||!three.finished||three.active||three.progress!=1.0f||a->base.position_28!=0.0f)return 0;
  }else if(a->physics_segment_count!=2||a->base.position_28!=4.0f)return 0;
+ for(unsigned i=2;i<steps;i++){
+  if(ssx3_grid_basic_physics_admit(a)||ssx3_grid_basic_physics_step(a,&time)||
+     a->base.position_28!=(i+1)*2.0f||a->physics_segment_count>16)return 0;
+ }
+ if(steps>16){
+  struct ssx3_grid_basic_timing saved={0};
+  if(ssx3_grid_basic_timing_capture(a,&saved)||saved.segment_count!=16)return 0;
+  struct ssx3_grid_basic_actor split=*a;
+  for(unsigned i=0;i<16;i++){
+   split.physics_segments[i][0]=i*4.0f;split.physics_segments[i][1]=i*4.0f+1;
+  }
+  if(ssx3_grid_basic_physics_admit(&split)!=EAGAIN||ssx3_grid_basic_physics_step(&split,&time)!=EAGAIN||
+     split.base.position_28!=a->base.position_28||split.physics_segment_count!=16)return 0;
+  split.physics_segments[1][0]=2;split.physics_segments[1][1]=1;
+  if(ssx3_grid_basic_physics_admit(&split)!=EAGAIN)return 0;
+ }
  struct ssx3_grid_metadata_slot slot={0};
  struct ssx3_game_world_parent parent={.metadata={.count=1,.slots=&slot}};
  struct ssx3_game_world_map_process map={.parent=&parent};
@@ -72,6 +88,11 @@ static int basic_activation(unsigned cls)
  if(ssx3_grid_actor_physics_legacy_admit(&actors,&actors)||ssx3_wscript_bind_map(&script,&map)||ssx3_grid_basic_update_effects(a,&alive)||!alive||
     a->physics_step_seen||a->physics_script_due||a->physics_crossing_due||a->physics_segment_count||
     ssx3_grid_actor_physics_legacy_admit(&actors,&actors)||ssx3_wscript_unbind_map(&script))return 0;
+ if(steps>16){
+  for(unsigned i=0;i<steps*2;i++)if(!ssx3_grid_basic_crossed(a,(float)i))return 0;
+  return !ssx3_grid_basic_crossed(a,steps*2.0f)&&!ssx3_grid_basic_handback(a,1)&&
+   a->base.previous_30==0&&a->base.previous_34==steps*2.0f;
+ }
  if(cls==3)return a->physics_receipt_count==1&&three.progress==1.0f;
  if(a->physics_receipt_count!=2||!ssx3_grid_basic_crossed(a,3.0f)||(cls==2&&two.remaining!=3.0f))return 0;
  return !ssx3_grid_basic_update_effects(a,&alive)&&alive&&!a->physics_receipt_count&&
@@ -328,7 +349,7 @@ int ssx3_test_basic_motion_receipt(void)
  int activated=0;
  if(check){
   check->actor=actor;
-  activated=ssx3_native_actor_call(actor,replay_import_check,check,&error)&&check->ok&&basic_activation(1)&&basic_activation(2)&&basic_activation(3);
+  activated=ssx3_native_actor_call(actor,replay_import_check,check,&error)&&check->ok&&basic_activation(1,2)&&basic_activation(2,2)&&basic_activation(3,2)&&basic_activation(1,64);
   free(check);
  }
  if(!ssx3_native_actor_close(&actor,&error)||!activated)return 0;

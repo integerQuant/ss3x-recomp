@@ -36,15 +36,15 @@ vec4 glyph_position(out float clip_w) {
  clip.y=native_gpu_dot(p,glyph.final_transform[1]);
  clip.z=native_gpu_dot(p,glyph.final_transform[2]);
  float reciprocal=native_gpu_reciprocal(clip_w);
- vec3 window;
+ vec3 window,scaled;
  for(int i=0;i<3;i++){
-  float scaled=native_gpu_mul(clip[i],glyph.viewport_scale[i]);
-  window[i]=native_gpu_add(native_gpu_mul(scaled,reciprocal),glyph.viewport_bias[i]);
+  scaled[i]=native_gpu_mul(clip[i],glyph.viewport_scale[i]);
+  window[i]=native_gpu_add(native_gpu_mul(scaled[i],reciprocal),glyph.viewport_bias[i]);
  }
  /* Vulkan rasterization consumes clip coordinates. Preserve the existing
   * title's 1/16-pixel position truncation and logical D24 conversion, with
   * separate native operations (no contraction or algebraic reassociation).
   * The hardware viewport is the whole target; viewport_scale/bias already
   * implement the game viewport in the reconstructed transform above. */
- return native_gpu_window_clip(window,clip_w,glyph.target_extent);
+ return native_gpu_geometry_clip(window,scaled,clip_w,glyph.target_extent);
 }

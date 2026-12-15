@@ -11,6 +11,7 @@ struct ssx3_gameplay_schedule {
  uint32_t physics_hz,frame_limit;
  unsigned presentation_active;
  struct ssx3_native_fixed_clock presentation_clock;
+ struct ssx3_native_present_window present_window;
  uint64_t presentation_generation,presentation_epoch;
  uint32_t boundary_tick;uint64_t boundary_input_end,boundary_input_row,boundary_generation,boundary_epoch;
  uint64_t cutoff_ns,sequence,world_before,committed;

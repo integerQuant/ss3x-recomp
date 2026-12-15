@@ -18,6 +18,7 @@
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <avrt.h>
 #endif
 struct ssx3_audio_thread {
  pthread_t thread;
@@ -27,20 +28,25 @@ struct ssx3_audio_thread {
  _Atomic int finished,error;
  int joined,output_held;
 };
-static int time_ms(uint32_t *value)
+static int time_ms(uint32_t *value,uint64_t *boundary)
 {
  struct timespec now;int clock_error=ssx3_host_monotonic(&now);if(clock_error)return clock_error;
- *value=(uint32_t)((uint64_t)now.tv_sec*1000u+(uint32_t)(now.tv_nsec/1000000));return 0;
+ uint64_t ms=(uint64_t)now.tv_sec*1000u+(uint32_t)(now.tv_nsec/1000000);
+ *value=(uint32_t)ms;
+ if(boundary)*boundary=ms*UINT64_C(1000000);
+ return 0;
 }
-static int sleep_ms(ssx3_host_timer *timer,uint32_t milliseconds)
+static int sleep_ms(ssx3_host_timer *timer,uint64_t boundary,int32_t remaining)
 {
+ uint32_t milliseconds=remaining<0?1u:(uint32_t)remaining;
  if(!milliseconds){int result=sched_yield();return result?errno:0;}
 #ifdef _WIN32
+ if(remaining>0)return ssx3_host_sleep_until(timer,boundary+(uint64_t)milliseconds*1000000u);
  struct timespec now;int e=ssx3_host_monotonic(&now);if(e)return e;
  uint64_t deadline=(uint64_t)now.tv_sec*1000000000u+now.tv_nsec+(uint64_t)milliseconds*1000000u;
  return ssx3_host_sleep_until(timer,deadline);
 #else
- (void)timer;
+ (void)timer;(void)boundary;
  struct timespec wait={(time_t)(milliseconds/1000u),(long)(milliseconds%1000u)*1000000L};
  while(nanosleep(&wait,&wait)){if(errno!=EINTR)return errno;}
  return 0;
@@ -57,6 +63,8 @@ static void *audio_thread_main(void *owner)
  uint32_t deadline=t->deadline;int e=0;
  ssx3_host_timer timer={0};
 #ifdef _WIN32
+ DWORD task_index=0;
+ HANDLE task=AvSetMmThreadCharacteristicsW(L"Audio",&task_index);
  e=ssx3_host_timer_open(&timer);
 #endif
  while(!e&&!atomic_load_explicit(&t->stop,memory_order_acquire)){
@@ -68,13 +76,14 @@ static void *audio_thread_main(void *owner)
   /* 25B768 uses max(32 PCM frames, block align) and wraps this exact ring. */
   uint32_t write_position=position+32u*12u;if(write_position>=2400u*12u)write_position-=2400u*12u;
   e=ssx3_audio_tick_output(t->tick,write_position);if(e)break;
-  uint32_t now;e=time_ms(&now);if(e)break;
+  uint64_t boundary;uint32_t now;e=time_ms(&now,&boundary);if(e)break;
   uint32_t bits=deadline-now;int32_t remaining;memcpy(&remaining,&bits,sizeof remaining);
   deadline+=10u;
-  e=sleep_ms(&timer,remaining<0?1u:(uint32_t)remaining);if(e)break;
+  e=sleep_ms(&timer,boundary,remaining);if(e)break;
  }
 #ifdef _WIN32
  int cleanup=ssx3_host_timer_close(&timer);if(!e)e=cleanup;
+ if(task)AvRevertMmThreadCharacteristics(task);
 #endif
  /* Source joins and movie packet waits observe the live tick owner. Publish
   * failures outside the tick itself too (clock, sleep, or thread setup). */
@@ -88,7 +97,7 @@ int ssx3_audio_thread_start(struct ssx3_audio_thread **out,struct ssx3_audio_tic
  *priority_error=0;
  struct ssx3_audio_thread *t=calloc(1,sizeof *t);if(!t)return ENOMEM;
  t->tick=tick;atomic_init(&t->stop,0);atomic_init(&t->finished,0);atomic_init(&t->error,0);
- int e=time_ms(&t->deadline);if(e){free(t);return e;}
+ int e=time_ms(&t->deadline,NULL);if(e){free(t);return e;}
  e=ssx3_native_audio_actor_lock(tick->actor);if(e){free(t);return e;}
  if(tick->thread_owned||tick->pending||tick->error){ssx3_native_audio_actor_unlock(tick->actor);free(t);return EBUSY;}
  e=ssx3_audio_output_owner_retain_thread(tick->output);

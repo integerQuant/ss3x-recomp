@@ -11,7 +11,7 @@ struct ssx3_equipment_pose {
  int32_t state;
 };
 /* Live process values 3396CC..DC, established by their real owner. */
-struct ssx3_equipment_pose_inputs {float x_angle,y_angle,target_z,eye_y,eye_z;};
+struct ssx3_equipment_pose_inputs {float x_angle,y_angle,eye_z,target_y,target_z;};
 int ssx3_equipment_pose_input(struct ssx3_equipment_pose *,struct ssx3_native_ui_input *,int buy_mode,int *consumed,int *error);
 void ssx3_equipment_pose_construct(struct ssx3_equipment_pose *);
 /* 867C0 applies the real camera even before the actual actor is ready. */

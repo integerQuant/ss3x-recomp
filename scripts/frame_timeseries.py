@@ -9,7 +9,13 @@ import re
 import struct
 
 
+DIAGNOSTICS = {
+    'NATIVE_WASAPI': 'wasapi', 'NATIVE_VIDEO_APPLY': 'display-changes',
+    'NATIVE_VIDEO_CHOICE': 'render-choices', 'NATIVE_FRAME_PACING': 'frame-pacing',
+}
+
 KINDS = {
+    *DIAGNOSTICS,
     'NATIVE_SOURCE_FRAME', 'NATIVE_PRESENT_TIMING', 'NATIVE_RENDERER_FRAME',
     'NATIVE_LOOP_FRAME', 'NATIVE_SCENE_FRAME', 'NATIVE_COURSE_MARKER',
     'NATIVE_GPU_TIMING_TOTALS', 'NATIVE_DRAW_POLICY', 'NATIVE_GRAPHICS_COUNTS',
@@ -415,6 +421,12 @@ def analyze(native, out, mango_path=None, player=0, bin_width=5, plots=True, beg
                        ('graphics-intervals', graphics), ('image-totals', data['NATIVE_IMAGE_TOTALS']),
                        ('image-intervals', images)):
         write_csv(out / (name + '.csv'), rows)
+    details = {}
+    for kind, name in DIAGNOSTICS.items():
+        rows = [row for row in data[kind] if row.get('monotonic_ns', 0) > 0 and in_window(row)
+                and (begin is None or row.get('start_ns', row['monotonic_ns']) / 1e9 >= begin)]
+        details[name] = rows
+        write_csv(out / (name + '.csv'), rows)
     operations = image_operations(images)
     write_csv(out / 'image-operations.csv', operations)
     bins = hotspots(source, bin_width)
@@ -425,6 +437,12 @@ def analyze(native, out, mango_path=None, player=0, bin_width=5, plots=True, beg
                'accepted_api_presents': sum(row['accepted_frame'] for row in presented), 'mangohud_rows': len(mango),
                'course_bins': bins, 'largest_source_intervals': spikes,
                'image_operations': operations,
+               'diagnostic_rows': {name: len(rows) for name, rows in details.items()},
+               'wasapi': ({key: sum(row.get(key, 0) for row in details['wasapi'])
+                           for key in ('blocks', 'empty', 'short_blocks', 'idle', 'full_scale_samples')}
+                          if details['wasapi'] else None),
+               'display_mode_calls': sum(bool(row.get('operations', 0) & 2) for row in details['display-changes']),
+               'unsupported_render_choices': sum(row.get('supported') == 0 for row in details['render-choices']),
                'limits': ['Source ACK and Vulkan API cadence are separate from physical scanout.',
                           'API presents can repeat retained Replay; renderer cycle IDs are not content frame IDs.',
                           'Course positions are preceding human markers, with explicit age and a two-second attachment limit.',

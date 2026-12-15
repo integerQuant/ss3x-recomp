@@ -1,10 +1,11 @@
 #include "input/input_owner.h"
 #include "input/replay_input.h"
+#include "platform/common/frame_profile.h"
 #include <errno.h>
 #include <pthread.h>
 #include <sched.h>
 #include <stdlib.h>
-struct input_request {struct ssx3_native_replay_input *replay;struct ssx3_native_replay_batch *batch;struct input_request *next;int operation,claimed,done;unsigned port;int present;ssx3_host_input_selection selection;uint64_t token;ssx3_host_input_sdl_profile profile;ssx3_host_input_report report;ssx3_host_input_retirement retirement;ssx3_host_input_rumble rumble;ssx3_host_input_code result;};
+struct input_request {struct ssx3_native_replay_input *replay;struct ssx3_native_replay_batch *batch;struct input_request *next;uint64_t queued_ns,claimed_ns,completed_ns;int operation,claimed,done;unsigned port;int present;ssx3_host_input_selection selection;uint64_t token;ssx3_host_input_sdl_profile profile;ssx3_host_input_report report;ssx3_host_input_retirement retirement;ssx3_host_input_rumble rumble;ssx3_host_input_code result;};
 struct ssx3_native_input_owner {ssx3_host_input *host;pthread_t actor;pthread_mutex_t queue_lock,host_lock;pthread_cond_t changed;struct input_request *head,**tail;ssx3_native_input_wake wake;ssx3_native_input_background_allowed background_allowed;ssx3_native_input_describe describe;ssx3_native_input_resolve_port resolve_port;ssx3_native_input_device_transition transition;void *wake_context;unsigned in_flight;int stopping;};
 int ssx3_native_input_owner_open(struct ssx3_native_input_owner **out,ssx3_host_input *host,ssx3_native_input_wake wake,ssx3_native_input_background_allowed background_allowed,ssx3_native_input_describe describe,ssx3_native_input_resolve_port resolve_port,ssx3_native_input_device_transition transition,void *context,int *error)
 {
@@ -31,7 +32,10 @@ int ssx3_native_input_owner_dispatch(struct ssx3_native_input_owner *o,int *erro
 {
  if(!o||!error)return 0;*error=0;if(!pthread_equal(o->actor,pthread_self())){*error=EPERM;return 0;}
  pthread_mutex_lock(&o->queue_lock);while(o->head){struct input_request *q=o->head;o->head=q->next;if(!o->head)o->tail=&o->head;q->claimed=1;
-  pthread_mutex_unlock(&o->queue_lock);perform(o,q);pthread_mutex_lock(&o->queue_lock);q->done=1;pthread_cond_broadcast(&o->changed);}
+  if(q->queued_ns)q->claimed_ns=ssx3_frame_profile_clock(CLOCK_MONOTONIC);
+  pthread_mutex_unlock(&o->queue_lock);perform(o,q);
+  if(q->queued_ns)q->completed_ns=ssx3_frame_profile_clock(CLOCK_MONOTONIC);
+  pthread_mutex_lock(&o->queue_lock);q->done=1;pthread_cond_broadcast(&o->changed);}
  pthread_mutex_unlock(&o->queue_lock);return 1;
 }
 static ssx3_host_input_code request(struct ssx3_native_input_owner *o,struct input_request *q,int *error)
@@ -40,15 +44,21 @@ static ssx3_host_input_code request(struct ssx3_native_input_owner *o,struct inp
  pthread_mutex_lock(&o->queue_lock);if(o->stopping){pthread_mutex_unlock(&o->queue_lock);*error=ECANCELED;return SSX3_HOST_INPUT_STOPPED;}
  ++o->in_flight;
  if(pthread_equal(o->actor,pthread_self())){pthread_mutex_unlock(&o->queue_lock);perform(o,q);pthread_mutex_lock(&o->queue_lock);--o->in_flight;pthread_mutex_unlock(&o->queue_lock);return q->result;}
+ if(ssx3_frame_profile_enabled())q->queued_ns=ssx3_frame_profile_clock(CLOCK_MONOTONIC);
  *o->tail=q;o->tail=&q->next;pthread_mutex_unlock(&o->queue_lock);
  int wake_error=0;int woke=o->wake(o->wake_context,&wake_error);if(!woke&&!wake_error)wake_error=EIO;
+ uint64_t notified=q->queued_ns?ssx3_frame_profile_clock(CLOCK_MONOTONIC):0;
  pthread_mutex_lock(&o->queue_lock);
  if(!woke&&!q->claimed){struct input_request **at=&o->head;while(*at!=q)at=&(*at)->next;*at=q->next;if(!*at)o->tail=at;--o->in_flight;pthread_mutex_unlock(&o->queue_lock);*error=wake_error;return SSX3_HOST_INPUT_BACKEND_ERROR;}
  int wait_error=0;
  while(!q->done){int e=pthread_cond_wait(&o->changed,&o->queue_lock);if(e){if(!wait_error)wait_error=e;
   /* The submitted stack request remains live until MAIN really finishes it. */
   pthread_mutex_unlock(&o->queue_lock);sched_yield();pthread_mutex_lock(&o->queue_lock);}}
- --o->in_flight;pthread_mutex_unlock(&o->queue_lock);*error=wake_error?wake_error:wait_error;return q->result;
+ --o->in_flight;pthread_mutex_unlock(&o->queue_lock);*error=wake_error?wake_error:wait_error;
+ if(q->queued_ns)ssx3_frame_profile_log("NATIVE_INPUT_REQUEST operation=%d start_ns=%llu notified_ns=%llu claimed_ns=%llu completed_ns=%llu monotonic_ns=%llu result=%d error=%d\n",
+  q->operation,(unsigned long long)q->queued_ns,(unsigned long long)notified,(unsigned long long)q->claimed_ns,
+  (unsigned long long)q->completed_ns,(unsigned long long)ssx3_frame_profile_clock(CLOCK_MONOTONIC),(int)q->result,*error);
+ return q->result;
 }
 ssx3_host_input_code ssx3_native_input_owner_device_open(struct ssx3_native_input_owner *o,const ssx3_host_input_selection *selection,uint64_t *token,ssx3_host_input_sdl_profile *profile,ssx3_host_input_retirement *retirement,int *error)
 {if(retirement)*retirement=(ssx3_host_input_retirement){0};if(!selection||!token||!profile||!retirement)return SSX3_HOST_INPUT_INVALID;struct input_request q={.operation=1,.selection=*selection};ssx3_host_input_code r=request(o,&q,error);*token=q.token;*retirement=q.retirement;if(r==SSX3_HOST_INPUT_OK)*profile=q.profile;return r;}

@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <pthread.h>
-struct ssx3_native_sdl_input_bridge {struct ssx3_native_input_owner *owner;ssx3_host_input_sdl *sdl;Uint32 event_type;pthread_t actor;ssx3_host_input_selection ports[4];uint64_t tokens[4];};
+struct ssx3_native_sdl_input_bridge {struct ssx3_native_input_owner *owner;ssx3_host_input_sdl *sdl;struct ssx3_native_input_signal signal;Uint32 event_type;pthread_t actor;ssx3_host_input_selection ports[4];uint64_t tokens[4];};
 struct notification_scan {struct ssx3_native_input_notifications counts;Uint32 inactive;};
 static const Uint32 reports[][2]={
  {SDL_JOYAXISMOTION,SDL_JOYBUTTONUP},
@@ -57,7 +57,9 @@ int ssx3_native_sdl_input_notify(uint32_t type,int *error)
 static int wake_main(void *context,int *error)
 {
  struct ssx3_native_sdl_input_bridge *b=context;
- return ssx3_native_sdl_input_notify(b->event_type,error);
+ if(!ssx3_native_sdl_input_notify(b->event_type,error))return 0;
+ b->signal.notify(b->signal.context);
+ return 1;
 }
 static ssx3_host_input_code describe_open(void *context,const ssx3_host_input_selection *selection,ssx3_host_input_sdl_profile *profile)
 {return ssx3_host_input_sdl_describe(((struct ssx3_native_sdl_input_bridge *)context)->sdl,selection,profile);}
@@ -80,11 +82,11 @@ static void device_transition(void *context,const ssx3_host_input_selection *sel
 {struct ssx3_native_sdl_input_bridge *b=context;for(unsigned i=0;i<4;i++)if(opened?same_selection(b->ports[i],*selection):b->tokens[i]==token){b->tokens[i]=opened?token:0;break;}}
 static int background_allowed(void *context)
 {(void)context;return SDL_GetHintBoolean(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS,SDL_FALSE)==SDL_TRUE;}
-int ssx3_native_sdl_input_bridge_open(struct ssx3_native_sdl_input_bridge **out,ssx3_host_input *host,ssx3_host_input_sdl *sdl,int *error)
+int ssx3_native_sdl_input_bridge_open(struct ssx3_native_sdl_input_bridge **out,ssx3_host_input *host,ssx3_host_input_sdl *sdl,struct ssx3_native_input_signal signal,int *error)
 {
- if(!out||*out||!host||!sdl||!error)return 0;*error=0;
+ if(!out||*out||!host||!sdl||!signal.notify||!error)return 0;*error=0;
  struct ssx3_native_sdl_input_bridge *b=calloc(1,sizeof *b);if(!b){*error=ENOMEM;return 0;}
- b->actor=pthread_self();b->sdl=sdl;b->event_type=SDL_RegisterEvents(1);if(b->event_type==(Uint32)-1){free(b);*error=EIO;return 0;}
+ b->actor=pthread_self();b->sdl=sdl;b->signal=signal;b->event_type=SDL_RegisterEvents(1);if(b->event_type==(Uint32)-1){free(b);*error=EIO;return 0;}
  if(!ssx3_native_input_owner_open(&b->owner,host,wake_main,background_allowed,describe_open,resolve_port,device_transition,b,error)){free(b);return 0;}*out=b;return 1;
 }
 struct ssx3_native_input_owner *ssx3_native_sdl_input_bridge_owner(struct ssx3_native_sdl_input_bridge *b){return b?b->owner:NULL;}

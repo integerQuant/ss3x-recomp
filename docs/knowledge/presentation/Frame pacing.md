@@ -37,8 +37,8 @@ a 144 FPS limit and a 3840×2160 render target. In the 90 Hz segment,
 3,932 regular frames with visibility work took a median 1.54 ms at the
 final flush. Another 2,349 without that wait took 0.41 ms. The difference
 includes scene cost. Measure the remaining wait when work closes and
-compare deadlines and output at matched settings. A 400 FPS target allows
-2.5 ms per frame. Choosing it raises the software limit. FIFO VSync still
+compare deadlines and output at matched settings. The 240 FPS ceiling allows
+4.17 ms per frame at every resolution. FIFO VSync still
 paces output to the display and Settings shows the selected refresh rate
 when it would constrain this choice.
 
@@ -59,13 +59,86 @@ how many frames reached display scanout.
 For direct output above 60 FPS the [presenter](../../../src/platform/common/frame_present.c)
 now submits the GPU scaling and gamma pass before the frame clock wait.
 [Vulkan](../../../src/runtime/vulkan/present.c) resumes the same frozen
-image, viewport and output settings. It checks transfer completion before
-queueing presentation and waits for retirement before publishing. Cancellation
-settles pending work before returning the loan. CPU readback and separate
-display pacing keep their existing sequence. `NATIVE_FRAME_PACING` separates
-preparation, wait, lateness and finish time and records source dimensions.
-The offscreen check covers resource retirement. Window pacing, scanout and
-sustained 144 FPS still need owner verification.
+image, viewport and output settings. On Windows, immediate presentation
+of this early submission waits on the GPU semaphore for that image.
+The CPU can queue the present as soon as the frame clock admits it.
+Publication still requires the command fence and the presentation retirement
+fence. A timeout retains both the queued attempt and the image loan.
+Retry continues the outstanding waits. Cancellation settles pending work
+before returning the loan. CPU readback, repaint and separate display
+pacing retain their original order.
+
+At 120 Hz and above the [Windows frame clock](../../../src/platform/common/frame_clock.c)
+uses the waitable timer for the long part of a blocking wait and checks
+the monotonic counter during the final 700 microseconds. The deadline grid,
+missed deadlines, alarm receipts and audio timers are unchanged. This trades
+CPU time for tighter wakeups.
+
+`NATIVE_FRAME_PACING` reports preparation, wait, lateness and finish time.
+`NATIVE_PRESENT_PHASES` separates queue, trace, transfer and retirement
+costs for slow or sampled presentations. The Windows [trace writer](../../../src/platform/windows/frame_trace.c)
+batches formatted rows in two 256 KiB buffers. Producers wait if both are
+full. Normal shutdown drains and joins the writer. Unrelated diagnostics
+can appear before queued rows, so use monotonic timestamps for comparisons.
+The [Windows measurements](../behavior/Host%20and%20installation%20fixes.md#windows-4k-pacing)
+cover immediate presentation and the frame clock. The longest remaining
+gap included a wait in the game loop.
+
+## Game loop scheduling
+
+The [game loop](../../../src/game/services/process/game_loop.c) selects
+the earlier of the simulation and render deadlines after an extra frame
+is declined. A render deadline can pass while the sampled draw returns.
+Discarding it could delay another attempt until an input acknowledgment
+or a physics step. The loop now retries an elapsed deadline once through
+the normal dispatch and input checks. A repeated stale deadline yields
+to the existing wait. A future deadline can be armed again after an
+early acknowledgment. The player still checks physics debt, history
+and duplicate slots.
+
+At 90 Hz the [gameplay module](../../../src/game/gameplay/session/production_game_module.c)
+also returns the next eligible render time with the physics deadline.
+The last sampled view records the end of its render slot. A live draw
+requires both a new slot and a completed physics step. Missing pose pairs
+or an active scripted rider defer another attempt until physics or a new
+input row can change the scene. A camera or effect sample whose availability
+depends on the interpolation time can still retry within the step.
+
+The loop checks input and physics first. If the slot is still occupied,
+it waits for the earlier deadline without entering another scene operation.
+An acknowledgment can interrupt that wait. The loop checks both deadlines
+again after dispatch. The recorded time applies only to its input row,
+clock origin, owner, epoch and frame limit. Pause and event overlays use
+their own clocks. The original duplicate-slot and history checks still run
+on admitted requests.
+
+In frame profiles, `render_slot` marks a wait that bypassed scene acquisition.
+`NATIVE_SCENE_DEFER` records the cause of a declined sample, including
+missing cameras, effects, pose pairs and HUD rows. A short wait for the next
+slot can be necessary even when the loop avoids a duplicate request.
+
+The Windows [execution manager](../../../src/game/services/process/execution_manager.c)
+checks the counter in the final 2 ms of a timed wait. It releases the
+mutex and watches for a change in the acknowledgment generation. Every
+broadcast advances that generation under the lock. Only the original
+locked checks can consume an acknowledgment or return a deadline,
+cancellation or error. Actor service retains its 1 ms slices. Longer
+waits use the condition variable before the active portion. Short waits
+can use more CPU, including when input capture is busy.
+
+With time series profiling enabled, compare the sampled wake in
+`NATIVE_EXTRA_FRAME` with each `NATIVE_LOOP_WAIT` deadline, cause and
+return time. Reason 0 means acknowledgment, 1 deadline, 2 cancellation
+and −1 failure. Lateness includes service and lock reacquisition inside
+the wait. `NATIVE_LOOP_FRAME` still sums waits over the entire loop call.
+The [Snow Jam quarter](../behavior/Host%20and%20installation%20fixes.md#windows-4k-pacing)
+recorded seven loop calls with at least 3 ms of waits, down from 342.
+
+For [controller requests](../behavior/Input%20and%20pause%20fixes.md#controller-request-wakeups),
+compare `NATIVE_INPUT_REQUEST` with loop waits on the same monotonic
+clock. Operation 6 is a capture. The interval from start to claim measures
+queue delay. Claim to completion covers device work, then the caller
+resumes. Notification can return after a request is already claimed.
 
 ## Racing at a 400 FPS limit
 
@@ -91,11 +164,92 @@ descriptor sets by binding layout until the cache closes or the pool resets.
 Only the exclusive batch owner can take them after retirement. It rewrites
 all descriptors on each new lease. The pool reserves room for two maximum
 batches and resets after retirement if allocations exceed one batch.
-`NATIVE_BATCH_DESCRIPTORS` reports allocations and reuse at cache close.
+`NATIVE_BATCH_DESCRIPTORS` reports allocations, leases of retired sets,
+shares within a batch and skipped geometry bindings at cache close.
 [Offscreen checks](../../../tests/native/fixtures/renderer-version-fixture.inc)
 verify one submission for a full clear and partial draw, exact RGBA pixels,
-deferred completion, 2,048 draws and reuse after pool reset. Compare live
-timings on the same course with the same settings.
+deferred completion and 2,048 draws alternating between two textures.
+
+## Pipeline preparation
+
+The [startup renderer](../../../src/game/rendering/startup/initialize.c) originally
+loaded shader modules but left all graphics pipelines to the first draw.
+A driver compile could then block the entire batch. With extended dynamic
+state and dynamic color blending and write masks, the [Vulkan device](../../../src/runtime/vulkan/device.c)
+lets the renderer share pipelines across raster, depth, stencil and blend
+changes. The first draw sets the full state. Subsequent draws update the
+changed values. Other devices retain static pipelines.
+
+The [pipeline cache](../../../src/runtime/vulkan/runtime_draw.c) prepares
+23 single-sample scene combinations with depth during initialization
+on supported devices. Other variants still compile on demand. Profiled
+builds record the stage, program selections and duration in
+`NATIVE_PIPELINE_CREATE`. On one Windows device the first preparation spent
+4.39 seconds creating the first 22 pipelines, including 457–503 ms each for the
+two track shaders and animated points. Repeating preparation and exercising
+the point layouts reused them. See the [Windows timing limits](../behavior/Host%20and%20installation%20fixes.md#windows-4k-pacing).
+
+## Batch bindings
+
+Previously only adjacent draws could share a descriptor set. The exclusive
+batch owner now looks up earlier draws by pipeline, images and samplers.
+It checks the exact bindings and buffer ranges on a hit. Each draw uses its
+own aligned uniform offsets. The lookup clears before draw storage is released.
+
+An alternate texture could be closed and reopened in the same storage
+between append and submission. Checking that the new texture was valid
+could leave a descriptor pointing at the old view. Every sampled image now
+has to match the generation and view recorded at append. The offscreen
+check confirms that replacement stops submission before any queue attempt.
+
+The renderer aligns vertices in the shared buffer to each layout’s stride.
+Consecutive draws keep the same buffer bound and supply vertex and index
+offsets in the draw command. Separate buffers still bind on change. The
+offscreen world effects check verified coverage and color across mixed
+strides, collapsed indices, depth rejection and nonindexed draws. It counted
+2,056 descriptor shares, 2,058 skipped vertex binds and two skipped index
+binds across that fixture. Live CPU savings remain unmeasured.
+
+## Windows geometry uploads and waits
+
+The [batch renderer](../../../src/runtime/vulkan/runtime_draw.c) checks each
+texture reference against the image identity and view saved at append.
+It collects each distinct image once per submission for layout transitions
+and publication. Overlapping batches keep separate lists. Replay rebuilds
+the list and repeats all identity checks.
+
+On Windows the exclusive batch owner can retain 4 MiB of vertices and
+indices in its existing upload buffer. A second matching key admits a
+copy. Reuse requires the same length, alignment and every byte in a CPU
+copy. New data appends without overwriting prior draws. A full cache
+resets when the next owner takes the retired buffer. Growth discards the
+copy and the largest buffer leaves all space for transient draws.
+`SSX3_VK_GEOMETRY_CACHE=0` disables retention.
+
+The [device](../../../src/runtime/vulkan/device.c) polls the command fence
+on Windows for up to 350 microseconds before blocking for the remaining
+timeout. Of 1,577 periodic race samples, 752 completed within the previous
+80 microsecond budget. The 99th percentile was 298 microseconds.
+`SSX3_VK_SPIN_US` accepts 0 through 500. Zero disables polling. Cleanup
+and shorter timeouts keep their original waits. Only the native result
+can retire a submission. Frame profiling reports cache traffic and how
+often the fence completed during polling.
+
+The exclusive owner also remembers four shader uniform blocks up to
+4 KiB each. Reuse requires matching length and bytes. An arena write must
+succeed before publishing its offset. Closing the batch invalidates all
+four entries. Profiling reports semantic_hits and semantic_bytes_saved.
+The six wrapped point draws saved three uploads and 720 bytes offscreen
+while preserving each visibility result. Of 110 command waits, 108 ended
+during polling. Longer polling can consume more CPU.
+
+With the earlier 80 microsecond limit, six offscreen trials per setting
+measured recording, submission and waits over 110 submissions. Median
+CPU time was 12.75 ms with both features
+and 13.06 ms with both disabled. Polling alone took 12.73 ms. The cache
+avoided 410,432 bytes of uploads in this repeated geometry test. Its
+effect on race timing remains unknown. The 240 FPS limit at 3840 × 2160
+allows 4.17 ms per frame.
 
 ## High-refresh draw costs
 

@@ -742,8 +742,7 @@ int ssx3_grid_actor_physics_step(struct ssx3_grid_actor_process *p,const void *o
    p->physics_failed_index=count++;
    if(!physics_supported(a))return ENOTSUP;
    if(a->kind==SSX3_GRID_ACTOR_BASIC){
-    e=ssx3_grid_basic_effects_admit(a->basic);if(e)return e;
-    if(!a->basic->physics_crossing_due&&a->basic->physics_segment_count>=16)return EAGAIN;
+    e=ssx3_grid_basic_physics_admit(a->basic);if(e)return e;
    }
    struct ssx3_grid_class4_controller *controller=ssx3_grid_actor_physics_controller(a);
    if(controller&&(controller->scene!=scene||(controller->render&&controller->render!=render)))return EINVAL;

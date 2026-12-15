@@ -233,10 +233,38 @@ int ssx3_game_view_history_sample(const struct ssx3_game_view_history *history,u
 {
  return history_sample(history,elapsed,0,90,out);
 }
+static int rejoin_frame(const struct ssx3_game_view_history *history,uint64_t elapsed,int source,
+ uint64_t completed,uint64_t live,uint64_t camera_ns,struct ssx3_game_view_presentation_time *out)
+{
+ const uint64_t second=1000000000;
+ __uint128_t origin=(__uint128_t)live*second;
+ __uint128_t now=(__uint128_t)elapsed*90;
+ if(now/second!=completed)return EAGAIN;
+ unsigned i=0;
+ while(i<history->count&&history->elapsed[i]<camera_ns)++i;
+ if(i==history->count||history->elapsed[i]!=camera_ns)return EAGAIN;
+ const struct ssx3_game_view_snapshot *a=&history->frames[i];
+ if(!a->count||a->count>2)return EILSEQ;
+ double fraction=(double)(now-origin-second)/(2.0*second);
+ struct ssx3_game_view_presentation_time sample={.views=*a,.step=live,.source_ns=camera_ns,.alpha=(float)fraction};
+ if(i+1<history->count){
+  uint64_t next=history->elapsed[i+1];
+  if(next<=camera_ns)return EILSEQ;
+  uint64_t next_step=(uint64_t)((__uint128_t)next*90/second);
+  if(next_step<=live||next_step>completed||((__uint128_t)next_step*second+89)/90!=next)return EAGAIN;
+  float blend=(float)(fraction/(next_step-live));
+  int e=ssx3_game_view_snapshot_blend(a,&history->frames[i+1],history->basis,blend,&sample.views);
+  if(e)return e;
+ }else if(source)return EAGAIN;
+ *out=sample;return 0;
+}
 int ssx3_game_view_history_frame_rate(const struct ssx3_game_view_history *history,uint64_t elapsed,int source,
  uint32_t rate,uint64_t completed,uint64_t live_step,uint64_t live_camera_ns,struct ssx3_game_view_presentation_time *out)
 {
- if(!out)return EINVAL;
+ if(!history||!out||history->count>3)return EINVAL;
+ if(rate==90&&live_step&&completed>live_step&&completed-live_step<=2&&live_camera_ns&&
+    ((__uint128_t)live_step*1000000000u+89)/90==live_camera_ns)
+  return rejoin_frame(history,elapsed,source,completed,live_step,live_camera_ns,out);
  struct ssx3_game_view_presentation_time sample;
  if(source&&live_step&&(rate==60||rate==90)){
   __uint128_t floor=((__uint128_t)live_step*1000000000u+rate-1)/rate;

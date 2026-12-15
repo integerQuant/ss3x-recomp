@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include "platform/common/time.h"
+#include "platform/common/frame_profile.h"
 #include "rendering/display/fe_video_settings.h"
 #include "frontend/options/video_layout.h"
 #include "frontend/menus/main_menu.h"
@@ -196,7 +197,7 @@ static int refresh(struct video_context *v,struct ssx3_host_video_snapshot *s)
  static const char *const world_labels[]={"Terrain detail","Restore defaults","Apply","Back"};
  static const char *const world_help[]={"Maximum keeps full detail on all visible terrain. High extends the detail range.","Restore the original terrain detail policy. Select Apply to use it.","Try these settings before saving them.","Back to Settings. Changes stay pending."};
  static const char *const performance_labels[]={"Physics rate","Frame limit","Apply","Back"};
- static const char *const performance_help[]={"60 Hz is the original rate. Changes start on the next course.","Set the gameplay FPS limit. VSync can cap it at the display refresh rate.","Try these settings before saving them.","Back to Settings. Changes stay pending."};
+ static const char *const performance_help[]={"60 Hz is the original rate. Changes start on the next course.","Choose up to 240 FPS. VSync can limit output to the display refresh rate.","Try these settings before saving them.","Back to Settings. Changes stay pending."};
  static const char *const overview_labels[]={"Display","Image quality","World detail","Performance","Apply","Back"};
  static const char *const overview_help[]={"Display, resolution, aspect ratio and VSync settings.","Texture filtering, mip bias, brightness and anti-aliasing settings.","Choose terrain geometry detail.","Set the physics rate and gameplay FPS limit.","Try these settings before saving them.","Return without applying changes."};
  const char *const *page_labels=v->page==VIDEO_DISPLAY?display_labels:v->page==VIDEO_QUALITY?quality_labels:v->page==VIDEO_WORLD?world_labels:v->page==VIDEO_PERFORMANCE?performance_labels:overview_labels;
@@ -299,9 +300,16 @@ static size_t cycle(size_t current,size_t step,size_t count,int direction)
 {return direction<0?(current+count-step%count)%count:(current+step)%count;}
 static int render_choice_supported(const struct video_context *v,const struct ssx3_host_video_preferences *p)
 {
- uint32_t width,height;
- return v->capabilities.render_max_width&&v->capabilities.render_max_height&&
-  !ssx3_host_video_render_extent(p,&width,&height)&&width<=v->capabilities.render_max_width&&height<=v->capabilities.render_max_height;
+ uint32_t width=0,height=0;
+ int error=v->capabilities.render_max_width&&v->capabilities.render_max_height?ssx3_host_video_render_extent(p,&width,&height):ENOTSUP;
+ int supported=!error&&width<=v->capabilities.render_max_width&&height<=v->capabilities.render_max_height;
+ if(ssx3_frame_profile_enabled()){
+  unsigned scale=p->quality.antialiasing==SSX3_HOST_AA_SSAA_2X?2u:1u;
+  ssx3_frame_profile_log("NATIVE_VIDEO_CHOICE monotonic_ns=%llu aa=%u mask=%u width=%u height=%u scale=%u max_width=%u max_height=%u extent_error=%d supported=%d\n",
+   (unsigned long long)ssx3_frame_profile_clock(CLOCK_MONOTONIC),(unsigned)p->quality.antialiasing,v->capabilities.antialiasing_mask,
+   p->render_width,p->render_height,scale,v->capabilities.render_max_width,v->capabilities.render_max_height,error,supported);
+ }
+ return supported;
 }
 static int change_choice(struct video_context *v,struct ssx3_host_video_preferences *p,unsigned row,int direction)
 {

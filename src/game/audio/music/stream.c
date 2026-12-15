@@ -1,10 +1,15 @@
 #include "audio/music/stream.h"
 #include "audio/codecs/microtalk.h"
+#include "platform/common/frame_profile.h"
 #include <errno.h>
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 
+struct music_pull_stats {
+ uint64_t requested,decoded,partial,padded,empty,first_partial_ns,last_partial_ns;
+ uint32_t first_track,first_remaining;
+};
 struct ssx3_native_music_stream {
  struct ssx3_native_strm *strm;
  struct ssx3_native_music_chunks chunks;
@@ -13,6 +18,7 @@ struct ssx3_native_music_stream {
  struct ssx3_native_eaxa_channel channel[6];
  struct ssx3_native_microtalk_channel speech[6];
  uint32_t delivered[6],track_serial;
+ struct music_pull_stats pulls[6];
  uint8_t table_index;
  unsigned audio_route,reset_stage,close_stage,close_running;bool external_strm;
  int operation_error,reset_error,close_error;
@@ -20,6 +26,18 @@ struct ssx3_native_music_stream {
  struct ssx3_native_strm_segment *pending;
  bool header_ready,next_header_ready,channels_bound,continuation,chunks_closed,pending_pinned,pending_returned,pending_processed,pending_stop,stopping,events_drained,resetting;
 };
+
+static void publish_pulls(struct ssx3_native_music_stream *s)
+{
+ for(unsigned i=0;i<6;i++){
+  struct music_pull_stats *p=&s->pulls[i];if(!p->requested)continue;
+  ssx3_frame_profile_log("NATIVE_MUSIC_PULL stream=%p channel=%u codec=%u requested=%llu decoded=%llu partial=%llu padded=%llu empty=%llu first_partial_ns=%llu last_partial_ns=%llu first_track=%u first_remaining=%u\n",
+   (void *)s,i,(unsigned)s->header.codec,(unsigned long long)p->requested,(unsigned long long)p->decoded,
+   (unsigned long long)p->partial,(unsigned long long)p->padded,(unsigned long long)p->empty,
+   (unsigned long long)p->first_partial_ns,(unsigned long long)p->last_partial_ns,p->first_track,p->first_remaining);
+  *p=(struct music_pull_stats){0};
+ }
+}
 
 /* A real refill can fail after 178490 has already returned the segment.
  * Keep a host lifetime loan until both that transition and unpin are known. */
@@ -230,6 +248,7 @@ int ssx3_native_music_stream_stop_playback_continue(struct ssx3_native_music_str
  int error=ssx3_native_music_chunks_reset_continue(&s->chunks,out);
  if(out->operation_error&&!s->operation_error)s->operation_error=out->operation_error;
  if(!out->completed)return error?error:EBUSY;
+ publish_pulls(s);
  memset(s->channel,0,sizeof s->channel);memset(s->speech,0,sizeof s->speech);memset(s->delivered,0,sizeof s->delivered);s->channels_bound=false;s->continuation=false;
  return out->cleanup_error;
 }
@@ -333,6 +352,20 @@ int ssx3_native_music_stream_pull(struct ssx3_native_music_stream *s,unsigned ch
     s->header.mode<=2)!=SSX3_NATIVE_EAXA_OK)error=EIO;
    if(error){*actual=done;return error;}
  }
+ if(requested&&ssx3_frame_profile_enabled()){
+  struct music_pull_stats *p=&s->pulls[channel];
+  p->requested+=requested;p->decoded+=done;
+  if(!done)++p->empty;
+  else if(done<requested){
+   p->last_partial_ns=ssx3_frame_profile_clock(CLOCK_MONOTONIC);
+   if(!p->partial){
+    p->first_partial_ns=p->last_partial_ns;
+    const struct ssx3_native_music_track_node *t=s->track.active_first;
+    if(t){p->first_track=t->handle;p->first_remaining=t->remaining;}
+   }
+   ++p->partial;p->padded+=requested-done;
+  }
+ }
  *actual=done;return 0;
 }
 int ssx3_native_music_stream_close_continue(struct ssx3_native_music_stream **pointer,struct ssx3_native_file_result *result,struct ssx3_native_strm_retirement *out,bool join_io)
@@ -364,7 +397,7 @@ int ssx3_native_music_stream_close_continue(struct ssx3_native_music_stream **po
   }
  }else *result=(struct ssx3_native_file_result){.status=SSX3_NATIVE_FILE_OK};
  out->operation_error=s->operation_error;out->cleanup_error=s->close_error;out->completed=1;
- free(s->nodes);free(s);*pointer=NULL;return out->cleanup_error;
+ publish_pulls(s);free(s->nodes);free(s);*pointer=NULL;return out->cleanup_error;
 pending:s->close_running=0;out->operation_error=s->operation_error;out->cleanup_error=s->close_error;return error?error:EBUSY;
 }
 int ssx3_native_music_stream_close(struct ssx3_native_music_stream **pointer,struct ssx3_native_file_result *result)
@@ -398,6 +431,7 @@ int ssx3_native_music_stream_reset_continue(struct ssx3_native_music_stream *s,s
   node->previous=NULL;node->next=s->track.free_first;if(node->next)node->next->previous=node;else s->track.free_last=node;
   s->track.free_first=node;++s->track.free_count;
  }
+ publish_pulls(s);
  s->track.last_created=NULL;memset(s->channel,0,sizeof s->channel);memset(s->speech,0,sizeof s->speech);memset(&s->header,0,sizeof s->header);memset(s->delivered,0,sizeof s->delivered);
  s->header_ready=false;s->next_header_ready=false;s->channels_bound=false;s->continuation=false;s->pending_processed=false;s->pending_stop=false;s->events_drained=false;
  out->completed=1;s->reset_stage=0;error=s->reset_error;

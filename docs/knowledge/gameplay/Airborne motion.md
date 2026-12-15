@@ -119,7 +119,7 @@ Regular draws and idle submissions share the delayed two-view camera, rider
 and effect samples. When late, the regular draw keeps the current render slot
 and limits sampling to the committed physics window and newest camera.
 A live fallback sets minimum camera and rider times for reentry. Extra draws
-need a matching aligned overlay. Only regular draws advance the roster,
+need a matching overlay for the current input row. Only regular draws advance the roster,
 shadow flags, trail fade and indices, live emitters, lens queries, weather,
 deferred retirement, UI and audio. The supplemental path holds an actor
 operation through submission and treats failure after admission as terminal.
@@ -129,6 +129,25 @@ rates including 180 FPS, unchanged outstanding physics debt, two-camera
 alignment, fallback bounds and late draws. These checks did not exercise the
 host loop, command retirement or actual presentation. Evidence is in
 `.local/context/present-loop-20261211`.
+
+## Camera recovery
+
+At 90 Hz a live draw can retain its HUD row and render slot when the
+camera and effect timestamps match the committed step. Extra draws wait
+for a subsequent physics completion and a new slot. They require adjacent
+rider poses in the same history and the current row, generation and epoch.
+Until a second camera arrives they use the exact post-cut view and effects.
+A regular sampled draw still requires a camera pair.
+
+The [sampler](../../../src/game/gameplay/views/frame.c) advances through
+the first pose pair at half speed for two physics ticks. This restores the
+usual two-step delay without moving backwards. A second camera one or two
+ticks later uses its actual spacing. Another cut drops the prior anchor.
+The 60 Hz path is unchanged. The CPU fixture covers both camera spacings,
+the held view, a second cut and return to the delayed timeline. Check
+NATIVE_SCENE_REJOIN against accepted presentations in the next authorized run.
+
+## Frame bank rotation
 
 PC13q separates regular draw count from physical bank rotation. Previously
 every submitted draw advanced the same renderer counter. Two extra submissions

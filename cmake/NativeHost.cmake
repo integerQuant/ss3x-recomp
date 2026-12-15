@@ -45,6 +45,9 @@ add_library(ssx3_native_host STATIC
   "${SSX3_NATIVE_GAME_DIR}/services/process/grid_capacity.c"
   "${SSX3_NATIVE_GAME_DIR}/services/process/process_callbacks.c"
   "${SSX3_NATIVE_GAME_DIR}/services/process/timer_service.c")
+if(WIN32)
+  target_sources(ssx3_native_host PRIVATE "${SSX3_PLATFORM_DIR}/windows/frame_trace.c")
+endif()
 target_link_libraries(ssx3_native_host PUBLIC ssx3_native_numeric)
 
 if(BUILD_TESTING)

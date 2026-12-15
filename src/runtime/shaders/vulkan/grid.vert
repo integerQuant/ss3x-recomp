@@ -29,10 +29,10 @@ void main() {
  vec3 clip;
  for(int i=0;i<3;i++)clip[i]=native_gpu_dot(position,grid.final_transform[i]);
  float reciprocal=native_gpu_reciprocal(clip_w);
- vec3 window;
+ vec3 window,scaled;
  for(int i=0;i<3;i++){
-  float scaled=native_gpu_mul(clip[i],grid.viewport_scale[i]);
-  window[i]=native_gpu_add(native_gpu_mul(scaled,reciprocal),grid.viewport_bias[i]);
+  scaled[i]=native_gpu_mul(clip[i],grid.viewport_scale[i]);
+  window[i]=native_gpu_add(native_gpu_mul(scaled[i],reciprocal),grid.viewport_bias[i]);
  }
  if(grid_variant==2u){
   uv=vec2(native_gpu_dot(position,grid.projected_uv_rows[0]),
@@ -63,5 +63,5 @@ void main() {
  primary=vec4(0.0,0.0,0.0,1.0);
  float fade_distance=grid_variant==2u?native_gpu_mul(clip_w,0.5):clip_w;
  fog_distance=native_fog_factor(fade_distance,grid.fog_parameters,grid.fog_control);
- gl_Position=native_gpu_window_clip(window,clip_w,grid.target_extent);
+ gl_Position=native_gpu_geometry_clip(window,scaled,clip_w,grid.target_extent);
 }
