@@ -36,9 +36,11 @@ creation occurred in the race. The mixer reached full scale while the
 audio endpoint recorded no underruns. Audible clipping remains open.
 Closing during the earlier transition to Replay left world cleanup pending.
 Trace W7j and the separate out-of-date swapchain error on minimize.
-The next authorized check should compare [Windows presentation phases](knowledge/presentation/Frame%20pacing.md)
-on the same segment with the same limit. The latest changes have offline
-coverage only.
+Immediate presentation averaged 286.15 FPS with no finishes over 1 ms.
+The longest gap included two declined extra frames. The 5.12 ms loop wait
+was cumulative. The [scheduler changes](knowledge/presentation/Frame%20pacing.md#game-loop-scheduling)
+have offline coverage only. When authorized, compare individual waits and
+CPU cost at the handoff to regular draws over the same opening quarter.
 
 ## Native installation
 

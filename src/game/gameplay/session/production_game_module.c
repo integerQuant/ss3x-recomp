@@ -778,9 +778,9 @@ static int present(struct ssx3_native_game_state *s,uint64_t *wake,int *submitte
  e=ssx3_native_actor_operation_begin(s->source_actor,&operation,NULL);if(e)return e;
  g->replay_draw_operation=&operation;
  e=ssx3_native_gameplay_scene_sample(g,g->schedule.frame_limit,1,wake);
- if(ssx3_frame_profile_enabled())ssx3_frame_profile_log("NATIVE_EXTRA_FRAME monotonic_ns=%llu physics=%u limit=%u step=%llu row=%llu submitted=%d result=%d history_error=%d paused=%d event=%u\n",
+ if(ssx3_frame_profile_enabled())ssx3_frame_profile_log("NATIVE_EXTRA_FRAME monotonic_ns=%llu physics=%u limit=%u step=%llu row=%llu submitted=%d result=%d history_error=%d paused=%d event=%u wake_ns=%llu\n",
   (unsigned long long)ssx3_frame_profile_clock(CLOCK_MONOTONIC),g->schedule.physics_hz,g->schedule.frame_limit,
-  (unsigned long long)g->schedule.committed,(unsigned long long)g->schedule.input_row,!e,e,g->schedule.presentation_error,paused,g->scene_frame.event_state);
+  (unsigned long long)g->schedule.committed,(unsigned long long)g->schedule.input_row,!e,e,g->schedule.presentation_error,paused,g->scene_frame.event_state,(unsigned long long)*wake);
  if(!e)*submitted=1;
  else if((e==EBUSY||e==EAGAIN||e==ESTALE||e==ENODATA||e==ENOTSUP)&&!g->production_draw_error){
   if(!interval&&g->schedule.presentation_error)*wake=0;

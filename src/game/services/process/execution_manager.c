@@ -12,6 +12,9 @@
 #include <sched.h>
 #include <stdio.h>
 #include <time.h>
+#ifdef _WIN32
+#include <xmmintrin.h>
+#endif
 struct ssx3_native_execution_manager {
  struct ssx3_native_timer_service *timers;struct ssx3_native_engine_tick *engine;
  pthread_mutex_t mutex;pthread_cond_t work,ack;pthread_t thread,source_thread;
@@ -20,6 +23,9 @@ struct ssx3_native_execution_manager {
  atomic_int stop_timer,stop_worker;int work_signal,ack_signal,timer_live,ready,error,joined,worker_exited,timer_stopped;
  int cleanup_request,cleanup_done,cleanup_error,operation_error,retirement_error,ack_destroyed,work_destroyed;
  struct ssx3_native_fixed_clock clock;int source_running;
+#ifdef _WIN32
+ atomic_uint ack_generation;
+#endif
 };
 /* Once a real task stack is borrowed, broken mutex ownership cannot be
  * unwound safely by releasing that stack or inventing request completion. */
@@ -30,7 +36,12 @@ static void source_lock(struct ssx3_native_execution_manager *m)
 static void source_unlock(struct ssx3_native_execution_manager *m)
 {int e=pthread_mutex_unlock(&m->mutex);if(e)source_sync_failure("unlock",e);}
 static void source_ack_broadcast(struct ssx3_native_execution_manager *m)
-{int e=pthread_cond_broadcast(&m->ack);if(e)source_sync_failure("acknowledgement",e);}
+{
+#ifdef _WIN32
+ atomic_fetch_add_explicit(&m->ack_generation,1,memory_order_release);
+#endif
+ int e=pthread_cond_broadcast(&m->ack);if(e)source_sync_failure("acknowledgement",e);
+}
 static void source_work_signal(struct ssx3_native_execution_manager *m)
 {int e=pthread_cond_signal(&m->work);if(e)source_sync_failure("worker wake",e);}
 static int source_wait(struct ssx3_native_execution_manager *m,pthread_cond_t *condition)
@@ -115,6 +126,9 @@ int ssx3_native_execution_manager_open(struct ssx3_native_execution_manager **ou
  if(frequency<=0||frequency>1000){*error=EINVAL;return 0;}
  struct ssx3_native_execution_manager *m=calloc(1,sizeof *m);if(!m){*error=ENOMEM;return 0;}
  m->timers=timers;m->engine=engine;m->source_thread=pthread_self();atomic_init(&m->stop_timer,0);atomic_init(&m->stop_worker,0);
+#ifdef _WIN32
+ atomic_init(&m->ack_generation,0);
+#endif
  int e=pthread_mutex_init(&m->mutex,NULL);if(e)goto fail_alloc;e=ssx3_host_condition_init(&m->work);if(e)goto fail_mutex;
  e=ssx3_host_condition_init(&m->ack);if(e)goto fail_work;e=pthread_create(&m->thread,NULL,task_worker,m);if(e)goto fail_ack;
  source_lock(m);while(!m->ready){e=source_wait(m,&m->ack);if(e)break;}if(!e)e=m->error;source_unlock(m);
@@ -213,6 +227,27 @@ int ssx3_native_execution_manager_wait(struct ssx3_native_execution_manager *m,i
  while(!m->ack_signal&&!m->error){int e=source_wait(m,&m->ack);if(e){*error=e;source_unlock(m);return 0;}}
  if(m->ack_signal)m->ack_signal=0;*error=m->error;source_unlock(m);return !*error;
 }
+static int source_wait_slice(struct ssx3_native_execution_manager *m,uint64_t now,uint64_t wake,uint64_t deadline)
+{
+#ifdef _WIN32
+ if(deadline-now<=UINT64_C(2000000)){
+  unsigned generation=atomic_load_explicit(&m->ack_generation,memory_order_acquire);
+  source_unlock(m);
+  int e=0;
+  while(now<wake&&generation==atomic_load_explicit(&m->ack_generation,memory_order_acquire)){
+   _mm_pause();
+   e=ssx3_native_fixed_clock_now(&now);if(e)break;
+  }
+  source_lock(m);return e;
+ }
+#else
+ (void)now;(void)deadline;
+#endif
+ uint64_t seconds=wake/UINT64_C(1000000000);time_t sec=(time_t)seconds;
+ if(sec<0||(uint64_t)sec!=seconds)return EOVERFLOW;
+ struct timespec until={sec,(long)(wake%UINT64_C(1000000000))};
+ return ssx3_host_condition_wait_until(&m->ack,&m->mutex,&until);
+}
 int ssx3_native_execution_manager_wait_until(struct ssx3_native_execution_manager *m,uint64_t deadline_ns,
  enum ssx3_native_execution_wait_reason *reason,int *error)
 {
@@ -226,10 +261,7 @@ int ssx3_native_execution_manager_wait_until(struct ssx3_native_execution_manage
   uint64_t now;int e=ssx3_native_fixed_clock_now(&now);if(e){*error=e;source_unlock(m);return 0;}
   if(now>=deadline_ns){*reason=SSX3_EXECUTION_WAIT_DEADLINE;source_unlock(m);return 1;}
   uint64_t wake=deadline_ns;if(wake-now>UINT64_C(1000000))wake=now+UINT64_C(1000000);
-  uint64_t seconds=wake/UINT64_C(1000000000);time_t sec=(time_t)seconds;
-  if(sec<0||(uint64_t)sec!=seconds){*error=EOVERFLOW;source_unlock(m);return 0;}
-  struct timespec until={sec,(long)(wake%UINT64_C(1000000000))};
-  e=ssx3_host_condition_wait_until(&m->ack,&m->mutex,&until);
+  e=source_wait_slice(m,now,wake,deadline_ns);
   if(e&&e!=ETIMEDOUT){*error=e;source_unlock(m);return 0;}
   source_unlock(m);int native=0;int ok=ssx3_native_actor_service_current(&native);source_lock(m);
   if(!ok){*error=native?native:EIO;source_unlock(m);return 0;}

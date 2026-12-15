@@ -81,7 +81,36 @@ batches formatted rows in two 256 KiB buffers. Producers wait if both are
 full. Normal shutdown drains and joins the writer. Unrelated diagnostics
 can appear before queued rows, so use monotonic timestamps for comparisons.
 The [Windows measurements](../behavior/Host%20and%20installation%20fixes.md#windows-4k-pacing)
-predate the queue and clock changes. Window timing still needs verification.
+cover immediate presentation and the frame clock. The longest remaining
+gap included a wait in the game loop.
+
+## Game loop scheduling
+
+The [game loop](../../../src/game/services/process/game_loop.c) selects
+the earlier of the simulation and render deadlines after an extra frame
+is declined. A render deadline can pass while the sampled draw returns.
+Discarding it could delay another attempt until an input acknowledgment
+or a physics step. The loop now retries an elapsed deadline once through
+the normal dispatch and input checks. A repeated stale deadline yields
+to the existing wait. A future deadline can be armed again after an
+early acknowledgment. The player still checks physics debt, history
+and duplicate slots.
+
+The Windows [execution manager](../../../src/game/services/process/execution_manager.c)
+checks the counter in the final 2 ms of a timed wait. It releases the
+mutex and watches for a change in the acknowledgment generation. Every
+broadcast advances that generation under the lock. Only the original
+locked checks can consume an acknowledgment or return a deadline,
+cancellation or error. Actor service retains its 1 ms slices. Longer
+waits use the condition variable before the active portion. Short waits
+can use more CPU, including when input capture is busy.
+
+With time series profiling enabled, compare the sampled wake in
+`NATIVE_EXTRA_FRAME` with each `NATIVE_LOOP_WAIT` deadline, cause and
+return time. Reason 0 means acknowledgment, 1 deadline, 2 cancellation
+and −1 failure. Lateness includes service and lock reacquisition inside
+the wait. `NATIVE_LOOP_FRAME` still sums waits over the entire loop call.
+Clock and worker checks cover this path offline. Game timing remains open.
 
 ## Racing at a 400 FPS limit
 

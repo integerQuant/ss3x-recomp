@@ -6,6 +6,7 @@ struct ssx3_native_fixed_clock {
  uint32_t numerator,denominator;
  unsigned active,paused;
 };
+int ssx3_native_present_wake(uint64_t next,uint64_t now,uint64_t *wake,uint64_t *retried);
 int ssx3_native_present_slot(uint32_t,uint64_t *,uint64_t *);
 int ssx3_native_fixed_clock_now(uint64_t *);
 int ssx3_native_fixed_clock_start(struct ssx3_native_fixed_clock *,uint64_t,uint32_t,uint32_t);

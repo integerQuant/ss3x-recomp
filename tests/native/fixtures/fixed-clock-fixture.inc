@@ -1,3 +1,4 @@
+#include "platform/common/condition.h"
 #include "services/process/fixed_clock.h"
 #include "services/process/game_scheduler.h"
 #include "services/process/execution_manager.h"
@@ -292,12 +293,57 @@ static void fc_wait_task_run(struct ssx3_native_execution_task *task)
 struct fc_wait_foreign {struct ssx3_native_execution_manager *manager;int ok,error;enum ssx3_native_execution_wait_reason reason;};
 static void *fc_wait_foreign_run(void *context)
 {struct fc_wait_foreign *f=context;f->ok=ssx3_native_execution_manager_wait_until(f->manager,0,&f->reason,&f->error);return NULL;}
+static void fc_present_wake(void)
+{
+ uint64_t retried=0,wake=5000;
+ FC_CHECK(!ssx3_native_present_wake(0,1000,&wake,&retried)&&wake==5000);
+ FC_CHECK(!ssx3_native_present_wake(5000,1000,&wake,&retried)&&wake==5000);
+ FC_CHECK(!ssx3_native_present_wake(6000,1000,&wake,&retried)&&wake==5000);
+ FC_CHECK(ssx3_native_present_wake(2000,1000,&wake,&retried)&&wake==2000&&!retried);
+ wake=5000;
+ FC_CHECK(ssx3_native_present_wake(2000,1900,&wake,&retried)&&wake==2000&&!retried);
+ wake=5000;
+ FC_CHECK(ssx3_native_present_wake(2000,2001,&wake,&retried)&&wake==2000&&retried==2000);
+ wake=5000;
+ FC_CHECK(!ssx3_native_present_wake(2000,2002,&wake,&retried)&&wake==5000);
+ wake=0;
+ FC_CHECK(ssx3_native_present_wake(3000,3000,&wake,&retried)&&wake==3000&&retried==3000);
+ wake=0;
+ FC_CHECK(!ssx3_native_present_wake(3000,3100,&wake,&retried)&&!wake);
+}
+static void fc_short_waits(struct ssx3_native_execution_manager *execution)
+{
+ pthread_mutex_t mutex;pthread_cond_t condition;
+ if(!execution){
+  FC_CHECK(!pthread_mutex_init(&mutex,NULL)&&!ssx3_host_condition_init(&condition));
+  FC_CHECK(!pthread_mutex_lock(&mutex));
+ }
+ uint64_t total=0,maximum=0;
+ for(unsigned i=0;i<32;i++){
+  uint64_t deadline=fc_now()+UINT64_C(300000);
+  if(execution){
+   enum ssx3_native_execution_wait_reason reason;int e=0;
+   FC_CHECK(ssx3_native_execution_manager_wait_until(execution,deadline,&reason,&e)&&reason==SSX3_EXECUTION_WAIT_DEADLINE);
+  }else{
+   struct timespec until={(time_t)(deadline/UINT64_C(1000000000)),(long)(deadline%UINT64_C(1000000000))};
+   int e;do {e=ssx3_host_condition_wait_until(&condition,&mutex,&until);}while(!e);
+   FC_CHECK(e==ETIMEDOUT);
+  }
+  uint64_t now=fc_now();FC_CHECK(now>=deadline);
+  total+=now-deadline;if(now-deadline>maximum)maximum=now-deadline;
+ }
+ if(!execution)FC_CHECK(!pthread_mutex_unlock(&mutex)&&!pthread_cond_destroy(&condition)&&!pthread_mutex_destroy(&mutex));
+ fprintf(stderr,"NATIVE_SHORT_WAIT path=%s samples=32 requested_ns=300000 mean_late_ns=%llu max_late_ns=%llu\n",
+  execution?"execution":"condition",(unsigned long long)(total/32),(unsigned long long)maximum);
+}
 static void check_execution_wait_until(void)
 {
+ fc_present_wake();fc_short_waits(NULL);
  int e=0;struct ssx3_native_timer_service *timers=NULL;struct ssx3_native_execution_manager *execution=NULL;
  struct fc_engine f={.engine={.ops=&fc_ops,.step=1.0f}};atomic_init(&f.updates,0);
  FC_CHECK(ssx3_native_numeric_thread_init());FC_CHECK(ssx3_native_timer_service_open(&timers,&e));
  FC_CHECK(ssx3_native_execution_manager_open(&execution,timers,&f.engine,1,&e));
+ fc_short_waits(execution);
  enum ssx3_native_execution_wait_reason reason;uint64_t deadline=fc_now()+UINT64_C(5000000);
  FC_CHECK(ssx3_native_execution_manager_wait_until(execution,deadline,&reason,&e)&&reason==SSX3_EXECUTION_WAIT_DEADLINE&&fc_now()>=deadline);
  struct fc_wait_foreign foreign={.manager=execution};pthread_t thread;
@@ -309,6 +355,13 @@ static void check_execution_wait_until(void)
  FC_CHECK(!ssx3_native_execution_manager_pending(execution)&&atomic_load(&task.ran));
  FC_CHECK(ssx3_native_execution_manager_wait_until(execution,0,&reason,&e)&&reason==SSX3_EXECUTION_WAIT_ACK);
  FC_CHECK(ssx3_native_execution_manager_wait_until(execution,0,&reason,&e)&&reason==SSX3_EXECUTION_WAIT_DEADLINE);
+ atomic_store(&task.ran,0);
+ FC_CHECK(ssx3_native_execution_manager_submit(execution,&task.task,&e));
+ do {
+  FC_CHECK(ssx3_native_execution_manager_wait_until(execution,fc_now()+UINT64_C(1500000),&reason,&e));
+  FC_CHECK(reason!=SSX3_EXECUTION_WAIT_CANCELLED&&fc_now()<limit);
+ }while(reason!=SSX3_EXECUTION_WAIT_ACK||ssx3_native_execution_manager_pending(execution));
+ FC_CHECK(atomic_load(&task.ran));
  FC_CHECK(ssx3_native_execution_manager_wait_until(execution,limit,&reason,&e)&&reason==SSX3_EXECUTION_WAIT_ACK&&atomic_load(&f.updates)>0);
  FC_CHECK(ssx3_native_execution_manager_stop_timer(execution,&e));
  FC_CHECK(ssx3_native_execution_manager_wait_until(execution,0,&reason,&e)&&reason==SSX3_EXECUTION_WAIT_CANCELLED);

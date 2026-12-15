@@ -87,7 +87,19 @@ rendering thread. The [updated path](../presentation/Frame%20pacing.md)
 overlaps the waits, uses a short active wait and moves routine logging
 off the rendering thread. The host test checked 120 real deadlines at
 300 Hz and two producers delivered 8,192 ordered rows. Offscreen Vulkan
-checks passed. The window path and the long gap remain unverified.
+checks passed.
+
+At the same 300 FPS limit the opening quarter averaged 286.15 FPS over
+45.65 seconds. All 13,063 presentation finishes took less than 0.318 ms.
+The earlier long finish did not recur. The 95th percentile interval was
+5.19 ms. The longest interval lasted 8.61 ms and included two declined
+extra frames. The corresponding game loop recorded 5.12 ms across its
+waits. The trace cannot separate those waits or show their deadlines.
+
+Of 915 intervals above 5 ms, 801 coincided with the renderer moving from
+an extra frame to a regular draw. Only 142 of the 915 contained a declined
+extra frame. Check [game loop scheduling](../presentation/Frame%20pacing.md#game-loop-scheduling)
+and input capture alongside the renderer. Sustained 300 FPS remains open.
 
 ## Windows lifecycle measurements
 
