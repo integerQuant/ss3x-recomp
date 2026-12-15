@@ -241,12 +241,15 @@ platform dependencies below. The [setup builder](../scripts/portable_setup.py)
 builds the [shared SDL2 wizard](../packaging/setup/window.go) offline from
 a prepared module cache. Run `(cd packaging/setup && go mod download && go mod verify)`
 once with the [pinned dependencies](../packaging/setup/go.mod). Keep that
-module cache outside Git. The packager includes the module and font licenses.
+module cache outside Git. The packager includes the module and Go font licenses.
 Windows loads the bundled SDL2 DLL for the wizard. Linux uses the host SDL2.
 Set `SETUP_OUT` to a private directory
 outside Git, `FFMPEG_ARCHIVE` to the pinned source tarball and
-`REMIX_ROOT` to a private preview directory with `SHA256SUMS` and
-`mods/remix/`. Omit `--remix-root` to build a Classic-only installer.
+`REMIX_ROOT` to a private preview directory with `SHA256SUMS`, `mods/remix/`
+and `Artwork/type/fefont/fefont-v3.ttf`. The wizard uses this verified
+remastered font for the ss3x-recomp wordmark, headings and controls.
+The installer keeps the TTF out of the game folder for both styles.
+Omit `--remix-root` to build a Classic-only installer with Go Bold instead.
 Keep game media and artwork out of both CMake configurations. Use a fresh
 output name or directory for each build.
 

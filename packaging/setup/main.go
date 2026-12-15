@@ -11,7 +11,8 @@ import (
 	"runtime"
 )
 
-const title = "SSX3 Portable Setup"
+const product = "ss3x-recomp"
+const title = product + " Portable Setup"
 
 func run(gui bool) error {
 	path, err := os.Executable()
@@ -48,7 +49,7 @@ func run(gui bool) error {
 	if err = b.install(ctx, c, func(p phase) { fmt.Println(phaseText[p]) }); err != nil {
 		return err
 	}
-	fmt.Println("Installed", filepath.Join(c.dest, "SSX3"+suffix))
+	fmt.Println("Installed", filepath.Join(c.dest, product+suffix))
 	return nil
 }
 

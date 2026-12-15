@@ -124,9 +124,9 @@ func (s *setup) move(p page) {
 }
 
 func (s *setup) choose() {
-	label := "Choose your SSX3 USA Xbox ISO"
+	label := "Choose your SSX 3 USA Xbox ISO"
 	if s.page == folder {
-		label = "Choose where to create the SSX3 folder"
+		label = "Choose where to create the " + product + " folder"
 	}
 	path, err := pick(s.page == folder, label)
 	if errors.Is(err, context.Canceled) {
@@ -139,7 +139,7 @@ func (s *setup) choose() {
 				s.choice.media = path
 			}
 		} else {
-			dest := filepath.Join(path, "SSX3")
+			dest := filepath.Join(path, product)
 			err = s.bundle.destination(dest, s.choice.remix)
 			if err == nil {
 				s.choice.dest = dest
@@ -256,7 +256,7 @@ func (s *setup) activate(a action) {
 		if s.page != complete {
 			return
 		}
-		cmd := exec.Command(filepath.Join(s.choice.dest, "SSX3"+suffix))
+		cmd := exec.Command(filepath.Join(s.choice.dest, product+suffix))
 		cmd.Dir = s.choice.dest
 		hideConsole(cmd)
 		if err := cmd.Start(); err != nil {
@@ -289,7 +289,7 @@ func wizard(b bundle) error {
 		return err
 	}
 	defer ui.close()
-	canvas, err := newCanvas()
+	canvas, err := newCanvas(b)
 	if err != nil {
 		return err
 	}

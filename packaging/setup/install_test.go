@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -17,7 +18,7 @@ func testBundle(t *testing.T, extra ...string) *os.File {
 	t.Helper()
 	var buf bytes.Buffer
 	z := zip.NewWriter(&buf)
-	for _, key := range append([]string{"SSX3" + suffix, "ssx3_import" + suffix, "ssx3_check" + suffix}, extra...) {
+	for _, key := range append([]string{product + suffix, "ssx3_import" + suffix, "ssx3_check" + suffix}, extra...) {
 		entry, err := z.Create(key)
 		if err != nil {
 			t.Fatal(err)
@@ -45,7 +46,7 @@ func testBundle(t *testing.T, extra ...string) *os.File {
 }
 
 func TestValidateBundle(t *testing.T) {
-	for _, name := range []string{"../escape", "/absolute", "a\\b", "C:relative", "ssx3" + suffix} {
+	for _, name := range []string{"../escape", "/absolute", "a\\b", "C:relative", strings.ToUpper(product) + suffix} {
 		if _, err := readBundle(testBundle(t, name)); err == nil {
 			t.Errorf("accepted %q", name)
 		}
@@ -66,7 +67,7 @@ func TestValidateBundle(t *testing.T) {
 
 func TestOptionalArtwork(t *testing.T) {
 	const art = "mods/remix/ui/test.png"
-	b, err := readBundle(testBundle(t, art))
+	b, err := readBundle(testBundle(t, art, setupFont))
 	if err != nil || !b.remix {
 		t.Fatal(b, err)
 	}
@@ -75,8 +76,11 @@ func TestOptionalArtwork(t *testing.T) {
 		if err = b.unpack(context.Background(), dir, remix); err != nil {
 			t.Fatal(err)
 		}
-		if _, err = os.Stat(filepath.Join(dir, "SSX3"+suffix)); err != nil {
+		if _, err = os.Stat(filepath.Join(dir, product+suffix)); err != nil {
 			t.Fatal(err)
+		}
+		if _, err = os.Stat(filepath.Join(dir, setupFont)); !errors.Is(err, os.ErrNotExist) {
+			t.Fatal("installer font leaked into game folder")
 		}
 		if _, err = os.Stat(filepath.Join(dir, art)); (remix && err != nil) || (!remix && !errors.Is(err, os.ErrNotExist)) {
 			t.Fatal(remix, err)

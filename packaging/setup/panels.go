@@ -54,7 +54,7 @@ func (c *canvas) steps(p page) {
 func (c *canvas) picker(s *setup, active bool) {
 	path, label, detail := s.choice.media, "Select Xbox ISO", "Choose an .iso or .xiso file"
 	if s.page == folder {
-		path, label, detail = s.choice.dest, "Select folder", "Setup will create a new SSX3 folder here"
+		path, label, detail = s.choice.dest, "Select folder", "A new "+product+" folder will be created"
 	}
 	border, fill := 0xc1d4e0, 0xf6fafd
 	if active {
@@ -77,13 +77,17 @@ func (c *canvas) picker(s *setup, active bool) {
 	}
 	if path != "" {
 		if s.page == folder {
-			label = "SSX3 folder"
+			label = product + " folder"
 		} else {
 			label = filepath.Base(path)
 		}
 		detail = path
 	}
-	c.text(499, 289, 18, navy, c.fit(18, label, 262))
+	size := 18
+	if s.page == disc && path != "" {
+		size = 17
+	}
+	c.text(499, 289, size, navy, c.fit(size, label, 262))
 	c.text(499, 314, 14, muted, c.fit(14, detail, 264))
 	c.round(778, 274, 111, 40, 9, blue)
 	caption := "Browse"
@@ -141,7 +145,7 @@ func (c *canvas) button(s *setup, b button, active bool) {
 	case finish:
 		label = "Close"
 	case play:
-		label = "Play SSX3"
+		label = "Play"
 	case cancel:
 		label = "Cancel"
 	}
@@ -171,12 +175,12 @@ func (c *canvas) button(s *setup, b button, active bool) {
 func (c *canvas) paint(s *setup) {
 	draw.Draw(c.image, c.image.Bounds(), c.landscape, image.Point{}, draw.Src)
 	c.steps(s.page)
-	headline := []string{"Choose your ISO", "Where to install?", "Choose your look", "Installing SSX3", "Ready to ride"}[s.page]
+	headline := []string{"Choose your ISO", "Where to install?", "Choose your look", "Installing " + product, "Ready to ride"}[s.page]
 	c.text(400, 151, 37, navy, headline)
 	space := fmt.Sprintf("%.2f GiB", float64(s.bundle.requiredBytes(s.choice.remix))/(1<<30))
 	switch s.page {
 	case disc:
-		c.text(400, 187, 17, muted, "Use your USA retail Xbox disc image of SSX3.")
+		c.text(400, 187, 17, muted, "Use your USA retail Xbox disc image of SSX 3.")
 		c.text(400, 400, 15, navy, "One-time import")
 		c.text(400, 426, 16, muted, "Setup reads the ISO once. Your original file stays unchanged.")
 	case folder:
@@ -225,14 +229,14 @@ func (c *canvas) paint(s *setup) {
 		if s.choice.remix {
 			name = "Remix"
 		}
-		c.text(470, 277, 21, navy, "SSX3   /   "+name)
-		c.text(422, 316, 16, muted, c.fit(16, filepath.Join(s.choice.dest, "SSX3"+suffix), 466))
+		c.text(470, 277, 21, navy, product+"   /   "+name)
+		c.text(422, 316, 16, muted, c.fit(16, filepath.Join(s.choice.dest, product+suffix), 466))
 		c.text(400, 397, 16, navy, "You can put the ISO away now.")
-		c.text(400, 423, 16, muted, "Keep the entire SSX3 folder together when moving the game.")
+		c.text(400, 423, 16, muted, "Keep the whole "+product+" folder together when moving it.")
 	}
 	if s.message != "" {
 		msg, _, _ := strings.Cut(s.message, "\n")
-		c.text(400, 466, 15, 0xb3321e, c.fit(15, msg, 510))
+		c.text(400, 466, 16, 0xb3321e, c.fit(16, msg, 510))
 	}
 	c.box(400, 480, 512, 1, 0xd8e4ed)
 	for _, b := range s.buttons() {

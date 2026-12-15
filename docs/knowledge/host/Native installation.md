@@ -9,16 +9,16 @@ They contain no game package. Keep previews with private Remix art local.
 
 | System | Run once | Play after setup |
 | --- | --- | --- |
-| Windows x64 | `SSX3-Setup-Windows-x64.exe` | `SSX3.exe` |
-| Arch Linux or SteamOS x64 | `SSX3-Setup-Linux-x64.run` | `SSX3` |
+| Windows x64 | `ss3x-recomp-Setup-Windows-x64.exe` | `ss3x-recomp.exe` |
+| Arch Linux or SteamOS x64 | `ss3x-recomp-Setup-Linux-x64.run` | `ss3x-recomp` |
 
 On SteamOS, use Desktop Mode. Enable execute permission on the Linux download
 and have Zenity or KDialog available for browsing. In the
 [setup wizard](../../../packaging/setup/wizard.go), choose your USA retail
 Xbox disc image (`.iso` or `.xiso`), then a writable parent directory. Leave roughly
 2.2 GiB free. Select Classic or opt into Remix when included. Setup creates
-a new `SSX3` directory and offers to play. On SteamOS, add the installed
-`SSX3` executable to Steam as a non-Steam game. Linux needs SDL2, libpng16,
+a new `ss3x-recomp` directory and offers to play. On SteamOS, add the installed
+`ss3x-recomp` executable to Steam as a non-Steam game. Linux needs SDL2, libpng16,
 zlib and PulseAudio or a compatible server. Both targets need Vulkan drivers.
 
 For unattended installation pass `--media GAME.iso --dest NEW_FOLDER` with optional

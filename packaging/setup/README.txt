@@ -1,7 +1,7 @@
-SSX3 portable preview
+ss3x-recomp portable preview
 
-Start SSX3.exe on Windows or SSX3 on Linux. Keep this whole folder together
-on a writable drive. On SteamOS, add SSX3 to Steam as a non-Steam game
+Start ss3x-recomp.exe on Windows or ss3x-recomp on Linux. Keep this whole folder together
+on a writable drive. On SteamOS, add ss3x-recomp to Steam as a non-Steam game
 and use the native Linux executable. You need a Vulkan driver and sound.
 Linux also needs SDL2, libpng16, zlib and PulseAudio or a compatible server.
 

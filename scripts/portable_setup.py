@@ -12,6 +12,8 @@ import windows_package
 
 ROOT = Path(__file__).resolve().parents[1]
 SETUP = ROOT / 'packaging/setup'
+PRODUCT = 'ss3x-recomp'
+FRONTEND_FONT = 'Artwork/type/fefont/fefont-v3.ttf'
 REMIX = re.compile(r'mods/remix/(?:fonts/(?:fefont|hudfont)|skies/[0-9]+|ui/(?:[0-9]{2,}|pause))-[0-9a-f]{64}\.png|mods/remix/ui/[0-9a-f]{64}\.guides')
 
 
@@ -19,14 +21,22 @@ def artwork(root):
     files = {}
     for line in (root / 'SHA256SUMS').read_text().splitlines():
         digest, _, name = line.partition('  ')
-        if not name.startswith('mods/remix/'):
+        if name == FRONTEND_FONT:
+            key = 'setup/fefont-v3.ttf'
+        elif name.startswith('mods/remix/'):
+            if not REMIX.fullmatch(name):
+                raise ValueError(f'Invalid Remix entry {name}')
+            key = name
+        else:
             continue
-        if not REMIX.fullmatch(name) or name in files:
+        if key in files:
             raise ValueError(f'Invalid Remix entry {name}')
         path = root / name
         if path.resolve() != path or not path.is_file() or windows_package.digest(path) != digest:
             raise ValueError(f'Remix verification failed for {name}')
-        files[name] = path
+        files[key] = path
+    if 'setup/fefont-v3.ttf' not in files:
+        raise ValueError('Missing remastered frontend font')
     if not all(any(name.startswith('mods/remix/' + group) for name in files)
                for group in ('ui/', 'fonts/fefont-', 'fonts/hudfont-', 'skies/')):
         raise ValueError('Incomplete Remix pack')
@@ -96,7 +106,7 @@ def package(args):
     if windows_package.digest(archive) != json.loads((ROOT / 'dependencies.lock.json').read_text())['windows_movie']['sha256']:
         raise ValueError('Unexpected FFmpeg source archive')
     windows = args.platform == 'windows'
-    name = 'SSX3-Setup-Windows-x64.exe' if windows else 'SSX3-Setup-Linux-x64.run'
+    name = PRODUCT + ('-Setup-Windows-x64.exe' if windows else '-Setup-Linux-x64.run')
     output = args.output_dir.resolve() / name
     if output.exists():
         raise FileExistsError(output)
@@ -106,6 +116,8 @@ def package(args):
         stage = Path(tmp)
         files = windows_files(build, archive, stage) if windows else linux_files(
             build, cache, args.linux_ffmpeg, args.linux_crypto, archive, stage)
+        suffix = '.exe' if windows else ''
+        files[PRODUCT + suffix] = files.pop('SSX3' + suffix)
         if args.remix_root:
             files.update(artwork(args.remix_root.resolve()))
         files['README.txt'] = SETUP / 'README.txt'
@@ -158,5 +170,5 @@ if __name__ == '__main__':
     parser.add_argument('--ffmpeg-archive', type=Path, required=True)
     parser.add_argument('--linux-ffmpeg', type=Path)
     parser.add_argument('--linux-crypto', type=Path)
-    parser.add_argument('--remix-root', type=Path, help='Private preview folder with SHA256SUMS and mods/remix')
+    parser.add_argument('--remix-root', type=Path, help='Private preview with SHA256SUMS, Artwork/type/fefont and mods/remix')
     package(parser.parse_args())

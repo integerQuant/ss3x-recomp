@@ -1,16 +1,18 @@
 package main
 
 import (
+	"errors"
 	"image"
 	"image/color"
 	"image/draw"
+	"io"
 	"math"
 	"math/rand"
 	"runtime"
+	"strings"
 
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/gofont/gobold"
-	"golang.org/x/image/font/gofont/gobolditalic"
 	"golang.org/x/image/font/gofont/goregular"
 	"golang.org/x/image/font/opentype"
 	"golang.org/x/image/math/fixed"
@@ -32,13 +34,38 @@ type canvas struct {
 	faces     map[int]font.Face
 }
 
-func newCanvas() (*canvas, error) {
+func (b bundle) frontendFont() ([]byte, error) {
+	for _, entry := range b.files {
+		if entry.Name != setupFont {
+			continue
+		}
+		if entry.UncompressedSize64 > 1<<20 {
+			return nil, errors.New("invalid setup font size")
+		}
+		src, err := entry.Open()
+		if err != nil {
+			return nil, err
+		}
+		defer src.Close()
+		return io.ReadAll(src)
+	}
+	if b.remix {
+		return nil, errors.New("missing remastered frontend font")
+	}
+	return gobold.TTF, nil
+}
+
+func newCanvas(b bundle) (*canvas, error) {
+	frontend, err := b.frontendFont()
+	if err != nil {
+		return nil, err
+	}
 	c := &canvas{image: image.NewRGBA(image.Rect(0, 0, width, height)), faces: make(map[int]font.Face)}
 	for _, f := range []struct {
 		ttf   []byte
 		sizes []int
 	}{
-		{goregular.TTF, []int{14, 16, 17}}, {gobold.TTF, []int{13, 15, 18, 21, 37}}, {gobolditalic.TTF, []int{104}},
+		{goregular.TTF, []int{14, 16, 17}}, {frontend, []int{13, 15, 18, 21, 37, 43}},
 	} {
 		face, err := opentype.Parse(f.ttf)
 		if err != nil {
@@ -184,10 +211,16 @@ func (c *canvas) mountains() {
 	c.box(edge, 0, width-edge, height, white)
 	c.poly(0xff762b, 0, 0, 76, 0, 62, 7, 0, 7)
 	c.poly(0xff762b, 86, 0, 99, 0, 85, 7, 72, 7)
-	end := c.text(43, 115, 104, white, "SSX")
-	c.text(end-2, 115, 104, orange, "3")
-	c.box(52, 142, 43, 2, orange)
-	c.text(107, 148, 15, white, "PORTABLE SETUP")
+	x := (edge - c.measure(43, product)) / 2
+	before, after, _ := strings.Cut(product, "3")
+	x = c.text(x, 97, 43, white, before)
+	x = c.text(x, 97, 43, orange, "3")
+	c.text(x, 97, 43, white, after)
+	const caption = "PORTABLE SETUP"
+	inset := (edge - c.measure(15, caption)) / 2
+	c.box(42, 130, inset-56, 2, orange)
+	c.box(edge-inset+14, 130, inset-56, 2, orange)
+	c.text(inset, 136, 15, white, caption)
 	c.box(0, 561, edge, 39, 0x092b4e)
 	c.poly(0x60d8fd, 32, 577, 41, 563, 48, 573, 54, 566, 63, 577, 58, 577, 54, 572, 48, 579, 41, 569, 36, 577)
 	platform := "LINUX"

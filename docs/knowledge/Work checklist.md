@@ -35,7 +35,7 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] N4i — Added the [Remix pause sheet and widescreen layout](presentation/HUD%20and%20frontend.md#widescreen-menus). Checked solo Snow Jam at 1920 × 1080 including Options and Return. Further layouts remain under [P2](Port%20backlog.md#native-pc-presentation).
 - [x] N4h — Restored the original diagonal layout and checked [Remix v0.5 button prompts](presentation/HUD%20and%20frontend.md#widescreen-menus) and frame clearance in Main, Options, Controller Settings and Select Character at 1920 × 1080. Other layouts remain under N4d.
 - [ ] N4g — Get artist review of the generated title, proposals and alternate designs. Check remaining placements in use under [P2](Port%20backlog.md#native-pc-presentation).
-- [x] N5 — Build [private portable setup](host/Native%20installation.md#portable-setup) for Windows and Linux x64. The ISO-only wizard installed Remix on Arch and under Wine. Classic passed on the Arch command line.
+- [x] N5 — Build [ss3x-recomp portable setup](host/Native%20installation.md#portable-setup) for Windows and Linux x64. The ISO-only wizard installed Remix on Arch and under Wine. Classic passed on the Arch command line.
 - [ ] N5a — **Open.** Qualify desktop dialogs, cancellation, Play and offline relocation on Windows and SteamOS. Check updates and repair separately under [L2](Port%20backlog.md#release-preparation).
 
 See [native installation](host/Native%20installation.md) for usage and evidence limits.

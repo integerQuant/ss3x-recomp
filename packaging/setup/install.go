@@ -15,6 +15,7 @@ import (
 	"strings"
 )
 
+const setupFont = "setup/fefont-v3.ttf"
 const packageBytes = 2099228875
 
 var payloadHash, payloadSize string
@@ -61,7 +62,7 @@ func readBundle(file *os.File) (bundle, error) {
 			b.remix = true
 		}
 	}
-	for _, name := range []string{"SSX3", "ssx3_import", "ssx3_check"} {
+	for _, name := range []string{product, "ssx3_import", "ssx3_check"} {
 		if !seen[strings.ToLower(name+suffix)] {
 			return bundle{}, fmt.Errorf("missing %s", name)
 		}
@@ -98,14 +99,18 @@ func writeFile(ctx context.Context, name string, src io.Reader, mode os.FileMode
 	return errors.Join(err, dst.Close())
 }
 
+func installEntry(name string, remix bool) bool {
+	return name != setupFont && (remix || !strings.HasPrefix(name, "mods/remix/"))
+}
+
 func (b bundle) unpack(ctx context.Context, root string, remix bool) error {
 	for _, entry := range b.files {
-		if !remix && strings.HasPrefix(entry.Name, "mods/remix/") {
+		if !installEntry(entry.Name, remix) {
 			continue
 		}
 		mode := os.FileMode(0600)
 		switch entry.Name {
-		case "SSX3" + suffix, "ssx3_import" + suffix, "ssx3_check" + suffix:
+		case product + suffix, "ssx3_import" + suffix, "ssx3_check" + suffix:
 			mode = 0700
 		}
 		src, err := entry.Open()
@@ -177,7 +182,7 @@ func validateISO(path string) error {
 func (b bundle) requiredBytes(remix bool) uint64 {
 	required := uint64(packageBytes + 32*1024*1024)
 	for _, entry := range b.files {
-		if remix || !strings.HasPrefix(entry.Name, "mods/remix/") {
+		if installEntry(entry.Name, remix) {
 			required += entry.UncompressedSize64
 		}
 	}
@@ -238,7 +243,7 @@ func (b bundle) install(ctx context.Context, c choices, notify func(phase)) erro
 	}
 	notify(importDisc)
 	if _, err = runTool(ctx, stage, "ssx3_import", src, filepath.Join(stage, "data", "ssx3.pak")); err != nil {
-		return fmt.Errorf("could not import this ISO. Choose a USA retail SSX3 Xbox disc image.\n%w", err)
+		return fmt.Errorf("could not import this ISO. Choose the USA retail Xbox disc image of SSX 3.\n%w", err)
 	}
 	if err = os.WriteFile(filepath.Join(stage, "portable.txt"), nil, 0600); err != nil {
 		return err

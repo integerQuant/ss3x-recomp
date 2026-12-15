@@ -9,7 +9,7 @@ saves, installed title, recovery archives and unrelated sky notes. Local commits
 
 ## Portable setup
 
-The [new-folder installers](knowledge/host/Native%20installation.md#portable-setup)
+The [ss3x-recomp installers](knowledge/host/Native%20installation.md#portable-setup)
 are separate from the pending standings and World changes. Use the
 [build steps](build.md#portable-setup-previews) for private candidates.
 The ISO-only wizard reached Play on Arch and under Wine. Next, check
