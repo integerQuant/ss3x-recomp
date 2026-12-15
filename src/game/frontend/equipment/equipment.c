@@ -260,7 +260,7 @@ static int set_mode(struct ssx3_fe_equipment *o,int *error)
  if(o->switch_enabled&&!key(find(o,"btext5"),o->view.buy_mode?"kT_CMNEquipGear":"kT_CMNBuyGear",error))return 0;
  show(o,"buytotals",o->view.buy_mode);show(o,"largeshape",0);show(o,"equip btm left",!o->view.buy_mode);
  if(o->view.buy_mode)show(o,"barandpoints",0);
- ssx3_menu_actor_request_active(&o->frontend->actors[o->player],!o->view.buy_mode);
+ ssx3_menu_actor_request_active(&o->frontend->actors[o->player],1);
  if(!o->view.buy_mode)o->pose.state=1;return 1;
 }
 static int activate(struct ssx3_ui_context *base,int *error)

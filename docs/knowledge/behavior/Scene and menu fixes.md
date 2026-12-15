@@ -2,6 +2,20 @@
 
 [Known behavior](../Known%20behavior.md)
 
+## Gear and Uber Tricks previews
+
+The [gear camera](../../../src/game/frontend/equipment/pose.c) had reversed
+the original eye and target. The shop also suppressed the equipped rider while
+showing the item. Both gear screens now request the rider with the corrected
+view. Equip Gear and its Head submenu showed the rider on Windows. Buy Gear
+still needs a visual check.
+
+[Menu animation](../../../src/game/frontend/animation/update.c) rejected
+the completion action for Uber previews. The preview now returns to its
+menu idle through the existing selection and fade path. Three previews,
+including interrupted playback, returned to the menu in a Windows test.
+Gameplay trick selection is unchanged.
+
 ## Event presentation gaps
 
 The Xbox event script and results logic run on the original game clock.

@@ -94,6 +94,7 @@ struct ssx3_gpu_gl_surface {
     unsigned capture_pending,capture_count,capture_failed;
     struct ssx3_vk_antialias *aa_cache[2];
     struct ssx3_vk_image *aa_source;
+    struct ssx3_native_surface *aa_hold;
     struct native_default_effect aa_effect;
     uint32_t aa_viewport[4];
     unsigned aa_phase,aa_index,aa_mode,aa_attempted,aa_invalidate_pending;
@@ -1195,13 +1196,20 @@ static enum ssx3_vk_status native_aa_close(ssx3_gpu_gl_surface *s)
   s->capture_pending=s->capture_count=0;
  }
  for(unsigned i=0;i<2;i++)if(s->aa_cache[i]){status=ssx3_vk_antialias_close(&s->aa_cache[i]);if(status)return status;}
- s->aa_phase=s->aa_index=s->aa_mode=s->aa_attempted=s->aa_invalidate_pending=0;s->aa_source=NULL;
+ s->aa_attempted=0;s->aa_source=NULL;
+ if(s->aa_hold){s->aa_phase=5;status=ssx3_native_surface_release(&s->aa_hold);if(status)return status;}
+ s->aa_phase=s->aa_index=s->aa_mode=s->aa_invalidate_pending=0;
  memset(s->aa_viewport,0,sizeof s->aa_viewport);memset(&s->aa_effect,0,sizeof s->aa_effect);
  return SSX3_VK_OK;
 }
 static enum ssx3_vk_status native_aa_continue(ssx3_gpu_gl_surface *s)
 {
  enum ssx3_vk_status status;
+ if(s->aa_phase==5){
+  status=ssx3_native_surface_release(&s->aa_hold);
+  if(!status)s->aa_phase=0;
+  return status;
+ }
  if(s->aa_phase==1){
   status=ssx3_native_render_frame_capture_finish(*s->capture_slot);
   if(status){if(status!=SSX3_VK_TIMEOUT){s->capture_failed=1;s->aa_phase=4;}return status;}
@@ -1229,8 +1237,9 @@ static enum ssx3_vk_status native_aa_continue(ssx3_gpu_gl_surface *s)
   if(status){s->capture_failed=1;s->aa_phase=4;return status;}
   s->capture_pending=s->capture_count=0;
  }
- s->aa_phase=s->aa_attempted=0;s->aa_source=NULL;memset(&s->aa_effect,0,sizeof s->aa_effect);
- return SSX3_VK_OK;
+ s->aa_phase=5;s->aa_attempted=0;s->aa_source=NULL;memset(&s->aa_effect,0,sizeof s->aa_effect);
+ status=ssx3_native_surface_release(&s->aa_hold);if(status)return status;
+ s->aa_phase=0;return SSX3_VK_OK;
 }
 /* Native image work runs under the real MAIN/Vulkan owner and retains the
  * surface/context lock for the complete operation. A pending upload keeps its
@@ -1341,6 +1350,8 @@ enum ssx3_vk_status ssx3_gpu_gl_surface_native_image(ssx3_gpu_gl_surface *s, ssx
         struct ssx3_vk_image *image=q->color_surface?ssx3_native_surface_image(q->color_surface):NULL;
         if(s->aa_phase||q->aa_index>=2||(q->aa_mode!=SSX3_VK_AA_FXAA&&q->aa_mode!=SSX3_VK_AA_SMAA)||!image||image->samples!=VK_SAMPLE_COUNT_1_BIT||image->owner!=s->vk||ssx3_native_surface_level(q->color_surface)!=0||!q->aa_viewport[2]||!q->aa_viewport[3]||q->aa_viewport[0]>image->width||q->aa_viewport[1]>image->height||q->aa_viewport[2]>image->width-q->aa_viewport[0]||q->aa_viewport[3]>image->height-q->aa_viewport[1]){status=SSX3_VK_ARGUMENT;break;}
         if(s->capture_pending||s->capture_failed){status=SSX3_VK_BUSY;break;}
+        status=ssx3_native_surface_retain(q->color_surface);if(status)break;
+        s->aa_hold=q->color_surface;
         s->aa_source=image;s->aa_index=q->aa_index;s->aa_mode=q->aa_mode;memcpy(s->aa_viewport,q->aa_viewport,sizeof s->aa_viewport);s->aa_phase=2;s->aa_attempted=0;aa_admitted=1;
         if(s->capture_slot){
             s->aa_phase=1;s->capture_pending=3;s->capture_count=0;

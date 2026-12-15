@@ -2,6 +2,53 @@
 
 [Known behavior](../Known%20behavior.md)
 
+## Particle flashes on Windows
+
+Snow Jam recordings showed a blurred patch obscuring the rider for a single
+frame. Coloring each draw family separately identified tracked particle
+sprites. A second shader probe showed extreme projected sizes at the camera
+plane. The original path could hand a zero divisor or invalid projected
+center to the driver.
+
+[Particle projection](../../../src/runtime/shaders/vulkan/vertex_numeric.glsl)
+now rejects nonpositive projection depth, size divisors and diameters,
+nonfinite results and out-of-range depth. It emits a finite clipped point.
+Valid points keep their computed sizes. The offscreen Vulkan check measures
+coverage for live, expired and invalid points in both track layouts. Another
+course capture is needed to confirm the symptom is gone.
+
+## Windows display changes
+
+The initial factory accepts at most 2048 per axis. Larger automatic desktop
+sizes now use the regular startup surface until runtime target adoption.
+[Presentation](../../../src/platform/common/frame_present.c) previously
+reissued the window mode for image quality changes. When window geometry
+and presentation are stable, it now retires affected frames and refreshes
+quality and gamma in place. A different presentation mode still rebuilds
+the Vulkan presenter. On Windows, switching between SMAA and MSAA 2× and
+back avoided a window mode change. Resolution changes and rollback need
+further testing.
+
+[Anti-aliasing](../presentation/Anti-aliasing.md) documents the larger SSAA
+targets and direct sampling. The offscreen check compared complete FXAA and
+SMAA pixel output with the isolated copy path, including the untouched border.
+The high-resolution check held both target sets during readback and checked
+the last pixel at each resolution.
+
+## Windows mixer timing
+
+The [mixer thread](../../../src/game/audio/device/thread.c) previously added
+an integer millisecond delay to a fresh clock reading, carrying the fractional
+part into each wake time. It now sleeps to the calculated millisecond boundary
+and requests Windows multimedia scheduling for the worker lifetime. The
+10 ms cadence, missed-deadline backoff, ring lead, sample conversion and
+gain are unchanged.
+
+The optional trace counts full-scale samples at the six-channel ring and
+decoder short reads per stream. The Windows device check completed startup,
+playback, shutdown and reopen. The run that motivated this change had no
+recorded endpoint starvation. The source of audible crackle remains open.
+
 ## Remix presentation
 
 The original [pause panel](../presentation/HUD%20and%20frontend.md#widescreen-menus) reaches

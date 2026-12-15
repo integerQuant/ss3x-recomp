@@ -18,11 +18,10 @@ preparation, and failed allocation follows actual cleanup/recovery. Fresh image,
 framebuffer, viewport and color/depth format-usage limits bound choices, alongside
 the existing per-image and allocation budgets. Invalid combinations remain staged
 unchanged; actual target allocation failure follows the live recovery transaction.
-Loading transports use the same physical extent. Their CPU result queue now keeps
-eight 64 MiB slots, reserving a checked 512 MiB arena, so the 64 MiB source-image
-limit fits the transport as well. The prior 22.5 MiB slot could not hold 1080p SSAA.
-This CPU arena is separate from resident RAM measurements and the unchanged
-256 MiB Vulkan allocation ledger; larger targets can still exhaust real resources.
+Loading uses the same physical extent. The former 4096 axis ceiling hid
+SSAA 2× at 2560×1440. [Physical limits](Resolution%20and%20widescreen%20layout.md)
+now admit 5120×2880 and 7680×4320 backing for 1440p and 4K respectively.
+SSAA at 4K shades four times as many pixels as 4K with AA off.
 
 Each admitted frame owns its factor through retries, display Replay and gamma
 repaint. [Vulkan presentation](../../../src/runtime/vulkan/present_draw.c)
@@ -55,11 +54,14 @@ when executed, including after resolution changes.
 
 The actual Vulkan format/usage/filter capabilities gate available choices. Filter
 snapshots, intermediate targets, pipelines and LUTs have reusable per-view owners
-within the existing allocation ledger. Source retains the color surface through
-actual fence completion; capture records the filter operation and Replay executes
-it against owned working images before replaying UI. Timeouts resume admitted
-work; failures and cancellation retire actual work without committing a normal
-frame. Resolution replacement closes finished filter caches after Source parking
+within the allocation ledger. Vulkan holds the color surface from admission
+through fence retirement and capture completion. Each full view samples a
+compatible color attachment directly. The owner updates descriptors after the
+previous submission retires and transitions the source from sampling to the
+copy destination. Cropped views and sources without sampling support keep the
+isolated input copy. Both paths restore the source layout. Capture records the
+filter operation and Replay executes it against owned images before UI.
+Timeouts resume pending work. Cancellation retires the actual submission. Resolution replacement closes finished filter caches after Source parking
 and presenter quiescence, before allocating replacement backing, while keeping the
 old target attached for recovery. Filtering allocation can still fail honestly.
 

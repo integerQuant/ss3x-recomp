@@ -2,6 +2,22 @@
 
 [Known behavior](../Known%20behavior.md)
 
+## Motion crossings during catch-up
+
+A long frame could fill the sixteen pending movement ranges for a basic
+world object. The next physics step then stopped the session. The
+[object owner](../../../src/game/grid/objects/basic_owner.c) checks for
+a lossless merge before world advancement. Only at capacity, overlapping
+or touching ranges in the same direction can share a slot. This preserves
+the half-open threshold tests and last movement direction. Gaps, opposite
+directions and the sentinel stay separate. If no merge is possible, admission
+still fails before mutation. The Replay format and physics rate are unchanged.
+
+The [motion test](../../../tests/native/physics/test_basic_motion_receipt.c)
+covers 64 steps before script delivery, crossing endpoints, handback and
+refusal of disjoint ranges. Two Windows failures identified a full buffer
+as a likely cause. Live confirmation remains open.
+
 ## Leaving a moving object at 90 Hz
 
 The owner's second race stopped with `EBUSY` on the first simulation

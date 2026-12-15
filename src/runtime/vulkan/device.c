@@ -365,7 +365,7 @@ static enum ssx3_vk_status buffer_authority(struct ssx3_vk_context *c,struct ssx
 }
 enum ssx3_vk_status ssx3_vk_buffer_open(struct ssx3_vk_context *c,struct ssx3_vk_buffer *b,VkDeviceSize size,VkBufferUsageFlags usage,VkMemoryPropertyFlags required,VkMemoryPropertyFlags preferred){
  enum ssx3_vk_status s=usable(c);if(s)return s;
- if(!b||b->original_self||b->owner||b->buffer||b->memory||b->registered||!size||size>SSX3_VK_MEMORY_BUDGET||!usage)return refuse(c,SSX3_VK_ARGUMENT,"buffer-open","Required empty original buffer, usage and size1..1GiB");
+ if(!b||b->original_self||b->owner||b->buffer||b->memory||b->registered||!size||size>UINT64_C(1073741824)||!usage)return refuse(c,SSX3_VK_ARGUMENT,"buffer-open","Required empty original buffer, usage and size1..1GiB");
  s=ssx3_vk_child_open(c);if(s)return s;
  memset(b,0,sizeof *b);b->original_self=b;b->owner=c;b->owner_cookie=c->owner_cookie;b->registered=1;b->size=size;accepted(c);
  VkBufferCreateInfo info={.sType=VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,.size=size,.usage=usage,.sharingMode=VK_SHARING_MODE_EXCLUSIVE};

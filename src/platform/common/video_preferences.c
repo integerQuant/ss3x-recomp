@@ -20,7 +20,8 @@ int ssx3_host_video_render_extent(const struct ssx3_host_video_preferences *p,ui
  if((unsigned)p->quality.antialiasing>=SSX3_HOST_AA_COUNT)return EINVAL;
  uint64_t scale=p->quality.antialiasing==SSX3_HOST_AA_SSAA_2X?2u:1u;
  uint64_t w=(uint64_t)p->render_width*scale,h=(uint64_t)p->render_height*scale;
- if(!w||!h||w>SSX3_HOST_RENDER_MAX_AXIS||h>SSX3_HOST_RENDER_MAX_AXIS||w*h*4u>SSX3_HOST_RENDER_MAX_BYTES)return ERANGE;
+ if(!w||!h||p->render_width>SSX3_HOST_RENDER_BASE_MAX_AXIS||p->render_height>SSX3_HOST_RENDER_BASE_MAX_AXIS||
+    w>SSX3_HOST_RENDER_MAX_AXIS||h>SSX3_HOST_RENDER_MAX_AXIS||w*h*4u>SSX3_HOST_RENDER_MAX_BYTES)return ERANGE;
  *width=(uint32_t)w;*height=(uint32_t)h;return 0;
 }
 const uint32_t ssx3_host_video_frame_limits[SSX3_FRAME_LIMIT_COUNT]={60,90,120,144,165,180,240,400};
@@ -35,7 +36,7 @@ int ssx3_host_video_preferences_validate(const struct ssx3_host_video_preference
  if(!ssx3_host_video_quality_valid(&p->quality))return ERANGE;
  if((p->physics_hz!=60&&p->physics_hz!=90)||!ssx3_host_video_frame_limit_valid(p->frame_limit))return ERANGE;
  if(!extent(p->width,p->height)||!extent(p->window_width,p->window_height))return ERANGE;
- if(p->render_width<640||p->render_height<480||p->render_width>SSX3_HOST_RENDER_MAX_AXIS||p->render_height>SSX3_HOST_RENDER_MAX_AXIS||
+ if(p->render_width<640||p->render_height<480||p->render_width>SSX3_HOST_RENDER_BASE_MAX_AXIS||p->render_height>SSX3_HOST_RENDER_BASE_MAX_AXIS||
     (uint64_t)p->render_width*p->render_height*4u>SSX3_HOST_RENDER_MAX_BYTES||
     (unsigned)p->aspect>=SSX3_HOST_VIDEO_ASPECT_COUNT||
     ssx3_host_video_aspect_extent(p->render_width,p->render_height)!=p->aspect)return ERANGE;

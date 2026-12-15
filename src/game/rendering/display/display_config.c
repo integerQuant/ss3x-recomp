@@ -2,7 +2,8 @@
 void ssx3_native_display_configure(struct ssx3_native_title_inputs *in,const struct ssx3_host_video_preferences *video,int automatic)
 {
  uint32_t initial_width=1280,initial_height=960;
- if(automatic&&video->quality.antialiasing==SSX3_HOST_AA_OFF){
+ if(automatic&&video->quality.antialiasing==SSX3_HOST_AA_OFF&&
+    video->render_width<=2048&&video->render_height<=2048){
   initial_width=video->render_width;initial_height=video->render_height;
  }
  in->initial_display=(struct ssx3_host_graphics_configuration){initial_width,initial_height,VK_FORMAT_R8G8B8A8_UNORM,VK_FORMAT_D32_SFLOAT_S8_UINT,VK_SAMPLE_COUNT_1_BIT};

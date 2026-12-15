@@ -2,6 +2,9 @@
 #include "rendering/frames/gameplay_scene_draw.h"
 #include "rendering/renderer/renderer.h"
 #include "runtime/vulkan/surface.h"
+#include "runtime/vulkan/antialias.h"
+#include "platform/common/render_limits.h"
+#include "platform/common/graphics_factory.h"
 #include "rendering/textures/images.h"
 #include "rendering/renderer/clear.h"
 #include "runtime/render/frame_replay.h"
@@ -346,6 +349,36 @@ static void check_world_effects(struct ssx3_vk_context *context)
  assert(!ssx3_vk_transfer_close(context,&transfer));
  const unsigned char red[4]={255,0,0,255};
  for(unsigned i=0;i<16;i++)assert(!memcmp(pixels+i*4,i==9?red:blue,4));
+ point.point_size_denominator[3]=0;
+ assert(!effect_samples(context,&cache,&target,&q));
+ point.point_size_denominator[3]=1;
+ point.final_transform[3][3]=0;
+ assert(!effect_samples(context,&cache,&target,&q));
+ point.final_transform[3][3]=1;
+ struct ssx3_vk_particle_track_uniforms tracks={.effect=point};
+ struct ssx3_vk_particle_color_uniforms colors={.effect=point};
+ tracks.effect.effect.size_envelope[0]=colors.effect.effect.size_envelope[0]=1;
+ tracks.destination_track[0][3]=colors.destination_track[0][3]=1;
+ for(unsigned colored=0;colored<2;colored++){
+  q.vertex_layout=colored?SSX3_VK_VERTEX_PARTICLE_COLORS:SSX3_VK_VERTEX_PARTICLE_TRACKS;
+  q.fragment_kind=colored?SSX3_VK_FRAGMENT_PARTICLE_COLORS:SSX3_VK_FRAGMENT_PARTICLE_TRACKS;
+  q.particle_track_uniforms=colored?NULL:&tracks;
+  q.particle_color_uniforms=colored?&colors:NULL;
+  struct ssx3_vk_animated_point_uniforms *effect=colored?&colors.effect:&tracks.effect;
+  assert(effect_samples(context,&cache,&target,&q)==1);
+  effect->point_size_denominator[3]=0;
+  assert(!effect_samples(context,&cache,&target,&q));
+  effect->point_size_denominator[3]=-1;
+  assert(!effect_samples(context,&cache,&target,&q));
+  effect->point_size_denominator[3]=1;
+  effect->final_transform[3][3]=0;
+  assert(!effect_samples(context,&cache,&target,&q));
+  effect->final_transform[3][3]=1;
+  effect->effect.time_control[0]=2.5f;
+  assert(!effect_samples(context,&cache,&target,&q));
+ }
+ q.particle_track_uniforms=NULL;q.particle_color_uniforms=NULL;
+ q.vertex_layout=SSX3_VK_VERTEX_ANIMATED_POINTS;q.fragment_kind=SSX3_VK_FRAGMENT_PARTICLE_COLORS;
  point.effect.time_control[0]=2.5f;
  assert(!effect_samples(context,&cache,&target,&q));
  struct ssx3_native_raster raster={.depth_write=1,.depth_compare=VK_COMPARE_OP_ALWAYS};
@@ -394,6 +427,77 @@ static void check_world_effects(struct ssx3_vk_context *context)
  assert(!ssx3_vk_image_close(context,&texture));
  assert(!ssx3_vk_image_close(context,&color));
 }
+static void check_ssaa_targets(void)
+{
+ struct ssx3_vk_context context={0};
+ assert(!ssx3_vk_instance_open(&context,0,NULL));
+ assert(!ssx3_vk_device_open(&context,VK_NULL_HANDLE));
+ ssx3_host_graphics_factory *factory=NULL;
+ struct ssx3_host_graphics_options options={1,SSX3_GPU_GL_AUTO,1,2,SSX3_HOST_RENDER_GPU_BUDGET,
+  SSX3_HOST_RENDER_READBACK_BUDGET,1280,960};
+ assert(!ssx3_host_graphics_factory_create(&factory,&context,&options).code);
+ ssx3_host_graphics_resource *resources[2]={0};
+ for(unsigned i=0;i<2;i++){
+  struct ssx3_host_graphics_configuration config={i?7680:5120,i?4320:2880,
+   VK_FORMAT_R8G8B8A8_UNORM,VK_FORMAT_D32_SFLOAT_S8_UINT,VK_SAMPLE_COUNT_1_BIT};
+  assert(!ssx3_host_graphics_factory_resource_create(factory,&resources[i],&config).code);
+  struct ssx3_host_graphics_clear clear={0,{37,139,219,255},0.5,0};
+  assert(!ssx3_host_graphics_factory_clear(factory,resources[i],&clear).code);
+  assert(!ssx3_host_graphics_factory_readback(factory,resources[i],0).code);
+  struct ssx3_host_graphics_view view={0};
+  assert(!ssx3_host_graphics_factory_retain(factory,resources[i],SSX3_HOST_GRAPHICS_COLOR0,&view).code);
+  assert(view.readback_available&&view.bytes==(size_t)config.width*config.height*4);
+  unsigned char pixel[4];size_t copied=0;
+  assert(!ssx3_host_graphics_factory_copy(factory,&view,SSX3_HOST_GRAPHICS_PLANE_RGBA8,
+    view.bytes-sizeof pixel,pixel,sizeof pixel,&copied).code);
+  assert(copied==4&&!memcmp(pixel,clear.rgba,4));
+  assert(!ssx3_host_graphics_factory_release(factory,&view).code);
+ }
+ for(unsigned i=0;i<2;i++)assert(!ssx3_host_graphics_factory_resource_destroy(factory,&resources[i]).code);
+ assert(!ssx3_host_graphics_factory_destroy(&factory).code);
+ assert(!ssx3_vk_device_close(&context));
+ assert(!ssx3_vk_instance_close(&context));
+}
+static void check_aa_sampling(struct ssx3_vk_context *c)
+{
+ uint32_t mask=0;
+ assert(!ssx3_vk_antialias_capabilities(c,&mask));
+ for(unsigned mode=SSX3_VK_AA_FXAA;mode<=SSX3_VK_AA_SMAA;mode++){
+  if(!(mask&(1u<<mode)))continue;
+  struct ssx3_vk_antialias *aa=NULL;
+  unsigned char expected[8*8*4];
+  for(unsigned run=0;run<3;run++){
+   unsigned offset=run==2,n=8+2*offset;
+   uint32_t viewport[4]={offset,offset,8,8};
+   unsigned char input[10*10*4],output[10*10*4];memset(input,71,sizeof input);
+   for(unsigned y=0;y<8;y++)for(unsigned x=0;x<8;x++){
+    unsigned char *pixel=input+4*((y+offset)*n+x+offset);
+    pixel[0]=y>x?255:0;pixel[1]=run?x*31:0;pixel[2]=y*17;pixel[3]=x*25+y;
+   }
+   struct ssx3_vk_image image={0};struct ssx3_vk_transfer transfer={0};
+   VkImageUsageFlags flags=VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT|VK_IMAGE_USAGE_TRANSFER_SRC_BIT|
+    VK_IMAGE_USAGE_TRANSFER_DST_BIT|VK_IMAGE_USAGE_SAMPLED_BIT;
+   assert(!ssx3_vk_image_open(c,&image,n,n,1,VK_FORMAT_R8G8B8A8_UNORM,flags,VK_IMAGE_ASPECT_COLOR_BIT,0));
+   struct ssx3_vk_image_level level={input,n,n,n*n*4,n*4};
+   assert(!ssx3_vk_image_upload_rgba(c,&transfer,&image,1,&level));
+   assert(!ssx3_vk_transfer_close(c,&transfer));
+   VkImageLayout old=image.layout;
+   assert(!ssx3_vk_antialias_begin(c,&aa,&image,mode,viewport));
+   assert(!ssx3_vk_antialias_finish(aa,SSX3_VK_WAIT_NS));
+   assert(image.layout_known&&image.layout==old);
+   assert(!ssx3_vk_images_readback(c,&transfer,&image,NULL,output,n*n*4,NULL,0));
+   assert(!ssx3_vk_transfer_close(c,&transfer));
+   if(run==1)memcpy(expected,output,sizeof expected);
+   if(run==2)for(unsigned y=0;y<n;y++)for(unsigned x=0;x<n;x++){
+    unsigned i=4*(y*n+x);
+    const unsigned char *want=x&&x<9&&y&&y<9?expected+4*((y-1)*8+x-1):input+i;
+    assert(!memcmp(output+i,want,4));
+   }
+   assert(!ssx3_vk_image_close(c,&image));
+  }
+  assert(!ssx3_vk_antialias_close(&aa)&&!aa);
+ }
+}
 static void check_render_versions(void)
 {
  struct ssx3_vk_context context={0};
@@ -433,6 +537,7 @@ static void check_render_versions(void)
  assert(ssx3_vk_transfer_close(&context,&transfer)==SSX3_VK_OK);
  assert(ssx3_vk_image_close(&context,&image)==SSX3_VK_OK);
  check_world_effects(&context);
+ check_aa_sampling(&context);
  check_render_redraw(&context);
  assert(ssx3_vk_image_open(&context,&image,4,4,1,VK_FORMAT_R8G8B8A8_UNORM,usage,VK_IMAGE_ASPECT_COLOR_BIT,0)==SSX3_VK_OK);
  version_pixels(&context,ssx3_native_render_frame_resource_initial(ar),red);

@@ -57,7 +57,6 @@ struct ssx3_graphics {
     struct ssx3_native_surface *draw_color_hold, *draw_depth_hold;
     struct ssx3_native_texture *draw_texture_hold[3];
     unsigned draw_active;
-    struct ssx3_native_surface *aa_source_hold;
     unsigned aa_active,aa_cached;
     struct ssx3_native_frame_packet *packets[SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT];
     struct ssx3_native_frame_packet_arena packet_arena;

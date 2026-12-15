@@ -2,6 +2,7 @@
 #include "audio/device/buffers.h"
 #include "audio/device/engine.h"
 #include "audio/music/voice.h"
+#include "platform/common/frame_profile.h"
 #include <errno.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -15,6 +16,7 @@ struct ssx3_audio_output_ring {
  uint32_t write_frame,target,remaining;
  int updating,rendered;
  size_t block_frames;
+ uint64_t frames,rails,first_rail_ns,last_rail_ns,lead_exceeded;
  float buses[LANES][BLOCK_FRAMES];
  int16_t pcm[LANES*BLOCK_FRAMES];
 };
@@ -50,6 +52,7 @@ int ssx3_audio_output_ring_update(struct ssx3_audio_output_ring *r,uint32_t curs
   if(target>=RING_FRAMES)target-=RING_FRAMES;
   r->target=target;
   r->remaining=target>=r->write_frame?target-r->write_frame:RING_FRAMES-r->write_frame+target;
+  if(r->frames&&r->remaining>LEAD_FRAMES)++r->lead_exceeded;
   r->updating=1;
  }
  while(r->remaining){
@@ -65,6 +68,16 @@ int ssx3_audio_output_ring_update(struct ssx3_audio_output_ring *r,uint32_t curs
   }
   int e=ssx3_audio_buffer_write(r->buffer,r->write_frame*LANES*sizeof(int16_t),r->pcm,r->block_frames*LANES*sizeof(int16_t));
   if(e)return e;
+  if(ssx3_frame_profile_enabled()){
+   unsigned rails=0;
+   for(size_t i=0;i<r->block_frames*LANES;i++)rails+=r->pcm[i]==INT16_MIN||r->pcm[i]==INT16_MAX;
+   if(rails){
+    r->last_rail_ns=ssx3_frame_profile_clock(CLOCK_MONOTONIC);
+    if(!r->rails)r->first_rail_ns=r->last_rail_ns;
+    r->rails+=rails;
+   }
+   r->frames+=r->block_frames;
+  }
   r->write_frame=(r->write_frame+(uint32_t)r->block_frames)%RING_FRAMES;
   r->remaining-=(uint32_t)r->block_frames;r->rendered=0;
  }
@@ -81,5 +94,8 @@ int ssx3_audio_output_ring_close(struct ssx3_audio_output_ring **owner)
  if(r->voice){int e=ssx3_native_audio_voice_stop(r->voice);if(e)return e;
   e=ssx3_native_audio_voice_release(&r->voice);if(e)return e;}
  if(r->buffer){int e=ssx3_audio_buffer_close(&r->buffer);if(e)return e;}
+ if(r->frames)ssx3_frame_profile_log("NATIVE_MIX_RING frames=%llu full_scale_samples=%llu first_rail_ns=%llu last_rail_ns=%llu lead_exceeded=%llu\n",
+  (unsigned long long)r->frames,(unsigned long long)r->rails,(unsigned long long)r->first_rail_ns,
+  (unsigned long long)r->last_rail_ns,(unsigned long long)r->lead_exceeded);
  free(r);*owner=NULL;return 0;
 }

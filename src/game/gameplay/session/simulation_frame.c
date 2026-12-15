@@ -126,6 +126,20 @@ static int simulation_error(struct ssx3_native_gameplay_state *g,int e)
 {
  if(!g->simulation_frame.error){
   g->simulation_frame.error=e?e:EIO;
+  if(g->state_service.current_present&&g->state_service.current==14){
+   const struct ssx3_script_transition_operation *op=&g->state_fourteen.transition;
+   fprintf(stderr,"TRANSPORT_FAILURE error=%d argument=%d target=%d phase=%u entry=%u update=%u select=%u ready=%d stack=%d queue=%u transition=%u pending=%u operation_error=%d cleanup_error=%d preload_owned=%d preload_started=%d\n",
+    g->simulation_frame.error,g->state_fourteen.argument,g->state_fourteen.target,g->state_fourteen.phase,
+    g->state_fourteen.stage,g->state_fourteen.update_stage,g->state_fourteen.select_stage,g->state_fourteen.ready,
+    g->state_fourteen.stack_owned,g->state_fourteen.queue.stage,op->stage,op->pending,op->error,op->cleanup_error,
+    g->state_fourteen.preload_owned,g->state_fourteen.preload_started);
+   if(g->course){
+    const struct ssx3_course_requests *r=&g->course->requests;
+    fprintf(stderr,"TRANSPORT_COURSE loading=%u caller=%d active_pass=%d budget_pending=%d release_pending=%d completion_stage=%d select_phase=%d selected_course=%d index=%d\n",
+     (unsigned)g->course->loading_phase,r->transition_caller_active,r->active_pass,r->budget_pending,
+     r->release_pending,r->completion_stage,r->select_phase,r->select_course,r->select_index);
+   }
+  }
   fprintf(stderr,"native gameplay simulation failed: owner=%s error=%d stage=%u view=%u state=%d pending=%d replay=%d flags=%u player_stage=%u player_index=%u\n",
    simulation_owner(g->simulation_frame.stage),g->simulation_frame.error,g->simulation_frame.stage,g->simulation_frame.view,
    g->state_service.current,g->state_service.pending,g->replay?g->replay->state:-1,g->process->camera.frame_flags,
