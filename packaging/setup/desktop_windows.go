@@ -15,9 +15,10 @@ import (
 const suffix = ".exe"
 
 var (
-	ole        = syscall.NewLazyDLL("ole32.dll")
-	messageBox = syscall.NewLazyDLL("user32.dll").NewProc("MessageBoxW")
-	diskSpace  = syscall.NewLazyDLL("kernel32.dll").NewProc("GetDiskFreeSpaceExW")
+	requestSteam func(context.Context, string) error
+	ole          = syscall.NewLazyDLL("ole32.dll")
+	messageBox   = syscall.NewLazyDLL("user32.dll").NewProc("MessageBoxW")
+	diskSpace    = syscall.NewLazyDLL("kernel32.dll").NewProc("GetDiskFreeSpaceExW")
 )
 
 func wide(s string) *uint16 { p, _ := syscall.UTF16PtrFromString(s); return p }

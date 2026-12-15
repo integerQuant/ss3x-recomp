@@ -11,7 +11,9 @@ Xbox disc image (`.iso` or `.xiso`) and choose a writable location with
 about 2.2 GiB free. The unsigned installers include no game data or Remix art.
 
 On Linux, use Desktop Mode and run the following from the download folder.
-The setup wizard needs SDL2 and either Zenity or KDialog.
+The setup wizard needs SDL2 and either Zenity or KDialog. To add a shortcut,
+open Steam, sign in and check **Add to Steam** when choosing the install
+folder. Look for `ss3x-recomp` in your non-Steam games after installation.
 
 ```sh
 chmod +x ss3x-recomp-Setup-Linux-x64.run

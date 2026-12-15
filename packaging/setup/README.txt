@@ -1,8 +1,9 @@
 ss3x-recomp portable preview
 
 Start ss3x-recomp.exe on Windows or ss3x-recomp on Linux. Keep this whole folder together
-on a writable drive. On SteamOS, add ss3x-recomp to Steam as a non-Steam game
-and use the native Linux executable. You need a Vulkan driver and sound.
+on a writable drive. On Linux, check your Steam library if you selected Add to Steam.
+You can also add ss3x-recomp manually as a non-Steam game. Update the shortcut
+if you move the folder. You need a Vulkan driver and sound.
 Linux also needs SDL2, libpng16, zlib and PulseAudio or a compatible server.
 
 The original disc image and installer are no longer needed to play.
