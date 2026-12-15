@@ -24,6 +24,7 @@ void ssx3_ui_sprite_anchor(float position[3],const float size[3],uint32_t object
 int ssx3_ui_sprite_texture_coordinates(const struct ssx3_ui_sprite *,int16_t *selector,float uv[4][2]);
 void ssx3_ui_sprite_colors(const struct ssx3_ui_sprite *,int32_t rgba[4]);
 int ssx3_ui_sprite_positions(const struct ssx3_ui_sprite *,float parent_x,float parent_y,float positions[4][4]);
+void ssx3_ui_sprite_fit_snow(const struct ssx3_ui_sprite *,float margin,float positions[4][4]);
 /* 1AEA40. The containing screen has already admitted the complete record. */
 void ssx3_ui_sprite_load(struct ssx3_ui_sprite *,const void *record,
  const struct ssx3_ui_node_definition *,const struct ssx3_ui_textures *);

@@ -27,7 +27,7 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] N4a — [Remix v0](host/Native%20installation.md#remix-v0) launch selection and prebuilt UI, font and sky pack compiled. Source mappings and PNG fallback passed offline checks. In-game acceptance stays under N4.
 - [x] N4b — Captured [Remix frontend](host/Native%20installation.md#remix-v0) through event selection at 1280 × 960.
 - [x] N4c — [Desktop presentation](behavior/Presentation%20and%20audio%20fixes.md#remix-presentation) and Remix controller pack checked at 1920 × 1080 with fresh settings. Both control layouts and character selection reached.
-- [ ] N4d — Check saved display changes, fractional GPU scaling, 4∶3 edges and other aspect ratios.
+- [ ] N4d — Check [snowflake exits](behavior/Presentation%20and%20audio%20fixes.md#widescreen-menu-snow) during live menus, saved display changes, fractional GPU scaling, 4∶3 edges and other aspect ratios.
 - [x] N4e — [Remix v0.2](host/Native%20installation.md#remix-v0) decoded 70 pages offline. Confirmed 8× mountain, orange 3, wordmark and final controller guides at 1920 × 1080.
 - [x] N4f — [Remix v0.3](host/Native%20installation.md#remix-v0) includes all review designs and a higher-resolution icy title. Checked the 79 sheets offline and widescreen frontend at 1920 × 1080.
 - [x] N4k — Recorded the [Snow Jam transition](behavior/Scene%20and%20menu%20fixes.md#loading-screens-and-overlay-labels), fixed fade coverage and checked [start gate flags](behavior/Scene%20and%20menu%20fixes.md#start-gate-flags) at 60 and 144 FPS limits. Wider checks remain under [P2](Port%20backlog.md#native-pc-presentation).

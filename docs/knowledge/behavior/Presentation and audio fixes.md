@@ -2,6 +2,20 @@
 
 [Known behavior](../Known%20behavior.md)
 
+## Widescreen menu snow
+
+The original `snowanim` screen has 20 sprite tracks. Nineteen finish with
+their horizontal pivot beyond the 640-unit canvas. Widescreen exposed those
+stationary end poses. The [sprite draw](../../../src/game/frontend/ui/sprite.c)
+extends horizontal travel around the center by the full display margin plus
+half the sprite diagonal for rotation clearance. Translation follows the
+animated pivot after rotation, leaving sprite dimensions, key timing and
+the original 4∶3 view unchanged. Only the main target uses the correction.
+
+The Linux [layout test](../../../tests/native/platform/test_video_preferences.c)
+checks rotated end poses through ultrawide sizes and unchanged 4∶3 geometry.
+Both titles compiled. In-game visual review remains open.
+
 ## Particle flashes on Windows
 
 Snow Jam recordings showed a blurred patch obscuring the rider for a single
