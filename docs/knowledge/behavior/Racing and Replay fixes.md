@@ -141,8 +141,19 @@ Cancelling the confirmation before acceptance leaves playback alone.
 
 The title and lifecycle harness linked. The [CPU check](../../../tests/native/input/test_input_delivery.c)
 covered a second requester, cancellation, row completion, early resumption
-and a suspended row. Actual Quit, frontend reentry and a second race remain
-open in the [checklist](../Work%20checklist.md#3-complete-event-loop-and-presentation).
+and a suspended row.
+
+In a supervised Linux Snow Jam race at 90 Hz with a virtual controller,
+choosing No returned to results while playback continued. Yes exited Replay
+at tick 1732 without the UI failure. The title showed **Press START**.
+Pressing Start opened Main Menu and a second Snow Jam race reached 6%.
+Pause → Quit → Yes followed the same route. Neither exit prompted for a
+save with an empty profile directory.
+
+Both exits logged `EAGAIN` from the [World parent](../../../src/game/gameplay/world/world.c)
+and [course cleanup](../../../src/game/gameplay/course/course.c). Both transitions
+continued. Check cleanup completion separately. Direct return to Main Menu
+and the profile save branch remain open.
 
 ## Input queue exhaustion during racing
 

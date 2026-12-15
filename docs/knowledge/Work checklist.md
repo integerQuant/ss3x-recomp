@@ -279,17 +279,18 @@ Details: [HUD/frontend](presentation/HUD%20and%20frontend.md), [riders/world](ga
 - [x] E1b1 — Radio maximum-width and accumulated-height calculation corrected against original stack usage, reviewed and production-title compiled. Visual acceptance remains E1b.
 - [ ] E2 — **Partial:** genuine trick completion, landing/banked score and full Player effect update/draw.
 - [ ] E3 — **Partial:** event/mode handlers, genuine finish/results, records, awards and screen selection. Finish-overlay dispatch is implemented/compiled; the complete results-selection contract remains open under E3a.
-- [ ] E3a — **Partial:** original State 7 records/rewards/standings/challenge selection and contexts 10/11/15/16/22 are integrated with real payloads, records save, results map/event loading, Replay and UI cancellation/retirement. Special unlock row storage and result-screen reuse are corrected. Production-title build passed; no new runtime qualification for either owner-run Snow Jam mode, failure variants or reentry. See [HUD/frontend](presentation/HUD%20and%20frontend.md).
+- [ ] E3a — State 7 results selection, reward storage, records save, map loading and Replay transitions are integrated. Trace [blank Snow Jam standings](presentation/HUD%20and%20frontend.md#finishresults-responsibility) and qualify other modes and failure variants.
 - [x] E3a1 — Native State7 records/rewards/standings/challenge selection, payload/save/map and Replay/UI retirement source integrated, reviewed and production-title compiled. Full results/return acceptance remains E3a/E8.
 - [ ] E4 — **Active:** complete Pause/options, restart/quit, profile, Lodge and transport with real commit/cancel.
-- [ ] E4a — **Partial:** caller-owned Replay/UI/profile continuations, controller identity and HUD ready; actual quit/return, cancellation and reentry remain open.
+- [ ] E4a — Replay, UI and profile continuations preserve controller identity. Snow Jam cancellation and reentry are covered below. Profile save and cancellation remain open.
 - [ ] E4b — **Partial:** actor/clone retirement joins exact Sound/WorldAudio/Focus loans and preserves two error categories through streaming/shutdown; runtime variants open.
 - [ ] E4c — **Partial:** actual stream receipts reach music/restore/Replay; refusal, retained ownership and terminal UI failure stay distinct. Runtime failure/cancel/reuse open.
 - [ ] E4d — **Partial:** Pause/resume and event/competition restart source dependencies; full return/reentry and alternate-mode admission open.
 - [x] E4d1 — Caller-owned Pause/restart, Player reset/retirement, Script cancel and Countdown/startgate consumers integrated, independently reviewed and title-compiled. Implementation milestone only; runtime acceptance is E4d2.
-- [ ] E4d2 — **Partial:** normal Pause Resume (`E4d2a`) and **Pause Restart** (verified in Phase 3 Run 07) now work on Snow Jam; clean Quit/Return reentry, Competition Restart, and failure/reuse qualification remain open.
+- [ ] E4d2 — Snow Jam Pause Resume and Pause Restart work. Check direct menu return, World cleanup, Competition Restart and failure recovery.
 - [x] E4d2a — Real Zoe/Snow Jam Pause Return advances timer10/course5% to timer13/course7%; audio fidelity, restart and full event/return excluded.
-- [ ] E4d2b — Verify [confirmed Quit during automatic Replay](behavior/Racing%20and%20Replay%20fixes.md#confirmed-quit-during-automatic-replay) at 90 Hz, cancel, the save prompt where applicable, main menu return and race reentry.
+- [x] E4d2b — Verified [cancelling and confirming Quit during Replay](behavior/Racing%20and%20Replay%20fixes.md#confirmed-quit-during-automatic-replay) at 90 Hz, Main Menu via Start, race reentry and Pause Quit without a profile.
+- [ ] E4d2c — Check direct Main Menu return, the save prompt with a disposable profile and World cleanup after a pending close.
 - [x] E4d3 — Alternate-Pause mode flag statically closed for retail: its sole setter has zero callers or references in the USA retail executable (zeroed BSS, copied/restored only in snapshot); defensive guard retained.
 - [ ] E4d4 — **Partial:** State4 event and competition restart, active CourseInput nested ownership and Module preflight admission are implemented and source-reviewed; runtime restart/return acceptance remains open.
 
