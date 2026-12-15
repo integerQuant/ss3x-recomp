@@ -238,7 +238,12 @@ not start gameplay. Linux uses the same target with the patched Pulse backend.
 
 Build on Arch x64 with Python 3.11+, Go 1.23+, GNU binutils, CMake and the
 platform dependencies below. The [setup builder](../scripts/portable_setup.py)
-uses the Go standard library offline. Set `SETUP_OUT` to a private directory
+builds the [shared SDL2 wizard](../packaging/setup/window.go) offline from
+a prepared module cache. Run `(cd packaging/setup && go mod download && go mod verify)`
+once with the [pinned dependencies](../packaging/setup/go.mod). Keep that
+module cache outside Git. The packager includes the module and font licenses.
+Windows loads the bundled SDL2 DLL for the wizard. Linux uses the host SDL2.
+Set `SETUP_OUT` to a private directory
 outside Git, `FFMPEG_ARCHIVE` to the pinned source tarball and
 `REMIX_ROOT` to a private preview directory with `SHA256SUMS` and
 `mods/remix/`. Omit `--remix-root` to build a Classic-only installer.

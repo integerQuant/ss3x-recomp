@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"syscall"
 	"unsafe"
@@ -48,18 +50,6 @@ func initDesktop() error {
 	return hresult(result)
 }
 
-func ask(msg string, yesDefault bool) (bool, error) {
-	flags := uintptr(0x24)
-	if !yesDefault {
-		flags |= 0x100
-	}
-	r, _, err := messageBox.Call(0, uintptr(unsafe.Pointer(wide(msg))), uintptr(unsafe.Pointer(wide(title))), flags)
-	if r == 0 {
-		return false, err
-	}
-	return r == 6, nil
-}
-
 func showError(err error) {
 	messageBox.Call(0, uintptr(unsafe.Pointer(wide(err.Error()))), uintptr(unsafe.Pointer(wide(title))), 0x10)
 }
@@ -89,7 +79,7 @@ func pick(folder bool, label string) (string, error) {
 		options |= 0x20
 	} else {
 		options |= 0x1000
-		filter := [2]*uint16{wide("SSX3 USA disc or package"), wide("*.iso;*.xiso;*.pak")}
+		filter := [2]*uint16{wide("USA Xbox ISO"), wide("*.iso;*.xiso")}
 		r, _, _ := syscall.SyscallN(dialog.methods[4], uintptr(unsafe.Pointer(dialog)), 1, uintptr(unsafe.Pointer(&filter)))
 		err = hresult(r)
 		runtime.KeepAlive(filter)
@@ -107,7 +97,8 @@ func pick(folder bool, label string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err = hresult(dialog.call(3, 0)); err != nil {
+	owner, _, _ := syscall.NewLazyDLL("user32.dll").NewProc("GetActiveWindow").Call()
+	if err = hresult(dialog.call(3, owner)); err != nil {
 		return "", err
 	}
 	var item *object
@@ -129,30 +120,30 @@ func pick(folder bool, label string) (string, error) {
 	return syscall.UTF16ToString(unsafe.Slice(path, length)), nil
 }
 
-type windowsProgress struct{ dialog *object }
-
-func startProgress() (progress, error) {
-	dialog, err := create(syscall.GUID{Data1: 0xf8383852, Data2: 0xfcd3, Data3: 0x11d1, Data4: [8]byte{0xa6, 0xb9, 0, 0x60, 0x97, 0xdf, 0x5b, 0xd4}},
-		syscall.GUID{Data1: 0xebbc7c04, Data2: 0x315e, Data3: 0x11d2, Data4: [8]byte{0xb6, 0x2f, 0, 0x60, 0x97, 0xdf, 0x5b, 0xd4}})
-	if err != nil {
-		return nil, err
+func loadSDL(b bundle) (uintptr, func(), error) {
+	for _, entry := range b.files {
+		if entry.Name != "SDL2.dll" {
+			continue
+		}
+		src, err := entry.Open()
+		if err != nil {
+			return 0, nil, err
+		}
+		defer src.Close()
+		dir, err := os.MkdirTemp("", "ssx3-wizard-")
+		if err != nil {
+			return 0, nil, err
+		}
+		dll := filepath.Join(dir, "SDL2.dll")
+		var lib syscall.Handle
+		if err = writeFile(context.Background(), dll, src, 0600); err == nil {
+			lib, err = syscall.LoadLibrary(dll)
+		}
+		if err != nil {
+			os.RemoveAll(dir)
+			return 0, nil, err
+		}
+		return uintptr(lib), func() { syscall.FreeLibrary(lib); os.RemoveAll(dir) }, nil
 	}
-	text := wide(title)
-	syscall.SyscallN(dialog.methods[5], uintptr(unsafe.Pointer(dialog)), uintptr(unsafe.Pointer(text)))
-	runtime.KeepAlive(text)
-	if err = hresult(dialog.call(3, 0, 0, 0x24, 0)); err != nil {
-		dialog.call(2)
-		return nil, err
-	}
-	return &windowsProgress{dialog}, nil
+	return 0, nil, errors.New("missing SDL2.dll in installer")
 }
-
-func (p *windowsProgress) update(msg string) {
-	text := wide(msg)
-	syscall.SyscallN(p.dialog.methods[10], uintptr(unsafe.Pointer(p.dialog)), 1, uintptr(unsafe.Pointer(text)), 0, 0)
-	runtime.KeepAlive(text)
-}
-
-func (p *windowsProgress) cancelled() bool { return p.dialog.call(7) != 0 }
-
-func (p *windowsProgress) close() { p.dialog.call(4); p.dialog.call(2) }

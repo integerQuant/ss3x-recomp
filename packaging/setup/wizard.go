@@ -1,0 +1,358 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"image"
+	"os/exec"
+	"path/filepath"
+	"time"
+)
+
+type page int
+
+const (
+	disc page = iota
+	folder
+	style
+	installing
+	complete
+)
+
+type action int
+
+const (
+	none action = iota
+	browse
+	classic
+	remix
+	back
+	next
+	cancel
+	play
+	finish
+)
+
+type button struct {
+	id     action
+	bounds image.Rectangle
+}
+
+type setup struct {
+	bundle                  bundle
+	choice                  choices
+	page                    page
+	focus, hover, pressed   action
+	message                 string
+	phase                   phase
+	updates                 chan phase
+	result                  chan error
+	stop                    context.CancelFunc
+	stopping, closing, done bool
+}
+
+func (s *setup) buttons() []button {
+	left := button{back, image.Rect(400, 506, 520, 554)}
+	right := button{next, image.Rect(714, 502, 912, 556)}
+	switch s.page {
+	case disc, folder:
+		list := []button{{browse, image.Rect(400, 230, 912, 358)}}
+		if s.page == disc {
+			left.id = finish
+		}
+		list = append(list, left)
+		if (s.page == disc && s.choice.media != "") || (s.page == folder && s.choice.dest != "") {
+			list = append(list, right)
+		}
+		return list
+	case style:
+		list := []button{{classic, image.Rect(400, 203, 912, 288)}}
+		if s.bundle.remix {
+			list = append(list, button{remix, image.Rect(400, 300, 912, 385)})
+		}
+		return append(list, left, right)
+	case installing:
+		if s.stopping {
+			return nil
+		}
+		right.id = cancel
+		return []button{right}
+	default:
+		left.id = finish
+		right.id = play
+		return []button{left, right}
+	}
+}
+
+func (s *setup) hit(x, y int) action {
+	for _, b := range s.buttons() {
+		if image.Pt(x, y).In(b.bounds) {
+			return b.id
+		}
+	}
+	return none
+}
+
+func (s *setup) tab(delta int) {
+	buttons := s.buttons()
+	for i, b := range buttons {
+		if b.id == s.focus {
+			s.focus = buttons[(i+delta+len(buttons))%len(buttons)].id
+			return
+		}
+	}
+	if len(buttons) > 0 {
+		s.focus = buttons[0].id
+	}
+}
+
+func (s *setup) move(p page) {
+	s.page = p
+	s.message = ""
+	s.hover = none
+	s.pressed = none
+	s.focus = next
+	if (p == disc && s.choice.media == "") || (p == folder && s.choice.dest == "") {
+		s.focus = browse
+	}
+	if p == installing {
+		s.focus = none
+	}
+	if p == complete {
+		s.focus = finish
+	}
+}
+
+func (s *setup) choose() {
+	label := "Choose your SSX3 USA Xbox ISO"
+	if s.page == folder {
+		label = "Choose where to create the SSX3 folder"
+	}
+	path, err := pick(s.page == folder, label)
+	if errors.Is(err, context.Canceled) {
+		return
+	}
+	if err == nil {
+		if s.page == disc {
+			err = validateISO(path)
+			if err == nil {
+				s.choice.media = path
+			}
+		} else {
+			dest := filepath.Join(path, "SSX3")
+			err = s.bundle.destination(dest, s.choice.remix)
+			if err == nil {
+				s.choice.dest = dest
+			}
+		}
+	}
+	if err != nil {
+		s.message = err.Error()
+		s.focus = browse
+		return
+	}
+	s.focus = next
+	s.message = ""
+}
+
+func (s *setup) begin() {
+	ctx, stop := context.WithCancel(context.Background())
+	s.stop = stop
+	s.updates = make(chan phase, len(phaseText))
+	s.result = make(chan error, 1)
+	s.stopping = false
+	s.phase = unpackRuntime
+	s.move(installing)
+	go func(c choices) {
+		s.result <- s.bundle.install(ctx, c, func(p phase) { s.updates <- p })
+	}(s.choice)
+}
+
+func (s *setup) update() bool {
+	if s.page != installing {
+		return false
+	}
+	select {
+	case p := <-s.updates:
+		s.phase = p
+	case err := <-s.result:
+		s.stop()
+		if s.closing {
+			s.done = true
+			return true
+		}
+		if err == nil {
+			s.move(complete)
+			return true
+		}
+		s.move(style)
+		if !errors.Is(err, context.Canceled) {
+			s.message = err.Error()
+		}
+	default:
+		return false
+	}
+	return true
+}
+
+func (s *setup) close() {
+	if s.page != installing {
+		s.done = true
+		return
+	}
+	s.closing = true
+	s.activate(cancel)
+}
+
+func (s *setup) activate(a action) {
+	switch a {
+	case browse:
+		s.choose()
+	case classic, remix:
+		if a == remix && !s.bundle.remix {
+			return
+		}
+		s.choice.remix = a == remix
+		s.focus = a
+		s.message = ""
+	case back:
+		if s.page == disc || s.page == complete {
+			s.done = true
+		} else if s.page == installing {
+			s.activate(cancel)
+		} else {
+			s.move(s.page - 1)
+		}
+	case next:
+		switch s.page {
+		case disc:
+			if err := validateISO(s.choice.media); err != nil {
+				s.message = err.Error()
+				return
+			}
+			s.move(folder)
+		case folder:
+			if err := s.bundle.destination(s.choice.dest, s.choice.remix); err != nil {
+				s.message = err.Error()
+				return
+			}
+			s.move(style)
+		case style:
+			if err := s.bundle.destination(s.choice.dest, s.choice.remix); err != nil {
+				s.move(folder)
+				s.message = err.Error()
+				return
+			}
+			s.begin()
+		}
+	case cancel:
+		if s.page == installing {
+			s.stopping = true
+			s.stop()
+		}
+	case finish:
+		s.done = true
+	case play:
+		if s.page != complete {
+			return
+		}
+		cmd := exec.Command(filepath.Join(s.choice.dest, "SSX3"+suffix))
+		cmd.Dir = s.choice.dest
+		hideConsole(cmd)
+		if err := cmd.Start(); err != nil {
+			s.message = err.Error()
+			return
+		}
+		cmd.Process.Release()
+		s.done = true
+	}
+}
+
+func (s *setup) key(key int32, shift bool) {
+	switch key {
+	case 27:
+		s.activate(back)
+	case 9, 1073741903, 1073741904, 1073741905, 1073741906:
+		if shift || key == 1073741904 || key == 1073741906 {
+			s.tab(-1)
+		} else {
+			s.tab(1)
+		}
+	case 13, 32, 1073741912:
+		s.activate(s.focus)
+	}
+}
+
+func wizard(b bundle) error {
+	ui, err := openWindow(b)
+	if err != nil {
+		return err
+	}
+	defer ui.close()
+	canvas, err := newCanvas()
+	if err != nil {
+		return err
+	}
+	defer canvas.close()
+	s := setup{bundle: b}
+	s.move(disc)
+	defer func() {
+		if s.page == installing && !s.done {
+			s.stop()
+			<-s.result
+		}
+	}()
+	dirty := true
+	last := time.Now()
+	for !s.done {
+		dirty = s.update() || dirty
+		if dirty || (s.page == installing && time.Since(last) >= 80*time.Millisecond) {
+			canvas.paint(&s)
+			if err = ui.draw(canvas.image); err != nil {
+				return err
+			}
+			dirty = false
+			last = time.Now()
+		}
+		if s.done {
+			break
+		}
+		var e event
+		if ui.wait(&e, 40) == 0 {
+			continue
+		}
+		switch e.kind {
+		case quit:
+			s.close()
+		case windowEvent:
+			if e.data[8] == 14 {
+				s.close()
+			}
+		case keyDown:
+			if e.data[9] == 0 {
+				s.key(e.word(16), e.data[20]&3 != 0)
+			}
+		case mouseMotion, mouseDown, mouseUp:
+			target := s.hit(int(e.word(16)), int(e.word(20)))
+			if e.kind == mouseMotion && target == s.hover {
+				continue
+			}
+			s.hover = target
+			if e.kind == mouseDown && e.data[12] == 1 {
+				s.pressed = target
+				s.focus = target
+			}
+			if e.kind == mouseUp && e.data[12] == 1 {
+				pressed := s.pressed
+				s.pressed = none
+				if pressed != none && pressed == target {
+					s.activate(target)
+				}
+			}
+		default:
+			continue
+		}
+		dirty = true
+	}
+	return nil
+}

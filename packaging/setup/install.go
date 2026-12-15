@@ -134,93 +134,111 @@ func runTool(ctx context.Context, root, tool string, args ...string) (string, er
 	return string(out), nil
 }
 
-func prepareMedia(ctx context.Context, root, src string, notify func(string)) error {
-	if err := os.Mkdir(filepath.Join(root, "data"), 0700); err != nil {
-		return err
+type phase int
+
+const (
+	unpackRuntime phase = iota
+	importDisc
+	verifyInstall
+)
+
+var phaseText = [...]string{"Unpacking game files", "Importing the Xbox ISO", "Verifying game data and settings"}
+
+func validateISO(path string) error {
+	ext := strings.ToLower(filepath.Ext(path))
+	if ext != ".iso" && ext != ".xiso" {
+		return errors.New("choose an Xbox ISO file (.iso or .xiso)")
 	}
-	target := filepath.Join(root, "data", "ssx3.pak")
-	source, err := os.Open(src)
+	info, err := os.Lstat(path)
 	if err != nil {
 		return err
 	}
-	defer source.Close()
-	var header [8]byte
-	if _, err = io.ReadFull(source, header[:]); err != nil {
-		return fmt.Errorf("cannot read game media: %w", err)
+	if !info.Mode().IsRegular() {
+		return errors.New("choose a regular Xbox ISO file")
 	}
-	if string(header[:]) == "SSX3PAK1" {
-		info, err := source.Stat()
-		if err != nil {
-			return err
-		}
-		if info.Size() != packageBytes {
-			return errors.New("wrong size for a USA game package")
-		}
-		notify("Copying your game package…")
-		if _, err = source.Seek(0, io.SeekStart); err != nil {
-			return err
-		}
-		return writeFile(ctx, target, source, 0600)
+	f, err := os.Open(path)
+	if err != nil {
+		return err
 	}
-	notify("Importing and checking the USA Xbox disc…")
-	if _, err = runTool(ctx, root, "ssx3_import", src, target); err != nil {
-		return fmt.Errorf("could not import this disc. Select a USA retail Xbox XISO or an existing ssx3.pak.\n%w", err)
+	defer f.Close()
+	var block [2048]byte
+	if _, err = f.ReadAt(block[:8], 0); err != nil || string(block[:8]) == "SSX3PAK1" {
+		return errors.New("select the original Xbox ISO")
 	}
-	return nil
+	const magic = "MICROSOFT*XBOX*MEDIA"
+	for _, base := range []int64{0, 0xfd90, 0x30600, 0xfd90000, 0x18300000} {
+		if _, err = f.ReadAt(block[:], base+32*2048); err == nil && string(block[:20]) == magic && string(block[2028:]) == magic {
+			return nil
+		}
+	}
+	return errors.New("no Xbox disc volume found. Choose a USA retail Xbox ISO")
 }
 
-func (b bundle) install(ctx context.Context, c choices, notify func(string)) error {
-	if c.remix && !b.remix {
-		return errors.New("this installer does not include Remix")
+func (b bundle) requiredBytes(remix bool) uint64 {
+	required := uint64(packageBytes + 32*1024*1024)
+	for _, entry := range b.files {
+		if remix || !strings.HasPrefix(entry.Name, "mods/remix/") {
+			required += entry.UncompressedSize64
+		}
 	}
-	if c.media == "" || c.dest == "" {
-		return errors.New("choose game media and a new destination folder")
-	}
-	dest, err := filepath.Abs(c.dest)
-	if err != nil {
-		return err
-	}
-	if _, err = os.Lstat(dest); err == nil {
-		return fmt.Errorf("%s already exists. Choose a new folder to keep existing files safe", dest)
+	return required
+}
+
+func (b bundle) destination(dest string, remix bool) error {
+	if _, err := os.Lstat(dest); err == nil {
+		return fmt.Errorf("%s already exists. Choose a different folder", dest)
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
-	}
-	src, err := filepath.Abs(c.media)
-	if err != nil {
-		return err
-	}
-	stat, err := os.Lstat(src)
-	if err != nil {
-		return err
-	}
-	if !stat.Mode().IsRegular() {
-		return errors.New("select a regular USA XISO or ssx3.pak file")
 	}
 	parent := filepath.Dir(dest)
 	space, err := freeSpace(parent)
 	if err != nil {
 		return err
 	}
-	required := uint64(packageBytes + 32*1024*1024)
-	for _, entry := range b.files {
-		if c.remix || !strings.HasPrefix(entry.Name, "mods/remix/") {
-			required += entry.UncompressedSize64
-		}
-	}
+	required := b.requiredBytes(remix)
 	if space < required {
 		return fmt.Errorf("not enough free space in %s. Setup needs %.2f GiB", parent, float64(required)/(1<<30))
 	}
+	return nil
+}
+
+func (b bundle) install(ctx context.Context, c choices, notify func(phase)) error {
+	if c.remix && !b.remix {
+		return errors.New("this installer does not include Remix")
+	}
+	if c.media == "" || c.dest == "" {
+		return errors.New("choose an Xbox ISO and a new destination folder")
+	}
+	dest, err := filepath.Abs(c.dest)
+	if err != nil {
+		return err
+	}
+	if err = b.destination(dest, c.remix); err != nil {
+		return err
+	}
+	src, err := filepath.Abs(c.media)
+	if err != nil {
+		return err
+	}
+	if err = validateISO(src); err != nil {
+		return err
+	}
+	parent := filepath.Dir(dest)
 	stage, err := os.MkdirTemp(parent, ".ssx3-setup-")
 	if err != nil {
 		return err
 	}
 	defer os.RemoveAll(stage)
-	notify("Unpacking SSX3 and its runtime libraries…")
+	notify(unpackRuntime)
 	if err = b.unpack(ctx, stage, c.remix); err != nil {
 		return err
 	}
-	if err = prepareMedia(ctx, stage, src, notify); err != nil {
+	if err = os.Mkdir(filepath.Join(stage, "data"), 0700); err != nil {
 		return err
+	}
+	notify(importDisc)
+	if _, err = runTool(ctx, stage, "ssx3_import", src, filepath.Join(stage, "data", "ssx3.pak")); err != nil {
+		return fmt.Errorf("could not import this ISO. Choose a USA retail SSX3 Xbox disc image.\n%w", err)
 	}
 	if err = os.WriteFile(filepath.Join(stage, "portable.txt"), nil, 0600); err != nil {
 		return err
@@ -233,7 +251,7 @@ func (b bundle) install(ctx context.Context, c choices, notify func(string)) err
 	if err = writeFile(ctx, filepath.Join(stage, "userdata", "settings.toml"), strings.NewReader(config), 0600); err != nil {
 		return err
 	}
-	notify("Verifying the portable game data and settings…")
+	notify(verifyInstall)
 	report, err := runTool(ctx, stage, "ssx3_check")
 	if err != nil {
 		return err

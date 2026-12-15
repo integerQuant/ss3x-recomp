@@ -1,6 +1,6 @@
 # Native installation
 
-The Linux title accepts a USA retail Xbox disc image or a private game package. The existing native build dependencies now include libpng. The executable and importer build together. Neither new launch mode needs a separate XBE, EEPROM or signing key.
+Portable setup accepts only a USA retail Xbox ISO. The installer creates the private game package locally. No separate XBE, EEPROM or signing key is needed.
 
 ## Portable setup
 
@@ -13,17 +13,18 @@ They contain no game package. Keep previews with private Remix art local.
 | Arch Linux or SteamOS x64 | `SSX3-Setup-Linux-x64.run` | `SSX3` |
 
 On SteamOS, use Desktop Mode. Enable execute permission on the Linux download
-and use Zenity or KDialog with qdbus for dialogs. Select a USA retail Xbox XISO
-or an existing `ssx3.pak`, then a writable parent directory. Leave roughly
+and have Zenity or KDialog available for browsing. In the
+[setup wizard](../../../packaging/setup/wizard.go), choose your USA retail
+Xbox disc image (`.iso` or `.xiso`), then a writable parent directory. Leave roughly
 2.2 GiB free. Select Classic or opt into Remix when included. Setup creates
 a new `SSX3` directory and offers to play. On SteamOS, add the installed
 `SSX3` executable to Steam as a non-Steam game. Linux needs SDL2, libpng16,
 zlib and PulseAudio or a compatible server. Both targets need Vulkan drivers.
 
-For unattended installation pass `--media FILE --dest NEW_FOLDER` with optional
+For unattended installation pass `--media GAME.iso --dest NEW_FOLDER` with optional
 `--remix`. This names the final folder directly and skips the Play prompt.
-The [installer](../../../packaging/setup/install.go) imports or copies game
-data to staging on the destination volume. It verifies the package, portable
+The [installer](../../../packaging/setup/install.go) checks the Xbox volume
+header and imports game data to staging on the destination volume. It verifies the package, portable
 configuration and style with the native checker before publishing the folder.
 It removes the importer and checker from the player copy. Cancellation before
 publication discards staging. Existing destinations are refused.
@@ -32,16 +33,18 @@ Keep the whole folder together, including `portable.txt`, `data/ssx3.pak`,
 `userdata/`, runtime libraries and any `mods/remix/`. Close the game before
 moving it. The installer and the original image can stay in storage.
 
-Offline Arch and Wine checks covered both input routes, Classic and Remix,
-rejection of invalid media and existing destinations, and relocation to paths
-with spaces and accented characters. The imported package matched the reference
-byte for byte. Linux cancellation discarded staging. The Steam Linux Runtime 4
-loader resolved the bundled game against the runtime and private libraries
-with no host library fallback. An isolated Linux desktop check covered
-closing the Zenity media picker and progress window. The complete wizard,
-native Windows, physical Deck hardware and in-game acceptance remain open.
+The Arch and Wine wizards imported the USA ISO with Remix and reached
+the Play screen. Both imports matched the reference package byte for byte.
+Both rejected existing packages even if renamed to `.iso`. The Arch command
+line also passed Classic import, cancellation and existing folder checks.
+Earlier offline checks covered relocation and game library resolution with
+Steam Linux Runtime 4. Native Windows, Steam Deck, KDialog, graphical
+cancellation and launching the game remain open.
 
-## Two ways to supply game data
+## Developer media paths
+
+The standalone native tools still use generated packages for verification
+and direct title launches.
 
 - Place a supported XISO beside `ssx3_native_title` or pass its path directly. The title checks the USA executable fingerprint and the 105 expected file paths and sizes. Import and offline verification also compare the complete file contents against the USA retail digest. A single matching disc in that directory is enough. When there are several, pass a path.
 - Run `ssx3_import GAME.iso data/ssx3.pak` once in a directory with a writable `data/` folder. Keep the resulting file and title together. The importer reads back its output before publishing it and refuses to replace an existing file. The original disc can stay in storage. Use `ssx3_import --verify data/ssx3.pak` to check the entire package again.

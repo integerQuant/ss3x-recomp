@@ -105,3 +105,46 @@ func TestPublishNoReplace(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestISOOnly(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"ssx3.pak", "renamed.ISO", "bad.xiso"} {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte("SSX3PAK1"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := validateISO(path); err == nil {
+			t.Fatal("accepted a game package", name)
+		}
+	}
+	if err := validateISO(dir); err == nil {
+		t.Fatal("accepted a folder")
+	}
+}
+
+func TestWizardNavigation(t *testing.T) {
+	s := setup{bundle: bundle{remix: true}}
+	s.move(disc)
+	if s.focus != browse || s.hit(825, 530) != none {
+		t.Fatal("disc choice is required")
+	}
+	s.move(style)
+	if s.choice.remix || s.hit(540, 330) != remix {
+		t.Fatal("expected Classic by default and a Remix option")
+	}
+	s.activate(remix)
+	s.key(27, false)
+	if s.page != folder || !s.choice.remix {
+		t.Fatal("lost choices on back navigation")
+	}
+	s.move(complete)
+	s.key(13, false)
+	if !s.done {
+		t.Fatal("Enter on completion should close the wizard")
+	}
+	s = setup{}
+	s.move(style)
+	if s.hit(540, 330) != none {
+		t.Fatal("offered missing artwork")
+	}
+}

@@ -111,6 +111,14 @@ def package(args):
         files['README.txt'] = SETUP / 'README.txt'
         go = Path(subprocess.check_output(['go', 'env', 'GOROOT'], text=True, env=go_env).strip())
         files['licenses/Go.txt'] = go / 'LICENSE' if (go / 'LICENSE').exists() else Path('/usr/share/licenses/go/LICENSE')
+        for module in ('github.com/ebitengine/purego', 'golang.org/x/image', 'golang.org/x/text'):
+            directory = subprocess.check_output(['go', 'list', '-m', '-f', '{{.Dir}}', module],
+                                                text=True, env=go_env, cwd=SETUP).strip()
+            if not directory:
+                raise ValueError('Run go mod download in packaging/setup before packaging')
+            files['licenses/' + module.split('/')[-1] + '.txt'] = Path(directory) / 'LICENSE'
+            if module == 'golang.org/x/image':
+                files['licenses/GoFonts.txt'] = Path(directory) / 'font/gofont/ttfs/README'
         payload = stage / 'payload.zip'
         with zipfile.ZipFile(payload, 'x', zipfile.ZIP_DEFLATED) as bundle:
             for key, path in sorted(files.items()):
@@ -123,7 +131,7 @@ def package(args):
         flags = f'-s -w -X main.payloadHash={digest} -X main.payloadSize={payload.stat().st_size}'
         builder = stage / 'builder'
         builder.mkdir()
-        for path in [SETUP / 'go.mod', *SETUP.glob('*.go')]:
+        for path in [SETUP / 'go.mod', SETUP / 'go.sum', *SETUP.glob('*.go')]:
             if not path.name.endswith('_test.go'):
                 shutil.copyfile(path, builder / path.name)
         if windows:
@@ -133,7 +141,7 @@ def package(args):
             subprocess.run(['llvm-windres', '-i', 'manifest.rc', '-o', 'app_windows_amd64.syso',
                             '-O', 'coff', '--target=pe-x86-64'], cwd=builder, check=True)
         binary = stage / name
-        subprocess.run(['go', 'build', '-trimpath', '-buildvcs=false', '-ldflags', flags,
+        subprocess.run(['go', 'build', '-mod=readonly', '-trimpath', '-buildvcs=false', '-ldflags', flags,
                         '-o', binary, '.'], cwd=builder, check=True, env=go_env)
         with binary.open('ab') as target, payload.open('rb') as source:
             shutil.copyfileobj(source, target)

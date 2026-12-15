@@ -4,16 +4,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"os/exec"
 	"strings"
 	"syscall"
 	"unsafe"
+
+	"github.com/ebitengine/purego"
 )
 
 const suffix = ""
 
-var dialogs, dbus string
+var dialogs string
 
 func freeSpace(path string) (uint64, error) {
 	var stat syscall.Statfs_t
@@ -49,14 +50,9 @@ func initDesktop() error {
 	}
 	if _, err := exec.LookPath("kdialog"); err == nil {
 		dialogs = "kdialog"
-		for _, name := range []string{"qdbus6", "qdbus", "qdbus-qt6", "/usr/lib/qt6/bin/qdbus"} {
-			if path, err := exec.LookPath(name); err == nil {
-				dbus = path
-				return nil
-			}
-		}
+		return nil
 	}
-	return errors.New("setup needs Zenity or KDialog with qdbus. Alternatively use --media FILE --dest FOLDER [--remix]")
+	return errors.New("setup needs Zenity or KDialog. Alternatively use --media FILE --dest FOLDER [--remix]")
 }
 
 func dialog(label string, args ...string) (string, error) {
@@ -73,31 +69,15 @@ func pick(folder bool, label string) (string, error) {
 		args := []string{"--file-selection"}
 		if folder {
 			args = append(args, "--directory")
+		} else {
+			args = append(args, "--file-filter=Xbox ISO | *.iso *.xiso *.ISO *.XISO")
 		}
 		return dialog(label, args...)
 	}
 	if folder {
 		return dialog(label, "--getexistingdirectory", "~")
 	}
-	return dialog(label, "--getopenfilename", "~", "*.iso *.xiso *.pak *.ISO *.XISO *.PAK")
-}
-
-func ask(msg string, yesDefault bool) (bool, error) {
-	args := []string{"--yesno", msg}
-	if dialogs == "zenity" {
-		args = []string{"--question", "--no-markup", "--text", msg, "--ok-label=Yes", "--cancel-label=No"}
-		if !yesDefault {
-			args = append(args, "--default-cancel")
-		}
-	} else if !yesDefault {
-		choice, err := dialog(title, "--radiolist", msg, "classic", "Classic", "on", "remix", "Remix", "off")
-		return choice == "remix", err
-	}
-	_, err := dialog(title, args...)
-	if errors.Is(err, context.Canceled) {
-		return false, nil
-	}
-	return err == nil, err
+	return dialog(label, "--getopenfilename", "~", "*.iso *.xiso *.ISO *.XISO")
 }
 
 func showError(err error) {
@@ -108,72 +88,7 @@ func showError(err error) {
 	}
 }
 
-type linuxProgress struct {
-	input   io.WriteCloser
-	done    chan struct{}
-	address []string
-}
-
-func startProgress() (progress, error) {
-	p := &linuxProgress{}
-	if dialogs == "zenity" {
-		cmd := exec.Command(dialogs, "--title", title, "--progress", "--pulsate", "--auto-close", "--text=Preparing installation…")
-		in, err := cmd.StdinPipe()
-		if err != nil {
-			return nil, err
-		}
-		if err = cmd.Start(); err != nil {
-			in.Close()
-			return nil, err
-		}
-		p.input = in
-		p.done = make(chan struct{})
-		go func() { cmd.Wait(); close(p.done) }()
-	} else {
-		address, err := dialog(title, "--progressbar", "Preparing installation…", "0")
-		if err != nil {
-			return nil, err
-		}
-		p.address = strings.Fields(address)
-		if len(p.address) != 2 {
-			return nil, errors.New("cannot open KDE progress dialog")
-		}
-		p.call("showCancelButton", "true")
-	}
-	return p, nil
-}
-
-func (p *linuxProgress) call(args ...string) string {
-	out, _ := exec.Command(dbus, append(p.address, args...)...).Output()
-	return strings.TrimSpace(string(out))
-}
-
-func (p *linuxProgress) update(msg string) {
-	if p.input != nil {
-		fmt.Fprintln(p.input, "# "+msg)
-	} else {
-		p.call("setLabelText", msg)
-	}
-}
-
-func (p *linuxProgress) cancelled() bool {
-	if p.input == nil {
-		return p.call("wasCancelled") == "true"
-	}
-	select {
-	case <-p.done:
-		return true
-	default:
-		return false
-	}
-}
-
-func (p *linuxProgress) close() {
-	if p.input != nil {
-		fmt.Fprintln(p.input, "100")
-		p.input.Close()
-		<-p.done
-	} else {
-		p.call("close")
-	}
+func loadSDL(b bundle) (uintptr, func(), error) {
+	lib, err := purego.Dlopen("libSDL2-2.0.so.0", purego.RTLD_NOW|purego.RTLD_LOCAL)
+	return lib, func() { purego.Dlclose(lib) }, err
 }
