@@ -49,6 +49,14 @@ unknown. The renderer still averaged about 3.34 ms per cycle against a
 about 1.19 ms per present and overlapped GPU execution. Neither run validates
 400 FPS during gameplay or a physical 4K display.
 
+A later run used 2560 × 1440 borderless output with 4K internal rendering.
+The first quarter averaged 286.49 FPS, with 3.23 ms median and 5.26 ms
+95th percentile intervals. The output mode changed, limiting comparison.
+Two gaps of 453 and 140 ms included 433 and 131 ms of renderer flush time.
+The trace predates [pipeline preparation](../presentation/Frame%20pacing.md#pipeline-preparation)
+and has no per-pipeline timings. The cause of the interrupted run and the
+effect on race pacing remain unknown.
+
 ## Windows lifecycle measurements
 
 The lifecycle harness assumed POSIX file descriptors and Linux controller

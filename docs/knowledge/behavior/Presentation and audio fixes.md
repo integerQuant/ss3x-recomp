@@ -13,9 +13,27 @@ center to the driver.
 [Particle projection](../../../src/runtime/shaders/vulkan/vertex_numeric.glsl)
 now rejects nonpositive projection depth, size divisors and diameters,
 nonfinite results and out-of-range depth. It emits a finite clipped point.
-Valid points keep their computed sizes. The offscreen Vulkan check measures
-coverage for live, expired and invalid points in both track layouts. Another
-course capture is needed to confirm the symptom is gone.
+Weather uses the same check as wrapped, animated and tracked points. The
+animated and tracked shaders reject expired and invalid lifetimes before
+evaluating motion, and both track layouts skip inactive rows. Valid points
+keep their computed sizes. [Offscreen coverage checks](../../../tests/native/fixtures/renderer-version-fixture.inc)
+exercise all five layouts.
+
+## Triangles at the camera plane
+
+Four captured Snow Jam flashes had an edge meeting the center of the image
+even when the rider was lower. They differed from the blurred sprite flashes.
+The previous shader reconstructed clip coordinates by multiplying the
+window position by W. At zero W that also erased the direction and depth
+needed to clip a crossing triangle.
+
+The [shared geometry transform](../../../src/runtime/shaders/vulkan/vertex_numeric.glsl)
+keeps the scaled numerator when the reciprocal would exceed its finite
+limit. The camera-plane result retains direction and depth with zero W.
+Ordinary vertices keep the original window rounding. Indexed strips also
+account for their separate depth divisor. A crossing billboard covered all
+16 expected pixels in one direction and none in the other on Windows.
+The capture did not identify the offending draw. Live confirmation remains open.
 
 ## Windows display changes
 

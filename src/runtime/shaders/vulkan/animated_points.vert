@@ -33,6 +33,14 @@ void main() {
  /* These comparisons must be qualified for NV2A NaN selection before this
   * draft is admitted. */
  phase=native_gpu_max(0.000001,phase);
+ float gate=animated_mad(color_seed.w,effect.lifetime_gate.y,effect.lifetime_gate.x);
+ if(!(gate>0.0) || isinf(gate) || isnan(phase) || !native_gpu_less(phase,gate)) {
+  gl_Position=vec4(0.0,0.0,-1.0,1.0);
+  gl_PointSize=1.0;
+  primary=vec4(0.0);
+  fog_factor=0.0;
+  return;
+ }
  float limited=native_gpu_min(phase,effect.time_control.z);
  vec4 velocity=animated_mad4(velocity_seed.x,effect.motion_basis[0],effect.motion_origin);
  vec4 origin=animated_mad4(position_seed.x,effect.target_basis[0],effect.target_origin);
@@ -45,7 +53,6 @@ void main() {
  float weight=animated_mad(limited,effect.motion_curve.y,effect.motion_curve.x);
  vec4 position=animated_mad4(phase,effect.destination,origin);
  for(int i=0;i<4;i++)position[i]=animated_mad(delta[i],weight,position[i]);
- float gate=animated_mad(color_seed.w,effect.lifetime_gate.y,effect.lifetime_gate.x);
  float inverse_gate=native_gpu_unclamped_reciprocal(gate);
  vec4 clip;
  for(int i=0;i<4;i++)clip[i]=native_gpu_dot(position,effect.final_transform[i]);
@@ -60,7 +67,7 @@ void main() {
  float denominator=native_gpu_dot(position,effect.point_size_denominator);
  color=animated_mad4(phase,effect.color_basis[2],color);
  size=animated_mad(size_step,inverse_gate,size);
- float visible=native_gpu_less(phase,gate)?1.0:0.0;
+ float visible=1.0;
  window.z=native_gpu_add(animated_mad(window.z,visible,visible),-1.0);
  for(int i=0;i<4;i++) {
   float channel=animated_mad(color[i],i==3?effect.color_scale.w:effect.color_scale.x,effect.color_origin[i]);

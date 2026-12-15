@@ -97,6 +97,30 @@ verify one submission for a full clear and partial draw, exact RGBA pixels,
 deferred completion, 2,048 draws and reuse after pool reset. Compare live
 timings on the same course with the same settings.
 
+## Pipeline preparation
+
+The [startup renderer](../../../src/game/rendering/startup/initialize.c) originally
+loaded shader modules but left all graphics pipelines to the first draw.
+A driver compile could then block the entire batch. With extended dynamic
+state and dynamic color blending and write masks, the [Vulkan device](../../../src/runtime/vulkan/device.c)
+lets the renderer share pipelines across raster, depth, stencil and blend
+changes. The first draw sets the full state. Subsequent draws update the
+changed values. Other devices retain static pipelines.
+
+The [pipeline cache](../../../src/runtime/vulkan/runtime_draw.c) prepares
+22 common single-sample scene combinations with depth during initialization
+on supported devices. Other variants still compile on demand. Profiled
+builds record the stage, program selections and duration in
+`NATIVE_PIPELINE_CREATE`. On one Windows device the first preparation spent
+4.39 seconds creating these pipelines, including 457–503 ms each for the
+two track shaders and animated points. Repeating preparation and exercising
+the point layouts reused them. See the [Windows timing limits](../behavior/Host%20and%20installation%20fixes.md#windows-4k-pacing).
+
+Adjacent draws with matching pipeline, textures, samplers and uniform
+buffers can now share the descriptor set even when transforms differ.
+Each draw binds its own aligned offsets. The offscreen check varies point
+size, alpha test, depth, blending and color writes within one batch.
+
 ## High-refresh draw costs
 
 The last owner race before the window pacing change had a median of 688

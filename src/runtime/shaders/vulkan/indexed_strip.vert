@@ -28,14 +28,15 @@ void main() {
  float w=native_gpu_dot(p,strip.transform[3]);
  float reciprocal=native_gpu_reciprocal(w);
  float depth_reciprocal=native_gpu_reciprocal(native_gpu_add(w,strip.depth_offset.y));
- vec3 window;
+ vec3 window,scaled;
  for(int i=0;i<3;i++) {
   float coordinate=native_gpu_dot(p,strip.transform[i]);
   if(i==2) coordinate=native_gpu_add(strip.depth_offset.x,coordinate);
-  float scale=native_gpu_mul(coordinate,raster.viewport_scale[i]);
-  window[i]=native_gpu_add(native_gpu_mul(scale,i==2?depth_reciprocal:reciprocal),raster.viewport_bias[i]);
+  scaled[i]=native_gpu_mul(coordinate,raster.viewport_scale[i]);
+  window[i]=native_gpu_add(native_gpu_mul(scaled[i],i==2?depth_reciprocal:reciprocal),raster.viewport_bias[i]);
  }
- gl_Position=native_gpu_window_clip(window,w,raster.target_extent);
+ if(strip.depth_offset.y!=0.0)scaled.z=0.0;
+ gl_Position=native_gpu_geometry_clip(window,scaled,w,raster.target_extent);
  primary=color_in.bgra;
  uv=uv_in;
  second_uv=vec2(native_gpu_mul(uv_in.x,strip.uv_scales.x),native_gpu_mul(uv_in.y,strip.uv_scales.x));

@@ -34,6 +34,15 @@ void main()
  /* Admission proves both indexed endpoints lie in the actual 65-row owner. */
  float track_position=native_gpu_mul(sequence_value,effect.motion_curve.w);
  int index=int(floor(track_position));
+ float phase=particle_mad(sequence_value,effect.time_control.y,effect.time_control.x);
+ float gate=particle_mad(color_seed.w,effect.lifetime_gate.y,effect.lifetime_gate.x);
+ if(!(gate>0.0) || isinf(gate) || isnan(phase) || !native_gpu_less(phase,gate) || effect.destination_track[index].w==0.0) {
+  gl_Position=vec4(0.0,0.0,-1.0,1.0);
+  gl_PointSize=1.0;
+  primary=vec4(0.0);
+  fog_factor=0.0;
+  return;
+ }
  float fraction=native_gpu_add(track_position,-effect.linear_track[index].w);
  vec3 linear_delta,destination_delta;
  for(int i=0;i<3;i++) {
@@ -45,7 +54,6 @@ void main()
   linear_track[i]=particle_mad(fraction,linear_delta[i],effect.linear_track[index][i]);
   destination_track[i]=particle_mad(fraction,destination_delta[i],effect.destination_track[index][i]);
  }
- float phase=particle_mad(sequence_value,effect.time_control.y,effect.time_control.x);
  float limited=native_gpu_min(phase,effect.time_control.z);
  vec3 destination_base,linear_base;
  for(int i=0;i<3;i++) {
@@ -67,7 +75,6 @@ void main()
   float base=particle_mad(phase,effect.destination[i],linear_base[i]);
   position[i]=particle_mad(weight,delta[i],base);
  }
- float gate=particle_mad(color_seed.w,effect.lifetime_gate.y,effect.lifetime_gate.x);
  float inverse_gate=native_gpu_unclamped_reciprocal(gate);
  vec4 clip;
  for(int i=0;i<4;i++)clip[i]=native_gpu_dot(position,effect.final_transform[i]);
@@ -80,8 +87,7 @@ void main()
  float size=particle_mad(color_seed.z,effect.size_envelope.y,effect.size_envelope.x);
  float size_step=native_gpu_mul(phase,effect.size_envelope.z);
  float denominator=native_gpu_dot(position,effect.point_size_denominator);
- float visible=native_gpu_less(phase,gate)?1.0:0.0;
- visible=native_gpu_mul(visible,effect.destination_track[index].w);
+ float visible=effect.destination_track[index].w;
  color=particle_mad4(phase,effect.color_basis[2],color);
  size=particle_mad(size_step,inverse_gate,size);
  window.z=native_gpu_add(particle_mad(window.z,visible,visible),-1.0);

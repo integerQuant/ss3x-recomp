@@ -285,13 +285,31 @@ enum ssx3_vk_status ssx3_vk_device_open(struct ssx3_vk_context *c,VkSurfaceKHR s
  unsigned resolve_available=driver_core||(extension(extensions,extension_count,VK_KHR_CREATE_RENDERPASS_2_EXTENSION_NAME)&&extension(extensions,extension_count,VK_KHR_DEPTH_STENCIL_RESOLVE_EXTENSION_NAME));
  VkPhysicalDeviceDepthStencilResolveProperties resolve_props={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DEPTH_STENCIL_RESOLVE_PROPERTIES};
  if(resolve_available){VkPhysicalDeviceProperties2 rp={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2,.pNext=&resolve_props};vkGetPhysicalDeviceProperties2(c->physical,&rp);}
- const char *enabled[5];uint32_t enabled_count=0;
+ const char *enabled[7];uint32_t enabled_count=0;
  if(resolve_available&&!driver_core){enabled[enabled_count++]=VK_KHR_CREATE_RENDERPASS_2_EXTENSION_NAME;enabled[enabled_count++]=VK_KHR_DEPTH_STENCIL_RESOLVE_EXTENSION_NAME;}
  if(!driver_core)enabled[enabled_count++]=VK_KHR_DRIVER_PROPERTIES_EXTENSION_NAME;
  VkPhysicalDeviceSwapchainMaintenance1FeaturesEXT maintenance={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SWAPCHAIN_MAINTENANCE_1_FEATURES_EXT};
  if(surface){
   maintenance.swapchainMaintenance1=VK_TRUE;
   enabled[enabled_count++]=VK_KHR_SWAPCHAIN_EXTENSION_NAME;enabled[enabled_count++]=VK_EXT_SWAPCHAIN_MAINTENANCE_1_EXTENSION_NAME;
+ }
+ VkPhysicalDeviceExtendedDynamicState3FeaturesEXT blend={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_3_FEATURES_EXT};
+ VkPhysicalDeviceExtendedDynamicStateFeaturesEXT dynamic={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_FEATURES_EXT,.pNext=&blend};
+ unsigned use_dynamic=0;
+ if(extension(extensions,extension_count,VK_EXT_EXTENDED_DYNAMIC_STATE_EXTENSION_NAME)&&
+    extension(extensions,extension_count,VK_EXT_EXTENDED_DYNAMIC_STATE_3_EXTENSION_NAME)){
+  VkPhysicalDeviceFeatures2 features={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,.pNext=&dynamic};
+  vkGetPhysicalDeviceFeatures2(c->physical,&features);
+  if(dynamic.extendedDynamicState&&blend.extendedDynamicState3ColorBlendEnable&&
+     blend.extendedDynamicState3ColorBlendEquation&&blend.extendedDynamicState3ColorWriteMask){
+   use_dynamic=1;
+   enabled[enabled_count++]=VK_EXT_EXTENDED_DYNAMIC_STATE_EXTENSION_NAME;
+   enabled[enabled_count++]=VK_EXT_EXTENDED_DYNAMIC_STATE_3_EXTENSION_NAME;
+   blend=(VkPhysicalDeviceExtendedDynamicState3FeaturesEXT){
+    .sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_3_FEATURES_EXT,
+    .extendedDynamicState3ColorBlendEnable=VK_TRUE,.extendedDynamicState3ColorBlendEquation=VK_TRUE,
+    .extendedDynamicState3ColorWriteMask=VK_TRUE,.pNext=surface?&maintenance:NULL};
+  }
  }
  free(extensions);vkGetPhysicalDeviceMemoryProperties(c->physical,&c->memory);
  memset(&c->enabled_features,0,sizeof c->enabled_features);
@@ -300,9 +318,28 @@ enum ssx3_vk_status ssx3_vk_device_open(struct ssx3_vk_context *c,VkSurfaceKHR s
  c->enabled_features.largePoints=available_features.largePoints;
  c->enabled_features.samplerAnisotropy=available_features.samplerAnisotropy;
  float priority=1.0f;VkDeviceQueueCreateInfo queue={.sType=VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,.queueFamilyIndex=c->queue_family,.queueCount=1,.pQueuePriorities=&priority};
- VkDeviceCreateInfo info={.sType=VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,.pNext=surface?&maintenance:NULL,.queueCreateInfoCount=1,.pQueueCreateInfos=&queue,.enabledExtensionCount=enabled_count,.ppEnabledExtensionNames=enabled,.pEnabledFeatures=&c->enabled_features};
+ VkDeviceCreateInfo info={.sType=VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,.pNext=use_dynamic?(void *)&dynamic:surface?(void *)&maintenance:NULL,.queueCreateInfoCount=1,.pQueueCreateInfos=&queue,.enabledExtensionCount=enabled_count,.ppEnabledExtensionNames=enabled,.pEnabledFeatures=&c->enabled_features};
  VkDevice device=VK_NULL_HANDLE;r=vkCreateDevice(c->physical,&info,NULL,&device);if(r!=VK_SUCCESS)return ssx3_vk_native_error(c,r,"vkCreateDevice",NULL);
  c->device=device;
+ c->dynamic_draw=(struct ssx3_vk_dynamic_draw){0};
+ if(use_dynamic){
+  struct ssx3_vk_dynamic_draw commands={
+   .CullMode=(PFN_vkCmdSetCullModeEXT)vkGetDeviceProcAddr(device,"vkCmdSetCullModeEXT"),
+   .FrontFace=(PFN_vkCmdSetFrontFaceEXT)vkGetDeviceProcAddr(device,"vkCmdSetFrontFaceEXT"),
+   .DepthTestEnable=(PFN_vkCmdSetDepthTestEnableEXT)vkGetDeviceProcAddr(device,"vkCmdSetDepthTestEnableEXT"),
+   .DepthWriteEnable=(PFN_vkCmdSetDepthWriteEnableEXT)vkGetDeviceProcAddr(device,"vkCmdSetDepthWriteEnableEXT"),
+   .DepthCompareOp=(PFN_vkCmdSetDepthCompareOpEXT)vkGetDeviceProcAddr(device,"vkCmdSetDepthCompareOpEXT"),
+   .StencilTestEnable=(PFN_vkCmdSetStencilTestEnableEXT)vkGetDeviceProcAddr(device,"vkCmdSetStencilTestEnableEXT"),
+   .StencilOp=(PFN_vkCmdSetStencilOpEXT)vkGetDeviceProcAddr(device,"vkCmdSetStencilOpEXT"),
+   .ColorBlendEnable=(PFN_vkCmdSetColorBlendEnableEXT)vkGetDeviceProcAddr(device,"vkCmdSetColorBlendEnableEXT"),
+   .ColorBlendEquation=(PFN_vkCmdSetColorBlendEquationEXT)vkGetDeviceProcAddr(device,"vkCmdSetColorBlendEquationEXT"),
+   .ColorWriteMask=(PFN_vkCmdSetColorWriteMaskEXT)vkGetDeviceProcAddr(device,"vkCmdSetColorWriteMaskEXT"),
+  };
+  if(commands.CullMode&&commands.FrontFace&&commands.DepthTestEnable&&
+     commands.DepthWriteEnable&&commands.DepthCompareOp&&commands.StencilTestEnable&&
+     commands.StencilOp&&commands.ColorBlendEnable&&commands.ColorBlendEquation&&
+     commands.ColorWriteMask)c->dynamic_draw=commands;
+ }
  if(resolve_available){c->create_render_pass2=(PFN_vkCreateRenderPass2)vkGetDeviceProcAddr(device,driver_core?"vkCreateRenderPass2":"vkCreateRenderPass2KHR");c->depth_resolve_modes=resolve_props.supportedDepthResolveModes;c->stencil_resolve_modes=resolve_props.supportedStencilResolveModes;}
  c->wsi=surface!=VK_NULL_HANDLE;c->swapchain_maintenance_ext=c->wsi;
  vkGetDeviceQueue(c->device,c->queue_family,0,&c->queue);

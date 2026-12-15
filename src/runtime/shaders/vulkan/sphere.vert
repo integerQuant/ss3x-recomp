@@ -25,10 +25,10 @@ void main() {
  float reciprocal=native_gpu_reciprocal(clip_w);
  float reciprocal_root=native_gpu_reciprocal_root(native_gpu_dot3(direction,direction));
  for(int i=0;i<3;i++)direction[i]=native_gpu_mul(reciprocal_root,direction[i]);
- vec3 window;
+ vec3 window,scaled;
  for(int i=0;i<3;i++){
-  float scaled=native_gpu_mul(clip[i],sphere.viewport_scale[i]);
-  window[i]=native_gpu_add(native_gpu_mul(scaled,reciprocal),sphere.viewport_bias[i]);
+  scaled[i]=native_gpu_mul(clip[i],sphere.viewport_scale[i]);
+  window[i]=native_gpu_add(native_gpu_mul(scaled[i],reciprocal),sphere.viewport_bias[i]);
  }
  float facing=native_gpu_dot3(direction,position_in);
  facing=native_gpu_max(facing,0.0);
@@ -39,5 +39,5 @@ void main() {
  for(int lane=0;lane<4;lane++)primary[lane]=isnan(primary[lane])?1.0:clamp(primary[lane],0.0,1.0);
  fog_factor=native_fog_factor(clip_w,sphere.fog_parameters,sphere.fog_control);
  uv=uv_in;
- gl_Position=native_gpu_window_clip(window,clip_w,sphere.target_extent);
+ gl_Position=native_gpu_geometry_clip(window,scaled,clip_w,sphere.target_extent);
 }

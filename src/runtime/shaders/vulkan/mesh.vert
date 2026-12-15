@@ -57,8 +57,11 @@ void main() {
   secondary[lane]=isnan(secondary[lane])?1.0:clamp(secondary[lane],0.0,1.0);
  }
  vec4 clip;for(int i=0;i<4;i++)clip[i]=native_gpu_dot(transformed,mesh.final_transform[i]);
- float reciprocal=native_gpu_reciprocal(clip.w);vec3 window;
- for(int i=0;i<3;i++)window[i]=native_gpu_add(native_gpu_mul(native_gpu_mul(clip[i],mesh.viewport_scale[i]),reciprocal),mesh.viewport_bias[i]);
+ float reciprocal=native_gpu_reciprocal(clip.w);vec3 window,scaled;
+ for(int i=0;i<3;i++) {
+  scaled[i]=native_gpu_mul(clip[i],mesh.viewport_scale[i]);
+  window[i]=native_gpu_add(native_gpu_mul(scaled[i],reciprocal),mesh.viewport_bias[i]);
+ }
  uv=uv_in;detail_uv=uv_in;
  if(mesh_reflected!=0u) {
   vec4 vector=vec4(n,inverse_length);
@@ -66,5 +69,5 @@ void main() {
                     native_gpu_dot(vector,mesh.projected_normal_rows[1]));
  } else reflected_uv=vec2(0.0);
  fog_factor=native_fog_factor(clip.w,raster.fog_parameters,raster.fog_control);
- gl_Position=native_gpu_window_clip(window,clip.w,raster.target_extent);
+ gl_Position=native_gpu_geometry_clip(window,scaled,clip.w,raster.target_extent);
 }

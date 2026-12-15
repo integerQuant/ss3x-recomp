@@ -310,6 +310,45 @@ static uint64_t effect_samples(struct ssx3_vk_context *context,struct ssx3_vk_ru
  assert(!ssx3_vk_runtime_draw_batch_close(context,&batch));
  return samples;
 }
+static void check_point_batch(struct ssx3_vk_context *context,struct ssx3_vk_runtime_pipeline_cache **cache,
+ const struct ssx3_vk_runtime_draw_target *target,struct ssx3_vk_runtime_draw_request q)
+{
+ struct ssx3_vk_wrapped_vertex vertex={{0.5f,0.5f,0.25f}};
+ struct ssx3_vk_wrapped_uniforms effect={.lower_bound_size={0,0,0,1},.upper_bound={1,1,1},
+  .color={1,1,1,1},.point_size_denominator={0,0,0,1},.viewport_scale={1,1,16777215}};
+ for(unsigned i=0;i<4;i++)effect.local_transform[i][i]=effect.final_transform[i][i]=1.0f;
+ q.vertices=&vertex;q.vertex_layout=SSX3_VK_VERTEX_WRAPPED_POINTS;q.wrapped_point_uniforms=&effect;
+ q.animated_point_uniforms=NULL;
+ struct ssx3_vk_runtime_draw_batch *batch=NULL;
+ assert(!ssx3_vk_runtime_draw_batch_open(context,cache,&batch,target));
+ for(unsigned i=0;i<6;i++){
+  effect.point_size_denominator[3]=i==1?0:1;
+  q.depth_func=i==2?VK_COMPARE_OP_NEVER:VK_COMPARE_OP_LESS_OR_EQUAL;
+  q.alpha_test=i==3;q.alpha_compare=VK_COMPARE_OP_NEVER;
+  q.blend_enable=i==4;q.blend_src=VK_BLEND_FACTOR_ZERO;q.blend_dst=VK_BLEND_FACTOR_ONE;
+  q.color_mask=i==5?0:15;
+  assert(!ssx3_vk_runtime_draw_batch_append(context,batch,&q));
+ }
+ assert(!ssx3_vk_runtime_draw_batch_submit(context,batch));
+ assert(!ssx3_vk_runtime_draw_batch_wait(context,batch));
+ for(unsigned i=0;i<6;i++){
+  uint64_t samples;unsigned available;
+  assert(!ssx3_vk_runtime_draw_batch_visibility(context,batch,i,&samples,&available)&&available);
+  assert(samples==(i==0||i>=4));
+ }
+ assert(!ssx3_vk_runtime_draw_batch_close(context,&batch));
+ struct ssx3_vk_weather_point_vertex weather={{1,1,1,1},{1,1,1,1}};
+ struct ssx3_vk_weather_point_uniforms u={.patch_positions={{0.5f,0.5f,0.25f,1}},
+  .patch_sampling={1.5f,6.9f,8,9},.point_size_limits={1,1,1},.opacity_direction={-2,0,0},
+  .point_size_denominator={0,0,0,1},.viewport_scale={1,1,16777215}};
+ for(unsigned i=0;i<4;i++)u.final_transform[i][i]=1;
+ q.color_mask=15;q.vertices=&weather;q.vertex_layout=SSX3_VK_VERTEX_WEATHER;
+ q.fragment_kind=SSX3_VK_FRAGMENT_WEATHER;q.weather_uniforms=&u;q.wrapped_point_uniforms=NULL;
+ assert(effect_samples(context,cache,target,&q)==1);
+ u.point_size_denominator[3]=0;assert(!effect_samples(context,cache,target,&q));
+ u.point_size_denominator[3]=-1;assert(!effect_samples(context,cache,target,&q));
+ u.point_size_denominator[3]=1;u.final_transform[3][3]=0;assert(!effect_samples(context,cache,target,&q));
+}
 static void check_world_effects(struct ssx3_vk_context *context)
 {
  struct ssx3_vk_image color={0},texture={0},depth={0};
@@ -332,6 +371,8 @@ static void check_world_effects(struct ssx3_vk_context *context)
  struct ssx3_vk_runtime_draw_request q={.width=4,.height=4,.scissor_width=4,.scissor_height=4,
   .viewport={0,0,4,4,0,1},.color_mask=15,.depth_enable=1,.depth_func=VK_COMPARE_OP_LESS_OR_EQUAL,
   .defer_submit=1,.measure_visibility=1};
+ assert(!ssx3_vk_runtime_programs_prepare(context,&cache));
+ assert(!ssx3_vk_runtime_programs_prepare(context,&cache));
  struct ssx3_vk_animated_point_vertex seed={.color_seed={1,1,1,1},.velocity_seed={1.5f,2,1},
   .position_seed={1,2},.sequence=1};
  struct ssx3_vk_animated_point_uniforms point={
@@ -349,6 +390,7 @@ static void check_world_effects(struct ssx3_vk_context *context)
  assert(!ssx3_vk_transfer_close(context,&transfer));
  const unsigned char red[4]={255,0,0,255};
  for(unsigned i=0;i<16;i++)assert(!memcmp(pixels+i*4,i==9?red:blue,4));
+ check_point_batch(context,&cache,&target,q);
  point.point_size_denominator[3]=0;
  assert(!effect_samples(context,&cache,&target,&q));
  point.point_size_denominator[3]=1;
@@ -374,6 +416,9 @@ static void check_world_effects(struct ssx3_vk_context *context)
   effect->final_transform[3][3]=0;
   assert(!effect_samples(context,&cache,&target,&q));
   effect->final_transform[3][3]=1;
+  effect->effect.lifetime_gate[0]=0;
+  assert(!effect_samples(context,&cache,&target,&q));
+  effect->effect.lifetime_gate[0]=2.25f;
   effect->effect.time_control[0]=2.5f;
   assert(!effect_samples(context,&cache,&target,&q));
  }
@@ -411,6 +456,17 @@ static void check_world_effects(struct ssx3_vk_context *context)
  assert(!ssx3_vk_runtime_draw_batch_wait(context,full));
  assert(!ssx3_vk_runtime_draw_batch_close(context,&full));
  assert(effect_samples(context,&cache,&target,&q)==16);
+ struct ssx3_vk_glyph_uniforms eye=glyph;
+ eye.final_transform[2][2]=0.25f;eye.final_transform[3][2]=1;eye.final_transform[3][3]=0;
+ struct ssx3_vk_billboard_vertex crossing[3]={0};
+ for(unsigned i=0;i<3;i++)crossing[i].color_argb=UINT32_MAX;
+ crossing[0].position[2]=crossing[1].position[2]=1;
+ crossing[1].offset[1]=4;crossing[2].offset[0]=1;
+ q.vertices=crossing;q.vertex_count=3;q.glyph_uniforms=&eye;
+ assert(effect_samples(context,&cache,&target,&q)==16);
+ crossing[2].offset[0]=-1;
+ assert(!effect_samples(context,&cache,&target,&q));
+ q.vertex_count=4;
  struct ssx3_vk_grid_vertex grid[4]={0};
  struct ssx3_vk_grid_uniforms projection={.viewport_scale={1,1,16777215}};
  for(unsigned i=0;i<4;i++){

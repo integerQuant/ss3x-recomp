@@ -151,6 +151,14 @@ vec4 native_gpu_window_clip(vec3 window,float clip_w,vec4 extent) {
  precise float depth=(cz+clip_w)*0.5;
  return vec4(cx,cy,depth,clip_w);
 }
+vec4 native_gpu_geometry_clip(vec3 window,vec3 scaled,float w,vec4 extent) {
+ if((floatBitsToUint(w)&0x7fffffffu)>=0x1f800000u)
+  return native_gpu_window_clip(window,w,extent);
+ precise vec2 xy=(2.0*scaled.xy)/extent.xy;
+ xy.x=xy.x*extent.w;
+ precise float z=scaled.z/16777215.0;
+ return vec4(xy,z,0.0);
+}
 vec4 native_gpu_particle_clip(vec3 window,float w,float denominator,float diameter,
                               vec4 extent,out float point_size) {
  point_size=1.0;
