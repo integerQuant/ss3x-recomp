@@ -122,6 +122,17 @@ can omit a crossing or falsely report movement through the gap. The
 retained interval. Check a later stop during playback and entry into the
 next event in an owner run.
 
+## Final standings
+
+The [results screen](../../../src/game/gameplay/ui/screen9.c) used the GameMode
+timer as the race field size. The [race handler](../../../src/game/services/modes/game_mode.c)
+starts that timer at zero, so the screen hid all six rows even though the
+finish overlay showed fifth place and 03:49. The original reads the
+[Player Manager](../../../src/game/player/manager/manager.h) count for race rows
+and for the two-player winner message. Both reads now use that count.
+Freestyle and challenge screens keep their own row limits. The sorted slots,
+rider assignments, times and DNF flags still come from the event.
+
 ## Confirmed Quit during automatic Replay
 
 Confirmed Quit should finish Replay and return through the frontend loader.
@@ -141,8 +152,20 @@ Cancelling the confirmation before acceptance leaves playback alone.
 
 The title and lifecycle harness linked. The [CPU check](../../../tests/native/input/test_input_delivery.c)
 covered a second requester, cancellation, row completion, early resumption
-and a suspended row. Actual Quit, frontend reentry and a second race remain
-open in the [checklist](../Work%20checklist.md#3-complete-event-loop-and-presentation).
+and a suspended row.
+
+In a supervised Linux Snow Jam race at 90 Hz with a virtual controller,
+choosing No returned to results while playback continued. Yes exited Replay
+at tick 1732 without the UI failure. **Press START** is the intended destination.
+Pressing Start opened Main Menu and a second Snow Jam race reached 6%.
+Pause → Quit → Yes followed the same route. Neither exit prompted for a
+save with an empty profile directory.
+
+Both exits labeled the same unfinished close as a failure twice.
+[World](../../../src/game/gameplay/world/world.c) and [course cleanup](../../../src/game/gameplay/course/course.c)
+now treat an incomplete `EAGAIN` with no operation or cleanup error as a wait.
+The caller keeps ownership and retries. Completed errors, recorded failures
+and busy borrowers still produce diagnostics.
 
 ## Input queue exhaustion during racing
 

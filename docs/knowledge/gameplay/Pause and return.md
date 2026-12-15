@@ -1,8 +1,8 @@
 # Pause and return
 
 [Gameplay status](Gameplay%20status.md) establishes racing, Pause and normal resume.
-Snow Jam Pause Restart has passed. [Confirmed Quit during automatic Replay](../behavior/Racing%20and%20Replay%20fixes.md#confirmed-quit-during-automatic-replay),
-frontend return and reentry remain unqualified. This note owns their connected native responsibility.
+Snow Jam Pause Restart has passed. See [confirmed Quit during automatic Replay](../behavior/Racing%20and%20Replay%20fixes.md#confirmed-quit-during-automatic-replay)
+for the verified route through the title screen, race reentry and remaining cleanup checks.
 
 ## Production path
 

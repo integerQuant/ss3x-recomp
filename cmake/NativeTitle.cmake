@@ -142,6 +142,7 @@ if(BUILD_TESTING)
     "${_native_tests}/grid/test_grid_setting.c"
     "${_native_tests}/grid/test_grid_stream.c"
     "${_native_tests}/gameplay/test_script_scope.c"
+    "${_native_tests}/gameplay/test_results_return.c"
     "${_native_tests}/player/test_player_world.c"
     "${_native_tests}/player/test_player_wake.c"
 
