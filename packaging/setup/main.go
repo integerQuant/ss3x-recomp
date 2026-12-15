@@ -35,6 +35,9 @@ func run(gui bool) error {
 	flag.StringVar(&c.media, "media", "", "USA Xbox disc image (.iso or .xiso)")
 	flag.StringVar(&c.dest, "dest", "", "new portable folder in an existing directory")
 	flag.BoolVar(&c.remix, "remix", false, "install the optional Remix artwork")
+	if requestSteam != nil {
+		flag.BoolVar(&c.steam, "add-to-steam", false, "ask the running Steam client to add a non-Steam shortcut")
+	}
 	verify := flag.Bool("verify", false, "check installer integrity without installing")
 	flag.Parse()
 	if flag.NArg() != 0 {
@@ -50,6 +53,13 @@ func run(gui bool) error {
 		return err
 	}
 	fmt.Println("Installed", filepath.Join(c.dest, product+suffix))
+	if c.steam {
+		if err := requestSteam(ctx, c.dest); err != nil {
+			fmt.Fprintln(os.Stderr, "Game installed. Steam shortcut unavailable.", err)
+		} else {
+			fmt.Println("Shortcut request sent. Check your Steam library.")
+		}
+	}
 	return nil
 }
 

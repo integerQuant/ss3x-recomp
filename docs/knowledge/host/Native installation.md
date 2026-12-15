@@ -4,7 +4,7 @@ Portable setup accepts only a USA retail Xbox ISO. The installer creates the pri
 
 ## Portable setup
 
-The [v0.3.0 installers](https://github.com/integerQuant/ss3x-recomp/releases/tag/v0.3.0)
+The [v0.3.1 installers](https://github.com/integerQuant/ss3x-recomp/releases/tag/v0.3.1)
 are unsigned Classic builds. They contain no game package, Remix art or
 remastered font. Keep [custom builds](../../build.md#portable-setup-previews)
 with private artwork local. Check your download against `SHA256SUMS` with
@@ -20,12 +20,21 @@ and have Zenity or KDialog available for browsing. In the
 [setup wizard](../../../packaging/setup/wizard.go), choose your USA retail
 Xbox disc image (`.iso` or `.xiso`), then a writable parent directory. Leave roughly
 2.2 GiB free. Select Classic or opt into Remix when included. Setup creates
-a new `ss3x-recomp` directory and offers to play. On SteamOS, add the installed
-`ss3x-recomp` executable to Steam as a non-Steam game. Linux needs SDL2, libpng16,
+a new `ss3x-recomp` directory and offers to play. Linux needs SDL2, libpng16,
 zlib and PulseAudio or a compatible server. Both targets need Vulkan drivers.
 
-For unattended installation pass `--media GAME.iso --dest NEW_FOLDER` with optional
-`--remix`. This names the final folder directly and skips the Play prompt.
+On Linux, **Add to Steam** is off by default on the Location page. Open the
+native Steam client and sign in before enabling it. After installation,
+[setup](../../../packaging/setup/steam_linux.go) sends Steam the absolute
+path of the game executable. Check your library for `ss3x-recomp`. Steam
+handles the shortcut and setup cannot confirm it appeared. A failed request
+leaves the game installed. Use **Retry Steam** or add the executable manually
+as a non-Steam game. Update the shortcut if you move the folder.
+
+For unattended installation pass `--media GAME.iso --dest NEW_FOLDER` to name
+the final folder directly and skip the Play prompt. Linux also accepts
+`--add-to-steam`. A failed request prints a warning and keeps the successful
+installation. Only private builds with artwork support `--remix`.
 The [installer](../../../packaging/setup/install.go) checks the Xbox volume
 header and imports game data to staging on the destination volume. It verifies the package, portable
 configuration and style with the native checker before publishing the folder.

@@ -130,6 +130,23 @@ func (c *canvas) option(s *setup, b button, active bool) {
 
 func (c *canvas) button(s *setup, b button, active bool) {
 	r := b.bounds
+	if b.id == toggleSteam {
+		border, fill := 0xc1d4e0, white
+		if active || s.choice.steam {
+			border, fill = blue, ice
+		}
+		c.round(r.Min.X, r.Min.Y, r.Dx(), r.Dy(), 12, border)
+		c.round(r.Min.X+2, r.Min.Y+2, r.Dx()-4, r.Dy()-4, 10, fill)
+		c.round(420, 401, 25, 25, 5, blue)
+		if s.choice.steam {
+			c.check(433, 414, white)
+		} else {
+			c.round(422, 403, 21, 21, 3, white)
+		}
+		c.text(462, 408, 18, navy, "Add to Steam")
+		c.text(462, 431, 15, muted, "Keep Steam open to add a non-Steam shortcut.")
+		return
+	}
 	if b.id == browse {
 		c.picker(s, active)
 		return
@@ -152,6 +169,8 @@ func (c *canvas) button(s *setup, b button, active bool) {
 		label = "Play"
 	case cancel:
 		label = "Cancel"
+	case retrySteam:
+		label = "Retry Steam"
 	}
 	x, y := r.Min.X, r.Min.Y
 	if primary {
@@ -192,8 +211,10 @@ func (c *canvas) paint(s *setup) {
 		c.text(400, 426, 16, muted, "Setup reads the ISO once. Your original file stays unchanged.")
 	case folder:
 		c.text(400, 187, 17, muted, "Pick a writable location with at least "+space+" free.")
-		c.text(400, 400, 15, navy, "Portable by design")
-		c.text(400, 426, 16, muted, "Move the whole folder to keep your settings and saves together.")
+		if requestSteam == nil {
+			c.text(400, 400, 15, navy, "Portable by design")
+			c.text(400, 426, 16, muted, "Move the whole folder to keep your settings and saves together.")
+		}
 	case style:
 		if !s.bundle.remix {
 			c.text(400, 187, 17, muted, "Classic uses the original menus, fonts and skies.")
@@ -203,7 +224,11 @@ func (c *canvas) paint(s *setup) {
 			c.box(422, 304, 468, 1, 0xc1d4e0)
 			c.text(422, 335, 15, blue, "Install folder")
 			c.text(422, 362, 17, navy, c.fit(17, s.choice.dest, 466))
-			c.text(400, 431, 16, muted, space+" required. Your ISO stays unchanged.")
+			detail := "Your ISO stays unchanged."
+			if s.choice.steam {
+				detail = "Add to Steam after installation."
+			}
+			c.text(400, 431, 16, muted, space+" required. "+detail)
 			break
 		}
 		c.text(400, 183, 17, muted, "Choose which artwork to install with the game.")
@@ -249,8 +274,19 @@ func (c *canvas) paint(s *setup) {
 		}
 		c.text(470, 277, 21, navy, product+"   /   "+name)
 		c.text(422, 316, 16, muted, c.fit(16, filepath.Join(s.choice.dest, product+suffix), 466))
-		c.text(400, 397, 16, navy, "You can put the ISO away now.")
-		c.text(400, 423, 16, muted, "Keep the whole "+product+" folder together when moving it.")
+		switch {
+		case s.steamResult != nil:
+			c.text(400, 397, 16, navy, "Sending shortcut request to Steam…")
+		case s.steamErr != nil:
+			c.text(400, 397, 16, navy, "Game installed. Steam shortcut unconfirmed.")
+			c.text(400, 423, 16, muted, c.fit(16, s.steamErr.Error(), 510))
+		case s.choice.steam:
+			c.text(400, 397, 16, navy, "Shortcut request sent to Steam.")
+			c.text(400, 423, 16, muted, "Look for "+product+" in your Steam library.")
+		default:
+			c.text(400, 397, 16, navy, "You can put the ISO away now.")
+			c.text(400, 423, 16, muted, "Keep the whole "+product+" folder together when moving it.")
+		}
 	}
 	if s.message != "" {
 		msg, _, _ := strings.Cut(s.message, "\n")

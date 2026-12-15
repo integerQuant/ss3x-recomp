@@ -71,8 +71,8 @@ func readBundle(file *os.File) (bundle, error) {
 }
 
 type choices struct {
-	media, dest string
-	remix       bool
+	media, dest  string
+	remix, steam bool
 }
 
 type cancellableReader struct {

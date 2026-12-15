@@ -38,6 +38,7 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] N5 — Build [ss3x-recomp portable setup](host/Native%20installation.md#portable-setup) for Windows and Linux x64. The ISO-only wizard installed Remix on Arch and under Wine. Classic passed on the Arch command line.
 - [x] N5b — Add [installer CI](../build.md#continuous-integration) for full Linux and Windows x64 builds, setup checks and downloadable Classic artifacts. Keep release publication separate.
 - [x] N5c — Check both [Classic installers](host/Native%20installation.md#portable-setup) for private content and verify ISO imports byte for byte on Arch and under Wine.
+- [x] N5d — Add an opt-in [Steam shortcut](host/Native%20installation.md#portable-setup) after verified Linux setup. Checked opt-out, cancellation, retry and isolated dispatch through the Steam launcher. Live client testing remains under [L5](Port%20backlog.md#release-preparation).
 - [ ] N5a — **Open.** Qualify desktop dialogs, cancellation, Play and offline relocation on Windows and SteamOS. Check updates and repair separately under [L2](Port%20backlog.md#release-preparation).
 
 See [native installation](host/Native%20installation.md) for usage and evidence limits.

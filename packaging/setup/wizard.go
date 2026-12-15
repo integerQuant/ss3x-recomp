@@ -24,6 +24,8 @@ type action int
 const (
 	none action = iota
 	browse
+	toggleSteam
+	retrySteam
 	classic
 	remix
 	back
@@ -47,6 +49,8 @@ type setup struct {
 	phase                   phase
 	updates                 chan phase
 	result                  chan error
+	steamResult             chan error
+	steamErr                error
 	stop                    context.CancelFunc
 	stopping, closing, done bool
 }
@@ -59,6 +63,9 @@ func (s *setup) buttons() []button {
 		list := []button{{browse, image.Rect(400, 230, 912, 358)}}
 		if s.page == disc {
 			left.id = finish
+		}
+		if s.page == folder && requestSteam != nil {
+			list = append(list, button{toggleSteam, image.Rect(400, 377, 912, 450)})
 		}
 		list = append(list, left)
 		if (s.page == disc && s.choice.media != "") || (s.page == folder && s.choice.dest != "") {
@@ -81,8 +88,14 @@ func (s *setup) buttons() []button {
 		right.id = cancel
 		return []button{right}
 	default:
+		if s.steamResult != nil {
+			return nil
+		}
 		left.id = finish
 		right.id = play
+		if s.steamErr != nil {
+			return []button{left, {retrySteam, image.Rect(532, 506, 700, 554)}, right}
+		}
 		return []button{left, right}
 	}
 }
@@ -171,7 +184,30 @@ func (s *setup) begin() {
 	}(s.choice)
 }
 
+func (s *setup) startShortcut() {
+	ctx, cancel := context.WithCancel(context.Background())
+	s.stop = cancel
+	s.steamErr = nil
+	s.steamResult = make(chan error, 1)
+	s.focus, s.hover, s.pressed = none, none, none
+	s.message = ""
+	go func(result chan error, dest string) {
+		result <- requestSteam(ctx, dest)
+	}(s.steamResult, s.choice.dest)
+}
+
 func (s *setup) update() bool {
+	if s.steamResult != nil {
+		select {
+		case s.steamErr = <-s.steamResult:
+			s.stop()
+			s.steamResult = nil
+			s.focus = finish
+			return true
+		default:
+			return false
+		}
+	}
 	if s.page != installing {
 		return false
 	}
@@ -186,6 +222,11 @@ func (s *setup) update() bool {
 		}
 		if err == nil {
 			s.move(complete)
+			if s.choice.steam && !s.stopping {
+				s.startShortcut()
+			} else {
+				s.choice.steam = false
+			}
 			return true
 		}
 		s.move(style)
@@ -209,6 +250,15 @@ func (s *setup) close() {
 
 func (s *setup) activate(a action) {
 	switch a {
+	case toggleSteam:
+		if s.page == folder && requestSteam != nil {
+			s.choice.steam = !s.choice.steam
+			s.focus = toggleSteam
+		}
+	case retrySteam:
+		if s.page == complete && s.steamErr != nil {
+			s.startShortcut()
+		}
 	case browse:
 		s.choose()
 	case classic, remix:
@@ -300,6 +350,10 @@ func wizard(b bundle) error {
 	s := setup{bundle: b}
 	s.move(disc)
 	defer func() {
+		if s.steamResult != nil {
+			s.stop()
+			<-s.steamResult
+		}
 		if s.page == installing && !s.done {
 			s.stop()
 			<-s.result
