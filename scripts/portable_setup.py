@@ -50,8 +50,11 @@ def linux_files(build, cache, ffmpeg, crypto, archive, stage):
         raise ValueError('Use an optimized Debug build without private install inputs')
     if not crypto.samefile(cache['pkgcfg_lib_SSX3_NATIVE_CRYPTO_crypto']):
         raise ValueError('Supply the libcrypto.so.3 used to link the Linux build')
+    notice = Path('/usr/share/licenses/openssl-3/LICENSE.txt')
+    if not notice.exists():
+        notice = Path('/usr/share/doc/libssl-dev/copyright')
     files = {'lib/libcrypto.so.3': crypto,
-             'licenses/OpenSSL.txt': Path('/usr/share/licenses/openssl-3/LICENSE.txt'),
+             'licenses/OpenSSL.txt': notice,
              'licenses/miniaudio.txt': Path(cache['SSX3_MINIAUDIO_DIR']) / 'LICENSE',
              'sources/ffmpeg-9.1.tar.xz': archive,
              'scripts/linux_movie.sh': ROOT / 'scripts/linux_movie.sh'}

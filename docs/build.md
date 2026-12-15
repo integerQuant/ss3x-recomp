@@ -39,7 +39,17 @@ On Linux, the standalone movie configuration includes host, installation
 and file services. The workflow uses optimized Debug and builds the importer,
 installation checker and host, file, storage and movie tests through the
 validation wrapper. It never launches the binaries or reads game data.
-Full title builds, Windows qualification and runtime checks remain separate.
+
+[Portable installers](../.github/workflows/installers.yml) build both x64
+titles, importers, checkers and setup programs for pull requests to `main`,
+pushes to `main`, version tags and manual runs. Each Ubuntu runner checks the
+Go wizard, verifies the downloaded dependencies against the lock file and
+builds the EA MAD decoder. Linux uses a build-only Vulkan declaration.
+Windows uses Clang and the UCRT64 cross toolchain. Both jobs check the
+embedded archive. Linux also runs setup with `--verify`. Download the
+Classic installer and its `SHA256SUMS` from the workflow artifacts within
+seven days. The jobs need no media or artwork and never publish a release.
+Hardware qualification and title launches remain separate.
 
 The tools job runs `python3 -B -m unittest discover -s tests` with Matplotlib.
 Install [documentation dependencies](../requirements-docs.txt) in a virtual

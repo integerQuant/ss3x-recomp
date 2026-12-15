@@ -10,8 +10,9 @@ saves, installed title, recovery archives and unrelated sky notes. Local commits
 ## Portable setup
 
 The [ss3x-recomp installers](knowledge/host/Native%20installation.md#portable-setup)
-are separate from the pending standings and World changes. Use the
-[build steps](build.md#portable-setup-previews) for private candidates.
+include the standings and World changes from PR #10. [Installer CI](build.md#continuous-integration)
+builds Classic packages from source. Use the [build steps](build.md#portable-setup-previews)
+for local candidates with optional artwork.
 The ISO-only wizard reached Play on Arch and under Wine. Next, check
 file selection, keyboard navigation and cancellation as a standard user
 on SteamOS Desktop Mode and native Windows. Verify
