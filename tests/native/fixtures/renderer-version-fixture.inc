@@ -321,6 +321,7 @@ static void check_point_batch(struct ssx3_vk_context *context,struct ssx3_vk_run
  q.animated_point_uniforms=NULL;
  struct ssx3_vk_runtime_draw_batch *batch=NULL;
  assert(!ssx3_vk_runtime_draw_batch_open(context,cache,&batch,target));
+ size_t bytes[7]={0};
  for(unsigned i=0;i<6;i++){
   effect.point_size_denominator[3]=i==1?0:1;
   q.depth_func=i==2?VK_COMPARE_OP_NEVER:VK_COMPARE_OP_LESS_OR_EQUAL;
@@ -328,7 +329,10 @@ static void check_point_batch(struct ssx3_vk_context *context,struct ssx3_vk_run
   q.blend_enable=i==4;q.blend_src=VK_BLEND_FACTOR_ZERO;q.blend_dst=VK_BLEND_FACTOR_ONE;
   q.color_mask=i==5?0:15;
   assert(!ssx3_vk_runtime_draw_batch_append(context,batch,&q));
+  ssx3_vk_runtime_draw_batch_info(batch,NULL,NULL,NULL,&bytes[i+1],NULL);
  }
+ if(!context->geometry_arena_fallbacks&&!context->uniform_arena_fallbacks)
+  assert(bytes[3]-bytes[2]==bytes[6]-bytes[5]+sizeof effect);
  assert(!ssx3_vk_runtime_draw_batch_submit(context,batch));
  assert(!ssx3_vk_runtime_draw_batch_wait(context,batch));
  for(unsigned i=0;i<6;i++){

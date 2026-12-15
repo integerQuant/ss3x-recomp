@@ -103,8 +103,25 @@ or pending simulation step in the enclosing game loop. Of those 610,
 606 recorded a wait. The mean cumulative wait across the 610 was 1.81 ms.
 The trace predates [individual wait records](../presentation/Frame%20pacing.md#game-loop-scheduling)
 and [controller request timing](Input%20and%20pause%20fixes.md#controller-request-wakeups).
-It cannot attribute those waits to a particular owner. Sustained 300 FPS
-remains open.
+It cannot attribute those waits to a particular owner.
+
+With both scheduling and input wakeups enabled, the matching first 12%
+improved from 282.51 to 293.86 FPS. The 95th percentile interval fell
+from 5.238 to 3.910 ms. Intervals over 5 ms fell from 523 of 6,798 to
+2 of 6,988. The quarter averaged 288.19 FPS, but the rider spent 37 seconds
+near trees between 17% and 18%. Presentation finishes peaked at 0.500 ms.
+
+All 118 scheduler deadline returns were within 1.022 microseconds.
+The slowest input queues took 6.269 and 5.995 ms during long graphics
+batches. Three command waits exceeded 6 ms despite GPU work below 0.3 ms
+each. The timestamps cannot separate queue delay from thread descheduling.
+All four presentation gaps over 16 ms followed a live scene fallback.
+Three had one camera sample and one had three. The game declined extra
+draws without scheduling another render wake, even after physics advanced.
+
+These figures precede [camera recovery](../gameplay/Airborne%20motion.md#camera-recovery)
+and the new [batch and fence settings](../presentation/Frame%20pacing.md#windows-geometry-uploads-and-waits).
+Their effect on the 3.33 ms budget remains unmeasured.
 
 ## Windows lifecycle measurements
 

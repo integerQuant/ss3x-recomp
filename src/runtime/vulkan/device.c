@@ -201,10 +201,10 @@ enum ssx3_vk_status ssx3_vk_instance_open(struct ssx3_vk_context *c,uint32_t n,c
  while(!atomic_compare_exchange_weak(&cookies,&cookie,cookie+1));
 #ifdef _WIN32
  const char *spin=getenv("SSX3_VK_SPIN_US");
- c->fence_spin_us=80;
+ c->fence_spin_us=350;
  if(spin&&*spin&&strlen(spin)<=3&&strspn(spin,"0123456789")==strlen(spin)){
   unsigned us=(unsigned)strtoul(spin,NULL,10);
-  if(us<=250)c->fence_spin_us=us;
+  if(us<=500)c->fence_spin_us=us;
  }
 #endif
  const char *profile=getenv("SSX3_PROFILE_FRAMES");c->profiling_enabled=profile&&!strcmp(profile,"1");
@@ -514,7 +514,8 @@ static VkResult wait_command_fence(struct ssx3_vk_context *c,uint64_t timeout_ns
  if(c->fence_spin_us&&timeout_ns==SSX3_VK_WAIT_NS&&!cleanup&&!c->closing&&!c->device_lost){
   struct timespec start,now;
   if(!ssx3_host_monotonic(&start)){
-   for(unsigned i=0;i<4096;i++){
+   const unsigned limit=16384;
+   for(unsigned i=0;i<limit;i++){
     VkResult r=vkWaitForFences(c->device,1,&c->fence,VK_TRUE,0);
     if(r!=VK_TIMEOUT){
      if(r==VK_SUCCESS)c->fence_spin_ready++;
@@ -526,7 +527,7 @@ static VkResult wait_command_fence(struct ssx3_vk_context *c,uint64_t timeout_ns
     if((i&3u)!=3u)continue;
     if(ssx3_host_monotonic(&now))break;
     uint64_t elapsed=(uint64_t)(now.tv_sec-start.tv_sec)*UINT64_C(1000000000)+now.tv_nsec-start.tv_nsec;
-    if(elapsed>=c->fence_spin_us*1000u||i==4095){
+    if(elapsed>=c->fence_spin_us*1000u||i+1==limit){
      timeout_ns=elapsed<timeout_ns?timeout_ns-elapsed:0;
      break;
     }

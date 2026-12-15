@@ -363,6 +363,36 @@ static int sampled_views(void)
  end=views;end.camera[0].target_projection[0]=2;
  if(ssx3_game_view_snapshot_blend(&views,&end,basis,0.5f,&blended)!=ESTALE)return 0;
  if(ssx3_game_view_history_sample(&history,0,&sample)!=EAGAIN)return 0;
+ {
+  struct ssx3_game_view_history resume={0};
+  const uint64_t anchor=1000000000;
+  if(ssx3_game_view_history_publish_step(&resume,&views,90,90,basis))return 0;
+  if(ssx3_game_view_history_frame(&resume,1009000000,0,90,90,anchor,&sample)!=EAGAIN||
+     ssx3_game_view_history_frame(&resume,1016666667,1,91,90,anchor,&sample)!=EAGAIN||
+     ssx3_game_view_history_frame(&resume,1016666667,0,91,90,anchor+1,&sample)!=EAGAIN||
+     ssx3_game_view_history_frame(&resume,1016666667,0,92,90,anchor,&sample)!=EAGAIN||
+     ssx3_game_view_history_frame_rate(&resume,1016666667,0,60,61,60,anchor,&sample)!=EAGAIN)return 0;
+  if(ssx3_game_view_history_frame(&resume,1016666667,0,91,90,anchor,&sample)||
+     sample.source_ns!=anchor||sample.step!=90||fabsf(sample.alpha-0.25f)>1e-6f||
+     sample.views.count!=2||sample.views.camera[1].position[0]!=0)return 0;
+  struct ssx3_game_view_history later_camera=resume;
+  end=views;end.camera[1].position[0]=80;
+  if(ssx3_game_view_history_publish_step(&resume,&end,91,90,basis)||
+     ssx3_game_view_history_frame(&resume,1016666667,1,91,90,anchor,&sample)||
+     sample.step!=90||fabsf(sample.alpha-0.25f)>1e-6f||fabsf(sample.views.camera[1].position[0]-20)>1e-4f||
+     ssx3_game_view_history_frame(&resume,1027777778,0,92,90,anchor,&sample)||
+     sample.step!=90||fabsf(sample.alpha-0.75f)>1e-6f||fabsf(sample.views.camera[1].position[0]-60)>1e-4f||
+     ssx3_game_view_history_frame(&resume,1033333334,0,93,90,anchor,&sample)||
+     sample.step!=91||sample.alpha>1e-6f||sample.source_ns!=1011111112)return 0;
+  if(ssx3_game_view_history_publish_step(&later_camera,&end,92,90,basis)||
+     ssx3_game_view_history_frame(&later_camera,1016666667,0,91,90,anchor,&sample)!=EAGAIN||
+     ssx3_game_view_history_frame(&later_camera,1027777778,1,92,90,anchor,&sample)||
+     sample.step!=90||sample.source_ns!=anchor||fabsf(sample.alpha-0.75f)>1e-6f||
+     fabsf(sample.views.camera[1].position[0]-30)>1e-4f)return 0;
+  end.controller[1]++;
+  if(ssx3_game_view_history_publish_step(&resume,&end,92,90,basis)||resume.count!=1||
+     ssx3_game_view_history_frame(&resume,1027777778,0,92,90,anchor,&sample)!=EAGAIN)return 0;
+ }
  unsigned earlier=0,later=0;
  for(uint64_t frame=0;frame<=1800;frame++){
   uint64_t now=(frame*1000000000+179)/180;

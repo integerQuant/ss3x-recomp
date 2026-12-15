@@ -110,7 +110,8 @@ With time series profiling enabled, compare the sampled wake in
 return time. Reason 0 means acknowledgment, 1 deadline, 2 cancellation
 and −1 failure. Lateness includes service and lock reacquisition inside
 the wait. `NATIVE_LOOP_FRAME` still sums waits over the entire loop call.
-Clock and worker checks cover this path offline. Game timing remains open.
+The [Snow Jam quarter](../behavior/Host%20and%20installation%20fixes.md#windows-4k-pacing)
+recorded seven loop calls with at least 3 ms of waits, down from 342.
 
 For [controller requests](../behavior/Input%20and%20pause%20fixes.md#controller-request-wakeups),
 compare `NATIVE_INPUT_REQUEST` with loop waits on the same monotonic
@@ -205,14 +206,25 @@ copy and the largest buffer leaves all space for transient draws.
 `SSX3_VK_GEOMETRY_CACHE=0` disables retention.
 
 The [device](../../../src/runtime/vulkan/device.c) polls the command fence
-for up to 80 microseconds before blocking for the remaining timeout.
-`SSX3_VK_SPIN_US` accepts 0 through 250. Zero disables polling. Cleanup
+on Windows for up to 350 microseconds before blocking for the remaining
+timeout. Of 1,577 periodic race samples, 752 completed within the previous
+80 microsecond budget. The 99th percentile was 298 microseconds.
+`SSX3_VK_SPIN_US` accepts 0 through 500. Zero disables polling. Cleanup
 and shorter timeouts keep their original waits. Only the native result
 can retire a submission. Frame profiling reports cache traffic and how
 often the fence completed during polling.
 
-Across six offscreen trials per setting, median CPU time for recording,
-submission and waits over 110 submissions was 12.75 ms with both features
+The exclusive owner also remembers four shader uniform blocks up to
+4 KiB each. Reuse requires matching length and bytes. An arena write must
+succeed before publishing its offset. Closing the batch invalidates all
+four entries. Profiling reports semantic_hits and semantic_bytes_saved.
+The six wrapped point draws saved three uploads and 720 bytes offscreen
+while preserving each visibility result. Of 110 command waits, 108 ended
+during polling. Longer polling can consume more CPU.
+
+With the earlier 80 microsecond limit, six offscreen trials per setting
+measured recording, submission and waits over 110 submissions. Median
+CPU time was 12.75 ms with both features
 and 13.06 ms with both disabled. Polling alone took 12.73 ms. The cache
 avoided 410,432 bytes of uploads in this repeated geometry test. Its
 effect on race timing remains unknown. The 300 FPS target at 3840 × 2160

@@ -36,12 +36,16 @@ creation occurred in the race. The mixer reached full scale while the
 audio endpoint recorded no underruns. Audible clipping remains open.
 Closing during the earlier transition to Replay left world cleanup pending.
 Trace W7j and the separate out-of-date swapchain error on minimize.
-Immediate presentation averaged 286.15 FPS with no finishes over 1 ms.
-The [scheduler](knowledge/presentation/Frame%20pacing.md#game-loop-scheduling)
+With [scheduler](knowledge/presentation/Frame%20pacing.md#game-loop-scheduling)
 and [controller wakeup](knowledge/behavior/Input%20and%20pause%20fixes.md#controller-request-wakeups)
-changes have offline coverage only. When authorized, compare capture
-requests with individual loop waits at the transition to regular draws.
-Use the same opening quarter and check CPU cost and presentation intervals.
+changes, the opening 12% improved from 282.51 to 293.86 FPS. The full
+quarter averaged 288.19 FPS with a detour. Four intervals over 16 ms
+followed scene fallbacks. Two controller queues exceeded 5 ms while
+the main thread processed long graphics batches.
+[Camera recovery](knowledge/gameplay/Airborne%20motion.md#camera-recovery),
+shader uniform reuse and longer Windows fence polling have offline checks
+only. When authorized, compare the same opening section, render wakes,
+batch waits, upload savings, CPU cost and presentation intervals.
 
 ## Native installation
 
