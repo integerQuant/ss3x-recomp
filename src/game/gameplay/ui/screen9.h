@@ -1,6 +1,10 @@
 #ifndef SSX3_NATIVE_GAMEPLAY_SCREEN9_H
 #define SSX3_NATIVE_GAMEPLAY_SCREEN9_H
 struct ssx3_native_gameplay_state;
+struct ssx3_game_mode_selection;
+struct ssx3_player_manager;
+struct ssx3_final_standings_layout {int rows,head_to_head;};
+int ssx3_gameplay_final_standings_layout(const struct ssx3_game_mode_selection *,const struct ssx3_player_manager *,struct ssx3_final_standings_layout *);
 struct ssx3_ui_context;
 int ssx3_gameplay_context_pause_allowed(struct ssx3_ui_context *,int *,int *);
 /* C4BE0(9) allocates and registers a derived context; activation is the

@@ -86,6 +86,14 @@ int ssx3_gameplay_world_bind_palette(struct ssx3_gameplay_world *w,struct ssx3_s
  w->light_settings->palette=&owner->asset.palette;
  return 0;
 }
+int ssx3_gameplay_world_close_diagnostic(int error,const struct ssx3_grid_retirement_outcome *out)
+{
+ if(out->operation_error)return out->operation_error;
+ if(out->cleanup_error)return out->cleanup_error;
+ if(out->completed)return error;
+ if(error==EAGAIN)return 0;
+ return error?error:EBUSY;
+}
 static int close_world(struct ssx3_gameplay_world *w,struct ssx3_grid_retirement_outcome *out)
 {
  if(!w)return EINVAL;if(!w->constructing){out->completed=1;return 0;}
@@ -105,7 +113,11 @@ static int close_world(struct ssx3_gameplay_world *w,struct ssx3_grid_retirement
  if(w->parent.constructed){struct ssx3_grid_retirement_outcome child={0};int e=ssx3_game_world_parent_close_continue(&w->parent,&child);
   if(child.operation_error&&!w->operation_error)w->operation_error=child.operation_error;
   if(child.cleanup_error&&!w->first_error)w->first_error=child.cleanup_error;
-  if(!child.completed){static unsigned reports;if(reports++<32)fprintf(stderr,"WORLD_CLOSE_FAILURE stage=parent error=%d\n",e);return e?e:EBUSY;}}
+  if(!child.completed){
+   int failure=ssx3_gameplay_world_close_diagnostic(e,&child);
+   if(failure){static unsigned reports;if(reports++<32)fprintf(stderr,"WORLD_CLOSE_FAILURE stage=parent error=%d\n",failure);}
+   return e?e:EBUSY;
+  }}
  if(w->render&&w->render->scene_spatial!=&w->spatial)return EINVAL;
  if(!ssx3_grid_spatial_owner_close(&w->spatial)){static unsigned reports;if(reports++<32)fprintf(stderr,"WORLD_CLOSE_FAILURE stage=spatial error=%d\n",EBUSY);return EBUSY;}
  if(w->palette_owner){

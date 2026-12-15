@@ -85,9 +85,10 @@ repairs need owner observation.
 
 ## Next checkpoint
 
-Check [confirmed Quit during automatic Replay](knowledge/behavior/Racing%20and%20Replay%20fixes.md#confirmed-quit-during-automatic-replay)
-with 90 Hz physics. Confirm cancellation keeps playback running, then accept
-Quit and check the main menu and race reentry. Use isolated portable data.
+On the next authorized run, verify [Snow Jam standings](knowledge/behavior/Racing%20and%20Replay%20fixes.md#final-standings)
+before and after cancelling Quit. [Confirmed Quit](knowledge/behavior/Racing%20and%20Replay%20fixes.md#confirmed-quit-during-automatic-replay)
+should return to Press START. Check World cleanup diagnostics and the
+save prompt with a disposable profile. No additional game run is authorized.
 
 Check motion with delayed input, pause and resume, repeated shadow views,
 character speech retries and World audio teardown. Test [disposable Replay slots](knowledge/behavior/Save%20and%20playback%20fixes.md#numbered-replay-saves).

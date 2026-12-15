@@ -94,6 +94,7 @@ int ssx3_test_player_decay_time(void);
 int ssx3_test_control_snapshot(void);
 int ssx3_test_snapshot_input_packets(void);
 int ssx3_test_input_delivery(void);
+int ssx3_test_results_return(void);
 int ssx3_test_replay_input_origin(void);
 int ssx3_test_world_step_time(void);
 int ssx3_test_computer_intent(void);

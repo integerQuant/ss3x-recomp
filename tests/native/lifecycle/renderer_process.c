@@ -1738,6 +1738,10 @@ int main(int argc,char **argv)
   int e=ssx3_test_replay_storage(argv[2]);if(e){fprintf(stderr,"NATIVE_REPLAY_STORAGE_FAILURE line=%d\n",e);return 1;}
   fprintf(stderr,"NATIVE_REPLAY_STORAGE_PASS tiers_header_checksum_signed_device_ranges_and_retirement\n");return 0;
  }
+ if(argc==2&&!strcmp(argv[1],"--results-return-only")){
+  if(!ssx3_test_results_return()){fprintf(stderr,"NATIVE_RESULTS_RETURN_FAILURE\n");return 1;}
+  fprintf(stderr,"NATIVE_RESULTS_RETURN_PASS standings_layout_and_world_close_diagnostics\n");return 0;
+ }
  if(argc==2&&!strcmp(argv[1],"--pause-input-only")){
   if(!ssx3_native_numeric_thread_init())return 1;
   check_pause_boundaries();check_decoded_seed();check_paused_input_seed();
