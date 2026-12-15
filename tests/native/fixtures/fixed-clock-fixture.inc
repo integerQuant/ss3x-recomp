@@ -59,7 +59,7 @@ static void fc_tick(void *p)
 static void fc_input_deadlines(void)
 {
  const uint64_t origin=123456789,second=1000000000;
- const uint32_t rates[]={144,180,400};
+ const uint32_t rates[]={144,180,300,400};
  for(unsigned j=0;j<sizeof rates/sizeof *rates;j++){
   uint32_t rate=rates[j];
   struct ssx3_native_fixed_clock c={0};
@@ -92,7 +92,7 @@ static void fc_input_deadlines(void)
 }
 static void fc_presentation(void)
 {
- const uint32_t rates[]={30,60,90,120,144,165,180,240,400};
+ const uint32_t rates[]={30,60,90,120,144,165,180,240,300,400};
  const uint64_t origin=123456789,second=1000000000;
  struct ssx3_native_fixed_clock anchored={0};
  FC_CHECK(!ssx3_native_fixed_clock_from_step(&anchored,origin+16666667,1,60));
@@ -275,7 +275,7 @@ static void fc_surface_sample(void)
  FC_CHECK(ssx3_surface_effect_fraction(tick,tick-1,60)==1.0f);
  FC_CHECK(ssx3_surface_effect_fraction(tick,tick,0)==1.0f);
  FC_CHECK(ssx3_surface_effect_fraction(tick,UINT64_MAX,90)==1.0f);
- const uint32_t rates[]={90,120,144,165,180,240,400};
+ const uint32_t rates[]={90,120,144,165,180,240,300,400};
  for(size_t i=0;i<sizeof rates/sizeof rates[0];i++){
   float last=0;
   for(uint32_t n=1;n*60<rates[i];n++){

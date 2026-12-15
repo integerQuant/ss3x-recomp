@@ -227,7 +227,7 @@ static int window_pacing(void)
 {
  uint64_t slot,wake,before,after;
  if(ssx3_native_present_slot(0,&slot,&wake)!=EINVAL)return 0;
- const uint32_t rates[]={60,90,120,144,165,180,240,400};
+ const uint32_t rates[]={60,90,120,144,165,180,240,300,400};
  for(unsigned i=0;i<sizeof rates/sizeof rates[0];i++){
   uint32_t hz=rates[i];
   if(ssx3_native_fixed_clock_now(&before)||ssx3_native_present_slot(hz,&slot,&wake)||ssx3_native_fixed_clock_now(&after))return 0;
@@ -288,7 +288,7 @@ static int lens_timing(void)
  if(ssx3_native_occlusion_fraction(&slot,128)!=0.25f)return 0;
  slot.samples=129*81;if(ssx3_native_occlusion_fraction(&slot,128)!=1.0f)return 0;
  slot.samples=0;if(ssx3_native_occlusion_fraction(&slot,128)!=0.0f)return 0;
- const unsigned rates[]={60,90,120,144,165,180,240,400};
+ const unsigned rates[]={60,90,120,144,165,180,240,300,400};
  for(unsigned rate=0;rate<sizeof rates/sizeof rates[0];rate++){
   struct ssx3_lens_banks banks={.source={0,1}};
   unsigned updates=0,consumed=0,last=0;
@@ -403,7 +403,7 @@ static int sampled_views(void)
 }
 static int coupled_views(void)
 {
- const uint32_t rates[]={60,90,120,144,165,180,240,400};
+ const uint32_t rates[]={60,90,120,144,165,180,240,300,400};
  const uint64_t second=1000000000;
  const float basis[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
  for(uint32_t physics=60;physics<=90;physics+=30)for(unsigned r=0;r<sizeof rates/sizeof *rates;r++){
@@ -436,7 +436,7 @@ static int coupled_views(void)
 }
 static int sampled_view_rates(void)
 {
- const uint32_t rates[]={90,120,144,165,180,240,400};
+ const uint32_t rates[]={90,120,144,165,180,240,300,400};
  const uint64_t second=1000000000;
  const float basis[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
  for(uint32_t physics=60;physics<=90;physics+=30)for(unsigned r=0;r<sizeof rates/sizeof *rates;r++){

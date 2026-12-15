@@ -9,6 +9,9 @@
 #include <string.h>
 #include "platform/common/thread.h"
 #include <time.h>
+#if defined(_WIN32) && (defined(__x86_64__) || defined(_M_X64))
+#include <immintrin.h>
+#endif
 
 /* One creator MAIN thread serializes every handle and queue operation. These
  * private handles never imply guest GPU completion or presentation retirement. */
@@ -195,6 +198,14 @@ enum ssx3_vk_status ssx3_vk_instance_open(struct ssx3_vk_context *c,uint32_t n,c
  uint_fast64_t cookie=atomic_load(&cookies);
  do{if(!cookie||cookie>=UINTPTR_MAX)return refuse(c,SSX3_VK_LIMIT,"context-cookie","No fresh context identity remains");}
  while(!atomic_compare_exchange_weak(&cookies,&cookie,cookie+1));
+#ifdef _WIN32
+ const char *spin=getenv("SSX3_VK_SPIN_US");
+ c->fence_spin_us=80;
+ if(spin&&*spin&&strlen(spin)<=3&&strspn(spin,"0123456789")==strlen(spin)){
+  unsigned us=(unsigned)strtoul(spin,NULL,10);
+  if(us<=250)c->fence_spin_us=us;
+ }
+#endif
  const char *profile=getenv("SSX3_PROFILE_FRAMES");c->profiling_enabled=profile&&!strcmp(profile,"1");
  c->original_self=c;c->creator=pthread_self();c->initialized=1;c->memory_budget_bytes=SSX3_VK_MEMORY_BUDGET;c->owner_cookie=(uintptr_t)cookie;
  uint32_t loader=0;VkResult r=vkEnumerateInstanceVersion(&loader);
@@ -498,10 +509,36 @@ enum ssx3_vk_status ssx3_vk_command_submit(struct ssx3_vk_context *c,uint32_t wa
 /* A real fence return qualifies only this attempt. Global cached loss alone
  * never means pending buffers/allocations may be freed. Cleanup callers obtain
  * disposal permission, not output/known-layout/publication authority. */
+static VkResult wait_command_fence(struct ssx3_vk_context *c,uint64_t timeout_ns,unsigned cleanup){
+ if(c->fence_spin_us&&timeout_ns==SSX3_VK_WAIT_NS&&!cleanup&&!c->closing&&!c->device_lost){
+  struct timespec start,now;
+  if(!ssx3_host_monotonic(&start)){
+   for(unsigned i=0;i<4096;i++){
+    VkResult r=vkWaitForFences(c->device,1,&c->fence,VK_TRUE,0);
+    if(r!=VK_TIMEOUT){
+     if(r==VK_SUCCESS)c->fence_spin_ready++;
+     return r;
+    }
+#if defined(_WIN32) && (defined(__x86_64__) || defined(_M_X64))
+    _mm_pause();
+#endif
+    if((i&3u)!=3u)continue;
+    if(ssx3_host_monotonic(&now))break;
+    uint64_t elapsed=(uint64_t)(now.tv_sec-start.tv_sec)*UINT64_C(1000000000)+now.tv_nsec-start.tv_nsec;
+    if(elapsed>=c->fence_spin_us*1000u||i==4095){
+     timeout_ns=elapsed<timeout_ns?timeout_ns-elapsed:0;
+     break;
+    }
+   }
+   c->fence_spin_fallback++;
+  }
+ }
+ return vkWaitForFences(c->device,1,&c->fence,VK_TRUE,timeout_ns);
+}
 static enum ssx3_vk_status wait_attempt(struct ssx3_vk_context *c,uint64_t timeout_ns,unsigned cleanup){
  if(!c->device||!c->fence||!c->submission_in_use)return refuse(c,SSX3_VK_NOT_READY,"retirement-wait","Required actual attempted submission and its live device/fence");
  uint64_t timing_wait=ssx3_vk_timing_clock(&c->timing);
- VkResult r=vkWaitForFences(c->device,1,&c->fence,VK_TRUE,timeout_ns);
+ VkResult r=wait_command_fence(c,timeout_ns,cleanup);
  ssx3_vk_timing_waited(&c->timing,timing_wait);
  c->retirement_result=r;c->has_retirement_result=1;
  if(r==VK_SUCCESS||r==VK_ERROR_DEVICE_LOST){
@@ -583,6 +620,8 @@ enum ssx3_vk_status ssx3_vk_device_close(struct ssx3_vk_context *c){
   if(c->fence){vkDestroyFence(c->device,c->fence,NULL);c->fence=VK_NULL_HANDLE;}
   if(c->command_pool){vkDestroyCommandPool(c->device,c->command_pool,NULL);c->command_pool=VK_NULL_HANDLE;c->command=VK_NULL_HANDLE;}
   s=ssx3_vk_timing_close(c,&c->timing);if(s)return s;
+  if(c->profiling_enabled)fprintf(stderr,"NATIVE_FENCE_POLL us=%u ready=%llu fallback=%llu\n",
+   c->fence_spin_us,(unsigned long long)c->fence_spin_ready,(unsigned long long)c->fence_spin_fallback);
   fprintf(stderr,"NATIVE_VULKAN_RESOURCES peak_reserved_bytes=%llu budget_bytes=%llu reserve_refusals=%llu geometry_arena_fallbacks=%llu uniform_arena_fallbacks=%llu\n",(unsigned long long)c->memory_peak_reserved_bytes,(unsigned long long)c->memory_budget_bytes,(unsigned long long)c->memory_reservation_refusals,(unsigned long long)c->geometry_arena_fallbacks,(unsigned long long)c->uniform_arena_fallbacks);
   vkDestroyDevice(c->device,NULL);c->device=VK_NULL_HANDLE;c->queue=VK_NULL_HANDLE;
  }

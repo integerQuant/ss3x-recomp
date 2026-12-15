@@ -80,6 +80,8 @@ struct ssx3_vk_context {
  VkResolveModeFlags depth_resolve_modes,stencil_resolve_modes;
  uint32_t msaa_mask;unsigned msaa_mask_known;
  struct ssx3_vk_runtime_pipeline_cache *runtime_caches;
+ unsigned fence_spin_us;
+ uint64_t fence_spin_ready,fence_spin_fallback;
  struct ssx3_vk_error error;
 };
 /* Partial handles remain owned on failure, including loader/native errors.

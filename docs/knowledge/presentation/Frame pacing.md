@@ -137,6 +137,36 @@ strides, collapsed indices, depth rejection and nonindexed draws. It counted
 2,056 descriptor shares, 2,058 skipped vertex binds and two skipped index
 binds across that fixture. Live CPU savings remain unmeasured.
 
+## Windows geometry uploads and waits
+
+The [batch renderer](../../../src/runtime/vulkan/runtime_draw.c) checks each
+texture reference against the image identity and view saved at append.
+It collects each distinct image once per submission for layout transitions
+and publication. Overlapping batches keep separate lists. Replay rebuilds
+the list and repeats all identity checks.
+
+On Windows the exclusive batch owner can retain 4 MiB of vertices and
+indices in its existing upload buffer. A second matching key admits a
+copy. Reuse requires the same length, alignment and every byte in a CPU
+copy. New data appends without overwriting prior draws. A full cache
+resets when the next owner takes the retired buffer. Growth discards the
+copy and the largest buffer leaves all space for transient draws.
+`SSX3_VK_GEOMETRY_CACHE=0` disables retention.
+
+The [device](../../../src/runtime/vulkan/device.c) polls the command fence
+for up to 80 microseconds before blocking for the remaining timeout.
+`SSX3_VK_SPIN_US` accepts 0 through 250. Zero disables polling. Cleanup
+and shorter timeouts keep their original waits. Only the native result
+can retire a submission. Frame profiling reports cache traffic and how
+often the fence completed during polling.
+
+Across six offscreen trials per setting, median CPU time for recording,
+submission and waits over 110 submissions was 12.75 ms with both features
+and 13.06 ms with both disabled. Polling alone took 12.73 ms. The cache
+avoided 410,432 bytes of uploads in this repeated geometry test. Its
+effect on race timing remains unknown. The 300 FPS target at 3840 × 2160
+allows 3.33 ms per frame.
+
 ## High-refresh draw costs
 
 The last owner race before the window pacing change had a median of 688

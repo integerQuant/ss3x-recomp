@@ -133,7 +133,7 @@ passed. No game/window/test execution or visible sequence acceptance is claimed.
 ## High-refresh rendering and 90 Hz physics
 
 Settings → Performance offers 60 or 90 Hz physics and frame limits of 60, 90,
-120, 144, 165, 180, 240 or 400 FPS. Version 11 stores both choices. Earlier profiles
+120, 144, 165, 180, 240, 300 or 400 FPS. Version 11 stores both choices. Earlier profiles
 default to 60 for each. [GameModule](../../../src/game/gameplay/session/production_game_module.c)
 reads the confirmed pair at course activation. The original pair bypasses
 extra sampling. A higher limit can also use the regular 60 Hz Player path.

@@ -36,7 +36,10 @@ to Replay left world cleanup pending and the title exited with a busy owner.
 Trace W7j before another live check. The one-minute capture had no confirmed
 center spikes. The device reported no audio underflows, but the final mixer
 report was absent. Check audible clipping, Buy Gear and Green Station separately.
-The sphere fog change has only offscreen coverage.
+Sphere fog preparation and [geometry reuse and fence polling](knowledge/presentation/Frame%20pacing.md#windows-geometry-uploads-and-waits)
+have only offscreen coverage. The next authorized timing check should
+measure the 300 FPS target at 4K and compare cache traffic, fence waits
+and frame times over the same stretch of course.
 
 ## Native installation
 

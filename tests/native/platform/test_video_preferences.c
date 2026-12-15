@@ -55,7 +55,7 @@ int ssx3_test_video_preferences(void)
 #endif
  struct ssx3_host_video_preferences p,q;ssx3_host_video_preferences_defaults(&p);
  if(p.physics_hz!=60||p.frame_limit!=60||ssx3_host_video_preferences_validate(&p))return __LINE__;
- static const uint32_t rates[]={60,90,120,144,165,180,240,400};
+ static const uint32_t rates[]={60,90,120,144,165,180,240,300,400};
  for(size_t i=0;i<sizeof rates/sizeof rates[0];i++){
   q=p;q.physics_hz=90;q.frame_limit=rates[i];
   if(ssx3_host_video_preferences_validate(&q)||ssx3_host_video_preferences_equal(&p,&q))return __LINE__;
@@ -78,8 +78,11 @@ int ssx3_test_video_preferences(void)
  if(ssx3_host_close_handle(root)||e)return __LINE__;
  unsigned loaded=0;if(ssx3_host_video_preferences_load(&q,&loaded)||!loaded||q.physics_hz!=60||q.frame_limit!=60||!ssx3_host_video_preferences_equal(&p,&q))return __LINE__;
  q.quality.terrain_detail=SSX3_HOST_TERRAIN_MAXIMUM;
- q.physics_hz=90;q.frame_limit=400;unsigned committed=0;
- if(ssx3_host_video_preferences_save(&q,&committed)||!committed)return __LINE__;
- loaded=0;if(ssx3_host_video_preferences_load(&p,&loaded)||!loaded||!ssx3_host_video_preferences_equal(&p,&q))return __LINE__;
+ q.physics_hz=90;
+ for(unsigned i=0;i<2;i++){
+  q.frame_limit=i?400:300;unsigned committed=0;
+  if(ssx3_host_video_preferences_save(&q,&committed)||!committed)return __LINE__;
+  loaded=0;if(ssx3_host_video_preferences_load(&p,&loaded)||!loaded||!ssx3_host_video_preferences_equal(&p,&q))return __LINE__;
+ }
  return 0;
 }
