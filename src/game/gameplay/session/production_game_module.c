@@ -275,7 +275,8 @@ static int update_frame_abort(struct production_module *m,struct ssx3_sound_canc
   module_frame_abort_child(m,&child);if(!child.completed)return module_frame_abort_wait_child(m,out,e,&child);
   g->update_frame.handoff_generation=g->update_frame.handoff_end=g->update_frame.handoff_row=0;}
  if(g->course&&(g->state_service.course_transition_stage||g->state_service.course_entry_stage||g->state_service.course_caller_stage||
-    g->course_phase.transport_loan||(g->state_fourteen.active&&g->state_fourteen.preload_owned))){struct ssx3_sound_cancel_outcome child={0};
+    g->course_phase.transport_loan||ssx3_gameplay_course_phase_from_ride(g)||
+    (g->state_fourteen.active&&g->state_fourteen.preload_owned))){struct ssx3_sound_cancel_outcome child={0};
   e=ssx3_gameplay_state_abort_course_transport_continue(g,&child);module_frame_abort_child(m,&child);if(!child.completed)return module_frame_abort_wait_child(m,out,e,&child);
  }
  if(g->state_three_update.stage){struct ssx3_sound_cancel_outcome child={0};e=ssx3_gameplay_state_abort_three_update_continue(g,&child);
@@ -572,7 +573,9 @@ static struct ssx3_native_game_state_result stop_step(struct ssx3_native_game_st
  }
  if(!m->stop_stage){
   if(g->state_service.module_snapshot_active||g->restart_request.owner||g->course_restart.owner||ssx3_gameplay_map_contexts_active(g)||ssx3_gameplay_pause_transition_retained(g)||g->activation.stage||g->state_two.active||g->state_three.stage||g->state_three_update.stage||
-     (g->state_service.current_present&&g->state_service.current!=10&&g->state_service.current!=1&&g->state_service.current!=2&&g->state_service.current!=3&&g->state_service.current!=4&&g->state_service.current!=6&&!(g->state_service.current==11&&g->course_phase.transport_loan)&&g->state_service.current!=13&&g->state_service.current!=14&&g->state_service.current!=15&&g->state_service.current!=16)||
+     (g->state_service.current_present&&g->state_service.current!=10&&g->state_service.current!=1&&g->state_service.current!=2&&g->state_service.current!=3&&g->state_service.current!=4&&g->state_service.current!=6&&
+      !(g->state_service.current==11&&g->course_phase.transport_loan)&&!ssx3_gameplay_course_phase_from_ride(g)&&
+      g->state_service.current!=13&&g->state_service.current!=14&&g->state_service.current!=15&&g->state_service.current!=16)||
      g->update_frame.stage||g->update_frame.error||g->state_service.entry_incomplete||g->simulation_frame.stage||g->simulation_frame.error||
      (g->replay&&(g->replay->recording_pending||g->replay->recording_frame_error))||
      g->stream_frame.stage||g->stream_frame.error||g->ui_frame.stage||g->message_sound.stage||

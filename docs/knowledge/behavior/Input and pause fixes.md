@@ -2,6 +2,21 @@
 
 [Known behavior](../Known%20behavior.md)
 
+## Quitting during a course crossing
+
+Riding across a course boundary can open the five-action pause menu.
+Confirming Quit and declining the save stopped the game during cleanup.
+The [game module](../../../src/game/gameplay/session/production_game_module.c)
+accepted the Script reference acquired by map travel. Direct riding
+acquires its reference later, when the new course phase starts.
+
+Shutdown now recognizes a [direct crossing](../../../src/game/gameplay/course/course_phase.c)
+from riding with a pending course phase or the selected phase's matching
+Script reference. It cancels course requests, drains the renderer and
+closes the Script channels before releasing the reference. On Linux at
+60 Hz, the same Happiness route and Quit choices returned to Press Start.
+Closing the window there completed normally.
+
 ## Controller request wakeups
 
 The input timer holds the Replay lock while the main thread reads the

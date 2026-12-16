@@ -314,6 +314,7 @@ Details: [HUD/frontend](presentation/HUD%20and%20frontend.md), [riders/world](ga
 - [x] E4d2a — Real Zoe/Snow Jam Pause Return advances timer10/course5% to timer13/course7%; audio fidelity, restart and full event/return excluded.
 - [x] E4d2b — Verified [cancelling and confirming Quit during Replay](behavior/Racing%20and%20Replay%20fixes.md#confirmed-quit-during-automatic-replay) at 90 Hz, Main Menu via Start, race reentry and Pause Quit without a profile.
 - [ ] E4d2c — Verify the save prompt with a disposable profile and check World cleanup diagnostics on return to Press START.
+- [x] E4d2d — Verify [Quit without saving during a course crossing](behavior/Input%20and%20pause%20fixes.md#quitting-during-a-course-crossing) and normal window close at Press Start on Linux.
 - [x] E4d3 — Alternate-Pause mode flag statically closed for retail: its sole setter has zero callers or references in the USA retail executable (zeroed BSS, copied/restored only in snapshot); defensive guard retained.
 - [ ] E4d4 — **Partial:** State4 event and competition restart, active CourseInput nested ownership and Module preflight admission are implemented and source-reviewed; runtime restart/return acceptance remains open.
 

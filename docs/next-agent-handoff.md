@@ -20,8 +20,9 @@ through a Replay wrap, returned to Press Start on confirmed Quit and
 passed a separate window close during playback. All [three peak intros](knowledge/behavior/Presentation%20and%20audio%20fixes.md#conquer-the-mountain-intro)
 played with music and passed A skips on Linux. The Green Station FAQ
 matched Xemu. [Grab release](knowledge/behavior/Racing%20and%20Replay%20fixes.md#returning-from-an-airborne-grab)
-passed on Happiness at both physics rates. Check chained Über tricks and
-the Peak 3 camera just after the movie, complete
+passed on Happiness at both physics rates. [Quit during a course crossing](knowledge/behavior/Input%20and%20pause%20fixes.md#quitting-during-a-course-crossing)
+returned to Press Start without saving at 60 Hz. Check chained Über tricks
+and the Peak 3 camera just after the movie. Complete
 the later peaks with earned progress and check connected routes. Keep the separate
 challenge event-intro investigation open. No further launch or release is
 authorized by this note.
