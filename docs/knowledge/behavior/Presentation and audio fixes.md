@@ -48,13 +48,14 @@ the test save. Earning the passes and hardware checks on Deck remain open.
 The original menu puts the map frame beside the destination list. On
 widescreen the list moved right, but the frame stayed at its original
 position and covered letters in all three lists. The [group draw](../../../src/game/frontend/ui/group.c)
-now keeps both map frames with the map. The [list offset](../../../src/game/frontend/menus/menu_layout.h)
-moves labels, checkboxes, locks and selection bars left together.
-The [Remix pause icons](../../../src/game/gameplay/ui/choice.c) now sit
-on the center of the white strip. The 4∶3 positions stay unchanged.
+now keeps both frames with the map. Moving the list separately left too much
+space on wider screens. The [list offset](../../../src/game/frontend/menus/menu_layout.h)
+now follows the map with at most 24 extra logical units for locks and
+checkboxes. Selection bars extend to the left edge and end beside the labels.
+The 4∶3 positions stay unchanged.
 
-The Linux layout checks passed. Live review at 1280 × 800 with Remix
-covered the pause icons, peak list, goals, destinations and confirmation.
+Live review on Linux at 1280 × 800 with Remix covered the seven pause actions,
+locked peaks, goals, Freeride and Race lists, confirmation and cancellation.
 
 ## Widescreen menu snow
 
@@ -148,8 +149,11 @@ recorded endpoint starvation. The source of audible crackle remains open.
 The original [pause panel](../presentation/HUD%20and%20frontend.md#widescreen-menus) reaches
 the left edge at 4:3. The early widescreen offset left a gap, and Remix v0.6
 replaced the panel with individual bars. The v0.7 layout restores the panel
-and anchors it together with the action list. The [layout test](../../../tests/native/platform/test_video_preferences.c)
-checked both offsets at 4:3, 16:10 and 16:9. The [live 16∶10 check](#widescreen-transport-menu) covered the Career pause panel.
+and anchors it together with the action list. The original inset left the
+icons too far right on widescreen and the replacement art nearly filled
+each row. The panel now sits farther left and the smaller [Remix icons](../../../src/game/gameplay/ui/choice.c)
+stay centered on the white strip. The [layout test](../../../tests/native/platform/test_video_preferences.c)
+checked offsets and icon size at 4:3, 16:10 and 16:9. The [live 16∶10 check](#widescreen-transport-menu) covered the Career pause panel.
 
 The initial desktop launch stalled during a change from the default render
 size to the desktop size. A fresh installation now uses the validated desktop

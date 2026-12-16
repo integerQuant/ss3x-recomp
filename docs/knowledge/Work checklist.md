@@ -31,6 +31,7 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] SD7 — Correct the [countdown handoff](behavior/Course%20entry%20and%20rider%20timing.md#countdown-handoff) and verify all seven affected starts at 90 FPS on Linux.
 - [x] SD8 — Keep [Launch Time results](behavior/Course%20entry%20and%20rider%20timing.md#launch-time-results) interactive through automatic Replay. Verify confirmed Quit and direct window close separately.
 - [x] SD8a — Fix [widescreen Transport](behavior/Presentation%20and%20audio%20fixes.md#widescreen-transport-menu) and check the pause icons, all three lists and confirmation on Linux.
+- [x] SD8b — Tighten the gap between courses and the map, move the pause panel left and verify seven [Remix actions](behavior/Presentation%20and%20audio%20fixes.md#remix-presentation) at 1280 × 800 on Linux.
 - [ ] SD9 — Check connected Career routes for sustained limits and the brief transition into Career.
 
 ## Native installation

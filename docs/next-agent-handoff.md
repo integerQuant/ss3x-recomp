@@ -88,7 +88,8 @@ and qualification. Preserve the installed title, original inputs and saves. No g
 [Remix v0.8](knowledge/host/Native%20installation.md#remix-v0) keeps the
 original left panel and replaces only the pause icons. Preserve the diagonal
 prompts with wider spacing. The [panel alignment](knowledge/presentation/HUD%20and%20frontend.md#widescreen-menus)
-passed layout checks and a solo Snow Jam capture. Longer lists remain open.
+passed layout checks and a seven-action Career capture at 1280 × 800.
+Check six actions and revisit the shorter Snow Jam list at 1080p.
 [Loading fades](knowledge/behavior/Scene%20and%20menu%20fixes.md#loading-screens-and-overlay-labels)
 and start gate flags were checked at 1080p with 60 and 144 FPS caps. The
 brief dark loading intervals and the World close diagnostic remain.

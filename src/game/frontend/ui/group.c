@@ -97,8 +97,15 @@ static void draw(struct ssx3_ui_object *object,struct ssx3_renderer *renderer,
       child_x+=ssx3_fe_map_image_offset(margin);
      if((object->identifier==0x0ba2533b||object->identifier==0x0328a1dc||object->identifier==0x0a3f5134)&&
         ((child->definition&&(child->definition->node_kind==3||child->definition->node_kind==8))||
-         id==0x0871e974||id==0x0c3b9934||id==0x094ba874))
-      child_x+=ssx3_fe_map_list_offset(margin)-ssx3_fe_map_image_offset(margin);
+         id==0x0871e974||id==0x0c3b9934||id==0x094ba874)){
+      float list=ssx3_fe_map_list_offset(margin);
+      child_x+=list-ssx3_fe_map_image_offset(margin);
+      if(id==0x76ec||id==0x76dec||id==0x6bec){
+       float extra=ssx3_widescreen_margin(renderer->graphics->default_width,renderer->graphics->default_height)+list;
+       child_x-=sx*extra*0.5f;
+       child->scale[0]*=1.0f+extra/296.0f;
+      }
+     }
     }
     if(((asset==0x067aafb3||asset==0x063496a4)&&object->identifier==0x6894)||
        (asset==0x5380&&object->identifier==0x006cb894)||

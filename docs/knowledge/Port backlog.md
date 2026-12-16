@@ -48,9 +48,9 @@ Follow the [installation checklist](Work%20checklist.md#native-installation). Ke
   fades at 4:3 and 16:10 and [flag motion](behavior/Scene%20and%20menu%20fixes.md#start-gate-flags)
   in split-screen, across courses and after Replay restore.
   Check long translated [button prompts](presentation/HUD%20and%20frontend.md#widescreen-menus)
-  and footer edges at 4:3 and 16:10. Verify the restored left panel and
-  icon alignment with six and seven actions. The solo five-action Snow Jam
-  check passed at 1920 × 1080. Check split-screen
+  and footer edges at 4:3 and 16:10. Check six pause actions and revisit
+  the five-action Snow Jam layout at 1920 × 1080 after the
+  [seven-action spacing change](behavior/Presentation%20and%20audio%20fixes.md#remix-presentation). Check split-screen
   camera labels and Classic fallback.
   Add live switching with confirmed
   persistence and recovery.

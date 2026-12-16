@@ -54,8 +54,14 @@ static int video_layout(void)
   float margin=ssx3_widescreen_margin(width,height);
   float menu=ssx3_fe_menu_offset(0x08065fde,0x53c55,margin);
   float pause=ssx3_fe_menu_offset(0x05a57e05,0x53c55,margin);
-  if(menu!=ssx3_fe_menu_offset(0x08065fde,0x6ec,margin)||pause!=-margin||pause!=ssx3_fe_menu_offset(0x05a57e05,0x064e4980,margin)||
-     (!i&&(menu!=0||pause!=0))||(i&&(menu<=0||pause>=0||ssx3_fe_menu_offset(0x05a57e05,0x09cbb693,margin)<=0||
+  float list=ssx3_fe_menu_offset(0x5380,0x00535a23,margin);
+  float map=ssx3_fe_menu_offset(0x5380,0x0ba2533b,margin);
+  if(map!=ssx3_fe_menu_offset(0x5380,0x0328a1dc,margin)||map!=ssx3_fe_menu_offset(0x5380,0x0a3f5134,margin)||
+     (!i&&(map!=0||list!=0))||(i&&(map-list<23.99f||map-list>24.01f)))return __LINE__;
+  if(menu!=ssx3_fe_menu_offset(0x08065fde,0x6ec,margin)||pause!=ssx3_fe_menu_offset(0x05a57e05,0x064e4980,margin)||
+     (!i&&(menu!=0||pause!=0||ssx3_fe_pause_icon_size(margin)!=37.0f))||
+     (i&&(menu<=0||pause>=-margin||pause+margin < -88.0f||ssx3_fe_pause_icon_size(margin)!=30.0f||
+     ssx3_fe_menu_offset(0x05a57e05,0x09cbb693,margin)<=0||
      ssx3_fe_menu_offset(0x08065fde,0x04a4bda3,margin)>=0||span<522+margin*1.7f)))return __LINE__;
   if(span<=prior||layout.left<40.0f-margin||layout.right>608.0f+margin||layout.value_x<=373.0f||layout.right-layout.value_x<214.0f||
      layout.help_x+layout.help_width>layout.button_x-30.0f||layout.button_x+143.0f>layout.right)return __LINE__;
